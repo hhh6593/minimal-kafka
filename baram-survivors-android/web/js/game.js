@@ -9789,6 +9789,7 @@ function castNow(skill, st) {
             hitOn(e);
             if (def.slow) e.slow = def.slow;
             if (def.stun) { e.stun = def.stun; cutBlast(e); }
+            bindBlast(e, def);
             if (def.curse) e.curse = def.curse;
             if (def.drain && dealt) heal(dealt * def.drain, false, true);
           });
@@ -10070,6 +10071,7 @@ function castNow(skill, st) {
         if (def.slow) e.slow = def.slow;
         if (def.curse) e.curse = def.curse;
         if (def.stun) { e.stun = def.stun; cutBlast(e); }
+        bindBlast(e, def);
         return true;
       };
       const far = e => (def.falloff ? Math.max(0.2, 1 - def.falloff * tdist(e, p)) : 1);
@@ -10170,6 +10172,7 @@ function castNow(skill, st) {
         afterAt(p.x, p.y - 10, 0, reach * 2 + 1);
         for (const e of around(p.tx, p.ty, reach)) {
           if (def.stun) { e.stun = def.stun; cutBlast(e); }
+          bindBlast(e, def);
           hitOn(e);
           smite(e, st.dmg * beats[0][1]);
           fling(e, p.tx, p.ty);
@@ -16625,6 +16628,18 @@ function cutBlast(e) {
   banner('기술로 광역기를 끊었다!');
   emote('gains', G.player);
   if (G.war && (G.war.raid || G.stage.jaeng)) War.raidCut(); // 공대·「쟁」: counted in the hero's contribution
+}
+/**
+ * 묶기 (def.bind, 차사 레이드 2026-11-28): a blow that binds without a stun — 영혼족쇄·저승문 (the 차사's shackles), 패기발산
+ * (the 무사's shove: a raid's boss is not shoved, it falters) — holds a boss gathering its blast `bind` s and so cuts it
+ * (cutBlast), as a 기절·마비 does. Only then: elsewhere the blow is as it was (no stun on the crowd, none on a boss between
+ * blasts). The raid's 광역기 is the hero's to cut ("마비로 끊어라"), and the endgame kit of these two had no hold at all —
+ * every blast fell (the hero's cuts 0~1 a raid against 4~19 of the others; 20~90 raiders a raid by the blast alone, raidbot).
+ */
+function bindBlast(e, def) {
+  if (!def.bind || SH || !e || e.kind !== 'boss' || !G.blast || !(e.hp > 0)) return;
+  e.stun = Math.max(e.stun || 0, def.bind);
+  cutBlast(e);
 }
 
 /** A companion's own words in the party chat (not a spell name), now and then. */
