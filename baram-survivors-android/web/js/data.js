@@ -2306,7 +2306,8 @@ export const STAGES = [
     level: 29, open: 'ct_ruins', monsters: ['ct_army', 'ct_shield', 'ct_dj', 'ct_suit'],
     mini: { id: 'ct_shield', name: '진압대장', scale: 1.3 }, boss: { id: 'ct_army', name: '특공대 저격 대장', scale: 1.8 },
     intro: '전차가 멈춰 선 광장. 방패 진압대가 길을 막고, 저격 대장의 일제 사격과 포격이 쏟아진다' },
-  { id: 'ct_downtown', v6: true, deep: 0.85, bgm: 'nx_23_Burning_the_passion', name: '이계의 도심', lv: '이계', terrain: 'y_ct_downtown', map: 'igye', at: [0.6, 0.3],
+  // (도시 땅 다시 짜기 2026-11-28: 도심은 밤 — 푸른 어둠에 길가 가로등과 간판·네온의 빛 웅덩이, game.js drawAbyss + abyss.js 빛 지도)
+  { id: 'ct_downtown', v6: true, deep: 0.85, night: { shade: 'rgba(8,12,34,0.62)', light: 0.42 }, bgm: 'nx_23_Burning_the_passion', name: '이계의 도심', lv: '이계', terrain: 'y_ct_downtown', map: 'igye', at: [0.6, 0.3],
     level: 30, open: 'ct_front', monsters: ['ct_space', 'ct_dj', 'ct_army', 'ct_punk', 'ct_rider'],
     mini: { id: 'ct_dj', name: 'DJ 헤드샷', scale: 1.3 }, boss: { id: 'ct_captain', name: '이계 분대장', scale: 1.6 },
     intro: '이계의 심장, 빌딩 숲의 대로. 우주복 2088을 입은 분대장이 레이저로 거리를 쓴다 — 이계의 틈을 닫아라' },

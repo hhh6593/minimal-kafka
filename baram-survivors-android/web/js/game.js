@@ -19284,7 +19284,7 @@ function drawAbyss(px, py, camX, camY) {
     const g = abyssShade.getContext('2d');
     g.globalCompositeOperation = 'source-over';
     g.clearRect(0, 0, w, h);
-    g.fillStyle = 'rgba(26,3,2,0.97)';
+    g.fillStyle = (G.stage.night && G.stage.night.shade) || 'rgba(26,3,2,0.97)'; // (이계의 도심: 푸른 밤 — 가로등 빛 지도)
     g.fillRect(0, 0, w, h);
     g.globalCompositeOperation = 'destination-out';
     // A light is one soft disc stamp, drawn at its size and strength (no gradient made a frame).
@@ -19295,7 +19295,7 @@ function drawAbyss(px, py, camX, camY) {
     };
     // The torch: it breathes and flickers.
     const flick = 1 + 0.05 * Math.sin(t * 13) + 0.035 * Math.sin(t * 31 + 1.3) + 0.02 * Math.sin(t * 7.7);
-    const light = (G.stage.abyss && G.stage.abyss.light) || G.stage.abyssLight || 0.36;
+    const light = (G.stage.abyss && G.stage.abyss.light) || G.stage.abyssLight || (G.stage.night && G.stage.night.light) || 0.36;
     hole(px, py, Math.min(canvas.width, canvas.height) * light * flick, 0.8);
     let fires = 0; // six burning at most: the rest stay dark
     for (const e of G.enemies) {
@@ -19320,7 +19320,7 @@ function drawAbyss(px, py, camX, camY) {
     // Fog: slow banks of murk drifting over even what the torch lights.
     g.globalCompositeOperation = 'source-over';
     g.globalAlpha = 1;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < (G.stage.night ? 0 : 3); i++) {
       const fx = (((t * (6 + i * 3) + i * 211 - camX * 0.6) % 900) + 900) % 900 * Z / q - 100, fy = ((i * 0.33 + 0.12) * h);
       const fr = (120 + i * 40) * Z / q;
       g.drawImage(ABYSS_STAMP.fog, fx - fr, fy - fr, 2 * fr, 2 * fr);
@@ -20090,7 +20090,7 @@ function render(now) {
 
   if (G.hunt) Hunt.world(ctx); // 사냥 기믹: 처형 marks, the objective
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (G.stage.abyss || G.stage.abyssLight) drawAbyss((p.x - camX) * Z, (p.y - 22 - camY) * Z, camX, camY);
+  if (G.stage.abyss || G.stage.abyssLight || G.stage.night) drawAbyss((p.x - camX) * Z, (p.y - 22 - camY) * Z, camX, camY);
   // (the abyss has its own darkness: no second vignette over it)
   const dark = !G.stage.abyss && !G.hunt && DARK[G.stage.terrain]; // 사냥 기믹: the group's own light (hunt.js)
   if (dark) {

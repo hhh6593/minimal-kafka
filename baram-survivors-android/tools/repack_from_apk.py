@@ -339,8 +339,8 @@ def ysahyung_add(gear, assets, man):
 
 
 def ycity_add(gear, assets, man):
-    """이계의 도시 (2026-11-28, GEAR_DIR/ycity_add/: tools/city_assets.py): 땅 넷(yhunt/<id>_base.webp 바탕 하나 + 매니페스트 yhunt
-    항목 base·px·tile — hunt.js arenaPieces가 거울 꼴대로 최근접으로 그림), 현대 몬스터 10종(yunit/<id>.webp, mon/<id>.png, monsters·yunit
+    """이계의 도시 (2026-11-28, GEAR_DIR/ycity_add/: tools/city_assets.py): 땅 넷(yhunt/<id>_base.webp 땅 한 장 + 도심의 _light.webp
+    밤 빛 지도 + 매니페스트 yhunt 항목 base·px·걷는 칸·무리터·목표 자리 — tools/city_layout.json의 짜임, 거울 이음 없음), 현대 몬스터 10종(yunit/<id>.webp, mon/<id>.png, monsters·yunit
     항목), 바닥 넷(floor_y → floor), 지도 탭 그림(ui/igye.webp), 현대 무기 레이어(worn/ → yhero2/sinsu, "s_ct_gun_*"), 아이콘(gicon)."""
     ca = os.path.join(gear, "ycity_add")
     if not os.path.isdir(ca):
@@ -370,7 +370,9 @@ def ycity_add(gear, assets, man):
         add = json.load(open(os.path.join(hd, "index.json"), encoding="utf-8"))
         os.makedirs(os.path.join(assets, "yhunt"), exist_ok=True)
         for gid in add:
-            shutil.copyfile(os.path.join(hd, gid + "_base.webp"), os.path.join(assets, "yhunt", gid + "_base.webp"))
+            for part in ("_base.webp", "_light.webp"):  # (_light: 밤 땅의 가로등 빛 지도, 도시 땅 다시 짜기)
+                if os.path.isfile(os.path.join(hd, gid + part)):
+                    shutil.copyfile(os.path.join(hd, gid + part), os.path.join(assets, "yhunt", gid + part))
         man.setdefault("yhunt", {}).update(add)
     ui = os.path.join(ca, "ui", "igye.webp")
     if os.path.isfile(ui):

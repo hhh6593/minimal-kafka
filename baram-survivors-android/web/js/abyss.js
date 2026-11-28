@@ -22,7 +22,8 @@ export const ABYSS_TUNE = {
 
 /** The ground's manifest entry (yhunt) behind the arena, if it is one of these. */
 function src(G) {
-  return G && G.arena && G.arena.src && G.arena.src.light ? G.arena.src : null;
+  const s = G && G.arena && G.arena.src;
+  return s && (s.light || s.spots) ? s : null; // (이계의 도시: 빛 지도 없이 목표 자리만 있는 땅도)
 }
 
 // ---------------------------------------------------------------- 빛
@@ -41,14 +42,14 @@ function lightPic(id) {
 /** Warm the light map at the ground's start (hunt.js arenaStart). */
 export function abyssStart(G) {
   const s = src(G);
-  if (s) lightPic(G.arena.id);
+  if (s && s.light) lightPic(G.arena.id);
   closeGate(G);
 }
 /** Into the darkness's shade canvas (game.js drawAbyss, composite destination-out, its scale 1/q of the screen): the ground's
  *  light pools at their places. One drawImage of the whole small map (the canvas clips it). */
 export function abyssLights(G, g, q, camX, camY, Z, t) {
   const s = src(G);
-  if (!s) return;
+  if (!s || !s.light) return;
   const im = lightPic(G.arena.id);
   if (!im) return;
   const k = Z / q, L = ABYSS_TUNE.light;
@@ -95,7 +96,7 @@ export function bossSpot(G) {
 export function goalSpots(G, kind) {
   const s = src(G);
   if (!s) return null;
-  if (kind === 'destroy' && s.runes) return s.runes.map(a => a.slice());
+  if (kind === 'destroy' && (s.runes || s.spots)) return (s.runes || s.spots).map(a => a.slice()); // (이계의 폐허: 균열 셋은 사거리마다)
   if (kind === 'elite' && s.rooms) {
     const r = s.rooms.filter(x => x.role === 'prison' || x.role === 'library' || x.role === 'hall');
     return r.length ? r.map(x => x.at.slice()) : null;

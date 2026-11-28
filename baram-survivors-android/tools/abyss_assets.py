@@ -3,7 +3,7 @@
 심연의 땅 셋(예배당·지하 감옥·용암 대성당)과 최종 레이드 투기장(피의 제단). 이계의 도시(tools/city_assets.py)와 같은 길:
 
     abyss_assets.py grounds SRC_DIR GEAR_DIR [--base]   땅 넷(그림 + 걷는 칸 + 빛 지도) → GEAR_DIR/yabyss_add/yhunt/
-    abyss_assets.py extras SRC_DIR GEAR_DIR             바닥 넷(지형을 끈 설정)·지도 탭 그림(ui/simyeon.webp)
+    abyss_assets.py extras SRC_DIR GEAR_DIR             바닥 넷(지형을 끈 설정)·지도 탭 그림(ui/simyeon.webp: 땅 그림으로 짠 섬 지도)
 
 SRC_DIR (저장소 밖): chapel_darkestmaps.jpg(Darkest Maps), dungeon_rooms.jpg, lava_cathedral_czepeku.jpg(Czepeku), blood_altar.jpg,
 (레이드 초상 그림은 빼기로: 바깥 그림을 그대로 붙이지 않음). 워터마크(머리·꼬리 줄)는 자르기(ZONES crop)로 뺀다.
@@ -247,7 +247,7 @@ def grounds(src, gear, *argv):
 
 
 def extras(src, gear):
-    """바닥 넷(지형을 끈 설정의 256 px 바닥: 시작 칸 둘레 한 조각, 2배)·지도 탭 그림(지하 감옥 지도를 절반·64색, ui/simyeon.webp)."""
+    """바닥 넷(지형을 끈 설정의 256 px 바닥: 시작 칸 둘레 한 조각, 2배)·지도 탭 그림(땅 셋의 그림으로 짠 섬 지도, ui/simyeon.webp)."""
     root = os.path.join(gear, 'yabyss_add')
     fl = os.path.join(root, 'floor_y')
     ui = os.path.join(root, 'ui')
@@ -261,10 +261,10 @@ def extras(src, gear):
         x0 = max(0, min(art.width - 128, sx * ART_T - 52))
         y0 = max(0, min(art.height - 128, sy * ART_T - 52))
         art.crop((x0, y0, x0 + 128, y0 + 128)).resize((256, 256), Image.NEAREST).quantize(palette=pal, dither=Image.Dither.NONE).save(os.path.join(fl, f'y_{zid}.png'), optimize=True)
-    im = Image.open(os.path.join(src, 'dungeon_rooms.jpg')).convert('RGB')
-    im = im.filter(ImageFilter.MedianFilter(3)).quantize(64, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
-    im.save(os.path.join(ui, 'simyeon.webp'), 'WEBP', quality=80, method=6)
-    print('floor', len(idx), 'map', im.size, os.path.getsize(os.path.join(ui, 'simyeon.webp')) // 1024, 'KB')
+    print('floor', len(idx))
+    # 지도 탭 그림: 바깥 그림(dungeon_rooms)을 줄여 붙이지 않고, 심연의 땅 셋의 그림으로 짠 섬 지도 (city_assets.overview, 2026-11-28)
+    from city_assets import overview
+    overview(gear, 'simyeon')
 
 
 if __name__ == '__main__':
