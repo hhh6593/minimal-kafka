@@ -2864,7 +2864,9 @@ function dotHit(e, d, color) {
   if (e.war) d = War.scale(d);
   e.hp -= d;
   e.shown = G.t;
-  if (settings.numbers && G.texts.length < 70) G.texts.push({ x: e.x + rand(-6, 6), y: e.y - e.m.h * e.scale - 4, text: hitNum(d), t: 0, num: true, dot: true, crit: false, color });
+  // (손맛 개편 2: in a hunt a plain one's ticking adds to the one number over the hero; an elite's shows small)
+  if (settings.numbers && clearNums() && !e.kind) sumNumber(d);
+  else if (settings.numbers && G.texts.length < 70) G.texts.push({ x: e.x + rand(-6, 6), y: e.y - e.m.h * e.scale - 4, text: clearNums() ? shortNum(d) : hitNum(d), t: 0, num: true, dot: true, crit: false, color });
   if (e.hp <= 0) killEnemy(e);
 }
 
@@ -5172,6 +5174,7 @@ function update(dt) {
       // 마기지체: every spell turns 1.6 times as fast for a while.
       s.timer -= dt * (G.buffs.haste > G.t ? 1.6 : 1) * (1 + 0.08 * opt('haste')) * (G.hunt ? Hunt.cdK() : 1) // 사냥 기믹: 기세 2단
         * (runCdK || 1); // (직업별 손맛 이동 사격: data.js CLASS_FEEL runCd)
+      if (s.queued) continue; // (in the 시전 대기열: its wait runs on below zero — what it owes)
       // A spell in the 기술 연계 waits, ready, for the others of the chain.
       if (chain.includes(s) && !stalk) {
         s.timer = Math.max(0, s.timer);
@@ -5205,10 +5208,12 @@ function update(dt) {
           continue;
         }
         if (castHold(s, sit)) continue;
+        if (!stalk && castQ() && !QUEUE_SKIP.has(d0.kind) && st0.dmg && st0.cd >= CAST_Q.beat) { queueCast(s); continue; }
         fireSkill(s, 1);
         sit.fired++;
       }
     }
+    if (castQ()) serveCast();
     if (chain.length && !G.chainRun && !G.ambush && chain.every(s => s.timer <= 0) && nearestEnemies(1, 7).length) startChain(chain);
     plainAttack(dt);
     idleLook(dt);
@@ -6701,12 +6706,15 @@ function raidMarks() {
     }
     if (G.t < mk.at + grace) continue;
     mk.done = true;
-    if (!G.dead && mk.tiles.some(([x, y]) => x === p.tx && y === p.ty)) {
+    const struck = !G.dead && mk.tiles.some(([x, y]) => x === p.tx && y === p.ty);
+    if (struck) {
       p.inv = 0;
       hurtPlayer(mk.dmg, null, true);
-      say('붉은 칸에 맞았습니다!', 'warn');
+      say(mk.slam ? '강타에 맞았습니다!' : '붉은 칸에 맞았습니다!', 'warn');
+      if (mk.slam) { G.shake = Math.max(G.shake, 0.3); p.flash = 0.2; }
       if (G.war && G.war.stat) G.war.stat.heroHits = (G.war.stat.heroHits || 0) + 1;
     }
+    if (mk.slam && G.hunt) Hunt.slamFell(mk, struck); // 손맛 개편 3: 정예의 강타 (간파)
   }
   G.marks = G.marks.filter(mk => !mk.done);
 }
@@ -7115,6 +7123,7 @@ function moveEnemies(dt) {
     if (e.kind === 'boss') e.stPrev = e.stun;
     noticeHero(e, p);
     if (e.moving || e.stun > 0) continue;
+    if (e.windup > G.t) continue; // (손맛 개편 3: a champion gathering its 강타 stands, neither walking nor biting)
     if (e.march || e.flee) {
       // Event monsters: the drive walks on in its line; the treasure runs from the hero.
       const far = Math.abs(e.tx - p.tx) > v.w + 3 || Math.abs(e.ty - p.ty) > v.h + 3;
@@ -7505,8 +7514,17 @@ function hurtEnemy(e, dmg, push = null) {
   // Numbers as 바람의나라 연 shows them: stacked over the struck, red and large for a crit,
   // orange for a heavy blow, grey for a light one.
   // 합산 숫자 (deep in a streak): a plain monster's ordinary blow adds to one number over the hero.
-  if (!crit && settings.numbers && !e.kind && !G.allyHitting && !G.training && G.combo.n >= 10 && G.t - G.combo.t < 3) sumNumber(dmg);
+  // 손맛 개편 2 (화면 읽힘, 사냥만): a plain monster's ordinary blow always adds to the one number over the hero (it was only
+  // deep in a streak); a companion's or a 격's blow on a plain one shows nothing; an elite's ordinary blow shows small, at most
+  // one number every CLEAR_NUM.gap s for each (what landed meanwhile added in); a 치명타 or a heavy blow large, in short units.
+  const heavy0 = dmg >= e.maxHp * 0.35;
+  if (clearNums() && !crit && !heavy0 && (!e.kind || G.allyHitting || G.procHitting)) {
+    if (settings.numbers && !e.kind && !G.allyHitting) sumNumber(dmg);
+  } else if (clearNums() && !crit && !heavy0 && settings.numbers && G.t - (e.numShownT ?? -9) < CLEAR_NUM.gap) {
+    e.numAcc = (e.numAcc || 0) + dmg;
+  } else if (!crit && settings.numbers && !e.kind && !G.allyHitting && !G.training && G.combo.n >= 10 && G.t - G.combo.t < 3) sumNumber(dmg);
   else if (crit || settings.numbers || G.training) {
+    if (clearNums() && !crit && !heavy0) { dmg += e.numAcc || 0; e.numAcc = 0; e.numShownT = G.t; }
     // 연's way: every blow its own line, the lines of a quick burst stacked in a column over
     // the struck (up to eight), white (a 치명타 orange and larger); a companion's blows smaller.
     e.numN = G.t - (e.numT || -9) < 0.7 ? ((e.numN || 0) + 1) % 8 : 0;
@@ -7517,17 +7535,17 @@ function hurtEnemy(e, dmg, push = null) {
     // blow's number takes the place of the smallest showing, or is not shown.
     const nums = G.texts.filter(t => t.num && !t.heal && !t.mana && t.t < 0.9);
     let show = true;
-    if (nums.length >= 16) {
+    if (nums.length >= (clearNums() ? CLEAR_NUM.max : 16)) {
       const low = nums.reduce((a, t) => ((t.v || 0) < (a.v || 0) ? t : a), nums[0]);
       if (!crit && (low.v || 0) >= dmg) show = false;
       else G.texts.splice(G.texts.indexOf(low), 1);
     }
     // Over a crowd the numbers of neighbours would print on each other: one that would lands a line up.
     let ny = e.y - e.m.h * e.scale - 8 - e.numN * 17;
-    const nt = hitNum(dmg), nw = nt.length * 6;
+    const nt = clearNums() ? (crit || heavy ? korNum(dmg * NUM_SCALE) : shortNum(dmg)) : hitNum(dmg), nw = nt.length * 6;
     for (let k = 0; k < 4 && nums.some(t => Math.abs(t.y - ny) < 13 && Math.abs(t.x - e.x) < (nw + t.text.length * 6) / 2); k++) ny -= 15;
     if (show) G.texts.push({ x: e.x + rand(-2, 2), y: ny, text: nt, t: 0, num: true, v: dmg,
-      crit, heavy, ally: !!G.allyHitting, color: crit ? '#ff3a2a' : heavy ? '#ffb43a' : '#d8d8d8' });
+      crit, heavy, ally: !!G.allyHitting, small: clearNums() && !crit && !heavy, color: crit ? '#ff3a2a' : heavy ? '#ffb43a' : '#d8d8d8' });
   }
   // 연's strike marks on the struck: a claw slash for blade classes, a burst of fire for a
   // 주술사's heavy blow; a crit stops the world for a blink. Budgeted, not on a whole crowd.
@@ -7759,6 +7777,13 @@ function killRate() {
  * given a number; they add up in one number over the hero that keeps counting (a 치명타 and the
  * big ones' numbers still show). The wall of small numbers was what hid the fight.
  */
+// 손맛 개편 2: where numbers are kept few (a hunt; not a war, a raid nor the 수련장), how many at once and how often an elite's.
+const CLEAR_NUM = { max: 9, gap: 0.3 };
+// (and the pictures: a companion's at DIM_FX.ally, a lingering one past DIM_FX.after s at DIM_FX.linger)
+const DIM_FX = { ally: 0.55, after: 0.7, linger: 0.7 };
+function clearNums() {
+  return !!G && !!G.hunt && !G.war && !G.stage.raid && !G.training;
+}
 function sumNumber(dmg) {
   const p = G.player, f = feel();
   let s = G.sumText;
@@ -7772,7 +7797,7 @@ function sumNumber(dmg) {
   G.sumTotal += dmg;
   G.sumAt = G.t;
   s.v = G.sumTotal;
-  s.text = hitNum(G.sumTotal);
+  s.text = clearNums() ? shortNum(G.sumTotal) : hitNum(G.sumTotal);
   s.x = p.x;
   s.y = p.y - 118;
   if (s.t > 0.2) s.t = 0.2; // kept alive while it counts, without popping again
@@ -8490,6 +8515,95 @@ function fxOn(id, b, o = {}) {
   const h = b.m ? b.m.h * b.scale : HERO_H;
   // (보이는 범위 = 맞는 범위: a picture on one body no larger than that body — o.area: one already fitted to an area)
   return addFx(id, b.x, tall ? b.y + 4 : b.y - h / 2, { anchor: tall ? 'bottom' : 'center', ...(o.area ? {} : { body: bodyTiles(b) }), ...o });
+}
+
+// ---- 손맛 개편 1: 시전 대기열 (사용자 2026-11-28: "스킬 사용이 여전히 겹쳐서 나가서 그런걸까" — 측정: 열두 기술이 제 쿨마다 따로 나가
+// 분당 250~470번, 영웅 위에 그림 4~5장이 늘 겹쳐 무엇이 무엇을 쳤는지 안 읽힘). 사냥(대항전·레이드·수련장 빼고)에서 피해 기술은 준비되면 줄에
+// 서고, CAST_Q.gap 초에 하나씩 나간다(gap 0.4·0.34·0.32·0.3을 재고, 빠른 한 대를 줄 밖으로 뺀 뒤 0.32 — 문서 '손맛 개편'). 줄에서 기다린 만큼은 버리지 않고 그 한 번에 싣는다(k = 1 + 기다린 시간 / 쿨, 최대 kMax+1):
+// 초당 피해는 그대로, 시전은 띄엄띄엄. 줄의 순서는 "가장 많이 밀린 것"(기다림 / 쿨)이 먼저라 짧은 기술은 자주, 긴 기술은 드물게 —
+// 기술마다의 비율이 그대로. 버프·회복·소환·오라는 줄 없이 바로(피해가 아니라 때를 놓치면 안 됨). 쿨이 beat 초 밑인 빠른 한 대(이중공격·
+// 화염주·활쏘기·붕권 같은 직업의 첫 기술)도 줄 밖: 평타처럼 박자를 맡는 작은 그림이고, 줄에 세우면 잡몹 처치가 13~27% 줄었다(한 방에
+// 죽는 잡몹에겐 큰 한 방이 작은 두 방을 못 메움). 쿨이 bigCd 초 이상인 큰 기술과
+// 화면기(screen)는 '큰 기술': 모으기(windup, 영웅 둘레로 좁혀 드는 금빛 고리) → 잠깐 멈춤 → 흔들림, 한 번에 하나만(bigHold 동안 다른
+// 큰 기술은 줄에서 기다림; 작은 기술은 모으는 동안에도 gap마다 나감 — 막으면 처치가 15% 줄었다).
+const CAST_Q = { gap: 0.32, beat: 1.1, windup: 0.24, bigHold: 1.1, bigCd: 6, kMax: 3, stop: 0.05, shake: 0.22 };
+const QUEUE_SKIP = new Set(['buff', 'heal', 'summon', 'aura', 'aura9', 'passive', 'ult', 'regen', 'cleanse', 'totem', 'thorns', 'evade', 'taunt']);
+/** Whether the hero's casts go through the queue here (a hunt; not a war, a raid nor the 수련장). */
+function castQ() {
+  return !!G && !G.war && !G.stage.raid && !G.training && !window.__noCastQ;
+}
+/** A big one: a long wait (bigCd) or a whole-screen technique. */
+function bigCast(s, st) {
+  const d = SKILLS[s.id];
+  return !!d && !!st.dmg && (d.kind === 'screen' || st.cd >= CAST_Q.bigCd);
+}
+/** A ready skill takes its place in the queue (its wait runs on below zero while it stands there: what it owes). */
+function queueCast(s) {
+  const Q = G.castQ || (G.castQ = []);
+  if (s.queued) return;
+  s.queued = true;
+  Q.push(s);
+}
+/** One from the queue, when the gap since the last is over (see CAST_Q). */
+function serveCast() {
+  const Q = G.castQ;
+  if (!Q || !Q.length || G.t < (G.castNext || 0) || G.ambush) return;
+  if (G.chainRun && G.t < G.chainRun.at + G.chainRun.ids.length * CHAIN_GAP) return; // (a 기술 연계 is the moment's own)
+  const p = G.player;
+  let best = -1, bestR = -1;
+  for (let i = 0; i < Q.length; i++) {
+    const s = Q[i];
+    if (!s.queued || !G.skills.includes(s)) { s.queued = false; Q.splice(i--, 1); continue; }
+    const st = stats(s), d = SKILLS[s.id];
+    const rch = st.dmg && !d.heal ? skillReach(d, st) : 0;
+    // (its foes gone out of reach: it leaves the queue and waits ready, as before — what it owed is not kept)
+    if (rch && !G.enemies.some(e => tkFoe(e) && tdist(e, p) <= rch)) { s.queued = false; s.timer = 0; Q.splice(i--, 1); continue; }
+    if (bigCast(s, st) && (G.windup || G.t < (G.bigUntil || 0))) continue; // one big at a time
+    const r = -s.timer / Math.max(0.2, st.cd);
+    if (r > bestR) { bestR = r; best = i; }
+  }
+  if (best < 0) return;
+  const s = Q.splice(best, 1)[0], st = stats(s);
+  s.queued = false;
+  const k = 1 + Math.min(CAST_Q.kMax, Math.max(0, -s.timer) / Math.max(0.2, st.cd));
+  s.timer = 0;
+  G.castQn = (G.castQn || 0) + 1; // (measuring: casts out of the queue and what they carried)
+  G.castQk = (G.castQk || 0) + k;
+  if (!bigCast(s, st)) {
+    fireSkill(s, k);
+    // (from when it was due, not from this frame: a slow phone's long frames do not stretch the gap)
+    G.castNext = (G.castNext && G.t - G.castNext < CAST_Q.gap ? G.castNext : G.t) + CAST_Q.gap;
+    return;
+  }
+  // 큰 기술: 모으기 → 잠깐 멈춤 → 흔들림
+  const run = G;
+  G.windup = { id: s.id, at: G.t + CAST_Q.windup, t0: G.t };
+  G.bigUntil = G.t + CAST_Q.windup + CAST_Q.bigHold;
+  G.castNext = G.t + CAST_Q.gap; // (the small ones go on meanwhile, a gap apart)
+  strikePose('magic');
+  later(CAST_Q.windup, () => {
+    if (G !== run) return;
+    G.windup = null;
+    if (G.dead || !G.skills.includes(s)) return;
+    fireSkill(s, k);
+    hitStop(CAST_Q.stop, 'big');
+    G.shake = Math.max(G.shake, settings.calmFx ? 0.08 : CAST_Q.shake);
+  });
+}
+/** The gathering of a big one: a gold ring closing in on the hero (drawn, not a picture). */
+function drawWindup() {
+  const w = G.windup;
+  if (!w || G.dead) return;
+  const p = G.player, k = Math.min(1, (G.t - w.t0) / Math.max(0.05, w.at - w.t0));
+  const r = TILE * (1.6 - 1.1 * k);
+  ctx.save();
+  ctx.globalAlpha = 0.35 + 0.5 * k;
+  ctx.strokeStyle = '#ffd860';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y - 4, r, r * 0.55, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** One spell going off: its wait starts again and it is cast, k times as strong. */
@@ -13107,6 +13221,18 @@ function castUlt() {
   // screen, 보스 puts eight times the blow into the strongest foe in sight (and a little around it).
   const base = (G.cls.id === 'warrior' ? p.maxHp * 0.9 : 60 + lvl * 12) * pw * (def.k || 1);
   const seen = onScreen();
+  // 손맛 개편 4: a 필살기 thrown while a champion gathers its 강타 breaks it — the red goes, the champion reels (제압)
+  if (G.hunt && !G.war) {
+    for (const mk of G.marks) {
+      if (!mk.slam || mk.done || !mk.by || !seen.includes(mk.by)) continue;
+      mk.done = true;
+      mk.by.windup = 0;
+      applyStatus(mk.by, 'stun', 2);
+      floatText(mk.by.x, mk.by.y - mk.by.m.h * mk.by.scale - 20, '제압!', '#ffe070', true);
+      G.ultBreaks = (G.ultBreaks || 0) + 1;
+    }
+    G.marks = G.marks.filter(mk => !mk.done);
+  }
   // Its call over the hero first, at a caster's size (the technique's own 연 picture).
   if (def.cast && M.fx[def.cast] && !['dash', 'vortex', 'barrage', 'cross', 'totem', 'sanctuary', 'mark', 'chain'].includes(def.mech)) {
     ultPic(def.cast, 0, -26, { follow: true, want: def.castSize || 180 });
@@ -17809,6 +17935,12 @@ function korNum(n) {
   if (man) return `${man}만`;
   return String(n);
 }
+/** 손맛 개편 2: a number in its top unit only, rounded ("1억5842만" → "2억", "5413만7807" → "5414만"): a glance, not a sum. */
+function shortNum(n) {
+  const v = Math.max(0, Math.round(n * NUM_SCALE));
+  for (const [u, c] of [[1e12, '조'], [1e8, '억'], [1e4, '만']]) if (v >= u) return Math.round(v / u) + c;
+  return String(v);
+}
 function shownNum(n) {
   return korNum(n * NUM_SCALE);
 }
@@ -19029,6 +19161,16 @@ function render(now) {
     const pulse = settings.calmFx ? 0.5 : 0.5 + 0.5 * Math.sin((G.t - mk.made) * 9.4);
     ctx.fillStyle = `rgba(220, 30, 20, ${(0.28 + 0.15 * pulse).toFixed(3)})`;
     for (const [x, y] of mk.tiles) ctx.fillRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
+    if (mk.slam) {
+      // 정예의 강타 (손맛 개편 3): each tile's own square filling from its middle as the blow comes, edged — the whole tile full
+      // the moment it falls; only these tiles are struck
+      const k = Math.max(0, Math.min(1, (G.t - mk.made) / Math.max(0.1, mk.at - mk.made))), q = (TILE - 4) * k;
+      ctx.fillStyle = 'rgba(255, 70, 40, 0.42)';
+      for (const [x, y] of mk.tiles) ctx.fillRect(x * TILE + TILE / 2 - q / 2, y * TILE + TILE / 2 - q / 2, q, q);
+      ctx.strokeStyle = 'rgba(255, 210, 120, 0.85)';
+      ctx.lineWidth = 1;
+      for (const [x, y] of mk.tiles) ctx.strokeRect(x * TILE + 1.5, y * TILE + 1.5, TILE - 3, TILE - 3);
+    }
   }
 
   // A boss gathering its 광역기: the whole floor flashes red under the bodies, as 연's boss rooms do.
@@ -19052,6 +19194,7 @@ function render(now) {
   }
 
   if (p.aura && !G.dead) drawAuraRing(p);
+  if (G.windup) drawWindup();
   // (f.floor: a picture laid on the ground — 아공간전개's domain — drawn under the bodies, not over them)
   for (const f of G.fxs) if (f.floor && f.t >= 0) (fxCur = f), drawFx(f.id, f.x, f.y, f.loop ? now : f.t, f.scale, f.rot, f.anchor, f.seenLoop ? fxLife(f.id) : f.loop, f.flip, f.tint);
 
@@ -19107,7 +19250,9 @@ function render(now) {
     const kick = hard && b.kickBig ? (kt < 0.26 ? fl * Math.min(1, kt / 0.04) * (1 - Math.max(0, kt - 0.04) / 0.22) : 0)
       : hard ? (kt < kT ? cf.kick * (1 - kt / kT) : 0) : kt < kT ? cf.kick * (1 - kt / kT) : 0;
     const kk = b.kind === 'boss' || b.kind === 'mini' ? kick * 0.5 : kick;
-    const lx = (b.lunge > 0 ? Math.sign(p.x - b.x) * 3 : 0) + (b.kdx || 0) * kk;
+    // (손맛 개편 3: a champion gathering its 강타 trembles, harder as it comes)
+    const wob = b.windup > G.t && !settings.calmFx ? Math.sin(G.t * 60) * (1 + 2 * Math.max(0, 1 - (b.windup - G.t))) : 0;
+    const lx = (b.lunge > 0 ? Math.sign(p.x - b.x) * 3 : 0) + (b.kdx || 0) * kk + wob;
     const ly = (b.lunge > 0 ? Math.sign(p.y - b.y) * 3 : 0) + (b.kdy || 0) * kk;
     // The treasure-bearer in gold, from a tinted copy made once.
     monsterTint = b.flee ? GOLD_TINT : G.stage.abyss ? (b.kind && b.kind !== 'minion' ? ABYSS_LEAD_TINT : ABYSS_TINT) : null;
@@ -19189,6 +19334,7 @@ function render(now) {
   const trail = !G.war && p.trail, puffs = [];
   // (f.top: drawn over the rest — 화살비폭격's rain is not to be lost under the blasts of the skill that brings it)
   const fxOrder = G.fxs.some(f => f.top) ? G.fxs.filter(f => !f.top).concat(G.fxs.filter(f => f.top)) : G.fxs;
+  const dimFx = clearNums();
   for (const f of fxOrder) {
     if (f.t < 0 || f.floor) continue;
     let x = f.follow ? p.x + f.x : f.on ? f.on.x + f.x : f.x, y = f.follow ? p.y + f.y : f.on ? f.on.y + f.y : f.y;
@@ -19206,6 +19352,12 @@ function render(now) {
     if (f.alpha || f.fadeIn) ctx.globalAlpha = (f.alpha || 1) * (f.fadeIn ? Math.min(1, (f.t - f.skip) / f.fadeIn) : 1);
     // (fadeOut: a held picture of one frame — 절섬's crescent — fading over its last fadeOut seconds)
     if (f.fadeOut && f.life) ctx.globalAlpha *= Math.max(0, Math.min(1, (f.life - f.t) / f.fadeOut));
+    // 손맛 개편 2 (화면 읽힘, 사냥만): the hero's own cast crisp; a companion's (castAs: f.by) see-through, and what lingers on the
+    // ground past its first moment (a zone, a field, a ward away from the hero) fades back a little, so the blow landing now reads.
+    if (dimFx && !f.big) {
+      if (f.by) ctx.globalAlpha *= DIM_FX.ally;
+      else if (!f.follow && f.life > DIM_FX.after * 2 && f.t > DIM_FX.after) ctx.globalAlpha *= 1 - (1 - DIM_FX.linger) * Math.min(1, (f.t - DIM_FX.after) / 0.3);
+    }
     fxCur = f;
     drawFx(f.id, x, y, f.loop ? now : f.t, f.scale, rot, f.anchor, f.seenLoop ? fxLife(f.id) : f.loop, f.flip, f.tint);
     ctx.globalAlpha = 1;
@@ -19249,7 +19401,7 @@ function render(now) {
       drawDigits(t.text, Math.round(t.x), Math.round(t.y), null, 0.32, 'font_gold');
     } else if (t.num && dmgkFont()) {
       // 연's damage lines (font_dmgk, morris9 with its orange material): pop in, settle, rise.
-      const base = t.ally ? 0.42 : t.crit ? 0.95 : t.heavy ? 0.7 : t.dot ? 0.45 : 0.6;
+      const base = t.ally ? 0.42 : t.crit ? 0.95 : t.heavy ? 0.7 : t.dot || t.small ? 0.42 : 0.6;
       // As 연 shows a blow: a plain one white, a 치명타 larger and orange (it pops in white too);
       // a companion's in orange, small.
       const white = M.hud.font_dmgk_w, fresh = t.t < 0.16 && !t.dot && white;

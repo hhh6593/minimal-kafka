@@ -246,7 +246,94 @@ function spawn(dt) {
     beats(dt);
   } else bossFight(dt);
   if (H.act >= 3 && H.goal && !H.goal.over) goalDone(H.goal.step >= goalSteps(H.goal));
+  slamTick();
   if (G.marks.length) A.raidMarks();
+}
+
+// ---------------- 손맛 개편 3: 정예의 강타 (위험)
+// (사용자 2026-11-28 "지켜보는 맛도 없고": fit 장비로 최저 체력 75~82%, 잃은 체력 2~5%, 죽음 0 — 맞아도 아프지 않음.) 잡몹은 그대로
+// 쓸리고, 챔피언·우두머리가 가까이 오면 가끔 '강타'를 모은다: 그 몸이 붉게 떨고, 맞을 칸이 바닥에 붉게(보이는 칸 = 맞는 칸, game.js
+// raidMarks가 그 칸 그대로 판정), 칸 안쪽이 차오르다 꽉 차면 떨어진다. 한 번에 하나, SLAM.every 초 간격. 피해는 영웅 최대 체력의 몫
+// (방어 무시) — 사냥터 등급(G.level)이 낮으면 없음(초반은 순하게), 올라갈수록 세게. 질주로 떨어지기 직전(SLAM.perfect 초 안)에 빠지면
+// '간파': 잠깐 느려지고, 그 정예가 휘청(기절·받는 피해↑), 마력(필살기)이 차고, 질주가 바로 다시 준비된다.
+export const SLAM = {
+  every: [4.5, 7.5], near: 5, warn: 0.9, warnMini: 1.05, fromLvl: 4, fullLvl: 14,
+  share: [0.15, 0.4], mini: 1.2, spare: 0.55, perfect: 0.5, stun: 1.6, weak: 1.5, weakSec: 3, mp: 0.25,
+};
+function slamShare(e) {
+  const G = A.G(), S = SLAM;
+  const k = Math.max(0, Math.min(1, (G.level - S.fromLvl) / (S.fullLvl - S.fromLvl)));
+  const dz = (G.danger && G.danger.t) || 0;
+  return (S.share[0] + (S.share[1] - S.share[0]) * k) * (e.kind === 'mini' ? S.mini : 1) * (1 + 0.04 * dz);
+}
+function slamTick() {
+  const G = A.G(), H = G.hunt, p = G.player, S = SLAM;
+  if (!H || G.dead || G.war || G.stage.raid || G.training || G.level < S.fromLvl) return;
+  if (G.t < (H.slamNext || 20) || G.marks.some(m => m.slam && !m.done)) return;
+  // (위험이지 죽음이 아님: 체력이 SLAM.spare 밑이면 새 강타를 모으지 않는다 — 한 번 맞으면 30~50%까지 내려가되, 거기서 더 몰아치지 않음)
+  if (p.hp < p.maxHp * SLAM.spare) return;
+  let by = null, bd = 99;
+  for (const e of G.enemies) {
+    if ((e.kind !== 'champ' && e.kind !== 'mini') || e.hp <= 0 || e.goal === 'nest' || e.stun > 0 || e.groggyT > G.t) continue;
+    const d = Math.max(Math.abs(e.tx - p.tx), Math.abs(e.ty - p.ty));
+    if (d <= S.near && d < bd) { bd = d; by = e; }
+  }
+  if (!by) return;
+  H.slamNext = G.t + S.every[0] + Math.random() * (S.every[1] - S.every[0]);
+  const T = [], mini = by.kind === 'mini';
+  const add = (x, y) => { if (!(x === by.tx && y === by.ty) && !A.walled(x, y) && !T.some(([a, b]) => a === x && b === y)) T.push([x, y]); };
+  let shape;
+  if (bd <= 1) {
+    // 내려찍기: the tiles round it (a leader's two deep)
+    shape = 'ring';
+    const r = mini ? 2 : 1;
+    for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) add(by.tx + x, by.ty + y);
+  } else {
+    // 돌진 베기: a row from it through the hero and two past (a leader's three wide)
+    shape = 'line';
+    const ox = p.tx - by.tx, oy = p.ty - by.ty, dx = Math.sign(ox), dy = Math.sign(oy);
+    for (let k = 1; k <= bd + 2; k++) {
+      const x = by.tx + Math.round(ox * k / bd), y = by.ty + Math.round(oy * k / bd);
+      add(x, y);
+      if (mini) { if (dx) add(x, y + 1), add(x, y - 1); if (!dx || dy) add(x + 1, y), add(x - 1, y); }
+    }
+  }
+  if (!T.length) return;
+  const warn = mini ? S.warnMini : S.warn;
+  const mk = { tiles: T, at: G.t + warn, made: G.t, dmg: p.maxHp * slamShare(by), share: slamShare(by), slam: shape, by };
+  mk.onFall = () => {
+    if (!(by.hp > 0)) return;
+    by.lunge = 0.3;
+    if (A.audio()) A.audio().play('hit', 'hit', 1, 0.7);
+  };
+  G.marks.push(mk);
+  by.windup = mk.at;
+  G.teleN = (G.teleN || 0) + 1;
+  if (G.t - (H.slamSaid || -99) > 30) { H.slamSaid = G.t; A.say(`${by.name || '정예'}이(가) 강타를 모읍니다 — 붉은 칸에서 벗어나세요! (떨어지기 직전 질주: 간파)`, 'warn'); }
+  note('slam:' + shape);
+}
+/** A slam fell: the hero out of it by a 질주 just before (간파), or struck (game.js raidMarks). */
+function slamFell(mk, hit) {
+  const G = A.G(), p = G.player, S = SLAM, by = mk.by;
+  if (by) by.windup = 0;
+  if (hit) { G.teleHit = (G.teleHit || 0) + 1; return; }
+  const dashed = G.dashFrom && G.dashFrom.t >= mk.at - S.perfect && mk.tiles.some(([x, y]) => x === G.dashFrom.tx && y === G.dashFrom.ty);
+  if (!dashed) return;
+  // 간파
+  G.dodges = (G.dodges || 0) + 1;
+  G.slowmo = Math.max(G.slowmo || 0, 0.3);
+  G.dashReady = G.t;
+  p.mp = Math.min(p.maxMp, p.mp + p.maxMp * S.mp);
+  G.castNext = G.t; // (the next of the 시전 대기열 at once)
+  A.floatText(p.x, p.y - 70, '간파!', '#7ae0ff', true);
+  if (by && by.hp > 0) {
+    A.applyStatus(by, 'stun', S.stun);
+    by.weak = Math.max(by.weak || 1, S.weak);
+    const run = G;
+    A.later(S.weakSec, () => { if (A.G() === run && by.weak === S.weak) by.weak = 1; });
+    A.floatText(by.x, by.y - by.m.h * by.scale - 20, '휘청!', '#ffe070', true);
+  }
+  note('slam:perfect');
 }
 
 function champs(n = 1, aff = null) {
@@ -1071,14 +1158,18 @@ function react(e) {
 }
 
 /** 질주 (Shift / the button). True when it went. */
-function dash() {
+function dash(dir = null) {
   const G = A.G();
   if (!G || !G.hunt || G.dead || G.choosing || G.paused || G.over) return false;
   if (G.t < (G.dashReady || 0)) return false;
   const p = G.player, melee = A.MELEE.has(G.cls.id);
   let dx = p.fdx || 0, dy = p.fdy || 0;
   if (!dx && !dy) dy = 1;
-  if (!melee) { dx = -dx; dy = -dy; } // 후퇴 보법: the caster steps back
+  // (손맛 개편 3: out of a 강타's red the 질주 goes the way the hero is walking, whatever the class — a caster's 후퇴 보법 would
+  // have stepped it back into the red; a way given — the bot's — is taken as it is)
+  const onSlam = G.marks.some(m => m.slam && !m.done && m.tiles.some(([x, y]) => x === p.tx && y === p.ty));
+  if (dir) { dx = Math.sign(dir[0]); dy = Math.sign(dir[1]); if (!dx && !dy) dy = 1; }
+  else if (!melee && !onSlam) { dx = -dx; dy = -dy; } // 후퇴 보법: the caster steps back
   const bx = p.tx, by = p.ty;
   let land = null;
   const passed = [];
@@ -1092,6 +1183,7 @@ function dash() {
   if (!land) return false;
   const quick = G.t - G.combo.t < 0.6;
   G.dashReady = G.t + (quick ? DASH.quick : DASH.cd);
+  G.dashFrom = { t: G.t, tx: bx, ty: by };
   G.dashBtnAt = G.t;
   G.dashUsed = true;
   p.stepping = false;
@@ -1252,7 +1344,9 @@ function hud2(ctx, cv) {
     const txt = w > 0 ? `${w.toFixed(1)}` : '질주';
     if (b._t !== txt) { b._t = txt; b.textContent = txt; }
     b.classList.toggle('ready', w <= 0);
-    b.classList.toggle('glow', chainReady());
+    // (손맛 개편 4: the button glows too while the hero stands in a 강타's red — a 질주 now is a 간파)
+    const p = G.player, onSlam = G.marks.some(m => m.slam && !m.done && m.tiles.some(([x, y]) => x === p.tx && y === p.ty));
+    b.classList.toggle('glow', chainReady() || (onSlam && w <= 0));
   }
 }
 
@@ -2571,7 +2665,7 @@ export function initHunt(api) {
     hud(ctx, cv) { drawStorm(ctx, cv); hud(ctx, cv); hud2(ctx, cv); drawGoalHud(ctx, cv); drawWave(ctx, cv); },
     ground: drawGoal, move, hurtBy, GROUNDS, GROUPS, groundOf: ground,
     open, cam, drawMap, minimap, flowDirs, reach, spawnTile, ambient, sweep, sweepKill, MODES, starTotal,
-    world, speedK, cdK, tryExecute, react, elemOf, dash, cancel, chainPower, hurtTaken, grade, trainTried, firstPicks,
+    world, speedK, cdK, tryExecute, react, elemOf, dash, cancel, chainPower, hurtTaken, grade, trainTried, firstPicks, slamFell, SLAM,
     tick(dt) { tick(dt); },
     PACE, PATHS,
     /** The hunt is left (game.js enterTown): its walled ground's pieces are closed. */
@@ -2580,6 +2674,7 @@ export function initHunt(api) {
   window.__pace = () => { const G = A.G(); return G && G.pace; };
   window.__hunt = () => { const G = A.G(); return G && G.hunt; };
   window.__dash = () => dash();
+  window.__dodge = d => dash(d); // test/bot: a 질주 the given way
   window.__huntGoal = () => goalSpot();
   window.__hazard = k => hazard(k);
   window.__arena = () => { const G = A.G(); return G && G.arena && { id: G.arena.id, stuck: G.arena.stuck || 0, cols: G.arena.map.cols, rows: G.arena.map.rows }; };
