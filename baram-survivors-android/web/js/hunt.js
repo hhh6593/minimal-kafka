@@ -1901,7 +1901,7 @@ function goalStart() {
 }
 
 /** 심연 개편: an objective's i-th fixed place (abyss.js goalSpots), free now (else the nearest free tile round it), or null. */
-export const GOAL_LIMIT = { ab_dungeon: 150, ab_cathedral: 170, ab_chapel: 90 };
+export const GOAL_LIMIT = { ab_dungeon: 150, ab_cathedral: 170, ab_chapel: 90, ct_ruins: 100, ct_downtown: 110 }; // (도시 땅 다시 짜기: 정한 자리 셋을 걸어 도는 몫)
 function fixedSpot(g, i) {
   const at = g.fixed && g.fixed[i % g.fixed.length];
   if (!at) return null;

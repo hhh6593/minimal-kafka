@@ -9,16 +9,18 @@
     city_assets.py mapimg GEAR_DIR [igye|simyeon] [OUT]  지도 탭 그림(땅 그림으로 짠 섬 지도) → GEAR_DIR/ycity_add/ui/igye.webp·yabyss_add/ui/simyeon.webp
 
 SRC_DIR (사용자 제공, 저장소 밖): city_a.jpg·city_b.jpg(픽셀 아트 도심), ruined_crossroad.jpg(폐허 교차로), battlemap_town.jpg
-(전장 마을), aerial_village.jpg(외곽 마을), fantasy_citymap.jpg(지도). 출처는 문서에.
+(전장 마을), aerial_village.jpg(외곽 마을). 출처는 문서에. (fantasy_citymap은 2026-11-28부터 안 씀: 지도 탭은 땅 그림으로 짬)
 
-grounds — 스타일이 다른 그림(픽셀 아트·그린 지도·사진 같은 렌더)을 한 픽셀 세계로 묶는다:
-  1) 그림마다 '원작 픽셀' 크기로 줄인다(ZONES scale: 차 한 대가 15 px 안팎 = city_a·b 그대로; 박스 평균),
+grounds — 스타일이 다른 그림(픽셀 아트·그린 지도·사진 같은 렌더)을 한 픽셀 세계로 묶는다 (짜임은 tools/city_layout.json):
+  1) 조각(pieces)마다 '원작 픽셀' 크기로(scale: 차 한 대가 사람보다 크게 — 외곽·전장 1.0, 폐허 0.88, 도심 픽셀 아트 그대로),
   2) 사진 같은 그림은 살짝 날을 세우고(UnsharpMask),
-  3) 모든 땅이 같은 팔레트(city_a·b에서 뽑은 색 + 다른 셋의 색을 섞어 중앙 분할 96색, 디더 없음)로 — JPG 잡티도 여기서 빠진다,
-  4) 잇기·거울·자르기(ZONES parts)로 사냥터 크기를 만든다(거울 이음이라 이음매가 맞닿는다),
-  5) 게임에서는 원작 픽셀 하나를 화면 2 px로(매니페스트 yhunt px: 2, hunt.js가 최근접으로 키움) — 그래서 저장은 작은 그림(무손실 WebP).
-  걷는 칸(TILE 48 = 원작 24 px): 색·밝기·결(가장자리 밀도)로 먼저 나누고(auto), tools/city_walk.json의 손 고침(사각형 'open'/'wall')을
-  덮은 뒤, 시작 칸에서 이어진 칸만 남긴다(갇힌 섬은 벽). 가장자리 한 줄은 늘 벽(땅 끝·이음매가 닫힘).
+  3) 땅(grounds)은 조각을 거울 없이 놓는다(blocks: 그대로·좌우 뒤집기·90도 돌리기 — 이웃한 두 장이 서로의 거울이 아니게),
+     소품(props: 원본 그림에서 오려 낸 차·전차·짐칸·버스·잔해)을 그림자째 얹고 그 칸은 벽,
+  4) 모든 땅이 같은 팔레트(도심 가중 2 + 다른 셋, 중앙 분할 96색, 디더 없음)로 — JPG 잡티도 여기서 빠진다,
+  5) 게임에서는 원작 픽셀 하나를 화면 2 px로(매니페스트 yhunt px: 2, hunt.js가 최근접으로 키움) — 저장은 땅 한 장(WebP).
+  걷는 칸(TILE 48 = 원작 24 px): 조각의 칸 좌표로 쓴 사각형('open'/'wall')을 조각과 같은 꼴로 돌려 놓고, 땅의 이음매 손 고침·소품 칸을
+  덮은 뒤, 시작 칸에서 이어진 칸만 남긴다(갇힌 섬은 벽). 가장자리 한 줄은 늘 벽.
+  밤 땅(lamps)은 길가 가로등·네온의 빛 지도(<id>_light.webp, abyss.js가 어둠에서 덜어 냄), 목표 자리(spots)·무리터(camps)는 매니페스트로.
 """
 import json
 import os
