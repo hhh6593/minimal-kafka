@@ -6836,6 +6836,8 @@ function raidMarks() {
     const struck = !G.dead && mk.tiles.some(([x, y]) => x === p.tx && y === p.ty);
     if (struck) {
       p.inv = 0;
+    // (QA 2026-11-28: 정예의 강타는 모으던 정예가 쓰러지면 끊긴다 — 전엔 죽은 정예의 붉은 칸이 그대로 떨어졌다)
+    if (mk.slam && mk.by && !mk.fell && !mk.done && (!(mk.by.hp > 0) || !G.enemies.includes(mk.by))) { mk.done = true; mk.by.windup = 0; G.slamCut = (G.slamCut || 0) + 1; continue; }
       hurtPlayer(mk.dmg, null, true);
       say(mk.slam ? '강타에 맞았습니다!' : '붉은 칸에 맞았습니다!', 'warn');
       if (mk.slam) { G.shake = Math.max(G.shake, 0.3); p.flash = 0.2; }
