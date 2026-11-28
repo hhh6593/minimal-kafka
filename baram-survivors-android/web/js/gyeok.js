@@ -213,14 +213,22 @@ Object.assign(GYEOK, {
   // 마령흑월: 마령의 해골(g_grab_ghost)을 검은 달빛으로 — 5×5에 절망, 준 피해를 빨아 옴.
   sh_heukwol: { fxMid: true, name: '마령흑월 반격', on: 'hurt', chance: 0.22, cd: 10, dmg: 3.5, area: 2, fx: 'g_grab_ghost', sizeK: 0.81, tint: SH_TINT.heukwol, st: ['despair', 5], drain: 0.5, self: ['ward', 4, 0.3] },
   sh_heukwolh: { fxMid: true, name: '마령의 눈', on: 'hurt', chance: 0.08, cd: 20, dmg: 2, fx: 'g_grab_ghost', tint: SH_TINT.heukwol, st: ['curse', 5], self: ['ward', 3, 0.15] },
-  // 블랙라이더: 투령의 돌풍(g_wind)을 검은 연기로 — 밀쳐내고 빠져나감. 사이버펑크: 뇌령의 불꽃(g_astra)을 네온으로 — 마비.
-  // 우주복 2088: 빙령의 파편 폭발(g_island_lancer)을 보랏빛 방벽으로 — 둔화와 막음.
-  ct_rider: { fxMid: true, name: '블랙라이더 돌파', on: 'hurt', chance: 0.2, cd: 10, dmg: 1.5, area: 1, fx: 'g_wind', tint: SH_TINT.rider, self: ['speed', 3, 0.3], mech: { push: true } },
-  ct_riderh: { fxMid: true, name: '라이더 헬멧', on: 'hurt', chance: 0.08, cd: 20, dmg: 1, fx: 'g_wind', tint: SH_TINT.rider, st: ['slow', 3], self: ['speed', 3, 0.2] },
-  ct_cyber: { fxMid: true, name: '사이버 방전', on: 'hurt', chance: 0.2, cd: 10, dmg: 2, area: 1, fx: 'g_astra', tint: SH_TINT.neon, st: ['para', 0.8] },
-  ct_cyberh: { fxMid: true, name: '헤드셋 교란', on: 'hurt', chance: 0.08, cd: 20, dmg: 1, fx: 'g_astra', tint: SH_TINT.neon, st: ['para', 0.5], self: ['speed', 3, 0.15] },
-  ct_space: { fxMid: true, name: '2088 에너지 방벽', on: 'hurt', chance: 0.22, cd: 12, dmg: 2, area: 1, fx: 'g_island_lancer', sizeK: 0.98, tint: SH_TINT.space, st: ['slow', 3], self: ['ward', 4, 0.3] },
-  ct_spaceh: { fxMid: true, name: '캡틴 헬멧 방벽', on: 'hurt', chance: 0.08, cd: 20, dmg: 1, fx: 'g_island_lancer', tint: SH_TINT.space, st: ['slow', 3], self: ['ward', 3, 0.15] },
+  // 현대 방어구 (이계의 도시): 세트의 색인 HUD 고리(사용자 허락 시트 hud_rings, tools/fx_hud_sheets.py gx_hud_*)가 맞는 범위에 — 퍼지며 돌다
+  // 스러짐, 3×3의 1.2배(3.6칸: 일반 3.3 × 1.09, 2088 전설 4 × 0.9), 투구는 한 몸(1.4칸). 예전의 연 그림은 친 몸마다 작게(fx2, fx2Tint 그 색).
+  // 블랙라이더 = 주황 고리 + 검은 연기 돌풍(g_wind, 밀쳐내고 빠져나감), 사이버펑크 = 분홍·보라 고리 + 네온 불꽃(g_astra, 마비),
+  // 우주복 2088 = 파랑 고리 + 보랏빛 파편(g_island_lancer, 둔화) + 영웅 위의 보랏빛 돔(시간 방벽 시트의 돔, 그림자 지움: gx_dome — 막음, 따라다님, 영웅이 비쳐 보이게 0.8).
+  ct_rider: { fxMid: true, name: '블랙라이더 돌파', on: 'hurt', chance: 0.2, cd: 10, dmg: 1.5, area: 1, fx: 'gx_hud_rider', fxAlt: 'g_wind', sizeK: 1.09,
+    fx2: 'g_wind', fx2Tint: SH_TINT.rider, self: ['speed', 3, 0.3], mech: { push: true } },
+  ct_riderh: { fxMid: true, name: '라이더 헬멧', on: 'hurt', chance: 0.08, cd: 20, dmg: 1, fx: 'gx_hud_riderh', fxAlt: 'g_wind', fx2: 'g_wind', fx2Tint: SH_TINT.rider,
+    st: ['slow', 3], self: ['speed', 3, 0.2] },
+  ct_cyber: { fxMid: true, name: '사이버 방전', on: 'hurt', chance: 0.2, cd: 10, dmg: 2, area: 1, fx: 'gx_hud_cyber', fxAlt: 'g_astra', sizeK: 1.09,
+    fx2: 'g_astra', fx2Tint: SH_TINT.neon, st: ['para', 0.8] },
+  ct_cyberh: { fxMid: true, name: '헤드셋 교란', on: 'hurt', chance: 0.08, cd: 20, dmg: 1, fx: 'gx_hud_cyberh', fxAlt: 'g_astra', fx2: 'g_astra', fx2Tint: SH_TINT.neon,
+    st: ['para', 0.5], self: ['speed', 3, 0.15] },
+  ct_space: { fxMid: true, name: '2088 에너지 방벽', on: 'hurt', chance: 0.22, cd: 12, dmg: 2, area: 1, fx: 'gx_hud_space', fxAlt: 'g_island_lancer', sizeK: 0.9,
+    fx2: 'g_island_lancer', fx2K: 0.75, fx2Tint: SH_TINT.space, fxSelf: 'gx_dome', selfK: 0.65, selfDy: 6, selfFollow: true, selfAlpha: 0.8, st: ['slow', 3], self: ['ward', 4, 0.3] },
+  ct_spaceh: { fxMid: true, name: '캡틴 헬멧 방벽', on: 'hurt', chance: 0.08, cd: 20, dmg: 1, fx: 'gx_hud_spaceh', fxAlt: 'g_island_lancer', fx2: 'g_island_lancer',
+    fx2Tint: SH_TINT.space, st: ['slow', 3], self: ['ward', 3, 0.15] },
 });
 // 투구 격은 사용자 2026-11-28 "투구 격은 좀 줄여줘": 확률 0.15 → 0.08, 쿨 12~14 → 20초.
 // 새 장비 → 격 (items.js가 sp.gyeok에 넣음). 격이 생겨도 등급은 안 오름: 이 장비들의 pow는 격을 포함해 짠 사다리 값(items.js gyIn).

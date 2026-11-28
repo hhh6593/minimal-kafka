@@ -21,6 +21,9 @@ grounds — 스타일이 다른 그림(픽셀 아트·그린 지도·사진 같�
   걷는 칸(TILE 48 = 원작 24 px): 조각의 칸 좌표로 쓴 사각형('open'/'wall')을 조각과 같은 꼴로 돌려 놓고, 땅의 이음매 손 고침·소품 칸을
   덮은 뒤, 시작 칸에서 이어진 칸만 남긴다(갇힌 섬은 벽). 가장자리 한 줄은 늘 벽.
   밤 땅(lamps)은 길가 가로등·네온의 빛 지도(<id>_light.webp, abyss.js가 어둠에서 덜어 냄), 목표 자리(spots)·무리터(camps)는 매니페스트로.
+  네온 경고(neon, 2026-11-28 사용자 허락 시트 neon_warnings.jpg — SRC_DIR에): 글자 없는 표지(해골·방사능·생물 위험·느낌표 삼각형·자물쇠)를
+  건물 벽(벽 칸 위에만, 걷는 칸은 그대로)에 빛나게, 줄무늬·갈매기 테이프를 바리케이드로(그 칸은 벽), 목표 자리 바닥에 옅은 표지(열린 칸 위에만).
+  검은 바탕을 빼고(알파 = 가장 밝은 채널) 칸에 맞춰 줄여 땅 그림에 섞음 — 바깥 그림을 그대로 붙이지 않음. 밤 땅에서는 그 빛이 빛 지도에.
 """
 import json
 import os
@@ -244,7 +247,114 @@ def compose(src, zid, L=None, hx=1):
     art = art.convert('RGBA')
     art.alpha_composite(shade)
     art.alpha_composite(body)
-    return art.convert('RGB'), walk, cover
+    art = art.convert('RGB')
+    if g.get('neon'):
+        art = neon_dress(src, g, L, art, walk, cover, T, hx)
+    return art, walk, cover
+
+
+# ---- 네온 경고 (2026-11-28, docs/9cha_rules.md "현대 방어구 격 고리·도시 네온"): 사용자가 허락받아 가져온 네온 경고 시트(neon_warnings.jpg,
+# 검은 바탕의 HUD 경고 표지)에서 글자 없는 것만 오려(테이프는 글자 없는 줄무늬 띠만) 땅에 섞는다. layout neon.items: 원본 px 상자,
+# grounds[id].neon: [이름, 칸 x, 칸 y, 칸 w, 칸 h, 꼴, 쓰임] —
+#   wall  건물 벽의 빛나는 간판: 덮는 칸이 모두 벽이어야(걷는 칸은 안 바뀜), 더해서(lighter) 빛남 + 둘레 빛
+#   bar   바리케이드 테이프: 덮는 칸은 벽이 됨(보이는 것 = 맞는 것), 그림자 위에 진하게
+#   floor 목표 자리 바닥의 옅은 표지: 덮는 칸이 모두 열린 칸이어야(grounds에서 검사), 막지 않음
+NEON_MODES = ('wall', 'bar', 'floor')
+
+
+def neon_item(src, L, name, hx):
+    """네온 표지 하나: 원본 상자를 오려 검은 바탕을 알파로 (RGBA, 원본 px)."""
+    key = ('neon', name)
+    if key in _cache:
+        return _cache[key]
+    N = L['neon']
+    it = N['items'][name]
+    a = np.asarray(Image.open(os.path.join(src, N['src'])).convert('RGB').crop(tuple(it['box']))).astype(np.float32)
+    m = a.max(-1)
+    al = np.clip((m - 16) * 255 / (255 - 16), 0, 255)
+    rgb = np.clip(a * 255 / np.maximum(m, 1)[..., None], 0, 255)
+    h, w = m.shape
+    yy, xx = np.mgrid[0:h, 0:w]
+    al *= np.clip(np.minimum.reduce([xx, w - 1 - xx, yy, h - 1 - yy]) / 3, 0, 1)  # (상자 가장자리 0: 이웃 표지의 빛 빼고)
+    out = Image.fromarray(np.dstack([rgb, al]).astype(np.uint8), 'RGBA')
+    _cache[key] = out
+    return out
+
+
+def neon_dress(src, g, L, art, walk, cover, T, hx):
+    """compose의 끝: 땅(grounds[id].neon)의 네온 표지·테이프를 그림에 섞고, 테이프 칸은 벽으로."""
+    from scipy import ndimage
+    a = np.asarray(art).astype(np.float32)
+    for name, tx, ty, tw, th, how, mode in g['neon']:
+        assert mode in NEON_MODES, mode
+        if mode == 'wall' and walk[ty:ty + th, tx:tx + tw].any():
+            raise SystemExit(f'neon {name} at {tx},{ty}: a sign on walkable tiles (walls only)')
+        if mode == 'bar':
+            im = xf_img(neon_bar(neon_item(src, L, name, hx), max(tw, th), T, hx, name), how)
+        else:
+            im = xf_img(neon_item(src, L, name, hx), how)
+            k = min(tw * T / im.width, th * T / im.height) * 0.92
+            if k > 2:
+                raise SystemExit(f'neon {name}: blown up {k:.2f}x (at most 2x of its cell)')
+            im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+        ox = tx * T + (tw * T - im.width) // 2
+        oy = ty * T + (th * T - im.height) // 2
+        p = np.asarray(im).astype(np.float32)
+        rgb, al = p[..., :3], p[..., 3:] / 255
+        ys, xs = slice(oy, oy + im.height), slice(ox, ox + im.width)
+        if mode == 'bar':
+            # 테이프: 그림자(아래·오른쪽) 위에 진하게 (알파 × 1.8), 조금 빛
+            sh = ndimage.shift(al[..., 0], (2 * hx, 2 * hx), order=0)
+            a[ys, xs] *= 1 - (np.clip(sh * 1.8, 0, 1) * 0.45)[..., None]
+            k_al = np.clip(al * 1.8, 0, 1)
+            a[ys, xs] = a[ys, xs] * (1 - k_al) + rgb * k_al
+            walk[ty:ty + th, tx:tx + tw] = False
+            cover.append([tx, ty, tw, th, 'neon:' + name])
+        else:
+            # 간판(더해서 빛남 + 둘레 빛) / 바닥 표지(옅게 칠함)
+            pad = 3 * hx
+            big = np.zeros((im.height + 2 * pad, im.width + 2 * pad, 3), np.float32)
+            big[pad:-pad, pad:-pad] = rgb * al
+            halo = ndimage.gaussian_filter(big, (2.5 * hx, 2.5 * hx, 0))
+            y0, x0 = oy - pad, ox - pad
+            y1, x1 = min(a.shape[0], y0 + big.shape[0]), min(a.shape[1], x0 + big.shape[1])
+            cy0, cx0 = max(0, -y0), max(0, -x0)
+            y0, x0 = max(0, y0), max(0, x0)
+            if mode == 'wall':
+                a[ys, xs] = a[ys, xs] * (1 - al * 0.55) + rgb * al
+                a[y0:y1, x0:x1] += halo[cy0:cy0 + y1 - y0, cx0:cx0 + x1 - x0] * 0.45
+            else:
+                a[ys, xs] = a[ys, xs] * (1 - al * 0.5) + rgb * al * 0.5
+                a[y0:y1, x0:x1] += halo[cy0:cy0 + y1 - y0, cx0:cx0 + x1 - x0] * 0.15
+            cover.append([tx, ty, tw, th, f'{mode}:' + name])
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
+def neon_bar(it, n, T, hx, name):
+    """테이프 바리케이드 한 줄(가로, n칸 × 한 칸): 테이프 띠를 n칸 길이로 줄이고, 얇은 띠(한 칸의 0.6 아래: 경찰선·주의·출입 금지)는
+    두 가닥으로 걸고 양 끝에 기둥 — 그 한 줄 칸이 다 막힌 것으로 보이게(보이는 것 = 맞는 것)."""
+    k = n * T / it.width
+    if k > 2:
+        raise SystemExit(f'neon {name}: blown up {k:.2f}x (at most 2x of its cell)')
+    band = it.resize((n * T, max(1, round(it.height * k))), Image.LANCZOS)
+    out = Image.new('RGBA', (n * T, T))
+    if band.height < 0.6 * T:
+        post = max(2, round(T * 0.12))
+        for c in (0.3, 0.72):
+            out.alpha_composite(band, (0, round(T * c - band.height / 2)))
+        d = ImageDraw.Draw(out)
+        for x in (1, n * T - 1 - post):
+            d.rectangle((x, round(T * 0.14), x + post - 1, round(T * 0.88)), fill=(46, 48, 56, 255))
+            d.rectangle((x, round(T * 0.14), x + post - 1, round(T * 0.14) + max(1, hx)), fill=(150, 150, 160, 255))
+    else:
+        out.alpha_composite(band.crop((0, 0, band.width, min(band.height, T))), (0, max(0, (T - band.height) // 2)))
+    return out
+
+
+def neon_glows(g):
+    """밤 땅의 빛 지도에 더할 네온 빛: [칸 가운데 x, y, 반지름 칸, 세기]."""
+    k = {'wall': (1.4, 200), 'bar': (1.1, 130), 'floor': (1.3, 110)}
+    return [[tx + tw / 2, ty + th / 2, max(tw, th) / 2 * k[m][0], k[m][1]] for _, tx, ty, tw, th, _, m in g.get('neon', [])]
 
 
 def palette(src, L=None):
@@ -371,7 +481,7 @@ def gridpic(art, path):
 LIGHT_K = 4  # 밤 땅의 빛 지도: 칸 하나 = 4 px (abyss.js abyssLights가 어둠에서 덜어 냄)
 
 
-def night_light(art, lamps, r=2.6):
+def night_light(art, lamps, r=2.6, glows=()):
     """밤 땅(도심)의 빛 지도: 가로등마다 둥근 웅덩이(반지름 r칸) + 그림에서 스스로 빛나는 곳(간판·네온·불 켜진 창: 밝고 채도 높은 점)을
     작게. 회색(0~255) = 덜어 낼 어둠의 몫."""
     from scipy import ndimage
@@ -387,6 +497,9 @@ def night_light(art, lamps, r=2.6):
     for lx, ly in lamps:
         d = np.hypot(xx - (lx + 0.5) * LIGHT_K, yy - (ly + 0.5) * LIGHT_K) / (r * LIGHT_K)
         disc = np.maximum(disc, np.clip(1 - d, 0, 1) ** 0.7 * 230)
+    for gx, gy, gr, gs in glows:  # (네온 간판·테이프·바닥 표지의 빛: neon_glows)
+        d = np.hypot(xx + 0.5 - gx * LIGHT_K, yy + 0.5 - gy * LIGHT_K) / (gr * LIGHT_K)
+        disc = np.maximum(disc, np.clip(1 - d, 0, 1) ** 0.8 * gs)
     out = np.maximum(np.clip(glow, 0, 150), disc)
     return Image.fromarray(np.clip(ndimage.uniform_filter(out, 2), 0, 255).astype(np.uint8))
 
@@ -415,6 +528,7 @@ def grounds(src, gear, *argv):
         H, W = walk.shape
         # 손으로 적은 자리는 열린(닿는) 칸이어야
         bad = [f'{k} {pnt[:2]}' for k in ('camps', 'spots') for pnt in g.get(k, []) if not walk[pnt[1], pnt[0]]]
+        bad += [f'neon floor {n[:3]}' for n in g.get('neon', []) if n[6] == 'floor' and not walk[n[2]:n[2] + n[4], n[1]:n[1] + n[3]].all()]
         if bad:
             raise SystemExit(f'{zid}: walls (or cut off): {", ".join(bad)}')
         lamps = g.get('lamps') or []
@@ -441,7 +555,7 @@ def grounds(src, gear, *argv):
         shown.save(os.path.join(out, f'{zid}_base.webp'), 'WEBP', quality=g.get('q_hi' if shown is not art else 'q', 76), method=6)
         meta = {}
         if lamps:
-            lm = night_light(art, lamps)
+            lm = night_light(art, lamps, glows=neon_glows(g))
             z0 = Image.new('L', lm.size, 0)
             Image.merge('RGBA', (z0, z0, z0, lm)).save(os.path.join(out, f'{zid}_light.webp'), 'WEBP', quality=80, alpha_quality=70, method=6)
             lm.save(os.path.join(work, f'{zid}_light.png'))

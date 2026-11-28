@@ -2312,7 +2312,9 @@ function fireGyeok(g, t) {
     const self = M.fx[g.fxSelf] ? g.fxSelf : g.selfAlt && M.fx[g.selfAlt] ? g.selfAlt : null;
     if (self) {
       const sk = g.sizeOn === 'self' ? gyFit(self, size) : (g.selfK || 1) * (self === g.fxSelf ? 1 : g.selfAltK || 1);
-      addFx(self, p.x, p.y + (g.selfDy || 0), { scale: sk, anchor: 'bottom', area: true });
+      // (selfFollow: it goes with the wearer — 2088 방벽의 돔이 걷는 영웅을 덮은 채로)
+      if (g.selfFollow) addFx(self, 0, g.selfDy || 0, { scale: sk, anchor: 'bottom', area: true, follow: true });
+      else addFx(self, p.x, p.y + (g.selfDy || 0), { scale: sk, anchor: 'bottom', area: true });
       // (seen through a little: the hero it stands over stays in sight)
       const f = G.fxs[G.fxs.length - 1];
       if (g.selfAlpha && f && f.id === self) f.alpha = g.selfAlpha;
@@ -2341,7 +2343,7 @@ function fireGyeok(g, t) {
       }
     }
     // A second picture on each struck (청룡's orbs, 주작's flames), a few at most.
-    if (g.fx2 && M.fx[g.fx2]) for (const e of hits.slice(0, 4)) if (g.fx2 !== g.fx || e !== t) { fxOn(g.fx2, e, { scale: gyScale(g.fx2, 0.8 * (g.fx2K || g.fxK || 1)), tint: GY_OWN_DARK.has(g.fx2) ? null : g.tint || null, delay: fxId === g.fx ? g.fx2At || 0 : 0 }); gyLight(g.fx2); }
+    if (g.fx2 && M.fx[g.fx2]) for (const e of hits.slice(0, 4)) if (g.fx2 !== g.fx || e !== t) { fxOn(g.fx2, e, { scale: gyScale(g.fx2, 0.8 * (g.fx2K || g.fxK || 1)), tint: GY_OWN_DARK.has(g.fx2) ? null : g.fx2Tint !== undefined ? g.fx2Tint : g.tint || null, delay: fxId === g.fx ? g.fx2At || 0 : 0 }); gyLight(g.fx2); }
   }
   // The top weapons' 격 (신화, items.js GYEOK_TIER): a soft light round the struck in the family's
   // colour (it was the whole screen; drawn in render), and the blow's way one step further (lv).
