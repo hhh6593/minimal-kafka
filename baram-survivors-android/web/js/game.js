@@ -7151,6 +7151,7 @@ function pickMonster(strong = false) {
 }
 
 function addEnemy(m, kind = null, named = null, pack = 0, spot = null) {
+  if (!m) return null; // (QA 2026-11-28: a ground whose monster pictures failed to load has no pool — 'rank' of undefined every frame; nothing spawns instead)
   const at = spot || ringTile(kind === 'boss' || kind === 'mini');
   if (!at) return null;
   // 사냥 기믹: the monsters grow with the 토벌도 and the act, not the clock.
@@ -7521,6 +7522,9 @@ function mobMark(mk, p) {
     for (let i = mk.tiles.length - 1; i >= 0; i--) {
       const [x, y] = mk.tiles[i];
       if (!free(x, y)) continue;
+      // (QA 2026-11-28: the run is drawn as one straight slide from its tile to this one — the line's rounded steps each clear a corner
+      // that the straight slide can still graze: 대성당 한 칸 기둥, 두 프레임. Not past a tile the straight way does not clear.)
+      if (G.arena && !Hunt.line(by.tx, by.ty, x, y)) continue;
       leave(by);
       by.fx = by.tx; by.fy = by.ty;
       by.tx = x; by.ty = y;
