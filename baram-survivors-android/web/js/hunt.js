@@ -454,6 +454,8 @@ function campTick(G, floor) {
   const p = G.player;
   for (const c of H.camps) {
     c.members = c.members.filter(e => e.hp > 0 && G.enemies.includes(e));
+    // (QA 2026-11-28: a pack felled all in one frame — one 화면기, or one blow each from afar — was never roused, and its 소탕 went unpaid)
+    if (c.members.some(e => !(e.hp > 0))) c.felled = true;
     if (c.members.length) {
       // left far behind on an endless ground: gone, to stand again ahead
       if (!G.arena && !c.aggro && Math.max(Math.abs(c.x - p.tx), Math.abs(c.y - p.ty)) > TERR.gone) {
@@ -465,7 +467,8 @@ function campTick(G, floor) {
     }
     if (c.gone || c.done) continue;
     c.done = true;
-    if (!c.aggro) continue;
+    if (!c.aggro && !c.felled) continue;
+    if (!c.aggro) H.campsQuiet = (H.campsQuiet || 0) + 1;
     // 소탕: the whole pack felled
     H.campsCleared = (H.campsCleared || 0) + 1;
     for (let i = 0; i < TERR.coins; i++) G.drops.push({ x: c.x * A.TILE + A.TILE / 2 + (i - 1) * 18, y: c.y * A.TILE + A.TILE - 6, kind: 'coin' });

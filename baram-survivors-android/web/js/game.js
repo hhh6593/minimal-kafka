@@ -9101,7 +9101,9 @@ function serveCast() {
   let best = -1, bestR = -1;
   for (let i = 0; i < Q.length; i++) {
     const s = Q[i];
-    if (!s.queued || !G.skills.includes(s)) { s.queued = false; Q.splice(i--, 1); continue; }
+    // (QA 2026-11-28: one thrown meanwhile outside the queue — a 기술 연계, 잠행's 암습 — came back here ready-timed: a second cast, its wait zeroed)
+    if (s.queued && s.timer > 0) G.castQStale = (G.castQStale || 0) + 1;
+    if (!s.queued || !G.skills.includes(s) || s.timer > 0) { s.queued = false; Q.splice(i--, 1); continue; }
     const st = stats(s), d = SKILLS[s.id];
     const rch = st.dmg && !d.heal ? skillReach(d, st) : 0;
     // (its foes gone out of reach: it leaves the queue and waits ready, as before — what it owed is not kept)
