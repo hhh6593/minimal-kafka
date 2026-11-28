@@ -367,9 +367,9 @@ function formation(G, kind, n) {
 // 없음, 초반 15~30%, 중반 45%, 후반 55~60%) — 초반은 몰려오는 맛을 익히는 곳, 깊은 곳일수록 찾아다니며 잡는 곳. 사냥터마다 stage.territory로
 // 바꿀 수 있다(0: 없음). 마당이 성겨지는 만큼 한 마리의 경험치·돈·회복약(TERR.reward), 연속 처치의 끊김 시간(TERR.combo)이 는다.
 export const TERR = {
-  share: [[0, 0], [2, 0.15], [5, 0.3], [10, 0.45], [16, 0.55], [22, 0.6]],
+  share: [[0, 0], [2, 0.15], [5, 0.25], [10, 0.5], [16, 0.6], [22, 0.65]],
   pack: [3, 6], sight: 4.5, leash: 14, home: 2, near: [9, 26], apart: 7, gone: 48, max: 16, idle: [1.5, 4],
-  reward: 0.95, combo: 2.5, coins: 3,
+  reward: 0.95, combo: 2.5, coins: 2,
 };
 function terrShare(G = A.G()) {
   if (!G.hunt || G.endless || G.training || G.stage.raid || G.war || A.settings().noTerritory) return 0;
@@ -1162,7 +1162,7 @@ function kill(e) {
     // (judged where it stood: the ring drawn round the spot)
     const S = GOAL_TUNE.streak, R = g.ring, [cx, cy] = ringAt(R.at);
     if (Math.hypot(e.x - cx, e.y - cy) <= S.r * A.TILE) {
-      R.c = G.t - R.lastT <= S.gap ? R.c + 1 : 1;
+      R.c = G.t - R.lastT <= S.gap * (1 + terrShare(G)) ? R.c + 1 : 1; // (영역형: a thinner field, a longer breath between)
       R.lastT = G.t;
       if (R.c >= R.need) {
         A.floatText(cx, cy - 60, `${R.need}연쇄!`, '#ffd84a', true);
@@ -1906,7 +1906,9 @@ function streakFeed(g, n) {
   for (let i = 0; i < n * 3 && n > 0; i++) {
     const s = [x0 + Math.round((Math.random() * 2 - 1) * rr), y0 + Math.round((Math.random() * 2 - 1) * rr)];
     if (!A.free(s[0], s[1]) || (G.arena && !open(s[0], s[1]))) continue;
+    G.noRole = true; // (몬스터 역할: the ring's pack stands in it to be felled — no 원거리 backing out of it, no 방패)
     const e = A.addEnemy(A.pickMonster(), null, null, 0, s);
+    G.noRole = false;
     if (e) { e.stun = Math.max(e.stun || 0, 0.6); e.hp = e.maxHp = e.maxHp * g.ring.m ** GOAL_TUNE.streak.hpExp; n--; }
   }
 }

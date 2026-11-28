@@ -8523,7 +8523,7 @@ function rollSpecial(e) {
   const dry = progress.spDry || 0;
   const dz = dangerNow();
   const kd = e.towerGate ? 'mini' : e.kind; // (신 용궁 탑's guardians as leaders)
-  const chance = (kd === 'boss' ? 0.03 + SP_PITY * dry : { mini: 0.02, champ: 0.005, treasure: 0.05 }[kd] || 0.00003) * (dz ? dz.rew : 1);
+  const chance = (kd === 'boss' ? 0.03 + SP_PITY * dry : { mini: 0.02, champ: 0.005, treasure: 0.05 }[kd] || 0.00003 * (G.hunt ? Hunt.rewardK() : 1)) * (dz ? dz.rew : 1); // (영역형: a plain one's share)
   // (and a smith's piece this place drops itself now and then: armory.js dropFrom)
   const mine = SPECIALS.filter(s => (s.src === G.stage.id || (s.craft && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id)
     && (!s.craft.only || s.craft.only.includes(G.cls.id)))) && (s.kind !== 'shield' || hasShield(G.cls.id))
@@ -8593,6 +8593,8 @@ function rollMats(e) {
     // 사신수 성물: in full only from their 신수's raid (items.js SINSU_GATE), elsewhere a taste.
     const kd = e.towerGate ? 'mini' : e.kind; // (신 용궁 탑's guardians as leaders)
     let n = id.startsWith('sinsu_') ? sinsuCount(id, G.stage.id, kd, progress.raids) : matCount(id, kd, !!G.stage.raid);
+    // 영역형: a plain kill on a thinner field rolls again for its share (Hunt.rewardK), the materials a minute as they were
+    if (!kd && G.hunt && !id.startsWith('sinsu_')) for (let k = Hunt.rewardK() - 1; k > 0; k--) if (Math.random() < Math.min(1, k)) n += matCount(id, kd, false);
     // 금린 below 8등급 (산군 L3, 도깨비대장 L5): one now and then, not 3-5 a boss — the 11등급
     // 금린 set came by the 12th hunt and skipped the raid sets and the craft ladder between.
     if (id === 'gold' && G.level < 8) n = e.kind === 'boss' && Math.random() < 0.35 ? 1 : 0;
