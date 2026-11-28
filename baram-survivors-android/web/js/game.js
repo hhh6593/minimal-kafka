@@ -9,7 +9,7 @@ import { GYEOK, STATUS, gyeokText, dragonGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK
 import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS } from './yeon_sounds.js';
 import { initWar } from './war.js';
 import { initHunt } from './hunt.js';
-import { CITY_ROLES } from './city.js';
+import { CITY_ROLES, CITY_GROUNDS } from './city.js';
 import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, guildOf, raidAffixLine } from './league.js';
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
 import { initCostume, bindCoordi, openCoordi, wornCostume, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, dropDyed, releaseCostume } from './costume.js';
@@ -1505,6 +1505,25 @@ function mapZoomBind() {
 mapZoomBind();
 window.__mapZoom = () => ({ tab: mapTab, ...mapZ() });
 
+/** 전리품 안내 (QA·게임성 2026-11-28: 사흉수의 땅·이계의 도시·새 레이드 카드에 무엇이 떨어지는지가 없어 '어디서 무엇을'을 대장장이에서 거꾸로 찾아야 했다):
+ *  이 땅·레이드가 떨어뜨리는 조합 장비, 정복하면 열리는 조합, 그곳의 고유 재료 — 이 직업의 이름으로. 없으면 ''. */
+const LOOT_MATS = new Set(['hyeoljeong', 'amgyeol', 'igye', 'hoehan', 'seongi', 'jinju', 'silver3', 'sinsu_jujak', 'sinsu_baekho', 'sinsu_cheong', 'sinsu_hyeonmu']);
+function lootLine(id) {
+  const cls = chosenClass, nm = c => specialName(SPECIAL[c.id], cls.id), uniq = a => [...new Set(a)];
+  const mine = c => (!c.only || c.only.includes(cls.id)) && (c.kind !== 'shield' || hasShield(cls.id)) && SPECIAL[c.id];
+  const drops = uniq(CRAFTS.filter(c => mine(c) && c.dropFrom && c.dropFrom.includes(id) && !c.egg).map(nm));
+  const guns = uniq(CRAFTS.filter(c => mine(c) && c.egg && c.home && c.home.includes(id) && c.dropFrom.includes(id)).map(nm));
+  const opens = uniq(CRAFTS.filter(c => mine(c) && c.needs === id && !c.egg).map(nm));
+  const mats = Object.entries(MATS).filter(([k, m]) => LOOT_MATS.has(k) && m.from && m.from.includes(id)).map(([, m]) => m.name);
+  const cut = a => a.length > 3 ? a.slice(0, 3).join('·') + ` 외 ${a.length - 3}` : a.join('·');
+  const parts = [];
+  if (drops.length) parts.push(`떨어짐: ${cut(drops)}`);
+  if (opens.length) parts.push(`${RAIDS.some(r => r.id === id) ? '이기면' : '정복하면'} 조합: ${cut(opens)}`);
+  if (mats.length) parts.push(`재료: ${mats.join('·')}`);
+  if (guns.length) parts.push(`보스의 현대 무기: ${guns.join('·')}`);
+  return parts.length ? `<div class="party loot" style="color:#5a3a10;font-size:11px">${parts.join(' · ')}</div>` : '';
+}
+
 /** The picked ground's card beside the map or list, and the way in. */
 function stageInfo() {
   const s = pickedStage, i = STAGES.indexOf(s), open = unlocked(i);
@@ -1513,7 +1532,7 @@ function stageInfo() {
   $('#stage-info').innerHTML = `<h3>${s.name}</h3><div class="lv">난이도 ${'★'.repeat(Math.min(5, 1 + Math.floor(i / 3)))} · 원작 적정 Lv ${s.lv}</div>
     <p>${s.intro}</p>
     <div class="mons">${show.map(m => `<img src="${monFace(m.id)}" alt="">`).join('')}</div>
-    <div class="boss">보스: <b>${boss.name}</b></div>
+    <div class="boss">보스: <b>${boss.name}</b></div>${lootLine(s.id)}
     <div class="state${progress.cleared[s.id] ? ' done' : ''}">${progress.cleared[s.id] ? '정복한 사냥터'
       : open ? '도전 가능한 사냥터' : `잠김: ${lockReason(i)}`}</div>`;
   // 사냥 기믹: a ground conquered before, three ways in; its 숙련 ★.
@@ -1645,7 +1664,7 @@ function raidInfo(r) {
     <div class="party">${chosenClass.name}(나) Lv ${start}부터 · 공격대 25명${party.length ? ` · 내 다른 직업: ${party.slice(0, 4).join(', ')}` : ''}</div>
     <div class="party raid-roles">역할 ${Object.entries(War.ROLES).map(([id, x]) => `<button data-rrole="${id}" title="${x.desc}" style="font:11px G9,sans-serif;padding:0 5px;margin:0 1px;border:1px solid ${id === role ? '#c08a10' : '#8a7050'};background:${id === role ? '#ffe9a8' : '#f4e6c4'};color:${id === role ? '#7a3a00' : '#4a3a28'}${roles.includes(id) ? '' : ';opacity:0.7'}">${x.name}</button>`).join('')} <small>· 보상 등급은 역할별 기여로</small></div>
     <div class="boss">난이도 ${raidStars(r)} · 보상 ${RAID_GEAR[r.id].pow}등급 세트 · ${won(120 * r.level)} · 레이드주화 ${10 * r.level + (r.gwoe ? 30 : 0)}</div>
-    <div class="party raid-affix" style="color:#7a3a00">${raidAffixLine()}</div>
+    <div class="party raid-affix" style="color:#7a3a00">${raidAffixLine()}</div>${lootLine(r.id)}
     <div class="party" style="color:${combatPower(chosenClass) >= raidPower(r) ? '#1e6a10' : '#9a1800'}">권장 전투력 ${raidPower(r).toLocaleString()} · 내 전투력 ${combatPower(chosenClass).toLocaleString()}</div>
     <div class="party">${raidSet(r.id, chosenClass.id).map(([k, n]) => {
       const owned = bag(chosenClass).includes(`${k}:${GEAR[chosenClass.id][k].indexOf(n)}`);
@@ -8557,6 +8576,24 @@ function rollSpecial(e) {
   emote(Math.random() < 0.5 ? 'really' : 'hehe', G.player);
 }
 
+// 이계의 도시: 그 땅 보스의 현대 무기 (QA·게임성 2026-11-28). 스페셜 몫으로만 떨어질 땐 한 판에 총 하나 약 3%(그 땅의 특수 장비 여덟 가운데 하나) —
+// "현대 무기가 떨어지는 땅"이 30판에 한 번이었다. 이제 보스가 따로 CITY_GUN.boss로 그 땅의 총 하나(아직 없는 것 먼저), 못 받은 보스가
+// CITY_GUN.pity 번 이어지면 반드시(progress.gunDry). 드랍 전용·별 없음·사흉 1단 아래 등급이라 꼭대기는 그대로.
+const CITY_GUN = { boss: 0.2, pity: 5 };
+function rollCityGun(e) {
+  const guns = SPECIALS.filter(s => s.craft && s.craft.egg && s.kind === 'weapon' && s.craft.home && s.craft.home.includes(G.stage.id)
+    && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id));
+  if (!guns.length) return;
+  const dry = progress.gunDry || 0;
+  if (dry + 1 < CITY_GUN.pity && Math.random() >= CITY_GUN.boss) { progress.gunDry = dry + 1; return; }
+  progress.gunDry = 0;
+  const b = bag(G.cls), fresh = guns.filter(s => !b.includes('sp:' + s.id)), pool = fresh.length ? fresh : guns;
+  const sp = pool[Math.floor(Math.random() * pool.length)];
+  G.drops.push({ x: e.x + 24, y: e.y, kind: 'gear', gear: { kind: sp.kind, tier: specialBase(sp, G.cls.id), sp: sp.id }, beam: '#ffe070' });
+  say(`${josa(G.boss.name, '이', '가')} 현대 무기를 떨어뜨렸습니다! (${specialName(sp, G.cls.id)})`, 'warn');
+  G.gunDrops = (G.gunDrops || 0) + 1;
+}
+
 /**
  * 끝없는 지옥's weapons (items.js rollAbyssItem): 고유 only, and rare: the boss a third of the time
  * (the 소 왕 always, his own horn), a leader one in ten, a champion one in a hundred; the rest none.
@@ -8683,6 +8720,7 @@ function killEnemy(e) {
     if (c.n >= 1000) { banner(`${c.n}연속 처치!`); hitStop(0.05, 'streak'); }
   }
   rollSpecial(e);
+  if (e.kind === 'boss' && G.hunt && CITY_GROUNDS.includes(G.stage.id)) rollCityGun(e);
   if (G.stage.abyss) rollAbyss(e);
   rollMats(e);
   // For the 의뢰: every kill counts, by ground, and bosses by ground.

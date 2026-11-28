@@ -369,7 +369,8 @@ function formation(G, kind, n) {
 export const TERR = {
   share: [[0, 0], [2, 0.15], [5, 0.25], [10, 0.5], [16, 0.6], [22, 0.65]],
   pack: [3, 6], sight: 4.5, leash: 14, home: 2, near: [9, 26], apart: 7, gone: 48, max: 16, idle: [1.5, 4],
-  reward: 0.95, combo: 2.5, coins: 2,
+  // chest: every this many packs cleared, a 보물 상자 at the last one (QA·게임성 2026-11-28: 소탕이 돈 두 닢뿐이라 무리를 찾아다닐 까닭이 약했다)
+  reward: 0.95, combo: 2.5, coins: 2, chest: 4,
 };
 function terrShare(G = A.G()) {
   if (!G.hunt || G.endless || G.training || G.stage.raid || G.war || A.settings().noTerritory) return 0;
@@ -453,9 +454,9 @@ function campTick(G, floor) {
   H.campT = G.t;
   const p = G.player;
   for (const c of H.camps) {
-    c.members = c.members.filter(e => e.hp > 0 && G.enemies.includes(e));
     // (QA 2026-11-28: a pack felled all in one frame — one 화면기, or one blow each from afar — was never roused, and its 소탕 went unpaid)
     if (c.members.some(e => !(e.hp > 0))) c.felled = true;
+    c.members = c.members.filter(e => e.hp > 0 && G.enemies.includes(e));
     if (c.members.length) {
       // left far behind on an endless ground: gone, to stand again ahead
       if (!G.arena && !c.aggro && Math.max(Math.abs(c.x - p.tx), Math.abs(c.y - p.ty)) > TERR.gone) {
@@ -472,7 +473,10 @@ function campTick(G, floor) {
     // 소탕: the whole pack felled
     H.campsCleared = (H.campsCleared || 0) + 1;
     for (let i = 0; i < TERR.coins; i++) G.drops.push({ x: c.x * A.TILE + A.TILE / 2 + (i - 1) * 18, y: c.y * A.TILE + A.TILE - 6, kind: 'coin' });
-    if (H.campsCleared === 1 || H.campsCleared % 5 === 0) A.say(`무리를 소탕했습니다! (${H.campsCleared})`);
+    const chest = TERR.chest && H.campsCleared % TERR.chest === 0;
+    if (chest) G.drops.push({ x: c.x * A.TILE + A.TILE / 2, y: c.y * A.TILE + A.TILE + 10, kind: 'chest' });
+    if (chest) A.say(`무리 ${H.campsCleared}개 소탕 — 보물 상자!`, 'sys');
+    else if (H.campsCleared === 1) A.say(`무리를 소탕했습니다! (${TERR.chest}개마다 보물 상자)`);
     note('camp');
   }
   H.camps = H.camps.filter(c => c.members.length);
