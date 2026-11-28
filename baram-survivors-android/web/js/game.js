@@ -1661,7 +1661,7 @@ function raidInfo(r) {
   const tower = r.floors ? `${r.floors.length}층 탑 · 문지기 ${r.floors.filter(f => f.boss).map(f => f.boss.name).join('·')} → ` : ''; // 신 용궁 탑
   $('#stage-info').innerHTML = `<h3>${r.name}</h3><div class="lv">${tower}보스 ${r.boss.name} · ${RAID_BOSS_AT}초에${r.floors ? ' 1층 문지기' : ''} 등장 · ${RAID_LIMIT / 60}분 안에</div>
     <p>${r.intro}. 바닥이 붉게 깜빡이는 칸은 곧 내리친다: 한 칸씩 걸어 피하라.</p>
-    ${r.portrait ? `<div class="party" style="display:flex;gap:6px;align-items:center"><img src="assets/${r.portrait.pic}" alt="" style="width:58px;height:65px;object-fit:cover;border:1px solid #8a7050"><span><b>${r.portrait.name}</b>: “${r.portrait.line}”</span></div>` : ''}
+    ${r.portrait ? `<div class="party" style="display:flex;gap:6px;align-items:center">${r.portrait.pic ? `<img src="assets/${r.portrait.pic}" alt="" style="width:58px;height:65px;object-fit:cover;border:1px solid #8a7050">` : ''}<span><b>${r.portrait.name}</b>: “${r.portrait.line}”</span></div>` : ''}
     <div class="mons"><img src="${monFace((namedMonster(r.boss) || r.boss).id)}" alt=""></div>
     <div class="party">${chosenClass.name}(나) Lv ${start}부터 · 공격대 25명${party.length ? ` · 내 다른 직업: ${party.slice(0, 4).join(', ')}` : ''}</div>
     <div class="party raid-roles">역할 ${Object.entries(War.ROLES).map(([id, x]) => `<button data-rrole="${id}" title="${x.desc}" style="font:11px G9,sans-serif;padding:0 5px;margin:0 1px;border:1px solid ${id === role ? '#c08a10' : '#8a7050'};background:${id === role ? '#ffe9a8' : '#f4e6c4'};color:${id === role ? '#7a3a00' : '#4a3a28'}${roles.includes(id) ? '' : ';opacity:0.7'}">${x.name}</button>`).join('')} <small>· 보상 등급은 역할별 기여로</small></div>

@@ -3,10 +3,10 @@
 심연의 땅 셋(예배당·지하 감옥·용암 대성당)과 최종 레이드 투기장(피의 제단). 이계의 도시(tools/city_assets.py)와 같은 길:
 
     abyss_assets.py grounds SRC_DIR GEAR_DIR [--base]   땅 넷(그림 + 걷는 칸 + 빛 지도) → GEAR_DIR/yabyss_add/yhunt/
-    abyss_assets.py extras SRC_DIR GEAR_DIR             바닥 넷(지형을 끈 설정)·지도 탭 그림(ui/simyeon.webp)·레이드 초상(ui/ab_crusader.webp)
+    abyss_assets.py extras SRC_DIR GEAR_DIR             바닥 넷(지형을 끈 설정)·지도 탭 그림(ui/simyeon.webp)
 
 SRC_DIR (저장소 밖): chapel_darkestmaps.jpg(Darkest Maps), dungeon_rooms.jpg, lava_cathedral_czepeku.jpg(Czepeku), blood_altar.jpg,
-d4_crusader.jpg(Blizzard, Igor Sidorenko). 워터마크(머리·꼬리 줄)는 자르기(ZONES crop)로 뺀다.
+(레이드 초상 그림은 빼기로: 바깥 그림을 그대로 붙이지 않음). 워터마크(머리·꼬리 줄)는 자르기(ZONES crop)로 뺀다.
 
 grounds:
   1) 그림마다 '원작 픽셀' 크기로(ZONES scale: 바닥 격자 한 칸 ≈ 게임 한 칸(원작 24 px) 안팎 — 작은 그림은 키우고 큰 것은 줄임),
@@ -247,8 +247,7 @@ def grounds(src, gear, *argv):
 
 
 def extras(src, gear):
-    """바닥 넷(지형을 끈 설정의 256 px 바닥: 시작 칸 둘레 한 조각, 2배)·지도 탭 그림(지하 감옥 지도를 절반·64색, ui/simyeon.webp)·
-    레이드 카드 초상(십자군 컨셉 그림의 왼쪽 위 인물, ui/ab_crusader.webp)."""
+    """바닥 넷(지형을 끈 설정의 256 px 바닥: 시작 칸 둘레 한 조각, 2배)·지도 탭 그림(지하 감옥 지도를 절반·64색, ui/simyeon.webp)."""
     root = os.path.join(gear, 'yabyss_add')
     fl = os.path.join(root, 'floor_y')
     ui = os.path.join(root, 'ui')
@@ -265,10 +264,7 @@ def extras(src, gear):
     im = Image.open(os.path.join(src, 'dungeon_rooms.jpg')).convert('RGB')
     im = im.filter(ImageFilter.MedianFilter(3)).quantize(64, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
     im.save(os.path.join(ui, 'simyeon.webp'), 'WEBP', quality=80, method=6)
-    cr = Image.open(os.path.join(src, 'd4_crusader.jpg')).convert('RGB').crop((100, 8, 360, 300))
-    cr = cr.resize((cr.width * 2 // 3, cr.height * 2 // 3), Image.LANCZOS)
-    cr.save(os.path.join(ui, 'ab_crusader.webp'), 'WEBP', quality=82, method=6)
-    print('floor', len(idx), 'map', im.size, os.path.getsize(os.path.join(ui, 'simyeon.webp')) // 1024, 'KB', 'crusader', cr.size)
+    print('floor', len(idx), 'map', im.size, os.path.getsize(os.path.join(ui, 'simyeon.webp')) // 1024, 'KB')
 
 
 if __name__ == '__main__':
