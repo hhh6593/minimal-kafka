@@ -196,12 +196,14 @@ Object.assign(GYEOK, {
     mech: { first: 0.6, zone: { r: 1, sec: 4, k: 0.06, drain: 0.3, color: 'blood' } } },
   // 이계의 총 (사흉수의 땅 이스터 에그 셋 + 도시 둘): 그림 없이 코드로 그린 탄도(곧은 빛줄)만 — 쏜 곳 = 맞은 몸.
   // volley: n발, gap초 간격(burst: 그 발마다 쉼), r칸 안의 적에게 차례로(focus: 가장 센 적 하나), k = 한 발의 몫.
-  gun_ak: { name: 'AK 연사', on: 'hit', chance: 0.2, cd: 12, dmg: 3.6, tracer: '255,214,120', mech: { first: 0.16, volley: { n: 7, gap: 0.07, r: 5, k: 0.12 } } },
-  gun_sg: { name: '산탄 사격', on: 'hit', chance: 0.2, cd: 12, dmg: 3.8, tracer: '255,190,110', mech: { first: 0.2, push: true, volley: { n: 6, gap: 0, r: 3, k: 0.14, push: true } } },
-  gun_m4: { name: 'M4 점사', on: 'hit', chance: 0.2, cd: 12, dmg: 4, tracer: '255,230,150', mech: { first: 0.15, volley: { n: 6, gap: 0.06, burst: 3, r: 5, k: 0.15 } } },
-  gun_trg: { name: 'TRG 저격', on: 'hit', chance: 0.15, cd: 14, dmg: 4.4, tracer: '235,245,255', self: ['pierce', 4, 0.2], mech: { first: 0.5, volley: { n: 1, gap: 0.4, r: 7, k: 0.5, focus: true } } },
+  // (gunFx: 그림만 — 허락받은 총구 불꽃 줄 gx_muz0~4·조준선 gx_ret*·탄흔 gx_hole*, game.js gunShot. muzK 배율(칸 셀 ~114×201px), holeK 칸, retK 몸 배)
+  gun_ak: { name: 'AK 연사', on: 'hit', chance: 0.2, cd: 12, dmg: 3.6, tracer: '255,214,120', gunFx: { muz: 'gx_muz0', muzK: 0.4, hole: 'small', holeK: 0.4 }, mech: { first: 0.16, volley: { n: 7, gap: 0.07, r: 5, k: 0.12 } } },
+  gun_sg: { name: '산탄 사격', on: 'hit', chance: 0.2, cd: 12, dmg: 3.8, tracer: '255,190,110', gunFx: { muz: 'gx_muz3', muzK: 0.55, muzFirst: true, hole: 'small', holes: 3, holeK: 0.38 }, mech: { first: 0.2, push: true, volley: { n: 6, gap: 0, r: 3, k: 0.14, push: true } } },
+  gun_m4: { name: 'M4 점사', on: 'hit', chance: 0.2, cd: 12, dmg: 4, tracer: '255,230,150', gunFx: { muz: 'gx_muz1', muzK: 0.42, hole: 'small', holeK: 0.42, ret: 'gx_ret9', retK: 0.75, retEvery: 3 }, mech: { first: 0.15, volley: { n: 6, gap: 0.06, burst: 3, r: 5, k: 0.15 } } },
+  gun_trg: { name: 'TRG 저격', on: 'hit', chance: 0.15, cd: 14, dmg: 4.4, tracer: '235,245,255', self: ['pierce', 4, 0.2],
+    gunFx: { muz: 'gx_muz2', muzK: 0.6, hole: 'big', holeK: 0.95, ret: 'gx_ret1', retK: 1, retLock: true }, mech: { first: 0.5, volley: { n: 1, gap: 0.4, r: 7, k: 0.5, focus: true, aim: 0.3 } } },
   // 우주레이저건: 광선(코드)과 허락받은 에너지 구체(gx_atom)를 맞은 몸·광선이 지난 칸 두 칸마다 한 몸 크기로.
-  gun_laser: { fxMid: true, name: '레이저 관통', on: 'hit', chance: 0.18, cd: 14, dmg: 4.6, tracer: '120,240,255', fx: 'gx_atom', sizeK: 0.35, mech: { first: 0.5, line: { len: 6, k: 0.5, beam: true } } },
+  gun_laser: { fxMid: true, name: '레이저 관통', on: 'hit', chance: 0.18, cd: 14, dmg: 4.6, tracer: '120,240,255', fx: 'gx_atom', sizeK: 0.35, gunFx: { ret: 'gx_ret14', retK: 0.85 }, mech: { first: 0.5, line: { len: 6, k: 0.5, beam: true } } },
   // 방어구 (맞을 때): 갑옷은 둘레 3×3(마령흑월 5×5)에 갚고 몸을 지킴(받는 피해 감소), 투구는 친 하나에게 상태이상 하나와 작은 버프.
   // 환웅'6성·9성: 천자의분노의 하늘 방패(g_anger_son)를 환웅방패와 같은 녹옥으로 — 둘레를 밀쳐내고 막음.
   sh_hwanung6: { fxMid: true, name: "환웅의 천부'6성", on: 'hurt', chance: 0.2, cd: 12, dmg: 1.5, area: 1, fx: 'g_anger_son', tint: SH_TINT.hwanung, self: ['ward', 4, 0.2], mech: { push: true } },

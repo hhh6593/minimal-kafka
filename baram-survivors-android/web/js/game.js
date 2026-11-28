@@ -2466,13 +2466,18 @@ function gyWays(g, m, t, hits, base, lv) {
       }
       // (레이저: 그 줄 끝까지 곧은 광선 — 맞는 칸 = 그린 줄)
       if (m.line.beam) gyLine(p.x, p.y - 24, (p.tx + dx * len) * TILE + TILE / 2, (p.ty + dy * len) * TILE + TILE / 2 - 18, g.tracer || '200,240,255', 'beam');
+      if (m.line.beam) gunShot(g, t, 0, true);
     }
   }
   if (m.volley) {
     // 연사 (총): 첫 발은 맞은 몸에(곧은 탄도), 나머지는 차례로 r칸 안의 적에게 (gyLand 'shot').
     if (g.tracer) gyLine(p.x, p.y - 24, t.x, t.y - 20, g.tracer, 'shot');
     const v = m.volley;
-    for (let i = 0; i < v.n; i++) gyQueue({ at: G.t + 0.05 + v.gap * i + (v.burst ? 0.18 * Math.floor(i / v.burst) : 0), kind: 'shot', g, e: t, i, dmg: D * v.k });
+    gunShot(g, t, 0, true);
+    // (저격: 가장 센 적에 조준선이 먼저 내려앉아 좁혀 든 뒤(v.aim초) 그 몸에 쏨 — 피해·대상 고르기는 그대로)
+    const lock = v.focus ? gunFocus(v) : null;
+    if (lock && g.gunFx && g.gunFx.ret) gunMark('ret', g.gunFx.ret, 0, 0, { e: lock, sc: g.gunFx.retK || 1, life: (v.aim || 0) + 0.25, k0: 1.9 });
+    for (let i = 0; i < v.n; i++) gyQueue({ at: G.t + 0.05 + (v.aim || 0) + v.gap * i + (v.burst ? 0.18 * Math.floor(i / v.burst) : 0), kind: 'shot', g, e: t, i, lock, dmg: D * v.k });
   }
   if (m.chain) gyQueue({ at: G.t + 0.08, kind: 'jump', g, x: t.x, y: t.y, tx: t.tx, ty: t.ty, left: m.chain.n + lv, dmg: D * m.chain.fall, fall: m.chain.fall, st: m.chain.st, seen: hits.slice(0, 8), color: m.chain.color === 'soul' ? '205,170,255' : '200,230,255' });
   if (m.det) {
@@ -2623,11 +2628,12 @@ function gyLand(o) {
     for (const b of G.enemies) if (b.hp > 0 && Math.max(Math.abs(b.tx - p.tx), Math.abs(b.ty - p.ty)) <= v.r) near.push(b);
     if (!near.length) return;
     let e;
-    if (v.focus) e = near.reduce((a, b) => ((b.kind === 'boss') - (a.kind === 'boss') || b.hp - a.hp) > 0 ? b : a);
+    if (v.focus) e = o.lock && o.lock.hp > 0 && near.includes(o.lock) ? o.lock : gunFocus(v);
     else { const c = o.e && o.e.hp > 0 ? o.e : near[0]; near.sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y)); e = near[o.i % Math.min(near.length, 4)]; }
     hurtEnemy(e, o.dmg, v.push ? [Math.sign(e.tx - p.tx), Math.sign(e.ty - p.ty)] : undefined);
     if (v.push) gyShove(e, Math.sign(e.tx - p.tx), Math.sign(e.ty - p.ty));
     gyLine(p.x, p.y - 24, e.x, e.y - 20, g.tracer || '255,220,140', 'shot');
+    gunShot(g, e, o.i);
   } else if (o.kind === 'strike') {
     // A summoned beast's next strike: another foe near (the 용무기's, the same one), else the struck again.
     let e = o.e && o.e.hp > 0 ? o.e : null;
@@ -2767,8 +2773,79 @@ function drawCheongrin() {
   ctx.globalAlpha = 1;
 }
 
+// ---------------------------------------------------------------- 총기류 격의 그림 (2026-11-28, 사용자 허락 시트: tools/fx_src_sheets.py gx_muz*·gx_ret*·gx_hole*)
+// 판정 없는 그림만: 쏜 쪽으로 돌린 총구 불꽃과 연기(영웅의 총구), 맞은 몸 위의 조준선(그 몸을 따라감, 몸 크기), 맞은 몸 발밑의 탄흔(0.9초에 사라짐).
+// 한 풀(GUN_MAX), 그림 하나씩 drawFx로. 탄도 빛줄(gyLine 'shot')은 그대로.
+const GUN_MAX = 48, GUN_HOLE = { small: [0, 13], mid: [13, 26], big: [28, 39] };
+function gunMark(kind, id, x, y, o) {
+  if (!M.fx[id]) return;
+  const ls = G.gun || (G.gun = []);
+  let m = ls.find(q => G.t - q.t0 > q.life);
+  if (!m) {
+    if (ls.length >= GUN_MAX) return;
+    ls.push(m = {});
+  }
+  m.kind = kind; m.id = id; m.x = x; m.y = y; m.t0 = G.t; m.life = o.life; m.sc = o.sc; m.rot = o.rot || 0; m.flip = !!o.flip; m.e = o.e || null; m.k0 = o.k0 || 1;
+}
+/** The strongest foe a 저격 aims at: a boss first, else the most life, within v.r of the hero. */
+function gunFocus(v) {
+  const p = G.player;
+  let best = null;
+  for (const b of G.enemies) {
+    if (!(b.hp > 0) || Math.max(Math.abs(b.tx - p.tx), Math.abs(b.ty - p.ty)) > v.r) continue;
+    if (!best || ((b.kind === 'boss') - (best.kind === 'boss') || b.hp - best.hp) > 0) best = b;
+  }
+  return best;
+}
+/** One shot's pictures: the flash at the hero's muzzle turned to e, a hole (or the spread's few) at e's feet, a reticle on e. */
+function gunShot(g, e, i, first = false) {
+  const a = g.gunFx;
+  if (!a || !e) return;
+  const p = G.player, hy = p.y - 24, ang = Math.atan2(e.y - 20 - hy, e.x - p.x), left = Math.cos(ang) < 0;
+  if (a.muz && (first || !a.muzFirst)) gunMark('muz', a.muz, p.x + Math.cos(ang) * 12, hy + Math.sin(ang) * 12,
+    { sc: a.muzK, rot: left ? ang - Math.PI : ang, flip: left, life: durs(a.muz).reduce((s, d) => s + d, 0) });
+  if (a.hole) {
+    const [h0, h1] = GUN_HOLE[a.hole], n = a.holes || 1;
+    for (let k = 0; k < n; k++) {
+      const j = n > 1 ? TILE * 0.32 : TILE * 0.12;
+      gunMark('hole', 'gx_hole' + (h0 + Math.floor(Math.random() * (h1 - h0))), e.x + rand(-j, j), e.y - 6 + rand(-j, j) * 0.5, { sc: a.holeK, life: 0.9 });
+    }
+  }
+  if (a.ret && !a.retLock && (first || (a.retEvery && i % a.retEvery === 0))) gunMark('ret', a.ret, 0, 0, { e, sc: a.retK || 1, life: 0.45, k0: 1.5 });
+}
+/** px of a one-frame gx picture's drawn part (its longest side), for a size in game pixels. */
+function gunPx(id) {
+  const f = M.fx[id], sh = M.fx[f.src] || f, b = (f.f0 || 0) * 4;
+  return sh.bb ? Math.max(sh.bb[b + 2], sh.bb[b + 3]) || f.w : f.w;
+}
+function drawGunMarks(ground) {
+  if (!G.gun) return;
+  for (const m of G.gun) {
+    const age = G.t - m.t0;
+    if (age < 0 || age > m.life || (m.kind === 'hole') !== ground) continue;
+    if (m.kind === 'hole') {
+      // (탄흔: 몸 크기 이하 — sc는 칸; 끝 0.4초에 옅어짐)
+      ctx.globalAlpha = Math.min(1, (m.life - age) / 0.4) * 0.85;
+      drawFx(m.id, m.x, m.y, 0, Math.min(2, (m.sc * TILE) / gunPx(m.id)), m.rot, 'mid');
+    } else if (m.kind === 'muz') {
+      ctx.globalAlpha = Math.min(1, (m.life - age) / 0.12);
+      drawFx(m.id, m.x, m.y, age, m.sc, m.rot, 'bottom', false, m.flip);
+    } else {
+      // 조준선: 맞은 몸의 가운데에 그 몸 크기로(sc × 몸), 크게 내려와 좁혀 들며 조금 돎
+      const e = m.e;
+      if (!e || e.hp <= 0) continue;
+      const h = e.m ? e.m.h * e.scale : HERO_H, want = Math.max(TILE * 0.9, Math.min(TILE * 1.6, h * 1.05)) * m.sc;
+      const k = 1 + (m.k0 - 1) * Math.max(0, 1 - age / 0.25);
+      ctx.globalAlpha = Math.min(1, age / 0.08, (m.life - age) / 0.12);
+      drawFx(m.id, e.x, e.y - h / 2, 0, (want * k) / gunPx(m.id), (1 - Math.min(1, age / 0.25)) * 0.8, 'mid');
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
 /** Under the bodies: the grounds of the 격 and the marks still to go off. */
 function drawGyeokGround() {
+  drawGunMarks(true);
   // 청린수폭's water on the struck 3x3, spreading as the lightning lands, gone with the last dragon
   if (G.gcr) for (const b of G.gcr) {
     const age = G.t - b.t0;
@@ -2797,6 +2874,7 @@ function drawGyeokGround() {
 }
 /** Over the bodies: the 현무 shell round the hero (seen through), the chains' leaps. */
 function drawGyeokLines() {
+  drawGunMarks(false);
   if (G.gz && M.fx.gy_hm_shell) for (const z of G.gz) {
     if (!z.on || !z.o.shell) continue;
     const age = G.t - z.made, left = z.until - G.t;
@@ -2826,7 +2904,7 @@ function drawGyeokLines() {
       ctx.beginPath();
       ctx.arc(l.x2, l.y2, (l.kind === 'beam' ? 10 : 6) * (0.6 + 0.4 * a), 0, Math.PI * 2);
       ctx.fill();
-      if (age < 0.07) { ctx.fillStyle = 'rgba(255,250,220,0.9)'; ctx.beginPath(); ctx.arc(l.x1, l.y1, l.kind === 'beam' ? 9 : 7, 0, Math.PI * 2); ctx.fill(); } // (총구 불꽃)
+      if (age < 0.07 && l.kind === 'beam') { ctx.fillStyle = 'rgba(255,250,220,0.9)'; ctx.beginPath(); ctx.arc(l.x1, l.y1, l.kind === 'beam' ? 9 : 7, 0, Math.PI * 2); ctx.fill(); } // (총구 불꽃)
       continue;
     }
     if (age >= 0.22) continue;
