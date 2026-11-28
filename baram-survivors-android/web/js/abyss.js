@@ -125,6 +125,15 @@ export function abyssDraw(ctx, G, TILE) {
     ctx.restore();
   }
   const W = G.war;
+  // (피의 제단: 붉은 허공·붉은 바닥 위에서 붉은 예고 칸이 묻히지 않게, 내리칠 칸마다 노란 테두리 — 그린 칸 = 맞는 칸)
+  if (W && G.marks && G.marks.length) {
+    ctx.save();
+    ctx.strokeStyle = '#ffd23a';
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.85;
+    for (const m of G.marks) if (!m.done && m.tiles) for (const [x, y] of m.tiles) ctx.strokeRect(x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4);
+    ctx.restore();
+  }
   if (W && W.abyssSeal) {
     ctx.save();
     for (const e of W.abyssSeal.list) {

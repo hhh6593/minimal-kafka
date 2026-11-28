@@ -2476,7 +2476,7 @@ export const RAIDS = [
     intro: '죽은 고택 깊은 곳, 모든 빛을 삼키는 암흑왕. 일식의 어둠 속 한 조각 빛으로 피하라. 가장 강한 레이드' },
   // 심연 개편 (2026-11-28, abyss.js): 피의 제단 — 핏빛 허공 위 떠 있는 십자 제단(걷는 칸: 허공 = 벽, arena 'ab_altar'), 어둠과 촛불의 빛(abyssLight).
   // 2·3페이즈의 '심연의 봉인'(곁 섬 넷의 봉인석), 고유 패턴 '심연의 손아귀'(가장자리 칸). 원정대장 초상은 레이드 카드에만(portrait).
-  { id: 'raid_abyss', v7: true, bgm: 'BGM_Raid_Hell_3rdBoss', raid: true, title: '피의 제단', after: 'raid_amheuk', arena: 'ab_altar', abyssLight: 0.42, bossHpK: 0.8,
+  { id: 'raid_abyss', v7: true, bgm: 'BGM_Raid_Hell_3rdBoss', raid: true, title: '피의 제단', after: 'raid_amheuk', arena: 'ab_altar', abyssLight: 0.6, bossHpK: 0.8,
     portrait: { pic: 'ui/ab_crusader.webp', name: '심연 원정대장', line: '제단 가장자리는 허공이다. 손아귀가 붉게 물들면 안쪽으로! 봉인이 서면 곁 섬으로 흩어져 봉인석부터 깨라.' },
     lines: {'enter': '피의 제단에 온 것을 환영한다… 끝까지 내려온 자들이여.', 'p1': '심연이 나를 감싼다. 봉인석을 찾아보아라!', 'p2': '가장자리로, 더 가장자리로… 허공이 너희를 부른다.', 'summon': ['제단의 망령들아!', '심연의 장수들이여, 일어나라!'], 'kill': ['허공으로 떨어져라.', '제단에 피 한 방울 더.'], 'killHealer': '살리는 손부터 허공에 던졌다.', 'low': '제단이… 식어 간다…', 'enrage': '제단을 통째로 삼켜 주마!', 'death': '심연은… 바닥이 없다…'},
     name: '피의 제단 레이드', lv: '공대', terrain: 'y_ab_altar', level: 34, open: 'ab_cathedral',
