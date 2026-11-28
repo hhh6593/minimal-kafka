@@ -86,6 +86,8 @@ const BOSS_PATTERNS = {
   haewol: ['crescent', 'pounce'], sahwido: ['sinkhole', 'charge'],
   // 사흉수 확장 (2026-11-28): 사흉수 넷의 고유 패턴 (game.js SAHYUNG_PATTERNS)
   sh_rift: ['goretusk', 'stampede', 'quake'], sh_beach: ['wingstorm', 'pounce', 'rain'], sh_grave: ['gluttony', 'hunt', 'ring'], sh_afterlife: ['chaosrift', 'seal', 'meteor'],
+  // 이계의 도시 (2026-11-28, city.js): 라이더 두목 갈지자 돌격, VR 광전사 무너뜨리기, 저격 대장 일제 사격·포격, 이계 분대장 레이저 소사(game.js 고유)
+  ct_outskirts: ['zigzag', 'charge', 'stampede'], ct_ruins: ['collapse', 'pounce', 'quake'], ct_front: ['volley', 'broadside', 'cross'], ct_downtown: ['laserline', 'broadside', 'hunt'],
 };
 
 // ------------------------------------------------------------------ state
@@ -1370,6 +1372,7 @@ export const GROUPS = {
   hell: { name: '지옥', light: 0.75, tint: 'rgba(230,50,20,0.16)' },
   sky: { name: '하늘 아래', light: 0.9, tint: 'rgba(255,140,40,0.12)' },
   abyss: { name: '끝없는 지옥', light: 1 },
+  city: { name: '이계의 도시', light: 0.9, tint: 'rgba(80,140,255,0.08)' },
 };
 
 // id: [group, goal, hazards, elites]. goal: [kind, n (steps or seconds), label, prop].
@@ -1444,6 +1447,11 @@ export const GROUNDS = {
   sh_beach: G_('hell', ['relay', 4, '붉은 해변 봉화 잇기', 'war_brazier'], ['eruption'], ['burning', 'swift']),
   sh_grave: G_('hell', ['escort', 26, '혼백 상여 호위', 'war_cart3'], [], ['vampiric', 'cursed']),
   sh_afterlife: G_('hell', ['streak', 4, '명부의 망자 연쇄 처치'], ['pillars'], ['cursed', 'shaman']),
+  // 이계의 도시 (2026-11-28): 외곽 추격 · 폐허 균열 부수기 · 전장 포격 버티기 · 도심 이계의 틈 닫기
+  ct_outskirts: G_('city', ['chase', 3, '폭주 오토바이 추격'], ['stampede'], ['swift']),
+  ct_ruins: G_('city', ['destroy', 3, '이계의 균열 부수기', 'war_rocks'], ['rockfall'], ['warding', 'cursed']),
+  ct_front: G_('city', ['survive', 50, '포격 속 광장 버티기', null, 'cannon'], ['cannon'], ['swift', 'warding']),
+  ct_downtown: G_('city', ['purify', 3, '이계의 틈 닫기', 'war_seal'], [], ['shaman', 'burning']),
 };
 
 const AFFIX = {
@@ -2246,15 +2254,37 @@ function arenaStart(G) {
   // again whenever the browser had let it go: a long frame on a slow phone, as the wars found).
   // (game.js loadImage decodes each into a bitmap of its own; another ground's are let go)
   for (const k of Object.keys(A.images)) if (k.startsWith('yhunt/') && !k.startsWith(`yhunt/${G.stage.id}_`)) A.picDrop(k);
-  for (let cy = 0; cy * map.chunk < map.h; cy++)
-    for (let cx = 0; cx * map.chunk < map.w; cx++) {
-      const path = `yhunt/${G.stage.id}_${cx}_${cy}.${map.ext || 'png'}`; // (ext: webp for the grounds since, repack_from_apk.py)
-      if (!A.images[path]) A.loadImage(path);
-    }
+  for (const pc of arenaPieces(G.stage.id, map)) if (!A.images[pc.path]) A.loadImage(pc.path); // (ext: webp for the grounds since, repack_from_apk.py)
   const p = G.player, [sx, sy] = map.start;
   p.x = sx * A.TILE + A.TILE / 2;
   p.y = sy * A.TILE + A.TILE - 6;
   A.heroTile();
+}
+
+// 이계의 도시 (2026-11-28, tools/city_assets.py): a ground stored as one small picture at its art's own pixels (yhunt base [w, h],
+// px: screen px per art pixel, drawn nearest) laid out as its mirror pattern says (tile [nx, ny, h0]: nx by ny copies, mirrored
+// left-right where i + h0 is odd and up-down where j is odd — each copy the mirror of its neighbour, so the seams meet; the walk
+// grid is the whole). Every other ground: its chunks as before.
+function arenaPieces(id, m) {
+  const ext = m.ext || 'png', out = [];
+  if (m.base) {
+    const k = m.px || 1, w = m.base[0] * k, h = m.base[1] * k, [nx, ny, h0] = m.tile || [1, 1, 0];
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++) out.push({ path: `yhunt/${id}_base.${ext}`, x: i * w, y: j * h, w, h, fh: (i + h0) % 2, fv: j % 2, whole: true });
+    return out;
+  }
+  for (let cy = 0; cy * m.chunk < m.h; cy++)
+    for (let cx = 0; cx * m.chunk < m.w; cx++) out.push({ path: `yhunt/${id}_${cx}_${cy}.${ext}`, x: cx * m.chunk, y: cy * m.chunk });
+  return out;
+}
+/** A whole piece drawn at its place (scaled, mirrored). */
+function pieceDraw(g, im, pc, s = 1) {
+  g.save();
+  g.imageSmoothingEnabled = false;
+  g.translate((pc.x + (pc.fh ? pc.w : 0)) * s, (pc.y + (pc.fv ? pc.h : 0)) * s);
+  g.scale(pc.fh ? -1 : 1, pc.fv ? -1 : 1);
+  g.drawImage(im, 0, 0, pc.w * s, pc.h * s);
+  g.restore();
 }
 
 function open(tx, ty) {
@@ -2262,6 +2292,24 @@ function open(tx, ty) {
   if (!R) return true;
   const m = R.map;
   return tx >= 0 && ty >= 0 && tx < m.cols && ty < m.rows && R.walk[ty * m.cols + tx] === 1;
+}
+
+/** 이계의 도시 (2026-11-28, 보이는 곳 = 맞는 곳): is the straight way between two tiles open all along — every tile its line
+ *  crosses open, and no corner cut between two closed ones? For the moves that carry a body more than a step at once (돌진·도약·
+ *  끌어당김·밀쳐내기·보스 돌진): what they pass over must be ground, not a wall or a rooftop. True off an arena. */
+function line(x0, y0, x1, y1) {
+  if (!A.G().arena) return true;
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 4));
+  let px = x0, py = y0;
+  for (let i = 1; i <= n; i++) {
+    const x = Math.round(x0 + (x1 - x0) * i / n), y = Math.round(y0 + (y1 - y0) * i / n);
+    if (x === px && y === py) continue;
+    if (!open(x, y)) return false;
+    if (x !== px && y !== py && !open(px, y) && !open(x, py)) return false; // (a corner cut between two walls)
+    px = x;
+    py = y;
+  }
+  return true;
 }
 
 /** The flow field to the hero, made again when the hero's tile changes. */
@@ -2347,6 +2395,15 @@ function drawMap(ctx, camX, camY) {
   // Into the ground's buffer (game.js drawGroundCached): painted again only as the view leaves it.
   A.drawGroundCached(`hunt:${R.id}`, camX, camY, (g, x0, y0, VW, VH) => {
     let ok = true;
+    if (m.base) { // (이계의 도시: one picture, mirrored)
+      for (const pc of arenaPieces(R.id, m)) {
+        if (pc.x > x0 + VW || pc.y > y0 + VH || pc.x + pc.w < x0 || pc.y + pc.h < y0) continue;
+        const im = arenaBms.get(pc.path) || A.images[pc.path];
+        if (!im || !im.width) { ok = false; continue; }
+        pieceDraw(g, im, pc);
+      }
+      return ok;
+    }
     for (let cy = Math.max(0, Math.floor(y0 / c)); cy * c < Math.min(m.h, y0 + VH); cy++)
       for (let cx = Math.max(0, Math.floor(x0 / c)); cx * c < Math.min(m.w, x0 + VW); cx++) {
         const path = `yhunt/${R.id}_${cx}_${cy}.${m.ext || 'png'}`, im = arenaBms.get(path) || A.images[path];
@@ -2386,12 +2443,12 @@ function minimap(ctx, cv) {
   const p = G.player, T = A.mmFrame('hunt', r, m.w, m.h, p.x, p.y);
   const bg = A.mmBackOf('hunt:' + R.id, m.w, m.h, (g, s) => {
     let ok = true;
-    for (let cy = 0; cy * m.chunk < m.h; cy++)
-      for (let cx = 0; cx * m.chunk < m.w; cx++) {
-        const im = A.images[`yhunt/${R.id}_${cx}_${cy}.${m.ext || 'png'}`];
-        if (!im || !im.width) { ok = false; continue; }
-        g.drawImage(im, cx * m.chunk * s, cy * m.chunk * s, im.width * s, im.height * s);
-      }
+    for (const pc of arenaPieces(R.id, m)) {
+      const im = A.images[pc.path];
+      if (!im || !im.width) { ok = false; continue; }
+      if (pc.whole) pieceDraw(g, im, pc, s);
+      else g.drawImage(im, pc.x * s, pc.y * s, im.width * s, im.height * s);
+    }
     g.fillStyle = 'rgba(0,0,0,0.4)';
     const ts = A.TILE * s;
     for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) if (!R.walk[y * m.cols + x]) g.fillRect(x * ts, y * ts, ts + 0.5, ts + 0.5);
@@ -2481,6 +2538,7 @@ const AMBIENT = {
   newisle: { light: 0.95 },
   hell: { light: 0.75, tint: 'rgba(230,50,20,0.12)', fx: 'embers', edge: 'rgba(200,30,0,0.35)' },
   sky: { light: 0.9, tint: 'rgba(255,140,40,0.10)', fx: 'leaf' },
+  city: { light: 0.95, tint: 'rgba(80,140,255,0.06)' },
 };
 const AMBIENT_GROUND = {
   haunt: { light: 0.6 }, skull: { light: 0.6 }, fox: { light: 0.6 }, volcano: { fx: 'embers', light: 0.8, tint: 'rgba(230,70,20,0.10)' },
@@ -2490,6 +2548,8 @@ const AMBIENT_GROUND = {
   haewol: { light: 0.7, fx: null, tint: 'rgba(60,80,200,0.10)' }, sahwido: { fx: 'dust', tint: 'rgba(255,140,50,0.08)' },
   sh_rift: { light: 0.8, fx: 'dust', tint: 'rgba(90,70,200,0.10)' }, sh_beach: { light: 0.8, fx: 'embers', tint: 'rgba(220,40,30,0.10)' },
   sh_grave: { light: 0.65, fx: null, tint: 'rgba(40,120,110,0.10)' }, sh_afterlife: { light: 0.6, fx: 'embers', tint: 'rgba(120,60,200,0.12)' },
+  ct_outskirts: { light: 0.9, fx: 'leaf', tint: 'rgba(255,150,60,0.06)' }, ct_ruins: { light: 0.85, fx: 'dust' },
+  ct_front: { light: 0.9, fx: 'dust', tint: 'rgba(200,180,120,0.06)' }, ct_downtown: { light: 0.95, fx: null, tint: 'rgba(80,140,255,0.08)' },
 };
 const AMB_PIC = { snow: 'weather_snow', rain: 'csg04_rain', dust: 'weather_tachukbo', bubble: 'bubble_blue', leaf: 'csg04_leaf' };
 
@@ -2673,7 +2733,7 @@ export function initHunt(api) {
     start, note, on, clock, tough, xpK, spawn, kill, hurt, takeK, cleared, stops, cardBonus, stepK, clockText,
     hud(ctx, cv) { drawStorm(ctx, cv); hud(ctx, cv); hud2(ctx, cv); drawGoalHud(ctx, cv); drawWave(ctx, cv); },
     ground: drawGoal, move, hurtBy, GROUNDS, GROUPS, groundOf: ground,
-    open, cam, drawMap, minimap, flowDirs, reach, spawnTile, ambient, sweep, sweepKill, MODES, starTotal,
+    open, line, cam, drawMap, minimap, flowDirs, reach, spawnTile, ambient, sweep, sweepKill, MODES, starTotal,
     world, speedK, cdK, tryExecute, react, elemOf, dash, cancel, chainPower, hurtTaken, grade, trainTried, firstPicks, slamFell, SLAM,
     tick(dt) { tick(dt); },
     PACE, PATHS,
