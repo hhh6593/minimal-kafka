@@ -1448,7 +1448,7 @@ export const GROUNDS = {
   sh_grave: G_('hell', ['escort', 26, '혼백 상여 호위', 'war_cart3'], [], ['vampiric', 'cursed']),
   sh_afterlife: G_('hell', ['streak', 4, '명부의 망자 연쇄 처치'], ['pillars'], ['cursed', 'shaman']),
   // 이계의 도시 (2026-11-28): 외곽 추격 · 폐허 균열 부수기 · 전장 포격 버티기 · 도심 이계의 틈 닫기
-  ct_outskirts: G_('city', ['chase', 3, '폭주 오토바이 추격'], ['stampede'], ['swift']),
+  ct_outskirts: G_('city', ['chase', 3, '폭주 오토바이 추격'], [], ['swift']), // (좁은 길: 몰이 위협 없이 — 봇 2026-11-28)
   ct_ruins: G_('city', ['destroy', 3, '이계의 균열 부수기', 'war_rocks'], ['rockfall'], ['warding', 'cursed']),
   ct_front: G_('city', ['survive', 50, '포격 속 광장 버티기', null, 'cannon'], ['cannon'], ['swift', 'warding']),
   ct_downtown: G_('city', ['purify', 3, '이계의 틈 닫기', 'war_seal'], [], ['shaman', 'burning']),
@@ -2299,15 +2299,12 @@ function open(tx, ty) {
  *  끌어당김·밀쳐내기·보스 돌진): what they pass over must be ground, not a wall or a rooftop. True off an arena. */
 function line(x0, y0, x1, y1) {
   if (!A.G().arena) return true;
-  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 4));
-  let px = x0, py = y0;
+  // (the body's footprint, 0.35 of a tile round its middle, sampled eight times a tile along the way: a way that only grazes a
+  // wall's corner is shut too — the drawn glide passes through what the footprint touches)
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 8)), F = 0.35;
   for (let i = 1; i <= n; i++) {
-    const x = Math.round(x0 + (x1 - x0) * i / n), y = Math.round(y0 + (y1 - y0) * i / n);
-    if (x === px && y === py) continue;
-    if (!open(x, y)) return false;
-    if (x !== px && y !== py && !open(px, y) && !open(x, py)) return false; // (a corner cut between two walls)
-    px = x;
-    py = y;
+    const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n;
+    for (const [ox, oy] of [[-F, -F], [F, -F], [-F, F], [F, F]]) if (!open(Math.round(x + ox), Math.round(y + oy))) return false;
   }
   return true;
 }

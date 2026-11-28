@@ -2294,15 +2294,15 @@ export const STAGES = [
   // 도올의 틈에서 갈라진 봉인 너머로 열린 '이계의 틈': 현대 도시의 땅 넷(외곽 → 폐허 → 전장 → 도심), 사흉수의 땅과 같은 L27~30.
   // 땅 그림은 사용자가 가져온 무료 도시 그림(tools/city_assets.py grounds, 지도 탭 '이계'), 몬스터는 원작 아바타의 현대 옷·총(ct_*),
   // 음악은 APK에 있는 것. v6: 스페셜 순서가 모든 v5 뒤. 장비는 city.js(현대 무기·방어구), 보스 패턴 hunt.js BOSS_PATTERNS.
-  { id: 'ct_outskirts', v6: true, deep: 0.75, bgm: 'BGM_Sahwido_SunsetHill', name: '이계의 외곽 마을', lv: '이계', terrain: 'y_ct_outskirts', map: 'igye', at: [0.2, 0.78],
+  { id: 'ct_outskirts', v6: true, deep: 0.7, bgm: 'BGM_Sahwido_SunsetHill', name: '이계의 외곽 마을', lv: '이계', terrain: 'y_ct_outskirts', map: 'igye', at: [0.2, 0.78],
     level: 27, open: 'sh_rift', monsters: ['ct_school', 'ct_rider', 'ct_suit'],
     mini: { id: 'ct_school', name: '교복 불량배 짱', scale: 1.35 }, boss: { id: 'ct_rider', name: '폭주 라이더 두목', scale: 1.7 },
     intro: '도올의 틈 너머 갈라진 이계의 틈. 낙엽 진 외곽 마을에 낯선 옷의 무리가 오토바이를 몰고 나타난다' },
-  { id: 'ct_ruins', v6: true, deep: 0.8, bgm: 'nx_26_Glowing_Ash', name: '이계의 폐허 교차로', lv: '이계', terrain: 'y_ct_ruins', map: 'igye', at: [0.42, 0.55],
+  { id: 'ct_ruins', v6: true, deep: 0.75, bgm: 'nx_26_Glowing_Ash', name: '이계의 폐허 교차로', lv: '이계', terrain: 'y_ct_ruins', map: 'igye', at: [0.42, 0.55],
     level: 28, open: 'ct_outskirts', monsters: ['ct_vr', 'ct_punk', 'ct_school', 'ct_dj'],
     mini: { id: 'ct_punk', name: '사이버펑크 선동 대장', scale: 1.3 }, boss: { id: 'ct_vr', name: 'VR 광전사', scale: 1.8 },
     intro: '무너진 고가와 갈라진 사거리. 빛나는 장갑의 VR 광전사가 폐허를 무너뜨리며 덮쳐 온다' },
-  { id: 'ct_front', v6: true, deep: 0.85, bgm: 'nx_10_4way_battle', name: '이계의 전장 군부대', lv: '이계', terrain: 'y_ct_front', map: 'igye', at: [0.66, 0.72],
+  { id: 'ct_front', v6: true, deep: 0.8, bgm: 'nx_10_4way_battle', name: '이계의 전장 군부대', lv: '이계', terrain: 'y_ct_front', map: 'igye', at: [0.66, 0.72],
     level: 29, open: 'ct_ruins', monsters: ['ct_army', 'ct_shield', 'ct_dj', 'ct_suit'],
     mini: { id: 'ct_shield', name: '진압대장', scale: 1.3 }, boss: { id: 'ct_army', name: '특공대 저격 대장', scale: 1.8 },
     intro: '전차가 멈춰 선 광장. 방패 진압대가 길을 막고, 저격 대장의 일제 사격과 포격이 쏟아진다' },

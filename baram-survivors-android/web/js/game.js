@@ -13609,7 +13609,7 @@ function tigerFollow(pet, x, y, walkDx, belowPet, speed, dt) {
   const A_ = G && G.arena && !G.war, far = A_ && !Hunt.line(...tkTile(pet.x, pet.y), ...tkTile(hx, hy));
   if (A_ && !Hunt.open(...tkTile(hx, hy))) { hx = x; hy = y + 4; }
   const dx = hx - pet.x, dy = hy - pet.y, d = Math.hypot(dx, dy);
-  if (d > TILE * 8 || (A_ && (far || !Hunt.line(...tkTile(pet.x, pet.y), ...tkTile(hx, hy))))) { pet.x = hx; pet.y = hy; pet.walking = false; return; }
+  if (d > TILE * 8 || (A_ && (far || !Hunt.open(...tkTile(pet.x, pet.y))))) { pet.x = hx; pet.y = hy; pet.walking = false; return; }
   // Walking starts past 12px and stops under 3 (no flicker between the two at one distance).
   pet.walking = pet.walking ? d > 3 : d > 12;
   if (pet.walking) {
