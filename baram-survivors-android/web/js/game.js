@@ -5,7 +5,7 @@ import {
   ROLE_NAMES, ROLE_GATE, MON_ROLE_ID, MON_ROLE_NAME,
 } from './data.js';
 import { Audio } from './audio.js';
-import { GYEOK, STATUS, gyeokText, dragonGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK, ABYSS_TINT as GY_ABYSS_TINT, GYEOK_SIZE, GYEOK_SIZE_MAX } from './gyeok.js';
+import { GYEOK, STATUS, gyeokText, dragonGyeok, baekGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK, ABYSS_TINT as GY_ABYSS_TINT, GYEOK_SIZE, GYEOK_SIZE_MAX } from './gyeok.js';
 import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS } from './yeon_sounds.js';
 import { initWar } from './war.js';
 import { initHunt } from './hunt.js';
@@ -2085,7 +2085,9 @@ function applyGear() {
     const sp = g[k + 'Sp'] && SPECIAL[g[k + 'Sp']];
     if (!sp) continue;
     if (sp.gyeok && GYEOK[sp.gyeok]) {
-      const g0 = tierGyeok({ id: sp.gyeok, ...GYEOK[sp.gyeok] }, k === 'weapon' ? eff : null, familyTint(sp));
+      // (용무기 백: 그 직업의 용X제십격'백, 흰 빛 — gyeok.js baekGyeok)
+      const own = sp.gyeok === 'dragon_baek' ? baekGyeok(c) : GYEOK[sp.gyeok];
+      const g0 = tierGyeok({ id: sp.gyeok, ...own }, k === 'weapon' ? eff : null, sp.gyeok === 'dragon_baek' ? '#ffffff' : familyTint(sp));
       // The abyss uniques: their 격's ways' pictures larger still (태초 is already at the top tier of tierGyeok).
       const top = k === 'weapon' && !sp.taecho && sp.rarity ? TOP_GYEOK_FX.abyss : 0;
       gy.push({ ...g0, fxK: (g0.fxK || 1) * (top || 1), tier: gyeokTierOf(k, sp, k === 'weapon' ? eff : 0) });
@@ -2102,6 +2104,13 @@ function applyGear() {
     gy.push({ ...tierGyeok({ id: 'dragon', ...dg }, eff, dtint), tier: dtier });
     p.dragonCut = dg.cdCut;
     if (ss && SINSU[ss] && step >= 10) gy.push({ ...tierGyeok({ id: SINSU[ss].gyeok, ...GYEOK[SINSU[ss].gyeok] }, eff, dtint), tier: 'final' });
+  }
+  // 용무기 백 (신규 장비 격): 제십에서 가져온 것 그대로 — 핵심 기술 재사용 -50%와 사신수 각인 격(흰 빛으로 번쩍).
+  const bsp = g.weaponSp && SPECIAL[g.weaponSp];
+  if (bsp && bsp.gyeok === 'dragon_baek') {
+    p.dragonCut = GYEOK.dragon_baek.cdCut;
+    const ss = (progress.dragonSinsu || {})[c];
+    if (ss && SINSU[ss]) gy.push({ ...tierGyeok({ id: SINSU[ss].gyeok, ...GYEOK[SINSU[ss].gyeok] }, eff, '#ffffff'), tier: 'final' });
   }
   p.gyeoks = gy;
   p.judge = g.weaponSp && SPECIAL[g.weaponSp] && SPECIAL[g.weaponSp].craft && SPECIAL[g.weaponSp].craft.judge ? JUDGE_EDGE[g.weaponSp] || 0 : 0;
@@ -2138,6 +2147,7 @@ const GYEOK_LEGEND_FAM = new Set(['gold', 'steel']);
 const GYEOK_LEGEND_CRAFT = new Set(['cr_baekje_weapon', 'cr_baekje_weapon2', 'cr_baekje_weapon3', 'cr_brit_weapon', 'cr_maryeong_weapon']);
 const GYEOK_LEGEND_RANK = 14.5;
 function gyeokTierOf(kind, sp, rank) {
+  if (sp.craft && sp.craft.gyTier) return sp.craft.gyTier; // (신규 장비 격: gyeok.js NEW_GEAR_TIER)
   const fam = familyOf(sp);
   if (GYEOK_FINAL_FAM.has(fam) || (sp.craft && sp.craft.final)) return 'final'; // (최종 방패: items.js FINAL_SHIELDS)
   if (kind !== 'weapon') return 'normal';
@@ -2316,7 +2326,10 @@ function fireGyeok(g, t) {
     } else {
       // (its tier's size, the same for every 격 of the tier — 사용자 승인: 최종 등급 격은 판정보다 크게, 상한 8.5칸)
       // (no gyScale: the table bounds it — 주작비상's fire three screens high was before it)
-      fxOn(fxId, t, { scale: gyFit(fxId, size), tint: g.tint || null, area: true, cap: size });
+      // (fxMid, 신규 장비 격: the drawn part's middle on the struck tile's middle — the area it strikes — not hung from
+      // 연's pivot, which a picture grown to 4~6 tiles carried tiles off it; fxAtTile)
+      if (g.fxMid) fxAtTile(fxId, t.tx, t.ty, { scale: gyFit(fxId, size), tint: g.tint || null, area: true, cap: size });
+      else fxOn(fxId, t, { scale: gyFit(fxId, size), tint: g.tint || null, area: true, cap: size });
       gyLight(fxId);
     }
     // Over every tile of the struck 3x3, the middle first (청린수폭's burst of water; with its 청룡,
@@ -2449,9 +2462,17 @@ function gyWays(g, m, t, hits, base, lv) {
           dealt += hurtEnemy(e, D * m.line.k, [dx, dy]) || 0;
           if (m.line.push) gyShove(e, dx, dy);
         }
-        if (i % 2 === 0 && M.fx[g.fx] && fxBudget('gyway', 4)) addFx(g.fx, (p.tx + dx * i) * TILE + TILE / 2, (p.ty + dy * i) * TILE + TILE / 2, { scale: 0.45, delay: 0.03 * i });
+        if (i % 2 === 0 && M.fx[g.fx] && fxBudget('gyway', 4)) addFx(g.fx, (p.tx + dx * i) * TILE + TILE / 2, (p.ty + dy * i) * TILE + TILE / 2, { scale: 0.45, delay: 0.03 * i, tint: g.tint || null });
       }
+      // (레이저: 그 줄 끝까지 곧은 광선 — 맞는 칸 = 그린 줄)
+      if (m.line.beam) gyLine(p.x, p.y - 24, (p.tx + dx * len) * TILE + TILE / 2, (p.ty + dy * len) * TILE + TILE / 2 - 18, g.tracer || '200,240,255', 'beam');
     }
+  }
+  if (m.volley) {
+    // 연사 (총): 첫 발은 맞은 몸에(곧은 탄도), 나머지는 차례로 r칸 안의 적에게 (gyLand 'shot').
+    if (g.tracer) gyLine(p.x, p.y - 24, t.x, t.y - 20, g.tracer, 'shot');
+    const v = m.volley;
+    for (let i = 0; i < v.n; i++) gyQueue({ at: G.t + 0.05 + v.gap * i + (v.burst ? 0.18 * Math.floor(i / v.burst) : 0), kind: 'shot', g, e: t, i, dmg: D * v.k });
   }
   if (m.chain) gyQueue({ at: G.t + 0.08, kind: 'jump', g, x: t.x, y: t.y, tx: t.tx, ty: t.ty, left: m.chain.n + lv, dmg: D * m.chain.fall, fall: m.chain.fall, st: m.chain.st, seen: hits.slice(0, 8), color: m.chain.color === 'soul' ? '205,170,255' : '200,230,255' });
   if (m.det) {
@@ -2596,6 +2617,17 @@ function gyLand(o) {
     }
     const id = M.fx[g.fx] ? g.fx : null;
     if (id && fxBudget('gyway', 4)) { addFx(id, x, y - 14, { scale: (o.kind === 'ray' ? 0.5 : 0.55) * Math.min(1.6, g.fxK || 1), tint: g.tint || null }); gyLight(id); }
+  } else if (o.kind === 'shot') {
+    // 한 발: 저격은 가장 센 적(보스 먼저), 아니면 맞은 몸 둘레 r칸 안의 적을 차례로 돌며 — 영웅에서 그 몸까지 곧은 탄도.
+    const p = G.player, v = g.mech.volley, near = [];
+    for (const b of G.enemies) if (b.hp > 0 && Math.max(Math.abs(b.tx - p.tx), Math.abs(b.ty - p.ty)) <= v.r) near.push(b);
+    if (!near.length) return;
+    let e;
+    if (v.focus) e = near.reduce((a, b) => ((b.kind === 'boss') - (a.kind === 'boss') || b.hp - a.hp) > 0 ? b : a);
+    else { const c = o.e && o.e.hp > 0 ? o.e : near[0]; near.sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y)); e = near[o.i % Math.min(near.length, 4)]; }
+    hurtEnemy(e, o.dmg, v.push ? [Math.sign(e.tx - p.tx), Math.sign(e.ty - p.ty)] : undefined);
+    if (v.push) gyShove(e, Math.sign(e.tx - p.tx), Math.sign(e.ty - p.ty));
+    gyLine(p.x, p.y - 24, e.x, e.y - 20, g.tracer || '255,220,140', 'shot');
   } else if (o.kind === 'strike') {
     // A summoned beast's next strike: another foe near (the 용무기's, the same one), else the struck again.
     let e = o.e && o.e.hp > 0 ? o.e : null;
@@ -2626,14 +2658,14 @@ function gyLand(o) {
 }
 
 /** A chain's leap: a jagged line between two bodies for a fifth of a second (pooled). */
-function gyLine(x1, y1, x2, y2, rgb) {
+function gyLine(x1, y1, x2, y2, rgb, kind = null) {
   const ls = G.gl || (G.gl = []);
-  let l = ls.find(x => !(G.t - x.t0 < 0.22));
+  let l = ls.find(x => !(G.t - x.t0 < 0.3));
   if (!l) {
     if (ls.length >= GL_MAX) return;
     ls.push(l = {});
   }
-  l.x1 = x1; l.y1 = y1; l.x2 = x2; l.y2 = y2; l.t0 = G.t; l.rgb = rgb; l.seed = Math.random() * 100;
+  l.x1 = x1; l.y1 = y1; l.x2 = x2; l.y2 = y2; l.t0 = G.t; l.rgb = rgb; l.seed = Math.random() * 100; l.kind = kind;
 }
 
 // ---------------------------------------------------------------- 청린수폭's 청룡 (gyeok.js cheongrin)
@@ -2777,6 +2809,26 @@ function drawGyeokLines() {
   ctx.lineJoin = 'round';
   for (const l of G.gl) {
     const age = G.t - l.t0;
+    if (l.kind) {
+      // 총의 탄도·레이저 광선 (신규 장비 격): 곧은 빛줄, 끝에 맞은 자리의 작은 불꽃 — 코드로 그린 빛만
+      const life = l.kind === 'beam' ? 0.3 : 0.18;
+      if (age >= life) continue;
+      const a = 1 - age / life;
+      for (const [lw, al] of l.kind === 'beam' ? BEAM_PASSES : SHOT_PASSES) {
+        ctx.strokeStyle = `rgba(${l.rgb},${(al * a).toFixed(2)})`;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.moveTo(l.x1, l.y1);
+        ctx.lineTo(l.x2, l.y2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = `rgba(${l.rgb},${(0.8 * a).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(l.x2, l.y2, (l.kind === 'beam' ? 10 : 6) * (0.6 + 0.4 * a), 0, Math.PI * 2);
+      ctx.fill();
+      if (age < 0.07) { ctx.fillStyle = 'rgba(255,250,220,0.9)'; ctx.beginPath(); ctx.arc(l.x1, l.y1, l.kind === 'beam' ? 9 : 7, 0, Math.PI * 2); ctx.fill(); } // (총구 불꽃)
+      continue;
+    }
     if (age >= 0.22) continue;
     const a = 1 - age / 0.22;
     for (const [lw, al] of LINE_PASSES) {
@@ -2795,6 +2847,7 @@ function drawGyeokLines() {
   ctx.restore();
 }
 const LINE_PASSES = [[5, 0.25], [2, 0.9]];
+const SHOT_PASSES = [[7, 0.3], [3, 0.75], [1.5, 1]], BEAM_PASSES = [[16, 0.22], [7, 0.55], [2.5, 1]];
 const gzSprites = new Map();
 /** One soft ground ellipse per colour (made once): a glow, brighter at its rim. */
 function gzSprite(rgb) {

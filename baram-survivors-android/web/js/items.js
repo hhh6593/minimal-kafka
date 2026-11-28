@@ -12,7 +12,7 @@ import { SAHYUNG, sahyungNames } from './sahyung.js';
 export { SAHYUNG, SAHYUNG_AURA, SAHYUNG_TIER } from './sahyung.js';
 import { CITY, CITY_GUN_FIX, CITY_GROUNDS, cityNames } from './city.js';
 export { CITY, CITY_TIER, CITY_GROUNDS, CITY_ROLES } from './city.js';
-import { SOURCE_GYEOK, CRAFT_GYEOK } from './gyeok.js';
+import { SOURCE_GYEOK, CRAFT_GYEOK, LATE_SOURCE_GYEOK, NEW_GEAR_GYEOK, NEW_GEAR_TIER } from './gyeok.js';
 import { ARMORY } from './armory.js';
 export { MUSIN_SET, musinSetOf } from './armory.js';
 
@@ -66,7 +66,8 @@ const SOURCES = [...STAGES.map((s, i) => ({ id: s.id, name: s.name, i: s.level !
 SOURCES.forEach((src, n) => KINDS.forEach((kind, k) => {
   // A boss's specials carry its nature (gyeok.js SOURCE_GYEOK): the weapon its 격, the armour
   // an answer in its status when struck, the shield a ward against that status.
-  const sg = SOURCE_GYEOK[src.id];
+  // (나중에 열린 땅·레이드: LATE_SOURCE_GYEOK — 스페셜만, 보스가 거는 상태이상은 없음)
+  const sg = SOURCE_GYEOK[src.id] || LATE_SOURCE_GYEOK[src.id];
   const gy = !sg ? null : kind === 'weapon' ? sg.weapon : kind === 'armor' ? 'ban_' + sg.st : null;
   SPECIALS.push({ id: `${src.id}:${kind}`, src: src.id, srcName: src.raid ? `${src.name} 레이드` : src.name, raid: src.raid,
     kind, opt: OPTIONS[(n * 3 + k) % OPTIONS.length], rank: src.i, gyeok: gy, ward: kind === 'shield' && sg ? sg.st : null });
@@ -128,7 +129,8 @@ function specialCaps(sp) {
 }
 /** A special counts a rank above its base, and half a rank more for a 격 or a ward. */
 export function specialPower(sp, cls) {
-  if (sp.craft) return sp.craft.pow + (sp.gyeok ? 0.5 : 0);
+  // (gyIn: 격을 넣어 짠 사다리 값 — 사흉수·이계의 도시 장비, 신규 장비 격 2026-11-28: 격의 반 등급이 pow 안에 있음)
+  if (sp.craft) return sp.craft.pow + (sp.gyeok && !sp.craft.gyIn ? 0.5 : 0);
   if (sp.rarity) return abyssPower(sp.rank) + RARITY[sp.rarity].pow + (sp.taecho ? TAECHO_EDGE.pow : 0);
   // The base it counts on: its look's place when that is a grounds' piece or a raid's. A look that
   // is only a crafted piece's (해골갑옷, 거울방패 …, added to every line by the smith's recipes) has
@@ -548,10 +550,13 @@ for (const f of FINAL_SHIELDS) {
 // 신 용궁 탑 레이드 (avatar.js V4_RAIDS): its set's places last of all, after the 수호신물, so no place a save holds moves.
 settleLateRaids(V4_RAIDS);
 // 사흉수 확장 (2026-11-28, sahyung.js): 사흉수 무기·방어구, 그다음 그 레이드들의 세트(V5_RAIDS) — 모든 것 뒤라 저장된 자리가 안 움직인다.
+// 신규 장비 격 (2026-11-28, gyeok.js NEW_GEAR_GYEOK): 사흉수·이계의 도시 장비마다 계열의 격 하나. 사다리(docs "무기 등급 체계 정리")는
+// 격을 넣은 값 그대로 — pow가 격의 반 등급을 품음(gyIn: specialPower가 더하지 않음), 저장된 자리·별·전투력 그대로.
+const newGear = c => { c.gyIn = true; c.gyTier = NEW_GEAR_TIER[c.id] || null; return NEW_GEAR_GYEOK[c.id] || null; };
 for (const c of SAHYUNG) {
   CRAFTS.push(c);
   const sp = { id: c.id, src: 'craft', srcName: c.egg ? '사흉수의 땅 (아주 드물게)' : '대장장이 조합', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
-    gyeok: null, base: c.base, worn: c.worn };
+    gyeok: newGear(c), base: c.base, worn: c.worn };
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
   for (const k of c.only || CLASSES.map(x => x.id)) specialBase(sp, k);
@@ -562,7 +567,7 @@ for (const c of SAHYUNG) if (CITY_GUN_FIX[c.id]) { const f = CITY_GUN_FIX[c.id];
 for (const c of CITY) {
   CRAFTS.push(c);
   const sp = { id: c.id, src: 'craft', srcName: c.egg ? '이계의 도시 (사흉수의 땅에서도 드물게)' : '대장장이 조합', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
-    gyeok: null, base: c.base, worn: c.worn };
+    gyeok: newGear(c), base: c.base, worn: c.worn };
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
   for (const k of c.only || CLASSES.map(x => x.id)) specialBase(sp, k);

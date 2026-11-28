@@ -156,6 +156,86 @@ export const GYEOK = {
   // (made per boss below: GYEOK['ban_' + status])
 };
 
+// ---------------------------------------------------------------- 신규 장비 격 (2026-11-28, docs/9cha_rules.md "신규 장비 격")
+// 사흉수 무기·방어구(sahyung.js)와 이계의 도시 장비(city.js). 계열마다 한 그림(연 격 그림만, 다른 계열과 색으로 갈림), 단계마다 세짐.
+// 크기: 그 장비의 격 등급(sahyung.js·city.js gyTier → game.js gyeokTierOf)의 칸 × sizeK = 맞는 범위 × 1.3 (보이는 범위 = 맞는 범위).
+// 무기는 순위 13 이상이면 area +1(items.js GYEOK_TIER): area 1 → 5×5 = 6칸(× 1.2: 147px 시트가 2배를 넘지 않게; 전설 4 × 1.5, 최종 8 × 0.75),
+// 한 몸 + 지연 폭발·장판 r1 → 3×3 = 3.9칸 (전설 4 × 0.98, 최종 8 × 0.49). 방어구 격은 커지지 않음(area 그대로: 3×3 일반 3.3칸·전설 3.9칸,
+// 5×5 최종 6.5칸). 투구 격과 총은 한 몸(1.4칸), 총은 그림 없이 탄도만. 용무기 백은 제십의 용 크기 그대로(최종 × 0.65, 사용자 승인 크기).
+// 세기: 같은 순위의 격과 같은 결 — 15(1단·총) ≈ 심연 고유 격(×1.3: 3.9~5.2), 16.2(2단) ≈ 사신수, 16.8(3단) ≈ 악마 심판 격 5.5.
+// 색(연 그림 위의 필터, ABYSS_TINT와 같은 방식): 은성 은빛, 금성뇌 금빛, 천마 검붉음, 백 흰빛, 환웅 녹옥, 마령흑월 쪽빛 어둠, 도시는 연기·네온·보랏빛.
+export const SH_TINT = {
+  silver: 'saturate(0.3) brightness(1.3)',
+  gold: 'grayscale(1) sepia(1) saturate(3.6) brightness(1.25)',
+  blood: 'hue-rotate(-14deg) saturate(1.7) brightness(0.8) contrast(1.3)',
+  cheonma: 'hue-rotate(-18deg) saturate(1.9) brightness(0.58) contrast(1.6)',
+  baek: 'grayscale(1) brightness(1.9) contrast(0.85)',
+  hwanung: 'hue-rotate(-95deg) saturate(1.5)',
+  heukwol: 'grayscale(1) sepia(1) hue-rotate(195deg) saturate(3.2) brightness(0.62) contrast(1.4)',
+  rider: 'grayscale(1) brightness(0.55) contrast(1.6)',
+  neon: 'hue-rotate(110deg) saturate(2.4) brightness(1.15)',
+  space: 'hue-rotate(70deg) saturate(1.6) brightness(1.1)',
+};
+Object.assign(GYEOK, {
+  // 귀문류 (도올 · 사흉수 레이드): 귀문진산·진혼 격(cr_horn·cr_bone이 쓰는 연 그림 g_jinsan·g_jinhon)의 윗 단계 — 진'. 같은 그림을
+  // 더 크게(전설·최종 크기), 더 세게: 진산은 끌어모아 터뜨림(3×3 지연 폭발 + 기절), 진혼은 3×3 넋 폭발과 절망 연쇄.
+  sh_jinsan: { fxMid: true, name: "진'귀문진산격", on: 'hit', chance: 0.18, cd: 18, dmg: 4.2, fx: 'g_jinsan', sizeK: 0.98,
+    mech: { first: 0.6, pull: { r: 3, max: 10 }, det: { delay: 0.8, r: 1, k: 0.45, st: ['stun', 0.6] } } },
+  sh_jinhon: { fxMid: true, name: "진'귀문진혼격", on: 'hit', chance: 0.2, cd: 18, dmg: 5, fx: 'g_jinhon', sizeK: 0.49, st: ['despair', 4],
+    mech: { first: 0.55, det: { delay: 0.6, r: 1, k: 0.35 }, chain: { n: 4, fall: 0.6, st: ['despair', 3], color: 'soul' } } },
+  // 환영류 (궁기 · 아수라): 별·번개 — 사용자가 허락받아 가져온 별빛 시트(gx_star, tools/fx_src_sheets.py)를 은빛(은성)·금빛(금성뇌)으로,
+  // 맞은 몸마다 베기 호(gx_arc*). 5×5 별빛 벼락(5칸 × 1.2 = 6칸: 147px 칸의 2배 안)과 마비 연쇄(뛸 때마다 작은 별).
+  sh_eunseong: { fxMid: true, name: '환영은성뢰', on: 'hit', chance: 0.18, cd: 18, dmg: 4.2, area: 1, fx: 'gx_star', fxAlt: 'g_harrzud', sizeK: 1.5, tint: SH_TINT.silver,
+    fx2: 'gx_arc0', fx2K: 0.8, mech: { first: 0.7, chain: { n: 3, fall: 0.65, st: ['para', 0.4] } } },
+  sh_geumseong: { fxMid: true, name: '환영금성뇌', on: 'hit', chance: 0.2, cd: 16, dmg: 5, area: 1, fx: 'gx_star', fxAlt: 'g_harrzud', sizeK: 0.75, tint: SH_TINT.gold,
+    fx2: 'gx_arc4', fx2K: 0.9, self: ['pierce', 4, 0.2], mech: { first: 0.65, chain: { n: 5, fall: 0.7, st: ['para', 0.5] } } },
+  // 천마류 (도철 · 암흑왕): 탐식·피·어둠 — 허락받은 불꽃 폭발 시트(gx_fire)를 핏빛(천육)·검붉음(천사)으로. 출혈과 흡혈 웅덩이(그 칸 그대로).
+  sh_cheonyuk: { fxMid: true, name: '천마천육격', on: 'hit', chance: 0.18, cd: 18, dmg: 4.2, fx: 'gx_fire', fxAlt: 'g_hell_weapon', sizeK: 0.98, tint: SH_TINT.blood, st: ['bleed', 5, 1],
+    mech: { first: 0.6, zone: { r: 1, sec: 3, k: 0.07, drain: 0.3, color: 'blood' } } },
+  sh_cheonsa: { fxMid: true, name: '천마천사격', on: 'hit', chance: 0.2, cd: 18, dmg: 5.5, area: 1, fx: 'gx_fire', fxAlt: 'g_sunmoon', sizeK: 0.75, tint: SH_TINT.cheonma, st: ['bleed', 5, 1.5], st2: ['despair', 4],
+    mech: { first: 0.6, zone: { r: 1, sec: 4, k: 0.06, drain: 0.3, color: 'blood' } } },
+  // 이계의 총 (사흉수의 땅 이스터 에그 셋 + 도시 둘): 그림 없이 코드로 그린 탄도(곧은 빛줄)만 — 쏜 곳 = 맞은 몸.
+  // volley: n발, gap초 간격(burst: 그 발마다 쉼), r칸 안의 적에게 차례로(focus: 가장 센 적 하나), k = 한 발의 몫.
+  gun_ak: { name: 'AK 연사', on: 'hit', chance: 0.2, cd: 12, dmg: 3.6, tracer: '255,214,120', mech: { first: 0.16, volley: { n: 7, gap: 0.07, r: 5, k: 0.12 } } },
+  gun_sg: { name: '산탄 사격', on: 'hit', chance: 0.2, cd: 12, dmg: 3.8, tracer: '255,190,110', mech: { first: 0.2, push: true, volley: { n: 6, gap: 0, r: 3, k: 0.14, push: true } } },
+  gun_m4: { name: 'M4 점사', on: 'hit', chance: 0.2, cd: 12, dmg: 4, tracer: '255,230,150', mech: { first: 0.15, volley: { n: 6, gap: 0.06, burst: 3, r: 5, k: 0.15 } } },
+  gun_trg: { name: 'TRG 저격', on: 'hit', chance: 0.15, cd: 14, dmg: 4.4, tracer: '235,245,255', self: ['pierce', 4, 0.2], mech: { first: 0.5, volley: { n: 1, gap: 0.4, r: 7, k: 0.5, focus: true } } },
+  // 우주레이저건: 광선(코드)과 허락받은 에너지 구체(gx_atom)를 맞은 몸·광선이 지난 칸 두 칸마다 한 몸 크기로.
+  gun_laser: { fxMid: true, name: '레이저 관통', on: 'hit', chance: 0.18, cd: 14, dmg: 4.6, tracer: '120,240,255', fx: 'gx_atom', sizeK: 0.35, mech: { first: 0.5, line: { len: 6, k: 0.5, beam: true } } },
+  // 방어구 (맞을 때): 갑옷은 둘레 3×3(마령흑월 5×5)에 갚고 몸을 지킴(받는 피해 감소), 투구는 친 하나에게 상태이상 하나와 작은 버프.
+  // 환웅'6성·9성: 천자의분노의 하늘 방패(g_anger_son)를 환웅방패와 같은 녹옥으로 — 둘레를 밀쳐내고 막음.
+  sh_hwanung6: { fxMid: true, name: "환웅의 천부'6성", on: 'hurt', chance: 0.2, cd: 12, dmg: 1.5, area: 1, fx: 'g_anger_son', tint: SH_TINT.hwanung, self: ['ward', 4, 0.2], mech: { push: true } },
+  sh_hwanung9: { fxMid: true, name: "환웅의 천부'9성", on: 'hurt', chance: 0.22, cd: 11, dmg: 2.5, area: 1, fx: 'g_anger_son', sizeK: 0.98, tint: SH_TINT.hwanung, st: ['stun', 0.8], heal: 0.08, self: ['ward', 4, 0.3], mech: { push: true } },
+  sh_hwanung6h: { fxMid: true, name: "환웅의 눈'6성", on: 'hurt', chance: 0.15, cd: 14, dmg: 1, fx: 'g_anger_son', tint: SH_TINT.hwanung, st: ['slow', 3], self: ['speed', 4, 0.2] },
+  sh_hwanung9h: { fxMid: true, name: "환웅의 눈'9성", on: 'hurt', chance: 0.15, cd: 12, dmg: 1.5, fx: 'g_anger_son', tint: SH_TINT.hwanung, st: ['stun', 0.6], mech: { cleanse: true } },
+  // 마령흑월: 마령의 해골(g_grab_ghost)을 검은 달빛으로 — 5×5에 절망, 준 피해를 빨아 옴.
+  sh_heukwol: { fxMid: true, name: '마령흑월 반격', on: 'hurt', chance: 0.22, cd: 10, dmg: 3.5, area: 2, fx: 'g_grab_ghost', sizeK: 0.81, tint: SH_TINT.heukwol, st: ['despair', 5], drain: 0.5, self: ['ward', 4, 0.3] },
+  sh_heukwolh: { fxMid: true, name: '마령의 눈', on: 'hurt', chance: 0.15, cd: 12, dmg: 2, fx: 'g_grab_ghost', tint: SH_TINT.heukwol, st: ['curse', 5], self: ['ward', 3, 0.15] },
+  // 블랙라이더: 투령의 돌풍(g_wind)을 검은 연기로 — 밀쳐내고 빠져나감. 사이버펑크: 뇌령의 불꽃(g_astra)을 네온으로 — 마비.
+  // 우주복 2088: 빙령의 파편 폭발(g_island_lancer)을 보랏빛 방벽으로 — 둔화와 막음.
+  ct_rider: { fxMid: true, name: '블랙라이더 돌파', on: 'hurt', chance: 0.2, cd: 10, dmg: 1.5, area: 1, fx: 'g_wind', tint: SH_TINT.rider, self: ['speed', 3, 0.3], mech: { push: true } },
+  ct_riderh: { fxMid: true, name: '라이더 헬멧', on: 'hurt', chance: 0.15, cd: 14, dmg: 1, fx: 'g_wind', tint: SH_TINT.rider, st: ['slow', 3], self: ['speed', 3, 0.2] },
+  ct_cyber: { fxMid: true, name: '사이버 방전', on: 'hurt', chance: 0.2, cd: 10, dmg: 2, area: 1, fx: 'g_astra', tint: SH_TINT.neon, st: ['para', 0.8] },
+  ct_cyberh: { fxMid: true, name: '헤드셋 교란', on: 'hurt', chance: 0.15, cd: 12, dmg: 1, fx: 'g_astra', tint: SH_TINT.neon, st: ['para', 0.5], self: ['speed', 3, 0.15] },
+  ct_space: { fxMid: true, name: '2088 에너지 방벽', on: 'hurt', chance: 0.22, cd: 12, dmg: 2, area: 1, fx: 'g_island_lancer', sizeK: 0.98, tint: SH_TINT.space, st: ['slow', 3], self: ['ward', 4, 0.3] },
+  ct_spaceh: { fxMid: true, name: '캡틴 헬멧 방벽', on: 'hurt', chance: 0.15, cd: 12, dmg: 1, fx: 'g_island_lancer', tint: SH_TINT.space, st: ['slow', 3], self: ['ward', 3, 0.15] },
+});
+// 새 장비 → 격 (items.js가 sp.gyeok에 넣음). 격이 생겨도 등급은 안 오름: 이 장비들의 pow는 격을 포함해 짠 사다리 값(items.js gyIn).
+export const NEW_GEAR_GYEOK = {
+  cr_sh_gwimun1: 'sh_jinsan', cr_sh_gwimun2: 'sh_jinhon', cr_sh_hwan1: 'sh_eunseong', cr_sh_hwan2: 'sh_geumseong',
+  cr_sh_cheon1: 'sh_cheonyuk', cr_sh_cheon2: 'sh_cheonsa', cr_sh_dragon: 'dragon_baek',
+  cr_sh_armor1: 'sh_hwanung6', cr_sh_helm1: 'sh_hwanung6h', cr_sh_armor2: 'sh_hwanung9', cr_sh_helm2: 'sh_hwanung9h', cr_sh_armor3: 'sh_heukwol', cr_sh_helm3: 'sh_heukwolh',
+  cr_sh_gun_trg: 'gun_trg', cr_sh_gun_sg: 'gun_sg', cr_sh_gun_m4: 'gun_m4', cr_ct_gun_ak: 'gun_ak', cr_ct_gun_laser: 'gun_laser',
+  cr_ct_armor1: 'ct_rider', cr_ct_helm1: 'ct_riderh', cr_ct_armor2: 'ct_cyber', cr_ct_helm2: 'ct_cyberh', cr_ct_armor3: 'ct_space', cr_ct_helm3: 'ct_spaceh',
+};
+// 격 크기 등급 (game.js gyeokTierOf): 1단·총·우주복·환웅'9성 전설, 2단·3단·백·마령흑월 최종, 나머지 방어구 일반.
+export const NEW_GEAR_TIER = {
+  cr_sh_gwimun1: 'legend', cr_sh_hwan1: 'legend', cr_sh_cheon1: 'legend', cr_sh_gwimun2: 'final', cr_sh_hwan2: 'final', cr_sh_cheon2: 'final', cr_sh_dragon: 'final',
+  cr_sh_gun_trg: 'legend', cr_sh_gun_sg: 'legend', cr_sh_gun_m4: 'legend', cr_ct_gun_ak: 'legend', cr_ct_gun_laser: 'legend',
+  cr_sh_armor1: 'normal', cr_sh_helm1: 'normal', cr_sh_armor2: 'legend', cr_sh_helm2: 'normal', cr_sh_armor3: 'final', cr_sh_helm3: 'normal',
+  cr_ct_armor1: 'normal', cr_ct_helm1: 'normal', cr_ct_armor2: 'normal', cr_ct_helm2: 'normal', cr_ct_armor3: 'legend', cr_ct_helm3: 'normal',
+};
+
 // The 끝없는 지옥's uniques each carry a 격 of their own, the abyss's kin of a boss's (심연판): a third
 // harder, a tile wider (a single blow two more struck), in the abyss's black and blood (tint), and
 // "심연의" before its name. ABYSS_KIN: the 격 they are made from.
@@ -195,7 +275,8 @@ export function gyeokText(id) {
     if (m.chain) bits.push(`연쇄 ${m.chain.n}회`);
     if (m.zone) bits.push(m.zone.follow ? '보호 껍질' : { fire: '불 장판', poison: '독 늪', wood: '속박 장판', ice: '서리 장판', blood: '흡혈 웅덩이' }[m.zone.color] || '장판');
     if (m.det) bits.push(m.det.cursed ? '지연 추가타' : '지연 폭발');
-    if (m.line) bits.push('관통 돌풍');
+    if (m.line) bits.push(m.line.beam ? '관통 광선' : '관통 돌풍');
+    if (m.volley) bits.push(m.volley.focus ? '저격 두 발' : `연사 ${m.volley.n + 1}발`);
     if (m.pull) bits.push('끌어모음');
     if (m.push) bits.push('밀쳐냄');
     if (m.exec) bits.push('처형');
@@ -205,6 +286,7 @@ export function gyeokText(id) {
     if (m.cleanse) bits.push('상태 해제');
     if (m.taunt) bits.push('도발·가시');
   }
+  if (g.cdCut) bits.push(`핵심 기술 재사용 -${Math.round(g.cdCut * 100)}%`);
   return `${g.name}: ${when} ${Math.round(g.chance * 100)}%${g.cd ? ` (재사용 ${g.cd}초)` : ''} · ${bits.join(' · ')}`;
 }
 
@@ -292,6 +374,15 @@ export const SOURCE_GYEOK = {
   raid_hell: { st: 'despair', weapon: 'gwimunsang' },
   raid_heaven: { st: 'stun', weapon: 'cheonja' },
 };
+// 나중에 열린 땅·레이드(하월·사휘도·신 용궁 탑, 사흉수, 이계의 도시, 심연 개편·피의 제단)의 보스 스페셜도 다른 모든 보스처럼 격 하나·반격·막기를
+// 가짐(2026-11-28 "신규 장비 격"). items.js만 읽음 — 이 땅 보스가 영웅에게 거는 상태이상(game.js SOURCE_GYEOK)은 그대로 없음(난이도 안 바뀜).
+export const LATE_SOURCE_GYEOK = {
+  haewol: { st: 'freeze', weapon: 'binggyeol' }, sahwido: { st: 'bleed', weapon: 'saseong' }, raid_yonggung: { st: 'burn', weapon: 'hwasin' },
+  sh_rift: { st: 'stun', weapon: 'gwimunsan' }, sh_beach: { st: 'para', weapon: 'nakroe' }, sh_grave: { st: 'bleed', weapon: 'heupyeol' }, sh_afterlife: { st: 'curse', weapon: 'honma' },
+  raid_sahyung: { st: 'despair', weapon: 'gwimunhon' }, raid_asura: { st: 'para', weapon: 'noeryeong' }, raid_amheuk: { st: 'despair', weapon: 'jiok' },
+  ct_outskirts: { st: 'stun', weapon: 'turyeong' }, ct_ruins: { st: 'bleed', weapon: 'saseong' }, ct_front: { st: 'stun', weapon: 'gijeol' }, ct_downtown: { st: 'para', weapon: 'noeryeong' },
+  ab_chapel: { st: 'curse', weapon: 'jeoju' }, ab_dungeon: { st: 'bleed', weapon: 'saseong' }, ab_cathedral: { st: 'despair', weapon: 'jiok' }, raid_abyss: { st: 'despair', weapon: 'gwimunsang' },
+};
 // (The 사신수's own 격 — 청린수폭, 주작비상, 주작의 불꽃, 백호의 맹렬, 현무의 철옹 — are the 사신수's and the
 // 제십's 각인 only: no boss's special carries them.)
 
@@ -327,6 +418,16 @@ export function dragonGyeok(cls, step) {
     // the 용무기 is the single foe's weapon and spreads to no one.
     mech: step >= 7 ? { strikes: { n: step >= 10 ? 3 : 2, gap: 0.3, focus: true } } : null };
 }
+
+// 용무기 백 (sahyung.js cr_sh_dragon, 제십 위 18.2): 제십의 용X제십격 그대로 한 단계 더 — 같은 한 적을 세 번, 핵심 기술 재사용 -50%,
+// 조금 더 자주·세게(순위 비 (1+0.12·18.2)/(1+0.12·17.2) ≈ 1.04 위로: 피해 7 → 7.6, 확률 24 → 26%), 흰 오러에 맞춘 흰 용(SH_TINT.baek).
+// 제십에서 받은 사신수 각인은 그대로 따라온다(game.js applyGear). cls 없이 부르면 이름의 머리만 '용'.
+export function baekGyeok(cls) {
+  const g = dragonGyeok(cls, 10);
+  // (맞은 몸에 허락받은 고리 시트 gx_ring을 흰빛으로: 첫 일격과 뒤 두 번 — 한 몸 크기, game.js gyLand strike가 fx2를 씀)
+  return { ...g, name: g.name + "'백", chance: 0.26, dmg: 7.6, tint: SH_TINT.baek, fx2: 'gx_ring', fx2K: 1.1 };
+}
+GYEOK.dragon_baek = baekGyeok(null);
 
 // The 용무기 at 제십 takes one 사신수 (연's 주작의/청룡의/백호의/현무의 용X제십검, items 1001119 …).
 export const SINSU = {
