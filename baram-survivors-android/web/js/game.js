@@ -9,6 +9,7 @@ import { GYEOK, STATUS, gyeokText, dragonGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK
 import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS } from './yeon_sounds.js';
 import { initWar } from './war.js';
 import { initHunt } from './hunt.js';
+import * as Abyss from './abyss.js'; // 심연 개편 (2026-11-28): 빛 지도·봉인된 보스 방·피의 제단
 import { CITY_ROLES } from './city.js';
 import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, guildOf, raidAffixLine } from './league.js';
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
@@ -1629,6 +1630,7 @@ function raidInfo(r) {
   const tower = r.floors ? `${r.floors.length}층 탑 · 문지기 ${r.floors.filter(f => f.boss).map(f => f.boss.name).join('·')} → ` : ''; // 신 용궁 탑
   $('#stage-info').innerHTML = `<h3>${r.name}</h3><div class="lv">${tower}보스 ${r.boss.name} · ${RAID_BOSS_AT}초에${r.floors ? ' 1층 문지기' : ''} 등장 · ${RAID_LIMIT / 60}분 안에</div>
     <p>${r.intro}. 바닥이 붉게 깜빡이는 칸은 곧 내리친다: 한 칸씩 걸어 피하라.</p>
+    ${r.portrait ? `<div class="party" style="display:flex;gap:6px;align-items:center"><img src="assets/${r.portrait.pic}" alt="" style="width:58px;height:65px;object-fit:cover;border:1px solid #8a7050"><span><b>${r.portrait.name}</b>: “${r.portrait.line}”</span></div>` : ''}
     <div class="mons"><img src="${monFace((namedMonster(r.boss) || r.boss).id)}" alt=""></div>
     <div class="party">${chosenClass.name}(나) Lv ${start}부터 · 공격대 25명${party.length ? ` · 내 다른 직업: ${party.slice(0, 4).join(', ')}` : ''}</div>
     <div class="party raid-roles">역할 ${Object.entries(War.ROLES).map(([id, x]) => `<button data-rrole="${id}" title="${x.desc}" style="font:11px G9,sans-serif;padding:0 5px;margin:0 1px;border:1px solid ${id === role ? '#c08a10' : '#8a7050'};background:${id === role ? '#ffe9a8' : '#f4e6c4'};color:${id === role ? '#7a3a00' : '#4a3a28'}${roles.includes(id) ? '' : ';opacity:0.7'}">${x.name}</button>`).join('')} <small>· 보상 등급은 역할별 기여로</small></div>
@@ -5339,7 +5341,7 @@ const THREAT = { early: 1.25, earlyTo: 11, earlyEnd: 15, champ: 1.25, mini: 1.3,
 const DANGER = { hi: { dmg: 1.25, elite: 1.05, hp: 1.2, healMax: 0.6 }, par: 2100, abyss: 3, free: 1, blow: 0.3, step: 1.25, max: 6, top: 10, up: 4, dmg: 1.4, elite: 1.1, hp: 1.35, heal: 0.1, rew: 0.1 }; // (hunt.js: 2nd affix +8%p a step, from II at once; IV+ two packs a beat; boss blows −3% a step)
 function dangerPar(stage) {
   const L = stage.level !== undefined ? stage.level : STAGES.indexOf(stage);
-  return DANGER.par * (1 + 0.1 * L) * Math.sqrt(4.5 + 0.5 * L) * (stage.abyss ? DANGER.abyss : stage.deep ? DANGER.abyss * stage.deep : 1) * Math.sqrt(stage.ease || 1); // (deep: 사흉수의 땅)
+  return DANGER.par * (1 + 0.1 * L) * Math.sqrt(4.5 + 0.5 * L) * (stage.abyss ? DANGER.abyss * (stage.deep || 1) : stage.deep ? DANGER.abyss * stage.deep : 1) * Math.sqrt(stage.ease || 1); // (deep: 사흉수의 땅)
 }
 /** The 위험도 a class meets on a ground: its 맞춤 (by power) and the one chosen (settings.dangerOff on it). */
 function dangerOf(cls, stage) {
@@ -5452,7 +5454,7 @@ function threatK(kind) {
   if (G.war || G.stage.raid || G.training) return 1;
   const L = G.level;
   let k = L < 1 ? 1 : L <= THREAT.earlyTo ? THREAT.early : Math.max(1, THREAT.early - (THREAT.early - 1) * (L - THREAT.earlyTo) / (THREAT.earlyEnd - THREAT.earlyTo));
-  if (G.stage.abyss) k *= THREAT.depthDmg;
+  if (G.stage.abyss) k *= THREAT.depthDmg * (G.stage.deep || 1); // (심연 개편: 심연의 땅 셋은 abyss + deep — 깊이를 사흉수의 땅처럼 잼)
   else if (G.stage.deep) k *= THREAT.depthDmg * G.stage.deep; // 사흉수의 땅 (data.js deep)
   return k * (kind === 'champ' ? THREAT.champ : kind === 'mini' ? THREAT.mini : 1);
 }
@@ -5589,6 +5591,7 @@ function raidSetup() {
   G.raidT = 3;
   G.phase = 0;
   if (G.stage.floors) towerFloor(0, true); // 신 용궁 탑: its first floor
+  if (G.stage.arena) Hunt.arenaAt(G, G.stage.arena); // 심연 개편: 피의 제단 — 떠 있는 제단의 걷는 칸(허공 = 벽) 위에서
   // 공대 (war.js): twenty-four raiders of every class and role gather with the hero — the
   // player's other grown classes among them — on the guild war's fighters.
   War.raidSetup();
@@ -6662,6 +6665,15 @@ Object.assign(OWN_PATTERNS, (() => {
 })());
 // ---- 이계의 도시 (2026-11-28, city.js): 이계 분대장의 고유 패턴 '레이저 소사' — 표적 쪽으로 세 칸 폭 레이저 줄(1~9칸), 그다음 그와
 // 엇갈려 가로지르는 세 칸 폭 줄 하나(표적 위), 사나울 때 첫 줄 다시. 그린 칸 = 맞는 칸, 줄 밖 옆으로 비켜서면 된다.
+// ---- 심연 개편 (2026-11-28, abyss.js): '심연의 손아귀' — 표적 둘레 7칸 안의 가장자리(허공·용암·벽에 맞닿은 열린 칸)가 붉게, 그다음
+// 표적 발밑 3×3, 사나울 때 가장자리 다시. 그린 칸 = 맞는 칸: 가장자리에서 한두 칸 안쪽으로 서면 된다.
+PATTERN_NAMES.abyssedge = '심연의 손아귀';
+OWN_PATTERNS.abyssedge = (waves, b) => {
+  const edge = () => Abyss.edgeTiles(G, raidAim());
+  waves.push(edge);
+  waves.push(() => { const t = raidAim(), out = []; for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) out.push([t.tx + x, t.ty + y]); return out; });
+  if (G.phase >= 2) waves.push(edge);
+};
 PATTERN_NAMES.laserline = '레이저 소사';
 OWN_PATTERNS.laserline = (waves, b) => {
   const line = (x0, y0, dx, dy, a, z) => { const out = []; for (let k = a; k <= z; k++) for (let w = -1; w <= 1; w++) out.push([x0 + dx * k + dy * w, y0 + dy * k + dx * w]); return out; };
@@ -6990,7 +7002,10 @@ function spawn(dt) {
     }
     // Near a wall the ring can be full of rock: try again next frame rather than lose the boss,
     // but not for ever: after half a minute the ground is simply conquered.
-    const bo = addEnemy(G.boss.m, 'boss', G.boss);
+    // (심연 개편: 봉인된 보스 방의 결계가 열리고, 보스는 그 방의 자리 — 오각별·성소 — 에서)
+    if (Abyss.openGate(G)) banner('결계가 풀렸다 — 보스가 깨어난다');
+    const bSpot = Abyss.bossSpot(G);
+    const bo = (bSpot && addEnemy(G.boss.m, 'boss', G.boss, 0, bSpot)) || addEnemy(G.boss.m, 'boss', G.boss);
     if (!bo) {
       if (t > BOSS_AT + 30) {
         G.bossDue = false;
@@ -14004,7 +14019,7 @@ function tigerFollow(pet, x, y, walkDx, belowPet, speed, dt) {
   let hx = x + side * 54, hy = y + (belowPet ? -18 : 4);
   // 이계의 도시 (2026-11-28): on a walled ground its spot beside the hero is never on a wall (else at the hero's feet), and it
   // never walks across one to get there (it is there at once, as when far behind)
-  const A_ = G && G.arena && !G.war, far = A_ && !Hunt.line(...tkTile(pet.x, pet.y), ...tkTile(hx, hy));
+  const A_ = G && G.arena, far = A_ /* (심연 개편: 피의 제단 레이드도 걷는 칸 위) */ && !Hunt.line(...tkTile(pet.x, pet.y), ...tkTile(hx, hy));
   if (A_ && !Hunt.open(...tkTile(hx, hy))) { hx = x; hy = y + 4; }
   const dx = hx - pet.x, dy = hy - pet.y, d = Math.hypot(dx, dy);
   if (d > TILE * 8 || (A_ && (far || !Hunt.open(...tkTile(pet.x, pet.y))))) { pet.x = hx; pet.y = hy; pet.walking = false; return; }
@@ -19222,7 +19237,7 @@ function drawAbyss(px, py, camX, camY) {
     };
     // The torch: it breathes and flickers.
     const flick = 1 + 0.05 * Math.sin(t * 13) + 0.035 * Math.sin(t * 31 + 1.3) + 0.02 * Math.sin(t * 7.7);
-    const light = (G.stage.abyss && G.stage.abyss.light) || 0.36;
+    const light = (G.stage.abyss && G.stage.abyss.light) || G.stage.abyssLight || 0.36;
     hole(px, py, Math.min(canvas.width, canvas.height) * light * flick, 0.8);
     let fires = 0; // six burning at most: the rest stay dark
     for (const e of G.enemies) {
@@ -19242,6 +19257,8 @@ function drawAbyss(px, py, camX, camY) {
       if (onScreen(x, y)) { hole(x, y, Z * 30, 0.45); n++; }
     }
     for (const d of G.drops) if (d.beam) hole(sx(d.x), sy(d.y - 20), Z * 26, 0.6);
+    Abyss.abyssLights(G, g, q, camX, camY, Z, t); // 심연 개편: 그림의 불마다 빛 웅덩이 (작은 빛 지도 한 장)
+    g.globalAlpha = 1;
     // Fog: slow banks of murk drifting over even what the torch lights.
     g.globalCompositeOperation = 'source-over';
     g.globalAlpha = 1;
@@ -19671,7 +19688,10 @@ function render(now) {
   if (G.war && !G.war.raid) {
     War.drawMap(camX, camY);
     War.drawGround();
-  } else if (G.arena) Hunt.drawMap(ctx, camX, camY); // 사냥 기믹: 연's own map of the ground
+  } else if (G.arena) {
+    Hunt.drawMap(ctx, camX, camY); // 사냥 기믹: 연's own map of the ground
+    if (G.war) War.drawGround(); // (심연 개편: 레이드 '피의 제단'의 장판·임무 표시)
+  }
   else {
     // (every ground covers the whole view: no black fill under it)
     const pat = G.ground;
@@ -20012,7 +20032,7 @@ function render(now) {
 
   if (G.hunt) Hunt.world(ctx); // 사냥 기믹: 처형 marks, the objective
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (G.stage.abyss) drawAbyss((p.x - camX) * Z, (p.y - 22 - camY) * Z, camX, camY);
+  if (G.stage.abyss || G.stage.abyssLight) drawAbyss((p.x - camX) * Z, (p.y - 22 - camY) * Z, camX, camY);
   // (the abyss has its own darkness: no second vignette over it)
   const dark = !G.stage.abyss && !G.hunt && DARK[G.stage.terrain]; // 사냥 기믹: the group's own light (hunt.js)
   if (dark) {

@@ -2310,6 +2310,23 @@ export const STAGES = [
     level: 30, open: 'ct_front', monsters: ['ct_space', 'ct_dj', 'ct_army', 'ct_punk', 'ct_rider'],
     mini: { id: 'ct_dj', name: 'DJ 헤드샷', scale: 1.3 }, boss: { id: 'ct_captain', name: '이계 분대장', scale: 1.6 },
     intro: '이계의 심장, 빌딩 숲의 대로. 우주복 2088을 입은 분대장이 레이저로 거리를 쓴다 — 이계의 틈을 닫아라' },
+  // ---------------------------------------------------------------- 심연 개편 (2026-11-28, docs/9cha_rules.md "심연 개편")
+  // 혼돈의 명부도(사흉수의 마지막 땅)를 정복하면 그 밑으로 열리는 심연의 바닥: 예배당 → 지하 감옥 → 용암 대성당(L31~33), 그 끝의 피의 제단
+  // 레이드(L34). 끝없는 지옥과 같은 어둠(abyss: 심연 고유 무기·깊이)에 그림의 불마다 빛 웅덩이(abyss.js). 땅 그림은 사용자가 권리자에게
+  // 허락을 받았다는 전투 지도(tools/abyss_assets.py, 지도 탭 '심연'), 몬스터는 연의 지옥·심연 몬스터. 목표를 이루면 봉인된 보스 방이 열린다.
+  // territory: 영역형 무리의 몫(방마다 무리터: 매니페스트 camps). v7: 스페셜 순서가 모든 v6 뒤.
+  { id: 'ab_chapel', v7: true, abyss: { light: 0.34 }, deep: 0.75, territory: 0.3, bgm: 'BGM_Raid_Hell_StoryField', name: '심연의 예배당', lv: '심연', terrain: 'y_ab_chapel', map: 'simyeon', at: [0.14, 0.62],
+    level: 31, open: 'sh_afterlife', monsters: ['y303216', 'y303218', 'y303230', 'y303231', 'y303217', 'y303238'],
+    mini: { id: 'y303233', name: '울부짖는 성가대장', scale: 1.6 }, boss: { id: 'y303229', name: '오각별의 처녀', scale: 2.2 },
+    intro: '사흉의 봉인 밑, 나무 예배당. 촛불 사이 오각별 의식진에서 무언가를 부르고 있다 — 의식을 끊어라' },
+  { id: 'ab_dungeon', v7: true, abyss: { light: 0.32 }, deep: 0.8, territory: 0.6, bgm: 'bgm_jail_1_32', name: '심연의 지하 감옥', lv: '심연', terrain: 'y_ab_dungeon', map: 'simyeon', at: [0.5, 0.42],
+    level: 32, open: 'ab_chapel', monsters: ['y304101', 'y304104', 'y304107', 'y304100', 'y304103', 'y304106', 'y304170'],
+    mini: { id: 'y304102', name: '간수장', scale: 1.5 }, boss: { id: 'y304105', name: '감옥의 핏빛 백작', scale: 2.1 },
+    intro: '방과 복도가 얽힌 지하 감옥. 감옥·서고·강당의 간수장을 쓰러뜨려야 오각별 동굴의 결계가 풀린다' },
+  { id: 'ab_cathedral', v7: true, abyss: { light: 0.3 }, deep: 0.8, territory: 0.55, bgm: 'BGM_Raid_Hell_2ndBoss', name: '용암 대성당', lv: '심연', terrain: 'y_ab_cathedral', map: 'simyeon', at: [0.82, 0.2],
+    level: 33, open: 'ab_dungeon', monsters: ['y314021', 'y314020', 'y314003', 'y314018', 'y615019', 'y304028'],
+    mini: { id: 'y615020', name: '대성당의 사도', scale: 1.9 }, boss: { id: 'y615021', name: '용암 대성당의 군주', scale: 2.6 },
+    intro: '용암 바다 위 십자 대성당. 네 방의 붉은 룬을 부숴야 성소의 결계가 풀린다 — 용암 가장자리를 조심하라' },
 ];
 
 // The clock of a hunting ground, as D2 Survivors' acts: the boss comes at 4:00 (shortened from D2 Survivors' 6:00 for tempo); a named
@@ -2457,6 +2474,15 @@ export const RAIDS = [
     monsters: ['sh_josa', 'sh_hyeolmok', 'sh_tou', 'sh_danseok'], boss: { id: 'sh_amheuk', name: '암흑왕', scale: 1.9 },
     patterns: ['eclipse', 'cross', 'meteor', 'ring'], patterns1: ['chaosrift', 'hunt'], patterns2: ['stomp', 'lava'], fx: '140',
     intro: '죽은 고택 깊은 곳, 모든 빛을 삼키는 암흑왕. 일식의 어둠 속 한 조각 빛으로 피하라. 가장 강한 레이드' },
+  // 심연 개편 (2026-11-28, abyss.js): 피의 제단 — 핏빛 허공 위 떠 있는 십자 제단(걷는 칸: 허공 = 벽, arena 'ab_altar'), 어둠과 촛불의 빛(abyssLight).
+  // 2·3페이즈의 '심연의 봉인'(곁 섬 넷의 봉인석), 고유 패턴 '심연의 손아귀'(가장자리 칸). 원정대장 초상은 레이드 카드에만(portrait).
+  { id: 'raid_abyss', v7: true, bgm: 'BGM_Raid_Hell_3rdBoss', raid: true, title: '피의 제단', after: 'raid_amheuk', arena: 'ab_altar', abyssLight: 0.42, bossHpK: 0.8,
+    portrait: { pic: 'ui/ab_crusader.webp', name: '심연 원정대장', line: '제단 가장자리는 허공이다. 손아귀가 붉게 물들면 안쪽으로! 봉인이 서면 곁 섬으로 흩어져 봉인석부터 깨라.' },
+    lines: {'enter': '피의 제단에 온 것을 환영한다… 끝까지 내려온 자들이여.', 'p1': '심연이 나를 감싼다. 봉인석을 찾아보아라!', 'p2': '가장자리로, 더 가장자리로… 허공이 너희를 부른다.', 'summon': ['제단의 망령들아!', '심연의 장수들이여, 일어나라!'], 'kill': ['허공으로 떨어져라.', '제단에 피 한 방울 더.'], 'killHealer': '살리는 손부터 허공에 던졌다.', 'low': '제단이… 식어 간다…', 'enrage': '제단을 통째로 삼켜 주마!', 'death': '심연은… 바닥이 없다…'},
+    name: '피의 제단 레이드', lv: '공대', terrain: 'y_ab_altar', level: 34, open: 'ab_cathedral',
+    monsters: ['y304028', 'y304027', 'y304029', 'y304136', 'y304033', 'y304034'], boss: { id: 'y615013', name: '피의 제단의 주인', scale: 2.4 },
+    patterns: ['abyssedge', 'cross', 'meteor', 'ring'], patterns1: ['bonecage', 'abyssedge'], patterns2: ['pillars', 'lava'], fx: '140',
+    intro: '심연의 맨 밑, 핏빛 허공에 뜬 십자 제단. 가장자리를 노리는 손아귀를 피하고, 봉인이 서면 곁 섬의 봉인석을 부숴라. 가장 깊은 레이드' },
 ];
 // 괴력난신 (today's weekly co-op beast hunt): one 괴수 a week, in turn, its ★ cards for the
 // collection (game.js). The week is counted from a fixed Monday, so it turns over on Mondays.

@@ -180,6 +180,7 @@ def main():
     ysfx_add(gear, assets, man)
     ysahyung_add(gear, assets, man)
     ycity_add(gear, assets, man)
+    yabyss_add(gear, assets, man)
     json.dump(man, open(mpath, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(f"replaced {len(old_o)} old 9차 sheets with {len(m['fx'])}")
     # The sheets put in here as png (today's 9차, 격 HD) shrunk as the build does (tools/webp_fx.py): the APK past the
@@ -391,6 +392,35 @@ def ycity_add(gear, assets, man):
             shutil.copyfile(os.path.join(gd, fn), os.path.join(assets, "gicon", fn))
             man.setdefault("gicon", {})[key] = fn
     print(f"{n0} 이계의 도시 units, {len(man.get('yhunt', {}))} grounds in all, from ycity_add")
+
+
+
+def yabyss_add(gear, assets, man):
+    """심연 개편 (2026-11-28, GEAR_DIR/yabyss_add/: tools/abyss_assets.py): 땅 넷(yhunt/<id>_base.webp 바탕 하나 + <id>_light.webp 빛 지도 +
+    매니페스트 yhunt 항목: 걷는 칸·방·룬·결계·봉인 자리), 바닥 넷(floor_y → floor, 지형을 끈 설정), 지도 탭 그림(ui/simyeon.webp)·
+    레이드 카드 초상(ui/ab_crusader.webp)."""
+    ab = os.path.join(gear, "yabyss_add")
+    if not os.path.isdir(ab):
+        return
+    hd = os.path.join(ab, "yhunt")
+    if os.path.isfile(os.path.join(hd, "index.json")):
+        add = json.load(open(os.path.join(hd, "index.json"), encoding="utf-8"))
+        os.makedirs(os.path.join(assets, "yhunt"), exist_ok=True)
+        for gid in add:
+            for kind in ("base", "light"):
+                shutil.copyfile(os.path.join(hd, f"{gid}_{kind}.webp"), os.path.join(assets, "yhunt", f"{gid}_{kind}.webp"))
+        man.setdefault("yhunt", {}).update(add)
+    fd = os.path.join(ab, "floor_y")
+    if os.path.isdir(fd):
+        for n in sorted(x for x in os.listdir(fd) if x.endswith(".png")):
+            shutil.copyfile(os.path.join(fd, n), os.path.join(assets, "floor", n))
+            if n[:-4] not in man.setdefault("floor", []):
+                man["floor"].append(n[:-4])
+    for n in ("simyeon.webp", "ab_crusader.webp"):
+        f = os.path.join(ab, "ui", n)
+        if os.path.isfile(f):
+            shutil.copyfile(f, os.path.join(assets, "ui", n))
+    print(f"심연 개편: {len(man.get('yhunt', {}))} grounds in all, from yabyss_add")
 
 
 def ysfx_add(gear, assets, man):

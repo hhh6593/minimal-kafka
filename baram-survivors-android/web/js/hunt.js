@@ -11,6 +11,8 @@
 // settings.legacyPace keeps the old four-minute script, for comparison. Raids, 대항전, 수련장 and
 // 계속 사냥 never take these rules.
 
+import { abyssStart, abyssDraw, openGate, goalSpots } from './abyss.js';
+
 let A = null; // game.js internals (initHunt)
 
 // ------------------------------------------------------------------ tuning
@@ -88,6 +90,8 @@ const BOSS_PATTERNS = {
   sh_rift: ['goretusk', 'stampede', 'quake'], sh_beach: ['wingstorm', 'pounce', 'rain'], sh_grave: ['gluttony', 'hunt', 'ring'], sh_afterlife: ['chaosrift', 'seal', 'meteor'],
   // 이계의 도시 (2026-11-28, city.js): 라이더 두목 갈지자 돌격, VR 광전사 무너뜨리기, 저격 대장 일제 사격·포격, 이계 분대장 레이저 소사(game.js 고유)
   ct_outskirts: ['zigzag', 'charge', 'stampede'], ct_ruins: ['collapse', 'pounce', 'quake'], ct_front: ['volley', 'broadside', 'cross'], ct_downtown: ['laserline', 'broadside', 'hunt'],
+  // 심연 개편 (2026-11-28, abyss.js): 예배당 피의 사제(원·처녀귀신 울음), 감옥 백작(사냥·뼈 감옥), 대성당 군주(손아귀 = 용암 가장자리 칸·기둥·운석)
+  ab_chapel: ['maiden', 'ring', 'drain'], ab_dungeon: ['hunt', 'bonecage', 'seal'], ab_cathedral: ['abyssedge', 'pillars', 'meteor'],
 };
 
 // ------------------------------------------------------------------ state
@@ -1716,7 +1720,7 @@ export const GROUPS = {
 };
 
 // id: [group, goal, hazards, elites]. goal: [kind, n (steps or seconds), label, prop].
-const G_ = (group, goal, hazard = [], elite = []) => ({ group, goal: goal && { kind: goal[0], n: goal[1], label: goal[2], prop: goal[3], mode: goal[4] }, hazard, elite });
+const G_ = (group, goal, hazard = [], elite = []) => ({ group, goal: goal && { kind: goal[0], n: goal[1], label: goal[2], prop: goal[3], mode: goal[4], limit: goal[5] }, hazard, elite });
 export const GROUNDS = {
   novice: G_('cave', ['chase', 3, '사슴왕 추격'], [], []),
   rabbit: G_('cave', ['collect', 3, '황금 토끼털 줍기', 'island_shells'], [], ['swift']),
@@ -1792,6 +1796,10 @@ export const GROUNDS = {
   ct_ruins: G_('city', ['destroy', 3, '이계의 균열 부수기', 'war_rocks'], ['rockfall'], ['warding', 'cursed']),
   ct_front: G_('city', ['survive', 50, '포격 속 광장 버티기', null, 'cannon'], ['cannon'], ['swift', 'warding']),
   ct_downtown: G_('city', ['purify', 3, '이계의 틈 닫기', 'war_seal'], [], ['shaman', 'burning']),
+  // 심연 개편 (2026-11-28, abyss.js): 정한 자리의 목표 — 이루면(또는 보스가 오면) 봉인된 보스 방의 결계가 풀린다
+  ab_chapel: G_('abyss', ['purify', 3, '오각별 의식 끊기', 'war_altar'], [], ['cursed', 'vampiric']),
+  ab_dungeon: G_('abyss', ['elite', 3, '간수장 셋 사냥'], [], ['warding', 'cursed']),
+  ab_cathedral: G_('abyss', ['destroy', 4, '붉은 룬 부수기', 'war_seal'], ['pillars'], ['burning', 'warding']),
 };
 
 const AFFIX = {
@@ -1861,15 +1869,18 @@ function goalStart() {
   if (!gd) return;
   const g = H.goal = { kind: gd.kind, n: gd.n, label: gd.label, prop: gd.prop, mode: gd.mode, step: 0, at: G.t, items: [], ok: true };
   // (the kinds that run on a clock of their own — 지키기·버티기·호위 — keep it; the rest get a limit)
-  const lim = GOAL_TUNE.limit[gd.kind];
+  // (심연 개편: 넓은 땅의 정한 자리 목표는 제 시간 — GOAL_LIMIT)
+  const lim = GOAL_LIMIT[G.stage.id] || GOAL_TUNE.limit[gd.kind];
   if (lim && H.mode !== 'rush') g.limit = G.t + lim;
+  // 심연 개편: 정한 자리(룬·방·의식진)가 있는 땅은 그 자리에 (abyss.js goalSpots)
+  g.fixed = goalSpots(G, gd.kind);
   A.banner(`목표 · ${g.label}${lim ? ` (${lim}초)` : ''}`);
   A.say(`목표: ${g.label}${lim ? ` — ${lim}초 안에 (보상: 보물 상자·돈, ${Math.round(lim * GOAL_TUNE.fast)}초 안이면 상자 하나 더)` : ''}`, 'sys');
   note('goal:start');
   const k = g.kind;
   if (k === 'collect') for (let i = 0; i < g.n; i++) g.items.push({ at: spotNear(5 + i * 2, 9 + i * 2), done: false });
-  else if (k === 'purify') { g.items.push({ at: spotNear(6, 9), fill: 0 }); }
-  else if (k === 'destroy') for (let i = 0; i < g.n; i++) nest(g, spotNear(5 + i * 2, 8 + i * 2));
+  else if (k === 'purify') { g.items.push({ at: fixedSpot(g, 0) || spotNear(6, 9), fill: 0 }); }
+  else if (k === 'destroy') for (let i = 0; i < g.n; i++) nest(g, fixedSpot(g, i) || spotNear(5 + i * 2, 8 + i * 2));
   else if (k === 'defend') { g.items.push({ at: spotNear(3, 4), hp: 1 }); g.end = G.t + g.n; g.waveT = G.t + 4; }
   else if (k === 'escort') { const [x, y] = spotNear(2, 3); g.cart = { x: x + 0.5, y: y + 0.5, hp: 1, done: 0, dx: Math.random() < 0.5 ? 1 : -1, path: cartPath(x, y, g.n) }; }
   else if (k === 'survive') { g.end = G.t + g.n; survivePrep(g); }
@@ -1882,11 +1893,22 @@ function goalStart() {
   else if (k === 'relay') relayRing(g, spotNear(...GOAL_TUNE.relay.near));
 }
 
+/** 심연 개편: an objective's i-th fixed place (abyss.js goalSpots), free now (else the nearest free tile round it), or null. */
+export const GOAL_LIMIT = { ab_dungeon: 150, ab_cathedral: 170, ab_chapel: 90 };
+function fixedSpot(g, i) {
+  const at = g.fixed && g.fixed[i % g.fixed.length];
+  if (!at) return null;
+  for (let r = 0; r <= 2; r++)
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++)
+      if (Math.max(Math.abs(dx), Math.abs(dy)) === r && A.free(at[0] + dx, at[1] + dy) && open(at[0] + dx, at[1] + dy)) return [at[0] + dx, at[1] + dy];
+  return null;
+}
+
 /** 정예 사냥: one named champion of the ground's, far off, its own affix. */
 function eliteSpawn(g, i) {
   const G = A.G(), E = GOAL_TUNE.elite, aff = ground().elite[i % ground().elite.length] || 'swift';
   const e = A.addEnemy(A.pickMonster(true), 'champ', { name: g.label.replace(/ ?셋 사냥$/, '').replace(/^고원 /, '') + ` ${i + 1}`, scale: E.scale }, ++G.packs,
-    spotNear(E.far[0] + i, E.far[1] + i));
+    fixedSpot(g, i) || spotNear(E.far[0] + i, E.far[1] + i));
   if (!e) return;
   affix(e, aff);
   e.goal = 'elite';
@@ -1968,6 +1990,8 @@ function goalDone(ok) {
     G.shake = Math.max(G.shake || 0, 0.4);
   }
   note(ok ? 'goal:done' : 'goal:fail');
+  // 심연 개편: 봉인된 보스 방의 결계가 풀린다 (이루었든 못 이루었든 — 보스와는 싸워야 하니; 못 이루면 보물 상자 없이)
+  openGate(G, () => { A.banner(ok ? '결계가 풀렸다 — 보스 방이 열렸다' : '결계가 저절로 약해져 보스 방이 열렸다'); A.say('봉인된 보스 방의 결계가 풀렸습니다 (붉은 결계가 있던 길).', 'sys'); });
 }
 
 /** A spawning nest (파괴): a still body among the monsters, struck like one. */
@@ -2020,7 +2044,7 @@ function goalTick(dt) {
       if (it.fill >= 1) {
         g.items.shift();
         (g.lit = g.lit || []).push(it.at);
-        if (g.step + 1 < g.n) g.items.push({ at: spotNear(6, 10), fill: 0 });
+        if (g.step + 1 < g.n) g.items.push({ at: fixedSpot(g, g.step + 1) || spotNear(6, 10), fill: 0 });
         goalStep();
       }
     }
@@ -2586,8 +2610,8 @@ function breakTick() {
 // and the camera stops at the map's edge.
 
 const arenaBms = new Map();
-function arenaStart(G) {
-  const M = A.M(), map = M.yhunt && M.yhunt[G.stage.id];
+function arenaStart(G, id = G.stage.id) {
+  const M = A.M(), map = M.yhunt && M.yhunt[id];
   if (!map || A.settings().arena === false || (window.__dbgHunt && window.__dbgHunt.noarena)) return;
   let walk = new Uint8Array(map.cols * map.rows);
   map.walk.forEach((row, y) => { for (let x = 0; x < map.cols; x++) walk[y * map.cols + x] = row[x] === '.' ? 1 : 0; });
@@ -2596,16 +2620,17 @@ function arenaStart(G) {
   const mir = arenaMirror(map, walk);
   if (mir.x || mir.y) walk = mir.walk;
   const vm = mir.x || mir.y ? { ...map, cols: mir.cols, rows: mir.rows, w: mir.cols * A.TILE, h: mir.rows * A.TILE } : map;
-  G.arena = { id: G.stage.id, map: vm, src: map, mir, walk, flow: new Int16Array(vm.cols * vm.rows), at: -1 };
+  G.arena = { id, map: vm, src: map, mir, walk, flow: new Int16Array(vm.cols * vm.rows), at: -1 };
   // The pieces as decoded bitmaps, kept for the hunt (drawn from an <img> a piece was decoded
   // again whenever the browser had let it go: a long frame on a slow phone, as the wars found).
   // (game.js loadImage decodes each into a bitmap of its own; another ground's are let go)
-  for (const k of Object.keys(A.images)) if (k.startsWith('yhunt/') && !k.startsWith(`yhunt/${G.stage.id}_`)) A.picDrop(k);
-  for (const pc of arenaPieces(G.stage.id, map)) if (!A.images[pc.path]) A.loadImage(pc.path); // (ext: webp for the grounds since, repack_from_apk.py)
+  for (const k of Object.keys(A.images)) if (k.startsWith('yhunt/') && !k.startsWith(`yhunt/${id}_`)) A.picDrop(k);
+  for (const pc of arenaPieces(id, map)) if (!A.images[pc.path]) A.loadImage(pc.path); // (ext: webp for the grounds since, repack_from_apk.py)
   const p = G.player, [sx, sy] = mir.x || mir.y ? [mir.vx(map.start[0]), mir.vy(map.start[1])] : map.start;
   p.x = sx * A.TILE + A.TILE / 2;
   p.y = sy * A.TILE + A.TILE - 6;
   A.heroTile();
+  abyssStart(G); // 심연 개편: 빛 지도·봉인된 보스 방의 결계
 }
 
 // 이계의 도시 (2026-11-28, tools/city_assets.py): a ground stored as one small picture at its art's own pixels (yhunt base [w, h],
@@ -2835,6 +2860,7 @@ function drawMap(ctx, camX, camY) {
     }
     return arenaPaint(g, R, x0, y0, VW, VH, im => arenaBms.get(im) || A.images[im]); // (넓은 사냥터: the joined halves)
   });
+  abyssDraw(ctx, G, A.TILE); // 심연 개편: 닫힌 결계(붉은 빛의 벽 = 닫힌 칸)·봉인석 고리
   if (window.__dbgHunt && window.__dbgHunt.walls) {
     const VW = A.VW(), VH = A.VH();
     ctx.fillStyle = 'rgba(255,0,0,0.3)';
@@ -2973,6 +2999,7 @@ const AMBIENT_GROUND = {
   sh_grave: { light: 0.65, fx: null, tint: 'rgba(40,120,110,0.10)' }, sh_afterlife: { light: 0.6, fx: 'embers', tint: 'rgba(120,60,200,0.12)' },
   ct_outskirts: { light: 0.9, fx: 'leaf', tint: 'rgba(255,150,60,0.06)' }, ct_ruins: { light: 0.85, fx: 'dust' },
   ct_front: { light: 0.9, fx: 'dust', tint: 'rgba(200,180,120,0.06)' }, ct_downtown: { light: 0.95, fx: null, tint: 'rgba(80,140,255,0.08)' },
+  ab_cathedral: { fx: 'embers' },
 };
 const AMB_PIC = { snow: 'weather_snow', rain: 'csg04_rain', dust: 'weather_tachukbo', bubble: 'bubble_blue', leaf: 'csg04_leaf' };
 
@@ -3159,6 +3186,7 @@ export function initHunt(api) {
     open, line, cam, drawMap, minimap, flowDirs, reach, spawnTile, ambient, sweep, sweepKill, MODES, starTotal,
     world, speedK, cdK, tryExecute, react, elemOf, dash, cancel, chainPower, hurtTaken, grade, trainTried, firstPicks, slamFell, SLAM, FORM,
     TERR, terrShare, campIdle, rewardK, comboGap, radar, camps,
+    arenaAt: (G, id) => arenaStart(G, id), // (심연 개편: 레이드 '피의 제단'이 그 땅의 걷는 칸 위에서)
     tick(dt) { tick(dt); },
     PACE, PATHS,
     /** The hunt is left (game.js enterTown): its walled ground's pieces are closed. */
