@@ -8,6 +8,8 @@ import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -50,13 +52,35 @@ final class LocalServer {
     }
 
     private final AssetManager assets;
+    // (데이터 팩 2026-11-28) Files left out of the APK (tools/repack_apk.sh PACK_DIRS, the sounds) are
+    // read from the data pack the player imported (MainActivity.importPack): filesDir/pack/<rel>.
+    private volatile File pack;
     private final int port;
     private final ExecutorService pool = Executors.newCachedThreadPool();
     private ServerSocket server;
 
-    LocalServer(AssetManager assets, int port) {
+    LocalServer(AssetManager assets, File pack, int port) {
         this.assets = assets;
+        this.pack = pack;
         this.port = port;
+    }
+
+    void setPack(File dir) {
+        pack = dir;
+    }
+
+    /** The APK's copy first, then the imported data pack's. */
+    private InputStream open(String rel, int mode) throws IOException {
+        try {
+            return assets.open(ROOT + "/" + rel, mode);
+        } catch (IOException e) {
+            File p = pack;
+            if (p != null) {
+                File f = new File(p, rel);
+                if (f.isFile()) return new FileInputStream(f);
+            }
+            throw e;
+        }
     }
 
     synchronized void start() throws IOException {
@@ -146,7 +170,7 @@ final class LocalServer {
         String mime = semi < 0 ? type : type.substring(0, semi);
         String enc = semi < 0 ? null : "utf-8";
         try {
-            InputStream in = assets.open(ROOT + "/" + rel, AssetManager.ACCESS_STREAMING);
+            InputStream in = open(rel, AssetManager.ACCESS_STREAMING);
             return new WebResourceResponse(mime, enc, 200, "OK", headers, in);
         } catch (IOException e) {
             // (missing, or a directory: as the server's 404)
@@ -156,7 +180,7 @@ final class LocalServer {
     }
 
     private byte[] read(String rel) {
-        try (InputStream s = assets.open(ROOT + "/" + rel)) {
+        try (InputStream s = open(rel, AssetManager.ACCESS_STREAMING)) {
             ByteArrayOutputStream buf = new ByteArrayOutputStream(Math.max(s.available(), 8192));
             byte[] chunk = new byte[64 * 1024];
             int n;

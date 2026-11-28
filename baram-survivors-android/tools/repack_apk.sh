@@ -15,6 +15,38 @@ mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/compiled" "$OUT/assets"
 cp -r "$WWW" "$OUT/assets/www"
 cp -r "$HERE/res" "$OUT/res"
 
+# (데이터 팩 2026-11-28) With every file the APK passes 400 MB, so the folders in PACK_DIRS (default:
+# the sounds) go into BaramSurvivors_data.zip next to it. The app imports that zip once with a file
+# picker (MainActivity.importPack) and serves those files from it. The pack id is a hash of the
+# files' names and sizes, so a new APK asks again only when the sounds changed. PACK_DIRS="" keeps
+# everything in the APK.
+PACK_DIRS="${PACK_DIRS-assets/audio}"
+PACK="$HERE/BaramSurvivors_data.zip"
+rm -f "$PACK"
+if [ -n "$PACK_DIRS" ]; then
+  mkdir -p "$OUT/pack"
+  for d in $PACK_DIRS; do
+    mkdir -p "$OUT/pack/$(dirname "$d")"
+    mv "$OUT/assets/www/$d" "$OUT/pack/$d"
+  done
+  python3 -I - "$OUT/pack" "$OUT/assets/www/pack.json" <<'PY2'
+import hashlib, json, os, sys
+root, out = sys.argv[1], sys.argv[2]
+h = hashlib.sha1(); n = 0; size = 0
+for dp, dn, fn in sorted(os.walk(root)):
+    dn.sort()
+    for f in sorted(fn):
+        p = os.path.join(dp, f); r = os.path.relpath(p, root); s = os.path.getsize(p)
+        h.update(f"{r}\t{s}\n".encode()); n += 1; size += s
+meta = {"id": "snd-" + h.hexdigest()[:12], "files": n, "bytes": size}
+for p in (out, os.path.join(root, "pack.json")):
+    json.dump(meta, open(p, "w"), separators=(",", ":"))
+print("data pack", meta)
+PY2
+  (cd "$OUT/pack" && zip -q -0 -r "$PACK" .)
+  echo "built $PACK ($(du -h "$PACK" | cut -f1))"
+fi
+
 # Each build gets a higher version code (minutes since 2026-01-01) so Android installs it as an
 # update, and the title screen shows which build is running.
 VERSION_CODE=$(( ($(date +%s) - 1767225600) / 60 ))
