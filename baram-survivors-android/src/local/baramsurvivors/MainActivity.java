@@ -1,6 +1,8 @@
 package local.baramsurvivors;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.ComponentCallbacks2;
 import android.graphics.Color;
 import android.net.Uri;
@@ -22,7 +24,15 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import java.io.BufferedInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import java.util.Map;
 
 /** Full-screen, landscape WebView on the game served from the APK (see LocalServer). */
@@ -33,6 +43,7 @@ public class MainActivity extends Activity {
     private static final String START_URL = "http://127.0.0.1:" + PORT + "/";
 
     private static LocalServer server;
+    private static final int PICK_PACK = 7;
 
     private WebView web;
     private NativeMusic music;
@@ -52,7 +63,7 @@ public class MainActivity extends Activity {
         }
         try {
             if (server == null) {
-                server = new LocalServer(getAssets(), PORT);
+                server = new LocalServer(getAssets(), new File(getFilesDir(), "pack"), PORT);
                 server.start();
             }
         } catch (IOException e) {
@@ -68,6 +79,154 @@ public class MainActivity extends Activity {
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl(START_URL);
+        if (savedInstanceState == null) checkPack();
+    }
+
+    // ---- (데이터 팩 2026-11-28) ----------------------------------------------------------------
+    // The APK would pass 400 MB with every file in it, so the sounds go in a data pack
+    // (BaramSurvivors_data.zip, made with the APK by tools/repack_apk.sh). The game plays without it,
+    // silent; on start it asks for the pack until one with the APK's pack id is imported.
+
+    /** The pack id this APK wants (assets/www/pack.json), or null when nothing was left out. */
+    private String wantedPack() {
+        try (InputStream in = getAssets().open("www/pack.json")) {
+            return readId(in);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static String readId(InputStream in) throws IOException {
+        byte[] b = new byte[4096];
+        int n, len = 0;
+        while (len < b.length && (n = in.read(b, len, b.length - len)) > 0) len += n;
+        String s = new String(b, 0, len, StandardCharsets.UTF_8);
+        int i = s.indexOf("\"id\"");
+        if (i < 0) return null;
+        int a = s.indexOf('"', s.indexOf(':', i) + 1);
+        int z = a < 0 ? -1 : s.indexOf('"', a + 1);
+        return z < 0 ? null : s.substring(a + 1, z);
+    }
+
+    private String installedPack() {
+        File f = new File(new File(getFilesDir(), "pack"), "pack.json");
+        if (!f.isFile()) return null;
+        try (InputStream in = new java.io.FileInputStream(f)) {
+            return readId(in);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private void checkPack() {
+        String want = wantedPack();
+        if (want == null || want.equals(installedPack())) return;
+        boolean old = installedPack() != null;
+        new AlertDialog.Builder(this)
+                .setTitle("데이터 팩 가져오기")
+                .setMessage((old ? "이 버전에 맞는 새 데이터 팩이 필요합니다.\n" : "")
+                        + "음악·효과음은 APK와 함께 받은 BaramSurvivors_data.zip 파일에 따로 들어 있습니다.\n"
+                        + "파일을 골라 주세요. 없어도 소리 없이 플레이할 수 있습니다.")
+                .setPositiveButton("파일 고르기", (d, w) -> pickPack())
+                .setNegativeButton("나중에", null)
+                .show();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void pickPack() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed", "application/octet-stream"});
+        try {
+            startActivityForResult(i, PICK_PACK);
+        } catch (Exception e) {
+            Toast.makeText(this, "파일 선택기를 열 수 없습니다", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_PACK || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        Toast.makeText(this, "데이터 팩을 푸는 중…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            String err = importPack(uri);
+            runOnUiThread(() -> {
+                if (err != null) {
+                    new AlertDialog.Builder(this).setTitle("데이터 팩 오류").setMessage(err)
+                            .setPositiveButton("다시 고르기", (d, w) -> pickPack())
+                            .setNegativeButton("닫기", null).show();
+                    return;
+                }
+                Toast.makeText(this, "데이터 팩을 넣었습니다", Toast.LENGTH_LONG).show();
+                if (web != null) web.evaluateJavascript("location.reload()", null);
+            });
+        }, "baram-pack").start();
+    }
+
+    /** Unzips the chosen pack into filesDir/pack (via a temporary folder); null when it worked. */
+    private String importPack(Uri uri) {
+        File root = getFilesDir();
+        File tmp = new File(root, "pack_tmp");
+        File dst = new File(root, "pack");
+        deleteTree(tmp);
+        tmp.mkdirs();
+        String tmpPath;
+        try {
+            tmpPath = tmp.getCanonicalPath() + File.separator;
+        } catch (IOException e) {
+            return e.getMessage();
+        }
+        byte[] buf = new byte[256 * 1024];
+        int files = 0;
+        try (InputStream raw = getContentResolver().openInputStream(uri);
+             ZipInputStream z = new ZipInputStream(new BufferedInputStream(raw, 256 * 1024))) {
+            ZipEntry e;
+            while ((e = z.getNextEntry()) != null) {
+                File f = new File(tmp, e.getName());
+                if (!f.getCanonicalPath().startsWith(tmpPath)) return "잘못된 파일 경로: " + e.getName();
+                if (e.isDirectory()) { f.mkdirs(); continue; }
+                File parent = f.getParentFile();
+                if (parent != null) parent.mkdirs();
+                try (OutputStream out = new FileOutputStream(f)) {
+                    int n;
+                    while ((n = z.read(buf)) > 0) out.write(buf, 0, n);
+                }
+                files++;
+            }
+        } catch (Exception ex) {
+            deleteTree(tmp);
+            return "파일을 풀 수 없습니다: " + ex.getMessage();
+        }
+        String got;
+        try (InputStream in = new java.io.FileInputStream(new File(tmp, "pack.json"))) {
+            got = readId(in);
+        } catch (IOException ex) {
+            got = null;
+        }
+        String want = wantedPack();
+        if (got == null) {
+            deleteTree(tmp);
+            return "바람 서바이버 데이터 팩이 아닙니다 (pack.json 없음).";
+        }
+        if (want != null && !want.equals(got)) {
+            deleteTree(tmp);
+            return "이 APK와 다른 버전의 데이터 팩입니다.\n필요: " + want + "\n고른 파일: " + got;
+        }
+        deleteTree(dst);
+        if (!tmp.renameTo(dst)) return "데이터 팩을 옮길 수 없습니다";
+        if (server != null) server.setPack(dst);
+        Log.i(TAG, "data pack " + got + ": " + files + " files");
+        return null;
+    }
+
+    private static void deleteTree(File f) {
+        File[] kids = f.listFiles();
+        if (kids != null) for (File k : kids) deleteTree(k);
+        f.delete();
     }
 
     /** The game's WebView, made at start and again after its renderer dies. */

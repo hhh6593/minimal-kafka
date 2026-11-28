@@ -19,6 +19,7 @@
 //     the raid's boss and servants, which stay game.js's monsters (see the 레이드 section).
 
 import { frameBox, drawLayers, dyeImage, dropCostume, aiCostume, loadCostumes } from './costume.js';
+import { raidField, raidSeals, sealGuard } from './abyss.js';
 import { gwoeWeek, isMend, MEND_FX, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
 import { SPECIAL, specialBase, specialName, DRAGON_LOOK, ABYSS_BASE, STAR_MAX } from './items.js';
 import { GEAR as GEAR_LINES, RAID_GEAR, raidTier, hasShield, gearName } from './avatar.js';
@@ -6066,20 +6067,22 @@ function raidSetup() {
   const G = A.G(), st = G.stage, p = G.player, set = A.settings();
   const roles = rolesFor(G.cls);
   const role = raidRoleOf(G.cls);
-  const { cols, rows } = RAID;
+  // (심연 개편: 피의 제단 — 그 땅의 걷는 칸을 함께 씀, 허공 = 벽; 진영·보스 자리도 그 그림의 것)
+  const fld = raidField(G);
+  const { cols, rows } = fld || RAID;
   const W = G.war = {
     raid: true, def: { id: st.id, name: st.name, title: st.title || '레이드' }, mode: 'raid', role, side: 'atk', t: 0, left: A.RAID_LIMIT, over: false,
     score: [0, 0], feed: [], ghosts: [], crates: [], zones: [], bodies: [], squads: [], nextId: 1, flow: new Map(), sndT: 0, shoutT: 0, fxN: 0,
     round: 1, gateDown: false, heroDmgK: 1, roleK: 1, thinkIdx: 0, lastCmd: [0, 0], cmdSaid: -99, events: [], danger: new Map(), dangerSig: '',
     calls: {}, stat: { markHits: 0, dodges: 0, cuts: 0, heroCuts: 0, deaths: 0, revives: 0 }, fit: 0,
-    map: { cols, rows, w: cols * TILE, h: rows * TILE, chunk: 1024, walk: new Uint8Array(cols * rows).fill(1) },
+    map: { cols, rows, w: cols * TILE, h: rows * TILE, chunk: 1024, walk: fld ? fld.walk : new Uint8Array(cols * rows).fill(1) },
   };
   W.countdown = 4;
   // The hero's revives: five in the first raids, four in the middle ones, three in the hardest
   // (아그니, 아이라바타 …). Before, it got up as often as it fell.
   W.revivesLeft = W.reviveMax = raidRevives(G.level);
-  W.camp = RAID.camp.slice();
-  W.lair = RAID.lair.slice();
+  W.camp = fld ? fld.camp : RAID.camp.slice();
+  W.lair = fld ? fld.lair : RAID.lair.slice();
   // 격 that suit the role, and the role's own bonus, as in the war.
   const fit = (p.gyeoks || []).filter(g => gyeokRoles(g).has(role)).length;
   W.roleK = 1 + 0.08 * Math.min(3, fit);
@@ -6207,6 +6210,8 @@ function updateRaid(dt) {
   }
   raidCalls(W, dt);
   raidTasks(W, dt);
+  if (W.map.walk.length && G.arena) raidSeals(G, W, { addEnemy: A.addEnemy, pickMonster: A.pickMonster, rate: raidHeroRate(W), banner: A.banner, say: A.say,
+    bubble: text => { if (W.boss) W.boss.bubble = { text, t: G.t }; } }); // 심연 개편: 피의 제단의 봉인
   raidBanter(W);
   W.ghosts = W.ghosts.filter(g => !g.b.dead ? false : G.t < g.until);
   W.feed = W.feed.filter(f => G.t - f.t < 6);
@@ -6443,6 +6448,7 @@ function raidHurtK() {
 function raidGuarded(W, dmg, ai = 1) {
   const G = A.G();
   if (W.tasks && W.tasks.cur && W.tasks.cur.kind === 'totem' && W.tasks.cur.list.some(e => e.hp > 0)) dmg *= 0.6;
+  dmg *= sealGuard(W); // (심연 개편: 심연의 봉인이 서 있는 동안)
   const sh = W.shield;
   if (sh && sh.hp > 0) {
     const take = Math.min(sh.hp, dmg * ai);
@@ -7259,8 +7265,8 @@ function raidSpot(r0 = 4, r1 = 9) {
 /** The boss's life, in the raid's own measure: a fight of several minutes for twenty-five. */
 function raidBossHp() {
   const G = A.G(), W = G.war;
-  // (QA 2026-11-28: a raid may be eased by its own hpK — the 사흉수·아수라·암흑왕 raids timed out half the runs with the best gear before them)
-  return W.U * RAID_BOSS_U * (W.crowdK || 1) * ((G.stage && G.stage.raid && G.stage.hpK) || 1);
+  // (심연 개편: 피의 제단은 곁 섬을 오가는 만큼 덜; QA 2026-11-28: 사흉수·아수라·암흑왕은 최고 장비로도 절반이 시간 초과라 0.85 — data.js bossHpK)
+  return W.U * RAID_BOSS_U * (W.crowdK || 1) * (G.stage.bossHpK || 1);
 }
 // (3~4 minutes now, 5 at most: at 23500 the raids of an active hero fell at 4:50~6:40.)
 const RAID_BOSS_U = 13000; // with the hero's larger share (heroK): the raiders alone no longer finish an easy raid in time (at 21500 they did at 7:19 now and then)

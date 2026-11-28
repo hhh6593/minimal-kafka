@@ -1,5 +1,6 @@
 build/
 *.apk
+BaramSurvivors_data.zip
 *.idsig
 keystore/
 # Game art and sound stay out of the repository (see README).

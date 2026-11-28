@@ -117,6 +117,9 @@ export const RAID_GEAR = {
     weapon: { warrior: '백호의검', rogue: '진아광검', mage: '심판의낫', poet: '백운장', archer: "극'흑일신궁", lancer: '천부연극', monk: '백운권갑', magus: '독각귀단봉', celestial: '이매망량포', dokkaebi: '극염인화퇴', reaper: '귀면진산명도' } },
   raid_amheuk: { pow: 15.6, armor: '황혼의갑주', shield: '주술방패',
     weapon: { warrior: '참마도', rogue: '저주의단검', mage: '원혼의낫', poet: '자월초롱', archer: '대붕지옥궁', lancer: '극독지옥창', monk: '적풍권갑', magus: '독각귀단봉', celestial: '이매망량포', dokkaebi: '극염인화퇴', reaper: '귀면진산명도' } },
+  // 심연 개편 (2026-11-28, V7_RAIDS): 피의 제단 — 암흑왕 바로 위(15.6 → 16), 최종 무기(16.4~)보다 아래. 목적은 세트보다 재료(혈정·결정).
+  raid_abyss: { pow: 16, armor: '황혼의갑주', shield: '주술방패',
+    weapon: { warrior: '백호의검', rogue: '진아광검', mage: '심판의낫', poet: '자월초롱', archer: '대붕지옥궁', lancer: '극독지옥창', monk: '적풍권갑', magus: '독각귀단봉', celestial: '이매망량포', dokkaebi: '극염인화퇴', reaper: '귀면진산명도' } },
 };
 // Raids added after the crafted looks were laid in the lines: their pieces are placed by
 // settleLateRaids (items.js, last of all), each at the end of its line, so no saved place moves.
@@ -126,7 +129,9 @@ const LATE_RAIDS = new Set(['raid_hell', 'raid_heaven']);
 export const V4_RAIDS = new Set(['raid_yonggung']);
 // 사흉수 확장 (2026-11-28): V4 뒤, 사흉수 장비(items.js SAHYUNG) 뒤에 자리 (items.js 끝: settleLateRaids(V5_RAIDS)).
 export const V5_RAIDS = new Set(['raid_sahyung', 'raid_asura', 'raid_amheuk']);
-const EARLY_RAIDS = Object.keys(RAID_GEAR).filter(id => !LATE_RAIDS.has(id) && !V4_RAIDS.has(id) && !V5_RAIDS.has(id));
+// 심연 개편 (2026-11-28): 이계의 도시 장비 뒤, 맨 끝에 자리 (items.js 끝: settleLateRaids(V7_RAIDS)).
+export const V7_RAIDS = new Set(['raid_abyss']);
+const EARLY_RAIDS = Object.keys(RAID_GEAR).filter(id => !LATE_RAIDS.has(id) && !V4_RAIDS.has(id) && !V5_RAIDS.has(id) && !V7_RAIDS.has(id));
 
 // 용무기: made only by the smith's 조합, never dropped (see items.js for the recipe).
 export const CRAFT_GEAR = { warrior: '용마제일검', rogue: '용천제일검', mage: '용랑제일봉', poet: '용겸제일봉', archer: '용섬제일궁', lancer: '용무제일창', monk: '용비제일권갑', magus: '용화제일단봉', celestial: '용주제일도', dokkaebi: '용린제일퇴', reaper: '용라제일명도' };

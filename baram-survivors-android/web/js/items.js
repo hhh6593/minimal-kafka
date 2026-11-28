@@ -7,7 +7,7 @@
 // what makes a conquered ground worth hunting again; the 도감 shows where each piece drops.
 
 import { STAGES, RAIDS, CLASSES } from './data.js';
-import { GEAR, plainTiers, plainList, gearPower, lookTier, raidTier, raidOwner, settleRaidPieces, settleLateRaids, RAID_GEAR, V4_RAIDS, V5_RAIDS } from './avatar.js';
+import { GEAR, plainTiers, plainList, gearPower, lookTier, raidTier, raidOwner, settleRaidPieces, settleLateRaids, RAID_GEAR, V4_RAIDS, V5_RAIDS, V7_RAIDS } from './avatar.js';
 import { SAHYUNG, sahyungNames } from './sahyung.js';
 export { SAHYUNG, SAHYUNG_AURA, SAHYUNG_TIER } from './sahyung.js';
 import { CITY, CITY_GUN_FIX, CITY_GROUNDS, cityNames } from './city.js';
@@ -36,6 +36,7 @@ const PREFIX = {
   haewol: '은월의', sahwido: '모래악어의', raid_yonggung: '불가살의',
   sh_rift: '도올의', sh_beach: '궁기의', sh_grave: '도철의', sh_afterlife: '혼돈의', raid_sahyung: '사흉의', raid_asura: '아수라의', raid_amheuk: '암흑왕의',
   ct_outskirts: '외곽의', ct_ruins: '폐허의', ct_front: '전장의', ct_downtown: '이계의',
+  ab_chapel: '예배당의', ab_dungeon: '감옥의', ab_cathedral: '대성당의', raid_abyss: '제단의',
 };
 
 // The extra options, in turn. Each special has one.
@@ -58,9 +59,9 @@ export const KIND_NAME = { weapon: '무기', armor: '갑옷', shield: '방패', 
 export const SPECIALS = [];
 // The 대격변 places (v2) come last, so the older specials keep the options they had.
 // 연's own grounds (v3) after those, for the same reason; 하월·사휘도·신 용궁 탑 (v4, 2026-11-28) after every v3 one.
-const era = s => (s.v6 ? 5 : s.v5 ? 4 : s.v4 ? 3 : s.v3 ? 2 : s.v2 ? 1 : 0); // (v5: 사흉수 확장, 모든 v4 뒤)
-const SOURCES = [...STAGES.map((s, i) => ({ id: s.id, name: s.name, i: s.level !== undefined ? s.level : i, raid: false, v2: s.v2, v3: s.v3, v4: s.v4, v5: s.v5, v6: s.v6 })),
-  ...RAIDS.map(r => ({ id: r.id, name: r.name.replace(' 레이드', ''), i: r.level, raid: true, v2: r.v2, v3: r.v3, v4: r.v4, v5: r.v5 }))]
+const era = s => (s.v7 ? 6 : s.v6 ? 5 : s.v5 ? 4 : s.v4 ? 3 : s.v3 ? 2 : s.v2 ? 1 : 0); // (v5: 사흉수 확장, 모든 v4 뒤)
+const SOURCES = [...STAGES.map((s, i) => ({ id: s.id, name: s.name, i: s.level !== undefined ? s.level : i, raid: false, v2: s.v2, v3: s.v3, v4: s.v4, v5: s.v5, v6: s.v6, v7: s.v7 })),
+  ...RAIDS.map(r => ({ id: r.id, name: r.name.replace(' 레이드', ''), i: r.level, raid: true, v2: r.v2, v3: r.v3, v4: r.v4, v5: r.v5, v7: r.v7 }))]
   .sort((a, b) => era(a) - era(b));
 SOURCES.forEach((src, n) => KINDS.forEach((kind, k) => {
   // A boss's specials carry its nature (gyeok.js SOURCE_GYEOK): the weapon its 격, the armour
@@ -236,6 +237,14 @@ export const MATS = {
   // 이계의 도시: 늘 쓰는 재료(겁화·은나무 파편·조각·조화의 정수·고문서)와, 도심은 사흉의 혈정도(우주복 2088의 재료)
   for (const id of ['kalpa', 'silver1', 'silver2', 'essence', 'scroll']) MATS[id].from.push(...CITY_GROUNDS);
   MATS.hyeoljeong.from.push('ct_downtown');
+  // 심연 개편 (2026-11-28): 심연의 땅 셋과 피의 제단 — 늘 쓰는 재료, 사흉의 혈정(땅·레이드)과 암흑의 결정(사냥으로 얻는 첫 곳: 사흉수 2·3단),
+  // 은나무 가지(끝없는 지옥처럼 보스 10%, 레이드 25%), 레이드는 고문서·여의주도
+  const AB = ['ab_chapel', 'ab_dungeon', 'ab_cathedral'];
+  for (const id of ['kalpa', 'silver1', 'silver2', 'essence', 'scroll']) MATS[id].from.push(...AB, 'raid_abyss');
+  MATS.hyeoljeong.from.push(...AB, 'raid_abyss');
+  MATS.amgyeol.from.push('ab_dungeon', 'ab_cathedral', 'raid_abyss');
+  MATS.silver3.from.push(...AB, 'raid_abyss');
+  MATS.pearl.from.push('raid_abyss');
 }
 // The 사신수 성물's own raids (above); elsewhere a taste only (SINSU_TASTE a boss). 현무's 해왕 gives
 // its full share only once 바루나 has fallen. A 사신수 recipe's gate (needs) is its 성물's raid.
@@ -559,6 +568,8 @@ for (const c of CITY) {
   for (const k of c.only || CLASSES.map(x => x.id)) specialBase(sp, k);
 }
 for (const id of Object.keys(CITY_GUN_FIX)) if (SPECIAL[id]) SPECIAL[id].srcName = '이계의 도시 (사흉수의 땅에서도 드물게)';
+// 심연 개편 (2026-11-28): 피의 제단 레이드의 세트 — 맨 끝 (저장된 자리는 안 움직임)
+settleLateRaids(V7_RAIDS);
 /** The pictures of the 이계의 도시 pieces (tools/city_assets.py icons). */
 export function cityPictures() {
   return cityNames();
