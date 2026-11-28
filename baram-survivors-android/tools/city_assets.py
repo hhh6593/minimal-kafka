@@ -380,6 +380,7 @@ def grounds(src, gear, *argv):
             meta['lamps'] = len(lamps)
         if g.get('spots'):
             meta['spots'] = [p[:2] for p in g['spots']]
+            meta['near'] = True  # (abyss.js goalSpots: 영웅 자리에서 가까운 차례로 — 자리가 목표 수보다 많아도 됨)
         idx[zid] = {'w': W * TILE, 'h': H * TILE, 'chunk': CHUNK, 'cols': W, 'rows': H, 'px': PX, 'ext': 'webp', 'base': [art.width, art.height],
                     'grow': False, 'camps': cp, 'walk': [''.join('.' if walk[y, x] else '#' for x in range(W)) for y in range(H)], 'start': start, **meta}
         size = sum(os.path.getsize(os.path.join(out, n)) for n in os.listdir(out) if n.startswith(zid + '_'))

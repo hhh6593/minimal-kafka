@@ -92,11 +92,25 @@ export function bossSpot(G) {
   if (!s || !s.boss) return null;
   return s.boss.slice();
 }
+/** 이계의 도시 (매니페스트 near): the fixed places walked as a chain from where the hero stands — the nearest first, then the
+ *  nearest to that — so the objective leads on round the ground instead of across it. */
+function nearChain(G, spots) {
+  const p = G.player, left = spots.map(a => a.slice()), out = [];
+  let at = [p.tx, p.ty];
+  while (left.length) {
+    let bi = 0;
+    left.forEach((a, i) => { if (Math.hypot(a[0] - at[0], a[1] - at[1]) < Math.hypot(left[bi][0] - at[0], left[bi][1] - at[1])) bi = i; });
+    at = left.splice(bi, 1)[0];
+    out.push(at);
+  }
+  return out;
+}
 /** The objective's fixed places, in order (hunt.js goalStart): the runes, the rooms, the circle. */
 export function goalSpots(G, kind) {
   const s = src(G);
   if (!s) return null;
-  if (kind === 'destroy' && (s.runes || s.spots)) return (s.runes || s.spots).map(a => a.slice()); // (이계의 폐허: 균열 셋은 사거리마다)
+  if (s.near && s.spots && (kind === 'destroy' || kind === 'purify')) return nearChain(G, s.spots);
+  if (kind === 'destroy' && s.runes) return s.runes.map(a => a.slice());
   if (kind === 'elite' && s.rooms) {
     const r = s.rooms.filter(x => x.role === 'prison' || x.role === 'library' || x.role === 'hall');
     return r.length ? r.map(x => x.at.slice()) : null;
