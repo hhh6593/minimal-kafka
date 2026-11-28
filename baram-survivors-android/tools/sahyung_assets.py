@@ -11,8 +11,11 @@ gif_<s>-<n>.gif (넥슨 공식 게임 속 몬스터 그림, 300 px 캔버스에 
 돌 거인과 붉은 심장의 이끼 짐승이라 토우거인·혈목귀라 부름), 2-1 사흉수 혼돈, 2-2 각성한아수라, 2-3 반고(이미 게임에 연의
 반고가 있어 쓰지 않음), 2-4 암흑왕, 2-5 사흉수 도철, 2-6 사흉수 궁기, 2-7 사흉수 도올.
 
-units: 각 그림을 프레임으로 풀어, 서 있기(걷기로도 씀)·공격·쓰러짐 줄을 골라(UNITS: 프레임 번호, 눈으로 고름) 원작
-픽셀 크기(×0.5, 두 배로 키운 그림을 되돌림; 거의 정확히 2×2 블록)로 줄이고, 연 유닛과 같은 꼴의 시트로 묶는다:
+units: 각 그림을 프레임으로 풀어, 서 있기(걷기로도 씀)·공격·쓰러짐 줄을 골라(UNITS: 프레임 번호, 눈으로 고름) 게임 속
+크기(×0.5)의 자리(칸·발·상자)를 잡고, 연 유닛과 같은 꼴의 시트로 묶는다. (외부 리소스 화질 점검 2026-11-28: 그림은 두 배로 키운
+것이 아니라 300 px 캔버스에 그린 제 픽셀이다 — 2×2 블록이 고른 곳은 13~40%뿐. 그래서 시트는 줄이지 않은 원래 픽셀로 두고
+매니페스트 hd: 2(시트 px = 게임 px × 2)로 그린다 — 보스(배율 1.5~1.9)가 반으로 줄인 그림을 최근접으로 키운 덩이가 아니라
+제 픽셀에 가깝게 보인다. 칸·발·w·h는 게임 px 그대로.)
 줄마다 한 동작(아래 방향만 — 그림이 정면뿐이라 위·옆도 그 줄을 씀: game.js yunitRowsOf), 모든 프레임이 같은 발 자리에 선다.
 공격·쓰러짐 프레임의 효과는 몸 상자 둘레 반 칸까지만(prepare_assets.py repack_unit과 같은 규칙). 시트는 무손실 WebP.
 out: yunit/<id>.webp + index.json {id: {cell, foot, anims, cols, name, ext}}, mon/<id>.png(카드·도감 그림: 첫 프레임).
@@ -86,6 +89,17 @@ def half(im, k):
     return Image.fromarray(out, 'RGBA')
 
 
+HD = 2  # 시트 px / 게임 px (그림의 원래 픽셀 = 게임 크기의 두 배)
+
+
+def full(im):
+    """원래 픽셀 그대로, 반투명 가장자리만 0/255로 (half와 같은 규칙)."""
+    a = im.getchannel('A').point(lambda v: 255 if v >= 110 else 0)
+    out = im.copy()
+    out.putalpha(a)
+    return out
+
+
 def bbox_union(ims):
     b = None
     for f in ims:
@@ -115,16 +129,18 @@ def units(nx, gear):
         # 발: 서 있는 몸의 아래 가운데 (모든 프레임이 그 점에 선다)
         foot = [(body[0] + body[2]) // 2 - x0, body[3] - y0 - 2]
         cols = max(len(v) for v in rows.values())
-        sheet = Image.new('RGBA', (cols * cw, len(rows) * ch))
+        # (시트는 원래 픽셀: 칸 하나 = 게임 칸 × HD, 자르는 상자도 × HD — 게임 px의 자리와 꼭 맞음)
+        sheet = Image.new('RGBA', (cols * cw * HD, len(rows) * ch * HD))
         anims = {}
         for r, (an, ids) in enumerate(rows.items()):
             for c, i in enumerate(ids):
-                sheet.paste(small[i].crop((x0, y0, x1, y1)), (c * cw, r * ch))
+                sheet.paste(full(fr[i]).crop((x0 * HD, y0 * HD, x1 * HD, y1 * HD)), (c * cw * HD, r * ch * HD))
             anims[an] = {'row': r, 'n': len(ids), 'ms': {'walk_down': wms, 'idle_down': 1001, 'atk_down': ams, 'dead': 220}[an]}
         sheet.save(os.path.join(out, uid + '.webp'), 'WEBP', lossless=True, method=6)
         pic = small[walk[0]].crop(body)
-        pic.save(os.path.join(mon, uid + '.png'), optimize=True)
-        idx[uid] = {'cell': [cw, ch], 'foot': foot, 'anims': anims, 'cols': cols, 'name': name, 'ext': 'webp',
+        # 카드·도감 그림도 원래 픽셀(CSS가 크기를 정함: max-height·contain)
+        full(fr[walk[0]]).crop(tuple(v * HD for v in body)).save(os.path.join(mon, uid + '.png'), optimize=True)
+        idx[uid] = {'cell': [cw, ch], 'foot': foot, 'anims': anims, 'cols': cols, 'name': name, 'ext': 'webp', 'hd': HD,
                     'foot_w': max(10, pic.width // 2), 'w': pic.width, 'h': pic.height, 'src': f'gif_{g}.gif'}
         print(uid, name, 'cell', cw, ch, 'pic', pic.size, os.path.getsize(os.path.join(out, uid + '.webp')))
     json.dump(idx, open(os.path.join(out, 'index.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

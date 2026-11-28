@@ -8950,8 +8950,9 @@ function drawUnit(yu, b, row, f, mirror, alpha) {
     g.fill();
     g.globalAlpha = 1;
     if (mirror) { g.translate(cw * s, 0); g.scale(-1, 1); }
-    const cols = u.cols || 1e9;
-    g.drawImage(im, (f % cols) * cw, (row + Math.floor(f / cols)) * ch, cw, ch, 0, 0, cw * s, ch * s);
+    const cols = u.cols || 1e9, hd = u.hd || 1; // (hd: a sheet at its art's own pixels — game.js drawYunit)
+    if (hd > 1 && s < hd) g.imageSmoothingEnabled = true;
+    g.drawImage(im, (f % cols) * cw * hd, (row + Math.floor(f / cols)) * ch * hd, cw * hd, ch * hd, 0, 0, cw * s, ch * s);
     c = keepFrame(key, c);
   }
   const ctx = A.ctx, [kx, ky] = kick(b);

@@ -19482,13 +19482,18 @@ function drawYunit(y, b, x, yy, s, alpha, row, f, mirror) {
     ctx.scale(-1, 1);
   }
   const ox = mirror ? 0 : X, oy = mirror ? 0 : Y;
-  const cols = u.cols || 1e9, sx = (f % cols) * cw, sy = (row + Math.floor(f / cols)) * ch;
-  ctx.drawImage(monsterTint ? tinted(im, monsterTint) : im, sx, sy, cw, ch, ox - fx * s, oy - fy * s, w, h);
+  // (hd: a sheet kept at its art's own pixels, hd sheet px per game px — 사흉수, tools/sahyung_assets.py; cell and foot are in
+  // game px. Drawn smaller than its pixels it is smoothed, as a picture shrunk; at or above them, nearest as ever.)
+  const hd = u.hd || 1, cols = u.cols || 1e9, sx = (f % cols) * cw * hd, sy = (row + Math.floor(f / cols)) * ch * hd;
+  const sm = ctx.imageSmoothingEnabled;
+  if (hd > 1 && s < hd) ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(monsterTint ? tinted(im, monsterTint) : im, sx, sy, cw * hd, ch * hd, ox - fx * s, oy - fy * s, w, h);
   // The flash fades as it goes and never quite hides the monster: a blink of white, not a white shape.
   if (b.flash > 0) {
     ctx.globalAlpha *= Math.min(1, b.flash / 0.12) * hitWhite(b);
-    ctx.drawImage(whiteFrame(im, sx, sy, cw, ch), ox - fx * s, oy - fy * s, w, h);
+    ctx.drawImage(whiteFrame(im, sx, sy, cw * hd, ch * hd), ox - fx * s, oy - fy * s, w, h);
   }
+  ctx.imageSmoothingEnabled = sm;
   if (mirror) {
     ctx.scale(-1, 1);
     ctx.translate(-X, -Y);

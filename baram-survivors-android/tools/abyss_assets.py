@@ -27,7 +27,7 @@ from PIL import Image, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from city_assets import keep_reachable, camps, overlay, gridpic, quant  # noqa: E402
+from city_assets import keep_reachable, camps, overlay, gridpic, quant, sr_dir, src_img, HX, floor_pic  # noqa: E402
 
 PX = 2
 TILE = 48
@@ -63,6 +63,21 @@ def base(src, zid):
     im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS if k > 1 else Image.BOX)
     im = im.filter(ImageFilter.UnsharpMask(radius=1.2, percent=60, threshold=2))
     return fit(im)
+
+
+def base_hi(src, zid, lo):
+    """외부 리소스 화질 점검 (2026-11-28): base()와 같은 그림을 게임 px(HX배)로 — AI 업스케일한 원본(SR_DIR, 네 배)의 같은 자리를
+    한 번만 줄여(Lanczos; 지하 감옥 4.4배만 조금 키움) lo의 HX배로 자름. 팔레트로 묶지 않음(JPG 잡티는 SR이 이미 걷어 냄)."""
+    z = ZONES[zid]
+    s, f = src_img(src, z['src'])
+    c = z['crop'] or (0, 0, s.width // f, s.height // f)
+    s = s.crop(tuple(v * f for v in c))
+    k = z['scale']
+    cw, ch = c[2] - c[0], c[3] - c[1]
+    im = s.resize((round(cw * k) * HX, round(ch * k) * HX), Image.LANCZOS)
+    if f == 1:  # (SR 그림이 없으면: 예전처럼 잡티 누르고 날 세움)
+        im = im.filter(ImageFilter.UnsharpMask(radius=1.2, percent=60, threshold=2))
+    return im.crop((0, 0, lo.width * HX, lo.height * HX))
 
 
 def palette(src):
@@ -196,7 +211,12 @@ def grounds(src, gear, *argv):
         cp = camps(walk, n=12, r=2)
         overlay(art, walk, os.path.join(work, zid + '_walk.jpg'), cp)
         H, W = walk.shape
-        art.save(os.path.join(out, f'{zid}_base.webp'), 'WEBP', quality=78, method=6)
+        px, shown = PX, art
+        if sr_dir():  # (화질 점검: 게임 px 그대로 — 걷는 칸·빛 지도는 위의 원작 픽셀 그림 raw에서 예전 그대로)
+            shown = base_hi(src, zid, raw)
+            shown.save(os.path.join(work, zid + '_art_hi.png'))
+            px = PX // HX
+        shown.save(os.path.join(out, f'{zid}_base.webp'), 'WEBP', quality=78 if shown is art else fz.get('q_hi', 72), method=6)
         lm = light_map(raw, zid)
         # (빛의 세기는 알파로: 게임이 destination-out으로 어둠을 그 알파만큼 덜어 냄)
         z0 = Image.new('L', lm.size, 0)
@@ -233,8 +253,8 @@ def grounds(src, gear, *argv):
             # 영역형 무리의 무리터(hunt.js campSpot: 매니페스트 camps): 방마다 하나(보스 방 빼고) + 방에서 먼 넓은 곳
             rp = [[r['at'][0], r['at'][1], r['role']] for r in fz['rooms'] if r['role'] not in ('boss', 'camp')]
             cp = rp + [c for c in cp if all(max(abs(c[0] - a), abs(c[1] - b)) > 6 for a, b, _ in rp)]
-        idx[zid] = {'w': W * TILE, 'h': H * TILE, 'chunk': 1024, 'cols': W, 'rows': H, 'px': PX, 'ext': 'webp',
-                    'base': [art.width, art.height], 'tile': [1, 1, 0], 'camps': cp, 'light': LIGHT_K, 'pools': len(light_map.pools), 'grow': False,
+        idx[zid] = {'w': W * TILE, 'h': H * TILE, 'chunk': 1024, 'cols': W, 'rows': H, 'px': px, 'ext': 'webp',
+                    'base': [shown.width, shown.height], 'tile': [1, 1, 0], 'camps': cp, 'light': LIGHT_K, 'pools': len(light_map.pools), 'grow': False,
                     'walk': [''.join('.' if walk[y, x] else '#' for x in range(W)) for y in range(H)], 'start': start, **meta}
         size = sum(os.path.getsize(os.path.join(out, n)) for n in os.listdir(out) if n.startswith(zid + '_'))
         print(zid, art.size, f'{W}x{H} tiles', f'open {walk.mean():.0%}', f'{size / 1024:.0f} KB')
@@ -260,7 +280,7 @@ def extras(src, gear):
         sx, sy = m['start']
         x0 = max(0, min(art.width - 128, sx * ART_T - 52))
         y0 = max(0, min(art.height - 128, sy * ART_T - 52))
-        art.crop((x0, y0, x0 + 128, y0 + 128)).resize((256, 256), Image.NEAREST).quantize(palette=pal, dither=Image.Dither.NONE).save(os.path.join(fl, f'y_{zid}.png'), optimize=True)
+        floor_pic(root, zid, art, x0, y0, pal).save(os.path.join(fl, f'y_{zid}.png'), optimize=True)
     print('floor', len(idx))
     # 지도 탭 그림: 바깥 그림(dungeon_rooms)을 줄여 붙이지 않고, 심연의 땅 셋의 그림으로 짠 섬 지도 (city_assets.overview, 2026-11-28)
     from city_assets import overview
