@@ -589,8 +589,8 @@ function runPics(cls, stage) {
   }
   let mons = null;
   try { mons = stageMonsters(stage); } catch (e) { /* a war's ground has none */ }
-  for (const m of mons ? [...mons.pool, mons.boss && mons.boss.m, mons.mini && mons.mini.m] : []) if (m && M.yunit && M.yunit[m.id]) out.add(`yunit/${m.id}.png`);
-  for (const f of stage.floors || []) for (const id of [...f.monsters, f.boss && f.boss.id]) if (id && M.yunit && M.yunit[id]) out.add(`yunit/${id}.png`);
+  for (const m of mons ? [...mons.pool, mons.boss && mons.boss.m, mons.mini && mons.mini.m] : []) if (m && M.yunit && M.yunit[m.id]) out.add(yunitPath(m.id));
+  for (const f of stage.floors || []) for (const id of [...f.monsters, f.boss && f.boss.id]) if (id && M.yunit && M.yunit[id]) out.add(yunitPath(id));
   if (mons && mons.boss && mons.boss.beast) out.add(`beast/${mons.boss.beast}.png`);
   for (const d of Object.values(SKILLS)) if (d.beasts && d.cls === cls.id) for (const bk of d.beasts) if (bk && M.beast && M.beast[bk]) out.add(`beast/${bk}.png`);
   if (M.yunit && M.yunit[TRAIN_MOB]) out.add(`yunit/${TRAIN_MOB}.png`);
@@ -680,6 +680,19 @@ async function boot() {
         if (!BORROW.includes(c)) continue; // (악마 심판의낫도 이제 군주 청룡 낫에 심연색: items.js dress)
         if (!(sp.worn[c] && H.layers.weapon[sp.worn[c]])) sp.worn[c] = 's_akma';
       }
+    }
+  }
+  // 청련지옥 칠·팔·구겸 (심낫류, 사용자 2026-11-28): 전사에 놓은 원작 낫 레이어(tools/sahyung_worn.json sh_cr7~9)를 모든 직업이
+  // 빌려 든다 (악마 심판의낫 낫이 그랬듯: 휘두르는 동작은 모두 같다).
+  if (M.yhero2 && M.yhero2.warrior) for (const id of ['cr_judge_weapon', 'cr_judge_weapon2', 'cr_judge_weapon3']) {
+    const sp = SPECIAL[id], ly = sp && sp.wornAll, W = M.yhero2.warrior.layers;
+    if (!ly || !W.weapon || !W.weapon[ly]) continue;
+    sp.worn = {};
+    for (const [c, H] of Object.entries(M.yhero2)) {
+      if (!H.layers || !H.layers.weapon) continue;
+      if (!H.layers.weapon[ly]) H.layers.weapon[ly] = W.weapon[ly];
+      if (W.wback && W.wback[ly] && H.layers.wback && !H.layers.wback[ly]) H.layers.wback[ly] = W.wback[ly];
+      sp.worn[c] = ly;
     }
   }
   // Every getting-up (성황령, the class's own 부활, a companion raised) shows 연's revive.
@@ -3110,7 +3123,7 @@ function pieceIcon(cls, kind, t, spId) {
     if (ic) return ic;
   }
   // 청룡신검·현무불괴갑: worn as a recoloured 연 stand-in (items.js SINSU_DRESS), shown as the original's own picture.
-  if (spId && SPECIAL[spId] && SPECIAL[spId].craft && (SPECIAL[spId].dress || SPECIAL[spId].worn || SPECIAL[spId].wornBack)) {
+  if (spId && SPECIAL[spId] && SPECIAL[spId].craft && (SPECIAL[spId].dress || SPECIAL[spId].worn || SPECIAL[spId].wornBack || SPECIAL[spId].craft.gmIcon)) {
     const pic = picture(craftPicture(SPECIAL[spId], cls.id, starOf(cls, 'sp:' + spId)));
     // 악마 심판의낫: the original's picture in the abyss's dress and its red light, as it is worn.
     if (pic && SPECIAL[spId].worn && SPECIAL[spId].dress && !SPECIAL[spId].dress.pal) return dressedIcon(pic, SPECIAL[spId].dress) || pic;
@@ -4009,7 +4022,7 @@ window.__epopState = () => epState;
 // Every piece a class can have: the hunting grounds' line, the raids' sets and the specials,
 // with where each drops and whether it is found. Searchable, filtered by grade.
 
-import { ABYSS_UNIQUES, abyssPreview, HIDDEN_HINTS } from './items.js';
+import { ABYSS_UNIQUES, abyssPreview, HIDDEN_HINTS, SAHYUNG_AURA } from './items.js';
 let codexCls = null, codexGrade = 'all', codexOwned = false;
 
 function codexItems(cls) {
@@ -4270,12 +4283,15 @@ function openCraft(sink = null) {
     const sp = SPECIAL[c.id], key = 'sp:' + c.id, got = b.includes(key);
     if (c.legend && c === CRAFTS.find(x => x.legend)) head('조합 · 전설 장비 (현대 바람의나라)');
     if (c.sinsu && c === CRAFTS.find(x => x.sinsu && (!x.only || x.only.includes(cls.id)))) head('조합 · 사신수 지존 장비 (성물 4종 → 신수의 격)');
-    if (c.judge && c === CRAFTS.find(x => x.judge)) head('조합 · 심판의낫 (청룡 → 군주 → 악마 · 공용 · 하이브리드·생명력)');
+    if (c.judge && c === CRAFTS.find(x => x.judge)) head('조합 · 심낫류 청련지옥 (칠겸 → 팔겸 → 구겸 · 공용 · 하이브리드·생명력)');
+    if (c.egg) continue; // (사흉수 이스터 에그: 조합 없음, 드랍만)
     if (c.group && c === CRAFTS.find(x => x.group === c.group && (!x.only || x.only.includes(cls.id)))) head(c.group);
     // An evolution is made out of its base piece at ★5, which goes into the making.
     const baseKey = c.from && 'sp:' + c.from, base = c.from && SPECIAL[c.from];
-    const baseOk = !c.from || (b.includes(baseKey) && starOf(cls, baseKey) >= 5);
-    const baseText = c.from ? `${specialName(base, cls.id)} ★5 (지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'}) + ` : '';
+    const dk0 = `weapon:${dragonTier(cls)}`, dragonOk = !c.fromDragon || (b.includes(dk0) && starOf(cls, dk0) >= DRAGON_MAX); // (용무기 백: 제십이 있어야)
+    const baseOk = (!c.from || (b.includes(baseKey) && starOf(cls, baseKey) >= 5)) && dragonOk;
+    const baseText = (c.from ? `${specialName(base, cls.id)} ★5 (지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'}) + ` : '')
+      + (c.fromDragon ? `${dragonName(cls.id, DRAGON_MAX)} 보유(${dragonOk ? '있음' : '없음'}) + ` : '');
     icon = pieceIcon(cls, c.kind, specialBase(sp, cls.id), c.id) || picture(craftPicture(sp, cls.id, got ? starOf(cls, key) : 1));
     meta = { mats: c.mats, gold: c.gold, base: c.from ? `${specialName(base, cls.id)} ★5` : null, baseIcon: c.from ? pieceIcon(cls, base.kind, specialBase(base, cls.id), base.id) : null, gyeok: sp.gyeok && GYEOK[sp.gyeok], opt: sp.opt.text + (c.set && MUSIN_SET[c.set] ? ` · 세트 ${MUSIN_SET[c.set].name}: ${MUSIN_SET[c.set].text}` : '') + (FINAL_SHIELD_ROLE[c.id] ? ` · ${guardRoleText(FINAL_SHIELD_ROLE[c.id])}` : ''), got };
     const fam = familyOf(sp), famText = fam !== 'craft' && WEAPON_FAMILY[fam] ? ` · ${WEAPON_FAMILY[fam].role}${c.id === 'cr_sinsu_jujak' ? ` (주변 ${JUJAK_AURA.r}칸 아군 공격력 +${Math.round(JUJAK_AURA.k * 100)}%)` : ''}` : '';
@@ -5311,7 +5327,7 @@ const THREAT = { early: 1.25, earlyTo: 11, earlyEnd: 15, champ: 1.25, mini: 1.3,
 const DANGER = { hi: { dmg: 1.25, elite: 1.05, hp: 1.2, healMax: 0.6 }, par: 2100, abyss: 3, free: 1, blow: 0.3, step: 1.25, max: 6, top: 10, up: 4, dmg: 1.4, elite: 1.1, hp: 1.35, heal: 0.1, rew: 0.1 }; // (hunt.js: 2nd affix +8%p a step, from II at once; IV+ two packs a beat; boss blows −3% a step)
 function dangerPar(stage) {
   const L = stage.level !== undefined ? stage.level : STAGES.indexOf(stage);
-  return DANGER.par * (1 + 0.1 * L) * Math.sqrt(4.5 + 0.5 * L) * (stage.abyss ? DANGER.abyss : 1) * Math.sqrt(stage.ease || 1);
+  return DANGER.par * (1 + 0.1 * L) * Math.sqrt(4.5 + 0.5 * L) * (stage.abyss ? DANGER.abyss : stage.deep ? DANGER.abyss * stage.deep : 1) * Math.sqrt(stage.ease || 1); // (deep: 사흉수의 땅)
 }
 /** The 위험도 a class meets on a ground: its 맞춤 (by power) and the one chosen (settings.dangerOff on it). */
 function dangerOf(cls, stage) {
@@ -5425,6 +5441,7 @@ function threatK(kind) {
   const L = G.level;
   let k = L < 1 ? 1 : L <= THREAT.earlyTo ? THREAT.early : Math.max(1, THREAT.early - (THREAT.early - 1) * (L - THREAT.earlyTo) / (THREAT.earlyEnd - THREAT.earlyTo));
   if (G.stage.abyss) k *= THREAT.depthDmg;
+  else if (G.stage.deep) k *= THREAT.depthDmg * G.stage.deep; // 사흉수의 땅 (data.js deep)
   return k * (kind === 'champ' ? THREAT.champ : kind === 'mini' ? THREAT.mini : 1);
 }
 
@@ -6548,6 +6565,88 @@ const OWN_PATTERNS = (() => {
   };
 })();
 
+// ---- 사흉수 확장 (2026-11-28): 사흉수 넷·각성한 아수라·암흑왕의 고유 패턴 (사냥터 hunt.js BOSS_PATTERNS와 레이드 data.js patterns).
+// 규칙 그대로: 붉게 그린 칸 = 맞는 칸(각 파도가 놓일 때 그 칸을 정함), 피할 곳이 늘 있다.
+Object.assign(PATTERN_NAMES, { goretusk: '엄니 돌진', wingstorm: '날개 폭풍', gluttony: '탐식', chaosrift: '혼돈의 뒤틀림', sixarms: '육비 난무', eclipse: '일식' });
+Object.assign(OWN_PATTERNS, (() => {
+  const sq = (cx, cy, r, out = [], hole = -1) => {
+    for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) if (Math.max(Math.abs(x), Math.abs(y)) > hole) out.push([cx + x, cy + y]);
+    return out;
+  };
+  const ray = (cx, cy, a, r0, r1, out = []) => {
+    for (let s = r0; s <= r1; s += 0.5) out.push([Math.round(cx + Math.cos(a) * s), Math.round(cy + Math.sin(a) * s)]);
+    return out;
+  };
+  return {
+    // 도올: 엄니를 낮추고 표적까지 세 칸 폭으로 내달린 뒤(지나간 줄이 붉다), 멈춘 자리 둘레 두 칸을 엄니로 쓸어 낸다(발밑 한 칸은 비움)
+    goretusk(waves, b) {
+      let end = null;
+      waves.push(() => {
+        const t = raidAim(), [dx, dy] = wayTo(b, t), d = Math.abs(t.tx - b.tx) + Math.abs(t.ty - b.ty);
+        const L = Math.max(4, Math.min(9, d + 1)), tiles = [];
+        for (let k = 1; k <= L; k++) for (let w = -1; w <= 1; w++) tiles.push([b.tx + dx * k + dy * w, b.ty + dy * k + dx * w]);
+        end = [b.tx + dx * (L - 1), b.ty + dy * (L - 1)];
+        return { tiles, fall: () => bossLeap(b, end[0], end[1], 0.3) };
+      });
+      waves.push(() => sq(b.tx, b.ty, 2, [], 0));
+    },
+    // 궁기: 두 날개로 바람을 일으킨다 — 표적 쪽을 가로지르는 띠의 왼쪽 반, 오른쪽 반, (사나울 때) 가운데로 몰아치는 돌풍 세 칸 폭
+    wingstorm(waves, b) {
+      const t0 = raidAim(), a0 = Math.atan2(t0.ty - b.ty, t0.tx - b.tx);
+      const half = side => {
+        const tiles = [];
+        for (let x = -6; x <= 6; x++) for (let y = -6; y <= 6; y++) {
+          const d = Math.hypot(x, y);
+          if (d < 1.5 || d > 6.4) continue;
+          let da = Math.atan2(y, x) - a0;
+          da = Math.atan2(Math.sin(da), Math.cos(da));
+          if (Math.abs(da) > 0.35 && Math.abs(da) < 2.4 && (da > 0) === side) tiles.push([b.tx + x, b.ty + y]);
+        }
+        return tiles;
+      };
+      waves.push(() => half(true));
+      waves.push(() => half(false));
+      if (G.phase >= 1) waves.push(() => { const t = raidAim(), a = Math.atan2(t.ty - b.ty, t.tx - b.tx), out = []; for (const o of [-1, 0, 1]) ray(b.tx - Math.sin(a) * o, b.ty + Math.cos(a) * o, a, 1, 8, out); return out; });
+    },
+    // 도철: 둘레를 다 삼킬 듯 아가리를 벌린다 — 바깥 고리(4~6칸), 그다음 몸 둘레(2칸), 사나울 때 바깥 고리 한 번 더: 안으로 들어갔다 나온다
+    gluttony(waves, b) {
+      waves.push(() => sq(b.tx, b.ty, 6, [], 3));
+      waves.push(() => sq(b.tx, b.ty, 2));
+      if (G.phase >= 2) waves.push(() => sq(b.tx, b.ty, 6, [], 3));
+    },
+    // 혼돈: 형체 없는 불길이 아무 데나 터진다 — 표적 둘레 일곱 칸 안에 3×3 여덟 군데(하나는 표적 위), 다음 여덟 군데
+    chaosrift(waves, b) {
+      const burst = () => {
+        const t = raidAim(), out = sq(t.tx, t.ty, 1);
+        for (let i = 0; i < 7; i++) sq(t.tx + Math.round(rand(-7, 7)), t.ty + Math.round(rand(-5, 5)), 1, out);
+        return out;
+      };
+      waves.push(burst);
+      waves.push(burst);
+      if (G.phase >= 2) waves.push(burst);
+    },
+    // 각성한 아수라: 여섯 팔이 사방으로 뻗는다 — 60° 간격 여섯 줄(1~7칸), 그다음 30° 돌린 여섯 줄: 줄 사이로 비켜선다
+    sixarms(waves, b) {
+      const a0 = Math.random() * Math.PI;
+      const arms = off => { const out = []; for (let i = 0; i < 6; i++) ray(b.tx, b.ty, a0 + off + i * Math.PI / 3, 1, 7, out); return out; };
+      waves.push(() => arms(0));
+      waves.push(() => arms(Math.PI / 6));
+      if (G.phase >= 2) waves.push(() => arms(0));
+    },
+    // 암흑왕: 일식 — 보스 둘레 일곱 칸이 모두 어둠에 잠기고, 표적에서 서너 칸 떨어진 3×3 한 조각만 빛으로 남는다(그 안이 안전);
+    // 다음엔 빛이 다른 곳으로 옮겨 간다
+    eclipse(waves, b) {
+      const dark = () => {
+        const t = raidAim(), a = Math.random() * Math.PI * 2, r = 3 + Math.floor(Math.random() * 2);
+        const cx = Math.round(t.tx + Math.cos(a) * r), cy = Math.round(t.ty + Math.sin(a) * r);
+        return sq(b.tx, b.ty, 7).filter(([x, y]) => Math.max(Math.abs(x - cx), Math.abs(y - cy)) > 1);
+      };
+      waves.push(dark);
+      if (G.phase >= 1) waves.push(dark);
+    },
+  };
+})());
+
 /** The common blows' tiles, at its mark p. */
 function commonTiles(b, kind, p) {
   const tiles = [], add = (x, y) => tiles.push([x, y]);
@@ -6987,7 +7086,7 @@ function addEnemy(m, kind = null, named = null, pack = 0, spot = null) {
   if (kind === 'minion') hp = base * 2;
   if (kind === 'mini') hp = Math.max(base * 12, (70 + area / 10) * tough * 2);
   if (kind === 'boss') hp = (180 + area / 5) * tough * 4;
-  if (G.stage.abyss && !G.war && !G.stage.raid) hp *= THREAT.depthHp; // 게임성 점검: the deepest grounds (THREAT)
+  if ((G.stage.abyss || G.stage.deep) && !G.war && !G.stage.raid) hp *= THREAT.depthHp * (G.stage.deep || 1); // 게임성 점검: the deepest grounds (THREAT)
   const dz = dangerNow();
   if (dz) hp *= dz.hp; // 위험도 (DANGER)
   const e = {
@@ -7979,7 +8078,8 @@ function rollSpecial(e) {
   const chance = (kd === 'boss' ? 0.03 + SP_PITY * dry : { mini: 0.02, champ: 0.005, treasure: 0.05 }[kd] || 0.00003) * (dz ? dz.rew : 1);
   // (and a smith's piece this place drops itself now and then: armory.js dropFrom)
   const mine = SPECIALS.filter(s => (s.src === G.stage.id || (s.craft && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id)
-    && (!s.craft.only || s.craft.only.includes(G.cls.id)))) && (s.kind !== 'shield' || hasShield(G.cls.id)));
+    && (!s.craft.only || s.craft.only.includes(G.cls.id)))) && (s.kind !== 'shield' || hasShield(G.cls.id))
+    && !(s.craft && s.craft.egg && Math.random() >= s.craft.egg)); // (사흉수 이스터 에그 총: 그 몫의 egg만큼만)
   if (!mine.length) return;
   if (Math.random() >= chance) {
     if (e.kind === 'boss' && G.hunt) progress.spDry = dry + 1; // (saved with the hunt's record)
@@ -18616,11 +18716,16 @@ function drawAbyss(px, py, camX, camY) {
 
 // (its path and its answer kept by the unit's id: a new string and object per body per frame before)
 const yunitSeen = new Map();
+// (사흉수 확장의 시트는 무손실 WebP: 매니페스트 yunit 항목의 ext)
+function yunitPath(id) {
+  const u = M.yunit && M.yunit[id];
+  return `yunit/${id}.${(u && u.ext) || 'png'}`;
+}
 function yunit(m) {
   const u = M.yunit && M.yunit[m.id];
   if (!u) return null;
   let c = yunitSeen.get(m.id);
-  if (!c) yunitSeen.set(m.id, (c = { path: `yunit/${m.id}.png`, r: null }));
+  if (!c) yunitSeen.set(m.id, (c = { path: yunitPath(m.id), r: null }));
   const path = c.path;
   if (!(path in images)) loadImage(path);
   const im = images[path];
@@ -19539,9 +19644,28 @@ function drawHero(now, hidden) {
     hx += (p.hdx || 0) * k;
     hy += (p.hdy || 0) * k * 0.6;
   }
+  if (!hidden) heroAura(p, hx, hy, now); // (용무기 백: 흰 오러)
   if (drawYhero2(G.cls, p.gear, p, hx, hy, yPose, hidden ? 0.45 : 1)) return;
   // (a class 연's layers do not have falls back to 연's first figures; nothing for the moment a sheet is loading)
   drawYhero(G.cls.id, p.gear ? p.gear.armor : 0, p, hx, hy, yPose, hidden ? 0.45 : 1);
+}
+
+/** 용무기 백 (사흉수 확장, items.js SAHYUNG aura): 무기에 오러가 있으면 영웅 둘레에 부드러운 흰 빛(코드로 그린 원형 그러데이션, 숨쉬듯). */
+function heroAura(p, x, y, now) {
+  const sp = p.gear && p.gear.weaponSp && SPECIAL[p.gear.weaponSp], A = sp && sp.craft && sp.craft.aura && SAHYUNG_AURA[sp.craft.aura];
+  if (!A) return;
+  const r = A.r * (1 + A.pulse * Math.sin(now * 2.4)), cy = y - 22, a = A.a * (0.85 + 0.15 * Math.sin(now * 3.1));
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(x, cy, 2, x, cy, r);
+  g.addColorStop(0, `rgba(${A.color},${a.toFixed(3)})`);
+  g.addColorStop(0.55, `rgba(${A.color},${(a * 0.45).toFixed(3)})`);
+  g.addColorStop(1, `rgba(${A.color},0)`);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(x, cy, r * 0.8, r, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 // The colour a class shouts its spells in.
@@ -20842,7 +20966,7 @@ window.__power = c => combatPower(CLASSES[c]);
 // test: the 전투력 of a class with everything at its end — each slot's best piece (a plain tier, the
 // 용무기 at its last step, any special it may wear) at full stars, every 승급, the card sets full,
 // the record at `lvl` — the save put back after. Returns { cp, gear }.
-window.__maxPower = (ci, lvl = 60) => {
+window.__maxPower = (ci, lvl = 60, skip = null) => { // (skip: an id prefix left out, e.g. 'cr_sh_' — the gear before 사흉수)
   const cls = CLASSES[ci], c = cls.id;
   const keep = JSON.stringify({ gear: progress.gear, stars: progress.stars, cards: progress.cards, byClass: progress.byClass }), keepBest = best[c];
   try {
@@ -20859,6 +20983,7 @@ window.__maxPower = (ci, lvl = 60) => {
       for (const t of plainList(c, k)) out.push([t, null]);
       for (const sp of Object.values(SPECIAL)) {
         if (sp.kind !== k || (sp.cls && sp.cls !== c) || (sp.craft && sp.craft.only && !sp.craft.only.includes(c))) continue;
+        if (skip && sp.id.startsWith(skip)) continue;
         let base; try { base = specialBase(sp, c); } catch (e) { continue; }
         if (base === undefined || base === null || base < 0) continue;
         out.push([base, sp.id]);

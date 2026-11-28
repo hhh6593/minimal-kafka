@@ -208,6 +208,8 @@ def draw_units(R, dec, gear, uids):
     """연 units as tools/yeon_units.py sheets: GEAR_DIR/yunit/y<unit>.png, merged into its
     index.json with "own": true (prepare_assets.py gives them a monster entry of their own),
     연's name, unit id and MoveSpeed."""
+    if not uids:
+        return
     match = {}
     for uid in uids:
         u = R.units[str(uid)]
@@ -248,7 +250,8 @@ def build(spec_path, dec, gear, audio, *only):
     grounds = [g for g in spec['grounds'] if not only or g['id'] in only]
     raids = [g for g in spec.get('raids', []) if not only or g['id'] in only]
     # Monsters, leaders and bosses.
-    draw_units(R, dec, gear, [uid for g in grounds + raids for uid in g['units'] + [g['mini'], g['boss']]])
+    # (사흉수 확장의 땅들은 유닛 없이: 몬스터는 tools/sahyung_assets.py)
+    draw_units(R, dec, gear, [uid for g in grounds + raids for uid in g['units'] + [g.get('mini'), g.get('boss')] if uid])
     # Floors and props, a terrain of its own for each ground.
     terr = {}
     for g in grounds + raids:
@@ -262,7 +265,7 @@ def build(spec_path, dec, gear, audio, *only):
     # Music.
     bdir = os.path.join(audio, 'bgm')
     os.makedirs(bdir, exist_ok=True)
-    want = {g['music'] for g in grounds + raids} - {f[:-4] for f in os.listdir(bdir)}
+    want = {g['music'] for g in grounds + raids if g.get('music')} - {f[:-4] for f in os.listdir(bdir)}
     if want:
         import UnityPy
         env = UnityPy.load(os.path.join(dec, 'Sounds.unity3d'))
@@ -327,7 +330,8 @@ ARENAS = {
 # hell's suwoo cave (its torches, fog and rooms are a mode of their own).
 ARENA_AUTO = ['reef', 'greatwall', 'qin', 'gogyun', 'spidercave', 'gareung', 'pokyeom', 'baekdu2', 'baekdu3',
               'baekdu4', 'hanbing', 'geohae', 'cheolsang', 'zud', 'zud2', 'fallforest', 'jagwi', 'oldaram',
-              'haya', 'lobi', 'aram', 'ancient', 'abyss2', 'abyss4', 'haewol', 'sahwido']
+              'haya', 'lobi', 'aram', 'ancient', 'abyss2', 'abyss4', 'haewol', 'sahwido',
+              'sh_rift', 'sh_beach', 'sh_grave', 'sh_afterlife']
 ARENA_RIM = 2
 # Arenas whose void, chasms and cliff faces are bare floor ground (연's hell): yeon_war.blocked32's
 # unseen-blocker rule would open them (화탕지옥: the hero and the monsters walked off the cliffs).

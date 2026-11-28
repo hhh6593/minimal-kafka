@@ -2269,6 +2269,27 @@ export const STAGES = [
     level: 26, open: 'abyss4', big: 5600, monsters: ['y111010', 'y304623', 'y315005', 'y315006'],
     mini: { id: 'y304623', name: '성난 코뿔소', scale: 1.3 }, boss: { id: 'y304635', name: '소 왕', scale: 1.8 },
     intro: '그런 곳은 없다. …정말로' },
+  // ---------------------------------------------------------------- 사흉수 확장 (2026-11-28, docs/9cha_rules.md "사흉수 확장")
+  // 끝없는 지옥 아래로 사흉수(혼돈·도철·궁기·도올)가 깨어난 땅 넷. 몬스터는 바람의나라 공식 사흉수 소개(2019 1219)의 원작 그림
+  // (tools/sahyung_assets.py units: sh_*), 땅은 연의 일본2·사휘도 지도(tools/yeon_grounds.json sh_*: 바닥·소품·지형), 음악은
+  // APK에 이미 있는 것. deep: 끝없는 지옥처럼 깊은 땅의 생명·피해(game.js THREAT·DANGER)를 이만큼 — 어둠·심연 고유 없이.
+  // v5: 스페셜 순서가 모든 v4 뒤(items.js era). 보스 패턴은 hunt.js BOSS_PATTERNS, 목표는 GOALS.
+  { id: 'sh_rift', v5: true, deep: 1, bgm: 'nx_28_Barren_plateau', name: '도올의 틈', lv: '사흉', terrain: 'y_sh_rift', map: 'hell', at: [0.1, 0.62],
+    level: 27, open: 'abyss4', monsters: ['sh_danseok', 'sh_tou', 'sh_saryeong'],
+    mini: { id: 'sh_danseok', name: '단석마괴 우두머리', scale: 1.4 }, boss: { id: 'sh_doul', name: '사흉수 도올', scale: 1.9 },
+    intro: '사휘도 고요한 틈 밑, 봉인이 갈라졌다. 엄니로 땅을 가르는 사흉수 도올과 돌의 마괴들' },
+  { id: 'sh_beach', v5: true, deep: 1.1, bgm: 'nx_22_Burning_the_angry', name: '궁기의 붉은 해변', lv: '사흉', terrain: 'y_sh_beach', map: 'hell', at: [0.12, 0.9],
+    level: 28, open: 'sh_rift', monsters: ['sh_bangpae', 'sh_aksa', 'sh_saryeong'],
+    mini: { id: 'sh_bangpae', name: '신라방패병 장수', scale: 1.4 }, boss: { id: 'sh_gungi', name: '사흉수 궁기', scale: 1.7 },
+    intro: '피로 물든 해변. 날개 달린 범 궁기가 바람을 일으키고, 망국의 신라 병사와 악사가 그 곁을 지킨다' },
+  { id: 'sh_grave', v5: true, deep: 1.2, bgm: 'nx_32_An_ancient_ghost', name: '도철의 묘지', lv: '사흉', terrain: 'y_sh_grave', map: 'hell', at: [0.52, 0.9],
+    level: 29, open: 'sh_beach', monsters: ['sh_hyeolmok', 'sh_saryeong', 'sh_danseok'],
+    mini: { id: 'sh_josa', name: '조사술사', scale: 1.2 }, boss: { id: 'sh_docheol', name: '사흉수 도철', scale: 1.7 },
+    intro: '무엇이든 삼키는 탐식의 사흉수 도철. 묘지의 혈목귀와 사령랑이 그 굶주림을 따라 몰려든다' },
+  { id: 'sh_afterlife', v5: true, deep: 1.3, bgm: 'bgm_jail_1_32', name: '혼돈의 명부도', lv: '사흉', terrain: 'y_sh_afterlife', map: 'hell', at: [0.94, 0.9],
+    level: 30, open: 'sh_grave', monsters: ['sh_hyeolmok', 'sh_bangpae', 'sh_aksa', 'sh_danseok', 'sh_saryeong'],
+    mini: { id: 'sh_tou', name: '명부의 토우거인', scale: 1.3 }, boss: { id: 'sh_hondon', name: '사흉수 혼돈', scale: 1.7 },
+    intro: '저승의 섬 명부도. 형체 없는 불길의 사흉수 혼돈이 모든 것을 뒤틀고, 조사술사가 망자를 일으킨다' },
 ];
 
 // The clock of a hunting ground, as D2 Survivors' acts: the boss comes at 4:00 (shortened from D2 Survivors' 6:00 for tempo); a named
@@ -2386,6 +2407,36 @@ export const RAIDS = [
     ],
     patterns: ['spines', 'cross', 'meteor', 'ring'], patterns1: ['devour'], patterns2: ['spines', 'lava'], fx: '123',
     intro: '해루 앞바다에 솟은 용궁 탑. 층마다 문지기를 쓰러뜨리고 올라가 꼭대기의 악마불가살을 잡는다. 기묘한 진주를 떨어뜨린다' },
+  // 사흉수 확장 (2026-11-28): 사흉수 넷의 탑(신 용궁 탑과 같은 층 방식: 문지기 도올·궁기·도철, 꼭대기 혼돈), 그 위의
+  // 각성한 아수라와 암흑왕. 보스·몬스터는 공식 사흉수 소개의 원작 그림(sh_*), 땅은 연의 일본2 지도(폐허의·죽은 고택), 음악은 APK의 것.
+  // 전리품: 사흉의 혈정·암흑의 결정(items.js MATS) → 사흉수 무기·방어구(items.js SAHYUNG), 세트는 avatar.js V5_RAIDS.
+  { id: 'raid_sahyung', v5: true, bgm: 'nx_27_4beast_born_from_the_lava', raid: true, title: '깨어난 사흉수', after: 'raid_heaven',
+    lines: {'enter': '…천 년의 봉인이 풀렸다. 사흉의 넷째, 혼돈이 너희를 맞으마.', 'p1': '형체 없는 불길이여, 모든 것을 뒤틀어라!', 'p2': '도올의 엄니도, 궁기의 날개도, 도철의 아가리도 내 안에 있다!', 'summon': ['명부의 망자들아, 일어나라!', '사흉의 권속이여, 모여라!'], 'kill': ['뒤틀려 사라져라.', '혼돈은 끝이 없다.'], 'killHealer': '살리는 손부터 불길에 던졌다.', 'low': '봉인이… 다시… 조여 온다…', 'enrage': '세상이 처음으로 돌아간다! 모두 혼돈이 되어라!', 'death': '사흉은… 다시… 잠든다…'},
+    name: '사흉수 레이드', lv: '공대', terrain: 'y_sh_rift', level: 30, open: 'sh_afterlife',
+    monsters: ['sh_danseok', 'sh_tou', 'sh_saryeong'], boss: { id: 'sh_hondon', name: '사흉수 혼돈', scale: 1.8 },
+    floors: [
+      { name: '1층 · 도올의 틈', terrain: 'y_sh_rift', monsters: ['sh_danseok', 'sh_tou'], boss: { id: 'sh_doul', name: '사흉수 도올', scale: 1.8 }, hp: 0.13,
+        patterns: ['goretusk', 'stampede', 'cross'], lines: {'enter': '크르릉… 엄니로 너희 길을 갈라 주마!', 'death': '엄니가… 부러졌다…'} },
+      { name: '2층 · 붉은 해변', terrain: 'y_sh_beach', monsters: ['sh_bangpae', 'sh_aksa'], boss: { id: 'sh_gungi', name: '사흉수 궁기', scale: 1.6 }, hp: 0.13,
+        patterns: ['wingstorm', 'pounce', 'rain'], lines: {'enter': '바람이 내 날개다. 날아 보아라!', 'death': '날개가… 꺾인다…'} },
+      { name: '3층 · 탐식의 묘지', terrain: 'y_sh_grave', monsters: ['sh_hyeolmok', 'sh_saryeong'], boss: { id: 'sh_docheol', name: '사흉수 도철', scale: 1.6 }, hp: 0.13,
+        patterns: ['gluttony', 'hunt', 'ring'], lines: {'enter': '배가 고프다… 너희 모두 삼키겠다…', 'death': '아직… 배가… 고프다…'} },
+      { name: '4층 · 명부도', terrain: 'y_sh_afterlife', monsters: ['sh_josa', 'sh_danseok', 'sh_saryeong'] },
+    ],
+    patterns: ['chaosrift', 'cross', 'meteor', 'ring'], patterns1: ['seal'], patterns2: ['chaosrift', 'lava'], fx: '140',
+    intro: '지옥 아래 봉인이 풀린 사흉수의 탑. 도올·궁기·도철을 차례로 쓰러뜨리고 꼭대기의 혼돈을 잡는다. 사흉의 혈정을 떨어뜨린다' },
+  { id: 'raid_asura', v5: true, bgm: 'nx_31_Sealed_Hwanse', raid: true, title: '여섯 팔의 수라', after: 'raid_sahyung',
+    lines: {'enter': '사흉을 꺾었다고? 깨어난 아수라의 여섯 팔이 너희를 기다렸다.', 'p1': '첫째 팔은 베고, 둘째 팔은 찌른다!', 'p2': '여섯 팔이 모두 움직인다. 피할 곳은 없다!', 'summon': ['수라의 권속이여!', '폐허의 망령들아, 일어나라!'], 'kill': ['한 팔에 하나.', '수라도에 떨어져라.'], 'killHealer': '빛을 나누는 손을 먼저 꺾었다.', 'low': '팔이… 하나씩… 무거워진다…', 'enrage': '수라의 분노를 받아라! 여섯 팔의 난무다!', 'death': '각성이… 꺼진다…'},
+    name: '각성한 아수라 레이드', lv: '공대', terrain: 'y_raid_asura', level: 31, open: 'sh_afterlife',
+    monsters: ['sh_bangpae', 'sh_aksa', 'sh_josa', 'sh_saryeong'], boss: { id: 'sh_asura', name: '각성한 아수라', scale: 1.5 },
+    patterns: ['sixarms', 'cross', 'ring', 'plus'], patterns1: ['thunder', 'sixarms'], patterns2: ['stomp', 'meteor'], fx: '140',
+    intro: '폐허의 고택에서 깨어난 여섯 팔의 아수라. 사방으로 뻗는 팔의 난무를 피하라. 암흑의 결정을 떨어뜨린다' },
+  { id: 'raid_amheuk', v5: true, bgm: 'bs_darkking', raid: true, title: '어둠의 왕', after: 'raid_asura',
+    lines: {'enter': '사흉도 아수라도 내 그림자였을 뿐. 암흑왕이 직접 상대해 주마.', 'p1': '해를 가려라. 어둠이 내 군대다!', 'p2': '빛 한 조각만 남겨 주지. 그곳까지 걸어가 보아라.', 'summon': ['어둠 속의 것들아, 나와라!', '죽은 고택의 망자들아!'], 'kill': ['어둠에 삼켜졌다.', '빛은 없다.'], 'killHealer': '빛을 비추던 자부터 꺼 버렸다.', 'low': '이 어둠이… 걷히는가…', 'enrage': '일식이다! 세상의 빛을 모두 거두어라!', 'death': '어둠은… 다시… 온다…'},
+    name: '암흑왕 레이드', lv: '공대', terrain: 'y_raid_amheuk', level: 32, open: 'sh_afterlife',
+    monsters: ['sh_josa', 'sh_hyeolmok', 'sh_tou', 'sh_danseok'], boss: { id: 'sh_amheuk', name: '암흑왕', scale: 1.9 },
+    patterns: ['eclipse', 'cross', 'meteor', 'ring'], patterns1: ['chaosrift', 'hunt'], patterns2: ['eclipse', 'lava'], fx: '140',
+    intro: '죽은 고택 깊은 곳, 모든 빛을 삼키는 암흑왕. 일식의 어둠 속 한 조각 빛으로 피하라. 가장 강한 레이드' },
 ];
 // 괴력난신 (today's weekly co-op beast hunt): one 괴수 a week, in turn, its ★ cards for the
 // collection (game.js). The week is counted from a fixed Monday, so it turns over on Mondays.
