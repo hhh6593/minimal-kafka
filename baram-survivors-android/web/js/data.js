@@ -2274,19 +2274,19 @@ export const STAGES = [
   // (tools/sahyung_assets.py units: sh_*), 땅은 연의 일본2·사휘도 지도(tools/yeon_grounds.json sh_*: 바닥·소품·지형), 음악은
   // APK에 이미 있는 것. deep: 끝없는 지옥처럼 깊은 땅의 생명·피해(game.js THREAT·DANGER)를 이만큼 — 어둠·심연 고유 없이.
   // v5: 스페셜 순서가 모든 v4 뒤(items.js era). 보스 패턴은 hunt.js BOSS_PATTERNS, 목표는 GOALS.
-  { id: 'sh_rift', v5: true, deep: 0.8, bgm: 'nx_28_Barren_plateau', name: '도올의 틈', lv: '사흉', terrain: 'y_sh_rift', map: 'hell', at: [0.1, 0.62],
+  { id: 'sh_rift', v5: true, deep: 0.75, bgm: 'nx_28_Barren_plateau', name: '도올의 틈', lv: '사흉', terrain: 'y_sh_rift', map: 'hell', at: [0.1, 0.62],
     level: 27, open: 'abyss4', monsters: ['sh_danseok', 'sh_tou', 'sh_saryeong'],
     mini: { id: 'sh_danseok', name: '단석마괴 우두머리', scale: 1.4 }, boss: { id: 'sh_doul', name: '사흉수 도올', scale: 1.9 },
     intro: '사휘도 고요한 틈 밑, 봉인이 갈라졌다. 엄니로 땅을 가르는 사흉수 도올과 돌의 마괴들' },
-  { id: 'sh_beach', v5: true, deep: 0.85, bgm: 'nx_22_Burning_the_angry', name: '궁기의 붉은 해변', lv: '사흉', terrain: 'y_sh_beach', map: 'hell', at: [0.12, 0.9],
+  { id: 'sh_beach', v5: true, deep: 0.8, bgm: 'nx_22_Burning_the_angry', name: '궁기의 붉은 해변', lv: '사흉', terrain: 'y_sh_beach', map: 'hell', at: [0.12, 0.9],
     level: 28, open: 'sh_rift', monsters: ['sh_bangpae', 'sh_aksa', 'sh_saryeong'],
     mini: { id: 'sh_bangpae', name: '신라방패병 장수', scale: 1.4 }, boss: { id: 'sh_gungi', name: '사흉수 궁기', scale: 1.7 },
     intro: '피로 물든 해변. 날개 달린 범 궁기가 바람을 일으키고, 망국의 신라 병사와 악사가 그 곁을 지킨다' },
-  { id: 'sh_grave', v5: true, deep: 0.9, bgm: 'nx_32_An_ancient_ghost', name: '도철의 묘지', lv: '사흉', terrain: 'y_sh_grave', map: 'hell', at: [0.52, 0.9],
+  { id: 'sh_grave', v5: true, deep: 0.85, bgm: 'nx_32_An_ancient_ghost', name: '도철의 묘지', lv: '사흉', terrain: 'y_sh_grave', map: 'hell', at: [0.52, 0.9],
     level: 29, open: 'sh_beach', monsters: ['sh_hyeolmok', 'sh_saryeong', 'sh_danseok'],
     mini: { id: 'sh_josa', name: '조사술사', scale: 1.2 }, boss: { id: 'sh_docheol', name: '사흉수 도철', scale: 1.7 },
     intro: '무엇이든 삼키는 탐식의 사흉수 도철. 묘지의 혈목귀와 사령랑이 그 굶주림을 따라 몰려든다' },
-  { id: 'sh_afterlife', v5: true, deep: 0.95, bgm: 'bgm_jail_1_32', name: '혼돈의 명부도', lv: '사흉', terrain: 'y_sh_afterlife', map: 'hell', at: [0.94, 0.9],
+  { id: 'sh_afterlife', v5: true, deep: 0.85, bgm: 'bgm_jail_1_32', name: '혼돈의 명부도', lv: '사흉', terrain: 'y_sh_afterlife', map: 'hell', at: [0.94, 0.9],
     level: 30, open: 'sh_grave', monsters: ['sh_hyeolmok', 'sh_bangpae', 'sh_aksa', 'sh_danseok', 'sh_saryeong'],
     mini: { id: 'sh_tou', name: '명부의 토우거인', scale: 1.3 }, boss: { id: 'sh_hondon', name: '사흉수 혼돈', scale: 1.7 },
     intro: '저승의 섬 명부도. 형체 없는 불길의 사흉수 혼돈이 모든 것을 뒤틀고, 조사술사가 망자를 일으킨다' },
