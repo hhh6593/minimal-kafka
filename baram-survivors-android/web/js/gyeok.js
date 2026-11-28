@@ -206,20 +206,21 @@ Object.assign(GYEOK, {
   // 환웅'6성·9성: 천자의분노의 하늘 방패(g_anger_son)를 환웅방패와 같은 녹옥으로 — 둘레를 밀쳐내고 막음.
   sh_hwanung6: { fxMid: true, name: "환웅의 천부'6성", on: 'hurt', chance: 0.2, cd: 12, dmg: 1.5, area: 1, fx: 'g_anger_son', tint: SH_TINT.hwanung, self: ['ward', 4, 0.2], mech: { push: true } },
   sh_hwanung9: { fxMid: true, name: "환웅의 천부'9성", on: 'hurt', chance: 0.22, cd: 11, dmg: 2.5, area: 1, fx: 'g_anger_son', sizeK: 0.98, tint: SH_TINT.hwanung, st: ['stun', 0.8], heal: 0.08, self: ['ward', 4, 0.3], mech: { push: true } },
-  sh_hwanung6h: { fxMid: true, name: "환웅의 눈'6성", on: 'hurt', chance: 0.15, cd: 14, dmg: 1, fx: 'g_anger_son', tint: SH_TINT.hwanung, st: ['slow', 3], self: ['speed', 4, 0.2] },
-  sh_hwanung9h: { fxMid: true, name: "환웅의 눈'9성", on: 'hurt', chance: 0.15, cd: 12, dmg: 1.5, fx: 'g_anger_son', tint: SH_TINT.hwanung, st: ['stun', 0.6], mech: { cleanse: true } },
+  sh_hwanung6h: { fxMid: true, name: "환웅의 눈'6성", on: 'hurt', chance: 0.08, cd: 20, dmg: 1, fx: 'g_anger_son', tint: SH_TINT.hwanung, st: ['slow', 3], self: ['speed', 4, 0.2] },
+  sh_hwanung9h: { fxMid: true, name: "환웅의 눈'9성", on: 'hurt', chance: 0.08, cd: 20, dmg: 1.5, fx: 'g_anger_son', tint: SH_TINT.hwanung, st: ['stun', 0.6], mech: { cleanse: true } },
   // 마령흑월: 마령의 해골(g_grab_ghost)을 검은 달빛으로 — 5×5에 절망, 준 피해를 빨아 옴.
   sh_heukwol: { fxMid: true, name: '마령흑월 반격', on: 'hurt', chance: 0.22, cd: 10, dmg: 3.5, area: 2, fx: 'g_grab_ghost', sizeK: 0.81, tint: SH_TINT.heukwol, st: ['despair', 5], drain: 0.5, self: ['ward', 4, 0.3] },
-  sh_heukwolh: { fxMid: true, name: '마령의 눈', on: 'hurt', chance: 0.15, cd: 12, dmg: 2, fx: 'g_grab_ghost', tint: SH_TINT.heukwol, st: ['curse', 5], self: ['ward', 3, 0.15] },
+  sh_heukwolh: { fxMid: true, name: '마령의 눈', on: 'hurt', chance: 0.08, cd: 20, dmg: 2, fx: 'g_grab_ghost', tint: SH_TINT.heukwol, st: ['curse', 5], self: ['ward', 3, 0.15] },
   // 블랙라이더: 투령의 돌풍(g_wind)을 검은 연기로 — 밀쳐내고 빠져나감. 사이버펑크: 뇌령의 불꽃(g_astra)을 네온으로 — 마비.
   // 우주복 2088: 빙령의 파편 폭발(g_island_lancer)을 보랏빛 방벽으로 — 둔화와 막음.
   ct_rider: { fxMid: true, name: '블랙라이더 돌파', on: 'hurt', chance: 0.2, cd: 10, dmg: 1.5, area: 1, fx: 'g_wind', tint: SH_TINT.rider, self: ['speed', 3, 0.3], mech: { push: true } },
-  ct_riderh: { fxMid: true, name: '라이더 헬멧', on: 'hurt', chance: 0.15, cd: 14, dmg: 1, fx: 'g_wind', tint: SH_TINT.rider, st: ['slow', 3], self: ['speed', 3, 0.2] },
+  ct_riderh: { fxMid: true, name: '라이더 헬멧', on: 'hurt', chance: 0.08, cd: 20, dmg: 1, fx: 'g_wind', tint: SH_TINT.rider, st: ['slow', 3], self: ['speed', 3, 0.2] },
   ct_cyber: { fxMid: true, name: '사이버 방전', on: 'hurt', chance: 0.2, cd: 10, dmg: 2, area: 1, fx: 'g_astra', tint: SH_TINT.neon, st: ['para', 0.8] },
-  ct_cyberh: { fxMid: true, name: '헤드셋 교란', on: 'hurt', chance: 0.15, cd: 12, dmg: 1, fx: 'g_astra', tint: SH_TINT.neon, st: ['para', 0.5], self: ['speed', 3, 0.15] },
+  ct_cyberh: { fxMid: true, name: '헤드셋 교란', on: 'hurt', chance: 0.08, cd: 20, dmg: 1, fx: 'g_astra', tint: SH_TINT.neon, st: ['para', 0.5], self: ['speed', 3, 0.15] },
   ct_space: { fxMid: true, name: '2088 에너지 방벽', on: 'hurt', chance: 0.22, cd: 12, dmg: 2, area: 1, fx: 'g_island_lancer', sizeK: 0.98, tint: SH_TINT.space, st: ['slow', 3], self: ['ward', 4, 0.3] },
-  ct_spaceh: { fxMid: true, name: '캡틴 헬멧 방벽', on: 'hurt', chance: 0.15, cd: 12, dmg: 1, fx: 'g_island_lancer', tint: SH_TINT.space, st: ['slow', 3], self: ['ward', 3, 0.15] },
+  ct_spaceh: { fxMid: true, name: '캡틴 헬멧 방벽', on: 'hurt', chance: 0.08, cd: 20, dmg: 1, fx: 'g_island_lancer', tint: SH_TINT.space, st: ['slow', 3], self: ['ward', 3, 0.15] },
 });
+// 투구 격은 사용자 2026-11-28 "투구 격은 좀 줄여줘": 확률 0.15 → 0.08, 쿨 12~14 → 20초.
 // 새 장비 → 격 (items.js가 sp.gyeok에 넣음). 격이 생겨도 등급은 안 오름: 이 장비들의 pow는 격을 포함해 짠 사다리 값(items.js gyIn).
 export const NEW_GEAR_GYEOK = {
   cr_sh_gwimun1: 'sh_jinsan', cr_sh_gwimun2: 'sh_jinhon', cr_sh_hwan1: 'sh_eunseong', cr_sh_hwan2: 'sh_geumseong',

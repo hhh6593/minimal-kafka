@@ -2121,9 +2121,9 @@ function applyGear() {
   p.taecho = !!(wsp && wsp.taecho);
   // 최종 무기의 성격 (사용자 2026-11-23: 모두 같은 최고 등급, 장점만 다르게) — items.js FINAL_ROLE:
   // 용무기 제구·제십 보스형, 사신수 지존 PVP형(대항전·쟁의 적), 심연 PVP+보스, 태초 사냥(TAECHO_EDGE)+보스,
-  // 심판의낫 하이브리드+생명력(JUDGE_EDGE)
+  // 심판의낫 하이브리드+생명력(JUDGE_EDGE). 용무기 백(sahyung.js fromDragon)도 용무기 보스형(사용자 2026-11-28).
   const dstep = !g.weaponSp && g.weapon === dragonTier(G.cls) ? starOf(G.cls, `weapon:${g.weapon}`) : 0;
-  p.role = dstep >= 9 ? FINAL_ROLE.dragon : wsp && wsp.craft && wsp.craft.sinsu && wsp.kind === 'weapon' ? FINAL_ROLE.sinsu
+  p.role = dstep >= 9 || (wsp && wsp.craft && wsp.craft.fromDragon) ? FINAL_ROLE.dragon : wsp && wsp.craft && wsp.craft.sinsu && wsp.kind === 'weapon' ? FINAL_ROLE.sinsu
     : p.abyssHunt ? FINAL_ROLE.abyss : p.taecho ? FINAL_ROLE.taecho : null;
   // 최종 방패의 성격 (items.js FINAL_SHIELD_ROLE): the blows taken less of, by who strikes (hurtPlayer).
   p.guardRole = hasShield(c) && g.shieldSp ? FINAL_SHIELD_ROLE[g.shieldSp] || null : null;
