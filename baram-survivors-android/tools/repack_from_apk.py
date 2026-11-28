@@ -416,7 +416,7 @@ def yabyss_add(gear, assets, man):
             shutil.copyfile(os.path.join(fd, n), os.path.join(assets, "floor", n))
             if n[:-4] not in man.setdefault("floor", []):
                 man["floor"].append(n[:-4])
-    for n in ("simyeon.webp", "ab_crusader.webp"):
+    for n in ("simyeon.webp",):
         f = os.path.join(ab, "ui", n)
         if os.path.isfile(f):
             shutil.copyfile(f, os.path.join(assets, "ui", n))
