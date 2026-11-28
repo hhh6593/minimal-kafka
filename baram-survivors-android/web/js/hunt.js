@@ -243,13 +243,113 @@ function spawn(dt) {
       G.press = press;
       const extra = (ct >= 180 ? 4 : ct >= 120 ? 3 : ct >= 60 ? 2 : t >= 8 ? 1 : 0) + press;
       const cap = Math.min(420, floor + 120);
-      for (let i = 0; i < extra && G.enemies.length < cap; i++) A.addEnemy(A.pickMonster());
+      // 대형 (몬스터 역할): a share of the trickle is kept back and comes at once, in a shape (formTick) — as many in all
+      const kept = H.act >= 2 || t >= 25 ? Math.round(extra * formShare(G)) : 0;
+      H.fBank = (H.fBank || 0) + kept;
+      for (let i = 0; i < extra - kept && G.enemies.length < cap; i++) A.addEnemy(A.pickMonster());
+      formTick(G, cap);
     }
     beats(dt);
   } else bossFight(dt);
   if (H.act >= 3 && H.goal && !H.goal.over) goalDone(H.goal.step >= goalSteps(H.goal));
   slamTick();
   if (G.marks.length) A.raidMarks();
+}
+
+// ---------------- 몬스터 역할: 대형 (2026-11-28)
+// 고르게 둘레에서 하나씩 나오던 것 말고, 흘러드는 몫(초당 extra)의 일부를 모아 한 번에 한 모양으로: 종대(한쪽에서 두 줄로 줄지어),
+// 포위망(화면 가장자리를 두른 고리가 한꺼번에 좁혀 듦), 횡대(한쪽 끝을 가로지른 줄이 그대로 걸어와 쓸고 지나감, 잠시 뒤 흩어져 사냥),
+// 매복(걸어가는 앞쪽 4~6칸에 한 무더기가 솟아 잠깐 섰다가 덮침). 모은 만큼만 나오므로 전체 수(압박)는 그대로.
+// 사냥터 등급 2부터(그 밑은 고르게만), 모양은 등급에 따라 늘어남(FORM.kinds). 몰이 파도·보스 동안엔 쉼.
+export const FORM = { share: [[2, 0.45], [10, 0.55]], min: 8, max: 18, gap: [7, 11], flush: 30,
+  kinds: [[2, 'column'], [2, 'encircle'], [5, 'sweep'], [8, 'ambush']], sweep: 7, hold: 0.7 };
+const FORM_NAME = { column: '종대', encircle: '포위망', sweep: '횡대', ambush: '매복' };
+function formShare(G) {
+  if (A.settings().noForm || G.arena || G.endless) return 0;
+  return FORM.share.reduce((v, [l, x]) => (G.level >= l ? x : v), 0);
+}
+function formTick(G, cap) {
+  const H = G.hunt, t = G.t;
+  if (!H.fBank) return;
+  // held too long (a drive, a wall): what was kept comes as before, one by one
+  if (H.fBank > FORM.flush) { for (let i = 0; i < H.fBank - FORM.flush && G.enemies.length < cap; i++) A.addEnemy(A.pickMonster()); H.fBank = FORM.flush; }
+  if (H.fBank < FORM.min || t < (H.formNext || 0) || H.wv.state !== 'idle' || H.warnAt !== null) return;
+  const kinds = FORM.kinds.filter(([l]) => G.level >= l).map(([, k]) => k).filter(k => k !== H.formLast);
+  const kind = kinds[Math.floor(Math.random() * kinds.length)];
+  const n = Math.min(FORM.max, H.fBank, Math.max(0, cap - G.enemies.length));
+  if (n < FORM.min) return;
+  const got = formation(G, kind, n);
+  H.fBank -= got;
+  H.formLast = kind;
+  H.formAt = t;
+  H.formNext = t + FORM.gap[0] + Math.random() * (FORM.gap[1] - FORM.gap[0]);
+  G.roleStat['f_' + kind] = (G.roleStat['f_' + kind] || 0) + 1;
+  if (!(H.formSaid = H.formSaid || {})[kind]) {
+    H.formSaid[kind] = true;
+    const side = H.formSide ? SIDE[H.formSide.join(',')] + '쪽' : '';
+    A.say(kind === 'column' ? `${side}에서 몬스터가 줄지어 옵니다 (종대).` : kind === 'encircle' ? '몬스터가 사방에서 좁혀 옵니다 (포위망).'
+      : kind === 'sweep' ? `${side}에서 몬스터가 한 줄로 쓸고 옵니다 (횡대).` : '앞에 몬스터가 숨어 있었습니다! (매복)', 'warn');
+  }
+  note('form:' + kind);
+}
+/** n monsters at once in the shape; how many came. */
+function formation(G, kind, n) {
+  const p = G.player, [w, h] = halfView(), m = A.pickMonster(), spots = [];
+  const ok = (x, y) => A.free(x, y) && (!G.arena || reach(x, y)) && !spots.some(([a, b]) => a === x && b === y);
+  if (kind === 'column' || kind === 'sweep') {
+    const d = waveSide();
+    G.hunt.formSide = d;
+    const far = d[0] ? w + 1 : h + 1;
+    if (kind === 'column') {
+      // two abreast, a tile apart from the next pair, coming down the line to the hero
+      const j0 = Math.round((Math.random() - 0.5) * 4);
+      for (let r = 0; spots.length < n && r < n + 6; r++) for (let lane = 0; lane < 2 && spots.length < n; lane++) {
+        const x = d[0] ? p.tx + d[0] * (far + r) : p.tx + j0 + lane, y = d[0] ? p.ty + j0 + lane : p.ty + d[1] * (far + r);
+        if (ok(x, y)) spots.push([x, y]);
+      }
+    } else {
+      // a row across the side, centred on the hero's row
+      for (let j = 0; spots.length < n && j < (d[0] ? 2 * h + 3 : 2 * w + 3); j++) {
+        const o = (j & 1 ? 1 : -1) * Math.ceil(j / 2);
+        const x = d[0] ? p.tx + d[0] * far : p.tx + o, y = d[0] ? p.ty + o : p.ty + d[1] * far;
+        if (ok(x, y)) spots.push([x, y]);
+      }
+    }
+  } else if (kind === 'encircle') {
+    // round the edge of the screen, evenly, all closing at once
+    for (let i = 0; i < n * 2 && spots.length < n; i++) {
+      const a = (i / n) * Math.PI * 2 + (i >= n ? Math.PI / n : 0);
+      const x = p.tx + Math.round(Math.cos(a) * (w - 1)), y = p.ty + Math.round(Math.sin(a) * h);
+      if (ok(x, y)) spots.push([x, y]);
+    }
+  } else {
+    // 매복: a heap ahead of the way the hero goes, four to six tiles on, a little to one side
+    const mv = p.stepping ? [Math.sign(p.tx - p.sfx), Math.sign(p.ty - p.sfy)] : [p.fdx || 0, p.fdy || 1];
+    const dx = mv[0] || 0, dy = mv[1] || (mv[0] ? 0 : 1), far = 4 + Math.floor(Math.random() * 3), side = Math.round((Math.random() - 0.5) * 4);
+    const cx = p.tx + dx * far + (dx ? 0 : side), cy = p.ty + dy * far + (dy ? 0 : side);
+    for (let r = 0; r <= 2 && spots.length < n; r++) for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) {
+      if (Math.max(Math.abs(x), Math.abs(y)) !== r || spots.length >= Math.min(n, 9)) continue;
+      const tx = cx + x, ty = cy + y;
+      if (Math.abs(tx - p.tx) + Math.abs(ty - p.ty) >= 3 && ok(tx, ty)) spots.push([tx, ty]);
+    }
+  }
+  let got = 0;
+  const d = G.hunt.formSide;
+  for (const at of spots) {
+    const e = A.addEnemy(Math.random() < 0.8 ? m : A.pickMonster(), null, null, 0, at);
+    if (!e) continue;
+    got++;
+    e.formK = kind;
+    if (kind === 'sweep') e.form = { dir: [-d[0], -d[1]], until: G.t + FORM.sweep };
+    if (kind === 'ambush') {
+      e.form = { hold: G.t + FORM.hold };
+      e.alertAt = G.t;
+      e.noticed = true;
+      A.addFx('44', e.x, e.y - 20, { scale: 0.5 });
+    }
+  }
+  if (kind === 'ambush' && got) G.shake = Math.max(G.shake || 0, 0.15);
+  return got;
 }
 
 // ---------------- 손맛 개편 3: 정예의 강타 (위험)
@@ -1169,7 +1269,8 @@ function dash(dir = null) {
   if (!dx && !dy) dy = 1;
   // (손맛 개편 3: out of a 강타's red the 질주 goes the way the hero is walking, whatever the class — a caster's 후퇴 보법 would
   // have stepped it back into the red; a way given — the bot's — is taken as it is)
-  const onSlam = G.marks.some(m => m.slam && !m.done && m.tiles.some(([x, y]) => x === p.tx && y === p.ty));
+  // (몬스터 역할: a mob's red — 돌진·자폭 — as a 강타's)
+  const onSlam = G.marks.some(m => (m.slam || m.mob) && !m.done && m.tiles.some(([x, y]) => x === p.tx && y === p.ty));
   if (dir) { dx = Math.sign(dir[0]); dy = Math.sign(dir[1]); if (!dx && !dy) dy = 1; }
   else if (!melee && !onSlam) { dx = -dx; dy = -dy; } // 후퇴 보법: the caster steps back
   const bx = p.tx, by = p.ty;
@@ -1347,7 +1448,7 @@ function hud2(ctx, cv) {
     if (b._t !== txt) { b._t = txt; b.textContent = txt; }
     b.classList.toggle('ready', w <= 0);
     // (손맛 개편 4: the button glows too while the hero stands in a 강타's red — a 질주 now is a 간파)
-    const p = G.player, onSlam = G.marks.some(m => m.slam && !m.done && m.tiles.some(([x, y]) => x === p.tx && y === p.ty));
+    const p = G.player, onSlam = G.marks.some(m => (m.slam || m.mob) && !m.done && m.tiles.some(([x, y]) => x === p.tx && y === p.ty));
     b.classList.toggle('glow', chainReady() || (onSlam && w <= 0));
   }
 }
@@ -1840,7 +1941,7 @@ function survivTick(g, dt) {
 function hazardMark(tiles, warn, onFall) {
   const G = A.G();
   const H = G.hunt;
-  if (G.marks.length > 8) return;
+  if (G.marks.filter(m => !m.mob).length > 8) return; // (몬스터 역할의 붉은 칸은 세지 않음)
   const share = 0.08 * Math.min(1, 0.5 + G.level / 24);
   const mk = { tiles, at: G.t + warn, made: G.t, dmg: G.player.maxHp * share, share, hazard: true };
   mk.onFall = () => {
@@ -2674,7 +2775,7 @@ export function initHunt(api) {
     hud(ctx, cv) { drawStorm(ctx, cv); hud(ctx, cv); hud2(ctx, cv); drawGoalHud(ctx, cv); drawWave(ctx, cv); },
     ground: drawGoal, move, hurtBy, GROUNDS, GROUPS, groundOf: ground,
     open, cam, drawMap, minimap, flowDirs, reach, spawnTile, ambient, sweep, sweepKill, MODES, starTotal,
-    world, speedK, cdK, tryExecute, react, elemOf, dash, cancel, chainPower, hurtTaken, grade, trainTried, firstPicks, slamFell, SLAM,
+    world, speedK, cdK, tryExecute, react, elemOf, dash, cancel, chainPower, hurtTaken, grade, trainTried, firstPicks, slamFell, SLAM, FORM,
     tick(dt) { tick(dt); },
     PACE, PATHS,
     /** The hunt is left (game.js enterTown): its walled ground's pieces are closed. */

@@ -2582,3 +2582,126 @@ export function levelText(id, level) {
   else if (s.radius && level === 8 && radiusGrow(s, 8)) parts.push('범위 +1칸');
   return parts.join(', ');
 }
+
+// ---------------------------------------------------------------- 몬스터 역할 (2026-11-28)
+// (사용자 "몬스터들이 각자 움직이지 않고 규칙적으로 캐릭터한테 모여들기만 해서": 모든 잡몹이 영웅 쪽으로 한 칸씩 걸어 와 붙어서 물기만
+// 했다.) 잡몹의 종류마다 그 생김에 맞는 역할 하나 — 궁수·술사·정령은 원거리, 짐승·기마·멧돼지는 돌진, 작고 빠른 것은 포위, 갑옷·방패병은
+// 방패, 불덩이·인성초는 자폭, 무당·대사·주술사는 소환. game.js MOB_ROLE이 움직임·공격, hunt.js가 대형(종대·포위망·횡대·매복).
+// 사냥터는 등급(G.level)에 따라 쓰는 역할 수와 그 종류 중 역할을 맡는 몫이 늘어난다(ROLE_GATE): 첫 사냥터는 없음, 초반 하나, 중반 둘, 후반 셋.
+// 원작 그림(사냥터 그림·연 유닛)의 이름이 있으면 이름으로, 옛 그림(이름 없음)은 번호로. 날아가는 것: 'fire'·'orb'·'dark'·'arrow'.
+export const ROLE_NAMES = { flank: '포위', charge: '돌진', ranged: '원거리', shield: '방패', burst: '자폭', summon: '소환' };
+// 역할이 처음 나오는 사냥터 등급(순한 것부터), 등급별 역할 수·몫
+export const ROLE_GATE = {
+  from: { flank: 1, charge: 2, ranged: 4, burst: 6, shield: 8, summon: 10 },
+  count: [[0, 0], [1, 1], [5, 2], [10, 3]],          // [등급, 쓰는 역할 수]
+  share: [[1, 0.45], [5, 0.6], [10, 0.7], [18, 0.8]], // [등급, 그 종류 중 역할을 맡는 몫]
+};
+const R = (role, shot) => (shot ? role + ':' + shot : role);
+export const MON_ROLE_ID = {
+  // 왕초보·쥐굴·뱀굴·사슴굴·돼지굴·곰굴·여우굴
+  1001: R('flank'), 1003: R('charge'), 1004: R('charge'),
+  1005: R('flank'), 1007: R('flank'), 1009: R('flank'), 1010: R('flank'), 1011: R('flank'), 1008: R('flank'), 1012: R('flank'), 1013: R('flank'),
+  1016: R('charge'), 1018: R('flank'), 1019: R('flank'), 1020: R('flank'), 1021: R('flank'), 12016: R('flank'), 12017: R('flank'),
+  1028: R('charge'), 1029: R('charge'), 1030: R('charge'), 1031: R('charge'),
+  12020: R('charge'), 12021: R('charge'), 12022: R('charge'), 12023: R('charge'),
+  1022: R('charge'), 1023: R('charge'), 1027: R('flank'),
+  1036: R('flank'), 1037: R('flank'), 1038: R('flank'), 1039: R('flank'),
+  // 흉가·도깨비굴·산적굴
+  7010: R('ranged', 'orb'), 7009: R('ranged', 'orb'), 7012: R('burst'), 7006: R('burst'), 6066: R('flank'), 6067: R('shield'), 6068: R('shield'),
+  6021: R('flank'), 6022: R('flank'), 6025: R('flank'), 6024: R('burst'), 6023: R('charge'), 6026: R('charge'), 2028: R('charge'), 2029: R('charge'), 2030: R('charge'),
+  2002: R('flank'), 2003: R('shield'), 8055: R('shield'), 2005: R('ranged', 'arrow'), 2006: R('ranged', 'arrow'), 2007: R('charge'), 2008: R('charge'),
+  // 일본
+  6003: R('flank'), 6009: R('flank'), 6010: R('flank'), 6013: R('flank'), 6016: R('flank'), 6015: R('burst'),
+  6028: R('shield'), 6029: R('shield'), 6042: R('shield'), 6065: R('shield'), 6030: R('charge'), 6031: R('charge'), 6032: R('charge'), 6033: R('charge'),
+  6059: R('charge'), 6063: R('charge'), 6064: R('charge'), 6060: R('flank'),
+  6043: R('ranged', 'orb'), 6044: R('ranged', 'fire'), 6046: R('ranged', 'orb'), 6048: R('ranged', 'fire'), 6053: R('ranged', 'dark'), 6054: R('ranged', 'fire'),
+  6049: R('summon'), 6050: R('summon'), 6051: R('summon'), 6052: R('summon'), 6034: R('summon'), 6035: R('summon'),
+  // 바닷속·해저동굴
+  11028: R('flank'), 11015: R('flank'), 11016: R('flank'), 3020: R('flank'), 11004: R('flank'), 11003: R('flank'),
+  3025: R('ranged', 'dark'), 3026: R('ranged', 'dark'), 3027: R('ranged', 'dark'), 3019: R('ranged', 'orb'), 3023: R('ranged', 'dark'),
+  3016: R('charge'), 11018: R('charge'), 3022: R('burst'), 3024: R('burst'), 11001: R('burst'),
+  3015: R('shield'), 3018: R('shield'), 11010: R('shield'), 11022: R('shield'), 3021: R('summon'), 11002: R('summon'),
+  // 환상의 섬·화산
+  5009: R('flank'), 5001: R('flank'), 5011: R('flank'), 5015: R('charge'), 5021: R('charge'), 5012: R('charge'), 5049: R('charge'), 5013: R('charge'),
+  5016: R('ranged', 'dark'), 5048: R('ranged', 'arrow'), 5017: R('ranged', 'orb'), 5002: R('burst'), 5020: R('burst'),
+  5003: R('shield'), 5010: R('shield'), 5023: R('shield'), 5008: R('shield'), 5014: R('summon'), 5050: R('summon'),
+  5024: R('charge'), 5055: R('charge'), 5025: R('flank'), 5026: R('burst'), 5053: R('ranged', 'fire'), 5054: R('shield'), 5056: R('summon'),
+  // 토끼굴·대뱀굴·곰인굴·사마귀굴·해골굴·북방대초원
+  12065: R('flank'), 12066: R('flank'), 12068: R('flank'), 12069: R('flank'), 12070: R('charge'), 1002: R('flank'),
+  12098: R('charge'), 12100: R('charge'), 12102: R('charge'), 12104: R('charge'), 12099: R('flank'), 12101: R('flank'), 12103: R('flank'), 12105: R('flank'), 12109: R('flank'),
+  12047: R('flank'), 12048: R('flank'),
+  12035: R('charge'), 12036: R('charge'), 12037: R('shield'), 12038: R('shield'),
+  6005: R('shield'), 3073: R('summon'),
+  8037: R('charge'), 8038: R('charge'), 8039: R('charge'), 8040: R('charge'), 8047: R('charge'), 8041: R('flank'), 8043: R('flank'), 8044: R('flank'), 8045: R('flank'), 8046: R('flank'),
+  8042: R('burst'), 8048: R('ranged', 'orb'),
+  // 요괴굴
+  2013: R('shield'), 2014: R('shield'), 2015: R('shield'), 2016: R('shield'), 2031: R('shield'), 2017: R('burst'), 2042: R('burst'), 2043: R('burst'), 2044: R('burst'),
+  2025: R('summon'), 2026: R('summon'), 2027: R('summon'), 2038: R('ranged', 'dark'), 2039: R('ranged', 'dark'), 2045: R('ranged', 'fire'), 2040: R('flank'), 2041: R('flank'),
+  // 용궁·왕궁·화과산·무림 수련장·무신의 탑·기린산·타계 마령굴
+  12053: R('charge'), 12054: R('charge'), 12055: R('charge'), 12056: R('charge'), 12057: R('ranged', 'dark'), 12058: R('ranged', 'dark'), 12059: R('ranged', 'dark'), 12060: R('ranged', 'dark'),
+  12061: R('flank'), 12062: R('flank'), 12064: R('flank'), 12063: R('shield'),
+  10004: R('ranged', 'fire'), 10006: R('ranged', 'orb'), 9025: R('ranged', 'orb'), 10005: R('flank'), 10007: R('flank'), 10012: R('flank'), 3079: R('flank'), 9020: R('flank'),
+  10008: R('burst'), 10009: R('shield'), 3078: R('shield'), 9022: R('shield'), 9021: R('charge'), 9023: R('charge'), 10010: R('summon'), 10011: R('summon'), 9024: R('summon'),
+  12026: R('ranged', 'fire'), 12027: R('ranged', 'orb'), 12029: R('ranged', 'fire'), 12033: R('ranged', 'dark'), 12040: R('shield'), 12041: R('shield'), 12042: R('charge'),
+  9014: R('summon'), 9015: R('flank'), 9016: R('charge'), 9017: R('shield'), 9019: R('ranged', 'arrow'), 9007: R('flank'), 9008: R('charge'), 9010: R('flank'),
+  4001: R('shield'), 4002: R('shield'), 4031: R('shield'), 4032: R('shield'), 4003: R('shield'), 4021: R('flank'), 4022: R('flank'), 4004: R('charge'),
+  2019: R('charge'), 2020: R('charge'), 2021: R('charge'), 2022: R('charge'), 2023: R('charge'), 2032: R('flank'), 2033: R('flank'), 2034: R('flank'), 2035: R('flank'), 2036: R('flank'),
+  3066: R('charge'), 3067: R('charge'), 3068: R('charge'), 3062: R('flank'), 3063: R('shield'), 3069: R('summon'),
+  6011: R('charge'), 6057: R('summon'), 6058: R('summon'), 6055: R('ranged', 'orb'), 6056: R('ranged', 'dark'), 6045: R('flank'), 6047: R('flank'),
+  11023: R('flank'), 11008: R('flank'), 3028: R('flank'), 5005: R('flank'), 5006: R('shield'), 5007: R('shield'), 5022: R('charge'),
+};
+export const MON_ROLE_NAME = {
+  // 늑대인간의 굴·암초지대·난파선·장성 갱도·진시황릉
+  '인화늑대인간(진)': R('charge'), '인화늑대인간(진염)': R('charge'), '인화늑대인간(진혼)': R('charge'),
+  '수화늑대인간(환)': R('flank'), '수화늑대인간(환염)': R('flank'), '수화늑대인간(환혼)': R('flank'),
+  '난파선해골': R('flank'), '망령전사해골': R('shield'), '망령술사해골': R('summon'), '망령해골검사': R('charge'), '망령해골척탄병': R('ranged', 'fire'), '망령해골창병': R('shield'),
+  '북방의원혼': R('ranged', 'orb'), '중원의원혼': R('ranged', 'orb'), '원혼의대사': R('summon'), '원혼의밀정': R('flank'), '원혼의닌자': R('flank'), '원혼의무사': R('charge'),
+  '하얀혼령': R('ranged', 'orb'), '노란혼령': R('ranged', 'fire'), '검은혼령': R('ranged', 'dark'), '분노의망자': R('charge'), '탐욕의망자': R('burst'), '비극의망자': R('shield'),
+  '갱도남자혼령': R('flank'), '갱도여자혼령': R('flank'), '방황하는혼령': R('burst'),
+  '귀기서린투구': R('burst'), '귀기서린갑옷': R('shield'), '귀기서린무구': R('ranged', 'arrow'), '토우곰': R('charge'), '토우멧돼지': R('charge'), '토우호랑이': R('charge'),
+  '토우창병': R('shield'), '토우보병': R('flank'), '토우병사': R('flank'), '토우방패병': R('shield'),
+  // 고균도·가릉도·폭염도
+  '고균도 저주의 전사': R('charge'), '고균도 저주의 후계자': R('summon'), '저주받은 원랑': R('flank'), '고균도 절벽 초성 인성초': R('burst'), '고균도 중성 인성초': R('burst'),
+  '고균도 원랑': R('flank'), '고균도 검랑': R('charge'), '고균도 시녀지주': R('summon'), '고균도 병사지주': R('flank'), '상점 포악 초성 인성초': R('burst'),
+  '고균도 포악 중성 인성초': R('burst'), '딱총파리': R('ranged', 'dark'), '마비 가시 말미잘': R('ranged', 'dark'),
+  '가릉도 열대독사': R('charge'), '가릉도 낭아독사': R('ranged', 'dark'), '가릉도 저주의 전사': R('charge'), '가릉도 저주의 후계자': R('summon'), '가릉도 저주받은 원랑': R('flank'),
+  '가릉도 시녀지주': R('summon'), '가릉도 병사지주': R('flank'),
+  '폭염도 절벽 초성 인성초': R('burst'), '폭염도 절벽 중성 인성초': R('burst'), '폭염도 원랑': R('flank'), '폭염도 검랑': R('charge'), '폭염도 열대독사': R('charge'), '폭염도 낭아독사': R('ranged', 'dark'),
+  // 백두산
+  '황담비': R('flank'), '백담비': R('flank'), '흑담비': R('flank'), '백두산 노루': R('charge'), '사향노루': R('charge'), '백두산 흰노루': R('charge'), '대각 노루': R('charge'),
+  '이리': R('flank'), '날쌘 이리': R('flank'), '난폭한 이리': R('charge'), '검은 이리': R('charge'),
+  '백두 요괴거목': R('shield'), '백두 요괴백목': R('shield'), '거목 그루터기': R('burst'), '백목 그루터기': R('burst'), '백두 자표범': R('charge'), '백두 표범': R('charge'),
+  '표범': R('flank'), '백표범': R('flank'), '청살모사': R('ranged', 'dark'), '북살모사': R('ranged', 'dark'), '녹살모사': R('ranged', 'dark'), '설상사': R('ranged', 'orb'),
+  '백두 황자웅': R('shield'), '백두 패자웅': R('shield'), '백두황웅': R('charge'), '백두패웅': R('charge'), '북올빼미': R('flank'), '흑올빼미': R('flank'), '원앙': R('flank'), '흑원앙': R('flank'),
+  '극독 살모사': R('ranged', 'dark'), '묘두괴응': R('summon'), '흑록': R('charge'),
+  '삼두일족응': R('ranged', 'fire'), '요괴수목': R('shield'), '적파수웅': R('charge'), '독역자룡': R('ranged', 'dark'), '조역자룡': R('ranged', 'fire'), '속역자룡': R('flank'),
+  '공역자룡': R('charge'), '광역자룡': R('charge'), '자운지네': R('flank'),
+  // 하월·사휘도·지옥 넷·지하 묘지
+  '악몽': R('ranged', 'dark'), '몽양': R('summon'), '밤냥이': R('flank'),
+  '껑충쥐': R('flank'), '수염 도마뱀': R('ranged', 'fire'), '사나운 황금 낙타': R('charge'), '포악한 황금 낙타': R('charge'),
+  '병사 화탕귀': R('shield'), '병사 화탕염귀': R('ranged', 'fire'), '병사 지옥아귀': R('flank'),
+  '병사 한빙귀': R('shield'), '병사 한빙마귀': R('ranged', 'orb'), '병사 야광귀': R('flank'),
+  '병사 거해귀': R('shield'), '병사 거해타귀': R('charge'), '병사 독각귀': R('ranged', 'dark'),
+  '병사 철상귀': R('shield'), '병사 철상인귀': R('charge'), '병사 생사귀': R('summon'),
+  '저주받은 횃불': R('burst'), '저주받은 하급창병': R('shield'), '저주받은 하급보병': R('flank'), '저주받은 하급전사': R('charge'),
+  '저주받은 중급창병': R('shield'), '저주받은 중급보병': R('flank'), '저주받은 중급전사': R('charge'),
+  // 조드의 고원·산돌림·몰락의 숲·자귀의 늪·구아람·하야평원·로비해변·아람 황무지·도성의 흔적
+  '고원 기마병': R('charge'), '고원 검은늑대': R('flank'), '고원 붉은늑대': R('flank'), '고원 척후병': R('ranged', 'arrow'), '고원 흑수리': R('flank'), '고원 적수리': R('flank'),
+  '고원 주술사': R('summon'), '고원 흑곰': R('shield'), '고원 불곰': R('shield'), '고원 사수병': R('ranged', 'arrow'), '고원 검은야크': R('charge'), '고원 붉은야크': R('charge'),
+  '협곡의 무법자': R('charge'), '이형의 무법자': R('ranged', 'arrow'), '협곡의 산노인': R('summon'),
+  '귀장승': R('shield'), '송백인형': R('flank'), '다복': R('burst'),
+  '가리야': R('ranged', 'dark'), '자귀의 파수꾼': R('shield'), '독시': R('burst'),
+  '지귀창병': R('shield'), '희생수': R('charge'), '귀병문': R('summon'),
+  '암랑수': R('flank'), '하랑로': R('charge'), '화수': R('ranged', 'fire'),
+  '파도뱀': R('charge'), '옛선원': R('ranged', 'arrow'), '바다해골': R('shield'),
+  '의식 없는 자': R('flank'), '의지 남은 자': R('ranged', 'dark'), '멈추지 않는 자': R('charge'),
+  '도성 수호자': R('shield'), '도성 문지기': R('charge'), '도성 의무자': R('summon'),
+  // 고통의 전당·혼돈의 성역·세계석 요새·비밀의 소 레벨
+  '몽달귀신': R('flank'), '빗자루귀신': R('charge'), '달걀귀신': R('ranged', 'orb'), '불귀신': R('burst'), '독충': R('flank'), '적충': R('flank'), '적달걀귀신': R('ranged', 'fire'),
+  '하급 우두머리 어둑시니': R('shield'),
+  '망령의 귀웅': R('charge'), '망령의 청웅': R('charge'), '망령의 태산': R('shield'), '단단한 망령의 신몽': R('shield'), '망령의 철보장': R('shield'),
+  '망령의 조왕': R('summon'), '망령의 길림장군': R('charge'), '망령의 마려': R('ranged', 'dark'),
+  '평양성 소': R('charge'), '코뿔소': R('charge'),
+  // 사흉수의 땅
+  '단석마괴': R('shield'), '토우거인': R('charge'), '사령랑': R('flank'), '신라방패병': R('shield'), '신라악사': R('summon'), '혈목귀': R('ranged', 'dark'),
+};

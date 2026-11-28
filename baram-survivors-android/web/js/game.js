@@ -2,6 +2,7 @@ import {
   CLASSES, SKILLS, PASSIVES, STAGES, MAX_SKILLS, MAX_PASSIVES, MAX_SKILL_LEVEL, MAX_PASSIVE_LEVEL, BOSS_AT, MINI_AT,
   CHAMPIONS_AT, FX, ELEMENTS, PROMOS, PROMO_NAMES, RAIDS, YEON_FX, RAID_BOSS_AT, RAID_LIMIT, GWOE_BEASTS, gwoeWeek, BRANCHES, PROMO_BONUS,
   skillStats, skillName, levelText, isMend, MEND_FX, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL,
+  ROLE_NAMES, ROLE_GATE, MON_ROLE_ID, MON_ROLE_NAME,
 } from './data.js';
 import { Audio } from './audio.js';
 import { GYEOK, STATUS, gyeokText, dragonGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK, ABYSS_TINT as GY_ABYSS_TINT, GYEOK_SIZE, GYEOK_SIZE_MAX } from './gyeok.js';
@@ -573,6 +574,7 @@ function runFxIds(cls, stage) {
   try { fxRefs(ultTier(cls.id, promoOf(cls.id)), out); fxRefs(ultLook(cls.id), out); } catch (e) { /* no tier */ }
   fxRefs(MELEE_LOOK[cls.id], out);
   if (stage) { fxRefs([stage.fx, 'new_' + stage.id], out); if (stage.boss) fxRefs(stage.boss, out); }
+  if (stage && !stage.raid && !stage.war && !stage.jaeng) fxRefs(ROLE_FX_IDS, out); // 몬스터 역할: 날아가는 것·자폭·소환
   return out;
 }
 
@@ -1869,6 +1871,7 @@ function startRun(cls, stage, training = false) {
     skills: [], passives: Object.fromEntries(Object.keys(PASSIVES).map(k => [k, 0])),
     buffs: { power: 0, stealth: 0, guard: 0, shield: 0, haste: 0, reflect: 0, ward9: 0, echo: 0 },
     enemies: [], dying: [], allies: [], party: [], fxs: [], drops: [], texts: [], log: [], shots: [], sparks: [], feed: [],
+    mobShots: [], roleStat: {}, mobHit: {}, mobFell: {}, // (몬스터 역할)
     combo: { n: 0, t: 0, best: 0, pop: 0 },
     chainRun: null,
     bubble: null, spawnT: 0, minis: MINI_AT.slice(), champs: CHAMPIONS_AT.slice(), packs: 0, bossDue: true, events: eventPlan(),
@@ -6798,6 +6801,7 @@ function raidMarks() {
   // 경공 2단계 (이동속도 +20%): the red falls on the hero a moment after the rest.
   const grace = heroMove().lvl >= 2 ? 0.2 : 0;
   for (const mk of G.marks) {
+    if (mk.mob && !mk.done) { mobMark(mk, p); continue; } // 몬스터 역할: 돌진·자폭
     if (mk.done || G.t < mk.at) continue;
     if (!mk.fell) {
       mk.fell = true;
@@ -7123,6 +7127,7 @@ function addEnemy(m, kind = null, named = null, pack = 0, spot = null) {
   if (pactOn('fang')) e.dmg *= 1.35;
   place(e, at[0], at[1]);
   G.enemies.push(e);
+  if (!kind) assignRole(e); // 몬스터 역할
   return e;
 }
 
@@ -7182,6 +7187,367 @@ function wander(e, st) {
     else { e.mdx = dx; e.mdy = dy; if (dx) e.face = dx; }
   } else if (!step(e, e.mdx || 0, e.mdy || (e.mdx ? 0 : 1), st)) {
     e.mdx = -(e.mdx || 0); e.mdy = -(e.mdy || 0);
+  }
+}
+
+// ---------------------------------------------------------------- 몬스터 역할 (2026-11-28)
+// (사용자 "몬스터들이 각자 움직이지 않고 규칙적으로 캐릭터한테 모여들기만 해서": 잡몹은 모두 영웅 쪽으로 한 칸씩 걸어 와 옆에서 물기만
+// 했다 — 둥근 무더기가 생기고 기술이 그것을 녹이는 것의 되풀이.) 사냥터의 잡몹 종류마다 역할 하나(data.js MON_ROLE_ID·MON_ROLE_NAME,
+// 사냥터 등급에 따라 ROLE_GATE): 포위(영웅의 옆·뒤로 돌아 들어옴), 돌진(멈춰 줄을 긋고 그 줄을 달림), 원거리(3~5칸 밖에서 길을 긋고
+// 던짐), 방패(느리고, 앞에서 오는 피해를 반 막음 — 옆·뒤·기절 중엔 못 막음), 자폭(붙으면 둘레 3×3을 긋고 터짐), 소환(뒤에 서서
+// 졸개를 부름 — 한 대를 고르는 기술은 그를 먼저 노림). 보이는 칸 = 맞는 칸: 돌진·자폭의 붉은 칸은 G.marks(raidMarks가 그 칸 그대로
+// 판정, 그 몬스터가 죽거나 기절하면 그 자리에서 사라짐), 원거리의 길은 G.mobShots(그린 칸을 날아가는 것이 지나는 순간 그 칸에 서 있으면
+// 맞음). 사냥(G.hunt)의 보통 잡몹만 — 정예·우두머리·보스·몰이 파도·사건·목표 몬스터·레이드·쟁·대항전·수련장은 그대로.
+// 값싸게: 길 찾기 없이 걸음 하나 고르는 것뿐, 날아가는 것은 ROLE.cap.shot개까지.
+const ROLE = {
+  cap: { charge: 2, burst: 4, shot: 10, kids: 3, called: 18 },
+  // 한 역할이 마당을 덮지 않게: 살아 있는 몬스터 중 그 역할의 몫이 이만큼이면 새로 난 것은 역할 없이(흉가·장성 갱도처럼 작은 것이 모두 술사인
+  // 사냥터에서 초반 마당 전체가 던지는 것이 됐다)
+  most: { flank: 0.4, charge: 0.3, shield: 0.3, ranged: 0.2, burst: 0.15, summon: 0.05 },
+  // (위험이지 죽음이 아님, 강타의 SLAM.spare처럼: 체력이 이 밑이면 새 돌진·던지기를 시작하지 않음 — 걸어와 무는 것만)
+  spare: 0.5, gap: 0.8, // gap: 돌진·던지기는 사냥터 전체에서 이 초에 하나까지 시작
+  // 피할 칸이 있을 때만: 영웅 둘레 네 칸(상하좌우) 중 비어 있는 칸이 이보다 적으면(무리에 갇힘) 새 돌진·던지기를 시작하지 않음
+  open: 2,
+  flank: { step: 0.85, off: 2, far: 7 },
+  charge: { near: 2, far: 5, warn: 0.8, len: 6, k: 1, cd: [8, 11], dash: 0.045 },
+  ranged: { near: 2.2, far: 5.5, aim: 0.7, v: 8, range: 7, k: 0.75, cd: [4, 5.5], strafe: 0.35 },
+  shield: { step: 1.3, turn: 1.4, front: 0.5, k: 0.55 },
+  burst: { warn: 0.9, k: 2, step: 0.9 },
+  summon: { near: 4, far: 7.5, every: [7, 9.5], n: 2, kidHp: 0.6, first: [1.5, 3.5] },
+};
+// What a shot looks like (연 그림, 이미 빌드에 있는 것): 불꽃 — 주작의 불, 구슬 — 청룡의 구슬, 어둠 — 광폭구회격의 보랏빛 구,
+// 화살 — 엄호사격의 불화살(첫 장을 길 쪽으로 돌려서)
+const ROLE_SHOT = {
+  fire: { id: 'g_sinsu_jujak_fire', s: 0.7 }, orb: { id: 'g_sinsu_cheong_orb', s: 0.75 }, dark: { id: 'k_u_md_orb', s: 0.6 },
+  arrow: { id: 'k_a_coverfire', s: 1.1, hold: true, rot: Math.PI * 0.75 }, // (첫 장의 촉이 왼쪽 위: 길의 각도 + 135°)
+};
+const ROLE_FX_IDS = [...Object.values(ROLE_SHOT).map(s => s.id), 'h_hit_fire', FX.summon];
+
+/** The role a kind of monster is given by its look (data.js), or null. */
+function roleSpec(m) {
+  if (m.roleSpec !== undefined) return m.roleSpec;
+  const s = MON_ROLE_ID[m.id] || (m.name && MON_ROLE_NAME[m.name]) || null;
+  if (!s) return (m.roleSpec = null);
+  const [role, shot] = s.split(':');
+  return (m.roleSpec = { role, shot: shot || (role === 'ranged' ? 'orb' : null) });
+}
+/** The roles this ground uses (its grade: ROLE_GATE) and the share of each kind that takes its role. */
+function groundRoles() {
+  if (G.roleSet) return G.roleSet;
+  const L = G.level, deep = !!(G.stage.deep || G.stage.abyss);
+  const at = tab => tab.reduce((v, [l, x]) => (L >= l ? x : v), 0);
+  const n = deep ? 3 : at(ROLE_GATE.count), share = deep ? 0.8 : at(ROLE_GATE.share);
+  const order = Object.keys(ROLE_GATE.from), kinds = {};
+  for (const m of G.pool || []) {
+    const r = roleSpec(m);
+    if (r && (deep || L >= ROLE_GATE.from[r.role])) kinds[r.role] = (kinds[r.role] || 0) + 1;
+  }
+  const on = Object.keys(kinds).sort((a, b) => kinds[b] - kinds[a] || order.indexOf(a) - order.indexOf(b)).slice(0, n);
+  return (G.roleSet = { on: new Set(on), share });
+}
+/** A plain monster of a hunt takes its kind's role (or not: ROLE_GATE.share). */
+function assignRole(e) {
+  if (!G.hunt || G.noRole || G.stage.raid || G.war || G.training || G.endless || window.__noRoles) return;
+  const r = roleSpec(e.m);
+  if (!r) return;
+  const set = groundRoles();
+  if (!set.on.has(r.role) || Math.random() >= set.share) return;
+  let n = 0;
+  for (const o of G.enemies) if (o.role === r.role && o.hp > 0) n++;
+  if (n >= Math.max(r.role === 'summon' ? 1 : 3, G.enemies.length * ROLE.most[r.role])) return;
+  e.role = r.role;
+  if (r.shot) e.shot = r.shot;
+  if (e.role === 'flank') e.stepTime *= ROLE.flank.step;
+  if (e.role === 'shield') e.stepTime *= ROLE.shield.step;
+  if (e.role === 'burst') e.stepTime *= ROLE.burst.step;
+  if (e.role === 'summon') { e.roleCd = G.t + rand(ROLE.summon.first[0], ROLE.summon.first[1]); (G.roleSum = G.roleSum || []).push(e); }
+  if (e.role === 'charge' || e.role === 'ranged') e.roleCd = G.t + Math.random() * 2;
+  G.roleStat[e.role] = (G.roleStat[e.role] || 0) + 1;
+}
+/** The open tiles of a line from (x0, y0) toward (x1, y1), n tiles long, stopping at a wall. */
+function roleLine(x0, y0, x1, y1, n) {
+  const ox = x1 - x0, oy = y1 - y0, c = Math.max(Math.abs(ox), Math.abs(oy)) || 1, out = [];
+  for (let k = 1; k <= n; k++) {
+    const x = x0 + Math.round(ox * k / c), y = y0 + Math.round(oy * k / c);
+    if (G.arena && !Hunt.open(x, y)) break;
+    out.push([x, y]);
+  }
+  return out;
+}
+/** May a new 돌진 or shot begin now (one each ROLE.gap over the field; none while the hero is under ROLE.spare)? */
+function roleMay(p) {
+  if (G.t < (G.roleNext || 0) || p.hp < p.maxHp * ROLE.spare) return false;
+  if (G.roleOpenT !== G.t) {
+    // (once a frame: the hero's four sides, open or not)
+    G.roleOpenT = G.t;
+    let n = 0;
+    for (const [dx, dy] of DIRS) { const x = p.tx + dx, y = p.ty + dy; if (!occ.has(key(x, y)) && !crowd.has(key(x, y)) && !(G.arena && !Hunt.open(x, y))) n++; }
+    G.roleOpen = n;
+  }
+  return G.roleOpen >= ROLE.open;
+}
+function roleMarks(kind) {
+  let n = 0;
+  for (const mk of G.marks) if (mk.mob === kind && !mk.done) n++;
+  return n;
+}
+/** A step away from the hero (the first open of the ways off), true if taken. */
+function stepAway(e, p, st) {
+  const away = towards(e, p.tx, p.ty).map(([dx, dy]) => [-dx, -dy]);
+  for (const [dx, dy] of away) if (step(e, dx, dy, st)) return true;
+  return false;
+}
+/** A step to one side of the line to the hero (strafing), true if taken. */
+function stepSide(e, p, st) {
+  const dx = Math.sign(p.tx - e.tx), dy = Math.sign(p.ty - e.ty);
+  const side = Math.abs(p.tx - e.tx) >= Math.abs(p.ty - e.ty) ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0]];
+  if (Math.random() < 0.5) side.reverse();
+  for (const [sx, sy] of side) if ((sx !== dx || sy !== dy) && step(e, sx, sy, st)) return true;
+  return false;
+}
+
+/**
+ * A monster with a role (or a formation's order, e.form) does its own thing this frame; false: it walks in and bites as
+ * the rest (moveEnemies). Only for the hero as its target, never hidden.
+ */
+function mobRole(e, dt, p) {
+  if (e.wave || e.march || e.flee || e.goal || e.hunt) return false;
+  const dx = p.tx - e.tx, dy = p.ty - e.ty, cheb = Math.max(Math.abs(dx), Math.abs(dy)), man = Math.abs(dx) + Math.abs(dy);
+  const d = Math.hypot(dx, dy), st = () => e.stepTime * (e.slow > 0 ? 2 : 1);
+  // 대형 (hunt.js formation): 매복 stands a moment where it sprang up; 횡대 walks on in its row a while, then hunts.
+  const F = e.form;
+  if (F) {
+    if (F.hold > G.t) return true;
+    if (F.dir && G.t < F.until && man > 1) {
+      if (e.cd > 0) return true;
+      const s = st();
+      e.cd = s;
+      if (step(e, F.dir[0], F.dir[1], s)) return true;
+      e.form = null;
+    } else if (G.t >= (F.until || 0)) e.form = null;
+  }
+  const R = e.role;
+  if (!R) return false;
+  if (R === 'shield') {
+    // the shield turns to the hero now and then, not every step: get round it and it is open
+    if (e.gdx === undefined || G.t >= (e.gT || 0)) {
+      const l = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+      e.gdx = (p.x - e.x) / l; e.gdy = (p.y - e.y) / l;
+      e.gT = G.t + ROLE.shield.turn * (0.8 + Math.random() * 0.4);
+    }
+    return false;
+  }
+  if (R === 'flank') {
+    if (man <= 1 || cheb > ROLE.flank.far) return false;
+    if (e.cd > 0) return true;
+    // a tile two beside or behind the hero (where it is not facing), kept by each one
+    if (e.side === undefined) e.side = [-1, 1, 0][Math.floor(Math.random() * 3)];
+    const fx = p.fdx || 0, fy = p.fdy || (fx ? 0 : 1);
+    const [sx, sy] = e.side === 0 ? [-fx, -fy] : [-fy * e.side, fx * e.side];
+    const gx = p.tx + sx * ROLE.flank.off, gy = p.ty + sy * ROLE.flank.off;
+    if (Math.abs(e.tx - gx) + Math.abs(e.ty - gy) <= 1) return false; // round the side: in to bite
+    const s = st();
+    e.cd = s * (0.85 + Math.random() * 0.3);
+    for (const [ax, ay] of towards(e, gx, gy)) if (step(e, ax, ay, s)) return true;
+    return false;
+  }
+  if (R === 'charge') {
+    if (man <= 1 || cheb < ROLE.charge.near || cheb > ROLE.charge.far || e.atk > 0 || G.t < (e.roleCd || 0) || !roleMay(p) || roleMarks('charge') >= ROLE.cap.charge) return false;
+    const C = ROLE.charge, tiles = roleLine(e.tx, e.ty, p.tx, p.ty, Math.min(C.len, cheb + 1));
+    if (!tiles.length || !tiles.some(([x, y]) => x === p.tx && y === p.ty)) return false;
+    e.roleCd = G.t + rand(C.cd[0], C.cd[1]);
+    G.roleNext = G.t + ROLE.gap;
+    faceTo(e, p.tx, p.ty);
+    e.windup = G.t + C.warn;
+    G.marks.push({ tiles, at: G.t + C.warn, made: G.t, dmg: e.dmg * C.k, mob: 'charge', by: e });
+    return true;
+  }
+  if (R === 'burst') {
+    if (cheb > 1 || G.t < (e.roleCd || 0) || roleMarks('burst') >= ROLE.cap.burst) return false;
+    const tiles = [];
+    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) if (!(G.arena && !Hunt.open(e.tx + x, e.ty + y))) tiles.push([e.tx + x, e.ty + y]);
+    e.roleCd = G.t + 99;
+    e.windup = G.t + ROLE.burst.warn;
+    G.marks.push({ tiles, at: G.t + ROLE.burst.warn, made: G.t, dmg: e.dmg * ROLE.burst.k, mob: 'burst', by: e });
+    return true;
+  }
+  if (R === 'ranged' || R === 'summon') {
+    const sm = R === 'summon', near = sm ? ROLE.summon.near : ROLE.ranged.near, far = sm ? ROLE.summon.far : ROLE.ranged.far;
+    if (d > far) return false; // out of its reach: it walks in as the rest
+    if (!sm && e.atk <= 0 && G.t >= (e.roleCd || 0) && G.mobShots.length < ROLE.cap.shot && d >= 1.5 && roleMay(p)) {
+      // 원거리: the way it throws, drawn now (the tiles the shot will pass), the shot after ROLE.ranged.aim
+      const A = ROLE.ranged, tiles = roleLine(e.tx, e.ty, p.tx, p.ty, A.range);
+      if (tiles.some(([x, y]) => x === p.tx && y === p.ty)) {
+        faceTo(e, p.tx, p.ty);
+        e.atk = rand(A.cd[0], A.cd[1]);
+        e.roleCd = G.t + e.atk;
+        G.roleNext = G.t + ROLE.gap;
+        e.windup = G.t + A.aim;
+        G.mobShots.push({ tiles, by: e, made: G.t, fly: G.t + A.aim, v: A.v, k: 0, dmg: e.dmg * A.k, look: ROLE_SHOT[e.shot] || ROLE_SHOT.orb,
+          x0: e.tx * TILE + TILE / 2, y0: e.ty * TILE + TILE / 2 });
+        return true;
+      }
+    }
+    if (sm && G.t >= (e.roleCd || 0)) summonKids(e);
+    if (e.cd > 0) return true;
+    const s = st();
+    e.cd = s * (0.9 + Math.random() * 0.3);
+    if (d < near) { if (!stepAway(e, p, s) && man <= 1) { e.cd = 0; return false; } return true; } // too close: back off (cornered: it bites)
+    if (Math.random() < ROLE.ranged.strafe) stepSide(e, p, s);
+    return true;
+  }
+  return false;
+}
+
+/** 소환: two of the ground's smallest called round it (no more than ROLE.cap.kids of its own alive). */
+function summonKids(e) {
+  const S = ROLE.summon;
+  e.roleCd = G.t + rand(S.every[0], S.every[1]);
+  e.kids = (e.kids || []).filter(k => k.hp > 0 && G.enemies.includes(k));
+  if (e.kids.length >= ROLE.cap.kids || G.enemies.length >= FIELD_MAX - 10 || G.enemies.filter(k => k.called && k.hp > 0).length >= ROLE.cap.called) return;
+  const m = G.pool[Math.min(1, G.pool.length - 1)];
+  let n = 0;
+  e.atkAt = G.t;
+  e.lunge = 0.3;
+  for (let r = 1; r <= 2 && n < S.n; r++) for (const [ox, oy] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]]) {
+    if (n >= S.n || e.kids.length >= ROLE.cap.kids) break;
+    const x = e.tx + ox, y = e.ty + oy;
+    if (!free(x, y)) continue;
+    G.noRole = true; // (a called one has no role of its own)
+    const k = addEnemy(m, null, null, 0, [x, y]);
+    G.noRole = false;
+    if (!k) continue;
+    k.hp = k.maxHp = k.maxHp * S.kidHp;
+    k.called = true;
+    e.kids.push(k);
+    n++;
+    addFx(FX.summon, k.x, k.y - 20, { scale: 0.6 });
+  }
+  if (n) G.roleStat.called = (G.roleStat.called || 0) + n;
+}
+
+/** A mob's red fell (돌진·자폭), or its maker fell or reeled first (then it is gone, struck no one). */
+function mobMark(mk, p) {
+  const by = mk.by;
+  if (!(by.hp > 0) || by.stun > 0 || !G.enemies.includes(by)) { mk.done = true; by.windup = 0; return; }
+  if (G.t < mk.at) return;
+  mk.done = true;
+  by.windup = 0;
+  const struck = !G.dead && mk.tiles.some(([x, y]) => x === p.tx && y === p.ty);
+  if (mk.mob === 'charge') {
+    // it runs the line to its last open tile
+    for (let i = mk.tiles.length - 1; i >= 0; i--) {
+      const [x, y] = mk.tiles[i];
+      if (!free(x, y)) continue;
+      leave(by);
+      by.fx = by.tx; by.fy = by.ty;
+      by.tx = x; by.ty = y;
+      occ.set(key(x, y), by);
+      by.mt = 0;
+      by.dur = ROLE.charge.dash * (i + 1) + 0.05;
+      by.moving = true;
+      break;
+    }
+    by.lunge = 0.3;
+    by.atkAt = G.t;
+    by.atk = TEMPERS[by.temper || 'normal'].atk;
+  } else if (mk.mob === 'burst') {
+    addFx('h_hit_fire', by.x, by.y - 10, { scale: 1.2 });
+    G.shake = Math.max(G.shake, 0.12);
+    by.hp = 0;
+    killEnemy(by);
+  }
+  if (struck) {
+    hurtPlayer(mk.dmg, by);
+    G.mobHit[mk.mob] = (G.mobHit[mk.mob] || 0) + 1;
+  }
+  G.mobFell[mk.mob] = (G.mobFell[mk.mob] || 0) + 1;
+}
+
+/** 원거리의 날아가는 것: along its drawn tiles; the hero on the tile it is passing is struck, once. */
+function updateMobShots() {
+  if (!G.mobShots.length) return;
+  const p = G.player;
+  for (const sh of G.mobShots) {
+    if (sh.done) continue;
+    if (G.t < sh.fly) {
+      // still aiming: its maker struck down or reeling lets it go (the drawn way goes with it)
+      if (!(sh.by.hp > 0) || sh.by.stun > 0) { sh.done = true; sh.by.windup = 0; }
+      continue;
+    }
+    if (!sh.out) {
+      sh.out = true;
+      sh.by.atkAt = G.t;
+      sh.by.lunge = 0.15;
+      G.mobFell.shot = (G.mobFell.shot || 0) + 1;
+    }
+    const k0 = sh.k;
+    sh.k = (G.t - sh.fly) * sh.v;
+    // the tile it is passing: its index floor(k - 0.5) (it leaves its maker at k 0, is over tile i's middle at k i + 1)
+    const i0 = Math.max(0, Math.floor(k0 - 0.5)), i1 = Math.min(sh.tiles.length - 1, Math.floor(sh.k - 0.5));
+    for (let i = i0; i <= i1 && !G.dead; i++) {
+      const [x, y] = sh.tiles[i];
+      if (x === p.tx && y === p.ty) {
+        sh.done = true;
+        hurtPlayer(sh.dmg, sh.by);
+        G.mobHit.shot = (G.mobHit.shot || 0) + 1;
+        break;
+      }
+    }
+    if (sh.k - 0.5 >= sh.tiles.length) sh.done = true;
+  }
+  G.mobShots = G.mobShots.filter(sh => !sh.done);
+}
+
+/** On the ground: the ways shots will take (dim, then the part still ahead of the shot), a summoner's ring, a shield's side. */
+function drawRoleGround() {
+  if (G.mobShots.length) {
+    ctx.lineWidth = 2;
+    for (const sh of G.mobShots) {
+      const aim = G.t < sh.fly, from = aim ? 0 : Math.max(0, Math.floor(sh.k - 0.5));
+      const k = aim ? Math.min(1, (G.t - sh.made) / Math.max(0.1, sh.fly - sh.made)) : 1;
+      ctx.fillStyle = `rgba(230, 50, 25, ${(0.16 + 0.2 * k).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(255, 120, 70, ${(0.45 + 0.45 * k).toFixed(3)})`;
+      for (let i = from; i < sh.tiles.length; i++) {
+        const [x, y] = sh.tiles[i];
+        ctx.fillRect(x * TILE + 3, y * TILE + 3, TILE - 6, TILE - 6);
+        ctx.strokeRect(x * TILE + 3.5, y * TILE + 3.5, TILE - 7, TILE - 7);
+      }
+    }
+  }
+  if (G.roleSum && G.roleSum.length) {
+    G.roleSum = G.roleSum.filter(e => e.hp > 0 && G.enemies.includes(e));
+    ctx.strokeStyle = 'rgba(190, 120, 255, 0.75)';
+    ctx.lineWidth = 2;
+    for (const e of G.roleSum) {
+      const pulse = 1 + 0.08 * Math.sin(G.t * 5);
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y - 2, 17 * pulse, 8 * pulse, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+}
+/** Over the bodies: the shots in flight, and a shield's guarded side (an arc that flares when it blocks). */
+function drawRoleTop() {
+  for (const sh of G.mobShots) {
+    if (G.t < sh.fly) continue;
+    const L = sh.look, k = Math.max(0, sh.k), i = Math.floor(k), f = k - i;
+    const at = j => (j < 0 ? [sh.x0, sh.y0] : [sh.tiles[Math.min(j, sh.tiles.length - 1)][0] * TILE + TILE / 2, sh.tiles[Math.min(j, sh.tiles.length - 1)][1] * TILE + TILE / 2]);
+    const [ax, ay] = at(i - 1), [bx, by] = at(i);
+    const x = ax + (bx - ax) * f, y = ay + (by - ay) * f - 14;
+    if (!M.fx[L.id]) continue;
+    const rot = L.rot !== undefined ? Math.atan2(sh.tiles[0][1] * TILE - sh.y0 + TILE / 2, sh.tiles[0][0] * TILE - sh.x0 + TILE / 2) + L.rot : 0;
+    drawFx(L.id, x, y, L.hold ? 0 : G.t - sh.fly, L.s, rot, 'mid', !L.hold);
+  }
+  const p = G.player;
+  ctx.lineWidth = 3;
+  for (const e of G.enemies) {
+    if (e.role !== 'shield' || e.gdx === undefined || e.hp <= 0 || Math.abs(e.tx - p.tx) > 7 || Math.abs(e.ty - p.ty) > 5) continue;
+    const a = Math.atan2(e.gdy, e.gdx), hot = G.t - (e.blockAt ?? -9) < 0.2;
+    ctx.strokeStyle = hot ? 'rgba(255, 255, 230, 0.95)' : 'rgba(200, 220, 255, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(e.x, e.y - 16, 20, 14, 0, a - 0.9, a + 0.9);
+    ctx.stroke();
   }
 }
 
@@ -7312,6 +7678,7 @@ function moveEnemies(dt) {
       for (const [dx, dy] of towards(e, tgt.tx, tgt.ty)) if (step(e, dx, dy, st)) break;
       continue;
     }
+    if ((e.role || e.form) && !hidden && !reach && tgt === p && mobRole(e, dt, p)) continue; // 몬스터 역할·대형
     const next = reach ? inReach(p) : Math.abs(e.tx - p.tx) + Math.abs(e.ty - p.ty) <= 1; // beside, or under the hero
     if (next && !hidden) {
       // Beside the hero: strike, as monsters do, from the next tile.
@@ -7359,6 +7726,7 @@ function moveEnemies(dt) {
     leave(e);
     if (e.flee) say('보물을 지닌 몬스터가 달아났습니다.');
   }
+  updateMobShots(); // 몬스터 역할: 원거리의 날아가는 것
 }
 
 /**
@@ -7567,6 +7935,11 @@ function hurtEnemy(e, dmg, push = null) {
     * (p.judge && own ? 1 + p.judge : 1) // 심판의낫 (items.js JUDGE_EDGE): every foe alike
     * (p.role && own ? 1 + (e.kind === 'boss' || e.kind === 'mini' ? p.role.boss : e.war ? p.role.war : 0) : 1) // 최종 무기의 성격
     * (G.hunt ? Hunt.takeK(e) * (own ? Hunt.react(e) : 1) : 1); // 사냥 기믹: 그로기, 폭주, 속성 반응
+  // 몬스터 역할 '방패': a blow from the side it guards (the hero there) is half stopped — from beside, behind, or while it reels, whole
+  if (e.role === 'shield' && e.gdx !== undefined && !(e.stun > 0)) {
+    const vx = p.x - e.x, vy = p.y - e.y, l = Math.hypot(vx, vy) || 1;
+    if ((vx * e.gdx + vy * e.gdy) / l > ROLE.shield.front) { dmg *= ROLE.shield.k; e.blockAt = G.t; }
+  }
   if (!(dmg > 0)) return 0; // never NaN: a monster with NaN life could not die
   // 치명타: one blow in ten lands at 1.8 times, its number large and golden.
   const lucky = Math.random() < 0.1 + (own ? GEAR_OPT.crit * opt('crit') + (G.buffs.crit > G.t ? G.buffs.critK || 0 : 0) : 0);
@@ -8557,6 +8930,14 @@ function bossIn(range, from = G.player) {
   for (const e of G.enemies) if (e.kind === 'boss' && tkFoe(e) && tdist(e, from) <= range + 1.5) return e;
   return null;
 }
+/** 몬스터 역할 '소환': with no boss in reach, a summoner in reach is the one a single blow picks first (it stands back calling more). */
+function priorityIn(range, from = G.player) {
+  const b = bossIn(range, from);
+  if (b || !G.roleSum || !G.roleSum.length) return b;
+  let best = null, bd = 1e9;
+  for (const e of G.roleSum) { if (!(e.hp > 0) || !tkFoe(e)) continue; const d = tdist(e, from); if (d <= range && d < bd) { bd = d; best = e; } }
+  return best;
+}
 /** What a row or a triangle of foes is worth in choosing the way a blow goes: the one with the boss in it first (보스 우선). */
 function aimWorth(hit) {
   return hit.length + (hit.some(e => e.kind === 'boss') ? 1000 : 0);
@@ -9265,7 +9646,7 @@ function castNow(skill, st) {
       let targets = nearestEnemies(st.count * 3, st.range);
       if (def.weakest) targets.sort((a, b) => a.hp - b.hp);
       // 보스 우선: the boss in reach is the first struck (it may stand past the nearest few of its crowd)
-      const sbo = !def.weakest && bossIn(st.range);
+      const sbo = !def.weakest && priorityIn(st.range);
       if (sbo) targets = [sbo, ...targets.filter(e => e !== sbo)];
       targets = targets.slice(0, st.count);
       if (!targets.length) return retry(0.25);
@@ -9340,7 +9721,7 @@ function castNow(skill, st) {
       // 탈명 and its kind take the strongest in reach (a boss before its followers); the rest fall
       // where they will.
       // 보스 우선: the boss in reach is the first struck (the rest at random, as before).
-      const kbo = bossIn(st.range);
+      const kbo = priorityIn(st.range);
       const targets = [...(kbo ? [kbo] : []), ...nearestEnemies(st.count * 3, st.range).filter(e => e !== kbo)
         .sort(def.strongest ? (a, b) => b.maxHp - a.maxHp : () => Math.random() - 0.5)].slice(0, st.count);
       if (!targets.length) return retry(0.3);
@@ -12638,7 +13019,7 @@ function plainDmg() {
  *  within reach (보스 우선: bossIn). */
 function plainTarget(reach) {
   const p = G.player;
-  let best = bossIn(reach), bd = best ? -1 : 1e9;
+  let best = priorityIn(reach), bd = best ? -1 : 1e9;
   for (const e of G.enemies) {
     if (e.hp <= 0 || e.ally || (e.war && e.team === SIDE)) continue;
     const d = tdist(e, p);
@@ -19261,6 +19642,7 @@ function render(now) {
   }
 
   if (G.hunt) Hunt.ground(ctx); // 사냥 기믹: the objective, the bog
+  if (G.mobShots.length || G.roleSum) drawRoleGround(); // 몬스터 역할: 원거리의 길, 소환사의 고리
   drawGyeokGround(); // 격's grounds and marks
   // A raid boss's marked tiles, blinking red until they are struck.
   for (const mk of G.marks) {
@@ -19268,8 +19650,8 @@ function render(now) {
     const pulse = settings.calmFx ? 0.5 : 0.5 + 0.5 * Math.sin((G.t - mk.made) * 9.4);
     ctx.fillStyle = `rgba(220, 30, 20, ${(0.28 + 0.15 * pulse).toFixed(3)})`;
     for (const [x, y] of mk.tiles) ctx.fillRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
-    if (mk.slam) {
-      // 정예의 강타 (손맛 개편 3): each tile's own square filling from its middle as the blow comes, edged — the whole tile full
+    if (mk.slam || mk.mob) {
+      // 정예의 강타 (손맛 개편 3; 몬스터 역할의 돌진·자폭도): each tile's own square filling from its middle as the blow comes, edged — the whole tile full
       // the moment it falls; only these tiles are struck
       const k = Math.max(0, Math.min(1, (G.t - mk.made) / Math.max(0.1, mk.at - mk.made))), q = (TILE - 4) * k;
       ctx.fillStyle = 'rgba(255, 70, 40, 0.42)';
@@ -19432,6 +19814,7 @@ function render(now) {
 
   drawTargetFrame();
   drawShots();
+  if (G.hunt) drawRoleTop(); // 몬스터 역할: 날아가는 것, 방패
 
   ctx.globalAlpha = 1;
 
