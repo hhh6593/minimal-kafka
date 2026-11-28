@@ -214,7 +214,8 @@ function xpK() {
   const t = G.t, act = H.act === 1 ? (t < 15 ? 2.5 : 2.5 - (Math.min(t, PACE.act1End) - 15) / (PACE.act1End - 15)) : H.act === 2 ? XP.act2 : XP.act3;
   // A steeper climb past 20, steeper again past 25: the run ends about Lv 32~38 (개편 A, P1-4).
   const l = G.player.lvl;
-  return act * surgeK() / (1 + XP.k20 * Math.max(0, l - 20) + XP.k25 * Math.max(0, l - 25));
+  // stage.xpK: a ground's own share (data.js; 외곽 마을이 한 장으로 줄어 쫓는 무리가 덜 모인 몫 — 도시 땅 다시 짜기)
+  return act * surgeK() * (G.stage.xpK || 1) / (1 + XP.k20 * Math.max(0, l - 20) + XP.k25 * Math.max(0, l - 25));
 }
 
 // ------------------------------------------------------------------ the field

@@ -2294,7 +2294,7 @@ export const STAGES = [
   // 도올의 틈에서 갈라진 봉인 너머로 열린 '이계의 틈': 현대 도시의 땅 넷(외곽 → 폐허 → 전장 → 도심), 사흉수의 땅과 같은 L27~30.
   // 땅 그림은 사용자가 가져온 무료 도시 그림(tools/city_assets.py grounds, 지도 탭 '이계'), 몬스터는 원작 아바타의 현대 옷·총(ct_*),
   // 음악은 APK에 있는 것. v6: 스페셜 순서가 모든 v5 뒤. 장비는 city.js(현대 무기·방어구), 보스 패턴 hunt.js BOSS_PATTERNS.
-  { id: 'ct_outskirts', v6: true, deep: 0.7, bgm: 'BGM_Sahwido_SunsetHill', name: '이계의 외곽 마을', lv: '이계', terrain: 'y_ct_outskirts', map: 'igye', at: [0.2, 0.78],
+  { id: 'ct_outskirts', v6: true, deep: 0.7, xpK: 1.4, bgm: 'BGM_Sahwido_SunsetHill', name: '이계의 외곽 마을', lv: '이계', terrain: 'y_ct_outskirts', map: 'igye', at: [0.2, 0.78],
     level: 27, open: 'sh_rift', monsters: ['ct_school', 'ct_rider', 'ct_suit'],
     mini: { id: 'ct_school', name: '교복 불량배 짱', scale: 1.35 }, boss: { id: 'ct_rider', name: '폭주 라이더 두목', scale: 1.7 },
     intro: '도올의 틈 너머 갈라진 이계의 틈. 낙엽 진 외곽 마을에 낯선 옷의 무리가 오토바이를 몰고 나타난다' },
@@ -2306,6 +2306,7 @@ export const STAGES = [
     level: 29, open: 'ct_ruins', monsters: ['ct_army', 'ct_shield', 'ct_dj', 'ct_suit'],
     mini: { id: 'ct_shield', name: '진압대장', scale: 1.3 }, boss: { id: 'ct_army', name: '특공대 저격 대장', scale: 1.8 },
     intro: '전차가 멈춰 선 광장. 방패 진압대가 길을 막고, 저격 대장의 일제 사격과 포격이 쏟아진다' },
+  // (외곽 마을 xpK 1.4: 거울 넷에서 한 장으로 줄어(열린 칸 830 → 428) 쫓는 무리가 덜 모인 몫을 경험치로만 — hunt.js xpK, docs '도시 땅 다시 짜기' 9)
   // (도시 땅 다시 짜기 2026-11-28: 도심은 밤 — 푸른 어둠에 길가 가로등과 간판·네온의 빛 웅덩이, game.js drawAbyss + abyss.js 빛 지도)
   { id: 'ct_downtown', v6: true, deep: 0.85, night: { shade: 'rgba(8,12,34,0.62)', light: 0.42 }, bgm: 'nx_23_Burning_the_passion', name: '이계의 도심', lv: '이계', terrain: 'y_ct_downtown', map: 'igye', at: [0.6, 0.3],
     level: 30, open: 'ct_front', monsters: ['ct_space', 'ct_dj', 'ct_army', 'ct_punk', 'ct_rider'],
