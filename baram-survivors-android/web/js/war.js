@@ -6210,7 +6210,7 @@ function updateRaid(dt) {
   }
   raidCalls(W, dt);
   raidTasks(W, dt);
-  if (W.map.walk.length && G.arena) raidSeals(G, W, { addEnemy: A.addEnemy, pickMonster: A.pickMonster, rate: raidHeroRate(W), banner: A.banner, say: A.say,
+  if (W.map.walk.length && G.arena) raidSeals(G, W, { addEnemy: A.addEnemy, kill: A.killEnemy, pickMonster: A.pickMonster, rate: raidHeroRate(W), banner: A.banner, say: A.say,
     bubble: text => { if (W.boss) W.boss.bubble = { text, t: G.t }; } }); // 심연 개편: 피의 제단의 봉인
   raidBanter(W);
   W.ghosts = W.ghosts.filter(g => !g.b.dead ? false : G.t < g.until);

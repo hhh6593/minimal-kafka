@@ -16,7 +16,7 @@ export const ABYSS_RAID = 'raid_abyss';
 // ---- 수치 (retune here) ----
 export const ABYSS_TUNE = {
   light: { alpha: 0.95, flick: 0.05 },     // 빛 지도로 덜어 내는 어둠의 몫, 흔들림
-  seal: { phases: [1, 2], guard: 0.5, hp: 2.2, scale: 1.25 }, // 레이드 봉인: 페이즈(0부터), 그동안 보스가 받는 피해 ×, 봉인석 체력(영웅 초당 피해 ×)
+  seal: { phases: [1, 2], guard: 0.5, hp: 2.2, scale: 1.25, last: 40 }, // 레이드 봉인: 페이즈(0부터), 그동안 보스가 받는 피해 ×, 봉인석 체력(영웅 초당 피해 ×), 저절로 풀리기까지(초)
   edge: { r: 7, near: 1 },                // 손아귀: 표적 둘레 r칸 안, 허공에서 near칸 안의 열린 칸
 };
 
@@ -170,6 +170,13 @@ export function raidSeals(G, W, api) {
     api.say('심연의 봉인석을 모두 부쉈습니다 — 보스가 다시 온전히 피해를 받습니다.', 'sys');
     W.boss.stun = Math.max(W.boss.stun || 0, 2.5);
   }
+  // (QA 2026-11-28: 3페이즈 가운데 섬의 봉인은 봇 8판 중 7판이 끝까지 못 깨 보스가 마지막 2분을 절반 피해로 버텼다 — 봉인은 S.last초 뒤 저절로
+  // 풀린다(휘청 없이, 봉인석은 무너짐). 일찍 깨면 휘청 2.5초와 남은 시간만큼의 온전한 피해가 그대로 보상.)
+  if (st.up && S.last && G.t >= st.until) {
+    st.up = false;
+    for (const e of st.list) if (e.hp > 0) { e.hp = 0; if (api.kill) api.kill(e); }
+    api.banner('심연의 봉인이 스스로 풀렸다');
+  }
   const ph = G.phase || 0;
   if (st.up || st.done.has(ph) || !S.phases.includes(ph)) return;
   st.done.add(ph);
@@ -187,9 +194,10 @@ export function raidSeals(G, W, api) {
   }
   if (!st.list.length) return;
   st.up = true;
+  st.until = G.t + (S.last || 1e9);
   api.bubble('심연이 나를 감싼다!');
   const where = ph === 1 ? '위 곁 섬 둘' : '가운데 곁 섬 둘';
-  api.banner(`심연의 봉인 — ${where}의 봉인석을 부숴라 (그동안 보스 피해 −50%)`);
+  api.banner(`심연의 봉인 — ${where}의 봉인석을 부숴라 (${S.last}초 동안 보스 피해 −${Math.round((1 - S.guard) * 100)}%)`);
   api.say(`[심연의 봉인] 보스가 봉인으로 몸을 감쌌습니다. 계단·줄다리로 이어진 ${where}의 봉인석(붉은 고리)을 부수세요 — 그동안 보스는 피해를 절반만 받습니다.`, 'warn');
 }
 /** The boss's guard while its seal stands (war.js raidGuarded). */
