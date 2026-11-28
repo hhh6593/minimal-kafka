@@ -2290,6 +2290,26 @@ export const STAGES = [
     level: 30, open: 'sh_grave', monsters: ['sh_hyeolmok', 'sh_bangpae', 'sh_aksa', 'sh_danseok', 'sh_saryeong'],
     mini: { id: 'sh_tou', name: '명부의 토우거인', scale: 1.3 }, boss: { id: 'sh_hondon', name: '사흉수 혼돈', scale: 1.7 },
     intro: '저승의 섬 명부도. 형체 없는 불길의 사흉수 혼돈이 모든 것을 뒤틀고, 조사술사가 망자를 일으킨다' },
+  // ---------------------------------------------------------------- 이계의 도시 (2026-11-28, docs/9cha_rules.md "이계의 도시")
+  // 도올의 틈에서 갈라진 봉인 너머로 열린 '이계의 틈': 현대 도시의 땅 넷(외곽 → 폐허 → 전장 → 도심), 사흉수의 땅과 같은 L27~30.
+  // 땅 그림은 사용자가 가져온 무료 도시 그림(tools/city_assets.py grounds, 지도 탭 '이계'), 몬스터는 원작 아바타의 현대 옷·총(ct_*),
+  // 음악은 APK에 있는 것. v6: 스페셜 순서가 모든 v5 뒤. 장비는 city.js(현대 무기·방어구), 보스 패턴 hunt.js BOSS_PATTERNS.
+  { id: 'ct_outskirts', v6: true, deep: 0.7, bgm: 'BGM_Sahwido_SunsetHill', name: '이계의 외곽 마을', lv: '이계', terrain: 'y_ct_outskirts', map: 'igye', at: [0.2, 0.78],
+    level: 27, open: 'sh_rift', monsters: ['ct_school', 'ct_rider', 'ct_suit'],
+    mini: { id: 'ct_school', name: '교복 불량배 짱', scale: 1.35 }, boss: { id: 'ct_rider', name: '폭주 라이더 두목', scale: 1.7 },
+    intro: '도올의 틈 너머 갈라진 이계의 틈. 낙엽 진 외곽 마을에 낯선 옷의 무리가 오토바이를 몰고 나타난다' },
+  { id: 'ct_ruins', v6: true, deep: 0.75, bgm: 'nx_26_Glowing_Ash', name: '이계의 폐허 교차로', lv: '이계', terrain: 'y_ct_ruins', map: 'igye', at: [0.42, 0.55],
+    level: 28, open: 'ct_outskirts', monsters: ['ct_vr', 'ct_punk', 'ct_school', 'ct_dj'],
+    mini: { id: 'ct_punk', name: '사이버펑크 선동 대장', scale: 1.3 }, boss: { id: 'ct_vr', name: 'VR 광전사', scale: 1.8 },
+    intro: '무너진 고가와 갈라진 사거리. 빛나는 장갑의 VR 광전사가 폐허를 무너뜨리며 덮쳐 온다' },
+  { id: 'ct_front', v6: true, deep: 0.8, bgm: 'nx_10_4way_battle', name: '이계의 전장 군부대', lv: '이계', terrain: 'y_ct_front', map: 'igye', at: [0.66, 0.72],
+    level: 29, open: 'ct_ruins', monsters: ['ct_army', 'ct_shield', 'ct_dj', 'ct_suit'],
+    mini: { id: 'ct_shield', name: '진압대장', scale: 1.3 }, boss: { id: 'ct_army', name: '특공대 저격 대장', scale: 1.8 },
+    intro: '전차가 멈춰 선 광장. 방패 진압대가 길을 막고, 저격 대장의 일제 사격과 포격이 쏟아진다' },
+  { id: 'ct_downtown', v6: true, deep: 0.85, bgm: 'nx_23_Burning_the_passion', name: '이계의 도심', lv: '이계', terrain: 'y_ct_downtown', map: 'igye', at: [0.6, 0.3],
+    level: 30, open: 'ct_front', monsters: ['ct_space', 'ct_dj', 'ct_army', 'ct_punk', 'ct_rider'],
+    mini: { id: 'ct_dj', name: 'DJ 헤드샷', scale: 1.3 }, boss: { id: 'ct_captain', name: '이계 분대장', scale: 1.6 },
+    intro: '이계의 심장, 빌딩 숲의 대로. 우주복 2088을 입은 분대장이 레이저로 거리를 쓴다 — 이계의 틈을 닫아라' },
 ];
 
 // The clock of a hunting ground, as D2 Survivors' acts: the boss comes at 4:00 (shortened from D2 Survivors' 6:00 for tempo); a named

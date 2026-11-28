@@ -9,6 +9,7 @@ import { GYEOK, STATUS, gyeokText, dragonGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK
 import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS } from './yeon_sounds.js';
 import { initWar } from './war.js';
 import { initHunt } from './hunt.js';
+import { CITY_ROLES } from './city.js';
 import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, guildOf, raidAffixLine } from './league.js';
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
 import { initCostume, bindCoordi, openCoordi, wornCostume, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, dropDyed, releaseCostume } from './costume.js';
@@ -1774,6 +1775,9 @@ function jostle(b, dt) {
     tx += (dx / d) * 9;
     ty += (dy / d) * 7;
   }
+  // 이계의 도시 (2026-11-28, 보이는 곳 = 맞는 곳): on a walled ground the feet stay inside their own tile (the heap's spread and
+  // the lean pushed them a few px over its edge, onto the wall or rooftop beside)
+  if (G.arena) { tx = Math.max(-18, Math.min(18, tx)); ty = Math.max(-14, Math.min(4, ty)); }
   const r = Math.min(1, dt * 7);
   b.jx = (b.jx || 0) + (tx - (b.jx || 0)) * r;
   b.jy = (b.jy || 0) + (ty - (b.jy || 0)) * r;
@@ -4448,7 +4452,7 @@ window.__forgeKeys = c => { const cls = CLASSES[c]; return ['weapon', 'armor', '
 let forgeTab = null, forgePick = null, forgeFresh = true, forgeBusy = false, forgeOut = null, forgeLast = null;
 const lbScroll = { tab: null };
 const forgeKey = e => e.name.replace(/ ★\d+$/, '').replace(/ \(.*\)$/, '');
-const FORGE_TABS = [['사흉수', /사흉수 (무기|방어구)/], ['용무기', /용무기/], ['재료 장비', /재료 장비/], ['전설', /전설/], ['사신수', /사신수 지존/], ['심낫류', /심낫류|심판의낫/], ['무신 방어구', /사신수 무신/], ['수호신물', /수호신물/], ['투구·방패·망토', /^조합 · (투구|방패|망토)/], ['각인', /각인/],
+const FORGE_TABS = [['사흉수', /사흉수 (무기|방어구)/], ['이계', /현대 (무기|방어구)/], ['용무기', /용무기/], ['재료 장비', /재료 장비/], ['전설', /전설/], ['사신수', /사신수 지존/], ['심낫류', /심낫류|심판의낫/], ['무신 방어구', /사신수 무신/], ['수호신물', /수호신물/], ['투구·방패·망토', /^조합 · (투구|방패|망토)/], ['각인', /각인/],
   ['강화', /강화/], ['신발', /^신발/], ['레이드 상점', /레이드 상점/]];
 function forgeTabOf(sec) {
   const t = FORGE_TABS.find(([, re]) => re.test(sec));
@@ -6656,6 +6660,15 @@ Object.assign(OWN_PATTERNS, (() => {
     },
   };
 })());
+// ---- 이계의 도시 (2026-11-28, city.js): 이계 분대장의 고유 패턴 '레이저 소사' — 표적 쪽으로 세 칸 폭 레이저 줄(1~9칸), 그다음 그와
+// 엇갈려 가로지르는 세 칸 폭 줄 하나(표적 위), 사나울 때 첫 줄 다시. 그린 칸 = 맞는 칸, 줄 밖 옆으로 비켜서면 된다.
+PATTERN_NAMES.laserline = '레이저 소사';
+OWN_PATTERNS.laserline = (waves, b) => {
+  const line = (x0, y0, dx, dy, a, z) => { const out = []; for (let k = a; k <= z; k++) for (let w = -1; w <= 1; w++) out.push([x0 + dx * k + dy * w, y0 + dy * k + dx * w]); return out; };
+  waves.push(() => { const t = raidAim(), [dx, dy] = wayTo(b, t); return line(b.tx, b.ty, dx, dy, 1, 9); });
+  waves.push(() => { const t = raidAim(), [dx, dy] = wayTo(b, t); return line(t.tx, t.ty, dy, dx, -4, 4); });
+  if (G.phase >= 2) waves.push(() => { const t = raidAim(), [dx, dy] = wayTo(b, t); return line(b.tx, b.ty, dx, dy, 1, 9); });
+};
 
 /** The common blows' tiles, at its mark p. */
 function commonTiles(b, kind, p) {
@@ -6743,9 +6756,18 @@ function bossLeap(b, x, y, dur) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
         const nx = x + dx, ny = y + dy;
         if ((W && !War.open(nx, ny)) || !free(nx, ny)) continue;
+        if (G.arena && !Hunt.line(b.tx, b.ty, nx, ny)) continue; // (이계의 도시: a charge stops at the wall, never runs through it)
         at = [nx, ny];
         break;
       }
+  if (G.arena && !at) {
+    // the way there is walled: as far along it as is open
+    const d = Math.max(Math.abs(x - b.tx), Math.abs(y - b.ty));
+    for (let k = d - 1; k >= 1 && !at; k--) {
+      const nx = Math.round(b.tx + (x - b.tx) * k / d), ny = Math.round(b.ty + (y - b.ty) * k / d);
+      if (free(nx, ny) && Hunt.line(b.tx, b.ty, nx, ny)) at = [nx, ny];
+    }
+  }
   if (!at || (at[0] === b.tx && at[1] === b.ty)) return;
   leave(b);
   b.fx = b.tx;
@@ -7224,10 +7246,18 @@ const ROLE_SHOT = {
 };
 const ROLE_FX_IDS = [...Object.values(ROLE_SHOT).map(s => s.id), 'h_hit_fire', FX.summon];
 
+// 이계의 도시 (city.js CITY_ROLES, 그 작업의 꼬리표: charger·ranged·flank·shield·summoner) → 이 체계의 역할; 총잡이의 탄은 불화살 첫 장,
+// DJ·우주 대원의 것은 청룡 구슬
+const CITY_ROLE_MAP = { charger: 'charge', ranged: 'ranged', flank: 'flank', shield: 'shield', summoner: 'summon' };
+const CITY_SHOT = { ct_dj: 'orb', ct_space: 'orb' };
+function cityRole(id) {
+  const r = CITY_ROLES[id] && CITY_ROLE_MAP[CITY_ROLES[id]];
+  return r ? (r === 'ranged' ? 'ranged:' + (CITY_SHOT[id] || 'arrow') : r) : null;
+}
 /** The role a kind of monster is given by its look (data.js), or null. */
 function roleSpec(m) {
   if (m.roleSpec !== undefined) return m.roleSpec;
-  const s = MON_ROLE_ID[m.id] || (m.name && MON_ROLE_NAME[m.name]) || null;
+  const s = MON_ROLE_ID[m.id] || (m.name && MON_ROLE_NAME[m.name]) || cityRole(m.id) || null;
   if (!s) return (m.roleSpec = null);
   const [role, shot] = s.split(':');
   return (m.roleSpec = { role, shot: shot || (role === 'ranged' ? 'orb' : null) });
@@ -7268,10 +7298,13 @@ function assignRole(e) {
 /** The open tiles of a line from (x0, y0) toward (x1, y1), n tiles long, stopping at a wall. */
 function roleLine(x0, y0, x1, y1, n) {
   const ox = x1 - x0, oy = y1 - y0, c = Math.max(Math.abs(ox), Math.abs(oy)) || 1, out = [];
+  let px = x0, py = y0;
   for (let k = 1; k <= n; k++) {
     const x = x0 + Math.round(ox * k / c), y = y0 + Math.round(oy * k / c);
-    if (G.arena && !Hunt.open(x, y)) break;
+    // (벽 검사, 이계의 도시: not through a wall, nor across a corner between two closed tiles — Hunt.line)
+    if (G.arena && (!Hunt.open(x, y) || !Hunt.line(px, py, x, y))) break;
     out.push([x, y]);
+    px = x; py = y;
   }
   return out;
 }
@@ -8351,6 +8384,7 @@ function drawShocks() {
 function holdGround(tx, ty) {
   if (settings.dashMode === 'stay') return true;
   if (onRed(tx, ty)) return true;
+  if (G.arena && !Hunt.open(tx, ty)) return true; // (이계의 도시 2026-11-28: a walled ground's walls and rooftops)
   if (!G.war) return false;
   // 레이드: not off the arena's edge (a 돌진 at its rim carried the hero out of the field).
   if (G.war.raid) return !War.open(tx, ty);
@@ -8408,7 +8442,19 @@ function steering() {
  * fading copies of it along the way, and it is seen to slide the last of it, not pop.
  */
 function dashFrom(x0, y0) {
-  const p = G.player, dx = x0 - p.x, dy = y0 - p.y;
+  const p = G.player;
+  // 이계의 도시 (2026-11-28, 보이는 곳 = 맞는 곳): in an arena a carry that ended on a wall or passed through one (돌진·순보·도약,
+  // the 필살기's leap) is taken back — every hero carry ends here, so none walks through a building.
+  if (G.arena) {
+    const fx = Math.floor(x0 / TILE), fy = Math.floor((y0 - TILE / 2 + 6) / TILE);
+    if (!Hunt.open(p.tx, p.ty) || !Hunt.line(fx, fy, p.tx, p.ty)) {
+      p.x = x0;
+      p.y = y0;
+      heroTile();
+      return;
+    }
+  }
+  const dx = x0 - p.x, dy = y0 - p.y;
   if (Math.hypot(dx, dy) < TILE * 0.8) return;
   G.ghosts = (G.ghosts || []).filter(g => G.t - g.t < 0.3);
   for (let i = 0; i < 3; i++) {
@@ -8481,7 +8527,7 @@ function rollSpecial(e) {
   // (and a smith's piece this place drops itself now and then: armory.js dropFrom)
   const mine = SPECIALS.filter(s => (s.src === G.stage.id || (s.craft && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id)
     && (!s.craft.only || s.craft.only.includes(G.cls.id)))) && (s.kind !== 'shield' || hasShield(G.cls.id))
-    && !(s.craft && s.craft.egg && Math.random() >= s.craft.egg)); // (사흉수 이스터 에그 총: 그 몫의 egg만큼만)
+    && !(s.craft && s.craft.egg && !(s.craft.home && s.craft.home.includes(G.stage.id)) && Math.random() >= s.craft.egg)); // (사흉수 이스터 에그 총: 그 몫의 egg만큼만; 이계의 도시(home)는 제 몫 그대로)
   if (!mine.length) return;
   if (Math.random() >= chance) {
     if (e.kind === 'boss' && G.hunt) progress.spDry = dry + 1; // (saved with the hunt's record)
@@ -9176,7 +9222,7 @@ function lure() {
     }
   }
   for (const e of foes) {
-    const spot = ring.filter(([x, y]) => free(x, y) && Math.hypot(x - p.tx, y - p.ty) < tdist(e, p) && (!G.war || War.clear(e.tx, e.ty, x, y)))
+    const spot = ring.filter(([x, y]) => free(x, y) && Math.hypot(x - p.tx, y - p.ty) < tdist(e, p) && (!G.war || War.clear(e.tx, e.ty, x, y)) && (!G.arena || Hunt.line(e.tx, e.ty, x, y)))
       .sort((a, b) => Math.hypot(a[0] - e.tx, a[1] - e.ty) - Math.hypot(b[0] - e.tx, b[1] - e.ty))[0];
     if (!spot) continue;
     leave(e);
@@ -9541,7 +9587,7 @@ function castNow(skill, st) {
           meleeSlash(b.tx, b.ty, fx0, fy0, 0);
           break;
         }
-        if (k <= def.dash && b && b.m && !b.ally && !(b.war && b.team === SIDE) && !occ.has(key(p.tx + fx0 * (k - 1), p.ty + fy0 * (k - 1)))) {
+        if (k <= def.dash && b && b.m && !b.ally && !(b.war && b.team === SIDE) && !occ.has(key(p.tx + fx0 * (k - 1), p.ty + fy0 * (k - 1))) && (!G.arena || Hunt.line(p.tx, p.ty, p.tx + fx0 * (k - 1), p.ty + fy0 * (k - 1)))) {
           addFx(fxid, p.x, p.y - 26, { scale: 0.6 });
           const x0 = p.x, y0 = p.y;
           p.tx += fx0 * (k - 1);
@@ -9612,7 +9658,7 @@ function castNow(skill, st) {
       // (이펙트=판정: its picture on the one it cuts about a body across, and its blows spread over that picture)
       const [bf0, bflip] = dirFx(fxid, skill.id, fx0, fy0), bf = fxFit(bf0, ONE_TILES, 'bl');
       const bgap = Math.max(0.12, Math.min(0.4, fxLife(bf) * 0.8 / (def.count || 1)));
-      if (ahead[0] && !occ.has(key(bx, by)) && !holdGround(bx, by)) {
+      if (ahead[0] && !occ.has(key(bx, by)) && !holdGround(bx, by) && (!G.arena || Hunt.line(p.tx, p.ty, bx, by))) {
         addFx(bf, p.x, p.y - 26, { scale: 0.7, flip: bflip });
         const x0 = p.x, y0 = p.y;
         p.x = bx * TILE + TILE / 2;
@@ -9923,6 +9969,7 @@ function castNow(skill, st) {
         for (let k = def.depth + 1; k >= 1; k--) {
           const tx = p.tx + dx * k, ty = p.ty + dy * k;
           if (occ.has(key(tx, ty)) || holdGround(tx, ty)) continue; // (not past a war's point, not onto red)
+          if (G.arena && !(Hunt.open(tx, ty) && Hunt.line(p.tx, p.ty, tx, ty))) continue; // (이계의 도시: not into or through a wall)
           p.tx = tx;
           p.ty = ty;
           p.x = tx * TILE + TILE / 2;
@@ -10977,6 +11024,7 @@ function tkTile(x, y) {
 function tkShove(e, tx, ty) {
   if (!e || e.hp <= 0 || e.kind || e.war || e.march || G.war || G.stage.raid) return false;
   if ((e.tx === tx && e.ty === ty) || !free(tx, ty)) return false;
+  if (G.arena && !Hunt.line(e.tx, e.ty, tx, ty)) return false; // (이계의 도시: not across a wall)
   leave(e);
   e.fx = e.tx;
   e.fy = e.ty;
@@ -13637,7 +13685,7 @@ function castUtil() {
       let to = null;
       for (let k = U.range; k >= 1 && !to; k--) {
         const x = p.tx + dx * k, y = p.ty + dy * k;
-        if (!occ.has(key(x, y)) && !holdGround(x, y) && (!G.war || War.pass(x, y))) to = [x, y];
+        if (!occ.has(key(x, y)) && !holdGround(x, y) && (!G.war || War.pass(x, y)) && (!G.arena || (Hunt.open(x, y) && Hunt.line(p.tx, p.ty, x, y)))) to = [x, y];
       }
       if (!to) { say('갈 곳이 없습니다.', 'warn'); return false; }
       if (M.fx[U.fx]) addFx(U.fx, p.x, p.y - 26, { scale: 0.9 });
@@ -13918,7 +13966,9 @@ function updatePet(dt) {
     return;
   }
   // At the hero's heel, a little behind; a monster near enough is leapt on.
-  const prey = pet.cd <= 0 && nearestEnemies(1, 4.5, p)[0];
+  const prey0 = pet.cd <= 0 && nearestEnemies(1, 4.5, p)[0];
+  // (이계의 도시: the tiger does not leap through a wall)
+  const prey = prey0 && (!G.arena || Hunt.line(...tkTile(pet.x, pet.y), prey0.tx, prey0.ty)) ? prey0 : null;
   if (prey) {
     Object.assign(pet, { state: 'leap', t: 0, fx: pet.x, fy: pet.y, tx: prey.x, ty: prey.y, cd: 1.5 });
     pet.face = Math.sign(prey.x - pet.x) || pet.face;
@@ -13949,9 +13999,13 @@ function townTiger(dt) {
 function tigerFollow(pet, x, y, walkDx, belowPet, speed, dt) {
   if (walkDx) pet.side = -Math.sign(walkDx); // behind the way the hero walks
   const side = pet.side || -1;
-  const hx = x + side * 54, hy = y + (belowPet ? -18 : 4);
+  let hx = x + side * 54, hy = y + (belowPet ? -18 : 4);
+  // 이계의 도시 (2026-11-28): on a walled ground its spot beside the hero is never on a wall (else at the hero's feet), and it
+  // never walks across one to get there (it is there at once, as when far behind)
+  const A_ = G && G.arena && !G.war, far = A_ && !Hunt.line(...tkTile(pet.x, pet.y), ...tkTile(hx, hy));
+  if (A_ && !Hunt.open(...tkTile(hx, hy))) { hx = x; hy = y + 4; }
   const dx = hx - pet.x, dy = hy - pet.y, d = Math.hypot(dx, dy);
-  if (d > TILE * 8) { pet.x = hx; pet.y = hy; pet.walking = false; return; }
+  if (d > TILE * 8 || (A_ && (far || !Hunt.open(...tkTile(pet.x, pet.y))))) { pet.x = hx; pet.y = hy; pet.walking = false; return; }
   // Walking starts past 12px and stops under 3 (no flicker between the two at one distance).
   pet.walking = pet.walking ? d > 3 : d > 12;
   if (pet.walking) {

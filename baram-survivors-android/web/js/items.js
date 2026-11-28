@@ -10,6 +10,8 @@ import { STAGES, RAIDS, CLASSES } from './data.js';
 import { GEAR, plainTiers, plainList, gearPower, lookTier, raidTier, raidOwner, settleRaidPieces, settleLateRaids, RAID_GEAR, V4_RAIDS, V5_RAIDS } from './avatar.js';
 import { SAHYUNG, sahyungNames } from './sahyung.js';
 export { SAHYUNG, SAHYUNG_AURA, SAHYUNG_TIER } from './sahyung.js';
+import { CITY, CITY_GUN_FIX, CITY_GROUNDS, cityNames } from './city.js';
+export { CITY, CITY_TIER, CITY_GROUNDS, CITY_ROLES } from './city.js';
 import { SOURCE_GYEOK, CRAFT_GYEOK } from './gyeok.js';
 import { ARMORY } from './armory.js';
 export { MUSIN_SET, musinSetOf } from './armory.js';
@@ -33,6 +35,7 @@ const PREFIX = {
   raid_hell: '대적의', raid_heaven: '선계의',
   haewol: '은월의', sahwido: '모래악어의', raid_yonggung: '불가살의',
   sh_rift: '도올의', sh_beach: '궁기의', sh_grave: '도철의', sh_afterlife: '혼돈의', raid_sahyung: '사흉의', raid_asura: '아수라의', raid_amheuk: '암흑왕의',
+  ct_outskirts: '외곽의', ct_ruins: '폐허의', ct_front: '전장의', ct_downtown: '이계의',
 };
 
 // The extra options, in turn. Each special has one.
@@ -55,8 +58,8 @@ export const KIND_NAME = { weapon: '무기', armor: '갑옷', shield: '방패', 
 export const SPECIALS = [];
 // The 대격변 places (v2) come last, so the older specials keep the options they had.
 // 연's own grounds (v3) after those, for the same reason; 하월·사휘도·신 용궁 탑 (v4, 2026-11-28) after every v3 one.
-const era = s => (s.v5 ? 4 : s.v4 ? 3 : s.v3 ? 2 : s.v2 ? 1 : 0); // (v5: 사흉수 확장, 모든 v4 뒤)
-const SOURCES = [...STAGES.map((s, i) => ({ id: s.id, name: s.name, i: s.level !== undefined ? s.level : i, raid: false, v2: s.v2, v3: s.v3, v4: s.v4, v5: s.v5 })),
+const era = s => (s.v6 ? 5 : s.v5 ? 4 : s.v4 ? 3 : s.v3 ? 2 : s.v2 ? 1 : 0); // (v5: 사흉수 확장, 모든 v4 뒤)
+const SOURCES = [...STAGES.map((s, i) => ({ id: s.id, name: s.name, i: s.level !== undefined ? s.level : i, raid: false, v2: s.v2, v3: s.v3, v4: s.v4, v5: s.v5, v6: s.v6 })),
   ...RAIDS.map(r => ({ id: r.id, name: r.name.replace(' 레이드', ''), i: r.level, raid: true, v2: r.v2, v3: r.v3, v4: r.v4, v5: r.v5 }))]
   .sort((a, b) => era(a) - era(b));
 SOURCES.forEach((src, n) => KINDS.forEach((kind, k) => {
@@ -221,6 +224,8 @@ export const MATS = {
   // 사흉수 장비(sahyung.js)의 재료. 보스 하나에 둘셋(matCount), 우두머리 셋에 하나.
   hyeoljeong: { name: '사흉의 혈정', icon: 'm_ember', from: ['sh_rift', 'sh_beach', 'sh_grave', 'sh_afterlife', 'raid_sahyung'] },
   amgyeol: { name: '암흑의 결정', icon: 'm_soul', from: ['raid_asura', 'raid_amheuk'] },
+  // 이계의 도시 (2026-11-28, city.js): 이계의 부품 — 현대 방어구의 재료, 그 땅 넷의 보스·우두머리(사흉의 혈정과 같은 몫)
+  igye: { name: '이계의 부품', icon: 'm_steel', from: ['ct_outskirts', 'ct_ruins', 'ct_front', 'ct_downtown'] },
 };
 // 사흉수 확장: 그 땅 넷과 레이드 셋도 늘 쓰는 재료(겁화·은나무 파편·조각·조화의 정수)를, 레이드는 고문서·은나무 가지·여의주(용무기 백)를.
 {
@@ -228,6 +233,9 @@ export const MATS = {
   for (const id of ['kalpa', 'silver1', 'silver2', 'essence']) MATS[id].from.push(...SH, ...SHR);
   for (const id of ['scroll', 'silver3']) MATS[id].from.push(...SHR);
   MATS.pearl.from.push('raid_asura', 'raid_amheuk');
+  // 이계의 도시: 늘 쓰는 재료(겁화·은나무 파편·조각·조화의 정수·고문서)와, 도심은 사흉의 혈정도(우주복 2088의 재료)
+  for (const id of ['kalpa', 'silver1', 'silver2', 'essence', 'scroll']) MATS[id].from.push(...CITY_GROUNDS);
+  MATS.hyeoljeong.from.push('ct_downtown');
 }
 // The 사신수 성물's own raids (above); elsewhere a taste only (SINSU_TASTE a boss). 현무's 해왕 gives
 // its full share only once 바루나 has fallen. A 사신수 recipe's gate (needs) is its 성물's raid.
@@ -257,7 +265,7 @@ export function matCount(id, kind, raid) {
   if (id === 'pearl') return kind === 'boss' && r < (raid ? 0.6 : 0.12) ? 1 : 0;
   // 회한옥'심 and 선계의 기운: two or three from their raid's boss, every clear.
   if (id === 'hoehan' || id === 'seongi' || id === 'jinju') return kind === 'boss' ? 2 + (r < 0.5 ? 1 : 0) : 0;
-  if (id === 'hyeoljeong' || id === 'amgyeol') return kind === 'boss' ? 2 + (r < 0.5 ? 1 : 0) : kind === 'mini' && r < 0.34 ? 1 : 0;
+  if (id === 'hyeoljeong' || id === 'amgyeol' || id === 'igye') return kind === 'boss' ? 2 + (r < 0.5 ? 1 : 0) : kind === 'mini' && r < 0.34 ? 1 : 0;
   // 은나무 가지: raid bosses 25%; the 끝없는 지옥's bosses (in its list) 10% — they gave none (raid only).
   if (id === 'silver3') return kind === 'boss' && r < (raid ? 0.25 : 0.1) ? 1 : 0;
   if (id === 'scroll') return kind === 'boss' ? 1 + (r < 0.3 ? 1 : 0) : 0;
@@ -540,6 +548,21 @@ for (const c of SAHYUNG) {
   for (const k of c.only || CLASSES.map(x => x.id)) specialBase(sp, k);
 }
 settleLateRaids(V5_RAIDS);
+// 이계의 도시 (2026-11-28, city.js): 현대 무기·방어구 — 모든 것 뒤. 사흉수의 총 셋은 현대 무기 줄로(수치·주된 곳: CITY_GUN_FIX).
+for (const c of SAHYUNG) if (CITY_GUN_FIX[c.id]) { const f = CITY_GUN_FIX[c.id]; c.pow = f.pow; c.home = f.home; c.city = true; c.dropFrom = [...c.dropFrom, ...f.dropFrom]; }
+for (const c of CITY) {
+  CRAFTS.push(c);
+  const sp = { id: c.id, src: 'craft', srcName: c.egg ? '이계의 도시 (사흉수의 땅에서도 드물게)' : '대장장이 조합', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
+    gyeok: null, base: c.base, worn: c.worn };
+  SPECIALS.push(sp);
+  SPECIAL[c.id] = sp;
+  for (const k of c.only || CLASSES.map(x => x.id)) specialBase(sp, k);
+}
+for (const id of Object.keys(CITY_GUN_FIX)) if (SPECIAL[id]) SPECIAL[id].srcName = '이계의 도시 (사흉수의 땅에서도 드물게)';
+/** The pictures of the 이계의 도시 pieces (tools/city_assets.py icons). */
+export function cityPictures() {
+  return cityNames();
+}
 /** The pictures of the 사흉수 pieces and the 청련지옥 낫 line (tools/sahyung_assets.py icons). */
 export function sahyungPictures() {
   return [...sahyungNames(), ...JUDGE_CRAFTS.map(c => c.picName).filter(n => typeof n === 'string')];
