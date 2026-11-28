@@ -687,14 +687,26 @@ async function boot() {
   }
   // 청련지옥 칠·팔·구겸 (심낫류, 사용자 2026-11-28): 전사에 놓은 원작 낫 레이어(tools/sahyung_worn.json sh_cr7~9)를 모든 직업이
   // 빌려 든다 (악마 심판의낫 낫이 그랬듯: 휘두르는 동작은 모두 같다).
+  // (QA 2026-11-28: 빌린 레이어는 전사 몸틀의 줄 번호 그대로 읽혀, 줄이 다른 격투가(공격·시전 줄이 뒤바뀜)·궁사(공격 넷째 칸)와
+  // 낫을 그리지 않은 시전 줄에서 낫이 사라졌다 — 이름이 같은 전사의 줄로, 시전은 서기 줄로 옮겨 읽는다: costume.js layerCell)
+  const borrowRemap = H => {
+    const WA = M.yhero2.warrior.anims, out = {};
+    for (const [n, a] of Object.entries(H.anims || {})) {
+      const src = WA[n.replace(/^cast_/, 'idle_')] || WA[n];
+      if (src) out[a.row] = [src.row, src.n];
+    }
+    return out;
+  };
+  const borrowed = (H, meta) => ({ ...meta, remap: borrowRemap(H) });
+  for (const H of Object.values(M.yhero2 || {})) if (H.layers && H.layers.weapon && H.layers.weapon.s_akma) H.layers.weapon.s_akma = borrowed(H, H.layers.weapon.s_akma);
   if (M.yhero2 && M.yhero2.warrior) for (const id of ['cr_judge_weapon', 'cr_judge_weapon2', 'cr_judge_weapon3']) {
     const sp = SPECIAL[id], ly = sp && sp.wornAll, W = M.yhero2.warrior.layers;
     if (!ly || !W.weapon || !W.weapon[ly]) continue;
     sp.worn = {};
     for (const [c, H] of Object.entries(M.yhero2)) {
       if (!H.layers || !H.layers.weapon) continue;
-      if (!H.layers.weapon[ly]) H.layers.weapon[ly] = W.weapon[ly];
-      if (W.wback && W.wback[ly] && H.layers.wback && !H.layers.wback[ly]) H.layers.wback[ly] = W.wback[ly];
+      if (!H.layers.weapon[ly] || H.layers.weapon[ly] === W.weapon[ly]) H.layers.weapon[ly] = borrowed(H, W.weapon[ly]);
+      if (W.wback && W.wback[ly] && H.layers.wback && !H.layers.wback[ly]) H.layers.wback[ly] = borrowed(H, W.wback[ly]);
       sp.worn[c] = ly;
     }
   }
@@ -6824,6 +6836,8 @@ function raidMarks() {
   const grace = heroMove().lvl >= 2 ? 0.2 : 0;
   for (const mk of G.marks) {
     if (mk.mob && !mk.done) { mobMark(mk, p); continue; } // 몬스터 역할: 돌진·자폭
+    // (QA 2026-11-28: 정예의 강타는 모으던 정예가 쓰러지면 끊긴다 — 전엔 죽은 정예의 붉은 칸이 그대로 떨어졌다)
+    if (mk.slam && mk.by && !mk.fell && !mk.done && (!(mk.by.hp > 0) || !G.enemies.includes(mk.by))) { mk.done = true; mk.by.windup = 0; G.slamCut = (G.slamCut || 0) + 1; continue; }
     if (mk.done || G.t < mk.at) continue;
     if (!mk.fell) {
       mk.fell = true;
@@ -6836,8 +6850,6 @@ function raidMarks() {
     const struck = !G.dead && mk.tiles.some(([x, y]) => x === p.tx && y === p.ty);
     if (struck) {
       p.inv = 0;
-    // (QA 2026-11-28: 정예의 강타는 모으던 정예가 쓰러지면 끊긴다 — 전엔 죽은 정예의 붉은 칸이 그대로 떨어졌다)
-    if (mk.slam && mk.by && !mk.fell && !mk.done && (!(mk.by.hp > 0) || !G.enemies.includes(mk.by))) { mk.done = true; mk.by.windup = 0; G.slamCut = (G.slamCut || 0) + 1; continue; }
       hurtPlayer(mk.dmg, null, true);
       say(mk.slam ? '강타에 맞았습니다!' : '붉은 칸에 맞았습니다!', 'warn');
       if (mk.slam) { G.shake = Math.max(G.shake, 0.3); p.flash = 0.2; }
@@ -20263,6 +20275,15 @@ function heroAura(p, x, y, now) {
   ctx.beginPath();
   ctx.ellipse(x, cy, r * 0.8, r, 0, 0, Math.PI * 2);
   ctx.fill();
+  // (QA 2026-11-28: 밝은 바닥(사막·눈·도시)에선 더하는 흰 빛이 거의 안 보였다 — 어두운 그림자를 두른 흰 테 하나를 더해 어디서나 읽히게)
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.shadowColor = 'rgba(0,0,0,0.55)';
+  ctx.shadowBlur = 4;
+  ctx.strokeStyle = `rgba(${A.color},${Math.min(0.85, a * 1.2).toFixed(3)})`;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(x, cy, r * 0.72, r * 0.9, 0, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.restore();
 }
 

@@ -541,9 +541,18 @@ export function layerOrder(a, f, kinds) {
 
 /** 'f' (in front of the body), 'b' (behind) or null: a weapon look's layer in frame f of anim a. */
 function sideOf(sh, a, f) {
-  const s = sh && sh.meta && sh.meta.side, r = s && s[a.row];
-  const c = r && r[f];
+  const [row, fr] = layerCell(sh && sh.meta, a, f);
+  const s = sh && sh.meta && sh.meta.side, r = s && s[row];
+  const c = r && r[fr];
   return c === 'f' || c === 'b' ? c : null;
+}
+
+/** The row and frame of a layer's sheet for frame f of anim a: its own, or — a layer borrowed from another class's rig
+ *  (청련지옥·악마 심판의낫: game.js boot) — the rig's anim of the same name (meta.remap: this class's row → [row, frames]).
+ *  (QA 2026-11-28: 격투가의 공격 줄(9~11)은 전사의 시전 줄, 궁사의 넷째 공격 칸은 빈 칸이라 낫이 사라졌다.) */
+function layerCell(m, a, f) {
+  const r = m && m.remap && m.remap[a.row];
+  return r ? [r[0], f % r[1]] : [a.row, f];
 }
 
 /** Draws frame f of anim a from sheets {kind: {im, meta}} onto g, the feet at box.fx, box.fy. */
@@ -554,7 +563,8 @@ export function drawLayers(g, H, sheets, a, f, box) {
     if (!sh) continue;
     const m = sh.meta, cols = m.cols || 1e9, w = m.cell ? m.cell[0] : cw, h = m.cell ? m.cell[1] : ch;
     const mx = m.foot ? m.foot[0] : fx, my = m.foot ? m.foot[1] : fy;
-    g.drawImage(sh.im, (f % cols) * w, (a.row + Math.floor(f / cols)) * h, w, h, box.fx - mx, box.fy - my, w, h);
+    const [row, fr] = layerCell(m, a, f);
+    g.drawImage(sh.im, (fr % cols) * w, (row + Math.floor(fr / cols)) * h, w, h, box.fx - mx, box.fy - my, w, h);
   }
 }
 
