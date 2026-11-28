@@ -1,0 +1,810 @@
+{
+ "sh_gwimun1_warrior": {
+  "item": "GM귀문진산검",
+  "mode": "weapon",
+  "classes": [
+   "warrior"
+  ]
+ },
+ "sh_gwimun2_warrior": {
+  "item": "GM귀문진혼검",
+  "mode": "weapon",
+  "classes": [
+   "warrior"
+  ]
+ },
+ "sh_hwan1_warrior": {
+  "item": "GM환영은성검",
+  "mode": "weapon",
+  "classes": [
+   "warrior"
+  ]
+ },
+ "sh_hwan2_warrior": {
+  "item": "GM환영금성뇌검",
+  "mode": "weapon",
+  "classes": [
+   "warrior"
+  ]
+ },
+ "sh_cheon1_warrior": {
+  "item": "GM천마천육검",
+  "mode": "weapon",
+  "classes": [
+   "warrior"
+  ]
+ },
+ "sh_cheon2_warrior": {
+  "item": "GM천마천사검",
+  "mode": "weapon",
+  "classes": [
+   "warrior"
+  ]
+ },
+ "sh_dragon_warrior": {
+  "item": "GM용마제구검'백",
+  "mode": "weapon",
+  "classes": [
+   "warrior"
+  ]
+ },
+ "sh_gun_trg_warrior": {
+  "item": "TRG-21",
+  "mode": "weapon",
+  "classes": [
+   "warrior"
+  ]
+ },
+ "sh_gun_sg_warrior": {
+  "item": "SG-870.v2",
+  "mode": "weapon",
+  "classes": [
+   "warrior"
+  ]
+ },
+ "sh_gun_m4_warrior": {
+  "item": "M4A1.Aim",
+  "mode": "weapon",
+  "classes": [
+   "warrior"
+  ]
+ },
+ "sh_gwimun1_rogue": {
+  "item": "GM귀문진산도",
+  "mode": "weapon",
+  "classes": [
+   "rogue"
+  ]
+ },
+ "sh_gwimun2_rogue": {
+  "item": "GM귀문진혼도",
+  "mode": "weapon",
+  "classes": [
+   "rogue"
+  ]
+ },
+ "sh_hwan1_rogue": {
+  "item": "GM환영은성도",
+  "mode": "weapon",
+  "classes": [
+   "rogue"
+  ]
+ },
+ "sh_hwan2_rogue": {
+  "item": "GM환영금성뇌도",
+  "mode": "weapon",
+  "classes": [
+   "rogue"
+  ]
+ },
+ "sh_cheon1_rogue": {
+  "item": "GM천마천육검",
+  "mode": "weapon",
+  "classes": [
+   "rogue"
+  ]
+ },
+ "sh_cheon2_rogue": {
+  "item": "GM천마천사검",
+  "mode": "weapon",
+  "classes": [
+   "rogue"
+  ]
+ },
+ "sh_dragon_rogue": {
+  "item": "GM용천제구검'백",
+  "mode": "weapon",
+  "classes": [
+   "rogue"
+  ]
+ },
+ "sh_gun_trg_rogue": {
+  "item": "TRG-21",
+  "mode": "weapon",
+  "classes": [
+   "rogue"
+  ]
+ },
+ "sh_gun_sg_rogue": {
+  "item": "SG-870.v2",
+  "mode": "weapon",
+  "classes": [
+   "rogue"
+  ]
+ },
+ "sh_gun_m4_rogue": {
+  "item": "M4A1.Aim",
+  "mode": "weapon",
+  "classes": [
+   "rogue"
+  ]
+ },
+ "sh_gwimun1_mage": {
+  "item": "GM귀문진산봉",
+  "mode": "weapon",
+  "classes": [
+   "mage"
+  ]
+ },
+ "sh_gwimun2_mage": {
+  "item": "GM귀문진혼봉",
+  "mode": "weapon",
+  "classes": [
+   "mage"
+  ]
+ },
+ "sh_hwan1_mage": {
+  "item": "GM환영은성봉",
+  "mode": "weapon",
+  "classes": [
+   "mage"
+  ]
+ },
+ "sh_hwan2_mage": {
+  "item": "GM환영금성뇌봉",
+  "mode": "weapon",
+  "classes": [
+   "mage"
+  ]
+ },
+ "sh_cheon1_mage": {
+  "item": "GM천마천육봉",
+  "mode": "weapon",
+  "classes": [
+   "mage"
+  ]
+ },
+ "sh_cheon2_mage": {
+  "item": "GM천마천사봉",
+  "mode": "weapon",
+  "classes": [
+   "mage"
+  ]
+ },
+ "sh_dragon_mage": {
+  "item": "GM용랑제구봉'백",
+  "mode": "weapon",
+  "classes": [
+   "mage"
+  ]
+ },
+ "sh_gun_trg_mage": {
+  "item": "TRG-21",
+  "mode": "weapon",
+  "classes": [
+   "mage"
+  ]
+ },
+ "sh_gun_sg_mage": {
+  "item": "SG-870.v2",
+  "mode": "weapon",
+  "classes": [
+   "mage"
+  ]
+ },
+ "sh_gun_m4_mage": {
+  "item": "M4A1.Aim",
+  "mode": "weapon",
+  "classes": [
+   "mage"
+  ]
+ },
+ "sh_gwimun1_poet": {
+  "item": "GM귀문진산장",
+  "mode": "weapon",
+  "classes": [
+   "poet"
+  ]
+ },
+ "sh_gwimun2_poet": {
+  "item": "GM귀문진혼장",
+  "mode": "weapon",
+  "classes": [
+   "poet"
+  ]
+ },
+ "sh_hwan1_poet": {
+  "item": "진환영은성장",
+  "mode": "weapon",
+  "classes": [
+   "poet"
+  ]
+ },
+ "sh_hwan2_poet": {
+  "item": "GM환영금성뇌장",
+  "mode": "weapon",
+  "classes": [
+   "poet"
+  ]
+ },
+ "sh_cheon1_poet": {
+  "item": "천마천육장",
+  "mode": "weapon",
+  "classes": [
+   "poet"
+  ]
+ },
+ "sh_cheon2_poet": {
+  "item": "GM천마천사장",
+  "mode": "weapon",
+  "classes": [
+   "poet"
+  ]
+ },
+ "sh_dragon_poet": {
+  "item": "GM용겸제구봉'백",
+  "mode": "weapon",
+  "classes": [
+   "poet"
+  ]
+ },
+ "sh_gun_trg_poet": {
+  "item": "TRG-21",
+  "mode": "weapon",
+  "classes": [
+   "poet"
+  ]
+ },
+ "sh_gun_sg_poet": {
+  "item": "SG-870.v2",
+  "mode": "weapon",
+  "classes": [
+   "poet"
+  ]
+ },
+ "sh_gun_m4_poet": {
+  "item": "M4A1.Aim",
+  "mode": "weapon",
+  "classes": [
+   "poet"
+  ]
+ },
+ "sh_gwimun1_archer": {
+  "item": "GM귀문진산궁",
+  "mode": "weapon",
+  "classes": [
+   "archer"
+  ]
+ },
+ "sh_gwimun2_archer": {
+  "item": "GM귀문진혼궁",
+  "mode": "weapon",
+  "classes": [
+   "archer"
+  ]
+ },
+ "sh_hwan1_archer": {
+  "item": "GM환영은성궁",
+  "mode": "weapon",
+  "classes": [
+   "archer"
+  ]
+ },
+ "sh_hwan2_archer": {
+  "item": "GM환영금성뇌궁",
+  "mode": "weapon",
+  "classes": [
+   "archer"
+  ]
+ },
+ "sh_cheon1_archer": {
+  "item": "GM천마천육궁",
+  "mode": "weapon",
+  "classes": [
+   "archer"
+  ]
+ },
+ "sh_cheon2_archer": {
+  "item": "GM천마천사궁",
+  "mode": "weapon",
+  "classes": [
+   "archer"
+  ]
+ },
+ "sh_dragon_archer": {
+  "item": "GM용섬제구궁'백",
+  "mode": "weapon",
+  "classes": [
+   "archer"
+  ]
+ },
+ "sh_gun_trg_archer": {
+  "item": "TRG-21",
+  "mode": "weapon",
+  "classes": [
+   "archer"
+  ]
+ },
+ "sh_gun_sg_archer": {
+  "item": "SG-870.v2",
+  "mode": "weapon",
+  "classes": [
+   "archer"
+  ]
+ },
+ "sh_gun_m4_archer": {
+  "item": "M4A1.Aim",
+  "mode": "weapon",
+  "classes": [
+   "archer"
+  ]
+ },
+ "sh_gwimun1_lancer": {
+  "item": "GM귀문진산월",
+  "mode": "weapon",
+  "classes": [
+   "lancer"
+  ],
+  "size": 1.15,
+  "hold": 0.7
+ },
+ "sh_gwimun2_lancer": {
+  "item": "GM귀문진혼월",
+  "mode": "weapon",
+  "classes": [
+   "lancer"
+  ],
+  "size": 1.15,
+  "hold": 0.7
+ },
+ "sh_hwan1_lancer": {
+  "item": "진환영은성장",
+  "mode": "weapon",
+  "classes": [
+   "lancer"
+  ],
+  "size": 1.15,
+  "hold": 0.7
+ },
+ "sh_hwan2_lancer": {
+  "item": "GM환영금성뇌장",
+  "mode": "weapon",
+  "classes": [
+   "lancer"
+  ],
+  "size": 1.15,
+  "hold": 0.7
+ },
+ "sh_cheon1_lancer": {
+  "item": "천마천육장",
+  "mode": "weapon",
+  "classes": [
+   "lancer"
+  ],
+  "size": 1.15,
+  "hold": 0.7
+ },
+ "sh_cheon2_lancer": {
+  "item": "GM천마천사장",
+  "mode": "weapon",
+  "classes": [
+   "lancer"
+  ],
+  "size": 1.15,
+  "hold": 0.7
+ },
+ "sh_dragon_lancer": {
+  "item": "GM용신제구장'백",
+  "mode": "weapon",
+  "classes": [
+   "lancer"
+  ],
+  "size": 1.15,
+  "hold": 0.7
+ },
+ "sh_gun_trg_lancer": {
+  "item": "TRG-21",
+  "mode": "weapon",
+  "classes": [
+   "lancer"
+  ]
+ },
+ "sh_gun_sg_lancer": {
+  "item": "SG-870.v2",
+  "mode": "weapon",
+  "classes": [
+   "lancer"
+  ]
+ },
+ "sh_gun_m4_lancer": {
+  "item": "M4A1.Aim",
+  "mode": "weapon",
+  "classes": [
+   "lancer"
+  ]
+ },
+ "sh_gwimun1_monk": {
+  "item": "GM귀문진산단봉",
+  "mode": "weapon",
+  "classes": [
+   "monk"
+  ]
+ },
+ "sh_gwimun2_monk": {
+  "item": "GM귀문진혼단봉",
+  "mode": "weapon",
+  "classes": [
+   "monk"
+  ]
+ },
+ "sh_hwan1_monk": {
+  "item": "GM환영은성선",
+  "mode": "weapon",
+  "classes": [
+   "monk"
+  ]
+ },
+ "sh_hwan2_monk": {
+  "item": "GM환영금성뇌선",
+  "mode": "weapon",
+  "classes": [
+   "monk"
+  ]
+ },
+ "sh_cheon1_monk": {
+  "item": "천마천육단봉",
+  "mode": "weapon",
+  "classes": [
+   "monk"
+  ]
+ },
+ "sh_cheon2_monk": {
+  "item": "GM천마천사단봉",
+  "mode": "weapon",
+  "classes": [
+   "monk"
+  ]
+ },
+ "sh_dragon_monk": {
+  "item": "GM용화제구단봉'백",
+  "mode": "weapon",
+  "classes": [
+   "monk"
+  ]
+ },
+ "sh_gun_trg_monk": {
+  "item": "TRG-21",
+  "mode": "weapon",
+  "classes": [
+   "monk"
+  ]
+ },
+ "sh_gun_sg_monk": {
+  "item": "SG-870.v2",
+  "mode": "weapon",
+  "classes": [
+   "monk"
+  ]
+ },
+ "sh_gun_m4_monk": {
+  "item": "M4A1.Aim",
+  "mode": "weapon",
+  "classes": [
+   "monk"
+  ]
+ },
+ "sh_gwimun1_magus": {
+  "item": "GM귀문진산단봉",
+  "mode": "weapon",
+  "classes": [
+   "magus"
+  ]
+ },
+ "sh_gwimun2_magus": {
+  "item": "GM귀문진혼단봉",
+  "mode": "weapon",
+  "classes": [
+   "magus"
+  ]
+ },
+ "sh_hwan1_magus": {
+  "item": "GM환영은성단봉",
+  "mode": "weapon",
+  "classes": [
+   "magus"
+  ]
+ },
+ "sh_hwan2_magus": {
+  "item": "GM환영금성뇌단봉",
+  "mode": "weapon",
+  "classes": [
+   "magus"
+  ]
+ },
+ "sh_cheon1_magus": {
+  "item": "천마천육단봉",
+  "mode": "weapon",
+  "classes": [
+   "magus"
+  ]
+ },
+ "sh_cheon2_magus": {
+  "item": "GM천마천사단봉",
+  "mode": "weapon",
+  "classes": [
+   "magus"
+  ]
+ },
+ "sh_dragon_magus": {
+  "item": "GM용화제구단봉'백",
+  "mode": "weapon",
+  "classes": [
+   "magus"
+  ]
+ },
+ "sh_gun_trg_magus": {
+  "item": "TRG-21",
+  "mode": "weapon",
+  "classes": [
+   "magus"
+  ]
+ },
+ "sh_gun_sg_magus": {
+  "item": "SG-870.v2",
+  "mode": "weapon",
+  "classes": [
+   "magus"
+  ]
+ },
+ "sh_gun_m4_magus": {
+  "item": "M4A1.Aim",
+  "mode": "weapon",
+  "classes": [
+   "magus"
+  ]
+ },
+ "sh_gwimun1_celestial": {
+  "item": "귀문진산구겸",
+  "mode": "weapon",
+  "classes": [
+   "celestial"
+  ]
+ },
+ "sh_gwimun2_celestial": {
+  "item": "귀문진혼구겸",
+  "mode": "weapon",
+  "classes": [
+   "celestial"
+  ]
+ },
+ "sh_hwan1_celestial": {
+  "item": "GM환영은성포",
+  "mode": "weapon",
+  "classes": [
+   "celestial"
+  ]
+ },
+ "sh_hwan2_celestial": {
+  "item": "GM환영금성뇌포",
+  "mode": "weapon",
+  "classes": [
+   "celestial"
+  ]
+ },
+ "sh_cheon1_celestial": {
+  "item": "천마천육장",
+  "mode": "weapon",
+  "classes": [
+   "celestial"
+  ]
+ },
+ "sh_cheon2_celestial": {
+  "item": "GM천마천사장",
+  "mode": "weapon",
+  "classes": [
+   "celestial"
+  ]
+ },
+ "sh_dragon_celestial": {
+  "item": "GM용주제구도'백",
+  "mode": "weapon",
+  "classes": [
+   "celestial"
+  ]
+ },
+ "sh_gun_trg_celestial": {
+  "item": "TRG-21",
+  "mode": "weapon",
+  "classes": [
+   "celestial"
+  ]
+ },
+ "sh_gun_sg_celestial": {
+  "item": "SG-870.v2",
+  "mode": "weapon",
+  "classes": [
+   "celestial"
+  ]
+ },
+ "sh_gun_m4_celestial": {
+  "item": "M4A1.Aim",
+  "mode": "weapon",
+  "classes": [
+   "celestial"
+  ]
+ },
+ "sh_gwimun1_dokkaebi": {
+  "item": "귀문진산화도",
+  "mode": "weapon",
+  "classes": [
+   "dokkaebi"
+  ]
+ },
+ "sh_gwimun2_dokkaebi": {
+  "item": "귀문진혼화도",
+  "mode": "weapon",
+  "classes": [
+   "dokkaebi"
+  ]
+ },
+ "sh_hwan1_dokkaebi": {
+  "item": "진환영은성화도",
+  "mode": "weapon",
+  "classes": [
+   "dokkaebi"
+  ]
+ },
+ "sh_hwan2_dokkaebi": {
+  "item": "진환영금성뇌화도",
+  "mode": "weapon",
+  "classes": [
+   "dokkaebi"
+  ]
+ },
+ "sh_cheon1_dokkaebi": {
+  "item": "천마천육화도",
+  "mode": "weapon",
+  "classes": [
+   "dokkaebi"
+  ]
+ },
+ "sh_cheon2_dokkaebi": {
+  "item": "천마천사화도",
+  "mode": "weapon",
+  "classes": [
+   "dokkaebi"
+  ]
+ },
+ "sh_dragon_dokkaebi": {
+  "item": "GM용겸제구봉'백",
+  "mode": "weapon",
+  "classes": [
+   "dokkaebi"
+  ]
+ },
+ "sh_gun_trg_dokkaebi": {
+  "item": "TRG-21",
+  "mode": "weapon",
+  "classes": [
+   "dokkaebi"
+  ]
+ },
+ "sh_gun_sg_dokkaebi": {
+  "item": "SG-870.v2",
+  "mode": "weapon",
+  "classes": [
+   "dokkaebi"
+  ]
+ },
+ "sh_gun_m4_dokkaebi": {
+  "item": "M4A1.Aim",
+  "mode": "weapon",
+  "classes": [
+   "dokkaebi"
+  ]
+ },
+ "sh_gwimun1_reaper": {
+  "item": "귀문진산명도",
+  "mode": "weapon",
+  "classes": [
+   "reaper"
+  ]
+ },
+ "sh_gwimun2_reaper": {
+  "item": "GM귀문진혼명도",
+  "mode": "weapon",
+  "classes": [
+   "reaper"
+  ]
+ },
+ "sh_hwan1_reaper": {
+  "item": "진환영은성명도",
+  "mode": "weapon",
+  "classes": [
+   "reaper"
+  ]
+ },
+ "sh_hwan2_reaper": {
+  "item": "GM환영금성뇌명도",
+  "mode": "weapon",
+  "classes": [
+   "reaper"
+  ]
+ },
+ "sh_cheon1_reaper": {
+  "item": "천마천육명도",
+  "mode": "weapon",
+  "classes": [
+   "reaper"
+  ]
+ },
+ "sh_cheon2_reaper": {
+  "item": "GM천마천사명도",
+  "mode": "weapon",
+  "classes": [
+   "reaper"
+  ]
+ },
+ "sh_dragon_reaper": {
+  "item": "GM용라제구명도'백",
+  "mode": "weapon",
+  "classes": [
+   "reaper"
+  ]
+ },
+ "sh_gun_trg_reaper": {
+  "item": "TRG-21",
+  "mode": "weapon",
+  "classes": [
+   "reaper"
+  ]
+ },
+ "sh_gun_sg_reaper": {
+  "item": "SG-870.v2",
+  "mode": "weapon",
+  "classes": [
+   "reaper"
+  ]
+ },
+ "sh_gun_m4_reaper": {
+  "item": "M4A1.Aim",
+  "mode": "weapon",
+  "classes": [
+   "reaper"
+  ]
+ },
+ "sh_cr7": {
+  "item": "청련지옥칠겸",
+  "mode": "weapon",
+  "classes": [
+   "warrior"
+  ],
+  "size": 0.66
+ },
+ "sh_cr8": {
+  "item": "청련지옥팔겸",
+  "mode": "weapon",
+  "classes": [
+   "warrior"
+  ],
+  "size": 0.66
+ },
+ "sh_cr9": {
+  "item": "청련지옥구겸",
+  "mode": "weapon",
+  "classes": [
+   "warrior"
+  ],
+  "size": 0.66
+ }
+}

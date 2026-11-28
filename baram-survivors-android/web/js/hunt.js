@@ -84,6 +84,8 @@ const BOSS_PATTERNS = {
   abyss: ['hunt', 'ring', 'drain'], abyss2: ['hunt', 'rain', 'maiden'], abyss3: ['pillars', 'seal', 'bonecage'], abyss4: ['quake', 'meteor', 'ruin'], cow: ['stampede', 'charge', 'herd'],
   // 2026-11-28: each its own blow (game.js raidPattern) — 은월토's 월광 반달, 모래 악어's 모래 소용돌이
   haewol: ['crescent', 'pounce'], sahwido: ['sinkhole', 'charge'],
+  // 사흉수 확장 (2026-11-28): 사흉수 넷의 고유 패턴 (game.js SAHYUNG_PATTERNS)
+  sh_rift: ['goretusk', 'stampede', 'quake'], sh_beach: ['wingstorm', 'pounce', 'rain'], sh_grave: ['gluttony', 'hunt', 'ring'], sh_afterlife: ['chaosrift', 'seal', 'meteor'],
 };
 
 // ------------------------------------------------------------------ state
@@ -1437,6 +1439,11 @@ export const GROUNDS = {
   // 하월·사휘도 (2026-11-28): 점령 and 파괴 by today's rules (one circle each step / a nest a step)
   haewol: G_('newisle', ['purify', 3, '달맞이 제단 점령', 'war_altar'], [], ['cursed', 'swift']),
   sahwido: G_('newisle', ['destroy', 3, '모래 악어 알둥지 부수기', 'war_rocks'], ['rockfall'], ['burning', 'swift']),
+  // 사흉수 확장 (2026-11-28): 사흉수의 땅 넷 — 덜 쓰인 목표(지키기·호위·잇기·연쇄)와 그 땅의 위협
+  sh_rift: G_('hell', ['defend', 70, '토우 봉인석 지키기', 'war_seal'], ['rockfall'], ['warding', 'swift']),
+  sh_beach: G_('hell', ['relay', 4, '붉은 해변 봉화 잇기', 'war_brazier'], ['eruption'], ['burning', 'swift']),
+  sh_grave: G_('hell', ['escort', 26, '혼백 상여 호위', 'war_cart3'], [], ['vampiric', 'cursed']),
+  sh_afterlife: G_('hell', ['streak', 4, '명부의 망자 연쇄 처치'], ['pillars'], ['cursed', 'shaman']),
 };
 
 const AFFIX = {
@@ -2481,6 +2488,8 @@ const AMBIENT_GROUND = {
   aram: { fx: 'dust' }, wolf: { light: 0.65, fx: null }, deepsea: { light: 0.7 }, tagye: { light: 0.65 }, yogoe: { light: 0.7 },
   musin: { light: 0.85 }, royal: { light: 0.9 }, murim: { light: 0.95 }, novice: { light: 1 }, japan: { fx: 'leaf' },
   haewol: { light: 0.7, fx: null, tint: 'rgba(60,80,200,0.10)' }, sahwido: { fx: 'dust', tint: 'rgba(255,140,50,0.08)' },
+  sh_rift: { light: 0.8, fx: 'dust', tint: 'rgba(90,70,200,0.10)' }, sh_beach: { light: 0.8, fx: 'embers', tint: 'rgba(220,40,30,0.10)' },
+  sh_grave: { light: 0.65, fx: null, tint: 'rgba(40,120,110,0.10)' }, sh_afterlife: { light: 0.6, fx: 'embers', tint: 'rgba(120,60,200,0.12)' },
 };
 const AMB_PIC = { snow: 'weather_snow', rain: 'csg04_rain', dust: 'weather_tachukbo', bubble: 'bubble_blue', leaf: 'csg04_leaf' };
 

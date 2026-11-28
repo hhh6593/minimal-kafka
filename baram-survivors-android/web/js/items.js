@@ -7,7 +7,9 @@
 // what makes a conquered ground worth hunting again; the 도감 shows where each piece drops.
 
 import { STAGES, RAIDS, CLASSES } from './data.js';
-import { GEAR, plainTiers, plainList, gearPower, lookTier, raidTier, raidOwner, settleRaidPieces, settleLateRaids, RAID_GEAR, V4_RAIDS } from './avatar.js';
+import { GEAR, plainTiers, plainList, gearPower, lookTier, raidTier, raidOwner, settleRaidPieces, settleLateRaids, RAID_GEAR, V4_RAIDS, V5_RAIDS } from './avatar.js';
+import { SAHYUNG, sahyungNames } from './sahyung.js';
+export { SAHYUNG, SAHYUNG_AURA, SAHYUNG_TIER } from './sahyung.js';
 import { SOURCE_GYEOK, CRAFT_GYEOK } from './gyeok.js';
 import { ARMORY } from './armory.js';
 export { MUSIN_SET, musinSetOf } from './armory.js';
@@ -30,6 +32,7 @@ const PREFIX = {
   hwatang: '화탕의', cheolsang: '철상의', abyss: '묘지의', abyss2: '고통의', abyss3: '혼돈의', abyss4: '세계석의', cow: '음매의',
   raid_hell: '대적의', raid_heaven: '선계의',
   haewol: '은월의', sahwido: '모래악어의', raid_yonggung: '불가살의',
+  sh_rift: '도올의', sh_beach: '궁기의', sh_grave: '도철의', sh_afterlife: '혼돈의', raid_sahyung: '사흉의', raid_asura: '아수라의', raid_amheuk: '암흑왕의',
 };
 
 // The extra options, in turn. Each special has one.
@@ -52,9 +55,9 @@ export const KIND_NAME = { weapon: '무기', armor: '갑옷', shield: '방패', 
 export const SPECIALS = [];
 // The 대격변 places (v2) come last, so the older specials keep the options they had.
 // 연's own grounds (v3) after those, for the same reason; 하월·사휘도·신 용궁 탑 (v4, 2026-11-28) after every v3 one.
-const era = s => (s.v4 ? 3 : s.v3 ? 2 : s.v2 ? 1 : 0);
-const SOURCES = [...STAGES.map((s, i) => ({ id: s.id, name: s.name, i: s.level !== undefined ? s.level : i, raid: false, v2: s.v2, v3: s.v3, v4: s.v4 })),
-  ...RAIDS.map(r => ({ id: r.id, name: r.name.replace(' 레이드', ''), i: r.level, raid: true, v2: r.v2, v3: r.v3, v4: r.v4 }))]
+const era = s => (s.v5 ? 4 : s.v4 ? 3 : s.v3 ? 2 : s.v2 ? 1 : 0); // (v5: 사흉수 확장, 모든 v4 뒤)
+const SOURCES = [...STAGES.map((s, i) => ({ id: s.id, name: s.name, i: s.level !== undefined ? s.level : i, raid: false, v2: s.v2, v3: s.v3, v4: s.v4, v5: s.v5 })),
+  ...RAIDS.map(r => ({ id: r.id, name: r.name.replace(' 레이드', ''), i: r.level, raid: true, v2: r.v2, v3: r.v3, v4: r.v4, v5: r.v5 }))]
   .sort((a, b) => era(a) - era(b));
 SOURCES.forEach((src, n) => KINDS.forEach((kind, k) => {
   // A boss's specials carry its nature (gyeok.js SOURCE_GYEOK): the weapon its 격, the armour
@@ -146,7 +149,7 @@ function raidPowAt(level) {
 /** A piece's rank worn at a star: half a rank a star; a boss's find no further than its top. */
 export function specialRank(sp, cls, star = 1) {
   // (the 사신수 지존's weapons a little a star: SINSU_STAR; a one-step piece has no stars: craft.stars)
-  const step = sp.craft && sp.craft.sinsu && sp.kind === 'weapon' ? SINSU_STAR : 0.5;
+  const step = sp.craft && sp.craft.starStep ? sp.craft.starStep : sp.craft && sp.craft.sinsu && sp.kind === 'weapon' ? SINSU_STAR : 0.5; // (starStep: 사흉수 장비)
   const r = specialPower(sp, cls) + step * (Math.min(Math.max(1, star), sp.craft && sp.craft.stars || 99) - 1);
   return sp.craft || sp.rarity ? r : Math.min(specialCaps(sp).top, r);
 }
@@ -214,7 +217,18 @@ export const MATS = {
   seongi: { name: '선계의 기운', icon: 'm_essence', yeon: 303, from: ['raid_heaven'] },
   // 신 용궁 탑 레이드's own (2026-11-28): 연's 기묘한진주 (Item_50000736, its icon), for the 해군 제독 망토 (armory.js).
   jinju: { name: '기묘한 진주', icon: 'gem4', yeon: 50000736, from: ['raid_yonggung'] },
+  // 사흉수 확장 (2026-11-28): 사흉의 혈정(사흉수의 땅 넷과 사흉수 레이드의 보스·우두머리)과 암흑의 결정(아수라·암흑왕 레이드) —
+  // 사흉수 장비(sahyung.js)의 재료. 보스 하나에 둘셋(matCount), 우두머리 셋에 하나.
+  hyeoljeong: { name: '사흉의 혈정', icon: 'm_ember', from: ['sh_rift', 'sh_beach', 'sh_grave', 'sh_afterlife', 'raid_sahyung'] },
+  amgyeol: { name: '암흑의 결정', icon: 'm_soul', from: ['raid_asura', 'raid_amheuk'] },
 };
+// 사흉수 확장: 그 땅 넷과 레이드 셋도 늘 쓰는 재료(겁화·은나무 파편·조각·조화의 정수)를, 레이드는 고문서·은나무 가지·여의주(용무기 백)를.
+{
+  const SH = ['sh_rift', 'sh_beach', 'sh_grave', 'sh_afterlife'], SHR = ['raid_sahyung', 'raid_asura', 'raid_amheuk'];
+  for (const id of ['kalpa', 'silver1', 'silver2', 'essence']) MATS[id].from.push(...SH, ...SHR);
+  for (const id of ['scroll', 'silver3']) MATS[id].from.push(...SHR);
+  MATS.pearl.from.push('raid_asura', 'raid_amheuk');
+}
 // The 사신수 성물's own raids (above); elsewhere a taste only (SINSU_TASTE a boss). 현무's 해왕 gives
 // its full share only once 바루나 has fallen. A 사신수 recipe's gate (needs) is its 성물's raid.
 // (주작혈안: 아그니만이 아니라 화령(천 년의 불)에서도 온전히 — 사용자 2026-11-24, 화령을 돌아도 안 나왔다)
@@ -243,6 +257,7 @@ export function matCount(id, kind, raid) {
   if (id === 'pearl') return kind === 'boss' && r < (raid ? 0.6 : 0.12) ? 1 : 0;
   // 회한옥'심 and 선계의 기운: two or three from their raid's boss, every clear.
   if (id === 'hoehan' || id === 'seongi' || id === 'jinju') return kind === 'boss' ? 2 + (r < 0.5 ? 1 : 0) : 0;
+  if (id === 'hyeoljeong' || id === 'amgyeol') return kind === 'boss' ? 2 + (r < 0.5 ? 1 : 0) : kind === 'mini' && r < 0.34 ? 1 : 0;
   // 은나무 가지: raid bosses 25%; the 끝없는 지옥's bosses (in its list) 10% — they gave none (raid only).
   if (id === 'silver3') return kind === 'boss' && r < (raid ? 0.25 : 0.1) ? 1 : 0;
   if (id === 'scroll') return kind === 'boss' ? 1 + (r < 0.3 ? 1 : 0) : 0;
@@ -427,15 +442,15 @@ settleRaidPieces();
 // weapons are (AKMA_DRESS: black, blood and embers, the abyss's strike effects). No stars: one step.
 export const AKMA_DRESS = { tint: 0.85, glow: 0.7, glowColor: '#b0100a', core: '#ff6a2a', flames: 5, fsc: 1 };
 export const JUDGE_CRAFTS = [
-  { id: 'cr_judge_weapon', kind: 'weapon', name: '청룡 심판의낫', look: '심판의낫', needs: 'palace',
+  { id: 'cr_judge_weapon', kind: 'weapon', name: '청련지옥칠겸', look: '심판의낫', needs: 'palace', pic: 'name', picName: '청련지옥칠겸', noCoordi: true, worn: { all: 's_sh_cr7' },
     base: { warrior: [7100334], rogue: [7100334] }, lookSteps: { 1: 7100334, 3: 7100335, 5: 7100336 },
     pow: 12, opt: 'life', mats: { scale: 12, essence: 6, scroll: 1 }, gold: 9000, legend: true, judge: true },
-  { id: 'cr_judge_weapon2', kind: 'weapon', name: '군주 청룡 심판의낫', look: '심판의낫', needs: 'aram',
+  { id: 'cr_judge_weapon2', kind: 'weapon', name: '청련지옥팔겸', look: '심판의낫', needs: 'aram', pic: 'name', picName: '청련지옥팔겸', noCoordi: true, worn: { all: 's_sh_cr8' },
     base: { warrior: [7100443], rogue: [7100443] }, pow: 12.5, opt: 'life', from: 'cr_judge_weapon',
     mats: { essence: 15, kalpa: 15, pearl: 1, scroll: 2 }, gold: 22000, legend: true, judge: true },
-  { id: 'cr_judge_weapon3', kind: 'weapon', name: '악마 심판의낫', look: '심판의낫', needs: 'raid_hell',
-    base: { warrior: [7100443], rogue: [7100443] }, dress: AKMA_DRESS, swing: true, // (사용자 2026-11-24: 군주 청룡 낫에 심연색 — AKMA_DRESS)
-    pic: 'name', picName: '악마사냥꾼의낫', noCoordi: true, stars: 1, pow: 16.3, opt: 'life', from: 'cr_judge_weapon2',
+  { id: 'cr_judge_weapon3', kind: 'weapon', name: '청련지옥구겸', look: '심판의낫', needs: 'raid_hell', worn: { all: 's_sh_cr9' },
+    base: { warrior: [7100443], rogue: [7100443] }, swing: true, // (2026-11-28 사용자: 심낫류는 청련지옥구겸 — 원작 그림 그대로, 심연색(AKMA_DRESS) 없이)
+    pic: 'name', picName: '청련지옥구겸', noCoordi: true, stars: 1, pow: 16.3, opt: 'life', from: 'cr_judge_weapon2',
     mats: { hoehan: 10, essence: 20, kalpa: 25, scroll: 3 }, gold: 40000, legend: true, judge: true },
 ];
 // 악마 심판의낫 straight from the 지하국대적 (game.js clearStage), now and then, for a class that wields it.
@@ -443,7 +458,7 @@ export const AKMA_DROP = 0.04;
 for (const c of JUDGE_CRAFTS) {
   CRAFTS.push(c);
   const sp = { id: c.id, src: 'craft', srcName: '대장장이 조합', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
-    gyeok: CRAFT_GYEOK[c.id] || null, base: c.base, dress: c.dress, worn: c.worn, lookSteps: c.lookSteps };
+    gyeok: CRAFT_GYEOK[c.id] || null, base: c.base, dress: c.dress, worn: c.worn && !c.worn.all ? c.worn : null, wornAll: c.worn && c.worn.all, lookSteps: c.lookSteps };
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
   // (공용: the 연 치장용 낫 for every class — the base look's ids are the same for all; tools/yeon_costume.py drew them on
@@ -515,6 +530,20 @@ for (const f of FINAL_SHIELDS) {
 }
 // 신 용궁 탑 레이드 (avatar.js V4_RAIDS): its set's places last of all, after the 수호신물, so no place a save holds moves.
 settleLateRaids(V4_RAIDS);
+// 사흉수 확장 (2026-11-28, sahyung.js): 사흉수 무기·방어구, 그다음 그 레이드들의 세트(V5_RAIDS) — 모든 것 뒤라 저장된 자리가 안 움직인다.
+for (const c of SAHYUNG) {
+  CRAFTS.push(c);
+  const sp = { id: c.id, src: 'craft', srcName: c.egg ? '사흉수의 땅 (아주 드물게)' : '대장장이 조합', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
+    gyeok: null, base: c.base, worn: c.worn };
+  SPECIALS.push(sp);
+  SPECIAL[c.id] = sp;
+  for (const k of c.only || CLASSES.map(x => x.id)) specialBase(sp, k);
+}
+settleLateRaids(V5_RAIDS);
+/** The pictures of the 사흉수 pieces and the 청련지옥 낫 line (tools/sahyung_assets.py icons). */
+export function sahyungPictures() {
+  return [...sahyungNames(), ...JUDGE_CRAFTS.map(c => c.picName).filter(n => typeof n === 'string')];
+}
 
 // ---------------------------------------------------------------- 장비 티어 (README "장비 티어")
 // The crafted pieces' ranks as the ladder sets them (over the recipes' own pow, kept above as they
@@ -686,7 +715,7 @@ export function craftPicture(sp, cls, star = 1) {
   // A piece with a 진' form (the 사신수 지존 장비) shows it from ★5.
   if (c.picTop && star >= 5) return c.picTop;
   // A piece with no picture of its own name (악마 심판의낫): the original piece it is made after.
-  if (c.picName) return c.picName;
+  if (c.picName) return typeof c.picName === 'string' ? c.picName : c.picName[cls]; // (사흉수 장비: 직업마다)
   return c.steps ? name + c.steps[Math.max(1, Math.min(c.steps.length, star)) - 1] + '성' : name;
 }
 
@@ -923,7 +952,7 @@ export const HIDDEN_HINTS = {
   tyrael: '"타락한 천사의 맹세는 빛이 닿지 않는 곳에 묻혔다네. 끝없는 지옥의 주인 다섯에 하나, 우두머리는 열여섯에 하나 꼴이라 하오."',
   cow: '"세계석 요새의 군주를 꺾고 나면, 네 번에 한 번쯤 어디선가 음매 소리가 들린다지. 그 들판의 소 왕은 쓰러질 때 반드시 뿔을 떨군다네."',
   taecho: '"태초의 빛은 두 곳에 잠들었느니라. 세계석 요새의 군주가 스무 번에 한 번 흘리고, 음매 우는 들판의 소 왕이 여덟 번에 한 번 뿔과 함께 내어 주리라. 서른 번을 헛되이 베게 두지는 않느니라."',
-  cr_judge_weapon3: '"지하국의 대적, 아홉 머리를 다 베어도 그 낫을 내주는 건 스물다섯 번에 한 번뿐이라네. 기다리기 싫거든 회한옥\'심을 모아 군주의 낫을 벼리게."',
+  cr_judge_weapon3: '"지하국의 대적, 아홉 머리를 다 베어도 그 청련의 낫(청련지옥구겸)을 내주는 건 스물다섯 번에 한 번뿐이라네. 기다리기 싫거든 회한옥\'심을 모아 군주의 낫을 벼리게."',
   gate: '(그 문은 철상지옥을 세 번 정복한 자의 발밑에서 열린다 하네)',
 };
 

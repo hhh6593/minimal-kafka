@@ -178,6 +178,7 @@ def main():
         print(f"replaced {len(wi)} battlefields from ywar_add")
     yzone_add(gear, assets, man)
     ysfx_add(gear, assets, man)
+    ysahyung_add(gear, assets, man)
     json.dump(man, open(mpath, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(f"replaced {len(old_o)} old 9차 sheets with {len(m['fx'])}")
     # The sheets put in here as png (today's 9차, 격 HD) shrunk as the build does (tools/webp_fx.py): the APK past the
@@ -263,6 +264,76 @@ def yzone_add(gear, assets, man):
                             "-ac", "1", "-ar", "22050", "-q:a", "1", "-c:a", "libvorbis", dst], check=True)
             if key not in keys:
                 man["audio"]["bgm"].append({"key": key, "file": "audio/bgm/" + key + ".ogg"})
+
+
+def ysahyung_add(gear, assets, man):
+    """사흉수 확장 (2026-11-28, GEAR_DIR/ysahyung_add/): tools/sahyung_assets.py units의 몬스터 13종(yunit/<id>.webp 시트,
+    mon/<id>.png 카드 그림, 매니페스트 monsters·yunit 항목: ext "webp"), tools/yeon_grounds.py build·arena의 새 땅 여섯
+    (floor_y, prop_y, yhunt: 사흉수 사냥터 넷의 지형은 webp q72), sahyung_assets.py worn의 GM 무기 레이어(worn/ → yhero2/sinsu/,
+    영웅 레이어 "s_<piece>"), icons의 원작 아이템 그림(gicon/ → 매니페스트 gicon, 이름으로)."""
+    sa = os.path.join(gear, "ysahyung_add")
+    if not os.path.isdir(sa):
+        return
+    from PIL import Image
+    ud = os.path.join(sa, "yunit")
+    if os.path.isfile(os.path.join(ud, "index.json")):
+        idx = json.load(open(os.path.join(ud, "index.json"), encoding="utf-8"))
+        man.setdefault("yunit", {})
+        have = {x["id"] for x in man["monsters"]}
+        for mid, u in idx.items():
+            shutil.copyfile(os.path.join(ud, mid + ".webp"), os.path.join(assets, "yunit", mid + ".webp"))
+            shutil.copyfile(os.path.join(sa, "mon", mid + ".png"), os.path.join(assets, "mon", mid + ".png"))
+            man["yunit"][mid] = {k: u[k] for k in ("cell", "foot", "anims", "cols", "foot_w", "ext")}
+            if mid not in have:
+                man["monsters"].append({"id": mid, "w": u["w"], "h": u["h"], "pages": [], "name": u["name"], "quick": False})
+        print(f"{len(idx)} 사흉수 units from ysahyung_add")
+    fd = os.path.join(sa, "floor_y")
+    if os.path.isdir(fd):
+        for n in sorted(x for x in os.listdir(fd) if x.endswith(".png")):
+            Image.open(os.path.join(fd, n)).convert("RGB").save(os.path.join(assets, "floor", n), optimize=True)
+            if n[:-4] not in man.setdefault("floor", []):
+                man["floor"].append(n[:-4])
+    pd = os.path.join(sa, "prop_y")
+    if os.path.isfile(os.path.join(pd, "index.json")):
+        for name, meta in json.load(open(os.path.join(pd, "index.json"), encoding="utf-8"))["props"].items():
+            src = os.path.join(pd, name + ".png")
+            if not os.path.isfile(src):
+                continue
+            im = Image.open(src).convert("RGBA")
+            if im.getchannel("A").getextrema()[0] == 255:
+                continue
+            im.save(os.path.join(assets, "prop", name + ".png"), optimize=True)
+            man.setdefault("prop", {})[name] = [im.width, im.height, meta.get("terrain"), meta.get("kind")]
+    hd = os.path.join(sa, "yhunt")
+    if os.path.isfile(os.path.join(hd, "index.json")):
+        add = json.load(open(os.path.join(hd, "index.json"), encoding="utf-8"))
+        os.makedirs(os.path.join(assets, "yhunt"), exist_ok=True)
+        for n in sorted(os.listdir(hd)):
+            if n.endswith(".png") and n.rsplit("_", 2)[0] in add:
+                Image.open(os.path.join(hd, n)).save(os.path.join(assets, "yhunt", n[:-4] + ".webp"), "WEBP", quality=72, method=6)
+        for v in add.values():
+            v["ext"] = "webp"
+        man.setdefault("yhunt", {}).update(add)
+        print(f"{len(add)} 사흉수 hunting-ground maps from ysahyung_add")
+    wd = os.path.join(sa, "worn")
+    if os.path.isfile(os.path.join(wd, "index.json")):
+        os.makedirs(os.path.join(assets, "yhero2", "sinsu"), exist_ok=True)
+        n = 0
+        for cls_id, pieces in json.load(open(os.path.join(wd, "index.json"), encoding="utf-8")).items():
+            if cls_id not in man.get("yhero2", {}):
+                continue
+            for piece, meta in pieces.items():
+                shutil.copyfile(os.path.join(wd, os.path.basename(meta["file"])), os.path.join(assets, "yhero2", meta["file"]))
+                layer = {k: meta[k] for k in ("file", "cols", "cell", "foot", "side")}
+                man["yhero2"][cls_id]["layers"].setdefault(meta["kind"], {})[meta.get("variant") or "s_" + piece] = layer
+                n += 1
+        print(f"{n} 사흉수 weapon layers from ysahyung_add")
+    gd = os.path.join(sa, "gicon")
+    if os.path.isfile(os.path.join(gd, "index.json")):
+        os.makedirs(os.path.join(assets, "gicon"), exist_ok=True)
+        for key, fn in json.load(open(os.path.join(gd, "index.json"), encoding="utf-8")).items():
+            shutil.copyfile(os.path.join(gd, fn), os.path.join(assets, "gicon", fn))
+            man.setdefault("gicon", {})[key] = fn
 
 
 def ysfx_add(gear, assets, man):

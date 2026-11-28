@@ -562,7 +562,10 @@ export const YEON_STAGE_BGM = {
 export const YEON_RAID_BGM = {
  "raid_goblin": "bgm_boss05_48",
  "raid_sea": "BGM_Raid_YongGung_1stBoss_48",
- "raid_yonggung": "BGM_YeonTower_Field"
+ "raid_yonggung": "BGM_YeonTower_Field",
+ "raid_sahyung": "nx_27_4beast_born_from_the_lava",
+ "raid_asura": "nx_31_Sealed_Hwanse",
+ "raid_amheuk": "bs_darkking"
 };
 
 // 효과음 겹침 (사용자 2026-11-28): sounds the build carries in several takes of the same thing (연's own numbered takes,

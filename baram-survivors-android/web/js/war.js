@@ -3344,7 +3344,8 @@ function spellFx(id, lv) {
 // dodge: how much better it reads a red floor; edge: its hand (how fast it acts on an order).
 // The most 전투력 a class can have (game.js __maxPower at Lv 60): a fighter is never above its class's.
 // (2026-11-28: 7.8만 with a shield, 7.22만 without, the 최종 무기 in — was 7.55만·6.88만.)
-const AI_MAX_CP = { shield: 78000, other: 72200 };
+// (사흉수 확장 2026-11-28: 8.14만·7.58만 — 용무기 백·마령흑월갑, 위 둘 다 그 전 꼭대기의 +4.4~4.9%)
+const AI_MAX_CP = { shield: 81400, other: 75800 };
 const aiMaxCp = cls => (cls && hasShield(cls.id || cls) ? AI_MAX_CP.shield : AI_MAX_CP.other) * rnd(0.97, 1);
 const AI_TIERS = {
   // 여섯 급, 무림식 이름. 상향평준화: 맨 아래(입문자)도 1만1천5백 이상, 맨 위(절정)와 4~6배.
@@ -3353,14 +3354,18 @@ const AI_TIERS = {
   // 6.88만 without (AI_MAX_CP; no fighter above its class's). Their levels likewise to the game's top,
   // Lv 60 (no cap: a whole hunt with every 승급 ends about Lv 55~58), the 절정 Lv 56~60. A hero half way through (청룡신검,
   // 4.7만) was the first of every 문파 against the old 4.2만 top.
-  server: { name: '절정고수', short: '절정', col: '#ffd040', cp: 56000, top: 78000, lv: [56, 60], promo: [8, 9], sl: [8, 8], g: [14.5, 17], gcd: 0.62, n: 6, ult: 13, heal: 2.3, dodge: 0.12, edge: 0.25, step: 3, star: 4.3 },
+  // 사흉수 확장 (2026-11-28): 사흉수 장비(귀문진혼·환영금성뇌·천마천사·용무기 백, 환웅·마령흑월)로 꼭대기가 넓어져, 절정 위에
+  // 초절정 한 급 — 7.3만부터 새 천장(AI_MAX_CP 8.14만)까지. 절정은 그 아래로 내려옴.
+  peak: { name: '초절정고수', short: '초절정', col: '#ff6ae0', cp: 73000, top: 81400, lv: [58, 60], promo: [9, 9], sl: [8, 8], g: [16.2, 18.2], gcd: 0.6, n: 6, ult: 12, heal: 2.2, dodge: 0.14, edge: 0.3, step: 3, star: 4.6 },
+  server: { name: '절정고수', short: '절정', col: '#ffd040', cp: 56000, top: 73000, lv: [56, 60], promo: [8, 9], sl: [8, 8], g: [14.5, 17], gcd: 0.62, n: 6, ult: 13, heal: 2.3, dodge: 0.12, edge: 0.25, step: 3, star: 4.3 },
   high: { name: '일류고수', short: '일류', col: '#ff9a5a', cp: 43000, top: 56000, lv: [50, 57], promo: [6, 8], sl: [7, 8], g: [11, 14], gcd: 0.7, n: 5, ult: 15, heal: 2.6, dodge: 0.08, edge: 0.16, step: 2, star: 3.8 },
   upper: { name: '이류고수', short: '이류', col: '#f0d080', cp: 34500, top: 43000, lv: [44, 51], promo: [4, 6], sl: [6, 7], g: [9, 11.5], gcd: 0.78, n: 5, ult: 17, heal: 2.85, dodge: 0.04, edge: 0.08, step: 2, star: 3.3 },
   mid: { name: '삼류무사', short: '삼류', col: '#a8d8ff', cp: 27000, top: 34500, lv: [37, 45], promo: [3, 5], sl: [5, 6], g: [6, 9], gcd: 0.86, n: 4, ult: 19, heal: 3.1, dodge: 0, edge: 0, step: 1, star: 2.8 },
   low: { name: '하수', short: '하수', col: '#c0c0c0', cp: 19500, top: 27000, lv: [30, 38], promo: [2, 3], sl: [3, 5], g: [4, 6.5], gcd: 0.96, n: 4, ult: 21, heal: 3.4, dodge: -0.03, edge: -0.06, step: 1, star: 2.3 },
   newbie: { name: '입문자', short: '입문', col: '#9fe08a', cp: 0, bot: 12500, top: 19500, lv: [22, 31], promo: [1, 2], sl: [2, 4], g: [2, 4.5], gcd: 1.08, n: 3, ult: 24, heal: 3.8, dodge: -0.06, edge: -0.12, step: 0, star: 1.8 },
 };
-const TIER_ORDER = ['server', 'high', 'upper', 'mid', 'low', 'newbie'];
+const TIER_ORDER = ['peak', 'server', 'high', 'upper', 'mid', 'low', 'newbie'];
+const topTier = t => t === 'server' || t === 'peak'; // (초절정도 절정처럼: 이름·말·꾸밈)
 // The 전투력 of the best gear and 승급 there is (about a hero's at 9차 in the 용무기 제십 and the 사신수).
 const CP_TOP = 60000;
 // Its 전투력 as the game reckons a hero's (combatPower: the gear's ranks, the 승급, the level).
@@ -3402,7 +3407,7 @@ const P_EMO = { server: 'gains', high: 'ready', newbie: 'what', chatter: 'hehe',
 /** A name in its 급's style (the server's best wear theirs as a title; a 뉴비 a number). */
 function styledName(tier, base) {
   // 절정고수: 무림의 이름 (천하·무림 앞에, 검신·대협·천존·마제 뒤에); 고수: 검객·무사·협객이 붙기도.
-  if (tier === 'server') return pick([`${base}검신`, `천하${base}`, `${base}대협`, `무림${base}`, `${base}천존`, `${base}마제`, `${base}`]);
+  if (topTier(tier)) return pick([`${base}검신`, `천하${base}`, `${base}대협`, `무림${base}`, `${base}천존`, `${base}마제`, `${base}`]);
   if (tier === 'high') return Math.random() < 0.5 ? pick([`${base}검객`, `${base}무사`, `${base}협객`, `${base}대장`]) : base;
   // 입문자: 초보·꼬마·아기, 또는 뒤에 숫자 (이름이 먼저 잡혀 있던 새내기).
   if (tier === 'newbie') return pick([`초보${base}`, `꼬마${base}`, `아기${base}`, `${base}${10 + Math.floor(Math.random() * 90)}`]);
@@ -3415,12 +3420,14 @@ function styledName(tier, base) {
 const SIDE_MAKES = [
   // w: the share of each 급 (절정, 일류, 이류, 삼류, 하수, 입문); lead: fixed heads (급 and how close).
   // top: the 절정 at the ceiling (AI_MAX_CP, 최종 무기 at full stars) — one or two of the server's very best.
-  { name: '절정 하나', w: [0, 0.16, 0.22, 0.27, 0.21, 0.14], lead: [['server', 'top']] },
-  { name: '상위권 탄탄', w: [0.2, 0.28, 0.22, 0.16, 0.09, 0.05], lead: [['server', 'top']] },
-  { name: '쌍두마차', w: [0.04, 0.14, 0.24, 0.28, 0.18, 0.12], lead: [['server', 'pair'], ['server', 'pair']] },
-  { name: '고른 문파', w: [0.1, 0.18, 0.24, 0.24, 0.14, 0.1] },
-  { name: '삼류 중심', w: [0, 0.1, 0.24, 0.38, 0.18, 0.1], lead: [['high']] },
-  { name: '절정 군단', w: [0.3, 0.26, 0.18, 0.12, 0.08, 0.06], lead: [['server', 'top'], ['server', 'top']] },
+  // (사흉수 확장: 맨 앞에 초절정의 몫 — 초절정이 머리인 문파, 초절정 둘이 이끄는 군단)
+  { name: '절정 하나', w: [0, 0, 0.16, 0.22, 0.27, 0.21, 0.14], lead: [['server', 'top']] },
+  { name: '상위권 탄탄', w: [0.03, 0.18, 0.27, 0.22, 0.16, 0.09, 0.05], lead: [['peak']] },
+  { name: '쌍두마차', w: [0, 0.04, 0.14, 0.24, 0.28, 0.18, 0.12], lead: [['server', 'pair'], ['server', 'pair']] },
+  { name: '고른 문파', w: [0.02, 0.09, 0.18, 0.24, 0.23, 0.14, 0.1] },
+  { name: '삼류 중심', w: [0, 0, 0.1, 0.24, 0.38, 0.18, 0.1], lead: [['high']] },
+  { name: '절정 군단', w: [0.06, 0.26, 0.26, 0.16, 0.12, 0.08, 0.06], lead: [['peak', 'top'], ['server', 'top']] },
+  { name: '초절정 문파', w: [0.12, 0.2, 0.22, 0.18, 0.14, 0.08, 0.06], lead: [['peak', 'top'], ['peak', 'pair']] },
 ];
 // How much a guild's make (SIDE_MAKES) shows in its strength: its mean 전투력 over the field's, to this power.
 const FLAVOUR = 0.12;
@@ -3621,7 +3628,7 @@ function aiGear(W, cls, tier, g) {
   const c = cls.id, H = A.M().yhero2 && A.M().yhero2[c];
   const pool = (W.looks = W.looks || {})[c + ':' + tier] = W.looks[c + ':' + tier] || [];
   // A look shared by a few of a 급 (their frames made once): two a class and 급, three for the best.
-  if (pool.length >= (tier === 'server' || tier === 'high' || tier === 'upper' ? 3 : 2) && Math.random() < 0.8) return pick(pool);
+  if (pool.length >= (topTier(tier) || tier === 'high' || tier === 'upper' ? 3 : 2) && Math.random() < 0.8) return pick(pool);
   const gear = { armor: 0, weapon: 0, shield: -1, helmet: -1, cape: -1 };
   const desc = [];
   const sp = (id, why) => {
@@ -3655,7 +3662,7 @@ function aiGear(W, cls, tier, g) {
     desc.push(`${(A.raidName ? A.raidName(rid) : rid)} 세트`);
     gear.helmet = GEAR_LINES[c] && GEAR_LINES[c].helmet ? GEAR_LINES[c].helmet.length - 1 : -1; // the 용 투구
     gear.cape = plain('cape', rnd(0.6, 1));
-    if (tier !== 'server') {
+    if (!topTier(tier)) {
       // 일류: half in 전설; 이류: now and then.
       const lk = tier === 'high' ? 1 : 0.4;
       if (Math.random() < 0.45 * lk) sp(pick(['cr_gold_weapon', 'cr_steel_weapon']), '전설 무기');
@@ -3677,7 +3684,7 @@ function aiGear(W, cls, tier, g) {
       else if (fam === 'abyss' && (layer('s_ab_' + c) || (ABYSS_BASE[c] && layer('c' + ABYSS_BASE[c][0])))) { gear.glow = '#ff3a1a'; desc.unshift('심연 고유 무기'); }
       else if (fam === 'cheong' && sp('cr_sinsu_cheong', null)) { gear.glow = '#3f9dff'; desc.unshift('청룡신검'); }
       else if (fam === 'jujak' && sp('cr_sinsu_jujak', null)) { gear.glow = '#ff7a2a'; desc.unshift('주작선장'); }
-      else if (fam === 'akma' && sp('cr_judge_weapon3', null)) { gear.glow = '#d0101a'; desc.unshift('악마 심판의낫'); }
+      else if (fam === 'akma' && sp('cr_judge_weapon3', null)) { gear.glow = '#3f8dff'; desc.unshift('청련지옥구겸'); }
       if (!gear.glow && layer('s_tc_' + c)) { gear.glow = '#ffd75a'; desc.unshift('태초의 무기'); }
       if (gear.glow) gear.wLabel = desc[0];
       // Its armour: 현무불괴갑 (wings), a 무신 set with its 기운, or the 용 파천갑.
@@ -3686,13 +3693,25 @@ function aiGear(W, cls, tier, g) {
       else if (r < 0.75 && sp(`cr_musin_armor_${s}`, '무신 세트')) sp(`cr_musin_cape_${s}`, '무신의 기운');
       else { sp('cr_dragon_armor', '용 파천갑'); gear.cape = plain('cape', 1); }
       if (hasShield(c)) sp(pick(['cr_shield_jibae', 'cr_shield_sura']), null);
+      // 초절정고수 (사흉수 확장): 사흉수의 무기·방어구를 입는다 (원작 GM 무기 레이어가 있는 빌드에서).
+      if (tier === 'peak') {
+        const w = pick(['cr_sh_gwimun2', 'cr_sh_hwan2', 'cr_sh_cheon2', 'cr_sh_cheon2', 'cr_sh_dragon']);
+        const lay = SPECIAL[w] && SPECIAL[w].craft.worn && SPECIAL[w].craft.worn[c];
+        if (lay && top && top[lay] && sp(w, null)) {
+          delete gear.aiLayer;
+          gear.glow = w === 'cr_sh_dragon' ? '#ffffff' : '#c08aff';
+          desc[0] = gear.wLabel = specialName(SPECIAL[w], c);
+        }
+        sp(pick(['cr_sh_armor3', 'cr_sh_armor3', 'cr_sh_armor2']), '사흉수 방어구');
+        sp(pick(['cr_sh_helm3', 'cr_sh_helm2']), null);
+      }
     }
   }
   // 연's 코디 over it: a hair and a face, finer pieces higher up (never over the top weapon or armour).
   const cos = aiCostume(c, AI_TIERS[tier].step);
   if (cos) {
-    if (tier === 'server' || tier === 'high' || tier === 'upper') delete cos.weapon;
-    if (tier === 'server') { delete cos.armor; delete cos.cape; }
+    if (topTier(tier) || tier === 'high' || tier === 'upper') delete cos.weapon;
+    if (topTier(tier)) { delete cos.armor; delete cos.cape; }
     if (Object.keys(cos).length) gear.cos = cos;
   }
   gear.desc = desc.join(' · ');
@@ -3830,7 +3849,7 @@ function castSkill(W, b, t, s) {
   if (onScreen(b) || onScreen(t)) CS.vis++;
   if (seen) { cue(b, s.kind === 'aoe' ? 1 : 0.75); CS.shown++; } else CS.nofx++;
   if (window.__aiProbe) window.__aiProbe({ id: s.id, kind: s.kind, by: b, seen }); // test
-  if (Math.random() < (b.tier === 'server' ? 0.5 : 0.3)) shout(W, b, name);
+  if (Math.random() < (topTier(b.tier) ? 0.5 : 0.3)) shout(W, b, name);
   sound(W, b, 'skill_' + s.id, 'spell');
   pose(b, blowPose(b, true));
   return true;
@@ -3908,7 +3927,7 @@ function trollThink(W, b) {
 function personaTalk(W, b, must = false) {
   if (!b.play || b.team !== 0) return;
   const P = PLAYS[b.play];
-  const pool = P.troll ? P_LINES[b.play] : (b.tier === 'server' || b.tier === 'newbie' || b.tier === 'high') && Math.random() < 0.6 ? P_LINES[b.tier] : P_LINES[b.play];
+  const pool = P.troll ? P_LINES[b.play] : (topTier(b.tier) || b.tier === 'newbie' || b.tier === 'high') && Math.random() < 0.6 ? P_LINES[b.tier === 'peak' ? 'server' : b.tier] : P_LINES[b.play];
   if (!pool) return;
   const key = P.troll ? b.play : b.tier;
   chat(W, b, 'p' + b.id, pool, { every: b.play === 'chatter' ? 7 : 26, p: must ? 1 : 0.7, must, gap: 6, emo: Math.random() < 0.45 ? P_EMO[b.play] || P_EMO[key] : null });
