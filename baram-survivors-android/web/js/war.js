@@ -3355,8 +3355,8 @@ const AI_TIERS = {
   // Lv 60 (no cap: a whole hunt with every 승급 ends about Lv 55~58), the 절정 Lv 56~60. A hero half way through (청룡신검,
   // 4.7만) was the first of every 문파 against the old 4.2만 top.
   // 사흉수 확장 (2026-11-28): 사흉수 장비(귀문진혼·환영금성뇌·천마천사·용무기 백, 환웅·마령흑월)로 꼭대기가 넓어져, 절정 위에
-  // 화경(化境) 한 급 — 절정의 위 끝(7.8만)부터 새 천장(AI_MAX_CP)까지. 절정은 그 아래로 내려옴.
-  peak: { name: '화경고수', short: '화경', col: '#ff6ae0', cp: 73000, top: 81400, lv: [58, 60], promo: [9, 9], sl: [8, 8], g: [16.2, 18.2], gcd: 0.6, n: 6, ult: 12, heal: 2.2, dodge: 0.14, edge: 0.3, step: 3, star: 4.6 },
+  // 초절정 한 급 — 7.3만부터 새 천장(AI_MAX_CP 8.14만)까지. 절정은 그 아래로 내려옴.
+  peak: { name: '초절정고수', short: '초절정', col: '#ff6ae0', cp: 73000, top: 81400, lv: [58, 60], promo: [9, 9], sl: [8, 8], g: [16.2, 18.2], gcd: 0.6, n: 6, ult: 12, heal: 2.2, dodge: 0.14, edge: 0.3, step: 3, star: 4.6 },
   server: { name: '절정고수', short: '절정', col: '#ffd040', cp: 56000, top: 73000, lv: [56, 60], promo: [8, 9], sl: [8, 8], g: [14.5, 17], gcd: 0.62, n: 6, ult: 13, heal: 2.3, dodge: 0.12, edge: 0.25, step: 3, star: 4.3 },
   high: { name: '일류고수', short: '일류', col: '#ff9a5a', cp: 43000, top: 56000, lv: [50, 57], promo: [6, 8], sl: [7, 8], g: [11, 14], gcd: 0.7, n: 5, ult: 15, heal: 2.6, dodge: 0.08, edge: 0.16, step: 2, star: 3.8 },
   upper: { name: '이류고수', short: '이류', col: '#f0d080', cp: 34500, top: 43000, lv: [44, 51], promo: [4, 6], sl: [6, 7], g: [9, 11.5], gcd: 0.78, n: 5, ult: 17, heal: 2.85, dodge: 0.04, edge: 0.08, step: 2, star: 3.3 },
@@ -3365,7 +3365,7 @@ const AI_TIERS = {
   newbie: { name: '입문자', short: '입문', col: '#9fe08a', cp: 0, bot: 12500, top: 19500, lv: [22, 31], promo: [1, 2], sl: [2, 4], g: [2, 4.5], gcd: 1.08, n: 3, ult: 24, heal: 3.8, dodge: -0.06, edge: -0.12, step: 0, star: 1.8 },
 };
 const TIER_ORDER = ['peak', 'server', 'high', 'upper', 'mid', 'low', 'newbie'];
-const topTier = t => t === 'server' || t === 'peak'; // (화경도 절정처럼: 이름·말·꾸밈)
+const topTier = t => t === 'server' || t === 'peak'; // (초절정도 절정처럼: 이름·말·꾸밈)
 // The 전투력 of the best gear and 승급 there is (about a hero's at 9차 in the 용무기 제십 and the 사신수).
 const CP_TOP = 60000;
 // Its 전투력 as the game reckons a hero's (combatPower: the gear's ranks, the 승급, the level).
@@ -3420,14 +3420,14 @@ function styledName(tier, base) {
 const SIDE_MAKES = [
   // w: the share of each 급 (절정, 일류, 이류, 삼류, 하수, 입문); lead: fixed heads (급 and how close).
   // top: the 절정 at the ceiling (AI_MAX_CP, 최종 무기 at full stars) — one or two of the server's very best.
-  // (사흉수 확장: 맨 앞에 화경의 몫 — 화경 하나가 문파의 머리인 문파, 화경 둘이 이끄는 군단)
+  // (사흉수 확장: 맨 앞에 초절정의 몫 — 초절정이 머리인 문파, 초절정 둘이 이끄는 군단)
   { name: '절정 하나', w: [0, 0, 0.16, 0.22, 0.27, 0.21, 0.14], lead: [['server', 'top']] },
   { name: '상위권 탄탄', w: [0.03, 0.18, 0.27, 0.22, 0.16, 0.09, 0.05], lead: [['peak']] },
   { name: '쌍두마차', w: [0, 0.04, 0.14, 0.24, 0.28, 0.18, 0.12], lead: [['server', 'pair'], ['server', 'pair']] },
   { name: '고른 문파', w: [0.02, 0.09, 0.18, 0.24, 0.23, 0.14, 0.1] },
   { name: '삼류 중심', w: [0, 0, 0.1, 0.24, 0.38, 0.18, 0.1], lead: [['high']] },
   { name: '절정 군단', w: [0.06, 0.26, 0.26, 0.16, 0.12, 0.08, 0.06], lead: [['peak', 'top'], ['server', 'top']] },
-  { name: '화경 문파', w: [0.12, 0.2, 0.22, 0.18, 0.14, 0.08, 0.06], lead: [['peak', 'top'], ['peak', 'pair']] },
+  { name: '초절정 문파', w: [0.12, 0.2, 0.22, 0.18, 0.14, 0.08, 0.06], lead: [['peak', 'top'], ['peak', 'pair']] },
 ];
 // How much a guild's make (SIDE_MAKES) shows in its strength: its mean 전투력 over the field's, to this power.
 const FLAVOUR = 0.12;
@@ -3684,7 +3684,7 @@ function aiGear(W, cls, tier, g) {
       else if (fam === 'abyss' && (layer('s_ab_' + c) || (ABYSS_BASE[c] && layer('c' + ABYSS_BASE[c][0])))) { gear.glow = '#ff3a1a'; desc.unshift('심연 고유 무기'); }
       else if (fam === 'cheong' && sp('cr_sinsu_cheong', null)) { gear.glow = '#3f9dff'; desc.unshift('청룡신검'); }
       else if (fam === 'jujak' && sp('cr_sinsu_jujak', null)) { gear.glow = '#ff7a2a'; desc.unshift('주작선장'); }
-      else if (fam === 'akma' && sp('cr_judge_weapon3', null)) { gear.glow = '#d0101a'; desc.unshift('악마 심판의낫'); }
+      else if (fam === 'akma' && sp('cr_judge_weapon3', null)) { gear.glow = '#3f8dff'; desc.unshift('청련지옥구겸'); }
       if (!gear.glow && layer('s_tc_' + c)) { gear.glow = '#ffd75a'; desc.unshift('태초의 무기'); }
       if (gear.glow) gear.wLabel = desc[0];
       // Its armour: 현무불괴갑 (wings), a 무신 set with its 기운, or the 용 파천갑.
@@ -3693,7 +3693,7 @@ function aiGear(W, cls, tier, g) {
       else if (r < 0.75 && sp(`cr_musin_armor_${s}`, '무신 세트')) sp(`cr_musin_cape_${s}`, '무신의 기운');
       else { sp('cr_dragon_armor', '용 파천갑'); gear.cape = plain('cape', 1); }
       if (hasShield(c)) sp(pick(['cr_shield_jibae', 'cr_shield_sura']), null);
-      // 화경고수 (사흉수 확장): 사흉수의 무기·방어구를 입는다 (원작 GM 무기 레이어가 있는 빌드에서).
+      // 초절정고수 (사흉수 확장): 사흉수의 무기·방어구를 입는다 (원작 GM 무기 레이어가 있는 빌드에서).
       if (tier === 'peak') {
         const w = pick(['cr_sh_gwimun2', 'cr_sh_hwan2', 'cr_sh_cheon2', 'cr_sh_cheon2', 'cr_sh_dragon']);
         const lay = SPECIAL[w] && SPECIAL[w].craft.worn && SPECIAL[w].craft.worn[c];

@@ -75,7 +75,7 @@ export const SAHYUNG = [
   weapon('cheon2', { pow: T.w3, opt: 'boss', from: 'cr_sh_cheon1', needs: 'raid_amheuk', dropFrom: ['raid_amheuk'],
     mats: { amgyeol: 12, hyeoljeong: 12, essence: 20, kalpa: 30, scroll: 3 }, gold: 60000 }),
   weapon('dragon', { pow: T.baek, opt: 'power', stars: 1, fromDragon: true, aura: 'white', needs: 'raid_amheuk', name: DRAGON_BAEK,
-    mats: { amgyeol: 15, silver3: 5, pearl: 5, essence: 20 }, gold: 80000 }),
+    mats: { amgyeol: 15, silver3: 3, pearl: 3, essence: 20 }, gold: 80000 }),
   // ---- 방어구: 환웅 '6성(1단 사냥터) → '9성(사흉수·아수라 레이드) → 마령흑월(암흑왕)
   armor('cr_sh_armor1', 'armor', byClass(c => `GM환웅의${HW_ARMOR[c]}'6성`), each(7100265), { pow: T.a1, opt: 'life', needs: 'sh_beach',
     dropFrom: ['sh_beach', 'sh_afterlife'], mats: { hyeoljeong: 6, essence: 10, kalpa: 15, scroll: 1 }, gold: 26000 }),

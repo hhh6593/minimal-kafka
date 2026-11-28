@@ -4443,7 +4443,7 @@ window.__forgeKeys = c => { const cls = CLASSES[c]; return ['weapon', 'armor', '
 let forgeTab = null, forgePick = null, forgeFresh = true, forgeBusy = false, forgeOut = null, forgeLast = null;
 const lbScroll = { tab: null };
 const forgeKey = e => e.name.replace(/ ★\d+$/, '').replace(/ \(.*\)$/, '');
-const FORGE_TABS = [['용무기', /용무기/], ['재료 장비', /재료 장비/], ['전설', /전설/], ['사신수', /사신수 지존/], ['심판의낫', /심판의낫/], ['무신 방어구', /사신수 무신/], ['수호신물', /수호신물/], ['투구·방패·망토', /^조합 · (투구|방패|망토)/], ['각인', /각인/],
+const FORGE_TABS = [['사흉수', /사흉수 (무기|방어구)/], ['용무기', /용무기/], ['재료 장비', /재료 장비/], ['전설', /전설/], ['사신수', /사신수 지존/], ['심낫류', /심낫류|심판의낫/], ['무신 방어구', /사신수 무신/], ['수호신물', /수호신물/], ['투구·방패·망토', /^조합 · (투구|방패|망토)/], ['각인', /각인/],
   ['강화', /강화/], ['신발', /^신발/], ['레이드 상점', /레이드 상점/]];
 function forgeTabOf(sec) {
   const t = FORGE_TABS.find(([, re]) => re.test(sec));
@@ -6614,11 +6614,11 @@ Object.assign(OWN_PATTERNS, (() => {
       waves.push(() => sq(b.tx, b.ty, 2));
       if (G.phase >= 2) waves.push(() => sq(b.tx, b.ty, 6, [], 3));
     },
-    // 혼돈: 형체 없는 불길이 아무 데나 터진다 — 표적 둘레 일곱 칸 안에 3×3 여덟 군데(하나는 표적 위), 다음 여덟 군데
+    // 혼돈: 형체 없는 불길이 아무 데나 터진다 — 표적 둘레 일곱 칸 안에 3×3 여섯 군데(하나는 표적 위), 다음 여섯 군데
     chaosrift(waves, b) {
       const burst = () => {
         const t = raidAim(), out = sq(t.tx, t.ty, 1);
-        for (let i = 0; i < 7; i++) sq(t.tx + Math.round(rand(-7, 7)), t.ty + Math.round(rand(-5, 5)), 1, out);
+        for (let i = 0; i < 5; i++) sq(t.tx + Math.round(rand(-7, 7)), t.ty + Math.round(rand(-5, 5)), 1, out); // (일곱 → 다섯: 근접 봇이 명부도 혼돈전에서 둘 쓰러짐)
         return out;
       };
       waves.push(burst);
@@ -6633,16 +6633,18 @@ Object.assign(OWN_PATTERNS, (() => {
       waves.push(() => arms(Math.PI / 6));
       if (G.phase >= 2) waves.push(() => arms(0));
     },
-    // 암흑왕: 일식 — 보스 둘레 일곱 칸이 모두 어둠에 잠기고, 표적에서 서너 칸 떨어진 3×3 한 조각만 빛으로 남는다(그 안이 안전);
+    // 암흑왕: 일식 — 보스 둘레 여섯 칸이 모두 어둠에 잠기고, 표적에서 네다섯 칸 떨어진(한두 걸음이면 드는) 7×7 한 조각만 빛으로 남는다(그 안이 안전);
     // 다음엔 빛이 다른 곳으로 옮겨 간다
     eclipse(waves, b) {
       const dark = () => {
-        const t = raidAim(), a = Math.random() * Math.PI * 2, r = 3 + Math.floor(Math.random() * 2);
+        const t = raidAim(), a = Math.random() * Math.PI * 2, r = 4 + Math.floor(Math.random() * 2);
         const cx = Math.round(t.tx + Math.cos(a) * r), cy = Math.round(t.ty + Math.sin(a) * r);
-        return sq(b.tx, b.ty, 7).filter(([x, y]) => Math.max(Math.abs(x - cx), Math.abs(y - cy)) > 1);
+        return sq(b.tx, b.ty, 6).filter(([x, y]) => Math.max(Math.abs(x - cx), Math.abs(y - cy)) > 3);
       };
+      // (공대 봇 측정: 7칸·3×3 빛 두 번은 공대원 128~155명이 쓰러졌고 6칸·5×5에도 123~173 — 6칸·7×7 빛, 두 번째는 3페이즈에만,
+      // 3페이즈 목록에서 일식을 빼 자주 오지 않게: data.js raid_amheuk)
       waves.push(dark);
-      if (G.phase >= 1) waves.push(dark);
+      if (G.phase >= 2) waves.push(dark);
     },
   };
 })());
