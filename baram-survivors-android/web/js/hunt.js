@@ -222,7 +222,11 @@ function spawn(dt) {
     : A.floorCount(ct) * (H.act === 1 ? PACE.open : 1) * (rest ? PACE.wave.restK : H.wv.state === 'warn' ? PACE.wave.warnK : 1);
   const floor = Math.round(base * (A.pactOn('horde') ? 1.35 : 1) * (G.arena ? 0.8 : 1));
   H.floor = floor;
-  for (let i = 0; i < 4 && G.enemies.length < floor; i++) {
+  // 영역형: the chasing crowd is the floor less the camps' share; the camps keep their own (campTick)
+  const tShare = terrShare(G), swarmFloor = tShare ? Math.round(floor * (1 - tShare)) : floor;
+  let swarm = tShare ? G.enemies.length - campN(G) : G.enemies.length;
+  if (tShare && !boss && t >= 2) campTick(G, floor);
+  for (let i = 0; i < 4 && swarm < swarmFloor; i++, swarm++) {
     const e = A.addEnemy(A.pickMonster());
     if (e && H.act === 1) { e.hp *= PACE.openHp; e.maxHp *= PACE.openHp; }
   }
@@ -241,7 +245,7 @@ function spawn(dt) {
         note('press' + press);
       }
       G.press = press;
-      const extra = (ct >= 180 ? 4 : ct >= 120 ? 3 : ct >= 60 ? 2 : t >= 8 ? 1 : 0) + press;
+      const extra = Math.round(((ct >= 180 ? 4 : ct >= 120 ? 3 : ct >= 60 ? 2 : t >= 8 ? 1 : 0) + press) * (1 - tShare)); // (영역형: the trickle less the camps' share)
       const cap = Math.min(420, floor + 120);
       // 대형 (몬스터 역할): a share of the trickle is kept back and comes at once, in a shape (formTick) — as many in all
       const kept = H.act >= 2 || t >= 25 ? Math.round(extra * formShare(G)) : 0;
@@ -350,6 +354,233 @@ function formation(G, kind, n) {
   }
   if (kind === 'ambush' && got) G.shake = Math.max(G.shake || 0, 0.15);
   return got;
+}
+
+// ---------------- 영역형 무리 (몬스터 역할 2단계, 2026-11-28)
+// (사용자 "몰려드는 애들도 있지만 자기 범위 내에 다가오는 적을 인식하면 공격하는 적도 있어서 캐릭터를 직접 움직이면서 적을 처치해가는 방식도
+// 좋을 거 같아 … 몬스터 양이 좀 줄테니 경험치량이 늘어야겠지. 맵의 크기 넓어야 사냥하는 느낌도 날 거고") 마당의 한 몫은 영웅을 쫓지 않고
+// 사냥터 곳곳의 제 자리(무리터)에 3~6마리씩 모여 서성인다. 영웅(또는 동료)이 TERR.sight 칸 안에 들어오거나 한 마리라도 맞으면 무리 전체가
+// 알아채고('!') 덤빈다. 영웅이 집에서 TERR.leash 칸 넘게 벗어나면 돌아가 체력을 채운다. 무리를 다 잡으면 '소탕' — 돈 몇 닢, 그리고
+// 새 무리가 다른 곳에 선다. 쫓아오는 무리(지금까지의 잡몹)는 그 몫만큼 줄어든다. 사냥터 등급에 따라 몫이 늘어난다(TERR.share: 첫 사냥터는
+// 없음, 초반 15~30%, 중반 45%, 후반 55~60%) — 초반은 몰려오는 맛을 익히는 곳, 깊은 곳일수록 찾아다니며 잡는 곳. 사냥터마다 stage.territory로
+// 바꿀 수 있다(0: 없음). 마당이 성겨지는 만큼 한 마리의 경험치·돈·회복약(TERR.reward), 연속 처치의 끊김 시간(TERR.combo)이 는다.
+export const TERR = {
+  share: [[0, 0], [2, 0.15], [5, 0.3], [10, 0.45], [16, 0.55], [22, 0.6]],
+  pack: [3, 6], sight: 4.5, leash: 14, home: 2, near: [9, 26], apart: 7, gone: 48, max: 16, idle: [1.5, 4],
+  reward: 0.95, combo: 2.5, coins: 3,
+};
+function terrShare(G = A.G()) {
+  if (!G.hunt || G.endless || G.training || G.stage.raid || G.war || A.settings().noTerritory) return 0;
+  if (G.stage.territory !== undefined) return G.stage.territory;
+  return TERR.share.reduce((v, [l, x]) => (G.level >= l ? x : v), 0);
+}
+/** Each plain kill's experience, gold and potions: more as the field thins (game.js addEnemy, killEnemy). */
+function rewardK() {
+  // (a kill a second follows the chasing crowd's density, 1 − share: each is worth as much more — measured, fun3 2026-11-28)
+  return 1 / (1 - TERR.reward * terrShare());
+}
+/** Kills this far apart still chain (연속 처치). */
+function comboGap() {
+  return 3 + TERR.combo * terrShare();
+}
+/** The share of the field's floor that is not in camps (spawn: the chasing crowd). */
+function swarmK() {
+  return 1 - terrShare();
+}
+function campN(G) {
+  let n = 0;
+  for (const e of G.enemies) if (e.camp && e.hp > 0) n++;
+  return n;
+}
+/** A camp's place: open, 9~26 tiles from the hero (off the screen), apart from the others. */
+function campSpot(G) {
+  const p = G.player, [w, h] = halfView();
+  for (let i = 0; i < 40; i++) {
+    let x, y;
+    if (G.arena) {
+      const m = G.arena.map;
+      x = Math.floor(Math.random() * m.cols); y = Math.floor(Math.random() * m.rows);
+      const d = flowAt(x, y);
+      if (d < TERR.near[0] || d > TERR.near[1] * 2) continue;
+    } else {
+      const a = Math.random() * Math.PI * 2, r = TERR.near[0] + Math.random() * (TERR.near[1] - TERR.near[0]);
+      x = p.tx + Math.round(Math.cos(a) * r); y = p.ty + Math.round(Math.sin(a) * r * 0.8);
+    }
+    if (Math.abs(x - p.tx) <= w + 1 && Math.abs(y - p.ty) <= h + 1) continue;
+    if (!A.free(x, y)) continue;
+    if ((G.hunt.camps || []).some(c => Math.max(Math.abs(c.x - x), Math.abs(c.y - y)) < TERR.apart)) continue;
+    return [x, y];
+  }
+  return null;
+}
+function campMake(G) {
+  const at = campSpot(G);
+  if (!at) return null;
+  const H = G.hunt, c = { x: at[0], y: at[1], id: (H.campId = (H.campId || 0) + 1), members: [], aggro: false, born: G.t };
+  const n = TERR.pack[0] + Math.floor(Math.random() * (TERR.pack[1] - TERR.pack[0] + 1)) + (G.level >= 16 ? 1 : 0);
+  const m = A.pickMonster();
+  for (let r = 0; r <= 2 && c.members.length < n; r++)
+    for (let dx = -r; dx <= r && c.members.length < n; dx++) for (let dy = -r; dy <= r && c.members.length < n; dy++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || Math.random() < 0.3) continue;
+      const x = at[0] + dx, y = at[1] + dy;
+      if (!A.free(x, y) || (G.arena && !open(x, y))) continue;
+      const e = A.addEnemy(Math.random() < 0.75 ? m : A.pickMonster(), null, null, 0, [x, y]);
+      if (!e) continue;
+      e.camp = c;
+      e.home = [x, y];
+      e.idleT = G.t + Math.random() * 2;
+      c.members.push(e);
+    }
+  if (!c.members.length) return null;
+  (H.camps = H.camps || []).push(c);
+  return c;
+}
+/** The camps: a full set kept (their share of the floor), the cleared ones paid and replaced, the far-behind ones let go. */
+function campTick(G, floor) {
+  const H = G.hunt, s = terrShare(G);
+  if (!s) return;
+  H.camps = H.camps || [];
+  if (G.t - (H.campT || 0) < 0.5) return;
+  H.campT = G.t;
+  const p = G.player;
+  for (const c of H.camps) {
+    c.members = c.members.filter(e => e.hp > 0 && G.enemies.includes(e));
+    if (c.members.length) {
+      // left far behind on an endless ground: gone, to stand again ahead
+      if (!G.arena && !c.aggro && Math.max(Math.abs(c.x - p.tx), Math.abs(c.y - p.ty)) > TERR.gone) {
+        for (const e of c.members) { const i = G.enemies.indexOf(e); if (i >= 0) { G.enemies.splice(i, 1); A.leave(e); } }
+        c.members = [];
+        c.gone = true;
+      }
+      continue;
+    }
+    if (c.gone || c.done) continue;
+    c.done = true;
+    if (!c.aggro) continue;
+    // 소탕: the whole pack felled
+    H.campsCleared = (H.campsCleared || 0) + 1;
+    for (let i = 0; i < TERR.coins; i++) G.drops.push({ x: c.x * A.TILE + A.TILE / 2 + (i - 1) * 18, y: c.y * A.TILE + A.TILE - 6, kind: 'coin' });
+    if (H.campsCleared === 1 || H.campsCleared % 5 === 0) A.say(`무리를 소탕했습니다! (${H.campsCleared})`);
+    note('camp');
+  }
+  H.camps = H.camps.filter(c => c.members.length);
+  const want = Math.round(floor * s);
+  let have = campN(G);
+  for (let i = 0; i < 3 && have < want && H.camps.length < TERR.max && G.enemies.length < 400; i++) {
+    const c = campMake(G);
+    if (!c) break;
+    have += c.members.length;
+  }
+}
+/** A camp's member this frame (game.js moveEnemies): true while it keeps to its place (idle), false once its pack is roused. */
+function campIdle(e) {
+  const G = A.G(), c = e.camp, p = G.player;
+  if (!c || !G.hunt) return false;
+  const hx = c.x, hy = c.y;
+  if (c.aggro) {
+    // 끈: the hero gone far from the camp — back home, healed
+    if (!G.dead && Math.max(Math.abs(p.tx - hx), Math.abs(p.ty - hy)) <= TERR.leash) return false;
+    c.aggro = false;
+    c.calmAt = G.t;
+    for (const m of c.members) { m.provoked = false; m.noticed = false; }
+  }
+  // 알아챔: the hero (or a companion) within sight of any of the pack, or one of it struck
+  const sees = b => b && Math.max(Math.abs(b.tx - e.tx), Math.abs(b.ty - e.ty)) <= TERR.sight;
+  if (!G.dead && !(G.buffs.stealth > G.t) && (sees(p) || e.provoked || G.party.some(m => !m.down && sees(m)))) {
+    c.aggro = true;
+    c.roused = (c.roused || 0) + 1;
+    G.campRoused = (G.campRoused || 0) + 1;
+    let shown = 0;
+    for (const m of c.members) { m.noticed = true; m.provoked = true; if (shown++ < 3) m.alertAt = G.t; }
+    return false;
+  }
+  // 서성임: now and then a step about its place, back toward it when it has strayed
+  if (e.moving || e.stun > 0 || G.t < (e.idleT || 0)) return true;
+  e.idleT = G.t + TERR.idle[0] + Math.random() * (TERR.idle[1] - TERR.idle[0]);
+  const [ox, oy] = e.home || [hx, hy];
+  if (Math.abs(e.tx - ox) + Math.abs(e.ty - oy) > TERR.home) {
+    for (const [dx, dy] of A.towards(e, ox, oy)) if (A.step(e, dx, dy, e.stepTime * 1.4)) break;
+    if (e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.25);
+  } else if (Math.random() < 0.5) {
+    const [dx, dy] = [[0, 1], [-1, 0], [1, 0], [0, -1]][Math.floor(Math.random() * 4)];
+    if (Math.abs(e.tx + dx - ox) + Math.abs(e.ty + dy - oy) <= TERR.home) A.step(e, dx, dy, e.stepTime * 1.4);
+  } else if (e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.25);
+  return true;
+}
+/** For the minimap and the bot: the camps standing ([x, y, members, roused]). */
+function camps() {
+  const G = A.G();
+  return G && G.hunt && G.hunt.camps ? G.hunt.camps.filter(c => c.members.length).map(c => [c.x, c.y, c.members.length, c.aggro]) : [];
+}
+/** On a minimap: each camp a ring (gold standing, red roused) with its size. */
+function drawCamps(ctx, X, Y, d) {
+  const G = A.G();
+  for (const c of (G.hunt && G.hunt.camps) || []) {
+    if (!c.members.length) continue;
+    const x = X(c.x), y = Y(c.y), r = (2.2 + Math.min(4, c.members.length) * 0.45) * d;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.beginPath(); ctx.arc(x, y, r + d, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = c.aggro ? '#ff4a3a' : '#ffb040';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+/**
+ * 끝없는 사냥터의 미니맵 (영역형): the walled grounds have their map at the top right; an open ground none. Here the land round the
+ * hero (TERR_MM.r tiles each way): the camps, the crowd, the strong, the objective and the boss, as the walled ground's.
+ */
+const TERR_MM = { r: 30 };
+function radar(ctx, cv) {
+  const G = A.G();
+  if (!G.hunt || G.arena || G.war || (window.__dbgHunt && window.__dbgHunt.nomm)) return 0;
+  const v = A.mmView('radar');
+  const d = cv.width / (A.boxOf(cv).width || cv.width), room = A.mmRoom('right');
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (v.mode === 'fold') { const b = A.mmFoldTab('radar', cv.width - 8 * d - room.pad, 4 * d, true); ctx.restore(); return b; }
+  const size = v.mode === 'big' ? Math.max(80 * d, Math.min(190 * d, room.floor - 6 * d - (A.MM_KEY_H + 10) * d)) : 92 * d;
+  const r = { x: cv.width - size - 10 * d - room.pad, y: 6 * d, w: size, h: size, d };
+  const p = G.player, R = TERR_MM.r, TL = A.TILE, W = (2 * R + 1) * TL;
+  // (the land round the hero as a map of its own, (tx - p.tx + R) tiles across: mmFrame's zoom and drag work on it)
+  const T = A.mmFrame('radar', r, W, W, W / 2, W / 2);
+  const X = tx => T.X((tx - p.tx + R + 0.5) * TL), Y = ty => T.Y((ty - p.ty + R + 0.5) * TL);
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.fillRect(r.x - 3 * d, r.y - 3 * d, r.w + 6 * d, r.h + 6 * d);
+  ctx.strokeStyle = 'rgb(201,162,74)';
+  ctx.lineWidth = d;
+  ctx.strokeRect(r.x - 2.5 * d, r.y - 2.5 * d, r.w + 5 * d, r.h + 5 * d);
+  ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+  let n = 0;
+  for (const e of G.enemies) {
+    if (e.kind || e.camp || e.ally || n++ > 160 || Math.abs(e.tx - p.tx) > R || Math.abs(e.ty - p.ty) > R) continue;
+    ctx.fillStyle = '#d83a2a';
+    ctx.fillRect(X(e.tx) - d, Y(e.ty) - d, 2 * d, 2 * d);
+  }
+  drawCamps(ctx, X, Y, d);
+  for (const e of G.enemies) if (e.kind && e.kind !== 'minion' && Math.abs(e.tx - p.tx) <= R && Math.abs(e.ty - p.ty) <= R) {
+    ctx.fillStyle = e.kind === 'boss' ? '#e060ff' : e.flee || e.kind === 'treasure' ? '#ffe070' : '#ff9a2a';
+    ctx.fillRect(X(e.tx) - 2.5 * d, Y(e.ty) - 2.5 * d, 5 * d, 5 * d);
+  }
+  const gs = goalSpot();
+  if (gs) {
+    // the objective: a gold diamond (held at the edge when it lies past the radar)
+    const gx = Math.max(p.tx - R, Math.min(p.tx + R, gs[0])), gy = Math.max(p.ty - R, Math.min(p.ty + R, gs[1])), s = 4.5 * d * (1 + 0.25 * Math.sin(G.t * 6));
+    ctx.fillStyle = '#000';
+    ctx.beginPath(); ctx.moveTo(X(gx), Y(gy) - s - d); ctx.lineTo(X(gx) + s + d, Y(gy)); ctx.lineTo(X(gx), Y(gy) + s + d); ctx.lineTo(X(gx) - s - d, Y(gy)); ctx.fill();
+    ctx.fillStyle = '#ffd84a';
+    ctx.beginPath(); ctx.moveTo(X(gx), Y(gy) - s); ctx.lineTo(X(gx) + s, Y(gy)); ctx.lineTo(X(gx), Y(gy) + s); ctx.lineTo(X(gx) - s, Y(gy)); ctx.fill();
+  }
+  const vw = A.VW() / TL, vh = A.VH() / TL;
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+  ctx.strokeRect(T.X((R + 0.5 - vw / 2) * TL), T.Y((R + 0.5 - vh / 2) * TL), vw * TL * T.k, vh * TL * T.k);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(X(p.tx) - 2 * d, Y(p.ty) - 2 * d, 4 * d, 4 * d);
+  ctx.restore();
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  A.mmChrome(T, gs ? '◆ 목표 ● 무리' : '● 무리');
+  ctx.restore();
+  return r.y + 92 * d + (A.MM_KEY_H + 7) * d;
 }
 
 // ---------------- 손맛 개편 3: 정예의 강타 (위험)
@@ -914,6 +1145,7 @@ function kill(e) {
   if (e.affix) affixDeath(e);
   if (e.wave && H.wv.id === e.wave) H.wv.killed++;
   if (e.field) fieldDeath(e);
+  if (e.camp) G.campKills = (G.campKills || 0) + 1;
   const g = H.goal;
   if (g && !g.over && g.kind === 'destroy' && e.goal === 'nest') goalStep(`${g.label.split(' ')[0]} 하나를 부쉈습니다!`);
   if (g && !g.over && g.kind === 'elite' && e.goal === 'elite') goalStep(`${e.name}을(를) 쓰러뜨렸습니다!`);
@@ -947,7 +1179,7 @@ function kill(e) {
   if (!e.kind || e.kind === 'minion') {
     const sec = Math.floor(G.t);
     if (H.killSec !== sec) { H.killSec = sec; H.killGot = 0; }
-    const k = Math.min(PACE.killK, PACE.killCap - H.killGot);
+    const k = Math.min(PACE.killK * rewardK(), PACE.killCap - H.killGot); // (영역형: fewer, each worth more)
     if (k > 0) { H.killGot += k; gain(k); }
   } else if (e.kind === 'champ') gain(PACE.champ);
   else if (e.kind === 'mini') gain(PACE.mini);
@@ -2340,9 +2572,14 @@ const arenaBms = new Map();
 function arenaStart(G) {
   const M = A.M(), map = M.yhunt && M.yhunt[G.stage.id];
   if (!map || A.settings().arena === false || (window.__dbgHunt && window.__dbgHunt.noarena)) return;
-  const walk = new Uint8Array(map.cols * map.rows);
+  let walk = new Uint8Array(map.cols * map.rows);
   map.walk.forEach((row, y) => { for (let x = 0; x < map.cols; x++) walk[y * map.cols + x] = row[x] === '.' ? 1 : 0; });
-  G.arena = { id: G.stage.id, map, walk, flow: new Int16Array(map.cols * map.rows), at: -1 };
+  // 넓은 사냥터 (영역형 2026-11-28): a small 연 map is joined to its own mirror across the edge where it opens most (the picture
+  // meets itself there without a seam — the same pixels both sides of the line), once or twice, so there is room to roam.
+  const mir = arenaMirror(map, walk);
+  if (mir.x || mir.y) walk = mir.walk;
+  const vm = mir.x || mir.y ? { ...map, cols: mir.cols, rows: mir.rows, w: mir.cols * A.TILE, h: mir.rows * A.TILE } : map;
+  G.arena = { id: G.stage.id, map: vm, src: map, mir, walk, flow: new Int16Array(vm.cols * vm.rows), at: -1 };
   // The pieces as decoded bitmaps, kept for the hunt (drawn from an <img> a piece was decoded
   // again whenever the browser had let it go: a long frame on a slow phone, as the wars found).
   // (game.js loadImage decodes each into a bitmap of its own; another ground's are let go)
@@ -2352,7 +2589,7 @@ function arenaStart(G) {
       const path = `yhunt/${G.stage.id}_${cx}_${cy}.${map.ext || 'png'}`; // (ext: webp for the grounds since, repack_from_apk.py)
       if (!A.images[path]) A.loadImage(path);
     }
-  const p = G.player, [sx, sy] = map.start;
+  const p = G.player, [sx, sy] = mir.x || mir.y ? [mir.vx(map.start[0]), mir.vy(map.start[1])] : map.start;
   p.x = sx * A.TILE + A.TILE / 2;
   p.y = sy * A.TILE + A.TILE - 6;
   A.heroTile();
@@ -2443,21 +2680,95 @@ function cam(camX, camY) {
     m.h <= VH ? Math.round((m.h - VH) / 2) : Math.max(0, Math.min(m.h - VH, camY))];
 }
 
+/** 넓은 사냥터: a small map (fewer than ARENA_GROW.open open tiles) is joined to its own mirror across the side where it opens
+ *  most — the picture meets itself on that line without a seam (the same pixels both sides). The line may stand up to
+ *  ARENA_GROW.in tiles in from the edge (a crop's border of rock left out), and needs ARENA_GROW.edge open tiles on it to be a
+ *  way through. Then the other way too while the ground is still small. Per axis: the source tiles [a, b) kept and which half
+ *  is the mirror (first: the mirror on the left / top). */
+export const ARENA_GROW = { open: 1500, edge: 3, in: 2 };
+function arenaMirror(map, walk) {
+  const C = map.cols, Rw = map.rows, none = { x: null, y: null, cols: C, rows: Rw, walk, C, R: Rw };
+  let open = 0;
+  for (let i = 0; i < walk.length; i++) open += walk[i];
+  if (open >= ARENA_GROW.open || A.settings().bigMap === false || map.grow === false) return none;
+  const at = (x, y) => walk[y * C + x];
+  // the best line on each side: [open tiles on it, tiles trimmed]
+  const side = (n, len, get) => {
+    let best = [0, 0];
+    for (let k = 0; k <= ARENA_GROW.in; k++) { let c = 0; for (let i = 0; i < len; i++) c += get(k, i); if (c > best[0]) best = [c, k]; }
+    return best;
+  };
+  const S = {
+    R: side(C, Rw, (k, i) => at(C - 1 - k, i)), L: side(C, Rw, (k, i) => at(k, i)),
+    B: side(Rw, C, (k, i) => at(i, Rw - 1 - k)), T: side(Rw, C, (k, i) => at(i, k)),
+  };
+  const pick = sides => sides.filter(s => S[s][0] >= ARENA_GROW.edge).sort((a, b) => S[b][0] - S[a][0])[0];
+  let first = pick(['R', 'L', 'B', 'T']);
+  if (!first) return none;
+  const axis = s => (s === 'R' || s === 'L' ? 'x' : 'y');
+  const span = (s, n) => (s === 'R' || s === 'B' ? { a: 0, b: n - S[s][1], mirFirst: false } : { a: S[s][1], b: n, mirFirst: true });
+  const out = { x: null, y: null, C, R: Rw };
+  out[axis(first)] = span(first, axis(first) === 'x' ? C : Rw);
+  if (open * 2 < ARENA_GROW.open) {
+    const second = pick(axis(first) === 'x' ? ['B', 'T'] : ['R', 'L']);
+    if (second) out[axis(second)] = span(second, axis(second) === 'x' ? C : Rw);
+  }
+  const ax = out.x, ay = out.y;
+  out.cols = ax ? 2 * (ax.b - ax.a) : C;
+  out.rows = ay ? 2 * (ay.b - ay.a) : Rw;
+  // a tile of the joined ground → the source tile
+  out.sx = x => { if (!ax) return x; const n = ax.b - ax.a, h = Math.floor(x / n), i = x - h * n; return (h === 0) === !ax.mirFirst ? ax.a + i : ax.b - 1 - i; };
+  out.sy = y => { if (!ay) return y; const n = ay.b - ay.a, h = Math.floor(y / n), i = y - h * n; return (h === 0) === !ay.mirFirst ? ay.a + i : ay.b - 1 - i; };
+  // the source tile → the joined ground (its unmirrored copy), for the start
+  out.vx = x => (ax ? (ax.mirFirst ? ax.b - ax.a : 0) + x - ax.a : x);
+  out.vy = y => (ay ? (ay.mirFirst ? ay.b - ay.a : 0) + y - ay.a : y);
+  const w2 = new Uint8Array(out.cols * out.rows);
+  for (let y = 0; y < out.rows; y++) for (let x = 0; x < out.cols; x++) w2[y * out.cols + x] = walk[out.sy(y) * C + out.sx(x)];
+  out.walk = w2;
+  return out;
+}
+/** The map's picture over (x0, y0, VW, VH) of the world (scale s), each half of a joined ground from the source, the mirrored
+ *  one turned over (pic: a chunk's path to its image). */
+function arenaPaint(g, R, x0, y0, VW, VH, pic, s = 1) {
+  const m = R.src, c = m.chunk, T = A.TILE, mir = R.mir;
+  // per axis: the halves [world start, source px start, source px end, mirrored]
+  const halves = (ax, full) => {
+    if (!ax) return [[0, 0, full, false]];
+    const n = (ax.b - ax.a) * T, o = [[0, ax.a * T, ax.b * T, ax.mirFirst], [n, ax.a * T, ax.b * T, !ax.mirFirst]];
+    return o;
+  };
+  const HX = halves(mir.x, m.w), HY = halves(mir.y, m.h), joined = !!(mir.x || mir.y);
+  let ok = true;
+  for (const [wy, sy0p, sy1p, fy] of HY) for (const [wx, sx0p, sx1p, fx] of HX) {
+    const W = sx1p - sx0p, Hh = sy1p - sy0p;
+    if (wx > x0 + VW || wx + W < x0 || wy > y0 + VH || wy + Hh < y0) continue;
+    // the view's part of this half, in the half's own px (0..W), then in the source
+    const u0 = Math.max(0, x0 - wx), u1 = Math.min(W, x0 + VW - wx), v0 = Math.max(0, y0 - wy), v1 = Math.min(Hh, y0 + VH - wy);
+    const sx0 = fx ? sx1p - u1 : sx0p + u0, sx1 = fx ? sx1p - u0 : sx0p + u1, sy0 = fy ? sy1p - v1 : sy0p + v0, sy1 = fy ? sy1p - v0 : sy0p + v1;
+    if (joined) {
+      g.save();
+      g.beginPath(); g.rect(wx * s, wy * s, W * s, Hh * s); g.clip();
+      // source px → world: x = wx + (sx - sx0p), or mirrored wx + (sx1p - sx)
+      g.translate((fx ? wx + sx1p : wx - sx0p) * s, (fy ? wy + sy1p : wy - sy0p) * s);
+      g.scale(fx ? -1 : 1, fy ? -1 : 1);
+    }
+    for (let cy = Math.max(0, Math.floor(sy0 / c)); cy * c < Math.min(m.h, sy1); cy++)
+      for (let cx = Math.max(0, Math.floor(sx0 / c)); cx * c < Math.min(m.w, sx1); cx++) {
+        const im = pic(`yhunt/${R.id}_${cx}_${cy}.${m.ext || 'png'}`);
+        if (!im || !im.width) { ok = false; continue; }
+        const ix = Math.max(0, Math.floor(sx0 - cx * c)), iy = Math.max(0, Math.floor(sy0 - cy * c));
+        const iw = Math.min(im.width - ix, Math.ceil(sx1 - cx * c - ix) + 1), ih = Math.min(im.height - iy, Math.ceil(sy1 - cy * c - iy) + 1);
+        if (iw > 0 && ih > 0) g.drawImage(im, ix, iy, iw, ih, (cx * c + ix) * s, (cy * c + iy) * s, iw * s, ih * s);
+      }
+    if (joined) g.restore();
+  }
+  return ok;
+}
+
 function drawMap(ctx, camX, camY) {
   const G = A.G(), R = G.arena, m = R.map, c = m.chunk;
   // Into the ground's buffer (game.js drawGroundCached): painted again only as the view leaves it.
-  A.drawGroundCached(`hunt:${R.id}`, camX, camY, (g, x0, y0, VW, VH) => {
-    let ok = true;
-    for (let cy = Math.max(0, Math.floor(y0 / c)); cy * c < Math.min(m.h, y0 + VH); cy++)
-      for (let cx = Math.max(0, Math.floor(x0 / c)); cx * c < Math.min(m.w, x0 + VW); cx++) {
-        const path = `yhunt/${R.id}_${cx}_${cy}.${m.ext || 'png'}`, im = arenaBms.get(path) || A.images[path];
-        if (!im || !im.width) { ok = false; continue; }
-        const sx = Math.max(0, Math.floor(x0 - cx * c)), sy = Math.max(0, Math.floor(y0 - cy * c));
-        const sw = Math.min(im.width - sx, Math.ceil(x0 + VW - cx * c - sx) + 1), sh = Math.min(im.height - sy, Math.ceil(y0 + VH - cy * c - sy) + 1);
-        if (sw > 0 && sh > 0) g.drawImage(im, sx, sy, sw, sh, cx * c + sx, cy * c + sy, sw, sh);
-      }
-    return ok;
-  });
+  A.drawGroundCached(`hunt:${R.id}`, camX, camY, (g, x0, y0, VW, VH) => arenaPaint(g, R, x0, y0, VW, VH, im => arenaBms.get(im) || A.images[im]));
   if (window.__dbgHunt && window.__dbgHunt.walls) {
     const VW = A.VW(), VH = A.VH();
     ctx.fillStyle = 'rgba(255,0,0,0.3)';
@@ -2486,13 +2797,7 @@ function minimap(ctx, cv) {
   const w = m.w * k, h = m.h * k, r = { x: cv.width - w - 10 * d - room.pad, y: 6 * d, w, h, d };
   const p = G.player, T = A.mmFrame('hunt', r, m.w, m.h, p.x, p.y);
   const bg = A.mmBackOf('hunt:' + R.id, m.w, m.h, (g, s) => {
-    let ok = true;
-    for (let cy = 0; cy * m.chunk < m.h; cy++)
-      for (let cx = 0; cx * m.chunk < m.w; cx++) {
-        const im = A.images[`yhunt/${R.id}_${cx}_${cy}.${m.ext || 'png'}`];
-        if (!im || !im.width) { ok = false; continue; }
-        g.drawImage(im, cx * m.chunk * s, cy * m.chunk * s, im.width * s, im.height * s);
-      }
+    const ok = arenaPaint(g, R, 0, 0, m.w, m.h, path => A.images[path], s);
     g.fillStyle = 'rgba(0,0,0,0.4)';
     const ts = A.TILE * s;
     for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) if (!R.walk[y * m.cols + x]) g.fillRect(x * ts, y * ts, ts + 0.5, ts + 0.5);
@@ -2523,6 +2828,7 @@ function minimap(ctx, cv) {
     ctx.fillStyle = '#d83a2a';
     ctx.fillRect(T.X(e.x) - d, T.Y(e.y) - d, 2 * d, 2 * d);
   }
+  drawCamps(ctx, X, Y, d); // 영역형 무리: gold rings standing, red roused
   for (const e of G.enemies) if (e.kind && e.kind !== 'boss' && e.kind !== 'minion' && !e.dying) dot(T.X(e.x), T.Y(e.y), e.flee || e.kind === 'treasure' ? '#ffe070' : '#ff9a2a', 3 * d);
   const boss = G.enemies.find(e => e.kind === 'boss');
   if (boss) dot(T.X(boss.x), T.Y(boss.y), '#e060ff', 5 * d, true);
@@ -2554,7 +2860,7 @@ function unstick() {
   R.stuckT = G.t;
   let stuck = 0;
   for (const e of G.enemies) {
-    if (e.kind === 'boss' || e.goal) continue;
+    if (e.kind === 'boss' || e.goal || (e.camp && !e.camp.aggro)) continue; // (영역형: a camp keeps its place)
     const k = e.tx * 4096 + e.ty;
     if (e.lastK !== k) { e.lastK = k; e.lastKt = G.t; continue; }
     if (G.t - e.lastKt < 5 || flowAt(e.tx, e.ty) <= 1) continue;
@@ -2776,6 +3082,7 @@ export function initHunt(api) {
     ground: drawGoal, move, hurtBy, GROUNDS, GROUPS, groundOf: ground,
     open, cam, drawMap, minimap, flowDirs, reach, spawnTile, ambient, sweep, sweepKill, MODES, starTotal,
     world, speedK, cdK, tryExecute, react, elemOf, dash, cancel, chainPower, hurtTaken, grade, trainTried, firstPicks, slamFell, SLAM, FORM,
+    TERR, terrShare, campIdle, rewardK, comboGap, radar, camps,
     tick(dt) { tick(dt); },
     PACE, PATHS,
     /** The hunt is left (game.js enterTown): its walled ground's pieces are closed. */
@@ -2786,6 +3093,7 @@ export function initHunt(api) {
   window.__dash = () => dash();
   window.__dodge = d => dash(d); // test/bot: a 질주 the given way
   window.__huntGoal = () => goalSpot();
+  window.__huntCamps = () => camps(); // (영역형: the bot roams to them)
   window.__hazard = k => hazard(k);
   window.__arena = () => { const G = A.G(); return G && G.arena && { id: G.arena.id, stuck: G.arena.stuck || 0, cols: G.arena.map.cols, rows: G.arena.map.rows }; };
   window.__momentum = () => { const G = A.G(); return G && G.momentum; };

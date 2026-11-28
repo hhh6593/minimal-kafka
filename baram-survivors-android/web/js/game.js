@@ -6867,7 +6867,7 @@ function endlessSpawn(dt) {
 // quarter second, four up at once; a shout every twelve seconds at most. Not in raids or wars.
 const SPAWN_SHOUTS = ['크르르…', '침입자다!', '어딜 감히!', '꼼짝 마라!', '가만두지 않겠다!', '여기서 끝이다!'];
 function noticeHero(e, p) {
-  if (e.noticed || e.ally || e.war || G.stage.raid || G.war || e.march || e.flee) return;
+  if (e.noticed || e.ally || e.war || G.stage.raid || G.war || e.march || e.flee || (e.camp && !e.camp.aggro)) return; // (영역형: its own sight, hunt.js campIdle)
   if (Math.abs(e.tx - p.tx) + Math.abs(e.ty - p.ty) > 7) return;
   e.noticed = true;
   if (G.t - (G.alertLast || -9) < 0.25 || G.enemies.filter(o => o.alertAt && G.t - o.alertAt < 0.9).length >= 4) return;
@@ -7128,6 +7128,7 @@ function addEnemy(m, kind = null, named = null, pack = 0, spot = null) {
   place(e, at[0], at[1]);
   G.enemies.push(e);
   if (!kind) assignRole(e); // 몬스터 역할
+  if (!kind && G.hunt) e.xp *= Hunt.rewardK(); // 영역형: a thinner field, each worth more
   return e;
 }
 
@@ -7591,6 +7592,7 @@ function moveEnemies(dt) {
     noticeHero(e, p);
     if (e.moving || e.stun > 0) continue;
     if (e.windup > G.t) continue; // (손맛 개편 3: a champion gathering its 강타 stands, neither walking nor biting)
+    if (e.camp && Hunt.campIdle(e)) continue; // 영역형 무리: at its place till it sees the hero
     if (e.march || e.flee) {
       // Event monsters: the drive walks on in its line; the treasure runs from the hero.
       const far = Math.abs(e.tx - p.tx) > v.w + 3 || Math.abs(e.ty - p.ty) > v.h + 3;
@@ -7616,7 +7618,7 @@ function moveEnemies(dt) {
       continue;
     }
     if (G.stage.jaeng) { War.mobAct(e, dt); continue; } // 「쟁」 (war.js): every guild is its prey
-    if (!(G.war && G.war.raid) && (Math.abs(e.tx - p.tx) > v.w + 4 || Math.abs(e.ty - p.ty) > v.h + 4)) {
+    if (!(G.war && G.war.raid) && !e.camp && (Math.abs(e.tx - p.tx) > v.w + 4 || Math.abs(e.ty - p.ty) > v.h + 4)) {
       // Left far behind: come back from the edge of the screen. Champions, leaders and the
       // boss too: they hunt the hero rather than wait somewhere off the map.
       const at = ringTile(e.kind === 'boss' || e.kind === 'mini');
@@ -8601,7 +8603,7 @@ function killEnemy(e) {
   if (G.dashAt !== undefined && G.t - G.dashAt < 0.6) G.dashAt -= 0.35;
   // 연속 처치: kills within three seconds of each other chain; the round numbers are called out.
   const c = G.combo;
-  c.n = G.t - c.t < 3 ? c.n + 1 : 1;
+  c.n = G.t - c.t < (G.hunt ? Hunt.comboGap() : 3) ? c.n + 1 : 1; // (영역형: walking between packs keeps the chain a little longer)
   c.t = G.t;
   c.pop = G.t;
   c.best = Math.max(c.best, c.n);
@@ -8649,6 +8651,7 @@ function killEnemy(e) {
   // Experience comes at the kill, as in the game: nothing to pick up.
   gainXp(e.xp);
   const roll = Math.random();
+  let rk = 1;
   // Gear drops as in D2 Survivors: a plain monster at most one piece every three minutes,
   // a champion one time in three, a named leader one in two, a boss two.
   if (e.kind === 'champ') {
@@ -8684,8 +8687,8 @@ function killEnemy(e) {
   } else if (G.t >= G.plainDropAt && roll < 0.02) {
     G.plainDropAt = G.t + (G.hunt ? 100 : 180); // 사냥 기믹: a shorter run, the same pieces a minute
     dropGear(e);
-  } else if (roll < 0.035) G.drops.push({ x: e.x, y: e.y, kind: 'heal' });
-  else if (roll < 0.07) G.drops.push({ x: e.x, y: e.y, kind: 'coin' });
+  } else if (roll < 0.035 * (rk = G.hunt && !e.kind ? Hunt.rewardK() : 1)) G.drops.push({ x: e.x, y: e.y, kind: 'heal' });
+  else if (roll < 0.07 * rk) G.drops.push({ x: e.x, y: e.y, kind: 'coin' }); // (영역형: rk — fewer kills, each a likelier find)
 }
 
 /** With the boss, the whole field falls (over two seconds), giving its experience. */
@@ -20046,7 +20049,7 @@ function render(now) {
   drawLootFeed();
   drawBattleInfo();
   if (G.hunt) Hunt.hud(ctx, canvas); // 사냥 기믹: 토벌도, 그로기, the boss's warning
-  G.mmBottom = G.arena && !G.war ? Hunt.minimap(ctx, canvas) : 0; // 사냥터 지형's minimap (top right): where the combo and the finds go under
+  G.mmBottom = G.arena && !G.war ? Hunt.minimap(ctx, canvas) : G.hunt && !G.war && Hunt.terrShare() ? Hunt.radar(ctx, canvas) : 0; // 사냥터 지형's minimap (top right): where the combo and the finds go under
   if (G.war) War.hud();
   drawJoystick();
 }
@@ -21663,7 +21666,7 @@ const Hunt = initHunt({
   raidPattern, raidWave, raidMarks, killEnemy, clearStage, promoOf, nextChoice, rollMats, dropGear, levelCap, MAX_PASSIVE_LEVEL,
   M: () => M, images, pic, picDrop, occ, TILE, MELEE, free, bodiesAt, heroTile, dashFrom, stats, hurtEnemy, applyStatus, around, later, addFx, fxBudget,
   walled: (tx, ty) => !!(G.arena && !Hunt.open(tx, ty)),
-  heroStatus, towards, step, relocate: (e, at) => { leave(e); place(e, at[0], at[1]); }, propsNear: () => G.seenProps || [],
+  heroStatus, towards, step, leave, relocate: (e, at) => { leave(e); place(e, at[0], at[1]); }, propsNear: () => G.seenProps || [],
   VW: () => VW, VH: () => VH, Z: () => Z, might, loadImage, drawGroundCached, mode: () => pickedMode, best: () => best, raidStart, applyBuild, xpFor, rollSpecial,
   saveProgress: () => saveJson('bs_progress', progress),
   mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, MM_KEY_H, boxOf,
