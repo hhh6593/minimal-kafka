@@ -46,6 +46,59 @@ LAYOUT_PATH = os.path.join(HERE, 'city_layout.json')
 PAL_N = 96
 _cache = {}
 
+# ---- 외부 리소스 화질 점검 (2026-11-28, docs/9cha_rules.md): 땅 그림을 '원작 픽셀 × 2 px 최근접'(원본 JPG를 키우고 96색으로 묶어 두 배로
+# 키운 덩이)이 아니라 게임 px 그대로(px 1)로. 원본을 AI 업스케일(Real-ESRGAN x4plus·general-x4v3, ONNX, 저장소 밖 SR_DIR의
+# <이름>_x4.png / _g4.png — 원본의 네 배)한 그림에서 한 번만 줄여(Lanczos) 만든다. 걷는 칸·소품 칸·빛 지도·목표 자리는 예전 그대로
+# 원작 픽셀 그림(lo)에서 — 칸과 그림의 자리는 픽셀 하나 어긋남 없이 같다(hi = lo의 정확히 HX배, 같은 자리에서 자름).
+# SR_DIR이 없으면 예전 그대로(px 2).
+HX = 2  # hi 그림 px / 원작 픽셀 (= PX: hi 그림 한 px = 게임 1 px)
+
+
+def sr_dir():
+    d = os.environ.get('SR_DIR')
+    return d if d and os.path.isdir(d) else None
+
+
+def src_img(src, name):
+    """(그림, 배율): SR_DIR의 네 배 그림(x4plus가 먼저, 없으면 general)이 있으면 그것과 4, 없으면 원본과 1."""
+    d = sr_dir()
+    stem = os.path.splitext(name)[0]
+    for suf in ('_x4', '_g4'):
+        if d and os.path.isfile(os.path.join(d, stem + suf + '.png')):
+            return Image.open(os.path.join(d, stem + suf + '.png')).convert('RGB'), 4
+    return Image.open(os.path.join(src, name)).convert('RGB'), 1
+
+
+def piece_hi(src, name, L=None):
+    """piece()와 같은 조각을 HX배(게임 px)로: SR 그림의 같은 자리를 잘라 한 번만 줄이고, lo 조각의 HX배로 자름."""
+    key = ('piece_hi', name)
+    if key in _cache:
+        return _cache[key]
+    L = L or layout()
+    lo = piece(src, name, L)
+    p = L['pieces'][name]
+    if 'parts' in p:
+        w = max(at[0] + (c[2] - c[0]) for _, c, _, at in p['parts'])
+        h = max(at[1] + (c[3] - c[1]) for _, c, _, at in p['parts'])
+        im = Image.new('RGB', (w * HX, h * HX))
+        for name_, crop, mir, at in p['parts']:
+            s, f = src_img(src, name_)
+            if mir:
+                s = s.transpose(Image.FLIP_LEFT_RIGHT)
+            part = s.crop(tuple(v * f for v in crop)).resize(((crop[2] - crop[0]) * HX, (crop[3] - crop[1]) * HX), Image.LANCZOS)
+            im.paste(part, (at[0] * HX, at[1] * HX))
+    else:
+        s, f = src_img(src, p['src'])
+        c = p.get('crop') or (0, 0, s.width // f, s.height // f)
+        s = s.crop(tuple(v * f for v in c))
+        k = p.get('scale', 1.0)
+        cw, ch = c[2] - c[0], c[3] - c[1]
+        tw, th = (round(cw * k), round(ch * k)) if k != 1.0 else (cw, ch)
+        im = s.resize((tw * HX, th * HX), Image.LANCZOS)
+    im = im.crop((0, 0, lo.width * HX, lo.height * HX))
+    _cache[key] = im
+    return im
+
 
 def layout():
     return json.load(open(LAYOUT_PATH, encoding='utf-8'))
@@ -102,10 +155,11 @@ def piece_walk(src, name, L):
     return apply_fix(w, p.get('fix', []))
 
 
-def cutout(src, name, L):
+def cutout(src, name, L, hx=1):
     """소품 하나: 원본 그림의 box(원본 px)를 오려(가장자리 색과 다른 곳 = 몸, 그 그림자 포함) 칸 tiles [w, h]에 맞게 키우고/줄여
-    알파 그림으로. 원본의 위에서 본 차·전차·짐칸·잔해만 (바깥 그림을 그대로 붙이지 않음: 오려 내 팔레트로 땅에 섞음)."""
-    key = ('prop', name)
+    알파 그림으로. 원본의 위에서 본 차·전차·짐칸·잔해만 (바깥 그림을 그대로 붙이지 않음: 오려 내 팔레트로 땅에 섞음).
+    hx > 1: 같은 테두리(원본 px에서 잡은 것)로 SR 그림의 같은 자리를 오려 칸 × hx 크기로 (hi 땅용)."""
+    key = ('prop', name, hx)
     if key in _cache:
         return _cache[key]
     from scipy import ndimage
@@ -130,12 +184,21 @@ def cutout(src, name, L):
         m = np.isin(lab, [i + 1 for i, s in enumerate(sizes) if s >= max(sizes) * p.get('keep', 0.25)])
     ys, xs = np.nonzero(m)
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-    rgba = np.dstack([np.asarray(im), (m * 255).astype(np.uint8)])[y0:y1, x0:x1]
-    out = Image.fromarray(rgba, 'RGBA')
+    if hx > 1:
+        s, f = src_img(src, p['src'])
+        bx = p['box']
+        big = s.crop(((bx[0] + x0) * f, (bx[1] + y0) * f, (bx[0] + x1) * f, (bx[1] + y1) * f))
+        mk = Image.fromarray((m[y0:y1, x0:x1] * 255).astype(np.uint8)).resize(big.size, Image.LANCZOS)
+        mk = mk.point(lambda v: 255 if v >= 128 else 0)
+        out = big.convert('RGBA')
+        out.putalpha(mk)
+    else:
+        rgba = np.dstack([np.asarray(im), (m * 255).astype(np.uint8)])[y0:y1, x0:x1]
+        out = Image.fromarray(rgba, 'RGBA')
     if p.get('rot'):
         out = out.transpose(XF[p['rot']])
-    tw, th = p['tiles'][0] * ART_T, p['tiles'][1] * ART_T
-    k = min((tw - 2) / out.width, (th - 2) / out.height) * p.get('fill', 1.0)
+    tw, th = p['tiles'][0] * ART_T * hx, p['tiles'][1] * ART_T * hx
+    k = min((tw - 2 * hx) / out.width, (th - 2 * hx) / out.height) * p.get('fill', 1.0)
     out = out.resize((max(1, round(out.width * k)), max(1, round(out.height * k))), Image.LANCZOS if k > 1 else Image.BOX)
     al = np.asarray(out)[..., 3]
     out.putalpha(Image.fromarray(np.where(al > 110, 255, 0).astype(np.uint8)))  # (가장자리 0/255: 팔레트 땅에 번짐 없이)
@@ -143,20 +206,21 @@ def cutout(src, name, L):
     return out
 
 
-def compose(src, zid, L=None):
-    """땅 하나: (그림 RGB — 소품까지, 걷는 칸 bool, 소품 칸 목록)."""
+def compose(src, zid, L=None, hx=1):
+    """땅 하나: (그림 RGB — 소품까지, 걷는 칸 bool, 소품 칸 목록). hx > 1: 그림만 hx배(SR 그림에서, piece_hi·cutout hx) — 칸은 같음."""
     L = L or layout()
     g = L['grounds'][zid]
+    T = ART_T * hx
     blocks = []
     for name, tx, ty, how in g['blocks']:
-        im = xf_img(piece(src, name, L), how)
+        im = xf_img(piece_hi(src, name, L) if hx > 1 else piece(src, name, L), how)
         blocks.append((im, xf_arr(piece_walk(src, name, L), how), tx, ty))
     W = max(tx + w.shape[1] for _, w, tx, _ in blocks)
     H = max(ty + w.shape[0] for _, w, _, ty in blocks)
-    art = Image.new('RGB', (W * ART_T, H * ART_T))
+    art = Image.new('RGB', (W * T, H * T))
     walk = np.zeros((H, W), bool)
     for im, w, tx, ty in blocks:
-        art.paste(im, (tx * ART_T, ty * ART_T))
+        art.paste(im, (tx * T, ty * T))
         walk[ty:ty + w.shape[0], tx:tx + w.shape[1]] = w
     walk = apply_fix(walk, g.get('fix', []))
     # 소품: 그림자(아래·오른쪽 2 px) 위에 몸, 그 칸은 벽
@@ -167,13 +231,13 @@ def compose(src, zid, L=None):
         name, tx, ty = pr[:3]
         how = pr[3] if len(pr) > 3 else ''
         sp = L['props'][name]
-        im = xf_img(cutout(src, name, L), how)
+        im = xf_img(cutout(src, name, L, hx), how)
         tw, th = sp['tiles'] if how not in ('r90', 'r270') else sp['tiles'][::-1]
-        ox = tx * ART_T + (tw * ART_T - im.width) // 2
-        oy = ty * ART_T + (th * ART_T - im.height) // 2
+        ox = tx * T + (tw * T - im.width) // 2
+        oy = ty * T + (th * T - im.height) // 2
         sh = Image.new('RGBA', im.size, (8, 10, 16, 0))
         sh.putalpha(im.getchannel('A').point(lambda v: 110 if v else 0))
-        shade.alpha_composite(sh, (ox + 2, oy + 2))
+        shade.alpha_composite(sh, (ox + 2 * hx, oy + 2 * hx))
         body.alpha_composite(im, (ox, oy))
         walk[ty:ty + th, tx:tx + tw] = False
         cover.append([tx, ty, tw, th, name])
@@ -369,7 +433,12 @@ def grounds(src, gear, *argv):
         for n in os.listdir(out):
             if n.startswith(zid + '_'):
                 os.remove(os.path.join(out, n))
-        art.save(os.path.join(out, f'{zid}_base.webp'), 'WEBP', quality=g.get('q', 76), method=6)
+        px, shown = PX, art
+        if sr_dir():  # (화질 점검: 게임 px 그대로의 그림 — 팔레트로 묶지 않음, SR 그림이라 JPG 잡티가 이미 없다)
+            shown = compose(src, zid, L, HX)[0]
+            shown.save(os.path.join(work, zid + '_art_hi.png'))
+            px = PX // HX
+        shown.save(os.path.join(out, f'{zid}_base.webp'), 'WEBP', quality=g.get('q_hi' if shown is not art else 'q', 76), method=6)
         meta = {}
         if lamps:
             lm = night_light(art, lamps)
@@ -381,7 +450,7 @@ def grounds(src, gear, *argv):
         if g.get('spots'):
             meta['spots'] = [p[:2] for p in g['spots']]
             meta['near'] = True  # (abyss.js goalSpots: 영웅 자리에서 가까운 차례로 — 자리가 목표 수보다 많아도 됨)
-        idx[zid] = {'w': W * TILE, 'h': H * TILE, 'chunk': CHUNK, 'cols': W, 'rows': H, 'px': PX, 'ext': 'webp', 'base': [art.width, art.height],
+        idx[zid] = {'w': W * TILE, 'h': H * TILE, 'chunk': CHUNK, 'cols': W, 'rows': H, 'px': px, 'ext': 'webp', 'base': [shown.width, shown.height],
                     'grow': False, 'camps': cp, 'walk': [''.join('.' if walk[y, x] else '#' for x in range(W)) for y in range(H)], 'start': start, **meta}
         size = sum(os.path.getsize(os.path.join(out, n)) for n in os.listdir(out) if n.startswith(zid + '_'))
         print(zid, art.size, f'{W}x{H} tiles', f'open {int(walk.sum())} ({walk.mean():.0%})', f'props {len(cover)}', f'{size / 1024:.0f} KB')
@@ -395,6 +464,9 @@ def grounds(src, gear, *argv):
 COORDI = 'https://avatar.baram.nexon.com/Coordi/RenderAvatar/M'
 CANVAS_FOOT = (167, 231)
 UNIT_K = 0.62
+# 외부 리소스 화질 점검 (2026-11-28): 시트는 게임 px의 1.5배(원작 렌더 0.93배)로 — 0.62배로 줄인 픽셀 그림을 보스 배율 1.6~1.8로
+# 최근접 키운 덩이 대신, 원작 픽셀에 가깝게. (2배면 원작보다 커져 키우는 셈이라 1.5)
+UNIT_HD = 1.5
 UNITS = {
     'ct_punk': ('사이버펑크 선동꾼', ['사이버펑크의상(남)', '사이버펑크헤어(남)', '사이버펑크헤드셋', '사이버펑크메가폰'], 'summoner'),
     'ct_dj': ('방독면 DJ 총잡이', ['사이버디제잉의상(남)', '사이버디제잉헤어(남)', '사이버디제잉방독면', 'AK-47'], 'ranged'),
@@ -471,7 +543,7 @@ def units(gear, *argv):
         os.makedirs(d, exist_ok=True)
     idx = {}
     for uid, (name, items, role) in UNITS.items():
-        rows = {}
+        rows, hi_rows = {}, {}
         for an, cd, mt in ROWS:
             fr = coordi_get(items, cd, mt, cache)
             if an.startswith('idle'):
@@ -479,6 +551,7 @@ def units(gear, *argv):
             if an == 'dead':
                 fr = fr[-1:]  # 주저앉은 마지막 프레임 하나
             rows[an] = [shrink(f, UNIT_K) for f in fr]
+            hi_rows[an] = [shrink(f, UNIT_K * UNIT_HD) for f in fr]
         body = bbox_of(rows['walk_down'] + rows['walk_side'] + rows['walk_up'])
         allb = bbox_of([f for v in rows.values() for f in v])
         bw, bh = body[2] - body[0], body[3] - body[1]
@@ -486,19 +559,24 @@ def units(gear, *argv):
         lim = (body[0] - bw // 2, body[1] - bh // 2, body[2] + bw // 2, body[3] + bh // 4)
         x0, y0 = max(allb[0], lim[0], 0), max(allb[1], lim[1], 0)
         x1, y1 = min(allb[2], lim[2]) + 1, min(allb[3], lim[3]) + 1
+        x1 += (x1 - x0) % 2  # (칸은 짝수: hd 1.5배 시트의 칸이 온 px)
+        y1 += (y1 - y0) % 2
         cw, ch = x1 - x0, y1 - y0
         fx, fy = round(CANVAS_FOOT[0] * UNIT_K) - x0, round(CANVAS_FOOT[1] * UNIT_K) - y0
         cols = max(len(v) for v in rows.values())
-        sheet = Image.new('RGBA', (cols * cw, len(rows) * ch))
+        # 시트는 원작 렌더의 0.93배(UNIT_K × UNIT_HD) — 게임 px의 1.5배(매니페스트 hd, game.js drawYunit). 칸·발은 게임 px.
+        H_ = UNIT_HD
+        sheet = Image.new('RGBA', (int(cols * cw * H_), int(len(rows) * ch * H_)))
         anims = {}
         for r, (an, fr) in enumerate(rows.items()):
-            for c, f in enumerate(fr):
-                sheet.paste(f.crop((x0, y0, x1, y1)), (c * cw, r * ch))
+            for c, f in enumerate(hi_rows[an]):
+                sheet.paste(f.crop((int(x0 * H_), int(y0 * H_), int(x0 * H_) + int(cw * H_), int(y0 * H_) + int(ch * H_))), (int(c * cw * H_), int(r * ch * H_)))
             anims[an] = {'row': r, 'n': len(fr), 'ms': MS[an.split('_')[0]]}
         sheet.save(os.path.join(out, uid + '.webp'), 'WEBP', lossless=True, method=6)
         pic = rows['idle_down'][0].crop(rows['idle_down'][0].getbbox())
-        pic.save(os.path.join(mon, uid + '.png'), optimize=True)
-        idx[uid] = {'cell': [cw, ch], 'foot': [fx, fy], 'anims': anims, 'cols': cols, 'name': name, 'ext': 'webp', 'role': role,
+        hp = hi_rows['idle_down'][0]
+        hp.crop(hp.getbbox()).save(os.path.join(mon, uid + '.png'), optimize=True)  # (카드 그림도 hd: CSS가 크기를 정함)
+        idx[uid] = {'cell': [cw, ch], 'foot': [fx, fy], 'anims': anims, 'cols': cols, 'name': name, 'ext': 'webp', 'role': role, 'hd': UNIT_HD,
                     'foot_w': max(10, (body[2] - body[0]) // 2), 'w': pic.width, 'h': pic.height, 'items': items}
         print(uid, name, 'cell', cw, ch, os.path.getsize(os.path.join(out, uid + '.webp')) // 1024, 'KB')
     json.dump(idx, open(os.path.join(out, 'index.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
@@ -601,17 +679,27 @@ def extras(src, gear):
         x0 = max(0, min(art.width - 128, sx * ART_T - 52))
         y0 = max(0, min(art.height - 128, sy * ART_T - 52))
         # (팔레트 PNG: APK 크기)
-        art.crop((x0, y0, x0 + 128, y0 + 128)).resize((256, 256), Image.NEAREST).quantize(palette=pal, dither=Image.Dither.NONE).save(os.path.join(fl, f'y_{zid}.png'), optimize=True)
+        floor_pic(root, zid, art, x0, y0, pal).save(os.path.join(fl, f'y_{zid}.png'), optimize=True)
     print('floor', len(idx))
     overview(gear, 'igye')  # (지도 탭: 땅 그림으로 짠 한눈 지도 — 바깥 그림 fantasy_citymap은 안 씀)
+
+
+def floor_pic(root, zid, art, x0, y0, pal):
+    """지형을 끈 설정의 바닥 256 px: hi 그림(work/<id>_art_hi.png, 게임 px)이 있으면 그 자리 256 px 그대로(256색 PNG),
+    없으면 예전처럼 원작 픽셀 128 px을 두 배 최근접·땅 팔레트."""
+    hi = os.path.join(root, 'work', zid + '_art_hi.png')
+    if os.path.isfile(hi):
+        h = Image.open(hi).convert('RGB')
+        return h.crop((x0 * HX, y0 * HX, x0 * HX + 256, y0 * HX + 256)).quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
+    return art.crop((x0, y0, x0 + 128, y0 + 128)).resize((256, 256), Image.NEAREST).quantize(palette=pal, dither=Image.Dither.NONE)
 
 
 # ---- 지도 탭 그림: 게임의 땅 그림으로 짠 한눈 지도 (2026-11-28 사용자 규칙 "바깥 그림을 그대로 붙이지 말 것")
 # 예전 '이계'(fantasy_citymap 64색)·'심연'(dungeon_rooms 64색) 탭 그림은 바깥 그림을 거의 그대로 줄인 것이라 버리고, 그 탭의 사냥터 땅
 # 그림(work/<id>_art.png — 게임에 깔리는 그 그림)을 작게 줄여 어두운 바탕 위의 섬으로, data.js의 핀 자리(at)에 섬의 가운데가 오게 놓는다.
 MAPIMG = {
-    'igye': {'root': 'ycity_add', 'size': (640, 640), 'k': 0.27, 'bg': (10, 14, 30), 'bg2': (24, 34, 66), 'rim': (90, 170, 255), 'n': 48},
-    'simyeon': {'root': 'yabyss_add', 'size': (720, 560), 'k': 0.40, 'bg': (14, 4, 4), 'bg2': (46, 10, 8), 'rim': (255, 70, 40), 'n': 48},
+    'igye': {'root': 'ycity_add', 'size': (640, 640), 'k': 0.27, 'bg': (10, 14, 30), 'bg2': (24, 34, 66), 'rim': (90, 170, 255), 'n': None},
+    'simyeon': {'root': 'yabyss_add', 'size': (720, 560), 'k': 0.40, 'bg': (14, 4, 4), 'bg2': (46, 10, 8), 'rim': (255, 70, 40), 'n': None},
 }
 
 
@@ -640,9 +728,10 @@ def overview(gear, tab, out_path=None):
     pins = stage_pins(tab)
     centers = []
     for gid, ax, ay in sorted(pins, key=lambda p: p[2]):
-        art = Image.open(os.path.join(gear, c['root'], 'work', gid + '_art.png')).convert('RGB')
+        hi = os.path.join(gear, c['root'], 'work', gid + '_art_hi.png')  # (화질 점검: 게임 px 그림이 있으면 그것을 줄임)
+        art = Image.open(hi if os.path.isfile(hi) else os.path.join(gear, c['root'], 'work', gid + '_art.png')).convert('RGB')
         k = c['k'] * H / max(art.size)
-        sm = art.resize((max(1, round(art.width * k)), max(1, round(art.height * k))), Image.BOX)
+        sm = art.resize((max(1, round(art.width * k)), max(1, round(art.height * k))), Image.LANCZOS if os.path.isfile(hi) else Image.BOX)
         # 섬의 가장자리: 둥근 네모를 거친 잡음으로 갉아 냄(무너진 땅 조각), 둘레에 빛 테·아래 그림자
         w, h = sm.size
         r = min(w, h) * 0.18
@@ -680,7 +769,8 @@ def overview(gear, tab, out_path=None):
             t = i / max(1, L)
             px, py = ax * W + (bx - ax) * W * t, ay * H + (by - ay) * H * t
             d.rectangle((px - 1, py - 1, px + 1, py + 1), fill=c['rim'] + (150,))
-    im = canvas.convert('RGB').quantize(c['n'], method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
+    # (화질 점검 2026-11-28: 48색으로 묶던 것을 그만둠 — 섬의 그림·빛 테가 띠로 끊겼다. WebP 손실 압축만)
+    im = canvas.convert('RGB') if c['n'] is None else canvas.convert('RGB').quantize(c['n'], method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
     out_path = out_path or os.path.join(gear, c['root'], 'ui', tab + '.webp')
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     im.save(out_path, 'WEBP', quality=82, method=6)

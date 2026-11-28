@@ -2598,3 +2598,64 @@ gyeok.js `NEW_GEAR_GYEOK`(장비 → 격), `NEW_GEAR_TIER`(격 크기 등급, ga
 1. 용무기 백은 제십의 최종 무기 성격(FINAL_ROLE.dragon, 보스 피해 +15%)을 받지 않음(game.js p.role은 용무기 자체 dstep ≥ 9만) — 보스 상대로는 제십 17.2 × 1.15 = ×3.52가 백 18.2 = ×3.18보다 셈.
    격 일이 아니라 손대지 않음(바꾸면 보스 딜 +15%: 사용자 판단).
 2. 투구 격은 이번이 처음 — 손으로 해 보고 시끄러우면 투구 격을 빼고 갑옷만 둘 것.
+## 외부 리소스 화질 점검 (2026-11-28, 사용자 "픽셀 깨져서 짜쳐 보이는 애들")
+바깥에서 온 그림(이계의 도시 `city_src`, 심연 `abyss_src`, 사흉수 `nx1219` GIF, 넥슨 아바타 서버 렌더)과 그것으로 만든 것(`GEAR_DIR/ycity_add`·`yabyss_add`·`ysahyung_add`)을
+폰 화면(915×412 가로, deviceScaleFactor 2.6과 1)에서 재고 고쳤다. 연의 픽셀 아트(영웅·연 몬스터)는 일부러 최근접이라 건드리지 않음.
+도구·측정: `$S/qup/`(tools/probe.js 화면 배율·스크린숏, cmp.py 같은 자리 전/후, bossshot.js), 전 www `$S/qup/www_before`(8941), 후 `$S/qup/www_up`(8942).
+
+### 1. 화면 배율 (잰 값)
+- 사냥 화면의 캔버스는 **게임 px 하나 = 캔버스 px 하나**(game.js resize: Z = 1)이고 CSS가 키운다(pixelated): DPR 2.6에서 게임 px 하나 = 기기 2 px, DPR 1에서 1 px.
+  그래서 게임 px보다 고운 그림은 보일 수 없고, 게임 px보다 거친 그림은 덩이로 보인다.
+- 땅(예전): 원본 JPG를 배율 k로 키우고(Lanczos) 96·112색으로 묶어 **원작 픽셀 하나 = 게임 2 px**(yhunt px 2, 최근접). 원본 px 하나가 화면에서
+  DPR 2.6 기준 기기 4k px — 지하 감옥 8.8, 대성당 8.0, 제단 6.4, 예배당 3.0, 외곽·전장·도심 4.0, 폐허 3.5 (DPR 1에서는 그 반). 그림 px 덩이 = 기기 4×4 px
+  (영웅 픽셀은 2×2) — JPG 덩이·흐림·색 띠가 영웅 옆에서 뭉개져 보임.
+- 사흉수 유닛: GIF는 "원작 픽셀 두 배"가 아니라 300 px 캔버스에 그린 제 픽셀이었다(2×2 블록이 고른 곳 13~40%). ×0.5 박스 축소로 선이 뭉개졌고,
+  보스는 그 반쪽 그림을 배율 1.5~1.9로 최근접 확대(반쪽 px 하나 = 기기 3.0~3.8 px 덩이).
+- 이계 유닛(아바타 서버 렌더): 0.62배 박스 축소, 보스 1.6~1.8배 → 줄인 px 하나가 기기 3.2~3.6 px 덩이.
+- 지도 탭 igye·simyeon: 640·720 px를 약 1.2배(DPR 2.6)로 — 배율은 괜찮으나 48색으로 묶어 섬 그림·빛 테가 띠로 끊김.
+- 빛 지도(칸 하나 = 4 px, 흐리게 편 회색)는 abyss.js가 부드럽게(smoothing) 그리는 것이라 그대로가 맞음. 문제 없음.
+- 장비 아이콘(넥슨 렌더 → fetch_icons.normalise, 64 px 틀): 119개 중 60개가 1.05~2.0배 줄어 듦(가장 큰 'GM용라제구명도'백' 102×129 → 51×64).
+  연 아이콘 틀(64)과 DOM 크기(32·44·64 CSS px)에 맞춘 것이라 이번엔 그대로(아래 남은 것).
+- 사용자 규칙 "바깥 그림·사진·렌더를 카드·창에 그대로 붙이지 말 것": 위반 없음 — 카드·레이드 카드는 게임 몬스터 그림(monFace), 지도 탭은 게임 땅 그림으로 짠 섬 지도,
+  옛 fantasy_citymap 탭 그림은 `ycity_add.bak_layout`(백업)에만 남아 빌드에 안 들어감.
+
+### 2. 고친 것
+AI 업스케일: Real-ESRGAN(ONNX, onnxruntime CPU — pip의 realesrgan-ncnn-py는 이 파이썬(3.13)용이 없어 못 씀, 모델은 huggingface에서) `tools/sr_upscale.py`.
+x4plus(사진·그린 지도: 질감이 남음) 7장, general-x4v3(픽셀 아트 도심 city_a·b: 빠르고 매끈) 2장 → `GEAR_DIR/../sr4/<이름>_x4.png|_g4.png`(원본의 네 배, 저장소 밖).
+`SR_DIR=…/sr4`로 `city_assets.py grounds·extras`·`abyss_assets.py grounds·extras`를 돌리면 땅을 **게임 px 그대로**(px 1, 그림 두 배)로 만든다:
+SR 그림의 같은 자리를 **한 번만** 줄여(Lanczos — 지하 감옥만 ×1.1 키움) 예전 원작 픽셀 그림의 정확히 2배로 자르고, 팔레트로 묶지 않는다.
+걷는 칸·소품 칸·빛 지도·무리터·목표 자리는 예전 원작 픽셀 그림에서 그대로 → index.json의 walk·camps·light·pools 등은 **같고 px·base만 바뀜**
+(w = base × px 그대로: 보이는 것 = 맞는 것). 소품(차·전차·잔해)도 같은 테두리로 SR 그림에서 오려 칸 × 2로.
+
+| 그림 | 화면 배율 전 → 후 (DPR 2.6, 기기 px) | 방법 | 크기 |
+|---|---|---|---|
+| ab_dungeon (×2.2) | 그림 px 4×4 덩이(원본 px = 8.8) → 2×2 = 게임 px | x4plus → Lanczos ×1.1, 112색 → 색 그대로, px 2 → 1 | 138 → 361 KB |
+| ab_cathedral (×2.0) | 4×4 → 2×2 | x4plus → 그대로 4배, px 1 | 321 → 509 KB |
+| ab_altar (×1.6, 레이드) | 4×4 → 2×2 | x4plus → Lanczos 0.8 | 164 → 285 KB |
+| ab_chapel (×0.75) | 4×4 → 2×2 | x4plus → Lanczos 0.375 | 77 → 172 KB |
+| ct_outskirts (×1.0) | 4×4 → 2×2 | x4plus → 0.5 | 197 → 566 KB |
+| ct_ruins (×0.88, 돌린 넷) | 4×4 → 2×2 | x4plus → 0.44 | 466 → 853 KB |
+| ct_front (×1.0) | 4×4 → 2×2 | x4plus → 0.5 | 240 → 407 KB |
+| ct_downtown (픽셀 아트 ×1.0) | 4×4 → 2×2 | general-x4v3 → 0.5 | 262 → 636 KB |
+| 바닥 floor_y 8장(지형 끈 설정) | 128 px 2배 최근접·팔레트 → 256 px 그대로(256색 디더) | hi 그림에서 | 82 → 455 KB |
+| 지도 탭 igye·simyeon | 48색 → 색 그대로, 섬은 hi 그림을 Lanczos로 | city_assets.overview | 58 → 57 KB |
+| 사흉수 유닛 13 (yunit·mon) | 보스: 반쪽 px 3.0~3.8 덩이 → GIF 제 px을 0.75~0.95배(부드럽게) | 시트를 ×0.5 대신 원래 픽셀로, 매니페스트 `hd: 2` | 383 → 431 KB |
+| 이계 유닛 10 (yunit·mon) | 보스: 0.62배 px 3.2~3.6 덩이 → 0.93배 그림을 1.1~1.2배 | 시트를 렌더 0.93배로, `hd: 1.5`(칸은 짝수로) | 232 → 262 KB |
+
+- 합계: www 418,993,116 → 421,365,397 B (**+2.37 MB**; 땅 +1.92 MB·바닥 +0.37 MB·유닛 +0.08 MB). APK 여유 약 64 MiB 안.
+- 코드: game.js drawYunit·war.js drawUnit이 매니페스트 yunit `hd`(시트 px / 게임 px)를 읽어 원본 상자를 hd배로 잡고, 그림보다 작게 그릴 때(배율 < hd)만
+  부드럽게(smoothing) 그린다. 칸·발·foot_w·w·h는 게임 px 그대로라 이름표 높이·그림자·맞는 크기는 같음. repack_from_apk.py가 `hd`를 매니페스트로 옮김.
+  카드 그림 mon/<id>.png도 hd 크기(CSS max-height·contain이 크기를 정함; 이계 ct_space·ct_vr만 카드에서 48·51 → 54 px로 조금 커짐).
+- 화면: 전/후 `$S/qup/final/game_all.png`(땅 일곱, DPR 2.6), 원본 대 원본 `$S/qup/cmp/*.png`, 유닛 `$S/qup/final/unit_sh.png`·`unit_ct.png`, 지도 탭 `$S/qup/cmp/igye.png`.
+- 설치: `GEAR_DIR`의 ysahyung_add·ycity_add·yabyss_add (예전 것은 `*.bak_quality`).
+
+### 3. 검사
+- 벽 검사(봇 `$S/r_abyss/fun.js` old9 6배속, 땅 일곱 한 판씩, 117,730 프레임): **벽 위 0 · 벽 넘기 0 · 지도 밖 0 · 순간 이동이 벽에 0**. 레이드 피의 제단
+  (rbot.js 1:abyss:best, 4:35 처치, 64,745 프레임): 벽 위 0 · 넘기 0 · 밖 0 (teleWall 846은 펫의 px/칸 잘못 잡음 — 도시 땅 다시 짜기 7. 참고).
+- smoke.js·f404.js 오류·404 0, `node --check` game.js·war.js.
+
+### 4. 남은 것
+1. 장비 아이콘: 큰 넥슨 렌더(60개)는 64 px 틀로 줄어 가는 선이 빠짐 — 아이콘을 hd로 두려면 아이콘을 그리는 곳(DOM·캔버스) 모두의 크기를 정해야 해서 이번엔 안 함.
+2. 사흉수 몬스터는 GIF가 정면뿐이라 위·옆도 정면 줄(바꿀 수 없음, 원본 한계).
+3. 땅의 색: 팔레트로 묶지 않아 예전보다 조금 더 원본 색(지하 감옥이 더 어둡고 대비가 셈). 너무 다르면 SR 뒤에 색만 팔레트 쪽으로 당기는 단계를 넣을 것.
+4. 업스케일은 CPU로 x4plus 한 장 4~16분(이 컨테이너, 다른 일과 함께) — 원본이 바뀌면 `sr_upscale.py`부터 다시.

@@ -286,7 +286,7 @@ def ysahyung_add(gear, assets, man):
         for mid, u in idx.items():
             shutil.copyfile(os.path.join(ud, mid + ".webp"), os.path.join(assets, "yunit", mid + ".webp"))
             shutil.copyfile(os.path.join(sa, "mon", mid + ".png"), os.path.join(assets, "mon", mid + ".png"))
-            man["yunit"][mid] = {k: u[k] for k in ("cell", "foot", "anims", "cols", "foot_w", "ext")}
+            man["yunit"][mid] = {k: u[k] for k in ("cell", "foot", "anims", "cols", "foot_w", "ext", "hd") if k in u}
             if mid not in have:
                 man["monsters"].append({"id": mid, "w": u["w"], "h": u["h"], "pages": [], "name": u["name"], "quick": False})
         print(f"{len(idx)} 사흉수 units from ysahyung_add")
@@ -356,7 +356,7 @@ def ycity_add(gear, assets, man):
         for mid, u in idx.items():
             shutil.copyfile(os.path.join(ud, mid + ".webp"), os.path.join(assets, "yunit", mid + ".webp"))
             shutil.copyfile(os.path.join(ca, "mon", mid + ".png"), os.path.join(assets, "mon", mid + ".png"))
-            man["yunit"][mid] = {k: u[k] for k in ("cell", "foot", "anims", "cols", "foot_w", "ext")}
+            man["yunit"][mid] = {k: u[k] for k in ("cell", "foot", "anims", "cols", "foot_w", "ext", "hd") if k in u}
             if mid not in have:
                 man["monsters"].append({"id": mid, "w": u["w"], "h": u["h"], "pages": [], "name": u["name"], "quick": False})
         n0 += len(idx)
