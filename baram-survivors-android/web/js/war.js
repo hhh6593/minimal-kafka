@@ -7259,7 +7259,8 @@ function raidSpot(r0 = 4, r1 = 9) {
 /** The boss's life, in the raid's own measure: a fight of several minutes for twenty-five. */
 function raidBossHp() {
   const G = A.G(), W = G.war;
-  return W.U * RAID_BOSS_U * (W.crowdK || 1);
+  // (QA 2026-11-28: a raid may be eased by its own hpK — the 사흉수·아수라·암흑왕 raids timed out half the runs with the best gear before them)
+  return W.U * RAID_BOSS_U * (W.crowdK || 1) * ((G.stage && G.stage.raid && G.stage.hpK) || 1);
 }
 // (3~4 minutes now, 5 at most: at 23500 the raids of an active hero fell at 4:50~6:40.)
 const RAID_BOSS_U = 13000; // with the hero's larger share (heroK): the raiders alone no longer finish an easy raid in time (at 21500 they did at 7:19 now and then)

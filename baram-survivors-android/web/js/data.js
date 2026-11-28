@@ -2430,7 +2430,7 @@ export const RAIDS = [
   // 사흉수 확장 (2026-11-28): 사흉수 넷의 탑(신 용궁 탑과 같은 층 방식: 문지기 도올·궁기·도철, 꼭대기 혼돈), 그 위의
   // 각성한 아수라와 암흑왕. 보스·몬스터는 공식 사흉수 소개의 원작 그림(sh_*), 땅은 연의 일본2 지도(폐허의·죽은 고택), 음악은 APK의 것.
   // 전리품: 사흉의 혈정·암흑의 결정(items.js MATS) → 사흉수 무기·방어구(items.js SAHYUNG), 세트는 avatar.js V5_RAIDS.
-  { id: 'raid_sahyung', v5: true, bgm: 'nx_27_4beast_born_from_the_lava', raid: true, title: '깨어난 사흉수', after: 'raid_heaven',
+  { id: 'raid_sahyung', v5: true, hpK: 0.85, bgm: 'nx_27_4beast_born_from_the_lava', raid: true, title: '깨어난 사흉수', after: 'raid_heaven',
     lines: {'enter': '…천 년의 봉인이 풀렸다. 사흉의 넷째, 혼돈이 너희를 맞으마.', 'p1': '형체 없는 불길이여, 모든 것을 뒤틀어라!', 'p2': '도올의 엄니도, 궁기의 날개도, 도철의 아가리도 내 안에 있다!', 'summon': ['명부의 망자들아, 일어나라!', '사흉의 권속이여, 모여라!'], 'kill': ['뒤틀려 사라져라.', '혼돈은 끝이 없다.'], 'killHealer': '살리는 손부터 불길에 던졌다.', 'low': '봉인이… 다시… 조여 온다…', 'enrage': '세상이 처음으로 돌아간다! 모두 혼돈이 되어라!', 'death': '사흉은… 다시… 잠든다…'},
     name: '사흉수 레이드', lv: '공대', terrain: 'y_sh_rift', level: 30, open: 'sh_afterlife',
     monsters: ['sh_danseok', 'sh_tou', 'sh_saryeong'], boss: { id: 'sh_hondon', name: '사흉수 혼돈', scale: 1.8 },
@@ -2445,13 +2445,13 @@ export const RAIDS = [
     ],
     patterns: ['chaosrift', 'cross', 'meteor', 'ring'], patterns1: ['seal'], patterns2: ['chaosrift', 'lava'], fx: '140',
     intro: '지옥 아래 봉인이 풀린 사흉수의 탑. 도올·궁기·도철을 차례로 쓰러뜨리고 꼭대기의 혼돈을 잡는다. 사흉의 혈정을 떨어뜨린다' },
-  { id: 'raid_asura', v5: true, bgm: 'nx_31_Sealed_Hwanse', raid: true, title: '여섯 팔의 수라', after: 'raid_sahyung',
+  { id: 'raid_asura', v5: true, hpK: 0.85, bgm: 'nx_31_Sealed_Hwanse', raid: true, title: '여섯 팔의 수라', after: 'raid_sahyung',
     lines: {'enter': '사흉을 꺾었다고? 깨어난 아수라의 여섯 팔이 너희를 기다렸다.', 'p1': '첫째 팔은 베고, 둘째 팔은 찌른다!', 'p2': '여섯 팔이 모두 움직인다. 피할 곳은 없다!', 'summon': ['수라의 권속이여!', '폐허의 망령들아, 일어나라!'], 'kill': ['한 팔에 하나.', '수라도에 떨어져라.'], 'killHealer': '빛을 나누는 손을 먼저 꺾었다.', 'low': '팔이… 하나씩… 무거워진다…', 'enrage': '수라의 분노를 받아라! 여섯 팔의 난무다!', 'death': '각성이… 꺼진다…'},
     name: '각성한 아수라 레이드', lv: '공대', terrain: 'y_raid_asura', level: 31, open: 'sh_afterlife',
     monsters: ['sh_bangpae', 'sh_aksa', 'sh_josa', 'sh_saryeong'], boss: { id: 'sh_asura', name: '각성한 아수라', scale: 1.5 },
     patterns: ['sixarms', 'cross', 'ring', 'plus'], patterns1: ['thunder', 'sixarms'], patterns2: ['stomp', 'meteor'], fx: '140',
     intro: '폐허의 고택에서 깨어난 여섯 팔의 아수라. 사방으로 뻗는 팔의 난무를 피하라. 암흑의 결정을 떨어뜨린다' },
-  { id: 'raid_amheuk', v5: true, bgm: 'bs_darkking', raid: true, title: '어둠의 왕', after: 'raid_asura',
+  { id: 'raid_amheuk', v5: true, hpK: 0.85, bgm: 'bs_darkking', raid: true, title: '어둠의 왕', after: 'raid_asura',
     lines: {'enter': '사흉도 아수라도 내 그림자였을 뿐. 암흑왕이 직접 상대해 주마.', 'p1': '해를 가려라. 어둠이 내 군대다!', 'p2': '빛 한 조각만 남겨 주지. 그곳까지 걸어가 보아라.', 'summon': ['어둠 속의 것들아, 나와라!', '죽은 고택의 망자들아!'], 'kill': ['어둠에 삼켜졌다.', '빛은 없다.'], 'killHealer': '빛을 비추던 자부터 꺼 버렸다.', 'low': '이 어둠이… 걷히는가…', 'enrage': '일식이다! 세상의 빛을 모두 거두어라!', 'death': '어둠은… 다시… 온다…'},
     name: '암흑왕 레이드', lv: '공대', terrain: 'y_raid_amheuk', level: 32, open: 'sh_afterlife',
     monsters: ['sh_josa', 'sh_hyeolmok', 'sh_tou', 'sh_danseok'], boss: { id: 'sh_amheuk', name: '암흑왕', scale: 1.9 },
