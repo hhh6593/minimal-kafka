@@ -181,6 +181,7 @@ def main():
     ysahyung_add(gear, assets, man)
     ycity_add(gear, assets, man)
     yabyss_add(gear, assets, man)
+    yfx_src_add(gear, assets, man)
     json.dump(man, open(mpath, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(f"replaced {len(old_o)} old 9차 sheets with {len(m['fx'])}")
     # The sheets put in here as png (today's 9차, 격 HD) shrunk as the build does (tools/webp_fx.py): the APK past the
@@ -423,6 +424,24 @@ def yabyss_add(gear, assets, man):
         if os.path.isfile(f):
             shutil.copyfile(f, os.path.join(assets, "ui", n))
     print(f"심연 개편: {len(man.get('yhunt', {}))} grounds in all, from yabyss_add")
+
+
+def yfx_src_add(gear, assets, man):
+    """The user-approved effect sheets for the new gear's 격 (GEAR_DIR/yfx_src/: tools/fx_src_sheets.py — 2026-11-28
+    "신규 장비 격"): fx "gx_*" (png here; webp_fx.py shrinks them with the rest), their entries into the manifest."""
+    fd = os.path.join(gear, "yfx_src")
+    if not os.path.isfile(os.path.join(fd, "index.json")):
+        return
+    idx = json.load(open(os.path.join(fd, "index.json"), encoding="utf-8"))
+    for fid, v in idx.items():
+        if not v.get("src"):
+            for ext in (".png", ".webp"):
+                if os.path.exists(os.path.join(assets, "fx", fid + ext)):
+                    os.remove(os.path.join(assets, "fx", fid + ext))
+            shutil.copyfile(os.path.join(fd, fid + ".png"), os.path.join(assets, "fx", fid + ".png"))
+        man["fx"][fid] = v
+    man["fxWebp"] = [x for x in man.get("fxWebp", []) if x not in idx]
+    print(f"{len(idx)} 격 sheets from yfx_src")
 
 
 def ysfx_add(gear, assets, man):
