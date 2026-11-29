@@ -8404,7 +8404,7 @@ function jaengHud(G, W, ctx, cw, ch, u, d) {
 /** The 「쟁」's objective now, for the HUD. */
 function jaengGoal(W) {
   const mine = W.seals.filter(s => s.owner === 0).length, lead = W.teamIds.filter(t => t !== 0).reduce((a, t) => (W.score[t] > W.score[a] ? t : a), 1);
-  const pk = `PK ${Math.round(W.pts[0].pk)}점`;
+  const pk = `대인 처치 ${Math.round(W.pts[0].pk)}점`;
   if (W.jphase === 'gather') return `목표: ${clockWords(Math.max(0, Math.ceil(JAENG.gather - W.t)))} 뒤 봉인석으로. 봉인석 하나마다 보스 피해 +${Math.round(JAENG.sealBuff * 100)}%`;
   if (W.jphase === 'seal') return `목표: 봉인석 차지 (우리 ${mine}/3, 초당 ${JAENG.pts.seal}점), 다른 문파를 끊으면 처치 +${JAENG.pts.kill}, ${pk}`;
   const share = Math.round(W.bossDmg[0] / (W.bossMax || 1) * 100);
@@ -8566,7 +8566,7 @@ function showJaengResult(W) {
       <img class="wr-hero" src="${heroShot(G) || A.heroPicture(G.cls)}" alt="">
       ${hud(won ? 'ui_attack_result_win' : 'ui_attack_result_lose') ? `<img class="wr-flag" src="${hud(won ? 'ui_attack_result_win' : 'ui_attack_result_lose')}" alt="">` : ''}</div>
     <div class="wr-sub">${W.def.title}<br>${r.why}<br>내 기여: 문파 ${r.rank}위, ${ROLES[W.role].name}, 등급 <b class="wr-tier">${r.tier}</b> <small>(같은 역할 중간의 ×${r.tierK.toFixed(2)}${W.afkT > 1 ? `, 자리비움 ${Math.round(W.afkT)}초` : ''})</small></div>
-    <table class="jr-guilds"><tr><th>순위</th><th>문파</th><th>점수</th><th>보스 몫</th><th>보스</th><th>막타</th><th>봉인</th><th>PK</th><th>끊기</th><th>부하</th></tr>${rows}</table>
+    <table class="jr-guilds"><tr><th>순위</th><th>문파</th><th>점수</th><th>보스 몫</th><th>보스</th><th>막타</th><th>봉인</th><th>대인</th><th>끊기</th><th>부하</th></tr>${rows}</table>
     ${momentsHtml(W)}${leagueHtml(r.league)}
     ${medals}
     ${tables(W, r.rows)}
