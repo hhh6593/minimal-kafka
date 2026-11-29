@@ -17,10 +17,10 @@ const byClass = f => Object.fromEntries(ALL.map(c => [c, f(c)]));
 export const CITY_GROUNDS = ['ct_outskirts', 'ct_ruins', 'ct_front', 'ct_downtown'];
 // 몬스터 역할 꼬리표 (다른 작업의 몬스터 역할 체계가 읽을 수 있게: ranged 총잡이·charger 돌진·flank 측면·shield 방패·summoner 부르기).
 // 움직임은 아직 기본 그대로 — 이 표는 데이터만.
-// (몬스터 종류 확장 2026-11-29: DJ는 독술(소리 웅덩이), VR 광전사는 강타, 학생 무리는 떼, 군인은 저격 — game.js CITY_ROLE_MAP)
+// (몬스터 종류 확장 2026-11-29: DJ는 독술(소리 웅덩이), VR 광전사는 강타, 학생 무리는 떼, 군인·정장·대장은 저격, 방패병은 갑주 — game.js CITY_ROLE_MAP)
 export const CITY_ROLES = {
-  ct_punk: 'summoner', ct_dj: 'hex', ct_space: 'ranged', ct_rider: 'charger', ct_vr: 'heavy', ct_suit: 'ranged',
-  ct_school: 'swarm', ct_army: 'sniper', ct_shield: 'shield', ct_captain: 'ranged',
+  ct_punk: 'summoner', ct_dj: 'hex', ct_space: 'ranged', ct_rider: 'charger', ct_vr: 'heavy', ct_suit: 'sniper',
+  ct_school: 'swarm', ct_army: 'sniper', ct_shield: 'armored', ct_captain: 'sniper',
 };
 
 // ---- 현대 장비 수치 (retune here) ----
