@@ -843,6 +843,7 @@
   body.yeon #keys > #dashlock-btn { grid-column: 1 / -1; }
   /* (ids enough to win over body.yeon #keys > button:not(#ult):not(#util-btn)) */
   #keys > button#dashlock-btn.off:not(#ult):not(#util-btn) { border-color: #e04030 !important; color: #ffb0a0 !important; background: rgba(70,8,4,0.85) !important; }
+  #keys > button#dashlock-btn.stay:not(#ult):not(#util-btn) { border-color: #4aa8e8 !important; color: #b8e0ff !important; }
   #keys > button#dashlock-btn.zone:not(#ult):not(#util-btn) { border-color: #ffd040 !important; color: #ffe08a !important; box-shadow: 0 0 6px 1px rgba(255,208,64,0.7); }
   body.yeon #keys > #ult { grid-column: 1 / -1; justify-self: end; margin-top: 2px; }
   body.yeon #ult { width: 50px; height: 50px; background: #000 no-repeat center 3px / 34px 34px; border: 3px solid rgb(148,48,219);
@@ -1094,7 +1095,7 @@
 <div id="play-frame" hidden>
   <div id="map-tab"><span id="map-name"></span><small id="boss-clock"></small></div>
   <div id="mini" hidden></div>
-  <div id="keys"><button id="speed-btn" hidden>속도 ×1</button><button id="pause-btn">메뉴</button><button id="ult-mode" title="필살기 방식 바꾸기">사냥</button><button id="dashlock-btn" title="돌격 끔: 돌진, 순보, 도약처럼 캐릭터를 끌고 가는 기술의 자동 시전을 멈춤 (다시 누르면 켬). 거점, 신단, 점령 원 안에서는 켜 둬도 저절로 멈춥니다">돌격 켬</button><button id="util-btn" title="보조 기술 (Q)" hidden><span></span><small></small></button><button id="dash-btn" title="질주 (Shift)" hidden>질주</button><button id="ult"><span></span><small></small></button></div>
+  <div id="keys"><button id="speed-btn" hidden>속도 ×1</button><button id="pause-btn">메뉴</button><button id="ult-mode" title="필살기 방식 바꾸기">사냥</button><button id="dashlock-btn" title="돌격 켬: 돌진, 순보, 도약 기술이 적에게 날아든다. 누르면 제자리">돌격 켬</button><button id="util-btn" title="보조 기술 (Q)" hidden><span></span><small></small></button><button id="dash-btn" title="질주 (Shift)" hidden>질주</button><button id="ult"><span></span><small></small></button></div>
   <button id="unfold" hidden>상태창</button>
   <div id="chat"></div>
   <div id="dialog" hidden><canvas id="dlg-face" width="48" height="48"></canvas><div><b id="dlg-name"></b><span id="dlg-text"></span></div></div>

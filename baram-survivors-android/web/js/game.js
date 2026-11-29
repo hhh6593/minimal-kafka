@@ -277,6 +277,23 @@ let VW = 320, VH = 180; // view size in game pixels
 let G = null; // the hunt being played
 let chosenClass = null;
 let settings = loadJson('bs_settings', { bgm: true, sfx: true, numbers: true, bubbles: true });
+// 돌격 기술 (docs/9cha_rules.md 돌격 잠금 2차): one setting, settings.dash = 'on' (돌격 켬) | 'stay' (제자리: cast, struck
+// from where the hero stands) | 'off' (돌격 끔: not auto-cast). Old saves: the menu's dashMode 'stay' and the HUD's dashLock.
+if (!['on', 'stay', 'off'].includes(settings.dash)) settings.dash = settings.dashLock ? 'off' : settings.dashMode === 'stay' ? 'stay' : 'on';
+delete settings.dashMode;
+delete settings.dashLock;
+const DASH_NEXT = { on: 'stay', stay: 'off', off: 'on' };
+const DASH_NAME = { on: '돌격 켬', stay: '제자리', off: '돌격 끔' };
+const DASH_TIP = {
+  on: '돌격 켬: 돌진, 순보, 도약 기술이 적에게 날아든다. 누르면 제자리',
+  stay: '제자리: 돌진, 순보, 도약 기술을 쓰되 선 자리에서 친다. 누르면 돌격 끔',
+  off: '돌격 끔: 돌진, 순보, 도약 기술을 스스로 쓰지 않는다. 누르면 돌격 켬',
+};
+const DASH_SAY = {
+  on: '돌격 켬: 돌격 기술이 다시 적에게 날아듭니다. 거점, 신단, 점령 원 안에서는 저절로 기다립니다',
+  stay: '제자리: 돌격 기술을 쓰되 선 자리에서 칩니다',
+  off: '돌격 끔: 돌격 기술을 스스로 쓰지 않습니다. 필살기와 보조 기술은 그대로입니다',
+};
 // Tile movement (one tile a step, as the client moved) is the default from this version on;
 // the menu switches back to free walking.
 if (settings.tiles === undefined) settings.tiles = true;
@@ -9396,11 +9413,11 @@ function drawShocks() {
  *   and the spot is outside it. In 연 such a leap pulled the hero off the point it was taking.
  * - The boss's red tiles (a raid): the spot is on a red tile not yet fallen. A leap that landed
  *   the hero in the blow the player was stepping out of made the patterns hard to dodge.
- * - The menu's 돌진 기술: 제자리 — never carried anywhere, on any ground.
+ * - 돌격 기술 제자리 (settings.dash 'stay': the HUD's 돌격 key or the menu) — never carried anywhere, on any ground.
  * A hunt on 자동 (the default) leaps as before.
  */
 function holdGround(tx, ty) {
-  if (settings.dashMode === 'stay') return true;
+  if (settings.dash === 'stay') return true;
   if (onRed(tx, ty)) return true;
   if (G.arena && !Hunt.open(tx, ty)) return true; // (이계의 도시 2026-11-28: a walled ground's walls and rooftops)
   if (!G.war) return false;
@@ -9415,7 +9432,7 @@ function holdGround(tx, ty) {
 /**
  * 돌격 잠금 (사용자 2026-11-29: 점령처럼 잠시 멈춰야 하는 때 돌격류가 끌고 나가 실패; docs/9cha_rules.md): why the hero's
  * auto-cast techniques that carry it (data.js movesSelf: 돌진·순보·도약·뒤로 빠지기) wait now, or '' when they go:
- * - 'btn': the HUD's 돌격 끔 (settings.dashLock) — off on every ground until pressed again;
+ * - 'btn': 돌격 끔 (settings.dash 'off', the HUD's 돌격 key or the menu) — off on every ground until changed;
  * - 'zone': the hero holds a ground — a 대항전's 거점·신단·정찰·호위·충차 ring or a 「쟁」 seal (War.heroHolds), a raid's 모여라
  *   or 정화, a hunt's 점령·연속 점령·호위·버티기 ring (Hunt.holdRing: the city's and the 심연's too).
  * The rest of the kit casts as ever; the waiting one stays ready (its wait not run on: no blow saved up) and goes the moment
@@ -9423,7 +9440,7 @@ function holdGround(tx, ty) {
  */
 function dashLocked() {
   if (!G || G.training) return '';
-  if (settings.dashLock) return 'btn';
+  if (settings.dash === 'off') return 'btn';
   const z = G.war ? War.heroHolds() : G.hunt ? Hunt.holdRing() : null;
   return z ? 'zone' : '';
 }
@@ -9434,7 +9451,7 @@ function dashHeld(id) {
   H.by[id] = (H.by[id] || 0) + 1;
   if (G.t - H.saidT > 12 && dashLocked() === 'zone') {
     H.saidT = G.t;
-    floatText(G.player.x, G.player.y - 78, '점령 중, 돌격기 대기', '#ffe08a', true);
+    floatText(G.player.x, G.player.y - 78, '자리를 지키는 중, 돌격 대기', '#ffe08a', true);
   }
 }
 
@@ -22277,7 +22294,8 @@ function syncSettings() {
   $('#opt-bubble').textContent = '말풍선: ' + (settings.bubbles ? '켬' : '끔');
   $('#opt-tiles').textContent = '이동: ' + (settings.tiles ? '한 칸씩' : '자유');
   $('#opt-party').textContent = '동료 모드: ' + (settings.party ? '켬' : '끔');
-  $('#opt-dash').textContent = '돌진 기술: ' + (settings.dashMode === 'stay' ? '제자리' : '자동');
+  $('#opt-dash').textContent = '돌격 기술: ' + DASH_NAME[settings.dash];
+  $('#opt-dash').title = DASH_TIP[settings.dash];
   $('#opt-auto').textContent = '레벨업 자동 선택: ' + (settings.autoPick ? '켬' : '끔');
   $('#opt-pace').textContent = '사냥 방식: ' + (settings.legacyPace ? '옛 4분' : '토벌도');
   $('#opt-info').textContent = '전투 정보: ' + (settings.battleInfo !== false ? '켬' : '끔');
@@ -22397,23 +22415,32 @@ $('#keep').onclick = () => {
 };
 $('#to-select').onclick = () => leaveHunt();
 $('#ult-mode').onclick = e => { e.stopPropagation(); toggleUltMode(); };
-// 돌격 잠금 (docs/9cha_rules.md): 돌격 끔 holds the techniques that carry the hero (data.js movesSelf) on every ground until
-// pressed again; kept with the settings. (In a held ground — 거점·신단·점령 — they wait by themselves either way: dashLocked.)
-function toggleDashLock() {
-  settings.dashLock = !settings.dashLock;
+// 돌격 기술 (docs/9cha_rules.md 돌격 잠금): one setting, settings.dash, on the HUD's 돌격 key and the menu alike; each press
+// 돌격 켬 > 제자리 > 돌격 끔 > 돌격 켬, kept with the settings. In a held ground (거점, 신단, 점령) the dashes wait by
+// themselves on any of the three (dashLocked): the key then reads 돌격 대기.
+function cycleDash() {
+  settings.dash = DASH_NEXT[settings.dash] || 'on';
   saveJson('bs_settings', settings);
   syncDashLock();
-  if (G) say(settings.dashLock ? '돌격 끔: 돌진, 순보, 도약 기술을 자동으로 쓰지 않습니다 (필살기와 보조 기술은 그대로)' : '돌격 켬: 돌격 기술을 다시 자동으로 씁니다 (거점·신단·점령 원 안에서는 멈춤)', 'sys');
+  syncSettings();
+  if (G) say(DASH_SAY[settings.dash], 'sys');
 }
 function syncDashLock() {
   const b = $('#dashlock-btn');
   if (!b) return;
-  const why = settings.dashLock ? 'btn' : G && !G.dead ? dashLocked() : '';
-  put('#dashlock-btn', settings.dashLock ? '돌격 끔' : why ? '돌격 대기' : '돌격 켬');
-  if (shown.dashLock !== why) { shown.dashLock = why; b.classList.toggle('off', why === 'btn'); b.classList.toggle('zone', why === 'zone'); }
+  const why = settings.dash === 'off' ? 'btn' : G && !G.dead ? dashLocked() : '';
+  put('#dashlock-btn', why === 'zone' ? '돌격 대기' : DASH_NAME[settings.dash]);
+  const key = why + '|' + settings.dash;
+  if (shown.dashLock !== key) {
+    shown.dashLock = key;
+    b.classList.toggle('off', why === 'btn');
+    b.classList.toggle('stay', settings.dash === 'stay' && why !== 'zone');
+    b.classList.toggle('zone', why === 'zone');
+    b.title = why === 'zone' ? '돌격 대기: 지키는 자리 안이라 돌격 기술이 기다린다. 자리를 벗어나면 다시 쓴다' : DASH_TIP[settings.dash];
+  }
 }
-$('#dashlock-btn').onclick = e => { e.stopPropagation(); toggleDashLock(); };
-window.__dashLock = () => ({ on: !!settings.dashLock, why: dashLocked(), held: G && G.dashHold, carries: G ? G.carryN || 0 : 0 }); // test
+$('#dashlock-btn').onclick = e => { e.stopPropagation(); cycleDash(); };
+window.__dashLock = () => ({ dash: settings.dash, why: dashLocked(), held: G && G.dashHold, carries: G ? G.carryN || 0 : 0 }); // test
 $('#opt-bgm').onclick = () => {
   settings.bgm = !settings.bgm;
   audio.setBgm(settings.bgm);
@@ -22517,13 +22544,8 @@ $('#opt-tiles').onclick = () => {
     p.y = p.ty * TILE + TILE - 6;
   }
 };
-// 돌진 기술: 자동 (dashes, blinks and the 필살기's leap carry the hero to the foe, as always) or
-// 제자리 (they strike from where the hero stands). Raids keep the hero off the red either way.
-$('#opt-dash').onclick = () => {
-  settings.dashMode = settings.dashMode === 'stay' ? 'auto' : 'stay';
-  saveJson('bs_settings', settings);
-  syncSettings();
-};
+// 돌격 기술 in the menu: 돌격 켬 > 제자리 (struck from where the hero stands) > 돌격 끔. Raids keep the hero off the red either way.
+$('#opt-dash').onclick = () => cycleDash(); // (the same setting as the HUD's 돌격 key)
 $('#opt-info').onclick = () => {
   settings.battleInfo = settings.battleInfo === false;
   saveJson('bs_settings', settings);
