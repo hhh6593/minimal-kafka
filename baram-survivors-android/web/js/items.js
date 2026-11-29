@@ -8,8 +8,8 @@
 
 import { STAGES, RAIDS, CLASSES } from './data.js';
 import { GEAR, plainTiers, plainList, gearPower, lookTier, raidTier, raidOwner, settleRaidPieces, settleLateRaids, RAID_GEAR, V4_RAIDS, V5_RAIDS, V7_RAIDS } from './avatar.js';
-import { SAHYUNG, sahyungNames } from './sahyung.js';
-export { SAHYUNG, SAHYUNG_AURA, SAHYUNG_TIER } from './sahyung.js';
+import { SAHYUNG, SAHYUNG_BAEK, SAHYUNG_AURA, sahyungNames } from './sahyung.js';
+export { SAHYUNG, SAHYUNG_AURA, SAHYUNG_TIER, SAHYUNG_BAEK } from './sahyung.js';
 import { CITY, CITY_GUN_FIX, CITY_GROUNDS, cityNames } from './city.js';
 export { CITY, CITY_TIER, CITY_GROUNDS, CITY_ROLES } from './city.js';
 import { SOURCE_GYEOK, CRAFT_GYEOK, LATE_SOURCE_GYEOK, NEW_GEAR_GYEOK, NEW_GEAR_TIER } from './gyeok.js';
@@ -474,7 +474,7 @@ settleRaidPieces();
 // 줄에 있어 저장된 자리는 그대로).
 // 등급(보스 상당 = (1 + 0.12 r) × (1 + JUDGE_EDGE) 를 순위로 돌린 값; 이 줄은 모든 적에게 그 몫이 붙음):
 //   청룡 12.5 (★5 14.5; 보스 상당 13.3 → 15.4) → 군주 13 (★5 15; 14.3 → 16.4) → 악마 15.3 (별 없음; 17.2 = 용무기 제십)
-//   → 청련지옥구겸 15.9 (별 없음; 17.8 = 사흉 3단 천마천사 ★5, 용무기 백 18.2 아래). (격 0.5 포함)
+//   → 청련지옥구겸 15.9 (별 없음; 17.8 = 사흉 3단 천마천사 ★5, 불멸 용무기 18.2 아래). (격 0.5 포함)
 // (예전: 악마/구겸 16.3 + 격 0.5 = 16.8에 모든 적 +8% → 보스 상당 18.8로 사흉 3단·용무기 백 다음 — 사다리를 넘었다)
 // 검은 기운(dark 0..3): 단계마다 영웅을 감싸는 검은 오라가 짙어짐 (game.js heroAura: 청룡 옅게 → 군주 → 악마 짙게 → 구겸 가장 짙고 검은 연기).
 export const AKMA_DRESS = { tint: 0.85, glow: 0.7, glowColor: '#b0100a', core: '#ff6a2a', flames: 5, fsc: 1 };
@@ -586,11 +586,10 @@ for (const c of SAHYUNG) {
   for (const k of c.only || CLASSES.map(x => x.id)) specialBase(sp, k);
 }
 settleLateRaids(V5_RAIDS);
-// 용무기 백 (무기 등급 재점검 2026-11-29, 사용자 "용무기 백도 용무기 템이랑 관련이 있어야지"): 원작 GM 백류 그림 대신 그 직업의
-// 용무기 제십 모습 그대로(game.js yGearVariants: 제십의 치장용·지도 그림) 진주빛 흰색으로(BAEK_DRESS pal 'pearl'), 아이콘도 제십 아이콘을
-// 같은 빛으로. 제십의 사신수 각인은 오라의 빛 알갱이 색으로 남음(weaponVisual).
+// (무기 등급 재점검 2026-11-29에 용무기 백을 제십 모습의 진주빛(BAEK_DRESS pal 'pearl', sp.baek)으로 바꿨던 것은 2026-11-29 '불멸 용무기·백 특수
+// 아이템'에서 되돌림: cr_sh_dragon은 원작 불멸 용무기 그림·착용 레이어, 백은 원작 GM 용X제구'백 그대로의 스페셜(SAHYUNG_BAEK, 맨 끝).
+// BAEK_DRESS와 game.js의 sp.baek 길은 쓰는 장비가 없음 — 남겨 둔 것은 진주빛 칠(game.js dressedSheet pal 'pearl')뿐.)
 export const BAEK_DRESS = { pal: 'pearl', tint: 0.9, glow: 0.95, glowColor: '#9fbcff', core: '#ffffff', flames: 3, fsc: 0.6 };
-if (SPECIAL.cr_sh_dragon) Object.assign(SPECIAL.cr_sh_dragon, { dress: BAEK_DRESS, worn: null, baek: true });
 
 // ---------------------------------------------------------------- 무기 외형 등급 (무기 등급 재점검 2026-11-29)
 // 사용자 "엔드템일수록 뭔가 더 화려한 감이 있어야지": 등급 사다리를 따라 겉모습도 오른다. 무기 그림·격 그림은 그대로 두고, 영웅 둘레의
@@ -598,12 +597,14 @@ if (SPECIAL.cr_sh_dragon) Object.assign(SPECIAL.cr_sh_dragon, { dress: BAEK_DRES
 //   0 일반·스페셜·레이드 세트 — 없음(무기 그림만)
 //   1 전설(1·2차, 백제, 청룡·군주 심판의낫, 현대 총, 용무기 제칠·제팔) — 은은한 색 빛
 //   2 최종(용무기 제구·제십, 사신수 지존, 악마 심판의낫, 심연 고유·태초, 사흉 1·2단) — 더 짙은 빛 + 둘레를 도는 빛 알갱이
-//   3 꼭대기(사흉 3단 천마천사, 청련지옥구겸, 용무기 백) — 숨쉬는 큰 빛 + 도는 고리 + 알갱이 더 많이 (격의 꽃: GYEOK_TIER 신화 빛)
+//   3 꼭대기(사흉 3단 천마천사, 청련지옥구겸, 스페셜 용무기 백) — 숨쉬는 큰 빛 + 도는 고리 + 알갱이 더 많이 (격의 꽃: GYEOK_TIER 신화 빛)
+//   4 맨 꼭대기(불멸 용무기, 2026-11-29) — 가장 화려하게: 더 큰 빛 + 엇갈려 도는 고리 둘(핏빛·금빛) + 알갱이 열 + 발밑에서 오르는 불티
 // 심낫류는 빛 대신 검은 기운(dark 0..3: 청룡 옅게 → 군주 → 악마 짙게 → 구겸 가장 짙고 검은 연기 올라감).
 export const VISUAL_TIER = {
   1: { r: 22, a: 0.3, pulse: 0.05, motes: 0, ring: false },
   2: { r: 28, a: 0.48, pulse: 0.08, motes: 4, ring: false },
   3: { r: 36, a: 0.62, pulse: 0.14, motes: 7, ring: true },
+  4: { r: 42, a: 0.7, pulse: 0.16, motes: 10, ring: true, ring2: true, embers: 6 },
 };
 export const JUDGE_DARK = [{ a: 0.22, r: 24, wisps: 0 }, { a: 0.36, r: 28, wisps: 0 }, { a: 0.52, r: 32, wisps: 3 }, { a: 0.7, r: 38, wisps: 6 }];
 const SH_COLOR = { gwimun1: '120,255,200', gwimun2: '150,255,215', hwan1: '220,232,255', hwan2: '255,222,120', cheon1: '255,70,60', cheon2: '255,40,70' };
@@ -621,7 +622,10 @@ export function weaponVisual(sp, dragonStep = 0, sinsu = null) {
   if (sp.rarity) return sp.taecho ? { tier: 2, color: '255,207,90', mote: '255,246,220' } : { tier: 2, color: '255,50,20', mote: '255,150,60' };
   if (!c) return null;
   if (c.judge) return { tier: [1, 1, 2, 3][c.dark || 0], dark: c.dark || 0 };
-  if (c.fromDragon) return { tier: 3, color: '255,255,255', mote: st || '235,245,255' };
+  // 불멸 용무기(fromDragon): 맨 꼭대기 4단, 원작 불멸 무기의 핏빛과 금빛 알갱이(제십의 사신수 각인 색은 둘째 고리에 남음).
+  // 용무기 백(스페셜): 3단 흰 오러.
+  if (c.fromDragon) { const A = SAHYUNG_AURA.bulmyeol; return { tier: 4, color: A.color, mote: A.mote, ring2: st || A.mote }; }
+  if (c.special && c.aura && SAHYUNG_AURA[c.aura]) { const A = SAHYUNG_AURA[c.aura]; return { tier: 3, color: A.color, mote: A.mote }; }
   if (c.sahyung && SH_COLOR[c.sahyung]) return { tier: c.sahyung === 'cheon2' ? 3 : 2, color: SH_COLOR[c.sahyung], mote: SH_COLOR[c.sahyung] };
   if (c.sinsu && sp.kind === 'weapon') { const k = sp.id === 'cr_sinsu_cheong' ? 'cheong' : 'jujak'; return { tier: 2, color: hexRgb(SINSU_TINT[k]), mote: hexRgb(SINSU_TINT[k]) }; }
   if (sp.kind === 'weapon' && (c.city || c.egg)) return { tier: 1, color: '120,230,255' };
@@ -652,6 +656,17 @@ for (const c of CAPES) {
   SPECIAL[c.id] = sp;
   for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);
 }
+// 용무기 백 — 특별한 아이템 (2026-11-29, sahyung.js SAHYUNG_BAEK): 모든 것 뒤(화려한 망토 뒤) — 저장된 자리·아이디는 하나도 안 움직임.
+// 조합 없음(game.js openCraft가 건너뜀), 그 자리 보스의 스페셜 몫(rollSpecial)으로만. 그림은 원작 GM 용X제구'백(아이콘·착용 레이어 s_sh_dragon_*).
+{
+  const c = SAHYUNG_BAEK;
+  CRAFTS.push(c);
+  const sp = { id: c.id, src: 'craft', srcName: '스페셜 · 암흑왕·피의 제단 레이드, 심연 대성당 보스 (아주 드물게)', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
+    gyeok: newGear(c), base: c.base, worn: c.worn };
+  SPECIALS.push(sp);
+  SPECIAL[c.id] = sp;
+  for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);
+}
 /** The pictures of the 이계의 도시 pieces (tools/city_assets.py icons). */
 export function cityPictures() {
   return cityNames();
@@ -678,7 +693,7 @@ export function capePictures() {
 export const TIER_POW = { cr_sinsu_cheong: 15.9, cr_sinsu_jujak: 15.9, cr_sinsu_baekho: 14.5, cr_sinsu_hyeonmu: 15 };
 export const SINSU_STAR = 0.15;
 // 심연 고유·태초의 별 하나 (공격력 옵션 ×1.15가 붙어 사신수의 0.15보다 작게): 가장 깊은 층 13.8 → ★5 14.2, 보스 상당 17.1 → 17.6
-// (사흉 3단 ★5 17.8·용무기 백 18.2 아래).
+// (사흉 3단 ★5 17.8·불멸 용무기 18.2 아래).
 export const ABYSS_STAR = 0.1;
 for (const c of CRAFTS) if (TIER_POW[c.id] !== undefined) c.pow = TIER_POW[c.id];
 // The 사신수's gates: its 성물's raid won (SINSU_GATE). A piece already made is kept whatever.
@@ -1174,7 +1189,7 @@ export const WEAPON_FAMILY = {
   special: { name: '스페셜', role: '보스의 격', best: '격에 따라', text: '보스의 격 하나와 옵션 하나, 한 등급 반 위. 아주 드물게 드롭됩니다.' },
   craft: { name: '조합 장비', role: '재료 조합', best: '중반', text: '재료로 조합하는 장비. 옵션과 격이 고정되어 있습니다.' },
   dragon: { name: '용무기', role: '성장형 단일 화력', best: '보스·레이드 딜',
-    text: '같은 단계 최고의 기본 공격력(제일 10 → 제십 17.2등급; 그 위 용무기 백 18.2는 제십을 가진 직업이 암흑왕 뒤에 벼림). 용X제N격 고정 피해, 제구·제십은 핵심 기술 재사용 -35%/-50%, 제십은 사신수 하나(각인 격·신수 색 광채)와 선계의 기운으로 천상 각성(외형만). 광역·보조 효과는 없음.' },
+    text: '같은 단계 최고의 기본 공격력(제일 10 → 제십 17.2등급; 그 위 불멸 용무기 18.2는 제십을 가진 직업이 암흑왕 뒤에 벼림; 원작 GM 용X제구\'백은 스페셜 16.8). 용X제N격 고정 피해, 제구·제십은 핵심 기술 재사용 -35%/-50%, 제십은 사신수 하나(각인 격·신수 색 광채)와 선계의 기운으로 천상 각성(외형만). 광역·보조 효과는 없음.' },
   cheong: { name: '사신수 · 청룡', role: '제어·저주 + 흡혈', best: '레이드·문파전 (저주 걸린 적은 아군에게 더 아픔)',
     text: '청린수폭이 자주 터져 저주·둔화를 걸고 준 피해의 10%를 흡혈. 등급 16.4(용무기 제구와 같음, ★5 17). 성물은 바루나 레이드(L15)에서.' },
   jujak: { name: '사신수 · 주작', role: '화상 광역 + 아군 공격력 오라', best: '레이드·문파전·동료 사냥',
@@ -1213,7 +1228,7 @@ export function familyOf(sp, dragon = false, raid = false) {
   if (dragon) return 'dragon';
   if (!sp) return raid ? 'raid' : 'plain';
   if (sp.rarity) return sp.taecho ? 'taecho' : 'abyss';
-  if (sp.craft) return FAMILY_OF_CRAFT[sp.id] || 'craft';
+  if (sp.craft) return FAMILY_OF_CRAFT[sp.id] || (sp.craft.fromDragon ? 'dragon' : sp.craft.special ? 'special' : 'craft'); // (불멸 용무기: 용무기의 다음 단계; 스페셜 용무기 백: 조합 없음)
   return 'special';
 }
 /** One line for the equipment window: "[용무기] 성장형 단일 화력 — 강점: 보스·레이드 딜". */

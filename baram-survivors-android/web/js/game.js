@@ -5,7 +5,7 @@ import {
   ROLE_NAMES, ROLE_GATE, MON_ROLE_ID, MON_ROLE_NAME,
 } from './data.js';
 import { Audio } from './audio.js';
-import { GYEOK, STATUS, gyeokText, dragonGyeok, baekGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK, ABYSS_TINT as GY_ABYSS_TINT, GYEOK_SIZE, GYEOK_SIZE_MAX } from './gyeok.js';
+import { GYEOK, STATUS, gyeokText, dragonGyeok, baekGyeok, bulmyeolGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK, ABYSS_TINT as GY_ABYSS_TINT, GYEOK_SIZE, GYEOK_SIZE_MAX } from './gyeok.js';
 import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS } from './yeon_sounds.js';
 import { initWar } from './war.js';
 import { initHunt } from './hunt.js';
@@ -2144,9 +2144,9 @@ function applyGear() {
     const sp = g[k + 'Sp'] && SPECIAL[g[k + 'Sp']];
     if (!sp) continue;
     if (sp.gyeok && GYEOK[sp.gyeok]) {
-      // (용무기 백: 그 직업의 용X제십격'백, 흰 빛 — gyeok.js baekGyeok)
-      const own = sp.gyeok === 'dragon_baek' ? baekGyeok(c) : GYEOK[sp.gyeok];
-      const g0 = tierGyeok({ id: sp.gyeok, ...own }, k === 'weapon' ? eff : null, sp.gyeok === 'dragon_baek' ? '#ffffff' : familyTint(sp));
+      // (불멸 용무기: 그 직업의 불멸용X격, 핏빛 — gyeok.js bulmyeolGyeok; 스페셜 용무기 백: 용X제구격'백, 흰 빛 — baekGyeok)
+      const own = sp.gyeok === 'dragon_bulmyeol' ? bulmyeolGyeok(c) : sp.gyeok === 'dragon_baek' ? baekGyeok(c) : GYEOK[sp.gyeok];
+      const g0 = tierGyeok({ id: sp.gyeok, ...own }, k === 'weapon' ? eff : null, sp.gyeok === 'dragon_bulmyeol' ? BULMYEOL_FLASH : sp.gyeok === 'dragon_baek' ? '#ffffff' : familyTint(sp));
       // The abyss uniques: their 격's ways' pictures larger still (태초 is already at the top tier of tierGyeok).
       const top = k === 'weapon' && !sp.taecho && sp.rarity ? TOP_GYEOK_FX.abyss : 0;
       gy.push({ ...g0, fxK: (g0.fxK || 1) * (top || 1), tier: gyeokTierOf(k, sp, k === 'weapon' ? eff : 0) });
@@ -2164,13 +2164,14 @@ function applyGear() {
     p.dragonCut = dg.cdCut;
     if (ss && SINSU[ss] && step >= 10) gy.push({ ...tierGyeok({ id: SINSU[ss].gyeok, ...GYEOK[SINSU[ss].gyeok] }, eff, dtint), tier: 'final' });
   }
-  // 용무기 백 (신규 장비 격): 제십에서 가져온 것 그대로 — 핵심 기술 재사용 -50%와 사신수 각인 격(흰 빛으로 번쩍).
+  // 불멸 용무기 (신규 장비 격): 제십에서 가져온 것 그대로 — 핵심 기술 재사용 -50%와 사신수 각인 격(핏빛으로 번쩍).
+  // 스페셜 용무기 백: 제구의 핵심 기술 재사용 -35%만(용무기 줄에서 오지 않아 각인 없음).
   const bsp = g.weaponSp && SPECIAL[g.weaponSp];
-  if (bsp && bsp.gyeok === 'dragon_baek') {
-    p.dragonCut = GYEOK.dragon_baek.cdCut;
+  if (bsp && bsp.gyeok === 'dragon_bulmyeol') {
+    p.dragonCut = GYEOK.dragon_bulmyeol.cdCut;
     const ss = (progress.dragonSinsu || {})[c];
-    if (ss && SINSU[ss]) gy.push({ ...tierGyeok({ id: SINSU[ss].gyeok, ...GYEOK[SINSU[ss].gyeok] }, eff, '#ffffff'), tier: 'final' });
-  }
+    if (ss && SINSU[ss]) gy.push({ ...tierGyeok({ id: SINSU[ss].gyeok, ...GYEOK[SINSU[ss].gyeok] }, eff, BULMYEOL_FLASH), tier: 'final' });
+  } else if (bsp && bsp.gyeok === 'dragon_baek') p.dragonCut = GYEOK.dragon_baek.cdCut;
   p.gyeoks = gy;
   p.judge = g.weaponSp && SPECIAL[g.weaponSp] && SPECIAL[g.weaponSp].craft && SPECIAL[g.weaponSp].craft.judge ? JUDGE_EDGE[g.weaponSp] || 0 : 0;
   // The weapon's family edge (items.js): an abyss unique's hunt (not 태초's: its own is the first
@@ -2180,7 +2181,8 @@ function applyGear() {
   p.taecho = !!(wsp && wsp.taecho);
   // 최종 무기의 성격 (사용자 2026-11-23: 모두 같은 최고 등급, 장점만 다르게) — items.js FINAL_ROLE:
   // 용무기 제구·제십 보스형, 사신수 지존 PVP형(대항전·쟁의 적), 심연 PVP+보스, 태초 사냥(TAECHO_EDGE)+보스,
-  // 심판의낫 하이브리드+생명력(JUDGE_EDGE). 용무기 백(sahyung.js fromDragon)도 용무기 보스형(사용자 2026-11-28).
+  // 심판의낫 하이브리드+생명력(JUDGE_EDGE). 불멸 용무기(sahyung.js fromDragon, 옛 용무기 백 자리)도 용무기 보스형(사용자 2026-11-28).
+  // (스페셜 용무기 백은 최종 무기 성격 없음 — 스페셜)
   const dstep = !g.weaponSp && g.weapon === dragonTier(G.cls) ? starOf(G.cls, `weapon:${g.weapon}`) : 0;
   p.role = dstep >= 9 || (wsp && wsp.craft && wsp.craft.fromDragon) ? FINAL_ROLE.dragon : wsp && wsp.craft && wsp.craft.sinsu && wsp.kind === 'weapon' ? FINAL_ROLE.sinsu
     : p.abyssHunt ? FINAL_ROLE.abyss : p.taecho ? FINAL_ROLE.taecho : null;
@@ -2205,6 +2207,7 @@ const GYEOK_FINAL_FAM = new Set(['abyss', 'taecho', 'judge', 'cheong', 'jujak', 
 const GYEOK_LEGEND_FAM = new Set(['gold', 'steel']);
 const GYEOK_LEGEND_CRAFT = new Set(['cr_baekje_weapon', 'cr_baekje_weapon2', 'cr_baekje_weapon3', 'cr_brit_weapon', 'cr_maryeong_weapon']);
 const GYEOK_LEGEND_RANK = 14.5;
+const BULMYEOL_FLASH = '#ff4a2a'; // 불멸 용무기 격의 번쩍임 (원작 불멸 무기의 핏빛 구슬)
 function gyeokTierOf(kind, sp, rank) {
   if (sp.craft && sp.craft.gyTier) return sp.craft.gyTier; // (신규 장비 격: gyeok.js NEW_GEAR_TIER)
   const fam = familyOf(sp);
@@ -3354,7 +3357,7 @@ function dragonIcon(cls, step) {
 }
 /** A piece's icon: what the hero wears with it (wornIcon); today's picture or the wardrobe's without 연's heroes. */
 function pieceIcon(cls, kind, t, spId) {
-  // 용무기 백: the 제십's icon in the 백's pearl light.
+  // (옛 진주빛 용무기 백: the 제십's icon in the pearl light — no piece is so now; see items.js BAEK_DRESS)
   if (spId && SPECIAL[spId] && SPECIAL[spId].baek) {
     const di = dragonIcon(cls, DRAGON_MAX);
     const ic = di && dressedIcon(di, BAEK_DRESS);
@@ -3613,7 +3616,7 @@ function showPieceTip(cls, kind, t, id) {
   // A weapon: the damage it strikes for alone (its rank, its own 공격력 option, its family's edge on
   // every foe), so two weapons read the same way the ▲/▼ do. (The 용무기's step is in its name, not a ★.)
   const hit = kind === 'weapon' ? ` · 공격력 ×${weaponMult(cls, one).toFixed(2)}` : '';
-  const lines = [`<b${sp && sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${name}${st > 1 && !dragon ? ` ★${st}` : ''}</b> <span class="sub">${KIND_NAME[kind]} · ${(Math.round(rank * 10) / 10)}등급${hit}${sp ? sp.craft ? ' · 조합' : sp.rarity ? ' · 고유' : sp.raid ? ' · 레이드 스페셜' : ' · 스페셜' : dragon ? ' · 용무기' : ''}</span>`];
+  const lines = [`<b${sp && sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${name}${st > 1 && !dragon ? ` ★${st}` : ''}</b> <span class="sub">${KIND_NAME[kind]} · ${(Math.round(rank * 10) / 10)}등급${hit}${sp ? sp.craft && !sp.craft.special ? ' · 조합' : sp.rarity ? ' · 고유' : sp.raid ? ' · 레이드 스페셜' : ' · 스페셜' : dragon ? ' · 용무기' : ''}</span>`];
   if (sp) {
     const [o1, ...more] = sp.optLines || [sp.opt.text];
     lines.push(`<div class="o1">옵션: ${o1}</div>`);
@@ -3809,7 +3812,7 @@ function buildEquip() {
       btn.className = 'equip special' + (g[kind + 'Sp'] === id ? ' on' : '');
       btn.dataset.k = kind; btn.dataset.t = t; btn.dataset.sp = id;
       const icon = pieceIcon(cls, kind, t, id), st = starOf(cls, 'sp:' + id);
-      btn.innerHTML = (icon ? `<img src="${icon}" alt="">` : '') + `<span${sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${sp.rarity ? `[${RARITY.unique.name}] ` : sp.craft ? '◆' : '★'}${specialName(sp, cls.id)}${st > 1 ? ` ★${st}` : ''}</span><small>${sp.gyeok && GYEOK[sp.gyeok] ? `${GYEOK[sp.gyeok].name}` : sp.ward ? `${STATUS[sp.ward].name} 막기` : sp.opt.text}</small>`;
+      btn.innerHTML = (icon ? `<img src="${icon}" alt="">` : '') + `<span${sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${sp.rarity ? `[${RARITY.unique.name}] ` : sp.craft && !sp.craft.special ? '◆' : '★'}${specialName(sp, cls.id)}${st > 1 ? ` ★${st}` : ''}</span><small>${sp.gyeok && GYEOK[sp.gyeok] ? `${GYEOK[sp.gyeok].name}` : sp.ward ? `${STATUS[sp.ward].name} 막기` : sp.opt.text}</small>`;
       const fam = kind === 'weapon' || sp.craft && (sp.craft.sinsu || sp.craft.final) ? familyOf(sp) : null;
       btn.title = [fam ? familyTitle(fam) : '', sp.opt.text, sp.gyeok ? gyeokText(sp.gyeok) : '', sp.ward ? `${STATUS[sp.ward].name}에 걸리지 않는다` : '',
         id === 'cr_sinsu_jujak' ? `주작의 기운: 주변 ${JUJAK_AURA.r}칸 아군 공격력 +${Math.round((JUJAK_AURA.k + JUJAK_AURA.perStar * (st - 1)) * 100)}%` : ''].filter(Boolean).join('\n');
@@ -3969,7 +3972,7 @@ function openPiecePop(kind, t, spId = null) {
   const st = none ? 1 : starOf(cls, sp ? 'sp:' + spId : key), stMax = none ? 1 : starMaxOf(cls, sp ? 'sp:' + spId : key);
   const dragon = !sp && kind === 'weapon' && t === dragonTier(cls);
   const name = pieceLabel(cls, kind, t, spId), icon = none ? null : pieceIcon(cls, kind, t, spId);
-  const tag = sp ? (sp.craft ? '조합' : sp.rarity ? '고유' : sp.raid ? '레이드 스페셜' : '스페셜') : dragon ? '용무기' : (!none && t > 0 && raidOf(cls.id, kind, t) ? '레이드' : '일반');
+  const tag = sp ? (sp.craft && !sp.craft.special ? '조합' : sp.rarity ? '고유' : sp.raid ? '레이드 스페셜' : '스페셜') : dragon ? '용무기' : (!none && t > 0 && raidOf(cls.id, kind, t) ? '레이드' : '일반');
   const after = withPiece(cls, kind, t, spId);
   const A = gearStats(cls, g0), B = gearStats(cls, after);
   // -- the piece
@@ -4034,7 +4037,7 @@ function openPiecePop(kind, t, spId = null) {
   if (!none && !G) btns.push(['강화', '', () => { closePiecePop(); forgeTab = '강화'; openForge(); }, 'ep-go']);
   // where to get / make it
   if (!none && !G) {
-    if (sp && sp.craft) btns.push(['조합하러', '', () => { closePiecePop(); openForge(); }, 'ep-go']);
+    if (sp && sp.craft && !sp.craft.special) btns.push(['조합하러', '', () => { closePiecePop(); openForge(); }, 'ep-go']);
     else if (sp && !sp.rarity) {
       const stg = STAGES.find(s => s.id === sp.src) || RAIDS.find(r => r.id === sp.src);
       if (stg) btns.push(['사냥터 보기', '', () => { closePiecePop(); $('#equip').hidden = true; pickedStage = stg; mapTab = stg.raid ? 'raid' : 'list'; showScreen('stages'); }, 'ep-go']);
@@ -4296,11 +4299,11 @@ function codexItems(cls) {
     if (sp.craft && sp.craft.only && !sp.craft.only.includes(cls.id)) continue;
     if (sp.kind === 'shield' && !hasShield(cls.id)) continue;
     const t = specialBase(sp, cls.id);
-    let from = sp.craft ? `대장장이 조합: ${sp.craft.from ? specialName(SPECIAL[sp.craft.from], cls.id) + ` ★${starMaxOf(cls, 'sp:' + sp.craft.from)} + ` : ''}${Object.entries(sp.craft.mats).map(([id, n]) => `${MATS[id].name} ${n}`).join(' + ')} + ${won(sp.craft.gold)}`
+    let from = sp.craft && !sp.craft.special ? `대장장이 조합: ${sp.craft.from ? specialName(SPECIAL[sp.craft.from], cls.id) + ` ★${starMaxOf(cls, 'sp:' + sp.craft.from)} + ` : ''}${Object.entries(sp.craft.mats).map(([id, n]) => `${MATS[id].name} ${n}`).join(' + ')} + ${won(sp.craft.gold)}`
       : sp.srcName;
     // 화려한 망토 (capes.js): 주된 길은 보스 드랍 — 그 땅·레이드 이름을 앞에
     if (sp.craft && sp.craft.flashy) from = `${sp.craft.dropFrom.map(needsName).join('·')} 보스 드랍${sp.craft.rare ? ' (아주 드물게)' : ''} · 또는 ${from}`;
-    out.push({ sp, grade: sp.craft ? 'craft' : 'special', kind: sp.kind, name: specialName(sp, cls.id),
+    out.push({ sp, grade: sp.craft && !sp.craft.special ? 'craft' : 'special', kind: sp.kind, name: specialName(sp, cls.id),
       icon: pieceIcon(cls, sp.kind, t, sp.id) || picture(craftPicture(sp, cls.id, b.includes('sp:' + sp.id) ? starOf(cls, 'sp:' + sp.id) : 1)),
       pow: specialPower(sp, cls.id), owned: b.includes('sp:' + sp.id), from,
       opt: [sp.opt.text, sp.gyeok && GYEOK[sp.gyeok] ? GYEOK[sp.gyeok].name : '', sp.ward ? `${STATUS[sp.ward].name} 막기` : ''].filter(Boolean).join(' · '),
@@ -4312,14 +4315,15 @@ function codexItems(cls) {
 
 /** 도감의 무기 순서 (무기 등급 재점검 2026-11-29, 사용자 "도감 내 무기 정렬도 꼭"): the ladder — 일반 → 보스·레이드 스페셜 → 레이드 세트
  *  → 전설 조합(줄마다 단계 순) → 심낫류(청룡 → 군주 → 악마 → 청련지옥구겸) → 사신수 지존 → 심연 고유·태초 → 현대 총 → 사흉수 1~3단(귀문·환영·천마,
- *  줄마다 1단 → 2단) → 용무기(제일~제십) → 용무기 백. Within a group by grade. Other kinds keep their order (after the weapons). */
+ *  줄마다 1단 → 2단) → 용무기(제일~제십) → 스페셜 용무기 백(원작 GM 용X제구'백, 16.8) → 불멸 용무기(18.2). Within a group by grade. Other kinds keep their order (after the weapons). */
 const SAHYUNG_LINE = { gwimun1: [0, 1], gwimun2: [0, 2], hwan1: [1, 1], hwan2: [1, 2], cheon1: [2, 1], cheon2: [2, 2] };
 function craftDepth(c) { let n = 0; for (let x = c; x && x.from && n < 9; x = SPECIAL[x.from] && SPECIAL[x.from].craft) n++; return n; }
 function craftRoot(c) { let x = c; for (let n = 0; x && x.from && n < 9; n++) x = (SPECIAL[x.from] && SPECIAL[x.from].craft) || null; return x || c; }
 function weaponLadderKey(it) {
   const sp = it.sp, c = sp && sp.craft, pw = typeof it.pow === 'number' ? it.pow : 0;
   if (it.dragon) return [9, 0, 0];
-  if (c && c.fromDragon) return [10, 0, 0];
+  if (c && c.special && c.sahyung === 'baek') return [10, 0, 0];
+  if (c && c.fromDragon) return [11, 0, 0];
   if (c && c.sahyung && SAHYUNG_LINE[c.sahyung]) return [8, ...SAHYUNG_LINE[c.sahyung]];
   if (c && (c.city || c.egg)) return [7, pw, 0];
   if (it.abyss) return [6, it.abyss === 'taecho' ? 1 : 0, 0];
@@ -4558,11 +4562,11 @@ function openCraft(sink = null) {
     if (c.legend && c === CRAFTS.find(x => x.legend)) head('조합 · 전설 장비 (현대 바람의나라)');
     if (c.sinsu && c === CRAFTS.find(x => x.sinsu && (!x.only || x.only.includes(cls.id)))) head('조합 · 사신수 지존 장비 (성물 4종 → 신수의 격)');
     if (c.judge && c === CRAFTS.find(x => x.judge)) head('조합 · 심낫류 (청룡 심판의낫 → 군주 → 악마 심판의낫 → 청련지옥구겸 · 공용 · 하이브리드·생명력)');
-    if (c.egg) continue; // (사흉수 이스터 에그: 조합 없음, 드랍만)
+    if (c.egg || c.special) continue; // (사흉수 이스터 에그·스페셜 용무기 백: 조합 없음, 드랍만)
     if (c.group && c === CRAFTS.find(x => x.group === c.group && (!x.only || x.only.includes(cls.id)))) head(c.group);
     // An evolution is made out of its base piece at ★5, which goes into the making.
     const baseKey = c.from && 'sp:' + c.from, base = c.from && SPECIAL[c.from];
-    const dk0 = `weapon:${dragonTier(cls)}`, dragonOk = !c.fromDragon || (b.includes(dk0) && starOf(cls, dk0) >= DRAGON_MAX); // (용무기 백: 제십이 있어야)
+    const dk0 = `weapon:${dragonTier(cls)}`, dragonOk = !c.fromDragon || (b.includes(dk0) && starOf(cls, dk0) >= DRAGON_MAX); // (불멸 용무기: 제십이 있어야)
     // (a piece of one step — 악마 심판의낫 — is at its top at ★1: 청련지옥구겸 is made out of it as it is)
     const baseTop = c.from ? starMaxOf(cls, baseKey) : 5;
     const baseOk = (!c.from || (b.includes(baseKey) && starOf(cls, baseKey) >= baseTop)) && dragonOk;
@@ -4647,7 +4651,7 @@ function openCraft(sink = null) {
     const star = starOf(cls, key), copies = copiesOf(cls, key);
     const [kind, t] = key.split(':');
     const sp0 = key.startsWith('sp:') ? SPECIAL[key.slice(3)] : null;
-    const name = sp0 ? (sp0.craft ? '◆' : '★') + specialName(sp0, cls.id) : pieceName(cls, kind, +t);
+    const name = sp0 ? (sp0.craft && !sp0.craft.special ? '◆' : '★') + specialName(sp0, cls.id) : pieceName(cls, kind, +t);
     const top = starMaxOf(cls, key), dragon = isDragonKey(cls, key);
     // Crafted pieces (and the 용무기) never drop twice: their stars are paid in materials.
     // (and the 고유 — 심연·태초 —: one of a kind, its stars paid in materials as a crafted piece's)
@@ -4728,7 +4732,7 @@ function forgeTabOf(sec) {
 function openForge() {
   const list = [];
   openCraft(list);
-  // (무기 등급 재점검 2026-11-29) 용무기 백 is the 용무기's next step: shown in the 용무기 tab right after the 용무기 (제일~제십).
+  // (무기 등급 재점검 2026-11-29) the 용무기's next step (now 불멸 용무기, cr_sh_dragon): shown in the 용무기 tab right after the 용무기 (제일~제십).
   {
     const cls0 = G ? G.cls : chosenClass, bk = SPECIAL.cr_sh_dragon, dsec = `조합 · ${cls0.name}의 용무기`;
     const i = bk ? list.findIndex(e => e.name === specialName(bk, cls0.id) || e.name.startsWith(specialName(bk, cls0.id) + ' (')) : -1;
@@ -8864,7 +8868,7 @@ function rollCityGun(e) {
 // ---- 전리품 (단계별 장비 검토 2 2026-11-29, 사용자 "전부 다 조합이라 파밍의 재미가 떨어지기도 하고") ----
 // 사흉수·이계의 도시 장비(cr_sh_·cr_ct_, 총 제외)는 조합이 아니면 스페셜 몫(보스 3% × 그 땅 스페셜 여섯~여덟 중 하나)으로만 —
 // 한 판에 0.5% 남짓, 사실상 조합뿐이었다. 이제 그 장비가 떨어지는 곳(craft.dropFrom)의 레이드 승리·사냥터 보스가 따로 GEAR_FIND
-// 확률로 완성품 하나를 떨어뜨린다(아직 없는 것 먼저; 용무기 백은 제십을 바쳐야 하므로 조합만). 사용자 방향: 직드랍은 아주 드문 대박이고
+// 확률로 완성품 하나를 떨어뜨린다(아직 없는 것 먼저; 불멸 용무기는 제십을 바쳐야 하므로 조합만, 스페셜 용무기 백은 rollSpecial 몫). 사용자 방향: 직드랍은 아주 드문 대박이고
 // 조합이 주된 길(그리고 천장) — 레이드 승리 3%, 사냥터 보스 1.5%(위험도 보상 배수), 천장 없음(pity 값이 있으면 progress.findDry로 셈).
 // 전에는 스페셜 몫(rollSpecial, 보스 3% + 천장 4%씩)에 섞여 사냥 한 판에 약 4%(그 땅 스페셜 일곱 중 둘) — 이제 그 몫에서 빼고 여기만.
 // 완성품은 ★`star`로 떨어져(조합은 ★1) 같은 보스를 다시 돌 까닭이 되고, 이미 가진 것이면 그 장비의 별 하나(★5까지; 다 찼으면 겁화 `spare`).
@@ -19135,7 +19139,7 @@ function yGearVariants(cls, gear) {
     // 백호환령부 is not worn on the back: it walks beside the hero (updatePet).
     if (sp === 'cr_sinsu_baekho') continue;
     let v = null;
-    // 용무기 백 (items.js BAEK_DRESS): the class's own 용무기 제십 as it is worn, in its pearl dress (no GM 백류 picture).
+    // (옛 진주빛 용무기 백 — items.js BAEK_DRESS: the class's own 용무기 제십 in its pearl dress; no piece is so now)
     if (kind === 'weapon' && sp && SPECIAL[sp] && SPECIAL[sp].baek) {
       const dl = DRAGON_LOOK[cls.id] && DRAGON_LOOK[cls.id][DRAGON_MAX];
       v = dl && H.layers.weapon && H.layers.weapon['c' + dl] ? 'c' + dl : map['dragon' + DRAGON_MAX] || map['t' + dragonTier(cls)];
@@ -20863,7 +20867,7 @@ function drawHero(now, hidden) {
     hy += (p.hdy || 0) * k * 0.6;
   }
   if (!hidden) capeGlow(p, hx, hy, now); // (화려한 망토: 위 단계의 빛)
-  if (!hidden) heroAura(p, hx, hy, now); // (용무기 백: 흰 오러)
+  if (!hidden) heroAura(p, hx, hy, now); // (무기 외형 등급: 용무기 백 흰 오러, 불멸 용무기 핏빛·금빛)
   if (drawYhero2(G.cls, p.gear, p, hx, hy, yPose, hidden ? 0.45 : 1)) return;
   // (a class 연's layers do not have falls back to 연's first figures; nothing for the moment a sheet is loading)
   drawYhero(G.cls.id, p.gear ? p.gear.armor : 0, p, hx, hy, yPose, hidden ? 0.45 : 1);
@@ -20975,7 +20979,20 @@ function drawWeaponAura(V, x, y, now, k = 1) {
     ctx.rotate(now * 1.2);
     const rr = r * 0.95;
     ctx.drawImage(auraSprite('ring', V.color), -rr, -rr, rr * 2, rr * 2);
+    // 맨 꼭대기(불멸 용무기): 안쪽에 금빛(각인이 있으면 그 색) 고리 하나 더, 거꾸로 돌며
+    if (T.ring2) {
+      ctx.rotate(-now * 2.6);
+      ctx.globalAlpha = Math.min(0.9, a * 1.2);
+      const r2 = rr * 0.66;
+      ctx.drawImage(auraSprite('ring', V.ring2 || V.mote || V.color), -r2, -r2, r2 * 2, r2 * 2);
+    }
     ctx.restore();
+  }
+  for (let i = 0; i < (T.embers || 0); i++) {
+    // 발밑에서 오르는 불티(금빛), 오르며 작아지고 사라짐
+    const u = (now * 0.7 + i / T.embers) % 1, ex = x + Math.sin(i * 2.4 + now * 1.7) * 13 * k, ey = y - 4 - u * 52 * k, s = (3.4 - 2 * u) * k;
+    ctx.globalAlpha = 0.9 * Math.sin(u * Math.PI);
+    ctx.drawImage(auraSprite('mote', V.mote || V.color), ex - s, ey - s, s * 2, s * 2);
   }
   for (let i = 0; i < T.motes; i++) {
     // motes going round the body, rising and falling a little (in front half brighter)
@@ -22235,6 +22252,21 @@ window.__abyssDrop = u => {
 };
 window.__openPortal = t => openPortal(t);
 window.__wear = (k, t, sp) => wear(k, t, sp); // test: put on a piece
+// test: the hero's worn look at given clips and frames ([['idle_down', 0], ['atk_side', 2] …]) as PNG data URLs (each direction and pose)
+window.__heroPose = async poses => {
+  const cls = G.cls, H = M.yhero2 && M.yhero2[cls.id], gear = G.player.gear;
+  if (!H) return null;
+  const L = heroLookOf(cls, H, gear, {}, yGearVariants(cls, gear || {}));
+  let sheets = null;
+  for (let i = 0; i < 200 && !L.done; i++) {
+    sheets = heroLookSheets(L);
+    if (sheets && L.ready) break;
+    await Promise.all(L.parts.map(x => layerEntry(x[2]).p));
+    await new Promise(r => setTimeout(r, 40));
+  }
+  if (!sheets) return null;
+  return poses.map(([n, f]) => { const a = H.anims[n]; return a ? heroFrameMake(L, sheets, a, Math.min(f, a.n - 1)).toDataURL() : null; });
+};
 // test: the added armour (armory.js) and the worn layers a class's saved gear picks
 window.__armory = () => SPECIALS.filter(s => s.craft && s.craft.group).map(s => ({ id: s.id, kind: s.kind,
   classes: CLASSES.map(c => c.id).filter(c => (!s.craft.only || s.craft.only.includes(c)) && (s.kind !== 'shield' || hasShield(c))) }));

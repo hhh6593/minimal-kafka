@@ -3345,7 +3345,8 @@ function spellFx(id, lv) {
 // dodge: how much better it reads a red floor; edge: its hand (how fast it acts on an order).
 // The most 전투력 a class can have (game.js __maxPower at Lv 60): a fighter is never above its class's.
 // (2026-11-28: 7.8만 with a shield, 7.22만 without, the 최종 무기 in — was 7.55만·6.88만.)
-// (사흉수 확장 2026-11-28: 8.14만·7.58만 — 용무기 백·마령흑월갑, 위 둘 다 그 전 꼭대기의 +4.4~4.9%)
+// (사흉수 확장 2026-11-28: 8.14만·7.58만 — 용무기 백(지금 불멸 용무기, 같은 자리·18.2)·마령흑월갑, 위 둘 다 그 전 꼭대기의 +4.4~4.9%)
+// (불멸 용무기·백 특수 아이템 2026-11-29: 꼭대기 무기는 같은 아이디·등급·옵션이라 __maxPower 그대로 — 스페셜 백 16.8은 꼭대기 아래)
 // (무기 등급 재점검 2026-11-29: 7.72만·7.15만 — 사흉 1·2단·용무기 백·SG의 공격력 옵션 ×1.15가 빠져 백이 문서의 18.2(제십 위 1등급)로;
 //  그 옵션이 전투력을 8.14만까지 부풀렸다. 레이드 세트 ★ 0.25(사흉수 이후)·심연 고유 ★ 0.1도. __maxPower Lv60 11직업 측정값)
 // CAPE_CP_ALLOW: 망토 몫의 손잡이 — '화려한 망토' 작업이 망토를 더하면 그 꼭대기 망토의 전투력 몫(game.js __maxPower 전/후 차이)을 여기 넣는다.
@@ -3694,6 +3695,11 @@ function aiGear(W, cls, tier, g) {
       else if (fam === 'jujak' && sp('cr_sinsu_jujak', null)) { gear.glow = '#ff7a2a'; desc.unshift('주작선장'); }
       else if (fam === 'akma' && sp('cr_judge_weapon3', null)) { gear.glow = '#b0100a'; desc.unshift('악마 심판의낫'); }
       if (!gear.glow && layer('s_tc_' + c)) { gear.glow = '#ffd75a'; desc.unshift('태초의 무기'); }
+      // 스페셜 용무기 백 (sahyung.js SAHYUNG_BAEK, 2026-11-29): 절정 몇은 그 드문 스페셜을 든다(원작 GM 용X제구'백 레이어, 흰 오러).
+      if (tier !== 'peak' && Math.random() < 0.1) {
+        const S0 = SPECIAL.cr_baek_special, lay = S0 && S0.craft.worn[c];
+        if (lay && top && top[lay] && sp('cr_baek_special', null)) { delete gear.aiLayer; gear.glow = '#ffffff'; desc.unshift(specialName(S0, c)); }
+      }
       if (gear.glow) gear.wLabel = desc[0];
       // Its armour: 현무불괴갑 (wings), a 무신 set with its 기운, or the 용 파천갑.
       const r = Math.random(), s = pick(['cheong', 'baekho', 'jujak', 'hyeonmu']);
@@ -3703,18 +3709,19 @@ function aiGear(W, cls, tier, g) {
       if (hasShield(c)) sp(pick(['cr_shield_jibae', 'cr_shield_sura']), null);
       // 초절정고수 (사흉수 확장): 사흉수의 무기·방어구를 입는다 (원작 GM 무기 레이어가 있는 빌드에서).
       if (tier === 'peak') {
-        // (무기 등급 재점검 2026-11-29: 청련지옥구겸도 이 급의 무기; 용무기 백은 이제 그 직업의 제십 모습(진주빛) — 레이어 대신 제십의 그림이 있으면)
-        const w = pick(['cr_sh_gwimun2', 'cr_sh_hwan2', 'cr_sh_cheon2', 'cr_sh_cheon2', 'cr_sh_dragon', 'cr_sh_dragon', 'cr_judge_weapon4']);
+        // (무기 등급 재점검 2026-11-29: 청련지옥구겸도 이 급의 무기. 2026-11-29 불멸 용무기: 꼭대기 cr_sh_dragon은 원작 불멸용X'5강 레이어,
+        //  스페셜 용무기 백(원작 GM 용X제구'백)도 가끔)
+        const w = pick(['cr_sh_gwimun2', 'cr_sh_hwan2', 'cr_sh_cheon2', 'cr_sh_cheon2', 'cr_sh_dragon', 'cr_sh_dragon', 'cr_sh_dragon', 'cr_judge_weapon4', 'cr_baek_special']);
         const S0 = SPECIAL[w], lay = S0 && (S0.baek ? 'baek' : S0.wornAll ? S0.wornAll : S0.craft.worn && S0.craft.worn[c]);
         if (lay && (lay === 'baek' || (top && top[lay])) && sp(w, null)) {
           delete gear.aiLayer;
-          gear.glow = w === 'cr_sh_dragon' ? '#ffffff' : w === 'cr_judge_weapon4' ? '#1a0a20' : '#c08aff';
+          gear.glow = w === 'cr_sh_dragon' ? '#ff4a2a' : w === 'cr_baek_special' ? '#ffffff' : w === 'cr_judge_weapon4' ? '#1a0a20' : '#c08aff';
           desc[0] = gear.wLabel = specialName(SPECIAL[w], c);
         }
         sp(pick(['cr_sh_armor3', 'cr_sh_armor3', 'cr_sh_armor2']), '사흉수 방어구');
         sp(pick(['cr_sh_helm3', 'cr_sh_helm2']), null);
         // 화려한 망토 (capes.js) 위 단계: 흑염룡의기운·파멸: 브리트라광륜·백룡의기운(백과 짝)·화룡의기운·오리엔탈샤인날개
-        sp(w === 'cr_sh_dragon' && Math.random() < 0.6 ? 'cr_cape_x_baekryong' : pick(['cr_cape_x_heukyeom', 'cr_cape_x_britra', 'cr_cape_x_hwaryong', 'cr_cape_x_oriental']), null);
+        sp(w === 'cr_baek_special' && Math.random() < 0.6 ? 'cr_cape_x_baekryong' : w === 'cr_sh_dragon' && Math.random() < 0.5 ? 'cr_cape_x_heukyeom' : pick(['cr_cape_x_heukyeom', 'cr_cape_x_britra', 'cr_cape_x_hwaryong', 'cr_cape_x_oriental']), null);
       } else if (Math.random() < 0.45) {
         // 절정: 아래 단계 화려한 망토 몇 (사신수·이계·사흉 1단·심연)
         sp(pick(['cr_cape_x_jujak', 'cr_cape_x_cyber', 'cr_cape_x_guwon', 'cr_cape_x_cheonma', 'cr_cape_x_janhok']), null);

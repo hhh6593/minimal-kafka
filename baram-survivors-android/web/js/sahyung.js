@@ -2,7 +2,8 @@
 // 다른 모든 조합 장비 뒤에 특수 장비('sp:' + id)로 넣는다(저장된 자리는 하나도 안 움직인다).
 //
 // 무기는 원작(스타일룸 xoxd 카탈로그 tools/item_catalog.json)의 GM 무기 세 계열을 단계마다: 귀문류(진산 → 진혼), 환영류(은성 →
-// 금성뇌), 천마류(천육 → 천사), 그 위에 용무기의 다음 단계 '백'(제십 위, 흰 오러). 이름은 'GM'을 뗀 원작 이름, 그림은 원작
+// 금성뇌), 천마류(천육 → 천사), 그 위에 용무기의 다음 단계 **불멸 용무기**(제십 위, 원작 불멸용X'5강, 핏빛·금빛 오러 — 2026-11-29 사용자
+// "용무기 백 버전은 원본 게임에 있는 불멸 용무기로 변경"). 용무기 백(원작 GM 용X제구'백, 흰 오러)은 다시 특별한 아이템(스페셜 드랍: SAHYUNG_BAEK). 이름은 'GM'을 뗀 원작 이름, 그림은 원작
 // 아이템 렌더(icons), 손에 든 모습은 원작 착용 렌더를 연 영웅 손에 옮긴 레이어(tools/sahyung_assets.py worn: "s_sh_<계열>_<직업>").
 // 직업의 무기 종류가 그 계열에 없으면(원작 GM에 창·화도 등이 없음) 같은 계열의 비 GM·진' 이름, 그다음 비슷한 종류(창 → 월·장,
 // 격투가 → 단봉·선, 도깨비 → 화도·곤 …: tools/sahyung_worn.json).
@@ -12,7 +13,8 @@
 // 등급(장비 티어, 무기 ★1 → ★5; starStep 0.25 — 원래 장비의 별 하나 0.5보다 작게):
 //   1단 사냥터 보스(L27~30): 귀문진산·환영은성·천마천육 15 → 16 (악마 심판의낫 15.3·용무기 제십 17.2 아래; 무기 등급 재점검 2026-11-29: 공격력 옵션 없음)
 //   2단 사흉수 레이드·아수라: 귀문진혼·환영금성뇌 16.2 → 17.2 (제십과 같은 끝)
-//   3단 암흑왕: 천마천사 16.8 → 17.8, 용무기 백 18.2 (별 없음, 제십을 가진 직업만: fromDragon)
+//   3단 암흑왕: 천마천사 16.8 → 17.8, 불멸 용무기 18.2 (별 없음, 제십을 가진 직업만: fromDragon — 저장 아이디 cr_sh_dragon 그대로)
+//   스페셜: 용무기 백 16.8 (별 없음, 암흑왕·피의 제단 레이드와 심연 대성당 보스의 스페셜 몫으로만, 조합 없음)
 // 이스터 에그: 현대 총 셋(TRG-21·SG-870.v2·M4A1.Aim, 원작 카탈로그에 있는 무기) — 사흉수의 땅·레이드 보스가 아주 드물게
 // (egg: 그 자리의 스페셜 몫 중 이 확률로만 남김), 조합 없음, 13.5 별 없음(재미, 주력 아님).
 
@@ -31,16 +33,22 @@ export const SAHYUNG_PIC = {
   cheon2: { warrior: 'GM천마천사검', rogue: 'GM천마천사검', mage: 'GM천마천사봉', poet: 'GM천마천사장', archer: 'GM천마천사궁', lancer: 'GM천마천사장', monk: 'GM천마천사단봉', magus: 'GM천마천사단봉', celestial: 'GM천마천사장', dokkaebi: '천마천사화도', reaper: 'GM천마천사명도' },
   dragon: { warrior: "GM용마제구검'백", rogue: "GM용천제구검'백", mage: "GM용랑제구봉'백", poet: "GM용겸제구봉'백", archer: "GM용섬제구궁'백", lancer: "GM용신제구장'백", monk: "GM용화제구단봉'백", magus: "GM용화제구단봉'백", celestial: "GM용주제구도'백", dokkaebi: "GM용겸제구봉'백", reaper: "GM용라제구명도'백" },
 };
+// 불멸 용무기 (원작 스타일룸 '불멸용X…'1~5강' — 강마다 그림이 같아 '5강을 씀): 그 직업 용무기 줄의 머리(gyeok.js dragonGyeok)와 같은 것.
+// 원작에 그 머리의 불멸이 없는 둘은 가까운 것: 창 용무(무사) → 불멸용신장(장, GM 백류 때도 용신제구장'백), 용린퇴(도깨비) → 불멸용설도
+// (도: 다른 사흉 무기에서 도깨비가 드는 화도와 같은 결). 격투가(용비제N권갑)는 원작 같은 머리의 불멸용비겸.
+export const BULMYEOL_PIC = { warrior: "불멸용마검'5강", rogue: "불멸용천검'5강", mage: "불멸용랑봉'5강", poet: "불멸용겸봉'5강", archer: "불멸용섬궁'5강",
+  lancer: "불멸용신장'5강", monk: "불멸용비겸'5강", magus: "불멸용화단봉'5강", celestial: "불멸용주도'5강", dokkaebi: "불멸용설도'5강", reaper: "불멸용라명도'5강" };
+const BULMYEOL = byClass(c => BULMYEOL_PIC[c].replace(/'\d강$/, ''));
 // 용무기 '백'의 이름: 그 직업 용무기 줄의 제구 이름 + '백 (원작 GM 백류의 이름 꼴)
 const DRAGON_BAEK = { warrior: "용마제구검'백", rogue: "용천제구검'백", mage: "용랑제구봉'백", poet: "용겸제구봉'백", archer: "용섬제구궁'백", lancer: "용무제구창'백", monk: "용비제구권갑'백", magus: "용화제구단봉'백", celestial: "용주제구도'백", dokkaebi: "용린제구퇴'백", reaper: "용라제구명도'백" };
 
 // 무기의 바탕 모양(그림이 없는 빌드에서): 선계 레이드 세트의 무기 — 모든 줄에 이미 있는 이름(새 자리를 안 만든다)
 const LOOK = { warrior: '청룡의검', rogue: '진아광검', mage: '해룡의지팡이', poet: '백운장', archer: "극'흑일신궁", lancer: '천부연극', monk: '백운권갑', magus: '금홍비단봉', celestial: '금홍비포', dokkaebi: '금홍퇴', reaper: '바람홍옥명도' };
 
-const G_W = '조합 · 사흉수 무기 (귀문·환영·천마류 → 용무기 백)';
+const G_W = '조합 · 사흉수 무기 (귀문·환영·천마류 → 불멸 용무기)';
 const G_A = '조합 · 사흉수 방어구 (환웅 6성·9성 → 마령흑월)';
 // ---- 사흉수 장비 수치 (retune here) ----
-export const SAHYUNG_TIER = { w1: 15, w2: 16.2, w3: 16.8, baek: 18.2, a1: 14.5, a2: 15.6, a3: 16.6, h1: 13.5, h2: 14.8, h3: 15.6, egg: 13.5, starStep: 0.25 };
+export const SAHYUNG_TIER = { w1: 15, w2: 16.2, w3: 16.8, bulmyeol: 18.2, baek: 16.8, a1: 14.5, a2: 15.6, a3: 16.6, h1: 13.5, h2: 14.8, h3: 15.6, egg: 13.5, starStep: 0.25 };
 const T = SAHYUNG_TIER;
 
 const weapon = (fam, o) => ({
@@ -71,10 +79,11 @@ export const SAHYUNG = [
     mats: { hyeoljeong: 15, essence: 15, kalpa: 25, scroll: 3 }, gold: 45000 }),
   weapon('hwan2', { pow: T.w2, opt: 'haste', from: 'cr_sh_hwan1', needs: 'raid_asura', dropFrom: ['raid_asura'],
     mats: { amgyeol: 6, hyeoljeong: 10, essence: 15, kalpa: 25, scroll: 3 }, gold: 45000 }),
-  // ---- 3단: 암흑왕 → 천마천사 (천마천육 ★5에서), 용무기 백 (용무기 제십을 가진 직업, 별 없음, 흰 오러)
+  // ---- 3단: 암흑왕 → 천마천사 (천마천육 ★5에서), 불멸 용무기 (용무기 제십을 가진 직업, 별 없음, 핏빛·금빛 오러; 아이디는 옛 용무기 백의 것)
   weapon('cheon2', { pow: T.w3, opt: 'boss', from: 'cr_sh_cheon1', needs: 'raid_amheuk', dropFrom: ['raid_amheuk'],
     mats: { amgyeol: 12, hyeoljeong: 12, essence: 20, kalpa: 30, scroll: 3 }, gold: 60000 }),
-  weapon('dragon', { pow: T.baek, opt: 'haste', stars: 1, fromDragon: true, aura: 'white', needs: 'raid_amheuk', name: DRAGON_BAEK,
+  weapon('dragon', { pow: T.bulmyeol, opt: 'haste', stars: 1, fromDragon: true, aura: 'bulmyeol', needs: 'raid_amheuk', name: BULMYEOL,
+    picName: BULMYEOL_PIC, worn: byClass(c => `s_sh_bulmyeol_${c}`),
     mats: { amgyeol: 15, silver3: 3, pearl: 3, essence: 20 }, gold: 80000 }),
   // ---- 방어구: 환웅 '6성(1단 사냥터) → '9성(사흉수·아수라 레이드) → 마령흑월(암흑왕)
   armor('cr_sh_armor1', 'armor', byClass(c => `GM환웅의${HW_ARMOR[c]}'6성`), each(7100265), { pow: T.a1, opt: 'life', needs: 'sh_beach',
@@ -99,12 +108,23 @@ for (const [k, n, opt] of [['trg', 'TRG-21', 'boss'], ['sg', 'SG-870.v2', 'guard
     mats: {}, gold: 0 });
 }
 
-/** The 백 aura: drawn round the hero who wears a piece with craft.aura (game.js drawHero). */
-export const SAHYUNG_AURA = { white: { r: 34, a: 0.55, pulse: 0.12, color: '255,255,255' } };
+// 용무기 백 — 특별한 아이템 (2026-11-29, 사용자 "기존처럼 백은 특별한 아이템으로 두자 … 백은 원래도 용~9의 외형이고 스타일룸에 있어"):
+// 원작 스타일룸의 GM 용X제구'백(용무기 제구 모양의 흰 무기) 그대로 — 그림·착용 레이어는 처음 사흉수 확장 때의 것(s_sh_dragon_<직업>).
+// 조합 없음: 암흑왕·피의 제단 레이드와 심연 대성당 보스의 스페셜 몫(game.js rollSpecial: 그 자리 스페셜 셋과 나란히 하나)으로만.
+// 등급 16.8(별 없음): 제구 16.4와 제십 17.2 사이, 3단 천마천사 ★1과 같은 줄 — 불멸 18.2 아래. 스페셜은 꼭대기가 아니라 '드문 대박':
+// 용무기 줄을 다 밟지 않아도 제구'백의 격과 흰 오러를 얻는 길. 맨 끝에 넣어(items.js 망토 뒤) 저장된 자리는 하나도 안 움직임.
+export const SAHYUNG_BAEK = {
+  id: 'cr_baek_special', group: '스페셜 · 용무기 백', kind: 'weapon', legend: true, special: true, sahyung: 'baek', pic: 'name', noCoordi: true,
+  name: DRAGON_BAEK, picName: SAHYUNG_PIC.dragon, worn: byClass(c => `s_sh_dragon_${c}`), look: LOOK, starStep: T.starStep,
+  pow: T.baek, opt: 'haste', stars: 1, aura: 'white', dropFrom: ['raid_amheuk', 'raid_abyss', 'ab_cathedral'], mats: {}, gold: 0,
+};
+
+/** The auras of the top dragon weapons (craft.aura → items.js weaponVisual): 백 흰빛, 불멸 핏빛 + 금빛 알갱이. */
+export const SAHYUNG_AURA = { white: { color: '255,255,255', mote: '235,245,255' }, bulmyeol: { color: '255,58,36', mote: '255,206,96' } };
 
 /** Every picture these pieces show (tools/sahyung_assets.py icons). */
 export function sahyungNames() {
   const out = new Set();
-  for (const c of SAHYUNG) for (const v of Object.values(typeof c.picName === 'string' ? { x: c.picName } : c.picName)) out.add(v);
+  for (const c of [...SAHYUNG, SAHYUNG_BAEK]) for (const v of Object.values(typeof c.picName === 'string' ? { x: c.picName } : c.picName)) out.add(v);
   return [...out];
 }

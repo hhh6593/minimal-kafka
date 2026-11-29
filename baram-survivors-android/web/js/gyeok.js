@@ -178,6 +178,8 @@ export const SH_TINT = {
   blood: 'hue-rotate(-14deg) saturate(1.7) brightness(0.8) contrast(1.3)',
   cheonma: 'hue-rotate(-18deg) saturate(1.9) brightness(0.58) contrast(1.6)',
   baek: 'grayscale(1) brightness(1.9) contrast(0.85)',
+  // 불멸 용무기: 원작 불멸용X'5강의 검은 날·금 장식·핏빛 구슬에 맞춘 핏빛 금룡
+  bulmyeol: 'sepia(1) saturate(5) hue-rotate(-28deg) brightness(1.05) contrast(1.25)',
   hwanung: 'hue-rotate(-95deg) saturate(1.5)',
   heukwol: 'grayscale(1) sepia(1) hue-rotate(195deg) saturate(3.2) brightness(0.62) contrast(1.4)',
   rider: 'grayscale(1) brightness(0.55) contrast(1.6)',
@@ -242,14 +244,14 @@ Object.assign(GYEOK, {
 // 새 장비 → 격 (items.js가 sp.gyeok에 넣음). 격이 생겨도 등급은 안 오름: 이 장비들의 pow는 격을 포함해 짠 사다리 값(items.js gyIn).
 export const NEW_GEAR_GYEOK = {
   cr_sh_gwimun1: 'sh_jinsan', cr_sh_gwimun2: 'sh_jinhon', cr_sh_hwan1: 'sh_eunseong', cr_sh_hwan2: 'sh_geumseong',
-  cr_sh_cheon1: 'sh_cheonyuk', cr_sh_cheon2: 'sh_cheonsa', cr_sh_dragon: 'dragon_baek',
+  cr_sh_cheon1: 'sh_cheonyuk', cr_sh_cheon2: 'sh_cheonsa', cr_sh_dragon: 'dragon_bulmyeol', cr_baek_special: 'dragon_baek',
   cr_sh_armor1: 'sh_hwanung6', cr_sh_helm1: 'sh_hwanung6h', cr_sh_armor2: 'sh_hwanung9', cr_sh_helm2: 'sh_hwanung9h', cr_sh_armor3: 'sh_heukwol', cr_sh_helm3: 'sh_heukwolh',
   cr_sh_gun_trg: 'gun_trg', cr_sh_gun_sg: 'gun_sg', cr_sh_gun_m4: 'gun_m4', cr_ct_gun_ak: 'gun_ak', cr_ct_gun_laser: 'gun_laser',
   cr_ct_armor1: 'ct_rider', cr_ct_helm1: 'ct_riderh', cr_ct_armor2: 'ct_cyber', cr_ct_helm2: 'ct_cyberh', cr_ct_armor3: 'ct_space', cr_ct_helm3: 'ct_spaceh',
 };
 // 격 크기 등급 (game.js gyeokTierOf): 1단·총·우주복·환웅'9성 전설, 2단·3단·백·마령흑월 최종, 나머지 방어구 일반.
 export const NEW_GEAR_TIER = {
-  cr_sh_gwimun1: 'legend', cr_sh_hwan1: 'legend', cr_sh_cheon1: 'legend', cr_sh_gwimun2: 'final', cr_sh_hwan2: 'final', cr_sh_cheon2: 'final', cr_sh_dragon: 'final',
+  cr_sh_gwimun1: 'legend', cr_sh_hwan1: 'legend', cr_sh_cheon1: 'legend', cr_sh_gwimun2: 'final', cr_sh_hwan2: 'final', cr_sh_cheon2: 'final', cr_sh_dragon: 'final', cr_baek_special: 'final',
   cr_sh_gun_trg: 'legend', cr_sh_gun_sg: 'legend', cr_sh_gun_m4: 'legend', cr_ct_gun_ak: 'legend', cr_ct_gun_laser: 'legend',
   cr_sh_armor1: 'normal', cr_sh_helm1: 'normal', cr_sh_armor2: 'legend', cr_sh_helm2: 'normal', cr_sh_armor3: 'final', cr_sh_helm3: 'normal',
   cr_ct_armor1: 'normal', cr_ct_helm1: 'normal', cr_ct_armor2: 'normal', cr_ct_helm2: 'normal', cr_ct_armor3: 'legend', cr_ct_helm3: 'normal',
@@ -438,13 +440,23 @@ export function dragonGyeok(cls, step) {
     mech: step >= 7 ? { strikes: { n: step >= 10 ? 3 : 2, gap: 0.3, focus: true } } : null };
 }
 
-// 용무기 백 (sahyung.js cr_sh_dragon, 제십 위 18.2): 제십의 용X제십격 그대로 한 단계 더 — 같은 한 적을 세 번, 핵심 기술 재사용 -50%,
-// 조금 더 자주·세게(순위 비 (1+0.12·18.2)/(1+0.12·17.2) ≈ 1.04 위로: 피해 7 → 7.6, 확률 24 → 26%), 흰 오러에 맞춘 흰 용(SH_TINT.baek).
+// 불멸 용무기 (sahyung.js cr_sh_dragon, 제십 위 18.2 — 옛 용무기 백의 자리): 제십의 용X제십격이 다 자란 것, 불멸용X격.
+// 같은 한 적을 세 번, 핵심 기술 재사용 -50%, 조금 더 자주·세게(순위 비 (1+0.12·18.2)/(1+0.12·17.2) ≈ 1.04 위로: 피해 7 → 7.6,
+// 확률 24 → 26% — 옛 백의 수치 그대로), 원작 불멸 무기의 핏빛·금빛 용(SH_TINT.bulmyeol)과 맞은 몸의 핏빛 고리.
 // 제십에서 받은 사신수 각인은 그대로 따라온다(game.js applyGear). cls 없이 부르면 이름의 머리만 '용'.
-export function baekGyeok(cls) {
+const DRAGON_HEAD = { warrior: '용마', rogue: '용천', mage: '용랑', poet: '용겸', archer: '용섬', lancer: '용무', monk: '용비', magus: '용화', celestial: '용주', dokkaebi: '용린', reaper: '용라' };
+export function bulmyeolGyeok(cls) {
   const g = dragonGyeok(cls, 10);
-  // (맞은 몸에 허락받은 고리 시트 gx_ring을 흰빛으로: 첫 일격과 뒤 두 번 — 한 몸 크기, game.js gyLand strike가 fx2를 씀)
-  return { ...g, name: g.name + "'백", chance: 0.26, dmg: 7.6, tint: SH_TINT.baek, fx2: 'gx_ring', fx2K: 1.1 };
+  // (맞은 몸에 허락받은 고리 시트 gx_ring을 핏빛으로: 첫 일격과 뒤 두 번 — 한 몸 크기, game.js gyLand strike가 fx2를 씀)
+  return { ...g, name: `불멸${DRAGON_HEAD[cls] || '용'}격`, chance: 0.26, dmg: 7.6, tint: SH_TINT.bulmyeol, fx2: 'gx_ring', fx2K: 1.1 };
+}
+GYEOK.dragon_bulmyeol = bulmyeolGyeok(null);
+// 용무기 백 — 특별한 아이템 (sahyung.js SAHYUNG_BAEK, 16.8): 원작 GM 용X제구'백 그대로, 격도 제구의 용X제구격'백 — 같은 적을 두 번,
+// 핵심 기술 재사용 -35%(제구와 같음), 16.8에 맞춰 제구보다 조금 세게(피해 6.4 → 6.7, 확률 22 → 23%), 흰 용·흰 고리(SH_TINT.baek).
+// 용무기 줄에서 오지 않으므로 사신수 각인은 없음.
+export function baekGyeok(cls) {
+  const g = dragonGyeok(cls, 9);
+  return { ...g, name: g.name + "'백", chance: 0.23, dmg: 6.7, tint: SH_TINT.baek, fx2: 'gx_ring', fx2K: 1.1 };
 }
 GYEOK.dragon_baek = baekGyeok(null);
 

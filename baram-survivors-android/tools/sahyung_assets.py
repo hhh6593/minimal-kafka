@@ -2,7 +2,7 @@
 """사흉수 확장 (2026-11-28)의 그림: 바람의나라 공식 사흉수 소개 페이지의 몬스터 움직임 그림, 원작 아이템 그림.
 
     sahyung_assets.py units NX_DIR GEAR_DIR            몬스터 14종 중 13종 → GEAR_DIR/ysahyung_add/yunit/
-    sahyung_assets.py worn GEAR_DIR YHERO2_SRC [--quick] 원작 GM 무기를 연 영웅 손에 → GEAR_DIR/ysahyung_add/worn/
+    sahyung_assets.py worn GEAR_DIR YHERO2_SRC [--quick] [--pieces=a,b]  원작 GM 무기를 연 영웅 손에 → GEAR_DIR/ysahyung_add/worn/
     sahyung_assets.py icons GEAR_DIR [REF_DIR]          무기·방어구 아이템 그림(원작 렌더) → GEAR_DIR/ysahyung_add/gicon/
 
 NX_DIR: https://ssl.nexon.com/s2/game/Baram/2019/event/1219_intro_22B7A45937F57F8D/ 의 움직이는 그림
@@ -169,6 +169,12 @@ def worn(gear, src, *argv):
     wr = os.path.join(work, 'sinsu_worn')
     if not os.path.exists(wr):
         os.symlink(os.path.join(gear, 'sinsu_worn'), wr)
+    # --pieces=a,b: 그 무기만 받고(빠른 받기 없이도 다른 113개를 다시 받지 않게: 걸러 낸 설정으로) 그것만 다시 만든다
+    want = next((set(a.split('=', 1)[1].split(',')) for a in argv if a.startswith('--pieces=')), None)
+    if want:
+        allc = json.load(open(cfg, encoding='utf-8'))
+        cfg = os.path.join(work, 'pieces.json')
+        json.dump({k: v for k, v in allc.items() if k in want or k.startswith('_')}, open(cfg, 'w', encoding='utf-8'), ensure_ascii=False)
     sinsu_worn.fetch(work, cfg, *[a for a in argv if a == '--quick'])
     outd = os.path.join(work, 'built')
     sinsu_worn.build(work, cfg, outd, *[a for a in argv if a.startswith('--pieces=')])
