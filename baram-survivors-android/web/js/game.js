@@ -11,6 +11,7 @@ import { initWar } from './war.js';
 import { initHunt } from './hunt.js';
 import * as Abyss from './abyss.js'; // 심연 개편 (2026-11-28): 빛 지도·봉인된 보스 방·피의 제단
 import { CITY_ROLES, CITY_GROUNDS } from './city.js';
+import { CAPE_DROP, CAPE_GLOW } from './capes.js'; // 화려한 망토 (2026-11-29): 보스 드랍·위 단계의 빛
 import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, guildOf, raidAffixLine } from './league.js';
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
 import { initCostume, bindCoordi, openCoordi, wornCostume, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, dropDyed, releaseCostume } from './costume.js';
@@ -3394,9 +3395,10 @@ function pickGear(g) {
     autoWearDrop(sp.kind, specialBase(sp, G.cls.id), g.sp);
     (G.gained = G.gained || []).push('★' + name);
     saveJson('bs_progress', progress);
-    say(`스페셜 아이템 ${josa(name, '을', '를')} 얻었습니다! (${sp.opt.text})`, 'sys');
-    banner(`★ 스페셜: ${name}`);
-    specialMoment(name);
+    const fl = sp.craft && sp.craft.flashy ? '화려한 망토' : '스페셜'; // (화려한 망토: 그 이름으로)
+    say(`${fl === '스페셜' ? '스페셜 아이템' : fl} ${josa(name, '을', '를')} 얻었습니다! (${sp.opt.text})`, 'sys');
+    banner(`★ ${fl}: ${name}`);
+    specialMoment(name, fl);
     return;
   }
   const b = bag(G.cls), id = `${g.kind}:${g.tier}`;
@@ -4226,8 +4228,10 @@ function codexItems(cls) {
     if (sp.craft && sp.craft.only && !sp.craft.only.includes(cls.id)) continue;
     if (sp.kind === 'shield' && !hasShield(cls.id)) continue;
     const t = specialBase(sp, cls.id);
-    const from = sp.craft ? `대장장이 조합: ${sp.craft.from ? specialName(SPECIAL[sp.craft.from], cls.id) + ' ★5 + ' : ''}${Object.entries(sp.craft.mats).map(([id, n]) => `${MATS[id].name} ${n}`).join(' + ')} + ${won(sp.craft.gold)}`
+    let from = sp.craft ? `대장장이 조합: ${sp.craft.from ? specialName(SPECIAL[sp.craft.from], cls.id) + ' ★5 + ' : ''}${Object.entries(sp.craft.mats).map(([id, n]) => `${MATS[id].name} ${n}`).join(' + ')} + ${won(sp.craft.gold)}`
       : sp.srcName;
+    // 화려한 망토 (capes.js): 주된 길은 보스 드랍 — 그 땅·레이드 이름을 앞에
+    if (sp.craft && sp.craft.flashy) from = `${sp.craft.dropFrom.map(needsName).join('·')} 보스 드랍${sp.craft.rare ? ' (아주 드물게)' : ''} · 또는 ${from}`;
     out.push({ grade: sp.craft ? 'craft' : 'special', kind: sp.kind, name: specialName(sp, cls.id),
       icon: pieceIcon(cls, sp.kind, t, sp.id) || picture(craftPicture(sp, cls.id, b.includes('sp:' + sp.id) ? starOf(cls, 'sp:' + sp.id) : 1)),
       pow: specialPower(sp, cls.id), owned: b.includes('sp:' + sp.id), from,
@@ -4618,7 +4622,7 @@ window.__forgeKeys = c => { const cls = CLASSES[c]; return ['weapon', 'armor', '
 let forgeTab = null, forgePick = null, forgeFresh = true, forgeBusy = false, forgeOut = null, forgeLast = null;
 const lbScroll = { tab: null };
 const forgeKey = e => e.name.replace(/ ★\d+$/, '').replace(/ \(.*\)$/, '');
-const FORGE_TABS = [['사흉수', /사흉수 (무기|방어구)/], ['이계', /현대 (무기|방어구)/], ['용무기', /용무기/], ['재료 장비', /재료 장비/], ['전설', /전설/], ['사신수', /사신수 지존/], ['심낫류', /심낫류|심판의낫/], ['무신 방어구', /사신수 무신/], ['수호신물', /수호신물/], ['투구·방패·망토', /^조합 · (투구|방패|망토)/], ['각인', /각인/],
+const FORGE_TABS = [['사흉수', /사흉수 (무기|방어구)/], ['이계', /현대 (무기|방어구)/], ['화려한 망토', /화려한 망토/], ['용무기', /용무기/], ['재료 장비', /재료 장비/], ['전설', /전설/], ['사신수', /사신수 지존/], ['심낫류', /심낫류|심판의낫/], ['무신 방어구', /사신수 무신/], ['수호신물', /수호신물/], ['투구·방패·망토', /^조합 · (투구|방패|망토)/], ['각인', /각인/],
   ['강화', /강화/], ['신발', /^신발/], ['레이드 상점', /레이드 상점/]];
 function forgeTabOf(sec) {
   const t = FORGE_TABS.find(([, re]) => re.test(sec));
@@ -8710,7 +8714,7 @@ function rollSpecial(e) {
   const kd = e.towerGate ? 'mini' : e.kind; // (신 용궁 탑's guardians as leaders)
   const chance = (kd === 'boss' ? 0.03 + SP_PITY * dry : { mini: 0.02, champ: 0.005, treasure: 0.05 }[kd] || 0.00003 * (G.hunt ? Hunt.rewardK() : 1)) * (dz ? dz.rew : 1); // (영역형: a plain one's share)
   // (and a smith's piece this place drops itself now and then: armory.js dropFrom)
-  const mine = SPECIALS.filter(s => (s.src === G.stage.id || (s.craft && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id)
+  const mine = SPECIALS.filter(s => (s.src === G.stage.id || (s.craft && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id) && !s.craft.flashy // (화려한 망토: rollCape 따로)
     && (!s.craft.only || s.craft.only.includes(G.cls.id)))) && (s.kind !== 'shield' || hasShield(G.cls.id))
     && !(s.craft && s.craft.egg && !(s.craft.home && s.craft.home.includes(G.stage.id)) && Math.random() >= s.craft.egg)); // (사흉수 이스터 에그 총: 그 몫의 egg만큼만; 이계의 도시(home)는 제 몫 그대로)
   if (!mine.length) return;
@@ -8745,6 +8749,35 @@ function rollCityGun(e) {
   say(`${josa(G.boss.name, '이', '가')} 현대 무기를 떨어뜨렸습니다! (${specialName(sp, G.cls.id)})`, 'warn');
   G.gunDrops = (G.gunDrops || 0) + 1;
 }
+
+// 화려한 망토 (capes.js CAPE_DROP): 그 망토의 땅·레이드 보스가 따로 망토 하나(아직 없는 것 먼저, rare는 그 몫만큼만). 못 받은 보스가
+// CAPE_DROP.pity 번 이어지면 반드시(progress.capeDry: 망토가 나오는 땅 모두 합쳐 셈). 떨어질 때 보랏빛 기둥·외침, 주울 때 스페셜의 한 방(specialMoment).
+function rollCape(e) {
+  const capes = SPECIALS.filter(s => s.craft && s.craft.flashy && s.craft.dropFrom.includes(G.stage.id));
+  if (!capes.length) return;
+  const dry = progress.capeDry || 0, k = G.stage.raid ? CAPE_DROP.raid : CAPE_DROP.boss;
+  if (dry + 1 < CAPE_DROP.pity && Math.random() >= k) { progress.capeDry = dry + 1; return; }
+  const b = bag(G.cls), pool = capes.filter(s => !s.craft.rare || Math.random() < s.craft.rare);
+  if (!pool.length) { progress.capeDry = dry + 1; return; }
+  progress.capeDry = 0;
+  const fresh = pool.filter(s => !b.includes('sp:' + s.id)), from = fresh.length ? fresh : pool;
+  const sp = from[Math.floor(Math.random() * from.length)];
+  G.drops.push({ x: e.x - 24, y: e.y, kind: 'gear', gear: { kind: 'cape', tier: specialBase(sp, G.cls.id), sp: sp.id }, beam: '#d6a6ff' });
+  say(`${josa(G.boss ? G.boss.name : '보스', '이', '가')} 화려한 망토를 떨어뜨렸습니다! (${specialName(sp, G.cls.id)})`, 'warn');
+  later(0.8, () => banner(`화려한 망토 · ${specialName(sp, G.cls.id)}`));
+  emote('really', G.player);
+  G.capeDrops = (G.capeDrops || 0) + 1;
+}
+// (test: n bosses felled here — the capes they drop, by id; 0 just reads the state)
+window.__capeDrop = (n = 0) => {
+  const out = {};
+  for (let i = 0; i < n; i++) {
+    const k = G.drops.length;
+    rollCape({ x: G.player.x, y: G.player.y });
+    for (const d of G.drops.slice(k)) if (d.gear && d.gear.sp) out[d.gear.sp] = (out[d.gear.sp] || 0) + 1;
+  }
+  return { ...CAPE_DROP, dry: progress.capeDry || 0, got: G ? G.capeDrops || 0 : 0, out };
+};
 
 /**
  * 끝없는 지옥's weapons (items.js rollAbyssItem): 고유 only, and rare: the boss a third of the time
@@ -8873,6 +8906,7 @@ function killEnemy(e) {
   }
   rollSpecial(e);
   if (e.kind === 'boss' && G.hunt && CITY_GROUNDS.includes(G.stage.id)) rollCityGun(e);
+  if (e.kind === 'boss' && !e.towerGate) rollCape(e); // (화려한 망토)
   if (G.stage.abyss) rollAbyss(e);
   rollMats(e);
   // For the 의뢰: every kill counts, by ground, and bosses by ground.
@@ -20471,10 +20505,42 @@ function drawHero(now, hidden) {
     hx += (p.hdx || 0) * k;
     hy += (p.hdy || 0) * k * 0.6;
   }
+  if (!hidden) capeGlow(p, hx, hy, now); // (화려한 망토: 위 단계의 빛)
   if (!hidden) heroAura(p, hx, hy, now); // (용무기 백: 흰 오러)
   if (drawYhero2(G.cls, p.gear, p, hx, hy, yPose, hidden ? 0.45 : 1)) return;
   // (a class 연's layers do not have falls back to 연's first figures; nothing for the moment a sheet is loading)
   drawYhero(G.cls.id, p.gear ? p.gear.armor : 0, p, hx, hy, yPose, hidden ? 0.45 : 1);
+}
+
+/** 화려한 망토의 빛 (capes.js CAPE_GLOW: 흑염룡의기운·파멸: 브리트라광륜·백룡의기운): 영웅 뒤 가슴께에 둥근 빛 한 장.
+ *  빛 그림은 처음 한 번 캔버스에 그려 두고(capeGlowPic) 프레임마다 그 그림을 'lighter'로 놓으며 알파만 숨쉬듯 — 그러데이션·필터·그림자를
+ *  프레임마다 만들지 않는다. 대항전 등의 다른 영웅에는 없음(플레이어 영웅만). */
+const capeGlowPics = new Map();
+function capeGlowPic(key, A) {
+  let c = capeGlowPics.get(key);
+  if (c) return c;
+  c = document.createElement('canvas');
+  const R = Math.ceil(A.r);
+  c.width = c.height = 2 * R;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(R, R, 1, R, R, R);
+  gr.addColorStop(0, `rgba(${A.color},1)`);
+  gr.addColorStop(0.45, `rgba(${A.color},0.5)`);
+  gr.addColorStop(1, `rgba(${A.color},0)`);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 2 * R, 2 * R);
+  capeGlowPics.set(key, c);
+  return c;
+}
+function capeGlow(p, x, y, now) {
+  const sp = p.gear && p.gear.capeSp && SPECIAL[p.gear.capeSp], key = sp && sp.craft && sp.craft.glow, A = key && CAPE_GLOW[key];
+  if (!A || (p.gear.cos && p.gear.cos.cape)) return; // (코디 망토·투명 망토를 쓰면 빛도 없음)
+  const pic = capeGlowPic(key, A), a = A.a * (0.8 + 0.2 * Math.sin(now * 2.2));
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = a;
+  // (조금 납작하게: 등 뒤 날개·기운이 펼쳐진 쪽으로)
+  ctx.drawImage(pic, Math.round(x - A.r), Math.round(y - 26 - A.r * 0.85), Math.round(2 * A.r), Math.round(1.7 * A.r));
+  ctx.restore();
 }
 
 /** 용무기 백 (사흉수 확장, items.js SAHYUNG aura): 무기에 오러가 있으면 영웅 둘레에 부드러운 흰 빛(코드로 그린 원형 그러데이션, 숨쉬듯). */
