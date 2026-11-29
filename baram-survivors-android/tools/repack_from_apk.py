@@ -181,6 +181,7 @@ def main():
     ysahyung_add(gear, assets, man)
     ycity_add(gear, assets, man)
     yabyss_add(gear, assets, man)
+    walk_fixes(man)
     ycape_add(gear, assets, man)
     yfx_src_add(gear, assets, man)
     json.dump(man, open(mpath, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
@@ -424,6 +425,67 @@ def ycape_add(gear, assets, man):
             shutil.copyfile(os.path.join(gd, fn), os.path.join(assets, "gicon", fn))
             man.setdefault("gicon", {})[key] = fn
     print(f"{n} 화려한 망토 layers from ycape_add")
+
+
+def walk_fixes(man):
+    """보이는 것 = 맞는 것 (걷는 칸 점검 2026-11-29, docs/9cha_rules.md '걷는 칸 점검'): 저장소의 손 고침을 GEAR_DIR의 걷는 칸 위에 다시 덮는다
+    — 땅 그림을 다시 굽지 않고도(GEAR_DIR은 저장소 밖) 고침이 빌드에 들어가게. 같은 고침을 두 번 덮어도 같다(덮어쓰기 + 닿는 칸만).
+    이계의 도시: tools/city_layout.json grounds[id].fix(땅 칸 좌표) — 덮은 뒤 소품·네온 테이프 칸은 다시 벽, 시작 칸에서 닿는 칸만.
+    심연: tools/abyss_walk.json [id].fix. 그 밖의 땅(연 땅·사흉수·전장): tools/walk_fix.json [id] = [[open|wall, x0, y0, x1, y1], ...]."""
+    def load(name):
+        p = os.path.join(HERE, name)
+        return json.load(open(p, encoding="utf-8")) if os.path.isfile(p) else {}
+
+    L, ab, other = load("city_layout.json"), load("abyss_walk.json"), load("walk_fix.json")
+    jobs = []
+    for gid, g in L.get("grounds", {}).items():
+        cover = []
+        for pr in g.get("props", []):
+            tw, th = L["props"][pr[0]]["tiles"]
+            if len(pr) > 3 and pr[3] in ("r90", "r270"):
+                tw, th = th, tw
+            cover.append((pr[1], pr[2], tw, th))
+        cover += [(n[1], n[2], n[3], n[4]) for n in g.get("neon", []) if n[6] == "bar"]
+        jobs.append(("yhunt", gid, g.get("fix", []), cover))
+    jobs += [("yhunt", gid, z.get("fix", []), []) for gid, z in ab.items() if isinstance(z, dict)]
+    jobs += [(kind, gid, fx, []) for gid, fx in other.items() if not gid.startswith("_")
+             for kind in ("yhunt", "ywar") if gid in man.get(kind, {})]
+    for kind, gid, fixes, cover in jobs:
+        v = man.get(kind, {}).get(gid)
+        if not v or not (fixes or cover):
+            continue
+        W, H = v["cols"], v["rows"]
+        w = [[c == "." for c in row] for row in v["walk"]]
+        before = sum(map(sum, w))
+        for kind_, x0, y0, x1, y1 in fixes:
+            for y in range(y0, y1 + 1):
+                for x in range(x0, x1 + 1):
+                    w[y][x] = kind_ == "open"
+        for tx, ty, tw, th in cover:
+            for y in range(ty, ty + th):
+                for x in range(tx, tx + tw):
+                    w[y][x] = False
+        # 시작 칸에서 닿는 칸만 (가장자리는 벽)
+        sx, sy = v["start"]
+        if not w[sy][sx]:
+            raise SystemExit(f"walk_fixes {gid}: start {v['start']} is a wall")
+        seen = [[False] * W for _ in range(H)]
+        seen[sy][sx], q = True, [(sx, sy)]
+        while q:
+            x, y = q.pop()
+            for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if 0 < nx < W - 1 and 0 < ny < H - 1 and w[ny][nx] and not seen[ny][nx]:
+                    seen[ny][nx] = True
+                    q.append((nx, ny))
+        v["walk"] = ["".join("." if seen[y][x] else "#" for x in range(W)) for y in range(H)]
+        if v.get("camps"):
+            v["camps"] = [c for c in v["camps"] if seen[c[1]][c[0]]]
+        for k in ("spots", "runes", "seals"):
+            for pnt in v.get(k) or []:
+                if not seen[pnt[1]][pnt[0]]:
+                    raise SystemExit(f"walk_fixes {gid}: {k} {pnt[:2]} is a wall")
+        after = sum(map(sum, seen))
+        print(f"walk fixes {gid}: {len(fixes)} rects, open {before} -> {after}")
 
 
 def yabyss_add(gear, assets, man):

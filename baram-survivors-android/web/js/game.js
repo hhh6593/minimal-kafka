@@ -5342,12 +5342,19 @@ function stepHero(dx, dy, dt) {
     p.turnT -= dt;
     return;
   }
-  const nx = p.tx + dx, ny = p.ty + dy, there = occ.get(key(nx, ny));
+  let mx = dx, my = dy;
   // 대항전 (war.js): the castle's walls and the enemy's gate stop the hero; its own guild does not.
-  if ((G.war && !War.open(nx, ny)) || (G.arena && !Hunt.open(nx, ny))) {
-    p.moving = false;
-    return;
+  // (걷는 칸 점검 2026-11-29: a wall ahead with a free way beside it — the stick leaning that way, or a corner to round —
+  // steps the hero aside rather than leaving it frozen against the wall: heroSlide)
+  if (heroWall(p.tx + dx, p.ty + dy)) {
+    const s = heroSlide(p, dx, dy);
+    if (!s) {
+      p.moving = false;
+      return;
+    }
+    [mx, my] = s;
   }
+  const nx = p.tx + mx, ny = p.ty + my, there = occ.get(key(nx, ny));
   if (there && there.hp > 0 && !(G.war && there.team === 0)) {
     p.moving = false;
     p.pushT = (p.pushT || 0) + dt;
@@ -5384,7 +5391,7 @@ function stepHero(dx, dy, dt) {
   const mv = heroMove(), red = mv.lvl >= 1 && onRed(p.tx, p.ty);
   let tx = nx, ty = ny;
   if (red && mv.lvl >= 3 && !there && G.t - (G.galeAt || -9) >= 4) {
-    const fx = nx + dx, fy = ny + dy;
+    const fx = nx + mx, fy = ny + my;
     if (free(fx, fy) && !onRed(fx, fy) && (!G.war || War.pass(fx, fy))) {
       tx = fx;
       ty = fy;
@@ -5397,6 +5404,33 @@ function stepHero(dx, dy, dt) {
   p.sdur = TILE / heroSpeed() * (red ? 0.8 : 1);
   p.stepping = p.moving = true;
   if (rest > 0 && rest < p.sdur) stepHero(dx, dy, rest);
+}
+
+/** 걷는 칸 점검 (2026-11-29): a tile the hero's step may not enter — the arena's walls, a war's castle walls and shut gates. */
+function heroWall(tx, ty) {
+  return (G.war && !War.open(tx, ty)) || (G.arena && !Hunt.open(tx, ty));
+}
+
+/**
+ * 걷는 칸 점검 (2026-11-29, 사용자 "앞에 아무것도 없는데 이동이 안 되네"): the step the hero takes instead when the tile pressed
+ * toward is a wall. The stick's slant first (a diagonal road walked with the stick leaning along it: its weaker half, which
+ * input() drops, when that tile is open); else, a corner to round — the tile beside open and the one ahead of it too (a
+ * one-tile post or a wall's end at the side). The side the stick leans to first, then the side last slid to. Null: no way.
+ */
+function heroSlide(p, dx, dy) {
+  const [rx, ry] = inputRaw;
+  const major = Math.abs(dx ? rx : ry), minor = dx ? ry : rx;
+  const px = dx ? 0 : 1, py = dx ? 1 : 0; // the axis across the way pressed
+  if (minor && Math.abs(minor) >= major * 0.3) {
+    const s = Math.sign(minor);
+    if (!heroWall(p.tx + px * s, p.ty + py * s)) return (p.slideS = s, [px * s, py * s]);
+  }
+  const first = minor ? Math.sign(minor) : p.slideS || -1;
+  for (const s of [first, -first]) {
+    const sx = p.tx + px * s, sy = p.ty + py * s;
+    if (!heroWall(sx, sy) && !heroWall(sx + dx, sy + dy)) return (p.slideS = s, [px * s, py * s]);
+  }
+  return null;
 }
 
 /** Pixels a second the hero walks. */
@@ -5449,7 +5483,20 @@ function update(dt) {
       if (G.arena && shut(p.x, p.y)) {
         if (dx && dy && !shut(p.x, oy)) p.y = oy;
         else if (dx && dy && !shut(ox, p.y)) p.x = ox;
-        else { p.x = ox; p.y = oy; }
+        else {
+          p.x = ox;
+          p.y = oy;
+          // (걷는 칸 점검 2026-11-29: pressed straight into a wall with a way round its corner beside — heroSlide's tiles —
+          // the feet slide across toward that side's middle instead of stopping dead)
+          const tx = Math.floor(ox / TILE), ty = Math.floor((oy - TILE / 2 + 6) / TILE), s = heroSlide({ tx, ty, slideS: p.slideS }, dx, dy);
+          if (s) {
+            p.slideS = s[0] || s[1];
+            const v = heroSpeed() * dt;
+            if (s[0]) p.x += Math.sign((tx + s[0]) * TILE + TILE / 2 - p.x) * Math.min(v, Math.abs((tx + s[0]) * TILE + TILE / 2 - p.x));
+            else p.y += Math.sign((ty + s[1]) * TILE + TILE - 6 - p.y) * Math.min(v, Math.abs((ty + s[1]) * TILE + TILE - 6 - p.y));
+            if (shut(p.x, p.y)) { p.x = ox; p.y = oy; }
+          }
+        }
       }
       p.walkT += dt * 1000;
       p.phase += (heroSpeed() * dt / (TILE / 2)) * Math.PI;
@@ -18905,6 +18952,8 @@ function tapTown(e) {
 addEventListener('contextmenu', e => e.preventDefault());
 
 /** One of the four directions, or none: the grid has no diagonals. */
+// (the stick as held, before input() makes it one of four ways: heroSlide reads its slant)
+let inputRaw = [0, 0];
 function input() {
   let x = 0, y = 0;
   if (window.__botInput && G) [x, y] = window.__botInput(G);
@@ -18921,6 +18970,7 @@ function input() {
       if (k === 'KeyS' || k === 'ArrowDown') [x, y] = [0, 1];
     }
   }
+  inputRaw = [x, y];
   if (!x && !y) return [0, 0];
   return Math.abs(x) >= Math.abs(y) ? [Math.sign(x), 0] : [0, Math.sign(y)];
 }
