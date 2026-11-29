@@ -380,6 +380,20 @@
   .rf-cost { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
   .rf-cost > div { display: flex; flex-direction: column; gap: 1px; }
   .rf-cost .btn { margin-top: 2px; align-self: flex-end; min-width: 80px; }
+  .rf-base { display: flex; align-items: center; gap: 4px; padding: 2px 4px; background: rgba(0,0,0,.07); color: #6a5030; }
+  .rf-base b { flex: 1; font-weight: 400; }
+  .rf-base em, .rf-slot em { font-style: normal; font-size: 9px; padding: 0 3px; border: 1px solid #8a6a40; color: #8a6a40; }
+  .rf-slot em.add { border-color: #2a7a20; color: #1a6a10; }
+  .rf-lock { font: 9px G9, monospace; padding: 0 6px; border: 1px solid #8a6a40; background: #fff8e8; color: #6a4a20; cursor: pointer; }
+  .rf-lock.on { background: #5a3a10; color: #ffe0a0; border-color: #3a2008; }
+  .rf-pool button.top { border-color: #c08000; box-shadow: 0 0 0 1px #ffd860 inset; }
+  .rf-card { width: 230px; }
+  .rf-lines { display: flex; flex-direction: column; gap: 3px; width: 100%; }
+  .rf-line { padding: 2px 4px; background: rgba(0,0,0,.06); text-align: left; min-height: 14px; }
+  .rf-line.wait { color: #b09070; text-align: center; }
+  .rf-line.new { animation: rfNew 0.9s ease-out; }
+  .rf-line.top { background: #fff0b0; color: #8a4a00; font-weight: 700; box-shadow: 0 0 10px 2px #ffd860; }
+  .ffx.calm .rf-line.new { animation: none; }
   #forge-body.rf #forge-list { flex: .45; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
   #forge-body.rf #forge-detail { flex: 1.4; }
   .ffx { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(24, 10, 4, .78); }

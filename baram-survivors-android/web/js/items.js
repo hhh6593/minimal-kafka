@@ -1270,15 +1270,15 @@ export function starMats(sp, star) {
   return craftScaled(starMatsBase(sp, star), sp ? CRAFT_COST.star : CRAFT_COST.dragon);
 }
 
-// ---------------------------------------------------------------- 옵션 재설정·변경 (대장장이 "옵션" 탭, 2026-11-29) — retune here
-// 사용자 "옵션도 진행": 방어 몰빵·회피(이속)·밸런스·서포트를 장비로 고를 수 있게. A piece's option lines and its feature (특수) were
-// fixed by its id (gearExtra) — nearly every cape 질풍 (회피). At the smith a piece owned can have one line (or its feature) at a time
-//   재설정: drawn again at random from the piece's pool (never what the piece already carries), cost `cost` of its grade
-//   지정 변경: set to one chosen from the pool, × pickK
-// The count of lines and whether it has a feature never change (extraPow, 전투력's count of them, stays), nor its rank, stars or 격.
-// The choice is kept per class and piece (game.js progress.reforge[cls]['id'] = { opts, proc }); an old save has none.
-// pool: what each kind may carry (방어 · 회피 · 서포트 · 공격 lines, each kind reaching every 성향), plus the piece's own first lines
-// (a 공격력 armour or a 보스 cape keeps its way back). high: lines only a high piece (gearExtra's highPiece) may draw.
+// ---------------------------------------------------------------- 추가 옵션 (대장장이 "옵션" 탭, 2026-11-29) — retune here
+// 사용자 "옵션도 진행" → "기본 고정옵션이 있는거고 거기에 추가옵션을 다는 방식인거지": a piece's own lines and 특수 (gearExtra) are its
+// 기본 옵션, fixed. On top it has 추가 옵션 slots by its grade (slots), empty until the smith fills them:
+//   재설정: every slot not locked drawn again at random from the kind's pool (empty ones filled), × (1 + lockK a locked slot)
+//   지정 변경: one slot set to the line chosen, × pickK
+// An added line is worth addK of a 기본 line (its stat and its 성향 point: game.js optWeights / gearStyle), never a 기본 line of
+// the piece nor another added one. Kept per class and piece (game.js progress.reforge[cls]['id'] = { add: [id | null, …] }).
+// pool: what each kind may add (방어 · 회피 · 서포트 · 공격, every kind but the weapon reaching all four; no 방어 on a weapon).
+// high: lines only a high piece (gearExtra's highPiece) may draw.
 export const REFORGE = {
   pool: {
     weapon: ['power', 'boss', 'haste', 'speed', 'mana', 'regen'], // (방어 줄은 무기에 없음)
@@ -1288,8 +1288,10 @@ export const REFORGE = {
     cape: ['guard', 'life', 'speed', 'haste', 'regen', 'magnet', 'mana', 'critdmg', 'vamp', 'final', 'boss'],
   },
   high: ['vamp', 'final', 'critdmg'],
-  procs: ['barrier', 'shock', 'swift', 'killheal'], // 방어 호신강기·진각, 회피 질풍, 서포트 흡정 — every kind with a feature
-  // by the piece's grade (specialPower, its stars not counted): [from grade, materials, gold] — about a sixth of a cape's making at 14~16
+  top: ['vamp', 'final', 'critdmg', 'power'], // (the reveal's bright lines: game.js reforgeReveal)
+  addK: 0.5, // an added line: half a 기본 line's value and half a 성향 point
+  slots: [[0, 1], [10, 2], [15, 3]], // [from grade (specialPower, stars not counted), slots]
+  // by the piece's grade: [from grade, materials, gold] — a 재설정 about a sixth of a cape's making at 14~16
   cost: [
     [0, { fur: 2 }, 1000],
     [6, { kalpa: 2 }, 4000],
@@ -1297,42 +1299,56 @@ export const REFORGE = {
     [14, { kalpa: 6, essence: 3, hyeoljeong: 2 }, 16000],
     [16, { kalpa: 8, essence: 4, amgyeol: 2 }, 26000],
   ],
-  procK: 1.25, // the feature dearer than a line
   pickK: 2.5, // 지정 변경 against 재설정
+  lockK: 0.5, // 잠금 재설정: +50% a locked slot
 };
-/** Whether a piece's options can be set at the smith (a 고유's are its own: no). */
+/** Whether a piece can carry 추가 옵션 (a 고유's lines are all its own: no). */
 export function reforgeAble(sp) {
-  return !!(sp && !sp.rarity && REFORGE.pool[sp.kind] && optIds(sp).length);
+  return !!(sp && !sp.rarity && REFORGE.pool[sp.kind]);
 }
-/** What may go in one slot (a line's index, or 'proc') of a piece whose lines now are `opts`: the pool less the other lines. */
-export function reforgePool(sp, slot, opts) {
-  if (slot === 'proc') return sp.proc ? REFORGE.procs.slice() : [];
+/** How many 추가 옵션 slots a piece of a grade has. */
+export function reforgeSlots(pow) {
+  let n = 0;
+  for (const [g, k] of REFORGE.slots) if (pow >= g) n = k;
+  return n;
+}
+/** What may go in an added slot: the kind's pool less the piece's 기본 lines and the added lines in `taken`. */
+export function reforgePool(sp, taken = []) {
   const own = optIds(sp), high = highPiece(sp);
-  const ids = [...REFORGE.pool[sp.kind], ...own.filter(o => !REFORGE.pool[sp.kind].includes(o))];
-  return ids.filter(o => OPT_TEXT[o] && (high || !REFORGE.high.includes(o) || own.includes(o)) && !opts.some((x, i) => i !== slot && x === o));
+  return REFORGE.pool[sp.kind].filter(o => OPT_TEXT[o] && (high || !REFORGE.high.includes(o)) && !own.includes(o) && !taken.includes(o));
 }
-/** One change's cost: { mats, gold } by the piece's grade, for a line or the feature, drawn or chosen. */
-export function reforgeCost(pow, slot, pick) {
+/** One action's cost: { mats, gold } by the piece's grade — pick: 지정 변경; locks: the slots kept in a 재설정. */
+export function reforgeCost(pow, pick = false, locks = 0) {
   let row = REFORGE.cost[0];
   for (const r of REFORGE.cost) if (pow >= r[0]) row = r;
-  const k = (slot === 'proc' ? REFORGE.procK : 1) * (pick ? REFORGE.pickK : 1);
+  const k = pick ? REFORGE.pickK : 1 + REFORGE.lockK * locks;
   return { mats: Object.fromEntries(Object.entries(row[1]).map(([id, n]) => [id, Math.ceil(n * k)])), gold: Math.round(row[2] * k / 100) * 100 };
 }
 /** An option id's text (either list). */
 export function optText(id) {
   return OPT_TEXT[id] || id;
 }
-/** A piece as the player set it: a copy of the special with its lines and feature from `o` ({ opts, proc }), or null when `o`
- *  does not fit it (a piece changed since: the special's own stands). */
-export function reforgeView(sp, o) {
-  if (!reforgeAble(sp) || !o || !Array.isArray(o.opts)) return null;
-  const own = optIds(sp);
-  if (o.opts.length !== own.length || new Set(o.opts).size !== o.opts.length || o.opts.some(x => !OPT_TEXT[x])) return null;
-  const proc = sp.proc && o.proc && PROCS[o.proc] ? o.proc : sp.proc;
-  const lines = o.opts.map(x => OPT_TEXT[x]);
-  const v = { ...sp, opts: o.opts.slice(), proc, reforged: true };
-  if (sp.extra !== undefined) v.extra = o.opts[1] || null;
-  v.opt = { id: o.opts[0], text: [...lines, proc && PROCS[proc].name].filter(Boolean).join(', ') };
-  if (sp.optLines) v.optLines = lines;
+/** An added line's text: its numbers × addK ("체력 +40" → "체력 +20"). */
+export function addText(id) {
+  return optText(id).replace(/\d+(\.\d+)?/g, x => String(Math.round(+x * REFORGE.addK * 100) / 100));
+}
+/** The added lines a stored entry `o` ({ add }) gives a piece of `slots` slots: [id | null, …] (one that does not fit is dropped). */
+export function reforgeAdd(sp, o, slots) {
+  const out = Array(slots).fill(null);
+  if (!reforgeAble(sp) || !o || !Array.isArray(o.add)) return out;
+  const ok = REFORGE.pool[sp.kind], own = optIds(sp);
+  o.add.slice(0, slots).forEach((x, i) => { if (x && OPT_TEXT[x] && ok.includes(x) && !own.includes(x) && !out.includes(x)) out[i] = x; });
+  return out;
+}
+/** A piece with its added lines: a copy of the special with add (the filled ids), addSlots, and its option text with them. */
+export function reforgeView(sp, add) {
+  const filled = add.filter(Boolean);
+  if (!filled.length) return null;
+  const v = { ...sp, add: filled, addSlots: add.slice(), addLines: filled.map(addText) };
+  v.opt = { id: sp.opt.id, text: [sp.opt.text, ...filled.map(x => '추가 ' + addText(x))].join(', ') };
   return v;
+}
+/** Every line of a piece with its weight: [id, 1] its own, [id, addK] its added. */
+export function optWeights(sp) {
+  return [...optIds(sp).map(o => [o, 1]), ...(sp.add || []).map(o => [o, REFORGE.addK])];
 }
