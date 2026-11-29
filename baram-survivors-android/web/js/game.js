@@ -233,6 +233,7 @@ function cvBm(c, free = false) {
 /** A cached canvas let go: its bitmap closed (cvBm). */
 function cvFree(c) {
   if (!c) return;
+  if (c instanceof ImageBitmap) { c.close(); return; } // (a tint made in the worker: tintAsync)
   c.__dead = true;
   if (c.__bm) { c.__bm.close(); c.__bm = null; }
 }
@@ -661,10 +662,11 @@ function leaveScreen(cls, gear, keep) {
   picRelease(keep);
   releaseCostume();
   shadowPics.clear();
-  if (textPics.size > 300) textPics.clear();
+  if (textPics.size + textPicsOld.size > 300) textPicsClear();
 }
 
 async function boot() {
+  tintWorker(); // (the tint worker up, and its check answered, before a run needs it)
   M = await (await fetch('assets/manifest.json')).json();
   fxWebp = new Set(M.fxWebp || []);
   // The pixel fonts, before anything is written on the canvas with them.
@@ -1084,14 +1086,22 @@ const DARK = { cave: 0.55, house: 0.6, sea: 0.45, lava: 0.35,
 // twice a second (and afresh after a resize). Read every frame, each read made the browser lay
 // the page out again after the HUD's text had changed (a forced layout or five a frame).
 const boxes = new Map();
-function boxOf(el) {
+function boxRec(el) {
   const now = performance.now();
   let b = boxes.get(el);
   if (!b || now - b.at > 500) {
-    b = { r: el.getBoundingClientRect(), at: now };
+    b = { r: el.getBoundingClientRect(), at: now, shown: !!el.offsetParent };
     boxes.set(el, b);
   }
-  return b.r;
+  return b;
+}
+function boxOf(el) {
+  return boxRec(el).r;
+}
+/** Whether an element is laid out (its offsetParent), read with its box (boxOf): read every frame, offsetParent laid the
+ *  page out again after the HUD's text had changed — mmRoom's three a frame (프레임 끊김 점검 2026-11-29). */
+function shownOf(el) {
+  return boxRec(el).shown;
 }
 
 function resize() {
@@ -1968,6 +1978,9 @@ function startRun(cls, stage, training = false) {
   heroTile();
   applyGear();
   Hunt.start(G); // 사냥 기믹 (hunt.js)
+  // (프레임 끊김 점검 2026-11-29) an abyss ground's own monsters' sheets in its tint (render's monsterTint), made in the worker as
+  // each loads — the ones a hunt draws at once; made on the first draw it was a frame's stall as each kind first showed
+  if (stage.abyss && mons.pool) tintSheets(mons.pool.filter(m => m && M.yunit && M.yunit[m.id]).map(m => yunitPath(m.id)), [ABYSS_TINT]);
   // 위험도 (DANGER): a hunting ground only, by the class's power against the ground's par.
   G.danger = G.hunt && !training ? Object.assign(dangerOf(cls, stage), dangerK(dangerOf(cls, stage).t)) : null;
   $('#dash-btn').hidden = !G.hunt;
@@ -15132,12 +15145,12 @@ function mmRoom(side) {
   let floor = b.height, pad = 0;
   for (const s of side === 'right' ? ['#keys', '#dash-btn'] : ['#chat']) {
     const e = $(s);
-    if (!e || e.hidden || !e.offsetParent) continue;
+    if (!e || e.hidden || !shownOf(e)) continue;
     const r = boxOf(e);
     if (r.height > 0) floor = Math.min(floor, r.top - b.top);
   }
   const u = side === 'right' && $('#unfold');
-  if (u && !u.hidden && u.offsetParent) pad = boxOf(u).width;
+  if (u && !u.hidden && shownOf(u)) pad = boxOf(u).width;
   return { floor: floor * d, pad: pad * d, d };
 }
 /** Folded: only a tab, which opens it. */
@@ -18550,6 +18563,7 @@ function addFx(id, x, y, o = {}) {
   const life = durs(id).reduce((a, b) => a + b, 0);
   if (G.fxs.length > 260) return life; // a phone draws only so many at once
   if (SH && !SH.draw) return life; // (an AI's cast struck unseen: castAs)
+  if (o.tint || M.fx[id].tint) tintAhead(id, o.tint || M.fx[id].tint); // (its tint begun now, ahead of its first draw: tintedFx)
   // a picture that strikes nothing, on a body (o.self: a 기원, a buff, a shield on the hero, a companion, a raid or war
   // fighter): no larger than the body and a little round it (selfCapK)
   // 보이는 범위 = 맞는 범위 (사용자 규칙): a picture on one body (o.body: tiles, fxOn) no larger than that body; o.cap: any
@@ -18670,6 +18684,9 @@ function drawFx(id, x, y, t, scale, rot, anchor, loop, flip, tint) {
   const f = M.fx[id];
   const im = fxPic(id);
   if (!im) return; // (still loading: drawn from when it is ready)
+  // (its tint made in the worker the first time: drawn from when it is in, as a sheet still loading — tintedFx)
+  const pic = tint || f.tint ? tintedFx(im, tint || f.tint) : im;
+  if (!pic) return;
   const i = fxFrame(durs(id), t, loop) + (f.f0 || 0);
   const w = f.w * scale * (f.k || 1), h = f.h * scale * (f.k || 1) * (f.ky || 1);
   // No save()/restore() round each one: with forty effects up in a crowded fight the restores were
@@ -18677,7 +18694,6 @@ function drawFx(id, x, y, t, scale, rot, anchor, loop, flip, tint) {
   // move (with a turn or a flip) undone in reverse.
   const op0 = ctx.globalCompositeOperation, sm0 = ctx.imageSmoothingEnabled;
   if (f.add) ctx.globalCompositeOperation = 'lighter';
-  const pic = tint || f.tint ? tinted(im, tint || f.tint) : im;
   // Blown up past its own pixels an effect is drawn smooth, a soft light rather than blocks (and a
   // sheet the build shrank, ds, always: its pixels are no longer the cell's).
   if (scale * (f.k || 1) > 1.5 || (f.src ? M.fx[f.src] : f).ds) ctx.imageSmoothingEnabled = true;
@@ -18869,6 +18885,7 @@ function tinted(img, filter) {
   let byImg = tintCache.get(img);
   if (!byImg) tintCache.set(img, byImg = new Map());
   let c = byImg.get(filter);
+  if (c instanceof ImageBitmap) return c; // (made in the worker: tintAsync)
   if (!c) {
     c = document.createElement('canvas');
     c.width = img.width;
@@ -18879,6 +18896,111 @@ function tinted(img, filter) {
     byImg.set(filter, c);
   }
   return cvBm(c, true);
+}
+// (프레임 끊김 점검 2026-11-29) A big sheet's tint made here stalled the frame that first drew it: the filter runs when the new
+// canvas is first read (its bitmap, cvBm) — a 용무기 백's 1836×93 and 1470×441 격 sheets 117 ms and 46 ms, an abyss monster's
+// 448×1200 sheet 34 ms, with the CPU four times slower (a phone), each the first time it showed mid-fight. An effect's tint is
+// made in a worker instead (an OffscreenCanvas with the same filter: the same pixels to the byte — r_perf2/tinteq.js, 125
+// sheet × filter pairs) and the effect drawn from when it is in, as a sheet still loading is (fxPic); a monster in its tint
+// likewise, drawn meanwhile as while its sheet loads (drawMonster), an abyss ground's own sheets begun as they load
+// (tintSheets). No worker (or one that cannot filter, or a tint not back in 2 s): made here, as before.
+const TINT_SRC = `onmessage = e => {
+  const d = e.data;
+  if (d.probe) {
+    const a = new OffscreenCanvas(1, 1), ga = a.getContext('2d'); ga.fillStyle = '#ff0000'; ga.fillRect(0, 0, 1, 1);
+    const b = new OffscreenCanvas(1, 1), gb = b.getContext('2d'); gb.filter = 'grayscale(1)'; gb.drawImage(a, 0, 0);
+    const p = gb.getImageData(0, 0, 1, 1).data;
+    postMessage({ probe: true, ok: p[0] === p[1] && p[1] === p[2] && p[3] === 255 });
+    return;
+  }
+  let out = null;
+  try {
+    const c = new OffscreenCanvas(d.bm.width, d.bm.height), g = c.getContext('2d');
+    g.filter = d.filter;
+    g.drawImage(d.bm, 0, 0);
+    out = c.transferToImageBitmap();
+  } catch (err) { out = null; }
+  d.bm.close();
+  postMessage({ id: d.id, out }, out ? [out] : []);
+};`;
+let tintW = null; // null: not tried; false: none; else { w, ok }
+const tintJobs = new Map();
+let tintJobN = 0;
+function tintWorker() {
+  if (tintW !== null) return tintW;
+  tintW = false;
+  try {
+    if (typeof OffscreenCanvas === 'undefined' || !window.Worker || !window.createImageBitmap || BM_Q.has('tintsync')) return tintW;
+    const w = new Worker(URL.createObjectURL(new Blob([TINT_SRC], { type: 'text/javascript' })));
+    let ready;
+    const W = { w, ok: false, ready: new Promise(r => { ready = r; }) };
+    w.onmessage = e => {
+      const d = e.data;
+      if (d.probe) { W.ok = !!d.ok; ready(); return; }
+      const done = tintJobs.get(d.id);
+      tintJobs.delete(d.id);
+      if (done) done(d.out);
+      else if (d.out) d.out.close();
+    };
+    w.onerror = () => { W.ok = false; ready(); for (const done of tintJobs.values()) done(null); tintJobs.clear(); };
+    w.postMessage({ probe: true });
+    tintW = W;
+  } catch (e) { tintW = false; }
+  return tintW;
+}
+/** Starts `img` in `filter` being made in the worker; whether it is (or already was) on its way. */
+function tintAsync(img, filter) {
+  const W = tintWorker();
+  if (!W || !W.ok || !img || !img.width) return false;
+  let byImg = tintCache.get(img);
+  if (!byImg) tintCache.set(img, byImg = new Map());
+  if (byImg.has(filter)) return true;
+  const busy = byImg.busy || (byImg.busy = new Map());
+  if (byImg.failed && byImg.failed.has(filter)) return false;
+  if (busy.has(filter)) {
+    if (performance.now() - busy.get(filter) < 2000) return true;
+    busy.delete(filter); // (not back: made here from now on)
+    (byImg.failed || (byImg.failed = new Set())).add(filter);
+    return false;
+  }
+  busy.set(filter, performance.now());
+  const fail = () => { busy.delete(filter); (byImg.failed || (byImg.failed = new Set())).add(filter); };
+  createImageBitmap(bmSrc(img)).then(bm => {
+    // (the picture let go meanwhile: picForget)
+    if (tintCache.get(img) !== byImg) { bm.close(); return; }
+    const id = ++tintJobN;
+    tintJobs.set(id, out => {
+      busy.delete(filter);
+      if (!out) { fail(); return; }
+      if (tintCache.get(img) !== byImg || byImg.has(filter)) { out.close(); return; }
+      byImg.set(filter, out);
+    });
+    W.w.postMessage({ id, bm, filter }, [bm]);
+  }).catch(fail);
+  return true;
+}
+/** An effect sheet in its tint: the made one, or null while the worker makes it (no worker: made now, tinted). */
+function tintedFx(img, filter) {
+  const byImg = tintCache.get(img), c = byImg && byImg.get(filter);
+  if (c) return c instanceof ImageBitmap ? c : cvBm(c, true);
+  return tintAsync(img, filter) ? null : tinted(img, filter);
+}
+/** These pictures (a ground's monster sheets) in these tints, made in the worker as each loads (no worker: nothing now). */
+function tintSheets(paths, filters) {
+  const g0 = G, W = tintWorker();
+  if (!W) return;
+  Promise.all([picWarm(paths), W.ready]).then(() => {
+    if (G !== g0) return; // (the run left meanwhile)
+    for (const path of paths) { const im = images[path]; if (im && im.width) for (const f of filters) tintAsync(im, f); }
+  });
+}
+window.__tintState = () => ({ worker: !!tintW, ok: !!(tintW && tintW.ok), jobs: tintJobs.size, made: tintJobN }); // test: the tint worker
+/** An effect's sheet, if it is in, begun in its tint (addFx: a delayed or far effect's tint is often in by its first draw). */
+function tintAhead(id, filter) {
+  const f = M.fx[id], im = images[`fx/${f.src || id}.png`];
+  if (!im || !im.__ok) return;
+  const b = tintCache.get(im);
+  if (!(b && b.has(filter))) tintAsync(im, filter);
 }
 const GOLD_TINT = 'sepia(1) saturate(5) hue-rotate(-12deg) brightness(1.25)';
 let monsterTint = null;
@@ -18918,10 +19040,12 @@ function goldFont() {
 }
 /** Life (green) or mana (blue) given back, in 연's digits over the one healed, as its clips show them. */
 /** Money as 연 writes it: 1,500전. */
-function won(n) { return Math.round(+n || 0).toLocaleString('ko-KR') + '전'; }
+// (프레임 끊김 점검 2026-11-29: one formatter kept — toLocaleString('ko-KR') set one up at every call, each coin picked up; the same text)
+const KO_NUM = window.Intl && Intl.NumberFormat ? new Intl.NumberFormat('ko-KR') : null;
+function won(n) { const v = Math.round(+n || 0); return (KO_NUM ? KO_NUM.format(v) : v.toLocaleString('ko-KR')) + '전'; }
 /** The purse as two plain chips, each with its coin: 전 (엽전) and 레이드주화 (the medal). */
 function walletHTML(gold, coins) {
-  const n = v => Math.round(+v || 0).toLocaleString('ko-KR');
+  const n = v => { const x = Math.round(+v || 0); return KO_NUM ? KO_NUM.format(x) : x.toLocaleString('ko-KR'); };
   return `<span class="wallet"><span class="wchip gold"><img src="assets/hud/ui_icon_gold2.png" alt="">${n(gold)}<small>전</small></span>`
     + `<span class="wchip coin"><img src="assets/hud/ui_Icon_Medal_Gold_01.png" alt="">${n(coins)}<small>레이드주화</small></span></span>`;
 }
@@ -19927,7 +20051,9 @@ function drawMonster(b, x, y, s, alpha = 1) {
   const yu = yunit(b.m);
   if (yu) {
     const r = yunitAnim(yu.u, b);
-    if (r) {
+    // (its tint — an abyss ground's, a treasure-bearer's gold — still being made in the worker: drawn as while its sheet loads,
+    // the old picture below, a frame or a few; tintedFx)
+    if (r && (!monsterTint || tintedFx(yu.im, monsterTint))) {
       drawYunit(yu, b, x, y, s, alpha, r.a.row, r.f, r.dir === 'side' && (r.dx > 0 || (!r.dx && b.face > 0)));
       return;
     }
@@ -20906,7 +21032,7 @@ function drawBubble(text, x, y, age = 0) {
   const tr = ctx.getTransform(), sc = tr.a;
   if (!tr.b && !tr.c && tr.d === sc && sc > 0 && sc <= 6 && (!document.fonts || document.fonts.check(ctx.font))) {
     const key = 'b|' + sc + '|' + text;
-    let e = textPics.get(key);
+    let e = textPicGet(key);
     if (!e) {
       const c = document.createElement('canvas'), g = c.getContext('2d');
       c.width = Math.ceil(w * sc);
@@ -20972,13 +21098,28 @@ function bar(x, y, w, h, k, color, back = 'rgba(0,0,0,0.65)') {
 // frame (a bubble alone fifty rows), now one drawImage each. The picture is drawn where the text
 // would be; under a turn or an uneven scale, or while the font is still loading, the text is
 // drawn as before.
-const textPics = new Map();
+// (프레임 끊김 점검 2026-11-29) Kept in two generations: past 450 new ones the older generation is let go (its canvases
+// emptied at once) and the newer becomes the older — a picture drawn again is moved back up. The one map was cleared whole at
+// 900, and the frame after drew every text on the screen afresh (a canvas each: names, the HUD's, the bubbles), every 20~40 s
+// of a crowded hunt.
+let textPics = new Map(), textPicsOld = new Map();
 let textPicN = 0;
+function textPicGet(key) {
+  let e = textPics.get(key);
+  if (e) return e;
+  e = textPicsOld.get(key);
+  if (e) { textPicsOld.delete(key); keepTextPic(key, e); }
+  return e;
+}
+function textPicsClear() {
+  for (const m of [textPics, textPicsOld]) { for (const e of m.values()) e.c.width = e.c.height = 0; m.clear(); }
+  textPicN = 0;
+}
 function textPic(kind, text, color, paint, padL = 2, padR = 2, padT = 2, padB = 3) {
   const sc = Math.fround(xa); // (the canvas's transform, followed: xfFollow; single precision there)
   if (xb || xc || Math.fround(xd) !== sc || !(sc > 0) || sc > 6) return null;
   const key = kind + '|' + ctx.font + '|' + ctx.textAlign + '|' + ctx.textBaseline + '|' + color + '|' + sc + '|' + text;
-  let e = textPics.get(key);
+  let e = textPicGet(key);
   if (e) return e;
   if (document.fonts && !document.fonts.check(ctx.font)) return null;
   const c = document.createElement('canvas'), g = c.getContext('2d');
@@ -21000,7 +21141,12 @@ function textPic(kind, text, color, paint, padL = 2, padR = 2, padT = 2, padB = 
   return e;
 }
 function keepTextPic(key, e) {
-  if (++textPicN > 900) { textPics.clear(); textPicN = 0; }
+  if (++textPicN > 450) {
+    for (const o of textPicsOld.values()) o.c.width = o.c.height = 0;
+    textPicsOld = textPics;
+    textPics = new Map();
+    textPicN = 0;
+  }
   textPics.set(key, e);
 }
 
@@ -21923,8 +22069,7 @@ window.__appTrim = level => {
   fxTrim();
   for (const rec of [...bitmapsLive]) if (bitmapClock - rec.used > 2) dropBitmap(rec);
   trimBitmaps();
-  textPics.clear();
-  textPicN = 0;
+  textPicsClear();
   if (audio && audio.trim) audio.trim(0.4);
   return { level, ...before, after: Math.round(bitmapBytes / 1e6) };
 };
@@ -22126,7 +22271,7 @@ window.__mem = () => {
     looks: [heroLooks.size, frames, r1(frameMb), heroLoading],
     dress: [dressSheets.size, sum(dressSheets)], classic: [classicSheets.size, sum(classicSheets)],
     tint: [tintN, r1(tintMb)], white: [whiteCache.size, sum(whiteCache)], whiteFrames: whiteFrames.size, shadow: shadowCache.size,
-    text: textPics.size, icons: Object.keys(iconCache).length, lookPics: lookPics.size,
+    text: textPics.size + textPicsOld.size, icons: Object.keys(iconCache).length, lookPics: lookPics.size,
     sfx: audio ? [Object.keys(audio.buffers).length, r1(audio.bytes / 1048576)] : null,
     canvases: document.querySelectorAll('canvas').length, imgs: document.querySelectorAll('img').length,
   };
