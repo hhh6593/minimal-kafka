@@ -15,12 +15,15 @@ mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/compiled" "$OUT/assets"
 cp -r "$WWW" "$OUT/assets/www"
 cp -r "$HERE/res" "$OUT/res"
 
-# (데이터 팩 2026-11-28) With every file the APK passes 400 MB, so the folders in PACK_DIRS (default:
+# (2026-11-29) Every PNG recompressed losslessly (tools/png_squeeze.py) so the sounds stay in the APK.
+python3 "$HERE/tools/png_squeeze.py" "$OUT/assets/www"
+
+# (데이터 팩 2026-11-28; 2026-11-29 사용자 "빼지 말고 넣어줘": 기본은 이제 빈 PACK_DIRS — 소리는 APK 안) The folders in PACK_DIRS (formerly default:
 # the sounds) go into BaramSurvivors_data.zip next to it. The app imports that zip once with a file
 # picker (MainActivity.importPack) and serves those files from it. The pack id is a hash of the
 # files' names and sizes, so a new APK asks again only when the sounds changed. PACK_DIRS="" keeps
 # everything in the APK.
-PACK_DIRS="${PACK_DIRS-assets/audio}"
+PACK_DIRS="${PACK_DIRS-}"
 PACK="$HERE/BaramSurvivors_data.zip"
 rm -f "$PACK"
 if [ -n "$PACK_DIRS" ]; then
