@@ -10,7 +10,7 @@
 // 연의 비슷한 코디(base: 지옥흑골갑·흑룡의 정복·귀문진산갑 …).
 //
 // 등급(장비 티어, 무기 ★1 → ★5; starStep 0.25 — 원래 장비의 별 하나 0.5보다 작게):
-//   1단 사냥터 보스(L27~30): 귀문진산·환영은성·천마천육 15 → 16 (악마 심판의낫/청련지옥구겸 16.3·용무기 제십 17.2 아래)
+//   1단 사냥터 보스(L27~30): 귀문진산·환영은성·천마천육 15 → 16 (악마 심판의낫 15.3·용무기 제십 17.2 아래; 무기 등급 재점검 2026-11-29: 공격력 옵션 없음)
 //   2단 사흉수 레이드·아수라: 귀문진혼·환영금성뇌 16.2 → 17.2 (제십과 같은 끝)
 //   3단 암흑왕: 천마천사 16.8 → 17.8, 용무기 백 18.2 (별 없음, 제십을 가진 직업만: fromDragon)
 // 이스터 에그: 현대 총 셋(TRG-21·SG-870.v2·M4A1.Aim, 원작 카탈로그에 있는 무기) — 사흉수의 땅·레이드 보스가 아주 드물게
@@ -60,21 +60,21 @@ const armor = (id, kind, pics, base, o) => ({
 
 export const SAHYUNG = [
   // ---- 1단: 사흉수 사냥터 보스 (도올 → 귀문진산, 궁기 → 환영은성, 도철 → 천마천육; 혼돈의 명부도는 셋 다)
-  weapon('gwimun1', { pow: T.w1, opt: 'power', needs: 'sh_rift', dropFrom: ['sh_rift', 'sh_afterlife', 'raid_sahyung'],
+  weapon('gwimun1', { pow: T.w1, opt: 'life', needs: 'sh_rift', dropFrom: ['sh_rift', 'sh_afterlife', 'raid_sahyung'],
     mats: { hyeoljeong: 8, essence: 12, kalpa: 20, scroll: 2 }, gold: 32000 }),
   weapon('hwan1', { pow: T.w1, opt: 'haste', needs: 'sh_beach', dropFrom: ['sh_beach', 'sh_afterlife', 'raid_sahyung'],
     mats: { hyeoljeong: 8, essence: 12, kalpa: 20, scroll: 2 }, gold: 32000 }),
   weapon('cheon1', { pow: T.w1, opt: 'boss', needs: 'sh_grave', dropFrom: ['sh_grave', 'sh_afterlife', 'raid_sahyung'],
     mats: { hyeoljeong: 8, essence: 12, kalpa: 20, scroll: 2 }, gold: 32000 }),
   // ---- 2단: 사흉수 레이드(혼돈) → 귀문진혼, 각성한 아수라 → 환영금성뇌 (각각 1단 ★5에서 벼림)
-  weapon('gwimun2', { pow: T.w2, opt: 'power', from: 'cr_sh_gwimun1', needs: 'raid_sahyung', dropFrom: ['raid_sahyung'],
+  weapon('gwimun2', { pow: T.w2, opt: 'life', from: 'cr_sh_gwimun1', needs: 'raid_sahyung', dropFrom: ['raid_sahyung'],
     mats: { hyeoljeong: 15, essence: 15, kalpa: 25, scroll: 3 }, gold: 45000 }),
   weapon('hwan2', { pow: T.w2, opt: 'haste', from: 'cr_sh_hwan1', needs: 'raid_asura', dropFrom: ['raid_asura'],
     mats: { amgyeol: 6, hyeoljeong: 10, essence: 15, kalpa: 25, scroll: 3 }, gold: 45000 }),
   // ---- 3단: 암흑왕 → 천마천사 (천마천육 ★5에서), 용무기 백 (용무기 제십을 가진 직업, 별 없음, 흰 오러)
   weapon('cheon2', { pow: T.w3, opt: 'boss', from: 'cr_sh_cheon1', needs: 'raid_amheuk', dropFrom: ['raid_amheuk'],
     mats: { amgyeol: 12, hyeoljeong: 12, essence: 20, kalpa: 30, scroll: 3 }, gold: 60000 }),
-  weapon('dragon', { pow: T.baek, opt: 'power', stars: 1, fromDragon: true, aura: 'white', needs: 'raid_amheuk', name: DRAGON_BAEK,
+  weapon('dragon', { pow: T.baek, opt: 'haste', stars: 1, fromDragon: true, aura: 'white', needs: 'raid_amheuk', name: DRAGON_BAEK,
     mats: { amgyeol: 15, silver3: 3, pearl: 3, essence: 20 }, gold: 80000 }),
   // ---- 방어구: 환웅 '6성(1단 사냥터) → '9성(사흉수·아수라 레이드) → 마령흑월(암흑왕)
   armor('cr_sh_armor1', 'armor', byClass(c => `GM환웅의${HW_ARMOR[c]}'6성`), each(7100265), { pow: T.a1, opt: 'life', needs: 'sh_beach',
@@ -93,7 +93,7 @@ export const SAHYUNG = [
 // 이스터 에그: 현대 총 (원작 카탈로그의 TRG-21·SG-870.v2·M4A1.Aim), 공용
 const SH_GROUNDS = ['sh_rift', 'sh_beach', 'sh_grave', 'sh_afterlife', 'raid_sahyung', 'raid_asura', 'raid_amheuk'];
 export const SAHYUNG_EGG = 0.1;
-for (const [k, n, opt] of [['trg', 'TRG-21', 'boss'], ['sg', 'SG-870.v2', 'power'], ['m4', 'M4A1.Aim', 'speed']]) {
+for (const [k, n, opt] of [['trg', 'TRG-21', 'boss'], ['sg', 'SG-870.v2', 'guard'], ['m4', 'M4A1.Aim', 'speed']]) {
   SAHYUNG.push({ id: 'cr_sh_gun_' + k, group: G_W, kind: 'weapon', legend: true, egg: SAHYUNG_EGG, pic: 'name', noCoordi: true,
     name: n, picName: n, worn: byClass(c => `s_sh_gun_${k}_${c}`), look: LOOK, pow: T.egg, stars: 1, opt, dropFrom: SH_GROUNDS,
     mats: {}, gold: 0 });

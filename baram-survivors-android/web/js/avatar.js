@@ -223,12 +223,61 @@ export function raidOwner(cls, kind, tier) {
   return ((OWNER[cls] || {})[kind] || {})[tier];
 }
 
+/** What a place in a line is: 'plain' (the hunting grounds' own), 'raid' (a raid set's), 'dragon' (the 용무기),
+ *  'look' (a look only a crafted piece wears — no piece of its own) or 'none' (past the line's end). */
+export function placeKind(cls, kind, tier) {
+  const line = GEAR[cls] && GEAR[cls][kind];
+  if (!line || tier < 0 || tier >= line.length) return 'none';
+  if (kind === 'weapon' && line[tier] === CRAFT_GEAR[cls]) return 'dragon';
+  if (raidOwner(cls, kind, tier)) return 'raid';
+  return WRITTEN[cls] && tier < WRITTEN[cls][kind].length ? 'plain' : 'look';
+}
+
 /** The tier a worn piece counts as: its place in the line, or its raid set's power. */
 export function gearPower(cls, kind, tier) {
   const name = GEAR[cls][kind][tier];
   if (kind === 'weapon' && name === CRAFT_GEAR[cls]) return CRAFT_POWER;
   const id = raidOwner(cls, kind, tier);
-  return id ? RAID_GEAR[id].pow : tier;
+  if (id) return RAID_GEAR[id].pow;
+  // 무기 등급 재점검 (2026-11-29): a place that is only a crafted piece's look (심판의낫, 흑단화염장 … pushed at a line's end)
+  // is no piece: its raw place (20 for the 전사's 심판의낫) is no rank. An old save's key that came to stand on one (the
+  // lines moved under it: LEGACY_WEAPON_PLACES) counted 20등급, over every final weapon. It counts as the grounds' best.
+  if (WRITTEN[cls] && tier >= WRITTEN[cls][kind].length) { const pl = plainList(cls, kind); return pl.length ? pl[pl.length - 1] : 0; }
+  return tier;
+}
+
+/** A raid set piece's star (stars on a plain place): the sets of the 사흉수 expansion and after (V5, V7) a quarter of a
+ *  rank, as the new gear's own (sahyung.js starStep) — by half a rank the 피의 제단 set at ★5 (18) stood over the 용무기 백. */
+export const RAID_STAR_NEW = 0.25;
+export function raidStarStep(cls, kind, tier) {
+  const id = raidOwner(cls, kind, tier);
+  return id && (V5_RAIDS.has(id) || V7_RAIDS.has(id)) ? RAID_STAR_NEW : 0.5;
+}
+
+// 무기 등급 재점검 (2026-11-29, docs/9cha_rules.md): the weapon lines moved twice under saved places —
+//   2026-11-24 (심판의낫류 공용): the 심판의낫 look went into every line before the 지하국대적·선계 places, one place each later;
+//   2026-11-27 (주작선장 공용): the 흑단화염장 look the 주작선장 had pushed early in seven lines was gone, every place after it one back.
+// A save made before held its raid weapons by the old places: the 전사's 아이라바타 백호의검 (old 20) read as the bare
+// 심판의낫 look at 20등급, its 지하국대적 참마도 (old 22) as 선계's 청룡의검. Each era: the lines' length then and every old
+// place whose piece now stands elsewhere (null: a look only, no piece). game.js loads a save by the era its keys fit.
+export const LEGACY_WEAPON_PLACES = [
+  { era: '2026-11-24~27', len: { warrior: 24, rogue: 26, mage: 23, poet: 26, archer: 27, lancer: 27, monk: 27, magus: 27, celestial: 27, dokkaebi: 27, reaper: 27 },
+    moved: { warrior: { 15: null, 16: 15, 17: 16, 18: 17, 19: 18, 20: 19, 21: null, 22: 21, 23: 22 },
+      rogue: { 14: null, 15: 14, 16: 15, 17: 16, 18: 17, 19: 18, 20: 19, 21: 20, 22: 21, 23: null, 24: 23, 25: 24 },
+      archer: { 22: null, 23: 22, 24: null, 25: 24, 26: 25 }, lancer: { 23: null, 24: null, 25: 24, 26: 25 }, monk: { 23: null, 24: null, 25: 24, 26: 25 },
+      dokkaebi: { 23: null, 24: null, 25: 24, 26: 25 }, reaper: { 23: null, 24: null, 25: 24, 26: 25 } } },
+  { era: '~2026-11-23', len: { warrior: 24, rogue: 26, mage: 23, poet: 25, archer: 26, lancer: 26, monk: 26, magus: 26, celestial: 26, dokkaebi: 26, reaper: 26 },
+    moved: { warrior: { 15: null, 16: 15, 17: 16, 18: 17, 19: 18, 20: 19, 21: null, 22: 21, 23: 22 },
+      rogue: { 14: null, 15: 14, 16: 15, 17: 16, 18: 17, 19: 18, 20: 19, 21: 20, 22: 21, 23: null, 24: 23, 25: 24 },
+      poet: { 23: 24, 24: 25 }, archer: { 22: null, 23: 22 }, lancer: { 23: null }, monk: { 23: null }, magus: { 24: 25, 25: 26 }, celestial: { 24: 25, 25: 26 },
+      dokkaebi: { 23: null }, reaper: { 23: null } } },
+];
+/** A weapon key's place now, read in an era (null: no piece then). */
+export function legacyPlace(era, cls, t) {
+  if (!era) return t;
+  if (t >= (era.len[cls] || 0)) return null;
+  const m = era.moved[cls] || {};
+  return t in m ? m[t] : t;
 }
 
 // Looks added to a class's line only for crafted pieces: never dropped as they are.

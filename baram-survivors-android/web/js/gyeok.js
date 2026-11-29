@@ -20,6 +20,9 @@ const FS_SILVER = 'grayscale(1) brightness(1.25)';
 const FS_JADE = 'hue-rotate(-95deg) saturate(1.7)';
 export const ABYSS_GY_TINT = 'grayscale(1) sepia(1) saturate(9) hue-rotate(-42deg) brightness(0.78) contrast(1.5)';
 // 악마 심판 격: 연 원본 크기로 다시 뽑은 청룡(밝은 흰빛이 많다)이 ABYSS_GY_TINT로는 금빛이 되어 — 흑적색으로 더 어둡게 (2026-11-28)
+// 검흰빛 (심낫류 군주·구겸의 청룡): 색을 빼고 대비를 세워 검은 몸·흰 빛만 — 구겸은 더 짙게.
+export const JUDGE_BW = 'grayscale(1) contrast(1.8) brightness(0.95)';
+export const JUDGE_BW_DEEP = 'grayscale(1) contrast(2.6) brightness(0.8)';
 export const AKMA_GY_TINT = 'grayscale(1) sepia(1) saturate(9) hue-rotate(-46deg) brightness(0.56) contrast(1.7)';
 
 // 격 크기 공통 (사용자 2026-11-28): a 격's own picture is drawn by the tier of the piece that carries it, from this one
@@ -72,7 +75,8 @@ export const GYEOK = {
   cheonja: { name: '천자의분노 격', on: 'hit', chance: 0.2, cd: 20, dmg: 3.5, area: 1, fx: 'g_anger_son', self: ['pierce', 5, 0.2], mech: { rally: { k: 0.12, sec: 5 } } },
   // 기원 격: the blow that heals (연 8030 진청룡마령참 격: 체력·마력 50% 회복).
   // (사용자 2026-11-24: 심판의낫 격은 원래의 4배 — 청룡참 0.8→3.2, 진청룡마령참 1→4, 악마 심판 1.3→5.2; 심연 격은 3배 ×1.7→×5.1)
-  maryeongcham: { name: '진청룡마령참 격', on: 'hit', chance: 0.2, cd: 20, dmg: 4, area: 1, fx: 'g_roaring_dragon', sizeK: 0.97, heal: 0.5, mech: { strikes: { n: 2, gap: 0.35 }, cleanse: true } },
+  // (무기 등급 재점검 2026-11-29, 사용자 "검흰빛 청룡마령참": 군주의 진청룡마령참은 청룡을 검고 흰 빛으로 — JUDGE_BW, 다른 격과 같은 tint 길)
+  maryeongcham: { name: '진청룡마령참 격', on: 'hit', chance: 0.2, cd: 20, dmg: 4, area: 1, fx: 'g_roaring_dragon', sizeK: 0.97, heal: 0.5, tint: JUDGE_BW, mech: { strikes: { n: 2, gap: 0.35 }, cleanse: true } },
   // 심판의낫's line, one way grown at each step: a blow and a heal (연 Buff 5534-5538, 심판의 낫의 힘:
   // "피해를 입히고 체력과 마력을 회복"). 청룡참 the first (the dragon smaller), 진청룡마령참 the 군주's
   // (above), 악마 심판 격 the last: the dragon's roar in the 끝없는 지옥's black and blood (tint), wider,
@@ -80,6 +84,10 @@ export const GYEOK = {
   cheongryongcham: { name: '청룡참', on: 'hit', chance: 0.2, cd: 20, dmg: 3, area: 1, heal: 0.25, fx: 'g_roaring_dragon', sizeK: 0.92, mech: { strikes: { n: 2, gap: 0.35 } } },
   akmasimpan: { name: '악마 심판 격', on: 'hit', chance: 0.22, cd: 18, dmg: 5.5, area: 2, heal: 0.5, st: ['despair', 5], fx: 'g_roaring_dragon', sizeK: 1.06,
     tint: AKMA_GY_TINT, mech: { first: 0.6, zone: { r: 2, sec: 4, k: 0.05, drain: 0.3, color: 'blood' } } },
+  // 청련지옥구겸 (심낫류 마지막, 2026-11-29): 검흰빛 청룡마령참이 다 자란 것 — 더 짙은 흑백의 청룡이 5×5를 세 번 베고(악마 심판의 두 번 위),
+  // 절망과 영혼빛 땅(빨아들임), 체력·마력 회복과 상태 해제. 보이는 크기(sizeK)는 판정 5×5(area 2)에 맞춤: 악마 심판 1.06 → 1.12.
+  cheongryeon: { name: '청련지옥참 격', on: 'hit', chance: 0.22, cd: 16, dmg: 6, area: 2, heal: 0.5, st: ['despair', 5], fx: 'g_roaring_dragon', sizeK: 1.12,
+    tint: JUDGE_BW_DEEP, mech: { strikes: { n: 3, gap: 0.3 }, cleanse: true, zone: { r: 2, sec: 4, k: 0.05, drain: 0.3, color: 'soul' } } },
   // 태초's own (태초광명 격): 천자의분노's wide blow in gold-white light, a stun, and the wearer's pierce.
   taechogwang: { name: '태초광명 격', on: 'hit', chance: 0.2, cd: 15, dmg: 4.5, area: 2, st: ['stun', 1], self: ['pierce', 5, 0.2], fx: 'g_taecho_light', fxK: 1.4,
     fx2: 'g_taecho_light', fx2K: 0.6, tint: 'grayscale(1) sepia(0.8) saturate(2.4) brightness(1.2)', mech: { first: 0.8, rays: { n: 3, r: 1, k: 0.3, lone: 0.07, gap: 0.12 }, rally: { k: 0.1, sec: 5 } } },
@@ -405,7 +413,7 @@ export const CRAFT_GYEOK = {
   cr_gold_weapon: 'hwaryun', cr_gold_weapon2: 'hwaryun', cr_steel_weapon: 'saseong', cr_steel_weapon2: 'saseong',
   cr_maryeong_weapon: 'gwimunsang',
   // 심판의낫: blow and heal at every step, growing (청룡참 → 연's 진청룡마령참 → 악마 심판).
-  cr_judge_weapon: 'cheongryongcham', cr_judge_weapon2: 'maryeongcham', cr_judge_weapon3: 'akmasimpan',
+  cr_judge_weapon: 'cheongryongcham', cr_judge_weapon2: 'maryeongcham', cr_judge_weapon3: 'akmasimpan', cr_judge_weapon4: 'cheongryeon',
   // The original's weapon lines (items.js): the 백제 환두대도 steps a mountain's blow, a fire god's
   // stun, the sun-and-moon curse; 브리트라한's lightning.
   cr_baekje_weapon: 'cheonbuyeon', cr_baekje_weapon2: 'hwasin', cr_baekje_weapon3: 'ilwol', cr_brit_weapon: 'nakroe',

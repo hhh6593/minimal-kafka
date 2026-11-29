@@ -22,10 +22,11 @@ import {
   DRAGON_STEP, ABYSS_HUNT, JUJAK_AURA, WEAPON_FAMILY, familyOf, familyLine, DRAGON_LOOK, LOOK_FIX,
   GEAR_OPT, PROCS, optIds, specialRank, MUSIN_SET, musinSetOf, JUDGE_EDGE, FINAL_ROLE, FINAL_SHIELD_ROLE, gyeokTier, NAME_ICONS, TOP_GYEOK_FX,
   sinsuCount, SINSU_GATE, needsMet, needsName, AKMA_DROP, FAMILY_TINT, SINSU_TINT, HEAVEN_DRESS, HEAVEN_COST,
+  BAEK_DRESS, VISUAL_TIER, JUDGE_DARK, weaponVisual,
 } from './items.js';
 import {
   initAvatars, hasAvatars, gearName, gearIcon, GEAR,
-  RAID_GEAR, plainTiers, plainList, gearPower, raidSet, raidTier, MOVED_TIERS, lookAt, CRAFT_GEAR, CRAFT_POWER, hasShield,
+  RAID_GEAR, plainTiers, plainList, gearPower, raidSet, raidTier, MOVED_TIERS, lookAt, raidStarStep, placeKind, LEGACY_WEAPON_PLACES, legacyPlace, raidOwner, CRAFT_GEAR, CRAFT_POWER, hasShield,
 } from './avatar.js';
 
 const $ = s => document.querySelector(s);
@@ -309,6 +310,50 @@ if ((progress.gearV || 0) < 2) {
   }
   progress.gearV = 2;
 }
+// 무기 등급 재점검 (2026-11-29): a save from before the weapon lines moved (avatar.js LEGACY_WEAPON_PLACES) holds its raid
+// weapons by the old places — the 전사's 아이라바타 백호의검 read as a bare 심판의낫 look of 20등급 (▲ and 추천 over every final
+// weapon). Each class's weapon keys are read in the era they fit best: none on a look-only place or past the line then, and
+// each raid piece of a raid that class has won (progress.raids, where kept); now first on a tie. Stars, copies and the worn
+// piece follow their key. Once (gearV 3).
+function weaponEraFix(pr) {
+  const moved = [];
+  for (const [c, inv] of Object.entries(pr.inv || {})) {
+    if (!GEAR[c] || !Array.isArray(inv)) continue;
+    const g = (pr.gear || {})[c];
+    const keys = new Set(inv.filter(k => k.startsWith('weapon:')).map(k => +k.slice(7)));
+    if (g && !g.weaponSp && g.weapon >= 0) keys.add(g.weapon);
+    for (const m of [pr.stars, pr.copies]) for (const k of Object.keys((m && m[c]) || {})) if (k.startsWith('weapon:')) keys.add(+k.slice(7));
+    if (!keys.size) continue;
+    const won = pr.raids && Object.keys(pr.raids).length ? pr.raids : null;
+    const score = era => {
+      let bad = 0;
+      for (const t of keys) {
+        const n = legacyPlace(era, c, t);
+        const pk = n === null ? 'look' : placeKind(c, 'weapon', n);
+        if (pk === 'look' || pk === 'none') bad += 100;
+        else if (pk === 'raid' && won && !won[raidOwner(c, 'weapon', n)]) bad += 1;
+      }
+      return bad;
+    };
+    let best = null, bs = score(null);
+    for (const era of LEGACY_WEAPON_PLACES) { const v = score(era); if (v < bs) { bs = v; best = era; } }
+    if (!best) continue;
+    const to = t => { const n = legacyPlace(best, c, t); return n === null ? t : n; };
+    const rekey = k => (k.startsWith('weapon:') ? 'weapon:' + to(+k.slice(7)) : k);
+    // (two old keys on one new place cannot happen — the map is one to one — but a key already moved there is kept once)
+    pr.inv[c] = [...new Set(inv.map(rekey))];
+    for (const m of [pr.stars, pr.copies]) if (m && m[c]) m[c] = Object.fromEntries(Object.entries(m[c]).map(([k, v]) => [rekey(k), v]));
+    if (g && !g.weaponSp && g.weapon >= 0) g.weapon = to(g.weapon);
+    moved.push([c, best.era]);
+  }
+  return moved;
+}
+if ((progress.gearV || 0) < 3) {
+  const mv = weaponEraFix(progress);
+  if (mv.length) console.info('무기 자리 옛 저장 고침', mv);
+  progress.gearV = 3;
+}
+window.__weaponEraFix = pr => weaponEraFix(pr); // test
 // ?speed=N runs the game N times as fast, ?all opens every hunting ground (for trying things out).
 const QUERY = new URLSearchParams(location.search);
 const TEST_SPEED = Math.max(1, Math.min(16, Number(QUERY.get('speed')) || 1));
@@ -701,7 +746,7 @@ async function boot() {
   };
   const borrowed = (H, meta) => ({ ...meta, remap: borrowRemap(H) });
   for (const H of Object.values(M.yhero2 || {})) if (H.layers && H.layers.weapon && H.layers.weapon.s_akma) H.layers.weapon.s_akma = borrowed(H, H.layers.weapon.s_akma);
-  if (M.yhero2 && M.yhero2.warrior) for (const id of ['cr_judge_weapon', 'cr_judge_weapon2', 'cr_judge_weapon3']) {
+  if (M.yhero2 && M.yhero2.warrior) for (const id of ['cr_judge_weapon', 'cr_judge_weapon2', 'cr_judge_weapon3', 'cr_judge_weapon4']) {
     const sp = SPECIAL[id], ly = sp && sp.wornAll, W = M.yhero2.warrior.layers;
     if (!ly || !W.weapon || !W.weapon[ly]) continue;
     sp.worn = {};
@@ -3119,7 +3164,9 @@ function bag(cls) {
 
 /** The ranks a piece's stars add: half a rank a star, the 용무기 DRAGON_STEP a step. */
 function starPow(cls, key) {
-  return (starOf(cls, key) - 1) * (isDragonKey(cls, key) ? DRAGON_STEP : 0.5);
+  // (a raid set of the 사흉수 expansion and after: a quarter a star — avatar.js raidStarStep)
+  const [k, t] = key.split(':');
+  return (starOf(cls, key) - 1) * (isDragonKey(cls, key) ? DRAGON_STEP : raidStarStep(cls.id, k, +t));
 }
 
 /** The 용무기's place in a class's weapon line, and whether a bag key is it. */
@@ -3294,6 +3341,12 @@ function dragonIcon(cls, step) {
 }
 /** A piece's icon: what the hero wears with it (wornIcon); today's picture or the wardrobe's without 연's heroes. */
 function pieceIcon(cls, kind, t, spId) {
+  // 용무기 백: the 제십's icon in the 백's pearl light.
+  if (spId && SPECIAL[spId] && SPECIAL[spId].baek) {
+    const di = dragonIcon(cls, DRAGON_MAX);
+    const ic = di && dressedIcon(di, BAEK_DRESS);
+    if (ic) return ic;
+  }
   if (spId && SPECIAL[spId] && (SPECIAL[spId].taecho || (SPECIAL[spId].rarity && SPECIAL[spId].worn && SPECIAL[spId].worn[cls.id]
     && M.yhero2 && M.yhero2[cls.id] && M.yhero2[cls.id].layers.weapon[SPECIAL[spId].worn[cls.id]]))) {
     const ic = taechoIcon(cls, SPECIAL[spId]);
@@ -4218,7 +4271,7 @@ function codexItems(cls) {
       // The 용무기: its rank at the step owned, and the whole climb (it read a flat 10등급, under
       // pieces it outranks from 제사 on).
       const dpow = r => Math.round(r * 10) / 10;
-      out.push({ grade: craft ? 'craft' : raid ? 'raid' : 'plain', kind, name: craft ? `${dragonName(cls.id, 1)} ~ ${dragonName(cls.id, DRAGON_MAX)}` : name,
+      out.push({ dragon: !!craft, grade: craft ? 'craft' : raid ? 'raid' : 'plain', kind, name: craft ? `${dragonName(cls.id, 1)} ~ ${dragonName(cls.id, DRAGON_MAX)}` : name,
         icon: (craft && (dragonIcon(cls, step || 1) || picture(dragonName(cls.id, step || 1)))) || pieceIcon(cls, kind, t),
         pow: craft ? `${step ? `${dragonName(cls.id, step)} ${dpow(CRAFT_POWER + (step - 1) * DRAGON_STEP)} · ` : ''}${CRAFT_POWER}~${dpow(CRAFT_POWER + (DRAGON_MAX - 1) * DRAGON_STEP)}` : gearPower(cls.id, kind, t),
         owned: b.includes(`${kind}:${t}`),
@@ -4230,18 +4283,45 @@ function codexItems(cls) {
     if (sp.craft && sp.craft.only && !sp.craft.only.includes(cls.id)) continue;
     if (sp.kind === 'shield' && !hasShield(cls.id)) continue;
     const t = specialBase(sp, cls.id);
-    let from = sp.craft ? `대장장이 조합: ${sp.craft.from ? specialName(SPECIAL[sp.craft.from], cls.id) + ' ★5 + ' : ''}${Object.entries(sp.craft.mats).map(([id, n]) => `${MATS[id].name} ${n}`).join(' + ')} + ${won(sp.craft.gold)}`
+    let from = sp.craft ? `대장장이 조합: ${sp.craft.from ? specialName(SPECIAL[sp.craft.from], cls.id) + ` ★${starMaxOf(cls, 'sp:' + sp.craft.from)} + ` : ''}${Object.entries(sp.craft.mats).map(([id, n]) => `${MATS[id].name} ${n}`).join(' + ')} + ${won(sp.craft.gold)}`
       : sp.srcName;
     // 화려한 망토 (capes.js): 주된 길은 보스 드랍 — 그 땅·레이드 이름을 앞에
     if (sp.craft && sp.craft.flashy) from = `${sp.craft.dropFrom.map(needsName).join('·')} 보스 드랍${sp.craft.rare ? ' (아주 드물게)' : ''} · 또는 ${from}`;
-    out.push({ grade: sp.craft ? 'craft' : 'special', kind: sp.kind, name: specialName(sp, cls.id),
+    out.push({ sp, grade: sp.craft ? 'craft' : 'special', kind: sp.kind, name: specialName(sp, cls.id),
       icon: pieceIcon(cls, sp.kind, t, sp.id) || picture(craftPicture(sp, cls.id, b.includes('sp:' + sp.id) ? starOf(cls, 'sp:' + sp.id) : 1)),
       pow: specialPower(sp, cls.id), owned: b.includes('sp:' + sp.id), from,
       opt: [sp.opt.text, sp.gyeok && GYEOK[sp.gyeok] ? GYEOK[sp.gyeok].name : '', sp.ward ? `${STATUS[sp.ward].name} 막기` : ''].filter(Boolean).join(' · '),
       // 악마 심판의낫 not yet had: the 지하국대적's own drop, as a hint (items.js HIDDEN_HINTS)
       hint: !b.includes('sp:' + sp.id) && HIDDEN_HINTS[sp.id] || null });
   }
-  return out.concat(codexHidden(cls, b));
+  return codexSort(cls, out.concat(codexHidden(cls, b)));
+}
+
+/** 도감의 무기 순서 (무기 등급 재점검 2026-11-29, 사용자 "도감 내 무기 정렬도 꼭"): the ladder — 일반 → 보스·레이드 스페셜 → 레이드 세트
+ *  → 전설 조합(줄마다 단계 순) → 심낫류(청룡 → 군주 → 악마 → 청련지옥구겸) → 사신수 지존 → 심연 고유·태초 → 현대 총 → 사흉수 1~3단(귀문·환영·천마,
+ *  줄마다 1단 → 2단) → 용무기(제일~제십) → 용무기 백. Within a group by grade. Other kinds keep their order (after the weapons). */
+const SAHYUNG_LINE = { gwimun1: [0, 1], gwimun2: [0, 2], hwan1: [1, 1], hwan2: [1, 2], cheon1: [2, 1], cheon2: [2, 2] };
+function craftDepth(c) { let n = 0; for (let x = c; x && x.from && n < 9; x = SPECIAL[x.from] && SPECIAL[x.from].craft) n++; return n; }
+function craftRoot(c) { let x = c; for (let n = 0; x && x.from && n < 9; n++) x = (SPECIAL[x.from] && SPECIAL[x.from].craft) || null; return x || c; }
+function weaponLadderKey(it) {
+  const sp = it.sp, c = sp && sp.craft, pw = typeof it.pow === 'number' ? it.pow : 0;
+  if (it.dragon) return [9, 0, 0];
+  if (c && c.fromDragon) return [10, 0, 0];
+  if (c && c.sahyung && SAHYUNG_LINE[c.sahyung]) return [8, ...SAHYUNG_LINE[c.sahyung]];
+  if (c && (c.city || c.egg)) return [7, pw, 0];
+  if (it.abyss) return [6, it.abyss === 'taecho' ? 1 : 0, 0];
+  if (c && c.sinsu) return [5, pw, 0];
+  if (c && c.judge) return [4, craftDepth(c), 0];
+  if (c) return [3, CRAFTS.indexOf(craftRoot(c)), craftDepth(c)];
+  if (it.grade === 'raid') return [2, pw, 0];
+  if (it.grade === 'special') return [1, pw, 0];
+  return [0, pw, 0];
+}
+function codexSort(cls, out) {
+  const w = out.filter(it => it.kind === 'weapon'), rest = out.filter(it => it.kind !== 'weapon');
+  const keyed = w.map((it, i) => [weaponLadderKey(it), i, it]);
+  keyed.sort((a, b) => a[0][0] - b[0][0] || a[0][1] - b[0][1] || a[0][2] - b[0][2] || a[1] - b[1]);
+  return keyed.map(x => x[2]).concat(rest);
 }
 
 /**
@@ -4257,14 +4337,14 @@ function codexHidden(cls, b) {
     const sp = have[0] || abyssPreview(un.u), t = specialBase(sp, cls.id);
     const opt = [sp.opt.text, sp.gyeok && GYEOK[sp.gyeok] ? GYEOK[sp.gyeok].name : ''].filter(Boolean).join(' · ');
     if (have.length) {
-      out.push({ grade: 'special', kind: 'weapon', name: specialName(sp, cls.id), icon: pieceIcon(cls, 'weapon', t, sp.id), pow: specialPower(sp, cls.id),
+      out.push({ abyss: un.taecho ? 'taecho' : 'abyss', grade: 'special', kind: 'weapon', name: specialName(sp, cls.id), icon: pieceIcon(cls, 'weapon', t, sp.id), pow: specialPower(sp, cls.id),
         owned: true, tag: un.taecho ? '태초' : '고유', from: un.u === 'cow' ? '끝없는 지옥 · 비밀의 소 레벨의 소 왕' : un.taecho ? '끝없는 지옥 · 세계석 요새의 군주, 소 왕' : '끝없는 지옥', opt });
       continue;
     }
     // The shadow: the look it would have (the same for every unique of a class; 태초 its own).
     const ab = sp.base && sp.base[cls.id], abIt = ab && costumeItems()[ab[0]];
     const icon = taechoIcon(cls, sp) || (abIt && abIt.icon ? 'assets/' + abIt.icon : null);
-    out.push({ grade: 'special', kind: 'weapon', name: un.taecho ? '태초의 ???' : un.name, icon, pow: '??', owned: false, tag: '숨은 무기', shadow: true,
+    out.push({ abyss: un.taecho ? 'taecho' : 'abyss', grade: 'special', kind: 'weapon', name: un.taecho ? '태초의 ???' : un.name, icon, pow: '??', owned: false, tag: '숨은 무기', shadow: true,
       from: un.u === 'cow' || un.taecho ? '???' : '끝없는 지옥', hint: HIDDEN_HINTS[un.u] + (abyssFound() ? '' : ' ' + HIDDEN_HINTS.gate) });
   }
   return out;
@@ -4464,17 +4544,19 @@ function openCraft(sink = null) {
     const sp = SPECIAL[c.id], key = 'sp:' + c.id, got = b.includes(key);
     if (c.legend && c === CRAFTS.find(x => x.legend)) head('조합 · 전설 장비 (현대 바람의나라)');
     if (c.sinsu && c === CRAFTS.find(x => x.sinsu && (!x.only || x.only.includes(cls.id)))) head('조합 · 사신수 지존 장비 (성물 4종 → 신수의 격)');
-    if (c.judge && c === CRAFTS.find(x => x.judge)) head('조합 · 심낫류 청련지옥 (칠겸 → 팔겸 → 구겸 · 공용 · 하이브리드·생명력)');
+    if (c.judge && c === CRAFTS.find(x => x.judge)) head('조합 · 심낫류 (청룡 심판의낫 → 군주 → 악마 심판의낫 → 청련지옥구겸 · 공용 · 하이브리드·생명력)');
     if (c.egg) continue; // (사흉수 이스터 에그: 조합 없음, 드랍만)
     if (c.group && c === CRAFTS.find(x => x.group === c.group && (!x.only || x.only.includes(cls.id)))) head(c.group);
     // An evolution is made out of its base piece at ★5, which goes into the making.
     const baseKey = c.from && 'sp:' + c.from, base = c.from && SPECIAL[c.from];
     const dk0 = `weapon:${dragonTier(cls)}`, dragonOk = !c.fromDragon || (b.includes(dk0) && starOf(cls, dk0) >= DRAGON_MAX); // (용무기 백: 제십이 있어야)
-    const baseOk = (!c.from || (b.includes(baseKey) && starOf(cls, baseKey) >= 5)) && dragonOk;
-    const baseText = (c.from ? `${specialName(base, cls.id)} ★5 (지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'}) + ` : '')
+    // (a piece of one step — 악마 심판의낫 — is at its top at ★1: 청련지옥구겸 is made out of it as it is)
+    const baseTop = c.from ? starMaxOf(cls, baseKey) : 5;
+    const baseOk = (!c.from || (b.includes(baseKey) && starOf(cls, baseKey) >= baseTop)) && dragonOk;
+    const baseText = (c.from ? `${specialName(base, cls.id)} ★${baseTop} (지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'}) + ` : '')
       + (c.fromDragon ? `${dragonName(cls.id, DRAGON_MAX)} 보유(${dragonOk ? '있음' : '없음'}) + ` : '');
     icon = pieceIcon(cls, c.kind, specialBase(sp, cls.id), c.id) || picture(craftPicture(sp, cls.id, got ? starOf(cls, key) : 1));
-    meta = { mats: c.mats, gold: c.gold, base: c.from ? `${specialName(base, cls.id)} ★5` : null, baseIcon: c.from ? pieceIcon(cls, base.kind, specialBase(base, cls.id), base.id) : null, gyeok: sp.gyeok && GYEOK[sp.gyeok], opt: sp.opt.text + (c.set && MUSIN_SET[c.set] ? ` · 세트 ${MUSIN_SET[c.set].name}: ${MUSIN_SET[c.set].text}` : '') + (FINAL_SHIELD_ROLE[c.id] ? ` · ${guardRoleText(FINAL_SHIELD_ROLE[c.id])}` : ''), got };
+    meta = { mats: c.mats, gold: c.gold, base: c.from ? `${specialName(base, cls.id)} ★${baseTop}` : null, baseIcon: c.from ? pieceIcon(cls, base.kind, specialBase(base, cls.id), base.id) : null, gyeok: sp.gyeok && GYEOK[sp.gyeok], opt: sp.opt.text + (c.set && MUSIN_SET[c.set] ? ` · 세트 ${MUSIN_SET[c.set].name}: ${MUSIN_SET[c.set].text}` : '') + (FINAL_SHIELD_ROLE[c.id] ? ` · ${guardRoleText(FINAL_SHIELD_ROLE[c.id])}` : ''), got };
     const fam = familyOf(sp), famText = fam !== 'craft' && WEAPON_FAMILY[fam] ? ` · ${WEAPON_FAMILY[fam].role}${c.id === 'cr_sinsu_jujak' ? ` (주변 ${JUJAK_AURA.r}칸 아군 공격력 +${Math.round(JUJAK_AURA.k * 100)}%)` : ''}` : '';
     // A recipe of the story's gate (items.js needs): shut until that ground or raid is won.
     const gateOk = got || needsMet(c.needs, progress);
@@ -4633,6 +4715,18 @@ function forgeTabOf(sec) {
 function openForge() {
   const list = [];
   openCraft(list);
+  // (무기 등급 재점검 2026-11-29) 용무기 백 is the 용무기's next step: shown in the 용무기 tab right after the 용무기 (제일~제십).
+  {
+    const cls0 = G ? G.cls : chosenClass, bk = SPECIAL.cr_sh_dragon, dsec = `조합 · ${cls0.name}의 용무기`;
+    const i = bk ? list.findIndex(e => e.name === specialName(bk, cls0.id) || e.name.startsWith(specialName(bk, cls0.id) + ' (')) : -1;
+    if (i >= 0) {
+      const [e] = list.splice(i, 1);
+      e.sec = dsec;
+      let at = -1;
+      list.forEach((x, j) => { if (x.sec === dsec) at = j; });
+      list.splice(at + 1, 0, e);
+    }
+  }
   const mats = progress.mats || {}, cls = G ? G.cls : chosenClass;
   const tabs = FORGE_TABS.map(([n]) => n).filter(n => list.some(e => forgeTabOf(e.sec) === n));
   if (!tabs.includes(forgeTab)) forgeTab = tabs[0];
@@ -18917,6 +19011,13 @@ function yGearVariants(cls, gear) {
     // 백호환령부 is not worn on the back: it walks beside the hero (updatePet).
     if (sp === 'cr_sinsu_baekho') continue;
     let v = null;
+    // 용무기 백 (items.js BAEK_DRESS): the class's own 용무기 제십 as it is worn, in its pearl dress (no GM 백류 picture).
+    if (kind === 'weapon' && sp && SPECIAL[sp] && SPECIAL[sp].baek) {
+      const dl = DRAGON_LOOK[cls.id] && DRAGON_LOOK[cls.id][DRAGON_MAX];
+      v = dl && H.layers.weapon && H.layers.weapon['c' + dl] ? 'c' + dl : map['dragon' + DRAGON_MAX] || map['t' + dragonTier(cls)];
+      if (v && H.layers.weapon && H.layers.weapon[v]) out.weapon = v;
+      continue;
+    }
     // An abyss weapon looks its class's named 연 weapon, dressed (items.js ABYSS_BASE), or where the
     // build lacks that layer a plain iron or steel one (ABYSS_LOOK_TIER).
     const lt = sp && SPECIAL[sp] && SPECIAL[sp].lookTier && SPECIAL[sp].lookTier[cls.id];
@@ -19411,6 +19512,13 @@ function dressedSheet(im, path, t, pal, swing) {
       const l = (0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]) / 255;
       // 태초 (pal gold): pale gold, lighter, the shading kept; the abyss: black, blood and embers.
       // 천상 각성 (pal heaven): a little toward a cool gold-white, the steel's own shading kept.
+      // 용무기 백 (pal pearl): 진주빛 흰색 — 강철의 명암은 남기고, 밝은 곳은 살짝 분홍·하늘빛이 도는 흰빛.
+      if (pal === 'pearl') {
+        p[i] += (Math.min(255, 150 + l * 112) - p[i]) * t;
+        p[i + 1] += (Math.min(255, 155 + l * 102) - p[i + 1]) * t;
+        p[i + 2] += (Math.min(255, 172 + l * 92) - p[i + 2]) * t;
+        continue;
+      }
       if (pal === 'heaven') {
         p[i] += (Math.min(255, 175 + l * 90) - p[i]) * t;
         p[i + 1] += (Math.min(250, 165 + l * 95) - p[i + 1]) * t;
@@ -19519,7 +19627,7 @@ function tongues(color = '#ff8c4c') {
   return (flameTongues = out);
 }
 function drawBladeFlames(pts, ox, oy, dz, g = ctx) {
-  const T = pts && pts.length && tongues(dz.pal === 'gold' || dz.pal === 'heaven' ? '#ffe7a0' : undefined);
+  const T = pts && pts.length && tongues(dz.pal === 'gold' || dz.pal === 'heaven' ? '#ffe7a0' : dz.pal === 'pearl' ? '#f2f6ff' : undefined);
   if (!T) return;
   const now = performance.now() / 70;
   for (let j = 0; j < pts.length; j++) {
@@ -20666,30 +20774,90 @@ function capeGlow(p, x, y, now) {
   ctx.restore();
 }
 
-/** 용무기 백 (사흉수 확장, items.js SAHYUNG aura): 무기에 오러가 있으면 영웅 둘레에 부드러운 흰 빛(코드로 그린 원형 그러데이션, 숨쉬듯). */
+/** 무기 외형 등급 (items.js weaponVisual, VISUAL_TIER; 무기 등급 재점검 2026-11-29): the light round a hero by the weapon's place on the
+ *  ladder — legend a soft glow, final more with motes going round, the top a breathing light, a turning ring and more motes;
+ *  the 심낫류 a black aura, denser each step (JUDGE_DARK), the 청련지옥구겸 with dark wisps rising. Every picture is made once
+ *  (auraSprite: a radial gradient, a ring, a mote) and laid each frame by drawImage — no filter, no shadowBlur. */
+const auraSprites = new Map();
+function auraSprite(kind, rgb) {
+  const key = kind + rgb;
+  let c = auraSprites.get(key);
+  if (c) return c;
+  const S = kind === 'mote' ? 12 : 96;
+  c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d'), h = S / 2;
+  if (kind === 'ring') {
+    // a thin bright ring with a dark edge outside and in (readable on light ground: QA 2026-11-28)
+    for (const [w, col] of [[5, 'rgba(0,0,0,0.35)'], [2, `rgba(${rgb},0.95)`]]) { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); g.arc(h, h, h - 4, 0, Math.PI * 2); g.stroke(); }
+    // two brighter arcs: the ring is seen to turn
+    g.lineWidth = 3; g.strokeStyle = `rgba(${rgb},1)`;
+    for (const a0 of [0, Math.PI]) { g.beginPath(); g.arc(h, h, h - 4, a0, a0 + 0.7); g.stroke(); }
+  } else {
+    const gr = g.createRadialGradient(h, h, 0, h, h, h);
+    gr.addColorStop(0, `rgba(${rgb},1)`);
+    gr.addColorStop(kind === 'mote' ? 0.35 : 0.5, `rgba(${rgb},${kind === 'mote' ? 0.8 : 0.45})`);
+    gr.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = gr;
+    g.fillRect(0, 0, S, S);
+  }
+  auraSprites.set(key, c);
+  return c;
+}
+/** The worn weapon's look tier for a class's gear (the hero's: its 용무기 step and 각인 from the save). */
+function weaponVisualOf(cls, gear) {
+  if (!gear) return null;
+  const sp = gear.weaponSp && SPECIAL[gear.weaponSp], sinsu = (progress.dragonSinsu || {})[cls.id];
+  if (sp) return weaponVisual(sp, 0, sinsu);
+  if (gear.weapon >= 0 && gear.weapon === dragonTier(cls)) return weaponVisual(null, starOf(cls, `weapon:${gear.weapon}`), starOf(cls, `weapon:${gear.weapon}`) >= DRAGON_MAX ? sinsu : null);
+  return null;
+}
 function heroAura(p, x, y, now) {
-  const sp = p.gear && p.gear.weaponSp && SPECIAL[p.gear.weaponSp], A = sp && sp.craft && sp.craft.aura && SAHYUNG_AURA[sp.craft.aura];
-  if (!A) return;
-  const r = A.r * (1 + A.pulse * Math.sin(now * 2.4)), cy = y - 22, a = A.a * (0.85 + 0.15 * Math.sin(now * 3.1));
+  const V = weaponVisualOf(G.cls, p.gear);
+  if (V) drawWeaponAura(V, x, y, now);
+}
+function drawWeaponAura(V, x, y, now, k = 1) {
+  const T = VISUAL_TIER[V.tier];
+  if (!T) return;
+  const cy = y - 22;
   ctx.save();
+  if (V.dark !== undefined) {
+    // 심낫류: black, laid over the ground (source-over), breathing; the last step's wisps rise from the feet
+    const D = JUDGE_DARK[V.dark], r = D.r * k * (1 + 0.07 * Math.sin(now * 2.2));
+    ctx.globalAlpha = D.a * (0.88 + 0.12 * Math.sin(now * 3.3));
+    ctx.drawImage(auraSprite('glow', '8,0,12'), x - r * 0.85, cy - r, r * 1.7, r * 2);
+    if (V.dark >= 2) { ctx.globalAlpha = D.a * 0.6; ctx.drawImage(auraSprite('glow', '0,0,0'), x - r * 0.55, cy - r * 0.25, r * 1.1, r * 1.3); }
+    for (let i = 0; i < D.wisps; i++) {
+      const u = (now * 0.45 + i / D.wisps) % 1, sx = x + Math.sin(i * 2.1 + now * 1.3) * 11 * k, sy = y - 2 - u * 46 * k, s = (7 + 9 * u) * k;
+      ctx.globalAlpha = 0.55 * Math.sin(u * Math.PI);
+      ctx.drawImage(auraSprite('glow', '0,0,0'), sx - s, sy - s, s * 2, s * 2);
+    }
+    ctx.restore();
+    return;
+  }
+  const r = T.r * k * (1 + T.pulse * Math.sin(now * 2.4)), a = T.a * (0.85 + 0.15 * Math.sin(now * 3.1));
   ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createRadialGradient(x, cy, 2, x, cy, r);
-  g.addColorStop(0, `rgba(${A.color},${a.toFixed(3)})`);
-  g.addColorStop(0.55, `rgba(${A.color},${(a * 0.45).toFixed(3)})`);
-  g.addColorStop(1, `rgba(${A.color},0)`);
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.ellipse(x, cy, r * 0.8, r, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // (QA 2026-11-28: 밝은 바닥(사막·눈·도시)에선 더하는 흰 빛이 거의 안 보였다 — 어두운 그림자를 두른 흰 테 하나를 더해 어디서나 읽히게)
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.shadowColor = 'rgba(0,0,0,0.55)';
-  ctx.shadowBlur = 4;
-  ctx.strokeStyle = `rgba(${A.color},${Math.min(0.85, a * 1.2).toFixed(3)})`;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.ellipse(x, cy, r * 0.72, r * 0.9, 0, 0, Math.PI * 2);
-  ctx.stroke();
+  ctx.globalAlpha = a;
+  ctx.drawImage(auraSprite('glow', V.color), x - r * 0.8, cy - r, r * 1.6, r * 2);
+  if (T.ring) {
+    // the ring lies flat round the feet, turning (drawn squashed: a circle seen from above)
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = Math.min(0.9, a * 1.3);
+    ctx.translate(x, y - 2);
+    ctx.scale(1, 0.38);
+    ctx.rotate(now * 1.2);
+    const rr = r * 0.95;
+    ctx.drawImage(auraSprite('ring', V.color), -rr, -rr, rr * 2, rr * 2);
+    ctx.restore();
+  }
+  for (let i = 0; i < T.motes; i++) {
+    // motes going round the body, rising and falling a little (in front half brighter)
+    const ang = now * 1.6 + (i * Math.PI * 2) / T.motes, mx = x + Math.cos(ang) * r * 0.62, my = cy + Math.sin(ang) * r * 0.25 + Math.sin(now * 2 + i) * 4 * k;
+    const s = (Math.sin(ang) > 0 ? 3.2 : 2.4) * k;
+    ctx.globalAlpha = Math.sin(ang) > 0 ? 0.95 : 0.55;
+    ctx.drawImage(auraSprite('mote', V.mote || V.color), mx - s, my - s, s * 2, s * 2);
+  }
   ctx.restore();
 }
 
@@ -21989,6 +22157,8 @@ window.__promoTo = (cls, n) => { const d = progress.byClass[cls] || (progress.by
 window.__saveProgress = () => saveJson('bs_progress', progress);
 window.__wearBest = c => { chosenClass = CLASSES[c]; wearBest(CLASSES[c]); };
 window.__power = c => combatPower(CLASSES[c]);
+// test (무기 등급 재점검): the saved gear's ranks as the 전투력 reads them, the weapon's multiplier
+window.__gearRead = c => { const cls = CLASSES[c], g = savedGear(cls); return { weapon: pieceRank(cls, g, 'weapon'), armor: pieceRank(cls, g, 'armor'), helmet: pieceRank(cls, g, 'helmet'), shield: pieceRank(cls, g, 'shield'), mult: weaponMult(cls, g), cp: combatPower(cls) }; };
 // test: the 전투력 of a class with everything at its end — each slot's best piece (a plain tier, the
 // 용무기 at its last step, any special it may wear) at full stars, every 승급, the card sets full,
 // the record at `lvl` — the save put back after. Returns { cp, gear }.
@@ -22194,6 +22364,8 @@ const War = initWar({
   raidSet, raidTier, pickGear, bag: c => bag(c),
   // AI 동료 (war.js personas): the hero's 전투력 (the spread of the fighters' specs), a skill's own
   // definition and its picture at a 단 (the fighters' rotations, as the companions').
+  // (무기 외형 등급: a fighter's worn top weapon in the hero's own light — items.js weaponVisual, final and up)
+  weaponAura: (b, now) => { const sp = b.gear && b.gear.weaponSp && SPECIAL[b.gear.weaponSp], V = sp && weaponVisual(sp); if (!V || V.tier < 2) return false; drawWeaponAura(V, b.x, b.y, now); return true; },
   combatPower: c => combatPower(c), heroShotPic: (cls, gear) => heroShotPic(cls, gear), heroBusy: () => heroLoading > 0, fxRoom: () => fxRoom(), fxWarmRoom: ids => fxWarmRoom(ids), tierDef: id => tierDef(id), memberFx: (id, sl) => memberFx(id, sl),
   castAs, skillSheets, plainLook,
   mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, MM_KEY_H,
