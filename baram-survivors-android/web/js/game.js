@@ -5989,7 +5989,7 @@ function raidSpawn(dt) {
   }
   if (!b) return;
   if (RW && War.groggyOn(b)) return; // 무력화 (엔드게임 3차): it stands, no blows, no calls
-  bossBrain(b, dt, { rageAt: RAID_LIMIT - 60 + (RW ? War.rageDelay() : 0) });
+  bossBrain(b, dt, { rageAt: RAID_LIMIT - 60 + (RW ? War.rageDelay() - War.rageEarly() : 0) });
 }
 
 /**
@@ -6149,6 +6149,7 @@ function bossBrain(b, dt, o) {
     G.groupHeal = G.t;
     say('광역기가 파티를 덮쳤습니다!', 'warn');
   }
+  if (G.war && G.war.raid) heroHunt(b); // 레이드 난이도 상향: 추적 낙인, 그림자 자객
   G.raidT -= dt;
   // One pattern at a time: a pattern of several waves runs out before the next begins.
   if (G.raidT <= 0 && !(G.t < (G.seqTill || 0))) {
@@ -6212,6 +6213,7 @@ function pickPattern() {
 
 /** Whom the boss aims at: whom it has turned on (공대: the raid's target). */
 function raidAim() {
+  if (G.aimHero && !G.dead) return G.player; // (레이드 난이도 상향: 노림수 — this pattern laid at the hero)
   return G.war && (G.war.raid || G.stage.jaeng) ? War.raidTarget() || G.player : G.aggro && !G.aggro.down ? G.aggro : G.player;
 }
 
@@ -6445,6 +6447,13 @@ function raidPattern(b, kind, follow = false) {
   // The fierce boss strings a common blow on after its own (a third phase or the enrage).
   const more = !follow && (ph >= 2 || G.enraged) && !COMMON_PATTERNS.includes(kind) && Math.random() < 0.3;
   G.seqTill = G.t + 20;
+  // 레이드 난이도 상향 (HERO_HUNT.aim): now and then the whole blow is laid at the hero, not at whom the boss faces — said over its head
+  const ht = G.war && G.war.raid ? War.heroThreat() : 0;
+  if (ht > 0 && !G.dead && Math.random() < lerpHt(HERO_HUNT.aim, ht) + (G.enraged ? HERO_HUNT.aimRage : 0)) {
+    b.bubble = { text: `${PATTERN_NAMES[kind] || ''} — 너!`, t: G.t };
+    if (G.war.stat) G.war.stat.heroAims = (G.war.stat.heroAims || 0) + 1;
+    for (let i = 0; i < waves.length; i++) { const w = waves[i]; waves[i] = () => { G.aimHero = true; try { return w(); } finally { G.aimHero = false; } }; }
+  }
   raidSeq(b, waves, () => {
     if (more) {
       const list = (G.stage.patterns || []).filter(k => COMMON_PATTERNS.includes(k)); // (a hunting ground's boss has no list)
@@ -6992,20 +7001,20 @@ function commonTiles(b, kind, p) {
  * boss faces then) when the one before falls, with its own full warning; done after the last.
  * A wave gives its tiles, or { tiles, fall } with what happens as it falls (the boss's own run).
  */
-function raidSeq(b, waves, done) {
+function raidSeq(b, waves, done, opt = null) {
   let i = 0;
   const next = () => {
-    if (!(b.hp > 0) || G.over || G.cleared) { G.seqTill = 0; return; }
+    if (!(b.hp > 0) || G.over || G.cleared) { if (!opt) G.seqTill = 0; else if (done) done(); return; }
     if (i >= waves.length) { if (done) done(); return; }
     const r = waves[i](), o = Array.isArray(r) ? { tiles: r } : r;
-    raidMark(b, o.tiles, i, () => { if (o.fall) o.fall(); next(); });
+    raidMark(b, o.tiles, i, () => { if (o.fall) o.fall(); next(); }, opt);
     i++;
   };
   next();
 }
 
 /** One wave of red: off the arena's edge it is not laid; the warning as long as stepping off needs. */
-function raidMark(b, raw, nth, onFall) {
+function raidMark(b, raw, nth, onFall, opt = null) {
   const seen = new Set(), tiles = [];
   const W = G.war && (G.war.raid || G.stage.jaeng) ? G.war : null;
   for (const [x, y] of raw) {
@@ -7025,8 +7034,9 @@ function raidMark(b, raw, nth, onFall) {
   // (A later wave strikes a little lighter: the blow is several.)
   // (Softened with the bosses' own blows: [0.3, 0.35, 0.4] and later waves 0.8 had the raiders on
   // the high raids struck 25~60% more, 흑술사's raid 57 downs.)
-  const share = [0.28, 0.32, 0.36][G.phase] * raidK() * (nth ? 0.7 : 1) * (G.hunt ? Hunt.PACE.share : 1);
-  G.marks.push({ tiles, at: G.t + warn, made: G.t, dmg: G.player.maxHp * share, share, onFall });
+  const share = opt && opt.share ? opt.share : [0.28, 0.32, 0.36][G.phase] * raidK() * (nth ? 0.7 : 1) * (G.hunt ? Hunt.PACE.share : 1);
+  // (opt: 추적 낙인 — its own blow on the hero, and a lighter one on the raiders it catches: mate)
+  G.marks.push({ tiles, at: G.t + warn, made: G.t, dmg: G.player.maxHp * share, share: opt && opt.mate ? opt.mate : share, onFall, brand: !!(opt && opt.brand) });
   b.lunge = 0.3;
 }
 
@@ -7127,7 +7137,10 @@ function raidMarks() {
     const struck = !G.dead && mk.tiles.some(([x, y]) => x === p.tx && y === p.ty);
     if (struck) {
       p.inv = 0;
+      hurtTag = mk.brand ? 'brand' : mk.slam ? 'slam' : 'floor';
       hurtPlayer(mk.dmg, null, true);
+      hurtTag = null;
+      if (mk.brand && G.war && G.war.stat) G.war.stat.brandHits = (G.war.stat.brandHits || 0) + 1;
       say(mk.slam ? '강타에 맞았습니다!' : '붉은 칸에 맞았습니다!', 'warn');
       if (mk.slam) { G.shake = Math.max(G.shake, 0.3); p.flash = 0.2; }
       if (G.war && G.war.stat) G.war.stat.heroHits = (G.war.stat.heroHits || 0) + 1;
@@ -7149,6 +7162,99 @@ function partyMarks(mk) {
     hurtMember(m, m.maxHp * mk.share, floor);
     if (G.war) G.war.stat.markHits++;
   }
+}
+
+// ---- 레이드 난이도 상향 (2026-11-29, 사용자 "레이드 난이도 올리고, 자동(위험도)은 지금처럼 유지") ----
+// With the top gear the late raids were a race of damage: the boss faced its tanks, its red fell on them, and the hero
+// (min 46~98% of its life, 22/22 won) only had to stand and strike. Now the boss turns on the hero itself, by the raid's
+// rung (war.js HERO_THREAT, ht: 0 up to 아이라바타 … 1 피의 제단), every blow of it shown in red as the raid's own (raidMark:
+// the tiles drawn are the tiles struck, the warning as long as stepping off needs, never under 1 s):
+//  · 노림수 (aim): a share of its blows laid at the hero instead of at whom it faces ("○○ — 너!" over its head);
+//  · 추적 낙인 (brand): a tether from the boss to the hero, and n red squares one after another where the hero stands
+//    then (the last, high up, 5×5) — walk out each time, and away from the raid: the raiders on it are struck too;
+//  · 그림자 자객 (dive): shades called by the boss that run at the hero alone and bite through armor (a share of its
+//    life); the hero's single blows take them first (priorityIn) — the time spent on them is not spent on the boss;
+//  · and it rages sooner (war.js HERO_THREAT_RAGE).
+const HERO_HUNT = {
+  aim: [0.08, 0.25], aimRage: 0.1,
+  brand: { first: 25, every: [40, 22], n: [2, 4], share: [0.55, 0.75], mate: 0.25, big: 0.6 },
+  dive: { first: 40, every: [50, 28], n: [2, 3], hp: [3, 5], bite: [0.18, 0.28], step: 0.42, withBrand: 0.5 },
+};
+const lerpHt = ([a, b], ht) => a + (b - a) * ht;
+let hurtTag = null; // (the balance runs: what struck the hero — G.war.stat.heroTaken)
+function heroHunt(b) {
+  const ht = War.heroThreat(), t = G.t, H = HERO_HUNT;
+  if (!(ht > 0) || G.over || G.cleared) return;
+  if (G.brandAt === undefined) { G.brandAt = t + H.brand.first; G.diveAt = t + H.dive.first; }
+  const rage = G.enraged ? 0.7 : 1;
+  if (t >= G.brandAt && !G.brandOn) {
+    G.brandAt = t + lerpHt(H.brand.every, ht) * rage;
+    if (!G.dead) heroBrand(b, ht);
+    // (high up, the shades come with the brand: the red to walk out of and the ones who would bar the way)
+    if (!G.dead && ht >= H.dive.withBrand) { heroDive(b, ht, 1); G.diveAt = Math.max(G.diveAt, t + 8); }
+  }
+  if (t >= G.diveAt) {
+    G.diveAt = t + lerpHt(H.dive.every, ht) * rage;
+    if (!G.dead) heroDive(b, ht);
+  }
+}
+/** 추적 낙인: the tether, then the red after the hero, n times. */
+function heroBrand(b, ht) {
+  const H = HERO_HUNT.brand, p = G.player, n = Math.round(lerpHt(H.n, ht)), share = lerpHt(H.share, ht) * raidK();
+  G.brandOn = { by: b, t: G.t };
+  b.bubble = { text: '낙인 — 너!', t: G.t };
+  banner(`${G.boss.name} · 추적 낙인 — 붉은 칸이 너를 쫓는다`);
+  say(`${josa(G.boss.name, '이', '가')} 당신에게 낙인을 새겼습니다 — 붉은 칸이 ${n}번 당신을 쫓습니다. 공대원에게서 떨어져 피하세요!`, 'warn');
+  if (G.war.stat) G.war.stat.brands = (G.war.stat.brands || 0) + 1;
+  const waves = [];
+  for (let i = 0; i < n; i++) waves.push(() => {
+    if (G.dead) return [];
+    const r = i === n - 1 && ht >= H.big ? 2 : 1, tiles = [];
+    for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) tiles.push([p.tx + x, p.ty + y]);
+    return tiles;
+  });
+  raidSeq(b, waves, () => { G.brandOn = null; }, { share, mate: H.mate * raidK(), brand: true });
+}
+/** 그림자 자객: shades by the boss that run at the hero alone. */
+function heroDive(b, ht, n0 = 0) {
+  const H = HERO_HUNT.dive, n = n0 || Math.round(lerpHt(H.n, ht)), hp = War.diveHp(lerpHt(H.hp, ht)), bite = lerpHt(H.bite, ht);
+  let k = 0;
+  for (let i = 0; i < n; i++) {
+    const at = War.raidSpot(2, 4);
+    const m = at && pickMonster(true);
+    const e = m && addEnemy(m, 'champ', { name: '그림자 자객', scale: 1.05 }, ++G.packs, at);
+    if (!e) continue;
+    e.hp = e.maxHp = hp;
+    e.dive = bite;
+    e.stepTime = H.step;
+    e.temper = 'fierce';
+    e.shade = true;
+    k++;
+  }
+  if (!k) return;
+  if (G.war.stat) G.war.stat.dives = (G.war.stat.dives || 0) + k;
+  banner(`${G.boss.name} · 그림자 자객 ${k}명 — 너를 노린다`);
+  say(`그림자 자객 ${k}명이 당신에게 달려듭니다 — 방어를 꿰뚫는 이빨, 먼저 쓰러뜨리세요!`, 'warn');
+}
+/** The tether of 추적 낙인 (drawn on the ground, under the bodies). */
+function drawBrand() {
+  const bo = G.brandOn && G.brandOn.by, p = G.player;
+  if (!bo || !(bo.hp > 0) || G.dead) return;
+  const a = settings.calmFx ? 0.6 : 0.45 + 0.3 * Math.sin(G.t * 8);
+  ctx.save();
+  ctx.strokeStyle = `rgba(255, 40, 90, ${a.toFixed(3)})`;
+  ctx.lineWidth = 3;
+  ctx.setLineDash([10, 7]);
+  ctx.lineDashOffset = -G.t * 40;
+  ctx.beginPath();
+  ctx.moveTo(bo.x, bo.y - 40);
+  ctx.lineTo(p.x, p.y - 20);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y - 4, 20, 10, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** 계속 사냥: the field keeps growing (40 and half a monster more each second, to 220), a
@@ -7986,6 +8092,7 @@ function moveEnemies(dt) {
         }
       }
     }
+    if (e.dive && !hidden) tgt = p; // (그림자 자객: the hero alone)
     // 공대: the boss stands three heroes tall and twenty-five crowd round it. It reaches as far as
     // they reach it (war.js reachOf: about two tiles), or it stood wedged in the crowd, its target a
     // tile out of reach, never striking nor stepping — no swing, no stride: a still picture.
@@ -8016,14 +8123,15 @@ function moveEnemies(dt) {
     if (next && !hidden) {
       // Beside the hero: strike, as monsters do, from the next tile.
       faceTo(e, p.tx, p.ty);
-      if (e.atk <= 0 && !barred(e)) {
+      if (e.atk <= 0 && (e.dive || !barred(e))) { // (그림자 자객: through 차폐 too)
         e.atk = TEMPERS[e.temper || 'normal'].atk;
         e.lunge = 0.15;
         e.atkAt = G.t;
         // Only the tile's holder bites; the others pressed in on its tile lunge for show. The heap
         // round the hero is a sight and a target, not three times the bites (at 0.6 a ring of
         // heaps bit 2.2 times as hard and swarmed the casters, 천인 dying on 왕초보).
-        if (reach || occ.get(key(e.tx, e.ty)) === e) hurtPlayer(e.dmg, e);
+        if (e.dive) { if (G.war.stat) G.war.stat.diveBites = (G.war.stat.diveBites || 0) + 1; hurtPlayer(p.maxHp * e.dive * raidK(), e, true); } // (그림자 자객: a share of the hero's life, through armor)
+        else if (reach || occ.get(key(e.tx, e.ty)) === e) hurtPlayer(e.dmg, e);
       }
       continue;
     }
@@ -8156,6 +8264,11 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   // 반탄공: the blow comes back threefold.
   if (from && from.m && G.buffs.reflect > G.t) later(0.05, () => hurtEnemy(from, taken * 3));
   p.hp -= taken;
+  if (G.war && G.war.raid && G.war.stat) {
+    // (balance runs: what struck the hero, as shares of its life)
+    const ht = G.war.stat.heroTaken || (G.war.stat.heroTaken = {}), k = hurtTag || (!from ? 'floor' : from.dive ? 'dive' : from.kind === 'boss' ? (pierce ? 'bossSpell' : 'bossBite') : 'mob');
+    ht[k] = (ht[k] || 0) + taken / p.maxHp;
+  }
   // 공대: the hero's share of the blows, counted (not the red floor's: that could be stepped off).
   if (G.war && (G.war.raid || G.stage.jaeng) && !(pierce && !from)) War.heroTaken(taken);
   // (The blink after a blow: in 대항전·「쟁」 a guild's crowd strikes together and a quarter second let four blows a
@@ -9384,6 +9497,8 @@ function bossIn(range, from = G.player) {
 }
 /** 몬스터 역할 '소환': with no boss in reach, a summoner in reach is the one a single blow picks first (it stands back calling more). */
 function priorityIn(range, from = G.player) {
+  // (레이드 난이도 상향: a 그림자 자객 within 2.5 tiles of the hero is the one a single blow picks first)
+  if (G.war && G.war.raid && from === G.player) for (const e of G.enemies) if (e.shade && e.hp > 0 && tdist(e, from) <= Math.min(range, 2.5)) return e;
   const b = bossIn(range, from);
   if (b || !G.roleSum || !G.roleSum.length) return b;
   let best = null, bd = 1e9;
@@ -20331,6 +20446,12 @@ function render(now) {
     const pulse = settings.calmFx ? 0.5 : 0.5 + 0.5 * Math.sin((G.t - mk.made) * 9.4);
     ctx.fillStyle = `rgba(220, 30, 20, ${(0.28 + 0.15 * pulse).toFixed(3)})`;
     for (const [x, y] of mk.tiles) ctx.fillRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
+    if (mk.brand) {
+      // (추적 낙인: the hero's own red, edged in the tether's colour)
+      ctx.strokeStyle = 'rgba(255, 60, 110, 0.9)';
+      ctx.lineWidth = 2;
+      for (const [x, y] of mk.tiles) ctx.strokeRect(x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4);
+    }
     if (mk.slam || mk.mob) {
       // 정예의 강타 (손맛 개편 3; 몬스터 역할의 돌진·자폭도): each tile's own square filling from its middle as the blow comes, edged — the whole tile full
       // the moment it falls; only these tiles are struck
@@ -20343,6 +20464,15 @@ function render(now) {
     }
   }
 
+  if (G.brandOn) drawBrand();
+  if (G.war && G.war.raid) for (const e of G.enemies) if (e.shade && e.hp > 0) {
+    // (그림자 자객: a dark-red ring under it, so the ones that hunt the hero stand out of the crowd)
+    ctx.strokeStyle = 'rgba(255, 40, 90, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(e.x, e.y - 4, 16, 8, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   // A boss gathering its 광역기: the whole floor flashes red under the bodies, as 연's boss rooms do.
   if (G.blast && G.t < G.blast.at) {
     const k = Math.max(0, 1 - (G.blast.at - G.t) / (G.blast.warn || 1.6));

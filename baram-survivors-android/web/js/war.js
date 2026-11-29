@@ -1111,7 +1111,7 @@ export const War = {
     for (const k of W.jaeng ? W.teamIds : [0]) for (const m of W.alive[(k + off) % (W.jaeng ? 3 : 1)]) { const d = W.boss ? d2(m, W.boss) : 0; if (d < bd) { bd = d; best = m; } }
     return best ? (best.hero ? G.player : best) : G.player;
   },
-  raidSpot: () => raidSpot(),
+  raidSpot: (r0, r1) => raidSpot(r0, r1),
   raidLair: () => { const W = A.G().war; return freeNear(W, W.lair[0], W.lair[1], 1); },
   raidBossHp: () => raidBossHp(),
   hurt: (m, dmg, from) => raidHurt(m, dmg, from),
@@ -1123,6 +1123,10 @@ export const War = {
   groHud: () => groHud(),
   groggyOn: e => !!(e && e.rg && e.rg.until > A.G().t),
   rageDelay: () => { const W = A.G().war; return (W && W.raid && W.rageDelay) || 0; },
+  // 레이드 난이도 상향 (2026-11-29): how hard the boss hunts the hero (0 the raids up to 아이라바타 … 1 피의 제단), its rage the sooner
+  heroThreat: () => heroThreat(),
+  rageEarly: () => heroThreat() * HERO_THREAT_RAGE,
+  diveHp: sec => { const W = A.G().war; return W.U * RAID.heroU * sec; },
   affix: () => { const W = A.G().war; return (W && W.raid && W.affix) || null; },
   get RAGE() { return RAID_RAGE; },
   rageBlast: bl => rageBlast(bl),
@@ -6414,7 +6418,7 @@ function raidHit(W, src, t, dmg) {
   }
   if (W.raid) {
     // A task's foe is the hero's to break: the raiders chip at a totem or the 광전사.
-    if (t.totem || t.berserk) dmg *= 0.2;
+    if (t.totem || t.berserk || t.shade) dmg *= 0.2; // (그림자 자객: the hero's to break, too — game.js HERO_HUNT)
     if (t.kind === 'boss') dmg = raidGuarded(W, dmg, 0.25);
     // 자리비움: a raid whose hero is away (its spells still firing by themselves) is a raid short of its leader's part —
     // the raiders' blows on the boss at half. With the hero now worth about three raiders of its 전투력 (RAID.heroU), the
@@ -6639,7 +6643,7 @@ function groTick(W, dt) {
   if (g.until > G.t) return;
   if (G.t - g.last > RAID_GRO.idle && g.v < g.max) g.v = Math.min(g.max, g.v + g.max * RAID_GRO.regen / 100 * dt);
   // 광폭화 의식: the last seconds before its rage.
-  const rageAt = A.RAID_LIMIT - 60 + (W.rageDelay || 0);
+  const rageAt = A.RAID_LIMIT - 60 + (W.rageDelay || 0) - heroThreat() * HERO_THREAT_RAGE;
   const R = W.ritual || (W.ritual = { on: false, n: 0 });
   if (!G.enraged && !R.on && G.t >= rageAt - RAID_GRO.ritual && G.t < rageAt && R.n < 1 + Math.min(1, R.broken || 0)) {
     R.on = true;
@@ -7234,6 +7238,17 @@ function rageBlast(bl) {
   A.say(`${W.teams[1].name}이(가) 힘을 모읍니다! (광폭 광역기) — 바닥의 흰 원 안으로!`, 'warn');
   A.banner('광폭 광역기! 흰 원 안으로 피하라');
   call(W, 'rageBlast', 12, ['원 안으로!! 다 원으로 모여요!', '광역 온다 원 들어가요!', '흰 원! 흰 원!']);
+}
+// ------------------------------------------------ 레이드 난이도 상향 (2026-11-29, 사용자 "레이드 난이도 올리고")
+// With the top gear the late raids were a race of damage: 22/22 won at 2:25~4:35, the hero never under 46% (단계별 장비 검토 2).
+// Now the boss hunts the hero itself (game.js HERO_HUNT: 노림수, 추적 낙인, 그림자 자객) by the raid's rung — none on the
+// raids up to 아이라바타, a little on 신 용궁 탑·지하국·선계, the most on 사흉수 → 아수라 → 암흑왕 → 피의 제단 — and rages
+// HERO_THREAT_RAGE × that sooner (피의 제단: 3:30, not 4:00). 사냥터 위험도 is not touched.
+const HERO_THREAT = { raid_yonggung: 0.25, raid_hell: 0.35, raid_heaven: 0.4, raid_sahyung: 0.65, raid_asura: 0.75, raid_amheuk: 0.85, raid_abyss: 1 };
+const HERO_THREAT_RAGE = 30;
+function heroThreat() {
+  const G = A.G(), W = G && G.war;
+  return W && W.raid ? HERO_THREAT[G.stage.id] || 0 : 0;
 }
 /** The share of the enraged blast on one body: in a ring of shelter (as drawn: its ellipse) a fifth. */
 function rageBlastK(x, bl) {
