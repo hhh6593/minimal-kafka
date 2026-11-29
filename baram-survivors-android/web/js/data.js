@@ -1291,7 +1291,7 @@ const REWORK = {
   // 주술사 — 신수마법과 저주: 태우고(화염), 얼리고(빙뢰), 묶는다(주술).
   m_toema: { name: '마성제마술', fx: 'k_m_toema', fx2: 'k_m_cheonggi', kind: 'stack', count: 2, stacks: 3, per: 0.3, ck: 'spell', dmg: 13, cd: 2.2,
     desc: '마성을 물리치는 고리를 몬스터 둘에 겹겹이 씌운다. 셋이 쌓이면 고리가 터져 둘레까지 친다' },
-  m_frost: { fx: 'k_u_m_ice', noBig: true, pattern: 'rain', fxDrop: 'k_u_m_ice', dropSize: 70, fxHit: 'h_hit_6', desc: '서리 바람이 화면을 쓸며 몬스터마다 얼음이 맺혀 치고 느리게 한다' },
+  m_frost: { fx: 'k_u_m_ice', noBig: true, pattern: 'rain', fxDrop: 'k_u_m_ice', dropSize: 70, fxHit: 'k_m_cheonggi', desc: '서리 바람이 화면을 쓸며 몬스터마다 얼음이 맺혀 치고 느리게 한다' },
   m_quake: { pattern: 'ring' },
   m_nodo: { pattern: 'pull', desc: '노한 물결의 소용돌이가 곁의 몬스터를 끌어들인 뒤 화면의 몬스터를 치고 잠시 멈춘다' },
   m_chaos: { pattern: 'mark', fxMark: 'k_m_chaos', desc: '혼돈의 혼을 화면의 몬스터에 씌우고, 잠시 뒤 한꺼번에 흔들어 멈추게 한다' },
@@ -1317,7 +1317,8 @@ const REWORK = {
   p_thunderbomb: { fxHit: 'k_p_noejeon', fxAfter: 'k_p_jiroe' },
   p_flash: { fxHit: 'k_u_p_sparkle' },
   p_geomok: { fxAfter: 'k_p_quake' },
-  p_bonghwang: { fxCast: 'k_p_phoenix' },
+  // (봉황신법: no call of 봉황의기원's picture — the 기원 that heals — over the hero; its own phoenix flies and strikes)
+  p_bonghwang: { fxCast: undefined },
   // 궁사 — 연의 명궁: 꿰뚫고(사격), 터뜨리고(마탄), 화살을 강화한다(궁술).
   p_toema: { kind: 'chain', count: 3, jump: 3, decay: 0.85, ck: 'spell', desc: '마를 물리치는 주문이 몬스터에서 몬스터로 셋까지 옮겨 붙는다' },
   a_cheong: { name: '투혈', fxCast: 'k_u_a_r3cast', desc: '피를 실은 화살이 아홉 칸을 꿰뚫는다. 꿰뚫을 때마다 12%씩 강해진다' },
@@ -1408,7 +1409,7 @@ const LAYERS = {
   r_venom: { fxCast: 'k_r_stealth', fxAfter: 'g_poison_green', afterScale: 0.5 }, r_hidden: { fxHit: 'k_r_dance' },
   r_shuriken: { fxAfter: 'k_r_forget' }, r_chamgan: { fxAfter: 'k_u_r_backhit', afterScale: 0.6 }, r_hyeoldok: { fxCast: 'k_r_drain' },
   r_nuri: { fx: 'h_levelup_force' },
-  m_coldveil: { fxHit: 'k_m_curse' }, m_chain: { fxCast: 'k_m_cheonggi' }, m_instant: { fxCast: 'k_m_sun' }, m_shift: { fxCast: 'k_m_magi' },
+  m_coldveil: { fxHit: 'k_m_curse' }, m_chain: { fxCast: 'k_m_cheonggi' }, m_instant: { fxCast: 'k_u_m_seal' } /* (태양의 기원's picture was its call: a 기원 that mends nothing) */, m_shift: { fxCast: 'k_m_magi' },
   m_seonsim: { fxCast: 'k_m_chaos' },
   p_honma: { fxCast: 'k_p_daeseon' }, p_flash: { fxCast: 'k_u_p_seal' }, p_saint: { fxCast: 'k_u_p_pillar_b' }, p_seongi: { fxHit: 'k_u_p_sparkle' },
   a_fetter: { fxHit: 'h_hit_attack', fxAfter: 'k_u_a_tornado', afterScale: 0.5 },
@@ -2569,7 +2570,9 @@ export function isMend(d) {
 /** The 기원 pictures of the original site (누리의 기원's grades 3·4·64·32·10·79, 신령의기원 131, 태양 93,
  *  현자 146, 천공 111, 백호 130·133 …): the boot gives those skills 연's own pictures, but the old ones are
  *  still 기원 to the eye and never fly at, or burst on, a foe. */
-export const MEND_FX = new Set(['3', '4', '64', '32', '10', '79', '93', '146', '131', '130', '133', '111', '78', '125', '138', '142']);
+export const MEND_FX = new Set(['3', '4', '64', '32', '10', '42', '79', '93', '124', '146', '131', '130', '133', '111', '78', '125', '138', '142',
+  // (연's: 누리의 기원, 태양의 기원, 생명의기원 and its hit-ring twin h_hit_6 — Skill_Common_3019, the same prefab —, 신령·봉황·현자의기원)
+  'k_c_heal', 'k_m_sun', 'k_p_life', 'h_hit_6', 'k_p_spirit', 'k_p_phoenix', 'k_m_sage']);
 
 /** A skill's name at a level. */
 export function skillName(id, level) {
