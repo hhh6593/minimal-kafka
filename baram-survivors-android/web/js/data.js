@@ -2805,4 +2805,7 @@ export const MON_STYLE_NAME = {
   '고원 사수병': R('sniper', 'arrow'), '이형의 무법자': R('sniper', 'arrow'), '옛선원': R('sniper', 'arrow'), '귀기서린무구': R('sniper', 'arrow'),
   '귀기서린갑옷': S('armored'), '망령전사해골': S('armored'), '단단한 망령의 신몽': S('armored'), '망령의 철보장': S('armored'), '도성 수호자': S('armored'),
   '바다해골': S('armored'), '신라방패병': S('armored'), '병사 철상귀': S('armored'), '백두 요괴거목': S('armored'), '단석마괴': S('armored'),
+  // (몬스터 종류 확장 2: 저격·갑주가 깊은 땅 처음부터 — 지하 묘지·예배당·감옥의 중갑 망자, 고통의 전당의 달걀귀신이 멀리서 쏨, 진시황릉 토우방패병)
+  '저주받은 중급창병': S('armored'), '하급 우두머리 어둑시니': S('armored'), '토우방패병': S('armored'), '망령해골창병': S('armored'),
+  '달걀귀신': R('sniper', 'orb'), '고원 척후병': R('sniper', 'arrow'),
 };

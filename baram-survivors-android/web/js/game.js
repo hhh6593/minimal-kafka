@@ -2184,6 +2184,10 @@ function weaponHit(cls, g) {
   return weaponMult(cls, g) * gearPerf(Math.max(0, pieceRank(cls, g, 'weapon')));
 }
 /** The life the armour and helmet give (GEAR_PERF.hp curve on each), and the guard of the shield (or the armour) and the cape. */
+/** The life the gear gives as the equip window shows it: the armour's and helmet's, and 방어 성향's share of the whole (STYLE.tank.life). */
+function shownLife(cls, g) {
+  return gearLife(cls, g) + (cls.hp + gearLife(cls, g)) * gearStyle(cls, g).tank * STYLE.tank.life;
+}
 function gearLife(cls, g) {
   const pw = k => pieceRank(cls, g, k), ex = k => (g[k] >= 0 || g[k + 'Sp'] ? Math.max(0, pw(k)) : 0), a = Math.max(0, pw('armor')), h = ex('helmet');
   return a * 20 * gearPerfHp(a) + h * 12 * gearPerfHp(h);
@@ -2191,14 +2195,15 @@ function gearLife(cls, g) {
 // ---- 장비 성향 (전체 난이도·수급·성능 재조정 2026-11-29, 사용자 "방어력 몰빵·컨트롤을 즐기는 자·밸런스·서포팅이 가능하게") ----
 // The option lines and features already on the gear (items.js OPTIONS·EXTRA_OPTIONS·PROCS) count toward a way of playing: a line
 // spent on 이동 속도 is not spent on 방어. Each way's points (lines + features worn, at most `max`) add `per` a point:
-//   방어 (guard·life · 호신강기·진각): 받는 피해 −3.5% a point (a monster's or a war fighter's blow — not a red floor: that is walked out of)
+//   방어 (guard·life · 호신강기·진각): 받는 피해 −3.5% a point (a monster's or a war fighter's blow — not a red or green floor: that is walked out of);
+//     지속 피해 (중독·맹독·출혈·화상의 틱, 독술의 웅덩이) −1.75% a point (STYLE.tank.dot), 최대 체력 +4% a point (STYLE.tank.life)
 //   회피 (speed·haste · 질풍): 회피 +4%p (a monster's blow, as the 도적's own; never a red floor) and 이동 +2% a point
 //   서포트 (regen·mana·magnet · 흡정): 받는 회복 +6% a point, and the companions within 5 tiles mend 0.4% of their life a second a point
 //   공격 (power·boss·crit·critdmg·final·floor·vamp): their own lines (no more)
 //   밸런스: 방어·회피·공격 each at least one and none of 방어·회피·서포트 past 3 — 피해 +8% · 받는 피해 −8% (a build leaning
 //   hard one way gives it up for its way's own)
 const STYLE = {
-  tank: { name: '방어', lines: ['guard', 'life'], procs: ['barrier', 'shock'], taken: 0.035 },
+  tank: { name: '방어', lines: ['guard', 'life'], procs: ['barrier', 'shock'], taken: 0.035, dot: 0.0175, life: 0.04 }, // (dot: 지속 피해·독 웅덩이, 한 방의 반 — 사용자 승인 2026-11-29; life: 최대 체력 +4% a point — dot만으로는 방어 몰빵이 L30 1/4)
   dodge: { name: '회피', lines: ['speed', 'haste'], procs: ['swift'], evade: 0.04, move: 0.02 },
   support: { name: '서포트', lines: ['regen', 'mana', 'magnet'], procs: ['killheal'], heal: 0.06, ally: 0.004, allyR: 5 },
   strike: { name: '공격', lines: ['power', 'boss', 'crit', 'critdmg', 'final', 'floor', 'vamp'], procs: [] },
@@ -2268,7 +2273,7 @@ function applyGear() {
   // 투구 adds health, 망토 guards (both only from today's crafted sets).
   const extra = k => (g[k] >= 0 || g[k + 'Sp'] ? Math.max(0, pow(k)) : 0);
   const cs = cardSet(), promo = promoOf(c), cb = costumeBonus(); // cb: 코디 수집
-  const hp = G.cls.hp + gearLife(G.cls, g) + 40 * (bonus.life || 0) + cs.hp + PROMO_BONUS.hp * promo + cb.hp;
+  const hp = (G.cls.hp + gearLife(G.cls, g)) * (1 + gearStyle(G.cls, g).tank * STYLE.tank.life) + 40 * (bonus.life || 0) + cs.hp + PROMO_BONUS.hp * promo + cb.hp;
   p.hp += hp - (p.gearHp || G.cls.hp);
   p.maxHp += hp - (p.gearHp || G.cls.hp);
   p.gearHp = hp;
@@ -3277,6 +3282,11 @@ function heroStatusOn(kind) {
   const s = G.player.sts && G.player.sts[kind];
   return !!s && s.until > G.t;
 }
+/** 장비 성향 방어 on damage over time (a status's ticks, a pool): STYLE.tank.dot a point. */
+function dotK() {
+  const st = G.player.style;
+  return st ? 1 - st.tank * STYLE.tank.dot : 1;
+}
 function tickHeroStatus() {
   const p = G.player;
   if (!p.sts) return;
@@ -3286,7 +3296,7 @@ function tickHeroStatus() {
     s.tick = G.t;
     const d = { poison: 0.006, venom: 0.012, bleed: 0.008, burn: 0.008 }[kind];
     if (d && !G.dead) {
-      p.hp -= Math.max(1, p.maxHp * d);
+      p.hp -= Math.max(1, p.maxHp * d * dotK()); // (장비 성향 방어: 지속 피해도 조금)
       if (p.hp <= 0) die();
     }
   }
@@ -3981,7 +3991,7 @@ function buildEquip() {
   const opts = ['weapon', 'armor', 'shield', 'helmet', 'cape'].map(k => pieceSp(cls, g[k + 'Sp'])).filter(Boolean).map(sp => sp.opt.text);
   // As applyGear counts them: a plain helmet or cape too (only the specials were shown).
   const ex = k => (g[k] >= 0 || g[k + 'Sp'] ? Math.max(0, pw(k)) : 0);
-  $('#equip-stats').textContent = `공격력 +${Math.round((weaponHit(cls, g) - 1) * 100)}%, 체력 +${Math.round(gearLife(cls, g))}`
+  $('#equip-stats').textContent = `공격력 +${Math.round((weaponHit(cls, g) - 1) * 100)}%, 체력 +${Math.round(shownLife(cls, g))}`
     + `, 방어 +${gearGuard(cls, g)}, ${styleText(gearStyle(cls, g))}, 전투력 ${combatPower(cls).toLocaleString()}`
     + (opts.length ? `, ${opts.join(', ')}` : '') + `, ${moveText(cls)}`;
   // The 격 worn, each with its rule (gyeok.js), and the statuses warded.
@@ -4051,7 +4061,7 @@ function gearStats(cls, g) {
     return {
       power: combatPower(cls),
       atk: Math.round((weaponHit(cls, g) - 1) * 100),
-      hp: Math.round(gearLife(cls, g)),
+      hp: Math.round(shownLife(cls, g)),
       def: gearGuard(cls, g),
       style: styleText(gearStyle(cls, g)),
       spd: moveInfo(cls).pct,
@@ -8173,6 +8183,7 @@ function roleSpec(m) {
   const [role, shot] = s.split(':');
   return (m.roleSpec = { role, shot: shot || (role === 'ranged' ? 'orb' : role === 'sniper' ? 'arrow' : null) });
 }
+const ROLE_SURE = ['sniper', 'armored'], ROLE_SURE_MAX = 5;
 /** The roles this ground uses (its grade: ROLE_GATE) and the share of each kind that takes its role. */
 function groundRoles() {
   if (G.roleSet) return G.roleSet;
@@ -8185,6 +8196,8 @@ function groundRoles() {
     if (r && (deep || L >= ROLE_GATE.from[r.role])) kinds[r.role] = (kinds[r.role] || 0) + 1;
   }
   const on = Object.keys(kinds).sort((a, b) => kinds[b] - kinds[a] || order.indexOf(a) - order.indexOf(b)).slice(0, n);
+  // (몬스터 종류 확장 2, 사용자 "저격·갑주가 더 자주"): a ground whose kinds hold a 저격 or a 갑주 always uses it — a slot over n
+  for (const r of ROLE_SURE) if (kinds[r] && !on.includes(r) && on.length < ROLE_SURE_MAX) on.push(r);
   return (G.roleSet = { on: new Set(on), share });
 }
 /** A plain monster of a hunt takes its kind's role (or not: ROLE_GATE.share). */
@@ -8521,7 +8534,7 @@ function tickMobPools() {
     if (G.t - q.tick < 0.5) continue;
     q.tick = G.t;
     if (!q.tiles.some(([x, y]) => x === p.tx && y === p.ty)) continue;
-    hurtPlayer(q.dmg, q.by && q.by.hp > 0 ? q.by : null, true);
+    hurtPlayer(q.dmg * dotK(), q.by && q.by.hp > 0 ? q.by : null, true); // (지속 피해: 방어 점수의 반만)
     G.mobHit.pool = (G.mobHit.pool || 0) + 1;
   }
 }
