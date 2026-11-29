@@ -1,7 +1,7 @@
 import {
   CLASSES, SKILLS, PASSIVES, STAGES, MAX_SKILLS, MAX_PASSIVES, MAX_SKILL_LEVEL, MAX_PASSIVE_LEVEL, BOSS_AT, MINI_AT,
   CHAMPIONS_AT, FX, ELEMENTS, PROMOS, PROMO_NAMES, RAIDS, YEON_FX, RAID_BOSS_AT, RAID_LIMIT, GWOE_BEASTS, gwoeWeek, BRANCHES, PROMO_BONUS,
-  skillStats, skillName, levelText, isMend, movesSelf, MEND_FX, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL,
+  skillStats, skillName, levelText, isMend, movesSelf, MEND_FX, MEND_TUNE, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL,
   ROLE_NAMES, ROLE_GATE, MON_ROLE_ID, MON_ROLE_NAME,
 } from './data.js';
 import { Audio } from './audio.js';
@@ -9124,14 +9124,15 @@ function sparkOf(id, def) {
   if (def.spark !== undefined) return def.spark || 'none';
   if (def.elem === 'thunder' || /thunder|light|judge|flash|noejeon|storm|ray|cross|brilliant|jiroe|burst|gwang/.test(id)) return 'h_hit_light';
   if (def.elem === 'fire' || /fire|flame|inferno|boom|sammae|desert|kalpa|jiok|bomb|hell|crowfire|m_ult/.test(id)) return 'h_hit_fire';
-  // (주술사·도사: their own blow's small burst — 청기폭렬's blue, 지뢰진's star. 연's h_hit_6 (Skill_Common_3019) is
+  // (주술사·도사: their own blow's small burst — 청기폭렬's blue; the 도사 자무주's own ice shards (k_p_orb, 사용자 2026-11-29
+  // "자무주에 어울리는걸로": 지뢰진's star before). 연's h_hit_6 (Skill_Common_3019) is
   // 생명의기원's own picture, the yellow moon in its ring: on every monster a 주술사·도사 struck it read as a 기원 cast on
   // the foe — 사용자 2026-11-29 "기원스킬이 공격스킬인게 마음에 안들어"; e909e37 had taken it off once.)
-  const s = { archer: 'h_hit_attack', celestial: 'h_hit_tiger', magus: 'h_hit_light', mage: 'k_m_cheonggi', poet: 'k_p_jiroe' }[def.cls] || null;
+  const s = { archer: 'h_hit_attack', celestial: 'h_hit_tiger', magus: 'h_hit_light', mage: 'k_m_cheonggi', poet: 'k_p_orb' }[def.cls] || null;
   return s && MEND_FX.has(s) ? null : s;
 }
 // How large each spark is drawn (its picture's own size differs).
-const SPARK_SCALE = { k_m_cheonggi: 0.42, k_p_jiroe: 0.55, h_hit_attack: 0.42, h_hit_fire: 0.5, h_hit_light: 0.5, h_hit_tiger: 0.55 };
+const SPARK_SCALE = { k_m_cheonggi: 0.42, k_p_orb: 0.5, h_hit_attack: 0.42, h_hit_fire: 0.5, h_hit_light: 0.5, h_hit_tiger: 0.55 };
 
 /**
  * The weight of a close-in technique landing (1 a blow, 2 a heavy one, 3 a burst round the
@@ -11199,22 +11200,22 @@ function castNow(skill, st) {
       break;
     }
     case 'heal': {
-      // The 기원 goes to the hero and, in a party, to the one most hurt beside it.
-      const [low] = G.party.length ? neediest() : [p];
-      // A 도사's 기원 is the party's (사용자 2026-11-29): it mends every ally hurt within HEAL_ALLY_R of the hero —
-      // the hero, a raid's or the own party's companions —, its picture over each one healed (healAllies).
-      const poet = G.cls.id === 'poet' && !G.war && !SH;
+      // 사용자 2026-11-29 ("도사외에는 본인만 도사 치유만 범위적이어야 함"): a 기원 mends its caster only — but a 도사's, which is the
+      // party's: every ally hurt within HEAL_ALLY_R of the hero (the hero, a raid's or the own party's companions), the one
+      // most hurt in full, its picture over each one healed (healAllies); in a war, the one most hurt and war.js heroHeal's round.
+      const poetHero = G.cls.id === 'poet' && !SH, poet = poetHero && !G.war;
+      const [low] = poetHero && G.party.length ? neediest() : [p];
       const mates = poet && G.party.some(m => !m.down && m.hp < m.maxHp * 0.85 && tdist(m, p) <= HEAL_ALLY_R);
       if (p.hp >= p.maxHp && (!low || low === p) && !mates) return retry(1);
       // (the hero's picture where the 기원 does something to the hero: mends it, or — 신령·봉황의기원 — wards it)
       const heroHurt = SH || p.hp < p.maxHp || !!(def.shieldT || def.guard || def.mana);
-      if (poet) healAllies(p, st.heal, HEAL_ALLY_R, fxid, { full: low, k: G.stage.raid ? 0.6 : 0.8, heroFx: false });
+      if (poet) healAllies(p, st.heal, HEAL_ALLY_R, fxid, { full: low, k: G.stage.raid ? HEAL_ALLY_K.raid : HEAL_ALLY_K.hunt, heroFx: false });
       else {
         heal(st.heal, false);
-        if (low && low !== p) healMember(low, st.heal, fxid);
+        if (poetHero && low && low !== p) healMember(low, st.heal, fxid);
       }
-      // 대항전·쟁·공대: the 기원 reaches the allies near (a 도사's as a healer's), its picture on each.
-      if (G.war && !SH) War.heroHeal(st.heal, fxReach, G.cls.id === 'poet', low);
+      // 대항전·쟁·공대: a 도사's 기원 reaches the allies near (as a healer's), its picture on each.
+      if (G.war && poetHero) War.heroHeal(st.heal, fxReach, true, low);
       if (def.shieldT) G.buffs.shield = Math.max(G.buffs.shield, G.t + def.shieldT);
       if (def.mana) p.mp = Math.min(p.maxMp, p.mp + p.maxMp * def.mana);
       if (def.guard) G.buffs.guard = Math.max(G.buffs.guard, G.t + def.guard);
@@ -17122,6 +17123,9 @@ function healMember(m, n, fx = null) {
 // round its caster, in tiles (대항전's healer reach, war.js heroHeal), and how many of the others in it a cast shows its
 // picture on at most (each one healed gets it; a crowd of eight is all a phone draws for one cast).
 const HEAL_ALLY_R = 5, HEAL_ALLY_SHOWN = 8;
+// (the others' share of a 도사's 기원 — the one most hurt gets all of it —, in a hunt and in a raid; with MEND_TUNE's longer
+// wait and smaller mend, tuned so a 도사 party is not kept up more than before the 기원 reached the allies)
+const HEAL_ALLY_K = { hunt: 0.5, raid: 0.4 };
 /**
  * A 기원 on the allies about a caster: the hero and every companion standing (a raid's party, the own party) within
  * `radius` tiles of `caster` that is hurt (and `o.full`, wherever it stands) gets `amount` (life at the caster's scale: the same share of its own most
@@ -17844,17 +17848,18 @@ function memberTierCast(m, near, face, pose) {
       castAs(m, id, sl, { at: t, hit: (e, sh, dd, push) => memberHit(e, dd * k, push) });
       done = true;
     } else if (d.kind === 'heal') {
-      const low = partyBodies().filter(b => b.hp < b.maxHp * 0.6).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+      const poet = m.cls.id === 'poet';
+      // (a 기원 mends its caster only — a 도사's the party round it)
+      const low = (poet ? partyBodies() : [m]).filter(b => b.hp < b.maxHp * 0.6).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
       if (!low) continue;
-      const share = Math.min(0.3, 0.1 + 0.02 * sl);
-      if (m.cls.id === 'poet') {
+      const share = Math.min(0.3, 0.1 + 0.02 * sl) * MEND_TUNE.heal;
+      if (poet) {
         // A 도사 companion's 기원 is the party's too (healAllies): everyone hurt within reach of it, the one it was
         // for in full; the 기원's own picture (the hero's cast of it, castAs) over each one healed.
-        for (const b of healAllies(m, m.maxHp * share, HEAL_ALLY_R, null, { full: low, k: 0.6 }).slice(0, HEAL_ALLY_SHOWN)) castAs(b, id, sl, { cls: m.cls, on: b });
+        for (const b of healAllies(m, m.maxHp * share, HEAL_ALLY_R, null, { full: low, k: G.stage.raid ? HEAL_ALLY_K.raid : HEAL_ALLY_K.hunt }).slice(0, HEAL_ALLY_SHOWN)) castAs(b, id, sl, { cls: m.cls, on: b });
       } else {
-        const n = low.maxHp * share;
-        if (low === p) heal(n, true); else healMember(low, n);
-        castAs(low, id, sl, { cls: m.cls, on: low });
+        healMember(m, m.maxHp * share);
+        castAs(m, id, sl, { cls: m.cls, on: m });
       }
       done = true;
     } else if (t) {
@@ -17908,9 +17913,9 @@ function partyAct(m) {
         });
       } else if (G.groupHeal && G.t - G.groupHeal < 3 && m.cd.g <= 0) {
         // After a blast over everyone: the 희원 to the whole party.
-        m.cd.g = 10;
+        m.cd.g = 10 * MEND_TUNE.cd;
         for (const x of partyBodies()) addShot(m, x, { color: '#58e868', glow: '#b8ffb0', size: 4, speed: 420, onHit: () => {
-          const n = x.maxHp * 0.25;
+          const n = x.maxHp * 0.25 * MEND_TUNE.heal;
           if (x === p) heal(n, false); else healMember(x, n);
           memberShow(m, 'p_sky', x);
         } });
@@ -17930,9 +17935,9 @@ function partyAct(m) {
         partyTalk(m, ['공증 드려요!', '마력 채워 드릴게요']);
         pose('magic');
       } else if (m.cd.a <= 0 && low) {
-        m.cd.a = G.stage.raid ? 3.2 : 5;
+        m.cd.a = (G.stage.raid ? 3.2 : 5) * MEND_TUNE.cd;
         const tier = Math.min(7, m.lv + 1), fx = SKILLS.c_heal.fxs ? SKILLS.c_heal.fxs[tier] : SKILLS.c_heal.fx;
-        const n = low.maxHp * (0.14 + 0.04 * m.lv);
+        const n = low.maxHp * (0.14 + 0.04 * m.lv) * MEND_TUNE.heal;
         addShot(m, low, { color: '#58e868', glow: '#b8ffb0', size: 4, speed: 420, onHit: () => {
           const dd = m.deeds = m.deeds || {};
           dd.heal = (dd.heal || 0) + Math.min(n, low.maxHp - low.hp);
