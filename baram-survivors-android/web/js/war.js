@@ -651,7 +651,7 @@ function setup() {
   if (role === 'tank') { p.maxHp = Math.round(p.maxHp * 1.35 * W.roleK); p.hp = p.maxHp; }
   if (role === 'dps') W.heroDmgK = 1.15 * W.roleK;
   // The field's unit: the hero's own blow at its level, its gear counting at the square root.
-  W.U = (6 + 1.2 * p.lvl) * Math.sqrt(Math.max(1, p.gearPower || 1));
+  W.U = (6 + 1.2 * p.lvl) * Math.sqrt(Math.max(1, p.gearUnit || p.gearPower || 1));
   W.refHp = W.U * 22;
   // 전장 보정 by the hero's standing: the field's unit follows the hero's level and gear, but a
   // strong hero brings more than its blows (its spells' reach and holds, its 격, its armour, its
@@ -3510,7 +3510,7 @@ function applyPersonas(W) {
     // leans on it; ×0.8 … ×1.35), as before the field's own balance (전장 보정) on the foe.
     if (own.length && W.raid) {
       // (A raid: each by its own 전투력 against the raid's, the hero the same way — raidPwOf.)
-      for (const b of list) { b.pw = raidPwOf(W, b.cp); b.maxHp = b.hp = W.refHp * fighterHpK(b.role, b.cls) * b.pw * (1 - (b.starLean || 0)); }
+      for (const b of list) { b.pw = raidPwOf(W, b.cp); b.maxHp = b.hp = W.refHp * fighterHpK(b.role, b.cls) * b.pw * (1 - (b.starLean || 0)) * aiStyleHp(b); }
       W.heroPw = raidPwOf(W, W.heroCp);
     } else if (own.length) {
       const meanCp = own.reduce((x, b) => x + b.cp, 0) / own.length;
@@ -3520,7 +3520,7 @@ function applyPersonas(W) {
       // (4.1만) met 삼류 중심 (3.1만) 10% stronger in blows and life alike, the same make winning most wars.)
       // (Its floor 0.8 → 0.85 with the strong hero falling now: its guild no longer leaned on an untouchable hero.)
       const sideK = clamp(Math.pow(fieldCp / W.heroCp, 0.35), 0.85, 1.35) * Math.pow(meanCp / fieldCp, FLAVOUR) * (team !== 0 && !W.raid ? W.foeK || 1 : 1);
-      own.forEach((b, i) => { b.pw = ind[i] / mi * sideK; b.maxHp = b.hp = W.refHp * fighterHpK(b.role, b.cls) * b.pw * (1 - (b.starLean || 0)); });
+      own.forEach((b, i) => { b.pw = ind[i] / mi * sideK; b.maxHp = b.hp = W.refHp * fighterHpK(b.role, b.cls) * b.pw * (1 - (b.starLean || 0)) * aiStyleHp(b); });
       // The hero by the same rule, as one of its guild (heroCap: its credit kept to what a fighter of its 전투력 earns);
       // the player's other classes too.
       if (team === 0) {
@@ -3569,6 +3569,28 @@ function aiStars(b, T) {
   b.cp = Math.round(clamp(b.cp * (1 + STAR_CP * off), T.bot || T.cp || 1, Math.min(T.top, aiMaxCp(b.cls))));
   b.starLean = (st.weapon - st.armor) * STAR_LEAN;
 }
+// ---- 장비 성향 (전체 난이도·수급·성능 재조정 2026-11-29, 사용자 "이러한 성향은 동료나 적의 스타일에도 녹여져 있어야") ----
+// Each AI fighter (raid, 대항전, 쟁) leans one way, as the hero's gear does (game.js STYLE): by its role, then by chance. Its 전투력 is
+// its 급's as before (AI_MAX_CP untouched); the way moves its life against its knack for stepping out of red (b.dodge) and its
+// mending's wait, about even over a guild (the shares × the numbers ≈ 1 on life). Stats only — no targeting or way of play here
+// (b.gearStyle is the tag for war AI behaviour to read: the 쟁 AI's roles are another work's).
+//   방어: life ×1.12, dodge −0.04 (it stands in it) · 회피: life ×0.92, dodge +0.08 ·
+//   서포트: healers' wait ×0.88 · 밸런스: as before.
+export const AI_STYLE = {
+  tank: { name: '방어형', hp: 1.12, dodge: -0.04 },
+  dodge: { name: '회피형', hp: 0.92, dodge: 0.08 },
+  support: { name: '서포트형', hp: 1, heal: 0.88 },
+  balance: { name: '밸런스형', hp: 1 },
+  // the shares by role: [tank, dodge, support, balance]
+  by: { tank: [0.65, 0, 0, 0.35], healer: [0, 0, 0.7, 0.3], support: [0.1, 0.2, 0.4, 0.3], dps: [0.15, 0.35, 0, 0.5] },
+};
+const aiStyleHp = b => (b.gearStyle && AI_STYLE[b.gearStyle] ? AI_STYLE[b.gearStyle].hp : 1);
+function aiStyleOf(b) {
+  const w = AI_STYLE.by[b.role] || AI_STYLE.by.dps, keys = ['tank', 'dodge', 'support', 'balance'];
+  let r = Math.random();
+  for (let i = 0; i < 4; i++) { if ((r -= w[i]) < 0) return keys[i]; }
+  return 'balance';
+}
 function setPersona(W, b, slot) {
   const heroCp = W.heroCp;
   let tier, promo, lv, g;
@@ -3604,6 +3626,13 @@ function setPersona(W, b, slot) {
   b.gearDesc = b.stars ? `${b.gear.wName} ★${b.stars.weapon}, ${b.gear.aName} ★${b.stars.armor}` : b.gearDesc || (b.gear && b.gear.desc) || (slot.alt ? '내 장비' : '일반 장비');
   b.yvKey = null;
   b.dodge = clamp(b.dodge + T.dodge, 0.3, 0.98);
+  if (!slot.alt) {
+    const st = AI_STYLE[b.gearStyle = aiStyleOf(b)];
+    b.dodge = clamp(b.dodge + (st.dodge || 0), 0.3, 0.98);
+    if (st.hp !== 1 && b.maxHp) b.maxHp = b.hp = b.maxHp * st.hp; // (applyPersonas sets it again, aiStyleHp in)
+    if (st.heal) b.healCd = (b.healCd || 3.2) * st.heal;
+    b.gearDesc += `, ${st.name}`;
+  }
   b.skill = clamp(b.skill + T.edge, 0.45, 1.4);
   b.lagK = rnd(0.2, 2.6) / b.skill;
   b.party = partyKit(b.cls, lv);
@@ -6117,7 +6146,8 @@ function raidSetup() {
   // strong as the raid asks, so a hero under the raid's power is a small part of it, a strong
   // one a big part (its blows past about two raiders' worth are scaled down).
   W.startLvl = p.lvl;
-  W.Uh = (6 + 1.2 * p.lvl) * Math.sqrt(Math.max(1, p.gearPower || 1));
+  // (전체 난이도 재조정: the hero's own measure carries the gear curve its blows carry — raidEff reads the same class edge as before)
+  W.Uh = (6 + 1.2 * p.lvl) * Math.sqrt(Math.max(1, p.gearUnit || p.gearPower || 1)) * (p.gearUnit ? p.gearPower / p.gearUnit : 1);
   const lvRec = W.lvRec = clamp(Math.round(12 + 1.4 * G.level), 14, 33);
   W.U = (6 + 1.2 * lvRec) * Math.sqrt(1 + 0.12 * Math.max(0, A.raidPow(st.id) - 2));
   W.refHp = W.U * 22;
@@ -7481,7 +7511,7 @@ function jaengSetup() {
   if (role === 'tank') { p.maxHp = Math.round(p.maxHp * 1.35 * W.roleK); p.hp = p.maxHp; }
   if (role === 'dps') W.heroDmgK = 1.15 * W.roleK;
   // 전장 보정 as in a war: the field's unit is the hero's own blow; all three guilds alike.
-  W.U = (6 + 1.2 * p.lvl) * Math.sqrt(Math.max(1, p.gearPower || 1));
+  W.U = (6 + 1.2 * p.lvl) * Math.sqrt(Math.max(1, p.gearUnit || p.gearPower || 1));
   W.Uh = W.U;
   W.refHp = W.U * 22;
   W.tier = A.promo ? A.promo(G.cls.id) : 0;

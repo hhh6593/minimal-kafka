@@ -816,7 +816,7 @@ export const LOOK_FIX = {
  * Legendary pieces: 겁화의 파편, as in today's client. The 용무기 (sp null) climbs 제일 to 제십
  * like the client's: 은나무 파편 to 제오, 은나무 조각 (and 여의주) to 제구, and a 은나무 가지 for 제십.
  */
-export function starMats(sp, star) {
+function starMatsBase(sp, star) {
   if (!sp) {
     if (star <= 4) return { mats: Object.assign({ silver1: 2 * star + 2 }, star === 4 ? { pearl: 1 } : {}), gold: 500 * star };
     if (star <= 8) return { mats: Object.assign({ silver2: star, scale: 5 }, star % 2 === 0 ? { pearl: 1 } : {}), gold: 1500 * star };
@@ -914,7 +914,7 @@ export function iconPictures() {
 export function craftRecipe(cls) {
   const list = plainList(cls, 'weapon');
   // (사용자 2026-11-24: 기본 무기 ★3은 사본 다섯 개가 들어 만들기 어려웠다 — 기본 무기 하나(★1)면 된다)
-  return { base: list[list.length - 1], star: 1, mats: { scale: 15, pearl: 1 }, gold: 3000 };
+  return craftScaled({ base: list[list.length - 1], star: 1, mats: { scale: 15, pearl: 1 }, gold: 3000 }, CRAFT_COST.dragon);
 }
 
 /** Copies needed to raise a piece from a star to the next (★1→★2 two, … ★4→★5 five). */
@@ -1242,4 +1242,30 @@ export function familyOf(sp, dragon = false, raid = false) {
 export function familyLine(key) {
   const f = WEAPON_FAMILY[key];
   return f ? `[${f.name}] ${f.role} (강점: ${f.best})` : '';
+}
+
+// ---------------------------------------------------------------- 전체 난이도·수급·성능 재조정 (2026-11-29) — retune here
+// 사용자 "아이템 얻는법이 조합식이 너무 쉽고 … 장비 수급에 대한 난이도를 높이고": every recipe's materials and gold, the stars'
+// (강화·용무기 단계) and the 용무기's own recipe ×k by the piece's grade (pow) — the counts the smith shows are the counts it takes
+// (one table: CRAFTS' own mats/gold rewritten once here, starMats and craftRecipe through craftScaled). Drops (matCount, GEAR_FIND,
+// CAPE_DROP) as they were: the slower runs (BAL.mob, game.js) are the other half of the longer road.
+//   low: pow < 9 (짐승·뿔·해골·화염·옥룡 …) · mid: 9 ~ 14 (용린·1·2차 전설·심판 청룡·군주 …) · top: 14+ (사신수·심연 방패·사흉·이계·망토·불멸)
+//   dragon: 용무기 recipe and its 제일~제십 steps · star: the stars of a crafted piece · gold: every gold cost
+export const CRAFT_COST = { low: 1.25, mid: 1.5, top: 1.6, dragon: 1.6, star: 1.5, gold: 1.5 };
+const costK = pow => (pow >= 14 ? CRAFT_COST.top : pow >= 9 ? CRAFT_COST.mid : CRAFT_COST.low);
+function craftScaled(c, k) {
+  const mats = {};
+  for (const [id, n] of Object.entries(c.mats || {})) mats[id] = Math.max(n, Math.round(n * k));
+  return { ...c, mats, gold: Math.round((c.gold || 0) * CRAFT_COST.gold / 100) * 100 };
+}
+for (const c of CRAFTS) {
+  if (c.balScaled) continue;
+  const r = craftScaled(c, costK(c.pow || 0));
+  c.mats = r.mats;
+  c.gold = r.gold;
+  c.balScaled = true;
+}
+/** What a crafted piece's next star (or the 용무기's next step) costs: starMatsBase × CRAFT_COST. */
+export function starMats(sp, star) {
+  return craftScaled(starMatsBase(sp, star), sp ? CRAFT_COST.star : CRAFT_COST.dragon);
 }

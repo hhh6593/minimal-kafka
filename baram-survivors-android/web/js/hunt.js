@@ -27,7 +27,8 @@ export const PACE = {
   // (k 0.55) may meet the boss at 1:20, the weak (k 1.35) at about 2:50, 3:30 at the latest.
   floorT: [20, 110], strength: { lo: 0.55, hi: 1.6, pow: 0.9, mid: 0.7, from: 62 },
   boss: {
-    cap: 0.03, decayAt: 75, decay: 0.006, enrageAt: 90, killAt: 150, fight: 40, life: 26, lo: 0.4, hi: 1.8,
+    // (전체 난이도 재조정 2026-11-29: life 26 → 34 · cap 0.03 → 0.025 — 보스전이 1.3배 남짓, 가장 빠른 판 33초 → 40초)
+    cap: 0.025, decayAt: 75, decay: 0.006, enrageAt: 90, killAt: 150, fight: 40, life: 34, lo: 0.4, hi: 1.8,
     // The field stays full while the boss stands (개편 A, P0-1): 0.45 of the field's floor, and
     // a few called every 8 s about the boss; each of the crowd felled fills its 그로기 a little.
     floorK: 0.45, floorMin: 50, floorMax: 90, every: 8, call: [4, 6], gro: 0.008,
@@ -170,7 +171,7 @@ function bossLifeOld() {
   const G = A.G(), m = G.boss.m, area = G.stage.big ? Math.min(m.area, 5200) : m.area;
   const tough = (1 + G.level * 0.1) * 2.3 * (G.cleared ? 1.5 : 1) * (G.stage.ease || 1);
   const grow = 1 + 0.04 * Math.max(0, G.player.lvl - 15) + 0.1 * A.promoOf(G.cls.id);
-  return (180 + area / 5) * tough * 4 * (A.pactOn('hp') ? 1.4 : 1) * grow;
+  return (180 + area / 5) * tough * 4 * (A.pactOn('hp') ? 1.4 : 1) * grow * A.mobBal().hp; // (전체 난이도 재조정: game.js BAL.mob)
 }
 
 /** 힘지수 (개편 A, P0-2), once a second from the second act: the hero's blow on one foe against
