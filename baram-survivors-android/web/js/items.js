@@ -944,8 +944,10 @@ export const RARITY = {
 // rarity. Where a build lacks the layer the plain line's iron or steel one is worn instead
 // (ABYSS_LOOK_TIER, also its icon then). The look is only the look: the power is the abyss's rank's.
 // ---- abyss weapon tuning (retune here) ----
+// (사용자 2026-11-29 "심연무기는 왜 외형 변경된거야??": 무기 등급 재점검(12ef99c)이 전사·도적을 암흑지옥검·암흑지옥도로
+// 바꿨던 것을 되돌림 — 요청한 적 없는 외형 변경. 전사 진일염화검·도적 진'청일기창, 그림·아이콘 모두 그 전 그대로.)
 export const ABYSS_BASE = {
-  warrior: [7100253, '암흑지옥검'], rogue: [7100254, '암흑지옥도'], mage: [7100498, '청염단강봉'],
+  warrior: [7100495, '진일염화검'], rogue: [7100303, "진'청일기창"], mage: [7100498, '청염단강봉'],
   poet: [7100305, "진'적염곤봉"], archer: [7100500, '흑일멸화궁'], lancer: [7100501, '백일신멸창'],
   monk: [7100499, '백운뇌권갑'], magus: [9988277, '적혼의 단봉'], celestial: [7100502, '청월염표창'],
   dokkaebi: [7100503, '적월염퇴'], reaper: [7100654, '선일태도'],
