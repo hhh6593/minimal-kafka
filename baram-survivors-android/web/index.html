@@ -361,6 +361,27 @@
   .fd-res.ok { color: #0a5a10; background: #d8f0c8; border-color: #2a9a20; }
   .fd-res.dmg { color: #4a4a4a; background: #d4d0cc; border-color: #444; }
   .fd-res.rust { color: #a01800; background: #f4d0c4; border-color: #c02010; }
+  /* 옵션 재설정·변경 (대장장이 옵션 탭: game.js reforgeTab) */
+  .rf-slot { display: flex; align-items: center; gap: 4px; padding: 2px 4px; background: rgba(0,0,0,.04); border: 1px solid transparent; cursor: pointer; font: 10px G9, monospace; color: #4a2a08; text-align: left; }
+  .rf-slot.on { background: #fff0c0; border-color: #7a1800; }
+  .rf-slot.new { animation: rfNew 1.2s ease-out; }
+  @keyframes rfNew { 0% { background: #ffe060; } 100% { background: #fff0c0; } }
+  .rf-slot b { flex: 1; font-weight: 400; }
+  .rf-slot small { color: #8a6a40; }
+  .rf-st { font-style: normal; font-size: 9px; padding: 0 4px; border-radius: 6px; background: #b0a080; color: #fff; white-space: nowrap; }
+  .rf-st.rf-tank { background: #3a5a9a; } .rf-st.rf-dodge { background: #2a8a5a; } .rf-st.rf-support { background: #b06a10; } .rf-st.rf-strike { background: #a02a20; }
+  .rf-pool { display: flex; flex-wrap: wrap; gap: 3px; }
+  .rf-pool button { font: 10px G9, monospace; padding: 1px 5px; border: 1px solid #b08850; background: #fbf2dc; color: #4a2a08; cursor: pointer; display: inline-flex; gap: 3px; align-items: center; }
+  .rf-pool button.on { background: #7a2a08; color: #ffe8b0; border-color: #5a1a00; }
+  .rf-pool button:disabled { opacity: .45; cursor: default; }
+  .rf-h { font-weight: 700; color: #5a1a00; margin-top: 2px; }
+  .rf-style { padding: 2px 4px; background: #ece0c0; border: 1px dashed #b08850; }
+  .rf-style .up { color: #1a6a10; }
+  .rf-cost { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .rf-cost > div { display: flex; flex-direction: column; gap: 1px; }
+  .rf-cost .btn { margin-top: 2px; align-self: flex-end; min-width: 80px; }
+  #forge-body.rf #forge-list { flex: .45; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+  #forge-body.rf #forge-detail { flex: 1.4; }
   .ffx { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(24, 10, 4, .78); }
   .ffx-card { position: relative; width: 190px; padding: 8px 6px; text-align: center; background: #f4e6c4; border: 3px solid #7a2a08; font: 11px G9, monospace; color: #4a2a08; display: flex; flex-direction: column; align-items: center; gap: 3px; }
   .ffx-ico { position: relative; width: 64px; height: 64px; }

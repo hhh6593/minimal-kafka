@@ -1269,3 +1269,70 @@ for (const c of CRAFTS) {
 export function starMats(sp, star) {
   return craftScaled(starMatsBase(sp, star), sp ? CRAFT_COST.star : CRAFT_COST.dragon);
 }
+
+// ---------------------------------------------------------------- 옵션 재설정·변경 (대장장이 "옵션" 탭, 2026-11-29) — retune here
+// 사용자 "옵션도 진행": 방어 몰빵·회피(이속)·밸런스·서포트를 장비로 고를 수 있게. A piece's option lines and its feature (특수) were
+// fixed by its id (gearExtra) — nearly every cape 질풍 (회피). At the smith a piece owned can have one line (or its feature) at a time
+//   재설정: drawn again at random from the piece's pool (never what the piece already carries), cost `cost` of its grade
+//   지정 변경: set to one chosen from the pool, × pickK
+// The count of lines and whether it has a feature never change (extraPow, 전투력's count of them, stays), nor its rank, stars or 격.
+// The choice is kept per class and piece (game.js progress.reforge[cls]['id'] = { opts, proc }); an old save has none.
+// pool: what each kind may carry (방어 · 회피 · 서포트 · 공격 lines, each kind reaching every 성향), plus the piece's own first lines
+// (a 공격력 armour or a 보스 cape keeps its way back). high: lines only a high piece (gearExtra's highPiece) may draw.
+export const REFORGE = {
+  pool: {
+    weapon: ['power', 'boss', 'haste', 'speed', 'mana', 'regen'], // (방어 줄은 무기에 없음)
+    armor: ['life', 'guard', 'speed', 'haste', 'regen', 'mana', 'crit', 'final', 'vamp', 'exp'],
+    shield: ['guard', 'life', 'haste', 'speed', 'regen', 'mana', 'floor', 'critdmg', 'boss', 'final'],
+    helmet: ['life', 'guard', 'haste', 'speed', 'mana', 'regen', 'magnet', 'crit', 'critdmg', 'floor', 'exp'],
+    cape: ['guard', 'life', 'speed', 'haste', 'regen', 'magnet', 'mana', 'critdmg', 'vamp', 'final', 'boss'],
+  },
+  high: ['vamp', 'final', 'critdmg'],
+  procs: ['barrier', 'shock', 'swift', 'killheal'], // 방어 호신강기·진각, 회피 질풍, 서포트 흡정 — every kind with a feature
+  // by the piece's grade (specialPower, its stars not counted): [from grade, materials, gold] — about a sixth of a cape's making at 14~16
+  cost: [
+    [0, { fur: 2 }, 1000],
+    [6, { kalpa: 2 }, 4000],
+    [10, { kalpa: 4, essence: 2 }, 9000],
+    [14, { kalpa: 6, essence: 3, hyeoljeong: 2 }, 16000],
+    [16, { kalpa: 8, essence: 4, amgyeol: 2 }, 26000],
+  ],
+  procK: 1.25, // the feature dearer than a line
+  pickK: 2.5, // 지정 변경 against 재설정
+};
+/** Whether a piece's options can be set at the smith (a 고유's are its own: no). */
+export function reforgeAble(sp) {
+  return !!(sp && !sp.rarity && REFORGE.pool[sp.kind] && optIds(sp).length);
+}
+/** What may go in one slot (a line's index, or 'proc') of a piece whose lines now are `opts`: the pool less the other lines. */
+export function reforgePool(sp, slot, opts) {
+  if (slot === 'proc') return sp.proc ? REFORGE.procs.slice() : [];
+  const own = optIds(sp), high = highPiece(sp);
+  const ids = [...REFORGE.pool[sp.kind], ...own.filter(o => !REFORGE.pool[sp.kind].includes(o))];
+  return ids.filter(o => OPT_TEXT[o] && (high || !REFORGE.high.includes(o) || own.includes(o)) && !opts.some((x, i) => i !== slot && x === o));
+}
+/** One change's cost: { mats, gold } by the piece's grade, for a line or the feature, drawn or chosen. */
+export function reforgeCost(pow, slot, pick) {
+  let row = REFORGE.cost[0];
+  for (const r of REFORGE.cost) if (pow >= r[0]) row = r;
+  const k = (slot === 'proc' ? REFORGE.procK : 1) * (pick ? REFORGE.pickK : 1);
+  return { mats: Object.fromEntries(Object.entries(row[1]).map(([id, n]) => [id, Math.ceil(n * k)])), gold: Math.round(row[2] * k / 100) * 100 };
+}
+/** An option id's text (either list). */
+export function optText(id) {
+  return OPT_TEXT[id] || id;
+}
+/** A piece as the player set it: a copy of the special with its lines and feature from `o` ({ opts, proc }), or null when `o`
+ *  does not fit it (a piece changed since: the special's own stands). */
+export function reforgeView(sp, o) {
+  if (!reforgeAble(sp) || !o || !Array.isArray(o.opts)) return null;
+  const own = optIds(sp);
+  if (o.opts.length !== own.length || new Set(o.opts).size !== o.opts.length || o.opts.some(x => !OPT_TEXT[x])) return null;
+  const proc = sp.proc && o.proc && PROCS[o.proc] ? o.proc : sp.proc;
+  const lines = o.opts.map(x => OPT_TEXT[x]);
+  const v = { ...sp, opts: o.opts.slice(), proc, reforged: true };
+  if (sp.extra !== undefined) v.extra = o.opts[1] || null;
+  v.opt = { id: o.opts[0], text: [...lines, proc && PROCS[proc].name].filter(Boolean).join(', ') };
+  if (sp.optLines) v.optLines = lines;
+  return v;
+}

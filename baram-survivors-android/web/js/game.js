@@ -24,6 +24,7 @@ import {
   sinsuCount, SINSU_GATE, needsMet, needsName, AKMA_DROP, FAMILY_TINT, SINSU_TINT, HEAVEN_DRESS, HEAVEN_COST,
   BAEK_DRESS, BAEK_OWN_DRESS, BAEK_STEP, VISUAL_TIER, JUDGE_DARK, weaponVisual,
 } from './items.js';
+import { REFORGE, reforgeAble, reforgePool, reforgeCost, reforgeView, optText } from './items.js'; // 옵션 재설정·변경 (pieceSp, 대장장이 옵션 탭)
 import {
   initAvatars, hasAvatars, gearName, gearIcon, GEAR,
   RAID_GEAR, plainTiers, plainList, gearPower, raidSet, raidTier, MOVED_TIERS, lookAt, raidStarStep, placeKind, LEGACY_WEAPON_PLACES, legacyPlace, raidOwner, CRAFT_GEAR, CRAFT_POWER, hasShield,
@@ -2042,6 +2043,28 @@ function savedGear(cls) {
   return g;
 }
 
+// ---- 옵션 재설정·변경 (2026-11-29, 대장장이 "옵션" 탭; items.js REFORGE) ----
+// A piece's option lines and feature as the player set them at the smith: progress.reforge[class id][special id] = { opts, proc }
+// (an old save has none: every piece its special's own). Whatever reads a worn piece's options (gearStyle, applyGear's bonus and
+// features, weaponMult and so 전투력, the equipment window) takes the piece through pieceSp, not SPECIAL.
+function reforgeOf(cls, id) {
+  const r = cls && progress.reforge && progress.reforge[cls.id];
+  return (r && r[id]) || null;
+}
+const pieceSpMemo = new Map();
+/** A worn or bagged special of a class as it is: SPECIAL's own, or a copy with the lines set at the smith. */
+function pieceSp(cls, id) {
+  const sp = id && SPECIAL[id];
+  if (!sp) return null;
+  const o = reforgeOf(cls, id);
+  if (!o || !Array.isArray(o.opts)) return sp;
+  const key = cls.id + '|' + id, stamp = o.opts.join(',') + '|' + (o.proc || ''), hit = pieceSpMemo.get(key);
+  if (hit && hit.stamp === stamp && hit.base === sp) return hit.v;
+  const v = reforgeView(sp, o) || sp;
+  pieceSpMemo.set(key, { stamp, base: sp, v });
+  return v;
+}
+
 // 괴력난신 ★ 효과: cards by 괴수 and slot (★1-★3, the best kept), all classes share them; the
 // stars summed open set effects at ★12/18/27/36/40/45, as today's 신력개방.
 const CARD_SLOTS = ['무기', '갑옷', '투구', '방패', '망토', '반지'];
@@ -2081,7 +2104,7 @@ function weaponMult(cls, g) {
   const sp = g.weaponSp && SPECIAL[g.weaponSp];
   let power = 0;
   for (const k of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
-    const s = g[k + 'Sp'] && SPECIAL[g[k + 'Sp']];
+    const s = pieceSp(cls, g[k + 'Sp']);
     if (s) power += optIds(s).filter(o => o === 'power').length;
   }
   // (태초's first blow and crowd edge are not "every foe": a boss is struck by its rank alone.)
@@ -2121,7 +2144,7 @@ const STYLE = {
 function gearStyle(cls, g) {
   const n = { tank: 0, dodge: 0, support: 0, strike: 0 };
   for (const k of EQ_KINDS) {
-    const sp = g[k + 'Sp'] && SPECIAL[g[k + 'Sp']];
+    const sp = pieceSp(cls, g[k + 'Sp']);
     if (!sp) continue;
     for (const o of optIds(sp)) for (const w of Object.keys(n)) if (STYLE[w].lines.includes(o)) n[w]++;
     if (sp.proc) for (const w of Object.keys(n)) if (STYLE[w].procs.includes(sp.proc)) n[w]++;
@@ -2165,14 +2188,14 @@ function applyGear() {
   const pow = k => pieceRank(G.cls, g, k);
   const bonus = p.bonus = {};
   for (const k of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
-    const sp = g[k + 'Sp'] && SPECIAL[g[k + 'Sp']];
+    const sp = pieceSp(G.cls, g[k + 'Sp']);
     if (sp) for (const o of optIds(sp)) bonus[o] = (bonus[o] || 0) + 1;
   }
   // 사신수 무신 세트 (armory.js): 갑옷 and 기운 of one 신수 add their lines (and 현무's 호신강기).
   const mset = musinSetOf(g);
   if (mset) for (const o of mset.lines) bonus[o] = (bonus[o] || 0) + 1;
   // The features of the pieces besides the weapon (items.js PROCS): each once, however many carry it.
-  p.procs = new Set(['weapon', 'armor', 'shield', 'helmet', 'cape'].map(k => g[k + 'Sp'] && SPECIAL[g[k + 'Sp']] && SPECIAL[g[k + 'Sp']].proc).filter(Boolean));
+  p.procs = new Set(['weapon', 'armor', 'shield', 'helmet', 'cape'].map(k => pieceSp(G.cls, g[k + 'Sp']) && pieceSp(G.cls, g[k + 'Sp']).proc).filter(Boolean));
   p.style = gearStyle(G.cls, g); // 장비 성향 (STYLE)
   if (mset && mset.proc) p.procs.add(mset.proc);
   // 투구 adds health, 망토 guards (both only from today's crafted sets).
@@ -3586,7 +3609,7 @@ function wear(kind, tier, sp = null) {
 
 /** 이동속도 of a class as the equipment window shows it (in a hunt with its 민첩 too), and its 경공. */
 function moveInfo(cls, bootId) {
-  const g = savedGear(cls), spd = ['weapon', 'armor', 'shield', 'helmet', 'cape'].filter(k => g[k + 'Sp'] && SPECIAL[g[k + 'Sp']] && optIds(SPECIAL[g[k + 'Sp']]).includes('speed')).length;
+  const g = savedGear(cls), spd = ['weapon', 'armor', 'shield', 'helmet', 'cape'].filter(k => pieceSp(cls, g[k + 'Sp']) && optIds(pieceSp(cls, g[k + 'Sp'])).includes('speed')).length;
   const base = (1 + 0.08 * (G && G.cls === cls ? G.passives.speed : 0)) * (1 + 0.1 * spd) * (1 + gearStyle(cls, g).dodge * STYLE.dodge.move);
   const st = bootsState(progress), id = bootId === undefined ? st.worn : bootId;
   return moveBonus(base, id ? BOOT[id].pct : 0);
@@ -3664,7 +3687,7 @@ function showUtilTip(id) {
 /** The window's card for a piece: its rank, its option lines, its feature and 격. */
 function showPieceTip(cls, kind, t, id) {
   if (kind === 'util') return showUtilTip(t);
-  const el = $('#equip-tip'), sp = id && SPECIAL[id];
+  const el = $('#equip-tip'), sp = id && pieceSp(cls, id);
   if (!sp && (t === undefined || t < 0)) { el.hidden = true; return; }
   const st = starOf(cls, sp ? 'sp:' + id : `${kind}:${t}`), dragon = !sp && kind === 'weapon' && t === dragonTier(cls);
   const one = { [kind]: t, [kind + 'Sp']: sp ? id : null }, rank = pieceRank(cls, one, kind);
@@ -3701,7 +3724,7 @@ function wornGyeok(cls, g) {
   const aura = auraOf(cls, g);
   if (aura) lines.push(`주작의 기운: 주변 ${JUJAK_AURA.r}칸 안의 아군(동료, 공대원, 문파원) 공격력 +${Math.round(aura * 100)}%`);
   for (const k of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
-    const sp = g[k + 'Sp'] && SPECIAL[g[k + 'Sp']];
+    const sp = pieceSp(cls, g[k + 'Sp']);
     if (!sp) continue;
     if (sp.gyeok && GYEOK[sp.gyeok]) lines.push(gyeokText(sp.gyeok, cls.id));
     if (sp.ward) lines.push(`${STATUS[sp.ward].name} 막기: ${STATUS[sp.ward].name}에 걸리지 않는다`);
@@ -3862,7 +3885,7 @@ function buildEquip() {
     }
     // The specials found of this kind: gold-framed, with their option.
     for (const id of b.filter(x => x.startsWith('sp:')).map(x => x.slice(3))) {
-      const sp = SPECIAL[id];
+      const sp = pieceSp(cls, id);
       if (!sp || sp.kind !== kind) continue;
       const t = specialBase(sp, cls.id), btn = document.createElement('button');
       btn.className = 'equip special' + (g[kind + 'Sp'] === id ? ' on' : '');
@@ -3892,7 +3915,7 @@ function buildEquip() {
   if (equipTip) showPieceTip(cls, ...equipTip);
   else $('#equip-tip').hidden = true;
   const pw = k => pieceRank(cls, g, k);
-  const opts = ['weapon', 'armor', 'shield', 'helmet', 'cape'].map(k => g[k + 'Sp'] && SPECIAL[g[k + 'Sp']]).filter(Boolean).map(sp => sp.opt.text);
+  const opts = ['weapon', 'armor', 'shield', 'helmet', 'cape'].map(k => pieceSp(cls, g[k + 'Sp'])).filter(Boolean).map(sp => sp.opt.text);
   // As applyGear counts them: a plain helmet or cape too (only the specials were shown).
   const ex = k => (g[k] >= 0 || g[k + 'Sp'] ? Math.max(0, pw(k)) : 0);
   $('#equip-stats').textContent = `공격력 +${Math.round((weaponHit(cls, g) - 1) * 100)}%, 체력 +${Math.round(gearLife(cls, g))}`
@@ -3970,7 +3993,7 @@ function gearStats(cls, g) {
       style: styleText(gearStyle(cls, g)),
       spd: moveInfo(cls).pct,
       lines: wornGyeok(cls, g).lines,
-      opts: EQ_KINDS.map(k => g[k + 'Sp'] && SPECIAL[g[k + 'Sp']]).filter(Boolean).flatMap(sp => sp.optLines || [sp.opt.text]),
+      opts: EQ_KINDS.map(k => pieceSp(cls, g[k + 'Sp'])).filter(Boolean).flatMap(sp => sp.optLines || [sp.opt.text]),
     };
   } finally { progress.gear[cls.id] = keep; }
 }
@@ -4022,7 +4045,7 @@ function closePiecePop() { $('#epop').hidden = true; epState = null; }
 
 /** The popup for a piece of the bag (tier -1: taking the slot's piece off). */
 function openPiecePop(kind, t, spId = null) {
-  const cls = G ? G.cls : chosenClass, g0 = savedGear(cls), sp = spId && SPECIAL[spId];
+  const cls = G ? G.cls : chosenClass, g0 = savedGear(cls), sp = spId && pieceSp(cls, spId);
   const key = pieceKey(kind, t, spId), none = t < 0 && !sp;
   const worn = sp ? g0[kind + 'Sp'] === spId : g0[kind] === t && !g0[kind + 'Sp'];
   const one = { [kind]: t, [kind + 'Sp']: sp ? spId : null }, rank = pieceRank(cls, one, kind);
@@ -4093,6 +4116,7 @@ function openPiecePop(kind, t, spId = null) {
   if (!none) btns.push([isFav(cls, key) ? '찜 해제' : '찜', '', () => { toggleFav(cls, key); openPiecePop(kind, t, spId); buildEquip(); }, 'ep-fav']);
   // 강화: straight to the forge's 강화 tab (사용자 2026-11-23: 장비를 누르면 장착 외에 강화도 있어야)
   if (!none && !G) btns.push(['강화', '', () => { closePiecePop(); forgeTab = '강화'; openForge(); }, 'ep-go']);
+  if (sp && !G && reforgeAble(SPECIAL[spId])) btns.push(['옵션', '', () => { closePiecePop(); forgeTab = '옵션'; reforgePick = spId; reforgeSlot = 0; reforgeTarget = null; openForge(); }, 'ep-go']); // 옵션 재설정·변경
   // where to get / make it
   if (!none && !G) {
     if (sp && sp.craft && !sp.craft.special) btns.push(['조합하러', '', () => { closePiecePop(); openForge(); }, 'ep-go']);
@@ -4871,6 +4895,7 @@ function openForge() {
   }
   const mats = progress.mats || {}, cls = G ? G.cls : chosenClass;
   const tabs = FORGE_TABS.map(([n]) => n).filter(n => list.some(e => forgeTabOf(e.sec) === n));
+  if (reforgePieces(cls).length) tabs.splice(tabs.includes('강화') ? tabs.indexOf('강화') + 1 : tabs.length, 0, '옵션'); // 옵션 재설정·변경 (reforgeTab)
   if (!tabs.includes(forgeTab)) forgeTab = tabs[0];
   $('#forge-title').textContent = `${cls.name} 장비 조합`;
   $('#forge-gold').innerHTML = walletHTML(progress.gold, progress.coins);
@@ -4884,6 +4909,8 @@ function openForge() {
     bt.onclick = () => { if (forgeBusy) return; forgeTab = t; forgePick = null; forgeFresh = true; forgeLast = null; openForge(); };
     tb.append(bt);
   }
+  $('#forge-body').classList.toggle('rf', forgeTab === '옵션');
+  if (forgeTab === '옵션') { reforgeTab(cls); forgeOptBar(); forgeLastLine(); $('#forge').hidden = false; lbScroll.tab = forgeTab; return; }
   const mine = list.filter(e => forgeTabOf(e.sec) === forgeTab);
   const pick = mine.find(e => forgeKey(e) === forgePick) || mine.find(e => e.can) || mine[0];
   forgePick = pick && forgeKey(pick);
@@ -4930,6 +4957,127 @@ function openForge() {
   if (keep) { lb.scrollTop = sL; d.scrollTop = sD; }
   lbScroll.tab = forgeTab;
 }
+// ---------------------------------------------------------------- 옵션 재설정·변경 (대장장이 옵션 탭, 2026-11-29)
+// 사용자 "옵션도 진행" (방어 몰빵·회피·밸런스·서포트를 장비로): a piece owned, one line (or its 특수) at a time — 재설정 draws again
+// from the piece's pool (items.js REFORGE, never what it carries), 지정 변경 sets the one chosen (× REFORGE.pickK). Kept in
+// progress.reforge (pieceSp reads it); a piece set back to its own lines is dropped from it.
+let reforgePick = null, reforgeSlot = 0, reforgeTarget = null, reforgeNew = null;
+const STYLE_KEYS = ['tank', 'dodge', 'support', 'strike'];
+const optStyle = o => STYLE_KEYS.find(w => STYLE[w].lines.includes(o)) || null;
+const procStyle = p => STYLE_KEYS.find(w => STYLE[w].procs.includes(p)) || null;
+const styleTag = w => `<i class="rf-st${w ? ' rf-' + w : ''}">${w ? STYLE[w].name : '기타'}</i>`;
+/** The pieces of a class whose options the smith can set: the worn first, then by kind. */
+function reforgePieces(cls) {
+  const g = savedGear(cls), worn = new Set(EQ_KINDS.map(k => g[k + 'Sp']).filter(Boolean));
+  const ids = [...new Set(bag(cls).filter(k => k.startsWith('sp:')).map(k => k.slice(3)))]
+    .filter(id => reforgeAble(SPECIAL[id]) && (SPECIAL[id].kind !== 'shield' || hasShield(cls.id)));
+  return ids.map((id, i) => [id, (worn.has(id) ? 0 : 1e4) + EQ_KINDS.indexOf(SPECIAL[id].kind) * 1e3 + i]).sort((x, y) => x[1] - y[1]).map(x => x[0]);
+}
+/** A piece's lines and feature now: { opts, proc }. */
+function reforgeNow(cls, id) {
+  const v = pieceSp(cls, id);
+  return { opts: optIds(v).slice(), proc: v.proc || null };
+}
+const slotText = (cur, slot) => (slot === 'proc' ? (cur.proc ? PROCS[cur.proc].name : '') : optText(cur.opts[slot]));
+const slotStyle = (cur, slot) => (slot === 'proc' ? procStyle(cur.proc) : optStyle(cur.opts[slot]));
+/** The 성향 of the class's worn gear with one piece's lines as `next` (null: as it is). */
+function styleWith(cls, id, next) {
+  if (!next) return gearStyle(cls, savedGear(cls));
+  const r = progress.reforge = progress.reforge || {}, rc = r[cls.id] = r[cls.id] || {}, was = rc[id];
+  rc[id] = next;
+  try { return gearStyle(cls, savedGear(cls)); } finally { if (was) rc[id] = was; else delete rc[id]; }
+}
+/** Pays for and makes one change: slot a line's index or 'proc'; target the chosen option (지정 변경) or null (재설정). */
+function reforgeDo(cls, id, slot, target) {
+  const base = SPECIAL[id], cur = reforgeNow(cls, id), pick = !!target;
+  const pool = reforgePool(base, slot, cur.opts).filter(o => o !== (slot === 'proc' ? cur.proc : cur.opts[slot]));
+  if (!pool.length || (pick && !pool.includes(target))) return false;
+  const cost = reforgeCost(specialPower(base, cls.id), slot, pick), mats = progress.mats = progress.mats || {};
+  if ((progress.gold || 0) < cost.gold || Object.entries(cost.mats).some(([m, n]) => (mats[m] || 0) < n)) return false;
+  progress.gold -= cost.gold;
+  for (const [m, n] of Object.entries(cost.mats)) mats[m] -= n;
+  const to = pick ? target : pool[Math.floor(Math.random() * pool.length)];
+  const fromText = slotText(cur, slot), fromSt = slotStyle(cur, slot);
+  if (slot === 'proc') cur.proc = to; else cur.opts[slot] = to;
+  const r = progress.reforge = progress.reforge || {}, rc = r[cls.id] = r[cls.id] || {};
+  const own = optIds(base);
+  if (own.every((o, i) => o === cur.opts[i]) && (cur.proc || null) === (base.proc || null)) delete rc[id];
+  else rc[id] = base.proc ? { opts: cur.opts, proc: cur.proc } : { opts: cur.opts };
+  saveJson('bs_progress', progress);
+  if (G) applyGear();
+  const toText = slotText(cur, slot), toSt = slotStyle(cur, slot), nm = specialName(base, cls.id);
+  const stName = w => (w ? STYLE[w].name : '기타');
+  forgeLast = { t: 'ok', text: `${pick ? '옵션 변경' : '옵션 재설정'}: ${nm}, ${fromText} (${stName(fromSt)}) → ${toText} (${stName(toSt)})` };
+  say(`${nm}의 옵션이 바뀌었습니다: ${fromText} → ${toText}`, 'sys');
+  reforgeNew = slot;
+  reforgeTarget = null;
+  forgeSound('chest');
+  if ($('#town-gold')) $('#town-gold').innerHTML = walletHTML(progress.gold, progress.coins);
+  return true;
+}
+/** The 옵션 tab: the pieces (list), and the chosen one's lines, what each may become, the cost and the 성향 before and after. */
+function reforgeTab(cls) {
+  const ids = reforgePieces(cls), lb = $('#forge-list'), d = $('#forge-detail'), mats = progress.mats || {};
+  if (!ids.includes(reforgePick)) { reforgePick = ids[0]; reforgeSlot = 0; reforgeTarget = null; }
+  const g = savedGear(cls), worn = new Set(EQ_KINDS.map(k => g[k + 'Sp']).filter(Boolean));
+  lb.innerHTML = '';
+  for (const id of ids) {
+    const sp = SPECIAL[id], cur = reforgeNow(cls, id), icon = pieceIcon(cls, sp.kind, specialBase(sp, cls.id), id);
+    const sts = [...new Set([...cur.opts.map(optStyle), cur.proc && procStyle(cur.proc)].filter(Boolean))].map(w => STYLE[w].name);
+    const it = document.createElement('button');
+    it.className = 'forge-item' + (id === reforgePick ? ' on' : '') + (worn.has(id) ? ' ready' : '');
+    it.innerHTML = (icon ? `<img src="${icon}" alt="">` : '<span class="noimg"></span>') + `<b>${specialName(sp, cls.id)}</b><small>${worn.has(id) ? '착용, ' : ''}${sts.join(', ') || '기타'}${reforgeOf(cls, id) ? ', 변경됨' : ''}</small>`;
+    it.onclick = () => { if (forgeBusy) return; reforgePick = id; reforgeSlot = 0; reforgeTarget = null; reforgeNew = null; forgeLast = null; openForge(); };
+    lb.append(it);
+  }
+  d.innerHTML = '';
+  const id = reforgePick;
+  if (!id) return;
+  const base = SPECIAL[id], cur = reforgeNow(cls, id), own = { opts: optIds(base), proc: base.proc || null };
+  const slots = [...cur.opts.map((_, i) => i), ...(base.proc ? ['proc'] : [])];
+  if (!slots.includes(reforgeSlot)) reforgeSlot = 0;
+  const slot = reforgeSlot, now = slot === 'proc' ? cur.proc : cur.opts[slot];
+  const pool = reforgePool(base, slot, cur.opts);
+  if (reforgeTarget && (reforgeTarget === now || !pool.includes(reforgeTarget))) reforgeTarget = null;
+  const pow = specialPower(base, cls.id), star = starOf(cls, 'sp:' + id), icon = pieceIcon(cls, base.kind, specialBase(base, cls.id), id);
+  const costR = reforgeCost(pow, slot, false), costP = reforgeCost(pow, slot, true);
+  const enough = c => (progress.gold || 0) >= c.gold && Object.entries(c.mats).every(([m, n]) => (mats[m] || 0) >= n);
+  const costHtml = c => Object.entries(c.mats).map(([m, n]) => `<div class="fd-mat ${(mats[m] || 0) >= n ? 'ok' : 'no'}"><span>${matIcon(m) ? `<img src="${matIcon(m)}" alt="">` : ''}${MATS[m].name} ${mats[m] || 0}/${n}</span></div>`).join('')
+    + `<div class="fd-mat ${(progress.gold || 0) >= c.gold ? 'ok' : 'no'}"><span>${won(c.gold)}</span></div>`;
+  const slotName = s => (s === 'proc' ? '특수' : s === 0 ? '옵션' : '보조 옵션');
+  const rows = slots.map(s => {
+    const changed = s === 'proc' ? cur.proc !== own.proc : cur.opts[s] !== own.opts[s];
+    const txt = s === 'proc' ? `${PROCS[cur.proc].name}: ${PROCS[cur.proc].text}` : optText(cur.opts[s]);
+    return `<button class="rf-slot${s === slot ? ' on' : ''}${s === reforgeNew ? ' new' : ''}" data-slot="${s}">${styleTag(slotStyle(cur, s))}<b>${slotName(s)}: ${txt}</b>${changed ? `<small>본래 ${s === 'proc' ? PROCS[own.proc].name : optText(own.opts[s])}</small>` : ''}</button>`;
+  }).join('');
+  const chips = pool.map(o => {
+    const st = slot === 'proc' ? procStyle(o) : optStyle(o), nm = slot === 'proc' ? PROCS[o].name : optText(o);
+    return `<button data-to="${o}" class="${o === reforgeTarget ? 'on' : ''}"${o === now ? ' disabled' : ''} title="${slot === 'proc' ? PROCS[o].text : nm}">${styleTag(st)}${nm}${o === now ? ' (지금)' : ''}</button>`;
+  }).join('');
+  const isWorn = worn.has(id), stNow = styleWith(cls, id, null);
+  let after = '';
+  if (reforgeTarget && isWorn) {
+    const next = { opts: cur.opts.slice(), proc: cur.proc };
+    if (slot === 'proc') next.proc = reforgeTarget; else next.opts[slot] = reforgeTarget;
+    after = `<div class="up">변경 후: ${styleText(styleWith(cls, id, next))}</div>`;
+  }
+  d.innerHTML = `<div class="fd-head">${icon ? `<img src="${icon}" alt="">` : ''}<div><b>${specialName(base, cls.id)}${star > 1 ? ` ★${star}` : ''}</b><span>${KIND_NAME[base.kind]} ${Math.round(pow * 10) / 10}등급, ${isWorn ? '착용 중' : '가방'}, 등급과 별, 격은 그대로</span></div></div>`
+    + `<div class="rf-h">지금 옵션 (바꿀 줄을 고르세요)</div>${rows}`
+    + `<div class="rf-h">${slotName(slot)}에 붙을 수 있는 것 (지정 변경은 하나를 고르세요)</div><div class="rf-pool">${chips}</div>`
+    + `<div class="rf-style">${isWorn ? `착용 ${styleText(stNow)}` : '가방에 있는 장비: 착용하면 성향에 더해집니다'}${after}</div>`
+    + `<div class="rf-cost"><div><b>옵션 재설정 (무작위)</b>${costHtml(costR)}<button class="btn rf-roll">재설정</button></div>`
+    + `<div><b>옵션 변경 (고른 것으로)</b>${costHtml(costP)}<button class="btn rf-pick">${reforgeTarget ? '변경' : '먼저 고르세요'}</button></div></div>`;
+  d.querySelectorAll('.rf-slot').forEach(el => { el.onclick = () => { if (forgeBusy) return; reforgeSlot = el.dataset.slot === 'proc' ? 'proc' : +el.dataset.slot; reforgeTarget = null; reforgeNew = null; openForge(); }; });
+  d.querySelectorAll('.rf-pool button').forEach(el => { el.onclick = () => { if (forgeBusy) return; reforgeTarget = el.dataset.to === reforgeTarget ? null : el.dataset.to; reforgeNew = null; openForge(); }; });
+  const roll = d.querySelector('.rf-roll'), pk = d.querySelector('.rf-pick');
+  roll.disabled = pool.filter(o => o !== now).length === 0 || !enough(costR);
+  pk.disabled = !reforgeTarget || !enough(costP);
+  roll.onclick = () => { if (!forgeBusy && reforgeDo(cls, id, slot, null)) openForge(); };
+  pk.onclick = () => { if (!forgeBusy && reforgeDo(cls, id, slot, reforgeTarget)) openForge(); };
+}
+// test: a piece's options as set (c: class id) and a change made without the window (tools: reforge check)
+window.__reforge = (c, id, slot, target) => { const cls = CLASSES.find(x => x.id === c) || CLASSES[c]; if (slot === undefined) return { now: reforgeNow(cls, id), style: styleText(gearStyle(cls, savedGear(cls))), saved: reforgeOf(cls, id) }; return reforgeDo(cls, id, slot, target || null); };
+
 // ---------------------------------------------------------------- 강화·조합 연출
 // A making (강화, 승급, 조합 ...) plays in the window: a short suspense (the card glows, 연's
 // sparkle, the roulette's ticks), then its result — 성공 (flash, the ★ counting up, 연's level-up
