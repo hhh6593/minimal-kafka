@@ -3716,7 +3716,7 @@ function aiGear(W, cls, tier, g) {
         // (무기 등급 재점검 2026-11-29: 청련지옥구겸도 이 급의 무기. 2026-11-29 불멸 용무기: 꼭대기 cr_sh_dragon은 원작 불멸용X'5강 레이어,
         //  스페셜 용무기 백(원작 GM 용X제구'백)도 가끔)
         const w = pick(['cr_sh_gwimun2', 'cr_sh_hwan2', 'cr_sh_cheon2', 'cr_sh_cheon2', 'cr_sh_dragon', 'cr_sh_dragon', 'cr_sh_dragon', 'cr_judge_weapon4', 'cr_baek_special']);
-        const S0 = SPECIAL[w], lay = S0 && (S0.baek ? 'baek' : S0.wornAll ? S0.wornAll : S0.craft.worn && S0.craft.worn[c]);
+        const S0 = SPECIAL[w], lay = S0 && (S0.baek && S0.baek[c] ? 'baek' : S0.wornAll ? S0.wornAll : S0.craft.worn && S0.craft.worn[c]);
         if (lay && (lay === 'baek' || (top && top[lay])) && sp(w, null)) {
           delete gear.aiLayer;
           gear.glow = w === 'cr_sh_dragon' ? '#ff4a2a' : w === 'cr_baek_special' ? '#ffffff' : w === 'cr_judge_weapon4' ? '#1a0a20' : '#c08aff';

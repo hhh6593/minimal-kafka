@@ -588,7 +588,10 @@ for (const c of SAHYUNG) {
 settleLateRaids(V5_RAIDS);
 // (무기 등급 재점검 2026-11-29에 용무기 백을 제십 모습의 진주빛(BAEK_DRESS pal 'pearl', sp.baek)으로 바꿨던 것은 2026-11-29 '불멸 용무기·백 특수
 // 아이템'에서 되돌림: cr_sh_dragon은 원작 불멸 용무기 그림·착용 레이어, 백은 원작 GM 용X제구'백 그대로의 스페셜(SAHYUNG_BAEK, 맨 끝).
-// BAEK_DRESS와 game.js의 sp.baek 길은 쓰는 장비가 없음 — 남겨 둔 것은 진주빛 칠(game.js dressedSheet pal 'pearl')뿐.)
+// 진주빛 칠은 지금 원작 GM 백류가 없는 세 직업(sahyung.js BAEK_OWN: 무사·격투가·도깨비)의 백이 씀 — 그 직업 용무기 '제구'(BAEK_STEP)를 이 칠로.)
+export const BAEK_STEP = 9;
+// 그 세 직업의 백: 진주빛 흰색에 푸른 기운(pal pearlblue — 어두운 선은 짙은 남색으로 남겨 제구의 명암·무늬가 보임), 옅은 푸른 빛, 불꽃 없음.
+export const BAEK_OWN_DRESS = { pal: 'pearlblue', tint: 0.9, glow: 0.5, glowColor: '#8cc0ff', core: '#d6e8ff', flames: 0, fsc: 0.6 };
 export const BAEK_DRESS = { pal: 'pearl', tint: 0.9, glow: 0.95, glowColor: '#9fbcff', core: '#ffffff', flames: 3, fsc: 0.6 };
 
 // ---------------------------------------------------------------- 무기 외형 등급 (무기 등급 재점검 2026-11-29)
@@ -662,7 +665,9 @@ for (const c of CAPES) {
   const c = SAHYUNG_BAEK;
   CRAFTS.push(c);
   const sp = { id: c.id, src: 'craft', srcName: '스페셜 · 암흑왕·피의 제단 레이드, 심연 대성당 보스 (아주 드물게)', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
-    gyeok: newGear(c), base: c.base, worn: c.worn };
+    gyeok: newGear(c), base: c.base, worn: c.worn,
+    // (원작 GM 백류가 없는 직업: 그 직업 용무기 제구를 진주빛으로 — game.js가 sp.baek[직업]을 봄)
+    baek: Object.fromEntries((c.baekOwn || []).map(k => [k, true])) };
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
   for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);

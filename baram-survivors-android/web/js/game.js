@@ -22,7 +22,7 @@ import {
   DRAGON_STEP, ABYSS_HUNT, JUJAK_AURA, WEAPON_FAMILY, familyOf, familyLine, DRAGON_LOOK, LOOK_FIX,
   GEAR_OPT, PROCS, optIds, specialRank, MUSIN_SET, musinSetOf, JUDGE_EDGE, FINAL_ROLE, FINAL_SHIELD_ROLE, gyeokTier, NAME_ICONS, TOP_GYEOK_FX,
   sinsuCount, SINSU_GATE, needsMet, needsName, AKMA_DROP, FAMILY_TINT, SINSU_TINT, HEAVEN_DRESS, HEAVEN_COST,
-  BAEK_DRESS, VISUAL_TIER, JUDGE_DARK, weaponVisual,
+  BAEK_DRESS, BAEK_OWN_DRESS, BAEK_STEP, VISUAL_TIER, JUDGE_DARK, weaponVisual,
 } from './items.js';
 import {
   initAvatars, hasAvatars, gearName, gearIcon, GEAR,
@@ -3357,10 +3357,10 @@ function dragonIcon(cls, step) {
 }
 /** A piece's icon: what the hero wears with it (wornIcon); today's picture or the wardrobe's without 연's heroes. */
 function pieceIcon(cls, kind, t, spId) {
-  // (옛 진주빛 용무기 백: the 제십's icon in the pearl light — no piece is so now; see items.js BAEK_DRESS)
-  if (spId && SPECIAL[spId] && SPECIAL[spId].baek) {
-    const di = dragonIcon(cls, DRAGON_MAX);
-    const ic = di && dressedIcon(di, BAEK_DRESS);
+  // 용무기 백 of a class the original has no GM 백 for (sahyung.js BAEK_OWN): its own 용무기 제구's icon in the pearl light.
+  if (spId && SPECIAL[spId] && SPECIAL[spId].baek && SPECIAL[spId].baek[cls.id]) {
+    const di = dragonIcon(cls, BAEK_STEP);
+    const ic = di && dressedIcon(di, BAEK_OWN_DRESS);
     if (ic) return ic;
   }
   if (spId && SPECIAL[spId] && (SPECIAL[spId].taecho || (SPECIAL[spId].rarity && SPECIAL[spId].worn && SPECIAL[spId].worn[cls.id]
@@ -19254,10 +19254,11 @@ function yGearVariants(cls, gear) {
     // 백호환령부 is not worn on the back: it walks beside the hero (updatePet).
     if (sp === 'cr_sinsu_baekho') continue;
     let v = null;
-    // (옛 진주빛 용무기 백 — items.js BAEK_DRESS: the class's own 용무기 제십 in its pearl dress; no piece is so now)
-    if (kind === 'weapon' && sp && SPECIAL[sp] && SPECIAL[sp].baek) {
-      const dl = DRAGON_LOOK[cls.id] && DRAGON_LOOK[cls.id][DRAGON_MAX];
-      v = dl && H.layers.weapon && H.layers.weapon['c' + dl] ? 'c' + dl : map['dragon' + DRAGON_MAX] || map['t' + dragonTier(cls)];
+    // 용무기 백 of a class the original has no GM 백 for (sahyung.js BAEK_OWN: 무사·격투가·도깨비): the class's own 용무기 제구
+    // as it is worn (its 치장용 or 연's own picture), in the pearl dress (items.js BAEK_DRESS, heroLookOf).
+    if (kind === 'weapon' && sp && SPECIAL[sp] && SPECIAL[sp].baek && SPECIAL[sp].baek[cls.id]) {
+      const dl = DRAGON_LOOK[cls.id] && DRAGON_LOOK[cls.id][BAEK_STEP];
+      v = dl && H.layers.weapon && H.layers.weapon['c' + dl] ? 'c' + dl : map['dragon' + BAEK_STEP] || map['t' + dragonTier(cls)];
       if (v && H.layers.weapon && H.layers.weapon[v]) out.weapon = v;
       continue;
     }
@@ -19475,6 +19476,8 @@ function heroLooksRelease(cls, gear) {
 function heroLookOf(cls, H, gear, b, want) {
   // An abyss weapon worn: its layers dressed in black, blood and fire (by its rarity).
   let dz = !window.__noDress && gear && gear.weaponSp && SPECIAL[gear.weaponSp] && SPECIAL[gear.weaponSp].dress;
+  // (용무기 백 of a class with no GM 백: its own 제구 in the pearl dress)
+  if (!dz && !window.__noDress && gear && gear.weaponSp && SPECIAL[gear.weaponSp] && SPECIAL[gear.weaponSp].baek && SPECIAL[gear.weaponSp].baek[cls.id]) dz = BAEK_OWN_DRESS;
   // The 용무기 제십 after its 천상 각성 (선계의 기운): 선계's light (items.js HEAVEN_DRESS).
   if (!window.__noDress && gear && !gear.weaponSp && gear.weapon >= 0 && gear.weapon === dragonTier(cls)
     && heavenOn(cls.id) && starOf(cls, `weapon:${gear.weapon}`) >= DRAGON_MAX) dz = HEAVEN_DRESS;
@@ -19756,6 +19759,14 @@ function dressedSheet(im, path, t, pal, swing) {
       // 태초 (pal gold): pale gold, lighter, the shading kept; the abyss: black, blood and embers.
       // 천상 각성 (pal heaven): a little toward a cool gold-white, the steel's own shading kept.
       // 용무기 백 (pal pearl): 진주빛 흰색 — 강철의 명암은 남기고, 밝은 곳은 살짝 분홍·하늘빛이 도는 흰빛.
+      // 용무기 백 of a class with no GM 백 (pal pearlblue, items.js BAEK_OWN_DRESS): white with a cool blue cast, the dark lines
+      // kept dark navy so the 제구's own shading and detail still read (not a flat white).
+      if (pal === 'pearlblue') {
+        p[i] += (Math.min(255, 38 + l * 225) - p[i]) * t;
+        p[i + 1] += (Math.min(255, 50 + l * 214) - p[i + 1]) * t;
+        p[i + 2] += (Math.min(255, 82 + l * 190) - p[i + 2]) * t;
+        continue;
+      }
       if (pal === 'pearl') {
         p[i] += (Math.min(255, 150 + l * 112) - p[i]) * t;
         p[i + 1] += (Math.min(255, 155 + l * 102) - p[i + 1]) * t;
@@ -19870,7 +19881,7 @@ function tongues(color = '#ff8c4c') {
   return (flameTongues = out);
 }
 function drawBladeFlames(pts, ox, oy, dz, g = ctx) {
-  const T = pts && pts.length && tongues(dz.pal === 'gold' || dz.pal === 'heaven' ? '#ffe7a0' : dz.pal === 'pearl' ? '#f2f6ff' : undefined);
+  const T = pts && pts.length && tongues(dz.pal === 'gold' || dz.pal === 'heaven' ? '#ffe7a0' : dz.pal === 'pearl' || dz.pal === 'pearlblue' ? '#f2f6ff' : undefined);
   if (!T) return;
   const now = performance.now() / 70;
   for (let j = 0; j < pts.length; j++) {
