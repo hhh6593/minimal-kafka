@@ -3350,7 +3350,7 @@ function spellFx(id, lv) {
 //  그 옵션이 전투력을 8.14만까지 부풀렸다. 레이드 세트 ★ 0.25(사흉수 이후)·심연 고유 ★ 0.1도. __maxPower Lv60 11직업 측정값)
 // CAPE_CP_ALLOW: 망토 몫의 손잡이 — '화려한 망토' 작업이 망토를 더하면 그 꼭대기 망토의 전투력 몫(game.js __maxPower 전/후 차이)을 여기 넣는다.
 // 초절정의 꼭대기(peak.top)와 AI_MAX_CP가 함께 움직이고, 그 아래 급은 그대로.
-const CAPE_CP_ALLOW = 0;
+const CAPE_CP_ALLOW = 300; // (화려한 망토 병합 2026-11-29: __maxPower 77,182 → 77,464, +282)
 const AI_MAX_CP = { shield: 77200 + CAPE_CP_ALLOW, other: 71600 + CAPE_CP_ALLOW };
 const aiMaxCp = cls => (cls && hasShield(cls.id || cls) ? AI_MAX_CP.shield : AI_MAX_CP.other) * rnd(0.97, 1);
 const AI_TIERS = {
@@ -3713,6 +3713,11 @@ function aiGear(W, cls, tier, g) {
         }
         sp(pick(['cr_sh_armor3', 'cr_sh_armor3', 'cr_sh_armor2']), '사흉수 방어구');
         sp(pick(['cr_sh_helm3', 'cr_sh_helm2']), null);
+        // 화려한 망토 (capes.js) 위 단계: 흑염룡의기운·파멸: 브리트라광륜·백룡의기운(백과 짝)·화룡의기운·오리엔탈샤인날개
+        sp(w === 'cr_sh_dragon' && Math.random() < 0.6 ? 'cr_cape_x_baekryong' : pick(['cr_cape_x_heukyeom', 'cr_cape_x_britra', 'cr_cape_x_hwaryong', 'cr_cape_x_oriental']), null);
+      } else if (Math.random() < 0.45) {
+        // 절정: 아래 단계 화려한 망토 몇 (사신수·이계·사흉 1단·심연)
+        sp(pick(['cr_cape_x_jujak', 'cr_cape_x_cyber', 'cr_cape_x_guwon', 'cr_cape_x_cheonma', 'cr_cape_x_janhok']), null);
       }
     }
   }

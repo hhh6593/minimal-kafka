@@ -4716,7 +4716,7 @@ function openForge() {
   // (무기 등급 재점검 2026-11-29) 용무기 백 is the 용무기's next step: shown in the 용무기 tab right after the 용무기 (제일~제십).
   {
     const cls0 = G ? G.cls : chosenClass, bk = SPECIAL.cr_sh_dragon, dsec = `조합 · ${cls0.name}의 용무기`;
-    const i = bk ? list.findIndex(e => e.name === specialName(bk, cls0.id)) : -1;
+    const i = bk ? list.findIndex(e => e.name === specialName(bk, cls0.id) || e.name.startsWith(specialName(bk, cls0.id) + ' (')) : -1;
     if (i >= 0) {
       const [e] = list.splice(i, 1);
       e.sec = dsec;

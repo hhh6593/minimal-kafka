@@ -583,7 +583,7 @@ settleLateRaids(V5_RAIDS);
 // 용무기 백 (무기 등급 재점검 2026-11-29, 사용자 "용무기 백도 용무기 템이랑 관련이 있어야지"): 원작 GM 백류 그림 대신 그 직업의
 // 용무기 제십 모습 그대로(game.js yGearVariants: 제십의 치장용·지도 그림) 진주빛 흰색으로(BAEK_DRESS pal 'pearl'), 아이콘도 제십 아이콘을
 // 같은 빛으로. 제십의 사신수 각인은 오라의 빛 알갱이 색으로 남음(weaponVisual).
-export const BAEK_DRESS = { pal: 'pearl', tint: 0.9, glow: 0.95, glowColor: '#eef4ff', core: '#ffffff', flames: 3, fsc: 0.6 };
+export const BAEK_DRESS = { pal: 'pearl', tint: 0.9, glow: 0.95, glowColor: '#9fbcff', core: '#ffffff', flames: 3, fsc: 0.6 };
 if (SPECIAL.cr_sh_dragon) Object.assign(SPECIAL.cr_sh_dragon, { dress: BAEK_DRESS, worn: null, baek: true });
 
 // ---------------------------------------------------------------- 무기 외형 등급 (무기 등급 재점검 2026-11-29)
@@ -1177,7 +1177,7 @@ export const WEAPON_FAMILY = {
     text: '망토 자리. 백호가 따라다니며 덮치고, 백호의 맹렬 격이 공격력을 올립니다. 무기 자리를 차지하지 않습니다.' },
   hyeonmu: { name: '사신수 · 현무', role: '방어·보호막', best: '생존·탱커',
     text: '갑옷 자리. 맞을 때 현무의 철옹: 주변 기절과 받는 피해 -40%.' },
-  abyss: { name: '심연 고유', role: '사냥 청소·어둠 폭발', best: '사냥·끝없는 지옥',
+  abyss: { name: '심연 고유', role: 'PVP+보스·어둠 폭발', best: '보스·대항전·끝없는 지옥',
     text: '최종 무기(PVP+보스): 보스·우두머리와 대항전·쟁의 적에게 피해 +10%, 끝없는 지옥에서 +15% 더, 처치 시 20% 어둠 폭발(주변 피해). 등급은 떨어진 층의 깊이로(가장 깊은 층 13.8, 공격력 옵션 포함 보스 상당 17.1), 별 하나 +0.1(★5 17.6).' },
   taecho: { name: '태초의 무기', role: '무리 사냥의 왕·첫 일격', best: '사냥 (끝없는 지옥 밖), 보스는 제십 바로 아래',
     text: '처음 맞는 적(체력이 가득한 적)에게 피해 +40%, 일반 몬스터에게 +15%, 보스·우두머리 +10%. 태초광명 격: 넓은 금빛 일격과 기절. 등급 13.8(공격력 옵션 포함 보스 상당 17.1, ★5 17.6)로 최종 무기와 같은 결. 끝없는 지옥 밖 사냥에서는 가장 강함. 어둠 폭발은 없음. 세계석 요새 군주(약 5%)·소 왕(12%)만 떨어뜨림.' },
