@@ -40,10 +40,10 @@ const CAPE_EXTRA = { cheong: ['critdmg', 'swift'], baekho: ['critdmg', 'swift'],
 // for 현무, its 호신강기. Each fits its 신수: 청룡 the water that runs (skills), 백호 the tiger's
 // fang (crits), 주작 the fire (every blow), 현무 the shell (guard).
 export const MUSIN_SET = {
-  cheong: { name: '청룡의 비호', lines: ['haste', 'haste', 'mana'], text: '기술 재사용 -16% · 마력 회복 +30%' },
-  baekho: { name: '백호의 송곳니', lines: ['crit', 'crit', 'critdmg'], text: '치명타 확률 +8% · 치명타 피해 +25%' },
-  jujak: { name: '주작의 업화', lines: ['final', 'final', 'vamp'], text: '최종 피해 +10% · 흡혈 0.5%' },
-  hyeonmu: { name: '현무의 껍질', lines: ['guard', 'guard', 'life'], proc: 'barrier', text: '방어 +6 · 체력 +40 · 호신강기' },
+  cheong: { name: '청룡의 비호', lines: ['haste', 'haste', 'mana'], text: '기술 재사용 -16%, 마력 회복 +30%' },
+  baekho: { name: '백호의 송곳니', lines: ['crit', 'crit', 'critdmg'], text: '치명타 확률 +8%, 치명타 피해 +25%' },
+  jujak: { name: '주작의 업화', lines: ['final', 'final', 'vamp'], text: '최종 피해 +10%, 흡혈 0.5%' },
+  hyeonmu: { name: '현무의 껍질', lines: ['guard', 'guard', 'life'], proc: 'barrier', text: '방어 +6, 체력 +40, 호신강기' },
 };
 
 export const ARMORY = [

@@ -50,7 +50,7 @@ export const OPTIONS = [
   { id: 'mana', text: '마력 회복 +30%' },
   { id: 'magnet', text: '줍는 거리 +1칸' },
   { id: 'guard', text: '방어 +3' },
-  { id: 'boss', text: '보스·우두머리에게 피해 +25%' },
+  { id: 'boss', text: '보스와 우두머리에게 피해 +25%' },
 ];
 
 const KINDS = ['weapon', 'armor', 'shield'];
@@ -579,7 +579,7 @@ settleLateRaids(V4_RAIDS);
 const newGear = c => { c.gyIn = true; c.gyTier = NEW_GEAR_TIER[c.id] || null; return NEW_GEAR_GYEOK[c.id] || null; };
 for (const c of SAHYUNG) {
   CRAFTS.push(c);
-  const sp = { id: c.id, src: 'craft', srcName: c.egg ? '사흉수의 땅 (아주 드물게)' : '대장장이 조합', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
+  const sp = { id: c.id, src: 'craft', srcName: c.egg ? '사흉수의 땅 보스' : '대장장이 조합', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
     gyeok: newGear(c), base: c.base, worn: c.worn };
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
@@ -640,20 +640,20 @@ export function weaponVisual(sp, dragonStep = 0, sinsu = null) {
 for (const c of SAHYUNG) if (CITY_GUN_FIX[c.id]) { const f = CITY_GUN_FIX[c.id]; c.pow = f.pow; c.home = f.home; c.city = true; c.dropFrom = [...c.dropFrom, ...f.dropFrom]; }
 for (const c of CITY) {
   CRAFTS.push(c);
-  const sp = { id: c.id, src: 'craft', srcName: c.egg ? '이계의 도시 (사흉수의 땅에서도 드물게)' : '대장장이 조합', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
+  const sp = { id: c.id, src: 'craft', srcName: c.egg ? '이계의 도시 보스, 사흉수의 땅 보스' : '대장장이 조합', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
     gyeok: newGear(c), base: c.base, worn: c.worn };
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
   for (const k of c.only || CLASSES.map(x => x.id)) specialBase(sp, k);
 }
-for (const id of Object.keys(CITY_GUN_FIX)) if (SPECIAL[id]) SPECIAL[id].srcName = '이계의 도시 (사흉수의 땅에서도 드물게)';
+for (const id of Object.keys(CITY_GUN_FIX)) if (SPECIAL[id]) SPECIAL[id].srcName = '이계의 도시 보스, 사흉수의 땅 보스';
 // 심연 개편 (2026-11-28): 피의 제단 레이드의 세트 — 맨 끝 (저장된 자리는 안 움직임)
 settleLateRaids(V7_RAIDS);
 // 화려한 망토 (2026-11-29, capes.js): 원작 스타일룸의 등 아이템 — 모든 것 뒤(피의 제단 세트 뒤), 저장된 자리는 안 움직임.
 // 주로 보스 드랍(game.js rollCape — craft.flashy, rollSpecial의 몫에서는 빠짐), 조합은 느린 길.
 for (const c of CAPES) {
   CRAFTS.push(c);
-  const sp = { id: c.id, src: 'craft', srcName: '보스 드랍 · 대장장이 조합', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
+  const sp = { id: c.id, src: 'craft', srcName: '보스 드랍, 대장장이 조합', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
     gyeok: null, base: c.base, worn: c.worn };
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
@@ -664,7 +664,7 @@ for (const c of CAPES) {
 {
   const c = SAHYUNG_BAEK;
   CRAFTS.push(c);
-  const sp = { id: c.id, src: 'craft', srcName: '스페셜 · 암흑왕·피의 제단 레이드, 심연 대성당 보스 (아주 드물게)', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
+  const sp = { id: c.id, src: 'craft', srcName: '암흑왕, 피의 제단 레이드와 심연 대성당 보스가 드물게 떨어뜨림', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
     gyeok: newGear(c), base: c.base, worn: c.worn,
     // (원작 GM 백류가 없는 직업: 그 직업 용무기 제구를 진주빛으로 — game.js가 sp.baek[직업]을 봄)
     baek: Object.fromEntries((c.baekOwn || []).map(k => [k, true])) };
@@ -783,7 +783,7 @@ for (const sp of SPECIALS) {
   sp.extra = extra;
   sp.proc = proc;
   // A new object: OPTIONS' own entries are shared by many pieces.
-  sp.opt = { id: first, text: [OPT_TEXT[first], extra && OPT_TEXT[extra], proc && PROCS[proc].name].filter(Boolean).join(' · ') };
+  sp.opt = { id: first, text: [OPT_TEXT[first], extra && OPT_TEXT[extra], proc && PROCS[proc].name].filter(Boolean).join(', ') };
   sp.optLines = [OPT_TEXT[first], extra && OPT_TEXT[extra]].filter(Boolean);
 }
 
@@ -1064,7 +1064,7 @@ function abyssSpecial(id, d) {
   const opts = un.opts.filter(o => OPT_BY[o]);
   const T = un.taecho;
   return { id, src: 'abyss', srcName: '끝없는 지옥', raid: false, kind: d.kind, rank: d.rank, rarity: d.rarity,
-    opts, opt: { id: opts[0], text: opts.map(o => OPT_BY[o].text).join(' · ') }, gyeok: un.gyeok,
+    opts, opt: { id: opts[0], text: opts.map(o => OPT_BY[o].text).join(', ') }, gyeok: un.gyeok,
     ward: null, abName: T ? Object.fromEntries(Object.entries(TAECHO_BASE).map(([c, [, n]]) => [c, '태초의 ' + n])) : un.name,
     taecho: !!T, classic: T ? TAECHO_CLASSIC : null,
     // The look on the hero (a plain weapon's) and the strike's effect.
@@ -1191,41 +1191,41 @@ export function gyeokTier(rank) {
 
 // The families as the equipment window tells them: name, role, where they are best, the trade.
 export const WEAPON_FAMILY = {
-  plain: { name: '일반 장비', role: '기본', best: '초반 사냥', text: '사냥터에서 나오는 기본 무기. 별마다 반 등급.' },
-  raid: { name: '레이드 장비', role: '레이드 보상', best: '그 레이드 단계', text: '레이드 보상 상자의 무기. 격·옵션 없이 등급만.' },
-  special: { name: '스페셜', role: '보스의 격', best: '격에 따라', text: '보스의 격 하나와 옵션 하나, 한 등급 반 위. 아주 드물게 드롭됩니다.' },
-  craft: { name: '조합 장비', role: '재료 조합', best: '중반', text: '재료로 조합하는 장비. 옵션과 격이 고정되어 있습니다.' },
-  dragon: { name: '용무기', role: '성장형 단일 화력', best: '보스·레이드 딜',
-    text: '같은 단계 최고의 기본 공격력(제일 10 → 제십 17.2등급; 그 위 불멸 용무기 18.2는 제십을 가진 직업이 암흑왕 뒤에 벼림; 원작 GM 용X제구\'백은 스페셜 16.8). 용X제N격 고정 피해, 제구·제십은 핵심 기술 재사용 -35%/-50%, 제십은 사신수 하나(각인 격·신수 색 광채)와 선계의 기운으로 천상 각성(외형만). 광역·보조 효과는 없음.' },
-  cheong: { name: '사신수 · 청룡', role: '제어·저주 + 흡혈', best: '레이드·문파전 (저주 걸린 적은 아군에게 더 아픔)',
-    text: '청린수폭이 자주 터져 저주·둔화를 걸고 준 피해의 10%를 흡혈. 등급 16.4(용무기 제구와 같음, ★5 17). 성물은 바루나 레이드(L15)에서.' },
-  jujak: { name: '사신수 · 주작', role: '화상 광역 + 아군 공격력 오라', best: '레이드·문파전·동료 사냥',
-    text: '주작비상 격(넓은 화상, 내 공격 +30%)과 주작의 기운: 주변 4칸 안의 동료·공대원·문파원 공격력 +12%(★5 +15%). 혼자일 때는 오라 효과가 없습니다.' },
-  baekho: { name: '사신수 · 백호', role: '공격·백호 덮치기', best: '사냥·보스 폭딜',
+  plain: { name: '일반 장비', role: '기본', best: '초반 사냥', text: '사냥터에서 얻는 기본 무기. 별 하나에 반 등급씩 오릅니다.' },
+  raid: { name: '레이드 장비', role: '레이드 보상', best: '그 레이드 단계', text: '레이드 보상 상자에서 나오는 무기. 격과 옵션 없이 등급만 있습니다.' },
+  special: { name: '스페셜', role: '보스의 격', best: '격에 따라', text: '보스가 아주 드물게 떨어뜨리는 장비. 격 하나와 옵션 하나가 붙고, 한 등급 반 높습니다.' },
+  craft: { name: '조합 장비', role: '재료 조합', best: '중반', text: '재료를 모아 대장장이에게 맡기는 장비. 옵션과 격이 정해져 있습니다.' },
+  dragon: { name: '용무기', role: '키워 가는 단일 화력', best: '보스, 레이드',
+    text: '같은 단계에서 기본 공격력이 가장 높습니다. 제일 10등급에서 제십 17.2등급까지 승급하며, 격은 고정 피해를 줍니다. 제구는 핵심 기술 재사용 대기 -35%, 제십은 -50%. 제십에는 사신수 각인과 천상 각성(외형만)을 할 수 있고, 암흑왕을 쓰러뜨리면 불멸 용무기(18.2등급)로 벼릴 수 있습니다. 광역, 보조 효과는 없습니다.' },
+  cheong: { name: '사신수 청룡', role: '제어와 저주, 흡혈', best: '레이드, 문파전',
+    text: '청린수폭이 자주 터져 저주와 둔화를 걸고, 준 피해의 10%를 흡혈합니다. 저주 걸린 적은 아군에게 더 아프게 맞습니다. 등급 16.4 (★5 17). 성물: 바루나 레이드.' },
+  jujak: { name: '사신수 주작', role: '화상 광역, 아군 공격력', best: '레이드, 문파전, 동료와 사냥',
+    text: '주작비상 격: 넓은 화상, 내 공격 +30%. 주작의 기운: 주변 4칸 안의 동료, 공대원, 문파원 공격력 +12% (★5 +15%). 혼자일 때는 기운이 퍼지지 않습니다.' },
+  baekho: { name: '사신수 백호', role: '공격, 백호 덮치기', best: '사냥, 보스',
     text: '망토 자리. 백호가 따라다니며 덮치고, 백호의 맹렬 격이 공격력을 올립니다. 무기 자리를 차지하지 않습니다.' },
-  hyeonmu: { name: '사신수 · 현무', role: '방어·보호막', best: '생존·탱커',
+  hyeonmu: { name: '사신수 현무', role: '방어, 보호막', best: '생존, 방어 담당',
     text: '갑옷 자리. 맞을 때 현무의 철옹: 주변 기절과 받는 피해 -40%.' },
-  abyss: { name: '심연 고유', role: 'PVP+보스·어둠 폭발', best: '보스·대항전·끝없는 지옥',
-    text: '최종 무기(PVP+보스): 보스·우두머리와 대항전·쟁의 적에게 피해 +10%, 끝없는 지옥에서 +15% 더, 처치 시 20% 어둠 폭발(주변 피해). 등급은 떨어진 층의 깊이로(가장 깊은 층 13.8, 공격력 옵션 포함 보스 상당 17.1), 별 하나 +0.1(★5 17.6).' },
-  taecho: { name: '태초의 무기', role: '무리 사냥의 왕·첫 일격', best: '사냥 (끝없는 지옥 밖), 보스는 제십 바로 아래',
-    text: '처음 맞는 적(체력이 가득한 적)에게 피해 +40%, 일반 몬스터에게 +15%, 보스·우두머리 +10%. 태초광명 격: 넓은 금빛 일격과 기절. 등급 13.8(공격력 옵션 포함 보스 상당 17.1, ★5 17.6)로 최종 무기와 같은 결. 끝없는 지옥 밖 사냥에서는 가장 강함. 어둠 폭발은 없음. 세계석 요새 군주(약 5%)·소 왕(12%)만 떨어뜨림.' },
-  gold: { name: '전설 · 금린', role: '제압(마비)·대인전', best: '문파전 PvP',
-    text: '화륜옥쇄 격: 주변 큰 피해와 마비(문파전의 적도 묶임). 옵션은 생존(체력·방어)이라 딜은 용무기보다 낮음.' },
-  steel: { name: '전설 · 무신', role: '기술 회전·출혈', best: '사냥·기술 난사',
-    text: '사성격 출혈(일반 몬스터)과 이동·기술 재사용 옵션. 보스에게는 출혈이 듣지 않음.' },
-  judge: { name: '심판의낫', role: '균형 딜·회복', best: '어디서나 (사냥·보스·레이드·문파전)',
-    text: '모든 적에게 같은 피해 보너스(보스·문파전 상대 포함): 청룡 +4% → 군주 +6% → 악마 +8%. 격은 일격과 회복(청룡참 → 진청룡마령참 → 악마 심판 격). 청룡(용궁 뒤) 12.5 → 군주(황무지 뒤) 13 → 악마 심판의낫(지하국대적의 회한옥\'심) 15.3(보스 상당 17.2) → 청련지옥구겸(암흑왕의 암흑의 결정) 15.9(17.8). 단계마다 검은 기운이 짙어짐. 어느 한 곳의 최고는 아니지만 빈 곳이 없음. 11직업 공용.' },
+  abyss: { name: '심연 고유', role: '대인전과 보스, 어둠 폭발', best: '보스, 대항전, 끝없는 지옥',
+    text: '보스와 우두머리, 대항전과 쟁의 적에게 피해 +10%, 끝없는 지옥에서는 +15% 더. 적을 쓰러뜨리면 20% 확률로 어둠 폭발이 일어나 주변을 칩니다. 깊은 층에서 얻은 것일수록 등급이 높습니다 (가장 깊은 층 13.8). 별 하나에 +0.1 (★5 17.6).' },
+  taecho: { name: '태초의 무기', role: '무리 사냥, 첫 일격', best: '사냥 (끝없는 지옥 밖)',
+    text: '처음 맞는 적(체력이 가득한 적)에게 피해 +40%, 일반 몬스터에게 +15%, 보스와 우두머리에게 +10%. 태초광명 격: 넓은 금빛 일격과 기절. 등급 13.8 (★5 17.6). 끝없는 지옥 밖 사냥에서는 가장 강합니다. 얻는 곳: 세계석 요새 군주, 소 왕.' },
+  gold: { name: '전설 금린', role: '마비로 제압, 대인전', best: '문파전',
+    text: '화륜옥쇄 격: 주변에 큰 피해와 마비 (문파전의 적도 묶임). 옵션이 체력과 방어라 딜은 용무기보다 낮습니다.' },
+  steel: { name: '전설 무신', role: '기술 회전, 출혈', best: '사냥, 기술 난사',
+    text: '사성격 출혈(일반 몬스터)과 이동, 기술 재사용 옵션. 보스에게는 출혈이 듣지 않습니다.' },
+  judge: { name: '심판의낫', role: '고른 딜과 회복', best: '어디서나 (사냥, 보스, 레이드, 문파전)',
+    text: '모든 적에게 같은 피해 보너스: 청룡 +4%, 군주 +6%, 악마 +8%. 격은 일격과 회복 (청룡참, 진청룡마령참, 악마 심판 격). 청룡 12.5 (용궁 뒤), 군주 13 (황무지 뒤), 악마 심판의낫 15.3 (지하국대적의 회한옥\'심), 청련지옥구겸 15.9 (암흑왕의 암흑의 결정). 단계마다 검은 기운이 짙어집니다. 어느 한 곳의 최고는 아니지만 약한 곳이 없습니다. 모든 직업이 쓸 수 있습니다.' },
   // 최종 방패 (FINAL_SHIELDS): what each takes less of, as its weapon deals more.
-  fs_dragon: { name: '수호신물 · 브리트라한', role: '보스형 (용무기의 짝)', best: '보스·레이드',
-    text: '보스·우두머리에게 받는 피해 -15%. 브리트라한의 용격(맞을 때): 때린 적 둘레 3×3에 용의 두 번 일격과 받는 피해 -20% 4초. 기절을 막음. 등급 15(격 +0.5, ★5 17.5). 선계 레이드 뒤 조합, 선계 레이드에서 드물게.' },
-  fs_jujak: { name: '수호신물 · 금린', role: 'PVP형 (사신수의 짝)', best: '대항전·쟁',
-    text: '대항전·쟁의 적에게 받는 피해 -15%. 금린 화염결계(맞을 때): 때린 적 둘레 3×3에 화상과 주작의 불꽃(나에게 받는 피해 +20%). 화상을 막음. 등급 15(격 +0.5, ★5 17.5). 아그니 레이드 뒤 조합(주작혈안), 아그니에서 드물게.' },
-  fs_hwanin: { name: '수호신물 · 환인', role: '사냥+보스 (태초의 짝)', best: '사냥·보스',
-    text: '일반 몬스터·챔피언과 보스·우두머리에게 받는 피해 -10%. 환인의 빛(맞을 때): 둘레 5×5에 금빛 일격과 기절, 내 관통 4초. 마비를 막음. 등급 15(격 +0.5, ★5 17.5). 세계석 요새 정복 뒤 조합, 세계석 요새·소 레벨에서 드물게.' },
-  fs_hyeolgwi: { name: '수호신물 · 고대마령', role: 'PVP+보스 (심연의 짝)', best: '대항전·쟁·보스',
-    text: '대항전·쟁의 적과 보스·우두머리에게 받는 피해 -10%. 고대마령 반격(맞을 때): 3×3에 흑적 일격과 절망, 준 피해만큼 흡혈. 절망을 막음. 등급 15(격 +0.5, ★5 17.5). 지하 묘지 정복 뒤 조합, 끝없는 지옥·지하국대적에서 드물게.' },
-  fs_haetae: { name: '수호신물 · 환웅', role: '하이브리드+생명 (심판의낫의 짝)', best: '어디서나',
-    text: '모든 적에게 받는 피해 -6%, 체력 옵션. 환웅의 심판(맞을 때): 3×3 일격과 체력·마력 15% 회복, 상태 해제. 저주를 막음. 등급 15(격 +0.5, ★5 17.5). 수라방패 ★5 + 회한옥\'심으로 벼림, 지하국대적에서 드물게.' },
+  fs_dragon: { name: '수호신물 브리트라한', role: '보스 상대 (용무기의 짝)', best: '보스, 레이드',
+    text: '보스와 우두머리에게 받는 피해 -15%. 브리트라한의 용격(맞을 때): 때린 적 둘레 3×3에 용의 일격 두 번, 4초 동안 받는 피해 -20%. 기절을 막음. 등급 15 (격 +0.5, ★5 17.5). 선계 레이드를 이긴 뒤 조합, 선계 레이드에서 드물게 나옴.' },
+  fs_jujak: { name: '수호신물 금린', role: '대인전 (사신수의 짝)', best: '대항전, 쟁',
+    text: '대항전과 쟁의 적에게 받는 피해 -15%. 금린 화염결계(맞을 때): 때린 적 둘레 3×3에 화상과 주작의 불꽃 (나에게 받는 피해 +20%). 화상을 막음. 등급 15 (격 +0.5, ★5 17.5). 아그니 레이드를 이긴 뒤 주작혈안으로 조합, 아그니에서 드물게 나옴.' },
+  fs_hwanin: { name: '수호신물 환인', role: '사냥과 보스 (태초의 짝)', best: '사냥, 보스',
+    text: '일반 몬스터, 챔피언, 보스, 우두머리에게 받는 피해 -10%. 환인의 빛(맞을 때): 둘레 5×5에 금빛 일격과 기절, 4초 동안 관통. 마비를 막음. 등급 15 (격 +0.5, ★5 17.5). 세계석 요새를 정복한 뒤 조합, 세계석 요새와 소 레벨에서 드물게 나옴.' },
+  fs_hyeolgwi: { name: '수호신물 고대마령', role: '대인전과 보스 (심연의 짝)', best: '대항전, 쟁, 보스',
+    text: '대항전과 쟁의 적, 보스와 우두머리에게 받는 피해 -10%. 고대마령 반격(맞을 때): 3×3에 흑적 일격과 절망, 준 피해만큼 흡혈. 절망을 막음. 등급 15 (격 +0.5, ★5 17.5). 지하 묘지를 정복한 뒤 조합, 끝없는 지옥과 지하국대적에서 드물게 나옴.' },
+  fs_haetae: { name: '수호신물 환웅', role: '고른 방어와 생명 (심판의낫의 짝)', best: '어디서나',
+    text: '모든 적에게 받는 피해 -6%, 체력 옵션. 환웅의 심판(맞을 때): 3×3 일격과 체력, 마력 15% 회복, 상태 이상 해제. 저주를 막음. 등급 15 (격 +0.5, ★5 17.5). 수라방패 ★5와 회한옥\'심으로 벼림, 지하국대적에서 드물게 나옴.' },
 };
 const FAMILY_OF_CRAFT = { cr_sinsu_cheong: 'cheong', cr_sinsu_jujak: 'jujak', cr_sinsu_baekho: 'baekho', cr_sinsu_hyeonmu: 'hyeonmu',
   cr_gold_weapon: 'gold', cr_gold_weapon2: 'gold', cr_steel_weapon: 'steel', cr_steel_weapon2: 'steel', cr_judge_weapon: 'judge', cr_judge_weapon2: 'judge', cr_judge_weapon3: 'judge', cr_judge_weapon4: 'judge',
@@ -1241,5 +1241,5 @@ export function familyOf(sp, dragon = false, raid = false) {
 /** One line for the equipment window: "[용무기] 성장형 단일 화력 — 강점: 보스·레이드 딜". */
 export function familyLine(key) {
   const f = WEAPON_FAMILY[key];
-  return f ? `[${f.name}] ${f.role} — 강점: ${f.best}` : '';
+  return f ? `[${f.name}] ${f.role} (강점: ${f.best})` : '';
 }
