@@ -11,6 +11,7 @@ import { initWar } from './war.js';
 import { initHunt } from './hunt.js';
 import * as Abyss from './abyss.js'; // 심연 개편 (2026-11-28): 빛 지도·봉인된 보스 방·피의 제단
 import { CITY_ROLES, CITY_GROUNDS } from './city.js';
+import { CAPE_DROP, CAPE_GLOW } from './capes.js'; // 화려한 망토 (2026-11-29): 보스 드랍·위 단계의 빛
 import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, guildOf, raidAffixLine } from './league.js';
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
 import { initCostume, bindCoordi, openCoordi, wornCostume, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, dropDyed, releaseCostume } from './costume.js';
@@ -3447,9 +3448,10 @@ function pickGear(g) {
     autoWearDrop(sp.kind, specialBase(sp, G.cls.id), g.sp);
     (G.gained = G.gained || []).push('★' + name);
     saveJson('bs_progress', progress);
-    say(`스페셜 아이템 ${josa(name, '을', '를')} 얻었습니다! (${sp.opt.text})`, 'sys');
-    banner(`★ 스페셜: ${name}`);
-    specialMoment(name);
+    const fl = sp.craft && sp.craft.flashy ? '화려한 망토' : '스페셜'; // (화려한 망토: 그 이름으로)
+    say(`${fl === '스페셜' ? '스페셜 아이템' : fl} ${josa(name, '을', '를')} 얻었습니다! (${sp.opt.text})`, 'sys');
+    banner(`★ ${fl}: ${name}`);
+    specialMoment(name, fl);
     return;
   }
   const b = bag(G.cls), id = `${g.kind}:${g.tier}`;
@@ -4279,8 +4281,10 @@ function codexItems(cls) {
     if (sp.craft && sp.craft.only && !sp.craft.only.includes(cls.id)) continue;
     if (sp.kind === 'shield' && !hasShield(cls.id)) continue;
     const t = specialBase(sp, cls.id);
-    const from = sp.craft ? `대장장이 조합: ${sp.craft.from ? specialName(SPECIAL[sp.craft.from], cls.id) + ` ★${starMaxOf(cls, 'sp:' + sp.craft.from)} + ` : ''}${Object.entries(sp.craft.mats).map(([id, n]) => `${MATS[id].name} ${n}`).join(' + ')} + ${won(sp.craft.gold)}`
+    let from = sp.craft ? `대장장이 조합: ${sp.craft.from ? specialName(SPECIAL[sp.craft.from], cls.id) + ` ★${starMaxOf(cls, 'sp:' + sp.craft.from)} + ` : ''}${Object.entries(sp.craft.mats).map(([id, n]) => `${MATS[id].name} ${n}`).join(' + ')} + ${won(sp.craft.gold)}`
       : sp.srcName;
+    // 화려한 망토 (capes.js): 주된 길은 보스 드랍 — 그 땅·레이드 이름을 앞에
+    if (sp.craft && sp.craft.flashy) from = `${sp.craft.dropFrom.map(needsName).join('·')} 보스 드랍${sp.craft.rare ? ' (아주 드물게)' : ''} · 또는 ${from}`;
     out.push({ sp, grade: sp.craft ? 'craft' : 'special', kind: sp.kind, name: specialName(sp, cls.id),
       icon: pieceIcon(cls, sp.kind, t, sp.id) || picture(craftPicture(sp, cls.id, b.includes('sp:' + sp.id) ? starOf(cls, 'sp:' + sp.id) : 1)),
       pow: specialPower(sp, cls.id), owned: b.includes('sp:' + sp.id), from,
@@ -4700,7 +4704,7 @@ window.__forgeKeys = c => { const cls = CLASSES[c]; return ['weapon', 'armor', '
 let forgeTab = null, forgePick = null, forgeFresh = true, forgeBusy = false, forgeOut = null, forgeLast = null;
 const lbScroll = { tab: null };
 const forgeKey = e => e.name.replace(/ ★\d+$/, '').replace(/ \(.*\)$/, '');
-const FORGE_TABS = [['사흉수', /사흉수 (무기|방어구)/], ['이계', /현대 (무기|방어구)/], ['용무기', /용무기/], ['재료 장비', /재료 장비/], ['전설', /전설/], ['사신수', /사신수 지존/], ['심낫류', /심낫류|심판의낫/], ['무신 방어구', /사신수 무신/], ['수호신물', /수호신물/], ['투구·방패·망토', /^조합 · (투구|방패|망토)/], ['각인', /각인/],
+const FORGE_TABS = [['사흉수', /사흉수 (무기|방어구)/], ['이계', /현대 (무기|방어구)/], ['화려한 망토', /화려한 망토/], ['용무기', /용무기/], ['재료 장비', /재료 장비/], ['전설', /전설/], ['사신수', /사신수 지존/], ['심낫류', /심낫류|심판의낫/], ['무신 방어구', /사신수 무신/], ['수호신물', /수호신물/], ['투구·방패·망토', /^조합 · (투구|방패|망토)/], ['각인', /각인/],
   ['강화', /강화/], ['신발', /^신발/], ['레이드 상점', /레이드 상점/]];
 function forgeTabOf(sec) {
   const t = FORGE_TABS.find(([, re]) => re.test(sec));
@@ -8804,7 +8808,7 @@ function rollSpecial(e) {
   const kd = e.towerGate ? 'mini' : e.kind; // (신 용궁 탑's guardians as leaders)
   const chance = (kd === 'boss' ? 0.03 + SP_PITY * dry : { mini: 0.02, champ: 0.005, treasure: 0.05 }[kd] || 0.00003 * (G.hunt ? Hunt.rewardK() : 1)) * (dz ? dz.rew : 1); // (영역형: a plain one's share)
   // (and a smith's piece this place drops itself now and then: armory.js dropFrom)
-  const mine = SPECIALS.filter(s => (s.src === G.stage.id || (s.craft && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id)
+  const mine = SPECIALS.filter(s => (s.src === G.stage.id || (s.craft && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id) && !s.craft.flashy // (화려한 망토: rollCape 따로)
     && (!s.craft.only || s.craft.only.includes(G.cls.id)))) && (s.kind !== 'shield' || hasShield(G.cls.id))
     && !(s.craft && s.craft.egg && !(s.craft.home && s.craft.home.includes(G.stage.id)) && Math.random() >= s.craft.egg)); // (사흉수 이스터 에그 총: 그 몫의 egg만큼만; 이계의 도시(home)는 제 몫 그대로)
   if (!mine.length) return;
@@ -8839,6 +8843,35 @@ function rollCityGun(e) {
   say(`${josa(G.boss.name, '이', '가')} 현대 무기를 떨어뜨렸습니다! (${specialName(sp, G.cls.id)})`, 'warn');
   G.gunDrops = (G.gunDrops || 0) + 1;
 }
+
+// 화려한 망토 (capes.js CAPE_DROP): 그 망토의 땅·레이드 보스가 따로 망토 하나(아직 없는 것 먼저, rare는 그 몫만큼만). 못 받은 보스가
+// CAPE_DROP.pity 번 이어지면 반드시(progress.capeDry: 망토가 나오는 땅 모두 합쳐 셈). 떨어질 때 보랏빛 기둥·외침, 주울 때 스페셜의 한 방(specialMoment).
+function rollCape(e) {
+  const capes = SPECIALS.filter(s => s.craft && s.craft.flashy && s.craft.dropFrom.includes(G.stage.id));
+  if (!capes.length) return;
+  const dry = progress.capeDry || 0, k = G.stage.raid ? CAPE_DROP.raid : CAPE_DROP.boss;
+  if (dry + 1 < CAPE_DROP.pity && Math.random() >= k) { progress.capeDry = dry + 1; return; }
+  const b = bag(G.cls), pool = capes.filter(s => !s.craft.rare || Math.random() < s.craft.rare);
+  if (!pool.length) { progress.capeDry = dry + 1; return; }
+  progress.capeDry = 0;
+  const fresh = pool.filter(s => !b.includes('sp:' + s.id)), from = fresh.length ? fresh : pool;
+  const sp = from[Math.floor(Math.random() * from.length)];
+  G.drops.push({ x: e.x - 24, y: e.y, kind: 'gear', gear: { kind: 'cape', tier: specialBase(sp, G.cls.id), sp: sp.id }, beam: '#d6a6ff' });
+  say(`${josa(G.boss ? G.boss.name : '보스', '이', '가')} 화려한 망토를 떨어뜨렸습니다! (${specialName(sp, G.cls.id)})`, 'warn');
+  later(0.8, () => banner(`화려한 망토 · ${specialName(sp, G.cls.id)}`));
+  emote('really', G.player);
+  G.capeDrops = (G.capeDrops || 0) + 1;
+}
+// (test: n bosses felled here — the capes they drop, by id; 0 just reads the state)
+window.__capeDrop = (n = 0) => {
+  const out = {};
+  for (let i = 0; i < n; i++) {
+    const k = G.drops.length;
+    rollCape({ x: G.player.x, y: G.player.y });
+    for (const d of G.drops.slice(k)) if (d.gear && d.gear.sp) out[d.gear.sp] = (out[d.gear.sp] || 0) + 1;
+  }
+  return { ...CAPE_DROP, dry: progress.capeDry || 0, got: G ? G.capeDrops || 0 : 0, out };
+};
 
 /**
  * 끝없는 지옥's weapons (items.js rollAbyssItem): 고유 only, and rare: the boss a third of the time
@@ -8967,6 +9000,7 @@ function killEnemy(e) {
   }
   rollSpecial(e);
   if (e.kind === 'boss' && G.hunt && CITY_GROUNDS.includes(G.stage.id)) rollCityGun(e);
+  if (e.kind === 'boss' && !e.towerGate) rollCape(e); // (화려한 망토)
   if (G.stage.abyss) rollAbyss(e);
   rollMats(e);
   // For the 의뢰: every kill counts, by ground, and bosses by ground.
@@ -14228,6 +14262,9 @@ function runTimers() {
 // 사신수 백호, Units sinsu_whitetiger tiger_roar: prowl 0-3, pounce 4-6, back 7-11, front 13-24)
 // walks at the hero's heel and, every second and a half, leaps on the nearest monster — its
 // landing tears the ground around (백호의 맹렬's claws) and may set the struck bleeding.
+// (2026-11-29 백호 걸음) That roar clip has no walk: it walks and rests on 연's 백호수호령 (Units Monster_141051, the
+// same white tiger) — fx g_pet_baekho_walk, tools/yeon_pet_tiger.py: Walk/Idle in Side, Down and Up, 7 frames each —
+// and the roar sheet is kept for the leap and the roar (pet.ws: which sheet).
 const PET_PROWL = [0, 1, 2, 3], PET_POUNCE = [4, 5, 6, 12], PET_BACK = [7, 8, 9, 10], PET_FRONT = [19, 20, 21, 22, 23, 24];
 function petWorn() {
   const g = G.player.gear || {};
@@ -14240,6 +14277,7 @@ function updatePet(dt) {
   pet.t += dt;
   pet.cd -= dt;
   if (pet.state === 'leap') {
+    pet.ws = false;
     const k = Math.min(1, pet.t / 0.35);
     pet.x = pet.fx + (pet.tx - pet.fx) * k;
     pet.y = pet.fy + (pet.ty - pet.fy) * k - Math.sin(k * Math.PI) * 32;
@@ -14275,7 +14313,7 @@ function updatePet(dt) {
   // (이계의 도시: the tiger does not leap through a wall)
   const prey = prey0 && (!G.arena || Hunt.line(...tkTile(pet.x, pet.y), prey0.tx, prey0.ty)) ? prey0 : null;
   if (prey) {
-    Object.assign(pet, { state: 'leap', t: 0, fx: pet.x, fy: pet.y, tx: prey.x, ty: prey.y, cd: 1.5 });
+    Object.assign(pet, { state: 'leap', t: 0, fx: pet.x, fy: pet.y, tx: prey.x, ty: prey.y, cd: 1.5, ws: false, dir: 'side', turnT: 0 });
     pet.face = Math.sign(prey.x - pet.x) || pet.face;
     return;
   }
@@ -14313,38 +14351,80 @@ function tigerFollow(pet, x, y, walkDx, belowPet, speed, dt) {
   if (d > TILE * 8 || (A_ && (far || !Hunt.open(...tkTile(pet.x, pet.y))))) { pet.x = hx; pet.y = hy; pet.walking = false; return; }
   // Walking starts past 12px and stops under 3 (no flicker between the two at one distance).
   pet.walking = pet.walking ? d > 3 : d > 12;
+  const W = M.fx.g_pet_baekho_walk;
   if (pet.walking) {
     const v = Math.min(d, Math.max(speed * 0.6, Math.min(speed * 1.6, d * 5)) * dt);
     pet.x += dx / d * v;
     pet.y += dy / d * v;
     pet.dist = (pet.dist || 0) + v;
+    if (W) {
+      // Up or down only when clearly so (a diagonal walks the side: 연 draws no diagonal); kept while it stays so.
+      const vert = Math.abs(dy) > Math.abs(dx) * 2;
+      const dir = vert ? (dy < 0 ? 'up' : 'down') : Math.abs(dx) > Math.abs(dy) ? 'side' : pet.dir || 'side';
+      petTurn(pet, dir, dir === 'side' && Math.abs(dx) > 10 ? Math.sign(dx) : pet.face, dt);
+      pet.ws = true;
+      pet.wr = 'walk_' + (pet.turnT > 0 ? pet.via : pet.dir);
+      pet.wc = Math.floor(pet.dist / PET_STRIDE) % W.cols; // the cycle by distance walked: the paws keep to the ground
+      return;
+    }
     if (Math.abs(dx) > 10) pet.face = Math.sign(dx);
-    // Up or down only when clearly so; the row is kept while it stays so.
     const vert = Math.abs(dy) > Math.abs(dx) * 2;
     if (vert || Math.abs(dx) > Math.abs(dy)) pet.row = vert ? (dy < 0 ? PET_BACK : PET_FRONT) : PET_PROWL;
     const row = pet.row || PET_PROWL;
     pet.f = row[Math.floor(pet.dist / 14) % row.length]; // a frame every 14px walked
+  } else if (W) {
+    // At rest it breathes (연's Idle, 1 s a breath); on the side it looks toward the hero, turning as it walks round.
+    const dir = pet.dir || 'side';
+    petTurn(pet, dir, dir === 'side' && Math.abs(x - pet.x) > 4 ? Math.sign(x - pet.x) : pet.face, dt);
+    pet.ws = true;
+    pet.wr = 'idle_' + (pet.turnT > 0 ? pet.via : pet.dir);
+    pet.wc = Math.floor(pet.t * 1000 / (W.durs[W.rows.idle_side * W.cols] || 143)) % W.cols;
   } else {
     if (Math.abs(x - pet.x) > 4) pet.face = Math.sign(x - pet.x); // at rest it looks toward the hero
     pet.row = PET_PROWL;
     pet.f = PET_PROWL[Math.floor(pet.t / 0.4) % 2];
   }
 }
+// px walked a frame of the walk cycle (7 frames a stride of ~84px, about the drawn body: at the hero's pace ~60ms a frame, 연's own 71).
+const PET_STRIDE = 12;
+/** The tiger turns head first instead of flipping where it stands: from one side to the other it shows
+ *  its face (the Down row) for a moment, from up to down (or back) its flank: the way round a beast turns. */
+function petTurn(pet, dir, face, dt) {
+  pet.dir = pet.dir || dir;
+  if (pet.turnT > 0) {
+    pet.turnT -= dt;
+    if (pet.turnT > 0) return;
+    pet.dir = pet.toDir;
+    pet.face = pet.toFace;
+  }
+  const flip = dir === 'side' && pet.dir === 'side' && face !== pet.face;
+  const back = (dir === 'up' && pet.dir === 'down') || (dir === 'down' && pet.dir === 'up');
+  if (flip || back) {
+    Object.assign(pet, { turnT: 0.14, via: flip ? 'down' : 'side', toDir: dir, toFace: face });
+    return;
+  }
+  pet.dir = dir;
+  pet.face = face || pet.face;
+}
 function drawPet(pet) {
+  const W = pet.ws && M.fx.g_pet_baekho_walk, wim = W && fxPic('g_pet_baekho_walk');
   const f = M.fx.g_pet_baekho, im = f && fxPic('g_pet_baekho');
-  if (!f || !im || !im.width) return;
-  const k = 0.78 * (f.k || 1); // a beast about the hero's size: at 연's full size it towered over the hero
+  const sheet = wim && wim.width ? W : f, pic = wim && wim.width ? wim : im;
+  if (!sheet || !pic || !pic.width) return;
+  const k = 0.78 * (sheet.k || 1); // a beast about the hero's size: at 연's full size it towered over the hero
+  // The side rows face left (turned for the right); the Down and Up rows are drawn as they are.
+  const walkSheet = sheet === W, side = !walkSheet || pet.wr.endsWith('side');
   ctx.save();
   ctx.translate(Math.round(pet.x), Math.round(pet.y));
-  // The sheet's tiger faces left; turned for the right.
-  if (pet.face > 0) ctx.scale(-1, 1);
+  if (side && pet.face > 0) ctx.scale(-1, 1);
   ctx.globalAlpha = 0.25;
   ctx.fillStyle = '#000';
   ctx.beginPath();
-  ctx.ellipse(0, -2, 28, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, -2, side ? 28 : 15, side ? 7 : 8, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
-  ctx.drawImage(im, pet.f * f.w, 0, f.w, f.h, -f.ax * k, -f.ay * k, f.w * k, f.h * k);
+  if (walkSheet) ctx.drawImage(pic, (pet.wc || 0) * W.w, (W.rows[pet.wr] || 0) * W.h, W.w, W.h, -W.ax * k, -W.ay * k, W.w * k, W.h * k);
+  else ctx.drawImage(pic, pet.f * f.w, 0, f.w, f.h, -f.ax * k, -f.ay * k, f.w * k, f.h * k);
   ctx.restore();
 }
 
@@ -20579,10 +20659,42 @@ function drawHero(now, hidden) {
     hx += (p.hdx || 0) * k;
     hy += (p.hdy || 0) * k * 0.6;
   }
+  if (!hidden) capeGlow(p, hx, hy, now); // (화려한 망토: 위 단계의 빛)
   if (!hidden) heroAura(p, hx, hy, now); // (용무기 백: 흰 오러)
   if (drawYhero2(G.cls, p.gear, p, hx, hy, yPose, hidden ? 0.45 : 1)) return;
   // (a class 연's layers do not have falls back to 연's first figures; nothing for the moment a sheet is loading)
   drawYhero(G.cls.id, p.gear ? p.gear.armor : 0, p, hx, hy, yPose, hidden ? 0.45 : 1);
+}
+
+/** 화려한 망토의 빛 (capes.js CAPE_GLOW: 흑염룡의기운·파멸: 브리트라광륜·백룡의기운): 영웅 뒤 가슴께에 둥근 빛 한 장.
+ *  빛 그림은 처음 한 번 캔버스에 그려 두고(capeGlowPic) 프레임마다 그 그림을 'lighter'로 놓으며 알파만 숨쉬듯 — 그러데이션·필터·그림자를
+ *  프레임마다 만들지 않는다. 대항전 등의 다른 영웅에는 없음(플레이어 영웅만). */
+const capeGlowPics = new Map();
+function capeGlowPic(key, A) {
+  let c = capeGlowPics.get(key);
+  if (c) return c;
+  c = document.createElement('canvas');
+  const R = Math.ceil(A.r);
+  c.width = c.height = 2 * R;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(R, R, 1, R, R, R);
+  gr.addColorStop(0, `rgba(${A.color},1)`);
+  gr.addColorStop(0.45, `rgba(${A.color},0.5)`);
+  gr.addColorStop(1, `rgba(${A.color},0)`);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 2 * R, 2 * R);
+  capeGlowPics.set(key, c);
+  return c;
+}
+function capeGlow(p, x, y, now) {
+  const sp = p.gear && p.gear.capeSp && SPECIAL[p.gear.capeSp], key = sp && sp.craft && sp.craft.glow, A = key && CAPE_GLOW[key];
+  if (!A || (p.gear.cos && p.gear.cos.cape)) return; // (코디 망토·투명 망토를 쓰면 빛도 없음)
+  const pic = capeGlowPic(key, A), a = A.a * (0.8 + 0.2 * Math.sin(now * 2.2));
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = a;
+  // (조금 납작하게: 등 뒤 날개·기운이 펼쳐진 쪽으로)
+  ctx.drawImage(pic, Math.round(x - A.r), Math.round(y - 26 - A.r * 0.85), Math.round(2 * A.r), Math.round(1.7 * A.r));
+  ctx.restore();
 }
 
 /** 무기 외형 등급 (items.js weaponVisual, VISUAL_TIER; 무기 등급 재점검 2026-11-29): the light round a hero by the weapon's place on the
