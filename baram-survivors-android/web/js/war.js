@@ -20,7 +20,7 @@
 
 import { frameBox, drawLayers, dyeImage, dropCostume, aiCostume, loadCostumes } from './costume.js';
 import { raidField, raidSeals, sealGuard } from './abyss.js';
-import { gwoeWeek, isMend, movesSelf, MEND_FX, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
+import { gwoeWeek, isMend, movesSelf, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
 import { SPECIAL, specialBase, specialName, DRAGON_LOOK, ABYSS_BASE, STAR_MAX, cpScale, cpUnscale } from './items.js';
 import { GEAR as GEAR_LINES, RAID_GEAR, raidTier, hasShield, gearName } from './avatar.js';
 import { LEAGUE_TIERS, TIER_REWARD, leagueOf, leagueTier, leagueApply, seasonOf, seasonDaysLeft, warRule, GUILD_SKILLS, GUILD_MAX, GUILD_COST, guildOf, guildCan, guildBuy, guildReset, guildEarn, guildK, leagueGoals, leagueGoalDef, leagueGoalBump, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, foeGuildLv, foeGuildK, FOE_GUILD_LV, raidAffix } from './league.js';
@@ -774,7 +774,8 @@ function layout(W) {
 function mkFighter(W, team, role, squad) {
   const classes = A.CLASSES.filter(c => rolesFor(c).includes(role));
   // A healer is a 도사 more often than not (연's healer); the 마도사 and 천인 the rest.
-  const poet = role === 'healer' && Math.random() < 0.6 && classes.find(c => c.id === 'poet');
+  // (warrank: a healer is a 도사 — only a 도사's 기원 mends others, mendsAll; it was a 도사 three times in five, the 마도사 and 천인 the rest)
+  const poet = role === 'healer' && classes.find(c => c.id === 'poet');
   const cls = poet || pick(classes.length ? classes : A.CLASSES);
   const lv = Math.round(rnd(18, 42));
   // Its look by its strength (aiLooks): the step of its level, now and then one either side; the
@@ -1046,7 +1047,9 @@ export const War = {
     win.push([G.t, dmg]);
     W.rawSum = (W.rawSum || 0) + dmg;
     while (win.length && G.t - win[0][0] > 8) W.rawSum -= win.shift()[1];
-    const span = Math.max(3, Math.min(8, G.t - win[0][0]));
+    // (warrank: the first blows after a lull may fill WAR_FAIR.burst s of the cap at once — it was 3 s, a third of a fight's
+    // damage at the first swing: a 3.2만 hero beat a 3.2만 AI 8 times in 8)
+    const span = Math.max(WAR_FAIR.burst, Math.min(8, G.t - win[0][0]));
     const rate = W.rawSum / span;
     // (By its 전투력 as one of its guild (W.heroPw, applyPersonas): it was a fighter's worth whatever its 전투력 — a hero
     // of 1.5만 struck as hard as one of 7.5만 against the same guilds.)
@@ -1966,7 +1969,7 @@ function thinkHealer(W, b, order) {
   // healer itself: it walked out, saw a foe, stepped back three tiles from it, again and again,
   // at the camp, and the hero-tank was never in its reach.
   let low = null, lk = b.play === 'healbot' ? 0.97 : 0.92;
-  for (const m of W.alive[b.team]) {
+  for (const m of mendable(W, b)) {
     if (m.gate || m.cmdr) continue;
     const d = d2(m, b);
     if (d > 9) continue;
@@ -1974,19 +1977,19 @@ function thinkHealer(W, b, order) {
     const k = hpk(m) - (m.squad === sq ? 0.04 : 0) - (m.role === 'tank' ? (struck ? 0.2 : 0.06) : 0) - (struck ? 0.04 : 0) + (m.troop ? 0.15 : 0) + (d > 7 ? 0.05 : 0) - (m.hero ? (b.pocket ? 0.25 : 0.04) : 0);
     if (k < lk) { lk = k; low = m; }
   }
-  const hurt = W.alive[b.team].filter(m => !m.gate && d2(m, b) < 5 && hpk(m) < 0.7).length;
+  const hurt = mendsAll(b) ? W.alive[b.team].filter(m => !m.gate && d2(m, b) < 5 && hpk(m) < 0.7).length : 0;
   // A spread spell just fell on the crowd near (W.burst): the group's mend comes at two hurt, and
   // sooner again (a crowd that stands closer is struck together, so it is mended together).
   const bu = W.burst && W.burst[b.team], burst = bu && G.t - bu.t < 1.8 && Math.hypot(bu.x - b.tx, bu.y - b.ty) < 6;
   if ((hurt >= 3 || (burst && hurt >= 2)) && b.cd.d <= 0 && b.mp >= 0.1) {
-    b.cd.d = burst ? 8 : 12;
+    b.cd.d = (burst ? 8 : 12) * MEND_TUNE.cd;
     tally(b, 'heal');
     b.mp -= 0.12;
     const gid = b.kit.group || b.kit.heal;
     // A field of light on the ground under the squad (연's 선인의영역), the heal falling on all in it.
     castFx(W, b, SK.p_realm ? 'p_realm' : gid, b);
     shout(W, b, gid ? SK[gid].name : '천공의희원');
-    for (const m of W.alive[b.team]) if (!m.gate && !m.cmdr && d2(m, b) < 5) healBody(W, b, m, m.maxHp * 0.12);
+    for (const m of W.alive[b.team]) if (!m.gate && !m.cmdr && d2(m, b) < 5) healBody(W, b, m, m.maxHp * 0.12 * MEND_TUNE.heal);
     pose(b, 'cast');
   } else if (low && b.cd.a <= 0 && d2(low, b) <= 7) {
     const hcd = healWait(b);
@@ -1995,8 +1998,9 @@ function thinkHealer(W, b, order) {
     b.mp = Math.max(0, b.mp - 0.05 * hcd / 3.2);
     // Its class's own 기원 (누리의 기원's grade by its level, a poet's 천공·생명의 기원 …).
     const hid = b.party && b.party.heals.length ? pick(b.party.heals) : b.kit.heal || 'c_heal';
-    const n = low.maxHp * (0.08 + 0.02 * b.pw) * hcd / 3.2;
-    A.addShot(b, low, { color: '#58e868', glow: '#b8ffb0', size: 4, speed: 420, onHit: () => { healBody(W, b, low, n); if (low.hero && b.team === 0 && !A.G().dead) heroMended(W, b, hid); } });
+    const n = low.maxHp * (0.08 + 0.02 * b.pw) * hcd / MEND_TUNE.cd / 3.2 * MEND_TUNE.heal;
+    if (low === b) healBody(W, b, b, n);
+    else A.addShot(b, low, { color: '#58e868', glow: '#b8ffb0', size: 4, speed: 420, onHit: () => { healBody(W, b, low, n); if (low.hero && b.team === 0 && !A.G().dead) heroMended(W, b, hid); } });
     if (onScreen(b)) {
       const d = SK[hid];
       const fx = d && d.fxs ? d.fxs[Math.min(7, Math.floor(b.lv / 6))] : d && d.fx;
@@ -2072,24 +2076,24 @@ function thinkHealerRaid(W, b, order) {
   if (!close && partyCasts(W, b)) return;
   // The lowest of the near allies (the hero too).
   let low = null, lk = b.play === 'healbot' ? 0.93 : 0.85;
-  for (const m of W.alive[b.team]) {
+  for (const m of mendable(W, b)) {
     if (m.gate || m.cmdr || d2(m, b) > (m.hero ? 8.5 : 7)) continue;
     const k = hpk(m) - (m.squad === sq ? 0.05 : 0) - (m.role === 'tank' ? 0.05 : 0);
     if (k < lk) { lk = k; low = m; }
   }
-  const hurt = W.alive[b.team].filter(m => !m.gate && d2(m, b) < 5 && hpk(m) < 0.7).length;
+  const hurt = mendsAll(b) ? W.alive[b.team].filter(m => !m.gate && d2(m, b) < 5 && hpk(m) < 0.7).length : 0;
   // A spread spell just fell on the crowd near (W.burst): the group's mend comes at two hurt, and
   // sooner again (a crowd that stands closer is struck together, so it is mended together).
   const bu = W.burst && W.burst[b.team], burst = bu && G.t - bu.t < 1.8 && Math.hypot(bu.x - b.tx, bu.y - b.ty) < 6;
   if ((hurt >= 3 || (burst && hurt >= 2)) && b.cd.d <= 0 && b.mp >= 0.1) {
-    b.cd.d = burst ? 8 : 12;
+    b.cd.d = (burst ? 8 : 12) * MEND_TUNE.cd;
     tally(b, 'heal');
     b.mp -= 0.12;
     const gid = b.kit.group || b.kit.heal;
     // A field of light on the ground under the squad (연's 선인의영역), the heal falling on all in it.
     castFx(W, b, SK.p_realm ? 'p_realm' : gid, b);
     shout(W, b, gid ? SK[gid].name : '천공의희원');
-    for (const m of W.alive[b.team]) if (!m.gate && !m.cmdr && d2(m, b) < 5) healBody(W, b, m, m.maxHp * 0.12);
+    for (const m of W.alive[b.team]) if (!m.gate && !m.cmdr && d2(m, b) < 5) healBody(W, b, m, m.maxHp * 0.12 * MEND_TUNE.heal);
     pose(b, 'cast');
   } else if (low && b.cd.a <= 0) {
     const hcd = healWait(b);
@@ -2098,8 +2102,9 @@ function thinkHealerRaid(W, b, order) {
     b.mp = Math.max(0, b.mp - 0.05 * hcd / 3.2);
     // Its class's own 기원 (누리의 기원's grade by its level, a poet's 천공·생명의 기원 …).
     const hid = b.party && b.party.heals.length ? pick(b.party.heals) : b.kit.heal || 'c_heal';
-    const n = low.maxHp * (0.08 + 0.02 * b.pw) * hcd / 3.2;
-    A.addShot(b, low, { color: '#58e868', glow: '#b8ffb0', size: 4, speed: 420, onHit: () => { healBody(W, b, low, n); if (low.hero && b.team === 0 && !A.G().dead) heroMended(W, b, hid); } });
+    const n = low.maxHp * (0.08 + 0.02 * b.pw) * hcd / MEND_TUNE.cd / 3.2 * MEND_TUNE.heal;
+    if (low === b) healBody(W, b, b, n);
+    else A.addShot(b, low, { color: '#58e868', glow: '#b8ffb0', size: 4, speed: 420, onHit: () => { healBody(W, b, low, n); if (low.hero && b.team === 0 && !A.G().dead) heroMended(W, b, hid); } });
     if (onScreen(b)) {
       const d = SK[hid];
       const fx = d && d.fxs ? d.fxs[Math.min(7, Math.floor(b.lv / 6))] : d && d.fx;
@@ -2510,6 +2515,16 @@ function hit(W, src, t, dmg) {
     // (대항전·「쟁」: as on an AI of its strength, heroWarShare; what its own 방어·blink·보호막 cut kept to WAR_FAIR.cut, cutK.
     // It was heroHurtK · heroGearK by its 전투력 against its guild's: the same for a 1.5만 hero as for a 3만 one within a fifth.)
     let d = W.raid ? dmg / W.refHp * G.player.maxHp * 0.85 * (W.heroArmorK || 1) : heroWarShare(W, dmg) * G.player.maxHp;
+    // (warrank: many on it at once — a player steps out of a crowd as an AI falls back at its 20~30%: each blow while
+    // n strike it within 2 s at 1 / (1 + WAR_FAIR.crowd × (n − 1)); one on one, the two alone, the fighter before it presses its
+    // whole kit on it, ×WAR_FAIR.duel — the hero won every 1:1 of its own 전투력, 8 in 8, and fell twice an AI's count in a war.)
+    if (!W.raid) {
+      let n = 0;
+      for (const [who, at] of W.hero.hitBy) if (G.t - at < 2 && who !== src) n++;
+      // (a 1:1 is the two alone: no other of either side within 5 tiles of the hero)
+      const alone = !n && !W.alive.some((l, team) => l.some(o => o !== src && !o.hero && !o.gate && (team === src.team || team === 0) && Math.abs(o.tx - t.tx) + Math.abs(o.ty - t.ty) <= 5));
+      d *= n ? 1 / (1 + WAR_FAIR.crowd * Math.min(4, n)) : alone ? WAR_FAIR.duel : 1;
+    }
     const d0 = d;
     if (!W.raid) d *= W.cutK || 1;
     if (W.role === 'tank') d *= 0.8 / W.roleK;
@@ -2670,7 +2685,7 @@ function heroWarShare(W, dmg) {
  * WAR_FAIR.cut of them cut away on average, the share is raised to make it up (W.cutK, ×1 … ×CUT_MAX). Measured: a 3.2만
  * 전사 took 27% of what was asked of it (its 방어 3, the blink, its 보호막) and beat a 7.6만 AI one to one.
  */
-const CUT_MAX = 5;
+const CUT_MAX = 2.5;
 function heroCutTrack(W, asked, took) {
   const q = W.cut || (W.cut = { asked: 0, took: 0 });
   q.asked = q.asked * 0.9 + asked;
@@ -2694,9 +2709,14 @@ function heroCutTrack(W, asked, took) {
 // log pw —, share: the log share past it), its life as one's (hpK: its share of a blow against the life of an AI of its
 // strength; cut: what its own 방어·blink·보호막 may cut off that on average, heroCutTrack; heal: its mending, every 전투력 alike),
 // the holds on any war fighter (holdMax s at once, then holdImm s none takes), the levels gained in the war (lvlK each, at
-// most lvlMax in all: it was 0.03 each without end), the crowd's pull on a strong hero (mark × heroMark's) — tuned in 1:N
-// bouts (window.__warArena) and 40 wars a build ($S/warrank).
-const WAR_FAIR = { over: 1.0, near: 0.25, share: 0.12, hpK: 1.25, cut: 0.3, heal: 0.8, holdMax: 1.2, holdImm: 3.5, lvlK: 0.02, lvlMax: 0.12, mark: 0.5 };
+// most lvlMax in all: it was 0.03 each without end), the crowd's pull on a strong hero (mark × heroMark's), the first blows
+// after a lull (burst: s of the cap at once, War.scale), the blows while several strike it (crowd) or one alone (duel),
+// the credit's strength curve (gamma: the strong earn more than their pw says) — tuned in 1:N bouts (window.__warArena)
+// and 34~40 wars a build ($S/warrank). (2차, 2026-11-29 "1 2는 진행하고 3번은 좀 조정 항상 이길필요는 없음": a 3.4만 hero
+//  won every 1:1 of its 전투력 and fell about twice an AI's count in a 청룡전 — hpK 1.25 → 1.45, cut 0.3 → 0.45 (CUT_MAX
+//  5 → 2.5: the blink after a blow cuts most of a crowd's, made up ×5 it felled at a stroke), heal 0.8 → 0.45, holds 1.2 s /
+//  3.5 s → 0.8 / 4, mark 0.5 → 0.2, burst 3 → 1.5, crowd 0.6, duel 2.1, gamma 1.3.)
+const WAR_FAIR = { over: 1.0, near: 0.25, share: 0.12, hpK: 1.45, cut: 0.45, heal: 0.45, holdMax: 0.8, holdImm: 4, lvlK: 0.02, lvlMax: 0.12, mark: 0.2, burst: 1.5, crowd: 0.6, duel: 2.1, gamma: 1.3 };
 /** A hold (기절·마비·빙결) newly put on a war fighter this frame (its stun risen — the hero's spells, game.js, set it
  *  in many places; the fighters' own here): WAR_FAIR.holdMax seconds at most, then WAR_FAIR.holdImm seconds in which a
  *  new one does not take. (대항전·「쟁」; the commanders and the guards apart.) */
@@ -2748,10 +2768,13 @@ function heroCap(what, n) {
     } else {
       r.rel = 1;
       const hp = Math.max(0.2, W.heroPw || 1);
+      // (each fighter's earning brought to the hero's strength by (hero pw / its pw)^WAR_FAIR.gamma before it is weighed:
+      // with none near a strong hero the bell widened onto the crowd's middle, and a 12만 hero — the strongest of its
+      // guild — was kept to a 3만's kills, 4th~5th of 35 behind the 절정 it outstripped.)
       const near = (l, k) => {
         for (const sg of [WAR_FAIR.near, WAR_FAIR.near * 2, 9]) {
           let sw = 0, sv = 0;
-          for (const b of l) { const z = Math.log(Math.max(0.2, b.pw || 1) / hp) / sg, w = Math.exp(-0.5 * z * z); sw += w; sv += w * b.stats[k]; }
+          for (const b of l) { const pw = Math.max(0.2, b.pw || 1), z = Math.log(pw / hp) / sg, w = Math.exp(-0.5 * z * z); sw += w; sv += w * b.stats[k] * Math.pow(hp / pw, WAR_FAIR.gamma); }
           if (sw >= 2.5 || sg === 9) return sw > 0 ? sv / sw : 0;
         }
         return 0;
@@ -3001,9 +3024,11 @@ function heroRole(W, dt) {
       credit(h, 'obj', 2 + Math.min(2, near.length)); // as an AI tank's taunt counts
     }
   } else if (W.role === 'healer') {
-    W.roleT = 4;
+    W.roleT = 4 * MEND_TUNE.cd;
     let low = null, lk = 0.8;
-    for (const m of W.alive[0]) if (!m.hero && !m.gate && d2(m, h) < 5 && hpk(m) < lk) { lk = hpk(m); low = m; }
+    // (warrank: a 도사's 기원 only mends the allies near; another class's its own self — game.js heal — MEND_TUNE as the hunt's)
+    if (G.cls.id !== 'poet') { if (!G.dead && p.hp < p.maxHp * lk) A.heal(p.maxHp * 0.08 * W.roleK * MEND_TUNE.heal); }
+    else for (const m of W.alive[0]) if (!m.hero && !m.gate && d2(m, h) < 5 && hpk(m) < lk) { lk = hpk(m); low = m; }
     if (low) {
       const fx = SK.c_heal.fxs ? SK.c_heal.fxs[Math.min(7, Math.floor(p.lvl / 5))] : SK.c_heal.fx;
       if (fx) A.addFx(fx, 0, -26, { scale: 0.9, self: true, on: low });
@@ -3784,7 +3809,13 @@ function setPlay(W, b, play) {
 /** The share of its life at which a fighter backs off (its way's, else its role's as before). */
 function retreatAt(b, tank, other) { return b.retreatK !== undefined ? b.retreatK : b.role === 'tank' ? tank : other; }
 /** A healer's 기원 wait: its 급's (3.2 s before), a 힐 집착 sooner. Each mends as much less, so the mending a minute holds. */
-function healWait(b) { return (b.healCd || 3.2) * (b.play === 'healbot' ? 0.85 : 1); }
+function healWait(b) { return (b.healCd || 3.2) * (b.play === 'healbot' ? 0.85 : 1) * MEND_TUNE.cd; }
+// 기원 (사용자 "도사 외에는 본인만, 도사 치유만 범위적", healfx 2026-11-29 · warrank): a 도사's 기원 mends its allies (one, or the
+// crowd near), any other class's its caster alone — the hero's (game.js) and the war's fighters' alike. The AI's healers are
+// 도사 (makeBody), the player's other classes take no healer's place unless a 도사 (raidSetup); one left of another class
+// (a tank's or a 서포터's own 기원) mends itself. Its mending as the hunt's: MEND_TUNE (data.js) — each wait ×cd, each mend ×heal.
+const mendsAll = b => !!(b && b.cls && b.cls.id === 'poet');
+const mendable = (W, b) => (mendsAll(b) ? W.alive[b.team] : [b]);
 
 /** Its gear by its 급 and rank (g, 0-17): pieces of the game's ladders, worn in their own looks. */
 function aiGear(W, cls, tier, g) {
@@ -5523,7 +5554,7 @@ function soloThink(W, b, order) {
 // ------------------------------------------------ 전장의 역할: 최강자·묶기·암살·보호 (warrank 2026-11-29)
 // "엔드스펙 장비를 낀 적이면 혼자서도 여럿을 상대할 만큼 강해야 하고, 그런 적에게 상태이상을 걸고 우리 팀 최강자와 맞대결로 잡고,
 // 서포터를 쳐내고 상태이상을 거는 자를 찾아 암살하는 포지션" — each fighter's part on the field, by its 전투력, kit and way:
-//  - 최강자 (ace): each guild's strongest (its 전투력 at least PARTS.aceCp and PARTS.aceOver over its guild's middle; the hero
+//  - 최강자 (ace): each guild's strongest (its 전투력 at least PARTS.aceCp — 5.2만 on the old scale, cpScale — and PARTS.aceOver over its guild's middle; the hero
 //    too, when it is that one): it seeks the other guild's ace within PARTS.aceSeek tiles (에이스 맞대결) and, unmet, presses on
 //    the crowd — at the 초절정's strength it beats one 삼류 always, two most times, three now and then (1:N bouts).
 //  - 묶기 (cc): a fighter whose kit holds (기절·마비·빙결) or a 서포터: every PARTS.ccEvery s it puts a hold of PARTS.ccSec on the
@@ -5533,7 +5564,7 @@ function soloThink(W, b, order) {
 //  - 보호 (peel): a tank or 서포터 near its side's healer, 서포터 or 묶기 struck by an assassin turns on the assassin.
 // The tags (b.ace, b.cc, b.assassin) are this file's own; the balance work's style archetypes (탱·회피·균형·지원) can feed them
 // (partsOf) when they come. Every turn of it is a moment of the war (결정적 순간) and, near the hero or ours, a line in the chat.
-const PARTS = { aceCp: 52000, aceOver: 1.35, aceSeek: 12, ccEvery: 10, ccSec: 1.2, ccRange: 5.5, focusR: 6, prey: { healer: 6, support: 4, cc: 3 }, peelR: 7, streakN: 3, streakT: 12, sayEvery: 18 };
+const PARTS = { aceCp: cpScale(52000), aceOver: 1.35, aceSeek: 12, ccEvery: 10, ccSec: 1.2, ccRange: 5.5, focusR: 6, prey: { healer: 6, support: 4, cc: 3 }, peelR: 7, streakN: 3, streakT: 12, sayEvery: 18 };
 /** Each fighter's part (after its 전투력, kit and way are set): the aces of each side, the holders, the assassins. */
 function partsOf(W) {
   if (W.raid) return;
@@ -6507,7 +6538,7 @@ function raidSetup() {
   const altNames = [];
   for (const c of alts) {
     const fits = rolesFor(c);
-    const f = W.bodies.find(b => !b.alt && b.cls.id !== c.id && fits.includes(b.role) && !b.leader);
+    const f = W.bodies.find(b => !b.alt && b.cls.id !== c.id && fits.includes(b.role) && (b.role !== 'healer' || mendsAll({ cls: c })) && !b.leader);
     if (!f) continue;
     const lv = best[c.id].lvl;
     f.cls = c; f.kit = kitFor(c); f.gear = A.savedGear(c); f.yvKey = null; f.speed = c.speed || 70; f.alt = true;
