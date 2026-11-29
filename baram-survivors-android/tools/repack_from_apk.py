@@ -181,6 +181,7 @@ def main():
     ysahyung_add(gear, assets, man)
     ycity_add(gear, assets, man)
     yabyss_add(gear, assets, man)
+    ycape_add(gear, assets, man)
     yfx_src_add(gear, assets, man)
     json.dump(man, open(mpath, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(f"replaced {len(old_o)} old 9차 sheets with {len(m['fx'])}")
@@ -396,6 +397,33 @@ def ycity_add(gear, assets, man):
             man.setdefault("gicon", {})[key] = fn
     print(f"{n0} 이계의 도시 units, {len(man.get('yhunt', {}))} grounds in all, from ycity_add")
 
+
+
+def ycape_add(gear, assets, man):
+    """화려한 망토 (2026-11-29, GEAR_DIR/ycape_add/: tools/cape_assets.py): 원작 스타일룸 등 아이템의 망토 레이어(worn/ → yhero2/sinsu,
+    영웅 layers.cape["s_cape_<key>"])와 아이콘(gicon, 이름으로)."""
+    ca = os.path.join(gear, "ycape_add")
+    if not os.path.isdir(ca):
+        return
+    n = 0
+    wd = os.path.join(ca, "worn")
+    if os.path.isfile(os.path.join(wd, "index.json")):
+        os.makedirs(os.path.join(assets, "yhero2", "sinsu"), exist_ok=True)
+        for cls_id, pieces in json.load(open(os.path.join(wd, "index.json"), encoding="utf-8")).items():
+            if cls_id not in man.get("yhero2", {}):
+                continue
+            for piece, meta in pieces.items():
+                shutil.copyfile(os.path.join(wd, os.path.basename(meta["file"])), os.path.join(assets, "yhero2", meta["file"]))
+                layer = {k: meta[k] for k in ("file", "cols", "cell", "foot", "side")}
+                man["yhero2"][cls_id]["layers"].setdefault(meta["kind"], {})["s_" + piece] = layer
+                n += 1
+    gd = os.path.join(ca, "gicon")
+    if os.path.isfile(os.path.join(gd, "index.json")):
+        os.makedirs(os.path.join(assets, "gicon"), exist_ok=True)
+        for key, fn in json.load(open(os.path.join(gd, "index.json"), encoding="utf-8")).items():
+            shutil.copyfile(os.path.join(gd, fn), os.path.join(assets, "gicon", fn))
+            man.setdefault("gicon", {})[key] = fn
+    print(f"{n} 화려한 망토 layers from ycape_add")
 
 
 def yabyss_add(gear, assets, man):
