@@ -2557,6 +2557,16 @@ export const CHAMPIONS_AT = [60, 120, 180];
 // ghost. A level-up shows no picture, as in the client (a message and a sound); 129 is 부활.
 export const FX = { hit: null, death: null, levelup: null, revive: '129', heal: null, ghost: null, shield: '77', summon: '44' };
 
+// 기원 조정 (사용자 2026-11-29 "힐 회복을 그럼 쿨타임을 더 늘리고 회복량을 줄여줘"): every class's 기원 (kind heal, regen's
+// life back over time, 신성제마술's heal) waits longer and mends less, now that the 도사's reaches the allies round it (game.js healAllies).
+export const MEND_TUNE = { cd: 1.3, heal: 0.8 };
+for (const d of Object.values(SKILLS)) {
+  if (d.kind !== 'heal' && d.kind !== 'regen' && !(d.kind === 'cleanse' && d.heal)) continue; // (신성제마술: a cleanse that heals the party)
+  d.cd = +(d.cd * MEND_TUNE.cd).toFixed(2);
+  if (d.heal) d.heal = +(d.heal * MEND_TUNE.heal).toFixed(2);
+  if (d.hot) d.hot = +(d.hot * MEND_TUNE.heal).toFixed(3);
+}
+
 /**
  * A mending skill (a 기원 and its like): 누리·태양·신령·봉황·현자·생명·금기의 기원, the 희원, 운기·메밀묵섭취·
  * 저승의기원 (regen), 신성제마술 (a cleanse that heals), 권법의기원 (a 기원 by name, a buff). It is cast on
