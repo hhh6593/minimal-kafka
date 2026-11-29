@@ -3,8 +3,8 @@
 // 레이어 "s_cape_<key>"), 아이콘은 원작 아이템 렌더(gicon, 이름으로). 이름은 원작 카탈로그 이름 그대로(tools/item_catalog.json).
 // 데이터만 — items.js가 다른 모든 장비·레이드 세트 뒤에 특수 장비('sp:' + id)로 넣는다(저장된 자리는 하나도 안 움직인다).
 //
-// 얻는 법은 주로 보스 드랍(game.js rollCape: 그 땅·레이드 보스가 CAPE_DROP 확률로, 못 받은 보스가 이어지면 반드시), 대장장이 조합은 느린 길
-// (재료가 그 땅 한 벌 장비보다 많음). 등급은 단계가 높을수록 그림도 화려하게(아래 표), 위 세 단계는 영웅 뒤에 은은한 빛(glow: game.js capeGlow,
+// 얻는 법은 대장장이 조합이 주된 길(재료가 그 땅 한 벌 장비보다 많음), 보스 드랍(game.js rollCape: 그 땅·레이드 보스가 CAPE_DROP 확률로)은
+// 아주 드문 대박(2026-11-29 단계별 장비 검토 2). 등급은 단계가 높을수록 그림도 화려하게(아래 표), 위 세 단계는 영웅 뒤에 은은한 빛(glow: game.js capeGlow,
 // 미리 그린 캔버스 한 장을 그릴 뿐 — 프레임마다 필터·그림자 없음).
 //
 // 등급(망토 pow, ★1; 별 하나 starStep 0.25 — 사흉수 장비와 같이). 이전 망토의 꼭대기는 흑룡의 망토·백호환령부 14.5. 사흉수 투구(13.5 → 14.8 → 15.6)와
@@ -20,7 +20,7 @@
 
 const ALL = ['warrior', 'rogue', 'mage', 'poet', 'archer', 'lancer', 'monk', 'magus', 'celestial', 'dokkaebi', 'reaper'];
 const byClass = f => Object.fromEntries(ALL.map(c => [c, f(c)]));
-const G_CAPE = '조합 · 화려한 망토 (원작 스타일룸 · 보스 드랍이 주된 길)';
+const G_CAPE = '조합 · 화려한 망토 (원작 스타일룸 · 조합이 주된 길, 보스 드랍은 아주 드묾)';
 
 // ---- 화려한 망토 수치 (retune here) ----
 export const CAPE_TIER = { jujak: 14.5, cyber: 14.5, t1: 14.8, abyss: 15.2, t2a: 15.4, t2b: 15.6, t3: 16.2, altar: 16.4, baek: 16.8, starStep: 0.25 };
@@ -28,7 +28,9 @@ const T = CAPE_TIER;
 // 드랍(game.js rollCape): 그 망토의 dropFrom 땅·레이드에서 보스를 쓰러뜨릴 때마다 boss(사냥터) / raid(레이드) 확률로 그곳의 망토 하나
 // (아직 없는 것 먼저). 못 받은 보스가 pity 번 이어지면 반드시(progress.capeDry, 망토 땅 모두 합쳐 셈). rare: 그 망토만의 몫(백룡의기운).
 // 기댓값: 사냥 한 판(보스 하나) 6% + 천장 → 약 열두 판에 하나, 레이드 한 판 15% → 대여섯 판에 하나.
-export const CAPE_DROP = { boss: 0.06, raid: 0.15, pity: 14 };
+// (단계별 장비 검토 2 2026-11-29, 사용자 "무기들의 드랍률은 매우 낮게, 조합은 재료 수급량 난이도 상향": 망토도 사흉·이계 전리품(game.js GEAR_FIND)과
+// 같은 결로 — 사냥터 보스 1.5%·레이드 보스 3%, 천장 없음(조합이 천장). 재료(혈정·결정)는 items.js matCount에서 함께 줄었다. 전: 사냥 보스 약 10%·레이드 15~17%.)
+export const CAPE_DROP = { boss: 0.015, raid: 0.03, pity: Infinity };
 
 const cape = (key, item, o) => ({
   id: 'cr_cape_x_' + key, group: G_CAPE, kind: 'cape', legend: true, flashy: key, pic: 'name', noCoordi: true,

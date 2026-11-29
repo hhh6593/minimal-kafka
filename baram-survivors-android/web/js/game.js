@@ -3042,7 +3042,8 @@ function tally(e, d) {
   if (G.procHitting) t.proc = (t.proc || 0) + d; // (a 격's own share, for the tests)
   if (G.venomBursting) t.venom = (t.venom || 0) + d; // (묵혈독's bursts, for the tests)
   if (window.__byTally) { const by = t.by || (t.by = {}), k = G.venomBursting ? 'venom' : G.procHitting ? 'proc' : G.castId || '-'; by[k] = (by[k] || 0) + d; }
-  if (e.kind === 'boss' || e.kind === 'mini') t.big += d;
+  if (e.kind === 'boss' || e.kind === 'mini') { t.big += d; if (e.kind === 'boss') t.boss = (t.boss || 0) + d; } // (boss: 보스 우선 점검)
+  if (window.__byTally && e.kind === 'boss') { const bb = t.byB || (t.byB = {}), k = G.venomBursting ? 'venom' : G.procHitting ? 'proc' : G.castId || '-'; bb[k] = (bb[k] || 0) + d; }
 }
 
 /** An abyss unique's edge (items.js ABYSS_HUNT): more to the crowd, more again in the abyss. */
@@ -3434,6 +3435,7 @@ function pickGear(g) {
     specialMoment(name, R.name);
     return;
   }
+  if (g.sp && g.find && SPECIAL[g.sp]) return pickFind(g); // 전리품 (rollGearFind)
   if (g.sp) {
     // A special: kept by its own id; a second one sells well.
     const b = bag(G.cls), id = 'sp:' + g.sp, sp = SPECIAL[g.sp], name = specialName(sp, G.cls.id);
@@ -8808,7 +8810,9 @@ function rollSpecial(e) {
   const kd = e.towerGate ? 'mini' : e.kind; // (신 용궁 탑's guardians as leaders)
   const chance = (kd === 'boss' ? 0.03 + SP_PITY * dry : { mini: 0.02, champ: 0.005, treasure: 0.05 }[kd] || 0.00003 * (G.hunt ? Hunt.rewardK() : 1)) * (dz ? dz.rew : 1); // (영역형: a plain one's share)
   // (and a smith's piece this place drops itself now and then: armory.js dropFrom)
+  // (사흉수·이계 장비의 완성품은 여기서 빠져 전리품(rollGearFind) 한 길로만 — 드문 대박, 이 땅 보스의 스페셜 몫은 그대로)
   const mine = SPECIALS.filter(s => (s.src === G.stage.id || (s.craft && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id) && !s.craft.flashy // (화려한 망토: rollCape 따로)
+    && !(/^cr_(sh|ct)_/.test(s.id) && !s.craft.egg)
     && (!s.craft.only || s.craft.only.includes(G.cls.id)))) && (s.kind !== 'shield' || hasShield(G.cls.id))
     && !(s.craft && s.craft.egg && !(s.craft.home && s.craft.home.includes(G.stage.id)) && Math.random() >= s.craft.egg)); // (사흉수 이스터 에그 총: 그 몫의 egg만큼만; 이계의 도시(home)는 제 몫 그대로)
   if (!mine.length) return;
@@ -8844,6 +8848,56 @@ function rollCityGun(e) {
   G.gunDrops = (G.gunDrops || 0) + 1;
 }
 
+// ---- 전리품 (단계별 장비 검토 2 2026-11-29, 사용자 "전부 다 조합이라 파밍의 재미가 떨어지기도 하고") ----
+// 사흉수·이계의 도시 장비(cr_sh_·cr_ct_, 총 제외)는 조합이 아니면 스페셜 몫(보스 3% × 그 땅 스페셜 여섯~여덟 중 하나)으로만 —
+// 한 판에 0.5% 남짓, 사실상 조합뿐이었다. 이제 그 장비가 떨어지는 곳(craft.dropFrom)의 레이드 승리·사냥터 보스가 따로 GEAR_FIND
+// 확률로 완성품 하나를 떨어뜨린다(아직 없는 것 먼저; 용무기 백은 제십을 바쳐야 하므로 조합만). 사용자 방향: 직드랍은 아주 드문 대박이고
+// 조합이 주된 길(그리고 천장) — 레이드 승리 3%, 사냥터 보스 1.5%(위험도 보상 배수), 천장 없음(pity 값이 있으면 progress.findDry로 셈).
+// 전에는 스페셜 몫(rollSpecial, 보스 3% + 천장 4%씩)에 섞여 사냥 한 판에 약 4%(그 땅 스페셜 일곱 중 둘) — 이제 그 몫에서 빼고 여기만.
+// 완성품은 ★`star`로 떨어져(조합은 ★1) 같은 보스를 다시 돌 까닭이 되고, 이미 가진 것이면 그 장비의 별 하나(★5까지; 다 찼으면 겁화 `spare`).
+const GEAR_FIND = { raid: 0.03, boss: 0.015, star: 2, pity: { raid: Infinity, boss: Infinity }, spare: 8 }; // (사용자: 직드랍은 아주 드문 대박 — 천장 없음, 조합이 천장)
+function gearFindPool() {
+  return SPECIALS.filter(s => s.craft && /^cr_(sh|ct)_/.test(s.id) && !s.craft.egg && !s.craft.fromDragon && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id)
+    && (!s.craft.only || s.craft.only.includes(G.cls.id)) && (s.kind !== 'shield' || hasShield(G.cls.id)));
+}
+function rollGearFind(e, how, force = false) {
+  const pool = gearFindPool();
+  if (!pool.length) return;
+  const fd = progress.findDry = progress.findDry || {}, dry = fd[how] || 0;
+  if (!force && dry + 1 < GEAR_FIND.pity[how] && Math.random() >= GEAR_FIND[how] * (dangerNow() ? dangerNow().rew : 1)) { fd[how] = dry + 1; return; }
+  fd[how] = 0;
+  const b = bag(G.cls), fresh = pool.filter(s => !b.includes('sp:' + s.id)), sp = (fresh.length ? fresh : pool)[Math.floor(Math.random() * (fresh.length || pool.length))];
+  const p = G.player, x = e ? e.x + 30 : p.x + 40, y = e ? e.y - 10 : p.y - 30;
+  G.drops.push({ x, y, kind: 'gear', gear: { kind: sp.kind, tier: specialBase(sp, G.cls.id), sp: sp.id, find: GEAR_FIND.star }, beam: '#fff1c0' });
+  G.finds = (G.finds || 0) + 1;
+  later(how === 'raid' ? 2.4 : 0.3, () => { banner(`전리품! ${specialName(sp, G.cls.id)}`); audio.play('promote'); });
+  say(`${how === 'raid' ? G.stage.name + ' 전리품' : josa(G.boss ? G.boss.name : '보스', '이', '가') + ' 완성품을 떨어뜨렸습니다'}: ${specialName(sp, G.cls.id)} ★${GEAR_FIND.star}`, 'warn');
+}
+/** A found piece picked up (rollGearFind): new — kept at its ★; one already had — its star up one (or spare 겁화). */
+function pickFind(g) {
+  const b = bag(G.cls), id = 'sp:' + g.sp, sp = SPECIAL[g.sp], name = specialName(sp, G.cls.id);
+  const st = (progress.stars = progress.stars || {})[G.cls.id] = (progress.stars || {})[G.cls.id] || {}, max = starMaxOf(G.cls, id);
+  audio.play('promote');
+  if (!b.includes(id)) {
+    b.push(id);
+    st[id] = Math.min(max, g.find);
+    autoWearDrop(sp.kind, specialBase(sp, G.cls.id), g.sp);
+    (G.gained = G.gained || []).push(`★${name} ★${st[id]}`);
+    say(`전리품 ${josa(name, '을', '를')} 얻었습니다! (★${st[id]} · ${sp.opt.text})`, 'sys');
+    banner(`★ 전리품: ${name}`);
+  } else if ((st[id] || 1) < max) {
+    st[id] = (st[id] || 1) + 1;
+    (G.gained = G.gained || []).push(`${name} ★${st[id]}`);
+    say(`전리품: 가진 ${josa(name, '이', '가')} ★${st[id]}로 올랐습니다!`, 'sys');
+    banner(`★ ${name} ★${st[id]}`);
+  } else {
+    progress.mats = progress.mats || {};
+    progress.mats.kalpa = (progress.mats.kalpa || 0) + GEAR_FIND.spare;
+    say(`전리품: ${name}(★${max}) — 겁화의 파편 ${GEAR_FIND.spare}개로 바꿨습니다.`, 'sys');
+  }
+  saveJson('bs_progress', progress);
+  specialMoment(name, '전리품');
+}
 // 화려한 망토 (capes.js CAPE_DROP): 그 망토의 땅·레이드 보스가 따로 망토 하나(아직 없는 것 먼저, rare는 그 몫만큼만). 못 받은 보스가
 // CAPE_DROP.pity 번 이어지면 반드시(progress.capeDry: 망토가 나오는 땅 모두 합쳐 셈). 떨어질 때 보랏빛 기둥·외침, 주울 때 스페셜의 한 방(specialMoment).
 function rollCape(e) {
@@ -8922,7 +8976,7 @@ function rollMats(e) {
     if (!m.from.includes(G.stage.id)) continue;
     // 사신수 성물: in full only from their 신수's raid (items.js SINSU_GATE), elsewhere a taste.
     const kd = e.towerGate ? 'mini' : e.kind; // (신 용궁 탑's guardians as leaders)
-    let n = id.startsWith('sinsu_') ? sinsuCount(id, G.stage.id, kd, progress.raids) : matCount(id, kd, !!G.stage.raid);
+    let n = id.startsWith('sinsu_') ? sinsuCount(id, G.stage.id, kd, progress.raids) : matCount(id, kd, !!G.stage.raid, dangerNow() ? dangerNow().t : 0);
     // 영역형: a plain kill on a thinner field rolls again for its share (Hunt.rewardK), the materials a minute as they were
     if (!kd && G.hunt && !id.startsWith('sinsu_')) for (let k = Hunt.rewardK() - 1; k > 0; k--) if (Math.random() < Math.min(1, k)) n += matCount(id, kd, false);
     // 금린 below 8등급 (산군 L3, 도깨비대장 L5): one now and then, not 3-5 a boss — the 11등급
@@ -9000,6 +9054,7 @@ function killEnemy(e) {
   }
   rollSpecial(e);
   if (e.kind === 'boss' && G.hunt && CITY_GROUNDS.includes(G.stage.id)) rollCityGun(e);
+  if (e.kind === 'boss' && G.hunt && !G.dummy) rollGearFind(e, 'boss'); // (전리품: 사흉·이계 장비의 완성품)
   if (e.kind === 'boss' && !e.towerGate) rollCape(e); // (화려한 망토)
   if (G.stage.abyss) rollAbyss(e);
   rollMats(e);
@@ -9153,6 +9208,7 @@ function clearStage() {
     say(`레이드 전용 장비가 떨어졌습니다: ${names}`, 'sys');
     later(1.2, () => banner(`레이드 전용 · ${names}`));
     G.drops.push({ x: p.x, y: p.y + 30, kind: 'chest' });
+    rollGearFind(null, 'raid'); // (전리품: 사흉·이계 장비의 완성품, 이긴 레이드에서)
     // 지하국대적: now and then 악마 심판의낫 itself (items.js AKMA_DROP), for a class that wields it.
     const ak = SPECIAL.cr_judge_weapon3;
     if (G.stage.id === 'raid_hell' && ak && (!ak.craft.only || ak.craft.only.includes(G.cls.id)) && Math.random() < AKMA_DROP) {
@@ -9320,6 +9376,14 @@ function priorityIn(range, from = G.player) {
   let best = null, bd = 1e9;
   for (const e of G.roleSum) { if (!(e.hp > 0) || !tkFoe(e)) continue; const d = tdist(e, from); if (d <= range && d < bd) { bd = d; best = e; } }
   return best;
+}
+/** test (보스 우선 점검, window.__focusProbe): a single-pick blow's first foe while a boss stands — [on the boss, all] by kind and the boss's distance. */
+function focusNote(kind, t) {
+  if (!window.__focusProbe || !G) return;
+  const bo = G.enemies.find(e => e.kind === 'boss' && e.hp > 0);
+  if (!bo) return;
+  const d = tdist(bo, G.player), F = G.focusPick || (G.focusPick = {}), k = kind + (d <= 3 ? ':n' : d <= 6 ? ':m' : ':f'), q = F[k] || (F[k] = [0, 0]);
+  q[1]++; if (t === bo) q[0]++;
 }
 /** What a row or a triangle of foes is worth in choosing the way a blow goes: the one with the boss in it first (보스 우선). */
 function aimWorth(hit) {
@@ -10035,6 +10099,7 @@ function castNow(skill, st) {
       if (sbo) targets = [sbo, ...targets.filter(e => e !== sbo)];
       targets = targets.slice(0, st.count);
       if (!targets.length) return retry(0.25);
+      focusNote('spell', targets[0]);
       // 이펙트=판정: one foe struck, its picture about a body across (not four tiles round it), the blow
       // spread over the picture's life when it stays (half at once, the rest in beats)
       const spic = fxFitFall(fxid, ONE_TILES, 'sp');
@@ -10111,6 +10176,7 @@ function castNow(skill, st) {
       const targets = [...(kbo ? [kbo] : []), ...nearestEnemies(st.count * 3, st.range).filter(e => e !== kbo)
         .sort(def.strongest ? (a, b) => b.maxHp - a.maxHp : () => Math.random() - 0.5)].slice(0, st.count);
       if (!targets.length) return retry(0.3);
+      focusNote('strike', targets[0]);
       // 이펙트=판정: the picture exactly as wide as what it strikes (2r+1 tiles; one foe: a body across), and
       // a picture that stays strikes while it stays (beatsUnder: the same blow, spread)
       const sr = def.shape === 'plus' ? Math.max(1, st.radius) : st.radius;
@@ -11262,7 +11328,17 @@ function tkFoe(e) {
 function tkNear(tx, ty, r) {
   const out = [];
   for (const e of G.enemies) if (tkFoe(e) && Math.hypot(e.tx - tx, e.ty - ty) <= r) out.push(e);
-  return out.sort((a, b) => Math.hypot(a.tx - tx, a.ty - ty) - Math.hypot(b.tx - tx, b.ty - ty));
+  out.sort((a, b) => Math.hypot(a.tx - tx, a.ty - ty) - Math.hypot(b.tx - tx, b.ty - ty));
+  // 보스 우선 (단계별 장비 검토 2 2026-11-29, 사용자 "보스 포커싱 안 되는 문제 또 발생함"): the 차수별 고유 기술 (TIER_KINDS — most of a
+  // 7~9차 kit: 연쇄·표식·돌진·난무·9차 기술) take `tkNear(hero)[0]` or its first few, nearest first, so with the boss's crowd round
+  // it they struck the crowd (bd62273 put the boss first only in the old kinds: spell·strike·line·cleave·기본 공격). Asked
+  // round the hero, the boss in reach (bossIn's slack: drawn tall) — else a summoner — comes first; the rest as before.
+  if (G.player && tx === G.player.tx && ty === G.player.ty) {
+    const b = priorityIn(r);
+    if (b) { const i = out.indexOf(b); if (i > 0) out.splice(i, 1); if (i !== 0) out.unshift(b); }
+    if (out.length) focusNote('tk', out[0]);
+  }
+  return out;
 }
 /** A utility skill's blow (its `hit`, grown as a spell's dmg grows: +15% a 단, 힘). */
 function tkHit(def, skill) {
@@ -11420,7 +11496,7 @@ function tkDensest(range, r = 1) {
   const p = G.player;
   let best = null, most = -1;
   for (const e of tkNear(p.tx, p.ty, range).slice(0, 24)) {
-    const n = around(e.tx, e.ty, r).length;
+    const n = around(e.tx, e.ty, r).length + (e.kind === 'boss' ? 4 : 0); // (보스 우선: the crowd round the boss first)
     if (n > most) { most = n; best = e; }
   }
   return best;
@@ -13415,6 +13491,7 @@ function plainTarget(reach) {
     const d = tdist(e, p);
     if (d < bd && d <= reach) { bd = d; best = e; }
   }
+  focusNote('plain', best);
   if (best && G.war && !G.war.raid && !War.clear(p.tx, p.ty, best.tx, best.ty, true)) return null; // 대항전: not through a wall (its own gate, yes: a sight, not a leap)
   return best;
 }
@@ -22070,6 +22147,7 @@ window.__meta = () => ({ daily: dailyQuests(), weekly: weeklyQuests(), claimable
   quests: QUESTS.map(q => ({ id: q.id, text: q.text, need: q.need, have: q.have(qstats()) })) });
 window.__nextGoal = c => nextGoal(CLASSES[c]);
 window.__pickGear = g => pickGear(g);
+window.__gearFind = (how = 'boss') => { rollGearFind(G.enemies[0] || null, how, true); return G.drops.filter(d => d.gear && d.gear.find).map(d => d.gear.sp); }; // test: a 전리품 now
 window.__promoCeremony = (c, n) => promoCeremony([{ n, cls: CLASSES[c], ids: Object.keys(SKILLS).filter(k => SKILLS[k].cls === CLASSES[c].id && SKILLS[k].promo === n) }]);
 // Test hooks (the career sim: a class played from an empty save, buying and making between hunts):
 // the save, wearing the best, the 전투력, the 필살기 key. Nothing calls these in play.
@@ -22127,6 +22205,60 @@ window.__maxPower = (ci, lvl = 60, skip = null) => { // (skip: an id prefix left
     Object.assign(progress, k0);
     if (keepBest) best[c] = keepBest; else delete best[c];
   }
+};
+// test (단계별 장비 경험 2026-11-29): a class put in one step of the gear ladder and saved. o: { lvl, promo (승급 n, else all),
+// star (★ of every piece but the 용무기), dstep (용무기 step), cap (the highest rank a slot not named may count, its stars in),
+// skip (id prefixes left out), weapon/armor/helmet/shield/cape: a special id, 'dragon', 'plain' (the line's last), or none (best ≤ cap) }.
+window.__profile = (ci, o = {}) => {
+  const cls = CLASSES[ci], c = cls.id, lvl = o.lvl || 60, star = o.star || 1, cap = o.cap ?? 99, skip = o.skip || [];
+  progress.byClass = progress.byClass || {};
+  progress.byClass[c] = Object.fromEntries(STAGES.map(st => [st.id, true]));
+  if (o.promo !== undefined) { progress.byClass[c] = {}; PROMOS[c].forEach((pr, i) => { if (i < o.promo) progress.byClass[c][pr.at] = true; }); }
+  progress.cards = { all: { max: 99 } };
+  best[c] = { lvl, kills: 0 };
+  const st = (progress.stars = progress.stars || {})[c] = {};
+  const g = (progress.gear = progress.gear || {})[c] = { armor: 0, weapon: 0, shield: -1, helmet: -1, cape: -1 };
+  const dt = dragonTier(cls), put = (k, t, sp) => {
+    g[k] = t; if (sp) g[k + 'Sp'] = sp; else delete g[k + 'Sp'];
+    if (sp) st['sp:' + sp] = star; else st[`${k}:${t}`] = k === 'weapon' && t === dt ? (o.dstep || 10) : star;
+  };
+  const cands = k => {
+    const out = [];
+    if (k === 'shield' && !hasShield(c)) return out;
+    for (const t of plainList(c, k)) out.push([t, null]);
+    if (k === 'weapon') out.push([dt, null]);
+    for (const sp of Object.values(SPECIAL)) {
+      if (sp.kind !== k || (sp.cls && sp.cls !== c) || (sp.craft && sp.craft.only && !sp.craft.only.includes(c))) continue;
+      if (skip.some(p => sp.id.startsWith(p))) continue;
+      let base; try { base = specialBase(sp, c); } catch (e) { continue; }
+      if (base === undefined || base === null || base < 0) continue;
+      out.push([base, sp.id]);
+    }
+    return out;
+  };
+  const kinds = ['weapon', 'armor', 'shield', 'helmet', 'cape'];
+  for (const k of kinds) {
+    const want = o[k];
+    if (!want) continue;
+    if (want === 'dragon') put(k, dt, null);
+    else if (want === 'plain') { const l = plainList(c, k); put(k, l[l.length - 1], null); }
+    else if (SPECIAL[want]) put(k, specialBase(SPECIAL[want], c), want);
+  }
+  for (let pass = 0; pass < 2; pass++) for (const k of kinds) {
+    if (o[k]) continue;
+    let bestCp = -1, pick = null;
+    for (const [t, sp] of cands(k)) {
+      const was = [g[k], g[k + 'Sp']];
+      put(k, t, sp);
+      const r = pieceRank(cls, g, k), v = r <= cap + 1e-6 ? combatPower(cls) : -1;
+      if (v > bestCp) { bestCp = v; pick = [t, sp]; }
+      if (was[1]) put(k, was[0], was[1]); else { g[k] = was[0]; delete g[k + 'Sp']; }
+    }
+    if (pick) put(k, pick[0], pick[1]);
+  }
+  saveJson('bs_progress', progress);
+  const nm = k => g[k + 'Sp'] ? specialName(SPECIAL[g[k + 'Sp']], c) : g[k] >= 0 ? pieceName(cls, k, g[k]) : '-';
+  return { cp: combatPower(cls), gear: g, names: Object.fromEntries(kinds.map(k => [k, nm(k) + ' ' + (pieceRank(cls, g, k)).toFixed(1)])) };
 };
 window.__ult = () => castUlt();
 // Test (tools/fx_pack.py, before/after): effects drawn alone on the canvas, then read back.
