@@ -280,8 +280,15 @@ for (const [st, sec] of [['poison', 5], ['venom', 5], ['bleed', 5], ['burn', 5],
 }
 
 /** One line for a 격, for the equipment window. */
-export function gyeokText(id) {
-  const g = GYEOK[id];
+/** A 격 as a class has it: the 불멸 용무기's and the 용무기 백's carry the class's 용무기 head (불멸용마격, 용마제구격'백 …);
+ *  every other one is GYEOK's own. cls: a class id, or none for the head-less name. */
+export function gyeokFor(id, cls) {
+  if (cls && id === 'dragon_bulmyeol') return bulmyeolGyeok(cls);
+  if (cls && id === 'dragon_baek') return baekGyeok(cls);
+  return GYEOK[id];
+}
+export function gyeokText(id, cls = null) {
+  const g = gyeokFor(id, cls);
   if (!g) return '';
   const when = g.on === 'hurt' ? '맞을 때' : '타격 시';
   const bits = [];

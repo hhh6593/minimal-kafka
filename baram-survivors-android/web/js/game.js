@@ -5,7 +5,7 @@ import {
   ROLE_NAMES, ROLE_GATE, MON_ROLE_ID, MON_ROLE_NAME,
 } from './data.js';
 import { Audio } from './audio.js';
-import { GYEOK, STATUS, gyeokText, dragonGyeok, baekGyeok, bulmyeolGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK, ABYSS_TINT as GY_ABYSS_TINT, GYEOK_SIZE, GYEOK_SIZE_MAX } from './gyeok.js';
+import { GYEOK, STATUS, gyeokText, gyeokFor, dragonGyeok, baekGyeok, bulmyeolGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK, ABYSS_TINT as GY_ABYSS_TINT, GYEOK_SIZE, GYEOK_SIZE_MAX } from './gyeok.js';
 import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS } from './yeon_sounds.js';
 import { initWar } from './war.js';
 import { initHunt } from './hunt.js';
@@ -3446,7 +3446,7 @@ function pickGear(g) {
     audio.play('promote');
     (G.gained = G.gained || []).push(`[${R.name}] ${name}`);
     saveJson('bs_progress', progress);
-    say(`${R.name} 아이템 ${josa(name, '을', '를')} 얻었습니다! (${sp.opt.text}${sp.gyeok && GYEOK[sp.gyeok] ? ' · ' + GYEOK[sp.gyeok].name : ''})`, 'sys');
+    say(`${R.name} 아이템 ${josa(name, '을', '를')} 얻었습니다! (${sp.opt.text}${sp.gyeok && GYEOK[sp.gyeok] ? ' · ' + gyeokFor(sp.gyeok, G.cls.id).name : ''})`, 'sys');
     banner(`${R.name} · ${name}`);
     specialMoment(name, R.name);
     return;
@@ -3622,7 +3622,7 @@ function showPieceTip(cls, kind, t, id) {
     lines.push(`<div class="o1">옵션: ${o1}</div>`);
     for (const o of more) lines.push(`<div class="o2">보조 옵션: ${o}</div>`);
     if (sp.proc) lines.push(`<div class="pr">특수 · ${PROCS[sp.proc].name}: ${PROCS[sp.proc].text}</div>`);
-    if (sp.gyeok && GYEOK[sp.gyeok]) lines.push(`<div class="gy">${gyeokText(sp.gyeok)}</div>`);
+    if (sp.gyeok && GYEOK[sp.gyeok]) lines.push(`<div class="gy">${gyeokText(sp.gyeok, cls.id)}</div>`);
     if (sp.ward) lines.push(`<div class="gy">${STATUS[sp.ward].name} 막기: ${STATUS[sp.ward].name}에 걸리지 않는다</div>`);
     if (sp.craft && sp.craft.set && MUSIN_SET[sp.craft.set]) lines.push(`<div class="pr">세트 · ${MUSIN_SET[sp.craft.set].name} (같은 신수의 갑옷 + 기운): ${MUSIN_SET[sp.craft.set].text}</div>`);
   }
@@ -3647,7 +3647,7 @@ function wornGyeok(cls, g) {
   for (const k of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
     const sp = g[k + 'Sp'] && SPECIAL[g[k + 'Sp']];
     if (!sp) continue;
-    if (sp.gyeok && GYEOK[sp.gyeok]) lines.push(gyeokText(sp.gyeok));
+    if (sp.gyeok && GYEOK[sp.gyeok]) lines.push(gyeokText(sp.gyeok, cls.id));
     if (sp.ward) lines.push(`${STATUS[sp.ward].name} 막기: ${STATUS[sp.ward].name}에 걸리지 않는다`);
     if (sp.proc && !lines.some(l => l.startsWith(PROCS[sp.proc].name + ':'))) lines.push(`${PROCS[sp.proc].name}: ${PROCS[sp.proc].text}`);
   }
@@ -3812,9 +3812,9 @@ function buildEquip() {
       btn.className = 'equip special' + (g[kind + 'Sp'] === id ? ' on' : '');
       btn.dataset.k = kind; btn.dataset.t = t; btn.dataset.sp = id;
       const icon = pieceIcon(cls, kind, t, id), st = starOf(cls, 'sp:' + id);
-      btn.innerHTML = (icon ? `<img src="${icon}" alt="">` : '') + `<span${sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${sp.rarity ? `[${RARITY.unique.name}] ` : sp.craft && !sp.craft.special ? '◆' : '★'}${specialName(sp, cls.id)}${st > 1 ? ` ★${st}` : ''}</span><small>${sp.gyeok && GYEOK[sp.gyeok] ? `${GYEOK[sp.gyeok].name}` : sp.ward ? `${STATUS[sp.ward].name} 막기` : sp.opt.text}</small>`;
+      btn.innerHTML = (icon ? `<img src="${icon}" alt="">` : '') + `<span${sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${sp.rarity ? `[${RARITY.unique.name}] ` : sp.craft && !sp.craft.special ? '◆' : '★'}${specialName(sp, cls.id)}${st > 1 ? ` ★${st}` : ''}</span><small>${sp.gyeok && GYEOK[sp.gyeok] ? `${gyeokFor(sp.gyeok, cls.id).name}` : sp.ward ? `${STATUS[sp.ward].name} 막기` : sp.opt.text}</small>`;
       const fam = kind === 'weapon' || sp.craft && (sp.craft.sinsu || sp.craft.final) ? familyOf(sp) : null;
-      btn.title = [fam ? familyTitle(fam) : '', sp.opt.text, sp.gyeok ? gyeokText(sp.gyeok) : '', sp.ward ? `${STATUS[sp.ward].name}에 걸리지 않는다` : '',
+      btn.title = [fam ? familyTitle(fam) : '', sp.opt.text, sp.gyeok ? gyeokText(sp.gyeok, cls.id) : '', sp.ward ? `${STATUS[sp.ward].name}에 걸리지 않는다` : '',
         id === 'cr_sinsu_jujak' ? `주작의 기운: 주변 ${JUJAK_AURA.r}칸 아군 공격력 +${Math.round((JUJAK_AURA.k + JUJAK_AURA.perStar * (st - 1)) * 100)}%` : ''].filter(Boolean).join('\n');
       if (fam && WEAPON_FAMILY[fam]) {
         const tag = document.createElement('i');
@@ -3992,7 +3992,7 @@ function openPiecePop(kind, t, spId = null) {
     if (fam && WEAPON_FAMILY[fam]) L.push(`<div class="fam">${familyLine(fam)}<br>${WEAPON_FAMILY[fam].text}</div>`);
     // 격: the rule and what it does
     const gys = [];
-    if (sp && sp.gyeok && GYEOK[sp.gyeok]) gys.push(gyeokText(sp.gyeok));
+    if (sp && sp.gyeok && GYEOK[sp.gyeok]) gys.push(gyeokText(sp.gyeok, cls.id));
     if (dragon) { const dg = dragonGyeok(cls.id, st); gys.push(`${dg.name}: 타격 시 ${Math.round(dg.chance * 100)}% · 고정 피해${dg.st ? ' · 저주' : ''}${dg.cdCut ? ` · 핵심 기술 재사용 -${dg.cdCut * 100}%` : ''}`); }
     if (gys.length) L.push(`<div class="gy"><b>격</b> · ${gys.join('<br>')}</div>`);
     else L.push('<div class="none">격 없음</div>');
@@ -4306,7 +4306,7 @@ function codexItems(cls) {
     out.push({ sp, grade: sp.craft && !sp.craft.special ? 'craft' : 'special', kind: sp.kind, name: specialName(sp, cls.id),
       icon: pieceIcon(cls, sp.kind, t, sp.id) || picture(craftPicture(sp, cls.id, b.includes('sp:' + sp.id) ? starOf(cls, 'sp:' + sp.id) : 1)),
       pow: specialPower(sp, cls.id), owned: b.includes('sp:' + sp.id), from,
-      opt: [sp.opt.text, sp.gyeok && GYEOK[sp.gyeok] ? GYEOK[sp.gyeok].name : '', sp.ward ? `${STATUS[sp.ward].name} 막기` : ''].filter(Boolean).join(' · '),
+      opt: [sp.opt.text, sp.gyeok && GYEOK[sp.gyeok] ? gyeokFor(sp.gyeok, cls.id).name : '', sp.ward ? `${STATUS[sp.ward].name} 막기` : ''].filter(Boolean).join(' · '),
       // 악마 심판의낫 not yet had: the 지하국대적's own drop, as a hint (items.js HIDDEN_HINTS)
       hint: !b.includes('sp:' + sp.id) && HIDDEN_HINTS[sp.id] || null });
   }
@@ -4352,7 +4352,7 @@ function codexHidden(cls, b) {
     const have = b.filter(k => k.startsWith('sp:') && loot[k.slice(3)] && loot[k.slice(3)].u === un.u && SPECIAL[k.slice(3)])
       .map(k => SPECIAL[k.slice(3)]).sort((x, y) => specialPower(y, cls.id) - specialPower(x, cls.id));
     const sp = have[0] || abyssPreview(un.u), t = specialBase(sp, cls.id);
-    const opt = [sp.opt.text, sp.gyeok && GYEOK[sp.gyeok] ? GYEOK[sp.gyeok].name : ''].filter(Boolean).join(' · ');
+    const opt = [sp.opt.text, sp.gyeok && GYEOK[sp.gyeok] ? gyeokFor(sp.gyeok, cls.id).name : ''].filter(Boolean).join(' · ');
     if (have.length) {
       out.push({ abyss: un.taecho ? 'taecho' : 'abyss', grade: 'special', kind: 'weapon', name: specialName(sp, cls.id), icon: pieceIcon(cls, 'weapon', t, sp.id), pow: specialPower(sp, cls.id),
         owned: true, tag: un.taecho ? '태초' : '고유', from: un.u === 'cow' ? '끝없는 지옥 · 비밀의 소 레벨의 소 왕' : un.taecho ? '끝없는 지옥 · 세계석 요새의 군주, 소 왕' : '끝없는 지옥', opt });
@@ -4573,12 +4573,12 @@ function openCraft(sink = null) {
     const baseText = (c.from ? `${specialName(base, cls.id)} ★${baseTop} (지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'}) + ` : '')
       + (c.fromDragon ? `${dragonName(cls.id, DRAGON_MAX)} 보유(${dragonOk ? '있음' : '없음'}) + ` : '');
     icon = pieceIcon(cls, c.kind, specialBase(sp, cls.id), c.id) || picture(craftPicture(sp, cls.id, got ? starOf(cls, key) : 1));
-    meta = { mats: c.mats, gold: c.gold, base: c.from ? `${specialName(base, cls.id)} ★${baseTop}` : null, baseIcon: c.from ? pieceIcon(cls, base.kind, specialBase(base, cls.id), base.id) : null, gyeok: sp.gyeok && GYEOK[sp.gyeok], opt: sp.opt.text + (c.set && MUSIN_SET[c.set] ? ` · 세트 ${MUSIN_SET[c.set].name}: ${MUSIN_SET[c.set].text}` : '') + (FINAL_SHIELD_ROLE[c.id] ? ` · ${guardRoleText(FINAL_SHIELD_ROLE[c.id])}` : ''), got };
+    meta = { mats: c.mats, gold: c.gold, base: c.from ? `${specialName(base, cls.id)} ★${baseTop}` : null, baseIcon: c.from ? pieceIcon(cls, base.kind, specialBase(base, cls.id), base.id) : null, gyeok: sp.gyeok && gyeokFor(sp.gyeok, cls.id), opt: sp.opt.text + (c.set && MUSIN_SET[c.set] ? ` · 세트 ${MUSIN_SET[c.set].name}: ${MUSIN_SET[c.set].text}` : '') + (FINAL_SHIELD_ROLE[c.id] ? ` · ${guardRoleText(FINAL_SHIELD_ROLE[c.id])}` : ''), got };
     const fam = familyOf(sp), famText = fam !== 'craft' && WEAPON_FAMILY[fam] ? ` · ${WEAPON_FAMILY[fam].role}${c.id === 'cr_sinsu_jujak' ? ` (주변 ${JUJAK_AURA.r}칸 아군 공격력 +${Math.round(JUJAK_AURA.k * 100)}%)` : ''}` : '';
     // A recipe of the story's gate (items.js needs): shut until that ground or raid is won.
     const gateOk = got || needsMet(c.needs, progress);
     const gateText = gateOk ? '' : `🔒 ${needsName(c.needs)}${c.needs.startsWith('raid_') ? ' 승리 시' : ' 정복 시'} 해금 · `;
-    row(`${specialName(sp, cls.id)} (${KIND_NAME[c.kind]} ${c.pow}등급${c.stars === 1 ? ' · 별 없음' : ''})`, `${gateText}${baseText}${matText(c.mats)} + ${won(c.gold)} · ${sp.opt.text}${sp.gyeok && GYEOK[sp.gyeok] ? ' · ' + GYEOK[sp.gyeok].name : ''}${famText}`,
+    row(`${specialName(sp, cls.id)} (${KIND_NAME[c.kind]} ${c.pow}등급${c.stars === 1 ? ' · 별 없음' : ''})`, `${gateText}${baseText}${matText(c.mats)} + ${won(c.gold)} · ${sp.opt.text}${sp.gyeok && GYEOK[sp.gyeok] ? ' · ' + gyeokFor(sp.gyeok, cls.id).name : ''}${famText}`,
       got ? '보유' : gateOk ? '조합' : '잠김', !got && gateOk && baseOk && have(c.mats) && (progress.gold || 0) >= c.gold, () => {
         progress.gold -= c.gold;
         for (const [id, n] of Object.entries(c.mats)) mats[id] -= n;
