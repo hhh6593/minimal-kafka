@@ -271,12 +271,18 @@ export function needsName(needs) {
   return r ? r.name : needs;
 }
 /** How many of a material a kill drops: most fall from bosses (3-5), some from mini bosses. */
-export function matCount(id, kind, raid) {
+export const MAT_HUNT = { amgyeol: 0.25, dangerK: 0.05, hjMini: 0.17 };
+export function matCount(id, kind, raid, dz = 0) {
   const r = Math.random();
   if (id === 'pearl') return kind === 'boss' && r < (raid ? 0.6 : 0.12) ? 1 : 0;
   // 회한옥'심 and 선계의 기운: two or three from their raid's boss, every clear.
   if (id === 'hoehan' || id === 'seongi' || id === 'jinju') return kind === 'boss' ? 2 + (r < 0.5 ? 1 : 0) : 0;
-  if (id === 'hyeoljeong' || id === 'amgyeol' || id === 'igye') return kind === 'boss' ? 2 + (r < 0.5 ? 1 : 0) : kind === 'mini' && r < 0.34 ? 1 : 0;
+  // (단계별 장비 검토 2 2026-11-29, 사용자 "최종템을 얻기 너무 쉽다": 봇 파밍 측정으로 3단 한 벌이 ×1 1.2시간 — 심연 개편이 암흑의 결정을
+  // 사냥터(감옥·대성당) 보스·우두머리에 둘셋씩 줘서 레이드 16승 길을 건너뛰었다. 이제 결정은 레이드 승리가 주된 길(보스 하나 1~2),
+  // 사냥터는 보스만 MAT_HUNT.amgyeol(+위험도 한 단에 dangerK) 확률로 하나; 혈정은 사냥터 보스 1~2·우두머리 1/6(레이드는 그대로 2~3).)
+  if (id === 'amgyeol') return raid ? (kind === 'boss' ? 1 + (r < 0.5 ? 1 : 0) : 0) : kind === 'boss' && r < MAT_HUNT.amgyeol + MAT_HUNT.dangerK * dz ? 1 : 0;
+  if (id === 'hyeoljeong' && !raid) return kind === 'boss' ? 1 + (r < 0.5 ? 1 : 0) : kind === 'mini' && r < MAT_HUNT.hjMini ? 1 : 0;
+  if (id === 'hyeoljeong' || id === 'igye') return kind === 'boss' ? 2 + (r < 0.5 ? 1 : 0) : kind === 'mini' && r < 0.34 ? 1 : 0;
   // 은나무 가지: raid bosses 25%; the 끝없는 지옥's bosses (in its list) 10% — they gave none (raid only).
   if (id === 'silver3') return kind === 'boss' && r < (raid ? 0.25 : 0.1) ? 1 : 0;
   if (id === 'scroll') return kind === 'boss' ? 1 + (r < 0.3 ? 1 : 0) : 0;
