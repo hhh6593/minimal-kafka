@@ -102,7 +102,7 @@ export const SKILLS = {
   // 전사 — 일반: 이중공격 계열(후면·측면·삼중·사중·오중은 이중공격의 단), 백호령 계열, 동귀어진, 건곤대나이
   w_slash: { cls: 'warrior', req: 1, name: '이중공격', kind: 'slash', fx: null, dmg: 12, cd: 0.8,
     names: ['이중공격', '이중공격', '후면 공격', '삼중공격', '측면 공격', '사중공격', '신검합일', '오중공격'],
-    desc: '바라보는 앞 칸을 두 번 벤다. 단이 오르면 뒤(후면)·양옆(측면)도 함께, 최대 다섯 번(오중)' },
+    desc: '바라보는 앞 칸을 두 번 벤다. 단이 오르면 뒤(후면)와 양옆(측면)도 함께, 최대 다섯 번(오중)' },
   w_buff: { fxs: ['6', '6', '11', '11', '15', '15', '16', '16'], cls: 'warrior', req: 6, name: '백호령', kind: 'buff', buff: 'power', fx: '6',
     cd: 14, duration: 4, power: 0.4, names: ['백호령', '백호령', '검신검귀', '검신검귀', '대력검신', '대력검신', '대력검신', '대력검신'],
     desc: '잠시 공격력이 크게 오른다' },
@@ -206,7 +206,7 @@ export const SKILLS = {
     dmg: 11, cd: 1.2, range: 7, count: 1, names: tier('자무주'), desc: '신수마법. 현무의 물 기운으로 몬스터를 친다' },
   p_summon: { cls: 'poet', req: 1, name: '소혼강신', kind: 'summon', fx: null, dmg: 8, cd: 9, count: 1, duration: 9,
     allies: ['3013', '3012', '1022', '1023'], beasts: [null, null, 'jinmyo', 'saryeong', 'heukhwa', 'kurakan', 'garuda', 'ganesha'],
-    desc: '불여우와 맹수를 불러 함께 싸우게 한다. 3단부터는 괴수(진묘수·사령웅·흑화랑·쿠라칸·가루다·가네샤)를 부른다' },
+    desc: '불여우와 맹수를 불러 함께 싸우게 한다. 3단부터는 괴수(진묘수, 사령웅, 흑화랑, 쿠라칸, 가루다, 가네샤)를 부른다' },
   p_barrier: { cls: 'poet', req: 6, name: '차폐', kind: 'aura', fx: '25', dmg: 3, cd: 0.8,
     desc: '바로 옆 칸의 몬스터가 공격하지 못하게 막고 조금씩 상하게 한다' },
   p_quake: { cls: 'poet', req: 12, name: '지진', kind: 'strike', fx: '123', dmg: 14, cd: 3.6, range: 6, radius: 1, count: 1,
@@ -440,7 +440,7 @@ export const SKILLS = {
   // take its remaining 일반 techniques (연폭화살, 독수리소환, 신궁합일 ...). The fx here is only the
   // old effect a build without 연's resources falls back to.
   a_shot: { cls: 'archer', req: 1, name: '활쏘기', kind: 'spell', fx: '53', dmg: 15, cd: 0.75, range: 6, count: 1,
-    desc: '바라보는 쪽 가까운 몬스터에게 화살을 쏜다. 단이 오르면 더 멀리, 4·7단에 화살이 하나씩 는다' },
+    desc: '바라보는 쪽 가까운 몬스터에게 화살을 쏜다. 단이 오르면 더 멀리, 4단과 7단에 화살이 하나씩 는다' },
   a_aim: { cls: 'archer', req: 1, name: '조준 활쏘기', kind: 'spell', fx: '55', dmg: 32, cd: 2.4, range: 8, count: 1,
     desc: '잠시 집중한 뒤 멀리 있는 몬스터에게 강한 화살을 쏜다' },
   a_spiral: { cls: 'archer', req: 1, name: '나선화살', kind: 'line', fx: '22', dmg: 18, cd: 1.8, depth: 6,
@@ -513,7 +513,7 @@ export const SKILLS = {
   l_halfmoon: { cls: 'lancer', req: 1, name: '반월참', kind: 'cleave', fx: '20', dmg: 18, cd: 2, depth: 2, max: 5,
     desc: '창을 반달처럼 휘둘러 앞쪽 역삼각형의 몬스터 다섯을 벤다' },
   l_phantom: { cls: 'lancer', req: 1, name: '환영창', kind: 'spell', fx: '53', dmg: 20, cd: 1.6, range: 6, count: 1,
-    desc: '창의 환영을 던져 가까운 몬스터를 꿰뚫는다. 4·7단에 환영이 하나씩 는다' },
+    desc: '창의 환영을 던져 가까운 몬스터를 꿰뚫는다. 4단과 7단에 환영이 하나씩 는다' },
   l_wind: { cls: 'lancer', req: 6, name: '풍운보', kind: 'buff', buff: 'haste', fx: '7', cd: 14, duration: 4,
     desc: '바람과 구름처럼 몸이 가벼워져 잠시 모든 기술이 빨리 돈다' },
   l_meteor: { cls: 'lancer', req: 6, name: '유성창', kind: 'strike', fx: '147', dmg: 24, cd: 2.6, range: 6, radius: 1, count: 1,
@@ -648,15 +648,15 @@ export const SKILLS = {
   // (마학사·마현선·마광사·마진선), 혈마광폭열파 at 5차 (마선사); its 광폭 forms of the 일반 orbs and beams
   // (광폭십자광선, 광폭신장, 광폭파장) fill 5차~6차 (마천선), and 7차~9차 take its remaining 일반 techniques.
   md_sphere: { cls: 'magus', req: 1, name: '마력구회격', kind: 'spell', fx: '31', dmg: 11, cd: 1.1, range: 7, count: 2,
-    desc: '마력의 구슬을 날려 가까운 몬스터 둘을 따로따로 친다. 4·7단에 구슬이 하나씩 는다' },
+    desc: '마력의 구슬을 날려 가까운 몬스터 둘을 따로따로 친다. 4단과 7단에 구슬이 하나씩 는다' },
   md_arrow: { cls: 'magus', req: 1, name: '마력화살', kind: 'spell', fx: '53', dmg: 18, cd: 1.8, range: 7, count: 2,
     desc: '마력의 화살 둘이 몬스터를 꿰뚫는다' },
   md_orbice: { cls: 'magus', req: 1, name: '기공구슬\'수', kind: 'strike', fx: '68', dmg: 10, cd: 2.6, range: 7, radius: 1, count: 2,
-    hitAt: 0.3, slow: 2, desc: '물의 기공구슬이 몬스터 둘과 그 주위를 얼려 느리게 한다. 4·7단에 하나씩 는다' },
+    hitAt: 0.3, slow: 2, desc: '물의 기공구슬이 몬스터 둘과 그 주위를 얼려 느리게 한다. 4단과 7단에 하나씩 는다' },
   md_orblight: { cls: 'magus', req: 6, name: '기공구슬\'뇌', kind: 'spell', fx: '89', dmg: 16, cd: 2.4, range: 7, count: 3, stun: 0.6,
     desc: '번개의 기공구슬이 몬스터 셋을 이어 치며 잠시 마비시킨다' },
   md_orbfire: { cls: 'magus', req: 6, name: '기공구슬\'화', kind: 'strike', fx: '147', dmg: 14, cd: 3, range: 7, radius: 1, count: 2,
-    hitAt: 0.3, desc: '불의 기공구슬이 몬스터 둘과 그 주위를 터뜨린다. 4·7단에 하나씩 는다' },
+    hitAt: 0.3, desc: '불의 기공구슬이 몬스터 둘과 그 주위를 터뜨린다. 4단과 7단에 하나씩 는다' },
   md_enhance: { cls: 'magus', req: 12, name: '마법강화', kind: 'buff', buff: 'power', fx: '15', cd: 14, duration: 4, power: 0.5,
     desc: '마법을 강화해 잠시 모든 피해가 늘어난다' },
   md_heal: { cls: 'magus', req: 12, name: '금기의기원', kind: 'heal', fx: '125', heal: 18, cd: 12,
@@ -722,7 +722,7 @@ export const SKILLS = {
   // 1차~3차 by its 비급 books); 연 has no 7차~9차 for the 천인, so those take its remaining 일반 techniques
   // (수호구미호, 홍무기, 깨달음, 완전방어, 강림술'신록). The fx here is only the old fallback.
   cl_boom: { cls: 'celestial', req: 1, name: '염화', kind: 'spell', fx: '7', dmg: 12, cd: 1.1, range: 7, count: 2,
-    desc: '불꽃을 피워 가까운 몬스터 둘을 따로따로 태운다. 4·7단에 하나씩 는다' },
+    desc: '불꽃을 피워 가까운 몬스터 둘을 따로따로 태운다. 4단과 7단에 하나씩 는다' },
   cl_crow: { cls: 'celestial', req: 1, name: '삼족오', kind: 'spell', fx: '52', dmg: 15, cd: 2, range: 7, count: 2,
     desc: '세 발 까마귀를 날려 몬스터 둘을 쪼아 댄다' },
   cl_ago: { cls: 'celestial', req: 1, name: '비암격', kind: 'blink', fx: '53', dmg: 16, cd: 2.2, range: 5, count: 2,
@@ -794,7 +794,7 @@ export const SKILLS = {
   dk_paddle: { cls: 'dokkaebi', req: 1, name: '밭다리걸기', kind: 'cleave', fx: '19', dmg: 16, cd: 2.2, depth: 1, max: 2, stun: 1,
     desc: '다리를 걸어 앞의 몬스터 둘을 넘어뜨린다(멈춤)' },
   dk_wisp: { cls: 'dokkaebi', req: 1, name: '도깨비불\'염류', kind: 'spell', fx: '7', dmg: 16, cd: 1.6, range: 6, count: 2,
-    desc: '도깨비불을 날려 몬스터 둘을 태운다. 4·7단에 불이 하나씩 는다' },
+    desc: '도깨비불을 날려 몬스터 둘을 태운다. 4단과 7단에 불이 하나씩 는다' },
   dk_strength: { cls: 'dokkaebi', req: 6, name: '완력', kind: 'buff', buff: 'power', fx: '6', cd: 14, duration: 4, power: 0.5,
     desc: '타고난 완력을 끌어올려 잠시 모든 피해가 늘어난다' },
   dk_punish: { cls: 'dokkaebi', req: 6, name: '일격필살\'징벌', kind: 'strike', fx: '139', dmg: 40, cd: 3.4, range: 4, radius: 0, count: 1,
@@ -858,7 +858,7 @@ export const SKILLS = {
   rp_flash: { cls: 'reaper', req: 1, name: '진섬\'연', kind: 'blink', fx: '52', dmg: 16, cd: 1.6, range: 5, count: 2,
     desc: '번쩍이며 몬스터 등 뒤로 파고들어 두 번 벤다' },
   rp_shot: { cls: 'reaper', req: 1, name: '영살', kind: 'spell', fx: '53', dmg: 18, cd: 1.8, range: 6, count: 2,
-    desc: '영혼의 화살로 몬스터 둘을 꿰뚫는다. 4·7단에 하나씩 는다' },
+    desc: '영혼의 화살로 몬스터 둘을 꿰뚫는다. 4단과 7단에 하나씩 는다' },
   rp_walk: { cls: 'reaper', req: 6, name: '영혼걸음', kind: 'buff', buff: 'haste', fx: '7', cd: 14, duration: 4,
     desc: '혼의 걸음으로 잠시 모든 기술이 빨리 돈다' },
   rp_spiral: { cls: 'reaper', req: 6, name: '나선회륜', kind: 'nova', fx: '25', dmg: 24, cd: 2.4, radius: 1,
@@ -941,7 +941,7 @@ const TIER_SKILLS = {
   m_instant: { promo: 7, cls: 'mage', req: 27, name: '즉발시전', kind: 'reset', fx: 'k_m_magi', cd: 16, duration: 2,
     desc: '다른 모든 마법의 재사용 대기를 거의 끝내고, 잠시 모든 마법이 빨리 돈다' },
   m_seonsim: { promo: 9, cls: 'mage', req: 33, name: '선심단멸', kind: 'detonate', fx: 'k_m_manpa', fx2: 'k_m_curse', dmg: 34, cd: 3, range: 7, radius: 2, curse: 4, per: 0.35, ck: 'strike',
-    desc: '대상 둘레에 저주를 내리고 터뜨린다. 저주·둔화·마비·중독처럼 걸린 상태가 많을수록 더 크게 터진다' },
+    desc: '대상 둘레에 저주를 내리고 터뜨린다. 저주, 둔화, 마비, 중독처럼 걸린 상태가 많을수록 더 크게 터진다' },
   // 도사
   p_honma: { promo: 6, cls: 'poet', req: 24, name: '혼마기', kind: 'stack', fx: 'k_p_daeseon', fx2: 'k_p_jiroe', dmg: 20, cd: 1.8, range: 7, count: 3, stacks: 4, per: 0.25, ck: 'spell',
     desc: '혼을 어지럽혀 몬스터 셋에 혼마를 쌓는다. 쌓일수록 아프고, 넷이 쌓이면 혼이 터져 둘레까지 친다' },
@@ -955,7 +955,7 @@ const TIER_SKILLS = {
   a_cloud: { cls: 'archer', req: 8, name: '운상미보', kind: 'evade', fx: 'k_a_weebo', fx2: 'k_a_shot', hit: 14, cd: 7, count: 3, guard: 0.6, range: 6,
     desc: '구름 위를 걷듯 가까운 몬스터에게서 세 칸 물러나며 잠시 무적이 되고, 물러나며 셋에게 화살을 쏜다' },
   a_rapid: { promo: 1, cls: 'archer', req: 6, name: '연사', kind: 'flurry', fx: 'k_a_shot', dmg: 14, cd: 2.4, range: 6, hits: 6, k: 0.4, ck: 'spell',
-    desc: '한 몬스터에게 화살 여섯 발을 쉴 새 없이 쏜다. 4·7단에 한 발씩 는다' },
+    desc: '한 몬스터에게 화살 여섯 발을 쉴 새 없이 쏜다. 4단과 7단에 한 발씩 는다' },
   a_rod: { promo: 6, cls: 'archer', req: 24, name: '낙뢰충전', kind: 'totem', fx: 'k_a_thunder', fx2: 'k_dk_shock', hit: 26, cd: 8, range: 5, duration: 5, every: 0.6, k: 0.45, ck: 'strike', radius: 0,
     desc: '벼락을 모은 화살을 땅에 꽂는다. 5초 동안 둘레 다섯 칸의 몬스터에게 벼락이 잇달아 떨어진다' },
   a_tuhyeol4: { promo: 7, cls: 'archer', req: 27, name: '투혈사식', kind: 'mark', fx: 'g_nura_bleed', fx2: 'k_a_tuhyeol4', dmg: 40, cd: 4, range: 7, count: 3, radius: 1, delay: 1.5, hpCost: 0.04, strongest: true, ck: 'strike',
@@ -1046,7 +1046,7 @@ const TIER_PRE = {
 // hunt (pre), and each class's 9차 궁극기 is the awakening of its 7차 spell at 8단 (up).
 export const BRANCHES = {
   warrior: [
-    { name: '검기', note: '일렬·돌진으로 뚫는다', ids: ['w_slash', 'w_fly', 'w_sword', 'w_rush', 'w_flash', 'w_advance', 'w_swords'] },
+    { name: '검기', note: '일렬로 베고 돌진해 뚫는다', ids: ['w_slash', 'w_fly', 'w_sword', 'w_rush', 'w_flash', 'w_advance', 'w_swords'] },
     { name: '백호', note: '범위로 베어 쓸어낸다', ids: ['w_tiger', 'w_howl', 'w_roar2', 'w_dragon', 'w_thunder', 'w_blackdragon', 'w_myriad'] },
     { name: '투혼', note: '기세를 올리고 붙잡는다', ids: ['w_buff', 'w_jin', 'w_lion', 'w_stone', 'w_frenzy', 'w_sentence', 'w_dawn'] },
   ],
@@ -1573,7 +1573,7 @@ const S9 = {
   rp_hwangcheon: { promo: 9, cls: 'reaper', req: 33, name: '황천화', kind: 'hwang9', fx: 'o_rp_lotus', fxBurst: 'o_rp_lotusburst', fxCast: undefined, fx2: undefined,
     dmg: 60, cd: 15, radius: 3, n: 10, dur: 3.4, touch: 40, tick: 0.5, k: 0.15, burstR: 46, burstAt: [8, 7], curse: 4, slow: 1, heal: 1.2, mana: 0.012, drops: undefined,
     dropScale: undefined, noLoop: undefined, ck: 'nova', pre: 'rp_chain', branch: 1,
-    desc: '둘레 일곱 칸 곳곳에 명계의 꽃 황천화 열 송이를 피운다. 꽃가루에 닿은 몬스터는 능력이 크게 떨어지고(받는 피해 증가·느려짐) 조금씩 베이며, 차사는 꽃 곁에서 체력과 마력이 빠르게 찬다. 3.4초 뒤 꽃마다 크게 피어 터지며 둘레를 친다' },
+    desc: '둘레 일곱 칸 곳곳에 명계의 꽃 황천화 열 송이를 피운다. 꽃가루에 닿은 몬스터는 능력이 크게 떨어지고(받는 피해 증가, 느려짐) 조금씩 베이며, 차사는 꽃 곁에서 체력과 마력이 빠르게 찬다. 3.4초 뒤 꽃마다 크게 피어 터지며 둘레를 친다' },
   // 무사·격투가·도깨비 (원작 바람에 없는 연 직업): 9차는 원작의 살수·흑화랑·영술사 9차를 이어받는다. 이들의 연 9차였던
   // 반탄강기·도깨비불 3성은 8차로 (아래), 그 밖의 8차(무형투창·점혈:통·권법의기원·마류귀체)는 그대로.
   // 무사 ← 살수 9차 (9차 재작업: 원작 2662 장면 그대로 — scratchpad plan9/spec/lancer.md). 시전 4 + 필살기 (원작에 패시브 없음):
@@ -1634,7 +1634,7 @@ const S9 = {
   // from the 9차 승급 (in 수련장 always) the cut goes only the way the hero faces, over the ground ahead its crescent sweeps (the hero's own row, three tiles deep: the crescent is 1.5 tiles tall — 이펙트=판정; shown 0.39 s as in the scene), under the original's
   // blue crescent (jeol9), and a second follows at once.
   rp_cut: { nine: { k: 1, at: 0.3 }, jeol9: { fx: 'o_rp_jeol', depth: 3, half: 0, max: 9, life: 0.39 },
-    desc: '정면을 크게 벤다. 9차 승급부터는 원작 9차의 절섬처럼 바라보는 쪽 앞 세 칸을 푸른 초승달로 베고, 곧이어 한 번 더 벤다' },
+    desc: '정면을 크게 벤다. 9차 승급부터는 바라보는 쪽 앞 세 칸을 푸른 초승달로 베고, 곧이어 한 번 더 벤다' },
   // 아공간전개 (원작 2662 IMG94; 설명창 IMG93, PVP → 몬스터): 선 자리에 아공간 영역 8초 (그림 = 영역, 약 다섯 칸 사방). 안에 있는 동안 받는 피해가
   // 20%에서 50%까지 점점 더 줄고(명중회피 점차 증가), 든 몬스터는 느려짐. 벗어나면 즉시 풀림. 그 자체로는 치지 않음.
   l_agong: { promo: 9, cls: 'lancer', req: 33, name: '아공간전개', kind: 'zone9', fx: 'o_l_agong', fxHit: undefined, hit: undefined, cd: 30, duration: 8, radius: 2, reach: 104, tick: undefined,
@@ -1720,32 +1720,32 @@ Object.assign(SKILLS.w_blackdragon, { wind9: { name: '흑룡검풍', fx: 'o_w_he
 // ready at once) — 2662 IMG15 shows no picture of its own (묵마수리검'쇄 thrown again), so none here. A saved slot of it
 // is 묵마수리검'쇄. (In our game kills come thick: at most once in three seconds.)
 SKILLS.r_jugeum = { name: '죽음의희열', kind: 'passive', retired: true, was: 'rogue', cls: '-', promo: 9, req: 33,
-  desc: '9차 패시브. 몬스터를 쓰러뜨릴 때 30% 확률로 묵마십자수리검·묵마수리검\'쇄·그림자표창 중 하나의 재사용 대기가 끝난다 (3초에 한 번)' };
+  desc: '9차 패시브. 몬스터를 쓰러뜨릴 때 30% 확률로 묵마십자수리검, 묵마수리검\'쇄, 그림자표창 중 하나의 재사용 대기가 끝난다 (3초에 한 번)' };
 SKILL_ALIAS.r_jugeum = 'r_chainstar';
 SKILLS.r_jugeum.proc9 = { chance: 0.3, ids: ['r_chainstar', 'r_shuriken', 'r_shadowstar'], cd: 3 };
 SKILLS.r_chainstar.desc += '. 9차 패시브 죽음의희열: 몬스터를 쓰러뜨릴 때 30% 확률로 수리검 계열 기술 하나의 재사용 대기가 끝난다';
 // 전도체: a passive in the original ([지속효과 마법]: 천뢰마옥쌍구 or 뇌격구 brings, one time in two, 10 s of 과전류, in which
 // the current runs into those 서리파편 strikes) — its picture the bolts of 2662 IMG25. A saved slot of it is 서리파편.
 SKILLS.m_jeondo = { name: '전도체', kind: 'passive', retired: true, was: 'mage', cls: '-', promo: 9, req: 33,
-  desc: '9차 패시브. 천뢰마옥쌍구·뇌격구를 쓸 때 50% 확률로 10초 동안 과전류 상태가 된다. 과전류 동안 서리파편에 맞은 몬스터에게 몸에서 번개가 흘러 피해를 준다',
+  desc: '9차 패시브. 천뢰마옥쌍구, 뇌격구를 쓸 때 50% 확률로 10초 동안 과전류 상태가 된다. 과전류 동안 서리파편에 맞은 몬스터에게 몸에서 번개가 흘러 피해를 준다',
   proc9: { chance: 0.5, ids: ['m_twin', 'm_thunderball'], dur: 10, k: 0.5, fx: 'o_m_jeondo', reach: 200, every: 0.5 } };
 SKILL_ALIAS.m_jeondo = 'm_shards';
-SKILLS.m_shards.desc += '. 9차 패시브 전도체: 천뢰마옥쌍구·뇌격구를 쓰면 50% 확률로 10초 과전류 — 서리파편에 맞은 몬스터에게 번개가 흐른다';
+SKILLS.m_shards.desc += '. 9차 패시브 전도체: 천뢰마옥쌍구, 뇌격구를 쓰면 50% 확률로 10초 동안 과전류. 서리파편에 맞은 몬스터에게 번개가 흐른다';
 // 화살비폭격: a passive in the original ([지속효과 마법]: 투염시, 응축뇌전시 or 폭발사격 brings a rain of arrows before the caster,
 // sweeping all there) — its picture the white arrows and their dust of 2662 IMG44 after 응축뇌전시 (s9_stamps a_hwasalbi). Ours:
 // 염시투사 (투염시), 응축뇌전시, 마탄 (폭발사격). A saved slot of it is 응축뇌전시.
 SKILLS.a_hwasalbi = { name: '화살비폭격', kind: 'passive', retired: true, was: 'archer', cls: '-', promo: 9, req: 33,
-  desc: '9차 패시브. 염시투사·응축뇌전시·마탄을 쓸 때 앞에 화살비가 쏟아져 그곳의 몬스터를 모두 친다',
+  desc: '9차 패시브. 염시투사, 응축뇌전시, 마탄을 쓸 때 앞에 화살비가 쏟아져 그곳의 몬스터를 모두 친다',
   proc9: { ids: ['a_flame', 'a_eungchuk', 'a_bomb'], fx: 'o_a_hwasalbi', ahead: 2, scale: 1.3, half: [105, 65], k: 0.5, ticks: 4, cd: 1 } };
 SKILL_ALIAS.a_hwasalbi = 'a_eungchuk';
-SKILLS.a_eungchuk.desc += '. 9차 패시브 화살비폭격: 염시투사·응축뇌전시·마탄을 쓰면 앞에 화살비가 쏟아진다';
+SKILLS.a_eungchuk.desc += '. 9차 패시브 화살비폭격: 염시투사, 응축뇌전시, 마탄을 쓰면 앞에 화살비가 쏟아진다';
 // 마력폭풍: a passive in the original ([지속효과 마법]: 마력파장 or 기공신장 striking brings, three times in ten, a bolt of 마력
 // round the struck one) — its picture the blue bolt of 2662 IMG60 (frames 30-33). A saved slot of it is 공간전도.
 SKILLS.md_mstorm = { name: '마력폭풍', kind: 'passive', retired: true, was: 'magus', cls: '-', promo: 9, req: 33,
-  desc: '9차 패시브. 마력파장·기공신장을 쓸 때 30% 확률로 대상 둘레에 마력의 벼락이 내리친다',
+  desc: '9차 패시브. 마력파장, 기공신장을 쓸 때 30% 확률로 대상 둘레에 마력의 벼락이 내리친다',
   proc9: { chance: 0.3, ids: ['md_wave', 'md_storm', 'md_stormfrenzy'], fx: 'o_md_mstorm', n: 3, range: 7, k: 0.8, cd: 0.5 } };
 SKILL_ALIAS.md_mstorm = 'md_gongjeon';
-SKILLS.md_gongjeon.desc += '. 9차 패시브 마력폭풍: 마력파장·기공신장을 쓰면 30% 확률로 대상 둘레에 마력의 벼락이 내리친다';
+SKILLS.md_gongjeon.desc += '. 9차 패시브 마력폭풍: 마력파장, 기공신장을 쓰면 30% 확률로 대상 둘레에 마력의 벼락이 내리친다';
 // The 9차 that made way go down a 승급 (the 9차 is the original's now).
 // 치유의반향: a passive in the original ([지속효과 마법]: at full health (healed past it) the damage is 30% more) — no picture.
 // A saved slot of it is 천신의기운.
@@ -1758,10 +1758,10 @@ SKILLS.p_skyspirit.desc += '. 9차 패시브 치유의반향: 체력이 가득�
 // 해일강타 left ringing: a thunderbolt falls on every marked foe within reach, and that skill's wait shrinks by how many it
 // found. No picture of its own: only the small light of the blow on each. A saved slot of it is 해일강타.
 SKILLS.cl_gongmyeong = { name: '천공의공명', kind: 'passive', retired: true, was: 'celestial', cls: '-', promo: 9, req: 33,
-  desc: '9차 패시브. 불가살이선풍·불가살이장군폭풍·뇌격룡·순보선풍을 쓰면 풍랑의표식이 공명해, 표식이 있는 몬스터마다 뇌우가 내리쳐 피해를 주고 그 수만큼 그 기술의 재사용 대기가 준다 (하나에 5%, 최대 40%)',
+  desc: '9차 패시브. 불가살이선풍, 불가살이장군폭풍, 뇌격룡, 순보선풍을 쓰면 풍랑의표식이 공명해, 표식이 있는 몬스터마다 뇌우가 내리쳐 피해를 주고 그 수만큼 그 기술의 재사용 대기가 준다 (하나에 5%, 최대 40%)',
   gong9: { ids: ['cl_storm', 'cl_storm2', 'cl_thunder', 'cl_sunbo'], k: 0.5, reach: 20, max: 8, cut: 0.05, cutMax: 0.4, fx: 'h_hit_light' } };
 SKILL_ALIAS.cl_gongmyeong = 'cl_haeil';
-SKILLS.cl_haeil.desc += '. 9차 패시브 천공의공명: 선풍·뇌격 기술을 쓰면 풍랑의표식이 있는 몬스터에게 뇌우가 내리치고 그 기술이 빨리 돌아온다';
+SKILLS.cl_haeil.desc += '. 9차 패시브 천공의공명: 선풍, 뇌격 기술을 쓰면 풍랑의표식이 있는 몬스터에게 뇌우가 내리치고 그 기술이 빨리 돌아온다';
 // 영혼갈무리: a passive in the original ([지속효과 마법], 설명창 IMG82; no scene of it in 2662): every foe the 차사 fells gives back
 // 혼력 (0.2% of its most a foe; here 마력, 0.5% — this game's foes fall by the dozen and its 마력 is small) and brings 멸살 nearer
 // by 0.125 s (멸살 is not in this game: 분쇄섬, the 차사's great cut, in its place). No picture of its own. A saved slot of it is
@@ -1776,16 +1776,16 @@ SKILLS.rp_hwangcheon.desc += '. 9차 패시브 영혼갈무리: 몬스터를 쓰
 // status (기절·마비·빙결·침묵·저주) or a blow of a boss, a lieutenant or a champion (the monsters that strike in their nature) raises a
 // barrier of a quarter of the 격투가's life for 5 s, once in 20 s. No picture of its own. A saved slot of it is 마궁폭사.
 SKILLS.mk_bujori = { name: '부조리', kind: 'passive', retired: true, was: 'monk', cls: '-', promo: 9, req: 33,
-  desc: '9차 패시브. 기절·마비·빙결·침묵·저주에 걸리거나 우두머리·정예의 공격을 받으면 5초 동안 최대 체력의 25%만큼 피해를 막는 보호막이 씌워진다 (20초에 한 번)',
+  desc: '9차 패시브. 기절, 마비, 빙결, 침묵, 저주에 걸리거나 우두머리나 정예의 공격을 받으면 5초 동안 최대 체력의 25%만큼 피해를 막는 보호막이 씌워진다 (20초에 한 번)',
   bujori9: { kinds: ['stun', 'para', 'freeze', 'silence', 'curse'], share: 0.25, dur: 5, cd: 20 } };
 SKILL_ALIAS.mk_bujori = 'mk_magung';
-SKILLS.mk_magung.desc += '. 9차 패시브 부조리: 상태이상이나 우두머리·정예의 공격을 받으면 잠시 보호막이 씌워진다';
+SKILLS.mk_magung.desc += '. 9차 패시브 부조리: 상태이상이나 우두머리나 정예의 공격을 받으면 잠시 보호막이 씌워진다';
 // 불길한혼불: a passive in the original ([지속효과 마법], 설명창 IMG69; no scene of it in 2662): an ill-omened soul fire clings to the
 // foes round the 영술사, and striking one with a fire skill (화염쓸기·화염회격·화염정권·화염돌파·도깨비혈침·도깨비폭격·도리깨난타·
 // 천신의심판 there; here the 도깨비's fire — 도깨비불·폭살·뇌격·쥐불놀이·도깨비불 1~3성·화혼돌파·천신의심판) makes it burst on the
 // one it clings to and round it. No picture of its own (the small fire of a blow). A saved slot of it is 화혼돌파.
 SKILLS.dk_honbul = { name: '불길한혼불', kind: 'passive', retired: true, was: 'dokkaebi', cls: '-', promo: 9, req: 33,
-  desc: '9차 패시브. 둘레 세 칸의 몬스터 셋에게 불길한 혼불이 달라붙고, 도깨비불·폭살·뇌격·쥐불놀이·도깨비불 1~3성·화혼돌파·천신의심판을 쓰면 혼불이 붙은 몬스터(다섯 칸 안)마다 혼불이 터져 그와 둘레 한 칸에 그 기술 피해의 60%를 준다',
+  desc: '9차 패시브. 둘레 세 칸의 몬스터 셋에게 불길한 혼불이 달라붙고, 도깨비불, 폭살, 뇌격, 쥐불놀이, 도깨비불 1~3성, 화혼돌파, 천신의심판을 쓰면 혼불이 붙은 몬스터(다섯 칸 안)마다 혼불이 터져 그와 둘레 한 칸에 그 기술 피해의 60%를 준다',
   honbul9: { ids: ['dk_wisp', 'dk_wispexp', 'dk_shock', 'dk_firebat', 'dk_wisp1', 'dk_wisp2', 'dk_wisp3', 'dk_hwahon', 'dk_simpan'], k: 0.6, reach: 5, cling: 3, n: 3, life: 10, fx: 'h_hit_fire' } };
 SKILL_ALIAS.dk_honbul = 'dk_hwahon';
 SKILLS.dk_hwahon.desc += '. 9차 패시브 불길한혼불: 둘레의 몬스터에 혼불이 붙고, 불 기술을 쓰면 터져 둘레를 친다';
@@ -1871,8 +1871,8 @@ const PROJ_DESC = {
   l_meteor: '하늘 높이 던진 창이 유성처럼 떨어져 대상과 그 주위를 친다',
   p_bonghwang: '봉황 형태의 불꽃이 천천히 날갯짓하며 나아가 몬스터를 태우고, 지나간 자리에 잠시 불길을 남긴다',
   md_arrow: '빠른 마력의 화살이 몬스터가 가장 많은 쪽 일렬 다섯 칸을 꿰뚫는다',
-  md_orbice: '물의 기공구슬이 느리게 흔들리며 날아가 몬스터 둘과 그 주위를 얼려 느리게 한다. 구슬이 지나간 자리에는 서리가 남아 밟은 몬스터를 느리게 한다. 4·7단에 하나씩 는다',
-  md_orbfire: '불의 기공구슬을 높이 던져, 떨어진 자리의 몬스터 둘과 그 주위를 터뜨린다. 4·7단에 하나씩 는다',
+  md_orbice: '물의 기공구슬이 느리게 흔들리며 날아가 몬스터 둘과 그 주위를 얼려 느리게 한다. 구슬이 지나간 자리에는 서리가 남아 밟은 몬스터를 느리게 한다. 4단과 7단에 하나씩 는다',
+  md_orbfire: '불의 기공구슬을 높이 던져, 떨어진 자리의 몬스터 둘과 그 주위를 터뜨린다. 4단과 7단에 하나씩 는다',
   md_orblight: '번개의 기공구슬이 몬스터에서 몬스터로 튀며 셋을 이어 치고 잠시 마비시킨다',
   dk_shock: '번개 도깨비불이 휘어 날아가 몬스터 셋을 쫓아가 치고 잠시 마비시킨다',
   dk_fan: '도깨비부채를 부쳐 일으킨 너울바람이 몬스터가 가장 많은 쪽 일렬 여섯 칸을 날려 버린다',
@@ -1944,7 +1944,7 @@ export const ULT_TIERS = {
     ult('lancer', 'l_ult', '백월난격', { mech: 'cross', cast: 'k_l_ult', castSize: 220, main: 'k_u_l_moonbeam', mainSize: 150, hit: 'h_ml_thrust', hitScale: 0.6, len: 4, diag: true, boss: 'l_meteor', k: 1 }),
     ult('lancer', 'l_genesis', '천지개벽', { mech: 'rain', main: 'k_l_genesis', frac: 0.75, drop: 'k_u_l_pillar', dropSize: 170, hit: 'k_u_l_bolt', boss: 'l_rush', k: 1.15 }),
     ult('lancer', 'l_dragon', '맹룡승천', { echoN: 22, echoCap: 2, open: 'k_l_annihil', echo: 'k_u_l_dragonhead', echoW: 220, aura: 'k_l_annihil', mech: 'meteor', main: 'k_l_dragon', mainSize: 330, hit: 'k_u_l_dragonhead', hitScale: 0.6, n: 5, gap: 0.25, boss: 'l_annihil', k: 1.3 }),
-    ult('lancer', 'l_rage9', '청룡의격노', { cine9: 0.75, guard: 3, cutin: 'o_l_ult9', desc: '내면의 살기를 불러일으켜 화면의 모든 몬스터에게 매우 큰 피해를 주고, 잠시 어떤 공격도 받지 않는다 (원작 살수의 궁극)', openW: 0.65, openCap: 3, echoN: 30, echo2: 'k_l_spiral', aura: 'k_l_halfmoon', mech: 'sweep', main: 'k_l_moonfull', mainSize: 200, hit: 'h_ml_spark', steps: 7, boss: 'l_javelin', k: 1.5 }),
+    ult('lancer', 'l_rage9', '청룡의격노', { cine9: 0.75, guard: 3, cutin: 'o_l_ult9', desc: '내면의 살기를 불러일으켜 화면의 모든 몬스터에게 매우 큰 피해를 주고, 잠시 어떤 공격도 받지 않는다. 살수의 궁극기', openW: 0.65, openCap: 3, echoN: 30, echo2: 'k_l_spiral', aura: 'k_l_halfmoon', mech: 'sweep', main: 'k_l_moonfull', mainSize: 200, hit: 'h_ml_spark', steps: 7, boss: 'l_javelin', k: 1.5 }),
   ],
   monk: [
     ult('monk', 'mk_ult', '필살권무', { mech: 'dash', main: 'k_mk_ult', mainSize: 190, hit: 'k_u_mk_bodyhit', hitScale: 0.7, n: 8, boss: 'mk_sudden', k: 1 }),
@@ -1968,7 +1968,7 @@ export const ULT_TIERS = {
     ult('dokkaebi', 'dk_ult', '금나와라,뚝딱', { mech: 'rain', cast: 'k_dk_ult', castSize: 200, drop: 'k_u_dk_gold', dropSize: 110, hit: 'k_dk_goldhit', boss: 'dk_punish', k: 1 }),
     ult('dokkaebi', 'dk_super', "일격필살'괴력난신", { mech: 'execute', main: 'k_dk_super', mainSize: 340, hit: 'h_ml_burst', hitScale: 0.5, n: 3, boss: 'dk_judgment', k: 1.15 }),
     ult('dokkaebi', 'dk_storm', '도깨비폭풍', { openW: 0.5, echoW: 220, mech: 'vortex', main: 'k_dk_storm', burst: 'k_dk_storm', burstSize: 320, hit: 'h_hit_fire', hold: 1.2, boss: 'dk_hamstring', k: 1.3 }),
-    ult('dokkaebi', 'dk_akgwi', '악귀출몰', { cine9: 0.75, cutin: 'o_dk_ult9', guard: 3, desc: '흐트러진 혼을 불러모아 화면의 모든 몬스터에게 매우 큰 피해를 주고, 잠시 어떤 공격도 받지 않는다 (원작 영술사의 궁극)', aura: 'k_dk_judgment', mech: 'rings', main: 'k_dk_rage', mainSize: 300, hit: 'h_hit_fire', boss: 'dk_nemesis', k: 1.5 }),
+    ult('dokkaebi', 'dk_akgwi', '악귀출몰', { cine9: 0.75, cutin: 'o_dk_ult9', guard: 3, desc: '흐트러진 혼을 불러모아 화면의 모든 몬스터에게 매우 큰 피해를 주고, 잠시 어떤 공격도 받지 않는다. 영술사의 궁극기', aura: 'k_dk_judgment', mech: 'rings', main: 'k_dk_rage', mainSize: 300, hit: 'h_hit_fire', boss: 'dk_nemesis', k: 1.5 }),
   ],
   reaper: [
     ult('reaper', 'rp_ult', '차사강림', { mech: 'cleaveWave', main: 'k_rp_ult', mainSize: 260, hit: 'k_rp_cut', hitScale: 0.6, after: 'k_u_rp_ring', boss: 'rp_flash', k: 1 }),
@@ -2311,7 +2311,7 @@ export const STAGES = [
   { id: 'ct_downtown', v6: true, deep: 0.85, night: { shade: 'rgba(8,12,34,0.62)', light: 0.42 }, bgm: 'nx_23_Burning_the_passion', name: '이계의 도심', lv: '이계', terrain: 'y_ct_downtown', map: 'igye', at: [0.6, 0.3],
     level: 30, open: 'ct_front', monsters: ['ct_space', 'ct_dj', 'ct_army', 'ct_punk', 'ct_rider'],
     mini: { id: 'ct_dj', name: 'DJ 헤드샷', scale: 1.3 }, boss: { id: 'ct_captain', name: '이계 분대장', scale: 1.6 },
-    intro: '이계의 심장, 빌딩 숲의 대로. 우주복 2088을 입은 분대장이 레이저로 거리를 쓴다 — 이계의 틈을 닫아라' },
+    intro: '이계의 심장, 빌딩 숲의 대로. 우주복 2088을 입은 분대장이 레이저로 거리를 쓴다. 이계의 틈을 닫아라' },
   // ---------------------------------------------------------------- 심연 개편 (2026-11-28, docs/9cha_rules.md "심연 개편")
   // 혼돈의 명부도(사흉수의 마지막 땅)를 정복하면 그 밑으로 열리는 심연의 바닥: 예배당 → 지하 감옥 → 용암 대성당(L31~33), 그 끝의 피의 제단
   // 레이드(L34). 끝없는 지옥과 같은 어둠(abyss: 심연 고유 무기·깊이)에 그림의 불마다 빛 웅덩이(abyss.js). 땅 그림은 사용자가 권리자에게
@@ -2320,15 +2320,15 @@ export const STAGES = [
   { id: 'ab_chapel', v7: true, abyss: { light: 0.34 }, deep: 0.75, territory: 0.3, bgm: 'BGM_Raid_Hell_StoryField', name: '심연의 예배당', lv: '심연', terrain: 'y_ab_chapel', map: 'simyeon', at: [0.14, 0.62],
     level: 31, open: 'sh_afterlife', monsters: ['y303216', 'y303218', 'y303230', 'y303231', 'y303217', 'y303238'],
     mini: { id: 'y303233', name: '울부짖는 성가대장', scale: 1.6 }, boss: { id: 'y303229', name: '오각별의 처녀', scale: 2.2 },
-    intro: '사흉의 봉인 밑, 나무 예배당. 촛불 사이 오각별 의식진에서 무언가를 부르고 있다 — 의식을 끊어라' },
+    intro: '사흉의 봉인 밑, 나무 예배당. 촛불 사이 오각별 의식진에서 무언가를 부르고 있다. 의식을 끊어라' },
   { id: 'ab_dungeon', v7: true, abyss: { light: 0.32 }, deep: 0.8, territory: 0.6, bgm: 'bgm_jail_1_32', name: '심연의 지하 감옥', lv: '심연', terrain: 'y_ab_dungeon', map: 'simyeon', at: [0.5, 0.42],
     level: 32, open: 'ab_chapel', monsters: ['y304101', 'y304104', 'y304107', 'y304100', 'y304103', 'y304106', 'y304170'],
     mini: { id: 'y304102', name: '간수장', scale: 1.5 }, boss: { id: 'y304105', name: '감옥의 핏빛 백작', scale: 2.1 },
-    intro: '방과 복도가 얽힌 지하 감옥. 감옥·서고·강당의 간수장을 쓰러뜨려야 오각별 동굴의 결계가 풀린다' },
+    intro: '방과 복도가 얽힌 지하 감옥. 감옥, 서고, 강당의 간수장을 쓰러뜨려야 오각별 동굴의 결계가 풀린다' },
   { id: 'ab_cathedral', v7: true, abyss: { light: 0.3 }, deep: 0.8, territory: 0.55, bgm: 'BGM_Raid_Hell_2ndBoss', name: '용암 대성당', lv: '심연', terrain: 'y_ab_cathedral', map: 'simyeon', at: [0.82, 0.2],
     level: 33, open: 'ab_dungeon', monsters: ['y314021', 'y314020', 'y314003', 'y314018', 'y615019', 'y304028'],
     mini: { id: 'y615020', name: '대성당의 사도', scale: 1.9 }, boss: { id: 'y615021', name: '용암 대성당의 군주', scale: 2.6 },
-    intro: '용암 바다 위 십자 대성당. 네 방의 붉은 룬을 부숴야 성소의 결계가 풀린다 — 용암 가장자리를 조심하라' },
+    intro: '용암 바다 위 십자 대성당. 네 방의 붉은 룬을 부숴야 성소의 결계가 풀린다. 용암 가장자리를 조심하라' },
 ];
 
 // The clock of a hunting ground, as D2 Survivors' acts: the boss comes at 4:00 (shortened from D2 Survivors' 6:00 for tempo); a named
@@ -2436,13 +2436,13 @@ export const RAIDS = [
     name: '신 용궁 탑 레이드', lv: '공대', terrain: 'y_raid_yonggung', level: 22, open: 'lobi',
     monsters: ['y316201', 'y316202', 'y316203'], boss: { id: 'y617104', name: '악마불가살', scale: 1.6 },
     floors: [
-      { name: '1층 · 소금 너울', terrain: 'y_raid_yonggung', monsters: ['y316201', 'y316202', 'y316203'], boss: { id: 'y617101', name: '은홍날치', scale: 1.1 }, hp: 0.13,
+      { name: '1층 소금 너울', terrain: 'y_raid_yonggung', monsters: ['y316201', 'y316202', 'y316203'], boss: { id: 'y617101', name: '은홍날치', scale: 1.1 }, hp: 0.13,
         patterns: ['charge', 'tide', 'cross'], lines: {'enter': '탑에 오르려거든 내 지느러미를 넘어라!', 'death': '지느러미가… 꺾였다…'} },
-      { name: '2층 · 거품 바다', terrain: 'y_raid_yonggung_2', monsters: ['y316204', 'y316205', 'y316206'], boss: { id: 'y617102', name: '파랑 갯민숭달팽이', scale: 1.1 }, hp: 0.13,
+      { name: '2층 거품 바다', terrain: 'y_raid_yonggung_2', monsters: ['y316204', 'y316205', 'y316206'], boss: { id: 'y617102', name: '파랑 갯민숭달팽이', scale: 1.1 }, hp: 0.13,
         patterns: ['rain', 'hunt', 'meteor'], lines: {'enter': '거품이 닿으면… 녹아 버릴걸…', 'death': '거품이… 꺼진다…'} },
-      { name: '3층 · 영혼 바다', terrain: 'y_raid_yonggung_3', monsters: ['y316207', 'y316208', 'y316209'], boss: { id: 'y617103', name: '바다영혼의 몸', scale: 1.1 }, hp: 0.13,
+      { name: '3층 영혼 바다', terrain: 'y_raid_yonggung_3', monsters: ['y316207', 'y316208', 'y316209'], boss: { id: 'y617103', name: '바다영혼의 몸', scale: 1.1 }, hp: 0.13,
         patterns: ['seal', 'whirl', 'ring'], lines: {'enter': '바다에 잠든 혼들이… 너희를 부른다…', 'death': '혼이… 바다로… 흩어진다…'} },
-      { name: '4층 · 산호 지대', terrain: 'y_raid_yonggung_4', monsters: ['y316210', 'y316211', 'y316212'] },
+      { name: '4층 산호 지대', terrain: 'y_raid_yonggung_4', monsters: ['y316210', 'y316211', 'y316212'] },
     ],
     patterns: ['spines', 'cross', 'meteor', 'ring'], patterns1: ['devour'], patterns2: ['spines', 'lava'], fx: '123',
     intro: '해루 앞바다에 솟은 용궁 탑. 층마다 문지기를 쓰러뜨리고 올라가 꼭대기의 악마불가살을 잡는다. 기묘한 진주를 떨어뜨린다' },
@@ -2454,16 +2454,16 @@ export const RAIDS = [
     name: '사흉수 레이드', lv: '공대', terrain: 'y_sh_rift', level: 30, open: 'sh_afterlife',
     monsters: ['sh_danseok', 'sh_tou', 'sh_saryeong'], boss: { id: 'sh_hondon', name: '사흉수 혼돈', scale: 1.8 },
     floors: [
-      { name: '1층 · 도올의 틈', terrain: 'y_sh_rift', monsters: ['sh_danseok', 'sh_tou'], boss: { id: 'sh_doul', name: '사흉수 도올', scale: 1.8 }, hp: 0.11,
+      { name: '1층 도올의 틈', terrain: 'y_sh_rift', monsters: ['sh_danseok', 'sh_tou'], boss: { id: 'sh_doul', name: '사흉수 도올', scale: 1.8 }, hp: 0.11,
         patterns: ['goretusk', 'stampede', 'cross'], lines: {'enter': '크르릉… 엄니로 너희 길을 갈라 주마!', 'death': '엄니가… 부러졌다…'} },
-      { name: '2층 · 붉은 해변', terrain: 'y_sh_beach', monsters: ['sh_bangpae', 'sh_aksa'], boss: { id: 'sh_gungi', name: '사흉수 궁기', scale: 1.6 }, hp: 0.11,
+      { name: '2층 붉은 해변', terrain: 'y_sh_beach', monsters: ['sh_bangpae', 'sh_aksa'], boss: { id: 'sh_gungi', name: '사흉수 궁기', scale: 1.6 }, hp: 0.11,
         patterns: ['wingstorm', 'pounce', 'rain'], lines: {'enter': '바람이 내 날개다. 날아 보아라!', 'death': '날개가… 꺾인다…'} },
-      { name: '3층 · 탐식의 묘지', terrain: 'y_sh_grave', monsters: ['sh_hyeolmok', 'sh_saryeong'], boss: { id: 'sh_docheol', name: '사흉수 도철', scale: 1.6 }, hp: 0.11,
+      { name: '3층 탐식의 묘지', terrain: 'y_sh_grave', monsters: ['sh_hyeolmok', 'sh_saryeong'], boss: { id: 'sh_docheol', name: '사흉수 도철', scale: 1.6 }, hp: 0.11,
         patterns: ['gluttony', 'hunt', 'ring'], lines: {'enter': '배가 고프다… 너희 모두 삼키겠다…', 'death': '아직… 배가… 고프다…'} },
-      { name: '4층 · 명부도', terrain: 'y_sh_afterlife', monsters: ['sh_josa', 'sh_danseok', 'sh_saryeong'] },
+      { name: '4층 명부도', terrain: 'y_sh_afterlife', monsters: ['sh_josa', 'sh_danseok', 'sh_saryeong'] },
     ],
     patterns: ['chaosrift', 'cross', 'meteor', 'ring'], patterns1: ['seal'], patterns2: ['chaosrift', 'lava'], fx: '140',
-    intro: '지옥 아래 봉인이 풀린 사흉수의 탑. 도올·궁기·도철을 차례로 쓰러뜨리고 꼭대기의 혼돈을 잡는다. 사흉의 혈정을 떨어뜨린다' },
+    intro: '지옥 아래 봉인이 풀린 사흉수의 탑. 도올, 궁기, 도철을 차례로 쓰러뜨리고 꼭대기의 혼돈을 잡는다. 사흉의 혈정을 떨어뜨린다' },
   { id: 'raid_asura', v5: true, bossHpK: 0.85, bgm: 'nx_31_Sealed_Hwanse', raid: true, title: '여섯 팔의 수라', after: 'raid_sahyung',
     lines: {'enter': '사흉을 꺾었다고? 깨어난 아수라의 여섯 팔이 너희를 기다렸다.', 'p1': '첫째 팔은 베고, 둘째 팔은 찌른다!', 'p2': '여섯 팔이 모두 움직인다. 피할 곳은 없다!', 'summon': ['수라의 권속이여!', '폐허의 망령들아, 일어나라!'], 'kill': ['한 팔에 하나.', '수라도에 떨어져라.'], 'killHealer': '빛을 나누는 손을 먼저 꺾었다.', 'low': '팔이… 하나씩… 무거워진다…', 'enrage': '수라의 분노를 받아라! 여섯 팔의 난무다!', 'death': '각성이… 꺼진다…'},
     name: '각성한 아수라 레이드', lv: '공대', terrain: 'y_raid_asura', level: 31, open: 'sh_afterlife',
@@ -2499,7 +2499,7 @@ export function gwoeWeek(now = Date.now()) {
 const [gKey, gName, gHit] = GWOE_BEASTS[gwoeWeek() % GWOE_BEASTS.length];
 RAIDS.push({ id: 'raid_gwoe', v2: true, gwoe: true, bgm: 'bs_suhwa', raid: true, title: '이번 주의 괴수',
   lines: {'enter': '크르르… 신력을 탐하는 자들이 또 왔구나.', 'p1': '괴수의 피가 끓는다!', 'p2': '이제 진짜 모습을 보여 주마!', 'summon': ['따르는 것들아, 덮쳐라!', '괴수의 무리여!'], 'kill': ['약하다, 약해!', '하나 쓰러졌다!'], 'killHealer': '치유하던 자부터 먹어 치웠다!', 'low': '이 힘이… 빠져나간다…', 'enrage': '모조리 찢어 주마!', 'death': '내 신력을… 가져가라…'},
-  name: `괴력난신 · ${gName}`, lv: '파티', terrain: 'cave', level: 14, open: 'royal',
+  name: `괴력난신: ${gName}`, lv: '파티', terrain: 'cave', level: 14, open: 'royal',
   monsters: ['3066', '3067', '3068', '12026', '12039', '9014'], boss: { id: gHit, name: gName, scale: 1.2, beast: gKey },
   patterns: ['stomp', 'ring', 'cross', 'meteor'], patterns1: ['pounce'], patterns2: ['ward'], fx: '140',
   intro: `이번 주의 괴수 ${gName}. 쓰러뜨리면 ${gName}의 ★ 효과 카드를 얻는다(주 3번, 월요일에 바뀜)` });
@@ -2527,7 +2527,7 @@ export const RAID_TASK_DEF = {
   hold: { name: '보스 붙잡기', how: '보스가 힐러에게 간다! 보스 곁 3칸에 2.5초 붙어 도발', sec: 7, obj: 9 },
   berserk: { name: '광전사 붙잡기', how: '광전사가 뒷줄 힐러에게 달려든다! 2칸 안에 붙어 2초', sec: 10, obj: 9 },
   focus: { name: '집중 치유', how: '표식이 붙은 공대원 곁(4칸)에 붙어 80%까지 살리기', sec: 9, obj: 9 },
-  cleanse: { name: '정화', how: '저주받은 공대원 둘 — 곁(2칸)에 1초씩 서서 풀기', sec: 11, obj: 9 },
+  cleanse: { name: '정화', how: '저주받은 공대원 둘: 곁(2칸)에 1초씩 서서 풀기', sec: 11, obj: 9 },
   totem: { name: '토템 부수기', how: '보스를 감싼 토템 셋을 부숴라 (그동안 보스 피해 60%)', sec: 15, obj: 10 },
   shield: { name: '보호막 깨기', how: '보스의 보호막! 딜을 몰아 깨면 보스가 휘청인다', sec: 12, obj: 10 },
   guard: { name: '광역기 대비', how: '큰 광역기가 온다! 공대원 4명 곁(3칸)에 서서 보호', sec: 8, obj: 8 },
@@ -2543,7 +2543,7 @@ export const WAR_COMMANDS = {
   charge: { name: '돌격', desc: '모든 분대가 적 목표로 (공격 +10%, 받는 피해 +10%)', dmg: 1.1, taken: 1.1 },
   hold: { name: '수비', desc: '분대 절반이 우리 목표를 지킨다 (받는 피해 −15%)', dmg: 1, taken: 0.85 },
   flank: { name: '우회', desc: '두 분대가 옆길로 돌아 기습 (기습 분대 공격 +20%)', dmg: 1, taken: 1, flankDmg: 1.2 },
-  rally: { name: '집결', desc: '모든 분대가 나에게 모인다 (내 곁 5칸 공격 +8%·보호)', dmg: 1, taken: 1, nearDmg: 1.08 },
+  rally: { name: '집결', desc: '모든 분대가 나에게 모인다 (내 곁 5칸 안 공격 +8%, 보호)', dmg: 1, taken: 1, nearDmg: 1.08 },
 };
 export const WAR_COMMAND_EVERY = 60, WAR_COMMAND_PICK = 12;
 export const MINI_AT = [90, 190];
