@@ -2092,6 +2092,55 @@ function weaponMult(cls, g) {
 function weaponEff(cls, g) {
   return (weaponMult(cls, g) - 1) / 0.12;
 }
+/** The weapon's blow as it strikes: weaponMult × the gear curve (GEAR_PERF) — the hunt's blows and the equip window's 공격력. */
+function weaponHit(cls, g) {
+  return weaponMult(cls, g) * gearPerf(Math.max(0, pieceRank(cls, g, 'weapon')));
+}
+/** The life the armour and helmet give (GEAR_PERF.hp curve on each), and the guard of the shield (or the armour) and the cape. */
+function gearLife(cls, g) {
+  const pw = k => pieceRank(cls, g, k), ex = k => (g[k] >= 0 || g[k + 'Sp'] ? Math.max(0, pw(k)) : 0), a = Math.max(0, pw('armor')), h = ex('helmet');
+  return a * 20 * gearPerfHp(a) + h * 12 * gearPerfHp(h);
+}
+// ---- 장비 성향 (전체 난이도·수급·성능 재조정 2026-11-29, 사용자 "방어력 몰빵·컨트롤을 즐기는 자·밸런스·서포팅이 가능하게") ----
+// The option lines and features already on the gear (items.js OPTIONS·EXTRA_OPTIONS·PROCS) count toward a way of playing: a line
+// spent on 이동 속도 is not spent on 방어. Each way's points (lines + features worn, at most `max`) add `per` a point:
+//   방어 (guard·life · 호신강기·진각): 받는 피해 −3.5% a point (a monster's or a war fighter's blow — not a red floor: that is walked out of)
+//   회피 (speed·haste · 질풍): 회피 +4%p (a monster's blow, as the 도적's own; never a red floor) and 이동 +2% a point
+//   서포트 (regen·mana·magnet · 흡정): 받는 회복 +6% a point, and the companions within 5 tiles mend 0.4% of their life a second a point
+//   공격 (power·boss·crit·critdmg·final·floor·vamp): their own lines (no more)
+//   밸런스: 방어·회피·공격 each at least one and none of 방어·회피·서포트 past 3 — 피해 +8% · 받는 피해 −8% (a build leaning
+//   hard one way gives it up for its way's own)
+const STYLE = {
+  tank: { name: '방어', lines: ['guard', 'life'], procs: ['barrier', 'shock'], taken: 0.035 },
+  dodge: { name: '회피', lines: ['speed', 'haste'], procs: ['swift'], evade: 0.04, move: 0.02 },
+  support: { name: '서포트', lines: ['regen', 'mana', 'magnet'], procs: ['killheal'], heal: 0.06, ally: 0.004, allyR: 5 },
+  strike: { name: '공격', lines: ['power', 'boss', 'crit', 'critdmg', 'final', 'floor', 'vamp'], procs: [] },
+  max: 5, balance: { dmg: 0.08, taken: 0.08, top: 3 }, // (0.04 each: 밸런스 원형이 명부도·대성당에서 둘 다 쓰러짐 — 다른 셋은 깸)
+};
+/** The ways a set of gear leans (STYLE): points of each, and whether it is 밸런스. */
+function gearStyle(cls, g) {
+  const n = { tank: 0, dodge: 0, support: 0, strike: 0 };
+  for (const k of EQ_KINDS) {
+    const sp = g[k + 'Sp'] && SPECIAL[g[k + 'Sp']];
+    if (!sp) continue;
+    for (const o of optIds(sp)) for (const w of Object.keys(n)) if (STYLE[w].lines.includes(o)) n[w]++;
+    if (sp.proc) for (const w of Object.keys(n)) if (STYLE[w].procs.includes(sp.proc)) n[w]++;
+  }
+  const mset = musinSetOf(g);
+  if (mset) for (const o of mset.lines) for (const w of Object.keys(n)) if (STYLE[w].lines.includes(o)) n[w]++;
+  for (const w of Object.keys(n)) n[w] = Math.min(STYLE.max, n[w]);
+  n.balance = n.tank > 0 && n.dodge > 0 && n.strike > 0 && Math.max(n.tank, n.dodge, n.support) <= STYLE.balance.top;
+  return n;
+}
+function styleText(st) {
+  const ws = ['tank', 'dodge', 'support', 'strike'].filter(w => st[w]).map(w => `${STYLE[w].name} ${st[w]}`);
+  return ws.length ? `성향 ${ws.join('·')}${st.balance ? ' (밸런스)' : ''}` : '성향 없음';
+}
+function gearGuard(cls, g) {
+  const pw = k => pieceRank(cls, g, k), ex = k => (g[k] >= 0 || g[k + 'Sp'] ? Math.max(0, pw(k)) : 0);
+  const base = hasShield(cls.id) ? Math.max(0, pw('shield') + 1) * gearPerfHp(Math.max(0, pw('shield'))) : Math.max(0, Math.floor(pw('armor') / 2) + 1) * gearPerfHp(Math.max(0, pw('armor')));
+  return Math.round(base + ex('cape') / 3 * gearPerfHp(ex('cape')));
+}
 /** 방어구 보조 옵션 (items.js gearExtra) in 전투력: a second line counts 0.3 of a rank, a feature 0.5. */
 const EXTRA_POW = { line: 0.3, proc: 0.5 };
 function extraPow(g) {
@@ -2124,16 +2173,23 @@ function applyGear() {
   if (mset) for (const o of mset.lines) bonus[o] = (bonus[o] || 0) + 1;
   // The features of the pieces besides the weapon (items.js PROCS): each once, however many carry it.
   p.procs = new Set(['weapon', 'armor', 'shield', 'helmet', 'cape'].map(k => g[k + 'Sp'] && SPECIAL[g[k + 'Sp']] && SPECIAL[g[k + 'Sp']].proc).filter(Boolean));
+  p.style = gearStyle(G.cls, g); // 장비 성향 (STYLE)
   if (mset && mset.proc) p.procs.add(mset.proc);
   // 투구 adds health, 망토 guards (both only from today's crafted sets).
   const extra = k => (g[k] >= 0 || g[k + 'Sp'] ? Math.max(0, pow(k)) : 0);
   const cs = cardSet(), promo = promoOf(c), cb = costumeBonus(); // cb: 코디 수집
-  const hp = G.cls.hp + pow('armor') * 20 + extra('helmet') * 12 + 40 * (bonus.life || 0) + cs.hp + PROMO_BONUS.hp * promo + cb.hp;
+  const hp = G.cls.hp + gearLife(G.cls, g) + 40 * (bonus.life || 0) + cs.hp + PROMO_BONUS.hp * promo + cb.hp;
+  // (전체 난이도 재조정: the life the gear curve adds over the old rank rule — a raid's, 대항전's or 쟁's own blows are on the old
+  // measure (전투력), so there they strike as much harder: hurtPlayer)
+  { const a = Math.max(0, pow('armor')), h = extra('helmet'), old = a * 20 + h * 12; p.lifeK = hp / Math.max(1, hp - (gearLife(G.cls, g) - old)); }
   p.hp += hp - (p.gearHp || G.cls.hp);
   p.maxHp += hp - (p.gearHp || G.cls.hp);
   p.gearHp = hp;
-  p.armor = G.cls.armor + (hasShield(G.cls.id) ? Math.max(0, pow('shield') + 1) : Math.max(0, Math.floor(pow('armor') / 2) + 1)) + Math.round(extra('cape') / 3) + 3 * (bonus.guard || 0) + cs.armor + cb.armor;
-  p.gearPower = (1 + 0.12 * pow('weapon')) * (1 + 0.15 * (bonus.power || 0)) * (1 + cs.dmg) * (1 + PROMO_BONUS.dmg * promo) * (1 + cb.dmg);
+  p.armorWar = G.cls.armor + (hasShield(G.cls.id) ? Math.max(0, pow('shield') + 1) : Math.max(0, Math.floor(pow('armor') / 2) + 1)) + Math.round(extra('cape') / 3) - gearGuard(G.cls, g); // (대항전·쟁: the old guard, below)
+  p.armor = G.cls.armor + gearGuard(G.cls, g) + 3 * (bonus.guard || 0) + cs.armor + cb.armor;
+  p.gearPower = (1 + 0.12 * pow('weapon')) * gearPerf(Math.max(0, pow('weapon'))) * (1 + 0.15 * (bonus.power || 0)) * (1 + cs.dmg) * (1 + PROMO_BONUS.dmg * promo) * (1 + cb.dmg);
+  if (p.style.balance) p.gearPower *= 1 + STYLE.balance.dmg; // 밸런스 (STYLE)
+  p.gearUnit = p.gearPower / gearPerf(Math.max(0, pow('weapon'))); // (war.js: a raid's or war's unit on the old measure — 전투력's, not the curve)
   p.bootPct = bootsPct(progress); // 신발 (boots.js): 이동속도, worn by every class
   // 격: what the worn pieces loose by themselves (gyeok.js), and the statuses the shields ward off.
   const gy = [];
@@ -3531,7 +3587,7 @@ function wear(kind, tier, sp = null) {
 /** 이동속도 of a class as the equipment window shows it (in a hunt with its 민첩 too), and its 경공. */
 function moveInfo(cls, bootId) {
   const g = savedGear(cls), spd = ['weapon', 'armor', 'shield', 'helmet', 'cape'].filter(k => g[k + 'Sp'] && SPECIAL[g[k + 'Sp']] && optIds(SPECIAL[g[k + 'Sp']]).includes('speed')).length;
-  const base = (1 + 0.08 * (G && G.cls === cls ? G.passives.speed : 0)) * (1 + 0.1 * spd);
+  const base = (1 + 0.08 * (G && G.cls === cls ? G.passives.speed : 0)) * (1 + 0.1 * spd) * (1 + gearStyle(cls, g).dodge * STYLE.dodge.move);
   const st = bootsState(progress), id = bootId === undefined ? st.worn : bootId;
   return moveBonus(base, id ? BOOT[id].pct : 0);
 }
@@ -3615,7 +3671,7 @@ function showPieceTip(cls, kind, t, id) {
   const name = sp ? specialName(sp, cls.id) : pieceName(cls, kind, t);
   // A weapon: the damage it strikes for alone (its rank, its own 공격력 option, its family's edge on
   // every foe), so two weapons read the same way the ▲/▼ do. (The 용무기's step is in its name, not a ★.)
-  const hit = kind === 'weapon' ? ` · 공격력 ×${weaponMult(cls, one).toFixed(2)}` : '';
+  const hit = kind === 'weapon' ? ` · 공격력 ×${weaponHit(cls, one).toFixed(2)}` : '';
   const lines = [`<b${sp && sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${name}${st > 1 && !dragon ? ` ★${st}` : ''}</b> <span class="sub">${KIND_NAME[kind]} · ${(Math.round(rank * 10) / 10)}등급${hit}${sp ? sp.craft && !sp.craft.special ? ' · 조합' : sp.rarity ? ' · 고유' : sp.raid ? ' · 레이드 스페셜' : ' · 스페셜' : dragon ? ' · 용무기' : ''}</span>`];
   if (sp) {
     const [o1, ...more] = sp.optLines || [sp.opt.text];
@@ -3839,8 +3895,8 @@ function buildEquip() {
   const opts = ['weapon', 'armor', 'shield', 'helmet', 'cape'].map(k => g[k + 'Sp'] && SPECIAL[g[k + 'Sp']]).filter(Boolean).map(sp => sp.opt.text);
   // As applyGear counts them: a plain helmet or cape too (only the specials were shown).
   const ex = k => (g[k] >= 0 || g[k + 'Sp'] ? Math.max(0, pw(k)) : 0);
-  $('#equip-stats').textContent = `공격력 +${Math.round((weaponMult(cls, g) - 1) * 100)}% · 체력 +${Math.round(pw('armor') * 20 + ex('helmet') * 12)}`
-    + ` · 방어 +${(hasShield(cls.id) ? Math.max(0, pw('shield') + 1) : Math.max(0, Math.floor(pw('armor') / 2) + 1)) + Math.round(ex('cape') / 3)} · 전투력 ${combatPower(cls).toLocaleString()}`
+  $('#equip-stats').textContent = `공격력 +${Math.round((weaponHit(cls, g) - 1) * 100)}% · 체력 +${Math.round(gearLife(cls, g))}`
+    + ` · 방어 +${gearGuard(cls, g)} · ${styleText(gearStyle(cls, g))} · 전투력 ${combatPower(cls).toLocaleString()}`
     + (opts.length ? ` · ${opts.join(' · ')}` : '') + ` · ${moveText(cls)}`;
   // The 격 worn, each with its rule (gyeok.js), and the statuses warded.
   const gys = wornGyeok(cls, g);
@@ -3908,9 +3964,10 @@ function gearStats(cls, g) {
     const pw = k => pieceRank(cls, g, k), ex = k => (g[k] >= 0 || g[k + 'Sp'] ? Math.max(0, pw(k)) : 0);
     return {
       power: combatPower(cls),
-      atk: Math.round((weaponMult(cls, g) - 1) * 100),
-      hp: Math.round(pw('armor') * 20 + ex('helmet') * 12),
-      def: (hasShield(cls.id) ? Math.max(0, pw('shield') + 1) : Math.max(0, Math.floor(pw('armor') / 2) + 1)) + Math.round(ex('cape') / 3),
+      atk: Math.round((weaponHit(cls, g) - 1) * 100),
+      hp: Math.round(gearLife(cls, g)),
+      def: gearGuard(cls, g),
+      style: styleText(gearStyle(cls, g)),
       spd: moveInfo(cls).pct,
       lines: wornGyeok(cls, g).lines,
       opts: EQ_KINDS.map(k => g[k + 'Sp'] && SPECIAL[g[k + 'Sp']]).filter(Boolean).flatMap(sp => sp.optLines || [sp.opt.text]),
@@ -3979,7 +4036,7 @@ function openPiecePop(kind, t, spId = null) {
   const L = [];
   if (!none) {
     L.push(`<div class="ep-tier"><b>${Math.round(rank * 10) / 10}등급</b> · ${EQ_LABEL[kind]} · ${tag}`
-      + `${kind === 'weapon' ? ` · 공격력 ×${weaponMult(cls, one).toFixed(2)}` : ''}</div>`);
+      + `${kind === 'weapon' ? ` · 공격력 ×${weaponHit(cls, one).toFixed(2)}` : ''}</div>`);
     L.push(`<div class="ep-star">${dragon ? `${dragonName(cls.id, st)} (제${st}/${stMax}단)` : '★'.repeat(st) + '<i>' + '★'.repeat(Math.max(0, stMax - st)) + '</i>'} <small>강화는 대장장이에서</small></div>`);
     if (sp) {
       const [o1, ...more] = sp.optLines || [sp.opt.text];
@@ -4017,7 +4074,8 @@ function openPiecePop(kind, t, spId = null) {
       + `<tr><th>공격력</th><td>${epDelta(A.atk, B.atk, '%')}</td></tr>`
       + `<tr><th>체력</th><td>${epDelta(A.hp, B.hp)}</td></tr>`
       + `<tr><th>방어</th><td>${epDelta(A.def, B.def)}</td></tr>`
-      + `<tr><th>이동속도</th><td>${epDelta(A.spd, B.spd, '%')}</td></tr></table>`);
+      + `<tr><th>이동속도</th><td>${epDelta(A.spd, B.spd, '%')}</td></tr>`
+      + `<tr><th>성향</th><td>${A.style} <span class="arrow">→</span> <b>${B.style}</b></td></tr></table>`);
     const famSet = new Set(Object.keys(WEAPON_FAMILY).flatMap(f => [`<b>${familyLine(f)}</b>`, WEAPON_FAMILY[f].text]));
     const diff = (a, b) => b.filter(x => !a.includes(x) && !famSet.has(x));
     const fa = weaponFamilyOf(cls, g0.weapon, g0.weaponSp), fb = weaponFamilyOf(cls, after.weapon, after.weaponSp);
@@ -5403,7 +5461,7 @@ function stepHero(dx, dy, dt) {
 function heroSpeed() {
   const p = G.player;
   const held = p.sts && (heroStatusOn('stun') || heroStatusOn('para') || heroStatusOn('freeze')) ? 0.3 : p.sts && heroStatusOn('slow') ? 0.65 : 1;
-  return (TILE / 0.24) * (p.speed / 70) * (1 + 0.08 * G.passives.speed) * (1 + 0.1 * opt('speed')) * heroMove().k
+  return (TILE / 0.24) * (p.speed / 70) * (1 + 0.08 * G.passives.speed) * (1 + 0.1 * opt('speed')) * (1 + (p.style ? p.style.dodge * STYLE.dodge.move : 0)) * heroMove().k
     * (G.buffs.g_speed > G.t ? 1 + (G.buffs.g_speedK || 0) : 1) * held
     * (G.buffs.swift > G.t ? 1 + PROCS.swift.k : 1) * (G.buffs.chosang > G.t ? 1 + UTIL.chosang.speed : 1)
     * (G.hunt ? Hunt.speedK() : 1) // 사냥 기믹: 기세 1단
@@ -5415,7 +5473,7 @@ function heroSpeed() {
  * top (up to the cap), and the 경공 step it opens.
  */
 function heroMove() {
-  const p = G.player, base = (1 + 0.08 * G.passives.speed) * (1 + 0.1 * opt('speed')), bp = p.bootPct || 0;
+  const p = G.player, base = (1 + 0.08 * G.passives.speed) * (1 + 0.1 * opt('speed')) * (1 + (p.style ? p.style.dodge * STYLE.dodge.move : 0)), bp = p.bootPct || 0; // (+ 장비 성향 회피)
   const c = p.moveC;
   if (c && c.base === base && c.bp === bp) return c.v;
   p.moveC = { base, bp, v: moveBonus(base, bp) };
@@ -5461,7 +5519,7 @@ function update(dt) {
     p.poseT = Math.max(0, p.poseT - dt);
     p.mp = Math.min(p.maxMp, p.mp + (p.maxMp / 45) * (1 + 0.25 * G.passives.mana) * (1 + 0.3 * opt('mana')) * dt);
     // Health comes back slowly by itself, as it did in the old game.
-    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.01 * (1 + opt('regen')) * healK() * dt);
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.01 * (1 + opt('regen')) * healK() * (1 + (p.style ? p.style.support * STYLE.support.heal : 0)) * dt);
     gearTick(dt);
   }
   G.shake = Math.max(0, G.shake - dt);
@@ -5620,6 +5678,41 @@ const THREAT = { early: 1.25, earlyTo: 11, earlyEnd: 15, champ: 1.25, mini: 1.3,
 // Measured (bot runs, best 9차): 화탕지옥 82~94% → 위험도 V 5~47% (격투가 70, 도적 46~74); 아람 황무지 95% → IV 40%;
 // 타계 62% (98); 쥐굴·산적굴 VI~VII 63~68% (99); the abyss floors as they were (0: 32~65%).
 const DANGER = { hi: { dmg: 1.25, elite: 1.05, hp: 1.2, healMax: 0.6 }, par: 2100, abyss: 3, free: 1, blow: 0.3, step: 1.25, max: 6, top: 10, up: 4, dmg: 1.4, elite: 1.1, hp: 1.35, heal: 0.1, rew: 0.1 }; // (hunt.js: 2nd affix +8%p a step, from II at once; IV+ two packs a beat; boss blows −3% a step)
+// ---- 전체 난이도·수급·성능 재조정 (2026-11-29, docs/9cha_rules.md 같은 제목) — retune here ----
+// 사용자 "몹들 피통도 너무 낮고 … 몬스터 피통을 높이고 경험치량을 늘리고 장비 수급 난이도를 높이고 그에 걸맞는 성능을" ·
+// "방어구도 중요 … 방어력 몰빵·컨트롤·밸런스·서포팅이 가능하게".
+// BAL.mob: a hunting ground's monsters (not a raid, 대항전·쟁, 수련장): life ×hp (by the ground's level, lo at `from` → hi at `to`);
+//   on the deep grounds (perfRank: none on L ≤ 22 — their par is the grounds' own drops, under GEAR_PERF.from — 15 on the first
+//   abyss floor up to 17.7 at 용암 대성당) ×deepHi × the gear curve (GEAR_PERF) at that rank, so the gear made for it strikes it as
+//   hard as before × 1/deepHi, and a step below more slowly still. Their bite there × the armour's curve a rank and a half under; the
+//   experience ×xp (xpLo → xpHi: the kills come about as often — the field is the hero's AoE's — but the run is longer).
+//   The hunt's gauge reads the hero's strength on the boss's old life ×hp (hunt.js bossLifeOld), so a tougher field is a longer run. 위험도 (DANGER, dangerOf by 전투력) is untouched: it multiplies on top as before.
+// GEAR_PERF: the gear's own curve over the old ×(1 + 0.12 r) — base^(r − from) for a rank past `from`, on the weapon's blow,
+//   the armour's and helmet's life and the guard (shield, cape). 전투력 (combatPower) keeps the old rank sum, so 위험도·레이드·쟁
+//   (all measured on 전투력) stand as they were; the equip window shows the blow and the life as they strike (보이는 것 = 맞는 것).
+const BAL = {
+  mob: { lo: 1.45, hi: 2.0, deepHi: 1.4, from: 2, to: 14, xpLo: 1.25, xpHi: 1.55, dmgLo: 1, dmgHi: 1 },
+  armorUnder: 1.5, // (the armour made for a ground is about a rank under its weapon: 청룡신검 16.4 · 현무불괴갑 15.5, 귀문진혼 17.2 · 환웅'9성 16.6)
+  rank: { from: 22, at: 15, per: 0.27, max: 17.7 },
+};
+const GEAR_PERF = { from: 12, base: 1.1, hpFrom: 11, hpBase: 1.08 };
+/** The gear curve on a weapon's rank (1 under `from`). */
+function gearPerf(r) { return Math.pow(GEAR_PERF.base, Math.max(0, r - GEAR_PERF.from)); }
+/** The gear curve on an armour piece's rank. */
+function gearPerfHp(r) { return Math.pow(GEAR_PERF.hpBase, Math.max(0, r - GEAR_PERF.hpFrom)); }
+/** The rank a ground is made for (0: none — the grounds' own drops). */
+function perfRank(stage) {
+  const L = stage.level !== undefined ? stage.level : STAGES.indexOf(stage), R = BAL.rank;
+  return L <= R.from ? 0 : Math.min(R.max, R.at + R.per * (L - R.from - 1));
+}
+/** A hunting ground's monsters' life, bite and experience by BAL.mob (1 in a raid, a war, the 수련장). */
+function mobBal() {
+  if (!G || G.war || G.stage.raid || G.stage.war || G.training) return { hp: 1, dmg: 1, xp: 1 };
+  if (G.mobBal) return G.mobBal;
+  const M = BAL.mob, L = G.level, f = Math.max(0, Math.min(1, (L - M.from) / (M.to - M.from))), r = perfRank(G.stage);
+  const hp = r ? M.deepHi * gearPerf(r) : M.lo + (M.hi - M.lo) * f; // (the deep grounds: deepHi × the curve — at hi × the curve a 주술사 in 불멸 fell on 용암 대성당 2/2, at 1.6 a 전사 in 이계 장비 on the 도심 2/2)
+  return (G.mobBal = { hp, dmg: (M.dmgLo + (M.dmgHi - M.dmgLo) * f) * (r ? gearPerfHp(r - BAL.armorUnder) : 1), xp: M.xpLo + (M.xpHi - M.xpLo) * f });
+}
 function dangerPar(stage) {
   const L = stage.level !== undefined ? stage.level : STAGES.indexOf(stage);
   return DANGER.par * (1 + 0.1 * L) * Math.sqrt(4.5 + 0.5 * L) * (stage.abyss ? DANGER.abyss * (stage.deep || 1) : stage.deep ? DANGER.abyss * stage.deep : 1) * Math.sqrt(stage.ease || 1); // (deep: 사흉수의 땅)
@@ -7528,7 +7621,8 @@ function addEnemy(m, kind = null, named = null, pack = 0, spot = null) {
   if (kind === 'mini') hp = Math.max(base * 12, (70 + area / 10) * tough * 2);
   if (kind === 'boss') hp = (180 + area / 5) * tough * 4;
   if ((G.stage.abyss || G.stage.deep) && !G.war && !G.stage.raid) hp *= THREAT.depthHp * (G.stage.deep || 1); // 게임성 점검: the deepest grounds (THREAT)
-  const dz = dangerNow();
+  const dz = dangerNow(), mb = mobBal();
+  if (kind !== 'boss') hp *= mb.hp; // 전체 난이도 재조정 (BAL.mob; the hunt's boss by Hunt's own match, PACE.boss)
   if (dz) hp *= dz.hp; // 위험도 (DANGER)
   const e = {
     m, hp, maxHp: hp, kind, pack, name: named && named.name, scale: named ? named.scale : 1, weak: 1, beast: named && named.beast,
@@ -7538,8 +7632,8 @@ function addEnemy(m, kind = null, named = null, pack = 0, spot = null) {
     dmg: ((kind === 'boss' ? 13 : kind === 'mini' ? 8 : 1.5 + rank * 3) + t / 120 + G.level * 0.5) * (1 + 0.1 * G.level) * ease
       * (kind === 'champ' ? 1.5 : kind === 'mini' ? 1.25 : 1) * threatK(kind)
       // In a raid the boss's red tiles are the danger: the crowd around it strikes softer.
-      * (G.stage.raid && kind !== 'boss' ? 0.6 : 1),
-    xp: kind === 'boss' ? 60 : (1 + Math.floor(rank * 4 + t / 200)) * (kind === 'champ' ? 3 : kind === 'mini' ? 5 : 1),
+      * (G.stage.raid && kind !== 'boss' ? 0.6 : 1) * mb.dmg,
+    xp: (kind === 'boss' ? 60 : (1 + Math.floor(rank * 4 + t / 200)) * (kind === 'champ' ? 3 : kind === 'mini' ? 5 : 1)) * mb.xp,
     face: 1, phase: Math.random() * 6, flash: 0, slow: 0, stun: 0, curse: 0, cd: Math.random() * 0.5, atk: 0.6,
     lunge: 0, hits: new Map(), temper: kind && kind !== 'minion' ? (kind === 'champ' ? 'fierce' : 'normal') : temperOf(m),
   };
@@ -8208,7 +8302,8 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   if (G.buffs.guard > G.t || p.inv > 0) return;
   // 회피 (data.js CLASSES evade, 도적 손질 2026-11-28): the quick one steps out of a monster's blow now and then — not a
   // red floor's, not a war's fighter
-  if (G.cls.evade && from && from.m && !from.war && !pierce && Math.random() < G.cls.evade) {
+  const evade = (G.cls.evade || 0) + (p.style ? p.style.dodge * STYLE.dodge.evade : 0); // (+ 장비 성향 회피)
+  if (evade > 0 && from && from.m && !from.war && !pierce && Math.random() < evade) {
     p.inv = 0.12;
     if (G.t - (p.evadeShown || -9) > 0.5) { p.evadeShown = G.t; floatText(p.x, p.y - 64, '회피', '#d8d0ff'); }
     return;
@@ -8216,13 +8311,16 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   // 방어: a share of each blow, not a flat amount (taken off flat, a good shield turned every
   // monster's bite into 1): 10 cuts a third, 20 half, never more than 70%.
   // A raid boss's blows are measured on the hero's life and go through armor.
-  const ac = pierce || (from && from.kind === 'boss' && G.stage.raid) ? 0 : Math.max(0, p.armor + 2 * G.passives.armor);
+  const ac = pierce || (from && from.kind === 'boss' && G.stage.raid) ? 0 : Math.max(0, p.armor + (G.war ? p.armorWar || 0 : 0) + 2 * G.passives.armor);
   // 공대: the boss of a raid of twenty-five strikes harder (war.js raidHurt; a little less on the hero).
   if (G.war && (G.war.raid || G.stage.jaeng) && (pierce || (from && from.kind === 'boss'))) dmg *= War.raidHeroHurt();
+  if (G.war && from && !pierce && p.lifeK > 1) dmg *= p.lifeK; // (a raid's or war's blow on the old measure: the gear curve's life no shield there)
   let taken = Math.max(1, dmg * Math.max(0.3, 20 / (20 + ac)));
   // 위험도: no blow of a monster past DANGER.blow of the hero's life (a strong one's bite ×20 felled at a stroke, no warning)
   if (from && from.m && dangerNow()) taken = Math.min(taken, p.maxHp * DANGER.blow) * perilMarkK().guard; // (위험의 각인)
   if (G.buffs.shield > G.t) taken = Math.max(1, taken / 2);
+  // 장비 성향: 방어 a point, 밸런스 (a blow of a monster or a fighter, not a red floor)
+  if (p.style && from && !pierce) taken *= (1 - p.style.tank * STYLE.tank.taken) * (p.style.balance ? 1 - STYLE.balance.taken : 1);
   // 절망 on the attacker weakens its blow; 저주 on the hero lets more through; 현무의 철옹's ward.
   if (from && from.st && from.st.despair && from.st.despair.until > G.t) taken *= 0.7;
   if (p.sts && heroStatusOn('curse')) taken *= 1.25;
@@ -16484,6 +16582,12 @@ function partyOrder() {
   return (G.partyOrder = picks.concat(rest));
 }
 
+// 동료의 장비 성향 (전체 난이도 재조정 2026-11-29, 사용자 "이러한 성향은 동료나 적의 스타일에도"): each companion leans its class's way —
+// 방어 (받는 피해 −15%), 회피 (몬스터의 한 방 12% 피함), 서포트 (5칸 안의 영웅·동료를 초마다 체력 0.25% 회복), 밸런스.
+const MATE_STYLE = {
+  of: { warrior: 'tank', lancer: 'tank', dokkaebi: 'tank', rogue: 'dodge', archer: 'dodge', reaper: 'dodge', monk: 'balance', poet: 'support', celestial: 'support', mage: 'balance', magus: 'balance' },
+  tank: 0.15, dodge: 0.12, support: 0.0025, supportR: 5,
+};
 function joinParty(cls) {
   const p = G.player;
   const def = PARTY[cls.id];
@@ -16515,6 +16619,7 @@ function joinParty(cls) {
   }
   m.maxHp = memberMaxHp(m);
   m.hp = m.maxHp;
+  m.gearStyle = MATE_STYLE.of[cls.id] || 'balance'; // 장비 성향 (MATE_STYLE)
   G.party.push(m);
   say(own ? `${name}(Lv ${m.cl})${promo ? `(${promo}차 승급)` : ''}이(가) 함께합니다. 이 사냥터를 깨면 ${cls.name}의 기록에도 남습니다.`
     : `${josa(name, '이', '가')} 파티에 들어왔습니다. (${cls.name})`, 'party');
@@ -16543,6 +16648,8 @@ function partyBodies() {
 function hurtMember(m, dmg, from = null) {
   if (m.war) return War.hurt(m, dmg, from); // 공대 (war.js): a raider's own life, guards and fall
   if (m.down || G.dead || m.hidden > G.t) return;
+  if (m.gearStyle === 'dodge' && from && from.m && Math.random() < MATE_STYLE.dodge) { floatText(m.x, m.y - 58, '회피', '#d8d0ff'); return; }
+  if (m.gearStyle === 'tank') dmg *= 1 - MATE_STYLE.tank;
   if (G.buffs.shield > G.t) dmg /= 2;
   if (G.buffs.guard > G.t) return;
   dmg *= 1 - shellWard(m); // inside the hero's 현무 shell
@@ -16658,7 +16765,13 @@ function updateParty(dt) {
     }
   }
   const p = G.player;
+  const sup = p.style && p.style.support && !G.dead ? p.style.support * STYLE.support.ally : 0; // 장비 성향 서포트: the companions near mend
   for (const m of G.party) {
+    if (sup && !m.down && m.hp < m.maxHp && tdist(m, p) <= STYLE.support.allyR) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * sup * dt);
+    if (m.gearStyle === 'support' && !m.down && !G.dead) { // (서포트 동료: 곁의 영웅·동료를 조금씩)
+      if (p.hp < p.maxHp && tdist(m, p) <= MATE_STYLE.supportR) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * MATE_STYLE.support * healK() * dt);
+      for (const o of G.party) if (o !== m && !o.down && o.hp < o.maxHp && tdist(o, m) <= MATE_STYLE.supportR) o.hp = Math.min(o.maxHp, o.hp + o.maxHp * MATE_STYLE.support * dt);
+    }
     // Party members grow with the hero, as D2 Survivors' mercenaries share its level.
     const lv = Math.max(m.baseLv || 0, Math.min(6, 1 + Math.floor((m.own ? m.cl : p.lvl) / 6)));
     if (lv !== m.lv) {
@@ -17832,7 +17945,7 @@ const WAR_INV = 0.1;
 function heal(n, sound, quiet = false) {
   if (SH) return; // (an AI's cast mends by its own rule)
   const p = G.player;
-  n = Math.min(n * healK(), p.maxHp - p.hp);
+  n = Math.min(n * healK() * (1 + (p.style ? p.style.support * STYLE.support.heal : 0)), p.maxHp - p.hp);
   if (n <= 0) return;
   p.hp += n;
   healText(p, n);
@@ -22693,7 +22806,7 @@ const War = initWar({
 const Hunt = initHunt({
   G: () => G, settings: () => settings, progress: () => progress, saveSettings: () => saveJson('bs_settings', settings), audio: () => audio,
   say, banner, emote, josa, floatText, outline, lootFeed, addEnemy, pickMonster, floorCount, huntEvent, pactOn, PACTS,
-  raidPattern, raidWave, raidMarks, killEnemy, clearStage, promoOf, nextChoice, rollMats, dropGear, levelCap, MAX_PASSIVE_LEVEL,
+  raidPattern, raidWave, raidMarks, killEnemy, clearStage, promoOf, nextChoice, rollMats, dropGear, levelCap, MAX_PASSIVE_LEVEL, mobBal,
   M: () => M, images, pic, picDrop, occ, TILE, MELEE, free, bodiesAt, heroTile, dashFrom, stats, hurtEnemy, applyStatus, around, later, addFx, fxBudget,
   walled: (tx, ty) => !!(G.arena && !Hunt.open(tx, ty)),
   heroStatus, towards, step, leave, relocate: (e, at) => { leave(e); place(e, at[0], at[1]); }, propsNear: () => G.seenProps || [],
