@@ -50,13 +50,13 @@ export const PACE = {
 
 // 판 중 사건: what each of the run's events gives (위험 감수·광폭 도전 are no longer taken).
 export const PATHS = {
-  elite: { name: '정예 토벌', desc: '챔피언 무리 ×2 · 재료 ×1.5' },
-  treasure: { name: '보물 사냥', desc: '보물 도깨비 3회 · 돈 ×1.6' },
-  swift: { name: '속공', desc: '토벌도 ×1.3 · 몬스터 걸음 +15%' },
-  pact: { name: '위험 감수', desc: '규약 하나를 켬 · 그 보상' },
-  jar: { name: '회복 항아리', desc: '체력 가득 · 회복약 셋' },
+  elite: { name: '정예 토벌', desc: '챔피언 무리 ×2, 재료 ×1.5' },
+  treasure: { name: '보물 사냥', desc: '보물 도깨비 3회, 돈 ×1.6' },
+  swift: { name: '속공', desc: '토벌도 ×1.3, 몬스터 걸음 +15%' },
+  pact: { name: '위험 감수', desc: '규약 하나를 켜고 그 보상을 받음' },
+  jar: { name: '회복 항아리', desc: '체력 가득, 회복약 셋' },
   tune: { name: '정비', desc: '보스 전 카드 한 장 고르기' },
-  rage: { name: '광폭 도전', desc: '보스 광폭화 상태로 · 보상 ×1.3' },
+  rage: { name: '광폭 도전', desc: '광폭화한 보스와 싸움, 보상 ×1.3' },
 };
 const CHOICES = [
   // (no longer asked: each is taken for the player — see ask())
@@ -480,7 +480,7 @@ function campTick(G, floor) {
     for (let i = 0; i < TERR.coins; i++) G.drops.push({ x: c.x * A.TILE + A.TILE / 2 + (i - 1) * 18, y: c.y * A.TILE + A.TILE - 6, kind: 'coin' });
     const chest = TERR.chest && H.campsCleared % TERR.chest === 0;
     if (chest) G.drops.push({ x: c.x * A.TILE + A.TILE / 2, y: c.y * A.TILE + A.TILE + 10, kind: 'chest' });
-    if (chest) A.say(`무리 ${H.campsCleared}개 소탕 — 보물 상자!`, 'sys');
+    if (chest) A.say(`무리 ${H.campsCleared}개 소탕! 보물 상자가 나왔습니다.`, 'sys');
     else if (H.campsCleared === 1) A.say(`무리를 소탕했습니다! (${TERR.chest}개마다 보물 상자)`);
     note('camp');
   }
@@ -663,7 +663,7 @@ function slamTick() {
   G.marks.push(mk);
   by.windup = mk.at;
   G.teleN = (G.teleN || 0) + 1;
-  if (G.t - (H.slamSaid || -99) > 30) { H.slamSaid = G.t; A.say(`${by.name || '정예'}이(가) 강타를 모읍니다 — 붉은 칸에서 벗어나세요! (떨어지기 직전 질주: 간파)`, 'warn'); }
+  if (G.t - (H.slamSaid || -99) > 30) { H.slamSaid = G.t; A.say(`${by.name || '정예'}이(가) 강타를 모읍니다. 붉은 칸에서 벗어나세요! (떨어지기 직전 질주: 간파)`, 'warn'); }
   note('slam:' + shape);
 }
 /** A slam fell: the hero out of it by a 질주 just before (간파), or struck (game.js raidMarks). */
@@ -725,7 +725,7 @@ function beats(dt) {
   const G = A.G(), H = G.hunt, t = G.t;
   if (!H.intro && t >= PACE.introAt) {
     H.intro = true;
-    A.banner(`${G.stage.name} · ${G.stage.intro || ''}`.slice(0, 40));
+    A.banner(`${G.stage.name}: ${G.stage.intro || ''}`.slice(0, 40));
     A.huntEvent(Math.random() < 0.5 ? 'march' : 'ring');
     note('intro');
   }
@@ -892,7 +892,7 @@ function harvest() {
     G.drops.push({ x: G.player.x, y: G.player.y + 14, kind: 'chest' });
     for (let i = 0; i < 4; i++) G.drops.push({ x: G.player.x + (i - 1.5) * 18, y: G.player.y - 12, kind: 'coin' });
     gain(0.04);
-    A.banner(clean ? '몰이 완수 · 무피해 수확!' : '몰이 완수 · 수확!');
+    A.banner(clean ? '몰이 완수, 무피해 수확!' : '몰이 완수, 수확!');
     G.shake = Math.max(G.shake || 0, 0.2);
     note('event:harvest');
   } else {
@@ -916,7 +916,7 @@ function fieldTick() {
     e.hp = e.maxHp = bossLifeOld() * F.life;
     e.patT = t + 3;
     H.fieldBoss = e;
-    A.banner(`필드 보스 · 떠도는 ${G.boss.name}!`);
+    A.banner(`필드 보스: 떠도는 ${G.boss.name}!`);
     A.say(`떠도는 ${A.josa(G.boss.name, '이', '가')} 나타났습니다! 붉은 칸을 피하며 잡으면 레이드주화를 얻습니다.`, 'warn');
     const au = A.audio();
     if (au) au.play('boss');
@@ -1281,7 +1281,7 @@ function takePath(k, event = false) {
   H.paths[k] = true;
   note('cross:' + k);
   if (k !== 'tune') {
-    A.say(`${event ? '' : '선택: '}${PATHS[k].name} — ${PATHS[k].desc}`, 'sys');
+    A.say(`${event ? '' : '선택: '}${PATHS[k].name}: ${PATHS[k].desc}`, 'sys');
     A.banner(PATHS[k].name);
   }
   if (k === 'elite') champs(1);
@@ -1312,9 +1312,9 @@ function stepK() {
 function clockText() {
   const G = A.G(), H = G.hunt;
   if (!H) return null;
-  if (G.endless) return G.endEnd ? `소탕 · 남은 시간 ${Math.max(0, Math.ceil(G.endEnd - G.t))}초` : '계속 사냥';
-  if (G.bossT !== undefined) return G.cleared ? '' : `${G.boss.name}${G.enraged ? ' · 광폭화' : ''}`;
-  return `토벌도 ${Math.floor(H.prog * 100)}% · ${['', '돌입', '목표', '보스'][H.act]}`;
+  if (G.endless) return G.endEnd ? `소탕: 남은 시간 ${Math.max(0, Math.ceil(G.endEnd - G.t))}초` : '계속 사냥';
+  if (G.bossT !== undefined) return G.cleared ? '' : `${G.boss.name}${G.enraged ? ' (광폭화)' : ''}`;
+  return `토벌도 ${Math.floor(H.prog * 100)}%, ${['', '돌입', '목표', '보스'][H.act]}`;
 }
 
 /** Where the gauge stands: under the map's name, or under the leader's bar while it shows. */
@@ -1420,7 +1420,7 @@ function momentumKill() {
       m.nextFrenzy = c.n + 250;
       m.frenzyAgain = G.t + FRENZY_GAP;
       G.shake = Math.max(G.shake, 0.25);
-      A.banner('폭주! 피해 +25% · 경험치·토벌도 ×1.5');
+      A.banner('폭주! 피해 +25%, 경험치와 토벌도 ×1.5');
       G.flash = G.t;
       note('elite:frenzy');
     } else A.floatText(G.player.x, G.player.y - 70, MOMENTUM_NAME[want], '#ffd84a', true);
@@ -1720,7 +1720,7 @@ export const GROUPS = {
   sea: { name: '바다', light: 0.85, tint: 'rgba(40,160,170,0.14)' },
   isle: { name: '환상의 섬', light: 0.9, tint: 'rgba(90,200,80,0.08)' },
   newisle: { name: '하월·사휘도', light: 0.9 },
-  house: { name: '집·탑', light: 0.75 },
+  house: { name: '집과 탑', light: 0.75 },
   hell: { name: '지옥', light: 0.75, tint: 'rgba(230,50,20,0.16)' },
   sky: { name: '하늘 아래', light: 0.9, tint: 'rgba(255,140,40,0.12)' },
   abyss: { name: '끝없는 지옥', light: 1 },
@@ -1882,8 +1882,8 @@ function goalStart() {
   if (lim && H.mode !== 'rush') g.limit = G.t + lim;
   // 심연 개편: 정한 자리(룬·방·의식진)가 있는 땅은 그 자리에 (abyss.js goalSpots)
   g.fixed = goalSpots(G, gd.kind);
-  A.banner(`목표 · ${g.label}${lim ? ` (${lim}초)` : ''}`);
-  A.say(`목표: ${g.label}${lim ? ` — ${lim}초 안에 (보상: 보물 상자·돈, ${Math.round(lim * GOAL_TUNE.fast)}초 안이면 상자 하나 더)` : ''}`, 'sys');
+  A.banner(`목표: ${g.label}${lim ? ` (${lim}초)` : ''}`);
+  A.say(`목표: ${g.label}${lim ? `, ${lim}초 안에 (보상: 보물 상자와 돈, ${Math.round(lim * GOAL_TUNE.fast)}초 안이면 상자 하나 더)` : ''}`, 'sys');
   note('goal:start');
   const k = g.kind;
   if (k === 'collect') for (let i = 0; i < g.n; i++) g.items.push({ at: spotNear(5 + i * 2, 9 + i * 2), done: false });
@@ -1983,7 +1983,7 @@ function goalDone(ok) {
   for (const e of G.enemies) if (e.goal && e.hp > 0 && e.kind !== 'mini') { e.hp = 0; A.killEnemy(e); }
   if (ok) {
     const took = G.t - g.at, lim = g.limit ? g.limit - g.at : 0, fast = lim && took <= lim * GOAL_TUNE.fast;
-    A.banner(`목표 달성 · ${g.label}${fast ? ' · 신속 달성!' : ''}`);
+    A.banner(`목표 달성: ${g.label}${fast ? ' (신속 달성!)' : ''}`);
     gain(0.1);
     A.G().drops.push({ x: G.player.x, y: G.player.y + 26, kind: 'chest' });
     if (fast) A.G().drops.push({ x: G.player.x + 30, y: G.player.y + 26, kind: 'chest' });
@@ -1993,13 +1993,13 @@ function goalDone(ok) {
     G.slowmo = Math.max(G.slowmo || 0, 0.3);
     if (A.audio()) A.audio().play('levelup');
   } else {
-    A.banner(`목표 실패 · ${g.label}`);
+    A.banner(`목표 실패: ${g.label}`);
     A.say(`목표 실패: ${g.label}`, 'warn');
     G.shake = Math.max(G.shake || 0, 0.4);
   }
   note(ok ? 'goal:done' : 'goal:fail');
   // 심연 개편: 봉인된 보스 방의 결계가 풀린다 (이루었든 못 이루었든 — 보스와는 싸워야 하니; 못 이루면 보물 상자 없이)
-  openGate(G, () => { A.banner(ok ? '결계가 풀렸다 — 보스 방이 열렸다' : '결계가 저절로 약해져 보스 방이 열렸다'); A.say('봉인된 보스 방의 결계가 풀렸습니다 (붉은 결계가 있던 길).', 'sys'); });
+  openGate(G, () => { A.banner(ok ? '결계가 풀렸다! 보스 방이 열렸다' : '결계가 저절로 약해져 보스 방이 열렸다'); A.say('봉인된 보스 방의 결계가 풀렸습니다 (붉은 결계가 있던 길).', 'sys'); });
 }
 
 /** A spawning nest (파괴): a still body among the monsters, struck like one. */
@@ -2126,7 +2126,7 @@ function goalTick(dt) {
     if (!g.master && t >= g.next && g.step < g.n) {
       const who = G.mini || G.boss;
       const e = A.addEnemy(who.m, 'mini', { name: `사범 ${g.step + 1}`, scale: 1.3 }, 0, spotNear(2, 3));
-      if (e) { e.goal = 'duel'; g.master = e; A.banner(`대련 · 사범 ${g.step + 1}`); }
+      if (e) { e.goal = 'duel'; g.master = e; A.banner(`대련: 사범 ${g.step + 1}`); }
     }
     if (g.master) {
       // The crowd holds back while the master fights.
@@ -2537,7 +2537,7 @@ function drawWave(ctx, cv) {
   ctx.restore();
   ctx.font = `${Math.round(10 * s)}px G9`;
   ctx.textAlign = 'center';
-  const txt = warn ? `몰이 파도 ${Math.max(0, Math.ceil(W.until - t))}초 전` : `몰이 파도 · 남은 ${W.left || 0}/${W.total || 0}`;
+  const txt = warn ? `몰이 파도 ${Math.max(0, Math.ceil(W.until - t))}초 전` : `몰이 파도: 남은 ${W.left || 0}/${W.total || 0}`;
   A.outline(txt, cv.width / 2, hudTop(cv) + 40 * s, warn ? '#ff9a6a' : '#ffd84a');
 }
 
@@ -2547,8 +2547,8 @@ function drawGoalHud(ctx, cv) {
   if (!g || G.bossT !== undefined) return;
   const n = goalSteps(g);
   let txt = `${g.label} ${Math.min(g.step, n)}/${n}`;
-  if ((g.end || g.limit) && !g.over) txt += ` · ${Math.max(0, Math.ceil((g.end || g.limit) - G.t))}초`;
-  if (g.over) txt = `${g.label} · ${H.goalDone ? '달성' : '실패'}`;
+  if ((g.end || g.limit) && !g.over) txt += `, ${Math.max(0, Math.ceil((g.end || g.limit) - G.t))}초`;
+  if (g.over) txt = `${g.label}: ${H.goalDone ? '달성' : '실패'}`;
   ctx.font = `${Math.round(10 * s)}px G9`;
   ctx.textAlign = 'center';
   A.outline(txt, cv.width / 2, hudTop(cv) + 28 * s, g.over ? (H.goalDone ? '#9ae07a' : '#ff8a6a') : '#9ad8ff');
@@ -3135,9 +3135,9 @@ function ambientLoad(G) {
 // the fullest field, champions every half minute, materials ×1.5 and specials ×1.3).
 
 export const MODES = {
-  conquer: { name: '정복', desc: '세 막 · 숙련 ★' },
-  rush: { name: '보스 직행', desc: '기록 빌드로 · 토벌도 70%에서' },
-  sweep: { name: '소탕', desc: '보스 없이 2:30 · 재료 ×1.5' },
+  conquer: { name: '정복', desc: '세 막, 숙련 ★' },
+  rush: { name: '보스 직행', desc: '기록한 빌드로 토벌도 70%부터' },
+  sweep: { name: '소탕', desc: '보스 없이 2:30, 재료 ×1.5' },
 };
 
 function starTotal() {

@@ -182,7 +182,7 @@ export function raidSeals(G, W, api) {
     st.up = false;
     st.n++;
     api.banner('심연의 봉인이 깨졌다! 보스가 휘청인다');
-    api.say('심연의 봉인석을 모두 부쉈습니다 — 보스가 다시 온전히 피해를 받습니다.', 'sys');
+    api.say('심연의 봉인석을 모두 부쉈습니다. 보스가 다시 온전히 피해를 받습니다.', 'sys');
     W.boss.stun = Math.max(W.boss.stun || 0, 2.5);
   }
   // (QA 2026-11-28: 3페이즈 가운데 섬의 봉인은 봇 8판 중 7판이 끝까지 못 깨 보스가 마지막 2분을 절반 피해로 버텼다 — 봉인은 S.last초 뒤 저절로
@@ -212,8 +212,8 @@ export function raidSeals(G, W, api) {
   st.until = G.t + (S.last || 1e9);
   api.bubble('심연이 나를 감싼다!');
   const where = ph === 1 ? '위 곁 섬 둘' : '가운데 곁 섬 둘';
-  api.banner(`심연의 봉인 — ${where}의 봉인석을 부숴라 (${S.last}초 동안 보스 피해 −${Math.round((1 - S.guard) * 100)}%)`);
-  api.say(`[심연의 봉인] 보스가 봉인으로 몸을 감쌌습니다. 계단·줄다리로 이어진 ${where}의 봉인석(붉은 고리)을 부수세요 — 그동안 보스는 피해를 절반만 받습니다.`, 'warn');
+  api.banner(`심연의 봉인: ${where}의 봉인석을 부숴라 (${S.last}초 동안 보스 피해 −${Math.round((1 - S.guard) * 100)}%)`);
+  api.say(`[심연의 봉인] 보스가 봉인으로 몸을 감쌌습니다. 계단과 줄다리로 이어진 ${where}의 봉인석(붉은 고리)을 부수세요. 그동안 보스는 피해를 절반만 받습니다.`, 'warn');
 }
 /** The boss's guard while its seal stands (war.js raidGuarded). */
 export function sealGuard(W) {

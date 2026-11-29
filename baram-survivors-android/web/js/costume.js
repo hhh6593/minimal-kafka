@@ -41,7 +41,7 @@ export const COLLECT = [
 // under a hidden hat. Free and always owned, like 코디 없음, and listed right after it.
 export const HIDE = 'hide';
 const HIDE_NAME = { helmet: '투명 모자', cape: '투명 망토', shield: '투명 방패' };
-const HIDE_WHAT = { helmet: '투구·모자', cape: '망토', shield: '방패' };
+const HIDE_WHAT = { helmet: '투구/모자', cape: '망토', shield: '방패' };
 // The layers a slot's piece is drawn in (a shield look's far part is its own layer, sback).
 const SLOT_LAYERS = { helmet: ['helmet'], cape: ['cape'], shield: ['shield', 'sback'] };
 // 아바타 프리셋: each class keeps this many whole looks (progress.costume.presets[cls]).
@@ -743,9 +743,9 @@ function tabCount(cls, kind) {
 
 function buildCoordi() {
   const cls = A.cls(), items = costumeItems(), p = A.progress();
-  $('#coordi-title').textContent = `코디 · ${cls.name}`;
+  $('#coordi-title').textContent = `${cls.name}의 코디`;
   const total = Object.values(items).filter(it => !isFree(it)).length;
-  $('#coordi-gold').innerHTML = (A.walletHTML ? A.walletHTML(p.gold, p.coins) : `${A.won(p.gold || 0)} · 레이드주화 ${p.coins || 0}`) + `<span class="wcollect">수집 ${ownedCount()}/${total}</span>`;
+  $('#coordi-gold').innerHTML = (A.walletHTML ? A.walletHTML(p.gold, p.coins) : `${A.won(p.gold || 0)}, 레이드주화 ${p.coins || 0}`) + `<span class="wcollect">수집 ${ownedCount()}/${total}</span>`;
   const tb = $('#coordi-tabs');
   tb.innerHTML = '';
   const kinds = KINDS.filter(([k]) => k === 'pet' || Object.values(items).some(it => it.kind === k && canWear(cls, it)));
@@ -869,13 +869,13 @@ function paintRows() {
           d.onclick = () => { delete trial[tab]; pick = null; repaint(cls); };
         } else if (c.hide) {
           d.className = 'forge-item ready' + (trial[tab] === HIDE ? ' on' : '');
-          d.innerHTML = `<div class="noimg hide">숨김</div><b>${HIDE_NAME[tab]}</b><small>${HIDE_WHAT[tab]} 숨기기 · 무료</small>`;
+          d.innerHTML = `<div class="noimg hide">숨김</div><b>${HIDE_NAME[tab]}</b><small>${HIDE_WHAT[tab]} 숨기기 (무료)</small>`;
           d.onclick = () => { trial[tab] = HIDE; pick = null; repaint(cls); };
         } else {
           const it = items[c.id], free = isFree(it), o = free || own[c.id], g = GRADES[it.grade];
           d.className = 'forge-item' + (trial[tab] === c.id ? ' on' : '') + (o ? ' ready' : ' done');
           d.innerHTML = (it.icon ? `<img loading="lazy" decoding="async" src="assets/${it.icon}" alt="">` : '<div class="noimg"></div>')
-            + `<b>${it.name}</b>` + (free ? '<small>무료</small>' : `<small style="color:${g.color}">${g.name}${o ? ' · 보유' : ''}</small>`) + (o === 2 ? '<em>NEW</em>' : '');
+            + `<b>${it.name}</b>` + (free ? '<small>무료</small>' : `<small style="color:${g.color}">${g.name}${o ? ' (보유)' : ''}</small>`) + (o === 2 ? '<em>NEW</em>' : '');
           if (o === 2) seen.add(c.id);
           d.onclick = () => { trial[tab] = c.id; pick = c.id; repaint(cls); };
         }
@@ -899,11 +899,11 @@ function repaint(cls) {
 
 function howToGet(it, inShop) {
   const g = GRADES[it.grade];
-  if (it.musin) return `${it.musin.gate} 승리 시 획득(남·여, 모든 직업 공용)`;
-  if (it.peril) return `위험도 ${ROMAN_C[it.peril]} 이상으로 사냥터를 정복할 때만 획득(그 위험도의 첫 정복은 확정) — 상점·뽑기에는 없음`;
+  if (it.musin) return `${it.musin.gate} 승리 시 획득(남녀, 모든 직업 공용)`;
+  if (it.peril) return `위험도 ${ROMAN_C[it.peril]} 이상으로 사냥터를 정복할 때만 획득(그 위험도의 첫 정복은 확정). 상점과 뽑기에는 없음`;
   if (it.grade <= 1) return `${A.won(g.gold)}에 구매`;
-  if (it.grade <= 3) return inShop ? `상점 진열 중: 레이드주화 ${g.coins}개` : '상점 진열(6시간마다 바뀜)·뽑기·레이드·대항전·보스에서 얻습니다';
-  return '뽑기, 레이드·대항전 승리, 보스의 보물에서만 획득';
+  if (it.grade <= 3) return inShop ? `상점 진열 중: 레이드주화 ${g.coins}개` : '상점 진열(6시간마다 바뀜), 뽑기, 레이드, 대항전, 보스에서 얻습니다';
+  return '뽑기, 레이드와 대항전 승리, 보스의 보물에서만 획득';
 }
 
 function buyButton(id, after) {
@@ -945,12 +945,12 @@ function buildDetail(detail, cls) {
       + `${tab === 'helmet' ? ', 머리(고른 헤어)가 보입니다' : ''}.</small>`;
   } else if (it) {
     const g = GRADES[it.grade], own = ownsCostume(id);
-    const note = it.kind === 'weapon' || it.kind === 'shield' ? ' · 모습만: 장비 창에는 실제 무기·별·용무기 단계 그대로'
-      : it.kind === 'pet' ? ' · 사냥·마을·레이드·대항전에서 뒤를 따라다님'
-        : isFree(it) ? ' · 언제든 무료로 변경(머리 전체를 덮는 모자를 쓰면 머리카락이 가려집니다)' : ' · 능력치는 장비 그대로';
+    const note = it.kind === 'weapon' || it.kind === 'shield' ? '<br>모습만 바뀝니다. 장비 창에는 실제 무기, 별, 용무기 단계가 그대로 보입니다'
+      : it.kind === 'pet' ? '<br>사냥터, 마을, 레이드, 대항전에서 뒤를 따라다닙니다'
+        : isFree(it) ? '<br>언제든 무료로 바꿀 수 있습니다 (머리 전체를 덮는 모자를 쓰면 머리카락이 가려집니다)' : '<br>능력치는 장비 그대로입니다';
     info.innerHTML = isFree(it) ? `<b>${it.name}</b> <span>${it.kind === 'hair' ? '헤어' : '얼굴'}</span><br><small>연의 ${it.kind === 'hair' ? '미용실' : '성형외과'}${note}</small>`
-      : `<b>${it.name}</b> <span style="color:${g.color}">${g.name}</span>${it.set ? ` <small>· ${it.set}</small>` : ''}<br>`
-      + `<small>${own ? '보유' : howToGet(it, shop().ids.includes(id))}${it.whole ? ' · 머리 전체를 덮는 장식' : ''}${note}</small>`;
+      : `<b>${it.name}</b> <span style="color:${g.color}">${g.name}</span>${it.set ? ` <small>(${it.set})</small>` : ''}<br>`
+      + `<small>${own ? '보유' : howToGet(it, shop().ids.includes(id))}${it.whole ? '<br>머리 전체를 덮는 장식' : ''}${note}</small>`;
     const b = buyButton(id, () => buildCoordi());
     if (b) info.append(document.createElement('br'), b);
   } else info.innerHTML = '<small>선택한 코디를 미리 입어 봅니다. 보유한 코디만 저장됩니다.</small>';
@@ -1024,7 +1024,7 @@ function dyeRow(cls, detail) {
     const o = ownsDye(d.id);
     b.className = 'dyesw' + (trial.dye === d.id ? ' on' : '') + (o ? ' own' : '');
     b.style.background = d.hex;
-    b.title = `${d.name} 염색약${o ? ' · 보유' : ' · ' + dyeCost(d)}`;
+    b.title = `${d.name} 염색약${o ? ', 보유' : ', ' + dyeCost(d)}`;
     b.onclick = () => { trial.dye = d.id; buildDetail(detail, cls); };
     row.append(b);
   }
@@ -1118,7 +1118,7 @@ function presetRow(cls) {
     const now = pr && !presetSave && sameLook(presetWear(cls.id, pr), worn);
     b.className = 'btn' + (pr ? ' full' : '') + (presetSave ? ' pick' : '') + (now ? ' on' : '');
     b.textContent = pr && !presetSave ? (pr.name.length > 5 ? String(i + 1) : pr.name.replace(/^프리셋 /, '')) : String(i + 1);
-    b.title = pr ? `${pr.name} · ${Object.keys(pr.wear).length}칸` : '빈 칸';
+    b.title = pr ? `${pr.name}, ${Object.keys(pr.wear).length}칸` : '빈 칸';
     b.onclick = () => {
       if (presetSave) {
         presetSave = false;
@@ -1148,7 +1148,7 @@ function itemCell(id, extra) {
   const it = costumeItems()[id], g = GRADES[it.grade], d = document.createElement('div');
   d.className = 'forge-item' + (ownsCostume(id) ? ' ready' : '');
   d.innerHTML = (it.icon ? `<img loading="lazy" src="assets/${it.icon}" alt="">` : '<div class="noimg"></div>')
-    + `<b>${it.name}</b><small style="color:${g.color}">${g.name} · ${KINDS.find(([k]) => k === it.kind)[1]}${extra || ''}</small>`;
+    + `<b>${it.name}</b><small style="color:${g.color}">${g.name}, ${KINDS.find(([k]) => k === it.kind)[1]}${extra || ''}</small>`;
   return d;
 }
 
@@ -1169,7 +1169,7 @@ function buildShop(detail, cls) {
   let sel = pick && s.ids.includes(pick) ? pick : null;
   staticList(s.ids.map(id => {
     const it = items[id], g = GRADES[it.grade];
-    const d = itemCell(id, ` · ${g.gold ? A.won(g.gold) : '주화 ' + g.coins}`);
+    const d = itemCell(id, `, ${g.gold ? A.won(g.gold) : '주화 ' + g.coins}`);
     if (sel === id) d.classList.add('on');
     d.onclick = () => {
       pick = id;
@@ -1183,7 +1183,7 @@ function buildShop(detail, cls) {
   detail.innerHTML = '<canvas id="coordi-preview" width="400" height="136"></canvas>';
   const info = document.createElement('div');
   info.className = 'coordi-info';
-  info.innerHTML = `<b>코디 상점</b><br><small>희귀·영웅 코디와 환수는 진열됐을 때만 레이드주화로 구매할 수 있습니다. ${Math.ceil(left / 60000)}분 뒤 진열이 바뀝니다. 일반·고급은 각 칸에서 언제든 전으로 구매합니다.</small>`;
+  info.innerHTML = `<b>코디 상점</b><br><small>희귀와 영웅 등급의 코디와 환수는 진열됐을 때만 레이드주화로 구매할 수 있습니다. ${Math.ceil(left / 60000)}분 뒤 진열이 바뀝니다. 일반과 고급은 각 칸에서 언제든 전으로 구매합니다.</small>`;
   if (sel) {
     const it = items[sel];
     info.innerHTML += `<br><b>${it.name}</b> <span style="color:${GRADES[it.grade].color}">${GRADES[it.grade].name}</span>`
@@ -1208,8 +1208,8 @@ function buildPull(detail) {
   detail.innerHTML = '';
   const info = document.createElement('div');
   info.className = 'coordi-info';
-  const rate = PULL.rate.map((r, g) => `${GRADES[g].name} ${r}%`).join(' · ');
-  info.innerHTML = `<b>코디 뽑기</b><br><small>미보유 코디·환수 하나를 뽑습니다(중복 없음). ${rate}. 10회는 마지막 한 번이 희귀 이상을 보장합니다. 능력치는 없고, 수집 수만큼 코디 수집 효과가 오릅니다.</small>`;
+  const rate = PULL.rate.map((r, g) => `${GRADES[g].name} ${r}%`).join(', ');
+  info.innerHTML = `<b>코디 뽑기</b><br><small>없는 코디나 환수 하나를 뽑습니다(중복 없음). ${rate}. 10회는 마지막 한 번이 희귀 이상을 보장합니다. 능력치는 없고, 수집 수만큼 코디 수집 효과가 오릅니다.</small>`;
   const row = document.createElement('div');
   row.className = 'coordi-actions';
   row.style.marginTop = '6px';
@@ -1246,7 +1246,7 @@ function buildCollect(detail) {
     return el;
   }));
   detail.innerHTML = `<div class="coordi-info"><b>코디 수집 ${b.n}개</b> <small>(코디와 환수 모두)</small><br><small>모든 직업 공용: 체력 +${b.hp}, 방어 +${b.armor}, 피해 +${Math.round(b.dmg * 100)}%`
-    + `${b.next ? ` · 다음 ${b.next[0]}개` : ' · 모두 해금'}</small><br><small>일반·고급 코디는 언제든 전으로, 희귀·영웅은 상점 진열 때 레이드주화로 구매합니다. 뽑기(전), 레이드·대항전 승리, 사냥터 보스의 보물에서도 획득합니다. 전설은 뽑기와 보상에서만 나옵니다.</small></div>`;
+    + `${b.next ? `, 다음 ${b.next[0]}개` : ', 모두 해금'}</small><br><small>일반과 고급 코디는 언제든 전으로, 희귀와 영웅은 상점 진열 때 레이드주화로 구매합니다. 뽑기(전), 레이드와 대항전 승리, 사냥터 보스의 보물에서도 획득합니다. 전설은 뽑기와 보상에서만 나옵니다.</small></div>`;
 }
 
 // The dress room's sheets (a trial look's layers, a pet's), each decoded into a bitmap of its own

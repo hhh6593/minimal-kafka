@@ -295,7 +295,7 @@ export function gyeokText(id, cls = null) {
   if (g.dmg) bits.push(g.area ? '주변 피해' : g.targets ? `${g.targets}명 피해` : '추가 피해');
   if (g.st) bits.push(STATUS[g.st[0]].name);
   if (g.st2) bits.push(STATUS[g.st2[0]].name);
-  if (g.heal) bits.push(`체력·마력 ${g.heal * 100}% 회복`);
+  if (g.heal) bits.push(`체력과 마력 ${g.heal * 100}% 회복`);
   if (g.drain) bits.push('흡혈');
   if (g.self) bits.push({ power: '공격 강화', speed: '이동 속도', pierce: '관통', ward: '받는 피해 감소' }[g.self[0]]);
   const m = g.mech;
@@ -312,10 +312,10 @@ export function gyeokText(id, cls = null) {
     if (m.rays) bits.push('빛기둥');
     if (m.rally) bits.push('아군 공격 강화');
     if (m.cleanse) bits.push('상태 해제');
-    if (m.taunt) bits.push('도발·가시');
+    if (m.taunt) bits.push('도발, 가시');
   }
   if (g.cdCut) bits.push(`핵심 기술 재사용 -${Math.round(g.cdCut * 100)}%`);
-  return `${g.name}: ${when} ${Math.round(g.chance * 100)}%${g.cd ? ` (재사용 ${g.cd}초)` : ''} · ${bits.join(' · ')}`;
+  return `${g.name}: ${when} ${Math.round(g.chance * 100)}%${g.cd ? ` (재사용 ${g.cd}초)` : ''}, ${bits.join(', ')}`;
 }
 
 // Each boss's status (research: S/gyeok/research.md §5) — what its specials carry and what its

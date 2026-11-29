@@ -84,7 +84,7 @@ export function leagueGain(L, o) {
   if (tk) parts.push([`기여 ${o.tier}`, tk]);
   if (won && L.streak >= 1) parts.push([`${L.streak + 1}연승`, Math.min(16, 4 * L.streak)]);
   if (won && o.day && L.day !== o.day) parts.push(['오늘 첫 승', 25]);
-  if (won && o.rule) parts.push([`주간 규칙 · ${o.rule}`, 6]);
+  if (won && o.rule) parts.push([`주간 규칙: ${o.rule}`, 6]);
   let delta = parts.reduce((a, p) => a + p[1], 0);
   // (백호 난투, three minutes: 0.7 of a war's points)
   if (o.short) { const d2 = Math.round(delta * 0.7); parts.push(['3분 난투 ×0.7', d2 - delta]); delta = d2; }
@@ -117,10 +117,10 @@ export function leagueApply(pr, o) {
 // One a week, in turn (the Monday week), for every 대항전 and 「쟁」 of the week. war.js reads the numbers.
 export const WAR_RULES = [
   { id: 'shrine', name: '신단의 주', desc: '전장 신단이 더 자주(45초마다) 깨어나고, 신단의 힘이 1.5배로 오래 간다.', shrineEvery: 45, shrineK: 1.5 },
-  { id: 'blood', name: '혈풍', desc: '적을 쓰러뜨린 자는 체력 15%를 되찾고, 처치 점수(백호전·쟁)가 1.5배.', killHeal: 0.15, killPts: 1.5 },
-  { id: 'comeback', name: '역전의 기세', desc: '뒤지는 문파는 점수 차만큼 공격이 강해진다(최대 +15%) — 끝까지 알 수 없다.', comeback: 0.15 },
+  { id: 'blood', name: '혈풍', desc: '적을 쓰러뜨린 자는 체력 15%를 되찾고, 처치 점수(백호전, 쟁)가 1.5배.', killHeal: 0.15, killPts: 1.5 },
+  { id: 'comeback', name: '역전의 기세', desc: '뒤지는 문파는 점수 차만큼 공격이 강해진다(최대 +15%). 끝까지 알 수 없다.', comeback: 0.15 },
   { id: 'supply', name: '보급 풍년', desc: '보급 상자가 두 배로 나오고, 운반 효과가 1.5배.', crateK: 2, deliverK: 1.5 },
-  { id: 'siege', name: '공성 병기', desc: '현무전 충차가 더 튼튼하고 빨리 다시 만들어지며, 백호·청룡·주작전엔 진영대장이 25% 단단하다.', ramK: 1.5, cmdHpK: 1.25 },
+  { id: 'siege', name: '공성 병기', desc: '현무전 충차가 더 튼튼하고 빨리 다시 만들어지며, 백호전, 청룡전, 주작전엔 진영대장이 25% 단단하다.', ramK: 1.5, cmdHpK: 1.25 },
 ];
 /** The week's rule (window.__warRule overrides it for tests). */
 export function warRule(week = gwoeWeek()) {
@@ -139,10 +139,10 @@ export function warRule(week = gwoeWeek()) {
 export const GUILD_SKILLS = [
   { id: 'shrine', row: 0, name: '신단 수호', per: 3, desc: n => `우리가 차지한 신단의 힘이 ${n}초 더 간다` },
   { id: 'rise', row: 0, name: '회생술', per: 0.3, desc: n => `우리 문파가 쓰러진 뒤 ${n.toFixed(1)}초 빨리 일어난다 (영웅 포함, 쟁도)` },
-  { id: 'ram', row: 1, name: '공성 장인', per: 0.06, desc: n => `현무전: 우리 충차 체력 +${Math.round(n * 100)}% · 수성에서 적 충차를 ${Math.round(n * 100)}% 빨리 태운다` },
+  { id: 'ram', row: 1, name: '공성 장인', per: 0.06, desc: n => `현무전: 우리 충차 체력 +${Math.round(n * 100)}%, 수성에서 적 충차를 ${Math.round(n * 100)}% 빨리 태운다` },
   { id: 'supply', row: 1, name: '보급로', per: 0.06, desc: n => `우리가 나른 보급 상자의 효과 +${Math.round(n * 100)}%` },
-  { id: 'tactic', row: 2, name: '분대 전술', per: 0.05, desc: n => `전술 키(집중·총공격·후퇴) 대기 −${Math.round(n * 100)}% · 집중한 적에게 피해 +${Math.round(n * 50)}%p` },
-  { id: 'banner', row: 2, name: '문파 깃발', per: 0.06, desc: n => `신단·쟁 신단을 ${Math.round(n * 100)}%, 거점을 ${Math.round(n * 50)}% 빨리 차지한다` },
+  { id: 'tactic', row: 2, name: '분대 전술', per: 0.05, desc: n => `전술 키(집중, 총공격, 후퇴) 대기 −${Math.round(n * 100)}%, 집중한 적에게 피해 +${Math.round(n * 50)}%p` },
+  { id: 'banner', row: 2, name: '문파 깃발', per: 0.06, desc: n => `전장과 쟁의 신단을 ${Math.round(n * 100)}%, 거점을 ${Math.round(n * 50)}% 빨리 차지한다` },
 ];
 export const GUILD_MAX = 3;
 export const GUILD_COST = [20, 40, 70];
@@ -199,14 +199,14 @@ export function guildK(pr, id) {
 // Four a week (the Monday week), the same four all week, always one of the 신단 ones; each pays 문파 공훈 and a little 전 or
 // 레이드주화, claimed at the 관원's 의뢰판 (game.js) or on the war board. war.js counts them at a war's end (goalsAfter).
 export const LEAGUE_GOALS = [
-  { id: 'shrine', text: '신단 5개 차지 (우리 문파, 대항전·난투)', need: 5, gh: 25, gold: 3000 },
+  { id: 'shrine', text: '신단 5개 차지 (우리 문파, 대항전이나 난투)', need: 5, gh: 25, gold: 3000 },
   { id: 'jshrine', text: '쟁 신단 3개 차지', need: 3, gh: 25, gold: 3000 },
   { id: 'ram', text: '충차 3번 막기 (현무 수성에서 부수기)', need: 3, gh: 25, gold: 3000 },
   { id: 'nan', text: '백호 난투 3승', need: 3, gh: 20, gold: 2500 },
   { id: 'win', text: '대항전 5승', need: 5, gh: 30, coins: 20 },
   { id: 'pts', text: '리그 점수 +150', need: 150, gh: 30, coins: 15 },
   { id: 'gate', text: '충차를 성문에 2번 붙이기 (현무 공성)', need: 2, gh: 20, gold: 2500 },
-  { id: 'sgrade', text: '대항전·쟁 기여 S 3번', need: 3, gh: 25, coins: 15 },
+  { id: 'sgrade', text: '대항전이나 쟁에서 기여 S 3번', need: 3, gh: 25, coins: 15 },
 ];
 export const leagueGoalDef = id => LEAGUE_GOALS.find(g => g.id === id);
 export function leagueGoals(pr, week = gwoeWeek()) {
@@ -245,7 +245,7 @@ export function leagueGoalClaim(pr, id) {
   pr.coins = (pr.coins || 0) + (g.coins || 0);
   return g;
 }
-export const leagueGoalReward = g => [`문파 공훈 ${g.gh}`, g.gold ? `전 ${g.gold.toLocaleString()}` : '', g.coins ? `레이드주화 ${g.coins}` : ''].filter(Boolean).join(' · ');
+export const leagueGoalReward = g => [`문파 공훈 ${g.gh}`, g.gold ? `전 ${g.gold.toLocaleString()}` : '', g.coins ? `레이드주화 ${g.coins}` : ''].filter(Boolean).join(', ');
 
 // ------------------------------------------------ 레이드 주간 변주 (엔드게임 3차, 2026-11-28)
 // The 대항전's weekly rule for the raids (the 쐐기돌 어픽스 idea): one of five a week (the same Monday week, two weeks off the
@@ -256,11 +256,11 @@ export const leagueGoalReward = g => [`문파 공훈 ${g.gh}`, g.gold ? `전 ${g
 // a second — the drawn tiles are what burn); bond: 공대원 `n` within `r` tiles → blows ×dmg, blows taken ×taken, alone ×alone;
 // iron: the boss takes ×bossTaken but its 무력화 gauge breaks `groK` faster and, broken, it takes ×groTake.
 export const RAID_AFFIXES = [
-  { id: 'fury', name: '분노', desc: '보스의 장판·탄·광역기가 25% 빨리 온다', paceK: 0.8, rew: 0.3 },
+  { id: 'fury', name: '분노', desc: '보스의 장판과 탄, 광역기가 25% 빨리 온다', paceK: 0.8, rew: 0.3 },
   { id: 'surge', name: '쇄도', desc: '보스가 부르는 쫄이 1.6배, 부를 때마다 챔피언 하나가 함께 온다', addK: 1.6, champ: 1, rew: 0.2 },
-  { id: 'element', name: '원소', desc: '10초마다 공대원 발밑에 원소 장판(3×3칸)이 깔려 6초 동안 초당 체력 6%를 태운다 — 칸 밖으로', pool: { every: 10, life: 6, k: 0.06, n: 3 }, rew: 0.2 },
-  { id: 'bond', name: '결속', desc: '2칸 안에 공대원 3명 이상과 함께 서면 주는 피해 +6%·받는 피해 −10%, 아무도 없으면 받는 피해 +20%', bond: { r: 2, n: 3, dmg: 1.06, taken: 0.9, alone: 1.2 }, rew: 0.15 },
-  { id: 'iron', name: '철갑', desc: '보스가 받는 피해 −20% — 대신 무력화 게이지가 1.3배 빨리 깎이고, 무력화되면 받는 피해 +100%', bossTaken: 0.8, groK: 1.3, groTake: 2, rew: 0.25 },
+  { id: 'element', name: '원소', desc: '10초마다 공대원 발밑에 원소 장판(3×3칸)이 깔려 6초 동안 초당 체력 6%를 태운다. 칸 밖으로 피하라', pool: { every: 10, life: 6, k: 0.06, n: 3 }, rew: 0.2 },
+  { id: 'bond', name: '결속', desc: '2칸 안에 공대원 3명 이상과 함께 서면 주는 피해 +6%, 받는 피해 −10%, 아무도 없으면 받는 피해 +20%', bond: { r: 2, n: 3, dmg: 1.06, taken: 0.9, alone: 1.2 }, rew: 0.15 },
+  { id: 'iron', name: '철갑', desc: '보스가 받는 피해 −20%. 대신 무력화 게이지가 1.3배 빨리 깎이고, 무력화되면 받는 피해 +100%', bossTaken: 0.8, groK: 1.3, groTake: 2, rew: 0.25 },
 ];
 /** The week's raid affix (window.__raidAffix: an id, or 'none' for none — tests). */
 export function raidAffix(week = gwoeWeek()) {
@@ -271,7 +271,7 @@ export function raidAffix(week = gwoeWeek()) {
 /** A line for the raid's card: this week's and next week's. */
 export function raidAffixLine(week = gwoeWeek()) {
   const a = raidAffix(week), b = typeof window !== 'undefined' && window.__raidAffix ? null : raidAffix(week + 1);
-  return a ? `이번 주 레이드 변주 「${a.name}」 — ${a.desc} · 이기면 레이드주화 +${Math.round(a.rew * 100)}%${b && b !== a ? ` · 다음 주 「${b.name}」` : ''}` : '';
+  return a ? `이번 주 레이드 변주 「${a.name}」: ${a.desc}. 이기면 레이드주화 +${Math.round(a.rew * 100)}%${b && b !== a ? `, 다음 주 「${b.name}」` : ''}` : '';
 }
 
 // ------------------------------------------------ 상대 문파의 문파 기술 (엔드게임 3차)
