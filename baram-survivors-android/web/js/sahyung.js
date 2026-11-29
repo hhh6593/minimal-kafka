@@ -45,7 +45,7 @@ const DRAGON_BAEK = { warrior: "용마제구검'백", rogue: "용천제구검'�
 // 무기의 바탕 모양(그림이 없는 빌드에서): 선계 레이드 세트의 무기 — 모든 줄에 이미 있는 이름(새 자리를 안 만든다)
 const LOOK = { warrior: '청룡의검', rogue: '진아광검', mage: '해룡의지팡이', poet: '백운장', archer: "극'흑일신궁", lancer: '천부연극', monk: '백운권갑', magus: '금홍비단봉', celestial: '금홍비포', dokkaebi: '금홍퇴', reaper: '바람홍옥명도' };
 
-const G_W = '조합 · 사흉수 무기 (귀문·환영·천마류 → 불멸 용무기)';
+const G_W = '조합 · 사흉수 무기 (귀문·환영 1→2단, 천마 1→3단 · 불멸 용무기는 용무기 탭: 제십 필요)';
 const G_A = '조합 · 사흉수 방어구 (환웅 6성·9성 → 마령흑월)';
 // ---- 사흉수 장비 수치 (retune here) ----
 export const SAHYUNG_TIER = { w1: 15, w2: 16.2, w3: 16.8, bulmyeol: 18.2, baek: 16.8, a1: 14.5, a2: 15.6, a3: 16.6, h1: 13.5, h2: 14.8, h3: 15.6, egg: 13.5, starStep: 0.25 };
