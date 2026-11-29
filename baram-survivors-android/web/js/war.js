@@ -20,7 +20,7 @@
 
 import { frameBox, drawLayers, dyeImage, dropCostume, aiCostume, loadCostumes } from './costume.js';
 import { raidField, raidSeals, sealGuard } from './abyss.js';
-import { gwoeWeek, isMend, MEND_FX, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
+import { gwoeWeek, isMend, movesSelf, MEND_FX, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
 import { SPECIAL, specialBase, specialName, DRAGON_LOOK, ABYSS_BASE, STAR_MAX } from './items.js';
 import { GEAR as GEAR_LINES, RAID_GEAR, raidTier, hasShield, gearName } from './avatar.js';
 import { LEAGUE_TIERS, TIER_REWARD, leagueOf, leagueTier, leagueApply, seasonOf, seasonDaysLeft, warRule, GUILD_SKILLS, GUILD_MAX, GUILD_COST, guildOf, guildCan, guildBuy, guildReset, guildEarn, guildK, leagueGoals, leagueGoalDef, leagueGoalBump, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, foeGuildLv, foeGuildK, FOE_GUILD_LV, raidAffix } from './league.js';
@@ -1057,12 +1057,13 @@ export const War = {
   anchor: () => {
     const G = A.G(), W = G.war;
     if (!W || W.raid || W.over || G.dead) return null;
-    const p = G.player;
-    if (W.flags) for (const f of W.flags) if (Math.hypot(p.tx - f.x, p.ty - f.y) <= 2.2) return { x: f.x, y: f.y, r: 2.2 };
-    if (W.seals) for (const f of W.seals) if (f.owner !== 0 && Math.hypot(p.tx - f.x, p.ty - f.y) <= 2.2) return { x: f.x, y: f.y, r: 2.2 };
-    if (W.mode === 'escort' && W.cart && Math.hypot(p.tx - W.cart.tx, p.ty - W.cart.ty) <= 3) return { x: W.cart.tx, y: W.cart.ty, r: 3 };
-    for (const z of W.zones) if (z.owner !== 0 && Math.hypot(p.tx - z.x, p.ty - z.y) <= 1.5) return { x: z.x, y: z.y, r: 1.5 };
-    return null;
+    // (돌격 잠금: the same grounds as holdsZone — the 신단 and the ram's ring too, which a leap pulled the hero off)
+    return holdsZone(W, { tx: G.player.tx, ty: G.player.ty, team: 0, hero: true });
+  },
+  /** 돌격 잠금: the ground the hero holds now (holdsZone; a raid's 모여라 and 정화 too), or null. */
+  heroHolds: () => {
+    const G = A.G(), W = G.war;
+    return W && !G.dead ? holdsZone(W, { tx: G.player.tx, ty: G.player.ty, team: 0, hero: true }) : null;
   },
   /** The player moved the hero (game.js input): not away. */
   moved: () => { const G = A.G(); if (G.war) G.war.movedT = G.t; },
@@ -3023,6 +3024,33 @@ function objectives(W, dt) {
   else if (W.mode === 'commander') { /* kills and the commanders: counted where they fall */ }
 }
 
+/**
+ * 돌격 잠금 (docs/9cha_rules.md): the ground a body (the hero or a fighter: tx, ty, team) is holding, if it stands on one —
+ * {x, y, r} — or null. What turns or moves only while someone stands there: a 거점's circle, a 「쟁」 seal or a watch post
+ * not yet its side's, a 신단 (대항전·「쟁」) waking or up, the cart's ring, the ram's ring; in a raid the hero's own 모여라
+ * circle and the cursed raider it is cleansing (정화: a second beside it). While it holds, its auto-cast techniques that
+ * carry it (data.js movesSelf) wait (game.js dashLocked, castSkills below).
+ */
+function holdsZone(W, b) {
+  const G = A.G();
+  if (!W || W.over || !b || b.dead || b.gate || b.troop) return null;
+  const x = b.tx, y = b.ty, team = b.team || 0, at = (zx, zy, r) => (Math.hypot(x - zx, y - zy) <= r ? { x: zx, y: zy, r } : null);
+  let z = null;
+  if (W.raid) {
+    const c = b.hero && W.tasks && W.tasks.cur;
+    if (!c || G.t >= c.until) return null;
+    if (c.kind === 'soak' && c.at) return at(c.at[0], c.at[1], 1.6);
+    if (c.kind === 'cleanse') for (const m of c.list) if (m.curseMark && alive(m) && (z = at(m.tx, m.ty, 2.2))) return z;
+    return null;
+  }
+  if (W.flags) for (const f of W.flags) if ((z = at(f.x, f.y, 2.2))) return z;
+  if (W.seals) for (const f of W.seals) if (f.owner !== team && (z = at(f.x, f.y, 2.2))) return z;
+  for (const zn of W.zones || []) if (zn.owner !== team && (z = at(zn.x, zn.y, 1.5))) return z;
+  for (const [s, r] of [[W.shrine, SHRINE.r], [W.jshrine, JSHRINE.r]]) if (s && (s.state === 'up' || s.state === 'soon') && (z = at(s.x, s.y, r))) return z;
+  if (W.mode === 'escort' && W.cart && (z = at(W.cart.tx, W.cart.ty, 3))) return z;
+  if (W.ram && W.ram.state === 'up' && (z = at(W.ram.tx, W.ram.ty, 2.5))) return z;
+  return null;
+}
 function heroIn(W, x, y, r) {
   const G = A.G(), p = G.player;
   return !G.dead && Math.hypot(p.tx - x, p.ty - y) <= r;
@@ -3866,6 +3894,7 @@ function castSkills(W, b, t, many, big) {
     if (s.kind === 'buff' && (b.powT > G.t || b.hasteT > G.t)) continue;
     // A spread spell where it spreads (a crowd, the gate, a boss), else the single blows.
     if (s.kind === 'aoe' && !(many >= 2 || big) && b.skills.some(x => x.kind === 'single' && G.t >= (sk[x.id] || 0))) continue;
+    if (movesSelf(s.d) && holdsZone(W, b)) continue; // (돌격 잠금: one holding a point keeps to it — the next one tried)
     sk[s.id] = G.t + s.cd * rnd(0.9, 1.15) * haste;
     b.gcdT = G.t + b.gcd * (b.role === 'healer' ? 1.7 : 1) * (b.play === 'chatter' ? 2 : 1) * rnd(0.85, 1.2) * haste;
     // (nothing in the hero's reach of it — a blink with no foe ahead —: not cast, the next one tried)

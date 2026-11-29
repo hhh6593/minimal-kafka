@@ -2387,6 +2387,25 @@ function inRing(at, r) {
   return Math.hypot(p.x - cx, p.y - cy) <= r * A.TILE;
 }
 
+/**
+ * 돌격 잠금 (docs/9cha_rules.md): the objective's ring the hero is holding now — 점령 (purify), 연속 점령 (relay), the cart's
+ * ring (escort), a fire or a lamp to keep by (survive: warm, moon) — as {x, y, r} in tiles, or null. game.js holds the
+ * hero's auto-cast techniques that carry it (data.js movesSelf) while it stands in one: a 돌진 out of the ring lost it.
+ */
+function holdRing() {
+  const G = A.G(), H = G && G.hunt, g = H && H.goal;
+  if (!g || g.over || G.dead) return null;
+  const on = (at, r) => (at && inRing(at, r) ? { x: at[0], y: at[1], r } : null);
+  if (g.kind === 'purify') return on(g.items[0] && g.items[0].at, GOAL_TUNE.cap.r);
+  if (g.kind === 'relay') return on(g.items[0] && g.items[0].at, GOAL_TUNE.relay.r);
+  if (g.kind === 'escort' && g.cart) {
+    const c = g.cart, p = G.player;
+    return Math.hypot(p.x - c.x * A.TILE, p.y - (c.y * A.TILE + A.TILE / 2 - 6)) <= GOAL_TUNE.escortR * A.TILE ? { x: c.x, y: c.y, r: GOAL_TUNE.escortR } : null;
+  }
+  if (g.kind === 'survive' && (g.mode === 'warm' || g.mode === 'moon')) for (const it of g.items) { const z = on(it.at, it.r); if (z) return z; }
+  return null;
+}
+
 function goalSpot() {
   const G = A.G(), H = G && G.hunt, g = H && H.goal;
   if (!g || g.over) return null;
@@ -3194,7 +3213,7 @@ export function initHunt(api) {
     ground: drawGoal, move, hurtBy, GROUNDS, GROUPS, groundOf: ground,
     open, line, cam, drawMap, minimap, flowDirs, reach, spawnTile, ambient, sweep, sweepKill, MODES, starTotal,
     world, speedK, cdK, tryExecute, react, elemOf, dash, cancel, chainPower, hurtTaken, grade, trainTried, firstPicks, slamFell, SLAM, FORM,
-    TERR, terrShare, campIdle, rewardK, comboGap, radar, camps,
+    TERR, terrShare, campIdle, rewardK, comboGap, radar, camps, holdRing,
     arenaAt: (G, id) => arenaStart(G, id), // (심연 개편: 레이드 '피의 제단'이 그 땅의 걷는 칸 위에서)
     tick(dt) { tick(dt); },
     PACE, PATHS,
