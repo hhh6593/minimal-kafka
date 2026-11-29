@@ -155,7 +155,9 @@ function raidPowAt(level) {
 /** A piece's rank worn at a star: half a rank a star; a boss's find no further than its top. */
 export function specialRank(sp, cls, star = 1) {
   // (the 사신수 지존's weapons a little a star: SINSU_STAR; a one-step piece has no stars: craft.stars)
-  const step = sp.craft && sp.craft.starStep ? sp.craft.starStep : sp.craft && sp.craft.sinsu && sp.kind === 'weapon' ? SINSU_STAR : 0.5; // (starStep: 사흉수 장비)
+  // (무기 등급 재점검 2026-11-29: 심연 고유·태초는 최종 무기 — 별 하나 ABYSS_STAR. 반 등급씩이던 때 가장 깊은 층 ★5가 15.8에 공격력 옵션
+  // ×1.15로 ×3.33, 용무기 제십(×3.06)·사흉 3단(×3.14)을 넘었다)
+  const step = sp.craft && sp.craft.starStep ? sp.craft.starStep : sp.craft && sp.craft.sinsu && sp.kind === 'weapon' ? SINSU_STAR : sp.rarity ? ABYSS_STAR : 0.5; // (starStep: 사흉수 장비)
   const r = specialPower(sp, cls) + step * (Math.min(Math.max(1, star), sp.craft && sp.craft.stars || 99) - 1);
   return sp.craft || sp.rarity ? r : Math.min(specialCaps(sp).top, r);
 }
@@ -459,18 +461,33 @@ settleRaidPieces();
 // 악마사냥꾼, a black-and-red reaper's scythe): worn as that scythe laid on 연's hero (tools/sinsu_worn.py
 // layer s_akma), its icon the scythe's official picture (picName), both dressed as the 끝없는 지옥's
 // weapons are (AKMA_DRESS: black, blood and embers, the abyss's strike effects). No stars: one step.
+// 심낫류 복원 (무기 등급 재점검 2026-11-29, 사용자 "심판의 낫 → 청룡 ~ 낫을 거쳐서 → 악마 심낫 → 청련지옥구겸으로 가야지"):
+// 사흉수 확장이 cr_judge_weapon·2·3의 이름을 청련지옥칠·팔·구겸으로 바꿔 청룡·군주·악마 단계가 사라졌던 것을 되돌리고(아이디 그대로:
+// 저장된 것은 옛 이름·그림으로 읽힘), 청련지옥구겸은 악마 심판의낫 위의 새 마지막 단계(cr_judge_weapon4 — 모양 '심판의낫'은 이미 모든
+// 줄에 있어 저장된 자리는 그대로).
+// 등급(보스 상당 = (1 + 0.12 r) × (1 + JUDGE_EDGE) 를 순위로 돌린 값; 이 줄은 모든 적에게 그 몫이 붙음):
+//   청룡 12.5 (★5 14.5; 보스 상당 13.3 → 15.4) → 군주 13 (★5 15; 14.3 → 16.4) → 악마 15.3 (별 없음; 17.2 = 용무기 제십)
+//   → 청련지옥구겸 15.9 (별 없음; 17.8 = 사흉 3단 천마천사 ★5, 용무기 백 18.2 아래). (격 0.5 포함)
+// (예전: 악마/구겸 16.3 + 격 0.5 = 16.8에 모든 적 +8% → 보스 상당 18.8로 사흉 3단·용무기 백 다음 — 사다리를 넘었다)
+// 검은 기운(dark 0..3): 단계마다 영웅을 감싸는 검은 오라가 짙어짐 (game.js heroAura: 청룡 옅게 → 군주 → 악마 짙게 → 구겸 가장 짙고 검은 연기).
 export const AKMA_DRESS = { tint: 0.85, glow: 0.7, glowColor: '#b0100a', core: '#ff6a2a', flames: 5, fsc: 1 };
 export const JUDGE_CRAFTS = [
-  { id: 'cr_judge_weapon', kind: 'weapon', name: '청련지옥칠겸', look: '심판의낫', needs: 'palace', pic: 'name', picName: '청련지옥칠겸', noCoordi: true, worn: { all: 's_sh_cr7' },
+  { id: 'cr_judge_weapon', kind: 'weapon', name: '청룡 심판의낫', look: '심판의낫', needs: 'palace', dark: 0,
     base: { warrior: [7100334], rogue: [7100334] }, lookSteps: { 1: 7100334, 3: 7100335, 5: 7100336 },
     pow: 12, opt: 'life', mats: { scale: 12, essence: 6, scroll: 1 }, gold: 9000, legend: true, judge: true },
-  { id: 'cr_judge_weapon2', kind: 'weapon', name: '청련지옥팔겸', look: '심판의낫', needs: 'aram', pic: 'name', picName: '청련지옥팔겸', noCoordi: true, worn: { all: 's_sh_cr8' },
+  { id: 'cr_judge_weapon2', kind: 'weapon', name: '군주 청룡 심판의낫', look: '심판의낫', needs: 'aram', dark: 1,
     base: { warrior: [7100443], rogue: [7100443] }, pow: 12.5, opt: 'life', from: 'cr_judge_weapon',
     mats: { essence: 15, kalpa: 15, pearl: 1, scroll: 2 }, gold: 22000, legend: true, judge: true },
-  { id: 'cr_judge_weapon3', kind: 'weapon', name: '청련지옥구겸', look: '심판의낫', needs: 'raid_hell', worn: { all: 's_sh_cr9' },
-    base: { warrior: [7100443], rogue: [7100443] }, swing: true, // (2026-11-28 사용자: 심낫류는 청련지옥구겸 — 원작 그림 그대로, 심연색(AKMA_DRESS) 없이)
-    pic: 'name', picName: '청련지옥구겸', noCoordi: true, stars: 1, pow: 16.3, opt: 'life', from: 'cr_judge_weapon2',
+  { id: 'cr_judge_weapon3', kind: 'weapon', name: '악마 심판의낫', look: '심판의낫', needs: 'raid_hell', dark: 2,
+    base: { warrior: [7100443], rogue: [7100443] }, dress: AKMA_DRESS, swing: true, // (사용자 2026-11-24: 군주 청룡 낫에 심연색 — AKMA_DRESS)
+    pic: 'name', picName: '악마사냥꾼의낫', noCoordi: true, stars: 1, pow: 14.8, opt: 'life', from: 'cr_judge_weapon2',
     mats: { hoehan: 10, essence: 20, kalpa: 25, scroll: 3 }, gold: 40000, legend: true, judge: true },
+  // 청련지옥구겸: 원작 청련지옥 낫(tools/sahyung_worn.json sh_cr9 — 전사에 놓고 모든 직업이 빌려 듦), 원작 그림 그대로(심연색 없이),
+  // 악마 심판의낫에서 벼림 — 암흑왕(사흉 3단과 같은 관문)의 암흑의 결정과 회한옥'심.
+  { id: 'cr_judge_weapon4', kind: 'weapon', name: '청련지옥구겸', look: '심판의낫', needs: 'raid_amheuk', dark: 3, worn: { all: 's_sh_cr9' },
+    base: { warrior: [7100443], rogue: [7100443] }, swing: true,
+    pic: 'name', picName: '청련지옥구겸', noCoordi: true, stars: 1, pow: 15.4, opt: 'life', from: 'cr_judge_weapon3',
+    mats: { amgyeol: 10, hoehan: 12, essence: 20, kalpa: 30, scroll: 3 }, gold: 60000, legend: true, judge: true },
 ];
 // 악마 심판의낫 straight from the 지하국대적 (game.js clearStage), now and then, for a class that wields it.
 export const AKMA_DROP = 0.04;
@@ -562,6 +579,49 @@ for (const c of SAHYUNG) {
   for (const k of c.only || CLASSES.map(x => x.id)) specialBase(sp, k);
 }
 settleLateRaids(V5_RAIDS);
+// 용무기 백 (무기 등급 재점검 2026-11-29, 사용자 "용무기 백도 용무기 템이랑 관련이 있어야지"): 원작 GM 백류 그림 대신 그 직업의
+// 용무기 제십 모습 그대로(game.js yGearVariants: 제십의 치장용·지도 그림) 진주빛 흰색으로(BAEK_DRESS pal 'pearl'), 아이콘도 제십 아이콘을
+// 같은 빛으로. 제십의 사신수 각인은 오라의 빛 알갱이 색으로 남음(weaponVisual).
+export const BAEK_DRESS = { pal: 'pearl', tint: 0.9, glow: 0.95, glowColor: '#eef4ff', core: '#ffffff', flames: 3, fsc: 0.6 };
+if (SPECIAL.cr_sh_dragon) Object.assign(SPECIAL.cr_sh_dragon, { dress: BAEK_DRESS, worn: null, baek: true });
+
+// ---------------------------------------------------------------- 무기 외형 등급 (무기 등급 재점검 2026-11-29)
+// 사용자 "엔드템일수록 뭔가 더 화려한 감이 있어야지": 등급 사다리를 따라 겉모습도 오른다. 무기 그림·격 그림은 그대로 두고, 영웅 둘레의
+// 빛(game.js heroAura — 미리 그린 빛 그림을 겹쳐 그림, 매 프레임 필터·shadowBlur 없음)이 단계마다 짙어진다:
+//   0 일반·스페셜·레이드 세트 — 없음(무기 그림만)
+//   1 전설(1·2차, 백제, 청룡·군주 심판의낫, 현대 총, 용무기 제칠·제팔) — 은은한 색 빛
+//   2 최종(용무기 제구·제십, 사신수 지존, 악마 심판의낫, 심연 고유·태초, 사흉 1·2단) — 더 짙은 빛 + 둘레를 도는 빛 알갱이
+//   3 꼭대기(사흉 3단 천마천사, 청련지옥구겸, 용무기 백) — 숨쉬는 큰 빛 + 도는 고리 + 알갱이 더 많이 (격의 꽃: GYEOK_TIER 신화 빛)
+// 심낫류는 빛 대신 검은 기운(dark 0..3: 청룡 옅게 → 군주 → 악마 짙게 → 구겸 가장 짙고 검은 연기 올라감).
+export const VISUAL_TIER = {
+  1: { r: 22, a: 0.3, pulse: 0.05, motes: 0, ring: false },
+  2: { r: 28, a: 0.48, pulse: 0.08, motes: 4, ring: false },
+  3: { r: 36, a: 0.62, pulse: 0.14, motes: 7, ring: true },
+};
+export const JUDGE_DARK = [{ a: 0.22, r: 24, wisps: 0 }, { a: 0.36, r: 28, wisps: 0 }, { a: 0.52, r: 32, wisps: 3 }, { a: 0.7, r: 38, wisps: 6 }];
+const SH_COLOR = { gwimun1: '120,255,200', gwimun2: '150,255,215', hwan1: '220,232,255', hwan2: '255,222,120', cheon1: '255,70,60', cheon2: '255,40,70' };
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
+/** A worn weapon's look tier: { tier 0..3, color 'r,g,b', motes color, dark 0..3 (심낫류) }, or null for none.
+ *  sp: its special (null for a plain place); dragonStep: the 용무기's step when the 용무기 is worn; sinsu: its 각인. */
+export function weaponVisual(sp, dragonStep = 0, sinsu = null) {
+  const st = sinsu && SINSU_TINT[sinsu] ? hexRgb(SINSU_TINT[sinsu]) : null;
+  if (!sp) {
+    if (dragonStep >= 9) return { tier: 2, color: st || '255,242,192', mote: st || '255,250,220' };
+    if (dragonStep >= 7) return { tier: 1, color: '255,242,192' };
+    return null;
+  }
+  const c = sp.craft;
+  if (sp.rarity) return sp.taecho ? { tier: 2, color: '255,207,90', mote: '255,246,220' } : { tier: 2, color: '255,50,20', mote: '255,150,60' };
+  if (!c) return null;
+  if (c.judge) return { tier: [1, 1, 2, 3][c.dark || 0], dark: c.dark || 0 };
+  if (c.fromDragon) return { tier: 3, color: '255,255,255', mote: st || '235,245,255' };
+  if (c.sahyung && SH_COLOR[c.sahyung]) return { tier: c.sahyung === 'cheon2' ? 3 : 2, color: SH_COLOR[c.sahyung], mote: SH_COLOR[c.sahyung] };
+  if (c.sinsu && sp.kind === 'weapon') { const k = sp.id === 'cr_sinsu_cheong' ? 'cheong' : 'jujak'; return { tier: 2, color: hexRgb(SINSU_TINT[k]), mote: hexRgb(SINSU_TINT[k]) }; }
+  if (sp.kind === 'weapon' && (c.city || c.egg)) return { tier: 1, color: '120,230,255' };
+  if (sp.kind === 'weapon' && c.legend) return { tier: 1, color: '255,217,138' };
+  return null;
+}
+
 // 이계의 도시 (2026-11-28, city.js): 현대 무기·방어구 — 모든 것 뒤. 사흉수의 총 셋은 현대 무기 줄로(수치·주된 곳: CITY_GUN_FIX).
 for (const c of SAHYUNG) if (CITY_GUN_FIX[c.id]) { const f = CITY_GUN_FIX[c.id]; c.pow = f.pow; c.home = f.home; c.city = true; c.dropFrom = [...c.dropFrom, ...f.dropFrom]; }
 for (const c of CITY) {
@@ -596,6 +656,9 @@ export function sahyungPictures() {
 // 백호환령부 14.5 (망토의 꼭대기): their stars as any piece's.
 export const TIER_POW = { cr_sinsu_cheong: 15.9, cr_sinsu_jujak: 15.9, cr_sinsu_baekho: 14.5, cr_sinsu_hyeonmu: 15 };
 export const SINSU_STAR = 0.15;
+// 심연 고유·태초의 별 하나 (공격력 옵션 ×1.15가 붙어 사신수의 0.15보다 작게): 가장 깊은 층 13.8 → ★5 14.2, 보스 상당 17.1 → 17.6
+// (사흉 3단 ★5 17.8·용무기 백 18.2 아래).
+export const ABYSS_STAR = 0.1;
 for (const c of CRAFTS) if (TIER_POW[c.id] !== undefined) c.pow = TIER_POW[c.id];
 // The 사신수's gates: its 성물's raid won (SINSU_GATE). A piece already made is kept whatever.
 const CRAFT_NEEDS = { cr_sinsu_cheong: 'raid_varuna', cr_sinsu_hyeonmu: 'raid_varuna', cr_sinsu_jujak: 'raid_agni', cr_sinsu_baekho: 'raid_airavata' };
@@ -841,7 +904,7 @@ export const RARITY = {
 // (ABYSS_LOOK_TIER, also its icon then). The look is only the look: the power is the abyss's rank's.
 // ---- abyss weapon tuning (retune here) ----
 export const ABYSS_BASE = {
-  warrior: [7100495, '진일염화검'], rogue: [7100303, "진'청일기창"], mage: [7100498, '청염단강봉'],
+  warrior: [7100253, '암흑지옥검'], rogue: [7100254, '암흑지옥도'], mage: [7100498, '청염단강봉'],
   poet: [7100305, "진'적염곤봉"], archer: [7100500, '흑일멸화궁'], lancer: [7100501, '백일신멸창'],
   monk: [7100499, '백운뇌권갑'], magus: [9988277, '적혼의 단봉'], celestial: [7100502, '청월염표창'],
   dokkaebi: [7100503, '적월염퇴'], reaper: [7100654, '선일태도'],
@@ -991,7 +1054,7 @@ export const HIDDEN_HINTS = {
   tyrael: '"타락한 천사의 맹세는 빛이 닿지 않는 곳에 묻혔다네. 끝없는 지옥의 주인 다섯에 하나, 우두머리는 열여섯에 하나 꼴이라 하오."',
   cow: '"세계석 요새의 군주를 꺾고 나면, 네 번에 한 번쯤 어디선가 음매 소리가 들린다지. 그 들판의 소 왕은 쓰러질 때 반드시 뿔을 떨군다네."',
   taecho: '"태초의 빛은 두 곳에 잠들었느니라. 세계석 요새의 군주가 스무 번에 한 번 흘리고, 음매 우는 들판의 소 왕이 여덟 번에 한 번 뿔과 함께 내어 주리라. 서른 번을 헛되이 베게 두지는 않느니라."',
-  cr_judge_weapon3: '"지하국의 대적, 아홉 머리를 다 베어도 그 청련의 낫(청련지옥구겸)을 내주는 건 스물다섯 번에 한 번뿐이라네. 기다리기 싫거든 회한옥\'심을 모아 군주의 낫을 벼리게."',
+  cr_judge_weapon3: '"지하국의 대적, 아홉 머리를 다 베어도 그 낫을 내주는 건 스물다섯 번에 한 번뿐이라네. 기다리기 싫거든 회한옥\'심을 모아 군주의 낫을 벼리게."',
   gate: '(그 문은 철상지옥을 세 번 정복한 자의 발밑에서 열린다 하네)',
 };
 
@@ -1056,7 +1119,7 @@ export const ABYSS_HUNT = { mob: 0, abyss: 0.15, burst: { chance: 0.2, cd: 0.5, 
 export const JUJAK_AURA = { r: 4, k: 0.12, perStar: 0.0075, dragonK: 0.06 };
 // 심판의낫's way: the same edge on every foe (crowd, boss, leader, a war's fighter), no niche; more
 // with each step of the line (청룡 4%, 군주 6%, 악마 8%).
-export const JUDGE_EDGE = { cr_judge_weapon: 0.04, cr_judge_weapon2: 0.06, cr_judge_weapon3: 0.08 };
+export const JUDGE_EDGE = { cr_judge_weapon: 0.04, cr_judge_weapon2: 0.06, cr_judge_weapon3: 0.08, cr_judge_weapon4: 0.08 };
 // 최종 무기의 성격 (사용자 2026-11-23): 등급은 같고 장점만 다르다. boss: 보스·우두머리에게, war: 대항전·쟁의 적에게.
 // 태초 = 사냥(TAECHO_EDGE 잡몹·첫 타) + 보스, 심판의낫 = 고르게 + 생명력(JUDGE_EDGE, opt life), 심연 = PVP + 보스(지옥에서 조금 더).
 // 사용자 결정: 용무기 보스형, 사신수 PVP형, 태초 사냥+보스, 심연 PVP+보스, 심판의낫 하이브리드+생명력(악마 심판의낫만 최고 등급).
@@ -1090,7 +1153,7 @@ export const WEAPON_FAMILY = {
   special: { name: '스페셜', role: '보스의 격', best: '격에 따라', text: '보스의 격 하나와 옵션 하나, 한 등급 반 위. 아주 드물게 드롭됩니다.' },
   craft: { name: '조합 장비', role: '재료 조합', best: '중반', text: '재료로 조합하는 장비. 옵션과 격이 고정되어 있습니다.' },
   dragon: { name: '용무기', role: '성장형 단일 화력', best: '보스·레이드 딜',
-    text: '같은 단계 최고의 기본 공격력(제일 10 → 제십 17.2등급, 조합의 꼭대기). 용X제N격 고정 피해, 제구·제십은 핵심 기술 재사용 -35%/-50%, 제십은 사신수 하나(각인 격·신수 색 광채)와 선계의 기운으로 천상 각성(외형만). 광역·보조 효과는 없음.' },
+    text: '같은 단계 최고의 기본 공격력(제일 10 → 제십 17.2등급; 그 위 용무기 백 18.2는 제십을 가진 직업이 암흑왕 뒤에 벼림). 용X제N격 고정 피해, 제구·제십은 핵심 기술 재사용 -35%/-50%, 제십은 사신수 하나(각인 격·신수 색 광채)와 선계의 기운으로 천상 각성(외형만). 광역·보조 효과는 없음.' },
   cheong: { name: '사신수 · 청룡', role: '제어·저주 + 흡혈', best: '레이드·문파전 (저주 걸린 적은 아군에게 더 아픔)',
     text: '청린수폭이 자주 터져 저주·둔화를 걸고 준 피해의 10%를 흡혈. 등급 16.4(용무기 제구와 같음, ★5 17). 성물은 바루나 레이드(L15)에서.' },
   jujak: { name: '사신수 · 주작', role: '화상 광역 + 아군 공격력 오라', best: '레이드·문파전·동료 사냥',
@@ -1100,15 +1163,15 @@ export const WEAPON_FAMILY = {
   hyeonmu: { name: '사신수 · 현무', role: '방어·보호막', best: '생존·탱커',
     text: '갑옷 자리. 맞을 때 현무의 철옹: 주변 기절과 받는 피해 -40%.' },
   abyss: { name: '심연 고유', role: '사냥 청소·어둠 폭발', best: '사냥·끝없는 지옥',
-    text: '일반 몬스터·챔피언에게 피해 +20%, 끝없는 지옥에서 +15% 더, 처치 시 20% 어둠 폭발(주변 피해). 보스·우두머리·대인전에는 이 힘이 없고 등급도 낮음(최대 11.5, 공격력 옵션 ×1.15).' },
+    text: '최종 무기(PVP+보스): 보스·우두머리와 대항전·쟁의 적에게 피해 +10%, 끝없는 지옥에서 +15% 더, 처치 시 20% 어둠 폭발(주변 피해). 등급은 떨어진 층의 깊이로(가장 깊은 층 13.8, 공격력 옵션 포함 보스 상당 17.1), 별 하나 +0.1(★5 17.6).' },
   taecho: { name: '태초의 무기', role: '무리 사냥의 왕·첫 일격', best: '사냥 (끝없는 지옥 밖), 보스는 제십 바로 아래',
-    text: '처음 맞는 적(체력이 가득한 적)에게 피해 +40%, 일반 몬스터에게 +15%. 태초광명 격: 넓은 금빛 일격과 기절. 등급 13.5(공격력 옵션 포함 보스 16.8)로 용무기 제십(17.2) 바로 아래. 끝없는 지옥 밖 사냥에서는 가장 강함. 어둠 폭발은 없음. 세계석 요새 군주(약 5%)·소 왕(12%)만 떨어뜨림.' },
+    text: '처음 맞는 적(체력이 가득한 적)에게 피해 +40%, 일반 몬스터에게 +15%, 보스·우두머리 +10%. 태초광명 격: 넓은 금빛 일격과 기절. 등급 13.8(공격력 옵션 포함 보스 상당 17.1, ★5 17.6)로 최종 무기와 같은 결. 끝없는 지옥 밖 사냥에서는 가장 강함. 어둠 폭발은 없음. 세계석 요새 군주(약 5%)·소 왕(12%)만 떨어뜨림.' },
   gold: { name: '전설 · 금린', role: '제압(마비)·대인전', best: '문파전 PvP',
     text: '화륜옥쇄 격: 주변 큰 피해와 마비(문파전의 적도 묶임). 옵션은 생존(체력·방어)이라 딜은 용무기보다 낮음.' },
   steel: { name: '전설 · 무신', role: '기술 회전·출혈', best: '사냥·기술 난사',
     text: '사성격 출혈(일반 몬스터)과 이동·기술 재사용 옵션. 보스에게는 출혈이 듣지 않음.' },
   judge: { name: '심판의낫', role: '균형 딜·회복', best: '어디서나 (사냥·보스·레이드·문파전)',
-    text: '모든 적에게 같은 피해 보너스(보스·문파전 상대 포함): 청룡 +4% → 군주 +6% → 악마 +8%. 격은 일격과 회복(청룡참 → 진청룡마령참 → 악마 심판 격). 청룡(용궁 뒤) 12.5 → 군주(황무지 뒤) 13 → 악마 심판의낫(지하국대적 레이드의 회한옥\'심) 15등급(보스 16.9). 어느 한 곳의 최고는 아니지만 빈 곳이 없음. 11직업 공용.' },
+    text: '모든 적에게 같은 피해 보너스(보스·문파전 상대 포함): 청룡 +4% → 군주 +6% → 악마 +8%. 격은 일격과 회복(청룡참 → 진청룡마령참 → 악마 심판 격). 청룡(용궁 뒤) 12.5 → 군주(황무지 뒤) 13 → 악마 심판의낫(지하국대적의 회한옥\'심) 15.3(보스 상당 17.2) → 청련지옥구겸(암흑왕의 암흑의 결정) 15.9(17.8). 단계마다 검은 기운이 짙어짐. 어느 한 곳의 최고는 아니지만 빈 곳이 없음. 11직업 공용.' },
   // 최종 방패 (FINAL_SHIELDS): what each takes less of, as its weapon deals more.
   fs_dragon: { name: '수호신물 · 브리트라한', role: '보스형 (용무기의 짝)', best: '보스·레이드',
     text: '보스·우두머리에게 받는 피해 -15%. 브리트라한의 용격(맞을 때): 때린 적 둘레 3×3에 용의 두 번 일격과 받는 피해 -20% 4초. 기절을 막음. 등급 15(격 +0.5, ★5 17.5). 선계 레이드 뒤 조합, 선계 레이드에서 드물게.' },
@@ -1122,7 +1185,7 @@ export const WEAPON_FAMILY = {
     text: '모든 적에게 받는 피해 -6%, 체력 옵션. 환웅의 심판(맞을 때): 3×3 일격과 체력·마력 15% 회복, 상태 해제. 저주를 막음. 등급 15(격 +0.5, ★5 17.5). 수라방패 ★5 + 회한옥\'심으로 벼림, 지하국대적에서 드물게.' },
 };
 const FAMILY_OF_CRAFT = { cr_sinsu_cheong: 'cheong', cr_sinsu_jujak: 'jujak', cr_sinsu_baekho: 'baekho', cr_sinsu_hyeonmu: 'hyeonmu',
-  cr_gold_weapon: 'gold', cr_gold_weapon2: 'gold', cr_steel_weapon: 'steel', cr_steel_weapon2: 'steel', cr_judge_weapon: 'judge', cr_judge_weapon2: 'judge', cr_judge_weapon3: 'judge',
+  cr_gold_weapon: 'gold', cr_gold_weapon2: 'gold', cr_steel_weapon: 'steel', cr_steel_weapon2: 'steel', cr_judge_weapon: 'judge', cr_judge_weapon2: 'judge', cr_judge_weapon3: 'judge', cr_judge_weapon4: 'judge',
   cr_fshield_dragon: 'fs_dragon', cr_fshield_jujak: 'fs_jujak', cr_fshield_hwanin: 'fs_hwanin', cr_fshield_hyeolgwi: 'fs_hyeolgwi', cr_fshield_haetae: 'fs_haetae' };
 /** A piece's family (a key of WEAPON_FAMILY): sp its special (or null); dragon: the 용무기; raid: a raid's piece. */
 export function familyOf(sp, dragon = false, raid = false) {

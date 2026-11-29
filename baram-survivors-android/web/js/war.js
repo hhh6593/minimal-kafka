@@ -3346,7 +3346,12 @@ function spellFx(id, lv) {
 // The most 전투력 a class can have (game.js __maxPower at Lv 60): a fighter is never above its class's.
 // (2026-11-28: 7.8만 with a shield, 7.22만 without, the 최종 무기 in — was 7.55만·6.88만.)
 // (사흉수 확장 2026-11-28: 8.14만·7.58만 — 용무기 백·마령흑월갑, 위 둘 다 그 전 꼭대기의 +4.4~4.9%)
-const AI_MAX_CP = { shield: 81400, other: 75800 };
+// (무기 등급 재점검 2026-11-29: 7.72만·7.15만 — 사흉 1·2단·용무기 백·SG의 공격력 옵션 ×1.15가 빠져 백이 문서의 18.2(제십 위 1등급)로;
+//  그 옵션이 전투력을 8.14만까지 부풀렸다. 레이드 세트 ★ 0.25(사흉수 이후)·심연 고유 ★ 0.1도. __maxPower Lv60 11직업 측정값)
+// CAPE_CP_ALLOW: 망토 몫의 손잡이 — '화려한 망토' 작업이 망토를 더하면 그 꼭대기 망토의 전투력 몫(game.js __maxPower 전/후 차이)을 여기 넣는다.
+// 초절정의 꼭대기(peak.top)와 AI_MAX_CP가 함께 움직이고, 그 아래 급은 그대로.
+const CAPE_CP_ALLOW = 0;
+const AI_MAX_CP = { shield: 77200 + CAPE_CP_ALLOW, other: 71600 + CAPE_CP_ALLOW };
 const aiMaxCp = cls => (cls && hasShield(cls.id || cls) ? AI_MAX_CP.shield : AI_MAX_CP.other) * rnd(0.97, 1);
 const AI_TIERS = {
   // 여섯 급, 무림식 이름. 상향평준화: 맨 아래(입문자)도 1만1천5백 이상, 맨 위(절정)와 4~6배.
@@ -3357,8 +3362,10 @@ const AI_TIERS = {
   // 4.7만) was the first of every 문파 against the old 4.2만 top.
   // 사흉수 확장 (2026-11-28): 사흉수 장비(귀문진혼·환영금성뇌·천마천사·용무기 백, 환웅·마령흑월)로 꼭대기가 넓어져, 절정 위에
   // 초절정 한 급 — 7.3만부터 새 천장(AI_MAX_CP 8.14만)까지. 절정은 그 아래로 내려옴.
-  peak: { name: '초절정고수', short: '초절정', col: '#ff6ae0', cp: 73000, top: 81400, lv: [58, 60], promo: [9, 9], sl: [8, 8], g: [16.2, 18.2], gcd: 0.6, n: 6, ult: 12, heal: 2.2, dodge: 0.14, edge: 0.3, step: 3, star: 4.6 },
-  server: { name: '절정고수', short: '절정', col: '#ffd040', cp: 56000, top: 73000, lv: [56, 60], promo: [8, 9], sl: [8, 8], g: [14.5, 17], gcd: 0.62, n: 6, ult: 13, heal: 2.3, dodge: 0.12, edge: 0.25, step: 3, star: 4.3 },
+  // (무기 등급 재점검 2026-11-29: 천장 8.14만 → 7.72만(AI_MAX_CP). 초절정 6.95만~7.72만 — 사흉 2·3단·용무기 백·청련지옥구겸에 마령흑월/환웅'9성,
+  //  절정 5.6만~6.95만 — 용무기 제구·제십·사신수·악마 심판의낫·심연·태초. 넓이는 예전과 같은 결(초절정 약 10%, 절정 약 20%).)
+  peak: { name: '초절정고수', short: '초절정', col: '#ff6ae0', cp: 69500, top: 77200 + CAPE_CP_ALLOW, lv: [58, 60], promo: [9, 9], sl: [8, 8], g: [16.2, 18.2], gcd: 0.6, n: 6, ult: 12, heal: 2.2, dodge: 0.14, edge: 0.3, step: 3, star: 4.6 },
+  server: { name: '절정고수', short: '절정', col: '#ffd040', cp: 56000, top: 69500, lv: [56, 60], promo: [8, 9], sl: [8, 8], g: [14.5, 17], gcd: 0.62, n: 6, ult: 13, heal: 2.3, dodge: 0.12, edge: 0.25, step: 3, star: 4.3 },
   high: { name: '일류고수', short: '일류', col: '#ff9a5a', cp: 43000, top: 56000, lv: [50, 57], promo: [6, 8], sl: [7, 8], g: [11, 14], gcd: 0.7, n: 5, ult: 15, heal: 2.6, dodge: 0.08, edge: 0.16, step: 2, star: 3.8 },
   upper: { name: '이류고수', short: '이류', col: '#f0d080', cp: 34500, top: 43000, lv: [44, 51], promo: [4, 6], sl: [6, 7], g: [9, 11.5], gcd: 0.78, n: 5, ult: 17, heal: 2.85, dodge: 0.04, edge: 0.08, step: 2, star: 3.3 },
   mid: { name: '삼류무사', short: '삼류', col: '#a8d8ff', cp: 27000, top: 34500, lv: [37, 45], promo: [3, 5], sl: [5, 6], g: [6, 9], gcd: 0.86, n: 4, ult: 19, heal: 3.1, dodge: 0, edge: 0, step: 1, star: 2.8 },
@@ -3685,7 +3692,7 @@ function aiGear(W, cls, tier, g) {
       else if (fam === 'abyss' && (layer('s_ab_' + c) || (ABYSS_BASE[c] && layer('c' + ABYSS_BASE[c][0])))) { gear.glow = '#ff3a1a'; desc.unshift('심연 고유 무기'); }
       else if (fam === 'cheong' && sp('cr_sinsu_cheong', null)) { gear.glow = '#3f9dff'; desc.unshift('청룡신검'); }
       else if (fam === 'jujak' && sp('cr_sinsu_jujak', null)) { gear.glow = '#ff7a2a'; desc.unshift('주작선장'); }
-      else if (fam === 'akma' && sp('cr_judge_weapon3', null)) { gear.glow = '#3f8dff'; desc.unshift('청련지옥구겸'); }
+      else if (fam === 'akma' && sp('cr_judge_weapon3', null)) { gear.glow = '#b0100a'; desc.unshift('악마 심판의낫'); }
       if (!gear.glow && layer('s_tc_' + c)) { gear.glow = '#ffd75a'; desc.unshift('태초의 무기'); }
       if (gear.glow) gear.wLabel = desc[0];
       // Its armour: 현무불괴갑 (wings), a 무신 set with its 기운, or the 용 파천갑.
@@ -3696,11 +3703,12 @@ function aiGear(W, cls, tier, g) {
       if (hasShield(c)) sp(pick(['cr_shield_jibae', 'cr_shield_sura']), null);
       // 초절정고수 (사흉수 확장): 사흉수의 무기·방어구를 입는다 (원작 GM 무기 레이어가 있는 빌드에서).
       if (tier === 'peak') {
-        const w = pick(['cr_sh_gwimun2', 'cr_sh_hwan2', 'cr_sh_cheon2', 'cr_sh_cheon2', 'cr_sh_dragon']);
-        const lay = SPECIAL[w] && SPECIAL[w].craft.worn && SPECIAL[w].craft.worn[c];
-        if (lay && top && top[lay] && sp(w, null)) {
+        // (무기 등급 재점검 2026-11-29: 청련지옥구겸도 이 급의 무기; 용무기 백은 이제 그 직업의 제십 모습(진주빛) — 레이어 대신 제십의 그림이 있으면)
+        const w = pick(['cr_sh_gwimun2', 'cr_sh_hwan2', 'cr_sh_cheon2', 'cr_sh_cheon2', 'cr_sh_dragon', 'cr_sh_dragon', 'cr_judge_weapon4']);
+        const S0 = SPECIAL[w], lay = S0 && (S0.baek ? 'baek' : S0.wornAll ? S0.wornAll : S0.craft.worn && S0.craft.worn[c]);
+        if (lay && (lay === 'baek' || (top && top[lay])) && sp(w, null)) {
           delete gear.aiLayer;
-          gear.glow = w === 'cr_sh_dragon' ? '#ffffff' : '#c08aff';
+          gear.glow = w === 'cr_sh_dragon' ? '#ffffff' : w === 'cr_judge_weapon4' ? '#1a0a20' : '#c08aff';
           desc[0] = gear.wLabel = specialName(SPECIAL[w], c);
         }
         sp(pick(['cr_sh_armor3', 'cr_sh_armor3', 'cr_sh_armor2']), '사흉수 방어구');
@@ -8689,7 +8697,8 @@ function drawBody(b) {
   if (dbg.noframe) top = 50;
   else if (b.cls) {
     if (b.cue && G.t - b.cue.t < 0.5 && !dbg.nocue) drawCue(ctx, b, G.t - b.cue.t);
-    if (b.gear && b.gear.glow && !b.dead && !dbg.noglow) drawGlow(ctx, b, b.gear.glow);
+    // (무기 외형 등급 2026-11-29: a final or top weapon worn as a special — 사흉수 3단·용무기 백·악마 심판의낫·사신수 — in the hero's own aura)
+    if (b.gear && !b.dead && !dbg.noglow && !(A.weaponAura && A.weaponAura(b, G.t)) && b.gear.glow) drawGlow(ctx, b, b.gear.glow);
     drawFighter(b, b.x, b.y, pose, alpha) || A.drawYhero2(b.cls, b.gear, b, b.x, b.y, pose, alpha) || A.drawYhero(b.cls.id, b.gear ? b.gear.armor : 0, b, b.x, b.y, pose, alpha);
     top = 50;
   } else {
