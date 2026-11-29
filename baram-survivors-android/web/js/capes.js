@@ -20,7 +20,7 @@
 
 const ALL = ['warrior', 'rogue', 'mage', 'poet', 'archer', 'lancer', 'monk', 'magus', 'celestial', 'dokkaebi', 'reaper'];
 const byClass = f => Object.fromEntries(ALL.map(c => [c, f(c)]));
-const G_CAPE = '조합 · 화려한 망토 (원작 스타일룸 · 조합이 주된 길, 보스 드랍은 아주 드묾)';
+const G_CAPE = '망토 (레이드와 사흉수의 땅, 이계, 심연의 보스)';
 
 // ---- 화려한 망토 수치 (retune here) ----
 export const CAPE_TIER = { jujak: 14.5, cyber: 14.5, t1: 14.8, abyss: 15.2, t2a: 15.4, t2b: 15.6, t3: 16.2, altar: 16.4, baek: 16.8, starStep: 0.25 };

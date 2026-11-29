@@ -545,7 +545,7 @@ export const FINAL_SHIELD_ROLE = {
   cr_fshield_hyeolgwi: { boss: 0.1, war: 0.1, mob: 0 },
   cr_fshield_haetae: { boss: 0.06, war: 0.06, mob: 0.06 },
 };
-const G_FSHIELD = '조합 · 수호신물 (최고 등급 15 · 최종 무기와 짝을 이루는 다섯 성격)';
+const G_FSHIELD = '수호신물 (방패, 최고 등급 15)';
 const FS_ONLY = ['warrior', 'rogue', 'mage', 'poet']; // the classes that carry a shield (avatar.js SHIELDED)
 const fsBase = id => Object.fromEntries(FS_ONLY.map(c => [c, [id]]));
 export const FINAL_SHIELDS = [

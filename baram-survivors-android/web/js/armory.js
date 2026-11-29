@@ -21,10 +21,10 @@ const each = id => Object.fromEntries(ALL.map(c => [c, [id]]));
 // 연's per-class helmets of a set (its 투구 / 두건 / 모자 / 머리띠 … one per class's own headgear).
 const byClass = m => Object.fromEntries(Object.entries(m).map(([c, id]) => [c, [id]]));
 
-const G_HELM = '조합 · 투구 (연의 투구, 레이드마다 하나)';
-const G_SHIELD = '조합 · 방패 (연의 방패)';
-const G_CAPE = '조합 · 망토 (연의 망토)';
-const G_MUSIN = '조합 · 사신수 무신 방어구 (갑옷 + 기운 = 세트 효과)';
+const G_HELM = '레이드 투구 (레이드마다 하나)';
+const G_SHIELD = '레이드 방패';
+const G_CAPE = '레이드 망토';
+const G_MUSIN = '무신 방어구 (같은 신수의 갑옷과 기운을 함께 입으면 세트 효과)';
 
 export const MUSIN_SETS = { cheong: '청룡', baekho: '백호', jujak: '주작', hyeonmu: '현무' };
 // The 성물 and the raid of each 신수 (items.js SINSU_GATE: the raid where it falls in full).

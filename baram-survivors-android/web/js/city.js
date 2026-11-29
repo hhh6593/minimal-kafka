@@ -28,8 +28,8 @@ export const CITY_TIER = {
   a1: 14, h1: 13, a2: 14.5, h2: 13.5, a3: 15, h3: 14, starStep: 0.25,
 };
 const T = CITY_TIER;
-const G_W = '조합 · 현대 무기 (이계의 도시)';
-const G_A = '조합 · 현대 방어구 (이계의 도시: 블랙라이더 → 사이버펑크 → 우주복 2088)';
+const G_W = '이계 무기 (이계의 도시)';
+const G_A = '이계 방어구 (블랙라이더, 사이버펑크, 우주복 2088 순)';
 const LOOK = { warrior: '청룡의검', rogue: '진아광검', mage: '해룡의지팡이', poet: '백운장', archer: "극'흑일신궁", lancer: '천부연극', monk: '백운권갑', magus: '금홍비단봉', celestial: '금홍비포', dokkaebi: '금홍퇴', reaper: '바람홍옥명도' };
 
 // 사흉수 확장의 총 셋(sahyung.js cr_sh_gun_*)은 이 줄의 일부: 그 수치와 주된 곳을 여기서 정함 (items.js가 덮음)

@@ -3466,7 +3466,7 @@ function pickGear(g) {
     autoWearDrop(sp.kind, specialBase(sp, G.cls.id), g.sp);
     (G.gained = G.gained || []).push('★' + name);
     saveJson('bs_progress', progress);
-    const fl = sp.craft && sp.craft.flashy ? '화려한 망토' : '스페셜'; // (화려한 망토: 그 이름으로)
+    const fl = sp.craft && sp.craft.flashy ? '망토' : '스페셜'; // (화려한 망토: 그 이름으로)
     say(`${fl === '스페셜' ? '스페셜 아이템' : fl} ${josa(name, '을', '를')} 얻었습니다! (${sp.opt.text})`, 'sys');
     banner(`★ ${fl}: ${name}`);
     specialMoment(name, fl);
@@ -4439,7 +4439,7 @@ function openCraft(sink = null) {
   const cls = G ? G.cls : chosenClass, b = bag(cls), box = $('#trade-rows');
   let sec = '', meta = null, lock = null;
   if (!sink) box.innerHTML = '';
-  $('#trade-title').textContent = '대장장이 · 강화·조합';
+  $('#trade-title').textContent = '대장장이';
   const mats = progress.mats || {};
   $('#trade-gold').textContent = `소지금 ${won(progress.gold || 0)} · `
     + Object.entries(MATS).map(([id, m]) => `${m.name} ${mats[id] || 0}`).join(' · ');
@@ -4520,7 +4520,7 @@ function openCraft(sink = null) {
     if (dragon || (csp && (!csp.craft || csp.craft.legend))) banner(dragon ? `승급 성공 · ${dragonName(cls.id, star + 1)}` : `강화 성공 · ${name} ★${star + 1}`);
   };
   const dpow = r => Math.round(r * 10) / 10;
-  head(`조합 · ${cls.name}의 용무기`);
+  head(`${cls.name}의 용무기`);
   const rc = craftRecipe(cls.id), dragon = CRAFT_GEAR[cls.id], dt = GEAR[cls.id].weapon.indexOf(dragon);
   const baseKey = `weapon:${rc.base}`, baseName = GEAR[cls.id].weapon[rc.base];
   const has = b.includes(`weapon:${dt}`);
@@ -4566,7 +4566,7 @@ function openCraft(sink = null) {
   {
     const bk = SPECIAL.cr_baek_special;
     if (bk) {
-      head('조합 · 용무기 스페셜 (드랍 전용)');
+      head('용무기 백 (보스 드랍)');
       const got = b.includes('sp:' + bk.id), where = (bk.craft.dropFrom || []).map(id => needsName(id)).join(' · ');
       icon = pieceIcon(cls, 'weapon', specialBase(bk, cls.id), bk.id) || picture(craftPicture(bk, cls.id, 1));
       meta = { gyeok: bk.gyeok && gyeokFor(bk.gyeok, cls.id), opt: bk.opt.text, got };
@@ -4576,7 +4576,7 @@ function openCraft(sink = null) {
     }
   }
   // 레이드 상점: 레이드주화 for today's makers' goods, as the client's raid shop.
-  head(`레이드 상점 · 레이드주화 ${progress.coins || 0}개`);
+  head(`레이드 상점 (레이드주화 ${progress.coins || 0}개)`);
   const SHOP = [['scroll', 1, 5], ['kalpa', 5, 8], ['silver1', 5, 6], ['silver2', 2, 15], ['essence', 3, 20], ['silver3', 1, 250], ['pearl', 1, 60]];
   // 사신수 성물 (파밍 점검 2026-11-28): a piece ★5 takes 36 of its 성물 (8 to make, 28 for the stars), 3~5 a win of its own
   // raid and nothing else — nine wins of the same raid a piece. Once that raid is won, 60 주화 each here (about 5~6 wins).
@@ -4591,7 +4591,7 @@ function openCraft(sink = null) {
     });
   }
   // 신발 (boots.js): the smith's pairs, the raid shop's, and 극'열반 made from 열반. Shared by every class.
-  head('신발 (이동속도 · 모든 직업 공용)');
+  head('신발 (이동속도, 모든 직업)');
   const bst = bootsState(progress);
   for (const bt of BOOTS.filter(x => !x.drop)) {
     const got = bst.have.includes(bt.id), baseOk = !bt.from || bst.have.includes(bt.from);
@@ -4618,15 +4618,15 @@ function openCraft(sink = null) {
       banner(`신발 · ${bt.name}`);
     });
   }
-  head('조합 · 재료 장비');
+  head('재료 장비');
   const guns = [];
   for (const c of CRAFTS) {
     if (c.only && !c.only.includes(cls.id)) continue;
     if (c.kind === 'shield' && !hasShield(cls.id)) continue;
     const sp = SPECIAL[c.id], key = 'sp:' + c.id, got = b.includes(key);
-    if (c.legend && c === CRAFTS.find(x => x.legend)) head('조합 · 전설 장비 (현대 바람의나라)');
-    if (c.sinsu && c === CRAFTS.find(x => x.sinsu && (!x.only || x.only.includes(cls.id)))) head('조합 · 사신수 지존 장비 (성물 4종 → 신수의 격)');
-    if (c.judge && c === CRAFTS.find(x => x.judge)) head('조합 · 심낫류 (청룡 심판의낫 → 군주 → 악마 심판의낫 → 청련지옥구겸 · 공용 · 하이브리드·생명력)');
+    if (c.legend && c === CRAFTS.find(x => x.legend)) head('전설 장비 (금린, 무신, 고대마령, 멸아)');
+    if (c.sinsu && c === CRAFTS.find(x => x.sinsu && (!x.only || x.only.includes(cls.id)))) head('사신수 무기 (신수 레이드의 성물)');
+    if (c.judge && c === CRAFTS.find(x => x.judge)) head('심판의낫 (청룡, 군주, 악마, 청련지옥구겸 순, 모든 직업)');
     if (c.egg) { guns.push(c); continue; } // (현대 총: 조합 없음, 드랍만 — 아래 이계 탭의 '드랍 전용' 줄)
     if (c.special) continue; // (스페셜 용무기 백: 조합 없음, 드랍만 — 용무기 탭의 안내 줄)
     if (c.group && c === CRAFTS.find(x => x.group === c.group && (!x.only || x.only.includes(cls.id)))) head(c.group);
@@ -4671,7 +4671,7 @@ function openCraft(sink = null) {
   }
   // 현대 무기 (이계의 도시 총 다섯, 사흉수의 총 셋 포함): 조합 없이 드랍만 — 이계 탭에 등급 순으로, 어디서 떨어지는지와 함께 (버튼 없음).
   if (guns.length) {
-    head('조합 · 현대 무기 (이계의 도시 · 드랍 전용, 조합 없음)');
+    head('이계 무기 (보스 드랍, 조합 없음)');
     for (const c of guns.sort((x, y) => x.pow - y.pow)) {
       const sp = SPECIAL[c.id], got = b.includes('sp:' + c.id);
       icon = pieceIcon(cls, c.kind, specialBase(sp, cls.id), c.id) || picture(craftPicture(sp, cls.id, 1));
@@ -4683,7 +4683,7 @@ function openCraft(sink = null) {
   // 사신수 각인: the 용무기 at 제십 takes one 신수's nature (연's 주작의/청룡의/백호의/현무의 용X제십검).
   const dKey = `weapon:${dragonTier(cls)}`;
   if (b.includes(dKey) && starOf(cls, dKey) >= DRAGON_MAX) {
-    head('사신수 각인 · 제십 용무기에 신수의 격을 새긴다');
+    head('사신수 각인 (제십 용무기에 신수의 격)');
     progress.dragonSinsu = progress.dragonSinsu || {};
     for (const [sid, sn] of Object.entries(SINSU)) {
       const now = progress.dragonSinsu[cls.id] === sid, need = { [sn.mat]: 4, essence: 5 };
@@ -4700,7 +4700,7 @@ function openCraft(sink = null) {
         });
     }
     // 천상 각성 (선계 레이드's 선계의 기운): the 제십 in 선계's light — a look and its 격's flash, no rank.
-    head('천상 각성 · 선계의 기운으로 제십 용무기에 선계의 빛을 입힌다 (외형만)');
+    head('천상 각성 (제십 용무기에 선계의 빛, 외형만)');
     const hv = heavenOn(cls.id);
     icon = dragonIcon(cls, DRAGON_MAX) || picture(dragonName(cls.id, DRAGON_MAX));
     meta = { mats: HEAVEN_COST.mats, gold: HEAVEN_COST.gold, got: hv };
@@ -4714,7 +4714,7 @@ function openCraft(sink = null) {
         banner(`천상의 ${dragonName(cls.id, DRAGON_MAX)}`);
       });
   }
-  head('강화 · 사본(조합 장비는 재료)으로 별을 올린다');
+  head('강화 (사본이나 재료로 별 올리기)');
   // 확률 강화 (today's way, optional): half the materials, but it can fail — 손상 (spent for
   // nothing) or 부식 (a star back) — at 90% … 10% from 제일 to 제구.
   if (!sink) row(`확률 강화 ${settings.chanceUp ? '켜짐' : '꺼짐'}`, settings.chanceUp ? '재료 절반 · 성공 90%→10% · 실패 시 손상(재료만 잃음) 또는 부식(별 -1)'
@@ -4790,7 +4790,7 @@ window.__forgeKeys = c => { const cls = CLASSES[c]; return ['weapon', 'armor', '
 let forgeTab = null, forgePick = null, forgeFresh = true, forgeBusy = false, forgeOut = null, forgeLast = null;
 const lbScroll = { tab: null };
 const forgeKey = e => e.name.replace(/ ★\d+$/, '').replace(/ \(.*\)$/, '');
-const FORGE_TABS = [['사흉수', /사흉수 (무기|방어구)/], ['이계', /현대 (무기|방어구)/], ['화려한 망토', /화려한 망토/], ['용무기', /용무기/], ['재료 장비', /재료 장비/], ['전설', /전설/], ['사신수', /사신수 지존/], ['심낫류', /심낫류|심판의낫/], ['무신 방어구', /사신수 무신/], ['수호신물', /수호신물/], ['투구·방패·망토', /^조합 · (투구|방패|망토)/], ['각인', /각인/],
+const FORGE_TABS = [['사흉수', /^사흉수 (무기|방어구)/], ['이계', /^이계 (무기|방어구)/], ['망토', /^망토 /], ['용무기', /용무기/], ['재료 장비', /^재료 장비/], ['전설', /^전설/], ['사신수', /^사신수 무기/], ['심낫류', /심낫류|심판의낫/], ['무신 방어구', /^무신 방어구/], ['수호신물', /수호신물/], ['레이드 방어구', /^레이드 (투구|방패|망토)/], ['각인', /각인/],
   ['강화', /강화/], ['신발', /^신발/], ['레이드 상점', /레이드 상점/]];
 function forgeTabOf(sec) {
   const t = FORGE_TABS.find(([, re]) => re.test(sec));
@@ -4801,7 +4801,7 @@ function openForge() {
   openCraft(list);
   // (무기 등급 재점검 2026-11-29) the 용무기's next step (now 불멸 용무기, cr_sh_dragon): shown in the 용무기 tab right after the 용무기 (제일~제십).
   {
-    const cls0 = G ? G.cls : chosenClass, bk = SPECIAL.cr_sh_dragon, dsec = `조합 · ${cls0.name}의 용무기`;
+    const cls0 = G ? G.cls : chosenClass, bk = SPECIAL.cr_sh_dragon, dsec = `${cls0.name}의 용무기`;
     const i = bk ? list.findIndex(e => e.name === specialName(bk, cls0.id) || e.name.startsWith(specialName(bk, cls0.id) + ' (')) : -1;
     if (i >= 0) {
       const [e] = list.splice(i, 1);
@@ -4814,7 +4814,7 @@ function openForge() {
   const mats = progress.mats || {}, cls = G ? G.cls : chosenClass;
   const tabs = FORGE_TABS.map(([n]) => n).filter(n => list.some(e => forgeTabOf(e.sec) === n));
   if (!tabs.includes(forgeTab)) forgeTab = tabs[0];
-  $('#forge-title').textContent = `조합 · ${cls.name}`;
+  $('#forge-title').textContent = `${cls.name} 장비 조합`;
   $('#forge-gold').innerHTML = walletHTML(progress.gold, progress.coins);
   const tb = $('#forge-tabs');
   tb.innerHTML = '';
@@ -9117,8 +9117,8 @@ function rollCape(e) {
   const fresh = pool.filter(s => !b.includes('sp:' + s.id)), from = fresh.length ? fresh : pool;
   const sp = from[Math.floor(Math.random() * from.length)];
   G.drops.push({ x: e.x - 24, y: e.y, kind: 'gear', gear: { kind: 'cape', tier: specialBase(sp, G.cls.id), sp: sp.id }, beam: '#d6a6ff' });
-  say(`${josa(G.boss ? G.boss.name : '보스', '이', '가')} 화려한 망토를 떨어뜨렸습니다! (${specialName(sp, G.cls.id)})`, 'warn');
-  later(0.8, () => banner(`화려한 망토 · ${specialName(sp, G.cls.id)}`));
+  say(`${josa(G.boss ? G.boss.name : '보스', '이', '가')} 망토를 떨어뜨렸습니다! (${specialName(sp, G.cls.id)})`, 'warn');
+  later(0.8, () => banner(`망토: ${specialName(sp, G.cls.id)}`));
   emote('really', G.player);
   G.capeDrops = (G.capeDrops || 0) + 1;
 }
