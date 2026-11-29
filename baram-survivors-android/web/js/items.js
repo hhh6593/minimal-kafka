@@ -14,6 +14,7 @@ import { CITY, CITY_GUN_FIX, CITY_GROUNDS, cityNames } from './city.js';
 export { CITY, CITY_TIER, CITY_GROUNDS, CITY_ROLES } from './city.js';
 import { SOURCE_GYEOK, CRAFT_GYEOK, LATE_SOURCE_GYEOK, NEW_GEAR_GYEOK, NEW_GEAR_TIER } from './gyeok.js';
 import { ARMORY } from './armory.js';
+import { CAPES, capeNames } from './capes.js';
 export { MUSIN_SET, musinSetOf } from './armory.js';
 
 // The name each source gives its specials.
@@ -581,6 +582,16 @@ for (const c of CITY) {
 for (const id of Object.keys(CITY_GUN_FIX)) if (SPECIAL[id]) SPECIAL[id].srcName = '이계의 도시 (사흉수의 땅에서도 드물게)';
 // 심연 개편 (2026-11-28): 피의 제단 레이드의 세트 — 맨 끝 (저장된 자리는 안 움직임)
 settleLateRaids(V7_RAIDS);
+// 화려한 망토 (2026-11-29, capes.js): 원작 스타일룸의 등 아이템 — 모든 것 뒤(피의 제단 세트 뒤), 저장된 자리는 안 움직임.
+// 주로 보스 드랍(game.js rollCape — craft.flashy, rollSpecial의 몫에서는 빠짐), 조합은 느린 길.
+for (const c of CAPES) {
+  CRAFTS.push(c);
+  const sp = { id: c.id, src: 'craft', srcName: '보스 드랍 · 대장장이 조합', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
+    gyeok: null, base: c.base, worn: c.worn };
+  SPECIALS.push(sp);
+  SPECIAL[c.id] = sp;
+  for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);
+}
 /** The pictures of the 이계의 도시 pieces (tools/city_assets.py icons). */
 export function cityPictures() {
   return cityNames();
@@ -588,6 +599,10 @@ export function cityPictures() {
 /** The pictures of the 사흉수 pieces and the 청련지옥 낫 line (tools/sahyung_assets.py icons). */
 export function sahyungPictures() {
   return [...sahyungNames(), ...JUDGE_CRAFTS.map(c => c.picName).filter(n => typeof n === 'string')];
+}
+/** The pictures of the 화려한 망토 (tools/cape_assets.py icons). */
+export function capePictures() {
+  return capeNames();
 }
 
 // ---------------------------------------------------------------- 장비 티어 (README "장비 티어")
