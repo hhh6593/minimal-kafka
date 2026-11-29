@@ -2661,11 +2661,11 @@ export function levelText(id, level) {
 // 방패, 불덩이·인성초는 자폭, 무당·대사·주술사는 소환. game.js MOB_ROLE이 움직임·공격, hunt.js가 대형(종대·포위망·횡대·매복).
 // 사냥터는 등급(G.level)에 따라 쓰는 역할 수와 그 종류 중 역할을 맡는 몫이 늘어난다(ROLE_GATE): 첫 사냥터는 없음, 초반 하나, 중반 둘, 후반 셋.
 // 원작 그림(사냥터 그림·연 유닛)의 이름이 있으면 이름으로, 옛 그림(이름 없음)은 번호로. 날아가는 것: 'fire'·'orb'·'dark'·'arrow'.
-export const ROLE_NAMES = { flank: '포위', charge: '돌진', ranged: '원거리', shield: '방패', burst: '자폭', summon: '소환' };
+export const ROLE_NAMES = { flank: '포위', charge: '돌진', ranged: '원거리', shield: '방패', burst: '자폭', summon: '소환', heavy: '강타', swarm: '떼', hex: '독술', sniper: '저격', armored: '갑주' };
 // 역할이 처음 나오는 사냥터 등급(순한 것부터), 등급별 역할 수·몫
 export const ROLE_GATE = {
-  from: { flank: 1, charge: 2, ranged: 4, burst: 6, shield: 8, summon: 10 },
-  count: [[0, 0], [1, 1], [5, 2], [10, 3]],          // [등급, 쓰는 역할 수]
+  from: { flank: 1, charge: 2, swarm: 3, ranged: 4, burst: 6, heavy: 6, shield: 8, hex: 9, summon: 10, armored: 11, sniper: 12 },
+  count: [[0, 0], [1, 1], [5, 2], [10, 3], [15, 4]],  // [등급, 쓰는 역할 수] (깊은 땅 넷: game.js groundRoles)
   share: [[1, 0.45], [5, 0.6], [10, 0.7], [18, 0.8]], // [등급, 그 종류 중 역할을 맡는 몫]
 };
 const R = (role, shot) => (shot ? role + ':' + shot : role);
@@ -2776,4 +2776,33 @@ export const MON_ROLE_NAME = {
   '평양성 소': R('charge'), '코뿔소': R('charge'),
   // 사흉수의 땅
   '단석마괴': R('shield'), '토우거인': R('charge'), '사령랑': R('flank'), '신라방패병': R('shield'), '신라악사': R('summon'), '혈목귀': R('ranged', 'dark'),
+};
+
+// ---------------------------------------------------------------- 몬스터 종류 확장 (전체 난이도 재조정 2, 2026-11-29, 사용자 "몬스터 종류 확장")
+// 장비 성향(game.js STYLE)마다 다르게 시험하는 역할 다섯 — 이미 있는 몬스터 그림에 생김대로 얹음(새 그림 없음). MON_ROLE_ID·MON_ROLE_NAME 위에 덮어씀.
+//   강타 (heavy): 느리고 단단한 덩치 — 붙으면 영웅 둘레 3×3에 큰 일격을 긋고(1.1초) 내려침. 방어로 버티거나 걸어 나가거나(회피 점수도 먹음)
+//   떼 (swarm): 작고 빠른 것이 셋씩 몰려옴, 체력 반 — 광역
+//   독술 (hex): 거리를 두고 영웅 자리에 3×3 독 웅덩이를 긋고(1초; 맞으면 중독 = 초당 피해) 3초 남김 — 그 칸에 서 있으면 조금씩. 서포트·회복, 그리고 걸어 나가기
+//   저격 (sniper): 멀리(8칸)서 긴 길을 긋고 오래 겨눈 뒤(1.3초) 빠르고 아픈 한 발 — 회피·컨트롤
+//   갑주 (armored): 어느 쪽에서든 받는 피해 반 남짓, 맞을 때마다 금이 가 막는 몫이 줄어듦(12대에 다 깨짐) — 꾸준한 딜, 방어로 버팀
+const S = role => R(role);
+export const MON_STYLE_ID = {
+  1028: S('heavy'), 1029: S('heavy'), 4004: S('heavy'), 9016: S('heavy'),
+  1005: S('swarm'), 1007: S('swarm'), 1009: S('swarm'),
+  2038: S('hex'), 6053: S('hex'), 3025: S('hex'),
+  2006: R('sniper', 'arrow'), 9019: R('sniper', 'arrow'), 5048: R('sniper', 'arrow'),
+  2013: S('armored'), 2014: S('armored'), 12040: S('armored'), 4001: S('armored'), 4002: S('armored'),
+};
+export const MON_STYLE_NAME = {
+  '토우곰': S('heavy'), '분노의망자': S('heavy'), '망령해골검사': S('heavy'), '고균도 저주의 전사': S('heavy'), '가릉도 저주의 전사': S('heavy'),
+  '백두황웅': S('heavy'), '백두패웅': S('heavy'), '고원 흑곰': S('heavy'), '고원 불곰': S('heavy'), '병사 거해타귀': S('heavy'), '병사 철상인귀': S('heavy'),
+  '멈추지 않는 자': S('heavy'), '망령의 귀웅': S('heavy'), '망령의 태산': S('heavy'), '코뿔소': S('heavy'), '토우거인': S('heavy'),
+  '껑충쥐': S('swarm'), '독충': S('swarm'), '적충': S('swarm'), '자운지네': S('swarm'), '고균도 병사지주': S('swarm'), '가릉도 병사지주': S('swarm'),
+  '고균도 원랑': S('swarm'), '폭염도 원랑': S('swarm'), '밤냥이': S('swarm'), '사령랑': S('swarm'), '몽달귀신': S('swarm'), '병사 지옥아귀': S('swarm'),
+  '병사 야광귀': S('swarm'), '의식 없는 자': S('swarm'), '송백인형': S('swarm'),
+  '가릉도 낭아독사': S('hex'), '폭염도 낭아독사': S('hex'), '마비 가시 말미잘': S('hex'), '극독 살모사': S('hex'), '독역자룡': S('hex'), '병사 독각귀': S('hex'),
+  '가리야': S('hex'), '의지 남은 자': S('hex'), '망령의 마려': S('hex'), '혈목귀': S('hex'), '검은혼령': S('hex'), '악몽': S('hex'),
+  '고원 사수병': R('sniper', 'arrow'), '이형의 무법자': R('sniper', 'arrow'), '옛선원': R('sniper', 'arrow'), '귀기서린무구': R('sniper', 'arrow'),
+  '귀기서린갑옷': S('armored'), '망령전사해골': S('armored'), '단단한 망령의 신몽': S('armored'), '망령의 철보장': S('armored'), '도성 수호자': S('armored'),
+  '바다해골': S('armored'), '신라방패병': S('armored'), '병사 철상귀': S('armored'), '백두 요괴거목': S('armored'), '단석마괴': S('armored'),
 };

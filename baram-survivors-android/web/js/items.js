@@ -1352,3 +1352,27 @@ export function reforgeView(sp, add) {
 export function optWeights(sp) {
   return [...optIds(sp).map(o => [o, 1]), ...(sp.add || []).map(o => [o, REFORGE.addK])];
 }
+// ---------------------------------------------------------------- 장비 성능 곡선과 전투력의 눈금 (전체 난이도 재조정 2, 2026-11-29)
+// GEAR_PERF: the gear's own curve over the old ×(1 + 0.12 r): base^(r − from) on a weapon's blow past rank `from`, hpBase^(r − hpFrom)
+// on an armour piece's life and guard past hpFrom (game.js weaponHit·gearLife·gearGuard). 전투력 (game.js combatPower) now counts it
+// (사용자 "전투력 새 성능 반영"): every threshold written on the old scale (위험도 par, RAID_CP, war.js AI_TIERS·AI_MAX_CP·FIELD_CP …)
+// goes through cpScale, so the gear made for a place still stands where it stood, and gear past it reads as strong as it strikes.
+export const GEAR_PERF = { from: 12, base: 1.1, hpFrom: 11, hpBase: 1.08 };
+export function gearPerf(r) { return Math.pow(GEAR_PERF.base, Math.max(0, r - GEAR_PERF.from)); }
+export function gearPerfHp(r) { return Math.pow(GEAR_PERF.hpBase, Math.max(0, r - GEAR_PERF.hpFrom)); }
+/** A 전투력 written on the old scale (before the curve) → the new, by the gear such a 전투력 stood for: measured on the ladder
+ *  (__profile, 전사·주술사·무사: 일반 ~2차 전설 ×1~1.17, 청룡신검·귀문 1단 ×1.26~1.38, 제십·귀문진혼 ★5 ×1.47~1.5, 천마천사·불멸 ★5
+ *  ×1.55~1.61), past the top a little more a step. CP_SCALE: [old, ×].  cpUnscale: back. */
+export const CP_SCALE = [[0, 1], [50000, 1], [56000, 1.05], [62000, 1.16], [65000, 1.27], [68500, 1.36], [71000, 1.41], [75500, 1.47], [78000, 1.57], [90000, 1.72], [110000, 1.9], [150000, 2.1]];
+function kOf(cp) {
+  const T = CP_SCALE;
+  if (cp >= T[T.length - 1][0]) return T[T.length - 1][1];
+  for (let j = 1; j < T.length; j++) if (cp <= T[j][0]) { const [a, ka] = T[j - 1], [b, kb] = T[j]; return ka + (kb - ka) * (cp - a) / (b - a); }
+  return 1;
+}
+export function cpScale(cp) { return Math.round(cp * kOf(cp)); }
+export function cpUnscale(cp) {
+  let lo = 0, hi = cp;
+  for (let n = 0; n < 40; n++) { const m = (lo + hi) / 2; if (cpScale(m) < cp) lo = m; else hi = m; }
+  return Math.round(hi);
+}

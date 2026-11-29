@@ -2,7 +2,7 @@ import {
   CLASSES, SKILLS, PASSIVES, STAGES, MAX_SKILLS, MAX_PASSIVES, MAX_SKILL_LEVEL, MAX_PASSIVE_LEVEL, BOSS_AT, MINI_AT,
   CHAMPIONS_AT, FX, ELEMENTS, PROMOS, PROMO_NAMES, RAIDS, YEON_FX, RAID_BOSS_AT, RAID_LIMIT, GWOE_BEASTS, gwoeWeek, BRANCHES, PROMO_BONUS,
   skillStats, skillName, levelText, isMend, movesSelf, MEND_FX, MEND_TUNE, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL,
-  ROLE_NAMES, ROLE_GATE, MON_ROLE_ID, MON_ROLE_NAME,
+  ROLE_NAMES, ROLE_GATE, MON_ROLE_ID, MON_ROLE_NAME, MON_STYLE_ID, MON_STYLE_NAME,
 } from './data.js';
 import { Audio } from './audio.js';
 import { GYEOK, STATUS, gyeokText, gyeokFor, dragonGyeok, baekGyeok, bulmyeolGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK, ABYSS_TINT as GY_ABYSS_TINT, GYEOK_SIZE, GYEOK_SIZE_MAX } from './gyeok.js';
@@ -2130,7 +2130,11 @@ function combatPower(cls) {
   // The weapon as it strikes (weaponEff): its 공격력 options and its family's edge on every foe
   // counted, so the ▲/▼ and 가장 강한 장비 agree with the damage done. (By the rank alone a
   // 공격력 piece — 심연 고유 ×2.74 — read below a 진일신검 ×2.50.)
-  const gear = weaponEff(cls, g) * 3 + pw('armor') * 2 + (hasShield(c) ? pw('shield') : pw('armor') / 2) + pw('helmet') + pw('cape') + extraPow(g, cls);
+  // (전체 난이도 재조정 2: the gear curve counted — the weapon by its blow as it strikes (weaponHit), the rest by the life and
+  // guard they give (rank × gearPerfHp), so 전투력 reads what the hero is; every old-scale threshold goes through cpScale.)
+  const pe = k => pw(k) * gearPerfHp(pw(k));
+  const gear = window.__cpOld ? weaponEff(cls, g) * 3 + pw('armor') * 2 + (hasShield(c) ? pw('shield') : pw('armor') / 2) + pw('helmet') + pw('cape') + extraPow(g, cls)
+    : (weaponHit(cls, g) - 1) / 0.12 * 3 + pe('armor') * 2 + (hasShield(c) ? pe('shield') : pe('armor') / 2) + pe('helmet') + pe('cape') + extraPow(g, cls);
   const set = cardSet(), rec = best[c];
   return Math.round((gear * 200 + promoOf(c) * 800 + (rec ? rec.lvl : 1) * 60) * (1 + set.dmg) * (1 + PROMO_BONUS.dmg * promoOf(c)) + set.hp * 20);
 }
@@ -2222,7 +2226,7 @@ function extraPow(g, cls = null) {
   return n;
 }
 function raidPower(r) {
-  return 1200 * r.level + 3000;
+  return cpScale(1200 * r.level + 3000);
 }
 
 /** Stats from the gear worn: weapons hit harder, armor gives health, shields guard. */
@@ -2248,17 +2252,12 @@ function applyGear() {
   const extra = k => (g[k] >= 0 || g[k + 'Sp'] ? Math.max(0, pow(k)) : 0);
   const cs = cardSet(), promo = promoOf(c), cb = costumeBonus(); // cb: 코디 수집
   const hp = G.cls.hp + gearLife(G.cls, g) + 40 * (bonus.life || 0) + cs.hp + PROMO_BONUS.hp * promo + cb.hp;
-  // (전체 난이도 재조정: the life the gear curve adds over the old rank rule — a raid's, 대항전's or 쟁's own blows are on the old
-  // measure (전투력), so there they strike as much harder: hurtPlayer)
-  { const a = Math.max(0, pow('armor')), h = extra('helmet'), old = a * 20 + h * 12; p.lifeK = hp / Math.max(1, hp - (gearLife(G.cls, g) - old)); }
   p.hp += hp - (p.gearHp || G.cls.hp);
   p.maxHp += hp - (p.gearHp || G.cls.hp);
   p.gearHp = hp;
-  p.armorWar = G.cls.armor + (hasShield(G.cls.id) ? Math.max(0, pow('shield') + 1) : Math.max(0, Math.floor(pow('armor') / 2) + 1)) + Math.round(extra('cape') / 3) - gearGuard(G.cls, g); // (대항전·쟁: the old guard, below)
   p.armor = G.cls.armor + gearGuard(G.cls, g) + 3 * (bonus.guard || 0) + cs.armor + cb.armor;
   p.gearPower = (1 + 0.12 * pow('weapon')) * gearPerf(Math.max(0, pow('weapon'))) * (1 + 0.15 * (bonus.power || 0)) * (1 + cs.dmg) * (1 + PROMO_BONUS.dmg * promo) * (1 + cb.dmg);
   if (p.style.balance) p.gearPower *= 1 + STYLE.balance.dmg; // 밸런스 (STYLE)
-  p.gearUnit = p.gearPower / gearPerf(Math.max(0, pow('weapon'))); // (war.js: a raid's or war's unit on the old measure — 전투력's, not the curve)
   p.bootPct = bootsPct(progress); // 신발 (boots.js): 이동속도, worn by every class
   // 격: what the worn pieces loose by themselves (gyeok.js), and the statuses the shields ward off.
   const gy = [];
@@ -4401,6 +4400,7 @@ window.__epopState = () => epState;
 // with where each drops and whether it is found. Searchable, filtered by grade.
 
 import { ABYSS_UNIQUES, abyssPreview, HIDDEN_HINTS, SAHYUNG_AURA } from './items.js';
+import { GEAR_PERF, gearPerf, gearPerfHp, cpScale } from './items.js';
 let codexCls = null, codexGrade = 'all', codexOwned = false;
 
 function codexItems(cls) {
@@ -6082,11 +6082,7 @@ const BAL = {
   armorUnder: 1.5, // (the armour made for a ground is about a rank under its weapon: 청룡신검 16.4 · 현무불괴갑 15.5, 귀문진혼 17.2 · 환웅'9성 16.6)
   rank: { from: 22, at: 15, per: 0.27, max: 17.7 },
 };
-const GEAR_PERF = { from: 12, base: 1.1, hpFrom: 11, hpBase: 1.08 };
-/** The gear curve on a weapon's rank (1 under `from`). */
-function gearPerf(r) { return Math.pow(GEAR_PERF.base, Math.max(0, r - GEAR_PERF.from)); }
-/** The gear curve on an armour piece's rank. */
-function gearPerfHp(r) { return Math.pow(GEAR_PERF.hpBase, Math.max(0, r - GEAR_PERF.hpFrom)); }
+// (GEAR_PERF·gearPerf·gearPerfHp·cpScale: items.js — war.js reads the same 전투력 scale)
 /** The rank a ground is made for (0: none — the grounds' own drops). */
 function perfRank(stage) {
   const L = stage.level !== undefined ? stage.level : STAGES.indexOf(stage), R = BAL.rank;
@@ -6102,7 +6098,7 @@ function mobBal() {
 }
 function dangerPar(stage) {
   const L = stage.level !== undefined ? stage.level : STAGES.indexOf(stage);
-  return DANGER.par * (1 + 0.1 * L) * Math.sqrt(4.5 + 0.5 * L) * (stage.abyss ? DANGER.abyss * (stage.deep || 1) : stage.deep ? DANGER.abyss * stage.deep : 1) * Math.sqrt(stage.ease || 1); // (deep: 사흉수의 땅)
+  return cpScale(DANGER.par * (1 + 0.1 * L) * Math.sqrt(4.5 + 0.5 * L) * (stage.abyss ? DANGER.abyss * (stage.deep || 1) : stage.deep ? DANGER.abyss * stage.deep : 1) * Math.sqrt(stage.ease || 1)); // (deep: 사흉수의 땅; cpScale: 전투력 counts the gear curve now — the par of a ground on the new scale)
 }
 /** The 위험도 a class meets on a ground: its 맞춤 (by power) and the one chosen (settings.dangerOff on it). */
 function dangerOf(cls, stage) {
@@ -8109,10 +8105,10 @@ function wander(e, st) {
 // 맞음). 사냥(G.hunt)의 보통 잡몹만 — 정예·우두머리·보스·몰이 파도·사건·목표 몬스터·레이드·쟁·대항전·수련장은 그대로.
 // 값싸게: 길 찾기 없이 걸음 하나 고르는 것뿐, 날아가는 것은 ROLE.cap.shot개까지.
 const ROLE = {
-  cap: { charge: 2, burst: 4, shot: 10, kids: 3, called: 18 },
+  cap: { charge: 2, burst: 4, shot: 10, kids: 3, called: 18, heavy: 3, hex: 2, pools: 3 },
   // 한 역할이 마당을 덮지 않게: 살아 있는 몬스터 중 그 역할의 몫이 이만큼이면 새로 난 것은 역할 없이(흉가·장성 갱도처럼 작은 것이 모두 술사인
   // 사냥터에서 초반 마당 전체가 던지는 것이 됐다)
-  most: { flank: 0.4, charge: 0.3, shield: 0.3, ranged: 0.2, burst: 0.15, summon: 0.05 },
+  most: { flank: 0.4, charge: 0.3, shield: 0.3, ranged: 0.2, burst: 0.15, summon: 0.05, heavy: 0.15, swarm: 0.12, hex: 0.06, sniper: 0.1, armored: 0.2 }, // (swarm: its leaders; each brings two)
   // (위험이지 죽음이 아님, 강타의 SLAM.spare처럼: 체력이 이 밑이면 새 돌진·던지기를 시작하지 않음 — 걸어와 무는 것만)
   spare: 0.5, gap: 0.8, // gap: 돌진·던지기는 사냥터 전체에서 이 초에 하나까지 시작
   // 피할 칸이 있을 때만: 영웅 둘레 네 칸(상하좌우) 중 비어 있는 칸이 이보다 적으면(무리에 갇힘) 새 돌진·던지기를 시작하지 않음
@@ -8123,6 +8119,18 @@ const ROLE = {
   shield: { step: 1.3, turn: 1.4, front: 0.5, k: 0.55 },
   burst: { warn: 0.9, k: 2, step: 0.9 },
   summon: { near: 4, far: 7.5, every: [7, 9.5], n: 2, kidHp: 0.6, first: [1.5, 3.5] },
+  // 몬스터 종류 확장 (전체 난이도 재조정 2, 2026-11-29; data.js MON_STYLE_*): retune here
+  // heavy: slow and tough; beside the hero, a 3×3 round the hero's tile drawn `warn` s, then the blow ×k (a monster's blow: 방어·회피 count)
+  heavy: { step: 1.5, hp: 1.8, warn: 1.1, k: 2.4, cd: [4, 5.5] },
+  // swarm: two more of its kind come with it (once), half the life, quick
+  swarm: { step: 0.65, hp: 0.5, n: 2 },
+  // hex: keeps away (near … far); a 3×3 at the hero drawn `warn` s (struck there: 중독), then a pool `sec` s — on it ×k a half second
+  // (first 4 s · ×0.25 · cd 6~8 · 중독 every tick: 20~95 pool hits a run on the deep grounds, the 회피 원형 down on the 도심 2/2)
+  hex: { near: 3, far: 6.5, warn: 1, sec: 3, k: 0.15, cd: [7, 10] },
+  // sniper: a ranged one farther, longer aim, quicker and harder shot
+  sniper: { near: 4, far: 8.5, aim: 1.3, v: 14, range: 9, k: 1.7, cd: [6, 8], strafe: 0.2 },
+  // armored: every blow ×k (from any side), a crack each blow landed; at `cracks` the armour is gone
+  armored: { step: 1.25, hp: 1.3, k: 0.5, cracks: 12 },
 };
 // What a shot looks like (연 그림, 이미 빌드에 있는 것): 불꽃 — 주작의 불, 구슬 — 청룡의 구슬, 어둠 — 광폭구회격의 보랏빛 구,
 // 화살 — 엄호사격의 불화살(첫 장을 길 쪽으로 돌려서)
@@ -8134,26 +8142,26 @@ const ROLE_FX_IDS = [...Object.values(ROLE_SHOT).map(s => s.id), 'h_hit_fire', F
 
 // 이계의 도시 (city.js CITY_ROLES, 그 작업의 꼬리표: charger·ranged·flank·shield·summoner) → 이 체계의 역할; 총잡이의 탄은 불화살 첫 장,
 // DJ·우주 대원의 것은 청룡 구슬
-const CITY_ROLE_MAP = { charger: 'charge', ranged: 'ranged', flank: 'flank', shield: 'shield', summoner: 'summon' };
+const CITY_ROLE_MAP = { charger: 'charge', ranged: 'ranged', flank: 'flank', shield: 'shield', summoner: 'summon', heavy: 'heavy', swarm: 'swarm', hex: 'hex', sniper: 'sniper', armored: 'armored' };
 const CITY_SHOT = { ct_dj: 'orb', ct_space: 'orb' };
 function cityRole(id) {
   const r = CITY_ROLES[id] && CITY_ROLE_MAP[CITY_ROLES[id]];
-  return r ? (r === 'ranged' ? 'ranged:' + (CITY_SHOT[id] || 'arrow') : r) : null;
+  return r ? (r === 'ranged' || r === 'sniper' ? r + ':' + (CITY_SHOT[id] || 'arrow') : r) : null;
 }
 /** The role a kind of monster is given by its look (data.js), or null. */
 function roleSpec(m) {
   if (m.roleSpec !== undefined) return m.roleSpec;
-  const s = MON_ROLE_ID[m.id] || (m.name && MON_ROLE_NAME[m.name]) || cityRole(m.id) || null;
+  const s = MON_STYLE_ID[m.id] || (m.name && MON_STYLE_NAME[m.name]) || MON_ROLE_ID[m.id] || (m.name && MON_ROLE_NAME[m.name]) || cityRole(m.id) || null;
   if (!s) return (m.roleSpec = null);
   const [role, shot] = s.split(':');
-  return (m.roleSpec = { role, shot: shot || (role === 'ranged' ? 'orb' : null) });
+  return (m.roleSpec = { role, shot: shot || (role === 'ranged' ? 'orb' : role === 'sniper' ? 'arrow' : null) });
 }
 /** The roles this ground uses (its grade: ROLE_GATE) and the share of each kind that takes its role. */
 function groundRoles() {
   if (G.roleSet) return G.roleSet;
   const L = G.level, deep = !!(G.stage.deep || G.stage.abyss);
   const at = tab => tab.reduce((v, [l, x]) => (L >= l ? x : v), 0);
-  const n = deep ? 3 : at(ROLE_GATE.count), share = deep ? 0.8 : at(ROLE_GATE.share);
+  const n = deep ? 4 : at(ROLE_GATE.count), share = deep ? 0.8 : at(ROLE_GATE.share);
   const order = Object.keys(ROLE_GATE.from), kinds = {};
   for (const m of G.pool || []) {
     const r = roleSpec(m);
@@ -8178,7 +8186,29 @@ function assignRole(e) {
   if (e.role === 'shield') e.stepTime *= ROLE.shield.step;
   if (e.role === 'burst') e.stepTime *= ROLE.burst.step;
   if (e.role === 'summon') { e.roleCd = G.t + rand(ROLE.summon.first[0], ROLE.summon.first[1]); (G.roleSum = G.roleSum || []).push(e); }
-  if (e.role === 'charge' || e.role === 'ranged') e.roleCd = G.t + Math.random() * 2;
+  if (e.role === 'charge' || e.role === 'ranged' || e.role === 'sniper' || e.role === 'hex' || e.role === 'heavy') e.roleCd = G.t + Math.random() * 2;
+  // 몬스터 종류 확장: life and pace by kind; a swarm brings its own
+  const K = ROLE[e.role];
+  if (K && K.hp) { e.hp *= K.hp; e.maxHp *= K.hp; }
+  if (e.role === 'heavy' || e.role === 'armored' || e.role === 'swarm') e.stepTime *= K.step;
+  if (e.role === 'armored') e.cracks = 0;
+  if (e.role === 'swarm' && !G.swarmCalling) {
+    G.swarmCalling = true;
+    try {
+      let n = 0;
+      for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]]) {
+        if (n >= K.n || G.enemies.length >= FIELD_MAX - 10) break;
+        if (!free(e.tx + ox, e.ty + oy)) continue;
+        G.noRole = true;
+        const k = addEnemy(e.m, null, null, 0, [e.tx + ox, e.ty + oy]);
+        G.noRole = false;
+        if (!k) continue;
+        k.role = 'swarm'; k.hp *= K.hp; k.maxHp *= K.hp; k.stepTime *= K.step;
+        G.roleStat.swarm = (G.roleStat.swarm || 0) + 1;
+        n++;
+      }
+    } finally { G.swarmCalling = false; G.noRole = false; }
+  }
   G.roleStat[e.role] = (G.roleStat[e.role] || 0) + 1;
 }
 /** The open tiles of a line from (x0, y0) toward (x1, y1), n tiles long, stopping at a wall. */
@@ -8257,7 +8287,40 @@ function mobRole(e, dt, p) {
     }
     return false;
   }
-  if (R === 'flank') {
+  if (R === 'heavy') {
+    // 강타: beside the hero, the big swing — the hero's tile and the eight round it
+    if (cheb > 1 || e.atk > 0 || G.t < (e.roleCd || 0) || roleMarks('heavy') >= ROLE.cap.heavy || p.hp < p.maxHp * ROLE.spare * 0.5) return false;
+    const H = ROLE.heavy, tiles = [];
+    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) if (!(G.arena && !Hunt.open(p.tx + x, p.ty + y))) tiles.push([p.tx + x, p.ty + y]);
+    e.roleCd = G.t + rand(H.cd[0], H.cd[1]);
+    faceTo(e, p.tx, p.ty);
+    e.windup = G.t + H.warn;
+    G.marks.push({ tiles, at: G.t + H.warn, made: G.t, dmg: e.dmg * H.k, mob: 'heavy', by: e });
+    return true;
+  }
+  if (R === 'hex') {
+    // 독술: keep away; now and then a pool's 3×3 drawn at the hero
+    const X = ROLE.hex;
+    if (d > X.far) return false;
+    if (G.t >= (e.roleCd || 0) && roleMarks('hex') < ROLE.cap.hex && (G.mobPools || []).length < ROLE.cap.pools && roleMay(p)) {
+      const tiles = [];
+      for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) if (!(G.arena && !Hunt.open(p.tx + x, p.ty + y))) tiles.push([p.tx + x, p.ty + y]);
+      e.roleCd = G.t + rand(X.cd[0], X.cd[1]);
+      G.roleNext = G.t + ROLE.gap;
+      faceTo(e, p.tx, p.ty);
+      e.windup = G.t + X.warn;
+      e.atkAt = G.t;
+      G.marks.push({ tiles, at: G.t + X.warn, made: G.t, dmg: e.dmg * X.k, mob: 'hex', by: e, hex: true });
+      return true;
+    }
+    if (e.cd > 0) return true;
+    const s = st();
+    e.cd = s * (0.9 + Math.random() * 0.3);
+    if (d < X.near) { if (!stepAway(e, p, s) && man <= 1) { e.cd = 0; return false; } return true; }
+    if (Math.random() < 0.3) stepSide(e, p, s);
+    return true;
+  }
+  if (R === 'flank' || R === 'swarm') {
     if (man <= 1 || cheb > ROLE.flank.far) return false;
     if (e.cd > 0) return true;
     // a tile two beside or behind the hero (where it is not facing), kept by each one
@@ -8291,12 +8354,12 @@ function mobRole(e, dt, p) {
     G.marks.push({ tiles, at: G.t + ROLE.burst.warn, made: G.t, dmg: e.dmg * ROLE.burst.k, mob: 'burst', by: e });
     return true;
   }
-  if (R === 'ranged' || R === 'summon') {
-    const sm = R === 'summon', near = sm ? ROLE.summon.near : ROLE.ranged.near, far = sm ? ROLE.summon.far : ROLE.ranged.far;
+  if (R === 'ranged' || R === 'summon' || R === 'sniper') {
+    const sm = R === 'summon', RA = R === 'sniper' ? ROLE.sniper : ROLE.ranged, near = sm ? ROLE.summon.near : RA.near, far = sm ? ROLE.summon.far : RA.far;
     if (d > far) return false; // out of its reach: it walks in as the rest
     if (!sm && e.atk <= 0 && G.t >= (e.roleCd || 0) && G.mobShots.length < ROLE.cap.shot && d >= 1.5 && roleMay(p)) {
       // 원거리: the way it throws, drawn now (the tiles the shot will pass), the shot after ROLE.ranged.aim
-      const A = ROLE.ranged, tiles = roleLine(e.tx, e.ty, p.tx, p.ty, A.range);
+      const A = RA, tiles = roleLine(e.tx, e.ty, p.tx, p.ty, A.range);
       if (tiles.some(([x, y]) => x === p.tx && y === p.ty)) {
         faceTo(e, p.tx, p.ty);
         e.atk = rand(A.cd[0], A.cd[1]);
@@ -8313,7 +8376,7 @@ function mobRole(e, dt, p) {
     const s = st();
     e.cd = s * (0.9 + Math.random() * 0.3);
     if (d < near) { if (!stepAway(e, p, s) && man <= 1) { e.cd = 0; return false; } return true; } // too close: back off (cornered: it bites)
-    if (Math.random() < ROLE.ranged.strafe) stepSide(e, p, s);
+    if (Math.random() < RA.strafe) stepSide(e, p, s);
     return true;
   }
   return false;
@@ -8374,6 +8437,15 @@ function mobMark(mk, p) {
     by.lunge = 0.3;
     by.atkAt = G.t;
     by.atk = TEMPERS[by.temper || 'normal'].atk;
+  } else if (mk.mob === 'heavy') {
+    by.lunge = 0.45;
+    by.atkAt = G.t;
+    by.atk = TEMPERS[by.temper || 'normal'].atk;
+    G.shake = Math.max(G.shake, 0.1);
+    if (M.fx.h_hit_fire && fxBudget('mob', 6)) addFx('h_hit_fire', p.x, p.y - 6, { scale: 0.9 });
+  } else if (mk.mob === 'hex') {
+    // the pool stays where it was drawn: those tiles, no more (G.mobPools, tickMobPools)
+    (G.mobPools = G.mobPools || []).push({ tiles: mk.tiles, until: G.t + ROLE.hex.sec, tick: G.t, dmg: mk.dmg, by });
   } else if (mk.mob === 'burst') {
     addFx('h_hit_fire', by.x, by.y - 10, { scale: 1.2 });
     G.shake = Math.max(G.shake, 0.12);
@@ -8382,6 +8454,7 @@ function mobMark(mk, p) {
   }
   if (struck) {
     hurtPlayer(mk.dmg, by);
+    if (mk.mob === 'hex') heroStatus('poison', by);
     G.mobHit[mk.mob] = (G.mobHit[mk.mob] || 0) + 1;
   }
   G.mobFell[mk.mob] = (G.mobFell[mk.mob] || 0) + 1;
@@ -8422,6 +8495,30 @@ function updateMobShots() {
   G.mobShots = G.mobShots.filter(sh => !sh.done);
 }
 
+/** 독술의 웅덩이: the hero on one of its drawn tiles each half second — 중독 and a little; gone at its time (not with its maker). */
+function tickMobPools() {
+  const p = G.player;
+  G.mobPools = G.mobPools.filter(q => q.until > G.t);
+  if (G.dead) return;
+  for (const q of G.mobPools) {
+    if (G.t - q.tick < 0.5) continue;
+    q.tick = G.t;
+    if (!q.tiles.some(([x, y]) => x === p.tx && y === p.ty)) continue;
+    hurtPlayer(q.dmg, q.by && q.by.hp > 0 ? q.by : null, true);
+    G.mobHit.pool = (G.mobHit.pool || 0) + 1;
+  }
+}
+/** The pools on the ground: green, fading in their last second. */
+function drawMobPools() {
+  for (const q of G.mobPools) {
+    const a = Math.min(1, (q.until - G.t) / 1) * (settings.calmFx ? 0.3 : 0.26 + 0.06 * Math.sin(G.t * 6));
+    ctx.fillStyle = `rgba(80, 200, 60, ${a.toFixed(3)})`;
+    for (const [x, y] of q.tiles) ctx.fillRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
+    ctx.strokeStyle = `rgba(150, 255, 110, ${(a * 2.2).toFixed(3)})`;
+    ctx.lineWidth = 1;
+    for (const [x, y] of q.tiles) ctx.strokeRect(x * TILE + 1.5, y * TILE + 1.5, TILE - 3, TILE - 3);
+  }
+}
 /** On the ground: the ways shots will take (dim, then the part still ahead of the shot), a summoner's ring, a shield's side. */
 function drawRoleGround() {
   if (G.mobShots.length) {
@@ -8470,6 +8567,16 @@ function drawRoleTop() {
     ctx.strokeStyle = hot ? 'rgba(255, 255, 230, 0.95)' : 'rgba(200, 220, 255, 0.55)';
     ctx.beginPath();
     ctx.ellipse(e.x, e.y - 16, 20, 14, 0, a - 0.9, a + 0.9);
+    ctx.stroke();
+  }
+  // 갑주: a steel ring round it, thinner with each crack (gone when the armour is)
+  for (const e of G.enemies) {
+    if (e.role !== 'armored' || e.hp <= 0 || !(e.cracks < ROLE.armored.cracks) || Math.abs(e.tx - p.tx) > 7 || Math.abs(e.ty - p.ty) > 5) continue;
+    const left = 1 - e.cracks / ROLE.armored.cracks, hot = G.t - (e.blockAt ?? -9) < 0.15;
+    ctx.lineWidth = 1 + 2.5 * left;
+    ctx.strokeStyle = hot ? 'rgba(255, 255, 235, 0.95)' : `rgba(170, 190, 215, ${(0.35 + 0.45 * left).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.ellipse(e.x, e.y - 16, 19, 15, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
 }
@@ -8653,6 +8760,7 @@ function moveEnemies(dt) {
     if (e.flee) say('보물을 지닌 몬스터가 달아났습니다.');
   }
   updateMobShots(); // 몬스터 역할: 원거리의 날아가는 것
+  if (G.mobPools && G.mobPools.length) tickMobPools(); // 몬스터 종류 확장: 독술의 웅덩이
 }
 
 /**
@@ -8698,10 +8806,9 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   // 방어: a share of each blow, not a flat amount (taken off flat, a good shield turned every
   // monster's bite into 1): 10 cuts a third, 20 half, never more than 70%.
   // A raid boss's blows are measured on the hero's life and go through armor.
-  const ac = pierce || (from && from.kind === 'boss' && G.stage.raid) ? 0 : Math.max(0, p.armor + (G.war ? p.armorWar || 0 : 0) + 2 * G.passives.armor);
+  const ac = pierce || (from && from.kind === 'boss' && G.stage.raid) ? 0 : Math.max(0, p.armor + 2 * G.passives.armor);
   // 공대: the boss of a raid of twenty-five strikes harder (war.js raidHurt; a little less on the hero).
   if (G.war && (G.war.raid || G.stage.jaeng) && (pierce || (from && from.kind === 'boss'))) dmg *= War.raidHeroHurt();
-  if (G.war && from && !pierce && p.lifeK > 1) dmg *= p.lifeK; // (a raid's or war's blow on the old measure: the gear curve's life no shield there)
   let taken = Math.max(1, dmg * Math.max(0.3, 20 / (20 + ac)));
   // 위험도: no blow of a monster past DANGER.blow of the hero's life (a strong one's bite ×20 felled at a stroke, no warning)
   if (from && from.m && dangerNow()) taken = Math.min(taken, p.maxHp * DANGER.blow) * perilMarkK().guard; // (위험의 각인)
@@ -8871,6 +8978,12 @@ function hurtEnemy(e, dmg, push = null) {
     * (p.role && own ? 1 + (e.kind === 'boss' || e.kind === 'mini' ? p.role.boss : e.war ? p.role.war : 0) : 1) // 최종 무기의 성격
     * (G.hunt ? Hunt.takeK(e) * (own ? Hunt.react(e) : 1) : 1); // 사냥 기믹: 그로기, 폭주, 속성 반응
   // 몬스터 역할 '방패': a blow from the side it guards (the hero there) is half stopped — from beside, behind, or while it reels, whole
+  // 몬스터 종류 확장 '갑주': every blow cut (any side), each blow a crack — at ROLE.armored.cracks the armour is gone
+  if (e.role === 'armored' && e.cracks < ROLE.armored.cracks) {
+    dmg *= ROLE.armored.k + (1 - ROLE.armored.k) * e.cracks / ROLE.armored.cracks;
+    e.cracks++;
+    e.blockAt = G.t;
+  }
   if (e.role === 'shield' && e.gdx !== undefined && !(e.stun > 0)) {
     const vx = p.x - e.x, vy = p.y - e.y, l = Math.hypot(vx, vy) || 1;
     if ((vx * e.gdx + vy * e.gdy) / l > ROLE.shield.front) { dmg *= ROLE.shield.k; e.blockAt = G.t; }
@@ -21051,12 +21164,13 @@ function render(now) {
 
   if (G.hunt) Hunt.ground(ctx); // 사냥 기믹: the objective, the bog
   if (G.mobShots.length || G.roleSum) drawRoleGround(); // 몬스터 역할: 원거리의 길, 소환사의 고리
+  if (G.mobPools && G.mobPools.length) drawMobPools(); // 몬스터 종류 확장: 독술의 웅덩이 (보이는 칸 = 맞는 칸)
   drawGyeokGround(); // 격's grounds and marks
   // A raid boss's marked tiles, blinking red until they are struck.
   for (const mk of G.marks) {
     // a soft pulse 1.5 a second (it blinked hard 4 a second); steady with 번쩍임 줄이기
     const pulse = settings.calmFx ? 0.5 : 0.5 + 0.5 * Math.sin((G.t - mk.made) * 9.4);
-    ctx.fillStyle = `rgba(220, 30, 20, ${(0.28 + 0.15 * pulse).toFixed(3)})`;
+    ctx.fillStyle = mk.hex ? `rgba(70, 190, 40, ${(0.28 + 0.15 * pulse).toFixed(3)})` : `rgba(220, 30, 20, ${(0.28 + 0.15 * pulse).toFixed(3)})`; // (독술: 독 웅덩이가 될 칸은 초록)
     for (const [x, y] of mk.tiles) ctx.fillRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
     if (mk.brand) {
       // (추적 낙인: the hero's own red, edged in the tether's colour)
@@ -21068,7 +21182,7 @@ function render(now) {
       // 정예의 강타 (손맛 개편 3; 몬스터 역할의 돌진·자폭도): each tile's own square filling from its middle as the blow comes, edged — the whole tile full
       // the moment it falls; only these tiles are struck
       const k = Math.max(0, Math.min(1, (G.t - mk.made) / Math.max(0.1, mk.at - mk.made))), q = (TILE - 4) * k;
-      ctx.fillStyle = 'rgba(255, 70, 40, 0.42)';
+      ctx.fillStyle = mk.hex ? 'rgba(110, 230, 60, 0.42)' : 'rgba(255, 70, 40, 0.42)';
       for (const [x, y] of mk.tiles) ctx.fillRect(x * TILE + TILE / 2 - q / 2, y * TILE + TILE / 2 - q / 2, q, q);
       ctx.strokeStyle = 'rgba(255, 210, 120, 0.85)';
       ctx.lineWidth = 1;
