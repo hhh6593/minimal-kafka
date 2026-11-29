@@ -1,7 +1,7 @@
 import {
   CLASSES, SKILLS, PASSIVES, STAGES, MAX_SKILLS, MAX_PASSIVES, MAX_SKILL_LEVEL, MAX_PASSIVE_LEVEL, BOSS_AT, MINI_AT,
   CHAMPIONS_AT, FX, ELEMENTS, PROMOS, PROMO_NAMES, RAIDS, YEON_FX, RAID_BOSS_AT, RAID_LIMIT, GWOE_BEASTS, gwoeWeek, BRANCHES, PROMO_BONUS,
-  skillStats, skillName, levelText, isMend, MEND_FX, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL,
+  skillStats, skillName, levelText, isMend, movesSelf, MEND_FX, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL,
   ROLE_NAMES, ROLE_GATE, MON_ROLE_ID, MON_ROLE_NAME,
 } from './data.js';
 import { Audio } from './audio.js';
@@ -5582,6 +5582,12 @@ function update(dt) {
           s.timer = 0;
           continue;
         }
+        // 돌격 잠금: one that carries the hero waits, ready, while it holds a ground (or the HUD's 돌격 끔)
+        if (movesSelf(d0) && dashLocked()) {
+          s.timer = 0;
+          dashHeld(s.id);
+          continue;
+        }
         if (castHold(s, sit)) continue;
         if (!stalk && castQ() && !QUEUE_SKIP.has(d0.kind) && st0.dmg && st0.cd >= CAST_Q.beat) { queueCast(s); continue; }
         fireSkill(s, 1);
@@ -8879,6 +8885,32 @@ function holdGround(tx, ty) {
 }
 
 /**
+ * 돌격 잠금 (사용자 2026-11-29: 점령처럼 잠시 멈춰야 하는 때 돌격류가 끌고 나가 실패; docs/9cha_rules.md): why the hero's
+ * auto-cast techniques that carry it (data.js movesSelf: 돌진·순보·도약·뒤로 빠지기) wait now, or '' when they go:
+ * - 'btn': the HUD's 돌격 끔 (settings.dashLock) — off on every ground until pressed again;
+ * - 'zone': the hero holds a ground — a 대항전's 거점·신단·정찰·호위·충차 ring or a 「쟁」 seal (War.heroHolds), a raid's 모여라
+ *   or 정화, a hunt's 점령·연속 점령·호위·버티기 ring (Hunt.holdRing: the city's and the 심연's too).
+ * The rest of the kit casts as ever; the waiting one stays ready (its wait not run on: no blow saved up) and goes the moment
+ * the hero is out. What the player throws by hand (필살기, 보조 기술, 수련장's 시전) goes anyway: the hand wins.
+ */
+function dashLocked() {
+  if (!G || G.training) return '';
+  if (settings.dashLock) return 'btn';
+  const z = G.war ? War.heroHolds() : G.hunt ? Hunt.holdRing() : null;
+  return z ? 'zone' : '';
+}
+/** One of the hero's auto-cast techniques waits for 돌격 잠금 (dashLocked): counted, and said once a hold. */
+function dashHeld(id) {
+  const H = G.dashHold || (G.dashHold = { n: 0, by: {}, saidT: -99 });
+  H.n++;
+  H.by[id] = (H.by[id] || 0) + 1;
+  if (G.t - H.saidT > 12 && dashLocked() === 'zone') {
+    H.saidT = G.t;
+    floatText(G.player.x, G.player.y - 78, '점령 중 · 돌격기 대기', '#ffe08a', true);
+  }
+}
+
+/**
  * Where a leap to a foe (돌진, the 필살기's) lands: the open tile beside it nearest the hero that
  * the leap may reach (holdGround). Before, only the nearest was tried, and when a wall stood
  * between (a 대항전's, 「쟁」's) the hero did not leap at all though the far side was open.
@@ -8927,6 +8959,7 @@ function steering() {
  */
 function dashFrom(x0, y0) {
   const p = G.player;
+  if (!SH) G.carryN = (G.carryN || 0) + 1; // (tests: the hero's carries — window.__carryScan, 돌격 잠금)
   // 이계의 도시 (2026-11-28, 보이는 곳 = 맞는 곳): in an arena a carry that ended on a wall or passed through one (돌진·순보·도약,
   // the 필살기's leap) is taken back — every hero carry ends here, so none walks through a building.
   if (G.arena) {
@@ -9698,6 +9731,8 @@ function serveCast() {
     const rch = st.dmg && !d.heal ? skillReach(d, st) : 0;
     // (its foes gone out of reach: it leaves the queue and waits ready, as before — what it owed is not kept)
     if (rch && !G.enemies.some(e => tkFoe(e) && tdist(e, p) <= rch)) { s.queued = false; s.timer = 0; Q.splice(i--, 1); continue; }
+    // (돌격 잠금: one that carries the hero leaves the queue while it holds a ground, as one out of reach — nothing owed kept)
+    if (movesSelf(d) && dashLocked()) { s.queued = false; s.timer = 0; Q.splice(i--, 1); dashHeld(s.id); continue; }
     if (bigCast(s, st) && (G.windup || G.t < (G.bigUntil || 0))) continue; // one big at a time
     const r = -s.timer / Math.max(0.2, st.cd);
     if (r > bestR) { bestR = r; best = i; }
@@ -9811,6 +9846,7 @@ function startChain(chain) {
   G.chainRun = { ids: chain.map(s => s.id), at: G.t + lead, done: 0, end: G.t + lead + chain.length * CHAIN_GAP + 1 };
   chain.forEach((s, i) => later(lead + i * CHAIN_GAP, () => {
     if (G.dead || !G.skills.includes(s)) return;
+    if (movesSelf(SKILLS[s.id]) && dashLocked()) { s.timer = 0; dashHeld(s.id); return; } // (돌격 잠금: it waits for the next chain)
     fireSkill(s, power);
     if (G.chainRun) G.chainRun.done = i + 1;
   }));
@@ -17009,7 +17045,7 @@ function classFlourish(def, skill, st) {
   if (MELEE.has(cls)) {
     // 돌진: to the nearest foe out of reach, once a second and a half, when no blow lands by the hero.
     const beside = DIRS.some(([dx, dy]) => { const b = occ.get(key(p.tx + dx, p.ty + dy)); return b && b.m && !b.ally && !(b.war && b.team === SIDE); });
-    if (near && !beside && !p.stepping && !steering() && G.t - (G.dashAt || -9) > (G.dashUsed ? 3 : 1.5) && tdist(near, p) <= 5 && closeIn(def)) {
+    if (near && !beside && !p.stepping && !steering() && !dashLocked() && G.t - (G.dashAt || -9) > (G.dashUsed ? 3 : 1.5) && tdist(near, p) <= 5 && closeIn(def)) {
       const spot = leapSpot(near);
       if (spot) {
         G.dashAt = G.t;
@@ -21498,6 +21534,7 @@ function syncUlt() {
   if (!G) return;
   const p = G.player;
   syncUtil();
+  syncDashLock();
   put('#ult-mode', ultMode(G.cls.id) === 'hunt' ? '사냥' : '보스');
   put('#map-name', G.stage.name + (G.cleared ? ' (정복)' : ''));
   const hc = G.hunt && Hunt.clockText(); // 사냥 기믹: 토벌도 in place of the clock
@@ -21761,6 +21798,23 @@ $('#keep').onclick = () => {
 };
 $('#to-select').onclick = () => leaveHunt();
 $('#ult-mode').onclick = e => { e.stopPropagation(); toggleUltMode(); };
+// 돌격 잠금 (docs/9cha_rules.md): 돌격 끔 holds the techniques that carry the hero (data.js movesSelf) on every ground until
+// pressed again; kept with the settings. (In a held ground — 거점·신단·점령 — they wait by themselves either way: dashLocked.)
+function toggleDashLock() {
+  settings.dashLock = !settings.dashLock;
+  saveJson('bs_settings', settings);
+  syncDashLock();
+  if (G) say(settings.dashLock ? '돌격 끔: 돌진·순보·도약 기술을 자동으로 쓰지 않습니다 (필살기·보조 기술은 그대로)' : '돌격 켬: 돌격 기술을 다시 자동으로 씁니다 (거점·신단·점령 원 안에서는 멈춤)', 'sys');
+}
+function syncDashLock() {
+  const b = $('#dashlock-btn');
+  if (!b) return;
+  const why = settings.dashLock ? 'btn' : G && !G.dead ? dashLocked() : '';
+  put('#dashlock-btn', settings.dashLock ? '돌격 끔' : why ? '돌격 대기' : '돌격 켬');
+  if (shown.dashLock !== why) { shown.dashLock = why; b.classList.toggle('off', why === 'btn'); b.classList.toggle('zone', why === 'zone'); }
+}
+$('#dashlock-btn').onclick = e => { e.stopPropagation(); toggleDashLock(); };
+window.__dashLock = () => ({ on: !!settings.dashLock, why: dashLocked(), held: G && G.dashHold, carries: G ? G.carryN || 0 : 0 }); // test
 $('#opt-bgm').onclick = () => {
   settings.bgm = !settings.bgm;
   audio.setBgm(settings.bgm);

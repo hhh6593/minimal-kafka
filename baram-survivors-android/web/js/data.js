@@ -2571,6 +2571,17 @@ export function isMend(d) {
  *  still 기원 to the eye and never fly at, or burst on, a foe. */
 export const MEND_FX = new Set(['3', '4', '64', '32', '10', '79', '93', '146', '131', '130', '133', '111', '78', '125', '138', '142']);
 
+/**
+ * 돌격 잠금 (docs/9cha_rules.md): a technique that carries its caster (돌격류) — by its kind (blink 비영승보·전광석화, charge
+ * 영풍진격·허공답보, hop 참간맹습, evade 무영보법's step back, sunbo9 순보, hwahon9 화혼돌파) or its flag (dash: 쇄혼비무·파천검무·
+ * 환영쇄도·철산고, the 9차 smite·crosswave that leap; wall: 압도적진격). game.js's every carry of the hero (dashFrom) comes
+ * from these (tools test: window.__carryScan); while the caster holds a 거점·신단·점령 ring they are not auto-cast.
+ */
+export const SELF_MOVE_KINDS = new Set(['blink', 'charge', 'hop', 'evade', 'sunbo9', 'hwahon9']);
+export function movesSelf(d) {
+  return !!d && d.kind !== 'ult' && (SELF_MOVE_KINDS.has(d.kind) || !!d.dash || !!d.wall);
+}
+
 /** A skill's name at a level. */
 export function skillName(id, level) {
   const s = SKILLS[id];
