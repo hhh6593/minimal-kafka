@@ -21,7 +21,7 @@
 import { frameBox, drawLayers, dyeImage, dropCostume, aiCostume, loadCostumes } from './costume.js';
 import { raidField, raidSeals, sealGuard } from './abyss.js';
 import { gwoeWeek, isMend, MEND_FX, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
-import { SPECIAL, specialBase, specialName, DRAGON_LOOK, ABYSS_BASE, STAR_MAX } from './items.js';
+import { SPECIAL, specialBase, specialName, DRAGON_LOOK, ABYSS_BASE, STAR_MAX, cpScale, cpUnscale } from './items.js';
 import { GEAR as GEAR_LINES, RAID_GEAR, raidTier, hasShield, gearName } from './avatar.js';
 import { LEAGUE_TIERS, TIER_REWARD, leagueOf, leagueTier, leagueApply, seasonOf, seasonDaysLeft, warRule, GUILD_SKILLS, GUILD_MAX, GUILD_COST, guildOf, guildCan, guildBuy, guildReset, guildEarn, guildK, leagueGoals, leagueGoalDef, leagueGoalBump, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, foeGuildLv, foeGuildK, FOE_GUILD_LV, raidAffix } from './league.js';
 
@@ -50,7 +50,7 @@ const squadsOf = mode => (bigOn(mode) ? BIG : SMALL)[mode];
 // decide it (a hero of 7.5만: 청룡전 won 6 of 6 at 1.29 and 1 of 6 at 1.39; 대장전 6 of 6 at 1, 0 of 6 at 1.15: balance runs).
 // (FOE_MAX 1.32 → 1.16, 2026-11-28: a strong hero now falls in a war — heroHurtK, heroHealK, the shorter blink — and won
 // 2 of 12 at 7.7만 with the old ceiling, 2 of 12 at 1.2 and 12 of 16 at 1.12 with the floor below at 0.9; its own deaths are now the price of its strength, balance runs.)
-const FIELD_CP = 34500, FOE_HERO = 0.25, FOE_MIN = 1.06, FOE_MAX = 1.16;
+const FIELD_CP = cpScale(34500), FOE_HERO = 0.25, FOE_MIN = 1.06, FOE_MAX = 1.16;
 // (escort 1.35 → 1.2, 2026-11-28: the strong hero now falls — heroHurtK, heroHealK, the shorter blink — and the cart is
 // lost while it lies: 0 of 3 주작전 at 7.7만, balance runs.)
 const FOE_MODE = { capture: 1.1, escort: 1.2, commander: 0.25, siege: 1, bosspk: 1 };
@@ -651,7 +651,7 @@ function setup() {
   if (role === 'tank') { p.maxHp = Math.round(p.maxHp * 1.35 * W.roleK); p.hp = p.maxHp; }
   if (role === 'dps') W.heroDmgK = 1.15 * W.roleK;
   // The field's unit: the hero's own blow at its level, its gear counting at the square root.
-  W.U = (6 + 1.2 * p.lvl) * Math.sqrt(Math.max(1, p.gearUnit || p.gearPower || 1));
+  W.U = (6 + 1.2 * p.lvl) * Math.sqrt(Math.max(1, p.gearPower || 1));
   W.refHp = W.U * 22;
   // 전장 보정 by the hero's standing: the field's unit follows the hero's level and gear, but a
   // strong hero brings more than its blows (its spells' reach and holds, its 격, its armour, its
@@ -3355,8 +3355,10 @@ function spellFx(id, lv) {
 //  그 옵션이 전투력을 8.14만까지 부풀렸다. 레이드 세트 ★ 0.25(사흉수 이후)·심연 고유 ★ 0.1도. __maxPower Lv60 11직업 측정값)
 // CAPE_CP_ALLOW: 망토 몫의 손잡이 — '화려한 망토' 작업이 망토를 더하면 그 꼭대기 망토의 전투력 몫(game.js __maxPower 전/후 차이)을 여기 넣는다.
 // 초절정의 꼭대기(peak.top)와 AI_MAX_CP가 함께 움직이고, 그 아래 급은 그대로.
-const CAPE_CP_ALLOW = 300; // (화려한 망토 병합 2026-11-29: __maxPower 77,182 → 77,464, +282)
-const AI_MAX_CP = { shield: 77750 + CAPE_CP_ALLOW, other: 72100 + CAPE_CP_ALLOW }; // (+ 마령투구 공격력 옵션: 진행 검토 2026-11-29)
+const CAPE_CP_ALLOW = 500; // (화려한 망토 병합 2026-11-29: __maxPower 77,182 → 77,464, +282; 전투력에 성능 곡선이 든 뒤 ×1.6 남짓 → 500)
+// (전체 난이도 재조정 2, 2026-11-29 — 사용자 "전투력 새 성능 반영": 전투력이 장비 성능 곡선(items.js GEAR_PERF)을 셈. __maxPower Lv60
+//  방패 직업 78,030 → 123,578, 방패 없는 직업 72,394 → 116,260(전사·주술사·무사 측정). 아래 급의 경계는 옛 눈금 그대로 적고 cpScale로 옮김.)
+const AI_MAX_CP = { shield: 123100 + CAPE_CP_ALLOW, other: 115800 + CAPE_CP_ALLOW };
 const aiMaxCp = cls => (cls && hasShield(cls.id || cls) ? AI_MAX_CP.shield : AI_MAX_CP.other) * rnd(0.97, 1);
 const AI_TIERS = {
   // 여섯 급, 무림식 이름. 상향평준화: 맨 아래(입문자)도 1만1천5백 이상, 맨 위(절정)와 4~6배.
@@ -3377,12 +3379,15 @@ const AI_TIERS = {
   low: { name: '하수', short: '하수', col: '#c0c0c0', cp: 19500, top: 27000, lv: [30, 38], promo: [2, 3], sl: [3, 5], g: [4, 6.5], gcd: 0.96, n: 4, ult: 21, heal: 3.4, dodge: -0.03, edge: -0.06, step: 1, star: 2.3 },
   newbie: { name: '입문자', short: '입문', col: '#9fe08a', cp: 0, bot: 12500, top: 19500, lv: [22, 31], promo: [1, 2], sl: [2, 4], g: [2, 4.5], gcd: 1.08, n: 3, ult: 24, heal: 3.8, dodge: -0.06, edge: -0.12, step: 0, star: 1.8 },
 };
+// (전체 난이도 재조정 2: the bands written on the old 전투력 scale, moved onto the new — items.js cpScale; the ceiling is AI_MAX_CP's)
+for (const T of Object.values(AI_TIERS)) { T.cp = cpScale(T.cp); T.top = cpScale(T.top); if (T.bot) T.bot = cpScale(T.bot); }
+AI_TIERS.peak.top = AI_MAX_CP.shield;
 const TIER_ORDER = ['peak', 'server', 'high', 'upper', 'mid', 'low', 'newbie'];
 const topTier = t => t === 'server' || t === 'peak'; // (초절정도 절정처럼: 이름·말·꾸밈)
 // The 전투력 of the best gear and 승급 there is (about a hero's at 9차 in the 용무기 제십 and the 사신수).
-const CP_TOP = 60000;
+const CP_TOP = cpScale(60000);
 // Its 전투력 as the game reckons a hero's (combatPower: the gear's ranks, the 승급, the level).
-const cpOf = (g, promo, lv) => Math.round((g * 1440 + promo * 800 + lv * 60) * (1 + 0.04 * promo));
+const cpOf = (g, promo, lv) => cpScale(Math.round((g * 1440 + promo * 800 + lv * 60) * (1 + 0.04 * promo))); // (on the new scale: cpScale)
 const tierByCp = cp => TIER_ORDER.find(k => cp >= AI_TIERS[k].cp) || 'newbie';
 const rint = ([a, b]) => a + Math.floor(Math.random() * (b - a + 1));
 // Ways of playing. retreat: the share of its life at which it backs off (its role's own when unset).
@@ -3453,7 +3458,7 @@ const CP_EXP = 0.75;
 // its own blows were lifted to a hero's measure whatever its gear (a hero of 5천 was second of thirty-five on the boss
 // of 선계). The raiders are the same crowd whatever the raid (their 급 sets how often they cast as well — gcd, kit —
 // so raiders pulled toward a hard raid's rung made up for it: 선계 fell as fast as 멧돼지왕, balance runs).
-const RAID_CP = level => 8000 + 2000 * level, RAID_EXP = 0.75;
+const RAID_CP = level => cpScale(8000 + 2000 * level), RAID_EXP = 0.75; // (cpScale: 전투력 on the new scale)
 const raidPwOf = (W, cp) => clamp(Math.pow(cp / W.raidCp, RAID_EXP), 0.3, 2.2);
 const bandCp = t => { const T = AI_TIERS[t], lo = T.bot || T.cp, hi = T.top; return Math.exp(rnd(Math.log(lo), Math.log(hi))); };
 function sidePlan(n, make) {
@@ -3606,7 +3611,7 @@ function setPersona(W, b, slot) {
     const T = AI_TIERS[tier];
     promo = rint(T.promo);
     lv = rint(T.lv);
-    g = clamp((want / (1 + 0.04 * promo) - promo * 800 - lv * 60) / 1440, T.g[0], T.g[1]);
+    g = clamp((cpUnscale(want) / (1 + 0.04 * promo) - promo * 800 - lv * 60) / 1440, T.g[0], T.g[1]); // (cpUnscale: its gear rank by the old rule)
   }
   const T = AI_TIERS[tier];
   // (Its 전투력 is the curve's own (fieldPlan), not its gear's sum: the 급's gear and 승급 ranges stepped at
@@ -6146,8 +6151,7 @@ function raidSetup() {
   // strong as the raid asks, so a hero under the raid's power is a small part of it, a strong
   // one a big part (its blows past about two raiders' worth are scaled down).
   W.startLvl = p.lvl;
-  // (전체 난이도 재조정: the hero's own measure carries the gear curve its blows carry — raidEff reads the same class edge as before)
-  W.Uh = (6 + 1.2 * p.lvl) * Math.sqrt(Math.max(1, p.gearUnit || p.gearPower || 1)) * (p.gearUnit ? p.gearPower / p.gearUnit : 1);
+  W.Uh = (6 + 1.2 * p.lvl) * Math.sqrt(Math.max(1, p.gearPower || 1));
   const lvRec = W.lvRec = clamp(Math.round(12 + 1.4 * G.level), 14, 33);
   W.U = (6 + 1.2 * lvRec) * Math.sqrt(1 + 0.12 * Math.max(0, A.raidPow(st.id) - 2));
   W.refHp = W.U * 22;
@@ -7511,7 +7515,7 @@ function jaengSetup() {
   if (role === 'tank') { p.maxHp = Math.round(p.maxHp * 1.35 * W.roleK); p.hp = p.maxHp; }
   if (role === 'dps') W.heroDmgK = 1.15 * W.roleK;
   // 전장 보정 as in a war: the field's unit is the hero's own blow; all three guilds alike.
-  W.U = (6 + 1.2 * p.lvl) * Math.sqrt(Math.max(1, p.gearUnit || p.gearPower || 1));
+  W.U = (6 + 1.2 * p.lvl) * Math.sqrt(Math.max(1, p.gearPower || 1));
   W.Uh = W.U;
   W.refHp = W.U * 22;
   W.tier = A.promo ? A.promo(G.cls.id) : 0;
