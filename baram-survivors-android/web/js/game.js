@@ -1174,7 +1174,7 @@ function buildSelect() {
     b.innerHTML = `<div class="slot"><img class="hero" src="${heroPicture(c)}" alt=""></div>
       <b>${c.name}</b><span>${c.desc}</span>
       <em>필살기 ${ultLook(c.id).name}</em>
-      <small><b class="cp">전투력 ${combatPower(c).toLocaleString()}</b> · ${rec ? `최고 Lv ${rec.lvl} · ${rec.kills}마리` : '기록 없음'}${promoOf(c.id) ? ` · ${promoOf(c.id)}차 승급${(PROMO_NAMES[c.id] || [])[promoOf(c.id) - 1] ? ` (${PROMO_NAMES[c.id][promoOf(c.id) - 1]})` : ''}` : ''}</small>`;
+      <small><b class="cp">전투력 ${combatPower(c).toLocaleString()}</b>, ${rec ? `최고 Lv ${rec.lvl}, ${rec.kills}마리` : '기록 없음'}${promoOf(c.id) ? `, ${promoOf(c.id)}차 승급${(PROMO_NAMES[c.id] || [])[promoOf(c.id) - 1] ? ` (${PROMO_NAMES[c.id][promoOf(c.id) - 1]})` : ''}` : ''}</small>`;
     b.onclick = () => {
       chosenClass = c;
       enterTown(c);
@@ -1358,7 +1358,7 @@ function buildStages() {
       // The boss's picture where the build has one, else the ground's strongest monster.
       const face = monsterById[boss.id] ? boss.id : (pool[pool.length - 1] || {}).id;
       b.innerHTML = `<img src="${monFace(face)}" alt=""><div><b>${s.name} <small>Lv ${s.lv}</small></b>`
-        + `<span class="st ${done ? 'done' : open ? 'open' : 'shut'}">${done ? '정복' : open ? '도전 가능' : '잠김'}${(perilSave().best[s.id] || 0) ? ` · 위험도 ${ROMAN[perilSave().best[s.id]]}` : ''}</span>`
+        + `<span class="st ${done ? 'done' : open ? 'open' : 'shut'}">${done ? '정복' : open ? '도전 가능' : '잠김'}${(perilSave().best[s.id] || 0) ? `, 위험도 ${ROMAN[perilSave().best[s.id]]}` : ''}</span>`
         + `<span>${open ? s.intro : lockReason(i)}</span></div>`;
       b.onclick = () => { pickedStage = s; buildStages(); };
       map.append(b);
@@ -1383,7 +1383,7 @@ function buildStages() {
     // 대항전 (war.js): the guild wars from the raid list too.
     const wb = document.createElement('button');
     wb.className = 'raid';
-    wb.innerHTML = `${M.hud && M.hud.ui && M.hud.ui.includes('ui_img_sinsu_4') ? '<img src="assets/hud/ui_img_sinsu_4.png" alt="">' : ''}<div><b>사신수 문파대항전</b><span>청룡·백호·주작·현무 — 25 대 25 문파전</span><span>역할을 골라 출전</span></div>`;
+    wb.innerHTML = `${M.hud && M.hud.ui && M.hud.ui.includes('ui_img_sinsu_4') ? '<img src="assets/hud/ui_img_sinsu_4.png" alt="">' : ''}<div><b>사신수 문파대항전</b><span>청룡, 백호, 주작, 현무 진영의 25 대 25 문파전</span><span>역할을 골라 출전</span></div>`;
     wb.onclick = () => War.openBoard();
     map.append(wb);
     raidInfo(pickedStage);
@@ -1572,13 +1572,13 @@ function lootLine(id) {
   const guns = uniq(CRAFTS.filter(c => mine(c) && c.egg && c.home && c.home.includes(id) && c.dropFrom.includes(id)).map(nm));
   const opens = uniq(CRAFTS.filter(c => mine(c) && c.needs === id && !c.egg).map(nm));
   const mats = Object.entries(MATS).filter(([k, m]) => LOOT_MATS.has(k) && m.from && m.from.includes(id)).map(([, m]) => m.name);
-  const cut = a => a.length > 3 ? a.slice(0, 3).join('·') + ` 외 ${a.length - 3}` : a.join('·');
+  const cut = a => a.length > 3 ? a.slice(0, 3).join(', ') + ` 외 ${a.length - 3}` : a.join(', ');
   const parts = [];
   if (drops.length) parts.push(`떨어짐: ${cut(drops)}`);
   if (opens.length) parts.push(`${RAIDS.some(r => r.id === id) ? '이기면' : '정복하면'} 조합: ${cut(opens)}`);
-  if (mats.length) parts.push(`재료: ${mats.join('·')}`);
-  if (guns.length) parts.push(`보스의 현대 무기: ${guns.join('·')}`);
-  return parts.length ? `<div class="party loot" style="color:#5a3a10;font-size:11px">${parts.join(' · ')}</div>` : '';
+  if (mats.length) parts.push(`재료: ${mats.join(', ')}`);
+  if (guns.length) parts.push(`보스의 현대 무기: ${guns.join(', ')}`);
+  return parts.length ? `<div class="party loot" style="color:#5a3a10;font-size:11px">${parts.join(', ')}</div>` : '';
 }
 
 /** The picked ground's card beside the map or list, and the way in. */
@@ -1586,7 +1586,7 @@ function stageInfo() {
   const s = pickedStage, i = STAGES.indexOf(s), open = unlocked(i);
   const { pool, boss } = stageMonsters(s);
   const show = [pool[0], pool[Math.floor(pool.length / 2)], pool[pool.length - 1]].filter((m, k, a) => m && a.indexOf(m) === k);
-  $('#stage-info').innerHTML = `<h3>${s.name}</h3><div class="lv">난이도 ${'★'.repeat(Math.min(5, 1 + Math.floor(i / 3)))} · 원작 적정 Lv ${s.lv}</div>
+  $('#stage-info').innerHTML = `<h3>${s.name}</h3><div class="lv">난이도 ${'★'.repeat(Math.min(5, 1 + Math.floor(i / 3)))}, 적정 Lv ${s.lv}</div>
     <p>${s.intro}</p>
     <div class="mons">${show.map(m => `<img src="${monFace(m.id)}" alt="">`).join('')}</div>
     <div class="boss">보스: <b>${boss.name}</b></div>${lootLine(s.id)}
@@ -1614,10 +1614,10 @@ function dangerRow(s) {
   const d = dangerOf(chosenClass, s), k = dangerK(d.t), box = document.createElement('div');
   box.className = 'pacts danger';
   box.innerHTML = `<small>위험도 <b>${ROMAN[d.t]}</b>${d.t === d.auto ? ' (맞춤)' : ` (맞춤 ${ROMAN[d.auto]})`}`
-    + (d.t ? ` · 피해 ×${k.dmg.toFixed(1)}(정예 ×${(k.dmg * k.elite).toFixed(1)}) 생명 ×${k.hp.toFixed(1)} 회복 −${Math.round(k.heal * 100)}% · 보상 +${Math.round((k.rew - 1) * 100)}%` : '') + '</small>';
-  box.title = `전투력 ${d.pow.toLocaleString()} / 이 사냥터 기준 ${d.par.toLocaleString()}: 기준을 넘는 만큼 몬스터가 세지고 보상(돈·재료·스페셜)이 늘어납니다.`;
+    + (d.t ? `, 피해 ×${k.dmg.toFixed(1)}(정예 ×${(k.dmg * k.elite).toFixed(1)}) 생명 ×${k.hp.toFixed(1)} 회복 −${Math.round(k.heal * 100)}%, 보상 +${Math.round((k.rew - 1) * 100)}%` : '') + '</small>';
+  box.title = `전투력 ${d.pow.toLocaleString()} / 이 사냥터 기준 ${d.par.toLocaleString()}: 기준을 넘는 만큼 몬스터가 세지고 돈, 재료, 스페셜 보상이 늘어납니다.`;
   // 위험도 VII~X 전용 보상 (PERIL): the ground's record and the next first conquest
-  box.innerHTML += `<small class="peril" style="flex-basis:100%;order:9;color:#8a2a10">${perilLine(s)}${perilMarks() ? ` · 위험의 각인 ${perilMarks()}` : ''}</small>`;
+  box.innerHTML += `<small class="peril" style="flex-basis:100%;order:9;color:#8a2a10">${perilLine(s)}${perilMarks() ? `, 위험의 각인 ${perilMarks()}` : ''}</small>`;
   for (const [txt, f] of [['−', o => o - 1], ['맞춤', () => 0], ['+', o => o + 1]]) {
     const b = document.createElement('button');
     b.className = 'pact' + (txt === '맞춤' && d.t === d.auto ? ' on' : '');
@@ -1643,7 +1643,7 @@ function pactRow(redraw) {
     const b = document.createElement('button');
     b.className = 'pact' + (pactOn(id) ? ' on' : '');
     b.textContent = pc.name;
-    b.title = `${pc.desc} · 보상 +${Math.round(pc.reward * 100)}%`;
+    b.title = `${pc.desc}, 보상 +${Math.round(pc.reward * 100)}%`;
     b.onclick = () => {
       settings.pacts = settings.pacts || {};
       settings.pacts[id] = !settings.pacts[id];
@@ -1673,7 +1673,7 @@ function gwoeCards() {
   }
   say(`괴력난신 효과: ${got.join(', ')}`, 'sys');
   const cs = cardSet();
-  later(1.6, () => banner(`★ 효과 ${cs.stars}개 · 피해 +${Math.round(cs.dmg * 100)}%`));
+  later(1.6, () => banner(`★ 효과 ${cs.stars}개: 피해 +${Math.round(cs.dmg * 100)}%`));
 }
 
 /** The ★ cards: by 괴수, slot by slot, and the set they add up to. */
@@ -1681,8 +1681,8 @@ function openCards() {
   const box = $('#trade-rows'), cs = cardSet();
   const wk = gwoeWeek(), [, wname] = GWOE_BEASTS[wk % GWOE_BEASTS.length];
   const left = 3 - (progress.gwoe && progress.gwoe.week === wk ? progress.gwoe.n : 0);
-  $('#trade-gold').textContent = `이번 주 괴수 ${wname} · 남은 보상 ${left}/3번 · 한 번에 카드 2장`;
-  $('#trade-title').textContent = `괴력난신 ★ 효과 · ★${cs.stars}` + (cs.next ? ` · 다음 ★${cs.next[0]}` : ' · 모두 해금');
+  $('#trade-gold').textContent = `이번 주 괴수 ${wname}, 남은 보상 ${left}/3번, 한 번에 카드 2장`;
+  $('#trade-title').textContent = `괴력난신 ★ 효과: ★${cs.stars}` + (cs.next ? ` (다음 ★${cs.next[0]})` : ' (모두 해금)');
   box.innerHTML = '';
   const row = (name, desc) => {
     const r = document.createElement('div');
@@ -1690,10 +1690,10 @@ function openCards() {
     r.innerHTML = `<div><b>${name}</b><span>${desc}</span></div>`;
     box.append(r);
   };
-  row('신력개방', CARD_SETS.map(([n, d, a, h]) => `${cs.stars >= n ? '●' : '○'}★${n} 피해 +${Math.round(d * 100)}%${a ? ` 방어 +${a}` : ''}${h ? ` 체력 +${h}` : ''}`).join(' · '));
+  row('신력개방', CARD_SETS.map(([n, d, a, h]) => `${cs.stars >= n ? '●' : '○'}★${n} 피해 +${Math.round(d * 100)}%${a ? ` 방어 +${a}` : ''}${h ? ` 체력 +${h}` : ''}`).join(', '));
   for (const [key, name] of GWOE_BEASTS) {
     const mine = (progress.cards || {})[key] || {};
-    row(`${name}의광기`, CARD_SLOTS.map(sl => `${sl} ${mine[sl] ? '★'.repeat(mine[sl]) : '-'}`).join(' · '));
+    row(`${name}의광기`, CARD_SLOTS.map(sl => `${sl} ${mine[sl] ? '★'.repeat(mine[sl]) : '-'}`).join(', '));
   }
   $('#trade').hidden = false;
 }
@@ -1714,20 +1714,20 @@ function raidInfo(r) {
   const rec = best[chosenClass.id], start = raidStart(rec, chosenClass.id);
   const roles = War.raidRoles(chosenClass);
   const role = War.raidRoleOf(chosenClass);
-  const tower = r.floors ? `${r.floors.length}층 탑 · 문지기 ${r.floors.filter(f => f.boss).map(f => f.boss.name).join('·')} → ` : ''; // 신 용궁 탑
-  $('#stage-info').innerHTML = `<h3>${r.name}</h3><div class="lv">${tower}보스 ${r.boss.name} · ${RAID_BOSS_AT}초에${r.floors ? ' 1층 문지기' : ''} 등장 · ${RAID_LIMIT / 60}분 안에</div>
+  const tower = r.floors ? `${r.floors.length}층 탑, 문지기 ${r.floors.filter(f => f.boss).map(f => f.boss.name).join(', ')} → ` : ''; // 신 용궁 탑
+  $('#stage-info').innerHTML = `<h3>${r.name}</h3><div class="lv">${tower}보스 ${r.boss.name}, ${RAID_BOSS_AT}초에${r.floors ? ' 1층 문지기' : ''} 등장, ${RAID_LIMIT / 60}분 안에</div>
     <p>${r.intro}. 바닥이 붉게 깜빡이는 칸은 곧 내리친다: 한 칸씩 걸어 피하라.</p>
     ${r.portrait ? `<div class="party" style="display:flex;gap:6px;align-items:center">${r.portrait.pic ? `<img src="assets/${r.portrait.pic}" alt="" style="width:58px;height:65px;object-fit:cover;border:1px solid #8a7050">` : ''}<span><b>${r.portrait.name}</b>: “${r.portrait.line}”</span></div>` : ''}
     <div class="mons"><img src="${monFace((namedMonster(r.boss) || r.boss).id)}" alt=""></div>
-    <div class="party">${chosenClass.name}(나) Lv ${start}부터 · 공격대 25명${party.length ? ` · 내 다른 직업: ${party.slice(0, 4).join(', ')}` : ''}</div>
-    <div class="party raid-roles">역할 ${Object.entries(War.ROLES).map(([id, x]) => `<button data-rrole="${id}" title="${x.desc}" style="font:11px G9,sans-serif;padding:0 5px;margin:0 1px;border:1px solid ${id === role ? '#c08a10' : '#8a7050'};background:${id === role ? '#ffe9a8' : '#f4e6c4'};color:${id === role ? '#7a3a00' : '#4a3a28'}${roles.includes(id) ? '' : ';opacity:0.7'}">${x.name}</button>`).join('')} <small>· 보상 등급은 역할별 기여로</small></div>
-    <div class="boss">난이도 ${raidStars(r)} · 보상 ${RAID_GEAR[r.id].pow}등급 세트 · ${won(120 * r.level)} · 레이드주화 ${10 * r.level + (r.gwoe ? 30 : 0)}</div>
+    <div class="party">${chosenClass.name}(나) Lv ${start}부터, 공격대 25명${party.length ? `, 내 다른 직업: ${party.slice(0, 4).join(', ')}` : ''}</div>
+    <div class="party raid-roles">역할 ${Object.entries(War.ROLES).map(([id, x]) => `<button data-rrole="${id}" title="${x.desc}" style="font:11px G9,sans-serif;padding:0 5px;margin:0 1px;border:1px solid ${id === role ? '#c08a10' : '#8a7050'};background:${id === role ? '#ffe9a8' : '#f4e6c4'};color:${id === role ? '#7a3a00' : '#4a3a28'}${roles.includes(id) ? '' : ';opacity:0.7'}">${x.name}</button>`).join('')} <small>, 보상 등급은 역할별 기여로</small></div>
+    <div class="boss">난이도 ${raidStars(r)}, 보상 ${RAID_GEAR[r.id].pow}등급 세트, ${won(120 * r.level)}, 레이드주화 ${10 * r.level + (r.gwoe ? 30 : 0)}</div>
     <div class="party raid-affix" style="color:#7a3a00">${raidAffixLine()}</div>${lootLine(r.id)}
-    <div class="party" style="color:${combatPower(chosenClass) >= raidPower(r) ? '#1e6a10' : '#9a1800'}">권장 전투력 ${raidPower(r).toLocaleString()} · 내 전투력 ${combatPower(chosenClass).toLocaleString()}</div>
+    <div class="party" style="color:${combatPower(chosenClass) >= raidPower(r) ? '#1e6a10' : '#9a1800'}">권장 전투력 ${raidPower(r).toLocaleString()}, 내 전투력 ${combatPower(chosenClass).toLocaleString()}</div>
     <div class="party">${raidSet(r.id, chosenClass.id).map(([k, n]) => {
       const owned = bag(chosenClass).includes(`${k}:${GEAR[chosenClass.id][k].indexOf(n)}`);
       return `${{ weapon: '무기', armor: '갑옷', shield: '방패' }[k]} ${n}${owned ? '(보유)' : ''}`;
-    }).join(' · ')}</div>
+    }).join(', ')}</div>
     <div class="state">${raidOpen(r) ? '25인 공격대 레이드' : raidLock(r)}</div>`;
   $('#stage-info').querySelectorAll('[data-rrole]').forEach(b => {
     b.onclick = () => { (settings.raidRoles = settings.raidRoles || {})[chosenClass.id] = b.dataset.rrole; saveJson('bs_settings', settings); raidInfo(r); };
@@ -1999,8 +1999,8 @@ function startRun(cls, stage, training = false) {
   say(stage.intro);
   if (G.danger && G.danger.t > 0) {
     const d = G.danger;
-    say(`위험도 ${ROMAN[d.t]}${d.t === d.auto ? ' (전투력 맞춤)' : ''}: 몬스터 피해 ×${d.dmg.toFixed(1)}(정예 ×${(d.dmg * d.elite).toFixed(1)}) · 생명 ×${d.hp.toFixed(1)} · 회복 −${Math.round(d.heal * 100)}% · 보상(돈·재료·스페셜) +${Math.round((d.rew - 1) * 100)}%`, 'warn');
-    banner(`위험도 ${ROMAN[d.t]} · 보상 +${Math.round((d.rew - 1) * 100)}%`);
+    say(`위험도 ${ROMAN[d.t]}${d.t === d.auto ? ' (전투력 맞춤)' : ''}: 몬스터 피해 ×${d.dmg.toFixed(1)}(정예 ×${(d.dmg * d.elite).toFixed(1)}), 생명 ×${d.hp.toFixed(1)}, 회복 −${Math.round(d.heal * 100)}%, 보상(돈, 재료, 스페셜) +${Math.round((d.rew - 1) * 100)}%`, 'warn');
+    banner(`위험도 ${ROMAN[d.t]}: 보상 +${Math.round((d.rew - 1) * 100)}%`);
   }
   if (stage.raid) raidSetup();
   if (stage.war) War.setup();
@@ -2240,8 +2240,8 @@ function tierGyeok(g, rank, tint = null) {
 }
 /** 최종 방패의 성격 (items.js FINAL_SHIELD_ROLE) in a line: "받는 피해 보스 -15%". */
 function guardRoleText(r) {
-  const parts = [['보스·우두머리', r.boss], ['대항전·쟁의 적', r.war], ['일반 몬스터', r.mob]].filter(x => x[1] > 0);
-  return r.boss === r.war && r.war === r.mob ? `모든 적에게 받는 피해 -${Math.round(r.boss * 100)}%` : `받는 피해 ${parts.map(([n, k]) => `${n} -${Math.round(k * 100)}%`).join(' · ')}`;
+  const parts = [['보스와 우두머리', r.boss], ['대항전과 쟁의 적', r.war], ['일반 몬스터', r.mob]].filter(x => x[1] > 0);
+  return r.boss === r.war && r.war === r.mob ? `모든 적에게 받는 피해 -${Math.round(r.boss * 100)}%` : `받는 피해 ${parts.map(([n, k]) => `${n} -${Math.round(k * 100)}%`).join(', ')}`;
 }
 /** The colour of a worn piece's family (items.js FAMILY_TINT): the top 격's flash. */
 function familyTint(sp) {
@@ -3446,8 +3446,8 @@ function pickGear(g) {
     audio.play('promote');
     (G.gained = G.gained || []).push(`[${R.name}] ${name}`);
     saveJson('bs_progress', progress);
-    say(`${R.name} 아이템 ${josa(name, '을', '를')} 얻었습니다! (${sp.opt.text}${sp.gyeok && GYEOK[sp.gyeok] ? ' · ' + gyeokFor(sp.gyeok, G.cls.id).name : ''})`, 'sys');
-    banner(`${R.name} · ${name}`);
+    say(`${R.name} 아이템 ${josa(name, '을', '를')} 얻었습니다! (${sp.opt.text}${sp.gyeok && GYEOK[sp.gyeok] ? ', ' + gyeokFor(sp.gyeok, G.cls.id).name : ''})`, 'sys');
+    banner(`${R.name}: ${name}`);
     specialMoment(name, R.name);
     return;
   }
@@ -3500,7 +3500,7 @@ function companionPick(g) {
   if (b.includes(id)) {
     addCopy(cls, id);
     saveJson('bs_progress', progress);
-    note(`내 ${cls.name} · ${name}: 강화 재료(사본) +1`);
+    note(`내 ${cls.name}의 ${name}: 강화 재료(사본) +1`);
     return;
   }
   b.push(id);
@@ -3545,7 +3545,7 @@ function bootsRow(box) {
   const cls = G ? G.cls : chosenClass, st = bootsState(progress), now = moveInfo(cls);
   const h = document.createElement('h4');
   h.textContent = '신발';
-  h.title = '이동속도 · 모든 직업 공용';
+  h.title = '이동속도 (모든 직업 공용)';
   box.append(h);
   const row = document.createElement('div');
   row.className = 'equip-row';
@@ -3568,7 +3568,7 @@ function bootsRow(box) {
   note.className = 'boots-note';
   note.style.cssText = 'grid-column:1 / -1;font:10px G9, monospace;color:#6a3e16;line-height:1.5;margin:0 0 4px';
   note.innerHTML = KYEONGGONG.map((k, i) => `<div style="opacity:${now.lvl > i ? 1 : 0.55}">${now.lvl > i ? '●' : '○'} +${k.at}% ${k.name}: ${k.text}</div>`).join('')
-    + `<div style="opacity:0.7">신발은 모든 직업 공용입니다${st.have.length < BOOTS.length ? " · 획득: 사냥터 보스, 대장장이 조합, 레이드 상점" : ""}</div>`;
+    + `<div style="opacity:0.7">신발은 모든 직업 공용입니다${st.have.length < BOOTS.length ? "<br>얻는 곳: 사냥터 보스, 대장장이 조합, 레이드 상점" : ""}</div>`;
   box.append(note);
 }
 
@@ -3576,7 +3576,7 @@ function bootsRow(box) {
 function utilRow(box, cls) {
   const h = document.createElement('h4');
   h.textContent = '보조';
-  h.title = '보조 기술: 사냥·레이드에서 직접 눌러 쓰는 기술 (Q)';
+  h.title = '보조 기술: 사냥과 레이드에서 직접 눌러 쓰는 기술 (Q)';
   box.append(h);
   const row = document.createElement('div');
   row.className = 'equip-row';
@@ -3603,7 +3603,7 @@ let equipTip = null; // the piece (or 보조 기술) the window's card shows
 function showUtilTip(id) {
   const U = UTIL[id], el = $('#equip-tip');
   el.hidden = false;
-  el.innerHTML = `<b>${U.name}</b> <span class="sub">보조 기술 · 직접 눌러 사용 (Q) · 재사용 ${U.cd}초</span><div class="o1">${U.text}</div>`;
+  el.innerHTML = `<b>${U.name}</b> <span class="sub">보조 기술 (Q로 사용), 재사용 ${U.cd}초</span><div class="o1">${U.text}</div>`;
 }
 /** The window's card for a piece: its rank, its option lines, its feature and 격. */
 function showPieceTip(cls, kind, t, id) {
@@ -3615,16 +3615,16 @@ function showPieceTip(cls, kind, t, id) {
   const name = sp ? specialName(sp, cls.id) : pieceName(cls, kind, t);
   // A weapon: the damage it strikes for alone (its rank, its own 공격력 option, its family's edge on
   // every foe), so two weapons read the same way the ▲/▼ do. (The 용무기's step is in its name, not a ★.)
-  const hit = kind === 'weapon' ? ` · 공격력 ×${weaponMult(cls, one).toFixed(2)}` : '';
-  const lines = [`<b${sp && sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${name}${st > 1 && !dragon ? ` ★${st}` : ''}</b> <span class="sub">${KIND_NAME[kind]} · ${(Math.round(rank * 10) / 10)}등급${hit}${sp ? sp.craft && !sp.craft.special ? ' · 조합' : sp.rarity ? ' · 고유' : sp.raid ? ' · 레이드 스페셜' : ' · 스페셜' : dragon ? ' · 용무기' : ''}</span>`];
+  const hit = kind === 'weapon' ? `, 공격력 ×${weaponMult(cls, one).toFixed(2)}` : '';
+  const lines = [`<b${sp && sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${name}${st > 1 && !dragon ? ` ★${st}` : ''}</b> <span class="sub">${KIND_NAME[kind]}, ${(Math.round(rank * 10) / 10)}등급${hit}${sp ? sp.craft && !sp.craft.special ? ', 조합' : sp.rarity ? ', 고유' : sp.raid ? ', 레이드 스페셜' : ', 스페셜' : dragon ? ', 용무기' : ''}</span>`];
   if (sp) {
     const [o1, ...more] = sp.optLines || [sp.opt.text];
     lines.push(`<div class="o1">옵션: ${o1}</div>`);
     for (const o of more) lines.push(`<div class="o2">보조 옵션: ${o}</div>`);
-    if (sp.proc) lines.push(`<div class="pr">특수 · ${PROCS[sp.proc].name}: ${PROCS[sp.proc].text}</div>`);
+    if (sp.proc) lines.push(`<div class="pr">특수: ${PROCS[sp.proc].name}: ${PROCS[sp.proc].text}</div>`);
     if (sp.gyeok && GYEOK[sp.gyeok]) lines.push(`<div class="gy">${gyeokText(sp.gyeok, cls.id)}</div>`);
     if (sp.ward) lines.push(`<div class="gy">${STATUS[sp.ward].name} 막기: ${STATUS[sp.ward].name}에 걸리지 않는다</div>`);
-    if (sp.craft && sp.craft.set && MUSIN_SET[sp.craft.set]) lines.push(`<div class="pr">세트 · ${MUSIN_SET[sp.craft.set].name} (같은 신수의 갑옷 + 기운): ${MUSIN_SET[sp.craft.set].text}</div>`);
+    if (sp.craft && sp.craft.set && MUSIN_SET[sp.craft.set]) lines.push(`<div class="pr">세트: ${MUSIN_SET[sp.craft.set].name} (같은 신수의 갑옷 + 기운): ${MUSIN_SET[sp.craft.set].text}</div>`);
   }
   el.hidden = false;
   el.innerHTML = lines.join('');
@@ -3643,7 +3643,7 @@ function wornGyeok(cls, g) {
   const fam = weaponFamilyOf(cls, g.weapon, g.weaponSp);
   if (fam) lines.push(`<b>${familyLine(fam)}</b>`, WEAPON_FAMILY[fam].text);
   const aura = auraOf(cls, g);
-  if (aura) lines.push(`주작의 기운: 주변 ${JUJAK_AURA.r}칸 안의 아군(동료·공대원·문파원) 공격력 +${Math.round(aura * 100)}%`);
+  if (aura) lines.push(`주작의 기운: 주변 ${JUJAK_AURA.r}칸 안의 아군(동료, 공대원, 문파원) 공격력 +${Math.round(aura * 100)}%`);
   for (const k of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
     const sp = g[k + 'Sp'] && SPECIAL[g[k + 'Sp']];
     if (!sp) continue;
@@ -3652,10 +3652,10 @@ function wornGyeok(cls, g) {
     if (sp.proc && !lines.some(l => l.startsWith(PROCS[sp.proc].name + ':'))) lines.push(`${PROCS[sp.proc].name}: ${PROCS[sp.proc].text}`);
   }
   const mset = musinSetOf(g);
-  if (mset) lines.push(`<b>세트 · ${mset.name}</b>: ${mset.text}`);
+  if (mset) lines.push(`<b>세트: ${mset.name}</b>: ${mset.text}`);
   if (!g.weaponSp && g.weapon === dragonTier(cls)) {
     const step = starOf(cls, `weapon:${g.weapon}`), dg = dragonGyeok(cls.id, step);
-    lines.push(`${dg.name}: 타격 시 ${Math.round(dg.chance * 100)}% · 고정 피해${dg.st ? ' · 저주' : ''}${dg.cdCut ? ` · 핵심 기술 재사용 -${dg.cdCut * 100}%` : ''}`);
+    lines.push(`${dg.name}: 타격 시 ${Math.round(dg.chance * 100)}%, 고정 피해${dg.st ? ', 저주' : ''}${dg.cdCut ? `, 핵심 기술 재사용 -${dg.cdCut * 100}%` : ''}`);
     const ss = (progress.dragonSinsu || {})[cls.id];
     if (ss && SINSU[ss] && step >= 10) lines.push(gyeokText(SINSU[ss].gyeok));
   }
@@ -3762,8 +3762,8 @@ function buildEquip() {
     const hb = document.createElement('button');
     hb.className = 'eqb'; // in the bar's own line (it took a row of its own across the grid)
     hb.id = 'equip-hairface';
-    hb.textContent = '헤어·얼굴 (코디)';
-    hb.title = '헤어·얼굴 바꾸기 (코디)';
+    hb.textContent = '헤어/얼굴 (코디)';
+    hb.title = '헤어와 얼굴 바꾸기 (코디)';
     hb.onclick = () => openCoordi('hair');
     bar.append(hb);
   }
@@ -3839,9 +3839,9 @@ function buildEquip() {
   const opts = ['weapon', 'armor', 'shield', 'helmet', 'cape'].map(k => g[k + 'Sp'] && SPECIAL[g[k + 'Sp']]).filter(Boolean).map(sp => sp.opt.text);
   // As applyGear counts them: a plain helmet or cape too (only the specials were shown).
   const ex = k => (g[k] >= 0 || g[k + 'Sp'] ? Math.max(0, pw(k)) : 0);
-  $('#equip-stats').textContent = `공격력 +${Math.round((weaponMult(cls, g) - 1) * 100)}% · 체력 +${Math.round(pw('armor') * 20 + ex('helmet') * 12)}`
-    + ` · 방어 +${(hasShield(cls.id) ? Math.max(0, pw('shield') + 1) : Math.max(0, Math.floor(pw('armor') / 2) + 1)) + Math.round(ex('cape') / 3)} · 전투력 ${combatPower(cls).toLocaleString()}`
-    + (opts.length ? ` · ${opts.join(' · ')}` : '') + ` · ${moveText(cls)}`;
+  $('#equip-stats').textContent = `공격력 +${Math.round((weaponMult(cls, g) - 1) * 100)}%, 체력 +${Math.round(pw('armor') * 20 + ex('helmet') * 12)}`
+    + `, 방어 +${(hasShield(cls.id) ? Math.max(0, pw('shield') + 1) : Math.max(0, Math.floor(pw('armor') / 2) + 1)) + Math.round(ex('cape') / 3)}, 전투력 ${combatPower(cls).toLocaleString()}`
+    + (opts.length ? `, ${opts.join(', ')}` : '') + `, ${moveText(cls)}`;
   // The 격 worn, each with its rule (gyeok.js), and the statuses warded.
   const gys = wornGyeok(cls, g);
   let gl = $('#equip-gyeok');
@@ -3850,7 +3850,7 @@ function buildEquip() {
     gl.id = 'equip-gyeok';
     $('#equip-stats').after(gl);
   }
-  gl.innerHTML = gys.lines.length ? gys.lines.map(t => `<div>${t}</div>`).join('') : '<div class="none">격 없음 — 보스의 스페셜 무기·갑옷, 용무기, 전설 조합 장비에 격이 붙습니다.</div>';
+  gl.innerHTML = gys.lines.length ? gys.lines.map(t => `<div>${t}</div>`).join('') : '<div class="none">격 없음. 보스의 스페셜 무기와 갑옷, 용무기, 전설 조합 장비에 격이 붙습니다.</div>';
 }
 
 // ---------------------------------------------------------------- 장착 팝업 · 장비 편의
@@ -3938,9 +3938,9 @@ function pieceFrom(cls, kind, t, spId) {
 /** Which classes can wear it. */
 function pieceClasses(cls, kind, spId) {
   const sp = spId && SPECIAL[spId];
-  if (sp && sp.craft && sp.craft.only) return `${sp.craft.only.map(c => (CLASSES.find(x => x.id === c) || { name: c }).name).join('·')} 전용`;
+  if (sp && sp.craft && sp.craft.only) return `${sp.craft.only.map(c => (CLASSES.find(x => x.id === c) || { name: c }).name).join(', ')} 전용`;
   if (sp && sp.cls) return `${(CLASSES.find(x => x.id === sp.cls) || { name: sp.cls }).name} 전용`;
-  return `${cls.name} 장비${kind === 'shield' ? ' (방패를 드는 직업)' : ''} · 직업별로 따로 획득`;
+  return `${cls.name} 장비${kind === 'shield' ? ' (방패를 드는 직업)' : ''}<br>직업마다 따로 얻습니다`;
 }
 
 let epState = null; // what the popup shows, for tests: {type, kind, t, sp}
@@ -3978,28 +3978,28 @@ function openPiecePop(kind, t, spId = null) {
   // -- the piece
   const L = [];
   if (!none) {
-    L.push(`<div class="ep-tier"><b>${Math.round(rank * 10) / 10}등급</b> · ${EQ_LABEL[kind]} · ${tag}`
-      + `${kind === 'weapon' ? ` · 공격력 ×${weaponMult(cls, one).toFixed(2)}` : ''}</div>`);
+    L.push(`<div class="ep-tier"><b>${Math.round(rank * 10) / 10}등급</b>, ${EQ_LABEL[kind]}, ${tag}`
+      + `${kind === 'weapon' ? `, 공격력 ×${weaponMult(cls, one).toFixed(2)}` : ''}</div>`);
     L.push(`<div class="ep-star">${dragon ? `${dragonName(cls.id, st)} (제${st}/${stMax}단)` : '★'.repeat(st) + '<i>' + '★'.repeat(Math.max(0, stMax - st)) + '</i>'} <small>강화는 대장장이에서</small></div>`);
     if (sp) {
       const [o1, ...more] = sp.optLines || [sp.opt.text];
       L.push(`<div class="o1">옵션: ${o1}</div>`);
       for (const o of more) L.push(`<div class="o2">보조 옵션: ${o}</div>`);
-      if (sp.proc) L.push(`<div class="pr">특수 · ${PROCS[sp.proc].name}: ${PROCS[sp.proc].text}</div>`);
-      if (sp.ward) L.push(`<div class="gy">방어 · ${STATUS[sp.ward].name} 막기: ${STATUS[sp.ward].name}에 걸리지 않는다</div>`);
+      if (sp.proc) L.push(`<div class="pr">특수: ${PROCS[sp.proc].name}: ${PROCS[sp.proc].text}</div>`);
+      if (sp.ward) L.push(`<div class="gy">방어: ${STATUS[sp.ward].name} 막기: ${STATUS[sp.ward].name}에 걸리지 않는다</div>`);
     } else L.push('<div class="none">옵션 없음 (일반 장비는 등급과 ★로 강해집니다)</div>');
     const fam = kind === 'weapon' ? weaponFamilyOf(cls, t, spId) : sp && sp.craft && (sp.craft.sinsu || sp.craft.final) ? familyOf(sp) : null;
     if (fam && WEAPON_FAMILY[fam]) L.push(`<div class="fam">${familyLine(fam)}<br>${WEAPON_FAMILY[fam].text}</div>`);
     // 격: the rule and what it does
     const gys = [];
     if (sp && sp.gyeok && GYEOK[sp.gyeok]) gys.push(gyeokText(sp.gyeok, cls.id));
-    if (dragon) { const dg = dragonGyeok(cls.id, st); gys.push(`${dg.name}: 타격 시 ${Math.round(dg.chance * 100)}% · 고정 피해${dg.st ? ' · 저주' : ''}${dg.cdCut ? ` · 핵심 기술 재사용 -${dg.cdCut * 100}%` : ''}`); }
-    if (gys.length) L.push(`<div class="gy"><b>격</b> · ${gys.join('<br>')}</div>`);
+    if (dragon) { const dg = dragonGyeok(cls.id, st); gys.push(`${dg.name}: 타격 시 ${Math.round(dg.chance * 100)}%, 고정 피해${dg.st ? ', 저주' : ''}${dg.cdCut ? `, 핵심 기술 재사용 -${dg.cdCut * 100}%` : ''}`); }
+    if (gys.length) L.push(`<div class="gy"><b>격</b>: ${gys.join('<br>')}</div>`);
     else L.push('<div class="none">격 없음</div>');
     const ms = sp && sp.craft && sp.craft.set && MUSIN_SET[sp.craft.set];
     if (ms) {
       const on = !!musinSetOf(after);
-      L.push(`<div class="pr"><b>세트 · ${ms.name}</b> ${on ? '(이 장비로 완성)' : '(같은 신수의 갑옷 + 기운 착용 시)'}: ${ms.text}</div>`);
+      L.push(`<div class="pr"><b>세트: ${ms.name}</b> ${on ? '(이 장비로 완성)' : '(같은 신수의 갑옷 + 기운 착용 시)'}: ${ms.text}</div>`);
     }
     const from = pieceFrom(cls, kind, t, spId);
     if (from) L.push(`<div class="from">획득처: ${from}</div>`);
@@ -4023,7 +4023,7 @@ function openPiecePop(kind, t, spId = null) {
     const fa = weaponFamilyOf(cls, g0.weapon, g0.weaponSp), fb = weaponFamilyOf(cls, after.weapon, after.weaponSp);
     const dl = [...(fa !== fb ? [`<div class="${fb && WEAPON_FAMILY[fb] ? 'up' : 'down'}">계열: ${fa && WEAPON_FAMILY[fa] ? WEAPON_FAMILY[fa].name : '없음'} → ${fb && WEAPON_FAMILY[fb] ? WEAPON_FAMILY[fb].name : '없음'}</div>`] : []), ...diff(A.opts, B.opts).map(x => `<div class="up">+ 옵션 ${x}</div>`), ...diff(B.opts, A.opts).map(x => `<div class="down">− 옵션 ${x}</div>`),
       ...diff(A.lines, B.lines).map(x => `<div class="up">+ ${x}</div>`), ...diff(B.lines, A.lines).map(x => `<div class="down">− ${x}</div>`)];
-    R.push(dl.length ? `<div class="ep-diff">${dl.join('')}</div>` : '<div class="none">옵션·격은 그대로입니다.</div>');
+    R.push(dl.length ? `<div class="ep-diff">${dl.join('')}</div>` : '<div class="none">옵션과 격은 그대로입니다.</div>');
   }
   const head = `<div class="ep-head">${icon ? `<img src="${icon}" alt="">` : '<span class="ep-noimg"></span>'}<div><b class="ep-name${sp && sp.rarity ? ' uniq' : ''}">${name}</b>`
     + `${isNewPiece(cls, key) && !none ? ' <i class="newtag">NEW</i>' : ''}${worn ? ' <i class="wornflag">착용 중</i>' : ''}</div></div>`;
@@ -4117,9 +4117,9 @@ function openBootsPop(id) {
   const cls = G ? G.cls : chosenClass, st = bootsState(progress), b = id && BOOT[id], cur = st.worn && BOOT[st.worn];
   const now = moveInfo(cls), nxt = moveInfo(cls, id), worn = st.worn === id, icon = b && picture(b.name);
   const lv = nxt.lvl ? KYEONGGONG[nxt.lvl - 1] : null;
-  const L = [`<div class="ep-tier"><b>신발</b> · 이동속도 ${b ? `+${b.pct}%` : '기본'}</div>`,
-    lv ? `<div class="gy"><b>경공</b> · ${lv.name}: ${lv.text}</div>` : '<div class="none">경공 없음</div>',
-    `<div class="from">모든 직업 공용 · 획득: 사냥터 보스, 대장장이 조합, 레이드 상점</div>`];
+  const L = [`<div class="ep-tier"><b>신발</b>: 이동속도 ${b ? `+${b.pct}%` : '기본'}</div>`,
+    lv ? `<div class="gy"><b>경공</b>: ${lv.name}: ${lv.text}</div>` : '<div class="none">경공 없음</div>',
+    `<div class="from">모든 직업 공용<br>얻는 곳: 사냥터 보스, 대장장이 조합, 레이드 상점</div>`];
   const R = worn ? ['<div class="ep-now">현재 착용 중인 신발입니다.</div>']
     : [`<div class="ep-cur">현재 신발: <b>${cur ? cur.name : '없음'}</b></div>`, `<table class="ep-cmp"><tr><th>이동속도</th><td>${epDelta(now.pct, nxt.pct, '%')}</td></tr></table>`,
       `<div class="${nxt.lvl > now.lvl ? 'up' : nxt.lvl < now.lvl ? 'down' : 'none'}">${nxt.lvl !== now.lvl ? `경공: ${now.lvl ? KYEONGGONG[now.lvl - 1].name : '없음'} → ${nxt.lvl ? KYEONGGONG[nxt.lvl - 1].name : '없음'}` : '경공은 그대로입니다.'}</div>`];
@@ -4229,7 +4229,7 @@ function overWearUI() {
     const b = document.createElement('button');
     b.className = 'btn ow';
     b.dataset.k = kind;
-    b.innerHTML = `바로 착용 · ${pieceLabel(cls, kind, t, id)} <em>▲${d.toLocaleString()}</em>`;
+    b.innerHTML = `바로 착용: ${pieceLabel(cls, kind, t, id)} <em>▲${d.toLocaleString()}</em>`;
     b.onclick = () => { wear(kind, t, id); markSeen(cls, pieceKey(kind, t, id)); b.disabled = true; b.textContent = `${pieceLabel(cls, kind, t, id)} 착용 완료`; };
     box.append(b);
   }
@@ -4289,7 +4289,7 @@ function codexItems(cls) {
       const dpow = r => Math.round(r * 10) / 10;
       out.push({ dragon: !!craft, grade: craft ? 'craft' : raid ? 'raid' : 'plain', kind, name: craft ? `${dragonName(cls.id, 1)} ~ ${dragonName(cls.id, DRAGON_MAX)}` : name,
         icon: (craft && (dragonIcon(cls, step || 1) || picture(dragonName(cls.id, step || 1)))) || pieceIcon(cls, kind, t),
-        pow: craft ? `${step ? `${dragonName(cls.id, step)} ${dpow(CRAFT_POWER + (step - 1) * DRAGON_STEP)} · ` : ''}${CRAFT_POWER}~${dpow(CRAFT_POWER + (DRAGON_MAX - 1) * DRAGON_STEP)}` : gearPower(cls.id, kind, t),
+        pow: craft ? `${step ? `${dragonName(cls.id, step)} ${dpow(CRAFT_POWER + (step - 1) * DRAGON_STEP)}, ` : ''}${CRAFT_POWER}~${dpow(CRAFT_POWER + (DRAGON_MAX - 1) * DRAGON_STEP)}` : gearPower(cls.id, kind, t),
         owned: b.includes(`${kind}:${t}`),
         from: craft ? `대장장이 조합: ${GEAR[cls.id].weapon[rc.base]} ★${rc.star} + 용의 비늘 ${rc.mats.scale} + 여의주 ${rc.mats.pearl}`
           : raid ? raid.name : tierSources(cls.id, kind, t) });
@@ -4302,13 +4302,13 @@ function codexItems(cls) {
     let from = sp.craft && !sp.craft.special ? `대장장이 조합: ${sp.craft.from ? specialName(SPECIAL[sp.craft.from], cls.id) + ` ★${starMaxOf(cls, 'sp:' + sp.craft.from)} + ` : ''}${Object.entries(sp.craft.mats).map(([id, n]) => `${MATS[id].name} ${n}`).join(' + ')} + ${won(sp.craft.gold)}`
       : sp.srcName;
     // 화려한 망토 (capes.js): 주된 길은 보스 드랍 — 그 땅·레이드 이름을 앞에
-    if (sp.craft && sp.craft.flashy) from = `${sp.craft.dropFrom.map(needsName).join('·')} 보스 드랍${sp.craft.rare ? ' (아주 드물게)' : ''} · 또는 ${from}`;
+    if (sp.craft && sp.craft.flashy) from = `${sp.craft.dropFrom.map(needsName).join(', ')} 보스 드랍${sp.craft.rare ? ', 드물게' : ''}, 또는 ${from}`;
     // 현대 총 (craft.egg): 조합이 없는데 '대장장이 조합: + 0전'으로 읽혔다 — 떨어지는 곳으로
     if (sp.craft && sp.craft.egg) from = gunSource(sp.craft);
     out.push({ sp, grade: sp.craft && !sp.craft.special && !sp.craft.egg ? 'craft' : 'special', tag: sp.craft && sp.craft.egg ? '드랍 전용' : undefined, kind: sp.kind, name: specialName(sp, cls.id),
       icon: pieceIcon(cls, sp.kind, t, sp.id) || picture(craftPicture(sp, cls.id, b.includes('sp:' + sp.id) ? starOf(cls, 'sp:' + sp.id) : 1)),
       pow: specialPower(sp, cls.id), owned: b.includes('sp:' + sp.id), from,
-      opt: [sp.opt.text, sp.gyeok && GYEOK[sp.gyeok] ? gyeokFor(sp.gyeok, cls.id).name : '', sp.ward ? `${STATUS[sp.ward].name} 막기` : ''].filter(Boolean).join(' · '),
+      opt: [sp.opt.text, sp.gyeok && GYEOK[sp.gyeok] ? gyeokFor(sp.gyeok, cls.id).name : '', sp.ward ? `${STATUS[sp.ward].name} 막기` : ''].filter(Boolean).join(', '),
       // 악마 심판의낫 not yet had: the 지하국대적's own drop, as a hint (items.js HIDDEN_HINTS)
       hint: !b.includes('sp:' + sp.id) && HIDDEN_HINTS[sp.id] || null });
   }
@@ -4354,10 +4354,10 @@ function codexHidden(cls, b) {
     const have = b.filter(k => k.startsWith('sp:') && loot[k.slice(3)] && loot[k.slice(3)].u === un.u && SPECIAL[k.slice(3)])
       .map(k => SPECIAL[k.slice(3)]).sort((x, y) => specialPower(y, cls.id) - specialPower(x, cls.id));
     const sp = have[0] || abyssPreview(un.u), t = specialBase(sp, cls.id);
-    const opt = [sp.opt.text, sp.gyeok && GYEOK[sp.gyeok] ? gyeokFor(sp.gyeok, cls.id).name : ''].filter(Boolean).join(' · ');
+    const opt = [sp.opt.text, sp.gyeok && GYEOK[sp.gyeok] ? gyeokFor(sp.gyeok, cls.id).name : ''].filter(Boolean).join(', ');
     if (have.length) {
       out.push({ abyss: un.taecho ? 'taecho' : 'abyss', grade: 'special', kind: 'weapon', name: specialName(sp, cls.id), icon: pieceIcon(cls, 'weapon', t, sp.id), pow: specialPower(sp, cls.id),
-        owned: true, tag: un.taecho ? '태초' : '고유', from: un.u === 'cow' ? '끝없는 지옥 · 비밀의 소 레벨의 소 왕' : un.taecho ? '끝없는 지옥 · 세계석 요새의 군주, 소 왕' : '끝없는 지옥', opt });
+        owned: true, tag: un.taecho ? '태초' : '고유', from: un.u === 'cow' ? '끝없는 지옥: 비밀의 소 레벨의 소 왕' : un.taecho ? '끝없는 지옥: 세계석 요새의 군주, 소 왕' : '끝없는 지옥', opt });
       continue;
     }
     // The shadow: the look it would have (the same for every unique of a class; 태초 its own).
@@ -4401,7 +4401,7 @@ function buildCodex() {
   const all = codexItems(cls);
   const list = all.filter(it => (codexGrade === 'all' || it.grade === codexGrade) && (!codexOwned || it.owned)
     && (!q || [it.name, KIND_NAME[it.kind], it.opt || '', ...[].concat(it.from)].some(x => x.includes(q))));
-  $('#codex-count').textContent = `${cls.name} · 수집 ${all.filter(x => x.owned).length}/${all.length}`;
+  $('#codex-count').textContent = `${cls.name} 수집 ${all.filter(x => x.owned).length}/${all.length}`;
   const box = $('#codex-rows');
   box.innerHTML = '';
   for (const it of list) {
@@ -4412,7 +4412,7 @@ function buildCodex() {
     // A hidden piece not yet found: its shadow, and the old words of where it falls.
     row.innerHTML = (it.icon ? `<img src="${it.icon}" alt=""${it.shadow ? ' style="filter:brightness(0);opacity:.45"' : ''}>` : '<span></span>')
       + `<div><b>${it.grade === 'special' ? '★' : it.grade === 'craft' ? '◆' : ''}${it.name}</b><i>${grade}</i><i>${KIND_NAME[it.kind]} ${it.pow}등급</i>`
-      + (it.shadow ? `<span>${from}</span>` : `<span>${it.owned ? '✓ 보유 · ' : ''}${it.grade === 'special' ? '매우 희귀 · ' : ''}${from}${it.opt ? ` · ${it.opt}` : ''}</span>`)
+      + (it.shadow ? `<span>${from}</span>` : `<span>${it.owned ? '✓ 보유, ' : ''}${it.grade === 'special' ? '매우 희귀, ' : ''}${from}${it.opt ? `, ${it.opt}` : ''}</span>`)
       + (it.hint ? `<span class="codex-hint" style="color:#6a2a08;font-style:italic">${it.hint}</span>` : '') + '</div>';
     box.append(row);
   }
@@ -4441,8 +4441,8 @@ function openCraft(sink = null) {
   if (!sink) box.innerHTML = '';
   $('#trade-title').textContent = '대장장이';
   const mats = progress.mats || {};
-  $('#trade-gold').textContent = `소지금 ${won(progress.gold || 0)} · `
-    + Object.entries(MATS).map(([id, m]) => `${m.name} ${mats[id] || 0}`).join(' · ');
+  $('#trade-gold').textContent = `소지금 ${won(progress.gold || 0)}, `
+    + Object.entries(MATS).map(([id, m]) => `${m.name} ${mats[id] || 0}`).join(', ');
   let icon = null, fxs = null;
   const row = (name, desc, label, can, act) => {
     if (sink) {
@@ -4510,14 +4510,14 @@ function openCraft(sink = null) {
       const rust = Math.random() < 0.3 && star > 1;
       if (rust) st[key] = star - 1;
       forgeOut = { t: rust ? 'rust' : 'dmg', from: star, to: rust ? star - 1 : star, name, dragon };
-      say(rust ? `강화 실패 — 부식! ${name} 별이 하나 내려갔습니다.` : `강화 실패 — 손상. 재료만 사라졌습니다.`, 'warn');
-      banner(rust ? '강화 실패 · 부식' : '강화 실패 · 손상');
+      say(rust ? `강화 실패! 부식으로 ${name}의 별이 하나 내려갔습니다.` : `강화 실패! 손상으로 재료만 사라졌습니다.`, 'warn');
+      banner(rust ? '강화 실패: 부식' : '강화 실패: 손상');
       return;
     }
     st[key] = star + 1;
     forgeOut = { t: 'ok', from: star, to: star + 1, name: dragon ? dragonName(cls.id, star + 1) : name, dragon };
     say(dragon ? `${dragonName(cls.id, star + 1)} 승급!` : `${name} ★${star + 1} 강화!`, 'sys');
-    if (dragon || (csp && (!csp.craft || csp.craft.legend))) banner(dragon ? `승급 성공 · ${dragonName(cls.id, star + 1)}` : `강화 성공 · ${name} ★${star + 1}`);
+    if (dragon || (csp && (!csp.craft || csp.craft.legend))) banner(dragon ? `승급 성공: ${dragonName(cls.id, star + 1)}` : `강화 성공: ${name} ★${star + 1}`);
   };
   const dpow = r => Math.round(r * 10) / 10;
   head(`${cls.name}의 용무기`);
@@ -4527,9 +4527,9 @@ function openCraft(sink = null) {
   const ok = !has && b.includes(baseKey) && starOf(cls, baseKey) >= rc.star && (progress.gold || 0) >= rc.gold
     && Object.entries(rc.mats).every(([id, n]) => (mats[id] || 0) >= n);
   icon = dragonIcon(cls, 1) || picture(dragonName(cls.id, 1)); // as it is worn (연's), today's picture without 연's heroes
-  meta = { mats: rc.mats, gold: rc.gold, base: `${baseName} ★${rc.star} (조합에 들어감 · 지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'})`, baseIcon: pieceIcon(cls, 'weapon', rc.base, null), gyeok: dragonGyeok(cls.id, 1) };
+  meta = { mats: rc.mats, gold: rc.gold, base: `${baseName} ★${rc.star} (조합에 쓰임, 지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'})`, baseIcon: pieceIcon(cls, 'weapon', rc.base, null), gyeok: dragonGyeok(cls.id, 1) };
   if (!has && !(b.includes(baseKey) && starOf(cls, baseKey) >= rc.star)) lock = `${baseName} ★${rc.star} 필요 (지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'})`;
-  row(`${dragonName(cls.id, 1)} (${CRAFT_POWER}등급 · 제십까지 ${CRAFT_POWER + (DRAGON_MAX - 1) * DRAGON_STEP}등급)`, `${baseName} ★${rc.star} (지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'}) + `
+  row(`${dragonName(cls.id, 1)} (${CRAFT_POWER}등급, 제십까지 ${CRAFT_POWER + (DRAGON_MAX - 1) * DRAGON_STEP}등급)`, `${baseName} ★${rc.star} (지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'}) + `
     + Object.entries(rc.mats).map(([id, n]) => `${MATS[id].name} ${mats[id] || 0}/${n}`).join(' + ') + ` + ${won(rc.gold)}`,
     has ? '보유' : '조합', ok, () => {
       progress.gold -= rc.gold;
@@ -4541,7 +4541,7 @@ function openCraft(sink = null) {
       if (progress.stars && progress.stars[cls.id]) delete progress.stars[cls.id][baseKey];
       if (savedGear(cls).weapon === rc.base) wear('weapon', dt);
       say(`${josa(dragon, '을', '를')} 조합했습니다!`, 'sys');
-      banner(`조합 성공 · ${dragon}`);
+      banner(`조합 성공: ${dragon}`);
     });
   // 제이~제십 (장비 계보 점검 2026-11-29, 사용자 "용무기 1류 만들어도 2~10류까지 조합을 찾을 수가 없네"): the 용무기 is one piece whose
   // step (progress.stars, ★1 = 제일 … ★10 = 제십) climbs by 승급 — it was listed only in the 강화 tab, under its current name, so the
@@ -4554,11 +4554,11 @@ function openCraft(sink = null) {
       const name = dragonName(cls.id, n), prev = dragonName(cls.id, n - 1), pw = dpow(CRAFT_POWER + (n - 1) * DRAGON_STEP);
       const next = cur === n - 1, sc = next ? upCost(null, n - 1) : starMats(null, n - 1), chance = upChance(n - 1);
       icon = dragonIcon(cls, n) || picture(name);
-      meta = { mats: sc.mats, gold: sc.gold, base: `${prev} (승급 · 그 자리에서 ${josa(name, '이', '가')} 됨 · 지금 ${nowName})`, baseIcon: dragonIcon(cls, n - 1) || picture(prev), baseLabel: '이전 단계', gyeok: dragonGyeok(cls.id, n), got: cur >= n };
+      meta = { mats: sc.mats, gold: sc.gold, base: `${prev} (승급하면 ${josa(name, '이', '가')} 됨, 지금 ${nowName})`, baseIcon: dragonIcon(cls, n - 1) || picture(prev), baseLabel: '이전 단계', gyeok: dragonGyeok(cls.id, n), got: cur >= n };
       if (!next && cur < n) lock = `${prev} 필요 (지금 ${nowName})`;
       if (next) fxs = { n: n - 1, dragon: true };
-      row(`${name} (${pw}등급)`, cur >= n ? `보유 · 지금 ${nowName}`
-        : `${next ? '' : `🔒 ${prev} 필요 (지금 ${nowName}) · `}${prev} → ${name}: ${matText(sc.mats)} + ${won(sc.gold)}${next && settings.chanceUp ? ` · 성공 ${Math.round(chance * 100)}%` : ''}`,
+      row(`${name} (${pw}등급)`, cur >= n ? `보유, 지금 ${nowName}`
+        : `${next ? '' : `🔒 ${prev} 필요 (지금 ${nowName}), `}${prev} → ${name}: ${matText(sc.mats)} + ${won(sc.gold)}${next && settings.chanceUp ? `, 성공 ${Math.round(chance * 100)}%` : ''}`,
       cur >= n ? '보유' : next ? '승급' : '잠김', next && have(sc.mats) && (progress.gold || 0) >= sc.gold, upAct(dk, n - 1, sc, chance, prev, true, null));
     }
   }
@@ -4567,11 +4567,11 @@ function openCraft(sink = null) {
     const bk = SPECIAL.cr_baek_special;
     if (bk) {
       head('용무기 백 (보스 드랍)');
-      const got = b.includes('sp:' + bk.id), where = (bk.craft.dropFrom || []).map(id => needsName(id)).join(' · ');
+      const got = b.includes('sp:' + bk.id), where = (bk.craft.dropFrom || []).map(id => needsName(id)).join(', ');
       icon = pieceIcon(cls, 'weapon', specialBase(bk, cls.id), bk.id) || picture(craftPicture(bk, cls.id, 1));
       meta = { gyeok: bk.gyeok && gyeokFor(bk.gyeok, cls.id), opt: bk.opt.text, got };
-      if (!got) lock = '드랍 전용 · 조합 없음';
-      row(`${specialName(bk, cls.id)} (무기 ${bk.craft.pow}등급 · 별 없음)`, `스페셜 드랍 전용 (조합 없음): ${where} · 아주 드물게 · ${bk.opt.text}`,
+      if (!got) lock = '보스 드랍 전용 (조합 없음)';
+      row(`${specialName(bk, cls.id)} (무기 ${bk.craft.pow}등급, 별 없음)`, `얻는 곳: ${where} 보스 (조합 없음), ${bk.opt.text}`,
         got ? '보유' : '드랍 전용', false, () => {});
     }
   }
@@ -4615,7 +4615,7 @@ function openCraft(sink = null) {
       bst.have.push(bt.id);
       if (!bst.worn || BOOT[bst.worn].pct < bt.pct) bst.worn = bt.id;
       say(`${josa(bt.name, '을', '를')} 얻었습니다! (이동속도 +${bt.pct}%)`, 'sys');
-      banner(`신발 · ${bt.name}`);
+      banner(`신발: ${bt.name}`);
     });
   }
   head('재료 장비');
@@ -4638,23 +4638,23 @@ function openCraft(sink = null) {
     const baseOk = (!c.from || (b.includes(baseKey) && starOf(cls, baseKey) >= baseTop)) && dragonOk;
     const dNow = b.includes(dk0) ? dragonName(cls.id, starOf(cls, dk0)) : '용무기 없음';
     const baseText = (c.from ? `${specialName(base, cls.id)} ★${baseTop} (지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'}) + ` : '')
-      + (c.fromDragon ? `${dragonName(cls.id, DRAGON_MAX)} 필요 · 남음 (지금 ${dNow}) + ` : '');
+      + (c.fromDragon ? `${dragonName(cls.id, DRAGON_MAX)} 필요, 조합 뒤에도 남음 (지금 ${dNow}) + ` : '');
     icon = pieceIcon(cls, c.kind, specialBase(sp, cls.id), c.id) || picture(craftPicture(sp, cls.id, got ? starOf(cls, key) : 1));
-    meta = { mats: c.mats, gold: c.gold, base: c.from ? `${specialName(base, cls.id)} ★${baseTop} (조합에 들어감 · 지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'})`
-        : c.fromDragon ? `${dragonName(cls.id, DRAGON_MAX)} (필요 · 조합 뒤에도 남음 · 지금 ${dNow})` : null,
-      baseIcon: c.from ? pieceIcon(cls, base.kind, specialBase(base, cls.id), base.id) : c.fromDragon ? dragonIcon(cls, DRAGON_MAX) || picture(dragonName(cls.id, DRAGON_MAX)) : null, baseLabel: c.fromDragon ? '필요 장비' : null, gyeok: sp.gyeok && gyeokFor(sp.gyeok, cls.id), opt: sp.opt.text + (c.set && MUSIN_SET[c.set] ? ` · 세트 ${MUSIN_SET[c.set].name}: ${MUSIN_SET[c.set].text}` : '') + (FINAL_SHIELD_ROLE[c.id] ? ` · ${guardRoleText(FINAL_SHIELD_ROLE[c.id])}` : ''), got };
-    const fam = familyOf(sp), famText = fam !== 'craft' && WEAPON_FAMILY[fam] ? ` · ${WEAPON_FAMILY[fam].role}${c.id === 'cr_sinsu_jujak' ? ` (주변 ${JUJAK_AURA.r}칸 아군 공격력 +${Math.round(JUJAK_AURA.k * 100)}%)` : ''}` : '';
+    meta = { mats: c.mats, gold: c.gold, base: c.from ? `${specialName(base, cls.id)} ★${baseTop} (조합에 쓰임, 지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'})`
+        : c.fromDragon ? `${dragonName(cls.id, DRAGON_MAX)} (조합 뒤에도 남음, 지금 ${dNow})` : null,
+      baseIcon: c.from ? pieceIcon(cls, base.kind, specialBase(base, cls.id), base.id) : c.fromDragon ? dragonIcon(cls, DRAGON_MAX) || picture(dragonName(cls.id, DRAGON_MAX)) : null, baseLabel: c.fromDragon ? '필요 장비' : null, gyeok: sp.gyeok && gyeokFor(sp.gyeok, cls.id), opt: sp.opt.text + (c.set && MUSIN_SET[c.set] ? `, 세트 ${MUSIN_SET[c.set].name}: ${MUSIN_SET[c.set].text}` : '') + (FINAL_SHIELD_ROLE[c.id] ? `, ${guardRoleText(FINAL_SHIELD_ROLE[c.id])}` : ''), got };
+    const fam = familyOf(sp), famText = fam !== 'craft' && WEAPON_FAMILY[fam] ? `, ${WEAPON_FAMILY[fam].role}${c.id === 'cr_sinsu_jujak' ? ` (주변 ${JUJAK_AURA.r}칸 아군 공격력 +${Math.round(JUJAK_AURA.k * 100)}%)` : ''}` : '';
     // A recipe of the story's gate (items.js needs): shut until that ground or raid is won.
     const gateOk = got || needsMet(c.needs, progress);
-    const gateText = gateOk ? '' : `🔒 ${needsName(c.needs)}${c.needs.startsWith('raid_') ? ' 승리 시' : ' 정복 시'} 해금 · `;
+    const gateText = gateOk ? '' : `🔒 ${needsName(c.needs)}${c.needs.startsWith('raid_') ? ' 승리 시' : ' 정복 시'} 해금, `;
     // What a locked recipe still needs, in the list and the detail (장비 계보 점검 2026-11-29).
     const why = got ? [] : [
       !gateOk && `${needsName(c.needs)} ${c.needs.startsWith('raid_') ? '승리' : '정복'} 필요`,
       c.fromDragon && !dragonOk && `${dragonName(cls.id, DRAGON_MAX)} 필요 (지금 ${dNow})`,
       c.from && !(b.includes(baseKey) && starOf(cls, baseKey) >= baseTop) && `${specialName(base, cls.id)} ★${baseTop} 필요 (지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'})`,
     ].filter(Boolean);
-    if (why.length) lock = why.join(' · ');
-    row(`${specialName(sp, cls.id)} (${KIND_NAME[c.kind]} ${c.pow}등급${c.stars === 1 ? ' · 별 없음' : ''})`, `${gateText}${baseText}${matText(c.mats)} + ${won(c.gold)} · ${sp.opt.text}${sp.gyeok && GYEOK[sp.gyeok] ? ' · ' + gyeokFor(sp.gyeok, cls.id).name : ''}${famText}`,
+    if (why.length) lock = why.join(', ');
+    row(`${specialName(sp, cls.id)} (${KIND_NAME[c.kind]} ${c.pow}등급${c.stars === 1 ? ', 별 없음' : ''})`, `${gateText}${baseText}${matText(c.mats)} + ${won(c.gold)}, ${sp.opt.text}${sp.gyeok && GYEOK[sp.gyeok] ? ', ' + gyeokFor(sp.gyeok, cls.id).name : ''}${famText}`,
       got ? '보유' : gateOk ? '조합' : '잠김', !got && gateOk && baseOk && have(c.mats) && (progress.gold || 0) >= c.gold, () => {
         progress.gold -= c.gold;
         for (const [id, n] of Object.entries(c.mats)) mats[id] -= n;
@@ -4666,7 +4666,7 @@ function openCraft(sink = null) {
         }
         b.push(key);
         say(`${josa(specialName(sp, cls.id), '을', '를')} 조합했습니다!`, 'sys');
-        if (c.legend) banner(`조합 성공 · ${specialName(sp, cls.id)}`);
+        if (c.legend) banner(`조합 성공: ${specialName(sp, cls.id)}`);
       });
   }
   // 현대 무기 (이계의 도시 총 다섯, 사흉수의 총 셋 포함): 조합 없이 드랍만 — 이계 탭에 등급 순으로, 어디서 떨어지는지와 함께 (버튼 없음).
@@ -4676,8 +4676,8 @@ function openCraft(sink = null) {
       const sp = SPECIAL[c.id], got = b.includes('sp:' + c.id);
       icon = pieceIcon(cls, c.kind, specialBase(sp, cls.id), c.id) || picture(craftPicture(sp, cls.id, 1));
       meta = { gyeok: sp.gyeok && gyeokFor(sp.gyeok, cls.id), opt: sp.opt.text, got };
-      if (!got) lock = '드랍 전용 · 이계의 도시';
-      row(`${specialName(sp, cls.id)} (무기 ${c.pow}등급 · 별 없음)`, `${gunSource(c)} · ${sp.opt.text}`, got ? '보유' : '드랍 전용', false, () => {});
+      if (!got) lock = '보스 드랍 전용 (이계의 도시)';
+      row(`${specialName(sp, cls.id)} (무기 ${c.pow}등급, 별 없음)`, `${gunSource(c)}, ${sp.opt.text}`, got ? '보유' : '드랍 전용', false, () => {});
     }
   }
   // 사신수 각인: the 용무기 at 제십 takes one 신수's nature (연's 주작의/청룡의/백호의/현무의 용X제십검).
@@ -4689,7 +4689,7 @@ function openCraft(sink = null) {
       const now = progress.dragonSinsu[cls.id] === sid, need = { [sn.mat]: 4, essence: 5 };
       icon = dragonIcon(cls, DRAGON_MAX) || picture(dragonName(cls.id, DRAGON_MAX));
       meta = { mats: need, gold: 20000, gyeok: GYEOK[sn.gyeok], got: now };
-      row(`${sn.name}의 ${dragonName(cls.id, DRAGON_MAX)}`, `${matText(need)} + 20000전 · ${gyeokText(sn.gyeok)}${sid === 'jujak' ? ` · 주작의 기운: 주변 ${JUJAK_AURA.r}칸 아군 공격력 +${Math.round(JUJAK_AURA.dragonK * 100)}%` : ''}`,
+      row(`${sn.name}의 ${dragonName(cls.id, DRAGON_MAX)}`, `${matText(need)} + 20000전, ${gyeokText(sn.gyeok)}${sid === 'jujak' ? `, 주작의 기운: 주변 ${JUJAK_AURA.r}칸 아군 공격력 +${Math.round(JUJAK_AURA.dragonK * 100)}%` : ''}`,
         now ? '각인 완료' : '각인', !now && have(need) && (progress.gold || 0) >= 20000, () => {
           progress.gold -= 20000;
           for (const [id, n] of Object.entries(need)) mats[id] -= n;
@@ -4704,7 +4704,7 @@ function openCraft(sink = null) {
     const hv = heavenOn(cls.id);
     icon = dragonIcon(cls, DRAGON_MAX) || picture(dragonName(cls.id, DRAGON_MAX));
     meta = { mats: HEAVEN_COST.mats, gold: HEAVEN_COST.gold, got: hv };
-    row(`천상의 ${dragonName(cls.id, DRAGON_MAX)}`, `${matText(HEAVEN_COST.mats)} + ${won(HEAVEN_COST.gold)} · 금백 광채와 격 섬광 (등급은 그대로 17.2)`,
+    row(`천상의 ${dragonName(cls.id, DRAGON_MAX)}`, `${matText(HEAVEN_COST.mats)} + ${won(HEAVEN_COST.gold)}, 금백 광채와 격 섬광 (등급은 그대로 17.2)`,
       hv ? '각성 완료' : '각성', !hv && have(HEAVEN_COST.mats) && (progress.gold || 0) >= HEAVEN_COST.gold, () => {
         progress.gold -= HEAVEN_COST.gold;
         for (const [id, n] of Object.entries(HEAVEN_COST.mats)) mats[id] -= n;
@@ -4717,8 +4717,8 @@ function openCraft(sink = null) {
   head('강화 (사본이나 재료로 별 올리기)');
   // 확률 강화 (today's way, optional): half the materials, but it can fail — 손상 (spent for
   // nothing) or 부식 (a star back) — at 90% … 10% from 제일 to 제구.
-  if (!sink) row(`확률 강화 ${settings.chanceUp ? '켜짐' : '꺼짐'}`, settings.chanceUp ? '재료 절반 · 성공 90%→10% · 실패 시 손상(재료만 잃음) 또는 부식(별 -1)'
-    : '켜면 조합 장비·용무기 강화에 재료가 절반만 들고, 대신 성공 확률이 붙습니다', settings.chanceUp ? '끄기' : '켜기', true, () => {
+  if (!sink) row(`확률 강화 ${settings.chanceUp ? '켜짐' : '꺼짐'}`, settings.chanceUp ? '재료 절반, 성공 90%→10%, 실패 시 손상(재료만 잃음) 또는 부식(별 -1)'
+    : '켜면 조합 장비와 용무기 강화에 재료가 절반만 들고, 대신 성공 확률이 붙습니다', settings.chanceUp ? '끄기' : '켜기', true, () => {
     settings.chanceUp = !settings.chanceUp;
     saveJson('bs_settings', settings);
   });
@@ -4752,7 +4752,7 @@ function openCraft(sink = null) {
       meta = star < top ? { mats: sc.mats, gold: sc.gold, gyeok: dragon ? dragonGyeok(cls.id, star + 1) : null } : null;
       fxs = { n: star, dragon };
       row(dragon ? name : `${name} ★${star}`, star >= top ? (dragon ? '최고 단계 (제십)' : '최고 별') : `${next}: ${matText(sc.mats)} + ${won(sc.gold)}`
-        + (settings.chanceUp ? ` · 성공 ${Math.round(chance * 100)}%` : ' · 반 등급 상승'),
+        + (settings.chanceUp ? `, 성공 ${Math.round(chance * 100)}%` : ', 반 등급 상승'),
         star >= top ? '최고' : (dragon ? '승급' : '강화'), star < top && have(sc.mats) && (progress.gold || 0) >= sc.gold, upAct(key, star, sc, chance, name, dragon, csp));
       continue;
     }
@@ -4761,7 +4761,7 @@ function openCraft(sink = null) {
     icon = pieceIcon(cls, sp0 ? sp0.kind : kind, sp0 ? specialBase(sp0, cls.id) : +t, sp0 && sp0.id);
     const can = star < STAR_MAX && copies >= cost.copies && (progress.gold || 0) >= cost.gold;
     fxs = { n: star };
-    row(`${name} ★${star}`, star >= STAR_MAX ? '최고 별' : `★${star + 1}: 사본 ${copies}/${cost.copies} + ${won(cost.gold)} · 별마다 반 등급`,
+    row(`${name} ★${star}`, star >= STAR_MAX ? '최고 별' : `★${star + 1}: 사본 ${copies}/${cost.copies} + ${won(cost.gold)}, 별마다 반 등급`,
       star >= STAR_MAX ? '최고' : '강화', can, () => {
         progress.gold -= cost.gold;
         progress.copies[cls.id][key] -= cost.copies;
@@ -4878,7 +4878,7 @@ function openForge() {
 // pillar), 손상 (the card cracks, dark smoke, 재료만 사라짐) or 부식 (a star back) — and the
 // result stays as a line in the window until the next action. The window is locked meanwhile.
 let forgeOptAsk = false, forgeTimers = [], forgeSprites = [], forgeRaf = 0;
-const FORGE_OPT_TEXT = '확률 강화: 재료 절반 · 성공 90%→10% · 실패 시 손상/부식';
+const FORGE_OPT_TEXT = '확률 강화: 재료 절반, 성공 90%→10%, 실패 시 손상/부식';
 
 /** The 확률 강화 switch, apart from the list: the footer of the 강화 tab. */
 function forgeOptBar() {
@@ -5007,13 +5007,13 @@ function forgeRun(ent, raw) {
     fx.classList.add(out.t, 'res');
     if (out.t === 'ok') {
       const big = kind === 'promo' || kind === 'craft';
-      if (kind === 'craft') { msg.textContent = `조합 성공 — ${label}`; forgeLast = { t: 'ok', text: `조합 성공 · ${label}` }; star.textContent = '✔'; }
+      if (kind === 'craft') { msg.textContent = `조합 성공: ${label}`; forgeLast = { t: 'ok', text: `조합 성공: ${label}` }; star.textContent = '✔'; }
       else {
         name.textContent = out.name;
         star.textContent = '★' + out.from;
         forgeLater(260, () => { star.textContent = '★' + out.to; star.classList.add('pop'); });
-        msg.textContent = kind === 'promo' ? `승급 성공 — ${out.name}` : `강화 성공 — ★${out.from} → ★${out.to}`;
-        forgeLast = { t: 'ok', text: kind === 'promo' ? `승급 성공 · ${out.name}` : `강화 성공 · ${out.name} ★${out.from} → ★${out.to}` };
+        msg.textContent = kind === 'promo' ? `승급 성공: ${out.name}` : `강화 성공: ★${out.from} → ★${out.to}`;
+        forgeLast = { t: 'ok', text: kind === 'promo' ? `승급 성공: ${out.name}` : `강화 성공: ${out.name} ★${out.from} → ★${out.to}` };
       }
       forgeSound(big ? 'promote' : 'chest');
       if (kind === 'promo') forgeLater(120, () => forgeSound('levelup'));
@@ -5024,8 +5024,8 @@ function forgeRun(ent, raw) {
     } else {
       const rust = out.t === 'rust';
       star.textContent = '★' + out.from;
-      msg.textContent = rust ? `부식 — ★${out.from} → ★${out.to}` : '손상 — 재료만 사라졌습니다';
-      forgeLast = { t: out.t, text: msg.textContent + ` · ${out.name}` };
+      msg.textContent = rust ? `부식: ★${out.from} → ★${out.to}` : '손상: 재료만 사라졌습니다';
+      forgeLast = { t: out.t, text: msg.textContent + `, ${out.name}` };
       if (rust) forgeLater(300, () => { star.textContent = '★' + out.to; star.classList.add('drop'); });
       forgeSound('lose');
       forgeSprite(rust ? 'g_poison_purple' : 'k_ab_darkburst', { scale: rust ? 1.3 : 1, dy: rust ? 0 : 30 });
@@ -5041,7 +5041,7 @@ function forgeRun(ent, raw) {
 function gyeokLine(g) {
   const id = Object.keys(GYEOK).find(k => GYEOK[k] === g);
   if (id) return gyeokText(id);
-  return `${g.name}: 타격 시 ${Math.round(g.chance * 100)}% · 고정 피해${g.st ? ' · 저주' : ''}${g.cdCut ? ` · 핵심 기술 재사용 -${g.cdCut * 100}%` : ''}`;
+  return `${g.name}: 타격 시 ${Math.round(g.chance * 100)}%, 고정 피해${g.st ? ', 저주' : ''}${g.cdCut ? `, 핵심 기술 재사용 -${g.cdCut * 100}%` : ''}`;
 }
 $('#forge-close').onclick = () => { forgeEnd(); forgeOptAsk = false; $('#forge').hidden = true; if (!$('#equip').hidden) buildEquip(); };
 $('#equip-cards').onclick = () => openCards();
@@ -5070,7 +5070,7 @@ function treeSpell(id, opts = {}) {
   if (def.promo && cls && promoOf(cls) < def.promo) {
     const at = STAGES.find(x => x.id === PROMOS[cls][def.promo - 1].at);
     // What still closes it, all of it: the 승급 first, then the spell before it in the line.
-    opts.note = `${def.promo}차 승급 · ${at.name} 정복` + (opts.note ? ` · ${opts.note}` : '');
+    opts.note = `${def.promo}차 승급, ${at.name} 정복` + (opts.note ? `, ${opts.note}` : '');
     el.classList.add('lock');
   }
   if (grown) el.classList.add('have');
@@ -5095,9 +5095,9 @@ function treePassive(id) {
 function buildTree(cls, hot = new Set()) {
   // Where the class stands: its 승급, and what the next one needs.
   const tier = promoOf(cls.id), nextP = PROMOS[cls.id][tier];
-  $('#tree-cls').textContent = `${cls.name} · ${tier ? `${tier}차 승급` : '승급 전'}`
-    + (nextP ? ` · 다음: ${josa(STAGES.find(x => x.id === nextP.at).name, '을', '를')} ${josa(cls.name, '으로', '로')} 정복`
-      : ' · 모든 승급 완료');
+  $('#tree-cls').textContent = `${cls.name}, ${tier ? `${tier}차 승급` : '승급 전'}`
+    + (nextP ? `, 다음: ${josa(STAGES.find(x => x.id === nextP.at).name, '을', '를')} ${josa(cls.name, '으로', '로')} 정복`
+      : ', 모든 승급 완료');
   const box = $('#tree-rows');
   box.innerHTML = '';
   const mine = Object.entries(SKILLS).filter(([, d]) => d.cls === cls.id || d.cls === 'all');
@@ -5107,8 +5107,8 @@ function buildTree(cls, hot = new Set()) {
   path.innerHTML = `<b>승급</b> ` + PROMOS[cls.id].map((pr, i) => {
     const g = STAGES.find(x => x.id === pr.at);
     return `<span class="${tier > i ? 'done' : tier === i ? 'next' : ''}">${i + 1}차 ${g.name}</span>`;
-  }).join(' › ') + `<small>승급 효과: 피해 +${Math.round(PROMO_BONUS.dmg * tier * 100)}% · 체력 +${PROMO_BONUS.hp * tier}`
-    + ` (한 단계마다 +${PROMO_BONUS.dmg * 100}% · +${PROMO_BONUS.hp})</small>`;
+  }).join(' › ') + `<small>승급 효과: 피해 +${Math.round(PROMO_BONUS.dmg * tier * 100)}%, 체력 +${PROMO_BONUS.hp * tier}`
+    + ` (한 단계마다 +${PROMO_BONUS.dmg * 100}%, +${PROMO_BONUS.hp})</small>`;
   box.append(path);
   // 계열: the three lines of the class, spell by spell, the 승급 each needs.
   const lines = document.createElement('div');
@@ -5128,23 +5128,23 @@ function buildTree(cls, hot = new Set()) {
     if (!row.length) continue;
     const h = document.createElement('h4');
     const at = t ? STAGES.find(x => x.id === PROMOS[cls.id][t - 1].at) : null;
-    h.textContent = t ? `${t}차 승급 · ${at.name} 정복${tier >= t ? '' : ' (아직)'}` : '일반 · 처음부터';
+    h.textContent = t ? `${t}차 승급: ${at.name} 정복${tier >= t ? '' : ' (아직)'}` : '일반 (처음부터)';
     if (t && tier < t) h.style.opacity = 0.6;
     box.append(h);
     const grid = document.createElement('div');
     grid.className = 'others';
     for (const [id, d] of row) {
       let note;
-      if (d.kind === 'ult') note = '마력이 차면 · 필살';
+      if (d.kind === 'ult') note = '마력이 차면 필살';
       else if (d.evolved) {
         const from = mine.find(([, x]) => x.up === id);
         note = `${from ? from[1].name : ''} 8단에서 각성`;
       } else if (d.up) note = `8단 → ${SKILLS[d.up].name}(${SKILLS[d.up].promo}차)`;
       if (d.pre) {
         const q = SKILLS[d.pre[0]];
-        note = (note ? note + ' · ' : '') + `${q.name}(${q.promo ? q.promo + '차' : '일반'}) ${INHERIT_LV}단에서 계승 (자리·단 이어받음)`;
+        note = (note ? note + ', ' : '') + `${q.name}(${q.promo ? q.promo + '차' : '일반'}) ${INHERIT_LV}단에서 계승 (자리와 단을 이어받음)`;
       }
-      if (!note && mastered(cls.id).includes(id)) note = '숙련 · 첫 카드에 등장';
+      if (!note && mastered(cls.id).includes(id)) note = '숙련: 첫 카드에 등장';
       const el = treeSpell(id, note ? { note } : {});
       if (hot.has(id)) el.style.outline = '2px solid #7a1800';
       grid.append(el);
@@ -5749,7 +5749,7 @@ function perilText(t, L) {
   const r = perilReward(t, L);
   if (!r) return '';
   const set = { 9: '흑룡의 코디', 10: '환영두로의 코디' }[t];
-  return rewardText({ ...r, cos: 0 }) + (set ? ` · ${set} 1` : '');
+  return rewardText({ ...r, cos: 0 }) + (set ? `, ${set} 1` : '');
 }
 /** A hunting ground conquered at its 위험도: the record, the first conquests' rewards, the 전용 코디 now and then.
  *  Lines for the results (G.perilGot). */
@@ -5769,16 +5769,16 @@ function perilClear() {
     P.paid[id] = s;
     const cos = r.cos ? perilCostume(r.cos, `위험도 ${ROMAN[s]} 첫 정복`, true) : null;
     payReward({ ...r, cos: 0 }, `${G.stage.name} 위험도 ${ROMAN[s]} 첫 정복`);
-    got.push(`위험도 ${ROMAN[s]} 첫 정복 · ${rewardText({ ...r, cos: 0 })}${cos ? ` · [${cos}]` : r.cos ? ' · (전용 코디를 모두 모아 주화 40)' : ''}`);
+    got.push(`위험도 ${ROMAN[s]} 첫 정복: ${rewardText({ ...r, cos: 0 })}${cos ? `, [${cos}]` : r.cos ? ' (전용 코디를 모두 모아 주화 40)' : ''}`);
     if (r.cos && !cos) progress.coins = (progress.coins || 0) + 40;
     later(2 + 1.2 * (s - PERIL.from), () => banner(`위험도 ${ROMAN[s]} 첫 정복!`));
   }
   if (t >= PERIL.from && Math.random() < PERIL.drop * (t - 6)) {
     const cos = perilCostume(t, `위험도 ${ROMAN[t]} 정복`);
-    if (cos) got.push(`위험도 전용 코디 · [${cos}]`);
+    if (cos) got.push(`위험도 전용 코디: [${cos}]`);
   }
   const marks = perilMarks();
-  if (marks > marks0) got.push(`위험의 각인 ${marks}개 (위험도 사냥터에서 피해 +${Math.round(marks * PERIL.mark.dmg * 100)}% · 받는 피해 −${(marks * PERIL.mark.guard * 100).toFixed(1)}%)`);
+  if (marks > marks0) got.push(`위험의 각인 ${marks}개 (위험도 사냥터에서 피해 +${Math.round(marks * PERIL.mark.dmg * 100)}%, 받는 피해 −${(marks * PERIL.mark.guard * 100).toFixed(1)}%)`);
   if (got.length) say(`${G.stage.name} 위험도 ${ROMAN[t]} 정복: ${got.join(' / ')}`, 'sys');
 }
 /** 위험의 각인 on the hunt now: { dmg, guard } multipliers (1 outside a 위험도 hunt). */
@@ -5794,7 +5794,7 @@ function perilLine(s) {
   const parts = [b ? `기록 <b>${ROMAN[b]}</b> 정복` : '위험도 기록 없음'];
   if (next <= DANGER.top) parts.push(`${ROMAN[next]} 첫 정복: ${perilText(next, L)}`);
   else parts.push('X까지 모두 정복');
-  return parts.join(' · ');
+  return parts.join(', ');
 }
 /** The hunt's own 위험도 (G.danger), or none. */
 function dangerNow() {
@@ -6058,7 +6058,7 @@ function raidSpawn(dt) {
     G.shake = 0.6;
     say(`${josa(G.boss.name, '이', '가')} 나타났습니다! 붉은 칸을 피하세요.`, 'warn');
     // Its name card: the name and what it is called.
-    banner(`${G.boss.name} · ${G.towerSt ? G.towerSt.name : G.stage.title || '레이드 보스'}`);
+    banner(`${G.boss.name}, ${G.towerSt ? G.towerSt.name : G.stage.title || '레이드 보스'}`);
   }
   if (!b) return;
   if (RW && War.groggyOn(b)) return; // 무력화 (엔드게임 3차): it stands, no blows, no calls
@@ -6095,8 +6095,8 @@ function towerFloor(i, first = false) {
   G.bossAt = G.t + TOWER_RISE;
   G.shake = Math.max(G.shake, 0.5);
   audio.play('boss');
-  banner(`${f.name}${last ? ` · ${st.boss.name}` : ''}`);
-  say(`[${st.name}] ${f.name}에 올랐습니다${last ? ` — 꼭대기의 ${josa(st.boss.name, '이', '가')} 기다립니다!` : ''}`, 'sys');
+  banner(`${f.name}${last ? `, ${st.boss.name}` : ''}`);
+  say(`[${st.name}] ${f.name}에 올랐습니다${last ? `. 꼭대기에서 ${josa(st.boss.name, '이', '가')} 기다립니다!` : ''}`, 'sys');
 }
 /** A guardian down (killEnemy): its chest and a piece, and the climb in TOWER_CLIMB seconds. */
 function towerGateDown(e) {
@@ -6302,7 +6302,7 @@ function raidPattern(b, kind, follow = false) {
   // A boss's own blow is named on the screen the first time it comes.
   if (!COMMON_PATTERNS.includes(kind)) {
     G.patSeen = G.patSeen || {};
-    if (!G.patSeen[kind]) { G.patSeen[kind] = true; banner(`${G.boss.name} · ${PATTERN_NAMES[kind]}`); }
+    if (!G.patSeen[kind]) { G.patSeen[kind] = true; banner(`${G.boss.name}: ${PATTERN_NAMES[kind]}`); }
   }
   const waves = [];
   const sq = (cx, cy, r, out = [], hole = -1) => {
@@ -6523,7 +6523,7 @@ function raidPattern(b, kind, follow = false) {
   // 레이드 난이도 상향 (HERO_HUNT.aim): now and then the whole blow is laid at the hero, not at whom the boss faces — said over its head
   const ht = G.war && G.war.raid ? War.heroThreat() : 0;
   if (ht > 0 && !G.dead && Math.random() < lerpHt(HERO_HUNT.aim, ht) + (G.enraged ? HERO_HUNT.aimRage : 0)) {
-    b.bubble = { text: `${PATTERN_NAMES[kind] || ''} — 너!`, t: G.t };
+    b.bubble = { text: `${PATTERN_NAMES[kind] || ''}! 너다!`, t: G.t };
     if (G.war.stat) G.war.stat.heroAims = (G.war.stat.heroAims || 0) + 1;
     for (let i = 0; i < waves.length; i++) { const w = waves[i]; waves[i] = () => { G.aimHero = true; try { return w(); } finally { G.aimHero = false; } }; }
   }
@@ -7275,9 +7275,9 @@ function heroHunt(b) {
 function heroBrand(b, ht) {
   const H = HERO_HUNT.brand, p = G.player, n = Math.round(lerpHt(H.n, ht)), share = lerpHt(H.share, ht) * raidK();
   G.brandOn = { by: b, t: G.t };
-  b.bubble = { text: '낙인 — 너!', t: G.t };
-  banner(`${G.boss.name} · 추적 낙인 — 붉은 칸이 너를 쫓는다`);
-  say(`${josa(G.boss.name, '이', '가')} 당신에게 낙인을 새겼습니다 — 붉은 칸이 ${n}번 당신을 쫓습니다. 공대원에게서 떨어져 피하세요!`, 'warn');
+  b.bubble = { text: '낙인! 너다!', t: G.t };
+  banner(`${G.boss.name}: 추적 낙인, 붉은 칸이 너를 쫓는다`);
+  say(`${josa(G.boss.name, '이', '가')} 당신에게 낙인을 새겼습니다. 붉은 칸이 ${n}번 당신을 쫓습니다. 공대원에게서 떨어져 피하세요!`, 'warn');
   if (G.war.stat) G.war.stat.brands = (G.war.stat.brands || 0) + 1;
   const waves = [];
   for (let i = 0; i < n; i++) waves.push(() => {
@@ -7306,8 +7306,8 @@ function heroDive(b, ht, n0 = 0) {
   }
   if (!k) return;
   if (G.war.stat) G.war.stat.dives = (G.war.stat.dives || 0) + k;
-  banner(`${G.boss.name} · 그림자 자객 ${k}명 — 너를 노린다`);
-  say(`그림자 자객 ${k}명이 당신에게 달려듭니다 — 방어를 꿰뚫는 이빨, 먼저 쓰러뜨리세요!`, 'warn');
+  banner(`${G.boss.name}: 그림자 자객 ${k}명이 너를 노린다`);
+  say(`그림자 자객 ${k}명이 당신에게 달려듭니다. 방어를 꿰뚫는 이빨이니 먼저 쓰러뜨리세요!`, 'warn');
 }
 /** The tether of 추적 낙인 (drawn on the ground, under the bodies). */
 function drawBrand() {
@@ -7461,7 +7461,7 @@ function spawn(dt) {
     // Near a wall the ring can be full of rock: try again next frame rather than lose the boss,
     // but not for ever: after half a minute the ground is simply conquered.
     // (심연 개편: 봉인된 보스 방의 결계가 열리고, 보스는 그 방의 자리 — 오각별·성소 — 에서)
-    if (Abyss.openGate(G)) banner('결계가 풀렸다 — 보스가 깨어난다');
+    if (Abyss.openGate(G)) banner('결계가 풀렸다! 보스가 깨어난다');
     const bSpot = Abyss.bossSpot(G);
     const bo = (bSpot && addEnemy(G.boss.m, 'boss', G.boss, 0, bSpot)) || addEnemy(G.boss.m, 'boss', G.boss);
     if (!bo) {
@@ -9037,8 +9037,8 @@ const CITY_GUN = { boss: 0.2, pity: 5 };
  *  its 이계의 도시 grounds' bosses (rollCityGun), and the 사흉수 grounds·raids' special share at craft.egg (rollSpecial). */
 function gunSource(c) {
   const home = (c.dropFrom || []).filter(id => (c.home || []).includes(id)), far = (c.dropFrom || []).filter(id => !(c.home || []).includes(id));
-  return `드랍 전용 (조합 없음) · 이계의 도시 ${home.map(id => needsName(id).replace(/^이계의 /, '')).join('·')} 보스 (${Math.round(CITY_GUN.boss * 100)}%, ${CITY_GUN.pity}번째엔 반드시)`
-    + (far.length ? ` · 사흉수의 땅·레이드 보스에서도 아주 드물게 (스페셜 몫의 ${Math.round((c.egg || 0) * 100)}%)` : '');
+  return `보스 드랍 전용 (조합 없음): 이계의 도시 ${home.map(id => needsName(id).replace(/^이계의 /, '')).join(', ')} 보스 (${CITY_GUN.pity}번째에는 반드시)`
+    + (far.length ? `, 사흉수의 땅과 레이드 보스도 드물게 떨어뜨림` : '');
 }
 function rollCityGun(e) {
   const guns = SPECIALS.filter(s => s.craft && s.craft.egg && s.kind === 'weapon' && s.craft.home && s.craft.home.includes(G.stage.id)
@@ -9089,7 +9089,7 @@ function pickFind(g) {
     st[id] = Math.min(max, g.find);
     autoWearDrop(sp.kind, specialBase(sp, G.cls.id), g.sp);
     (G.gained = G.gained || []).push(`★${name} ★${st[id]}`);
-    say(`전리품 ${josa(name, '을', '를')} 얻었습니다! (★${st[id]} · ${sp.opt.text})`, 'sys');
+    say(`전리품 ${josa(name, '을', '를')} 얻었습니다! (★${st[id]}, ${sp.opt.text})`, 'sys');
     banner(`★ 전리품: ${name}`);
   } else if ((st[id] || 1) < max) {
     st[id] = (st[id] || 1) + 1;
@@ -9099,7 +9099,7 @@ function pickFind(g) {
   } else {
     progress.mats = progress.mats || {};
     progress.mats.kalpa = (progress.mats.kalpa || 0) + GEAR_FIND.spare;
-    say(`전리품: ${name}(★${max}) — 겁화의 파편 ${GEAR_FIND.spare}개로 바꿨습니다.`, 'sys');
+    say(`전리품: ${name}(★${max}). 겁화의 파편 ${GEAR_FIND.spare}개로 바꿨습니다.`, 'sys');
   }
   saveJson('bs_progress', progress);
   specialMoment(name, '전리품');
@@ -9353,7 +9353,7 @@ function bootsDrop() {
   saveJson('bs_progress', progress);
   (G.gained = G.gained || []).push(bt.name);
   say(`신발 ${josa(bt.name, '을', '를')} 얻었습니다! (이동속도 +${bt.pct}%)`, 'sys');
-  later(0.8, () => banner(`신발 · ${bt.name}`));
+  later(0.8, () => banner(`신발, ${bt.name}`));
 }
 
 /** A piece of the class's gear on the ground, about as good as the ground is deep. */
@@ -9412,7 +9412,7 @@ function clearStage() {
     got.forEach((g, i) => G.drops.push({ x: p.x + (i ? 40 : -40), y: p.y + 24, kind: 'gear', gear: { kind: g.kind, tier: g.tier } }));
     const names = got.map(g => g.name).join(', ');
     say(`레이드 전용 장비가 떨어졌습니다: ${names}`, 'sys');
-    later(1.2, () => banner(`레이드 전용 · ${names}`));
+    later(1.2, () => banner(`레이드 전용: ${names}`));
     G.drops.push({ x: p.x, y: p.y + 30, kind: 'chest' });
     rollGearFind(null, 'raid'); // (전리품: 사흉·이계 장비의 완성품, 이긴 레이드에서)
     // 지하국대적: now and then 악마 심판의낫 itself (items.js AKMA_DROP), for a class that wields it.
@@ -9434,7 +9434,7 @@ function clearStage() {
     if (Math.random() < 0.4 + 0.03 * G.level) dropCostume(G.level >= 10 ? [1, 2] : [0, 1, 2], '레이드 보상');
     // 사신수 무신의 헤어: the pair of the 신수 whose 성물's raid this is (costume.js MUSIN_HAIR).
     const mh = unlockMusinHair('사신수 레이드 승리');
-    if (mh.length) later(3.6, () => banner(`코디 헤어 · ${mh.join(' · ')}`));
+    if (mh.length) later(3.6, () => banner(`코디 헤어: ${mh.join(', ')}`));
   } else {
     progress.cleared[G.stage.id] = true;
     if (G.hunt) Hunt.cleared(); // 사냥 기믹: the slow moment, the 갈림길's spoils
@@ -15131,7 +15131,7 @@ function enterTown(cls) {
   audio.bgm('town');
   walletShown = '';
   townWallet();
-  $('#town-name').textContent = `국내성 · ${cls.name}`;
+  $('#town-name').textContent = `국내성 (${cls.name})`;
 }
 
 function townBlocked(x, y) {
@@ -15848,7 +15848,7 @@ function buildTrainPanel() {
     b.onclick = () => { if (G.training.id) trainPick(G.training.id, i); else { G.training.lv = i; syncTrainPanel(); } };
     lv.append(b);
   }
-  $('#train-cls').textContent = `${G.cls.name} · ${tier ? tier + '차 승급' : '승급 전'} · Lv ${G.player.lvl}`;
+  $('#train-cls').textContent = `${G.cls.name}, ${tier ? tier + '차 승급' : '승급 전'}, Lv ${G.player.lvl}`;
   $('#train-meter').innerHTML = '';
   syncTrainPanel();
 }
@@ -15880,7 +15880,7 @@ function syncTrainPanel() {
   if (st.heal) nums.push(`회복 ${Math.round(st.heal)}`);
   const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
   $('#train-info').innerHTML = `<b>${esc(skillName(id, s.lv))}</b> <small>${d.evolved ? '' : s.lv + '단'}</small>`
-    + `<em>${tags.map(esc).join(' · ')}</em><p>${esc(d.desc || '')}</p><i>${nums.join(' · ')}</i>`
+    + `<em>${tags.map(esc).join(', ')}</em><p>${esc(d.desc || '')}</p><i>${nums.join(', ')}</i>`
     + (st.dmg ? '' : '<p class="note">피해를 주지 않는 기술: 효과만 볼 수 있습니다.</p>');
 }
 
@@ -15913,7 +15913,7 @@ function trainTick() {
     + `<div><span>타수</span><b>${tr.n}</b></div>`
     + `<div><span>평균 DPS</span><b>${shownNum(avg)}</b></div>`
     + `<div class="wide"><span>총 피해 (${span.toFixed(1)}초)</span><b>${shownNum(tr.total)}</b></div>`
-    + (tr.other ? `<div class="wide"><span>그 외 (격·소환)</span><b>${shownNum(tr.other)}</b></div>` : '')
+    + (tr.other ? `<div class="wide"><span>그 외 (격과 소환)</span><b>${shownNum(tr.other)}</b></div>` : '')
     + trainGyeokLine();
   if (html !== tr.shown) {
     tr.shown = html;
@@ -15955,7 +15955,7 @@ $('#train-plain').onclick = () => {
 function trainGyeokLine() {
   const n = Object.entries(G.gyeokCount || {}).filter(([, k]) => k);
   if (!n.length) return '';
-  return `<div class="wide"><span>격 발동</span><b>${n.map(([id, k]) => `${(GYEOK[id] && GYEOK[id].name) || id} ${k}회`).join(' · ')}</b></div>`;
+  return `<div class="wide"><span>격 발동</span><b>${n.map(([id, k]) => `${(GYEOK[id] && GYEOK[id].name) || id} ${k}회`).join(', ')}</b></div>`;
 }
 $('#train-ult').onclick = () => {
   if (!G || !G.training) return;
@@ -16047,7 +16047,7 @@ function rewardText(r) {
   if (r.coins) t.push(`레이드주화 ${r.coins}`);
   for (const [id, n] of Object.entries(r.mats || {})) if (MATS[id]) t.push(`${MATS[id].name} ${n}`);
   if (r.cos) t.push('코디 상자');
-  return t.join(' · ');
+  return t.join(', ');
 }
 /** Pays a reward into the save; returns what came (a costume's name when one was given). */
 function payReward(r, from) {
@@ -16063,7 +16063,7 @@ function payReward(r, from) {
     // The costume list is not read yet (or every look is owned): coins in its place.
     if (!cos) progress.coins = (progress.coins || 0) + 40;
   }
-  say(`${from}: ${rewardText(r)}${cos ? ` · [${cos}]` : ''}`, 'sys');
+  say(`${from}: ${rewardText(r)}${cos ? `, [${cos}]` : ''}`, 'sys');
   return cos;
 }
 
@@ -16148,7 +16148,7 @@ function weeklyQuests() {
   const L = metaLevel(), raid = RAIDS.some(raidOpen);
   const list = [
     { id: 'w_kill', text: '몬스터 5000마리', gold: 1500 + 100 * L, mats: { [stageMat('', L)]: 4 }, key: ['kills'], need: 5000 },
-    { id: 'w_clear', text: '사냥터 정복·소탕 8번', gold: 1500 + 100 * L, coins: 10, key: ['clearsAll'], need: 8 },
+    { id: 'w_clear', text: '사냥터 정복이나 소탕 8번', gold: 1500 + 100 * L, coins: 10, key: ['clearsAll'], need: 8 },
     { id: 'w_style', text: '스타일 A 이상으로 정복 5번', gold: 1200, coins: 15, key: ['styleA'], need: 5 },
     raid ? { id: 'w_raid', text: '레이드 3번 이기기', gold: 2000, coins: 30, mats: { scroll: 1 }, key: ['raidsAll'], need: 3 }
       : { id: 'w_war', text: '대항전 3판', gold: 2000, coins: 15, mats: { kalpa: 2 }, key: ['war'], need: 3 },
@@ -16181,8 +16181,8 @@ function openQuests() {
   const box = $('#trade-rows'), s = qstats();
   const keep = box.scrollTop;
   box.innerHTML = '';
-  $('#trade-title').textContent = '관원 · 의뢰';
-  $('#trade-gold').textContent = `소지금 ${won(progress.gold || 0)} · 레이드주화 ${progress.coins || 0}`;
+  $('#trade-title').textContent = '관원 (의뢰)';
+  $('#trade-gold').textContent = `소지금 ${won(progress.gold || 0)}, 레이드주화 ${progress.coins || 0}`;
   const done = progress.quests = progress.quests || {};
   const row = (name, desc, label, can, act, cls = '') => {
     const r = document.createElement('div');
@@ -16202,7 +16202,7 @@ function openQuests() {
   const daily = dailyQuests();
   for (const q of daily) {
     const have = Math.max(0, Math.min(q.need, dailyHave(q))), got = progress.daily.claimed.includes(q.id);
-    row(q.text, `${bar(have, q.need)} · ${rewardText(q)}`, got ? '완료' : '받기', !got && have >= q.need, () => {
+    row(q.text, `${bar(have, q.need)}, ${rewardText(q)}`, got ? '완료' : '받기', !got && have >= q.need, () => {
       progress.daily.claimed.push(q.id);
       payReward(q, '오늘의 의뢰');
     }, !got && have >= q.need ? 'ready' : '');
@@ -16212,13 +16212,13 @@ function openQuests() {
   head(`이번 주 의뢰 ${wDone}/${weekly.length} (월요일 갱신)`);
   for (const q of weekly) {
     const have = Math.max(0, Math.min(q.need, dailyHave(q))), got = W.claimed.includes(q.id);
-    row(q.text, `${bar(have, q.need)} · ${rewardText(q)}`, got ? '완료' : '받기', !got && have >= q.need, () => {
+    row(q.text, `${bar(have, q.need)}, ${rewardText(q)}`, got ? '완료' : '받기', !got && have >= q.need, () => {
       W.claimed.push(q.id);
       payReward(q, '이번 주 의뢰');
     }, !got && have >= q.need ? 'ready' : '');
   }
   const chest = WEEKLY_CHEST(metaLevel()), all = wDone >= weekly.length;
-  row('주간 상자', `이번 주 의뢰를 모두 완료하면 · ${rewardText(chest)}`, W.chest ? '완료' : '열기', all && !W.chest, () => {
+  row('주간 상자', `이번 주 의뢰를 모두 완료하면 ${rewardText(chest)}`, W.chest ? '완료' : '열기', all && !W.chest, () => {
     W.chest = true;
     payReward(chest, '주간 상자');
     banner('주간 상자를 열었습니다!');
@@ -16226,20 +16226,20 @@ function openQuests() {
   // 리그 주간 목표 (league.js LEAGUE_GOALS): the 대항전·쟁's own four a week, paid in 문파 공훈 (the war board's 문파 기술).
   if (progress.war) {
     const LG = leagueGoals(progress);
-    head(`문파 리그 주간 목표 ${LG.claimed.length}/${LG.list.length} · 문파 공훈 ${guildOf(progress).gh} (대항전 게시판의 문파 기술)`);
+    head(`문파 리그 주간 목표 ${LG.claimed.length}/${LG.list.length}, 문파 공훈 ${guildOf(progress).gh} (대항전 게시판의 문파 기술)`);
     for (const q of LG.list.map(leagueGoalDef)) {
       const have = Math.min(q.need, LG.c[q.id] || 0), got = LG.claimed.includes(q.id);
-      row(q.text, `${bar(have, q.need)} · ${leagueGoalReward(q)}`, got ? '완료' : '받기', !got && have >= q.need, () => {
+      row(q.text, `${bar(have, q.need)}, ${leagueGoalReward(q)}`, got ? '완료' : '받기', !got && have >= q.need, () => {
         leagueGoalClaim(progress, q.id);
       }, !got && have >= q.need ? 'ready' : '');
     }
   }
-  head('의뢰 · 칭호');
+  head('칭호 의뢰');
   // Ready ones first, then the nearest to done; those claimed last.
   const order = QUESTS.map(q => ({ q, have: Math.min(q.need, q.have(s)), got: !!done[q.id] }))
     .sort((a, b) => (a.got - b.got) || ((b.have >= b.q.need) - (a.have >= a.q.need)) || (b.have / b.q.need - a.have / a.q.need));
   for (const { q, have, got } of order) {
-    row(`${q.text}`, `${bar(have, q.need)} · ${rewardText(q)} · 칭호 「${q.title}」`, got ? '완료' : '받기', !got && have >= q.need, () => {
+    row(`${q.text}`, `${bar(have, q.need)}, ${rewardText(q)}, 칭호 「${q.title}」`, got ? '완료' : '받기', !got && have >= q.need, () => {
       done[q.id] = true;
       payReward(q, `의뢰 「${q.title}」`);
     }, !got && have >= q.need ? 'ready' : '');
@@ -16247,12 +16247,12 @@ function openQuests() {
   // 위험도 도감 (PERIL): each ground's highest 위험도 conquered, the marks and the sets only it gives
   const P = perilSave(), rec = STAGES.filter(st => P.best[st.id]).sort((a, b) => P.best[b.id] - P.best[a.id]);
   const cs = perilCostumes();
-  head(`위험도 기록 · ${rec.length}곳 (VII 이상 ${perilCount(7)} · X ${perilCount(10)}) · 위험의 각인 ${perilMarks()}`);
-  row('위험도 전용 코디', cs.map(c => `${c.set} ${c.own}/${c.all} (${ROMAN[c.from]} 이상)`).join(' · ') + ' — 상점·뽑기에 없음', '-', false, () => {});
+  head(`위험도 기록: ${rec.length}곳 (VII 이상 ${perilCount(7)}, X ${perilCount(10)}), 위험의 각인 ${perilMarks()}`);
+  row('위험도 전용 코디', cs.map(c => `${c.set} ${c.own}/${c.all} (${ROMAN[c.from]} 이상)`).join(', ') + ' (상점과 뽑기에는 없음)', '-', false, () => {});
   if (!rec.length) row('기록이 없습니다', '사냥터 카드의 위험도 +로 높여 정복하면 기록되고, VII~X의 첫 정복마다 보상이 있습니다', '-', false, () => {});
   for (const st of rec.slice(0, 40)) {
     const b = P.best[st.id];
-    row(`${st.name} · 위험도 ${ROMAN[b]}`, perilLine(st), b >= 10 ? '완료' : `${ROMAN[Math.max(PERIL.from, b + 1)]}에 도전`, false, () => {}, b >= 10 ? 'ready' : '');
+    row(`${st.name}: 위험도 ${ROMAN[b]}`, perilLine(st), b >= 10 ? '완료' : `${ROMAN[Math.max(PERIL.from, b + 1)]}에 도전`, false, () => {}, b >= 10 ? 'ready' : '');
   }
   head('칭호 고르기');
   const titles = QUESTS.filter(q => done[q.id]).map(q => q.title);
@@ -16273,13 +16273,13 @@ function openQuests() {
 /** The next goal for a class: { text, go } (go: an errand for townErrand, or a stage to open). */
 function nextGoal(cls, noClaim = false) {
   const n = noClaim ? 0 : claimable();
-  if (n) return { text: `의뢰 보상 ${n}개를 받을 수 있습니다 — 관원에게`, go: 'clerk', hot: true };
+  if (n) return { text: `의뢰 보상 ${n}개를 받을 수 있습니다. 관원을 찾아가세요`, go: 'clerk', hot: true };
   // The next 승급: its ground, or the ground that opens it.
   const pr = promoOf(cls.id), promos = PROMOS[cls.id] || [];
   if (pr < promos.length) {
     const at = promos[pr].at, i = STAGES.findIndex(s => s.id === at), st = STAGES[i];
     const spells = Object.values(SKILLS).filter(d => d.cls === cls.id && d.promo === pr + 1 && !d.evolved).map(d => d.name).slice(0, 2);
-    const what = spells.length ? ` · ${spells.join('·')}` : '';
+    const what = spells.length ? `, ${spells.join(', ')}` : '';
     if (st && unlocked(i)) return { text: `다음 승급 ${pr + 1}차: ${josa(st.name, '을', '를')} ${cls.name}로 정복${what}`, stage: st };
     // Walk back to the first ground not yet open on its way.
     let j = i;
@@ -16288,22 +16288,22 @@ function nextGoal(cls, noClaim = false) {
       if (k < 0 || k === j) break;
       j = k;
     }
-    if (st && j >= 0 && unlocked(j)) return { text: `다음 승급 ${pr + 1}차 (${st.name}) — 먼저 ${josa(STAGES[j].name, '을', '를')} 정복`, stage: STAGES[j] };
+    if (st && j >= 0 && unlocked(j)) return { text: `다음 승급 ${pr + 1}차 (${st.name}): 먼저 ${josa(STAGES[j].name, '을', '를')} 정복`, stage: STAGES[j] };
   }
   // The next raid: the first not won, open or the gate it waits on.
   const raid = RAIDS.find(r => !r.gwoe && !(progress.raids || {})[r.id]);
-  if (raid && raidOpen(raid)) return { text: `레이드 도전: ${raid.name} (Lv ${raid.level}) — 이기면 세트 장비·레이드주화`, go: 'raid' };
+  if (raid && raidOpen(raid)) return { text: `레이드 도전: ${raid.name} (Lv ${raid.level}), 이기면 세트 장비와 레이드주화`, go: 'raid' };
   // The 조합 nearest to done among the pieces this class lacks (its gate open).
   const c = nextCraft(cls);
-  if (c) return { text: `다음 조합: ${c.name} — ${c.need}`, go: 'smith' };
+  if (c) return { text: `다음 조합: ${c.name} (${c.need})`, go: 'smith' };
   if (raid) {
     const gate = STAGES.find(x => x.id === raid.open);
     return { text: `다음 레이드 ${raid.name}: ${gate && !progress.cleared[gate.id] ? `${josa(gate.name, '을', '를')} 정복하면 열림` : raidLock(raid)}`, stage: gate && !progress.cleared[gate.id] ? gate : null, go: 'raid' };
   }
   const W = progress.weekly, wk = weeklyQuests();
   const left = wk.filter(q => !W.claimed.includes(q.id)).length;
-  if (left) return { text: `이번 주 의뢰 ${wk.length - left}/${wk.length} — 모두 완료하면 주간 상자`, go: 'clerk' };
-  return { text: '용무기·사신수 강화로 더 강해지기 — 대장장이에게', go: 'smith' };
+  if (left) return { text: `이번 주 의뢰 ${wk.length - left}/${wk.length}, 모두 완료하면 주간 상자`, go: 'clerk' };
+  return { text: '대장장이에게서 용무기와 사신수 장비 강화하기', go: 'smith' };
 }
 /** The 조합 recipe this class lacks that is nearest to done, as { name, need }. */
 function nextCraft(cls) {
@@ -16322,7 +16322,7 @@ function nextCraft(cls) {
   }
   if (!bestC) return null;
   const sp = SPECIAL[bestC.id];
-  const lack = Object.entries(bestC.mats).map(([id, n]) => `${MATS[id].name} ${Math.min(n, mats[id] || 0)}/${n}`).join(' · ');
+  const lack = Object.entries(bestC.mats).map(([id, n]) => `${MATS[id].name} ${Math.min(n, mats[id] || 0)}/${n}`).join(', ');
   return { name: sp ? specialName(sp, cls.id) : bestC.id, need: bestK >= 1 ? `재료가 모였습니다! (${won(bestC.gold)})` : lack };
 }
 let townGoal = null;
@@ -16399,7 +16399,7 @@ const MAT_BUYS = 5;
 function openTrade(who) {
   const cls = chosenClass, box = $('#trade-rows');
   box.innerHTML = '';
-  $('#trade-title').textContent = who === 'inn' ? '주모 · 단련' : '상인 · 장비';
+  $('#trade-title').textContent = who === 'inn' ? '주모 (단련)' : '상인 (장비)';
   $('#trade-gold').textContent = `소지금 ${won(progress.gold || 0)}`;
   const row = (name, desc, cost, done, buy) => {
     const r = document.createElement('div');
@@ -16436,7 +16436,7 @@ function openTrade(who) {
       if (kind === 'shield' && !hasShield(cls.id)) continue;
       const tier = plainList(cls.id, kind).find(i => !b.includes(`${kind}:${i}`));
       if (tier === undefined) continue;
-      row(gearName(cls.id, kind, tier), `${{ weapon: '무기', armor: '갑옷', shield: '방패', helmet: '투구', cape: '망토' }[kind]} · ${tier + 1}단계`,
+      row(gearName(cls.id, kind, tier), `${{ weapon: '무기', armor: '갑옷', shield: '방패', helmet: '투구', cape: '망토' }[kind]}, ${tier + 1}단계`,
         250 * (tier + 1) * (tier + 1), false, () => b.push(`${kind}:${tier}`));
     }
     // 재료: where gold goes late (a hunt there brings 30-60k전 and nothing was left to buy). Only
@@ -16447,7 +16447,7 @@ function openTrade(who) {
       const lvOf = f => { const st = STAGES.find(x => x.id === f) || RAIDS.find(x => x.id === f); return st ? (st.level ?? STAGES.indexOf(st)) : 0; };
       if (!QUERY.has('all') && !MATS[id].from.some(f => progress.cleared[f] && (id !== 'gold' || lvOf(f) >= 8))) continue;
       const n = bought[id] || 0, cost = Math.round(base * Math.pow(1.3, n) / 100) * 100;
-      row(`${MATS[id].name} (${mats[id] || 0})`, n >= MAT_BUYS ? '다음 사냥 뒤에 다시 들여오오' : `재료 · 이번 물량 ${MAT_BUYS - n}개 남음`, cost, n >= MAT_BUYS && '품절', () => {
+      row(`${MATS[id].name} (${mats[id] || 0})`, n >= MAT_BUYS ? '다음 사냥 뒤에 다시 들여오오' : `재료: 이번 물량 ${MAT_BUYS - n}개 남음`, cost, n >= MAT_BUYS && '품절', () => {
         mats[id] = (mats[id] || 0) + 1;
         progress.mats = mats;
         bought[id] = n + 1;
@@ -16478,7 +16478,7 @@ addEventListener('keydown', e => {
 // Companions that keep their distance from the fight.
 const RANGED = new Set(['poet', 'mage', 'archer', 'magus']);
 const PARTY = {
-  poet: { names: ['소소', '달빛', '청운'], role: '회복 · 보호 · 저주로 돕는다' },
+  poet: { names: ['소소', '달빛', '청운'], role: '회복과 보호, 저주로 돕는다' },
   mage: { names: ['홍염', '백야', '흑풍'], role: '화염주와 마비로 무리를 친다' },
   warrior: { names: ['철우', '백호', '무쇠'], role: '가까이 온 적을 베어 막는다' },
   rogue: { names: ['그림자', '바람', '야월'], role: '적 뒤로 파고들어 벤다' },
@@ -16509,7 +16509,7 @@ function companionStart(id, heroLv) {
 /** "Lv 12 · 2차 승급": a class's level as a companion and its 승급 (the 동료 설정 cards, the party panel). */
 function companionLabel(id) {
   const rec = best[id], pr = promoOf(id);
-  return `${rec ? `Lv ${rec.lvl}` : '기록 없음'}${pr ? ` · ${pr}차 승급` : ''}`;
+  return `${rec ? `Lv ${rec.lvl}` : '기록 없음'}${pr ? `, ${pr}차 승급` : ''}`;
 }
 /** The hero gained exp: each own companion takes its share and levels up (a bubble and a line). */
 function shareCompanionXp(v) {
@@ -16547,7 +16547,7 @@ function companionSummary() {
     const pr = promoOf(id);
     const t = [g.to > g.from ? `${g.name} Lv ${g.from || 1}→${g.to}` : `${g.name} Lv ${g.to}`];
     if (pr > g.was) t.push(`${pr}차 승급`);
-    return t.join(' · ');
+    return t.join(', ');
   });
   return rows.length ? `<br><b class="promo">동료 성장: ${rows.join(', ')}</b>` : '';
 }
@@ -17276,7 +17276,7 @@ function tierSkillLine(id, tier) {
   if (!tier) return '';
   const kit = tierKit(id, tier).map(k => tierDef(k)).filter(d => TIER_ATK.has(d.kind));
   const top = kit.length ? kit[0].promo : 0;
-  return top ? `${top}차: ${kit.filter(d => d.promo === top).map(d => d.name).slice(0, 2).join('·')}` : '';
+  return top ? `${top}차: ${kit.filter(d => d.promo === top).map(d => d.name).slice(0, 2).join(', ')}` : '';
 }
 function memberSkillLv(m) { return Math.max(1, Math.min(8, 1 + Math.floor(m.cl / 5))); }
 function memberFx(id, sl) {
@@ -18140,11 +18140,11 @@ function nextChoice() {
   // 자동 선택: the hunt goes on, as 연's auto hunting does; the pick is named in the feed.
   if ((settings.autoPick || !stop) && !G.banishing) {
     const o = bestCard(picks);
-    lootFeed(`자동 선택 · ${cardName(o)}`);
+    lootFeed(`자동 선택: ${cardName(o)}`);
     choose(o);
     return;
   }
-  $('#lv-title').textContent = tune && G.hunt ? `정비 · 레벨 ${G.player.lvl}` : `레벨 ${G.player.lvl}`;
+  $('#lv-title').textContent = tune && G.hunt ? `정비 (레벨 ${G.player.lvl})` : `레벨 ${G.player.lvl}`;
   const box = $('#choices');
   box.innerHTML = '';
   for (const o of picks) {
@@ -18311,7 +18311,7 @@ function choose(o) {
     }
   } else if (o.type === 'heal') heal(50, true);
   else G.gold += 100;
-  if (G.hunt && Hunt.cardBonus(o)) lootFeed(`카드 무게 · ${cardName(o)} +1`); // 사냥 기믹: past Lv 20, two steps
+  if (G.hunt && Hunt.cardBonus(o)) lootFeed(`카드 무게: ${cardName(o)} +1`); // 사냥 기믹: past Lv 20, two steps
   $('#levelup').hidden = true;
   G.choosing = false;
   if (G.pendingLevels) nextChoice();
@@ -18425,13 +18425,13 @@ function resultsHTML(style, huntGold) {
   const d = metaDiff(G.meta0);
   const chip = (html, cls = '') => `<span class="rchip${cls ? ' ' + cls : ''}">${html}</span>`;
   const out = [];
-  out.push(`<div class="r-head">${style ? `<b class="r-grade g${style.g}">${style.g}</b>` : ''}<div class="r-who"><b>${G.cls.name} · Lv ${G.player.lvl} · ${G.stage.name}</b><br>`
-    + `생존 시간 ${clock(G.t)}${G.endless ? ` (계속 사냥 ${clock(G.t - G.clearT)})` : ''} · 처치 ${G.kills.toLocaleString()}마리</div></div>`);
+  out.push(`<div class="r-head">${style ? `<b class="r-grade g${style.g}">${style.g}</b>` : ''}<div class="r-who"><b>${G.cls.name}, Lv ${G.player.lvl}, ${G.stage.name}</b><br>`
+    + `생존 시간 ${clock(G.t)}${G.endless ? ` (계속 사냥 ${clock(G.t - G.clearT)})` : ''}, 처치 ${G.kills.toLocaleString()}마리</div></div>`);
   if (style) {
     const parts = Array.isArray(style.parts) ? style.parts.map(([l, v]) => `${l} ${v}`)
       : [`최고 기세 ${style.best}단`, `처형 ${style.execs}`, `일망타진 ${style.sweeps}`, `반응 ${style.reactions}`];
-    out.push(`<div class="r-style">스타일 ${style.g}${style.sc !== undefined ? ` · ${style.sc}점` : ''} · ${parts.join(' · ')}`
-      + (style.stars ? ` · 숙련 <span class="r-star">${'★'.repeat(style.stars)}${'☆'.repeat(Math.max(0, 3 - style.stars))}</span>${style.newStar ? ' <em>새 ★</em>' : ''}` : '') + '</div>');
+    out.push(`<div class="r-style">스타일 ${style.g}${style.sc !== undefined ? `, ${style.sc}점` : ''}, ${parts.join(', ')}`
+      + (style.stars ? `, 숙련 <span class="r-star">${'★'.repeat(style.stars)}${'☆'.repeat(Math.max(0, 3 - style.stars))}</span>${style.newStar ? ' <em>새 ★</em>' : ''}` : '') + '</div>');
   }
   // The rare finds first, in gold (스페셜, 고유, 코디).
   // 위험도 VII~X 전용 보상: the record and the first conquests (perilClear)
@@ -18452,9 +18452,9 @@ function resultsHTML(style, huntGold) {
   out.push(`<div class="r-gains">${gains.join('')}</div>`);
   if (G.promoted) out.push(`<div class="r-promo">${G.promoted.join('<br>')}</div>`);
   const comp = companionSummary() + companionDeeds();
-  if (comp) out.push(`<div class="r-comp">${comp.replace(/^<br>/, '').replace(/<br>/g, ' · ')}</div>`);
+  if (comp) out.push(`<div class="r-comp">${comp.replace(/^<br>/, '').replace(/<br>/g, ', ')}</div>`);
   if (d && d.quests.length) {
-    out.push(`<div class="r-quest">${d.quests.slice(0, 3).map(q => `<span class="${q.done ? 'done' : ''}">${q.week ? '주간' : '오늘'} · ${q.text} ${q.now}/${q.need}${q.done ? ' ✔ 보상 받기' : ''}</span>`).join('')}</div>`);
+    out.push(`<div class="r-quest">${d.quests.slice(0, 3).map(q => `<span class="${q.done ? 'done' : ''}">${q.week ? '주간' : '오늘'}: ${q.text} ${q.now}/${q.need}${q.done ? ' ✔ 보상 받기' : ''}</span>`).join('')}</div>`);
   }
   try {
     const nc = claimable();
@@ -18462,7 +18462,7 @@ function resultsHTML(style, huntGold) {
     const g = nextGoal(G.cls, true); // (the 의뢰 to claim are listed just above)
     if (g) out.push(`<div class="r-next"><small>다음 목표</small> ${g.text}</div>`);
   } catch (e) { /* the goal is a hint only */ }
-  out.push(`<div class="r-skills">${G.skills.map(s => skillName(s.id, s.lv)).join(' · ')}</div>`);
+  out.push(`<div class="r-skills">${G.skills.map(s => skillName(s.id, s.lv)).join(', ')}</div>`);
   return out.join('');
 }
 
@@ -18498,7 +18498,7 @@ function promoCeremony(list) {
   const cls = list[0].cls, top = list[list.length - 1];
   const calm = !!settings.calmFx;
   const names = PROMO_NAMES[cls.id] || [];
-  const title = names[top.n - 1] ? ` · ${names[top.n - 1]}` : '';
+  const title = names[top.n - 1] ? `, ${names[top.n - 1]}` : '';
   const spells = list.flatMap(x => x.ids).slice(0, 6);
   const icons = spells.map(id => {
     const im = skillIcon(id, SKILLS[id].fx);
@@ -18509,7 +18509,7 @@ function promoCeremony(list) {
   fx.id = 'promo-fx';
   fx.className = 'ffx ffx-live ok res' + (calm ? ' calm' : '');
   fx.innerHTML = `<div class="ffx-flash"></div><div class="ffx-card pc-card"><div class="ffx-ico"><img class="pc-hero" src="${heroPicture(cls)}" alt=""></div>`
-    + `<b class="pc-n">${top.n}차 승급${title}</b><div class="ffx-name">${cls.name} · 승급 효과 피해 +${Math.round(PROMO_BONUS.dmg * 100 * top.n)}% · 체력 +${PROMO_BONUS.hp * top.n}</div>`
+    + `<b class="pc-n">${top.n}차 승급${title}</b><div class="ffx-name">${cls.name}, 승급 효과 피해 +${Math.round(PROMO_BONUS.dmg * 100 * top.n)}%, 체력 +${PROMO_BONUS.hp * top.n}</div>`
     + (icons ? `<div class="pc-sks">${icons}</div>` : '')
     + `<div class="ffx-msg">필살기: ${ult.name}</div><small class="pc-tap">터치하여 닫기</small></div>`;
   document.body.append(fx);
@@ -21507,7 +21507,7 @@ function syncUlt() {
   const big = G.training ? null : G.enemies.find(e => e.kind === 'boss') || G.enemies.find(e => e.kind === 'mini');
   $('#bossbar').hidden = !big;
   if (big) {
-    put('#bb-name', big.name + (G.stage.raid ? ['', ' · 분노', ' · 광폭'][G.phase || 0] : ''));
+    put('#bb-name', big.name + (G.stage.raid ? ['', ' (분노)', ' (광폭)'][G.phase || 0] : ''));
     $('#bb-fill').style.width = Math.max(0, big.hp / big.maxHp * 100).toFixed(1) + '%';
     put('#bb-num', `${shownNum(Math.max(0, big.hp))} / ${shownNum(big.maxHp)}`);
     // 무력화 게이지 (엔드게임 3차): under the boss's life, in a raid
@@ -21646,7 +21646,7 @@ function syncSettings() {
   $('#opt-pace').textContent = '사냥 방식: ' + (settings.legacyPace ? '옛 4분' : '토벌도');
   $('#opt-info').textContent = '전투 정보: ' + (settings.battleInfo !== false ? '켬' : '끔');
   $('#opt-calm').textContent = '번쩍임 줄이기: ' + (settings.calmFx ? '켬' : '끔');
-  $('#opt-screenfx').textContent = '화면 효과(분위기·피격 가장자리): ' + (settings.screenFx !== false ? '켬' : '끔');
+  $('#opt-screenfx').textContent = '화면 효과(분위기와 피격 가장자리): ' + (settings.screenFx !== false ? '켬' : '끔');
   $('#opt-cam').textContent = '카메라 앞보기: ' + (settings.camLead ? '켬' : '끔');
   $('#opt-bar').textContent = '기술 창: ' + (settings.barSize === 'small' ? '작게' : '보통');
   if (document.body.classList.contains('hud-small') !== (settings.barSize === 'small')) {
@@ -21655,7 +21655,7 @@ function syncSettings() {
   }
   $('#opt-aifx').textContent = `AI 이펙트 투명도: ${Math.round((1 - aiFxAlpha()) * 100)}%`;
   $('#opt-overlap').textContent = `겹친 캐릭터 투명도: ${overlapAlpha() >= 1 ? '끔' : Math.round((1 - overlapAlpha()) * 100) + '%'}`;
-  $('#opt-big').textContent = '대규모 전투: ' + (settings.bigBattle === false ? '끔' : settings.bigBattle === 'all' ? '쟁까지' : '대항전·레이드');
+  $('#opt-big').textContent = '대규모 전투: ' + (settings.bigBattle === false ? '끔' : settings.bigBattle === 'all' ? '쟁까지' : '대항전과 레이드');
   $('#lv-auto').textContent = settings.autoPick ? '자동 선택 켬' : '자동 선택';
 }
 
@@ -21813,8 +21813,8 @@ $('#opt-party-pick').onclick = () => openPartyPick();
  *  The classes as cards like 직업 선택's, each in its own look; a tap puts it in or takes it out. */
 function openPartyPick() {
   const box = $('#pp-cards'), picks = (settings.partyPick || []).slice();
-  $('#pp-note').textContent = `선택한 동료 ${picks.length}/3 · 빈자리는 무작위 · 사냥 중 Lv 3·9·15에 선택 순서대로 합류`
-    + (chosenClass ? ` · 현재 직업(${chosenClass.name})은 제외` : '');
+  $('#pp-note').textContent = `선택한 동료 ${picks.length}/3, 빈자리는 무작위, 사냥 중 Lv 3, 9, 15에 선택 순서대로 합류`
+    + (chosenClass ? `, 현재 직업(${chosenClass.name})은 제외` : '');
   box.innerHTML = '';
   for (const c of CLASSES) {
     const at = picks.indexOf(c.id), pr = promoOf(c.id), rec = best[c.id];
@@ -21822,7 +21822,7 @@ function openPartyPick() {
     b.className = 'card' + (at >= 0 ? ' on' : '') + (chosenClass && chosenClass.id === c.id ? ' me' : '');
     b.innerHTML = `${at >= 0 ? `<i>${at + 1}</i>` : ''}<div class="slot"><img class="hero" src="${heroPicture(c)}" alt=""></div>
       <b>${c.name}</b><em>${PARTY[c.id] ? PARTY[c.id].role : ''}</em>
-      <small>${companionLabel(c.id)}${rec ? ` · 합류 Lv ${companionStart(c.id, 99)}~` : ''}${tierSkillLine(c.id, pr) ? `<br>${tierSkillLine(c.id, pr)}` : ''}</small>`;
+      <small>${companionLabel(c.id)}${rec ? `, 합류 Lv ${companionStart(c.id, 99)}~` : ''}${tierSkillLine(c.id, pr) ? `<br>${tierSkillLine(c.id, pr)}` : ''}</small>`;
     b.disabled = at < 0 && picks.length >= 3;
     b.onclick = () => {
       settings.partyPick = at >= 0 ? picks.filter(x => x !== c.id) : picks.concat(c.id);
@@ -21841,7 +21841,7 @@ function openPartyPick() {
 /** The 사냥터 panel's line: 동료 모드 and how many companions are picked, with a shortcut. */
 function syncPartyLine() {
   const el = $('#party-line span');
-  if (el) el.textContent = `동료 모드: ${settings.party ? '켬' : '끔'}` + (settings.party ? ` · 동료 ${(settings.partyPick || []).length}명${(settings.partyPick || []).length ? '' : ' (무작위)'}` : '');
+  if (el) el.textContent = `동료 모드: ${settings.party ? '켬' : '끔'}` + (settings.party ? `, 동료 ${(settings.partyPick || []).length}명${(settings.partyPick || []).length ? '' : ' (무작위)'}` : '');
 }
 $('#pp-mode').onclick = () => { settings.party = !settings.party; saveJson('bs_settings', settings); syncSettings(); openPartyPick(); };
 $('#party-line-btn').onclick = () => openPartyPick();
@@ -21951,7 +21951,7 @@ const toggleAuto = () => {
     const picks = b.map(x => x._card).filter(Boolean);
     if (picks.length) {
       const o = bestCard(picks);
-      lootFeed(`자동 선택 · ${cardName(o)}`);
+      lootFeed(`자동 선택: ${cardName(o)}`);
       choose(o);
     }
   }
@@ -21989,13 +21989,13 @@ document.addEventListener('click', e => {
 
 const EVENTS = [['hit', '타격'], ['crit', '치명타'], ['kill', '몬스터 쓰러짐'], ['hurt', '맞음'], ['levelup', '레벨업'], ['pickup', '줍기'],
   ['heal', '회복'], ['chest', '보물 상자'], ['boss', '보스 등장'], ['win', '정복'], ['lose', '유령이 됨'], ['revive', '부활'], ['click', '버튼 누름']];
-const MUSIC = [['title', '처음 화면'], ['select', '직업·사냥터 선택'], ['town', '국내성'], ['boss', '보스'], ...STAGES.map(s => ['stage_' + s.id, s.name]),
+const MUSIC = [['title', '처음 화면'], ['select', '직업과 사냥터 선택'], ['town', '국내성'], ['boss', '보스'], ...STAGES.map(s => ['stage_' + s.id, s.name]),
   ...RAIDS.map(r => ['raid_' + r.id, r.name])];
 
 // Sound kinds the player sorts the numbered sounds into, and which game sounds draw on each.
 const SOUND_KINDS = [
-  ['heal', '회복'], ['fire', '불'], ['ice', '얼음·물'], ['thunder', '번개'], ['slash', '베기·타격'],
-  ['boom', '폭발·큰 마법'], ['light', '빛·신비'], ['monster', '몬스터'], ['ui', '알림'], ['none', '미분류·미사용'],
+  ['heal', '회복'], ['fire', '불'], ['ice', '얼음/물'], ['thunder', '번개'], ['slash', '베기/타격'],
+  ['boom', '폭발/큰 마법'], ['light', '빛/신비'], ['monster', '몬스터'], ['ui', '알림'], ['none', '미분류/미사용'],
 ];
 const KIND_USES = {
   heal: ['skill_c_heal', 'heal', 'skill_p_ult'],
@@ -22175,7 +22175,7 @@ function nextSort() {
   }
   const n = sortQueue[0];
   $('#sort-num').textContent = n + '번';
-  $('#sort-left').textContent = `남은 소리 ${left}개 · 전체 ${audio.bank().length}개`;
+  $('#sort-left').textContent = `남은 소리 ${left}개, 전체 ${audio.bank().length}개`;
   audio.preview(n);
 }
 
@@ -22218,7 +22218,7 @@ function buildSounds() {
       val.textContent = Array.isArray(v) ? `${v[0]}~${v[v.length - 1]}` : v || '-';
       const nm = !Array.isArray(v) && v && (M.audio.names || {})[String(v).split('@')[0]];
       val.title = nm || '';
-      name.textContent = nm ? `${label} · ${nm}` : label;
+      name.textContent = nm ? `${label}, ${nm}` : label;
     };
     const move = d => {
       const cur = audio.map[key];
@@ -22264,7 +22264,7 @@ function buildSounds() {
       }
     }
   } else {
-    head('효과음 파일이 없습니다. README의 "효과음·배경음 넣기"를 보세요.');
+    head('효과음 파일이 없습니다.');
   }
   if (music.length > 1) {
     head('배경음');
