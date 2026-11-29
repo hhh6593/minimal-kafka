@@ -2203,7 +2203,7 @@ function gearLife(cls, g) {
 //   밸런스: 방어·회피·공격 each at least one and none of 방어·회피·서포트 past 3 — 피해 +8% · 받는 피해 −8% (a build leaning
 //   hard one way gives it up for its way's own)
 const STYLE = {
-  tank: { name: '방어', lines: ['guard', 'life'], procs: ['barrier', 'shock'], taken: 0.035, dot: 0.0175, life: 0.04 }, // (dot: 지속 피해·독 웅덩이, 한 방의 반 — 사용자 승인 2026-11-29; life: 최대 체력 +4% a point — dot만으로는 방어 몰빵이 L30 1/4)
+  tank: { name: '방어', lines: ['guard', 'life'], procs: ['barrier', 'shock'], taken: 0.035, dot: 0.0175, life: 0.04, vsHeavy: 0.05 }, // (dot: 지속 피해·독 웅덩이, 한 방의 반 — 사용자 승인 2026-11-29; life: 최대 체력 +4% a point — dot만으로는 방어 몰빵이 L30 1/4)
   dodge: { name: '회피', lines: ['speed', 'haste'], procs: ['swift'], evade: 0.04, move: 0.02 },
   support: { name: '서포트', lines: ['regen', 'mana', 'magnet'], procs: ['killheal'], heal: 0.06, ally: 0.004, allyR: 5 },
   strike: { name: '공격', lines: ['power', 'boss', 'crit', 'critdmg', 'final', 'floor', 'vamp'], procs: [] },
@@ -8135,7 +8135,7 @@ const ROLE = {
   cap: { charge: 2, burst: 4, shot: 10, kids: 3, called: 18, heavy: 3, hex: 2, pools: 3 },
   // 한 역할이 마당을 덮지 않게: 살아 있는 몬스터 중 그 역할의 몫이 이만큼이면 새로 난 것은 역할 없이(흉가·장성 갱도처럼 작은 것이 모두 술사인
   // 사냥터에서 초반 마당 전체가 던지는 것이 됐다)
-  most: { flank: 0.4, charge: 0.3, shield: 0.3, ranged: 0.2, burst: 0.15, summon: 0.05, heavy: 0.15, swarm: 0.12, hex: 0.06, sniper: 0.1, armored: 0.2 }, // (swarm: its leaders; each brings two)
+  most: { flank: 0.4, charge: 0.3, shield: 0.3, ranged: 0.2, burst: 0.15, summon: 0.05, heavy: 0.1, swarm: 0.12, hex: 0.06, sniper: 0.1, armored: 0.14 }, // (swarm: its leaders; each brings two; 재조정 4: 강타 0.15 → 0.1·갑주 0.2 → 0.14 — 대성당에서 판당 강타 215·갑주 190이 겹쳐 방어 몰빵 1/3)
   // (위험이지 죽음이 아님, 강타의 SLAM.spare처럼: 체력이 이 밑이면 새 돌진·던지기를 시작하지 않음 — 걸어와 무는 것만)
   spare: 0.5, gap: 0.8, // gap: 돌진·던지기는 사냥터 전체에서 이 초에 하나까지 시작
   // 피할 칸이 있을 때만: 영웅 둘레 네 칸(상하좌우) 중 비어 있는 칸이 이보다 적으면(무리에 갇힘) 새 돌진·던지기를 시작하지 않음
@@ -8157,7 +8157,7 @@ const ROLE = {
   // sniper: a ranged one farther, longer aim, quicker and harder shot
   sniper: { near: 4, far: 8.5, aim: 1.3, v: 14, range: 9, k: 1.7, cd: [6, 8], strafe: 0.2 },
   // armored: every blow ×k (from any side), a crack each blow landed; at `cracks` the armour is gone
-  armored: { step: 1.25, hp: 1.3, k: 0.5, cracks: 12 },
+  armored: { step: 1.25, hp: 1.3, k: 0.5, cracks: 12, tankCrack: 0.3 },
 };
 // What a shot looks like (연 그림, 이미 빌드에 있는 것): 불꽃 — 주작의 불, 구슬 — 청룡의 구슬, 어둠 — 광폭구회격의 보랏빛 구,
 // 화살 — 엄호사격의 불화살(첫 장을 길 쪽으로 돌려서)
@@ -8483,7 +8483,8 @@ function mobMark(mk, p) {
     killEnemy(by);
   }
   if (struck) {
-    hurtPlayer(mk.dmg, by);
+    G.teleHit = true; // (재조정 4: 사용자 '그어진 붉은·초록 칸의 한 방은 줄지 않음' — 장비 성향의 방어·회피·밸런스 없이)
+    try { hurtPlayer(mk.dmg, by); } finally { G.teleHit = false; }
     if (mk.mob === 'hex') heroStatus('poison', by);
     G.mobHit[mk.mob] = (G.mobHit[mk.mob] || 0) + 1;
   }
@@ -8515,7 +8516,8 @@ function updateMobShots() {
       const [x, y] = sh.tiles[i];
       if (x === p.tx && y === p.ty) {
         sh.done = true;
-        hurtPlayer(sh.dmg, sh.by);
+        G.teleHit = true; // (the shot's drawn way: as a red tile, no 장비 성향 cut)
+        try { hurtPlayer(sh.dmg, sh.by); } finally { G.teleHit = false; }
         G.mobHit.shot = (G.mobHit.shot || 0) + 1;
         break;
       }
@@ -8827,7 +8829,8 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   if (G.buffs.guard > G.t || p.inv > 0) return;
   // 회피 (data.js CLASSES evade, 도적 손질 2026-11-28): the quick one steps out of a monster's blow now and then — not a
   // red floor's, not a war's fighter
-  const evade = (G.cls.evade || 0) + (p.style ? p.style.dodge * STYLE.dodge.evade : 0); // (+ 장비 성향 회피)
+  // (+ 장비 성향 회피 — not on a drawn blow: G.teleHit, a mob's red or green tiles or a shot's drawn way, 재조정 4)
+  const evade = (G.cls.evade || 0) + (p.style && !G.teleHit ? p.style.dodge * STYLE.dodge.evade : 0);
   if (evade > 0 && from && from.m && !from.war && !pierce && Math.random() < evade) {
     p.inv = 0.12;
     if (G.t - (p.evadeShown || -9) > 0.5) { p.evadeShown = G.t; floatText(p.x, p.y - 64, '회피', '#d8d0ff'); }
@@ -8844,7 +8847,7 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   if (from && from.m && dangerNow()) taken = Math.min(taken, p.maxHp * DANGER.blow) * perilMarkK().guard; // (위험의 각인)
   if (G.buffs.shield > G.t) taken = Math.max(1, taken / 2);
   // 장비 성향: 방어 a point, 밸런스 (a blow of a monster or a fighter, not a red floor)
-  if (p.style && from && !pierce) taken *= (1 - p.style.tank * STYLE.tank.taken) * (p.style.balance ? 1 - STYLE.balance.taken : 1);
+  if (p.style && from && !pierce && !G.teleHit) taken *= (1 - p.style.tank * STYLE.tank.taken) * (p.style.balance ? 1 - STYLE.balance.taken : 1);
   // 절망 on the attacker weakens its blow; 저주 on the hero lets more through; 현무의 철옹's ward.
   if (from && from.st && from.st.despair && from.st.despair.until > G.t) taken *= 0.7;
   if (p.sts && heroStatusOn('curse')) taken *= 1.25;
@@ -9009,9 +9012,12 @@ function hurtEnemy(e, dmg, push = null) {
     * (G.hunt ? Hunt.takeK(e) * (own ? Hunt.react(e) : 1) : 1); // 사냥 기믹: 그로기, 폭주, 속성 반응
   // 몬스터 역할 '방패': a blow from the side it guards (the hero there) is half stopped — from beside, behind, or while it reels, whole
   // 몬스터 종류 확장 '갑주': every blow cut (any side), each blow a crack — at ROLE.armored.cracks the armour is gone
+  // (재조정 4: 방어 성향은 덩치를 상대하려고 든 것 — 강타·갑주에게 주는 피해 +STYLE.tank.vsHeavy a point, the hero's own blows)
+  if (own && p.style && p.style.tank && (e.role === 'heavy' || e.role === 'armored')) dmg *= 1 + p.style.tank * STYLE.tank.vsHeavy;
   if (e.role === 'armored' && e.cracks < ROLE.armored.cracks) {
     dmg *= ROLE.armored.k + (1 - ROLE.armored.k) * e.cracks / ROLE.armored.cracks;
-    e.cracks++;
+    // (재조정 4: 방어 성향은 갑옷 깨기에 능함 — 방어 한 점에 금 +ROLE.armored.tankCrack, 5점이면 한 대에 금 둘; the hero's own blows)
+    e.cracks += 1 + (own && p.style ? p.style.tank * ROLE.armored.tankCrack : 0);
     e.blockAt = G.t;
   }
   if (e.role === 'shield' && e.gdx !== undefined && !(e.stun > 0)) {
