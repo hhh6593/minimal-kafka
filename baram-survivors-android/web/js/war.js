@@ -3351,7 +3351,7 @@ function spellFx(id, lv) {
 // CAPE_CP_ALLOW: 망토 몫의 손잡이 — '화려한 망토' 작업이 망토를 더하면 그 꼭대기 망토의 전투력 몫(game.js __maxPower 전/후 차이)을 여기 넣는다.
 // 초절정의 꼭대기(peak.top)와 AI_MAX_CP가 함께 움직이고, 그 아래 급은 그대로.
 const CAPE_CP_ALLOW = 300; // (화려한 망토 병합 2026-11-29: __maxPower 77,182 → 77,464, +282)
-const AI_MAX_CP = { shield: 77200 + CAPE_CP_ALLOW, other: 71600 + CAPE_CP_ALLOW };
+const AI_MAX_CP = { shield: 77750 + CAPE_CP_ALLOW, other: 72100 + CAPE_CP_ALLOW }; // (+ 마령투구 공격력 옵션: 진행 검토 2026-11-29)
 const aiMaxCp = cls => (cls && hasShield(cls.id || cls) ? AI_MAX_CP.shield : AI_MAX_CP.other) * rnd(0.97, 1);
 const AI_TIERS = {
   // 여섯 급, 무림식 이름. 상향평준화: 맨 아래(입문자)도 1만1천5백 이상, 맨 위(절정)와 4~6배.
@@ -3364,7 +3364,7 @@ const AI_TIERS = {
   // 초절정 한 급 — 7.3만부터 새 천장(AI_MAX_CP 8.14만)까지. 절정은 그 아래로 내려옴.
   // (무기 등급 재점검 2026-11-29: 천장 8.14만 → 7.72만(AI_MAX_CP). 초절정 6.95만~7.72만 — 사흉 2·3단·용무기 백·청련지옥구겸에 마령흑월/환웅'9성,
   //  절정 5.6만~6.95만 — 용무기 제구·제십·사신수·악마 심판의낫·심연·태초. 넓이는 예전과 같은 결(초절정 약 10%, 절정 약 20%).)
-  peak: { name: '초절정고수', short: '초절정', col: '#ff6ae0', cp: 69500, top: 77200 + CAPE_CP_ALLOW, lv: [58, 60], promo: [9, 9], sl: [8, 8], g: [16.2, 18.2], gcd: 0.6, n: 6, ult: 12, heal: 2.2, dodge: 0.14, edge: 0.3, step: 3, star: 4.6 },
+  peak: { name: '초절정고수', short: '초절정', col: '#ff6ae0', cp: 69500, top: 77750 + CAPE_CP_ALLOW, lv: [58, 60], promo: [9, 9], sl: [8, 8], g: [16.2, 18.2], gcd: 0.6, n: 6, ult: 12, heal: 2.2, dodge: 0.14, edge: 0.3, step: 3, star: 4.6 },
   server: { name: '절정고수', short: '절정', col: '#ffd040', cp: 56000, top: 69500, lv: [56, 60], promo: [8, 9], sl: [8, 8], g: [14.5, 17], gcd: 0.62, n: 6, ult: 13, heal: 2.3, dodge: 0.12, edge: 0.25, step: 3, star: 4.3 },
   high: { name: '일류고수', short: '일류', col: '#ff9a5a', cp: 43000, top: 56000, lv: [50, 57], promo: [6, 8], sl: [7, 8], g: [11, 14], gcd: 0.7, n: 5, ult: 15, heal: 2.6, dodge: 0.08, edge: 0.16, step: 2, star: 3.8 },
   upper: { name: '이류고수', short: '이류', col: '#f0d080', cp: 34500, top: 43000, lv: [44, 51], promo: [4, 6], sl: [6, 7], g: [9, 11.5], gcd: 0.78, n: 5, ult: 17, heal: 2.85, dodge: 0.04, edge: 0.08, step: 2, star: 3.3 },

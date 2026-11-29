@@ -88,7 +88,7 @@ export const SAHYUNG = [
   armor('cr_sh_armor3', 'armor', byClass(c => CASTER.has(c) ? "GM마령흑월의'남" : "GM마령흑월갑'남"), byClass(c => [CASTER.has(c) ? 7100214 : 7100213]),
     { pow: T.a3, opt: 'life', needs: 'raid_amheuk', dropFrom: ['raid_amheuk'], mats: { amgyeol: 8, hyeoljeong: 8, essence: 15, kalpa: 20, scroll: 2 }, gold: 48000 }),
   armor('cr_sh_helm3', 'helmet', byClass(c => CASTER.has(c) ? "GM마령신관'남" : "GM마령투구'남"), byClass(c => [CASTER.has(c) ? 7100212 : 7100211]),
-    { pow: T.h3, opt: 'regen', needs: 'raid_amheuk', dropFrom: ['raid_amheuk'], mats: { amgyeol: 6, hyeoljeong: 6, essence: 12, kalpa: 15, scroll: 2 }, gold: 40000 }),
+    { pow: T.h3, opt: 'power', needs: 'raid_amheuk', dropFrom: ['raid_amheuk'], mats: { amgyeol: 6, hyeoljeong: 6, essence: 12, kalpa: 15, scroll: 2 }, gold: 40000 }),
 ];
 // 이스터 에그: 현대 총 (원작 카탈로그의 TRG-21·SG-870.v2·M4A1.Aim), 공용
 const SH_GROUNDS = ['sh_rift', 'sh_beach', 'sh_grave', 'sh_afterlife', 'raid_sahyung', 'raid_asura', 'raid_amheuk'];
