@@ -50,10 +50,15 @@ const squadsOf = mode => (bigOn(mode) ? BIG : SMALL)[mode];
 // decide it (a hero of 7.5만: 청룡전 won 6 of 6 at 1.29 and 1 of 6 at 1.39; 대장전 6 of 6 at 1, 0 of 6 at 1.15: balance runs).
 // (FOE_MAX 1.32 → 1.16, 2026-11-28: a strong hero now falls in a war — heroHurtK, heroHealK, the shorter blink — and won
 // 2 of 12 at 7.7만 with the old ceiling, 2 of 12 at 1.2 and 12 of 16 at 1.12 with the floor below at 0.9; its own deaths are now the price of its strength, balance runs.)
-const FIELD_CP = 34500, FOE_HERO = 0.25, FOE_MIN = 1.06, FOE_MAX = 1.16;
+// (warrank 2026-11-29: 0.25 · 1.06 · 1.16 → 0.1 · 0.98 · 1.1 — the hero is now one fighter of its 전투력 (WAR_FAIR: its
+// credit, its life, its holds as an AI's of its 전투력), not a fighter of twice it the foe had to be made up for: at the old
+// floor a 3.4만 hero's guild lost 9 of 10 난투.)
+const FIELD_CP = 34500, FOE_HERO = 0.1, FOE_MIN = 0.98, FOE_MAX = 1.1;
 // (escort 1.35 → 1.2, 2026-11-28: the strong hero now falls — heroHurtK, heroHealK, the shorter blink — and the cart is
 // lost while it lies: 0 of 3 주작전 at 7.7만, balance runs.)
 const FOE_MODE = { capture: 1.1, escort: 1.2, commander: 0.25, siege: 1, bosspk: 1 };
+// The hero's 전투력 as the war reads it (test: window.__warHeroCp in its place, for the rank and 1:N runs).
+const heroCpNow = G => Math.max(1500, window.__warHeroCp || (A.combatPower ? A.combatPower(G.cls) : 3000));
 const foeKOf = (cp, mode) => 1 + (clamp(1 + FOE_HERO * (cp / FIELD_CP - 1), FOE_MIN, FOE_MAX) - 1) * (FOE_MODE[mode] ?? 1);
 const ROLES = {
   tank: { name: '탱커', desc: '앞줄에서 적을 붙잡고 도발한다. 받은 피해와 막아 낸 공격이 기여도가 된다.', bonus: '체력 +35% · 받는 피해 -20% · 6초마다 주변 적 도발' },
@@ -234,6 +239,8 @@ export function initWar(api) {
     return out;
   };
   window.__warBoard = () => openBoard();
+  window.__warArena = o => warArena(o);
+  window.__warArenaRead = () => arenaRead();
   // 「쟁」: window.__jaeng(classIndex | class, role, { map, raid, week, idle, practice })
   window.__jaeng = (cls, role, opts = {}) => startJaeng(typeof cls === 'number' ? A.CLASSES[cls] : cls, role, opts);
   window.__jaengCmd = kind => heroCommand(kind);
@@ -661,7 +668,7 @@ function setup() {
   // test bots, a hero that stands about loses most wars, one that fights and plays the objective
   // wins most, not all.
   W.tier = A.promo ? A.promo(G.cls.id) : 0;
-  W.foeK = window.__warFoeK || foeKOf(Math.max(1500, A.combatPower ? A.combatPower(G.cls) : 3000), W.mode);
+  W.foeK = window.__warFoeK || foeKOf(heroCpNow(G), W.mode);
   // The hero's armour counts at its square root against the guild's blows (as its gear does in
   // the unit): a well-armoured hero took as little as a third of what an AI fighter took.
   W.heroArmorK = Math.sqrt((20 + Math.min(46.7, Math.max(0, (p.armor || 0) + 2 * ((G.passives && G.passives.armor) || 0)))) / 20);
@@ -1043,7 +1050,7 @@ export const War = {
     const rate = W.rawSum / span;
     // (By its 전투력 as one of its guild (W.heroPw, applyPersonas): it was a fighter's worth whatever its 전투력 — a hero
     // of 1.5만 struck as hard as one of 7.5만 against the same guilds.)
-    const target = W.U * 2.6 * clamp(W.heroPw || 1, 0.4, 2.4) * (1 + 0.03 * Math.max(0, G.player.lvl - W.startLvl)) * (W.role === 'dps' ? W.heroDmgK : 1) * (W.jaeng ? JAENG.heroK : 1);
+    const target = W.U * 2.6 * clamp(W.heroPw || 1, 0.4, 2.4) * (1 + Math.min(WAR_FAIR.lvlMax, WAR_FAIR.lvlK * Math.max(0, G.player.lvl - W.startLvl))) * (W.role === 'dps' ? W.heroDmgK : 1) * (W.jaeng ? JAENG.heroK : 1);
     const out = (rate > target ? dmg * target / rate : dmg) * (W.sbuff ? shrineK(W, W.hero, e) : 1);
     if (!W.jaeng) return out;
     // 「쟁」: the guild's 역습 and the seals' gift count for the hero too; a hero away barely scratches.
@@ -1138,8 +1145,9 @@ export const War = {
   heroHealK: () => {
     const W = A.G().war;
     if (!W || W.raid) return 1;
-    const rel = (W.heroPw || 1) / Math.max(0.5, W.heroSideK || 1);
-    return 1 - 0.45 * clamp((rel - 0.7) / 0.8, 0, 1);
+    // (warrank: one share for every 전투력 — the life it mends is its own, already as its 전투력's (heroWarShare); by 전투력
+    // the strong mended at down to 0.55, which flattened the gap between a 3만 hero and a 7.5만 one.)
+    return WAR_FAIR.heal;
   },
   /** A hero's life at the raid's own level, for the servants' bites on a raider. */
   raidHeroHp: () => { const G = A.G(), W = G.war; return (150 + 20 * Math.floor(W.lvRec / 4)) * (1 + 0.08 * G.level); },
@@ -1228,7 +1236,9 @@ function tickBody(W, b, dt) {
   A.advance(b, dt);
   if (b.moving) b.walkT += dt * 1000;
   b.flash = Math.max(0, b.flash - dt);
+  holdCheck(W, b);
   b.stun = Math.max(0, b.stun - dt);
+  b.stunPrev = b.stun;
   b.slow = Math.max(0, b.slow - dt);
   b.curse = Math.max(0, b.curse - dt);
   b.poseT = Math.max(0, b.poseT - dt);
@@ -1662,13 +1672,15 @@ function pickFoe(W, b, r) {
  * them and never fell (0 deaths in every war at 7.7만, balance runs).
  */
 function heroMark(W) {
-  if (W.markK === undefined) W.markK = clamp(2.2 * ((W.heroPw || 1) / Math.max(0.5, W.heroSideK || 1) - 1), 0, 2.5);
+  // (warrank: ×WAR_FAIR.mark — the strong hero falls as an AI of its 전투력 now (heroWarShare), the crowd's pull on it halved)
+  if (W.markK === undefined) W.markK = clamp(2.2 * ((W.heroPw || 1) / Math.max(0.5, W.heroSideK || 1) - 1), 0, 2.5) * WAR_FAIR.mark;
   if (!W.jaeng) return W.markK;
   // 「쟁」 (2026-11-28): the hero is its guild's caller (the 보스·견제·봉인 keys), its name over its head — the other guilds'
   // blades go for it whatever its 전투력 (a floor, JAENG.heroMark), the more while its guild leads. By 전투력 alone the mark
   // was 0 for any hero at its guild's middle, and the hero fell 0~1 times a 「쟁」 (balance runs).
   const lead = W.score && W.score[0] >= Math.max(...W.score.filter((x, i) => i !== 0)) && W.t > JAENG.bossAt ? JAENG.heroLead : 0;
-  return Math.max(W.markK, JAENG.heroMark) + lead;
+  // (warrank: its floor ×WAR_FAIR.mark too — the hero falls as an AI of its 전투력 now: a 3.4만 hero fell 8 times a 「쟁」 at 1.6)
+  return Math.max(W.markK, JAENG.heroMark * WAR_FAIR.mark) + lead;
 }
 function hpk(b) { return b.hp / b.maxHp; }
 function alive(t) { return t && !t.dead && t.hp > 0 && !(t.gate && A.G().war.gateDown); }
@@ -1708,6 +1720,8 @@ function think(W, b) {
       return;
     }
   }
+  // 전장의 역할 (warrank): the hold on the other side's ace, the focus on it held, the peel, the ace's own fight.
+  if (partThink(W, b, order)) return;
   // 분대 전술: lying in wait (ambushThink), or falling back to gather (재집결: only what is in reach is struck).
   if (order.kind === 'ambush' && sq.tac && sq.tac.kind === 'ambush' && !sq.tac.sprung && ambushThink(W, b, order)) return;
   if (order.kind === 'rally') {
@@ -2492,9 +2506,11 @@ function hit(W, src, t, dmg) {
   if (src.team === 1 && W.scoutBuff && W.scoutBuff[1] > G.t) dmg *= 1.1;
   if (t.hero) {
     if (G.dead) return;
-    // (heroHurtK, 대항전·「쟁」: a hero well over its guild's middle is struck harder, as its 전투력 says it is the one
-    // to bring down — its own mends, shields and 격 kept a hero of 7.7만 up through every war, 0 deaths, balance runs.)
-    let d = dmg / W.refHp * G.player.maxHp * 0.85 * (W.heroArmorK || 1) * (W.raid ? 1 : heroHurtK(W) * heroGearK(W));
+    // (대항전·「쟁」: as on an AI of its strength, heroWarShare; what its own 방어·blink·보호막 cut kept to WAR_FAIR.cut, cutK.
+    // It was heroHurtK · heroGearK by its 전투력 against its guild's: the same for a 1.5만 hero as for a 3만 one within a fifth.)
+    let d = W.raid ? dmg / W.refHp * G.player.maxHp * 0.85 * (W.heroArmorK || 1) : heroWarShare(W, dmg) * G.player.maxHp;
+    const d0 = d;
+    if (!W.raid) d *= W.cutK || 1;
     if (W.role === 'tank') d *= 0.8 / W.roleK;
     W.hero.lastHitBy = src;
     W.hero.lastHitT = G.t;
@@ -2502,8 +2518,11 @@ function hit(W, src, t, dmg) {
     const before = G.player.hp;
     A.hurtPlayer(d, src);
     const took = Math.max(0, before - Math.max(0, G.player.hp));
-    credit(W.hero, 'taken', took / G.player.maxHp * W.refHp);
-    credit(src, 'dmg', took / G.player.maxHp * W.refHp);
+    if (!W.raid && before > 0) heroCutTrack(W, d0, took);
+    // (in the blow's own measure: the share of its life taken, back in the life of an AI of its strength — heroWarShare)
+    const eqHp = W.raid ? W.refHp : W.refHp / Math.max(1e-6, heroWarShare(W, W.refHp));
+    credit(W.hero, 'taken', took / G.player.maxHp * eqHp);
+    credit(src, 'dmg', took / G.player.maxHp * eqHp);
     return;
   }
   if (t.gate) {
@@ -2630,34 +2649,77 @@ function credit(b, what, n) {
   if (!b || !b.stats || !(n > 0)) return;
   if (b.hero) {
     // In a war the hero's objectives (crates, circles, the cart) count as they come.
-    if (A.G().war.raid ? CAPPED.has(what) : CAPPED.has(what) && what !== 'obj') n = heroCap(what, n);
+    // (warrank: its kills too, in a war and a 「쟁」 — a sweep's last hits; a raid's board does not count them.)
+    if (A.G().war.raid ? CAPPED.has(what) && what !== 'kills' : CAPPED.has(what) && what !== 'obj') n = heroCap(what, n);
     if (afk()) n *= AFK_K;
   }
   b.stats[what] += n;
 }
+/** 대항전·「쟁」 (warrank): a blow on the hero as the share of its life it takes — as on an AI of its strength (its life
+ *  W.refHp × its class's × W.heroPw), WAR_FAIR.hpK over it, and what hurtPlayer cuts off it
+ *  again kept to WAR_FAIR.cut (heroCutTrack). It was dmg / refHp × 0.85 × √방어 × heroHurtK × heroGearK,
+ *  the same share for a hero of 1.5만 and one of 3만 within a fifth: a 3.2만 hero beat a 7.6만 AI one to one 5 in 8. */
+function heroWarShare(W, dmg) {
+  const G = A.G();
+  return dmg / (W.refHp * fighterHpK('dps', G.cls) * Math.max(0.3, W.heroPw || 1)) * WAR_FAIR.hpK;
+}
+/**
+ * What game.js hurtPlayer lets through of the share heroWarShare asks (its 방어 — gear, in its 전투력 already —, the
+ * blink after a blow, its 보호막·결계·최종 방패·9차 기운), followed over the last blows (about ten seconds of them): past
+ * WAR_FAIR.cut of them cut away on average, the share is raised to make it up (W.cutK, ×1 … ×CUT_MAX). Measured: a 3.2만
+ * 전사 took 27% of what was asked of it (its 방어 3, the blink, its 보호막) and beat a 7.6만 AI one to one.
+ */
+const CUT_MAX = 5;
+function heroCutTrack(W, asked, took) {
+  const q = W.cut || (W.cut = { asked: 0, took: 0 });
+  q.asked = q.asked * 0.9 + asked;
+  q.took = q.took * 0.9 + Math.min(took / Math.max(1e-6, W.cutK || 1), asked); // (in the asked blow's measure)
+  if (q.asked < 0.05 * A.G().player.maxHp) return;
+  const r = q.took / q.asked;
+  W.cutK = clamp((1 - WAR_FAIR.cut) / Math.max(0.05, r), 1, CUT_MAX);
+}
+// (장비의 몫 heroGearK (rel^-0.6) and heroHurtK (+0.35 over the guild's middle), 2026-11-28, gave way to heroWarShare:
+//  the hero's life as an AI's of its 전투력, warrank 2026-11-29.)
+// ---------------------------------------------------------------- 기여 공정성 (warrank 2026-11-29)
+// "스펙이 중간인데 대규모 쟁에서 늘 1~2등" — measured ($S/warrank/RESULTS.md): a 3.4만 hero 2nd of 10 in 난투 and 1~3rd of
+// 35 in 청룡전, over the 절정 of its guild; a 3.2만 hero beat a 7.6만 초절정 AI one to one 5 times in 8 (two 3.2만 AI beat it
+// 0 in 8). Three things the hero alone had:
+//  - its credit kept to CAP_OVER 1.3 × what a fighter of its 전투력 earns, plus a log share past it (its spells always fill
+//    the cap: about 1.5× an AI of its 전투력 on the board), and its kills not kept at all (a sweep's last hits);
+//  - its life: a blow on it was a share of its own life (0.85 / refHp), its 방어 (gear: already in its 전투력) cutting it again,
+//    with its own mending, shields and 격 on top — a hero of any 전투력 stood like an AI of twice its own;
+//  - its holds (기절·마비·빙결) on a fighter with no limit: a fighter it struck stood held a third to a half of a fight.
+// WAR_FAIR: the hero's credit as a fighter of its 전투력 (over: × what the AI of about its strength earn — near: how near, in
+// log pw —, share: the log share past it), its life as one's (hpK: its share of a blow against the life of an AI of its
+// strength; cut: what its own 방어·blink·보호막 may cut off that on average, heroCutTrack; heal: its mending, every 전투력 alike),
+// the holds on any war fighter (holdMax s at once, then holdImm s none takes), the levels gained in the war (lvlK each, at
+// most lvlMax in all: it was 0.03 each without end), the crowd's pull on a strong hero (mark × heroMark's) — tuned in 1:N
+// bouts (window.__warArena) and 40 wars a build ($S/warrank).
+const WAR_FAIR = { over: 1.0, near: 0.25, share: 0.12, hpK: 1.25, cut: 0.3, heal: 0.8, holdMax: 1.2, holdImm: 3.5, lvlK: 0.02, lvlMax: 0.12, mark: 0.5 };
+/** A hold (기절·마비·빙결) newly put on a war fighter this frame (its stun risen — the hero's spells, game.js, set it
+ *  in many places; the fighters' own here): WAR_FAIR.holdMax seconds at most, then WAR_FAIR.holdImm seconds in which a
+ *  new one does not take. (대항전·「쟁」; the commanders and the guards apart.) */
+function holdCheck(W, b) {
+  const G = A.G(), was = b.stunPrev || 0;
+  if (W.raid || b.cmdr || b.troop || !(b.stun > was + 0.05)) return;
+  if (b.holdEnd > G.t) { b.stun = Math.min(b.stun, b.holdEnd - G.t); return; }
+  if (G.t < (b.holdImm || 0)) { b.stun = was; return; }
+  b.stun = Math.min(b.stun, WAR_FAIR.holdMax);
+  b.holdEnd = G.t + b.stun;
+  b.holdImm = b.holdEnd + WAR_FAIR.holdImm;
+}
+const CAPPED = new Set(['dmg', 'boss', 'heal', 'taken', 'obj', 'assists', 'kills']);
+const CAP_WIN = 15;
+const RAID_CAP = { over: 1.3, share: 0.25 }; // (레이드: as it was — its boards were tuned apart, 엔드게임 2차)
 /**
  * The hero's contribution, kept within reach of the AI's: in each kind (blows, the boss's share,
- * healing, blows taken, objectives) past half again what an AI fighter of its role does a second
- * on average — measured in this very war or raid — a share of a quarter counts. A hero's spells
+ * healing, blows taken, objectives, a war's kills) past what an AI fighter of its role and its
+ * 전투력 does a second — measured in this very war or raid; RAID_CAP · WAR_FAIR — a log share counts. A hero's spells
  * fire all the time and reach far (its 기원 mends everyone near, its sweeps touch every foe), so
  * without this a hero topped every board whatever its player did; with it the player's own part
  * (staying in the fight and alive, the red floor stepped off, the blasts cut, the role's work)
  * decides between S and B, and the AI's best are real rivals.
  */
-function heroHurtK(W) {
-  return 1 + 0.35 * clamp((W.heroPw || 1) / Math.max(0.5, W.heroSideK || 1) - 1, 0, 1);
-}
-// 장비의 몫 (게임성 점검 2026-11-28): a blow on the hero is a share of its own life, so the life its gear gives never
-// counted — a 9차 격투가 with no gear (전투력 1.4만, rel 0.47) fell 4~5 times a 청룡·주작전, one in the best gear (7.2만,
-// rel 1.76) 4~8 times. The share now follows the hero's 전투력 against its guild's (rel^-GEAR_HURT, mostly its gear):
-// ×1.6 for the bare one, ×0.71 for the best (with heroHurtK's ×1.26, 0.9 in all: the strong still fall). Four wars each:
-// the bare one now falls 7~11 times, the best 1~3.
-const GEAR_HURT = 0.6;
-function heroGearK(W) {
-  return Math.pow(clamp((W.heroPw || 1) / Math.max(0.5, W.heroSideK || 1), 0.3, 3), -GEAR_HURT);
-}
-const CAPPED = new Set(['dmg', 'boss', 'heal', 'taken', 'obj', 'assists']);
-const CAP_OVER = 1.3, CAP_SHARE = 0.25, CAP_WIN = 15;
 function heroCap(what, n) {
   const G = A.G(), W = G.war;
   if (W.t < 20) return n;
@@ -2667,14 +2729,36 @@ function heroCap(what, n) {
     const peers = W.bodies.filter(b => !b.troop && !b.cmdr && !b.hero);
     const mine = peers.filter(b => b.role === W.role);
     const ours = peers.filter(b => b.team === 0), oursRole = ours.filter(b => b.role === W.role);
-    // The hero against its peers by the same rule of 전투력 (W.heroPw against their mean pw): its credit kept to what
-    // a fighter of its 전투력 earns, CAP_OVER over it. (Without, any hero showed 1.6 times its role's middle — a hero of
-    // 5천 second of thirty-five on a raid's boss, over the 절정 in the 최종 무기.)
+    // The hero against its peers by the same rule of 전투력 (W.heroPw against their pw): its credit kept to what a
+    // fighter of its 전투력 earns (RAID_CAP · WAR_FAIR over). (Without, any hero showed 1.6 times its role's middle — a
+    // hero of 5천 second of thirty-five on a raid's boss, over the 절정 in the 최종 무기.)
     const pwOf = l => l.reduce((a, b) => a + (b.pw || 1), 0) / Math.max(1, l.length);
-    r.rel = clamp((W.heroPw || 1) / Math.max(0.1, pwOf(oursRole.length ? oursRole : ours)), 0.25, 3);
-    for (const k of CAPPED) {
-      r.role[k] = mine.reduce((a, b) => a + b.stats[k], 0) / Math.max(1, mine.length) / W.t;
-      r.all[k] = peers.reduce((a, b) => a + b.stats[k], 0) / Math.max(1, peers.length) / W.t;
+    // (warrank, 대항전·「쟁」: what the fighters of about the hero's own strength earn — each by how near its pw is to the
+    // hero's (a bell of WAR_FAIR.near in log pw; twice as wide when few are near) — both sides', all their time: what an AI
+    // of its 전투력 earns. By the role's mean times the pw over its guild's, the hero filled every kind at once at the
+    // crowd's mean — over the middle of its guild whatever its 전투력 — and, the strong earning more than their pw says
+    // (they live and finish), a strong hero under its peers. A raid as it was: its role's mean, by the pw against its own guild's.)
+    if (W.raid) {
+      r.rel = clamp((W.heroPw || 1) / Math.max(0.1, pwOf(oursRole.length ? oursRole : ours)), 0.25, 3);
+      for (const k of CAPPED) {
+        r.role[k] = mine.reduce((a, b) => a + b.stats[k], 0) / Math.max(1, mine.length) / W.t;
+        r.all[k] = peers.reduce((a, b) => a + b.stats[k], 0) / Math.max(1, peers.length) / W.t;
+      }
+    } else {
+      r.rel = 1;
+      const hp = Math.max(0.2, W.heroPw || 1);
+      const near = (l, k) => {
+        for (const sg of [WAR_FAIR.near, WAR_FAIR.near * 2, 9]) {
+          let sw = 0, sv = 0;
+          for (const b of l) { const z = Math.log(Math.max(0.2, b.pw || 1) / hp) / sg, w = Math.exp(-0.5 * z * z); sw += w; sv += w * b.stats[k]; }
+          if (sw >= 2.5 || sg === 9) return sw > 0 ? sv / sw : 0;
+        }
+        return 0;
+      };
+      for (const k of CAPPED) {
+        r.role[k] = near(mine.length >= 3 ? mine : peers, k) / W.t;
+        r.all[k] = near(peers, k) / W.t;
+      }
     }
     W.rates = r;
   }
@@ -2687,12 +2771,13 @@ function heroCap(what, n) {
   // (레이드: the blows' credit by the hero's 직업 효율 too, raidEff — the cap on its blows moved by it, its credit did not:
   // the results showed the same contribution whatever the class, gear or play.)
   const effK = W.raid && (what === 'dmg' || what === 'boss') ? W.capEff || 1 : 1;
-  const target = CAP_OVER * (W.rates.rel || 1) * Math.max(W.rates.role[what], 0.3 * W.rates.all[what]) * effK;
+  const C = W.raid ? RAID_CAP : WAR_FAIR;
+  const target = C.over * (W.rates.rel || 1) * Math.max(W.rates.role[what], 0.3 * W.rates.all[what]) * effK;
   const rate = win.sum / span;
   if (!(target > 0) || rate <= target) return n;
   // Past it, a little more for much more: at ten times the AI's rate, about 1.6 times its credit.
   const k = target / rate;
-  return n * k * (1 + CAP_SHARE * Math.log(1 / k));
+  return n * k * (1 + C.share * Math.log(1 / k));
 }
 /**
  * 자리비움: a hero whose player has not moved it for twenty seconds is away, as a battleground
@@ -2766,6 +2851,7 @@ function kill(W, f, killer) {
   const dealt = f.dmgBy || new Map();
   for (const [who, t] of f.hitBy) if (who !== by && who.team !== f.team && G.t - t < 6 && (dealt.get(who) || 0) >= f.maxHp * 0.1) credit(who, 'assists', 1);
   if (W.jaeng) { jaengPk(W, f, by); if (G.aggro === f) G.aggro = raidAggro(); }
+  partFall(W, f, by);
   f.hitBy.clear();
   dealt.clear();
   if (W.raid) raidDown(W, f, by);
@@ -3448,6 +3534,7 @@ const FLAVOUR = 0.12;
 // root a 절정 of 7.8만 struck only 1.5 times a 삼류 of 3.4만 and the spread of the kits (a 마도사's spread spell, a
 // 무사's lone blade) hid it; at 0.75 it is 1.85 times.
 const CP_EXP = 0.75;
+const specPw = (cp, meanCp) => Math.pow(cp / meanCp, CP_EXP);
 // A raid: every raider by its 전투력 against the raid's own (RAID_CP: its rung, 멧돼지왕 1.2만 … 백두선인 6.4만), the hero
 // alike (W.heroPw) — not against the hero's: a weak hero's raid was carried by raiders made stronger for it (×1.35) and
 // its own blows were lifted to a hero's measure whatever its gear (a hero of 5천 was second of thirty-five on the boss
@@ -3489,7 +3576,7 @@ function fieldPlan(W, sizes) {
 /** Every fighter of the war, raid or 「쟁」 its 급, gear, kit and way (called once its squads are made). */
 function applyPersonas(W) {
   const G = A.G();
-  W.heroCp = Math.max(1500, A.combatPower ? A.combatPower(G.cls) : 3000);
+  W.heroCp = heroCpNow(G);
   // As many play badly on every side (two or three in a field of twenty and more, one in a small guild).
   const per = W.raid ? W.bodies.length : W.bodies.filter(b => b.cls && b.team === 0).length + 1;
   if (W.nTroll === undefined) W.nTroll = per >= 20 ? 2 + (Math.random() < 0.35 ? 1 : 0) : 1;
@@ -3514,7 +3601,7 @@ function applyPersonas(W) {
       W.heroPw = raidPwOf(W, W.heroCp);
     } else if (own.length) {
       const meanCp = own.reduce((x, b) => x + b.cp, 0) / own.length;
-      const ind = own.map(b => Math.pow(b.cp / meanCp, CP_EXP)), mi = ind.reduce((x, y) => x + y, 0) / ind.length;
+      const ind = own.map(b => specPw(b.cp, meanCp)), mi = ind.reduce((x, y) => x + y, 0) / ind.length;
       // (The field as a whole toward the hero, as before; a guild's own make — 상위권 탄탄, 삼류 중심 … — only a
       // little over or under the field (FLAVOUR): each guild by its own mean against the hero, 상위권 탄탄
       // (4.1만) met 삼류 중심 (3.1만) 10% stronger in blows and life alike, the same make winning most wars.)
@@ -3524,7 +3611,7 @@ function applyPersonas(W) {
       // The hero by the same rule, as one of its guild (heroCap: its credit kept to what a fighter of its 전투력 earns);
       // the player's other classes too.
       if (team === 0) {
-        W.heroPw = Math.pow(W.heroCp / meanCp, CP_EXP) / mi * sideK;
+        W.heroPw = specPw(W.heroCp, meanCp) / mi * sideK;
         W.heroSideK = sideK;
         for (const b of list) if (b.alt && b.cp) { b.pw = Math.pow(b.cp / meanCp, CP_EXP) / mi * sideK; b.maxHp = b.hp = W.refHp * fighterHpK(b.role, b.cls) * b.pw; }
       }
@@ -3538,6 +3625,7 @@ function applyPersonas(W) {
     for (let i = 0; i < Math.min(W.nTroll, cand.length); i++) setPlay(W, cand[i], kinds[i]);
   }
   rankTitles(W);
+  partsOf(W);
 }
 // 칭호: each guild's five strongest by 전투력 (the hero among them) wear a star by the name, coloured
 // by rank (1 금, 2 은, 3 동, 4 보라, 5 하늘). In a raid the whole 공격대 is ranked as one.
@@ -5327,8 +5415,10 @@ function soloThink(W, b, order) {
       const d = d2(b, e);
       if (d > R) continue;
       let s = -d * 0.25;
-      if (st === 'diver') s += e.role === 'healer' ? 6 : e.role === 'support' ? 1 : -4;
-      else s += (around(e, W.alive[e.team], 4) === 0 ? 4 : 0) + (e.pw > 1.04 || e.leader || e.hero ? 2 : 0) + (1 - hpk(e)) * 3 + (e.role === 'healer' ? 1.5 : 0) - (e.role === 'tank' ? 2 : 0)
+      // (warrank: the healers, the 서포터 and the holders first — PARTS.prey — for the divers and, less, the hunters)
+      const prey = e.role === 'healer' ? PARTS.prey.healer : e.role === 'support' ? PARTS.prey.support : e.cc ? PARTS.prey.cc : 0;
+      if (st === 'diver') s += prey || -4;
+      else s += prey * 0.5 + (around(e, W.alive[e.team], 4) === 0 ? 4 : 0) + (e.pw > 1.04 || e.leader || e.hero ? 2 : 0) + (1 - hpk(e)) * 3 + (e.role === 'healer' ? 1.5 : 0) - (e.role === 'tank' ? 2 : 0)
         // One seen running off to hide (or hiding where it was seen go): easy prey, sought out.
         + (e.hide ? (e.hide.seenBy === b.team ? 6 : d < 10 ? 3 : 0) : 0);
       // Not into a crowd of theirs.
@@ -5367,6 +5457,138 @@ function soloThink(W, b, order) {
   return true;
 }
 
+// ------------------------------------------------ 전장의 역할: 최강자·묶기·암살·보호 (warrank 2026-11-29)
+// "엔드스펙 장비를 낀 적이면 혼자서도 여럿을 상대할 만큼 강해야 하고, 그런 적에게 상태이상을 걸고 우리 팀 최강자와 맞대결로 잡고,
+// 서포터를 쳐내고 상태이상을 거는 자를 찾아 암살하는 포지션" — each fighter's part on the field, by its 전투력, kit and way:
+//  - 최강자 (ace): each guild's strongest (its 전투력 at least PARTS.aceCp and PARTS.aceOver over its guild's middle; the hero
+//    too, when it is that one): it seeks the other guild's ace within PARTS.aceSeek tiles (에이스 맞대결) and, unmet, presses on
+//    the crowd — at the 초절정's strength it beats one 삼류 always, two most times, three now and then (1:N bouts).
+//  - 묶기 (cc): a fighter whose kit holds (기절·마비·빙결) or a 서포터: every PARTS.ccEvery s it puts a hold of PARTS.ccSec on the
+//    other side's ace within PARTS.ccRange (as every hold, WAR_FAIR holdMax · holdImm), and those of its side near the held
+//    ace strike it while it is held (집중).
+//  - 암살 (assassin): the hunters and divers (warStyle) — their prey the healers, 서포터 and 묶기 first (PARTS.prey).
+//  - 보호 (peel): a tank or 서포터 near its side's healer, 서포터 or 묶기 struck by an assassin turns on the assassin.
+// The tags (b.ace, b.cc, b.assassin) are this file's own; the balance work's style archetypes (탱·회피·균형·지원) can feed them
+// (partsOf) when they come. Every turn of it is a moment of the war (결정적 순간) and, near the hero or ours, a line in the chat.
+const PARTS = { aceCp: 52000, aceOver: 1.35, aceSeek: 12, ccEvery: 10, ccSec: 1.2, ccRange: 5.5, focusR: 6, prey: { healer: 6, support: 4, cc: 3 }, peelR: 7, streakN: 3, streakT: 12, sayEvery: 18 };
+/** Each fighter's part (after its 전투력, kit and way are set): the aces of each side, the holders, the assassins. */
+function partsOf(W) {
+  if (W.raid) return;
+  W.aces = {};
+  for (const team of teamsOf(W)) {
+    const own = W.bodies.filter(b => b.team === team && b.cls && !b.cmdr && !b.troop);
+    const mean = own.reduce((a, b) => a + (b.cp || 0), 0) / Math.max(1, own.length);
+    for (const b of own) {
+      b.ace = false;
+      b.cc = b.role === 'support' || (b.skills || []).some(sk => sk.d && (sk.d.stun || sk.d.hold || sk.d.freeze || sk.d.para));
+      b.assassin = b.style === 'hunter' || b.style === 'diver';
+    }
+    const top = own.slice().sort((a, b) => (b.cp || 0) - (a.cp || 0))[0];
+    let ace = top && top.cp >= PARTS.aceCp && top.cp >= mean * PARTS.aceOver ? top : null;
+    // The hero is its guild's ace when it is stronger than its best (its blows and life as its 전투력's: heroWarShare).
+    if (team === 0 && W.heroCp >= PARTS.aceCp && W.heroCp >= mean * PARTS.aceOver && (!top || W.heroCp > top.cp)) ace = W.hero;
+    if (ace && !ace.hero) ace.ace = true;
+    W.aces[team] = ace;
+  }
+}
+function aceOf(W, team) { const a = W.aces && W.aces[team]; return a && (a.hero ? !A.G().dead : alive(a)) ? a : null; }
+function partSay(W, key, team, text, o = {}) {
+  const G = A.G(), k = (W.partSaid = W.partSaid || {});
+  if (G.t - (k[key] || -99) < (o.every || PARTS.sayEvery)) return false;
+  k[key] = G.t;
+  moment(W, text, team, { kind: key, hero: !!o.hero, big: !!o.big });
+  if (o.say !== false) A.say(text, team === 0 ? 'sys' : 'warn');
+  if (o.banner) A.banner(text);
+  return true;
+}
+/** A fighter's part this thought (think, after its own retreat): true when it acted. */
+function partThink(W, b, order) {
+  const G = A.G();
+  if (W.raid || W.jaeng || b.carry || b.role === 'healer' || order.kind === 'follow' || order.kind === 'rally') return false;
+  const foeT = 1 - b.team, foeAce = aceOf(W, foeT);
+  // 묶기: the hold on the other side's ace.
+  if (b.cc && foeAce && G.t >= (b.ccT || 0) && d2(b, foeAce) <= PARTS.ccRange) {
+    const held = foeAce.hero ? bindHero(W, b) : bindAce(W, b, foeAce);
+    b.ccT = G.t + PARTS.ccEvery * rnd(0.85, 1.15);
+    if (held) {
+      partSay(W, 'bind' + b.team, b.team, `${W.teams[b.team].name} ${b.name}, 상대 최강자 ${foeAce.name} 묶음`, { say: foeAce.hero || d2(b, W.hero) < 14, every: 30 });
+      if (b.team === 0) chat(W, b, 'bind', [`${foeAce.name} 묶었어요! 다 같이!`, '최강자 묶음! 지금 쳐요!', '묶었다 집중!!'], { every: 12, must: true, emo: 'ready' });
+    }
+  }
+  // 집중: the held ace, by those of its foes near it.
+  if (foeAce && !foeAce.hero && foeAce.holdEnd > G.t && d2(b, foeAce) <= PARTS.focusR && !b.timid) return partStrike(W, b, foeAce, 'focus');
+  // 보호: an assassin on one of ours who keeps the side up.
+  if (b.role === 'tank' || b.role === 'support') {
+    for (const m of W.alive[b.team]) {
+      if (m === b || m.hero || m.troop || m.cmdr || !(m.role === 'healer' || m.role === 'support' || m.cc)) continue;
+      const by = m.lastHitBy;
+      if (!by || !by.assassin || !alive(by) || G.t - (m.lastHitT || -9) > 2 || d2(b, m) > PARTS.peelR) continue;
+      if (b.target !== by) { b.peelOn = by; if (b.team === 0) chat(W, b, 'peel', [`${m.name} 지켜요! ${by.name} 붙었어요`, '힐러 건드리지 마!', '암살 막는다!'], { every: 15, p: 0.6 }); }
+      return partStrike(W, b, by, 'peel');
+    }
+  }
+  // 에이스 맞대결: the ace goes for the other side's ace.
+  if (b.ace && foeAce && d2(b, foeAce) <= PARTS.aceSeek && hpk(b) > 0.35 && Math.abs(b.tx - order.x) + Math.abs(b.ty - order.y) <= 16) {
+    const key = [b.id, foeAce.hero ? 'h' : foeAce.id].sort().join(':');
+    if (d2(b, foeAce) <= b.kit.range + 1.5 && W.duelAce !== key) {
+      W.duelAce = key;
+      partSay(W, 'aceDuel', b.team, `에이스 맞대결 — ${W.teams[b.team].name} ${b.name} vs ${W.teams[foeT].name} ${foeAce.name}`, { hero: foeAce.hero, big: foeAce.hero, say: foeAce.hero || d2(b, W.hero) < 14, banner: foeAce.hero || d2(b, W.hero) < 12, every: 30 });
+    }
+    return partStrike(W, b, foeAce, 'ace');
+  }
+  return false;
+}
+function partStrike(W, b, t, why) {
+  const G = A.G();
+  if (b.target !== t) b.retargetT = G.t + rnd(2, 3.5);
+  b.target = t;
+  b.tWhy = why;
+  const dist = d2(b, t), range = b.kit.range;
+  if (range > 1) b.dest = dist > range ? [t.tx, t.ty] : dist < 2 ? [clamp(b.tx + (Math.sign(b.tx - t.tx) || 1) * 2, 0, W.map.cols - 1), b.ty] : null;
+  else b.dest = dist > 1.5 ? meleeSlot(W, b, t, 1.5) || bladeDest(W, b, t, 1.5) : null;
+  if (dist <= range + 0.5) act(W, b, t);
+  return true;
+}
+/** The hold on an AI ace (its kit's own hold drawn when it has one); false when the ace shook it off (WAR_FAIR.holdImm). */
+function bindAce(W, b, t) {
+  const G = A.G();
+  const was = t.stun || 0;
+  t.stun = Math.max(was, PARTS.ccSec);
+  holdCheck(W, t);
+  t.stunPrev = t.stun;
+  if (!(t.stun > was + 0.05)) return false;
+  t.boundBy = b; t.boundT = G.t;
+  const sk = (b.skills || []).find(x => x.d && (x.d.stun || x.d.hold || x.d.freeze || x.d.para));
+  if (sk && (onScreen(b) || onScreen(t)) && fxOk()) aiCast(W, b, sk.id, { at: t, foes: [t] });
+  shout(W, b, '묶기');
+  return true;
+}
+/** The hold on the hero, when it is the other side's ace (its own wards, game.js heroStatus, as a boss's). */
+function bindHero(W, b) {
+  const G = A.G();
+  if (G.dead || G.t < (W.heroHoldImm || 0)) return false;
+  W.heroHoldImm = G.t + 0.8 + WAR_FAIR.holdImm;
+  A.heroStatus('stun', b);
+  shout(W, b, '묶기');
+  return true;
+}
+/** What a fall means for the parts: an assassin's prey, an ace's streak, an ace brought down while held. */
+function partFall(W, f, by) {
+  const G = A.G();
+  if (W.raid || W.jaeng || !by || by.team === f.team) return;
+  const bt = by.team, name = x => x.name;
+  if (by.assassin && (f.role === 'healer' || f.role === 'support' || f.cc))
+    partSay(W, 'assassin' + bt, bt, `서포터 암살 — ${W.teams[bt].name} ${name(by)}, ${W.teams[f.team].name} ${f.role === 'healer' ? '힐러' : f.cc && f.role !== 'support' ? '묶기 담당' : '서포터'} ${f.name} 처치`, { say: d2(f, W.hero) < 16, every: 20 });
+  const isAce = x => x && (x.hero ? W.aces && W.aces[0] === W.hero : x.ace);
+  if (isAce(by)) {
+    const ks = by.aceKs = (by.aceKs || []).filter(t => G.t - t < PARTS.streakT);
+    ks.push(G.t);
+    if (ks.length === PARTS.streakN) partSay(W, 'aceRun' + bt, bt, `${W.teams[bt].name} 최강자 ${name(by)} — ${PARTS.streakN}명을 압도`, { big: true, hero: !!by.hero, banner: bt !== 0 && d2(by, W.hero) < 16, every: 40 });
+  }
+  if (f.ace && f.boundT && G.t - f.boundT < 5 && f.boundBy)
+    partSay(W, 'aceDown' + bt, bt, `${W.teams[bt].name}, ${f.boundBy.name}의 묶기로 최강자 ${f.name} 격파`, { big: bt === 0, banner: bt === 0 && d2(f, W.hero) < 16, every: 20 });
+  else if (f.ace && by.hero) partSay(W, 'aceDown0', 0, `내가 ${W.teams[f.team].name} 최강자 ${f.name} 격파`, { hero: true, big: true, banner: true, every: 20 });
+}
 /**
  * Two who meet alone (no friend of either within four tiles) fight it out: the others near let
  * them be a few seconds (pickFoe passes a duellist over), and someone calls it now and then.
@@ -5621,8 +5843,67 @@ function hideThink(W, b, order) {
 
 // ---------------------------------------------------------------- the end
 
+/**
+ * Test (1:N 측정, window.__warArena): in a running war, everyone else taken off the field and a few fighters set down
+ * face to face at `at`, each at the 전투력 asked (its 급, kit and strength as applyPersonas gives them, against a field of
+ * FIELD_CP), fighting to the end (no retreat, no rising). o = { at: [x, y], a: [{ cp, role, cls }], b: [...], hero: true
+ * (the hero with side a, at window.__warHeroCp) }. Returns the bodies; window.__warArenaRead() reads how it stands.
+ */
+function warArena(o) {
+  const G = A.G(), W = G && G.war;
+  if (!W || W.raid) return null;
+  const used = new Set();
+  const take = (team, s) => {
+    const ok = x => x.cls && !x.cmdr && !x.troop && !x.alt && x.team === team && !used.has(x);
+    const pool = W.bodies.slice().sort(() => Math.random() - 0.5);
+    const b = pool.find(x => ok(x) && (!s.role || x.role === s.role) && (!s.cls || x.cls.id === s.cls)) || pool.find(x => ok(x) && (!s.role || x.role === s.role)) || pool.find(ok);
+    used.add(b);
+    return b;
+  };
+  const sides = [o.a.map(s => [take(0, s), s]), o.b.map(s => [take(1, s), s])];
+  for (const b of W.bodies) {
+    if (used.has(b)) continue;
+    if (!b.dead) { A.leave(b); const l = listOf(b.team), i = l.indexOf(b); if (i >= 0) l.splice(i, 1); }
+    b.dead = true; b.down = true; b.respawnAt = 1e9;
+  }
+  const at = o.at || (W.def.mid || (W.def.flags && W.def.flags[1]) || W.teams[0].spawn);
+  W.arena = { t0: G.t, sides: sides.map(l => l.map(([b]) => b)), hero: !!o.hero, d0: W.hero.stats.deaths };
+  sides.forEach((l, team) => {
+    const sq = { id: 90 + team, team, members: l.map(([b]) => b), order: { kind: 'hold', x: at[0], y: at[1], face: [0, 0] }, leader: null, target: null };
+    l.forEach(([b, s], i) => {
+      b.dodge = 0.8; b.skill = 1;
+      setPersona(W, b, { cp: s.cp });
+      setPlay(W, b, 'steady');
+      b.style = null; b.timid = false; b.retreatK = 0; b.hide = null;
+      b.pw = specPw(b.cp, FIELD_CP);
+      b.maxHp = b.hp = W.refHp * fighterHpK(b.role, b.cls) * b.pw * (1 - (b.starLean || 0));
+      b.squad = sq; b.leader = false; b.ord = null; b.pend = null; b.target = null; b.prey = null; b.state = 'go'; b.taunt = null; b.duel = null;
+      b.stats = blankStats(); b.aliveT = 0;
+      if (b.dead) { b.dead = false; b.down = false; listOf(b.team).push(b); }
+      b.respawnAt = 1e9;
+      placeBody(W, b, [at[0] + (team ? 3 : -3), at[1] + i - (l.length >> 1)]);
+    });
+  });
+  const p = G.player;
+  if (o.hero) {
+    W.heroPw = specPw(W.heroCp, FIELD_CP); W.heroSideK = 1; W.markK = undefined;
+    A.leave(p); A.place(p, at[0] - 3, at[1] + sides[0].length);
+    p.hp = p.maxHp; G.dead = false;
+  } else { G.dead = true; W.heroOut = true; W.heroBack = 0; A.leave(p); p.tx = p.ty = -20; p.x = p.y = -20 * TILE; }
+  return W.arena;
+}
+function arenaRead() {
+  const G = A.G(), W = G && G.war, R = W && W.arena;
+  if (!R) return null;
+  const side = l => l.map(b => ({ cp: b.cp, tier: b.tier, role: b.role, cls: b.cls.id, pw: +b.pw.toFixed(2), hp: b.dead ? 0 : +(b.hp / b.maxHp).toFixed(2), dmg: Math.round(b.stats.dmg / (W.refHp / 22)) }));
+  const a = side(R.sides[0]), b = side(R.sides[1]);
+  const heroUp = R.hero && !G.dead && W.hero.stats.deaths === R.d0, upA = a.filter(x => x.hp > 0).length + (heroUp ? 1 : 0), upB = b.filter(x => x.hp > 0).length;
+  return { t: +(G.t - R.t0).toFixed(1), a, b, hero: R.hero ? { up: heroUp, hp: +(G.player.hp / G.player.maxHp).toFixed(2), deaths: W.hero.stats.deaths, dmg: Math.round(W.hero.stats.dmg / (W.refHp / 22)) } : null, upA, upB, over: !upA || !upB };
+}
+
 function checkEnd(W) {
   const G = A.G();
+  if (W.arena) return; // (test: a 1:N bout, __warArena)
   let win = -1, why = '';
   const left = W.left <= 0;
   if (W.mode === 'capture') {
@@ -5684,14 +5965,22 @@ function scoreOf(W, b) {
   return { raw: raw / (0.5 + 0.5 * up), s, up };
 }
 /** The hero's tier: its contribution against the middle of the AI of its role (all the AI when
- * there are few of the role) — S 1.3×, A 1.1×, B 0.75× and over, else C. */
+ * there are few of the role) — S 1.3×, A 1.1×, B 0.75× and over, else C. (warrank: in a war and a 「쟁」 by its place on its
+ * guild's board — TIER_PLACE, the share of the guild at or above it: S the top 15% (or 1st), A 35%, B 75% — and ×k shown
+ * against the middle of the whole guild: by its role's middle, the 딜러 of a guild being its weakest and most of its idlers,
+ * a hero 10th of 35 was S, ×1.84, and the league's 기여 S +14 came every war. A raid as it was.) */
 const TIERS = { S: 1.3, A: 1.1, B: 0.75 };
+const TIER_PLACE = { S: 0.15, A: 0.35, B: 0.75 };
 function tierOf(W, rows) {
   const mine = rows.filter(x => x.b.team === 0), me = mine.find(x => x.b === W.hero);
-  const peers = mine.filter(x => x.b !== W.hero && x.b.role === W.role);
+  const peers = W.raid ? mine.filter(x => x.b !== W.hero && x.b.role === W.role) : [];
   const pool = (peers.length >= 3 ? peers : mine.filter(x => x.b !== W.hero)).map(x => x.score).sort((a, b) => a - b);
   const mid = pool.length ? (pool[(pool.length - 1) >> 1] + pool[pool.length >> 1]) / 2 : 1;
   const k = me ? me.score / Math.max(1, mid) : 0;
+  if (!W.raid && me) {
+    const at = (mine.indexOf(me) + 1) / mine.length;
+    return { tier: at <= TIER_PLACE.S || mine[0] === me ? 'S' : at <= TIER_PLACE.A ? 'A' : at <= TIER_PLACE.B ? 'B' : 'C', k };
+  }
   return { tier: k >= TIERS.S ? 'S' : k >= TIERS.A ? 'A' : k >= TIERS.B ? 'B' : 'C', k };
 }
 function board(W) {
@@ -5811,7 +6100,7 @@ function showResult(W) {
     <div class="wr-stage" style="${hud('ui_light02') ? `background-image:url(${hud('ui_light02')})` : ''}">
       <img class="wr-hero" src="${heroShot(G) || A.heroPicture(G.cls)}" alt="">
       ${art ? `<img class="wr-flag" src="${hud(won ? 'ui_attack_result_win' : 'ui_attack_result_lose')}" alt="">` : ''}</div>
-    <div class="wr-sub">${W.def.name} · ${W.def.title} — ${r.why}<br>내 기여: ${W.raid ? '공격대' : '문파'} ${r.rank}위 · ${ROLES[W.role].name} · 등급 <b class="wr-tier">${r.tier}</b> <small>(같은 역할 중간의 ×${r.tierK.toFixed(2)}${W.afkT > 1 ? ` · 자리비움 ${Math.round(W.afkT)}초` : ''})</small></div>
+    <div class="wr-sub">${W.def.name} · ${W.def.title} — ${r.why}<br>내 기여: ${W.raid ? '공격대' : '문파'} ${r.rank}위 · ${ROLES[W.role].name} · 등급 <b class="wr-tier">${r.tier}</b> <small>(${W.raid ? '같은 역할' : '문파'} 중간의 ×${r.tierK.toFixed(2)}${W.afkT > 1 ? ` · 자리비움 ${Math.round(W.afkT)}초` : ''})</small></div>
     ${W.raid ? raidExtraHtml(W, r) : ''}
     ${W.raid && r.tasks && r.tasks.n ? `<div class="wr-sub">역할 임무 <b>${r.tasks.ok}/${r.tasks.n}</b> 성공${(W.tasks.log || []).length ? ` <small>(${W.tasks.log.map(([k, ok]) => `${RAID_TASK_DEF[k].name} ${ok ? '○' : '×'}`).join(' · ')})</small>` : ''}</div>` : ''}
     ${!W.raid && W.cmds && W.cmds.log.length ? `<div class="wr-sub">지휘 선택 <b>${W.cmds.log.length}번</b> <small>(${W.cmds.log.map(c => `${WAR_COMMANDS[c.kind].name} ${c.gain >= 0 ? '+' : ''}${c.gain}`).join(' · ')})</small></div>` : ''}
@@ -7487,10 +7776,10 @@ function jaengSetup() {
   W.tier = A.promo ? A.promo(G.cls.id) : 0;
   // The other two guilds by the hero's 전투력 as a war's enemy (foeKOf; not while the hero sits out): at 1 the guild of
   // a hero of 7.5만 took the most points in 4 of 6 「쟁」, by 1.8~2.8 times the next (balance runs).
-  W.foeK = jaeng.aiOnly ? 1 : window.__warFoeK || foeKOf(Math.max(1500, A.combatPower ? A.combatPower(G.cls) : 3000), 'bosspk');
+  W.foeK = jaeng.aiOnly ? 1 : window.__warFoeK || foeKOf(heroCpNow(G), 'bosspk');
   W.lvRec = clamp(Math.round(12 + 1.4 * G.level), 14, 33);
   W.heroArmorK = Math.sqrt((20 + Math.min(46.7, Math.max(0, (p.armor || 0) + 2 * ((G.passives && G.passives.armor) || 0)))) / 20);
-  // The camps drawn by lot: no guild has the near seal or the short way every time.
+    // The camps drawn by lot: no guild has the near seal or the short way every time.
   const camps = def.camps.slice();
   for (let i = camps.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [camps[i], camps[j]] = [camps[j], camps[i]]; } // (a fair shuffle: sort by chance is not)
   W.teams = [0, 1, 2].map(i => ({ id: i, name: JAENG_GUILDS[i][0], color: JAENG_GUILDS[i][1], cmd: null, squads: [], spawn: snap(W, ...camps[i]), kills: 0, troops: [] }));
@@ -8565,7 +8854,7 @@ function showJaengResult(W) {
     <div class="wr-stage" style="${hud('ui_light02') ? `background-image:url(${hud('ui_light02')})` : ''}">
       <img class="wr-hero" src="${heroShot(G) || A.heroPicture(G.cls)}" alt="">
       ${hud(won ? 'ui_attack_result_win' : 'ui_attack_result_lose') ? `<img class="wr-flag" src="${hud(won ? 'ui_attack_result_win' : 'ui_attack_result_lose')}" alt="">` : ''}</div>
-    <div class="wr-sub">${W.def.title} — ${r.why}<br>내 기여: 문파 ${r.rank}위 · ${ROLES[W.role].name} · 등급 <b class="wr-tier">${r.tier}</b> <small>(같은 역할 중간의 ×${r.tierK.toFixed(2)}${W.afkT > 1 ? ` · 자리비움 ${Math.round(W.afkT)}초` : ''})</small></div>
+    <div class="wr-sub">${W.def.title} — ${r.why}<br>내 기여: 문파 ${r.rank}위 · ${ROLES[W.role].name} · 등급 <b class="wr-tier">${r.tier}</b> <small>(문파 중간의 ×${r.tierK.toFixed(2)}${W.afkT > 1 ? ` · 자리비움 ${Math.round(W.afkT)}초` : ''})</small></div>
     <table class="jr-guilds"><tr><th>순위</th><th>문파</th><th>점수</th><th>보스 몫</th><th>보스</th><th>막타</th><th>봉인</th><th>PK</th><th>끊기</th><th>부하</th></tr>${rows}</table>
     ${momentsHtml(W)}${leagueHtml(r.league)}
     ${medals}
