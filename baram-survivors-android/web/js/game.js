@@ -19254,7 +19254,7 @@ function yGearVariants(cls, gear) {
     // 백호환령부 is not worn on the back: it walks beside the hero (updatePet).
     if (sp === 'cr_sinsu_baekho') continue;
     let v = null;
-    // 용무기 백 of a class the original has no GM 백 for (sahyung.js BAEK_OWN: 무사·격투가·도깨비): the class's own 용무기 제구
+    // 용무기 백 of a class the original has no GM 백 for (sahyung.js BAEK_OWN: 무사·격투가·마도사·도깨비): the class's own 용무기 제구
     // as it is worn (its 치장용 or 연's own picture), in the pearl dress (items.js BAEK_DRESS, heroLookOf).
     if (kind === 'weapon' && sp && SPECIAL[sp] && SPECIAL[sp].baek && SPECIAL[sp].baek[cls.id]) {
       const dl = DRAGON_LOOK[cls.id] && DRAGON_LOOK[cls.id][BAEK_STEP];

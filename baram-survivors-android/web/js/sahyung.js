@@ -113,10 +113,10 @@ for (const [k, n, opt] of [['trg', 'TRG-21', 'boss'], ['sg', 'SG-870.v2', 'guard
 // 조합 없음: 암흑왕·피의 제단 레이드와 심연 대성당 보스의 스페셜 몫(game.js rollSpecial: 그 자리 스페셜 셋과 나란히 하나)으로만.
 // 등급 16.8(별 없음): 제구 16.4와 제십 17.2 사이, 3단 천마천사 ★1과 같은 줄 — 불멸 18.2 아래. 스페셜은 꼭대기가 아니라 '드문 대박':
 // 용무기 줄을 다 밟지 않아도 제구'백의 격과 흰 오러를 얻는 길. 맨 끝에 넣어(items.js 망토 뒤) 저장된 자리는 하나도 안 움직임.
-// 원작(본섭)에 없는 직업 셋(무사·격투가·도깨비 — 원작 GM 백류가 없어 다른 직업 그림을 빌렸음)은 2026-11-29 사용자 "본섭에 없는 직업들은 용무기 백버전을
-// 용무기 9류 하얗고 푸른빛이 돌게 염색해서": 그 직업 자신의 용무기 제구(용무제구창·용비제구권갑·용린제구퇴, 연 그림)를 진주빛 흰색에 푸른 빛으로
-// 칠해 든다(items.js BAEK_DRESS pal 'pearl', game.js yGearVariants·pieceIcon·heroLookOf — sp.baek[직업]). 그림 파일 없이 그릴 때 칠함.
-export const BAEK_OWN = ['lancer', 'monk', 'dokkaebi'];
+// 원작(본섭)에 없는 직업(무사·도깨비·마도사 — 사용자 "무사 도깨비 마도사도 용무기 9류가 연 데이터에 있어")과 GM 백이 제 무기(용비제N권갑)와 맞지 않는 격투가(원작 GM 백류에 용비·권갑이 없음)는 2026-11-29 사용자 "본섭에 없는 직업들은 용무기 백버전을
+// 용무기 9류 하얗고 푸른빛이 돌게 염색해서": 그 직업 자신의 용무기 제구(용무제구창·용비제구권갑·용화제구단봉·용린제구퇴, 연 그림)를 진주빛 흰색에 푸른 빛으로
+// 칠해 든다(items.js BAEK_OWN_DRESS pal 'pearlblue', game.js yGearVariants·pieceIcon·heroLookOf — sp.baek[직업]). 그림 파일 없이 그릴 때 칠함.
+export const BAEK_OWN = ['lancer', 'monk', 'magus', 'dokkaebi'];
 const GM_BAEK = c => !BAEK_OWN.includes(c);
 export const SAHYUNG_BAEK = {
   id: 'cr_baek_special', group: '스페셜 · 용무기 백', kind: 'weapon', legend: true, special: true, sahyung: 'baek', pic: 'name', noCoordi: true,
