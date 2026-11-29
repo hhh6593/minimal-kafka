@@ -14134,6 +14134,9 @@ function runTimers() {
 // 사신수 백호, Units sinsu_whitetiger tiger_roar: prowl 0-3, pounce 4-6, back 7-11, front 13-24)
 // walks at the hero's heel and, every second and a half, leaps on the nearest monster — its
 // landing tears the ground around (백호의 맹렬's claws) and may set the struck bleeding.
+// (2026-11-29 백호 걸음) That roar clip has no walk: it walks and rests on 연's 백호수호령 (Units Monster_141051, the
+// same white tiger) — fx g_pet_baekho_walk, tools/yeon_pet_tiger.py: Walk/Idle in Side, Down and Up, 7 frames each —
+// and the roar sheet is kept for the leap and the roar (pet.ws: which sheet).
 const PET_PROWL = [0, 1, 2, 3], PET_POUNCE = [4, 5, 6, 12], PET_BACK = [7, 8, 9, 10], PET_FRONT = [19, 20, 21, 22, 23, 24];
 function petWorn() {
   const g = G.player.gear || {};
@@ -14146,6 +14149,7 @@ function updatePet(dt) {
   pet.t += dt;
   pet.cd -= dt;
   if (pet.state === 'leap') {
+    pet.ws = false;
     const k = Math.min(1, pet.t / 0.35);
     pet.x = pet.fx + (pet.tx - pet.fx) * k;
     pet.y = pet.fy + (pet.ty - pet.fy) * k - Math.sin(k * Math.PI) * 32;
@@ -14181,7 +14185,7 @@ function updatePet(dt) {
   // (이계의 도시: the tiger does not leap through a wall)
   const prey = prey0 && (!G.arena || Hunt.line(...tkTile(pet.x, pet.y), prey0.tx, prey0.ty)) ? prey0 : null;
   if (prey) {
-    Object.assign(pet, { state: 'leap', t: 0, fx: pet.x, fy: pet.y, tx: prey.x, ty: prey.y, cd: 1.5 });
+    Object.assign(pet, { state: 'leap', t: 0, fx: pet.x, fy: pet.y, tx: prey.x, ty: prey.y, cd: 1.5, ws: false, dir: 'side', turnT: 0 });
     pet.face = Math.sign(prey.x - pet.x) || pet.face;
     return;
   }
@@ -14219,38 +14223,80 @@ function tigerFollow(pet, x, y, walkDx, belowPet, speed, dt) {
   if (d > TILE * 8 || (A_ && (far || !Hunt.open(...tkTile(pet.x, pet.y))))) { pet.x = hx; pet.y = hy; pet.walking = false; return; }
   // Walking starts past 12px and stops under 3 (no flicker between the two at one distance).
   pet.walking = pet.walking ? d > 3 : d > 12;
+  const W = M.fx.g_pet_baekho_walk;
   if (pet.walking) {
     const v = Math.min(d, Math.max(speed * 0.6, Math.min(speed * 1.6, d * 5)) * dt);
     pet.x += dx / d * v;
     pet.y += dy / d * v;
     pet.dist = (pet.dist || 0) + v;
+    if (W) {
+      // Up or down only when clearly so (a diagonal walks the side: 연 draws no diagonal); kept while it stays so.
+      const vert = Math.abs(dy) > Math.abs(dx) * 2;
+      const dir = vert ? (dy < 0 ? 'up' : 'down') : Math.abs(dx) > Math.abs(dy) ? 'side' : pet.dir || 'side';
+      petTurn(pet, dir, dir === 'side' && Math.abs(dx) > 10 ? Math.sign(dx) : pet.face, dt);
+      pet.ws = true;
+      pet.wr = 'walk_' + (pet.turnT > 0 ? pet.via : pet.dir);
+      pet.wc = Math.floor(pet.dist / PET_STRIDE) % W.cols; // the cycle by distance walked: the paws keep to the ground
+      return;
+    }
     if (Math.abs(dx) > 10) pet.face = Math.sign(dx);
-    // Up or down only when clearly so; the row is kept while it stays so.
     const vert = Math.abs(dy) > Math.abs(dx) * 2;
     if (vert || Math.abs(dx) > Math.abs(dy)) pet.row = vert ? (dy < 0 ? PET_BACK : PET_FRONT) : PET_PROWL;
     const row = pet.row || PET_PROWL;
     pet.f = row[Math.floor(pet.dist / 14) % row.length]; // a frame every 14px walked
+  } else if (W) {
+    // At rest it breathes (연's Idle, 1 s a breath); on the side it looks toward the hero, turning as it walks round.
+    const dir = pet.dir || 'side';
+    petTurn(pet, dir, dir === 'side' && Math.abs(x - pet.x) > 4 ? Math.sign(x - pet.x) : pet.face, dt);
+    pet.ws = true;
+    pet.wr = 'idle_' + (pet.turnT > 0 ? pet.via : pet.dir);
+    pet.wc = Math.floor(pet.t * 1000 / (W.durs[W.rows.idle_side * W.cols] || 143)) % W.cols;
   } else {
     if (Math.abs(x - pet.x) > 4) pet.face = Math.sign(x - pet.x); // at rest it looks toward the hero
     pet.row = PET_PROWL;
     pet.f = PET_PROWL[Math.floor(pet.t / 0.4) % 2];
   }
 }
+// px walked a frame of the walk cycle (7 frames a stride of ~84px, about the drawn body: at the hero's pace ~60ms a frame, 연's own 71).
+const PET_STRIDE = 12;
+/** The tiger turns head first instead of flipping where it stands: from one side to the other it shows
+ *  its face (the Down row) for a moment, from up to down (or back) its flank: the way round a beast turns. */
+function petTurn(pet, dir, face, dt) {
+  pet.dir = pet.dir || dir;
+  if (pet.turnT > 0) {
+    pet.turnT -= dt;
+    if (pet.turnT > 0) return;
+    pet.dir = pet.toDir;
+    pet.face = pet.toFace;
+  }
+  const flip = dir === 'side' && pet.dir === 'side' && face !== pet.face;
+  const back = (dir === 'up' && pet.dir === 'down') || (dir === 'down' && pet.dir === 'up');
+  if (flip || back) {
+    Object.assign(pet, { turnT: 0.14, via: flip ? 'down' : 'side', toDir: dir, toFace: face });
+    return;
+  }
+  pet.dir = dir;
+  pet.face = face || pet.face;
+}
 function drawPet(pet) {
+  const W = pet.ws && M.fx.g_pet_baekho_walk, wim = W && fxPic('g_pet_baekho_walk');
   const f = M.fx.g_pet_baekho, im = f && fxPic('g_pet_baekho');
-  if (!f || !im || !im.width) return;
-  const k = 0.78 * (f.k || 1); // a beast about the hero's size: at 연's full size it towered over the hero
+  const sheet = wim && wim.width ? W : f, pic = wim && wim.width ? wim : im;
+  if (!sheet || !pic || !pic.width) return;
+  const k = 0.78 * (sheet.k || 1); // a beast about the hero's size: at 연's full size it towered over the hero
+  // The side rows face left (turned for the right); the Down and Up rows are drawn as they are.
+  const walkSheet = sheet === W, side = !walkSheet || pet.wr.endsWith('side');
   ctx.save();
   ctx.translate(Math.round(pet.x), Math.round(pet.y));
-  // The sheet's tiger faces left; turned for the right.
-  if (pet.face > 0) ctx.scale(-1, 1);
+  if (side && pet.face > 0) ctx.scale(-1, 1);
   ctx.globalAlpha = 0.25;
   ctx.fillStyle = '#000';
   ctx.beginPath();
-  ctx.ellipse(0, -2, 28, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, -2, side ? 28 : 15, side ? 7 : 8, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
-  ctx.drawImage(im, pet.f * f.w, 0, f.w, f.h, -f.ax * k, -f.ay * k, f.w * k, f.h * k);
+  if (walkSheet) ctx.drawImage(pic, (pet.wc || 0) * W.w, (W.rows[pet.wr] || 0) * W.h, W.w, W.h, -W.ax * k, -W.ay * k, W.w * k, W.h * k);
+  else ctx.drawImage(pic, pet.f * f.w, 0, f.w, f.h, -f.ax * k, -f.ay * k, f.w * k, f.h * k);
   ctx.restore();
 }
 

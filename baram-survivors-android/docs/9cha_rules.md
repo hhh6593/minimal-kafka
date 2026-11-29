@@ -2712,3 +2712,11 @@ gx_ret(조준선 25, 125 px, 빨강 = 알파: gx_ret0~24), gx_holes(탄흔 39, �
 - 벽 검사(fun.js, old9 6배속, 직업 넷 × 폐허·전장·도심 12판 182,464 프레임): **벽 위 0 · 벽 넘기 0 · 지도 밖 0 · 순간 이동이 벽에 0**, 사망 0, 오류 0. smoke·f404·csmoke 오류·404 0.
 - 화면 전/후 `$S/hud/shots/ba_<땅>_<x>_<y>.png`, 땅 그림 전/후 `$S/hud/v/ba_*.png`.
 - 남은 것: 지도 탭 그림·바닥 무늬(extras)는 다시 굽지 않음(0.27배 섬 그림에서 표지는 거의 안 보임). 외곽 마을은 낮 시골이라 네온을 두지 않음.
+
+## 백호환령부 백호 걸음 (2026-11-29, 사용자 "모션이 몇 개 없어서 걷거나 회전할 때 엉덩이 수전으로만 보임")
+- 원인: 펫 그림 fx `g_pet_baekho`는 연 Units `Sinsu_WhiteTiger`의 유일한 클립 `Sinsu_Roar`(포효)였다(그 프리팹의 Walk/Idle은 Monster_0001 자리채움). 걷기는 웅크린 4장을 거리로 돌리고, 좌우는 거울 뒤집기뿐.
+- 찾은 것: 연 `Units_siege` 141051 **백호수호령**(프리팹 `Monster_141051`, 백호성 공성전) — 같은 흰 범, 같은 그림체에 몬스터 한 벌: Walk_Side/Down/Up(7장, 0.5초)·Idle_Side/Down/Up(7장, 1초)·Atk·Dead. 대각선 그림은 연에 없음(몬스터는 세 방향 + 거울). 다른 후보: Pets `Pet_Prefab_Sinsu_Backho`(백호 변신 = 사람 모양 아바타), 백호왕·진백호왕·백호가 깃든 수호자(사람 모양), 호랑이(Monster_0036) — 쓰지 않음.
+- tools/yeon_pet_tiger.py UNITS_BUNDLE GEAR_DIR/ypet_add OLD_SHEET 127 → fx `g_pet_baekho_walk`(151×109칸, 7열 × 6줄, 발 = 스프라이트 피벗 한 점, k = 옛 웅크림 장과 넓이 맞춤 0.68 → 그린 배율 0.78×0.68). repack_from_apk.py `yfx_src_add`가 ypet_add도 넣는다.
+- game.js `tigerFollow`: 걸을 때 방향 줄(옆/아래/위, 세로가 가로의 2배 넘을 때만 위·아래, 대각선은 옆), 장은 걸은 거리 12px마다(영웅 걸음에 ≈60ms, 연 71ms). 서 있으면 그 방향의 Idle(숨쉬기 143ms), 옆이면 영웅 쪽을 봄. `petTurn`: 좌↔우는 0.14초 정면(Down) 장을 거쳐, 위↔아래는 옆 장을 거쳐 돈다(거울 즉시 뒤집기 없음). 도약·포효는 옛 시트 그대로(`pet.ws`가 어느 시트인지). 크기·그림자(옆 28×7, 위·아래 15×8)·벽 규칙(벽 너머 안 뜀, 곁자리가 벽이면 발치) 그대로, 마을 `townTiger`도 같은 함수.
+- 필터 없음, 그리기 한 번(시트 한 장 더, 62KB png).
+- 검사: smoke 오류 0, 사냥터 도약→포효→걷기 순서, 이계의 도시(arena) 걷기·도약 오류 0. GIF(×1) 전/후 `$S/tg/gif/{walk,reverse,idle,town}_{before,after}.gif`.

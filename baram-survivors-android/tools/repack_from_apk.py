@@ -430,7 +430,8 @@ def yfx_src_add(gear, assets, man):
     """The user-approved effect sheets for the new gear's 격 (GEAR_DIR/yfx_src/: tools/fx_src_sheets.py, and yfx_hud/: tools/fx_hud_sheets.py — 2026-11-28
     "신규 장비 격"): fx "gx_*" (png here; webp_fx.py shrinks them with the rest), their entries into the manifest."""
     # (yfx_hud: 현대 방어구 격의 HUD 고리·시간 방벽 돔 — tools/fx_hud_sheets.py, 같은 꼴의 다른 폴더)
-    for sub in ("yfx_src", "yfx_hud"):
+    # (ypet_add: 백호환령부 백호의 걷기·숨쉬기 g_pet_baekho_walk — tools/yeon_pet_tiger.py, 2026-11-29)
+    for sub in ("yfx_src", "yfx_hud", "ypet_add"):
         fd = os.path.join(gear, sub)
         if not os.path.isfile(os.path.join(fd, "index.json")):
             continue
