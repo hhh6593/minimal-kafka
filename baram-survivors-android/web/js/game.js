@@ -2803,7 +2803,9 @@ function gyWays(g, m, t, hits, base, lv) {
     G.buffs.g_rallyK = m.rally.k;
   }
   if (m.cleanse && p.sts) p.sts = {};
-  if (m.taunt) {
+  // (2026-11-30 레이드: not in a raid unless the hero is its tank — 현무불괴갑's shell pulled 암흑왕 off the raid's tanks onto a 딜러 hero every few
+  //  seconds, the boss walked, the raiders lost the fight to the rage: the 사신수 set lost 암흑왕 8/8 at the 권장 where 9.1만 사흉 1단 won)
+  if (m.taunt && !(G.war && G.war.raid && G.war.role !== 'tank')) {
     // 현무: the boss turns on the one in the shell (its 어그로 for a while).
     G.aggro = p;
     G.aggroT = m.taunt;

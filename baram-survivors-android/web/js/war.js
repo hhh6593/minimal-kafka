@@ -7780,13 +7780,16 @@ function raidBossHp() {
   // (심연 개편: 피의 제단은 곁 섬을 오가는 만큼 덜; QA 2026-11-28: 사흉수·아수라·암흑왕은 최고 장비로도 절반이 시간 초과라 0.85 — data.js bossHpK)
   return W.U * RAID_BOSS_U * (W.crowdK || 1) * (G.stage.bossHpK || 1) * raidRecHpK(W);
 }
-// (2026-11-30 권장 전투력: the boss's life by the hero's 전투력 against the raid's rung — 1 at the 권장, ×(rung/cp)^exp under it (10% under
-//  ×1.17), a little less over it; the raid's 노림수·낙인·자객 as they were)
-const RAID_REC_HP = { exp: 2.5, lo: 0.75, hi: 1.8, at: 0.92 }; // (at: the 전투력 where the life is as before, a share of the 권장 — at the 권장 ×0.81, 10% under ×1.06, 20% under ×1.42; exp 1.5·at 0.93 left the bots no gradient: 67% at the 권장 and 67% 10% under)
+// (2026-11-30 권장 전투력: the boss's life by the hero's 전투력 against the raid's 권장 (items.js RAID_REC) — ×((권장 × at) / cp)^exp within lo…hi:
+//  at the 권장 ×0.75 (the floor), 10% under ×0.97, 20% under ×1.3, 30% under ×1.8. (exp 1.5·at 0.93 left the bots no gradient: 67% at the 권장
+//  and 67% 10% under.) The raid's 노림수·낙인·자객 as they were.
+const RAID_REC_HP = { exp: 2.5, lo: 0.75, hi: 1.8, at: 0.88 }; // (lo: the 권장 and over — at the 권장 the bots won 14/16 at 0.75, 11/16 at 0.8, 10/16 at 0.78: batch to batch more than the knob; 0.75)
+// (태염무신~아이라바타, 권장에 따라 세기를 넣은 1·2차 전설의 레이드: 권장 장비로 2:20~2:26에 8/8, 10% 아래도 8/8 — 보스 체력 ×1.5)
+const RAID_REC_LIFE = { raid_musin: 1.75, raid_gwoe: 1.75, raid_varuna: 1.75, raid_brit: 1.75, raid_agni: 1.75, raid_airavata: 1.75 }; // (×1.5: still 8/8 at the 권장 and 10% under, 3:17~3:35)
 function raidRecHpK(W) {
   if (!W.raid || !W.recCp) return 1;
   const cp = W.heroCp || (A.combatPower ? A.combatPower(A.G().cls) : W.recCp);
-  return clamp(Math.pow(W.recCp * RAID_REC_HP.at / Math.max(1, cp), RAID_REC_HP.exp), RAID_REC_HP.lo, RAID_REC_HP.hi);
+  return clamp(Math.pow(W.recCp * RAID_REC_HP.at / Math.max(1, cp), RAID_REC_HP.exp), RAID_REC_HP.lo, RAID_REC_HP.hi) * (RAID_REC_LIFE[A.G().stage.id] || 1);
 }
 // (3~4 minutes now, 5 at most: at 23500 the raids of an active hero fell at 4:50~6:40.)
 const RAID_BOSS_U = 13000; // with the hero's larger share (heroK): the raiders alone no longer finish an easy raid in time (at 21500 they did at 7:19 now and then)

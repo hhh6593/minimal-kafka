@@ -1382,12 +1382,12 @@ export function cpUnscale(cp) {
 // the hero's strength is taken against it; the boss's life by the hero's 전투력 against it, war.js RAID_REC_HP). Up to 아이라바타 the old rung
 // shown as before (1200 L + 3000) and fought as before (war.js RAID_CP 8000 + 2000 L); from 신 용궁 탑 the 권장 is the rung, by the gear each is for: 신 용궁 탑 2차 전설 ★5, 지하국대적·선계 사신수·용무기, 사흉수탑 사흉 1·2단,
 // 각성한 아수라 사흉 2단 ★5, 암흑왕 3단 문턱, 피의 제단 천마천사 ★5·불멸 한 벌(__maxPower 123,578 아래).
-export const RAID_REC = { raid_yonggung: 70000, raid_hell: 86000, raid_heaven: 92000, raid_sahyung: 100000, raid_asura: 107000, raid_amheuk: 114000, raid_abyss: 121000 };
+// (2026-11-30 사용자 "응 달라지게 해": 태염무신~아이라바타도 권장에 따라 세기 — 1·2차 전설의 레이드, 용궁까지 고르게 오름)
+export const RAID_REC = { raid_musin: 42000, raid_gwoe: 42000, raid_varuna: 46000, raid_brit: 50000, raid_agni: 55000, raid_airavata: 60000, raid_yonggung: 70000, raid_hell: 86000, raid_heaven: 92000, raid_sahyung: 100000, raid_asura: 107000, raid_amheuk: 114000, raid_abyss: 121000 };
 export function raidRec(r) {
   if (r && RAID_REC[r.id]) return RAID_REC[r.id];
   const L = r ? r.level : 0;
-  // (L14~18, 1·2차 전설의 레이드: their own rung, war.js RAID_CP — the old 1200 L + 3000 (2만 안팎) was half of it; below, as before)
-  return L >= 14 ? cpScale(8000 + 2000 * L) : cpScale(1200 * L + 3000);
+  return cpScale(1200 * L + 3000); // (below 태염무신, as before)
 }
 /** The raids whose strength follows their 권장 전투력 (RAID_REC); the older ones keep their old rung (war.js RAID_CP) and life. */
 export const raidRecOn = r => !!(r && RAID_REC[r.id]);
