@@ -78,7 +78,8 @@ export function leagueOf(pr, week = gwoeWeek()) {
 export function leagueGain(L, o) {
   const parts = [];
   const won = o.place ? o.place === 1 : !!o.win;
-  if (o.place) parts.push([`쟁 ${o.place}위`, [0, 40, 8, -18][o.place]]);
+  // (통합 대항전: four places, its own points — war.js GRAND_PLACE)
+  if (o.place) parts.push([`${o.label || '쟁'} ${o.place}위`, (o.placePts || [0, 40, 8, -18])[o.place] || 0]);
   else parts.push([won ? '승리' : '패배', won ? 40 : -22]);
   const tk = { S: 14, A: 8, B: 2, C: -6 }[o.tier] || 0;
   if (tk) parts.push([`기여 ${o.tier}`, tk]);
