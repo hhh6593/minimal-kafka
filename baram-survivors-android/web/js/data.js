@@ -2546,6 +2546,16 @@ export const WAR_COMMANDS = {
   flank: { name: '우회', desc: '두 분대가 옆길로 돌아 기습 (기습 분대 공격 +20%)', dmg: 1, taken: 1, flankDmg: 1.2 },
   rally: { name: '집결', desc: '모든 분대가 나에게 모인다 (내 곁 5칸 안 공격 +8%, 보호)', dmg: 1, taken: 1, nearDmg: 1.08 },
 };
+/**
+ * 통합 대항전의 지휘 선택 (war.js warCommand, grandCmdPlan): the same minute's choice, its own four. 수문 집중 only while a gate
+ * stands. Under any of them the guild fights as one (+8% blows, −5% taken, as WAR_COMMANDS); each its own gift besides.
+ */
+export const GRAND_COMMANDS = {
+  gate: { name: '수문 집중', desc: '모든 분대가 우리 문으로 (문에 주는 피해 +30%, 문 피해 상한도 +30%)', dmg: 1, taken: 1, gateK: 1.3, gateOnly: true },
+  relic: { name: '보물', desc: '모든 분대가 보물로: 줍기, 호위, 운반자 추격 (줍기 ×1.5, 우리 운반자 받는 피해 −20%)', dmg: 1, taken: 1, pickK: 1.5, carryTaken: 0.8 },
+  altar: { name: '단상', desc: '모든 분대가 단상 원으로: 차지하거나 지킨다 (원 안에서 공격 +10%, 받는 피해 −10%)', dmg: 1, taken: 1, ringDmg: 1.1, ringTaken: 0.9 },
+  check: { name: '견제', desc: '두 분대가 앞선 문파나 남의 운반자를 끊는다 (그 문파에 공격 +15%)', dmg: 1, taken: 1, foeDmg: 1.15 },
+};
 export const WAR_COMMAND_EVERY = 60, WAR_COMMAND_PICK = 12;
 export const MINI_AT = [90, 190];
 export const CHAMPIONS_AT = [60, 120, 180];
