@@ -552,7 +552,11 @@ def grounds(src, gear, *argv):
             shown = compose(src, zid, L, HX)[0]
             shown.save(os.path.join(work, zid + '_art_hi.png'))
             px = PX // HX
-        shown.save(os.path.join(out, f'{zid}_base.webp'), 'WEBP', quality=g.get('q_hi' if shown is not art else 'q', 76), method=6)
+        if shown is art:
+            art.save(os.path.join(out, f'{zid}_base.webp'), 'WEBP', quality=g.get('q_hi' if shown is not art else 'q', 76), method=6)
+        else:  # (이계·심연 땅 픽셀 결 2026-11-30: 연의 픽셀 결, 무손실 — tools/ground_pixel.py)
+            from ground_pixel import save_base
+            save_base(shown, os.path.join(out, f'{zid}_base.webp'), zid)
         meta = {}
         if lamps:
             lm = night_light(art, lamps, glows=neon_glows(g))

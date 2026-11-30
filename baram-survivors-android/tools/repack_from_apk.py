@@ -184,12 +184,37 @@ def main():
     walk_fixes(man)
     ycape_add(gear, assets, man)
     yfx_src_add(gear, assets, man)
+    floor_calm(assets)
     json.dump(man, open(mpath, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(f"replaced {len(old_o)} old 9차 sheets with {len(m['fx'])}")
     # The sheets put in here as png (today's 9차, 격 HD) shrunk as the build does (tools/webp_fx.py): the APK past the
     # 400MB that can be sent otherwise (2026-11-28).
     import subprocess
     subprocess.run([sys.executable, os.path.join(HERE, "webp_fx.py"), assets], check=True)
+
+
+# 바닥을 차분하게 (2026-11-30, 사용자 "선계 레이드 바닥이 너무 어지러워"): a floor tile of 연's own (floor/<terrain>.png, from the APK) whose
+# pattern is too busy under a crowd and the boss's red tiles, toned down where it stands: its contrast round its own mean colour
+# (k), its brightness (gain) and colour (sat) — the same 연 tile, the same seams, only quieter. 선계 (kow_map_cheonsanggyeo): purple
+# interlaced swirls and squares in near-black lines, every 64 px; at 0.3 they are a faint carving in a dusky violet, darker
+# than before so the white 백두선인 and the red marked tiles stand clear of it.
+FLOOR_CALM = {"y_raid_heaven": {"k": 0.3, "gain": 0.88, "sat": 0.8}}
+
+
+def floor_calm(assets):
+    from PIL import Image, ImageEnhance
+    import numpy as np
+    for t, o in FLOOR_CALM.items():
+        p = os.path.join(assets, "floor", t + ".png")
+        if not os.path.isfile(p):
+            continue
+        im = Image.open(p).convert("RGB")
+        a = np.asarray(im).astype(float)
+        m = a.reshape(-1, 3).mean(0)
+        a = (m + (a - m) * o["k"]) * o["gain"]
+        im = ImageEnhance.Color(Image.fromarray(np.clip(a.round(), 0, 255).astype(np.uint8))).enhance(o["sat"])
+        im.save(p, optimize=True)
+        print(f"floor {t} calmed")
 
 
 def ground_webp(src, dst):

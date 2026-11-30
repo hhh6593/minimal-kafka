@@ -216,7 +216,11 @@ def grounds(src, gear, *argv):
             shown = base_hi(src, zid, raw)
             shown.save(os.path.join(work, zid + '_art_hi.png'))
             px = PX // HX
-        shown.save(os.path.join(out, f'{zid}_base.webp'), 'WEBP', quality=78 if shown is art else fz.get('q_hi', 72), method=6)
+        if shown is art:
+            art.save(os.path.join(out, f'{zid}_base.webp'), 'WEBP', quality=78 if shown is art else fz.get('q_hi', 72), method=6)
+        else:  # (이계·심연 땅 픽셀 결 2026-11-30: 연의 픽셀 결, 무손실 — tools/ground_pixel.py)
+            from ground_pixel import save_base
+            save_base(shown, os.path.join(out, f'{zid}_base.webp'), zid)
         lm = light_map(raw, zid)
         # (빛의 세기는 알파로: 게임이 destination-out으로 어둠을 그 알파만큼 덜어 냄)
         z0 = Image.new('L', lm.size, 0)
