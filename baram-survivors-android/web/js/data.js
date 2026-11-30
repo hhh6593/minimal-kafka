@@ -2471,7 +2471,7 @@ export const RAIDS = [
     monsters: ['sh_bangpae', 'sh_aksa', 'sh_josa', 'sh_saryeong'], boss: { id: 'sh_asura', name: '각성한 아수라', scale: 1.5 },
     patterns: ['sixarms', 'cross', 'ring', 'plus'], patterns1: ['thunder', 'sixarms'], patterns2: ['stomp', 'meteor'], fx: '140',
     intro: '폐허의 고택에서 깨어난 여섯 팔의 아수라. 사방으로 뻗는 팔의 난무를 피하라. 암흑의 결정을 떨어뜨린다' },
-  { id: 'raid_amheuk', v5: true, bossHpK: 0.85, bgm: 'bs_darkking', raid: true, title: '어둠의 왕', after: 'raid_asura',
+  { id: 'raid_amheuk', v5: true, bossHpK: 0.78, /* (2026-11-30 권장 전투력: 0.85 → 0.78 — 권장 장비로 0/4) */ bgm: 'bs_darkking', raid: true, title: '어둠의 왕', after: 'raid_asura',
     lines: {'enter': '사흉도 아수라도 내 그림자였을 뿐. 암흑왕이 직접 상대해 주마.', 'p1': '해를 가려라. 어둠이 내 군대다!', 'p2': '빛 한 조각만 남겨 주지. 그곳까지 걸어가 보아라.', 'summon': ['어둠 속의 것들아, 나와라!', '죽은 고택의 망자들아!'], 'kill': ['어둠에 삼켜졌다.', '빛은 없다.'], 'killHealer': '빛을 비추던 자부터 꺼 버렸다.', 'low': '이 어둠이… 걷히는가…', 'enrage': '일식이다! 세상의 빛을 모두 거두어라!', 'death': '어둠은… 다시… 온다…'},
     name: '암흑왕 레이드', lv: '공대', terrain: 'y_raid_amheuk', level: 32, open: 'sh_afterlife',
     monsters: ['sh_josa', 'sh_hyeolmok', 'sh_tou', 'sh_danseok'], boss: { id: 'sh_amheuk', name: '암흑왕', scale: 1.9 },

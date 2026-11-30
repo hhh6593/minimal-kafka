@@ -21,7 +21,7 @@
 import { frameBox, drawLayers, dyeImage, dropCostume, aiCostume, loadCostumes } from './costume.js';
 import { raidField, raidSeals, sealGuard } from './abyss.js';
 import { gwoeWeek, isMend, movesSelf, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
-import { SPECIAL, specialBase, specialName, DRAGON_LOOK, ABYSS_BASE, STAR_MAX, cpScale, cpUnscale } from './items.js';
+import { SPECIAL, specialBase, specialName, DRAGON_LOOK, ABYSS_BASE, STAR_MAX, cpScale, cpUnscale, raidRec, raidRecOn } from './items.js';
 import { GEAR as GEAR_LINES, RAID_GEAR, raidTier, hasShield, gearName } from './avatar.js';
 import { LEAGUE_TIERS, TIER_REWARD, leagueOf, leagueTier, leagueApply, seasonOf, seasonDaysLeft, warRule, GUILD_SKILLS, GUILD_MAX, GUILD_COST, guildOf, guildCan, guildBuy, guildReset, guildEarn, guildK, leagueGoals, leagueGoalDef, leagueGoalBump, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, foeGuildLv, foeGuildK, FOE_GUILD_LV, raidAffix } from './league.js';
 
@@ -6506,6 +6506,9 @@ function raidSetup() {
   W.refHp = W.U * 22;
   // The raid's rung as a 전투력 (RAID_CP): every raider's strength and the hero's are taken against it (applyPersonas).
   W.raidCp = RAID_CP(G.level);
+  // (2026-11-30: the end raids' 권장 전투력, items.js RAID_REC — the boss's life by the hero's 전투력 against it: raidRecHpK. The raiders and
+  //  the hero's own blow stay on the rung above: taking every raider against the 권장 made the crowd weaker and the raid a coin toss, 21% at the 권장)
+  W.recCp = raidRecOn(G.stage) ? raidRec(G.stage) : 0;
   W.teams = [
     { id: 0, name: '공격대', color: '#7cf08a', cmd: null, squads: [], spawn: W.camp.slice(), kills: 0, troops: [] },
     { id: 1, name: (G.boss && G.boss.name) || (st.boss && st.boss.name) || '보스', color: '#ff7a6a', cmd: null, squads: [], spawn: W.lair.slice(), kills: 0, troops: [] }, // (신 용궁 탑: the floor's guardian first)
@@ -7684,7 +7687,15 @@ function raidSpot(r0 = 4, r1 = 9) {
 function raidBossHp() {
   const G = A.G(), W = G.war;
   // (심연 개편: 피의 제단은 곁 섬을 오가는 만큼 덜; QA 2026-11-28: 사흉수·아수라·암흑왕은 최고 장비로도 절반이 시간 초과라 0.85 — data.js bossHpK)
-  return W.U * RAID_BOSS_U * (W.crowdK || 1) * (G.stage.bossHpK || 1);
+  return W.U * RAID_BOSS_U * (W.crowdK || 1) * (G.stage.bossHpK || 1) * raidRecHpK(W);
+}
+// (2026-11-30 권장 전투력: the boss's life by the hero's 전투력 against the raid's rung — 1 at the 권장, ×(rung/cp)^exp under it (10% under
+//  ×1.17), a little less over it; the raid's 노림수·낙인·자객 as they were)
+const RAID_REC_HP = { exp: 2.5, lo: 0.75, hi: 1.8, at: 0.92 }; // (at: the 전투력 where the life is as before, a share of the 권장 — at the 권장 ×0.81, 10% under ×1.06, 20% under ×1.42; exp 1.5·at 0.93 left the bots no gradient: 67% at the 권장 and 67% 10% under)
+function raidRecHpK(W) {
+  if (!W.raid || !W.recCp) return 1;
+  const cp = W.heroCp || (A.combatPower ? A.combatPower(A.G().cls) : W.recCp);
+  return clamp(Math.pow(W.recCp * RAID_REC_HP.at / Math.max(1, cp), RAID_REC_HP.exp), RAID_REC_HP.lo, RAID_REC_HP.hi);
 }
 // (3~4 minutes now, 5 at most: at 23500 the raids of an active hero fell at 4:50~6:40.)
 const RAID_BOSS_U = 13000; // with the hero's larger share (heroK): the raiders alone no longer finish an easy raid in time (at 21500 they did at 7:19 now and then)
