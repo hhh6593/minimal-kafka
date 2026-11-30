@@ -5903,6 +5903,7 @@ function heroSpeed() {
     * (G.buffs.g_speed > G.t ? 1 + (G.buffs.g_speedK || 0) : 1) * held
     * (G.buffs.swift > G.t ? 1 + PROCS.swift.k : 1) * (G.buffs.chosang > G.t ? 1 + UTIL.chosang.speed : 1)
     * (G.hunt ? Hunt.speedK() : 1) // 사냥 기믹: 기세 1단
+    * (G.war && War.speedK ? War.speedK() : 1) // 통합 대항전: 보물 운반 중
     * (!G.war && clsFeel().runSpeed && G.t - (G.lastCastT ?? -9) < 0.6 ? 1 + clsFeel().runSpeed : 1); // (이동 사격: data.js CLASS_FEEL runSpeed)
 }
 

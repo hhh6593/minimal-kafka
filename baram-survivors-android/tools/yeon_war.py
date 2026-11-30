@@ -50,6 +50,10 @@ WARS = {
     # 백호 난투 (엔드게임 2차, 2026-11-28): its own small field — 연's 백호성 정전 마당 (the 백호 statue's hall of the same siege),
     # 32x36 tiles inside its walls, left and right alike (the fight was on the whole 74x52 castle, its camps drawn in).
     'nanjeon': ('Maps_5200.unity3d', 'kow_zodiac_whitetiger_siege_01_01_place1', (6, 6, 54, 60)),
+    # 통합 대항전 (2026-11-30): the whole walled 백호성 — its outer yard all round (the four guilds' camps in its corners) and the
+    # 정전 compound in the middle, entered by its four ways (the south gatehouse, the west and east gateways between the
+    # pavilions, the north way between the two halls), the stone dais in the compound's middle as the 단상. 78x60 tiles.
+    'grand': ('Maps_5200.unity3d', 'kow_zodiac_whitetiger_siege_00_00_castle', (24, 24, 141, 114)),
 }
 # The world-boss arenas used before (FLOOR_OPEN's rule is theirs).
 OLD_ARENAS = {
@@ -339,7 +343,10 @@ def walk_grid(blk, cols, rows):
 
 # Doorways out of a field cut from a room (game tiles x0, y0, x1, y1 inclusive), shut: 백호 난투's hall's north stair and south
 # gate led two tiles out to the crop's edge — dead ends a leap or a shove could land in (wallscan, 2026-11-28).
-SHUT = {'nanjeon': [(15, 3, 16, 3), (15, 32, 16, 34)]}
+SHUT = {'nanjeon': [(15, 3, 16, 3), (15, 32, 16, 34)],
+        # 통합 대항전: the castle's own south gate (its passage under the gatehouse, drawn shut) and the strip outside the
+        # south wall it led to — the fight is inside the walls; the road up to the gatehouse stays open.
+        'grand': [(36, 56, 39, 56), (0, 57, 77, 57)]}
 
 
 def shut(war, walk):
