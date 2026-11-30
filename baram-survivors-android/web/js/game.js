@@ -21905,8 +21905,12 @@ function drawHero(now, hidden, xray = false) {
     drawYhero(G.cls.id, p.gear ? p.gear.armor : 0, p, p.x, y, 'idle', 0.45);
     return;
   }
-  // 연's ring at the player's own feet (FXs player_foot), turning under the hero all the while.
-  if (M.fx.k_x_hero_foot && !hidden) { const g = glideAt(p); drawFx('k_x_hero_foot', g.x, g.y + 2, now, 1.3, 0, 'bottom', true); }
+  // 연's ring at the player's own feet (FXs player_foot). Held on one bright frame: its 10-frame loop fades from dark to bright
+  // and snaps back, which read as a blink (사용자 2026-11-30 "내 캐릭터를 식별하는 초록원은 깜빡이지 않게 해줘 거슬려").
+  if (M.fx.k_x_hero_foot && !hidden) {
+    const g = glideAt(p), d = durs('k_x_hero_foot'), k = Math.min(8, d.length - 1);
+    drawFx('k_x_hero_foot', g.x, g.y + 2, d.slice(0, k).reduce((a, b) => a + b, 0) + d[k] / 2, 1.3, 0, 'bottom', false);
+  }
   // 연's own figure for the class, in the outfit of the armour worn.
   const yPose = p.moving || p.stepping ? 'walk' : p.poseT > 0 ? p.pose : 'idle';
   // After a dash: fading copies along the way, and the last of the way slid, not popped.
