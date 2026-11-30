@@ -18,6 +18,7 @@
 //   - 레이드 (공대): a raid is fought on the same fighters — the hero and twenty-four raiders against
 //     the raid's boss and servants, which stay game.js's monsters (see the 레이드 section).
 
+import { guideSteps, openGuide, guideOpen, closeGuide } from './warguide.js';
 import { frameBox, drawLayers, dyeImage, dropCostume, aiCostume, loadCostumes } from './costume.js';
 import { raidField, raidSeals, sealGuard } from './abyss.js';
 import { gwoeWeek, isMend, movesSelf, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
@@ -379,6 +380,7 @@ function injectUi() {
   #war-sb .sb-stat .sk { display: inline-block; border: 1px solid #5a4630; padding: 1px 5px; margin: 2px; } #war-sb .sb-stat .sk small { color: #9a8a70; margin-left: 3px; }
   #war-sb .sb-stat .rec { margin: 6px 0; font-size: 11px; }
   body.war #map-tab { display: none; }
+  body:not(.war) #war-guide-open { display: none; }
   #jaeng-share { position: relative; height: 5px; margin-top: 2px; display: flex; background: rgba(0,0,0,0.6); }
   #jaeng-share i { display: block; height: 100%; }
   #jaeng-share span { position: absolute; left: 0; right: 0; top: 5px; text-align: center; font: 9px G9, sans-serif; color: #f4e2c0; text-shadow: 0 1px 0 #000; white-space: nowrap; }
@@ -460,6 +462,9 @@ function injectUi() {
       k.onclick = e => { e.stopPropagation(); warTactic(kind); };
       tc.append(k);
     }
+    // 대항전 가이드 보기 (the menu): every step of this war and role, the war held while it is open.
+    const gb = document.getElementById('war-guide-open');
+    if (gb) gb.onclick = () => guideAll();
     // 대항전 지휘 선택: once a minute, four choices for the guild's squads (warCommands).
     const wc = document.createElement('div');
     wc.id = 'war-cmd';
@@ -510,7 +515,7 @@ export function openBoard() {
     <div class="wb-row">${roleBtns}</div>
     <div class="wb-info"><b>${ROLES[pickRole].name}</b>: ${ROLES[pickRole].desc}<br>역할 보너스: ${ROLES[pickRole].bonus}</div>
     ${loadoutHtml(cls, pickRole)}
-    <div class="wb-row wb-actions"><button class="btn" id="wb-back">마을로</button><button class="btn" id="wb-go"${w.locked ? ' disabled' : ''}>${w.jaeng && w.practice ? '연습 출전' : '출전'}</button></div>`;
+    <div class="wb-row wb-actions"><button class="btn" id="wb-back">마을로</button><button class="btn" id="wb-guide" title="처음 하는 전장과 역할에서 단계별 안내를 띄웁니다. 전투 중 메뉴의 대항전 가이드 보기는 늘 쓸 수 있습니다">가이드: ${A.settings().warGuide !== false ? '켬' : '끔'}</button><button class="btn" id="wb-go"${w.locked ? ' disabled' : ''}>${w.jaeng && w.practice ? '연습 출전' : '출전'}</button></div>`;
   box.querySelectorAll('[data-war]').forEach(b => { b.onclick = () => { pickWar = b.dataset.war; openBoard(); }; });
   box.querySelectorAll('[data-role]').forEach(b => { b.onclick = () => { pickRole = b.dataset.role; openBoard(); }; });
   box.querySelectorAll('[data-side]').forEach(b => { b.onclick = () => { pickSide = b.dataset.side; openBoard(); }; });
@@ -518,6 +523,7 @@ export function openBoard() {
     b.onclick = () => { const [kind, tier, sp] = b.dataset.wear.split('|'); A.wear(kind, +tier, sp || null); openBoard(); };
   });
   document.getElementById('wb-back').onclick = () => A.enterTown(cls);
+  document.getElementById('wb-guide').onclick = () => { const st = A.settings(); st.warGuide = st.warGuide === false; A.saveSettings(); openBoard(); };
   const lc = document.getElementById('lg-claim');
   if (lc) lc.onclick = () => { leagueClaim(); openBoard(); };
   box.querySelectorAll('[data-gsk]').forEach(b => { b.onclick = () => { if (guildBuy(pr, b.dataset.gsk)) { A.saveProgress(); A.audio().play('levelup'); } guildOpen = true; openBoard(); }; });
@@ -732,6 +738,7 @@ function setup() {
   document.body.classList.add('war');
   W.idle = pendingWar.idle;
   warmLooks(W);
+  guideReady(W);
 }
 
 function blankStats() {
@@ -1087,6 +1094,7 @@ export const War = {
   /** True while the opening count runs: the field waits. */
   hold: dt => {
     const W = A.G().war;
+    if (W && guideOpen()) return true; // (대항전 가이드: the war waits while it is open)
     if (!W || W.countdown <= 0) return false;
     const before = Math.ceil(W.countdown - 1);
     W.countdown -= dt;
@@ -1106,6 +1114,9 @@ export const War = {
     if (G.war.raid) return [cx, cy];
     // Test (__warCam = [x, y]): the camera on a spot of the field instead of the hero.
     if (window.__warCam) { cx = Math.round(window.__warCam[0] - VW / 2); cy = Math.round(window.__warCam[1] - VH / 2); }
+    // 대항전 가이드: on the step's spot of the field.
+    const gc = G.war.guideCam;
+    if (gc && guideOpen()) { cx = Math.round(gc[0] - VW / 2); cy = Math.round(gc[1] - VH / 2); }
     return [m.w > VW ? clamp(cx, 0, m.w - VW) : Math.round((m.w - VW) / 2), m.h > VH ? clamp(cy, 0, m.h - VH) : Math.round((m.h - VH) / 2)];
   },
   openBoard: () => openBoard(),
@@ -2358,7 +2369,9 @@ function guard(W, m, sec) {
 }
 
 function onScreen(b) {
-  const G = A.G(), c = window.__warCam, x = c ? c[0] : G.player.x, y = c ? c[1] : G.player.y;
+  // (the camera's own middle, as render() last set it: it is held at the field's edges, taken to a spot by the 대항전 가이드)
+  const G = A.G(), c = window.__warCam, m = Array.isArray(G.camAt) ? G.camAt : null;
+  const x = c ? c[0] : m ? m[0] + A.VW() / 2 : G.player.x, y = c ? c[1] : m ? m[1] + A.VH() / 2 : G.player.y;
   return Math.abs(b.x - x) < A.VW() / 2 + 60 && Math.abs(b.y - y) < A.VH() / 2 + 80;
 }
 // The fighters' skills are drawn by the hero's own cast (aiCast → game.js castAs): the same pictures at the same size
@@ -2815,7 +2828,7 @@ function afk() {
   if (G.dead || W.t <= AFK_AFTER || G.t - (W.movedT || 0) <= AFK_AFTER) return false;
   if (W.flags && W.flags.some(f => heroIn(W, f.x, f.y, 2.2))) return false;
   if (W.seals && W.seals.some(f => heroIn(W, f.x, f.y, 2.2))) return false;
-  if (W.cart && heroIn(W, W.cart.tx, W.cart.ty, 3)) return false;
+  if (W.cart && heroIn(W, W.cart.tx, W.cart.ty, CART.ring)) return false;
   return true;
 }
 
@@ -3158,7 +3171,7 @@ function holdsZone(W, b) {
   if (W.seals) for (const f of W.seals) if (f.owner !== team && (z = at(f.x, f.y, 2.2))) return z;
   for (const zn of W.zones || []) if (zn.owner !== team && (z = at(zn.x, zn.y, 1.5))) return z;
   for (const [s, r] of [[W.shrine, SHRINE.r], [W.jshrine, JSHRINE.r]]) if (s && (s.state === 'up' || s.state === 'soon') && (z = at(s.x, s.y, r))) return z;
-  if (W.mode === 'escort' && W.cart && (z = at(W.cart.tx, W.cart.ty, 3))) return z;
+  if (W.mode === 'escort' && W.cart && (z = at(W.cart.tx, W.cart.ty, CART.ring))) return z;
   if (W.ram && W.ram.state === 'up' && (z = at(W.ram.tx, W.ram.ty, 2.5))) return z;
   return null;
 }
@@ -3272,7 +3285,7 @@ function cartPos(W) {
 }
 function escort(W, dt) {
   const G = A.G(), c = W.cart, att = W.attacker;
-  const [n0, n1] = countAt(W, c.tx, c.ty, 3);
+  const [n0, n1] = countAt(W, c.tx, c.ty, CART.ring);
   const na = att === 0 ? n0 : n1, nd = att === 0 ? n1 : n0;
   c.moving = false;
   // (Moved by the attack alone in its ring, or two or more ahead of the defence there, as a 거점 turns: one
@@ -3282,9 +3295,9 @@ function escort(W, dt) {
     const v = c.speed * (c.boost > G.t ? 1.6 : 1) * (1 + 0.1 * Math.min(4, lead - 1)) * (nd ? 0.6 : 1);
     c.i = Math.min(W.path.length - 1, c.i + v * dt);
     c.moving = true;
-    for (const b of W.alive[att]) if (!b.gate && Math.hypot(b.tx - c.tx, b.ty - c.ty) <= 3) credit(b, 'obj', dt * 2);
+    for (const b of W.alive[att]) if (!b.gate && Math.hypot(b.tx - c.tx, b.ty - c.ty) <= CART.ring) credit(b, 'obj', dt * 2);
   } else if (nd) {
-    for (const b of W.alive[1 - att]) if (!b.gate && Math.hypot(b.tx - c.tx, b.ty - c.ty) <= 3) credit(b, 'obj', dt * 1.5);
+    for (const b of W.alive[1 - att]) if (!b.gate && Math.hypot(b.tx - c.tx, b.ty - c.ty) <= CART.ring) credit(b, 'obj', dt * 1.5);
   }
   cartPos(W);
   // (the half's seconds when its furthest was reached: two carts held at the same spot — 75% : 75%, the 본당's steps — went
@@ -6210,6 +6223,9 @@ function showResult(W) {
 }
 
 function leaveWar(again) {
+  closeGuide();
+  const gk0 = document.getElementById('war-guide-open');
+  if (gk0) gk0.hidden = true;
   const G = A.G();
   const cls = G ? G.cls : A.chosenClass(), raid = G && G.war && G.war.raid ? G.stage : null;
   const btn = document.getElementById('war-sb-btn');
@@ -6471,6 +6487,7 @@ export function raidRevives(level) {
 const dk = (x, y) => (x + 1000) * 10000 + (y + 1000);
 
 function raidSetup() {
+  { const gk = document.getElementById('war-guide-open'); if (gk) gk.hidden = true; } // (대항전 가이드: the wars only)
   const G = A.G(), st = G.stage, p = G.player, set = A.settings();
   const roles = rolesFor(G.cls);
   const role = raidRoleOf(G.cls);
@@ -7826,6 +7843,7 @@ async function startJaeng(cls, role, opts = {}) {
 }
 
 function jaengSetup() {
+  { const gk = document.getElementById('war-guide-open'); if (gk) gk.hidden = true; } // (대항전 가이드: the wars only)
   const G = A.G();
   const { def, role, jaeng } = pendingWar;
   const M = A.M(), mp = M.ywar[def.id];
@@ -9066,7 +9084,7 @@ function drawGround() {
       ctx.fillRect(x * TILE + TILE / 2 - 2, y * TILE + TILE / 2 - 2, 4, 4);
     }
     ctx.restore();
-    ring(W.cart.tx, W.cart.ty, 3, W.attacker === 0 ? '#58e868' : '#ff4a3a');
+    ring(W.cart.tx, W.cart.ty, CART.ring, W.attacker === 0 ? '#58e868' : '#ff4a3a');
   }
 }
 
@@ -9634,6 +9652,18 @@ function warProps() {
 }
 War.props = () => warProps();
 
+// 주작 불씨 수레 (2026-11-30, "화물이 너무 작아서 잘 보이지 않아, 화물 이미지도 아닌 것 같고"): war_cart (MapObjects 0146)
+// came out of tools/yeon_war.py drawn empty (a clear 2000 px square: only the name was seen), so the cart is 연's covered
+// supply wagon (0145, war_cart3) at CART.k, warmed to the 주작's red, a glow of the 불씨 under it and the push's bar above.
+// Its ring (3 tiles, drawGround, escort's countAt and holdsZone) holds the whole wagon: what is drawn is what is pushed.
+const CART = { k: 1.5, tint: 'sepia(0.35) saturate(1.7) hue-rotate(-12deg) brightness(1.08)', barW: 96, ring: 3 };
+/** The wagon's picture on the field (world pixels): its feet on the cart's place. */
+function cartRect(W) {
+  const im = A.pic('prop/war_cart3.png'), w = Math.round((im && im.width ? im.width : 101) * CART.k), h = Math.round((im && im.width ? im.height : 81) * CART.k);
+  const x = W.cart.x, y = W.cart.y + 4;
+  return { x: Math.round(x - w / 2), y: Math.round(y - h), w, h };
+}
+
 function drawWarProp(W, b) {
   const G = A.G(), ctx = A.ctx;
   const prop = (name, x, y, k = 1, alpha = 1) => {
@@ -9657,11 +9687,23 @@ function drawWarProp(W, b) {
     ctx.textAlign = 'center';
     drawLabel(`${f.name} 거점`, b.x, b.y + 12, f.owner === 0 ? '#9ff08a' : f.owner === 1 ? '#ff9a8a' : '#efe3c2', 'bold 12px G11');
   } else if (b.wprop === 'cart') {
-    prop('war_cart', b.x, b.y, 1);
-    ctx.font = 'bold 10px G9';
+    const r = cartRect(W), c = W.cart, n = W.path.length - 1, im = A.pic('prop/war_cart3.png');
+    // The 불씨's glow on the road under it.
+    ctx.save();
+    const gl = ctx.createRadialGradient(b.x, b.y - 8, 4, b.x, b.y - 8, r.w * 0.6);
+    gl.addColorStop(0, `rgba(255,150,40,${c.moving ? 0.42 : 0.3})`);
+    gl.addColorStop(1, 'rgba(255,120,20,0)');
+    ctx.fillStyle = gl;
+    ctx.beginPath();
+    ctx.ellipse(b.x, b.y - 8, r.w * 0.6, r.w * 0.24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    if (im && im.width) ctx.drawImage(A.tinted(im, CART.tint), r.x, r.y, r.w, r.h);
+    // The push: how far along the road, in the side's colour that is escorting it (above, as the gate's).
+    A.bar(b.x - CART.barW / 2, r.y - 10, CART.barW, 6, c.i / n, W.attacker === 0 ? '#3ad04a' : '#e8402a');
     ctx.textAlign = 'center';
-    drawLabel('주작 불씨 수레', b.x, b.y + 12, '#ffd27a', '10px G9');
-    if (W.cart.moving && A.M().fx.k_m_sammae && Math.random() < 0.05 && fxOk()) A.addFx('k_m_sammae', b.x, b.y - 30, { scale: 0.4 });
+    drawLabel(`주작 불씨 수레 ${Math.round(c.i / n * 100)}%${c.jam > G.t ? ' 멈춤' : c.moving ? ' ▶' : ''}`, b.x, r.y - 13, '#ffd27a', 'bold 11px G9');
+    if (c.moving && A.M().fx.k_m_sammae && Math.random() < 0.05 && fxOk()) A.addFx('k_m_sammae', b.x, r.y + 18, { scale: 0.5 });
   } else if (b.wprop === 'gate') {
     prop('war_door', b.x, b.y - 6, 1);
     const g = W.gate;
@@ -9676,7 +9718,8 @@ function drawWarProp(W, b) {
     ctx.textAlign = 'center';
     drawLabel(W.gate.team === 0 ? '쪽문 (우리 출입구)' : '쪽문', b.x, b.y + 8, W.gate.team === 0 ? '#9ff08a' : '#ff9a8a');
   } else if (b.wprop === 'crate') {
-    prop('war_cart3', b.x, b.y, 0.45) || prop('field_barrel', b.x, b.y, 0.5);
+    // (a barrel: the 보급's own look, apart from the 주작전's wagon, which is war_cart3 drawn large)
+    prop('field_barrel', b.x, b.y, 0.42) || prop('war_cart3', b.x, b.y, 0.45);
     ctx.font = '8px G7';
     ctx.textAlign = 'center';
     drawLabel('보급', b.x, b.y + 8, '#ffd27a');
@@ -9732,8 +9775,9 @@ function mmBack(W) {
 }
 function drawWarMinimap(G, W, ctx) {
   if (W.raid || (window.__dbgWar && window.__dbgWar.nomm)) return;
-  if (A.mmView('war').mode === 'fold') { A.mmFoldTab('war', 8 * (A.canvas.width / (A.boxOf(A.canvas).width || A.canvas.width)), 64 * (A.canvas.width / (A.boxOf(A.canvas).width || A.canvas.width))); return; }
+  if (A.mmView('war').mode === 'fold') { const dd = A.canvas.width / (A.boxOf(A.canvas).width || A.canvas.width); W.mmBox = [8 * dd, 64 * dd, 44 * dd, A.MM_KEY_H * dd]; A.mmFoldTab('war', 8 * (A.canvas.width / (A.boxOf(A.canvas).width || A.canvas.width)), 64 * (A.canvas.width / (A.boxOf(A.canvas).width || A.canvas.width))); return; }
   const r = mmRect(W), d = r.d, p0 = G.player, T = A.mmFrame('war', r, W.map.w, W.map.h, p0.x, p0.y), ts = TILE * T.k;
+  W.mmBox = [r.x, r.y, r.w, r.h];
   const X = tx => T.X((tx + 0.5) * TILE), Y = ty => T.Y((ty + 0.5) * TILE);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -9821,7 +9865,12 @@ function hud() {
   const boxW = 54 * u, boxH = 18 * u, bx = cw / 2 - boxW / 2, by0 = 4 * u,
     barW = Math.min(190 * u, cw / 2 - boxW / 2 - 12 * u, Math.max(room, 60 * d));
   if (W.jaeng) jaengHud(G, W, ctx, cw, ch, u, d);
-  else for (const t of [0, 1]) {
+  else {
+    // (대항전 가이드: where the gauges are, canvas pixels)
+    const L = bx - 4 * u - barW - u, R = bx + boxW + 4 * u + barW + u;
+    W.hudBox = { bars: [L, by0 - 2 * u, R - L, boxH], ours: [L, by0 - u, barW + 2 * u, 16 * u], theirs: [bx + boxW + 3 * u, by0 - u, barW + 2 * u, 16 * u], timer: [bx, by0 - 2 * u, boxW, boxH] };
+  }
+  if (!W.jaeng) for (const t of [0, 1]) {
     const x = t === 0 ? bx - 4 * u - barW : bx + boxW + 4 * u;
     ctx.fillStyle = 'rgba(0,0,0,0.7)';
     ctx.fillRect(x - u, by0 - u, barW + 2 * u, 16 * u);
@@ -9861,6 +9910,7 @@ function hud() {
   } else if (W.mode === 'siege') line += W.gateDown ? `, 성문 붕괴, 수성대장 ${Math.round(hpk(W.teams[1 - W.attacker].cmd) * 100)}%` : `, 현무 성문 ${Math.ceil(W.gate.hp / W.gate.maxHp * 100)}%, ${W.attacker === 0 ? '우리가 공성' : '우리가 수성'}`;
   ctx.font = `${Math.round(10 * u)}px G9`;
   if (line) hudText(line, cw / 2, 32 * u, '#ffd27a');
+  if (line && W.hudBox) { const lw = ctx.measureText(line).width + 6; W.hudBox.line = [cw / 2 - lw / 2, 32 * u - 12 * u, lw, 16 * u]; }
   if (W.raid) drawTaskHud(G, W, ctx, cw, ch, u);
   else if (!W.jaeng) drawCmdHud(G, W, ctx, cw, ch, u);
   if (!W.raid) drawTacHud(G, W, ctx, cw, ch, u, (W.jaeng ? 58 : 81) * u);
@@ -9911,6 +9961,7 @@ function hud() {
   hudText(`${W.teams[1].name} ${Math.round(hpk(c1) * 100)}%`, cw - 8 * u, by + bh - 1 * u, '#fff');
   ctx.textAlign = 'center';
   hudText('진영대장', cw / 2, by + bh - 1 * u, '#ffd040');
+  if (W.hudBox) W.hudBox.cmdbar = [0, by - 2 * u, cw, bh + 4 * u];
   }
   // The squad's order: an arrow at the screen's edge toward it when off screen.
   const sq = W.hero.squad, o = sq && sq.order;
@@ -9973,6 +10024,7 @@ function hud() {
   ctx.restore();
   drawWarMinimap(G, W, ctx);
   drawCountdown(W);
+  if (W.guideWant) { const st = W.guideWant; W.guideWant = null; showGuide(W, st); }
 }
 /** Each guild's standing for the top bars, by the war's mode. */
 function sideProgress(W) {
@@ -10002,7 +10054,7 @@ function sideProgress(W) {
 function drawCountdown(W) {
   const ctx = A.ctx, cw = A.canvas.width, ch = A.canvas.height, u = Math.max(1, ch / 400);
   const c = W.countdown;
-  if (!(c > 0)) return;
+  if (!(c > 0) || guideOpen()) return;
   const n = Math.ceil(c - 1), frac = c - Math.floor(c);
   const text = n > 0 ? String(n) : '시작';
   const pop = 1 + Math.max(0, frac - 0.75) * 2;
@@ -10446,4 +10498,90 @@ function leagueClaim() {
   A.say(`[문파 리그] 지난 시즌 보상: ${rewardText(L.pending.reward)}`, 'sys');
   L.pending = null;
   A.saveProgress();
+}
+
+// ------------------------------------------------ 대항전 가이드 (2026-11-30; the steps and the overlay: warguide.js)
+// Shown on a war's start (over the opening count, which waits) the first time this war, this role and the two together are
+// fought, unless 대항전 가이드 is turned off (settings.warGuide, the menu and the war board); the menu's 대항전 가이드 보기
+// opens all of it at any time, the war held while it is open (War.hold). The holes are where the things are drawn: the HUD's
+// gauges as hud() and the minimap last drew them (W.hudBox, W.mmBox: canvas pixels), the keys by their boxes, the field's
+// objectives through the camera (the camera is taken to them: War.cam, W.guideCam).
+/** What the guide reads of this war. */
+function guideInfo(W) {
+  const atk = W.mode === 'siege' ? W.attacker === 0 : W.mode === 'escort' ? W.attacker === 0 : true;
+  return { id: W.def.id, mode: W.mode, role: W.role, atk };
+}
+/** On a war's start: what this hero has not seen yet, to be opened over the first HUD drawn. */
+function guideReady(W) {
+  const pb = document.getElementById('war-guide-open');
+  if (pb) pb.hidden = W.raid || W.jaeng || !guideSteps(guideInfo(W), A.settings(), true, false).length;
+  if (W.raid || W.jaeng || W.idle || A.settings().warGuide === false || window.__noWarGuide) return;
+  const st = guideSteps(guideInfo(W), A.settings(), false);
+  A.saveSettings();
+  if (st.length) W.guideWant = st;
+}
+/** The menu's 대항전 가이드 보기: every step of this war and role. */
+function guideAll() {
+  const G = A.G(), W = G && G.war;
+  if (!W || W.raid || W.jaeng || W.over) return false;
+  const st = guideSteps(guideInfo(W), A.settings(), true, false);
+  const rs = document.getElementById('resume');
+  if (rs && !document.getElementById('pause').hidden) rs.click();
+  return showGuide(W, st);
+}
+function showGuide(W, steps) {
+  return openGuide(steps, {
+    targets: s => guideTargets(W, s),
+    prep: s => {
+      const ats = s.at ? (Array.isArray(s.at) ? s.at : [s.at]) : [];
+      const o = ats.find(a => a && a.obj), rs = o && guideObj(W, o);
+      W.guideCam = rs && rs.length ? [rs[0][0] + rs[0][2] / 2, rs[0][1] + rs[0][3] / 2] : null;
+      if (ats.includes('#war-tac')) tacKeys(W, true);
+    },
+    onClose: () => { W.guideCam = null; },
+  }, { last: W.countdown > 0 ? '시작' : '닫기' });
+}
+/** A step's lit places, CSS pixels. */
+function guideTargets(W, s) {
+  const G = A.G(), out = [], list = s.at ? (Array.isArray(s.at) ? s.at : [s.at]) : [];
+  const cb = A.canvas.getBoundingClientRect(), d = A.canvas.width / (cb.width || A.canvas.width), Z = A.Z();
+  const cam = Array.isArray(G.camAt) ? G.camAt : [G.player.x - A.VW() / 2, G.player.y - A.VH() / 2];
+  const fromCanvas = r => r && { x: cb.left + r[0] / d, y: cb.top + r[1] / d, w: r[2] / d, h: r[3] / d };
+  const fromWorld = r => ({ x: cb.left + (r[0] - cam[0]) * Z / d, y: cb.top + (r[1] - cam[1]) * Z / d, w: r[2] * Z / d, h: r[3] * Z / d });
+  for (const a of list) {
+    if (typeof a === 'string' && a.startsWith('hud:')) {
+      const k = a.slice(4);
+      out.push(fromCanvas(k === 'minimap' ? W.mmBox : W.hudBox && W.hudBox[k]));
+    } else if (typeof a === 'string' && a.startsWith('#')) {
+      const e = document.getElementById(a.slice(1));
+      if (!e || e.hidden) continue;
+      const r = e.getBoundingClientRect();
+      if (r.width > 0) out.push({ x: r.left, y: r.top, w: r.width, h: r.height });
+    } else if (a === 'hero') {
+      const p = G.player;
+      out.push(fromWorld([p.x - 26, p.y - 70, 52, 78]));
+    } else if (a && a.obj) for (const r of guideObj(W, a) || []) out.push(fromWorld(r));
+  }
+  return out;
+}
+/** The field's objective as drawn (world pixels, [x, y, w, h] each): its picture, its label and the ring that counts. */
+function guideObj(W, a) {
+  const ringBox = (tx, ty, r, top, bottom) => {
+    const cx = (tx + 0.5) * TILE, cy = (ty + 0.5) * TILE, rx = r * TILE, ry = r * TILE * 0.62;
+    const y0 = Math.min(cy - ry, top ?? cy - ry), y1 = Math.max(cy + ry, bottom ?? cy + ry);
+    return [cx - rx - 3, y0 - 3, rx * 2 + 6, y1 - y0 + 6];
+  };
+  if (a.obj === 'flag') { const f = W.flags && W.flags[a.i || 0]; return f && [ringBox(f.x, f.y, 2.2, f.y * TILE + TILE - 56, f.y * TILE + TILE + 12)]; }
+  if (a.obj === 'scout') { const z = W.zones && W.zones[a.i || 0]; return z && [ringBox(z.x, z.y, 1.5, z.y * TILE + TILE - 8 - 70, z.y * TILE + TILE + 6)]; }
+  if (a.obj === 'cmd') { const c = W.teams[a.team || 0].cmd; return c && [[c.x - 44, c.y - 136, 88, 146]]; }
+  if (a.obj === 'spawn') { const sp = W.teams[a.team || 0].spawn; return [[(sp[0] - 2) * TILE, (sp[1] - 2) * TILE, 5 * TILE, 5 * TILE]]; }
+  if (a.obj === 'cart' && W.cart) { const r = cartRect(W); return [ringBox(W.cart.tx, W.cart.ty, CART.ring, r.y - 26, r.y + r.h + 4)]; }
+  if (a.obj === 'road' && W.path) { const [x, y] = W.path[W.path.length - 1]; return [[(x - 2) * TILE, (y - 2) * TILE, 5 * TILE, 5 * TILE]]; }
+  if (a.obj === 'gate' && W.gate) { const g = W.gate, x = (g.x0 + g.x1 + 1) / 2 * TILE, y = (g.y1 + 1) * TILE; return [[x - 100, y - 150, 200, 150]]; }
+  if (a.obj === 'postern' && W.gate) return (W.def.posterns || []).filter(([, y]) => y === W.gate.y1).map(([x, y]) => [(x + 0.5) * TILE - 40, (y + 1) * TILE - 44, 80, 56]);
+  if (a.obj === 'shrine') {
+    const s = W.shrine && (W.shrine.state === 'up' || W.shrine.state === 'soon') ? [W.shrine.x, W.shrine.y] : (SHRINE_SPOTS[W.def.id] || [])[a.i || 0];
+    return s && [ringBox(s[0], s[1], SHRINE.r, s[1] * TILE + TILE - 110)];
+  }
+  return null;
 }
