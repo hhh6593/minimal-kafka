@@ -4734,7 +4734,9 @@ function openCraft(sink = null) {
   }
   // 레이드 상점: 레이드주화 for today's makers' goods, as the client's raid shop.
   head(`레이드 상점 (레이드주화 ${progress.coins || 0}개)`);
-  const SHOP = [['scroll', 1, 5], ['kalpa', 5, 8], ['silver1', 5, 6], ['silver2', 2, 15], ['essence', 3, 20], ['silver3', 1, 250], ['pearl', 1, 60]];
+  // (레이드 상점 값 올림 2026-11-30, 사용자 "레이드 상점을 통해 재료 구하기 너무 쉬워서 소모 재화량을 대폭 늘려줘": 값 ×SHOP_PRICE_K)
+  const SHOP = [['scroll', 1, 5], ['kalpa', 5, 8], ['silver1', 5, 6], ['silver2', 2, 15], ['essence', 3, 20], ['silver3', 1, 250], ['pearl', 1, 60]]
+    .map(([id, n, price]) => [id, n, Math.round(price * SHOP_PRICE_K)]);
   // 사신수 성물 (파밍 점검 2026-11-28): a piece ★5 takes 36 of its 성물 (8 to make, 28 for the stars), 3~5 a win of its own
   // raid and nothing else — nine wins of the same raid a piece. Once that raid is won, 60 주화 each here (about 5~6 wins).
   for (const [id, gate] of Object.entries(SINSU_GATE)) if (gate.some(r => (progress.raids || {})[r])) SHOP.push([id, 1, SINSU_PRICE]);
@@ -9739,7 +9741,8 @@ window.__capeDrop = (n = 0) => {
 // hunts. Now about 0.38: boss 20%, two leaders 6% each, nine or so champions 0.6% each.)
 // (사용자 2026-11-23: 심연 템치고 드랍률이 너무 높다 — 약 4분의 1로)
 const ABYSS_DROP = { boss: 0.05, mini: 0.015, champ: 0.0015 };
-const SINSU_PRICE = 60; // 레이드 상점: a 사신수 성물 for so many 레이드주화, its raid won (openCraft)
+const SHOP_PRICE_K = 3; // 레이드 상점 재료 값의 배수 (2026-11-30: ×3)
+const SINSU_PRICE = 150; // 레이드 상점: a 사신수 성물 for so many 레이드주화, its raid won (openCraft)
 const SP_PITY = 0.04; // a hunting ground's boss: +4% to drop a special for each boss since the last (rollSpecial)
 // 천장 (파밍 점검 2026-11-28): the rates stay the user's (÷4), the long dry runs go. A floor's boss felled `unique` times
 // in a row with no 고유 at all drops one surely; the 세계석 요새's lord or the 소 왕 felled `taecho` times with no 태초, a 태초
