@@ -273,7 +273,14 @@ let audio;
 const images = {};
 const whiteCache = new Map();
 let Z = 3; // screen pixels per game pixel
-let VW = 320, VH = 180; // view size in game pixels
+let VW = 320, VH = 180; // view size in game pixels (what is drawn: 화면 확대 makes it smaller)
+// 화면 확대 (사용자 2026-11-30: "대규모 컨텐츠할때는 내 캐릭이 잘 안보여, 화면 비율 자체를 확대"): the hunt drawn ZOOM times
+// larger round the hero (ZOOM_STEPS: 기본, 크게, 더 크게; settings.zoom, and settings.zoomBig for a war, a raid or a 쟁 when
+// set). Only the drawing: VW0 × VH0 is the game's own view at 기본, by which the field is filled and a 'screen' spell
+// reaches (viewTiles, viewCrowd, sweepField, hunt.js halfView), so a closer look neither brings the monsters nearer nor
+// shortens a spell. Z, VW, VH are the drawn view's (camera, culling, the ground's cache, the minimap's box, taps).
+let VW0 = 320, VH0 = 180, ZOOM = 1;
+const ZOOM_STEPS = [1, 1.25, 1.5], ZOOM_NAMES = ['기본', '크게', '더 크게'];
 let G = null; // the hunt being played
 let chosenClass = null;
 let settings = loadJson('bs_settings', { bgm: true, sfx: true, numbers: true, bubbles: true });
@@ -1153,8 +1160,42 @@ function resize() {
   canvas.height = Math.round(canvas.clientHeight * r);
   xfReset(); // (a canvas given a size starts again: its transform too)
   Z = zFull * r / full;
+  VW0 = canvas.width / Z;
+  VH0 = canvas.height / Z;
+  ZOOM = zoomWant();
+  Z *= ZOOM;
   VW = canvas.width / Z;
   VH = canvas.height / Z;
+}
+/** Whether the hunt is a crowd's (대항전, 레이드, 쟁): its own 화면 확대 and the hero's mark (heroMarkOn). */
+function bigField() {
+  return !!(G && (G.war || (G.stage && (G.stage.jaeng || G.stage.raid))));
+}
+/** The zoom the hunt is drawn at now (1 out of a hunt: the town and the menus as they were). */
+function zoomWant() {
+  if (!G || !document.body.classList.contains('hunting')) return 1;
+  const v = bigField() && settings.zoomBig !== undefined && settings.zoomBig !== null ? settings.zoomBig : settings.zoom;
+  return ZOOM_STEPS[v] || 1;
+}
+/** World (game pixels) to the canvas's own pixels at the current zoom and camera ([x, y]; the camera before any shake),
+ *  or null out of a hunt. For what is drawn over the field in screen space (a guide's spotlight, a pointer): one place
+ *  for the sum. (The canvas's pixels to CSS pixels: × canvas.clientWidth / canvas.width.) */
+function worldToScreen(x, y) {
+  if (!G || !G.camView) return null;
+  return [(x - G.camView[0]) * Z, (y - G.camView[1]) * Z];
+}
+/** The other way: canvas pixels to world (game pixels), for a tap on the field. */
+function screenToWorld(sx, sy) {
+  if (!G || !G.camView) return null;
+  return [G.camView[0] + sx / Z, G.camView[1] + sy / Z];
+}
+/** 화면 확대 one step on (in a crowd's hunt its own setting, else the common one); from the menu or the Z key. */
+function cycleZoom() {
+  const k = bigField() && settings.zoomBig !== undefined && settings.zoomBig !== null ? 'zoomBig' : 'zoom';
+  settings[k] = ((settings[k] || 0) + 1) % ZOOM_STEPS.length;
+  saveJson('bs_settings', settings);
+  syncSettings();
+  if (G) say(`화면 확대: ${ZOOM_NAMES[settings[k]]}`, 'sys');
 }
 addEventListener('resize', () => {
   resize();
@@ -6032,7 +6073,7 @@ function update(dt) {
 
 /** Tiles from the hero to the edge of the screen, and a little beyond. */
 function viewTiles() {
-  return { w: Math.ceil(VW / TILE / 2) + 1, h: Math.ceil(VH / TILE / 2) + 1 };
+  return { w: Math.ceil(VW0 / TILE / 2) + 1, h: Math.ceil(VH0 / TILE / 2) + 1 }; // (the game's view: 화면 확대 aside)
 }
 
 /** A free tile just outside the screen (as the camera stands: its lead ahead of the hero, camLead). */
@@ -6247,7 +6288,7 @@ function threatK(kind) {
 
 /** How many times the 860 x 400 view the field shows (1 to 2): more monsters, each worth less. */
 function viewCrowd() {
-  return Math.min(1.5, Math.max(1, (VW * VH) / (860 * 400)));
+  return Math.min(1.5, Math.max(1, (VW0 * VH0) / (860 * 400)));
 }
 
 function floorCount(t) {
@@ -9139,7 +9180,10 @@ function hurtEnemy(e, dmg, push = null) {
     if (cf.stop && e.kind && e.kind !== 'treasure' && Math.max(Math.abs(e.tx - p.tx), Math.abs(e.ty - p.ty)) <= 2) hitStop(cf.stop, 'heavy');
   }
   if (e.hp <= 0) killEnemy(e);
-  else audio.play('hit', 'hit', 1, G.allyHitting || G.war ? 1 : clsFeel().rate); // (직업별 손맛: a heavy class's thud, a light one's tick)
+  // 연타 타격음 (사용자 2026-11-30): the hero's own blows each their tick, by what struck (audio.js blow: one a source every
+  // 0.05 s, a crowd struck at once one); a companion's still the field's shared 'hit'. (직업별 손맛: a heavy class's thud, a light one's tick)
+  else if (!G.allyHitting) audio.blow(G.procHitting ? 'proc' : G.blowSrc || 'hero', G.war ? 1 : clsFeel().rate);
+  else audio.play('hit', 'hit', 1, 1);
   return dmg;
 }
 
@@ -10083,7 +10127,7 @@ function clearStage() {
  */
 function sweepField() {
   const p = G.player, run = G;
-  const reach = Math.hypot(VW, VH) * 0.6;
+  const reach = Math.hypot(VW0, VH0) * 0.6;
   for (const e of G.enemies.slice()) {
     if (e.kind === 'boss') continue;
     const d = Math.hypot(e.x - p.x, e.y - p.y);
@@ -10690,8 +10734,10 @@ function castNow(skill, st) {
   const spark = MELEE_LOOK[G.cls.id] ? null : sparkOf(skill.id, def);
   const smite = (o, d, push) => {
     G.spark = spark;
+    G.blowSrc = skill.id; // (연타 타격음: each skill's blows their own ticks)
     const r = hurtEnemy(o, d, push);
     G.spark = null;
+    G.blowSrc = null;
     return r;
   };
   // 연's Cast → Shot → Hit, where it has the pieces: the call over the hero (독수리소환's eagle,
@@ -15028,14 +15074,16 @@ function castUlt() {
           if (target.hp <= 0) return;
           fxOn(tfx, target, { scale: 1.2 + 0.1 * k });
           if (k === 4 && def.hit && M.fx[def.hit] && def.hit !== tfx) fxOn(def.hit, target, { scale: 1.4 });
+          G.blowSrc = 'ult';
           hurtEnemy(target, base * 1.6);
+          G.blowSrc = null;
           G.shake = Math.max(G.shake, 0.12);
           if (k === 4) around(target.tx, target.ty, 1.5).forEach(e => { if (e !== target && e.hp > 0) hurtEnemy(e, base); });
         });
       }
     }
   } else {
-    const strike = (e, k) => { if (e.hp > 0) hurtEnemy(e, base * k); };
+    const strike = (e, k) => { if (e.hp > 0) { G.blowSrc = 'ult'; hurtEnemy(e, base * k); G.blowSrc = null; } };
     G.ultHits = 0;
     if (ultCine9(def, strike)) return ultExtras(def);
     const run = ULT_MECH[def.mech] || ULT_MECH.rain;
@@ -19602,6 +19650,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') castUlt();
   if (e.code === 'KeyQ') castUtil();
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') Hunt.dash(); // 사냥 기믹: 질주
+  if (e.code === 'KeyZ' && G && !G.over && !e.repeat && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) cycleZoom(); // 화면 확대
 });
 addEventListener('keyup', e => keys.delete(e.code));
 const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
@@ -21148,6 +21197,7 @@ function render(now) {
     else drawMenuBackdrop(now);
     return;
   }
+  if (zoomWant() !== ZOOM) resize(); // (화면 확대 changed, or a crowd's hunt began: drawn at its zoom from this frame)
   const p = G.player;
   let [camX, camY] = camFollow(now, camLead(now));
   // 대항전 (war.js): the camera stays on the battlefield's map.
@@ -21262,6 +21312,8 @@ function render(now) {
   if (G.windup) drawWindup();
   // (f.floor: a picture laid on the ground — 아공간전개's domain — drawn under the bodies, not over them)
   for (const f of G.fxs) if (f.floor && f.t >= 0) (fxCur = f), drawFx(f.id, f.x, f.y, f.loop ? now : f.t, f.scale, f.rot, f.anchor, f.seenLoop ? fxLife(f.id) : f.loop, f.flip, f.tint);
+  const marked = heroMarkOn();
+  if (marked) drawHeroRing(p, now); // (내 캐릭터 표시: under every foot)
 
   // Bodies, back to front.
   const seenProps = (G.war && !G.war.raid) || G.arena ? [] : G.broken ? propsInView(camX, camY).filter(b => !G.broken.has(b.x + ',' + b.y)) : propsInView(camX, camY); // 사냥 기믹: broken jars
@@ -21270,6 +21322,7 @@ function render(now) {
   bodies.push(p);
   sortByFeet(bodies);
   const hidden = G.buffs.stealth > G.t;
+  const heroAt = marked ? bodies.indexOf(p) : -1, xray = heroAt >= 0 && heroCovered(bodies, heroAt);
   for (const b of bodies) {
     if (b.war) {
       War.drawBody(b);
@@ -21349,6 +21402,7 @@ function render(now) {
       if (im && im.width) ctx.drawImage(im, Math.round(b.x - 6), Math.round(b.y - b.m.h * s - (b.kind ? 26 : 16)), 12, 12);
     }
   }
+  if (xray) drawHero(now, hidden, true); // (내 캐릭터 표시: seen through who stands in front of it)
   drawAuraIcons();
   for (const d of G.dying) {
     // Thrown back over the first quarter second.
@@ -21508,6 +21562,7 @@ function render(now) {
     ctx.fillRect(bx, by, Math.round(28 * Math.max(0, p.hp / p.maxHp)), 2);
     ctx.fillStyle = '#2a9a14';
     ctx.fillRect(bx, by + 2, Math.round(28 * Math.max(0, p.hp / p.maxHp)), 1);
+    if (marked) drawHeroTag(p, by - 2); // (내 캐릭터 표시: the gold ▼ over its bar)
   }
   if (G.bubble) drawBubble(G.bubble.text, p.x, p.y - heroHeight() - 12, G.t - G.bubble.t);
   drawEmote(p, p.x, p.y - heroHeight() - (G.bubble ? 36 : 10));
@@ -21529,6 +21584,7 @@ function render(now) {
 
   if (G.hunt) Hunt.world(ctx); // 사냥 기믹: 처형 marks, the objective
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (marked) drawHeroArrow(p); // (내 캐릭터 표시: the hero off the view)
   if (G.stage.abyss || G.stage.abyssLight || G.stage.night) drawAbyss((p.x - camX) * Z, (p.y - 22 - camY) * Z, camX, camY);
   // (the abyss has its own darkness: no second vignette over it)
   const dark = !G.stage.abyss && !G.hunt && DARK[G.stage.terrain]; // 사냥 기믹: the group's own light (hunt.js)
@@ -21715,8 +21771,86 @@ function drawHeroStatus(p) {
   }
 }
 
-function drawHero(now, hidden) {
+// 내 캐릭터 표시 (사용자 2026-11-30: "대규모 컨텐츠할때는 내 캐릭이 뭔가 잘 안보여"): in a crowd's hunt (대항전, 레이드, 쟁; or
+// always, 메뉴 「내 캐릭터 표시」) the hero carries three quiet marks no other body has: a gold dashed ring turning slowly on the
+// ground under it (drawHeroRing, under every foot), a gold ▼ bobbing over its health bar (drawHeroTag, over everything
+// on the field), and, while a body stands in front of it (drawn after it, overlapping its figure), the hero drawn once more
+// over them at half strength (drawHero xray: seen through who covers it). Off the view (a camera held elsewhere, 화면 확대
+// with the camera on a spotlight) a gold arrow at the screen's edge points to it (drawHeroArrow). Canvas lines only.
+const HERO_MARK = { col: '#ffd040', ring: [17, 7], xray: 0.5, near: 24, deep: 46 };
+function heroMarkOn() {
+  const v = settings.heroMark;
+  return !G.dead && (v === 'all' || (v !== false && bigField()));
+}
+function drawHeroRing(p, now) {
+  const g = glideAt(p), x = Math.round(g.x), y = Math.round(g.y + 1), [rx, ry] = HERO_MARK.ring;
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,208,64,0.16)';
+  ctx.fill();
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+  ctx.stroke();
+  ctx.setLineDash([7, 3]);
+  ctx.lineDashOffset = -now * 6;
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = HERO_MARK.col;
+  ctx.stroke();
+  ctx.restore();
+}
+/** Whether a body drawn after the hero (bodies sorted by the feet, the hero at i) stands over its figure. */
+function heroCovered(bodies, i) {
   const p = G.player;
+  for (let j = i + 1; j < bodies.length; j++) {
+    const b = bodies[j];
+    if (b.y - p.y > HERO_MARK.deep) break;
+    if (b.pet || b.cpet || b.gate || b.dead || b.hp <= 0) continue;
+    if (Math.abs(b.x - p.x) < HERO_MARK.near) return true;
+  }
+  return false;
+}
+function drawHeroTag(p, top) {
+  const x = Math.round(glideAt(p).x), y = Math.round(top - 4 - Math.abs(Math.sin(G.t * 3)) * 2);
+  ctx.beginPath();
+  ctx.moveTo(x - 7, y - 9); ctx.lineTo(x + 7, y - 9); ctx.lineTo(x, y);
+  ctx.closePath();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#000';
+  ctx.stroke();
+  ctx.fillStyle = HERO_MARK.col;
+  ctx.fill();
+}
+/** The hero off the view: a gold arrow at the screen's edge toward it (canvas pixels, after the field). */
+function drawHeroArrow(p) {
+  const at = worldToScreen(p.x, p.y - 24), cw = canvas.width, ch = canvas.height;
+  if (!at || (at[0] > 0 && at[0] < cw && at[1] > 0 && at[1] < ch)) return;
+  const ang = Math.atan2(at[1] - ch / 2, at[0] - cw / 2), u = Math.max(1, ch / 400);
+  const ax = Math.max(16 * u, Math.min(cw - 16 * u, at[0])), ay = Math.max(16 * u, Math.min(ch - 16 * u, at[1]));
+  ctx.save();
+  ctx.translate(ax, ay);
+  ctx.rotate(ang);
+  ctx.beginPath();
+  ctx.moveTo(9 * u, 0); ctx.lineTo(-6 * u, -7 * u); ctx.lineTo(-6 * u, 7 * u);
+  ctx.closePath();
+  ctx.lineWidth = 2 * u;
+  ctx.strokeStyle = '#000';
+  ctx.stroke();
+  ctx.fillStyle = HERO_MARK.col;
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawHero(now, hidden, xray = false) {
+  const p = G.player;
+  if (xray) {
+    // (내 캐릭터 표시: once more over who covers it, at half strength — its figure only, where it is drawn)
+    let hx = p.x, hy = p.y;
+    if (p.glide && G.t - p.glide.t < p.glide.d) ({ x: hx, y: hy } = glideAt(p));
+    const yPose = p.moving || p.stepping ? 'walk' : p.poseT > 0 ? p.pose : 'idle', a = HERO_MARK.xray * (hidden ? 0.6 : 1);
+    if (!drawYhero2(G.cls, p.gear, p, hx, hy, yPose, a)) drawYhero(G.cls.id, p.gear ? p.gear.armor : 0, p, hx, hy, yPose, a);
+    return;
+  }
   if (G.dead) {
     // The ghost the dead become: the hero, pale and see-through, floating.
     const y = p.y - 4 - Math.sin(now * 2) * 3;
@@ -22332,6 +22466,9 @@ function syncSettings() {
   $('#opt-aifx').textContent = `AI 이펙트 투명도: ${Math.round((1 - aiFxAlpha()) * 100)}%`;
   $('#opt-overlap').textContent = `겹친 캐릭터 투명도: ${overlapAlpha() >= 1 ? '끔' : Math.round((1 - overlapAlpha()) * 100) + '%'}`;
   $('#opt-warguide').textContent = '대항전 가이드: ' + (settings.warGuide !== false ? '켬' : '끔');
+  $('#opt-zoom').textContent = '화면 확대: ' + ZOOM_NAMES[settings.zoom || 0];
+  $('#opt-zoombig').textContent = '대규모 전투 화면 확대: ' + (settings.zoomBig === undefined || settings.zoomBig === null ? '위와 같이' : ZOOM_NAMES[settings.zoomBig]);
+  $('#opt-mark').textContent = '내 캐릭터 표시: ' + (settings.heroMark === 'all' ? '항상' : settings.heroMark === false ? '끔' : '대규모 전투');
   $('#opt-big').textContent = '대규모 전투: ' + (settings.bigBattle === false ? '끔' : settings.bigBattle === 'all' ? '쟁까지' : '대항전과 레이드');
   $('#lv-auto').textContent = settings.autoPick ? '자동 선택 켬' : '자동 선택';
 }
@@ -22638,6 +22775,25 @@ $('#opt-overlap').onclick = () => {
 // one. Off on a phone that cannot keep up with the crowd. 대항전·레이드 → 쟁까지 → 끔 → ...
 $('#opt-big').onclick = () => {
   settings.bigBattle = settings.bigBattle === false ? true : settings.bigBattle === 'all' ? false : 'all';
+  saveJson('bs_settings', settings);
+  syncSettings();
+};
+// 화면 확대 (사용자 2026-11-30): 기본 → 크게 → 더 크게 (ZOOM_STEPS), drawn so from the next frame (render: zoomWant); the
+// 대항전, 레이드, 쟁 its own (위와 같이: the common one). The Z key steps the one the hunt uses.
+$('#opt-zoom').onclick = () => {
+  settings.zoom = ((settings.zoom || 0) + 1) % ZOOM_STEPS.length;
+  saveJson('bs_settings', settings);
+  syncSettings();
+};
+$('#opt-zoombig').onclick = () => {
+  const v = settings.zoomBig;
+  settings.zoomBig = v === undefined || v === null ? 0 : v + 1 < ZOOM_STEPS.length ? v + 1 : null;
+  saveJson('bs_settings', settings);
+  syncSettings();
+};
+// 내 캐릭터 표시 (heroMarkOn): 대규모 전투 (대항전, 레이드, 쟁; the default) → 항상 → 끔.
+$('#opt-mark').onclick = () => {
+  settings.heroMark = settings.heroMark === 'all' ? false : settings.heroMark === false ? true : 'all';
   saveJson('bs_settings', settings);
   syncSettings();
 };
@@ -23157,6 +23313,8 @@ window.__dummyField = (r, k) => {
 };
 window.__grow = n => { const p = G.player; p.lvl = n; p.next = xpFor(n); G.pendingLevels = 0; G.firstCard = false; applyBuild(n); };
 window.__Z = () => Z;
+window.__zoom = () => ({ zoom: ZOOM, Z, VW, VH, VW0, VH0, big: bigField(), cam: G && G.camView }); // test: 화면 확대
+window.__w2s = (x, y) => worldToScreen(x, y); // test (and the guide overlay): world to canvas pixels at the zoom
 window.__hurtPlayer = d => hurtPlayer(d, null);
 window.__hurtPlayerFrom = (d, e) => hurtPlayer(d, e);
 window.__event = k => huntEvent(k);
@@ -23446,7 +23604,7 @@ window.__fxCover = (g = 48) => {
 // The war lives in war.js; these are the hunt's own pieces it builds on (the hero, its spells,
 // the grid, the effects, the screens). Kept together here so the two files merge apart.
 const War = initWar({
-  G: () => G, setG: v => { G = v; }, M: () => M, Z: () => Z, VW: () => VW, VH: () => VH, settings: () => settings, saveSettings: () => saveJson('bs_settings', settings),
+  G: () => G, setG: v => { G = v; }, M: () => M, Z: () => Z, VW: () => VW, VH: () => VH, VW0: () => VW0, VH0: () => VH0, worldToScreen, settings: () => settings, saveSettings: () => saveJson('bs_settings', settings),
   progress: () => progress, best: () => best, audio: () => audio, chosenClass: () => chosenClass, setChosenClass: c => { chosenClass = c; },
   saveProgress: () => saveJson('bs_progress', progress),
   ctx, canvas, images, pic, occ, crowd, CLASSES, SKILLS, FX, SHOT_FX, MATS, GYEOK, SPECIAL, GEAR, plainList,
@@ -23478,7 +23636,7 @@ const Hunt = initHunt({
   M: () => M, images, pic, picDrop, occ, TILE, MELEE, free, bodiesAt, heroTile, dashFrom, stats, hurtEnemy, applyStatus, around, later, addFx, fxBudget,
   walled: (tx, ty) => !!(G.arena && !Hunt.open(tx, ty)),
   heroStatus, towards, step, leave, relocate: (e, at) => { leave(e); place(e, at[0], at[1]); }, propsNear: () => G.seenProps || [],
-  VW: () => VW, VH: () => VH, Z: () => Z, might, loadImage, drawGroundCached, mode: () => pickedMode, best: () => best, raidStart, applyBuild, xpFor, rollSpecial,
+  VW: () => VW, VH: () => VH, VW0: () => VW0, VH0: () => VH0, Z: () => Z, worldToScreen, might, loadImage, drawGroundCached, mode: () => pickedMode, best: () => best, raidStart, applyBuild, xpFor, rollSpecial,
   saveProgress: () => saveJson('bs_progress', progress),
   mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, MM_KEY_H, boxOf,
 });

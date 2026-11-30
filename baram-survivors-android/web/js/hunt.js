@@ -785,7 +785,8 @@ const SIDE = { '1,0': '동', '-1,0': '서', '0,1': '남', '0,-1': '북' };
 
 /** The view's half size, in tiles. */
 function halfView() {
-  return [Math.ceil(A.VW() / A.TILE / 2), Math.ceil(A.VH() / A.TILE / 2)];
+  // (the game's view at 기본: 화면 확대 only draws it larger, the monsters still come from as far)
+  return [Math.ceil((A.VW0 || A.VW)() / A.TILE / 2), Math.ceil((A.VH0 || A.VH)() / A.TILE / 2)];
 }
 
 /** Open tiles on a row k tiles past the screen's edge on side d, across the side (or a band of it). */

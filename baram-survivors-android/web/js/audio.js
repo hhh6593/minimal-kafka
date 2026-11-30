@@ -60,6 +60,18 @@ function prioOf(key, kind) {
 }
 const VARIED = /^(skill_|hit$|crit$|swing$|hurt$|hurt_big$|mate_hurt$|war_hit$)/; // (not the kill sound: its pitch climbs with the streak)
 
+// 연타 타격음 (사용자 2026-11-30: "타격수에 비해서 타격음은 단일 한번만 나는거 같다", 격투가): the hero's own blows, each its
+// own short tick (blow), not the shared 'hit' key. That key held one gap for every blow on the field (MIN_GAP.hit 0.12 s:
+// a flurry's 0.07 s blows lost every other one) and its clip (sfx_bat_hit_normal, 1.09 s of which the last 0.75 s is silence)
+// held its SAME_VOICES slots that long, so after two blows the rest of a flurry was let go: one or two sounds a cast.
+// Now: one tick a blow, at most one every `gap` s from one source (a skill: a crowd struck at once is one tick, a flurry's
+// blows each theirs), at most one every `all` s and `voices` at once in all (the oldest tick gives way to the newest, so the
+// sound stays on the blow), each `len` s of the clip from its onset (the takes alternate), a little apart in pitch and
+// loudness, climbing a little along a chain of blows (`climb` a blow up to `climbMax`, a chain: blows `chain` s apart).
+// Blows that land closer than that (two in one frame on a slow phone, a frame's hitch) are put off to their turn, up to
+// `late` s, so each still has its own tick; later than that one is let go.
+const BLOW = { gap: 0.05, all: 0.028, late: 0.07, voices: 4, len: 0.24, fade: 0.04, pitch: 0.05, vol: 0.12, climb: 0.012, climbMax: 0.08, chain: 0.3, gain: 0.42 };
+
 export class Audio {
   constructor(manifest) {
     this.files = manifest.sfx || {};
@@ -82,7 +94,10 @@ export class Audio {
     this.variants = {};
     this.voices = []; // { end, key, prio, src, g }
     this.recent = {}; // key -> times it was heard lately (REPEAT_WIN)
-    this.log = null; // test: [t, key, 'play' | 'drop:<why>', file, gain, rate]
+    this.log = null; // test: [t, key, 'play' | 'drop:<why>', gain, rate, voices, asked at] (note)
+    this.blows = {}; // source -> { t, n } (연타 타격음: its last tick, the blows of its chain)
+    this.blowAt = -1;
+    this.blowN = 0;
   }
 
   /** The numbered sounds in the build (the game's own files are numbered), for the sound picker. */
@@ -124,7 +139,7 @@ export class Audio {
     let p = this.pending[key];
     if (!p) {
       p = this.pending[key] = fetch('assets/' + this.files[key]).then(r => r.arrayBuffer()).then(d => this.ctx.decodeAudioData(d)).then(buf => {
-        this.buffers[key] = { buf, used: ++this.clock, bytes: buf.length * buf.numberOfChannels * 4, rms: rmsOf(buf) };
+        this.buffers[key] = { buf, used: ++this.clock, bytes: buf.length * buf.numberOfChannels * 4, rms: rmsOf(buf), on: onsetOf(buf) };
         this.bytes += this.buffers[key].bytes;
         if (this.bytes > SFX_BUDGET) this.trim();
         return buf;
@@ -165,8 +180,58 @@ export class Audio {
     this.note(key, 'play', gain, rate);
   }
 
-  note(key, what, gain, rate) {
-    if (this.log && this.ctx) this.log.push([+this.ctx.currentTime.toFixed(3), key, what, gain && +gain.toFixed(2), rate && +rate.toFixed(3), this.voices.length]);
+  note(key, what, gain, rate, at) {
+    // ([when it sounds, key, what, gain, rate, voices, when it was asked for: the blow's own moment])
+    if (this.log && this.ctx) this.log.push([+(at || this.ctx.currentTime).toFixed(3), key, what, gain && +gain.toFixed(2), rate && +rate.toFixed(3), this.voices.length, +this.ctx.currentTime.toFixed(3)]);
+  }
+
+  /** 연타 타격음: one of the hero's blows landed (src: what struck, a skill's id; rate: the class's weight of a blow). */
+  blow(src = 'hero', rate = 1) {
+    if (!this.sfxOn || !this.ctx || this.halted) return;
+    const now = this.ctx.currentTime, key = 'blow:' + src, b = this.blows[src] || (this.blows[src] = { t: -9, n: 0 });
+    // (its turn: not within `gap` of this source's last tick nor `all` of any; put off at most `late`)
+    const at = Math.max(now, b.t + BLOW.gap, this.blowAt + BLOW.all);
+    if (at - now > BLOW.late) return this.note(key, at - b.t < BLOW.gap + BLOW.late ? 'drop:gap' : 'drop:all');
+    const fk = this.fileOf('hit');
+    if (!fk) { this.blowAt = at; return this.synth(SYNTH.hit); }
+    b.n = at - b.t < BLOW.chain ? b.n + 1 : 0;
+    b.t = at;
+    this.blowAt = at;
+    const takes = (this.variants[fk] || []).filter(v => this.has(v)), pick = takes.length ? takes[this.blowN++ % takes.length] : fk;
+    const rt = rate * (1 + Math.min(BLOW.climbMax, b.n * BLOW.climb)) * (1 + (Math.random() * 2 - 1) * BLOW.pitch);
+    const gain = BLOW.gain * (1 + (Math.random() * 2 - 1) * BLOW.vol);
+    const go = x => this.tick(x, gain, rt, key, (this.buffers[pick] || {}).on || 0, at);
+    const x = this.buffer(pick);
+    if (x) go(x);
+    else this.want(pick, go, 0.08);
+  }
+
+  /** A blow's tick: `BLOW.len` s of a clip from its onset, faded out; the oldest tick gives way past `BLOW.voices`. */
+  tick(buffer, gain, rate, key, on, at) {
+    const now = this.ctx.currentTime;
+    at = Math.max(now, at || 0);
+    this.voices = this.voices.filter(v => v.end > now);
+    const ticks = this.voices.filter(v => v.blow);
+    const cut = v => { try { v.g.gain.setTargetAtTime(0, now, 0.01); v.src.stop(now + 0.04); } catch (err) { /* gone */ } this.voices.splice(this.voices.indexOf(v), 1); };
+    if (ticks.length >= BLOW.voices) cut(ticks.sort((a, b) => a.end - b.end)[0]);
+    if (this.voices.length >= VOICES) {
+      const out = this.voices.filter(v => v.prio < 2 || (v.prio === 2 && v.blow)).sort((a, b) => a.prio - b.prio || a.end - b.end)[0];
+      if (!out) return this.note(key, 'drop:full');
+      cut(out);
+    }
+    const len = Math.min(BLOW.len, (buffer.duration - on) / rate);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = rate;
+    const g = this.ctx.createGain();
+    g.gain.value = gain;
+    g.gain.setValueAtTime(gain, at);
+    g.gain.setTargetAtTime(0, at + len - BLOW.fade, BLOW.fade / 3);
+    src.connect(g).connect(this.master);
+    src.start(at, on);
+    src.stop(at + len + 0.02);
+    this.voices.push({ end: at + len + 0.02, key, prio: 2, src, g, blow: true });
+    this.note(key, 'play', gain, rate, at);
   }
 
   /** Called from the first tap: browsers only let sound start from one. */
@@ -179,7 +244,7 @@ export class Audio {
       this.master.gain.value = this.sfxVolume;
       this.master.connect(this.ctx.destination);
       // The sounds heard all the time, ready from the first blow; the rest as they are first played.
-      for (const k of ['hit', 'kill', 'crit', 'hurt', 'hurt_big', 'pickup', 'click', 'combo', 'levelup', 'enter']) { const f = this.fileOf(k); if (f) this.want(f); }
+      for (const k of ['hit', 'kill', 'crit', 'hurt', 'hurt_big', 'pickup', 'click', 'combo', 'levelup', 'enter']) { const f = this.fileOf(k); if (f) for (const v of this.variants[f] || [f]) this.want(v); }
     }
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     if (this.music && this.bgmOn && this.music.paused && !this.halted) this.music.play().catch(() => {});
@@ -373,6 +438,15 @@ function rmsOf(buf) {
   let s = 0, c = 0;
   for (let i = 0; i < n; i += 8) { s += d[i] * d[i]; c++; }
   return c ? Math.sqrt(s / c) : 0;
+}
+
+/** Where a clip's sound starts (s): its first sample past a tenth of its loudest (연's hit takes start a little late). */
+function onsetOf(buf) {
+  const d = buf.getChannelData(0), n = Math.min(d.length, Math.round(buf.sampleRate * 0.3));
+  let peak = 0;
+  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(d[i]));
+  for (let i = 0; i < n; i++) if (Math.abs(d[i]) >= peak * 0.1) return Math.max(0, i / buf.sampleRate - 0.005);
+  return 0;
 }
 
 /** The app's native music as the few bits of an <audio> the game uses (play, pause, paused, volume). */
