@@ -1149,23 +1149,65 @@ function resize() {
       if (top < 160) el.style.visibility = top < cut + 22 ? 'hidden' : '';
     }
   }
-  // The field is pixel art: it is drawn at one canvas pixel per game pixel (or the screen's
-  // own pixels where that is finer) and the screen scales it up, rather than filling every one
-  // of a phone's three-per-point pixels each frame (the game crawled on a phone). The framing
-  // is the same either way: in 연's full-screen hunt a hero is about a sixth of the height.
+  // 화질 (사용자 2026-11-30 "바람의나라 연에 비해서 화질이 구리지 않아?"; docs/9cha_rules.md 화질). The field is pixel art. zd is how
+  // many of the screen's own pixels a game pixel covers (zFull, in half steps by the screen's height, × 화면 확대). The
+  // canvas draws a game pixel as a whole number Z of its pixels (every sprite pixel as wide as the next, nearest) and
+  // the screen scales the canvas the rest of the way (zd / Z):
+  //   높음 (settings.gfx 'high', and unset): Z about zd, so the canvas has about the screen's own pixels — the text,
+  //     the bars, the effects' edges and every smooth picture as sharp as the screen. Z is zd rounded, one less where
+  //     that would make the canvas more than 1.2 times the screen's pixels; what is left (×0.9~1.25) the screen scales
+  //     smoothly (one soft edge pixel, no uneven ones).
+  //   보통 ('mid'): about one canvas pixel per CSS pixel and never more, the screen scaling the rest up pixelated (as
+  //     before 2026-11-30: a phone fills a quarter of the pixels; the game crawled on a phone drawn at all of them, in 2026-11).
+  // Before, 화면 확대 and a screen whose zd fell on a half step made Z uneven (1.25: every fourth pixel twice as wide, then
+  // doubled by the screen's pixelated scaling).
   const full = window.devicePixelRatio || 1;
   const zFull = Math.max(1, Math.round(canvas.clientHeight * full / (document.body.classList.contains('yeon') ? 600 : 470) * 2) / 2);
-  const r = Math.max(1, full / zFull);
-  canvas.width = Math.round(canvas.clientWidth * r);
-  canvas.height = Math.round(canvas.clientHeight * r);
-  xfReset(); // (a canvas given a size starts again: its transform too)
-  Z = zFull * r / full;
-  VW0 = canvas.width / Z;
-  VH0 = canvas.height / Z;
   ZOOM = zoomWant();
-  Z *= ZOOM;
+  const zd = zFull * ZOOM, high = gfxHigh();
+  let z;
+  if (high) {
+    z = Math.max(1, Math.round(zd));
+    while (z > 1 && (z / zd) * (z / zd) > 1.2) z--;
+  } else z = Math.max(1, Math.floor(zd / full + 0.01));
+  canvas.width = Math.round(canvas.clientWidth * full * z / zd);
+  canvas.height = Math.round(canvas.clientHeight * full * z / zd);
+  const q = zd / z; // (the screen's pixels per canvas pixel)
+  canvas.style.imageRendering = q >= 1 && (Math.abs(q - Math.round(q)) < 0.02 || !high) ? 'pixelated' : 'auto';
+  xfReset(); // (a canvas given a size starts again: its transform too)
+  Z = z;
   VW = canvas.width / Z;
   VH = canvas.height / Z;
+  VW0 = VW * ZOOM;
+  VH0 = VH * ZOOM;
+  gfxAt = high;
+}
+const GFX_NAMES = { high: '높음', mid: '보통' };
+let gfxAt = true; // (the 화질 the canvas was sized at)
+/** 화질 높음: the setting, or unset (높음 until gfxWatch finds the frames too slow for it). */
+function gfxHigh() {
+  return settings.gfx !== 'mid';
+}
+/** 화질 unset (never chosen): drawn 높음, but a hunt whose frames come slower than about 45 a second over two 5-second
+ *  spells in a row is put to 보통 once (the setting saved, said in the chat). A chosen 화질 is never changed. (The hunt's
+ *  first 3 seconds, while its pictures load, are not counted; dt is frame()'s, at most 0.1.) */
+function gfxWatch(now, dt) {
+  const W = gfxWatch;
+  if (settings.gfx || !G || G.t < 3 || G.paused || G.choosing || G.over || document.hidden || !gfxAt || !(dt > 0)) { W.n = W.sum = 0; return; }
+  W.n = (W.n || 0) + 1;
+  W.sum = (W.sum || 0) + dt;
+  if (W.sum < 5) return;
+  const slow = W.sum / W.n > 0.022;
+  W.n = W.sum = 0;
+  W.slow = slow ? (W.slow || 0) + 1 : 0;
+  if (W.slow < 2) return;
+  const cw = canvas.width;
+  settings.gfx = 'mid';
+  resize();
+  if (canvas.width === cw) { delete settings.gfx; resize(); W.slow = -99; return; } // (보통 draws no fewer pixels here: kept)
+  saveJson('bs_settings', settings);
+  syncSettings();
+  say('화면이 버벅여 화질을 보통으로 낮췄습니다. 메뉴의 화질에서 다시 높일 수 있습니다', 'sys');
 }
 /** Whether the hunt is a crowd's (대항전, 레이드, 쟁): its own 화면 확대 and the hero's mark (heroMarkOn). */
 function bigField() {
@@ -5749,6 +5791,7 @@ function frame(now) {
   }
   if (T && !G && !$('#town').hidden) updateTown(dt);
   render(now / 1000);
+  gfxWatch(now, dt);
   syncUlt();
   requestAnimationFrame(frame);
 }
@@ -21186,6 +21229,7 @@ function sortByFeet(list) {
   return list;
 }
 function render(now) {
+  if (gfxHigh() !== gfxAt) resize(); // (화질 changed: drawn so from this frame)
   sweepBitmaps(now);
   heroLooksTick();
   ctx.imageSmoothingEnabled = false;
@@ -22466,6 +22510,7 @@ function syncSettings() {
   $('#opt-aifx').textContent = `AI 이펙트 투명도: ${Math.round((1 - aiFxAlpha()) * 100)}%`;
   $('#opt-overlap').textContent = `겹친 캐릭터 투명도: ${overlapAlpha() >= 1 ? '끔' : Math.round((1 - overlapAlpha()) * 100) + '%'}`;
   $('#opt-warguide').textContent = '대항전 가이드: ' + (settings.warGuide !== false ? '켬' : '끔');
+  $('#opt-gfx').textContent = '화질: ' + GFX_NAMES[gfxHigh() ? 'high' : 'mid'];
   $('#opt-zoom').textContent = '화면 확대: ' + ZOOM_NAMES[settings.zoom || 0];
   $('#opt-zoombig').textContent = '대규모 전투 화면 확대: ' + (settings.zoomBig === undefined || settings.zoomBig === null ? '위와 같이' : ZOOM_NAMES[settings.zoomBig]);
   $('#opt-mark').textContent = '내 캐릭터 표시: ' + (settings.heroMark === 'all' ? '항상' : settings.heroMark === false ? '끔' : '대규모 전투');
@@ -22784,6 +22829,13 @@ $('#opt-zoom').onclick = () => {
   settings.zoom = ((settings.zoom || 0) + 1) % ZOOM_STEPS.length;
   saveJson('bs_settings', settings);
   syncSettings();
+};
+// 화질 (resize): 높음 ↔ 보통, drawn so from the next frame (render: gfxAt).
+$('#opt-gfx').onclick = () => {
+  settings.gfx = gfxHigh() ? 'mid' : 'high';
+  saveJson('bs_settings', settings);
+  syncSettings();
+  if (G) say(`화질: ${GFX_NAMES[settings.gfx]}`, 'sys');
 };
 $('#opt-zoombig').onclick = () => {
   const v = settings.zoomBig;
@@ -23313,6 +23365,7 @@ window.__dummyField = (r, k) => {
 };
 window.__grow = n => { const p = G.player; p.lvl = n; p.next = xpFor(n); G.pendingLevels = 0; G.firstCard = false; applyBuild(n); };
 window.__Z = () => Z;
+window.__gfx = () => ({ gfx: settings.gfx, at: gfxAt, Z, canvas: [canvas.width, canvas.height], ir: canvas.style.imageRendering, slow: gfxWatch.slow || 0, n: gfxWatch.n || 0, sum: gfxWatch.sum || 0 }); // test: 화질
 window.__zoom = () => ({ zoom: ZOOM, Z, VW, VH, VW0, VH0, big: bigField(), cam: G && G.camView }); // test: 화면 확대
 window.__w2s = (x, y) => worldToScreen(x, y); // test (and the guide overlay): world to canvas pixels at the zoom
 window.__hurtPlayer = d => hurtPlayer(d, null);

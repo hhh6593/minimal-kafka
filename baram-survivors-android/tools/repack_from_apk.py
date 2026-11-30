@@ -111,12 +111,12 @@ def main():
             for n in os.listdir(os.path.join(assets, "yhunt")):
                 if n.startswith(gid + "_"):
                     os.remove(os.path.join(assets, "yhunt", n))
-        # As webp (q 72): the 24 grounds' pieces as png took the APK past what can be sent (429MB, 2026-11-28).
+        # As webp (ground_webp): the 24 grounds' pieces as png took the APK past what can be sent (429MB, 2026-11-28).
         # The manifest's ext tells hunt.js which.
         from PIL import Image
         for n in sorted(os.listdir(ha)):
             if n.endswith(".png") and n.rsplit("_", 2)[0] in add:
-                Image.open(os.path.join(ha, n)).save(os.path.join(assets, "yhunt", n[:-4] + ".webp"), "WEBP", quality=72, method=6)
+                ground_webp(os.path.join(ha, n), os.path.join(assets, "yhunt", n[:-4] + ".webp"))
         for v in add.values():
             v["ext"] = "webp"
         man.setdefault("yhunt", {}).update(add)
@@ -170,9 +170,9 @@ def main():
                     os.remove(os.path.join(wdir, n))
             for n in os.listdir(wa):
                 if n.startswith(war + "_") and n.endswith(".png") and n[len(war) + 1:-4].replace("_", "").isdigit():
-                    # as webp (q 72), as the hunting grounds' above: the APK's size (war.js reads the ext)
+                    # as webp (ground_webp), as the hunting grounds' above: the APK's size (war.js reads the ext)
                     from PIL import Image
-                    Image.open(os.path.join(wa, n)).save(os.path.join(wdir, n[:-4] + ".webp"), "WEBP", quality=72, method=6)
+                    ground_webp(os.path.join(wa, n), os.path.join(wdir, n[:-4] + ".webp"))
             v["ext"] = "webp"
             man.setdefault("ywar", {})[war] = v
         print(f"replaced {len(wi)} battlefields from ywar_add")
@@ -192,11 +192,20 @@ def main():
     subprocess.run([sys.executable, os.path.join(HERE, "webp_fx.py"), assets], check=True)
 
 
+def ground_webp(src, dst):
+    """A ground's or a battlefield's piece as lossless WebP (화질 2026-11-30). It was lossy (quality 72) to keep the APK
+    under what can be sent; but these are 연's pixel-art maps of few colours, where lossless WebP is smaller over all 306
+    pieces (26.0 MiB against 27.1 MiB at q72, 88.5 MiB as png) and q72 smeared their single pixels into 8x8 blocks
+    (29~37 dB against the png; tools: docs/9cha_rules.md 화질)."""
+    from PIL import Image
+    Image.open(src).save(dst, "WEBP", lossless=True, quality=80, method=5)
+
+
 def yzone_add(gear, assets, man):
     """Grounds and a raid made from 연's maps since that APK (GEAR_DIR/yzone_add/: tools/yeon_grounds.py build
     into it, then arena with YHUNT_OUT=GEAR_DIR/yzone_add/yhunt — 2026-11-28 하월·사휘도 and 신 용궁 탑 레이드):
     its 연 units (as prepare_assets.py gives "own" units: a sheet, a picture and a monster entry), floors,
-    props, the grounds' fields (as webp q72, as yhunt_add) and music (as OGG, as prepare_assets.py)."""
+    props, the grounds' fields (as webp, ground_webp, as yhunt_add) and music (as OGG, as prepare_assets.py)."""
     za = os.path.join(gear, "yzone_add")
     if not os.path.isdir(za):
         return
@@ -245,7 +254,7 @@ def yzone_add(gear, assets, man):
         os.makedirs(os.path.join(assets, "yhunt"), exist_ok=True)
         for n in sorted(os.listdir(hd)):
             if n.endswith(".png") and n.rsplit("_", 2)[0] in add:
-                Image.open(os.path.join(hd, n)).save(os.path.join(assets, "yhunt", n[:-4] + ".webp"), "WEBP", quality=72, method=6)
+                ground_webp(os.path.join(hd, n), os.path.join(assets, "yhunt", n[:-4] + ".webp"))
         for v in add.values():
             v["ext"] = "webp"
         man.setdefault("yhunt", {}).update(add)
@@ -274,7 +283,7 @@ def yzone_add(gear, assets, man):
 def ysahyung_add(gear, assets, man):
     """사흉수 확장 (2026-11-28, GEAR_DIR/ysahyung_add/): tools/sahyung_assets.py units의 몬스터 13종(yunit/<id>.webp 시트,
     mon/<id>.png 카드 그림, 매니페스트 monsters·yunit 항목: ext "webp"), tools/yeon_grounds.py build·arena의 새 땅 여섯
-    (floor_y, prop_y, yhunt: 사흉수 사냥터 넷의 지형은 webp q72), sahyung_assets.py worn의 GM 무기 레이어(worn/ → yhero2/sinsu/,
+    (floor_y, prop_y, yhunt: 사흉수 사냥터 넷의 지형은 webp, ground_webp), sahyung_assets.py worn의 GM 무기 레이어(worn/ → yhero2/sinsu/,
     영웅 레이어 "s_<piece>"), icons의 원작 아이템 그림(gicon/ → 매니페스트 gicon, 이름으로)."""
     sa = os.path.join(gear, "ysahyung_add")
     if not os.path.isdir(sa):
@@ -315,7 +324,7 @@ def ysahyung_add(gear, assets, man):
         os.makedirs(os.path.join(assets, "yhunt"), exist_ok=True)
         for n in sorted(os.listdir(hd)):
             if n.endswith(".png") and n.rsplit("_", 2)[0] in add:
-                Image.open(os.path.join(hd, n)).save(os.path.join(assets, "yhunt", n[:-4] + ".webp"), "WEBP", quality=72, method=6)
+                ground_webp(os.path.join(hd, n), os.path.join(assets, "yhunt", n[:-4] + ".webp"))
         for v in add.values():
             v["ext"] = "webp"
         man.setdefault("yhunt", {}).update(add)
