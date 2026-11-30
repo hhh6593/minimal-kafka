@@ -22328,6 +22328,7 @@ function syncSettings() {
   }
   $('#opt-aifx').textContent = `AI 이펙트 투명도: ${Math.round((1 - aiFxAlpha()) * 100)}%`;
   $('#opt-overlap').textContent = `겹친 캐릭터 투명도: ${overlapAlpha() >= 1 ? '끔' : Math.round((1 - overlapAlpha()) * 100) + '%'}`;
+  $('#opt-warguide').textContent = '대항전 가이드: ' + (settings.warGuide !== false ? '켬' : '끔');
   $('#opt-big').textContent = '대규모 전투: ' + (settings.bigBattle === false ? '끔' : settings.bigBattle === 'all' ? '쟁까지' : '대항전과 레이드');
   $('#lv-auto').textContent = settings.autoPick ? '자동 선택 켬' : '자동 선택';
 }
@@ -22580,6 +22581,13 @@ $('#opt-calm').onclick = () => {
 // 화면 효과 (on by default; 저사양: off): the hunting ground's light, colour and weather layer and the struck red edge.
 $('#opt-screenfx').onclick = () => {
   settings.screenFx = settings.screenFx === false;
+  saveJson('bs_settings', settings);
+  syncSettings();
+};
+// 대항전 가이드 (on by default; war.js / warguide.js): the step-by-step walk shown the first time a war, a role and the two
+// together are fought. Off, it never opens by itself; the menu's 대항전 가이드 보기 still opens it.
+$('#opt-warguide').onclick = () => {
+  settings.warGuide = settings.warGuide === false;
   saveJson('bs_settings', settings);
   syncSettings();
 };
@@ -23435,7 +23443,7 @@ window.__fxCover = (g = 48) => {
 // The war lives in war.js; these are the hunt's own pieces it builds on (the hero, its spells,
 // the grid, the effects, the screens). Kept together here so the two files merge apart.
 const War = initWar({
-  G: () => G, setG: v => { G = v; }, M: () => M, Z: () => Z, VW: () => VW, VH: () => VH, settings: () => settings,
+  G: () => G, setG: v => { G = v; }, M: () => M, Z: () => Z, VW: () => VW, VH: () => VH, settings: () => settings, saveSettings: () => saveJson('bs_settings', settings),
   progress: () => progress, best: () => best, audio: () => audio, chosenClass: () => chosenClass, setChosenClass: c => { chosenClass = c; },
   saveProgress: () => saveJson('bs_progress', progress),
   ctx, canvas, images, pic, occ, crowd, CLASSES, SKILLS, FX, SHOT_FX, MATS, GYEOK, SPECIAL, GEAR, plainList,
