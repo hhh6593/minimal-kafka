@@ -9204,6 +9204,7 @@ function grandSetup() {
   document.body.classList.add('war', 'grand');
   W.idle = pendingWar.idle;
   warmLooks(W);
+  guideReady(W);
 }
 
 // ------------------------------------------------ the gates
@@ -9898,6 +9899,8 @@ function grandHud(G, W, ctx, cw, ch, u, d) {
   const half = (barW - 3 * u) / 2;
   const R = W.relic;
   const slots = [[bx - 4 * u - barW, half], [bx - 4 * u - barW + half + 3 * u, half], [bx + boxW + 4 * u, half], [bx + boxW + 4 * u + half + 3 * u, half]];
+  // (대항전 가이드: the four bars and the clock, canvas pixels)
+  W.hudBox = { bars: [bx - 5 * u - barW, by0 - 2 * u, barW * 2 + boxW + 10 * u, boxH], timer: [bx, by0 - 2 * u, boxW, boxH] };
   W.teamIds.forEach((t, i) => {
     const [x, w] = slots[i];
     ctx.fillStyle = 'rgba(0,0,0,0.7)';
@@ -11538,8 +11541,12 @@ function guideTargets(W, s) {
   const cb = A.canvas.getBoundingClientRect(), d = A.canvas.width / (cb.width || A.canvas.width), Z = A.Z();
   const cam = Array.isArray(G.camAt) ? G.camAt : [G.player.x - A.VW() / 2, G.player.y - A.VH() / 2];
   const fromCanvas = r => r && { x: cb.left + r[0] / d, y: cb.top + r[1] / d, w: r[2] / d, h: r[3] / d };
-  const fromWorld = r => ({ x: cb.left + (r[0] - cam[0]) * Z / d, y: cb.top + (r[1] - cam[1]) * Z / d, w: r[2] * Z / d, h: r[3] * Z / d });
-  for (const a of list) {
+  // (world to canvas through game.js worldToScreen: the camera and the 화면 확대 zoom in one place; else the camera as drawn)
+  const w2s = A.worldToScreen || ((x, y) => [(x - cam[0]) * Z, (y - cam[1]) * Z]);
+  const fromWorld = r => { const a0 = w2s(r[0], r[1]), a1 = w2s(r[0] + r[2], r[1] + r[3]); return a0 && a1 && { x: cb.left + a0[0] / d, y: cb.top + a0[1] / d, w: (a1[0] - a0[0]) / d, h: (a1[1] - a0[1]) / d }; };
+  for (let a of list) {
+    // 'a||b': the first of them shown now (a HUD piece that appears later in the war, else the one beside it).
+    if (typeof a === 'string' && a.includes('||')) a = a.split('||').find(k => { const e = k.startsWith('#') && document.getElementById(k.slice(1)); return e && !e.hidden && e.getBoundingClientRect().width > 0; }) || a.split('||').pop();
     if (typeof a === 'string' && a.startsWith('hud:')) {
       const k = a.slice(4);
       out.push(fromCanvas(k === 'minimap' ? W.mmBox : W.hudBox && W.hudBox[k]));
@@ -11570,6 +11577,19 @@ function guideObj(W, a) {
   if (a.obj === 'road' && W.path) { const [x, y] = W.path[W.path.length - 1]; return [[(x - 2) * TILE, (y - 2) * TILE, 5 * TILE, 5 * TILE]]; }
   if (a.obj === 'gate' && W.gate) { const g = W.gate, x = (g.x0 + g.x1 + 1) / 2 * TILE, y = (g.y1 + 1) * TILE; return [[x - 100, y - 150, 200, 150]]; }
   if (a.obj === 'postern' && W.gate) return (W.def.posterns || []).filter(([, y]) => y === W.gate.y1).map(([x, y]) => [(x + 0.5) * TILE - 40, (y + 1) * TILE - 44, 80, 56]);
+  // 통합 대항전: the gates (a.i, 'near' our camp's, or every one standing), where the 보물 wakes, its carrier, the 단상.
+  if (a.obj === 'ggate' && W.gates) {
+    const gs = a.near ? [grandGateOf(W, 0)].filter(Boolean) : a.i !== undefined ? [W.gates[a.i]] : W.gates.filter(g => !g.dead);
+    return gs.map(g => { const top = (g.y1 + 1) * TILE - Math.max((g.y1 - g.y0 + 1) * TILE + 12, 60) - 24; return [g.x0 * TILE - 6, top, (g.x1 - g.x0 + 1) * TILE + 12, (g.y1 + 1) * TILE + 8 - top]; });
+  }
+  if (a.obj === 'relicSpot') return (a.i !== undefined ? [GRAND_MAP.relics[a.i]] : GRAND_MAP.relics).map(([x, y]) => [(x - 1) * TILE, (y - 1) * TILE - 8, 3 * TILE, 3 * TILE + 8]);
+  if (a.obj === 'carrier' && W.relic) {
+    const b = relicBy(W), G = A.G();
+    if (b) { const x = b.hero ? G.player.x : b.x, y = b.hero ? G.player.y : b.y; return [[x - 30, y - 120, 60, 130]]; }
+    if (W.relic.state === 'ground') return [[(W.relic.x - 1) * TILE, (W.relic.y - 1) * TILE - 8, 3 * TILE, 3 * TILE + 8]];
+    return null;
+  }
+  if (a.obj === 'altar' && W.altar) return [ringBox(W.altar[0], W.altar[1], GRAND.altarR, W.altar[1] * TILE + TILE - 90, W.altar[1] * TILE + TILE + 14)];
   if (a.obj === 'shrine') {
     const s = W.shrine && (W.shrine.state === 'up' || W.shrine.state === 'soon') ? [W.shrine.x, W.shrine.y] : (SHRINE_SPOTS[W.def.id] || [])[a.i || 0];
     return s && [ringBox(s[0], s[1], SHRINE.r, s[1] * TILE + TILE - 110)];

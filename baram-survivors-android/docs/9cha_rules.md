@@ -4208,7 +4208,12 @@ JS 검사 모두 통과, smoke 오류 0, f404 404 0, endsmoke(nanjeon 40초) 오
 - 맞춤: HUD는 `hud()`가 그린 그 자리(`W.hudBox`: bars·ours·theirs·timer·line·cmdbar, 캔버스 픽셀)와 미니맵(`W.mmBox`, 접힘이면 탭), 단추는 `getBoundingClientRect`, 맵 위 것은 카메라를 그곳으로 옮기고(`W.guideCam` → `War.cam`) 렌더의 `G.camAt`·`Z`로 월드 → 캔버스 → CSS. 매 프레임 다시 재서 폰 회전·크기 바뀜에도 붙어 있다.
 - 자동 표시: 처음 하는 전장(`m:<id>`), 처음 하는 역할(`r:<role>`), 그 둘의 조합(`mr:<id>:<role>`)마다 한 번(`settings.warGuideSeen`). 옵션 **대항전 가이드: 켬/끔**(`settings.warGuide`, 기본 켬)이 메뉴 설정 줄과 대항전 게시판(출전 옆 「가이드: 켬」)에 있다. 끔이면 저절로 뜨지 않고, 메뉴의 **대항전 가이드 보기**(대항전 중에만 보임)는 늘 그 전장과 역할의 단계 전부를 연다. 레이드·쟁에서는 숨김.
 - 데이터: `GUIDE_MODES[전장 id]`(청룡전 8, 백호전 6, 백호 난투 5, 주작전 6, 현무전 공성/수성 각 6), `GUIDE_COMMON`(지휘 선택, 전술, 전장 신단, 현황과 모여, 다시 보기), `GUIDE_ROLES[탱커·힐러·딜러·서포터]` 각 3, `GUIDE_MODE_ROLE[전장][역할]` 각 1(현무전은 공성/수성으로 글이 갈림). 글은 war.js의 실제 규칙에서: 거점은 원 안에 우리만이면 넘어오고 함께면 둘 이상 많아야(capture), 원 안의 서포터는 두 명 몫, 수레는 원(3칸) 안에 호위만이면 굴러가고 수비가 있으면 둘 이상 많아야 느리게(escort), 보급의 효과는 전장마다(deliver), 충차 45초·곁 2칸 반(ramTick), 힐러는 탱커나 전담 대상 뒤(healerAnchor), 적 암살자는 힐러·서포터·묶기를 먼저(PARTS.prey) 등.
-- **통합 대항전(grandwar)**: `GUIDE_MODES`의 주석 자리에 `grand: [...]`(그 WARS id로)와 `GUIDE_MODE_ROLE.grand`를 넣고, 새 목표(보물, 중앙 제단 등)는 war.js `guideObj`에 `{ obj: '...' }` 한 줄씩 더하면 된다.
+- **통합 대항전(grand, 병합 뒤 채움)**: `GUIDE_MODES.grand` 11단계(통합 대항전, 봉헌 점수와 시간 `hud:bars`, 지금 단계 `#grand-phase`, 수문 `{obj:'ggate', near}`(우리 진영에서 가장 가까운 문),
+  문의 체력 `#grand-gates`, 보물 `{obj:'relicSpot'}`, 운반과 호위 `{obj:'carrier'}`+`#grand-relic`, 중앙 단상 `{obj:'altar'}`(반경 2칸 반 원과 돌 제단), 60초 수호 `#grand-altar||#grand-relic`
+  (수호 막대는 단상을 쥐어야 보이므로 그 전엔 보물 줄), 진영, 미니맵) + 공통(전술, 현황과 모여, 다시 보기; 통합 대항전엔 지휘 선택과 전장 신단이 없어 `when`으로 뺌) + `GUIDE_MODE_ROLE.grand`
+  역할 넷(탱커: 운반자를 친 적 도발·원 안 버티기, 힐러: 우리 운반자 곁, 딜러: 문은 내 타격에 상한 없음·남의 운반자 집중, 서포터: 원 안 수 채우기). 글은 docs 「통합 대항전」과 war.js `GRAND`·`grandPlan`·`thinkGrand`에서.
+  `guideObj`에 `ggate`(i, near, 없으면 서 있는 문 모두)·`relicSpot`(i, 없으면 넷)·`carrier`(운반자, 없으면 바닥의 보물)·`altar`, 타깃 문법 `'#a||#b'`(지금 보이는 첫째). `grandHud`가 `W.hudBox`(bars·timer)를 남김.
+- 화면 확대(feelzoom, `settings.zoom`·`zoomBig` ×1·×1.25·×1.5): 맵 위 구멍은 game.js `worldToScreen`(카메라와 확대를 한 곳에서)으로 계산. 청룡전 세 배율과 통합 대항전 ×1.5에서 깃발, 내 캐릭터, 수문, 단상 구멍이 맞음.
 
 ### 2. 주작 불씨 수레 (war.js `CART`·`cartRect`, `drawWarProp` 'cart')
 - 원인: 수레 그림 `prop/war_cart.png`(연 MapObjects 0146)이 tools/yeon_war.py에서 빈 그림(투명 2000×2000)으로 잘려 나와, 화면엔 작은 이름표 「주작 불씨 수레」와 원만 보였다.
@@ -4448,3 +4453,5 @@ JS 검사 모두 통과, smoke 오류 0, f404 404 0, endsmoke(nanjeon 40초) 오
 - 보상은 대항전과 같게 두고 2위에 조금 줌. 판 길이가 6분(대항전 5분)이라 보상을 1.2배로 할지는 사용자 판단.
 - 영웅 지휘(대항전의 1분 지휘 선택, 「쟁」의 명령 단추)는 통합에선 끔 — 전술 단추(집중·총공격·후퇴)와 모여만. 집중은 운반자를 먼저 고름. 전용 명령(보물·단상·견제)이 필요하면 다음에.
 - 성 바깥 남쪽 들판·성벽 위 길은 쓰지 않음(성벽 위는 연이 걷게 둔 길이라 열어 둠).
+- 통합 대항전 병합 뒤 다시: JS 검사 18개, smoke 0, f404 0, endsmoke(warGuide 끔) 백호 난투 71 : 66 · 청룡전 450점 선취 · 통합 대항전 시간 종료(백야 59 : 청운 54 : 흑월 46 : 창천 42) 오류 0, 가이드를 건너뛰는 사본으로 주작전 오류 0.
+  통합 대항전 가이드: 힐러·딜러로 처음 들어가 18단계 모두(멈춤 0.00 유지, 닫으면 카운트다운 이어서), 운반 단계에서 메뉴로 열어 운반자 구멍과 60초 수호의 보물 줄 대체 확인, 오류 0.

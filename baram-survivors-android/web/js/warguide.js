@@ -9,8 +9,9 @@
 // A step: { t: title, x: text or (info) => text, at: target or [targets] or (info) => target, when: (info) => bool }.
 // info: { id, mode, role, atk } — atk: our side attacks (현무전 공성, 주작전's first half), else defends.
 // Targets (war.js guideTargets): 'hud:bars' 'hud:ours' 'hud:theirs' 'hud:timer' 'hud:line' 'hud:cmdbar' 'hud:minimap',
-// a DOM key '#war-tac' …, 'hero', and the field's own { obj: 'flag' | 'cmd' | 'cart' | 'road' | 'gate' | 'postern' |
-// 'scout' | 'shrine' | 'spawn', i, team } (the camera is taken to it). No target: the box in the middle, no hole.
+// a DOM key '#war-tac' …, '#a||#b' (the first shown now), 'hero', and the field's own { obj: 'flag' | 'cmd' | 'cart' | 'road' |
+// 'gate' | 'postern' | 'scout' | 'shrine' | 'spawn' | 'ggate' | 'relicSpot' | 'carrier' | 'altar', i, team, near } (the camera
+// is taken to it). No target: the box in the middle, no hole.
 // Player-visible wording: Korean, in-world, no em dashes or middle dots.
 
 /** The wars, by war.js WARS id. */
@@ -62,17 +63,29 @@ export const GUIDE_MODES = {
     { t: '공성 진행', x: '위쪽 막대는 공성과 수성의 형세입니다. 성문이 무너지면 공성 쪽 진영이 성문 앞으로 옮겨 옵니다.', at: 'hud:bars' },
     { t: '미니맵', x: '주황 띠가 성문입니다. 우리 분대가 가는 곳이 선으로 보입니다.', at: 'hud:minimap' },
   ],
-  // 통합 대항전 (branch grandwar: four guilds, the gate siege, the treasure carried, the central altar): its steps go here,
-  // by the id its WARS entry takes, e.g.
-  // grand: [ { t: '통합 대항전', x: '…' }, { t: '성문', x: '…', at: { obj: 'gate' } }, { t: '보물', x: '…' }, { t: '중앙 제단', x: '…' } ],
-  // with GUIDE_MODE_ROLE.grand below and any new { obj } kinds in war.js guideTargets.
+  // 통합 대항전 (war.js GRAND, grandPlan, thinkGrand; docs 「통합 대항전」): four guilds, the gates, the 보물 carried, the 단상.
+  // Its HUD: the four bars and the clock (hud:bars), the DOM panel #grand-hud (#grand-phase, #grand-gates, #grand-relic,
+  // #grand-altar shown once the 단상 is held). Field objects: ggate (near: our camp's), relicSpot, carrier, altar.
+  grand: [
+    { t: '통합 대항전', x: '네 문파가 15명씩 6분 동안 백호성 정전을 두고 싸웁니다. 수문을 부수고 들어가 보물(사신의 옥새)을 차지하고, 중앙 단상에 바쳐 지킵니다. 단상을 60초 내리 지키면 바로 이기고, 아니면 6분 끝에 봉헌 점수가 가장 많은 문파가 이깁니다.' },
+    { t: '봉헌 점수와 시간', x: '위쪽 막대 넷이 네 문파의 봉헌 점수입니다. ♛는 지금 단상의 주인, ◆는 보물을 나르는 문파. 가운데 시계는 마지막 1분에 붉어지고, 그때부터 점수가 두 배입니다.', at: 'hud:bars' },
+    { t: '지금 단계', x: '1단계 수문, 2단계 난전, 3단계 운반, 4단계 단상. 이 줄이 지금 해야 할 일을 알려 줍니다.', at: '#grand-phase' },
+    { t: '수문', x: '정전으로 드는 네 문(북, 남, 서, 동)은 무너지기 전까지 모두에게 닫혀 있고, 돌진이나 순간이동으로도 넘지 못합니다. 어느 문파든 어느 문이든 칠 수 있습니다. 이 문이 우리 진영에서 가장 가깝습니다.', at: { obj: 'ggate', near: true } },
+    { t: '문의 체력', x: '네 문의 남은 체력입니다. 첫 문이 무너지고 20초 뒤 남은 문이 모두 열립니다. 2분 30초까지 하나도 무너지지 않으면 가장 약한 문이 저절로 무너집니다.', at: '#grand-gates' },
+    { t: '보물', x: '첫 문이 무너지면 정전 안 네 자리 가운데 하나에 보물이 나타납니다. 곁에 우리 문파만 1초 서 있으면 줍고, 두 문파가 함께 있으면 멈춥니다. 20초 동안 아무도 건드리지 않으면 다른 자리로 옮겨 갑니다.', at: { obj: 'relicSpot', i: 0 } },
+    { t: '운반과 호위', x: '운반자는 걸음이 느리고 돌격 기술을 쓰지 못하며 진영에 숨지도 못합니다. 쓰러지면 보물이 그 자리에 떨어집니다. 우리 운반자는 둘러싸 지키고, 남의 운반자는 집중으로 찍어 다 함께 노리세요. 이 줄이 보물의 형편을 알려 줍니다.', at: [{ obj: 'carrier' }, '#grand-relic'] },
+    { t: '중앙 단상', x: '보물을 든 채 이 원 안에서 다른 문파 없이 3초 버티면 봉헌됩니다. 봉헌한 문파는 보물이 단상에 있는 동안 1초에 1점을 얻습니다. 다른 문파가 원 안에 있고 우리가 원 안에 하나도 없으면 4초 뒤 빼앗기고, 빼앗은 쪽도 다시 3초 바쳐야 점수가 납니다.', at: { obj: 'altar' } },
+    { t: '60초 수호', x: '단상을 60초 내리 지키면 그 자리에서 이깁니다. 단상을 차지하면 보물 줄 아래에 수호 막대가 나타납니다. 원 안에 우리 문파원이 한 명이라도 있으면 빼앗기지 않습니다. 시간이 끝날 때 봉헌이나 탈환 중이면 최대 20초 연장됩니다.', at: '#grand-altar||#grand-relic' },
+    { t: '진영', x: '진영 3칸 안은 맞지도 때리지도 않습니다. 보물 운반자만은 예외라 진영에 숨을 수 없습니다.', at: { obj: 'spawn', team: 0 } },
+    { t: '미니맵', x: '주황 띠가 서 있는 문, 흰 원이 단상(주인의 색), 금빛 ◆가 보물입니다. 누가 나르면 그 문파의 색 ◆에 금빛 고리가 붙습니다.', at: 'hud:minimap' },
+  ],
 };
 
 /** What every war shares (after a war's own steps). */
 export const GUIDE_COMMON = [
-  { t: '지휘 선택', x: '0:20부터 1분마다 화면 위에 지휘 선택 창이 뜹니다. 돌격, 수비, 우회, 집결 가운데 하나를 고르면 문파의 분대들이 다음 1분 동안 그대로 움직입니다. 12초 안에 고르지 않으면 지휘관이 판단합니다.' },
+  { t: '지휘 선택', when: i => i.mode !== 'grand', x: '0:20부터 1분마다 화면 위에 지휘 선택 창이 뜹니다. 돌격, 수비, 우회, 집결 가운데 하나를 고르면 문파의 분대들이 다음 1분 동안 그대로 움직입니다. 12초 안에 고르지 않으면 지휘관이 판단합니다.' },
   { t: '전술', x: '집중: 곁의 적 하나(힐러, 약한 적, 대장 먼저)를 주변 아군이 8초 동안 함께 노립니다. 총공격: 12초 동안 공격이 오르고 덜 맞습니다. 후퇴: 8초 동안 물러나며 덜 맞고 체력을 되찾습니다. 싸움이 붙은 순간에 쓰세요.', at: '#war-tac' },
-  { t: '전장 신단', x: '1분쯤부터 옆자리에 신단이 깨어납니다(미니맵에 미리 표시). 원 안에 4초 동안 우리만 서 있으면 30초 동안 투신(공격), 금강(방어), 청풍(이동과 회복) 가운데 하나를 얻습니다.', at: 'hud:minimap' },
+  { t: '전장 신단', when: i => i.mode !== 'grand', x: '1분쯤부터 옆자리에 신단이 깨어납니다(미니맵에 미리 표시). 원 안에 4초 동안 우리만 서 있으면 30초 동안 투신(공격), 금강(방어), 청풍(이동과 회복) 가운데 하나를 얻습니다.', at: 'hud:minimap' },
   { t: '현황과 모여', x: '현황은 두 문파원의 상태와 기여를, 모여는 주변 아군을 불러 나를 따르게 합니다.', at: ['#war-sb-btn', '#war-call-btn'] },
   { t: '가이드 다시 보기', x: '메뉴의 "대항전 가이드 보기"로 언제든 다시 볼 수 있습니다. 메뉴의 "대항전 가이드: 끔"으로 처음 안내를 끌 수 있습니다.', at: '#pause-btn' },
 ];
@@ -133,7 +146,12 @@ export const GUIDE_MODE_ROLE = {
     dps: { t: '현무전의 딜러', at: { obj: 'gate' }, x: i => (i.atk ? '성문을 치세요. 성문이 무너지면 곧장 수성대장을 집중합니다.' : '원거리라면 성문 안쪽에서 성문 앞의 충차와 적을 치고, 근접이라면 쪽문으로 나가 충차를 태우세요.') },
     support: { t: '현무전의 서포터', at: { obj: 'gate' }, x: i => (i.atk ? '보급 상자를 성문 앞까지 나르면 공성 화약으로 성문 7%. 충차 곁에 서서 우리 수를 늘리세요.' : '보급 상자를 성문 안쪽까지 나르면 성문 5% 수리. 충차가 오면 쪽문으로 나가 곁에 서세요.') },
   },
-  // grand: { tank: {…}, healer: {…}, dps: {…}, support: {…} },
+  grand: {
+    tank: { t: '통합 대항전의 탱커', x: '수문 앞에선 문을 치는 우리 딜러 앞을 막고, 운반 중엔 우리 운반자 곁에서 그를 친 적을 도발로 붙잡으세요. 단상에선 원 안에 버티는 것이 곧 수비입니다.', at: { obj: 'altar' } },
+    healer: { t: '통합 대항전의 힐러', x: '우리 운반자가 생기면 그 곁에 붙어 먼저 살리세요. 세 문파가 모두 운반자를 노립니다. 적 암살자는 운반자 곁의 힐러도 노리니 탱커 뒤에 서세요.', at: '#grand-relic' },
+    dps: { t: '통합 대항전의 딜러', x: '수문 단계엔 문을 치세요. 문파원의 타격엔 상한이 있지만 내 타격엔 없습니다. 보물이 나오면 남의 운반자를 집중으로 찍어 떨어뜨리세요.', at: { obj: 'ggate', near: true } },
+    support: { t: '통합 대항전의 서포터', x: '단상 원 안에 오래 서서 우리 수를 채우고, 운반자 곁에서 보호와 저주를 거세요. 원에 우리가 비면 4초 만에 빼앗깁니다.', at: { obj: 'altar' } },
+  },
 };
 
 // ------------------------------------------------ choosing the steps
