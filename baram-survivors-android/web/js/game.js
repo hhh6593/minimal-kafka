@@ -2289,7 +2289,7 @@ function extraPow(g, cls = null) {
   return n;
 }
 function raidPower(r) {
-  return cpScale(1200 * r.level + 3000);
+  return raidRec(r); // (2026-11-30: 권장 전투력 = the raid's own rung, items.js RAID_REC)
 }
 
 /** Stats from the gear worn: weapons hit harder, armor gives health, shields guard. */
@@ -4468,7 +4468,7 @@ window.__epopState = () => epState;
 // with where each drops and whether it is found. Searchable, filtered by grade.
 
 import { ABYSS_UNIQUES, abyssPreview, HIDDEN_HINTS, SAHYUNG_AURA } from './items.js';
-import { GEAR_PERF, gearPerf, gearPerfHp, cpScale } from './items.js';
+import { GEAR_PERF, gearPerf, gearPerfHp, cpScale, raidRec } from './items.js';
 let codexCls = null, codexGrade = 'all', codexOwned = false;
 
 function codexItems(cls) {
