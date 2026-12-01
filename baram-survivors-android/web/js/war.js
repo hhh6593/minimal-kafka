@@ -21,6 +21,7 @@
 import { guideSteps, openGuide, guideOpen, closeGuide } from './warguide.js';
 import { frameBox, drawLayers, dyeImage, dropCostume, aiCostume, loadCostumes } from './costume.js';
 import { raidField, raidSeals, sealGuard } from './abyss.js';
+import { AI_TITLES, AI_GRAND_TITLES, titleHtml, titleK } from './titles.js'; // 칭호: the AI's, and the hero's on the boards
 import { gwoeWeek, isMend, movesSelf, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
 import { SPECIAL, specialBase, specialName, DRAGON_LOOK, ABYSS_BASE, STAR_MAX, cpScale, cpUnscale, raidRec, raidRecOn } from './items.js';
 import { GEAR as GEAR_LINES, RAID_GEAR, raidTier, hasShield, gearName } from './avatar.js';
@@ -3761,7 +3762,42 @@ function applyPersonas(W) {
   }
   rankTitles(W);
   partsOf(W);
+  titlesOf(W);
 }
+// 칭호 (titles.js AI_TITLES, 2026-12-01): every fighter may wear one by its 급 — the 초절정 always (their own, crimson), the 절정
+// most often (the players' gold ones), the lower seldom and plainer; in 통합 대항전 a guild's first (초절정·절정) the 옥새 상점's
+// two now and then. The 초절정·절정 titles are not worn twice on one field. The hero wears its own (game.js wornTitle).
+// Over the head only the notable (drawBody: aceTitle); every one on the boards, the result and the moments (tn).
+function titlesOf(W) {
+  const used = new Set();
+  const draw = (tier, b) => {
+    const T = AI_TITLES[tier];
+    if (!T || Math.random() >= T.p) return null;
+    const rare = tier === 'peak' || tier === 'server', free = rare ? T.list.filter(t => !used.has(t)) : T.list;
+    const t = pick(free.length ? free : T.list);
+    if (rare) used.add(t);
+    return t;
+  };
+  for (const b of W.bodies) if (b.cls && !b.cmdr && !b.troop) { b.title = b.alt ? null : draw(b.tier, b); b.titleSeal = false; }
+  if (W.grand) {
+    for (const team of teamsOf(W)) {
+      const top = W.bodies.filter(b => b.team === team && b.cls && !b.cmdr && !b.troop && !b.alt && topTier(b.tier)).sort((a, b) => (b.cp || 0) - (a.cp || 0));
+      const G1 = AI_GRAND_TITLES.first, G2 = AI_GRAND_TITLES.second, r = Math.random();
+      if (top[0] && r < G1.tiger + G1.seal) {
+        const tiger = r < G1.tiger && !used.has('백호성의 패자');
+        top[0].title = tiger ? '백호성의 패자' : '옥새의 주인';
+        top[0].titleSeal = true;
+        if (tiger) used.add('백호성의 패자');
+      }
+      if (top[1] && Math.random() < G2.seal) { top[1].title = '옥새의 주인'; top[1].titleSeal = true; }
+    }
+  }
+  if (W.hero) W.hero.title = A.heroTitle ? A.heroTitle() : null;
+}
+/** A name with its title before it, for the chat and the moments ("「검성」 천하무영"). */
+const tn = b => (b && b.title ? `「${b.title}」 ${b.name}` : b ? b.name : '');
+/** Whether a fighter's title is drawn over its head: the notable only (an ace, a 초절정·절정, an 옥새 title's wearer). */
+const aceTitle = b => !!(b.title && (b.ace || topTier(b.tier) || b.titleSeal));
 // 칭호: each guild's five strongest by 전투력 (the hero among them) wear a star by the name, coloured
 // by rank (1 금, 2 은, 3 동, 4 보라, 5 하늘). In a raid the whole 공격대 is ranked as one.
 const RANK_COL = ['#ffd040', '#e8eef8', '#e0904a', '#d08aff', '#7fd0ff'];
@@ -3775,7 +3811,7 @@ function rankTitles(W) {
     list.slice(0, 5).forEach((b, i) => { b.rank = i + 1; });
   }
   const r = W.hero && W.hero.rank;
-  if (r) A.say(`칭호: ${W.raid ? '공격대' : '문파'} 전투력 ${r}위 ★`, 'sys');
+  if (r) A.say(`서열: ${W.raid ? '공격대' : '문파'} 전투력 ${r}위 ★`, 'sys');
 }
 /**
  * 강화: each fighter's weapon and armour at a ★ of its own (1 … STAR_MAX, as the hero's pieces), drawn about its
@@ -5699,7 +5735,7 @@ function partThink(W, b, order) {
     const held = foeAce.hero ? bindHero(W, b) : bindAce(W, b, foeAce);
     b.ccT = G.t + PARTS.ccEvery * rnd(0.85, 1.15);
     if (held) {
-      partSay(W, 'bind' + b.team, b.team, `${W.teams[b.team].name} ${b.name}, 상대 최강자 ${foeAce.name} 묶음`, { say: foeAce.hero || d2(b, W.hero) < 14, every: 30 });
+      partSay(W, 'bind' + b.team, b.team, `${W.teams[b.team].name} ${tn(b)}, 상대 최강자 ${tn(foeAce)} 묶음`, { say: foeAce.hero || d2(b, W.hero) < 14, every: 30 });
       if (b.team === 0) chat(W, b, 'bind', [`${foeAce.name} 묶었어요! 다 같이!`, '최강자 묶음! 지금 쳐요!', '묶었다 집중!!'], { every: 12, must: true, emo: 'ready' });
     }
   }
@@ -5720,7 +5756,7 @@ function partThink(W, b, order) {
     const key = [b.id, foeAce.hero ? 'h' : foeAce.id].sort().join(':');
     if (d2(b, foeAce) <= b.kit.range + 1.5 && W.duelAce !== key) {
       W.duelAce = key;
-      partSay(W, 'aceDuel', b.team, `에이스 맞대결: ${W.teams[b.team].name} ${b.name} vs ${W.teams[foeT].name} ${foeAce.name}`, { hero: foeAce.hero, big: foeAce.hero, say: foeAce.hero || d2(b, W.hero) < 14, banner: foeAce.hero || d2(b, W.hero) < 12, every: 30 });
+      partSay(W, 'aceDuel', b.team, `에이스 맞대결: ${W.teams[b.team].name} ${tn(b)} vs ${W.teams[foeT].name} ${tn(foeAce)}`, { hero: foeAce.hero, big: foeAce.hero, say: foeAce.hero || d2(b, W.hero) < 14, banner: foeAce.hero || d2(b, W.hero) < 12, every: 30 });
     }
     return partStrike(W, b, foeAce, 'ace');
   }
@@ -5764,7 +5800,7 @@ function bindHero(W, b) {
 function partFall(W, f, by) {
   const G = A.G();
   if (W.raid || W.jaeng || !by || by.team === f.team) return;
-  const bt = by.team, name = x => x.name;
+  const bt = by.team, name = x => tn(x);
   if (by.assassin && (f.role === 'healer' || f.role === 'support' || f.cc))
     partSay(W, 'assassin' + bt, bt, `서포터 암살: ${W.teams[bt].name} ${name(by)}, ${W.teams[f.team].name} ${f.role === 'healer' ? '힐러' : f.cc && f.role !== 'support' ? '묶기 담당' : '서포터'} ${f.name} 처치`, { say: d2(f, W.hero) < 16, every: 20 });
   const isAce = x => x && (x.hero ? W.aces && W.aces[0] === W.hero : x.ace);
@@ -5774,8 +5810,8 @@ function partFall(W, f, by) {
     if (ks.length === PARTS.streakN) partSay(W, 'aceRun' + bt, bt, `${W.teams[bt].name} 최강자 ${name(by)}, ${PARTS.streakN}명을 압도`, { big: true, hero: !!by.hero, banner: bt !== 0 && d2(by, W.hero) < 16, every: 40 });
   }
   if (f.ace && f.boundT && G.t - f.boundT < 5 && f.boundBy)
-    partSay(W, 'aceDown' + bt, bt, `${W.teams[bt].name}, ${f.boundBy.name}의 묶기로 최강자 ${f.name} 격파`, { big: bt === 0, banner: bt === 0 && d2(f, W.hero) < 16, every: 20 });
-  else if (f.ace && by.hero) partSay(W, 'aceDown0', 0, `내가 ${W.teams[f.team].name} 최강자 ${f.name} 격파`, { hero: true, big: true, banner: true, every: 20 });
+    partSay(W, 'aceDown' + bt, bt, `${W.teams[bt].name}, ${f.boundBy.name}의 묶기로 최강자 ${tn(f)} 격파`, { big: bt === 0, banner: bt === 0 && d2(f, W.hero) < 16, every: 20 });
+  else if (f.ace && by.hero) partSay(W, 'aceDown0', 0, `내가 ${W.teams[f.team].name} 최강자 ${tn(f)} 격파`, { hero: true, big: true, banner: true, every: 20 });
 }
 /**
  * Two who meet alone (no friend of either within four tiles) fight it out: the others near let
@@ -6241,7 +6277,7 @@ function rowHtml(W, x, i) {
   // Its 급 as a badge; the spec on hover (전투력, level, 승급, 단, way, gear).
   const tip = sp ? `${T.name}, 전투력 ${sp.cp.toLocaleString()}, Lv${sp.lv}, ${sp.promo}차 승급${sp.sl ? `, 기술 ${sp.sl}단` : ''}${sp.play ? `, ${sp.play}` : ''}${sp.gear ? `, ${sp.gear}` : ''}` : '';
   const badge = sp ? `<span class="ai-tier" style="color:${T.col};font-weight:bold" title="${tip}">${T.short}</span>` : '';
-  return `<tr class="t${x.b.team}${me ? ' me' : ''}"><td>${i + 1}</td><td title="${tip}" data-who="${me ? -1 : x.b.id}" style="cursor:pointer">${x.b.name}${x.b.rank ? `<b style="color:${RANK_COL[x.b.rank - 1]};text-shadow:0 0 2px #000" title="${W.raid ? '공격대' : '문파'} 전투력 ${x.b.rank}위">★${x.b.rank}</b>` : ''}${x.b.leader ? ' <small>(분대장)</small>' : ''}${x.b.alt ? ' <small>(부캐)</small>' : ''}</td><td>${badge}</td><td>${sp ? sp.cp.toLocaleString() : ''}</td><td>${sp ? sp.promo + '차' : ''}</td><td>${x.b.cls ? x.b.cls.name : ''}</td><td>${ROLES[x.b.role].name}</td>
+  return `<tr class="t${x.b.team}${me ? ' me' : ''}"><td>${i + 1}</td><td title="${tip}" data-who="${me ? -1 : x.b.id}" style="cursor:pointer">${x.b.title ? titleHtml(x.b.title, true) : ''}${x.b.name}${x.b.rank ? `<b style="color:${RANK_COL[x.b.rank - 1]};text-shadow:0 0 2px #000" title="${W.raid ? '공격대' : '문파'} 전투력 ${x.b.rank}위">★${x.b.rank}</b>` : ''}${x.b.leader ? ' <small>(분대장)</small>' : ''}${x.b.alt ? ' <small>(부캐)</small>' : ''}</td><td>${badge}</td><td>${sp ? sp.cp.toLocaleString() : ''}</td><td>${sp ? sp.promo + '차' : ''}</td><td>${x.b.cls ? x.b.cls.name : ''}</td><td>${ROLES[x.b.role].name}</td>
     <td>${x.score}</td><td>${A.shownNum(s.dmg)}</td><td>${A.shownNum(s.heal)}</td><td>${A.shownNum(s.taken)}</td><td>${Math.round(s.obj)}</td><td>${Math.round(s.kills)}/${s.deaths}/${Math.round(s.assists)}</td><td>${s.revives}</td></tr>`;
 }
 function tables(W, rows) {
@@ -6297,7 +6333,7 @@ function showResult(W) {
     <div class="wr-stage" style="${hud('ui_light02') ? `background-image:url(${hud('ui_light02')})` : ''}">
       <img class="wr-hero" src="${heroShot(G) || A.heroPicture(G.cls)}" alt="">
       ${art ? `<img class="wr-flag" src="${hud(won ? 'ui_attack_result_win' : 'ui_attack_result_lose')}" alt="">` : ''}</div>
-    <div class="wr-sub">${W.def.name}: ${W.def.title}<br>${r.why}<br>${r.place ? `우리 문파 <b>${r.place}위</b> (${W.rank.map((t, i) => `${i + 1}위 ${W.teams[t].name}`).join(', ')})<br>${grandResultLine(W)}<br>` : ''}내 기여: ${W.raid ? '공격대' : '문파'} ${r.rank}위, ${ROLES[W.role].name}, 등급 <b class="wr-tier">${r.tier}</b> <small>(${W.raid ? '같은 역할' : '문파'} 중간의 ×${r.tierK.toFixed(2)}${W.afkT > 1 ? `, 자리비움 ${Math.round(W.afkT)}초` : ''})</small></div>
+    <div class="wr-sub">${W.def.name}: ${W.def.title}<br>${r.why}<br>${r.place ? `우리 문파 <b>${r.place}위</b> (${W.rank.map((t, i) => `${i + 1}위 ${W.teams[t].name}`).join(', ')})<br>${grandResultLine(W)}<br>` : ''}${W.hero.title ? `${titleHtml(W.hero.title, true)} ` : ''}내 기여: ${W.raid ? '공격대' : '문파'} ${r.rank}위, ${ROLES[W.role].name}, 등급 <b class="wr-tier">${r.tier}</b> <small>(${W.raid ? '같은 역할' : '문파'} 중간의 ×${r.tierK.toFixed(2)}${W.afkT > 1 ? `, 자리비움 ${Math.round(W.afkT)}초` : ''})</small></div>
     ${W.raid ? raidExtraHtml(W, r) : ''}
     ${W.raid && r.tasks && r.tasks.n ? `<div class="wr-sub">역할 임무 <b>${r.tasks.ok}/${r.tasks.n}</b> 성공${(W.tasks.log || []).length ? ` <small>(${W.tasks.log.map(([k, ok]) => `${RAID_TASK_DEF[k].name} ${ok ? '○' : '×'}`).join(', ')})</small>` : ''}</div>` : ''}
     ${!W.raid && W.cmds && W.cmds.log.length ? `<div class="wr-sub">지휘 선택 <b>${W.cmds.log.length}번</b> <small>(${W.cmds.log.map(c => `${cmdTable(W)[c.kind].name} ${c.gain >= 0 ? '+' : ''}${c.gain}`).join(', ')})</small></div>` : ''}
@@ -6407,6 +6443,7 @@ function membersHtml(W) {
     return `<div class="sb-card${b.hero ? ' me' : ''}${dead ? ' dead' : ''}" data-who="${b.hero ? -1 : b.id}">
       ${src ? `<img src="${src}">` : '<i></i>'}
       <div class="nm">${b.name}${starHtml(W, b)}</div>
+      ${b.title ? `<div class="sb-ttl">${titleHtml(b.title, true)}</div>` : ''}
       <div>${T ? `<span style="color:${T.col}">${T.short}</span>, ` : ''}${b.cls.name}, ${ROLES[b.role] ? ROLES[b.role].name : ''}</div>
       <div>Lv${sp ? sp.lv : '?'}, ${sp ? sp.promo : 0}차, ${sp ? sp.cp.toLocaleString() : ''}</div>
       ${b.stars ? `<div title="${b.gearDesc}">무기 ★${b.stars.weapon}, 갑옷 ★${b.stars.armor}</div>` : ''}
@@ -6424,7 +6461,8 @@ function statusHtml(W, b) {
   const src = portraitOf(W, b);
   const rows = [
     ['등급', T ? `<span style="color:${T.col}">${T.name}</span>` : '-'],
-    ['칭호', b.rank ? `${W.raid ? '공격대' : (W.teams[b.team] ? W.teams[b.team].name + ' 문파' : '문파')} 전투력 ${b.rank}위 ${starHtml(W, b)}` : '-'],
+    ['칭호', b.title ? titleHtml(b.title) : '-'],
+    ['서열', b.rank ? `${W.raid ? '공격대' : (W.teams[b.team] ? W.teams[b.team].name + ' 문파' : '문파')} 전투력 ${b.rank}위 ${starHtml(W, b)}` : '-'],
     ['직업', `${b.cls.name}, ${ROLES[b.role] ? ROLES[b.role].name : ''}${b.leader ? ', 분대장' : ''}`],
     ['레벨', `Lv${sp ? sp.lv : '?'}, ${sp ? sp.promo : 0}차 승급${sp && sp.sl ? `, 기술 ${sp.sl}단` : ''}`],
     ['전투력', sp ? sp.cp.toLocaleString() : '-'],
@@ -9082,7 +9120,7 @@ function showJaengResult(W) {
     <div class="wr-stage" style="${hud('ui_light02') ? `background-image:url(${hud('ui_light02')})` : ''}">
       <img class="wr-hero" src="${heroShot(G) || A.heroPicture(G.cls)}" alt="">
       ${hud(won ? 'ui_attack_result_win' : 'ui_attack_result_lose') ? `<img class="wr-flag" src="${hud(won ? 'ui_attack_result_win' : 'ui_attack_result_lose')}" alt="">` : ''}</div>
-    <div class="wr-sub">${W.def.title}<br>${r.why}<br>내 기여: 문파 ${r.rank}위, ${ROLES[W.role].name}, 등급 <b class="wr-tier">${r.tier}</b> <small>(문파 중간의 ×${r.tierK.toFixed(2)}${W.afkT > 1 ? `, 자리비움 ${Math.round(W.afkT)}초` : ''})</small></div>
+    <div class="wr-sub">${W.def.title}<br>${r.why}<br>${W.hero.title ? `${titleHtml(W.hero.title, true)} ` : ''}내 기여: 문파 ${r.rank}위, ${ROLES[W.role].name}, 등급 <b class="wr-tier">${r.tier}</b> <small>(문파 중간의 ×${r.tierK.toFixed(2)}${W.afkT > 1 ? `, 자리비움 ${Math.round(W.afkT)}초` : ''})</small></div>
     <table class="jr-guilds"><tr><th>순위</th><th>문파</th><th>점수</th><th>보스 몫</th><th>보스</th><th>막타</th><th>봉인</th><th>대인</th><th>끊기</th><th>부하</th></tr>${rows}</table>
     ${momentsHtml(W)}${leagueHtml(r.league)}
     ${medals}
@@ -9110,6 +9148,8 @@ const GRAND = {
   time: 360, campR: 3, gateHp: 12, gateSec: 50, gateOpen: 150, pickSec: 1, offerSec: 3, stealSec: 3, ownerSlow: 1.5, altarR: 2.5,
   back: 20, hold: 60, holdFrom: 180, allOpen: 20, finalAt: 60, finalK: 2, carrySlow: 0.8, focusR: 10, diveR: 18, overtime: 20, regroup: 0.35,
 };
+/** The hero's hand on the treasure (줍기, 봉헌, 탈환) quicker by its title (titles.js 옥새의 주인: +10%). */
+const heroRelicK = W => titleK(W.hero && W.hero.title, 'relic', 'grand');
 const GRAND_GUILDS = [['청운', '#7cf08a'], ['흑월', '#ff7a6a'], ['백야', '#c88aff'], ['창천', '#6ab8ff']];
 // The field (game tiles of 'grand'): the camps (drawn by lot), the 단상, the gates (their shut tiles, the tile before each
 // outside, the tile behind each inside), where the 보물 wakes (inside, away from the dais: the south court before the
@@ -9509,7 +9549,7 @@ function grandTick(W, dt) {
       if (R.progTeam !== t) { R.progTeam = t; R.prog = 0; }
       // (the hero's own hand on it counts as two)
       const heroOn = t === 0 && heroIn(W, R.x, R.y, 1.2);
-      R.prog += dt / GRAND.pickSec * (heroOn ? 1.5 : 1) * (t === 0 ? grandCmdOn(W, 'pickK') : 1);
+      R.prog += dt / GRAND.pickSec * (heroOn ? 1.5 * heroRelicK(W) : 1) * (t === 0 ? grandCmdOn(W, 'pickK') : 1);
       R.at = W.t;
       if (R.prog >= 1) {
         // The hero first when it stands there; else the nearest of the guild.
@@ -9535,7 +9575,7 @@ function grandTick(W, dt) {
       R.contest = foes.length > 0;
       // (3차: foes in the ring slow the offer, no longer stop it; its own guild there speeds it as the steal below)
       const mine = n[b.team], them = foes.reduce((a, t) => a + n[t], 0);
-      R.offer += dt / GRAND.offerSec * (b.hero ? 1.25 : 1) * (them ? mine / (mine + GRAND.ownerSlow * them) : 1);
+      R.offer += dt / GRAND.offerSec * (b.hero ? 1.25 * heroRelicK(W) : 1) * (them ? mine / (mine + GRAND.ownerSlow * them) : 1);
       if (R.offer >= 1) relicOffer(W, b);
     } else { R.offer = Math.max(0, R.offer - dt); R.contest = false; }
     if (relicBy(W) && b.hero) W.stat.heroCarry += dt;
@@ -9555,7 +9595,7 @@ function grandTick(W, dt) {
       if (R.stealTeam !== t) { R.stealTeam = t; R.steal = 0; }
       const heroOn = t === 0 && heroIn(W, W.altar[0], W.altar[1], GRAND.altarR);
       const share = n[o] ? n[t] / (n[t] + GRAND.ownerSlow * n[o]) : 1;
-      R.steal += dt / GRAND.stealSec * (1 + 0.15 * Math.min(4, n[t] - 1)) * share * (heroOn ? 1.3 : 1) * (1 + gk(W, 'banner', t));
+      R.steal += dt / GRAND.stealSec * (1 + 0.15 * Math.min(4, n[t] - 1)) * share * (heroOn ? 1.3 * heroRelicK(W) : 1) * (1 + gk(W, 'banner', t));
       if (R.steal >= 1) {
         let by = heroOn ? W.hero : null, bd = 9;
         if (!by) for (const b of W.alive[t]) { if (b.gate || b.hero) continue; const d = Math.hypot(b.tx - W.altar[0], b.ty - W.altar[1]); if (d <= GRAND.altarR && d < bd) { bd = d; by = b; } }
@@ -10395,12 +10435,20 @@ function drawBody(b) {
   const mk = markerPic(b.team), bw = b.cmdr ? 44 : 24, k = Math.max(0, b.hp / b.maxHp);
   const bx = Math.round(b.x - bw / 2), by = Math.round(b.y - top - 2);
   // A raid has no sides to tell apart: no ▼ over its raiders.
-  if (mk && !W.raid) { const s = b.cmdr ? 1.4 : 1; ctx.drawImage(mk, Math.round(b.x - mk.width * s / 2), by - Math.round(mk.height * s) - 1, Math.round(mk.width * s), Math.round(mk.height * s)); }
+  let mkH = 0;
+  if (mk && !W.raid) { const s = b.cmdr ? 1.4 : 1; mkH = Math.round(mk.height * s) + 1; ctx.drawImage(mk, Math.round(b.x - mk.width * s / 2), by - mkH, Math.round(mk.width * s), Math.round(mk.height * s)); }
   ctx.fillStyle = '#000';
   ctx.fillRect(bx - 1, by, bw + 2, 4);
   ctx.fillStyle = teamCol('bar', b.team);
   ctx.fillRect(bx, by + 1, Math.round(bw * k), 2);
   if (b.shield > G.t) { ctx.fillStyle = '#9ad8ff'; ctx.fillRect(bx, by + 3, bw, 1); }
+  // 칭호 (titlesOf): the notable's over the ▼ — near the hero, or an ace anywhere in view (메뉴 「칭호 표시」)
+  let lift = 0;
+  if (b.cls && !b.dead && aceTitle(b) && A.drawTitle && (!A.titlesShown || A.titlesShown(false)) && (b.ace || d2(b, W.hero) < 10)) {
+    lift = A.drawTitle(b.title, b.x, by - mkH - 1, true) + 1;
+    ctx.font = '8px G7';
+    ctx.textAlign = 'center';
+  }
   ctx.font = '8px G7';
   ctx.textAlign = 'center';
   const nameCol = b.cmdr ? '#ffd040' : b.leader ? teamCol('lead', b.team) : teamCol('name', b.team);
@@ -10445,15 +10493,15 @@ function drawBody(b) {
   }
   if (b.carry) {
     const im = A.pic('prop/war_cart3.png');
-    drawLabel('보급', b.x, b.y - top - 18, '#ffd27a');
+    drawLabel('보급', b.x, b.y - top - 18 - lift, '#ffd27a');
   }
   // 분대 전술 over its leader (ours always; another's 매복 only once it springs).
   if (b.leader && b.squad && !W.raid && !b.carry) {
     const tg = sqTag(b.squad);
-    if (tg && (b.team === 0 || tg !== SQ_TAC.ambush)) drawLabel(`${b.squad.name}: ${tg.name}`, b.x, b.y - top - 18, tg.col);
+    if (tg && (b.team === 0 || tg !== SQ_TAC.ambush)) drawLabel(`${b.squad.name}: ${tg.name}`, b.x, b.y - top - 18 - lift, tg.col);
   }
-  if (b.bubble && dh < 8 && G.t - b.bubble.t < 1.4 && G.t >= b.bubble.t) A.drawBubble(b.bubble.text, b.x, b.y - top - 14, G.t - b.bubble.t);
-  if (b.emo && dh < 9) drawEmo(b, b.y - top - (b.bubble && G.t - b.bubble.t < 1.4 ? 38 : 10));
+  if (b.bubble && dh < 8 && G.t - b.bubble.t < 1.4 && G.t >= b.bubble.t) A.drawBubble(b.bubble.text, b.x, b.y - top - 14 - lift, G.t - b.bubble.t);
+  if (b.emo && dh < 9) drawEmo(b, b.y - top - lift - (b.bubble && G.t - b.bubble.t < 1.4 ? 38 : 10));
   // Held: 연's own stun icon over the head (a word over every held fighter of a crowd was a wall of text).
   if (b.stun > 0.3) {
     const im = A.images['hud/st_icon_stun.png'];
@@ -11670,7 +11718,7 @@ function mvpOf(W, rows, team) {
   const r = rows.filter(x => x.b.team === team)[0];
   if (!r) return null;
   const s = r.b.stats, why = s.kills >= 6 ? `처치 ${s.kills}` : s.heal > s.dmg ? '치유' : s.obj > 60 ? '목표' : s.taken > s.dmg ? '버팀' : '피해';
-  return { name: r.b.name, role: ROLES[r.b.role] ? ROLES[r.b.role].name : '', why, hero: r.b === W.hero };
+  return { name: r.b.name, title: r.b.title, role: ROLES[r.b.role] ? ROLES[r.b.role].name : '', why, hero: r.b === W.hero };
 }
 function payReward(pr, rw, why) {
   if (!rw) return;
@@ -11718,8 +11766,8 @@ function momentsHtml(W) {
   const hs = highlights(W), rows = W.result && W.result.rows;
   const foe = W.jaeng || W.grand ? (W.rank || []).find(t => t !== 0) : 1;
   const m0 = rows && mvpOf(W, rows, 0), m1 = rows && foe !== undefined && mvpOf(W, rows, foe);
-  const mv = [m0 && `우리 MVP <b>${m0.name}</b> (${m0.role}, ${m0.why})${m0.hero ? ' ★' : ''}`, m1 && `상대 MVP ${m1.name} (${m1.role}, ${m1.why})`].filter(Boolean).join(', ');
-  const ms = hs.map(m => `<span class="${m.hero ? 'mo-hero' : m.team === 0 ? 'mo-ours' : m.team > 0 ? 'mo-foe' : ''}">${clockWords(m.t)} ${m.text}</span>`).join(' ');
+  const mv = [m0 && `우리 MVP ${titleHtml(m0.title, true)}<b>${m0.name}</b> (${m0.role}, ${m0.why})${m0.hero ? ' ★' : ''}`, m1 && `상대 MVP ${titleHtml(m1.title, true)}${m1.name} (${m1.role}, ${m1.why})`].filter(Boolean).join(', ');
+  const ms = hs.map(m => `<span class="${m.hero ? 'mo-hero' : m.team === 0 ? 'mo-ours' : m.team > 0 ? 'mo-foe' : ''}">${clockWords(m.t)} ${m.text.replace(/「([^」]+)」/g, (_, t) => titleHtml(t, true))}</span>`).join(' ');
   return (mv ? `<div class="wr-sub">${mv}</div>` : '') + (ms ? `<div class="wr-sub mo-list"><b>결정적 순간</b> ${ms}</div>` : '');
 }
 /** The war board's league panel (openBoard): the 경지, the season, the week's rule, a season's end to claim. */

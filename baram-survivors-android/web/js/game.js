@@ -14,6 +14,7 @@ import { CITY_ROLES, CITY_GROUNDS } from './city.js';
 import { CAPE_DROP, CAPE_GLOW } from './capes.js'; // 화려한 망토 (2026-11-29): 보스 드랍·위 단계의 빛
 import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, guildOf, raidAffixLine } from './league.js';
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
+import { TITLE_FX, TITLE_LOOK, titleDef, titleLook, titleFxText, titleK, titleHtml } from './titles.js'; // 칭호: 모양, 효과 (docs/9cha_rules.md 칭호)
 import { initCostume, bindCoordi, openCoordi, wornCostume, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, dropDyed, releaseCostume } from './costume.js';
 import {
   SPECIALS, SPECIAL, OPTIONS, KIND_NAME, specialBase, specialName, specialPower, tierSources, raidOf,
@@ -4841,9 +4842,9 @@ function openCraft(sink = null) {
     head(`옥새 상점 (사신 옥새 조각 ${seals}개, 통합 대항전에서만)`);
     // (칭호의 그림: 원작 HUD 메달. 맵 소품인 옥새 그림은 빛나는 반투명 소품이라 창에서는 흐릿하게 보였다, 사용자 2026-12-01 "아이콘이 왜 이럼")
     const sealIcon = 'assets/hud/ui_icon_medal01.png';
-    const buy = (name, price, can, act, lockWhy = '', ic = null) => {
+    const buy = (name, price, can, act, lockWhy = '', ic = null, note = '') => {
       icon = ic || sealIcon;
-      row(name, lockWhy || `사신 옥새 조각 ${price}개`, lockWhy ? '잠김' : '교환', !lockWhy && can && seals >= price, () => {
+      row(name, (lockWhy || `사신 옥새 조각 ${price}개`) + (note ? `, ${note}` : ''), lockWhy ? '잠김' : '교환', !lockWhy && can && seals >= price, () => {
         progress.seals = (progress.seals || 0) - price;
         act();
       });
@@ -4857,13 +4858,15 @@ function openCraft(sink = null) {
     buy(`${MATS.silver3.name} 1개`, GRAND_SHOP.silver3, true, () => { mats.silver3 = (mats.silver3 || 0) + 1; progress.mats = mats; say(`${MATS.silver3.name}를 받았습니다.`, 'sys'); }, '', matIcon('silver3'));
     const t2 = progress.titles2 = progress.titles2 || [];
     const T1 = '옥새의 주인', T2 = '백호성의 패자';
-    if (!t2.includes(T1)) buy(`칭호 「${T1}」 (통합 대항전 전용)`, GRAND_SHOP.title, true, () => { t2.push(T1); progress.title = T1; say(`칭호 「${T1}」을 얻었습니다.`, 'sys'); banner(`칭호: ${T1}`); });
-    else { icon = sealIcon; row(`칭호 「${T1}」`, '보유 (관원에서 고르기)', '보유', false, () => {}); }
+    // (칭호 개편 2026-12-01: each row says its effect and shows its look; the one worn says so)
+    const fx = t => `효과: ${titleFxText(t)}`, wearing = t => (progress.title === t ? ', 사용 중' : ', 관원에서 고르기');
+    if (!t2.includes(T1)) buy(`칭호 ${titleHtml(T1)} (통합 대항전 전용)`, GRAND_SHOP.title, true, () => { t2.push(T1); progress.title = T1; say(`칭호 「${T1}」을 얻었습니다. ${fx(T1)}`, 'sys'); banner(`칭호: ${T1}`); }, '', null, fx(T1));
+    else { icon = sealIcon; row(`칭호 ${titleHtml(T1)}`, `보유${wearing(T1)}, ${fx(T1)}`, '보유', false, () => {}); }
     const gw = progress.grandWins || 0;
     if (!t2.includes(T2)) {
       icon = sealIcon;
-      row(`칭호 「${T2}」 (통합 대항전 1위 ${GRAND_SHOP.winsFor}번)`, `1위 ${gw}/${GRAND_SHOP.winsFor}`, gw >= GRAND_SHOP.winsFor ? '받기' : '진행 중', gw >= GRAND_SHOP.winsFor, () => { t2.push(T2); progress.title = T2; say(`칭호 「${T2}」을 얻었습니다.`, 'sys'); banner(`칭호: ${T2}`); });
-    } else { icon = sealIcon; row(`칭호 「${T2}」`, '보유 (관원에서 고르기)', '보유', false, () => {}); }
+      row(`칭호 ${titleHtml(T2)} (통합 대항전 1위 ${GRAND_SHOP.winsFor}번)`, `1위 ${gw}/${GRAND_SHOP.winsFor}, ${fx(T2)}`, gw >= GRAND_SHOP.winsFor ? '받기' : '진행 중', gw >= GRAND_SHOP.winsFor, () => { t2.push(T2); progress.title = T2; say(`칭호 「${T2}」을 얻었습니다. ${fx(T2)}`, 'sys'); banner(`칭호: ${T2}`); });
+    } else { icon = sealIcon; row(`칭호 ${titleHtml(T2)}`, `보유${wearing(T2)}, ${fx(T2)}`, '보유', false, () => {}); }
   }
   // 신발 (boots.js): the smith's pairs, the raid shop's, and 극'열반 made from 열반. Shared by every class.
   head('신발 (이동속도, 모든 직업)');
@@ -5063,6 +5066,7 @@ window.__forgeKeys = c => { const cls = CLASSES[c]; return ['weapon', 'armor', '
 // and the chosen recipe in full — its picture, what it gives (격 included), each material
 // with what is held and where it drops, and the button.
 let forgeTab = null, forgePick = null, forgeFresh = true, forgeBusy = false, forgeOut = null, forgeLast = null;
+window.__forgeTab = (tab, pick = null) => { forgeTab = tab; if (pick !== null) forgePick = pick; openForge(); }; // test: the 대장간 on a tab (and a row)
 const lbScroll = { tab: null };
 const forgeKey = e => e.name.replace(/ ★\d+$/, '').replace(/ \(.*\)$/, '');
 const FORGE_TABS = [['사흉수', /^사흉수 (무기|방어구)/], ['이계', /^이계 (무기|방어구)/], ['망토', /^망토 /], ['용무기', /용무기/], ['재료 장비', /^재료 장비/], ['전설', /^전설/], ['사신수', /^사신수 무기/], ['심낫류', /심낫류|심판의낫/], ['무신 방어구', /^무신 방어구/], ['수호신물', /수호신물/], ['레이드 방어구', /^레이드 (투구|방패|망토)/], ['각인', /각인/],
@@ -5980,6 +5984,7 @@ function heroSpeed() {
     * (G.buffs.swift > G.t ? 1 + PROCS.swift.k : 1) * (G.buffs.chosang > G.t ? 1 + UTIL.chosang.speed : 1)
     * (G.hunt ? Hunt.speedK() : 1) // 사냥 기믹: 기세 1단
     * (G.war && War.speedK ? War.speedK() : 1) // 통합 대항전: 보물 운반 중
+    * titleNow('move') // 칭호 (titles.js, 사냥터만)
     * (!G.war && clsFeel().runSpeed && G.t - (G.lastCastT ?? -9) < 0.6 ? 1 + clsFeel().runSpeed : 1); // (이동 사격: data.js CLASS_FEEL runSpeed)
 }
 
@@ -9129,7 +9134,8 @@ function hurtEnemy(e, dmg, push = null) {
     * (p.taecho && own && !G.procHitting && !e.war && e.hp >= e.maxHp ? 1 + TAECHO_EDGE.fresh : 1)
     * (p.judge && own ? 1 + p.judge : 1) // 심판의낫 (items.js JUDGE_EDGE): every foe alike
     * (p.role && own ? 1 + (e.kind === 'boss' || e.kind === 'mini' ? p.role.boss : e.war ? p.role.war : 0) : 1) // 최종 무기의 성격
-    * (G.hunt ? Hunt.takeK(e) * (own ? Hunt.react(e) : 1) : 1); // 사냥 기믹: 그로기, 폭주, 속성 반응
+    * (G.hunt ? Hunt.takeK(e) * (own ? Hunt.react(e) : 1) : 1) // 사냥 기믹: 그로기, 폭주, 속성 반응
+    * (own ? titleDmg(e) : 1); // 칭호 (titles.js: 레이드, 쟁, 대항전, 통합 대항전의 피해)
   // 몬스터 역할 '방패': a blow from the side it guards (the hero there) is half stopped — from beside, behind, or while it reels, whole
   // 몬스터 종류 확장 '갑주': every blow cut (any side), each blow a crack — at ROLE.armored.cracks the armour is gone
   // (재조정 4: 방어 성향은 덩치를 상대하려고 든 것 — 강타·갑주에게 주는 피해 +STYLE.tank.vsHeavy a point, the hero's own blows)
@@ -9913,6 +9919,7 @@ function rollMats(e) {
     // 금린 set came by the 12th hunt and skipped the raid sets and the craft ladder between.
     if (id === 'gold' && G.level < 8) n = e.kind === 'boss' && Math.random() < 0.35 ? 1 : 0;
     if (n && Math.random() < pactReward() - 1) n++; // 규약: richer spoils
+    if (n && Math.random() < titleNow('drop') - 1) n++; // 칭호 (titles.js: 재료만, 장비는 아님; 사냥터만)
     const dz = dangerNow();
     if (n && dz && Math.random() < dz.rew - 1) n++; // 위험도: richer spoils
     for (let i = 0; i < n; i++) G.drops.push({ x: e.x + (i - n / 2) * 14, y: e.y + 6, kind: 'mat', mat: id });
@@ -16358,6 +16365,8 @@ function drawTown(now) {
     ctx.textAlign = 'center';
     outline(n.label, n.x, n.y + 10, n === T.near || (T.near && T.near.id === n.id) ? '#ffe070' : '#efe3c2');
   }
+  // 칭호 over the hero's head (titles.js), over everyone standing in front of it
+  if (titlesShown(true)) drawTitle(heroTitle(), T.x, T.y - 52);
   if (T.near) {
     const top = yt && yt.folk[T.near.look] ? yt.folk[T.near.look].foot[1] + 6 : 28;
     drawBubble(T.near.line, T.near.x, T.near.y - top, 0);
@@ -16912,9 +16921,45 @@ function claimable() {
 }
 
 /** The chosen 칭호, or the one the conquests give. */
-function heroTitle(cleared) {
+function heroTitle(cleared = Object.keys(progress.cleared || {}).length) {
   return progress.title || TITLES[Math.min(TITLES.length - 1, Math.floor(cleared / 3))];
 }
+/** The 칭호 worn in this hunt (taken once at its start: the 관원 is in town) or, out of a hunt, now. */
+function wornTitle() {
+  if (!G) return heroTitle();
+  if (G.titleWorn === undefined) G.titleWorn = heroTitle();
+  return G.titleWorn;
+}
+/** Where a title's effect is (titles.js FX_KIND where): 사냥터, 레이드, 쟁, 대항전, 통합 대항전; none in the 수련장. */
+function titleMode() {
+  if (!G || G.training) return null;
+  const W = G.war;
+  if (W) return W.grand ? 'grand' : W.raid ? 'raid' : W.jaeng ? 'jaeng' : 'war';
+  return G.stage.raid ? 'raid' : G.stage.jaeng ? 'jaeng' : 'hunt';
+}
+/** 1 + the worn title's share of a kind of effect here (titles.js TITLE_FX), else 1. */
+function titleNow(kind) {
+  return titleK(wornTitle(), kind, titleMode());
+}
+/** The worn title's share of the hero's blows where it works (one of these is the mode's: titleK gives 1 elsewhere). */
+function titleDmg(e) {
+  return titleNow('raid') * titleNow('jaeng') * titleNow('war') * titleNow('grandDmg') * (e.kind === 'boss' ? titleNow('jaengBoss') : 1);
+}
+/** The conquest titles reached (TITLES: one every three grounds). */
+function conquestTitles(cleared = Object.keys(progress.cleared || {}).length) {
+  return TITLES.slice(0, Math.min(TITLES.length, Math.floor(cleared / 3) + 1));
+}
+/** Every title a player has: the conquests', the 의뢰's, the 옥새 상점's (without twice the same). */
+function ownedTitles() {
+  const done = progress.quests || {}, out = [];
+  for (const t of conquestTitles().concat(QUESTS.filter(q => done[q.id]).map(q => q.title), progress.titles2 || [])) if (!out.includes(t)) out.push(t);
+  return out;
+}
+// Test: the title worn and its effect where the hero is ({ title, look, effect, mode, k: { kind: 1 + share here } }).
+window.__titleFx = () => {
+  const t = wornTitle(), d = titleDef(t), mode = titleMode();
+  return { title: t, look: d.look, effect: titleFxText(t), mode, chosen: progress.title || null, k: Object.fromEntries(Object.keys(d.fx || {}).map(k => [k, titleK(t, k, mode)])) };
+};
 
 function openQuests() {
   const box = $('#trade-rows'), s = qstats();
@@ -16978,7 +17023,7 @@ function openQuests() {
   const order = QUESTS.map(q => ({ q, have: Math.min(q.need, q.have(s)), got: !!done[q.id] }))
     .sort((a, b) => (a.got - b.got) || ((b.have >= b.q.need) - (a.have >= a.q.need)) || (b.have / b.q.need - a.have / a.q.need));
   for (const { q, have, got } of order) {
-    row(`${q.text}`, `${bar(have, q.need)}, ${rewardText(q)}, 칭호 「${q.title}」`, got ? '완료' : '받기', !got && have >= q.need, () => {
+    row(`${q.text}`, `${bar(have, q.need)}, ${rewardText(q)}, 칭호 ${titleHtml(q.title, true)}${titleFxText(q.title) ? ` (${titleFxText(q.title)})` : ''}`, got ? '완료' : '받기', !got && have >= q.need, () => {
       done[q.id] = true;
       payReward(q, `의뢰 「${q.title}」`);
     }, !got && have >= q.need ? 'ready' : '');
@@ -16993,13 +17038,22 @@ function openQuests() {
     const b = P.best[st.id];
     row(`${st.name}: 위험도 ${ROMAN[b]}`, perilLine(st), b >= 10 ? '완료' : `${ROMAN[Math.max(PERIL.from, b + 1)]}에 도전`, false, () => {}, b >= 10 ? 'ready' : '');
   }
-  head('칭호 고르기');
-  const titles = QUESTS.filter(q => done[q.id]).map(q => q.title).concat(progress.titles2 || []); // (+ 통합 대항전 옥새 상점의 칭호)
-  if (!titles.length) row('보유한 칭호가 없습니다', '의뢰를 완료하고 보상을 받으면 칭호를 얻습니다', '-', false, () => {});
-  for (const t of titles)
-    row(`「${t}」`, progress.title === t ? '사용 중인 칭호' : '상태창 TITLE에 표시됩니다', progress.title === t ? '사용 중' : '사용', progress.title !== t, () => {
-      progress.title = t;
-    });
+  // 칭호 고르기 (칭호 개편 2026-12-01): every title held — the conquests', the 의뢰's, the 옥새 상점's — with where it came from,
+  // its effect and its look (drawn as over the head), the one worn on top. One works at a time, the one worn.
+  const worn = heroTitle(), auto = !progress.title;
+  head(`칭호 고르기 (지금 「${worn}」, 머리 위와 상태창에 보이고 효과는 고른 칭호 하나만)`);
+  row(`정복 칭호 따라가기 ${titleHtml(TITLES[Math.min(TITLES.length - 1, Math.floor(Object.keys(progress.cleared || {}).length / 3))])}`,
+    '사냥터를 정복할수록 칭호가 저절로 바뀝니다 (사냥터 3곳마다 한 단계)', auto ? '사용 중' : '사용', !auto, () => { progress.title = null; }, auto ? 'ready' : '');
+  const titles = ownedTitles().sort((a, b) => (b === worn) - (a === worn));
+  for (const t of titles) {
+    const d = titleDef(t), on = !auto && progress.title === t, fx = titleFxText(t);
+    row(`${titleHtml(t)} <small class="ttl-src">${TITLE_LOOK[d.look].name}</small>`,
+      `${d.from || '칭호'}, 효과: ${fx || '없음'}${on ? ', <b>사용 중</b>' : ''}`, on ? '사용 중' : '사용', !on, () => {
+        progress.title = t;
+      }, on ? 'ready' : '');
+  }
+  const left = QUESTS.filter(q => !done[q.id]).length;
+  if (left) row('아직 얻지 못한 칭호', `칭호 의뢰 ${left}개 남음, 옥새 상점(대장간)의 칭호 2개는 통합 대항전에서`, '-', false, () => {});
   $('#trade').hidden = false;
   box.scrollTop = keep;
 }
@@ -18720,6 +18774,7 @@ function gainXp(v) {
   // Alone, the hero grows a little faster: more cards, sooner.
   v *= 1.7;
   v *= 1 + GEAR_OPT.exp * opt('exp'); // 경험치 (an armour's line)
+  v *= titleNow('exp'); // 칭호 (titles.js TITLE_FX, 사냥터만)
   if (G.hunt) v *= Hunt.xpK(); // 사냥 기믹: experience by act
   p.xp += v * pactReward();
   if (G.party && G.party.length) shareCompanionXp(v * pactReward());
@@ -19394,7 +19449,7 @@ function leaveHunt() {
 function bankGold() {
   if (!G || G.banked) return;
   G.banked = true;
-  G.gold = Math.round(G.gold * pactReward() * (G.danger && G.danger.t > 0 ? G.danger.rew : 1)); // 규약, 위험도
+  G.gold = Math.round(G.gold * pactReward() * (G.danger && G.danger.t > 0 ? G.danger.rew : 1) * titleNow('gold')); // 규약, 위험도, 칭호 (사냥터만)
   progress.gold = (progress.gold || 0) + G.gold;
   saveJson('bs_progress', progress);
 }
@@ -21633,6 +21688,7 @@ function render(now) {
     } else thick(t.text, t.x, t.y, t.color);
   }
   ctx.globalAlpha = 1;
+  let titleH = 0;
   if (!G.dead) {
     const bx = Math.round(p.x - 14), by = Math.round(p.y - heroHeight() - 6);
     ctx.fillStyle = '#000';
@@ -21643,10 +21699,13 @@ function render(now) {
     ctx.fillRect(bx, by, Math.round(28 * Math.max(0, p.hp / p.maxHp)), 2);
     ctx.fillStyle = '#2a9a14';
     ctx.fillRect(bx, by + 2, Math.round(28 * Math.max(0, p.hp / p.maxHp)), 1);
-    if (marked) drawHeroTag(p, by - 2); // (내 캐릭터 표시: the gold ▼ over its bar)
+    // 칭호 over the bar (titles.js; 메뉴 「칭호 표시」), the ▼ of 내 캐릭터 표시 over the title
+    const wt = titlesShown(true) ? wornTitle() : null;
+    if (wt) titleH = drawTitle(wt, p.x, by - 1) + 1;
+    if (marked) drawHeroTag(p, by - 2 - titleH); // (내 캐릭터 표시: the gold ▼ over its bar)
   }
-  if (G.bubble) drawBubble(G.bubble.text, p.x, p.y - heroHeight() - 12, G.t - G.bubble.t);
-  drawEmote(p, p.x, p.y - heroHeight() - (G.bubble ? 36 : 10));
+  if (G.bubble) drawBubble(G.bubble.text, p.x, p.y - heroHeight() - 12 - titleH, G.t - G.bubble.t);
+  drawEmote(p, p.x, p.y - heroHeight() - titleH - (G.bubble ? 36 : 10));
   for (const m of G.party) {
     if (m.war) continue; // a war's or raid's fighters draw their own (war.js)
     if (m.bubble) drawBubble(m.bubble.text, m.x, m.y - HERO_TOP - 12, G.t - m.bubble.t);
@@ -22302,6 +22361,61 @@ function outline(text, x, y, color = '#efe3c2') {
   ctx.fillText(text, x, y);
 }
 
+// 칭호 over a head (titles.js TITLE_LOOK): 「…」 in its look's letters on its plate and frame, painted once at the canvas's own
+// pixels (textPic, as outline) and kept. x the middle, bottom the plate's foot (game pixels); the height it took.
+const TITLE_PAD = { plain: [2, 2, 2, 3], fine: [5, 5, 3, 3], gold: [5, 5, 3, 3], seal: [10, 10, 3, 3], tiger: [11, 11, 4, 4], myth: [10, 10, 3, 3] };
+const titlePaints = {};
+function paintTitle(lookId) {
+  if (titlePaints[lookId]) return titlePaints[lookId];
+  const L = TITLE_LOOK[lookId] || TITLE_LOOK.plain;
+  return (titlePaints[lookId] = (g, x0, y0, text, color) => {
+    if (L.plate) {
+      const sc = g.getTransform().a || 1, W = g.canvas.width / sc, H = g.canvas.height / sc, px = 1 / sc;
+      const x = 1, y = 1, w = W - 2, h = H - 2, r = Math.min(3, h / 2);
+      const box = (ix, iy, iw, ih, ir) => { g.beginPath(); g.moveTo(ix + ir, iy); g.arcTo(ix + iw, iy, ix + iw, iy + ih, ir); g.arcTo(ix + iw, iy + ih, ix, iy + ih, ir); g.arcTo(ix, iy + ih, ix, iy, ir); g.arcTo(ix, iy, ix + iw, iy, ir); g.closePath(); };
+      box(x, y, w, h, r);
+      g.fillStyle = L.plate;
+      g.fill();
+      g.lineWidth = Math.max(px, 1);
+      if (L.edge2) { box(x - 0.5, y - 0.5, w + 1, h + 1, r + 0.5); g.strokeStyle = L.edge2; g.stroke(); box(x + 1.5, y + 1.5, w - 3, h - 3, Math.max(1, r - 1.5)); g.strokeStyle = L.edge; g.lineWidth = Math.max(px, 0.75); g.stroke(); g.lineWidth = Math.max(px, 1); }
+      box(x + 0.5, y + 0.5, w - 1, h - 1, r);
+      g.strokeStyle = L.edge;
+      g.stroke();
+      if (L.studs) {
+        // a small diamond at each end, as the old game's name plates
+        const cy = y + h / 2, d = lookId === 'tiger' ? 2.6 : 2.1;
+        for (const cx of [x + 3.6, x + w - 3.6]) {
+          g.beginPath(); g.moveTo(cx, cy - d); g.lineTo(cx + d, cy); g.lineTo(cx, cy + d); g.lineTo(cx - d, cy); g.closePath();
+          g.fillStyle = L.studs; g.fill();
+        }
+      }
+    }
+    paintOutline(g, x0, y0, text, color);
+  });
+}
+function drawTitle(t, x, bottom, small = false) {
+  if (!t) return 0;
+  const lookId = titleDef(t).look, L = TITLE_LOOK[lookId] || TITLE_LOOK.plain, pad = TITLE_PAD[lookId] || TITLE_PAD.plain, text = `「${t}」`;
+  ctx.font = small ? '9px G9' : '10px G9';
+  ctx.textAlign = 'center';
+  x = Math.round(x);
+  bottom = Math.round(bottom);
+  const e = textPic('tt' + lookId, text, L.col, paintTitle(lookId), pad[0], pad[1], pad[2], pad[3]);
+  if (e) {
+    ctx.drawImage(e.c, x - e.ox, bottom - e.h, e.w, e.h);
+    return e.h;
+  }
+  // (no kept picture: the canvas turned, or the font not in yet) the letters alone
+  const h = small ? 11 : 12;
+  outline(text, x, bottom - 3, L.col);
+  return h;
+}
+/** 칭호 over heads (메뉴 「칭호 표시」): 'all' (unset: mine and the notable fighters'), 'me', or off. */
+function titlesShown(mine) {
+  const v = settings.titles;
+  return v === false ? false : mine ? true : v !== 'me';
+}
+
 function drawJoystick() {
   if (joy.id === null) return;
   const dpr = window.devicePixelRatio || 1;
@@ -22533,6 +22647,7 @@ function syncSettings() {
   }
   $('#opt-num').textContent = '피해 숫자: ' + (settings.numbers ? '켬' : '끔');
   $('#opt-bubble').textContent = '말풍선: ' + (settings.bubbles ? '켬' : '끔');
+  $('#opt-titles').textContent = '칭호 표시: ' + (settings.titles === false ? '끔' : settings.titles === 'me' ? '내 칭호만' : '모두');
   $('#opt-tiles').textContent = '이동: ' + (settings.tiles ? '한 칸씩' : '자유');
   $('#opt-party').textContent = '동료 모드: ' + (settings.party ? '켬' : '끔');
   $('#opt-dash').textContent = '돌격 기술: ' + DASH_NAME[settings.dash];
@@ -22887,6 +23002,13 @@ $('#opt-zoombig').onclick = () => {
 // 내 캐릭터 표시 (heroMarkOn): 대규모 전투 (대항전, 레이드, 쟁; the default) → 항상 → 끔.
 $('#opt-mark').onclick = () => {
   settings.heroMark = settings.heroMark === 'all' ? false : settings.heroMark === false ? true : 'all';
+  saveJson('bs_settings', settings);
+  syncSettings();
+};
+// 칭호 표시 (titlesShown): 모두 → 내 칭호만 → 끔.
+$('#opt-titles').onclick = () => {
+  settings.titles = settings.titles === false ? undefined : settings.titles === 'me' ? false : 'me';
+  if (settings.titles === undefined) delete settings.titles;
   saveJson('bs_settings', settings);
   syncSettings();
 };
@@ -23719,6 +23841,7 @@ const War = initWar({
   weaponAura: (b, now) => { const sp = b.gear && b.gear.weaponSp && SPECIAL[b.gear.weaponSp], V = sp && weaponVisual(sp); if (!V || V.tier < 2) return false; drawWeaponAura(V, b.x, b.y, now); return true; },
   combatPower: c => combatPower(c), heroShotPic: (cls, gear) => heroShotPic(cls, gear), heroBusy: () => heroLoading > 0, fxRoom: () => fxRoom(), fxWarmRoom: ids => fxWarmRoom(ids), tierDef: id => tierDef(id), memberFx: (id, sl) => memberFx(id, sl),
   castAs, skillSheets, plainLook,
+  heroTitle: () => wornTitle(), drawTitle, titlesShown, // 칭호 (titles.js): the hero's, drawn over heads
   mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, MM_KEY_H,
 });
 

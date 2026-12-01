@@ -954,6 +954,26 @@
     body.ytitle #title #version { text-align: right; }
     body.ytitle #title #version::after { content: ' ·'; }
   }
+  /* 칭호 (titles.js TITLE_LOOK): the look as over the head, in the windows and the war's boards */
+  .ttl { display: inline-block; font: 11px G9, sans-serif; padding: 1px 5px; margin-right: 3px; border-radius: 3px; white-space: nowrap; vertical-align: middle; line-height: 1.25; text-shadow: 1px 1px 0 #000; position: relative; }
+  .ttl-s { font-size: 10px; padding: 0 4px; }
+  .ttl.ttl-plain { color: #eadfc4; background: rgba(40,28,16,0.72); }
+  .ttl.ttl-fine { color: #a6e4ff; background: rgba(8,24,44,0.9); box-shadow: inset 0 0 0 1px #4f9fd6; }
+  .ttl.ttl-gold { color: #ffd860; background: rgba(38,22,4,0.92); box-shadow: inset 0 0 0 1px #c8962c; }
+  .ttl.ttl-seal { color: #c8ffe0; background: rgba(6,46,34,0.94); box-shadow: inset 0 0 0 1px #e0b440; padding-left: 9px; padding-right: 9px; }
+  .ttl.ttl-tiger { color: #fff6d0; background: #2a1904; box-shadow: inset 0 0 0 1px #ffd040, inset 0 0 0 2px #8a5a10, 0 0 4px rgba(255,208,64,0.6); padding-left: 10px; padding-right: 10px; }
+  .ttl.ttl-myth { color: #ffd0e8; background: rgba(56,6,22,0.94); box-shadow: inset 0 0 0 1px #ff6ab0; padding-left: 9px; padding-right: 9px; }
+  .ttl-seal::before, .ttl-seal::after, .ttl-tiger::before, .ttl-tiger::after, .ttl-myth::before, .ttl-myth::after {
+    content: ''; position: absolute; top: 50%; width: 4px; height: 4px; margin-top: -2px; transform: rotate(45deg); background: #7ff0b8; }
+  .ttl-tiger::before, .ttl-tiger::after { background: #fff; width: 5px; height: 5px; margin-top: -2.5px; }
+  .ttl-myth::before, .ttl-myth::after { background: #ffd040; }
+  .ttl::before { left: 3px; } .ttl::after { right: 3px; }
+  .ttl-src { font: 10px G9, sans-serif; color: #7a5a30; }
+  .trade-row .ttl, .forge-item .ttl, .fd-head .ttl, #war-sb .ttl, #war-result .ttl { display: inline-block; font-weight: normal; }
+  .trade-row span.ttl, .fd-head span.ttl { font: 11px G9, sans-serif; } .trade-row span.ttl-s { font-size: 10px; }
+  .forge-item .ttl { font-size: 10px; } .forge-item b:has(.ttl) { white-space: normal; text-align: center; }
+  .trade-row span.ttl-src { display: inline; font: 10px G9, sans-serif; color: #7a5a30; }
+  #war-sb .sb-card .sb-ttl { margin: 1px 0; }
 </style>
 </head>
 <body>
@@ -1074,6 +1094,7 @@
       <button id="opt-sfx" class="btn"></button>
       <button id="opt-num" class="btn"></button>
       <button id="opt-bubble" class="btn"></button>
+      <button id="opt-titles" class="btn" title="머리 위 칭호: 모두(내 칭호와 이름난 고수의 칭호), 내 칭호만, 끔"></button>
       <button id="opt-tiles" class="btn"></button>
       <button id="opt-party" class="btn"></button>
       <button id="opt-party-pick" class="btn">동료 설정</button>

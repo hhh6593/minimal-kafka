@@ -1,0 +1,125 @@
+// 칭호 (사용자 2026-12-01 "칭호는 어디에 써? 뭐 노출되는 것도 없던데", "모두 진행"): what a title looks like, what it does, and the
+// titles the AI fighters of the 대항전·쟁·레이드 wear (docs/9cha_rules.md 칭호).
+//  - The look (TITLE_LOOK): by how hard it is to come by. The early 의뢰 titles in plain letters; the conquest titles and the
+//    middle 의뢰 on a dark plate with a blue edge; the 대항전·쟁·레이드 and the hardest 의뢰 in gold; the 옥새 상점's two in a
+//    frame of their own (옥새의 주인 jade, 백호성의 패자 a double gold frame with studs). The AI's 초절정 titles, which no
+//    player wears, in crimson.
+//  - The effect (TITLE_FX): one title works at a time, the one worn (관원's 칭호 고르기; unchosen, the conquest title). Small:
+//    the hunting grounds' +1~3% (경험치, 전, 재료가 하나 더 나올 확률, 이동속도), the 레이드·쟁's +2~3% 피해, the 통합 대항전's
+//    two (피해 +3%, 보물 다루기 +10%). Never gear: 장비 얻기는 일부러 어렵게 해 둔 것 (2026-11-30 난이도 재조정).
+
+/** The looks. col: the letters; plate, edge: the plate behind them and its edge (none: letters only); edge2: a second frame;
+ *  studs: small diamonds at the plate's ends. */
+export const TITLE_LOOK = {
+  plain: { name: '수수한 글씨', col: '#eadfc4' },
+  fine: { name: '푸른 테', col: '#a6e4ff', plate: 'rgba(8,24,44,0.78)', edge: '#4f9fd6' },
+  gold: { name: '금빛 테', col: '#ffd860', plate: 'rgba(38,22,4,0.84)', edge: '#c8962c' },
+  seal: { name: '옥빛 테', col: '#c8ffe0', plate: 'rgba(6,46,34,0.86)', edge: '#e0b440', studs: '#7ff0b8' },
+  tiger: { name: '백호 금테', col: '#fff6d0', plate: 'rgba(30,18,2,0.9)', edge: '#ffd040', edge2: '#8a5a10', studs: '#ffffff' },
+  myth: { name: '진홍 테', col: '#ffd0e8', plate: 'rgba(56,6,22,0.86)', edge: '#ff6ab0', studs: '#ffd040' },
+};
+
+// What each kind of effect is called and where it works (where: the mode it needs, titleMode below).
+export const FX_KIND = {
+  exp: { text: '경험치', where: 'hunt' },
+  gold: { text: '사냥에서 얻는 전', where: 'hunt' },
+  drop: { text: '재료가 하나 더 나올 확률', where: 'hunt' },
+  move: { text: '이동속도', where: 'hunt' },
+  raid: { text: '레이드에서 주는 피해', where: 'raid' },
+  jaeng: { text: '쟁에서 주는 피해', where: 'jaeng' },
+  jaengBoss: { text: '쟁에서 보스에게 주는 피해', where: 'jaeng' },
+  war: { text: '대항전에서 주는 피해', where: 'war' },
+  grandDmg: { text: '통합 대항전에서 주는 피해', where: 'grand' },
+  relic: { text: '통합 대항전에서 보물 줍기, 봉헌, 탈환 빠르기', where: 'grand' },
+};
+
+/** Every title a player can wear: its look, where it comes from (from), its effect ({ kind: share }). The 의뢰 titles are
+ *  game.js QUESTS', the conquest ones TITLES', the last two the 옥새 상점's. */
+export const TITLE_FX = {
+  // 정복 칭호 (game.js TITLES: one more every three grounds conquered)
+  '초보 사냥꾼': { look: 'plain', from: '정복 칭호, 왕초보사냥터 의뢰', fx: { exp: 0.01 } },
+  '사냥꾼': { look: 'fine', from: '정복 칭호 (사냥터 3곳)', fx: { exp: 0.02 } },
+  '숙련된 사냥꾼': { look: 'fine', from: '정복 칭호 (사냥터 6곳)', fx: { gold: 0.02 } },
+  '용사': { look: 'fine', from: '정복 칭호 (사냥터 9곳)', fx: { move: 0.02 } },
+  '영웅': { look: 'fine', from: '정복 칭호 (사냥터 12곳)', fx: { exp: 0.03 } },
+  '전설': { look: 'fine', from: '정복 칭호 (사냥터 15곳)', fx: { drop: 0.03 } },
+  // 칭호 의뢰 (game.js QUESTS)
+  '쥐잡이': { look: 'plain', from: '칭호 의뢰', fx: { gold: 0.02 } },
+  '땅꾼': { look: 'plain', from: '칭호 의뢰', fx: { exp: 0.02 } },
+  '사슴 사냥꾼': { look: 'plain', from: '칭호 의뢰', fx: { move: 0.02 } },
+  '퇴마사': { look: 'plain', from: '칭호 의뢰', fx: { drop: 0.02 } },
+  '도깨비 잡이': { look: 'plain', from: '칭호 의뢰', fx: { gold: 0.02 } },
+  '승급자': { look: 'plain', from: '칭호 의뢰', fx: { exp: 0.02 } },
+  '탈명의 경지': { look: 'fine', from: '칭호 의뢰', fx: { exp: 0.03 } },
+  '현세의 고수': { look: 'fine', from: '칭호 의뢰', fx: { gold: 0.03 } },
+  '천하의 지존': { look: 'gold', from: '칭호 의뢰', fx: { exp: 0.03, move: 0.02 } },
+  '레이드 대원': { look: 'fine', from: '칭호 의뢰', fx: { raid: 0.02 } },
+  '전설의 용사': { look: 'gold', from: '칭호 의뢰', fx: { raid: 0.03 } },
+  '빛을 본 자': { look: 'plain', from: '칭호 의뢰', fx: { drop: 0.02 } },
+  '수집가': { look: 'fine', from: '칭호 의뢰', fx: { drop: 0.03 } },
+  '백전노장': { look: 'fine', from: '칭호 의뢰', fx: { exp: 0.02 } },
+  '불굴': { look: 'fine', from: '칭호 의뢰', fx: { move: 0.02 } },
+  '팔방미인': { look: 'fine', from: '칭호 의뢰', fx: { gold: 0.02 } },
+  '만능의 협객': { look: 'gold', from: '칭호 의뢰', fx: { exp: 0.03 } },
+  '장비 수집가': { look: 'fine', from: '칭호 의뢰', fx: { drop: 0.03 } },
+  '숙련자': { look: 'fine', from: '칭호 의뢰', fx: { exp: 0.02 } },
+  '사냥의 달인': { look: 'gold', from: '칭호 의뢰', fx: { drop: 0.03 } },
+  '멋쟁이': { look: 'plain', from: '칭호 의뢰', fx: { move: 0.02 } },
+  '패션 리더': { look: 'fine', from: '칭호 의뢰', fx: { move: 0.03 } },
+  '패왕': { look: 'gold', from: '칭호 의뢰 (쟁)', fx: { jaeng: 0.02 } },
+  '막타 장인': { look: 'gold', from: '칭호 의뢰 (쟁)', fx: { jaengBoss: 0.03 } },
+  '위험을 즐기는 자': { look: 'fine', from: '칭호 의뢰 (위험도)', fx: { gold: 0.03 } },
+  '한계 너머': { look: 'gold', from: '칭호 의뢰 (위험도)', fx: { exp: 0.03 } },
+  '절대 위험': { look: 'gold', from: '칭호 의뢰 (위험도)', fx: { exp: 0.02, drop: 0.02 } },
+  // 옥새 상점 (game.js, 통합 대항전)
+  '옥새의 주인': { look: 'seal', from: '옥새 상점 (통합 대항전)', fx: { relic: 0.1 } },
+  '백호성의 패자': { look: 'tiger', from: '옥새 상점 (통합 대항전 1위)', fx: { grandDmg: 0.03 } },
+};
+
+/** A title's definition (one not in the table, as an AI's own: its look given, no effect). */
+export function titleDef(t) {
+  return TITLE_FX[t] || AI_TITLE_LOOK[t] && { look: AI_TITLE_LOOK[t], from: '', fx: {} } || { look: 'plain', from: '', fx: {} };
+}
+export function titleLook(t) {
+  return TITLE_LOOK[titleDef(t).look] || TITLE_LOOK.plain;
+}
+/** Its effect in words ("경험치 +2%, 이동속도 +2%"), or '' for none. */
+export function titleFxText(t) {
+  const fx = titleDef(t).fx || {};
+  return Object.entries(fx).map(([k, v]) => `${FX_KIND[k].text} +${Math.round(v * 100)}%`).join(', ');
+}
+/** The share a kind of effect adds where it works: (title, kind, mode) → 1 + share, or 1. */
+export function titleK(t, kind, mode) {
+  if (!t) return 1;
+  const v = (titleDef(t).fx || {})[kind];
+  return v && FX_KIND[kind].where === mode ? 1 + v : 1;
+}
+/** The title as a line of HTML (「…」 in its look's colours), for the windows and the war's boards. */
+export function titleHtml(t, small = false) {
+  if (!t) return '';
+  return `<span class="ttl ttl-${titleDef(t).look}${small ? ' ttl-s' : ''}">「${t}」</span>`;
+}
+
+// ------------------------------------------------ the AI's titles
+// A fighter of the 대항전·쟁·레이드 wears a title by its 급 (war.js AI_TIERS): the 초절정 always, one of their own the players
+// never get (crimson); the 절정 most often, the players' own gold ones; the lower 급 seldom, and plainer the lower.
+// In 통합 대항전 the top fighter of a guild, when it is 초절정 or 절정, may wear the 옥새 상점's two, so the player sees them
+// on others first. Drawn over the head only for the notable (war.js drawBody: an ace, a 초절정·절정, the wearer of an 옥새
+// title); every title is on the boards.
+const AI_TITLE_LOOK = {
+  '천하제일검': 'myth', '무림맹주': 'myth', '패천신군': 'myth', '검성': 'myth', '절대고수': 'myth', '혈풍의 군주': 'myth',
+  '구천의 주인': 'myth', '불패의 무신': 'myth', '만인지상': 'myth', '천마': 'myth',
+  '일대종사': 'gold', '강호의 별': 'gold', '무림의 기둥': 'gold', '검귀': 'gold', '창룡': 'gold', '철혈의 장수': 'gold',
+};
+export const AI_TITLES = {
+  peak: { p: 1, list: ['천하제일검', '무림맹주', '패천신군', '검성', '절대고수', '혈풍의 군주', '구천의 주인', '불패의 무신', '만인지상', '천마'] },
+  server: { p: 0.85, list: ['천하의 지존', '전설의 용사', '패왕', '막타 장인', '절대 위험', '한계 너머', '만능의 협객', '일대종사', '강호의 별', '무림의 기둥', '검귀', '창룡', '철혈의 장수'] },
+  high: { p: 0.55, list: ['탈명의 경지', '현세의 고수', '백전노장', '사냥의 달인', '레이드 대원', '위험을 즐기는 자', '영웅', '숙련자', '수집가'] },
+  upper: { p: 0.35, list: ['용사', '숙련된 사냥꾼', '퇴마사', '도깨비 잡이', '승급자', '불굴', '패션 리더', '팔방미인'] },
+  mid: { p: 0.2, list: ['사냥꾼', '쥐잡이', '땅꾼', '사슴 사냥꾼', '멋쟁이', '빛을 본 자'] },
+  low: { p: 0.12, list: ['사냥꾼', '쥐잡이', '땅꾼', '멋쟁이'] },
+  newbie: { p: 0.08, list: ['초보 사냥꾼'] },
+};
+/** In 통합 대항전: a guild's first fighter (초절정·절정) wears 백호성의 패자 so often (one on the field at most), else 옥새의 주인 so
+ *  often; its second 옥새의 주인. (About one 백호성의 패자 a war in two, two or three 옥새의 주인 in four guilds.) */
+export const AI_GRAND_TITLES = { first: { tiger: 0.25, seal: 0.4 }, second: { seal: 0.2 } };
