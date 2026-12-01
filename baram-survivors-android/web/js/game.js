@@ -4834,6 +4834,36 @@ function openCraft(sink = null) {
       say(`${MATS[id].name} ${n}개를 교환했습니다.`, 'sys');
     });
   }
+  // 옥새 상점 (통합 대항전 3차, 사용자 "기존과 다른 보상"): 사신 옥새 조각, from 통합 대항전 only (war.js grandSeals), for the 성물 of one's
+  // choosing (once its 신수's raid has fallen, as the war's own), 은나무 가지, 겁화의 파편 and two 칭호 of its own.
+  {
+    const seals = progress.seals || 0;
+    head(`옥새 상점 (사신 옥새 조각 ${seals}개, 통합 대항전에서만)`);
+    const sealIcon = 'assets/prop/war_seal.png';
+    const buy = (name, price, can, act, lockWhy = '', ic = null) => {
+      icon = ic || sealIcon;
+      row(name, lockWhy || `사신 옥새 조각 ${price}개`, lockWhy ? '잠김' : '교환', !lockWhy && can && seals >= price, () => {
+        progress.seals = (progress.seals || 0) - price;
+        act();
+      });
+    };
+    for (const [id, gate] of Object.entries(SINSU_GATE)) {
+      const open = gate.some(r => (progress.raids || {})[r]);
+      buy(`${MATS[id].name} 1개 (골라 받는 성물)`, GRAND_SHOP.sinsu, true, () => { mats[id] = (mats[id] || 0) + 1; progress.mats = mats; say(`${MATS[id].name}을(를) 받았습니다.`, 'sys'); },
+        open ? '' : `${gate.map(r => (RAIDS.find(x => x.id === r) || {}).name || r).join(' 또는 ')} 레이드를 이긴 뒤`, matIcon(id));
+    }
+    buy(`${MATS.kalpa.name} 5개`, GRAND_SHOP.kalpa, true, () => { mats.kalpa = (mats.kalpa || 0) + 5; progress.mats = mats; say(`${MATS.kalpa.name} 5개를 받았습니다.`, 'sys'); }, '', matIcon('kalpa'));
+    buy(`${MATS.silver3.name} 1개`, GRAND_SHOP.silver3, true, () => { mats.silver3 = (mats.silver3 || 0) + 1; progress.mats = mats; say(`${MATS.silver3.name}를 받았습니다.`, 'sys'); }, '', matIcon('silver3'));
+    const t2 = progress.titles2 = progress.titles2 || [];
+    const T1 = '옥새의 주인', T2 = '백호성의 패자';
+    if (!t2.includes(T1)) buy(`칭호 「${T1}」 (통합 대항전 전용)`, GRAND_SHOP.title, true, () => { t2.push(T1); progress.title = T1; say(`칭호 「${T1}」을 얻었습니다.`, 'sys'); banner(`칭호: ${T1}`); });
+    else { icon = sealIcon; row(`칭호 「${T1}」`, '보유 (관원에서 고르기)', '보유', false, () => {}); }
+    const gw = progress.grandWins || 0;
+    if (!t2.includes(T2)) {
+      icon = sealIcon;
+      row(`칭호 「${T2}」 (통합 대항전 1위 ${GRAND_SHOP.winsFor}번)`, `1위 ${gw}/${GRAND_SHOP.winsFor}`, gw >= GRAND_SHOP.winsFor ? '받기' : '진행 중', gw >= GRAND_SHOP.winsFor, () => { t2.push(T2); progress.title = T2; say(`칭호 「${T2}」을 얻었습니다.`, 'sys'); banner(`칭호: ${T2}`); });
+    } else { icon = sealIcon; row(`칭호 「${T2}」`, '보유 (관원에서 고르기)', '보유', false, () => {}); }
+  }
   // 신발 (boots.js): the smith's pairs, the raid shop's, and 극'열반 made from 열반. Shared by every class.
   head('신발 (이동속도, 모든 직업)');
   const bst = bootsState(progress);
@@ -5035,7 +5065,7 @@ let forgeTab = null, forgePick = null, forgeFresh = true, forgeBusy = false, for
 const lbScroll = { tab: null };
 const forgeKey = e => e.name.replace(/ ★\d+$/, '').replace(/ \(.*\)$/, '');
 const FORGE_TABS = [['사흉수', /^사흉수 (무기|방어구)/], ['이계', /^이계 (무기|방어구)/], ['망토', /^망토 /], ['용무기', /용무기/], ['재료 장비', /^재료 장비/], ['전설', /^전설/], ['사신수', /^사신수 무기/], ['심낫류', /심낫류|심판의낫/], ['무신 방어구', /^무신 방어구/], ['수호신물', /수호신물/], ['레이드 방어구', /^레이드 (투구|방패|망토)/], ['각인', /각인/],
-  ['강화', /강화/], ['신발', /^신발/], ['레이드 상점', /레이드 상점/]];
+  ['강화', /강화/], ['신발', /^신발/], ['레이드 상점', /레이드 상점/], ['옥새 상점', /옥새 상점/]];
 function forgeTabOf(sec) {
   const t = FORGE_TABS.find(([, re]) => re.test(sec));
   return t ? t[0] : '기타';
@@ -5404,7 +5434,7 @@ function forgeEnd() {
 /** Runs a making: suspense, the real action (raw), then the result. */
 function forgeRun(ent, raw) {
   if (forgeBusy) return;
-  const kind = /레이드 상점/.test(ent.sec) ? null : /강화/.test(ent.sec) ? (ent.star && ent.star.dragon ? 'promo' : 'enh') : 'craft';
+  const kind = /레이드 상점|옥새 상점/.test(ent.sec) ? null : /강화/.test(ent.sec) ? (ent.star && ent.star.dragon ? 'promo' : 'enh') : 'craft';
   if (!kind) { raw(); openForge(); return; }
   forgeBusy = true;
   forgeLast = null;
@@ -9832,6 +9862,9 @@ window.__capeDrop = (n = 0) => {
 // (사용자 2026-11-23: 심연 템치고 드랍률이 너무 높다 — 약 4분의 1로)
 const ABYSS_DROP = { boss: 0.05, mini: 0.015, champ: 0.0015 };
 const SHOP_PRICE_K = 3; // 레이드 상점 재료 값의 배수 (2026-11-30: ×3)
+// 옥새 상점 (통합 대항전 3차): 사신 옥새 조각 값. 1위 S 한 판이 약 17조각: 골라 받는 성물 하나가 반 판, 은나무 가지가 네댓 판(레이드 상점 750 주화의 몫),
+// 전용 칭호 「옥새의 주인」이 두세 판, 「백호성의 패자」는 1위 열 번.
+const GRAND_SHOP = { sinsu: 9, kalpa: 6, silver3: 70, title: 40, winsFor: 10 };
 const SINSU_PRICE = 150; // 레이드 상점: a 사신수 성물 for so many 레이드주화, its raid won (openCraft)
 const SP_PITY = 0.04; // a hunting ground's boss: +4% to drop a special for each boss since the last (rollSpecial)
 // 천장 (파밍 점검 2026-11-28): the rates stay the user's (÷4), the long dry runs go. A floor's boss felled `unique` times
@@ -16960,7 +16993,7 @@ function openQuests() {
     row(`${st.name}: 위험도 ${ROMAN[b]}`, perilLine(st), b >= 10 ? '완료' : `${ROMAN[Math.max(PERIL.from, b + 1)]}에 도전`, false, () => {}, b >= 10 ? 'ready' : '');
   }
   head('칭호 고르기');
-  const titles = QUESTS.filter(q => done[q.id]).map(q => q.title);
+  const titles = QUESTS.filter(q => done[q.id]).map(q => q.title).concat(progress.titles2 || []); // (+ 통합 대항전 옥새 상점의 칭호)
   if (!titles.length) row('보유한 칭호가 없습니다', '의뢰를 완료하고 보상을 받으면 칭호를 얻습니다', '-', false, () => {});
   for (const t of titles)
     row(`「${t}」`, progress.title === t ? '사용 중인 칭호' : '상태창 TITLE에 표시됩니다', progress.title === t ? '사용 중' : '사용', progress.title !== t, () => {

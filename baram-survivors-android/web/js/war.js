@@ -131,9 +131,9 @@ export const WARS = {
   // (GRAND, grandSetup); its pay a war's, its 성물 the week's 신수 (GRAND_MATS), its league points by place (GRAND_PLACE).
   grand: {
     id: 'grand', name: '통합 대항전', mode: 'grand', grand: true, title: '수문, 보물, 단상', sinsu: '사신수', art: 'ui_sinsu_castlebattle_02', pic: 'ui_img_sinsu_1',
-    get mat() { return GRAND_MATS[((gwoeWeek() % 4) + 4) % 4]; },
+    get mat() { return GRAND_MATS[((gwoeWeek() % 4) + 4) % 4]; }, map: 'grandhall',
     desc: '네 문파가 백호성 정전을 두고 싸운다. 서문이나 동문을 부수고 들어가 보물(사신의 옥새)을 차지하고, 중앙 단상에 바쳐 지킨다. 단상을 60초 내리 지키면 승리(3분부터), 6분이 끝나면 봉헌 점수(마지막 1분은 두 배)가 가장 많은 문파가 이긴다.',
-    more: '네 문파 15명씩, 6분. 보물 운반자는 느리고 돌격 기술을 쓰지 못한다. 다른 문파는 운반자를 노리고, 단상은 원 안에 우리 문파가 없을 때 4초 버티면 빼앗긴다. 보상은 6분이라 대항전의 1.2배(2위도 조금), 0:20부터 1분마다 지휘 선택(수문 집중, 보물, 단상, 견제), 리그 점수는 순위로 (1위 +40, 2위 +12, 3위 -8, 4위 -20).',
+    more: '네 문파 15명씩, 6분. 보물 운반자는 느리고 돌격 기술을 쓰지 못한다. 다른 문파는 운반자를 노리고, 마지막 결전은 정전 건물 안, 백호 석상 앞 단상. 다른 문파가 원 안에 3초 서면 빼앗기고(우리 문파원이 원에 있으면 느려질 뿐). 보상은 이 판만의 사신 옥새 조각(순위와 등급, 내 봉헌과 탈환; 대장간 옥새 상점에서 고르는 성물, 은나무 가지, 전용 칭호로 바꿈)과 대항전의 1.2배 전, 0:20부터 1분마다 지휘 선택(수문 집중, 보물, 단상, 견제), 리그 점수는 순위로 (1위 +40, 2위 +12, 3위 -8, 4위 -20).',
     time: 360, squads: 3, size: 5, payK: 1.2, crates: [], scouts: [],
   },
 };
@@ -527,7 +527,7 @@ export function openBoard() {
   const cards = Object.values(WARS).map(x => {
     const pic = img(x.art) ? `assets/hud/${x.art}.png` : '';
     const gate = (A.SINSU_GATE[x.mat] || [])[0], open = !gate || (pr.raids || {})[gate];
-    return `<button class="wb-card${x.id === pickWar ? ' on' : ''}" data-war="${x.id}">${pic ? `<img src="${pic}" alt="">` : ''}<b>${x.name}</b>${x.title}<br><small>보상: ${open ? `${A.MATS[x.mat].name} (보유 ${mats[x.mat] || 0})` : `겁화의 파편 (${A.raidName(gate)}을 깨면 ${A.MATS[x.mat].name})`}</small></button>`;
+    return `<button class="wb-card${x.id === pickWar ? ' on' : ''}" data-war="${x.id}">${pic ? `<img src="${pic}" alt="">` : ''}<b>${x.name}</b>${x.title}<br><small>보상: ${x.grand ? `사신 옥새 조각 (보유 ${pr.seals || 0})` : open ? `${A.MATS[x.mat].name} (보유 ${mats[x.mat] || 0})` : `겁화의 파편 (${A.raidName(gate)}을 깨면 ${A.MATS[x.mat].name})`}</small></button>`;
   }).join('') + jaengCardHtml(cls, pr);
   const roleBtns = Object.entries(ROLES).map(([id, r]) => {
     const fit = roles.includes(id);
@@ -631,7 +631,7 @@ async function startWar(id, cls, role, opts = {}) {
   // (loaded too: an effect sheet is loaded as a run needs it, game.js fxWarm)
   loads.push(A.fxWarm(fxIds));
   // 통합 대항전: its gates' doors, the altar, the treasure, the camps' braziers.
-  if (def.grand) for (const n of ['war_door', 'war_bossaltar', 'war_seal', 'war_brazier'])
+  if (def.grand) for (const n of ['war_door', 'war_lock', 'war_bossaltar', 'war_seal', 'war_brazier'])
     if (!A.images[`prop/${n}.png`] && (A.M().prop || {})[n]) loads.push(A.loadImage(`prop/${n}.png`));
   await Promise.all(loads);
   const stage = {
@@ -978,7 +978,7 @@ function flowTo(W, x, y, team) {
   // (성능 점검 2026-11-28: open() inlined and the four ways unrolled, in DIR4's order, the queue kept — the same field;
   // a siege's fields were a twentieth of its frame)
   if (flowQ.length < n) flowQ = new Int32Array(n);
-  const q = flowQ, walk = W.map.walk, post = W.postern, g = W.gate, shut = !!(g && !W.gateDown), mine = !!(g && team === g.team), gc = W.gateCell;
+  const q = flowQ, walk = W.map.walk, post = W.postern, g = W.gate, shut = !!(g && !W.gateDown), mine = !!(g && team === g.team), gc = W.gateCell, prt = W.portalRev;
   const pass = (nx, ny) => {
     const ni = ny * cols + nx;
     if (post && post.has(ni)) return mine;
@@ -997,6 +997,9 @@ function flowTo(W, x, y, team) {
     if (cx > 0 && f[c - 1] < 0 && pass(cx - 1, cy)) { f[c - 1] = dv; q[t++] = c - 1; }
     if (cx + 1 < cols && f[c + 1] < 0 && pass(cx + 1, cy)) { f[c + 1] = dv; q[t++] = c + 1; }
     if (cy > 0 && f[c - cols] < 0 && pass(cx, cy - 1)) { f[c - cols] = dv; q[t++] = c - cols; }
+    // (통합 대항전: a portal's tile is a step from where it leads, the hall's door or a gate's front)
+    const rv = prt && prt.get(c);
+    if (rv) for (const a of rv) if (f[a] < 0) { const ax = a % cols, ay = (a - ax) / cols; if (pass(ax, ay)) { f[a] = dv; q[t++] = a; } }
   }
   if (W.flow.size > 96) W.flow.delete(W.flow.keys().next().value);
   W.flow.set(key, f);
@@ -1225,6 +1228,7 @@ function update(dt) {
   W.left -= dt;
   const p = G.player, h = W.hero;
   h.tx = p.tx; h.ty = p.ty; h.x = p.x; h.y = p.y; h.hp = p.hp; h.maxHp = p.maxHp; h.dead = G.dead;
+  if (W.portal && !G.dead && portalStep(W, h)) { h.tx = p.tx; h.ty = p.ty; h.x = p.x; h.y = p.y; }
   // Lists of the living, by team, for every look-around this frame.
   const teams = teamsOf(W);
   W.alive = teams.map(() => []);
@@ -1289,6 +1293,7 @@ function tickBody(W, b, dt) {
   const G = A.G();
   if (!b.dead) stackOff(W, b, dt);
   A.advance(b, dt);
+  if (W.portal && !b.moving && !b.dead) portalStep(W, b);
   if (b.moving) b.walkT += dt * 1000;
   b.flash = Math.max(0, b.flash - dt);
   holdCheck(W, b);
@@ -6203,7 +6208,12 @@ function finish(W, win, why) {
   // 아이라바타): before, the war pays 겁화의 파편 instead, so the 사신수 waits for the 대격변's end.
   const gate = (A.SINSU_GATE[W.def.mat] || [])[0];
   const matId = !gate || (pr.raids || {})[gate] ? W.def.mat : 'kalpa';
-  pr.mats[matId] = (pr.mats[matId] || 0) + mats;
+  // (통합 대항전 3차, 사용자 "보상이 청룡전이랑 똑같아서 좀 아쉽네": no 성물 here; its own 사신 옥새 조각 instead (grandSeals), for the
+  // 옥새 상점 at the smith's: the 성물 of one's choosing, 은나무 가지, 겁화의 파편, its own two 칭호)
+  const seals = W.grand ? grandSeals(W, place, tier) : 0;
+  if (W.grand) pr.seals = (pr.seals || 0) + seals;
+  else pr.mats[matId] = (pr.mats[matId] || 0) + mats;
+  if (W.grand && won) pr.grandWins = (pr.grandWins || 0) + 1;
   pr.gold = (pr.gold || 0) + gold;
   pr.war = pr.war || { played: 0, won: 0, best: {} };
   pr.war.played++;
@@ -6214,8 +6224,9 @@ function finish(W, win, why) {
   if (won) dropCostume(tierN >= 3 ? [1, 2] : [0, 1, 2], '대항전 승리');
   A.saveProgress();
   // 주간 규칙으로 이긴 판: 성물 +1 (league.js WAR_RULES).
-  if (won && W.rule) { pr.mats[matId] = (pr.mats[matId] || 0) + 1; }
-  W.result = { win, why, tier, tierK, mats: mats + (won && W.rule ? 1 : 0), matId, gold, rank: rank + 1, rows, place };
+  if (won && W.rule && !W.grand) { pr.mats[matId] = (pr.mats[matId] || 0) + 1; }
+  W.result = { win, why, tier, tierK, mats: W.grand ? 0 : mats + (won && W.rule ? 1 : 0), matId, gold, rank: rank + 1, rows, place, seals, sealsHave: pr.seals || 0 };
+  A.saveProgress();
   W.result.league = leagueAfter(W, place ? { place, placePts: GRAND_PLACE, label: W.def.name, tier } : { win: won, tier, short: !!W.def.short });
   G.over = true;
   document.getElementById('levelup').hidden = true;
@@ -6280,7 +6291,8 @@ function showResult(W) {
   const matIcon = W.raid ? '' : A.matPicture ? A.matPicture(r.matId || W.def.mat) : '';
   const tierLine = W.raid
     ? `레이드주화 ${10 * G.level + (G.stage.gwoe ? 30 : 0)} × 등급 (S 1.5, A 1.25, B 1, C 0.7)${won ? '' : ' × 실패 0.3'}${r.affK > 1 ? ` × 주간 변주 ${r.affK.toFixed(2)}` : ''}, 전 ${won ? 60 : 30}×${G.level}×등급`
-    : `참여 2 + ${won ? '승리 3 + 주간 규칙 1 + ' : r.place === 2 ? '2위 1 + ' : ''}등급 보너스 ${{ S: 4, A: 3, B: 2, C: 1 }[r.tier]}${W.def.payK ? ` (6분 판 ×${W.def.payK})` : ''}`;
+    : W.grand ? `사신 옥새 조각: ${r.place}위 ${GRAND_SEALS.place[r.place]} + 등급 ${GRAND_SEALS.tier[r.tier] || 0} + 내 봉헌과 탈환 (최대 ${GRAND_SEALS.handMax})${r.win === 0 && W.rule ? ` + 주간 규칙 ${GRAND_SEALS.rule}` : ''}, 보유 ${r.sealsHave}개 (대장간 옥새 상점), 전은 대항전의 ×${W.def.payK}`
+      : `참여 2 + ${won ? '승리 3 + 주간 규칙 1 + ' : r.place === 2 ? '2위 1 + ' : ''}등급 보너스 ${{ S: 4, A: 3, B: 2, C: 1 }[r.tier]}${W.def.payK ? ` (6분 판 ×${W.def.payK})` : ''}`;
   box.innerHTML = `<div class="wr-title" style="${hud('ui_ink_nine') ? `background-image:url(${hud('ui_ink_nine')})` : ''}">${W.raid ? (won ? '레이드 성공' : '레이드 실패') : won ? '승리' : '패배'}</div>
     <div class="wr-stage" style="${hud('ui_light02') ? `background-image:url(${hud('ui_light02')})` : ''}">
       <img class="wr-hero" src="${heroShot(G) || A.heroPicture(G.cls)}" alt="">
@@ -6290,7 +6302,7 @@ function showResult(W) {
     ${W.raid && r.tasks && r.tasks.n ? `<div class="wr-sub">역할 임무 <b>${r.tasks.ok}/${r.tasks.n}</b> 성공${(W.tasks.log || []).length ? ` <small>(${W.tasks.log.map(([k, ok]) => `${RAID_TASK_DEF[k].name} ${ok ? '○' : '×'}`).join(', ')})</small>` : ''}</div>` : ''}
     ${!W.raid && W.cmds && W.cmds.log.length ? `<div class="wr-sub">지휘 선택 <b>${W.cmds.log.length}번</b> <small>(${W.cmds.log.map(c => `${cmdTable(W)[c.kind].name} ${c.gain >= 0 ? '+' : ''}${c.gain}`).join(', ')})</small></div>` : ''}
     ${W.raid ? '' : momentsHtml(W) + leagueHtml(r.league)}
-    <div class="wr-medals">${medal(mat.name, '+' + (W.raid ? r.coins : r.mats), matIcon)}${medal('전', '+' + r.gold.toLocaleString(), '')}${medal('등급', r.tier, '')}</div>
+    <div class="wr-medals">${W.grand ? medal('옥새 조각', `+${r.seals}`, 'assets/prop/war_seal.png') : medal(mat.name, '+' + (W.raid ? r.coins : r.mats), matIcon)}${medal('전', '+' + r.gold.toLocaleString(), '')}${medal('등급', r.tier, '')}</div>
     <div class="wr-sub"><small>${tierLine}, 기여는 역할별로, 쓰러져 있던 시간은 절반만 뺍니다 (힐러, 탱커도 1위가 될 수 있습니다)</small></div>
     ${tables(W, r.rows)}
     <div class="row" style="justify-content:center;display:flex;gap:8px"><button class="btn" id="wr-again">${W.raid ? '다시 도전' : '다시 출전'}</button><button class="btn" id="wr-town">마을로</button></div>`;
@@ -6521,7 +6533,7 @@ function warState() {
       id: W.def.id, mode: 'grand', t: W.t, gt: G.t, left: W.left, over: W.over, win: W.win, why: W.why, role: W.role, grand: grandStateOf(W),
       alive: W.alive ? W.alive.map(a => a.length) : null, kills: W.teams.map(t => t.kills), dead: W.bodies.filter(x => x.dead).length,
       hero: { ...W.hero.stats, role: W.role, dead: G.dead, afk: W.afkT || 0 }, orders: W.teams.map(t => t.squads.map(q => q.order && q.order.kind)),
-      result: W.result && { tier: W.result.tier, k: W.result.tierK, rank: W.result.rank, place: W.result.place, mats: W.result.mats, gold: W.result.gold, league: W.result.league && W.result.league.delta },
+      result: W.result && { tier: W.result.tier, k: W.result.tierK, rank: W.result.rank, place: W.result.place, mats: W.result.mats, gold: W.result.gold, seals: W.result.seals, league: W.result.league && W.result.league.delta },
       bodies: W.bodies.length, diag: W.diag, sup: W.sup, foeK: W.foeK, hlvl: G.player.lvl,
     };
   }
@@ -9095,7 +9107,7 @@ function showJaengResult(W) {
 // that keeps it on the altar 60 seconds unbroken wins (from 3:00 on); at 6:00 the most points wins
 // (then the altar's holder, then kills). Everything else is the war's: fighters, roles, squads, parts, the hero.
 const GRAND = {
-  time: 360, campR: 3, gateHp: 12, gateSec: 50, gateOpen: 150, pickSec: 1, offerSec: 3, stealSec: 4, altarR: 2.5,
+  time: 360, campR: 3, gateHp: 12, gateSec: 50, gateOpen: 150, pickSec: 1, offerSec: 3, stealSec: 3, ownerSlow: 1.5, altarR: 2.5,
   back: 20, hold: 60, holdFrom: 180, allOpen: 20, finalAt: 60, finalK: 2, carrySlow: 0.8, focusR: 10, diveR: 18, overtime: 20, regroup: 0.35,
 };
 const GRAND_GUILDS = [['청운', '#7cf08a'], ['흑월', '#ff7a6a'], ['백야', '#c88aff'], ['창천', '#6ab8ff']];
@@ -9111,7 +9123,12 @@ const GRAND_MAP = {
   // 48/49 like the south's (9,33), (60,34) 49/49: still 13 of 16: the dais is open to the north court and climbed from
   // the south by its stairs, four tiles wide, under the casters on top. Now the south two 43/44 from the altar, the north
   // two 47/50; every camp 18~22 steps from its own gate.)
-  camps: [[3, 7], [74, 7], [15, 33], [57, 32]], altar: [37, 16],
+  // (2026-11-30 3차, 사용자 "마지막 결전은 백호전처럼 건물 내부"): the field is 'grandhall' (tools/yeon_war.py grand_compose): the castle on
+  // the left as before, the 정전's own hall (the 백호 난투 hall) to its right, x 80~111. The broken west and east gates lead into
+  // the hall by its south door (portals), the courtyard behind them closed; the treasure and the 단상 are in the hall now.
+  // (3차: the north-west camp (3,7) to (5,9), 16 steps from the west gate: by the wall walk's foot it won 1 of 16 once the hall came)
+  // (and the south-west (15,33) to (10,30), 13 steps from the west gate: up the fenced west yard it was last, 2 wins in 32)
+  camps: [[5, 9], [74, 7], [10, 30], [57, 32]], altar: [95, 30],
   gates: [
     // (북문, 남문: the compound's 정문, barred for the whole war: 2026-11-30 2차. With all four to break, the guilds that
     // came by the north court took the dais from its open side while the two southern ones fought up its four-tile stairs:
@@ -9121,12 +9138,43 @@ const GRAND_MAP = {
     { name: '서문', x0: 13, y0: 18, x1: 15, y1: 19, front: [11, 19], inner: [17, 19], doors: 1, k: 1 },
     { name: '동문', x0: 60, y0: 18, x1: 62, y1: 19, front: [64, 19], inner: [58, 19], doors: 1, k: 1 },
   ],
-  relics: [[37, 26], [21, 25], [55, 25], [37, 9]],
+  // (the hall's four corners: its two side rooms by the dais, its south court's two ends, mirrored)
+  // (mirrored about the 단상's column, x 95: the west and east halves of the hall alike)
+  relics: [[84, 25], [106, 25], [85, 39], [105, 39]],
+  // Portals: stepping on one of a fallen gate's tiles goes into the hall by its south door (west gate the west half of the
+  // door, east the east); the alcoves' stairways go back out to that gate's front.
+  hallIn: { '서문': [93, 41], '동문': [97, 41] }, // (two tiles either side of the 단상's column, mirrored; first 94 and 97)
+  // (out: the dark stairways in the hall's two side alcoves, west to the west gate, east to the east; first the two carpet tiles
+  // of the south door, side by side: a hero going for the east one stepped through the west one)
+  hallOut: [[85, 20, '서문'], [105, 20, '동문']],
 };
 const GRAND_MATS = ['sinsu_cheong', 'sinsu_baekho', 'sinsu_jujak', 'sinsu_hyeonmu'];
+/** 사신 옥새 조각 (통합 대항전's own pay, 3차): by place, by tier, a piece for each of the hero's own offers and steals (3 at most),
+ * two for a win under the week's rule. A 1st place S is 12 + 3 + about 2 = 17; the shop's 성물 is 9, 은나무 가지 70, 칭호 40. */
+const GRAND_SEALS = { place: [0, 12, 7, 4, 2], tier: { S: 3, A: 2, B: 1, C: 0 }, handMax: 3, rule: 2 };
+function grandSeals(W, place, tier) {
+  const S = W.stat, hand = S.offers.filter(x => x.hero).length + S.steals.filter(x => x.hero).length;
+  return (GRAND_SEALS.place[place] || 0) + (GRAND_SEALS.tier[tier] || 0) + Math.min(GRAND_SEALS.handMax, hand) + (place === 1 && W.rule ? GRAND_SEALS.rule : 0);
+}
 /** The league's points by place (1st … 4th), as 「쟁」's by its three. */
 const GRAND_PLACE = [0, 40, 12, -8, -20];
 
+/** A body standing on a portal's tile (통합 대항전: a fallen gate, the hall's door) is set down where it leads. */
+function portalStep(W, b) {
+  const P = W.portal.get(b.ty * W.map.cols + b.tx);
+  if (!P || !P.on()) return false;
+  if (b.hero) {
+    heroTo(P.to[0], P.to[1]);
+    const inHall = P.to[0] >= GRAND_HALL_X;
+    if (inHall && !W.heroInHall) { W.heroInHall = true; A.banner('정전 안으로!'); }
+    if (A.M().fx.k_revive && fxOk()) A.addFx('k_revive', 0, 2, { follow: true, anchor: 'bottom', scale: 0.6 });
+    return true;
+  }
+  placeBody(W, b, P.to);
+  return true;
+}
+/** Where the hall begins on the 'grandhall' field (its x in tiles). */
+const GRAND_HALL_X = 80;
 /** 「쟁」 and 통합 대항전: no blow into or out of a camp. */
 function campSafe(W) { return !!(W && (W.jaeng || W.grand)); }
 /** The standing command's number (GRAND_COMMANDS: gateK, pickK …), 1 when none. */
@@ -9190,6 +9238,19 @@ function grandSetup() {
     return b;
   });
   W.gateKey = '';
+  // The hall's portals (GRAND_MAP.hallIn / hallOut): from a tile (index) to where it leads; on() while it is open.
+  W.portal = new Map();
+  W.portalRev = new Map();
+  const link = (from, to, on) => {
+    const i = from[1] * W.map.cols + from[0], j = to[1] * W.map.cols + to[0];
+    W.portal.set(i, { to, on, j });
+    W.portalRev.set(j, (W.portalRev.get(j) || []).concat(i));
+  };
+  for (const g of W.gates) {
+    const to = GRAND_MAP.hallIn[g.name];
+    if (to) for (let y = g.y0; y <= g.y1; y++) for (let x = g.x0; x <= g.x1; x++) link([x, y], to, () => g.dead);
+  }
+  for (const [x, y, n] of GRAND_MAP.hallOut) { const g = W.gates.find(q => q.name === n); if (g) link([x, y], g.front, () => true); }
   W.relic = { state: 'wait', x: 0, y: 0, by: null, team: -1, owner: -1, prog: 0, progTeam: -1, offer: 0, steal: 0, stealTeam: -1, at: 0, spot: -1, n: 0 };
   W.hero = {
     id: 0, hero: true, team: 0, name: `${G.cls.name}(나)`, role, cls: G.cls, tx: 0, ty: 0, x: 0, y: 0, hp: 1, maxHp: 1, dead: false,
@@ -9314,9 +9375,9 @@ function inAltar(W, x, y, r = GRAND.altarR) { return Math.hypot(x - W.altar[0], 
 function relicWake(W, gate) {
   const R = W.relic, spots = GRAND_MAP.relics.map(([x, y]) => snap(W, x, y));
   const pool = spots.map((s, i) => i).filter(i => i !== R.spot);
-  // (the first: the spot farthest from the first gate to fall: its breakers stand inside already)
-  const far = i => Math.hypot(spots[i][0] - gate.inner[0], spots[i][1] - gate.inner[1]);
-  const i = gate ? pool.reduce((a, b) => (far(b) > far(a) ? b : a)) : pick(pool.length ? pool : [0, 1, 2, 3]);
+  // (3차: every guild comes into the hall by the same south door, so any of the four corners; before, in the courtyard,
+  // the spot farthest from the first gate to fall)
+  const i = pick(pool.length ? pool : [0, 1, 2, 3]);
   R.spot = i;
   [R.x, R.y] = spots[i];
   R.state = 'ground';
@@ -9472,10 +9533,10 @@ function grandTick(W, dt) {
     else if (inAltar(W, at[0], at[1])) {
       const n = grandNear(W, W.altar[0], W.altar[1], GRAND.altarR), foes = W.teamIds.filter(t => t !== b.team && n[t] > 0);
       R.contest = foes.length > 0;
-      if (!foes.length) {
-        R.offer += dt / GRAND.offerSec * (b.hero ? 1.25 : 1);
-        if (R.offer >= 1) relicOffer(W, b);
-      }
+      // (3차: foes in the ring slow the offer, no longer stop it; its own guild there speeds it as the steal below)
+      const mine = n[b.team], them = foes.reduce((a, t) => a + n[t], 0);
+      R.offer += dt / GRAND.offerSec * (b.hero ? 1.25 : 1) * (them ? mine / (mine + GRAND.ownerSlow * them) : 1);
+      if (R.offer >= 1) relicOffer(W, b);
     } else { R.offer = Math.max(0, R.offer - dt); R.contest = false; }
     if (relicBy(W) && b.hero) W.stat.heroCarry += dt;
   } else if (R.state === 'altar') {
@@ -9487,17 +9548,20 @@ function grandTick(W, dt) {
     const n = grandNear(W, W.altar[0], W.altar[1], GRAND.altarR);
     const foes = W.teamIds.filter(t => t !== o && n[t] > 0).sort((a, c) => n[c] - n[a]);
     R.contest = foes.length > 0;
-    if (n[o] === 0 && foes.length) {
+    // (3차, 사용자 "한번 단상을 차지하고 나면 다시 잘 안뺏기는": the owner's keepers in the ring slow the steal, no longer stop
+    // it: the attackers' share of the ring, the owner's counted ×ownerSlow; 3 s alone (was 4, and none of the owner's might be there))
+    if (foes.length) {
       const t = foes[0];
       if (R.stealTeam !== t) { R.stealTeam = t; R.steal = 0; }
       const heroOn = t === 0 && heroIn(W, W.altar[0], W.altar[1], GRAND.altarR);
-      R.steal += dt / GRAND.stealSec * (1 + 0.15 * Math.min(4, n[t] - 1)) * (heroOn ? 1.3 : 1) * (1 + gk(W, 'banner', t));
+      const share = n[o] ? n[t] / (n[t] + GRAND.ownerSlow * n[o]) : 1;
+      R.steal += dt / GRAND.stealSec * (1 + 0.15 * Math.min(4, n[t] - 1)) * share * (heroOn ? 1.3 : 1) * (1 + gk(W, 'banner', t));
       if (R.steal >= 1) {
         let by = heroOn ? W.hero : null, bd = 9;
         if (!by) for (const b of W.alive[t]) { if (b.gate || b.hero) continue; const d = Math.hypot(b.tx - W.altar[0], b.ty - W.altar[1]); if (d <= GRAND.altarR && d < bd) { bd = d; by = b; } }
         if (by) relicTake(W, by, 'steal');
       }
-    } else R.steal = Math.max(0, R.steal - dt * (n[o] ? 0.6 : 0.25));
+    } else R.steal = Math.max(0, R.steal - dt * 0.5);
     // (the unbroken hold wins from 3:00 on: held 60 s by then, it wins the moment 3:00 comes; it ended two runs in ten at 2:25)
     if (R.state === 'altar' && W.holdT[o] >= GRAND.hold && W.t >= GRAND.holdFrom) return grandEnd(W, o, `단상 수호 ${Math.round(W.holdT[o])}초`);
   }
@@ -9694,7 +9758,7 @@ function grandPlanFree(W, team, P, set) {
   const brawl = others.find(t => countNear(W, t, A2[0], A2[1], 4) >= 4);
   const ours = grandCentroid(W, team, A2, 30);
   const ownerIn = countNear(W, o, A2[0], A2[1], GRAND.altarR);
-  if (brawl !== undefined && ownerIn >= 3 && (!ours || Math.hypot(ours[0] - A2[0], ours[1] - A2[1]) > 7)) {
+  if (brawl !== undefined && ownerIn >= 5 && (!ours || Math.hypot(ours[0] - A2[0], ours[1] - A2[1]) > 7)) {
     W.stat.vulture++;
     for (const q of sqs) set(q, A2[0] + (q.id - 1) * 3, A2[1] + 7, 'stage', {}, q === sqs[0] ? `${name(brawl)}이 ${name(o)}랑 싸우는 중! 계단 앞에서 기다렸다 들어가요` : null);
     return;
@@ -9740,6 +9804,12 @@ function thinkGrand(W, b) {
         return partStrike(W, b, t, t === bat ? 'carrier' : 'carrierHeal');
       }
     }
+  }
+  // Another guild's altar: those sent there strike its keepers in the ring first (3차: they came and stood about it).
+  if (R.state === 'altar' && R.owner !== b.team && order.kind === 'altar' && b.role !== 'healer' && Math.hypot(b.tx - W.altar[0], b.ty - W.altar[1]) <= 9) {
+    let t = null, td = 9;
+    for (const e of W.alive[R.owner]) { if (e.gate || unseenHid(e) || !inAltar(W, e.tx, e.ty, GRAND.altarR + 0.5)) continue; const d = d2(b, e); if (d < td) { td = d; t = e; } }
+    if (t) return partStrike(W, b, t, 'ring');
   }
   // The treasure on the ground beside it: on to it (two of a guild at most).
   if (R.state === 'ground' && b.role !== 'healer' && Math.hypot(b.tx - R.x, b.ty - R.y) <= (order.kind === 'relic' ? 7 : 3)) {
@@ -9962,7 +10032,9 @@ function drawGrandGround(G, W, ctx) {
 }
 function grandProps(W, out) {
   const G = A.G(), R = W.relic;
-  for (const g of W.gates) if (!g.dead) out.push({ war: true, wprop: 'gdoor', g, x: g.x, y: g.y + 6 });
+  for (const g of W.gates) out.push({ war: true, wprop: 'gdoor', g, x: g.x, y: g.y + 6 });
+  // The hall's south door: the way back out to each gate (on the ground, under the bodies' feet).
+  for (const [x, y, n] of GRAND_MAP.hallOut) out.push({ war: true, wprop: 'gexit', n, x: (x + 0.5) * TILE, y: (y + 1) * TILE - 30 });
   for (const g of W.barred) out.push({ war: true, wprop: 'gdoor', g, barred: true, x: (g.x0 + g.x1 + 1) / 2 * TILE, y: (g.y1 + 1) * TILE });
   const ax = W.altar[0] * TILE + TILE / 2, ay = W.altar[1] * TILE + TILE - 6;
   out.push({ war: true, wprop: 'jp', name: 'war_bossaltar', x: ax, y: ay - 10, flat: true, k: 0.9 });
@@ -9976,6 +10048,8 @@ function grandProps(W, out) {
 }
 function drawGrandProp(W, b) {
   const G = A.G(), ctx = A.ctx;
+  if (b.wprop === 'gexit') { ctx.textAlign = 'center'; drawLabel(`출구 (${b.n})`, b.x, b.y, '#bfe8ff', '9px G9'); return; }
+  if (b.wprop === 'gdoor' && !b.barred) return drawBreakGate(W, b.g);
   if (b.wprop === 'gdoor') {
     const g = b.g, im = A.pic('prop/war_door.png'), wide = (g.x1 - g.x0 + 1) * TILE, tall = (g.y1 - g.y0 + 1) * TILE;
     if (im && im.width) {
@@ -10008,6 +10082,54 @@ function drawGrandProp(W, b) {
     if (b.label) drawLabel(b.label, b.x, b.y + 12, b.team >= 0 ? teamCol('name', b.team) : '#ffe08a', 'bold 11px G11');
     else if (b.small) drawLabel('보물', b.x, b.y - b.lift - (im && im.width ? im.height * k : 30) - 2 + bob, '#ffe08a', 'bold 9px G9');
   }
+}
+/**
+ * A breakable gate (서문, 동문). Its passage runs east and west between the two pavilions, so 현무전's red doors (drawn face on)
+ * read as one more red wall there (사용자 2026-11-30 "문인데 벽처럼 보이는"): now 연's spear barricade with its padlock
+ * (war_lock) across exactly its shut tiles, their outline throbbing orange, the name, its life and "부숴서 정전으로" on a dark
+ * plate out in the yard before it, where nothing covers them. Fallen: the passage's tiles glow gold (the way in, a portal to
+ * the hall) under "서문 돌파, 정전 입구".
+ */
+function drawBreakGate(W, g) {
+  const G = A.G(), ctx = A.ctx, x0 = g.x0 * TILE, y0 = g.y0 * TILE, w = (g.x1 - g.x0 + 1) * TILE, h = (g.y1 - g.y0 + 1) * TILE;
+  const fx = (g.front[0] + 0.5) * TILE, outW = g.front[0] < g.x0 ? -1 : 1, lx = fx + outW * 6, ly = y0 - 24;
+  // (only the gate's tiles that are walked on once it falls: the pavilions' posts beside its north row stay wall)
+  const cells = [];
+  for (let y = g.y0; y <= g.y1; y++) for (let x = g.x0; x <= g.x1; x++) if (W.map.walk[y * W.map.cols + x]) cells.push([x, y]);
+  ctx.save();
+  if (g.dead) {
+    ctx.globalAlpha = 0.3 + 0.12 * Math.sin(G.t * 4);
+    ctx.fillStyle = '#ffd860';
+    for (const [x, y] of cells) ctx.fillRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
+    ctx.restore();
+    ctx.textAlign = 'center';
+    drawLabel(`${g.name} 돌파, 정전 입구`, x0 + w / 2, y0 - 6, '#ffe08a', 'bold 11px G11');
+    return;
+  }
+  ctx.strokeStyle = '#ff9a30';
+  ctx.lineWidth = 3;
+  ctx.globalAlpha = 0.55 + 0.35 * Math.sin(G.t * 5);
+  for (const [x, y] of cells) ctx.strokeRect(x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4);
+  ctx.globalAlpha = 0.18;
+  ctx.fillStyle = '#ff7a20';
+  for (const [x, y] of cells) ctx.fillRect(x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4);
+  ctx.restore();
+  const im = A.pic('prop/war_lock.png');
+  if (im && im.width) {
+    const k = (w - 6) / im.width, dw = im.width * k, dh = im.height * k;
+    if (g.flash > 0) { g.flash -= 0.016; ctx.globalAlpha = 0.7; }
+    // two rows of the barricade, one on each of the gate's rows (its two tiles of depth)
+    for (let r = 0; r <= g.y1 - g.y0; r++) ctx.drawImage(im, Math.round(x0 + 3), Math.round(y0 + (r + 1) * TILE - dh - 2), Math.round(dw), Math.round(dh));
+    ctx.globalAlpha = 1;
+  }
+  // The plate out before it: name, life, what it is.
+  const pw = 92, ph = 30, px = Math.round(lx - pw / 2), py = Math.round(ly - ph);
+  ctx.fillStyle = 'rgba(0,0,0,0.62)';
+  ctx.fillRect(px, py, pw, ph);
+  ctx.textAlign = 'center';
+  drawLabel(`${g.name} ${Math.ceil(g.hp / g.maxHp * 100)}%`, lx, py + 12, '#ffd27a', 'bold 11px G11');
+  A.bar(px + 6, py + 15, pw - 12, 5, g.hp / g.maxHp, '#e8a040');
+  drawLabel('부숴서 정전으로', lx, py + 29, '#efe3c2', '9px G9');
 }
 function grandMinimap(W, dot, d, X, Y, ts, ctx) {
   const G = A.G(), R = W.relic;

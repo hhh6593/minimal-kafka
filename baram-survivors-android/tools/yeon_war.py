@@ -358,6 +358,85 @@ def shut(war, walk):
     return [''.join(r) for r in rows]
 
 
+# 통합 대항전 2차 (2026-11-30, 사용자 "마지막 결전은 백호전처럼 건물 내부"): the castle's outer yard ('grand' above) and, to its right on
+# the same field ('grandhall'), the 정전's own hall (the 백호 난투 hall, kow_zodiac_whitetiger_siege_01_01_place1, its crop and walk as 'nanjeon')
+# : one picture, one walk grid. The castle's compound courtyard is closed (its broken west and east gates lead into the hall by
+# its south door: war.js GRAND_MAP.hallIn); the two dark stairways in the hall's side alcoves lead back out (hallOut).
+GRAND_HALL = ('Maps_5200.unity3d', 'kow_zodiac_whitetiger_siege_01_01_place1', (6, 6, 54, 60))
+GRAND_HALL_AT = (80, 12)          # the hall's top left on the field (game tiles)
+GRAND_COMPOUND_SEED = (37, 16)    # a courtyard tile: the compound shut from here, its gates' tiles kept
+GRAND_GATES = [(33, 6, 42, 7), (36, 31, 39, 32), (13, 18, 15, 19), (60, 18, 62, 19)]
+
+
+def grand_compose(dec, out_dir, preview=False):
+    """The 'grand' field: the castle crop on the left, the hall to the right, black between; the walk grids joined."""
+    from collections import deque
+    cb, cn, cc = WARS['grand']
+    hb, hn, hc = GRAND_HALL
+    outs = []
+    for bundle, name, crop, war in ((cb, cn, cc, 'grand'), (hb, hn, hc, 'nanjeon')):
+        b = os.path.join(dec, bundle)
+        data, _ = yeon_maps.load_map(b, name)
+        full = yeon_maps.render(b, name)
+        x0, y0, x1, y1 = crop
+        im = Image.new('RGBA', ((x1 - x0) * T, (y1 - y0) * T), (0, 0, 0, 255))
+        im.alpha_composite(full.crop((x0 * T, y0 * T, x1 * T, y1 * T)))
+        cols, rows = im.width // G, im.height // G
+        walk = shut(war, walk_grid(blocked32(data, crop, unseen=name not in SEEN_ONLY), cols, rows))
+        outs.append((im, cols, rows, walk))
+    (ci, ccols, crows, cwalk), (hi, hcols, hrows, hwalk) = outs
+    ax, ay = GRAND_HALL_AT
+    cols, rows = ax + hcols, max(crows, ay + hrows)
+    img = Image.new('RGBA', (cols * G, rows * G), (0, 0, 0, 255))
+    img.alpha_composite(ci, (0, 0))
+    img.alpha_composite(hi, (ax * G, ay * G))
+    grid = [['#'] * cols for _ in range(rows)]
+    for y in range(crows):
+        for x in range(ccols):
+            grid[y][x] = cwalk[y][x]
+    for y in range(hrows):
+        for x in range(hcols):
+            grid[ay + y][ax + x] = hwalk[y][x]
+    # the courtyard behind the gates: closed (the gates' own tiles stay, war.js shuts them until they fall)
+    gate = {(x, y) for x0, y0, x1, y1 in GRAND_GATES for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)}
+    seen, q = {GRAND_COMPOUND_SEED}, deque([GRAND_COMPOUND_SEED])
+    while q:
+        x, y = q.popleft()
+        for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if n not in seen and n not in gate and 0 <= n[0] < ccols and 0 <= n[1] < crows and grid[n[1]][n[0]] == '.':
+                seen.add(n)
+                q.append(n)
+    for x, y in seen:
+        grid[y][x] = '#'
+    walk = [''.join(r) for r in grid]
+    img = img.convert('RGB')
+    w, h = img.size
+    d = os.path.join(out_dir, 'ywar')
+    os.makedirs(d, exist_ok=True)
+    for cy in range(0, -(-h // CH)):
+        for cx in range(0, -(-w // CH)):
+            img.crop((cx * CH, cy * CH, min(w, (cx + 1) * CH), min(h, (cy + 1) * CH))).save(os.path.join(d, f'grandhall_{cx}_{cy}.png'), optimize=True)
+    entry = {'w': w, 'h': h, 'chunk': CH, 'cols': cols, 'rows': rows, 'walk': walk, 'map': cn + '+' + hn, 'crop': list(cc), 'hall': list(hc), 'hallAt': [ax, ay]}
+    print('grandhall', (w, h), (cols, rows), 'courtyard closed', len(seen), 'open', sum(r.count('.') for r in walk))
+    if preview:
+        pd = os.path.join(out_dir, 'ywar_preview')
+        os.makedirs(pd, exist_ok=True)
+        p = img.resize((w // 3, h // 3)).convert('RGBA')
+        ov = Image.new('RGBA', p.size)
+        dr = ImageDraw.Draw(ov)
+        for gy in range(rows):
+            for gx in range(cols):
+                if walk[gy][gx] == '#':
+                    dr.rectangle((gx * 16, gy * 16, gx * 16 + 15, gy * 16 + 15), fill=(255, 0, 0, 70))
+        for gx in range(0, cols, 5):
+            dr.text((gx * 16 + 2, 2), str(gx), fill=(255, 255, 0, 255))
+        for gy in range(0, rows, 5):
+            dr.text((2, gy * 16 + 2), str(gy), fill=(255, 255, 0, 255))
+        p.alpha_composite(ov)
+        p.save(os.path.join(pd, 'grandhall.png'))
+    return entry
+
+
 def main():
     dec, out = sys.argv[1], sys.argv[2]
     if '--assets' in sys.argv:
@@ -384,6 +463,10 @@ def main():
     for war, (bundle, name, (x0, y0, x1, y1)) in WARS.items():
         if only and war not in only[0]:
             continue
+        if war == 'grand':
+            # (통합 대항전 2차: the castle and the hall in one field, 'grandhall' (grand_compose; war.js WARS.grand.map). The
+            # first field, the castle alone, is still made as 'grand' below for the builds that read it.)
+            index['grandhall'] = grand_compose(dec, out, preview)
         b = os.path.join(dec, bundle)
         data, _ = yeon_maps.load_map(b, name)
         if walk_only:
