@@ -4839,7 +4839,8 @@ function openCraft(sink = null) {
   {
     const seals = progress.seals || 0;
     head(`옥새 상점 (사신 옥새 조각 ${seals}개, 통합 대항전에서만)`);
-    const sealIcon = 'assets/prop/war_seal.png';
+    // (칭호의 그림: 원작 HUD 메달. 맵 소품인 옥새 그림은 빛나는 반투명 소품이라 창에서는 흐릿하게 보였다, 사용자 2026-12-01 "아이콘이 왜 이럼")
+    const sealIcon = 'assets/hud/ui_icon_medal01.png';
     const buy = (name, price, can, act, lockWhy = '', ic = null) => {
       icon = ic || sealIcon;
       row(name, lockWhy || `사신 옥새 조각 ${price}개`, lockWhy ? '잠김' : '교환', !lockWhy && can && seals >= price, () => {
