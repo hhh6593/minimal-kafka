@@ -17,6 +17,8 @@ export const TITLE_LOOK = {
   seal: { name: '옥빛 테', col: '#c8ffe0', plate: 'rgba(6,46,34,0.86)', edge: '#e0b440', studs: '#7ff0b8' },
   tiger: { name: '백호 금테', col: '#fff6d0', plate: 'rgba(30,18,2,0.9)', edge: '#ffd040', edge2: '#8a5a10', studs: '#ffffff' },
   myth: { name: '진홍 테', col: '#ffd0e8', plate: 'rgba(56,6,22,0.86)', edge: '#ff6ab0', studs: '#ffd040' },
+  // (4차, 옥새 상점의 셋째: 통합 대항전 네 문파의 빛, 푸른 테 둘에 금 징)
+  sasin: { name: '사신 네 빛 테', col: '#f0f6ff', plate: 'rgba(10,12,34,0.9)', edge: '#6ab8ff', edge2: '#ff7a6a', studs: '#9ff08a' },
 };
 
 // What each kind of effect is called and where it works (where: the mode it needs, titleMode below).
@@ -78,6 +80,7 @@ export const TITLE_FX = {
   // 옥새 상점 (game.js, 통합 대항전)
   '옥새의 주인': { look: 'seal', from: '옥새 상점 (통합 대항전)', fx: { relic: 0.1 } },
   '백호성의 패자': { look: 'tiger', from: '옥새 상점 (통합 대항전 1위)', fx: { grandDmg: 0.03 } },
+  '사신의 수호자': { look: 'sasin', from: '옥새 상점 (통합 대항전)', fx: { grandDmg: 0.02, relic: 0.05 } },
 };
 
 /** A title's definition (one not in the table, as an AI's own: its look given, no effect). */
