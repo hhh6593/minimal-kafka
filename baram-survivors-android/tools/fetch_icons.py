@@ -3,6 +3,7 @@
 with 바람의나라 연's icons around them.
 
     fetch_icons.py GEAR_DIR [--yeon-items ITEMS_UNITY3D] [--compare OUT.png]
+    MATS=a,b fetch_icons.py GEAR_DIR --yeon-items ITEMS_UNITY3D --mats-to OUT_DIR    연 재료 아이콘만 (mats_only)
 
 What it takes comes from web/js/items.js iconPictures() (run with node):
   gear   the crafted pieces' pictures by name at each star (the legendary sets, the original's
@@ -197,8 +198,33 @@ def stem(name):
     return "".join(f"{ord(ch):x}" for ch in name)
 
 
+def mats_only(gear_dir, items_path, out):
+    """바닥 아이템 그림 (2026-12-04): 연 아이콘만, 서버에 묻지 않고 — items.js MATS의 yeon id 가운데 out에 없는 것을
+    정규화해 out/mat_<id>.png와 out/index.json {"mat:<id>": file}로 (repack_from_apk.py ymat_add가 assets/gicon과 매니페스트 gicon에)."""
+    raw = os.path.join(out, "raw")
+    os.makedirs(raw, exist_ok=True)
+    want = wanted()["mats"]
+    only = os.environ.get("MATS")
+    if only:
+        want = {k: v for k, v in want.items() if k in only.split(",")}
+    yeon_mats(items_path, want.values(), raw)
+    ref = reference(gear_dir)
+    index = {}
+    for mid, iid in want.items():
+        src = os.path.join(raw, f"mat_{iid}.png")
+        if os.path.exists(src):
+            im = normalise(Image.open(src), ref)
+            if im is not None:
+                im.save(os.path.join(out, f"mat_{mid}.png"), optimize=True)
+                index[f"mat:{mid}"] = f"mat_{mid}.png"
+    json.dump(index, open(os.path.join(out, "index.json"), "w", encoding="utf-8"), ensure_ascii=False)
+    print(f"{len(index)} material icons in {out}")
+
+
 def main():
     gear_dir = sys.argv[1]
+    if "--mats-to" in sys.argv:
+        return mats_only(gear_dir, sys.argv[sys.argv.index("--yeon-items") + 1], sys.argv[sys.argv.index("--mats-to") + 1])
     out = os.path.join(gear_dir, "gicon")
     raw = os.path.join(out, "raw")
     os.makedirs(raw, exist_ok=True)

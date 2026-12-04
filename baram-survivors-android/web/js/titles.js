@@ -71,6 +71,10 @@ export const TITLE_FX = {
   '위험을 즐기는 자': { look: 'fine', from: '칭호 의뢰 (위험도)', fx: { gold: 0.03 } },
   '한계 너머': { look: 'gold', from: '칭호 의뢰 (위험도)', fx: { exp: 0.03 } },
   '절대 위험': { look: 'gold', from: '칭호 의뢰 (위험도)', fx: { exp: 0.02, drop: 0.02 } },
+  // 요괴 도감 (codex.js CODEX_MILES)
+  '요괴 사냥꾼': { look: 'fine', from: '요괴 도감 (별 60개)', fx: { exp: 0.02 } },
+  '요괴 박사': { look: 'gold', from: '요괴 도감 (별 300개)', fx: { drop: 0.02 } },
+  '백귀야행 기록자': { look: 'gold', from: '요괴 도감 (모든 별)', fx: { exp: 0.03, drop: 0.02 } },
   // 옥새 상점 (game.js, 통합 대항전)
   '옥새의 주인': { look: 'seal', from: '옥새 상점 (통합 대항전)', fx: { relic: 0.1 } },
   '백호성의 패자': { look: 'tiger', from: '옥새 상점 (통합 대항전 1위)', fx: { grandDmg: 0.03 } },

@@ -311,6 +311,37 @@
   /* 조합 window: tabs, the list of the tab, and the chosen recipe in full. */
   #forge { position: fixed; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .6); }
   #forge[hidden] { display: none; }
+  /* 마을 셋: 마을 이동 */
+  #town-pick, #ycodex { position: fixed; inset: 0; z-index: 26; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .6); }
+  #town-pick[hidden], #ycodex[hidden] { display: none; }
+  #town-pick-box { width: min(94vw, 640px); background: #e8d4a8; border: 3px solid #5a2e0e; padding: 6px; box-sizing: border-box; }
+  #town-pick-box .caption, #ycodex-box .caption { display: flex; align-items: center; gap: 8px; font-weight: 700; color: #ffe0a0; text-shadow: 1px 1px 0 #000; }
+  #town-pick-box .caption span, #ycodex-box .caption span { flex: 1; }
+  #town-pick-list { display: flex; gap: 6px; margin-top: 6px; }
+  #town-pick-list .town-card { flex: 1; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; text-align: left; padding: 6px 8px; min-height: 84px; }
+  #town-pick-list .town-card b { font-size: 14px; }
+  #town-pick-list .town-card small { font-size: 10px; font-weight: 400; }
+  #town-pick-list .town-card.here { border-color: #ffe080 #8a5a00 #8a5a00 #ffe080; }
+  /* 요괴 도감 */
+  #ycodex-box { width: min(96vw, 860px); height: min(94vh, 390px); display: flex; flex-direction: column; background: #e8d4a8; border: 3px solid #5a2e0e; padding: 6px; box-sizing: border-box; }
+  #ycodex-tabs { display: flex; gap: 2px; flex-wrap: wrap; margin: 4px 0; }
+  #ycodex-tabs button { padding: 2px 8px; font-size: 11px; font-weight: 700; color: #6a4a2a; background: #b08a58; border: 2px solid; border-color: #d8b070 #5a3212 #5a3212 #d8b070; }
+  #ycodex-tabs button.on { color: #2a1606; background: #d8b070; }
+  #ycodex-head { font-size: 11px; color: #3a2210; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  #ycodex-head .bar { flex: 0 0 120px; height: 8px; background: #6a4a2a; border: 1px solid #3a2210; position: relative; }
+  #ycodex-head .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #e0b040; }
+  #ycodex-head b { color: #7a2a00; }
+  #ycodex-list { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 4px; margin-top: 4px; align-content: start; }
+  .ycx { background: #d8c090; border: 1px solid #8a6a3a; padding: 2px; font-size: 9px; text-align: center; color: #2a1606; position: relative; }
+  .ycx .pic { height: 46px; display: flex; align-items: center; justify-content: center; }
+  .ycx .pic img { max-width: 64px; max-height: 44px; image-rendering: pixelated; }
+  .ycx.unseen .pic img { filter: brightness(0) opacity(0.45); }
+  .ycx .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+  .ycx .st { color: #b07800; letter-spacing: -1px; }
+  .ycx .st.off { color: #9a8a6a; }
+  .ycx.boss { background: #e8c8a0; border-color: #a04020; }
+  #ycodex-miles { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; font-size: 10px; }
+  #ycodex-miles button { font-size: 10px; padding: 2px 6px; }
   #forge-box { width: min(96vw, 860px); height: min(94vh, 380px); display: flex; flex-direction: column; background: #e8d4a8; border: 3px solid #5a2e0e; padding: 6px; box-sizing: border-box; }
   #forge-box .caption { display: flex; align-items: center; gap: 8px; font-weight: 700; color: #ffe0a0; text-shadow: 1px 1px 0 #000; }
   #forge-box .caption small { flex: 1; color: #6a4a20; font-weight: 400; font-size: 10px; }
@@ -1032,8 +1063,27 @@
     <button class="btn" data-go="merchant">상점</button>
     <button class="btn" data-go="inn">주막</button>
     <button class="btn" data-go="clerk">의뢰</button>
+    <button class="btn" data-go="codex">요괴 도감</button>
+    <button class="btn" data-go="towns">마을 이동</button>
   </div>
   <div id="town-sound"><button class="btn snd" data-sound="bgm"></button><button class="btn snd" data-sound="sfx"></button></div>
+</div>
+
+<div id="town-pick" hidden>
+  <div id="town-pick-box">
+    <div class="caption"><span>마을 이동</span><button id="town-pick-close" class="btn">닫기</button></div>
+    <div id="town-pick-list"></div>
+  </div>
+</div>
+
+<div id="ycodex" hidden>
+  <div id="ycodex-box">
+    <div class="caption"><span>요괴 도감</span><small id="ycodex-total"></small><button id="ycodex-close" class="btn">닫기</button></div>
+    <div id="ycodex-tabs"></div>
+    <div id="ycodex-head"></div>
+    <div id="ycodex-list"></div>
+    <div id="ycodex-miles"></div>
+  </div>
 </div>
 
 <div id="forge" hidden>

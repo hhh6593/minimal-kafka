@@ -228,10 +228,10 @@ export const MATS = {
   jinju: { name: '기묘한 진주', icon: 'gem4', yeon: 50000736, from: ['raid_yonggung'] },
   // 사흉수 확장 (2026-11-28): 사흉의 혈정(사흉수의 땅 넷과 사흉수 레이드의 보스·우두머리)과 암흑의 결정(아수라·암흑왕 레이드) —
   // 사흉수 장비(sahyung.js)의 재료. 보스 하나에 둘셋(matCount), 우두머리 셋에 하나.
-  hyeoljeong: { name: '사흉의 혈정', icon: 'm_ember', from: ['sh_rift', 'sh_beach', 'sh_grave', 'sh_afterlife', 'raid_sahyung'] },
-  amgyeol: { name: '암흑의 결정', icon: 'm_soul', from: ['raid_asura', 'raid_amheuk'] },
+  hyeoljeong: { name: '사흉의 혈정', icon: 'm_ember', yeon: 509031, from: ['sh_rift', 'sh_beach', 'sh_grave', 'sh_afterlife', 'raid_sahyung'] },
+  amgyeol: { name: '암흑의 결정', icon: 'm_soul', yeon: 509037, from: ['raid_asura', 'raid_amheuk'] },
   // 이계의 도시 (2026-11-28, city.js): 이계의 부품 — 현대 방어구의 재료, 그 땅 넷의 보스·우두머리(사흉의 혈정과 같은 몫)
-  igye: { name: '이계의 부품', icon: 'm_steel', from: ['ct_outskirts', 'ct_ruins', 'ct_front', 'ct_downtown'] },
+  igye: { name: '이계의 부품', icon: 'm_steel', yeon: 803760, from: ['ct_outskirts', 'ct_ruins', 'ct_front', 'ct_downtown'] },
 };
 // 사흉수 확장: 그 땅 넷과 레이드 셋도 늘 쓰는 재료(겁화·은나무 파편·조각·조화의 정수)를, 레이드는 고문서·은나무 가지·여의주(용무기 백)를.
 {

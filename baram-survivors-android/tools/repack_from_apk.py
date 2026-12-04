@@ -184,6 +184,8 @@ def main():
     walk_fixes(man)
     ycape_add(gear, assets, man)
     yfx_src_add(gear, assets, man)
+    ytown_add(gear, assets, man)
+    ymat_add(gear, assets, man)
     floor_calm(assets)
     json.dump(man, open(mpath, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(f"replaced {len(old_o)} old 9차 sheets with {len(m['fx'])}")
@@ -459,6 +461,44 @@ def ycape_add(gear, assets, man):
             shutil.copyfile(os.path.join(gd, fn), os.path.join(assets, "gicon", fn))
             man.setdefault("gicon", {})[key] = fn
     print(f"{n} 화려한 망토 layers from ycape_add")
+
+
+def ytown_add(gear, assets, man):
+    """마을 셋 (2026-12-04, GEAR_DIR/ytown_add/: tools/yeon_towns.py): 부여성·한지 마을의 땅 그림·작은 지도·사람 그림을 assets/ytown에,
+    그 areas·folk를 매니페스트 ui.ytown의 것에 더하고 towns(마을마다 사람 자리·문·나가는 길)를 둔다. 국내성은 그대로."""
+    ta = os.path.join(gear, "ytown_add")
+    ip = os.path.join(ta, "index.json")
+    yt = man.get("ui", {}).get("ytown")
+    if not os.path.isfile(ip) or not yt:
+        return
+    add = json.load(open(ip, encoding="utf-8"))
+    d = os.path.join(assets, "ytown")
+    os.makedirs(d, exist_ok=True)
+    n = 0
+    for f in sorted(os.listdir(ta)):
+        if f.endswith(".png"):
+            shutil.copyfile(os.path.join(ta, f), os.path.join(d, f))
+            n += 1
+    yt["areas"].update(add["areas"])
+    yt["folk"].update(add["folk"])
+    yt["towns"] = add["towns"]
+    print(f"{len(add['towns'])} towns, {len(add['areas'])} areas, {n} pictures from ytown_add")
+
+
+def ymat_add(gear, assets, man):
+    """바닥 아이템 그림 (2026-12-04, GEAR_DIR/ymat_add/: MATS=… tools/fetch_icons.py GEAR_DIR --yeon-items … --mats-to GEAR_DIR/ymat_add):
+    제 그림이 없던 재료(사흉의 혈정·암흑의 결정·이계의 부품: 불씨 단지·거마족 영혼석·순수의 강철과 같은 그림이었다)의 연 아이콘을
+    assets/gicon에, 매니페스트 gicon의 "mat:<id>"로."""
+    ma = os.path.join(gear, "ymat_add")
+    ip = os.path.join(ma, "index.json")
+    if not os.path.isfile(ip):
+        return
+    add = json.load(open(ip, encoding="utf-8"))
+    os.makedirs(os.path.join(assets, "gicon"), exist_ok=True)
+    for key, fn in add.items():
+        shutil.copyfile(os.path.join(ma, fn), os.path.join(assets, "gicon", fn))
+        man.setdefault("gicon", {})[key] = fn
+    print(f"{len(add)} material icons from ymat_add")
 
 
 def walk_fixes(man):

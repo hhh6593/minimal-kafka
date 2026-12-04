@@ -14,7 +14,8 @@ import { CITY_ROLES, CITY_GROUNDS } from './city.js';
 import { CAPE_DROP, CAPE_GLOW } from './capes.js'; // 화려한 망토 (2026-11-29): 보스 드랍·위 단계의 빛
 import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, guildOf, raidAffixLine } from './league.js';
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
-import { TITLE_FX, TITLE_LOOK, titleDef, titleLook, titleFxText, titleK, titleHtml } from './titles.js'; // 칭호: 모양, 효과 (docs/9cha_rules.md 칭호)
+import { TITLE_FX, TITLE_LOOK, titleDef, titleLook, titleFxText, titleK, titleHtml } from './titles.js';
+import { CODEX_REGIONS, CODEX_NEED, CODEX_STEPS, CODEX_MILES, codexStars, codexStep } from './codex.js'; // 요괴 도감 (docs/9cha_rules.md) // 칭호: 모양, 효과 (docs/9cha_rules.md 칭호)
 import { initCostume, bindCoordi, openCoordi, wornCostume, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, dropDyed, releaseCostume } from './costume.js';
 import {
   SPECIALS, SPECIAL, OPTIONS, KIND_NAME, specialBase, specialName, specialPower, tierSources, raidOf,
@@ -678,7 +679,7 @@ function townPics(area) {
   const yt = M.ui.ytown;
   if (!yt) return M.ui.town ? ['ui/town.png'] : [];
   const out = [`ytown/${area}.png`, `ytown/mm_${area}.png`, 'ytown/statue.png', 'ytown/sign.png'];
-  for (const n of TOWNSFOLK) { const sp = yt.spots[n.id], look = YTOWN_LOOK[n.id]; if (sp && sp.area === area && look && yt.folk[look]) out.push(`ytown/${look}.png`); }
+  for (const n of townFolkAll()) if (n.area === area && n.look && yt.folk[n.look]) out.push(`ytown/${n.look}.png`);
   return out;
 }
 /** A screen is left for another: what the old one loaded for itself is let go (the hero's own look
@@ -3656,6 +3657,40 @@ function pieceIcon(cls, kind, t, spId) {
   return t >= 0 && hasAvatars() ? gearIcon(cls.id, kind, t) : null;
 }
 
+// 바닥 아이템 그림 (2026-12-04, 사용자 "드랍되는 템들의 모양 등이 특정 아이템으로 다 통일되어 있는 케이스들이 꽤 있음"): a piece on the
+// ground is the very picture the bag, the smith and the 도감 show for it (pieceIcon: a special's own — the crafted sets' original
+// pictures, 태초·심판의낫·용무기 백 in their light, a 사신수·사흉수 piece, a cape, a gun — not its base look's icon, which
+// many specials share). pieceIcon gives a path under assets/ or a data URL; each is loaded once. A drop keeps the answer
+// once it has one (pieceIcon walks a few tables: not every frame).
+const dropPics = new Map(), DROP_MAX = 40;
+function iconImage(src) {
+  if (!src) return null;
+  if (src.startsWith('assets/')) {
+    const k = src.slice('assets/'.length);
+    if (!(k in images)) loadImage(k);
+    const im = images[k];
+    return im && im.complete && im.width ? im : null;
+  }
+  let im = dropPics.get(src);
+  if (!im) { im = new Image(); im.src = src; dropPics.set(src, im); }
+  return im.complete && im.width ? im : null;
+}
+function gearDropIcon(g) {
+  const gc = G && (g.cls && g.cls !== G.cls.id ? CLASSES.find(c => c.id === g.cls) || G.cls : G.cls);
+  if (!gc) return null;
+  try { return pieceIcon(gc, g.kind, g.tier, g.sp || null); } catch (e) { return null; }
+}
+/** A drop's picture on the ground (what the renderer draws; also window.__dropImg). */
+function dropImage(d) {
+  if (d.kind === 'gear') {
+    if (d.ic === undefined || d.ic === null) d.ic = gearDropIcon(d.gear);
+    return (d.ic && iconImage(d.ic)) || gearImage(d.gear);
+  }
+  if (d.kind === 'mat') return matImage(d.mat);
+  return images[`item/${M.items[d.kind].id}.png`];
+}
+window.__dropImg = d => dropImage(d);
+
 function gearImage(g) {
   // The wardrobe's armor icon is a whole figure wearing it: on the ground that looked like a
   // stranger standing in the hunt. Armor lies there as an item, as the client showed drops.
@@ -4494,7 +4529,7 @@ function closeEquipWindow() {
 
 /** Android back / Esc: the top-most layer closes first. true when one did. */
 const BACK_LAYERS = [['#epop', closePiecePop], ['#coordi', () => $('#coordi-close').click()], ['#party-pick', () => $('#pp-close').click()],
-  ['#forge', () => $('#forge-close').click()], ['#trade', () => $('#close-trade').click()], ['#codex', () => $('#close-codex').click()],
+  ['#forge', () => $('#forge-close').click()], ['#trade', () => $('#close-trade').click()], ['#codex', () => $('#close-codex').click()], ['#ycodex', () => $('#ycodex-close').click()], ['#town-pick', () => $('#town-pick-close').click()],
   ['#backup', () => $('#backup-close').click()], ['#tree', () => $('#close-tree').click()], ['#equip', closeEquipWindow], ['#sounds', () => $('#close-sounds').click()]];
 function closeTopLayer() {
   for (const [sel, close] of BACK_LAYERS) {
@@ -8977,6 +9012,7 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   if (from && from.st && from.st.despair && from.st.despair.until > G.t) taken *= 0.7;
   if (p.sts && heroStatusOn('curse')) taken *= 1.25;
   if (G.buffs.g_ward > G.t) taken *= 1 - (G.buffs.g_wardK || 0);
+  if (from && from.m && !from.war) taken *= 1 - codexRunK().guard; // 요괴 도감 (그 지역 사냥터에서만)
   // 최종 방패 (items.js FINAL_SHIELD_ROLE): a boss or its lieutenant, a war's fighter, or the crowd
   const gr = p.guardRole && from && from.m ? p.guardRole : null;
   if (gr) taken *= 1 - (from.kind === 'boss' || from.kind === 'mini' ? gr.boss : from.war ? gr.war : gr.mob);
@@ -9135,7 +9171,8 @@ function hurtEnemy(e, dmg, push = null) {
     * (p.judge && own ? 1 + p.judge : 1) // 심판의낫 (items.js JUDGE_EDGE): every foe alike
     * (p.role && own ? 1 + (e.kind === 'boss' || e.kind === 'mini' ? p.role.boss : e.war ? p.role.war : 0) : 1) // 최종 무기의 성격
     * (G.hunt ? Hunt.takeK(e) * (own ? Hunt.react(e) : 1) : 1) // 사냥 기믹: 그로기, 폭주, 속성 반응
-    * (own ? titleDmg(e) : 1); // 칭호 (titles.js: 레이드, 쟁, 대항전, 통합 대항전의 피해)
+    * (own ? titleDmg(e) : 1) // 칭호 (titles.js: 레이드, 쟁, 대항전, 통합 대항전의 피해)
+    * (own && !e.war ? 1 + codexRunK().dmg : 1); // 요괴 도감 (codex.js: 그 지역 사냥터에서만)
   // 몬스터 역할 '방패': a blow from the side it guards (the hero there) is half stopped — from beside, behind, or while it reels, whole
   // 몬스터 종류 확장 '갑주': every blow cut (any side), each blow a crack — at ROLE.armored.cracks the armour is gone
   // (재조정 4: 방어 성향은 덩치를 상대하려고 든 것 — 강타·갑주에게 주는 피해 +STYLE.tank.vsHeavy a point, the hero's own blows)
@@ -9940,6 +9977,7 @@ function killEnemy(e) {
   const at = G.enemies.indexOf(e);
   if (at < 0) return;
   G.kills++;
+  codexKill(e); // 요괴 도감 (codex.js)
   if (G.hunt) Hunt.kill(e); // 사냥 기믹: 토벌도
   if (G.endEnd) Hunt.sweepKill(e); // 사냥 기믹: 소탕's spoils
   if (G.player.abyssHunt && !G.allyHitting) abyssBurst(e);
@@ -15524,6 +15562,99 @@ const YTOWN_NAME = { smith: '털보', merchant: '떼보', inn: '왈숙 이모', 
 // warp), and its gates are portals to the hunting grounds — each opens the grounds of its region.
 const WARP_R = 18;
 
+// ---- 마을 셋 (2026-12-04, 사용자 "마을이 너무 단조로움. 한 개만 있는 것도 좀 그렇고 마을 같지가 않음"; docs/9cha_rules.md "마을 셋")
+// 국내성 beside two more of 연's own towns (tools/yeon_towns.py → manifest ui.ytown.towns): 부여성, the 대륙's market town (its
+// 장터 with 떡쇠's smithy, 뭉치's armour shop, 연실이's inn, 예쁜이's 포목상 for 코디 and the 성황당 whose 할머니 keeps the 요괴 도감),
+// and 한지 마을, the north's snow village (천금장인's smithy, its inn, 장로 바야스 who knows the 대항전, 무르지야's goods). Each
+// hub has its own ways out (the hunting grounds of its region, the roads to the other towns) and its own folk, stall
+// keepers, passers-by and beasts. A town opens as the hero's conquests reach it; 국내성 is always open.
+const TOWN_INFO = {
+  gungnae: { name: '국내성', need: 0, text: '고구려의 도읍. 레이드 석상과 수련장이 있는 곳' },
+  buyeo: { name: '부여성', need: 5, text: '대륙의 장터 마을. 포목상과 성황당 할머니의 요괴 도감' },
+  hanji: { name: '한지 마을', need: 25, text: '북방의 눈 마을. 장로 바야스와 북쪽 사냥터로 가는 길' },
+};
+const AREA_NAME = { market: '국내성 장터', smithy: '대장간', armor: '갑옷점', jumak: '주막', buyeo: '부여성 장터', buyeo_smithy: '대장간',
+  buyeo_armor: '갑옷점', buyeo_jumak: '주막', buyeo_dress: '포목상', buyeo_shrine: '성황당', hanji: '한지 마을', hanji_smithy: '대장간', hanji_jumak: '주막' };
+const TOWN_ROAD_TINT = 'hue-rotate(60deg) saturate(1.4) brightness(1.2)';
+const TOWN_ROLE_LINE = {
+  coordi: '고운 비단으로 지은 옷이 많답니다. 골라 보세요.',
+  codex: '요괴를 많이 만나 보았는가? 이 할미가 도감에 적어 두마.',
+  'hanji:codex': '북방의 짐승부터 하늘 아래 요괴까지, 본 것을 적어 두었소.',
+  war: '문파끼리 겨루는 대항전 소식을 듣고 싶은가?',
+  hair: '오늘은 머리하기 딱 좋은 날이야!',
+  'buyeo:guide': '날마다 서는 장이 아니라네. 어느 사냥터로 가려나?',
+  'hanji:guide': '눈길이 험하니 조심해서 다녀오세요.',
+  'hanji:merchant': '북방에서만 나는 물건이 있소. 구경하고 가시오.',
+};
+// The stall folk (a word only): in the hub's own pixels.
+const TOWN_STALLS = {
+  buyeo: [
+    { look: 'b_butcher', name: '푸줏간 옥이', x: 1080, y: 1400, lines: ['오늘은 왠지 화채가 먹고 싶은걸요?', '고기 사 가세요, 오늘 들어온 거예요.'] },
+    { look: 'inn', name: '국밥집 왈숙이', x: 1120, y: 800, lines: ['따끈한 국밥 한 그릇 말아 드시겠어요?', '장 보러 왔으면 국밥 한 그릇은 먹고 가야지.'] },
+  ],
+  hanji: [
+    { look: 'h_saba', name: '사바', x: 320, y: 256, lines: ['바람이 매서운 날엔 집 안에 있는 게 상책이지.', '얼음 낚시 해 본 적 있소?'] },
+    { look: 'h_spirit', name: '극지방 얼음정령', x: 656, y: 1330, lines: ['차가운 바람이 나를 깨웠다.', '눈이 그치지 않는구나.'] },
+    { look: 'h_hairy', name: '털복숭이', x: 784, y: 1530, lines: ['으르렁.', '털이 길어야 겨울을 나지.'] },
+    { look: 'h_sahana', name: '사하나', x: 1500, y: 1200, lines: ['장로님 말씀은 잘 들어야 해요.', '마을 밖은 얼음 굴투성이예요.'] },
+  ],
+};
+const TOWN_DOG = { critter: 'c_dog', name: '삽사리', speed: 50, lines: ['멍멍!', '왈왈!', '킁킁.'] };
+const TOWN_HORSE = { critter: 'c_horse', name: '말', speed: 36, lines: ['히이잉.', '푸르르.'] };
+const TOWN_COW = { critter: 'c_cow', name: '소', speed: 22, lines: ['음메.', '음메에.'] };
+const TOWN_GOSSIP_OF = {
+  buyeo: ['오늘 장이 꽤 크게 섰구먼.', '대륙 쪽 사냥터에서 돌아온 사람이 많네.', '성황당 할머니가 요괴 도감을 쓰신다지?'],
+  hanji: ['오늘따라 눈이 많이 오네.', '얼음 굴에서 이상한 소리가 난다더군.', '장로님이 대항전 얘기를 하시던데.'],
+};
+// (the walkers' lists are made where TOWN_WALKERS is: below)
+let TOWN_WALKERS_OF = {};
+
+/** The town the hero is in, when it is one of the added towns (null: 국내성, the build's first town). */
+function townDef(id = T && T.town) {
+  const yt = M.ui.ytown;
+  return id && id !== 'gungnae' && yt && yt.towns && yt.towns[id] || null;
+}
+function townHub() { const td = townDef(); return td ? td.hub : 'market'; }
+function townHubArea() { return M.ui.ytown.areas[townHub()]; }
+function townDoors() { const td = townDef(); return td ? td.doors : M.ui.ytown.doors; }
+function townExits() { const td = townDef(); return td ? td.exits : M.ui.ytown.exits; }
+/** A town is open: 국내성 always; the others once so many hunting grounds are conquered (and the build has them). */
+function townOpen(id) {
+  const inf = TOWN_INFO[id];
+  if (!inf) return false;
+  if (id !== 'gungnae' && !(M.ui.ytown && M.ui.ytown.towns && M.ui.ytown.towns[id])) return false;
+  return Object.keys(progress.cleared || {}).length >= inf.need || !!window.__allTowns;
+}
+/** To another town: on foot through its road, or from the town list. */
+function goTown(id) {
+  if (!T || !TOWN_INFO[id]) return;
+  if (!townOpen(id)) {
+    const n = TOWN_INFO[id].need - Object.keys(progress.cleared || {}).length;
+    say(`${TOWN_INFO[id].name}에 가는 길이 아직 막혀 있습니다. 사냥터를 ${n}곳 더 정복하면 열립니다.`, 'sys');
+    T.warpLock = true;
+    return;
+  }
+  settings.town = id;
+  saveJson('bs_settings', settings);
+  $('#town-pick').hidden = true;
+  enterTown(T.cls, id);
+  say(`${TOWN_INFO[id].name}에 도착했습니다.`, 'sys');
+}
+/** The town list (마을 이동): each town, open or not, and what it has. */
+function openTownPick() {
+  const box = $('#town-pick-list');
+  const have = Object.keys(progress.cleared || {}).length;
+  box.innerHTML = Object.entries(TOWN_INFO).filter(([id]) => id === 'gungnae' || (M.ui.ytown && M.ui.ytown.towns && M.ui.ytown.towns[id])).map(([id, t]) => {
+    const open = townOpen(id), here = T && T.town === id;
+    return `<button class="btn town-card${here ? ' here' : ''}" data-town="${id}"${open && !here ? '' : ' disabled'}><b>${t.name}</b>
+      <small>${t.text}</small><small>${here ? '지금 있는 곳' : open ? '가기' : `사냥터 ${t.need}곳 정복 (${have}/${t.need})`}</small></button>`;
+  }).join('');
+  for (const b of box.querySelectorAll('button[data-town]')) b.onclick = () => goTown(b.dataset.town);
+  $('#town-pick').hidden = false;
+}
+$('#town-pick-close').onclick = () => { $('#town-pick').hidden = true; };
+window.__goTown = id => { window.__allTowns = true; goTown(id); return T && T.town; };
+
 // ---- the ways out, in one row
 // The market's ways out stood where 연's map has its gates — the 남문's opening, the hall's far
 // end, a corner — far apart and marked by a 장승 alone, so it was hard to tell where a way out
@@ -15542,10 +15673,18 @@ const PORTAL_ROW = [
 ];
 const PORTAL_FX = 'k_rp_gate';
 let portalCache = null;
-/** The market's ways out (cached per build). */
+const townGateCache = new Map();
+/** The ways out of the town the hero is in (cached per build and town). */
 function townPortals() {
   const yt = M.ui.ytown;
   if (!yt) return [];
+  const td = townDef();
+  if (td) {
+    let c = townGateCache.get(T.town);
+    if (!c) townGateCache.set(T.town, (c = td.gates.map(g => ({ tab: g.tab, label: g.label, sub: g.sub || '', x: g.x, y: g.y, r: 30,
+      tint: g.tab.startsWith('town:') ? TOWN_ROAD_TINT : (PORTAL_ROW.find(p => p.tab === g.tab) || {}).tint || null }))));
+    return c;
+  }
   if (portalCache) return portalCache;
   const m = yt.areas.market;
   if (m.w === 1664 && m.h === 1568) {
@@ -15558,6 +15697,8 @@ function townPortals() {
 }
 /** Where the hero comes into the market: just inside the 남문, under the row's middle gate, facing it. */
 function townSpawn() {
+  const td = townDef();
+  if (td) return td.spawn;
   const m = M.ui.ytown.areas.market;
   return m.w === 1664 && m.h === 1568 ? [PORTAL_MID, PORTAL_ROW_Y + 50] : m.spawn;
 }
@@ -15668,20 +15809,40 @@ const TOWN_WALKERS = [
     lines: ['이랴! 고원에서 막 달려 왔소.', '국내성 장터는 언제 와도 붐비는군.', '말에게 먹일 꼴 파는 데 아시오?'] },
 ];
 const TOWN_GOSSIP = ['오늘 장터가 꽤 붐비는구먼.', '레이드 갔던 공대가 돌아왔다더군!', '알림판에 새 의뢰가 붙었다오.'];
+TOWN_WALKERS_OF = {
+  gungnae: TOWN_WALKERS.concat([TOWN_DOG]),
+  buyeo: [
+    { ...TOWN_WALKERS[0], lines: ['부여성 장은 국내성보다 크다네.', '대륙 쪽 사냥터는 짐승이 사납지.', '떡쇠 영감한테 칼 좀 맡겨 봐야겠어.'] },
+    { ...TOWN_WALKERS[2], lines: ['포목상 예쁜이네 옷이 곱더군.', '성황당에 가면 할머니가 요괴 얘기를 해 주신다네.'] },
+    { ...TOWN_WALKERS[4], lines: ['장터에서 화살을 새로 샀소.', '북방 한지 마을까지는 길이 멀지.'] },
+    { ...TOWN_WALKERS[1], lines: ['장날엔 소매치기를 조심하시오.', '뭉치네 갑옷점 물건 좋더군.'] },
+    TOWN_WALKERS[5], TOWN_DOG, TOWN_HORSE, TOWN_COW,
+  ],
+  hanji: [
+    { ...TOWN_WALKERS[3], lines: ['손이 얼어서 부적이 안 써지는군.', '장로 바야스님께 인사는 드렸소?'] },
+    { ...TOWN_WALKERS[0], lines: ['눈 속에서 싸우면 발이 푹푹 빠지지.', '천금장인 솜씨는 국내성 털보 못지않소.'] },
+    { ...TOWN_WALKERS[6], lines: ['북방 고원을 넘어 왔소.', '말도 추위를 타는구려.'] },
+    TOWN_DOG, TOWN_HORSE,
+  ],
+};
 
-let roadGrid = null;
-/** The market's road tiles a walker may step on: on a road, walkable, away from the gates and folk. */
+const roadGrids = new Map();
+/** The hub's road tiles a walker may step on: on a road (국내성: its roads; the other towns: any open ground of the hub),
+ *  walkable, away from the gates, doors and folk. */
 function townRoads() {
-  if (roadGrid) return roadGrid;
-  const m = M.ui.ytown.areas.market, yt = M.ui.ytown;
-  const g = roadGrid = new Uint8Array(m.cols * m.rows);
-  const folk = Object.values(yt.spots).filter(s => s.area === 'market');
-  for (const [x0, y0, x1, y1] of TOWN_ROADS) {
+  let g = roadGrids.get(T.town);
+  if (g) return g;
+  const m = townHubArea(), yt = M.ui.ytown, td = townDef();
+  g = new Uint8Array(m.cols * m.rows);
+  roadGrids.set(T.town, g);
+  const folk = townFolkAll().filter(s => s.area === townHub());
+  const roads = td ? [[1, 1, m.cols - 2, m.rows - 2]] : TOWN_ROADS;
+  for (const [x0, y0, x1, y1] of roads) {
     for (let ty = y0; ty <= Math.min(y1, m.rows - 1); ty++) for (let tx = x0; tx <= Math.min(x1, m.cols - 1); tx++) {
       if (m.walk[ty][tx] !== '.') continue;
       const cx = tx * m.tile + m.tile / 2, cy = ty * m.tile + m.tile - 4;
       if (townPortals().some(p => Math.abs(p.x - cx) < 64 && Math.abs(p.y - cy) < 48)) continue;
-      if (yt.doors.some(d => Math.hypot(d.x - cx, d.y - cy) < 40)) continue;
+      if (townDoors().some(d => d.area === townHub() && Math.hypot(d.x - cx, d.y - cy) < 40)) continue;
       if (folk.some(s => Math.hypot(s.x - cx, s.y - cy) < 40)) continue;
       g[ty * m.cols + tx] = 1;
     }
@@ -15689,20 +15850,21 @@ function townRoads() {
   return g;
 }
 function onRoad(tx, ty) {
-  const m = M.ui.ytown.areas.market;
+  const m = townHubArea();
   return tx >= 0 && ty >= 0 && tx < m.cols && ty < m.rows && townRoads()[ty * m.cols + tx] === 1;
 }
 
 /** The walkers of a visit to town, each on a road tile of its own, its first word a while off. */
 function makeWalkers() {
   const yt = M.ui.ytown;
-  if (!yt || !yt.areas.market.walk) return [];
-  const m = yt.areas.market, out = [], taken = new Set();
+  if (!yt || !townHubArea() || !townHubArea().walk) return [];
+  const m = townHubArea(), out = [], taken = new Set();
   const tiles = [];
   for (let ty = 0; ty < m.rows; ty++) for (let tx = 0; tx < m.cols; tx++) if (onRoad(tx, ty)) tiles.push(ty * m.cols + tx);
   if (!tiles.length) return out;
-  for (const def of TOWN_WALKERS) {
+  for (const def of TOWN_WALKERS_OF[T.town] || TOWN_WALKERS) {
     if (def.unit && !(M.yunit && M.yunit[def.unit])) continue;
+    if (def.critter && !yt.folk[def.critter]) continue;
     if (def.cls && !(M.yhero2 && M.yhero2[def.cls])) continue;
     let k = tiles[Math.floor(Math.random() * tiles.length)];
     for (let tries = 0; tries < 20 && taken.has(k); tries++) k = tiles[Math.floor(Math.random() * tiles.length)];
@@ -15711,7 +15873,7 @@ function makeWalkers() {
     const w = { walker: true, def, name: def.name, x: tx * m.tile + m.tile / 2, y: ty * m.tile + m.tile - 4, tx, ty,
       fdx: 0, fdy: 1, mdx: 0, mdy: 1, moving: false, walkT: 0, wait: 0.5 + Math.random() * 3, steps: 0, gx: 0, gy: 0,
       talk: 3 + Math.random() * 12, say: null, sayT: 0, seed: Math.floor(Math.random() * 1000),
-      cls: def.cls ? CLASSES.find(c => c.id === def.cls) : null, gear: null, m: def.unit ? { id: def.unit } : null };
+      cls: def.cls ? CLASSES.find(c => c.id === def.cls) : null, gear: null, m: def.unit ? { id: def.unit } : null, critter: def.critter || null };
     if (w.cls) {
       w.gear = Object.assign({}, def.gear);
       Object.defineProperty(w.gear, 'cos', { value: null, enumerable: false, writable: true });
@@ -15739,8 +15901,8 @@ function walkerTurn(w) {
 let townSaying = 0;
 function updateWalkers(dt) {
   const ws = T.walkers;
-  if (!ws || T.area !== 'market') return;
-  const m = M.ui.ytown.areas.market, tile = m.tile;
+  if (!ws || T.area !== townHub()) return;
+  const m = townHubArea(), tile = m.tile;
   townSaying = 0;
   for (const w of ws) if (w.say) townSaying++;
   for (const w of ws) {
@@ -15751,8 +15913,8 @@ function updateWalkers(dt) {
     } else {
       w.talk -= dt * (Math.hypot(w.x - T.x, w.y - T.y) < 90 ? 3 : 1);
       if (w.talk <= 0 && townSaying < 2) {
-        const ls = w.def.lines, gossip = Math.random() < 0.2;
-        w.say = gossip ? TOWN_GOSSIP[Math.floor(Math.random() * TOWN_GOSSIP.length)] : ls[Math.floor(Math.random() * ls.length)];
+        const ls = w.def.lines, gp = TOWN_GOSSIP_OF[T.town] || TOWN_GOSSIP, gossip = !w.critter && Math.random() < 0.2;
+        w.say = gossip ? gp[Math.floor(Math.random() * gp.length)] : ls[Math.floor(Math.random() * ls.length)];
         w.sayT = 0;
         w.talk = 9 + Math.random() * 12;
         townSaying++;
@@ -15795,7 +15957,26 @@ function updateWalkers(dt) {
 /** A walker as 연 draws it: an adventurer in its class's figure, or a mounted unit's own frames. */
 function drawTownWalker(w, now) {
   let top = 64;
-  if (w.cls) {
+  if (w.critter) {
+    // 동네 짐승 (tools/yeon_towns.py: 연's 삽사리, 말, 소 — their own walk and idle rows)
+    const f = M.ui.ytown.folk[w.critter], im = pic(`ytown/${w.critter}.png`);
+    if (!f || !im || !im.width) return;
+    const dir = w.mdx ? 'side' : w.mdy < 0 ? 'up' : 'down', A = f.anims;
+    const a = (w.moving ? A['walk_' + dir] || A.walk_side || A.walk_down : A['idle_' + dir] || A.idle_down) || A.walk_down;
+    if (!a) return;
+    const i = Math.floor((now * 1000 + w.seed) / a.ms) % a.n, [cw, ch] = f.cell, [fx, fy] = f.foot;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath();
+    ctx.ellipse(Math.round(w.x), Math.round(w.y) - 1, 10, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const flip = dir === 'side' && w.mdx > 0;
+    ctx.save();
+    ctx.translate(Math.round(w.x), Math.round(w.y));
+    if (flip) ctx.scale(-1, 1);
+    ctx.drawImage(im, i * cw, a.row * ch, cw, ch, -fx, -fy, cw, ch);
+    ctx.restore();
+    top = fy - 4;
+  } else if (w.cls) {
     if (!drawYhero2(w.cls, w.gear, w, w.x, w.y, w.moving ? 'walk' : 'idle', 1)) return;
   } else {
     const yu = yunit(w.m);
@@ -15817,6 +15998,7 @@ function drawTownWalker(w, now) {
 /** The town's people of the area the hero is in, where they stand (feet). */
 function townFolk(area) {
   const yt = M.ui.ytown;
+  if (townDef()) return townFolkAll().filter(n => n.area === area);
   return TOWNSFOLK.map(n => {
     if (yt && yt.spots[n.id]) {
       const sp = yt.spots[n.id];
@@ -15824,6 +16006,27 @@ function townFolk(area) {
     }
     return { ...n, x: n.tx * TOWN_TILE + TOWN_TILE / 2, y: n.ty * TOWN_TILE + TOWN_TILE - 6, label: n.name };
   }).filter(n => !yt || n.area === area);
+}
+
+/** Every person of the town the hero is in, in whichever area (the other towns: tools/yeon_towns.py spots and the stall folk). */
+function townFolkAll() {
+  const yt = M.ui.ytown, td = townDef();
+  if (!td) {
+    if (!yt) return [];
+    return TOWNSFOLK.filter(n => yt.spots[n.id]).map(n => ({ ...n, ...yt.spots[n.id], look: YTOWN_LOOK[n.id], label: YTOWN_NAME[n.id] || n.name }));
+  }
+  if (td.folkList) return td.folkList;
+  const out = [];
+  for (const [role, sp] of Object.entries(td.spots)) {
+    const base = TOWNSFOLK.find(n => n.id === role);
+    out.push({ id: role, name: sp.name, label: sp.name, x: sp.x, y: sp.y, area: sp.area, look: sp.look,
+      line: TOWN_ROLE_LINE[T.town + ':' + role] || TOWN_ROLE_LINE[role] || (base && base.line) || '어서 오시오.' });
+  }
+  (TOWN_STALLS[T.town] || []).forEach((st, i) => {
+    const lines = (td.lines && td.lines[st.look]) || st.lines || ['어서 오시오.'];
+    out.push({ id: 'amb' + i, name: st.name, label: st.name, x: st.x, y: st.y, area: st.area || td.hub, look: st.look, line: lines[0], lines, k: 0 });
+  });
+  return (td.folkList = out);
 }
 
 /** The area of 연's town the hero stands in (null: the old town). */
@@ -15846,15 +16049,21 @@ function goArea(area, x, y, fdy) {
   audio && audio.play('enter');
 }
 
-function enterTown(cls) {
+function enterTown(cls, town) {
   chosenClass = cls;
+  town = town || settings.town || 'gungnae';
+  if (!townOpen(town)) town = 'gungnae';
   // Out of a run: its effect sheets are let go (the next run loads its own), and its pictures
   // (the ground, its monsters, the war's field and fighters); the town's own are loaded.
   fxKeep([]);
   leaveScreen(cls, savedGear(cls), ['ytown/']);
   War.release(true);
   Hunt.release();
-  picWarm(townPics('market'));
+  if (M.ui.ytown) {
+    T = { cls, town, area: 'market' }; // (the town known before its pictures are asked for)
+    if (townDef()) T.area = townDef().hub;
+  }
+  picWarm(townPics(T.area));
   heroWarm(cls, savedGear(cls));
   if (!M.ui.town && !M.ui.ytown) {
     showScreen('stages');
@@ -15863,9 +16072,10 @@ function enterTown(cls) {
   const gear = savedGear(cls);
   const yt = M.ui.ytown;
   const sp = yt ? townSpawn() : [7.5 * TOWN_TILE, 5 * TOWN_TILE - 6];
-  T = { cls, x: sp[0], y: sp[1], fdx: 0, fdy: yt ? -1 : 1, moving: false,
-    walkT: 0, near: null, area: 'market' };
-  T.folk = townFolk('market');
+  const hub = T.area;
+  T = { cls, town, x: sp[0], y: sp[1], fdx: 0, fdy: yt ? -1 : 1, moving: false,
+    walkT: 0, near: null, area: hub };
+  T.folk = townFolk(hub);
   T.walkers = yt ? makeWalkers() : [];
   // The gates' swirls drawn once now, as the town opens, not in the middle of a walk.
   if (yt) {
@@ -15874,10 +16084,10 @@ function enterTown(cls) {
   }
   showScreen('town');
   syncLastHunt();
-  audio.bgm('town');
+  audio.bgm(audio.map && audio.map['bgm_town_' + town] ? 'town_' + town : 'town');
   walletShown = '';
   townWallet();
-  $('#town-name').textContent = `국내성 (${cls.name})`;
+  $('#town-name').textContent = `${TOWN_INFO[town].name} (${cls.name})`;
 }
 
 function townBlocked(x, y) {
@@ -15886,7 +16096,7 @@ function townBlocked(x, y) {
     const tx = Math.floor(x / m.tile), ty = Math.floor((y - 2) / m.tile);
     if (tx < 0 || ty < 0 || tx >= m.cols || ty >= m.rows || m.walk[ty][tx] !== '.') return true;
     // The guardian statue stands on its base: the hero walks up to it, not through it.
-    if (T.area === 'market' && townPortals().some(pt => pt.art === 'statue' && Math.abs(pt.x - x) < 16 && y < pt.y - 12 && y > pt.y - 40)) return true;
+    if (!townDef() && T.area === 'market' && townPortals().some(pt => pt.art === 'statue' && Math.abs(pt.x - x) < 16 && y < pt.y - 12 && y > pt.y - 40)) return true;
     return T.folk.some(n => Math.abs(n.x - x) < 14 && y > n.y - 14 && y < n.y + 6);
   }
   const tx = Math.floor(x / TOWN_TILE), ty = Math.floor((y - 4) / TOWN_TILE);
@@ -15897,6 +16107,7 @@ function townBlocked(x, y) {
 /** A portal's gate opens the hunting grounds of its region, its tab chosen. */
 function openPortal(tab) {
   if (tab === 'training') return startTraining(T ? T.cls : chosenClass);
+  if (tab.startsWith('town:')) return goTown(tab.slice(5));
   showScreen('stages');
   const b = document.querySelector(`#map-tabs button[data-map="${tab}"]`);
   if (b) b.click();
@@ -15908,19 +16119,20 @@ function townWarps() {
   if (!yt) return;
   const on = (x, y) => Math.hypot(x - T.x, y - T.y) < WARP_R;
   let hit = null;
-  if (T.area === 'market') {
+  const hub = townHub(), exits = townExits();
+  if (T.area === hub) {
     for (const pt of townPortals()) if (Math.hypot(pt.x - T.x, pt.y - T.y) < (pt.r || WARP_R)) hit = () => openPortal(pt.tab);
-    for (const d of yt.doors) {
+    for (const d of townDoors()) {
       if (d.area === T.area && on(d.x, d.y)) {
-        const ex = yt.exits[d.to] || { x: yt.areas[d.to].spawn[0], y: yt.areas[d.to].spawn[1] + 40 };
+        const ex = exits[d.to] || { x: yt.areas[d.to].spawn[0], y: yt.areas[d.to].spawn[1] + 40 };
         hit = () => goArea(d.to, ex.x, ex.y - 40, -1);
       }
     }
   } else {
-    const ex = yt.exits[T.area];
+    const ex = exits[T.area];
     if (ex && on(ex.x, ex.y)) {
-      const d = yt.doors.find(dd => dd.to === T.area);
-      hit = () => goArea('market', d.x, d.y + 40, 1);
+      const d = townDoors().find(dd => dd.to === T.area);
+      hit = () => goArea(hub, d.x, d.y + 40, 1);
     }
   }
   if (!hit) {
@@ -15954,13 +16166,14 @@ function updateTown(dt) {
   townTiger(dt);
   townWallet();
   // Who is close enough to talk to: the nearest within reach (across a shop's counter in a house).
-  const reach = M.ui.ytown ? (T.area === 'market' ? 52 : 84) : TOWN_TILE * 1.6;
+  const reach = M.ui.ytown ? (T.area === townHub() ? 52 : 84) : TOWN_TILE * 1.6;
   const near = T.folk.map(n => [n, Math.hypot(n.x - T.x, n.y - T.y)]).filter(([, d]) => d < reach)
     .sort((a, b) => a[1] - b[1]).map(([n]) => n)[0] || null;
   if ((near && near.id) !== (T.near && T.near.id)) {
     T.near = near;
     $('#talk').hidden = !near;
     if (near) $('#talk').textContent = near.id === 'clerk' && M.ui.ytown ? '알림판 보기' : `${near.label}에게 말 걸기`;
+    if (near && near.lines) { near.k = (near.k + 1) % near.lines.length; near.line = near.lines[near.k]; }
   }
 }
 
@@ -15989,9 +16202,12 @@ function drawWayOut(pt, now) {
   }
   if (pt.door) {
     drawPortalFx(pt.x, pt.y, 58, DOOR_TINT, now + pt.x * 0.01, true);
-    ctx.font = '8px G7';
-    ctx.textAlign = 'center';
-    outline(pt.label, pt.x, pt.y - 60, '#bfe6ff');
+    // (마을 셋: a shop's door under its signboard, as the gates' plates; the ways out of a house in plain letters)
+    if (pt.label === '밖으로' || pt.label === '장터로') {
+      ctx.font = '8px G7';
+      ctx.textAlign = 'center';
+      outline(pt.label, pt.x, pt.y - 60, '#bfe6ff');
+    } else portalPlate(pt.label, '', pt.x, pt.y - 62, '#bfe6ff');
     return;
   }
   drawPortalFx(pt.x, pt.y, 84, pt.tint, now + pt.x * 0.01, true);
@@ -16270,10 +16486,10 @@ function drawTownMinimap() {
       outline(label, X, Y - size, '#fff');
     }
   };
-  if (T.area === 'market') {
+  if (T.area === townHub()) {
     for (const pt of townPortals()) dot(pt.x, pt.y, pt.tab === 'training' ? '#7aff8a' : '#ffb43a', 4 * d, pt.label);
-    for (const dr of yt.doors) dot(dr.x, dr.y, '#7ad0ff', 3 * d, dr.label);
-  } else if (yt.exits[T.area]) dot(yt.exits[T.area].x, yt.exits[T.area].y, '#7ad0ff', 3 * d, '장터');
+    for (const dr of townDoors()) if (dr.area === T.area) dot(dr.x, dr.y, '#7ad0ff', 3 * d, dr.label);
+  } else if (townExits()[T.area]) dot(townExits()[T.area].x, townExits()[T.area].y, '#7ad0ff', 3 * d, '밖으로');
   for (const n of T.folk) dot(n.x, n.y, '#ffe070', 3 * d, n.label);
   // (the screen's window on the area, as the hunting ground's minimap shows it)
   if (T.camX !== undefined) {
@@ -16285,8 +16501,7 @@ function drawTownMinimap() {
   ctx.restore();
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const names = { market: '국내성 장터', smithy: '대장간', armor: '갑옷점', jumak: '주막' };
-  mmChrome(F, names[T.area] || '국내성');
+  mmChrome(F, AREA_NAME[T.area] || TOWN_INFO[T.town].name);
   ctx.restore();
 }
 
@@ -16305,22 +16520,23 @@ function drawTown(now) {
   ctx.fillRect(camX, camY, VW, VH);
   if (map && map.width) ctx.drawImage(map, 0, 0);
   if (yt) {
-    if (T.area === 'market') {
+    if (T.area === townHub()) {
       // The statue's own gate swirl under it too (the statue itself stands among the bodies).
       for (const pt of townPortals()) if (pt.art !== 'statue') drawWayOut(pt, now);
       else if (pt.sub !== undefined) drawPortalFx(pt.x, pt.y - 6, 70, pt.tint, now, false);
-      for (const d of yt.doors) {
+      for (const d of townDoors()) {
+        if (d.area !== T.area) continue;
         if (!d.pt) d.pt = { x: d.x, y: d.y + 4, label: d.label, door: true };
         drawWayOut(d.pt, now);
       }
-    } else if (yt.exits[T.area]) {
-      const ex = yt.exits[T.area];
-      if (!ex.pt) ex.pt = { x: ex.x, y: ex.y + 4, label: '장터로', door: true };
+    } else if (townExits()[T.area]) {
+      const ex = townExits()[T.area];
+      if (!ex.pt) ex.pt = { x: ex.x, y: ex.y + 4, label: townDef() ? '밖으로' : '장터로', door: true };
       drawWayOut(ex.pt, now);
     }
   }
   const bodies = T.folk.map(n => ({ n, y: n.y })).concat([{ hero: true, y: T.y }], T.cpet ? [{ cpet: T.cpet, y: T.cpet.y }] : [], T.tiger ? [{ tiger: T.tiger, y: T.tiger.y }] : []);
-  if (yt && T.area === 'market') {
+  if (yt && T.area === townHub()) {
     for (const pt of townPortals()) if (pt.art === 'statue') bodies.push({ statue: pt, y: pt.y - 12 });
     for (const w of T.walkers) bodies.push(w);
   }
@@ -16392,6 +16608,8 @@ function townErrand(id) {
   if (id === 'war') return War.openBoard();
   if (id === 'training') return startTraining(T ? T.cls : chosenClass);
   if (id === 'coordi') return openCoordi();
+  if (id === 'codex') return openCodex();
+  if (id === 'towns') return openTownPick();
   if (id === 'raid') {
     mapTab = 'raid';
     // A raid picked, or the list would open on the map of the hardest hunting ground instead.
@@ -16416,6 +16634,10 @@ function talk() {
   }
   else if (n.id === 'clerk') openQuests();
   else if (n.id === 'smith') openEquipWindow();
+  else if (n.id === 'coordi') openCoordi();
+  else if (n.id === 'codex') openCodex();
+  else if (n.id === 'war') War.openBoard();
+  else if (n.id.startsWith('amb') || n.id === 'hair') return; // (the stall folk: a word only, in the bubble)
   else openTrade(n.id);
 }
 
@@ -16945,6 +17167,143 @@ function titleNow(kind) {
 function titleDmg(e) {
   return titleNow('raid') * titleNow('jaeng') * titleNow('war') * titleNow('grandDmg') * (e.kind === 'boss' ? titleNow('jaengBoss') : 1);
 }
+// ---------------------------------------------------------------- 요괴 도감 (codex.js; docs/9cha_rules.md "장비 밖의 성장")
+// The book's entries: every hunting ground of a region (not the raids, not 쟁), its monsters (stageMonsters' pool), its
+// 우두머리 ('n:' + ground) and its boss ('b:' + ground). A kill is counted by the monster's id (the commons, whichever ground) or
+// by the ground (its leader and boss). Kept in progress.codex = { k: { key: kills }, got: { mile: 1 } }.
+let codexBook = null;
+function codexEntries() {
+  if (codexBook) return codexBook;
+  // (a monster met on grounds of two regions is written in the first only; the old pictures' monsters have no name in the
+  // build: called by their ground, 「쥐굴 요괴 2」)
+  const book = {}, seen = new Set();
+  for (const [rid] of CODEX_REGIONS) {
+    const list = [];
+    for (const st of STAGES) {
+      if (st.map !== rid || st.raid || st.jaeng) continue;
+      let sm;
+      try { sm = stageMonsters(st); } catch (e) { continue; }
+      let nn = 0;
+      for (const m of sm.pool) if (m && !seen.has(m.id)) { seen.add(m.id); list.push({ key: m.id, kind: 'mob', name: m.name || `${st.name} 요괴 ${++nn}`, pic: m.id, at: st.name }); }
+      if (st.mini) list.push({ key: 'n:' + st.id, kind: 'mini', name: st.mini.name || sm.mini.name, pic: sm.mini.m && sm.mini.m.id, at: st.name });
+      if (st.boss) list.push({ key: 'b:' + st.id, kind: 'boss', name: st.boss.name || sm.boss.name, pic: sm.boss.m && sm.boss.m.id, at: st.name });
+    }
+    book[rid] = list;
+  }
+  return (codexBook = book);
+}
+function codexData() {
+  const c = progress.codex || (progress.codex = {});
+  c.k = c.k || {};
+  c.got = c.got || {};
+  return c;
+}
+/** A region's stars (have, of all). */
+function codexRegion(rid) {
+  const k = codexData().k, list = codexEntries()[rid] || [];
+  let have = 0;
+  for (const e of list) have += codexStars(e.kind, k[e.key] || 0);
+  return { have, all: list.length * 3, list };
+}
+function codexTotal() {
+  let have = 0, all = 0;
+  for (const [rid] of CODEX_REGIONS) { const r = codexRegion(rid); have += r.have; all += r.all; }
+  return { have, all };
+}
+/** What the book gives in this run: its region's step, on a hunting ground only (titleMode 'hunt'). Once a run. */
+const CODEX_NONE = { dmg: 0, guard: 0 };
+function codexRunK() {
+  if (!G) return CODEX_NONE;
+  if (G.codexK) return G.codexK;
+  let k = CODEX_NONE;
+  try {
+    if (titleMode() === 'hunt' && G.stage && G.stage.map) {
+      const r = codexRegion(G.stage.map);
+      const st = r.all ? codexStep(r.have / r.all).cur : null;
+      if (st) k = { dmg: st.dmg, guard: st.guard };
+    }
+  } catch (e) { k = CODEX_NONE; }
+  return (G.codexK = k);
+}
+/** A kill counted in the book (a hunting ground's, not a raid's, 쟁's, war's or the training ground's). */
+function codexKill(e) {
+  if (!G || G.training || G.war || !G.stage || G.stage.raid || G.stage.jaeng || !e.m) return;
+  const kind = e.kind === 'boss' ? 'boss' : e.kind === 'mini' ? 'mini' : 'mob';
+  const key = kind === 'boss' ? 'b:' + G.stage.id : kind === 'mini' ? 'n:' + G.stage.id : e.m.id;
+  const k = codexData().k, n = (k[key] || 0) + 1;
+  k[key] = n;
+  const at = CODEX_NEED[kind].indexOf(n);
+  if (at >= 0) {
+    const ent = kind === 'mob' && Object.values(codexEntries()).flat().find(x => x.key === key);
+    const nm = kind === 'mob' ? (e.m.name || (ent && ent.name) || G.stage.name + ' 요괴') : (e.name || G.stage.name);
+    note(`요괴 도감: ${nm} ${'★'.repeat(at + 1)}${at === 0 ? ' (새로 적힘)' : ''}`);
+    G.codexNew = (G.codexNew || 0) + 1;
+  }
+}
+/** The book's milestones the hero may take now. */
+function codexMilesReady() {
+  const t = codexTotal(), got = codexData().got;
+  return CODEX_MILES.filter((m, i) => !got[i] && (m.at === 'all' ? t.have >= t.all && t.all > 0 : t.have >= m.at)).length;
+}
+let codexTab = 'gungnae';
+function openCodex() {
+  $('#ycodex').hidden = false;
+  drawCodex();
+}
+function drawCodex() {
+  const tabs = $('#ycodex-tabs');
+  tabs.innerHTML = CODEX_REGIONS.filter(([rid]) => (codexEntries()[rid] || []).length).map(([rid, nm]) => {
+    const r = codexRegion(rid);
+    return `<button data-r="${rid}" class="${rid === codexTab ? 'on' : ''}">${nm} ${r.have}/${r.all}</button>`;
+  }).join('');
+  for (const b of tabs.querySelectorAll('button')) b.onclick = () => { codexTab = b.dataset.r; drawCodex(); audio.play('click'); };
+  const r = codexRegion(codexTab), share = r.all ? r.have / r.all : 0, { cur, next } = codexStep(share);
+  const name = (CODEX_REGIONS.find(x => x[0] === codexTab) || [])[1];
+  const fx = st => `${name} 사냥터에서 주는 피해 +${Math.round(st.dmg * 100)}%, 받는 피해 -${Math.round(st.guard * 100)}%`;
+  $('#ycodex-head').innerHTML = `<span>${name}: 별 <b>${r.have}</b> / ${r.all}</span><span class="bar"><i style="width:${(share * 100).toFixed(1)}%"></i></span>`
+    + `<span>${cur ? `지금: ${fx(cur)}` : '아직 효과 없음'}</span>`
+    + (next ? `<span>다음 (별 ${Math.ceil(next.at * r.all)}개): ${fx(next)}</span>` : '<span>이 지역 도감 완성</span>');
+  const k = codexData().k;
+  $('#ycodex-list').innerHTML = r.list.map(e => {
+    const n = k[e.key] || 0, st = codexStars(e.kind, n), seen = n > 0, need = CODEX_NEED[e.kind];
+    const pic = e.pic ? monFace(e.pic) : '';
+    const nextN = need.find(x => x > n);
+    return `<div class="ycx${seen ? '' : ' unseen'}${e.kind !== 'mob' ? ' boss' : ''}" title="${e.at}">
+      <div class="pic">${pic ? `<img src="${pic}" alt="">` : ''}</div>
+      <div class="nm">${seen ? e.name : '???'}</div>
+      <div class="st">${'★'.repeat(st)}<span class="st off">${'☆'.repeat(3 - st)}</span></div>
+      <div>${e.kind === 'boss' ? '보스' : e.kind === 'mini' ? '우두머리' : ''} ${n}${nextN ? ` / ${nextN}` : ''}</div></div>`;
+  }).join('');
+  const t = codexTotal(), got = codexData().got;
+  $('#ycodex-total').textContent = `모든 별 ${t.have} / ${t.all}`;
+  const box = $('#ycodex-miles');
+  box.innerHTML = CODEX_MILES.map((m, i) => {
+    const at = m.at === 'all' ? t.all : m.at, ok = t.have >= at && t.all > 0;
+    const what = [m.gold ? won(m.gold) : '', m.title ? `칭호 「${m.title}」` : ''].filter(Boolean).join(', ');
+    return `<button class="btn" data-i="${i}"${got[i] || !ok ? ' disabled' : ''}>별 ${m.at === 'all' ? '모두' : at}: ${what}${got[i] ? ' (받음)' : ''}</button>`;
+  }).join('');
+  for (const b of box.querySelectorAll('button[data-i]')) b.onclick = () => {
+    const i = +b.dataset.i, m = CODEX_MILES[i];
+    codexData().got[i] = 1;
+    if (m.gold) progress.gold = (progress.gold || 0) + m.gold;
+    if (m.title) { progress.titles2 = progress.titles2 || []; if (!progress.titles2.includes(m.title)) progress.titles2.push(m.title); }
+    saveJson('bs_progress', progress);
+    audio.play('chest');
+    if ($('#town-gold')) $('#town-gold').innerHTML = walletHTML(progress.gold, progress.coins);
+    drawCodex();
+  };
+}
+$('#ycodex-close').onclick = () => { $('#ycodex').hidden = true; };
+// Test: the book's state ({ total, regions: { rid: [have, all] }, runK }) and a kill counted by key.
+window.__codex = () => ({ total: codexTotal(), regions: Object.fromEntries(CODEX_REGIONS.map(([rid]) => { const r = codexRegion(rid); return [rid, [r.have, r.all, r.list.length]]; })), runK: G ? codexRunK() : null, ready: codexMilesReady() });
+// Test: a region's entries filled part way (frac of them with stars), saved; its stars after.
+window.__codexFill = (rid, frac = 0.7) => {
+  const r = codexRegion(rid), k = codexData().k;
+  r.list.forEach((e, i) => { const nd = CODEX_NEED[e.kind], q = (i * 37) % 100 / 100; k[e.key] = q < frac * 0.5 ? nd[2] : q < frac ? nd[1] : q < frac + 0.15 ? nd[0] : 0; });
+  saveJson('bs_progress', progress);
+  return codexRegion(rid).have;
+};
+
 /** The conquest titles reached (TITLES: one every three grounds). */
 function conquestTitles(cleared = Object.keys(progress.cleared || {}).length) {
   return TITLES.slice(0, Math.min(TITLES.length, Math.floor(cleared / 3) + 1));
@@ -21368,8 +21727,7 @@ function render(now) {
 
   // On the ground: experience, money, boxes.
   for (const d of G.drops) {
-    const im = d.kind === 'gear' ? gearImage(d.gear) : d.kind === 'mat' ? matImage(d.mat)
-      : images[`item/${M.items[d.kind].id}.png`];
+    const im = dropImage(d);
     if (!im) continue;
     if (d.beam) {
       // Diablo's drop beam: a column of the rarity's colour over the piece, breathing.
@@ -21384,7 +21742,9 @@ function render(now) {
       ctx.fillRect(Math.round(d.x - 5), Math.round(d.y - bh), 10, bh);
       ctx.restore();
     }
-    ctx.drawImage(im, Math.round(d.x - im.width / 2), Math.round(d.y - im.height - 2 + Math.sin(now * 4) * 1.5));
+    // (a piece's own icon can be 연's 64 px inventory picture: on the ground at most DROP_MAX across, as the old item icons were)
+    const k = Math.min(1, DROP_MAX / Math.max(im.width, im.height)), w = Math.round(im.width * k), h = Math.round(im.height * k);
+    ctx.drawImage(im, Math.round(d.x - w / 2), Math.round(d.y - h - 2 + Math.sin(now * 4) * 1.5), w, h);
   }
 
   if (G.hunt) Hunt.ground(ctx); // 사냥 기믹: the objective, the bog
