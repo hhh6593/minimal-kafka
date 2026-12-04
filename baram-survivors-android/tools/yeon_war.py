@@ -464,9 +464,11 @@ def main():
         if only and war not in only[0]:
             continue
         if war == 'grand':
-            # (통합 대항전 2차: the castle and the hall in one field, 'grandhall' (grand_compose; war.js WARS.grand.map). The
-            # first field, the castle alone, is still made as 'grand' below for the builds that read it.)
+            # (통합 대항전: the castle and the hall in one field, 'grandhall' (grand_compose; war.js WARS.grand.map). The castle
+            # alone, 'grand', is no longer made (4차: nothing reads it); its crop above is grand_compose's input.)
             index['grandhall'] = grand_compose(dec, out, preview)
+            index.pop('grand', None)
+            continue
         b = os.path.join(dec, bundle)
         data, _ = yeon_maps.load_map(b, name)
         if walk_only:

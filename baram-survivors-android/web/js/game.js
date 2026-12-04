@@ -4867,6 +4867,18 @@ function openCraft(sink = null) {
       icon = sealIcon;
       row(`칭호 ${titleHtml(T2)} (통합 대항전 1위 ${GRAND_SHOP.winsFor}번)`, `1위 ${gw}/${GRAND_SHOP.winsFor}, ${fx(T2)}`, gw >= GRAND_SHOP.winsFor ? '받기' : '진행 중', gw >= GRAND_SHOP.winsFor, () => { t2.push(T2); progress.title = T2; say(`칭호 「${T2}」을 얻었습니다. ${fx(T2)}`, 'sys'); banner(`칭호: ${T2}`); });
     } else { icon = sealIcon; row(`칭호 ${titleHtml(T2)}`, `보유${wearing(T2)}, ${fx(T2)}`, '보유', false, () => {}); }
+    // (4차, 사용자 "옥새 조각 사용처"): the third title, the 재련 인장 for 추가 옵션, the 옥새 문양 under the hero's feet.
+    const T3 = '사신의 수호자';
+    if (!t2.includes(T3)) buy(`칭호 ${titleHtml(T3)} (통합 대항전 전용, 사신 네 빛 테)`, GRAND_SHOP.title3, true, () => { t2.push(T3); progress.title = T3; say(`칭호 「${T3}」을 얻었습니다. ${fx(T3)}`, 'sys'); banner(`칭호: ${T3}`); }, '', null, fx(T3));
+    else { icon = sealIcon; row(`칭호 ${titleHtml(T3)}`, `보유${wearing(T3)}, ${fx(T3)}`, '보유', false, () => {}); }
+    buy(`재련 인장 1개 (보유 ${progress.rfSeal || 0})`, GRAND_SHOP.rfSeal, true, () => { progress.rfSeal = (progress.rfSeal || 0) + 1; say('재련 인장을 받았습니다. 다음 추가 옵션 재설정의 재료와 전이 절반이 됩니다.', 'sys'); },
+      '', null, '추가 옵션 재설정 한 번의 재료와 전 절반');
+    if (!progress.sealAura) buy('옥새 문양 (발밑 장식, 통합 대항전 전용)', GRAND_SHOP.aura, true, () => { progress.sealAura = true; progress.sealAuraOn = true; say('옥새 문양을 얻었습니다. 영웅의 발밑에 사신의 옥새가 은은히 빛납니다.', 'sys'); banner('옥새 문양'); },
+      '', 'assets/prop/war_seal.png', '오래 모아 얻는 꾸미기, 능력치 없음');
+    else {
+      icon = 'assets/prop/war_seal.png';
+      row('옥새 문양 (발밑 장식)', `보유, 지금 ${progress.sealAuraOn !== false ? '켜짐' : '꺼짐'}`, progress.sealAuraOn !== false ? '끄기' : '켜기', true, () => { progress.sealAuraOn = progress.sealAuraOn === false; });
+    }
   }
   // 신발 (boots.js): the smith's pairs, the raid shop's, and 극'열반 made from 열반. Shared by every class.
   head('신발 (이동속도, 모든 직업)');
@@ -5198,10 +5210,11 @@ function reforgeDo(cls, id, what) {
       taken.push(next[i]);
     }
   }
-  const cost = reforgeCost(pow, pick, locks.size), mats = progress.mats = progress.mats || {};
+  const cost = rfSealK(reforgeCost(pow, pick, locks.size), pick), mats = progress.mats = progress.mats || {};
   if ((progress.gold || 0) < cost.gold || Object.entries(cost.mats).some(([m, n]) => (mats[m] || 0) < n)) return null;
   progress.gold -= cost.gold;
   for (const [m, n] of Object.entries(cost.mats)) mats[m] -= n;
+  if (cost.seal) progress.rfSeal -= 1; // (재련 인장 하나를 씀)
   next.forEach((x, i) => { if (!locks.has(i) && (pick ? i === what.slot : true)) out.push({ slot: i, from: add[i], to: x }); });
   const r = progress.reforge = progress.reforge || {}, rc = r[cls.id] = r[cls.id] || {};
   rc[id] = { add: next };
@@ -5297,7 +5310,7 @@ function reforgeTab(cls) {
   const pool = reforgePool(sp, add.filter((x, j) => x && j !== slot));
   if (reforgeTarget && (reforgeTarget === now || !pool.includes(reforgeTarget))) reforgeTarget = null;
   const pow = specialPower(sp, cls.id), star = starOf(cls, 'sp:' + id), icon = pieceIcon(cls, sp.kind, specialBase(sp, cls.id), id);
-  const locks = reforgeLocks.size, costR = reforgeCost(pow, false, locks), costP = reforgeCost(pow, true);
+  const locks = reforgeLocks.size, costR = rfSealK(reforgeCost(pow, false, locks), false), costP = reforgeCost(pow, true);
   const enough = c => (progress.gold || 0) >= c.gold && Object.entries(c.mats).every(([m, n]) => (mats[m] || 0) >= n);
   const costHtml = c => Object.entries(c.mats).map(([m, n]) => `<div class="fd-mat ${(mats[m] || 0) >= n ? 'ok' : 'no'}"><span>${matIcon(m) ? `<img src="${matIcon(m)}" alt="">` : ''}${MATS[m].name} ${mats[m] || 0}/${n}</span></div>`).join('')
     + `<div class="fd-mat ${(progress.gold || 0) >= c.gold ? 'ok' : 'no'}"><span>${won(c.gold)}</span></div>`;
@@ -5318,7 +5331,7 @@ function reforgeTab(cls) {
     + `<div class="rf-h">추가 옵션 (칸을 골라 지정 변경, 잠근 칸은 재설정에서 그대로)</div>${addRows}`
     + `<div class="rf-h">${slot + 1}번째 칸에 새길 수 있는 것</div><div class="rf-pool">${chips}</div>`
     + `<div class="rf-style">${isWorn ? `착용 ${styleText(styleWith(cls, id, null))}` : '가방에 있는 장비: 착용하면 성향에 더해집니다'}${after}</div>`
-    + `<div class="rf-cost"><div><b>${locks ? `잠금 재설정 (${locks}칸 잠금, 값 +${Math.round(REFORGE.lockK * locks * 100)}%)` : '옵션 재설정 (모든 칸 무작위)'}</b>${costHtml(costR)}<button class="btn rf-roll">${locks ? '잠금 재설정' : '재설정'}</button></div>`
+    + `<div class="rf-cost"><div><b>${locks ? `잠금 재설정 (${locks}칸 잠금, 값 +${Math.round(REFORGE.lockK * locks * 100)}%)` : '옵션 재설정 (모든 칸 무작위)'}${costR.seal ? `, 재련 인장 사용 (절반, 남은 인장 ${progress.rfSeal})` : ''}</b>${costHtml(costR)}<button class="btn rf-roll">${locks ? '잠금 재설정' : '재설정'}</button></div>`
     + `<div><b>옵션 변경 (${slot + 1}번째 칸, 고른 것으로)</b>${costHtml(costP)}<button class="btn rf-pick">${reforgeTarget ? '변경' : '먼저 고르세요'}</button></div></div>`;
   d.querySelectorAll('.rf-slot').forEach(el => { el.onclick = () => { if (forgeBusy) return; reforgeSlot = +el.dataset.slot; reforgeTarget = null; openForge(); }; });
   d.querySelectorAll('.rf-lock').forEach(el => { el.onclick = ev => { ev.stopPropagation(); if (forgeBusy) return; const i = +el.dataset.lock; if (reforgeLocks.has(i)) reforgeLocks.delete(i); else reforgeLocks.add(i); openForge(); }; });
@@ -9871,7 +9884,13 @@ const ABYSS_DROP = { boss: 0.05, mini: 0.015, champ: 0.0015 };
 const SHOP_PRICE_K = 3; // 레이드 상점 재료 값의 배수 (2026-11-30: ×3)
 // 옥새 상점 (통합 대항전 3차): 사신 옥새 조각 값. 1위 S 한 판이 약 17조각: 골라 받는 성물 하나가 반 판, 은나무 가지가 네댓 판(레이드 상점 750 주화의 몫),
 // 전용 칭호 「옥새의 주인」이 두세 판, 「백호성의 패자」는 1위 열 번.
-const GRAND_SHOP = { sinsu: 9, kalpa: 6, silver3: 70, title: 40, winsFor: 10 };
+/** 재련 인장 (옥새 상점): a 재설정 (not a 지정 변경) costs half its materials and 전 while one is held, and uses it. */
+function rfSealK(c, pick) {
+  if (pick || !(progress.rfSeal > 0)) return c;
+  return { mats: Object.fromEntries(Object.entries(c.mats).map(([m, n]) => [m, Math.ceil(n / 2)])), gold: Math.round(c.gold / 200) * 100, seal: true };
+}
+const GRAND_SHOP = { sinsu: 9, kalpa: 6, silver3: 70, title: 40, winsFor: 10, title3: 150, rfSeal: 25, aura: 220 };
+// (4차: 「사신의 수호자」 150 (아홉 판쯤), 재련 인장 25 (재설정 한 번 절반), 옥새 문양 220 (열서너 판: 오래 모으는 꾸미기))
 const SINSU_PRICE = 150; // 레이드 상점: a 사신수 성물 for so many 레이드주화, its raid won (openCraft)
 const SP_PITY = 0.04; // a hunting ground's boss: +4% to drop a special for each boss since the last (rollSpecial)
 // 천장 (파밍 점검 2026-11-28): the rates stay the user's (÷4), the long dry runs go. A floor's boss felled `unique` times
@@ -16344,6 +16363,7 @@ function drawTown(now) {
     }
     if (b.hero) {
       // In town too, the hero in 연's own figure, in the gear it has on.
+      if (progress.sealAura && progress.sealAuraOn !== false) sealAura(T.x, T.y, now); // (옥새 문양, 마을에서도)
       drawYhero2(T.cls, savedGear(T.cls), T, T.x, T.y, T.moving ? 'walk' : 'idle', 1);
       continue;
     }
@@ -22035,6 +22055,7 @@ function drawHero(now, hidden, xray = false) {
     hx += (p.hdx || 0) * k;
     hy += (p.hdy || 0) * k * 0.6;
   }
+  if (!hidden && progress.sealAura && progress.sealAuraOn !== false) sealAura(hx, hy, now); // (옥새 문양: 통합 대항전 옥새 상점)
   if (!hidden) capeGlow(p, hx, hy, now); // (화려한 망토: 위 단계의 빛)
   if (!hidden) heroAura(p, hx, hy, now); // (무기 외형 등급: 용무기 백 흰 오러, 불멸 용무기 핏빛·금빛)
   if (drawYhero2(G.cls, p.gear, p, hx, hy, yPose, hidden ? 0.45 : 1)) return;
@@ -22060,6 +22081,18 @@ function capeGlowPic(key, A) {
   g.fillRect(0, 0, 2 * R, 2 * R);
   capeGlowPics.set(key, c);
   return c;
+}
+/** 옥새 문양 (옥새 상점, 4차): 연의 옥새 문양(war_seal) 한 장을 영웅 발밑에 은은히, 숨쉬듯 알파만. */
+function sealAura(x, y, now) {
+  const im = pic('prop/war_seal.png');
+  if (!im) return;
+  // Laid on the ground under the feet (flattened as a ring on the floor), breathing a little; 'lighter' so it glows on any ground.
+  const w = 64, h = 30;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.5 + 0.15 * Math.sin(now * 1.8);
+  ctx.drawImage(im, Math.round(x - w / 2), Math.round(y - h / 2 + 2), w, h);
+  ctx.restore();
 }
 function capeGlow(p, x, y, now) {
   const sp = p.gear && p.gear.capeSp && SPECIAL[p.gear.capeSp], key = sp && sp.craft && sp.craft.glow, A = key && CAPE_GLOW[key];
