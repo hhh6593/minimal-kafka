@@ -11,7 +11,7 @@ export const YEON_SOUNDS = {
  "skill_a_ssangseong": "SFX_Archer_AirArrow",
  "skill_mk_jingak": "fx_skill_deathfist",
  "skill_cl_cheonroe": "SFX_Celestial_Reindeer",
- "skill_dk_gwihwa": "SFX_Dokkaebi_Nemesis",
+ "skill_dk_gwihwa": "SFX_Common_Explosion_2",
  "skill_rp_myeongbu": "SFX_Reaper_MindEye",
  "skill_rp_hyeolok": "SFX_Reaper_4th_HellGate",
  "skill_w_jinseom": "fx_skill_110302",
@@ -494,7 +494,38 @@ export const YEON_SOUNDS = {
  "skill_rp_eye": "SFX_Reaper_MindEye",
  "skill_rp_gate": "SFX_Reaper_4th_HellGate",
  "skill_rp_myeonggye": "SFX_Reaper_4th_HellGate",
- "skill_rp_ult": "SFX_Reaper_5th_Advent"
+ "skill_rp_ult": "SFX_Reaper_5th_Advent",
+ // 소리 없던 기술 (사용자 2026-12-05: 도깨비 9차 "효과음이 기본 공격 타격음과 같음" — 시전음이 없어 들리는 것은 기본 타격음뿐이었다):
+ // 원작 9차·필살기 등 연에 같은 기록이 없는 기술에, 연이 비슷한 기술에 쓰는 연 자신의 소리 (파형·길이·스펙트럼으로 고름).
+ // 같은 직업 9차끼리 겹치지 않게 (귀화폭염은 8차 권선징악과 같던 Nemesis → 폭발음).
+ "skill_dk_hwahon": "SFX_Common_Fire_Whoosh_1",
+ "skill_dk_simpan": "SFX_Dokkaebi_3rd_Judgment@0.85",
+ "skill_dk_jangseung": "SFX_Dokkaebi_5th_Weight_Attack@0.85",
+ "skill_mk_magung": "SFX_Archer_RainArrow",
+ "skill_mk_yeonok": "SFX_Fighter_5th_3",
+ "skill_mk_tugwi": "SFX_Archer_WhipShot@0.85",
+ "skill_l_dimension": "SFX_Lancer_4th_03_3",
+ "skill_l_erosion": "SFX_Lancer_F_06",
+ "skill_l_cheongryong": "SFX_Lancer_F_03@0.85",
+ "skill_l_agong": "SFX_Lancer_5th_3@0.9",
+ "skill_cl_cheonsin": "SFX_Celestial_4th_ThunderDragon",
+ "skill_cl_sunbo": "SFX_Celestial_5th_TigerMaw_Alt",
+ "skill_cl_haeil": "SFX_Common_Water_Whoosh_2@0.85",
+ "skill_md_crossq": "SFX_Warlock_CrossBeam@1.15",
+ "skill_md_frenzyshot": "SFX_Warlock_ExFrenzy",
+ "skill_md_gongjeon": "SFX_Warlock_Storm",
+ "skill_rp_bisa": "SFX_Reaper_6th_DeadlySlash",
+ "skill_rp_hwangcheon": "SFX_Reaper_3rd_InfernoBlaze",
+ "skill_rp_phantom": "SFX_Reaper_Flash@1.15",
+ "skill_a_eungchuk": "SFX_Archer_ThunderCharge@0.85",
+ "skill_a_cheongung": "SFX_Archer_CoverFire@0.9",
+ "skill_m_hwanyeong": "SFX_Magician_4th_03_2",
+ "skill_m_hell2": "SFX_Magician_4th_02_1",
+ "skill_r_mukdok": "SFX_Warlock_Decay",
+ "skill_r_ult2": "SFX_Thief_4th_03_2",
+ "skill_w_charge": "SFX_Warrior_ChargeOrder",
+ "skill_p_zone9": "SFX_Shaman_6th_1@0.9",
+ "skill_p_saint": "fx_skill_heal_10"
 };
 
 // 연's music for the moments the old soundtrack has nothing for.
@@ -590,3 +621,35 @@ const TAKES = [
  ["SFX_Dokkaebi_WispGet_1", "SFX_Dokkaebi_WispGet_2"],
 ];
 export const YEON_VARIANTS = Object.fromEntries(TAKES.flatMap(t => t.map(k => [k, t])));
+
+// 연타 타격음의 소리 (사용자 2026-12-05: "연타 스킬 타격음이 더 연속감 있게"; game.js tickSet, audio.js blow): what a skill's blows
+// tick with — a class's own short 연 hit sound in turn (two or three takes, or one clip at two or three pitches 'name@rate'),
+// not the plain blow's sfx_bat_hit_normal (기본 공격 stays on that). Picked by the tick's 0.2 s from its onset: loud at once
+// (its loudest 20 ms within 60 ms), most of it in the first 60 ms or cut short by the fade (tools: waveform, length, spectrum).
+// A skill may have its own (fire skills a blast, 장승 a club's thud); the rest take their class's.
+export const YEON_TICKS = {
+ cls: {
+  warrior: ["fx_skill_110101", "fx_skill_0088"],
+  rogue: ["SFX_Thief_5th_3_1", "fx_skill_210101"],
+  mage: ["SFX_Magician_5th_3", "SFX_Archer_FlameArrow"],
+  poet: ["fx_skill_420101", "SFX_Shaman_4th_03_2"],
+  archer: ["SFX_Archer_BloodStrikeR5_Hit", "SFX_Archer_BreakAir"],
+  lancer: ["SFX_Lancer_T_06", "SFX_Lancer_T_01"],
+  monk: ["fx_skill_deathfist", "fx_skill_deathfist@1.14", "fx_skill_deathfist@0.9"],
+  magus: ["SFX_Warlock_Decay", "SFX_Warlock_OrbIce"],
+  celestial: ["SFX_Celestial_LossFormer", "SFX_Celestial_4th_DragonClaw_Alt"],
+  dokkaebi: ["SFX_Dokkaebi_5th_Weight_Attack", "SFX_Dokkaebi_4th_Supernatural_Cast"],
+  reaper: ["SFX_Reaper_Redemption_Hit", "SFX_Reaper_Redemption_Hit@1.12"]
+ },
+ skill: {
+  // 도깨비의 불 기술: 펑 하는 불 터짐
+  dk_wisp: ["SFX_Common_Explosion_1", "SFX_Archer_FlameArrow", "SFX_Common_Explosion_2"],
+  dk_hwahon: ["SFX_Archer_FlameArrow", "SFX_Common_Explosion_1"],
+  dk_simpan: ["SFX_Dokkaebi_5th_Weight_Attack@0.8", "SFX_Common_Explosion_2@0.85"],
+  dk_jangseung: ["SFX_Dokkaebi_4th_Supernatural_Cast@0.9", "SFX_Dokkaebi_5th_Weight_Attack@0.95"],
+  // 격투가 ← 흑화랑의 활 기술: 화살이 박히는 소리
+  mk_magung: ["SFX_Archer_BloodStrikeR5_Hit@1.1", "SFX_Archer_BreakAir@1.1"],
+  mk_tugwi: ["SFX_Archer_BloodStrikeR5_Hit@0.9", "fx_skill_deathfist"]
+ }
+};
+for (const id of ["dk_wisp1", "dk_wisp2", "dk_wisp3", "dk_wispexp", "dk_firebat", "dk_gwihwa"]) YEON_TICKS.skill[id] = YEON_TICKS.skill.dk_wisp;
