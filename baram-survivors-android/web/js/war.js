@@ -2488,7 +2488,10 @@ function onScreen(b) {
 // all the time, most blows showed nothing): now 18 and 10 (more cost a phone a frame in two at
 // CPU x4), and the 기원 a budget of their own.
 const AI_ALPHA = 0.8;
-function aiAlpha() { const v = A.settings().aiFxAlpha; return typeof v === 'number' && v > 0 && v <= 1 ? v : AI_ALPHA; }
+// 레이드 가독성 (2026-12-05, 사용자 "레이드 보스 스킬이 … 안 보이는"): in a raid the raiders' pictures (only looks to the hero —
+// what strikes the hero is the boss's) a step more see-through than the setting, so the boss and its telegraphs read through them.
+const RAID_AI_ALPHA = 0.65;
+function aiAlpha() { const v = A.settings().aiFxAlpha, a = typeof v === 'number' && v > 0 && v <= 1 ? v : AI_ALPHA; return A.G() && A.G().war && A.G().war.raid ? a * RAID_AI_ALPHA : a; }
 /** An AI picture's options (what is not a skill's: a kill's mark, a stage's): its scale and the see-through. */
 const aiO = (scale, o) => ({ scale, alpha: aiAlpha(), ...o });
 function fxOk(big) { const r = A.G().war && A.G().war.raid ? 1 : 0; return !(window.__dbgWar && window.__dbgWar.nofx) && (big ? A.fxBudget('warBig', AI_FX_BIG[r]) : A.fxBudget('war', AI_FX[r])); }
@@ -2496,7 +2499,9 @@ function fxOk(big) { const r = A.G().war && A.G().war.raid ? 1 : 0; return !(win
 function hitFxOk() { return !(window.__dbgWar && window.__dbgWar.nofx) && A.fxBudget('warHit', A.G().war && A.G().war.raid ? 3 : 4); }
 // (2차 피드백: the skills cast together round the boss — 18 and 10 the 0.6 s before, the sparks among them.)
 // [war, raid]: a raid's thirty-five on one boss, all on the screen at once, fewer (measured at CPU x4).
-const AI_FX = [16, 14], AI_FX_BIG = [10, 8];
+// (레이드 가독성: the great ones in a raid 8 → 5 a 0.6 s — measured, a raid's screen was a fifth to a third under the raiders'
+// pictures at any time, over the boss; their blows still strike, unseen)
+const AI_FX = [16, 14], AI_FX_BIG = [10, 5];
 /** A 기원 on a fighter: never crowded out by the blows. */
 function healFxOk() { return !(window.__dbgWar && window.__dbgWar.nofx) && A.fxBudget('warHeal', 10); }
 /** A fighter's spell seen, its picture only (the fighter's own logic strikes): the hero's cast of it, drawn only
