@@ -186,6 +186,7 @@ def main():
     yfx_src_add(gear, assets, man)
     ytown_add(gear, assets, man)
     ymat_add(gear, assets, man)
+    ext_props_add(gear, assets, man)
     floor_calm(assets)
     json.dump(man, open(mpath, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(f"replaced {len(old_o)} old 9차 sheets with {len(m['fx'])}")
@@ -465,7 +466,9 @@ def ycape_add(gear, assets, man):
 
 def ytown_add(gear, assets, man):
     """마을 셋 (2026-12-04, GEAR_DIR/ytown_add/: tools/yeon_towns.py): 부여성·한지 마을의 땅 그림·작은 지도·사람 그림을 assets/ytown에,
-    그 areas·folk를 매니페스트 ui.ytown의 것에 더하고 towns(마을마다 사람 자리·문·나가는 길)를 둔다. 국내성은 그대로."""
+    그 areas·folk를 매니페스트 ui.ytown의 것에 더하고 towns(마을마다 사람 자리·문·나가는 길)를 둔다.
+    국내성 다시 (2026-12-05): 국내성도 towns.gungnae로(연의 국내성 맵 가운데, 조각 그림 gungnae_<x>_<y>.png와 가게 일곱 gn_*).
+    옛 장터(market·smithy·armor·jumak)는 매니페스트에 남아 towns.gungnae가 없는 빌드의 국내성이 된다."""
     ta = os.path.join(gear, "ytown_add")
     ip = os.path.join(ta, "index.json")
     yt = man.get("ui", {}).get("ytown")
@@ -483,6 +486,22 @@ def ytown_add(gear, assets, man):
     yt["folk"].update(add["folk"])
     yt["towns"] = add["towns"]
     print(f"{len(add['towns'])} towns, {len(add['areas'])} areas, {n} pictures from ytown_add")
+
+
+def ext_props_add(gear, assets, man):
+    """부서지는 소품 (2026-12-05, GEAR_DIR/ext_props_add/: tools/ext_props.py): 사용자가 준 세 소품 애니메이션(대장간 야영지·봉인석·보급 천막)을
+    연의 픽셀·팔레트로 다듬은 시트를 assets/eprop에, index.json을 매니페스트 ui.eprop에(game.js 부서지는 소품: 사냥터·수련장)."""
+    ea = os.path.join(gear, "ext_props_add")
+    ip = os.path.join(ea, "index.json")
+    if not os.path.isfile(ip):
+        return
+    add = json.load(open(ip, encoding="utf-8"))
+    d = os.path.join(assets, "eprop")
+    os.makedirs(d, exist_ok=True)
+    for v in add.values():
+        shutil.copyfile(os.path.join(ea, v["file"]), os.path.join(d, v["file"]))
+    man.setdefault("ui", {})["eprop"] = add
+    print(f"{len(add)} breakable props from ext_props_add")
 
 
 def ymat_add(gear, assets, man):
