@@ -753,6 +753,7 @@ async function boot() {
   for (const [id, fx] of Object.entries(YEON_FX)) {
     if (M.fx[fx]) Object.assign(SKILLS[id], { fx, fxs: null, tint: null, fxk: 1, modern: null, yeon: true });
   }
+  fxSnapInit(); // (기술 이펙트 박자: FX_SNAP)
   // 악마 심판의낫 (공용 무기, 사용자 2026-11-23): the classes with no scythe of their own wear the warrior's drawn
   // scythe layer, laid by its foot on theirs (the swing is the same for all).
   if (M.yhero2 && M.yhero2.warrior && M.yhero2.warrior.layers.weapon.s_akma && SPECIAL.cr_judge_weapon3) {
@@ -12767,6 +12768,7 @@ function fxFitFall(id, tiles, tag = 'f') {
   return key;
 }
 window.__fallSeen = () => [...fallSeen]; // test: the pillars fitted by their width
+window.__fxDrawn = () => (G ? G.fxs.map(f => { const m = M.fx[f.id] ? fxMid(f.id) : [0, 0, 0, 0]; return [f.uid, f.id, Math.round(m[2] * (f.scale || 1)), Math.round(m[3] * (f.scale || 1)), Math.round(fxLife(f.id) * 1000)]; }) : []); // test: what each effect on the field is drawn at (px) and how long it lasts (skill FX audit)
 /** 이펙트=판정 for what strikes nothing — a 기원, a buff, a shield on a body (the hero's, a companion's, a raid or war
  *  fighter's): its drawn part never more than SELF_TILES across (a tall one by its width), shrunk only. (사용자 피드백:
  *  구름의 기원's ring stood about five heroes high round a hero it only mends; 완력 on a raid's 도깨비 four tiles wide.)
@@ -13144,16 +13146,20 @@ function x10Strike(def, st, foes, main, smite) {
     tkAfflict(e, def);
   }
   G.quietHit = false;
+  // (9차의 무게, 기술 이펙트 손질 2026-12-05 "9차 스킬이 … 빈약해 보이고": 맞히면 화면이 흔들리고 큰 한 방(def.heavy)은 한순간 멈춘다)
+  if (foes.length) { G.shake = Math.max(G.shake, def.heavy ? 0.14 : 0.09); if (def.heavy) hitStop(0.05, 'sweep'); }
 }
+// (그림은 판정 범위의 X10_DRAW배 — 보이는 범위 = 맞는 범위의 1.3배 안: 고리·불꽃의 가장자리가 맞는 칸 끝에 닿아 보이게)
+const X10_DRAW = 1.15;
 const X10_KINDS = {
-  ring10({ st, def, smite }) {
+  ring10({ st, def, smite, afterAt }) {
     const p = G.player, R = def.radius || 1, run = G;
     let c = p;
     if (def.at === 'dense') { c = tkDensest(def.range || 5, R); if (!c) return 0.3; }
     else if (!tkNear(p.tx, p.ty, R + 0.5).length) return 0.3;
     const x = c === p ? p.x : c.tx * TILE + TILE / 2, y = c === p ? p.y - 16 : c.ty * TILE + TILE - 24;
     const rx = (R + 0.5) * TILE, ry = rx * (def.flat || X10_FLAT);
-    x10Ring(def.fx, def.ringF ?? -1, 2 * R + 1, x, y);
+    x10Ring(def.fx, def.ringF ?? -1, (2 * R + 1) * X10_DRAW, x, y);
     if (def.pull) later(0.1, () => {
       if (G !== run) return;
       const tx = Math.round((x - TILE / 2) / TILE), ty = Math.round((y + 24 - TILE) / TILE);
@@ -13161,11 +13167,11 @@ const X10_KINDS = {
     });
     later(def.hitAt || 0.2, () => {
       if (G !== run || G.dead) return;
-      G.shake = Math.max(G.shake, 0.06);
       x10Strike(def, st, x10In(x, y, rx, ry), null, smite);
+      if (afterAt) afterAt(x, y, 0.05, 2 * R + 1);
     });
   },
-  spot10({ st, def, smite }) {
+  spot10({ st, def, smite, afterAt }) {
     const p = G.player, run = G, tiles = def.tiles || ONE_TILES;
     const near = tkNear(p.tx, p.ty, def.range || 4);
     if (!near.length) return 0.3;
@@ -13177,14 +13183,15 @@ const X10_KINDS = {
     ts.forEach((t, i) => later(i * (def.step || 0.06), () => {
       if (G !== run || G.dead) return;
       // (def.ringF: that frame — the burst — `tiles` wide on the body's middle; the frames before it, the orb falling, above it)
-      if (def.ringF !== undefined) x10Ring(def.fx, def.ringF, tiles, t.tx * TILE + TILE / 2, t.ty * TILE + TILE - 30);
-      else x10Spot(def.fx, tiles, t, { flip: t.x < p.x });
+      if (def.ringF !== undefined) x10Ring(def.fx, def.ringF, tiles * X10_DRAW, t.tx * TILE + TILE / 2, t.ty * TILE + TILE - 30);
+      else x10Spot(def.fx, tiles * X10_DRAW, t, { flip: t.x < p.x });
       const gx = t.tx * TILE + TILE / 2, gy = t.ty * TILE + TILE - 24, rx = (tiles * TILE) / 2, ry = rx * X10_FLAT;
       later(def.hitAt || 0.15, () => {
         if (G !== run || G.dead) return;
         const foes = x10In(gx, gy, rx, ry);
         if (t.hp > 0 && !foes.includes(t)) foes.unshift(t);
         x10Strike(def, st, foes, t, smite);
+        if (i === 0 && afterAt) afterAt(gx, gy, 0.05, tiles); // (남는 빛: 연의 그 직업 그림, def.fxAfter)
         if (def.again) later(def.again, () => { if (G === run && !G.dead) x10Strike(def, { ...st, dmg: st.dmg * (def.againK || 0.5) }, x10In(gx, gy, rx, ry), null, smite); });
       });
     }));
@@ -20990,8 +20997,44 @@ const fxDurs = {};
 function durs(id) {
   // Game pace: the GIFs hold some frames for half a second.
   // (hold: a cinematic's frames keep their own time — the 9차 필살기, ultCine9)
-  return fxDurs[id] || (fxDurs[id] = M.fx[id].durs.map(d => (M.fx[id].hold ? d : Math.min(d, 110)) / 1000));
+  // (기술 이펙트 손질 2026-12-05, 사용자 "재생 속도가 느리게 되어 있는 원본에 맞춰 있어서 느리게 보인다": a skill's picture whose frames ran slower
+  // than FX_SNAP.ms on average — the old client's GIFs, the captures timed to a slowed recording — is played at that pace: fxSnapK)
+  if (fxDurs[id]) return fxDurs[id];
+  const k = fxSnapK(id);
+  return (fxDurs[id] = M.fx[id].durs.map(d => (M.fx[id].hold ? d : Math.max(Math.min(d, FX_SNAP.min), Math.min(d, 110) * k)) / 1000));
 }
+/** 기술 이펙트 박자 (FX_SNAP): the skills' own pictures (their fx fields, set at boot: fxSnapInit) whose mean frame is over `ms` are
+ *  played `ms` a frame on average (never under `min`); hit sparks (h_), 격 (g_), the 9차 필살기 (hold) and the sheets already cut
+ *  to a pace (xe_) keep theirs. A skill whose blow waits on its picture (def.delay, def.hitAt) waits as much less. */
+const FX_SNAP = { ms: 65, min: 40, skip: /^(h_|g_|xe_|gx_)|ult9|_ult/ };
+const fxSnapIds = new Map();
+function fxSnapK(id) {
+  const f = M.fx[id], root = (f && f.src) || id.split('#')[0];
+  return fxSnapIds.get(root) || 1;
+}
+function fxSnapInit() {
+  const F = ['fx', 'fx2', 'fxHit', 'fxCast', 'fxShot', 'fxAfter', 'fxDrop', 'fxMark', 'fxLoop', 'fxBurst', 'fxPole', 'fxPull', 'fxEnd', 'rowFx'];
+  const ids = new Set();
+  for (const s of Object.values(SKILLS)) {
+    if (s.retired) continue;
+    for (const k of F) if (typeof s[k] === 'string') ids.add(s[k]);
+    if (Array.isArray(s.fxs)) for (const x of s.fxs) if (typeof x === 'string') ids.add(x);
+  }
+  for (const id of ids) {
+    const f = M.fx[id];
+    if (!f || f.hold || FX_SNAP.skip.test(id) || !f.durs || !f.durs.length) continue;
+    const mean = f.durs.reduce((a, b) => a + Math.min(b, 110), 0) / f.durs.length;
+    if (mean > FX_SNAP.ms) fxSnapIds.set(id, FX_SNAP.ms / mean);
+  }
+  // (a blow that waits for its picture's moment: as much sooner)
+  for (const s of Object.values(SKILLS)) {
+    const k = typeof s.fx === 'string' && fxSnapIds.get(s.fx);
+    if (!k) continue;
+    if (typeof s.delay === 'number') s.delay = +(s.delay * k).toFixed(3);
+    if (typeof s.hitAt === 'number') s.hitAt = +(s.hitAt * k).toFixed(3);
+  }
+}
+window.__fxSnap = () => Object.fromEntries([...fxSnapIds].map(([k, v]) => [k, +v.toFixed(2)])); // test: the pictures sped up
 
 /** The largest drawn part of a picture's frames, in game pixels² (its cell's when its sheet has no frame boxes). */
 const fxAreas = new Map();
