@@ -16980,6 +16980,42 @@ const LIFE_SCENES = {
     return [[[0, 1, 2], 'walk'], [1, 'face', 0], [2, 'face', 0], [0, 'face', 1], [0, 'icon', 'weapon'], [0, 'say', lifeLine('show.brag', s, ctx)], [1, 'say', lifeLine('show.wow', w1)],
       [2, 'say', lifeLine('show.wow', w2)], [0, 'hit', 1], [1, 'say', lifeLine('show.wow', w1)], [0, 'say', lifeLine('show.end', s)], [0, 'icon', null], [[0, 1, 2], 'go']];
   },
+  // 길 막기 눈치싸움 (2026-12-05, 사용자 "서로 길 이 하니 채팅만 치면서 서로가 먼저 옆으로 비키기를 눈치싸움"): two meet face to
+  // face on a way, each types 길 at the other and waits for the other to stand aside. Ends one of a few ways: one gives up and
+  // steps aside, both step to the same side at once (and again), or neither does and both turn back.
+  gil(sc) {
+    const a = lifeActor('hero'), b = lifeActor('hero');
+    lifeEnter(sc, a, 0); lifeEnter(sc, b, 1);
+    sc.react = true;
+    const m = sc.m, t = m.tile;
+    // a tile beside (off the line between them), open, for a step aside; null when there is none
+    const aside = (x, sgn) => {
+      const tx = Math.floor(x.x / t), ty = Math.floor(x.y / t), d = Math.abs(a.slot[0] - b.slot[0]) >= Math.abs(a.slot[1] - b.slot[1]) ? [0, sgn] : [sgn, 0];
+      const nx = tx + d[0], ny = ty + d[1];
+      return m.walk[ny] && m.walk[ny][nx] === '.' ? [nx * t + t / 2, ny * t + t - 4] : null;
+    };
+    const step = (x, sgn) => () => { const p = aside(x, sgn) || aside(x, -sgn); if (p) { x.way = [p]; x.moving = true; } };
+    const back = x => () => { const p = x.slot; x.way = [p]; x.moving = true; };
+    const G1 = ['길', '길', '길~', 'ㄱㄹ'], Q = ['?', '??', '...', 'ㅡㅡ', '길이요', '길 좀'];
+    const s = [[[0, 1], 'walk'], [0, 'face', 1], [1, 'face', 0], [0, 'say', lifeRnd(G1), 1.3], [1, 'say', lifeRnd(G1), 1.3], [0, 'say', '길', 1.1], [1, 'say', lifeRnd(Q), 1.4],
+      [0, 'wait', 1.2], [0, 'say', lifeRnd(['길!!', '길이요', '길 좀요']), 1.4], [1, 'say', lifeRnd(['길!!', '안 비킴', '님이 비키셈', '내가 먼저 왔는데']), 1.6], [0, 'wait', 1.4]];
+    const end = Math.random();
+    if (end < 0.4) {
+      // the second gives up, steps aside; the first goes by
+      s.push([1, 'say', lifeRnd(['에휴', '아 네네', '졌다', '하...']), 1.4], [-1, 'fn', step(b, 1)], [[1], 'walk'], [0, 'say', lifeRnd(['ㄳ', '감사', 'ㅋ', '굿']), 1.2],
+        [-1, 'fn', () => lifeLeave(sc, a, b.home)], [1, 'wait', 1.2], [-1, 'fn', back(b)], [[1], 'walk'], [[1], 'go']);
+    } else if (end < 0.8) {
+      // both step aside at once, to the same side, and again; then laugh and one goes by
+      s.push([0, 'say', '아 비킬게요', 1.2], [-1, 'fn', () => { step(a, 1)(); step(b, -1)(); }], [[0, 1], 'walk'], [0, 'face', 1], [1, 'face', 0], [1, 'say', '아', 1.0], [0, 'say', '?', 1.0],
+        [-1, 'fn', () => { back(a)(); back(b)(); }], [[0, 1], 'walk'], [0, 'face', 1], [1, 'face', 0], [0, 'say', 'ㅋㅋㅋ', 1.2], [1, 'say', lifeRnd(['ㅋㅋㅋㅋ', '아 진짜', '춤추냐']), 1.3],
+        [-1, 'fn', step(a, 1)], [[0], 'walk'], [1, 'say', lifeRnd(['ㄳㄳ', '먼저 갈게요', '감사']), 1.2], [-1, 'fn', () => lifeLeave(sc, b, a.home)], [0, 'wait', 1.2], [[0], 'go']);
+    } else {
+      // neither: both turn round and go the long way
+      s.push([0, 'say', lifeRnd(['안 비켜?', '진짜?', '끝까지 가네']), 1.4], [1, 'say', lifeRnd(['ㅇㅇ', '응', '먼저 비키셈']), 1.2], [0, 'wait', 1.5],
+        [0, 'say', lifeRnd(['돌아간다 ㅡㅡ', '내가 돌아감', '치사하네']), 1.6], [1, 'say', lifeRnd(['나도', '나도 돌아감 ㅋ', 'ㅋ']), 1.2], [[0, 1], 'go']);
+    }
+    return s;
+  },
   dogs(sc) {
     if (!M.ui.ytown.folk.c_dog) return null;
     const d1 = lifeActor('critter', { critter: 'c_dog', name: '삽사리', speed: 92 }), d2 = lifeActor('critter', { critter: 'c_dog', name: '누렁이', speed: 88 });
