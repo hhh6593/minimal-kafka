@@ -42,8 +42,8 @@ export const MP_CLASSES = {
   // 마도사: 6기 시간여행자 — 시간과 차원을 건너는 옷과 망토. 공간을 접는 마도사.
   magus: { gen: '명품의6기 시간여행자', armor: '시간여행자의상(남)', back: '시간여행자망토(남)', a: ['mana', 'final', 'barrier'], b: ['haste', 'final', 'swift'],
     set: { name: '시간의 틈', lines: ['haste', 'final'], text: '기술 재사용 -8%, 최종 피해 +5%' } },
-  // 천인: 13기 오방지신 — 다섯 방위 신의 옷과 백호의 날개. 하늘 사람.
-  celestial: { gen: '명품의13기 오방지신', armor: '오방지신의상(남)', back: '오방지신백호첨익', a: ['life', 'crit', 'killheal'], b: ['speed', 'critdmg', 'swift'],
+  // 천인: 13기 오방지신 — 다섯 방위 신의 옷과 청룡강림(등의 푸른 용), 무기는 백호첨익(백호의 날개). 하늘 사람.
+  celestial: { gen: '명품의13기 오방지신', armor: '오방지신의상(남)', back: '오방지신청룡강림', a: ['life', 'crit', 'killheal'], b: ['speed', 'critdmg', 'swift'],
     set: { name: '오방의 수호', lines: ['life', 'crit'], text: '체력 +40, 치명타 확률 +4%' } },
   // 도깨비: 7기 월야산신 — 달밤 산신의 옷과 도깨비불. 산의 요괴.
   dokkaebi: { gen: '명품의7기 월야산신', armor: '월야산신의상(남)', back: '월야산신도깨비불', a: ['regen', 'vamp', 'killheal'], b: ['boss', 'final', 'swift'],
@@ -67,13 +67,39 @@ const piece = (cls, part) => {
   };
 };
 
-export const MYEONGPUM = Object.keys(MP_CLASSES).flatMap(cls => [piece(cls, 'armor'), piece(cls, 'back')]);
+// 무기 (2026-12-05 2차, 사용자 "명품의 무기는 왜 빠져 있지? 그리고 장비랑 치장 둘 다 가능하게"): 그 한 벌의 원작 무기. 착용 렌더의 손에 든 모습을
+// 그대로 연 영웅의 무기 자리에(tools/myeongpum_assets.py, kind weapon: 원작이 그 동작에서 든 자리와 휘두르는 궤적까지). 등급 14.8(★1) — 심연 고유 14.5와
+// 사흉 1단 15 사이(용무기 제칠과 같은 줄), 별 하나 0.25. 격 없음(명품의는 외형 상자의 옷이라 격 대신 세 벌 효과).
+// 세 부위(의상 + 등 + 무기)를 다 입으면 한 벌 효과에 한 줄 더(MP_SET3).
+export const MP_WEAPON = {
+  warrior: ['동명성왕신검', 'boss', '청룡의검'], rogue: ['목멱선화흑령염주', 'haste', '진아광검'], mage: ['염운적호혈혼도', 'haste', '해룡의지팡이'],
+  poet: ['풍운신령백록신목', 'life', '백운장'], archer: ['잔혹천사장미활', 'boss', "극'흑일신궁"], lancer: ['호령창귀영조', 'boss', '천부연극'],
+  monk: ['쌍사포효벽사의궤적', 'haste', '백운권갑'], magus: ['시간여행자차원봉', 'haste', '금홍비단봉'], celestial: ['오방지신백호첨익', 'life', '금홍비포'],
+  dokkaebi: ['월야산신부채(양)', 'boss', '금홍퇴'], reaper: ['악마사냥꾼의낫', 'boss', '바람홍옥명도'],
+};
+MP_TIER.weapon = 14.8;
+// (그림이 없는 빌드의 바탕 모양: 사흉수 무기와 같은 이름 — 모든 직업 줄에 이미 있는 이름)
+const LOOK_W = Object.fromEntries(Object.entries(MP_WEAPON).map(([c, w]) => [c, w[2]]));
+const MATS_WEAPON = { hyeoljeong: 8, essence: 12, kalpa: 15, scroll: 2 };
+const weapon = cls => {
+  const [item, opt] = MP_WEAPON[cls];
+  return {
+    id: `cr_mp_${cls}_weapon`, group: G_MP, kind: 'weapon', only: [cls], legend: true, myeongpum: cls, set: 'mp_' + cls, pic: 'name', noCoordi: true,
+    name: item.replace(/\((양|음)\)$/, ''), picName: item, worn: { [cls]: `s_mp_${KEY[cls]}_weapon` }, look: LOOK_W, starStep: MP_TIER.starStep,
+    pow: MP_TIER.weapon, opt, needs: 'tagye', dropFrom: DROP, mats: MATS_WEAPON, gold: 32000, gen: MP_CLASSES[cls].gen,
+  };
+};
 
-/** 한 벌 효과 (armory.js musinSetOf가 무신 세트와 함께 읽는다): 'mp_<직업>' → {name, lines, text, when}. */
-export const MP_SET = Object.fromEntries(Object.entries(MP_CLASSES).map(([cls, c]) =>
-  ['mp_' + cls, { ...c.set, when: `${c.gen}의 두 부위 착용 시` }]));
+export const MYEONGPUM = Object.keys(MP_CLASSES).flatMap(cls => [piece(cls, 'armor'), piece(cls, 'back')]).concat(Object.keys(MP_CLASSES).map(weapon));
 
-/** 코디의 명품의 (costume.js): 직업마다 [id, kind, name, layer, 장비 id] — 가진 장비가 있으면 그 직업 코디에서 입는다. */
+/** 한 벌 효과 (armory.js musinSetOf가 무신 세트와 함께 읽는다): 'mp_<직업>' → {name, lines, text, when}; 세 부위면 'mp3_<직업>'(한 줄 더). */
+export const MP_SET = Object.fromEntries(Object.entries(MP_CLASSES).flatMap(([cls, c]) => {
+  const more = c.set.lines.includes('final') ? ['critdmg', '치명타 피해 +25%'] : ['final', '최종 피해 +5%'];
+  return [['mp_' + cls, { ...c.set, when: `${c.gen}의 두 부위 착용 시, 무기까지 세 부위면 ${more[1]} 더` }],
+    ['mp3_' + cls, { name: c.set.name + ' (세 부위)', lines: [...c.set.lines, more[0]], text: `${c.set.text}, ${more[1]}`, when: `${c.gen}의 세 부위 착용 시` }]];
+}));
+
+/** 코디의 명품의 (costume.js): 직업마다 [id, kind, name, layer, 장비 id] — 그 장비를 한 번 가지면 그 직업 코디에서 늘 입는다. */
 export const MP_LOOKS = MYEONGPUM.map(c => ({ id: c.id.replace(/^cr_/, ''), cls: c.only[0], kind: c.kind, name: c.name, layer: c.worn[c.only[0]], gear: c.id, pic: c.picName }));
 
 /** Every picture these pieces show (tools/myeongpum_assets.py icons). */

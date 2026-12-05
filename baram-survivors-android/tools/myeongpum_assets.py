@@ -100,7 +100,7 @@ def worn(gear, src, *argv):
             motion, d = name.split('_')
             cd = sw.DIRS[d]
             if motion == 'cast':
-                mt = sw.MOTIONS['cast'] if kind == 'armor' else sw.MOTIONS['idle']
+                mt = sw.MOTIONS['cast'] if kind in ('armor', 'weapon') else sw.MOTIONS['idle']
             else:
                 mt = sw.MOTIONS[motion]
             its, bas = render(item, cd, mt), render(None, cd, mt)

@@ -21,7 +21,17 @@ export const KINDS = [['armor', '의상'], ['hair', '헤어'], ['head', '얼굴'
 const FREE = new Set(['hair', 'head']);
 const isFree = it => !!it && FREE.has(it.kind) && !it.musin;
 // 명품의 (MP_LOOKS): 가진 장비로 열리는 코디 — 상점·뽑기·드랍·수집 밖
-const mpOwned = it => !!it && !!it.mp && ((A.progress().inv || {})[it.mp.cls] || []).includes('sp:' + it.mp.gear);
+// (한 번 가지면 그 코디는 늘 열림: progress.costume.mp[id] — 장비를 벼림 재료로 쓰거나 팔아도 코디는 남는다)
+const mpOwned = it => {
+  if (!it || !it.mp) return false;
+  const s = state();
+  if (s.mp && s.mp[it.id]) return true;
+  if (!((A.progress().inv || {})[it.mp.cls] || []).includes('sp:' + it.mp.gear)) return false;
+  s.mp = s.mp && typeof s.mp === 'object' ? s.mp : {};
+  s.mp[it.id] = 1;
+  A.save();
+  return true;
+};
 // 연's grades (the items' MinGrade). 일반·고급 can be bought at any time; 희귀·영웅 when the shop
 // has them in its stock (it turns over every six hours); 전설 only from 뽑기 and the best rewards.
 export const GRADES = [
@@ -918,7 +928,7 @@ function repaint(cls) {
 function howToGet(it, inShop) {
   const g = GRADES[it.grade];
   if (it.musin) return `${it.musin.gate} 승리 시 획득(남녀, 모든 직업 공용)`;
-  if (it.mp) return '같은 이름의 명품의 장비(대장장이 조합, 드물게 보스)를 이 직업이 가지면 입을 수 있음. 상점과 뽑기에는 없음';
+  if (it.mp) return '같은 이름의 명품의 장비(대장장이 조합, 드물게 보스)를 이 직업이 한 번 가지면 늘 입을 수 있음. 장비로 끼면서 다른 부위는 코디로도 입을 수 있음. 상점과 뽑기에는 없음';
   if (it.peril) return `위험도 ${ROMAN_C[it.peril]} 이상으로 사냥터를 정복할 때만 획득(그 위험도의 첫 정복은 확정). 상점과 뽑기에는 없음`;
   if (it.grade <= 1) return `${A.won(g.gold)}에 구매`;
   if (it.grade <= 3) return inShop ? `상점 진열 중: 레이드주화 ${g.coins}개` : '상점 진열(6시간마다 바뀜), 뽑기, 레이드, 대항전, 보스에서 얻습니다';
