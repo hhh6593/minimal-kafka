@@ -1802,7 +1802,7 @@ export const GROUNDS = {
   abyss4: G_('abyss', ['destroy', 3, '세계석 조각 부수기', 'war_rocks'], ['quake'], ['warding']),
   cow: G_('abyss', ['drive', 3, '소 떼 몰이'], ['stampede'], ['swift']),
   // 하월·사휘도 (2026-11-28): 점령 and 파괴 by today's rules (one circle each step / a nest a step)
-  haewol: G_('newisle', ['purify', 3, '달맞이 제단 점령', 'war_altar'], [], ['cursed', 'swift']),
+  haewol: G_('newisle', ['collect', 4, '달맞이꽃 줍기', 'island_plant'], [], ['cursed', 'swift']), // (목표 다양화 2: 기린산·망천후의 점령 곁, 줍기로)
   sahwido: G_('newisle', ['destroy', 3, '모래 악어 알둥지 부수기', 'war_rocks'], ['rockfall'], ['burning', 'swift']),
   // 사흉수 확장 (2026-11-28): 사흉수의 땅 넷 — 덜 쓰인 목표(지키기·호위·잇기·연쇄)와 그 땅의 위협
   sh_rift: G_('hell', ['defend', 70, '토우 봉인석 지키기', 'war_seal'], ['rockfall'], ['warding', 'swift']),
@@ -1813,18 +1813,21 @@ export const GROUNDS = {
   ct_outskirts: G_('city', ['chase', 3, '폭주 오토바이 추격'], [], ['swift']), // (좁은 길: 몰이 위협 없이 — 봇 2026-11-28)
   ct_ruins: G_('city', ['destroy', 3, '이계의 균열 부수기', 'war_rocks'], ['rockfall'], ['warding', 'cursed']),
   ct_front: G_('city', ['survive', 50, '포격 속 광장 버티기', null, 'cannon'], ['cannon'], ['swift', 'warding']),
-  ct_downtown: G_('city', ['purify', 3, '이계의 틈 닫기', 'war_seal'], [], ['shaman', 'burning']),
+  ct_downtown: G_('city', ['elite', 3, '칼날 처형자 셋 사냥', 'mini'], [], ['shaman', 'burning']), // (목표 다양화 2: 점령 → 우두머리 그림의 정예)
   // 심연 개편 (2026-11-28, abyss.js): 정한 자리의 목표 — 이루면(또는 보스가 오면) 봉인된 보스 방의 결계가 풀린다
   ab_chapel: G_('abyss', ['purify', 3, '오각별 의식 끊기', 'war_altar'], [], ['cursed', 'vampiric']),
   ab_dungeon: G_('abyss', ['elite', 3, '간수장 셋 사냥'], [], ['warding', 'cursed']),
   ab_cathedral: G_('abyss', ['destroy', 4, '붉은 룬 부수기', 'war_seal'], ['pillars'], ['burning', 'warding']),
   // 천축과 서라벌 (2026-12-05): 둥지 부수기, 물길 제단 점령, 하늘길 제단 밝히기, 석굴 지키기, 탑 조각 부수기, 봉화 잇기
+  // (목표 다양화 2 2026-12-05, 사용자 "사냥터의 미션이 다 점령하는거밖에 없네": 7만~10만대가 도는 땅의 목표 절반 넘게가 원 안에 서기
+  //  — 점령·잇기·지키기·호위·연쇄. 여섯을 둥지 부수기, 추격, 정예 사냥, 몰이, 맞대결, 항아리 부수기로: 이웃한 땅끼리 겹치지 않게.
+  //  정예·맞대결의 prop: 'mini'면 그 땅 우두머리 그림으로(이름 = 그림), 맞대결은 상대의 이름)
   in_oasis: G_('newisle', ['destroy', 3, '모래 나찰의 둥지 부수기', 'war_rocks'], ['rockfall'], ['burning', 'swift']),
-  in_naga: G_('isle', ['purify', 3, '나가의 물길 제단 점령', 'war_altar'], ['bog'], ['vampiric', 'cursed']),
-  in_deva: G_('snow', ['purify', 3, '하늘길 제단 셋 밝히기', 'war_altar'], ['pillars'], ['swift', 'warding']),
-  sr_toham: G_('snow', ['defend', 70, '토함산 석굴 지키기', 'war_totem'], ['stampede'], ['swift', 'burning']),
-  sr_hwangnyong: G_('house', ['destroy', 3, '불탄 구층탑 조각 부수기', 'war_rocks'], ['rockfall'], ['warding', 'cursed']),
-  sr_wolseong: G_('house', ['relay', 4, '월성 봉화 잇기', 'war_brazier'], [], ['cursed', 'shaman']),
+  in_naga: G_('isle', ['chase', 3, '달아나는 나찰 문지기 추격'], ['bog'], ['vampiric', 'cursed']),
+  in_deva: G_('snow', ['elite', 3, '여섯 날개 데바 셋 사냥', 'mini'], ['pillars'], ['swift', 'warding']),
+  sr_toham: G_('snow', ['drive', 3, '사냥대회: 멧돼지 장수 몰이'], ['stampede'], ['swift', 'burning']),
+  sr_hwangnyong: G_('house', ['duel', 3, '토우거인 셋과 맞대결', '토우거인'], ['rockfall'], ['warding', 'cursed']),
+  sr_wolseong: G_('house', ['destroy', 3, '혼불 항아리 부수기', 'jar2'], [], ['cursed', 'shaman']),
 };
 
 const AFFIX = {
@@ -1932,7 +1935,9 @@ function fixedSpot(g, i) {
 /** 정예 사냥: one named champion of the ground's, far off, its own affix. */
 function eliteSpawn(g, i) {
   const G = A.G(), E = GOAL_TUNE.elite, aff = ground().elite[i % ground().elite.length] || 'swift';
-  const e = A.addEnemy(A.pickMonster(true), 'champ', { name: g.label.replace(/ ?셋 사냥$/, '').replace(/^고원 /, '') + ` ${i + 1}`, scale: E.scale }, ++G.packs,
+  // (prop 'mini': the ground's leader's own picture, so the name on it is the body seen — 수미산의 여섯 날개 데바, 도심의 칼날 처형자)
+  const who = g.prop === 'mini' && G.mini && G.mini.m ? G.mini : null;
+  const e = A.addEnemy(who ? who.m : A.pickMonster(true), 'champ', { name: g.label.replace(/ ?셋 사냥$/, '').replace(/^고원 /, '') + ` ${i + 1}`, scale: who ? Math.max(E.scale, who.scale || 1) : E.scale }, ++G.packs,
     fixedSpot(g, i) || spotNear(E.far[0] + i, E.far[1] + i));
   if (!e) return;
   affix(e, aff);
@@ -2142,8 +2147,10 @@ function goalTick(dt) {
   } else if (g.kind === 'duel') {
     if (!g.master && t >= g.next && g.step < g.n) {
       const who = G.mini || G.boss;
-      const e = A.addEnemy(who.m, 'mini', { name: `사범 ${g.step + 1}`, scale: 1.3 }, 0, spotNear(2, 3));
-      if (e) { e.goal = 'duel'; g.master = e; A.banner(`대련: 사범 ${g.step + 1}`); }
+      // (prop: the foe's name — 황룡사의 토우거인; none: 무림 수련장's 사범)
+      const nm = `${g.prop || '사범'} ${g.step + 1}`;
+      const e = A.addEnemy(who.m, 'mini', { name: nm, scale: Math.max(1.3, who.scale || 1) }, 0, spotNear(2, 3));
+      if (e) { e.goal = 'duel'; g.master = e; A.banner(`${g.prop ? '맞대결' : '대련'}: ${nm}`); }
     }
     if (g.master) {
       // The crowd holds back while the master fights.
@@ -2435,6 +2442,7 @@ function goalSpot() {
     const p = G.player, es = G.enemies.filter(o => o.goal === 'elite' && o.hp > 0).sort((a, b) => Math.hypot(a.tx - p.tx, a.ty - p.ty) - Math.hypot(b.tx - p.tx, b.ty - p.ty));
     return es[0] ? [es[0].tx, es[0].ty] : null;
   }
+  if (g.kind === 'duel') return g.master && g.master.hp > 0 ? [g.master.tx, g.master.ty] : null; // (맞대결: the foe itself)
   if (g.kind === 'streak') return g.ring && g.ring.at;
   if (g.kind === 'relay') return g.items[0] && g.items[0].at;
   if (g.kind === 'survive' && g.items.length) { const p = G.player; const it = g.items.slice().sort((a, b) => Math.hypot(a.at[0] - p.tx, a.at[1] - p.ty) - Math.hypot(b.at[0] - p.tx, b.at[1] - p.ty))[0]; return it.at; }
