@@ -3218,6 +3218,7 @@ export function initHunt(api) {
     open, line, cam, drawMap, minimap, flowDirs, reach, spawnTile, ambient, sweep, sweepKill, MODES, starTotal,
     world, speedK, cdK, tryExecute, react, elemOf, dash, cancel, chainPower, hurtTaken, grade, trainTried, firstPicks, slamFell, SLAM, FORM,
     TERR, terrShare, campIdle, rewardK, comboGap, radar, camps, holdRing,
+    bossPatternsOf: id => BOSS_PATTERNS[id] || null, // (game.js BOSS_SIGNATURE: a hunting boss's own blow for its signature)
     arenaAt: (G, id) => arenaStart(G, id), // (심연 개편: 레이드 '피의 제단'이 그 땅의 걷는 칸 위에서)
     tick(dt) { tick(dt); },
     PACE, PATHS,
