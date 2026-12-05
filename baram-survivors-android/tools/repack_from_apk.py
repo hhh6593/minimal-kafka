@@ -188,6 +188,7 @@ def main():
     ytown_add(gear, assets, man)
     ymat_add(gear, assets, man)
     yraid_add(gear, assets, man)
+    ysetform_add(gear, assets, man)
     ext_props_add(gear, assets, man)
     ybgm_hq_add(gear, assets, man)
     floor_calm(assets)
@@ -706,6 +707,26 @@ def ybgm_hq_add(gear, assets, man):
             shutil.copyfile(src, os.path.join(assets, b["file"]))
             n += 1
     print(f"{n} bgm from ybgm_hq")
+
+
+def ysetform_add(gear, assets, man):
+    """세트옷 몬스터 (2026-12-05, GEAR_DIR/ysetform_add/: tools/setform_assets.py units): 원작 스타일룸 세트옷의 변신 모습을 4방향 ×
+    서기·걷기·공격·마법(cast 줄)으로 받은 유닛 시트(yunit/<id>.webp — 무손실 WebP), 카드 그림(mon/<id>.png), 매니페스트 monsters·yunit 항목.
+    어느 보스가 입는지는 web/js/setform.js (빌드에 시트가 있을 때만)."""
+    ud = os.path.join(gear, "ysetform_add", "yunit")
+    if not os.path.isfile(os.path.join(ud, "index.json")):
+        return
+    idx = json.load(open(os.path.join(ud, "index.json"), encoding="utf-8"))
+    have = {x["id"]: x for x in man["monsters"]}
+    for mid, u in idx.items():
+        shutil.copyfile(os.path.join(ud, mid + ".webp"), os.path.join(assets, "yunit", mid + ".webp"))
+        shutil.copyfile(os.path.join(gear, "ysetform_add", "mon", mid + ".png"), os.path.join(assets, "mon", mid + ".png"))
+        man.setdefault("yunit", {})[mid] = {k: u[k] for k in ("cell", "foot", "anims", "cols", "foot_w", "ext", "hd", "body_h") if k in u}
+        if mid in have:
+            have[mid].update({"w": u["w"], "h": u["h"], "name": u["name"]})
+        else:
+            man["monsters"].append({"id": mid, "w": u["w"], "h": u["h"], "pages": [], "name": u["name"], "quick": False})
+    print(f"{len(idx)} set-form units from ysetform_add")
 
 
 def ysfx_add(gear, assets, man):
