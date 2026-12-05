@@ -22,6 +22,7 @@ import { guideSteps, openGuide, guideOpen, closeGuide } from './warguide.js';
 import { frameBox, drawLayers, dyeImage, dropCostume, aiCostume, loadCostumes } from './costume.js';
 import { raidField, raidSeals, sealGuard } from './abyss.js';
 import { AI_TITLES, AI_GRAND_TITLES, titleHtml, titleK } from './titles.js'; // 칭호: the AI's, and the hero's on the boards
+import { wbInit, wbReady, wbStart, wbTick, wbInvuln, wbClampHp, wbDraw, wbBody, wbSheets, wbDie, WB_NAME, WB_PHASES } from './worldboss.js'; // 「쟁」 월드 보스
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the fighters' words by situation, persona and class
 import { gwoeWeek, isMend, movesSelf, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
 import { SPECIAL, specialBase, specialName, DRAGON_LOOK, ABYSS_BASE, STAR_MAX, cpScale, cpUnscale, raidRec, raidRecOn } from './items.js';
@@ -336,6 +337,8 @@ export function initWar(api) {
   };
   War.release = releaseWar;
   window.__memBoard = () => toggleBoard(); // test (memory): the war's 현황 (문파원 목록, their portraits)
+  // test: the world boss's sheets decoded now (what is held: one form at a time, the next warmed near its threshold)
+  window.__wbMem = () => { const by = {}; let mb = 0; for (const k in A.images) { const im = A.images[k]; if (!k.startsWith('ywboss/') || !im || !im.width) continue; const m = im.width * im.height * 4 / 1048576; mb += m; const f = k.split('/')[1].split('_').slice(0, 2).join('_'); by[f] = Math.round((by[f] || 0) + m); } return { mb: Math.round(mb), by }; };
   window.__warMem = () => ({ frames: frames.size, maps: mapBms.size, labels: labels.size, plates: plates.size, portraits: portraits.size, hud: hudPics.size, glow: glowPics.size });
   return War;
 }
@@ -349,6 +352,7 @@ function releaseWar(all) {
   for (const [path, bm] of mapBms) { if (bm && bm.close) bm.close(); mapBms.delete(path); }
   for (const m of [labels, plates, hudPics, glowPics]) { for (const v of m.values()) { const pic = v && (v.pic || v.c || v); if (pic && pic.close) pic.close(); } m.clear(); }
   portraits.clear();
+  for (let ph = 0; ph < WB_PHASES.length; ph++) wbFree(ph); // (「쟁」 월드 보스's sheets)
   if (all) {
     for (const e of frames.values()) freePic(e && e.pic);
     frames.clear();
@@ -1131,7 +1135,8 @@ export const War = {
     const G = A.G(), W = G.war;
     if (!W || !(dmg > 0)) return dmg;
     // 「쟁」: no blow into or out of a camp.
-    if (campSafe(W) && e && e.war && !e.gate && (e.team === 0 || inCamp(W, e) || inCamp(W, W.hero))) return 0; // (nor on its own guild: a status ticking on one; 「쟁」 and 통합 대항전) // (nor on its own guild: a status ticking on one)
+    if (campSafe(W) && e && e.war && !e.gate && (e.team === 0 || inCamp(W, e) || inCamp(W, W.hero))) return 0;
+    if (e && e.spawnG > G.t) return 0; // (쉼 없는 싸움: just up at its camp or raised) // (nor on its own guild: a status ticking on one; 「쟁」 and 통합 대항전) // (nor on its own guild: a status ticking on one)
     const win = W.rawWin || (W.rawWin = []);
     win.push([G.t, dmg]);
     W.rawSum = (W.rawSum || 0) + dmg;
@@ -1146,7 +1151,8 @@ export const War = {
     const out = (rate > target ? dmg * target / rate : dmg) * (W.sbuff ? shrineK(W, W.hero, e) : 1);
     if (!W.jaeng) return out;
     // 「쟁」: the guild's 역습 and the seals' gift count for the hero too; a hero away barely scratches.
-    return out * (e && e.kind === 'boss' ? jaengBossK(W, 0) : W.comeback[0]) * (afk() ? JAENG.afkK : 1);
+    const j = out * (e && e.kind === 'boss' ? jaengBossK(W, 0) : W.comeback[0]) * (afk() ? JAENG.afkK : 1);
+    return e && e.wb ? wbTake(W, e, j, false) : j;
   },
   heroDown: () => heroDown(),
   /**
@@ -1194,6 +1200,10 @@ export const War = {
   mobDown: e => mobDown(e),
   mobSpot: () => mobSpot(),
   jaengBodies: () => jaengBodies(),
+  /** 「쟁」 월드 보스 (game.js draw loop): its form's sheet at its feet; false when not drawn (the sheet not in yet). */
+  drawWb: (e, lx, ly) => wbDraw(A.ctx, e, A.G().t, e.x + (lx || 0) * 0.4, e.y + (ly || 0) * 0.4, { face: e.face || -1 }),
+  /** The bodies a raid mechanic (raidmech.js) falls on: the raid's party; in 「쟁」 every guild's fighters about the boss. */
+  mechCrowd: () => { const G = A.G(), W = G.war; return W && W.jaeng ? (W.boss ? jaengBodies().filter(b => d2(b, W.boss) < WB.crowdR) : []) : G.party; },
   cam: (cx, cy) => {
     const G = A.G(), m = G.war.map, VW = A.VW(), VH = A.VH();
     // (test, the raid GIFs: window.__raidCam — the camera between the boss and the hero, the boss's side weighed more)
@@ -1317,6 +1327,7 @@ function update(dt) {
   if (!G.dead) h.aliveT = (h.aliveT || 0) + dt;
   if (afk()) W.afkT = (W.afkT || 0) + dt;
   heroRole(W, dt);
+  warRoles(W);
   if (G.dead && W.heroBack && G.t >= W.heroBack) heroUp(W);
   if (W.jaeng) jaengTick(W, dt);
   else if (W.grand) grandTick(W, dt);
@@ -1398,7 +1409,7 @@ function tickBody(W, b, dt) {
     if (b.play && b.team === 0 && Math.random() < 0.006) personaTalk(W, b);
   }
   if (!b.moving && b.stun <= 0 && !b.dest && !b.troop && !b.cmdr) spread(W, b);
-  if (!b.moving && b.stun <= 0 && b.dest) walk(W, b);
+  if (!b.moving && b.stun <= 0 && b.dest && !(b.rootT > G.t)) walk(W, b);
 }
 
 /** One tile toward the body's destination along the field's paths; through its own side, round a foe. */
@@ -1825,9 +1836,10 @@ function think(W, b) {
   // The timid: tucked behind a wall or in a corner while the odds are bad (hideThink).
   if (hideThink(W, b, order)) return;
   // Low: back to a healer or the camp; back in once mended.
-  if (b.state !== 'retreat' && k < retreatAt(b, 0.2, 0.3) && !b.carry) {
+  // (쉼 없는 싸움: a 방해 떼 does not fall back — it falls, rises and goes again)
+  if (b.state !== 'retreat' && k < retreatAt(b, 0.2, 0.3) && !b.carry && b.wrole !== 'swarm') {
     b.state = 'retreat';
-    chat(W, b, 'low', '@war.heal', { every: 10, p: 0.5, emo: Math.random() < 0.3 ? 'dizzy' : null });
+    chat(W, b, 'low', b.wrole === 'carry' ? '@war.needHeal' : '@war.heal', { every: 10, p: 0.5, emo: Math.random() < 0.3 ? 'dizzy' : null });
   }
   if (b.state === 'retreat') {
     if (k > 0.75) { b.state = 'go'; b.retreatTo = undefined; }
@@ -1845,6 +1857,8 @@ function think(W, b) {
       return;
     }
   }
+  // 그때그때의 역할 (쉼 없는 싸움): 방해 떼, 저주, 탱.
+  if (order.kind !== 'rally' && roleThink(W, b, order)) return;
   // 전장의 역할 (warrank): the hold on the other side's ace, the focus on it held, the peel, the ace's own fight.
   if (partThink(W, b, order)) return;
   // 분대 전술: lying in wait (ambushThink), or falling back to gather (재집결: only what is in reach is struck).
@@ -2084,9 +2098,8 @@ function thinkHealer(W, b, order) {
     }
     if (G.t - (b.calledT || -9) > 6) { b.calledT = G.t; talk(W, b, '@war.peel'); }
   }
-  // Revive a fallen mate close by.
-  const ghost = b.cd.r <= 0 && W.ghosts.find(g => g.b.team === b.team && !g.b.cmdr && !g.b.hero && d2(g, b) < (W.raid ? 7 : 5) && A.G().t - g.t < (W.raid ? 12 : 6));
-  if (ghost) { revive(W, b, ghost); return; }
+  // Revive a fallen mate close by (쉼 없는 싸움: walked to and raised over a moment — medicRevive).
+  if (medicRevive(W, b)) return;
   // The hero raised, a buff on a mate, mana (see partyCasts).
   if (!close && partyCasts(W, b)) return;
   // Whom to mend: the most in need near, the tank first while it is being struck (the hero too,
@@ -2172,6 +2185,9 @@ function healerAnchor(W, b, sq, order) {
   const G = A.G();
   // (통합 대항전: our carrier, when it is near — the healers keep to it)
   if (W.grand) { const c = carrierOf(W, b.team); if (c && (c.hero ? !G.dead : !c.dead) && d2(b, c.hero ? W.hero : c) < 12) return c.hero ? W.hero : c; }
+  // (쉼 없는 싸움: a 치유 keeps to a 지존 of its side)
+  const ward = medicWard(W, b);
+  if (ward) return ward;
   if ((b.pocket || order.kind === 'follow') && !G.dead) return W.hero;
   let best = null, bd = 1e9;
   for (const m of W.alive[b.team]) {
@@ -2657,6 +2673,8 @@ function hit(W, src, t, dmg) {
   if (src.starLean) dmg *= 1 + src.starLean;
   if (src.ambushT > G.t) dmg *= AMBUSH_K; // (기습: a sprung 매복's first seconds) // (강화: the weapon's ★ over the armour's, aiStars)
   if ((W.raid || W.mobs) && !t.war && !t.hero) return raidHit(W, src, t, dmg);
+  if (t.spawnG > G.t) return; // (쉼 없는 싸움: just up at its camp or raised)
+  if (src.despairT > G.t) dmg *= ROLE_ST.despair; // (절망: its blows weaker)
   if (src.dead && !src.cmdr) dmg *= 0.5;
   if (W.diag && src.team >= 1 && !t.gate) {
     W.diag.atk[t.hero ? 'hero' : t.role === 'tank' && !t.cmdr ? 'tank' : 'other']++;
@@ -2795,6 +2813,7 @@ function healBody(W, src, m, n) {
     // hero): in a war it is the hero's share as it is. (It was turned from the field's units as
     // well, so the hero got its share times its life over a fighter's — about half a mend.)
     const hn = W.raid ? n / W.refHp * G.player.maxHp : n;
+    if (!W.raid) (W.hero.healBy || (W.hero.healBy = new Map())).set(src, G.t);
     const before = G.player.hp;
     A.heal(hn, false, true);
     const got = (G.player.hp - before) / G.player.maxHp * W.refHp;
@@ -2805,6 +2824,7 @@ function healBody(W, src, m, n) {
   }
   // (The raider marked for the hero healer's 집중 치유 is mended by the others at a quarter.)
   if (m.mark && !src.hero) n *= 0.25;
+  if (!W.raid) (m.healBy || (m.healBy = new Map())).set(src, G.t);
   n = Math.min(n, m.maxHp - m.hp);
   if (n <= 0) return;
   if (W.diag && !src.hero && m.team === 0 && !W.raid) W.diag.heal[m.role === 'tank' && !m.cmdr ? 'tank' : 'other'] += n / W.refHp;
@@ -2837,7 +2857,8 @@ function credit(b, what, n) {
  *  the same share for a hero of 1.5만 and one of 3만 within a fifth: a 3.2만 hero beat a 7.6만 AI one to one 5 in 8. */
 function heroWarShare(W, dmg) {
   const G = A.G();
-  return dmg / (W.refHp * fighterHpK('dps', G.cls) * Math.max(0.3, W.heroPw || 1)) * WAR_FAIR.hpK;
+  // (쉼 없는 싸움: its life as an AI's of its strength, lifeK)
+  return dmg / (W.refHp * fighterHpK('dps', G.cls) * lifeK(Math.max(0.3, W.heroPw || 1))) * WAR_FAIR.hpK;
 }
 /**
  * What game.js hurtPlayer lets through of the share heroWarShare asks (its 방어 — gear, in its 전투력 already —, the
@@ -3032,12 +3053,13 @@ function kill(W, f, killer) {
   const at = list.indexOf(f);
   if (at >= 0) list.splice(at, 1);
   // A raider lies longer (a healer can raise it meanwhile) and longer still once the boss rages.
-  const respawnK = W.jaeng ? jaengRise(W, f.team, f.stats.deaths) : W.raid ? 14 + Math.min(8, W.t / 40) + (G.enraged ? 12 : 0)
+  // (쉼 없는 싸움 2026-12-05: 대항전·「쟁」 every fighter back in RISE.sec — riseOf; the 진영대장 and the guards as before)
+  const respawnK = !W.raid && !f.cmdr && !f.troop ? riseOf(W, f) : W.jaeng ? jaengRise(W, f.team, f.stats.deaths) : W.raid ? 14 + Math.min(8, W.t / 40) + (G.enraged ? 12 : 0)
     : (f.cmdr ? 40 : f.troop ? 25 : 7 + Math.min(6, W.t / 60)) + (W.slowRise === f.team ? 5 : 0)
       // 대장전 is scored in kills: a guild well ahead rises a little slower, one well behind a little
       // sooner (a lead fed itself — fewer foes up, more kills — to 180 : 90 either way).
       + (W.mode === 'commander' && !f.cmdr && !f.troop ? clamp((W.score[f.team] - W.score[1 - f.team]) / 12, -3, 3) : 0);
-  f.respawnAt = W.mode === 'commander' && f.cmdr ? 0 : G.t + Math.max(3, respawnK - (!W.raid && !f.cmdr ? gk(W, 'rise', f.team) : 0));
+  f.respawnAt = W.mode === 'commander' && f.cmdr ? 0 : G.t + (!W.raid && !f.cmdr && !f.troop ? respawnK : Math.max(3, respawnK - (!W.raid && !f.cmdr ? gk(W, 'rise', f.team) : 0)));
   f.dest = null;
   f.target = null;
   W.ghosts.push({ b: f, tx: f.tx, ty: f.ty, x: f.x, y: f.y, t: G.t, until: f.respawnAt || G.t + 3 });
@@ -3047,11 +3069,15 @@ function kill(W, f, killer) {
   // The killer and those who struck it within six seconds (for a tenth of its life at least, so
   // a sweep that grazed it does not count): kills and assists.
   const by = killer && killer.team !== f.team ? killer : f.lastHitBy;
-  if (by && by.stats) { credit(by, 'kills', 1); W.teams[by.team].kills++; }
+  const kv = killValue(W, f, by);
+  if (by && by.stats) { credit(by, 'kills', kv); W.teams[by.team].kills++; }
   if (W.diag && by) { const k = by.style === 'hunter' ? 'hunterKills' : by.style === 'diver' && f.role === 'healer' ? 'diverKills' : null; if (k) W.diag[k] = (W.diag[k] || 0) + 1; if (f.duel && f.duel.with === by && f.duel.until > G.t) W.diag.duelKills = (W.diag.duelKills || 0) + 1; }
   const dealt = f.dmgBy || new Map();
   for (const [who, t] of f.hitBy) if (who !== by && who.team !== f.team && G.t - t < 6 && (dealt.get(who) || 0) >= f.maxHp * 0.1) credit(who, 'assists', 1);
-  if (W.jaeng) { jaengPk(W, f, by); if (G.aggro === f) G.aggro = raidAggro(); }
+  if (!W.raid) helpAssists(W, f, by, dealt);
+  if (window.__warLog) warLog(W, f, by);
+  if (W.jaeng) { jaengPk(W, f, by, kv); if (G.aggro === f) G.aggro = raidAggro(); }
+  if (!W.raid) roleFall(W, f, by);
   partFall(W, f, by);
   f.hitBy.clear();
   dealt.clear();
@@ -3064,7 +3090,7 @@ function kill(W, f, killer) {
   if (heroIn || (W.hero.stats && [...f.hitBy.keys()].includes(W.hero))) A.gainXp(Math.max(3, A.xpFor(G.player.lvl) / (W.role === 'dps' ? 6 : 9)));
   if (onScreen(f) && A.M().fx.h_kill && A.fxBudget('kill', 6)) A.fxOn('h_kill', f, { scale: f.cmdr ? 1.2 : 0.7 });
   if (!f.troop) W.feed.push({ t: G.t, a: by ? by.name || (by.m && by.m.name) || '몬스터' : '?', at: by && by.team !== undefined ? by.team : W.teamIds ? -1 : 1 - f.team, b: f.name, bt: f.team, big: !!f.cmdr });
-  if (W.mode === 'commander' && !f.troop && by) W.score[by.team] += f.cmdr ? 0 : ((W.rule && W.rule.killPts) || 1);
+  if (W.mode === 'commander' && !f.troop && by) W.score[by.team] += f.cmdr ? 0 : ((W.rule && W.rule.killPts) || 1) * kv * RISE.killPts;
   // 혈풍 (주간 규칙): the one who felled it gets back a part of its life.
   if (W.rule && W.rule.killHeal && by && !W.raid) {
     if (by === W.hero) { if (!G.dead) G.player.hp = Math.min(G.player.maxHp, G.player.hp + G.player.maxHp * W.rule.killHeal * War.heroHealK()); }
@@ -3091,6 +3117,13 @@ function kill(W, f, killer) {
   }
 }
 
+/** Test (balance runs): each fall — who, its 전투력, how long it stood, who felled it and how many foes struck it in six seconds. */
+function warLog(W, f, by) {
+  const G = A.G(), foes = new Set();
+  for (const [who, t] of f.hitBy) if (who && who.team !== f.team && G.t - t < 6) foes.add(who);
+  const cpOfB = b => b ? (b.hero ? W.heroCp : b.cp || 0) : 0;
+  window.__warLog.push({ t: +W.t.toFixed(1), team: f.team, hero: !!f.hero, cp: cpOfB(f), life: +(W.t - (f.upT || 0)).toFixed(1), by: by ? (by.war || by.hero ? cpOfB(by) : -1) : 0, byHero: !!(by && by.hero), n: foes.size });
+}
 function respawn(W, b) {
   const G = A.G();
   b.dead = false;
@@ -3102,6 +3135,8 @@ function respawn(W, b) {
   b.state = 'go';
   b.taunt = null;
   b.upT = W.t;
+  b.rootT = b.despairT = 0;
+  if (!W.raid) b.spawnG = G.t + RISE.guard; // (쉼 없는 싸움: a moment untouchable at its camp)
   const at = b.home || W.teams[b.team].spawn;
   placeBody(W, b, at);
   listOf(b.team).push(b);
@@ -3111,15 +3146,22 @@ function respawn(W, b) {
 function revive(W, healer, g) {
   const G = A.G(), b = g.b;
   if (!b.dead) return;
-  if (healer.cd) healer.cd.r = 18;
+  if (healer.cd) healer.cd.r = W.raid ? 18 : RISE.reviveCd;
   b.respawnAt = 0;
   b.dead = false;
   b.down = false;
-  b.hp = b.maxHp * 0.4;
+  b.hp = b.maxHp * (W.raid ? 0.4 : 0.5);
+  b.upT = W.t;
+  b.stun = b.slow = b.curse = 0;
+  b.rootT = b.despairT = 0;
+  if (!W.raid) b.spawnG = G.t + 1;
   placeBody(W, b, [g.tx, g.ty]);
   listOf(b.team).push(b);
   W.ghosts = W.ghosts.filter(x => x !== g);
-  credit(healer, 'revives', 1);
+  // (쉼 없는 싸움: the same one raised again within half a minute counts half)
+  credit(healer, 'revives', !W.raid && G.t - (b.raisedT || -99) < 30 ? 0.5 : 1);
+  b.raisedT = G.t;
+  if (!W.raid) { W.rstat = W.rstat || { rev: 0, revJz: 0 }; W.rstat.rev++; if (b.jz) W.rstat.revJz++; }
   shout(W, healer, '부활');
   if (onScreen(b)) A.addFx(A.FX.revive, b.x, b.y + 2, { anchor: 'bottom' });
   if (healer.team === 0) chat(W, healer, 'revive', '@war.revive', { every: 10, p: 0.6 });
@@ -3137,9 +3179,12 @@ function heroDown() {
   p.hp = 0;
   W.hero.stats.deaths++;
   const by = W.hero.lastHitBy;
-  if (by && by.team >= 1) { credit(by, 'kills', 1); W.teams[by.team].kills++; if (W.mode === 'commander') W.score[1]++; }
+  const kv = killValue(W, W.hero, by);
+  if (by && by.team >= 1) { credit(by, 'kills', kv); W.teams[by.team].kills++; if (W.mode === 'commander') W.score[1] += kv * RISE.killPts; }
   for (const [who, t] of W.hero.hitBy) if (who !== by && G.t - t < 6) credit(who, 'assists', 1);
-  if (W.jaeng) jaengPk(W, W.hero, by);
+  if (window.__warLog) warLog(W, W.hero, by);
+  if (W.jaeng) jaengPk(W, W.hero, by, kv);
+  if (!W.raid) { helpAssists(W, W.hero, by, new Map()); roleFall(W, W.hero, by); }
   if (W.grand && W.hero.relic) relicDrop(W, W.hero, by);
   W.hero.hitBy.clear();
   if ((W.raid || W.jaeng) && G.aggro === p) G.aggro = raidAggro();
@@ -3159,7 +3204,9 @@ function heroDown() {
     }
     W.revivesLeft--;
   }
-  W.heroBack = G.t + (W.jaeng ? jaengRise(W, 0, W.hero.stats.deaths) : W.raid ? 9 + Math.min(8, W.t / 45) : 7 + Math.min(6, W.t / 60)) - (W.raid ? 0 : gk(W, 'rise'));
+  // (쉼 없는 싸움: 대항전·「쟁」 back in RISE.sec, as every fighter)
+  W.heroBack = G.t + (W.raid ? 9 + Math.min(8, W.t / 45) : RISE.sec);
+  W.heroDownT = G.t;
   W.ghosts.push({ b: W.hero, tx: p.tx, ty: p.ty, x: p.x, y: p.y, t: G.t, until: W.heroBack });
   A.say(`쓰러졌습니다… ${Math.ceil(W.heroBack - G.t)}초 뒤 진영에서 다시 일어납니다.${W.raid && W.revivesLeft !== undefined ? ` (남은 부활 ${W.revivesLeft}회)` : ''}`, 'warn');
   A.audio().play('lose');
@@ -3174,6 +3221,7 @@ function heroUp(W) {
   G.buffs.guard = G.t + 3;
   const sp = W.teams[0].spawn;
   heroTo(sp[0], sp[1]);
+  W.hero.upT = W.t;
   A.addFx(A.FX.revive, 0, 2, { follow: true, anchor: 'bottom' });
   A.say('진영에서 다시 일어났습니다.', 'sys');
 }
@@ -3903,13 +3951,14 @@ function applyPersonas(W) {
       // (4.1만) met 삼류 중심 (3.1만) 10% stronger in blows and life alike, the same make winning most wars.)
       // (Its floor 0.8 → 0.85 with the strong hero falling now: its guild no longer leaned on an untouchable hero.)
       const sideK = clamp(Math.pow(fieldCp / W.heroCp, 0.35), 0.85, 1.35) * Math.pow(meanCp / fieldCp, FLAVOUR) * (team !== 0 && !W.raid ? W.foeK || 1 : 1);
-      own.forEach((b, i) => { b.pw = ind[i] / mi * sideK; b.maxHp = b.hp = W.refHp * fighterHpK(b.role, b.cls) * b.pw * (1 - (b.starLean || 0)) * aiStyleHp(b); });
+      // (쉼 없는 싸움 2026-12-05: the life by lifeK — steeper than the blows, the weak fall fast to the strong)
+      own.forEach((b, i) => { b.pw = ind[i] / mi * sideK; b.maxHp = b.hp = W.refHp * fighterHpK(b.role, b.cls) * lifeK(b.pw) * (1 - (b.starLean || 0)) * aiStyleHp(b); });
       // The hero by the same rule, as one of its guild (heroCap: its credit kept to what a fighter of its 전투력 earns);
       // the player's other classes too.
       if (team === 0) {
         W.heroPw = specPw(W.heroCp, meanCp) / mi * sideK;
         W.heroSideK = sideK;
-        for (const b of list) if (b.alt && b.cp) { b.pw = Math.pow(b.cp / meanCp, CP_EXP) / mi * sideK; b.maxHp = b.hp = W.refHp * fighterHpK(b.role, b.cls) * b.pw; }
+        for (const b of list) if (b.alt && b.cp) { b.pw = Math.pow(b.cp / meanCp, CP_EXP) / mi * sideK; b.maxHp = b.hp = W.refHp * fighterHpK(b.role, b.cls) * lifeK(b.pw); }
       }
     }
     warmKitFx(W);
@@ -5903,6 +5952,370 @@ function soloThink(W, b, order) {
   return true;
 }
 
+// ------------------------------------------------ 쉼 없는 싸움: 3초 부활, 전투력만큼의 몸, 그때그때의 역할 (2026-12-05)
+// 사용자 "대항전에서는 가장 약한 캐릭도 탱탱해서 잘 안 죽는 거 같고 … 쟁하고 대항전에서는 부활 제한 없이, 부활 쿨도 3초 정도로 짧게 해서 모두 쉼 없이
+// 싸우고 … 약한 캐릭들은 몰래 돌아다니거나 떼로 다니면서 상태이상 걸어서 지존 캐릭을 방해하고 죽고 반복하면서 지원하고, 도사는 지존 캐릭 힐해주고
+// 부활시켜주고, 마도사나 주술사는 디버프 걸고, 탱커는 격투가 … 직업으로 딱 정할 필요는 없고. 상황 연출이 좀 부족함."
+//  - RISE: every fighter of a war or a 「쟁」 (the hero too) up again at its camp in RISE.sec, as often as it falls, untouchable RISE.guard s
+//    there; a 지존 that falls with a 치유 of its side near lies RISE.wait s for the 부활 (raised where it fell, at half its life).
+//  - LIFE: the life by the strength to LIFE.exp (the blows stay as the strength): a 1.3만 among 7만 lies at a fifth of the life it had,
+//    a 12만 at about its own — the weak fall in a few blows of a 지존, five of them on it with their holds bring it down.
+//  - KILLV: a kill's worth by the felled one's strength over the killer's (KILLV.exp), less for felling the same one again within
+//    KILLV.repT s; the help (a status put on it, a mend on its killer) is an assist (helpAssists).
+//  - WROLE (warRoles every WROLE.every s): each fighter's part now, by its 전투력 among its side, its class and the moment:
+//    지존 (carry: the side's top), 탱 (guard: 격투가·전사·도깨비 and the shields, by its 지존: peels, stands in the way), 치유 (medic: follows
+//    a 지존, mends it, raises the fallen — 부활 갑니다), 저주 (hex: 마도사·주술사·책사, slows, curses and saps the foe's 지존), and the weak of
+//    any class in 방해 떼 (packs of 3~6: gather, go round by a side way, swarm a 지존 with their holds, fall, rise, go again).
+const RISE = { sec: 3, wait: 6, guard: 1.5, raise: 1.2, reviveCd: 7, killPts: 1 };
+const LIFE = { exp: 1.35, k: 0.92 };
+const lifeK = pw => LIFE.k * Math.pow(Math.max(0.05, pw || 1), LIFE.exp);
+const KILLV = { lo: 0.4, hi: 1.6, exp: 0.5, rep: 0.6, repT: 60 };
+const WROLE = {
+  every: 1.5, jzTop: 0.15, jzOver: 1.12, weakQ: 0.4, weakUnder: 0.85,
+  pack: { min: 3, max: 6, seek: 24, near: 6, gather: 5, hex: [3.5, 5.5], rootN: 3, rootSec: 1.2, rootImm: 3.5 },
+  guardR: 9, hexR: 9, hexEvery: [4.5, 6.5], medicR: 14, reviveR: 9,
+  tank: ['warrior', 'monk', 'dokkaebi'], hex: ['mage', 'magus'],
+};
+// The holds and the hexes the roles put on (ROLE_ST): seconds, and 절망's cut of the blows.
+const ROLE_ST = { slow: 2.5, curse: 4, despairSec: 4, despair: 0.8, stun: 0.8 };
+
+function riseOf(W, f) {
+  const G = A.G();
+  // A 지존 felled near a 치유 of its side waits for the 부활 (the 치유 sees it lie and comes).
+  if (f.jz && W.alive[f.team].some(m => m.wrole === 'medic' && !m.hero && d2(m, f) <= WROLE.reviveR)) {
+    if (f.team === 0) A.later(0.5, () => { if (!W.over && f.dead) chat(W, f, 'needRez', '@war.needRez', { every: 10, p: 0.8 }); });
+    return RISE.wait;
+  }
+  return RISE.sec + rnd(0, 0.4) + (G.enraged && W.jaeng ? 1 : 0);
+}
+/** A kill's worth (KILLV): the felled one's strength over the killer's, less again for the same one within a minute. */
+function killValue(W, f, by) {
+  const G = A.G();
+  if (W.raid || !by || !by.stats || by.team === f.team) return 1;
+  const pw = x => Math.max(0.15, x.hero ? W.heroPw || 1 : x.pw || 1);
+  const rel = clamp(Math.pow(pw(f) / pw(by), KILLV.exp), KILLV.lo, KILLV.hi);
+  const log = by.killLog || (by.killLog = new Map());
+  const was = (log.get(f) || []).filter(t => G.t - t < KILLV.repT);
+  was.push(G.t);
+  log.set(f, was);
+  return rel / (1 + KILLV.rep * (was.length - 1));
+}
+/** The help in a fall: who put a status on the felled within six seconds, who mended its killer within five — an assist each. */
+function helpAssists(W, f, by, dealt) {
+  const G = A.G(), done = new Set([by]);
+  for (const [who] of f.hitBy) if (who !== by && G.t - (f.hitBy.get(who) || -9) < 6 && (dealt.get(who) || 0) >= f.maxHp * 0.1) done.add(who);
+  if (f.debBy) for (const [who, t] of f.debBy) if (!done.has(who) && who.team !== f.team && G.t - t < 6 && who.stats) { done.add(who); credit(who, 'assists', 1); }
+  if (by && by.healBy) for (const [who, t] of by.healBy) if (!done.has(who) && G.t - t < 5 && who.stats && who.team === by.team) { done.add(who); credit(who, 'assists', 0.5); }
+  if (f.debBy) f.debBy.clear();
+}
+
+/** Every WROLE.every s: who is a 지존 on each side, each fighter's part, and the 방해 떼. */
+function warRoles(W) {
+  const G = A.G();
+  if (W.raid || G.t < (W.wroleT || 0)) return;
+  W.wroleT = G.t + WROLE.every;
+  W.jz = W.jz || {};
+  W.packs = W.packs || [];
+  for (const team of teamsOf(W)) {
+    const own = W.bodies.filter(b => b.team === team && b.cls && !b.cmdr && !b.troop);
+    if (!own.length) continue;
+    const cps = own.map(b => b.cp || 0).concat(team === 0 ? [W.heroCp || 0] : []).sort((a, b) => b - a), n = cps.length;
+    const med = cps[Math.floor(n / 2)];
+    const jzCut = Math.max(cps[Math.max(0, Math.round(n * WROLE.jzTop) - 1)], med * WROLE.jzOver);
+    const weakCut = Math.min(cps[Math.min(n - 1, Math.floor(n * (1 - WROLE.weakQ)))], med * WROLE.weakUnder);
+    const jzs = [];
+    for (const b of own) {
+      b.jz = (b.cp || 0) >= jzCut;
+      if (b.jz) jzs.push(b);
+      const weak = !b.jz && (b.cp || 0) <= weakCut;
+      const tend = b.role === 'healer' ? 'medic' : b.role === 'tank' || (WROLE.tank.includes(b.cls.id) && !weak) ? 'guard' : b.role === 'support' || WROLE.hex.includes(b.cls.id) ? 'hex' : 'fight';
+      const was = b.wrole;
+      b.wrole = b.jz ? 'carry' : weak && b.role !== 'healer' && b.role !== 'tank' && !b.relic && !b.carry ? 'swarm' : tend;
+      if (was === 'swarm' && b.wrole !== 'swarm' && b.pack) packLeave(W, b);
+    }
+    if (team === 0) { W.heroJz = (W.heroCp || 0) >= jzCut; if (W.heroJz) jzs.push(W.hero); }
+    W.jz[team] = jzs;
+    // The 방해 떼: the weak not yet in one join the nearest with room, else make one.
+    const free = own.filter(b => b.wrole === 'swarm' && !b.pack);
+    for (const b of free) {
+      let best = null, bd = 1e9;
+      for (const pk of W.packs) {
+        if (pk.team !== team || pk.members.length >= WROLE.pack.max) continue;
+        const c = pk.c || [b.tx, b.ty], d = Math.hypot(c[0] - b.tx, c[1] - b.ty);
+        if (d < bd) { bd = d; best = pk; }
+      }
+      const loose = free.filter(x => x.wrole === 'swarm' && !x.pack).length;
+      if (!best && loose >= WROLE.pack.min) best = packMake(W, team);
+      if (!best) best = W.packs.filter(pk => pk.team === team).sort((a, c) => a.members.length - c.members.length)[0];
+      if (best) { best.members.push(b); b.pack = best; }
+    }
+  }
+  W.packs = W.packs.filter(pk => pk.members.length);
+  for (const pk of W.packs) packTick(W, pk);
+  // Who is swarmed (the 집중 mark): a 지존 two or more of a pack strike.
+  for (const team of teamsOf(W)) for (const b of W.jz[team] || []) b.swarmN = 0;
+  for (const pk of W.packs) if (pk.target && pk.phase === 'swarm') { const tt = pk.target; pk.target.swarmN = (pk.target.swarmN || 0) + pk.members.filter(m => !m.dead && d2(m, tt) <= 3).length; }
+}
+function packMake(W, team) {
+  const pk = { id: (W.packN = (W.packN || 0) + 1), team, members: [], phase: 'gather', t: A.G().t, target: null, via: null, c: null };
+  W.packs.push(pk);
+  return pk;
+}
+function packLeave(W, b) {
+  const pk = b.pack;
+  b.pack = null;
+  if (pk) pk.members = pk.members.filter(m => m !== b);
+}
+const packFoe = (W, pk) => { const t = pk.target; return t && (t.hero ? !A.G().dead : alive(t)) && !unseenHid(t) && !(campSafe(W) && inCamp(W, t)) ? t : null; };
+/** A pack's turn: its middle, its 지존 to go for, the way round, the swarm. */
+function packTick(W, pk) {
+  const G = A.G(), P = WROLE.pack, live = pk.members.filter(m => !m.dead);
+  pk.c = live.length ? [live.reduce((a, m) => a + m.tx, 0) / live.length, live.reduce((a, m) => a + m.ty, 0) / live.length] : null;
+  if (!pk.c) { pk.phase = 'gather'; pk.t = G.t; return; }
+  let t = packFoe(W, pk);
+  if (!t || Math.hypot(t.tx - pk.c[0], t.ty - pk.c[1]) > P.seek * 1.3) {
+    // The nearest 지존 of the other sides, one no other pack of ours is on if there is one.
+    let best = null, bs = 1e9;
+    for (const ft of teamsOf(W)) if (ft !== pk.team) for (const j of W.jz[ft] || []) {
+      if (j.hero ? G.dead : !alive(j)) continue;
+      if (unseenHid(j) || (campSafe(W) && inCamp(W, j))) continue;
+      const jj = j.hero ? W.hero : j, d = Math.hypot(jj.tx - pk.c[0], jj.ty - pk.c[1]);
+      if (d > P.seek) continue;
+      const s = d + (W.packs.some(o => o !== pk && o.team === pk.team && o.target === j) ? 8 : 0);
+      if (s < bs) { bs = s; best = j; }
+    }
+    if (best !== pk.target) { pk.target = best; pk.via = null; if (best && pk.phase === 'swarm') pk.phase = 'sneak'; }
+    t = best;
+  }
+  if (!t) { pk.phase = 'gather'; return; }
+  const tt = t.hero ? W.hero : t, dc = Math.hypot(tt.tx - pk.c[0], tt.ty - pk.c[1]);
+  const spread = live.reduce((a, m) => Math.max(a, Math.hypot(m.tx - pk.c[0], m.ty - pk.c[1])), 0);
+  if (pk.phase === 'gather') {
+    if ((live.length >= P.min && spread <= 4) || G.t - pk.t > P.gather || dc <= P.near) {
+      pk.phase = dc <= P.near ? 'swarm' : 'sneak';
+      pk.t = G.t;
+      // The way round: by a side way when the straight one is long (flankVia), else straight on.
+      const fv = dc > 12 ? flankVia(W, [Math.round(pk.c[0]), Math.round(pk.c[1])], [tt.tx, tt.ty], pk.team) : null;
+      pk.via = fv ? fv.via : null;
+      packSay(W, pk, pk.via ? '@war.sneak' : '@war.swarm', t);
+    }
+  } else if (pk.phase === 'sneak') {
+    if (pk.via && Math.hypot(pk.via[0] - pk.c[0], pk.via[1] - pk.c[1]) < 3) pk.via = null;
+    if (dc <= P.near) { pk.phase = 'swarm'; pk.t = G.t; packSay(W, pk, '@war.pin', t); }
+  } else if (pk.phase === 'swarm') {
+    if (dc > P.seek * 0.6) { pk.phase = 'sneak'; pk.via = null; }
+    else if (live.length < 2 && pk.members.length >= P.min) { pk.phase = 'gather'; pk.t = G.t; }
+    // 묶기: enough of the pack at it and it slowed — rooted a moment (then a while it does not take).
+    const on = live.filter(m => d2(m, tt) <= 1.8).length;
+    if (on >= P.rootN && (t.hero ? true : t.slow > 0) && G.t >= (t.rootImm || 0)) {
+      t.rootImm = G.t + P.rootSec + P.rootImm;
+      afflict(W, live.find(m => d2(m, tt) <= 1.8), t, 'root', P.rootSec);
+      if (W.rstat) W.rstat.roots = (W.rstat.roots || 0) + 1;
+      if (onScreen(tt)) shout(W, live[0], '묶었다');
+    }
+  }
+}
+/** A pack's word: over a member's head, in the chat when it is ours. */
+function packSay(W, pk, key, t) {
+  const live = pk.members.filter(m => !m.dead);
+  if (!live.length) return;
+  const b = pick(live), ctx = { name: t ? (t.hero ? W.hero.name : t.name) : '' };
+  if (pk.team === 0) chat(W, b, 'pack' + key, key, { every: 9, p: 0.85, ctx });
+  else if (d2(b, W.hero) < 12) talk(W, b, key, ctx);
+}
+/** A status put on by a role: on a fighter its own fields (the holds by holdCheck's limits), on the hero its statuses (game.js). */
+function afflict(W, src, t, kind, sec) {
+  const G = A.G();
+  if (!t || !src) return false;
+  if (t.hero) {
+    if (G.dead) return false;
+    if (kind === 'stun' || kind === 'root') {
+      if (G.t < (W.heroHoldImm || 0)) return false;
+      W.heroHoldImm = G.t + (kind === 'root' ? 1.2 : 0.8) + WAR_FAIR.holdImm;
+    }
+    A.heroStatus(kind === 'root' ? 'freeze' : kind, src);
+  } else {
+    if (kind === 'slow') t.slow = Math.max(t.slow || 0, sec);
+    else if (kind === 'curse') t.curse = Math.max(t.curse || 0, sec);
+    else if (kind === 'despair') t.despairT = Math.max(t.despairT || 0, G.t + sec);
+    else if (kind === 'root') t.rootT = Math.max(t.rootT || 0, G.t + sec);
+    else if (kind === 'stun') {
+      const was = t.stun || 0;
+      t.stun = Math.max(was, sec);
+      holdCheck(W, t);
+      t.stunPrev = t.stun;
+      if (!(t.stun > was + 0.05)) return false;
+    }
+  }
+  (t.debBy || (t.debBy = new Map())).set(src, G.t);
+  if (W.rstat) W.rstat.deb = (W.rstat.deb || 0) + 1;
+  return true;
+}
+/** What it puts on, by its kit: a hold where its kit holds, else in turn a slow, a curse, 절망. */
+function hexOf(b) {
+  if (b.ccKit === undefined) b.ccKit = (b.skills || []).find(sk => sk.d && (sk.d.stun || sk.d.hold || sk.d.freeze || sk.d.para)) || null;
+  b.hexI = ((b.hexI || 0) + 1) % 4;
+  if (b.ccKit && b.hexI === 0) return 'stun';
+  return ['slow', 'curse', 'despair', 'slow'][b.hexI];
+}
+function hexCast(W, b, t, kind) {
+  const tt = t.hero ? W.hero : t;
+  const ok = afflict(W, b, t, kind, kind === 'stun' ? ROLE_ST.stun : kind === 'despair' ? ROLE_ST.despairSec : ROLE_ST[kind]);
+  if (!ok) return false;
+  // its look: its holding skill, or its first spell, on the struck (a few at a time)
+  const sk = kind === 'stun' && b.ccKit ? b.ccKit : (b.skills || [])[0];
+  if (sk && (onScreen(b) || onScreen(tt)) && fxOk()) aiCast(W, b, sk.id, { at: tt, foes: [tt] });
+  if (onScreen(tt)) shout(W, b, { slow: '둔화', curse: '저주', despair: '절망', stun: '기절' }[kind]);
+  pose(b, 'cast');
+  face(b, tt);
+  return true;
+}
+
+/** A fighter's part this thought (think, before the war's own): true when it acted. */
+function roleThink(W, b, order) {
+  const G = A.G();
+  if (W.raid || !b.wrole || b.carry || b.relic || b.cmdr || b.troop) return false;
+  if (b.wrole === 'swarm') return swarmThink(W, b, order);
+  if (b.wrole === 'hex') return hexThink(W, b);
+  if (b.wrole === 'guard') return guardThink(W, b);
+  return false;
+}
+const jzAlive = j => j && (j.hero ? !A.G().dead : alive(j));
+function foeJzNear(W, b, r) {
+  let best = null, bd = r;
+  for (const ft of teamsOf(W)) if (ft !== b.team) for (const j of W.jz[ft] || []) {
+    if (!jzAlive(j) || unseenHid(j) || (campSafe(W) && inCamp(W, j))) continue;
+    const d = d2(b, j.hero ? W.hero : j);
+    if (d < bd) { bd = d; best = j; }
+  }
+  return best;
+}
+function swarmThink(W, b, order) {
+  const G = A.G(), pk = b.pack;
+  if (!pk || !pk.c) return false;
+  const t = packFoe(W, pk);
+  if (!t) return false;
+  const tt = t.hero ? W.hero : t;
+  const near = nearest(W, b, b.kit.range + 0.5);
+  if (pk.phase === 'gather' || (pk.phase !== 'swarm' && Math.hypot(b.tx - pk.c[0], b.ty - pk.c[1]) > 7)) {
+    // to the pack (one risen at its camp walks back to it), striking only what is in reach
+    if (near) act(W, b, near);
+    b.dest = snap(W, Math.round(pk.c[0] + (b.fjx || 0)), Math.round(pk.c[1] + (b.fjy || 0)));
+    return true;
+  }
+  if (pk.phase === 'sneak') {
+    if (near && near !== tt && d2(b, near) <= 1.5) act(W, b, near);
+    const to = pk.via || [tt.tx, tt.ty], k = pk.members.indexOf(b);
+    b.dest = snap(W, to[0] + ((k % 3) - 1), to[1] + (Math.floor(k / 3) - 0.5 > 0 ? 1 : 0));
+    return true;
+  }
+  // swarm: on it, the holds in turn
+  if (G.t >= (b.hexT || 0) && d2(b, tt) <= Math.max(2, b.kit.range + 0.5)) {
+    b.hexT = G.t + rnd(...WROLE.pack.hex);
+    hexCast(W, b, t, hexOf(b));
+  }
+  return partStrike(W, b, tt, 'pack');
+}
+function hexThink(W, b) {
+  const G = A.G(), t = foeJzNear(W, b, WROLE.hexR);
+  if (!t || hpk(b) < 0.3) return false;
+  const tt = t.hero ? W.hero : t;
+  if (G.t >= (b.hexT || 0) && d2(b, tt) <= Math.max(4.5, b.kit.range + 0.5)) {
+    b.hexT = G.t + rnd(...WROLE.hexEvery);
+    if (hexCast(W, b, t, hexOf(b)) && b.team === 0) chat(W, b, 'hex', '@war.hex', { every: 14, p: 0.5, ctx: { name: tt.name } });
+  }
+  return partStrike(W, b, tt, 'hex');
+}
+function guardThink(W, b) {
+  const G = A.G();
+  let ca = null, cd = WROLE.guardR;
+  for (const j of W.jz[b.team] || []) { if (!jzAlive(j)) continue; const d = d2(b, j.hero ? W.hero : j); if (d < cd) { cd = d; ca = j.hero ? W.hero : j; } }
+  if (!ca) return false;
+  // peel: whoever struck our 지존 these two seconds, or one of a pack on it
+  let foe = ca.lastHitBy && ca.lastHitBy.war && alive(ca.lastHitBy) && ca.lastHitBy.team !== b.team && G.t - (ca.lastHitT || -9) < 2 && d2(ca.lastHitBy, ca) < 6 ? ca.lastHitBy : null;
+  if (!foe || !foe.pack) for (const e of foesOf(W, b.team)) if (e.pack && e.wrole === 'swarm' && !e.dead && d2(e, ca) <= 2.5) { foe = e; break; }
+  if (foe) {
+    if (b.cd.c <= 0 && d2(b, foe) < 3) { taunt(W, b); if (b.team === 0) chat(W, b, 'peelJz', '@war.peelJz', { every: 12, p: 0.6, ctx: { name: ca.name } }); }
+    if (W.rstat) W.rstat.peel = (W.rstat.peel || 0) + 1;
+    return partStrike(W, b, foe, 'guard');
+  }
+  // by it: a step or two toward the nearest foe of it
+  if (cd > 3.5) {
+    const n = nearest(W, b, b.kit.range + 0.5);
+    if (n) act(W, b, n);
+    b.dest = snap(W, ca.tx + (b.fjx || 0), ca.ty + (b.fjy || 0) + 1);
+    return true;
+  }
+  return false;
+}
+/** A 치유's 지존: the nearest of its side's (the hero first when it is one), within WROLE.medicR. */
+function medicWard(W, b) {
+  const G = A.G();
+  if (b.wrole !== 'medic' || W.raid) return null;
+  if (b.team === 0 && W.heroJz && !G.dead && d2(b, W.hero) < WROLE.medicR) return W.hero;
+  let best = null, bd = WROLE.medicR;
+  for (const j of W.jz[b.team] || []) { if (j.hero || !alive(j)) continue; const d = d2(b, j); if (d < bd) { bd = d; best = j; } }
+  return best;
+}
+/** A 치유's 부활: the fallen of its side near (a 지존 first; the hero too), walked to and raised over RISE.raise s. True while at it. */
+function medicRevive(W, b) {
+  const G = A.G();
+  if (W.raid || b.cd.r > 0) return false;
+  let g = b.rez && W.ghosts.includes(b.rez) && b.rez.b.dead ? b.rez : null;
+  if (!g) {
+    let bs = 1e9;
+    for (const x of W.ghosts) {
+      const f = x.b;
+      if (f.team !== b.team || f.cmdr || f.troop || (x.raiser && x.raiser !== b && !x.raiser.dead)) continue;
+      if (f.hero ? !G.dead || W.heroOut : !f.dead) continue;
+      const left = (f.hero ? W.heroBack : f.respawnAt) - G.t, d = Math.hypot(x.tx - b.tx, x.ty - b.ty);
+      if (d > WROLE.reviveR || left < d * 0.3 + 0.4) continue;
+      const s = d - (f.jz || f.hero ? 6 : 0);
+      if (s < bs) { bs = s; g = x; }
+    }
+    if (!g) return false;
+    b.rez = g;
+    g.raiser = b;
+    g.raise = 0;
+    if (b.team === 0) chat(W, b, 'rezGo', '@war.rezGo', { every: 8, p: 0.8, ctx: { name: g.b.hero ? W.hero.name : g.b.name } });
+    else if (d2(b, W.hero) < 12) talk(W, b, '@war.rezGo', { name: g.b.name });
+  }
+  const f = g.b, d = Math.hypot(g.tx - b.tx, g.ty - b.ty);
+  // (the fallen lies while it is being raised)
+  const hold = G.t + RISE.raise + 0.6;
+  if (f.hero) W.heroBack = Math.max(W.heroBack, Math.min(hold, G.t + 4)); else f.respawnAt = Math.max(f.respawnAt, hold);
+  if (d > 1.5) { b.dest = snap(W, g.tx, g.ty); g.raise = 0; return true; }
+  b.dest = null;
+  g.raise = (g.raise || 0) + 0.125;
+  g.raiser = b;
+  pose(b, 'cast');
+  if (g.raise === 0.125) { cue(b, 1); shout(W, b, '부활'); }
+  if (g.raise < RISE.raise) return true;
+  b.rez = null;
+  g.raiser = null;
+  if (f.hero) reviveHero(W, b, g);
+  else { revive(W, b, g); if (f.team === 0 && f.jz && d2(f, W.hero) < 12) A.banner(`${f.name} 부활!`); }
+  b.cd.r = RISE.reviveCd;
+  return true;
+}
+/** A fall, for the roles: a 지존 felled by a pack, a pack's own fall (it rises and goes again). */
+function roleFall(W, f, by) {
+  const G = A.G();
+  const st = W.rstat || (W.rstat = { rev: 0, revJz: 0 });
+  if (f.jz || (f.hero && W.heroJz)) {
+    const pk = by && by.pack;
+    const n = [...f.hitBy].filter(([who, t]) => who && who.team !== f.team && G.t - t < 6).length;
+    if (pk || n >= 3) st.jzPack = (st.jzPack || 0) + 1;
+    st.jzDown = (st.jzDown || 0) + 1;
+    if (pk && pk.target === f) {
+      packSay(W, pk, '@war.jzDown', f);
+      const bt = by.team;
+      partSay(W, 'jzPack' + bt, bt, `${W.teams[bt].name} 방해 떼, ${W.teams[f.team].name} 지존 ${tn(f.hero ? W.hero : f)} 격파`, { say: f.hero || d2(f.hero ? W.hero : f, W.hero) < 14, banner: bt === 0 && d2(f.hero ? W.hero : f, W.hero) < 14, every: 20 });
+    }
+  }
+  if (f.pack && f.team === 0 && Math.random() < 0.35) A.later(rnd(0.6, 1.2), () => { if (!W.over) chat(W, f, 'again', '@war.again', { every: 12, p: 0.7 }); });
+}
+
 // ------------------------------------------------ 전장의 역할: 최강자·묶기·암살·보호 (warrank 2026-11-29)
 // "엔드스펙 장비를 낀 적이면 혼자서도 여럿을 상대할 만큼 강해야 하고, 그런 적에게 상태이상을 걸고 우리 팀 최강자와 맞대결로 잡고,
 // 서포터를 쳐내고 상태이상을 거는 자를 찾아 암살하는 포지션" — each fighter's part on the field, by its 전투력, kit and way:
@@ -7214,6 +7627,8 @@ function raidHit(W, src, t, dmg) {
     t.lastTeam = src.team;
     t.lastHero = false;
     if (t.kind === 'boss') dmg *= jaengBossK(W, src.team);
+    // (월드 보스: untouchable while it changes form; a DPS check's shield takes the blows; no form skipped by one blow)
+    if (t.wb) { dmg = wbTake(W, t, dmg, true); if (!(dmg > 0)) return; }
   }
   if (W.raid) {
     // A task's foe is the hero's to break: the raiders chip at a totem or the 광전사.
@@ -8306,6 +8721,9 @@ function jaengSetup() {
   for (let i = camps.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [camps[i], camps[j]] = [camps[j], camps[i]]; } // (a fair shuffle: sort by chance is not)
   W.teams = [0, 1, 2].map(i => ({ id: i, name: JAENG_GUILDS[i][0], color: JAENG_GUILDS[i][1], cmd: null, squads: [], spawn: snap(W, ...camps[i]), kills: 0, troops: [] }));
   W.lair = snap(W, ...def.lair);
+  // 「쟁」 월드 보스 (worldboss.js, 2026-12-05): 네 모습의 재앙 in the boss's place when the build has its sheets (else the week's boss as before)
+  W.wb = wbOn();
+  if (W.wb) { G.boss = { ...G.boss, name: WB_NAME }; W.wbLog = []; wbWarm(0); }
   W.seals = def.seals.map((at, i) => { const s = snap(W, at[0], at[1]); return { x: s[0], y: s[1], owner: -1, cap: -1, prog: 0, name: ['비석', '구슬', '돌무지'][i], stone: `war_sealstone${i + 1}`, i }; });
   W.hero = {
     id: 0, hero: true, team: 0, name: `${G.cls.name}(나)`, role, cls: G.cls, tx: 0, ty: 0, x: 0, y: 0, hp: 1, maxHp: 1, dead: false,
@@ -8410,6 +8828,7 @@ function bossTick(dt) {
     }
   }
   if (!b && !W.bossDead && !W.bossFled && W.t >= JAENG.bossAt) bossEnter(W);
+  if (b && b.hp > 0 && b.wb) wbFrame(W, b);
   if (b && b.hp > 0) {
     A.bossBrain(b, dt, { rageAt: G.t - W.t + JAENG.rage, bodies: () => [G.player].concat(jaengBodies()) });
     if (G.blast && !W.blastPlan) jaengBlastPlan(W, b);
@@ -8443,10 +8862,11 @@ function bossEnter(W) {
   // (and by the field's strength against the hero's unit, JAENG.bossPw at the field of a hero of about half its
   // 전투력: a top hero's field, at 0.8 of its unit, let it flee at 6:00 where a middling hero's felled it at 4:15)
   const fieldPw = W.bodies.reduce((a, b) => a + (b.pw || 1), 0) / Math.max(1, W.bodies.length);
-  e.hp = e.maxHp = W.U * JAENG.bossU * (W.crowdK || 1) ** 1.4 * clamp(fieldPw / JAENG.bossPw, 0.55, 1.2);
+  e.hp = e.maxHp = W.U * JAENG.bossU * (W.crowdK || 1) ** 1.4 * clamp(fieldPw / JAENG.bossPw, 0.55, 1.2) * (W.wb ? WB.hpK : 1);
   const yu = A.M().yunit && A.M().yunit[e.m.id], tall = (yu ? yu.foot[1] - 4 : e.m.h) * e.scale;
   e.baseScale = e.scale;
   e.scale *= clamp(150 / Math.max(1, tall), 1, 2.2);
+  if (W.wb) wbEnter(W, e);
   e.dmg = p.maxHp * 0.16 * A.raidK();
   e.guardT = G.t + 2.5;
   G.aggroT = 0;
@@ -8460,7 +8880,7 @@ function bossEnter(W) {
   W.sealUntil = W.t + JAENG.sealBuffT;
   W.jphase = 'boss';
   W.boss = e;
-  A.bossSay('enter');
+  if (!W.wb) A.bossSay('enter');
   A.audio().play('boss');
   G.shake = 0.6;
   const held = W.teamIds.filter(t => W.sealN[t]).map(t => `${W.teams[t].name} ${W.sealN[t]}`).join(', ');
@@ -8486,13 +8906,16 @@ function bossFlee(W, b) {
 /** A servant or the boss falls (game.js killEnemy): no spoils; the boss's fall ends the 「쟁」. */
 function mobDown(e) {
   const G = A.G(), W = G.war;
+  // (월드 보스: no form is skipped — felled short of its last form it holds at its threshold, the change comes)
+  if (e.wb && !e.wb.dead && (e.wb.ph < WB_PHASES.length - 1 || e.wb.cine)) { e.hp = Math.max(1, wbClampHp(e, 1)); return; }
   const at = G.enemies.indexOf(e);
   if (at < 0) return;
   G.enemies.splice(at, 1);
   A.leave(e);
   e.hp = 0;
   if (A.M().fx.h_kill && onScreen(e) && A.fxBudget('kill', 6)) A.fxOn('h_kill', e, { scale: e.kind ? 0.8 : 0.55 });
-  G.dying.push({ e, t: 0, kx: 0, ky: 0, fly: false });
+  if (e.wb) { wbDie(e, G.t); W.wbCorpse = { e, t: G.t }; } // (its own fall, drawn by warProps)
+  else G.dying.push({ e, t: 0, kx: 0, ky: 0, fly: false });
   const team = e.lastTeam;
   if (e.kind === 'boss') return bossDown(W, e, team);
   if (team >= 0) {
@@ -8513,7 +8936,7 @@ function bossDown(W, e, team) {
   G.blast = null;
   G.slowmo = 1.2;
   G.shake = 0.8;
-  A.bossSay('death');
+  if (W.wb) wbSay(W, e, '크윽… 이 재앙이 끝이 아니다…', true); else A.bossSay('death');
   A.audio().play('kill');
   const who = team >= 0 ? W.teams[team].name : '?';
   W.feed.push({ t: G.t, a: who + ' 문파', at: team, b: G.boss.name, bt: -1, big: true, gold: true });
@@ -8729,10 +9152,10 @@ function jaengTick(W, dt) {
 }
 
 /** The PK points of a fall: the killer's guild 8, each other guild that helped 3. */
-function jaengPk(W, f, by) {
+function jaengPk(W, f, by, kv = 1) {
   const G = A.G();
   if (!by || !(by.team >= 0) || by.team === f.team) return;
-  W.pts[by.team].pk += JAENG.pts.kill * ((W.rule && W.rule.killPts) || 1) / (W.crowdK || 1);
+  W.pts[by.team].pk += JAENG.pts.kill * ((W.rule && W.rule.killPts) || 1) / (W.crowdK || 1) * kv * RISE.killPts;
   if (W.diag) W.diag.pkKills++;
   const dealt = f.dmgBy || new Map(), seen = new Set([by.team]);
   for (const [who, t] of f.hitBy) if (who.team >= 0 && who.team !== f.team && !seen.has(who.team) && G.t - t < 6 && (dealt.get(who) || 0) >= f.maxHp * 0.1) { seen.add(who.team); W.pts[who.team].pk += JAENG.pts.assist / (W.crowdK || 1); }
@@ -8742,6 +9165,95 @@ function jaengPk(W, f, by) {
 function jaengRise(W, team, deaths) {
   const G = A.G(), others = W.teamIds.filter(t => t !== team), mean = others.reduce((a, t) => a + W.score[t], 0) / others.length;
   return 10 + 2 * Math.min(5, deaths) + (G.enraged ? 10 : 0) + clamp((W.score[team] - mean) / 60, -3, 3);
+}
+
+
+// ------------------------------------------------ 「쟁」 월드 보스: 네 모습의 재앙 (worldboss.js, 2026-12-05)
+// The boss of the 「쟁」 in four forms (100~75% 모래무덤 가면뱀, 75~50% 흑창 기사, 50~25% 핏날개 마수, 25~0% 흑금룡) where the build has
+// their sheets (wbReady; else the week's raid boss as before). Its life is the old boss's (WB.hpK); its forms are its phases (G.phase,
+// bossBrain): at each threshold the form falls (its death), it is untouchable (WB_PHASES inv) while the next comes (banner, its line,
+// the screen shaken), and each form casts its own named blows on raidmech.js's timeline (wbTimeline) on every guild about it
+// (mechCrowd). Its body is its form's (wbBody: foot tiles, the name over its head); the three guilds still race for its last blow.
+// Memory: one form's sheets at a time (the dragon's decode to some 75 MB) — the next warmed as the threshold nears, the last let go
+// once the new one stands; ywboss/ decoded off the thread (game.js PIC_BITMAP).
+const WB = { hpK: 0.7, warmAt: 0.07, crowdR: 14 };
+let wbInited = false;
+function wbOn() {
+  if (window.__noWb) return false;
+  if (!wbInited) { wbInited = true; wbInit({ M: A.M(), pic: A.pic }); }
+  return wbReady();
+}
+function wbWarm(ph) { const l = wbSheets(ph); if (l.length && A.picWarm) A.picWarm(l); }
+function wbFree(ph) { if (A.picDrop) for (const p of wbSheets(ph)) A.picDrop(p); }
+/** Its form's body: the tiles it stands on (foot), its height for the name and the bubble. */
+function wbShape(W, e, ph) {
+  const G = A.G(), bd = wbBody(ph);
+  e.foot = clamp(Math.round(bd.tw / 4), 1, 2);
+  e.scale = Math.max(0.5, bd.h / Math.max(1, e.m.h || 48));
+  G.bigBoss = e;
+  G.phase = Math.min(2, ph);
+}
+function wbEnter(W, e) {
+  const G = A.G();
+  e.name = WB_NAME;
+  const ev = wbStart(e, G.t);
+  wbShape(W, e, 0);
+  e.guardT = Math.max(e.guardT || 0, G.t + ev.inv);
+  W.wbWarmed = 0; // (the next form's sheets only as its threshold nears: wbFrame)
+  wbEvent(W, e, ev);
+}
+/** A line of the boss's: its bubble, the chat. */
+function wbSay(W, e, text, must) {
+  const G = A.G();
+  if (!text) return;
+  e.bubble = { text: text.length > 14 ? text.slice(0, 13) + '…' : text, t: G.t };
+  if (must || G.t - (W.wbSaidT || -99) > 4) { W.wbSaidT = G.t; A.say(`${WB_NAME}: ${text}`, 'warn'); }
+}
+function wbEvent(W, e, ev) {
+  const G = A.G();
+  if (W.wbLog) W.wbLog.push({ kind: ev.kind, to: ev.to, t: +W.t.toFixed(1), hp: +(e.hp / e.maxHp).toFixed(3) });
+  if (ev.kind === 'phase') {
+    if (ev.from >= 0) {
+      // the old form falls: what it was casting is gone with it, the floor cleared
+      G.marks.length = 0;
+      G.blast = null;
+      W.blastPlan = null;
+      A.banner(`${WB_PHASES[ev.from].name} 쓰러짐! ${ev.name} 등장`);
+      W.feed.push({ t: G.t, a: WB_PHASES[ev.from].name, at: -1, b: `${ev.name}(으)로`, bt: -1, big: true, gold: true });
+      jaengCall(W, 0, 'wbPhase', ['모습 바뀐다! 무적이에요 잠깐 빠져요', '다음 모습 나온다! 자리 잡아요', '보스 변신! 딜 멈춰요']);
+    } else A.banner(ev.banner);
+    if (ev.from >= 0) A.later(0.9, () => { if (!W.over) A.banner(ev.banner); });
+    wbSay(W, e, ev.line, true);
+    e.guardT = Math.max(e.guardT || 0, G.t + (ev.inv || 3));
+    G.shake = Math.max(G.shake || 0, ev.shake || 0.6);
+    A.audio().play('boss');
+  } else if (ev.kind === 'form') {
+    // the new form stands: its body, its timeline (raidmech restarts on it); the last form's sheets let go
+    wbShape(W, e, ev.to);
+    const old = ev.to - 1;
+    A.later(1.5, () => { if (old >= 0 && e.wb && e.wb.ph > old) wbFree(old); });
+    if (ev.line) wbSay(W, e, ev.line, false);
+    A.roar && A.roar(e);
+  }
+}
+/** Each frame: its form's turn (a change at a threshold), untouchable while it changes, the next form's sheets warmed in time. */
+function wbFrame(W, e) {
+  const G = A.G();
+  const ev = wbTick(e, G.t);
+  if (ev) wbEvent(W, e, ev);
+  if (wbInvuln(e, G.t)) e.guardT = Math.max(e.guardT || 0, G.t + 0.1);
+  else if (e.hp > 0) { const c = wbClampHp(e, e.hp); if (c > e.hp) e.hp = c; }
+  const ph = e.wb.ph;
+  if (ph < WB_PHASES.length - 1 && W.wbWarmed < ph + 1 && e.hp / e.maxHp < WB_PHASES[ph].to + WB.warmAt) { W.wbWarmed = ph + 1; wbWarm(ph + 1); }
+}
+/** A blow on it (an AI's, raidHit; the hero's, War.scale): none while untouchable, into a DPS check's shield, never past a threshold. */
+function wbTake(W, e, dmg, ai) {
+  const G = A.G();
+  if (!(dmg > 0) || wbInvuln(e, G.t) || e.guardT > G.t) return 0;
+  const sh = W.shield;
+  if (sh && sh.kind === 'mech' && sh.hp > 0) { sh.hp -= Math.min(sh.hp, dmg * (ai ? 0.1 : 1)); return 0; }
+  if (!ai) W.heroBoss = (W.heroBoss || 0) + dmg;
+  return Math.min(dmg, Math.max(0, e.hp - wbClampHp(e, e.hp - dmg)));
 }
 
 // ------------------------------------------------ 쟁 신단 (엔드게임 2차, 2026-11-28)
@@ -8990,6 +9502,16 @@ function thinkJaeng(W, b) {
   const order = myOrder(W, b);
   if (dodge(W, b)) return;
   b.only = order.kind === 'pk' ? order.team : undefined;
+  // (월드 보스: a named blow read — its step out of the blow, to the tower, into the stack — taken first, striking what is in reach)
+  if (b.taskGo && b.taskGo.mech && b.taskGo.until > A.G().t) {
+    b.dest = Math.abs(b.taskGo.at[0] - b.tx) + Math.abs(b.taskGo.at[1] - b.ty) ? b.taskGo.at : null;
+    const t = b.target;
+    if (t && alive(t) && b.role !== 'healer' && d2(b, t) <= reachOf(b, t) + 0.5) act(W, b, t);
+    b.only = undefined;
+    return;
+  }
+  // (쉼 없는 싸움: a 방해 떼, a 저주 or a 탱 at its part first — roleThink, false when it has none here)
+  if (b.state !== 'retreat' && (b.wrole === 'swarm' || b.wrole === 'hex' || b.wrole === 'guard') && roleThink(W, b, order)) { b.only = undefined; return; }
   // (전술: a 후퇴 or a 집중 of the hero's takes its fighters off the boss — think.)
   const tac = b.team === 0 && W.tac && ((W.tac.regroup && W.tac.regroup.who.has(b)) || tacFocus(W, b));
   // The hero hunted: a few of each other guild's blades go for it wherever it is out of its camp (think holds the target).
@@ -10801,10 +11323,77 @@ function drawBody(b) {
   if (b.bubble && dh < 8 && G.t - b.bubble.t < 1.4 && G.t >= b.bubble.t) A.drawBubble(b.bubble.text, b.x, b.y - top - 14 - lift, G.t - b.bubble.t);
   if (b.emo && dh < 9) drawEmo(b, b.y - top - lift - (b.bubble && G.t - b.bubble.t < 1.4 ? 38 : 10));
   // Held: 연's own stun icon over the head (a word over every held fighter of a crowd was a wall of text).
-  if (b.stun > 0.3) {
-    const im = A.images['hud/st_icon_stun.png'];
-    if (im && im.width) ctx.drawImage(im, Math.round(b.x - 5), Math.round(b.y - top - 26), 10, 10);
+  // (쉼 없는 싸움: every status on it in a row — 기절, 묶임, 저주, 절망, 둔화 — so a 지존 pinned by a pack is seen at a glance)
+  stIcons(G, ctx, b, b.y - top - 26 - lift);
+  // 집중: a 지존 a pack is swarming (a red ring under it, the word over it)
+  if (b.jz && b.swarmN >= 2 && !b.dead) focusMark(G, ctx, b.x, b.y, b.y - top - 38 - lift);
+}
+const ST_ICON = { stun: 'icon_stun', root: 'icon_freezen', curse: 'debuff_gumiho_01', despair: 'debuff_dead_1' };
+function stIcons(G, ctx, b, y) {
+  const on = [];
+  if (b.stun > 0.3) on.push('stun');
+  if (b.rootT > G.t) on.push('root');
+  if (b.curse > 0) on.push('curse');
+  if (b.despairT > G.t) on.push('despair');
+  const slow = b.slow > 0;
+  if (!on.length && !slow) return;
+  const n = on.length + (slow ? 1 : 0), w = 10;
+  let x = Math.round(b.x - (n * w + (n - 1)) / 2);
+  for (const k of on) {
+    const im = A.images[`hud/st_${ST_ICON[k]}.png`];
+    if (im && im.width) ctx.drawImage(im, x, Math.round(y), w, w);
+    x += w + 1;
   }
+  if (slow) {
+    // 둔화 has no icon of 연's: a small blue down mark
+    ctx.fillStyle = '#000';
+    ctx.fillRect(x, Math.round(y), w, w);
+    ctx.fillStyle = '#7ac8ff';
+    ctx.beginPath(); ctx.moveTo(x + 1.5, y + 2.5); ctx.lineTo(x + w - 1.5, y + 2.5); ctx.lineTo(x + w / 2, y + w - 1.5); ctx.fill();
+  }
+}
+/** 부활 being cast on a fallen one: a gold ring filling with the cast and a column of light. */
+function raiseMark(G, ctx, g) {
+  const k = clamp(g.raise / RISE.raise, 0, 1), x = g.x, y = g.y - 2;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = `rgba(255,230,140,${0.25 + 0.3 * k})`;
+  ctx.fillRect(Math.round(x - 9), Math.round(y - 80 * k), 18, Math.round(80 * k));
+  ctx.fillStyle = `rgba(255,250,210,${0.3 + 0.4 * k})`;
+  ctx.fillRect(Math.round(x - 3), Math.round(y - 80 * k), 6, Math.round(80 * k));
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+  ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.ellipse(x, y, 22, 9, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#ffe48a';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(x, y, 22, 9, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
+  ctx.restore();
+  ctx.font = '10px G7';
+  ctx.textAlign = 'center';
+  drawLabel('부활', x, y - 34, '#ffe48a');
+}
+function focusMark(G, ctx, x, y, ty) {
+  const k = 0.75 + 0.25 * Math.sin(G.t * 8);
+  ctx.save();
+  ctx.strokeStyle = `rgba(255,60,40,${0.85 * k})`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(x, y - 2, 19, 8, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  // (a sight's four ticks on the ring, turning slowly: one marked to be swarmed)
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const a = G.t * 1.5 + i * Math.PI / 2, cx = Math.cos(a), cy = Math.sin(a);
+    ctx.moveTo(x + cx * 15, y - 2 + cy * 6);
+    ctx.lineTo(x + cx * 24, y - 2 + cy * 10);
+  }
+  ctx.stroke();
+  ctx.restore();
+  ctx.font = '10px G7';
+  ctx.textAlign = 'center';
+  drawLabel('집중', x, ty, '#ff5a3a');
 }
 
 // The caster's cue (castFx): a soft glow of its side's colour, flat on the ground under it, swelling
@@ -11243,8 +11832,10 @@ function warProps() {
   for (const c of W.crates) if (!c.by) out.push({ war: true, wprop: 'crate', x: c.x * TILE + TILE / 2, y: c.y * TILE + TILE - 6 });
   for (const z of W.zones) out.push({ war: true, wprop: 'post', z, x: z.x * TILE + TILE / 2, y: z.y * TILE + TILE - 8 });
   for (const g of W.ghosts) out.push({ war: true, wprop: 'ghost', g, x: g.x, y: g.y });
+  // (쉼 없는 싸움: the hero as a 지존 a pack swarms — the 집중 mark under and over it)
+  if (W.heroJz && (W.hero.swarmN || 0) >= 2 && !G.dead) out.push({ war: true, wprop: 'heroFocus', x: G.player.x, y: G.player.y + 1 });
   if (W.grand) grandProps(W, out);
-  else if (W.jaeng) { jaengProps(W, out); const js = W.jshrine; if (js && (js.state === 'up' || js.state === 'soon')) out.push({ war: true, wprop: 'shrine', s: js, x: js.x * TILE + TILE / 2, y: js.y * TILE + TILE - 4 }); }
+  else if (W.jaeng) { if (W.wbCorpse && G.t - W.wbCorpse.t < 4) out.push({ war: true, wprop: 'wbCorpse', e: W.wbCorpse.e, x: W.wbCorpse.e.x, y: W.wbCorpse.e.y }); jaengProps(W, out); const js = W.jshrine; if (js && (js.state === 'up' || js.state === 'soon')) out.push({ war: true, wprop: 'shrine', s: js, x: js.x * TILE + TILE / 2, y: js.y * TILE + TILE - 4 }); }
   else endgameProps(W, out);
   return out;
 }
@@ -11327,8 +11918,13 @@ function drawWarProp(W, b) {
     ctx.font = '8px G7';
     ctx.textAlign = 'center';
     drawLabel('정찰', b.x, b.y + 8, '#9ad8ff');
+  } else if (b.wprop === 'wbCorpse') {
+    wbDraw(ctx, b.e, G.t, b.x, b.y, { face: b.e.face || -1 });
+  } else if (b.wprop === 'heroFocus') {
+    focusMark(G, ctx, b.x, b.y - 1, b.y - 92);
   } else if (b.wprop === 'ghost') {
     const g = b.g, f = g.b;
+    if (g.raiser && !g.raiser.dead && g.raise > 0) raiseMark(G, ctx, g);
     if (f.hero) return;
     const a = 0.35 + 0.15 * Math.sin(G.t * 3);
     if (f.cls) drawFighter(f, g.x, g.y - 4, 'dead', a) || A.drawYhero2(f.cls, f.gear, f, g.x, g.y - 4, 'dead', a);
@@ -11435,6 +12031,21 @@ function drawWarMinimap(G, W, ctx) {
       if (ok) seen.push(e);
     }
     W.mmSeen = { t: G.t, seen };
+  }
+  // 방해 떼 (쉼 없는 싸움): ours, and theirs once seen — a ring of the side's colour round the pack, a line to its 지존
+  for (const pk of W.packs || []) {
+    if (!pk.c || pk.phase === 'gather' || !pk.target) continue;
+    if (pk.team !== 0 && !W.mmSeen.seen.some(e => e.pack === pk)) continue;
+    const tt = pk.target.hero ? W.hero : pk.target, col = teamCol('bar', pk.team);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = d;
+    ctx.beginPath(); ctx.arc(X(pk.c[0]), Y(pk.c[1]), 2.2 * ts + 2 * d, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([2 * d, 2 * d]);
+    ctx.beginPath(); ctx.moveTo(X(pk.c[0]), Y(pk.c[1]));
+    if (pk.via) ctx.lineTo(X(pk.via[0]), Y(pk.via[1]));
+    ctx.lineTo(X(tt.tx), Y(tt.ty));
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
   for (const b of W.alive[0]) if (!b.hero && !b.gate && !b.troop) dot(b.tx, b.ty, b.lurk > G.t ? '#c8ff8a' : '#58e868', 2 * d);
   for (const e of W.mmSeen.seen) if (!e.dead) dot(e.tx, e.ty, teamCol('bar', e.team), 2 * d);
@@ -11603,9 +12214,25 @@ function hud() {
     hudText(t, midX(t, y), y, '#ff9a8a');
   }
   if (G.dead && W.heroBack) {
-    ctx.font = `${Math.round(14 * u)}px G11`;
-    const t = `부활까지 ${Math.ceil(W.heroBack - G.t)}초`, y = ch / 2 - 40 * u;
-    hudText(t, midX(t, y), y, '#ff9a8a');
+    // (쉼 없는 싸움: the count to its rise — a ring that fills, the seconds in it; a mate raising it named under)
+    const left = Math.max(0, W.heroBack - G.t), all = Math.max(0.5, W.heroBack - (W.heroDownT || W.heroBack - RISE.sec));
+    const g = W.ghosts.find(x => x.b === W.hero), by = g && g.raiser && !g.raiser.dead ? g.raiser : null;
+    const r = 22 * u, y = ch / 2 - 64 * u, x = midX('부활까지 0초', y + r + 14 * u);
+    ctx.save();
+    ctx.globalAlpha = 0.78;
+    ctx.fillStyle = '#140a08';
+    ctx.beginPath(); ctx.arc(x, y, r + 3 * u, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 4 * u;
+    ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = by ? '#ffd76a' : '#ff9a8a';
+    ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(1 - left / all, 0, 1)); ctx.stroke();
+    ctx.restore();
+    ctx.font = `${Math.round(20 * u)}px G11`;
+    hudText(`${Math.ceil(left)}`, x, y + 7 * u, by ? '#ffd76a' : '#ffffff');
+    ctx.font = `${Math.round(13 * u)}px G11`;
+    hudText(by ? `${by.name} 님이 일으켜 세우는 중` : '부활까지', x, y + r + 16 * u, by ? '#ffd76a' : '#ff9a8a');
   } else if (G.dead && W.heroOut) {
     ctx.font = `${Math.round(13 * u)}px G11`;
     const t = '부활 횟수 소진. 공대원들이 싸움을 이어갑니다', y = ch / 2 - 40 * u;

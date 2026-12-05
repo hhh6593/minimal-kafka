@@ -418,8 +418,8 @@ let fxWebp = null;
 // file stayed in the browser's memory after every reference was dropped (and src cleared): 68 MB
 // for the effects alone once each had been seen, 5 MB a class tried.
 // (Not here: the small ones every screen draws — item/, mon/, hud/, npc/, emote/, the title's art.)
-const PIC_LAZY = /^(icon|skillicon|yhero2|yhero|yunit|beast|prop|floor|ytown|gear|gicon|yitemicon|ycostume|yamb|ywar|yhunt|avatar|eprop)\//;
-const PIC_BITMAP = /^(fx|icon|skillicon|yhero2|yhero|yunit|beast|prop|floor|ytown|gear|gicon|yitemicon|ycostume|yamb|ywar|yhunt|avatar)\//;
+const PIC_LAZY = /^(icon|skillicon|yhero2|yhero|yunit|beast|prop|floor|ytown|gear|gicon|yitemicon|ycostume|yamb|ywar|yhunt|avatar|eprop|ywboss)\//; // (ywboss: 쟁 월드 보스, war.js keeps one form at a time)
+const PIC_BITMAP = /^(fx|icon|skillicon|yhero2|yhero|yunit|beast|prop|floor|ytown|gear|gicon|yitemicon|ycostume|yamb|ywar|yhunt|avatar|ywboss)\//;
 // (성능 점검 2026-11-28) The effect sheets' paths ever loaded (fxTrim, fxRoom: these, not the thousand pictures of
 // `images`, gone through at every effect loaded — a war loads hundreds in its first minute)
 const fxPaths = new Set();
@@ -7028,6 +7028,7 @@ function raidSetup() {
 function bossSay(kind, lit = null) {
   const L = G.towerSt ? G.towerSt.lines : G.stage.lines; // (신 용궁 탑: a floor's guardian speaks its own)
   if (!lit && (!L || !L[kind])) return;
+  if (!lit && G.war && G.war.boss && G.war.boss.wb) return; // (「쟁」's world boss speaks its own: war.js wbSay)
   if (kind === 'kill' || kind === 'summon' || kind === 'killHealer') {
     if (G.t - (G.saidAt || -99) < 8) return; // the taunts not too often
   }
@@ -7037,7 +7038,7 @@ function bossSay(kind, lit = null) {
   if (b) b.bubble = { text: text.length > 14 ? text.slice(0, 13) + '…' : text, t: G.t };
   say(`${G.boss.name}: ${text}`, 'warn');
   // (레이드 HUD 정리 2026-12-05: a raid boss's line for a mechanic is its bubble and the chat — the speaking box over the field hid the red tiles)
-  if (kind === 'line' && G.war && G.war.raid) return;
+  if (kind === 'line' && G.war && (G.war.raid || G.war.jaeng)) return;
   const box = $('#dialog');
   $('#dlg-name').textContent = G.boss.name;
   $('#dlg-text').textContent = text;
@@ -7353,8 +7354,9 @@ function bossBrain(b, dt, o) {
   // 레이드 주간 변주 (엔드게임 3차): 분노 — its blows sooner; 쇄도 — more of its own with a champion.
   const AF = G.war && G.war.raid ? War.affix() : null, pace = (AF && AF.paceK) || 1;
   // Phases at 70% and 40%; a frenzy below 25% (quicker strikes).
-  const phase = b.hp < b.maxHp * 0.4 ? 2 : b.hp < b.maxHp * 0.7 ? 1 : 0;
-  if (!G.frenzy && b.hp < b.maxHp * 0.25) {
+  // (「쟁」's world boss, war.js/worldboss.js: its four forms are its phases — G.phase set there)
+  const phase = b.wb ? G.phase : b.hp < b.maxHp * 0.4 ? 2 : b.hp < b.maxHp * 0.7 ? 1 : 0;
+  if (!G.frenzy && !b.wb && b.hp < b.maxHp * 0.25) {
     G.frenzy = true;
     banner(`${josa(G.boss.name, '이', '가')} 날뛴다!`);
   }
@@ -7390,8 +7392,8 @@ function bossBrain(b, dt, o) {
     banner(`${G.boss.name} 광폭화!`);
     b.dmg *= 1.3;
   }
-  if (G.war && G.war.raid && RaidMech.tick(b, dt)) return; // 레이드 기믹 (2026-12-05): its named casts (true while it casts)
-  if (bossMove(b, dt)) return; // 보스 움직임 (2026-12-04): 도약·돌진·순간이동, 허점
+  if (G.war && (G.war.raid || b.wb) && RaidMech.tick(b, dt)) return; // 레이드 기믹 (2026-12-05): its named casts (true while it casts; 「쟁」's world boss too)
+  if (!b.wb && bossMove(b, dt)) return; // 보스 움직임 (2026-12-04): 도약·돌진·순간이동, 허점
   // Every six seconds the boss turns on someone: the warrior most, the hero next.
   G.aggroT -= dt;
   if (G.aggroT <= 0 && RW) {
@@ -7463,7 +7465,7 @@ function bossBrain(b, dt, o) {
   // One pattern at a time: a pattern of several waves runs out before the next begins.
   if (G.raidT <= 0 && !(G.t < (G.seqTill || 0))) {
     G.raidT = [4, 3.2, 2.4][G.phase] * (G.enraged ? 0.7 : 1) * (G.frenzy ? 0.85 : 1) * pace * (G.mech ? RAID_MECH_PACE : 1); // (레이드 기믹: the timeline's blows come first)
-    raidPattern(b, pickPattern());
+    if (!b.wb) raidPattern(b, pickPattern()); // (「쟁」's world boss: its form's named blows only, raidmech.js)
   }
 }
 
@@ -24762,7 +24764,8 @@ function render(now) {
     const ly = (b.lunge > 0 ? Math.sign(p.y - b.y) * 3 : 0) + (b.kdy || 0) * kk;
     // The treasure-bearer in gold, from a tinted copy made once.
     monsterTint = b.flee ? GOLD_TINT : G.stage.abyss ? (b.kind && b.kind !== 'minion' ? ABYSS_LEAD_TINT : ABYSS_TINT) : null;
-    if (b.beast) drawBeast(b, 1, lx, ly, 0.62 * s);
+    if (b.wb && War.drawWb(b, lx, ly)) { /* 「쟁」's world boss: its form's own sheet (war.js, worldboss.js) */ }
+    else if (b.beast) drawBeast(b, 1, lx, ly, 0.62 * s);
     else drawMonster(b, b.x + lx, b.y + ly, s);
     monsterTint = null;
     if (!b.kind && b.shown && G.t - b.shown < 3) {
@@ -27142,6 +27145,7 @@ const War = initWar({
   drawYhero2, drawYhero, yGearVariants, drawYunit, yunit, yunitAnim, tinted, fxWarm, shownNum, addShot, later, hurtPlayer, heroStatus, heal, gainXp, xpFor,
   applyBuild, raidStart, startFxIds, startRun, showScreen, enterTown, savedGear, wear, bagPieces, gyeokText, loadImage, promo: id => promoOf(id),
   SINSU_GATE, specialName, raidName: id => (RAIDS.find(r => r.id === id) || { name: id }).name,
+  picDrop, picWarm, // (「쟁」 월드 보스: one form's sheets at a time)
   heroPicture, matPicture: id => { const im = matImage(id); return im ? im.src : ''; },
   // 공대 (the raid on the war's fighters)
   strike: allyStrike, auraK, bossSay, raidK: () => raidK(), RAID_LIMIT, RAID_BOSS_AT, raidPow: id => (RAID_GEAR[id] || { pow: 3 }).pow,
@@ -27183,7 +27187,7 @@ const RaidMech = initRaidMech({
   roar: (b, ph, sig) => bossRoar(b, ph, sig),
   raidK: () => raidK(),
   hurtHero: (dmg, from, tag) => { hurtTag = tag; G.teleHit = true; try { hurtPlayer(dmg, null, true); } finally { G.teleHit = false; hurtTag = null; } },
-  hurtMember, raidOpen: (x, y) => War.raidOpen(x, y), raidTarget: () => War.raidTarget(), raidSpot: (a, b) => War.raidSpot(a, b), lair: () => War.lairAt(),
+  hurtMember, raidOpen: (x, y) => War.raidOpen(x, y), mechCrowd: () => War.mechCrowd(), raidTarget: () => War.raidTarget(), raidSpot: (a, b) => War.raidSpot(a, b), lair: () => War.lairAt(),
   heroRate: () => War.heroRate(),
   shake: k => { G.shake = Math.max(G.shake, k); }, dark: k => { G.darkUntil = Math.max(G.darkUntil || 0, G.t + k); },
   near: (x, y) => Math.abs(x - G.player.tx) <= 13 && Math.abs(y - G.player.ty) <= 9,
