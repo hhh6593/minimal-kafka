@@ -18485,6 +18485,8 @@ function drawTown(now) {
       ldy = Math.max(0, Math.min(VH * (T.moving ? 0.25 : 0.42), (sy / n - T.y) * 0.8));
     }
   }
+  // ...and never so far that the watcher goes up under the town's bar and the record strip (its head and 칭호 below them)
+  if (T.area === 'arena') ldy = Math.max(0, Math.min(ldy, VH / 2 + 30 - townHeadBottom() - 72));
   T.camLx = (T.camLx || 0) + (ldx - (T.camLx || 0)) * 0.08;
   T.camLy = (T.camLy || 0) + (ldy - (T.camLy || 0)) * 0.08;
   let camX = Math.round(T.x - VW / 2 + T.camLx), camY = Math.round(T.y - 30 - VH / 2 + T.camLy);
@@ -18777,10 +18779,17 @@ function arenaJoin(on) {
   }
   arenaUi();
 }
+let arenaHudShown = ''; // (the record strip's last text: set again only when it changes)
 function arenaUi() {
   const A = T && T.area === 'arena' ? T.arena : null;
   $('#arena-ui').hidden = !A;
+  // the town's bar: in the 투기장 it names the 투기장, its record in the 다음 목표 line's place; out of it the town again
+  $('#town').classList.toggle('in-arena', !!A);
+  $('#arena-hud').hidden = !A;
+  if (T && T.cls) $('#town-name').textContent = `${A ? '투기장' : TOWN_INFO[T.town] ? TOWN_INFO[T.town].name : ''} (${T.cls.name})`;
+  arenaHudShown = '';
   if (!A) return;
+  drawArenaHud();
   $('#arena-join').textContent = A.joined ? '빠지기' : '싸움에 끼기';
   $('#arena-skill').hidden = !A.joined;
 }
@@ -18997,22 +19006,20 @@ function arenaBar(x, y, k, col) {
   ctx.fillStyle = col;
   ctx.fillRect(Math.round(x - w / 2), Math.round(y), Math.round(w * Math.max(0, Math.min(1, k))), 3);
 }
-/** The record, top middle under the town's bar (screen pixels). */
+/** The record: one strip under the town's bar, where the 다음 목표 line is in the town (set only when it changes). */
 function drawArenaHud() {
-  const A = T.arena, rec = progress.arena || { downs: 0, best: 0 }, d = canvas.width / (canvas.clientWidth || 1);
-  const text = A.joined ? `투기장 싸움 중: ${A.streak}연승, 체력 ${Math.max(0, Math.round(A.hp))}/${A.hpMax}` : `투기장 구경 중: 싸우는 사람 ${A.f.filter(f => !f.dead).length}명`;
-  const sub = `내 기록: 최고 ${rec.best}연승, 쓰러뜨린 상대 ${rec.downs}`;
-  ctx.save();
-  ctx.setTransform(d, 0, 0, d, 0, 0);
-  ctx.font = 'bold 12px G11';
-  ctx.textAlign = 'center';
-  const cx = (canvas.clientWidth || VW) / 2, y = 84;
-  ctx.fillStyle = 'rgba(20,10,4,0.72)';
-  ctx.fillRect(cx - 150, y - 14, 300, 32);
-  outline(text, cx, y, '#ffd27a');
-  ctx.font = '10px G9';
-  outline(sub, cx, y + 13, '#e8d8b0');
-  ctx.restore();
+  const A = T.arena, rec = progress.arena || { downs: 0, best: 0 };
+  const now = A.joined ? `<small>싸움 중</small>${A.streak}연승, 체력 ${Math.max(0, Math.round(A.hp))}/${A.hpMax}` : `<small>구경 중</small>싸우는 사람 ${A.f.filter(f => !f.dead).length}명`;
+  const recT = `<small>내 기록</small>최고 ${rec.best}연승, 쓰러뜨린 상대 ${rec.downs}`;
+  if (now + recT === arenaHudShown) return;
+  arenaHudShown = now + recT;
+  $('#arena-hud-now').innerHTML = now;
+  $('#arena-hud-rec').innerHTML = recT;
+}
+/** The bottom of the town's bar (and the arena's strip under it), in world pixels from the view's top. */
+function townHeadBottom() {
+  const h = $('#town .town-head'), d = canvas.width / (canvas.clientWidth || 1);
+  return h ? (h.offsetTop + h.offsetHeight + 6) * d / Z : 0;
 }
 // (window.__arena: hunt.js's test hook of the same name reads a hunting ground's walled field while a run is on; out of a run it
 // is this one — into the town's 투기장 — set over it once hunt.js has set its own: arenaHook below initHunt)

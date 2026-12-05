@@ -291,6 +291,16 @@
       border: 1px solid #a0602a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 1px 1px 0 #000; }
   #town-goal small { font: 10px G9, monospace; color: #ffc860; margin-right: 4px; }
   #town-goal.hot { border-color: #ffd040; box-shadow: 0 0 6px 1px rgba(255, 208, 64, .6); animation: goal-glow 1.2s ease-in-out infinite alternate; }
+  /* 투기장: the bar names the 투기장, and its record takes the 다음 목표 line's place (one strip under the purse, nothing over the ring). */
+  /* (the town's errand keys and its tip line are the town's: in the 투기장 its own keys at the right, nothing at the left top over the stands' corner) */
+  #town.in-arena #town-goal, #town.in-arena #town-quick, #town.in-arena .town-tip { display: none !important; }
+  #arena-hud { display: flex; gap: 10px; margin: -1px 0 0; padding: 2px 8px; font: 700 11px/16px G11, monospace; color: #ffd27a;
+      background: rgba(30, 16, 8, .85); border: 1px solid #a0602a; white-space: nowrap; overflow: hidden; text-shadow: 1px 1px 0 #000; }
+  #arena-hud[hidden] { display: none; }
+  #arena-hud span { overflow: hidden; text-overflow: ellipsis; }
+  #arena-hud #arena-hud-now { flex: none; }
+  #arena-hud #arena-hud-rec { min-width: 0; color: #e8d8b0; font-weight: 400; }
+  #arena-hud small { font: 10px G9, monospace; color: #ffc860; margin-right: 4px; }
   @keyframes goal-glow { from { box-shadow: 0 0 3px 0 rgba(255, 208, 64, .4); } to { box-shadow: 0 0 9px 2px rgba(255, 208, 64, .8); } }
   /* 의뢰: a bar for the count, a ready one lit, the week's chest in gold. */
   .qbar { display: inline-block; width: 46px; height: 5px; margin-right: 4px; vertical-align: middle; background: #6a4a2a; border: 1px solid #3a2010; }
@@ -1187,6 +1197,7 @@
   <div class="town-head">
     <div class="town-top"><span id="town-name"></span><span id="town-gold"></span></div>
     <button id="town-goal" class="btn" hidden></button>
+    <div id="arena-hud" hidden><span id="arena-hud-now"></span><span id="arena-hud-rec"></span></div>
   </div>
   <button id="town-back" class="btn">직업 선택</button>
   <div class="town-tip">끌어서 이동, 마을 사람 곁에서 대화, 왼쪽 단추로 바로 이동</div>
