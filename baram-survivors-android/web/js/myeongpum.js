@@ -11,7 +11,9 @@
 // 입은 모습은 코디에도 나온다(costume.js MP_LOOKS: 가진 명품의는 코디 목록의 의상·등·모자에서 다른 장비 위에 입을 수 있음).
 
 const G_MP = '명품의 (직업마다 한 벌, 같은 직업의 두 부위를 함께 입으면 한 벌 효과)';
-export const MP_TIER = { armor: 14, back: 13.5, starStep: 0.25 };
+// (2026-12-05 사용자 "명품의 장비 밸류 등급 좀 더 높게"): 갑옷 14 → 15.5, 등 13.5 → 15, 무기 14.8 → 16.2 (용무기 제팔 15.6과 제구 16.4 사이).
+// 방어구는 사흉수(14.5~)와 사신수 지존(15~) 위로.
+export const MP_TIER = { armor: 15.5, back: 15, starStep: 0.25 };
 const MATS_ARMOR = { hyeoljeong: 6, essence: 12, kalpa: 12, scroll: 2 };
 const MATS_BACK = { hyeoljeong: 4, essence: 8, kalpa: 10, scroll: 1 };
 const DROP = ['sh_afterlife', 'raid_hell', 'raid_heaven'];
@@ -77,7 +79,7 @@ export const MP_WEAPON = {
   monk: ['쌍사포효벽사의궤적', 'haste', '백운권갑'], magus: ['시간여행자차원봉', 'haste', '금홍비단봉'], celestial: ['오방지신백호첨익', 'life', '금홍비포'],
   dokkaebi: ['월야산신부채(양)', 'boss', '금홍퇴'], reaper: ['악마사냥꾼의낫', 'boss', '바람홍옥명도'],
 };
-MP_TIER.weapon = 14.8;
+MP_TIER.weapon = 16.2;
 // (그림이 없는 빌드의 바탕 모양: 사흉수 무기와 같은 이름 — 모든 직업 줄에 이미 있는 이름)
 const LOOK_W = Object.fromEntries(Object.entries(MP_WEAPON).map(([c, w]) => [c, w[2]]));
 const MATS_WEAPON = { hyeoljeong: 8, essence: 12, kalpa: 15, scroll: 2 };
