@@ -14,10 +14,14 @@
 // after the title shows, and each sheet only when it is worn or tried on. The layers join the
 // classes' own (manifest yhero2[cls].layers[kind]["c<id>"]), each with its own cell and foot.
 
+import { MP_LOOKS } from './myeongpum.js';
+
 export const KINDS = [['armor', '의상'], ['hair', '헤어'], ['head', '얼굴'], ['helmet', '모자'], ['cape', '등'], ['face', '장식'], ['weapon', '무기'], ['shield', '방패'], ['pet', '환수']];
 // Kinds every class has for free: not bought, not dropped, not counted in 코디 수집.
 const FREE = new Set(['hair', 'head']);
 const isFree = it => !!it && FREE.has(it.kind) && !it.musin;
+// 명품의 (MP_LOOKS): 가진 장비로 열리는 코디 — 상점·뽑기·드랍·수집 밖
+const mpOwned = it => !!it && !!it.mp && ((A.progress().inv || {})[it.mp.cls] || []).includes('sp:' + it.mp.gear);
 // 연's grades (the items' MinGrade). 일반·고급 can be bought at any time; 희귀·영웅 when the shop
 // has them in its stock (it turns over every six hours); 전설 only from 뽑기 and the best rewards.
 export const GRADES = [
@@ -245,6 +249,15 @@ export function loadCostumes() {
       const classes = Object.keys(H2).filter(c => H2[c].layers.hair && H2[c].layers.hair['c' + h.id]);
       if (classes.length) items[h.id] = { id: h.id, kind: 'hair', name: h.name, grade: 4, set: '사신수 무신', whole: false, musin: h, icon: `yhero2/sinsu/${h.id}_icon.png`, classes };
     }
+    // 명품의 (myeongpum.js MP_LOOKS): 그 직업의 명품의 장비 레이어(s_mp_*)를 코디 레이어로도("c" + id) — 그 장비를 가진 직업이 다른 장비 위에 입는다.
+    // 사거나 뽑거나 떨어지지 않고, 코디 수집에도 세지 않는다(장비를 가지면 그대로 열림: ownsCostume).
+    for (const lk of MP_LOOKS) {
+      const H = H2[lk.cls], L = H && H.layers[lk.kind];
+      if (!L || !L[lk.layer]) continue;
+      L['c' + lk.id] = L[lk.layer];
+      const gi = A.M().gicon && A.M().gicon[lk.pic];
+      items[lk.id] = { id: lk.id, kind: lk.kind, name: lk.name, grade: 4, set: '명품의', whole: false, mp: lk, icon: gi ? `gicon/${gi}` : null, classes: [lk.cls] };
+    }
     for (const id of Object.keys(items)) if (!items[id].classes.length) delete items[id];
     for (const ps of PERIL_SETS) for (const it of Object.values(items)) if ((it.set === ps.set && it.kind !== 'pet') || ps.pets.includes(it.id)) it.peril = ps.from;
     D = { items };
@@ -270,7 +283,12 @@ function state() {
   return p.costume;
 }
 
-export function ownsCostume(id) { return id === HIDE || isFree(costumeItems()[id]) || !!state().own[id]; }
+export function ownsCostume(id) {
+  const it = costumeItems()[id];
+  // (명품의: 그 장비를 그 직업 가방에 가졌을 때 — progress.inv[직업]의 'sp:<장비 id>')
+  if (it && it.mp) return mpOwned(it);
+  return id === HIDE || isFree(it) || !!state().own[id];
+}
 /** How many are owned (the list need not be read yet: 코디 수집 counts from the save). */
 export function ownedCount() { return Object.keys(state().own).length; }
 
@@ -313,7 +331,7 @@ export function setCostume(clsId, kind, id) {
 /** Gives a look or pet (a drop, a purchase, a pull); false when it was owned already. */
 export function giveCostume(id) {
   const s = state();
-  if (s.own[id] || !costumeItems()[id] || isFree(costumeItems()[id])) return false;
+  if (s.own[id] || !costumeItems()[id] || isFree(costumeItems()[id]) || costumeItems()[id].mp) return false;
   s.own[id] = 2; // 2: new, not yet looked at
   version++;
   A.save();
@@ -323,7 +341,7 @@ export function giveCostume(id) {
 /** Not owned yet, at random, of the grades given; null when none is left. */
 export function randomCostume(grades = [0, 1, 2, 3]) {
   const items = costumeItems(), own = state().own;
-  const left = Object.keys(items).filter(id => !own[id] && !isFree(items[id]) && !items[id].musin && !items[id].peril && grades.includes(items[id].grade));
+  const left = Object.keys(items).filter(id => !own[id] && !isFree(items[id]) && !items[id].mp && !items[id].musin && !items[id].peril && grades.includes(items[id].grade));
   return left.length ? left[Math.floor(Math.random() * left.length)] : null;
 }
 
@@ -633,7 +651,7 @@ function shop() {
   const s = state(), items = costumeItems(), slot = Math.floor(Date.now() / SHOP_MS);
   if (!s.shop || s.shop.slot !== slot || !s.shop.ids.every(id => items[id])) {
     // Mostly 희귀 and 영웅 (the grades not for sale at all times), some of the others.
-    const pool = Object.keys(items).filter(id => items[id].grade < 4 && !s.own[id] && !isFree(items[id]) && !items[id].musin && !items[id].peril);
+    const pool = Object.keys(items).filter(id => items[id].grade < 4 && !s.own[id] && !isFree(items[id]) && !items[id].mp && !items[id].musin && !items[id].peril);
     const ids = [];
     for (let i = 0; i < SHOP_N * 6 && ids.length < SHOP_N && pool.length; i++) {
       const id = pool[Math.floor(Math.random() * pool.length)], g = items[id].grade;
@@ -734,7 +752,7 @@ function tabCount(cls, kind) {
   let n = 0, fresh = 0;
   for (const id in items) {
     const it = items[id];
-    if (it.kind !== kind || !(own[id] || isFree(it)) || !canWear(cls, it)) continue;
+    if (it.kind !== kind || !(own[id] || isFree(it) || mpOwned(it)) || !canWear(cls, it)) continue;
     n++;
     if (own[id] === 2) fresh++;
   }
@@ -744,7 +762,7 @@ function tabCount(cls, kind) {
 function buildCoordi() {
   const cls = A.cls(), items = costumeItems(), p = A.progress();
   $('#coordi-title').textContent = `${cls.name}의 코디`;
-  const total = Object.values(items).filter(it => !isFree(it)).length;
+  const total = Object.values(items).filter(it => !isFree(it) && !it.mp).length;
   $('#coordi-gold').innerHTML = (A.walletHTML ? A.walletHTML(p.gold, p.coins) : `${A.won(p.gold || 0)}, 레이드주화 ${p.coins || 0}`) + `<span class="wcollect">수집 ${ownedCount()}/${total}</span>`;
   const tb = $('#coordi-tabs');
   tb.innerHTML = '';
@@ -778,8 +796,8 @@ function listIds(cls) {
     const it = items[id];
     if (it.kind !== tab || !canWear(cls, it)) return false;
     if (F.grade >= 0 && it.grade !== F.grade) return false;
-    if (F.own === 'own' && !own[id] && !isFree(it)) return false;
-    if (F.own === 'not' && (own[id] || isFree(it))) return false;
+    if (F.own === 'own' && !own[id] && !isFree(it) && !mpOwned(it)) return false;
+    if (F.own === 'not' && (own[id] || isFree(it) || mpOwned(it))) return false;
     if (F.own === 'new' && own[id] !== 2) return false;
     return !q || it.name.toLowerCase().includes(q) || (it.set && it.set.toLowerCase().includes(q));
   });
@@ -872,7 +890,7 @@ function paintRows() {
           d.innerHTML = `<div class="noimg hide">숨김</div><b>${HIDE_NAME[tab]}</b><small>${HIDE_WHAT[tab]} 숨기기 (무료)</small>`;
           d.onclick = () => { trial[tab] = HIDE; pick = null; repaint(cls); };
         } else {
-          const it = items[c.id], free = isFree(it), o = free || own[c.id], g = GRADES[it.grade];
+          const it = items[c.id], free = isFree(it), o = free || own[c.id] || mpOwned(it), g = GRADES[it.grade];
           d.className = 'forge-item' + (trial[tab] === c.id ? ' on' : '') + (o ? ' ready' : ' done');
           d.innerHTML = (it.icon ? `<img loading="lazy" decoding="async" src="assets/${it.icon}" alt="">` : '<div class="noimg"></div>')
             + `<b>${it.name}</b>` + (free ? '<small>무료</small>' : `<small style="color:${g.color}">${g.name}${o ? ' (보유)' : ''}</small>`) + (o === 2 ? '<em>NEW</em>' : '');
@@ -900,6 +918,7 @@ function repaint(cls) {
 function howToGet(it, inShop) {
   const g = GRADES[it.grade];
   if (it.musin) return `${it.musin.gate} 승리 시 획득(남녀, 모든 직업 공용)`;
+  if (it.mp) return '같은 이름의 명품의 장비(대장장이 조합, 드물게 보스)를 이 직업이 가지면 입을 수 있음. 상점과 뽑기에는 없음';
   if (it.peril) return `위험도 ${ROMAN_C[it.peril]} 이상으로 사냥터를 정복할 때만 획득(그 위험도의 첫 정복은 확정). 상점과 뽑기에는 없음`;
   if (it.grade <= 1) return `${A.won(g.gold)}에 구매`;
   if (it.grade <= 3) return inShop ? `상점 진열 중: 레이드주화 ${g.coins}개` : '상점 진열(6시간마다 바뀜), 뽑기, 레이드, 대항전, 보스에서 얻습니다';

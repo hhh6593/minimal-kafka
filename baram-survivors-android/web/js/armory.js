@@ -14,6 +14,7 @@
 //   set       the 사신수 of a 무신 piece (MUSIN_SET: 갑옷 and 기운 of one 신수 worn together)
 
 import { CLASSES } from './data.js';
+import { MP_SET } from './myeongpum.js';
 
 const ALL = CLASSES.map(c => c.id);
 const SHIELDED = ['warrior', 'rogue', 'mage', 'poet'];
@@ -99,8 +100,14 @@ for (const [s, n] of Object.entries(MUSIN_SETS)) {
     look: '몰락자망토', pow: 14, opt: CAPE_OPT[s], extra: CAPE_EXTRA[s][0], proc: CAPE_EXTRA[s][1], mats: { [`sinsu_${s}`]: 4, kalpa: 15, scroll: 1 }, gold: 20000, needs: SINSU_RAID[s] });
 }
 
-/** The 무신 set worn ({armorSp, capeSp}): its MUSIN_SET entry, or null. */
+// 명품의 한 벌 (myeongpum.js MP_SET, 'mp_<직업>'): 같은 직업의 의상 + 등(궁사는 + 안대, 투구 자리) — 무신 세트와 같은 길로 읽힌다.
+Object.assign(MUSIN_SET, MP_SET);
+
+/** The 무신 set worn ({armorSp, capeSp}), or a 명품의 한 벌 (armorSp + capeSp or helmetSp): its MUSIN_SET entry, or null. */
 export function musinSetOf(g) {
   const a = g && /^cr_musin_armor_(\w+)$/.exec(g.armorSp || ''), c = g && /^cr_musin_cape_(\w+)$/.exec(g.capeSp || '');
-  return a && c && a[1] === c[1] ? { id: a[1], ...MUSIN_SET[a[1]] } : null;
+  if (a && c && a[1] === c[1]) return { id: a[1], ...MUSIN_SET[a[1]] };
+  const m = g && /^cr_mp_(\w+)_armor$/.exec(g.armorSp || '');
+  if (m && (g.capeSp === `cr_mp_${m[1]}_back` || g.helmetSp === `cr_mp_${m[1]}_back`)) return { id: 'mp_' + m[1], ...MUSIN_SET['mp_' + m[1]] };
+  return null;
 }

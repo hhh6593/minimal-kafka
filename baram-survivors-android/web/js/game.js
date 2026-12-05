@@ -3897,7 +3897,7 @@ function showPieceTip(cls, kind, t, id) {
     for (const o of sp.addLines || []) lines.push(`<div class="o2">추가 옵션: ${o}</div>`);
     if (sp.gyeok && GYEOK[sp.gyeok]) lines.push(`<div class="gy">${gyeokText(sp.gyeok, cls.id)}</div>`);
     if (sp.ward) lines.push(`<div class="gy">${STATUS[sp.ward].name} 막기: ${STATUS[sp.ward].name}에 걸리지 않는다</div>`);
-    if (sp.craft && sp.craft.set && MUSIN_SET[sp.craft.set]) lines.push(`<div class="pr">세트: ${MUSIN_SET[sp.craft.set].name} (같은 신수의 갑옷 + 기운): ${MUSIN_SET[sp.craft.set].text}</div>`);
+    if (sp.craft && sp.craft.set && MUSIN_SET[sp.craft.set]) lines.push(`<div class="pr">세트: ${MUSIN_SET[sp.craft.set].name} (${MUSIN_SET[sp.craft.set].when || '같은 신수의 갑옷 + 기운'}): ${MUSIN_SET[sp.craft.set].text}</div>`);
   }
   el.hidden = false;
   el.innerHTML = lines.join('');
@@ -4274,7 +4274,7 @@ function openPiecePop(kind, t, spId = null) {
     const ms = sp && sp.craft && sp.craft.set && MUSIN_SET[sp.craft.set];
     if (ms) {
       const on = !!musinSetOf(after);
-      L.push(`<div class="pr"><b>세트: ${ms.name}</b> ${on ? '(이 장비로 완성)' : '(같은 신수의 갑옷 + 기운 착용 시)'}: ${ms.text}</div>`);
+      L.push(`<div class="pr"><b>세트: ${ms.name}</b> ${on ? '(이 장비로 완성)' : `(${ms.when || '같은 신수의 갑옷 + 기운 착용 시'})`}: ${ms.text}</div>`);
     }
     const from = pieceFrom(cls, kind, t, spId);
     if (from) L.push(`<div class="from">획득처: ${from}</div>`);
@@ -4583,6 +4583,8 @@ function codexItems(cls) {
     if (sp.craft && sp.craft.flashy) from = `${sp.craft.dropFrom.map(needsName).join(', ')} 보스 드랍${sp.craft.rare ? ', 드물게' : ''}, 또는 ${from}`;
     // 현대 총 (craft.egg): 조합이 없는데 '대장장이 조합: + 0전'으로 읽혔다 — 떨어지는 곳으로
     if (sp.craft && sp.craft.egg) from = gunSource(sp.craft);
+    // 명품의 (myeongpum.js): 조합이 주된 길, 그 땅·레이드 보스의 드문 스페셜 몫
+    if (sp.craft && sp.craft.myeongpum) from = `${from}, 또는 ${sp.craft.dropFrom.map(needsName).join(', ')} 보스가 드물게`;
     out.push({ sp, grade: sp.craft && !sp.craft.special && !sp.craft.egg ? 'craft' : 'special', tag: sp.craft && sp.craft.egg ? '드랍 전용' : undefined, kind: sp.kind, name: specialName(sp, cls.id),
       icon: pieceIcon(cls, sp.kind, t, sp.id) || picture(craftPicture(sp, cls.id, b.includes('sp:' + sp.id) ? starOf(cls, 'sp:' + sp.id) : 1)),
       pow: specialPower(sp, cls.id), owned: b.includes('sp:' + sp.id), from,
@@ -12940,7 +12942,119 @@ function tkBurstMark(e) {
   m.burst(1.3);
 }
 
+// ---------------------------------------------------------------- 9차 추가 기술 (2026-12-05, data.js 「9차 추가」 S9X)
+// 사용자 "9차 스킬도 좀 부족해서 추가 필요. 이펙트 적절하고 너무 크지 않게": 사용자가 허락받아 가져온 효과를 가공한 시트(tools/fx_ext_sheets.py,
+// fx "xe_*")를 쓰는 세 가지 꼴. 보이는 범위 = 맞는 범위: 그림은 치는 범위의 크기로 그리고(o.must, 키우는 big 없음), 판정은 그 그린 모양 그대로 —
+//   ring10: 고리(def.ringF번째 그림의 상자)가 가로 (2R+1)칸이 되게 그려, 그 타원(가로 반지름 (R+0.5)칸, 세로는 def.flat배) 안을 친다.
+//           def.at 'self'는 영웅 둘레, 'dense'는 def.range칸 안의 가장 몰린 곳. def.pull: 고리가 도는 동안 안쪽으로 한 칸 끌어당김.
+//   spot10: def.n마리(def.pick 'near' 가까운 순, 'strong' 보스·강한 것, 'dense' 가장 몰린 곳 하나)에 그림을 폭 def.tiles칸으로(기둥은 발끝에
+//           세움), 그 그림 폭의 타원(세로 0.75배) 안을 친다 — 첫 몸은 dmg, 둘레는 dmg × splash.
+//   line10: 가장 많이 선 줄(네 방향)로 화살 줄기를 def.depth칸 길이 × LINE_ACROSS 폭으로 그려 그 띠를 친다; def.fx2가 있으면 def.gap초 뒤 둘째 줄기.
+// 피해는 def.hitAt초(그림이 가장 크게 닿는 프레임)에 들어간다. AI·동료는 def.ck의 평범한 꼴로(tierDef).
+const X10_FLAT = 0.75;
+/** A picture's frame i: its drawn box's middle from the cell's middle, and its width (picture pixels, before k·scale). */
+function fxFrameBox(id, i) {
+  const f = M.fx[id], src = f && (f.src ? M.fx[f.src] || f : f), bb = src && src.bb;
+  // (i < 0: its widest frame — the ring at its fullest)
+  if (bb && i < 0) { i = 0; for (let j = 1; j * 4 + 2 < bb.length; j++) if (bb[j * 4 + 2] > bb[i * 4 + 2]) i = j; }
+  if (!bb || bb.length < (i + 1) * 4 || !bb[i * 4 + 2]) { const [mx, my, uw, uh] = fxMid(id); return [mx, my, uw, uh]; }
+  const b = i * 4;
+  return [bb[b] + bb[b + 2] / 2 - f.w / 2, bb[b + 1] + bb[b + 3] / 2 - f.h / 2, bb[b + 2], bb[b + 3]];
+}
+/** Draws `id` with frame `ring`'s box `tiles` tiles wide, its middle on (x, y); returns the scale it took. */
+function x10Ring(id, ring, tiles, x, y, o = {}) {
+  if (!M.fx[id]) return 0;
+  const k = M.fx[id].k || 1, [mx, my, w] = fxFrameBox(id, ring), sc = (tiles * TILE) / (w * k);
+  addFx(id, x - mx * k * sc, y - my * k * sc, { must: true, ...o, scale: sc, anchor: 'mid' });
+  return sc;
+}
+/** Draws `id` `tiles` tiles wide (all its frames together) on a body: a tall one stood on its feet, else on its middle. */
+function x10Spot(id, tiles, e, o = {}) {
+  if (!M.fx[id]) return;
+  const [mx0, my, uw, uh] = fxMid(id), sc = (tiles * TILE) / uw, mx = o.flip ? -mx0 : mx0; // (fxMid: at the picture's own k)
+  const tall = uh > uw * 1.3, cx = e.tx * TILE + TILE / 2, feet = e.ty * TILE + TILE - 8;
+  const cy = tall ? feet - (uh * sc) / 2 : feet - 22;
+  addFx(id, cx - mx * sc, cy - my * sc, { must: true, ...o, scale: sc, anchor: 'mid' });
+}
+/** Foes inside the ellipse round (x, y) — a body's ground point (its feet less 16). */
+function x10In(x, y, rx, ry) {
+  return G.enemies.filter(e => tkFoe(e) && ((e.x - x) / rx) ** 2 + ((e.y - 16 - y) / ry) ** 2 <= 1);
+}
+function x10Strike(def, st, foes, main, smite) {
+  G.quietHit = !def.fxHit;
+  for (const e of foes) {
+    smite(e, st.dmg * (e === main || !main ? 1 : def.splash ?? 0.6));
+    tkAfflict(e, def);
+  }
+  G.quietHit = false;
+}
+const X10_KINDS = {
+  ring10({ st, def, smite }) {
+    const p = G.player, R = def.radius || 1, run = G;
+    let c = p;
+    if (def.at === 'dense') { c = tkDensest(def.range || 5, R); if (!c) return 0.3; }
+    else if (!tkNear(p.tx, p.ty, R + 0.5).length) return 0.3;
+    const x = c === p ? p.x : c.tx * TILE + TILE / 2, y = c === p ? p.y - 16 : c.ty * TILE + TILE - 24;
+    const rx = (R + 0.5) * TILE, ry = rx * (def.flat || X10_FLAT);
+    x10Ring(def.fx, def.ringF ?? -1, 2 * R + 1, x, y);
+    if (def.pull) later(0.1, () => {
+      if (G !== run) return;
+      const tx = Math.round((x - TILE / 2) / TILE), ty = Math.round((y + 24 - TILE) / TILE);
+      for (const e of x10In(x, y, rx, ry)) if (e.kind !== 'boss' && Math.max(Math.abs(e.tx - tx), Math.abs(e.ty - ty)) > 0) tkShove(e, e.tx - Math.sign(e.tx - tx), e.ty - Math.sign(e.ty - ty));
+    });
+    later(def.hitAt || 0.2, () => {
+      if (G !== run || G.dead) return;
+      G.shake = Math.max(G.shake, 0.06);
+      x10Strike(def, st, x10In(x, y, rx, ry), null, smite);
+    });
+  },
+  spot10({ st, def, smite }) {
+    const p = G.player, run = G, tiles = def.tiles || ONE_TILES;
+    const near = tkNear(p.tx, p.ty, def.range || 4);
+    if (!near.length) return 0.3;
+    const ts = def.pick === 'dense' ? [tkDensest(def.range || 4, 1) || near[0]]
+      : def.pick === 'strong' ? [near.slice(0, 16).sort((a, b) => (b.kind === 'boss') - (a.kind === 'boss') || b.maxHp - a.maxHp)[0]]
+        : near.slice(0, def.n || 1);
+    const t0 = ts[0], ex = t0.tx - p.tx, ey = t0.ty - p.ty;
+    if (Math.abs(ex) >= Math.abs(ey)) { p.fdx = Math.sign(ex) || p.fdx || 1; p.fdy = 0; p.face = p.fdx; } else { p.fdx = 0; p.fdy = Math.sign(ey); }
+    ts.forEach((t, i) => later(i * (def.step || 0.06), () => {
+      if (G !== run || G.dead) return;
+      // (def.ringF: that frame — the burst — `tiles` wide on the body's middle; the frames before it, the orb falling, above it)
+      if (def.ringF !== undefined) x10Ring(def.fx, def.ringF, tiles, t.tx * TILE + TILE / 2, t.ty * TILE + TILE - 30);
+      else x10Spot(def.fx, tiles, t, { flip: t.x < p.x });
+      const gx = t.tx * TILE + TILE / 2, gy = t.ty * TILE + TILE - 24, rx = (tiles * TILE) / 2, ry = rx * X10_FLAT;
+      later(def.hitAt || 0.15, () => {
+        if (G !== run || G.dead) return;
+        const foes = x10In(gx, gy, rx, ry);
+        if (t.hp > 0 && !foes.includes(t)) foes.unshift(t);
+        x10Strike(def, st, foes, t, smite);
+        if (def.again) later(def.again, () => { if (G === run && !G.dead) x10Strike(def, { ...st, dmg: st.dmg * (def.againK || 0.5) }, x10In(gx, gy, rx, ry), null, smite); });
+      });
+    }));
+  },
+  line10({ st, def, smite }) {
+    const p = G.player, D = def.depth || 6, run = G;
+    const best = tkBestRow(D);
+    if (!best) return 0.3;
+    const [ux, uy] = [Math.sign(best[0]), Math.sign(best[1])];
+    if (ux) { p.fdx = ux; p.fdy = 0; p.face = ux; } else { p.fdx = 0; p.fdy = uy; }
+    const x0 = p.x, y0 = p.y - 16, half = (LINE_ACROSS * TILE) / 2;
+    const inBand = e => { const a = (e.x - x0) * ux + (e.y - 16 - y0) * uy, s = (e.x - x0) * uy - (e.y - 16 - y0) * ux; return tkFoe(e) && a >= TILE / 2 && a <= (D + 0.5) * TILE && Math.abs(s) <= half; };
+    const mx = x0 + ux * (D / 2 + 0.5) * TILE, my = y0 + uy * (D / 2 + 0.5) * TILE;
+    const rot = uy ? (uy > 0 ? Math.PI / 2 : -Math.PI / 2) : 0, flip = ux < 0;
+    [def.fx, def.fx2].forEach((id, i) => {
+      if (!id || !M.fx[id]) return;
+      later(i * (def.gap || 0.12), () => {
+        if (G !== run || G.dead) return;
+        fxAt(fxRect(id, D, LINE_ACROSS, 'x10'), mx, my, { rot, flip, must: true });
+        later(def.hitAt || 0.12, () => { if (G !== run || G.dead) return; x10Strike(def, st, G.enemies.filter(inBand), null, smite); });
+      });
+    });
+  },
+};
+
 const TIER_KINDS = {
+  ...X10_KINDS,
   // 사슬벼락, 광폭구슬'뇌: from the nearest foe to the next unstruck within `jump` tiles, `count` times.
   chain({ st, def, fxid, smite }) {
     const p = G.player, first = tkNear(p.tx, p.ty, st.range)[0];

@@ -439,29 +439,32 @@ def ycity_add(gear, assets, man):
 
 def ycape_add(gear, assets, man):
     """화려한 망토 (2026-11-29, GEAR_DIR/ycape_add/: tools/cape_assets.py): 원작 스타일룸 등 아이템의 망토 레이어(worn/ → yhero2/sinsu,
-    영웅 layers.cape["s_cape_<key>"])와 아이콘(gicon, 이름으로)."""
-    ca = os.path.join(gear, "ycape_add")
-    if not os.path.isdir(ca):
-        return
-    n = 0
-    wd = os.path.join(ca, "worn")
-    if os.path.isfile(os.path.join(wd, "index.json")):
-        os.makedirs(os.path.join(assets, "yhero2", "sinsu"), exist_ok=True)
-        for cls_id, pieces in json.load(open(os.path.join(wd, "index.json"), encoding="utf-8")).items():
-            if cls_id not in man.get("yhero2", {}):
-                continue
-            for piece, meta in pieces.items():
-                shutil.copyfile(os.path.join(wd, os.path.basename(meta["file"])), os.path.join(assets, "yhero2", meta["file"]))
-                layer = {k: meta[k] for k in ("file", "cols", "cell", "foot", "side")}
-                man["yhero2"][cls_id]["layers"].setdefault(meta["kind"], {})["s_" + piece] = layer
-                n += 1
-    gd = os.path.join(ca, "gicon")
-    if os.path.isfile(os.path.join(gd, "index.json")):
-        os.makedirs(os.path.join(assets, "gicon"), exist_ok=True)
-        for key, fn in json.load(open(os.path.join(gd, "index.json"), encoding="utf-8")).items():
-            shutil.copyfile(os.path.join(gd, fn), os.path.join(assets, "gicon", fn))
-            man.setdefault("gicon", {})[key] = fn
-    print(f"{n} 화려한 망토 layers from ycape_add")
+    영웅 layers.cape["s_cape_<key>"])와 아이콘(gicon, 이름으로).
+    명품의 (2026-12-05, GEAR_DIR/ymp_add/: tools/myeongpum_assets.py): 같은 꼴 — 의상(layers.armor)·등(layers.cape)·머리(layers.helmet)의
+    "s_mp_<key>", 그 직업에만."""
+    for sub, what in (("ycape_add", "화려한 망토"), ("ymp_add", "명품의")):
+        ca = os.path.join(gear, sub)
+        if not os.path.isdir(ca):
+            continue
+        n = 0
+        wd = os.path.join(ca, "worn")
+        if os.path.isfile(os.path.join(wd, "index.json")):
+            os.makedirs(os.path.join(assets, "yhero2", "sinsu"), exist_ok=True)
+            for cls_id, pieces in json.load(open(os.path.join(wd, "index.json"), encoding="utf-8")).items():
+                if cls_id not in man.get("yhero2", {}):
+                    continue
+                for piece, meta in pieces.items():
+                    shutil.copyfile(os.path.join(wd, os.path.basename(meta["file"])), os.path.join(assets, "yhero2", meta["file"]))
+                    layer = {k: meta[k] for k in ("file", "cols", "cell", "foot", "side")}
+                    man["yhero2"][cls_id]["layers"].setdefault(meta["kind"], {})["s_" + piece] = layer
+                    n += 1
+        gd = os.path.join(ca, "gicon")
+        if os.path.isfile(os.path.join(gd, "index.json")):
+            os.makedirs(os.path.join(assets, "gicon"), exist_ok=True)
+            for key, fn in json.load(open(os.path.join(gd, "index.json"), encoding="utf-8")).items():
+                shutil.copyfile(os.path.join(gd, fn), os.path.join(assets, "gicon", fn))
+                man.setdefault("gicon", {})[key] = fn
+        print(f"{n} {what} layers from {sub}")
 
 
 def ytown_add(gear, assets, man):
@@ -622,7 +625,8 @@ def yfx_src_add(gear, assets, man):
     "신규 장비 격"): fx "gx_*" (png here; webp_fx.py shrinks them with the rest), their entries into the manifest."""
     # (yfx_hud: 현대 방어구 격의 HUD 고리·시간 방벽 돔 — tools/fx_hud_sheets.py, 같은 꼴의 다른 폴더)
     # (ypet_add: 백호환령부 백호의 걷기·숨쉬기 g_pet_baekho_walk — tools/yeon_pet_tiger.py, 2026-11-29)
-    for sub in ("yfx_src", "yfx_hud", "ypet_add"):
+    # (yfx_ext: 9차 추가 기술의 효과 — 사용자가 허락받아 가져온 효과 GIF를 가공한 시트, tools/fx_ext_sheets.py; 기술 창 아이콘 icon/<id>.png도)
+    for sub in ("yfx_src", "yfx_hud", "ypet_add", "yfx_ext"):
         fd = os.path.join(gear, sub)
         if not os.path.isfile(os.path.join(fd, "index.json")):
             continue
@@ -635,6 +639,10 @@ def yfx_src_add(gear, assets, man):
                 shutil.copyfile(os.path.join(fd, fid + ".png"), os.path.join(assets, "fx", fid + ".png"))
             man["fx"][fid] = v
         man["fxWebp"] = [x for x in man.get("fxWebp", []) if x not in idx]
+        idir = os.path.join(fd, "icon")
+        if os.path.isdir(idir):
+            for n in os.listdir(idir):
+                shutil.copyfile(os.path.join(idir, n), os.path.join(assets, "icon", n))
         print(f"{len(idx)} 격 sheets from {sub}")
 
 

@@ -1866,7 +1866,56 @@ BRANCHES.reaper[0].note = '베고 파고든다, 섬광의 잔영을 끌며';
 BRANCHES.reaper[1].note = '혼을 쏘고 묶는다';
 CLASSES.find(c => c.id === 'reaper').desc = '저승의 백도를 든 근접 격수. 초승달 섬광을 그으며 몬스터 사이를 쉭쉭 파고들어 벤다.';
 
-export const S9_IDS = Object.keys(S9).concat();
+// ================================================================ 9차 추가 (2026-12-05, 사용자 "9차 스킬도 좀 부족해서 추가 필요. 이펙트 적절하고 너무 크지 않게 리소스 활용할 것")
+// 9차가 둘뿐이던 전사·차사에 둘씩, 셋이던 도적·주술사·도사·궁사·격투가·천인·도깨비에 하나씩 — 모든 직업 9차 넷(무사·마도사는 이미 넷).
+// 그림: 사용자가 상호 사용허락을 받아 가져온 효과(GEAR_DIR/ext_df)를 가공한 시트 fx "xe_*"(tools/fx_ext_sheets.py: 바탕·흰 테두리 빼기, 연 색 맞춤,
+// 맞는 범위 크기로 줄임, 빠르게 다시 박자). 직업 색에 맞춤: 전사 푸른 초승달·금빛 균열, 도적 보랏빛 결정, 주술사 푸른 벼락, 도사 푸른 연꽃 법진,
+// 궁사 붉고 푸른 화살 줄기, 격투가 갈색 돌 고리, 천인 분홍 번개, 도깨비 불꽃 터짐, 차사 푸른 해골 혼령·검붉은 돌 소용돌이.
+// 동작은 game.js X10_KINDS(ring10·spot10·line10: 그린 모양 = 맞는 범위). 수치는 그 직업 9차보다 한 칸 아래(재사용 대기는 길게).
+// 아이콘은 그 효과의 가장 큰 프레임(icon/xe_*.png). 이름은 그 모습대로 지은 연 식 이름(원작 9차 목록에 없는 기술).
+const S9X = {
+  w_cheongwol: { promo: 9, cls: 'warrior', req: 33, name: '청월참', kind: 'ring10', at: 'self', fx: 'xe_crescent', radius: 1, flat: 0.72, hitAt: 0.2,
+    dmg: 52, cd: 4, ck: 'nova', pre: 'w_tarok', branch: 1,
+    desc: '대검을 크게 한 바퀴 휘둘러 푸른 초승달 고리로 몸을 감는다. 고리가 덮는 둘레 한 칸의 몬스터를 모두 벤다' },
+  w_pacheon: { promo: 9, cls: 'warrior', req: 33, name: '파천일섬', kind: 'spot10', pick: 'strong', fx: 'xe_crack', range: 4, tiles: 3, splash: 0.5, hitAt: 0.27,
+    dmg: 105, cd: 6, stun: 1, ck: 'strike', pre: 'w_sentence', branch: 2,
+    desc: '네 칸 안의 가장 강한 몬스터(보스 먼저)를 땅이 갈라지도록 금빛 사선으로 내리벤다. 균열이 덮는 둘레의 몬스터도 반만큼 베이고 잠시 기절한다' },
+  r_jajeong: { promo: 9, cls: 'rogue', req: 33, name: '자정쌍인', kind: 'spot10', pick: 'near', n: 3, fx: 'xe_crystal', range: 3, tiles: 1.4, step: 0.07, hitAt: 0.2,
+    again: 0.18, againK: 0.5, dmg: 46, cd: 3, ck: 'strike', pre: 'r_chamgan', branch: 0,
+    desc: '세 칸 안의 가까운 몬스터 셋에게 보랏빛 결정의 칼날 두 갈래를 꽂는다. 결정이 닿은 몬스터는 곧이어 한 번 더 베인다' },
+  m_noejeon: { promo: 9, cls: 'mage', req: 33, name: '뇌전낙하', kind: 'spot10', pick: 'near', n: 4, fx: 'xe_bolt', range: 5, tiles: 1.4, step: 0.08, hitAt: 0.11,
+    dmg: 38, cd: 3.5, slow: 1, ck: 'strike', pre: 'm_chain', branch: 1,
+    desc: '다섯 칸 안의 가까운 몬스터 넷에게 푸른 벼락을 차례로 떨어뜨린다. 맞은 몬스터는 잠시 느려진다' },
+  p_yeonhwa: { promo: 9, cls: 'poet', req: 33, name: '연화법인', kind: 'ring10', at: 'dense', fx: 'xe_lotus', ringF: 0, range: 5, radius: 1, flat: 0.85, hitAt: 0.62,
+    dmg: 60, cd: 6, slow: 1, ck: 'nova', pre: 'p_seongi', branch: 2,
+    desc: '다섯 칸 안 몬스터가 가장 많은 곳에 푸른 연꽃 법진(3×3)을 새긴다. 법진이 피어 터지며 그 안의 몬스터를 치고 느리게 한다' },
+  a_ssangseong: { promo: 9, cls: 'archer', req: 33, name: '쌍성관일시', kind: 'line10', fx: 'xe_arrow_r', fx2: 'xe_arrow_b', depth: 6, gap: 0.12, hitAt: 0.15,
+    dmg: 44, cd: 3, ck: 'line', pre: 'a_chain', branch: 0,
+    desc: '몬스터가 가장 많이 선 쪽으로 붉은 화살과 푸른 화살을 잇달아 쏘아 여섯 칸을 꿰뚫는다. 줄기가 지나는 줄의 몬스터가 두 번 맞는다' },
+  mk_jingak: { promo: 9, cls: 'monk', req: 33, name: '진각파쇄', kind: 'ring10', at: 'self', fx: 'xe_stone', radius: 1, flat: 0.75, hitAt: 0.25,
+    dmg: 62, cd: 4.5, stun: 1, ck: 'nova', pre: 'mk_stack', branch: 1,
+    desc: '땅을 굴러 돌 조각이 둘레를 휘도는 고리를 일으킨다. 고리 안 둘레 한 칸의 몬스터를 치고 잠시 기절시킨다' },
+  cl_cheonroe: { promo: 9, cls: 'celestial', req: 33, name: '천뢰강림', kind: 'spot10', pick: 'dense', fx: 'xe_pink', range: 5, tiles: 3, splash: 0.7, hitAt: 0.12,
+    dmg: 78, cd: 5, ck: 'strike', pre: 'cl_shatter', branch: 0,
+    desc: '다섯 칸 안 몬스터가 가장 많은 곳에 분홍 번개 기둥을 내리꽂는다. 기둥이 닿는 둘레 한 칸의 몬스터도 크게 맞는다' },
+  dk_gwihwa: { promo: 9, cls: 'dokkaebi', req: 33, name: '귀화폭염', kind: 'spot10', pick: 'dense', fx: 'xe_fire', ringF: 6, range: 5, tiles: 3, splash: 0.7, hitAt: 0.33,
+    dmg: 70, cd: 5, dot: 'burn', ck: 'strike', pre: 'dk_wisp3', branch: 2,
+    desc: '도깨비불 구슬을 몬스터가 가장 많은 곳에 떨어뜨려 터뜨린다. 불꽃이 덮는 둘레 한 칸의 몬스터를 태운다(화상)' },
+  rp_myeongbu: { promo: 9, cls: 'reaper', req: 33, name: '명부귀화', kind: 'spot10', pick: 'strong', fx: 'xe_skull', range: 4, tiles: 2.2, splash: 0.6, hitAt: 0.26,
+    dmg: 88, cd: 6, curse: 3, ck: 'strike', pre: 'rp_burst', branch: 1,
+    desc: '네 칸 안의 가장 강한 몬스터(보스 먼저) 위로 명부의 푸른 해골 혼령을 불러낸다. 혼령이 덮는 둘레의 몬스터도 베이고 저주에 걸려 받는 피해가 는다' },
+  rp_hyeolok: { promo: 9, cls: 'reaper', req: 33, name: '혈옥윤회', kind: 'ring10', at: 'dense', fx: 'xe_vortex', range: 4, radius: 2, flat: 0.75, pull: true, hitAt: 0.6,
+    dmg: 66, cd: 8, ck: 'nova', pre: 'rp_phantom', branch: 0,
+    desc: '네 칸 안 몬스터가 가장 많은 곳에 검붉은 돌 소용돌이(5×5)를 연다. 고리 안의 몬스터를 가운데로 끌어당긴 뒤 소용돌이가 터지며 벤다' },
+};
+for (const [id, o] of Object.entries(S9X)) {
+  const { pre, branch, ...rest } = o;
+  SKILLS[id] = { ...rest, yeon: true };
+  if (pre && SKILLS[pre]) SKILLS[id].pre = [pre, 3];
+  if (!BRANCHES[rest.cls][branch].ids.includes(id)) BRANCHES[rest.cls][branch].ids.push(id);
+}
+
+export const S9_IDS = Object.keys(S9).concat(Object.keys(S9X));
 
 // The lines (계열) without the merged ones; a spell after a merged one comes after the one it became.
 for (const branches of Object.values(BRANCHES)) for (const b of branches) b.ids = b.ids.filter(id => !SKILLS[id].retired);
