@@ -17,7 +17,7 @@ import { RAID_LINES } from './lines_raid.js';
 import { EXTRA_LINES } from './lines_extra.js';
 import { MORE_LINES, MORE_LINES_B } from './lines_more.js';
 
-export const PERSONAS = { vet: '고인물', newb: '뉴비', brag: '허세꾼', healer: '친절한 힐러', trader: '장사꾼', grump: '투덜이', quiet: '과묵한', prank: '장난꾸러기' };
+export const PERSONAS = { vet: '고인물', newb: '뉴비', brag: '허세꾼', healer: '친절한 치유사', trader: '장사꾼', grump: '투덜이', quiet: '과묵한', prank: '장난꾸러기' };
 const PKEYS = Object.keys(PERSONAS);
 export const SLOTS = ['name', 'hero', 'item', 'map', 'boss', 'raid', 'title', 'class', 'guild', 'town', 'mob', 'money', 'point', 'foe'];
 // particle forms after a slot: [after a final consonant, after a vowel] (으로/로: ㄹ takes 로)

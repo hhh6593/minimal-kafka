@@ -1,5 +1,5 @@
 // 대사 은행: 마을 (2026-12-05, docs/9cha_rules.md "대사 은행"). Hand-written lines, one a row, read by lines.js.
-// Keys: 'situation' (everyone), 'situation@persona' (vet 고인물, newb 뉴비, brag 허세꾼, healer 친절한 힐러, trader 장사꾼,
+// Keys: 'situation' (everyone), 'situation@persona' (vet 고인물, newb 뉴비, brag 허세꾼, healer 친절한 치유사, trader 장사꾼,
 // grump 투덜이, quiet 과묵한, prank 장난꾸러기), 'situation#class' (data.js class ids). 'pair.*' rows are "A|B" (A says, B answers).
 // Slots: {name} {hero} {item} {map} {boss} {raid} {title} {class} {guild} {town} {mob} {money} {point} {foe}; a particle after a
 // slot as {item:을} (lines.js picks 을/를, 이/가, 은/는, 으로/로 … by the word's last letter).
@@ -461,7 +461,7 @@ export const TOWN_LINES = {
 {boss} 패턴 알아?|빨간 바닥만 피하면 돼
 오늘 레이드 몇 시야?|해 지면 석상 앞이래
 공대장 누가 해?|{name}님이 한대
-힐러 몇 명 가요?|넷은 있어야 해요
+치유사 몇 명 가요?|넷은 있어야 해요
 광폭화 전에 잡았어?|십 초 남기고 잡았어
 마비 담당 누구야?|내가 할게
 {boss} 무력화 해 봤어?|게이지 깎기 힘들더라
@@ -469,7 +469,7 @@ export const TOWN_LINES = {
 레이드 몇 번째야?|이번이 열 번째쯤
 전멸 몇 번 했어?|세다가 포기했어
 {raid} 보상 좋아?|무기 나오면 대박이지
-공대 자리 남았어요?|딜러 한 자리 있어요
+공대 자리 남았어요?|공격수 한 자리 있어요
 보스 체력 많지?|허수아비가 아니더라
 `,
   'pair.war': `
@@ -529,7 +529,7 @@ export const TOWN_LINES = {
 같이 사냥 갈래?|좋지, 물약만 사고
 위험도 몇으로 해?|셋 이상은 무서워
 {mob} 아파?|한 대 맞으면 반 피
-필드 보스 봤어?|봤는데 도망쳤어
+떠돌이 보스 봤어?|봤는데 도망쳤어
 몰이 파도 어떻게 해?|한쪽에 모아서 쓸어
 정복 몇 군데 했어?|열두 곳
 비밀세작의집 가 본 적 있소?|무서워서 못 가겠소
@@ -809,11 +809,11 @@ export const TOWN_LINES = {
 {map} 갈 사람 ㄱㄱ
 {class} 한 분 구해요! {map}!
 {map} 세 바퀴, 아무나 오세요
-힐러 구함, {map} 빠르게 돌아요
+치유사 구함, {map} 빠르게 돌아요
 {map} 정복 파티 모아요
 `,
   'party.call@vet': `
-{map} 빠르게 돈다, 딜러 와
+{map} 빠르게 돈다, 공격수 와
 설명 없이 간다, {map}
 `,
   'party.call@newb': `

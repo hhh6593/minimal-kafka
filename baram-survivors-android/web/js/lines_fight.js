@@ -115,7 +115,7 @@ export const FIGHT_LINES = {
 힐 좀요!!
 피 없어요!
 저 죽어요!
-힐러님!!
+치유사님!!
 피 반 남았어요
 물약 다 썼어요 ㅠ
 살려 줘요!
@@ -126,7 +126,7 @@ export const FIGHT_LINES = {
 `,
   'war.heal@grump': `
 힐 안 해 줘?
-힐러 뭐 해
+치유사 뭐 해
 `,
   'war.heal@quiet': `
 힐
@@ -149,7 +149,7 @@ export const FIGHT_LINES = {
 여기 여기 ㅋㅋ
 `,
   'war.taunt#warrior': `
-힐러 건드리지 마라!
+치유사 건드리지 마라!
 내가 막는다!
 `,
   'war.capture': `
@@ -335,7 +335,7 @@ export const FIGHT_LINES = {
 스킬 쿨 돌았다
 좋아 밀어요
 지금 흐름 좋다
-적 힐러 어디 있지
+적 치유사 어디 있지
 뒤 조심해요
 `,
   'war.idle@vet': `
@@ -343,7 +343,7 @@ export const FIGHT_LINES = {
 쫄지 말고 들어와요
 이 정도야 뭐
 제 대상 같이 쳐요
-힐러 지켜요
+치유사 지켜요
 `,
   'war.idle@newb': `
 이거 어떻게 해요?
@@ -441,7 +441,7 @@ export const FIGHT_LINES = {
   // ================================================================ 레이드
   'raid.pull': `
 탱 먼저 어그로 잡고 딜 시작!
-탱커 앞으로! 힐러는 뒤에서!
+방패 앞으로! 치유사는 뒤에서!
 자 들어갑니다!
 쫄 먼저 정리, 보스 곧 나와요
 셋 세면 들어가요
@@ -484,7 +484,7 @@ export const FIGHT_LINES = {
 `,
   'raid.phase': `
 다음 페이즈! 쫄 나옵니다!
-힐러 정신 차려요!
+치유사 정신 차려요!
 패턴 바뀝니다, 집중!
 `,
   'raid.enrage': `

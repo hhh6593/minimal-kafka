@@ -207,6 +207,24 @@ let loading = null;
 export function initCostume(api) { A = api; }
 export function costumeVersion() { return version; }
 
+// (말 다듬기 2026-12-05, 사용자 "응 바꾸자"): 연의 '파워레인저' 코디는 이 세상의 이름 '오색 무사'로 보인다. 그림과 id는 그대로.
+const LOOK_RENAME = {
+  2803041: '오색 무사 붉은 투구', 2803042: '오색 무사 초록 투구', 2803043: '오색 무사 검은 투구',
+  2803044: '오색 무사 노란 투구', 2803045: '오색 무사 파란 투구', 2803046: '오색 무사 분홍 투구',
+  2803323: '오색 무사 붉은 갑옷', 2803324: '오색 무사 초록 갑옷', 2803325: '오색 무사 검은 갑옷',
+  2803326: '오색 무사 노란 갑옷', 2803327: '오색 무사 파란 갑옷', 2803328: '오색 무사 분홍 갑옷', 2803329: '오색 무사 붉은 용 갑옷',
+  801317: '오색 무사 용격검', 801318: '오색 무사 용피리검', 801319: '오색 무사 검은 도끼', 801320: '오색 무사 범 단검 왼손',
+  801322: '오색 무사 분홍 활', 803994: '오색 무사 봉 하나', 803995: '오색 무사 수주검', 803996: '오색 무사 봉 둘', 803997: '오색 무사 범 단검 오른손',
+};
+const SET_RENAME = {
+  '파워레인저': '오색 무사', '파워레인저 레인저': '오색 무사 봉', '파워레인저 모스': '오색 무사 검은', '파워레인저 사벨': '오색 무사 범', '파워레인저 프테라': '오색 무사 분홍',
+  '파워레인저 티라노 레인저': '오색 무사 붉은', '파워레인저 드래곤 레인저': '오색 무사 초록', '파워레인저 맘모스 레인저': '오색 무사 검은',
+  '파워레인저 타이거 레인저': '오색 무사 노란', '파워레인저 트리케라 레인저': '오색 무사 파란', '파워레인저 프테라 레인저': '오색 무사 분홍',
+  '파워레인저 티라노 레인저 드래곤': '오색 무사 붉은 용',
+};
+/** A look's set name as shown. */
+const lookSet = set => (set && SET_RENAME[set]) || (set && set.startsWith('파워레인저') ? '오색 무사' : set);
+
 /** Reads the list of looks and pets (once); the layers join the classes' own. */
 export function loadCostumes() {
   const m = A && A.M() && A.M().ycostume;
@@ -216,7 +234,7 @@ export function loadCostumes() {
     const items = {};
     for (const [id, [kind, name, grade, set, whole, icon]] of Object.entries(j.items)) {
       if (/\[사용안함\]|사용안함/.test(name)) continue; // 연's retired entries ("[사용안함]용마제일검")
-      items[id] = { id, kind, name, grade: Math.max(0, Math.min(4, grade)), set, whole: !!whole, icon: icon ? `ycostume/i/${id}.png` : null, classes: [] };
+      items[id] = { id, kind, name: LOOK_RENAME[id] || name, grade: Math.max(0, Math.min(4, grade)), set: lookSet(set), whole: !!whole, icon: icon ? `ycostume/i/${id}.png` : null, classes: [] };
       // A hair style of no hair (대머리) has no picture: every class can wear it.
       if (kind === 'hair' && whole) items[id].classes = Object.keys(A.M().yhero2 || {});
     }
@@ -1105,7 +1123,7 @@ function presetWear(clsId, pr) {
 /** Saves the look tried on (what is owned of it) in slot i. */
 export function savePreset(clsId, i, look, name) {
   const p = presets(clsId), wear = presetWear(clsId, { wear: look });
-  p[i] = { name: name || (p[i] && p[i].name) || `프리셋 ${i + 1}`, wear };
+  p[i] = { name: name || (p[i] && p[i].name) || `차림 ${i + 1}`, wear };
   state().presets[clsId] = p;
   A.save();
   return p[i];
@@ -1135,7 +1153,7 @@ function presetRow(cls) {
   const row = document.createElement('div');
   row.className = 'coordi-presets';
   const lab = document.createElement('small');
-  lab.textContent = presetSave ? '저장할 칸' : '프리셋';
+  lab.textContent = presetSave ? '저장할 칸' : '차림';
   row.append(lab);
   let name = null;
   if (presetSave) {
@@ -1150,7 +1168,7 @@ function presetRow(cls) {
     const b = document.createElement('button');
     const now = pr && !presetSave && sameLook(presetWear(cls.id, pr), worn);
     b.className = 'btn' + (pr ? ' full' : '') + (presetSave ? ' pick' : '') + (now ? ' on' : '');
-    b.textContent = pr && !presetSave ? (pr.name.length > 5 ? String(i + 1) : pr.name.replace(/^프리셋 /, '')) : String(i + 1);
+    b.textContent = pr && !presetSave ? (pr.name.length > 5 ? String(i + 1) : pr.name.replace(/^(프리셋|차림) /, '')) : String(i + 1);
     b.title = pr ? `${pr.name}, ${Object.keys(pr.wear).length}칸` : '빈 칸';
     b.onclick = () => {
       if (presetSave) {
@@ -1158,7 +1176,7 @@ function presetRow(cls) {
         const p = savePreset(cls.id, i, trial, name && name.value.trim().slice(0, 12));
         A.say(`지금 모습을 ${p.name}에 저장했습니다.`, 'sys');
       } else if (!pr) {
-        A.say(`프리셋 ${i + 1}은 비어 있습니다. 저장을 누르고 칸을 고르면 현재 모습이 저장됩니다.`, 'warn');
+        A.say(`차림 ${i + 1}은 비어 있습니다. 저장을 누르고 칸을 고르면 현재 모습이 저장됩니다.`, 'warn');
         return;
       } else {
         trial = applyPreset(cls.id, i);
@@ -1348,6 +1366,74 @@ function drawPreview() {
     drawLayers(g, H, sheets, a, f, box);
     g.restore();
   });
+}
+
+/** The 장비 window's figure (game.js buildDoll): the hero as worn (its gear and 코디), standing and facing down, breathing
+ *  slowly; drawn again a few times a second while the window is open (the sheets come in late). */
+let figTimer = 0, figCv = null, figCls = null, figOff = null, figBox = null;
+export function drawFigure(cv, cls) {
+  figCv = cv; figCls = cls;
+  figDraw();
+  if (!figTimer) figTimer = setInterval(figDraw, 250);
+}
+function figDraw() {
+  const cv = figCv;
+  if (!cv || !cv.isConnected || cv.closest('[hidden]')) return stopFigure(false);
+  const H = A.M().yhero2 && A.M().yhero2[figCls.id];
+  const r = cv.getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1);
+  const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const g = cv.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, w, h);
+  if (!H) return;
+  const gear = Object.assign({}, A.savedGear(figCls));
+  Object.defineProperty(gear, 'cos', { value: wornCostume(figCls.id), enumerable: false });
+  const want = A.yGearVariants(figCls, gear) || {};
+  const sheets = {};
+  for (const [kind, v] of Object.entries(want)) {
+    const meta = H.layers[kind] && H.layers[kind][v];
+    const im = meta && sheet(meta.file);
+    if (im) sheets[kind] = { im: dyeImage(im, meta), meta };
+  }
+  const box = frameBox(H, Object.values(sheets).map(s => s.meta));
+  const a = H.anims.idle_down || Object.values(H.anims)[0];
+  if (!a) return;
+  const f = Math.floor(performance.now() / 500) % a.n;
+  // Drawn once at its own size, then its drawn part (not the cell's empty edges) fitted to the canvas: at a whole
+  // step where it is twice or more, its feet on the canvas's floor.
+  const oc = figOff || (figOff = document.createElement('canvas'));
+  if (oc.width !== box.cw || oc.height !== box.ch) { oc.width = box.cw; oc.height = box.ch; }
+  const og = oc.getContext('2d');
+  og.imageSmoothingEnabled = false;
+  og.clearRect(0, 0, box.cw, box.ch);
+  drawLayers(og, H, sheets, a, f, box);
+  const px = og.getImageData(0, 0, box.cw, box.ch).data;
+  let x0 = box.cw, y0 = box.ch, x1 = -1, y1 = -1;
+  for (let y = 0; y < box.ch; y++) for (let x = 0; x < box.cw; x++) if (px[(y * box.cw + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return;
+  // (the frames' boxes joined while the look is the same, so the figure does not jump between its breaths)
+  const key = figCls.id + JSON.stringify(want) + Object.keys(sheets).length;
+  if (figBox && figBox.key === key) { x0 = Math.min(x0, figBox.x0); y0 = Math.min(y0, figBox.y0); x1 = Math.max(x1, figBox.x1); y1 = Math.max(y1, figBox.y1); }
+  figBox = { key, x0, y0, x1, y1 };
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+  const fit = Math.min((w - 8 * dpr) / bw, (h - 14 * dpr) / bh);
+  const k = fit >= 2 ? Math.floor(fit) : Math.max(0.5, Math.floor(fit * 4) / 4);
+  const dw = Math.round(bw * k), dh = Math.round(bh * k), dx = Math.round((w - dw) / 2), dy = h - 6 * dpr - dh;
+  g.fillStyle = 'rgba(0,0,0,0.28)';
+  g.beginPath();
+  g.ellipse(w / 2, h - 7 * dpr, Math.min(w / 2 - 4, 16 * k), 5 * k, 0, 0, Math.PI * 2);
+  g.fill();
+  g.drawImage(oc, x0, y0, bw, bh, dx, dy, dw, dh);
+}
+/** The window closed: the timer stops and the sheets drawn for it may go (as the 코디 window lets its own go). */
+export function stopFigure(drop = true) {
+  clearInterval(figTimer);
+  figTimer = 0;
+  if (!drop || !$('#coordi') || !$('#coordi').hidden) return;
+  const now = performance.now();
+  for (const [k, e] of [...sheetCache]) if (now - e.used > 1500 || !k.startsWith('p/')) sheetDrop(k);
+  dyed.clear();
 }
 
 export function bindCoordi() {
