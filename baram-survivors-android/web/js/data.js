@@ -99,7 +99,7 @@ export const CLASS_FEEL = {
 //     quicker.
 //   celestial 천기 연계: a 질주 skill (the branch that dives in) makes the 천벌 skills cast within `win` s `k` stronger.
 //   dokkaebi 뚝딱: a striking skill's blow is, `chance` of the time, `k` times as hard (뚝딱!).
-//   reaper 연환: 진섬'연 and 혼영난섬 (`ids`) are, `chance` of the time, ready again at once — `max` times running; `sig` is
+//   reaper 연환: 진섬'연 and 살극 (`ids`) are, `chance` of the time, ready again at once — `max` times running; `sig` is
 //     in every fight's kit.
 export const CLASS_TRAIT = {
   warrior: { name: '투지', desc: '맞거나 벨 때마다 투지가 쌓인다(최대 5). 투지 하나에 주는 피해 1.2% 증가. 4초 동안 싸우지 않으면 줄어든다', max: 5, per: 0.012, gap: 0.4, idle: 4 },
@@ -112,7 +112,7 @@ export const CLASS_TRAIT = {
   magus: { name: '광폭', desc: '공격 기술을 쓸 때마다 광폭 게이지가 찬다(스물다섯 번에 가득). 가득 차면 5초 동안 광폭화하여 모든 기술이 20% 빨리 돈다', fill: 0.04, dur: 5, haste: 0.2 },
   celestial: { name: '천기 연계', desc: '질주 기술로 뛰어든 뒤 3초 안에 쓰는 천벌 기술의 피해가 20% 늘어난다', win: 3, k: 0.2 },
   dokkaebi: { name: '뚝딱', desc: '공격 기술의 일격이 7% 확률로 뚝딱 터져 피해가 1.8배가 된다', chance: 0.07, k: 1.8 },
-  reaper: { name: '연환', desc: '진섬\'연과 혼영난섬을 쓰면 35% 확률로 재사용 대기가 곧바로 끝난다. 세 번까지 잇달아 터진다', chance: 0.35, max: 3, ids: ['rp_flash', 'rp_phantom'], wait: 0.22, sig: 'rp_flash' },
+  reaper: { name: '연환', desc: '진섬\'연과 살극을 쓰면 35% 확률로 재사용 대기가 곧바로 끝난다. 세 번까지 잇달아 터진다', chance: 0.35, max: 3, ids: ['rp_flash', 'rp_phantom'], wait: 0.22, sig: ['rp_flash', 'rp_phantom'] },
 };
 
 // Spell tiers: a skill's name grows with its level, the way Baram's spells come in grades.
@@ -1835,15 +1835,22 @@ for (const id of ['r_tudo', 'm_seonsim', 'cl_shatter', 'md_manafill', 'dk_wisp3'
 //     the path it went (arcPath), what stands on that path cut (pathK), its two blows on the foe under the same crescent. 연환
 //     (CLASS_TRAIT reaper): 35% that it is ready again at once, up to three times running — each leaves its crescent: the 잔상.
 //     Every 차사 kit carries it (game.js buildIds). (1차의 붉은 고리 잔상 o_rp_bisa는 비사검의 그림이라 뺐다.)
-//   무간업화 (rp_inferno, a burning field like the 주술사's) out: its place in 3차 the new 혼영난섬 — foe to foe in front,
-//     살극's red cuts (k_rp_deadly) on each and round it.
+//   무간업화 (rp_inferno, a burning field like the 주술사's) out.
+//   살극 (rp_phantom; 3차, 사용자 2026-12-05 확인: 기억한 '붉은 원이 잔상처럼 따라오는 돌진'은 진섬'연이 아니라 살극 — 연 홍보 그림 "차사강림 + 살극:
+//     저승차사의 힘을 개방하여 무적상태로 돌진하며 적들을 무참히 난도질한다"): 연 Skill 21001101 (6차, SFX_Reaper_6th_DeadlySlash, icon
+//     Skill_Icon_21001100 = our skillicon rp_deadly). Untouchable while it runs, foe to foe in front (돌진 겨냥) up to four, 살극's own
+//     hit (DeadlySlash_Hit, k_rp_deadly) over each and round it, the fire of a 연 난무 (k_ab_spree, the hell raid's spree: black smoke
+//     and fire) where it lands; along each leap the dark trail with red circles (game.js serpentTrail) — an approximation: the
+//     promo's dark segmented trail is in no sheet extracted here, so it is laid from original pieces, the black coil of k_ab_shadow
+//     (연 심연 무기 15) and 살극's own red swirl (DeadlySlash_Cast_Down, k_rp_madness) small, cutting what it passes (pathK).
+//     It came in at 3차 in 무간업화's place (saves of 무간업화 and of 혼영난섬 are this); the 필살기 ladder's 살극 (ULT_TIERS rp_deadly) stays.
 //   폭화분격 (rp_bomb, a fire god's seal and burn) → 혼백낙인: the red ring of 살극 closes on three foes and cuts them and round
 //     them (k_rp_deadly); no burn.
 Object.assign(SKILLS.rp_flash, { dmg: 18, cd: 2.2, range: 5, count: 2, arcPath: true, pathK: 0.35, landInv: 0.25,
   desc: '앞쪽의 가장 가까운 몬스터 곁으로 순식간에 파고들며 지나온 길을 푸른 초승달 섬광으로 가르고, 그 몬스터를 두 번 벤다. 연환: 쓸 때마다 35% 확률로 곧바로 다시 쓸 수 있고, 세 번까지 잇달아 터진다' });
-SKILLS.rp_phantom = { promo: 3, cls: 'reaper', req: 14, name: '혼영난섬', kind: 'hop', fx: 'k_rp_deadly', yeon: true, dmg: 20, cd: 3.4, range: 5, count: 3, radius: 1,
-  landInv: 0.3, ck: 'blink',
-  desc: '앞쪽의 몬스터에서 몬스터로 셋까지 옮겨 다니며 살극의 붉은 칼날로 그 몬스터와 둘레 한 칸을 벤다. 내려서는 순간 잠시 공격받지 않는다' };
+SKILLS.rp_phantom = { promo: 3, cls: 'reaper', req: 14, name: '살극', kind: 'hop', fx: 'k_rp_deadly', yeon: true, icon: 'rp_deadly', dmg: 20, cd: 3.4, range: 5, count: 4, radius: 1,
+  landInv: 0.3, runInv: true, serpent: true, pathK: 0.3, landFire: 'k_ab_spree', gap: 0.11, ck: 'blink',
+  desc: '저승차사의 힘을 열어 공격받지 않는 몸으로 앞쪽의 몬스터에서 몬스터로 넷까지 돌진하며 난도질한다. 지나간 길에는 붉은 원이 박힌 검은 잔영이 뒤따르며 그 길의 몬스터도 벤다' };
 Object.assign(SKILLS.rp_inferno, { retired: true, was: 'reaper', cls: '-', pre: undefined, up: undefined });
 SKILL_ALIAS.rp_inferno = 'rp_phantom';
 Object.assign(SKILLS.rp_bomb, { name: '혼백낙인', fx: 'o_rp_bisa', fx2: 'k_rp_deadly', dot: undefined, fxs: null, tint: null, modern: null,

@@ -6618,7 +6618,7 @@ function buildIds(cls, start) {
   // (9차 스킬 개편: an open 9차 set comes whole — its 보조 공격 and 아우라 strike by themselves.)
   open.filter(([, d]) => d.promo === 9).forEach(([id]) => add(id));
   // (직업 특성: the skill its trait rides on — 차사 진섬'연 and 연환 — in every fight's kit)
-  if (CLASS_TRAIT[cls] && CLASS_TRAIT[cls].sig) add(CLASS_TRAIT[cls].sig);
+  if (CLASS_TRAIT[cls] && CLASS_TRAIT[cls].sig) [].concat(CLASS_TRAIT[cls].sig).forEach(add);
   tierKit(cls, promo).forEach(add);
   if (rec) rec.skills.forEach(([id]) => { if (!SKILLS[id] || !SKILLS[id].evolved) add(id); });
   open.sort((a, b) => (a[1].dmg ? 0 : 1) - (b[1].dmg ? 0 : 1) || (b[1].promo || 0) - (a[1].promo || 0) || (b[1].dmg || 0) - (a[1].dmg || 0)).forEach(([id]) => add(id));
@@ -10112,6 +10112,38 @@ function dashArc(def, st, smite, bf, flip, x0, y0, x1, y1) {
   }
 }
 
+/**
+ * 살극's trail (data.js serpent; 연 홍보 그림 "차사강림 + 살극": behind the dashing 차사 a long dark segmented trail, red circles set
+ * along it, snaking back over the way it came). No sheet of that trail was extracted (it would be in 연's Skills effect bundle with
+ * the 차사's DeadlySlash/Advent prefabs), so it is laid from original pieces — an approximation: the black coil of k_ab_shadow
+ * (연 심연 무기 15's shadow) a tile long, one every 0.55 tiles turned along the way, and 살극's own red swirl (DeadlySlash_Cast_Down,
+ * k_rp_madness) half a tile across on every other one. Each a beat after the last from where it set out, so it follows the
+ * hero to where it landed. 보이는 칸 = 맞는 칸: what stood on its tiles is cut (def.pathK).
+ */
+const SERPENT = { body: 'k_ab_shadow', dot: 'k_rp_madness', step: 0.55, beat: 0.025, bodyTiles: 1.05, dotTiles: 0.62 };
+function serpentTrail(def, st, smite, x0, y0, x1, y1) {
+  const L = Math.hypot(x1 - x0, y1 - y0) / TILE, run = G;
+  if (L < 0.8) return;
+  const n = Math.max(2, Math.min(12, Math.round(L / SERPENT.step))), rot = Math.atan2(y1 - y0, x1 - x0) + Math.PI / 2;
+  const body = M.fx[SERPENT.body] ? fxTiles(SERPENT.body, SERPENT.bodyTiles, 'sp') : null, dot = M.fx[SERPENT.dot] ? fxTiles(SERPENT.dot, SERPENT.dotTiles, 'sd') : null;
+  for (let i = 0; i < n; i++) {
+    const k = (i + 0.5) / n, x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k - 22, wob = Math.sin(i * 1.3) * 5;
+    later(i * SERPENT.beat, () => {
+      if (G !== run) return;
+      if (body) fxAt(body, x + wob * Math.cos(rot), y + wob * Math.sin(rot), { rot: rot + Math.sin(i) * 0.25, alpha: settings.calmFx ? 0.6 : 0.9 });
+      if (dot && i % 2 === 0) fxAt(dot, x, y, { alpha: settings.calmFx ? 0.6 : 1 });
+    });
+  }
+  if (!def.pathK || !st.dmg) return;
+  const seen = new Set(), tile = (x, y) => [Math.floor(x / TILE), Math.floor((y - TILE / 2 + 6) / TILE)];
+  const [ex, ey] = tile(x1, y1);
+  for (let k = 0.2; k < 1; k += 0.1) {
+    const [tx, ty] = tile(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k);
+    if (tx === ex && ty === ey) continue;
+    for (const o of bodiesAt(tx, ty) || []) if (tkFoe(o) && !seen.has(o)) { seen.add(o); smite(o, st.dmg * def.pathK); }
+  }
+}
+
 /** Where the hero is drawn while a dash is seen travelling its path (p.glide: from x0, y0 by dx, dy over d s — 화혼돌파):
  *  the hero itself already stands at the end. */
 function glideAt(p) {
@@ -11217,7 +11249,7 @@ function skillSheets(id, lv) {
   if (!d) return [];
   const base = d.yeon ? d.fx : d.modern && M.fx[d.modern] ? d.modern : d.promo === 4 && M.fx['new_' + id] ? 'new_' + id
     : d.fxs ? d.fxs[Math.min(lv || 1, d.fxs.length) - 1] : M.fx['s_' + id] ? 's_' + id : d.fx;
-  const ids = [base, d.fx, d.fx2, d.fxCast, d.fxShot, d.fxHit, d.fxAfter, 'k_' + id, 'k_x_' + id + '_cast', 'k_x_' + id + '_hit', 'k_x_' + id + '_shot'];
+  const ids = [base, d.fx, d.fx2, d.fxCast, d.fxShot, d.fxHit, d.fxAfter, d.landFire, ...(d.serpent ? [SERPENT.body, SERPENT.dot] : []), 'k_' + id, 'k_x_' + id + '_cast', 'k_x_' + id + '_hit', 'k_x_' + id + '_shot'];
   return [...new Set(ids.filter(f => f && M.fx[f]))];
 }
 /** A fighter's plain blow seen as the hero's own is (plainAttack): a close-in class's slash on the struck, a far one's
@@ -13354,17 +13386,22 @@ const TIER_KINDS = {
       if (!nx) break;
       seq.push(nx);
     }
-    seq.forEach((e, i) => later(i * 0.13, () => {
+    const gap = def.gap || 0.13;
+    // (살극 runInv: untouchable the whole run — 연 "무적상태로 돌진하며")
+    if (def.runInv) p.inv = Math.max(p.inv || 0, gap * seq.length + (def.landInv || 0.2));
+    seq.forEach((e, i) => later(i * gap, () => {
       if (e.hp <= 0 || G.dead) return;
       const dx = Math.sign(e.tx - p.tx), dy = Math.sign(e.ty - p.ty);
       if (!steering() && tdist(e, p) > 1.5) {
-        const spot = dashLand(e);
-        if (spot) tkMoveHero(spot[0], spot[1]);
+        const spot = dashLand(e), x0 = p.x, y0 = p.y;
+        if (spot && tkMoveHero(spot[0], spot[1]) && def.serpent) serpentTrail(def, st, smite, x0, y0, p.x, p.y);
       }
       faceFoe(e);
-      if (def.landInv) p.inv = Math.max(p.inv || 0, def.landInv); // (혼영난섬: untouchable a moment where it lands)
+      if (def.landInv) p.inv = Math.max(p.inv || 0, def.landInv); // (살극: untouchable a moment where it lands)
       const ex = e.tx, ey = e.ty;
-      // (def.radius — 혼영난섬: the cut drawn over the square round the one it lands by, and all of it struck: 보이는 칸 = 맞는 칸)
+      // (살극 landFire: the fire of the cut where it lands — k_ab_spree, a body across)
+      if (def.landFire && M.fx[def.landFire]) fxOnArea(fxFitFall(def.landFire, ONE_TILES, 'hf'), e);
+      // (def.radius — 살극: the cut drawn over the square round the one it lands by, and all of it struck: 보이는 칸 = 맞는 칸)
       const life = def.radius ? fxAtTile(fxSquare(fxid, def.radius * 2 + 1, 'hpr'), ex, ey, { must: true }) : fxOnArea(fxFitFall(fxid, ONE_TILES, 'hp'), e);
       const struck = () => def.radius ? around(ex, ey, def.radius) : (bodiesAt(ex, ey) || []).filter(b => b.m && !b.ally && b.hp > 0);
       for (const [t, k] of beatsUnder((life || 0.5) - 0.1)) later(t, () => { for (const b of struck()) { smite(b, st.dmg * k, [dx, dy]); if (!t) tkAfflict(b, def); } });
@@ -18518,11 +18555,15 @@ function updateStyle(dt) {}
 /** The spells in hand, as 연's skill row: each icon in a frame of its 승급 tier, the time
  * to its next cast sweeping round it, its 단 in the corner. Bottom left, above the chat. */
 const iconCache = {};
+/** The 연 icon a skill shows (data.js icon: one that wears another record's own — 살극 the 차사's Skill_Icon_21001100, rp_deadly). */
+function iconId(id) {
+  return (SKILLS[id] && SKILLS[id].icon) || id;
+}
 function skillIconImage(id) {
   let path = iconCache[id];
   if (path === undefined) {
     const def = SKILLS[id], fx = def.fxs ? def.fxs[def.fxs.length - 1] : def.fx;
-    if (M.skillicon && M.skillicon.includes(id)) path = `skillicon/${id}.png`;
+    if (M.skillicon && M.skillicon.includes(iconId(id))) path = `skillicon/${iconId(id)}.png`;
     // A plain weapon strike (이중공격) has no spell picture: its slot shows the weapon itself.
     else if (!fx && def.kind === 'slash') path = 'weapon';
     // (hit sparks, the level-up burst and the like have no icon of their own)
@@ -18579,7 +18620,7 @@ function drawSkillBar() {
     ctx.fillRect(x - d, y - d, sz + 2 * d, sz + 2 * d);
     const im = skillIconImage(s.id);
     if (im && im.width) {
-      const ic = def.tint && !(M.skillicon && M.skillicon.includes(s.id)) ? tinted(im, def.tint) : im;
+      const ic = def.tint && !(M.skillicon && M.skillicon.includes(iconId(s.id))) ? tinted(im, def.tint) : im;
       const k = Math.min(sz / im.width, sz / im.height);
       ctx.drawImage(ic, x + (sz - im.width * k) / 2, y + (sz - im.height * k) / 2, im.width * k, im.height * k);
     }
@@ -20009,9 +20050,9 @@ function fxIcon(id) {
 
 /** A spell's icon: the game's own for the 8·9차 spells, else its effect's, in its colour. */
 function skillIcon(id, fx) {
-  if (M.skillicon && M.skillicon.includes(id)) {
+  if (M.skillicon && M.skillicon.includes(iconId(id))) {
     const im = document.createElement('img');
-    im.src = `assets/skillicon/${id}.png`;
+    im.src = `assets/skillicon/${iconId(id)}.png`;
     im.className = 'item skillicon';
     return im;
   }
