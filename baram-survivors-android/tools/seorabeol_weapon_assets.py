@@ -17,11 +17,13 @@ k는 명품의와 같음. TUNE: 무기마다 maxw(너비 상한), atkHue(공격 
 칼날·푸른 구슬이 금이 된다. 아이콘은 같은 칠에 금빛 번짐 테두리. 게임에서는 여기에 칼날을 따라 번지는 금빛과 불티, 휘두를 때 금빛 베기
 (region.js SR_GOLD_DRESS·SR_SWING; game.js heroLookOf의 dress 길).
 
-out: worn/sr_<직업>_<단>.webp(무손실) + index.json {직업: {sr_<직업>_<단>: {kind:'weapon', file:'sinsu/…', cols, cell, foot, side}}},
+out: worn/sr_<직업>_<단>.webp(무손실) + index.json {직업: {sr_<직업>_<단>: {kind:'weapon', file:'sinsu/…', cols, cell, foot, side}}}
+(무사처럼 눕혀 드는 직업(LAID)은 몸 뒤 부분 sr_<직업>_<단>_wb도: kind 'wback', variant 's_sr_<직업>_<단>'),
 gicon/<hex>.png + index.json {이름: 파일} — tools/repack_from_apk.py ycape_add()가 ymp_add와 같은 꼴로 합친다(레이어 이름 's_' + 키).
 그림은 저장소에 넣지 않는다.
 """
 import json
+import math
 import os
 import subprocess
 import sys
@@ -45,6 +47,75 @@ TUNE = {'GM유령구미호명도': {'reach': 118}, 'GM유령구미호포': {'rea
 # 남는다(주술사·궁사). 원작 맨몸 그림의 색(모든 방향·동작 프레임의 몇십 색: 살색·머리·속옷)인 픽셀 가운데 BODY_MIN px 넘게 이어진 덩이만
 # 뺀다 — 무기 자루의 짙은 점 같은 작은 조각은 남김. 맨몸 색을 하나도 안 쓰는 무기(검·겸 …)는 그대로.
 BODY_MIN = 24
+# 연 영웅의 무기 자리에 눕혀 드는 직업 (2026-12-05 사용자 "무사는 모션을 뒤쪽으로 넘겨서 드는 일반적인 무사무기 모션으로"): 원작 렌더의 휘두르는
+# 자리 대신 tools/sinsu_worn.py weapon 길 — 원작 그림 한 장(canon)을 연 무사 창의 손·창날 선에 칸마다(서기는 등 뒤로 넘겨 듦, 찌르기·휘두르기는 연 그대로),
+# 몸 뒤 부분은 wback. size·hold·tip은 sinsu_worn과 같은 뜻: 겸은 자루 끝(아래 날)부터 머리까지가 그 선(tip = 원작 서기 렌더에서 자루가 머리에
+# 닿는 곳; 그냥 두면 가장 먼 아래 날 끝을 잡아 선이 비뚤어짐), 길이는 원작에서 사람 키에 대한 비(자루 약 90px / 키 약 85px) 그대로, 연의 창처럼 자루 아래쪽(0.35)을 쥠.
+LAID = {'lancer': {'size': 1.05, 'hold': 0.35, 'tip': [113, 181]}}
+
+
+def spear_line(h2, H):
+    """연 무사의 창 줄(class_poses)을 칸마다 바로잡는 sinsu_worn '_pose' 고침: 손은 연의 주먹(몸 살빛 중 창에 닿은 곳), 방향은 손에서 창의 먼 끝(창날).
+    class_poses는 여러 창이 가장 많이 겹치는 곳(코등이)을 손으로, 더 길게 뻗은 쪽을 날로 잡아 무사의 옆·찌르기 칸에서 창을 거꾸로 든다
+    (옆으로 걷기·찌르기에서 날이 몸 뒤로). 서는 칸(원작대로 등 뒤로 넘겨 듦)은 그대로 맞음."""
+    from scipy.ndimage import binary_dilation
+    auto, _ = sw.class_poses(h2, H, 47)
+    cells = sw.weapon_cells(h2, H)
+    body = H['layers']['body']['base']
+    names = {(a['row'], f): (n, f) for n, a in H['anims'].items() for f in range(a['n'])}
+    fix = {}
+    for key, per in cells.items():
+        if key not in auto or key not in names or names[key][0].startswith('cast'):
+            continue
+        vs = [v for v, (a_, b_) in per.items() if (a_ | b_).sum() >= 6]
+        if len(vs) < 3:
+            continue
+        cnt = sum((per[v][0] | per[v][1]).astype(float) for v in vs)
+        core = cnt >= 0.5 * len(vs)
+        ys, xs = np.nonzero(core)
+        if len(xs) < 6:
+            continue
+        mx_, my_ = xs.mean(), ys.mean()
+        u = np.linalg.eigh(np.cov(np.vstack([xs - mx_, ys - my_])))[1][:, 1]
+        pr = (xs - mx_) * u[0] + (ys - my_) * u[1]
+        e1 = (xs[pr.argmin()], ys[pr.argmin()])
+        e2 = (xs[pr.argmax()], ys[pr.argmax()])
+        b = sw.layer_cell(h2, H, body, *key)
+        fist = sw.skin_yeon(b) & (b[..., 3] > 100) & binary_dilation(core, iterations=2)
+        if fist.sum() < 2:
+            continue
+        fy_, fx_ = np.nonzero(fist)
+        hx, hy = fx_.mean(), fy_.mean()
+        tip = max((e1, e2), key=lambda e: math.hypot(e[0] - hx, e[1] - hy))
+        n, f = names[key]
+        a = auto[key]
+        fix[f'{n}:{f}'] = {'set': round(float(math.degrees(math.atan2(tip[1] - hy, tip[0] - hx))), 1), 'keep': True,
+                           'dx': round(float(hx - sw.POX - a['gx']), 1), 'dy': round(float(hy - sw.POY - a['gy']), 1)}
+    return fix
+
+
+def laid(gear, cls, item, conf):
+    """sinsu_worn.build로 그 직업 하나·무기 하나: {kind: (RGBA 배열, meta)} (weapon, 있으면 wback).
+    연 영웅 레이어는 mp.heroes가 만든 yhero2(worn이 먼저 부름)를, 원작 렌더는 GEAR_DIR/sinsu_worn을 링크로."""
+    work = os.path.join(gear, OUT, 'work')
+    os.makedirs(work, exist_ok=True)
+    for name, target in (('yhero2', os.path.join(gear, mp.OUT, 'work', 'yhero2')), ('sinsu_worn', os.path.join(gear, 'sinsu_worn'))):
+        p = os.path.join(work, name)
+        if not os.path.lexists(p):
+            os.symlink(target, p)
+    piece = 'sr_' + cls
+    cfg = os.path.join(work, 'laid.json')
+    h2 = os.path.join(work, 'yhero2')
+    H = json.load(open(os.path.join(h2, 'index.json'), encoding='utf-8'))[cls]
+    json.dump({piece: {'item': item, 'mode': 'weapon', 'classes': [cls], **conf}, '_pose': {cls: spear_line(h2, H)}},
+              open(cfg, 'w', encoding='utf-8'), ensure_ascii=False)
+    outd = os.path.join(work, 'laid_' + cls)
+    sw.build(work, cfg, outd)
+    idx = json.load(open(os.path.join(outd, 'index.json'), encoding='utf-8'))[cls]
+    got = {}
+    for pc, meta in idx.items():
+        got[meta['kind']] = (np.asarray(Image.open(os.path.join(outd, os.path.basename(meta['file']))).convert('RGBA')), meta)
+    return got
 
 
 def body_palette(raw):
@@ -155,6 +226,24 @@ def worn(gear, src, *argv):
         members = [c for c in next(m for m in mp.GROUPS_LOOSE.values() if cls in m) if c in ks]
         k = sorted(ks[c] for c in members)[len(members) // 2]
         made = {}
+        if cls in LAID:
+            for step in (1, 2):
+                item = v['items'][step - 1]
+                if item not in made:
+                    made[item] = laid(gear, cls, item, LAID[cls])
+                key = v['layers'][step - 1][2:]
+                for kind, (a, meta) in made[item].items():
+                    if step == 2 and v['items'][0] == v['items'][1]:
+                        a = gold(a)
+                    fn = key + ('_wb' if kind == 'wback' else '') + '.webp'
+                    Image.fromarray(a).save(os.path.join(dst, fn), 'WEBP', lossless=True, method=6, quality=100)
+                    size = os.path.getsize(os.path.join(dst, fn))
+                    total += size
+                    out.setdefault(cls, {})[key + ('_wb' if kind == 'wback' else '')] = {
+                        **{x: meta[x] for x in ('cols', 'cell', 'foot', 'side')}, 'kind': kind, 'file': 'sinsu/' + fn,
+                        'variant': 's_' + key, 'item': item}
+                    print(cls, step, item, kind, 'laid cell', meta['cell'], 'bytes', size)
+            continue
         for step in (1, 2):
             item = v['items'][step - 1]
             conf = {'item': item, 'kind': 'weapon', **TUNE.get(item, {})}
@@ -173,7 +262,7 @@ def worn(gear, src, *argv):
             # 2단이 1단과 같은 그림이면 금빛판
             if step == 2 and v['items'][0] == v['items'][1]:
                 sheet = gold(sheet)
-            # 연이 그 직업 무기를 안 그리는 서기·걷기·공격 칸(무사의 옆 공격: 창이 몸 뒤 wback에만)에도 이 무기는 보이게 — 칸마다 몸 앞 'f'(뒤를 보면 'b')
+            # 연이 그 직업 무기를 안 그리는 서기·걷기·공격 칸에도 이 무기는 보이게 — 칸마다 몸 앞 'f'(뒤를 보면 'b')
             # (costume.js layerOrder의 side; 연이 그리는 칸은 '' = 그 직업 순서 그대로)
             H = index[cls]
             side = [[] for _ in range(max(a['row'] for a in H['anims'].values()) + 1)]
