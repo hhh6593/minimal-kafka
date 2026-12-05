@@ -2878,6 +2878,8 @@ const CAP_WIN = 15;
 // 전투력, 2nd~5th. The tank and the healer as the wars' kernel at 0.9 — at the 딜러's they fell under their 전투력's place.)
 const RAID_CAP = { over: 0.9, share: 0.12, eff: 0.5, from: 20, legacy: false };
 const RAID_CAP_DPS = { ...RAID_CAP, over: 0.85, share: 0.03, from: 6 };
+// 치유사 (2026-12-05, 사용자 "힐러 기여도 상한 보정"): at 0.9 the healer came out 2 to 5 places under its 전투력 rank
+const RAID_CAP_HEAL = { ...RAID_CAP, over: 1.0, share: 0.15 };
 const RAID_CAP_OLD = { over: 1.3, share: 0.25 };
 /**
  * The hero's contribution, kept within reach of the AI's: in each kind (blows, the boss's share,
@@ -2892,7 +2894,7 @@ function heroCap(what, n) {
   const G = A.G(), W = G.war;
   // (레이드 2026-12-05: from its 6th second — the first 20 s went uncounted, and a raid's opening sweeps over the 권속 were a
   // quarter of a 딜러 hero's whole board)
-  const RC = W.role === 'dps' ? RAID_CAP_DPS : RAID_CAP;
+  const RC = W.role === 'dps' ? RAID_CAP_DPS : W.role === 'healer' ? RAID_CAP_HEAL : RAID_CAP;
   if (W.t < (W.raid && !(RAID_CAP.legacy || window.__raidCapLegacy) ? RC.from : 20)) return n;
   // The AI's rates, by role and overall, refreshed every two seconds.
   if (!W.rates || G.t - W.rates.at > 2) {
