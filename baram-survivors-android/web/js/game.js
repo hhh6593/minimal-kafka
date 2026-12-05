@@ -16572,8 +16572,43 @@ function townDef(id = T && T.town) {
 }
 function townHub() { const td = townDef(); return td ? td.hub : 'market'; }
 function townHubArea() { return M.ui.ytown.areas[townHub()]; }
-function townDoors() { const td = townDef(); return td ? td.doors : M.ui.ytown.doors; }
-function townExits() { const td = townDef(); return td ? td.exits : M.ui.ytown.exits; }
+function townDoors() { townWaysFix(); const td = townDef(); return td ? td.doors : M.ui.ytown.doors; }
+function townExits() { townWaysFix(); const td = townDef(); return td ? td.exits : M.ui.ytown.exits; }
+// 가게 문 자리 (2026-12-05, 사용자 "장비점을 보니까 포탈 위치가 이상함"): a shop's way out stood on the left tile of its two-tile
+// doorway (16px off its middle: the swirl half on the wall), and 국내성's 갑옷점 door on the left post of the building's door, the
+// walk grid's gap a tile to the left of the door drawn. Set once: each house's way out at the middle of the open run it stands in
+// (its own row of the walk grid), and the hub doors listed in TOWN_DOOR_FIX moved onto the door drawn, the grid's gap with them.
+const TOWN_DOOR_FIX = { gn_armor: { x: 1472, open: [[46, 96], [46, 95]], shut: [[44, 96]] } };
+let townWaysDone = false;
+function townWaysFix() {
+  const yt = M.ui.ytown;
+  if (townWaysDone || !yt) return;
+  townWaysDone = true;
+  const setTile = (m, c, r, ch) => { if (m && m.walk[r]) m.walk[r] = m.walk[r].slice(0, c) + ch + m.walk[r].slice(c + 1); };
+  const exits = [yt.exits || {}, ...Object.values(yt.towns || {}).map(t => t.exits || {})];
+  for (const ex of exits) for (const [area, e] of Object.entries(ex)) {
+    const m = yt.areas[area];
+    if (!m || e.fixed) continue;
+    e.fixed = true;
+    const t = m.tile, r = Math.floor((e.y - 2) / t), row = m.walk[r];
+    let c = Math.floor(e.x / t);
+    if (!row || row[c] !== '.') continue;
+    let a = c, b = c;
+    while (row[a - 1] === '.') a--;
+    while (row[b + 1] === '.') b++;
+    if (b - a <= 3) e.x = (a + b + 1) * t / 2; // (a doorway, not a room's whole width)
+  }
+  const doors = [yt.doors || [], ...Object.values(yt.towns || {}).map(t => t.doors || [])].flat();
+  for (const d of doors) {
+    const f = TOWN_DOOR_FIX[d.to], m = yt.areas[d.area];
+    if (!f || d.fixed) continue;
+    d.fixed = true;
+    if (f.x !== undefined) d.x = f.x;
+    if (f.y !== undefined) d.y = f.y;
+    for (const [c, r] of f.open || []) setTile(m, c, r, '.');
+    for (const [c, r] of f.shut || []) setTile(m, c, r, '#');
+  }
+}
 /** A town is open: 국내성 always; the others once so many hunting grounds are conquered (and the build has them). */
 function townOpen(id) {
   const inf = TOWN_INFO[id];
@@ -17666,14 +17701,15 @@ function townWarps() {
     for (const d of townDoors()) {
       if (d.area === T.area && on(d.x, d.y)) {
         const ex = exits[d.to] || { x: yt.areas[d.to].spawn[0], y: yt.areas[d.to].spawn[1] + 40 };
-        hit = () => goArea(d.to, ex.x, ex.y - 40, -1);
+        hit = () => { goArea(d.to, ex.x, ex.y - 40, -1); const q = townOpenNear(T.x, T.y, ex); T.x = q[0]; T.y = q[1]; };
       }
     }
   } else {
     const ex = exits[T.area];
     if (ex && on(ex.x, ex.y)) {
       const d = townDoors().find(dd => dd.to === T.area);
-      hit = () => goArea(hub, d.x, d.y + 40, 1);
+      // (부여성 대장간: 40px under its door was the fence's post, the hero stuck on it: the nearest open ground off the door)
+      hit = () => { goArea(hub, d.x, d.y + 40, 1); const q = townBlocked(d.x, d.y + 30) ? townOpenNear(T.x, T.y, d) : townBlocked(T.x, T.y) ? [d.x, d.y + 30] : [T.x, T.y]; T.x = q[0]; T.y = q[1]; };
     }
   }
   if (!hit) {
@@ -18187,6 +18223,7 @@ function drawTown(now) {
 window.__town = () => T;
 window.__townWalk = (x, y) => !townBlocked(x, y);
 window.__townPortals = () => townPortals().map(p => ({ label: p.label, x: p.x, y: p.y, tint: p.tint }));
+window.__townDoors = () => townDoors().map(d => ({ area: d.area, x: d.x, y: d.y, to: d.to, label: d.label, exit: townExits()[d.to] }));
 
 /** The town's shortcut buttons: an errand by the NPC's id, or the raid list. */
 function townErrand(id) {
