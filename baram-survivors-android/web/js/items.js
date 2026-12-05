@@ -7,7 +7,7 @@
 // what makes a conquered ground worth hunting again; the 도감 shows where each piece drops.
 
 import { STAGES, RAIDS, CLASSES } from './data.js';
-import { GEAR, plainTiers, plainList, gearPower, lookTier, raidTier, raidOwner, settleRaidPieces, settleLateRaids, RAID_GEAR, V4_RAIDS, V5_RAIDS, V7_RAIDS, V8_RAIDS } from './avatar.js';
+import { GEAR, plainTiers, plainList, gearPower, lookTier, raidTier, raidOwner, settleRaidPieces, settleLateRaids, raidPlacesNamed, RAID_GEAR, V4_RAIDS, V5_RAIDS, V7_RAIDS, V8_RAIDS } from './avatar.js';
 import { SAHYUNG, SAHYUNG_BAEK, SAHYUNG_AURA, sahyungNames } from './sahyung.js';
 export { SAHYUNG, SAHYUNG_AURA, SAHYUNG_TIER, SAHYUNG_BAEK } from './sahyung.js';
 import { CITY, CITY_GUN_FIX, CITY_GROUNDS, cityNames } from './city.js';
@@ -18,6 +18,7 @@ import { CAPES, capeNames } from './capes.js';
 import { REGION, REGION_COLOR, regionNames } from './region.js';
 export { REGION, REGION_TIER, INDIA_GROUNDS, SILLA_GROUNDS } from './region.js';
 import { MYEONGPUM, myeongpumNames } from './myeongpum.js';
+import { SP_LOOK, RAID_LOOK } from './splook.js';
 export { MUSIN_SET, musinSetOf } from './armory.js';
 
 // The name each source gives its specials.
@@ -80,6 +81,22 @@ SOURCES.forEach((src, n) => KINDS.forEach((kind, k) => {
     kind, opt: OPTIONS[(n * 3 + k) % OPTIONS.length], rank: src.i, gyeok: gy, ward: kind === 'shield' && sg ? sg.st : null });
 }));
 export const SPECIAL = Object.fromEntries(SPECIALS.map(s => [s.id, s]));
+// 보스 진품의 제 모습 (splook.js SP_LOOK): 연의 장비 하나를 바탕으로 (base: 그림과 입은 모습, lookName: 이름), 그림이 모자란 칸은
+// 그 장비를 색 바꿔 (tint: SP_TINT의 몇 번째, 이름 앞에 그 색 이름). 한 직업의 도감 안에서 서로 다른 장비가 같은 그림을 쓰지 않게. id는 그대로.
+/** 색 바꾼 진품, 레이드 장비의 색 (game.js dressedSheet, pal '#rrggbb')과 그 이름. */
+export const SP_TINT = ['#d8402e', '#3f7fe6', '#3fb85c', '#e8b030', '#a050e0', '#2fbcb4'];
+export const SP_TINT_NAME = ['붉은', '푸른', '초록', '금빛', '보랏빛', '청록'];
+const lookEntryName = e => (e[2] !== undefined ? `${SP_TINT_NAME[e[2] % SP_TINT_NAME.length]} ${e[1]}` : e[1]);
+for (const sp of SPECIALS) {
+  const l = SP_LOOK[sp.id];
+  if (!l) continue;
+  const per = Array.isArray(l) ? Object.fromEntries(CLASSES.map(c => [c.id, l])) : l;
+  for (const [c, e] of Object.entries(per)) {
+    (sp.base = sp.base || {})[c] = [e[0]];
+    (sp.lookName = sp.lookName || {})[c] = lookEntryName(e);
+    if (e[2] !== undefined) (sp.tint = sp.tint || {})[c] = e[2];
+  }
+}
 
 /** The ordinary piece a special is made on, for a class: the raid's own piece, or the line's
  *  piece of the ground's rank. */
@@ -116,6 +133,7 @@ function rankBase(sp, cls) {
 export function specialName(sp, cls) {
   if (sp.craft) return typeof sp.craft.name === 'string' ? sp.craft.name : sp.craft.name[cls];
   if (sp.rarity) return abyssName(sp, cls);
+  if (sp.lookName && sp.lookName[cls]) return `${PREFIX[sp.src]} ${sp.lookName[cls]}`;
   return `${PREFIX[sp.src]} ${GEAR[cls][sp.kind][specialBase(sp, cls)]}`;
 }
 
@@ -1440,3 +1458,27 @@ export function raidRec(r) {
 }
 /** The raids whose strength follows their 권장 전투력 (RAID_REC); the older ones keep their old rung (war.js RAID_CP) and life. */
 export const raidRecOn = r => !!(r && RAID_REC[r.id]);
+
+// 같은 그림을 쓰던 조합 장비 둘 (격투가): 용비멸아갑은 용비파천갑과 같은 연의 대련복(연의 용비 멸아는 걷는 틀의 그림이 없음), 다크
+// 임페리얼 날개는 그 날개 그림이 없어 몰락자망토. 뒤의 것을 색 바꿔 (이름은 이미 다름).
+for (const [id, per] of Object.entries({ cr_dragon_armor2: { monk: 3 }, cr_cape_imperial: { monk: 4 } }))
+  if (SPECIAL[id]) for (const [c, k] of Object.entries(per)) (SPECIAL[id].tint = SPECIAL[id].tint || {})[c] = k;
+// 이름이 앞의 줄과 겹치는 레이드 세트 장비 (splook.js RAID_LOOK: 바루나, 선계, 신 용궁 탑, 이계의 문의 청룡의검, 다섯 레이드의
+// 천성대방패 …): 그 자리에 제 이름과 연의 장비 하나의 모습 (LOOK_FIX, 이름으로), 모자란 칸은 색 (PLACE_TINT). 가방의 자리는 그대로.
+/** 색 바꾼 레이드 장비: {직업: {종류: {자리: SP_TINT의 몇 번째}}}. */
+export const PLACE_TINT = {};
+for (const [who, kinds] of Object.entries(RAID_LOOK)) {
+  for (const cls of who === '*' ? CLASSES.map(c => c.id) : [who]) {
+    for (const [kind, raids] of Object.entries(kinds)) {
+      for (const [rid, e] of Object.entries(raids)) {
+        const t = raidTier(rid, cls, kind);
+        if (t < 0) continue;
+        const name = lookEntryName(e);
+        GEAR[cls][kind][t] = name;
+        (((LOOK_FIX[cls] = LOOK_FIX[cls] || {})[kind] = LOOK_FIX[cls][kind] || {}))[name] = e[0];
+        if (e[2] !== undefined) ((PLACE_TINT[cls] = PLACE_TINT[cls] || {})[kind] = PLACE_TINT[cls][kind] || {})[t] = e[2];
+      }
+    }
+  }
+}
+raidPlacesNamed();

@@ -146,10 +146,14 @@ for (const [cls, name] of Object.entries(CRAFT_GEAR)) if (!GEAR[cls].weapon.incl
 const SHIELDED = Object.fromEntries(Object.keys(GEAR).map(c => [c, GEAR[c].shield.length > 0]));
 export const hasShield = cls => !!SHIELDED[cls];
 
-/** A raid's pieces for a class: [kind, name] (its shield only for a class that carries one). */
+/** A raid's pieces for a class: [kind, name] (its shield only for a class that carries one). Once every place is laid
+ *  and named (items.js end, RAID_LOOK: a raid piece whose name an earlier line had gets one of its own), the place's name. */
+let placesNamed = false;
+export function raidPlacesNamed() { placesNamed = true; }
 export function raidSet(id, cls) {
   const r = RAID_GEAR[id];
-  return [['weapon', r.weapon[cls]], ['armor', r.armor], ['shield', r.shield]].filter(([k]) => k !== 'shield' || SHIELDED[cls]);
+  const set = [['weapon', r.weapon[cls]], ['armor', r.armor], ['shield', r.shield]].filter(([k]) => k !== 'shield' || SHIELDED[cls]);
+  return placesNamed ? set.map(([k, n]) => { const t = raidTier(id, cls, k); return [k, t >= 0 ? GEAR[cls][k][t] : n]; }) : set;
 }
 
 // The lines as written (before the 용무기, raids and crafts add pieces): what the hunting grounds

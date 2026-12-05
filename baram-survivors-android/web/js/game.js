@@ -30,6 +30,7 @@ import {
   BAEK_DRESS, BAEK_OWN_DRESS, BAEK_STEP, VISUAL_TIER, JUDGE_DARK, weaponVisual,
 } from './items.js';
 import { REFORGE, reforgeAble, reforgeSlots, reforgePool, reforgeCost, reforgeAdd, reforgeView, optText, addText, optWeights } from './items.js'; // 추가 옵션 (pieceSp, 대장장이 옵션 탭)
+import { SP_TINT, PLACE_TINT } from './items.js'; // 색 바꾼 진품, 레이드 장비 (tintOf)
 import {
   initAvatars, hasAvatars, gearName, gearIcon, GEAR,
   RAID_GEAR, plainTiers, plainList, gearPower, raidSet, raidTier, MOVED_TIERS, lookAt, raidStarStep, placeKind, LEGACY_WEAPON_PLACES, legacyPlace, raidOwner, CRAFT_GEAR, CRAFT_POWER, hasShield,
@@ -3652,13 +3653,67 @@ function dragonIcon(cls, step) {
   const idx = M.yitemicon && M.yitemicon[cls.id] && M.yitemicon[cls.id].weapon;
   return idx && idx['dragon' + step] ? 'assets/yitemicon/' + idx['dragon' + step] : null;
 }
-/** A piece's icon: what the hero wears with it (wornIcon); today's picture or the wardrobe's without 연's heroes. */
+// 색 바꾼 진품, 레이드 장비 (items.js SP_LOOK, RAID_LOOK의 색): 연의 그림이 모자라 같은 장비 그림을 다시 쓰는 것은 그 그림과 입은
+// 모습을 그 색으로 물들인다 (dressedSheet, pal '#rrggbb'; items.js SP_TINT).
+const SP_TINT_T = 0.78;
+function spTintOf(cls, spId) {
+  const sp = spId && SPECIAL[spId], k = sp && sp.tint && sp.tint[cls.id];
+  return k === undefined || k === null ? null : SP_TINT[k % SP_TINT.length];
+}
+/** A piece's colour: a special's (by id), else its place's (a raid piece, PLACE_TINT), or null. */
+function tintOf(cls, kind, t, spId) {
+  if (spId) return spTintOf(cls, spId);
+  const k = PLACE_TINT[cls.id] && PLACE_TINT[cls.id][kind] && PLACE_TINT[cls.id][kind][t];
+  return k === undefined || k === null ? null : SP_TINT[k % SP_TINT.length];
+}
+/** A piece's icon in a special's colour (a data URL, made once), or null until the picture is in. */
+const tintIcons = new Map(), tintTries = new Map();
+function tintIcon(src, pal) {
+  const k = src + '|' + pal;
+  if (tintIcons.has(k)) return tintIcons.get(k);
+  const im = iconImage(src);
+  if (!im) {
+    // (still loading: the 도감 is drawn again once it is in; a picture the build lacks is not waited for long)
+    const n = (tintTries.get(k) || 0) + 1;
+    tintTries.set(k, n);
+    if (n < 40) tintLater();
+    return null;
+  }
+  let url = null;
+  try { url = dressedSheet(im, 'spicon|' + src, SP_TINT_T, pal).toDataURL(); } catch (e) { url = null; }
+  for (const key of dressSheets.keys()) if (key.startsWith('spicon|' + src + '|')) dressSheets.delete(key);
+  tintIcons.set(k, url);
+  return url;
+}
+// (도감을 다시 그리는 것은 한 번 열 때 몇 번까지: 끝내 들어오지 않는 그림을 두고 계속 그리지 않게)
+let tintRedo = 0, tintRedoN = 0;
+function tintLater() {
+  if (tintRedo || tintRedoN > 20) return;
+  tintRedo = setTimeout(() => {
+    tintRedo = 0;
+    tintRedoN++;
+    const cd = $('#codex');
+    if (cd && !cd.hidden) { const box = $('#codex-rows'), y = box.scrollTop; buildCodex(true); box.scrollTop = y; }
+  }, 300);
+}
+let tintPending = false;
+/** A piece's icon: pieceIconOf's, in its colour where it has one (tintOf). tintPending: the coloured one is not made yet. */
 function pieceIcon(cls, kind, t, spId) {
+  tintPending = false;
+  const raw = pieceIconOf(cls, kind, t, spId), pal = tintOf(cls, kind, t, spId);
+  if (!pal || !raw) return raw;
+  const ic = tintIcon(raw, pal);
+  if (!ic) tintPending = true;
+  return ic || raw;
+}
+/** A piece's icon: what the hero wears with it (wornIcon); today's picture or the wardrobe's without 연's heroes. */
+function pieceIconOf(cls, kind, t, spId) {
   // 용무기 백 of a class the original has no GM 백 for (sahyung.js BAEK_OWN): its own 용무기 제구's icon in the pearl light.
   if (spId && SPECIAL[spId] && SPECIAL[spId].baek && SPECIAL[spId].baek[cls.id]) {
     const di = dragonIcon(cls, BAEK_STEP);
     const ic = di && dressedIcon(di, BAEK_OWN_DRESS);
     if (ic) return ic;
+    if (di) { tintPending = true; tintLater(); } // (그 칠이 아직: 도감은 그림이 들어오면 다시)
   }
   if (spId && SPECIAL[spId] && (SPECIAL[spId].taecho || (SPECIAL[spId].rarity && SPECIAL[spId].worn && SPECIAL[spId].worn[cls.id]
     && M.yhero2 && M.yhero2[cls.id] && M.yhero2[cls.id].layers.weapon[SPECIAL[spId].worn[cls.id]]))) {
@@ -3669,7 +3724,11 @@ function pieceIcon(cls, kind, t, spId) {
   if (spId && SPECIAL[spId] && SPECIAL[spId].craft && (SPECIAL[spId].dress || SPECIAL[spId].worn || SPECIAL[spId].wornBack || SPECIAL[spId].craft.gmIcon)) {
     const pic = picture(craftPicture(SPECIAL[spId], cls.id, starOf(cls, 'sp:' + spId)));
     // 악마 심판의낫: the original's picture in the abyss's dress and its red light, as it is worn.
-    if (pic && SPECIAL[spId].worn && SPECIAL[spId].dress && !SPECIAL[spId].dress.pal) return dressedIcon(pic, SPECIAL[spId].dress) || pic;
+    if (pic && SPECIAL[spId].worn && SPECIAL[spId].dress && !SPECIAL[spId].dress.pal) {
+      const dp = dressedIcon(pic, SPECIAL[spId].dress);
+      if (!dp) { tintPending = true; tintLater(); }
+      return dp || pic;
+    }
     if (pic) return pic;
   }
   // An abyss weapon's icon is its look's own 연 icon: the named weapon's, else the plain one's.
@@ -3737,7 +3796,7 @@ function iconImage(src) {
 function gearDropIcon(g) {
   const gc = G && (g.cls && g.cls !== G.cls.id ? CLASSES.find(c => c.id === g.cls) || G.cls : G.cls);
   if (!gc) return null;
-  try { return pieceIcon(gc, g.kind, g.tier, g.sp || null); } catch (e) { return null; }
+  try { const ic = pieceIcon(gc, g.kind, g.tier, g.sp || null); return tintPending ? null : ic; } catch (e) { return null; }
 }
 /** A drop's picture on the ground (what the renderer draws; also window.__dropImg). */
 function dropImage(d) {
@@ -4799,7 +4858,8 @@ function codexHidden(cls, b) {
 // (test: every piece of a class with where it drops — 무기 드랍처 점검)
 window.__codexItems = ci => codexItems(CLASSES[ci]).map(o => ({ grade: o.grade, kind: o.kind, name: o.name, pow: o.pow, from: o.from, tag: o.tag || null, shadow: !!o.shadow }));
 
-function buildCodex() {
+function buildCodex(again) {
+  if (!again) tintRedoN = 0;
   const cls = codexCls || (G ? G.cls : chosenClass) || CLASSES[0];
   codexCls = cls;
   $('#codex-cls').innerHTML = '';
@@ -4847,8 +4907,9 @@ function buildCodex() {
 }
 
 $('#codex-search').oninput = () => buildCodex();
-$('#open-codex').onclick = () => { codexCls = null; buildCodex(); $('#codex').hidden = false; };
-$('#equip-codex').onclick = () => { codexCls = null; buildCodex(); $('#codex').hidden = false; };
+// (진품의 그림은 연의 코디 그림: 코디 목록이 아직 읽히지 않았으면 읽힌 뒤 다시 그림)
+$('#open-codex').onclick = () => { codexCls = null; buildCodex(); $('#codex').hidden = false; cardsAfterCostumes('#codex', buildCodex); };
+$('#equip-codex').onclick = () => { codexCls = null; buildCodex(); $('#codex').hidden = false; cardsAfterCostumes('#codex', buildCodex); };
 $('#equip-title').onclick = () => openTitles(); // 칭호 (장비 창에서 달기, 2026-12-05)
 $('#open-titles').onclick = () => openTitles();
 $('#close-codex').onclick = () => { $('#codex').hidden = true; };
@@ -22606,7 +22667,7 @@ function heroLookSheets(L) {
       if (!(gp && gp.complete && !gp.naturalWidth)) all = false;
       continue;
     }
-    sheets[kind] = { im: dz && (kind === 'weapon' || kind === 'wback') ? dressedSheet(src || im, src ? path + '|' + cl : path, cl ? dz.classicTint : dz.tint, dz.pal, dz.water && waterRows(H, meta)) : dyeImage(armorDressed(gear, kind, im, path), meta), meta };
+    sheets[kind] = { im: dz && (kind === 'weapon' || kind === 'wback') ? dressedSheet(src || im, src ? path + '|' + cl : path, cl ? dz.classicTint : dz.tint, dz.pal, dz.water && waterRows(H, meta)) : dyeImage(spTinted(cls, gear, kind, armorDressed(gear, kind, im, path), path), meta), meta };
   }
   if (all && !L.ready) {
     L.ready = true;
@@ -22702,7 +22763,8 @@ function heroLookOf(cls, H, gear, b, want) {
   if (b.yvKeyOf !== want || b.yvKeyCls !== cls.id) { b.yvKeyOf = want; b.yvKeyCls = cls.id; b.yvKey = cls.id + JSON.stringify(want); }
   const cl = dz ? classicOf(cls, gear) : null;
   const key = b.yvKey + (dz ? '|d' + dz.tint + (dz.pal || '') + (cl ? '|' + cl : '') : '')
-    + (gear && gear.armorSp && SPECIAL[gear.armorSp] && SPECIAL[gear.armorSp].dress ? '|a' + gear.armorSp + (gear.cos && gear.cos.armor && gear.cos.armor !== 'hide' ? 'c' : '') : '');
+    + (gear && gear.armorSp && SPECIAL[gear.armorSp] && SPECIAL[gear.armorSp].dress ? '|a' + gear.armorSp + (gear.cos && gear.cos.armor && gear.cos.armor !== 'hide' ? 'c' : '') : '')
+    + spTintKey(cls, gear);
   let L = heroLooks.get(key);
   if (!L) {
     L = { key, cls, H, want, gear, dz: dz || null, cl, parts: heroLookParts(H, want), frames: new Map(), pts: new Map(), box: null,
@@ -22937,6 +22999,18 @@ function waterPixel(p, i) {
 function waterRows(H, meta) {
   return { ch: meta.cell ? meta.cell[1] : H.cell[1], rows: new Set(['atk_down', 'atk_up', 'atk_side'].map(n => H.anims[n] && H.anims[n].row).filter(r => r !== undefined)) };
 }
+/** A worn layer in its piece's colour (tintOf), unless a 코디 is worn over that slot. */
+const SP_SLOT = { weapon: 'weapon', wback: 'weapon', armor: 'armor', aback: 'armor', shield: 'shield', sback: 'shield', helmet: 'helmet', cape: 'cape' };
+function spTinted(cls, gear, kind, im, path) {
+  const slot = SP_SLOT[kind], pal = slot && gear && cls && tintOf(cls, slot, gear[slot], gear[slot + 'Sp']);
+  if (!pal || (gear.cos && gear.cos[slot] && gear.cos[slot] !== 'hide')) return im;
+  return dressedSheet(im, path, SP_TINT_T, pal);
+}
+function spTintKey(cls, gear) {
+  if (!gear) return '';
+  const k = ['weapon', 'armor', 'shield', 'helmet', 'cape'].map(s => tintOf(cls, s, gear[s], gear[s + 'Sp']) || '').join(',');
+  return k === ',,,,' ? '' : '|t' + k;
+}
 /** A worn layer as the hero wears it: 현무불괴갑's outfit recoloured (SINSU_DRESS with armor), else as it is. */
 function armorDressed(gear, kind, im, path) {
   const az = (kind === 'armor' || kind === 'aback') && gear && gear.armorSp && SPECIAL[gear.armorSp] && SPECIAL[gear.armorSp].dress;
@@ -22956,8 +23030,15 @@ function dressedSheet(im, path, t, pal, swing) {
   g.drawImage(im, 0, 0);
   try {
     const d = g.getImageData(0, 0, c.width, c.height), p = d.data, rowPx = c.width * 4;
+    // (색 바꾼 진품: pal '#rrggbb', the shading kept, the colour that one; SP_TINT)
+    const tc = pal && pal[0] === '#' ? [1, 3, 5].map(o => parseInt(pal.slice(o, o + 2), 16)) : null;
     for (let i = 0; i < p.length; i += 4) {
       if (!p[i + 3]) continue;
+      if (tc) {
+        const l = (0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]) / 255, f = 0.3 + 1.15 * l, hi = Math.max(0, l - 0.78) * 300;
+        for (let ch = 0; ch < 3; ch++) p[i + ch] += (Math.min(255, tc[ch] * f + hi) - p[i + ch]) * t;
+        continue;
+      }
       // 청룡신검's swing (the strike rows): the blade's sweep a crescent of the blue dragon's water.
       if (swing && swing.rows.has(Math.floor(i / rowPx / swing.ch))) { if (waterPixel(p, i)) continue; }
       if (pal === 'cheong' || pal === 'hyeonmu') { sinsuPixel(p, i, t, pal); continue; }
