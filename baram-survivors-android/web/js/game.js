@@ -6821,7 +6821,8 @@ function raidSetup() {
   G.raidT = 3;
   G.phase = 0;
   if (G.stage.floors) towerFloor(0, true); // 신 용궁 탑: its first floor
-  if (G.stage.arena) Hunt.arenaAt(G, G.stage.arena); // 심연 개편: 피의 제단 — 떠 있는 제단의 걷는 칸(허공 = 벽) 위에서
+  // 심연 개편: 피의 제단 — 떠 있는 제단의 걷는 칸(허공 = 벽) 위에서; 레이드 기믹 2026-12-05: 레이드마다 제 땅, 탑 레이드는 층마다
+  { const ar = (G.stage.floors && G.stage.floors[0].arena) || G.stage.arena; if (ar) Hunt.arenaAt(G, ar); }
   // 공대 (war.js): twenty-four raiders of every class and role gather with the hero — the
   // player's other grown classes among them — on the guild war's fighters.
   War.raidSetup();
@@ -6842,6 +6843,8 @@ function bossSay(kind, lit = null) {
   const b = G.enemies.find(e => e.kind === 'boss');
   if (b) b.bubble = { text: text.length > 14 ? text.slice(0, 13) + '…' : text, t: G.t };
   say(`${G.boss.name}: ${text}`, 'warn');
+  // (레이드 HUD 정리 2026-12-05: a raid boss's line for a mechanic is its bubble and the chat — the speaking box over the field hid the red tiles)
+  if (kind === 'line' && G.war && G.war.raid) return;
   const box = $('#dialog');
   $('#dlg-name').textContent = G.boss.name;
   $('#dlg-text').textContent = text;
@@ -6970,6 +6973,10 @@ function towerFloor(i, first = false) {
   if (first) return;
   // The floor below is left behind with its monsters; the raid stands on the new one, its blows begun again.
   for (const e of G.enemies.slice()) { G.enemies.splice(G.enemies.indexOf(e), 1); leave(e); }
+  // (레이드 기믹 2026-12-05: a floor of its own map — the arena, its walk grid and the raid's camp and lair again; the old floor's hazards gone)
+  if (f.arena && G.war && G.war.raid && !(G.arena && G.arena.id === f.arena)) { Hunt.arenaAt(G, f.arena); War.raidRefield(); }
+  G.mech = null;
+  G.bigBoss = null;
   G.marks.length = 0;
   G.seqTill = 0;
   G.phase = 0;
@@ -23239,7 +23246,8 @@ function sortByFeet(list) {
 }
 // 레이드에서 내 기술 이펙트 (settings.raidFx): the hero's own skill pictures in a raid at this alpha (0: not drawn) — the boss's telegraphs,
 // its pictures, the numbers and the bodies as ever, so the mechanics read clearly through a crowd of spells.
-const RAID_ARENA_DIM = { def: 0.16, ab_altar: 0, in_deva: 0.3, haewol: 0.22, baekdu: 0.2, ct_front: 0.22, in_naga: 0.2 };
+const RAID_ARENA_DIM = { def: 0.16, ab_altar: 0, in_deva: 0.3, haewol: 0.22, baekdu: 0.2, ct_front: 0.22, ct_ruins: 0.22, ct_downtown: 0.22, in_naga: 0.2,
+  baekdu2: 0.3, ancient: 0.25, lobi: 0.22, oldaram: 0.18, gareung: 0.2, pokyeom: 0.2, fallforest: 0.18 };
 const RAID_FX_K = { normal: 1, dim: 0.3, off: 0 }, RAID_FX_NAMES = { normal: '보통', dim: '흐리게', off: '끄기' };
 const raidFxMode = () => (RAID_FX_K[settings.raidFx] !== undefined ? settings.raidFx : 'normal');
 /** The pictures put up since n by the hero's own casts (its skills, their later steps, its 격) in a raid: marked as the hero's. */
@@ -24490,6 +24498,13 @@ function syncUlt() {
       if (shown.castS !== st) { shown.castS = st; cb.dataset.state = st; }
     }
     const marks = !!(G.stage.raid && big.kind === 'boss');
+    // (레이드 HUD 정리: the banners just under the boss panel as it stands — its cast bar comes and goes; CSS --bbb)
+    if (marks && !(G.t - (shown.bbbT ?? -9) < 0.25 && G.t >= shown.bbbT)) {
+      shown.bbbT = G.t; // (measured four times a second: a layout read every frame is a cost on a phone)
+      const r = $('#bossbar').getBoundingClientRect(), v = Math.round(r.bottom) + 'px';
+      G.bbBottom = r.bottom;
+      if (shown.bbb !== v) { shown.bbb = v; document.body.style.setProperty('--bbb', v); }
+    }
     if (shown.phMarks !== marks) { shown.phMarks = marks; $('#bossbar').classList.toggle('phased', marks); document.body.classList.toggle('bossraid', marks); }
     // 무력화 게이지 (엔드게임 3차): under the boss's life, in a raid
     const gh = big.kind === 'boss' && G.war && G.war.raid ? War.groHud() : null, gb = $('#bb-gro');

@@ -1176,6 +1176,8 @@ export const War = {
   openBoard: () => openBoard(),
   // 레이드 (the raid of twenty-five on this file's fighters; game.js calls in where marked "공대")
   raidSetup: () => raidSetup(),
+  // (레이드 기믹 2026-12-05, 탑 레이드의 층마다 제 땅: the new floor's map — its walk grid, the camp and the lair again, the raid set down at its camp)
+  raidRefield: () => raidRefield(),
   raidAggro: () => raidAggro(),
   /** Whom the boss's floor and bolts aim at: the one it has turned on, else the nearest to it. */
   raidTarget: () => {
@@ -2825,7 +2827,13 @@ function holdCheck(W, b) {
 }
 const CAPPED = new Set(['dmg', 'boss', 'heal', 'taken', 'obj', 'assists', 'kills']);
 const CAP_WIN = 15;
-const RAID_CAP = { over: 1.3, share: 0.25 }; // (레이드: as it was — its boards were tuned apart, 엔드게임 2차)
+// (레이드: over 1.3 · share 0.25 by its role's mean, 엔드게임 2차 → 2026-12-05 as the wars' WAR_FAIR: by the raiders of about its 전투력)
+// (딜러: over 0.85, share 0.03, from 6 s — a raid's sweeps on twenty 권속 ran its raw blows 10~30 times its cap, and at 0.12 the
+// log share kept 1.3~1.4 times a 딜러's credit, the first 20 s uncounted a quarter more: a 5.4만 hero, 13th of the raid by
+// 전투력, 2nd~5th. The tank and the healer as the wars' kernel at 0.9 — at the 딜러's they fell under their 전투력's place.)
+const RAID_CAP = { over: 0.9, share: 0.12, eff: 0.5, from: 20, legacy: false };
+const RAID_CAP_DPS = { ...RAID_CAP, over: 0.85, share: 0.03, from: 6 };
+const RAID_CAP_OLD = { over: 1.3, share: 0.25 };
 /**
  * The hero's contribution, kept within reach of the AI's: in each kind (blows, the boss's share,
  * healing, blows taken, objectives, a war's kills) past what an AI fighter of its role and its
@@ -2837,7 +2845,10 @@ const RAID_CAP = { over: 1.3, share: 0.25 }; // (레이드: as it was — its bo
  */
 function heroCap(what, n) {
   const G = A.G(), W = G.war;
-  if (W.t < 20) return n;
+  // (레이드 2026-12-05: from its 6th second — the first 20 s went uncounted, and a raid's opening sweeps over the 권속 were a
+  // quarter of a 딜러 hero's whole board)
+  const RC = W.role === 'dps' ? RAID_CAP_DPS : RAID_CAP;
+  if (W.t < (W.raid && !(RAID_CAP.legacy || window.__raidCapLegacy) ? RC.from : 20)) return n;
   // The AI's rates, by role and overall, refreshed every two seconds.
   if (!W.rates || G.t - W.rates.at > 2) {
     const r = { at: G.t, role: {}, all: {} };
@@ -2853,7 +2864,9 @@ function heroCap(what, n) {
     // of its 전투력 earns. By the role's mean times the pw over its guild's, the hero filled every kind at once at the
     // crowd's mean — over the middle of its guild whatever its 전투력 — and, the strong earning more than their pw says
     // (they live and finish), a strong hero under its peers. A raid as it was: its role's mean, by the pw against its own guild's.)
-    if (W.raid) {
+    // (레이드도 2026-12-05, 사용자 "기여도가 항상 1위": its role's mean × the hero's pw over its guild's let a 7.6만 hero top a raid of
+    // 9.9만 초절정 every time — the raid now as the wars: what the raiders of about the hero's own 전투력 earn, raidCapPeers)
+    if (W.raid && (RAID_CAP.legacy || window.__raidCapLegacy)) { // (test: window.__raidCapLegacy, the board before)
       r.rel = clamp((W.heroPw || 1) / Math.max(0.1, pwOf(oursRole.length ? oursRole : ours)), 0.25, 3);
       for (const k of CAPPED) {
         r.role[k] = mine.reduce((a, b) => a + b.stats[k], 0) / Math.max(1, mine.length) / W.t;
@@ -2888,8 +2901,10 @@ function heroCap(what, n) {
   const span = CAP_WIN;
   // (레이드: the blows' credit by the hero's 직업 효율 too, raidEff — the cap on its blows moved by it, its credit did not:
   // the results showed the same contribution whatever the class, gear or play.)
-  const effK = W.raid && (what === 'dmg' || what === 'boss') ? W.capEff || 1 : 1;
-  const C = W.raid ? RAID_CAP : WAR_FAIR;
+  // (2026-12-05: by the raiders of its 전투력 now, half of it — whole, with the hero's 생존 over theirs, a 7.2만 딜러 still
+  // topped the raid at 1.35 times the 딜러 of its own 전투력)
+  const effK = W.raid && (what === 'dmg' || what === 'boss') ? 1 + ((W.capEff || 1) - 1) * (RAID_CAP.legacy || window.__raidCapLegacy ? 1 : RAID_CAP.eff) : 1;
+  const C = W.raid ? (RAID_CAP.legacy || window.__raidCapLegacy ? RAID_CAP_OLD : RC) : WAR_FAIR;
   const target = C.over * (W.rates.rel || 1) * Math.max(W.rates.role[what], 0.3 * W.rates.all[what]) * effK;
   const rate = win.sum / span;
   if (!(target > 0) || rate <= target) return n;
@@ -6711,6 +6726,23 @@ export function raidRevives(level) {
 // Red-floor tiles by a number key (tiles of a raid can lie a little outside the arena).
 const dk = (x, y) => (x + 1000) * 10000 + (y + 1000);
 
+function raidRefield() {
+  const G = A.G(), W = G.war, fld = W && raidField(G);
+  if (!fld) return;
+  Object.assign(W.map, { cols: fld.cols, rows: fld.rows, w: fld.cols * TILE, h: fld.rows * TILE, walk: fld.walk });
+  W.camp = fld.camp.slice();
+  W.lair = fld.lair.slice();
+  W.teams[0].spawn = W.camp.slice();
+  W.teams[1].spawn = W.lair.slice();
+  W.flow = new Map();
+  W.danger.clear();
+  W.dangerSig = '';
+  W.mechDanger = null;
+  if (W.pools) W.pools.length = 0;
+  for (const b of W.alive[0]) if (!b.hero && !b.dead) { placeBody(W, b, [W.camp[0] + rint([-3, 3]), W.camp[1] + rint([-2, 2])]); b.dest = null; b.taskGo = null; }
+  if (!G.dead) heroTo(...W.camp);
+  G.camAt = null;
+}
 function raidSetup() {
   { const gk = document.getElementById('war-guide-open'); if (gk) gk.hidden = true; } // (대항전 가이드: the wars only)
   const G = A.G(), st = G.stage, p = G.player, set = A.settings();
@@ -7805,7 +7837,9 @@ function drawTaskHud(G, W, ctx, cw, ch, u) {
   // (Under the boss's bar, #bossbar: 44 CSS px from the top and some 42 tall, and under the
   // banners, #banner at 22% of the height.)
   const d = cw / (A.boxOf(A.canvas).width || cw);
-  const w = Math.min(cw - 16 * u, 330 * u), x = cw / 2 - w / 2, y = (W.boss ? Math.max(118, 0.29 * ch / d) : 44) * d, hgt = 30 * u;
+  // (레이드 HUD 정리 2026-12-05: under the boss panel as it stands now — its cast bar comes and goes — and the banner line under it)
+  const bbB = W.boss && G.bbBottom, cr = bbB ? A.boxOf(A.canvas) : null;
+  const w = Math.min(cw - 16 * u, 330 * u), x = cw / 2 - w / 2, y = (bbB ? bbB - cr.top + 24 : W.boss ? Math.max(118, 0.29 * ch / d) : 44) * d, hgt = 30 * u;
   ctx.fillStyle = c.def.all ? 'rgba(60,40,0,0.72)' : 'rgba(20,24,40,0.72)';
   ctx.fillRect(x, y, w, hgt);
   ctx.fillStyle = left <= 2 ? '#ff6a4a' : '#ffd040';
@@ -11293,7 +11327,8 @@ function hud() {
   // The bars stop short of 연's HP/MP panel at the top left (it ends 189 CSS px in, drawYeonStatus),
   // which on a narrow phone they ran under.
   const d = cw / (A.boxOf(A.canvas).width || cw);
-  const room = cw / 2 - 27 * u - 4 * u - 196 * d;
+  // (and the 직업 특성 box beside it, to 306 CSS px: game.js drawTrait — 레이드 HUD 정리 2026-12-05, the bar ran over it)
+  const room = cw / 2 - 27 * u - 4 * u - 310 * d;
   const boxW = 54 * u, boxH = 18 * u, bx = cw / 2 - boxW / 2, by0 = 4 * u,
     barW = Math.min(190 * u, cw / 2 - boxW / 2 - 12 * u, Math.max(room, 60 * d));
   if (W.jaeng) jaengHud(G, W, ctx, cw, ch, u, d);
@@ -11307,15 +11342,17 @@ function hud() {
     const x = t === 0 ? bx - 4 * u - barW : bx + boxW + 4 * u;
     ctx.fillStyle = 'rgba(0,0,0,0.7)';
     ctx.fillRect(x - u, by0 - u, barW + 2 * u, 16 * u);
+    if (!prog[t].plain) {
     ctx.fillStyle = t === 0 ? '#1d3a6a' : '#5a1a14';
     ctx.fillRect(x, by0, barW, 7 * u);
     ctx.fillStyle = t === 0 ? '#4aa0ff' : '#ff4a3a';
     const k = clamp(prog[t].k, 0, 1);
     if (t === 0) ctx.fillRect(x, by0, barW * k, 7 * u);
     else ctx.fillRect(x + barW * (1 - k), by0, barW * k, 7 * u);
+    }
     ctx.font = `${Math.round(9 * u)}px G9`;
     ctx.textAlign = t === 0 ? 'left' : 'right';
-    hudText(prog[t].text, t === 0 ? x + 2 * u : x + barW - 2 * u, by0 + 14 * u, t === 0 ? '#bfe0ff' : '#ffc0b0');
+    hudText(prog[t].text, t === 0 ? x + 2 * u : x + barW - 2 * u, by0 + (prog[t].plain ? 10 : 14) * u, prog[t].plain ? '#ffd27a' : t === 0 ? '#bfe0ff' : '#ffc0b0');
   }
   if (!W.jaeng && !W.grand) {
   ctx.fillStyle = '#e8dcc0';
@@ -11333,7 +11370,7 @@ function hud() {
   let line = W.jaeng || W.grand ? '' : `${W.def.name}, ${W.def.title}`;
   if (W.raid) {
     const rv = W.revivesLeft === undefined ? '' : W.heroOut ? '부활 소진' : `남은 부활 ${W.revivesLeft}회`;
-    line = W.boss ? rv : `${W.def.name}, 쓰러진 공대원 ${W.bodies.filter(b => b.dead).length}${rv ? ', ' + rv : ''}`;
+    line = W.boss ? '' : `${W.def.name}, 쓰러진 공대원 ${W.bodies.filter(b => b.dead).length}${rv ? ', ' + rv : ''}`;
   }
   if (W.mode === 'capture') line += `, ${W.flags.map(f => (f.owner === 0 ? '●' : f.owner === 1 ? '○' : '◌') + f.name).join(' ')} (목표 ${W.def.target}점)`;
   else if (W.mode === 'commander') line += `, 처치 ${Math.floor(W.score[0])} : ${Math.floor(W.score[1])}${W.def.kills ? ` (목표 ${W.def.kills})` : ''}`;
@@ -11470,6 +11507,9 @@ function sideProgress(W) {
   if (W.raid) {
     const n = W.alive ? W.alive[0].length : 0, all = W.bodies.length + 1, b = W.boss, G = A.G();
     const bk = b ? hpk(b) : G.cleared ? 0 : 1;
+    // (레이드 HUD 정리 2026-12-05: with the boss up its life is the boss panel's (#bossbar) — this slot carries the hero's revives instead)
+    const rv = W.revivesLeft === undefined ? '' : W.heroOut ? '부활 소진' : `남은 부활 ${W.revivesLeft}회`;
+    if (b) return [{ k: n / all, text: `공격대 ${n}/${all}` }, { k: 0, text: rv, plain: true }];
     return [{ k: n / all, text: `공격대 ${n}/${all}` },
       { k: bk, text: b ? `${name(1)} ${Math.ceil(bk * 100)}%, ${(G.phase || 0) + 1}/3페이즈${G.enraged ? ' (광폭화)' : ''}${W.shield ? ' (보호막)' : ''}` : G.cleared ? `${name(1)} 처치!` : `${name(1)} 등장 ${Math.max(0, Math.ceil(A.RAID_BOSS_AT - G.t))}초` }];
   }

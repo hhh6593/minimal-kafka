@@ -923,7 +923,7 @@
   body.yeon #banner { background: none; border: 0; top: 22%; font-size: 15px; color: #ff4a3a;
       text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000; }
   /* 레이드 기믹: with a raid boss's bar up (its cast bar under it), the banners go under the bar and the task box, not over the cast's name. */
-  body.yeon.bossraid #banner { top: max(37%, 152px); }
+  body.yeon.bossraid #banner { top: calc(var(--bbb, 118px) + 2px); font-size: 13px; }
   /* The 필살기's way (사냥 / 보스), switched with a tap beside the button. */
   #keys #dash-btn { width: 92px; height: 28px; }
   body.yeon #keys > button#dash-btn:not(#ult):not(#util-btn) { position: absolute; right: 0; bottom: calc(100% + 6px); width: 84px !important; height: 28px; padding: 0 !important; color: #fff; background: #000; border: 3px solid rgb(148,48,219); font: 700 11px G11, monospace; }
