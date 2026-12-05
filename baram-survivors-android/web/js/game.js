@@ -10,6 +10,7 @@ import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS } f
 import { initWar, aiName } from './war.js';
 import { initHunt } from './hunt.js';
 import { initRaidMech } from './raidmech.js'; // 레이드 기믹 (2026-12-05): FF식 보스 타임라인
+import { applySetForms, castingOf, castFrame } from './setform.js'; // 세트옷 몬스터 (2026-12-05): 스타일룸 변신 모습의 보스
 import * as Abyss from './abyss.js'; // 심연 개편 (2026-11-28): 빛 지도·봉인된 보스 방·피의 제단
 import { CITY_ROLES, CITY_GROUNDS } from './city.js';
 import { CAPE_DROP, CAPE_GLOW } from './capes.js'; // 화려한 망토 (2026-11-29): 보스 드랍·위 단계의 빛
@@ -826,6 +827,9 @@ async function boot() {
     const img = images[`mon/${m.id}.png`];
     if (img && img.width) monsterById[m.id] = { ...m, area: m.w * m.h, img };
   }
+  // 세트옷 몬스터 (setform.js): the bosses whose set-costume sheets this build has wear them (their old picture's size kept: was)
+  const sf = applySetForms(M, STAGES, RAIDS);
+  if (sf.length) console.log('set forms:', sf.join(', '));
   $('#loading').hidden = true;
   resize();
   menuGround = makeGround('field');
@@ -1789,7 +1793,7 @@ function gwoeCards() {
   if (!progress.gwoe || progress.gwoe.week !== wk) progress.gwoe = { week: wk, n: 0 };
   if (progress.gwoe.n >= 3) { say('이번 주 괴력난신 보상은 모두 받았습니다.', 'sys'); return; }
   progress.gwoe.n++;
-  const key = G.boss.beast || G.stage.boss.beast;
+  const key = G.boss.beast || G.stage.boss.beast || G.stage.boss.card; // (card: a 괴수 in its set-form sheet, setform.js)
   progress.cards = progress.cards || {};
   const mine = progress.cards[key] = progress.cards[key] || {};
   const got = [];
@@ -6922,7 +6926,8 @@ function raidSpawn(dt) {
     // 공대: the boss stands over the crowd of twenty-five, some three and a half heroes tall,
     // so it shows through their spells. Only the picture grows: its reach stays (baseScale).
     if (RW) {
-      const yu = M.yunit && M.yunit[e.m.id], tall = (yu ? yu.foot[1] - 4 : e.m.h) * e.scale;
+      // (body_h: a set-form sheet's standing body — its cell has room over the head for the magic's burst: setform.js)
+      const yu = M.yunit && M.yunit[e.m.id], tall = (yu ? yu.body_h || yu.foot[1] - 4 : e.m.h) * e.scale;
       e.baseScale = e.scale;
       // (레이드 기믹 2026-12-05, 사용자 "보스들 크기가 너무 작아서 위엄도 없어": by the raid's rung, and a body of tiles to match)
       const want = raidBossTall(G.stage) * (G.towerSt ? 0.85 : 1);
@@ -7227,6 +7232,7 @@ function bossBrain(b, dt, o) {
     const pool = bodies().filter(x => x !== face && !(x === p && G.buffs.stealth > G.t));
     const tgt = pool.length ? pool[Math.floor(Math.random() * pool.length)] : face;
     b.lunge = 0.2;
+    b.castTo = G.t + 0.45; // (세트옷 몬스터: the bolt cast with its magic motion — setform.js castingOf)
     addShot(b, tgt, { color: '#c02838', glow: '#ff6a5a', size: 5, speed: 300, onHit: () => {
       const k = 0.12 * raidK() * (G.enraged ? 1.3 : 1);
       if (tgt === p) hurtPlayer(p.maxHp * k, b, true); else if (!tgt.down) hurtMember(tgt, tgt.maxHp * k, b);
@@ -7241,6 +7247,7 @@ function bossBrain(b, dt, o) {
     const rage = G.enraged && G.war && G.war.raid;
     G.blastT = [15, 12, 10][G.phase] * (rage ? War.RAGE.every : RW && G.enraged ? 0.5 : 1) * pace;
     G.blast = { at: G.t + (rage ? War.RAGE.warn : 1.6), warn: rage ? War.RAGE.warn : 1.6 };
+    b.castTo = G.blast.at; // (세트옷 몬스터: gathered in its magic motion till it falls)
     b.bubble = { text: '모두 쓸어 주마!', t: G.t };
     if (rage) War.rageBlast(G.blast);
     else {
@@ -7338,6 +7345,7 @@ function wayTo(a, c) {
 
 function raidPattern(b, kind, follow = false) {
   const base = PATTERN_AS[kind] || kind, ph = G.phase;
+  b.castTo = Math.max(b.castTo || 0, G.t + 0.8); // (세트옷 몬스터: the red tiles laid in its magic motion)
   b.bubble = { text: (PATTERN_NAMES[kind] || '') + '!', t: G.t };
   // A boss's own blow is named on the screen the first time it comes.
   if (!COMMON_PATTERNS.includes(kind)) {
@@ -22920,16 +22928,30 @@ function yunitRowsOf(u, dir) {
   if (!R) yunitRows.set(u, (R = {}));
   if (!R[dir]) {
     const pick = (...names) => names.map(n => u.anims[n]).find(Boolean);
-    R[dir] = { atk: pick(`atk_${dir}`, 'atk_side', 'atk_down'), walk: pick(`walk_${dir}`, 'walk_side', 'walk_down'), idle: pick(`idle_${dir}`) };
+    R[dir] = { atk: pick(`atk_${dir}`, 'atk_side', 'atk_down'), walk: pick(`walk_${dir}`, 'walk_side', 'walk_down'), idle: pick(`idle_${dir}`),
+      cast: pick(`cast_${dir}`, 'cast_side', 'cast_down') }; // (cast: 세트옷 몬스터의 마법 동작 — setform.js)
   }
   return R[dir];
 }
 function yunitAnim(u, b) {
   const dx = b.mdx || 0, dy = b.mdy === undefined ? 1 : b.mdy;
-  const dir = dx ? 'side' : dy < 0 ? 'up' : 'down';
+  let dir = dx ? 'side' : dy < 0 ? 'up' : 'down';
+  // (세트옷 몬스터: its own right-facing rows where the right is not the left mirrored — drawn as they are, not flipped)
+  if (dir === 'side' && u.anims.idle_right && (dx > 0 || (!dx && b.face > 0))) dir = 'right';
   const R = yunitRowsOf(u, dir), atk = R.atk, o = yunitOut;
   o.dir = dir;
   o.dx = dx;
+  // A set-form boss gathering a cast (a mechanic, a pattern's warning, a bolt, a blast): its magic motion until the blow falls
+  // (a blow struck at once in the middle of it still swings: the attack row first).
+  const cast = R.cast;
+  if (cast && !(b.atkAt !== undefined && (G.t - b.atkAt) * 1000 < (atk ? atk.n * atk.ms : 0))) {
+    const el = castingOf(b, G.t);
+    if (el !== null) {
+      o.a = cast;
+      o.f = castFrame(cast, el);
+      return o;
+    }
+  }
   if (atk && b.atkAt !== undefined && !STILL_ATK.has((b.m && b.m.id) || b.unit) && (G.t - b.atkAt) * 1000 < atk.n * atk.ms) {
     o.a = atk;
     o.f = Math.min(atk.n - 1, Math.floor((G.t - b.atkAt) * 1000 / atk.ms));

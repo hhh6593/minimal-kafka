@@ -1,0 +1,2599 @@
+{
+ "[괴수의상]가네샤1성": {
+  "h": 215,
+  "w": 204,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 6,
+    "own": true,
+    "reach": [
+     62,
+     0,
+     0,
+     0
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 11,
+    "own": true,
+    "reach": [
+     62,
+     0,
+     66,
+     1
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 6,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 20.781,
+   "side": 0.322,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[괴수의상]가루다1성": {
+  "h": 174,
+  "w": 332,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     0,
+     0,
+     0,
+     130
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 11,
+    "own": true,
+    "reach": [
+     0,
+     0,
+     0,
+     64
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 6,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 3.957,
+   "side": 0.546,
+   "right_vs_left": 0.001,
+   "back_same_as_front": false
+  }
+ },
+ "[괴수의상]도화랑1성": {
+  "h": 103,
+  "w": 138,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     105,
+     129,
+     89,
+     72
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 13,
+    "own": true,
+    "reach": [
+     105,
+     92,
+     5,
+     72
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 7,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 6.18,
+   "side": 0.373,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[괴수의상]바루나1성": {
+  "h": 250,
+  "w": 292,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     26,
+     0,
+     14,
+     46
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 13,
+    "own": true,
+    "reach": [
+     26,
+     0,
+     14,
+     54
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 7,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 31.277,
+   "side": 0.386,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[괴수의상]비형랑1성": {
+  "h": 192,
+  "w": 189,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     54,
+     25,
+     32,
+     72
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 12,
+    "own": true,
+    "reach": [
+     0,
+     40,
+     4,
+     1
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 7,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 13.82,
+   "side": 0.19,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[괴수의상]사다함1성": {
+  "h": 185,
+  "w": 178,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     61,
+     -11,
+     69,
+     67
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 13,
+    "own": true,
+    "reach": [
+     2,
+     52,
+     29,
+     9
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 7,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 9.497,
+   "side": 0.434,
+   "right_vs_left": 0.048,
+   "back_same_as_front": false
+  }
+ },
+ "[괴수의상]사령웅1성": {
+  "h": 254,
+  "w": 276,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     28,
+     0,
+     28,
+     50
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 13,
+    "own": true,
+    "reach": [
+     28,
+     0,
+     28,
+     50
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 7,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 32.81,
+   "side": 0.419,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[괴수의상]아그니1성": {
+  "h": 253,
+  "w": 268,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     20,
+     0,
+     34,
+     51
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 13,
+    "own": true,
+    "reach": [
+     26,
+     0,
+     34,
+     51
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 7,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 27.308,
+   "side": 0.427,
+   "right_vs_left": 0.086,
+   "back_same_as_front": false
+  }
+ },
+ "[괴수의상]아이라바타1성": {
+  "h": 200,
+  "w": 172,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     21,
+     31,
+     68,
+     57
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 13,
+    "own": true,
+    "reach": [
+     43,
+     47,
+     56,
+     55
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 7,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 16.724,
+   "side": 0.364,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[괴수의상]오구타이1성": {
+  "h": 249,
+  "w": 125,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 6,
+    "own": true,
+    "reach": [
+     107,
+     -3,
+     100,
+     55
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 13,
+    "own": true,
+    "reach": [
+     107,
+     0,
+     100,
+     55
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 6,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 15.243,
+   "side": 0.532,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[괴수의상]조사장1성": {
+  "h": 256,
+  "w": 224,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     73,
+     0,
+     35,
+     48
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 13,
+    "own": true,
+    "reach": [
+     73,
+     0,
+     35,
+     30
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 7,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 26.893,
+   "side": 0.33,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[괴수의상]진묘수1성": {
+  "h": 196,
+  "w": 123,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     105,
+     12,
+     96,
+     52
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 13,
+    "own": true,
+    "reach": [
+     105,
+     26,
+     103,
+     52
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 7,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 7.492,
+   "side": 0.627,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[괴수의상]쿠라칸1성": {
+  "h": 240,
+  "w": 179,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 6,
+    "own": true,
+    "reach": [
+     49,
+     1,
+     -32,
+     0
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 11,
+    "own": true,
+    "reach": [
+     36,
+     1,
+     0,
+     0
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 6,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 16.284,
+   "side": 0.486,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[괴수의상]흑화랑1성": {
+  "h": 247,
+  "w": 221,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     50,
+     21,
+     61,
+     36
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 13,
+    "own": true,
+    "reach": [
+     50,
+     21,
+     61,
+     36
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 7,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 20.016,
+   "side": 0.428,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]가네샤": {
+  "h": 215,
+  "w": 204,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 6,
+    "own": true,
+    "reach": [
+     62,
+     0,
+     0,
+     0
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 11,
+    "own": true,
+    "reach": [
+     62,
+     0,
+     66,
+     1
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 6,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 20.781,
+   "side": 0.322,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]가루다": {
+  "h": 174,
+  "w": 332,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     0,
+     0,
+     0,
+     130
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 11,
+    "own": true,
+    "reach": [
+     0,
+     0,
+     0,
+     64
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 6,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 3.957,
+   "side": 0.546,
+   "right_vs_left": 0.001,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]기룡": {
+  "h": 183,
+  "w": 128,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 1,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 3,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 2,
+    "own": true,
+    "reach": [
+     24,
+     9,
+     40,
+     29
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 2,
+    "own": true,
+    "reach": [
+     14,
+     35,
+     40,
+     7
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 2,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 11.757,
+   "side": 0.437,
+   "right_vs_left": 0.213,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]기요마사": {
+  "h": 123,
+  "w": 229,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 3,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 4,
+    "own": true,
+    "reach": [
+     53,
+     46,
+     -10,
+     7
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 9,
+    "own": true,
+    "reach": [
+     8,
+     51,
+     17,
+     13
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 6,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 8.136,
+   "side": 0.614,
+   "right_vs_left": 0.035,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]날수괴": {
+  "h": 238,
+  "w": 128,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 1,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 2,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 3,
+    "own": true,
+    "reach": [
+     102,
+     4,
+     60,
+     42
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 5,
+    "own": true,
+    "reach": [
+     51,
+     4,
+     47,
+     1
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 2,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 14.523,
+   "side": 0.624,
+   "right_vs_left": 0.102,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]라후": {
+  "h": 119,
+  "w": 117,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 1,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 3,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 7,
+    "own": true,
+    "reach": [
+     92,
+     81,
+     92,
+     34
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 7,
+    "own": true,
+    "reach": [
+     0,
+     32,
+     0,
+     1
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 2,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 6.663,
+   "side": 0.474,
+   "right_vs_left": 0.06,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]마루트스": {
+  "h": 222,
+  "w": 173,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 3,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 3,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 5,
+    "own": true,
+    "reach": [
+     6,
+     29,
+     6,
+     0
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 6,
+    "own": true,
+    "reach": [
+     7,
+     29,
+     1,
+     1
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 5,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 6.931,
+   "side": 0.242,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]만독수라왕": {
+  "h": 157,
+  "w": 167,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 4,
+    "own": true,
+    "reach": [
+     37,
+     22,
+     -6,
+     30
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 10,
+    "own": true,
+    "reach": [
+     39,
+     83,
+     8,
+     37
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 6,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 11.729,
+   "side": 0.416,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]맹독의궁기": {
+  "h": 232,
+  "w": 221,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 4,
+    "own": true,
+    "reach": [
+     56,
+     10,
+     55,
+     28
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 13,
+    "own": true,
+    "reach": [
+     56,
+     10,
+     55,
+     42
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 6,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 21.542,
+   "side": 0.511,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]물의정령": {
+  "h": 110,
+  "w": 108,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 4,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 6,
+    "own": true,
+    "reach": [
+     41,
+     14,
+     33,
+     2
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 9,
+    "own": true,
+    "reach": [
+     35,
+     20,
+     21,
+     1
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 5,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 5.872,
+   "side": 0.456,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]바리": {
+  "h": 161,
+  "w": 141,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 1,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 3,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     31,
+     27,
+     31,
+     12
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 3,
+    "own": true,
+    "reach": [
+     44,
+     64,
+     44,
+     5
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 2,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 4.892,
+   "side": 0.496,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]성흑룡술사": {
+  "h": 116,
+  "w": 120,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 4,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 4,
+    "own": true,
+    "reach": [
+     10,
+     42,
+     12,
+     24
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     15,
+     30,
+     0,
+     0
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 5,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 4.293,
+   "side": 0.512,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]식인종추장": {
+  "h": 102,
+  "w": 78,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 1,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 3,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 2,
+    "own": true,
+    "reach": [
+     2,
+     0,
+     0,
+     0
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     56,
+     96,
+     66,
+     4
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 2,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 2.563,
+   "side": 0.436,
+   "right_vs_left": 0.169,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]아귀장군": {
+  "h": 129,
+  "w": 113,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 4,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 3,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 5,
+    "own": true,
+    "reach": [
+     70,
+     29,
+     33,
+     2
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     17,
+     26,
+     27,
+     2
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 5,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 4.759,
+   "side": 0.27,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]아수라": {
+  "h": 233,
+  "w": 229,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 1,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 3,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 4,
+    "own": true,
+    "reach": [
+     2,
+     0,
+     2,
+     0
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 6,
+    "own": true,
+    "reach": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 2,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 9.564,
+   "side": 0.527,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]악치": {
+  "h": 139,
+  "w": 86,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 4,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 5,
+    "own": true,
+    "reach": [
+     25,
+     30,
+     42,
+     0
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 9,
+    "own": true,
+    "reach": [
+     26,
+     7,
+     27,
+     1
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 5,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 7.201,
+   "side": 0.642,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]암흑룡인": {
+  "h": 176,
+  "w": 123,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 3,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 3,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     37,
+     26,
+     47,
+     5
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 7,
+    "own": true,
+    "reach": [
+     5,
+     19,
+     31,
+     2
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 4,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 6.593,
+   "side": 0.597,
+   "right_vs_left": 0.015,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]오구타이": {
+  "h": 249,
+  "w": 125,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 6,
+    "own": true,
+    "reach": [
+     107,
+     -3,
+     100,
+     55
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 13,
+    "own": true,
+    "reach": [
+     107,
+     0,
+     100,
+     55
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 6,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 15.243,
+   "side": 0.532,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]요괴수목": {
+  "h": 165,
+  "w": 141,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 1,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 3,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 2,
+    "own": true,
+    "reach": [
+     3,
+     51,
+     -2,
+     8
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 2,
+    "own": true,
+    "reach": [
+     18,
+     73,
+     20,
+     8
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 2,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 8.424,
+   "side": 0.827,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]청의태자": {
+  "h": 130,
+  "w": 94,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 1,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 3,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 2,
+    "own": true,
+    "reach": [
+     48,
+     -10,
+     118,
+     30
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     26,
+     98,
+     64,
+     54
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 2,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 6.209,
+   "side": 0.55,
+   "right_vs_left": 0.099,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]청의태자비": {
+  "h": 166,
+  "w": 97,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 4,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 2,
+    "own": true,
+    "reach": [
+     100,
+     12,
+     117,
+     56
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 9,
+    "own": true,
+    "reach": [
+     25,
+     65,
+     57,
+     45
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 5,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 9.385,
+   "side": 0.486,
+   "right_vs_left": 0.167,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]카르타비리아": {
+  "h": 228,
+  "w": 331,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 1,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 3,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 4,
+    "own": true,
+    "reach": [
+     1,
+     10,
+     0,
+     64
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 5,
+    "own": true,
+    "reach": [
+     1,
+     2,
+     0,
+     17
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 2,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 12.989,
+   "side": 0.588,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]쿠라칸": {
+  "h": 240,
+  "w": 179,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 6,
+    "own": true,
+    "reach": [
+     49,
+     1,
+     -32,
+     0
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 11,
+    "own": true,
+    "reach": [
+     36,
+     1,
+     0,
+     0
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 6,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 16.284,
+   "side": 0.486,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]폭염왕": {
+  "h": 226,
+  "w": 124,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 1,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 3,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 2,
+    "own": true,
+    "reach": [
+     40,
+     0,
+     58,
+     6
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 2,
+    "own": true,
+    "reach": [
+     40,
+     0,
+     58,
+     6
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 2,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 10.17,
+   "side": 0.246,
+   "right_vs_left": 0.131,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]해적선장의망령": {
+  "h": 128,
+  "w": 82,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 1,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 3,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 2,
+    "own": true,
+    "reach": [
+     46,
+     20,
+     12,
+     16
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 2,
+    "own": true,
+    "reach": [
+     28,
+     42,
+     2,
+     2
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 2,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 3.139,
+   "side": 0.503,
+   "right_vs_left": 0.167,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]화염거인": {
+  "h": 126,
+  "w": 112,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 1,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 3,
+    "own": true,
+    "reach": [
+     33,
+     5,
+     5,
+     4
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 9,
+    "own": true,
+    "reach": [
+     39,
+     48,
+     23,
+     29
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 2,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 2.21,
+   "side": 0.524,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]흑룡장": {
+  "h": 183,
+  "w": 169,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 4,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 7,
+    "own": true,
+    "reach": [
+     54,
+     5,
+     4,
+     14
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 12,
+    "own": true,
+    "reach": [
+     0,
+     38,
+     3,
+     0
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 5,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 10.751,
+   "side": 0.406,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]흑치명": {
+  "h": 154,
+  "w": 91,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 4,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     57,
+     18,
+     54,
+     5
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 12,
+    "own": true,
+    "reach": [
+     38,
+     14,
+     51,
+     10
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 5,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 3.71,
+   "side": 0.291,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "[탐험]흑치상지": {
+  "h": 168,
+  "w": 130,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 3,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 3,
+    "own": true,
+    "reach": [
+     57,
+     21,
+     56,
+     73
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 9,
+    "own": true,
+    "reach": [
+     4,
+     29,
+     16,
+     1
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 6,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 5.721,
+   "side": 0.459,
+   "right_vs_left": 0.002,
+   "back_same_as_front": false
+  }
+ },
+ "강철의탐": {
+  "h": 225,
+  "w": 192,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 3,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     79,
+     11,
+     32,
+     67
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 9,
+    "own": true,
+    "reach": [
+     73,
+     12,
+     61,
+     67
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 5,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 8.002,
+   "side": 0.619,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "강철의탐분신": {
+  "h": 225,
+  "w": 192,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 3,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     79,
+     11,
+     32,
+     67
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 9,
+    "own": true,
+    "reach": [
+     73,
+     12,
+     61,
+     67
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 5,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 8.002,
+   "side": 0.619,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "거대깨비": {
+  "h": 248,
+  "w": 288,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     21,
+     -4,
+     -12,
+     43
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 13,
+    "own": true,
+    "reach": [
+     21,
+     13,
+     23,
+     43
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 7,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 32.887,
+   "side": 0.338,
+   "right_vs_left": 0.001,
+   "back_same_as_front": false
+  }
+ },
+ "거대백호": {
+  "h": 192,
+  "w": 200,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 4,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 5,
+    "own": true,
+    "reach": [
+     73,
+     36,
+     59,
+     66
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 9,
+    "own": true,
+    "reach": [
+     73,
+     46,
+     59,
+     66
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 6,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 11.951,
+   "side": 0.349,
+   "right_vs_left": 0.065,
+   "back_same_as_front": false
+  }
+ },
+ "거대주작": {
+  "h": 220,
+  "w": 200,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 4,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 5,
+    "own": true,
+    "reach": [
+     73,
+     12,
+     59,
+     66
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 9,
+    "own": true,
+    "reach": [
+     73,
+     18,
+     59,
+     24
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 6,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 7.278,
+   "side": 0.362,
+   "right_vs_left": 0.075,
+   "back_same_as_front": false
+  }
+ },
+ "거대청룡": {
+  "h": 228,
+  "w": 200,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 4,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 5,
+    "own": true,
+    "reach": [
+     73,
+     8,
+     59,
+     66
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 9,
+    "own": true,
+    "reach": [
+     73,
+     10,
+     59,
+     66
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 6,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 13.33,
+   "side": 0.393,
+   "right_vs_left": 0.078,
+   "back_same_as_front": false
+  }
+ },
+ "거대현무": {
+  "h": 180,
+  "w": 200,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 4,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 5,
+    "own": true,
+    "reach": [
+     73,
+     24,
+     59,
+     66
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 9,
+    "own": true,
+    "reach": [
+     73,
+     58,
+     59,
+     44
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 6,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 9.739,
+   "side": 0.312,
+   "right_vs_left": 0.06,
+   "back_same_as_front": false
+  }
+ },
+ "거대황룡": {
+  "h": 208,
+  "w": 200,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 4,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 5,
+    "own": true,
+    "reach": [
+     73,
+     30,
+     59,
+     66
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 9,
+    "own": true,
+    "reach": [
+     73,
+     30,
+     59,
+     52
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 6,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 10.853,
+   "side": 0.399,
+   "right_vs_left": 0.08,
+   "back_same_as_front": false
+  }
+ },
+ "도깨비탐": {
+  "h": 236,
+  "w": 255,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 4,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     42,
+     0,
+     35,
+     68
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 12,
+    "own": true,
+    "reach": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 5,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 13.835,
+   "side": 0.3,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ },
+ "사악한'적혈광마": {
+  "h": 121,
+  "w": 138,
+  "motions": {
+   "idle": {
+    "frames": 5,
+    "distinct": 5,
+    "own": true
+   },
+   "walk": {
+    "frames": 4,
+    "distinct": 4,
+    "own": true
+   },
+   "atk": {
+    "frames": 8,
+    "distinct": 8,
+    "own": true,
+    "reach": [
+     48,
+     31,
+     22,
+     49
+    ]
+   },
+   "cast": {
+    "frames": 21,
+    "distinct": 13,
+    "own": true,
+    "reach": [
+     55,
+     8,
+     24,
+     61
+    ]
+   },
+   "dead": {
+    "frames": 9,
+    "distinct": 7,
+    "own": true
+   }
+  },
+  "dirs": {
+   "up": 7.512,
+   "side": 0.494,
+   "right_vs_left": 0.0,
+   "back_same_as_front": false
+  }
+ }
+}
