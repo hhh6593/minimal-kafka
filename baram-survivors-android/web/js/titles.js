@@ -19,6 +19,15 @@ export const TITLE_LOOK = {
   myth: { name: '진홍 테', col: '#ffd0e8', plate: 'rgba(56,6,22,0.86)', edge: '#ff6ab0', studs: '#ffd040' },
   // (4차, 옥새 상점의 셋째: 통합 대항전 네 문파의 빛, 푸른 테 둘에 금 징)
   sasin: { name: '사신 네 빛 테', col: '#f0f6ff', plate: 'rgba(10,12,34,0.9)', edge: '#6ab8ff', edge2: '#ff7a6a', studs: '#9ff08a' },
+  // (2026-12-05 사용자 "색도 더 다양하게"): 테 색을 여덟 가지 더. 의뢰마다 그 일에 어울리는 빛.
+  jade: { name: '풀빛 테', col: '#d2f7b8', plate: 'rgba(10,34,12,0.84)', edge: '#5fbf4a' },
+  violet: { name: '보랏빛 테', col: '#ead2ff', plate: 'rgba(28,10,46,0.86)', edge: '#a66cff' },
+  silver: { name: '은빛 테', col: '#f4f6fa', plate: 'rgba(28,32,40,0.86)', edge: '#b8c4d0' },
+  ink: { name: '먹빛 테', col: '#f2e8d2', plate: 'rgba(12,10,8,0.9)', edge: '#8a7458' },
+  rose: { name: '복숭아빛 테', col: '#ffe2ec', plate: 'rgba(52,14,30,0.86)', edge: '#ff8fb4' },
+  frost: { name: '서리 테', col: '#e2fbff', plate: 'rgba(6,32,46,0.88)', edge: '#7fe8ff', studs: '#ffffff' },
+  flame: { name: '불꽃 테', col: '#ffe6b8', plate: 'rgba(54,14,2,0.9)', edge: '#ff6a2a', edge2: '#ffc040' },
+  blood: { name: '핏빛 테', col: '#ffd8d2', plate: 'rgba(62,4,6,0.92)', edge: '#e8322a', edge2: '#6a0a0a', studs: '#ffb040' },
 };
 
 // What each kind of effect is called and where it works (where: the mode it needs, titleMode below).
@@ -33,6 +42,10 @@ export const FX_KIND = {
   war: { text: '대항전에서 주는 피해', where: 'war' },
   grandDmg: { text: '통합 대항전에서 주는 피해', where: 'grand' },
   relic: { text: '통합 대항전에서 보물 줍기, 봉헌, 탈환 빠르기', where: 'grand' },
+  // (2026-12-05 사용자 "데미지가 올라가는 옵션이 있는것도"): 어디서나(수련장 빼고) 피해, 사냥터 피해, 보스에게 주는 피해
+  dmg: { text: '주는 피해', where: 'any' },
+  huntDmg: { text: '사냥터에서 주는 피해', where: 'hunt' },
+  bossDmg: { text: '보스에게 주는 피해', where: 'any' },
 };
 
 /** Every title a player can wear: its look, where it comes from (from), its effect ({ kind: share }). The 의뢰 titles are
@@ -47,36 +60,42 @@ export const TITLE_FX = {
   '전설': { look: 'fine', from: '정복 칭호 (사냥터 15곳)', fx: { drop: 0.03 } },
   // 칭호 의뢰 (game.js QUESTS)
   '쥐잡이': { look: 'plain', from: '칭호 의뢰', fx: { gold: 0.02 } },
-  '땅꾼': { look: 'plain', from: '칭호 의뢰', fx: { exp: 0.02 } },
-  '사슴 사냥꾼': { look: 'plain', from: '칭호 의뢰', fx: { move: 0.02 } },
-  '퇴마사': { look: 'plain', from: '칭호 의뢰', fx: { drop: 0.02 } },
-  '도깨비 잡이': { look: 'plain', from: '칭호 의뢰', fx: { gold: 0.02 } },
+  '땅꾼': { look: 'jade', from: '칭호 의뢰', fx: { exp: 0.02 } },
+  '사슴 사냥꾼': { look: 'jade', from: '칭호 의뢰', fx: { move: 0.02 } },
+  '퇴마사': { look: 'ink', from: '칭호 의뢰', fx: { drop: 0.02 } },
+  '도깨비 잡이': { look: 'violet', from: '칭호 의뢰', fx: { gold: 0.02 } },
   '승급자': { look: 'plain', from: '칭호 의뢰', fx: { exp: 0.02 } },
-  '탈명의 경지': { look: 'fine', from: '칭호 의뢰', fx: { exp: 0.03 } },
-  '현세의 고수': { look: 'fine', from: '칭호 의뢰', fx: { gold: 0.03 } },
+  '탈명의 경지': { look: 'violet', from: '칭호 의뢰', fx: { exp: 0.03 } },
+  '현세의 고수': { look: 'silver', from: '칭호 의뢰', fx: { gold: 0.03 } },
   '천하의 지존': { look: 'gold', from: '칭호 의뢰', fx: { exp: 0.03, move: 0.02 } },
-  '레이드 대원': { look: 'fine', from: '칭호 의뢰', fx: { raid: 0.02 } },
+  '레이드 대원': { look: 'frost', from: '칭호 의뢰', fx: { raid: 0.02 } },
   '전설의 용사': { look: 'gold', from: '칭호 의뢰', fx: { raid: 0.03 } },
-  '빛을 본 자': { look: 'plain', from: '칭호 의뢰', fx: { drop: 0.02 } },
-  '수집가': { look: 'fine', from: '칭호 의뢰', fx: { drop: 0.03 } },
-  '백전노장': { look: 'fine', from: '칭호 의뢰', fx: { exp: 0.02 } },
-  '불굴': { look: 'fine', from: '칭호 의뢰', fx: { move: 0.02 } },
-  '팔방미인': { look: 'fine', from: '칭호 의뢰', fx: { gold: 0.02 } },
+  '빛을 본 자': { look: 'silver', from: '칭호 의뢰', fx: { drop: 0.02 } },
+  '수집가': { look: 'silver', from: '칭호 의뢰', fx: { drop: 0.03 } },
+  '백전노장': { look: 'ink', from: '칭호 의뢰', fx: { exp: 0.02 } },
+  '불굴': { look: 'ink', from: '칭호 의뢰', fx: { move: 0.02 } },
+  '팔방미인': { look: 'rose', from: '칭호 의뢰', fx: { gold: 0.02 } },
   '만능의 협객': { look: 'gold', from: '칭호 의뢰', fx: { exp: 0.03 } },
-  '장비 수집가': { look: 'fine', from: '칭호 의뢰', fx: { drop: 0.03 } },
-  '숙련자': { look: 'fine', from: '칭호 의뢰', fx: { exp: 0.02 } },
+  '장비 수집가': { look: 'silver', from: '칭호 의뢰', fx: { drop: 0.03 } },
+  '숙련자': { look: 'jade', from: '칭호 의뢰', fx: { exp: 0.02 } },
   '사냥의 달인': { look: 'gold', from: '칭호 의뢰', fx: { drop: 0.03 } },
-  '멋쟁이': { look: 'plain', from: '칭호 의뢰', fx: { move: 0.02 } },
-  '장안의 멋쟁이': { look: 'fine', from: '칭호 의뢰', fx: { move: 0.03 } },
+  '멋쟁이': { look: 'rose', from: '칭호 의뢰', fx: { move: 0.02 } },
+  '장안의 멋쟁이': { look: 'rose', from: '칭호 의뢰', fx: { move: 0.03 } },
   '패왕': { look: 'gold', from: '칭호 의뢰 (쟁)', fx: { jaeng: 0.02 } },
   '막타 장인': { look: 'gold', from: '칭호 의뢰 (쟁)', fx: { jaengBoss: 0.03 } },
-  '위험을 즐기는 자': { look: 'fine', from: '칭호 의뢰 (위험도)', fx: { gold: 0.03 } },
-  '한계 너머': { look: 'gold', from: '칭호 의뢰 (위험도)', fx: { exp: 0.03 } },
-  '절대 위험': { look: 'gold', from: '칭호 의뢰 (위험도)', fx: { exp: 0.02, drop: 0.02 } },
+  '위험을 즐기는 자': { look: 'flame', from: '칭호 의뢰 (위험도)', fx: { gold: 0.03 } },
+  '한계 너머': { look: 'flame', from: '칭호 의뢰 (위험도)', fx: { exp: 0.03 } },
+  '절대 위험': { look: 'flame', from: '칭호 의뢰 (위험도)', fx: { exp: 0.02, drop: 0.02 } },
+  // 피해 칭호 (2026-12-05, game.js QUESTS의 끝): 싸움으로 얻는 칭호는 피해를 올린다
+  '백귀를 벤 칼': { look: 'ink', from: '칭호 의뢰 (몬스터 3만)', fx: { huntDmg: 0.03 } },
+  '보스 사냥꾼': { look: 'flame', from: '칭호 의뢰 (보스 100번)', fx: { bossDmg: 0.04 } },
+  '만마의 적': { look: 'blood', from: '칭호 의뢰 (몬스터 10만)', fx: { dmg: 0.03, huntDmg: 0.02 } },
+  '천하무쌍': { look: 'blood', from: '칭호 의뢰 (레이드 30번)', fx: { dmg: 0.04, bossDmg: 0.02 } },
+  '혈풍의 길': { look: 'blood', from: '칭호 의뢰 (위험도 X 20곳)', fx: { dmg: 0.05 } },
   // 요괴 도감 (codex.js CODEX_MILES)
-  '요괴 사냥꾼': { look: 'fine', from: '요괴 도감 (별 60개)', fx: { exp: 0.02 } },
+  '요괴 사냥꾼': { look: 'violet', from: '요괴 도감 (별 60개)', fx: { exp: 0.02 } },
   '요괴 박사': { look: 'gold', from: '요괴 도감 (별 300개)', fx: { drop: 0.02 } },
-  '백귀야행 기록자': { look: 'gold', from: '요괴 도감 (모든 별)', fx: { exp: 0.03, drop: 0.02 } },
+  '백귀야행 기록자': { look: 'frost', from: '요괴 도감 (모든 별)', fx: { exp: 0.03, drop: 0.02 } },
   // 옥새 상점 (game.js, 통합 대항전)
   '옥새의 주인': { look: 'seal', from: '옥새 상점 (통합 대항전)', fx: { relic: 0.1 } },
   '백호성의 패자': { look: 'tiger', from: '옥새 상점 (통합 대항전 1위)', fx: { grandDmg: 0.03 } },
@@ -99,7 +118,8 @@ export function titleFxText(t) {
 export function titleK(t, kind, mode) {
   if (!t) return 1;
   const v = (titleDef(t).fx || {})[kind];
-  return v && FX_KIND[kind].where === mode ? 1 + v : 1;
+  const w = FX_KIND[kind] && FX_KIND[kind].where;
+  return v && mode && (w === mode || w === 'any') ? 1 + v : 1;
 }
 /** The title as a line of HTML (「…」 in its look's colours), for the windows and the war's boards. */
 export function titleHtml(t, small = false) {
@@ -121,8 +141,8 @@ const AI_TITLE_LOOK = {
 // (2026-12-05 사용자 "AI도 전부 낄 것, 모두가 끼는 장비 개념": 모든 급이 칭호를 단다, p 1)
 export const AI_TITLES = {
   peak: { p: 1, list: ['천하제일검', '무림맹주', '패천신군', '검성', '절대고수', '혈풍의 군주', '구천의 주인', '불패의 무신', '만인지상', '천마'] },
-  server: { p: 1, list: ['천하의 지존', '전설의 용사', '패왕', '막타 장인', '절대 위험', '한계 너머', '만능의 협객', '일대종사', '강호의 별', '무림의 기둥', '검귀', '창룡', '철혈의 장수'] },
-  high: { p: 1, list: ['탈명의 경지', '현세의 고수', '백전노장', '사냥의 달인', '레이드 대원', '위험을 즐기는 자', '영웅', '숙련자', '수집가'] },
+  server: { p: 1, list: ['천하의 지존', '전설의 용사', '패왕', '막타 장인', '절대 위험', '한계 너머', '만능의 협객', '천하무쌍', '만마의 적', '혈풍의 길', '일대종사', '강호의 별', '무림의 기둥', '검귀', '창룡', '철혈의 장수'] },
+  high: { p: 1, list: ['탈명의 경지', '현세의 고수', '백전노장', '사냥의 달인', '레이드 대원', '위험을 즐기는 자', '영웅', '숙련자', '수집가', '백귀를 벤 칼', '보스 사냥꾼'] },
   upper: { p: 1, list: ['용사', '숙련된 사냥꾼', '퇴마사', '도깨비 잡이', '승급자', '불굴', '장안의 멋쟁이', '팔방미인'] },
   mid: { p: 1, list: ['사냥꾼', '쥐잡이', '땅꾼', '사슴 사냥꾼', '멋쟁이', '빛을 본 자'] },
   low: { p: 1, list: ['사냥꾼', '쥐잡이', '땅꾼', '멋쟁이'] },

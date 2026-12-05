@@ -17,7 +17,7 @@ import { CITY_ROLES, CITY_GROUNDS } from './city.js';
 import { CAPE_DROP, CAPE_GLOW } from './capes.js'; // 화려한 망토 (2026-11-29): 보스 드랍·위 단계의 빛
 import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, guildOf, raidAffixLine } from './league.js';
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
-import { TITLE_FX, TITLE_LOOK, titleDef, titleLook, titleFxText, titleK, titleHtml, AI_TITLES } from './titles.js';
+import { TITLE_FX, TITLE_LOOK, FX_KIND, titleDef, titleLook, titleFxText, titleK, titleHtml, AI_TITLES } from './titles.js';
 import { CODEX_REGIONS, CODEX_NEED, CODEX_STEPS, CODEX_MILES, codexStars, codexStep } from './codex.js'; // 요괴 도감 (docs/9cha_rules.md) // 칭호: 모양, 효과 (docs/9cha_rules.md 칭호)
 import { initCostume, bindCoordi, openCoordi, wornCostume, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, dropDyed, releaseCostume } from './costume.js';
 import {
@@ -4731,8 +4731,8 @@ function codexItems(cls) {
     // 현대 총 (craft.egg): 조합이 없는데 '대장장이 조합: + 0전'으로 읽혔다 — 떨어지는 곳으로
     if (sp.craft && sp.craft.egg) from = gunSource(sp.craft);
     // 명품의 (myeongpum.js): 조합이 주된 길, 그 땅·레이드 보스의 드문 스페셜 몫
-    if (sp.craft && sp.craft.myeongpum) from = `${from}, 또는 ${sp.craft.dropFrom.map(needsName).join(', ')} 보스가 드물게`;
-    out.push({ sp, grade: sp.craft && !sp.craft.special && !sp.craft.egg ? 'craft' : 'special', tag: sp.craft && sp.craft.egg ? '드랍 전용' : undefined, kind: sp.kind, name: specialName(sp, cls.id),
+    if (sp.craft && sp.craft.myeongpum) from = `명품의 한 벌 (장비와 코디 둘 다), ${from}, 또는 ${sp.craft.dropFrom.map(needsName).join(', ')} 보스가 드물게`;
+    out.push({ sp, grade: sp.craft && !sp.craft.special && !sp.craft.egg ? 'craft' : 'special', tag: sp.craft && sp.craft.egg ? '드랍 전용' : sp.craft && sp.craft.myeongpum ? '명품의' : undefined, kind: sp.kind, name: specialName(sp, cls.id),
       icon: pieceIcon(cls, sp.kind, t, sp.id) || picture(craftPicture(sp, cls.id, b.includes('sp:' + sp.id) ? starOf(cls, 'sp:' + sp.id) : 1)),
       pow: specialPower(sp, cls.id), owned: b.includes('sp:' + sp.id), from,
       opt: [sp.opt.text, sp.gyeok && GYEOK[sp.gyeok] ? gyeokFor(sp.gyeok, cls.id).name : '', sp.ward ? `${STATUS[sp.ward].name} 막기` : ''].filter(Boolean).join(', '),
@@ -4849,6 +4849,8 @@ function buildCodex() {
 $('#codex-search').oninput = () => buildCodex();
 $('#open-codex').onclick = () => { codexCls = null; buildCodex(); $('#codex').hidden = false; };
 $('#equip-codex').onclick = () => { codexCls = null; buildCodex(); $('#codex').hidden = false; };
+$('#equip-title').onclick = () => openTitles(); // 칭호 (장비 창에서 달기, 2026-12-05)
+$('#open-titles').onclick = () => openTitles();
 $('#close-codex').onclick = () => { $('#codex').hidden = true; };
 
 // ---------------------------------------------------------------- 강화 · 조합 (the smith)
@@ -18775,6 +18777,12 @@ const QUESTS = [
   { id: 'q_peril7', title: '위험을 즐기는 자', text: '위험도 VII 이상으로 사냥터 5곳 정복', gold: 5000, coins: 30, need: 5, have: () => perilCount(7) },
   { id: 'q_peril10', title: '한계 너머', text: '위험도 X로 사냥터 정복', gold: 8000, coins: 50, need: 1, have: () => perilCount(10) },
   { id: 'q_peril10b', title: '절대 위험', text: '위험도 X로 사냥터 10곳 정복', gold: 20000, coins: 100, need: 10, have: () => perilCount(10) },
+  // 피해 칭호 (2026-12-05 사용자 "데미지가 올라가는 옵션이 있는것도"): titles.js TITLE_FX의 dmg, huntDmg, bossDmg
+  { id: 'q_kills30k', title: '백귀를 벤 칼', text: '몬스터 누적 30000마리', gold: 5000, coins: 30, need: 30000, have: s => s.kills },
+  { id: 'q_boss100', title: '보스 사냥꾼', text: '보스 누적 100번 쓰러뜨리기', gold: 6000, coins: 40, need: 100, have: s => sumOf(s.bosses) },
+  { id: 'q_kills100k', title: '만마의 적', text: '몬스터 누적 100000마리', gold: 15000, coins: 80, mats: { essence: 3 }, need: 100000, have: s => s.kills },
+  { id: 'q_raid30', title: '천하무쌍', text: '레이드 누적 30번 이기기', gold: 15000, coins: 120, need: 30, have: s => sumOf(s.raids) },
+  { id: 'q_peril10c', title: '혈풍의 길', text: '위험도 X로 사냥터 20곳 정복', gold: 30000, coins: 150, need: 20, have: () => perilCount(10) },
 ];
 function costumeOwned() { return Object.keys(((progress.costume || {}).own) || {}).length; }
 function perilCount(t) { return Object.values(perilSave().best).filter(x => x >= t).length; }
@@ -18869,7 +18877,8 @@ function titleNow(kind) {
 }
 /** The worn title's share of the hero's blows where it works (one of these is the mode's: titleK gives 1 elsewhere). */
 function titleDmg(e) {
-  return titleNow('raid') * titleNow('jaeng') * titleNow('war') * titleNow('grandDmg') * (e.kind === 'boss' ? titleNow('jaengBoss') : 1);
+  return titleNow('raid') * titleNow('jaeng') * titleNow('war') * titleNow('grandDmg') * titleNow('dmg') * titleNow('huntDmg')
+    * (e.kind === 'boss' ? titleNow('jaengBoss') * titleNow('bossDmg') : 1);
 }
 // ---------------------------------------------------------------- 요괴 도감 (codex.js; docs/9cha_rules.md "장비 밖의 성장")
 // The book's entries: every hunting ground of a region (not the raids, not 쟁), its monsters (stageMonsters' pool), its
@@ -19024,6 +19033,79 @@ window.__titleFx = () => {
   return { title: t, look: d.look, effect: titleFxText(t), mode, chosen: progress.title || null, k: Object.fromEntries(Object.keys(d.fx || {}).map(k => [k, titleK(t, k, mode)])) };
 };
 
+// 칭호 창 (2026-12-05 사용자 "칭호 장착 방법도 변경해주고 색도 더 다양하게 써주고 데미지가 올라가는 옵션"): 가진 칭호를 한 장씩, 누르면 바로 쓴다.
+// 사냥 중에 바꾸면 그 판부터 (G.titleWorn). 갈래: 전체, 피해, 사냥, 싸움(레이드·쟁·대항전); 아직 없는 칭호는 얻는 법과 함께 흐리게.
+let titleTab = 'all';
+const TITLE_TABS = [['all', '전체'], ['dmg', '피해'], ['hunt', '사냥'], ['fight', '전투'], ['lock', '아직 없는 칭호']];
+function titleTabOf(t) {
+  const fx = titleDef(t).fx || {}, ks = Object.keys(fx);
+  return { dmg: ks.some(k => /dmg|Dmg|raid|jaeng|war/.test(k)), hunt: ks.some(k => FX_KIND[k] && FX_KIND[k].where === 'hunt'),
+    fight: ks.some(k => FX_KIND[k] && ['raid', 'jaeng', 'war', 'grand', 'any'].includes(FX_KIND[k].where)) };
+}
+function openTitles() {
+  const box = $('#trade-rows'), keep = box.scrollTop;
+  box.innerHTML = '';
+  const worn = G ? wornTitle() : heroTitle(), auto = !progress.title;
+  $('#trade-title').innerHTML = `칭호 ${titleHtml(worn)}`;
+  $('#trade-gold').textContent = titleFxText(worn) ? `효과: ${titleFxText(worn)}` : '효과 없음';
+  const tabs = document.createElement('div');
+  tabs.className = 'ttl-tabs';
+  for (const [k, label] of TITLE_TABS) {
+    const b = document.createElement('button');
+    b.className = 'btn' + (titleTab === k ? ' on' : '');
+    b.textContent = label;
+    b.onclick = () => { titleTab = k; box.scrollTop = 0; openTitles(); };
+    tabs.append(b);
+  }
+  box.append(tabs);
+  const wear = t => {
+    progress.title = t;
+    if (G) G.titleWorn = heroTitle();
+    saveJson('bs_progress', progress);
+    audio.play('chest');
+    say(t ? `칭호 「${t}」을 달았습니다.${titleFxText(t) ? ' ' + titleFxText(t) : ''}` : '정복 칭호를 따라갑니다.', 'sys');
+    openTitles();
+  };
+  const card = (html, desc, label, can, act, cls) => {
+    const r = document.createElement('div');
+    r.className = 'trade-row ttl-row' + (cls ? ' ' + cls : '');
+    r.innerHTML = `<div><b>${html}</b><span>${desc}</span></div>`;
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.textContent = label;
+    b.disabled = !can;
+    b.onclick = act;
+    r.append(b);
+    if (can) r.onclick = e => { if (e.target !== b) act(); };
+    box.append(r);
+  };
+  if (titleTab === 'lock') {
+    const done = progress.quests || {}, s = qstats();
+    const left = QUESTS.filter(q => !done[q.id]);
+    for (const q of left) {
+      const have = Math.min(q.need, q.have(s) || 0), fx = titleFxText(q.title);
+      card(titleHtml(q.title), `${q.text} (${have}/${q.need}), 관원에게서 받기${fx ? `, 효과: ${fx}` : ''}`, have >= q.need ? '관원에게' : '-', false, () => {}, 'missing');
+    }
+    if (!left.length) box.append(Object.assign(document.createElement('div'), { className: 'note', textContent: '모든 의뢰 칭호를 얻었습니다.' }));
+  } else {
+    if (titleTab === 'all') {
+      const ct = TITLES[Math.min(TITLES.length - 1, Math.floor(Object.keys(progress.cleared || {}).length / 3))];
+      card(`정복 칭호 따라가기 ${titleHtml(ct)}`, '사냥터를 정복할수록 칭호가 저절로 바뀝니다 (사냥터 3곳마다 한 단계)', auto ? '사용 중' : '사용', !auto, () => wear(null), auto ? 'ready' : '');
+    }
+    const fxSum = t => Object.values(titleDef(t).fx || {}).reduce((a, v) => a + v, 0);
+    const titles = ownedTitles().filter(t => titleTab === 'all' || titleTabOf(t)[titleTab])
+      .sort((a, b) => ((b === progress.title) - (a === progress.title)) || (fxSum(b) - fxSum(a)));
+    for (const t of titles) {
+      const d = titleDef(t), on = !auto && progress.title === t, fx = titleFxText(t);
+      card(`${titleHtml(t)} <small class="ttl-src">${TITLE_LOOK[d.look].name}</small>`, `${d.from || '칭호'}, 효과: ${fx || '없음'}`, on ? '사용 중' : '달기', !on, () => wear(t), on ? 'ready' : '');
+    }
+    if (!titles.length) box.append(Object.assign(document.createElement('div'), { className: 'note', textContent: titleTab === 'dmg' ? '피해 칭호가 아직 없습니다. 「아직 없는 칭호」에서 얻는 법을 보세요.' : '이 갈래의 칭호가 아직 없습니다.' }));
+  }
+  $('#trade').hidden = false;
+  box.scrollTop = keep;
+}
+window.__openTitles = tab => { if (tab) titleTab = tab; openTitles(); };
+
 function openQuests() {
   const box = $('#trade-rows'), s = qstats();
   const keep = box.scrollTop;
@@ -19101,22 +19183,9 @@ function openQuests() {
     const b = P.best[st.id];
     row(`${st.name}: 위험도 ${ROMAN[b]}`, perilLine(st), b >= 10 ? '완료' : `${ROMAN[Math.max(PERIL.from, b + 1)]}에 도전`, false, () => {}, b >= 10 ? 'ready' : '');
   }
-  // 칭호 고르기 (칭호 개편 2026-12-01): every title held — the conquests', the 의뢰's, the 옥새 상점's — with where it came from,
-  // its effect and its look (drawn as over the head), the one worn on top. One works at a time, the one worn.
-  const worn = heroTitle(), auto = !progress.title;
-  head(`칭호 고르기 (지금 「${worn}」, 머리 위와 상태창에 보이고 효과는 고른 칭호 하나만)`);
-  row(`정복 칭호 따라가기 ${titleHtml(TITLES[Math.min(TITLES.length - 1, Math.floor(Object.keys(progress.cleared || {}).length / 3))])}`,
-    '사냥터를 정복할수록 칭호가 저절로 바뀝니다 (사냥터 3곳마다 한 단계)', auto ? '사용 중' : '사용', !auto, () => { progress.title = null; }, auto ? 'ready' : '');
-  const titles = ownedTitles().sort((a, b) => (b === worn) - (a === worn));
-  for (const t of titles) {
-    const d = titleDef(t), on = !auto && progress.title === t, fx = titleFxText(t);
-    row(`${titleHtml(t)} <small class="ttl-src">${TITLE_LOOK[d.look].name}</small>`,
-      `${d.from || '칭호'}, 효과: ${fx || '없음'}${on ? ', <b>사용 중</b>' : ''}`, on ? '사용 중' : '사용', !on, () => {
-        progress.title = t;
-      }, on ? 'ready' : '');
-  }
-  const left = QUESTS.filter(q => !done[q.id]).length;
-  if (left) row('아직 얻지 못한 칭호', `칭호 의뢰 ${left}개 남음, 옥새 상점(대장간)의 칭호 2개는 통합 대항전에서`, '-', false, () => {});
+  // 칭호 고르기: 그 창 하나로 (2026-12-05 사용자 "칭호 장착 방법도 변경": 장비 창, 마을 메뉴에서도 열린다)
+  head(`칭호 (지금 「${heroTitle()}」)`);
+  row(`칭호 고르기 ${titleHtml(heroTitle())}`, `가진 칭호 ${ownedTitles().length}개, 장비 창과 마을 메뉴의 「칭호」에서도 고를 수 있습니다`, '열기', true, () => { setTimeout(() => openTitles(), 0); });
   $('#trade').hidden = false;
   box.scrollTop = keep;
 }
@@ -24629,7 +24698,9 @@ function outline(text, x, y, color = '#efe3c2') {
 
 // 칭호 over a head (titles.js TITLE_LOOK): 「…」 in its look's letters on its plate and frame, painted once at the canvas's own
 // pixels (textPic, as outline) and kept. x the middle, bottom the plate's foot (game pixels); the height it took.
-const TITLE_PAD = { plain: [2, 2, 2, 3], fine: [5, 5, 3, 3], gold: [5, 5, 3, 3], seal: [10, 10, 3, 3], tiger: [11, 11, 4, 4], myth: [10, 10, 3, 3] };
+const TITLE_PAD = { plain: [2, 2, 2, 3], fine: [5, 5, 3, 3], gold: [5, 5, 3, 3], seal: [10, 10, 3, 3], tiger: [11, 11, 4, 4], myth: [10, 10, 3, 3],
+  sasin: [11, 11, 4, 4], jade: [5, 5, 3, 3], violet: [5, 5, 3, 3], silver: [5, 5, 3, 3], ink: [5, 5, 3, 3], rose: [5, 5, 3, 3],
+  frost: [10, 10, 3, 3], flame: [6, 6, 4, 4], blood: [11, 11, 4, 4] };
 const titlePaints = {};
 function paintTitle(lookId) {
   if (titlePaints[lookId]) return titlePaints[lookId];
