@@ -189,6 +189,7 @@ def main():
     ymat_add(gear, assets, man)
     yraid_add(gear, assets, man)
     ext_props_add(gear, assets, man)
+    ybgm_hq_add(gear, assets, man)
     floor_calm(assets)
     json.dump(man, open(mpath, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(f"replaced {len(old_o)} old 9차 sheets with {len(m['fx'])}")
@@ -690,6 +691,21 @@ def yraid_add(gear, assets, man):
             if mid not in have:
                 man["monsters"].append({"id": mid, "w": u["w"], "h": u["h"], "pages": [], "name": u["name"], "quick": False})
         print(f"{len(idx)} raid units from yraid_add")
+
+
+def ybgm_hq_add(gear, assets, man):
+    """연 배경 음악의 높은 음질 (2026-12-05, GEAR_DIR/ybgm_hq/<key>.ogg: tools/bgm_hq.py): 44100 Hz 스테레오 원본이 있는 곡만
+    (원본 60 kbps 넘는 20곡), 예전의 22050 Hz 모노 35 kbps 파일 자리에 같은 이름으로. 매니페스트에 있는 곡만 바꾼다."""
+    hq = os.path.join(gear, "ybgm_hq")
+    if not os.path.isdir(hq):
+        return
+    n = 0
+    for b in man.get("audio", {}).get("bgm", []):
+        src = os.path.join(hq, b["key"] + ".ogg")
+        if os.path.isfile(src) and b["file"].endswith(".ogg"):
+            shutil.copyfile(src, os.path.join(assets, b["file"]))
+            n += 1
+    print(f"{n} bgm from ybgm_hq")
 
 
 def ysfx_add(gear, assets, man):

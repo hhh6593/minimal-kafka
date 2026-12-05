@@ -78,6 +78,14 @@
     background: #c02010; border-radius: 50%; width: 24px; height: 24px; line-height: 24px; }
   #pp-cards .card .slot { height: 70px; }
   #pp-cards .card .hero { height: 62px; image-rendering: pixelated; }
+  /* (QA 2026-12-05) 폰 가로에서 둘째 줄과 닫기 단추가 화면 아래로 밀리던 것: 낮은 화면에서 그림 칸을 줄여 한 화면에 */
+  @media (max-height: 520px) and (min-width: 561px) {
+    #pp-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    #pp-cards .card { padding: 3px 4px 4px; gap: 1px; }
+    #pp-cards .card .slot { height: calc((100vh - 120px) / 2 - 70px); min-height: 40px; }
+    #pp-cards .card .hero { height: calc((100vh - 120px) / 2 - 76px); min-height: 36px; }
+    #pp-cards .card b { font-size: 15px; line-height: 18px; }
+  }
   .card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; text-align: center; }
   .card .slot { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 78px;
       background: url(assets/ui/wback.png) center 70% / cover; border: 1px solid; border-color: #7a4a1e #f4dca8 #f4dca8 #7a4a1e; }
@@ -91,7 +99,13 @@
 
   .stage-wrap { display: flex; gap: 10px; align-items: stretch; justify-content: center; width: 100%; height: 100%; }
   .map-col { display: flex; flex-direction: column; gap: 4px; flex: none; }
-  #map-tabs { display: flex; gap: 2px; flex-wrap: wrap; } /* (천축, 서라벌 탭 2026-12-05: 폰 너비에서 두 줄로) */
+  /* (천축, 서라벌 탭 2026-12-05) 탭 열세 개가 한 줄 642px: .map-col이 flex: none이라 그 폭으로 벌어져 780×360에서 목록 탭이 화면 왼쪽 밖,
+     오른쪽 사냥터 설명과 「동료 설정」이 화면 오른쪽 밖으로 밀렸다(QA 2026-12-05). 탭 줄은 지도 폭(width 0, min-width 100%)의 가로 밀림 한 줄로. */
+  .map-col { min-width: 0; }
+  #map-tabs { display: flex; gap: 2px; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; width: 0; min-width: 100%;
+      scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  #map-tabs::-webkit-scrollbar { display: none; }
+  #map-tabs button { flex: none; }
   #map-tabs button { padding: 2px 10px; font-weight: 700; color: #6a4a2a; background: #b08a58;
       border: 2px solid; border-color: #d8b47c #5a3212 #5a3212 #d8b47c; }
   #map-tabs button.on { color: #2a1606; background: #d8b070; border-color: #f0d49c #5a3212 #5a3212 #f0d49c; }
@@ -369,6 +383,12 @@
   .ycx.boss { background: #e8c8a0; border-color: #a04020; }
   #ycodex-miles { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; font-size: 10px; }
   #ycodex-miles button { font-size: 10px; padding: 2px 6px; }
+  /* (QA 2026-12-05) 폰 가로(780×360)에서 탭 두 줄, 별 보상 두 줄이 요괴 칸을 한 줄 반으로 줄이던 것: 낮은 화면에서 둘 다 가로 밀림 한 줄 */
+  @media (max-height: 520px) {
+    #ycodex-tabs, #ycodex-miles { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; flex: none; }
+    #ycodex-tabs::-webkit-scrollbar, #ycodex-miles::-webkit-scrollbar { display: none; }
+    #ycodex-tabs button, #ycodex-miles button { flex: none; white-space: nowrap; }
+  }
   #forge-box { width: min(96vw, 860px); height: min(94vh, 380px); display: flex; flex-direction: column; background: #e8d4a8; border: 3px solid #5a2e0e; padding: 6px; box-sizing: border-box; }
   #forge-box .caption { display: flex; align-items: center; gap: 8px; font-weight: 700; color: #ffe0a0; text-shadow: 1px 1px 0 #000; }
   #forge-box .caption small { flex: 1; color: #6a4a20; font-weight: 400; font-size: 10px; }
@@ -518,7 +538,8 @@
   #coordi-detail { flex: 1.05; overflow-y: auto; background: #f4e6c4; border: 1px solid #b08850; padding: 5px; font: 10px G9, monospace; color: #4a2a08; display: flex; flex-direction: column; gap: 3px; }
   #coordi-preview { position: static; inset: auto; flex: none; width: 100%; height: auto; background: #3e5a3a; image-rendering: pixelated; border: 1px solid #b08850; }
   .coordi-poses, .coordi-actions { display: flex; gap: 3px; flex-wrap: wrap; }
-  .coordi-actions { margin-top: auto; justify-content: flex-end; }
+  /* (QA 2026-12-05: 헤어 탭은 염색 줄이 더해져 780×360에서 「이대로 적용」 줄이 오른쪽 칸 아래로 반쯤 잘렸다 → 칸 바닥에 붙여 늘 보이게) */
+  .coordi-actions { margin-top: auto; justify-content: flex-end; position: sticky; bottom: -5px; background: #f4e6c4; padding: 3px 0 2px; z-index: 1; }
   .coordi-presets { display: flex; gap: 2px; align-items: center; flex-wrap: nowrap; }
   .coordi-dye { display: flex; gap: 2px; align-items: center; flex-wrap: wrap; }
   .coordi-dye small { font-size: 10px; color: #6a4a20; }
@@ -547,6 +568,9 @@
       color: #2a1606; background: #d8b070; border: 4px solid; border-color: #a0602a #2a1004 #2a1004 #a0602a;
       box-shadow: inset 0 0 0 2px #6a3a18, inset 0 0 0 3px #f0d49c, 0 0 0 1px #000; }
   #trade-box .caption small { font: 10px G9, monospace; color: #ffe070; margin-left: 6px; }
+  /* (QA 2026-12-05) 대장장이의 재료 서른 가지 소지 목록이 780×360에서 다섯 줄을 차지해 조합 줄이 두 개 반만 보이던 것:
+     낮은 화면에서 두 줄까지, 넘치면 그 안에서 밀어 본다 */
+  @media (max-height: 520px) { #trade-box .caption small { display: inline-block; vertical-align: top; max-height: 2.6em; line-height: 1.3; overflow-y: auto; overscroll-behavior: contain; } }
   #trade-rows { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
   .trade-row { display: flex; align-items: center; gap: 8px; padding: 3px 6px; background: #e0c088;
       border: 2px solid; border-color: #f4dca8 #7a4a1e #7a4a1e #f4dca8; }
@@ -857,8 +881,9 @@
     #select h2 { margin: 0; font-size: 15px; line-height: 22px; }
     #classes { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; width: min(100%, 1100px); }
     #classes .card { padding: 4px 4px 5px; gap: 2px; }
-    #classes .card .slot { height: calc((100vh - 64px) / 2 - 82px); min-height: 56px; }
-    #classes .card .hero { height: calc((100vh - 64px) / 2 - 88px); min-height: 50px; margin-bottom: 1px; image-rendering: pixelated; }
+    /* (QA 2026-12-05: 특성 줄이 붙은 뒤 780×360, 844×390, 915×412 모두 아래 줄이 20px 넘쳐(한 줄에 10px) 전투력 줄이 잘리던 것: 그림 칸을 그만큼 줄임) */
+    #classes .card .slot { height: calc((100vh - 64px) / 2 - 94px); min-height: 48px; }
+    #classes .card .hero { height: calc((100vh - 64px) / 2 - 100px); min-height: 42px; margin-bottom: 1px; image-rendering: pixelated; }
     #classes .card b { font-size: 17px; line-height: 20px; }
     #classes .card span { font-size: 11px; line-height: 1.3; min-height: 0; display: -webkit-box; -webkit-line-clamp: 1;
         -webkit-box-orient: vertical; overflow: hidden; }
@@ -918,7 +943,10 @@
   body.yeon #keys > button#util-btn:not(#ult).ready { border-color: #9ad8ff !important; }
   body.yeon #keys > button#util-btn:not(#ult)[hidden] { display: none; }
   body.yeon #pause-btn, body.yeon #speed-btn { background: #000; color: #fff; border: 2px solid rgb(148,48,219); }
-  body.yeon #unfold { top: 46%; }
+  /* (QA 2026-12-05) 「상태창」 탭: 780×360 사냥에서 질주 단추에 16px 겹쳤고, 대항전, 쟁, 레이드에서는 오른쪽 전술 단추(집중, 총공격, 후퇴)와
+     쟁 지시(보스, 견제, 봉인, 신단) 밑에 깔려 누를 수 없었다 → 낮은 화면은 위로, 큰 싸움에서는 그 단추들 위 빈 자리로 */
+  body.yeon #unfold { top: min(46%, calc(100% - 250px)); }
+  body.war #unfold { top: 18%; }
   /* 연's notices: words in the field with a black edge, no box (as its '대상이 너무 멀리 있습니다'). */
   body.yeon #banner { background: none; border: 0; top: 22%; font-size: 15px; color: #ff4a3a;
       text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000; }
@@ -1012,7 +1040,7 @@
     body.ytitle #title #title-sound .vgroup .btn.snd { min-width: 104px; }
     body.ytitle #title .note { flex: 1 1 40%; text-align: left; }
     body.ytitle #title #version { text-align: right; }
-    body.ytitle #title #version::after { content: ' ·'; }
+    body.ytitle #title #version::after { content: ''; }
   }
   /* 칭호 (titles.js TITLE_LOOK): the look as over the head, in the windows and the war's boards */
   .ttl { display: inline-block; font: 11px G9, sans-serif; padding: 1px 5px; margin-right: 3px; border-radius: 3px; white-space: nowrap; vertical-align: middle; line-height: 1.25; text-shadow: 1px 1px 0 #000; position: relative; }

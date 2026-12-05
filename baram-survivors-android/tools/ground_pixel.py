@@ -32,10 +32,12 @@ PIX = {
     'ct_front': {'con': 1.06, 'sat': 1.1, 'n': 128},
     'ct_ruins': {'con': 1.05, 'sat': 1.08, 'n': 128},
     'ct_downtown': {'n': 128, 'sharp': 0},
-    'ab_altar': {'smooth': True},
-    'ab_cathedral': {'smooth': True},
-    'ab_chapel': {'smooth': True},
-    'ab_dungeon': {'smooth': True},
+    # (화질 되살림 2026-12-05: 심연 넷은 APK 크기 때문에 64색에 먼저 부드럽게(바이트 1/5)였다. 크기 한도가 없어져 이계처럼 128색, 부드럽게 없이:
+    # 64색은 어두운 돌벽·용암 빛에 얼룩 같은 띠를 남겼다)
+    'ab_altar': {'n': 128},
+    'ab_cathedral': {'n': 128},
+    'ab_chapel': {'n': 128},
+    'ab_dungeon': {'n': 128},
 }
 
 

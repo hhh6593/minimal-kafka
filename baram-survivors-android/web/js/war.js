@@ -438,7 +438,7 @@ function injectUi() {
   /* (UI 점검 2026-11-28) On a low phone the column stays above 현황·모여 (at 44% of 360px its 후퇴 sat on 모여);
      over the result and the 현황 board the tactics and the 쟁 commands step aside (they stood over the medals). */
   body:not(.jaeng) #war-tac { top: min(44%, calc(100% - 240px)); }
-  body.jaeng #war-tac, #jaeng-cmds { top: min(34%, calc(100% - 240px)); }
+  body.jaeng #war-tac, #jaeng-cmds { top: min(34%, calc(100% - 256px)); } /* (QA 2026-12-05: 780×360에서 신단이 현황에 11px 겹침) */
   body:has(#war-result:not([hidden])) #war-tac, body:has(#war-result:not([hidden])) #jaeng-cmds,
   body:has(#war-result:not([hidden])) #war-cmd { display: none; }
   #war-tac button { font: 700 11px G11, monospace; padding: 2px 5px; color: #f4e2c0; background: #301a0a; border: 2px solid rgb(230,120,60); min-width: 52px; }
@@ -779,6 +779,7 @@ function setup() {
   A.banner(`${def.name}: ${def.title}`);
   const btn = document.getElementById('war-sb-btn');
   if (btn) btn.hidden = false;
+  document.body.classList.remove('jaeng', 'grand'); // (QA 2026-12-05: 앞 싸움의 꼬리표가 남지 않게)
   document.body.classList.add('war');
   W.idle = pendingWar.idle;
   warmLooks(W);
@@ -6843,6 +6844,7 @@ function raidSetup() {
   if (['mage', 'poet', 'magus', 'celestial'].includes(G.cls.id)) A.say('마법은 사거리 안에만 닿습니다. 보스 가까이(4~5칸)에서 싸우세요.', 'sys');
   const btn = document.getElementById('war-sb-btn');
   if (btn) btn.hidden = false;
+  document.body.classList.remove('jaeng', 'grand'); // (QA 2026-12-05: 앞 싸움의 꼬리표가 남지 않게)
   document.body.classList.add('war');
   warmLooks(W);
 }
@@ -8221,6 +8223,7 @@ function jaengSetup() {
   A.banner(`쟁: ${G.stage.name.replace('쟁: ', '')}`);
   const btn = document.getElementById('war-sb-btn');
   if (btn) btn.hidden = false;
+  document.body.classList.remove('grand');
   document.body.classList.add('war', 'jaeng');
   W.idle = pendingWar.idle;
   warmLooks(W);
@@ -9484,6 +9487,7 @@ function grandSetup() {
   A.banner(`${def.name}: ${def.title}`);
   const btn = document.getElementById('war-sb-btn');
   if (btn) btn.hidden = false;
+  document.body.classList.remove('jaeng');
   document.body.classList.add('war', 'grand');
   W.idle = pendingWar.idle;
   warmLooks(W);
@@ -11952,7 +11956,7 @@ function leagueBoardHtml(pr) {
   const pend = L.pending ? `<div class="lg-pend">지난 시즌 최고 경지 <b style="color:${LEAGUE_TIERS[L.pending.tier].col}">${LEAGUE_TIERS[L.pending.tier].name}</b> 보상: ${rewardText(L.pending.reward)} <button class="btn" id="lg-claim">받기</button></div>` : '';
   return `<div class="wb-league"><div><b>문파 리그 시즌 ${L.season - (L.first ?? L.season) + 1}</b> <b style="color:${T.col}">${T.name}</b> ${L.pts}점${nx ? ` <small>(${nx.name}까지 ${nx.at - L.pts})</small>` : ''}, ${L.won}승 ${L.played - L.won}패${L.streak >= 2 ? `, ${L.streak}연승` : ''}, 시즌 끝까지 ${seasonDaysLeft()}일
     <div class="lg-bar"><i style="width:${bar}%;background:${T.col}"></i></div></div>
-    <div><b>이번 주 전장 규칙: ${R.name}</b> ${R.desc}${L.day !== day ? ', <span class="lg-plus">오늘 첫 승 +25점</span>' : ''}</div>
+    <div><b>이번 주 전장 규칙: ${R.name}</b> ${R.desc}${L.day !== day ? ' <span class="lg-plus">오늘 첫 승 +25점</span>' : ''}</div>
     <small>${LEAGUE_TIERS.map((t, j) => `<span style="color:${j <= i ? t.col : '#8a7a68'}">${t.name}</span>`).join(' › ')}, 처음 오른 경지마다 보상, 시즌(4주) 끝에 최고 경지 보상${FOE_GUILD_LV[i] ? `, <b>${T.name}의 상대 문파는 문파 기술 ${FOE_GUILD_LV[i]}단계 안팎</b>` : ''}</small>${pend}</div>`;
 }
 /** 문파 기술 (the growth tree) and this week's league goals, on the war board (folded unless opened or a goal is ready). */

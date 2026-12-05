@@ -1008,7 +1008,7 @@ def overview(gear, tab, out_path=None):
     im = canvas.convert('RGB') if c['n'] is None else canvas.convert('RGB').quantize(c['n'], method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
     out_path = out_path or os.path.join(gear, c['root'], 'ui', tab + '.webp')
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    im.save(out_path, 'WEBP', quality=82, method=6)
+    im.save(out_path, 'WEBP', quality=95, method=6)  # (화질 되살림 2026-12-05: 82는 APK 크기 때문, 섬 테와 빛 점선 둘레 얼룩)
     print('map', tab, im.size, [p[0] for p in pins], os.path.getsize(out_path) // 1024, 'KB')
 
 
