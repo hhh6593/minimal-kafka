@@ -5718,8 +5718,8 @@ smoke 오류 0, f404 404 0, endsmoke(nanjeon) 오류 0, 봇 판 페이지 오류
 
 ### 화질 되살림 (FX 밖)
 - 심연 땅 넷(tools/ground_pixel.py PIX): APK 크기 때문의 64색과 먼저 부드럽게 → 128색, 부드럽게 없음(돌벽, 용암 빛의 얼룩 띠). 크기 같음(메모리 같음),
-  4.52 → 9.86 MB(+5.3 MB). 다시 만들기: `python3 tools/ground_pixel.py GEAR ab_altar ab_cathedral ab_chapel ab_dungeon`. 예전 것은 GEAR/yabyss_add.bak_qa3.
-- 이계, 심연 지도 탭 그림(city_assets.py overview): WebP 82 → 95, 이계 탭은 도심을 한 장으로 줄이기 전의 모습이던 것을 지금 땅 그림으로 다시 짬.
+  5.86 → 10.35 MB(+4.5 MB). 다시 만들기: `python3 tools/ground_pixel.py GEAR ab_altar ab_cathedral ab_chapel ab_dungeon`. 예전 것은 GEAR/yabyss_add.bak_qa3.
+- 이계, 심연 지도 탭 그림(city_assets.py overview): WebP 82 → 95(57 → 133 KB), 이계 탭은 도심을 한 장으로 줄이기 전의 모습이던 것을 지금 땅 그림으로 다시 짬.
   `python3 tools/city_assets.py mapimg GEAR igye`, `... simyeon`.
 - 배경 음악(tools/bgm_hq.py, repack_from_apk.py ybgm_hq_add): 모든 곡이 22050 Hz 모노 약 35 kbps였다. 연 Sounds.unity3d에 44100 Hz 스테레오
   60 kbps 넘는 원본이 있는 20곡(레이드, 연의 탑, 하월, 사휘도 등)만 같은 크기 맞춤(loudnorm -18)으로 원본 비트레이트 아래 Vorbis로(63~115 kbps).
