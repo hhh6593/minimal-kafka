@@ -1161,6 +1161,8 @@ export const War = {
   jaengBodies: () => jaengBodies(),
   cam: (cx, cy) => {
     const G = A.G(), m = G.war.map, VW = A.VW(), VH = A.VH();
+    // (test, the raid GIFs: window.__raidCam — the camera between the boss and the hero, the boss's side weighed more)
+    if (G.war.raid && window.__raidCam && G.war.boss && G.war.boss.hp > 0) { const b = G.war.boss, p = G.player; return [Math.round(b.x * 0.75 + p.x * 0.25 - VW / 2), Math.round((b.y - 110) * 0.75 + p.y * 0.25 - VH / 2)]; }
     if (G.war.raid) return [cx, cy];
     // Test (__warCam = [x, y]): the camera on a spot of the field instead of the hero.
     if (window.__warCam) { cx = Math.round(window.__warCam[0] - VW / 2); cy = Math.round(window.__warCam[1] - VH / 2); }
@@ -1188,6 +1190,9 @@ export const War = {
   // 레이드 기믹 (raidmech.js): the lair's tile, the hero's blows a second, a raider carried (a pull, a knock)
   lairAt: () => A.G().war.lair.slice(),
   heroRate: () => raidHeroRate(A.G().war),
+  // (the raid leader's call on a mechanic, and a raider's own word as it moves: the raid seen to read it)
+  mechCall: (kind, lines) => { const W = A.G().war; if (W && W.calls) call(W, 'mech_' + kind, 5, lines); },
+  mechTalk: (b, lines) => { const W = A.G().war; if (W && b && !b.dead && Math.random() < 0.5) talk(W, b, lines); },
   mechPlace: (b, x, y) => { const W = A.G().war; if (W && !b.dead) placeBody(W, b, [x, y]); },
   raidOpen: (x, y) => { const W = A.G().war; return !W || open(W, x, y); }, // (game.js bossMove: a tile the raid's map walks)
   raidBossHp: () => raidBossHp(),
@@ -7929,7 +7934,7 @@ function raidSpot(r0 = 4, r1 = 9) {
 function raidBossHp() {
   const G = A.G(), W = G.war;
   // (심연 개편: 피의 제단은 곁 섬을 오가는 만큼 덜; QA 2026-11-28: 사흉수·아수라·암흑왕은 최고 장비로도 절반이 시간 초과라 0.85 — data.js bossHpK)
-  return W.U * RAID_BOSS_U * (W.crowdK || 1) * (G.stage.bossHpK || 1) * raidRecHpK(W);
+  return W.U * RAID_BOSS_U * (W.crowdK || 1) * (G.stage.bossHpK || 1) * raidRecHpK(W) * (A.mechHpK ? A.mechHpK() : 1);
 }
 // (2026-11-30 권장 전투력: the boss's life by the hero's 전투력 against the raid's 권장 (items.js RAID_REC) — ×((권장 × at) / cp)^exp within lo…hi:
 //  at the 권장 ×0.75 (the floor), 10% under ×0.97, 20% under ×1.3, 30% under ×1.8. (exp 1.5·at 0.93 left the bots no gradient: 67% at the 권장

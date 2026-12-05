@@ -33,11 +33,13 @@ export const MECH = {
   // the hero's share of its life per blow (× raidK, then the raid's own hero scaling in hurtPlayer); a raider takes the same share of its own
   zone: 0.55, spread: 0.32, spreadSelf: 0.12, stack: 1.6, stackNeed: 4, stackMax: 0.7, tower: 0.12, towerFail: 0.22, towerFailMore: 0.08, heroTowerFail: 0.34,
   buster: 0.62, busterMate: 0.8, busterSplash: 0.45, dpsFail: 0.7, dpsFailMate: 0.75, addsBoom: 0.22, knock: 0.5, tether: 0.5, tetherHeal: 0.04,
-  pool: 0.05, enrage: [0.1, 0.035], mate: 0.6, // mate: a raider takes this much of the hero's share (twenty-five of them: the healers keep up) // pool: a share every half second standing in it; enrage: first, then more each time
+  pool: 0.05, enrage: [0.1, 0.035], mate: 0.5, // mate: a raider takes this much of the hero's share (twenty-five of them: the healers keep up) // pool: a share every half second standing in it; enrage: first, then more each time
   // the raiders' knack for a mechanic: their dodge less this (and never under lo, over hi); their reaction plus react
   hard: { zone: 0.02, spread: 0.12, stack: 0.08, tower: 0.12, buster: 0.06, knock: 0.15, tether: 0.1, pull: 0.08, adds: 0 }, lo: 0.25, hi: 0.95, react: 0.3,
   // the DPS check's shield: the cast's seconds of the hero's blows (its rate measured, against the 권장 전투력) and of the raiders' (they count ai)
   dpsHero: 0.42, dpsAi: 0.05, dpsCpExp: 1.3, // (dpsAi: of the raiders' whole rate — they strike a mechanic's shield at war.js raidGuarded's 0.25 × MECH_SHIELD_AI 0.4)
+  litR: 2.2, litShare: 0.42, // (일식: its lit circles, one more than the def's n; a lighter blow — the whole floor but them)
+  hpK: 0.75, // (a timeline's raid boss: its life × this — measured at the 권장, the raid lost 15~30% of its blows to the mechanics)
   addsHp: 3.5, addsHeal: 0.0025, // an add's life: this many seconds of the hero's blows at the 권장
   light: 0.65, // the older raids: their blows × this, no DPS check, adds nor tether
 };
@@ -86,7 +88,7 @@ export const RAID_MECH = {
       { theme: 'maw', gap: [7], first: 5, P: [[{ t: 'devour', name: '도철의 탐식', cast: 3.5, n: 3, r: 3, line: '모두 이리 오너라! 한입에 삼키마!' }, BU('아귀 물기', 3, { line: '네가 제일 맛있겠구나!' })]] },
     ],
     lord: {
-      theme: 'chaos', gap: [10, 8.5, 7], first: 6, enrage: '사흉의 종말',
+      theme: 'chaos', gap: [13, 11, 9.5], first: 6, enrage: '사흉의 종말',
       P: [
         [Z('혼돈의 뒤틀림', 5, 'safe1', { line: '어디가 안전할까? 혼돈도 모른다!' }), SP('사흉 낙인', 4, { line: '흩어져라, 흩어져 불타라!' }), BU('혼돈의 일격', 3.2), TW('도올의 탑', 4.5, { n: 4, line: '도올의 발굽이 땅을 울린다!' })],
         [DPS('혼돈의 껍질', 14, { line: '껍질을 깨 보아라. 못 깨면 모두 뒤틀린다!' }), AD('사흉의 권속', 3, { n: 2, kind: 'shield', line: '권속들아, 나를 감싸라!' }), Z('궁기의 날개', 3.2, 'lines', { n: 3 }),
@@ -97,7 +99,7 @@ export const RAID_MECH = {
     },
   },
   raid_asura: {
-    theme: 'blade', gap: [10, 8.5, 7], first: 6, enrage: '수라도 개문',
+    theme: 'blade', gap: [13, 11, 9.5], first: 6, enrage: '수라도 개문',
     P: [
       [Z('육비 연참', 3.4, 'arms', { line: '첫째 팔부터 차례로 베어 주마!' }), BU('수라 참격', 3, { line: '너부터 베겠다!' }), Z('수라 내려찍기', 3, 'inout', { line: '안이냐, 밖이냐!' }), SP('피의 맹세', 4, { line: '피로 맹세하라!' })],
       [DPS('금강신 보호막', 14, { line: '금강의 몸을 깨 보아라!' }), Z('육비 연참', 3, 'arms', { step: 0.55 }), ST('수라의 포옹', 4, { on: 'raider', line: '하나로 모여 내 품에 안겨라!' }), Z('수라 휘감기', 3, 'outin'),
@@ -107,7 +109,7 @@ export const RAID_MECH = {
     ],
   },
   raid_amheuk: {
-    theme: 'dark', gap: [10, 8.5, 7], first: 6, enrage: '영원한 밤',
+    theme: 'dark', gap: [13, 11, 9.5], first: 6, enrage: '영원한 밤',
     P: [
       [Z('개기일식', 5, 'lit', { n: 3, line: '해를 가린다. 빛을 찾아 기어라!' }), SP('어둠의 낙인', 4, { line: '어둠이 너희를 갈라놓는다!' }), BU('칠흑의 일격', 3), Z('그림자 분신', 4, 'clones', { n: 3, line: '나의 그림자들이여, 나를 따라 하라!' })],
       [AD('어둠의 사도', 3, { n: 2, kind: 'heal', line: '사도들이여, 나를 채워라!' }), Z('그림자 분신', 3.6, 'clones', { n: 3 }), Z('개기일식', 4.5, 'lit', { n: 3 }), ST('그림자 모으기', 4, { on: 'raider', line: '어둠 속에 모여라!' }),
@@ -117,7 +119,7 @@ export const RAID_MECH = {
     ],
   },
   raid_abyss: {
-    theme: 'blood', gap: [10, 8.5, 7], first: 6, enrage: '피의 홍수',
+    theme: 'blood', gap: [13, 11, 9.5], first: 6, enrage: '피의 홍수',
     P: [
       [PO('피웅덩이', 3, { n: 3, line: '제단이 피를 마신다!' }), TE('제물의 사슬', 3, { to: 'raider', line: '둘 중 하나는 제물이 된다!' }), TW('핏빛 탑', 4.5, { n: 4, line: '피의 탑에 몸을 바쳐라!' }), Z('뼈 감옥', 3.4, 'outin', { line: '뼈가 너희를 가둔다!' })],
       [DPS('피의 대의식', 14, { line: '의식을 막아 보아라!' }), KN('심연의 파도', 3.6, { line: '허공으로 떨어져라!' }), TE('제단의 사슬', 3, { to: 'boss', need: 9, line: '제단이 너를 부른다!' }), PO('피웅덩이', 3, { n: 3 }),
@@ -132,7 +134,7 @@ export const RAID_MECH = {
       { theme: 'water', gap: [7], first: 5, P: [[Z('영혼 소용돌이', 3.2, 'inout', { line: '혼들이 돈다…' })]] },
     ],
     lord: {
-      theme: 'water', gap: [11, 9, 8], first: 6, enrage: '용궁 침몰',
+      theme: 'water', gap: [14, 12, 10], first: 6, enrage: '용궁 침몰',
       P: [
         [{ t: 'devour', name: '쇠 삼키기', cast: 3.5, n: 2, r: 3, line: '너희 칼부터 먹어 주마!' }, Z('산호 가시 반쪽', 3, 'half', { line: '가시가 솟는다!' }), BU('불가살 물기', 3)],
         [KN('대해일', 3.6, { line: '바다가 뒤집힌다!' }), TW('용궁의 기둥', 4.5, { n: 3 }), SP('산호 포자', 4, { n: 3 }), Z('산호 가시 반쪽', 2.8, 'half')],
@@ -147,7 +149,7 @@ export const RAID_MECH = {
       { theme: 'igye', gap: [7], first: 5, P: [[Z('칼날 반쪽 베기', 3, 'half', { line: '이쪽? 아니면 저쪽?' }), TE('신경 사슬', 3, { to: 'raider', line: '둘을 묶어 함께 썰어 줄게.' })]] },
     ],
     lord: {
-      theme: 'igye', gap: [10, 8.5, 7], first: 6, enrage: '이계 융합',
+      theme: 'igye', gap: [13, 11, 9.5], first: 6, enrage: '이계 융합',
       P: [
         [Z('강철 팔 휩쓸기', 3.2, 'outin', { line: '팔이 닿는 곳은 모두 고철이다!' }), TW('공명 기둥', 4.5, { n: 4, line: '공명 기둥을 세운다. 막지 못하면 탑이 울린다!' }), BU('기계 주먹', 3, { line: '분쇄한다!' }), SP('조준 표식', 4)],
         [AD('이계 전투체', 3, { n: 3, kind: 'shield', unit: 'rx_ig_drone', line: '전투체 출격! 나를 보호하라!' }), KN('충격파 방출', 3.6, { line: '출력 개방! 날아가라!' }), Z('레이저 교차 사격', 3, 'lines', { n: 4 }),
@@ -158,7 +160,7 @@ export const RAID_MECH = {
     },
   },
   raid_hell: {
-    theme: 'hell', gap: [11, 9, 8], first: 6, enrage: '지옥문 개방',
+    theme: 'hell', gap: [14, 12, 10], first: 6, enrage: '지옥문 개방',
     P: [
       [TW('아홉 머리 불기둥', 4.5, { n: 4, line: '아홉 머리가 불을 뿜는다!' }), Z('쌍낫 가르기', 3, 'half', { line: '쌍낫이 지하국을 가른다!' }), BU('대적의 낫', 3)],
       [AD('옥졸 호위', 3, { n: 2, kind: 'shield', line: '옥졸들아, 나를 지켜라!' }), SP('업화', 4, { n: 4, line: '업화에 타올라라!' }), Z('지옥문 회오리', 3.2, 'inout'), Z('쌍낫 가르기', 2.8, 'half')],
@@ -166,7 +168,7 @@ export const RAID_MECH = {
     ],
   },
   raid_heaven: {
-    theme: 'sky', gap: [11, 9, 8], first: 6, enrage: '천지개벽',
+    theme: 'sky', gap: [14, 12, 10], first: 6, enrage: '천지개벽',
     P: [
       [SP('천벌 낙뢰', 4, { n: 4, line: '하늘의 벌을 받아라!' }), Z('구름 결계', 3.2, 'inout', { line: '구름 안이냐, 밖이냐.' }), TW('선계의 문', 4.5, { n: 3 })],
       [AD('선계의 수호천', 3, { n: 2, kind: 'heal', unit: 'rx_angel', line: '수호천들이여, 내려와 나를 지켜라.' }), KN('천풍', 3.6, { line: '하늘 바람에 날아가라.' }), Z('백두의 검기', 3, 'half'), BU('선인의 일장', 3), SP('천벌 낙뢰', 3.6, { n: 5 })],
@@ -210,6 +212,20 @@ const HINTS = {
   pools: '핏물이 점점 번집니다. 밟지 마세요',
   shrink: '가장자리가 좁혀 옵니다. 안쪽으로',
 };
+
+// The raid leader's call on each (the raid is seen to read it), and what a raider says as it moves to it.
+const CALLS = {
+  half: ['반대편으로 빠져요!', '반쪽 장판! 뒤로!'], inout: ['안쪽 먼저 터져요, 밖에 있다가 들어와요!', '안 다음 밖!'], outin: ['바깥 먼저! 보스 품으로!', '밖 다음 안!'],
+  lines: ['돌진 줄 사이로!', '줄 피해요, 숫자 순서!'], arms: ['팔 순서 봐요, 지나간 데로!', '숫자 따라 돌아요!'], safe1: ['금빛 칸으로! 한 번 옮겨요!', '안전 칸 하나뿐!'],
+  lit: ['빛 웅덩이로!', '어두워져요, 빛 안으로!'], clones: ['분신 줄 사이로!', '그림자 줄 피해요!'],
+  spread: ['표식 받은 사람 흩어져요!', '보라 원 서로 떨어져요!'], stack: ['금빛 고리로 다 모여요!', '모여서 나눠 맞아요!'], tower: ['탑 하나씩 들어가요!', '탑 비우면 다 죽어요!'],
+  buster: ['탱 쪽에서 떨어져요!', '탱커 일격 온다!'], dps: ['보호막 딜 몰아요!', '보호막 깨요 전부 딜!'], adds: ['권속부터 잡아요!', '표시된 놈 먼저!'],
+  knock: ['보스 붙어요, 밀려나요!', '넉백! 가장자리 조심!'], pull: ['끌려가요, 바로 나와요!'], devour: ['끌려간 뒤 밖에서 모여요!'], tether: ['사슬 끊어요, 멀리!'],
+  pools: ['핏물 밟지 마요!'], shrink: ['가장자리 좁혀 와요, 안으로!'],
+};
+const SAYS = ['갑니다!', '자리 잡아요', '피해요!', '들어가요!', '빠질게요!', '확인!'];
+
+const ONCE = new Set(['dps', 'adds', 'shrink']);
 
 // ---------------------------------------------------------------- state
 const G = () => A.G();
@@ -264,12 +280,19 @@ function tick(b, dt) {
     if (first && s.tl.P.length > 1) s.next = Math.min(s.next, t + 2.4);
   }
   if (s.cast && s.cast.at > t) { b.windup = Math.max(b.windup || 0, t + 0.2); return true; }
+  // (test: a named blow cast now — the GIFs' full cycle, window.__mechForce = its name)
+  const fn = typeof window !== 'undefined' && window.__mechForce;
+  if (fn && !s.list.length) { const fd = s.tl.P.flat().find(d => d.name === fn); window.__mechForce = null; if (fd) { cast(s, b, fd); return true; } }
   if (t < s.next || s.list.some(m => m.hold)) return false;
   if (g.dead) { s.next = t + 1; return false; }
   const list = s.tl.P[s.ph];
   if (s.ph > 0 && s.i >= list.length && list.length > 1) s.i = 1; // (a later phase's first, its transition, comes once; the rest rotate)
-  const def = list[s.i % list.length];
+  let def = list[s.i % list.length];
   s.i++;
+  // (a DPS check, adds or the closing dark: once a phase — while a shield stands the raid's blows go into it, not the boss)
+  s.once = s.once || new Set();
+  for (let k = 0; k < list.length && ONCE.has(def.t) && s.once.has(def); k++) { def = list[s.i % list.length]; s.i++; }
+  if (ONCE.has(def.t)) { if (s.once.has(def)) { s.next = t + 2; return false; } s.once.add(def); }
   cast(s, b, def);
   return true;
 }
@@ -295,6 +318,8 @@ function cast(s, b, def) {
   A.audio().play('boss');
   hint(def);
   const k = def.t === 'zone' ? def.shape : def.t;
+  const C = CALLS[k];
+  if (C) A.mechCall(k, C);
   if (A.fxOk(s.theme.big) && A.fxBudget('mechcast', 2)) A.addFx(s.theme.big, b.x, b.y - 10, { scale: 0.9, must: true, anchor: 'bottom' });
   if (k === 'dps' || k === 'shrink') A.roar(b, g.phase || 1, true);
 }
@@ -307,7 +332,6 @@ function hint(def) {
   A.say(`[기믹] ${def.name}: ${HINTS[k]}`, 'sys');
   const p = G().player;
   A.floatText(p.x, p.y - 110, HINTS[k], '#ffe9a0', true);
-  G().mechHintShow = { text: `${def.name}: ${HINTS[k]}`, until: G().t + 5 };
 }
 
 // ---------------------------------------------------------------- bodies, harm
@@ -380,13 +404,14 @@ function zoneRun(m, s, share, after = null) {
   return base(Object.assign(m, {
     tick() {
       const t = G().t;
-      for (const z of m.zones) if (!z.fell && t >= z.at) { z.fell = true; z.fellAt = t; strike(s, z, share); if (z.onFall) z.onFall(); }
+      for (const z of m.zones) if (!z.fell && t >= z.at) { z.fell = true; z.fellAt = t; strike(s, z, z.share || share); if (z.onFall) z.onFall(); }
       if (m.zones.every(z => z.fell) && t >= m.zones.reduce((a, z) => Math.max(a, z.at), 0) + 0.45) { m.done = true; if (after) after(); }
     },
     cost(x, y) {
       const t = G().t, k = dk(x, y);
       let c = 0;
-      for (const z of m.zones) if (!z.fell && z.set.has(k)) c += z.at - t < 1.8 ? 10 : 2.5;
+      // (what falls soon is what matters; a later blow of a run, only a little — one stands in the blow that has just fallen)
+      for (const z of m.zones) if (!z.fell && z.set.has(k)) { const d = z.at - t; c += d < 1.8 ? 10 : d < 3 ? 1.5 : 0.3; }
       return c;
     },
     // (a run of zones: the next to fall drawn full, the later ones faint with their numbers — the order is read at a glance)
@@ -448,10 +473,10 @@ MAKERS.zone = (def, b, s) => {
       m.zones.push(zone(wedgeT(bx, by, a, Math.PI / 6 + 0.02, 9), at + i * step, { num: (i % 6) + 1, ang: a, cx: bx, cy: by, fxN: 3 }));
     }
   } else if (def.shape === 'safe1') {
-    // all red but one 3×3 of light, which moves once halfway (혼돈): the light is where to go
-    const R = 9, spot = () => { for (let i = 0; i < 30; i++) { const a = Math.random() * Math.PI * 2, r = rnd(3 + foot, 6); const x = Math.round(bx + Math.cos(a) * r), y = Math.round(by + Math.sin(a) * r); if (openT(x, y)) return [x, y]; } return [bx + 4, by]; };
+    // all red but one 5×5 of light, which moves once halfway (혼돈): the light is where to go
+    const R = 9, spot = () => { for (let i = 0; i < 30; i++) { const a = Math.random() * Math.PI * 2, r = rnd(4 + foot, 6.5); const x = Math.round(bx + Math.cos(a) * r), y = Math.round(by + Math.sin(a) * r); if (openT(x, y)) return [x, y]; } return [bx + 4, by]; };
     let sp = spot();
-    const all = circleT(bx, by, R).filter(([x, y]) => Math.max(Math.abs(x - sp[0]), Math.abs(y - sp[1])) > 1);
+    const all = circleT(bx, by, R).filter(([x, y]) => Math.max(Math.abs(x - sp[0]), Math.abs(y - sp[1])) > 2);
     const z = zone(all, at, { safe: [sp], fxN: 9 });
     m.zones.push(z);
     m.moveAt = t + def.cast * 0.5;
@@ -459,19 +484,19 @@ MAKERS.zone = (def, b, s) => {
       let sp2 = spot();
       for (let i = 0; i < 6 && Math.hypot(sp2[0] - sp[0], sp2[1] - sp[1]) < 4; i++) sp2 = spot();
       sp = sp2;
-      const nz = zone(circleT(bx, by, R).filter(([x, y]) => Math.max(Math.abs(x - sp[0]), Math.abs(y - sp[1])) > 1), z.at, { safe: [sp], fxN: 9, made: z.made });
+      const nz = zone(circleT(bx, by, R).filter(([x, y]) => Math.max(Math.abs(x - sp[0]), Math.abs(y - sp[1])) > 2), z.at, { safe: [sp], fxN: 9, made: z.made });
       m.zones[0] = nz;
       A.floatText(sp[0] * TILE + TILE / 2, sp[1] * TILE - 20, '빛이 옮겨 간다!', '#ffe08a', true);
     };
   } else if (def.shape === 'lit') {
     // eclipse: dark over all, lit circles (r 1.8) 3~7 tiles off the boss are safe
-    const R = 11, lit = [];
-    for (let i = 0; i < 60 && lit.length < (def.n || 3); i++) {
-      const a = Math.random() * Math.PI * 2, r = rnd(3 + foot, 7), x = Math.round(bx + Math.cos(a) * r), y = Math.round(by + Math.sin(a) * r);
-      if (openT(x, y) && !lit.some(q => Math.hypot(q[0] - x, q[1] - y) < 4.5)) lit.push([x, y]);
+    const R = 11, lit = [], LR = MECH.litR;
+    for (let i = 0; i < 80 && lit.length < (def.n || 3) + 1; i++) {
+      const a = Math.random() * Math.PI * 2, r = rnd(3 + foot, 8), x = Math.round(bx + Math.cos(a) * r), y = Math.round(by + Math.sin(a) * r);
+      if (openT(x, y) && !lit.some(q => Math.hypot(q[0] - x, q[1] - y) < 5)) lit.push([x, y]);
     }
-    const all = circleT(bx, by, R).filter(([x, y]) => !lit.some(q => Math.hypot(q[0] - x, q[1] - y) <= 1.8));
-    m.zones.push(zone(all, at, { lit, dark: true, fxN: 10 }));
+    const all = circleT(bx, by, R).filter(([x, y]) => !lit.some(q => Math.hypot(q[0] - x, q[1] - y) <= LR + 0.5)); // (the lit circle as drawn)
+    m.zones.push(zone(all, at, { lit, dark: true, fxN: 10, share: MECH.litShare }));
   } else if (def.shape === 'clones') {
     // shadow copies about the boss, each striking a 3-wide line through it to the far side
     const n = def.n || 3, a0 = Math.random() * Math.PI * 2;
@@ -1020,6 +1045,7 @@ function raidersFollow(s, t) {
     for (const m of live) if (m.goal && (to = m.goal(o))) break;
     if (to && Math.hypot(to[0] - o.tx, to[1] - o.ty) < 1.2) to = bestTile(o, 2) || [o.tx, o.ty];
     if (!to) to = bestTile(o, 6);
+    if (to && !(o.taskGo && o.taskGo.mech) && Math.random() < 0.08) A.mechTalk(o, SAYS);
     if (to) o.taskGo = { at: to, until: t + 0.9 };
     else if (o.taskGo && o.taskGo.mech) o.taskGo = null;
     if (o.taskGo) o.taskGo.mech = true;
@@ -1060,12 +1086,12 @@ function drawZone(ctx, s, z, dim = false) {
   ctx.stroke();
   if (z.safe) for (const [x, y] of z.safe) {
     ctx.fillStyle = `rgba(255,230,140,${0.25 + 0.15 * Math.sin(t * 8)})`;
-    ctx.fillRect((x - 1) * TILE, (y - 1) * TILE, 3 * TILE, 3 * TILE);
-    ctx.strokeStyle = 'rgba(255,230,140,0.95)'; ctx.lineWidth = 3; ctx.strokeRect((x - 1) * TILE + 2, (y - 1) * TILE + 2, 3 * TILE - 4, 3 * TILE - 4);
+    ctx.fillRect((x - 2) * TILE, (y - 2) * TILE, 5 * TILE, 5 * TILE);
+    ctx.strokeStyle = 'rgba(255,230,140,0.95)'; ctx.lineWidth = 3; ctx.strokeRect((x - 2) * TILE + 2, (y - 2) * TILE + 2, 5 * TILE - 4, 5 * TILE - 4);
   }
   if (z.lit) for (const [x, y] of z.lit) {
     ctx.fillStyle = `rgba(255,240,180,${0.22 + 0.1 * Math.sin(t * 6)})`;
-    ctx.beginPath(); ctx.ellipse(x * TILE + TILE / 2, y * TILE + TILE / 2, 1.8 * TILE + TILE / 2, (1.8 * TILE + TILE / 2) * 0.95, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x * TILE + TILE / 2, y * TILE + TILE / 2, MECH.litR * TILE + TILE / 2, 0, Math.PI * 2); ctx.fill();
   }
   if (z.num) {
     // its turn's number, at the tile of the zone farthest out on its way
@@ -1170,7 +1196,7 @@ function drawOver(ctx) {
       ctx.fillStyle = `rgba(0,0,8,${(0.3 + 0.45 * k).toFixed(3)})`;
       ctx.beginPath();
       ctx.rect(v[0], v[1], v[2], v[3]);
-      for (const [x, y] of z.lit) { const cx = x * TILE + TILE / 2, cy = y * TILE + TILE / 2, R = 1.8 * TILE + TILE / 2; ctx.moveTo(cx + R, cy); ctx.ellipse(cx, cy, R, R * 0.95, 0, 0, Math.PI * 2); }
+      for (const [x, y] of z.lit) { const cx = x * TILE + TILE / 2, cy = y * TILE + TILE / 2, R = MECH.litR * TILE + TILE / 2; ctx.moveTo(cx + R, cy); ctx.arc(cx, cy, R, 0, Math.PI * 2); }
       ctx.fill('evenodd');
       ctx.restore();
     }
@@ -1224,6 +1250,8 @@ function fxIds(id) {
   return [...out];
 }
 function stat() { const s = S(); return s ? s.stat : null; }
+/** The raid boss's life with a full timeline (war.js raidBossHp): the raid strikes less while it meets the mechanics. */
+function hpK(id) { return RAID_MECH[id] ? MECH.hpK : 1; }
 /** The units a raid's mechanics call (its adds' own pictures), to load with the run. */
 function units(id) {
   const d = RAID_MECH[id], out = new Set();
@@ -1232,7 +1260,7 @@ function units(id) {
   return [...out];
 }
 
-const RM = { units, start, on, busy, tick, drawGround, drawOver, castHud, guard, holds, danger, bestTile, botView, fxIds, stat, MECH, RAID_MECH };
+const RM = { hpK, units, start, on, busy, tick, drawGround, drawOver, castHud, guard, holds, danger, bestTile, botView, fxIds, stat, MECH, RAID_MECH };
 export function initRaidMech(api) {
   A = api;
   return RM;

@@ -8179,7 +8179,7 @@ function partyMarks(mk) {
 //    life); the hero's single blows take them first (priorityIn) — the time spent on them is not spent on the boss;
 //  · and it rages sooner (war.js HERO_THREAT_RAGE).
 const HERO_HUNT = {
-  aim: [0.08, 0.25], aimRage: 0.1,
+  aim: [0.08, 0.25], aimRage: 0.1, mechK: 1.4,
   brand: { first: 25, every: [40, 22], n: [2, 4], share: [0.55, 0.75], mate: 0.25, big: 0.6 },
   dive: { first: 40, every: [50, 28], n: [2, 3], hp: [3, 5], bite: [0.18, 0.28], step: 0.42, withBrand: 0.5 },
 };
@@ -8189,7 +8189,7 @@ function heroHunt(b) {
   const ht = War.heroThreat(), t = G.t, H = HERO_HUNT;
   if (!(ht > 0) || G.over || G.cleared) return;
   if (G.brandAt === undefined) { G.brandAt = t + H.brand.first; G.diveAt = t + H.dive.first; }
-  const rage = G.enraged ? 0.7 : 1;
+  const rage = (G.enraged ? 0.7 : 1) * (G.mech ? HERO_HUNT.mechK : 1); // (레이드 기믹: its timeline hunts the hero too — the brand and shades less often)
   if (t >= G.brandAt && !G.brandOn) {
     G.brandAt = t + lerpHt(H.brand.every, ht) * rage;
     if (!G.dead) heroBrand(b, ht);
@@ -24783,7 +24783,7 @@ const War = initWar({
   heroTitle: () => wornTitle(), drawTitle, titlesShown, // 칭호 (titles.js): the hero's, drawn over heads
   mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, MM_KEY_H,
   // 레이드 기믹 (raidmech.js): the shield adds' guard, whether a mechanic holds the hero's ground, whether the boss is casting
-  mechGuard: () => (G && G.mech ? RaidMech.guard() : 1), mechHolds: () => !!(G && G.mech && G.mech.list.length), mechBusy: () => !!(G && G.mech && (G.mech.list.length || RaidMech.busy())),
+  mechGuard: () => (G && G.mech ? RaidMech.guard() : 1), mechHpK: () => (G ? RaidMech.hpK(G.stage.id) : 1), mechHolds: () => !!(G && G.mech && G.mech.list.length), mechBusy: () => !!(G && G.mech && (G.mech.list.length || RaidMech.busy())),
 });
 
 // 사냥 기믹 (hunt.js): the hunting grounds' own rules (design/hunt_overhaul.md).
@@ -24813,7 +24813,8 @@ const RaidMech = initRaidMech({
   near: (x, y) => Math.abs(x - G.player.tx) <= 13 && Math.abs(y - G.player.ty) <= 9,
   leap: (b, x, y, d) => bossLeap(b, x, y, d),
   addEnemy, pickMonster: c => pickMonster(c), monster: id => monsterById[id] || null,
-  kill: e => { const i = G.enemies.indexOf(e); if (i >= 0) { G.enemies.splice(i, 1); leave(e); addFx(G.stage.fx, e.x, e.y - 20, { scale: 1 }); } },
+  kill: e => { if (e.hp > 0) allyStrike(e, e.hp * 2 + 1, false); }, // (an add gone wild leaves: as a failed task's totems)
+  mechCall: (k, lines) => War.mechCall(k, lines), mechTalk: (b, lines) => War.mechTalk(b, lines),
   carry: (o, x, y) => { if (o === G.player) leapTo(x, y); else War.mechPlace(o, x, y); },
   view: () => [(G.camView || [0, 0])[0], (G.camView || [0, 0])[1], VW, VH],
   text: (c, str, x, y, col, k = 1) => { c.font = `bold ${Math.round(12 * k)}px G11`; c.textAlign = 'center'; outline(str, x, y, col); },
