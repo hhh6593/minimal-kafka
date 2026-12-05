@@ -1,0 +1,1239 @@
+// 레이드 기믹 (2026-12-05, 사용자 "레이드가 여전히 시체 수준으로 행동 패턴이 없고 … 사흉수라는 보스 이름과 개성에 맞는 악랄하고 범위기
+// 스킬을 사용하고 돌진하고 기믹이 있어서 파헤쳐야 하거나 … 파이널 판타지 레이드 같은 데서 여러 가지 참고해봐 … 보스의 난이도를 높여보는 건").
+//
+// Each raid boss has a timeline (RAID_MECH below): named casts that rotate by phase and escalate, each shown on the boss bar's cast bar
+// with its name, laid on the floor with a filling telegraph, and resolved with the boss's own themed 연 picture. The vocabulary is
+// FFXIV's, made of this game's tiles (보이는 칸 = 맞는 칸: every damage zone is a set of tiles, drawn as it strikes):
+//   zone    — tiles that strike when the cast ends: half (cleave with a safe side), inout / outin (chariot then donut, or the other
+//             way), lines (charges crossing the arena, one after another), arms (six wedges in a numbered order), safe1 (all red but
+//             one spot that moves once), lit (eclipse: dark but for lit circles), clones (shadow copies each striking a line)
+//   spread  — purple circles on the hero and some raiders: each bursts on whoever stands in it (not on its bearer)
+//   stack   — a gold ring on one: the blow is shared by all inside it; too few, each takes more
+//   tower   — light pillars to stand in; the gold one is the hero's alone. One unsoaked strikes the whole raid
+//   buster  — a heavy blow on whom the boss has turned to (and what stands by them)
+//   dps     — a shield to break before the cast ends (the raiders' blows count a quarter: the hero must strike), or a raid-wide blow
+//   adds    — priority foes (shield: the boss takes little while they stand; heal: they mend it); the raiders scratch them
+//   pull / knock — every body dragged in or thrown out; landing in the hazard ring, a pool or the void hurts
+//   tether  — a chain from the hero to a raider or the altar, broken by walking far enough apart
+//   pools / shrink — the arena changes: blood that spreads, darkness that closes in (lasting hazards, a tick of harm)
+//   enrage  — past the boss's rage, a named raid-wide blow that grows each time (soft enrage)
+// The raiders read the mechanics by their own knack (b.dodge, by tier, less a mechanic's own difficulty), after their reaction:
+// those who read it walk to where the solver (bestTile) says; the others do not, and take it. The hero is drawn into every one.
+// game.js: bossBrain calls tick (true while the boss is casting: no other blow), the ground and over passes draw, syncUlt the bar.
+
+let A = null; // game.js internals (initRaidMech)
+const TILE = 48;
+const dk = (x, y) => (x + 1000) * 10000 + (y + 1000); // (war.js dk: the same key)
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+// ---- tuning ----
+export const MECH = {
+  // the hero's share of its life per blow (× raidK, then the raid's own hero scaling in hurtPlayer); a raider takes the same share of its own
+  zone: 0.55, spread: 0.32, spreadSelf: 0.12, stack: 1.6, stackNeed: 4, stackMax: 0.7, tower: 0.12, towerFail: 0.22, towerFailMore: 0.08, heroTowerFail: 0.34,
+  buster: 0.62, busterMate: 0.8, busterSplash: 0.45, dpsFail: 0.7, dpsFailMate: 0.75, addsBoom: 0.22, knock: 0.5, tether: 0.5, tetherHeal: 0.04,
+  pool: 0.05, enrage: [0.1, 0.035], mate: 0.6, // mate: a raider takes this much of the hero's share (twenty-five of them: the healers keep up) // pool: a share every half second standing in it; enrage: first, then more each time
+  // the raiders' knack for a mechanic: their dodge less this (and never under lo, over hi); their reaction plus react
+  hard: { zone: 0.02, spread: 0.12, stack: 0.08, tower: 0.12, buster: 0.06, knock: 0.15, tether: 0.1, pull: 0.08, adds: 0 }, lo: 0.25, hi: 0.95, react: 0.3,
+  // the DPS check's shield: the cast's seconds of the hero's blows (its rate measured, against the 권장 전투력) and of the raiders' (they count ai)
+  dpsHero: 0.42, dpsAi: 0.05, dpsCpExp: 1.3, // (dpsAi: of the raiders' whole rate — they strike a mechanic's shield at war.js raidGuarded's 0.25 × MECH_SHIELD_AI 0.4)
+  addsHp: 3.5, addsHeal: 0.0025, // an add's life: this many seconds of the hero's blows at the 권장
+  light: 0.65, // the older raids: their blows × this, no DPS check, adds nor tether
+};
+
+// The bosses' themes: the colour of their telegraphs (rgb) and their 연 pictures for each kind of blow.
+const THEMES = {
+  fire: { rgb: '255,90,40', zone: 'k_ab_fireburst', big: 'k_ab_flame', tower: 'k_ab_molten', spread: 'k_ab_lava', stack: 'k_ab_flame', hit: 'h_hit_fire' },
+  earth: { rgb: '230,140,60', zone: 'k_mk_quake', big: 'k_p_daejijin', tower: 'k_u_l_pillar', spread: 'k_m_quake', stack: 'k_mk_quake', hit: 'h_hit_6' },
+  wind: { rgb: '170,230,200', zone: 'k_a_tempest', big: 'k_a_storm', tower: 'k_a_storm', spread: 'k_a_whirl', stack: 'k_a_tempest', hit: 'h_ml_wind' },
+  maw: { rgb: '200,60,120', zone: 'g_grab_ghost', big: 'g_grab_ghost', tower: 'k_md_decay', spread: 'k_md_absorb', stack: 'k_md_absorb', hit: 'h_hit_6' },
+  chaos: { rgb: '255,70,40', zone: 'k_ab_fireburst', big: 'k_ab_darkburst', tower: 'k_ab_molten', spread: 'k_m_chaos', stack: 'k_ab_darkburst', hit: 'h_hit_fire' },
+  blade: { rgb: '255,60,70', zone: 'k_ab_slash', big: 'k_rp_asura', tower: 'k_u_cl_pillar', spread: 'k_rp_deadly', stack: 'k_rp_madness', hit: 'h_ml_slash' },
+  // (사용자 제공 그림 rx_*: tools/raid_ext_assets.py — 한 보스의 묶음은 한 색조. 지옥·피의 제단은 검붉은 불과 뼈 팔, 암흑왕은 보라 어둠, 선계는
+  // 푸른 번개와 금빛 태초의 빛, 이계는 그 번개를 기계 군주의 자홍으로)
+  dark: { rgb: '150,80,255', zone: 'rx_darkcoil', big: 'rx_darkskull', tower: 'k_ab_shadow', spread: 'rx_darkcoil', stack: 'rx_darkskull', hit: 'k_ab_darkburst' },
+  blood: { rgb: '230,20,50', zone: 'rx_bloodink', big: 'rx_bonearm2', tower: 'rx_bloodbeam', spread: 'k_cl_blood', stack: 'rx_hellcut', hit: 'rx_hellcut', altar: 'rx_altar' },
+  water: { rgb: '70,170,255', zone: 'k_cl_haeil', big: 'k_l_waves', tower: 'k_u_p_pillar_b', spread: 'k_u_p_bubble', stack: 'k_u_p_swirl', hit: 'h_hit_6' },
+  hell: { rgb: '255,80,30', zone: 'rx_hellbomb', big: 'rx_bonearm', tower: 'k_ab_molten', spread: 'rx_flamecol', stack: 'rx_hellbomb', hit: 'rx_hellcut' },
+  sky: { rgb: '150,190,255', zone: 'rx_skyshard', big: 'rx_skyorb', tower: 'rx_skypillar2', spread: 'rx_skystrike', stack: 'rx_skyflower', hit: 'rx_lightorb' },
+  igye: { rgb: '220,70,255', zone: 'rx_ig_shard', big: 'rx_ig_orb', tower: 'rx_ig_pillar', spread: 'rx_ig_strike', stack: 'rx_ig_flower', hit: 'rx_ig_circle' },
+};
+
+// ---- the timelines ----
+// An entry: t (its kind), name (on the cast bar and banner), cast (s), its own knobs; line: the boss's words as it casts.
+// A boss: theme, gap (s between one blow's end and the next cast, by phase), first (s after it stands), P (its blows by phase: the
+// first of a later phase is cast as that phase begins, then the rest rotate), enrage (the soft enrage's name).
+const Z = (name, cast, shape, o = {}) => ({ t: 'zone', name, cast, shape, ...o });
+const SP = (name, cast, o = {}) => ({ t: 'spread', name, cast, n: 4, r: 2, ...o });
+const ST = (name, cast, o = {}) => ({ t: 'stack', name, cast, on: 'hero', r: 1.6, ...o });
+const TW = (name, cast, o = {}) => ({ t: 'tower', name, cast, n: 3, r: 1.2, ...o });
+const BU = (name, cast, o = {}) => ({ t: 'buster', name, cast, r: 2, ...o });
+const DPS = (name, cast, o = {}) => ({ t: 'dps', name, cast, ...o });
+const AD = (name, cast, o = {}) => ({ t: 'adds', name, cast, n: 2, kind: 'shield', sec: 22, ...o });
+const PULL = (name, cast, o = {}) => ({ t: 'pull', name, cast, n: 3, r: 3, ...o });
+const KN = (name, cast, o = {}) => ({ t: 'knock', name, cast, n: 4, ring: 8, ...o });
+const TE = (name, cast, o = {}) => ({ t: 'tether', name, cast, to: 'raider', need: 7, sec: 9, ...o });
+const PO = (name, cast, o = {}) => ({ t: 'pools', name, cast, n: 3, ...o });
+const SH = (name, cast, o = {}) => ({ t: 'shrink', name, cast, R: 10, ...o });
+
+export const RAID_MECH = {
+  // 사흉수탑: each floor's 사흉 its own beast's nature, 혼돈 at the top all four and its own chaos.
+  raid_sahyung: {
+    floors: [
+      { theme: 'earth', gap: [7], first: 5, P: [[TW('도올의 땅울림', 4, { n: 3, line: '엄니로 땅을 찢는다! 버텨 보아라!' }), Z('엄니 회오리', 3.2, 'inout', { line: '도올의 엄니가 돈다!' })]] },
+      { theme: 'wind', gap: [7], first: 5, P: [[Z('궁기의 교차 돌진', 3, 'lines', { n: 3, line: '바람보다 빠르게 꿰뚫어 주마!' }), SP('날개 깃 표식', 4, { line: '깃털 하나하나가 칼날이다!' })]] },
+      { theme: 'maw', gap: [7], first: 5, P: [[{ t: 'devour', name: '도철의 탐식', cast: 3.5, n: 3, r: 3, line: '모두 이리 오너라! 한입에 삼키마!' }, BU('아귀 물기', 3, { line: '네가 제일 맛있겠구나!' })]] },
+    ],
+    lord: {
+      theme: 'chaos', gap: [10, 8.5, 7], first: 6, enrage: '사흉의 종말',
+      P: [
+        [Z('혼돈의 뒤틀림', 5, 'safe1', { line: '어디가 안전할까? 혼돈도 모른다!' }), SP('사흉 낙인', 4, { line: '흩어져라, 흩어져 불타라!' }), BU('혼돈의 일격', 3.2), TW('도올의 탑', 4.5, { n: 4, line: '도올의 발굽이 땅을 울린다!' })],
+        [DPS('혼돈의 껍질', 14, { line: '껍질을 깨 보아라. 못 깨면 모두 뒤틀린다!' }), AD('사흉의 권속', 3, { n: 2, kind: 'shield', line: '권속들아, 나를 감싸라!' }), Z('궁기의 날개', 3.2, 'lines', { n: 3 }),
+          { t: 'devour', name: '도철의 아가리', cast: 3.5, n: 3, r: 3, line: '도철의 아가리가 열린다!' }, Z('혼돈의 뒤틀림', 4.5, 'safe1'), SP('사흉 낙인', 3.6)],
+        [SH('혼돈의 소용돌이', 3, { R: 12, line: '세상의 끝이 좁아진다!' }), DPS('사흉 합일', 13, { line: '넷이 하나가 된다!' }), TW('도올의 탑', 4, { n: 4 }), Z('혼돈의 뒤틀림', 4, 'safe1'),
+          { t: 'devour', name: '도철의 아가리', cast: 3.2, n: 3, r: 3 }, Z('궁기의 날개', 2.8, 'lines', { n: 4 }), BU('혼돈의 일격', 3)],
+      ],
+    },
+  },
+  raid_asura: {
+    theme: 'blade', gap: [10, 8.5, 7], first: 6, enrage: '수라도 개문',
+    P: [
+      [Z('육비 연참', 3.4, 'arms', { line: '첫째 팔부터 차례로 베어 주마!' }), BU('수라 참격', 3, { line: '너부터 베겠다!' }), Z('수라 내려찍기', 3, 'inout', { line: '안이냐, 밖이냐!' }), SP('피의 맹세', 4, { line: '피로 맹세하라!' })],
+      [DPS('금강신 보호막', 14, { line: '금강의 몸을 깨 보아라!' }), Z('육비 연참', 3, 'arms', { step: 0.55 }), ST('수라의 포옹', 4, { on: 'raider', line: '하나로 모여 내 품에 안겨라!' }), Z('수라 휘감기', 3, 'outin'),
+        BU('수라 참격', 2.8), TW('여섯 팔의 탑', 4.2, { n: 4, line: '여섯 팔이 하늘을 받친다!' })],
+      [DPS('아수라 각성', 13, { line: '여섯 팔 모두 깨어난다!' }), Z('천수 난무', 3, 'arms', { step: 0.5, twice: true, line: '천 개의 팔이다!' }), SP('피의 맹세', 3.5, { n: 5 }), Z('수라 내려찍기', 2.6, 'inout'),
+        ST('수라의 포옹', 3.6, { on: 'hero' }), BU('수라 참격', 2.6)],
+    ],
+  },
+  raid_amheuk: {
+    theme: 'dark', gap: [10, 8.5, 7], first: 6, enrage: '영원한 밤',
+    P: [
+      [Z('개기일식', 5, 'lit', { n: 3, line: '해를 가린다. 빛을 찾아 기어라!' }), SP('어둠의 낙인', 4, { line: '어둠이 너희를 갈라놓는다!' }), BU('칠흑의 일격', 3), Z('그림자 분신', 4, 'clones', { n: 3, line: '나의 그림자들이여, 나를 따라 하라!' })],
+      [AD('어둠의 사도', 3, { n: 2, kind: 'heal', line: '사도들이여, 나를 채워라!' }), Z('그림자 분신', 3.6, 'clones', { n: 3 }), Z('개기일식', 4.5, 'lit', { n: 3 }), ST('그림자 모으기', 4, { on: 'raider', line: '어둠 속에 모여라!' }),
+        KN('암흑 파동', 3.6, { line: '어둠 밖으로 밀려나라!' }), TW('흑월의 탑', 4.2, { n: 4 })],
+      [SH('영원한 밤', 3, { R: 12, line: '빛이 사라진다. 밤이 너희를 조인다!' }), DPS('암흑 결계', 13, { line: '결계를 깨지 못하면 어둠이 삼킨다!' }), Z('개기일식', 4.2, 'lit', { n: 2 }), Z('그림자 분신', 3.4, 'clones', { n: 4 }),
+        SP('어둠의 낙인', 3.6, { n: 5 }), KN('암흑 파동', 3.2), BU('칠흑의 일격', 2.8)],
+    ],
+  },
+  raid_abyss: {
+    theme: 'blood', gap: [10, 8.5, 7], first: 6, enrage: '피의 홍수',
+    P: [
+      [PO('피웅덩이', 3, { n: 3, line: '제단이 피를 마신다!' }), TE('제물의 사슬', 3, { to: 'raider', line: '둘 중 하나는 제물이 된다!' }), TW('핏빛 탑', 4.5, { n: 4, line: '피의 탑에 몸을 바쳐라!' }), Z('뼈 감옥', 3.4, 'outin', { line: '뼈가 너희를 가둔다!' })],
+      [DPS('피의 대의식', 14, { line: '의식을 막아 보아라!' }), KN('심연의 파도', 3.6, { line: '허공으로 떨어져라!' }), TE('제단의 사슬', 3, { to: 'boss', need: 9, line: '제단이 너를 부른다!' }), PO('피웅덩이', 3, { n: 3 }),
+        BU('제단의 낫', 3), ST('피의 성배', 4, { on: 'hero', line: '성배에 피를 모아라!' })],
+      [AD('제단의 망령', 3, { n: 2, kind: 'heal', line: '망령들이여, 피를 바쳐라!' }), TW('핏빛 탑', 4, { n: 4 }), KN('심연의 파도', 3.2), TE('제물의 사슬', 2.8, { to: 'raider' }), SP('피의 낙인', 3.6, { n: 5 }), PO('피웅덩이', 2.6, { n: 3 })],
+    ],
+  },
+  raid_yonggung: {
+    floors: [
+      { theme: 'water', gap: [7], first: 5, P: [[Z('날치 돌격', 3, 'lines', { n: 2, line: '지느러미로 갈라 주마!' })]] },
+      { theme: 'water', gap: [7], first: 5, P: [[SP('산성 거품', 4, { n: 3, line: '거품이 터진다…' })]] },
+      { theme: 'water', gap: [7], first: 5, P: [[Z('영혼 소용돌이', 3.2, 'inout', { line: '혼들이 돈다…' })]] },
+    ],
+    lord: {
+      theme: 'water', gap: [11, 9, 8], first: 6, enrage: '용궁 침몰',
+      P: [
+        [{ t: 'devour', name: '쇠 삼키기', cast: 3.5, n: 2, r: 3, line: '너희 칼부터 먹어 주마!' }, Z('산호 가시 반쪽', 3, 'half', { line: '가시가 솟는다!' }), BU('불가살 물기', 3)],
+        [KN('대해일', 3.6, { line: '바다가 뒤집힌다!' }), TW('용궁의 기둥', 4.5, { n: 3 }), SP('산호 포자', 4, { n: 3 }), Z('산호 가시 반쪽', 2.8, 'half')],
+        [DPS('불사의 껍질', 14, { line: '불가살은 죽지 않는다!' }), KN('대해일', 3.2), TW('용궁의 기둥', 4, { n: 3 }), SP('산호 포자', 3.6, { n: 4 }), Z('산호 가시 반쪽', 2.6, 'half')],
+      ],
+    },
+  },
+  // 이계의 문: 1층 강철 포격수(교차 포격, 조준 표식), 2층 붉은 칼날의 마녀(반쪽 베기, 신경 사슬), 꼭대기 기계 군주.
+  raid_igye: {
+    floors: [
+      { theme: 'igye', gap: [7], first: 5, P: [[Z('일제 포격', 3, 'lines', { n: 3, line: '포신 정렬. 사선을 가른다.' }), SP('조준 표식', 4, { n: 4, line: '표적 확인. 흩어져도 소용없다.' })]] },
+      { theme: 'igye', gap: [7], first: 5, P: [[Z('칼날 반쪽 베기', 3, 'half', { line: '이쪽? 아니면 저쪽?' }), TE('신경 사슬', 3, { to: 'raider', line: '둘을 묶어 함께 썰어 줄게.' })]] },
+    ],
+    lord: {
+      theme: 'igye', gap: [10, 8.5, 7], first: 6, enrage: '이계 융합',
+      P: [
+        [Z('강철 팔 휩쓸기', 3.2, 'outin', { line: '팔이 닿는 곳은 모두 고철이다!' }), TW('공명 기둥', 4.5, { n: 4, line: '공명 기둥을 세운다. 막지 못하면 탑이 울린다!' }), BU('기계 주먹', 3, { line: '분쇄한다!' }), SP('조준 표식', 4)],
+        [AD('이계 전투체', 3, { n: 3, kind: 'shield', unit: 'rx_ig_drone', line: '전투체 출격! 나를 보호하라!' }), KN('충격파 방출', 3.6, { line: '출력 개방! 날아가라!' }), Z('레이저 교차 사격', 3, 'lines', { n: 4 }),
+          ST('중력 집속', 4, { on: 'raider', line: '한곳에 모아 짓눌러 주마!' }), Z('강철 팔 휩쓸기', 2.8, 'inout')],
+        [SH('차원 붕괴', 3, { R: 12, line: '틈이 무너진다. 세상이 좁아진다!' }), DPS('과부하 방벽', 13, { line: '방벽 출력 최대. 뚫지 못하면 모두 녹는다!' }), Z('궤도 폭격', 4, 'safe1', { line: '궤도 폭격 좌표 전송!' }),
+          TW('공명 기둥', 4, { n: 4 }), SP('조준 표식', 3.6, { n: 5 }), BU('기계 주먹', 2.8)],
+      ],
+    },
+  },
+  raid_hell: {
+    theme: 'hell', gap: [11, 9, 8], first: 6, enrage: '지옥문 개방',
+    P: [
+      [TW('아홉 머리 불기둥', 4.5, { n: 4, line: '아홉 머리가 불을 뿜는다!' }), Z('쌍낫 가르기', 3, 'half', { line: '쌍낫이 지하국을 가른다!' }), BU('대적의 낫', 3)],
+      [AD('옥졸 호위', 3, { n: 2, kind: 'shield', line: '옥졸들아, 나를 지켜라!' }), SP('업화', 4, { n: 4, line: '업화에 타올라라!' }), Z('지옥문 회오리', 3.2, 'inout'), Z('쌍낫 가르기', 2.8, 'half')],
+      [DPS('지옥불 결계', 14, { line: '결계 속에서 지옥불이 끓는다!' }), ST('지하국의 사슬', 4, { on: 'raider' }), TW('아홉 머리 불기둥', 4, { n: 4 }), Z('쌍낫 가르기', 2.6, 'half'), SP('업화', 3.6, { n: 5 })],
+    ],
+  },
+  raid_heaven: {
+    theme: 'sky', gap: [11, 9, 8], first: 6, enrage: '천지개벽',
+    P: [
+      [SP('천벌 낙뢰', 4, { n: 4, line: '하늘의 벌을 받아라!' }), Z('구름 결계', 3.2, 'inout', { line: '구름 안이냐, 밖이냐.' }), TW('선계의 문', 4.5, { n: 3 })],
+      [AD('선계의 수호천', 3, { n: 2, kind: 'heal', unit: 'rx_angel', line: '수호천들이여, 내려와 나를 지켜라.' }), KN('천풍', 3.6, { line: '하늘 바람에 날아가라.' }), Z('백두의 검기', 3, 'half'), BU('선인의 일장', 3), SP('천벌 낙뢰', 3.6, { n: 5 })],
+      [DPS('백두의 심판', 14, { line: '하늘의 심판이다. 버틸 수 있겠느냐.' }), TW('선계의 문', 4, { n: 4 }), Z('구름 결계', 2.8, 'outin'), SP('천벌 낙뢰', 3.4, { n: 5 }), Z('백두의 검기', 2.6, 'half')],
+    ],
+  },
+};
+// The older raids (up to 아이라바타 and the week's beast): a lighter version of the same — a cleave or in/out with a cast bar, then from
+// the middle rungs a spread, and from the high ones towers. No DPS check, adds nor tether; their blows × MECH.light.
+const OLD_THEME = { raid_boar: 'earth', raid_tiger: 'earth', raid_goblin: 'earth', raid_hydra: 'fire', raid_sorcerer: 'dark', raid_sea: 'water', raid_fire: 'fire',
+  raid_wukong: 'wind', raid_musin: 'blade', raid_brit: 'dark', raid_varuna: 'water', raid_agni: 'fire', raid_airavata: 'sky', raid_gwoe: 'earth' };
+function oldTimeline(st) {
+  const n = st.boss && st.boss.name ? st.boss.name : '보스', lv = st.level || 1;
+  const a = [Z(`${n}의 대격`, 3.4, 'half'), Z(`${n}의 회오리`, 3.4, 'inout')];
+  if (lv >= 9) a.push(SP(`${n}의 표식`, 4.2, { n: 3 }));
+  if (lv >= 13) a.push(TW(`${n}의 기둥`, 4.6, { n: 3 }));
+  return { theme: OLD_THEME[st.id] || 'earth', gap: [14, 12, 10], first: 8, light: true, P: [a, a.slice().reverse(), a] };
+}
+
+// The first time each kind comes (in this save), a short word on how to meet it.
+const HINTS = {
+  zone: '붉게 차오르는 칸이 곧 맞는 칸입니다. 차기 전에 밖으로',
+  half: '보스의 반쪽이 붉습니다. 반대편으로',
+  inout: '안쪽 원이 먼저, 그다음 바깥 고리. 원 밖에 섰다가 곧바로 보스 품으로',
+  outin: '바깥 고리가 먼저, 그다음 안쪽 원. 보스 품에 섰다가 곧바로 밖으로',
+  lines: '숫자 순서대로 돌진합니다. 줄과 줄 사이로',
+  arms: '팔이 숫자 순서대로 내려칩니다. 이미 지나간 곳으로 들어가세요',
+  safe1: '금빛 한 군데만 안전합니다. 중간에 한 번 자리를 옮깁니다',
+  lit: '어둠이 덮칩니다. 빛 웅덩이 안에 서세요',
+  clones: '분신들이 보스를 가로질러 내려칩니다. 줄 사이로',
+  spread: '보라 원이 붙은 이는 서로 떨어지세요. 내 원에 든 공대원이 다칩니다',
+  stack: '금빛 고리 안에 함께 서서 나눠 맞으세요. 적으면 각자 더 아픕니다',
+  tower: '빛기둥 안에 서서 막으세요. 금빛 기둥은 나의 몫, 비면 공대 전체가 다칩니다',
+  buster: '보스가 노리는 이에게서 떨어지세요',
+  dps: '보호막을 시간 안에 깨세요. 공대원의 칼은 잘 들지 않습니다. 못 깨면 공대가 무너집니다',
+  adds: '표시된 권속부터 쓰러뜨리세요. 공대원의 칼은 잘 들지 않습니다',
+  pull: '끌려간 뒤 곧바로 원 밖으로',
+  devour: '끌려간 뒤 원 밖으로 나가 금빛 고리에 모이세요',
+  knock: '밀려날 곳에 불길이나 허공이 없게, 보스 가까이 서세요',
+  tether: '사슬로 묶인 이와 멀리 떨어져 사슬을 끊으세요',
+  pools: '핏물이 점점 번집니다. 밟지 마세요',
+  shrink: '가장자리가 좁혀 옵니다. 안쪽으로',
+};
+
+// ---------------------------------------------------------------- state
+const G = () => A.G();
+function W() { return G().war; }
+/** The boss's timeline here (a tower floor's guardian its own). */
+function timelineOf() {
+  const g = G(), st = g.stage, d = RAID_MECH[st.id];
+  if (d) {
+    if (d.floors) return g.towerSt ? d.floors[g.floor || 0] || null : d.lord;
+    return d;
+  }
+  return st.raid && OLD_THEME[st.id] ? oldTimeline(st) : null;
+}
+function S() { return G().mech; }
+
+/** A boss stands (game.js raidSpawn): its timeline begins. */
+function start(b) {
+  const g = G(), tl = timelineOf();
+  if (!g.war || !g.war.raid || !tl) { g.mech = null; return; }
+  const keep = g.mech || {};
+  g.mech = {
+    tl, b, theme: THEMES[tl.theme] || THEMES.fire, ph: -1, i: 0, next: g.t + tl.first, list: [], cast: null, castN: 0,
+    haz: keep.haz || new Map(), hazSig: 0, hazAt: 0, pools: keep.pools || [], shrinkR: keep.shrinkR || 0,
+    rates: [], enrN: 0, enrAt: 0, stat: keep.stat || { n: 0, ok: 0, fail: 0, log: [] }, flash: [], light: !!tl.light,
+  };
+  W().mechDanger = g.mech.haz;
+}
+function on() { const s = S(); return !!(s && s.b && s.b.hp > 0 && G().war && G().war.raid); }
+/** While the boss is casting a mechanic: its other blows wait. */
+function busy() { const s = S(); return !!(s && s.cast && s.cast.at > G().t); }
+const lightK = () => (S() && S().light ? MECH.light : 1);
+
+// ---------------------------------------------------------------- the boss's turn
+/** Each frame from bossBrain: true while it casts (no other blow). */
+function tick(b, dt) {
+  const g = G(), s = S();
+  if (!s || s.b !== b) { start(b); if (!S()) return false; return tick(b, dt); }
+  const t = g.t;
+  sampleRates(s, t);
+  hazTick(s, t);
+  for (const m of s.list) if (!m.done) m.tick(dt);
+  s.list = s.list.filter(m => !m.done);
+  raidersFollow(s, t);
+  softEnrage(s, b, t);
+  if (b.stun > 0 || b.groggyT > t || (b.rg && b.rg.until > t)) return false;
+  // a new phase: its first blow at once (after the roar's guard)
+  const ph = Math.min(s.tl.P.length - 1, g.phase || 0);
+  if (ph !== s.ph) {
+    const first = s.ph >= 0;
+    s.ph = ph;
+    s.i = 0;
+    if (first && s.tl.P.length > 1) s.next = Math.min(s.next, t + 2.4);
+  }
+  if (s.cast && s.cast.at > t) { b.windup = Math.max(b.windup || 0, t + 0.2); return true; }
+  if (t < s.next || s.list.some(m => m.hold)) return false;
+  if (g.dead) { s.next = t + 1; return false; }
+  const list = s.tl.P[s.ph];
+  if (s.ph > 0 && s.i >= list.length && list.length > 1) s.i = 1; // (a later phase's first, its transition, comes once; the rest rotate)
+  const def = list[s.i % list.length];
+  s.i++;
+  cast(s, b, def);
+  return true;
+}
+function cast(s, b, def) {
+  const g = G(), t = g.t, M = MAKERS[def.t];
+  if (!M) { s.next = t + 2; return; }
+  const m = M(def, b, s);
+  if (!m) { s.next = t + 2; return; }
+  m.def = def; m.name = def.name; m.t0 = t;
+  m.at = m.at || t + def.cast;
+  // (the boss stands casting until its blow is cast: a run of zones until the last, a DPS check its whole length, a tether or adds their cast)
+  s.cast = { name: def.name, t0: t, at: m.busyTo || t + def.cast, kind: def.t, shield: m.shield || null };
+  s.castN++;
+  s.list.push(m);
+  s.next = (m.end || m.at) + s.tl.gap[Math.min(s.tl.gap.length - 1, s.ph)] * (g.enraged ? 0.8 : 1);
+  s.stat.n++;
+  (s.stat.kinds = s.stat.kinds || {})[def.t] = ((s.stat.kinds || {})[def.t] || 0) + 1;
+  // the cast: its name on the bar, a banner, the boss's words
+  A.banner(`${g.boss.name}: ${def.name}`);
+  b.bubble = { text: `${def.name}!`, t };
+  if (def.line) A.bossLine(def.line);
+  b.windup = m.at;
+  A.audio().play('boss');
+  hint(def);
+  const k = def.t === 'zone' ? def.shape : def.t;
+  if (A.fxOk(s.theme.big) && A.fxBudget('mechcast', 2)) A.addFx(s.theme.big, b.x, b.y - 10, { scale: 0.9, must: true, anchor: 'bottom' });
+  if (k === 'dps' || k === 'shrink') A.roar(b, g.phase || 1, true);
+}
+function hint(def) {
+  const k = def.t === 'zone' ? def.shape : def.t, pr = A.progress();
+  pr.mechHint = pr.mechHint || {};
+  if (pr.mechHint[k] || !HINTS[k]) return;
+  pr.mechHint[k] = 1;
+  A.saveProgress();
+  A.say(`[기믹] ${def.name}: ${HINTS[k]}`, 'sys');
+  const p = G().player;
+  A.floatText(p.x, p.y - 110, HINTS[k], '#ffe9a0', true);
+  G().mechHintShow = { text: `${def.name}: ${HINTS[k]}`, until: G().t + 5 };
+}
+
+// ---------------------------------------------------------------- bodies, harm
+function bodies() {
+  const g = G(), out = [];
+  if (!g.dead) out.push(g.player);
+  for (const m of g.party) if (!m.hero && !m.dead && !m.down && m.hp > 0) out.push(m);
+  return out;
+}
+const isHero = m => m === G().player;
+function hurt(m, share, tag) {
+  const g = G(), s = S(), b = s && s.b;
+  share *= A.raidK() * lightK();
+  if (!(share > 0)) return;
+  if (isHero(m)) {
+    if (g.dead) return;
+    g.player.inv = 0;
+    A.hurtHero(g.player.maxHp * share, b, tag || 'mech');
+  } else A.hurtMember(m, m.maxHp * share * MECH.mate, b);
+}
+function raidWide(share, tag) { for (const m of bodies()) hurt(m, share, tag); }
+// (a ring of r: the tiles whose middles lie inside its drawn circle, r + half a tile — what is seen is what is hit)
+const near = (a, x, y, r) => Math.hypot(a.tx - x, a.ty - y) <= r + 0.5;
+const inR = (x0, y0, x, y, r) => Math.hypot(x - x0, y - y0) <= r + 0.5;
+
+// ---------------------------------------------------------------- shapes (tiles [x, y, o]: o, 0..1, the order they fill)
+function openT(x, y) { return A.raidOpen(x, y); }
+function shape(list) {
+  const out = [], seen = new Set();
+  for (const q of list) { const k = dk(q[0], q[1]); if (seen.has(k) || !openT(q[0], q[1])) continue; seen.add(k); out.push(q); }
+  return { tiles: out, set: seen };
+}
+function circleT(cx, cy, r) { const o = []; const R = Math.ceil(r); for (let x = -R; x <= R; x++) for (let y = -R; y <= R; y++) { const d = Math.hypot(x, y); if (d <= r + 0.3) o.push([cx + x, cy + y, d / Math.max(1, r)]); } return o; }
+function ringT(cx, cy, r0, r1) { const o = []; const R = Math.ceil(r1); for (let x = -R; x <= R; x++) for (let y = -R; y <= R; y++) { const d = Math.hypot(x, y); if (d > r0 + 0.3 && d <= r1 + 0.3) o.push([cx + x, cy + y, (r1 - d) / Math.max(1, r1 - r0)]); } return o; }
+function halfT(cx, cy, dx, dy, R) { const o = []; for (let x = -R; x <= R; x++) for (let y = -R; y <= R; y++) { const v = x * dx + y * dy; if (v >= 1 && Math.hypot(x, y) <= R + 0.3) o.push([cx + x, cy + y, v / R]); } return o; }
+function lineT(x0, y0, a, len, w) { const o = [], c = Math.cos(a), s = Math.sin(a); for (let k = -len; k <= len; k += 0.5) for (let q = -w; q <= w; q += 0.5) o.push([Math.round(x0 + c * k - s * q), Math.round(y0 + s * k + c * q), (k + len) / (2 * len)]); return o; }
+function wedgeT(cx, cy, a0, half, R) { const o = []; for (let x = -R; x <= R; x++) for (let y = -R; y <= R; y++) { const d = Math.hypot(x, y); if (d < 1 || d > R + 0.3) continue; let da = Math.atan2(y, x) - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) <= half) o.push([cx + x, cy + y, d / R]); } return o; }
+/** A zone: its tiles, when it strikes, its look. */
+function zone(tiles, at, o = {}) {
+  const z = shape(tiles);
+  return { ...z, at, made: G().t, ...o };
+}
+const boundsCache = new WeakMap();
+/** The outline of a set of tiles (the edges between in and out), cached. */
+function edges(z) {
+  let e = boundsCache.get(z);
+  if (e) return e;
+  e = [];
+  for (const [x, y] of z.tiles) {
+    if (!z.set.has(dk(x, y - 1))) e.push(x, y, x + 1, y);
+    if (!z.set.has(dk(x, y + 1))) e.push(x, y + 1, x + 1, y + 1);
+    if (!z.set.has(dk(x - 1, y))) e.push(x, y, x, y + 1);
+    if (!z.set.has(dk(x + 1, y))) e.push(x + 1, y, x + 1, y + 1);
+  }
+  boundsCache.set(z, e);
+  return e;
+}
+
+// ---------------------------------------------------------------- the makers (a mechanic's instance: tick, cost, draw, over)
+// cost(x, y, body): what standing on (x, y) when it falls costs that body (the solver's sum; ~10 a heavy blow).
+const MAKERS = {};
+function base(o) {
+  // (in place: the closures of a maker hold this very object)
+  const d = { zones: [], done: false, tick() {}, cost() { return 0; }, draw() {}, over() {}, kind: 'zone' };
+  for (const k in d) if (!(k in o)) o[k] = d[k];
+  return o;
+}
+/** Zones that strike one after another: each its tiles at its time. */
+function zoneRun(m, s, share, after = null) {
+  return base(Object.assign(m, {
+    tick() {
+      const t = G().t;
+      for (const z of m.zones) if (!z.fell && t >= z.at) { z.fell = true; z.fellAt = t; strike(s, z, share); if (z.onFall) z.onFall(); }
+      if (m.zones.every(z => z.fell) && t >= m.zones.reduce((a, z) => Math.max(a, z.at), 0) + 0.45) { m.done = true; if (after) after(); }
+    },
+    cost(x, y) {
+      const t = G().t, k = dk(x, y);
+      let c = 0;
+      for (const z of m.zones) if (!z.fell && z.set.has(k)) c += z.at - t < 1.8 ? 10 : 2.5;
+      return c;
+    },
+    // (a run of zones: the next to fall drawn full, the later ones faint with their numbers — the order is read at a glance)
+    draw(ctx) { let first = 1e9; for (const z of m.zones) if (!z.fell) first = Math.min(first, z.at); for (const z of m.zones) drawZone(ctx, s, z, z.at > first + 0.05); },
+  }));
+}
+/** A zone falls: who stands on it is struck, and it shows (the theme's picture over it, a flash of its tiles). */
+function strike(s, z, share) {
+  let hitN = 0;
+  for (const m of bodies()) if (z.set.has(dk(m.tx, m.ty))) { hurt(m, share, 'mech'); hitN++; if (isHero(m)) noteHero(s, 'zone'); }
+  s.stat.log.push(['zone', +G().t.toFixed(1), hitN]);
+  s.flash.push({ z, t: G().t });
+  A.shake(0.25);
+  burstOver(s, z.tiles, z.fx || s.theme.zone, z.fxScale || 1.25, z.fxN || 7);
+  return hitN;
+}
+/** The theme's picture scattered over a set of tiles (a few, spread out; within the fx budget). */
+function burstOver(s, tiles, fx, scale, n) {
+  if (!tiles.length || !A.fxOk(fx)) return;
+  const step = Math.max(1, Math.floor(tiles.length / n));
+  let shown = 0;
+  for (let i = Math.floor(Math.random() * step); i < tiles.length && shown < n; i += step) {
+    const [x, y] = tiles[i];
+    if (!A.near(x, y) || !A.fxBudget('mechfx', 14)) continue;
+    A.addFx(fx, x * TILE + TILE / 2, y * TILE + TILE / 2 + 10, { scale, must: true });
+    shown++;
+  }
+}
+function noteHero(s, k) { (s.stat.heroHit = s.stat.heroHit || {})[k] = (s.stat.heroHit[k] || 0) + 1; }
+
+MAKERS.zone = (def, b, s) => {
+  const g = G(), t = g.t, p = g.player, at = t + def.cast, share = MECH.zone, m = { kind: 'zone', zones: [] };
+  const bx = b.tx, by = b.ty, foot = b.foot || 0;
+  const aimA = Math.atan2(p.ty - by, p.tx - bx);
+  if (def.shape === 'half') {
+    // a cleave: the half of the floor toward a way (the hero's side, now and then the other), 10 tiles from it; the rest is safe
+    const ways = [[1, 0], [-1, 0], [0, 1], [0, -1]], toward = ways.reduce((a, w) => (w[0] * (p.tx - bx) + w[1] * (p.ty - by) > a[0] * (p.tx - bx) + a[1] * (p.ty - by) ? w : a));
+    const w = Math.random() < 0.7 ? toward : pick(ways);
+    m.zones.push(zone(halfT(bx, by, w[0], w[1], 11), at, { arrow: w }));
+  } else if (def.shape === 'inout' || def.shape === 'outin') {
+    const r = 3 + foot, inner = zone(circleT(bx, by, r), 0), outer = zone(ringT(bx, by, r, 11), 0);
+    const [z1, z2] = def.shape === 'inout' ? [inner, outer] : [outer, inner];
+    z1.at = at; z2.at = at + 1.7;
+    m.zones.push(z1, z2);
+  } else if (def.shape === 'lines') {
+    // charges across the floor: 3 wide, through the raid, each at its own angle, one after another (it runs each)
+    const n = def.n || 3, a0 = Math.random() * Math.PI;
+    for (let i = 0; i < n; i++) {
+      const a = a0 + i * Math.PI / n + rnd(-0.2, 0.2), cx = (p.tx + bx) / 2 + rnd(-2, 2), cy = (p.ty + by) / 2 + rnd(-2, 2);
+      const z = zone(lineT(cx, cy, a, 12, 1), at + i * 1.1, { num: i + 1, ang: a, cx, cy });
+      z.onFall = () => { const ex = Math.round(cx + Math.cos(a) * 9), ey = Math.round(cy + Math.sin(a) * 9); A.leap(b, ex, ey, 0.22); };
+      m.zones.push(z);
+    }
+  } else if (def.shape === 'arms') {
+    // six arms, 60° each, round the boss in a numbered turn (once, or twice round for 천수 난무)
+    const a0 = Math.random() * Math.PI * 2, dir = Math.random() < 0.5 ? 1 : -1, step = def.step || 0.65, n = def.twice ? 12 : 6;
+    for (let i = 0; i < n; i++) {
+      const a = a0 + dir * (i % 6) * Math.PI / 3;
+      m.zones.push(zone(wedgeT(bx, by, a, Math.PI / 6 + 0.02, 9), at + i * step, { num: (i % 6) + 1, ang: a, cx: bx, cy: by, fxN: 3 }));
+    }
+  } else if (def.shape === 'safe1') {
+    // all red but one 3×3 of light, which moves once halfway (혼돈): the light is where to go
+    const R = 9, spot = () => { for (let i = 0; i < 30; i++) { const a = Math.random() * Math.PI * 2, r = rnd(3 + foot, 6); const x = Math.round(bx + Math.cos(a) * r), y = Math.round(by + Math.sin(a) * r); if (openT(x, y)) return [x, y]; } return [bx + 4, by]; };
+    let sp = spot();
+    const all = circleT(bx, by, R).filter(([x, y]) => Math.max(Math.abs(x - sp[0]), Math.abs(y - sp[1])) > 1);
+    const z = zone(all, at, { safe: [sp], fxN: 9 });
+    m.zones.push(z);
+    m.moveAt = t + def.cast * 0.5;
+    m.shift = () => {
+      let sp2 = spot();
+      for (let i = 0; i < 6 && Math.hypot(sp2[0] - sp[0], sp2[1] - sp[1]) < 4; i++) sp2 = spot();
+      sp = sp2;
+      const nz = zone(circleT(bx, by, R).filter(([x, y]) => Math.max(Math.abs(x - sp[0]), Math.abs(y - sp[1])) > 1), z.at, { safe: [sp], fxN: 9, made: z.made });
+      m.zones[0] = nz;
+      A.floatText(sp[0] * TILE + TILE / 2, sp[1] * TILE - 20, '빛이 옮겨 간다!', '#ffe08a', true);
+    };
+  } else if (def.shape === 'lit') {
+    // eclipse: dark over all, lit circles (r 1.8) 3~7 tiles off the boss are safe
+    const R = 11, lit = [];
+    for (let i = 0; i < 60 && lit.length < (def.n || 3); i++) {
+      const a = Math.random() * Math.PI * 2, r = rnd(3 + foot, 7), x = Math.round(bx + Math.cos(a) * r), y = Math.round(by + Math.sin(a) * r);
+      if (openT(x, y) && !lit.some(q => Math.hypot(q[0] - x, q[1] - y) < 4.5)) lit.push([x, y]);
+    }
+    const all = circleT(bx, by, R).filter(([x, y]) => !lit.some(q => Math.hypot(q[0] - x, q[1] - y) <= 1.8));
+    m.zones.push(zone(all, at, { lit, dark: true, fxN: 10 }));
+  } else if (def.shape === 'clones') {
+    // shadow copies about the boss, each striking a 3-wide line through it to the far side
+    const n = def.n || 3, a0 = Math.random() * Math.PI * 2;
+    m.clones = [];
+    for (let i = 0; i < n; i++) {
+      const a = a0 + i * Math.PI * 2 / n + rnd(-0.25, 0.25), r = 7, cx = Math.round(bx + Math.cos(a) * r), cy = Math.round(by + Math.sin(a) * r);
+      m.clones.push({ x: cx, y: cy, a });
+      m.zones.push(zone(lineT(bx, by, a, 9, 1), at + (i % 2) * 0.9, { num: (i % 2) + 1, fxN: 4 }));
+    }
+  }
+  if (!m.zones.length) return null;
+  const r = zoneRun(m, s, share);
+  if (m.shift) { const tk = r.tick; r.tick = () => { if (m.moveAt && G().t >= m.moveAt) { m.moveAt = 0; m.shift(); } tk(); }; }
+  r.end = m.zones.reduce((a, z) => Math.max(a, z.at), 0);
+  r.at = at;
+  if (def.shape === 'lines' || def.shape === 'arms' || def.shape === 'clones') r.busyTo = r.end;
+  r.hard = MECH.hard.zone + (def.shape === 'arms' || def.shape === 'safe1' ? 0.08 : 0);
+  return r;
+};
+
+MAKERS.spread = (def, b, s) => {
+  const g = G(), at = g.t + def.cast, r = def.r || 2;
+  const raiders = g.party.filter(m => !m.hero && !m.dead && !m.down && m.hp > 0 && m.role !== 'tank').sort(() => Math.random() - 0.5).slice(0, def.n || 4);
+  const on = [g.player, ...raiders];
+  const m = base({ kind: 'spread', on, at, r, hard: MECH.hard.spread });
+  m.tick = () => {
+    if (G().t < at) return;
+    m.done = true;
+    const all = bodies(), hitBy = new Map();
+    for (const c of on) {
+      if (c !== g.player ? c.dead || c.down || !(c.hp > 0) : g.dead) continue;
+      hurt(c, MECH.spreadSelf, 'spread');
+      for (const o of all) if (o !== c && near(o, c.tx, c.ty, r)) hitBy.set(o, (hitBy.get(o) || 0) + 1);
+      if (A.near(c.tx, c.ty) && A.fxOk(s.theme.spread) && A.fxBudget('mechfx', 14)) A.addFx(s.theme.spread, c.x, c.y - 10, { scale: 1.1 * r / 2, must: true });
+    }
+    let byHero = 0;
+    for (const [o, n] of hitBy) { hurt(o, MECH.spread * Math.min(2, n), 'spread'); if (isHero(o)) noteHero(s, 'spread'); else if (near(o, g.player.tx, g.player.ty, r)) byHero++; }
+    if (byHero >= 2) { A.say(`내 표식에 공대원 ${byHero}명이 휘말렸습니다!`, 'warn'); s.stat.heroFail = (s.stat.heroFail || 0) + 1; }
+  };
+  m.cost = (x, y, body) => {
+    let c = 0;
+    const mine = on.includes(body);
+    for (const o of bodies()) {
+      if (o === body) continue;
+      if (!inR(o.tx, o.ty, x, y, r)) continue;
+      if (mine) c += isHero(body) ? 5 : 4; // (my burst on them)
+      if (on.includes(o)) c += 4; // (theirs on me)
+    }
+    return c;
+  };
+  m.draw = ctx => { const k = prog(m); for (const c of on) if (c === g.player ? !g.dead : !c.dead) ringAt(ctx, c.x, c.y, r, '190,90,255', k, true); };
+  m.over = ctx => { for (const c of on) if (c === g.player ? !g.dead : !c.dead) iconOver(ctx, c, '#c070ff', 'spread'); };
+  return m;
+};
+
+MAKERS.stack = (def, b, s) => {
+  const g = G(), at = g.t + def.cast, r = def.r || 1.6;
+  let tgt = g.player;
+  if (def.on === 'raider') {
+    const pool = g.party.filter(m => !m.hero && !m.dead && !m.down && m.hp > 0 && m.role !== 'tank' && Math.hypot(m.tx - b.tx, m.ty - b.ty) < 12);
+    if (pool.length) tgt = pick(pool);
+  }
+  const m = base({ kind: 'stack', tgt, at, r, hard: MECH.hard.stack });
+  m.tick = () => {
+    if (G().t < at) return;
+    m.done = true;
+    if (tgt === g.player ? g.dead : tgt.dead || !(tgt.hp > 0)) return;
+    const inside = bodies().filter(o => near(o, tgt.tx, tgt.ty, r)), n = inside.length, need = def.need || MECH.stackNeed;
+    let per = MECH.stack / Math.max(1, n);
+    if (n < need) per *= 1 + 0.3 * (need - n);
+    if (tgt !== g.player && !inside.includes(g.player) && !g.dead) per *= 1.2; // (the hero away from the stack: the raid short of its strongest)
+    per = Math.min(MECH.stackMax, per);
+    for (const o of inside) hurt(o, per, 'stack');
+    if (inside.includes(g.player)) noteHero(s, 'stack');
+    m.n = n;
+    if (A.fxOk(s.theme.stack) && A.near(tgt.tx, tgt.ty)) A.addFx(s.theme.stack, tgt.x, tgt.y - 10, { scale: 1.3, must: true });
+    A.floatText(tgt.x, tgt.y - 90, n >= need ? `${n}명이 나눠 맞음` : `${n}명뿐!`, n >= need ? '#ffe08a' : '#ff7050', true);
+    if (n < need) { s.stat.fail++; } else s.stat.ok++;
+    s.stat.log.push(['stack', +G().t.toFixed(1), n, isHero(tgt) ? 'H' : 'R', inside.includes(g.player) ? 1 : 0]);
+  };
+  // (the one it is on goes toward the raid; the others to it)
+  m.cost = (x, y, body) => (body === tgt ? -1.2 * bodies().filter(o => o !== body && inR(o.tx, o.ty, x, y, r)).length : inR(tgt.tx, tgt.ty, x, y, r) ? -6 : 0);
+  m.goal = o => (o !== tgt && Math.hypot(o.tx - tgt.tx, o.ty - tgt.ty) < 12 && Math.hypot(o.tx - tgt.tx, o.ty - tgt.ty) > r ? [tgt.tx + Math.sign(o.tx - tgt.tx), tgt.ty + Math.sign(o.ty - tgt.ty)] : null);
+  m.draw = ctx => { if (tgt === g.player ? !g.dead : !tgt.dead) ringAt(ctx, tgt.x, tgt.y, r, '255,210,60', prog(m), false, true); };
+  m.over = ctx => {
+    if (tgt === g.player ? g.dead : tgt.dead) return;
+    iconOver(ctx, tgt, '#ffd040', 'stack');
+    const n = bodies().filter(o => near(o, tgt.tx, tgt.ty, r)).length;
+    A.text(ctx, `${n}/${def.need || MECH.stackNeed}`, tgt.x, tgt.y + 22, n >= (def.need || MECH.stackNeed) ? '#ffe08a' : '#ff9a7a');
+  };
+  return m;
+};
+
+MAKERS.tower = (def, b, s) => {
+  const g = G(), at = g.t + def.cast, r = def.r || 1.2, p = g.player, n = def.n || 3, towers = [];
+  // the hero's first, 3~5 tiles from the hero toward the boss side; the others 4~7 off the boss, spread out
+  const ok = (x, y) => openT(x, y) && !towers.some(q => Math.hypot(q.x - x, q.y - y) < 4) && Math.hypot(x - b.tx, y - b.ty) > (b.foot || 0) + 2.5;
+  for (let i = 0; i < 80 && towers.length < n; i++) {
+    const hero = !towers.length;
+    const cx = hero ? p.tx : b.tx, cy = hero ? p.ty : b.ty, a = Math.random() * Math.PI * 2, rr = hero ? rnd(3, 5) : rnd(4, 7.5);
+    const x = Math.round(cx + Math.cos(a) * rr), y = Math.round(cy + Math.sin(a) * rr);
+    if (ok(x, y)) towers.push({ x, y, hero, need: hero ? 1 : 1, got: 0 });
+  }
+  if (!towers.length) return null;
+  const m = base({ kind: 'tower', towers, at, r, hard: MECH.hard.tower });
+  m.inT = (o, q) => near(o, q.x, q.y, r);
+  m.tick = () => {
+    if (G().t < at) return;
+    m.done = true;
+    let miss = 0, heroMiss = false;
+    for (const q of towers) {
+      const who = q.hero ? (!g.dead && m.inT(p, q) ? [p] : []) : bodies().filter(o => !isHero(o) && m.inT(o, q));
+      if (!q.hero && !g.dead && m.inT(p, q)) who.push(p); // (the hero may soak another's too)
+      q.got = who.length;
+      for (const o of who) hurt(o, MECH.tower, 'tower');
+      if (A.fxOk(s.theme.tower)) A.addFx(s.theme.tower, q.x * TILE + TILE / 2, q.y * TILE + TILE - 4, { scale: 1.2, anchor: 'bottom', must: true });
+      if (who.length < q.need) { miss++; if (q.hero && !g.dead) heroMiss = true; }
+    }
+    s.stat.log.push(['tower', +G().t.toFixed(1), towers.map(q => (q.hero ? 'H' : '') + q.got).join(' ')]);
+    if (miss) {
+      raidWide(Math.min(0.6, MECH.towerFail + MECH.towerFailMore * (miss - 1) + (heroMiss ? MECH.heroTowerFail - MECH.towerFail : 0)), 'towerFail');
+      A.banner(heroMiss ? '나의 탑이 비었다! 공대 전체가 무너진다' : `빈 탑 ${miss}개! 공대 전체가 다친다`);
+      A.shake(0.45);
+      burstOver(s, bodies().map(o => [o.tx, o.ty]), s.theme.hit, 0.9, 10);
+      s.stat.fail++;
+      if (heroMiss) s.stat.heroFail = (s.stat.heroFail || 0) + 1;
+    } else { s.stat.ok++; A.floatText(p.x, p.y - 96, '탑을 모두 막았다!', '#ffe08a', true); }
+    m.miss = miss;
+  };
+  m.cost = (x, y, body) => {
+    const q = body.mechTower;
+    if (isHero(body)) { const h = towers[0]; return h && inR(h.x, h.y, x, y, r) ? -8 : 0; }
+    return q && inR(q.x, q.y, x, y, r) ? -7 : 0;
+  };
+  m.draw = ctx => { const k = prog(m); for (const q of towers) towerAt(ctx, s, q, r, k, m); };
+  m.over = ctx => { for (const q of towers) towerTop(ctx, s, q, prog(m), m); };
+  m.goal = o => (o.mechTower && towers.includes(o.mechTower) ? [o.mechTower.x, o.mechTower.y] : null);
+  m.assign = list => {
+    // raiders (by knack) to the towers that are not the hero's, nearest first
+    for (const q of towers) if (!q.hero) {
+      const c = list.filter(o => !o.mechTower).sort((a, z) => Math.hypot(a.tx - q.x, a.ty - q.y) - Math.hypot(z.tx - q.x, z.ty - q.y))[0];
+      if (c) c.mechTower = q;
+    }
+  };
+  return m;
+};
+
+MAKERS.buster = (def, b, s) => {
+  const g = G(), at = g.t + def.cast, r = def.r || 2;
+  let tgt = g.aggro && (g.aggro === g.player ? !g.dead : !g.aggro.dead && !g.aggro.down) ? g.aggro : A.raidTarget();
+  if (!tgt) return null;
+  const m = base({ kind: 'buster', tgt, at, r, hard: MECH.hard.buster });
+  m.tick = () => {
+    if (G().t < at) return;
+    m.done = true;
+    const alive = tgt === g.player ? !g.dead : !tgt.dead && tgt.hp > 0;
+    if (!alive) return;
+    hurt(tgt, isHero(tgt) ? MECH.buster : MECH.busterMate, 'buster');
+    if (isHero(tgt)) noteHero(s, 'buster');
+    for (const o of bodies()) if (o !== tgt && near(o, tgt.tx, tgt.ty, r)) { hurt(o, MECH.busterSplash, 'buster'); if (isHero(o)) noteHero(s, 'busterSplash'); }
+    A.shake(0.35);
+    if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, tgt.x, tgt.y + 4, { scale: 0.85, must: true, anchor: 'bottom' });
+    if (A.fxOk(s.theme.hit)) A.addFx(s.theme.hit, tgt.x, tgt.y - 24, { scale: 2.2, must: true });
+  };
+  m.cost = (x, y, body) => (body !== tgt && inR(tgt.tx, tgt.ty, x, y, r) ? 8 : body === tgt ? bodies().filter(o => o !== body && inR(o.tx, o.ty, x, y, r)).length * 2 : 0);
+  m.draw = ctx => { if (tgt === g.player ? !g.dead : !tgt.dead) ringAt(ctx, tgt.x, tgt.y, r, s.theme.rgb, prog(m), true); };
+  m.over = ctx => { if (tgt === g.player ? !g.dead : !tgt.dead) iconOver(ctx, tgt, '#ff4030', 'buster'); };
+  return m;
+};
+
+MAKERS.dps = (def, b, s) => {
+  const g = G(), Wr = W(), at = g.t + def.cast;
+  if (s.light || Wr.shield) return null;
+  // the shield: the cast's seconds of the hero's blows (its rate of late, as at the raid's 권장 전투력) and of the raiders' (they count dpsAi)
+  const r = rateNow(s), rec = Wr.recCp && Wr.heroCp ? clamp(Math.pow(Wr.recCp / Wr.heroCp, MECH.dpsCpExp), 0.7, 1.8) : 1;
+  const hp = def.cast * (MECH.dpsHero * r.hero * rec + MECH.dpsAi * r.ai) * (def.k || 1);
+  const sh = { hp, max: hp, kind: 'mech', name: def.name };
+  s.stat.log.push(['dps', +g.t.toFixed(1), Math.round(hp), Math.round(r.hero), Math.round(r.ai), +rec.toFixed(2)]);
+  Wr.shield = sh;
+  const m = base({ kind: 'dps', at, shield: sh, hard: 0, busyTo: at });
+  m.tick = () => {
+    const t = G().t;
+    // (피의 제단: the altar's apparition — 날개 달린 관 — behind the boss while the rite is cast)
+    if (s.theme.altar && sh.hp > 0 && t >= (m.altarAt || 0) && A.fxOk(s.theme.altar)) { m.altarAt = t + 2.4; A.addFx(s.theme.altar, b.x, b.y - 40 - (b.m ? b.m.h * b.scale * 0.6 : 120), { scale: 1.2, must: true }); }
+    if (sh.hp <= 0) {
+      m.done = true;
+      if (Wr.shield === sh) Wr.shield = null;
+      Wr.exposed = t + 6;
+      b.stun = Math.max(b.stun || 0, 3);
+      S().cast = null;
+      A.banner(`${def.name} 파괴! 보스가 휘청인다. 6초간 피해 +30%`);
+      A.floatText(b.x, b.y - 140, '보호막 파괴!', '#9ad8ff', true);
+      if (A.fxOk(A.FX.shield)) A.addFx(A.FX.shield, b.x, b.y - 60, { scale: 2.4, must: true });
+      s.stat.ok++; s.stat.dpsOk = (s.stat.dpsOk || 0) + 1;
+      s.stat.log.push(['dpsOk', +t.toFixed(1), +(at - t).toFixed(1)]);
+      S().next = Math.max(S().next, t + 4);
+      return;
+    }
+    if (t < at) return;
+    m.done = true;
+    if (Wr.shield === sh) Wr.shield = null;
+    for (const o of bodies()) hurt(o, isHero(o) ? MECH.dpsFail : MECH.dpsFailMate, 'dps');
+    A.banner(`${def.name}! 보호막을 깨지 못했다`);
+    A.shake(0.8);
+    A.dark(0.5);
+    burstOver(s, bodies().map(o => [o.tx, o.ty]), s.theme.zone, 1.2, 12);
+    if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y, { scale: 1.6, must: true, anchor: 'bottom' });
+    s.stat.fail++; s.stat.dpsFail = (s.stat.dpsFail || 0) + 1;
+    s.stat.log.push(['dpsFail', +t.toFixed(1), +(sh.hp / sh.max).toFixed(2)]);
+  };
+  m.draw = ctx => ringAt(ctx, b.x, b.y, (b.foot || 0) + 1.6, '122,208,255', 1 - sh.hp / sh.max, false, true);
+  return m;
+};
+
+MAKERS.adds = (def, b, s) => {
+  if (s.light) return null;
+  const g = G(), Wr = W(), at = g.t + def.cast, list = [];
+  const r = rateNow(s), rec = Wr.recCp && Wr.heroCp ? clamp(Math.pow(Wr.recCp / Wr.heroCp, MECH.dpsCpExp), 0.7, 1.8) : 1;
+  const m = base({ kind: 'adds', at, list, hard: 0, hold: false });
+  m.spawned = false;
+  m.tick = dt => {
+    const t = G().t;
+    if (!m.spawned) {
+      if (t < at) return;
+      m.spawned = true;
+      for (let i = 0; i < (def.n || 2); i++) {
+        const sp = A.raidSpot(3, 6);
+        const mon = (def.unit && A.monster(def.unit)) || A.pickMonster(true);
+        const e = sp && A.addEnemy(mon, 'champ', { name: def.unit ? def.name : def.kind === 'heal' ? '치유의 권속' : '수호의 권속', scale: def.unit ? 1 : 1.3 }, 0, sp);
+        if (!e) continue;
+        e.hp = e.maxHp = Math.max(1, MECH.addsHp * r.hero * rec + 2 * r.ai * 0.2);
+        e.mechAdd = def.kind;
+        e.dmg *= 0.6;
+        list.push(e);
+      }
+      m.until = t + def.sec;
+      if (!list.length) { m.done = true; return; }
+      A.say(`${def.name}: 표시된 권속을 먼저 쓰러뜨리세요! (${def.sec}초)`, 'warn');
+      return;
+    }
+    const live = list.filter(e => e.hp > 0 && G().enemies.includes(e));
+    if (!live.length) { m.done = true; s.stat.ok++; A.banner(`${def.name} 처치!`); return; }
+    if (def.kind === 'heal' && !(b.stun > 0)) b.hp = Math.min(b.maxHp, b.hp + b.maxHp * MECH.addsHeal * live.length * (dt || 0));
+    if (t >= m.until) {
+      m.done = true;
+      for (const e of live) { A.kill(e); }
+      raidWide(MECH.addsBoom * live.length, 'adds');
+      A.banner(`${def.name}이 폭주했다!`);
+      A.shake(0.4);
+      s.stat.fail++;
+    }
+  };
+  m.cost = () => 0;
+  m.draw = ctx => { for (const e of list) if (e.hp > 0) ringAt(ctx, e.x, e.y, 1, def.kind === 'heal' ? '120,255,140' : '120,200,255', 1, false); };
+  m.over = ctx => { for (const e of list) if (e.hp > 0) iconOver(ctx, e, def.kind === 'heal' ? '#78ff8c' : '#78c8ff', 'add'); };
+  m.guard = () => (def.kind === 'shield' && list.some(e => e.hp > 0) ? 0.35 : 1);
+  return m;
+};
+
+/** Every body dragged in (n tiles toward the boss) or thrown out (knock: n tiles away). */
+function carryAll(b, n, away) {
+  const g = G();
+  for (const o of bodies()) {
+    const dx = o.tx - b.tx, dy = o.ty - b.ty, d = Math.hypot(dx, dy) || 1;
+    const ux = dx / d * (away ? 1 : -1), uy = dy / d * (away ? 1 : -1);
+    let tx = o.tx, ty = o.ty;
+    const steps = away ? n : Math.min(n, Math.max(0, d - (b.foot || 0) - 1));
+    let fell = false;
+    for (let k = 1; k <= steps; k++) {
+      const x = Math.round(o.tx + ux * k), y = Math.round(o.ty + uy * k);
+      if (!openT(x, y)) { fell = away; break; }
+      tx = x; ty = y;
+    }
+    if (tx !== o.tx || ty !== o.ty) A.carry(o, tx, ty);
+    o.mechFell = fell;
+  }
+  A.shake(0.4);
+}
+MAKERS.pull = (def, b, s) => {
+  const g = G(), at = g.t + def.cast, r = (def.r || 3) + (b.foot || 0);
+  const m = base({ kind: 'pull', at, hard: MECH.hard.pull });
+  const bite = zone(circleT(b.tx, b.ty, r), at + 1.9, { fxN: 6 });
+  m.zones.push(bite);
+  const run = zoneRun(m, s, MECH.zone, null);
+  let pulled = false;
+  const tk = run.tick;
+  run.tick = () => {
+    if (!pulled && G().t >= at) {
+      pulled = true;
+      carryAll(b, def.n || 3, false);
+      if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y, { scale: 1.2, must: true, anchor: 'bottom' });
+      A.banner(`${def.name}! 원 밖으로 걸어 나가라`);
+    }
+    tk();
+  };
+  run.cost = (x, y) => { const t = G().t; return bite.set.has(dk(x, y)) && pulled ? 10 : !pulled && Math.hypot(x - b.tx, y - b.ty) < r + (def.n || 3) + 0.5 ? 3 : 0; };
+  run.at = at; run.end = bite.at;
+  return run;
+};
+MAKERS.devour = (def, b, s) => {
+  // 도철: dragged in, then the maw bites round it — and a stack on the hero to meet outside it
+  const pm = MAKERS.pull(def, b, s);
+  const st = MAKERS.stack({ ...def, on: 'hero', r: 1.6, cast: def.cast + 2.6 }, b, s);
+  pm.t0 = st.t0 = G().t;
+  const both = base({ kind: 'devour', at: pm.at, end: st.at, hard: MECH.hard.pull + 0.04 });
+  both.tick = dt => { if (!pm.done) pm.tick(dt); if (!st.done) st.tick(dt); both.done = pm.done && st.done; };
+  both.cost = (x, y, body) => pm.cost(x, y, body) + (G().t > pm.at ? st.cost(x, y, body) : 0);
+  both.draw = ctx => { pm.draw(ctx); if (G().t > pm.at - 0.5) st.draw(ctx); };
+  both.over = ctx => { st.over(ctx); };
+  both.parts = [pm, st];
+  return both;
+};
+MAKERS.knock = (def, b, s) => {
+  // thrown n tiles out from the boss; a burning ring past `ring` tiles (and the void, and the pools) strikes who lands there
+  const g = G(), at = g.t + def.cast, n = def.n || 4, R = (def.ring || 8) + (b.foot || 0);
+  const m = base({ kind: 'knock', at, hard: MECH.hard.knock });
+  const ring = zone(ringT(b.tx, b.ty, R, R + 5), at + 0.35, { fxN: 8 });
+  m.zones.push(ring);
+  const run = zoneRun(m, s, MECH.knock, null);
+  let thrown = false;
+  const tk = run.tick;
+  run.tick = () => {
+    if (!thrown && G().t >= at) {
+      thrown = true;
+      carryAll(b, n, true);
+      for (const o of bodies()) if (o.mechFell) { hurt(o, MECH.knock, 'knock'); o.mechFell = false; if (isHero(o)) { noteHero(s, 'void'); A.floatText(o.x, o.y - 70, '허공에 떨어졌다!', '#ff7050', true); } }
+      if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y, { scale: 1.3, must: true, anchor: 'bottom' });
+    }
+    tk();
+  };
+  run.cost = (x, y) => {
+    if (thrown) return ring.set.has(dk(x, y)) ? 10 : 0;
+    const dx = x - b.tx, dy = y - b.ty, d = Math.hypot(dx, dy) || 1;
+    let lx = x, ly = y;
+    for (let k = 1; k <= n; k++) { const nx = Math.round(x + dx / d * k), ny = Math.round(y + dy / d * k); if (!openT(nx, ny)) return 10; lx = nx; ly = ny; }
+    return ring.set.has(dk(lx, ly)) || S().haz.has(dk(lx, ly)) ? 9 : 0;
+  };
+  run.draw = ctx => {
+    drawZone(ctx, s, ring);
+    if (!thrown) {
+      // arrows out from the boss: the way they will be thrown
+      const k = prog(run);
+      ctx.save();
+      ctx.strokeStyle = `rgba(${s.theme.rgb},${0.5 + 0.4 * k})`;
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4, r0 = ((b.foot || 0) + 1.5) * TILE, r1 = r0 + n * TILE * (0.4 + 0.6 * k);
+        const x0 = b.x + Math.cos(a) * r0, y0 = b.y + Math.sin(a) * r0 * 0.7, x1 = b.x + Math.cos(a) * r1, y1 = b.y + Math.sin(a) * r1 * 0.7;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        const ha = Math.atan2(y1 - y0, x1 - x0);
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - Math.cos(ha - 0.5) * 12, y1 - Math.sin(ha - 0.5) * 12); ctx.moveTo(x1, y1); ctx.lineTo(x1 - Math.cos(ha + 0.5) * 12, y1 - Math.sin(ha + 0.5) * 12); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  };
+  run.at = at; run.end = ring.at;
+  return run;
+};
+MAKERS.tether = (def, b, s) => {
+  if (s.light) return null;
+  const g = G(), p = g.player, at = g.t + def.cast + def.sec;
+  let to = null;
+  if (def.to === 'raider') {
+    const pool = g.party.filter(m => !m.hero && !m.dead && !m.down && m.hp > 0 && m.role !== 'tank' && Math.hypot(m.tx - p.tx, m.ty - p.ty) < 9);
+    to = pool.length ? pick(pool) : null;
+  }
+  const anchor = to || b, need = def.need || 7;
+  const m = base({ kind: 'tether', at, to: anchor, need, hard: MECH.hard.tether, held: 0 });
+  m.tick = dt => {
+    const t = G().t;
+    if (g.dead) { m.done = true; return; }
+    if (anchor !== b && (anchor.dead || !(anchor.hp > 0))) { m.done = true; return; }
+    const d = Math.hypot(p.tx - anchor.tx, p.ty - anchor.ty);
+    m.held = d >= need ? m.held + dt : 0;
+    if (m.held >= 1) {
+      m.done = true;
+      A.banner(`${def.name}을 끊었다!`);
+      A.floatText(p.x, p.y - 90, '사슬 끊음!', '#ffe08a', true);
+      if (A.fxOk(s.theme.hit)) A.addFx(s.theme.hit, (p.x + anchor.x) / 2, (p.y + anchor.y) / 2 - 20, { scale: 1.6, must: true });
+      s.stat.ok++;
+      return;
+    }
+    if (t < at) return;
+    m.done = true;
+    hurt(p, MECH.tether, 'tether');
+    noteHero(s, 'tether');
+    if (anchor !== b) hurt(anchor, MECH.tether * 1.2, 'tether');
+    b.hp = Math.min(b.maxHp, b.hp + b.maxHp * MECH.tetherHeal);
+    A.banner(`${def.name}! 제물이 바쳐져 보스가 피를 마신다`);
+    A.floatText(b.x, b.y - 140, `+${Math.round(MECH.tetherHeal * 100)}%`, '#78ff8c', true);
+    if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, p.x, p.y, { scale: 1, must: true, anchor: 'bottom' });
+    s.stat.fail++; s.stat.heroFail = (s.stat.heroFail || 0) + 1;
+  };
+  m.cost = (x, y, body) => (isHero(body) ? (Math.hypot(x - anchor.tx, y - anchor.ty) < need ? 7 : 0) : body === anchor ? (Math.hypot(x - p.tx, y - p.ty) < need ? 6 : 0) : 0);
+  m.draw = ctx => {
+    if (g.dead) return;
+    const d = Math.hypot(p.tx - anchor.tx, p.ty - anchor.ty), k = clamp(d / need, 0, 1);
+    ctx.save();
+    ctx.strokeStyle = `rgba(${s.theme.rgb},${0.55 + 0.35 * Math.sin(G().t * 10)})`;
+    ctx.lineWidth = 4 - 2 * k;
+    ctx.setLineDash([12, 6]);
+    ctx.lineDashOffset = -G().t * 50;
+    ctx.beginPath(); ctx.moveTo(p.x, p.y - 26); ctx.lineTo(anchor.x, anchor.y - (anchor === b ? 60 : 26)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  };
+  m.over = ctx => {
+    if (g.dead) return;
+    const d = Math.hypot(p.tx - anchor.tx, p.ty - anchor.ty);
+    A.text(ctx, d >= need ? '끊는 중…' : `${Math.max(0, Math.ceil(m.at - G().t))}초 ${Math.floor(d)}/${need}칸`, (p.x + anchor.x) / 2, (p.y + anchor.y) / 2 - 30, d >= need ? '#ffe08a' : '#ff9a7a');
+    iconOver(ctx, p, '#ff4060', 'tether');
+  };
+  m.end = at;
+  return m;
+};
+MAKERS.pools = (def, b, s) => {
+  // blood welling under some of the raid (and the hero): a lasting hazard that spreads a ring every 10 s, three rings at most
+  const g = G(), at = g.t + def.cast, spots = [];
+  const cand = [g.player, ...g.party.filter(m => !m.hero && !m.dead && m.hp > 0)].sort(() => Math.random() - 0.5);
+  for (const c of cand) {
+    if (spots.length >= (def.n || 3)) break;
+    if (!spots.some(q => Math.hypot(q[0] - c.tx, q[1] - c.ty) < 5) && Math.hypot(c.tx - b.tx, c.ty - b.ty) > (b.foot || 0) + 2) spots.push([c.tx, c.ty]);
+  }
+  const m = base({ kind: 'pools', at, hard: MECH.hard.zone });
+  const first = zone(spots.flatMap(([x, y]) => circleT(x, y, 1)), at, { fxN: 6 });
+  m.zones.push(first);
+  const run = zoneRun(m, s, MECH.zone * 0.6, () => { for (const [x, y] of spots) s.pools.push({ x, y, r: 1, t0: G().t, grow: G().t + 10 }); hazBuild(s); });
+  run.at = at; run.end = at;
+  return run;
+};
+MAKERS.shrink = (def, b, s) => {
+  const g = G(), at = g.t + def.cast;
+  const m = base({ kind: 'shrink', at, hard: MECH.hard.zone });
+  const c = [b.tx, b.ty], R = def.R || 12;
+  const z = zone(ringT(c[0], c[1], R, R + 14), at, { fxN: 10 });
+  m.zones.push(z);
+  const run = zoneRun(m, s, MECH.zone * 0.5, () => { s.shrinkR = R; s.shrinkC = c; hazBuild(s); });
+  run.at = at; run.end = at;
+  return run;
+};
+
+// ---------------------------------------------------------------- lasting hazards (pools, the closing dark)
+function hazBuild(s) {
+  const h = new Map(), g = G();
+  for (const q of s.pools) for (const [x, y] of circleT(q.x, q.y, q.r)) if (openT(x, y)) h.set(dk(x, y), { made: q.t0, haz: true });
+  if (s.shrinkR) { const [cx, cy] = s.shrinkC; for (const [x, y] of ringT(cx, cy, s.shrinkR, s.shrinkR + 14)) if (openT(x, y)) h.set(dk(x, y), { made: g.t, haz: true, edge: true }); }
+  s.haz = h;
+  s.hazSig++;
+  W().mechDanger = h;
+  W().mechSig = s.hazSig;
+}
+function hazTick(s, t) {
+  let grew = false;
+  for (const q of s.pools) if (t >= q.grow && q.r < 2) { q.r++; q.grow = t + 12; grew = true; }
+  // (the oldest pools dry after a minute and a half: the altar never all blood)
+  const before = s.pools.length;
+  s.pools = s.pools.filter(q => t - q.t0 < 90);
+  if (grew || s.pools.length !== before) hazBuild(s);
+  if (!s.haz.size || t < s.hazAt) return;
+  s.hazAt = t + 0.5;
+  for (const o of bodies()) if (s.haz.has(dk(o.tx, o.ty))) { hurt(o, MECH.pool, 'pool'); if (isHero(o)) noteHero(s, 'pool'); }
+}
+
+// ---------------------------------------------------------------- soft enrage
+function softEnrage(s, b, t) {
+  const g = G();
+  if (!g.enraged || !s.tl.enrage) return;
+  if (!s.enrAt) { s.enrAt = t + 12; return; }
+  if (t < s.enrAt || busy()) return;
+  s.enrAt = t + 9;
+  const k = MECH.enrage[0] + MECH.enrage[1] * s.enrN++;
+  A.banner(`${g.boss.name}: ${s.tl.enrage} ${s.enrN}`);
+  b.bubble = { text: `${s.tl.enrage}!`, t };
+  raidWide(k, 'enrage');
+  A.shake(0.5);
+  A.dark(0.25);
+  if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y, { scale: 1.5, must: true, anchor: 'bottom' });
+}
+
+// ---------------------------------------------------------------- the rates (for the DPS check's shield and the adds' life)
+function sampleRates(s, t) {
+  const Wr = W(), b = s.b;
+  if (Wr.shield) return; // (a shield takes the blows: the boss's life stands still)
+  if (s.rates.length && t - s.rates[s.rates.length - 1].t < 1) return;
+  s.rates.push({ t, hero: Wr.heroBoss || 0, lost: b.maxHp - b.hp, dead: G().dead });
+  while (s.rates.length > 26) s.rates.shift();
+}
+function rateNow(s) {
+  const r = s.rates, Wr = W();
+  const fallback = { hero: (A.heroRate ? A.heroRate() : 1) * 0.6, ai: 1 };
+  if (r.length < 6) return { hero: fallback.hero, ai: Math.max(1, fallback.hero) };
+  const a = r[0], z = r[r.length - 1], dt = Math.max(1, z.t - a.t);
+  const hero = Math.max(0, z.hero - a.hero) / dt, all = Math.max(0, z.lost - a.lost) / dt;
+  // (the raiders' own blows: all the boss lost less the hero's; a shield takes them at a quarter, MECH.dpsAi)
+  return { hero: Math.max(hero, fallback.hero * 0.5), ai: Math.max(0, all - hero) };
+}
+
+// ---------------------------------------------------------------- the solver (where to stand) and the raiders
+/** The best tile for a body about its own: the sum of the mechanics' costs, a little for every step. */
+function bestTile(body, R = 7) {
+  const s = S();
+  if (!s || (!s.list.length && !s.haz.has(dk(body.tx, body.ty)))) return null;
+  const bx = body.tx, by = body.ty, b = s.b, foot = (b && b.foot) || 0;
+  // (the boss's own red floor falling soon counts too: a mechanic's tile is no good under a blow)
+  let red = null;
+  for (const mk of G().marks) if (!mk.done && mk.at - G().t < 1.6) { red = red || new Set(); for (const [x, y] of mk.tiles) red.add(dk(x, y)); }
+  let best = null, bc = 1e9, here = 0;
+  for (let dx = -R; dx <= R; dx++) for (let dy = -R; dy <= R; dy++) {
+    const x = bx + dx, y = by + dy;
+    if (!openT(x, y)) continue;
+    if (b && Math.max(Math.abs(x - b.tx), Math.abs(y - b.ty)) <= foot && (dx || dy)) continue;
+    let c = Math.max(Math.abs(dx), Math.abs(dy)) * 0.35;
+    for (const m of s.list) c += m.cost(x, y, body);
+    if (s.haz.has(dk(x, y))) c += 6;
+    if (red && red.has(dk(x, y))) c += 9;
+    if (!dx && !dy) here = c;
+    if (c < bc - 1e-6) { bc = c; best = [x, y]; }
+  }
+  if (!best || here - bc < 0.5) return null;
+  return best;
+}
+/** The raiders by their knack: those who read the mechanic walk to the solver's tile. */
+function raidersFollow(s, t) {
+  if (!s.list.length || t < (s.followAt || 0)) return;
+  s.followAt = t + 0.45;
+  const g = G(), Wr = W();
+  const live = s.list.filter(m => !m.done && (m.end || m.at) > t - 0.05);
+  if (!live.length) return;
+  const raiders = g.party.filter(m => !m.hero && !m.dead && !m.down && m.hp > 0);
+  for (const m of live) {
+    if (!m.read) {
+      m.read = new Map();
+      const hard = m.hard || 0;
+      for (const o of raiders) m.read.set(o, { ok: Math.random() < clamp((o.dodge || 0.7) - hard, MECH.lo, MECH.hi), at: m.t0 + (o.react || 0.25) + MECH.react + Math.random() * 0.3 });
+      if (m.assign) m.assign(raiders.filter(o => m.read.get(o).ok && o.role !== 'tank'));
+    }
+  }
+  for (const o of raiders) {
+    // close to the fight only (a raider at the camp has nothing to read)
+    if (b2(o, s.b) > 16) continue;
+    let ok = false;
+    for (const m of live) { const r = m.read.get(o); if (r && r.ok && t >= r.at) { ok = true; break; } }
+    if (!ok) continue;
+    // (a raider given a place — its tower, the stack it joins — walks there; else the solver's tile about it)
+    let to = null;
+    for (const m of live) if (m.goal && (to = m.goal(o))) break;
+    if (to && Math.hypot(to[0] - o.tx, to[1] - o.ty) < 1.2) to = bestTile(o, 2) || [o.tx, o.ty];
+    if (!to) to = bestTile(o, 6);
+    if (to) o.taskGo = { at: to, until: t + 0.9 };
+    else if (o.taskGo && o.taskGo.mech) o.taskGo = null;
+    if (o.taskGo) o.taskGo.mech = true;
+  }
+  for (const o of raiders) if (o.mechTower && !live.some(m => m.towers && m.towers.includes(o.mechTower))) o.mechTower = null;
+}
+const b2 = (a, b) => Math.hypot(a.tx - b.tx, a.ty - b.ty);
+
+// ---------------------------------------------------------------- drawing
+const prog = m => clamp((G().t - m.t0) / Math.max(0.1, m.at - m.t0), 0, 1);
+/** A zone on the floor: tinted tiles, the fill sweeping in its order as the blow comes, the outline; numbers, arrows. */
+function drawZone(ctx, s, z, dim = false) {
+  const g = G(), t = g.t;
+  if (z.fell) return;
+  if (dim) {
+    // a later blow of the run: its outline and number only
+    const e = edges(z);
+    ctx.strokeStyle = `rgba(${s.theme.rgb},0.35)`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < e.length; i += 4) { ctx.moveTo(e[i] * TILE, e[i + 1] * TILE); ctx.lineTo(e[i + 2] * TILE, e[i + 3] * TILE); }
+    ctx.stroke();
+    if (z.num) { const far = z.tiles.reduce((a, q) => (q[2] > a[2] ? q : a), z.tiles[0]); if (far) A.text(ctx, String(z.num), far[0] * TILE + TILE / 2, far[1] * TILE + TILE / 2 + 6, 'rgba(255,220,190,0.8)', 1.4); }
+    return;
+  }
+  const k = clamp((t - (z.made || t)) / Math.max(0.1, z.at - (z.made || t)), 0, 1), rgb = s.theme.rgb;
+  const v = A.view(), x0 = v[0] / TILE - 1, y0 = v[1] / TILE - 1, x1 = (v[0] + v[2]) / TILE + 1, y1 = (v[1] + v[3]) / TILE + 1;
+  const soon = z.at - t < 1.8;
+  ctx.fillStyle = `rgba(${rgb},${soon ? 0.2 : 0.11})`;
+  for (const [x, y] of z.tiles) if (x >= x0 && x <= x1 && y >= y0 && y <= y1) ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+  ctx.fillStyle = `rgba(${rgb},${soon ? 0.36 : 0.18})`;
+  for (const [x, y, o] of z.tiles) if (o <= k && x >= x0 && x <= x1 && y >= y0 && y <= y1) ctx.fillRect(x * TILE + 3, y * TILE + 3, TILE - 6, TILE - 6);
+  const e = edges(z);
+  ctx.strokeStyle = `rgba(${rgb},${soon ? 0.95 : 0.6})`;
+  ctx.lineWidth = soon ? 3 : 2;
+  ctx.beginPath();
+  for (let i = 0; i < e.length; i += 4) { ctx.moveTo(e[i] * TILE, e[i + 1] * TILE); ctx.lineTo(e[i + 2] * TILE, e[i + 3] * TILE); }
+  ctx.stroke();
+  if (z.safe) for (const [x, y] of z.safe) {
+    ctx.fillStyle = `rgba(255,230,140,${0.25 + 0.15 * Math.sin(t * 8)})`;
+    ctx.fillRect((x - 1) * TILE, (y - 1) * TILE, 3 * TILE, 3 * TILE);
+    ctx.strokeStyle = 'rgba(255,230,140,0.95)'; ctx.lineWidth = 3; ctx.strokeRect((x - 1) * TILE + 2, (y - 1) * TILE + 2, 3 * TILE - 4, 3 * TILE - 4);
+  }
+  if (z.lit) for (const [x, y] of z.lit) {
+    ctx.fillStyle = `rgba(255,240,180,${0.22 + 0.1 * Math.sin(t * 6)})`;
+    ctx.beginPath(); ctx.ellipse(x * TILE + TILE / 2, y * TILE + TILE / 2, 1.8 * TILE + TILE / 2, (1.8 * TILE + TILE / 2) * 0.95, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  if (z.num) {
+    // its turn's number, at the tile of the zone farthest out on its way
+    const far = z.tiles.reduce((a, q) => (q[2] > a[2] ? q : a), z.tiles[0]);
+    if (far) A.text(ctx, String(z.num), far[0] * TILE + TILE / 2, far[1] * TILE + TILE / 2 + 6, soon ? '#fff' : '#ffd0a0', 2);
+  }
+  if (z.arrow) {
+    const [dx, dy] = z.arrow, b = S().b, cx = b.x + dx * 3 * TILE, cy = b.y + dy * 3 * TILE;
+    A.text(ctx, dx > 0 ? '▶' : dx < 0 ? '◀' : dy > 0 ? '▼' : '▲', cx, cy, `rgba(${rgb},1)`, 2.4);
+  }
+}
+/** A ring on the ground about (x, y), r tiles; filling (k) as the blow comes. */
+function ringAt(ctx, x, y, r, rgb, k, fill, arrows = false) {
+  const R = r * TILE + TILE / 2, ry = R; // (a circle on the square tiles: the tiles inside are the tiles struck)
+  ctx.save();
+  ctx.fillStyle = `rgba(${rgb},${fill ? 0.12 : 0.08})`;
+  ctx.beginPath(); ctx.ellipse(x, y - 4, R, ry, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = `rgba(${rgb},0.28)`;
+  ctx.beginPath(); ctx.ellipse(x, y - 4, R * k, ry * k, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = `rgba(${rgb},0.95)`;
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(x, y - 4, R, ry, 0, 0, Math.PI * 2); ctx.stroke();
+  if (arrows) {
+    // four arrows pointing in (a stack: come here)
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + G().t * 0.8, ax = x + Math.cos(a) * (R + 10), ay = y - 4 + Math.sin(a) * (ry + 8);
+      ctx.beginPath(); ctx.moveTo(ax - Math.cos(a) * 14, ay - Math.sin(a) * 9); ctx.lineTo(ax + Math.cos(a + 0.6) * 9, ay + Math.sin(a + 0.6) * 6); ctx.lineTo(ax + Math.cos(a - 0.6) * 9, ay + Math.sin(a - 0.6) * 6); ctx.closePath();
+      ctx.fillStyle = `rgba(${rgb},0.95)`; ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+/** A tower: its circle, filling; a beam of light over it; the hero's gold. */
+function towerAt(ctx, s, q, r, k, m) {
+  const x = q.x * TILE + TILE / 2, y = q.y * TILE + TILE / 2, rgb = q.hero ? '255,215,80' : s.theme.rgb;
+  const inside = q.hero ? !G().dead && m.inT(G().player, q) : bodies().some(o => m.inT(o, q));
+  ringAt(ctx, x, y + 4, r, rgb, k, inside); // (y + 4: ringAt draws at y − 4, the tile's middle)
+}
+function towerTop(ctx, s, q, k, m) {
+  const g = G(), x = q.x * TILE + TILE / 2, y = q.y * TILE + TILE / 2 + 4, rgb = q.hero ? '255,215,80' : s.theme.rgb;
+  const H = 150 + 40 * k, w = (1.2 * TILE + TILE / 2) * 0.9;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const gr = ctx.createLinearGradient(0, y - H, 0, y);
+  gr.addColorStop(0, `rgba(${rgb},0)`);
+  gr.addColorStop(1, `rgba(${rgb},${0.18 + 0.2 * k})`);
+  ctx.fillStyle = gr;
+  ctx.fillRect(x - w, y - H, w * 2, H);
+  ctx.restore();
+  const n = q.hero ? (!g.dead && m.inT(g.player, q) ? 1 : 0) : bodies().filter(o => m.inT(o, q)).length;
+  A.text(ctx, q.hero ? (n ? '나의 탑 ✔' : '나의 탑') : `${n}/${q.need}`, x, y - H + 18, q.hero ? '#ffe08a' : n >= q.need ? '#fff' : '#ff9a7a', 1.1);
+}
+/** An icon over a body's head: the mechanic it bears. */
+function iconOver(ctx, o, col, kind) {
+  const h = o.m ? o.m.h * (o.scale || 1) : 58, x = o.x, y = o.y - h - 30 + Math.sin(G().t * 6) * 3;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  if (kind === 'spread') { ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill(); }
+  else if (kind === 'stack') { for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) { ctx.moveTo(x + Math.cos(a) * 9, y + Math.sin(a) * 9); ctx.lineTo(x + Math.cos(a) * 3, y + Math.sin(a) * 3); } ctx.stroke(); }
+  else if (kind === 'buster') { ctx.moveTo(x - 7, y - 7); ctx.lineTo(x + 7, y + 7); ctx.moveTo(x + 7, y - 7); ctx.lineTo(x - 7, y + 7); ctx.stroke(); }
+  else if (kind === 'add') { ctx.moveTo(x, y - 9); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 9); ctx.lineTo(x - 8, y); ctx.closePath(); ctx.fill(); }
+  else { ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.restore();
+}
+/** Under the bodies: the zones, rings, towers, tethers, the lasting hazards, a moment's flash where a zone fell. */
+function drawGround(ctx) {
+  const s = S();
+  if (!s) return;
+  const g = G(), t = g.t;
+  if (s.haz.size) {
+    const v = A.view(), x0 = v[0] / TILE - 1, y0 = v[1] / TILE - 1, x1 = (v[0] + v[2]) / TILE + 1, y1 = (v[1] + v[3]) / TILE + 1;
+    ctx.fillStyle = `rgba(${s.theme.rgb},${0.3 + 0.08 * Math.sin(t * 3)})`;
+    for (const k of s.haz.keys()) { const x = Math.floor(k / 10000) - 1000, y = (k % 10000) - 1000; if (x >= x0 && x <= x1 && y >= y0 && y <= y1) ctx.fillRect(x * TILE, y * TILE, TILE, TILE); }
+  }
+  for (const m of s.list) m.draw(ctx);
+  s.flash = s.flash.filter(f => t - f.t < 0.45);
+  for (const f of s.flash) {
+    const a = 0.45 * (1 - (t - f.t) / 0.45);
+    ctx.fillStyle = `rgba(255,240,200,${a.toFixed(3)})`;
+    for (const [x, y] of f.z.tiles) ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+  }
+  // the boss casting: a ring of its colour under it
+  if (s.cast && s.cast.at > t && s.b.hp > 0) {
+    const k = clamp((t - s.cast.t0) / Math.max(0.1, s.cast.at - s.cast.t0), 0, 1);
+    ringAt(ctx, s.b.x, s.b.y, (s.b.foot || 0) + 0.8, s.theme.rgb, k, false);
+  }
+}
+/** Over the bodies: the icons, the counts, the dark of an eclipse with its lit holes, the shadow copies. */
+function drawOver(ctx) {
+  const s = S();
+  if (!s) return;
+  const g = G(), t = g.t;
+  for (const m of s.list) {
+    m.over(ctx);
+    if (m.clones && !m.done) for (const c of m.clones) A.drawShadow(s.b, c.x * TILE + TILE / 2, c.y * TILE + TILE - 6, 0.5 + 0.2 * Math.sin(t * 5));
+    for (const z of m.zones) if (z.dark && !z.fell) {
+      const k = clamp((t - z.made) / Math.max(0.1, z.at - z.made), 0, 1), v = A.view();
+      ctx.save();
+      ctx.fillStyle = `rgba(0,0,8,${(0.3 + 0.45 * k).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.rect(v[0], v[1], v[2], v[3]);
+      for (const [x, y] of z.lit) { const cx = x * TILE + TILE / 2, cy = y * TILE + TILE / 2, R = 1.8 * TILE + TILE / 2; ctx.moveTo(cx + R, cy); ctx.ellipse(cx, cy, R, R * 0.95, 0, 0, Math.PI * 2); }
+      ctx.fill('evenodd');
+      ctx.restore();
+    }
+    // the outline again over the bodies (a zone under a big boss is still seen)
+    for (const z of m.zones) if (!z.fell && z.at - t < 1.8) {
+      const e = edges(z);
+      ctx.strokeStyle = `rgba(${s.theme.rgb},0.55)`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < e.length; i += 4) { ctx.moveTo(e[i] * TILE, e[i + 1] * TILE); ctx.lineTo(e[i + 2] * TILE, e[i + 3] * TILE); }
+      ctx.stroke();
+    }
+  }
+}
+/** The cast bar's state for the boss bar (game.js syncUlt): name, 0..1, the shield's share left. */
+function castHud() {
+  const s = S(), g = G();
+  if (!s || !s.cast) return null;
+  const c = s.cast, t = g.t;
+  if (t > c.at + 0.6 && !(c.shield && W().shield === c.shield)) { if (t > c.at + 0.6) s.cast = null; return null; }
+  return { name: c.name, k: clamp((t - c.t0) / Math.max(0.1, c.at - c.t0), 0, 1), left: Math.max(0, c.at - t), shield: c.shield && W().shield === c.shield ? Math.max(0, c.shield.hp / c.shield.max) : null };
+}
+
+// ---------------------------------------------------------------- for others
+/** war.js raidGuarded: the boss's guard while shield adds stand. */
+function guard() { const s = S(); if (!s) return 1; let k = 1; for (const m of s.list) if (m.guard) k *= m.guard(); return k; }
+/** game.js onRed / War.heroHolds: the hero stands where a mechanic wants it (hold ground: no auto dash), or on its red. */
+function holds(x, y) {
+  const s = S();
+  if (!s || !s.list.length) return false;
+  return true;
+}
+function danger(x, y) {
+  const s = S();
+  if (!s) return false;
+  const k = dk(x, y);
+  if (s.haz.has(k)) return true;
+  for (const m of s.list) for (const z of m.zones) if (!z.fell && z.set.has(k)) return true;
+  return false;
+}
+/** The bot's view (test): where the solver puts the hero, and the mechanics now. */
+function botView() {
+  const s = S(), g = G();
+  if (!s) return null;
+  return { to: g.dead ? null : bestTile(g.player, 8), list: s.list.filter(m => m.kind !== 'adds' && m.kind !== 'dps').map(m => ({ kind: m.kind, name: m.name, at: m.at, t0: m.t0 })), adds: s.list.some(m => m.kind === 'adds' && m.spawned) };
+}
+function fxIds(id) {
+  const d = RAID_MECH[id], out = new Set();
+  const themes = d ? [d.theme, ...(d.floors || []).map(f => f.theme), d.lord && d.lord.theme].filter(Boolean) : [OLD_THEME[id]].filter(Boolean);
+  for (const th of themes) { const T = THEMES[th]; if (T) for (const k of ['zone', 'big', 'tower', 'spread', 'stack', 'hit', 'altar']) if (T[k]) out.add(T[k]); }
+  return [...out];
+}
+function stat() { const s = S(); return s ? s.stat : null; }
+/** The units a raid's mechanics call (its adds' own pictures), to load with the run. */
+function units(id) {
+  const d = RAID_MECH[id], out = new Set();
+  const tls = d ? [d, ...(d.floors || []), d.lord].filter(Boolean) : [];
+  for (const tl of tls) for (const ph of tl.P || []) for (const e of ph) if (e.unit) out.add(e.unit);
+  return [...out];
+}
+
+const RM = { units, start, on, busy, tick, drawGround, drawOver, castHud, guard, holds, danger, bestTile, botView, fxIds, stat, MECH, RAID_MECH };
+export function initRaidMech(api) {
+  A = api;
+  return RM;
+}

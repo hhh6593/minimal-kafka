@@ -408,7 +408,7 @@ export const LATE_SOURCE_GYEOK = {
   haewol: { st: 'freeze', weapon: 'binggyeol' }, sahwido: { st: 'bleed', weapon: 'saseong' }, raid_yonggung: { st: 'burn', weapon: 'hwasin' },
   sh_rift: { st: 'stun', weapon: 'gwimunsan' }, sh_beach: { st: 'para', weapon: 'nakroe' }, sh_grave: { st: 'bleed', weapon: 'heupyeol' }, sh_afterlife: { st: 'curse', weapon: 'honma' },
   raid_sahyung: { st: 'despair', weapon: 'gwimunhon' }, raid_asura: { st: 'para', weapon: 'noeryeong' }, raid_amheuk: { st: 'despair', weapon: 'jiok' },
-  ct_outskirts: { st: 'stun', weapon: 'turyeong' }, ct_ruins: { st: 'bleed', weapon: 'saseong' }, ct_front: { st: 'stun', weapon: 'gijeol' }, ct_downtown: { st: 'para', weapon: 'noeryeong' },
+  ct_outskirts: { st: 'stun', weapon: 'turyeong' }, ct_ruins: { st: 'bleed', weapon: 'saseong' }, ct_front: { st: 'stun', weapon: 'gijeol' }, ct_downtown: { st: 'para', weapon: 'noeryeong' }, raid_igye: { st: 'para', weapon: 'noeryeong' },
   ab_chapel: { st: 'curse', weapon: 'jeoju' }, ab_dungeon: { st: 'bleed', weapon: 'saseong' }, ab_cathedral: { st: 'despair', weapon: 'jiok' }, raid_abyss: { st: 'despair', weapon: 'gwimunsang' },
 };
 // (The 사신수's own 격 — 청린수폭, 주작비상, 주작의 불꽃, 백호의 맹렬, 현무의 철옹 — are the 사신수's and the

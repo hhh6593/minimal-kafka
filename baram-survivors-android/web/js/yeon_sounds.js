@@ -566,7 +566,8 @@ export const YEON_RAID_BGM = {
  "raid_sahyung": "nx_27_4beast_born_from_the_lava",
  "raid_asura": "nx_31_Sealed_Hwanse",
  "raid_amheuk": "bs_darkking",
- "raid_abyss": "BGM_Raid_Hell_3rdBoss"
+ "raid_abyss": "BGM_Raid_Hell_3rdBoss",
+ "raid_igye": "nx_23_Burning_the_passion"
 };
 
 // 효과음 겹침 (사용자 2026-11-28): sounds the build carries in several takes of the same thing (연's own numbered takes,

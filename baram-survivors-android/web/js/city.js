@@ -51,7 +51,7 @@ const armor = (id, kind, pic, name, base, o) => ({
 
 export const CITY = [
   gun('ak', 'AK-47', T.ak, 'haste', ['ct_outskirts', 'ct_ruins', 'ct_front']),
-  gun('laser', '우주레이저건', T.laser, 'boss', ['ct_downtown']),
+  gun('laser', '우주레이저건', T.laser, 'boss', ['ct_downtown', 'raid_igye']), // (이계의 문 레이드에서도, 2026-12-05)
   // 블랙라이더 (외곽 마을·폐허 교차로)
   armor('cr_ct_armor1', 'armor', '블랙라이더수트(남)', '블랙라이더수트', each(803378), { pow: T.a1, opt: 'life', needs: 'ct_outskirts',
     dropFrom: ['ct_outskirts', 'ct_ruins'], mats: { igye: 5, essence: 8, kalpa: 12, scroll: 1 }, gold: 20000 }),
@@ -64,9 +64,9 @@ export const CITY = [
     dropFrom: ['ct_front'], mats: { igye: 6, essence: 8, kalpa: 12, scroll: 1 }, gold: 22000 }),
   // 우주복 2088 (도심 — 이계 분대장)
   armor('cr_ct_armor3', 'armor', '우주복2088의상(남)', '우주복2088', each(2803325), { pow: T.a3, opt: 'life', needs: 'ct_downtown', from: 'cr_ct_armor2',
-    dropFrom: ['ct_downtown'], mats: { igye: 12, hyeoljeong: 4, essence: 12, kalpa: 20, scroll: 2 }, gold: 34000 }),
+    dropFrom: ['ct_downtown', 'raid_igye'], mats: { igye: 12, hyeoljeong: 4, essence: 12, kalpa: 20, scroll: 2 }, gold: 34000 }),
   armor('cr_ct_helm3', 'helmet', '우주탐사캡틴헬멧', '우주탐사캡틴헬멧', each(2803047), { pow: T.h3, opt: 'boss', needs: 'ct_downtown', from: 'cr_ct_helm2',
-    dropFrom: ['ct_downtown'], mats: { igye: 10, hyeoljeong: 3, essence: 10, kalpa: 15, scroll: 2 }, gold: 28000 }),
+    dropFrom: ['ct_downtown', 'raid_igye'], mats: { igye: 10, hyeoljeong: 3, essence: 10, kalpa: 15, scroll: 2 }, gold: 28000 }),
 ];
 
 /** Every picture these pieces show (tools/city_assets.py icons). */
