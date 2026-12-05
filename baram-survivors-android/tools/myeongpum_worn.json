@@ -158,7 +158,8 @@
  "a_weapon": {
   "item": "잔혹천사장미활",
   "cls": "archer",
-  "kind": "weapon"
+  "kind": "weapon",
+  "atkHue": [250, 12]
  },
  "l_weapon": {
   "item": "호령창귀영조",

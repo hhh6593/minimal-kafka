@@ -33,6 +33,22 @@ CFG = os.path.join(HERE, 'myeongpum_worn.json')
 OUT = 'ymp_add'
 
 
+def hue_keep(a, m, hr):
+    """잔혹천사장미활 (2026-12-05 사용자 "캐릭터 이미지가 겹쳐보임"): 원작의 활 공격 렌더는 맨몸 렌더와 자세가 달라 몸(살색, 머리)까지 '다른 픽셀'로
+    남았다. 공격 동작만 그 무기의 색조(hr: [from, to] 도, 0을 넘어 감)와 흰 빛, 그 둘레의 어두운 테두리만 남긴다."""
+    from scipy import ndimage
+    rgb = a[..., :3].astype(float) / 255
+    mx, mn = rgb.max(-1), rgb.min(-1)
+    d = mx - mn + 1e-9
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    h = np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) * 60
+    s = np.where(mx > 0, (mx - mn) / (mx + 1e-9), 0)
+    lo, hi = hr
+    inh = (h >= lo) | (h <= hi) if lo > hi else (h >= lo) & (h <= hi)
+    core = m & (((s > 0.25) & inh) | ((mx > 0.85) & (s < 0.25)))
+    return m & (core | (ndimage.binary_dilation(core, iterations=1) & (mx < 0.45)))
+
+
 def pieces():
     return {k: v for k, v in json.load(open(CFG, encoding='utf-8')).items() if not k.startswith('_')}
 
@@ -130,6 +146,8 @@ def worn(gear, src, *argv):
                     if motion == 'atk':
                         j = min(len(its) - 1, f)
                     pp, _ = sw.piece_pixels(its[j], bas[min(j, len(bas) - 1)])
+                    if motion == 'atk' and conf.get('atkHue'):
+                        pp[..., 3] = np.where(hue_keep(its[j], pp[..., 3] > 0, conf['atkHue']), 255, 0)
                     bb = sw.bbox(pp[..., 3] > 0)
                     if not bb:
                         continue
