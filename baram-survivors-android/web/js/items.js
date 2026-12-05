@@ -1383,7 +1383,7 @@ export function cpUnscale(cp) {
 // shown as before (1200 L + 3000) and fought as before (war.js RAID_CP 8000 + 2000 L); from 신 용궁 탑 the 권장 is the rung, by the gear each is for: 신 용궁 탑 2차 전설 ★5, 지하국대적·선계 사신수·용무기, 사흉수탑 사흉 1·2단,
 // 각성한 아수라 사흉 2단 ★5, 암흑왕 3단 문턱, 피의 제단 천마천사 ★5·불멸 한 벌(__maxPower 123,578 아래).
 // (2026-11-30 사용자 "응 달라지게 해": 태염무신~아이라바타도 권장에 따라 세기 — 1·2차 전설의 레이드, 용궁까지 고르게 오름)
-export const RAID_REC = { raid_musin: 42000, raid_gwoe: 42000, raid_varuna: 46000, raid_brit: 50000, raid_agni: 55000, raid_airavata: 60000, raid_yonggung: 70000, raid_hell: 86000, raid_heaven: 92000, raid_sahyung: 100000, raid_asura: 107000, raid_amheuk: 114000, raid_abyss: 121000 };
+export const RAID_REC = { raid_musin: 42000, raid_gwoe: 42000, raid_varuna: 46000, raid_brit: 50000, raid_agni: 55000, raid_airavata: 60000, raid_yonggung: 70000, raid_hell: 86000, raid_heaven: 92000, raid_sahyung: 100000, raid_asura: 107000, raid_amheuk: 110000, raid_abyss: 121000 }; // (성장 로드맵 2026-12-05: 암흑왕 114,000 → 110,000 — 아수라 뒤의 사흉 2단 ★5 10.5만이 6판에 3승, 2단에서 3단으로 가는 문)
 export function raidRec(r) {
   if (r && RAID_REC[r.id]) return RAID_REC[r.id];
   const L = r ? r.level : 0;
