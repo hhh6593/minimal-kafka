@@ -62,7 +62,21 @@ const FIELD_CP = cpScale(34500), FOE_HERO = 0.1, FOE_MIN = 0.98, FOE_MAX = 1.1;
 const FOE_MODE = { capture: 1.1, escort: 1.2, commander: 0.25, siege: 1, bosspk: 1 };
 // The hero's 전투력 as the war reads it (test: window.__warHeroCp in its place, for the rank and 1:N runs).
 const heroCpNow = G => Math.max(1500, window.__warHeroCp || (A.combatPower ? A.combatPower(G.cls) : 3000));
-const foeKOf = (cp, mode) => 1 + (clamp(1 + FOE_HERO * (cp / FIELD_CP - 1), FOE_MIN, FOE_MAX) - 1) * (FOE_MODE[mode] ?? 1);
+// (전투력 분포 2026-12-05: the field now follows the hero part of the way — FIELD below — so its worth is the hero's 전투력 over
+//  the field's own middle, (cp / FIELD.mid)^(1 − FIELD.heroK); FIELD_CP stays for the 1:N test bouts.)
+const foeKOf = (cp, mode) => 1 + (clamp(1 + FOE_HERO * (Math.pow(cp / FIELD.mid, 1 - FIELD.heroK) - 1), FOE_MIN, FOE_MAX) - 1) * (FOE_MODE[mode] ?? 1);
+/**
+ * 문파원의 전투력 분포 (2026-12-05, 사용자 "8만5천 정도 전투력인데 2등이네" · "문파원은 전투력 폭은 최대치가 아닌 거 같네?"): every
+ * guild (and 공격대) is drawn about a middle that lies between the server's own (mid) and the hero's 전투력 (heroK of the way, in
+ * logs) — mid^(1−heroK) × hero^heroK — times its make's lean (SIDE_MAKES m), spread in logs by lo under it and hi over it
+ * (more of the server's crowd lags than leads); a draw past the ceiling is one of the server's best at it (AI_MAX_CP × 0.94~1),
+ * the 초절정·절정 heads of the makes (lead) on top as before. A raid's crowd is drawn about its 권장 × raid (its rung's for the
+ * older raids) in place of mid: those who come to it. Measured (대항전 35명): a hero of 2만 about 28th, 5만 21st, 8.5만 13th,
+ * 12만 4th~5th, the ceiling (12.36만) first by 전투력 — its contribution against fighters of about its own.
+ * (It was the six 급's bands by fixed shares, the same for every hero: the guilds' middle 3.5~3.8만, a hero of 8.5만 1st~6th of
+ * 35 and of 12만 always 1st, and a raid of 12.1만 drawn about 3.7만.)
+ */
+const FIELD = { mid: 65000, heroK: 0.62, lo: 0.5, hi: 0.24, raid: 0.9, min: 12500, pile: 0.94 };
 const ROLES = {
   tank: { name: '방패', desc: '앞줄에서 적을 붙잡고 도발한다. 받은 피해와 막아 낸 공격이 기여도가 된다.', bonus: '체력 +35%, 받는 피해 -20%, 6초마다 주변 적 도발' },
   healer: { name: '치유사', desc: '가장 위태로운 아군을 살린다. 회복량과 부활이 기여도가 된다.', bonus: '회복 +60%, 4초마다 주변 아군 기원, 쓰러진 아군 위에 서면 부활' },
@@ -2926,7 +2940,7 @@ function heroCap(what, n) {
       }
     } else {
       r.rel = 1;
-      const hp = Math.max(0.2, W.heroPw || 1);
+      const hp = Math.max(0.2, (W.heroPw || 1) * (W.raid ? W.raidCrowdK || 1 : 1)); // (a raid: the hero at its pw on the raiders' measure, raidCrowdK)
       // (each fighter's earning brought to the hero's strength by (hero pw / its pw)^WAR_FAIR.gamma before it is weighed:
       // with none near a strong hero the bell widened onto the crowd's middle, and a 12만 hero — the strongest of its
       // guild — was kept to a 3만's kills, 4th~5th of 35 behind the 절정 it outstripped.)
@@ -3750,7 +3764,7 @@ const P_EMO = { server: 'gains', high: 'ready', newbie: 'what', chatter: 'hehe',
 /** A name in its 급's style (the server's best wear theirs as a title; a 뉴비 a number). */
 function styledName(tier, base) {
   // 절정고수: 무림의 이름 (천하·무림 앞에, 검신·대협·천존·마제 뒤에); 고수: 검객·무사·협객이 붙기도.
-  if (topTier(tier)) return pick([`${base}검신`, `천하${base}`, `${base}대협`, `무림${base}`, `${base}천존`, `${base}마제`, `${base}`]);
+  if (tier === 'peak' || (tier === 'server' && Math.random() < 0.45)) return pick([`${base}검신`, `천하${base}`, `${base}대협`, `무림${base}`, `${base}천존`, `${base}마제`, `${base}`]);
   if (tier === 'high') return Math.random() < 0.5 ? pick([`${base}검객`, `${base}무사`, `${base}협객`, `${base}대장`]) : base;
   // 입문자: 초보·꼬마·아기, 또는 뒤에 숫자 (이름이 먼저 잡혀 있던 새내기).
   if (tier === 'newbie') return pick([`초보${base}`, `꼬마${base}`, `아기${base}`, `${base}${10 + Math.floor(Math.random() * 90)}`]);
@@ -3764,20 +3778,25 @@ const SIDE_MAKES = [
   // w: the share of each 급 (절정, 일류, 이류, 삼류, 하수, 입문); lead: fixed heads (급 and how close).
   // top: the 절정 at the ceiling (AI_MAX_CP, 최종 무기 at full stars) — one or two of the server's very best.
   // (사흉수 확장: 맨 앞에 초절정의 몫 — 초절정이 머리인 문파, 초절정 둘이 이끄는 군단)
-  { name: '절정 하나', w: [0, 0, 0.16, 0.22, 0.27, 0.21, 0.14], lead: [['server', 'top']] },
-  { name: '상위권 탄탄', w: [0.03, 0.18, 0.27, 0.22, 0.16, 0.09, 0.05], lead: [['peak']] },
-  { name: '쌍두마차', w: [0, 0.04, 0.14, 0.24, 0.28, 0.18, 0.12], lead: [['server', 'pair'], ['server', 'pair']] },
-  { name: '고른 문파', w: [0.02, 0.09, 0.18, 0.24, 0.23, 0.14, 0.1] },
-  { name: '삼류 중심', w: [0, 0, 0.1, 0.24, 0.38, 0.18, 0.1], lead: [['high']] },
-  { name: '절정 군단', w: [0.06, 0.26, 0.26, 0.16, 0.12, 0.08, 0.06], lead: [['peak', 'top'], ['server', 'top']] },
-  { name: '초절정 문파', w: [0.12, 0.2, 0.22, 0.18, 0.14, 0.08, 0.06], lead: [['peak', 'top'], ['peak', 'pair']] },
+  // (전투력 분포 2026-12-05: m — the make's lean on the field's middle (FIELD); w is the old fixed shares, kept for the raid's
+  //  measure of its old crowd, raidCrowdK)
+  { name: '절정 하나', m: 0.88, w: [0, 0, 0.16, 0.22, 0.27, 0.21, 0.14], lead: [['server', 'top']] },
+  { name: '상위권 탄탄', m: 1.1, w: [0.03, 0.18, 0.27, 0.22, 0.16, 0.09, 0.05], lead: [['peak']] },
+  { name: '쌍두마차', m: 0.93, w: [0, 0.04, 0.14, 0.24, 0.28, 0.18, 0.12], lead: [['server', 'pair'], ['server', 'pair']] },
+  { name: '고른 문파', m: 1, w: [0.02, 0.09, 0.18, 0.24, 0.23, 0.14, 0.1] },
+  { name: '삼류 중심', m: 0.85, w: [0, 0, 0.1, 0.24, 0.38, 0.18, 0.1], lead: [['server']] },
+  { name: '절정 군단', m: 1.12, w: [0.06, 0.26, 0.26, 0.16, 0.12, 0.08, 0.06], lead: [['peak', 'top'], ['server', 'top']] },
+  { name: '초절정 문파', m: 1.18, w: [0.12, 0.2, 0.22, 0.18, 0.14, 0.08, 0.06], lead: [['peak', 'top'], ['peak', 'pair']] },
 ];
 // How much a guild's make (SIDE_MAKES) shows in its strength: its mean 전투력 over the field's, to this power.
 const FLAVOUR = 0.12;
 // 전투력 → strength, one rule for the hero and every AI fighter: (전투력 / the side's middle) to CP_EXP. At the square
 // root a 절정 of 7.8만 struck only 1.5 times a 삼류 of 3.4만 and the spread of the kits (a 마도사's spread spell, a
 // 무사's lone blade) hid it; at 0.75 it is 1.85 times.
-const CP_EXP = 0.75;
+// (전투력 분포 2026-12-05: 0.75 → 1.05 — with every guild drawn about the hero's the 전투력 within a guild lie closer (the middle 7~9만
+//  under a ceiling of 12.36만, where it was 3.7만), and at 0.75 a 12만 초절정 was 1.24 times its guild's middle where it had been
+//  2.4 times: at 1.05 it is 1.35 times, 2.6 times a 5만 member (1:1, life and blows, about 6.6 times) — the 고수 who takes on several.)
+const CP_EXP = 1.05;
 const specPw = (cp, meanCp) => Math.pow(cp / meanCp, CP_EXP);
 // A raid: every raider by its 전투력 against the raid's own (RAID_CP: its rung, 멧돼지왕 1.2만 … 백두선인 6.4만), the hero
 // alike (W.heroPw) — not against the hero's: a weak hero's raid was carried by raiders made stronger for it (×1.35) and
@@ -3787,7 +3806,9 @@ const specPw = (cp, meanCp) => Math.pow(cp / meanCp, CP_EXP);
 const RAID_CP = level => cpScale(8000 + 2000 * level), RAID_EXP = 0.75; // (cpScale: 전투력 on the new scale)
 const raidPwOf = (W, cp) => clamp(Math.pow(cp / W.raidCp, RAID_EXP), 0.3, 2.2);
 const bandCp = t => { const T = AI_TIERS[t], lo = T.bot || T.cp, hi = T.top; return Math.exp(rnd(Math.log(lo), Math.log(hi))); };
-function sidePlan(n, make) {
+/** The heads of a make (its lead), then the rest: by the old fixed shares (old: the raid's measure of its old crowd) or about
+ *  the field's middle `mid` (FIELD). */
+function sidePlan(n, make, mid, old) {
   const out = [];
   let pairCp = 0;
   for (const [t, how] of make.lead || []) {
@@ -3798,24 +3819,55 @@ function sidePlan(n, make) {
     if (how === 'pair') pairCp = pairCp || cp;
     out.push({ cp });
   }
-  const left = n - out.length, sum = make.w.reduce((x, y) => x + y, 0);
-  // The rest by the shares, rounded so they add up (the largest remainders first).
-  const raw = make.w.map(w => w / sum * left), cnt = raw.map(Math.floor);
-  const order = raw.map((r, i) => [r - cnt[i], i]).sort((x, y) => y[0] - x[0]);
-  for (let k = 0; cnt.reduce((x, y) => x + y, 0) < left; k++) cnt[order[k % order.length][1]]++;
-  TIER_ORDER.forEach((t, i) => { for (let j = 0; j < cnt[i]; j++) out.push({ cp: bandCp(t) }); });
+  const left = n - out.length;
+  if (old) {
+    const sum = make.w.reduce((x, y) => x + y, 0);
+    // The rest by the shares, rounded so they add up (the largest remainders first).
+    const raw = make.w.map(w => w / sum * left), cnt = raw.map(Math.floor);
+    const order = raw.map((r, i) => [r - cnt[i], i]).sort((x, y) => y[0] - x[0]);
+    for (let k = 0; cnt.reduce((x, y) => x + y, 0) < left; k++) cnt[order[k % order.length][1]]++;
+    TIER_ORDER.forEach((t, i) => { for (let j = 0; j < cnt[i]; j++) out.push({ cp: bandCp(t) }); });
+  } else {
+    const c = mid * (make.m || 1), top = AI_MAX_CP.shield;
+    for (let i = 0; i < left; i++) {
+      let cp = top + 1;
+      // (past the ceiling drawn again: the fighters at the very top are the makes' heads and a few of the tail — at a pile of all
+      //  that drew past it (×0.94~1) a field about a 12만 hero held four or five at the ceiling a guild, and a hero at it was 5th~11th of 35)
+      for (let k = 0; k < 6 && cp > top; k++) { const z = gauss(); cp = c * Math.exp(z * (z < 0 ? FIELD.lo : FIELD.hi)); }
+      if (cp > top) cp = top * rnd(FIELD.pile, 1); // (one of the server's best, at the ceiling: setPersona keeps it to its class's)
+      if (cp < FIELD.min) cp = FIELD.min * rnd(1, 1.3);
+      out.push({ cp });
+    }
+  }
   for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
   return out;
+}
+const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
+/** The field's middle (FIELD): the server's and the hero's, in logs; a raid's about its 권장 (its rung's for the older raids). */
+function fieldMid(W) {
+  const base = W.raid ? (W.recCp || W.raidCp || FIELD.mid) * FIELD.raid : FIELD.mid;
+  return Math.pow(base, 1 - FIELD.heroK) * Math.pow(Math.max(5000, W.heroCp || base), FIELD.heroK);
 }
 function fieldPlan(W, sizes) {
   const out = {};
   W.makes = {};
+  W.fieldMid = fieldMid(W);
   for (const t of Object.keys(sizes).map(Number)) {
     const make = pick(SIDE_MAKES);
     W.makes[t] = make.name;
-    out[t] = sidePlan(sizes[t], make);
+    out[t] = sidePlan(sizes[t], make, W.fieldMid);
+    if (W.raid) W.raidCrowdK = raidCrowdK(W, sizes[t], make);
   }
   return out;
+}
+/** A raid's crowd drawn about its 권장 is stronger than the old crowd the raid's life and blows were measured against (the
+ *  six 급 by fixed shares, about 3.7만, raidPwOf 0.4~0.6 on the end raids): each raider's strength is taken × this — the old crowd's
+ *  mean raidPwOf over the new crowd's, both for this make (a make's lean still shows) — so the raid is as hard as it was, the
+ *  raiders stand among themselves and the hero by their 전투력, and the hero's own blows and life are its 전투력's (raidPwOf) as
+ *  before. The contribution cap (heroCap) weighs the hero at its pw × this among them. */
+function raidCrowdK(W, n, make) {
+  const meanPw = old => { let s = 0, k = 0; for (let i = 0; i < 24; i++) for (const q of sidePlan(n, make, W.fieldMid, old)) { s += raidPwOf(W, Math.min(q.cp, AI_MAX_CP.other)); k++; } return s / Math.max(1, k); };
+  return clamp(meanPw(true) / Math.max(0.05, meanPw(false)), 0.25, 1.5);
 }
 /** Every fighter of the war, raid or 「쟁」 its 급, gear, kit and way (called once its squads are made). */
 function applyPersonas(W) {
@@ -3841,7 +3893,7 @@ function applyPersonas(W) {
     // leans on it; ×0.8 … ×1.35), as before the field's own balance (전장 보정) on the foe.
     if (own.length && W.raid) {
       // (A raid: each by its own 전투력 against the raid's, the hero the same way — raidPwOf.)
-      for (const b of list) { b.pw = raidPwOf(W, b.cp); b.maxHp = b.hp = W.refHp * fighterHpK(b.role, b.cls) * b.pw * (1 - (b.starLean || 0)) * aiStyleHp(b); }
+      for (const b of list) { b.pw = raidPwOf(W, b.cp) * (W.raidCrowdK || 1); b.maxHp = b.hp = W.refHp * fighterHpK(b.role, b.cls) * b.pw * (1 - (b.starLean || 0)) * aiStyleHp(b); }
       W.heroPw = raidPwOf(W, W.heroCp);
     } else if (own.length) {
       const meanCp = own.reduce((x, b) => x + b.cp, 0) / own.length;
@@ -3905,7 +3957,8 @@ function titlesOf(W) {
 /** A name with its title before it, for the chat and the moments ("「검성」 천하무영"). */
 const tn = b => (b && b.title ? `「${b.title}」 ${b.name}` : b ? b.name : '');
 /** Whether a fighter's title is drawn over its head: the notable only (an ace, a 초절정·절정, an 옥새 title's wearer). */
-const aceTitle = b => !!(b.title && (b.ace || topTier(b.tier) || b.titleSeal));
+// (전투력 분포 2026-12-05: with the field about the hero's, half a late field is 절정 — over the head the 초절정 and a guild's top three by 전투력 of them)
+const aceTitle = b => !!(b.title && (b.ace || b.tier === 'peak' || (b.tier === 'server' && b.rank && b.rank <= 3) || b.titleSeal));
 // 칭호: each guild's five strongest by 전투력 (the hero among them) wear a star by the name, coloured
 // by rank (1 금, 2 은, 3 동, 4 보라, 5 하늘). In a raid the whole 공격대 is ranked as one.
 const RANK_COL = ['#ffd040', '#e8eef8', '#e0904a', '#d08aff', '#7fd0ff'];
@@ -3918,8 +3971,19 @@ function rankTitles(W) {
     for (const b of list) b.rank = 0;
     list.slice(0, 5).forEach((b, i) => { b.rank = i + 1; });
   }
-  const r = W.hero && W.hero.rank;
-  if (r) A.say(`서열: ${W.raid ? '공격대' : '문파'} 전투력 ${r}위 ★`, 'sys');
+  // (전투력 분포 2026-12-05: the hero's place by 전투력 in its guild always, with the guild's spread — not only in its top five)
+  const sp = spreadOf(W, 0);
+  if (sp) A.say(`서열: ${W.raid ? '공격대' : '문파'} 전투력 ${sp.place}위/${sp.n}${W.hero.rank ? ' ★' : ''} (${manCp(sp.lo)}~${manCp(sp.hi)}, 중간 ${manCp(sp.mid)})`, 'sys');
+}
+/** 전투력 in 만, as the boards say it (7.6만, 12.3만). */
+const manCp = cp => `${(Math.round(cp / 1000) / 10).toFixed(1)}만`;
+/** A guild's (or the 공격대's) 전투력: least, middle, most, and the hero's place in it (team 0). */
+function spreadOf(W, team) {
+  const cps = W.bodies.filter(b => b.team === team && b.cls && !b.cmdr && !b.troop && b.cp).map(b => b.cp);
+  if (team === 0 && W.hero && W.heroCp) cps.push(W.heroCp);
+  if (!cps.length) return null;
+  cps.sort((a, b) => b - a);
+  return { lo: cps[cps.length - 1], hi: cps[0], mid: cps[Math.floor(cps.length / 2)], n: cps.length, place: team === 0 && W.heroCp ? 1 + cps.filter(c => c > W.heroCp).length : 0 };
 }
 /**
  * 강화: each fighter's weapon and armour at a ★ of its own (1 … STAR_MAX, as the hero's pieces), drawn about its
@@ -6607,13 +6671,16 @@ function membersHtml(W) {
       <div class="nm">${b.name}${starHtml(W, b)}</div>
       ${b.title ? `<div class="sb-ttl">${titleHtml(b.title, true)}</div>` : ''}
       <div>${T ? `<span style="color:${T.col}">${T.short}</span>, ` : ''}${b.cls.name}, ${ROLES[b.role] ? ROLES[b.role].name : ''}</div>
-      <div>Lv${sp ? sp.lv : '?'}, ${sp ? sp.promo : 0}차, ${sp ? sp.cp.toLocaleString() : ''}</div>
+      <div>Lv${sp ? sp.lv : '?'}, ${sp ? sp.promo : 0}차</div>
+      <div>전투력 ${sp ? sp.cp.toLocaleString() : ''}</div>
       ${b.stars ? `<div title="${b.gearDesc}">무기 ★${b.stars.weapon}, 갑옷 ★${b.stars.armor}</div>` : ''}
       <div class="hp"><span style="width:${Math.round(clamp(hp, 0, 1) * 100)}%"></span></div>
       <div class="st">${dead ? '전사' : b.leader ? '분대장' : ''}</div>
     </div>`;
   }).join('');
-  const make = W.makes && W.makes[sbTeam] ? `<div class="sb-tip">${W.raid ? '공격대' : '문파'} 구성: ${W.makes[sbTeam]}</div>` : '';
+  // (전투력 분포 2026-12-05: the guild's spread of 전투력 by its make, and the hero's place in its own)
+  const spr = spreadOf(W, sbTeam);
+  const make = W.makes && W.makes[sbTeam] ? `<div class="sb-tip">${W.raid ? '공격대' : '문파'} 구성: ${W.makes[sbTeam]}${spr ? `, 전투력 ${manCp(spr.lo)}~${manCp(spr.hi)} (중간 ${manCp(spr.mid)})${spr.place ? `, 나 ${spr.place}위/${spr.n}` : ''}` : ''}</div>` : '';
   return `${pick}${make}<div class="sb-cards">${cards}</div><div class="sb-tip">카드를 누르면 상태창이 열립니다.</div>`;
 }
 function statusHtml(W, b) {
