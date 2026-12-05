@@ -4,9 +4,9 @@
 // 그림은 원작(스타일룸 tools/item_catalog.json)의 같은 계열, 직업마다 그 직업의 무기 종류(검·도·봉·장·궁·겸·곤·단봉·포·화도·명도):
 //   천축: 금강영(1단) → 금강진(2단) — 금강(바즈라)은 인드라의 무기. 방어구는 브리트라한 세트 '6성 → '9성(직업마다 흉갑·연갑·신의·신복, 투구·마관).
 //   서라벌: 유령구미호(1단) → 황금구미호(2단) — 원작 GM유령구미호 계열(사용자 2026-12-05 "유령구미호 시리즈로, 서라벌 무기는 2단에 금색 효과";
-//     격투가만 원작 영웅곤: 영웅곤 → 찬란한영웅곤).
-//     무기 그림은 SR_WEAPON 한 표(직업마다 원작 이름; 바꾸려면 여기만). 원작 유령구미호에 겸·화도가 없어 무사는 전설구미호겸, 도깨비는
-//     전설구미호화도(같은 구미호 무기 줄의 흰 털·푸른 구슬 무늬). 방어구는 신라왕족의상 → 서리화랑의복, 머리는 직업마다 원작 금관장식 5성 → 10성(신라 금관).
+//     격투가는 원작 영웅곤(영웅곤 → 찬란한영웅곤), 도깨비는 원작 환웅천주'9각(환웅천주 → 황금환웅천주).
+//     무기 그림은 SR_WEAPON 한 표(직업마다 원작 이름; 바꾸려면 여기만). 원작 유령구미호에 겸이 없어 무사는 전설구미호겸(같은 구미호 무기 줄의
+//     흰 털·푸른 구슬 무늬), 도깨비는 원작 GM환웅천주'9각(환웅천주 → 황금환웅천주). 방어구는 신라왕족의상 → 서리화랑의복, 머리는 직업마다 원작 금관장식 5성 → 10성(신라 금관).
 // 아이콘은 원작 아이템 렌더(tools/region_assets.py icons, 이름으로; 서라벌 무기는 tools/seorabeol_weapon_assets.py icons: 2단은 같은 그림의 금빛).
 // 입은 모습: 천축 무기·방어구는 연의 비슷한 코디(base)와 그 직업 줄의 무기 모양(look). 서라벌 무기는 원작 착용 렌더에서 뗀 그 무기 자체
 // (tools/seorabeol_weapon_assets.py worn → 레이어 s_sr_<직업>, 보이는 것 = 때리는 것), 2단은 그 그림에 금빛 옷(SR_GOLD_DRESS: 칼날을 따라
@@ -54,19 +54,21 @@ const weapon = (id, group, region, step, series, o) => ({
 
 // ---- 서라벌 무기: 원작 유령구미호 계열 (2026-12-05) — 직업마다 원작 이름 (바꾸려면 이 표만: 그림은 tools/seorabeol_weapon_assets.py가 여기서 읽음).
 // 한 이름이면 1단·2단이 같은 그림(2단은 그 그림을 도구가 금빛으로 칠한 것), [1단, 2단]이면 단마다 제 그림(원작 그대로).
-// 무사(겸)·도깨비(화도): 원작 GM유령구미호에 없는 종류 — 같은 구미호 무기 줄(흰 털·푸른 구슬)의 전설구미호겸·전설구미호화도.
+// 무사(겸): 원작 GM유령구미호에 겸이 없어 같은 구미호 무기 줄(흰 털·푸른 구슬)의 전설구미호겸 — 손에는 다른 무사 무기처럼(연 무사의 창 자리: 등 뒤로 넘겨
+// 드는 서기, 찌르기·휘두르기; 원작 렌더의 휘두르는 자리가 아니라).
+// 도깨비: 원작 GM환웅천주'9각(구슬이 도는 하늘북 — 원작 도깨비 무기, 사용자 2026-12-05 "도깨비는 환웅천주9각 기준으로").
 // 격투가: 원작 영웅곤(주먹에 끼는 갈퀴) — 1단 [하급]영웅곤(푸른 불꽃), 2단 GM찬란한영웅곤(온통 금빛) (사용자 2026-12-05).
 export const SR_WEAPON = {
   warrior: 'GM유령구미호검', rogue: 'GM유령구미호도', mage: 'GM유령구미호봉', poet: 'GM유령구미호장', archer: 'GM유령구미호궁',
   lancer: '전설구미호겸', monk: ['[하급]영웅곤', 'GM찬란한영웅곤'], magus: 'GM유령구미호단봉', celestial: 'GM유령구미호포',
-  dokkaebi: '전설구미호화도', reaper: 'GM유령구미호명도',
+  dokkaebi: "GM환웅천주'9각", reaper: 'GM유령구미호명도',
 };
 /** The original item a class's 서라벌 weapon of a step is drawn from. */
 export const srItem = (c, step) => (Array.isArray(SR_WEAPON[c]) ? SR_WEAPON[c][step - 1] : SR_WEAPON[c]);
 // 이름: 1단 유령구미호<종류>, 2단 황금구미호<종류>; 제 이름이 따로인 직업(SR_OWN_NAME)은 그 이름. 2단 아이콘은 이 이름으로 찾는다
 // (한 그림을 쓰는 직업: 원작 그림의 금빛판, seorabeol_weapon_assets.py icons).
 export const SR_NAME = { 1: '유령구미호', 2: '황금구미호' };
-const SR_OWN_NAME = { monk: { 1: '영웅곤', 2: '찬란한영웅곤' } };
+const SR_OWN_NAME = { monk: { 1: '영웅곤', 2: '찬란한영웅곤' }, dokkaebi: { 1: '환웅천주', 2: '황금환웅천주' } };
 export const srName = (c, step) => (SR_OWN_NAME[c] ? SR_OWN_NAME[c][step] : SR_NAME[step] + WK[c]);
 /** The worn layer of a class's 서라벌 weapon at a step (tools/seorabeol_weapon_assets.py worn; the 2단 of one picture is its gold one). */
 export const srLayer = (c, step) => `s_sr_${c}_${step}`;

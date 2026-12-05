@@ -481,7 +481,7 @@ def ycape_add(gear, assets, man):
     명품의 (2026-12-05, GEAR_DIR/ymp_add/: tools/myeongpum_assets.py): 같은 꼴 — 의상(layers.armor)·등(layers.cape)·머리(layers.helmet)의
     "s_mp_<key>", 그 직업에만.
     서라벌 무기 (2026-12-05, GEAR_DIR/ysr_add/: tools/seorabeol_weapon_assets.py): 같은 꼴 — 유령구미호 무기의 손에 든 레이어
-    layers.weapon["s_sr_<직업>_<단>"](2단은 금빛판)와 1단·2단 아이콘(gicon, 이름으로)."""
+    layers.weapon["s_sr_<직업>_<단>"](2단은 금빛판; 무사는 몸 뒤 wback도 — meta variant)와 1단·2단 아이콘(gicon, 이름으로)."""
     for sub, what in (("ycape_add", "화려한 망토"), ("ymp_add", "명품의"), ("ysr_add", "서라벌 무기")):
         ca = os.path.join(gear, sub)
         if not os.path.isdir(ca):
@@ -496,7 +496,7 @@ def ycape_add(gear, assets, man):
                 for piece, meta in pieces.items():
                     shutil.copyfile(os.path.join(wd, os.path.basename(meta["file"])), os.path.join(assets, "yhero2", meta["file"]))
                     layer = {k: meta[k] for k in ("file", "cols", "cell", "foot", "side")}
-                    man["yhero2"][cls_id]["layers"].setdefault(meta["kind"], {})["s_" + piece] = layer
+                    man["yhero2"][cls_id]["layers"].setdefault(meta["kind"], {})[meta.get("variant") or "s_" + piece] = layer
                     n += 1
         gd = os.path.join(ca, "gicon")
         if os.path.isfile(os.path.join(gd, "index.json")):
