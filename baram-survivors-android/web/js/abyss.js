@@ -169,7 +169,28 @@ export function abyssDraw(ctx, G, TILE) {
 /** The raid's field: its own walled map (the arena hunt.js made from the manifest) — cols, rows, walk shared, the camp and lair. */
 export function raidField(G) {
   const R = G.arena;
-  if (!R || !R.src.camp) return null;
+  if (!R) return null;
+  if (!R.src.camp) {
+    // (레이드 기믹 2026-12-05, 레이드마다 제 땅: a hunting ground's map as a raid's arena — the boss's lair where the floor is most open
+    // (13×13 about it), the raid's camp where it is open (7×7) some 14~22 steps away by the walk grid, so it walks up to the boss)
+    const { cols, rows } = R.map, w = R.walk, at = (x, y) => (x >= 0 && y >= 0 && x < cols && y < rows ? w[y * cols + x] : 0);
+    const sum = new Int32Array((cols + 1) * (rows + 1));
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) sum[(y + 1) * (cols + 1) + x + 1] = at(x, y) + sum[y * (cols + 1) + x + 1] + sum[(y + 1) * (cols + 1) + x] - sum[y * (cols + 1) + x];
+    const box = (x, y, r) => { const x0 = Math.max(0, x - r), y0 = Math.max(0, y - r), x1 = Math.min(cols, x + r + 1), y1 = Math.min(rows, y + r + 1); return sum[y1 * (cols + 1) + x1] - sum[y0 * (cols + 1) + x1] - sum[y1 * (cols + 1) + x0] + sum[y0 * (cols + 1) + x0]; };
+    let lair = null, lb = -1;
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (at(x, y)) { const v = box(x, y, 6) * 4 + box(x, y, 2) - Math.hypot(x - cols / 2, y - rows / 2) * 0.5; if (v > lb) { lb = v; lair = [x, y]; } }
+    if (!lair) return null;
+    const dist = new Int16Array(cols * rows).fill(-1), q = [lair];
+    dist[lair[1] * cols + lair[0]] = 0;
+    for (let i = 0; i < q.length; i++) {
+      const [x, y] = q[i], d = dist[y * cols + x];
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (at(nx, ny) && dist[ny * cols + nx] < 0) { dist[ny * cols + nx] = d + 1; q.push([nx, ny]); } }
+    }
+    let camp = null, cb = -1;
+    for (const [x, y] of q) { const d = dist[y * cols + x]; if (d < 14 || d > 24) continue; const v = box(x, y, 3) * 3 - Math.abs(d - 18); if (v > cb) { cb = v; camp = [x, y]; } }
+    if (!camp) { const far = q[q.length - 1]; camp = far; }
+    return { cols, rows, walk: w, camp: camp.slice(), lair: lair.slice() };
+  }
   return { cols: R.map.cols, rows: R.map.rows, walk: R.walk, camp: R.src.camp.slice(), lair: R.src.lair.slice() };
 }
 /** 심연의 봉인 (war.js raidTasks' side): at phases 2 and 3 the boss seals itself — that phase's two seal stones on the side islands stand,

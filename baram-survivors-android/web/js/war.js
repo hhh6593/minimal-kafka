@@ -7939,7 +7939,7 @@ function raidBossHp() {
 // (2026-11-30 권장 전투력: the boss's life by the hero's 전투력 against the raid's 권장 (items.js RAID_REC) — ×((권장 × at) / cp)^exp within lo…hi:
 //  at the 권장 ×0.75 (the floor), 10% under ×0.97, 20% under ×1.3, 30% under ×1.8. (exp 1.5·at 0.93 left the bots no gradient: 67% at the 권장
 //  and 67% 10% under.) The raid's 노림수·낙인·자객 as they were.
-const RAID_REC_HP = { exp: 2.5, lo: 0.75, hi: 1.8, at: 0.88 }; // (lo: the 권장 and over — at the 권장 the bots won 14/16 at 0.75, 11/16 at 0.8, 10/16 at 0.78: batch to batch more than the knob; 0.75)
+const RAID_REC_HP = { exp: 2.5, lo: 0.75, hi: 1.25, at: 0.88 }; // (hi 1.8 → 1.25, 레이드 기믹 2026-12-05 사용자 "−30%도 기믹을 잘하면 가끔": 30% 아래의 벽이 보스 체력이던 것) // (lo: the 권장 and over — at the 권장 the bots won 14/16 at 0.75, 11/16 at 0.8, 10/16 at 0.78: batch to batch more than the knob; 0.75)
 // (태염무신~아이라바타, 권장에 따라 세기를 넣은 1·2차 전설의 레이드: 권장 장비로 2:20~2:26에 8/8, 10% 아래도 8/8 — 보스 체력 ×1.5)
 const RAID_REC_LIFE = { raid_musin: 1.75, raid_gwoe: 1.75, raid_varuna: 1.75, raid_brit: 1.75, raid_agni: 1.75, raid_airavata: 1.75 }; // (×1.5: still 8/8 at the 권장 and 10% under, 3:17~3:35)
 function raidRecHpK(W) {

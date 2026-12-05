@@ -2543,23 +2543,23 @@ export const RAIDS = [
     name: '태염무신 레이드', lv: '파티', terrain: 'house', level: 14, open: 'musin',
     monsters: ['4001', '4002', '4021', '4022', '4031', '4032', '4005'], boss: { id: 'y600020', was: '4006', name: '태염무신', scale: 1.3 },
     patterns: ['xslash', 'cross', 'plus'], patterns1: ['iai'], patterns2: ['pillars'], fx: '92', intro: '무신의 탑 꼭대기의 검신. 십자로 베고 불기둥을 세운다' },
-  { id: 'raid_brit', v2: true, bgm: 'nx_31_Sealed_Hwanse', raid: true, title: '타계의 마왕',
+  { id: 'raid_brit', arena: 'jagwi', /* (레이드 기믹 2026-12-05: 제 땅 — 연의 사냥터 지도) */ v2: true, bgm: 'nx_31_Sealed_Hwanse', raid: true, title: '타계의 마왕',
     lines: {'enter': '봉인이 풀렸다… 이 세상의 물과 숨을 모두 가두어 주마.', 'p1': '거마족이여, 깨어나라! 산 자들을 끌고 가라!', 'p2': '나는 브리트라. 가뭄이요, 막힌 강이다!', 'summon': ['마령들아, 안개 속에서 나와라!', '타계의 문이 열린다!'], 'kill': ['숨이 막히느냐? 그것이 나다.', '하나의 혼이 내 것이 되었다.'], 'killHealer': '생명을 나누는 자여, 네 숨부터 거두었다.', 'low': '또… 봉인되는 것인가…', 'enrage': '모든 물길을 끊어 주마! 타계로 떨어져라!', 'death': '봉인이… 다시… 닫힌다…'},
     name: '브리트라 레이드', lv: '파티', terrain: 'cave', level: 16, open: 'tagye',
     monsters: ['3066', '3067', '3068', '3069', '3078', '3079', '3062'], boss: { id: '10013', name: '브리트라', scale: 1.7 },
     patterns: ['seal', 'ring', 'meteor', 'breath'], patterns1: ['drought'], patterns2: ['sweep'], fx: '140', intro: '타계에 봉인되었던 마왕. 혼의 고리와 유성으로 모두를 짓누른다' },
   // 괴수 raids: the client's 괴수의상 (the dress room's beasts) as bosses, walking their four ways.
-  { id: 'raid_varuna', v2: true, bgm: 'bs_shark', raid: true, title: '심해의 군주',
+  { id: 'raid_varuna', arena: 'wreck', /* (레이드 기믹 2026-12-05: 제 땅 — 연의 사냥터 지도) */ v2: true, bgm: 'bs_shark', raid: true, title: '심해의 군주',
     lines: {'enter': '물결이 멈추었다… 바다의 율법을 어긴 자들이로구나.', 'p1': '바다의 아이들아, 저들을 감싸라!', 'p2': '조수가 뒤집힌다. 숨을 아껴 두어라.', 'summon': ['파도야, 저들을 삼켜라!', '심연의 것들이여, 올라오라!'], 'kill': ['물거품이 되어라.', '바다는 약한 것을 품지 않는다.'], 'killHealer': '물을 길어 나르던 자부터 가라앉혔다.', 'low': '썰물이… 오는구나…', 'enrage': '모든 물길이 나를 따른다! 쓸려 가라!', 'death': '바다로… 돌아가겠다…'},
     name: '바루나 레이드', lv: '파티', terrain: 'sea', level: 15, open: 'deepsea',
     monsters: ['3019', '3020', '3022', '3023', '3025', '3016'], boss: { id: '3027', name: '바루나', scale: 1.2, beast: 'varuna' },
     patterns: ['tide', 'ring', 'breath', 'rain'], patterns1: ['whirl'], patterns2: ['eye'], fx: '123', intro: '바다를 다스리는 괴수. 물의 고리와 숨결로 파티를 몰아친다' },
-  { id: 'raid_agni', v2: true, bgm: 'bs_cheongui', raid: true, title: '불의 신',
+  { id: 'raid_agni', arena: 'hwatang', /* (레이드 기믹 2026-12-05: 제 땅 — 연의 사냥터 지도) */ v2: true, bgm: 'bs_cheongui', raid: true, title: '불의 신',
     lines: {'enter': '하하하! 제물이 제 발로 걸어 들어왔구나!', 'p1': '불꽃의 자식들아, 춤을 춰라!', 'p2': '이제야 몸이 데워지는군!', 'summon': ['재 속에서 일어나라!', '불길아, 번져라!'], 'kill': ['잿더미가 되었구나!', '불길은 가리지 않는다!'], 'killHealer': '물 뿌리던 놈부터 태웠다!', 'low': '불씨가… 꺼지지 않는다…', 'enrage': '세상을 모두 태워 주마!', 'death': '불은… 다시… 타오른다…'},
     name: '아그니 레이드', lv: '파티', terrain: 'lava', level: 17, open: 'tagye',
     pages: [1703, 1704, 1707], boss: { id: '10013', name: '아그니', scale: 1.2, beast: 'agni' },
     patterns: ['pillars', 'meteor', 'plus', 'cross'], patterns1: ['lava'], patterns2: ['flare'], fx: '92', intro: '불을 다스리는 괴수. 유성과 불기둥이 쉬지 않고 떨어진다' },
-  { id: 'raid_airavata', v2: true, bgm: 'bs_darkking', raid: true, title: '하늘을 받친 코끼리',
+  { id: 'raid_airavata', arena: 'baekdu', /* (레이드 기믹 2026-12-05: 제 땅 — 연의 사냥터 지도) */ v2: true, bgm: 'bs_darkking', raid: true, title: '하늘을 받친 코끼리',
     lines: {'enter': '…하늘을 떠받치는 발 아래, 너희는 먼지와 같다.', 'p1': '구름의 짐승들아, 내려오라!', 'p2': '번개가 상아 끝에 맺힌다.', 'summon': ['하늘의 무리여, 모여라!', '구름을 가르고 내려오라!'], 'kill': ['짓밟혔구나.', '하늘은 무겁다.'], 'killHealer': '빛을 비추던 자를 먼저 밟았다.', 'low': '하늘이… 기우는구나…', 'enrage': '천둥과 함께 모두 짓밟아 주마!', 'death': '하늘이… 너희를… 인정하는구나…'},
     name: '아이라바타 레이드', lv: '파티', terrain: 'field2', level: 18, open: 'kirin',
     monsters: ['2019', '2020', '2021', '2032', '2033', '2034'], boss: { id: '2037', name: '아이라바타', scale: 1.2, beast: 'airavata' },
@@ -2570,7 +2570,7 @@ export const RAIDS = [
   // 지하국대적: the last of 연's 지옥 raid (Units_RaidBoss 92240, its scythed many-headed demon), on
   // 연's 시왕의 심판정 map (kow_map_Reid_TheJudgeOfHell04) to its 지옥 raid's first boss music.
   // Its spoils: 회한옥'심 (악마 심판의낫), now and then the scythe itself.
-  { id: 'raid_hell', v3: true, bgm: 'BGM_Raid_Hell_1stBoss', raid: true, title: '지하국의 대적',
+  { id: 'raid_hell', arena: 'cheolsang', /* (레이드 기믹 2026-12-05: 제 땅 — 연의 사냥터 지도) */ v3: true, bgm: 'BGM_Raid_Hell_1stBoss', raid: true, title: '지하국의 대적',
     lines: {'enter': '…시왕의 심판도 나를 묶지 못했다. 산 것들이 제 발로 지하국에 내려오다니.', 'p1': '옥졸들아, 사슬을 풀어라! 철상의 망령들아, 일어나라!', 'p2': '머리 하나를 베었느냐? 지하국의 대적은 머리가 아홉이다.', 'summon': ['망령들아, 저들의 발목을 잡아라!', '철상지옥의 귀졸들아, 나와라!'], 'kill': ['네 죄의 무게만큼 떨어져라.', '하나 더, 지하국으로.'], 'killHealer': '살리는 손부터 거두었다. 이곳에 구원은 없다.', 'low': '회한이… 낫 끝에 맺히는구나…', 'enrage': '아홉 머리가 모두 깨어났다! 지옥의 문을 활짝 열어라!', 'death': '심판은… 끝나지… 않는다…'},
     name: '지하국대적 레이드', lv: '공대', terrain: 'y_raid_hell', level: 27, open: 'abyss4',
     monsters: ['y314019', 'y314020', 'y314021', 'y314001', 'y314002', 'y615019'], boss: { id: 'y92240', name: '지하국대적', scale: 1 },
@@ -2579,7 +2579,7 @@ export const RAIDS = [
   // 선계의 백두선인: 연's 선계 (the immortals' realm over 백두산; Units_FieldBoss 912014, the white sage in
   // his halo) as the last raid of all, on 연's 천상계 (kow_map_cheonsanggyeo) to its own music. Opens
   // once the 지하국대적 has fallen. Its spoils: 선계의 기운, the 용무기 제십's 천상 각성 (a look only).
-  { id: 'raid_heaven', v3: true, bgm: 'BGM_Raid_BaekDuSan_4thBoss', raid: true, title: '선계의 주인', after: 'raid_hell',
+  { id: 'raid_heaven', arena: 'in_deva', /* (레이드 기믹 2026-12-05: 제 땅 — 연의 사냥터 지도) */ v3: true, bgm: 'BGM_Raid_BaekDuSan_4thBoss', raid: true, title: '선계의 주인', after: 'raid_hell',
     lines: {'enter': '지옥 끝에서 여기까지 올라왔는가. 하늘은 그 발걸음을 보고 있었다.', 'p1': '선계의 수호자들이여, 구름을 걷어라.', 'p2': '하늘의 이치로 너희를 시험하겠다. 번개를 받아라.', 'summon': ['구름 위의 것들이여, 내려오라.', '선계의 문이 열린다.'], 'kill': ['하늘은 가벼운 자를 받지 않는다.', '구름 아래로 돌아가라.'], 'killHealer': '빛을 나누던 손이 먼저 내려앉았구나.', 'low': '이 늙은 몸이… 하늘을 떠받치기엔…', 'enrage': '선계의 모든 빛이여, 저들을 태워라!', 'death': '선계의 기운을… 그대들에게…'},
     name: '선계 레이드', lv: '공대', terrain: 'y_raid_heaven', level: 28, open: 'abyss4',
     monsters: ['y315519', 'y315520', 'y315521', 'y315522', 'y315523', 'y912015'], boss: { id: 'y912014', name: '선계의 백두선인', scale: 1.5 },
@@ -2589,7 +2589,7 @@ export const RAIDS = [
   // 꼭대기 이계의 기계 군주 (사용자 제공, 상호 사용허락을 받은 그림 i2·i1: tools/raid_ext_assets.py rx_ig_*). 땅은 이계의 도시 둘, 몬스터는
   // 이계의 도시 것(우주복은 군주의 '이계 전투체'). 선계 다음, 사흉수탑 앞(권장 9.6만: 이계 방어구 끝과 사흉 2단 사이). 전리품: 이계의 핵(제 몫),
   // 이계 재료, 이계 장비(우주복 2088·우주레이저건이 이 레이드에서도), 제 세트(avatar.js V8_RAIDS).
-  { id: 'raid_igye', v9: true, bgm: 'nx_23_Burning_the_passion', raid: true, title: '틈 너머의 군주', after: 'raid_heaven',
+  { id: 'raid_igye', arena: 'ct_front', /* (레이드 기믹 2026-12-05: 제 땅 — 연의 사냥터 지도) */ v9: true, bgm: 'nx_23_Burning_the_passion', raid: true, title: '틈 너머의 군주', after: 'raid_heaven',
     lines: { enter: '…틈을 넘어온 것들이로군. 이 탑은 내 공장이다. 너희도 부품이 되어라.', p1: '전투체들아, 출격하라! 침입자를 분해하라!',
       p2: '출력 최대. 이 세계의 법칙 따위, 내 팔로 찢어 주마!', summon: ['생산 라인 가동!', '전투체 투입!'], kill: ['분해 완료.', '부품 하나 확보.'],
       killHealer: '수리공부터 해체했다.', low: '출력이… 떨어진다… 이럴 리가…', enrage: '모든 안전장치 해제. 함께 녹아 버려라!', death: '이 세계의… 계산이… 틀렸…' },
@@ -2607,7 +2607,7 @@ export const RAIDS = [
   // bosses, kind 'boss' while it stands, a share `hp` of the raid's life), its floor (terrain) and its sea's monsters;
   // the fourth its lord. The floor changes as a guardian falls. v4: after every v3 source (items.js era).
   // Its spoils: 기묘한 진주 (its own: the 해군 제독 망토, armory.js), 여의주 and 은나무 가지, and its set (avatar.js).
-  { id: 'raid_yonggung', v3: true, v4: true, bgm: 'BGM_YeonTower_Field', raid: true, title: '용궁 탑의 불가살',
+  { id: 'raid_yonggung', arena: 'haewol', /* (레이드 기믹 2026-12-05: 제 땅 — 연의 사냥터 지도) */ v3: true, v4: true, bgm: 'BGM_YeonTower_Field', raid: true, title: '용궁 탑의 불가살',
     lines: {'enter': '…쇠를 먹고 불을 삼켜도 죽지 않는다. 탑 꼭대기까지 오른 것을 후회하게 해 주마.', 'p1': '산호야, 가시를 세워라! 이 탑은 내 몸이다!', 'p2': '불가살은 죽지 않는다. 너희 칼부터 먹어 주마!', 'summon': ['산호 지대의 것들아, 올라오라!', '조수가 차오른다. 바다의 아이들아!'], 'kill': ['쇠붙이째 삼켰다.', '탑 아래로 떨어져라.'], 'killHealer': '물을 길어 오던 손부터 삼켰다.', 'low': '이 몸이… 녹슬어 가는가…', 'enrage': '탑의 모든 바다가 너희를 삼키리라!', 'death': '불가살이… 죽는다고…?'},
     name: '신 용궁 탑 레이드', lv: '공대', terrain: 'y_raid_yonggung', level: 22, open: 'lobi',
     monsters: ['y316201', 'y316202', 'y316203'], boss: { id: 'y617104', name: '악마불가살', scale: 1.6 },
@@ -2625,7 +2625,7 @@ export const RAIDS = [
   // 사흉수 확장 (2026-11-28): 사흉수 넷의 탑(신 용궁 탑과 같은 층 방식: 문지기 도올·궁기·도철, 꼭대기 혼돈), 그 위의
   // 각성한 아수라와 암흑왕. 보스·몬스터는 공식 사흉수 소개의 원작 그림(sh_*), 땅은 연의 일본2 지도(폐허의·죽은 고택), 음악은 APK의 것.
   // 전리품: 사흉의 혈정·암흑의 결정(items.js MATS) → 사흉수 무기·방어구(items.js SAHYUNG), 세트는 avatar.js V5_RAIDS.
-  { id: 'raid_sahyung', v5: true, bossHpK: 0.85, bgm: 'nx_27_4beast_born_from_the_lava', raid: true, title: '깨어난 사흉수', after: 'raid_heaven',
+  { id: 'raid_sahyung', arena: 'sh_afterlife', /* (레이드 기믹 2026-12-05: 제 땅 — 연의 사냥터 지도) */ v5: true, bossHpK: 0.85, bgm: 'nx_27_4beast_born_from_the_lava', raid: true, title: '깨어난 사흉수', after: 'raid_heaven',
     lines: {'enter': '…천 년의 봉인이 풀렸다. 사흉의 넷째, 혼돈이 너희를 맞으마.', 'p1': '형체 없는 불길이여, 모든 것을 뒤틀어라!', 'p2': '도올의 엄니도, 궁기의 날개도, 도철의 아가리도 내 안에 있다!', 'summon': ['명부의 망자들아, 일어나라!', '사흉의 권속이여, 모여라!'], 'kill': ['뒤틀려 사라져라.', '혼돈은 끝이 없다.'], 'killHealer': '살리는 손부터 불길에 던졌다.', 'low': '봉인이… 다시… 조여 온다…', 'enrage': '세상이 처음으로 돌아간다! 모두 혼돈이 되어라!', 'death': '사흉은… 다시… 잠든다…'},
     name: '사흉수 레이드', lv: '공대', terrain: 'y_sh_rift', level: 30, open: 'sh_afterlife',
     monsters: ['sh_danseok', 'sh_tou', 'sh_saryeong'], boss: { id: 'sh_hondon', name: '사흉수 혼돈', scale: 1.8 },
@@ -2640,13 +2640,13 @@ export const RAIDS = [
     ],
     patterns: ['chaosrift', 'cross', 'meteor', 'ring'], patterns1: ['seal'], patterns2: ['chaosrift', 'lava'], fx: '140',
     intro: '지옥 아래 봉인이 풀린 사흉수의 탑. 도올, 궁기, 도철을 차례로 쓰러뜨리고 꼭대기의 혼돈을 잡는다. 사흉의 혈정을 떨어뜨린다' },
-  { id: 'raid_asura', v5: true, bossHpK: 0.85, bgm: 'nx_31_Sealed_Hwanse', raid: true, title: '여섯 팔의 수라', after: 'raid_sahyung',
+  { id: 'raid_asura', arena: 'in_naga', /* (레이드 기믹 2026-12-05: 제 땅 — 연의 사냥터 지도) */ v5: true, bossHpK: 0.85, bgm: 'nx_31_Sealed_Hwanse', raid: true, title: '여섯 팔의 수라', after: 'raid_sahyung',
     lines: {'enter': '사흉을 꺾었다고? 깨어난 아수라의 여섯 팔이 너희를 기다렸다.', 'p1': '첫째 팔은 베고, 둘째 팔은 찌른다!', 'p2': '여섯 팔이 모두 움직인다. 피할 곳은 없다!', 'summon': ['수라의 권속이여!', '폐허의 망령들아, 일어나라!'], 'kill': ['한 팔에 하나.', '수라도에 떨어져라.'], 'killHealer': '빛을 나누는 손을 먼저 꺾었다.', 'low': '팔이… 하나씩… 무거워진다…', 'enrage': '수라의 분노를 받아라! 여섯 팔의 난무다!', 'death': '각성이… 꺼진다…'},
     name: '각성한 아수라 레이드', lv: '공대', terrain: 'y_raid_asura', level: 31, open: 'sh_afterlife',
     monsters: ['sh_bangpae', 'sh_aksa', 'sh_josa', 'sh_saryeong'], boss: { id: 'sh_asura', name: '각성한 아수라', scale: 1.5 },
     patterns: ['sixarms', 'cross', 'ring', 'plus'], patterns1: ['thunder', 'sixarms'], patterns2: ['stomp', 'meteor'], fx: '140',
     intro: '폐허의 고택에서 깨어난 여섯 팔의 아수라. 사방으로 뻗는 팔의 난무를 피하라. 암흑의 결정을 떨어뜨린다' },
-  { id: 'raid_amheuk', v5: true, bossHpK: 0.78, /* (2026-11-30 권장 전투력: 0.85 → 0.78 — 권장 장비로 0/4) */ bgm: 'bs_darkking', raid: true, title: '어둠의 왕', after: 'raid_asura',
+  { id: 'raid_amheuk', arena: 'ab_cathedral', /* (레이드 기믹 2026-12-05: 제 땅 — 연의 사냥터 지도) */ v5: true, bossHpK: 0.78, /* (2026-11-30 권장 전투력: 0.85 → 0.78 — 권장 장비로 0/4) */ bgm: 'bs_darkking', raid: true, title: '어둠의 왕', after: 'raid_asura',
     lines: {'enter': '사흉도 아수라도 내 그림자였을 뿐. 암흑왕이 직접 상대해 주마.', 'p1': '해를 가려라. 어둠이 내 군대다!', 'p2': '빛 한 조각만 남겨 주지. 그곳까지 걸어가 보아라.', 'summon': ['어둠 속의 것들아, 나와라!', '죽은 고택의 망자들아!'], 'kill': ['어둠에 삼켜졌다.', '빛은 없다.'], 'killHealer': '빛을 비추던 자부터 꺼 버렸다.', 'low': '이 어둠이… 걷히는가…', 'enrage': '일식이다! 세상의 빛을 모두 거두어라!', 'death': '어둠은… 다시… 온다…'},
     name: '암흑왕 레이드', lv: '공대', terrain: 'y_raid_amheuk', level: 32, open: 'sh_afterlife',
     monsters: ['sh_josa', 'sh_hyeolmok', 'sh_tou', 'sh_danseok'], boss: { id: 'sh_amheuk', name: '암흑왕', scale: 1.9 },
