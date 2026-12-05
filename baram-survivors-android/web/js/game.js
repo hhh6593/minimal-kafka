@@ -6421,7 +6421,7 @@ const DANGER = { hi: { dmg: 1.25, elite: 1.05, hp: 1.2, healMax: 0.6 }, par: 210
 const BAL = {
   mob: { lo: 1.45, hi: 2.0, deepHi: 1.4, from: 2, to: 14, xpLo: 1.25, xpHi: 1.55, dmgLo: 1, dmgHi: 1 },
   armorUnder: 1.5, // (the armour made for a ground is about a rank under its weapon: 청룡신검 16.4 · 현무불괴갑 15.5, 귀문진혼 17.2 · 환웅'9성 16.6)
-  rank: { from: 22, at: 15, per: 0.27, max: 17.7 },
+  rank: { from: 22, at: 15, per: 0.27, max: 17.7, city: -1.2 }, // (city: 이계의 도시 땅 — its own gear 우주레이저건 15.6·우주복 16, a rank and more under the 사흉 땅 of its level: 도심 전사 이계 장비 3/5 쓰러짐)
   // 사냥 개편 (2026-12-04, 사용자 "몬스터 개체 수를 줄이고 피통을 늘려서 좀 더 타격감 있는 느낌 … 장비 스펙이 쎄질수록 빨리 죽이긴"):
   // the field's floor ×n (fewer, and fewer to draw), each plain one ×hp, champions·leaders ×eliteHp; each kill's experience, gold,
   // potions and gauge ×1/n (hunt.js rewardK) so the pace a minute holds. The gear curve (GEAR_PERF) does the shredding.
@@ -6433,7 +6433,7 @@ const BAL = {
 /** The rank a ground is made for (0: none — the grounds' own drops). */
 function perfRank(stage) {
   const L = stage.level !== undefined ? stage.level : STAGES.indexOf(stage), R = BAL.rank;
-  return L <= R.from ? 0 : Math.min(R.max, R.at + R.per * (L - R.from - 1));
+  return L <= R.from ? 0 : Math.min(R.max, R.at + R.per * (L - R.from - 1)) + (String(stage.id).startsWith('ct_') ? R.city : 0);
 }
 /** A hunting ground's monsters' life, bite and experience by BAL.mob (1 in a raid, a war, the 수련장). */
 function mobBal() {
@@ -6894,6 +6894,7 @@ const bossTileOk = (x, y) => free(x, y) && (!G.war || War.raidOpen(x, y));
 function bossMove(b, dt) {
   const t = G.t, p = G.player, M = BOSS_MOVE;
   if (b.openT > t) return true; // 허점
+  if (bossSignature(b)) return true; // 고유 대기술 (2단계·광폭화)
   if (G.dead || !(b.hp > 0) || b.stun > 0 || b.groggyT > t || (b.rg && b.rg.until > t) || t < (G.seqTill || 0) || b.guardT > t) return false;
   if (G.marks.some(m => m.mob === 'boss' && !m.done)) return true; // (its drawn move falls first)
   if (b.moveAt === undefined) b.moveAt = t + M.first;
@@ -6954,14 +6955,51 @@ function bossMoveFall(mk, p, struck) {
     G.bossOpens = (G.bossOpens || 0) + 1;
   }
 }
+// ---- 보스 고유 대기술 (2026-12-05, 사용자 보스 '허수아비' 마무리): from phase 2 (40%) or its rage, every `every` s, a named blow of its
+// own made of its own drawn patterns in a row (raidPattern: every tile drawn before it falls — 보이는 칸 = 맞는 칸), with its roar and a
+// banner. The newest raids by name; a hunting boss by its ground's own blow (hunt.js BOSS_PATTERNS, the last of its list) — 극 그 기술.
+const BOSS_SIGNATURE = {
+  every: 24, rage: 0.75, gap: 2.4, first: 3, raidEvery: 34, raidN: 2, // (raid: its first two only, less often — all three every 24 s: 권장 승률 88% → 50%, 공대원 사망 114~139)
+  raid_yonggung: { name: '용궁의 대해일', seq: ['tide', 'whirl', 'tide'] },
+  raid_hell: { name: '지옥의 대균열', seq: ['pillars', 'lava', 'pillars'] },
+  raid_heaven: { name: '선계의 천벌', seq: ['thunder', 'meteor', 'thunder'] },
+  raid_sahyung: { name: '사흉의 포효', seq: ['goretusk', 'stampede', 'meteor'] },
+  raid_asura: { name: '여섯 팔 난무', seq: ['sixarms', 'sixarms', 'stomp'] },
+  raid_amheuk: { name: '개기일식', seq: ['eclipse', 'chaosrift', 'eclipse'] },
+  raid_abyss: { name: '피의 대의식', seq: ['abyssedge', 'bonecage', 'lava'] },
+};
+function bossSignatureOf() {
+  const s = BOSS_SIGNATURE[G.stage.id];
+  if (s) return s;
+  const list = G.hunt && Hunt.bossPatternsOf(G.stage.id);
+  const own = list && list.filter(k => !COMMON_PATTERNS.includes(k) && PATTERN_NAMES[k]).pop();
+  return own ? { name: `극 ${PATTERN_NAMES[own]}`, seq: [own, 'ring', own] } : null;
+}
+/** Its signature, once it is in phase 2 or raging (true: begun this frame). */
+function bossSignature(b) {
+  const t = G.t, S = BOSS_SIGNATURE;
+  if (!(G.phase >= 2 || G.enraged) || G.dead || !(b.hp > 0) || b.stun > 0 || b.groggyT > t || b.openT > t) return false;
+  if (b.sigAt === undefined) b.sigAt = t + S.first;
+  if (t < b.sigAt || t < (G.seqTill || 0)) return false;
+  const sg = bossSignatureOf();
+  if (!sg) { b.sigAt = 1e9; return false; }
+  const raid = G.war && G.war.raid;
+  b.sigAt = t + (raid ? S.raidEvery : S.every) * (G.enraged ? S.rage : 1);
+  banner(`${G.boss.name}: ${sg.name}!`);
+  b.bubble = { text: `${sg.name}!`, t };
+  bossRoar(b, G.phase || 2, true);
+  (raid ? sg.seq.slice(0, S.raidN) : sg.seq).forEach((k, i) => later(0.6 + i * S.gap, () => { if (G && b.hp > 0 && !G.over) raidPattern(b, k, i > 0); }));
+  G.bossSigs = (G.bossSigs || 0) + 1;
+  return true;
+}
 /** A phase: the roar — the field shakes, a breath of dark, a ring of its blow round it. */
-function bossRoar(b, phase) {
+function bossRoar(b, phase, sig = false) {
   G.shake = Math.max(G.shake, 0.35);
   G.darkUntil = Math.max(G.darkUntil || 0, G.t + 0.3);
   hitStop(0.1, 'phase');
   emote('rage', b);
   if (M.fx[FX.summon]) addFx(FX.summon, b.x, b.y - 20, { scale: 1.6 + 0.3 * phase });
-  b.bubble = { text: phase >= 2 ? '끝을 보자!' : '크아아!', t: G.t };
+  if (!sig) b.bubble = { text: phase >= 2 ? '끝을 보자!' : '크아아!', t: G.t };
   G.phaseAt = G.t;
 }
 /** The floor's edge reddens with the boss's phase (2: more), pulsing a moment after the roar. */
