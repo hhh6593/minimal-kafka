@@ -1983,7 +1983,7 @@ export const PROJ = {
   // 도적
   r_venom: { sp: 24, spinV: 26 }, // 돌며 날아가는 표창
   // 도사
-  p_bonghwang: { sp: 7, path: 'wave', h: 0.25, n: 2, trail: { k: 0.1, t: 1.5 }, dmgK: 0.75 }, // 천천히 날갯짓하며 나아가고 지난 자리를 태운다
+  p_bonghwang: { sp: 7, path: 'line', trail: { k: 0.1, t: 1.5 }, dmgK: 0.75 }, // 천천히 날갯짓하며 나아가고 지난 자리를 태운다 (2026-12-05 사용자: 물결 대신 일직선)
   // 마도사
   md_arrow: { sp: 28 }, // 빠른 마력 화살
   md_orbice: { sp: 6, path: 'wave', h: 0.3, n: 1, trail: { k: 0.06, t: 2, slow: 1, pic: 'y_seori' }, dmgK: 0.9 }, // 느리게 흔들리며 서리를 남긴다
