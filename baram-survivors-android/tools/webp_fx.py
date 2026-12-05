@@ -42,7 +42,7 @@ def main():
             if name.startswith('o_'):
                 im.save(dst, 'WEBP', lossless=True, method=6, quality=100)  # (최대 압축 노력: APK 400MiB 한도)
             else:
-                im.save(dst, 'WEBP', quality=85, alpha_quality=85, method=6)  # (빛·번쩍임: 85면 눈에 띄지 않음, APK 보내기 한도)
+                im.save(dst, 'WEBP', quality=80, alpha_quality=80, method=6)  # (빛·번쩍임: 85면 눈에 띄지 않음, APK 보내기 한도)
         if os.path.getsize(dst) >= size:
             os.remove(dst)
             continue

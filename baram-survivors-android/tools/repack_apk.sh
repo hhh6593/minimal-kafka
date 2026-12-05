@@ -122,7 +122,8 @@ if [ ! -f "$KS" ]; then
     -alias baram -keyalg RSA -keysize 2048 -validity 10000 \
     -dname "CN=Baram Survivors (personal build)" >/dev/null
 fi
+# (minSdk 24: v1(JAR) 서명은 필요 없어 끔 — 파일마다 적던 MANIFEST.MF·SF 약 1.6MB가 빠져 보내기 한도 안으로)
 "$BT/apksigner" sign --ks "$KS" --ks-pass pass:baramsurvivors --key-pass pass:baramsurvivors \
-  --ks-key-alias baram --out "$APK" "$OUT/aligned.apk"
+  --ks-key-alias baram --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --out "$APK" "$OUT/aligned.apk"
 "$BT/apksigner" verify "$APK"
 echo "built $APK ($(du -h "$APK" | cut -f1))"
