@@ -1462,6 +1462,7 @@ function buildStages() {
     map.classList.add('raids');
     map.innerHTML = '';
     const order = STAGES.map((s, i) => [s, i, s.level !== undefined ? s.level : i]).sort((a, b) => a[2] - b[2]);
+    const pow = chosenClass ? combatPower(chosenClass) : 0; // (사냥터 권장 전투력: each card's 권장 against it)
     for (const [s, i] of order) {
       if (!hiddenShown(s)) continue;
       const open = unlocked(i), done = !!progress.cleared[s.id];
@@ -1470,7 +1471,9 @@ function buildStages() {
       const { pool, boss } = stageMonsters(s);
       // The boss's picture where the build has one, else the ground's strongest monster.
       const face = monsterById[boss.id] ? boss.id : (pool[pool.length - 1] || {}).id;
-      b.innerHTML = `<img src="${monFace(face)}" alt=""><div><b>${s.name} <small>Lv ${s.lv}</small></b>`
+      const rec = chosenClass ? huntRec(s, chosenClass) : 0, ru = rec && huntUnder(pow, rec);
+      const recTag = rec ? ` <small class="rec" style="color:${REC_TONE[ru.r >= 1 ? 'ok' : ru.r >= HUNT_REC.under[1][0] ? 'near' : 'low']}">권장 ${manText(rec)}</small>` : '';
+      b.innerHTML = `<img src="${monFace(face)}" alt=""><div><b>${s.name} <small>Lv ${s.lv}</small>${recTag}</b>`
         + `<span class="st ${done ? 'done' : open ? 'open' : 'shut'}">${done ? '정복' : open ? '도전 가능' : '잠김'}${(perilSave().best[s.id] || 0) ? `, 위험도 ${ROMAN[perilSave().best[s.id]]}` : ''}</span>`
         + `<span>${open ? s.intro : lockReason(i)}</span></div>`;
       b.onclick = () => { pickedStage = s; buildStages(); };
@@ -1700,7 +1703,7 @@ function stageInfo() {
   const { pool, boss } = stageMonsters(s);
   const show = [pool[0], pool[Math.floor(pool.length / 2)], pool[pool.length - 1]].filter((m, k, a) => m && a.indexOf(m) === k);
   $('#stage-info').innerHTML = `<h3>${s.name}</h3><div class="lv">난이도 ${'★'.repeat(Math.min(5, 1 + Math.floor(i / 3)))}, 적정 Lv ${s.lv}</div>
-    <p>${s.intro}</p>
+    ${recLine(s)}<p>${s.intro}</p>
     <div class="mons">${show.map(m => `<img src="${monFace(m.id)}" alt="">`).join('')}</div>
     <div class="boss">보스: <b>${boss.name}</b></div>${lootLine(s.id)}
     <div class="state${progress.cleared[s.id] ? ' done' : ''}">${progress.cleared[s.id] ? '정복한 사냥터'
@@ -1721,6 +1724,14 @@ function stageInfo() {
   $('#go').textContent = open ? `${josa(chosenClass.name, '으로', '로')} 입장` : '잠긴 사냥터';
 }
 
+/** 사냥터 권장 전투력 (HUNT_REC) on a ground's card: the 권장, the class's own and the toll under it, in its tone. */
+function recLine(s) {
+  const u = chosenClass && huntRecOf(chosenClass, s);
+  if (!u) return '';
+  return `<div class="party rec" style="color:${REC_TONE[u.tone]}">권장 전투력 ${u.rec.toLocaleString()}, 내 전투력 ${u.pow.toLocaleString()}`
+    + `${u.dealt < 1 ? `<br>전투력 부족: ${underText(u)}` : ''}</div>`;
+}
+
 /** The 위험도 under a ground's card: 맞춤 by the class's power, a step lower or higher by choice. */
 function dangerRow(s) {
   if (!chosenClass || s.raid || s.id === 'novice') return;
@@ -1728,7 +1739,7 @@ function dangerRow(s) {
   box.className = 'pacts danger';
   box.innerHTML = `<small>위험도 <b>${ROMAN[d.t]}</b>${d.t === d.auto ? ' (맞춤)' : ` (맞춤 ${ROMAN[d.auto]})`}`
     + (d.t ? `, 피해 ×${k.dmg.toFixed(1)}(정예 ×${(k.dmg * k.elite).toFixed(1)}) 생명 ×${k.hp.toFixed(1)} 회복 −${Math.round(k.heal * 100)}%, 보상 +${Math.round((k.rew - 1) * 100)}%` : '') + '</small>';
-  box.title = `전투력 ${d.pow.toLocaleString()} / 이 사냥터 기준 ${d.par.toLocaleString()}: 기준을 넘는 만큼 몬스터가 세지고 돈, 재료, 스페셜 보상이 늘어납니다.`;
+  box.title = `전투력 ${d.pow.toLocaleString()} / 이 사냥터 기준 ${d.par.toLocaleString()}: 기준을 넘는 만큼 몬스터가 세지고 돈, 재료, 스페셜 보상이 늘어납니다. 권장 전투력 아래면 주는 피해가 줄고 받는 피해가 늘어납니다.`;
   // 위험도 VII~X 전용 보상 (PERIL): the ground's record and the next first conquest
   box.innerHTML += `<small class="peril" style="flex-basis:100%;order:9;color:#8a2a10">${perilLine(s)}${perilMarks() ? `, 위험의 각인 ${perilMarks()}` : ''}</small>`;
   for (const [txt, f] of [['−', o => o - 1], ['맞춤', () => 0], ['+', o => o + 1]]) {
@@ -2098,6 +2109,8 @@ function startRun(cls, stage, training = false) {
   if (stage.abyss && mons.pool) tintSheets(mons.pool.filter(m => m && M.yunit && M.yunit[m.id]).map(m => yunitPath(m.id)), [ABYSS_TINT]);
   // 위험도 (DANGER): a hunting ground only, by the class's power against the ground's par.
   G.danger = G.hunt && !training ? Object.assign(dangerOf(cls, stage), dangerK(dangerOf(cls, stage).t)) : null;
+  // 사냥터 권장 전투력 (HUNT_REC): the toll under it, once for the run (might, hurtPlayer, drawRecBadge)
+  G.under = G.hunt && !training ? huntRecOf(cls, stage) : null;
   $('#dash-btn').hidden = !G.hunt;
   // A run starts with the weapon's plain attack only; the first card comes at once.
   // (사냥 기믹 보스 직행: the build comes made, as a raid's.)
@@ -2116,6 +2129,11 @@ function startRun(cls, stage, training = false) {
     const d = G.danger;
     say(`위험도 ${ROMAN[d.t]}${d.t === d.auto ? ' (전투력 맞춤)' : ''}: 몬스터 피해 ×${d.dmg.toFixed(1)}(정예 ×${(d.dmg * d.elite).toFixed(1)}), 생명 ×${d.hp.toFixed(1)}, 회복 −${Math.round(d.heal * 100)}%, 보상(돈, 재료, 스페셜) +${Math.round((d.rew - 1) * 100)}%`, 'warn');
     banner(`위험도 ${ROMAN[d.t]}: 보상 +${Math.round((d.rew - 1) * 100)}%`);
+  }
+  if (G.under) { // 사냥터 권장 전투력 (HUNT_REC)
+    const u = G.under;
+    say(`권장 전투력 ${u.rec.toLocaleString()}, 내 전투력 ${u.pow.toLocaleString()}${u.dealt < 1 ? `: 전투력 부족, ${underText(u)}` : ''}`, u.dealt < 1 ? 'warn' : 'sys');
+    if (u.dealt < 1) banner(`전투력 부족: 피해 −${Math.round((1 - u.dealt) * 100)}%`);
   }
   if (stage.raid) raidSetup();
   if (stage.war) War.setup();
@@ -5784,6 +5802,7 @@ function might() {
   const f9 = G.cls.id === 'poet' && SKILLS.p_banhyang && SKILLS.p_banhyang.full9;
   if (f9 && G.player.hp >= G.player.maxHp * f9.at && promoOf('poet') >= 9) k *= 1 + f9.k;
   if (G.danger && G.danger.t > 0) k *= perilMarkK().dmg; // 위험의 각인 (PERIL.mark): a 위험도 hunt only
+  if (G.under) k *= G.under.dealt; // 사냥터 권장 전투력 (HUNT_REC): under it, weaker blows
   return k;
 }
 
@@ -6437,27 +6456,39 @@ const DANGER = { hi: { dmg: 1.25, elite: 1.05, hp: 1.2, healMax: 0.6 }, par: 210
 const BAL = {
   mob: { lo: 1.45, hi: 2.0, deepHi: 1.4, from: 2, to: 14, xpLo: 1.25, xpHi: 1.55, dmgLo: 1, dmgHi: 1 },
   armorUnder: 1.5, // (the armour made for a ground is about a rank under its weapon: 청룡신검 16.4 · 현무불괴갑 15.5, 귀문진혼 17.2 · 환웅'9성 16.6)
-  rank: { from: 22, at: 15, per: 0.27, max: 17.7, city: -1.2 }, // (city: 이계의 도시 땅 — its own gear 우주레이저건 15.6·우주복 16, a rank and more under the 사흉 땅 of its level: 도심 전사 이계 장비 3/5 쓰러짐)
+  rank: { from: 22, at: 15, per: 0.27, max: 17.7, city: -1.2,
+    // (성장 로드맵 점검 2026-12-05, 사용자 "7만대 전투력에서 사실상 그 다음 단계 진입이 어려움. 사흉수 마지막 단계를 못 가니 그 윗 암흑왕에 도달하지
+    // 못해"): the 사흉수의 땅 were made for 16.1~16.9 — 사흉 2단 (16.2·★5 17.2), which only the 사흉수 레이드 behind 혼돈의 명부도 gives:
+    // the best gear before it (사흉 1단 ★5 16, 환웅 6성) fell there 3 runs in 4. Now each for the gear the grounds before it give.
+    byId: { sh_rift: 15, sh_beach: 15.3, sh_grave: 15.6, sh_afterlife: 15.9 } }, // (city: 이계의 도시 땅 — its own gear 우주레이저건 15.6·우주복 16, a rank and more under the 사흉 땅 of its level: 도심 전사 이계 장비 3/5 쓰러짐)
   // 사냥 개편 (2026-12-04, 사용자 "몬스터 개체 수를 줄이고 피통을 늘려서 좀 더 타격감 있는 느낌 … 장비 스펙이 쎄질수록 빨리 죽이긴"):
   // the field's floor ×n (fewer, and fewer to draw), each plain one ×hp, champions·leaders ×eliteHp; each kill's experience, gold,
   // potions and gauge ×1/n (hunt.js rewardK) so the pace a minute holds. The gear curve (GEAR_PERF) does the shredding.
   crowd: { n: 0.5, hp: 1.9, eliteHp: 1.3, xp: 1.2 }, // (xp: a kill's experience over 1/n — kills fell to 0.4~0.55 a minute, not 0.5: 경험/분 −20%)
   // the blow that staggers (a share of its life) and how long; the felling blow that stops the world, and for how long
   feel: { stagger: 0.3, stun: 0.25, felled: 0.4, stop: 0.035 },
+  // 사냥터 권장 전투력 (2026-12-05, HUNT_REC): the deep grounds' plain monsters thicker where the gear made for them struck one dead in a
+  // blow or two (사냥 개편's "맞춤 장비는 여러 대" held to L22 and on 끝없는 지옥·사흉수의 땅, 3~5 blows; 이계 외곽 at 7.5만 one blow in two,
+  // 심연의 땅 two). Plain ×hp[id], champions·leaders ×√ of it; each kill's spoils ×√ of it too (rewardK through crowdN: fewer kills a
+  // minute). The boss is matched to the hero's blow (hunt.js PACE.boss) and the gauge's 힘지수 reads the old life: neither moves.
+  // Every deep ground's bite ×dmg (성장 로드맵: the gear made for 명부도 fell 3 runs in 4, 도올의 틈 the 2차 전설 ★5 2 in 2).
+  deep: { hp: { ct_outskirts: 3, ct_ruins: 2.8, ct_front: 2.6, ct_downtown: 2.4, ab_chapel: 2, ab_dungeon: 2, ab_cathedral: 2 }, dmg: 0.75 },
 };
 // (GEAR_PERF·gearPerf·gearPerfHp·cpScale: items.js — war.js reads the same 전투력 scale)
 /** The rank a ground is made for (0: none — the grounds' own drops). */
 function perfRank(stage) {
   const L = stage.level !== undefined ? stage.level : STAGES.indexOf(stage), R = BAL.rank;
+  if (R.byId[stage.id]) return R.byId[stage.id];
   return L <= R.from ? 0 : Math.min(R.max, R.at + R.per * (L - R.from - 1)) + (String(stage.id).startsWith('ct_') ? R.city : 0);
 }
 /** A hunting ground's monsters' life, bite and experience by BAL.mob (1 in a raid, a war, the 수련장). */
 function mobBal() {
-  if (!G || G.war || G.stage.raid || G.stage.war || G.training) return { hp: 1, dmg: 1, xp: 1 };
+  if (!G || G.war || G.stage.raid || G.stage.war || G.training) return { hp: 1, dmg: 1, xp: 1, thick: 1, thickElite: 1 };
   if (G.mobBal) return G.mobBal;
   const M = BAL.mob, L = G.level, f = Math.max(0, Math.min(1, (L - M.from) / (M.to - M.from))), r = perfRank(G.stage);
   const hp = r ? M.deepHi * gearPerf(r) : M.lo + (M.hi - M.lo) * f; // (the deep grounds: deepHi × the curve — at hi × the curve a 주술사 in 불멸 fell on 용암 대성당 2/2, at 1.6 a 전사 in 이계 장비 on the 도심 2/2)
-  return (G.mobBal = { hp, dmg: (M.dmgLo + (M.dmgHi - M.dmgLo) * f) * (r ? gearPerfHp(r - BAL.armorUnder) : 1), xp: M.xpLo + (M.xpHi - M.xpLo) * f });
+  return (G.mobBal = { hp, dmg: (M.dmgLo + (M.dmgHi - M.dmgLo) * f) * (r ? gearPerfHp(r - BAL.armorUnder) * BAL.deep.dmg : 1), xp: M.xpLo + (M.xpHi - M.xpLo) * f,
+    thick: BAL.deep.hp[G.stage.id] || 1, thickElite: Math.sqrt(BAL.deep.hp[G.stage.id] || 1) });
 }
 function dangerPar(stage) {
   const L = stage.level !== undefined ? stage.level : STAGES.indexOf(stage);
@@ -6470,6 +6501,65 @@ function dangerOf(cls, stage) {
   const auto = gap > 1 ? Math.min(DANGER.max, Math.round(Math.log(gap) / Math.log(DANGER.step))) : 0;
   const t = Math.max(0, Math.min(DANGER.top, auto + DANGER.up, auto + (settings.dangerOff || 0)));
   return { t, auto, par: Math.round(par), pow };
+}
+// ---- 사냥터 권장 전투력 (2026-12-05, docs/9cha_rules.md 같은 제목, 사용자 "사냥터도 권장 전투력 기준이 있어야 … 최종 장비 기준에서의 마지막 던전을
+// 잡고, 실제 그 적정 전투력이 아니면 입히는 데미지가 감소" · "이계 던전에 내가 75000 전투력 정도인데 일반몹은 그냥 원킬") ----
+// The gate a player sees: each hunting ground's 권장 전투력 (huntRec). Under it the hero's blows are weaker and the monsters' bite harder
+// (huntUnder: none at the 권장 or above, the curve `under` below, its floor at the last row); above it nothing changes (stronger gear
+// kills faster, and 위험도 — dangerOf, by the same 전투력 against the ground's par — still scales the monsters past that par).
+// The two never meet: the 권장 is at most `parK` of the par, and 위험도 starts past ×1.12 of it (DANGER.step^0.5).
+//   low grounds (L ≤ BAL.rank.from): kL a level of the par from k0 (at most kMax): the ground's own drops or better; none under `from`
+//     (a new hero learns there). deep grounds (심연·사흉·이계·심연의 땅): `deep`, the gear made for each on the 레이드 ladder (items.js
+//     RAID_REC: 신 용궁 탑 7만 … 피의 제단 12.1만), the last, 용암 대성당, at the final set (천마천사·불멸 ★5).
+//   noShield: a class with no shield counts its armour half instead (combatPower): the same gear reads about 6% lower on the deep grounds.
+// A raid is matched to its own 권장 already (war.js raidRecHpK on the boss's life): none here, nor a war, the 수련장.
+const HUNT_REC = {
+  from: 6, k0: 0.62, kL: 0.013, kMax: 0.8, parK: 1, noShield: 0.94, round: 100,
+  deep: {
+    // (성장 로드맵: each ground asks the gear the grounds and raids before it give — docs 성장 로드맵 표)
+    abyss: 70000, abyss2: 72000, abyss3: 74000, abyss4: 76000, cow: 78000, // 끝없는 지옥 (2차 전설 ★5 7.3만으로 들어가 심연 고유·환인방패)
+    sh_rift: 78000, sh_beach: 82000, sh_grave: 86000, sh_afterlife: 90000, // 사흉수의 땅 (사흉 1단·환웅 6성: ★1 8.2만 → ★5 9.3만)
+    ct_outskirts: 80000, ct_ruins: 84000, ct_front: 88000, ct_downtown: 92000, // 이계의 도시 (블랙라이더 → 우주복 2088 ★5 9.3만)
+    ab_chapel: 102000, ab_dungeon: 110000, ab_cathedral: 120000, // 심연의 땅 (사흉 2단 ★5 10.5만 → 천마천사·불멸 ★5 12만)
+  },
+  // [전투력 / 권장, 주는 피해 ×, 받는 피해 ×], straight lines between, the last row the floor
+  under: [[1, 1, 1], [0.85, 0.85, 1.15], [0.7, 0.65, 1.35], [0.5, 0.4, 1.6]],
+};
+/** A hunting ground's 권장 전투력 for a class (0: none — the first grounds, a raid, a war). */
+function huntRec(stage, cls = null) {
+  if (!stage || stage.raid || stage.war || stage.id === 'novice') return 0;
+  const R = HUNT_REC, L = stage.level !== undefined ? stage.level : STAGES.indexOf(stage), par = dangerPar(stage);
+  let rec = R.deep[stage.id] || stage.recPower || 0; // (천축·서라벌: data.js의 recPower)
+  if (!rec && L <= BAL.rank.from && L >= R.from) rec = par * Math.min(R.kMax, R.k0 + R.kL * L);
+  if (rec && (R.deep[stage.id] || stage.recPower) && cls && !hasShield(cls.id)) rec *= R.noShield;
+  return rec ? Math.round(Math.min(rec, par * R.parK) / R.round) * R.round : 0;
+}
+/** The 권장's toll on a hero of power pow: { r, dealt, taken } (1, 1 at or over the 권장). */
+function huntUnder(pow, rec) {
+  const U = HUNT_REC.under, r = rec ? pow / rec : 1;
+  if (r >= 1) return { r, dealt: 1, taken: 1 };
+  for (let i = 1; i < U.length; i++) {
+    const [a, da, ta] = U[i - 1], [b, db, tb] = U[i];
+    if (r >= b) { const f = (a - r) / (a - b); return { r, dealt: da + (db - da) * f, taken: ta + (tb - ta) * f }; }
+  }
+  const z = U[U.length - 1];
+  return { r, dealt: z[1], taken: z[2] };
+}
+/** The ground's 권장 for a class and its toll: { rec, pow, r, dealt, taken, tone } (tone: ok · near · low), or null. */
+function huntRecOf(cls, stage) {
+  const rec = huntRec(stage, cls);
+  if (!rec) return null;
+  const pow = combatPower(cls), u = huntUnder(pow, rec);
+  return { rec, pow, ...u, tone: u.r >= 1 ? 'ok' : u.r >= HUNT_REC.under[1][0] ? 'near' : 'low' };
+}
+const REC_TONE = { ok: '#1e6a10', near: '#9a6a00', low: '#9a1800' }, REC_TONE_HUD = { ok: '#7ee07a', near: '#ffd24a', low: '#ff6a4a' };
+/** 전투력 in 만 (8.8만), for the HUD. */
+function manText(n) {
+  return n >= 10000 ? `${(Math.round(n / 1000) / 10).toFixed(1).replace(/\.0$/, '')}만` : n.toLocaleString();
+}
+/** The toll as words: "피해 −20%, 받는 피해 +20%" ('' at or over the 권장). */
+function underText(u) {
+  return u && u.dealt < 1 ? `피해 −${Math.round((1 - u.dealt) * 100)}%, 받는 피해 +${Math.round((u.taken - 1) * 100)}%` : '';
 }
 function dangerK(t) {
   // VII~X (the steps past the 맞춤's cap, DANGER.max): each a gentler step (DANGER.hi) — at the old rate X was ×28.9 피해·×20 생명
@@ -8517,6 +8607,7 @@ function addEnemy(m, kind = null, named = null, pack = 0, spot = null) {
   if ((G.stage.abyss || G.stage.deep) && !G.war && !G.stage.raid) hp *= THREAT.depthHp * (G.stage.deep || 1); // 게임성 점검: the deepest grounds (THREAT)
   const dz = dangerNow(), mb = mobBal();
   if (kind !== 'boss') hp *= mb.hp; // 전체 난이도 재조정 (BAL.mob; the hunt's boss by Hunt's own match, PACE.boss)
+  if (kind !== 'boss' && kind !== 'treasure') hp *= kind ? mb.thickElite : mb.thick; // 사냥터 권장 전투력: the deep grounds (BAL.deep)
   if (G.hunt && !G.endless && kind !== 'boss' && kind !== 'treasure') hp *= kind ? BAL.crowd.eliteHp : BAL.crowd.hp; // 사냥 개편 (BAL.crowd)
   if (dz) hp *= dz.hp; // 위험도 (DANGER)
   const e = {
@@ -9332,6 +9423,7 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   let taken = Math.max(1, dmg * Math.max(0.3, 20 / (20 + ac)));
   // 위험도: no blow of a monster past DANGER.blow of the hero's life (a strong one's bite ×20 felled at a stroke, no warning)
   if (from && from.m && dangerNow()) taken = Math.min(taken, p.maxHp * DANGER.blow) * perilMarkK().guard; // (위험의 각인)
+  if (G.under) taken *= G.under.taken; // 사냥터 권장 전투력 (HUNT_REC): under it, a harder bite
   if (G.buffs.shield > G.t) taken = Math.max(1, taken / 2);
   // 장비 성향: 방어 a point, 밸런스 (a blow of a monster or a fighter, not a red floor)
   if (p.style && from && !pierce && !G.teleHit) taken *= (1 - p.style.tank * STYLE.tank.taken) * (p.style.balance ? 1 - STYLE.balance.taken : 1);
@@ -19148,6 +19240,32 @@ function drawTrait() {
   ctx.restore();
 }
 
+/**
+ * 사냥터 권장 전투력 (HUNT_REC) on the HUD, under the 직업 특성 box (the 전투 정보 panel stands under the bars): the 권장 and the hero's
+ * own, green at or over it, yellow a little under, red far under, and the toll ("전투력 부족: 피해 −20%") on a second line. Its words are
+ * made once a run (G.under), one box a frame.
+ */
+function drawRecBadge() {
+  const u = G.under;
+  if (!u || G.dead || !document.body.classList.contains('yeon')) return;
+  const cr = boxOf(canvas), d = canvas.width / cr.width, x = 194 * d, y = 49 * d, lh = 12 * d;
+  if (!u.hud) {
+    u.hud = [`권장 ${manText(u.rec)}, 내 ${manText(u.pow)}`, u.dealt < 1 ? `전투력 부족: 피해 −${Math.round((1 - u.dealt) * 100)}%` : ''];
+    u.hudD = 0;
+  }
+  ctx.save();
+  ctx.font = `bold ${Math.round(9 * d)}px G9`;
+  if (u.hudD !== d) { u.hudD = d; u.hudW = [ctx.measureText(u.hud[0]).width, u.hud[1] ? ctx.measureText(u.hud[1]).width : 0]; }
+  const n = u.hud[1] ? 2 : 1, w = Math.max(u.hudW[0], u.hudW[1]) + 9 * d, h = lh * n + 3 * d;
+  ctx.fillStyle = 'rgba(14,10,8,0.55)';
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = REC_TONE_HUD[u.tone];
+  ctx.fillRect(x, y, 2 * d, h);
+  ctx.textAlign = 'left';
+  for (let i = 0; i < n; i++) outline(u.hud[i], x + 6 * d, y + lh * (i + 1) - 1 * d, REC_TONE_HUD[u.tone]);
+  ctx.restore();
+}
+
 /** A quiet level-up: the experience bar shines gold for a moment (0.35 s), sweeping across. */
 function xpShine(x, y, w, h) {
   const k = G.xpShine !== undefined ? 1 - (G.t - G.xpShine) / 0.35 : 0;
@@ -23064,6 +23182,7 @@ function render(now) {
   drawSkillBar();
   drawYeonStatus();
   drawTrait(); // 직업 특성
+  drawRecBadge(); // 사냥터 권장 전투력
   drawChain();
   drawLootFeed();
   drawBattleInfo();
@@ -25118,7 +25237,7 @@ const War = initWar({
 const Hunt = initHunt({
   G: () => G, settings: () => settings, progress: () => progress, saveSettings: () => saveJson('bs_settings', settings), audio: () => audio,
   say, banner, emote, josa, floatText, outline, lootFeed, addEnemy, pickMonster, floorCount, huntEvent, pactOn, PACTS,
-  raidPattern, raidWave, raidMarks, killEnemy, clearStage, promoOf, nextChoice, rollMats, dropGear, levelCap, MAX_PASSIVE_LEVEL, mobBal, bossMove, bossRoar, crowdN: () => (G && G.hunt && !G.endless ? BAL.crowd.n : 1),
+  raidPattern, raidWave, raidMarks, killEnemy, clearStage, promoOf, nextChoice, rollMats, dropGear, levelCap, MAX_PASSIVE_LEVEL, mobBal, bossMove, bossRoar, crowdN: () => (G && G.hunt && !G.endless ? BAL.crowd.n / Math.sqrt(mobBal().thick) : 1),
   M: () => M, images, pic, picDrop, occ, TILE, MELEE, free, bodiesAt, heroTile, dashFrom, stats, hurtEnemy, applyStatus, around, later, addFx, fxBudget,
   walled: (tx, ty) => !!(G.arena && !Hunt.open(tx, ty)),
   heroStatus, towards, step, leave, relocate: (e, at) => { leave(e); place(e, at[0], at[1]); }, propsNear: () => G.seenProps || [],

@@ -1029,7 +1029,8 @@ function callBoss() {
   const grow = 1 + 0.04 * Math.max(0, G.player.lvl - 15) + 0.1 * A.promoOf(G.cls.id);
   const old = bo.maxHp * grow, dps = dpsEstimate(), B = PACE.boss;
   // (the fight's own crowd takes some of the blows: a little less than the 40 s the measure asks)
-  const want = dps ? dps * B.life : old;
+  // (사냥터 권장 전투력, game.js HUNT_REC: the life for the blow the hero would strike at its 권장 — under it the fight is longer, not matched away)
+  const want = dps ? dps / ((G.under && G.under.dealt) || 1) * B.life : old;
   bo.hp = bo.maxHp = Math.max(old * B.lo, Math.min(old * B.hi, want));
   bo.guardT = t + 2;
   bo.capPerSec = B.cap;
