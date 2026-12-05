@@ -42,6 +42,8 @@ const PREFIX = {
   ct_outskirts: '외곽의', ct_ruins: '폐허의', ct_front: '전장의', ct_downtown: '이계의',
   ab_chapel: '예배당의', ab_dungeon: '감옥의', ab_cathedral: '대성당의', raid_abyss: '제단의',
   raid_igye: '군주의',
+  // (2026-12-05 도감 'undefined': 천축, 서라벌 사냥터의 진품 이름)
+  in_oasis: '샘골의', in_naga: '나가의', in_deva: '수미산의', sr_toham: '토함산의', sr_hwangnyong: '황룡의', sr_wolseong: '월성의',
 };
 
 // The extra options, in turn. Each special has one.
