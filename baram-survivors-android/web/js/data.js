@@ -1850,7 +1850,7 @@ for (const id of ['r_tudo', 'm_seonsim', 'cl_shatter', 'md_manafill', 'dk_wisp3'
 //     them (k_rp_deadly); no burn.
 Object.assign(SKILLS.rp_flash, { dmg: 18, cd: 2.2, range: 5, count: 2, arcPath: true, pathK: 0.35, landInv: 0.25,
   desc: '앞쪽의 가장 가까운 몬스터 곁으로 순식간에 파고들며 지나온 길을 푸른 초승달 섬광으로 가르고, 그 몬스터를 두 번 벤다. 연환: 쓸 때마다 35% 확률로 곧바로 다시 쓸 수 있고, 세 번까지 잇달아 터진다' });
-SKILLS.rp_phantom = { promo: 6, cls: 'reaper', req: 24, name: '살극', pre: ['rp_crush', 3], kind: 'hop', fx: 'k_rp_deadly', yeon: true, icon: 'rp_deadly', dmg: 20, cd: 3.4, range: 5, count: 4, radius: 1,
+SKILLS.rp_phantom = { promo: 6, cls: 'reaper', req: 24, name: '살극', pre: ['rp_cut', 3], kind: 'hop', fx: 'k_rp_deadly', yeon: true, icon: 'rp_deadly', dmg: 20, cd: 3.4, range: 5, count: 4, radius: 1,
   landInv: 0.3, runInv: true, serpent: true, pathK: 0.25, landFire: 'k_ab_spree', gap: 0.11, ck: 'blink',
   desc: '저승차사의 힘을 열어 공격받지 않는 몸으로 앞쪽의 몬스터에서 몬스터로 넷까지 돌진하며 난도질한다. 돌진하는 자리마다 몸을 감싸는 큰 붉은 원이 잔상으로 겹겹이 남아 그 자리의 몬스터도 벤다' };
 Object.assign(SKILLS.rp_inferno, { retired: true, was: 'reaper', cls: '-', pre: undefined, up: undefined });
