@@ -6,7 +6,7 @@ import {
 } from './data.js';
 import { Audio } from './audio.js';
 import { GYEOK, STATUS, gyeokText, gyeokFor, dragonGyeok, baekGyeok, bulmyeolGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK, ABYSS_TINT as GY_ABYSS_TINT, GYEOK_SIZE, GYEOK_SIZE_MAX } from './gyeok.js';
-import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS } from './yeon_sounds.js';
+import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS, YEON_TICKS } from './yeon_sounds.js';
 import { initWar, aiName } from './war.js';
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the town's, the companions' words
 import { initHunt } from './hunt.js';
@@ -9969,11 +9969,15 @@ function hurtEnemy(e, dmg, push = null) {
     G.shake = Math.max(G.shake, settings.calmFx ? Math.min(0.08, cf.crit) : cf.crit);
     if (cf.stop && e.kind && e.kind !== 'treasure' && Math.max(Math.abs(e.tx - p.tx), Math.abs(e.ty - p.ty)) <= 2) hitStop(cf.stop, 'heavy');
   }
+  // (test: each of the hero's blows — whose, the game's moment, the sound's clock — beside the ticks audio.log keeps)
+  if (window.__beatLog && !G.allyHitting) window.__beatLog.push([G.procHitting ? 'proc' : G.blowSrc || 'hero', +G.t.toFixed(3), audio.ctx ? +audio.ctx.currentTime.toFixed(3) : 0]);
+  // 연타 타격음 (사용자 2026-11-30, 박자 맞춤 2026-12-05): the hero's own blows each their tick, by what struck, one a damage beat
+  // (audio.js blow: a crowd struck on one beat one tick; the beat's moment the blow was due, G.beatAt) — the killing blow's
+  // too (a beat that felled all it struck was a silent gap in the chain); a skill's blows with its own hit sound (tickSet), not
+  // the plain blow's. A companion's still the field's shared 'hit'. (직업별 손맛: a heavy class's thud, a light one's tick)
+  if (!G.allyHitting) heroTick();
+  else if (e.hp > 0) audio.play('hit', 'hit', 1, 1);
   if (e.hp <= 0) killEnemy(e);
-  // 연타 타격음 (사용자 2026-11-30): the hero's own blows each their tick, by what struck (audio.js blow: one a source every
-  // 0.05 s, a crowd struck at once one); a companion's still the field's shared 'hit'. (직업별 손맛: a heavy class's thud, a light one's tick)
-  else if (!G.allyHitting) audio.blow(G.procHitting ? 'proc' : G.blowSrc || 'hero', G.war ? 1 : clsFeel().rate);
-  else audio.play('hit', 'hit', 1, 1);
   return dmg;
 }
 
@@ -10013,6 +10017,21 @@ function allyStrike(e, dmg, shown) {
 /** This class's weight of a blow (data.js CLASS_FEEL): the jolt, the thud, the shake, the stop; out of a war's or a raid's
  *  crowd as it was (the blows there are many hands'). */
 const FEEL_PLAIN = { kick: 4, kickT: 0.1, fling: 0, rate: 1, crit: 0.08, stop: 0 };
+/** 연타 타격음: the hero's blow now, its tick (audio.js blow) — by what struck (a skill's id, a 격's, the 필살기's, the plain
+ *  blow), on the beat it was due (G.beatAt: a later step of a cast, runTimers), with what struck's own hit sound. */
+function heroTick() {
+  // (a skill's blow struck outside its smite — a held aura's, a zone's, a later step's own hurtEnemy — is still its own: G.castId,
+  // set by cast() and carried by its later steps; it ticked as the plain blow, with the plain blow's sound)
+  const src = G.procHitting ? 'proc' : G.blowSrc || G.castId || 'hero';
+  audio.blow(src, G.war ? 1 : clsFeel().rate, G.beatAt ?? G.t, tickSet(src));
+}
+/** The clips a source's blows tick with (yeon_sounds.js YEON_TICKS): a skill's own, else its class's; the 필살기 its class's;
+ *  the plain blow and a 격 none (the plain blow's sfx_bat_hit_normal). */
+function tickSet(src) {
+  if (src === 'ult') return YEON_TICKS.cls[G.cls.id];
+  const d = SKILLS[src];
+  return d ? YEON_TICKS.skill[src] || YEON_TICKS.cls[d.cls] || YEON_TICKS.cls[G.cls.id] : null;
+}
 function clsFeel() {
   return (G && G.cls && CLASS_FEEL[G.cls.id]) || FEEL_PLAIN;
 }
@@ -11642,6 +11661,8 @@ function inCastFx(fn) {
   try { return fn(); } finally { FXC--; }
 }
 function cast(skill, st) {
+  // (its blows' clips decoded ahead of the first: audio.js wantTicks)
+  if (!SH) audio.wantTicks(tickSet(skill.id));
   // (G.castId: whose blows these are, for the tests' share by skill — tally, later)
   const c0 = G.castId; G.castId = skill.id;
   try { return inCastFx(() => castNow(skill, st)); } finally { G.castId = c0; }
@@ -16263,11 +16284,14 @@ function runTimers() {
     if (t.run !== G) timers.splice(i, 1);
     else if (G.t >= t.at) {
       timers.splice(i, 1);
-      if (!t.hero) { t.fn(); continue; }
+      // (G.beatAt: the moment this step was due — its blows' beat for their ticks, audio.js blow — even run in a late frame)
+      const a0 = G.beatAt;
+      G.beatAt = t.at;
+      if (!t.hero) { try { t.fn(); } finally { G.beatAt = a0; } continue; }
       // (a later step of the hero's own cast: what it puts up is the hero's, and what it leaves for later too)
       const n0 = G.fxs.length, b0 = heroBusy;
       heroBusy = true;
-      try { t.fn(); } finally { heroBusy = b0; }
+      try { t.fn(); } finally { heroBusy = b0; G.beatAt = a0; }
       heroFxTag(n0);
     }
   }
@@ -18423,8 +18447,8 @@ function brkHurt(b, dmg) {
     b.numT = G.t;
     if (G.texts.length < 90) G.texts.push({ x: b.x + rand(-6, 6), y: b.y - b.m.h, text: shortNum(dmg), t: 0, num: true, v: dmg, small: true, color: '#d8d8d8' });
   }
-  if (b.hp <= 1e-6) brkBreak(b);
-  else audio.blow(G.procHitting ? 'proc' : G.blowSrc || 'hero', clsFeel().rate);
+  if (b.hp > 1e-6) heroTick();
+  else brkBreak(b);
   return dmg;
 }
 function brkBreak(b) {
