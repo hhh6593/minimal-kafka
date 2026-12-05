@@ -6295,6 +6295,7 @@ function update(dt) {
 
   spawn(dt);
   moveEnemies(dt);
+  const fxHero0 = G.fxs.length; // (레이드에서 내 기술 이펙트: the pictures the hero's own casts put up from here — heroFxTag)
   if (!G.dead) {
     const chain = chainSkills();
     // 투명's 잠행 (AMBUSH): the blows wait for the 암습; a 투명 run out unspent is simply over.
@@ -6359,6 +6360,7 @@ function update(dt) {
     idleLook(dt);
   }
   runTimers();
+  heroFxTag(fxHero0);
   G.allyHitting = true;
   updateAllies(dt);
   G.allyHitting = false;
@@ -6368,7 +6370,9 @@ function update(dt) {
   tickHeroStatus();
   updateParty(dt);
   updateShots(dt);
+  const fxHero1 = G.fxs.length;
   gyeokTick(); // 격's ways: what is still to land, the grounds
+  heroFxTag(fxHero1);
   updateStyle(dt);
   if (!G.dead) updatePickups(dt);
   for (const f of G.fxs) f.t += dt;
@@ -22717,6 +22721,16 @@ function sortByFeet(list) {
   }
   return list;
 }
+// 레이드에서 내 기술 이펙트 (settings.raidFx): the hero's own skill pictures in a raid at this alpha (0: not drawn) — the boss's telegraphs,
+// its pictures, the numbers and the bodies as ever, so the mechanics read clearly through a crowd of spells.
+const RAID_ARENA_DIM = { def: 0.16, ab_altar: 0, in_deva: 0.3, haewol: 0.22, baekdu: 0.2, ct_front: 0.22, in_naga: 0.2 };
+const RAID_FX_K = { normal: 1, dim: 0.3, off: 0 }, RAID_FX_NAMES = { normal: '보통', dim: '흐리게', off: '끄기' };
+const raidFxMode = () => (RAID_FX_K[settings.raidFx] !== undefined ? settings.raidFx : 'normal');
+/** The pictures put up since n by the hero's own casts (its skills, their later steps, its 격) in a raid: marked as the hero's. */
+function heroFxTag(n) {
+  if (!G.war || !G.war.raid) return;
+  for (let i = n; i < G.fxs.length; i++) if (!G.fxs[i].by) G.fxs[i].heroFx = true;
+}
 function render(now) {
   if (gfxHigh() !== gfxAt) resize(); // (화질 changed: drawn so from this frame)
   sweepBitmaps(now);
@@ -22754,6 +22768,9 @@ function render(now) {
     War.drawGround();
   } else if (G.arena) {
     Hunt.drawMap(ctx, camX, camY); // 사냥 기믹: 연's own map of the ground
+    // (레이드 기믹 2026-12-05, 레이드마다 제 땅: a busy or bright hunting map under a raid's telegraphs a little darker, as 선계's floor was calmed)
+    const rd = G.war && G.war.raid ? RAID_ARENA_DIM[G.arena.id] ?? RAID_ARENA_DIM.def : 0;
+    if (rd > 0) { ctx.fillStyle = `rgba(8,6,12,${rd})`; ctx.fillRect(camX, camY, VW, VH); }
     if (G.war) War.drawGround(); // (심연 개편: 레이드 '피의 제단'의 장판·임무 표시)
   }
   else {
@@ -22847,7 +22864,12 @@ function render(now) {
   if (p.aura && !G.dead) drawAuraRing(p);
   if (G.windup) drawWindup();
   // (f.floor: a picture laid on the ground — 아공간전개's domain — drawn under the bodies, not over them)
-  for (const f of G.fxs) if (f.floor && f.t >= 0) (fxCur = f), drawFx(f.id, f.x, f.y, f.loop ? now : f.t, f.scale, f.rot, f.anchor, f.seenLoop ? fxLife(f.id) : f.loop, f.flip, f.tint);
+  const rfk = G.war && G.war.raid ? RAID_FX_K[raidFxMode()] : 1; // (레이드에서 내 기술 이펙트)
+  for (const f of G.fxs) if (f.floor && f.t >= 0 && !(f.heroFx && !rfk)) {
+    if (f.heroFx && rfk < 1) ctx.globalAlpha = rfk;
+    (fxCur = f), drawFx(f.id, f.x, f.y, f.loop ? now : f.t, f.scale, f.rot, f.anchor, f.seenLoop ? fxLife(f.id) : f.loop, f.flip, f.tint);
+    ctx.globalAlpha = 1;
+  }
   const marked = heroMarkOn();
   if (marked) drawHeroRing(p, now); // (내 캐릭터 표시: under every foot)
 
@@ -22995,6 +23017,7 @@ function render(now) {
   const trail = !G.war && p.trail, puffs = [];
   // (f.top: drawn over the rest — 화살비폭격's rain is not to be lost under the blasts of the skill that brings it)
   const fxOrder = G.fxs.some(f => f.top) ? G.fxs.filter(f => !f.top).concat(G.fxs.filter(f => f.top)) : G.fxs;
+  const raidFxK = G.war && G.war.raid ? RAID_FX_K[raidFxMode()] : 1; // (레이드에서 내 기술 이펙트)
   const dimFx = clearNums();
   for (const f of fxOrder) {
     if (f.t < 0 || f.floor) continue;
@@ -23019,6 +23042,7 @@ function render(now) {
       if (f.by) ctx.globalAlpha *= DIM_FX.ally;
       else if (!f.follow && f.life > DIM_FX.after * 2 && f.t > DIM_FX.after) ctx.globalAlpha *= 1 - (1 - DIM_FX.linger) * Math.min(1, (f.t - DIM_FX.after) / 0.3);
     }
+    if (f.heroFx && raidFxK < 1) { if (!raidFxK) continue; ctx.globalAlpha *= raidFxK; }
     fxCur = f;
     drawFx(f.id, x, y, f.loop ? now : f.t, f.scale, rot, f.anchor, f.seenLoop ? fxLife(f.id) : f.loop, f.flip, f.tint);
     ctx.globalAlpha = 1;
@@ -24099,6 +24123,7 @@ function syncSettings() {
     boxes.clear();
   }
   $('#opt-aifx').textContent = `AI 이펙트 투명도: ${Math.round((1 - aiFxAlpha()) * 100)}%`;
+  $('#opt-raidfx').textContent = '레이드에서 내 기술 이펙트: ' + RAID_FX_NAMES[raidFxMode()];
   $('#opt-overlap').textContent = `겹친 캐릭터 투명도: ${overlapAlpha() >= 1 ? '끔' : Math.round((1 - overlapAlpha()) * 100) + '%'}`;
   $('#opt-warguide').textContent = '대항전 가이드: ' + (settings.warGuide !== false ? '켬' : '끔');
   $('#opt-gfx').textContent = '화질: ' + GFX_NAMES[gfxHigh() ? 'high' : 'mid'];
@@ -24420,6 +24445,14 @@ $('#opt-zoom').onclick = () => {
   settings.zoom = ((settings.zoom || 0) + 1) % ZOOM_STEPS.length;
   saveJson('bs_settings', settings);
   syncSettings();
+};
+// 레이드에서 내 기술 이펙트 (레이드 기믹 2026-12-05, 사용자 "내 기술 이펙트를 흐리게"): 보통 → 흐리게 → 끄기
+$('#opt-raidfx').onclick = () => {
+  const order = ['normal', 'dim', 'off'];
+  settings.raidFx = order[(order.indexOf(raidFxMode()) + 1) % order.length];
+  saveJson('bs_settings', settings);
+  syncSettings();
+  if (G) say('레이드에서 내 기술 이펙트: ' + RAID_FX_NAMES[settings.raidFx], 'sys');
 };
 // 화질 (resize): 높음 ↔ 보통, drawn so from the next frame (render: gfxAt).
 $('#opt-gfx').onclick = () => {

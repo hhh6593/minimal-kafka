@@ -822,7 +822,7 @@ MAKERS.knock = (def, b, s) => {
     if (!thrown && G().t >= at) {
       thrown = true;
       carryAll(b, n, true);
-      for (const o of bodies()) if (o.mechFell) { hurt(o, MECH.knock, 'knock'); o.mechFell = false; if (isHero(o)) { noteHero(s, 'void'); A.floatText(o.x, o.y - 70, '허공에 떨어졌다!', '#ff7050', true); } }
+      for (const o of bodies()) if (o.mechFell) { hurt(o, MECH.knock, 'knock'); o.mechFell = false; if (isHero(o)) { noteHero(s, 'void'); A.floatText(o.x, o.y - 70, G().stage.id === 'raid_abyss' ? '허공에 떨어졌다!' : '벽에 부딪혔다!', '#ff7050', true); } }
       if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y, { scale: 1.3, must: true, anchor: 'bottom' });
     }
     tk();
