@@ -39,7 +39,10 @@ def main():
             im = im.convert('RGBA')
             if max(im.size) > 16383:  # WebP's limit: keep the PNG
                 continue
-            if name.startswith('o_'):
+            if name.startswith('o_') and name.endswith('_ult9.png'):
+                # 9차 필살기 그림(o_*_ult9): 도트가 아니라 큰 그림이라 고품질 손실(92)에 티가 안 나고 절반 크기(APK 보내기 한도)
+                im.save(dst, 'WEBP', quality=92, alpha_quality=95, method=6)
+            elif name.startswith('o_'):
                 im.save(dst, 'WEBP', lossless=True, method=6, quality=100)  # (최대 압축 노력: APK 400MiB 한도)
             else:
                 im.save(dst, 'WEBP', quality=75, alpha_quality=80, method=6)  # (빛·번쩍임: 75~85면 눈에 띄지 않음, APK 보내기 한도)
