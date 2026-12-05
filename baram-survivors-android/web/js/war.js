@@ -147,6 +147,8 @@ const NAME_PRE = ['청', '흑', '백', '적', '은', '금', '설', '월', '풍',
 const NAME_SUF = ['룡', '호', '풍', '월', '검', '랑', '령', '운', '영', '혼', '객', '협', '선', '도', '랑', '봉', '성', '휘'];
 const TAGS = ['', '', '', '', '', '', '이', '아', '2', '7'];
 const baseName = () => Math.random() < 0.55 ? pick(NAMES) + pick(TAGS) : pick(NAME_PRE) + pick(NAME_SUF) + (Math.random() < 0.25 ? pick(['', '이', '아']) : '');
+/** An AI fighter's name, as the wars name them (마을 살림: the town's passers-by read like other players). */
+export function aiName() { return baseName(); }
 
 // What each class does on the field: its plain blow, its spread spell, its great one; ranged or not.
 // Classes another session adds fall back to their own spells by kind (kitFor).

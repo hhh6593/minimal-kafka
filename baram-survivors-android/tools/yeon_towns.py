@@ -95,9 +95,10 @@ TOWNS = {
         'doors': [('buyeo', 560, 448, 'buyeo_smithy', '대장간'), ('buyeo', 1472, 448, 'buyeo_armor', '갑옷점'),
                   ('buyeo', 704, 1024, 'buyeo_dress', '포목상'), ('buyeo', 1312, 1024, 'buyeo_shrine', '성황당'),
                   ('buyeo', 704, 1568, 'buyeo_jumak', '주막')],
+        # (마을 길 점검 2026-12-05: 장터는 남문 하나로만 트여 있다. 다른 마을 가는 길도 장터 한가운데가 아니라 남문 안 길 양쪽에)
         'gates': [{'x': 960, 'y': 1850, 'tab': 'world_1', 'label': '남문', 'sub': '대륙 사냥터'},
-                  {'x': 1104, 'y': 1310, 'tab': 'town:gungnae', 'label': '국내성 가는 길', 'sub': '마을'},
-                  {'x': 816, 'y': 1310, 'tab': 'town:hanji', 'label': '북방 한지 마을', 'sub': '마을'}],
+                  {'x': 1200, 'y': 1776, 'tab': 'town:gungnae', 'label': '국내성 가는 길', 'sub': '마을'},
+                  {'x': 784, 'y': 1776, 'tab': 'town:hanji', 'label': '북방 한지 마을', 'sub': '마을'}],
     },
     'hanji': {
         'name': '한지 마을', 'hub': 'hanji', 'spawn': ('hanji', 1554, 1790),
@@ -111,16 +112,18 @@ TOWNS = {
             'codex': ('hanji', 2112, 1184, 'h_suraeon', '수라언'),
         },
         'doors': [('hanji', 1024, 784, 'hanji_jumak', '주막'), ('hanji', 1440, 576, 'hanji_smithy', '대장간')],
-        'gates': [{'x': 1724, 'y': 1700, 'tab': 'skybelow', 'label': '눈길', 'sub': '하늘 아래 사냥터'},
-                  {'x': 1554, 'y': 1700, 'tab': 'hell', 'label': '얼음 굴', 'sub': '지옥 사냥터'},
-                  {'x': 1384, 'y': 1700, 'tab': 'town:buyeo', 'label': '부여성 가는 길', 'sub': '마을'}],
+        # (마을 길 점검: 셋이 남쪽 눈밭에 한 줄로 서 있던 것을 제자리로: 눈길은 남동쪽 다리, 얼음 굴은 마을 가운데의 얼음 굴 입구,
+        # 부여성 가는 길은 서쪽 끝 돌다리)
+        'gates': [{'x': 2192, 'y': 1872, 'tab': 'skybelow', 'label': '눈길', 'sub': '하늘 아래 사냥터'},
+                  {'x': 2096, 'y': 816, 'tab': 'hell', 'label': '얼음 굴', 'sub': '지옥 사냥터'},
+                  {'x': 720, 'y': 880, 'tab': 'town:buyeo', 'label': '부여성 가는 길', 'sub': '마을'}],
     },
     # 국내성: 연의 자리 그대로. 문은 kow_map_kucknaesung의 @WARP(가게 맵의 나가는 길이 가리키는 OUT 번호: 대장간 2017, 갑옷점 2018,
     # 포목상 2019, 푸줏간 2023, 왈숙 언니네 주막 2009, 좌 성황당 2010, 왕궁 2020)를 꿈 속의 국내성 칸으로 옮긴 곳(x-6칸, y+5칸).
     # 바깥 사람도 연의 NPC 자리(NPC_674 알림판, NPC_346 초보사냥터 도우미, NPC_224 거지, NPC_331 궁인, NPC_362 비밀세작의집 도우미).
     # 나가는 길: 남문(국내성 사냥터), 남문 안 광장의 석상(레이드)·수련장·대륙·환상의 섬, 남문 곁 부여성·한지 마을 가는 길.
     'gungnae': {
-        'name': '국내성', 'hub': 'gungnae', 'spawn': ('gungnae', 3728, 7312),
+        'name': '국내성', 'hub': 'gungnae', 'spawn': ('gungnae', 3712, 7280),
         'spots': {
             'smith': ('gn_smithy', 400, 300, 'b_smith', '털보'),
             'merchant': ('gn_armor', 384, 262, 'b_armor', '떼보'),
@@ -135,13 +138,15 @@ TOWNS = {
                   ('gungnae', 2848, 5906, 'gn_dress', '포목상'), ('gungnae', 1504, 4947, 'gn_butcher', '푸줏간'),
                   ('gungnae', 2016, 5587, 'gn_jumak', '주막'), ('gungnae', 1552, 3691, 'gn_shrine', '성황당'),
                   ('gungnae', 3712, 3723, 'gn_palace', '왕궁')],
-        'gates': [{'x': 3728, 'y': 7424, 'tab': 'gungnae', 'label': '남문', 'sub': '국내성 사냥터'},
+        # (마을 길 점검 2026-12-05: 길은 길 끝에, 다만 화면 가장자리의 메뉴·작은 지도·이름줄에 가리지 않게 가장자리에서 몇 칸 안쪽. 남문은 성문 아치를 나선 자리, 대륙은 동쪽 큰길 끝, 환상의 섬·부여성은 서쪽 두 길 끝,
+        # 한지 마을은 왕궁 서쪽 북쪽 길 끝, 수련장은 광장 서쪽 담장 안 무도장 마당, 석상은 광장 한가운데)
+        'gates': [{'x': 3712, 'y': 7600, 'tab': 'gungnae', 'label': '남문', 'sub': '국내성 사냥터'},
                   {'x': 3696, 'y': 6944, 'tab': 'raid', 'label': '영웅의 석상', 'sub': '레이드', 'art': 'statue'},
-                  {'x': 3216, 'y': 6848, 'tab': 'training', 'label': '수련장', 'sub': '기술 시험'},
-                  {'x': 4240, 'y': 6816, 'tab': 'world_1', 'label': '대륙', 'sub': '사냥터'},
-                  {'x': 4592, 'y': 6880, 'tab': 'world_4', 'label': '환상의 섬', 'sub': '사냥터'},
-                  {'x': 3408, 'y': 7408, 'tab': 'town:buyeo', 'label': '부여성 가는 길', 'sub': '마을'},
-                  {'x': 4080, 'y': 7408, 'tab': 'town:hanji', 'label': '북방 한지 마을', 'sub': '마을'}],
+                  {'x': 2644, 'y': 6784, 'tab': 'training', 'label': '수련장', 'sub': '기술 시험'},
+                  {'x': 4944, 'y': 6864, 'tab': 'world_1', 'label': '대륙', 'sub': '동쪽 길, 사냥터'},
+                  {'x': 1648, 'y': 5040, 'tab': 'world_4', 'label': '환상의 섬', 'sub': '서쪽 포구 길, 사냥터'},
+                  {'x': 1648, 'y': 5264, 'tab': 'town:buyeo', 'label': '부여성 가는 길', 'sub': '서쪽 길, 마을'},
+                  {'x': 2320, 'y': 3312, 'tab': 'town:hanji', 'label': '북방 한지 마을', 'sub': '북쪽 길, 마을'}],
         # the stall folk and the town's own (a word only): area, x, y, look, name, lines
         'stalls': [('gungnae', 2640, 5660, 'g_beggar', '거지', ['배가... 고파요...', '이렇게 반짝반짝 빛나는 돌은 어디에 쓰는걸까...', '우리 강아지 진동이는 잘 있을까?']),
                    ('gungnae', 3792, 3804, 'g_lady', '국내성 궁인', ['국내성 왕궁에 오신 걸 환영합니다!', '위로 올라가면 왕궁이랍니다.']),
@@ -372,6 +377,18 @@ def main():
             'exits': exits,
             'gates': [{**g, 'x': at(hub, g['x'], g['y'])[0], 'y': at(hub, g['x'], g['y'])[1]} for g in t['gates']],
         }
+        # (마을 길 점검: a door's warp lies on the house's front wall in 연; its swirl and plate go on the step in front of it, the
+        # first open tile below, so it stands on ground the hero walks and is seen whole)
+        for d in towns[tid]['doors']:
+            w = walks[d['area']]
+            tx, ty = int(d['x'] // T), int((d['y'] - 2) // T)
+            for k in range(4):
+                if 0 <= ty + k < len(w) and w[ty + k][tx]:
+                    break
+            else:
+                k = 0
+            if k:
+                d['y'] = (ty + k) * T + T // 2 + 4
         if t.get('stalls'):
             towns[tid]['stalls'] = [{'area': a, 'x': at(a, x, y)[0], 'y': at(a, x, y)[1], 'look': lk, 'name': nm, 'lines': ls}
                                     for a, x, y, lk, nm, ls in t['stalls']]

@@ -262,6 +262,14 @@
   /* Shortcuts: every errand of the town without the walk. */
   #town-quick { position: absolute; left: max(8px, env(safe-area-inset-left)); top: 34px; display: flex; flex-direction: column; gap: 4px; }
   #town-quick .btn { min-width: 0; padding: 4px 10px; font-size: 11px; }
+  /* 마을 메뉴 정리 (2026-12-05): a row a group, its name in small letters before its keys; the 더 보기 row opens under them */
+  #town-quick .tq-row { display: flex; align-items: center; gap: 3px; }
+  #town-quick .tq-h { flex: none; width: 28px; align-self: stretch; display: flex; align-items: center; justify-content: center; font: 10px G9, monospace; color: #ffd27a;
+    background: rgba(20, 10, 4, 0.78); border: 1px solid rgba(255, 210, 122, 0.55); border-radius: 2px; }
+  #town-quick .tq-row .btn { padding: 4px 7px; white-space: nowrap; }
+  #town-quick .tq-more { padding: 3px 0 0; border-top: 1px dashed rgba(244, 226, 192, 0.45); }
+  #town-quick #tq-more-btn.on { border-color: #ffe080 #8a5a00 #8a5a00 #ffe080; }
+  #town-quick #town-last { align-self: flex-start; }
   /* 다음 목표: one line under the purse, the nearest step to grow (a tap goes there). */
   #town-goal { position: static; margin: -1px 0 0; min-width: 0; max-width: none; border-radius: 0; text-align: left;
       padding: 2px 8px; font: 700 11px/16px G11, monospace; color: #fff2d0; background: rgba(30, 16, 8, .85);
@@ -981,7 +989,7 @@
   .fd-mat > span { flex: none; white-space: nowrap; }
   .fd-mat small { min-width: 0; }
   /* The town's quick keys: a second column on a low screen instead of running down over 직업 선택. */
-  #town-quick { flex-wrap: wrap; align-content: flex-start; max-height: calc(100% - 34px - 44px); }
+  #town-quick { flex-wrap: nowrap; max-height: calc(100% - 34px - 44px); }
   /* The menu, the level-up and the result windows: no taller than the screen, scrolling inside (the menu's caption went off the
      top on a 360px phone, centred and cut at both ends). */
   #pause-box, #lv-box, #over-box { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; flex-shrink: 1; min-height: 0; }
@@ -1074,20 +1082,14 @@
   <button id="town-back" class="btn">직업 선택</button>
   <div class="town-tip">드래그로 이동, NPC 곁에서 대화, 왼쪽 버튼으로 바로 이동</div>
   <button id="talk" class="btn" hidden></button>
+  <!-- (마을 메뉴 정리 2026-12-05: 열세 줄을 무리 넷으로: 사냥·정비·기록·이동, 드물게 쓰는 수련장·동료·주막은 「더 보기」 아래) -->
   <div id="town-quick">
     <button class="btn" id="town-last" data-go="last" hidden></button>
-    <button class="btn" data-go="guide">사냥터</button>
-    <button class="btn" data-go="training">수련장</button>
-    <button class="btn" data-go="raid">레이드</button>
-    <button class="btn" data-go="party">동료</button>
-    <button class="btn" data-go="war">대항전</button>
-    <button class="btn" data-go="smith">장비</button>
-    <button class="btn" data-go="coordi">코디</button>
-    <button class="btn" data-go="merchant">상점</button>
-    <button class="btn" data-go="inn">주막</button>
-    <button class="btn" data-go="clerk">의뢰</button>
-    <button class="btn" data-go="codex">요괴 도감</button>
-    <button class="btn" data-go="towns">마을 이동</button>
+    <div class="tq-row"><span class="tq-h">사냥</span><button class="btn" data-go="guide">사냥터</button><button class="btn" data-go="raid">레이드</button><button class="btn" data-go="war">대항전</button></div>
+    <div class="tq-row"><span class="tq-h">정비</span><button class="btn" data-go="smith">장비</button><button class="btn" data-go="merchant">상점</button><button class="btn" data-go="coordi">코디</button></div>
+    <div class="tq-row"><span class="tq-h">기록</span><button class="btn" data-go="clerk">의뢰</button><button class="btn" data-go="codex">요괴 도감</button></div>
+    <div class="tq-row"><span class="tq-h">이동</span><button class="btn" data-go="towns">마을 이동</button><button class="btn" id="tq-more-btn">더 보기 ▾</button></div>
+    <div class="tq-row tq-more" id="tq-more" hidden><span class="tq-h">그밖</span><button class="btn" data-go="training">수련장</button><button class="btn" data-go="party">동료</button><button class="btn" data-go="inn">주막</button></div>
   </div>
   <div id="town-sound"><button class="btn snd" data-sound="bgm"></button><button class="btn snd" data-sound="sfx"></button></div>
 </div>

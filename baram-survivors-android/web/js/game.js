@@ -7,7 +7,7 @@ import {
 import { Audio } from './audio.js';
 import { GYEOK, STATUS, gyeokText, gyeokFor, dragonGyeok, baekGyeok, bulmyeolGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK, ABYSS_TINT as GY_ABYSS_TINT, GYEOK_SIZE, GYEOK_SIZE_MAX } from './gyeok.js';
 import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS } from './yeon_sounds.js';
-import { initWar } from './war.js';
+import { initWar, aiName } from './war.js';
 import { initHunt } from './hunt.js';
 import { initRaidMech } from './raidmech.js'; // 레이드 기믹 (2026-12-05): FF식 보스 타임라인
 import * as Abyss from './abyss.js'; // 심연 개편 (2026-11-28): 빛 지도·봉인된 보스 방·피의 제단
@@ -15,7 +15,7 @@ import { CITY_ROLES, CITY_GROUNDS } from './city.js';
 import { CAPE_DROP, CAPE_GLOW } from './capes.js'; // 화려한 망토 (2026-11-29): 보스 드랍·위 단계의 빛
 import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, guildOf, raidAffixLine } from './league.js';
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
-import { TITLE_FX, TITLE_LOOK, titleDef, titleLook, titleFxText, titleK, titleHtml } from './titles.js';
+import { TITLE_FX, TITLE_LOOK, titleDef, titleLook, titleFxText, titleK, titleHtml, AI_TITLES } from './titles.js';
 import { CODEX_REGIONS, CODEX_NEED, CODEX_STEPS, CODEX_MILES, codexStars, codexStep } from './codex.js'; // 요괴 도감 (docs/9cha_rules.md) // 칭호: 모양, 효과 (docs/9cha_rules.md 칭호)
 import { initCostume, bindCoordi, openCoordi, wornCostume, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, dropDyed, releaseCostume } from './costume.js';
 import {
@@ -16736,6 +16736,463 @@ function drawTownWalker(w, now) {
 }
 
 
+// ---- 마을 살림: 작은 장면들 (2026-12-05, 사용자 "마을이 활기가 없음", docs/9cha_rules.md "마을 살림")
+// Little scenes played by the town's own people, scripted (no model): two players trading (the item over the seller's head, the
+// haggling, a handshake), pairs and groups chatting, a quarrel that comes to blows till a guard parts them, the beggar going
+// from one to another (some give a coin), a street seller calling his wares, a party being called for a hunting ground,
+// someone showing off a piece of gear or a title while the others gape, the dogs chasing about, a 문파 walking through, the
+// guard's round. Each scene is a short list of steps (walk to a place, a line for so long, a wait, a turn, a blow, a leave);
+// its people come in from a little way off along the walk grid (one search from the scene's place gives every one's way),
+// look like other players (연's class figures in plain gear of a few steps, the wars' AI names and titles), and turn to the
+// hero with a word when it comes close. Light: two scenes at most at once, nine people at most, a scene far off the screen is
+// ended, the looks come from a few gear steps so few figures are composited.
+const LIFE = { maxScenes: 2, maxActors: 9, gap: [5, 10], far: 760, react: 58 };
+const LIFE_GUILDS = ['청운', '흑월', '백호', '주작', '현무', '청룡', '천하', '무림'];
+const LIFE_LOOK_STEP = [0.15, 0.45, 0.8];
+const lifeRnd = a => a[Math.floor(Math.random() * a.length)];
+const LIFE_SMALL = [
+  ['오늘 사냥은 어땠소?', '말도 마시오. 우두머리한테 두 번이나 쓰러졌소.', '그래도 살아 돌아왔으니 다행이구려.'],
+  ['요즘 대항전 순위 봤어?', '흑월이 또 올라갔더라.', '이번 주엔 우리가 뒤집어야지.'],
+  ['국밥 한 그릇 하러 갈까?', '왈숙 언니네 국밥 말이지? 좋지.', '내가 살게, 오늘 좀 벌었거든.'],
+  ['그 칼 새로 맞췄나 봐?', '털보 영감이 사흘 밤을 새웠다더군.', '역시 솜씨 하나는 알아줘야 해.'],
+  ['비밀세작의집 가 본 적 있소?', '거긴 아직 무서워서 못 가겠소.', '나도 입구에서 돌아왔지 뭐요.'],
+  ['요괴 도감 다 채웠어?', '반도 못 채웠어. 지옥 쪽은 아직이야.', '할머니가 별을 주신다던데.'],
+  ['어제 레이드에서 뭐 나왔어?', '재료만 한 보따리 나왔지.', '그래도 그게 어디야.'],
+  ['남문 밖 토끼굴은 여전하오?', '초보들로 붐비더이다.', '우리도 저 때가 있었지.'],
+  ['부여성 장이 오늘 크게 선다던데.', '그럼 거기로 가 볼까?', '가는 길에 산적이나 만나지 맙시다.'],
+  ['요즘 물길 따라 걷는 게 낙이오.', '다리 위에서 보는 왕궁이 참 좋지.', '저녁 노을 질 때가 제일이오.'],
+  ['수련장 인형 또 새로 세웠더라.', '그 인형 어제 내가 쓰러뜨릴 뻔했어.', '꿈 깨, 그건 안 쓰러져.'],
+  ['한지 마을은 얼마나 추워?', '숨 쉬면 콧수염이 언다니까.', '그래서 다들 털옷을 입는구먼.'],
+];
+const LIFE_GROUP = [
+  ['다들 모였나?', '나 왔어!', '나도.', '그럼 오늘 계획부터 얘기하지.'],
+  ['소문 들었어? 왕궁에 새 장수가 왔대.', '정말? 누구래?', '고구려 왕께서 직접 부르셨다던데.', '대단한 사람인가 보네.'],
+  ['이번 주 의뢰 몇 개 했어?', '셋.', '난 다 했지.', '거짓말 마.'],
+  ['내일 같이 백두산 갈 사람?', '난 좋아.', '나는 장비부터 손봐야 해.', '그럼 모레 가자.'],
+];
+const LIFE_REACT = ['어이, 구경났소?', '자네도 한마디 거들 텐가?', '아, 안녕하시오.', '좋은 날이오.', '거기 지나가는 길이오?', '같이 얘기나 하고 가오.'];
+const LIFE_TRADE = {
+  sell: ['이거 쓸 만한 물건이오. 싸게 주리다.', '갓 주워 온 거요. 흠집 하나 없소.', '이 정도면 국내성에서 제일 싸오.', '사냥터에서 귀하게 얻은 거라오.'],
+  ask: ['얼마면 되겠소?', '물건은 좋아 보이는데 값이 문제로구먼.', '흠, 한번 봅시다.', '이거 진짜 그 사냥터에서 나온 거요?'],
+  price: ['오천 전만 주시오.', '만 전이면 넘기겠소.', '삼천 전이요. 더는 못 깎소.', '이천 전에 드리리다.'],
+  haggle: ['너무 비싸오. 반만 합시다.', '조금만 깎아 주시오.', '그 값이면 대장간에서 새로 사겠소.', '에이, 단골한테 그러기요?'],
+  meet: ['그럼 중간에서 맞춥시다.', '에잇, 오늘만 그 값에 드리리다.', '좋소, 대신 다음에 또 오시오.'],
+  done: ['거래 끝!', '좋은 거래였소.', '잘 쓰시오.', '고맙소!'],
+};
+const LIFE_FIGHT = {
+  bump: ['어이, 눈을 어디 두고 다니오?', '방금 내 발 밟았지?', '어깨를 치고 가면 사과를 해야지!'],
+  back: ['먼저 부딪친 게 누군데?', '내가 언제 밟았다고 그러오?', '길 한가운데 서 있던 게 누구요?'],
+  heat: ['이게 보자 보자 하니까!', '한판 붙어 보자는 거요?', '말로 해서는 안 되겠구먼!'],
+  guard: ['그만들 하시오! 성안에서 웬 소란이오!', '국내성에서 싸움질이라니, 둘 다 물러서시오!', '더 하면 감옥으로 끌고 가겠소!'],
+  sorry: ['아, 아니오. 그냥 말다툼이었소.', '죄송하오. 다시는 안 그러겠소.', '저 사람이 먼저... 아니, 알겠소.'],
+};
+const LIFE_BEG = { ask: ['나리, 한 푼만 보태 주십시오.', '배가... 고파요...', '동전 하나면 국밥 반 그릇입니다요.', '오늘 아무것도 못 먹었어요...'],
+  give: ['옜다, 따뜻한 거 사 먹게.', '자, 이거라도 받게.', '기운 내시게.'], no: ['미안하네, 나도 빈털터리라서.', '다음에 주겠네.', '저리 가게, 바쁘네.'],
+  thanks: ['고맙습니다 나리! 복 받으실 거예요!', '이 은혜 잊지 않겠습니다요!'] };
+const LIFE_WARES = [
+  ['회복약 사시오! 회복약! 사냥 가기 전에 꼭 챙기시오!', '마력약도 있소! 두 병에 한 병 값!', '오늘만 싸게 드리오!'],
+  ['따끈한 떡 사려! 쑥떡, 꿀떡 있소!', '하나 먹으면 하루가 든든하오!', '방금 쪄 낸 거요!'],
+  ['화살 사시오! 곧은 화살! 잘 꽂히는 화살!', '궁사 양반들, 화살통 비지 않았소?', '열 대 묶음이 오늘 반값이오!'],
+  ['부적 사시오! 귀신 쫓는 부적!', '흉가 가는 분들은 꼭 하나씩!', '효험 없으면 돈 돌려 드리오!'],
+];
+const LIFE_BUY = ['그거 하나 주시오.', '얼마요?', '두 개 주시오.', '좋은 걸로 골라 주시오.'];
+const LIFE_PARTY = {
+  call: g => [`파티 구함! ${g} 같이 가실 분!`, `${g} 파티 한 자리 남았소!`, `${g} 도는 파티, 도사님 구합니다!`],
+  join: ['저요! 같이 가요!', '나도 끼워 주시오.', '마침 그리로 가려던 참이오.'],
+  go: g => [`좋소, 다 모였으니 ${g}로 출발!`, '자, 가 봅시다!', '물약 챙겼지? 가자!'],
+};
+const LIFE_SHOW = {
+  brag: t => ['이것 좀 보시오! 새로 맞춘 장비요!', `「${t}」 칭호, 드디어 받았소!`, '레이드에서 나온 거요. 빛나는 것 좀 보오.'],
+  wow: ['우와... 그거 어디서 났소?', '부럽구먼...', '한번 만져 봐도 되오?', '그 정도면 레이드 대장감이오!', '나도 언젠간...'],
+  end: ['하하, 다들 열심히 하면 되오!', '자, 구경은 여기까지!', '다음엔 같이 레이드 갑시다.'],
+};
+const LIFE_GUILD = ['문파 집합! 대항전 하러 간다!', '흩어지지 말고 따라오너라!', '오늘은 기필코 이긴다!', '줄 맞춰 걸어라!'];
+const LIFE_PATROL = ['순라 중이오. 길 비키시오.', '수상한 자 못 보았소?', '해 지기 전에 한 바퀴 더 돈다!'];
+const LIFE_DOGS = ['저 녀석들 또 뛰어다니네.', '삽사리들 신났구먼.', '하하, 꼬리 흔드는 것 좀 봐.'];
+
+/** One look from a few steps of plain gear (so the figures composited stay few). */
+function lifeLook() {
+  const ok = CLASSES.filter(c => M.yhero2 && M.yhero2[c.id] && !c.hidden);
+  const cls = lifeRnd(ok.length ? ok : CLASSES), step = lifeRnd(LIFE_LOOK_STEP), gear = {};
+  for (const k of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
+    const l = plainList(cls.id, k);
+    gear[k] = l.length && (k !== 'shield' || hasShield(cls.id)) && (k !== 'helmet' || Math.random() < 0.5) && k !== 'cape' ? l[Math.floor((l.length - 1) * step)] : -1;
+  }
+  Object.defineProperty(gear, 'cos', { value: null, enumerable: false, writable: true });
+  return { cls, gear };
+}
+function lifeTitle(top = false) {
+  const t = top ? lifeRnd([AI_TITLES.peak, AI_TITLES.server, AI_TITLES.high]) : lifeRnd([AI_TITLES.upper, AI_TITLES.mid, AI_TITLES.mid, AI_TITLES.low, AI_TITLES.high]);
+  return lifeRnd(t.list);
+}
+/** A walk-grid search from a tile over the open ground of the area, up to r tiles: distance and the way back to it. */
+function lifeFlow(m, sx, sy, r) {
+  const C = m.cols, R = m.rows, dist = new Int16Array(C * R).fill(-1), from = new Int32Array(C * R).fill(-1), q = [sy * C + sx];
+  dist[q[0]] = 0;
+  for (let i = 0; i < q.length; i++) {
+    const c = q[i], x = c % C, y = (c - x) / C;
+    if (dist[c] >= r) continue;
+    for (const [dx, dy] of WALK_DIRS) {
+      const nx = x + dx, ny = y + dy, n = ny * C + nx;
+      if (nx < 0 || ny < 0 || nx >= C || ny >= R || dist[n] >= 0 || m.walk[ny][nx] !== '.') continue;
+      dist[n] = dist[c] + 1;
+      from[n] = c;
+      q.push(n);
+    }
+  }
+  return { C, dist, from, cells: q };
+}
+/** The way from a cell to the scene's place (and so back), as tile centres' feet. */
+function lifeWay(F, m, c) {
+  const out = [];
+  for (let k = 0; c >= 0 && k < 400; k++, c = F.from[c]) out.push([(c % F.C) * m.tile + m.tile / 2, Math.floor(c / F.C) * m.tile + m.tile - 4]);
+  return out;
+}
+function lifeActor(kind, o = {}) {
+  const a = { life: true, kind, x: 0, y: 0, fdx: 0, fdy: 1, mdx: 0, mdy: 1, walkT: 0, moving: false, way: null, say: null, sayT: 0, sayLen: 0, poseT: 0,
+    seed: Math.floor(Math.random() * 1000), reacted: false, ...o };
+  if (kind === 'hero' && !a.cls) Object.assign(a, lifeLook());
+  if (kind === 'hero' && !a.name) a.name = aiName();
+  return a;
+}
+function lifeSay(a, text, t = 2.6) { a.say = text; a.sayT = 0; a.sayLen = t; }
+function lifeFace(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  if (Math.abs(dx) >= Math.abs(dy)) { a.fdx = Math.sign(dx) || 1; a.fdy = 0; } else { a.fdx = 0; a.fdy = Math.sign(dy) || 1; }
+  a.mdx = a.fdx; a.mdy = a.fdy;
+}
+
+/** A place for a scene near the hero (on the screen), open round it, off the doors, gates and folk; its search. */
+function lifePlace(need = 3) {
+  const m = townHubArea(), t = m.tile, hx = Math.floor(T.x / t), hy = Math.floor((T.y - 2) / t);
+  for (let i = 0; i < 30; i++) {
+    const x = hx + Math.round((Math.random() * 2 - 1) * 6), y = hy + Math.round((Math.random() * 2 - 1) * 3.5);
+    if (Math.abs(x - hx) + Math.abs(y - hy) < 4) continue; // (not on the hero: a little way off, where it is watched)
+    if (x < 2 || y < 2 || x >= m.cols - 2 || y >= m.rows - 2) continue;
+    let open = 0;
+    for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) if (m.walk[yy][xx] === '.') open++;
+    if (open < 7) continue;
+    const cx = x * t + t / 2, cy = y * t + t - 4;
+    if (townPortals().some(p => Math.hypot(p.x - cx, p.y - cy) < 90) || townDoors().some(d => d.area === T.area && Math.hypot(d.x - cx, d.y - cy) < 70)) continue;
+    if (T.folk.some(n => Math.hypot(n.x - cx, n.y - cy) < 60)) continue;
+    if (T.life.scenes.some(s => Math.hypot(s.cx - cx, s.cy - cy) < 160)) continue;
+    const F = lifeFlow(m, x, y, 11);
+    const far = F.cells.filter(c => F.dist[c] >= 6);
+    if (far.length < need) continue;
+    // the open tiles of its 3x3 and a ring round it: the actors' standing places
+    const slots = [];
+    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [2, 0], [-2, 0], [1, 1], [-1, 1], [0, -1]]) {
+      const sx = x + dx, sy = y + dy;
+      if (m.walk[sy] && m.walk[sy][sx] === '.') slots.push([sx * t + t / 2, sy * t + t - 4]);
+    }
+    for (let i = slots.length - 1; i >= 0; i--) if (Math.hypot(slots[i][0] - T.x, slots[i][1] - T.y) < 48) slots.splice(i, 1);
+    if (slots.length < need) continue;
+    return { x, y, cx, cy, F, far, slots, m };
+  }
+  return null;
+}
+/** An actor comes into the scene: set at a cell far off, walking to slot i. */
+function lifeEnter(sc, a, i, from = null) {
+  const c = from !== null ? from : lifeRnd(sc.far), way = lifeWay(sc.F, sc.m, c);
+  [a.x, a.y] = way[0];
+  a.home = c;
+  a.slot = sc.slots[Math.min(i, sc.slots.length - 1)];
+  a.way = way.slice(1).concat([a.slot]);
+  a.moving = true;
+  sc.actors.push(a);
+  return a;
+}
+/** Off again: back along its own way, gone at its end. */
+function lifeLeave(sc, a, c = null) {
+  const way = lifeWay(sc.F, sc.m, c !== null ? c : a.home).reverse();
+  a.way = way;
+  a.moving = true;
+  a.leaving = true;
+}
+
+// The scenes: each makes its actors and its steps. A step: [who, what, arg, seconds] — what: 'say' (waits), 'sayp' (no wait),
+// 'face' (who toward arg), 'wait', 'walk' (all of `who` to their slots, waits for them), 'hit' (a blow), 'coin' (who gives arg a coin),
+// 'icon' (who holds an item over its head), 'shake' (a handshake: both glad), 'go' (who leaves), 'fn' (arg is a function).
+const LIFE_SCENES = {
+  trade(sc) {
+    const s = lifeActor('hero', { title: lifeTitle() }), b = lifeActor('hero');
+    lifeEnter(sc, s, 0); lifeEnter(sc, b, 1);
+    const L = LIFE_TRADE, kind = lifeRnd(['weapon', 'armor', 'helmet']);
+    return [[[0, 1], 'walk'], [0, 'face', 1], [1, 'face', 0], [0, 'icon', kind], [0, 'say', lifeRnd(L.sell)], [1, 'say', lifeRnd(L.ask)],
+      [0, 'say', lifeRnd(L.price)], [1, 'say', lifeRnd(L.haggle)], [0, 'say', lifeRnd(L.meet)], [[0, 1], 'shake'], [1, 'say', lifeRnd(L.done), 1.6],
+      [0, 'icon', null], [[0, 1], 'go']];
+  },
+  chat(sc) {
+    const lines = lifeRnd(LIFE_SMALL), a = lifeActor('hero'), b = lifeActor('hero');
+    lifeEnter(sc, a, 0); lifeEnter(sc, b, 1);
+    sc.react = true;
+    return [[[0, 1], 'walk'], [0, 'face', 1], [1, 'face', 0], ...lines.map((t, i) => [i % 2, 'say', t]), [0, 'wait', 0.6], [[0, 1], 'go']];
+  },
+  group(sc) {
+    const lines = lifeRnd(LIFE_GROUP), n = Math.min(lines.length, 3 + (Math.random() < 0.4 ? 1 : 0)), who = [];
+    for (let i = 0; i < n; i++) { lifeEnter(sc, lifeActor('hero', i === 0 ? { title: lifeTitle() } : {}), i); who.push(i); }
+    sc.react = true;
+    return [[who, 'walk'], ...who.slice(1).map(i => [i, 'face', 0]), [0, 'face', 1], ...lines.map((t, i) => [i % n, 'say', t]), [0, 'wait', 0.5], [who, 'go']];
+  },
+  fight(sc) {
+    const a = lifeActor('hero'), b = lifeActor('hero'), g = lifeActor('unit', { unit: lifeRnd(['war_g1', 'war_g2']), name: '고구려 병사', speed: 70 });
+    lifeEnter(sc, a, 0); lifeEnter(sc, b, 1);
+    const L = LIFE_FIGHT;
+    return [[[0, 1], 'walk'], [0, 'face', 1], [1, 'face', 0], [0, 'say', lifeRnd(L.bump)], [1, 'say', lifeRnd(L.back)], [0, 'say', lifeRnd(L.heat), 1.8],
+      [0, 'hit', 1], [1, 'hit', 0], [0, 'hit', 1], [-1, 'fn', () => { lifeEnter(sc, g, 3); }], [1, 'hit', 0], [0, 'hit', 1], [1, 'hit', 0],
+      [[2], 'walk'], [2, 'face', 0], [2, 'say', lifeRnd(L.guard), 2.4], [0, 'face', 2], [1, 'face', 2], [0, 'say', lifeRnd(L.sorry)],
+      [[0], 'go'], [1, 'wait', 0.8], [[1], 'go'], [2, 'wait', 1], [[2], 'go']];
+  },
+  beggar(sc) {
+    const bg = lifeActor('folk', { look: 'g_beggar', name: '거지', speed: 30 }), p1 = lifeActor('hero'), p2 = lifeActor('hero');
+    if (!M.ui.ytown.folk.g_beggar) bg.kind = 'hero';
+    lifeEnter(sc, bg, 0); lifeEnter(sc, p1, 1); lifeEnter(sc, p2, 2);
+    const L = LIFE_BEG, gives = Math.random() < 0.7;
+    return [[[0, 1, 2], 'walk'], [0, 'face', 1], [1, 'face', 0], [0, 'say', lifeRnd(L.ask)], [1, 'say', lifeRnd(L.no)], [0, 'face', 2], [2, 'face', 0],
+      [0, 'say', lifeRnd(L.ask)], ...(gives ? [[2, 'say', lifeRnd(L.give)], [2, 'coin', 0], [0, 'say', lifeRnd(L.thanks)]] : [[2, 'say', lifeRnd(L.no)], [0, 'say', '...']]),
+      [[1, 2], 'go'], [0, 'wait', 1.5], [[0], 'go']];
+  },
+  seller(sc) {
+    const wares = lifeRnd(LIFE_WARES), s = lifeActor('hero', { name: lifeRnd(['장사꾼 ', '떠돌이 장수 ', '보부상 ']) + aiName() }), c = lifeActor('hero');
+    lifeEnter(sc, s, 0);
+    sc.react = true;
+    return [[[0], 'walk'], [0, 'face', -2], ...wares.map(t => [0, 'say', t, 2.8]), [-1, 'fn', () => { lifeEnter(sc, c, 1); }],
+      [[1], 'walk'], [1, 'face', 0], [0, 'face', 1], [1, 'say', lifeRnd(LIFE_BUY)], [0, 'say', '고맙소! 또 오시오!'], [1, 'coin', 0], [[1], 'go'],
+      [0, 'say', wares[0], 2.4], [0, 'icon', null], [[0], 'go']];
+  },
+  party(sc) {
+    const st = lifeRnd(STAGES.filter(s => !s.hidden && !s.raid && s.name)), g = st ? st.name : '쥐굴';
+    const lead = lifeActor('hero', { title: lifeTitle(true) }), j1 = lifeActor('hero'), j2 = lifeActor('hero');
+    lifeEnter(sc, lead, 0);
+    const P = LIFE_PARTY;
+    return [[[0], 'walk'], [0, 'face', -2], [0, 'say', lifeRnd(P.call(g)), 2.8], [-1, 'fn', () => { lifeEnter(sc, j1, 1); }], [0, 'say', lifeRnd(P.call(g)), 2.4],
+      [[1], 'walk'], [1, 'face', 0], [1, 'say', lifeRnd(P.join)], [-1, 'fn', () => { lifeEnter(sc, j2, 2); }], [[2], 'walk'], [2, 'face', 0],
+      [2, 'say', lifeRnd(P.join)], [0, 'face', 1], [0, 'say', lifeRnd(P.go(g))], [[0, 1, 2], 'go']];
+  },
+  show(sc) {
+    const t = lifeTitle(true), s = lifeActor('hero', { title: t }), w1 = lifeActor('hero'), w2 = lifeActor('hero');
+    const top = lifeLook(); top.gear.weapon = plainList(top.cls.id, 'weapon').slice(-1)[0] ?? top.gear.weapon;
+    Object.assign(s, top);
+    lifeEnter(sc, s, 0); lifeEnter(sc, w1, 1); lifeEnter(sc, w2, 2);
+    const L = LIFE_SHOW;
+    return [[[0, 1, 2], 'walk'], [1, 'face', 0], [2, 'face', 0], [0, 'face', 1], [0, 'icon', 'weapon'], [0, 'say', lifeRnd(L.brag(t))], [1, 'say', lifeRnd(L.wow)],
+      [2, 'say', lifeRnd(L.wow)], [0, 'hit', 1], [1, 'say', lifeRnd(L.wow)], [0, 'say', lifeRnd(L.end)], [0, 'icon', null], [[0, 1, 2], 'go']];
+  },
+  dogs(sc) {
+    if (!M.ui.ytown.folk.c_dog) return null;
+    const d1 = lifeActor('critter', { critter: 'c_dog', name: '삽사리', speed: 92 }), d2 = lifeActor('critter', { critter: 'c_dog', name: '누렁이', speed: 88 });
+    const p = lifeActor('hero');
+    lifeEnter(sc, d1, 0); lifeEnter(sc, d2, 1); lifeEnter(sc, p, 3);
+    return [[[0, 1, 2], 'walk'], [0, 'say', '멍멍!', 1.2], [1, 'say', '왈왈!', 1.2], [-1, 'fn', () => { lifeRun(sc, sc.actors[0]); lifeRun(sc, sc.actors[1]); }],
+      [2, 'face', 0], [2, 'say', lifeRnd(LIFE_DOGS)], [0, 'wait', 2.5], [-1, 'fn', () => { lifeRun(sc, sc.actors[0]); lifeRun(sc, sc.actors[1]); }], [0, 'wait', 2.5],
+      [[0, 1, 2], 'go']];
+  },
+  guild(sc) {
+    const gn = lifeRnd(LIFE_GUILDS), n = 4, who = [];
+    for (let i = 0; i < n; i++) {
+      const a = lifeActor('hero', { guild: gn, title: i === 0 ? lifeTitle(true) : null, speed: 54 });
+      lifeEnter(sc, a, i, sc.far[0]);
+      // in a file: each a little behind the one before
+      a.way = a.way.slice(0);
+      a.delay = i * 0.55;
+      who.push(i);
+    }
+    const out = sc.far[sc.far.length - 1];
+    return [[who, 'walk'], [0, 'say', lifeRnd(LIFE_GUILD)], [1, 'say', '예, 문주님!', 1.4], [-1, 'fn', () => { for (const a of sc.actors) lifeLeave(sc, a, out); }], [0, 'say', lifeRnd(LIFE_GUILD), 2], [who, 'go']];
+  },
+  patrol(sc) {
+    const who = [];
+    for (let i = 0; i < 3; i++) {
+      const a = lifeActor('unit', { unit: i === 0 ? 'war_cap1' : lifeRnd(['war_g1', 'war_g2']), name: i === 0 ? '경비대장' : '고구려 병사', speed: 50 });
+      if (!(M.yunit && M.yunit[a.unit])) return null;
+      lifeEnter(sc, a, i, sc.far[0]);
+      a.delay = i * 0.6;
+      who.push(i);
+    }
+    const out = sc.far[sc.far.length - 1];
+    return [[who, 'walk'], [0, 'say', lifeRnd(LIFE_PATROL)], [-1, 'fn', () => { for (const a of sc.actors) lifeLeave(sc, a, out); }], [1, 'say', '예!', 1.2], [who, 'go']];
+  },
+};
+/** A dog's dash: a few tiles round the scene's place, quick. */
+function lifeRun(sc, a) {
+  const m = sc.m, t = m.tile, out = [];
+  let [x, y] = [Math.floor(a.x / t), Math.floor((a.y - 2) / t)];
+  for (let k = 0; k < 6; k++) {
+    const [dx, dy] = lifeRnd(WALK_DIRS), nx = x + dx, ny = y + dy;
+    if (m.walk[ny] && m.walk[ny][nx] === '.' && Math.abs(nx - sc.x) <= 4 && Math.abs(ny - sc.y) <= 3) { x = nx; y = ny; out.push([x * t + t / 2, y * t + t - 4]); }
+  }
+  if (out.length) { a.way = out; a.moving = true; }
+}
+
+function lifeInit() { return { scenes: [], next: 2 + Math.random() * 2, recent: [] }; }
+function lifeActors() { return T && T.life ? T.life.scenes.flatMap(s => s.actors) : []; }
+function lifeStart() {
+  const L = T.life, have = lifeActors().length;
+  const kinds = Object.keys(LIFE_SCENES).filter(k => !L.recent.includes(k));
+  const k = lifeRnd(kinds), need = { group: 4, guild: 4, beggar: 3, show: 3, party: 3, dogs: 3, patrol: 3, fight: 3 }[k] || 2;
+  if (have + need > LIFE.maxActors) return;
+  const pl = lifePlace(need);
+  if (!pl) return;
+  const sc = { kind: k, ...pl, actors: [], i: 0, wait: 0, t: 0 };
+  const steps = LIFE_SCENES[k](sc);
+  if (!steps) return;
+  sc.steps = steps;
+  L.scenes.push(sc);
+  L.recent.push(k);
+  if (L.recent.length > 4) L.recent.shift();
+}
+/** Where `who` of a step points: an actor, or (-2) the open street (no one). */
+function lifeWho(sc, i) { return i >= 0 ? sc.actors[i] : null; }
+function lifeStep(sc, dt) {
+  if (sc.wait > 0) { sc.wait -= dt; return; }
+  const st = sc.steps[sc.i];
+  if (!st) return;
+  const [who, what, arg, sec] = st;
+  const W = Array.isArray(who) ? who.map(i => sc.actors[i]).filter(Boolean) : [];
+  const a = lifeWho(sc, who);
+  switch (what) {
+    case 'walk':
+      sc.waitT = (sc.waitT || 0) + dt;
+      if (W.some(x => x.moving && !x.leaving) && sc.waitT < 14) return;
+      sc.waitT = 0;
+      break;
+    case 'say': if (a) { lifeSay(a, arg, sec || 2.4); sc.wait = sec || 2.4; } break;
+    case 'sayp': if (a) lifeSay(a, arg, sec || 2.4); break;
+    case 'face': if (a) { if (arg === -2) { a.fdx = 0; a.fdy = 1; } else if (sc.actors[arg]) lifeFace(a, sc.actors[arg]); } break;
+    case 'wait': sc.wait = arg; break;
+    case 'hit': if (a) { a.poseT = 0.22; a.hitT = 0.22; if (sc.actors[arg]) { lifeFace(a, sc.actors[arg]); sc.actors[arg].jolt = 0.18; } sc.pop = { x: a.x, y: a.y - 40, t: 0, text: lifeRnd(['퍽!', '탁!', '어이쿠!']) }; sc.wait = 0.45; } break;
+    case 'coin': if (a && sc.actors[arg]) { sc.coin = { x0: a.x, y0: a.y - 30, x1: sc.actors[arg].x, y1: sc.actors[arg].y - 30, t: 0 }; sc.wait = 0.7; } break;
+    case 'icon': if (a) a.icon = arg; break;
+    case 'shake': for (const x of W) { x.poseT = 0.3; x.cast = true; } sc.pop = { x: (W[0].x + W[1].x) / 2, y: W[0].y - 46, t: 0, text: '거래 성사!', gold: true }; sc.wait = 1.1; break;
+    case 'go': for (const x of W) if (!x.leaving) lifeLeave(sc, x); break;
+    case 'fn': arg(); break;
+  }
+  sc.i++;
+}
+function lifeMove(a, dt) {
+  if (a.delay > 0) { a.delay -= dt; return; }
+  if (!a.moving || !a.way || !a.way.length) { a.moving = false; return; }
+  const [gx, gy] = a.way[0], sp = (a.speed || 56) * dt, dx = gx - a.x, dy = gy - a.y, d = Math.hypot(dx, dy);
+  if (d <= sp) { a.x = gx; a.y = gy; a.way.shift(); if (!a.way.length) { a.moving = false; if (a.leaving) a.gone = true; } }
+  else {
+    a.x += dx / d * sp;
+    a.y += dy / d * sp;
+    if (Math.abs(dx) > Math.abs(dy)) { a.fdx = a.mdx = Math.sign(dx); a.fdy = a.mdy = 0; } else { a.fdx = a.mdx = 0; a.fdy = a.mdy = Math.sign(dy); }
+  }
+  a.walkT += dt * 1000;
+}
+function lifeTick(dt) {
+  if (!T || !T.life || T.area !== townHub() || !M.ui.ytown) return;
+  const L = T.life;
+  L.next -= dt;
+  if (L.next <= 0 && L.scenes.length < LIFE.maxScenes) { lifeStart(); L.next = LIFE.gap[0] + Math.random() * (LIFE.gap[1] - LIFE.gap[0]); }
+  for (const sc of L.scenes) {
+    sc.t += dt;
+    // a scene left far behind is over (its people are not walked off the screen nobody sees)
+    if (Math.hypot(sc.cx - T.x, sc.cy - T.y) > LIFE.far || sc.t > 90) { sc.over = true; continue; }
+    lifeStep(sc, dt);
+    for (const a of sc.actors) {
+      lifeMove(a, dt);
+      if (a.say && (a.sayT += dt) > a.sayLen) a.say = null;
+      a.poseT = Math.max(0, a.poseT - dt);
+      if (a.jolt > 0) a.jolt -= dt;
+      // the hero close by: a word to it, once, and a look its way
+      if (!a.reacted && !a.leaving && !a.moving && a.kind === 'hero' && Math.hypot(a.x - T.x, a.y - T.y) < LIFE.react) {
+        a.reacted = true;
+        lifeFace(a, T);
+        if (!a.say) lifeSay(a, lifeRnd(LIFE_REACT), 2);
+      }
+    }
+    if (sc.pop && (sc.pop.t += dt) > 1.1) sc.pop = null;
+    if (sc.coin && (sc.coin.t += dt) > 0.7) sc.coin = null;
+    sc.actors = sc.actors.filter(a => !a.gone);
+    if (sc.i >= sc.steps.length && !sc.actors.length) sc.over = true;
+  }
+  L.scenes = L.scenes.filter(s => !s.over);
+}
+const lifeIcons = new Map();
+function lifeIconPic(a) {
+  if (!a.icon) return null;
+  if (!a.cls) return null;
+  const k = a.cls.id + a.icon + a.gear[a.icon];
+  if (!lifeIcons.has(k)) {
+    const t = a.gear[a.icon] >= 0 ? a.gear[a.icon] : plainList(a.cls.id, a.icon)[0];
+    lifeIcons.set(k, t === undefined ? null : yItemIcon(a.cls, a.icon, t));
+  }
+  const p = lifeIcons.get(k);
+  return p ? pic(p.slice('assets/'.length)) : null;
+}
+function drawLifeActor(a, now) {
+  if (a.delay > 0) return;
+  let top = 60;
+  const jx = a.jolt > 0 ? (Math.floor(a.jolt * 40) % 2 ? 2 : -2) : 0;
+  if (a.kind === 'hero') {
+    if (!drawYhero2(a.cls, a.gear, a, a.x + jx, a.y, a.poseT > 0 ? (a.cast ? 'cast' : 'attack') : a.moving ? 'walk' : 'idle', 1)) return;
+    if (a.poseT <= 0) a.cast = false;
+  } else if (a.kind === 'unit') {
+    const yu = yunit({ id: a.unit });
+    if (!yu) return;
+    const u = yu.u, dir = a.mdx ? 'side' : a.mdy < 0 ? 'up' : 'down', an = (a.moving ? u.anims['walk_' + dir] : u.anims['idle_' + dir]) || u.anims.walk_down;
+    if (!an) return;
+    drawYunit(yu, a, a.x + jx, a.y, 0.8, 1, an.row, Math.floor((now * 1000 + a.seed) / an.ms) % an.n, dir === 'side' && a.mdx > 0);
+    top = u.foot[1] * 0.8 - 4;
+  } else if (a.kind === 'critter' || a.kind === 'folk') {
+    const f = M.ui.ytown.folk[a.critter || a.look], im = pic(`ytown/${a.critter || a.look}.png`);
+    if (!f || !im || !im.width) return;
+    const [cw, ch] = f.cell, [fx, fy] = f.foot;
+    let row = f.row || 0, n = f.n || 1, ms = f.ms || 500, flip = false;
+    if (f.anims) {
+      const dir = a.mdx ? 'side' : a.mdy < 0 ? 'up' : 'down', A = f.anims, an = (a.moving ? A['walk_' + dir] || A.walk_side : A['idle_' + dir] || A.idle_down) || A.walk_down;
+      if (!an) return;
+      row = an.row; n = an.n; ms = an.ms; flip = dir === 'side' && a.mdx > 0;
+    }
+    const i = Math.floor((now * 1000 + a.seed) / ms) % n;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath();
+    ctx.ellipse(Math.round(a.x), Math.round(a.y) - 1, 9, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(Math.round(a.x + jx), Math.round(a.y));
+    if (flip) ctx.scale(-1, 1);
+    ctx.drawImage(im, i * cw, row * ch, cw, ch, -fx, -fy, cw, ch);
+    ctx.restore();
+    top = fy - 4;
+  }
+  ctx.font = '8px G7';
+  ctx.textAlign = 'center';
+  outline(a.guild ? `[${a.guild}] ${a.name}` : a.name, a.x, a.y + 10, a.guild ? '#9fe0ff' : a.kind === 'hero' ? '#e6f0ff' : '#c8e0ff');
+  let up = top;
+  if (a.title && titlesShown(true)) up += drawTitle(a.title, a.x, a.y - top, true) + 2;
+  const ic = lifeIconPic(a);
+  if (ic && ic.width) {
+    const s = Math.min(1, 24 / Math.max(ic.width, ic.height)), w = ic.width * s, h = ic.height * s, y0 = a.y - up - h - 4 + Math.sin(now * 4) * 1.5;
+    ctx.fillStyle = 'rgba(20,10,4,0.65)';
+    ctx.fillRect(Math.round(a.x - w / 2 - 2), Math.round(y0 - 2), Math.round(w + 4), Math.round(h + 4));
+    ctx.drawImage(ic, Math.round(a.x - w / 2), Math.round(y0), Math.round(w), Math.round(h));
+    up += h + 6;
+  }
+  if (a.say) drawBubble(a.say, a.x, a.y - up, a.sayT > a.sayLen - 0.3 ? 1 + (a.sayT - (a.sayLen - 0.3)) : 0);
+}
+/** The scenes' own marks over the bodies: a blow's word, a handshake's, a coin in the air. */
+function drawLifeMarks() {
+  for (const sc of T.life ? T.life.scenes : []) {
+    if (sc.pop) {
+      ctx.font = 'bold 11px G9';
+      ctx.textAlign = 'center';
+      outline(sc.pop.text, sc.pop.x, sc.pop.y - sc.pop.t * 14, sc.pop.gold ? '#ffd27a' : '#ffffff');
+    }
+    if (sc.coin) {
+      const k = sc.coin.t / 0.7, x = sc.coin.x0 + (sc.coin.x1 - sc.coin.x0) * k, y = sc.coin.y0 + (sc.coin.y1 - sc.coin.y0) * k - Math.sin(k * Math.PI) * 22;
+      ctx.fillStyle = '#3a2400';
+      ctx.beginPath(); ctx.arc(Math.round(x), Math.round(y), 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffd040';
+      ctx.beginPath(); ctx.arc(Math.round(x), Math.round(y), 3, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+window.__life = () => (T && T.life ? T.life.scenes.map(s => ({ kind: s.kind, step: s.i, of: s.steps.length, actors: s.actors.map(a => a.name) })) : null);
+window.__lifeStart = k => { if (!T || !T.life) return false; const L = T.life; L.recent = Object.keys(LIFE_SCENES).filter(x => x !== k); lifeStart(); return L.scenes.map(s => s.kind); };
+
 /** The town's people of the area the hero is in, where they stand (feet). */
 function townFolk(area) {
   const yt = M.ui.ytown;
@@ -16823,6 +17280,7 @@ function enterTown(cls, town) {
     walkT: 0, near: null, area: hub };
   T.folk = townFolk(hub);
   T.walkers = yt ? makeWalkers() : [];
+  T.life = lifeInit(); // 마을 살림: the little scenes
   // The gates' swirls drawn once now, as the town opens, not in the middle of a walk.
   if (yt) {
     for (const pt of townPortals()) portalSprite(pt.tint, pt.art === 'statue' ? 70 : 84, pt.art !== 'statue');
@@ -16908,6 +17366,7 @@ function updateTown(dt) {
   townWarps();
   if (!T) return; // a gate taken (the training ground) leaves the town
   updateWalkers(dt);
+  lifeTick(dt);
   updateCosPet(T, T, T.cls.id, dt, (TILE / 0.24) * (T.cls.speed / 70));
   townTiger(dt);
   townWallet();
@@ -17319,6 +17778,7 @@ function drawTown(now) {
   if (yt && T.area === townHub()) {
     for (const pt of townPortals()) if (pt.art === 'statue') bodies.push({ statue: pt, y: pt.y - 12 });
     for (const w of T.walkers) bodies.push(w);
+    for (const a of lifeActors()) bodies.push(a);
   }
   bodies.sort((a, b) => a.y - b.y);
   // (국내성 다시: a big town's people off the screen are not drawn)
@@ -17328,6 +17788,10 @@ function drawTown(now) {
     if (!b.hero && bx !== undefined && (bx < offX0 || bx > offX1 || by < offY0 || by > offY1)) continue;
     if (b.walker) {
       drawTownWalker(b, now);
+      continue;
+    }
+    if (b.life) {
+      drawLifeActor(b, now);
       continue;
     }
     if (b.statue) {
@@ -17371,6 +17835,7 @@ function drawTown(now) {
     ctx.textAlign = 'center';
     outline(n.label, n.x, n.y + 10, n === T.near || (T.near && T.near.id === n.id) ? '#ffe070' : '#efe3c2');
   }
+  if (yt && T.area === townHub()) drawLifeMarks();
   // 칭호 over the hero's head (titles.js), over everyone standing in front of it
   if (titlesShown(true)) drawTitle(heroTitle(), T.x, T.y - 52);
   if (T.near) {
@@ -17384,6 +17849,7 @@ function drawTown(now) {
 // Test: the town as it stands (the hero, the folk, who is near), and whether a spot is walkable.
 window.__town = () => T;
 window.__townWalk = (x, y) => !townBlocked(x, y);
+window.__townPortals = () => townPortals().map(p => ({ label: p.label, x: p.x, y: p.y, tint: p.tint }));
 
 /** The town's shortcut buttons: an errand by the NPC's id, or the raid list. */
 function townErrand(id) {
@@ -17412,7 +17878,14 @@ function townErrand(id) {
   if (T) T.near = n;
   talk();
 }
-document.querySelectorAll('#town-quick button[data-go]').forEach(b => { b.onclick = () => townErrand(b.dataset.go); });
+document.querySelectorAll('#town-quick button[data-go]').forEach(b => {
+  b.onclick = () => {
+    // (마을 메뉴 정리: a key under 더 보기 folds it again)
+    if (b.closest('#tq-more')) { $('#tq-more').hidden = true; $('#tq-more-btn').classList.remove('on'); }
+    townErrand(b.dataset.go);
+  };
+});
+$('#tq-more-btn').onclick = () => { const m = $('#tq-more'); m.hidden = !m.hidden; $('#tq-more-btn').classList.toggle('on', !m.hidden); audio && audio.play('click'); };
 
 function talk() {
   const n = T && T.near;
