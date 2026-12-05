@@ -329,6 +329,73 @@ export const FIGHT_LINES = {
 재집결 완료, 갑시다!
 `,
   // a fighter's own words now and then (by persona, by class; the troll plays below)
+  // 쉼 없는 싸움 (2026-12-05): 방해 떼, 저주, 탱, 치유의 말 (war.js warRoles)
+  'war.pin': `
+지존 묶어!
+{name} 묶어요!!
+다 붙어! 묶어!
+지금 묶어 지금!
+{name} 발 묶어요
+둘러싸!
+기절 넣어요!
+`,
+  'war.swarm': `
+다 같이 붙자
+{name} 간다 따라와
+떼로 가요 떼로
+우르르 가자!
+{name} 잡으러 가요
+`,
+  'war.sneak': `
+뒤로 돌아가자
+옆길로 가요
+몰래 돌아서 쳐요
+{name} 뒤 잡자
+조용히 돌아가요
+`,
+  'war.jzDown': `
+지존 잡았다!!
+{name} 눕혔다!
+잡았다 ㅋㅋ
+떼로 이겼다!
+`,
+  'war.again': `
+또 간다
+다시 붙자!
+금방 가요
+한 번 더!
+죽어도 또 감
+`,
+  'war.hex': `
+{name} 저주 걸어요
+저주 들어감
+둔화 걸었어요
+{name} 약해졌어요 쳐요!
+디버프 넣었어요
+`,
+  'war.peelJz': `
+{name} 지켜요!
+지존한테 붙은 거 떼요
+내가 막는다!
+떼 붙었어요 떼어내요
+`,
+  'war.rezGo': `
+부활 갑니다
+{name} 일으킬게요
+부활 들어가요
+버텨요 살려줄게
+`,
+  'war.needRez': `
+부활 좀!
+누가 일으켜줘요
+부활 부탁해요 ㅠ
+`,
+  'war.needHeal': `
+힐 좀
+힐 주세요!!
+피 없어요 힐!
+치유사 어디요
+`,
   'war.idle': `
 광역 들어가요
 집중 공격!

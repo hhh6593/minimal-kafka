@@ -21,6 +21,8 @@
 // those who read it walk to where the solver (bestTile) says; the others do not, and take it. The hero is drawn into every one.
 // game.js: bossBrain calls tick (true while the boss is casting: no other blow), the ground and over passes draw, syncUlt the bar.
 
+import { wbTimeline } from './worldboss.js';
+
 let A = null; // game.js internals (initRaidMech)
 const TILE = 48;
 const dk = (x, y) => (x + 1000) * 10000 + (y + 1000); // (war.js dk: the same key)
@@ -240,11 +242,13 @@ function timelineOf() {
   return st.raid && OLD_THEME[st.id] ? oldTimeline(st) : null;
 }
 function S() { return G().mech; }
+// The raiders: the party in a raid; in 「쟁」 (월드 보스) every guild's fighters about the boss (A.mechCrowd)
+const crowd = () => (A.mechCrowd ? A.mechCrowd() : G().party);
 
-/** A boss stands (game.js raidSpawn): its timeline begins. */
+/** A boss stands (game.js raidSpawn): its timeline begins. (「쟁」's world boss, worldboss.js: its form's own, wbTimeline.) */
 function start(b) {
-  const g = G(), tl = timelineOf();
-  if (!g.war || !g.war.raid || !tl) { g.mech = null; return; }
+  const g = G(), wb = !!(b && b.wb && g.war && g.war.jaeng), tl = wb ? wbTimeline(b.wb.ph) : timelineOf();
+  if (!g.war || !(g.war.raid || wb) || !tl) { g.mech = null; return; }
   const keep = g.mech || {};
   g.mech = {
     tl, b, theme: THEMES[tl.theme] || THEMES.fire, ph: -1, i: 0, next: g.t + tl.first, list: [], cast: null, castN: 0,
@@ -253,7 +257,7 @@ function start(b) {
   };
   W().mechDanger = g.mech.haz;
 }
-function on() { const s = S(); return !!(s && s.b && s.b.hp > 0 && G().war && G().war.raid); }
+function on() { const s = S(); return !!(s && s.b && s.b.hp > 0 && G().war && (G().war.raid || G().war.jaeng)); }
 /** While the boss is casting a mechanic: its other blows wait. */
 function busy() { const s = S(); return !!(s && s.cast && s.cast.at > G().t); }
 const lightK = () => (S() && S().light ? MECH.light : 1);
@@ -262,7 +266,9 @@ const lightK = () => (S() && S().light ? MECH.light : 1);
 /** Each frame from bossBrain: true while it casts (no other blow). */
 function tick(b, dt) {
   const g = G(), s = S();
-  if (!s || s.b !== b) { start(b); if (!S()) return false; return tick(b, dt); }
+  // (「쟁」's world boss: a new form, a new timeline; while it changes form nothing is cast and what was cast is gone)
+  if (b.wb && (b.wb.cine || b.wb.dead)) { if (s) { s.list = []; s.cast = null; } return true; }
+  if (!s || s.b !== b || (b.wb && s.tl.wb !== b.wb.ph)) { start(b); if (!S()) return false; return tick(b, dt); }
   const t = g.t;
   sampleRates(s, t);
   hazTick(s, t);
@@ -338,7 +344,7 @@ function hint(def) {
 function bodies() {
   const g = G(), out = [];
   if (!g.dead) out.push(g.player);
-  for (const m of g.party) if (!m.hero && !m.dead && !m.down && m.hp > 0) out.push(m);
+  for (const m of crowd()) if (!m.hero && !m.dead && !m.down && m.hp > 0) out.push(m);
   return out;
 }
 const isHero = m => m === G().player;
@@ -519,7 +525,7 @@ MAKERS.zone = (def, b, s) => {
 
 MAKERS.spread = (def, b, s) => {
   const g = G(), at = g.t + def.cast, r = def.r || 2;
-  const raiders = g.party.filter(m => !m.hero && !m.dead && !m.down && m.hp > 0 && m.role !== 'tank').sort(() => Math.random() - 0.5).slice(0, def.n || 4);
+  const raiders = crowd().filter(m => !m.hero && !m.dead && !m.down && m.hp > 0 && m.role !== 'tank').sort(() => Math.random() - 0.5).slice(0, def.n || 4);
   const on = [g.player, ...raiders];
   const m = base({ kind: 'spread', on, at, r, hard: MECH.hard.spread });
   m.tick = () => {
@@ -556,7 +562,7 @@ MAKERS.stack = (def, b, s) => {
   const g = G(), at = g.t + def.cast, r = def.r || 1.6;
   let tgt = g.player;
   if (def.on === 'raider') {
-    const pool = g.party.filter(m => !m.hero && !m.dead && !m.down && m.hp > 0 && m.role !== 'tank' && Math.hypot(m.tx - b.tx, m.ty - b.ty) < 12);
+    const pool = crowd().filter(m => !m.hero && !m.dead && !m.down && m.hp > 0 && m.role !== 'tank' && Math.hypot(m.tx - b.tx, m.ty - b.ty) < 12);
     if (pool.length) tgt = pick(pool);
   }
   const m = base({ kind: 'stack', tgt, at, r, hard: MECH.hard.stack });
@@ -860,7 +866,7 @@ MAKERS.tether = (def, b, s) => {
   const g = G(), p = g.player, at = g.t + def.cast + def.sec;
   let to = null;
   if (def.to === 'raider') {
-    const pool = g.party.filter(m => !m.hero && !m.dead && !m.down && m.hp > 0 && m.role !== 'tank' && Math.hypot(m.tx - p.tx, m.ty - p.ty) < 9);
+    const pool = crowd().filter(m => !m.hero && !m.dead && !m.down && m.hp > 0 && m.role !== 'tank' && Math.hypot(m.tx - p.tx, m.ty - p.ty) < 9);
     to = pool.length ? pick(pool) : null;
   }
   const anchor = to || b, need = def.need || 7;
@@ -915,7 +921,7 @@ MAKERS.tether = (def, b, s) => {
 MAKERS.pools = (def, b, s) => {
   // blood welling under some of the raid (and the hero): a lasting hazard that spreads a ring every 10 s, three rings at most
   const g = G(), at = g.t + def.cast, spots = [];
-  const cand = [g.player, ...g.party.filter(m => !m.hero && !m.dead && m.hp > 0)].sort(() => Math.random() - 0.5);
+  const cand = [g.player, ...crowd().filter(m => !m.hero && !m.dead && m.hp > 0)].sort(() => Math.random() - 0.5);
   for (const c of cand) {
     if (spots.length >= (def.n || 3)) break;
     if (!spots.some(q => Math.hypot(q[0] - c.tx, q[1] - c.ty) < 5) && Math.hypot(c.tx - b.tx, c.ty - b.ty) > (b.foot || 0) + 2) spots.push([c.tx, c.ty]);
@@ -1025,7 +1031,7 @@ function raidersFollow(s, t) {
   const g = G(), Wr = W();
   const live = s.list.filter(m => !m.done && (m.end || m.at) > t - 0.05);
   if (!live.length) return;
-  const raiders = g.party.filter(m => !m.hero && !m.dead && !m.down && m.hp > 0);
+  const raiders = crowd().filter(m => !m.hero && !m.dead && !m.down && m.hp > 0);
   for (const m of live) {
     if (!m.read) {
       m.read = new Map();
