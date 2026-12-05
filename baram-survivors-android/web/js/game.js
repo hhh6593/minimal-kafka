@@ -6303,6 +6303,7 @@ function update(dt) {
   spawn(dt);
   moveEnemies(dt);
   const fxHero0 = G.fxs.length; // (레이드에서 내 기술 이펙트: the pictures the hero's own casts put up from here — heroFxTag)
+  heroBusy = true;
   if (!G.dead) {
     const chain = chainSkills();
     // 투명's 잠행 (AMBUSH): the blows wait for the 암습; a 투명 run out unspent is simply over.
@@ -6366,8 +6367,11 @@ function update(dt) {
     plainAttack(dt);
     idleLook(dt);
   }
-  runTimers();
+  heroBusy = false;
   heroFxTag(fxHero0);
+  // (the timers after the tag: only the later steps the hero's own casts left (t.hero) are the hero's — the boss's falling
+  // blows, a raider's beat, were tagged as the hero's and dimmed or hidden with them under 흐리게·끄기)
+  runTimers();
   G.allyHitting = true;
   updateAllies(dt);
   G.allyHitting = false;
@@ -6378,7 +6382,9 @@ function update(dt) {
   updateParty(dt);
   updateShots(dt);
   const fxHero1 = G.fxs.length;
+  heroBusy = true;
   gyeokTick(); // 격's ways: what is still to land, the grounds
+  heroBusy = false;
   heroFxTag(fxHero1);
   updateStyle(dt);
   if (!G.dead) updatePickups(dt);
@@ -16060,7 +16066,7 @@ function later(delay, fn) {
   // (a step of a skill's cast draws as the cast does: FXC, 보이는 범위 = 맞는 범위)
   if (FXC) { const f1 = fn; fn = () => inCastFx(f1); }
   if (G && G.castId) { const cid = G.castId, f2 = fn; fn = () => { const c0 = G.castId; G.castId = cid; try { f2(); } finally { G.castId = c0; } }; }
-  timers.push({ at: G.t + delay, fn, run: SH ? SH.real : G });
+  timers.push({ at: G.t + delay, fn, run: SH ? SH.real : G, hero: heroBusy && !SH });
 }
 
 function runTimers() {
@@ -16069,7 +16075,12 @@ function runTimers() {
     if (t.run !== G) timers.splice(i, 1);
     else if (G.t >= t.at) {
       timers.splice(i, 1);
-      t.fn();
+      if (!t.hero) { t.fn(); continue; }
+      // (a later step of the hero's own cast: what it puts up is the hero's, and what it leaves for later too)
+      const n0 = G.fxs.length, b0 = heroBusy;
+      heroBusy = true;
+      try { t.fn(); } finally { heroBusy = b0; }
+      heroFxTag(n0);
     }
   }
 }
@@ -21635,7 +21646,7 @@ function addFx(id, x, y, o = {}) {
   const skip = FX_LEAD[id] || 0;
   G.fxs.push({ uid: ++fxUid, id, x, y, t: skip - (o.delay || 0), life, scale: o.scale || 1, rot: o.rot || 0,
     follow: o.follow, anchor: o.anchor || 'center', big: area > 120000, mv: o.mv, flip: o.flip, tint: o.tint, skip, fadeIn: skip ? 0.2 : 0,
-    alpha: o.alpha, on: o.on, path: o.mv && o.path }); // (o.alpha: an AI fighter's picture, see-through: war.js aiAlpha)
+    alpha: o.alpha, on: o.on, path: o.mv && o.path, mech: o.mech }); // (o.alpha: an AI fighter's picture, see-through: war.js aiAlpha)
   // (o.path: 투사체 성격 — the way a flying picture goes, flyAt)
   return life;
 }
@@ -23306,6 +23317,7 @@ const RAID_ARENA_DIM = { def: 0.16, ab_altar: 0, in_deva: 0.3, haewol: 0.22, bae
 const RAID_FX_K = { normal: 1, dim: 0.3, off: 0 }, RAID_FX_NAMES = { normal: '보통', dim: '흐리게', off: '끄기' };
 const raidFxMode = () => (RAID_FX_K[settings.raidFx] !== undefined ? settings.raidFx : 'normal');
 /** The pictures put up since n by the hero's own casts (its skills, their later steps, its 격) in a raid: marked as the hero's. */
+let heroBusy = false; // (the hero's own casts running now: a later() of theirs is the hero's — runTimers, heroFxTag)
 function heroFxTag(n) {
   if (!G.war || !G.war.raid) return;
   for (let i = n; i < G.fxs.length; i++) if (!G.fxs[i].by) G.fxs[i].heroFx = true;
@@ -23586,7 +23598,6 @@ function render(now) {
   drawTargetFrame();
   drawShots();
   if (G.hunt) drawRoleTop(); // 몬스터 역할: 날아가는 것, 방패
-  if (G.mech) RaidMech.drawOver(ctx); // 레이드 기믹: the marks over heads, an eclipse's dark, the shadow copies
 
   ctx.globalAlpha = 1;
 
@@ -23595,7 +23606,8 @@ function render(now) {
   // Spell effects over everything, at their own size.
   const trail = !G.war && p.trail, puffs = [];
   // (f.top: drawn over the rest — 화살비폭격's rain is not to be lost under the blasts of the skill that brings it)
-  const fxOrder = G.fxs.some(f => f.top) ? G.fxs.filter(f => !f.top).concat(G.fxs.filter(f => f.top)) : G.fxs;
+  // (f.mech: 레이드 기믹's pictures — the boss's blows — over every skill picture, the hero's top ones too: 레이드 가독성)
+  const fxOrder = G.fxs.some(f => f.top || f.mech) ? G.fxs.filter(f => !f.top && !f.mech).concat(G.fxs.filter(f => f.top && !f.mech), G.fxs.filter(f => f.mech)) : G.fxs;
   const raidFxK = G.war && G.war.raid ? RAID_FX_K[raidFxMode()] : 1; // (레이드에서 내 기술 이펙트)
   const dimFx = clearNums();
   for (const f of fxOrder) {
@@ -23638,6 +23650,9 @@ function render(now) {
       else drawMonster(bo, bo.x, bo.y, bo.scale, 0.42);
     }
   }
+  // 레이드 기믹: an eclipse's dark, the telegraphs once more, the marks over heads, the shadow copies — over every skill
+  // picture (레이드 가독성 2026-12-05: a screen of the hero's or the raiders' spells hid the boss's blows)
+  if (G.mech) RaidMech.drawOver(ctx);
   if (trail) {
     for (const sh of G.shots) if (sh.mine && G.t >= (sh.trailAt || 0) && puffs.length < 8) { sh.trailAt = G.t + trail.cd; puffs.push([sh.x, sh.y]); }
     for (const [x, y] of puffs) for (const [id, sc] of trail.layers) { addFx(id, x, y, { scale: sc * trail.scale, tint: fxTintOf(trail.tint, id) }); G.fxs[G.fxs.length - 1].trailFx = true; }

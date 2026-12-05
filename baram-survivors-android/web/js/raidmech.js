@@ -320,7 +320,7 @@ function cast(s, b, def) {
   const k = def.t === 'zone' ? def.shape : def.t;
   const C = CALLS[k];
   if (C) A.mechCall(k, C);
-  if (A.fxOk(s.theme.big) && A.fxBudget('mechcast', 2)) A.addFx(s.theme.big, b.x, b.y - 10, { scale: 0.9, must: true, anchor: 'bottom' });
+  if (A.fxOk(s.theme.big) && A.fxBudget('mechcast', 2)) A.addFx(s.theme.big, b.x, b.y - 10, { scale: 0.9, must: true, mech: true, anchor: 'bottom' });
   if (k === 'dps' || k === 'shrink') A.roar(b, g.phase || 1, true);
 }
 function hint(def) {
@@ -436,7 +436,7 @@ function burstOver(s, tiles, fx, scale, n) {
   for (let i = Math.floor(Math.random() * step); i < tiles.length && shown < n; i += step) {
     const [x, y] = tiles[i];
     if (!A.near(x, y) || !A.fxBudget('mechfx', 14)) continue;
-    A.addFx(fx, x * TILE + TILE / 2, y * TILE + TILE / 2 + 10, { scale, must: true });
+    A.addFx(fx, x * TILE + TILE / 2, y * TILE + TILE / 2 + 10, { scale, must: true, mech: true });
     shown++;
   }
 }
@@ -530,7 +530,7 @@ MAKERS.spread = (def, b, s) => {
       if (c !== g.player ? c.dead || c.down || !(c.hp > 0) : g.dead) continue;
       hurt(c, MECH.spreadSelf, 'spread');
       for (const o of all) if (o !== c && near(o, c.tx, c.ty, r)) hitBy.set(o, (hitBy.get(o) || 0) + 1);
-      if (A.near(c.tx, c.ty) && A.fxOk(s.theme.spread) && A.fxBudget('mechfx', 14)) A.addFx(s.theme.spread, c.x, c.y - 10, { scale: 1.1 * r / 2, must: true });
+      if (A.near(c.tx, c.ty) && A.fxOk(s.theme.spread) && A.fxBudget('mechfx', 14)) A.addFx(s.theme.spread, c.x, c.y - 10, { scale: 1.1 * r / 2, must: true, mech: true });
     }
     let byHero = 0;
     for (const [o, n] of hitBy) { hurt(o, MECH.spread * Math.min(2, n), 'spread'); if (isHero(o)) noteHero(s, 'spread'); else if (near(o, g.player.tx, g.player.ty, r)) byHero++; }
@@ -572,7 +572,7 @@ MAKERS.stack = (def, b, s) => {
     for (const o of inside) hurt(o, per, 'stack');
     if (inside.includes(g.player)) noteHero(s, 'stack');
     m.n = n;
-    if (A.fxOk(s.theme.stack) && A.near(tgt.tx, tgt.ty)) A.addFx(s.theme.stack, tgt.x, tgt.y - 10, { scale: 1.3, must: true });
+    if (A.fxOk(s.theme.stack) && A.near(tgt.tx, tgt.ty)) A.addFx(s.theme.stack, tgt.x, tgt.y - 10, { scale: 1.3, must: true, mech: true });
     A.floatText(tgt.x, tgt.y - 90, n >= need ? `${n}명이 나눠 맞음` : `${n}명뿐!`, n >= need ? '#ffe08a' : '#ff7050', true);
     if (n < need) { s.stat.fail++; } else s.stat.ok++;
     s.stat.log.push(['stack', +G().t.toFixed(1), n, isHero(tgt) ? 'H' : 'R', inside.includes(g.player) ? 1 : 0]);
@@ -612,7 +612,7 @@ MAKERS.tower = (def, b, s) => {
       if (!q.hero && !g.dead && m.inT(p, q)) who.push(p); // (the hero may soak another's too)
       q.got = who.length;
       for (const o of who) hurt(o, MECH.tower, 'tower');
-      if (A.fxOk(s.theme.tower)) A.addFx(s.theme.tower, q.x * TILE + TILE / 2, q.y * TILE + TILE - 4, { scale: 1.2, anchor: 'bottom', must: true });
+      if (A.fxOk(s.theme.tower)) A.addFx(s.theme.tower, q.x * TILE + TILE / 2, q.y * TILE + TILE - 4, { scale: 1.2, anchor: 'bottom', must: true, mech: true });
       if (who.length < q.need) { miss++; if (q.hero && !g.dead) heroMiss = true; }
     }
     s.stat.log.push(['tower', +G().t.toFixed(1), towers.map(q => (q.hero ? 'H' : '') + q.got).join(' ')]);
@@ -658,8 +658,8 @@ MAKERS.buster = (def, b, s) => {
     if (isHero(tgt)) noteHero(s, 'buster');
     for (const o of bodies()) if (o !== tgt && near(o, tgt.tx, tgt.ty, r)) { hurt(o, MECH.busterSplash, 'buster'); if (isHero(o)) noteHero(s, 'busterSplash'); }
     A.shake(0.35);
-    if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, tgt.x, tgt.y + 4, { scale: 0.85, must: true, anchor: 'bottom' });
-    if (A.fxOk(s.theme.hit)) A.addFx(s.theme.hit, tgt.x, tgt.y - 24, { scale: 2.2, must: true });
+    if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, tgt.x, tgt.y + 4, { scale: 0.85, must: true, mech: true, anchor: 'bottom' });
+    if (A.fxOk(s.theme.hit)) A.addFx(s.theme.hit, tgt.x, tgt.y - 24, { scale: 2.2, must: true, mech: true });
   };
   m.cost = (x, y, body) => (body !== tgt && inR(tgt.tx, tgt.ty, x, y, r) ? 8 : body === tgt ? bodies().filter(o => o !== body && inR(o.tx, o.ty, x, y, r)).length * 2 : 0);
   m.draw = ctx => { if (tgt === g.player ? !g.dead : !tgt.dead) ringAt(ctx, tgt.x, tgt.y, r, s.theme.rgb, prog(m), true); };
@@ -680,7 +680,7 @@ MAKERS.dps = (def, b, s) => {
   m.tick = () => {
     const t = G().t;
     // (피의 제단: the altar's apparition — 날개 달린 관 — behind the boss while the rite is cast)
-    if (s.theme.altar && sh.hp > 0 && t >= (m.altarAt || 0) && A.fxOk(s.theme.altar)) { m.altarAt = t + 2.4; A.addFx(s.theme.altar, b.x, b.y - 40 - (b.m ? b.m.h * b.scale * 0.6 : 120), { scale: 1.2, must: true }); }
+    if (s.theme.altar && sh.hp > 0 && t >= (m.altarAt || 0) && A.fxOk(s.theme.altar)) { m.altarAt = t + 2.4; A.addFx(s.theme.altar, b.x, b.y - 40 - (b.m ? b.m.h * b.scale * 0.6 : 120), { scale: 1.2, must: true, mech: true }); }
     if (sh.hp <= 0) {
       m.done = true;
       if (Wr.shield === sh) Wr.shield = null;
@@ -689,7 +689,7 @@ MAKERS.dps = (def, b, s) => {
       S().cast = null;
       A.banner(`${def.name} 파괴! 보스가 휘청인다. 6초간 피해 +30%`);
       A.floatText(b.x, b.y - 140, '보호막 파괴!', '#9ad8ff', true);
-      if (A.fxOk(A.FX.shield)) A.addFx(A.FX.shield, b.x, b.y - 60, { scale: 2.4, must: true });
+      if (A.fxOk(A.FX.shield)) A.addFx(A.FX.shield, b.x, b.y - 60, { scale: 2.4, must: true, mech: true });
       s.stat.ok++; s.stat.dpsOk = (s.stat.dpsOk || 0) + 1;
       s.stat.log.push(['dpsOk', +t.toFixed(1), +(at - t).toFixed(1)]);
       S().next = Math.max(S().next, t + 4);
@@ -703,7 +703,7 @@ MAKERS.dps = (def, b, s) => {
     A.shake(0.8);
     A.dark(0.5);
     burstOver(s, bodies().map(o => [o.tx, o.ty]), s.theme.zone, 1.2, 12);
-    if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y, { scale: 1.6, must: true, anchor: 'bottom' });
+    if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y, { scale: 1.6, must: true, mech: true, anchor: 'bottom' });
     s.stat.fail++; s.stat.dpsFail = (s.stat.dpsFail || 0) + 1;
     s.stat.log.push(['dpsFail', +t.toFixed(1), +(sh.hp / sh.max).toFixed(2)]);
   };
@@ -787,7 +787,7 @@ MAKERS.pull = (def, b, s) => {
     if (!pulled && G().t >= at) {
       pulled = true;
       carryAll(b, def.n || 3, false);
-      if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y, { scale: 1.2, must: true, anchor: 'bottom' });
+      if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y, { scale: 1.2, must: true, mech: true, anchor: 'bottom' });
       A.banner(`${def.name}! 원 밖으로 걸어 나가라`);
     }
     tk();
@@ -823,7 +823,7 @@ MAKERS.knock = (def, b, s) => {
       thrown = true;
       carryAll(b, n, true);
       for (const o of bodies()) if (o.mechFell) { hurt(o, MECH.knock, 'knock'); o.mechFell = false; if (isHero(o)) { noteHero(s, 'void'); A.floatText(o.x, o.y - 70, G().stage.id === 'raid_abyss' ? '허공에 떨어졌다!' : '벽에 부딪혔다!', '#ff7050', true); } }
-      if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y, { scale: 1.3, must: true, anchor: 'bottom' });
+      if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y, { scale: 1.3, must: true, mech: true, anchor: 'bottom' });
     }
     tk();
   };
@@ -875,7 +875,7 @@ MAKERS.tether = (def, b, s) => {
       m.done = true;
       A.banner(`${def.name}을 끊었다!`);
       A.floatText(p.x, p.y - 90, '사슬 끊음!', '#ffe08a', true);
-      if (A.fxOk(s.theme.hit)) A.addFx(s.theme.hit, (p.x + anchor.x) / 2, (p.y + anchor.y) / 2 - 20, { scale: 1.6, must: true });
+      if (A.fxOk(s.theme.hit)) A.addFx(s.theme.hit, (p.x + anchor.x) / 2, (p.y + anchor.y) / 2 - 20, { scale: 1.6, must: true, mech: true });
       s.stat.ok++;
       return;
     }
@@ -887,7 +887,7 @@ MAKERS.tether = (def, b, s) => {
     b.hp = Math.min(b.maxHp, b.hp + b.maxHp * MECH.tetherHeal);
     A.banner(`${def.name}! 제물이 바쳐져 보스가 피를 마신다`);
     A.floatText(b.x, b.y - 140, `+${Math.round(MECH.tetherHeal * 100)}%`, '#78ff8c', true);
-    if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, p.x, p.y, { scale: 1, must: true, anchor: 'bottom' });
+    if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, p.x, p.y, { scale: 1, must: true, mech: true, anchor: 'bottom' });
     s.stat.fail++; s.stat.heroFail = (s.stat.heroFail || 0) + 1;
   };
   m.cost = (x, y, body) => (isHero(body) ? (Math.hypot(x - anchor.tx, y - anchor.ty) < need ? 7 : 0) : body === anchor ? (Math.hypot(x - p.tx, y - p.ty) < need ? 6 : 0) : 0);
@@ -973,7 +973,7 @@ function softEnrage(s, b, t) {
   raidWide(k, 'enrage');
   A.shake(0.5);
   A.dark(0.25);
-  if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y, { scale: 1.5, must: true, anchor: 'bottom' });
+  if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y, { scale: 1.5, must: true, mech: true, anchor: 'bottom' });
 }
 
 // ---------------------------------------------------------------- the rates (for the DPS check's shield and the adds' life)
@@ -1056,42 +1056,50 @@ const b2 = (a, b) => Math.hypot(a.tx - b.tx, a.ty - b.ty);
 
 // ---------------------------------------------------------------- drawing
 const prog = m => clamp((G().t - m.t0) / Math.max(0.1, m.at - m.t0), 0, 1);
+// 레이드 가독성 (2026-12-05, 사용자 "레이드 보스 스킬이 … 안 보이는"): the telegraphs are drawn twice — under the bodies as ever
+// (drawGround: tinted tiles, fills), and once more over every skill picture (drawOver, which game.js render calls after the
+// pictures): TOP, outlines with a dark edge under them, a light fill on what falls soon, rings and numbers. No tile fill
+// under the bodies is redone there, so a skill picture is seen through, and the boss's blow is never lost under one.
+let TOP = false;
+/** An outline (edges(z)'s segments), over the pictures with a dark edge under it. */
+function strokeEdges(ctx, e, col, w) {
+  ctx.beginPath();
+  for (let i = 0; i < e.length; i += 4) { ctx.moveTo(e[i] * TILE, e[i + 1] * TILE); ctx.lineTo(e[i + 2] * TILE, e[i + 3] * TILE); }
+  if (TOP) { ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = w + 3; ctx.stroke(); }
+  ctx.strokeStyle = col;
+  ctx.lineWidth = w;
+  ctx.stroke();
+}
 /** A zone on the floor: tinted tiles, the fill sweeping in its order as the blow comes, the outline; numbers, arrows. */
 function drawZone(ctx, s, z, dim = false) {
   const g = G(), t = g.t;
   if (z.fell) return;
   if (dim) {
     // a later blow of the run: its outline and number only
-    const e = edges(z);
-    ctx.strokeStyle = `rgba(${s.theme.rgb},0.35)`;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let i = 0; i < e.length; i += 4) { ctx.moveTo(e[i] * TILE, e[i + 1] * TILE); ctx.lineTo(e[i + 2] * TILE, e[i + 3] * TILE); }
-    ctx.stroke();
+    strokeEdges(ctx, edges(z), `rgba(${s.theme.rgb},${TOP ? 0.55 : 0.35})`, 2);
     if (z.num) { const far = z.tiles.reduce((a, q) => (q[2] > a[2] ? q : a), z.tiles[0]); if (far) A.text(ctx, String(z.num), far[0] * TILE + TILE / 2, far[1] * TILE + TILE / 2 + 6, 'rgba(255,220,190,0.8)', 1.4); }
     return;
   }
   const k = clamp((t - (z.made || t)) / Math.max(0.1, z.at - (z.made || t)), 0, 1), rgb = s.theme.rgb;
   const v = A.view(), x0 = v[0] / TILE - 1, y0 = v[1] / TILE - 1, x1 = (v[0] + v[2]) / TILE + 1, y1 = (v[1] + v[3]) / TILE + 1;
   const soon = z.at - t < 1.8;
-  ctx.fillStyle = `rgba(${rgb},${soon ? 0.2 : 0.11})`;
-  for (const [x, y] of z.tiles) if (x >= x0 && x <= x1 && y >= y0 && y <= y1) ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+  // (over the pictures: one light tint on what falls soon, not the fills — the pictures under it seen through)
+  ctx.fillStyle = `rgba(${rgb},${TOP ? 0.13 : soon ? 0.2 : 0.11})`;
+  if (!TOP || soon) for (const [x, y] of z.tiles) if (x >= x0 && x <= x1 && y >= y0 && y <= y1) ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
   ctx.fillStyle = `rgba(${rgb},${soon ? 0.36 : 0.18})`;
-  for (const [x, y, o] of z.tiles) if (o <= k && x >= x0 && x <= x1 && y >= y0 && y <= y1) ctx.fillRect(x * TILE + 3, y * TILE + 3, TILE - 6, TILE - 6);
-  const e = edges(z);
-  ctx.strokeStyle = `rgba(${rgb},${soon ? 0.95 : 0.6})`;
-  ctx.lineWidth = soon ? 3 : 2;
-  ctx.beginPath();
-  for (let i = 0; i < e.length; i += 4) { ctx.moveTo(e[i] * TILE, e[i + 1] * TILE); ctx.lineTo(e[i + 2] * TILE, e[i + 3] * TILE); }
-  ctx.stroke();
+  if (!TOP) for (const [x, y, o] of z.tiles) if (o <= k && x >= x0 && x <= x1 && y >= y0 && y <= y1) ctx.fillRect(x * TILE + 3, y * TILE + 3, TILE - 6, TILE - 6);
+  strokeEdges(ctx, edges(z), `rgba(${rgb},${soon || TOP ? 0.95 : 0.6})`, soon ? 3 : 2);
   if (z.safe) for (const [x, y] of z.safe) {
-    ctx.fillStyle = `rgba(255,230,140,${0.25 + 0.15 * Math.sin(t * 8)})`;
+    ctx.fillStyle = `rgba(255,230,140,${(0.25 + 0.15 * Math.sin(t * 8)) * (TOP ? 0.5 : 1)})`;
     ctx.fillRect((x - 2) * TILE, (y - 2) * TILE, 5 * TILE, 5 * TILE);
+    if (TOP) { ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 6; ctx.strokeRect((x - 2) * TILE + 2, (y - 2) * TILE + 2, 5 * TILE - 4, 5 * TILE - 4); }
     ctx.strokeStyle = 'rgba(255,230,140,0.95)'; ctx.lineWidth = 3; ctx.strokeRect((x - 2) * TILE + 2, (y - 2) * TILE + 2, 5 * TILE - 4, 5 * TILE - 4);
   }
   if (z.lit) for (const [x, y] of z.lit) {
+    ctx.beginPath(); ctx.arc(x * TILE + TILE / 2, y * TILE + TILE / 2, MECH.litR * TILE + TILE / 2, 0, Math.PI * 2);
+    if (TOP) { ctx.strokeStyle = 'rgba(255,240,180,0.9)'; ctx.lineWidth = 3; ctx.stroke(); continue; }
     ctx.fillStyle = `rgba(255,240,180,${0.22 + 0.1 * Math.sin(t * 6)})`;
-    ctx.beginPath(); ctx.arc(x * TILE + TILE / 2, y * TILE + TILE / 2, MECH.litR * TILE + TILE / 2, 0, Math.PI * 2); ctx.fill();
+    ctx.fill();
   }
   if (z.num) {
     // its turn's number, at the tile of the zone farthest out on its way
@@ -1107,10 +1115,17 @@ function drawZone(ctx, s, z, dim = false) {
 function ringAt(ctx, x, y, r, rgb, k, fill, arrows = false) {
   const R = r * TILE + TILE / 2, ry = R; // (a circle on the square tiles: the tiles inside are the tiles struck)
   ctx.save();
-  ctx.fillStyle = `rgba(${rgb},${fill ? 0.12 : 0.08})`;
-  ctx.beginPath(); ctx.ellipse(x, y - 4, R, ry, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = `rgba(${rgb},0.28)`;
-  ctx.beginPath(); ctx.ellipse(x, y - 4, R * k, ry * k, 0, 0, Math.PI * 2); ctx.fill();
+  if (TOP) {
+    // (over the pictures: the filling as a ring of its own, the edge dark-edged — no fill over what is under it)
+    if (k > 0.05) { ctx.strokeStyle = `rgba(${rgb},0.7)`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y - 4, R * k, ry * k, 0, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.beginPath(); ctx.ellipse(x, y - 4, R, ry, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 6; ctx.stroke();
+  } else {
+    ctx.fillStyle = `rgba(${rgb},${fill ? 0.12 : 0.08})`;
+    ctx.beginPath(); ctx.ellipse(x, y - 4, R, ry, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = `rgba(${rgb},0.28)`;
+    ctx.beginPath(); ctx.ellipse(x, y - 4, R * k, ry * k, 0, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.strokeStyle = `rgba(${rgb},0.95)`;
   ctx.lineWidth = 3;
   ctx.beginPath(); ctx.ellipse(x, y - 4, R, ry, 0, 0, Math.PI * 2); ctx.stroke();
@@ -1182,14 +1197,13 @@ function drawGround(ctx) {
     ringAt(ctx, s.b.x, s.b.y, (s.b.foot || 0) + 0.8, s.theme.rgb, k, false);
   }
 }
-/** Over the bodies: the icons, the counts, the dark of an eclipse with its lit holes, the shadow copies. */
+/** Over the bodies and every skill picture (game.js render, after them): the dark of an eclipse with its lit holes, the
+ *  telegraphs once more (TOP), the icons, the counts, the shadow copies. */
 function drawOver(ctx) {
   const s = S();
   if (!s) return;
   const g = G(), t = g.t;
   for (const m of s.list) {
-    m.over(ctx);
-    if (m.clones && !m.done) for (const c of m.clones) A.drawShadow(s.b, c.x * TILE + TILE / 2, c.y * TILE + TILE - 6, 0.5 + 0.2 * Math.sin(t * 5));
     for (const z of m.zones) if (z.dark && !z.fell) {
       const k = clamp((t - z.made) / Math.max(0.1, z.at - z.made), 0, 1), v = A.view();
       ctx.save();
@@ -1200,16 +1214,29 @@ function drawOver(ctx) {
       ctx.fill('evenodd');
       ctx.restore();
     }
-    // the outline again over the bodies (a zone under a big boss is still seen)
-    for (const z of m.zones) if (!z.fell && z.at - t < 1.8) {
-      const e = edges(z);
-      ctx.strokeStyle = `rgba(${s.theme.rgb},0.55)`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      for (let i = 0; i < e.length; i += 4) { ctx.moveTo(e[i] * TILE, e[i + 1] * TILE); ctx.lineTo(e[i + 2] * TILE, e[i + 3] * TILE); }
-      ctx.stroke();
-    }
   }
+  // the telegraphs again over the bodies and the pictures (a zone under a big boss or a screen of spells is still seen)
+  TOP = true;
+  try {
+    for (const m of s.list) m.draw(ctx);
+    if (s.haz.size) strokeEdges(ctx, hazEdges(s), `rgba(${s.theme.rgb},0.85)`, 2);
+    if (s.cast && s.cast.at > t && s.b.hp > 0) ringAt(ctx, s.b.x, s.b.y, (s.b.foot || 0) + 0.8, s.theme.rgb, clamp((t - s.cast.t0) / Math.max(0.1, s.cast.at - s.cast.t0), 0, 1), false);
+  } finally { TOP = false; }
+  for (const m of s.list) {
+    m.over(ctx);
+    if (m.clones && !m.done) for (const c of m.clones) A.drawShadow(s.b, c.x * TILE + TILE / 2, c.y * TILE + TILE - 6, 0.5 + 0.2 * Math.sin(t * 5));
+  }
+}
+/** The lasting hazards' outline (cached while the hazard map stands). */
+const hazCache = new WeakMap();
+function hazEdges(s) {
+  let e = hazCache.get(s.haz);
+  if (e) return e;
+  const tiles = [];
+  for (const k of s.haz.keys()) tiles.push([Math.floor(k / 10000) - 1000, (k % 10000) - 1000]);
+  e = edges({ tiles, set: s.haz });
+  hazCache.set(s.haz, e);
+  return e;
 }
 /** The cast bar's state for the boss bar (game.js syncUlt): name, 0..1, the shield's share left. */
 function castHud() {
