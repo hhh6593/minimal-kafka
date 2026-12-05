@@ -6,7 +6,7 @@
 
 /** The regions, as the hunting-ground map's tabs. */
 export const CODEX_REGIONS = [
-  ['gungnae', '국내성'], ['world_1', '대륙'], ['world_4', '환상의 섬'], ['skybelow', '하늘 아래'], ['hell', '지옥'], ['igye', '이계'], ['simyeon', '심연'],
+  ['gungnae', '국내성'], ['world_1', '대륙'], ['world_4', '환상의 섬'], ['skybelow', '하늘 아래'], ['hell', '지옥'], ['igye', '이계'], ['simyeon', '심연'], ['cheonchuk', '천축'], ['seorabeol', '서라벌'],
 ];
 /** Kills for each star: a common monster, a ground's 우두머리 (mini), its boss. */
 export const CODEX_NEED = { mob: [30, 300, 1500], mini: [1, 5, 20], boss: [1, 5, 20] };

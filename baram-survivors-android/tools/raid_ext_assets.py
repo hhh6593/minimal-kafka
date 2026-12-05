@@ -9,10 +9,10 @@
   - hell/h*, igye/i* (투명 GIF의 큰 렌더): 모든 프레임의 그림 상자로 자르고, 프레임은 골라 쓰고(최대 24장), 크기를 줄인다(부드럽게).
   - 한 보스의 기술 묶음은 한 색조로(tone): 이계 레이드는 푸른 번개를 자홍으로 돌리는 식(hue, 채도 sat) — 사용자 "리소스마다 분위기가
     다르니 어울리게".
-  - 이계 레이드의 보스·부하 넷과 선계의 수호천(h8)은 연 유닛과 같은 꼴의 시트(서기=걷기, 공격, 쓰러짐 줄; 정면 그림뿐: game.js
+  - 이계 레이드의 보스 둘(i1, i2)과 선계의 수호천(h3)은 연 유닛과 같은 꼴의 시트(서기=걷기, 공격, 쓰러짐 줄; 정면 그림뿐: game.js
     yunitRowsOf가 위·옆도 그 줄로)와 카드 그림.
-쓰지 않은 것: h1(작은 보라 인물), h2(푸른 망토 술사), h3·h9(천사 둘, 수호천은 h8 하나로), misc/x1(검금빛 용: 이계·지옥 어디와도 결이
-달라 이번엔 쓰지 않음), mon/·fx/·brk/(다른 작업의 몫).
+쓰지 않은 것: h1(작은 보라 인물), h2(푸른 망토 술사), misc/x1(검금빛 용: 이계·지옥 어디와도 결이 달라 이번엔 쓰지 않음).
+다른 작업의 몫(쓰지 않음): h7~h9, i3·i4(천축·서라벌 몬스터, region_assets.py), xoxd p1365_5·p1365_6(9차 기술), mon/·fx/·brk/.
 tools/repack_from_apk.py의 yraid_add()가 이 폴더를 www에 합친다. 그림은 저장소에 넣지 않는다.
 """
 import colorsys
@@ -41,33 +41,27 @@ FX = {
     # 암흑왕: 보라 촉수 소용돌이, 어둠의 해골 혼
     'rx_darkcoil': ('xoxd/p1355_7.gif', 'white', None, 70, 300, None),
     'rx_darkskull': ('xoxd/p1355_3.gif', 'white', None, 80, 280, None),
-    # 선계 (번개·빛): 번개 조각, 번개 기둥 둘, 번개 내리침, 꽃 진, 원진, 고리, 혼, 금빛 구슬(태초의 빛)
+    # 선계 (번개·빛): 번개 조각, 번개 기둥 둘, 원진, 고리, 혼, 번개 구슬 (p1365_5·p1365_6은 9차 기술의 몫: fx_ext_sheets.py)
     'rx_skyshard': ('xoxd/p1365_7.gif', 'white', None, 70, 300, None),
     'rx_skypillar': ('xoxd/p1365_4.gif', 'white', None, 50, 320, None),
     'rx_skypillar2': ('xoxd/p1365_8.gif', 'white', None, 70, 300, None),
-    'rx_skystrike': ('xoxd/p1365_6.gif', 'white', None, 60, 300, None),
-    'rx_skyflower': ('xoxd/p1365_5.gif', 'white', None, 45, 240, None),
     'rx_skycircle': ('xoxd/p1365_1.gif', 'white', None, 70, 180, None),
     'rx_skyring': ('xoxd/p1365_2.gif', 'white', None, 60, 160, None),
     'rx_skyorb': ('xoxd/p1365_3.gif', 'white', None, 60, 300, None),
     'rx_skyball': ('xoxd/p1355_2.gif', 'white', None, 80, 200, None),
-    'rx_lightorb': ('hell/h7.gif', 'key', None, 60, 200, None),
     # 이계 레이드: 선계의 푸른 그림을 자홍(기계 군주의 보라·자홍 불빛)으로 — 한 색조
     'rx_ig_shard': ('xoxd/p1365_7.gif', 'white', None, 60, 300, (0.17, 1.3)),
     'rx_ig_pillar': ('xoxd/p1365_4.gif', 'white', None, 45, 320, (0.17, 1.3)),
-    'rx_ig_strike': ('xoxd/p1365_6.gif', 'white', None, 55, 300, (0.17, 1.3)),
-    'rx_ig_flower': ('xoxd/p1365_5.gif', 'white', None, 45, 240, (0.17, 1.3)),
     'rx_ig_orb': ('xoxd/p1355_2.gif', 'white', None, 70, 220, (0.33, 1.2)),
     'rx_ig_circle': ('xoxd/p1365_1.gif', 'white', None, 60, 180, (0.17, 1.3)),
+    'rx_ig_ring': ('xoxd/p1365_2.gif', 'white', None, 55, 170, (0.17, 1.3)),
 }
 
 # id: (file, name, walk (stand), attack, dead, scale, walk ms, attack ms)
 UNITS = {
     'rx_ig_lord': ('igye/i1.gif', '이계의 기계 군주', list(range(0, 28, 3)), list(range(30, 52, 3)), [57, 63, 69, 75], 0.62, 120, 85),
     'rx_ig_gunner': ('igye/i2.gif', '강철 포격수', list(range(9, 22, 2)), list(range(24, 34, 2)), [48, 51, 54], 0.55, 120, 90),
-    'rx_ig_witch': ('igye/i3.gif', '붉은 칼날의 마녀', list(range(9, 22, 2)), [33, 35, 36, 37, 39], [60, 63, 66, 69], 0.55, 120, 80),
-    'rx_ig_drone': ('igye/i4.gif', '이계 전투체', list(range(0, 38, 3)), list(range(1, 38, 6)), [30, 34], 0.7, 110, 100),
-    'rx_angel': ('hell/h8.gif', '선계의 수호천', [0, 2, 4, 6, 12, 14, 16, 18], [22, 32, 34, 36], [40, 42, 44], 0.5, 120, 90),
+    'rx_angel': ('hell/h3.gif', '선계의 수호천', [0, 3, 6, 9, 12, 42, 48], [84, 87, 90, 93, 96], [144, 150, 156], 0.5, 120, 90),
 }
 
 

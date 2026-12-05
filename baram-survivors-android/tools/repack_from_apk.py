@@ -181,12 +181,14 @@ def main():
     ysahyung_add(gear, assets, man)
     ycity_add(gear, assets, man)
     yabyss_add(gear, assets, man)
+    yregion_add(gear, assets, man)
     walk_fixes(man)
     ycape_add(gear, assets, man)
     yfx_src_add(gear, assets, man)
     ytown_add(gear, assets, man)
     ymat_add(gear, assets, man)
     yraid_add(gear, assets, man)
+    ext_props_add(gear, assets, man)
     floor_calm(assets)
     json.dump(man, open(mpath, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(f"replaced {len(old_o)} old 9차 sheets with {len(m['fx'])}")
@@ -229,12 +231,12 @@ def ground_webp(src, dst):
     Image.open(src).save(dst, "WEBP", lossless=True, quality=80, method=5)
 
 
-def yzone_add(gear, assets, man):
+def yzone_add(gear, assets, man, za=None):
     """Grounds and a raid made from 연's maps since that APK (GEAR_DIR/yzone_add/: tools/yeon_grounds.py build
     into it, then arena with YHUNT_OUT=GEAR_DIR/yzone_add/yhunt — 2026-11-28 하월·사휘도 and 신 용궁 탑 레이드):
     its 연 units (as prepare_assets.py gives "own" units: a sheet, a picture and a monster entry), floors,
     props, the grounds' fields (as webp, ground_webp, as yhunt_add) and music (as OGG, as prepare_assets.py)."""
-    za = os.path.join(gear, "yzone_add")
+    za = za or os.path.join(gear, "yzone_add")  # (yregion_add: 같은 꼴의 다른 폴더)
     if not os.path.isdir(za):
         return
     from PIL import Image
@@ -439,34 +441,39 @@ def ycity_add(gear, assets, man):
 
 def ycape_add(gear, assets, man):
     """화려한 망토 (2026-11-29, GEAR_DIR/ycape_add/: tools/cape_assets.py): 원작 스타일룸 등 아이템의 망토 레이어(worn/ → yhero2/sinsu,
-    영웅 layers.cape["s_cape_<key>"])와 아이콘(gicon, 이름으로)."""
-    ca = os.path.join(gear, "ycape_add")
-    if not os.path.isdir(ca):
-        return
-    n = 0
-    wd = os.path.join(ca, "worn")
-    if os.path.isfile(os.path.join(wd, "index.json")):
-        os.makedirs(os.path.join(assets, "yhero2", "sinsu"), exist_ok=True)
-        for cls_id, pieces in json.load(open(os.path.join(wd, "index.json"), encoding="utf-8")).items():
-            if cls_id not in man.get("yhero2", {}):
-                continue
-            for piece, meta in pieces.items():
-                shutil.copyfile(os.path.join(wd, os.path.basename(meta["file"])), os.path.join(assets, "yhero2", meta["file"]))
-                layer = {k: meta[k] for k in ("file", "cols", "cell", "foot", "side")}
-                man["yhero2"][cls_id]["layers"].setdefault(meta["kind"], {})["s_" + piece] = layer
-                n += 1
-    gd = os.path.join(ca, "gicon")
-    if os.path.isfile(os.path.join(gd, "index.json")):
-        os.makedirs(os.path.join(assets, "gicon"), exist_ok=True)
-        for key, fn in json.load(open(os.path.join(gd, "index.json"), encoding="utf-8")).items():
-            shutil.copyfile(os.path.join(gd, fn), os.path.join(assets, "gicon", fn))
-            man.setdefault("gicon", {})[key] = fn
-    print(f"{n} 화려한 망토 layers from ycape_add")
+    영웅 layers.cape["s_cape_<key>"])와 아이콘(gicon, 이름으로).
+    명품의 (2026-12-05, GEAR_DIR/ymp_add/: tools/myeongpum_assets.py): 같은 꼴 — 의상(layers.armor)·등(layers.cape)·머리(layers.helmet)의
+    "s_mp_<key>", 그 직업에만."""
+    for sub, what in (("ycape_add", "화려한 망토"), ("ymp_add", "명품의")):
+        ca = os.path.join(gear, sub)
+        if not os.path.isdir(ca):
+            continue
+        n = 0
+        wd = os.path.join(ca, "worn")
+        if os.path.isfile(os.path.join(wd, "index.json")):
+            os.makedirs(os.path.join(assets, "yhero2", "sinsu"), exist_ok=True)
+            for cls_id, pieces in json.load(open(os.path.join(wd, "index.json"), encoding="utf-8")).items():
+                if cls_id not in man.get("yhero2", {}):
+                    continue
+                for piece, meta in pieces.items():
+                    shutil.copyfile(os.path.join(wd, os.path.basename(meta["file"])), os.path.join(assets, "yhero2", meta["file"]))
+                    layer = {k: meta[k] for k in ("file", "cols", "cell", "foot", "side")}
+                    man["yhero2"][cls_id]["layers"].setdefault(meta["kind"], {})["s_" + piece] = layer
+                    n += 1
+        gd = os.path.join(ca, "gicon")
+        if os.path.isfile(os.path.join(gd, "index.json")):
+            os.makedirs(os.path.join(assets, "gicon"), exist_ok=True)
+            for key, fn in json.load(open(os.path.join(gd, "index.json"), encoding="utf-8")).items():
+                shutil.copyfile(os.path.join(gd, fn), os.path.join(assets, "gicon", fn))
+                man.setdefault("gicon", {})[key] = fn
+        print(f"{n} {what} layers from {sub}")
 
 
 def ytown_add(gear, assets, man):
     """마을 셋 (2026-12-04, GEAR_DIR/ytown_add/: tools/yeon_towns.py): 부여성·한지 마을의 땅 그림·작은 지도·사람 그림을 assets/ytown에,
-    그 areas·folk를 매니페스트 ui.ytown의 것에 더하고 towns(마을마다 사람 자리·문·나가는 길)를 둔다. 국내성은 그대로."""
+    그 areas·folk를 매니페스트 ui.ytown의 것에 더하고 towns(마을마다 사람 자리·문·나가는 길)를 둔다.
+    국내성 다시 (2026-12-05): 국내성도 towns.gungnae로(연의 국내성 맵 가운데, 조각 그림 gungnae_<x>_<y>.png와 가게 일곱 gn_*).
+    옛 장터(market·smithy·armor·jumak)는 매니페스트에 남아 towns.gungnae가 없는 빌드의 국내성이 된다."""
     ta = os.path.join(gear, "ytown_add")
     ip = os.path.join(ta, "index.json")
     yt = man.get("ui", {}).get("ytown")
@@ -484,6 +491,22 @@ def ytown_add(gear, assets, man):
     yt["folk"].update(add["folk"])
     yt["towns"] = add["towns"]
     print(f"{len(add['towns'])} towns, {len(add['areas'])} areas, {n} pictures from ytown_add")
+
+
+def ext_props_add(gear, assets, man):
+    """부서지는 소품 (2026-12-05, GEAR_DIR/ext_props_add/: tools/ext_props.py): 사용자가 준 세 소품 애니메이션(대장간 야영지·봉인석·보급 천막)을
+    연의 픽셀·팔레트로 다듬은 시트를 assets/eprop에, index.json을 매니페스트 ui.eprop에(game.js 부서지는 소품: 사냥터·수련장)."""
+    ea = os.path.join(gear, "ext_props_add")
+    ip = os.path.join(ea, "index.json")
+    if not os.path.isfile(ip):
+        return
+    add = json.load(open(ip, encoding="utf-8"))
+    d = os.path.join(assets, "eprop")
+    os.makedirs(d, exist_ok=True)
+    for v in add.values():
+        shutil.copyfile(os.path.join(ea, v["file"]), os.path.join(d, v["file"]))
+    man.setdefault("ui", {})["eprop"] = add
+    print(f"{len(add)} breakable props from ext_props_add")
 
 
 def ymat_add(gear, assets, man):
@@ -563,6 +586,32 @@ def walk_fixes(man):
         print(f"walk fixes {gid}: {len(fixes)} rects, open {before} -> {after}")
 
 
+def yregion_add(gear, assets, man):
+    """천축과 서라벌 (2026-12-05, GEAR_DIR/yregion_add/): 연 지도로 지은 땅 여섯(tools/yeon_grounds.py build·arena를 이 폴더로 — 연 유닛
+    yunit/*.png, floor_y, prop_y, yhunt, audio/bgm: yzone_add와 같은 꼴), 사용자 그림을 연 몬스터 꼴로 가공한 몬스터(tools/region_assets.py
+    units: dfunit/<id>.webp 시트 + mon/<id>.png, 매니페스트 monsters·yunit — ysahyung_add와 같은 꼴), 지도 탭 그림(ui/<탭>.webp: mapimg),
+    장비 아이콘(gicon: icons)."""
+    ra = os.path.join(gear, "yregion_add")
+    if not os.path.isdir(ra):
+        return
+    yzone_add(gear, assets, man, ra)
+    ud = os.path.join(ra, "dfunit")
+    if os.path.isfile(os.path.join(ud, "index.json")):
+        idx = json.load(open(os.path.join(ud, "index.json"), encoding="utf-8"))
+        man.setdefault("yunit", {})
+        have = {x["id"] for x in man["monsters"]}
+        for mid, u in idx.items():
+            shutil.copyfile(os.path.join(ud, mid + ".webp"), os.path.join(assets, "yunit", mid + ".webp"))
+            shutil.copyfile(os.path.join(ra, "mon", mid + ".png"), os.path.join(assets, "mon", mid + ".png"))
+            man["yunit"][mid] = {k: u[k] for k in ("cell", "foot", "anims", "cols", "foot_w", "ext", "hd") if k in u}
+            if mid not in have:
+                man["monsters"].append({"id": mid, "w": u["w"], "h": u["h"], "pages": [], "name": u["name"], "quick": False})
+        print(f"{len(idx)} 천축과 서라벌 monsters from yregion_add")
+    for n in sorted(os.listdir(os.path.join(ra, "ui"))) if os.path.isdir(os.path.join(ra, "ui")) else []:
+        if n.endswith(".webp"):
+            shutil.copyfile(os.path.join(ra, "ui", n), os.path.join(assets, "ui", n))
+
+
 def yabyss_add(gear, assets, man):
     """심연 개편 (2026-11-28, GEAR_DIR/yabyss_add/: tools/abyss_assets.py): 땅 넷(yhunt/<id>_base.webp 바탕 하나 + <id>_light.webp 빛 지도 +
     매니페스트 yhunt 항목: 걷는 칸·방·룬·결계·봉인 자리), 바닥 넷(floor_y → floor, 지형을 끈 설정), 지도 탭 그림(ui/simyeon.webp)·
@@ -596,7 +645,8 @@ def yfx_src_add(gear, assets, man):
     "신규 장비 격"): fx "gx_*" (png here; webp_fx.py shrinks them with the rest), their entries into the manifest."""
     # (yfx_hud: 현대 방어구 격의 HUD 고리·시간 방벽 돔 — tools/fx_hud_sheets.py, 같은 꼴의 다른 폴더)
     # (ypet_add: 백호환령부 백호의 걷기·숨쉬기 g_pet_baekho_walk — tools/yeon_pet_tiger.py, 2026-11-29)
-    for sub in ("yfx_src", "yfx_hud", "ypet_add"):
+    # (yfx_ext: 9차 추가 기술의 효과 — 사용자가 허락받아 가져온 효과 GIF를 가공한 시트, tools/fx_ext_sheets.py; 기술 창 아이콘 icon/<id>.png도)
+    for sub in ("yfx_src", "yfx_hud", "ypet_add", "yfx_ext"):
         fd = os.path.join(gear, sub)
         if not os.path.isfile(os.path.join(fd, "index.json")):
             continue
@@ -609,6 +659,10 @@ def yfx_src_add(gear, assets, man):
                 shutil.copyfile(os.path.join(fd, fid + ".png"), os.path.join(assets, "fx", fid + ".png"))
             man["fx"][fid] = v
         man["fxWebp"] = [x for x in man.get("fxWebp", []) if x not in idx]
+        idir = os.path.join(fd, "icon")
+        if os.path.isdir(idir):
+            for n in os.listdir(idir):
+                shutil.copyfile(os.path.join(idir, n), os.path.join(assets, "icon", n))
         print(f"{len(idx)} 격 sheets from {sub}")
 
 

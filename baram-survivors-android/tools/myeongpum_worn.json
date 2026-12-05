@@ -1,0 +1,136 @@
+{
+ "_doc": "명품의 (docs/9cha_rules.md 「명품의」): 원작 스타일룸(넥슨 아바타 서버)의 명품의 의상과 한 벌의 등·머리 장식을 직업마다 하나씩, 그 직업 연 영웅에 레이어로. tools/myeongpum_assets.py가 읽는다. key = web/js/myeongpum.js의 키(레이어 이름 s_mp_<key>), cls = 입는 직업, kind = 'armor'(의상: 연 갑옷 자리), 'cape'(등), 'helmet'(머리). 이름은 tools/item_catalog.json의 원작 이름. maxw·outline·lift는 tools/cape_worn.json과 같다.",
+ "w_armor": {
+  "item": "동명성왕신물갑주(남)",
+  "cls": "warrior",
+  "kind": "armor"
+ },
+ "w_back": {
+  "item": "동명성왕신왕의기운",
+  "cls": "warrior",
+  "kind": "cape",
+  "maxw": 44,
+  "outline": false
+ },
+ "r_armor": {
+  "item": "목멱선화흑문나포(남)",
+  "cls": "rogue",
+  "kind": "armor",
+  "lift": [
+   0.72,
+   0.3,
+   0.42
+  ]
+ },
+ "r_back": {
+  "item": "목멱선화흑월비익",
+  "cls": "rogue",
+  "kind": "cape",
+  "maxw": 70,
+  "lift": [
+   0.72,
+   0.3,
+   0.42
+  ]
+ },
+ "m_armor": {
+  "item": "염운적호신관복",
+  "cls": "mage",
+  "kind": "armor"
+ },
+ "m_back": {
+  "item": "염운적호백운미",
+  "cls": "mage",
+  "kind": "cape",
+  "maxw": 60
+ },
+ "p_armor": {
+  "item": "풍운신령의상(남)",
+  "cls": "poet",
+  "kind": "armor"
+ },
+ "p_back": {
+  "item": "풍운신령백운만리",
+  "cls": "poet",
+  "kind": "cape",
+  "maxw": 64,
+  "outline": false
+ },
+ "a_armor": {
+  "item": "잔혹천사의상(남)",
+  "cls": "archer",
+  "kind": "armor"
+ },
+ "a_back": {
+  "item": "잔혹천사하트안대",
+  "cls": "archer",
+  "kind": "helmet"
+ },
+ "l_armor": {
+  "item": "호령창귀저고리",
+  "cls": "lancer",
+  "kind": "armor"
+ },
+ "l_back": {
+  "item": "호령창귀맹호꼬리",
+  "cls": "lancer",
+  "kind": "cape",
+  "maxw": 60
+ },
+ "mk_armor": {
+  "item": "쌍사포효무복(남)",
+  "cls": "monk",
+  "kind": "armor"
+ },
+ "mk_back": {
+  "item": "쌍사포효백야청풍",
+  "cls": "monk",
+  "kind": "cape",
+  "maxw": 70
+ },
+ "md_armor": {
+  "item": "시간여행자의상(남)",
+  "cls": "magus",
+  "kind": "armor"
+ },
+ "md_back": {
+  "item": "시간여행자망토(남)",
+  "cls": "magus",
+  "kind": "cape",
+  "maxw": 70
+ },
+ "cl_armor": {
+  "item": "오방지신의상(남)",
+  "cls": "celestial",
+  "kind": "armor"
+ },
+ "cl_back": {
+  "item": "오방지신백호첨익",
+  "cls": "celestial",
+  "kind": "cape",
+  "maxw": 76
+ },
+ "dk_armor": {
+  "item": "월야산신의상(남)",
+  "cls": "dokkaebi",
+  "kind": "armor"
+ },
+ "dk_back": {
+  "item": "월야산신도깨비불",
+  "cls": "dokkaebi",
+  "kind": "cape",
+  "maxw": 60,
+  "outline": false
+ },
+ "rp_armor": {
+  "item": "악마사냥꾼의상(남)",
+  "cls": "reaper",
+  "kind": "armor"
+ },
+ "rp_back": {
+  "item": "복수자의망토",
+  "cls": "reaper",
+  "kind": "cape",
+  "maxw": 50
+ }
+}

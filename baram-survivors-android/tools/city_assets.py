@@ -80,6 +80,12 @@ def piece_hi(src, name, L=None):
     L = L or layout()
     lo = piece(src, name, L)
     p = L['pieces'][name]
+    if p.get('pixel'):
+        # (이계 땅 바닥 점검 2026-12-05: 픽셀 아트 원본(도심)은 AI 업스케일이 픽셀 결을 뭉개 아스팔트가 얼룩 덩이로 보였다 —
+        # 원작 픽셀 조각의 JPG 잡티만 걷어(pixel_denoise) 최근접으로 HX배: 원본의 픽셀이 그대로 또렷하게)
+        im = pixel_denoise(lo).resize((lo.width * HX, lo.height * HX), Image.NEAREST)
+        _cache[key] = im
+        return im
     if 'parts' in p:
         w = max(at[0] + (c[2] - c[0]) for _, c, _, at in p['parts'])
         h = max(at[1] + (c[3] - c[1]) for _, c, _, at in p['parts'])
@@ -101,6 +107,113 @@ def piece_hi(src, name, L=None):
     im = im.crop((0, 0, lo.width * HX, lo.height * HX))
     _cache[key] = im
     return im
+
+
+def pixel_denoise(im, n=128):
+    """픽셀 아트 조각의 JPG 잡티를 걷음: 2x2 중앙값으로 낱알을 고르고, 그 그림의 색(k-means n색, OKLab)으로 묶음 — 같은 크기."""
+    from ground_pixel import pixel_look
+    x = im.filter(ImageFilter.MedianFilter(3))
+    return pixel_look(x, n=n, sharp=0)
+
+
+# ---- 이음매 다듬기 (이계 땅 바닥 점검 2026-12-05, 사용자 "이계는 타일 맞춘 맵 바닥도 좀 이상함"): 조각을 돌려 이은 땅(폐허 교차로)의
+# 이음매가 빛과 결이 뚝 끊긴 곧은 줄로 보였다. 칸과 그림의 자리는 그대로 두고(보이는 것 = 맞는 것) 그림만:
+#   1) 빛 맞춤: 이음매 양쪽 띠의 색 평균(이음매를 따라 부드럽게 한 것)의 차이를 양쪽으로 반씩, 이음매에서 멀어질수록 줄여 덜어 냄,
+#   2) 덤불 덮기: 이음매를 따라 양쪽 칸이 모두 벽인 곳(무너진 건물 블록)에 그 조각 자신의 나무 덤불(초록 덩이를 오려 낸 것)을 그림자째
+#      얹어 곧은 줄을 끊음 — 걷는 길(열린 칸) 위에는 얹지 않음.
+def seam_lines(blocks, T):
+    """이웃한 두 조각이 맞닿는 곧은 줄: [('v'|'h', 자리 px, 시작 px, 끝 px)]."""
+    out = []
+    for a in blocks:
+        for b in blocks:
+            if a is b:
+                continue
+            (ia, wa, xa, ya), (ib, wb, xb, yb) = a, b
+            ha, wa_ = wa.shape
+            hb, wb_ = wb.shape
+            if xa + wa_ == xb and max(ya, yb) < min(ya + ha, yb + hb):
+                out.append(('v', xb * T, max(ya, yb) * T, min(ya + ha, yb + hb) * T))
+            if ya + ha == yb and max(xa, xb) < min(xa + wa_, xb + wb_):
+                out.append(('h', yb * T, max(xa, xb) * T, min(xa + wa_, xb + wb_) * T))
+    return out
+
+
+def seam_tone(art, lines, T):
+    from scipy import ndimage
+    a = np.asarray(art).astype(np.float32)
+    band = T
+    for d, at, s0, s1 in lines:
+        b = a if d == 'v' else a.transpose(1, 0, 2)  # (h: 줄을 세로로 돌려 같은 셈 — 보기라 a에 그대로 씀)
+        L = b[s0:s1, max(0, at - band):at].mean(1)
+        R = b[s0:s1, at:at + band].mean(1)
+        half = ndimage.gaussian_filter1d(L - R, T * 2.0, axis=0)[:, None, :] / 2
+        x0, x1 = max(0, at - 2 * band), min(b.shape[1], at + 2 * band)
+        wl = 1 - (at - 1 - np.arange(x0, at)) / (2 * band)
+        wr = 1 - (np.arange(at, x1) - at) / (2 * band)
+        b[s0:s1, x0:at] -= half * wl[None, :, None]
+        b[s0:s1, at:x1] += half * wr[None, :, None]
+        # 짧은 맞물림: 이음매 반 칸 안에서 양쪽을 서로의 거울 자리와 섞어(이음매에서 반반, 반 칸 밖에서 0) 곧은 끊김 대신 번지듯
+        B = T // 2
+        Lb, Rb = b[s0:s1, at - B:at].copy(), b[s0:s1, at:at + B].copy()
+        w = (0.5 * (1 - np.arange(B) / B))[None, :, None]  # (이음매에서 d px 떨어진 곳의 남의 몫)
+        b[s0:s1, at - B:at] = Lb * (1 - w[:, ::-1]) + Rb[:, ::-1] * w[:, ::-1]
+        b[s0:s1, at:at + B] = Rb * (1 - w) + Lb[:, ::-1] * w
+    return Image.fromarray(np.clip(a.round(), 0, 255).astype(np.uint8))
+
+
+def canopies(im, T, n=14):
+    """조각 그림에서 나무 덤불 덩이(초록, 칸 반 ~ 두 칸 크기)를 오려 알파 그림 목록으로."""
+    from scipy import ndimage
+    h, s, v = [np.asarray(c).astype(np.int16) for c in im.convert('HSV').split()]
+    m = (h > 40) & (h < 120) & (s > 70) & (v > 40)  # (나뭇잎: 초록 색조, 채도 — 회색 콘크리트는 빠짐)
+    m = ndimage.binary_opening(ndimage.binary_closing(m, iterations=3), iterations=1)
+    m = ndimage.binary_fill_holes(m)
+    lab, k = ndimage.label(m)
+    out = []
+    for i, sl in enumerate(ndimage.find_objects(lab)):
+        h, w = sl[0].stop - sl[0].start, sl[1].stop - sl[1].start
+        area = int((lab[sl] == i + 1).sum())
+        if not (T * 0.5 <= min(w, h) and max(w, h) <= T * 2.4 and area > 0.4 * w * h):
+            continue
+        rgba = np.dstack([np.asarray(im)[sl], ((lab[sl] == i + 1) * 255).astype(np.uint8)])
+        out.append((area, Image.fromarray(rgba, 'RGBA')))
+    out.sort(key=lambda t: -t[0])
+    return [p for _, p in out[:n]]
+
+
+def seam_dress(art, walk, lines, T, clumps, seed=7):
+    """이음매를 따라 양쪽 칸이 모두 벽인 곳에 덤불을 그림자째 (art 위에, 칸은 그대로)."""
+    import random
+    rnd = random.Random(seed)
+    if not clumps:
+        return art
+    art = art.convert('RGBA')
+    shade, body = Image.new('RGBA', art.size), Image.new('RGBA', art.size)
+    H, W = walk.shape
+    for d, at, s0, s1 in lines:
+        pos = s0 + T // 3
+        while pos < s1:
+            c = at // T
+            u = pos // T
+            cells = [(c - 1, u), (c, u)] if d == 'v' else [(u, c - 1), (u, c)]
+            if all(0 <= x < W and 0 <= y < H and not walk[y, x] for x, y in cells):
+                im = rnd.choice(clumps)
+                if rnd.random() < 0.5:
+                    im = im.transpose(Image.FLIP_LEFT_RIGHT)
+                im = im.rotate(rnd.choice([0, 90, 180, 270]), expand=True)
+                jx, jy = rnd.randint(-T // 6, T // 6), rnd.randint(-T // 6, T // 6)
+                cx, cy = (at + jx, pos + jy) if d == 'v' else (pos + jx, at + jy)
+                ox, oy = cx - im.width // 2, cy - im.height // 2
+                sh = Image.new('RGBA', im.size, (6, 10, 8, 0))
+                sh.putalpha(im.getchannel('A').point(lambda v: 120 if v else 0))
+                shade.alpha_composite(sh, (ox + max(2, T // 10), oy + max(2, T // 10)))
+                body.alpha_composite(im, (ox, oy))
+                pos += int(T * rnd.uniform(0.55, 0.85))
+            else:
+                pos += T // 2
+    art.alpha_composite(shade)
+    art.alpha_composite(body)
+    return art.convert('RGB')
 
 
 def layout():
@@ -226,6 +339,10 @@ def compose(src, zid, L=None, hx=1):
         art.paste(im, (tx * T, ty * T))
         walk[ty:ty + w.shape[0], tx:tx + w.shape[1]] = w
     walk = apply_fix(walk, g.get('fix', []))
+    if g.get('seam') and len(blocks) > 1:  # (이음매 다듬기: 빛 맞춤 + 벽 칸의 덤불)
+        lines = seam_lines(blocks, T)
+        art = seam_tone(art, lines, T)
+        art = seam_dress(art, walk, lines, T, canopies(blocks[0][0], T))
     # 소품: 그림자(아래·오른쪽 2 px) 위에 몸, 그 칸은 벽
     shade = Image.new('RGBA', art.size)
     body = Image.new('RGBA', art.size)

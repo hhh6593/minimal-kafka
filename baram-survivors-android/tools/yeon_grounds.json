@@ -809,7 +809,13 @@
     0.94
    ],
    "note": "사흉수 확장: 몬스터는 tools/sahyung_assets.py units(1219 공식 그림), 음악은 APK에 있는 것(data.js bgm)"
-  }
+  },
+  {"id": "in_oasis", "bundle": "Maps_11111111.unity3d", "map": "kow_sahwido_01_01_bluevalley_01", "music": "BGM_Sahwido_BlueValley", "units": [316501, 316502, 316503, 316521], "mini": null, "boss": null, "tab": "cheonchuk", "at": [0.22, 0.7], "note": "천축과 서라벌: 연에는 인도·신라 땅이 없어 결이 맞는 연 지도를 씀. 몬스터는 이 지도의 연 유닛과 빌드에 있는 연 유닛, tools/region_assets.py units(사용자 그림)"},
+  {"id": "in_naga", "bundle": "Maps_411105.unity3d", "map": "kow_island_03_pokyeomdo_01_02_historicsites1", "music": null, "units": [], "mini": null, "boss": null, "tab": "cheonchuk", "at": [0.55, 0.55], "note": "천축과 서라벌: 연에는 인도·신라 땅이 없어 결이 맞는 연 지도를 씀. 몬스터는 이 지도의 연 유닛과 빌드에 있는 연 유닛, tools/region_assets.py units(사용자 그림)"},
+  {"id": "in_deva", "bundle": "Maps_412001.unity3d", "map": "kow_baekdusan_01_baekduvillage_02_06_nokmyeongbong1", "music": null, "units": [], "mini": null, "boss": null, "tab": "cheonchuk", "at": [0.72, 0.2], "note": "천축과 서라벌: 연에는 인도·신라 땅이 없어 결이 맞는 연 지도를 씀. 몬스터는 이 지도의 연 유닛과 빌드에 있는 연 유닛, tools/region_assets.py units(사용자 그림)"},
+  {"id": "sr_toham", "bundle": "Maps_412001.unity3d", "map": "kow_baekdusan_01_baekduvillage_02_05_baekwoonbong1", "music": null, "units": [], "mini": null, "boss": null, "tab": "seorabeol", "at": [0.25, 0.72], "note": "천축과 서라벌: 연에는 인도·신라 땅이 없어 결이 맞는 연 지도를 씀. 몬스터는 이 지도의 연 유닛과 빌드에 있는 연 유닛, tools/region_assets.py units(사용자 그림)"},
+  {"id": "sr_hwangnyong", "bundle": "Maps_407003.unity3d", "map": "kow_sesi_village_temple", "music": null, "units": [], "mini": null, "boss": null, "tab": "seorabeol", "at": [0.55, 0.45], "note": "천축과 서라벌: 연에는 인도·신라 땅이 없어 결이 맞는 연 지도를 씀. 몬스터는 이 지도의 연 유닛과 빌드에 있는 연 유닛, tools/region_assets.py units(사용자 그림)"},
+  {"id": "sr_wolseong", "bundle": "Maps_415501.unity3d", "map": "kow_skybelow_dungeon_02_castlesilence_01", "music": null, "units": [], "mini": null, "boss": null, "tab": "seorabeol", "at": [0.78, 0.2], "note": "천축과 서라벌: 연에는 인도·신라 땅이 없어 결이 맞는 연 지도를 씀. 몬스터는 이 지도의 연 유닛과 빌드에 있는 연 유닛, tools/region_assets.py units(사용자 그림)"}
  ],
  "raids": [
   {

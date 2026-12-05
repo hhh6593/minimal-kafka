@@ -331,7 +331,8 @@ ARENAS = {
 ARENA_AUTO = ['reef', 'greatwall', 'qin', 'gogyun', 'spidercave', 'gareung', 'pokyeom', 'baekdu2', 'baekdu3',
               'baekdu4', 'hanbing', 'geohae', 'cheolsang', 'zud', 'zud2', 'fallforest', 'jagwi', 'oldaram',
               'haya', 'lobi', 'aram', 'ancient', 'abyss2', 'abyss4', 'haewol', 'sahwido',
-              'sh_rift', 'sh_beach', 'sh_grave', 'sh_afterlife']
+              'sh_rift', 'sh_beach', 'sh_grave', 'sh_afterlife',
+              'in_oasis', 'in_naga', 'in_deva', 'sr_toham', 'sr_hwangnyong', 'sr_wolseong']  # (천축과 서라벌 2026-12-05)
 ARENA_RIM = 2
 # Arenas whose void, chasms and cliff faces are bare floor ground (연's hell): yeon_war.blocked32's
 # unseen-blocker rule would open them (화탕지옥: the hero and the monsters walked off the cliffs).

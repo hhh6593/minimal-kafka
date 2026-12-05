@@ -58,8 +58,8 @@ const THEMES = {
   blood: { rgb: '230,20,50', zone: 'rx_bloodink', big: 'rx_bonearm2', tower: 'rx_bloodbeam', spread: 'k_cl_blood', stack: 'rx_hellcut', hit: 'rx_hellcut', altar: 'rx_altar' },
   water: { rgb: '70,170,255', zone: 'k_cl_haeil', big: 'k_l_waves', tower: 'k_u_p_pillar_b', spread: 'k_u_p_bubble', stack: 'k_u_p_swirl', hit: 'h_hit_6' },
   hell: { rgb: '255,80,30', zone: 'rx_hellbomb', big: 'rx_bonearm', tower: 'k_ab_molten', spread: 'rx_flamecol', stack: 'rx_hellbomb', hit: 'rx_hellcut' },
-  sky: { rgb: '150,190,255', zone: 'rx_skyshard', big: 'rx_skyorb', tower: 'rx_skypillar2', spread: 'rx_skystrike', stack: 'rx_skyflower', hit: 'rx_lightorb' },
-  igye: { rgb: '220,70,255', zone: 'rx_ig_shard', big: 'rx_ig_orb', tower: 'rx_ig_pillar', spread: 'rx_ig_strike', stack: 'rx_ig_flower', hit: 'rx_ig_circle' },
+  sky: { rgb: '150,190,255', zone: 'rx_skyshard', big: 'rx_skyorb', tower: 'rx_skypillar2', spread: 'rx_skypillar', stack: 'rx_skycircle', hit: 'rx_skyball' },
+  igye: { rgb: '220,70,255', zone: 'rx_ig_shard', big: 'rx_ig_orb', tower: 'rx_ig_pillar', spread: 'rx_ig_circle', stack: 'rx_ig_ring', hit: 'gx_atom' },
 };
 
 // ---- the timelines ----
@@ -142,17 +142,17 @@ export const RAID_MECH = {
       ],
     },
   },
-  // 이계의 문: 1층 강철 포격수(교차 포격, 조준 표식), 2층 붉은 칼날의 마녀(반쪽 베기, 신경 사슬), 꼭대기 기계 군주.
+  // 이계의 문: 1층 강철 포격수(교차 포격, 조준 표식, 반쪽 베기, 신경 사슬), 꼭대기 기계 군주.
   raid_igye: {
     floors: [
-      { theme: 'igye', gap: [7], first: 5, P: [[Z('일제 포격', 3, 'lines', { n: 3, line: '포신 정렬. 사선을 가른다.' }), SP('조준 표식', 4, { n: 4, line: '표적 확인. 흩어져도 소용없다.' })]] },
-      { theme: 'igye', gap: [7], first: 5, P: [[Z('칼날 반쪽 베기', 3, 'half', { line: '이쪽? 아니면 저쪽?' }), TE('신경 사슬', 3, { to: 'raider', line: '둘을 묶어 함께 썰어 줄게.' })]] },
+      { theme: 'igye', gap: [7], first: 5, P: [[Z('일제 포격', 3, 'lines', { n: 3, line: '포신 정렬. 사선을 가른다.' }), SP('조준 표식', 4, { n: 4, line: '표적 확인. 흩어져도 소용없다.' }),
+        Z('포신 반쪽 소사', 3, 'half', { line: '사각은 없다.' }), TE('신경 사슬', 3, { to: 'raider', line: '둘을 묶어 함께 날려 주마.' })]] },
     ],
     lord: {
       theme: 'igye', gap: [13, 11, 9.5], first: 6, enrage: '이계 융합',
       P: [
         [Z('강철 팔 휩쓸기', 3.2, 'outin', { line: '팔이 닿는 곳은 모두 고철이다!' }), TW('공명 기둥', 4.5, { n: 4, line: '공명 기둥을 세운다. 막지 못하면 탑이 울린다!' }), BU('기계 주먹', 3, { line: '분쇄한다!' }), SP('조준 표식', 4)],
-        [AD('이계 전투체', 3, { n: 3, kind: 'shield', unit: 'rx_ig_drone', line: '전투체 출격! 나를 보호하라!' }), KN('충격파 방출', 3.6, { line: '출력 개방! 날아가라!' }), Z('레이저 교차 사격', 3, 'lines', { n: 4 }),
+        [AD('이계 전투체', 3, { n: 3, kind: 'shield', unit: 'ct_space', line: '전투체 출격! 나를 보호하라!' }), KN('충격파 방출', 3.6, { line: '출력 개방! 날아가라!' }), Z('레이저 교차 사격', 3, 'lines', { n: 4 }),
           ST('중력 집속', 4, { on: 'raider', line: '한곳에 모아 짓눌러 주마!' }), Z('강철 팔 휩쓸기', 2.8, 'inout')],
         [SH('차원 붕괴', 3, { R: 12, line: '틈이 무너진다. 세상이 좁아진다!' }), DPS('과부하 방벽', 13, { line: '방벽 출력 최대. 뚫지 못하면 모두 녹는다!' }), Z('궤도 폭격', 4, 'safe1', { line: '궤도 폭격 좌표 전송!' }),
           TW('공명 기둥', 4, { n: 4 }), SP('조준 표식', 3.6, { n: 5 }), BU('기계 주먹', 2.8)],

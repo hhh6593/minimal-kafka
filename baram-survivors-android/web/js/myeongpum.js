@@ -1,0 +1,82 @@
+// 명품의 (2026-12-05, 사용자 "명품의를 사용해서 각 직업별 의류나 장비를 추가해줘. 각 직업 특색과 일치하는 컨셉을 가진 명품의를 활용할 것",
+// docs/9cha_rules.md 「명품의」): 원작 스타일룸(넥슨 아바타 서버)의 명품의 1~21기 가운데 직업마다 그 직업 특색에 맞는 한 벌 — 의상(갑옷 자리)과
+// 그 한 벌의 등 장식(망토 자리; 궁사는 하트안대를 투구 자리). 그림은 원작 착용 렌더를 그 직업 연 영웅에 옮긴 레이어(tools/myeongpum_assets.py worn,
+// "s_mp_<key>"), 아이콘은 원작 아이템 렌더(gicon, 이름으로). 이름은 원작 카탈로그 이름 그대로(tools/item_catalog.json).
+// 데이터만: items.js가 모든 장비 뒤(용무기 백 뒤)에 특수 장비('sp:' + id)로 넣는다(저장된 자리는 하나도 안 움직인다).
+//
+// 원작의 명품의는 전투 수치가 거의 없는 외형(코디) 상자 아이템이다. 여기서는 실제 장비로 두되 수치는 무신 방어구와 같은 줄(갑옷 14, 등·투구 13.5)에서
+// 멈춘다 — 사흉수 방어구(14.5~)와 사신수 지존(15~) 아래. 같은 직업의 의상 + 등(궁사는 + 안대)을 함께 입으면 한 벌 효과(MP_SET, 무신 세트보다 한 줄 적음).
+// 얻는 곳: 대장장이 조합(9차 승급의 땅 타계 마령굴을 정복한 뒤, 사흉수의 혈정을 함께 — 그 무렵 장비보다 재료가 무겁다), 그리고 드물게
+// 혼돈의 명부도·지하국대적·선계 레이드의 보스가 그 직업의 것을 떨어뜨린다(game.js rollSpecial의 스페셜 몫).
+// 입은 모습은 코디에도 나온다(costume.js MP_LOOKS: 가진 명품의는 코디 목록의 의상·등·모자에서 다른 장비 위에 입을 수 있음).
+
+const G_MP = '명품의 (직업마다 한 벌, 같은 직업의 두 부위를 함께 입으면 한 벌 효과)';
+export const MP_TIER = { armor: 14, back: 13.5, starStep: 0.25 };
+const MATS_ARMOR = { hyeoljeong: 6, essence: 12, kalpa: 12, scroll: 2 };
+const MATS_BACK = { hyeoljeong: 4, essence: 8, kalpa: 10, scroll: 1 };
+const DROP = ['sh_afterlife', 'raid_hell', 'raid_heaven'];
+
+// 직업마다: 기수와 컨셉, 의상·등 원작 이름, 옵션(첫 줄, 둘째 줄, 특수), 한 벌 효과
+export const MP_CLASSES = {
+  // 전사: 19기 동명성왕 — 왕의 신물 갑주와 신왕의 기운(머리 뒤 붉은 해). 앞에서 버티는 왕.
+  warrior: { gen: '명품의19기 동명성왕', armor: '동명성왕신물갑주(남)', back: '동명성왕신왕의기운', a: ['life', 'final', 'barrier'], b: ['boss', 'critdmg', 'swift'],
+    set: { name: '신왕의 위엄', lines: ['guard', 'boss'], text: '방어 +3, 보스와 우두머리에게 피해 +25%' } },
+  // 도적: 15기 목멱선화 — 검은 무늬 나포와 흑월의 날개. 밤의 그림자.
+  rogue: { gen: '명품의15기 목멱선화', armor: '목멱선화흑문나포(남)', back: '목멱선화흑월비익', a: ['speed', 'crit', 'killheal'], b: ['haste', 'critdmg', 'swift'],
+    set: { name: '흑월의 그림자', lines: ['crit', 'speed'], text: '치명타 확률 +4%, 이동 속도 +10%' } },
+  // 주술사: 18기 염운적호 — 불꽃 구름 붉은 여우의 신관복과 흰 구름 꼬리. 불을 부리는 술사.
+  mage: { gen: '명품의18기 염운적호', armor: '염운적호신관복', back: '염운적호백운미', a: ['mana', 'final', 'killheal'], b: ['haste', 'final', 'swift'],
+    set: { name: '여우불', lines: ['final', 'mana'], text: '최종 피해 +5%, 마력 회복 +30%' } },
+  // 도사: 14기 풍운신령 — 바람과 구름의 신령 옷, 발밑의 백운. 하늘의 기운을 다루는 도사.
+  poet: { gen: '명품의14기 풍운신령', armor: '풍운신령의상(남)', back: '풍운신령백운만리', a: ['regen', 'life', 'barrier'], b: ['mana', 'regen', 'swift'],
+    set: { name: '풍운의 가호', lines: ['regen', 'haste'], text: '체력 회복 +0.5%/초, 기술 재사용 -8%' } },
+  // 궁사: 9기 잔혹천사 — 장미활의 천사 옷과 하트안대. 한 점을 노리는 눈.
+  archer: { gen: '명품의9기 잔혹천사', armor: '잔혹천사의상(남)', back: '잔혹천사하트안대', backKind: 'helmet', a: ['speed', 'crit', 'killheal'], b: ['boss', 'critdmg', 'killheal'],
+    set: { name: '잔혹한 조준', lines: ['critdmg', 'crit'], text: '치명타 피해 +25%, 치명타 확률 +4%' } },
+  // 무사: 20기 호령창귀 — 범의 혼을 부리는 저고리와 맹호의 꼬리. 창 끝의 범.
+  lancer: { gen: '명품의20기 호령창귀', armor: '호령창귀저고리', back: '호령창귀맹호꼬리', a: ['guard', 'vamp', 'barrier'], b: ['power', 'critdmg', 'swift'],
+    set: { name: '맹호의 혼', lines: ['guard', 'critdmg'], text: '방어 +3, 치명타 피해 +25%' } },
+  // 격투가: 21기 쌍사포효 — 사자춤 무복과 백야의 청풍. 맨손의 포효.
+  monk: { gen: '명품의21기 쌍사포효', armor: '쌍사포효무복(남)', back: '쌍사포효백야청풍', a: ['life', 'vamp', 'killheal'], b: ['speed', 'crit', 'swift'],
+    set: { name: '사자의 포효', lines: ['vamp', 'speed'], text: '흡혈 0.5%, 이동 속도 +10%' } },
+  // 마도사: 6기 시간여행자 — 시간과 차원을 건너는 옷과 망토. 공간을 접는 마도사.
+  magus: { gen: '명품의6기 시간여행자', armor: '시간여행자의상(남)', back: '시간여행자망토(남)', a: ['mana', 'final', 'barrier'], b: ['haste', 'final', 'swift'],
+    set: { name: '시간의 틈', lines: ['haste', 'final'], text: '기술 재사용 -8%, 최종 피해 +5%' } },
+  // 천인: 13기 오방지신 — 다섯 방위 신의 옷과 백호의 날개. 하늘 사람.
+  celestial: { gen: '명품의13기 오방지신', armor: '오방지신의상(남)', back: '오방지신백호첨익', a: ['life', 'crit', 'killheal'], b: ['speed', 'critdmg', 'swift'],
+    set: { name: '오방의 수호', lines: ['life', 'crit'], text: '체력 +40, 치명타 확률 +4%' } },
+  // 도깨비: 7기 월야산신 — 달밤 산신의 옷과 도깨비불. 산의 요괴.
+  dokkaebi: { gen: '명품의7기 월야산신', armor: '월야산신의상(남)', back: '월야산신도깨비불', a: ['regen', 'vamp', 'killheal'], b: ['boss', 'final', 'swift'],
+    set: { name: '산신의 밤', lines: ['life', 'final'], text: '체력 +40, 최종 피해 +5%' } },
+  // 차사: 4기 악마사냥꾼 — 낫을 든 사냥꾼의 옷과 복수자의 망토. 저승의 사냥꾼.
+  reaper: { gen: '명품의4기 악마사냥꾼', armor: '악마사냥꾼의상(남)', back: '복수자의망토', a: ['speed', 'vamp', 'killheal'], b: ['boss', 'critdmg', 'swift'],
+    set: { name: '악마 사냥', lines: ['boss', 'vamp'], text: '보스와 우두머리에게 피해 +25%, 흡혈 0.5%' } },
+};
+// tools/myeongpum_worn.json의 키 (레이어 s_mp_<key>)
+const KEY = { warrior: 'w', rogue: 'r', mage: 'm', poet: 'p', archer: 'a', lancer: 'l', monk: 'mk', magus: 'md', celestial: 'cl', dokkaebi: 'dk', reaper: 'rp' };
+
+const piece = (cls, part) => {
+  const c = MP_CLASSES[cls], armor = part === 'armor', item = armor ? c.armor : c.back, [opt, extra, proc] = armor ? c.a : c.b;
+  const kind = armor ? 'armor' : c.backKind || 'cape';
+  return {
+    id: `cr_mp_${cls}_${part}`, group: G_MP, kind, only: [cls], legend: true, myeongpum: cls, set: 'mp_' + cls, pic: 'name', noCoordi: true,
+    name: item.replace(/\((남|여)\)$/, ''), picName: item, worn: { [cls]: `s_mp_${KEY[cls]}_${part === 'armor' ? 'armor' : 'back'}` },
+    look: armor ? '황혼의갑주' : kind === 'helmet' ? '북방의남자투구' : '몰락자망토', starStep: MP_TIER.starStep,
+    pow: armor ? MP_TIER.armor : MP_TIER.back, opt, extra, proc, needs: 'tagye', dropFrom: DROP,
+    mats: armor ? MATS_ARMOR : MATS_BACK, gold: armor ? 26000 : 20000, gen: c.gen,
+  };
+};
+
+export const MYEONGPUM = Object.keys(MP_CLASSES).flatMap(cls => [piece(cls, 'armor'), piece(cls, 'back')]);
+
+/** 한 벌 효과 (armory.js musinSetOf가 무신 세트와 함께 읽는다): 'mp_<직업>' → {name, lines, text, when}. */
+export const MP_SET = Object.fromEntries(Object.entries(MP_CLASSES).map(([cls, c]) =>
+  ['mp_' + cls, { ...c.set, when: `${c.gen}의 두 부위 착용 시` }]));
+
+/** 코디의 명품의 (costume.js): 직업마다 [id, kind, name, layer, 장비 id] — 가진 장비가 있으면 그 직업 코디에서 입는다. */
+export const MP_LOOKS = MYEONGPUM.map(c => ({ id: c.id.replace(/^cr_/, ''), cls: c.only[0], kind: c.kind, name: c.name, layer: c.worn[c.only[0]], gear: c.id, pic: c.picName }));
+
+/** Every picture these pieces show (tools/myeongpum_assets.py icons). */
+export function myeongpumNames() {
+  return MYEONGPUM.map(c => c.picName);
+}

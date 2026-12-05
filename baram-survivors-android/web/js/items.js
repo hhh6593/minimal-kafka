@@ -15,6 +15,9 @@ export { CITY, CITY_TIER, CITY_GROUNDS, CITY_ROLES } from './city.js';
 import { SOURCE_GYEOK, CRAFT_GYEOK, LATE_SOURCE_GYEOK, NEW_GEAR_GYEOK, NEW_GEAR_TIER } from './gyeok.js';
 import { ARMORY } from './armory.js';
 import { CAPES, capeNames } from './capes.js';
+import { REGION, REGION_COLOR, regionNames } from './region.js';
+export { REGION, REGION_TIER, INDIA_GROUNDS, SILLA_GROUNDS } from './region.js';
+import { MYEONGPUM, myeongpumNames } from './myeongpum.js';
 export { MUSIN_SET, musinSetOf } from './armory.js';
 
 // The name each source gives its specials.
@@ -61,9 +64,9 @@ export const KIND_NAME = { weapon: '무기', armor: '갑옷', shield: '방패', 
 export const SPECIALS = [];
 // The 대격변 places (v2) come last, so the older specials keep the options they had.
 // 연's own grounds (v3) after those, for the same reason; 하월·사휘도·신 용궁 탑 (v4, 2026-11-28) after every v3 one.
-const era = s => (s.v8 ? 7 : s.v7 ? 6 : s.v6 ? 5 : s.v5 ? 4 : s.v4 ? 3 : s.v3 ? 2 : s.v2 ? 1 : 0); // (v5: 사흉수 확장, 모든 v4 뒤)
-const SOURCES = [...STAGES.map((s, i) => ({ id: s.id, name: s.name, i: s.level !== undefined ? s.level : i, raid: false, v2: s.v2, v3: s.v3, v4: s.v4, v5: s.v5, v6: s.v6, v7: s.v7 })),
-  ...RAIDS.map(r => ({ id: r.id, name: r.name.replace(' 레이드', ''), i: r.level, raid: true, v2: r.v2, v3: r.v3, v4: r.v4, v5: r.v5, v7: r.v7, v8: r.v8 }))] // (v8: 이계의 문 레이드, 2026-12-05 — last of all: no older special's option moves)
+const era = s => (s.v9 ? 8 : s.v8 ? 7 : s.v7 ? 6 : s.v6 ? 5 : s.v5 ? 4 : s.v4 ? 3 : s.v3 ? 2 : s.v2 ? 1 : 0); // (v5: 사흉수 확장, 모든 v4 뒤)
+const SOURCES = [...STAGES.map((s, i) => ({ id: s.id, name: s.name, i: s.level !== undefined ? s.level : i, raid: false, v2: s.v2, v3: s.v3, v4: s.v4, v5: s.v5, v6: s.v6, v7: s.v7, v8: s.v8 })),
+  ...RAIDS.map(r => ({ id: r.id, name: r.name.replace(' 레이드', ''), i: r.level, raid: true, v2: r.v2, v3: r.v3, v4: r.v4, v5: r.v5, v7: r.v7, v9: r.v9 }))] // (v9: 이계의 문 레이드, 2026-12-05 — last of all, after 천축·서라벌's v8: no older special's option moves)
   .sort((a, b) => era(a) - era(b));
 SOURCES.forEach((src, n) => KINDS.forEach((kind, k) => {
   // A boss's specials carry its nature (gyeok.js SOURCE_GYEOK): the weapon its 격, the armour
@@ -235,6 +238,10 @@ export const MATS = {
   igye: { name: '이계의 부품', icon: 'm_steel', yeon: 803760, from: ['ct_outskirts', 'ct_ruins', 'ct_front', 'ct_downtown', 'raid_igye'] },
   // 이계의 문 레이드 (2026-12-05)'s own: 이계의 핵, for the 다크 임페리얼 날개 (armory.js)
   igyecore: { name: '이계의 핵', icon: 'm_soul', from: ['raid_igye'] },
+  // 천축과 서라벌 (2026-12-05, region.js): 그 장비의 재료 — 땅 셋의 보스 하나에 하나둘, 우두머리 여섯에 하나(사흉의 혈정의 사냥터 몫과 같음).
+  // 그림은 연 아이템(영혼 비늘, 금관총 금반지: tools/fetch_icons.py mats → ymat_add)
+  naga: { name: '나가의 비늘', icon: 'gem1', yeon: 56046, from: ['in_oasis', 'in_naga', 'in_deva'] },
+  geumgwan: { name: '금관총 금반지', icon: 'm_gold', yeon: 5075, from: ['sr_toham', 'sr_hwangnyong', 'sr_wolseong'] },
 };
 // 사흉수 확장: 그 땅 넷과 레이드 셋도 늘 쓰는 재료(겁화·은나무 파편·조각·조화의 정수)를, 레이드는 고문서·은나무 가지·여의주(용무기 백)를.
 {
@@ -255,6 +262,11 @@ export const MATS = {
   MATS.pearl.from.push('raid_abyss');
   // 이계의 문 레이드: 늘 쓰는 재료와 고문서·은나무 가지, 사흉의 혈정(우주복 2088의 재료)
   for (const id of ['kalpa', 'silver1', 'silver2', 'essence', 'scroll', 'silver3', 'hyeoljeong']) MATS[id].from.push('raid_igye');
+  // 천축과 서라벌: 늘 쓰는 재료(겁화·은나무 파편·조각·조화의 정수), 서라벌은 고문서도, 월성은 은나무 가지(경원진의 재료: 보스 10%)
+  const IN = ['in_oasis', 'in_naga', 'in_deva'], SR = ['sr_toham', 'sr_hwangnyong', 'sr_wolseong'];
+  for (const id of ['kalpa', 'silver1', 'silver2', 'essence']) MATS[id].from.push(...IN, ...SR);
+  MATS.scroll.from.push(...IN, ...SR);
+  MATS.silver3.from.push('sr_wolseong');
 }
 // The 사신수 성물's own raids (above); elsewhere a taste only (SINSU_TASTE a boss). 현무's 해왕 gives
 // its full share only once 바루나 has fallen. A 사신수 recipe's gate (needs) is its 성물's raid.
@@ -289,6 +301,7 @@ export function matCount(id, kind, raid, dz = 0) {
   // 사냥터(감옥·대성당) 보스·우두머리에 둘셋씩 줘서 레이드 16승 길을 건너뛰었다. 이제 결정은 레이드 승리가 주된 길(보스 하나 1~2),
   // 사냥터는 보스만 MAT_HUNT.amgyeol(+위험도 한 단에 dangerK) 확률로 하나; 혈정은 사냥터 보스 1~2·우두머리 1/6(레이드는 그대로 2~3).)
   if (id === 'amgyeol') return raid ? (kind === 'boss' ? 1 + (r < 0.5 ? 1 : 0) : 0) : kind === 'boss' && r < MAT_HUNT.amgyeol + MAT_HUNT.dangerK * dz ? 1 : 0;
+  if (id === 'naga' || id === 'geumgwan') return kind === 'boss' ? 1 + (r < 0.5 ? 1 : 0) : kind === 'mini' && r < MAT_HUNT.hjMini ? 1 : 0;
   if (id === 'hyeoljeong' && !raid) return kind === 'boss' ? 1 + (r < 0.5 ? 1 : 0) : kind === 'mini' && r < MAT_HUNT.hjMini ? 1 : 0;
   if (id === 'hyeoljeong' || id === 'igye') return kind === 'boss' ? 2 + (r < 0.5 ? 1 : 0) : kind === 'mini' && r < 0.34 ? 1 : 0;
   // 은나무 가지: raid bosses 25%; the 끝없는 지옥's bosses (in its list) 10% — they gave none (raid only).
@@ -636,6 +649,7 @@ export function weaponVisual(sp, dragonStep = 0, sinsu = null) {
   if (c.special && c.aura && SAHYUNG_AURA[c.aura]) { const A = SAHYUNG_AURA[c.aura]; return { tier: 3, color: A.color, mote: A.mote }; }
   if (c.sahyung && SH_COLOR[c.sahyung]) return { tier: c.sahyung === 'cheon2' ? 3 : 2, color: SH_COLOR[c.sahyung], mote: SH_COLOR[c.sahyung] };
   if (c.sinsu && sp.kind === 'weapon') { const k = sp.id === 'cr_sinsu_cheong' ? 'cheong' : 'jujak'; return { tier: 2, color: hexRgb(SINSU_TINT[k]), mote: hexRgb(SINSU_TINT[k]) }; }
+  if (sp.kind === 'weapon' && c.region) return { tier: c.regionStep >= 2 ? 2 : 1, color: REGION_COLOR[c.region], mote: REGION_COLOR[c.region] };
   if (sp.kind === 'weapon' && (c.city || c.egg)) return { tier: 1, color: '120,230,255' };
   if (sp.kind === 'weapon' && c.legend) return { tier: 1, color: '255,217,138' };
   return null;
@@ -677,6 +691,33 @@ for (const c of CAPES) {
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
   for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);
+}
+// 천축과 서라벌 (2026-12-05, region.js): 금강영·금강진·브리트라한, 경원영·경원진·신라왕족·금관장식 — 용무기 백 뒤, 맨 끝(저장된 자리는 안 움직임).
+for (const c of REGION) {
+  CRAFTS.push(c);
+  const sp = { id: c.id, src: 'craft', srcName: '대장장이 조합', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
+    gyeok: null, base: c.base, worn: c.worn };
+  SPECIALS.push(sp);
+  SPECIAL[c.id] = sp;
+  for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);
+}
+/** The pictures of the 천축·서라벌 pieces (tools/region_assets.py icons). */
+export function regionPictures() {
+  return regionNames();
+}
+// 명품의 (2026-12-05, myeongpum.js): 직업마다 원작 명품의 한 벌(의상 + 등, 궁사는 안대) — 용무기 백 뒤, 맨 끝(저장된 자리·아이디는 하나도 안 움직임).
+// 대장장이 조합(타계 마령굴 정복 뒤)과 혼돈의 명부도·지하국대적·선계 레이드 보스의 드문 스페셜 몫. 그 직업만(only).
+for (const c of MYEONGPUM) {
+  CRAFTS.push(c);
+  const sp = { id: c.id, src: 'craft', srcName: '대장장이 조합, 혼돈의 명부도, 지하국대적 레이드, 선계 레이드의 보스가 드물게 떨어뜨림', raid: false, craft: c, kind: c.kind,
+    opt: OPT(c.opt), rank: 0, gyeok: null, base: c.base, worn: c.worn };
+  SPECIALS.push(sp);
+  SPECIAL[c.id] = sp;
+  for (const k of c.only) specialBase(sp, k);
+}
+/** The pictures of the 명품의 pieces (tools/myeongpum_assets.py icons). */
+export function myeongpumPictures() {
+  return myeongpumNames();
 }
 /** The pictures of the 이계의 도시 pieces (tools/city_assets.py icons). */
 export function cityPictures() {
@@ -1389,7 +1430,7 @@ export function cpUnscale(cp) {
 // shown as before (1200 L + 3000) and fought as before (war.js RAID_CP 8000 + 2000 L); from 신 용궁 탑 the 권장 is the rung, by the gear each is for: 신 용궁 탑 2차 전설 ★5, 지하국대적·선계 사신수·용무기, 사흉수탑 사흉 1·2단,
 // 각성한 아수라 사흉 2단 ★5, 암흑왕 3단 문턱, 피의 제단 천마천사 ★5·불멸 한 벌(__maxPower 123,578 아래).
 // (2026-11-30 사용자 "응 달라지게 해": 태염무신~아이라바타도 권장에 따라 세기 — 1·2차 전설의 레이드, 용궁까지 고르게 오름)
-export const RAID_REC = { raid_musin: 42000, raid_gwoe: 42000, raid_varuna: 46000, raid_brit: 50000, raid_agni: 55000, raid_airavata: 60000, raid_yonggung: 70000, raid_hell: 86000, raid_heaven: 92000, raid_igye: 96000, raid_sahyung: 100000, raid_asura: 107000, raid_amheuk: 114000, raid_abyss: 121000 };
+export const RAID_REC = { raid_musin: 42000, raid_gwoe: 42000, raid_varuna: 46000, raid_brit: 50000, raid_agni: 55000, raid_airavata: 60000, raid_yonggung: 70000, raid_hell: 86000, raid_heaven: 92000, raid_igye: 96000, raid_sahyung: 100000, raid_asura: 107000, raid_amheuk: 110000, raid_abyss: 121000 }; // (성장 로드맵 2026-12-05: 암흑왕 114,000 → 110,000 — 아수라 뒤의 사흉 2단 ★5 10.5만이 6판에 3승, 2단에서 3단으로 가는 문)
 export function raidRec(r) {
   if (r && RAID_REC[r.id]) return RAID_REC[r.id];
   const L = r ? r.level : 0;

@@ -3,6 +3,17 @@
 // field, or its effect's PlaySound event). Used where the build has the clip; the old client's
 // numbered sounds stay the fallback.
 export const YEON_SOUNDS = {
+ "skill_w_cheongwol": "SFX_Warrior_3rd_01",
+ "skill_w_pacheon": "SFX_Warrior_5th_2_4",
+ "skill_r_jajeong": "SFX_Thief_5th_3_5",
+ "skill_m_noejeon": "SFX_Magician_4th_02_2_1",
+ "skill_p_yeonhwa": "SFX_Shaman_4th_03",
+ "skill_a_ssangseong": "SFX_Archer_AirArrow",
+ "skill_mk_jingak": "fx_skill_deathfist",
+ "skill_cl_cheonroe": "SFX_Celestial_Reindeer",
+ "skill_dk_gwihwa": "SFX_Dokkaebi_Nemesis",
+ "skill_rp_myeongbu": "SFX_Reaper_MindEye",
+ "skill_rp_hyeolok": "SFX_Reaper_4th_HellGate",
  "skill_w_jinseom": "fx_skill_110302",
  "skill_w_bigeom": "fx_skill_110501",
  "skill_w_roar3": "fx_skill_110401@0.9",
