@@ -56,56 +56,56 @@ export const GUIDE_BASIC = [
   { t: '지휘 선택', x: i => (i.mode === 'grand' ? '1분마다 위에 지휘 창이 뜹니다. 고르면 문파가 1분 동안 그대로 움직입니다.' : '1분마다 위에 지휘 창이 뜹니다. 돌격, 수비, 우회, 집결 가운데 하나를 고르세요.'),
     at: i => (i.mode === 'grand' ? '#grand-cmd||#grand-phase' : undefined) },
   { t: '전술', x: '집중은 곁의 적 하나를 다 함께, 총공격은 잠시 강하게, 후퇴는 물러나 회복.', at: '#war-tac' },
-  { t: '현황과 모여, 다시 보기', x: '현황은 문파원 상태, 모여는 곁의 아군을 부릅니다. 가이드는 메뉴에서 다시 볼 수 있습니다.', at: ['#war-sb-btn', '#war-call-btn'] },
+  { t: '현황과 모여, 다시 보기', x: '현황은 문파원 상태, 모여는 곁의 아군을 부릅니다. 안내는 메뉴에서 다시 볼 수 있습니다.', at: ['#war-sb-btn', '#war-call-btn'] },
 ];
 // (kept for the 가이드 보기 key: every step of a war at once, GUIDE_BASIC with them)
 export const GUIDE_COMMON = GUIDE_BASIC;
 
 /** Each role, wherever it fights: one line (shown only with 가이드 보기; a war's start shows the role in that war). */
 export const GUIDE_ROLES = {
-  tank: [{ t: '역할: 탱커', x: '체력과 방어가 높고 6초마다 곁의 적을 도발합니다. 앞줄에서 막으세요.', at: 'hero' }],
-  healer: [{ t: '역할: 힐러', x: '가장 위태로운 아군을 살리고, 쓰러진 아군 위에 서면 일으킵니다.', at: 'hero' }],
-  dps: [{ t: '역할: 딜러', x: '적 힐러와 서포터부터. 집중으로 찍으면 주변 아군이 함께 칩니다.', at: 'hero' }],
-  support: [{ t: '역할: 서포터', x: '점령이 두 배 빠릅니다. 목표 위에 서 있는 시간이 기여입니다.', at: 'hero' }],
+  tank: [{ t: '역할: 방패', x: '체력과 방어가 높고 6초마다 곁의 적을 도발합니다. 앞줄에서 막으세요.', at: 'hero' }],
+  healer: [{ t: '역할: 치유사', x: '가장 위태로운 아군을 살리고, 쓰러진 아군 위에 서면 일으킵니다.', at: 'hero' }],
+  dps: [{ t: '역할: 공격수', x: '적 치유사와 책사부터. 집중으로 찍으면 주변 아군이 함께 칩니다.', at: 'hero' }],
+  support: [{ t: '역할: 책사', x: '점령이 두 배 빠릅니다. 목표 위에 서 있는 시간이 기여입니다.', at: 'hero' }],
 };
 
 /** A role in a war: one short step, the first time that role fights that war. */
 export const GUIDE_MODE_ROLE = {
   cheong: {
-    tank: { t: '청룡전의 탱커', x: '거점 원 안에서 쓰러지지 않고 버티세요.', at: { obj: 'flag', i: 1 } },
-    healer: { t: '청룡전의 힐러', x: '원 안의 탱커 뒤, 원 가장자리에 서세요.', at: { obj: 'flag', i: 1 } },
-    dps: { t: '청룡전의 딜러', x: '원 안의 적부터 지우세요.', at: { obj: 'flag', i: 1 } },
-    support: { t: '청룡전의 서포터', x: '원 안의 서포터는 둘 몫입니다. 다투는 거점에 들어가세요.', at: { obj: 'flag', i: 1 } },
+    tank: { t: '청룡전의 방패', x: '거점 원 안에서 쓰러지지 않고 버티세요.', at: { obj: 'flag', i: 1 } },
+    healer: { t: '청룡전의 치유사', x: '원 안의 방패 뒤, 원 가장자리에 서세요.', at: { obj: 'flag', i: 1 } },
+    dps: { t: '청룡전의 공격수', x: '원 안의 적부터 지우세요.', at: { obj: 'flag', i: 1 } },
+    support: { t: '청룡전의 책사', x: '원 안의 책사는 둘 몫입니다. 다투는 거점에 들어가세요.', at: { obj: 'flag', i: 1 } },
   },
   baekho: {
-    tank: { t: '백호전의 탱커', x: '적 대장에게 가는 길을 앞장서 여세요.', at: { obj: 'cmd', team: 1 } },
-    healer: { t: '백호전의 힐러', x: '처치 하나가 1점입니다. 덜 쓰러지게, 빨리 일으키세요.', at: 'hud:bars' },
-    dps: { t: '백호전의 딜러', x: '약한 적을 끝내고, 대장 곁이 비면 집중으로 찍으세요.', at: { obj: 'cmd', team: 1 } },
-    support: { t: '백호전의 서포터', x: '보급을 우리 대장 곁으로, 정찰로 적을 드러내세요.', at: { obj: 'cmd', team: 0 } },
+    tank: { t: '백호전의 방패', x: '적 대장에게 가는 길을 앞장서 여세요.', at: { obj: 'cmd', team: 1 } },
+    healer: { t: '백호전의 치유사', x: '처치 하나가 1점입니다. 덜 쓰러지게, 빨리 일으키세요.', at: 'hud:bars' },
+    dps: { t: '백호전의 공격수', x: '약한 적을 끝내고, 대장 곁이 비면 집중으로 찍으세요.', at: { obj: 'cmd', team: 1 } },
+    support: { t: '백호전의 책사', x: '보급을 우리 대장 곁으로, 정찰로 적을 드러내세요.', at: { obj: 'cmd', team: 0 } },
   },
   nanjeon: {
-    tank: { t: '난투의 탱커', x: '신단의 계단 입구를 막고 버티세요.', at: { obj: 'shrine', i: 0 } },
-    healer: { t: '난투의 힐러', x: '쓰러진 아군을 빨리 일으키는 것이 점수입니다.', at: 'hud:bars' },
-    dps: { t: '난투의 딜러', x: '적 힐러를 먼저 끊으세요.', at: 'hud:bars' },
-    support: { t: '난투의 서포터', x: '신단 원 안에 서 있는 시간이 기여입니다.', at: { obj: 'shrine', i: 0 } },
+    tank: { t: '난투의 방패', x: '신단의 계단 입구를 막고 버티세요.', at: { obj: 'shrine', i: 0 } },
+    healer: { t: '난투의 치유사', x: '쓰러진 아군을 빨리 일으키는 것이 점수입니다.', at: 'hud:bars' },
+    dps: { t: '난투의 공격수', x: '적 치유사를 먼저 끊으세요.', at: 'hud:bars' },
+    support: { t: '난투의 책사', x: '신단 원 안에 서 있는 시간이 기여입니다.', at: { obj: 'shrine', i: 0 } },
   },
   jujak: {
-    tank: { t: '주작전의 탱커', x: '수레 원 안에서 쓰러지지 마세요.', at: { obj: 'cart' } },
-    healer: { t: '주작전의 힐러', x: '원 안의 우리 수가 곧 수레의 속도입니다.', at: { obj: 'cart' } },
-    dps: { t: '주작전의 딜러', x: '수레 원 안의 상대부터 지우세요.', at: { obj: 'cart' } },
-    support: { t: '주작전의 서포터', x: '보급을 수레까지 나르세요. 들어도 느려지지 않습니다.', at: { obj: 'cart' } },
+    tank: { t: '주작전의 방패', x: '수레 원 안에서 쓰러지지 마세요.', at: { obj: 'cart' } },
+    healer: { t: '주작전의 치유사', x: '원 안의 우리 수가 곧 수레의 속도입니다.', at: { obj: 'cart' } },
+    dps: { t: '주작전의 공격수', x: '수레 원 안의 상대부터 지우세요.', at: { obj: 'cart' } },
+    support: { t: '주작전의 책사', x: '보급을 수레까지 나르세요. 들어도 느려지지 않습니다.', at: { obj: 'cart' } },
   },
   hyeonmu: {
-    tank: { t: '현무전의 탱커', at: { obj: 'gate' }, x: i => (i.atk ? '쪽문으로 나온 적을 붙잡아 우리 딜러가 문을 치게 하세요.' : '쪽문으로 나가 충차 곁의 적을 막으세요.') },
-    healer: { t: '현무전의 힐러', at: { obj: 'gate' }, x: i => (i.atk ? '성문과 충차 곁의 아군 뒤에 서세요.' : '쪽문으로 나간 근접 아군을 따르세요.') },
-    dps: { t: '현무전의 딜러', at: { obj: 'gate' }, x: i => (i.atk ? '성문을 치고, 무너지면 수성대장을 집중하세요.' : '성문 안에서 충차와 적을 치세요.') },
-    support: { t: '현무전의 서포터', at: { obj: 'gate' }, x: i => (i.atk ? '보급을 성문 앞까지, 충차 곁에 서세요.' : '보급을 성문 안쪽까지 나르면 성문이 고쳐집니다.') },
+    tank: { t: '현무전의 방패', at: { obj: 'gate' }, x: i => (i.atk ? '쪽문으로 나온 적을 붙잡아 우리 공격수가 문을 치게 하세요.' : '쪽문으로 나가 충차 곁의 적을 막으세요.') },
+    healer: { t: '현무전의 치유사', at: { obj: 'gate' }, x: i => (i.atk ? '성문과 충차 곁의 아군 뒤에 서세요.' : '쪽문으로 나간 근접 아군을 따르세요.') },
+    dps: { t: '현무전의 공격수', at: { obj: 'gate' }, x: i => (i.atk ? '성문을 치고, 무너지면 수성대장을 집중하세요.' : '성문 안에서 충차와 적을 치세요.') },
+    support: { t: '현무전의 책사', at: { obj: 'gate' }, x: i => (i.atk ? '보급을 성문 앞까지, 충차 곁에 서세요.' : '보급을 성문 안쪽까지 나르면 성문이 고쳐집니다.') },
   },
   grand: {
-    tank: { t: '통합 대항전의 탱커', x: '우리 운반자를 친 적을 도발로 붙잡고, 단상 원 안에서 버티세요.', at: { obj: 'altar' } },
-    healer: { t: '통합 대항전의 힐러', x: '우리 운반자 곁에 붙어 먼저 살리세요.', at: { obj: 'altar' } },
-    dps: { t: '통합 대항전의 딜러', x: '남의 운반자를 집중으로 찍어 떨어뜨리세요.', at: { obj: 'altar' } },
-    support: { t: '통합 대항전의 서포터', x: '단상 원 안에 오래 서서 우리 수를 채우세요.', at: { obj: 'altar' } },
+    tank: { t: '통합 대항전의 방패', x: '우리 운반자를 친 적을 도발로 붙잡고, 단상 원 안에서 버티세요.', at: { obj: 'altar' } },
+    healer: { t: '통합 대항전의 치유사', x: '우리 운반자 곁에 붙어 먼저 살리세요.', at: { obj: 'altar' } },
+    dps: { t: '통합 대항전의 공격수', x: '남의 운반자를 집중으로 찍어 떨어뜨리세요.', at: { obj: 'altar' } },
+    support: { t: '통합 대항전의 책사', x: '단상 원 안에 오래 서서 우리 수를 채우세요.', at: { obj: 'altar' } },
   },
 };
 

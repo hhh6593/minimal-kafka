@@ -311,6 +311,11 @@ const DASH_SAY = {
 if (settings.tiles === undefined) settings.tiles = true;
 let best = loadJson('bs_best', {});
 let progress = loadJson('bs_progress', { cleared: {} });
+// (말 다듬기 2026-12-05: 칭호 '패션 리더' → '장안의 멋쟁이'; a title is kept by its name.)
+for (const [o, n] of [['패션 리더', '장안의 멋쟁이']]) {
+  if (progress.title === o) progress.title = n;
+  for (const k of ['titles', 'titles2']) if (Array.isArray(progress[k])) progress[k] = progress[k].map(t => (t === o ? n : t));
+}
 // 스킬 2차 개편: a spell merged into another of its line, or moved up into the 필살기 (data.js
 // SKILL_ALIAS), keeps its place in a saved build and in the 숙련 list under the one it became.
 for (const b of Object.values(progress.builds || {})) {
@@ -835,7 +840,7 @@ async function boot() {
   resize();
   menuGround = makeGround('field');
   initAvatars(M);
-  $('#version').textContent = M.version ? `빌드 ${M.version}` : '';
+  $('#version').textContent = M.version ? `판본 ${M.version}` : '';
   // (연's own title art hides the drawn figures: they are made only without it)
   if (!M.ui.ytitle) $('#heroes').innerHTML = CLASSES.map(c => `<img src="${heroPicture(c)}" alt="${c.name}">`).join('');
   // 연's own title art carries the name: the drawn title and figures make way for it.
@@ -1752,7 +1757,7 @@ function dangerRow(s) {
   box.className = 'pacts danger';
   box.innerHTML = `<small>위험도 <b>${ROMAN[d.t]}</b>${d.t === d.auto ? ' (맞춤)' : ` (맞춤 ${ROMAN[d.auto]})`}`
     + (d.t ? `, 피해 ×${k.dmg.toFixed(1)}(정예 ×${(k.dmg * k.elite).toFixed(1)}) 생명 ×${k.hp.toFixed(1)} 회복 −${Math.round(k.heal * 100)}%, 보상 +${Math.round((k.rew - 1) * 100)}%` : '') + '</small>';
-  box.title = `전투력 ${d.pow.toLocaleString()} / 이 사냥터 기준 ${d.par.toLocaleString()}: 기준을 넘는 만큼 몬스터가 세지고 돈, 재료, 스페셜 보상이 늘어납니다. 권장 전투력 아래면 주는 피해가 줄고 받는 피해가 늘어납니다.`;
+  box.title = `전투력 ${d.pow.toLocaleString()} / 이 사냥터 기준 ${d.par.toLocaleString()}: 기준을 넘는 만큼 몬스터가 세지고 돈, 재료, 진품 보상이 늘어납니다. 권장 전투력 아래면 주는 피해가 줄고 받는 피해가 늘어납니다.`;
   // 위험도 VII~X 전용 보상 (PERIL): the ground's record and the next first conquest
   box.innerHTML += `<small class="peril" style="flex-basis:100%;order:9;color:#8a2a10">${perilLine(s)}${perilMarks() ? `, 위험의 각인 ${perilMarks()}` : ''}</small>`;
   for (const [txt, f] of [['−', o => o - 1], ['맞춤', () => 0], ['+', o => o + 1]]) {
@@ -1873,7 +1878,7 @@ function raidInfo(r) {
   const sw = document.createElement('button');
   sw.className = 'btn';
   sw.style.marginTop = '4px';
-  sw.textContent = settings.raidManual ? '시작 기술: 직접 고르기' : '시작 기술: 최고 빌드';
+  sw.textContent = settings.raidManual ? '시작 기술: 직접 고르기' : '시작 기술: 최고 기록대로';
   sw.onclick = () => { settings.raidManual = !settings.raidManual; saveJson('bs_settings', settings); raidInfo(r); };
   $('#stage-info').append(sw);
   pactRow(() => raidInfo(r));
@@ -2151,7 +2156,7 @@ function startRun(cls, stage, training = false) {
   say(stage.intro);
   if (G.danger && G.danger.t > 0) {
     const d = G.danger;
-    say(`위험도 ${ROMAN[d.t]}${d.t === d.auto ? ' (전투력 맞춤)' : ''}: 몬스터 피해 ×${d.dmg.toFixed(1)}(정예 ×${(d.dmg * d.elite).toFixed(1)}), 생명 ×${d.hp.toFixed(1)}, 회복 −${Math.round(d.heal * 100)}%, 보상(돈, 재료, 스페셜) +${Math.round((d.rew - 1) * 100)}%`, 'warn');
+    say(`위험도 ${ROMAN[d.t]}${d.t === d.auto ? ' (전투력 맞춤)' : ''}: 몬스터 피해 ×${d.dmg.toFixed(1)}(정예 ×${(d.dmg * d.elite).toFixed(1)}), 생명 ×${d.hp.toFixed(1)}, 회복 −${Math.round(d.heal * 100)}%, 보상(돈, 재료, 진품) +${Math.round((d.rew - 1) * 100)}%`, 'warn');
     banner(`위험도 ${ROMAN[d.t]}: 보상 +${Math.round((d.rew - 1) * 100)}%`);
   }
   if (G.under) { // 사냥터 권장 전투력 (HUNT_REC)
@@ -2859,7 +2864,7 @@ function gyWays(g, m, t, hits, base, lv) {
     G.buffs.g_rallyK = m.rally.k;
   }
   if (m.cleanse && p.sts) p.sts = {};
-  // (2026-11-30 레이드: not in a raid unless the hero is its tank — 현무불괴갑's shell pulled 암흑왕 off the raid's tanks onto a 딜러 hero every few
+  // (2026-11-30 레이드: not in a raid unless the hero is its tank — 현무불괴갑's shell pulled 암흑왕 off the raid's tanks onto a 공격수 hero every few
   //  seconds, the boss walked, the raiders lost the fight to the rage: the 사신수 set lost 암흑왕 8/8 at the 권장 where 9.1만 사흉 1단 won)
   if (m.taunt && !(G.war && G.war.raid && G.war.role !== 'tank')) {
     // 현무: the boss turns on the one in the shell (its 어그로 for a while).
@@ -3792,8 +3797,8 @@ function pickGear(g) {
     autoWearDrop(sp.kind, specialBase(sp, G.cls.id), g.sp);
     (G.gained = G.gained || []).push('★' + name);
     saveJson('bs_progress', progress);
-    const fl = sp.craft && sp.craft.flashy ? '망토' : '스페셜'; // (화려한 망토: 그 이름으로)
-    say(`${fl === '스페셜' ? '스페셜 아이템' : fl} ${josa(name, '을', '를')} 얻었습니다! (${sp.opt.text})`, 'sys');
+    const fl = sp.craft && sp.craft.flashy ? '망토' : '진품'; // (화려한 망토: 그 이름으로)
+    say(`${fl === '진품' ? '진품 장비' : fl} ${josa(name, '을', '를')} 얻었습니다! (${sp.opt.text})`, 'sys');
     banner(`★ ${fl}: ${name}`);
     specialMoment(name, fl);
     return;
@@ -3866,19 +3871,16 @@ function moveText(cls) {
   return `이동속도 +${m.pct}%${m.lvl ? ` (${KYEONGGONG[m.lvl - 1].name})` : ''}`;
 }
 
-/** The equipment window's 신발 row (boots.js): the pairs found, each with its 이동속도 against the worn. */
+/** The equipment window's 신발 list (boots.js): the pairs found, each with its 이동속도 against the worn. */
 function bootsRow(box) {
   const cls = G ? G.cls : chosenClass, st = bootsState(progress), now = moveInfo(cls);
-  const h = document.createElement('h4');
-  h.textContent = '신발';
-  h.title = '이동속도 (모든 직업 공용)';
-  box.append(h);
   const row = document.createElement('div');
   row.className = 'equip-row';
   const top = st.have.reduce((a, id) => (!a || BOOT[id].pct > BOOT[a].pct ? id : a), null);
   for (const id of [null, ...BOOTS.map(b => b.id).filter(x => st.have.includes(x))]) {
     const b = id && BOOT[id], btn = document.createElement('button');
-    btn.className = 'equip' + (st.worn === id ? ' on' : '');
+    btn.className = 'equip' + (st.worn === id ? ' on' : '') + (equipTip && equipTip[0] === 'boots' && equipTip[1] === id ? ' sel' : '');
+    btn.dataset.boot = id || '';
     const icon = b && picture(b.name);
     btn.innerHTML = (icon ? `<img src="${icon}" alt="">` : '') + `<span>${b ? b.name : '해제'}</span>` + (b ? `<small>이동 +${b.pct}%</small>` : '');
     const d = moveInfo(cls, id).pct - now.pct, em = document.createElement('em');
@@ -3886,24 +3888,28 @@ function bootsRow(box) {
     em.textContent = st.worn === id ? (b ? '착용 중' : '비어 있음') : d > 0 ? `▲이동 ${d}%` : d < 0 ? `▼이동 ${-d}%` : '같음';
     btn.append(em);
     if (id && id === top && st.worn !== id) btn.classList.add('best');
-    btn.onclick = () => (window.__equipInstant ? wearBoots(id) : openBootsPop(id));
+    btn.onclick = () => {
+      if (window.__equipInstant) { wearBoots(id); return; }
+      const again = equipTip && equipTip[0] === 'boots' && equipTip[1] === id;
+      equipTip = ['boots', id];
+      if (again) openBootsPop(id); else buildEquip();
+    };
     row.append(btn);
   }
   box.append(row);
-  const note = document.createElement('div');
-  note.className = 'boots-note';
-  note.style.cssText = 'grid-column:1 / -1;font:10px G9, monospace;color:#6a3e16;line-height:1.5;margin:0 0 4px';
-  note.innerHTML = KYEONGGONG.map((k, i) => `<div style="opacity:${now.lvl > i ? 1 : 0.55}">${now.lvl > i ? '●' : '○'} +${k.at}% ${k.name}: ${k.text}</div>`).join('')
-    + `<div style="opacity:0.7">신발은 모든 직업 공용입니다${st.have.length < BOOTS.length ? "<br>얻는 곳: 사냥터 보스, 대장장이 조합, 레이드 상점" : ""}</div>`;
-  box.append(note);
+}
+/** The 신발's card in the side: the pair picked (or worn), and the 경공 steps. */
+function showBootsTip(id) {
+  const cls = G ? G.cls : chosenClass, st = bootsState(progress), now = moveInfo(cls), b = id && BOOT[id];
+  const el = $('#equip-tip');
+  el.hidden = false;
+  el.innerHTML = `<b>${b ? b.name : '신발 없음'}</b> <span class="sub">신발, 이동속도 ${b ? `+${b.pct}%` : '기본'}</span>`
+    + KYEONGGONG.map((k, i) => `<div style="opacity:${now.lvl > i ? 1 : 0.55}">${now.lvl > i ? '●' : '○'} +${k.at}% ${k.name}: ${k.text}</div>`).join('')
+    + `<div class="sub">신발은 모든 직업 공용입니다${st.have.length < BOOTS.length ? '. 얻는 곳: 사냥터 보스, 대장장이 조합, 레이드 상점' : ''}</div>`;
 }
 
-/** The equipment window's 보조 기술 row: the four techniques, the chosen one thrown by hand in a hunt. */
+/** The equipment window's 보조 기술 list: one is carried (Q). */
 function utilRow(box, cls) {
-  const h = document.createElement('h4');
-  h.textContent = '보조';
-  h.title = '보조 기술: 사냥과 레이드에서 직접 눌러 쓰는 기술 (Q)';
-  box.append(h);
   const row = document.createElement('div');
   row.className = 'equip-row';
   const now = utilOf(cls);
@@ -3913,7 +3919,6 @@ function utilRow(box, cls) {
     btn.dataset.util = id;
     btn.innerHTML = `<img src="assets/skillicon/${U.icon}.png" alt=""><span>${U.name}</span><small>${U.cd}초</small>`;
     btn.title = U.text;
-    btn.onpointerenter = () => showUtilTip(id);
     btn.onclick = () => {
       progress.util = progress.util || {};
       progress.util[cls.id] = id;
@@ -3942,7 +3947,7 @@ function showPieceTip(cls, kind, t, id) {
   // A weapon: the damage it strikes for alone (its rank, its own 공격력 option, its family's edge on
   // every foe), so two weapons read the same way the ▲/▼ do. (The 용무기's step is in its name, not a ★.)
   const hit = kind === 'weapon' ? `, 공격력 ×${weaponHit(cls, one).toFixed(2)}` : '';
-  const lines = [`<b${sp && sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${name}${st > 1 && !dragon ? ` ★${st}` : ''}</b> <span class="sub">${KIND_NAME[kind]}, ${(Math.round(rank * 10) / 10)}등급${hit}${sp ? sp.craft && !sp.craft.special ? ', 조합' : sp.rarity ? ', 고유' : sp.raid ? ', 레이드 스페셜' : ', 스페셜' : dragon ? ', 용무기' : ''}</span>`];
+  const lines = [`<b${sp && sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${name}${st > 1 && !dragon ? ` ★${st}` : ''}</b> <span class="sub">${KIND_NAME[kind]}, ${(Math.round(rank * 10) / 10)}등급${hit}${sp ? sp.craft && !sp.craft.special ? ', 조합' : sp.rarity ? ', 고유' : sp.raid ? ', 레이드 진품' : ', 진품' : dragon ? ', 용무기' : ''}</span>`];
   if (sp) {
     const [o1, ...more] = sp.optLines || [sp.opt.text];
     lines.push(`<div class="o1">옵션: ${o1}</div>`);
@@ -4067,117 +4072,198 @@ function markCompare(btn, cls, kind, tier, sp, now, top) {
   if (top && !btn.classList.contains('on')) btn.classList.add('best');
 }
 
+// ---------------------------------------------------------------- 장비 창 (말 다듬기 2026-12-05, 폰 한 화면)
+// 780×360에서 슬롯 타일 두 줄만 보이고 밀어야 했던 창을 연의 장비 창처럼: 왼쪽은 캐릭터 그림 둘레의 칸(투구, 무기, 방패 |
+// 갑옷, 망토, 신발, 아래 보조 기술)과 능력치, 가운데는 고른 칸의 가방 장비(그 칸만, 그 안에서만 밀림), 오른쪽은 고른 장비의
+// 설명과 단추(장착, 비교, 강화, 옵션, 찜)와 입은 것의 격. 카드를 한 번 누르면 고르고, 고른 카드를 다시 누르면 비교 창.
+import { drawFigure, stopFigure } from './costume.js';
+let eqSlot = 'weapon'; // the slot picked in the window (a gear kind, 'boots' or 'util')
+const EQ_SLOTS = [['helmet', '투구', 'l'], ['weapon', '무기', 'l'], ['shield', '방패', 'l'], ['armor', '갑옷', 'r'], ['cape', '망토', 'r'], ['boots', '신발', 'r'], ['util', '보조 기술', 'b']];
+
+/** A gear slot's own row of cards (the pieces of the bag of that kind, with 해제 where it can be bare). */
+function pieceRow(cls, kind, g, b, now) {
+  const row = document.createElement('div');
+  row.className = 'equip-row';
+  const sel = (t, id) => equipTip && equipTip[0] === kind && equipTip[1] === t && (equipTip[2] || null) === (id || null);
+  const tiers = b.filter(x => x.startsWith(kind + ':')).map(x => +x.split(':')[1]).sort((x, y) => x - y);
+  const ps = bagPieces(cls, kind);
+  const rowTop = ps.length ? ps.reduce((a, q) => (powerWith(cls, kind, q[0], q[1]) > powerWith(cls, kind, a[0], a[1]) ? q : a), ps[0]) : [];
+  if (kind === 'shield' || kind === 'helmet' || kind === 'cape') tiers.unshift(-1);
+  for (const t of tiers) {
+    const btn = document.createElement('button');
+    btn.className = 'equip' + (g[kind] === t && !g[kind + 'Sp'] ? ' on' : '') + (sel(t, null) ? ' sel' : '');
+    btn.dataset.k = kind; btn.dataset.t = t; btn.dataset.sp = '';
+    const icon = pieceIcon(cls, kind, t);
+    const star = t < 0 ? 1 : starOf(cls, `${kind}:${t}`), dragon = kind === 'weapon' && t === dragonTier(cls);
+    btn.innerHTML = (icon ? `<img src="${icon}" alt="">` : '') + `<span>${t < 0 ? '해제' : pieceName(cls, kind, t)}${star > 1 && !dragon ? ` ★${star}` : ''}</span>`;
+    if (dragon) {
+      const dg = dragonGyeok(cls.id, starOf(cls, `weapon:${t}`));
+      const sm = document.createElement('small');
+      sm.textContent = dg.name;
+      btn.append(sm);
+      const tag = document.createElement('i');
+      tag.className = 'fam';
+      tag.textContent = WEAPON_FAMILY.dragon.name;
+      btn.append(tag);
+    }
+    if (kind === 'weapon' && t >= 0) btn.title = familyTitle(weaponFamilyOf(cls, t, null));
+    markCompare(btn, cls, kind, t, null, now, rowTop[0] === t && rowTop[1] === null);
+    btn.onclick = () => pieceClick(kind, t, null);
+    row.append(btn);
+  }
+  // The specials found of this kind: gold-framed, with their option.
+  for (const id of b.filter(x => x.startsWith('sp:')).map(x => x.slice(3))) {
+    const sp = pieceSp(cls, id);
+    if (!sp || sp.kind !== kind) continue;
+    const t = specialBase(sp, cls.id), btn = document.createElement('button');
+    btn.className = 'equip special' + (g[kind + 'Sp'] === id ? ' on' : '') + (sel(t, id) ? ' sel' : '');
+    btn.dataset.k = kind; btn.dataset.t = t; btn.dataset.sp = id;
+    const icon = pieceIcon(cls, kind, t, id), st = starOf(cls, 'sp:' + id);
+    btn.innerHTML = (icon ? `<img src="${icon}" alt="">` : '') + `<span${sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${sp.rarity ? `[${RARITY.unique.name}] ` : sp.craft && !sp.craft.special ? '◆' : '★'}${specialName(sp, cls.id)}${st > 1 ? ` ★${st}` : ''}</span>`;
+    const fam = kind === 'weapon' || sp.craft && (sp.craft.sinsu || sp.craft.final) ? familyOf(sp) : null;
+    btn.title = [fam ? familyTitle(fam) : '', sp.opt.text, sp.gyeok ? gyeokText(sp.gyeok, cls.id) : '', sp.ward ? `${STATUS[sp.ward].name}에 걸리지 않는다` : '',
+      id === 'cr_sinsu_jujak' ? `주작의 기운: 주변 ${JUJAK_AURA.r}칸 아군 공격력 +${Math.round((JUJAK_AURA.k + JUJAK_AURA.perStar * (st - 1)) * 100)}%` : ''].filter(Boolean).join('\n');
+    if (fam && WEAPON_FAMILY[fam]) {
+      const tag = document.createElement('i');
+      tag.className = 'fam';
+      tag.textContent = WEAPON_FAMILY[fam].name;
+      btn.append(tag);
+    }
+    if (sp.proc) btn.title += `\n${PROCS[sp.proc].name}: ${PROCS[sp.proc].text}`;
+    markCompare(btn, cls, kind, t, id, now, rowTop[1] === id);
+    btn.onclick = () => pieceClick(kind, t, id);
+    row.append(btn);
+  }
+  arrangeRow(row, cls);
+  return row;
+}
+
+/** Whether a gear slot is open to this class (a 방패 only for the classes that carry one; 투구·망토 once one is owned). */
+function slotOpen(cls, kind, b) {
+  if (kind === 'boots' || kind === 'util' || kind === 'weapon' || kind === 'armor') return true;
+  if (kind === 'shield') return hasShield(cls.id);
+  return (GEAR[cls.id][kind] || []).length > 0 || b.some(x => x.startsWith('sp:') && SPECIAL[x.slice(3)] && SPECIAL[x.slice(3)].kind === kind);
+}
+
+/** The slots around the figure: each the piece worn (its picture, its ★), a mark where the bag holds something stronger or new. */
+function buildDoll(cls, g, b, now) {
+  const doll = $('#eq-doll');
+  for (const el of [...doll.querySelectorAll('.eq-slot')]) el.remove();
+  const st = bootsState(progress);
+  for (const [kind, label, side] of EQ_SLOTS) {
+    const btn = document.createElement('button');
+    const open = slotOpen(cls, kind, b);
+    btn.className = `eq-slot eq-${side}` + (eqSlot === kind ? ' on' : '') + (open ? '' : ' shut');
+    btn.dataset.slot = kind;
+    btn.style.gridArea = kind;
+    let icon = null, name = '', up = false, nw = false;
+    if (kind === 'boots') {
+      const bt = st.worn && BOOT[st.worn];
+      icon = bt && picture(bt.name); name = bt ? bt.name : '';
+      up = st.have.some(id => moveInfo(cls, id).pct > moveInfo(cls).pct);
+    } else if (kind === 'util') {
+      const U = UTIL[utilOf(cls)];
+      icon = U && `assets/skillicon/${U.icon}.png`; name = U ? U.name : '';
+    } else if (open) {
+      const sp = g[kind + 'Sp'], t = g[kind];
+      if (sp || t >= 0) { icon = pieceIcon(cls, kind, t, sp); name = pieceLabel(cls, kind, t, sp); }
+      const stars = sp ? starOf(cls, 'sp:' + sp) : t >= 0 && !(kind === 'weapon' && t === dragonTier(cls)) ? starOf(cls, `${kind}:${t}`) : 1;
+      if (stars > 1) name += ` ★${stars}`;
+      up = bagPieces(cls, kind).some(q => powerWith(cls, kind, q[0], q[1]) > now);
+      nw = bagPieces(cls, kind).some(([t2, id]) => (t2 >= 0 || id) && isNewPiece(cls, pieceKey(kind, t2, id)));
+    }
+    btn.title = open ? `${label}${name ? `: ${name}` : ' (비어 있음)'}` : `${label}: 이 직업은 들지 않습니다`;
+    btn.innerHTML = `<i class="eq-lab">${label}</i>` + (icon ? `<img src="${icon}" alt="">` : `<u class="eq-empty">${open ? '비어 있음' : '없음'}</u>`)
+      + (kind === 'util' && name ? `<span class="eq-nm">${name}</span>` : '') + (nw ? '<i class="newtag">NEW</i>' : up ? '<i class="eq-up">▲</i>' : '');
+    btn.disabled = !open;
+    btn.onclick = () => { eqSlot = kind; equipTip = null; $('#equip-rows').scrollTop = 0; buildEquip(); };
+    doll.append(btn);
+  }
+  const s = gearStats(cls, g);
+  $('#eq-dstat').innerHTML = `<span>공격력 <b>+${s.atk}%</b></span><span>체력 <b>+${s.hp.toLocaleString()}</b></span>`
+    + `<span>방어 <b>+${s.def}</b></span><span>이동 <b>+${s.spd}%</b></span><span class="eq-style">${s.style}</span>`;
+  drawFigure($('#eq-fig'), cls);
+}
+
+/** The side: the piece picked (or, none picked, the one worn in the slot), its 단추, then what the whole set gives. */
+function buildSide(cls, g, now) {
+  const acts = $('#eq-acts');
+  acts.innerHTML = '';
+  const add = (label, fn, id, primary) => {
+    const b = document.createElement('button');
+    b.className = 'btn' + (primary ? ' primary' : '');
+    b.id = id;
+    b.textContent = label;
+    if (fn) b.onclick = fn; else b.disabled = true;
+    acts.append(b);
+  };
+  const tip = equipTip || (eqSlot === 'boots' ? ['boots', bootsState(progress).worn || null] : eqSlot === 'util' ? ['util', utilOf(cls)]
+    : [eqSlot, g[eqSlot + 'Sp'] ? specialBase(SPECIAL[g[eqSlot + 'Sp']], cls.id) : g[eqSlot], g[eqSlot + 'Sp'] || null]);
+  const [kind, t, spId] = tip;
+  $('#eq-dl').textContent = '';
+  if (kind === 'util') {
+    showUtilTip(t);
+    add(utilOf(cls) === t ? '가지고 있음' : '가지기', utilOf(cls) === t ? null : () => { progress.util = progress.util || {}; progress.util[cls.id] = t; saveJson('bs_progress', progress); buildEquip(); }, 'eq-act-wear', true);
+  } else if (kind === 'boots') {
+    showBootsTip(t);
+    const worn = (bootsState(progress).worn || null) === (t || null);
+    const prev = bootsState(progress).worn;
+    add(worn ? '착용 중' : t ? '장착' : '해제', worn ? null : () => { wearBoots(t); eqToast(t ? `${BOOT[t].name} 착용` : '신발을 해제했습니다', () => wearBoots(prev)); }, 'eq-act-wear', true);
+    add('비교', () => openBootsPop(t), 'eq-act-cmp');
+  } else if (!slotOpen(cls, kind, bag(cls))) {
+    const el = $('#equip-tip');
+    el.hidden = false;
+    el.innerHTML = `<b>${EQ_LABEL[kind]}</b> <span class="sub">${kind === 'shield' ? '이 직업은 방패를 들지 않습니다' : '아직 얻은 것이 없습니다'}</span>`;
+  } else {
+    const none = (t === undefined || t < 0) && !spId, sp = spId && pieceSp(cls, spId);
+    const worn = sp ? g[kind + 'Sp'] === spId : g[kind] === t && !g[kind + 'Sp'];
+    if (none) { const el = $('#equip-tip'); el.hidden = false; el.innerHTML = `<b>${EQ_LABEL[kind]} 없음</b> <span class="sub">${worn ? '비어 있습니다. 가운데에서 고르세요' : '이 칸을 비웁니다'}</span>`; }
+    else showPieceTip(cls, kind, t, spId);
+    if (!worn) {
+      const d = powerWith(cls, kind, t, spId) - now;
+      $('#eq-dl').innerHTML = `전투력 <em class="${d > 0 ? 'up' : d < 0 ? 'down' : 'same'}">${d > 0 ? '▲' + d.toLocaleString() : d < 0 ? '▼' + (-d).toLocaleString() : '같음'}</em>`;
+    }
+    const canOff = worn && !none && ['shield', 'helmet', 'cape'].includes(kind);
+    if (!worn) add(none ? '해제' : '장착', () => equipFromPop(kind, t, spId), 'eq-act-wear', true);
+    else if (canOff) add('해제', () => equipFromPop(kind, -1, null), 'eq-act-wear', true);
+    else add(none ? '비어 있음' : '착용 중', null, 'eq-act-wear', true);
+    if (!none) {
+      add('비교', () => openPiecePop(kind, t, spId), 'eq-act-cmp');
+      if (!G) add('강화', () => { forgeTab = '강화'; openForge(); }, 'eq-act-up');
+      if (sp && !G && reforgeAble(SPECIAL[spId])) add('옵션', () => { forgeTab = '옵션'; reforgePick = spId; reforgeSlot = 0; reforgeTarget = null; reforgeLocks = new Set(); openForge(); }, 'eq-act-opt');
+      const key = pieceKey(kind, t, spId);
+      add(isFav(cls, key) ? '찜 해제' : '찜', () => { toggleFav(cls, key); buildEquip(); }, 'eq-act-fav');
+    }
+  }
+  // What the whole set gives: its options and 격.
+  const gys = wornGyeok(cls, g);
+  const opts = EQ_KINDS.map(k => pieceSp(cls, g[k + 'Sp'])).filter(Boolean).map(sp => sp.opt.text);
+  $('#equip-stats').innerHTML = `<b>입은 장비의 힘</b> ${moveText(cls)}${opts.length ? `, ${opts.join(', ')}` : ''}`;
+  $('#equip-gyeok').innerHTML = gys.lines.length ? gys.lines.map(x => `<div>${x}</div>`).join('') : '<div class="none">격 없음. 보스의 진품 무기와 갑옷, 용무기, 전설 조합 장비에 격이 붙습니다.</div>';
+}
+
 function buildEquip() {
   const cls = G ? G.cls : chosenClass, g = savedGear(cls), b = bag(cls);
+  if (!slotOpen(cls, eqSlot, b)) eqSlot = 'weapon';
+  const now = combatPower(cls);
+  $('#eq-power').textContent = `전투력 ${now.toLocaleString()}`;
+  // The bar (신규 확인, 정렬, 보기, 자동 착용) in the caption's line.
+  const bar = eqBar(cls), old = $('#eq-barbox');
+  old.innerHTML = '';
+  old.append(...bar.childNodes);
+  // A hero drawn in 연's own figure changes hair and face in the 코디 window (연's own 헤어·얼굴).
+  $('#equip-hairface').hidden = !(M.yhero2 && M.yhero2[cls.id]);
+  // One tap to the strongest set, where something stronger lies in the bag.
+  $('#equip-best').hidden = !EQ_KINDS.some(k => bagPieces(cls, k).some(q => powerWith(cls, k, q[0], q[1]) > now));
+  buildDoll(cls, g, b, now);
   const box = $('#equip-rows');
   box.innerHTML = '';
-  const now = combatPower(cls);
-  const bar = eqBar(cls);
-  box.append(bar);
-  // One tap to the strongest set, where something stronger lies in the bag.
-  const better = ['weapon', 'armor', 'shield', 'helmet', 'cape'].some(k => bagPieces(cls, k).some(q => powerWith(cls, k, q[0], q[1]) > now));
-  if (better) {
-    const bb = document.createElement('button');
-    bb.className = 'btn wear-best';
-    bb.textContent = '자동 장착';
-    bb.id = 'equip-best';
-    bb.onclick = () => (window.__equipInstant ? (wearBest(cls), buildEquip()) : openBestPop());
-    box.append(bb);
-  }
-  // A hero drawn in 연's own figure changes hair and face in the 코디 window (연's own 헤어·얼굴).
-  if (M.yhero2 && M.yhero2[cls.id]) {
-    const hb = document.createElement('button');
-    hb.className = 'eqb'; // in the bar's own line (it took a row of its own across the grid)
-    hb.id = 'equip-hairface';
-    hb.textContent = '헤어/얼굴 (코디)';
-    hb.title = '헤어와 얼굴 바꾸기 (코디)';
-    hb.onclick = () => openCoordi('hair');
-    bar.append(hb);
-  }
-  for (const [kind, label] of [['weapon', '무기'], ['armor', '갑옷'], ['shield', '방패'], ['helmet', '투구'], ['cape', '망토']]) {
-    if (kind === 'shield' && !hasShield(cls.id)) continue; // 연's 궁사, 무사 ... carry none
-    // 투구·망토 rows only once one is owned.
-    if ((kind === 'helmet' || kind === 'cape') && !(GEAR[cls.id][kind] || []).length
-      && !b.some(x => x.startsWith('sp:') && SPECIAL[x.slice(3)] && SPECIAL[x.slice(3)].kind === kind)) continue;
-    const h = document.createElement('h4');
-    h.textContent = label;
-    box.append(h);
-    const row = document.createElement('div');
-    row.className = 'equip-row';
-    const tiers = b.filter(x => x.startsWith(kind + ':')).map(x => +x.split(':')[1]).sort((x, y) => x - y);
-    const ps = bagPieces(cls, kind);
-    const rowTop = ps.length ? ps.reduce((a, q) => (powerWith(cls, kind, q[0], q[1]) > powerWith(cls, kind, a[0], a[1]) ? q : a), ps[0]) : [];
-    if (kind === 'shield' || kind === 'helmet' || kind === 'cape') tiers.unshift(-1);
-    for (const t of tiers) {
-      const btn = document.createElement('button');
-      btn.className = 'equip' + (g[kind] === t && !g[kind + 'Sp'] ? ' on' : '');
-      btn.dataset.k = kind; btn.dataset.t = t; btn.dataset.sp = '';
-      const icon = pieceIcon(cls, kind, t);
-      const star = t < 0 ? 1 : starOf(cls, `${kind}:${t}`), dragon = kind === 'weapon' && t === dragonTier(cls);
-      btn.innerHTML = (icon ? `<img src="${icon}" alt="">` : '') + `<span>${t < 0 ? '해제' : pieceName(cls, kind, t)}${star > 1 && !dragon ? ` ★${star}` : ''}</span>`;
-      if (dragon) {
-        const dg = dragonGyeok(cls.id, starOf(cls, `weapon:${t}`));
-        const sm = document.createElement('small');
-        sm.textContent = dg.name;
-        btn.append(sm);
-        const tag = document.createElement('i');
-        tag.className = 'fam';
-        tag.textContent = WEAPON_FAMILY.dragon.name;
-        btn.append(tag);
-      }
-      if (kind === 'weapon' && t >= 0) btn.title = familyTitle(weaponFamilyOf(cls, t, null));
-      markCompare(btn, cls, kind, t, null, now, rowTop[0] === t && rowTop[1] === null);
-      btn.onpointerenter = () => showPieceTip(cls, kind, t, null);
-      btn.onclick = () => pieceClick(kind, t, null);
-      row.append(btn);
-    }
-    // The specials found of this kind: gold-framed, with their option.
-    for (const id of b.filter(x => x.startsWith('sp:')).map(x => x.slice(3))) {
-      const sp = pieceSp(cls, id);
-      if (!sp || sp.kind !== kind) continue;
-      const t = specialBase(sp, cls.id), btn = document.createElement('button');
-      btn.className = 'equip special' + (g[kind + 'Sp'] === id ? ' on' : '');
-      btn.dataset.k = kind; btn.dataset.t = t; btn.dataset.sp = id;
-      const icon = pieceIcon(cls, kind, t, id), st = starOf(cls, 'sp:' + id);
-      btn.innerHTML = (icon ? `<img src="${icon}" alt="">` : '') + `<span${sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${sp.rarity ? `[${RARITY.unique.name}] ` : sp.craft && !sp.craft.special ? '◆' : '★'}${specialName(sp, cls.id)}${st > 1 ? ` ★${st}` : ''}</span><small>${sp.gyeok && GYEOK[sp.gyeok] ? `${gyeokFor(sp.gyeok, cls.id).name}` : sp.ward ? `${STATUS[sp.ward].name} 막기` : sp.opt.text}</small>`;
-      const fam = kind === 'weapon' || sp.craft && (sp.craft.sinsu || sp.craft.final) ? familyOf(sp) : null;
-      btn.title = [fam ? familyTitle(fam) : '', sp.opt.text, sp.gyeok ? gyeokText(sp.gyeok, cls.id) : '', sp.ward ? `${STATUS[sp.ward].name}에 걸리지 않는다` : '',
-        id === 'cr_sinsu_jujak' ? `주작의 기운: 주변 ${JUJAK_AURA.r}칸 아군 공격력 +${Math.round((JUJAK_AURA.k + JUJAK_AURA.perStar * (st - 1)) * 100)}%` : ''].filter(Boolean).join('\n');
-      if (fam && WEAPON_FAMILY[fam]) {
-        const tag = document.createElement('i');
-        tag.className = 'fam';
-        tag.textContent = WEAPON_FAMILY[fam].name;
-        btn.append(tag);
-      }
-      if (sp.proc) btn.title += `\n${PROCS[sp.proc].name}: ${PROCS[sp.proc].text}`;
-      markCompare(btn, cls, kind, t, id, now, rowTop[1] === id);
-      btn.onpointerenter = () => showPieceTip(cls, kind, t, id);
-      btn.onclick = () => pieceClick(kind, t, id);
-      row.append(btn);
-    }
-    arrangeRow(row, cls);
-    box.append(row);
-  }
-  bootsRow(box);
-  utilRow(box, cls);
-  if (equipTip) showPieceTip(cls, ...equipTip);
-  else $('#equip-tip').hidden = true;
-  const pw = k => pieceRank(cls, g, k);
-  const opts = ['weapon', 'armor', 'shield', 'helmet', 'cape'].map(k => pieceSp(cls, g[k + 'Sp'])).filter(Boolean).map(sp => sp.opt.text);
-  // As applyGear counts them: a plain helmet or cape too (only the specials were shown).
-  const ex = k => (g[k] >= 0 || g[k + 'Sp'] ? Math.max(0, pw(k)) : 0);
-  $('#equip-stats').textContent = `공격력 +${Math.round((weaponHit(cls, g) - 1) * 100)}%, 체력 +${Math.round(shownLife(cls, g))}`
-    + `, 방어 +${gearGuard(cls, g)}, ${styleText(gearStyle(cls, g))}, 전투력 ${combatPower(cls).toLocaleString()}`
-    + (opts.length ? `, ${opts.join(', ')}` : '') + `, ${moveText(cls)}`;
-  // The 격 worn, each with its rule (gyeok.js), and the statuses warded.
-  const gys = wornGyeok(cls, g);
-  let gl = $('#equip-gyeok');
-  if (!gl) {
-    gl = document.createElement('div');
-    gl.id = 'equip-gyeok';
-    $('#equip-stats').after(gl);
-  }
-  gl.innerHTML = gys.lines.length ? gys.lines.map(t => `<div>${t}</div>`).join('') : '<div class="none">격 없음. 보스의 스페셜 무기와 갑옷, 용무기, 전설 조합 장비에 격이 붙습니다.</div>';
+  const label = EQ_SLOTS.find(s => s[0] === eqSlot)[1];
+  $('#eq-listcap').textContent = eqSlot === 'boots' ? '가방의 신발 (모든 직업 공용)' : eqSlot === 'util' ? '보조 기술 (Q로 사용, 하나만)' : `가방의 ${label}`;
+  if (eqSlot === 'boots') bootsRow(box);
+  else if (eqSlot === 'util') utilRow(box, cls);
+  else box.append(pieceRow(cls, eqSlot, g, b, now));
+  buildSide(cls, g, now);
 }
 
 // ---------------------------------------------------------------- 장착 팝업 · 장비 편의
@@ -4300,7 +4386,7 @@ function openPiecePop(kind, t, spId = null) {
   const st = none ? 1 : starOf(cls, sp ? 'sp:' + spId : key), stMax = none ? 1 : starMaxOf(cls, sp ? 'sp:' + spId : key);
   const dragon = !sp && kind === 'weapon' && t === dragonTier(cls);
   const name = pieceLabel(cls, kind, t, spId), icon = none ? null : pieceIcon(cls, kind, t, spId);
-  const tag = sp ? (sp.craft && !sp.craft.special ? '조합' : sp.rarity ? '고유' : sp.raid ? '레이드 스페셜' : '스페셜') : dragon ? '용무기' : (!none && t > 0 && raidOf(cls.id, kind, t) ? '레이드' : '일반');
+  const tag = sp ? (sp.craft && !sp.craft.special ? '조합' : sp.rarity ? '고유' : sp.raid ? '레이드 진품' : '진품') : dragon ? '용무기' : (!none && t > 0 && raidOf(cls.id, kind, t) ? '레이드' : '일반');
   const after = withPiece(cls, kind, t, spId);
   const A = gearStats(cls, g0), B = gearStats(cls, after);
   // -- the piece
@@ -4462,9 +4548,12 @@ function openBootsPop(id) {
 
 /** A card was tapped: the popup (or, for tests with window.__equipInstant, the old instant change). */
 function pieceClick(kind, t, spId) {
+  const again = equipTip && equipTip[0] === kind && equipTip[1] === t && (equipTip[2] || null) === (spId || null);
   equipTip = [kind, t, spId];
   if (window.__equipInstant) { wear(kind, t, spId); buildEquip(); return; }
-  openPiecePop(kind, t, spId);
+  // (장비 창 2026-12-05) one tap picks it (its card and 단추 at the side); the picked one tapped again: the 비교 popup.
+  if (again) openPiecePop(kind, t, spId);
+  else { markSeen(G ? G.cls : chosenClass, pieceKey(kind, t, spId)); buildEquip(); }
 }
 
 /** Sort and filter a row's cards by the remembered choices, favourites first; also each card's attributes. */
@@ -4570,8 +4659,11 @@ function overWearUI() {
 let eqScroll = 0;
 function openEquipWindow() {
   equipTip = null;
-  buildEquip();
+  // On the slot of the first NEW piece, if any.
+  const cls = G ? G.cls : chosenClass, nws = newPieces(cls);
+  if (nws.length) eqSlot = nws[0][0];
   $('#equip').hidden = false;
+  buildEquip();
   const box = $('#equip-rows'), nw = box.querySelector('.equip.isnew:not([hidden])');
   if (nw) nw.scrollIntoView({ block: 'center', inline: 'nearest' });
   else box.scrollTop = eqScroll;
@@ -4579,6 +4671,7 @@ function openEquipWindow() {
 function closeEquipWindow() {
   eqScroll = $('#equip-rows').scrollTop;
   $('#equip').hidden = true;
+  stopFigure();
 }
 
 /** Android back / Esc: the top-most layer closes first. true when one did. */
@@ -4719,7 +4812,7 @@ function buildCodex() {
   }
   const grades = $('#codex-grades');
   grades.innerHTML = '';
-  for (const [g, label] of [['all', '전체'], ['plain', '일반'], ['raid', '레이드'], ['craft', '조합'], ['special', '★ 스페셜']]) {
+  for (const [g, label] of [['all', '전체'], ['plain', '일반'], ['raid', '레이드'], ['craft', '조합'], ['special', '★ 진품']]) {
     const btn = document.createElement('button');
     btn.textContent = label;
     btn.className = codexGrade === g ? 'on' : '';
@@ -4742,7 +4835,7 @@ function buildCodex() {
     const row = document.createElement('div');
     row.className = 'codex-item ' + it.grade + (it.owned ? '' : ' missing');
     const from = Array.isArray(it.from) ? (it.from.length ? (it.from.length > 2 ? `${it.from[0]} ~ ${it.from[it.from.length - 1]}` : it.from.join(', ')) : '드롭 없음') : it.from;
-    const grade = it.tag || { plain: '일반', raid: '레이드', craft: '조합', special: '스페셜' }[it.grade];
+    const grade = it.tag || { plain: '일반', raid: '레이드', craft: '조합', special: '진품' }[it.grade];
     // A hidden piece not yet found: its shadow, and the old words of where it falls.
     row.innerHTML = (it.icon ? `<img src="${it.icon}" alt=""${it.shadow ? ' style="filter:brightness(0);opacity:.45"' : ''}>` : '<span></span>')
       + `<div><b>${it.grade === 'special' ? '★' : it.grade === 'craft' ? '◆' : ''}${it.name}</b><i>${grade}</i><i>${KIND_NAME[it.kind]} ${it.pow}등급</i>`
@@ -5158,6 +5251,8 @@ function openCraft(sink = null) {
 }
 
 $('#equip-craft').onclick = () => openForge();
+$('#equip-best').onclick = () => { const cls = G ? G.cls : chosenClass; if (window.__equipInstant) { wearBest(cls); buildEquip(); } else openBestPop(); };
+$('#equip-hairface').onclick = () => openCoordi('hair');
 // test: the smith's rows for a class as the window lists them ([section, name, icon], tools: the 강화 audit)
 window.__forgeRows = c => { const was = chosenClass; if (!G) chosenClass = CLASSES[c]; const l = []; try { openCraft(l); } finally { if (!G) chosenClass = was; } return l.map(e => [e.sec, e.name, e.icon, e.label]); };
 window.__matIcons = () => Object.keys(MATS).map(id => [id, MATS[id].name, matIcon(id)]);
@@ -6738,7 +6833,7 @@ function applyBuild(start) {
   // 체력 단련 gives its health as when picked on a card.
   G.player.maxHp += 20 * G.passives.life;
   G.player.hp = G.player.maxHp;
-  say(`최고 빌드로 시작 (Lv ${start}): ${G.skills.map(s => skillName(s.id, s.lv)).join(', ')}`, 'sys');
+  say(`최고 기록의 기술로 시작 (Lv ${start}): ${G.skills.map(s => skillName(s.id, s.lv)).join(', ')}`, 'sys');
 }
 /** The skills of applyBuild for a class at a level (no run needed: a war's or raid's effects are warmed from it, kitFxIds). */
 function buildIds(cls, start) {
@@ -7186,14 +7281,14 @@ function bossBrain(b, dt, o) {
     raidWave(b, 8 + phase * 2);
     const m = pickMonster(true), pack = ++G.packs;
     // (레이드: about the boss inside the arena — a ring about the hero put them a row off its edge: wallscan 2026-11-28, 선계 1:31)
-    for (let i = 0; i < 1 + phase; i++) addEnemy(m, 'champ', { name: '챔피언', scale: 1.15 }, pack, G.stage.jaeng ? War.mobSpot() : G.war && G.war.raid ? War.raidSpot() : null);
+    for (let i = 0; i < 1 + phase; i++) addEnemy(m, 'champ', { name: '정예', scale: 1.15 }, pack, G.stage.jaeng ? War.mobSpot() : G.war && G.war.raid ? War.raidSpot() : null);
   }
   // Every half minute it calls its own.
   if (t >= G.waveT) {
     G.waveT = t + 30;
     bossSay('summon');
     raidWave(b, (5 + G.phase * 2) * (RW ? 1.5 : 1) * ((AF && AF.addK) || 1));
-    if (AF && AF.champ) for (let i = 0; i < AF.champ; i++) addEnemy(pickMonster(true), 'champ', { name: '챔피언', scale: 1.15 }, ++G.packs, War.raidSpot());
+    if (AF && AF.champ) for (let i = 0; i < AF.champ; i++) addEnemy(pickMonster(true), 'champ', { name: '정예', scale: 1.15 }, ++G.packs, War.raidSpot());
   }
   if (!G.saidLow && b.hp < b.maxHp * 0.1) {
     G.saidLow = true;
@@ -8413,8 +8508,8 @@ function endlessSpawn(dt) {
   if (t >= G.endlessChamp) {
     G.endlessChamp = t + (G.endEnd ? 30 : 60);
     const m = pickMonster(true), pack = ++G.packs;
-    for (let i = 0; i < 3; i++) addEnemy(m, 'champ', { name: '챔피언', scale: 1.15 }, pack);
-    say('챔피언 무리가 나타났습니다!', 'warn');
+    for (let i = 0; i < 3; i++) addEnemy(m, 'champ', { name: '정예', scale: 1.15 }, pack);
+    say('정예 무리가 나타났습니다!', 'warn');
   }
 }
 
@@ -8500,8 +8595,8 @@ function spawn(dt) {
     if (G.champs.length && t >= G.champs[0]) {
       G.champs.shift();
       const m = pickMonster(true), pack = ++G.packs;
-      for (let i = 0; i < 3; i++) addEnemy(m, 'champ', { name: '챔피언', scale: 1.15 }, pack);
-      say(`챔피언 무리가 나타났습니다!`, 'warn');
+      for (let i = 0; i < 3; i++) addEnemy(m, 'champ', { name: '정예', scale: 1.15 }, pack);
+      say(`정예 무리가 나타났습니다!`, 'warn');
       Hunt.note('champ');
       if (Math.random() < 0.6) emote('surprise');
     }
@@ -10683,7 +10778,7 @@ function killEnemy(e) {
   if (e.kind === 'champ') {
     if (!G.enemies.some(o => o.pack === e.pack)) {
       G.drops.push({ x: e.x, y: e.y, kind: 'chest' });
-      say('챔피언 무리를 물리쳤습니다!');
+      say('정예 무리를 물리쳤습니다!');
       hitStop(0.06, 'champ');
       pullLoot();
     }
@@ -17971,7 +18066,7 @@ const TRAIN_WINDOW = 5; // seconds of the recent DPS
 const TRAIN_RING = 1024;
 const trainT = new Float64Array(TRAIN_RING), trainD = new Float64Array(TRAIN_RING);
 const TRAIN_KIND = { slash: '근접 연타', cleave: '정면 베기', nova: '주위 공격', screen: '화면 전체', spell: '마법', spell4: '네 방향 마법', ult: '필살기', strike: '내려치기',
-  line: '직선 공격', blink: '이동 공격', buff: '강화', heal: '회복', summon: '소환', aura: '오라', passive: '패시브' };
+  line: '직선 공격', blink: '이동 공격', buff: '강화', heal: '회복', summon: '소환', aura: '기운', passive: '패시브' };
 
 const TRAIN_MOB = 'y315505'; // 수련장's target: 연's 송백인형 (a straw-hatted doll on a stake)
 function startTraining(cls) {
@@ -18319,7 +18414,7 @@ function syncTrainPanel() {
   $('#train-plain').textContent = tr.plain ? '기본 공격: 켬' : '기본 공격: 끔';
   $('#train-cast').hidden = tr.auto;
   if (!d) {
-    $('#train-info').innerHTML = '<b>기술을 고르세요</b><p>송백인형에게 쓰면 이펙트와 피해 숫자가 표시됩니다. 승급 전이라 잠긴 기술도 여기서는 시험할 수 있습니다.</p>';
+    $('#train-info').innerHTML = '<b>기술을 고르세요</b><p>송백인형에게 쓰면 기술 빛과 피해 숫자가 표시됩니다. 승급 전이라 잠긴 기술도 여기서는 시험할 수 있습니다.</p>';
     return;
   }
   const s = G.skills[0], st = stats(s), tier = promoOf(G.cls.id);
@@ -18368,7 +18463,7 @@ function trainTick() {
     + `<div><span>마지막</span><b>${shownNum(tr.last)}</b></div>`
     + `<div><span>최대</span><b>${shownNum(tr.max)}</b></div>`
     + `<div><span>타수</span><b>${tr.n}</b></div>`
-    + `<div><span>평균 DPS</span><b>${shownNum(avg)}</b></div>`
+    + `<div><span>초당 평균 피해</span><b>${shownNum(avg)}</b></div>`
     + `<div class="wide"><span>총 피해 (${span.toFixed(1)}초)</span><b>${shownNum(tr.total)}</b></div>`
     + (tr.other ? `<div class="wide"><span>그 외 (격과 소환)</span><b>${shownNum(tr.other)}</b></div>` : '')
     + trainGyeokLine();
@@ -18538,8 +18633,8 @@ const QUESTS = [
   { id: 'q_raid1', title: '레이드 대원', text: '레이드 한 번 이기기', gold: 500, coins: 10, need: 1, have: s => sumOf(s.raids) },
   // (was '레이드 일곱 곳' while it counted every raid: the words now say the count it checks)
   { id: 'q_raid7', title: '전설의 용사', text: `레이드 ${RAIDS.length}곳 모두 이기기`, gold: 5000, coins: 100, mats: { scroll: 2 }, need: RAIDS.length, have: s => RAIDS.filter(r => s.raids[r.id]).length },
-  { id: 'q_sp1', title: '빛을 본 자', text: '스페셜 아이템 1개 얻기', gold: 500, need: 1, have: () => specialsOwned() },
-  { id: 'q_sp10', title: '수집가', text: '스페셜 아이템 10개 얻기', gold: 3000, coins: 30, need: 10, have: () => specialsOwned() },
+  { id: 'q_sp1', title: '빛을 본 자', text: '진품 장비 1개 얻기', gold: 500, need: 1, have: () => specialsOwned() },
+  { id: 'q_sp10', title: '수집가', text: '진품 장비 10개 얻기', gold: 3000, coins: 30, need: 10, have: () => specialsOwned() },
   { id: 'q_kills', title: '백전노장', text: '몬스터 누적 10000마리', gold: 2000, mats: { silver1: 4 }, need: 10000, have: s => s.kills },
   { id: 'q_endless', title: '불굴', text: '정복 뒤 계속 사냥에서 10분 버티기', gold: 1500, need: 10, have: s => Math.floor(s.endless / 60) },
   // (was '네 직업 모두' — any four count, so it says so; every class is its own 의뢰 below)
@@ -18550,7 +18645,7 @@ const QUESTS = [
   { id: 'q_star30', title: '숙련자', text: '사냥터 숙련 ★ 30개', gold: 3000, mats: { kalpa: 3 }, need: 30, have: () => sumOf(progress.mastery) },
   { id: 'q_star90', title: '사냥의 달인', text: '사냥터 숙련 ★ 90개', gold: 10000, coins: 60, need: 90, have: () => sumOf(progress.mastery) },
   { id: 'q_cos30', title: '멋쟁이', text: '코디 30벌 모으기', gold: 3000, cos: [1], need: 30, have: () => costumeOwned() },
-  { id: 'q_cos120', title: '패션 리더', text: '코디 120벌 모으기', gold: 8000, cos: [2], need: 120, have: () => costumeOwned() },
+  { id: 'q_cos120', title: '장안의 멋쟁이', text: '코디 120벌 모으기', gold: 8000, cos: [2], need: 120, have: () => costumeOwned() },
   // 「쟁」 (war.js): first of the three guilds ten times, the boss's last blow ten times.
   { id: 'q_jaeng_won', title: '패왕', text: '쟁에서 문파 1위 10번', gold: 5000, coins: 50, need: 10, have: () => (progress.bosspk || {}).won || 0 },
   { id: 'q_jaeng_last', title: '막타 장인', text: '쟁에서 보스 막타 10번', gold: 5000, coins: 50, need: 10, have: () => (progress.bosspk || {}).last || 0 },
@@ -21285,7 +21380,7 @@ function companionDeeds() {
 
 /** A special (or 고유, or 코디) found: the field slows for a moment, a pillar of light over the hero,
  *  a gold line in the chat; the results list it first. Not in a 대항전 (its time is shared). */
-function specialMoment(name, kind = '스페셜') {
+function specialMoment(name, kind = '진품') {
   if (!G || G.over) return;
   if (!G.war) G.slowmo = Math.max(G.slowmo || 0, 0.4);
   if (M.fx.h_levelup) addFx('h_levelup', 0, 2, { anchor: 'bottom', follow: true, scale: 1.3 });
@@ -21313,7 +21408,7 @@ function promoCeremony(list) {
   fx.innerHTML = `<div class="ffx-flash"></div><div class="ffx-card pc-card"><div class="ffx-ico"><img class="pc-hero" src="${heroPicture(cls)}" alt=""></div>`
     + `<b class="pc-n">${top.n}차 승급${title}</b><div class="ffx-name">${cls.name}, 승급 효과 피해 +${Math.round(PROMO_BONUS.dmg * 100 * top.n)}%, 체력 +${PROMO_BONUS.hp * top.n}</div>`
     + (icons ? `<div class="pc-sks">${icons}</div>` : '')
-    + `<div class="ffx-msg">필살기: ${ult.name}</div><small class="pc-tap">터치하여 닫기</small></div>`;
+    + `<div class="ffx-msg">필살기: ${ult.name}</div><small class="pc-tap">눌러서 닫기</small></div>`;
   document.body.append(fx);
   const ico = fx.querySelector('.ffx-ico').getBoundingClientRect(), fr = fx.getBoundingClientRect();
   for (const c of ['', ' add']) {
@@ -24716,7 +24811,7 @@ function syncSettings() {
   $('#opt-bubble').textContent = '말풍선: ' + (settings.bubbles ? '켬' : '끔');
   $('#opt-titles').textContent = '칭호 표시: ' + (settings.titles === false ? '끔' : settings.titles === 'me' ? '내 칭호만' : '모두');
   $('#opt-tiles').textContent = '이동: ' + (settings.tiles ? '한 칸씩' : '자유');
-  $('#opt-party').textContent = '동료 모드: ' + (settings.party ? '켬' : '끔');
+  $('#opt-party').textContent = '동료 동행: ' + (settings.party ? '켬' : '끔');
   $('#opt-dash').textContent = '돌격 기술: ' + DASH_NAME[settings.dash];
   $('#opt-dash').title = DASH_TIP[settings.dash];
   $('#opt-auto').textContent = '레벨업 자동 선택: ' + (settings.autoPick ? '켬' : '끔');
@@ -24730,10 +24825,10 @@ function syncSettings() {
     document.body.classList.toggle('hud-small', settings.barSize === 'small');
     boxes.clear();
   }
-  $('#opt-aifx').textContent = `다른 캐릭터 이펙트 투명도: ${Math.round((1 - aiFxAlpha()) * 100)}%`;
-  $('#opt-raidfx').textContent = '레이드에서 내 기술 이펙트: ' + RAID_FX_NAMES[raidFxMode()];
+  $('#opt-aifx').textContent = `다른 캐릭터 기술 빛 투명도: ${Math.round((1 - aiFxAlpha()) * 100)}%`;
+  $('#opt-raidfx').textContent = '레이드에서 내 기술 빛: ' + RAID_FX_NAMES[raidFxMode()];
   $('#opt-overlap').textContent = `겹친 캐릭터 투명도: ${overlapAlpha() >= 1 ? '끔' : Math.round((1 - overlapAlpha()) * 100) + '%'}`;
-  $('#opt-warguide').textContent = '대항전 가이드: ' + (settings.warGuide !== false ? '켬' : '끔');
+  $('#opt-warguide').textContent = '대항전 안내: ' + (settings.warGuide !== false ? '켬' : '끔');
   $('#opt-gfx').textContent = '화질: ' + GFX_NAMES[gfxHigh() ? 'high' : 'mid'];
   $('#opt-zoom').textContent = '화면 확대: ' + ZOOM_NAMES[settings.zoom || 0];
   $('#opt-zoombig').textContent = '대규모 전투 화면 확대: ' + (settings.zoomBig === undefined || settings.zoomBig === null ? '위와 같이' : ZOOM_NAMES[settings.zoomBig]);
@@ -24941,7 +25036,7 @@ function openPartyPick() {
     box.append(b);
     heroPic(b.querySelector('.hero'), c);
   }
-  $('#pp-mode').textContent = '동료 모드: ' + (settings.party ? '켬' : '끔');
+  $('#pp-mode').textContent = '동료 동행: ' + (settings.party ? '켬' : '끔');
   $('#pp-mode').classList.toggle('on', !!settings.party);
   $('#party-pick').hidden = false;
   syncPartyLine();
@@ -24950,7 +25045,7 @@ function openPartyPick() {
 /** The 사냥터 panel's line: 동료 모드 and how many companions are picked, with a shortcut. */
 function syncPartyLine() {
   const el = $('#party-line span');
-  if (el) el.textContent = `동료 모드: ${settings.party ? '켬' : '끔'}` + (settings.party ? `, 동료 ${(settings.partyPick || []).length}명${(settings.partyPick || []).length ? '' : ' (무작위)'}` : '');
+  if (el) el.textContent = `동료 동행: ${settings.party ? '켬' : '끔'}` + (settings.party ? `, 동료 ${(settings.partyPick || []).length}명${(settings.partyPick || []).length ? '' : ' (무작위)'}` : '');
 }
 $('#pp-mode').onclick = () => { settings.party = !settings.party; saveJson('bs_settings', settings); syncSettings(); openPartyPick(); };
 $('#party-line-btn').onclick = () => openPartyPick();
@@ -25060,7 +25155,7 @@ $('#opt-raidfx').onclick = () => {
   settings.raidFx = order[(order.indexOf(raidFxMode()) + 1) % order.length];
   saveJson('bs_settings', settings);
   syncSettings();
-  if (G) say('레이드에서 내 기술 이펙트: ' + RAID_FX_NAMES[settings.raidFx], 'sys');
+  if (G) say('레이드에서 내 기술 빛: ' + RAID_FX_NAMES[settings.raidFx], 'sys');
 };
 // 화질 (resize): 높음 ↔ 보통, drawn so from the next frame (render: gfxAt).
 $('#opt-gfx').onclick = () => {
@@ -25140,7 +25235,7 @@ document.addEventListener('click', e => {
 // picks. Choices are saved with the other settings.
 
 const EVENTS = [['hit', '타격'], ['crit', '치명타'], ['kill', '몬스터 쓰러짐'], ['hurt', '맞음'], ['levelup', '레벨업'], ['pickup', '줍기'],
-  ['heal', '회복'], ['chest', '보물 상자'], ['boss', '보스 등장'], ['win', '정복'], ['lose', '유령이 됨'], ['revive', '부활'], ['click', '버튼 누름']];
+  ['heal', '회복'], ['chest', '보물 상자'], ['boss', '보스 등장'], ['win', '정복'], ['lose', '유령이 됨'], ['revive', '부활'], ['click', '단추 누름']];
 const MUSIC = [['title', '처음 화면'], ['select', '직업과 사냥터 선택'], ['town', '국내성'], ['boss', '보스'], ...STAGES.map(s => ['stage_' + s.id, s.name]),
   ...RAIDS.map(r => ['raid_' + r.id, r.name])];
 

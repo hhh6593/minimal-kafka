@@ -5,7 +5,7 @@ export const RAID_LINES = {
   'war.start': `
 분대 따라가요
 첫 거점부터 먹어요
-힐러 옆에 붙어요
+치유사 옆에 붙어요
 지휘 잘 들어요
 `,
   'war.start@healer': `
@@ -184,11 +184,11 @@ export const RAID_LINES = {
 `,
   // a healer caught by a foe: its call for the tanks
   'war.peel': `
-힐러 물렸어요!
+치유사 물렸어요!
 탱님 저 좀요!
 뒤에 붙었어요!
 저 좀 지켜 주세요!
-힐러 쪽으로 와 줘요!
+치유사 쪽으로 와 줘요!
 암살 붙었어요!
 떼어 주세요 ㅠ
 `,
@@ -236,7 +236,7 @@ export const RAID_LINES = {
 
   // ================================================================ 레이드 더
   'raid.pull': `
-힐러 자리 잡았죠? 갑니다
+치유사 자리 잡았죠? 갑니다
 다들 마비 아껴 둬요
 보스 쪽 보지 말고 바닥 봐요
 `,
@@ -280,7 +280,7 @@ export const RAID_LINES = {
   'raid.wipe': `
 진형부터 다시 맞춰요
 물약 채우고 다시
-힐러 위치 바꿔 봐요
+치유사 위치 바꿔 봐요
 `,
   'raid.wipe@newb': `
 제가 잘못한 거예요? ㅠ

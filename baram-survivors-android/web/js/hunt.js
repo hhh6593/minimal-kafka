@@ -51,7 +51,7 @@ export const PACE = {
 
 // 판 중 사건: what each of the run's events gives (위험 감수·광폭 도전 are no longer taken).
 export const PATHS = {
-  elite: { name: '정예 토벌', desc: '챔피언 무리 ×2, 재료 ×1.5' },
+  elite: { name: '정예 토벌', desc: '정예 무리 ×2, 재료 ×1.5' },
   treasure: { name: '보물 사냥', desc: '보물 도깨비 3회, 돈 ×1.6' },
   swift: { name: '속공', desc: '토벌도 ×1.3, 몬스터 걸음 +15%' },
   pact: { name: '위험 감수', desc: '규약 하나를 켜고 그 보상을 받음' },
@@ -707,9 +707,9 @@ function champs(n = 1, aff = null) {
     const dz = G.danger && G.danger.t || 0;
     const a2 = !aff && (H.prog >= 0.5 || H.paths.elite || dz >= 2) && Math.random() < 0.35 + 0.08 * dz ? affixOf(G, a) : null;
     pack = ++G.packs;
-    for (let i = 0; i < 3; i++) { const e = A.addEnemy(m, 'champ', { name: '챔피언', scale: 1.15 }, pack); if (e) { affix(e, a); affix(e, a2); named = e.name; } }
+    for (let i = 0; i < 3; i++) { const e = A.addEnemy(m, 'champ', { name: '정예', scale: 1.15 }, pack); if (e) { affix(e, a); affix(e, a2); named = e.name; } }
   }
-  A.say(`${named || '챔피언'} 무리가 나타났습니다!`, 'warn');
+  A.say(`${named || '정예'} 무리가 나타났습니다!`, 'warn');
   if (Math.random() < 0.6) A.emote('surprise');
   note('champ');
   return pack;
@@ -923,7 +923,7 @@ function fieldTick() {
     e.hp = e.maxHp = bossLifeOld() * F.life;
     e.patT = t + 3;
     H.fieldBoss = e;
-    A.banner(`필드 보스: 떠도는 ${G.boss.name}!`);
+    A.banner(`떠돌이 보스: ${G.boss.name}!`);
     A.say(`떠도는 ${A.josa(G.boss.name, '이', '가')} 나타났습니다! 붉은 칸을 피하며 잡으면 레이드주화를 얻습니다.`, 'warn');
     const au = A.audio();
     if (au) au.play('boss');
@@ -941,7 +941,7 @@ function fieldTick() {
 function fieldDeath(e) {
   const G = A.G(), pr = A.progress(), n = 5 + Math.round(G.level / 2);
   pr.coins = (pr.coins || 0) + n;
-  A.say(`필드 보스를 쓰러뜨렸습니다! 레이드주화 ${n}개를 받았습니다.`, 'sys');
+  A.say(`떠돌이 보스를 쓰러뜨렸습니다! 레이드주화 ${n}개를 받았습니다.`, 'sys');
   A.lootFeed(`레이드주화 ${n}개`);
   if (Math.random() < 0.5) A.rollSpecial(e);
   A.rollMats(e);
@@ -1354,7 +1354,7 @@ function hud(ctx, cv) {
     ctx.textAlign = 'center';
     // (UI 점검 2026-11-28: the line above already says 토벌도 N% — under the bar, what comes next and at what share instead)
     const nc = H.champsAt[0], nm = G.mini ? H.minisAt[0] : undefined;
-    const nx = nc !== undefined && (nm === undefined || nc <= nm) ? ['챔피언', nc] : nm !== undefined ? ['우두머리', nm] : ['보스', 1];
+    const nx = nc !== undefined && (nm === undefined || nc <= nm) ? ['정예', nc] : nm !== undefined ? ['우두머리', nm] : ['보스', 1];
     A.outline(`다음: ${nx[0]} ${Math.round(nx[1] * 100)}%`, cv.width / 2, y + h + 11 * s, '#f0e0c0');
   } else {
     // The boss's 그로기 bar, thin, under its life bar.
@@ -2323,7 +2323,7 @@ function affix(e, a) {
   if (!a || has(e, a)) return;
   if (e.affix) e.affix2 = a;
   else e.affix = a;
-  e.name = `${AFFIX[a]} ${e.name || '챔피언'}`;
+  e.name = `${AFFIX[a]} ${e.name || '정예'}`;
   if (a === 'swift') e.stepTime *= 0.67;
 }
 
@@ -3176,7 +3176,7 @@ function ambientLoad(G) {
 
 export const MODES = {
   conquer: { name: '정복', desc: '세 막, 숙련 ★' },
-  rush: { name: '보스 직행', desc: '기록한 빌드로 토벌도 70%부터' },
+  rush: { name: '보스 직행', desc: '최고 기록의 기술로 토벌도 70%부터' },
   sweep: { name: '소탕', desc: '보스 없이 2:30, 재료 ×1.5' },
 };
 

@@ -109,7 +109,7 @@ export const CLASS_TRAIT = {
   archer: { name: '조준', desc: '제자리에 서 있으면 1.2초에 걸쳐 조준이 차오른다. 다 찬 조준은 다음 공격 기술의 피해를 25% 늘리고 사라진다', full: 1.2, k: 0.25 },
   lancer: { name: '돌파', desc: '걷거나 돌진한 칸마다 돌파가 쌓인다(최대 6). 다음 공격 기술이 돌파를 모두 써서 하나에 피해 4% 증가', max: 6, per: 0.04 },
   monk: { name: '연타', desc: '1.5초 안에 잇달아 칠 때마다 연타가 오른다(최대 30). 연타 하나에 주는 피해 0.2% 증가, 끊기면 처음부터', max: 30, per: 0.002, gap: 1.5 },
-  magus: { name: '광폭', desc: '공격 기술을 쓸 때마다 광폭 게이지가 찬다(스물다섯 번에 가득). 가득 차면 5초 동안 광폭화하여 모든 기술이 20% 빨리 돈다', fill: 0.04, dur: 5, haste: 0.2 },
+  magus: { name: '광폭', desc: '공격 기술을 쓸 때마다 광폭 기운이 찬다(스물다섯 번에 가득). 가득 차면 5초 동안 광폭화하여 모든 기술이 20% 빨리 돈다', fill: 0.04, dur: 5, haste: 0.2 },
   celestial: { name: '천기 연계', desc: '질주 기술로 뛰어든 뒤 3초 안에 쓰는 천벌 기술의 피해가 20% 늘어난다', win: 3, k: 0.2 },
   dokkaebi: { name: '뚝딱', desc: '공격 기술의 일격이 7% 확률로 뚝딱 터져 피해가 1.8배가 된다', chance: 0.07, k: 1.8 },
   reaper: { name: '연환', desc: '진섬\'연과 살극을 쓰면 50% 확률로 재사용 대기가 곧바로 끝난다. 세 번까지 잇달아 터진다', chance: 0.5, max: 3, ids: ['rp_flash', 'rp_phantom'], wait: 0.22, sig: ['rp_flash', 'rp_phantom'] },
@@ -2498,7 +2498,7 @@ export const STAGES = [
 // leader (with followers) at 1:30 and 3:10; a pack of champions every minute.
 export const BOSS_AT = 4 * 60;
 
-// 레이드: 공격대 25명(탱커·힐러·딜러·서포터, 내 다른 직업들도 그 안에)이 거대한 보스 하나를 친다
+// 레이드: 공격대 25명(방패·치유사·공격수·책사, 내 다른 직업들도 그 안에)이 거대한 보스 하나를 친다
 // (war.js의 공대). 보스는 0:15에 나오며, 바닥에 붉게 예고한 칸을 내리친다(한 칸씩 걸어 피한다).
 // 체력 70%, 40%에서 더 사나워지고, 7분에 광폭화, 8분 안에 못 잡으면 실패. 보상 등급은 역할별 기여로.
 // open: 이 사냥터를 (아무 직업으로든) 정복하면 열린다. 보스 이름은 이 게임에서 붙인 것이다.
@@ -2704,12 +2704,12 @@ export const RAID_TASKS = {
   support: ['guard', 'totem', 'guard'],
 };
 export const RAID_TASK_DEF = {
-  hold: { name: '보스 붙잡기', how: '보스가 힐러에게 간다! 보스 곁 3칸에 2.5초 붙어 도발', sec: 7, obj: 9 },
-  berserk: { name: '광전사 붙잡기', how: '광전사가 뒷줄 힐러에게 달려든다! 2칸 안에 붙어 2초', sec: 10, obj: 9 },
+  hold: { name: '보스 붙잡기', how: '보스가 치유사에게 간다! 보스 곁 3칸에 2.5초 붙어 도발', sec: 7, obj: 9 },
+  berserk: { name: '광전사 붙잡기', how: '광전사가 뒷줄 치유사에게 달려든다! 2칸 안에 붙어 2초', sec: 10, obj: 9 },
   focus: { name: '집중 치유', how: '표식이 붙은 공대원 곁(4칸)에 붙어 80%까지 살리기', sec: 9, obj: 9 },
   cleanse: { name: '정화', how: '저주받은 공대원 둘: 곁(2칸)에 1초씩 서서 풀기', sec: 11, obj: 9 },
   totem: { name: '토템 부수기', how: '보스를 감싼 토템 셋을 부숴라 (그동안 보스 피해 60%)', sec: 15, obj: 10 },
-  shield: { name: '보호막 깨기', how: '보스의 보호막! 딜을 몰아 깨면 보스가 휘청인다', sec: 12, obj: 10 },
+  shield: { name: '보호막 깨기', how: '보스의 보호막! 공격을 몰아 깨면 보스가 휘청인다', sec: 12, obj: 10 },
   guard: { name: '광역기 대비', how: '큰 광역기가 온다! 공대원 4명 곁(3칸)에 서서 보호', sec: 8, obj: 8 },
   soak: { name: '모여라', how: '금빛 원 안에 넷이 함께 서서 받아내기 (나 포함)', sec: 7, obj: 5, all: true },
   spread: { name: '흩어져', how: '내게 폭탄 표식! 공대원에게서 3칸 떨어지기', sec: 6, obj: 5, all: true },

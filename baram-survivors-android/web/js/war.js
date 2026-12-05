@@ -7,8 +7,8 @@
 //     would a monster; the hero's guild stands in G.party. Both are this file's fighters: each a
 //     real player's figure of its class (drawYhero2) in its own random gear, with its class's spells.
 //   - every AI fighter thinks about eight times a second (staggered across frames): its role
-//     (탱커 front line, taunts and peels; 힐러 keeps the lowest ally up and backs off when dived;
-//     딜러 focuses its squad leader's target and kites; 서포터 buffs, curses, captures and carries),
+//     (방패 front line, taunts and peels; 치유사 keeps the lowest ally up and backs off when dived;
+//     공격수 focuses its squad leader's target and kites; 책사 buffs, curses, captures and carries),
 //     falls back when low, and follows its squad's order; each guild's commander gives the four
 //     squads their orders from the score and the field, not from the player.
 //   - contribution is counted for everyone (damage, healing, damage taken, objectives, kills,
@@ -64,10 +64,10 @@ const FOE_MODE = { capture: 1.1, escort: 1.2, commander: 0.25, siege: 1, bosspk:
 const heroCpNow = G => Math.max(1500, window.__warHeroCp || (A.combatPower ? A.combatPower(G.cls) : 3000));
 const foeKOf = (cp, mode) => 1 + (clamp(1 + FOE_HERO * (cp / FIELD_CP - 1), FOE_MIN, FOE_MAX) - 1) * (FOE_MODE[mode] ?? 1);
 const ROLES = {
-  tank: { name: '탱커', desc: '앞줄에서 적을 붙잡고 도발한다. 받은 피해와 막아 낸 공격이 기여도가 된다.', bonus: '체력 +35%, 받는 피해 -20%, 6초마다 주변 적 도발' },
-  healer: { name: '힐러', desc: '가장 위태로운 아군을 살린다. 회복량과 부활이 기여도가 된다.', bonus: '회복 +60%, 4초마다 주변 아군 기원, 쓰러진 아군 위에 서면 부활' },
-  dps: { name: '딜러', desc: '분대장이 찍은 적을 함께 친다. 피해와 처치가 기여도가 된다.', bonus: '주는 피해 +15%, 처치 경험치 +50%' },
-  support: { name: '서포터', desc: '거점, 보급, 정찰을 맡고 아군을 보호, 적을 저주한다. 목표 기여가 기여도가 된다.', bonus: '점령 속도 ×2, 보급 운반 감속 없음, 8초마다 보호/저주' },
+  tank: { name: '방패', desc: '앞줄에서 적을 붙잡고 도발한다. 받은 피해와 막아 낸 공격이 기여도가 된다.', bonus: '체력 +35%, 받는 피해 -20%, 6초마다 주변 적 도발' },
+  healer: { name: '치유사', desc: '가장 위태로운 아군을 살린다. 회복량과 부활이 기여도가 된다.', bonus: '회복 +60%, 4초마다 주변 아군 기원, 쓰러진 아군 위에 서면 부활' },
+  dps: { name: '공격수', desc: '분대장이 찍은 적을 함께 친다. 피해와 처치가 기여도가 된다.', bonus: '주는 피해 +15%, 처치 경험치 +50%' },
+  support: { name: '책사', desc: '거점, 보급, 정찰을 맡고 아군을 보호, 적을 저주한다. 목표 기여가 기여도가 된다.', bonus: '점령 속도 ×2, 보급 운반 감속 없음, 8초마다 보호/저주' },
 };
 // Which 격 suit a role (gyeok.js GYEOK): tank — struck-procs, wards, drain, holds; healer — the
 // 격 that heal or strengthen the party; dps — the heavy blows; support — the statuses that spread.
@@ -527,7 +527,7 @@ function injectUi() {
     wc.id = 'war-cmd';
     wc.hidden = true;
     document.body.append(wc);
-    for (const [kind, label, tip] of [['boss', '보스', '보스 집중: 내 분대와 1분대가 20초 동안 보스를 친다'], ['pk', '견제', '견제: 보스를 가장 많이 치는 다른 문파의 딜러, 힐러를 끊는다'], ['seal', '봉인', '봉인: 우리 것이 아닌 가장 가까운 봉인석을 차지한다'], ['shrine', '신단', '신단: 내 분대와 1분대가 20초 동안 쟁 신단으로 (깨어 있거나 곧 깨어날 때)']]) {
+    for (const [kind, label, tip] of [['boss', '보스', '보스 집중: 내 분대와 1분대가 20초 동안 보스를 친다'], ['pk', '견제', '견제: 보스를 가장 많이 치는 다른 문파의 공격수, 치유사를 끊는다'], ['seal', '봉인', '봉인: 우리 것이 아닌 가장 가까운 봉인석을 차지한다'], ['shrine', '신단', '신단: 내 분대와 1분대가 20초 동안 쟁 신단으로 (깨어 있거나 곧 깨어날 때)']]) {
       const k = document.createElement('button');
       k.className = 'jaeng-cmd';
       k.dataset.cmd = kind;
@@ -570,7 +570,7 @@ export function openBoard() {
     ${w.more ? w.more : `양 문파 ${w.short ? '10명씩, 3분, 보상은 대항전의 0.6배, 리그 점수는 0.7배' : '25명씩'}. 혼자 들어가도 인원이 채워지고, 양 진영 전력은 맞춰집니다.`}</div>
     ${side}
     <div class="wb-row">${roleBtns}</div>
-    <div class="wb-info"><b>${ROLES[pickRole].name}</b>: ${ROLES[pickRole].desc}<br>역할 보너스: ${ROLES[pickRole].bonus}</div>
+    <div class="wb-info"><b>${ROLES[pickRole].name}</b>: ${ROLES[pickRole].desc}<br>역할 효과: ${ROLES[pickRole].bonus}</div>
     ${loadoutHtml(cls, pickRole)}
     <div class="wb-row wb-actions"><button class="btn" id="wb-back">마을로</button><button class="btn" id="wb-guide" title="처음 하는 전장과 역할에서 단계별 안내를 띄웁니다. 전투 중 메뉴의 대항전 가이드 보기는 늘 쓸 수 있습니다">가이드: ${A.settings().warGuide !== false ? '켬' : '끔'}</button><button class="btn" id="wb-go"${w.locked ? ' disabled' : ''}>${w.jaeng && w.practice ? '연습 출전' : '출전'}</button></div>`;
   box.querySelectorAll('[data-war]').forEach(b => { b.onclick = () => { pickWar = b.dataset.war; openBoard(); }; });
@@ -770,7 +770,7 @@ function setup() {
   }
   W.squads[1].members.push(W.hero);
   W.hero.squad = W.squads[1];
-  // A 딜러 or 서포터 hero has its squad's healer to itself (전담 힐러): it follows the hero, not the
+  // A 공격수 or 책사 hero has its squad's healer to itself (전담 치유사): it follows the hero, not the
   // tank, and mends the hero first. Without one the hero roamed out of every healer's reach.
   const pocket = (role === 'dps' || role === 'support') && W.squads[1].members.find(m => m.role === 'healer');
   if (pocket) pocket.pocket = true;
@@ -1111,7 +1111,7 @@ export const War = {
   down: e => kill(A.G().war, e, A.G().war.hero),
   credit: (e, dmg) => heroHit(e, dmg),
   /** 전장 보정 for the hero's own blows: past about four fighters' blows a second (more for a
-   * 딜러, and growing with the levels gained in the war) they are scaled down, so the war is the
+   * 공격수, and growing with the levels gained in the war) they are scaled down, so the war is the
    * guilds' and not one hero's, whatever its gear. */
   scale: (dmg, e) => {
     const G = A.G(), W = G.war;
@@ -1934,7 +1934,7 @@ function think(W, b) {
  * 현무전, the defence while its gate stands. Out on the field it came one by one from its camp far behind into the whole
  * attack (1 kill to 300 in a war); in the gate's own passage one side or the other was cut down in the crowd there
  * (125 : 0 one war, 19 : 86 the next): balance runs. So (gate rule, 2026-11-28) each by its part, as 연's 수성:
- * - the close-in (탱커, 근접 딜러) go out by the 쪽문 and meet the siege before the gate, kept within a few tiles of it;
+ * - the close-in (방패, 근접 공격수) go out by the 쪽문 and meet the siege before the gate, kept within a few tiles of it;
  * - the casters and archers stay behind the gate and strike over it;
  * - the healer goes with the close-in (the nearest of them outside), else stays in with the casters.
  * The hero's 지휘: 돌격 (출격) takes everyone out, 수비 keeps everyone in, 우회 (양옆) is the close-in's way as above.
@@ -2051,7 +2051,7 @@ function leaderPick(W, b, order) {
       sq.said = G.t;
       W.chatT = G.t;
       (W.chatK = W.chatK || {}).focus = G.t;
-      const who = best.relic ? '보물 운반자' : best.role === 'healer' ? '적 힐러' : best.carry ? '보급 든 놈' : best.hero ? best.name : best.cls ? `${best.cls.name} ${best.name}` : best.name;
+      const who = best.relic ? '보물 운반자' : best.role === 'healer' ? '적 치유사' : best.carry ? '보급 든 놈' : best.hero ? best.name : best.cls ? `${best.cls.name} ${best.name}` : best.name;
       A.say(`[분대장] ${b.name}: ${who}부터 잡아요!`, 'party');
     }
   }
@@ -2454,7 +2454,7 @@ function taunt(W, b) {
   const G = A.G();
   b.cd.c = b.aggro ? 5.5 : 9;
   for (const [e] of enemiesNear(W, b, 3)) if (!e.hero && !e.cmdr) e.taunt = { by: b, until: G.t + 3 };
-  shout(W, b, pick(['도발', '이리 와라', '어그로']));
+  shout(W, b, pick(['도발', '이리 와라', '덤벼라']));
   tauntFx(b);
   credit(b, 'obj', 2);
 }
@@ -2544,8 +2544,8 @@ function aiCast(W, b, id, o = {}) {
         hit(W, b, e, n * s);
       } else {
         // (A raid: a body takes at most RAID_CAST of one blow from one cast, however many beats the hero's version of
-        // it has — a 탱커's eight-beat spell on the boss struck eight whole blows, and the kit, not the 전투력, said who
-        // led the boss's board: a 이류 탱커 at nine times the 딜러's middle, balance runs.)
+        // it has — a 방패's eight-beat spell on the boss struck eight whole blows, and the kit, not the 전투력, said who
+        // led the boss's board: a 이류 방패 at nine times the 공격수's middle, balance runs.)
         const room = RAID_CAST - (got.get(e) || 0), s = Math.min(share, room);
         if (!(s > 0)) return 0;
         got.set(e, (got.get(e) || 0) + s);
@@ -2873,9 +2873,9 @@ function holdCheck(W, b) {
 const CAPPED = new Set(['dmg', 'boss', 'heal', 'taken', 'obj', 'assists', 'kills']);
 const CAP_WIN = 15;
 // (레이드: over 1.3 · share 0.25 by its role's mean, 엔드게임 2차 → 2026-12-05 as the wars' WAR_FAIR: by the raiders of about its 전투력)
-// (딜러: over 0.85, share 0.03, from 6 s — a raid's sweeps on twenty 권속 ran its raw blows 10~30 times its cap, and at 0.12 the
-// log share kept 1.3~1.4 times a 딜러's credit, the first 20 s uncounted a quarter more: a 5.4만 hero, 13th of the raid by
-// 전투력, 2nd~5th. The tank and the healer as the wars' kernel at 0.9 — at the 딜러's they fell under their 전투력's place.)
+// (공격수: over 0.85, share 0.03, from 6 s — a raid's sweeps on twenty 권속 ran its raw blows 10~30 times its cap, and at 0.12 the
+// log share kept 1.3~1.4 times a 공격수's credit, the first 20 s uncounted a quarter more: a 5.4만 hero, 13th of the raid by
+// 전투력, 2nd~5th. The tank and the healer as the wars' kernel at 0.9 — at the 공격수's they fell under their 전투력's place.)
 const RAID_CAP = { over: 0.9, share: 0.12, eff: 0.5, from: 20, legacy: false };
 const RAID_CAP_DPS = { ...RAID_CAP, over: 0.85, share: 0.03, from: 6 };
 // 치유사 (2026-12-05, 사용자 "힐러 기여도 상한 보정"): at 0.9 the healer came out 2 to 5 places under its 전투력 rank
@@ -2893,7 +2893,7 @@ const RAID_CAP_OLD = { over: 1.3, share: 0.25 };
 function heroCap(what, n) {
   const G = A.G(), W = G.war;
   // (레이드 2026-12-05: from its 6th second — the first 20 s went uncounted, and a raid's opening sweeps over the 권속 were a
-  // quarter of a 딜러 hero's whole board)
+  // quarter of a 공격수 hero's whole board)
   const RC = W.role === 'dps' ? RAID_CAP_DPS : W.role === 'healer' ? RAID_CAP_HEAL : RAID_CAP;
   if (W.t < (W.raid && !(RAID_CAP.legacy || window.__raidCapLegacy) ? RC.from : 20)) return n;
   // The AI's rates, by role and overall, refreshed every two seconds.
@@ -2948,8 +2948,8 @@ function heroCap(what, n) {
   const span = CAP_WIN;
   // (레이드: the blows' credit by the hero's 직업 효율 too, raidEff — the cap on its blows moved by it, its credit did not:
   // the results showed the same contribution whatever the class, gear or play.)
-  // (2026-12-05: by the raiders of its 전투력 now, half of it — whole, with the hero's 생존 over theirs, a 7.2만 딜러 still
-  // topped the raid at 1.35 times the 딜러 of its own 전투력)
+  // (2026-12-05: by the raiders of its 전투력 now, half of it — whole, with the hero's 생존 over theirs, a 7.2만 공격수 still
+  // topped the raid at 1.35 times the 공격수 of its own 전투력)
   const effK = W.raid && (what === 'dmg' || what === 'boss') ? 1 + ((W.capEff || 1) - 1) * (RAID_CAP.legacy || window.__raidCapLegacy ? 1 : RAID_CAP.eff) : 1;
   const C = W.raid ? (RAID_CAP.legacy || window.__raidCapLegacy ? RAID_CAP_OLD : RC) : WAR_FAIR;
   const target = C.over * (W.rates.rel || 1) * Math.max(W.rates.role[what], 0.3 * W.rates.all[what]) * effK;
@@ -3660,7 +3660,7 @@ function spellFx(id, lv) {
 // it, some below — and sets its level, 승급, skill 단, life and blows, and the gear it wears from the
 // game's own ladders (plain pieces for a 뉴비, raid sets and 전설 for the 상위, the 용무기·사신수·태초·
 // 심연 with the 무신 갑옷·기운 or wings for the 서버급, drawn in their layers with a glow round them).
-// Its 성격 sets how it plays (돌격형, 후방형, 힐 집착, 딜 욕심, 어그로 탱커), and a few a match play
+// Its 성격 sets how it plays (돌격형, 후방형, 힐 집착, 딜 욕심, 도발 방패), and a few a match play
 // badly (잠수, 엉뚱한 곳, 혼자 돌격, 늦게 합류, 채팅만). Its kit is its class's own skills up to its
 // 승급, read from SKILLS as they stand, cast in turn on their own waits (a little slower than the
 // hero's) with plain blows between: everyone round a boss throws its spells together.
@@ -3715,20 +3715,20 @@ const PLAYS = {
   steady: { name: '무난형' },
   charger: { name: '공격적 돌격형', retreat: 0.15, greedy: true, timid: false },
   careful: { name: '신중한 후방형', retreat: 0.45, timid: true },
-  healbot: { name: '힐 집착', retreat: 0.35 },
-  greedy: { name: '딜 욕심', greedy: true },
-  aggro: { name: '어그로 탱커', retreat: 0.12, timid: false },
+  healbot: { name: '치유 집착', retreat: 0.35 },
+  greedy: { name: '공격 욕심', greedy: true },
+  aggro: { name: '도발 방패', retreat: 0.12, timid: false },
   afk: { name: '잠수', troll: true },
   wander: { name: '엉뚱한 곳 공격', troll: true },
   suicide: { name: '혼자 돌격', troll: true, retreat: 0, timid: false },
   late: { name: '늦게 합류', troll: true },
-  chatter: { name: '채팅만 함', troll: true },
+  chatter: { name: '수다만 떪', troll: true },
 };
 const TROLLS = ['afk', 'wander', 'suicide', 'late', 'chatter'];
 // Their words (the party chat and bubbles, our guild's only) and the emoticon that goes with them.
 const P_LINES = {
   server: ['뒤로 빠져요 제가 잡음', '필살 들어갑니다', '딜 미터기 보세요 ㅋ', '이 정도야 뭐', '제 대상 같이 쳐요', '장비빨 ㅋㅋ', '쫄지 말고 들어와요'],
-  high: ['광역 들어가요', '집중 공격!', '스킬 쿨 돌았다', '좋아 밀어요', '힐러님 감사요'],
+  high: ['광역 들어가요', '집중 공격!', '스킬 쿨 돌았다', '좋아 밀어요', '치유사님 감사요'],
   newbie: ['이거 어떻게 해요?', '스킬 뭐 눌러요?', '처음 와봤어요 ㅎㅎ', '저 죽으면 살려주세요 ㅠ', '와 다들 세다…', '저 따라가면 돼요?'],
   charger: ['돌격!!', '들어가요!', '앞으로!', '밀어붙여!'],
   careful: ['뒤에서 칠게요', '무리하지 마요', '피 조심요', '천천히 가요'],
@@ -3753,7 +3753,7 @@ function styledName(tier, base) {
 }
 /** The 전투력 of every fighter: each 문파 (or the 공격대) drawn by a make-up of its own, as a server's
  *  문파 differ: one with a lone 절정 over a crowd of 삼류, one strong all through its top, one whose
- *  1위 탱커 and 2위 딜러 stand close, one of steady middles. Each fighter's 전투력 lies within its 급's
+ *  1위 방패 and 2위 공격수 stand close, one of steady middles. Each fighter's 전투력 lies within its 급's
  *  band (AI_TIERS cp … top), so the gaps stay those of six 급 a few thousand apart. team → its list. */
 const SIDE_MAKES = [
   // w: the share of each 급 (절정, 일류, 이류, 삼류, 하수, 입문); lead: fixed heads (급 and how close).
@@ -4029,7 +4029,7 @@ function healWait(b) { return (b.healCd || 3.2) * (b.play === 'healbot' ? 0.85 :
 // 기원 (사용자 "도사 외에는 본인만, 도사 치유만 범위적", healfx 2026-11-29 · warrank): a 도사's 기원 mends its allies (one, or the
 // crowd near), any other class's its caster alone — the hero's (game.js) and the war's fighters' alike. The AI's healers are
 // 도사 (makeBody), the player's other classes take no healer's place unless a 도사 (raidSetup); one left of another class
-// (a tank's or a 서포터's own 기원) mends itself. Its mending as the hunt's: MEND_TUNE (data.js) — each wait ×cd, each mend ×heal.
+// (a tank's or a 책사's own 기원) mends itself. Its mending as the hunt's: MEND_TUNE (data.js) — each wait ×cd, each mend ×heal.
 const mendsAll = b => !!(b && b.cls && b.cls.id === 'poet');
 const mendable = (W, b) => (mendsAll(b) ? W.alive[b.team] : [b]);
 
@@ -4707,7 +4707,7 @@ function warCommand(kind) {
 // Shown: the keys' seconds, the focus ring over the foe, a ring under each ally in a 총공격 or 후퇴, the HUD's line;
 // and the results (what each brought: kills for and against while it lasted).
 const TACTICS = {
-  focus: { name: '집중', cd: 8, sec: 8, k: 1.5, r: 12, tip: '내 곁의 적 하나(힐러, 약한 적, 대장 우선)를 주변 12칸 아군 모두가 8초 동안 노린다 (그 적에게 피해 +50%)' },
+  focus: { name: '집중', cd: 8, sec: 8, k: 1.5, r: 12, tip: '내 곁의 적 하나(치유사, 약한 적, 대장 우선)를 주변 12칸 아군 모두가 8초 동안 노린다 (그 적에게 피해 +50%)' },
   surge: { name: '총공격', cd: 30, sec: 12, k: 1.35, taken: 0.75, speed: 1.2, r: 12, tip: '내 주변 12칸 아군: 12초 동안 공격 +35%, 받는 피해 −25%, 이동 +20%' },
   regroup: { name: '후퇴', cd: 40, sec: 8, taken: 0.65, mend: 0.04, r: 14, tip: '내 주변 14칸 아군이 우리 쪽으로 물러나 8초 동안 받는 피해 −35%, 초당 체력 4% 회복' },
 };
@@ -5624,9 +5624,9 @@ function raidBanter(W) {
     W.lastMark = last;
     if (last.tiles.some(([x, y]) => Math.abs(x - G.player.tx) + Math.abs(y - G.player.ty) <= 2)) chat(W, pick(near), 'markHero', ['발밑 장판!', '피해요 피해!', '빨간 데 나와요!'], { every: 12, p: 0.5, gap: 2 });
   }
-  if (G.blast && W.lastBlast !== G.blast) { W.lastBlast = G.blast; chat(W, pick(near), 'blastBanter', ['광역 온다! 뭉쳐서 힐 받아요', '힐러님 광역 대비요!', '마비 누가 좀!'], { every: 25, p: 0.6, emo: Math.random() < 0.4 ? 'surprise' : null }); }
+  if (G.blast && W.lastBlast !== G.blast) { W.lastBlast = G.blast; chat(W, pick(near), 'blastBanter', ['광역 온다! 뭉쳐서 힐 받아요', '치유사님 광역 대비요!', '마비 누가 좀!'], { every: 25, p: 0.6, emo: Math.random() < 0.4 ? 'surprise' : null }); }
   const downH = W.bodies.filter(b => b.role === 'healer' && b.dead).length;
-  if (downH >= 3) chat(W, pick(near), 'healersDown', ['힐러 다 누웠어요!! 부활 좀!', '힐러가 없어요 ㅠㅠ', '힐 없음 버텨요!'], { every: 30, p: 0.8, emo: 'gone' });
+  if (downH >= 3) chat(W, pick(near), 'healersDown', ['치유사 다 누웠어요!! 부활 좀!', '치유사가 없어요 ㅠㅠ', '힐 없음 버텨요!'], { every: 30, p: 0.8, emo: 'gone' });
 }
 
 // ---------------------------------------------------------------- the war across the field (쟁)
@@ -5792,7 +5792,7 @@ function soloThink(W, b, order) {
       const d = d2(b, e);
       if (d > R) continue;
       let s = -d * 0.25;
-      // (warrank: the healers, the 서포터 and the holders first — PARTS.prey — for the divers and, less, the hunters)
+      // (warrank: the healers, the 책사 and the holders first — PARTS.prey — for the divers and, less, the hunters)
       const prey = e.role === 'healer' ? PARTS.prey.healer : e.role === 'support' ? PARTS.prey.support : e.cc ? PARTS.prey.cc : 0;
       if (st === 'diver') s += prey || -4;
       else s += prey * 0.5 + (around(e, W.alive[e.team], 4) === 0 ? 4 : 0) + (e.pw > 1.04 || e.leader || e.hero ? 2 : 0) + (1 - hpk(e)) * 3 + (e.role === 'healer' ? 1.5 : 0) - (e.role === 'tank' ? 2 : 0)
@@ -5808,8 +5808,8 @@ function soloThink(W, b, order) {
       if (best && st === 'diver' && best.role === 'healer') {
         if (b.team === 1 && best.team === 0) {
           const near = W.alive[0].filter(m => !m.hero && !m.troop && !m.cmdr && d2(m, best) < 8);
-          if (near.length) chat(W, pick(near), 'dive', [`${b.name}가 우리 힐러 노리는 중!`, `힐러 쪽에 ${b.cls.name} 붙었어요!`, '힐러 지켜요!!'], { every: 25, p: 0.7, emo: Math.random() < 0.4 ? 'surprise' : null });
-        } else if (b.team === 0) chat(W, b, 'diveGo', ['적 힐러 끊으러 갑니다', `${best.name} 힐러 잡으러 감`], { every: 30, p: 0.35 });
+          if (near.length) chat(W, pick(near), 'dive', [`${b.name}가 우리 치유사 노리는 중!`, `치유사 쪽에 ${b.cls.name} 붙었어요!`, '치유사 지켜요!!'], { every: 25, p: 0.7, emo: Math.random() < 0.4 ? 'surprise' : null });
+        } else if (b.team === 0) chat(W, b, 'diveGo', ['적 치유사 끊으러 갑니다', `${best.name} 치유사 잡으러 감`], { every: 30, p: 0.35 });
       }
       if (best && st === 'hunter' && b.team === 0) chat(W, b, 'hunt', [`${best.name} 혼자 있네 ㅋㅋ 잡으러 감`, '사냥 갑니다', `${best.cls ? best.cls.name : ''} 하나 따러 감`], { every: 30, p: 0.3 });
     }
@@ -5840,11 +5840,11 @@ function soloThink(W, b, order) {
 //  - 최강자 (ace): each guild's strongest (its 전투력 at least PARTS.aceCp — 5.2만 on the old scale, cpScale — and PARTS.aceOver over its guild's middle; the hero
 //    too, when it is that one): it seeks the other guild's ace within PARTS.aceSeek tiles (에이스 맞대결) and, unmet, presses on
 //    the crowd — at the 초절정's strength it beats one 삼류 always, two most times, three now and then (1:N bouts).
-//  - 묶기 (cc): a fighter whose kit holds (기절·마비·빙결) or a 서포터: every PARTS.ccEvery s it puts a hold of PARTS.ccSec on the
+//  - 묶기 (cc): a fighter whose kit holds (기절·마비·빙결) or a 책사: every PARTS.ccEvery s it puts a hold of PARTS.ccSec on the
 //    other side's ace within PARTS.ccRange (as every hold, WAR_FAIR holdMax · holdImm), and those of its side near the held
 //    ace strike it while it is held (집중).
-//  - 암살 (assassin): the hunters and divers (warStyle) — their prey the healers, 서포터 and 묶기 first (PARTS.prey).
-//  - 보호 (peel): a tank or 서포터 near its side's healer, 서포터 or 묶기 struck by an assassin turns on the assassin.
+//  - 암살 (assassin): the hunters and divers (warStyle) — their prey the healers, 책사 and 묶기 first (PARTS.prey).
+//  - 보호 (peel): a tank or 책사 near its side's healer, 책사 or 묶기 struck by an assassin turns on the assassin.
 // The tags (b.ace, b.cc, b.assassin) are this file's own; the balance work's style archetypes (탱·회피·균형·지원) can feed them
 // (partsOf) when they come. Every turn of it is a moment of the war (결정적 순간) and, near the hero or ours, a line in the chat.
 const PARTS = { aceCp: cpScale(52000), aceOver: 1.35, aceSeek: 12, ccEvery: 10, ccSec: 1.2, ccRange: 5.5, focusR: 6, prey: { healer: 6, support: 4, cc: 3 }, peelR: 7, streakN: 3, streakT: 12, sayEvery: 18 };
@@ -5903,7 +5903,7 @@ function partThink(W, b, order) {
       if (m === b || m.hero || m.troop || m.cmdr || !(m.role === 'healer' || m.role === 'support' || m.cc)) continue;
       const by = m.lastHitBy;
       if (!by || !by.assassin || !alive(by) || G.t - (m.lastHitT || -9) > 2 || d2(b, m) > PARTS.peelR) continue;
-      if (b.target !== by) { b.peelOn = by; if (b.team === 0) chat(W, b, 'peel', [`${m.name} 지켜요! ${by.name} 붙었어요`, '힐러 건드리지 마!', '암살 막는다!'], { every: 15, p: 0.6 }); }
+      if (b.target !== by) { b.peelOn = by; if (b.team === 0) chat(W, b, 'peel', [`${m.name} 지켜요! ${by.name} 붙었어요`, '치유사 건드리지 마!', '암살 막는다!'], { every: 15, p: 0.6 }); }
       return partStrike(W, b, by, 'peel');
     }
   }
@@ -5912,7 +5912,7 @@ function partThink(W, b, order) {
     const key = [b.id, foeAce.hero ? 'h' : foeAce.id].sort().join(':');
     if (d2(b, foeAce) <= b.kit.range + 1.5 && W.duelAce !== key) {
       W.duelAce = key;
-      partSay(W, 'aceDuel', b.team, `에이스 맞대결: ${W.teams[b.team].name} ${tn(b)} vs ${W.teams[foeT].name} ${tn(foeAce)}`, { hero: foeAce.hero, big: foeAce.hero, say: foeAce.hero || d2(b, W.hero) < 14, banner: foeAce.hero || d2(b, W.hero) < 12, every: 30 });
+      partSay(W, 'aceDuel', b.team, `으뜸 맞대결: ${W.teams[b.team].name} ${tn(b)} 대 ${W.teams[foeT].name} ${tn(foeAce)}`, { hero: foeAce.hero, big: foeAce.hero, say: foeAce.hero || d2(b, W.hero) < 14, banner: foeAce.hero || d2(b, W.hero) < 12, every: 30 });
     }
     return partStrike(W, b, foeAce, 'ace');
   }
@@ -5958,7 +5958,7 @@ function partFall(W, f, by) {
   if (W.raid || W.jaeng || !by || by.team === f.team) return;
   const bt = by.team, name = x => tn(x);
   if (by.assassin && (f.role === 'healer' || f.role === 'support' || f.cc))
-    partSay(W, 'assassin' + bt, bt, `서포터 암살: ${W.teams[bt].name} ${name(by)}, ${W.teams[f.team].name} ${f.role === 'healer' ? '힐러' : f.cc && f.role !== 'support' ? '묶기 담당' : '서포터'} ${f.name} 처치`, { say: d2(f, W.hero) < 16, every: 20 });
+    partSay(W, 'assassin' + bt, bt, `책사 암살: ${W.teams[bt].name} ${name(by)}, ${W.teams[f.team].name} ${f.role === 'healer' ? '치유사' : f.cc && f.role !== 'support' ? '묶기 담당' : '책사'} ${f.name} 처치`, { say: d2(f, W.hero) < 16, every: 20 });
   const isAce = x => x && (x.hero ? W.aces && W.aces[0] === W.hero : x.ace);
   if (isAce(by)) {
     const ks = by.aceKs = (by.aceKs || []).filter(t => G.t - t < PARTS.streakT);
@@ -6150,7 +6150,7 @@ function hideThink(W, b, order) {
     b.retreatTo = undefined;
     const D = hideDiag(W);
     if (D) { D.starts++; D.team[b.team]++; D.why[why] = (D.why[why] || 0) + 1; }
-    chat(W, b, 'hide', why === 'healer' ? ['힐러 물려서 숨어요!', '살려줘요 저 숨을게요', '탱님 저 좀요 ㅠ'] : '@war.hide', { every: 12, p: 0.55, emo: Math.random() < 0.3 ? 'sweat' : null });
+    chat(W, b, 'hide', why === 'healer' ? ['치유사 물려서 숨어요!', '살려줘요 저 숨을게요', '탱님 저 좀요 ㅠ'] : '@war.hide', { every: 12, p: 0.55, emo: Math.random() < 0.3 ? 'sweat' : null });
     b.dest = spot;
     b.target = null;
     return true;
@@ -6347,7 +6347,7 @@ function scoreOf(W, b) {
 /** The hero's tier: its contribution against the middle of the AI of its role (all the AI when
  * there are few of the role) — S 1.3×, A 1.1×, B 0.75× and over, else C. (warrank: in a war and a 「쟁」 by its place on its
  * guild's board — TIER_PLACE, the share of the guild at or above it: S the top 15% (or 1st), A 35%, B 75% — and ×k shown
- * against the middle of the whole guild: by its role's middle, the 딜러 of a guild being its weakest and most of its idlers,
+ * against the middle of the whole guild: by its role's middle, the 공격수 of a guild being its weakest and most of its idlers,
  * a hero 10th of 35 was S, ×1.84, and the league's 기여 S +14 came every war. A raid as it was.) */
 const TIERS = { S: 1.3, A: 1.1, B: 0.75 };
 const TIER_PLACE = { S: 0.15, A: 0.35, B: 0.75 };
@@ -6434,7 +6434,7 @@ function rowHtml(W, x, i) {
   // Its 급 as a badge; the spec on hover (전투력, level, 승급, 단, way, gear).
   const tip = sp ? `${T.name}, 전투력 ${sp.cp.toLocaleString()}, Lv${sp.lv}, ${sp.promo}차 승급${sp.sl ? `, 기술 ${sp.sl}단` : ''}${sp.play ? `, ${sp.play}` : ''}${sp.gear ? `, ${sp.gear}` : ''}` : '';
   const badge = sp ? `<span class="ai-tier" style="color:${T.col};font-weight:bold" title="${tip}">${T.short}</span>` : '';
-  return `<tr class="t${x.b.team}${me ? ' me' : ''}"><td>${i + 1}</td><td title="${tip}" data-who="${me ? -1 : x.b.id}" style="cursor:pointer">${x.b.title ? titleHtml(x.b.title, true) : ''}${x.b.name}${x.b.rank ? `<b style="color:${RANK_COL[x.b.rank - 1]};text-shadow:0 0 2px #000" title="${W.raid ? '공격대' : '문파'} 전투력 ${x.b.rank}위">★${x.b.rank}</b>` : ''}${x.b.leader ? ' <small>(분대장)</small>' : ''}${x.b.alt ? ' <small>(부캐)</small>' : ''}</td><td>${badge}</td><td>${sp ? sp.cp.toLocaleString() : ''}</td><td>${sp ? sp.promo + '차' : ''}</td><td>${x.b.cls ? x.b.cls.name : ''}</td><td>${ROLES[x.b.role].name}</td>
+  return `<tr class="t${x.b.team}${me ? ' me' : ''}"><td>${i + 1}</td><td title="${tip}" data-who="${me ? -1 : x.b.id}" style="cursor:pointer">${x.b.title ? titleHtml(x.b.title, true) : ''}${x.b.name}${x.b.rank ? `<b style="color:${RANK_COL[x.b.rank - 1]};text-shadow:0 0 2px #000" title="${W.raid ? '공격대' : '문파'} 전투력 ${x.b.rank}위">★${x.b.rank}</b>` : ''}${x.b.leader ? ' <small>(분대장)</small>' : ''}${x.b.alt ? ' <small>(분신)</small>' : ''}</td><td>${badge}</td><td>${sp ? sp.cp.toLocaleString() : ''}</td><td>${sp ? sp.promo + '차' : ''}</td><td>${x.b.cls ? x.b.cls.name : ''}</td><td>${ROLES[x.b.role].name}</td>
     <td>${x.score}</td><td>${A.shownNum(s.dmg)}</td><td>${A.shownNum(s.heal)}</td><td>${A.shownNum(s.taken)}</td><td>${Math.round(s.obj)}</td><td>${Math.round(s.kills)}/${s.deaths}/${Math.round(s.assists)}</td><td>${s.revives}</td></tr>`;
 }
 function tables(W, rows) {
@@ -6485,7 +6485,7 @@ function showResult(W) {
   const tierLine = W.raid
     ? `레이드주화 ${10 * G.level + (G.stage.gwoe ? 30 : 0)} × 등급 (S 1.5, A 1.25, B 1, C 0.7)${won ? '' : ' × 실패 0.3'}${r.affK > 1 ? ` × 주간 변주 ${r.affK.toFixed(2)}` : ''}, 전 ${won ? 60 : 30}×${G.level}×등급`
     : W.grand ? `사신 옥새 조각: ${r.place}위 ${GRAND_SEALS.place[r.place]} + 등급 ${GRAND_SEALS.tier[r.tier] || 0} + 내 봉헌과 탈환 (최대 ${GRAND_SEALS.handMax})${r.win === 0 && W.rule ? ` + 주간 규칙 ${GRAND_SEALS.rule}` : ''}, 보유 ${r.sealsHave}개 (대장간 옥새 상점), 전은 대항전의 ×${W.def.payK}`
-      : `참여 2 + ${won ? '승리 3 + 주간 규칙 1 + ' : r.place === 2 ? '2위 1 + ' : ''}등급 보너스 ${{ S: 4, A: 3, B: 2, C: 1 }[r.tier]}${W.def.payK ? ` (6분 판 ×${W.def.payK})` : ''}`;
+      : `참여 2 + ${won ? '승리 3 + 주간 규칙 1 + ' : r.place === 2 ? '2위 1 + ' : ''}등급 덤 ${{ S: 4, A: 3, B: 2, C: 1 }[r.tier]}${W.def.payK ? ` (6분 판 ×${W.def.payK})` : ''}`;
   box.innerHTML = `<div class="wr-title" style="${hud('ui_ink_nine') ? `background-image:url(${hud('ui_ink_nine')})` : ''}">${W.raid ? (won ? '레이드 성공' : '레이드 실패') : won ? '승리' : '패배'}</div>
     <div class="wr-stage" style="${hud('ui_light02') ? `background-image:url(${hud('ui_light02')})` : ''}">
       <img class="wr-hero" src="${heroShot(G) || A.heroPicture(G.cls)}" alt="">
@@ -6496,7 +6496,7 @@ function showResult(W) {
     ${!W.raid && W.cmds && W.cmds.log.length ? `<div class="wr-sub">지휘 선택 <b>${W.cmds.log.length}번</b> <small>(${W.cmds.log.map(c => `${cmdTable(W)[c.kind].name} ${c.gain >= 0 ? '+' : ''}${c.gain}`).join(', ')})</small></div>` : ''}
     ${W.raid ? '' : momentsHtml(W) + leagueHtml(r.league)}
     <div class="wr-medals">${W.grand ? medal('옥새 조각', `+${r.seals}`, 'assets/prop/war_seal.png') : medal(mat.name, '+' + (W.raid ? r.coins : r.mats), matIcon)}${medal('전', '+' + r.gold.toLocaleString(), '')}${medal('등급', r.tier, '')}</div>
-    <div class="wr-sub"><small>${tierLine}, 기여는 역할별로, 쓰러져 있던 시간은 절반만 뺍니다 (힐러, 탱커도 1위가 될 수 있습니다)</small></div>
+    <div class="wr-sub"><small>${tierLine}, 기여는 역할별로, 쓰러져 있던 시간은 절반만 뺍니다 (치유사, 방패도 1위가 될 수 있습니다)</small></div>
     ${tables(W, r.rows)}
     <div class="row" style="justify-content:center;display:flex;gap:8px"><button class="btn" id="wr-again">${W.raid ? '다시 도전' : '다시 출전'}</button><button class="btn" id="wr-town">마을로</button></div>`;
   heroLookShot(G, box);
@@ -6767,7 +6767,7 @@ const raidHeroRate = W => W.U * RAID.heroU * (W.heroPw || 1);
 /** How many times the hero gets up in a raid of this rung (멧돼지왕 2 … 아이라바타 18). */
 /**
  * The raid role of a class (settings.raidRoles, by class). One choice for every class (settings.raidRole) carried a 전사's
- * 탱커 over to the 무사 and the 차사 that never chose it: a light tank at the boss, down at once, the raid after it
+ * 방패 over to the 무사 and the 차사 that never chose it: a light tank at the boss, down at once, the raid after it
  * (엔드게임 점검 2026-11-28). The old single choice still counts for a class whose own roles hold it.
  */
 function raidRoleOf(cls) {
@@ -6853,8 +6853,8 @@ function raidSetup() {
     const sq = { id: s, team: 0, name: `${s + 1}파티`, members: [], leader: null, order: null, target: null, said: -9, focusT: 0 };
     W.squads.push(sq);
     W.teams[0].squads.push(sq);
-    // Five tanks and five healers whatever the hero is: the hero takes a 딜러's place, so a
-    // hero 힐러 is a sixth healer, not the raid's only fifth.
+    // Five tanks and five healers whatever the hero is: the hero takes a 공격수's place, so a
+    // hero 치유사 is a sixth healer, not the raid's only fifth.
     const plan = ['tank', 'healer', 'dps', 'dps', s % 2 ? 'support' : 'dps'];
     if (s === 0) plan.splice(plan.lastIndexOf('dps'), 1);
     for (const r of plan) sq.members.push(mkFighter(W, 0, r, sq));
@@ -7111,7 +7111,7 @@ function raidTaunt(W, b) {
   b.cd.c = b.aggro ? 6.5 : 10;
   W.taunted = { by: b, until: G.t + 6 };
   G.aggro = b;
-  shout(W, b, pick(['도발', '이리 와라', '어그로']));
+  shout(W, b, pick(['도발', '이리 와라', '덤벼라']));
   tauntFx(b);
   credit(b, 'obj', 4);
   if (Math.random() < 0.3) talk(W, b, ['어그로 잡았어요!', '보스 제가 잡아요!', '탱 갑니다!']);
@@ -7246,7 +7246,7 @@ function raidScaleRaw(dmg, onBoss = false) {
  * times it — 96~99% thrown away, so a class's knack, its gear past 전투력 and how it was played never showed in a raid.
  * Now the cap is lifted or lowered by what the hero has dealt the boss so far in its own measure (W.Uh: its level and gear)
  * a second of the boss fight (W.capInt: the seconds it stood alive with the boss up), against its role's middle (ref: the
- * classes' middle on 신 용궁 탑 with the gear of its ground, raidbot — 딜러 25~314, the middle about 85), on a gentle log:
+ * classes' middle on 신 용궁 탑 with the gear of its ground, raidbot — 공격수 25~314, the middle about 85), on a gentle log:
  * half of it → about 0.86, twice → about 1.14, at most 0.78~1.3 (a 30% stronger class: about +5% of the cap). The boss only:
  * blows on the servants (a 전사's sweep over twenty adds) said little of the raid. It comes in over the first 20 s of the fight;
  * a hero away from the controls (its blows at 0.05) falls to the floor.
@@ -7380,7 +7380,7 @@ function groTick(W, dt) {
     R.n++;
     R.until = rageAt;
     A.banner(`${W.teams[1].name}이(가) 광폭화 의식을 시작한다! 무력화로 끊어라`);
-    A.say(`${W.teams[1].name}이(가) 광폭화 의식을 시작합니다. ${RAID_GRO.ritual}초 안에 무력화 게이지를 비우면 광폭화가 ${RAID_GRO.delay}초 늦춰집니다 (게이지가 ${RAID_GRO.ritualK}배 빨리 깎임)`, 'warn');
+    A.say(`${W.teams[1].name}이(가) 광폭화 의식을 시작합니다. ${RAID_GRO.ritual}초 안에 무력화 막대를 비우면 광폭화가 ${RAID_GRO.delay}초 늦춰집니다 (막대가 ${RAID_GRO.ritualK}배 빨리 깎임)`, 'warn');
     call(W, 'ritual', 0, ['광폭 의식이에요! 기절, 마비 다 넣어요!', '의식 끊어야 돼요!! 제어기 아끼지 마요!']);
   }
   if (R.on && G.t >= R.until) R.on = false;
@@ -7532,10 +7532,10 @@ function raidCalls(W, dt) {
   const k = hpk(boss);
   for (const [at, line] of [[0.5, '반피! 이대로만 가요!'], [0.2, '20%! 조금만 더!'], [0.08, '보스 피 얼마 없어요!!! 다 쏟아요!']])
     if (k < at && !W.calls['hp' + at]) { W.calls['hp' + at] = G.t; call(W, 'hp', 0, [line]); }
-  if (G.phase && W.calls.phase !== G.phase) { W.calls.phase = G.phase; call(W, 'ph', 0, [`${G.phase + 1}페이즈! 쫄 나옵니다, 힐러 정신 차려요!`]); }
+  if (G.phase && W.calls.phase !== G.phase) { W.calls.phase = G.phase; call(W, 'ph', 0, [`${G.phase + 1}단계! 쫄 나옵니다, 치유사 정신 차려요!`]); }
   if (G.enraged && !W.calls.rage) { W.calls.rage = G.t; call(W, 'rg', 0, '@raid.enrage'); }
   if (G.marks.length) call(W, 'floor', 14, '@raid.floor');
-  // A blast gathering: someone with a hold (주술사·마도사의 마비, a 서포터) may cut it — not always.
+  // A blast gathering: someone with a hold (주술사·마도사의 마비, a 책사) may cut it — not always.
   if (G.blast && !W.blastPlan) {
     call(W, 'blast', 0, ['광역기 온다!! 마비 있는 분 끊어요!', '광역 기 모은다! 마비! 마비!']);
     const cutters = W.alive[0].filter(m => !m.hero && (m.role === 'support' || m.cls.id === 'mage' || m.cls.id === 'magus') && d2(m, boss) < 7);
@@ -7562,9 +7562,9 @@ function raidCalls(W, dt) {
 
 // ------------------------------------------------ 레이드 역할 임무 (data.js RAID_TASKS)
 // In each of the boss's three phases the hero has one task of its role, at the top of the screen
-// with its seconds and a mark on what it is about (탱커: the boss turned on a healer — come and
-// taunt it; a 광전사 at the back — hold it; 힐러: the marked raider — mend it, the cursed — cleanse
-// them; 딜러: the totems — break them, the shield — break it; 서포터: the big blast — stand by four
+// with its seconds and a mark on what it is about (방패: the boss turned on a healer — come and
+// taunt it; a 광전사 at the back — hold it; 치유사: the marked raider — mend it, the cursed — cleanse
+// them; 공격수: the totems — break them, the shield — break it; 책사: the big blast — stand by four
 // and guard them). From the second phase the boss's 「모여라」 and 「흩어져」 marks come between them
 // for all. The raid's AI helps (it walks to a soak, steps off the bomb, chips at a totem) but the
 // hero's own part decides them: an idle hero fails them all and its raid runs out of time.
@@ -7599,7 +7599,7 @@ function raidTasks(W, dt) {
     T.phaseSeen = G.phase;
     T.alt = 0;
     const kind = RAID_TASKS[role][Math.min(2, G.phase || 0)];
-    A.say(`[${(G.phase || 0) + 1}페이즈] ${ROLES[role].name}의 임무: ${RAID_TASK_DEF[kind].name}. ${RAID_TASK_DEF[kind].how}${G.phase ? '. 보스의 「모여라」「흩어져」도 함께 옵니다' : ''}`, 'sys');
+    A.say(`[${(G.phase || 0) + 1}단계] ${ROLES[role].name}의 임무: ${RAID_TASK_DEF[kind].name}. ${RAID_TASK_DEF[kind].how}${G.phase ? '. 보스의 「모여라」「흩어져」도 함께 옵니다' : ''}`, 'sys');
     if (!T.cur) T.next = G.t + (T.n ? 2.5 : 4);
   }
   if (T.cur) return taskTick(W, T, dt);
@@ -8675,7 +8675,7 @@ function jaengRise(W, team, deaths) {
 // ------------------------------------------------ 쟁 신단 (엔드게임 2차, 2026-11-28)
 // The 「쟁」 had one middle aim, the seals (and the boss): a fourth now wakes on a side way between two camps every 70 seconds
 // from 0:50 (8 s warned in the chat, the banner, a white ◆ on the minimap and its ring blinking), the war's 신단 for three:
-// one guild alone in its ring takes it in five seconds (more of it faster, the hero ×1.4 — its 서포터 ×1.8; two guilds in it
+// one guild alone in its ring takes it in five seconds (more of it faster, the hero ×1.4 — its 책사 ×1.8; two guilds in it
 // hold it as it is; a guild that steps in on another's progress first wears it down), and the guild that takes it has
 // 25 points and its gift (투신·금강·청풍, the war's kinds) for 25 seconds. Each guild's commander sends the squad nearest it
 // (not the hero's, not those the hero's call holds) from its warning; the hero decides whether its own goes.
@@ -8885,7 +8885,7 @@ function jaengPlan(W, team, loud = false) {
   const slots = free.slice();
   if (hog !== undefined && !first) {
     if (W.diag) W.diag.check++;
-    toPk(slots.pop(), hog, `${name(hog)} 딜러 끊어요!`);
+    toPk(slots.pop(), hog, `${name(hog)} 공격수 끊어요!`);
   } else if (slots.length > 2 || (slots.length === 2 && !hc)) {
     // A seal kept (its points and next waking's gift): one just taken by another guild first (4차), else the nearest not ours, or ours.
     const took = rushOn() && W.seals.find(x => x.owner >= 0 && x.owner !== team && x.takenT !== undefined && W.t - x.takenT <= RUSH.keep);
@@ -9165,7 +9165,7 @@ function jaengGoal(W) {
   if (W.jphase === 'seal') return `목표: 봉인석 차지 (우리 ${mine}/3, 초당 ${JAENG.pts.seal}점), 다른 문파를 끊으면 처치 +${JAENG.pts.kill}, ${pk}`;
   const share = Math.round(W.bossDmg[0] / (W.bossMax || 1) * 100);
   const ahead = W.score[lead] > W.score[0];
-  return `목표: 보스 딜 몫 ${share}% (합 ${JAENG.pts.boss}점), 봉인석 ${mine}/3(+${Math.round(mine * JAENG.sealHold * 100)}%), 막타 +${JAENG.pts.last}${ahead ? `, ${W.teams[lead].name} 견제(앞섬 +${Math.round(W.score[lead] - W.score[0])})` : ''}, ${pk}`;
+  return `목표: 보스 피해 몫 ${share}% (합 ${JAENG.pts.boss}점), 봉인석 ${mine}/3(+${Math.round(mine * JAENG.sealHold * 100)}%), 막타 +${JAENG.pts.last}${ahead ? `, ${W.teams[lead].name} 견제(앞섬 +${Math.round(W.score[lead] - W.score[0])})` : ''}, ${pk}`;
 }
 
 /** Under the boss's bar (game.js #bossbar): each guild's share of its life struck, in its colour. */
@@ -9231,7 +9231,7 @@ function heroCommand(kind) {
   W.heroCmd = { kind: kind === 'boss' && !W.boss ? 'seal' : kind, team: target, seal, until: G.t + 20, label };
   if (W.diag) W.diag.heroCmds = (W.diag.heroCmds || 0) + 1;
   if (kind === 'shrine' && W.diag) W.diag.shrineCmds = (W.diag.shrineCmds || 0) + 1;
-  const text = { boss: '다들 보스 쳐요!', pk: `${W.teams[target].name} 딜러 끊으러 가요!`, seal: `${seal ? seal.name : ''} 봉인석 먹으러 가요!`, shrine: '신단 가자! 우리가 먹어요!' }[kind];
+  const text = { boss: '다들 보스 쳐요!', pk: `${W.teams[target].name} 공격수 끊으러 가요!`, seal: `${seal ? seal.name : ''} 봉인석 먹으러 가요!`, shrine: '신단 가자! 우리가 먹어요!' }[kind];
   G.bubble = { text, t: G.t };
   A.say(`${W.hero.name}: ${text}`, 'party');
   W.chatT = G.t;
@@ -9664,7 +9664,7 @@ function relicTake(W, b, how) {
     A.banner(team === 0 ? (b.hero ? '보물 획득! 단상으로 가라' : `${name} 문파, 보물 획득`) : `${name} 문파, 보물 획득`);
     moment(W, `${name} 문파, 보물 획득${b.hero ? ' (내가 집음)' : ''}`, team, { hero: !!b.hero, kind: 'pick' });
     A.say(`${name} 문파 ${b.name}이(가) 보물을 집어 들었습니다${team === 0 ? '. 호위해서 단상으로!' : '. 운반자를 끊으세요!'}`, team === 0 ? 'sys' : 'warn');
-    if (team === 0 && !b.hero) grandCall(W, 0, 'gotIt', [`${b.name} 보물 들었어요! 다 붙어서 호위!`, '보물 우리가 먹음! 단상 가요!', '운반자 지켜요! 힐러 붙어요!']);
+    if (team === 0 && !b.hero) grandCall(W, 0, 'gotIt', [`${b.name} 보물 들었어요! 다 붙어서 호위!`, '보물 우리가 먹음! 단상 가요!', '운반자 지켜요! 치유사 붙어요!']);
     else if (team !== 0) grandCall(W, 0, 'theyGot', [`${name}이 보물 들었다! 운반자 점사!`, '보물 든 놈부터 잡아요!', `${name} 운반자 끊어요!!`]);
   }
   if (b.hero) A.say('보물을 들었습니다: 걸음이 느려지고 돌격 기술은 쉽니다. 단상의 원 안에서 3초 버티면 봉헌됩니다.', 'sys');
@@ -9879,7 +9879,7 @@ function grandCentroid(W, t, near = null, r = 12) {
  *   수문: the two first on the guild's gate (the nearest by the paths, the fewer other guilds on it the better); the third
  *          on a guild come to the same gate (견제), else on the gate too;
  *   난전 (the treasure on the ground): two to it, one to the 단상 to hold its ring before the carrier comes;
- *   우리 운반: two round the carrier (호위: its healers keep to it, its tanks and 서포터 peel), one ahead to clear the ring;
+ *   우리 운반: two round the carrier (호위: its healers keep to it, its tanks and 책사 peel), one ahead to clear the ring;
  *   남의 운반: everyone on the carrier (점사), one to the ring to cut it off; when another guild already has the carrier
  *          in hand and we are far, to the ring instead (어부지리);
  *   우리 단상: two in the ring, one out at the nearest guild coming (요격);
@@ -9940,7 +9940,7 @@ function grandPlanFree(W, team, P, set) {
       P.gate = grandGateOf(W, team);
     }
     const g = P.gate, face = [Math.sign(g.inner[0] - g.front[0]), Math.sign(g.inner[1] - g.front[1])];
-    set(sqs[0], g.front[0], g.front[1], 'gate', { obj: g, face }, `${g.name} 부숴요! 딜러는 문, 탱은 앞에서 막아요!`);
+    set(sqs[0], g.front[0], g.front[1], 'gate', { obj: g, face }, `${g.name} 부숴요! 공격수는 문, 탱은 앞에서 막아요!`);
     set(sqs[1], g.front[0], g.front[1], 'gate', { obj: g, face }, null);
     // 견제: the nearest other guild's crowd within 12 of our gate.
     let rival = -1, rn = 0;
@@ -11573,7 +11573,7 @@ function sideProgress(W) {
     const rv = W.revivesLeft === undefined ? '' : W.heroOut ? '부활 소진' : `남은 부활 ${W.revivesLeft}회`;
     if (b) return [{ k: n / all, text: `공격대 ${n}/${all}` }, { k: 0, text: rv, plain: true }];
     return [{ k: n / all, text: `공격대 ${n}/${all}` },
-      { k: bk, text: b ? `${name(1)} ${Math.ceil(bk * 100)}%, ${(G.phase || 0) + 1}/3페이즈${G.enraged ? ' (광폭화)' : ''}${W.shield ? ' (보호막)' : ''}` : G.cleared ? `${name(1)} 처치!` : `${name(1)} 등장 ${Math.max(0, Math.ceil(A.RAID_BOSS_AT - G.t))}초` }];
+      { k: bk, text: b ? `${name(1)} ${Math.ceil(bk * 100)}%, ${(G.phase || 0) + 1}/3단계${G.enraged ? ' (광폭화)' : ''}${W.shield ? ' (보호막)' : ''}` : G.cleared ? `${name(1)} 처치!` : `${name(1)} 등장 ${Math.max(0, Math.ceil(A.RAID_BOSS_AT - G.t))}초` }];
   }
   if (W.mode === 'capture') return [0, 1].map(t => ({ k: W.score[t] / W.def.target, text: `${name(t)} ${W.score[t]}점` }));
   if (W.mode === 'commander') return [0, 1].map(t => ({ k: hpk(W.teams[t].cmd), text: `${name(t)} 대장 ${Math.round(hpk(W.teams[t].cmd) * 100)}%, 처치 ${Math.floor(W.score[t])}` }));
@@ -11774,7 +11774,7 @@ function shrineTick(W, dt) {
   const who = n0 ? 0 : n1 ? 1 : -1;
   if (who < 0) { s.prog *= Math.max(0, 1 - dt * 0.5); return; }
   const n = who === 0 ? n0 : n1;
-  // The hero's own hand on it counts most (its 서포터 more): the gift is the hero's to go and take.
+  // The hero's own hand on it counts most (its 책사 more): the gift is the hero's to go and take.
   const heroK = who === 0 && heroIn(W, s.x, s.y, SHRINE.r) ? (W.role === 'support' ? 1.8 : 1.4) : 1;
   const sgn = who === 0 ? -1 : 1;
   if (Math.sign(s.prog) === -sgn) s.prog = 0;
@@ -12002,7 +12002,7 @@ function momentsHtml(W) {
   const hs = highlights(W), rows = W.result && W.result.rows;
   const foe = W.jaeng || W.grand ? (W.rank || []).find(t => t !== 0) : 1;
   const m0 = rows && mvpOf(W, rows, 0), m1 = rows && foe !== undefined && mvpOf(W, rows, foe);
-  const mv = [m0 && `우리 MVP ${titleHtml(m0.title, true)}<b>${m0.name}</b> (${m0.role}, ${m0.why})${m0.hero ? ' ★' : ''}`, m1 && `상대 MVP ${titleHtml(m1.title, true)}${m1.name} (${m1.role}, ${m1.why})`].filter(Boolean).join(', ');
+  const mv = [m0 && `우리 으뜸 ${titleHtml(m0.title, true)}<b>${m0.name}</b> (${m0.role}, ${m0.why})${m0.hero ? ' ★' : ''}`, m1 && `상대 으뜸 ${titleHtml(m1.title, true)}${m1.name} (${m1.role}, ${m1.why})`].filter(Boolean).join(', ');
   const ms = hs.map(m => `<span class="${m.hero ? 'mo-hero' : m.team === 0 ? 'mo-ours' : m.team > 0 ? 'mo-foe' : ''}">${clockWords(m.t)} ${m.text.replace(/「([^」]+)」/g, (_, t) => titleHtml(t, true))}</span>`).join(' ');
   return (mv ? `<div class="wr-sub">${mv}</div>` : '') + (ms ? `<div class="wr-sub mo-list"><b>결정적 순간</b> ${ms}</div>` : '');
 }
