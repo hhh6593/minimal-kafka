@@ -1487,8 +1487,10 @@ function buildStages() {
       const b = document.createElement('button');
       b.className = 'raid stagecard' + (open ? '' : ' locked') + (s === pickedStage ? ' on' : '');
       const { pool, boss } = stageMonsters(s);
-      // The boss's picture where the build has one, else the ground's strongest monster.
-      const face = monsterById[boss.id] ? boss.id : (pool[pool.length - 1] || {}).id;
+      // The boss's picture where the build has one, else the ground's strongest monster. (보이는 것 = 맞는 것 2026-12-05, 사용자 "수미산 하늘길
+      // 보스랑 사냥터 표기랑 다름": stageMonsters gives { m, name }, so boss.id was never there — every card showed the crowd's biggest,
+      // 하늘길's 여섯 날개 데바 for a boss that comes as the 깃털 갑주 뇌신병; now the boss that comes)
+      const face = boss.m && monsterById[boss.m.id] ? boss.m.id : (pool[pool.length - 1] || {}).id;
       const rec = chosenClass ? huntRec(s, chosenClass) : 0, ru = rec && huntUnder(pow, rec);
       const recTag = rec ? ` <small class="rec" style="color:${REC_TONE[ru.r >= 1 ? 'ok' : ru.r >= HUNT_REC.under[1][0] ? 'near' : 'low']}">권장 ${manText(rec)}</small>` : '';
       b.innerHTML = `<img src="${monFace(face)}" alt=""><div><b>${s.name} <small>Lv ${s.lv}</small>${recTag}</b>`
@@ -1723,7 +1725,7 @@ function stageInfo() {
   $('#stage-info').innerHTML = `<h3>${s.name}</h3><div class="lv">난이도 ${'★'.repeat(Math.min(5, 1 + Math.floor(i / 3)))}, 적정 Lv ${s.lv}</div>
     ${recLine(s)}<p>${s.intro}</p>
     <div class="mons">${show.map(m => `<img src="${monFace(m.id)}" alt="">`).join('')}</div>
-    <div class="boss">보스: <b>${boss.name}</b></div>${lootLine(s.id)}
+    <div class="boss">${boss.m && monsterById[boss.m.id] ? `<img src="${monFace(boss.m.id)}" alt="">` : ''}<span>보스: <b>${boss.name}</b></span></div>${lootLine(s.id)}
     <div class="state${progress.cleared[s.id] ? ' done' : ''}">${progress.cleared[s.id] ? '정복한 사냥터'
       : open ? '도전 가능한 사냥터' : `잠김: ${lockReason(i)}`}</div>`;
   // 사냥 기믹: a ground conquered before, three ways in; its 숙련 ★.
@@ -6603,7 +6605,11 @@ const BAL = {
   // 심연의 땅 two). Plain ×hp[id], champions·leaders ×√ of it; each kill's spoils ×√ of it too (rewardK through crowdN: fewer kills a
   // minute). The boss is matched to the hero's blow (hunt.js PACE.boss) and the gauge's 힘지수 reads the old life: neither moves.
   // Every deep ground's bite ×dmg (성장 로드맵: the gear made for 명부도 fell 3 runs in 4, 도올의 틈 the 2차 전설 ★5 2 in 2).
-  deep: { hp: { ct_outskirts: 3, ct_ruins: 2.8, ct_front: 2.6, ct_downtown: 2.4, ab_chapel: 2, ab_dungeon: 2, ab_cathedral: 2 }, dmg: 0.75 },
+  deep: { hp: { ct_outskirts: 3, ct_ruins: 2.8, ct_front: 2.6, ct_downtown: 2.4, ab_chapel: 2, ab_dungeon: 2, ab_cathedral: 2,
+    // (권장 재조정 2026-12-05, 사용자 "전사라서 그런지 몰라도 타격 맞아도 별로 아프지도 않고": 천축·서라벌은 권장 전투력에서 잡몹 2.5대, 맞는 한 대가
+    //  체력의 4~6%, 최저 체력 57% — 같은 권장의 이계 도심(5.7대, 8.5%)보다 한참 쉬웠다. 두께 천축 1.4·서라벌 1.6, 무는 힘 ×bite)
+    in_oasis: 1.4, in_naga: 1.4, in_deva: 1.4, sr_toham: 1.6, sr_hwangnyong: 1.6, sr_wolseong: 1.6 }, dmg: 0.75,
+    bite: { in_oasis: 1.1, in_naga: 1.1, in_deva: 1.1, sr_toham: 1.2, sr_hwangnyong: 1.2, sr_wolseong: 1.2 } },
 };
 // (GEAR_PERF·gearPerf·gearPerfHp·cpScale: items.js — war.js reads the same 전투력 scale)
 /** The rank a ground is made for (0: none — the grounds' own drops). */
@@ -6618,11 +6624,17 @@ function mobBal() {
   if (G.mobBal) return G.mobBal;
   const M = BAL.mob, L = G.level, f = Math.max(0, Math.min(1, (L - M.from) / (M.to - M.from))), r = perfRank(G.stage);
   const hp = r ? M.deepHi * gearPerf(r) : M.lo + (M.hi - M.lo) * f; // (the deep grounds: deepHi × the curve — at hi × the curve a 주술사 in 불멸 fell on 용암 대성당 2/2, at 1.6 a 전사 in 이계 장비 on the 도심 2/2)
-  return (G.mobBal = { hp, dmg: (M.dmgLo + (M.dmgHi - M.dmgLo) * f) * (r ? gearPerfHp(r - BAL.armorUnder) * BAL.deep.dmg : 1), xp: M.xpLo + (M.xpHi - M.xpLo) * f,
+  return (G.mobBal = { hp, dmg: (M.dmgLo + (M.dmgHi - M.dmgLo) * f) * (r ? gearPerfHp(r - BAL.armorUnder) * BAL.deep.dmg * (BAL.deep.bite[G.stage.id] || 1) : 1), xp: M.xpLo + (M.xpHi - M.xpLo) * f,
     thick: BAL.deep.hp[G.stage.id] || 1, thickElite: Math.sqrt(BAL.deep.hp[G.stage.id] || 1) });
 }
 function dangerPar(stage) {
   const L = stage.level !== undefined ? stage.level : STAGES.indexOf(stage);
+  // (권장 재조정 2026-12-05: 천축의 앞 둘은 이 식의 기준(5.6만·6.7만)이 data.js recPower(7.2만·7.7만)보다 낮아, 권장이 기준으로 깎여 5.6만으로
+  //  보였고 권장에 닿은 영웅이 이미 위험도 I~II였다(봇: 8.7만 전사가 샘골·사원에서 쓰러짐). recPower가 있는 땅은 기준을 그 parFloor배 위로)
+  if (stage.recPower) return Math.max(dangerParOf(stage, L), Math.round(stage.recPower * HUNT_REC.parFloor));
+  return dangerParOf(stage, L);
+}
+function dangerParOf(stage, L) {
   return cpScale(DANGER.par * (1 + 0.1 * L) * Math.sqrt(4.5 + 0.5 * L) * (stage.abyss ? DANGER.abyss * (stage.deep || 1) : stage.deep ? DANGER.abyss * stage.deep : 1) * Math.sqrt(stage.ease || 1)); // (deep: 사흉수의 땅; cpScale: 전투력 counts the gear curve now — the par of a ground on the new scale)
 }
 /** The 위험도 a class meets on a ground: its 맞춤 (by power) and the one chosen (settings.dangerOff on it). */
@@ -6645,7 +6657,7 @@ function dangerOf(cls, stage) {
 //   noShield: a class with no shield counts its armour half instead (combatPower): the same gear reads about 6% lower on the deep grounds.
 // A raid is matched to its own 권장 already (war.js raidRecHpK on the boss's life): none here, nor a war, the 수련장.
 const HUNT_REC = {
-  from: 6, k0: 0.62, kL: 0.013, kMax: 0.8, parK: 1, noShield: 0.94, round: 100,
+  from: 6, k0: 0.62, kL: 0.013, kMax: 0.8, parK: 1, noShield: 0.94, round: 100, parFloor: 1.3,
   deep: {
     // (성장 로드맵: each ground asks the gear the grounds and raids before it give — docs 성장 로드맵 표)
     abyss: 70000, abyss2: 72000, abyss3: 74000, abyss4: 76000, cow: 78000, // 끝없는 지옥 (2차 전설 ★5 7.3만으로 들어가 심연 고유·환인방패)
@@ -6655,6 +6667,9 @@ const HUNT_REC = {
   },
   // [전투력 / 권장, 주는 피해 ×, 받는 피해 ×], straight lines between, the last row the floor
   under: [[1, 1, 1], [0.85, 0.85, 1.15], [0.7, 0.65, 1.35], [0.5, 0.4, 1.6]],
+  // 깊은 땅 (deep·recPower의 권장): 더 가파르게 (권장 재조정 2026-12-05, 사용자 "전투력 11만 던전 갔는데 8만7천으로 몹들 그냥 녹네": 지하 감옥 권장의
+  // 79%가 주는 피해 −22%, 받는 피해 +22%뿐이라 맞는 한 대가 체력의 6.5%(봇 전사) — 권장 아래는 분명히 위험하게, 권장에서는 그대로)
+  underDeep: [[1, 1, 1], [0.95, 0.9, 1.12], [0.9, 0.78, 1.28], [0.8, 0.58, 1.65], [0.7, 0.45, 2], [0.5, 0.3, 2.6]],
 };
 /** A hunting ground's 권장 전투력 for a class (0: none — the first grounds, a raid, a war). */
 function huntRec(stage, cls = null) {
@@ -6665,9 +6680,9 @@ function huntRec(stage, cls = null) {
   if (rec && (R.deep[stage.id] || stage.recPower) && cls && !hasShield(cls.id)) rec *= R.noShield;
   return rec ? Math.round(Math.min(rec, par * R.parK) / R.round) * R.round : 0;
 }
-/** The 권장's toll on a hero of power pow: { r, dealt, taken } (1, 1 at or over the 권장). */
-function huntUnder(pow, rec) {
-  const U = HUNT_REC.under, r = rec ? pow / rec : 1;
+/** The 권장's toll on a hero of power pow: { r, dealt, taken } (1, 1 at or over the 권장); deep: the deep grounds' steeper curve. */
+function huntUnder(pow, rec, deep = false) {
+  const U = deep ? HUNT_REC.underDeep : HUNT_REC.under, r = rec ? pow / rec : 1;
   if (r >= 1) return { r, dealt: 1, taken: 1 };
   for (let i = 1; i < U.length; i++) {
     const [a, da, ta] = U[i - 1], [b, db, tb] = U[i];
@@ -6676,11 +6691,15 @@ function huntUnder(pow, rec) {
   const z = U[U.length - 1];
   return { r, dealt: z[1], taken: z[2] };
 }
+/** A deep ground's 권장 (the table or data.js recPower): the steeper toll under it. */
+function recDeep(stage) {
+  return !!(stage && (HUNT_REC.deep[stage.id] || stage.recPower));
+}
 /** The ground's 권장 for a class and its toll: { rec, pow, r, dealt, taken, tone } (tone: ok · near · low), or null. */
 function huntRecOf(cls, stage) {
   const rec = huntRec(stage, cls);
   if (!rec) return null;
-  const pow = combatPower(cls), u = huntUnder(pow, rec);
+  const pow = combatPower(cls), u = huntUnder(pow, rec, recDeep(stage));
   return { rec, pow, ...u, tone: u.r >= 1 ? 'ok' : u.r >= HUNT_REC.under[1][0] ? 'near' : 'low' };
 }
 const REC_TONE = { ok: '#1e6a10', near: '#9a6a00', low: '#9a1800' }, REC_TONE_HUD = { ok: '#7ee07a', near: '#ffd24a', low: '#ff6a4a' };
