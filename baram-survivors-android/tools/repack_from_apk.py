@@ -190,6 +190,7 @@ def main():
     yraid_add(gear, assets, man)
     ysetform_add(gear, assets, man)
     ext_props_add(gear, assets, man)
+    ywboss_add(gear, assets, man)
     ybgm_hq_add(gear, assets, man)
     floor_calm(assets)
     json.dump(man, open(mpath, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
@@ -509,6 +510,26 @@ def ext_props_add(gear, assets, man):
         shutil.copyfile(os.path.join(ea, v["file"]), os.path.join(d, v["file"]))
     man.setdefault("ui", {})["eprop"] = add
     print(f"{len(add)} breakable props from ext_props_add")
+
+
+def ywboss_add(gear, assets, man):
+    """쟁 월드 보스 (2026-12-05, GEAR_DIR/ywboss_add/: tools/worldboss_assets.py): 사용자가 준 GIF 넷(모래 뱀·흑기사·마수·흑금룡)을
+    구간마다 한 장씩 자른 무손실 WebP 시트를 assets/ywboss에, index.json을 매니페스트 wboss에 (web/js/worldboss.js가 그린다)."""
+    wa = os.path.join(gear, "ywboss_add")
+    ip = os.path.join(wa, "index.json")
+    if not os.path.isfile(ip):
+        return
+    add = json.load(open(ip, encoding="utf-8"))
+    d = os.path.join(assets, "ywboss")
+    os.makedirs(d, exist_ok=True)
+    n = 0
+    for info in add.values():
+        for e in info["segs"].values():
+            shutil.copyfile(os.path.join(wa, e["file"]), os.path.join(d, e["file"]))
+            e.pop("src", None)  # (the GIF's frame numbers: the tool's record, not the game's)
+            n += 1
+    man["wboss"] = add
+    print(f"{len(add)} world bosses, {n} sheets from ywboss_add")
 
 
 def ymat_add(gear, assets, man):
