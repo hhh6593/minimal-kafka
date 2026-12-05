@@ -16983,6 +16983,7 @@ function lifePlace(need = 3) {
     const cx = x * t + t / 2, cy = y * t + t - 4;
     if (townPortals().some(p => Math.hypot(p.x - cx, p.y - cy) < 90) || townDoors().some(d => d.area === T.area && Math.hypot(d.x - cx, d.y - cy) < 70)) continue;
     if (T.folk.some(n => Math.hypot(n.x - cx, n.y - cy) < 60)) continue;
+    if (T.life.beggar && Math.hypot(T.life.beggar.x - cx, T.life.beggar.y - cy) < 110) continue;
     if (T.life.scenes.some(s => Math.hypot(s.cx - cx, s.cy - cy) < 160)) continue;
     const F = lifeFlow(m, x, y, 11);
     const far = F.cells.filter(c => F.dist[c] >= 6);
@@ -17225,7 +17226,7 @@ function lifeActors() {
 // 마을 사람끼리 겹치지 않기 (2026-12-05, 사용자 "마을에서는 npc가 겹치면 안돼 그러면 길이 성사가 안되기도"): a step that
 // would take one into another (a scene's people, the passers-by, the standing folk, the hero) is not taken; it waits, and
 // after a while steps aside. Only in town: the hunts, raids and wars keep their crowds as they are. The dogs run free.
-const TOWN_BODY = { rx: 17, ry: 11 };
+const TOWN_BODY = { rx: 26, ry: 15 }; // (17·11 let two stand half inside each other: the figures are some 40px wide)
 function townBodies() {
   const out = lifeActors().filter(a => a.kind !== 'critter' && !a.gone && !(a.delay > 0));
   for (const w of T.walkers || []) if (!w.critter) out.push(w);
@@ -18591,7 +18592,21 @@ function leaveTraining() {
   enterTown(cls);
   // Back at the training ground's gate, not at the town's middle.
   const pt = townPortals().find(x => x.tab === 'training');
-  if (pt && T) { T.x = pt.x; T.y = pt.y + 50; T.fdx = 0; T.fdy = -1; T.warpLock = true; }
+  if (pt && T) { const q = townOpenNear(pt.x, pt.y + 50, pt); T.x = q[0]; T.y = q[1]; T.fdx = 0; T.fdy = -1; T.warpLock = true; }
+}
+/** An open place for the hero near (x, y): the nearest walkable one, a little off the gate `from` (2026-12-05: out of 수련장 the
+ *  hero was set 50px under its gate, which after the gate moved into the walled yard was on the wall, stuck). */
+function townOpenNear(x, y, from = null) {
+  if (!townBlocked(x, y) && (!from || Math.hypot(x - from.x, y - from.y) >= 36)) return [x, y];
+  for (let r = 12; r <= 240; r += 12) {
+    // below first (the way out of a gate is toward the viewer), then the sides, then above
+    for (const [dx, dy] of [[0, 1], [-1, 1], [1, 1], [-1, 0], [1, 0], [0, -1], [-1, -1], [1, -1]]) {
+      const nx = x + dx * r, ny = y + dy * r;
+      if (townBlocked(nx, ny) || (from && Math.hypot(nx - from.x, ny - from.y) < 36)) continue;
+      return [nx, ny];
+    }
+  }
+  return [x, y];
 }
 
 $('#train-reset').onclick = () => { if (G && G.training) trainReset(); };
@@ -18633,6 +18648,7 @@ $('#train-close').onclick = () => { if (G && G.training) leaveTraining(); };
 
 // Test: the training ground (a class by its index), a spell picked, the meter as numbers.
 window.__training = c => startTraining(CLASSES[c]);
+window.__leaveTraining = () => leaveTraining();
 window.__trainPick = (id, lv) => trainPick(id, lv);
 window.__trainSkills = () => (G && G.training ? trainSkills(G.cls) : []);
 window.__trainRead = () => {
