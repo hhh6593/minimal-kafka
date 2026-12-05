@@ -1,5 +1,5 @@
 {
- "_doc": "명품의 (docs/9cha_rules.md 「명품의」): 원작 스타일룸(넥슨 아바타 서버)의 명품의 의상과 한 벌의 등·머리 장식을 직업마다 하나씩, 그 직업 연 영웅에 레이어로. tools/myeongpum_assets.py가 읽는다. key = web/js/myeongpum.js의 키(레이어 이름 s_mp_<key>), cls = 입는 직업, kind = 'armor'(의상: 연 갑옷 자리), 'cape'(등), 'helmet'(머리). 이름은 tools/item_catalog.json의 원작 이름. maxw·outline·lift는 tools/cape_worn.json과 같다.",
+ "_doc": "명품의 (docs/9cha_rules.md 「명품의」): 원작 스타일룸(넥슨 아바타 서버)의 명품의 의상과 한 벌의 등·머리 장식을 직업마다 하나씩, 그 직업 연 영웅에 레이어로. tools/myeongpum_assets.py가 읽는다. key = web/js/myeongpum.js의 키(레이어 이름 s_mp_<key>), cls = 입는 직업, kind = 'armor'(의상: 연 갑옷 자리), 'cape'(등), 'helmet'(머리), 'weapon'(무기: 연 무기 자리, 원작 렌더의 손에 든 모습 그대로). 이름은 tools/item_catalog.json의 원작 이름. maxw·outline·lift는 tools/cape_worn.json과 같다.",
  "w_armor": {
   "item": "동명성왕신물갑주(남)",
   "cls": "warrior",
@@ -105,10 +105,10 @@
   "kind": "armor"
  },
  "cl_back": {
-  "item": "오방지신백호첨익",
+  "item": "오방지신청룡강림",
   "cls": "celestial",
   "kind": "cape",
-  "maxw": 76
+  "maxw": 70
  },
  "dk_armor": {
   "item": "월야산신의상(남)",
@@ -132,5 +132,66 @@
   "cls": "reaper",
   "kind": "cape",
   "maxw": 50
+ },
+ "w_weapon": {
+  "item": "동명성왕신검",
+  "cls": "warrior",
+  "kind": "weapon",
+  "maxw": 84
+ },
+ "r_weapon": {
+  "item": "목멱선화흑령염주",
+  "cls": "rogue",
+  "kind": "weapon"
+ },
+ "m_weapon": {
+  "item": "염운적호혈혼도",
+  "cls": "mage",
+  "kind": "weapon"
+ },
+ "p_weapon": {
+  "item": "풍운신령백록신목",
+  "cls": "poet",
+  "kind": "weapon",
+  "maxw": 64
+ },
+ "a_weapon": {
+  "item": "잔혹천사장미활",
+  "cls": "archer",
+  "kind": "weapon"
+ },
+ "l_weapon": {
+  "item": "호령창귀영조",
+  "cls": "lancer",
+  "kind": "weapon"
+ },
+ "mk_weapon": {
+  "item": "쌍사포효벽사의궤적",
+  "cls": "monk",
+  "kind": "weapon",
+  "maxw": 64
+ },
+ "md_weapon": {
+  "item": "시간여행자차원봉",
+  "cls": "magus",
+  "kind": "weapon",
+  "maxw": 60
+ },
+ "cl_weapon": {
+  "item": "오방지신백호첨익",
+  "cls": "celestial",
+  "kind": "weapon",
+  "maxw": 76
+ },
+ "dk_weapon": {
+  "item": "월야산신부채(양)",
+  "cls": "dokkaebi",
+  "kind": "weapon"
+ },
+ "rp_weapon": {
+  "item": "악마사냥꾼의낫",
+  "cls": "reaper",
+  "kind": "weapon",
+  "maxw": 74
  }
 }

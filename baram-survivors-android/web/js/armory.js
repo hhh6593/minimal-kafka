@@ -108,6 +108,9 @@ export function musinSetOf(g) {
   const a = g && /^cr_musin_armor_(\w+)$/.exec(g.armorSp || ''), c = g && /^cr_musin_cape_(\w+)$/.exec(g.capeSp || '');
   if (a && c && a[1] === c[1]) return { id: a[1], ...MUSIN_SET[a[1]] };
   const m = g && /^cr_mp_(\w+)_armor$/.exec(g.armorSp || '');
-  if (m && (g.capeSp === `cr_mp_${m[1]}_back` || g.helmetSp === `cr_mp_${m[1]}_back`)) return { id: 'mp_' + m[1], ...MUSIN_SET['mp_' + m[1]] };
+  if (m && (g.capeSp === `cr_mp_${m[1]}_back` || g.helmetSp === `cr_mp_${m[1]}_back`)) {
+    const k = (g.weaponSp === `cr_mp_${m[1]}_weapon` ? 'mp3_' : 'mp_') + m[1]; // (무기까지 세 부위: 한 줄 더)
+    return { id: k, ...MUSIN_SET[k] };
+  }
   return null;
 }
