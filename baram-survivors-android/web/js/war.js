@@ -446,6 +446,13 @@ function injectUi() {
   #jaeng-share { position: relative; height: 5px; margin-top: 2px; display: flex; background: rgba(0,0,0,0.6); }
   #jaeng-share i { display: block; height: 100%; }
   #jaeng-share span { position: absolute; left: 0; right: 0; top: 5px; text-align: center; font: 9px G9, sans-serif; color: #f4e2c0; text-shadow: 0 1px 0 #000; white-space: nowrap; }
+  /* 「쟁」 월드 보스: the boss's bar a row lower — its name and life on one line, the guilds' shares written on their strip (WB, wbFitK) */
+  body.jaeng #bossbar.wbb { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: baseline; padding: 1px 6px 3px; }
+  body.jaeng #bossbar.wbb > * { grid-column: 1 / -1; }
+  body.jaeng #bossbar.wbb #bb-name { grid-column: 1; grid-row: 1; text-align: left; }
+  body.jaeng #bossbar.wbb #bb-num { grid-column: 2; grid-row: 1; text-align: right; margin: 0; }
+  body.jaeng #bossbar.wbb #jaeng-share { height: 10px; margin-top: 2px; }
+  body.jaeng #bossbar.wbb #jaeng-share span { top: 0; font: 8px/10px G9, sans-serif; }
   #war-result .jr-guilds td:first-child { color: #ffd040; }
   #war-result .t3 td:first-child, #war-sb .t3 td:first-child { color: #6ab8ff; }
   #grand-hud { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 34px); transform: translateX(-50%); z-index: 20; pointer-events: none;
@@ -1201,7 +1208,7 @@ export const War = {
   mobSpot: () => mobSpot(),
   jaengBodies: () => jaengBodies(),
   /** 「쟁」 월드 보스 (game.js draw loop): its form's sheet at its feet; false when not drawn (the sheet not in yet). */
-  drawWb: (e, lx, ly) => wbDraw(A.ctx, e, A.G().t, e.x + (lx || 0) * 0.4, e.y + (ly || 0) * 0.4, { face: e.face || -1 }),
+  drawWb: (e, lx, ly) => wbDraw(A.ctx, e, A.G().t, e.x + (lx || 0) * 0.4, e.y + (ly || 0) * 0.4, { face: e.face || -1, k: e.wbK || 1 }),
   /** The bodies a raid mechanic (raidmech.js) falls on: the raid's party; in 「쟁」 every guild's fighters about the boss. */
   mechCrowd: () => { const G = A.G(), W = G.war; return W && W.jaeng ? (W.boss ? jaengBodies().filter(b => d2(b, W.boss) < WB.crowdR) : []) : G.party; },
   cam: (cx, cy) => {
@@ -1211,6 +1218,8 @@ export const War = {
     if (G.war.raid) return [cx, cy];
     // Test (__warCam = [x, y]): the camera on a spot of the field instead of the hero.
     if (window.__warCam) { cx = Math.round(window.__warCam[0] - VW / 2); cy = Math.round(window.__warCam[1] - VH / 2); }
+    // 「쟁」 월드 보스: lifted while it is on screen, its head clear of the boss's bar (wbLift)
+    else if (G.war.jaeng && G.war.wbBd) cy += wbLift(G, G.war, cx, cy, VW, VH);
     // 대항전 가이드: on the step's spot of the field.
     const gc = G.war.guideCam;
     if (gc && guideOpen()) { cx = Math.round(gc[0] - VW / 2); cy = Math.round(gc[1] - VH / 2); }
@@ -8594,7 +8603,23 @@ export const JAENG_MAPS = {
 // 쟁 신단 (엔드게임 2차): side ways between two camps, 9+ tiles from every seal, camp and the boss's altar (on the walk grids):
 // 왜국 the north road between the first and third camps, the south field, the east's lower road; 용궁 the north hall, the
 // west's middle, the east's south; 하늘 아래 the east corridor, the west and east stairs down to the seals.
-const JSHRINE_SPOTS = { bosspk_jp: [[39, 5], [30, 38], [68, 29]], bosspk_sea: [[44, 7], [20, 30], [46, 30]], bosspk_sky: [[63, 28], [12, 30], [80, 31]] };
+const JSHRINE_SPOTS = { bosspk_jp: [[39, 5], [30, 38], [68, 29]], bosspk_sea: [[44, 7], [20, 30], [46, 30]], bosspk_sky: [[63, 28], [12, 30], [80, 31]],
+  wb_hwatang: [[30, 4], [6, 19], [38, 36]] };
+// 「쟁」 월드 보스의 땅 (2026-12-05, 사용자 "네 모습의 재앙에 맞는 맵"): 네 모습의 재앙(worldboss.js)이 서는 「쟁」은 연의 화탕지옥
+// (kow_hell_01_underworld_02_02_hwatangjiok3, 사냥터 hwatang: 그림 assets/yhunt/hwatang_*, 걷는 칸 매니페스트 yhunt.hwatang)에서 —
+// 검은 허공에 뜬 잿빛 섬과 돌다리, 둑에 갇힌 끓는 용암 웅덩이: 모래무덤, 흑창, 핏날개, 흑금룡의 재앙이 내려앉는 곳. 사냥터의 그림과
+// 걷는 칸을 그대로 쓴다(새 그림 없음, 보이는 벽 = 막는 벽: 용암과 허공은 닫힌 칸). 45x61칸에 열린 칸 969 (옛 들판 2100~2500):
+// 보스는 가운데 위 섬(그 둘레 10칸 안 열린 칸 119, 왜국 들판 138), 세 진영은 왼쪽 위 섬과 아래 두 모서리(보스까지 걸음 37~48),
+// 봉인석은 두 진영 사이마다(왼쪽 가운데 섬, 아래 가운데, 오른쪽 위 다리목), 신단은 위 길, 왼쪽 섬, 오른쪽 섬.
+// 월드 보스가 서는 「쟁」에만 (wbOn); 옛 보스의 「쟁」은 제 들판 그대로. 음악은 지옥 레이드의 마지막 보스 곡(raid_abyss의 것).
+// dim: 땅을 검붉게 한 겹 (붉은 땅 위의 붉은 예고 바닥(blood, chaos)이 묻히지 않게, 레이드의 RAID_ARENA_DIM처럼): 땅 버퍼에 그릴 때 한 번
+// (drawGroundCached) — 프레임마다 드는 값은 없다.
+export const WB_FIELD = { id: 'wb_hwatang', dir: 'yhunt', map: 'hwatang', name: '화탕지옥 불구덩이', lair: [26, 16], camps: [[4, 8], [8, 46], [39, 51]],
+  seals: [[4, 31], [22, 50], [39, 13]], music: 'raid_raid_abyss', dim: 'rgba(14,4,10,0.26)' };
+/** A field's picture and walk grid in the manifest (the wars' and the 「쟁」's are ywar/; the world boss's 「쟁」 a hunting ground's, yhunt/). */
+const fieldOf = def => (A.M()[def.dir || 'ywar'] || {})[def.map || def.id];
+/** The prefix of a field's picture pieces (<dir>/<map>_<cx>_<cy>.<ext>). */
+const fieldPre = def => `${def.dir || 'ywar'}/${def.map || def.id}_`;
 // first: its first waking (after the seals have begun, before the boss); every: then; buff: its gift (the war's shrine kinds);
 // pts: its points to the guild that takes it (a seal held is 1 a second).
 const JSHRINE = { first: 50, every: 70, warn: 8, take: 5, r: 1.8, buff: 25, pts: 25 };
@@ -8642,25 +8667,26 @@ async function startJaeng(cls, role, opts = {}) {
   const tier = A.promo ? A.promo(cls.id) : 0;
   const wk = jaengWeek(tier, opts.week);
   const raid = A.RAIDS.find(r => r.id === (opts.raid || wk.raid));
-  const def = JAENG_MAPS[opts.map || wk.map];
-  const map = A.M().ywar && A.M().ywar[def.id];
+  // (월드 보스: 화탕지옥, WB_FIELD — its own map asked for (opts.map, the tests) or not in the build: the week's field as before)
+  const def = (opts.map ? opts.map === WB_FIELD.id : wbOn()) && fieldOf(WB_FIELD) ? WB_FIELD : JAENG_MAPS[opts.map || wk.map];
+  const map = fieldOf(def), pre = fieldPre(def);
   if (!raid || !map) return false;
   A.setChosenClass(cls);
   const loads = [];
-  for (const [path, bm] of mapBms) if (!path.startsWith(`ywar/${def.id}_`)) { if (bm && bm.close) bm.close(); mapBms.delete(path); }
+  for (const [path, bm] of mapBms) if (!path.startsWith(pre)) { if (bm && bm.close) bm.close(); mapBms.delete(path); }
   for (let cy = 0; cy * map.chunk < map.h; cy++)
     for (let cx = 0; cx * map.chunk < map.w; cx++) {
-      const p = `ywar/${def.id}_${cx}_${cy}.${map.ext || 'png'}`;
+      const p = `${pre}${cx}_${cy}.${map.ext || 'png'}`;
       if (!mapBms.has(p)) loads.push(sheetBitmap(p).then(bm => { if (bm) mapBms.set(p, bm); }));
     }
   for (const n of ['war_sealstone1', 'war_sealstone2', 'war_sealstone3', 'war_sealring', 'war_bossmark', 'war_bossaltar', 'war_totem', 'war_totem_r', 'war_brazier'])
     if (!A.images[`prop/${n}.png`] && (A.M().prop || {})[n]) loads.push(A.loadImage(`prop/${n}.png`));
   await aiLooksReady();
   await Promise.all(loads);
-  const boss = raid.boss || {};
+  const boss = raid.boss || {}, bossName = wbOn() ? WB_NAME : boss.name || raid.name; // (월드 보스: 그 이름으로 띠와 소개도)
   const stage = {
-    ...raid, raid: false, jaeng: true, id: 'jaeng_' + raid.id, raidId: raid.id, name: `쟁: ${boss.name || raid.name}`, war: def, terrain: 'war',
-    music: 'raid_' + raid.id, intro: `${def.name}에 ${boss.name || raid.name}이(가) 봉인되어 있다. 세 문파가 보스를 두고 다툰다.`, pages: raid.pages || [],
+    ...raid, raid: false, jaeng: true, id: 'jaeng_' + raid.id, raidId: raid.id, name: `쟁: ${bossName}`, war: def, terrain: 'war',
+    music: def.music || 'raid_' + raid.id, intro: `${def.name}에 ${bossName}이(가) 봉인되어 있다. 세 문파가 보스를 두고 다툰다.`, pages: raid.pages || [],
   };
   pendingWar = { def, role: ROLES[role] ? role : 'dps', side: 'atk', idle: !!opts.idle, looks: sessionLooks, jaeng: { wk, raid, practice: !!opts.practice, aiOnly: !!opts.aiOnly } };
   A.startRun(cls, stage);
@@ -8671,7 +8697,7 @@ function jaengSetup() {
   { const gk = document.getElementById('war-guide-open'); if (gk) gk.hidden = true; } // (대항전 가이드: the wars only)
   const G = A.G();
   const { def, role, jaeng } = pendingWar;
-  const M = A.M(), mp = M.ywar[def.id];
+  const mp = fieldOf(def);
   const W = G.war = {
     def: { ...def, name: '쟁', title: G.stage.name.replace('쟁: ', '') + ' 쟁탈전', time: JAENG.time },
     mode: 'bosspk', jaeng: true, teamIds: [0, 1, 2], role, side: 'atk', t: 0, left: JAENG.time, over: false,
@@ -9176,7 +9202,15 @@ function jaengRise(W, team, deaths) {
 // (mechCrowd). Its body is its form's (wbBody: foot tiles, the name over its head); the three guilds still race for its last blow.
 // Memory: one form's sheets at a time (the dragon's decode to some 75 MB) — the next warmed as the threshold nears, the last let go
 // once the new one stands; ywboss/ decoded off the thread (game.js PIC_BITMAP).
-const WB = { hpK: 0.7, warmAt: 0.07, crowdR: 14 };
+// 머리가 보스 막대 밑에 (2026-12-05, 사용자 "보스 머리가 보스 HP 막대 밑에 깔린다"): the forms are 230~430 game px tall and a phone's
+// screen some 410~480, the bar's lower edge about a hundred CSS px down. Three things together (wbFitK, wbLift, the bar's .wbb):
+// each form drawn at most so tall that it stands whole between the bar and a hero a step below it (the dragon at about 0.55~0.62
+// of its sheet on 915x412 · 780x360, the knight and the beast a little less, the serpent whole; its struck body (wbBody) the same);
+// the camera lifted, eased, while the boss is on screen so its head clears the bar (the hero kept above the lowest `low` CSS px);
+// the bar a row lower (the name and its life on one line, the guilds' shares on their strip).
+// barB: the bar's lower edge (CSS px, with a cast showing) reserved; heroRoom: game px under the boss's feet for a hero; headGap:
+// game px between its head and the bar; liftT: the camera's easing (s).
+const WB = { hpK: 0.7, warmAt: 0.07, crowdR: 14, barB: 98, low: 26, heroRoom: 40, headGap: 6, minK: 0.5, liftT: 0.3 };
 let wbInited = false;
 function wbOn() {
   if (window.__noWb) return false;
@@ -9185,13 +9219,39 @@ function wbOn() {
 }
 function wbWarm(ph) { const l = wbSheets(ph); if (l.length && A.picWarm) A.picWarm(l); }
 function wbFree(ph) { if (A.picDrop) for (const p of wbSheets(ph)) A.picDrop(p); }
-/** Its form's body: the tiles it stands on (foot), its height for the name and the bubble. */
+/** Its form's body: the tiles it stands on (foot), its height for the name and the bubble — at the scale it is drawn at (wbFitK). */
 function wbShape(W, e, ph) {
-  const G = A.G(), bd = wbBody(ph);
+  const G = A.G(), k = wbFitK(W, ph), bd = wbBody(ph, k);
+  e.wbK = k;
+  W.wbBd = bd;
+  W.wbFitVH = A.VH();
   e.foot = clamp(Math.round(bd.tw / 4), 1, 2);
   e.scale = Math.max(0.5, bd.h / Math.max(1, e.m.h || 48));
   G.bigBoss = e;
   G.phase = Math.min(2, ph);
+}
+/** The scale a form is drawn at on this screen: whole between the boss's bar and a hero a step below its feet (WB). */
+function wbFitK(W, ph) {
+  const VH = A.VH(), cv = A.boxOf(A.canvas), px = VH / Math.max(1, cv.height || VH); // (game px a CSS px)
+  const bar = document.getElementById('bossbar'), r = bar && A.boxOf(bar);
+  W.wbBarB = Math.max(WB.barB, r && r.height > 0 ? r.bottom - (cv.top || 0) : 0);
+  const room = VH - (W.wbBarB + WB.low) * px - WB.headGap - WB.heroRoom;
+  return clamp(room / wbBody(ph).h, WB.minK, 1);
+}
+/** The camera's lift (game px, ≤ 0) while the world boss is on screen: its head under the bar's lower edge, the hero kept in view; eased. */
+function wbLift(G, W, cx, cy, VW, VH) {
+  const b = W.boss, now = performance.now(), dt = Math.min(0.1, Math.max(0, (now - (W.liftAt || now)) / 1000));
+  W.liftAt = now;
+  let want = 0;
+  const bd = W.wbBd;
+  if (bd && b && b.wb && b.hp > 0 && !b.wb.dead && !G.dead) {
+    const px = VH / Math.max(1, A.boxOf(A.canvas).height || VH), top = (W.wbBarB || WB.barB) * px, head = b.y - bd.h - WB.headGap;
+    if (Math.abs(b.x - (cx + VW / 2)) < VW / 2 + bd.w * 0.25 && b.y > cy && b.y < cy + VH + TILE && head < cy + top)
+      want = Math.min(0, Math.max(head - top - cy, G.player.y + WB.low * px - VH - cy));
+  }
+  const l = W.wbLift || 0;
+  W.wbLift = Math.abs(want - l) < 0.5 ? want : l + (want - l) * (1 - Math.exp(-dt / WB.liftT));
+  return Math.round(W.wbLift);
 }
 function wbEnter(W, e) {
   const G = A.G();
@@ -9244,6 +9304,7 @@ function wbFrame(W, e) {
   if (wbInvuln(e, G.t)) e.guardT = Math.max(e.guardT || 0, G.t + 0.1);
   else if (e.hp > 0) { const c = wbClampHp(e, e.hp); if (c > e.hp) e.hp = c; }
   const ph = e.wb.ph;
+  if (W.wbFitVH !== A.VH() && !e.wb.cine) wbShape(W, e, ph); // (the screen turned or resized: the form fitted again)
   if (ph < WB_PHASES.length - 1 && W.wbWarmed < ph + 1 && e.hp / e.maxHp < WB_PHASES[ph].to + WB.warmAt) { W.wbWarmed = ph + 1; wbWarm(ph + 1); }
 }
 /** A blow on it (an AI's, raidHit; the hero's, War.scale): none while untouchable, into a DPS check's shield, never past a threshold. */
@@ -9773,6 +9834,8 @@ function jaengShares(W) {
     el.id = 'jaeng-share';
     bar.append(el);
   }
+  const wbb = !!(W && W.jaeng && W.wb && W.boss);
+  if (bar.classList.contains('wbb') !== wbb) bar.classList.toggle('wbb', wbb);
   if (!W || !W.jaeng || !W.boss) { el.hidden = true; return; }
   el.hidden = false;
   const all = W.bossMax || 1;
@@ -9789,13 +9852,14 @@ function jaengShares(W) {
 function jaengCard(cls, pr) {
   const tier = A.promo ? A.promo(cls.id) : 0, wk = jaengWeek(tier);
   const raid = A.RAIDS.find(r => r.id === wk.raid) || {}, boss = (raid.boss || {}).name || raid.name;
+  const wbf = wbOn() && !!fieldOf(WB_FIELD); // (월드 보스의 「쟁」: 화탕지옥에서)
   const st = jaengState(pr), left = Math.max(0, JAENG_PAID - st.paid);
   const all = new URLSearchParams(location.search).has('all');
   const locked = !all && !((pr.cleared || {}).royal && (pr.war || {}).won >= 1);
   const gate = (A.SINSU_GATE[wk.sinsu] || [])[0], open = !gate || (pr.raids || {})[gate];
   return {
-    jaeng: true, id: 'jaeng', name: '쟁', title: `월드 보스: ${boss}`, locked, practice: !left, wk,
-    desc: `${JAENG_MAPS[wk.map].name}에 봉인된 ${boss}을(를) 세 문파(${bigOn('jaeng') ? 16 : 12}명씩)가 다툰다. ${clockWords(JAENG.bossAt)} 봉인전(봉인석 셋) 뒤 보스가 깨어나고, 보스에 넣은 피해 몫(합 ${JAENG.pts.boss}점), 막타(+${JAENG.pts.last}), 봉인석, 다른 문파 처치( ${JAENG.pts.kill}, 도움 ${JAENG.pts.assist}), 광역기 끊기(+${JAENG.pts.cut})로 순위를 가린다. ${clockWords(JAENG.time)}이면 보스가 달아난다.`,
+    jaeng: true, id: 'jaeng', name: '쟁', title: `월드 보스: ${wbf ? WB_NAME : boss}`, locked, practice: !left, wk,
+    desc: `${wbf ? WB_FIELD.name : JAENG_MAPS[wk.map].name}에 봉인된 ${wbf ? WB_NAME : boss}을(를) 세 문파(${bigOn('jaeng') ? 16 : 12}명씩)가 다툰다. ${clockWords(JAENG.bossAt)} 봉인전(봉인석 셋) 뒤 보스가 깨어나고, 보스에 넣은 피해 몫(합 ${JAENG.pts.boss}점), 막타(+${JAENG.pts.last}), 봉인석, 다른 문파 처치( ${JAENG.pts.kill}, 도움 ${JAENG.pts.assist}), 광역기 끊기(+${JAENG.pts.cut})로 순위를 가린다. ${clockWords(JAENG.time)}이면 보스가 달아난다.`,
     more: `이번 주 보상 ${left}/${JAENG_PAID}회 남음 (월요일 초기화). 보상: 레이드주화, ${open ? A.MATS[wk.sinsu].name : `겁화의 파편 (${A.raidName(gate)}을 깨면 ${A.MATS[wk.sinsu].name})`}, 전, 1위 보스 상자(${boss} 세트 한 부위 50%, 코디 30%), 막타 상자`
       + (locked ? '<br><b style="color:#ff9a8a">왕궁 정복 + 문파대항전 1승 시 해금</b>' : ''),
   };
@@ -11099,16 +11163,18 @@ function drawMap(camX, camY) {
   }
   const c = m.chunk;
   // Into the ground's buffer (game.js drawGroundCached): painted again only as the view leaves it.
-  A.drawGroundCached(`war:${W.def.map || W.def.id}`, camX, camY, (g, x0, y0, w, h) => {
+  const pre = fieldPre(W.def);
+  A.drawGroundCached(`war:${pre}`, camX, camY, (g, x0, y0, w, h) => {
     let ok = true;
     for (let cy = Math.max(0, Math.floor(y0 / c)); cy * c < Math.min(m.h, y0 + h); cy++)
       for (let cx = Math.max(0, Math.floor(x0 / c)); cx * c < Math.min(m.w, x0 + w); cx++) {
-        const path = `ywar/${W.def.map || W.def.id}_${cx}_${cy}.${m.ext || 'png'}`, im = mapBms.get(path) || A.images[path];
+        const path = `${pre}${cx}_${cy}.${m.ext || 'png'}`, im = mapBms.get(path) || A.images[path];
         if (!im || !im.width) { ok = false; continue; }
         const sx = Math.max(0, Math.floor(x0 - cx * c)), sy = Math.max(0, Math.floor(y0 - cy * c));
         const sw = Math.min(im.width - sx, Math.ceil(x0 + w - cx * c - sx) + 1), sh = Math.min(im.height - sy, Math.ceil(y0 + h - cy * c - sy) + 1);
         if (sw > 0 && sh > 0) g.drawImage(im, sx, sy, sw, sh, cx * c + sx, cy * c + sy, sw, sh);
       }
+    if (W.def.dim) { g.fillStyle = W.def.dim; g.fillRect(x0, y0, w, h); }
     return ok;
   });
   // Test (__dbgWar.walls): the walk grid's closed tiles over the map, to hold against its walls.
@@ -11919,7 +11985,7 @@ function drawWarProp(W, b) {
     ctx.textAlign = 'center';
     drawLabel('정찰', b.x, b.y + 8, '#9ad8ff');
   } else if (b.wprop === 'wbCorpse') {
-    wbDraw(ctx, b.e, G.t, b.x, b.y, { face: b.e.face || -1 });
+    wbDraw(ctx, b.e, G.t, b.x, b.y, { face: b.e.face || -1, k: b.e.wbK || 1 });
   } else if (b.wprop === 'heroFocus') {
     focusMark(G, ctx, b.x, b.y - 1, b.y - 92);
   } else if (b.wprop === 'ghost') {
@@ -11953,11 +12019,12 @@ function mmRect(W) {
 }
 function mmBack(W) {
   const m = W.map;
-  return A.mmBackOf('war:' + (W.def.map || W.def.id), m.w, m.h, (g, s) => {
+  const pre = fieldPre(W.def);
+  return A.mmBackOf('war:' + pre, m.w, m.h, (g, s) => {
     let ok = true;
     for (let cy = 0; cy * m.chunk < m.h; cy++)
       for (let cx = 0; cx * m.chunk < m.w; cx++) {
-        const path = `ywar/${W.def.map || W.def.id}_${cx}_${cy}.${m.ext || 'png'}`, im = mapBms.get(path) || A.images[path];
+        const path = `${pre}${cx}_${cy}.${m.ext || 'png'}`, im = mapBms.get(path) || A.images[path];
         if (!im || !im.width) { ok = false; continue; }
         g.drawImage(im, cx * m.chunk * s, cy * m.chunk * s, im.width * s, im.height * s);
       }

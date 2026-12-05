@@ -4,7 +4,7 @@
 // 무적인 동안 새 모습이 등장(appear)하며 띠 글(banner)과 대사가 뜬다. 각 모습의 기술은 레이드 기믹(raidmech.js)의 낱말 그대로
 // (zone half·inout·outin·lines·clones·safe1, spread, stack, tower, buster, dps, pull, knock, shrink): 바닥에 미리 보이는 칸 = 맞는 칸.
 //
-// 아직 war.js에 잇지 않았다 (데이터와 그리기만). 이을 때 war.js가 부르는 것:
+// war.js(쟁)가 부르는 것:
 //   wbInit({ M, pic })            매니페스트와 그림 얻개(A.pic: 'ywboss/<file>' → 그림 또는 null)를 한 번. 시트가 빌드에 없으면 wbReady() false.
 //   wbStart(boss, t)              보스가 깨어날 때(bossWake): boss.wb 상태, 첫 모습의 등장. 반환: 첫 단계 사건(띠 글·대사).
 //   wbTick(boss, t)               매 프레임: 체력이 문턱을 넘으면 단계 전환을 시작하고 사건을 돌려준다 ({ kind: 'phase' | 'form', ... }).
@@ -12,7 +12,8 @@
 //   wbClampHp(boss, hp)           한 방에 두 모습을 건너뛰지 않게 — 다음 문턱(전환이 끝나기 전엔 지금 문턱) 아래로 못 내려감.
 //   wbPhaseOf(hpFrac)             0~3. wbPatterns(phase) 그 모습의 기술 목록, wbTimeline(phase) raidmech 꼴 시간표 {theme, gap, first, enrage, P}.
 //   wbAct(boss, anim, t)          기술을 풀 때 그 동작(예: 'sweep')을 한 번 틀고 그 길이(초)를 돌려줌. 기술 정의의 anim이 그 이름.
-//   wbDraw(ctx, boss, t, x, y, o) 발 자리(게임 px, drawMonster와 같은 좌표)에 지금 모습·동작의 장을 그린다. o: { alpha, face (-1 왼쪽, 1 오른쪽) }.
+//   wbDraw(ctx, boss, t, x, y, o) 발 자리(게임 px, drawMonster와 같은 좌표)에 지금 모습·동작의 장을 그린다. o: { alpha, face (-1 왼쪽, 1 오른쪽),
+//                                 k (그리는 배율: 쟁이 화면 높이에 맞춰 줄일 때. 맞는 몸 wbBody(phase, k)도 같은 배율) }.
 //   wbBody(phase)                 맞는 몸(게임 px [w, h], 칸 [tw, th]) — 보이는 것 = 맞는 것.
 //   wbSheets(phase)               그 모습의 시트 경로들 (단계 전에 미리 불러 두기: picWarm), 지나간 모습은 놓아도 된다.
 //   wbDie(boss, t)                마지막 쓰러짐 (흑금룡: 엎드려 무너짐).
@@ -129,10 +130,10 @@ export function wbSheets(phase) {
   const I = info(phase);
   return I ? Object.values(I.segs).map(e => 'ywboss/' + e.file) : [];
 }
-/** The body that is struck: the standing body's game px and tiles. */
-export function wbBody(phase) {
+/** The body that is struck: the standing body's game px and tiles (k: the scale it is drawn at, wbDraw's o.k). */
+export function wbBody(phase, k = 1) {
   const I = info(phase);
-  const [w, h] = I ? I.body : [200, 230];
+  const [w0, h0] = I ? I.body : [200, 230], w = w0 * k, h = h0 * k;
   return { w, h, tw: Math.max(2, Math.round(w / TILE)), th: Math.max(2, Math.round(h / TILE / 2)) };
 }
 
@@ -241,7 +242,7 @@ function frameOf(boss, t) {
   return { e, f, k: e.k || I.k, grow, alpha, I };
 }
 
-/** Draws the boss's current form and action, its foot at (x, y) in the caller's game-px space. o: { alpha, face, shadow }. */
+/** Draws the boss's current form and action, its foot at (x, y) in the caller's game-px space. o: { alpha, face, shadow, k }. */
 export function wbDraw(ctx, boss, t, x, y, o = {}) {
   if (!boss.wb) return false;
   const r = frameOf(boss, t);
@@ -249,7 +250,8 @@ export function wbDraw(ctx, boss, t, x, y, o = {}) {
   const im = pic('ywboss/' + r.e.file);
   if (!im) return false;
   const face = o.face ?? boss.face ?? -1, mirror = face * WB_PHASES[boss.wb.ph].face < 0;
-  return drawCell(ctx, im, r.e, r.f, r.k * r.grow, x, y, (o.alpha ?? 1) * r.alpha, mirror, o.shadow !== false ? r.I.foot_w : 0, boss.flash > 0 ? Math.min(1, boss.flash / 0.12) : 0);
+  const k = o.k || 1;
+  return drawCell(ctx, im, r.e, r.f, r.k * r.grow * k, x, y, (o.alpha ?? 1) * r.alpha, mirror, o.shadow !== false ? r.I.foot_w * k : 0, boss.flash > 0 ? Math.min(1, boss.flash / 0.12) : 0);
 }
 /** A form's effect-only segment (fx_burst, fx_swirl) `el` seconds in, its foot at (x, y). False once it has played. */
 export function wbFx(ctx, phase, seg, el, x, y, alpha = 1) {
