@@ -10113,34 +10113,33 @@ function dashArc(def, st, smite, bf, flip, x0, y0, x1, y1) {
 }
 
 /**
- * 살극's trail (data.js serpent; 연 홍보 그림 "차사강림 + 살극": behind the dashing 차사 a long dark segmented trail, red circles set
- * along it, snaking back over the way it came). No sheet of that trail was extracted (it would be in 연's Skills effect bundle with
- * the 차사's DeadlySlash/Advent prefabs), so it is laid from original pieces — an approximation: the black coil of k_ab_shadow
- * (연 심연 무기 15's shadow) a tile long, one every 0.55 tiles turned along the way, and 살극's own red swirl (DeadlySlash_Cast_Down,
- * k_rp_madness) half a tile across on every other one. Each a beat after the last from where it set out, so it follows the
- * hero to where it landed. 보이는 칸 = 맞는 칸: what stood on its tiles is cut (def.pathK).
+ * 살극's afterimages (data.js serpent; 연 홍보 그림 "차사강림 + 살극", 사용자 2026-12-05 "동그라미가 너무 작고 캐릭터를 감싸면서 잔상이 생기는
+ * 게 아니라 … 원이 겹치고"): the hero is seen to run the way (p.glide, SERPENT.perTile s a tile), and every SERPENT.step tiles along it,
+ * as it passes, 살극's own red circle (DeadlySlash_Cast_Down, k_rp_madness: the red swirl in its smoke ring, additive) forms round
+ * the hero's body — SERPENT.tiles across, bigger than the body — and is left there to play out and fade where it formed: a dense
+ * chain of big overlapping circles, each centred where the hero was, the newest round the hero on top. 보이는 칸 = 맞는 칸: the tiles
+ * under each circle (its middle and the four beside it) are cut (def.pathK of the blow), each foe once a leap.
  */
-const SERPENT = { body: 'k_ab_shadow', dot: 'k_rp_madness', step: 0.55, beat: 0.025, bodyTiles: 1.05, dotTiles: 0.62 };
+const SERPENT = { dot: 'k_rp_madness', step: 0.6, tiles: 1.75, perTile: 0.022, maxT: 0.1, alpha: 0.9 };
 function serpentTrail(def, st, smite, x0, y0, x1, y1) {
-  const L = Math.hypot(x1 - x0, y1 - y0) / TILE, run = G;
-  if (L < 0.8) return;
-  const n = Math.max(2, Math.min(12, Math.round(L / SERPENT.step))), rot = Math.atan2(y1 - y0, x1 - x0) + Math.PI / 2;
-  const body = M.fx[SERPENT.body] ? fxTiles(SERPENT.body, SERPENT.bodyTiles, 'sp') : null, dot = M.fx[SERPENT.dot] ? fxTiles(SERPENT.dot, SERPENT.dotTiles, 'sd') : null;
-  for (let i = 0; i < n; i++) {
-    const k = (i + 0.5) / n, x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k - 22, wob = Math.sin(i * 1.3) * 5;
-    later(i * SERPENT.beat, () => {
-      if (G !== run) return;
-      if (body) fxAt(body, x + wob * Math.cos(rot), y + wob * Math.sin(rot), { rot: rot + Math.sin(i) * 0.25, alpha: settings.calmFx ? 0.6 : 0.9 });
-      if (dot && i % 2 === 0) fxAt(dot, x, y, { alpha: settings.calmFx ? 0.6 : 1 });
-    });
-  }
-  if (!def.pathK || !st.dmg) return;
+  const L = Math.hypot(x1 - x0, y1 - y0) / TILE, run = G, p = G.player;
+  if (L < 0.8 || !M.fx[SERPENT.dot]) return;
+  const d = Math.min(SERPENT.maxT, L * SERPENT.perTile);
+  // (seen travelling the way, not popping: the circles form round it as it passes — glideAt, drawHero)
+  G.ghosts = [];
+  p.slide = null;
+  p.glide = { x0, y0, dx: x1 - x0, dy: y1 - y0, t: G.t, d };
+  const ring = fxTiles(SERPENT.dot, SERPENT.tiles, 'sgk'), n = Math.max(2, Math.round(L / SERPENT.step) + 1);
   const seen = new Set(), tile = (x, y) => [Math.floor(x / TILE), Math.floor((y - TILE / 2 + 6) / TILE)];
-  const [ex, ey] = tile(x1, y1);
-  for (let k = 0.2; k < 1; k += 0.1) {
-    const [tx, ty] = tile(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k);
-    if (tx === ex && ty === ey) continue;
-    for (const o of bodiesAt(tx, ty) || []) if (tkFoe(o) && !seen.has(o)) { seen.add(o); smite(o, st.dmg * def.pathK); }
+  for (let i = 0; i < n; i++) {
+    const k = i / (n - 1), x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k;
+    later(d * k, () => {
+      if (G !== run) return;
+      fxAt(ring, x, y - 24, { alpha: settings.calmFx ? 0.6 : SERPENT.alpha, rot: i * 0.9 });
+      if (!def.pathK || !st.dmg) return;
+      const [tx, ty] = tile(x, y);
+      for (const [ox, oy] of [[0, 0], ...DIRS]) for (const o of bodiesAt(tx + ox, ty + oy) || []) if (tkFoe(o) && !seen.has(o)) { seen.add(o); smite(o, st.dmg * def.pathK); }
+    });
   }
 }
 
@@ -11249,7 +11248,7 @@ function skillSheets(id, lv) {
   if (!d) return [];
   const base = d.yeon ? d.fx : d.modern && M.fx[d.modern] ? d.modern : d.promo === 4 && M.fx['new_' + id] ? 'new_' + id
     : d.fxs ? d.fxs[Math.min(lv || 1, d.fxs.length) - 1] : M.fx['s_' + id] ? 's_' + id : d.fx;
-  const ids = [base, d.fx, d.fx2, d.fxCast, d.fxShot, d.fxHit, d.fxAfter, d.landFire, ...(d.serpent ? [SERPENT.body, SERPENT.dot] : []), 'k_' + id, 'k_x_' + id + '_cast', 'k_x_' + id + '_hit', 'k_x_' + id + '_shot'];
+  const ids = [base, d.fx, d.fx2, d.fxCast, d.fxShot, d.fxHit, d.fxAfter, d.landFire, ...(d.serpent ? [SERPENT.dot] : []), 'k_' + id, 'k_x_' + id + '_cast', 'k_x_' + id + '_hit', 'k_x_' + id + '_shot'];
   return [...new Set(ids.filter(f => f && M.fx[f]))];
 }
 /** A fighter's plain blow seen as the hero's own is (plainAttack): a close-in class's slash on the struck, a far one's

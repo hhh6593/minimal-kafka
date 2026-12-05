@@ -925,7 +925,7 @@ export const SKILLS = {
   rp_resurrect: { promo: 5, cls: 'reaper', req: 21, name: '영기부활', kind: 'heal', fx: '125', heal: 28, cd: 13, shieldT: 3,
     desc: '영기로 몸을 되살려 체력을 회복하고 잠시 보호막을 두른다' },
   // 6차 일직
-  rp_deadly: { promo: 6, cls: 'reaper', req: 24, name: '살극', kind: 'strike', fx: '139', dmg: 48, cd: 3, range: 5, radius: 1, count: 2,
+  rp_deadly: { promo: 6, cls: 'reaper', req: 24, name: '참살극', kind: 'strike', fx: '139', dmg: 48, cd: 3, range: 5, radius: 1, count: 2,
     hitAt: 0.3, strongest: true, desc: '가장 강한 몬스터 둘(보스를 먼저)에게 죽음의 일격을 내리친다' },
   // 7차~9차: 연's other 차사 techniques
   rp_chain: { promo: 7, cls: 'reaper', req: 27, name: '영혼족쇄', kind: 'spell', fx: '115', dmg: 30, cd: 1.8, range: 7, count: 3, slow: 3, bind: 0.5,
@@ -1840,19 +1840,25 @@ for (const id of ['r_tudo', 'm_seonsim', 'cl_shatter', 'md_manafill', 'dk_wisp3'
 //     저승차사의 힘을 개방하여 무적상태로 돌진하며 적들을 무참히 난도질한다"): 연 Skill 21001101 (6차, SFX_Reaper_6th_DeadlySlash, icon
 //     Skill_Icon_21001100 = our skillicon rp_deadly). Untouchable while it runs, foe to foe in front (돌진 겨냥) up to four, 살극's own
 //     hit (DeadlySlash_Hit, k_rp_deadly) over each and round it, the fire of a 연 난무 (k_ab_spree, the hell raid's spree: black smoke
-//     and fire) where it lands; along each leap the dark trail with red circles (game.js serpentTrail) — an approximation: the
-//     promo's dark segmented trail is in no sheet extracted here, so it is laid from original pieces, the black coil of k_ab_shadow
-//     (연 심연 무기 15) and 살극's own red swirl (DeadlySlash_Cast_Down, k_rp_madness) small, cutting what it passes (pathK).
-//     It came in at 3차 in 무간업화's place (saves of 무간업화 and of 혼영난섬 are this); the 필살기 ladder's 살극 (ULT_TIERS rp_deadly) stays.
+//     and fire) where it lands; along each leap 살극's own red circle (DeadlySlash_Cast_Down, k_rp_madness) forms round the hero's
+//     body every 0.6 tiles as it is seen running the way, 1.75 tiles across, and stays to fade — big overlapping afterimages (game.js
+//     serpentTrail), cutting what stands under each (pathK). The promo's whole trail is in no sheet extracted here: built from 살극's
+//     own circle.
+//     6차, as in 연 (its 3차 place, 무간업화's, is 영혼족쇄 now — below). The 필살기 ladder's own 살극 (ULT_TIERS rp_deadly, 6~8차) is
+//     renamed 참살극 so the two are not one name.
 //   폭화분격 (rp_bomb, a fire god's seal and burn) → 혼백낙인: the red ring of 살극 closes on three foes and cuts them and round
 //     them (k_rp_deadly); no burn.
 Object.assign(SKILLS.rp_flash, { dmg: 18, cd: 2.2, range: 5, count: 2, arcPath: true, pathK: 0.35, landInv: 0.25,
   desc: '앞쪽의 가장 가까운 몬스터 곁으로 순식간에 파고들며 지나온 길을 푸른 초승달 섬광으로 가르고, 그 몬스터를 두 번 벤다. 연환: 쓸 때마다 35% 확률로 곧바로 다시 쓸 수 있고, 세 번까지 잇달아 터진다' });
-SKILLS.rp_phantom = { promo: 3, cls: 'reaper', req: 14, name: '살극', kind: 'hop', fx: 'k_rp_deadly', yeon: true, icon: 'rp_deadly', dmg: 20, cd: 3.4, range: 5, count: 4, radius: 1,
-  landInv: 0.3, runInv: true, serpent: true, pathK: 0.3, landFire: 'k_ab_spree', gap: 0.11, ck: 'blink',
-  desc: '저승차사의 힘을 열어 공격받지 않는 몸으로 앞쪽의 몬스터에서 몬스터로 넷까지 돌진하며 난도질한다. 지나간 길에는 붉은 원이 박힌 검은 잔영이 뒤따르며 그 길의 몬스터도 벤다' };
+SKILLS.rp_phantom = { promo: 6, cls: 'reaper', req: 24, name: '살극', pre: ['rp_crush', 3], kind: 'hop', fx: 'k_rp_deadly', yeon: true, icon: 'rp_deadly', dmg: 20, cd: 3.4, range: 5, count: 4, radius: 1,
+  landInv: 0.3, runInv: true, serpent: true, pathK: 0.25, landFire: 'k_ab_spree', gap: 0.11, ck: 'blink',
+  desc: '저승차사의 힘을 열어 공격받지 않는 몸으로 앞쪽의 몬스터에서 몬스터로 넷까지 돌진하며 난도질한다. 돌진하는 자리마다 몸을 감싸는 큰 붉은 원이 잔상으로 겹겹이 남아 그 자리의 몬스터도 벤다' };
 Object.assign(SKILLS.rp_inferno, { retired: true, was: 'reaper', cls: '-', pre: undefined, up: undefined });
-SKILL_ALIAS.rp_inferno = 'rp_phantom';
+SKILL_ALIAS.rp_inferno = 'rp_chain';
+// (3차, 사용자 2026-12-05 "살극은 원작처럼 6차로, 3차 자리는 원작의 다른 차사 기술로"): 영혼족쇄 (Redemption, 연 21001400) — 연 has no
+// 7~9차 for the 차사, so its 일반 techniques had been put there — comes down to 3차 in 무간업화's place (a bind, no fire). 7차 keeps
+// 영기방벽. A saved 무간업화 or 3차 혼영난섬 slot is 영혼족쇄 now; 살극 is 6차, as in 연 (6th_DeadlySlash).
+Object.assign(SKILLS.rp_chain, { promo: 3, req: 14, pre: ['rp_shot', 3] });
 Object.assign(SKILLS.rp_bomb, { name: '혼백낙인', fx: 'o_rp_bisa', fx2: 'k_rp_deadly', dot: undefined, fxs: null, tint: null, modern: null,
   desc: '몬스터 셋에 살극의 붉은 고리를 새긴다. 1.4초 뒤 고리가 닫히며 그 몬스터와 둘레를 벤다' });
 BRANCHES.reaper[0].ids.push('rp_phantom');
@@ -2043,7 +2049,7 @@ export const ULT_TIERS = {
   reaper: [
     ult('reaper', 'rp_ult', '차사강림', { mech: 'cleaveWave', main: 'k_rp_ult', mainSize: 260, hit: 'k_rp_cut', hitScale: 0.6, after: 'k_u_rp_ring', boss: 'rp_flash', k: 1 }),
     ult('reaper', 'rp_madness', '나선광륜', { echo2: 'k_rp_spiral', auraW: 320, echoCap: 2, aura: 'k_rp_asura', mech: 'rings', main: 'k_rp_madness', mainSize: 260, hit: 'h_ml_slash', boss: 'rp_asura', k: 1.15 }),
-    ult('reaper', 'rp_deadly', '살극', { echo2: 'k_rp_wind', aura: 'k_rp_crush', auraW: 220, open: 'k_rp_arrow', openW: 0.5, echoW: 220, mech: 'mark', main: 'k_rp_deadly', markScale: 1.4, hit: 'h_ml_wind', hitScale: 0.4, delay: 1.2, boss: 'rp_arrow', k: 1.3 }),
+    ult('reaper', 'rp_deadly', '참살극', { echo2: 'k_rp_wind', aura: 'k_rp_crush', auraW: 220, open: 'k_rp_arrow', openW: 0.5, echoW: 220, mech: 'mark', main: 'k_rp_deadly', markScale: 1.4, hit: 'h_ml_wind', hitScale: 0.4, delay: 1.2, boss: 'rp_arrow', k: 1.3 }),
     ult('reaper', 'rp_myeonggye', '명계의회랑', { cine9: 0.75, cutin: 'o_rp_ult9', desc: '생과 사를 오가는 순간과 마주한 공포로 화면의 모든 몬스터에게 매우 큰 피해를 주고, 잠시 어떤 공격도 받지 않는다', aura: 'k_x_rp_burst_cast', auraW: 260, echoN: 28, echoCap: 2.5, echoW: 200, fin: 'k_rp_gate', mech: 'vortex', main: 'k_rp_gate', cast: 'k_u_rp_redeem', burst: 'k_rp_gate', burstSize: 340, hit: 'h_ml_wind', hitScale: 0.4, hold: 1.3, boss: 'rp_burst', k: 1.5 }),
   ],
 };
