@@ -17668,6 +17668,7 @@ function heroFame() {
   }
   if (!wgrade && g.weapon >= 0 && g.weapon === dragonTier(cls)) wgrade = 'dragon';
   if (item && /없음$/.test(item)) item = null;
+  const itemLow = !!item && !wgrade && !g.weaponSp && (g.weapon | 0) <= 1; // (the first weapons: nobody envies a 목검)
   let cos = null;
   try { const w = wornCostume(cls.id), it = w && w.armor && costumeItems()[w.armor]; cos = it && it.name ? it.name : null; } catch (e) { cos = null; }
   const cleared = Object.keys(progress.cleared || {}).length;
@@ -17676,12 +17677,12 @@ function heroFame() {
   fame = { cls, cp, cpText: cp >= 10000 ? (cp / 10000).toFixed(1).replace(/\.0$/, '') + '만' : String(cp), tierI, tierName: FAME_TIERS[tierI][0],
     title, titleRank, item, wgrade, cos, cleared, newbie: cleared < 2 && tierI >= 5, vet: cleared >= 12,
     raid: raids.length ? raids[raids.length - 1].name : null, leagueI, leagueName: LEAGUE_TIERS[leagueI].name,
-    guild: progress.war ? HERO_GUILD : null, lastWon: last ? !!last.won : null };
+    itemLow, guild: progress.war ? HERO_GUILD : null, lastWon: last ? !!last.won : null };
   fame.famous = tierI <= 2 || titleRank === 2 || !!fame.raid || wgrade === 'myeongpum' || wgrade === 'final';
   return fame;
 }
 // the situations the town's own people (persona 'npc') speak in: those with townsfolk rows, and the plain greeting
-const REACT_NPC = new Set(['react.gear', 'react.cos', 'react.titleTop', 'react.awe', 'react.newbie', 'react.raid', 'town.greet']);
+const REACT_NPC = new Set(['react.gear', 'react.gearLow', 'react.cos', 'react.titleTop', 'react.awe', 'react.newbie', 'react.raid', 'town.greet']);
 /** The situations open to `a` now, weighted: [weight, situation, slots]. */
 function heroReactChoices(a) {
   const F = heroFame(), out = [], npc = a.pz === 'npc';
@@ -17696,11 +17697,12 @@ function heroReactChoices(a) {
     } else if (!F.guild) add(2.5, 'react.guildAsk');
   }
   const d = (a.tierI ?? 4) - F.tierI; // (positive: the passer-by is the weaker)
-  if (d >= 2) add(5, 'react.awe'); else if (d <= -1) add(4, 'react.grudge'); else add(1.5, 'react.peer');
+  // (a stronger one is grudging only toward a hero worth grudging; toward a 하수 it is kindly, or says nothing of power)
+  if (d >= 2) add(5, 'react.awe'); else if (d <= -1) { if (F.tierI <= 3) add(4, 'react.grudge'); else if (d <= -2) add(2, 'react.cpLow'); } else add(1.5, 'react.peer');
   if (F.tierI <= 2) add(4, 'react.cpHigh');
   if (F.tierI >= 5 && !F.newbie) add(2, 'react.cpLow');
   if (F.wgrade) add(6, 'react.' + F.wgrade);
-  if (F.item) add(F.wgrade ? 2 : 3.5, 'react.gear');
+  if (F.item) add(F.wgrade ? 2 : F.itemLow ? 2.5 : 3.5, F.itemLow ? 'react.gearLow' : 'react.gear');
   if (F.cos) add(3, 'react.cos');
   if (F.titleRank === 2) add(5, 'react.titleTop'); else if (F.titleRank === 1) add(2, 'react.title'); else if (F.newbie) add(2, 'react.titleNew');
   if (F.newbie) add(5, 'react.newbie'); else if (F.vet) add(2, 'react.vet');
