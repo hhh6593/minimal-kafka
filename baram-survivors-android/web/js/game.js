@@ -1,7 +1,7 @@
 import {
   CLASSES, SKILLS, PASSIVES, STAGES, MAX_SKILLS, MAX_PASSIVES, MAX_SKILL_LEVEL, MAX_PASSIVE_LEVEL, BOSS_AT, MINI_AT,
   CHAMPIONS_AT, FX, ELEMENTS, PROMOS, PROMO_NAMES, RAIDS, YEON_FX, RAID_BOSS_AT, RAID_LIMIT, GWOE_BEASTS, gwoeWeek, BRANCHES, PROMO_BONUS,
-  skillStats, skillName, levelText, isMend, movesSelf, MEND_FX, MEND_TUNE, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL, CLASS_TRAIT,
+  skillStats, areaCap, skillName, levelText, isMend, movesSelf, MEND_FX, MEND_TUNE, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL, CLASS_TRAIT,
   ROLE_NAMES, ROLE_GATE, MON_ROLE_ID, MON_ROLE_NAME, MON_STYLE_ID, MON_STYLE_NAME,
 } from './data.js';
 import { Audio } from './audio.js';
@@ -12191,7 +12191,8 @@ function castNow(skill, st) {
       const nf = M.fx[fxid];
       // It strikes as far as its picture is seen to spread, if that is past its own reach.
       const novaScale = nf && nf.cls === 'yeon' ? 1 : nf && nf.add ? 2.2 : 1.4;
-      const reach = Math.max(1, Math.floor(Math.max(st.radius || 0, nf && nf.cls === 'yeon' ? seenReach(fxReach, novaScale) : 0) + 1e-6));
+      // (기술 크기 상한 — data.js AREA_CAP: the picture's own spread no wider than the cap either)
+      const reach = Math.max(1, Math.min(areaCap(def.radius ? def : { ...def, radius: 1 }), Math.floor(Math.max(st.radius || 0, nf && nf.cls === 'yeon' ? seenReach(fxReach, novaScale) : 0) + 1e-6)));
       // 이펙트=판정: the burst drawn exactly over the square it strikes (2·reach+1 tiles round the hero; the old
       // ring of light copies out at the reach reached past it), striking while it stays.
       const life = fxAtSquare(fxid, reach * 2 + 1, 0, -24, { follow: true }, 'nv');
@@ -13056,7 +13057,9 @@ function tkNear(tx, ty, r) {
 }
 /** A utility skill's blow (its `hit`, grown as a spell's dmg grows: +15% a 단, 힘). */
 function tkHit(def, skill) {
-  return (def.hit || 0) * Math.pow(1.15, (skill.lv || 1) - 1) * (1 + 0.1 * (G.passives.power || 0));
+  // (기술 크기 상한: 반경이 상한에 걸려 덜 자란 만큼 — data.js AREA_CAP, areaK)
+  const ak = def.radius && skill.id && SKILLS[skill.id] === def ? skillStats(skill.id, skill.lv || 1, G.passives).areaK || 1 : 1;
+  return (def.hit || 0) * Math.pow(1.15, (skill.lv || 1) - 1) * (1 + 0.1 * (G.passives.power || 0)) * ak;
 }
 /** A looping picture kept for `life` seconds at (x, y) (or on the hero, follow). */
 function tkLoop(id, x, y, life, o = {}) {

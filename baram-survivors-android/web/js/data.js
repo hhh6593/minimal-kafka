@@ -1737,7 +1737,8 @@ Object.assign(SKILLS.m_shift, { kind: 'spell', range: 5, count: 1, desc: '마기
 // 무형검: 근접기인데 네 칸을 날아가는 검기였다 → 앞쪽 베기. 혼마염: 맞은 몬스터마다 크게 뜨던 저주 해골(k_m_curse)을 뺀다
 Object.assign(SKILLS.r_formless, { kind: 'cleave', depth: 2, max: 4 });
 Object.assign(SKILLS.m_coldveil, { fxHit: null, frac: 0.45 });
-Object.assign(SKILLS.p_seongi, { fxK: 0.5 });
+// (선기전도: 반경 5 → 15×15를 치고 그 반(7.5칸)만 그렸다. 이제 기술 크기 상한(AREA_CAP)으로 5×5를 치고 5×5를 그린다 — 보이는 범위 = 맞는 범위)
+Object.assign(SKILLS.p_seongi, { fxK: 1 });
 // 흑룡검풍: a passive in the original ([지속효과 마법]) — not a spell of the bar: 흑룡광참 brings it (wind9), and a saved
 // slot of it is 흑룡광참.
 Object.assign(SKILLS.w_hogi, { retired: true, was: 'warrior', cls: '-', pre: undefined, up: undefined, name: '흑룡검풍' });
@@ -2121,7 +2122,7 @@ export const PASSIVES = {
   power: { name: '힘', item: 'p_power', max: 5, desc: '모든 피해 +10%' },
   haste: { name: '지력', item: 'p_haste', max: 5, desc: '기술 재사용 대기 -8%' },
   speed: { name: '민첩', item: 'p_speed', max: 5, desc: '이동 속도 +8%' },
-  area: { name: '공력', item: 'p_area', max: 5, desc: '마법이 닿는 거리와 범위가 늘어난다' },
+  area: { name: '공력', item: 'p_area', max: 5, desc: '마법이 닿는 거리와 범위가 늘어난다 (범위 상한을 넘는 만큼은 피해로)' },
   magnet: { name: '노획', item: 'magnet', max: 5, desc: '떨어진 돈과 물건을 더 멀리서 줍는다' },
   armor: { name: '무장', item: 'p_armor', max: 5, desc: '방어 +2 (받는 피해가 줄어듭니다)' },
   mana: { name: '공력증강', item: 'potion', max: 5, desc: '마력 회복 +25%' },
@@ -2803,17 +2804,34 @@ function lowTier(s) {
   return !!s.radius && (s.promo ?? 0) <= LOW_TIER_MAX && s.kind !== 'screen';
 }
 
+// 기술 크기 상한 (2026-12-05, 사용자 "스킬 크기가 과하게 큰게 문제인거 같아. 9차보다 클 수는 있는데 너무 커서 문제"): 6차까지의 기술도
+// 공력(반경 +1)으로, 7·8차는 8단과 공력으로 7×7(336px, 780×360 화면 높이의 93%)·9×9까지 자랐다 — 족쇄화살·선풍화우·멸화참·패기발산….
+// 한 기술의 한 판(맞는 칸 = 그린 칸)은 필살기가 아니면 반경 AREA_CAP.r(5×5, 240px, 화면 높이 67%)까지 — +자도 같은 5칸 길이(그림이
+// 7×7 네모 칸에 맞춰 그려져 336px이었다) —, 9차는 AREA_CAP.r9(9×9). 비(rain)의 반경은 한 그림이 아니라 3×3 낙하가 흩어지는 곳이라 제외.
+// 9차의 aura9(def.radius + 1까지)·zone9(def.reach px)는 제 상한이 따로 있어 st.radius가 넓이를 정하지 않으니 제외(덤 피해 없음).
+// 넘친 반경은 피해로(areaK): 한 변이 줄어든 비율의 AREA_CAP.e 제곱 — 7×7→5×5가 LOW_TIER_K와 같은 ×1.2, 9×9→5×5 ×1.37, 많아야 ×1.4
+// (선기전도 15×15→5×5가 ×1.81이면 무리 피해 134%·한 마리 150%로 넘쳤다). 잰 것: 무리 40마리 피해 85~123%(가운데 101%), 한 마리 +5~45%.
+// skillStats 한 곳이라 영웅의 시전·castAs(공대원·대항전·레이드)·글(범위 N칸) 모두 같다.
+const NO_PASSIVE = { power: 0, haste: 0, area: 0 };
+export const AREA_CAP = { r: 2, plus: 2, r9: 4, e: 0.54, kMax: 1.4 };
+export function areaCap(s) {
+  if (!s || !s.radius || ['ult', 'rain', 'aura9', 'zone9'].includes(s.kind)) return Infinity;
+  return (s.promo ?? 0) >= 9 ? AREA_CAP.r9 : s.shape === 'plus' ? AREA_CAP.plus : AREA_CAP.r;
+}
+
 export function skillStats(id, level, p) {
   const s = SKILLS[id];
   const s0 = SKILLS[id];
   if (s0.evolved) level = 8;
   const l = level - 1;
+  const r0 = !s.radius ? 0 : s.radius + radiusGrow(s, level) + Math.floor(p.area / 3), rc = Math.min(r0, areaCap(s));
+  const areaK = r0 > rc ? Math.min(AREA_CAP.kMax, Math.pow((2 * r0 + 1) / (2 * rc + 1), AREA_CAP.e)) : 1;
   return {
     // A grown spell reaches as far as 8단 does, but strikes as a 5단 would: its own power is in
     // its shape (a triangle, the whole screen), not in a number grown four times over.
     // +15% a 단 (8단 is 2.7 times 1단).
     dmg: (s.dmg || 0) * Math.pow(1.15, s0.evolved ? 4 : l) * (1 + 0.1 * p.power) * (s.oneCast ? 1 + 0.25 * ((level >= 4) + (level >= 7)) : 1)
-      * (level >= 8 && lowTier(s) && !(s.kind === 'mark' || (s.count || 1) > 1) ? LOW_TIER_K : 1),
+      * (level >= 8 && lowTier(s) && !(s.kind === 'mark' || (s.count || 1) > 1) ? LOW_TIER_K : 1) * areaK,
     // A spell striking many (s.aoe, 스킬 2차 개편) quickens less with its 단 (3% a step, not 7%):
     // its weight is in the blow, not in its pace.
     cd: s.cd * Math.pow(s.aoe ? 0.97 : 0.93, l) * Math.pow(0.92, p.haste),
@@ -2822,7 +2840,8 @@ export function skillStats(id, level, p) {
     // Only a spell that already strikes an area grows it; a single blow stays single.
     // (one more tile only at 8단, and none for a spell that already lays several areas at once — 투도멸진's
     // marks, a rain of bursts: grown each at 4단 and 8단 they covered the screen, 사용자: 터무니없이 큼)
-    radius: !s.radius ? 0 : s.radius + radiusGrow(s, level) + Math.floor(p.area / 3),
+    radius: rc,
+    areaK, // (a blow that is not st.dmg — 가시·보호막 터짐의 hit — takes it too: game.js tkHit)
     // (s.oneCast: one blow as 연's own, however high its 단 — 광폭기조사, 사용자 2026-11-28: three rings at once
     // looked wrong. What the extra targets would have brought goes to the one blow instead, a quarter each.)
     count: (s.count || 1) + (s.oneCast ? 0 : (level >= 4) + (level >= 7)),
@@ -2847,6 +2866,11 @@ export function levelText(id, level) {
     parts.push(s.kind === 'summon' ? '소환 +1' : '대상 +1');
   if (s.range && (level - 1) % 3 === 0) parts.push('거리 +1칸');
   if (s.kind === 'cleave' && !s.depth && level % 4 === 0) parts.push('앞쪽 역삼각형이 한 줄 깊어진다');
+  else if (s.radius && level === 8 && radiusGrow(s, 8) && s.radius + 1 > areaCap(s)) {
+    // (기술 크기 상한: 자라지 못한 한 칸이 피해로 — AREA_CAP)
+    const up = Math.round((skillStats(id, 8, NO_PASSIVE).areaK / skillStats(id, 7, NO_PASSIVE).areaK - 1) * 100);
+    if (up > 0) parts.push(`피해 +${up}%`);
+  }
   else if (s.shape === 'plus' && level === 8 && radiusGrow(s, 8)) parts.push('+자 팔이 한 칸 길어진다');
   else if (s.radius && level === 8 && radiusGrow(s, 8)) parts.push('범위 +1칸');
   else if (s.radius && level === 8 && lowTier(s) && !(s.kind === 'mark' || (s.count || 1) > 1)) parts.push('피해 +20%');
