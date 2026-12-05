@@ -2585,6 +2585,23 @@ export const RAIDS = [
     monsters: ['y315519', 'y315520', 'y315521', 'y315522', 'y315523', 'y912015'], boss: { id: 'y912014', name: '선계의 백두선인', scale: 1.5 },
     patterns: ['rain', 'ring', 'cross', 'plus', 'eye'], patterns1: ['thunder', 'cloud'], patterns2: ['stomp', 'meteor'], fx: '140',
     intro: '백두산 위 선계의 주인. 하늘의 이치로 번개와 구름을 부린다. 가장 강한 레이드. 선계의 기운을 떨어뜨린다' },
+  // 이계의 문 (2026-12-05, 레이드 기믹; 사용자 "이계는 레이드가 따로 없어서 잘 활용하면 좋을 듯"): 이계의 도시 너머의 탑 둘 — 1층 강철 포격수,
+  // 꼭대기 이계의 기계 군주 (사용자 제공, 상호 사용허락을 받은 그림 i2·i1: tools/raid_ext_assets.py rx_ig_*). 땅은 이계의 도시 둘, 몬스터는
+  // 이계의 도시 것(우주복은 군주의 '이계 전투체'). 선계 다음, 사흉수탑 앞(권장 9.6만: 이계 방어구 끝과 사흉 2단 사이). 전리품: 이계의 핵(제 몫),
+  // 이계 재료, 이계 장비(우주복 2088·우주레이저건이 이 레이드에서도), 제 세트(avatar.js V8_RAIDS).
+  { id: 'raid_igye', v9: true, bgm: 'nx_23_Burning_the_passion', raid: true, title: '틈 너머의 군주', after: 'raid_heaven',
+    lines: { enter: '…틈을 넘어온 것들이로군. 이 탑은 내 공장이다. 너희도 부품이 되어라.', p1: '전투체들아, 출격하라! 침입자를 분해하라!',
+      p2: '출력 최대. 이 세계의 법칙 따위, 내 팔로 찢어 주마!', summon: ['생산 라인 가동!', '전투체 투입!'], kill: ['분해 완료.', '부품 하나 확보.'],
+      killHealer: '수리공부터 해체했다.', low: '출력이… 떨어진다… 이럴 리가…', enrage: '모든 안전장치 해제. 함께 녹아 버려라!', death: '이 세계의… 계산이… 틀렸…' },
+    name: '이계의 문 레이드', lv: '공대', terrain: 'y_ct_ruins', level: 29, open: 'ct_downtown',
+    monsters: ['ct_army', 'ct_suit', 'ct_shield', 'ct_space'], boss: { id: 'rx_ig_lord', name: '이계의 기계 군주', scale: 1 },
+    floors: [
+      { name: '1층 무너진 교차로', terrain: 'y_ct_ruins', monsters: ['ct_army', 'ct_rider', 'ct_space'], boss: { id: 'rx_ig_gunner', name: '강철 포격수', scale: 1 }, hp: 0.25,
+        patterns: ['charge', 'cross', 'meteor'], lines: { enter: '조준 완료. 일제 포격 개시.', death: '포신이… 녹는다…' } },
+      { name: '2층 군주의 공장', terrain: 'y_ct_downtown', monsters: ['ct_army', 'ct_shield', 'ct_captain', 'ct_space'] },
+    ],
+    patterns: ['laserline', 'cross', 'meteor', 'ring'], patterns1: ['laserline', 'plus'], patterns2: ['laserline', 'lava'], fx: '140',
+    intro: '이계의 도시 너머로 열린 틈의 탑. 강철 포격수를 넘어 꼭대기의 기계 군주를 잡는다. 이계의 핵을 떨어뜨린다' },
   // 신 용궁 탑 (2026-11-28): 연's 용궁 탑 (Maps_416501 kow_map_tower_yonggung01~04, its YEON_TOWER floors) for the empty
   // L19~26. A tower of four floors (game.js tower*): each of the first three has its gate guardian (연's 신 용궁 field
   // bosses, kind 'boss' while it stands, a share `hp` of the raid's life), its floor (terrain) and its sea's monsters;

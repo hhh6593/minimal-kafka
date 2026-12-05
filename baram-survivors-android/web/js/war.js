@@ -1161,6 +1161,8 @@ export const War = {
   jaengBodies: () => jaengBodies(),
   cam: (cx, cy) => {
     const G = A.G(), m = G.war.map, VW = A.VW(), VH = A.VH();
+    // (test, the raid GIFs: window.__raidCam — the camera between the boss and the hero, the boss's side weighed more)
+    if (G.war.raid && window.__raidCam && G.war.boss && G.war.boss.hp > 0) { const b = G.war.boss, p = G.player; return [Math.round(b.x * 0.75 + p.x * 0.25 - VW / 2), Math.round((b.y - 110) * 0.75 + p.y * 0.25 - VH / 2)]; }
     if (G.war.raid) return [cx, cy];
     // Test (__warCam = [x, y]): the camera on a spot of the field instead of the hero.
     if (window.__warCam) { cx = Math.round(window.__warCam[0] - VW / 2); cy = Math.round(window.__warCam[1] - VH / 2); }
@@ -1185,6 +1187,13 @@ export const War = {
   },
   raidSpot: (r0, r1) => raidSpot(r0, r1),
   raidLair: () => { const W = A.G().war; return freeNear(W, W.lair[0], W.lair[1], 1); },
+  // 레이드 기믹 (raidmech.js): the lair's tile, the hero's blows a second, a raider carried (a pull, a knock)
+  lairAt: () => A.G().war.lair.slice(),
+  heroRate: () => raidHeroRate(A.G().war),
+  // (the raid leader's call on a mechanic, and a raider's own word as it moves: the raid seen to read it)
+  mechCall: (kind, lines) => { const W = A.G().war; if (W && W.calls) call(W, 'mech_' + kind, 5, lines); },
+  mechTalk: (b, lines) => { const W = A.G().war; if (W && b && !b.dead && Math.random() < 0.5) talk(W, b, lines); },
+  mechPlace: (b, x, y) => { const W = A.G().war; if (W && !b.dead) placeBody(W, b, [x, y]); },
   raidOpen: (x, y) => { const W = A.G().war; return !W || open(W, x, y); }, // (game.js bossMove: a tile the raid's map walks)
   raidBossHp: () => raidBossHp(),
   hurt: (m, dmg, from) => raidHurt(m, dmg, from),
@@ -3234,6 +3243,7 @@ function holdsZone(W, b) {
   const x = b.tx, y = b.ty, team = b.team || 0, at = (zx, zy, r) => (Math.hypot(x - zx, y - zy) <= r ? { x: zx, y: zy, r } : null);
   let z = null;
   if (W.raid) {
+    if (b.hero && A.mechHolds && A.mechHolds()) return { x, y, r: 1 }; // (레이드 기믹: while a mechanic is on, the hero's own steps decide)
     const c = b.hero && W.tasks && W.tasks.cur;
     if (!c || G.t >= c.until) return null;
     if (c.kind === 'soak' && c.at) return at(c.at[0], c.at[1], 1.6);
@@ -6870,7 +6880,7 @@ function updateRaid(dt) {
 function dangerMap(W, G) {
   const last = G.marks.length ? G.marks[G.marks.length - 1] : null;
   const pl = W.pools && W.pools.length ? W.pools[W.pools.length - 1] : null;
-  const sig = G.marks.length + ':' + (last ? last.made : 0) + ':' + G.marks.filter(m => m.done).length + ':' + (W.pools ? W.pools.length : 0) + ':' + (pl ? pl.made : 0);
+  const sig = G.marks.length + ':' + (last ? last.made : 0) + ':' + G.marks.filter(m => m.done).length + ':' + (W.pools ? W.pools.length : 0) + ':' + (pl ? pl.made : 0) + ':' + (W.mechSig || 0);
   if (sig === W.dangerSig) return;
   W.dangerSig = sig;
   W.danger.clear();
@@ -6880,12 +6890,15 @@ function dangerMap(W, G) {
   }
   // 원소 장판 (주간 변주): the raiders step off them as off the red floor (a pool has its own `made`).
   for (const q of W.pools || []) for (const [x, y] of q.tiles) { const k = dk(x, y); if (!W.danger.has(k)) W.danger.set(k, q); }
+  // 레이드 기믹's lasting hazards (pools of blood, the closing dark): stepped off as the red floor
+  if (W.mechDanger) for (const [k, v] of W.mechDanger) if (!W.danger.has(k)) W.danger.set(k, v);
 }
 
 /** How close a fighter must stand to strike: a big boss can be struck from two tiles. */
 function reachOf(b, t) {
-  if (b.kit.range > 1) return b.kit.range + (t.kind === 'boss' ? 0.5 : 0);
-  return t.kind === 'boss' ? 1.3 + 0.6 * (t.baseScale || t.scale || 1) : 1.5;
+  // (레이드 기믹: a raid boss's body, t.foot tiles about its own, is struck from its edge)
+  if (b.kit.range > 1) return b.kit.range + (t.kind === 'boss' ? 0.5 + (t.foot || 0) : 0);
+  return t.kind === 'boss' ? (t.foot !== undefined ? t.foot + 1.4 : 1.3 + 0.6 * (t.baseScale || t.scale || 1)) : 1.5;
 }
 
 /** The nearest tile off the red floor (a melee fighter keeps within reach of its foe if it can). */
@@ -7041,7 +7054,7 @@ function raidHit(W, src, t, dmg) {
   }
   if (W.raid) {
     // A task's foe is the hero's to break: the raiders chip at a totem or the 광전사.
-    if (t.totem || t.berserk || t.shade) dmg *= 0.2; // (그림자 자객: the hero's to break, too — game.js HERO_HUNT)
+    if (t.totem || t.berserk || t.shade || t.mechAdd) dmg *= 0.2; // (그림자 자객: the hero's to break, too — game.js HERO_HUNT; 레이드 기믹's adds too)
     if (t.kind === 'boss') dmg = raidGuarded(W, dmg, 0.25);
     // 자리비움: a raid whose hero is away (its spells still firing by themselves) is a raid short of its leader's part —
     // the raiders' blows on the boss at half. With the hero now worth about three raiders of its 전투력 (RAID.heroU), the
@@ -7087,8 +7100,11 @@ function raidHurtK() {
  */
 function raidGuarded(W, dmg, ai = 1) {
   const G = A.G();
+  // (레이드 기믹's DPS check: its shield takes the blow whole, before any seal or totem; the raiders' at 0.4 of their weight)
+  if (W.shield && W.shield.kind === 'mech' && W.shield.hp > 0) { W.shield.hp -= Math.min(W.shield.hp, dmg * ai * (ai < 1 ? 0.4 : 1)); return 0; }
   if (W.tasks && W.tasks.cur && W.tasks.cur.kind === 'totem' && W.tasks.cur.list.some(e => e.hp > 0)) dmg *= 0.6;
   dmg *= sealGuard(W); // (심연 개편: 심연의 봉인이 서 있는 동안)
+  if (A.mechGuard) dmg *= A.mechGuard(); // (레이드 기믹: its shield adds standing)
   const sh = W.shield;
   if (sh && sh.hp > 0) {
     const take = Math.min(sh.hp, dmg * ai);
@@ -7497,6 +7513,7 @@ function raidTasks(W, dt) {
   }
   if (T.cur) return taskTick(W, T, dt);
   if (G.t < T.next) return;
+  if (A.mechBusy && A.mechBusy()) { T.next = G.t + 2; return; } // (레이드 기믹: no role task begun over the boss's mechanic)
   if (G.dead) { T.next = G.t + 1; return; }
   let kind = RAID_TASKS[role][Math.min(2, G.phase || 0)];
   if (G.phase >= 1 && T.alt % 2 === 1) kind = (T.alt >> 1) % 2 ? 'spread' : 'soak';
@@ -7867,7 +7884,7 @@ function rageBlast(bl) {
 // Now the boss hunts the hero itself (game.js HERO_HUNT: 노림수, 추적 낙인, 그림자 자객) by the raid's rung — none on the
 // raids up to 아이라바타, a little on 신 용궁 탑·지하국·선계, the most on 사흉수 → 아수라 → 암흑왕 → 피의 제단 — and rages
 // HERO_THREAT_RAGE × that sooner (피의 제단: 3:30, not 4:00). 사냥터 위험도 is not touched.
-const HERO_THREAT = { raid_yonggung: 0.25, raid_hell: 0.35, raid_heaven: 0.4, raid_sahyung: 0.65, raid_asura: 0.75, raid_amheuk: 0.85, raid_abyss: 1 };
+const HERO_THREAT = { raid_yonggung: 0.25, raid_hell: 0.35, raid_heaven: 0.4, raid_igye: 0.5, raid_sahyung: 0.65, raid_asura: 0.75, raid_amheuk: 0.85, raid_abyss: 1 };
 const HERO_THREAT_RAGE = 30;
 function heroThreat() {
   const G = A.G(), W = G && G.war;
@@ -7917,7 +7934,7 @@ function raidSpot(r0 = 4, r1 = 9) {
 function raidBossHp() {
   const G = A.G(), W = G.war;
   // (심연 개편: 피의 제단은 곁 섬을 오가는 만큼 덜; QA 2026-11-28: 사흉수·아수라·암흑왕은 최고 장비로도 절반이 시간 초과라 0.85 — data.js bossHpK)
-  return W.U * RAID_BOSS_U * (W.crowdK || 1) * (G.stage.bossHpK || 1) * raidRecHpK(W);
+  return W.U * RAID_BOSS_U * (W.crowdK || 1) * (G.stage.bossHpK || 1) * raidRecHpK(W) * (A.mechHpK ? A.mechHpK() : 1);
 }
 // (2026-11-30 권장 전투력: the boss's life by the hero's 전투력 against the raid's 권장 (items.js RAID_REC) — ×((권장 × at) / cp)^exp within lo…hi:
 //  at the 권장 ×0.75 (the floor), 10% under ×0.97, 20% under ×1.3, 30% under ×1.8. (exp 1.5·at 0.93 left the bots no gradient: 67% at the 권장

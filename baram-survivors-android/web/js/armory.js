@@ -88,6 +88,8 @@ export const ARMORY = [
   { id: 'cr_cape_heukryong', group: G_CAPE, kind: 'cape', legend: true, name: '흑룡의 망토', look: '몰락자망토', base: each(803713), pow: 14.5, opt: 'boss', mats: { hoehan: 8, kalpa: 20, scroll: 2 }, gold: 30000, needs: 'raid_hell' },
   // 신 용궁 탑 레이드 (2026-11-28): its 기묘한 진주 → 연's 해군 제독 망토 (803689, every class's 코디), now and then from the tower itself.
   { id: 'cr_cape_jedok', group: G_CAPE, kind: 'cape', legend: true, name: '해군 제독 망토', look: '몰락자망토', base: each(803689), pow: 14, opt: 'regen', mats: { jinju: 6, essence: 12, kalpa: 15, scroll: 2 }, gold: 26000, needs: 'raid_yonggung', dropFrom: ['raid_yonggung'] },
+  // 이계의 문 레이드 (2026-12-05, 레이드 기믹): its 이계의 핵 → 연's 용맹한 다크 임페리얼 검은날개 (803742, every class's 코디), now and then from the tower itself.
+  { id: 'cr_cape_imperial', group: G_CAPE, kind: 'cape', legend: true, name: '다크 임페리얼 날개', look: '몰락자망토', base: each(803742), pow: 15, opt: 'boss', mats: { igyecore: 6, igye: 8, kalpa: 20, scroll: 2 }, gold: 32000, needs: 'raid_igye', dropFrom: ['raid_igye'] },
 ];
 
 // ---------------- 사신수 무신 방어구 (after the 신수's own raid, out of its 성물)

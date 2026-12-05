@@ -187,6 +187,7 @@ def main():
     yfx_src_add(gear, assets, man)
     ytown_add(gear, assets, man)
     ymat_add(gear, assets, man)
+    yraid_add(gear, assets, man)
     ext_props_add(gear, assets, man)
     floor_calm(assets)
     json.dump(man, open(mpath, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
@@ -663,6 +664,32 @@ def yfx_src_add(gear, assets, man):
             for n in os.listdir(idir):
                 shutil.copyfile(os.path.join(idir, n), os.path.join(assets, "icon", n))
         print(f"{len(idx)} 격 sheets from {sub}")
+
+
+def yraid_add(gear, assets, man):
+    """레이드 기믹 (2026-12-05, GEAR_DIR/yraid_add/: tools/raid_ext_assets.py — 사용자 제공, 상호 사용허락을 받은 그림): 보스 기술 그림
+    fx "rx_*" (png here; webp_fx.py shrinks them with the rest) and the 이계 레이드의 보스·부하와 선계의 수호천 (yunit/<id>.webp, mon/<id>.png,
+    매니페스트 monsters·yunit 항목)."""
+    ra = os.path.join(gear, "yraid_add")
+    fd = os.path.join(ra, "fx")
+    if os.path.isfile(os.path.join(fd, "index.json")):
+        idx = json.load(open(os.path.join(fd, "index.json"), encoding="utf-8"))
+        for fid, v in idx.items():
+            shutil.copyfile(os.path.join(fd, fid + ".png"), os.path.join(assets, "fx", fid + ".png"))
+            man["fx"][fid] = v
+        man["fxWebp"] = [x for x in man.get("fxWebp", []) if x not in idx]
+        print(f"{len(idx)} raid sheets from yraid_add")
+    ud = os.path.join(ra, "yunit")
+    if os.path.isfile(os.path.join(ud, "index.json")):
+        idx = json.load(open(os.path.join(ud, "index.json"), encoding="utf-8"))
+        have = {x["id"] for x in man["monsters"]}
+        for mid, u in idx.items():
+            shutil.copyfile(os.path.join(ud, mid + ".webp"), os.path.join(assets, "yunit", mid + ".webp"))
+            shutil.copyfile(os.path.join(ra, "mon", mid + ".png"), os.path.join(assets, "mon", mid + ".png"))
+            man.setdefault("yunit", {})[mid] = {k: u[k] for k in ("cell", "foot", "anims", "cols", "foot_w", "ext", "hd") if k in u}
+            if mid not in have:
+                man["monsters"].append({"id": mid, "w": u["w"], "h": u["h"], "pages": [], "name": u["name"], "quick": False})
+        print(f"{len(idx)} raid units from yraid_add")
 
 
 def ysfx_add(gear, assets, man):

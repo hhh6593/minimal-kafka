@@ -9,6 +9,7 @@ import { GYEOK, STATUS, gyeokText, gyeokFor, dragonGyeok, baekGyeok, bulmyeolGye
 import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS } from './yeon_sounds.js';
 import { initWar } from './war.js';
 import { initHunt } from './hunt.js';
+import { initRaidMech } from './raidmech.js'; // 레이드 기믹 (2026-12-05): FF식 보스 타임라인
 import * as Abyss from './abyss.js'; // 심연 개편 (2026-11-28): 빛 지도·봉인된 보스 방·피의 제단
 import { CITY_ROLES, CITY_GROUNDS } from './city.js';
 import { CAPE_DROP, CAPE_GLOW } from './capes.js'; // 화려한 망토 (2026-11-29): 보스 드랍·위 단계의 빛
@@ -650,6 +651,7 @@ function runFxIds(cls, stage) {
   try { fxRefs(ultTier(cls.id, promoOf(cls.id)), out); fxRefs(ultLook(cls.id), out); } catch (e) { /* no tier */ }
   fxRefs(MELEE_LOOK[cls.id], out);
   if (stage) { fxRefs([stage.fx, 'new_' + stage.id], out); if (stage.boss) fxRefs(stage.boss, out); }
+  if (stage && stage.raid) fxRefs(RaidMech.fxIds(stage.id), out); // 레이드 기믹: the boss's themed pictures
   if (stage && !stage.raid && !stage.war && !stage.jaeng) fxRefs(ROLE_FX_IDS, out); // 몬스터 역할: 날아가는 것·자폭·소환
   return out;
 }
@@ -672,6 +674,7 @@ function runPics(cls, stage) {
   if (mons && mons.boss && mons.boss.beast) out.add(`beast/${mons.boss.beast}.png`);
   for (const d of Object.values(SKILLS)) if (d.beasts && d.cls === cls.id) for (const bk of d.beasts) if (bk && M.beast && M.beast[bk]) out.add(`beast/${bk}.png`);
   if (M.yunit && M.yunit[TRAIN_MOB]) out.add(`yunit/${TRAIN_MOB}.png`);
+  if (stage.raid) for (const id of RaidMech.units(stage.id)) if (M.yunit && M.yunit[id]) out.add(yunitPath(id)); // (레이드 기믹's own adds)
   return [...out];
 }
 /** The town's pictures for an area: its map and little map, its people, the statue. */
@@ -2001,7 +2004,8 @@ function free(tx, ty) {
   const p = G.player;
   return !occ.has(key(tx, ty)) && !crowd.has(key(tx, ty)) && !(p.tx === tx && p.ty === ty)
     && !(p.stepping && p.sfx === tx && p.sfy === ty)
-    && (!G.arena || Hunt.open(tx, ty)); // 사냥 기믹: a ground fought on 연's own map
+    && (!G.arena || Hunt.open(tx, ty)) // 사냥 기믹: a ground fought on 연's own map
+    && !(G.bigBoss && inFoot(tx, ty)); // (레이드 보스의 몸: none stands in it)
 }
 
 /** The tile under the hero's feet. */
@@ -2059,7 +2063,16 @@ function advance(b, dt) {
 }
 
 function tdist(a, b) {
-  return Math.hypot(a.tx - b.tx, a.ty - b.ty);
+  // (레이드 보스의 몸 (foot): a raid boss drawn two to three times larger stands on (2 foot + 1)² tiles — what is seen is what is hit)
+  const d = Math.hypot(a.tx - b.tx, a.ty - b.ty);
+  return a.foot || b.foot ? Math.max(0, d - (a.foot || 0) - (b.foot || 0)) : d;
+}
+/** Whether (tx, ty) is under a raid boss's body (its own tile aside). */
+function inFoot(tx, ty) {
+  const b = G.bigBoss;
+  if (!b || !(b.hp > 0) || !b.foot) return false;
+  const dx = Math.abs(tx - b.tx), dy = Math.abs(ty - b.ty);
+  return (dx || dy) && dx <= b.foot && dy <= b.foot;
 }
 
 function startRun(cls, stage, training = false) {
@@ -6813,14 +6826,14 @@ function raidSetup() {
  * The boss speaks: a box with its face, name and line over the chat, as an NPC's talk in the
  * client, and the line in the chat. kind: enter, p1, p2, summon, kill, low, enrage, death.
  */
-function bossSay(kind) {
+function bossSay(kind, lit = null) {
   const L = G.towerSt ? G.towerSt.lines : G.stage.lines; // (신 용궁 탑: a floor's guardian speaks its own)
-  if (!L || !L[kind]) return;
+  if (!lit && (!L || !L[kind])) return;
   if (kind === 'kill' || kind === 'summon' || kind === 'killHealer') {
     if (G.t - (G.saidAt || -99) < 8) return; // the taunts not too often
   }
   G.saidAt = G.t;
-  const text = Array.isArray(L[kind]) ? L[kind][Math.floor(Math.random() * L[kind].length)] : L[kind];
+  const text = lit || (Array.isArray(L[kind]) ? L[kind][Math.floor(Math.random() * L[kind].length)] : L[kind]);
   const b = G.enemies.find(e => e.kind === 'boss');
   if (b) b.bubble = { text: text.length > 14 ? text.slice(0, 13) + '…' : text, t: G.t };
   say(`${G.boss.name}: ${text}`, 'warn');
@@ -6903,7 +6916,11 @@ function raidSpawn(dt) {
     if (RW) {
       const yu = M.yunit && M.yunit[e.m.id], tall = (yu ? yu.foot[1] - 4 : e.m.h) * e.scale;
       e.baseScale = e.scale;
-      e.scale *= Math.max(1, Math.min(2.4, RAID_BOSS_TALL / Math.max(1, tall)));
+      // (레이드 기믹 2026-12-05, 사용자 "보스들 크기가 너무 작아서 위엄도 없어": by the raid's rung, and a body of tiles to match)
+      const want = raidBossTall(G.stage) * (G.towerSt ? 0.85 : 1);
+      e.scale = crispScale(e.scale * Math.max(1, Math.min(5, want / Math.max(1, tall))), (yu && yu.hd) || 1);
+      e.foot = want >= 300 ? 2 : want >= 200 ? 1 : 0;
+      G.bigBoss = e;
     }
     // Its bite takes a sixth of the hero's health.
     e.dmg = G.player.maxHp * 0.16 * raidK();
@@ -6915,6 +6932,7 @@ function raidSpawn(dt) {
     G.raidT = 4;
     G.waveT = t + 30;
     bossSay('enter');
+    if (RW) RaidMech.start(e);
     audio.play('boss');
     // The raid's own music plays on: no switch to the hunting grounds' boss track.
     G.shake = 0.6;
@@ -6987,7 +7005,7 @@ const BOSS_MOVE = { every: [10, 7.5, 6], rage: 0.75, first: 6, warn: { leap: 1.1
   raidShare: { leap: 0.3, charge: 0.25, blink: 0.25 }, len: 7, near: 6, open: 2.5, openK: 1.3 };
 const BOSS_MOVES = {
   raid_abyss: ['leap', 'blink'], raid_amheuk: ['blink', 'charge'], raid_asura: ['charge', 'leap'], raid_sahyung: ['leap', 'charge'],
-  raid_heaven: ['blink', 'leap'], raid_hell: ['charge', 'leap'], raid_yonggung: ['charge', 'blink'],
+  raid_heaven: ['blink', 'leap'], raid_igye: ['charge', 'blink'], raid_hell: ['charge', 'leap'], raid_yonggung: ['charge', 'blink'],
   sh_rift: ['charge', 'leap'], sh_beach: ['leap', 'blink'], sh_grave: ['charge', 'leap'], sh_afterlife: ['blink', 'leap'],
   ab_chapel: ['blink', 'charge'], ab_dungeon: ['charge', 'leap'], ab_cathedral: ['leap', 'charge'],
   ct_outskirts: ['charge', 'charge'], ct_ruins: ['leap', 'charge'], ct_front: ['charge', 'blink'], ct_downtown: ['blink', 'charge'],
@@ -7087,6 +7105,7 @@ function bossSignatureOf() {
 function bossSignature(b) {
   const t = G.t, S = BOSS_SIGNATURE;
   if (!(G.phase >= 2 || G.enraged) || G.dead || !(b.hp > 0) || b.stun > 0 || b.groggyT > t || b.openT > t) return false;
+  if (G.mech) return false; // (레이드 기믹: the raid's timeline has its own great blows)
   if (b.sigAt === undefined) b.sigAt = t + S.first;
   if (t < b.sigAt || t < (G.seqTill || 0)) return false;
   const sg = bossSignatureOf();
@@ -7165,6 +7184,7 @@ function bossBrain(b, dt, o) {
     banner(`${G.boss.name} 광폭화!`);
     b.dmg *= 1.3;
   }
+  if (G.war && G.war.raid && RaidMech.tick(b, dt)) return; // 레이드 기믹 (2026-12-05): its named casts (true while it casts)
   if (bossMove(b, dt)) return; // 보스 움직임 (2026-12-04): 도약·돌진·순간이동, 허점
   // Every six seconds the boss turns on someone: the warrior most, the hero next.
   G.aggroT -= dt;
@@ -7234,7 +7254,7 @@ function bossBrain(b, dt, o) {
   G.raidT -= dt;
   // One pattern at a time: a pattern of several waves runs out before the next begins.
   if (G.raidT <= 0 && !(G.t < (G.seqTill || 0))) {
-    G.raidT = [4, 3.2, 2.4][G.phase] * (G.enraged ? 0.7 : 1) * (G.frenzy ? 0.85 : 1) * pace;
+    G.raidT = [4, 3.2, 2.4][G.phase] * (G.enraged ? 0.7 : 1) * (G.frenzy ? 0.85 : 1) * pace * (G.mech ? RAID_MECH_PACE : 1); // (레이드 기믹: the timeline's blows come first)
     raidPattern(b, pickPattern());
   }
 }
@@ -8122,7 +8142,17 @@ function raidMark(b, raw, nth, onFall, opt = null) {
 }
 
 // How tall a raid boss stands on screen (px): over the heads of the 25 and their spells.
+// (레이드 기믹 2026-12-05: 170 for every raid → by its rung: the last four 340, 신 용궁 탑·지하국·선계 290, 대격변 230, the rest 200;
+// a tower's floor guardian ×0.85. Its scale snapped so each of its pixels is a whole number of the canvas's: crisp at 화질 높음.)
 const RAID_BOSS_TALL = 170;
+const RAID_MECH_PACE = 1.5; // (the random red floor between the timeline's casts: this much less often)
+function raidBossTall(st) {
+  return st.v5 || st.v7 || st.v9 ? 340 : st.v3 ? 290 : st.v2 ? 230 : 200;
+}
+function crispScale(s, hd = 1) {
+  const q = Math.max(1, Z) / hd; // (canvas px per sheet px = Z · s / hd: a whole number)
+  return Math.max(1 / q, Math.round(s * q) / q);
+}
 
 /** The boss runs or springs to (x, y) (the nearest free tile there), in dur seconds. */
 function bossLeap(b, x, y, dur) {
@@ -8257,7 +8287,7 @@ function partyMarks(mk) {
 //    life); the hero's single blows take them first (priorityIn) — the time spent on them is not spent on the boss;
 //  · and it rages sooner (war.js HERO_THREAT_RAGE).
 const HERO_HUNT = {
-  aim: [0.08, 0.25], aimRage: 0.1,
+  aim: [0.08, 0.25], aimRage: 0.1, mechK: 1.4,
   brand: { first: 25, every: [40, 22], n: [2, 4], share: [0.55, 0.75], mate: 0.25, big: 0.6 },
   dive: { first: 40, every: [50, 28], n: [2, 3], hp: [3, 5], bite: [0.18, 0.28], step: 0.42, withBrand: 0.5 },
 };
@@ -8267,7 +8297,7 @@ function heroHunt(b) {
   const ht = War.heroThreat(), t = G.t, H = HERO_HUNT;
   if (!(ht > 0) || G.over || G.cleared) return;
   if (G.brandAt === undefined) { G.brandAt = t + H.brand.first; G.diveAt = t + H.dive.first; }
-  const rage = G.enraged ? 0.7 : 1;
+  const rage = (G.enraged ? 0.7 : 1) * (G.mech ? HERO_HUNT.mechK : 1); // (레이드 기믹: its timeline hunts the hero too — the brand and shades less often)
   if (t >= G.brandAt && !G.brandOn) {
     G.brandAt = t + lerpHt(H.brand.every, ht) * rage;
     if (!G.dead) heroBrand(b, ht);
@@ -9298,7 +9328,7 @@ function moveEnemies(dt) {
     // 공대: the boss stands three heroes tall and twenty-five crowd round it. It reaches as far as
     // they reach it (war.js reachOf: about two tiles), or it stood wedged in the crowd, its target a
     // tile out of reach, never striking nor stepping — no swing, no stride: a still picture.
-    const reach = e.kind === 'boss' && G.war && G.war.raid ? 1.3 + 0.6 * (e.baseScale || 1) : 0;
+    const reach = e.kind === 'boss' && G.war && G.war.raid ? (e.foot !== undefined ? e.foot + 1.6 : 1.3 + 0.6 * (e.baseScale || 1)) : 0;
     const inReach = t => reach ? Math.hypot(e.tx - t.tx, e.ty - t.ty) <= reach : Math.abs(e.tx - t.tx) + Math.abs(e.ty - t.ty) <= 1;
     if (reach && e.atk <= 0 && tgt && !inReach(tgt) && raidSwat(e, inReach)) continue;
     if (tgt && tgt !== p) {
@@ -10159,6 +10189,7 @@ function leapTo(tx, ty) {
 /** A tile under one of the boss's red marks not yet fallen. */
 function onRed(tx, ty) {
   for (const mk of G.marks) if (!mk.done && mk.tiles.some(([x, y]) => x === tx && y === ty)) return true;
+  if (G.mech && RaidMech.danger(tx, ty)) return true; // (레이드 기믹's zones and lasting hazards)
   return false;
 }
 
@@ -10907,6 +10938,8 @@ function bossIn(range, from = G.player) {
 function priorityIn(range, from = G.player) {
   // (레이드 난이도 상향: a 그림자 자객 within 2.5 tiles of the hero is the one a single blow picks first)
   if (G.war && G.war.raid && from === G.player) for (const e of G.enemies) if (e.shade && e.hp > 0 && tdist(e, from) <= Math.min(range, 2.5)) return e;
+  // (레이드 기믹: the boss's priority adds — the hero's single blows take them first, anywhere in reach)
+  if (G.war && G.war.raid && from === G.player && G.mech) for (const e of G.enemies) if (e.mechAdd && e.hp > 0 && tdist(e, from) <= range) return e;
   const b = bossIn(range, from);
   if (b || !G.roleSum || !G.roleSum.length) return b;
   let best = null, bd = 1e9;
@@ -10970,6 +11003,9 @@ function around(tx, ty, r) {
       if (bs) for (const b of bs) if (b.m && b.hp > 0 && !b.ally && !(b.war && b.team === SIDE)) out.push(b);
     }
   }
+  // (a raid boss's body: struck wherever the blow reaches any of its tiles)
+  const bo = G.bigBoss;
+  if (bo && bo.hp > 0 && bo.foot && !out.includes(bo) && Math.abs(bo.tx - tx) <= r + bo.foot && Math.abs(bo.ty - ty) <= r + bo.foot) out.push(bo);
   return out;
 }
 
@@ -22777,6 +22813,7 @@ function render(now) {
     }
   }
 
+  if (G.mech) RaidMech.drawGround(ctx); // 레이드 기믹: zones filling, rings, towers, tethers
   if (G.brandOn) drawBrand();
   if (G.war && G.war.raid) for (const e of G.enemies) if (e.shade && e.hp > 0) {
     // (그림자 자객: a dark-red ring under it, so the ones that hunt the hero stand out of the crowd)
@@ -22948,6 +22985,7 @@ function render(now) {
   drawTargetFrame();
   drawShots();
   if (G.hunt) drawRoleTop(); // 몬스터 역할: 날아가는 것, 방패
+  if (G.mech) RaidMech.drawOver(ctx); // 레이드 기믹: the marks over heads, an eclipse's dark, the shadow copies
 
   ctx.globalAlpha = 1;
 
@@ -23896,10 +23934,23 @@ function syncUlt() {
   // The boss's bar across the top, as a raid shows it: also for leaders on any ground.
   const big = G.training ? null : G.enemies.find(e => e.kind === 'boss') || G.enemies.find(e => e.kind === 'mini');
   $('#bossbar').hidden = !big;
+  if (!big && shown.phMarks) { shown.phMarks = false; document.body.classList.remove('bossraid'); }
   if (big) {
     put('#bb-name', big.name + (G.stage.raid ? ['', ' (분노)', ' (광폭)'][G.phase || 0] : ''));
     $('#bb-fill').style.width = Math.max(0, big.hp / big.maxHp * 100).toFixed(1) + '%';
     put('#bb-num', `${shownNum(Math.max(0, big.hp))} / ${shownNum(big.maxHp)}`);
+    // 레이드 기믹: the cast bar (its name, filling) and a DPS check's shield; the phase marks on the life bar
+    const ch = big.kind === 'boss' && G.mech ? RaidMech.castHud() : null, cb = $('#bb-cast');
+    if (cb.hidden !== !ch) cb.hidden = !ch;
+    if (ch) {
+      put('#bb-cname', ch.shield !== null ? `${ch.name}  보호막 ${Math.ceil(ch.shield * 100)}%  ${ch.left.toFixed(1)}초` : `${ch.name}  ${ch.left.toFixed(1)}초`);
+      const w = (ch.shield !== null ? ch.shield * 100 : ch.k * 100).toFixed(0) + '%';
+      if (shown.castW !== w) { shown.castW = w; $('#bb-cfill').style.width = w; }
+      const st = ch.shield !== null ? 'shield' : 'cast';
+      if (shown.castS !== st) { shown.castS = st; cb.dataset.state = st; }
+    }
+    const marks = !!(G.stage.raid && big.kind === 'boss');
+    if (shown.phMarks !== marks) { shown.phMarks = marks; $('#bossbar').classList.toggle('phased', marks); document.body.classList.toggle('bossraid', marks); }
     // 무력화 게이지 (엔드게임 3차): under the boss's life, in a raid
     const gh = big.kind === 'boss' && G.war && G.war.raid ? War.groHud() : null, gb = $('#bb-gro');
     gb.hidden = !gh;
@@ -25231,6 +25282,8 @@ const War = initWar({
   castAs, skillSheets, plainLook,
   heroTitle: () => wornTitle(), drawTitle, titlesShown, // 칭호 (titles.js): the hero's, drawn over heads
   mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, MM_KEY_H,
+  // 레이드 기믹 (raidmech.js): the shield adds' guard, whether a mechanic holds the hero's ground, whether the boss is casting
+  mechGuard: () => (G && G.mech ? RaidMech.guard() : 1), mechHpK: () => (G ? RaidMech.hpK(G.stage.id) : 1), mechHolds: () => !!(G && G.mech && G.mech.list.length), mechBusy: () => !!(G && G.mech && (G.mech.list.length || RaidMech.busy())),
 });
 
 // 사냥 기믹 (hunt.js): the hunting grounds' own rules (design/hunt_overhaul.md).
@@ -25245,6 +25298,32 @@ const Hunt = initHunt({
   saveProgress: () => saveJson('bs_progress', progress),
   mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, MM_KEY_H, boxOf,
 });
+
+// 레이드 기믹 (raidmech.js, 2026-12-05): the raid bosses' FF-style timelines — what it needs of the hunt's pieces.
+const RaidMech = initRaidMech({
+  G: () => G, banner, say, floatText, audio: () => audio, progress: () => progress, saveProgress: () => saveJson('bs_progress', progress), FX,
+  bossLine: text => bossSay('line', text),
+  fxOk: id => !!(id && M.fx[id]), fxBudget, addFx,
+  roar: (b, ph, sig) => bossRoar(b, ph, sig),
+  raidK: () => raidK(),
+  hurtHero: (dmg, from, tag) => { hurtTag = tag; G.teleHit = true; try { hurtPlayer(dmg, null, true); } finally { G.teleHit = false; hurtTag = null; } },
+  hurtMember, raidOpen: (x, y) => War.raidOpen(x, y), raidTarget: () => War.raidTarget(), raidSpot: (a, b) => War.raidSpot(a, b), lair: () => War.lairAt(),
+  heroRate: () => War.heroRate(),
+  shake: k => { G.shake = Math.max(G.shake, k); }, dark: k => { G.darkUntil = Math.max(G.darkUntil || 0, G.t + k); },
+  near: (x, y) => Math.abs(x - G.player.tx) <= 13 && Math.abs(y - G.player.ty) <= 9,
+  leap: (b, x, y, d) => bossLeap(b, x, y, d),
+  addEnemy, pickMonster: c => pickMonster(c), monster: id => monsterById[id] || null,
+  kill: e => { if (e.hp > 0) allyStrike(e, e.hp * 2 + 1, false); }, // (an add gone wild leaves: as a failed task's totems)
+  mechCall: (k, lines) => War.mechCall(k, lines), mechTalk: (b, lines) => War.mechTalk(b, lines),
+  carry: (o, x, y) => { if (o === G.player) leapTo(x, y); else War.mechPlace(o, x, y); },
+  view: () => [(G.camView || [0, 0])[0], (G.camView || [0, 0])[1], VW, VH],
+  text: (c, str, x, y, col, k = 1) => { c.font = `bold ${Math.round(12 * k)}px G11`; c.textAlign = 'center'; outline(str, x, y, col); },
+  drawShadow: (b, x, y, a) => { monsterTint = SHADOW_TINT; drawMonster(b, x, y, b.scale, a); monsterTint = null; },
+});
+const SHADOW_TINT = 'brightness(0.22) sepia(1) hue-rotate(220deg) saturate(3)';
+window.__mech = () => RaidMech.botView(); // test (raid bots): where the solver puts the hero, the mechanics now
+window.__mechDanger = (x, y) => !!(G && G.mech && RaidMech.danger(x, y)); // test: a tile under a mechanic's zone or hazard
+window.__mechStat = () => RaidMech.stat();
 
 // 코디 (costume.js): 연's costume items over the gear, chosen in town.
 initCostume({
