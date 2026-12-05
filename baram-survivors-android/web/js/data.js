@@ -1828,26 +1828,30 @@ for (const id of ['r_tudo', 'm_seonsim', 'cl_shatter', 'md_manafill', 'dk_wisp3'
 // 차사 개편 (2026-12-04, 사용자 "차사 스킬이 너무 단조롭고, 칼을 쓰는 캐릭인데 안 어울리는 불이 번지는 범위기들만 있고 주술사랑 비슷한
 // 느낌임. 원작 연에서는 붉은 원 여러 개가 잔상처럼 돌진하는 곳으로 따라오는 스킬이 있었고, 확률적으로 재사용 쿨타임 초기화가 최대 몇 회까지
 // 터져서 쉭쉭 이동하는 스타일리시함이 있었는데"; docs/9cha_rules.md 차사 개편). Only the 차사's own 연 pictures:
-//   진섬'연 (rp_flash) — the signature: to the nearest foe in front (game.js 돌진 겨냥), the red rings of the 차사's 살극
-//     (o_rp_bisa, 원작 2662 IMG79) coming after along the way and cutting what they pass (ringTrail, ringK), and 연환 (CLASS_TRAIT
-//     reaper): 35% that it is ready again at once, up to three times running. Every 차사 kit carries it (game.js buildIds).
-//   무간업화 (rp_inferno, a burning field like the 주술사's) out: its place in 3차 the new 혼영난섬 — foe to foe in front, the red
-//     rings after each leap, 살극's red cuts (k_rp_deadly) on each.
+//   진섬'연 (rp_flash) — the signature, its own 연 picture only (2차, 사용자 2026-12-05 "차사 진섬은 저런 느낌이 아니었는데 다시
+//     비교해봐 원작과"): 연's Skill 21000100 is Skill_Effect_Reaper_Flash_Cast_Down/Up/Left (k_rp_flash, k_v_rp_flash_u/_l; SFX_Reaper_Flash):
+//     one white and deep-blue crescent, 15 frames of 50 ms, its pivot the caster, reaching down its length the way it goes — no
+//     red circle in it. The hero is at the foe at once (game.js 돌진 겨냥); the crescent of its way laid from where it set out over
+//     the path it went (arcPath), what stands on that path cut (pathK), its two blows on the foe under the same crescent. 연환
+//     (CLASS_TRAIT reaper): 35% that it is ready again at once, up to three times running — each leaves its crescent: the 잔상.
+//     Every 차사 kit carries it (game.js buildIds). (1차의 붉은 고리 잔상 o_rp_bisa는 비사검의 그림이라 뺐다.)
+//   무간업화 (rp_inferno, a burning field like the 주술사's) out: its place in 3차 the new 혼영난섬 — foe to foe in front,
+//     살극's red cuts (k_rp_deadly) on each and round it.
 //   폭화분격 (rp_bomb, a fire god's seal and burn) → 혼백낙인: the red ring of 살극 closes on three foes and cuts them and round
 //     them (k_rp_deadly); no burn.
-Object.assign(SKILLS.rp_flash, { dmg: 18, cd: 2.2, range: 5, count: 2, ringTrail: 'o_rp_bisa', ringK: 0.35, ringGap: 0.045, landInv: 0.25,
-  desc: '앞쪽의 가장 가까운 몬스터 곁으로 번쩍 파고들어 두 번 벤다. 지나온 길을 붉은 잔영의 고리가 따라오며 벤다. 연환: 쓸 때마다 35% 확률로 곧바로 다시 쓸 수 있고, 세 번까지 잇달아 터진다' });
+Object.assign(SKILLS.rp_flash, { dmg: 18, cd: 2.2, range: 5, count: 2, arcPath: true, pathK: 0.35, landInv: 0.25,
+  desc: '앞쪽의 가장 가까운 몬스터 곁으로 순식간에 파고들며 지나온 길을 푸른 초승달 섬광으로 가르고, 그 몬스터를 두 번 벤다. 연환: 쓸 때마다 35% 확률로 곧바로 다시 쓸 수 있고, 세 번까지 잇달아 터진다' });
 SKILLS.rp_phantom = { promo: 3, cls: 'reaper', req: 14, name: '혼영난섬', kind: 'hop', fx: 'k_rp_deadly', yeon: true, dmg: 20, cd: 3.4, range: 5, count: 3, radius: 1,
-  ringTrail: 'o_rp_bisa', ringK: 0.3, ringGap: 0.04, landInv: 0.3, ck: 'blink',
-  desc: '앞쪽의 몬스터에서 몬스터로 셋까지 옮겨 다니며 살극의 붉은 칼날로 그 몬스터와 둘레 한 칸을 벤다. 옮겨 갈 때마다 붉은 잔영의 고리가 따라오고, 내려서는 순간 잠시 공격받지 않는다' };
+  landInv: 0.3, ck: 'blink',
+  desc: '앞쪽의 몬스터에서 몬스터로 셋까지 옮겨 다니며 살극의 붉은 칼날로 그 몬스터와 둘레 한 칸을 벤다. 내려서는 순간 잠시 공격받지 않는다' };
 Object.assign(SKILLS.rp_inferno, { retired: true, was: 'reaper', cls: '-', pre: undefined, up: undefined });
 SKILL_ALIAS.rp_inferno = 'rp_phantom';
 Object.assign(SKILLS.rp_bomb, { name: '혼백낙인', fx: 'o_rp_bisa', fx2: 'k_rp_deadly', dot: undefined, fxs: null, tint: null, modern: null,
   desc: '몬스터 셋에 살극의 붉은 고리를 새긴다. 1.4초 뒤 고리가 닫히며 그 몬스터와 둘레를 벤다' });
 BRANCHES.reaper[0].ids.push('rp_phantom');
-BRANCHES.reaper[0].note = '베고 파고든다, 붉은 잔영을 끌며';
+BRANCHES.reaper[0].note = '베고 파고든다, 섬광의 잔영을 끌며';
 BRANCHES.reaper[1].note = '혼을 쏘고 묶는다';
-CLASSES.find(c => c.id === 'reaper').desc = '저승의 백도를 든 근접 격수. 붉은 잔영을 끌며 몬스터 사이를 쉭쉭 파고들어 벤다.';
+CLASSES.find(c => c.id === 'reaper').desc = '저승의 백도를 든 근접 격수. 초승달 섬광을 그으며 몬스터 사이를 쉭쉭 파고들어 벤다.';
 
 export const S9_IDS = Object.keys(S9).concat();
 
