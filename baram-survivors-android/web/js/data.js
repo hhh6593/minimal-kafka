@@ -112,7 +112,7 @@ export const CLASS_TRAIT = {
   magus: { name: '광폭', desc: '공격 기술을 쓸 때마다 광폭 게이지가 찬다(스물다섯 번에 가득). 가득 차면 5초 동안 광폭화하여 모든 기술이 20% 빨리 돈다', fill: 0.04, dur: 5, haste: 0.2 },
   celestial: { name: '천기 연계', desc: '질주 기술로 뛰어든 뒤 3초 안에 쓰는 천벌 기술의 피해가 20% 늘어난다', win: 3, k: 0.2 },
   dokkaebi: { name: '뚝딱', desc: '공격 기술의 일격이 7% 확률로 뚝딱 터져 피해가 1.8배가 된다', chance: 0.07, k: 1.8 },
-  reaper: { name: '연환', desc: '진섬\'연과 살극을 쓰면 35% 확률로 재사용 대기가 곧바로 끝난다. 세 번까지 잇달아 터진다', chance: 0.35, max: 3, ids: ['rp_flash', 'rp_phantom'], wait: 0.22, sig: ['rp_flash', 'rp_phantom'] },
+  reaper: { name: '연환', desc: '진섬\'연과 살극을 쓰면 50% 확률로 재사용 대기가 곧바로 끝난다. 세 번까지 잇달아 터진다', chance: 0.5, max: 3, ids: ['rp_flash', 'rp_phantom'], wait: 0.22, sig: ['rp_flash', 'rp_phantom'] },
 };
 
 // Spell tiers: a skill's name grows with its level, the way Baram's spells come in grades.
@@ -1849,7 +1849,7 @@ for (const id of ['r_tudo', 'm_seonsim', 'cl_shatter', 'md_manafill', 'dk_wisp3'
 //   폭화분격 (rp_bomb, a fire god's seal and burn) → 혼백낙인: the red ring of 살극 closes on three foes and cuts them and round
 //     them (k_rp_deadly); no burn.
 Object.assign(SKILLS.rp_flash, { dmg: 18, cd: 2.2, range: 5, count: 2, arcPath: true, pathK: 0.35, landInv: 0.25,
-  desc: '앞쪽의 가장 가까운 몬스터 곁으로 순식간에 파고들며 지나온 길을 푸른 초승달 섬광으로 가르고, 그 몬스터를 두 번 벤다. 연환: 쓸 때마다 35% 확률로 곧바로 다시 쓸 수 있고, 세 번까지 잇달아 터진다' });
+  desc: '앞쪽의 가장 가까운 몬스터 곁으로 순식간에 파고들며 지나온 길을 푸른 초승달 섬광으로 가르고, 그 몬스터를 두 번 벤다. 연환: 쓸 때마다 50% 확률로 곧바로 다시 쓸 수 있고, 세 번까지 잇달아 터진다' });
 SKILLS.rp_phantom = { promo: 6, cls: 'reaper', req: 24, name: '살극', pre: ['rp_cut', 3], kind: 'hop', fx: 'k_rp_deadly', yeon: true, icon: 'rp_deadly', dmg: 20, cd: 3.4, range: 5, count: 4, radius: 1,
   landInv: 0.3, runInv: true, serpent: true, pathK: 0.25, landFire: 'k_ab_spree', gap: 0.11, ck: 'blink',
   desc: '저승차사의 힘을 열어 공격받지 않는 몸으로 앞쪽의 몬스터에서 몬스터로 넷까지 돌진하며 난도질한다. 돌진하는 자리마다 몸을 감싸는 큰 붉은 원이 잔상으로 겹겹이 남아 그 자리의 몬스터도 벤다' };
