@@ -22,6 +22,7 @@ import { guideSteps, openGuide, guideOpen, closeGuide } from './warguide.js';
 import { frameBox, drawLayers, dyeImage, dropCostume, aiCostume, loadCostumes } from './costume.js';
 import { raidField, raidSeals, sealGuard } from './abyss.js';
 import { AI_TITLES, AI_GRAND_TITLES, titleHtml, titleK } from './titles.js'; // 칭호: the AI's, and the hero's on the boards
+import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the fighters' words by situation, persona and class
 import { gwoeWeek, isMend, movesSelf, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
 import { SPECIAL, specialBase, specialName, DRAGON_LOOK, ABYSS_BASE, STAR_MAX, cpScale, cpUnscale, raidRec, raidRecOn } from './items.js';
 import { GEAR as GEAR_LINES, RAID_GEAR, raidTier, hasShield, gearName } from './avatar.js';
@@ -198,6 +199,22 @@ function rolesFor(cls) {
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
+// 대사 은행: a fighter's way of talking from its 급 and way of playing (a 입문자 is a 뉴비, the 힐봇 kind, the chatter a joker …),
+// else from its name (lines.js personaOf). Lines given as '@situation' come from the bank (wline), arrays as before.
+const PLAY_PZ = { healbot: 'healer', chatter: 'prank', greedy: 'brag', careful: 'quiet', afk: 'grump', wander: 'newb', suicide: 'prank', late: 'grump' };
+function warPz(b) {
+  if (!b || b.pz) return b;
+  const k = b.tier === 'newbie' ? 'newb' : PLAY_PZ[b.play];
+  if (k) b.pz = k;
+  else if (Ln.personaOf(b) === 'newb' && b.tier && b.tier !== 'low') b.pz = topTier(b.tier) ? 'brag' : 'vet';
+  return b;
+}
+function wline(b, lines, ctx) {
+  if (typeof lines !== 'string') return pick(lines);
+  return lines[0] === '@' ? Ln.line(lines.slice(1), warPz(b), ctx) : lines;
+}
+const BUBBLE_MAX = 18; // (the bank's war lines are short; longer ones are cut in the bubble, whole in the chat)
+const bubbleText = t => (t.length > BUBBLE_MAX ? t.slice(0, BUBBLE_MAX - 1) + '…' : t);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const d2 = (a, b) => Math.hypot(a.tx - b.tx, a.ty - b.ty);
 
@@ -777,6 +794,7 @@ function setup() {
   if (fit) A.say(`역할에 맞는 격 ${fit}개: ${ROLES[role].name} 효과 +${Math.round((W.roleK - 1) * 100)}%`, 'sys');
   if (pocket) A.say(`${pocket.name}(${pocket.cls.name})이(가) 당신을 전담 치유합니다`, 'sys');
   A.banner(`${def.name}: ${def.title}`);
+  openTalk(W);
   const btn = document.getElementById('war-sb-btn');
   if (btn) btn.hidden = false;
   document.body.classList.add('war');
@@ -1194,7 +1212,7 @@ export const War = {
   heroRate: () => raidHeroRate(A.G().war),
   // (the raid leader's call on a mechanic, and a raider's own word as it moves: the raid seen to read it)
   mechCall: (kind, lines) => { const W = A.G().war; if (W && W.calls) call(W, 'mech_' + kind, 5, lines); },
-  mechTalk: (b, lines) => { const W = A.G().war; if (W && b && !b.dead && Math.random() < 0.5) talk(W, b, lines); },
+  mechTalk: (b, lines) => { const W = A.G().war; if (W && b && !b.dead && Math.random() < 0.5) talk(W, b, Math.random() < 0.6 ? '@raid.move' : lines); },
   mechPlace: (b, x, y) => { const W = A.G().war; if (W && !b.dead) placeBody(W, b, [x, y]); },
   raidOpen: (x, y) => { const W = A.G().war; return !W || open(W, x, y); }, // (game.js bossMove: a tile the raid's map walks)
   raidBossHp: () => raidBossHp(),
@@ -1247,6 +1265,13 @@ function update(dt) {
   if (W.raid) return updateRaid(dt);
   W.t += dt;
   W.left -= dt;
+  // 대사 은행: the guild comes from behind (a kill-score war): one of them says so
+  if (W.score && W.score.length === 2 && W.t >= (W.leadT || 0)) {
+    W.leadT = W.t + 2;
+    const lead = Math.sign(W.score[0] - W.score[1]);
+    if (W.leadWas === -1 && lead === 1) { const b = W.bodies.find(x => x.team === 0 && !x.hero && x.cls && !x.dead && d2(x, W.hero) < 14); if (b) chat(W, b, 'comeback', '@war.comeback', { every: 30, must: true, gap: 1, emo: 'gains' }); }
+    if (lead) W.leadWas = lead;
+  }
   const p = G.player, h = W.hero;
   h.tx = p.tx; h.ty = p.ty; h.x = p.x; h.y = p.y; h.hp = p.hp; h.maxHp = p.maxHp; h.dead = G.dead;
   if (W.portal && !G.dead && portalStep(W, h)) { h.tx = p.tx; h.ty = p.ty; h.x = p.x; h.y = p.y; }
@@ -1785,7 +1810,7 @@ function think(W, b) {
   // Low: back to a healer or the camp; back in once mended.
   if (b.state !== 'retreat' && k < retreatAt(b, 0.2, 0.3) && !b.carry) {
     b.state = 'retreat';
-    chat(W, b, 'low', ['피 없어요 빠질게요!', '힐 좀요!!', '잠깐 빠짐', '저 죽어요!'], { every: 10, p: 0.5, emo: Math.random() < 0.3 ? 'dizzy' : null });
+    chat(W, b, 'low', '@war.heal', { every: 10, p: 0.5, emo: Math.random() < 0.3 ? 'dizzy' : null });
   }
   if (b.state === 'retreat') {
     if (k > 0.75) { b.state = 'go'; b.retreatTo = undefined; }
@@ -1839,7 +1864,7 @@ function think(W, b) {
     const mate = sq.members.find(m => m.role === 'healer' && !m.dead && m.lastHitBy && G.t - m.lastHitT < 2 && alive(m.lastHitBy));
     if (mate && d2(mate.lastHitBy, b) < 8) {
       t = mate.lastHitBy;
-      if (b.cd.c <= 0) { taunt(W, b); if (Math.random() < 0.5) talk(W, b, ['힐러 건드리지 마라!', '이리 와!', '내가 막는다!']); }
+      if (b.cd.c <= 0) { taunt(W, b); if (Math.random() < 0.5) talk(W, b, '@war.taunt'); }
     }
   }
   // An assault: the objective first once it is near (the 진영대장 does not wait its turn).
@@ -2040,7 +2065,7 @@ function thinkHealer(W, b, order) {
       const ax = Math.sign(b.tx - from.tx) || pick([-1, 1]), ay = Math.sign(b.ty - from.ty) || pick([-1, 1]);
       b.dest = snap(W, b.tx + ax * 3, b.ty + ay * 2);
     }
-    if (G.t - (b.calledT || -9) > 6) { b.calledT = G.t; talk(W, b, ['힐러 물렸어요!', '탱님 저 좀요!', '뒤에 붙었어요!']); }
+    if (G.t - (b.calledT || -9) > 6) { b.calledT = G.t; talk(W, b, '@war.peel'); }
   }
   // Revive a fallen mate close by.
   const ghost = b.cd.r <= 0 && W.ghosts.find(g => g.b.team === b.team && !g.b.cmdr && !g.b.hero && d2(g, b) < (W.raid ? 7 : 5) && A.G().t - g.t < (W.raid ? 12 : 6));
@@ -2153,7 +2178,7 @@ function thinkHealerRaid(W, b, order) {
       const ax = Math.sign(b.tx - from.tx) || pick([-1, 1]), ay = Math.sign(b.ty - from.ty) || pick([-1, 1]);
       b.dest = snap(W, b.tx + ax * 3, b.ty + ay * 2);
     }
-    if (G.t - (b.calledT || -9) > 6) { b.calledT = G.t; talk(W, b, ['힐러 물렸어요!', '탱님 저 좀요!', '뒤에 붙었어요!']); }
+    if (G.t - (b.calledT || -9) > 6) { b.calledT = G.t; talk(W, b, '@war.peel'); }
   }
   // Revive a fallen mate close by.
   const ghost = b.cd.r <= 0 && W.ghosts.find(g => g.b.team === b.team && !g.b.cmdr && !g.b.hero && d2(g, b) < (W.raid ? 7 : 5) && A.G().t - g.t < (W.raid ? 12 : 6));
@@ -2554,12 +2579,31 @@ function shout(W, b, text) {
   W.shoutT = G.t + 0.25;
   A.floatText(b.x, b.y - (b.cmdr ? 110 : 62), text.endsWith('!') ? text : text + '!', '#fff', true);
 }
-function talk(W, b, lines) {
+/** 대사 은행: two of the guild (or raid) say a word as it ends, in the chat (and over their heads). */
+function endTalk(W, key, ctx) {
+  const ours = W.bodies.filter(b => b.team === 0 && !b.hero && b.cls && !b.troop && !b.cmdr);
+  for (let i = 0; i < 2 && ours.length; i++) {
+    const b = ours.splice((Math.random() * ours.length) | 0, 1)[0], text = wline(b, i && key === '@raid.clear' ? '@raid.loot' : key, ctx);
+    if (!text) continue;
+    A.say(`${b.name}: ${text}`, 'party');
+    if (!b.dead) b.bubble = { text: bubbleText(text), t: A.G().t };
+  }
+}
+/** 대사 은행: a word from one of the hero's squad as the war opens (a few seconds in). */
+function openTalk(W) {
+  A.later(rnd(2.5, 4.5), () => {
+    if (W.over || A.G().war !== W) return;
+    const ours = W.bodies.filter(b => b.team === 0 && !b.hero && b.cls && !b.dead && b.squad === W.hero.squad);
+    if (ours.length) chat(W, pick(ours), 'start', '@war.start', { every: 60, must: true, gap: 0, ctx: { guild: W.teams[1] && W.teams[1].name } });
+  });
+}
+function talk(W, b, lines, ctx) {
   const G = A.G();
   if (G.t - (b.talked || -99) < 8) return;
   b.talked = G.t;
-  const text = pick(lines);
-  b.bubble = { text, t: G.t };
+  const text = wline(b, lines, ctx);
+  if (!text) return;
+  b.bubble = { text: bubbleText(text), t: G.t };
   // In the chat when near the hero and the guild's last line is a few seconds old (it keeps four).
   if (b.team === 0 && d2(b, W.hero) < 14 && G.t - (W.chatT || -99) >= 3) { W.chatT = G.t; A.say(`${b.name}: ${text}`, 'party'); }
 }
@@ -2975,7 +3019,7 @@ function kill(W, f, killer) {
   f.hitBy.clear();
   dealt.clear();
   if (W.raid) raidDown(W, f, by);
-  if (f.play === 'suicide' && f.team === 0 && Math.random() < 0.6) A.later(rnd(0.8, 1.6), () => { if (!W.over) { f.talked = -99; chat(W, f, 'p' + f.id, ['아 또 죽었네 ㅋㅋ', '혼자 들어갔다가 ㅠ', '부활 좀요 ㅋㅋ'], { every: 10, must: true, emo: 'gone' }); } });
+  if (f.play === 'suicide' && f.team === 0 && Math.random() < 0.6) A.later(rnd(0.8, 1.6), () => { if (!W.over) { f.talked = -99; chat(W, f, 'p' + f.id, '@war.died', { every: 10, must: true, emo: 'gone' }); } });
   if (f.cmdr) credit(by, 'obj', 60);
   else if (f.carry) credit(by, 'obj', 10);
   // The hero gains as from a kill.
@@ -3001,8 +3045,13 @@ function kill(W, f, killer) {
     if (!W.raid && W.moments) moment(W, `${f.name} 격파`, 1 - f.team, { hero: by === W.hero, big: true, kind: 'cmdr' });
     if (W.mode === 'capture') W.score[1 - f.team] += 40;
     if (W.mode === 'escort' && W.cart && f.team !== W.attacker) W.cart.boost = G.t + 15;
-  } else if (by && by.team === 0 && by.stats && by !== W.hero && Math.random() < 0.12) talk(W, by, ['하나 잡았다!', '처치!', 'ㅋㅋ 잡음', '나이스!']);
+  } else if (by && by.team === 0 && by.stats && by !== W.hero && Math.random() < 0.12) talk(W, by, '@war.kill', { foe: f.name });
   else if (f.team === 0 && f.squad && f.squad.leader === f && Math.random() < 0.5 && (f.squad === W.hero.squad || d2(f, W.hero) < 14) && G.t - (W.chatT || -99) >= 3) { W.chatT = G.t; A.say(`${f.name}(${W.raid ? '파티장' : '분대장'}) 쓰러짐! 다시 모여요!`, 'warn'); }
+  else if (f.team === 0 && !f.hero && !f.troop && !W.raid && Math.random() < 0.3 && d2(f, W.hero) < 12) {
+    // 대사 은행: one standing near says a word for the one who fell
+    const mate = W.alive[0].find(b => b !== f && !b.dead && !b.hero && b.cls && d2(b, f) < 6);
+    if (mate) chat(W, mate, 'allyDown', '@war.allyDown', { every: 14, p: 0.8, ctx: { name: f.name } });
+  }
 }
 
 function respawn(W, b) {
@@ -3036,7 +3085,7 @@ function revive(W, healer, g) {
   credit(healer, 'revives', 1);
   shout(W, healer, '부활');
   if (onScreen(b)) A.addFx(A.FX.revive, b.x, b.y + 2, { anchor: 'bottom' });
-  if (healer.team === 0) chat(W, healer, 'revive', ['부활 갑니다!', '일어나요!', '부활!'], { every: 10, p: 0.6 });
+  if (healer.team === 0) chat(W, healer, 'revive', '@war.revive', { every: 10, p: 0.6 });
   thanks(W, b, healer);
 }
 
@@ -3131,7 +3180,7 @@ function heroRole(W, dt) {
       if (fx) A.addFx(fx, 0, -26, { scale: 0.9, self: true, on: low });
       healBody(W, h, low, low.maxHp * 0.08 * W.roleK);
       A.floatText(low.x, low.y - 70, '기원', '#fff', true);
-      if (lk < 0.45) chat(W, low, 'thxHeal', ['힐 감사요!', '감사합니다 ㅎㅎ', '살았다 ㄳ'], { every: 25, p: 0.5, emo: Math.random() < 0.4 ? 'cute' : null });
+      if (lk < 0.45) chat(W, low, 'thxHeal', '@war.thanks', { every: 25, p: 0.5, emo: Math.random() < 0.4 ? 'cute' : null });
     }
   } else if (W.role === 'support') {
     W.roleT = 8;
@@ -3340,6 +3389,7 @@ function capture(W, dt) {
       f.takenT = W.t;
       A.say(`${W.teams[f.owner].name} 문파가 ${f.name} 거점을 점령했습니다!`, f.owner === 0 ? 'sys' : 'warn');
       if (f.owner === 0) A.banner(`${f.name} 거점 점령!`);
+      if (f.owner === 0) { const by = W.alive[0].find(b => !b.hero && !b.dead && b.cls && Math.hypot(b.tx - f.x, b.ty - f.y) <= 3); if (by) chat(W, by, 'capture', '@war.capture', { every: 10, must: true, gap: 1.5, emo: 'ready', ctx: { point: f.name === '중' ? '중앙' : f.name } }); }
       moment(W, `${W.teams[f.owner].name}, ${f.name === '중' ? '중앙' : f.name} 거점 점령${heroIn(W, f.x, f.y, 2.5) && f.owner === 0 ? ' (내 참여)' : ''}`, f.owner, { hero: f.owner === 0 && heroIn(W, f.x, f.y, 2.5), kind: 'flag' });
       for (const b of W.alive[f.owner]) if (Math.hypot(b.tx - f.x, b.ty - f.y) <= 2.5) credit(b, 'obj', 25);
     }
@@ -4282,7 +4332,8 @@ function trollThink(W, b) {
 function personaTalk(W, b, must = false) {
   if (!b.play || b.team !== 0) return;
   const P = PLAYS[b.play];
-  const pool = P.troll ? P_LINES[b.play] : (topTier(b.tier) || b.tier === 'newbie' || b.tier === 'high') && Math.random() < 0.6 ? P_LINES[b.tier === 'peak' ? 'server' : b.tier] : P_LINES[b.play];
+  // (대사 은행: the troll ways their own rows, everyone else the bank's by persona and class; P_LINES kept for a way the bank lacks)
+  const pool = P.troll ? (Ln.has('war.play.' + b.play) ? '@war.play.' + b.play : P_LINES[b.play]) : '@war.idle';
   if (!pool) return;
   const key = P.troll ? b.play : b.tier;
   chat(W, b, 'p' + b.id, pool, { every: b.play === 'chatter' ? 7 : 26, p: must ? 1 : 0.7, must, gap: 6, emo: Math.random() < 0.45 ? P_EMO[b.play] || P_EMO[key] : null });
@@ -4346,8 +4397,9 @@ function chat(W, b, kind, lines, o = {}) {
   if (G.t - (b.talked || -99) < 6) return false;
   kinds[kind] = G.t;
   b.talked = G.t;
-  const text = typeof lines === 'string' ? lines : pick(lines);
-  b.bubble = { text: text.length > 14 ? text.slice(0, 13) + '…' : text, t: G.t };
+  const text = wline(b, lines, o.ctx);
+  if (!text) return false;
+  b.bubble = { text: bubbleText(text), t: G.t };
   if (o.emo) emo(b, o.emo);
   const near = d2(b, W.hero) < 14 || b.squad === W.hero.squad;
   if (near && G.t - (W.chatT || -99) >= (o.gap || 3.5)) {
@@ -4382,8 +4434,8 @@ function answers(W, who, lines, n) {
   pool.forEach((b, i) => A.later(rnd(0.5, 1.2) + i * rnd(0.6, 1.4), () => {
     if (W.over || b.dead) return;
     b.talked = -99;
-    const text = pick(lines);
-    b.bubble = { text, t: A.G().t };
+    const text = wline(b, lines);
+    b.bubble = { text: bubbleText(text), t: A.G().t };
     if (i === 0 || Math.random() < 0.5) { W.chatT = A.G().t; A.say(`${b.name}: ${text}`, 'party'); }
     if (Math.random() < 0.4) emo(b, pick(['ready', 'bros', 'gains']));
   }));
@@ -4525,7 +4577,7 @@ function heroCall() {
   W.chatT = G.t;
   heroLead(W);
   const near = W.alive[0].filter(b => !b.hero && !b.troop && !b.cmdr && !b.gate && Math.abs(b.tx - p.tx) + Math.abs(b.ty - p.ty) <= 14);
-  answers(W, near.filter(b => following(W, b)), ['ㅇㅋ', '갑니다!', '넵 따라감', '가요 가요', 'ㄱㄱ'], 2);
+  answers(W, near.filter(b => following(W, b)), '@war.follow', 2);
   if (W.diag) W.diag.calls = (W.diag.calls || 0) + 1;
 }
 
@@ -4621,7 +4673,7 @@ function warCommand(kind) {
   A.say(`[지휘] ${def.name}: ${cmdDesc(W, kind)}. ${def.desc}`, 'party');
   A.banner(`지휘: ${def.name}`);
   const near = W.alive[0].filter(b => !b.hero && b.squad && b.squad.leader === b);
-  answers(W, near, ['ㅇㅋ 갑니다!', '넵 지휘 따라요', '알겠어요!', 'ㄱㄱ'], 2);
+  answers(W, near, '@war.follow', 2);
   return true;
 }
 // ------------------------------------------------ 전술: the hero's own keys in a war (집중 · 총공격 · 후퇴)
@@ -4691,7 +4743,7 @@ function warTactic(kind) {
   A.say(`[전술] ${def.name}: ${text}`, 'party');
   A.banner(`전술: ${def.name}${kind === 'focus' ? ` → ${what}` : ` (${who.size}명)`}`);
   W.chatT = now;
-  if (kind !== 'focus') answers(W, [...who].filter(b => !b.hero), kind === 'surge' ? ['가즈아!', 'ㄱㄱㄱ', '돌격!!'] : ['빠짐!', 'ㅇㅋ 빠져요', '정비!'], 2);
+  if (kind !== 'focus') answers(W, [...who].filter(b => !b.hero), kind === 'surge' ? '@war.charge' : '@war.retreat', 2);
   if (W.diag) (W.diag.tac = W.diag.tac || {})[kind] = (W.diag.tac[kind] || 0) + 1;
   tacKeys(W, true);
   return true;
@@ -5031,7 +5083,7 @@ function capturePlan(W, team, set, squads) {
     if (W.diag) W.diag.rushes = (W.diag.rushes || 0) + 1;
     if (team === 0) {
       const ld = squads.map(q => q.leader).find(l => l && !l.dead && !l.hero);
-      chat(W, ld, 'rushFlag', [`${took.name} 거점 뺏겼어요! 다 같이 바로 가요!`, `${took.name} 다시 먹어요! 전원!`, `적이 ${took.name} 먹었다! 몰려가요!`], { every: 12, must: true, gap: 1, emo: 'rage' });
+      chat(W, ld, 'rushFlag', Math.random() < 0.5 ? '@war.lostPoint' : [`${took.name} 거점 뺏겼어요! 다 같이 바로 가요!`, `${took.name} 다시 먹어요! 전원!`, `적이 ${took.name} 먹었다! 몰려가요!`], { every: 12, must: true, gap: 1, emo: 'rage', ctx: { point: took.name } });
     }
   }
   const target = P.target;
@@ -5077,7 +5129,7 @@ function capturePlan(W, team, set, squads) {
         P.brokeT = 0;
         if (team === 0) {
           const ld = pushers.map(q => q.leader).find(l => l && !l.dead && !l.hero);
-          chat(W, ld, 'fallback', ['밀려요! 뒤로 빠져서 다시 모여요!', '한 번 빠졌다가 다시 가요!', '많아요 빠져요 빠져!'], { every: 25, must: true, emo: 'gone' });
+          chat(W, ld, 'fallback', '@war.retreat', { every: 25, must: true, emo: 'gone' });
         }
       }
     } else P.brokeT = 0;
@@ -5299,7 +5351,7 @@ function squadTactics(W, team) {
         q.rallyCd = G.t + 25;
         if (W.jaeng && W.plans && W.plans[team]) W.plans[team].t = 0;
         beh(W, G.t > tac.until ? 'rallyTimeout' : 'rallyDone');
-        if (team === 0 && q.leader && !q.leader.dead) chat(W, q.leader, 'rallied', ['다 모였어요! 다시 갑니다!', '정비 끝! 들어가요!', '재집결 완료, 갑시다!'], { every: 12, must: true, emo: 'ready' });
+        if (team === 0 && q.leader && !q.leader.dead) chat(W, q.leader, 'rallied', '@war.rallied', { every: 12, must: true, emo: 'ready' });
       } else { q.order = { ...(q.order || {}), x: tac.x, y: tac.y, kind: 'rally', obj: null }; continue; }
     }
     if (q === heroSq) { q.tac = null; q.route = null; continue; }
@@ -5436,7 +5488,7 @@ function partyCasts(W, b) {
   }
   // Mana: low, it says so (now and then) and takes its time; 공력증강 brings it back.
   if (b.mp < 0.22) {
-    chat(W, b, 'mana', ['마나 없어요 ㅠ', '엠 없어요 잠깐만요', '마나가 바닥…', '공증 좀 할게요'], { every: 35, p: 0.6, emo: Math.random() < 0.4 ? 'dizzy' : null });
+    chat(W, b, 'mana', '@war.mana', { every: 35, p: 0.6, emo: Math.random() < 0.4 ? 'dizzy' : null });
     if (pk.mana && b.cd.m === undefined) b.cd.m = 0;
     if (pk.mana && b.cd.m <= 0) {
       b.cd.m = 30;
@@ -5521,7 +5573,7 @@ function reviveHero(W, healer, g) {
   shout(W, healer, '부활');
   A.addFx(A.FX.revive, 0, 2, { follow: true, anchor: 'bottom' });
   A.say(`${healer.name}님이 부활시켜 주었습니다.`, 'sys');
-  chat(W, healer, 'reviveHero', ['부활 갑니다!', '일어나세요!', '부활! 정신 차려요'], { every: 6, must: true });
+  chat(W, healer, 'reviveHero', '@war.revive', { every: 6, must: true });
   G.bubble = { text: pick(['감사합니다!', '고마워요!', '살았다 ㅠ']), t: G.t + 0.6 };
 }
 
@@ -5532,7 +5584,7 @@ function thanks(W, b, by) {
   A.later(rnd(0.6, 1.4), () => {
     if (W.over || b.dead) return;
     b.talked = -99;
-    chat(W, b, 'thanks', by.hero ? ['감사합니다!', '부활 감사요 ㅠ', '고마워요!!'] : ['감사요!', '살았다 ㅋㅋ', '고마워요'], { every: by.hero ? 4 : 16, p: by.hero ? 1 : 0.5, emo: Math.random() < 0.5 ? 'cute' : 'gains', must: !!by.hero });
+    chat(W, b, 'thanks', by.hero ? ['감사합니다!', '부활 감사요 ㅠ', '고마워요!!'] : '@war.thanks', { every: by.hero ? 4 : 16, p: by.hero ? 1 : 0.5, emo: Math.random() < 0.5 ? 'cute' : 'gains', must: !!by.hero });
   });
 }
 
@@ -6080,7 +6132,7 @@ function hideThink(W, b, order) {
     b.retreatTo = undefined;
     const D = hideDiag(W);
     if (D) { D.starts++; D.team[b.team]++; D.why[why] = (D.why[why] || 0) + 1; }
-    chat(W, b, 'hide', why === 'low' ? ['피 없어서 숨을게요', '잠깐 숨어요 ㅠ', '저 숨어 있을게요'] : why === 'healer' ? ['힐러 물려서 숨어요!', '살려줘요 저 숨을게요', '탱님 저 좀요 ㅠ'] : ['저 숨어 있을게요', '쪽수 밀려서 빠짐', '잠깐 숨을게요'], { every: 12, p: 0.55, emo: Math.random() < 0.3 ? 'sweat' : null });
+    chat(W, b, 'hide', why === 'healer' ? ['힐러 물려서 숨어요!', '살려줘요 저 숨을게요', '탱님 저 좀요 ㅠ'] : '@war.hide', { every: 12, p: 0.55, emo: Math.random() < 0.3 ? 'sweat' : null });
     b.dest = spot;
     b.target = null;
     return true;
@@ -6094,7 +6146,7 @@ function hideThink(W, b, order) {
     if (h.phase === 'wait' && !h.found) found(W, b, closest);
     h.phase = 'flee';
     h.fleeT = G.t + rnd(3, 5);
-    if (b.team === 0) chat(W, b, 'help', ['살려줘요!!', '저 쫓기고 있어요 ㅠㅠ', '도와줘요!!'], { every: 6, p: 0.8, emo: Math.random() < 0.4 ? 'dizzy' : null });
+    if (b.team === 0) chat(W, b, 'help', '@war.help', { every: 6, p: 0.8, emo: Math.random() < 0.4 ? 'dizzy' : null });
   }
   if (h.phase === 'flee') {
     let best = null, bd = 1e9;
@@ -6140,7 +6192,7 @@ function hideThink(W, b, order) {
     const near = foes.filter(e => !e.gate && Math.abs(e.tx - b.tx) + Math.abs(e.ty - b.ty) <= 9);
     const good = k > 0.65 && (near.length === 0 || count(mates, b.tx, b.ty, 8) >= near.length + 1);
     if (good || G.t > h.until + 10 || W.phase === 'final' && k > 0.5) {
-      chat(W, b, 'back', ['지금 들어갈게요!', '이제 갑니다', '나도 갈게요 ㅋ'], { every: 14, p: 0.5 });
+      chat(W, b, 'back', '@war.back', { every: 14, p: 0.5 });
       endHide(W, b, 'back');
       return false;
     }
@@ -6355,6 +6407,7 @@ function finish(W, win, why) {
   G.choosing = false;
   A.audio().play(won ? 'levelup' : 'lose');
   A.say(`${W.def.name} ${won ? '승리' : '패배'}! ${why}${place ? `. 우리 문파 ${place}위` : ''}`, won ? 'sys' : 'warn');
+  endTalk(W, won ? '@war.win' : '@war.lose');
   setTimeout(() => showResult(W), 1400);
 }
 
@@ -6942,7 +6995,7 @@ function dodge(W, b) {
   if (spot) b.dest = spot;
   const t = b.target;
   if (t && alive(t) && b.role !== 'healer' && d2(b, t) <= reachOf(b, t) + 0.5) act(W, b, t);
-  if (Math.random() < 0.04) talk(W, b, ['바닥 피해요!', '빨간 데 빠져!', '으악 바닥!', '장판 장판!']);
+  if (Math.random() < 0.04) talk(W, b, Math.random() < 0.5 ? '@raid.floor' : ['바닥 피해요!', '빨간 데 빠져!', '으악 바닥!']);
   return true;
 }
 
@@ -6961,7 +7014,7 @@ function thinkRaid(W, b) {
   // Low: back to the healers (to the camp when none is near); in again once mended.
   if (b.state !== 'retreat' && b.role !== 'healer' && k < retreatAt(b, 0.18, 0.28)) {
     b.state = 'retreat';
-    if (Math.random() < 0.4) talk(W, b, ['피 없어요 빠질게요!', '힐 좀요!!', '잠깐 빠짐', '저 죽어요!']);
+    if (Math.random() < 0.4) talk(W, b, '@raid.low');
   }
   if (b.state === 'retreat') {
     if (k > 0.65) b.state = 'go';
@@ -7188,7 +7241,7 @@ function raidDown(W, f, by) {
   W.stat.deaths++;
   if (G.aggro === f) G.aggro = raidAggro();
   if (W.boss && Math.random() < 0.35) A.bossSay(f.role === 'healer' && !G.saidHealer && G.stage.lines && G.stage.lines.killHealer ? (G.saidHealer = 'killHealer') : 'kill');
-  if (f.role === 'tank' && W.boss) call(W, 'tankdown', 10, ['탱 누웠어요! 다른 탱 어그로 잡아요!', '메인탱 사망! 서브탱 도발!']);
+  if (f.role === 'tank' && W.boss) call(W, 'tankdown', 10, '@raid.tankDown');
   if (f.role === 'tank' && W.raid) rageDelay(G);
 }
 /** A tank down while the boss rages: its next blast (or the one gathering, once) two seconds later. */
@@ -7266,7 +7319,7 @@ function groggyBreak(W, e) {
   A.floatText(e.x, e.y - 90, '무력화!', '#ffd84a', true);
   A.say(`${W.teams[1].name}이(가) 무력화되었습니다 (${heroK >= 0.5 ? '내 제어 기술' : '공격대의 제어'}). ${RAID_GRO.sec}초 동안 받는 피해 +${take}%${ritual}`, 'sys');
   if (heroK >= 0.5) A.floatText(p.x, p.y - 80, '무력화 성공!', '#ffd84a', true);
-  if (Math.random() < 0.5 || ritual) call(W, 'groggy', 6, ['무력화! 지금 다 쏟아요!!', '보스 그로기! 딜 몰아요!', '무력화 떴다 딜딜딜!']);
+  if (Math.random() < 0.5 || ritual) call(W, 'groggy', 6, '@raid.groggy');
   G.shake = Math.max(G.shake || 0, 0.4);
   A.audio().play('boss');
 }
@@ -7393,14 +7446,14 @@ function drawBond(G, W, ctx) {
 }
 
 /** The raid leader's word in the party chat, each kind not too often. */
-function call(W, kind, every, lines) {
+function call(W, kind, every, lines, ctx) {
   const G = A.G();
   if (G.t - (W.calls[kind] || -99) < every) return false;
   W.calls[kind] = G.t;
   const who = W.leaderBody && !W.leaderBody.dead ? W.leaderBody : W.bodies.find(b => b.leader && !b.dead) || W.leaderBody;
-  const text = pick(lines);
+  const text = wline(who, lines, ctx);
   A.say(`[공대장] ${who.name}: ${text}`, 'party');
-  if (who && !who.dead) who.bubble = { text: text.length > 14 ? text.slice(0, 13) + '…' : text, t: G.t };
+  if (who && !who.dead) who.bubble = { text: bubbleText(text), t: G.t };
   return true;
 }
 
@@ -7439,13 +7492,13 @@ function raidOrders(W, loud = false) {
 function raidCalls(W, dt) {
   const G = A.G(), boss = W.boss;
   if (!boss) return;
-  if (!W.calls.boss) { W.calls.boss = G.t; call(W, 'b0', 0, ['탱커 앞으로! 딜러는 옆이랑 뒤에서, 힐러는 뒤에서 힐!', '자 들어갑니다! 탱 먼저 어그로 잡고 딜 시작!']); }
+  if (!W.calls.boss) { W.calls.boss = G.t; call(W, 'b0', 0, '@raid.pull', { boss: boss.name || W.teams[1].name }); }
   const k = hpk(boss);
   for (const [at, line] of [[0.5, '반피! 이대로만 가요!'], [0.2, '20%! 조금만 더!'], [0.08, '보스 피 얼마 없어요!!! 다 쏟아요!']])
     if (k < at && !W.calls['hp' + at]) { W.calls['hp' + at] = G.t; call(W, 'hp', 0, [line]); }
   if (G.phase && W.calls.phase !== G.phase) { W.calls.phase = G.phase; call(W, 'ph', 0, [`${G.phase + 1}페이즈! 쫄 나옵니다, 힐러 정신 차려요!`]); }
-  if (G.enraged && !W.calls.rage) { W.calls.rage = G.t; call(W, 'rg', 0, ['광폭화!!! 1분 안에 못 잡으면 전멸이에요! 딜 몰아요!']); }
-  if (G.marks.length) call(W, 'floor', 14, ['바닥 빨간 칸 보이면 바로 빠져요!', '장판 피하세요!', '빨간 바닥 밟지 마요!']);
+  if (G.enraged && !W.calls.rage) { W.calls.rage = G.t; call(W, 'rg', 0, '@raid.enrage'); }
+  if (G.marks.length) call(W, 'floor', 14, '@raid.floor');
   // A blast gathering: someone with a hold (주술사·마도사의 마비, a 서포터) may cut it — not always.
   if (G.blast && !W.blastPlan) {
     call(W, 'blast', 0, ['광역기 온다!! 마비 있는 분 끊어요!', '광역 기 모은다! 마비! 마비!']);
@@ -7759,11 +7812,11 @@ function taskEnd(W, T, ok) {
     W.hero.stats.obj += c.def.obj * (afk() ? AFK_K : 1);
     A.banner(`임무 성공: ${c.def.name}`);
     A.floatText(p.x, p.y - 96, '임무 성공!', '#ffd040', true);
-    if (Math.random() < 0.5) call(W, 'taskOk', 12, ['나이스!! 그거죠!', '좋아요 잘 막았어요!', '굿굿 그대로 가요!']);
+    if (Math.random() < 0.5) call(W, 'taskOk', 12, '@raid.taskOk');
   } else {
     T.fail++;
     A.banner(`임무 실패: ${c.def.name}`);
-    if (Math.random() < 0.6) call(W, 'taskFail', 12, ['아 그거 놓쳤다ㅠ', '다음엔 챙겨요!', '괜찮아요 다시!']);
+    if (Math.random() < 0.6) call(W, 'taskFail', 12, '@raid.taskFail');
   }
   A.say(`[임무] ${c.def.name} ${ok ? '성공' : '실패'} (성공 ${T.ok}/${T.ok + T.fail})`, ok ? 'sys' : 'warn');
 }
@@ -7981,6 +8034,7 @@ function raidEnd(win, title) {
   const T = W.tasks || { ok: 0, fail: 0, n: 0, log: [] };
   W.result = { win: W.win, why: W.why, title, tier, tierK: k, coins, gold, rank: rank + 1, rows, tasks: { ok: T.ok, n: T.ok + T.fail }, affK };
   A.say(`${W.def.name} ${win ? '성공' : '실패'}! 기여 ${rank + 1}위, 등급 ${tier}, 레이드주화 ${coins}개`, win ? 'sys' : 'warn');
+  endTalk(W, win ? '@raid.clear' : '@raid.wipe', { boss: W.teams[1] && W.teams[1].name });
   return W.result;
 }
 /** 70 → '1분 10초', 360 → '6분'. */
@@ -8496,9 +8550,9 @@ function jaengCall(W, team, kind, lines) {
   W.calls[kind] = G.t;
   const who = W.teams[0].squads.map(q => q.leader).find(l => l && !l.dead && !l.hero);
   if (!who) return false;
-  const text = pick(lines);
+  const text = wline(who, lines);
   A.say(`[${W.teams[0].name} 지휘] ${who.name}: ${text}`, 'party');
-  who.bubble = { text: text.length > 14 ? text.slice(0, 13) + '…' : text, t: G.t };
+  who.bubble = { text: bubbleText(text), t: G.t };
   W.chatT = G.t;
   return true;
 }
@@ -8886,7 +8940,7 @@ function thinkJaengBoss(W, b, order) {
   const k = hpk(b);
   if (b.state !== 'retreat' && k < retreatAt(b, 0.2, 0.3)) {
     b.state = 'retreat';
-    chat(W, b, 'low', ['피 없어요 빠질게요!', '힐 좀요!!', '잠깐 빠짐'], { every: 10, p: 0.5 });
+    chat(W, b, 'low', '@war.heal', { every: 10, p: 0.5 });
   }
   if (b.state === 'retreat') {
     if (k > 0.7) b.state = 'go';
@@ -8944,6 +8998,7 @@ function finishJaeng(W, win, why) {
   G.choosing = false;
   A.audio().play(place === 0 ? 'levelup' : 'lose');
   A.say(`쟁 종료! ${W.teams[win].name} 문파 1위 (${why}). 우리 문파 ${place + 1}위`, place === 0 ? 'sys' : 'warn');
+  endTalk(W, place === 0 ? '@war.win' : '@war.lose');
   setTimeout(() => showResult(W), 1400);
 }
 
@@ -9143,7 +9198,7 @@ function heroCommand(kind) {
   W.chatT = G.t;
   jaengPlan(W, 0, true);
   const near = W.alive[0].filter(b => !b.hero && (b.squad === W.squads[1] || b.squad === W.squads[0]));
-  answers(W, near, ['ㅇㅋ', '갑니다!', '넵', 'ㄱㄱ'], 2);
+  answers(W, near, '@war.follow', 2);
   document.querySelectorAll('.jaeng-cmd').forEach(k => { k.classList.add('cool'); setTimeout(() => k.classList.remove('cool'), 10000 / Math.max(1, A.settings().speed || 1)); });
 }
 
@@ -9448,6 +9503,7 @@ function grandSetup() {
   if (fit) A.say(`역할에 맞는 격 ${fit}개: ${ROLES[role].name} 효과 +${Math.round((W.roleK - 1) * 100)}%`, 'sys');
   if (pocket) A.say(`${pocket.name}(${pocket.cls.name})이(가) 당신을 전담 치유합니다`, 'sys');
   A.banner(`${def.name}: ${def.title}`);
+  openTalk(W);
   const btn = document.getElementById('war-sb-btn');
   if (btn) btn.hidden = false;
   document.body.classList.add('war', 'grand');

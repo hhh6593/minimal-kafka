@@ -8,6 +8,7 @@ import { Audio } from './audio.js';
 import { GYEOK, STATUS, gyeokText, gyeokFor, dragonGyeok, baekGyeok, bulmyeolGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK, ABYSS_TINT as GY_ABYSS_TINT, GYEOK_SIZE, GYEOK_SIZE_MAX } from './gyeok.js';
 import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS } from './yeon_sounds.js';
 import { initWar, aiName } from './war.js';
+import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the town's, the companions' words
 import { initHunt } from './hunt.js';
 import { initRaidMech } from './raidmech.js'; // 레이드 기믹 (2026-12-05): FF식 보스 타임라인
 import * as Abyss from './abyss.js'; // 심연 개편 (2026-11-28): 빛 지도·봉인된 보스 방·피의 제단
@@ -2076,6 +2077,7 @@ function inFoot(tx, ty) {
 }
 
 function startRun(cls, stage, training = false) {
+  Ln.setHero(cls.name); // (대사 은행: how the others call the hero)
   const gear = savedGear(cls);
   const mons = stageMonsters(stage);
   occ.clear();
@@ -16654,8 +16656,10 @@ function updateWalkers(dt) {
     } else {
       w.talk -= dt * (Math.hypot(w.x - T.x, w.y - T.y) < 90 ? 3 : 1);
       if (w.talk <= 0 && townSaying < 2) {
-        const ls = w.def.lines, gp = TOWN_GOSSIP_OF[T.town] || TOWN_GOSSIP, gossip = !w.critter && Math.random() < 0.2;
-        w.say = gossip ? gp[Math.floor(Math.random() * gp.length)] : ls[Math.floor(Math.random() * ls.length)];
+        const ls = w.def.lines, gp = TOWN_GOSSIP_OF[T.town] || TOWN_GOSSIP, gossip = !w.critter && Math.random() < 0.3, r = Math.random();
+        // (대사 은행: a rumour from the bank most times, a passer-by of a class its own mutter half the time; the town's own lines else)
+        w.say = gossip ? (r < 0.7 ? Ln.line('town.gossip', w) : gp[Math.floor(r * 10) % gp.length])
+          : w.cls && r < 0.5 ? Ln.line('town.idle', w) : ls[Math.floor(Math.random() * ls.length)];
         w.sayT = 0;
         w.talk = 9 + Math.random() * 12;
         townSaying++;
@@ -16750,65 +16754,32 @@ const LIFE = { maxScenes: 2, maxActors: 9, gap: [5, 10], far: 760, react: 58 };
 const LIFE_GUILDS = ['청운', '흑월', '백호', '주작', '현무', '청룡', '천하', '무림'];
 const LIFE_LOOK_STEP = [0.15, 0.45, 0.8];
 const lifeRnd = a => a[Math.floor(Math.random() * a.length)];
-const LIFE_SMALL = [
-  ['오늘 사냥은 어땠소?', '말도 마시오. 우두머리한테 두 번이나 쓰러졌소.', '그래도 살아 돌아왔으니 다행이구려.'],
-  ['요즘 대항전 순위 봤어?', '흑월이 또 올라갔더라.', '이번 주엔 우리가 뒤집어야지.'],
-  ['국밥 한 그릇 하러 갈까?', '왈숙 언니네 국밥 말이지? 좋지.', '내가 살게, 오늘 좀 벌었거든.'],
-  ['그 칼 새로 맞췄나 봐?', '털보 영감이 사흘 밤을 새웠다더군.', '역시 솜씨 하나는 알아줘야 해.'],
-  ['비밀세작의집 가 본 적 있소?', '거긴 아직 무서워서 못 가겠소.', '나도 입구에서 돌아왔지 뭐요.'],
-  ['요괴 도감 다 채웠어?', '반도 못 채웠어. 지옥 쪽은 아직이야.', '할머니가 별을 주신다던데.'],
-  ['어제 레이드에서 뭐 나왔어?', '재료만 한 보따리 나왔지.', '그래도 그게 어디야.'],
-  ['남문 밖 토끼굴은 여전하오?', '초보들로 붐비더이다.', '우리도 저 때가 있었지.'],
-  ['부여성 장이 오늘 크게 선다던데.', '그럼 거기로 가 볼까?', '가는 길에 산적이나 만나지 맙시다.'],
-  ['요즘 물길 따라 걷는 게 낙이오.', '다리 위에서 보는 왕궁이 참 좋지.', '저녁 노을 질 때가 제일이오.'],
-  ['수련장 인형 또 새로 세웠더라.', '그 인형 어제 내가 쓰러뜨릴 뻔했어.', '꿈 깨, 그건 안 쓰러져.'],
-  ['한지 마을은 얼마나 추워?', '숨 쉬면 콧수염이 언다니까.', '그래서 다들 털옷을 입는구먼.'],
-];
-const LIFE_GROUP = [
-  ['다들 모였나?', '나 왔어!', '나도.', '그럼 오늘 계획부터 얘기하지.'],
-  ['소문 들었어? 왕궁에 새 장수가 왔대.', '정말? 누구래?', '고구려 왕께서 직접 부르셨다던데.', '대단한 사람인가 보네.'],
-  ['이번 주 의뢰 몇 개 했어?', '셋.', '난 다 했지.', '거짓말 마.'],
-  ['내일 같이 백두산 갈 사람?', '난 좋아.', '나는 장비부터 손봐야 해.', '그럼 모레 가자.'],
-];
-const LIFE_REACT = ['어이, 구경났소?', '자네도 한마디 거들 텐가?', '아, 안녕하시오.', '좋은 날이오.', '거기 지나가는 길이오?', '같이 얘기나 하고 가오.'];
-const LIFE_TRADE = {
-  sell: ['이거 쓸 만한 물건이오. 싸게 주리다.', '갓 주워 온 거요. 흠집 하나 없소.', '이 정도면 국내성에서 제일 싸오.', '사냥터에서 귀하게 얻은 거라오.'],
-  ask: ['얼마면 되겠소?', '물건은 좋아 보이는데 값이 문제로구먼.', '흠, 한번 봅시다.', '이거 진짜 그 사냥터에서 나온 거요?'],
-  price: ['오천 전만 주시오.', '만 전이면 넘기겠소.', '삼천 전이요. 더는 못 깎소.', '이천 전에 드리리다.'],
-  haggle: ['너무 비싸오. 반만 합시다.', '조금만 깎아 주시오.', '그 값이면 대장간에서 새로 사겠소.', '에이, 단골한테 그러기요?'],
-  meet: ['그럼 중간에서 맞춥시다.', '에잇, 오늘만 그 값에 드리리다.', '좋소, 대신 다음에 또 오시오.'],
-  done: ['거래 끝!', '좋은 거래였소.', '잘 쓰시오.', '고맙소!'],
-};
-const LIFE_FIGHT = {
-  bump: ['어이, 눈을 어디 두고 다니오?', '방금 내 발 밟았지?', '어깨를 치고 가면 사과를 해야지!'],
-  back: ['먼저 부딪친 게 누군데?', '내가 언제 밟았다고 그러오?', '길 한가운데 서 있던 게 누구요?'],
-  heat: ['이게 보자 보자 하니까!', '한판 붙어 보자는 거요?', '말로 해서는 안 되겠구먼!'],
-  guard: ['그만들 하시오! 성안에서 웬 소란이오!', '국내성에서 싸움질이라니, 둘 다 물러서시오!', '더 하면 감옥으로 끌고 가겠소!'],
-  sorry: ['아, 아니오. 그냥 말다툼이었소.', '죄송하오. 다시는 안 그러겠소.', '저 사람이 먼저... 아니, 알겠소.'],
-};
-const LIFE_BEG = { ask: ['나리, 한 푼만 보태 주십시오.', '배가... 고파요...', '동전 하나면 국밥 반 그릇입니다요.', '오늘 아무것도 못 먹었어요...'],
-  give: ['옜다, 따뜻한 거 사 먹게.', '자, 이거라도 받게.', '기운 내시게.'], no: ['미안하네, 나도 빈털터리라서.', '다음에 주겠네.', '저리 가게, 바쁘네.'],
-  thanks: ['고맙습니다 나리! 복 받으실 거예요!', '이 은혜 잊지 않겠습니다요!'] };
-const LIFE_WARES = [
-  ['회복약 사시오! 회복약! 사냥 가기 전에 꼭 챙기시오!', '마력약도 있소! 두 병에 한 병 값!', '오늘만 싸게 드리오!'],
-  ['따끈한 떡 사려! 쑥떡, 꿀떡 있소!', '하나 먹으면 하루가 든든하오!', '방금 쪄 낸 거요!'],
-  ['화살 사시오! 곧은 화살! 잘 꽂히는 화살!', '궁사 양반들, 화살통 비지 않았소?', '열 대 묶음이 오늘 반값이오!'],
-  ['부적 사시오! 귀신 쫓는 부적!', '흉가 가는 분들은 꼭 하나씩!', '효험 없으면 돈 돌려 드리오!'],
-];
-const LIFE_BUY = ['그거 하나 주시오.', '얼마요?', '두 개 주시오.', '좋은 걸로 골라 주시오.'];
-const LIFE_PARTY = {
-  call: g => [`파티 구함! ${g} 같이 가실 분!`, `${g} 파티 한 자리 남았소!`, `${g} 도는 파티, 도사님 구합니다!`],
-  join: ['저요! 같이 가요!', '나도 끼워 주시오.', '마침 그리로 가려던 참이오.'],
-  go: g => [`좋소, 다 모였으니 ${g}로 출발!`, '자, 가 봅시다!', '물약 챙겼지? 가자!'],
-};
-const LIFE_SHOW = {
-  brag: t => ['이것 좀 보시오! 새로 맞춘 장비요!', `「${t}」 칭호, 드디어 받았소!`, '레이드에서 나온 거요. 빛나는 것 좀 보오.'],
-  wow: ['우와... 그거 어디서 났소?', '부럽구먼...', '한번 만져 봐도 되오?', '그 정도면 레이드 대장감이오!', '나도 언젠간...'],
-  end: ['하하, 다들 열심히 하면 되오!', '자, 구경은 여기까지!', '다음엔 같이 레이드 갑시다.'],
-};
-const LIFE_GUILD = ['문파 집합! 대항전 하러 간다!', '흩어지지 말고 따라오너라!', '오늘은 기필코 이긴다!', '줄 맞춰 걸어라!'];
-const LIFE_PATROL = ['순라 중이오. 길 비키시오.', '수상한 자 못 보았소?', '해 지기 전에 한 바퀴 더 돈다!'];
-const LIFE_DOGS = ['저 녀석들 또 뛰어다니네.', '삽사리들 신났구먼.', '하하, 꼬리 흔드는 것 좀 봐.'];
+// (대사 은행 2026-12-05: the scenes' words come from lines.js, by situation and by each one's persona and class; a chat is two
+// or three exchanges of one topic, "A|B" rows. The lists that were here are in the bank, with many more.)
+Ln.initLines({ name: aiName });
+const LIFE_WARES = ['ware.potion', 'ware.food', 'ware.arrow', 'ware.charm', 'ware.cloth', 'ware.ore'];
+const LIFE_TOPICS = Ln.PAIR_TOPICS;
+const lifeLine = (cat, who, ctx) => Ln.line(cat, who, ctx);
+/** A topic not among the last few talked of in the town. */
+function lifeTopic() {
+  const L = T.life, ok = LIFE_TOPICS.filter(k => !L.topics.includes(k)), k = lifeRnd(ok.length ? ok : LIFE_TOPICS);
+  L.topics.push(k);
+  if (L.topics.length > 6) L.topics.shift();
+  return k;
+}
+/** The steps of an exchange: i says the first half of a pair of the topic, j answers. */
+function lifePair(sc, topic, i, j, out) {
+  const p = Ln.pair(topic, sc.actors[i], sc.actors[j]);
+  if (!p) return out;
+  out.push([i, 'say', p[0]]);
+  if (p[1]) out.push([j, 'say', p[1]]);
+  return out;
+}
+/** The name of the gear an actor holds up (its class's own line: 연's names). */
+function lifeItemName(a, kind) {
+  const t = a.gear && a.gear[kind] >= 0 ? a.gear[kind] : plainList(a.cls.id, kind)[0];
+  return (t !== undefined && gearName(a.cls.id, kind, t)) || null;
+}
 
 /** One look from a few steps of plain gear (so the figures composited stay few). */
 function lifeLook() {
@@ -16917,66 +16888,78 @@ const LIFE_SCENES = {
   trade(sc) {
     const s = lifeActor('hero', { title: lifeTitle() }), b = lifeActor('hero');
     lifeEnter(sc, s, 0); lifeEnter(sc, b, 1);
-    const L = LIFE_TRADE, kind = lifeRnd(['weapon', 'armor', 'helmet']);
-    return [[[0, 1], 'walk'], [0, 'face', 1], [1, 'face', 0], [0, 'icon', kind], [0, 'say', lifeRnd(L.sell)], [1, 'say', lifeRnd(L.ask)],
-      [0, 'say', lifeRnd(L.price)], [1, 'say', lifeRnd(L.haggle)], [0, 'say', lifeRnd(L.meet)], [[0, 1], 'shake'], [1, 'say', lifeRnd(L.done), 1.6],
+    const kind = lifeRnd(['weapon', 'armor', 'helmet']), ctx = { item: lifeItemName(s, kind) || undefined };
+    if (Math.random() < 0.4) s.pz = 'trader';
+    return [[[0, 1], 'walk'], [0, 'face', 1], [1, 'face', 0], [0, 'icon', kind], [0, 'say', lifeLine('trade.sell', s, ctx)], [1, 'say', lifeLine('trade.ask', b, ctx)],
+      [0, 'say', lifeLine('trade.price', s)], [1, 'say', lifeLine('trade.haggle', b)], [0, 'say', lifeLine('trade.meet', s)], [[0, 1], 'shake'], [1, 'say', lifeLine('trade.done', b), 1.6],
       [0, 'icon', null], [[0, 1], 'go']];
   },
   chat(sc) {
-    const lines = lifeRnd(LIFE_SMALL), a = lifeActor('hero'), b = lifeActor('hero');
+    const a = lifeActor('hero'), b = lifeActor('hero');
     lifeEnter(sc, a, 0); lifeEnter(sc, b, 1);
     sc.react = true;
-    return [[[0, 1], 'walk'], [0, 'face', 1], [1, 'face', 0], ...lines.map((t, i) => [i % 2, 'say', t]), [0, 'wait', 0.6], [[0, 1], 'go']];
+    // two exchanges of one topic (the second the other way round, now and then a second topic), then one of them goes
+    const topic = lifeTopic(), talk = lifePair(sc, topic, 0, 1, []);
+    const flip = Math.random() < 0.5;
+    if (Math.random() < 0.75) lifePair(sc, Math.random() < 0.7 ? topic : lifeTopic(), flip ? 1 : 0, flip ? 0 : 1, talk);
+    const last = talk.length && talk[talk.length - 1][0] === 0 ? 1 : 0;
+    return [[[0, 1], 'walk'], [0, 'face', 1], [1, 'face', 0], ...talk,
+      [last, 'say', lifeLine('chat.close', sc.actors[last]), 1.8], [0, 'wait', 0.6], [[0, 1], 'go']];
   },
   group(sc) {
-    const lines = lifeRnd(LIFE_GROUP), n = Math.min(lines.length, 3 + (Math.random() < 0.4 ? 1 : 0)), who = [];
+    const n = 3 + (Math.random() < 0.4 ? 1 : 0), who = [];
     for (let i = 0; i < n; i++) { lifeEnter(sc, lifeActor('hero', i === 0 ? { title: lifeTitle() } : {}), i); who.push(i); }
     sc.react = true;
-    return [[who, 'walk'], ...who.slice(1).map(i => [i, 'face', 0]), [0, 'face', 1], ...lines.map((t, i) => [i % n, 'say', t]), [0, 'wait', 0.5], [who, 'go']];
+    // the first calls them together, one or two say they are there, then exchanges round the ring of a topic, the first ends it
+    const A = sc.actors, topic = lifeTopic(), talk = [[0, 'say', lifeLine('group.open', A[0])], [1, 'say', lifeLine('group.join', A[1]), 1.6]];
+    if (n > 3) talk.push([3, 'say', lifeLine('group.join', A[3]), 1.6]);
+    lifePair(sc, topic, 1, 2, talk);
+    lifePair(sc, Math.random() < 0.6 ? topic : lifeTopic(), n - 1, 0, talk);
+    talk.push([0, 'say', lifeLine('group.end', A[0])]);
+    return [[who, 'walk'], ...who.slice(1).map(i => [i, 'face', 0]), [0, 'face', 1], ...talk, [0, 'wait', 0.5], [who, 'go']];
   },
   fight(sc) {
     const a = lifeActor('hero'), b = lifeActor('hero'), g = lifeActor('unit', { unit: lifeRnd(['war_g1', 'war_g2']), name: '고구려 병사', speed: 70 });
     lifeEnter(sc, a, 0); lifeEnter(sc, b, 1);
-    const L = LIFE_FIGHT;
-    return [[[0, 1], 'walk'], [0, 'face', 1], [1, 'face', 0], [0, 'say', lifeRnd(L.bump)], [1, 'say', lifeRnd(L.back)], [0, 'say', lifeRnd(L.heat), 1.8],
+    return [[[0, 1], 'walk'], [0, 'face', 1], [1, 'face', 0], [0, 'say', lifeLine('fight.bump', a)], [1, 'say', lifeLine('fight.back', b)], [0, 'say', lifeLine('fight.heat', a), 1.8],
       [0, 'hit', 1], [1, 'hit', 0], [0, 'hit', 1], [-1, 'fn', () => { lifeEnter(sc, g, 3); }], [1, 'hit', 0], [0, 'hit', 1], [1, 'hit', 0],
-      [[2], 'walk'], [2, 'face', 0], [2, 'say', lifeRnd(L.guard), 2.4], [0, 'face', 2], [1, 'face', 2], [0, 'say', lifeRnd(L.sorry)],
+      [[2], 'walk'], [2, 'face', 0], [2, 'say', lifeLine('fight.guard', g), 2.4], [0, 'face', 2], [1, 'face', 2], [0, 'say', lifeLine('fight.sorry', a)],
       [[0], 'go'], [1, 'wait', 0.8], [[1], 'go'], [2, 'wait', 1], [[2], 'go']];
   },
   beggar(sc) {
     const bg = lifeActor('folk', { look: 'g_beggar', name: '거지', speed: 30 }), p1 = lifeActor('hero'), p2 = lifeActor('hero');
     if (!M.ui.ytown.folk.g_beggar) bg.kind = 'hero';
     lifeEnter(sc, bg, 0); lifeEnter(sc, p1, 1); lifeEnter(sc, p2, 2);
-    const L = LIFE_BEG, gives = Math.random() < 0.7;
-    return [[[0, 1, 2], 'walk'], [0, 'face', 1], [1, 'face', 0], [0, 'say', lifeRnd(L.ask)], [1, 'say', lifeRnd(L.no)], [0, 'face', 2], [2, 'face', 0],
-      [0, 'say', lifeRnd(L.ask)], ...(gives ? [[2, 'say', lifeRnd(L.give)], [2, 'coin', 0], [0, 'say', lifeRnd(L.thanks)]] : [[2, 'say', lifeRnd(L.no)], [0, 'say', '...']]),
+    const gives = Math.random() < 0.7;
+    return [[[0, 1, 2], 'walk'], [0, 'face', 1], [1, 'face', 0], [0, 'say', lifeLine('beg.ask')], [1, 'say', lifeLine('beg.no', p1)], [0, 'face', 2], [2, 'face', 0],
+      [0, 'say', lifeLine('beg.ask')], ...(gives ? [[2, 'say', lifeLine('beg.give', p2)], [2, 'coin', 0], [0, 'say', lifeLine('beg.thanks')]] : [[2, 'say', lifeLine('beg.no', p2)], [0, 'say', lifeLine('beg.sigh')]]),
       [[1, 2], 'go'], [0, 'wait', 1.5], [[0], 'go']];
   },
   seller(sc) {
-    const wares = lifeRnd(LIFE_WARES), s = lifeActor('hero', { name: lifeRnd(['장사꾼 ', '떠돌이 장수 ', '보부상 ']) + aiName() }), c = lifeActor('hero');
+    const ware = lifeRnd(LIFE_WARES), s = lifeActor('hero', { name: lifeRnd(['장사꾼 ', '떠돌이 장수 ', '보부상 ']) + aiName(), pz: 'trader' }), c = lifeActor('hero');
     lifeEnter(sc, s, 0);
     sc.react = true;
-    return [[[0], 'walk'], [0, 'face', -2], ...wares.map(t => [0, 'say', t, 2.8]), [-1, 'fn', () => { lifeEnter(sc, c, 1); }],
-      [[1], 'walk'], [1, 'face', 0], [0, 'face', 1], [1, 'say', lifeRnd(LIFE_BUY)], [0, 'say', '고맙소! 또 오시오!'], [1, 'coin', 0], [[1], 'go'],
-      [0, 'say', wares[0], 2.4], [0, 'icon', null], [[0], 'go']];
+    return [[[0], 'walk'], [0, 'face', -2], ...[0, 1, 2].map(() => [0, 'say', lifeLine(ware, s), 2.8]), [-1, 'fn', () => { lifeEnter(sc, c, 1); }],
+      [[1], 'walk'], [1, 'face', 0], [0, 'face', 1], [1, 'say', lifeLine('ware.buy', c)], [0, 'say', lifeLine('ware.thanks', s)], [1, 'coin', 0], [[1], 'go'],
+      [0, 'say', lifeLine(ware, s), 2.4], [0, 'icon', null], [[0], 'go']];
   },
   party(sc) {
     const st = lifeRnd(STAGES.filter(s => !s.hidden && !s.raid && s.name)), g = st ? st.name : '쥐굴';
     const lead = lifeActor('hero', { title: lifeTitle(true) }), j1 = lifeActor('hero'), j2 = lifeActor('hero');
     lifeEnter(sc, lead, 0);
-    const P = LIFE_PARTY;
-    return [[[0], 'walk'], [0, 'face', -2], [0, 'say', lifeRnd(P.call(g)), 2.8], [-1, 'fn', () => { lifeEnter(sc, j1, 1); }], [0, 'say', lifeRnd(P.call(g)), 2.4],
-      [[1], 'walk'], [1, 'face', 0], [1, 'say', lifeRnd(P.join)], [-1, 'fn', () => { lifeEnter(sc, j2, 2); }], [[2], 'walk'], [2, 'face', 0],
-      [2, 'say', lifeRnd(P.join)], [0, 'face', 1], [0, 'say', lifeRnd(P.go(g))], [[0, 1, 2], 'go']];
+    const ctx = { map: g };
+    return [[[0], 'walk'], [0, 'face', -2], [0, 'say', lifeLine('party.call', lead, ctx), 2.8], [-1, 'fn', () => { lifeEnter(sc, j1, 1); }], [0, 'say', lifeLine('party.call', lead, ctx), 2.4],
+      [[1], 'walk'], [1, 'face', 0], [1, 'say', lifeLine('party.join', j1, { class: j1.cls.name })], [-1, 'fn', () => { lifeEnter(sc, j2, 2); }], [[2], 'walk'], [2, 'face', 0],
+      [2, 'say', lifeLine('party.join', j2, { class: j2.cls.name })], [0, 'face', 1], [0, 'say', lifeLine('party.go', lead, ctx)], [[0, 1, 2], 'go']];
   },
   show(sc) {
     const t = lifeTitle(true), s = lifeActor('hero', { title: t }), w1 = lifeActor('hero'), w2 = lifeActor('hero');
     const top = lifeLook(); top.gear.weapon = plainList(top.cls.id, 'weapon').slice(-1)[0] ?? top.gear.weapon;
     Object.assign(s, top);
     lifeEnter(sc, s, 0); lifeEnter(sc, w1, 1); lifeEnter(sc, w2, 2);
-    const L = LIFE_SHOW;
-    return [[[0, 1, 2], 'walk'], [1, 'face', 0], [2, 'face', 0], [0, 'face', 1], [0, 'icon', 'weapon'], [0, 'say', lifeRnd(L.brag(t))], [1, 'say', lifeRnd(L.wow)],
-      [2, 'say', lifeRnd(L.wow)], [0, 'hit', 1], [1, 'say', lifeRnd(L.wow)], [0, 'say', lifeRnd(L.end)], [0, 'icon', null], [[0, 1, 2], 'go']];
+    const ctx = { title: t, item: lifeItemName(s, 'weapon') || undefined };
+    return [[[0, 1, 2], 'walk'], [1, 'face', 0], [2, 'face', 0], [0, 'face', 1], [0, 'icon', 'weapon'], [0, 'say', lifeLine('show.brag', s, ctx)], [1, 'say', lifeLine('show.wow', w1)],
+      [2, 'say', lifeLine('show.wow', w2)], [0, 'hit', 1], [1, 'say', lifeLine('show.wow', w1)], [0, 'say', lifeLine('show.end', s)], [0, 'icon', null], [[0, 1, 2], 'go']];
   },
   dogs(sc) {
     if (!M.ui.ytown.folk.c_dog) return null;
@@ -16984,7 +16967,7 @@ const LIFE_SCENES = {
     const p = lifeActor('hero');
     lifeEnter(sc, d1, 0); lifeEnter(sc, d2, 1); lifeEnter(sc, p, 3);
     return [[[0, 1, 2], 'walk'], [0, 'say', '멍멍!', 1.2], [1, 'say', '왈왈!', 1.2], [-1, 'fn', () => { lifeRun(sc, sc.actors[0]); lifeRun(sc, sc.actors[1]); }],
-      [2, 'face', 0], [2, 'say', lifeRnd(LIFE_DOGS)], [0, 'wait', 2.5], [-1, 'fn', () => { lifeRun(sc, sc.actors[0]); lifeRun(sc, sc.actors[1]); }], [0, 'wait', 2.5],
+      [2, 'face', 0], [2, 'say', lifeLine('dogs.watch', p)], [0, 'wait', 2.5], [-1, 'fn', () => { lifeRun(sc, sc.actors[0]); lifeRun(sc, sc.actors[1]); }], [0, 'wait', 2.5],
       [[0, 1, 2], 'go']];
   },
   guild(sc) {
@@ -16998,7 +16981,8 @@ const LIFE_SCENES = {
       who.push(i);
     }
     const out = sc.far[sc.far.length - 1];
-    return [[who, 'walk'], [0, 'say', lifeRnd(LIFE_GUILD)], [1, 'say', '예, 문주님!', 1.4], [-1, 'fn', () => { for (const a of sc.actors) lifeLeave(sc, a, out); }], [0, 'say', lifeRnd(LIFE_GUILD), 2], [who, 'go']];
+    const ctx = { guild: gn };
+    return [[who, 'walk'], [0, 'say', lifeLine('guild.lead', sc.actors[0], ctx)], [1, 'say', lifeLine('guild.reply', sc.actors[1]), 1.4], [-1, 'fn', () => { for (const a of sc.actors) lifeLeave(sc, a, out); }], [0, 'say', lifeLine('guild.lead', sc.actors[0], ctx), 2], [who, 'go']];
   },
   patrol(sc) {
     const who = [];
@@ -17010,7 +16994,7 @@ const LIFE_SCENES = {
       who.push(i);
     }
     const out = sc.far[sc.far.length - 1];
-    return [[who, 'walk'], [0, 'say', lifeRnd(LIFE_PATROL)], [-1, 'fn', () => { for (const a of sc.actors) lifeLeave(sc, a, out); }], [1, 'say', '예!', 1.2], [who, 'go']];
+    return [[who, 'walk'], [0, 'say', lifeLine('patrol.lead')], [-1, 'fn', () => { for (const a of sc.actors) lifeLeave(sc, a, out); }], [1, 'say', lifeLine('patrol.reply'), 1.2], [who, 'go']];
   },
 };
 /** A dog's dash: a few tiles round the scene's place, quick. */
@@ -17024,7 +17008,7 @@ function lifeRun(sc, a) {
   if (out.length) { a.way = out; a.moving = true; }
 }
 
-function lifeInit() { return { scenes: [], next: 2 + Math.random() * 2, recent: [] }; }
+function lifeInit() { return { scenes: [], next: 2 + Math.random() * 2, recent: [], topics: [] }; }
 function lifeActors() { return T && T.life ? T.life.scenes.flatMap(s => s.actors) : []; }
 function lifeStart() {
   const L = T.life, have = lifeActors().length;
@@ -17100,7 +17084,12 @@ function lifeTick(dt) {
       if (!a.reacted && !a.leaving && !a.moving && a.kind === 'hero' && Math.hypot(a.x - T.x, a.y - T.y) < LIFE.react) {
         a.reacted = true;
         lifeFace(a, T);
-        if (!a.say) lifeSay(a, lifeRnd(LIFE_REACT), 2);
+        if (!a.say) {
+          lifeSay(a, lifeLine('town.greet', a), 2);
+          // now and then one beside it says a word about the hero (once a scene)
+          const o = !sc.eyed && Math.random() < 0.35 && sc.actors.find(x => x !== a && x.kind === 'hero' && !x.say && !x.leaving);
+          if (o) { sc.eyed = true; o.reacted = true; lifeFace(o, T); o.say = lifeLine('town.eyeHero', o); o.sayT = -1.4; o.sayLen = 2.2; }
+        }
       }
     }
     if (sc.pop && (sc.pop.t += dt) > 1.1) sc.pop = null;
@@ -17171,7 +17160,7 @@ function drawLifeActor(a, now) {
     ctx.drawImage(ic, Math.round(a.x - w / 2), Math.round(y0), Math.round(w), Math.round(h));
     up += h + 6;
   }
-  if (a.say) drawBubble(a.say, a.x, a.y - up, a.sayT > a.sayLen - 0.3 ? 1 + (a.sayT - (a.sayLen - 0.3)) : 0);
+  if (a.say && a.sayT >= 0) drawBubble(a.say, a.x, a.y - up, a.sayT > a.sayLen - 0.3 ? 1 + (a.sayT - (a.sayLen - 0.3)) : 0);
 }
 /** The scenes' own marks over the bodies: a blow's word, a handshake's, a coin in the air. */
 function drawLifeMarks() {
@@ -17281,6 +17270,7 @@ function enterTown(cls, town) {
   T.folk = townFolk(hub);
   T.walkers = yt ? makeWalkers() : [];
   T.life = lifeInit(); // 마을 살림: the little scenes
+  Ln.setHero(cls.name); // (대사 은행: how the town calls the hero)
   // The gates' swirls drawn once now, as the town opens, not in the middle of a walk.
   if (yt) {
     for (const pt of townPortals()) portalSprite(pt.tint, pt.art === 'statue' ? 70 : 84, pt.art !== 'statue');
@@ -17378,7 +17368,7 @@ function updateTown(dt) {
     T.near = near;
     $('#talk').hidden = !near;
     if (near) $('#talk').textContent = near.id === 'clerk' && M.ui.ytown ? '알림판 보기' : `${near.label}에게 말 걸기`;
-    if (near && near.lines) { near.k = (near.k + 1) % near.lines.length; near.line = near.lines[near.k]; }
+    if (near && near.lines) { near.k = (near.k + 1) % near.lines.length; near.line = near.id.startsWith('grd') && Math.random() < 0.6 ? Ln.line('guard.idle', near) : near.lines[near.k]; }
   }
 }
 
@@ -19224,7 +19214,7 @@ function hurtMember(m, dmg, from = null) {
   if (m.hp > 0) return;
   m.hp = 0;
   m.down = G.t + 10;
-  m.bubble = { text: '으윽…', t: G.t };
+  m.bubble = { text: Ln.line('hunt.down', m) || '으윽…', t: G.t };
   const mate = G.party.find(o => o !== m && !o.down);
   emote(Math.random() < 0.5 ? 'annoyed' : 'gone', mate || G.player);
   say(`${josa(m.name, '이', '가')} 쓰러졌습니다!`, 'warn');
@@ -19362,6 +19352,7 @@ function updateParty(dt) {
       banner(`동료 ${G.party[G.party.length - 1].name}(${c.name}) 합류`);
     }
   }
+  mateChatter();
   const p = G.player;
   const sup = p.style && p.style.support && !G.dead ? p.style.support * STYLE.support.ally : 0; // 장비 성향 서포트: the companions near mend
   for (const m of G.party) {
@@ -19383,7 +19374,7 @@ function updateParty(dt) {
       if (G.t >= m.down) {
         m.down = 0;
         m.hp = m.maxHp * 0.5;
-        m.bubble = { text: '다시 간다!', t: G.t };
+        m.bubble = { text: Ln.line('hunt.up', m) || '다시 간다!', t: G.t };
       }
     } else m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.01 * dt);
     stepMember(m, dt);
@@ -19393,7 +19384,7 @@ function updateParty(dt) {
     // In a raid everyone casts faster: the skills fly.
     const tick = dt * (G.stage.raid ? 1.4 : 1);
     for (const k of Object.keys(m.cd)) m.cd[k] -= tick;
-    if (G.stage.raid && m.hp < m.maxHp * 0.3 && m.cls.id !== 'poet') partyTalk(m, ['힐 좀요!!', '피 없어요!', '저 죽어요!']);
+    if (G.stage.raid && m.hp < m.maxHp * 0.3 && m.cls.id !== 'poet') partyTalk(m, '@hunt.low');
     // What each companion did, for the results (처치 and its share of the damage).
     const k0 = G.kills, d0 = G.dealt ? G.dealt.ally || 0 : 0;
     G.allyHitting = true;
@@ -19949,12 +19940,32 @@ function bindBlast(e, def) {
 }
 
 /** A companion's own words in the party chat (not a spell name), now and then. */
-function partyTalk(m, lines) {
+function partyTalk(m, lines, ctx) {
   if (G.t - (m.talked || -99) < 6) return;
+  // (대사 은행: '@situation' from lines.js by the companion's persona and class)
+  const text = Array.isArray(lines) ? lines[Math.floor(Math.random() * lines.length)] : lines[0] === '@' ? Ln.line(lines.slice(1), m, ctx) : lines;
+  if (!text) return;
   m.talked = G.t;
-  const text = Array.isArray(lines) ? lines[Math.floor(Math.random() * lines.length)] : lines;
-  m.bubble = { text: text.length > 14 ? text.slice(0, 13) + '…' : text, t: G.t };
+  m.bubble = { text: text.length > 18 ? text.slice(0, 17) + '…' : text, t: G.t };
   say(`${m.name}: ${text}`, 'party');
+}
+
+/** 대사 은행: the companions' own words on a hunt: one as it starts, one when its boss comes, and now and then (25~45 s). */
+function mateChatter() {
+  if (!G.party.length || G.dead || G.over || G.dummy || G.stage.raid) return;
+  const boss = G.boss && G.boss.hp > 0 ? G.boss : null;
+  if (boss && G.mateBoss !== boss) { G.mateBoss = boss; mateSay('hunt.boss', { boss: boss.name || undefined }); return; }
+  if (G.mateT === undefined) { G.mateT = G.t + 3 + Math.random() * 3; G.mateFirst = true; }
+  if (G.t < G.mateT) return;
+  G.mateT = G.t + 25 + Math.random() * 20;
+  mateSay(G.mateFirst ? 'hunt.start' : 'hunt.idle', G.mateFirst ? { map: G.stage.name } : null);
+  G.mateFirst = false;
+}
+function mateSay(key, ctx) {
+  const m = G.party[(Math.random() * G.party.length) | 0];
+  if (!m || m.down || m.war) return;
+  m.talked = -99;
+  partyTalk(m, '@' + key, ctx);
 }
 
 const KIWON = ['누리의기원', '대지의기원', '바다의기원', '동해의기원', '하늘의기원', '천공의기원', '구름의기원', '태양의기원'];
@@ -20104,7 +20115,7 @@ function partyAct(m) {
         // 부활: the fallen get up at half health.
         m.cd.r = 12;
         partySay(m, '부활');
-        partyTalk(m, ['부활 갑니다!', '일어나요, 아직 안 끝났어요!']);
+        partyTalk(m, '@hunt.revive');
         pose('magic');
         addShot(m, downed, { color: '#ffe680', glow: '#fff2b0', size: 5, speed: 380, onHit: () => {} });
         later(0.35, () => {
@@ -20127,7 +20138,7 @@ function partyAct(m) {
         } });
         audio.play('skill_p_sky', 'heal');
         partySay(m, '천공의희원');
-        partyTalk(m, ['다들 피 채워요!', '광역 힐 갑니다~']);
+        partyTalk(m, '@hunt.heal');
         pose('magic');
       } else if (G.stage.raid && m.cd.e <= 0 && p.mp < p.maxMp * 0.5) {
         // 공력주입: mana for the hero's next great spell.
@@ -20138,7 +20149,7 @@ function partyAct(m) {
         } });
         audio.play('skill_m_gongryeok', 'heal');
         partySay(m, '공력주입');
-        partyTalk(m, ['공증 드려요!', '마력 채워 드릴게요']);
+        partyTalk(m, '@hunt.mana');
         pose('magic');
       } else if (m.cd.a <= 0 && low) {
         m.cd.a = (G.stage.raid ? 3.2 : 5) * MEND_TUNE.cd;
@@ -20162,7 +20173,7 @@ function partyAct(m) {
           fxOnBody(FX.shield, b, -26, { scale: 0.6 }) });
         audio.play('party_guard');
         partySay(m, G.stage.raid ? '보무' : '보호');
-        if (G.stage.raid) partyTalk(m, ['보무 갑니다~', '보호 무장 걸어요!']);
+        if (G.stage.raid) partyTalk(m, '@hunt.guard');
         note('보호의 효과를 받습니다.');
         pose('magic');
       } else if (m.cd.c <= 0) {
@@ -20190,7 +20201,7 @@ function partyAct(m) {
         memberShow(m, 'm_para', boss, [boss]);
         audio.play('skill_m_para', 'strike');
         partySay(m, '마비');
-        partyTalk(m, ['마비 걸었어요! 광역 끊김!', '마비! 지금 몰아쳐요!']);
+        partyTalk(m, '@hunt.para');
         banner('마비! 광역기를 끊었다');
         emote('gains', p);
         pose('magic');
@@ -20223,7 +20234,7 @@ function partyAct(m) {
         m.cd.c = 10;
         G.aggro = m;
         partySay(m, '이리 와라');
-        partyTalk(m, ['탱 잡았어요, 뒤로 빠져요!', '어그로 끌게요!']);
+        partyTalk(m, '@hunt.taunt');
         audio.play('skill_w_roar', 'nova');
         pose('attack');
         break;
@@ -20270,7 +20281,7 @@ function partyAct(m) {
         memberSkill(m, 'l_meteor', 45 * pw, t);
         audio.play('skill_l_meteor', 'strike');
         partySay(m, '유성창');
-        if (Math.random() < 0.5) partyTalk(m, ['창끝을 받아라!', '보스 앞은 제가 막죠!']);
+        if (Math.random() < 0.5) partyTalk(m, '@hunt.skill');
         pose('attack');
       } else if (m.cd.b <= 0 && around(t.tx, t.ty, 1).length >= 3) {
         m.cd.b = 7;
@@ -20305,7 +20316,7 @@ function partyAct(m) {
         memberSkill(m, 'mk_sudden', 45 * pw, t);
         audio.play('skill_mk_sudden', 'blink');
         partySay(m, '전광석화');
-        if (Math.random() < 0.5) partyTalk(m, ['급소를 찌른다!', '주먹 맛 좀 봐라!']);
+        if (Math.random() < 0.5) partyTalk(m, '@hunt.skill');
         pose('attack');
       } else if (m.cd.b <= 0 && around(m.tx, m.ty, 1).length >= 3) {
         m.cd.b = 7;
@@ -20340,7 +20351,7 @@ function partyAct(m) {
         memberSkill(m, 'md_arrow', 45 * pw, t);
         audio.play('skill_md_arrow', 'spell');
         partySay(m, '마력화살');
-        if (Math.random() < 0.5) partyTalk(m, ['금기의 화살이다!', '보스에 집중!']);
+        if (Math.random() < 0.5) partyTalk(m, '@hunt.skill');
         pose('magic');
       } else if (m.cd.b <= 0 && around(t.tx, t.ty, 1).length >= 3) {
         m.cd.b = 7;
@@ -20375,7 +20386,7 @@ function partyAct(m) {
         memberSkill(m, 'cl_moment', 45 * pw, t);
         audio.play('skill_cl_moment', 'blink');
         partySay(m, '찰나');
-        if (Math.random() < 0.5) partyTalk(m, ['파고든다!', '뒤를 잡았어요!']);
+        if (Math.random() < 0.5) partyTalk(m, '@hunt.skill');
         pose('attack');
       } else if (m.cd.b <= 0 && around(m.tx, m.ty, 1).length >= 3) {
         m.cd.b = 7;
@@ -20410,7 +20421,7 @@ function partyAct(m) {
         memberSkill(m, 'dk_punish', 50 * pw, t);
         audio.play('skill_dk_punish', 'strike');
         partySay(m, "일격필살'징벌");
-        if (Math.random() < 0.5) partyTalk(m, ['방망이 맛 좀 봐라!', '뚝딱!']);
+        if (Math.random() < 0.5) partyTalk(m, '@hunt.skill');
         pose('attack');
       } else if (m.cd.b <= 0 && around(m.tx, m.ty, 1).length >= 3) {
         m.cd.b = 7;
@@ -20445,7 +20456,7 @@ function partyAct(m) {
         memberSkill(m, 'rp_flash', 45 * pw, t);
         audio.play('skill_rp_flash', 'blink');
         partySay(m, "진섬'연");
-        if (Math.random() < 0.5) partyTalk(m, ['저승길로 모신다!', '명부에 이름이 올랐다!']);
+        if (Math.random() < 0.5) partyTalk(m, '@hunt.skill');
         pose('attack');
       } else if (m.cd.b <= 0 && around(m.tx, m.ty, 1).length >= 3) {
         m.cd.b = 7;
@@ -20480,7 +20491,7 @@ function partyAct(m) {
         memberSkill(m, 'a_aim', 45 * pw, t);
         audio.play('skill_a_aim', 'spell');
         partySay(m, '조준 활쏘기');
-        if (Math.random() < 0.5) partyTalk(m, ['급소 조준!', '보스 집중 사격!']);
+        if (Math.random() < 0.5) partyTalk(m, '@hunt.skill');
         pose('attack');
       } else if (m.cd.b <= 0 && around(t.tx, t.ty, 1).length >= 3) {
         m.cd.b = 7;
@@ -20524,7 +20535,7 @@ function partyAct(m) {
         for (let i = 0; i < 4; i++) later(0.1 + i * 0.1, () => hurtEnemy(t, 15 * pw * (i === 0 ? amb : 1)));
         audio.play('skill_r_ult', 'ult');
         partySay(m, '필살검무');
-        partyTalk(m, ['뒤 잡았다!', '필살 들어갑니다']);
+        partyTalk(m, '@hunt.skill');
       } else if (boss && m.cd.e <= 0 && m.hp < m.maxHp * 0.6) {
         // 흡성대법: the foe's strength drawn back as health.
         m.cd.e = 9;
