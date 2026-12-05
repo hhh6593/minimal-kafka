@@ -282,7 +282,7 @@ export const MATS = {
   MATS.pearl.from.push('raid_abyss');
   // 이계의 문 레이드: 늘 쓰는 재료와 고문서·은나무 가지, 사흉의 혈정(우주복 2088의 재료)
   for (const id of ['kalpa', 'silver1', 'silver2', 'essence', 'scroll', 'silver3', 'hyeoljeong']) MATS[id].from.push('raid_igye');
-  // 천축과 서라벌: 늘 쓰는 재료(겁화·은나무 파편·조각·조화의 정수), 서라벌은 고문서도, 월성은 은나무 가지(경원진의 재료: 보스 10%)
+  // 천축과 서라벌: 늘 쓰는 재료(겁화·은나무 파편·조각·조화의 정수), 서라벌은 고문서도, 월성은 은나무 가지(황금구미호의 재료: 보스 10%)
   const IN = ['in_oasis', 'in_naga', 'in_deva'], SR = ['sr_toham', 'sr_hwangnyong', 'sr_wolseong'];
   for (const id of ['kalpa', 'silver1', 'silver2', 'essence']) MATS[id].from.push(...IN, ...SR);
   MATS.scroll.from.push(...IN, ...SR);
@@ -669,6 +669,8 @@ export function weaponVisual(sp, dragonStep = 0, sinsu = null) {
   if (c.special && c.aura && SAHYUNG_AURA[c.aura]) { const A = SAHYUNG_AURA[c.aura]; return { tier: 3, color: A.color, mote: A.mote }; }
   if (c.sahyung && SH_COLOR[c.sahyung]) return { tier: c.sahyung === 'cheon2' ? 3 : 2, color: SH_COLOR[c.sahyung], mote: SH_COLOR[c.sahyung] };
   if (c.sinsu && sp.kind === 'weapon') { const k = sp.id === 'cr_sinsu_cheong' ? 'cheong' : 'jujak'; return { tier: 2, color: hexRgb(SINSU_TINT[k]), mote: hexRgb(SINSU_TINT[k]) }; }
+  // (서라벌 유령구미호: 1단은 여우불의 옅은 푸른빛, 2단 황금구미호는 금빛 — 무기 자체의 빛은 region.js SR_*_DRESS)
+  if (sp.kind === 'weapon' && c.region === 'silla') return c.regionStep >= 2 ? { tier: 2, color: REGION_COLOR.silla, mote: '255,240,190' } : { tier: 1, color: '150,205,255' };
   if (sp.kind === 'weapon' && c.region) return { tier: c.regionStep >= 2 ? 2 : 1, color: REGION_COLOR[c.region], mote: REGION_COLOR[c.region] };
   if (sp.kind === 'weapon' && (c.city || c.egg)) return { tier: 1, color: '120,230,255' };
   if (sp.kind === 'weapon' && c.legend) return { tier: 1, color: '255,217,138' };
@@ -712,11 +714,13 @@ for (const c of CAPES) {
   SPECIAL[c.id] = sp;
   for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);
 }
-// 천축과 서라벌 (2026-12-05, region.js): 금강영·금강진·브리트라한, 경원영·경원진·신라왕족·금관장식 — 용무기 백 뒤, 맨 끝(저장된 자리는 안 움직임).
+// 천축과 서라벌 (2026-12-05, region.js): 금강영·금강진·브리트라한, 유령구미호·황금구미호·신라왕족·금관장식 — 용무기 백 뒤, 맨 끝(저장된 자리는 안 움직임).
 for (const c of REGION) {
   CRAFTS.push(c);
   const sp = { id: c.id, src: 'craft', srcName: '대장장이 조합', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
-    gyeok: null, base: c.base, worn: c.worn };
+    gyeok: null, base: c.base, worn: c.worn,
+    // (서라벌 무기: 손에 든 원작 유령구미호의 옷 — 2단 금빛, 1단 푸른 여우불; 2단은 휘두를 때 금빛 베기: region.js SR_GOLD_DRESS·SR_SWING)
+    ...(c.dress ? { dress: c.dress } : {}), ...(c.swing ? { swing: c.swing } : {}) };
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
   for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);
@@ -759,6 +763,8 @@ export function capePictures() {
 //   용무기 제십 17.2 > 사신수 ★5 17.0 > 악마 심판의낫 16.9 > 태초 16.8 > 용무기 제구 16.4 = 사신수 ★1
 //   16.4 (≈ 군주 ★5) > 용무기 제팔 15.6 > 제칠 14.8 > 심연 14.5 > 군주 14.3 > 아이라바타 14 > 2차 13.5
 //   > 청룡 심판 13.3 > 1차 11.5~12.5.
+// (2026-12-05) 서라벌 2단 황금구미호 17.2 = 용무기 제십, 명품의 무기 16.8 = 태초, 서라벌 1단 유령구미호 16.6 (제구 16.4 위),
+//   천축 2단 금강진 15.0, 1단 금강영 14.4 (region.js REGION_TIER, myeongpum.js MP_TIER).
 // 사신수 지존 (청룡신검·주작선장): 15.9 + 격 0.5 = 16.4 at ★1, the 용무기 제구's, above the 제팔; its stars
 // a little each (SINSU_STAR 0.15: ★5 17.0), so it never passes the 제십. 현무불괴갑 15 (멸아갑 13 위),
 // 백호환령부 14.5 (망토의 꼭대기): their stars as any piece's.

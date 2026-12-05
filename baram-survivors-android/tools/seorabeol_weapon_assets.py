@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+"""서라벌 무기 (2026-12-05, 사용자 "유령구미호 시리즈를 사용해. 서라벌 무기는 2단에 금색 효과를 넣어줘")의 그림: 원작 유령구미호 계열 무기를
+직업마다, 손에 든 모습(원작 착용 렌더에서 뗀 그 무기 자체)과 아이콘. 1단은 원작 그대로, 2단은 같은 그림의 금빛판(직업에 단마다 제 그림이
+있으면 — 격투가 [하급]영웅곤 → GM찬란한영웅곤 — 그 그림 그대로).
+
+    seorabeol_weapon_assets.py fetch GEAR_DIR                 원작 착용 렌더(모든 방향·동작) → GEAR_DIR/sinsu_worn/raw (sinsu_worn.fetch)
+    seorabeol_weapon_assets.py worn GEAR_DIR YHERO2_SRC       → GEAR_DIR/ysr_add/worn/ (레이어 s_sr_<직업>_<단>, 그 직업에만)
+    seorabeol_weapon_assets.py icons GEAR_DIR [REF_DIR]       아이템 그림(원작 렌더, 2단은 금빛) → GEAR_DIR/ysr_add/gicon/
+    seorabeol_weapon_assets.py sheet GEAR_DIR OUT.png         모아 보기(직업 × 1단·2단 아이콘, 든 모습 서기·공격; 2단은 게임의 금빛 번짐 흉내)
+
+무기 이름표는 web/js/region.js SR_WEAPON(직업 → 원작 이름, 또는 [1단, 2단])에서 읽는다 — 바꾸려면 그 표만, 그리고 이 도구를 다시.
+길은 tools/myeongpum_assets.py의 무기(kind 'weapon') 그대로(group_sheet: 넥슨 아바타 서버의 착용 렌더에서 맨몸 렌더와 다른 픽셀 = 그 무기의
+제 픽셀을, 연 영웅 키 비율로 줄여 연 영웅 시트 꼴에; 원작이 그 동작에서 든 자리와 휘두르는 궤적까지). 몸틀이 같은 무리(격투가·궁사·나머지)의
+k는 명품의와 같음. TUNE: 무기마다 maxw(너비 상한), atkHue(공격 동작에서 그 색조만 — 원작 공격 렌더의 몸이 '다른 픽셀'로 새는 것 막기).
+
+금빛(gold()): 외곽선(아주 어두운 픽셀)은 짙은 갈색으로 남기고, 나머지는 밝기를 따라 금 그러데이션(짙은 호박 → 금 → 흰 금)으로 — 흰 털·은빛
+칼날·푸른 구슬이 금이 된다. 아이콘은 같은 칠에 금빛 번짐 테두리. 게임에서는 여기에 칼날을 따라 번지는 금빛과 불티, 휘두를 때 금빛 베기
+(region.js SR_GOLD_DRESS·SR_SWING; game.js heroLookOf의 dress 길).
+
+out: worn/sr_<직업>_<단>.webp(무손실) + index.json {직업: {sr_<직업>_<단>: {kind:'weapon', file:'sinsu/…', cols, cell, foot, side}}},
+gicon/<hex>.png + index.json {이름: 파일} — tools/repack_from_apk.py ycape_add()가 ymp_add와 같은 꼴로 합친다(레이어 이름 's_' + 키).
+그림은 저장소에 넣지 않는다.
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import cape_assets as ca  # noqa: E402
+import myeongpum_assets as mp  # noqa: E402
+import sinsu_worn as sw  # noqa: E402
+
+OUT = 'ysr_add'
+# 무기마다 다듬기 (tools/myeongpum_worn.json과 같은 뜻; reach: 공격 동작의 휘두른 자국을 가슴에서 그 원작 px 안으로 — 명도·포의 원작 자국은
+# 영웅 키의 서너 배로 화면을 덮었다)
+TUNE = {'GM유령구미호명도': {'reach': 118}, 'GM유령구미호포': {'reach': 118}}
+# 몸 새는 것 막기 (모든 무기의 공격·시전 동작): 원작은 봉·궁 같은 무기를 들면 공격 자세가 맨몸 렌더(맨손 치기)와 달라 몸 전체가 '다른 픽셀'로
+# 남는다(주술사·궁사). 원작 맨몸 그림의 색(모든 방향·동작 프레임의 몇십 색: 살색·머리·속옷)인 픽셀 가운데 BODY_MIN px 넘게 이어진 덩이만
+# 뺀다 — 무기 자루의 짙은 점 같은 작은 조각은 남김. 맨몸 색을 하나도 안 쓰는 무기(검·겸 …)는 그대로.
+BODY_MIN = 24
+
+
+def body_palette(raw):
+    pal = set()
+    for cd in range(4):
+        for mt in (1, 2, 3, 4):
+            for f in sw.frames(os.path.join(raw, f'base_{cd}_{mt}.gif')):
+                m = f[..., 3] > 0
+                pal |= set(map(tuple, f[m][:, :3].tolist()))
+    return pal
+
+
+def body_keep(pal, reach=None):
+    from scipy import ndimage
+    yy, xx = np.mgrid[0:sw.FEET[1] * 2, 0:sw.FEET[0] * 2]
+
+    def keep(frame, m, motion):
+        if motion not in ('atk', 'cast'):
+            return m
+        if reach:
+            h, w = m.shape
+            m = m & (np.hypot(xx[:h, :w] - sw.FEET[0], yy[:h, :w] - (sw.FEET[1] - 34)) <= reach)
+        inp = sw.in_palette(frame, pal) & m
+        lab, n = ndimage.label(inp)
+        if not n:
+            return m
+        sizes = np.bincount(lab.ravel())
+        big = np.isin(lab, [i for i in range(1, n + 1) if sizes[i] > BODY_MIN])
+        return m & ~big
+    return keep
+
+
+def table():
+    """region.js의 표: {직업: {'items': [1단, 2단], 'names': [1단 이름, 2단 이름], 'icons': [1단 아이콘 이름, 2단]}}."""
+    js = ("import('./web/js/region.js').then(m => console.log(JSON.stringify(Object.fromEntries(Object.keys(m.SR_WEAPON).map(c => [c, "
+          "{ items: [m.srItem(c, 1), m.srItem(c, 2)], names: [m.srName(c, 1), m.srName(c, 2)], layers: [m.srLayer(c, 1), m.srLayer(c, 2)], "
+          "icons: m.REGION.filter(x => x.id === 'cr_sr_w1' || x.id === 'cr_sr_w2').map(x => x.picName[c]) }])))))")
+    return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', js], cwd=ROOT))
+
+
+def fetch(gear):
+    items = sorted({it for v in table().values() for it in v['items']})
+    cfg = os.path.join(tempfile.mkdtemp(), 'sr.json')
+    json.dump({it: {'item': it, 'mode': 'cape'} for it in items}, open(cfg, 'w', encoding='utf-8'), ensure_ascii=False)
+    sw.fetch(gear, cfg)
+
+
+# 금 그러데이션 (밝기 → 색): 짙은 호박, 금, 밝은 금, 흰 금
+GOLD_RAMP = [(0.16, (112, 60, 12)), (0.42, (190, 122, 26)), (0.66, (238, 184, 62)), (0.86, (255, 230, 140)), (1.0, (255, 250, 222))]
+
+
+def gold(a, k=0.92):
+    """RGBA 배열의 금빛판: 외곽선(밝기 0.16 아래)은 짙은 갈색 쪽으로 조금만, 나머지는 밝기를 따라 GOLD_RAMP로 k만큼."""
+    a = a.copy()
+    rgb = a[..., :3].astype(float)
+    on = a[..., 3] > 0
+    l = (0.3 * rgb[..., 0] + 0.59 * rgb[..., 1] + 0.11 * rgb[..., 2]) / 255
+    # (밝기를 조금 펴서: 원작 유령구미호는 거의 흰빛이라 중간 금이 적다)
+    l2 = np.clip((l - 0.16) / 0.84, 0, 1) ** 1.25 * 0.84 + 0.16
+    xs = [p for p, _ in GOLD_RAMP]
+    tgt = np.stack([np.interp(l2, xs, [c[i] for _, c in GOLD_RAMP]) for i in range(3)], -1)
+    dark = l < 0.16
+    tgt[dark] = rgb[dark] * 0.6 + np.array([48, 30, 8]) * 0.4
+    out = rgb + (tgt - rgb) * np.where(dark, 1.0, k)[..., None]
+    a[..., :3] = np.where(on[..., None], np.clip(out, 0, 255), rgb).astype(np.uint8)
+    return a
+
+
+def glow_icon(im, color=(255, 200, 70), pad=5):
+    """아이콘 둘레의 금빛 번짐(그림 모양을 흐리게 넓힌 것) — 1단보다 한눈에 세게."""
+    W, H = im.width + 2 * pad, im.height + 2 * pad
+    base = Image.new('RGBA', (W, H))
+    base.paste(im, (pad, pad), im)
+    m = base.getchannel('A').point(lambda v: 255 if v > 0 else 0)
+    halo = Image.new('RGBA', (W, H), color + (0,))
+    for r, al in ((3.2, 0.95), (1.4, 0.8)):
+        b = m.filter(ImageFilter.GaussianBlur(r)).point(lambda v, al=al: min(255, int(v * al * 1.6)))
+        lay = Image.new('RGBA', (W, H), color + (255,))
+        lay.putalpha(b)
+        halo = Image.alpha_composite(halo, lay)
+    return Image.alpha_composite(halo, base)
+
+
+def worn(gear, src, *argv):
+    raw = os.path.join(gear, 'sinsu_worn', 'raw')
+    h2, index = mp.heroes(gear, src)
+    R = {}
+
+    def render(item, cd, mt):
+        k = (item, cd, mt)
+        if k not in R:
+            R[k] = sw.frames(os.path.join(raw, f'{sw.rawkey(item)}_{cd}_{mt}.gif'))
+        return R[k]
+
+    b0 = sw.bbox(sw.opaque(render(None, 2, 1)[0]))
+    pc_h = sw.FEET[1] - b0[1]
+    dst = os.path.join(gear, OUT, 'worn')
+    os.makedirs(dst, exist_ok=True)
+    for f in os.listdir(dst):
+        if f.endswith('.webp'):
+            os.remove(os.path.join(dst, f))
+    ks = {c: ca.hero_scale(h2, H, pc_h)[0] for c, H in index.items() if isinstance(H, dict) and 'anims' in H and H['layers'].get('body')}
+    pal = body_palette(raw)
+    out, total = {}, 0
+    for cls, v in table().items():
+        if cls not in ks:
+            continue
+        members = [c for c in next(m for m in mp.GROUPS_LOOSE.values() if cls in m) if c in ks]
+        k = sorted(ks[c] for c in members)[len(members) // 2]
+        made = {}
+        for step in (1, 2):
+            item = v['items'][step - 1]
+            conf = {'item': item, 'kind': 'weapon', **TUNE.get(item, {})}
+            conf['keep'] = body_keep(pal, conf.get('reach'))
+            if item not in made:
+                kmaxw = None
+                if conf.get('maxw'):
+                    kmaxw = max((lambda bb: bb[2] - bb[0] + 1 if bb else 0)(sw.bbox(sw.piece_pixels(it, ba)[0][..., 3] > 0))
+                                for it, ba in zip(render(item, 2, 1), render(None, 2, 1)))
+                made[item] = mp.group_sheet(conf, index[cls], k, render, pc_h, kmaxw)
+            got = made[item]
+            if not got:
+                print('no pixels', cls, item)
+                continue
+            sheet, cols, (cw, ch), (L, T), kk = got
+            # 2단이 1단과 같은 그림이면 금빛판
+            if step == 2 and v['items'][0] == v['items'][1]:
+                sheet = gold(sheet)
+            # 연이 그 직업 무기를 안 그리는 서기·걷기·공격 칸(무사의 옆 공격: 창이 몸 뒤 wback에만)에도 이 무기는 보이게 — 칸마다 몸 앞 'f'(뒤를 보면 'b')
+            # (costume.js layerOrder의 side; 연이 그리는 칸은 '' = 그 직업 순서 그대로)
+            H = index[cls]
+            side = [[] for _ in range(max(a['row'] for a in H['anims'].values()) + 1)]
+            for an, a in H['anims'].items():
+                z = a.get('z') or []
+                # (시전·쓰러짐은 연 그대로: 시전에 두 손을 펴는 직업은 무기를 안 든다)
+                side[a['row']] = ['' if an.startswith(('cast', 'dead')) or (f < len(z) and 'weapon' in z[f])
+                                  else ('b' if an.endswith('_up') else 'f') for f in range(a['n'])]
+            if not any(c for r in side for c in r):
+                side = []
+            key = v['layers'][step - 1][2:]
+            fn = key + '.webp'
+            Image.fromarray(sheet).save(os.path.join(dst, fn), 'WEBP', lossless=True, method=6, quality=100)
+            size = os.path.getsize(os.path.join(dst, fn))
+            total += size
+            out.setdefault(cls, {})[key] = {'kind': 'weapon', 'file': 'sinsu/' + fn, 'cols': cols, 'cell': [cw, ch],
+                                            'foot': [-L, -T], 'side': side, 'k': round(kk, 3), 'item': item}
+            print(cls, step, item, 'cell', cw, ch, 'k', round(kk, 3), 'bytes', size)
+    json.dump(out, open(os.path.join(dst, 'index.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    print('total bytes', total)
+
+
+def icons(gear, refdir=None):
+    import fetch_gear
+    import fetch_icons
+    raw = os.path.join(gear, 'gicon', 'raw')
+    os.makedirs(raw, exist_ok=True)
+    out = os.path.join(gear, OUT, 'gicon')
+    os.makedirs(out, exist_ok=True)
+    for f in os.listdir(out):
+        os.remove(os.path.join(out, f))
+    ref = fetch_icons.reference(refdir or gear)
+    idx, total = {}, 0
+    for cls, v in table().items():
+        for step in (1, 2):
+            item, name = v['items'][step - 1], v['icons'][step - 1]
+            fetch_gear.fetch(raw, item)
+            p = os.path.join(raw, item + '.png')
+            if not os.path.exists(p):
+                print('no picture:', item)
+                continue
+            im = fetch_icons.normalise(Image.open(p).convert('RGBA'), ref)
+            if step == 2:
+                if v['items'][0] == v['items'][1]:
+                    im = Image.fromarray(gold(np.asarray(im)))
+                im = glow_icon(im)
+            fn = name.encode('utf-8').hex() + '.png'
+            im.save(os.path.join(out, fn), optimize=True)
+            total += os.path.getsize(os.path.join(out, fn))
+            idx[name] = fn
+    json.dump(idx, open(os.path.join(out, 'index.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    print('icons', len(idx), 'bytes', total)
+
+
+def sheet(gear, outp, scale=2):
+    """직업마다 한 줄: 1단 아이콘, 2단 아이콘, 1단 든 모습(앞 서기, 옆 걷기, 앞·옆·뒤 공격 둘), 2단 같은 것(게임의 금빛 번짐 흉내)."""
+    h2 = os.path.join(gear, mp.OUT, 'work', 'yhero2')
+    index = json.load(open(os.path.join(h2, 'index.json'), encoding='utf-8'))
+    wi = json.load(open(os.path.join(gear, OUT, 'worn', 'index.json'), encoding='utf-8'))
+    gi = json.load(open(os.path.join(gear, OUT, 'gicon', 'index.json'), encoding='utf-8'))
+    tb = table()
+    views = [('idle_down', 0), ('walk_side', 1), ('atk_down', 1), ('atk_down', 3), ('atk_side', 1), ('atk_side', 3), ('atk_up', 2)]
+    CW, CH, IW = 150, 130, 84
+    W = 2 * IW + 2 * len(views) * CW
+    img = Image.new('RGBA', (W, len(wi) * CH), (58, 64, 58, 255))
+    cache = {}
+
+    def load(p):
+        if p not in cache:
+            cache[p] = Image.open(p).convert('RGBA')
+        return cache[p]
+
+    def figure(H, cls, key, an, f, glow):
+        a = H['anims'][an]
+        f = min(f, a['n'] - 1)
+        canvas = Image.new('RGBA', (CW, CH))
+        foot = (CW // 2, CH - 22)
+        wl = None
+        z = list((a.get('z') or [[]])[f])
+        sd = (wi[cls][key].get('side') or [])
+        sd = sd[a['row']][f] if a['row'] < len(sd) and f < len(sd[a['row']]) else ''
+        if sd and 'weapon' not in z:
+            z.insert(z.index('body') + (2 if sd == 'f' else 0), 'weapon')
+        for kind in z:
+            if kind == 'weapon':
+                m = wi[cls][key]
+                im = load(os.path.join(gear, OUT, 'worn', os.path.basename(m['file'])))
+            elif kind in ('body', 'head'):
+                m = H['layers'][kind]['base']
+                im = load(os.path.join(h2, m['file']))
+            else:
+                continue
+            cw, ch = m.get('cell', H['cell'])
+            mfx, mfy = m.get('foot', H['foot'])
+            cell = im.crop((f * cw, a['row'] * ch, (f + 1) * cw, (a['row'] + 1) * ch))
+            layer = Image.new('RGBA', (CW, CH))
+            layer.paste(cell, (foot[0] - mfx, foot[1] - mfy))
+            if kind == 'weapon' and glow:
+                wl = layer
+                # (게임: dressFrame — 무기 모양의 금빛을 흐리게 두 번, 넓은 번짐에 흰 속빛)
+                al = layer.getchannel('A')
+                for r, col, k in ((5, (255, 243, 207), 0.55), (2, (255, 201, 74), 1.0)):
+                    g = Image.new('RGBA', (CW, CH), col + (255,))
+                    g.putalpha(al.filter(ImageFilter.GaussianBlur(r)).point(lambda v, k=k: min(255, int(v * 1.6 * k * 0.8))))
+                    canvas.alpha_composite(g)
+            canvas.alpha_composite(layer)
+        return canvas, wl
+
+    for ci, cls in enumerate(wi):
+        H = index[cls]
+        y = ci * CH
+        for s in (0, 1):
+            nm = tb[cls]['icons'][s]
+            if nm in gi:
+                ic = load(os.path.join(gear, OUT, 'gicon', gi[nm]))
+                img.alpha_composite(ic, (s * IW + (IW - ic.width) // 2, y + (CH - ic.height) // 2))
+        for s in (0, 1):
+            key = tb[cls]['layers'][s][2:]
+            if key not in wi[cls]:
+                continue
+            for vi, (an, f) in enumerate(views):
+                c, _ = figure(H, cls, key, an, f, s == 1)
+                img.alpha_composite(c, (2 * IW + (s * len(views) + vi) * CW, y))
+        d = ImageDraw.Draw(img)
+        d.text((3, y + 2), cls, fill=(255, 230, 120))
+        d.text((3, y + CH - 12), tb[cls]['names'][0] + ' / ' + tb[cls]['names'][1], fill=(255, 255, 255))
+        d.line((0, y + CH - 1, W, y + CH - 1), fill=(30, 30, 30))
+    d = ImageDraw.Draw(img)
+    d.line((2 * IW + len(views) * CW, 0, 2 * IW + len(views) * CW, img.height), fill=(255, 210, 90), width=2)
+    img = img.resize((img.width * scale // 2, img.height * scale // 2), Image.NEAREST)
+    img.save(outp)
+    print(outp, img.size)
+
+
+if __name__ == '__main__':
+    {'worn': worn, 'icons': icons, 'sheet': sheet, 'fetch': fetch}[sys.argv[1]](*sys.argv[2:])
