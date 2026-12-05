@@ -16828,6 +16828,7 @@ function updateWalkers(dt) {
     w.fdy = w.mdy;
     w.gx = (w.tx + w.mdx) * tile + tile / 2;
     w.gy = (w.ty + w.mdy) * tile + tile - 4;
+    if (!w.critter && townBodyBlocked(w, w.gx, w.gy)) { w.wait = 0.5 + Math.random() * 0.8; w.steps = 0; continue; }
     w.moving = true;
   }
 }
@@ -17059,14 +17060,28 @@ const LIFE_SCENES = {
       [[2], 'walk'], [2, 'face', 0], [2, 'say', lifeLine('fight.guard', g), 2.4], [0, 'face', 2], [1, 'face', 2], [0, 'say', lifeLine('fight.sorry', a)],
       [[0], 'go'], [1, 'wait', 0.8], [[1], 'go'], [2, 'wait', 1], [[2], 'go']];
   },
+  // 거지는 한자리에 (2026-12-05, 사용자 "거지 같은 npc는 움직이는 모션이 없어서 이동이 부자연스러움 고정시키는게 나을거같아"): the
+  // beggar's figure has no walk, so it sits where it was found when the hero came into the town (lifeBeggar) and the
+  // passers-by come to it; the scene is about it, and it stays when they have gone.
   beggar(sc) {
-    const bg = lifeActor('folk', { look: 'g_beggar', name: '거지', speed: 30 }), p1 = lifeActor('hero'), p2 = lifeActor('hero');
-    if (!M.ui.ytown.folk.g_beggar) bg.kind = 'hero';
-    lifeEnter(sc, bg, 0); lifeEnter(sc, p1, 1); lifeEnter(sc, p2, 2);
+    const bg = T.life.beggar;
+    if (!bg || lifeBeggarBusy() || Math.hypot(bg.x - T.x, bg.y - T.y) > 420) return null;
+    const m = sc.m, t = m.tile, tx = Math.floor(bg.x / t), ty = Math.floor(bg.y / t), F = lifeFlow(m, tx, ty, 11);
+    const slots = [];
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [2, 0], [-2, 0], [1, 1], [-1, 1]]) {
+      const sx = tx + dx, sy = ty + dy;
+      if (m.walk[sy] && m.walk[sy][sx] === '.') slots.push([sx * t + t / 2, sy * t + t - 4]);
+    }
+    const far = F.cells.filter(c => F.dist[c] >= 6);
+    if (slots.length < 2 || !far.length) return null;
+    Object.assign(sc, { x: tx, y: ty, cx: bg.x, cy: bg.y, F, far, slots });
+    const p1 = lifeActor('hero'), p2 = lifeActor('hero');
+    sc.actors.push(bg);
+    lifeEnter(sc, p1, 0); lifeEnter(sc, p2, 1);
     const gives = Math.random() < 0.7;
-    return [[[0, 1, 2], 'walk'], [0, 'face', 1], [1, 'face', 0], [0, 'say', lifeLine('beg.ask')], [1, 'say', lifeLine('beg.no', p1)], [0, 'face', 2], [2, 'face', 0],
+    return [[[1, 2], 'walk'], [0, 'face', 1], [1, 'face', 0], [0, 'say', lifeLine('beg.ask')], [1, 'say', lifeLine('beg.no', p1)], [0, 'face', 2], [2, 'face', 0],
       [0, 'say', lifeLine('beg.ask')], ...(gives ? [[2, 'say', lifeLine('beg.give', p2)], [2, 'coin', 0], [0, 'say', lifeLine('beg.thanks')]] : [[2, 'say', lifeLine('beg.no', p2)], [0, 'say', lifeLine('beg.sigh')]]),
-      [[1, 2], 'go'], [0, 'wait', 1.5], [[0], 'go']];
+      [[1, 2], 'go'], [0, 'wait', 1.2], [-1, 'fn', () => { sc.actors = sc.actors.filter(x => x !== bg); bg.fdx = 0; bg.fdy = 1; }]];
   },
   seller(sc) {
     const ware = lifeRnd(LIFE_WARES), s = lifeActor('hero', { name: lifeRnd(['장사꾼 ', '떠돌이 장수 ', '보부상 ']) + aiName(), pz: 'trader' }), c = lifeActor('hero');
@@ -17177,8 +17192,68 @@ function lifeRun(sc, a) {
   if (out.length) { a.way = out; a.moving = true; }
 }
 
+/** The beggar is in a scene now. */
+function lifeBeggarBusy() { const bg = T.life && T.life.beggar; return !!bg && T.life.scenes.some(s => s.actors.includes(bg)); }
+/** The town's beggar, sat down once as the hero comes into the town: an open place a little way off, off the doors and folk. */
+function lifeBeggar() {
+  const m = townHubArea(), t = m.tile, hx = Math.floor(T.x / t), hy = Math.floor((T.y - 2) / t);
+  for (let i = 0; i < 60; i++) {
+    const x = hx + Math.round((Math.random() * 2 - 1) * 10), y = hy + Math.round((Math.random() * 2 - 1) * 6);
+    if (Math.abs(x - hx) + Math.abs(y - hy) < 4 || x < 2 || y < 2 || x >= m.cols - 2 || y >= m.rows - 2) continue;
+    let open = 0;
+    for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) if (m.walk[yy][xx] === '.') open++;
+    if (open < 8) continue;
+    const cx = x * t + t / 2, cy = y * t + t - 4;
+    if (townPortals().some(p => Math.hypot(p.x - cx, p.y - cy) < 110) || townDoors().some(d => d.area === T.area && Math.hypot(d.x - cx, d.y - cy) < 90)) continue;
+    if (T.folk.some(n => Math.hypot(n.x - cx, n.y - cy) < 80)) continue;
+    const bg = M.ui.ytown.folk.g_beggar ? lifeActor('folk', { look: 'g_beggar', name: '거지' }) : lifeActor('hero', { name: '거지' });
+    Object.assign(bg, { x: cx, y: cy, fdx: 0, fdy: 1, mdx: 0, mdy: 1, fixed: true });
+    return bg;
+  }
+  return null;
+}
 function lifeInit() { return { scenes: [], next: 2 + Math.random() * 2, recent: [], topics: [] }; }
-function lifeActors() { return T && T.life ? T.life.scenes.flatMap(s => s.actors) : []; }
+function lifeActors() {
+  if (!T || !T.life) return [];
+  const out = T.life.scenes.flatMap(s => s.actors), bg = T.life.beggar;
+  if (bg && !out.includes(bg)) out.push(bg);
+  return out;
+}
+// 마을 사람끼리 겹치지 않기 (2026-12-05, 사용자 "마을에서는 npc가 겹치면 안돼 그러면 길이 성사가 안되기도"): a step that
+// would take one into another (a scene's people, the passers-by, the standing folk, the hero) is not taken; it waits, and
+// after a while steps aside. Only in town: the hunts, raids and wars keep their crowds as they are. The dogs run free.
+const TOWN_BODY = { rx: 17, ry: 11 };
+function townBodies() {
+  const out = lifeActors().filter(a => a.kind !== 'critter' && !a.gone && !(a.delay > 0));
+  for (const w of T.walkers || []) if (!w.critter) out.push(w);
+  for (const f of T.folk || []) out.push(f);
+  out.push(T);
+  return out;
+}
+/** Would `self` going from where it is to (nx, ny) walk into someone (closer to them than it is now)? */
+function townBodyBlocked(self, nx, ny, bodies = townBodies()) {
+  for (const o of bodies) {
+    if (o === self) continue;
+    const ex = Math.abs(nx - o.x) / TOWN_BODY.rx, ey = Math.abs(ny - o.y) / TOWN_BODY.ry;
+    if (ex * ex + ey * ey >= 1) continue;
+    if (Math.hypot(nx - o.x, ny - o.y) < Math.hypot(self.x - o.x, self.y - o.y) - 0.01) return true;
+  }
+  return false;
+}
+/** A blocked one's way round: the open tile beside it, off its line. */
+function townSidestep(a) {
+  const m = townHubArea(), t = m.tile, tx = Math.floor(a.x / t), ty = Math.floor(a.y / t);
+  const side = a.mdx ? [[0, 1], [0, -1]] : [[1, 0], [-1, 0]];
+  if (Math.random() < 0.5) side.reverse();
+  const bodies = townBodies();
+  for (const [dx, dy] of side) {
+    const nx = tx + dx, ny = ty + dy;
+    if (!m.walk[ny] || m.walk[ny][nx] !== '.') continue;
+    const px = nx * t + t / 2, py = ny * t + t - 4;
+    if (!bodies.some(o => o !== a && Math.hypot(o.x - px, o.y - py) < TOWN_BODY.rx)) return [px, py];
+  }
+  return null;
+}
 function lifeStart() {
   const L = T.life, have = lifeActors().length;
   const kinds = Object.keys(LIFE_SCENES).filter(k => !L.recent.includes(k));
@@ -17228,15 +17303,32 @@ function lifeMove(a, dt) {
   const [gx, gy] = a.way[0], sp = (a.speed || 56) * dt, dx = gx - a.x, dy = gy - a.y, d = Math.hypot(dx, dy);
   if (d <= sp) { a.x = gx; a.y = gy; a.way.shift(); if (!a.way.length) { a.moving = false; if (a.leaving) a.gone = true; } }
   else {
-    a.x += dx / d * sp;
-    a.y += dy / d * sp;
+    const nx = a.x + dx / d * sp, ny = a.y + dy / d * sp;
     if (Math.abs(dx) > Math.abs(dy)) { a.fdx = a.mdx = Math.sign(dx); a.fdy = a.mdy = 0; } else { a.fdx = a.mdx = 0; a.fdy = a.mdy = Math.sign(dy); }
+    if (a.kind !== 'critter' && townBodyBlocked(a, nx, ny)) {
+      // someone in the way: stand; after a while, a step aside (once per hold-up)
+      a.blockT = (a.blockT || 0) + dt;
+      if (a.blockT > 1.1 && !a.sided) { const p = townSidestep(a); if (p) { a.way.unshift(p); a.sided = true; } a.blockT = 0; }
+      else if (a.blockT > 3) { a.sided = false; a.blockT = 0; }
+      return;
+    }
+    a.blockT = 0;
+    a.sided = false;
+    a.x = nx;
+    a.y = ny;
   }
   a.walkT += dt * 1000;
 }
 function lifeTick(dt) {
   if (!T || !T.life || T.area !== townHub() || !M.ui.ytown) return;
   const L = T.life;
+  if (!L.beggarTried) { L.beggarTried = true; L.beggar = lifeBeggar(); L.begT = 4; }
+  const bg = L.beggar;
+  if (bg && !lifeBeggarBusy()) {
+    if (bg.say && (bg.sayT += dt) > bg.sayLen) bg.say = null;
+    L.begT -= dt;
+    if (L.begT <= 0 && !bg.say && Math.hypot(bg.x - T.x, bg.y - T.y) < 80) { lifeFace(bg, T); lifeSay(bg, lifeLine('beg.ask'), 2.4); L.begT = 14; }
+  }
   L.next -= dt;
   if (L.next <= 0 && L.scenes.length < LIFE.maxScenes) { lifeStart(); L.next = LIFE.gap[0] + Math.random() * (LIFE.gap[1] - LIFE.gap[0]); }
   for (const sc of L.scenes) {
@@ -25373,8 +25465,10 @@ function soundDefaults() {
   if (has('nx_08_2_Goguryeo')) d.bgm_town = 'nx_08_2_Goguryeo';
   // (국내성 다시 2026-12-05: each town its own tune in 연 — Commons Maps table: 국내성 bgm_00000001, 부여성 bgm_00000002; 연's 극지방
   // tune is not in the build, so 한지 마을 keeps the town's)
-  if (has('bgm_00000001_48')) d.bgm_town_gungnae = 'bgm_00000001_48';
-  if (has('bgm_00000002_48')) d.bgm_town_buyeo = 'bgm_00000002_48';
+  // (원작 음악으로 되돌림 2026-12-05, 사용자 "국내성 배경음은 연에 해당하는거지? 원본 국내성 음악이 아니라": 국내성은 원작 OST
+  // 고구려, 부여성은 원작 OST 부여. 연의 마을 음악은 원작 곡이 빌드에 없을 때만)
+  if (has('nx_08_2_Goguryeo')) d.bgm_town_gungnae = 'nx_08_2_Goguryeo'; else if (has('bgm_00000001_48')) d.bgm_town_gungnae = 'bgm_00000001_48';
+  if (has('nx_08_1_Buyeo')) d.bgm_town_buyeo = 'nx_08_1_Buyeo'; else if (has('bgm_00000002_48')) d.bgm_town_buyeo = 'bgm_00000002_48';
   if (has('nx_10_4way_battle')) d.bgm_boss = 'nx_10_4way_battle';
   for (const st of STAGES) if (has(st.bgm)) d['bgm_stage_' + st.id] = st.bgm;
   for (const r of RAIDS) if (has(r.bgm)) d['bgm_raid_' + r.id] = r.bgm;
