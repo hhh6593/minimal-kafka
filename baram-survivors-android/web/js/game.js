@@ -1454,6 +1454,10 @@ function buildStages() {
     mapTab = pickedStage.map;
   }
   for (const b of document.querySelectorAll('#map-tabs button')) b.classList.toggle('on', b.dataset.map === mapTab);
+  // (QA 2026-12-05: 탭 줄이 지도 폭으로 가로 밀림이 되어, 고른 탭이 줄 밖에 있으면 보이게 민다)
+  { const on = document.querySelector('#map-tabs button.on'), row = $('#map-tabs');
+    if (on && row && row.clientWidth) { const l = on.offsetLeft - row.offsetLeft, r = l + on.offsetWidth;
+      if (l < row.scrollLeft || r > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, l - (row.clientWidth - on.offsetWidth) / 2); } }
   const map = $('#map');
   map.classList.toggle('gungnae', mapTab === 'gungnae');
   map.classList.toggle('raids', mapTab === 'raid');

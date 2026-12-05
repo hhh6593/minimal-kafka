@@ -11912,7 +11912,7 @@ function leagueBoardHtml(pr) {
   const pend = L.pending ? `<div class="lg-pend">지난 시즌 최고 경지 <b style="color:${LEAGUE_TIERS[L.pending.tier].col}">${LEAGUE_TIERS[L.pending.tier].name}</b> 보상: ${rewardText(L.pending.reward)} <button class="btn" id="lg-claim">받기</button></div>` : '';
   return `<div class="wb-league"><div><b>문파 리그 시즌 ${L.season - (L.first ?? L.season) + 1}</b> <b style="color:${T.col}">${T.name}</b> ${L.pts}점${nx ? ` <small>(${nx.name}까지 ${nx.at - L.pts})</small>` : ''}, ${L.won}승 ${L.played - L.won}패${L.streak >= 2 ? `, ${L.streak}연승` : ''}, 시즌 끝까지 ${seasonDaysLeft()}일
     <div class="lg-bar"><i style="width:${bar}%;background:${T.col}"></i></div></div>
-    <div><b>이번 주 전장 규칙: ${R.name}</b> ${R.desc}${L.day !== day ? ', <span class="lg-plus">오늘 첫 승 +25점</span>' : ''}</div>
+    <div><b>이번 주 전장 규칙: ${R.name}</b> ${R.desc}${L.day !== day ? ' <span class="lg-plus">오늘 첫 승 +25점</span>' : ''}</div>
     <small>${LEAGUE_TIERS.map((t, j) => `<span style="color:${j <= i ? t.col : '#8a7a68'}">${t.name}</span>`).join(' › ')}, 처음 오른 경지마다 보상, 시즌(4주) 끝에 최고 경지 보상${FOE_GUILD_LV[i] ? `, <b>${T.name}의 상대 문파는 문파 기술 ${FOE_GUILD_LV[i]}단계 안팎</b>` : ''}</small>${pend}</div>`;
 }
 /** 문파 기술 (the growth tree) and this week's league goals, on the war board (folded unless opened or a goal is ready). */

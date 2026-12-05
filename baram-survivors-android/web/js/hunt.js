@@ -1729,7 +1729,7 @@ export const GROUPS = {
   snow: { name: '백두산', light: 1, tint: 'rgba(230,240,255,0.12)' },
   sea: { name: '바다', light: 0.85, tint: 'rgba(40,160,170,0.14)' },
   isle: { name: '환상의 섬', light: 0.9, tint: 'rgba(90,200,80,0.08)' },
-  newisle: { name: '하월·사휘도', light: 0.9 },
+  newisle: { name: '하월과 사휘도', light: 0.9 },
   house: { name: '집과 탑', light: 0.75 },
   hell: { name: '지옥', light: 0.75, tint: 'rgba(230,50,20,0.16)' },
   sky: { name: '하늘 아래', light: 0.9, tint: 'rgba(255,140,40,0.12)' },
