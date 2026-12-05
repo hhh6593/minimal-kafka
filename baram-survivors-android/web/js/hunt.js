@@ -386,7 +386,8 @@ function terrShare(G = A.G()) {
 /** Each plain kill's experience, gold and potions: more as the field thins (game.js addEnemy, killEnemy). */
 function rewardK() {
   // (a kill a second follows the chasing crowd's density, 1 − share: each is worth as much more — measured, fun3 2026-11-28)
-  return 1 / (1 - TERR.reward * terrShare());
+  // (사냥 개편 2026-12-04: the field ×BAL.crowd.n — each kill worth as much more, A.crowdN)
+  return 1 / (1 - TERR.reward * terrShare()) / A.crowdN();
 }
 /** Kills this far apart still chain (연속 처치). */
 function comboGap() {
@@ -1089,12 +1090,14 @@ function bossFight(dt) {
     G.phase = phase;
     b.guardT = t + 2;
     A.banner(`${A.josa(G.boss.name, '이', '가')} 사나워진다!`);
+    A.bossRoar(b, phase); // (2026-12-04 보스 움직임: 포효)
     A.raidWave(b, 6 + 2 * phase);
     G.raidT = Math.max(G.raidT, 2.5);
     note('phase' + phase);
   }
   const groggy = b.groggyT > t;
   if (groggy) return; // 그로기: no blows, no calls
+  if (A.bossMove(b, dt)) return; // 보스 움직임 (game.js bossMove): 도약·돌진·순간이동, 허점
   if (t >= G.waveT) {
     // A few of the crowd called about the boss every 8 s, more as it grows fierce (not past the floor
     // and half a hundred: the field stays full, not swollen).
