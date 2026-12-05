@@ -847,23 +847,6 @@
   ],
   "size": 0.86
  },
- "sh_bulmyeol_lancer": {
-  "item": "불멸용겸봉'5강",
-  "mode": "weapon",
-  "classes": [
-   "lancer"
-  ],
-  "size": 2.0,
-  "hold": 0.45
- },
- "sh_bulmyeol_monk": {
-  "item": "불멸용비겸'5강",
-  "mode": "weapon",
-  "classes": [
-   "monk"
-  ],
-  "size": 0.76
- },
  "sh_bulmyeol_magus": {
   "item": "불멸용화단봉'5강",
   "mode": "weapon",
@@ -879,14 +862,6 @@
    "celestial"
   ],
   "size": 0.85
- },
- "sh_bulmyeol_dokkaebi": {
-  "item": "불멸용설도'5강",
-  "mode": "weapon",
-  "classes": [
-   "dokkaebi"
-  ],
-  "size": 1.32
  },
  "sh_bulmyeol_reaper": {
   "item": "불멸용라명도'5강",

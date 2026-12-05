@@ -34,10 +34,13 @@ export const SAHYUNG_PIC = {
   dragon: { warrior: "GM용마제구검'백", rogue: "GM용천제구검'백", mage: "GM용랑제구봉'백", poet: "GM용겸제구봉'백", archer: "GM용섬제구궁'백", lancer: "GM용신제구장'백", monk: "GM용화제구단봉'백", magus: "GM용화제구단봉'백", celestial: "GM용주제구도'백", dokkaebi: "GM용겸제구봉'백", reaper: "GM용라제구명도'백" },
 };
 // 불멸 용무기 (원작 스타일룸 '불멸용X…'1~5강' — 강마다 그림이 같아 '5강을 씀): 그 직업 용무기 줄의 머리(gyeok.js dragonGyeok)와 같은 것.
-// 원작에 그 머리의 불멸이 없는 둘은 가까운 것: 창 용무(무사) → 불멸용겸봉(자루가 있는 긴 불멸 무기를 창처럼 자루 가운데를 쥠 — 처음 쓴 불멸용신장은 원작 그림에 자루가 없어(떠 있는 머리 + 손 장식) 옆으로 넓게만 보였음; 도사와 같은 그림, GM 백류 때도 직업끼리 그림을 나눔), 용린퇴(도깨비) → 불멸용설도
-// (도: 다른 사흉 무기에서 도깨비가 드는 화도와 같은 결). 격투가(용비제N권갑)는 원작 같은 머리의 불멸용비겸.
+// 원작에 그 무기 종류의 불멸이 없는 셋(2026-12-05 사용자: 빌려 든 불멸용비겸·불멸용설도·불멸용겸봉은 모양이 엉뚱했음)은 그 직업 자신의 용무기 제십을
+// 검게 칠한 것(tools/bulmyeol_assets.py: 붉은 곳 — 격투가는 갈퀴 발톱 — 을 명암 남긴 검정으로, 아이콘과 손에 든 레이어 s_sh_bulmyeol_<직업> 모두):
+// 격투가 용비제십권갑 → 불멸용비권갑, 도깨비 용린제십퇴 → 불멸용린퇴, 무사 용무제십창 → 불멸용무창. 이 셋의 이름은 아이콘(gicon) 이름이기도 함.
 export const BULMYEOL_PIC = { warrior: "불멸용마검'5강", rogue: "불멸용천검'5강", mage: "불멸용랑봉'5강", poet: "불멸용겸봉'5강", archer: "불멸용섬궁'5강",
-  lancer: "불멸용겸봉'5강", monk: "불멸용비겸'5강", magus: "불멸용화단봉'5강", celestial: "불멸용주도'5강", dokkaebi: "불멸용설도'5강", reaper: "불멸용라명도'5강" };
+  lancer: '불멸용무창', monk: '불멸용비권갑', magus: "불멸용화단봉'5강", celestial: "불멸용주도'5강", dokkaebi: '불멸용린퇴', reaper: "불멸용라명도'5강" };
+// (원작에 없는 그림: 원작 렌더를 받지 않는 이름 — sahyungNames에서 빠짐)
+const BULMYEOL_OWN = new Set(['불멸용무창', '불멸용비권갑', '불멸용린퇴']);
 const BULMYEOL = byClass(c => BULMYEOL_PIC[c].replace(/'\d강$/, ''));
 // 용무기 '백'의 이름: 그 직업 용무기 줄의 제구 이름 + '백 (원작 GM 백류의 이름 꼴)
 const DRAGON_BAEK = { warrior: "용마제구검'백", rogue: "용천제구검'백", mage: "용랑제구봉'백", poet: "용겸제구봉'백", archer: "용섬제구궁'백", lancer: "용무제구창'백", monk: "용비제구권갑'백", magus: "용화제구단봉'백", celestial: "용주제구도'백", dokkaebi: "용린제구퇴'백", reaper: "용라제구명도'백" };
@@ -131,6 +134,6 @@ export const SAHYUNG_AURA = { white: { color: '255,255,255', mote: '235,245,255'
 /** Every picture these pieces show (tools/sahyung_assets.py icons). */
 export function sahyungNames() {
   const out = new Set();
-  for (const c of [...SAHYUNG, SAHYUNG_BAEK]) for (const v of Object.values(typeof c.picName === 'string' ? { x: c.picName } : c.picName)) out.add(v);
+  for (const c of [...SAHYUNG, SAHYUNG_BAEK]) for (const v of Object.values(typeof c.picName === 'string' ? { x: c.picName } : c.picName)) if (!BULMYEOL_OWN.has(v)) out.add(v);
   return [...out];
 }

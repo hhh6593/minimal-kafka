@@ -179,6 +179,7 @@ def main():
     yzone_add(gear, assets, man)
     ysfx_add(gear, assets, man)
     ysahyung_add(gear, assets, man)
+    ybul_add(gear, assets, man)
     ycity_add(gear, assets, man)
     yabyss_add(gear, assets, man)
     yregion_add(gear, assets, man)
@@ -381,6 +382,38 @@ def ysahyung_add(gear, assets, man):
         for key, fn in json.load(open(os.path.join(gd, "index.json"), encoding="utf-8")).items():
             shutil.copyfile(os.path.join(gd, fn), os.path.join(assets, "gicon", fn))
             man.setdefault("gicon", {})[key] = fn
+
+
+def ybul_add(gear, assets, man):
+    """불멸 용무기 셋 다시 (2026-12-05, GEAR_DIR/ybul_add/: tools/bulmyeol_assets.py build): 격투가·도깨비·무사의 불멸 용무기를 그 직업 용무기
+    제십을 검게 칠한 그림으로 — 영웅 레이어 weapon·wback의 "s_sh_bulmyeol_<직업>"을 갈아 끼우고(제십에 몸 뒤 그림이 없으면 옛 wback은 뺌),
+    아이콘(gicon, 이름 불멸용비권갑·불멸용린퇴·불멸용무창). ysahyung_add 뒤."""
+    ba = os.path.join(gear, "ybul_add")
+    ip = os.path.join(ba, "worn", "index.json")
+    if not os.path.isfile(ip):
+        return
+    os.makedirs(os.path.join(assets, "yhero2", "sinsu"), exist_ok=True)
+    n = 0
+    for cls_id, kinds in json.load(open(ip, encoding="utf-8")).items():
+        H = man.get("yhero2", {}).get(cls_id)
+        if not H:
+            continue
+        key = "s_sh_bulmyeol_" + cls_id
+        for kind in ("weapon", "wback"):
+            meta = kinds.get(kind)
+            if not meta:
+                H["layers"].get(kind, {}).pop(key, None)
+                continue
+            shutil.copyfile(os.path.join(ba, "worn", os.path.basename(meta["file"])), os.path.join(assets, "yhero2", meta["file"]))
+            H["layers"].setdefault(kind, {})[key] = {k: v for k, v in meta.items() if k != "from"}
+            n += 1
+    gd = os.path.join(ba, "gicon")
+    if os.path.isfile(os.path.join(gd, "index.json")):
+        os.makedirs(os.path.join(assets, "gicon"), exist_ok=True)
+        for name, fn in json.load(open(os.path.join(gd, "index.json"), encoding="utf-8")).items():
+            shutil.copyfile(os.path.join(gd, fn), os.path.join(assets, "gicon", fn))
+            man.setdefault("gicon", {})[name] = fn
+    print(f"{n} 불멸 용무기 layers from ybul_add")
 
 
 def ycity_add(gear, assets, man):
