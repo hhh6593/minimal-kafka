@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """마을 늘리기 (2026-12-04, docs/9cha_rules.md "마을 셋"): 국내성 말고 두 마을을 바람의나라 연의 맵 그대로 — 부여성 장터와 그 가게들,
 북방 한지 마을과 그 대장간·주막. tools/yeon_town.py가 국내성을 만든 것과 같은 방식(연의 32픽셀 칸과 걷는 칸, 연의 NPC 그림).
+국내성 다시 (2026-12-05, docs/9cha_rules.md "국내성 다시, 주막 이불, 부서지는 소품"): 국내성도 여기서, 연의 국내성 맵 가운데(왕궁부터 남문까지,
+조각 그림)와 가게 일곱으로. 가게 방의 이불(연의 맵 물체 Baram_blanket, 빌드에 없는 묶음)은 침대 머리 칸으로 이어 그린다(furnish).
 
-    yeon_towns.py DEC_DIR GEAR_DIR
+    yeon_towns.py DEC_DIR GEAR_DIR [PROP_DIR]       (PROP_DIR: 빌드의 assets/prop, 방의 작은 물체 그림)
 
 DEC_DIR: 연 번들을 푼 곳(tools/yeon_dexor.py). 쓰는 곳: GEAR_DIR/ytown_add/ (repack_from_apk.py ytown_add가 assets/ytown에 넣고
 매니페스트 ui.ytown의 areas·folk·towns에 합친다):
@@ -40,7 +42,20 @@ AREAS = {
     'hanji': ('Maps_1010.unity3d', 'kow_map_coldland_town', (12, 6, 80, 60)),
     'hanji_smithy': ('Maps_1010.unity3d', 'kow_map_coldland_smithy', None),
     'hanji_jumak': ('Maps_1010.unity3d', 'kow_map_coldland_jumak', None),
+    # 국내성 (2026-12-05, "국내성 다시"): 연의 국내성 맵 가운데(왕궁부터 남문까지). 연의 kow_map_kucknaesung은 집·나무를 따로 받는 묶음에
+    # 두어 이 빌드엔 땅과 물길뿐이다. 같은 국내성을 집까지 칸으로 그린 연의 꿈 속의 국내성(kow_map_kucknaesung_event, 이벤트 맵)을 쓴다:
+    # 길·물길·다리·왕궁·장터·남문이 kow_map_kucknaesung과 같은 자리(걷는 칸 92% 일치, x-6, y+5칸 어긋남).
+    'gungnae': ('Maps.unity3d', 'kow_map_kucknaesung_event', (42, 96, 164, 240)),
+    'gn_smithy': ('Maps_1001.unity3d', 'chip_kow_guknesung_smithy', None),
+    'gn_armor': ('Maps_1001.unity3d', 'chip_kow_guknesung_armor', None),
+    'gn_jumak': ('Maps_1001.unity3d', 'chip_kow_guknesung_jumakwalsuk', None),
+    'gn_dress': ('Maps_1001.unity3d', 'chip_kow_guknesung_dreeshop', None),
+    'gn_shrine': ('Maps_1001.unity3d', 'chip_kow_guknesung_sunghwangdang', None),
+    'gn_butcher': ('Maps_1001.unity3d', 'chip_kow_guknesung_butcher_shop', None),
+    'gn_palace': ('Maps_1001.unity3d', 'chip_kow_guknesung_palace', None),
 }
+# A big hub is cut into square pieces (the game draws and keeps only those near the screen): 국내성 is 3904x4608.
+CHUNK = {'gungnae': 1024}
 MINIMAP = {'buyeo': ('Minimaps.unity3d', 'kow_buyeo_01_00_market_m'), 'hanji': ('Minimaps_1010.unity3d', 'kow_map_coldland_town_m')}
 
 # The townsfolk: prefab (animated, yeon_units.py) or still (연's one NPC picture, Units/Characters/NPC/<still>.png).
@@ -53,6 +68,11 @@ FOLK = {
     'h_sahana': {'still': 'baram_Unit_463'}, 'h_spirit': {'still': 'baram_Unit_457'}, 'h_hairy': {'still': 'baram_Unit_458'},
     # 동네 짐승: 연의 삽사리(Monster_0005), 말(Monster_0007), 소(Monster_0009) — 걷는 시트
     'c_dog': {'prefab': 'Monster_0005'}, 'c_horse': {'prefab': 'Monster_0007'}, 'c_cow': {'prefab': 'Monster_0009'},
+    # 국내성: 연의 국내성 사람들 (Units_Npc: 초보사냥터 도우미 346, 국내성 알림판 674, 국내성 궁인 331, 거지 224, 비밀세작의집 도우미 362,
+    # 시약상점 백삼 318, 고구려 왕 343, 왕궁 경비병 340). 털보·떼보·왈숙 언니·이쁜이·할머니·순이는 위의 305·307·302·306·308·310 그대로.
+    'g_guide': {'still': 'baram_Unit_346'}, 'g_board': {'still': 'Baram_Unit_674'}, 'g_lady': {'still': 'baram_Unit_331'},
+    'g_beggar': {'still': 'baram_Unit_201'}, 'g_spy': {'still': 'baram_Unit_362'}, 'g_baeksam': {'still': 'baram_Unit_318'},
+    'g_king': {'still': 'baram_Unit_343'}, 'g_pguard': {'still': 'baram_Unit_340'},
 }
 
 # Each town, in its 연 maps' own pixels (before the crop): where its people stand (role → area, x, y, folk, name), the doors
@@ -95,6 +115,52 @@ TOWNS = {
                   {'x': 1554, 'y': 1700, 'tab': 'hell', 'label': '얼음 굴', 'sub': '지옥 사냥터'},
                   {'x': 1384, 'y': 1700, 'tab': 'town:buyeo', 'label': '부여성 가는 길', 'sub': '마을'}],
     },
+    # 국내성: 연의 자리 그대로. 문은 kow_map_kucknaesung의 @WARP(가게 맵의 나가는 길이 가리키는 OUT 번호: 대장간 2017, 갑옷점 2018,
+    # 포목상 2019, 푸줏간 2023, 왈숙 언니네 주막 2009, 좌 성황당 2010, 왕궁 2020)를 꿈 속의 국내성 칸으로 옮긴 곳(x-6칸, y+5칸).
+    # 바깥 사람도 연의 NPC 자리(NPC_674 알림판, NPC_346 초보사냥터 도우미, NPC_224 거지, NPC_331 궁인, NPC_362 비밀세작의집 도우미).
+    # 나가는 길: 남문(국내성 사냥터), 남문 안 광장의 석상(레이드)·수련장·대륙·환상의 섬, 남문 곁 부여성·한지 마을 가는 길.
+    'gungnae': {
+        'name': '국내성', 'hub': 'gungnae', 'spawn': ('gungnae', 3728, 7312),
+        'spots': {
+            'smith': ('gn_smithy', 400, 300, 'b_smith', '털보'),
+            'merchant': ('gn_armor', 384, 262, 'b_armor', '떼보'),
+            'inn': ('gn_jumak', 416, 424, 'b_inn', '왈숙 언니'),
+            'coordi': ('gn_dress', 384, 332, 'b_dress', '이쁜이'),
+            'codex': ('gn_shrine', 288, 300, 'b_granny', '성황당 할머니'),
+            'war': ('gn_palace', 688, 364, 'g_king', '고구려 왕'),
+            'clerk': ('gungnae', 1936, 5628, 'g_board', '국내성 알림판'),
+            'guide': ('gungnae', 1968, 6460, 'g_guide', '초보사냥터 도우미'),
+        },
+        'doors': [('gungnae', 2112, 4657, 'gn_smithy', '대장간'), ('gungnae', 2784, 6135, 'gn_armor', '갑옷점'),
+                  ('gungnae', 2848, 5906, 'gn_dress', '포목상'), ('gungnae', 1504, 4947, 'gn_butcher', '푸줏간'),
+                  ('gungnae', 2016, 5587, 'gn_jumak', '주막'), ('gungnae', 1552, 3691, 'gn_shrine', '성황당'),
+                  ('gungnae', 3712, 3723, 'gn_palace', '왕궁')],
+        'gates': [{'x': 3728, 'y': 7424, 'tab': 'gungnae', 'label': '남문', 'sub': '국내성 사냥터'},
+                  {'x': 3696, 'y': 6944, 'tab': 'raid', 'label': '영웅의 석상', 'sub': '레이드', 'art': 'statue'},
+                  {'x': 3216, 'y': 6848, 'tab': 'training', 'label': '수련장', 'sub': '기술 시험'},
+                  {'x': 4240, 'y': 6816, 'tab': 'world_1', 'label': '대륙', 'sub': '사냥터'},
+                  {'x': 4592, 'y': 6880, 'tab': 'world_4', 'label': '환상의 섬', 'sub': '사냥터'},
+                  {'x': 3408, 'y': 7408, 'tab': 'town:buyeo', 'label': '부여성 가는 길', 'sub': '마을'},
+                  {'x': 4080, 'y': 7408, 'tab': 'town:hanji', 'label': '북방 한지 마을', 'sub': '마을'}],
+        # the stall folk and the town's own (a word only): area, x, y, look, name, lines
+        'stalls': [('gungnae', 2640, 5660, 'g_beggar', '거지', ['배가... 고파요...', '이렇게 반짝반짝 빛나는 돌은 어디에 쓰는걸까...', '우리 강아지 진동이는 잘 있을까?']),
+                   ('gungnae', 3792, 3804, 'g_lady', '국내성 궁인', ['국내성 왕궁에 오신 걸 환영합니다!', '위로 올라가면 왕궁이랍니다.']),
+                   ('gungnae', 4560, 7324, 'g_spy', '비밀세작의집 도우미', ['여기는 비밀세작의집 가는 길이오.', '높은 수행자라야 버틸 수 있는 곳이지.']),
+                   ('gungnae', 2384, 6172, 'g_baeksam', '백삼', ['우리 백씨 형제 상점이 고구려에서 제일 잘나가는 시약상점이지!']),
+                   ('gn_butcher', 400, 356, 'b_butcher', '순이', ['오늘은 왠지 화채가 먹고 싶은걸요?', '제가 옥이보다 더 예쁘죠?']),
+                   ('gn_palace', 480, 524, 'g_pguard', '왕궁 경비병', ['국내성 왕궁에 오신 걸 환영합니다.', '왕궁 안에선 소란을 삼가 주시기 바랍니다.']),
+                   ('gn_palace', 896, 524, 'g_pguard', '왕궁 경비병', ['왕궁 안에선 소란을 삼가 주시기 바랍니다.']),
+                   ('gn_palace', 480, 812, 'g_pguard', '왕궁 경비병', ['국내성 왕궁에 오신 걸 환영합니다.']),
+                   ('gn_palace', 896, 812, 'g_pguard', '왕궁 경비병', ['왕궁 안에선 소란을 삼가 주시기 바랍니다.'])],
+        # the gate guards (연's 고구려 병사·경비대장 figures, war_g1·war_g2·war_cap1 of the build's units), standing
+        'guards': [('gungnae', 3648, 7328, 'war_g1', '고구려 병사'), ('gungnae', 3808, 7328, 'war_g2', '고구려 병사'),
+                   ('gungnae', 3888, 7280, 'war_cap1', '경비대장'),
+                   ('gungnae', 3600, 4816, 'war_g2', '고구려 병사'), ('gungnae', 3824, 4816, 'war_g1', '고구려 병사')],
+        # where the passers-by walk: the main streets (event-map tiles x0, y0, x1, y1), south of the palace
+        # (꿈 속의 국내성은 이벤트 동안 안뜰 계단(왕궁 정전 앞) 한 줄을 막아 두었다: kow_map_kucknaesung처럼 연다)
+        'fix': [('open', 113, 123, 119, 123)],
+        'roads': [(80, 196, 150, 231), (44, 158, 100, 200), (95, 148, 140, 160), (100, 200, 150, 215), (78, 150, 100, 196)],
+    },
 }
 # 연's own idle words of each, kept for the folk's chatter (Units_Npc IdleText); the 장돌뱅이's etc.
 LINES = {
@@ -105,7 +171,10 @@ LINES = {
     'b_granny': ['다들 정직하고 올바르게 살아야 한다.', '착하고 착한 영혼은 깨끗하고 투명하지.'],
     'b_peddler': ['날마다 서는 장이 아니라네.'],
     'b_hair': ['오늘은 머리하기 딱 좋은 날이야!'],
+    'g_guide': ['여기는 초보사냥터입니다.', '초보자에게 적합한 던전으로 6레벨부터 7레벨까지 사냥하기에 좋습니다.'],
+    'g_king': ['고구려의 앞날이 그대들 손에 달렸노라.'],
 }
+GUARD_LINES = ['성 밖엔 요괴가 들끓으니 조심하시오.', '수상한 자는 들이지 않소.', '남문은 해가 지면 닫히오.', '왕궁 쪽으론 함부로 가지 마시오.']
 
 
 def crop_area(dec, bundle, name, crop):
@@ -171,21 +240,121 @@ def reach(walk, start):
     return seen
 
 
+def bed_bottom(top):
+    """The lower half of a bed (31 rows) made from its upper tile pair (64x32, the headboard, pillows and the blanket's top):
+    the blanket carried on (its rows 22~31 twice), its hem (rows 19~21 turned over), the mattress rim (rows 13~18 turned
+    over) and the frame (rows 0~1). 연 draws the blanket as a map object (Baram_blanket1/2) from a pack the build lacks, so its
+    beds stood cut in half at the tile's edge (사용자 2026-12-05 "이불은 반쯤 잘려 있고")."""
+    t = top.convert('RGBA')
+    rows = [t.crop((0, r, 64, r + 1)) for r in range(32)]
+    order = list(range(22, 32)) * 2 + [21, 20, 19] + list(range(18, 12, -1)) + [1, 0]
+    out = Image.new('RGBA', (64, len(order)), (0, 0, 0, 0))
+    for i, r in enumerate(order):
+        out.paste(rows[r], (0, i))
+    # a soft crease across the blanket's middle (its own colours, a shade darker), so it reads as cloth
+    px = out.load()
+    for x in range(7, 57):
+        r, g, b, a = px[x, 9]
+        px[x, 9] = (int(r * 0.82), int(g * 0.82), int(b * 0.82), a)
+    return out
+
+
+_BEDS = {}
+
+
+def bed_tops(dec):
+    """연's two bed heads (teal 이불 1, many-coloured 이불 2) off 국내성's 왈숙 언니네 주막, for a room that has no bed tiles."""
+    if not _BEDS:
+        full = yeon_maps.render(os.path.join(dec, 'Maps_1001.unity3d'), 'chip_kow_guknesung_jumakwalsuk')
+        _BEDS['Baram_blanket1'] = full.crop((320, 288, 384, 320))
+        _BEDS['Baram_blanket2'] = full.crop((896, 288, 960, 320))
+    return _BEDS
+
+
+# 연's other room objects from the pack the build lacks, drawn with the build's own small props (assets/prop/), standing on the
+# tile 연 blocks for them: a crock for the jar, a stone for the stones. (The smithies' kow_smifire is the fire over the forge's
+# coals, which the tiles already draw; the 상 tables and the flag have no picture here: their tile is opened, open_ghosts.)
+ROOM_PROPS = {'kow_obj_jar7': 'jar1', 'kow_obj_stone45': 'field2_stone', 'kow_obj_stone26': 'field2_stone'}
+
+
+def furnish(dec, img, walk, objs, prop_dir):
+    """The room's beds whole, and the small objects 연 draws apart. Returns the tiles drawn on (kept blocked)."""
+    keep = set()
+    for name, x, y in objs:
+        name = name.replace('.txt', '')
+        if name.startswith('Baram_blanket'):
+            tx, ty = x // T, y // T - 1
+            top = img.crop((tx * T, ty * T, tx * T + 64, ty * T + 32)).convert('RGBA')
+            # a room with 연's bed heads in its tiles keeps them; one without (한지 마을's) takes 국내성's
+            ref = bed_tops(dec)[name].convert('RGB')
+            if _diff(top.convert('RGB'), ref) > 40:
+                img.paste(ref, (tx * T, ty * T))
+                top = ref
+            low = bed_bottom(top)
+            base = img.crop((tx * T, ty * T + 32, tx * T + 64, ty * T + 32 + low.height)).convert('RGBA')
+            base.alpha_composite(low)
+            img.paste(base.convert('RGB'), (tx * T, ty * T + 32))
+        elif name in ROOM_PROPS and prop_dir:
+            pp = os.path.join(prop_dir, ROOM_PROPS[name] + '.png')
+            if not os.path.isfile(pp):
+                continue
+            pr = Image.open(pp).convert('RGBA')
+            tx, ty = x // T, y // T
+            cx, by = tx * T + T // 2, ty * T + T - 4
+            base = img.convert('RGBA')
+            base.alpha_composite(pr, (cx - pr.width // 2, by - pr.height))
+            img.paste(base.convert('RGB'))
+            keep.add((tx, ty))
+    return keep
+
+
+def _diff(a, b):
+    import numpy as np
+    return float(np.abs(np.asarray(a, dtype=np.int16) - np.asarray(b, dtype=np.int16)).mean())
+
+
 def main():
     dec, gear = sys.argv[1:3]
+    prop_dir = sys.argv[3] if len(sys.argv) > 3 else None  # the build's assets/prop (a room's small objects)
     out = os.path.join(gear, 'ytown_add')
     os.makedirs(out, exist_ok=True)
     areas, shift, walks, objs_of = {}, {}, {}, {}
+    hubs = {t['hub'] for t in TOWNS.values()}
+    full_of = {}
     for key, (bundle, name, crop) in AREAS.items():
         img, walk, off, objs = crop_area(dec, bundle, name, crop)
-        img.save(os.path.join(out, key + '.png'), optimize=True)
-        shift[key], walks[key], objs_of[key] = off, walk, objs
+        if key not in hubs:
+            keep = furnish(dec, img, walk, objs, prop_dir)
+            n = open_ghosts(walk, keep)
+            if n:
+                print(f'{key}: opened {n} tiles under objects not drawn')
         areas[key] = {'w': img.width, 'h': img.height, 'tile': T, 'cols': len(walk[0]), 'rows': len(walk)}
+        if key in CHUNK:
+            c = CHUNK[key]
+            for f in os.listdir(out):
+                if f.startswith(key + '_') and f[len(key) + 1:len(key) + 2].isdigit():
+                    os.remove(os.path.join(out, f))
+            for cy in range(0, img.height, c):
+                for cx in range(0, img.width, c):
+                    img.crop((cx, cy, min(img.width, cx + c), min(img.height, cy + c))).save(
+                        os.path.join(out, f'{key}_{cx // c}_{cy // c}.png'), optimize=True)
+            areas[key]['chunk'] = c
+            full_of[key] = img
+            if os.path.isfile(os.path.join(out, key + '.png')):
+                os.remove(os.path.join(out, key + '.png'))
+        else:
+            img.save(os.path.join(out, key + '.png'), optimize=True)
+        shift[key], walks[key], objs_of[key] = off, walk, objs
     at = lambda a, x, y: [x - shift[a][0], y - shift[a][1]]
 
     towns = {}
     for tid, t in TOWNS.items():
         hub = t['hub']
+        ox, oy = shift[hub][0] // T, shift[hub][1] // T
+        for kind, x0, y0, x1, y1 in t.get('fix', []):
+            for yy in range(y0, y1 + 1):
+                for xx in range(x0, x1 + 1):
+                    walks[hub][yy - oy][xx - ox] = kind == 'open'
         n = open_ghosts(walks[hub], set())
         print(f'{tid}: opened {n} tiles under objects not drawn')
         exits = {}
@@ -203,8 +372,17 @@ def main():
             'exits': exits,
             'gates': [{**g, 'x': at(hub, g['x'], g['y'])[0], 'y': at(hub, g['x'], g['y'])[1]} for g in t['gates']],
         }
+        if t.get('stalls'):
+            towns[tid]['stalls'] = [{'area': a, 'x': at(a, x, y)[0], 'y': at(a, x, y)[1], 'look': lk, 'name': nm, 'lines': ls}
+                                    for a, x, y, lk, nm, ls in t['stalls']]
+        if t.get('guards'):
+            towns[tid]['guards'] = [{'area': a, 'x': at(a, x, y)[0], 'y': at(a, x, y)[1], 'unit': u, 'name': nm, 'lines': GUARD_LINES}
+                                    for a, x, y, u, nm in t['guards']]
+        if t.get('roads'):
+            ox, oy = shift[hub][0] // T, shift[hub][1] // T
+            towns[tid]['roads'] = [[x0 - ox, y0 - oy, x1 - ox, y1 - oy] for x0, y0, x1, y1 in t['roads']]
         # every spot, door and gate reachable from the start (보이는 것 = 맞는 것: nothing stands in a wall)
-        for a in {hub} | {d[3] for d in t['doors']}:
+        for a in sorted({hub} | {d[3] for d in t['doors']}):
             if a == hub:
                 st = towns[tid]['spawn']
             else:
@@ -216,6 +394,8 @@ def main():
             pts = [(s['x'], s['y'] + 30, 'spot ' + r) for r, s in towns[tid]['spots'].items() if s['area'] == a]
             pts += [(d['x'], d['y'], 'door ' + d['to']) for d in towns[tid]['doors'] if d['area'] == a]
             pts += [(g['x'], g['y'], 'gate ' + g['label']) for g in towns[tid]['gates']] if a == hub else []
+            pts += [(s['x'], s['y'] + 30, 'stall ' + s['name']) for s in towns[tid].get('stalls', []) if s['area'] == a]
+            pts += [(s['x'], s['y'] + 30, 'guard ' + s['name']) for s in towns[tid].get('guards', []) if s['area'] == a]
             for px, py, what in pts:
                 tx, ty = int(px // T), int(py // T)
                 ok = any(R[yy][xx] for yy in range(max(0, ty - 1), min(len(R), ty + 2)) for xx in range(max(0, tx - 1), min(len(R[0]), tx + 2)))
@@ -278,7 +458,7 @@ def main():
                         ox, oy = shift[key]
                         mm = full.crop((round(ox * k), round(oy * k), round((ox + areas[key]['w']) * k), round((oy + areas[key]['h']) * k)))
         if mm is None:
-            mm = Image.open(os.path.join(out, key + '.png'))
+            mm = full_of[key] if key in full_of else Image.open(os.path.join(out, key + '.png'))
         z = 180 / max(mm.size)
         mm = mm.resize((round(mm.width * z), round(mm.height * z)), Image.LANCZOS)
         mm.save(os.path.join(out, 'mm_' + key + '.png'))

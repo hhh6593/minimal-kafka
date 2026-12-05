@@ -409,7 +409,7 @@ let fxWebp = null;
 // file stayed in the browser's memory after every reference was dropped (and src cleared): 68 MB
 // for the effects alone once each had been seen, 5 MB a class tried.
 // (Not here: the small ones every screen draws — item/, mon/, hud/, npc/, emote/, the title's art.)
-const PIC_LAZY = /^(icon|skillicon|yhero2|yhero|yunit|beast|prop|floor|ytown|gear|gicon|yitemicon|ycostume|yamb|ywar|yhunt|avatar)\//;
+const PIC_LAZY = /^(icon|skillicon|yhero2|yhero|yunit|beast|prop|floor|ytown|gear|gicon|yitemicon|ycostume|yamb|ywar|yhunt|avatar|eprop)\//;
 const PIC_BITMAP = /^(fx|icon|skillicon|yhero2|yhero|yunit|beast|prop|floor|ytown|gear|gicon|yitemicon|ycostume|yamb|ywar|yhunt|avatar)\//;
 // (성능 점검 2026-11-28) The effect sheets' paths ever loaded (fxTrim, fxRoom: these, not the thousand pictures of
 // `images`, gone through at every effect loaded — a war loads hundreds in its first minute)
@@ -678,8 +678,18 @@ function runPics(cls, stage) {
 function townPics(area) {
   const yt = M.ui.ytown;
   if (!yt) return M.ui.town ? ['ui/town.png'] : [];
-  const out = [`ytown/${area}.png`, `ytown/mm_${area}.png`, 'ytown/statue.png', 'ytown/sign.png'];
-  for (const n of townFolkAll()) if (n.area === area && n.look && yt.folk[n.look]) out.push(`ytown/${n.look}.png`);
+  const a = yt.areas[area];
+  const out = [`ytown/mm_${area}.png`, 'ytown/statue.png', 'ytown/sign.png'];
+  // (a big area: the pieces round where the hero comes in, the rest as the walk nears them — drawTownGround)
+  if (a && a.chunk) {
+    const sp = T && T.x !== undefined && T.area === area ? [T.x, T.y] : townSpawn();
+    for (const c of townChunks(area, a, sp[0] - VW / 2, sp[1] - VH / 2, VW, VH, 256)) out.push(c[2]);
+  } else out.push(`ytown/${area}.png`);
+  for (const n of townFolkAll()) {
+    if (n.area !== area) continue;
+    if (n.look && yt.folk[n.look]) out.push(`ytown/${n.look}.png`);
+    if (n.unit && M.yunit && M.yunit[n.unit]) out.push(yunitPath(n.unit));
+  }
   return out;
 }
 /** A screen is left for another: what the old one loaded for itself is let go (the hero's own look
@@ -1919,18 +1929,19 @@ function canShare(b, nx, ny) {
   // 서 있어, 근접 공격이 닿는 건 늘 잡몹이었다): a plain monster's tile it may share, near the hero.
   if (G && !G.stage.raid && b.kind === 'boss' && b.m && !b.flee) {
     const p = G.player, d = Math.abs(nx - p.tx) + Math.abs(ny - p.ty), h = occ.get(key(nx, ny));
-    return d >= 1 && d <= 8 && !!(h && h.m && !h.ally && !h.war && h.kind !== 'boss') && !(p.stepping && p.sfx === nx && p.sfy === ny);
+    return d >= 1 && d <= 8 && !!(h && h.m && !h.ally && !h.war && !h.brk && h.kind !== 'boss') && !(p.stepping && p.sfx === nx && p.sfy === ny);
   }
   if (!G || G.war || G.stage.raid || !b.m || b.ally || b.war || b.march || b.flee || b.kind === 'boss' || b.kind === 'mini') return false;
   const p = G.player, d = Math.abs(nx - p.tx) + Math.abs(ny - p.ty);
   if (d < 1 || d > 2 || (p.stepping && p.sfx === nx && p.sfy === ny)) return false;
   const k = key(nx, ny), h = occ.get(k);
-  if (!h || !h.m || h.ally || h.war || h.kind === 'boss' || h.kind === 'mini') return false;
+  if (!h || !h.m || h.ally || h.war || h.brk || h.kind === 'boss' || h.kind === 'mini') return false;
   const c = crowd.get(k);
   return !c || c.length + 1 < (d === 1 ? SHARE_NEAR : SHARE_FAR);
 }
 
 function place(b, tx, ty) {
+  if (b.brk) return; // (부서지는 소품: never moved off its place)
   b.tx = b.fx = tx;
   b.ty = b.fy = ty;
   b.mt = 0;
@@ -1991,6 +2002,7 @@ function heroTile() {
 
 /** Starts a one-tile step; false when the tile is taken. */
 function step(b, dx, dy, dur) {
+  if (b.brk) return false; // (부서지는 소품: never pulled or pushed off its place)
   const nx = b.tx + dx, ny = b.ty + dy;
   const open = free(nx, ny);
   if (!open && !canShare(b, nx, ny)) return false;
@@ -6139,7 +6151,7 @@ function stepHero(dx, dy, dt) {
 
 /** 걷는 칸 점검 (2026-11-29): a tile the hero's step may not enter — the arena's walls, a war's castle walls and shut gates. */
 function heroWall(tx, ty) {
-  return (G.war && !War.open(tx, ty)) || (G.arena && !Hunt.open(tx, ty));
+  return (G.war && !War.open(tx, ty)) || (G.arena && !Hunt.open(tx, ty)) || brkWall(tx, ty);
 }
 
 /**
@@ -6195,6 +6207,7 @@ function update(dt) {
   G.t += dt;
   const p = G.player;
   if (G.pace) Hunt.tick(dt); // 사냥 기믹: the tempo record, the boss's measure
+  if (G.hunt || G.training || G.brks) brkTick(); // 부서지는 소품
 
   if (!G.dead) {
     const [dx, dy] = input();
@@ -6212,8 +6225,9 @@ function update(dt) {
       p.y += dy * heroSpeed() * dt;
       // 사냥 기믹: the map's walls. A slant into one slides along it (the other way's half kept), as
       // the tiles' walk does, rather than stopping the hero dead at every cliff's edge.
-      const shut = (x, y) => !Hunt.open(Math.floor(x / TILE), Math.floor((y - TILE / 2 + 6) / TILE));
-      if (G.arena && shut(p.x, p.y)) {
+      // (부서지는 소품: a whole camp blocks its footprint, as drawn, till it is broken)
+      const shut = (x, y) => { const tx = Math.floor(x / TILE), ty = Math.floor((y - TILE / 2 + 6) / TILE); return (G.arena && !Hunt.open(tx, ty)) || brkWall(tx, ty); };
+      if ((G.arena || G.brkWalls) && shut(p.x, p.y)) {
         if (dx && dy && !shut(p.x, oy)) p.y = oy;
         else if (dx && dy && !shut(ox, p.y)) p.x = ox;
         else {
@@ -9455,6 +9469,7 @@ function flashRoom() {
 }
 
 function hurtEnemy(e, dmg, push = null) {
+  if (e && e.brk) return brkHurt(e, dmg); // 부서지는 소품: struck where it is drawn, its own way
   if (fxHitLog && e && dmg > 0) fxHitLog.push([e.tx, e.ty, SH ? 1 : 0]); // test (보이는 범위 = 맞는 범위)
   if (SH) return SH.hurt(e, dmg, push); // an AI's cast (castAs): its own blow
   e.provoked = true;
@@ -10078,6 +10093,16 @@ function dashFrom(x0, y0) {
   if (G.arena) {
     const fx = Math.floor(x0 / TILE), fy = Math.floor((y0 - TILE / 2 + 6) / TILE);
     if (!Hunt.open(p.tx, p.ty) || !Hunt.line(fx, fy, p.tx, p.ty)) {
+      p.x = x0;
+      p.y = y0;
+      heroTile();
+      return;
+    }
+  }
+  // (부서지는 소품: a carry does not run through a whole camp, nor end inside one)
+  if (G.brkWalls && G.brkWalls.size) {
+    const fx = Math.floor(x0 / TILE), fy = Math.floor((y0 - TILE / 2 + 6) / TILE);
+    if (brkWall(p.tx, p.ty) || !brkLine(fx, fy, p.tx, p.ty)) {
       p.x = x0;
       p.y = y0;
       heroTile();
@@ -16144,7 +16169,8 @@ const TOWN_INFO = {
   buyeo: { name: '부여성', need: 5, text: '대륙의 장터 마을. 포목상과 성황당 할머니의 요괴 도감' },
   hanji: { name: '한지 마을', need: 25, text: '북방의 눈 마을. 장로 바야스와 북쪽 사냥터로 가는 길' },
 };
-const AREA_NAME = { market: '국내성 장터', smithy: '대장간', armor: '갑옷점', jumak: '주막', buyeo: '부여성 장터', buyeo_smithy: '대장간',
+const AREA_NAME = { gungnae: '국내성', gn_smithy: '털보네 대장간', gn_armor: '떼보네 갑옷점', gn_jumak: '왈숙 언니네 주막', gn_dress: '이쁜이네 포목상',
+  gn_shrine: '좌 성황당', gn_butcher: '순이네 푸줏간', gn_palace: '국내성 왕궁', market: '국내성 장터', smithy: '대장간', armor: '갑옷점', jumak: '주막', buyeo: '부여성 장터', buyeo_smithy: '대장간',
   buyeo_armor: '갑옷점', buyeo_jumak: '주막', buyeo_dress: '포목상', buyeo_shrine: '성황당', hanji: '한지 마을', hanji_smithy: '대장간', hanji_jumak: '주막' };
 const TOWN_ROAD_TINT = 'hue-rotate(60deg) saturate(1.4) brightness(1.2)';
 const TOWN_ROLE_LINE = {
@@ -16156,6 +16182,11 @@ const TOWN_ROLE_LINE = {
   'buyeo:guide': '날마다 서는 장이 아니라네. 어느 사냥터로 가려나?',
   'hanji:guide': '눈길이 험하니 조심해서 다녀오세요.',
   'hanji:merchant': '북방에서만 나는 물건이 있소. 구경하고 가시오.',
+  'gungnae:war': '고구려의 앞날이 그대들 손에 달렸노라. 문파끼리 겨루는 대항전 소식을 들으려는가?',
+  'gungnae:guide': '여기는 초보사냥터입니다. 어느 사냥터로 가려오?',
+  'gungnae:inn': '따끈한 국밥 한 그릇 말아 드시겠어요?',
+  'gungnae:smith': '이런 장비는 처음 보는군! 어디 한번 보세.',
+  'gungnae:merchant': '무기도 중요하지만 갑옷도 매우 중요하죠!',
 };
 // The stall folk (a word only): in the hub's own pixels.
 const TOWN_STALLS = {
@@ -16183,7 +16214,9 @@ let TOWN_WALKERS_OF = {};
 /** The town the hero is in, when it is one of the added towns (null: 국내성, the build's first town). */
 function townDef(id = T && T.town) {
   const yt = M.ui.ytown;
-  return id && id !== 'gungnae' && yt && yt.towns && yt.towns[id] || null;
+  // (국내성 다시 2026-12-05: 국내성 too, once the build has it from tools/yeon_towns.py — 연's own 국내성 from the 왕궁 to the 남문;
+  // a build without it keeps the old market square below)
+  return id && yt && yt.towns && yt.towns[id] || null;
 }
 function townHub() { const td = townDef(); return td ? td.hub : 'market'; }
 function townHubArea() { return M.ui.ytown.areas[townHub()]; }
@@ -16252,7 +16285,7 @@ function townPortals() {
   const td = townDef();
   if (td) {
     let c = townGateCache.get(T.town);
-    if (!c) townGateCache.set(T.town, (c = td.gates.map(g => ({ tab: g.tab, label: g.label, sub: g.sub || '', x: g.x, y: g.y, r: 30,
+    if (!c) townGateCache.set(T.town, (c = td.gates.map(g => ({ tab: g.tab, label: g.label, sub: g.sub || '', x: g.x, y: g.y, r: g.art === 'statue' ? 26 : 30, art: g.art,
       tint: g.tab.startsWith('town:') ? TOWN_ROAD_TINT : (PORTAL_ROW.find(p => p.tab === g.tab) || {}).tint || null }))));
     return c;
   }
@@ -16373,7 +16406,7 @@ const TOWN_WALKERS = [
   { name: '마을 도사', cls: 'poet', gear: { armor: 1, weapon: 1, shield: -1, helmet: -1, cape: -1 },
     lines: ['다친 데 있으면 말하게. 기원 한 번이면 낫는다네.', '부여성까지 걸어가려니 다리가 후들거리는군.', '영웅의 석상 앞에 모이면 공대를 꾸린다네.'] },
   { name: '사냥꾼 궁사', cls: 'archer', gear: { armor: 1, weapon: 2, shield: -1, helmet: -1, cape: -1 },
-    lines: ['화살이 떨어져서 장터에 왔소.', '대륙 쪽 길은 짐승이 사나우니 조심하시오.', '왈숙 이모네 국밥이 일품이지.'] },
+    lines: ['화살이 떨어져서 장터에 왔소.', '대륙 쪽 길은 짐승이 사나우니 조심하시오.', '왈숙 언니네 국밥이 일품이지.'] },
   { name: '기마 순라꾼', unit: 'y616004', scale: 0.8, speed: 58, rider: true,
     lines: ['길 비키시오! 순라 도는 중이오.', '해 지면 성문 밖으로 나가지 마시오.', '도둑이 들면 바로 알리시오.'] },
   { name: '기마 궁수', unit: 'y616002', scale: 0.8, speed: 64, rider: true,
@@ -16381,7 +16414,12 @@ const TOWN_WALKERS = [
 ];
 const TOWN_GOSSIP = ['오늘 장터가 꽤 붐비는구먼.', '레이드 갔던 공대가 돌아왔다더군!', '알림판에 새 의뢰가 붙었다오.'];
 TOWN_WALKERS_OF = {
-  gungnae: TOWN_WALKERS.concat([TOWN_DOG]),
+  // (국내성 다시: 연's whole 국내성 from the 왕궁 to the 남문 — more on its streets, its dogs, a horse and an ox among them)
+  gungnae: TOWN_WALKERS.concat([TOWN_DOG, TOWN_HORSE, TOWN_COW, { ...TOWN_DOG, name: '누렁이' },
+    { ...TOWN_WALKERS[0], name: '젊은 무사', lines: ['왕궁 앞 다리를 건너면 정전이 보이지.', '남문 밖 토끼굴은 초보들 차지라네.', '물길이 많아 다리를 잘 찾아 건너야 하오.'] },
+    { ...TOWN_WALKERS[2], name: '늙은 주술사', lines: ['성황당 할머니께 요괴 이야기를 들어 보게.', '푸줏간 순이가 옥이보다 예쁘다고 우기더군.'] },
+    { ...TOWN_WALKERS[4], name: '포수', lines: ['광장 석상 앞에 공대가 모인다오.', '탑 아래서 잠깐 쉬어 가야겠소.'] },
+    { ...TOWN_WALKERS[5], name: '순라꾼' }]),
   buyeo: [
     { ...TOWN_WALKERS[0], lines: ['부여성 장은 국내성보다 크다네.', '대륙 쪽 사냥터는 짐승이 사납지.', '떡쇠 영감한테 칼 좀 맡겨 봐야겠어.'] },
     { ...TOWN_WALKERS[2], lines: ['포목상 예쁜이네 옷이 곱더군.', '성황당에 가면 할머니가 요괴 얘기를 해 주신다네.'] },
@@ -16407,7 +16445,7 @@ function townRoads() {
   g = new Uint8Array(m.cols * m.rows);
   roadGrids.set(T.town, g);
   const folk = townFolkAll().filter(s => s.area === townHub());
-  const roads = td ? [[1, 1, m.cols - 2, m.rows - 2]] : TOWN_ROADS;
+  const roads = td ? td.roads || [[1, 1, m.cols - 2, m.rows - 2]] : TOWN_ROADS;
   for (const [x0, y0, x1, y1] of roads) {
     for (let ty = y0; ty <= Math.min(y1, m.rows - 1); ty++) for (let tx = x0; tx <= Math.min(x1, m.cols - 1); tx++) {
       if (m.walk[ty][tx] !== '.') continue;
@@ -16593,9 +16631,14 @@ function townFolkAll() {
     out.push({ id: role, name: sp.name, label: sp.name, x: sp.x, y: sp.y, area: sp.area, look: sp.look,
       line: TOWN_ROLE_LINE[T.town + ':' + role] || TOWN_ROLE_LINE[role] || (base && base.line) || '어서 오시오.' });
   }
-  (TOWN_STALLS[T.town] || []).forEach((st, i) => {
-    const lines = (td.lines && td.lines[st.look]) || st.lines || ['어서 오시오.'];
+  (td.stalls || TOWN_STALLS[T.town] || []).forEach((st, i) => {
+    const lines = st.lines || (td.lines && td.lines[st.look]) || ['어서 오시오.'];
     out.push({ id: 'amb' + i, name: st.name, label: st.name, x: st.x, y: st.y, area: st.area || td.hub, look: st.look, line: lines[0], lines, k: 0 });
+  });
+  // (국내성 다시: the gate guards, 연's 고구려 병사·경비대장 figures from the build's units, standing to face the street; a word only)
+  (td.guards || []).forEach((g, i) => {
+    if (!(M.yunit && M.yunit[g.unit])) return;
+    out.push({ id: 'grd' + i, name: g.name, label: g.name, x: g.x, y: g.y, area: g.area || td.hub, unit: g.unit, line: g.lines[i % g.lines.length], lines: g.lines, k: i });
   });
   return (td.folkList = out);
 }
@@ -16667,7 +16710,7 @@ function townBlocked(x, y) {
     const tx = Math.floor(x / m.tile), ty = Math.floor((y - 2) / m.tile);
     if (tx < 0 || ty < 0 || tx >= m.cols || ty >= m.rows || m.walk[ty][tx] !== '.') return true;
     // The guardian statue stands on its base: the hero walks up to it, not through it.
-    if (!townDef() && T.area === 'market' && townPortals().some(pt => pt.art === 'statue' && Math.abs(pt.x - x) < 16 && y < pt.y - 12 && y > pt.y - 40)) return true;
+    if (T.area === townHub() && townPortals().some(pt => pt.art === 'statue' && Math.abs(pt.x - x) < 16 && y < pt.y - 12 && y > pt.y - 40)) return true;
     return T.folk.some(n => Math.abs(n.x - x) < 14 && y > n.y - 14 && y < n.y + 6);
   }
   const tx = Math.floor(x / TOWN_TILE), ty = Math.floor((y - 4) / TOWN_TILE);
@@ -17076,9 +17119,39 @@ function drawTownMinimap() {
   ctx.restore();
 }
 
+/** 국내성 다시 (2026-12-05): a big area (국내성, 3904x4608) is kept as square pieces (tools/yeon_towns.py CHUNK): only those on
+ *  the screen are drawn, those a little past its edge are asked for ahead of the walk, and those well away are let go
+ *  (once a second), so the town holds a few pieces' worth of decoded picture, not the whole of it. */
+const chunkDropAt = { t: 0 };
+function townChunks(area, a, x, y, w, h, pad) {
+  const c = a.chunk, out = [];
+  const x0 = Math.max(0, Math.floor((x - pad) / c)), x1 = Math.min(Math.ceil(a.w / c) - 1, Math.floor((x + w + pad - 1) / c));
+  const y0 = Math.max(0, Math.floor((y - pad) / c)), y1 = Math.min(Math.ceil(a.h / c) - 1, Math.floor((y + h + pad - 1) / c));
+  for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) out.push([cx, cy, `ytown/${area}_${cx}_${cy}.png`]);
+  return out;
+}
+function drawTownGround(a, camX, camY) {
+  if (!a.chunk) {
+    const map = pic(`ytown/${T.area}.png`);
+    if (map && map.width) ctx.drawImage(map, 0, 0);
+    return;
+  }
+  for (const [cx, cy, path] of townChunks(T.area, a, camX, camY, VW, VH, 0)) {
+    const im = pic(path);
+    if (im && im.width) ctx.drawImage(im, cx * a.chunk, cy * a.chunk);
+  }
+  for (const [, , path] of townChunks(T.area, a, camX, camY, VW, VH, 320)) if (!images[path]) loadImage(path);
+  const t = performance.now();
+  if (t - chunkDropAt.t > 1000) {
+    chunkDropAt.t = t;
+    const near = new Set(townChunks(T.area, a, camX, camY, VW, VH, a.chunk).map(c => c[2])), pre = `ytown/${T.area}_`;
+    for (const k of Object.keys(images)) if (k.startsWith(pre) && /_\d+_\d+\.png$/.test(k) && !near.has(k)) picDrop(k);
+  }
+}
+
 function drawTown(now) {
   const yt = M.ui.ytown, area = townArea();
-  const map = pic(yt ? `ytown/${T.area}.png` : 'ui/town.png');
+  const map = yt ? null : pic('ui/town.png');
   const mw = yt ? area.w : M.ui.town.w, mh = yt ? area.h : M.ui.town.h;
   let camX = Math.round(T.x - VW / 2), camY = Math.round(T.y - 30 - VH / 2);
   camX = VW >= mw ? Math.round((mw - VW) / 2) : Math.max(0, Math.min(mw - VW, camX));
@@ -17089,14 +17162,18 @@ function drawTown(now) {
   ctx.setTransform(Z, 0, 0, Z, -camX * Z, -camY * Z);
   ctx.fillStyle = yt ? '#000' : '#2a1a0e';
   ctx.fillRect(camX, camY, VW, VH);
-  if (map && map.width) ctx.drawImage(map, 0, 0);
+  if (yt) drawTownGround(area, camX, camY);
+  else if (map && map.width) ctx.drawImage(map, 0, 0);
   if (yt) {
     if (T.area === townHub()) {
       // The statue's own gate swirl under it too (the statue itself stands among the bodies).
-      for (const pt of townPortals()) if (pt.art !== 'statue') drawWayOut(pt, now);
+      // (a big town: the ways out and doors off the screen are not drawn)
+      const seen = (x, y) => x > camX - 80 && x < camX + VW + 80 && y > camY - 20 && y < camY + VH + 130;
+      for (const pt of townPortals()) if (!seen(pt.x, pt.y)) continue;
+      else if (pt.art !== 'statue') drawWayOut(pt, now);
       else if (pt.sub !== undefined) drawPortalFx(pt.x, pt.y - 6, 70, pt.tint, now, false);
       for (const d of townDoors()) {
-        if (d.area !== T.area) continue;
+        if (d.area !== T.area || !seen(d.x, d.y)) continue;
         if (!d.pt) d.pt = { x: d.x, y: d.y + 4, label: d.label, door: true };
         drawWayOut(d.pt, now);
       }
@@ -17112,7 +17189,11 @@ function drawTown(now) {
     for (const w of T.walkers) bodies.push(w);
   }
   bodies.sort((a, b) => a.y - b.y);
+  // (국내성 다시: a big town's people off the screen are not drawn)
+  const offX0 = camX - 90, offX1 = camX + VW + 90, offY0 = camY - 30, offY1 = camY + VH + 140;
   for (const b of bodies) {
+    const bx = b.n ? b.n.x : b.x, by = b.n ? b.n.y : b.y;
+    if (!b.hero && bx !== undefined && (bx < offX0 || bx > offX1 || by < offY0 || by > offY1)) continue;
     if (b.walker) {
       drawTownWalker(b, now);
       continue;
@@ -17137,7 +17218,12 @@ function drawTown(now) {
     }
     const n = b.n;
     const f = yt && n.look && yt.folk[n.look], fim = f && pic(`ytown/${n.look}.png`);
-    if (fim && fim.width) {
+    const gu = n.unit && yunit({ id: n.unit });
+    if (gu) {
+      // a guard: its unit's own standing frame, facing the street
+      const a = gu.u.anims.idle_down || gu.u.anims.walk_down;
+      if (a) drawYunit(gu, n, n.x, n.y, 0.8, 1, a.row, 0, false);
+    } else if (fim && fim.width) {
       // 연's NPC, its idle frames in turn, standing on its feet; a soft round shadow under it.
       const [cw, ch] = f.cell, [fx, fy] = f.foot, i = Math.floor(now * 1000 / f.ms) % f.n;
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
@@ -17156,7 +17242,8 @@ function drawTown(now) {
   // 칭호 over the hero's head (titles.js), over everyone standing in front of it
   if (titlesShown(true)) drawTitle(heroTitle(), T.x, T.y - 52);
   if (T.near) {
-    const top = yt && yt.folk[T.near.look] ? yt.folk[T.near.look].foot[1] + 6 : 28;
+    const gu = T.near.unit && M.yunit && M.yunit[T.near.unit];
+    const top = gu ? gu.foot[1] * 0.8 + 4 : yt && yt.folk[T.near.look] ? yt.folk[T.near.look].foot[1] + 6 : 28;
     drawBubble(T.near.line, T.near.x, T.near.y - top, 0);
   }
   if (yt) drawTownMinimap();
@@ -17209,7 +17296,7 @@ function talk() {
   else if (n.id === 'coordi') openCoordi();
   else if (n.id === 'codex') openCodex();
   else if (n.id === 'war') War.openBoard();
-  else if (n.id.startsWith('amb') || n.id === 'hair') return; // (the stall folk: a word only, in the bubble)
+  else if (n.id.startsWith('amb') || n.id.startsWith('grd') || n.id === 'hair') return; // (the stall folk and the guards: a word only, in the bubble)
   else openTrade(n.id);
 }
 
@@ -17254,6 +17341,7 @@ function setupTraining() {
   p.next = xpFor(p.lvl);
   $('#speed-btn').hidden = true;
   placeDummy();
+  brkTraining(); // 부서지는 소품: three by the dummy, to try a blow on (whole again a while after)
   $('#train').hidden = false;
   buildTrainPanel();
 }
@@ -17280,6 +17368,175 @@ function placeDummy() {
   if (p.fdx) p.face = p.fdx;
   return e;
 }
+
+// ---------------------------------------------------------------- 부서지는 소품 (2026-12-05, docs/9cha_rules.md)
+// The user's three prop animations (대장간 야영지, 봉인석, 보급 천막), processed to 연's pixels and palette (tools/ext_props.py →
+// GEAR_DIR/ext_props_add → assets/eprop, manifest ui.eprop): whole, then breaking in a puff of dust, then rubble. A body of its own
+// (not among G.enemies: nothing aims at it, it walks nowhere, it is no kill) set on every tile of its footprint (occ), so a blow
+// that lands on any tile it is drawn over strikes it once (onTiles), and the monsters go round it; a camp blocks the hero too
+// (brkWall) till it is broken. What is seen is what is hit: the sheet is drawn with its footprint's corner on the tiles'.
+//   사냥터: two a run (보급 천막 and, by the ground's group, a 대장간 야영지 or a 봉인석), a little off the hero's way in; broken they
+//     leave 회복약 and 전 on the ground.
+//   수련장: one of each by the dummy, broken in a few blows and whole again a few seconds later, to try a technique on.
+const BRK_GROUP = { cave: 'forge', house: 'forge', hell: 'forge', city: 'forge', abyss: 'seal', sky: 'seal', newisle: 'seal' };
+const BRK_LOOT = { supply: ['heal', 'heal', 'coin', 'coin'], forge: ['coin', 'coin', 'coin', 'coin'], seal: ['coin', 'coin', 'heal'] };
+function brkDef(k) { return M.ui && M.ui.eprop && M.ui.eprop[k]; }
+function brkWall(tx, ty) { return !!(G.brkWalls && G.brkWalls.has(key(tx, ty))); }
+/** No whole camp's tile on the straight way between two tiles (sampled as Hunt.line samples a wall). */
+function brkLine(x0, y0, x1, y1) {
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 4));
+  for (let i = 1; i <= n; i++) if (brkWall(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n))) return false;
+  return true;
+}
+/** A footprint of tw x th tiles with its top-left at (tx, ty) all open and unheld, a tile of room round it. */
+function brkRoom(tx, ty, tw, th) {
+  for (let y = ty - 1; y <= ty + th; y++) for (let x = tx - 1; x <= tx + tw; x++) {
+    if (G.arena && !Hunt.open(x, y)) return false;
+    const inside = x >= tx && x < tx + tw && y >= ty && y < ty + th;
+    if (inside && (!free(x, y) || brkWall(x, y) || G.brkAt && G.brkAt.has(key(x, y)))) return false;
+  }
+  return true;
+}
+function brkPut(k, tx, ty, opts = {}) {
+  const d = brkDef(k);
+  if (!d) return null;
+  const [tw, th] = d.tiles;
+  const b = { brk: k, d, tx, ty, tw, th, m: { id: 'brk_' + k, h: d.cell[1] - 10, area: 1000, img: null }, kind: 'prop', name: d.name,
+    hp: opts.hp || 1, maxHp: opts.hp || 1, hits: new Map(), flash: 0, slow: 0, stun: 0, curse: 0, face: 1, scale: 1, broken: false, train: !!opts.train,
+    x: (tx + tw / 2) * TILE, y: (ty + th) * TILE - 2, fx: tx, fy: ty, keys: [] };
+  for (let y = ty; y < ty + th; y++) for (let x = tx; x < tx + tw; x++) b.keys.push(key(x, y));
+  brkHold(b, true);
+  (G.brks = G.brks || []).push(b);
+  return b;
+}
+/** Its tiles held (whole) or let go (broken). */
+function brkHold(b, on) {
+  G.brkAt = G.brkAt || new Set();
+  G.brkWalls = G.brkWalls || new Set();
+  for (const k of b.keys) {
+    if (on) {
+      occ.set(k, b);
+      G.brkAt.add(k);
+      if (b.d.block) G.brkWalls.add(k);
+    } else {
+      if (occ.get(k) === b) {
+        const c = crowd.get(k);
+        if (c && c.length) { occ.set(k, c.shift()); if (!c.length) crowd.delete(k); } else occ.delete(k);
+      }
+      G.brkAt.delete(k);
+      G.brkWalls.delete(k);
+    }
+  }
+  if (G.arena) G.arena.at = -1; // (the flow field made again round it)
+}
+/** A spot for one, ringed r0..r1 tiles round (cx, cy). */
+function brkSpot(k, cx, cy, r0, r1) {
+  const d = brkDef(k);
+  if (!d) return null;
+  const [tw, th] = d.tiles;
+  for (let i = 0; i < 160; i++) {
+    const a = Math.random() * Math.PI * 2, r = r0 + Math.random() * (r1 - r0);
+    const tx = Math.round(cx + Math.cos(a) * r - tw / 2), ty = Math.round(cy + Math.sin(a) * r * 0.75 - th / 2);
+    if (brkRoom(tx, ty, tw, th)) return [tx, ty];
+  }
+  return null;
+}
+/** The hunt's two, once the ground is laid. */
+function brkSeed() {
+  G.brkSeeded = true;
+  if (!M.ui.eprop || G.stage.raid || G.war || G.endless || G.training) return;
+  const p = G.player, grp = (Hunt.groundOf() || {}).group;
+  const kinds = ['supply', BRK_GROUP[grp] || (Math.random() < 0.5 ? 'forge' : 'seal')];
+  // as tough as a few of the field's plain ones (the ground's level and the clock in it)
+  const plain = G.enemies.filter(e => !e.kind && e.maxHp > 0);
+  const hp = Math.max(30, (plain.length ? plain.reduce((a, e) => a + e.maxHp, 0) / plain.length : 60) * 5);
+  for (const [i, k] of kinds.entries()) {
+    const at = brkSpot(k, p.tx, p.ty, 5 + i * 4, 9 + i * 5);
+    if (at) brkPut(k, at[0], at[1], { hp: hp * (k === 'supply' ? 1 : 1.3) });
+  }
+}
+function brkTraining() {
+  G.brkSeeded = true;
+  G.brks = [];
+  G.brkAt = new Set();
+  G.brkWalls = new Set();
+  if (!M.ui.eprop) return;
+  const p = G.player;
+  const want = [['supply', -6, -4], ['forge', 3, -4], ['seal', -1, 3]];
+  for (const [k, dx, dy] of want) {
+    const d = brkDef(k);
+    if (!d) continue;
+    let at = brkRoom(p.tx + dx, p.ty + dy, d.tiles[0], d.tiles[1]) ? [p.tx + dx, p.ty + dy] : brkSpot(k, p.tx, p.ty, 4, 8);
+    if (at) brkPut(k, at[0], at[1], { hp: 1, train: true });
+  }
+}
+/** A blow on it: on a hunt its life; in the 수련장 every blow counts one of six. Its number shown, a jolt, then it breaks. */
+function brkHurt(b, dmg) {
+  if (b.broken || !(dmg > 0)) return 0;
+  b.kickAt = G.t;
+  if (b.train) b.hp -= 1 / 6;
+  else b.hp -= dmg;
+  b.shown = G.t;
+  if (settings.numbers && G.t - (b.numT ?? -9) > 0.18) {
+    b.numT = G.t;
+    if (G.texts.length < 90) G.texts.push({ x: b.x + rand(-6, 6), y: b.y - b.m.h, text: shortNum(dmg), t: 0, num: true, v: dmg, small: true, color: '#d8d8d8' });
+  }
+  if (b.hp <= 1e-6) brkBreak(b);
+  else audio.blow(G.procHitting ? 'proc' : G.blowSrc || 'hero', clsFeel().rate);
+  return dmg;
+}
+function brkBreak(b) {
+  b.broken = true;
+  b.hp = 0;
+  b.brokeAt = G.t;
+  brkHold(b, false);
+  G.shake = Math.max(G.shake, settings.calmFx ? 0.06 : 0.14);
+  audio.play('kill');
+  if (M.fx.h_kill) addFx('h_kill', b.x, b.y - 20, { scale: 0.8 });
+  if (b.train) return;
+  const loot = BRK_LOOT[b.brk] || ['coin'];
+  loot.forEach((kind, i) => G.drops.push({ x: b.x + (i - (loot.length - 1) / 2) * 18, y: b.y - 6 + (i % 2) * 10, kind }));
+  const c = b.name.charCodeAt(b.name.length - 1) - 0xac00;
+  say(`${b.name}${c >= 0 && c % 28 ? '을' : '를'} 부쉈습니다.`, 'sys');
+}
+function brkTick() {
+  if (G.hunt && !G.brkSeeded && G.t > 1.5) brkSeed();
+  if (!G.brks) return;
+  // 수련장: whole again a while after it fell (nothing stands on its tiles then)
+  for (const b of G.brks) if (b.train && b.broken && G.t - b.brokeAt > 6 && b.keys.every(k => !occ.has(k)) && !b.keys.includes(key(G.player.tx, G.player.ty))) {
+    b.broken = false;
+    b.hp = b.maxHp;
+    brkHold(b, true);
+  }
+}
+/** Drawn with its footprint's top-left corner on its tiles' (the sheet's foot); whole, breaking or broken. */
+function drawBrk(b) {
+  const d = b.d, im = pic(`eprop/${d.file}`);
+  if (!im || !im.width) return;
+  const [cw, ch] = d.cell;
+  let f = 0;
+  if (b.broken) f = Math.min(d.broken, 1 + Math.floor((G.t - b.brokeAt) * 1000 / d.ms));
+  const kt = G.t - (b.kickAt ?? -9), jx = !b.broken && kt < 0.12 ? (kt < 0.06 ? 2 : -1) : 0;
+  const X = Math.round(b.tx * TILE - d.foot[0] + jx), Y = Math.round(b.ty * TILE - d.foot[1]);
+  ctx.drawImage(im, f * cw, 0, cw, ch, X, Y, cw, ch);
+  if (!b.broken && b.shown && G.t - b.shown < 3 && !b.train) {
+    const bx = Math.round(b.x - 20), by = Math.round(Y + 4);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(bx - 1, by - 1, 42, 4);
+    const k = Math.max(0, b.hp / b.maxHp);
+    ctx.fillStyle = k > 0.5 ? '#4ad82a' : k > 0.25 ? '#e8d020' : '#e83a1a';
+    ctx.fillRect(bx, by, Math.round(40 * k), 2);
+  }
+}
+// test: a blow on every tile of one's footprint, through the tiles' own way (onTiles → hurtEnemy), as a technique lands
+window.__brkStrike = (k, dmg = 1) => {
+  const b = G && G.brks && G.brks.find(x => x.brk === k && !x.broken);
+  if (!b) return null;
+  const hit = onTiles(b.keys.map(s => s.split(',').map(Number)));
+  for (const e of hit) hurtEnemy(e, dmg);
+  return hit.map(e => e.brk || 'mob');
+};
+window.__brk = () => (G && G.brks || []).map(b => ({ k: b.brk, tx: b.tx, ty: b.ty, tw: b.tw, th: b.th, hp: +b.hp.toFixed(2), broken: b.broken, block: b.d.block }));
 
 /** Each blow on the dummy (from tally): the spell's own, or another's (a 격, a summon). */
 function trainHit(d, other) {
@@ -22442,7 +22699,7 @@ function render(now) {
   // Bodies, back to front.
   const seenProps = (G.war && !G.war.raid) || G.arena ? [] : G.broken ? propsInView(camX, camY).filter(b => !G.broken.has(b.x + ',' + b.y)) : propsInView(camX, camY); // 사냥 기믹: broken jars
   G.seenProps = seenProps;
-  const bodies = G.enemies.concat(G.allies, G.party, G.war ? (G.war.raid ? War.props().concat(seenProps) : War.props()) : seenProps, G.pet ? [G.pet] : [], G.cpet ? [G.cpet] : []);
+  const bodies = G.enemies.concat(G.allies, G.party, G.war ? (G.war.raid ? War.props().concat(seenProps) : War.props()) : seenProps, G.pet ? [G.pet] : [], G.cpet ? [G.cpet] : [], G.brks || []);
   bodies.push(p);
   sortByFeet(bodies);
   const hidden = G.buffs.stealth > G.t;
@@ -22468,6 +22725,10 @@ function render(now) {
     }
     if (b.prop) {
       drawProp(b, p);
+      continue;
+    }
+    if (b.brk) {
+      drawBrk(b);
       continue;
     }
     if (b.cls) {
@@ -24189,6 +24450,10 @@ function soundDefaults() {
   if (has('yeon_login')) d.bgm_title = 'yeon_login';
   if (has('bs_charcreate')) d.bgm_select = 'bs_charcreate';
   if (has('nx_08_2_Goguryeo')) d.bgm_town = 'nx_08_2_Goguryeo';
+  // (국내성 다시 2026-12-05: each town its own tune in 연 — Commons Maps table: 국내성 bgm_00000001, 부여성 bgm_00000002; 연's 극지방
+  // tune is not in the build, so 한지 마을 keeps the town's)
+  if (has('bgm_00000001_48')) d.bgm_town_gungnae = 'bgm_00000001_48';
+  if (has('bgm_00000002_48')) d.bgm_town_buyeo = 'bgm_00000002_48';
   if (has('nx_10_4way_battle')) d.bgm_boss = 'nx_10_4way_battle';
   for (const st of STAGES) if (has(st.bgm)) d['bgm_stage_' + st.id] = st.bgm;
   for (const r of RAIDS) if (has(r.bgm)) d['bgm_raid_' + r.id] = r.bgm;
