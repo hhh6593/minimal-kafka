@@ -60,6 +60,15 @@ def heroes(gear, src):
     return h2, man['yhero2']
 
 
+# 모든 직업의 코디 (2026-12-05, 사용자 "명품의 코디는 통합으로 가능하게"): 33부위 모두 11직업 몸에. 크기를 아끼려고 몸틀(애니메이션 줄·프레임 수)과
+# 키 비율 k가 같은 직업끼리 한 장을 나눠 쓴다. 몸틀은 셋(격투가, 궁사, 나머지 아홉). 의상은 몸에 딱 맞아야 해 나머지 아홉을 k로 세 무리(큰 0.59: 전사·마도사,
+# 가운데 0.56: 도사·차사·무사·천인, 작은 0.52: 도적·주술사·도깨비 — 무리 안의 k 차이 4% 이하, 키 47px에서 2px 아래), 등·머리·무기는 한 무리(k 0.556)로.
+# 칸은 그린 곳만큼만(영웅 칸을 품지 않음: 레이어마다 제 칸·발을 가짐).
+GROUPS_FIT = {'big': ['warrior', 'magus'], 'mid': ['poet', 'reaper', 'lancer', 'celestial'], 'small': ['rogue', 'mage', 'dokkaebi'],
+              'monk': ['monk'], 'archer': ['archer']}
+GROUPS_LOOSE = {'std': ['warrior', 'magus', 'poet', 'reaper', 'lancer', 'celestial', 'rogue', 'mage', 'dokkaebi'], 'monk': ['monk'], 'archer': ['archer']}
+
+
 def worn(gear, src, *argv):
     raw = os.path.join(gear, 'sinsu_worn', 'raw')
     h2, index = heroes(gear, src)
@@ -78,74 +87,92 @@ def worn(gear, src, *argv):
     os.makedirs(dst, exist_ok=True)
     ip = os.path.join(dst, 'index.json')
     out = json.load(open(ip, encoding='utf-8')) if only and os.path.exists(ip) else {}
+    if not only:
+        for f in os.listdir(dst):
+            if f.endswith('.webp'):
+                os.remove(os.path.join(dst, f))
+    ks = {c: ca.hero_scale(h2, H, pc_h)[0] for c, H in index.items() if isinstance(H, dict) and 'anims' in H and H['layers'].get('body')}
+    total = 0
     for key, conf in pieces().items():
         if only and key not in only:
             continue
-        cls, kind, item = conf['cls'], conf['kind'], conf['item']
-        H = index[cls]
-        fx, fy = H['foot']
-        k, _ = ca.hero_scale(h2, H, pc_h)
-        rows = max(a['row'] for a in H['anims'].values()) + 1
-        cols = max(a['n'] for a in H['anims'].values())
-        kk = 1.0
-        if conf.get('maxw'):
-            w = max((lambda b: b[2] - b[0] + 1 if b else 0)(sw.bbox(sw.piece_pixels(it, ba)[0][..., 3] > 0))
-                    for it, ba in zip(render(item, 2, 1), render(None, 2, 1)))
-            kk = min(1.0, conf['maxw'] / max(1, w * k))
-        cy_o = sw.FEET[1] - ca.CHEST * pc_h
-        cells = {}
-        for name, a in H['anims'].items():
-            if name == 'dead':
+        kind, item = conf['kind'], conf['item']
+        groups = GROUPS_FIT if kind == 'armor' else GROUPS_LOOSE
+        kmaxw = None
+        for gname, members in groups.items():
+            members = [c for c in members if c in ks]
+            if not members:
                 continue
-            motion, d = name.split('_')
-            cd = sw.DIRS[d]
-            if motion == 'cast':
-                mt = sw.MOTIONS['cast'] if kind in ('armor', 'weapon') else sw.MOTIONS['idle']
-            else:
-                mt = sw.MOTIONS[motion]
-            its, bas = render(item, cd, mt), render(None, cd, mt)
-            for f in range(a['n']):
-                j = min(len(its) - 1, f * len(its) // a['n'])
-                if motion == 'atk':
-                    j = min(len(its) - 1, f)
-                pp, _ = sw.piece_pixels(its[j], bas[min(j, len(bas) - 1)])
-                bb = sw.bbox(pp[..., 3] > 0)
-                if not bb:
+            H = index[members[0]]
+            k = sorted(ks[c] for c in members)[len(members) // 2]
+            rows = max(a['row'] for a in H['anims'].values()) + 1
+            cols = max(a['n'] for a in H['anims'].values())
+            kk = 1.0
+            if conf.get('maxw'):
+                if kmaxw is None:
+                    kmaxw = max((lambda bb: bb[2] - bb[0] + 1 if bb else 0)(sw.bbox(sw.piece_pixels(it, ba)[0][..., 3] > 0))
+                                for it, ba in zip(render(item, 2, 1), render(None, 2, 1)))
+                kk = min(1.0, conf['maxw'] / max(1, kmaxw * k))
+            cy_o = sw.FEET[1] - ca.CHEST * pc_h
+            cells = {}
+            for name, a in H['anims'].items():
+                if name == 'dead':
                     continue
-                x0, y0, x1, y1 = bb
-                sc = sw.scaled(pp[y0:y1 + 1, x0:x1 + 1], k * kk)
-                if conf.get('lift'):
-                    sc = ca.lift(sc, conf['lift'])
-                if conf.get('outline', True):
-                    sc = sw.touch_up(sc, 'wings')
+                motion, d = name.split('_')
+                cd = sw.DIRS[d]
+                if motion == 'cast':
+                    mt = sw.MOTIONS['cast'] if kind in ('armor', 'weapon') else sw.MOTIONS['idle']
                 else:
-                    t = sw.touch_up(sc, 'wings')
-                    t[..., 3] = np.where(np.pad(sc[..., 3] > 0, 1) & (t[..., 3] > 0), 255, 0)
-                    sc = t
-                px = (x0 - sw.FEET[0]) * k * kk
-                py = ((y0 - cy_o) * kk + (cy_o - sw.FEET[1])) * k + 2
-                cells[(a['row'], f)] = (sc, round(px) - 1, round(py) - 1)
-        if not cells:
-            print('no pixels', key)
-            continue
-        L = min(min(v[1] for v in cells.values()) - 1, -fx)
-        T = min(min(v[2] for v in cells.values()) - 1, -fy)
-        Rr = max(max(v[1] + v[0].shape[1] for v in cells.values()) + 1, H['cell'][0] - fx)
-        B = max(max(v[2] + v[0].shape[0] for v in cells.values()) + 1, H['cell'][1] - fy)
-        cw, ch = Rr - L, B - T
-        sheet = np.zeros((rows * ch, cols * cw, 4), np.uint8)
-        for (r, f), (sc, x, y) in cells.items():
-            oy, ox = r * ch + (y - T), f * cw + (x - L)
-            h, w = sc.shape[:2]
-            reg = sheet[oy:oy + h, ox:ox + w]
-            sheet[oy:oy + h, ox:ox + w] = np.where(sc[..., 3:4] > 0, sc, reg)
-        fn = f'mp_{key}.webp'
-        Image.fromarray(sheet).save(os.path.join(dst, fn), 'WEBP', lossless=True, method=4, quality=80)
-        out.setdefault(cls, {})[f'mp_{key}'] = {'kind': kind, 'file': 'sinsu/' + fn, 'cols': cols, 'cell': [cw, ch],
-                                                'foot': [-L, -T], 'side': [], 'k': round(k * kk, 3)}
-        missing = [n for n, a in H['anims'].items() if n != 'dead' for f in range(a['n']) if (a['row'], f) not in cells]
-        print(cls, key, kind, 'cell', cw, ch, 'k', round(k * kk, 3), 'bytes', os.path.getsize(os.path.join(dst, fn)), 'missing', missing[:6])
+                    mt = sw.MOTIONS[motion]
+                its, bas = render(item, cd, mt), render(None, cd, mt)
+                for f in range(a['n']):
+                    j = min(len(its) - 1, f * len(its) // a['n'])
+                    if motion == 'atk':
+                        j = min(len(its) - 1, f)
+                    pp, _ = sw.piece_pixels(its[j], bas[min(j, len(bas) - 1)])
+                    bb = sw.bbox(pp[..., 3] > 0)
+                    if not bb:
+                        continue
+                    x0, y0, x1, y1 = bb
+                    sc = sw.scaled(pp[y0:y1 + 1, x0:x1 + 1], k * kk)
+                    if conf.get('lift'):
+                        sc = ca.lift(sc, conf['lift'])
+                    if conf.get('outline', True):
+                        sc = sw.touch_up(sc, 'wings')
+                    else:
+                        t = sw.touch_up(sc, 'wings')
+                        t[..., 3] = np.where(np.pad(sc[..., 3] > 0, 1) & (t[..., 3] > 0), 255, 0)
+                        sc = t
+                    if not (sc[..., 3] > 0).any():
+                        continue
+                    px = (x0 - sw.FEET[0]) * k * kk
+                    py = ((y0 - cy_o) * kk + (cy_o - sw.FEET[1])) * k + 2
+                    cells[(a['row'], f)] = (sc, round(px) - 1, round(py) - 1)
+            if not cells:
+                print('no pixels', key, gname)
+                continue
+            # 칸: 그린 곳만큼 (tight)
+            L = min(v[1] for v in cells.values())
+            T = min(v[2] for v in cells.values())
+            Rr = max(v[1] + v[0].shape[1] for v in cells.values())
+            B = max(v[2] + v[0].shape[0] for v in cells.values())
+            cw, ch = Rr - L, B - T
+            sheet = np.zeros((rows * ch, cols * cw, 4), np.uint8)
+            for (r, f), (sc, x, y) in cells.items():
+                oy, ox = r * ch + (y - T), f * cw + (x - L)
+                h, w = sc.shape[:2]
+                reg = sheet[oy:oy + h, ox:ox + w]
+                sheet[oy:oy + h, ox:ox + w] = np.where(sc[..., 3:4] > 0, sc, reg)
+            fn = f'mp_{key}_{gname}.webp'
+            Image.fromarray(sheet).save(os.path.join(dst, fn), 'WEBP', lossless=True, method=6, quality=100)
+            size = os.path.getsize(os.path.join(dst, fn))
+            total += size
+            for c in members:
+                out.setdefault(c, {})[f'mp_{key}'] = {'kind': kind, 'file': 'sinsu/' + fn, 'cols': cols, 'cell': [cw, ch],
+                                                      'foot': [-L, -T], 'side': [], 'k': round(k * kk, 3)}
+            print(key, gname, kind, 'cell', cw, ch, 'k', round(k * kk, 3), 'bytes', size)
     json.dump(out, open(ip, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    print('total bytes', total)
 
 
 def icons(gear, refdir=None):

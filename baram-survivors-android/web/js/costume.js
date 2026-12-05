@@ -15,6 +15,7 @@
 // classes' own (manifest yhero2[cls].layers[kind]["c<id>"]), each with its own cell and foot.
 
 import { MP_LOOKS } from './myeongpum.js';
+const CLS_NAME = { warrior: '전사', rogue: '도적', mage: '주술사', poet: '도사', archer: '궁사', lancer: '무사', monk: '격투가', magus: '마도사', celestial: '천인', dokkaebi: '도깨비', reaper: '차사' };
 
 export const KINDS = [['armor', '의상'], ['hair', '헤어'], ['head', '얼굴'], ['helmet', '모자'], ['cape', '등'], ['face', '장식'], ['weapon', '무기'], ['shield', '방패'], ['pet', '환수']];
 // Kinds every class has for free: not bought, not dropped, not counted in 코디 수집.
@@ -26,7 +27,9 @@ const mpOwned = it => {
   if (!it || !it.mp) return false;
   const s = state();
   if (s.mp && s.mp[it.id]) return true;
-  if (!((A.progress().inv || {})[it.mp.cls] || []).includes('sp:' + it.mp.gear)) return false;
+  // (계정 공용: 어느 직업이든 그 장비를 한 번 가지면 모든 직업의 코디로 열림)
+  const inv = A.progress().inv || {};
+  if (!Object.values(inv).some(b => Array.isArray(b) && b.includes('sp:' + it.mp.gear))) return false;
   s.mp = s.mp && typeof s.mp === 'object' ? s.mp : {};
   s.mp[it.id] = 1;
   A.save();
@@ -262,11 +265,12 @@ export function loadCostumes() {
     // 명품의 (myeongpum.js MP_LOOKS): 그 직업의 명품의 장비 레이어(s_mp_*)를 코디 레이어로도("c" + id) — 그 장비를 가진 직업이 다른 장비 위에 입는다.
     // 사거나 뽑거나 떨어지지 않고, 코디 수집에도 세지 않는다(장비를 가지면 그대로 열림: ownsCostume).
     for (const lk of MP_LOOKS) {
-      const H = H2[lk.cls], L = H && H.layers[lk.kind];
-      if (!L || !L[lk.layer]) continue;
-      L['c' + lk.id] = L[lk.layer];
+      // (2026-12-05 사용자 "명품의 코디는 통합으로 가능하게": 그림이 있는 모든 직업이 입는다 — 장비 수치는 그 직업만, myeongpum.js only)
+      const classes = Object.keys(H2).filter(c => H2[c].layers[lk.kind] && H2[c].layers[lk.kind][lk.layer]);
+      if (!classes.length) continue;
+      for (const c of classes) H2[c].layers[lk.kind]['c' + lk.id] = H2[c].layers[lk.kind][lk.layer];
       const gi = A.M().gicon && A.M().gicon[lk.pic];
-      items[lk.id] = { id: lk.id, kind: lk.kind, name: lk.name, grade: 4, set: '명품의', whole: false, mp: lk, icon: gi ? `gicon/${gi}` : null, classes: [lk.cls] };
+      items[lk.id] = { id: lk.id, kind: lk.kind, name: lk.name, grade: 4, set: '명품의', whole: false, mp: lk, icon: gi ? `gicon/${gi}` : null, classes };
     }
     for (const id of Object.keys(items)) if (!items[id].classes.length) delete items[id];
     for (const ps of PERIL_SETS) for (const it of Object.values(items)) if ((it.set === ps.set && it.kind !== 'pet') || ps.pets.includes(it.id)) it.peril = ps.from;
@@ -928,7 +932,7 @@ function repaint(cls) {
 function howToGet(it, inShop) {
   const g = GRADES[it.grade];
   if (it.musin) return `${it.musin.gate} 승리 시 획득(남녀, 모든 직업 공용)`;
-  if (it.mp) return '같은 이름의 명품의 장비(대장장이 조합, 드물게 보스)를 이 직업이 한 번 가지면 늘 입을 수 있음. 장비로 끼면서 다른 부위는 코디로도 입을 수 있음. 상점과 뽑기에는 없음';
+  if (it.mp) return `같은 이름의 명품의 장비(${CLS_NAME[it.mp.cls] || ''} 장비, 대장장이 조합이나 드물게 보스)를 어느 직업이든 한 번 가지면 모든 직업이 코디로 늘 입을 수 있음. 상점과 뽑기에는 없음`;
   if (it.peril) return `위험도 ${ROMAN_C[it.peril]} 이상으로 사냥터를 정복할 때만 획득(그 위험도의 첫 정복은 확정). 상점과 뽑기에는 없음`;
   if (it.grade <= 1) return `${A.won(g.gold)}에 구매`;
   if (it.grade <= 3) return inShop ? `상점 진열 중: 레이드주화 ${g.coins}개` : '상점 진열(6시간마다 바뀜), 뽑기, 레이드, 대항전, 보스에서 얻습니다';

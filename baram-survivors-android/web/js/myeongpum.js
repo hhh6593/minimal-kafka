@@ -99,7 +99,8 @@ export const MP_SET = Object.fromEntries(Object.entries(MP_CLASSES).flatMap(([cl
     ['mp3_' + cls, { name: c.set.name + ' (세 부위)', lines: [...c.set.lines, more[0]], text: `${c.set.text}, ${more[1]}`, when: `${c.gen}의 세 부위 착용 시` }]];
 }));
 
-/** 코디의 명품의 (costume.js): 직업마다 [id, kind, name, layer, 장비 id] — 그 장비를 한 번 가지면 그 직업 코디에서 늘 입는다. */
+/** 코디의 명품의 (costume.js): [id, kind, name, layer, 장비 id] — 장비 수치는 그 직업만이지만, 코디는 모든 직업 공용(레이어 s_mp_<key>가 11직업 몸에 있음,
+ *  tools/myeongpum_assets.py worn). 어느 직업이든 그 장비를 한 번 가지면 모든 직업의 코디로 늘 열린다. */
 export const MP_LOOKS = MYEONGPUM.map(c => ({ id: c.id.replace(/^cr_/, ''), cls: c.only[0], kind: c.kind, name: c.name, layer: c.worn[c.only[0]], gear: c.id, pic: c.picName }));
 
 /** Every picture these pieces show (tools/myeongpum_assets.py icons). */
