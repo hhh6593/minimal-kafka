@@ -93,6 +93,10 @@ const BOSS_PATTERNS = {
   ct_outskirts: ['zigzag', 'charge', 'stampede'], ct_ruins: ['collapse', 'pounce', 'quake'], ct_front: ['volley', 'broadside', 'cross'], ct_downtown: ['laserline', 'broadside', 'hunt'],
   // 심연 개편 (2026-11-28, abyss.js): 예배당 피의 사제(원·처녀귀신 울음), 감옥 백작(사냥·뼈 감옥), 대성당 군주(손아귀 = 용암 가장자리 칸·기둥·운석)
   ab_chapel: ['maiden', 'ring', 'drain'], ab_dungeon: ['hunt', 'bonecage', 'seal'], ab_cathedral: ['abyssedge', 'pillars', 'meteor'],
+  // 천축과 서라벌 (2026-12-05): 있는 패턴으로 — 모래 나찰왕 모래 꺼짐·내려찍기, 나가 여왕 독·허물, 인드라의 장수 벼락비·기둥, 멧돼지 대장 몰이,
+  // 황룡의 그림자 숨결·운석, 해골 무당 봉인·흡혼
+  in_oasis: ['sinkhole', 'stomp', 'charge'], in_naga: ['venom', 'molt', 'hunt'], in_deva: ['rain', 'pillars', 'cross'],
+  sr_toham: ['stampede', 'charge', 'quake'], sr_hwangnyong: ['breath', 'meteor', 'ring'], sr_wolseong: ['seal', 'drain', 'ring'],
 };
 
 // ------------------------------------------------------------------ state
@@ -1813,6 +1817,13 @@ export const GROUNDS = {
   ab_chapel: G_('abyss', ['purify', 3, '오각별 의식 끊기', 'war_altar'], [], ['cursed', 'vampiric']),
   ab_dungeon: G_('abyss', ['elite', 3, '간수장 셋 사냥'], [], ['warding', 'cursed']),
   ab_cathedral: G_('abyss', ['destroy', 4, '붉은 룬 부수기', 'war_seal'], ['pillars'], ['burning', 'warding']),
+  // 천축과 서라벌 (2026-12-05): 둥지 부수기, 물길 제단 점령, 하늘길 제단 밝히기, 석굴 지키기, 탑 조각 부수기, 봉화 잇기
+  in_oasis: G_('newisle', ['destroy', 3, '모래 나찰의 둥지 부수기', 'war_rocks'], ['rockfall'], ['burning', 'swift']),
+  in_naga: G_('isle', ['purify', 3, '나가의 물길 제단 점령', 'war_altar'], ['bog'], ['vampiric', 'cursed']),
+  in_deva: G_('snow', ['purify', 3, '하늘길 제단 셋 밝히기', 'war_altar'], ['pillars'], ['swift', 'warding']),
+  sr_toham: G_('snow', ['defend', 70, '토함산 석굴 지키기', 'war_totem'], ['stampede'], ['swift', 'burning']),
+  sr_hwangnyong: G_('house', ['destroy', 3, '불탄 구층탑 조각 부수기', 'war_rocks'], ['rockfall'], ['warding', 'cursed']),
+  sr_wolseong: G_('house', ['relay', 4, '월성 봉화 잇기', 'war_brazier'], [], ['cursed', 'shaman']),
 };
 
 const AFFIX = {
@@ -3032,6 +3043,10 @@ const AMBIENT_GROUND = {
   ct_outskirts: { light: 0.9, fx: 'leaf', tint: 'rgba(255,150,60,0.06)' }, ct_ruins: { light: 0.85, fx: 'dust' },
   ct_front: { light: 0.9, fx: 'dust', tint: 'rgba(200,180,120,0.06)' }, ct_downtown: { light: 0.95, fx: null, tint: 'rgba(80,140,255,0.08)' },
   ab_cathedral: { fx: 'embers' },
+  // 천축과 서라벌: 샘골 모래 바람, 사원 밀림의 잎, 수미산 하늘길은 밝은 금빛(빛의 땅), 토함산 눈, 황룡사 재, 월성 밤
+  in_oasis: { fx: 'dust', tint: 'rgba(255,150,60,0.08)' }, in_naga: { light: 0.85, fx: 'leaf', tint: 'rgba(40,140,90,0.08)' },
+  in_deva: { light: 1, fx: 'snow', tint: 'rgba(255,236,180,0.10)' }, sr_toham: { fx: 'snow' },
+  sr_hwangnyong: { light: 0.9, fx: 'embers', tint: 'rgba(230,140,60,0.06)' }, sr_wolseong: { light: 0.75, fx: null, tint: 'rgba(60,70,140,0.10)' },
 };
 const AMB_PIC = { snow: 'weather_snow', rain: 'csg04_rain', dust: 'weather_tachukbo', bubble: 'bubble_blue', leaf: 'csg04_leaf' };
 

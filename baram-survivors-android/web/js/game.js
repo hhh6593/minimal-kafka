@@ -1667,7 +1667,7 @@ window.__mapZoom = () => ({ tab: mapTab, ...mapZ() });
 
 /** 전리품 안내 (QA·게임성 2026-11-28: 사흉수의 땅·이계의 도시·새 레이드 카드에 무엇이 떨어지는지가 없어 '어디서 무엇을'을 대장장이에서 거꾸로 찾아야 했다):
  *  이 땅·레이드가 떨어뜨리는 조합 장비, 정복하면 열리는 조합, 그곳의 고유 재료 — 이 직업의 이름으로. 없으면 ''. */
-const LOOT_MATS = new Set(['hyeoljeong', 'amgyeol', 'igye', 'hoehan', 'seongi', 'jinju', 'silver3', 'sinsu_jujak', 'sinsu_baekho', 'sinsu_cheong', 'sinsu_hyeonmu']);
+const LOOT_MATS = new Set(['hyeoljeong', 'amgyeol', 'igye', 'naga', 'geumgwan', 'hoehan', 'seongi', 'jinju', 'silver3', 'sinsu_jujak', 'sinsu_baekho', 'sinsu_cheong', 'sinsu_hyeonmu']);
 function lootLine(id) {
   const cls = chosenClass, nm = c => specialName(SPECIAL[c.id], cls.id), uniq = a => [...new Set(a)];
   const mine = c => (!c.only || c.only.includes(cls.id)) && (c.kind !== 'shield' || hasShield(cls.id)) && SPECIAL[c.id];
@@ -5116,7 +5116,7 @@ let forgeTab = null, forgePick = null, forgeFresh = true, forgeBusy = false, for
 window.__forgeTab = (tab, pick = null) => { forgeTab = tab; if (pick !== null) forgePick = pick; openForge(); }; // test: the 대장간 on a tab (and a row)
 const lbScroll = { tab: null };
 const forgeKey = e => e.name.replace(/ ★\d+$/, '').replace(/ \(.*\)$/, '');
-const FORGE_TABS = [['사흉수', /^사흉수 (무기|방어구)/], ['이계', /^이계 (무기|방어구)/], ['망토', /^망토 /], ['용무기', /용무기/], ['재료 장비', /^재료 장비/], ['전설', /^전설/], ['사신수', /^사신수 무기/], ['심낫류', /심낫류|심판의낫/], ['무신 방어구', /^무신 방어구/], ['수호신물', /수호신물/], ['레이드 방어구', /^레이드 (투구|방패|망토)/], ['각인', /각인/],
+const FORGE_TABS = [['사흉수', /^사흉수 (무기|방어구)/], ['이계', /^이계 (무기|방어구)/], ['천축', /^천축 (무기|방어구)/], ['서라벌', /^서라벌 (무기|방어구)/], ['망토', /^망토 /], ['용무기', /용무기/], ['재료 장비', /^재료 장비/], ['전설', /^전설/], ['사신수', /^사신수 무기/], ['심낫류', /심낫류|심판의낫/], ['무신 방어구', /^무신 방어구/], ['수호신물', /수호신물/], ['레이드 방어구', /^레이드 (투구|방패|망토)/], ['각인', /각인/],
   ['강화', /강화/], ['신발', /^신발/], ['레이드 상점', /레이드 상점/], ['옥새 상점', /옥새 상점/]];
 function forgeTabOf(sec) {
   const t = FORGE_TABS.find(([, re]) => re.test(sec));
@@ -6885,6 +6885,8 @@ const BOSS_MOVES = {
   sh_rift: ['charge', 'leap'], sh_beach: ['leap', 'blink'], sh_grave: ['charge', 'leap'], sh_afterlife: ['blink', 'leap'],
   ab_chapel: ['blink', 'charge'], ab_dungeon: ['charge', 'leap'], ab_cathedral: ['leap', 'charge'],
   ct_outskirts: ['charge', 'charge'], ct_ruins: ['leap', 'charge'], ct_front: ['charge', 'blink'], ct_downtown: ['blink', 'charge'],
+  in_oasis: ['charge', 'leap'], in_naga: ['blink', 'charge'], in_deva: ['leap', 'blink'], // 천축과 서라벌 (2026-12-05)
+  sr_toham: ['charge', 'charge'], sr_hwangnyong: ['leap', 'blink'], sr_wolseong: ['blink', 'leap'],
 };
 function bossMovesOf() {
   return BOSS_MOVES[G.stage.id] || ((G.boss && G.boss.scale || 1.4) >= 1.6 ? ['leap', 'charge'] : ['charge', 'blink']);
@@ -10206,7 +10208,7 @@ function rollSpecial(e) {
   // (and a smith's piece this place drops itself now and then: armory.js dropFrom)
   // (사흉수·이계 장비의 완성품은 여기서 빠져 전리품(rollGearFind) 한 길로만 — 드문 대박, 이 땅 보스의 스페셜 몫은 그대로)
   const mine = SPECIALS.filter(s => (s.src === G.stage.id || (s.craft && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id) && !s.craft.flashy // (화려한 망토: rollCape 따로)
-    && !(/^cr_(sh|ct)_/.test(s.id) && !s.craft.egg)
+    && !(/^cr_(sh|ct|in|sr)_/.test(s.id) && !s.craft.egg)
     && (!s.craft.only || s.craft.only.includes(G.cls.id)))) && (s.kind !== 'shield' || hasShield(G.cls.id))
     && !(s.craft && s.craft.egg && !(s.craft.home && s.craft.home.includes(G.stage.id)) && Math.random() >= s.craft.egg)); // (사흉수 이스터 에그 총: 그 몫의 egg만큼만; 이계의 도시(home)는 제 몫 그대로)
   if (!mine.length) return;
@@ -10250,7 +10252,7 @@ function rollCityGun(e) {
 }
 
 // ---- 전리품 (단계별 장비 검토 2 2026-11-29, 사용자 "전부 다 조합이라 파밍의 재미가 떨어지기도 하고") ----
-// 사흉수·이계의 도시 장비(cr_sh_·cr_ct_, 총 제외)는 조합이 아니면 스페셜 몫(보스 3% × 그 땅 스페셜 여섯~여덟 중 하나)으로만 —
+// 사흉수·이계의 도시 장비(cr_sh_·cr_ct_, 총 제외; 천축과 서라벌 cr_in_·cr_sr_도 2026-12-05)는 조합이 아니면 스페셜 몫(보스 3% × 그 땅 스페셜 여섯~여덟 중 하나)으로만 —
 // 한 판에 0.5% 남짓, 사실상 조합뿐이었다. 이제 그 장비가 떨어지는 곳(craft.dropFrom)의 레이드 승리·사냥터 보스가 따로 GEAR_FIND
 // 확률로 완성품 하나를 떨어뜨린다(아직 없는 것 먼저; 불멸 용무기는 제십을 바쳐야 하므로 조합만, 스페셜 용무기 백은 rollSpecial 몫). 사용자 방향: 직드랍은 아주 드문 대박이고
 // 조합이 주된 길(그리고 천장) — 레이드 승리 3%, 사냥터 보스 1.5%(위험도 보상 배수), 천장 없음(pity 값이 있으면 progress.findDry로 셈).
@@ -10258,7 +10260,7 @@ function rollCityGun(e) {
 // 완성품은 ★`star`로 떨어져(조합은 ★1) 같은 보스를 다시 돌 까닭이 되고, 이미 가진 것이면 그 장비의 별 하나(★5까지; 다 찼으면 겁화 `spare`).
 const GEAR_FIND = { raid: 0.03, boss: 0.015, star: 2, pity: { raid: Infinity, boss: Infinity }, spare: 8 }; // (사용자: 직드랍은 아주 드문 대박 — 천장 없음, 조합이 천장)
 function gearFindPool() {
-  return SPECIALS.filter(s => s.craft && /^cr_(sh|ct)_/.test(s.id) && !s.craft.egg && !s.craft.fromDragon && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id)
+  return SPECIALS.filter(s => s.craft && /^cr_(sh|ct|in|sr)_/.test(s.id) && !s.craft.egg && !s.craft.fromDragon && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id)
     && (!s.craft.only || s.craft.only.includes(G.cls.id)) && (s.kind !== 'shield' || hasShield(G.cls.id)));
 }
 function rollGearFind(e, how, force = false) {

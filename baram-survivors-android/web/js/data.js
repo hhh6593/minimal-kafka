@@ -2375,7 +2375,7 @@ export const STAGES = [
     mini: { id: 'ct_school', name: '교복 불량배 짱', scale: 1.35 }, boss: { id: 'ct_rider', name: '폭주 라이더 두목', scale: 1.7 },
     intro: '도올의 틈 너머 갈라진 이계의 틈. 낙엽 진 외곽 마을에 낯선 옷의 무리가 오토바이를 몰고 나타난다' },
   { id: 'ct_ruins', v6: true, deep: 0.75, bgm: 'nx_26_Glowing_Ash', name: '이계의 폐허 교차로', lv: '이계', terrain: 'y_ct_ruins', map: 'igye', at: [0.42, 0.55],
-    level: 28, open: 'ct_outskirts', monsters: ['ct_vr', 'ct_punk', 'ct_school', 'ct_dj'],
+    level: 28, open: 'ct_outskirts', monsters: ['ct_vr', 'ct_punk', 'ct_school', 'ct_dj', 'df_cyber'],
     mini: { id: 'ct_punk', name: '사이버펑크 선동 대장', scale: 1.3 }, boss: { id: 'ct_vr', name: 'VR 광전사', scale: 1.8 },
     intro: '무너진 고가와 갈라진 사거리. 빛나는 장갑의 VR 광전사가 폐허를 무너뜨리며 덮쳐 온다' },
   { id: 'ct_front', v6: true, deep: 0.8, bgm: 'nx_10_4way_battle', name: '이계의 전장 군부대', lv: '이계', terrain: 'y_ct_front', map: 'igye', at: [0.66, 0.72],
@@ -2384,9 +2384,11 @@ export const STAGES = [
     intro: '전차가 멈춰 선 광장. 방패 진압대가 길을 막고, 저격 대장의 일제 사격과 포격이 쏟아진다' },
   // (외곽 마을 xpK 1.4: 거울 넷에서 한 장으로 줄어(열린 칸 830 → 428) 쫓는 무리가 덜 모인 몫을 경험치로만 — hunt.js xpK, docs '도시 땅 다시 짜기' 9)
   // (도시 땅 다시 짜기 2026-11-28: 도심은 밤 — 푸른 어둠에 길가 가로등과 간판·네온의 빛 웅덩이, game.js drawAbyss + abyss.js 빛 지도)
-  { id: 'ct_downtown', v6: true, deep: 0.85, night: { shade: 'rgba(8,12,34,0.62)', light: 0.42 }, bgm: 'nx_23_Burning_the_passion', name: '이계의 도심', lv: '이계', terrain: 'y_ct_downtown', map: 'igye', at: [0.6, 0.3],
-    level: 30, open: 'ct_front', monsters: ['ct_space', 'ct_dj', 'ct_army', 'ct_punk', 'ct_rider'],
-    mini: { id: 'ct_dj', name: 'DJ 헤드샷', scale: 1.3 }, boss: { id: 'ct_captain', name: '이계 분대장', scale: 1.6 },
+  // (이계 땅 바닥 점검 2026-12-05: 도심은 좌우 뒤집은 되풀이 반쪽을 빼 한 장(열린 칸 1532 → 766) — 쫓는 무리가 덜 모인 몫을 xpK로, 외곽 마을처럼.
+  //  사용자 그림의 칼날 처형자(tools/region_assets.py df_blade)가 우두머리, 사이버 추적자(df_cyber)가 무리에)
+  { id: 'ct_downtown', v6: true, deep: 0.85, xpK: 1.25, night: { shade: 'rgba(8,12,34,0.62)', light: 0.42 }, bgm: 'nx_23_Burning_the_passion', name: '이계의 도심', lv: '이계', terrain: 'y_ct_downtown', map: 'igye', at: [0.6, 0.3],
+    level: 30, open: 'ct_front', monsters: ['ct_space', 'ct_dj', 'ct_army', 'ct_punk', 'ct_rider', 'df_cyber'],
+    mini: { id: 'df_blade', name: '이계 칼날 처형자', scale: 1.35 }, boss: { id: 'ct_captain', name: '이계 분대장', scale: 1.6 },
     intro: '이계의 심장, 빌딩 숲의 대로. 우주복 2088을 입은 분대장이 레이저로 거리를 쓴다. 이계의 틈을 닫아라' },
   // ---------------------------------------------------------------- 심연 개편 (2026-11-28, docs/9cha_rules.md "심연 개편")
   // 혼돈의 명부도(사흉수의 마지막 땅)를 정복하면 그 밑으로 열리는 심연의 바닥: 예배당 → 지하 감옥 → 용암 대성당(L31~33), 그 끝의 피의 제단
@@ -2405,6 +2407,38 @@ export const STAGES = [
     level: 33, open: 'ab_dungeon', monsters: ['y314021', 'y314020', 'y314003', 'y314018', 'y615019', 'y304028'],
     mini: { id: 'y615020', name: '대성당의 사도', scale: 1.9 }, boss: { id: 'y615021', name: '용암 대성당의 군주', scale: 2.6 },
     intro: '용암 바다 위 십자 대성당. 네 방의 붉은 룬을 부숴야 성소의 결계가 풀린다. 용암 가장자리를 조심하라' },
+  // ---------------------------------------------------------------- 천축과 서라벌 (2026-12-05, docs/9cha_rules.md "천축과 서라벌")
+  // 사용자 "던전도 더 추가하고 장비도 … 브리트라나 인도 신라 지역 등": 지옥의 철상지옥을 지나 서쪽 천축(인도: 나가와 데바, 브리트라의 땅)과 동쪽
+  // 서라벌(신라)로 가는 사냥터 여섯. 연에는 인도·신라 땅이 없어 결이 맞는 연 지도(tools/yeon_grounds.json: 사휘도 푸른 샘골, 폭염도 유적, 백두산
+  // 녹명봉·백운봉, 세시 마을 절, 하늘 아래 침묵의 성)를 쓰고, 몬스터는 그 지도의 연 유닛, 빌드의 연 유닛(폭염도 독사·저주받은 병사·조역자룡),
+  // 사흉수 확장의 신라 몬스터(신라방패병·신라악사·토우거인·조사술사), 사용자 그림을 연 꼴로 가공한 아홉(tools/region_assets.py df_*).
+  // 자리: 지옥 철상지옥(L21) 다음, 심연·이계·사흉 1단 사이를 잇는 길 — 전투력 7만에서 암흑왕(11.4만)으로 오르는 사다리(장비: region.js).
+  // recPower: 사냥터 권장 전투력(다른 작업 huntcp의 HUNT_REC.deep에 그대로 넣을 값 — 그 작업이 이 칸을 읽거나 옮겨 적는다).
+  // v8: 스페셜 순서가 모든 v7 뒤(저장된 자리는 하나도 안 움직임).
+  { id: 'in_oasis', v8: true, deep: 0.62, recPower: 72000, bgm: 'BGM_Sahwido_BlueValley', name: '천축 모래 샘골', lv: '천축', terrain: 'y_in_oasis', map: 'cheonchuk', at: [0.22, 0.72],
+    level: 24, open: 'cheolsang', monsters: ['y316501', 'y316502', 'y316503', 'y316521', 'df_spear'],
+    mini: { id: 'df_spear', name: '붉은 두건 창병장', scale: 1.35 }, boss: { id: 'df_ogre', name: '모래 나찰왕', scale: 1.6 },
+    intro: '서쪽 끝 모래 바람 속 샘골. 붉은 두건의 창병이 둥근 방패를 세우고, 모래 나찰왕이 푸른 도끼를 휘두른다' },
+  { id: 'in_naga', v8: true, deep: 0.66, recPower: 77000, bgm: 'bgm_00000145_48', name: '나가의 사원', lv: '천축', terrain: 'y_in_naga', map: 'cheonchuk', at: [0.5, 0.5],
+    level: 25, open: 'in_oasis', monsters: ['y311033', 'y311034', 'y311031', 'df_ogre', 'df_spear'],
+    mini: { id: 'df_ogre', name: '나찰 문지기', scale: 1.3 }, boss: { id: 'y611012', name: '나가 여왕', scale: 1.8 },
+    intro: '밀림에 잠긴 돌 사원. 뱀의 일족 나가가 브리트라의 물길을 지키고, 나찰 문지기가 돌문 앞을 막는다' },
+  { id: 'in_deva', v8: true, deep: 0.7, recPower: 82000, bgm: 'nx_20_Gold_water', name: '수미산 하늘길', lv: '천축', terrain: 'y_in_deva', map: 'cheonchuk', at: [0.76, 0.22],
+    level: 26, open: 'in_naga', monsters: ['df_garuda', 'df_seraph', 'df_spear', 'df_feather'],
+    mini: { id: 'df_seraph', name: '여섯 날개 데바', scale: 1.3 }, boss: { id: 'df_feather', name: '뇌신 인드라의 장수', scale: 1.8 },
+    intro: '눈 덮인 수미산 꼭대기로 오르는 하늘길. 금빛 가루다가 내리꽂히고, 인드라의 장수가 벼락을 땅에 박는다' },
+  { id: 'sr_toham', v8: true, deep: 0.72, recPower: 87000, bgm: 'nx_34_Wind_of_land', name: '토함산 기슭', lv: '서라벌', terrain: 'y_sr_toham', map: 'seorabeol', at: [0.22, 0.7],
+    level: 27, open: 'in_deva', monsters: ['sh_bangpae', 'sh_aksa', 'y315504', 'df_pig'],
+    mini: { id: 'sh_aksa', name: '신라악사 우두머리', scale: 1.4 }, boss: { id: 'df_pig', name: '붉은 띠 멧돼지 대장', scale: 1.8 },
+    intro: '서라벌 동쪽 토함산의 눈 덮인 기슭. 장승이 길을 막고, 붉은 띠의 멧돼지 장수들이 불 도끼를 들고 몰려온다' },
+  { id: 'sr_hwangnyong', v8: true, deep: 0.77, recPower: 92000, bgm: 'nx_21_Pray_for_family', name: '황룡사 옛터', lv: '서라벌', terrain: 'y_sr_hwangnyong', map: 'seorabeol', at: [0.5, 0.45],
+    level: 28, open: 'sr_toham', monsters: ['sh_bangpae', 'sh_aksa', 'y312041', 'df_pig', 'sh_tou'],
+    mini: { id: 'sh_tou', name: '황룡사 토우거인', scale: 1.3 }, boss: { id: 'y612013', name: '황룡의 그림자', scale: 1.6 },
+    intro: '불탄 구층탑의 옛터. 절 마당에 토우거인이 깨어나고, 탑을 지키던 황룡의 그림자가 내려앉는다' },
+  { id: 'sr_wolseong', v8: true, deep: 0.82, recPower: 97000, bgm: 'nx_07_The_great_Wall', name: '월성 옛 궁궐', lv: '서라벌', terrain: 'y_sr_wolseong', map: 'seorabeol', at: [0.76, 0.24],
+    level: 29, open: 'sr_hwangnyong', monsters: ['sh_bangpae', 'sh_saryeong', 'y304101', 'y304104', 'y304107', 'df_shaman'],
+    mini: { id: 'sh_josa', name: '월성 조사술사', scale: 1.25 }, boss: { id: 'df_shaman', name: '월성의 해골 무당', scale: 2.0 },
+    intro: '반달 모양 성의 지붕 아래 좁은 길. 저주받은 궁의 병사들이 깨어나고, 해골 무당이 푸른 불로 혼을 부른다' },
 ];
 
 // The clock of a hunting ground, as D2 Survivors' acts: the boss comes at 4:00 (shortened from D2 Survivors' 6:00 for tempo); a named
@@ -2861,6 +2895,9 @@ export const MON_ROLE_NAME = {
   '평양성 소': R('charge'), '코뿔소': R('charge'),
   // 사흉수의 땅
   '단석마괴': R('shield'), '토우거인': R('charge'), '사령랑': R('flank'), '신라방패병': R('shield'), '신라악사': R('summon'), '혈목귀': R('ranged', 'dark'),
+  // 천축과 서라벌 (2026-12-05): 푸른 샘골의 연 유닛, 사용자 그림의 몬스터(tools/region_assets.py) — 생김대로
+  '데굴초': R('charge'), '모래여우': R('flank'), '사나운 넝쿨뱀': R('ranged', 'dark'), '포악한 넝쿨뱀': R('ranged', 'dark'),
+  '붉은 두건 창병': R('shield'), '금빛 가루다 사도': R('flank'), '붉은 띠 멧돼지 장수': R('charge'), '이계 사이버 추적자': R('flank'), '이계 칼날 처형자': R('charge'),
 };
 
 // ---------------------------------------------------------------- 몬스터 종류 확장 (전체 난이도 재조정 2, 2026-11-29, 사용자 "몬스터 종류 확장")
@@ -2893,4 +2930,8 @@ export const MON_STYLE_NAME = {
   // (몬스터 종류 확장 2: 저격·갑주가 깊은 땅 처음부터 — 지하 묘지·예배당·감옥의 중갑 망자, 고통의 전당의 달걀귀신이 멀리서 쏨, 진시황릉 토우방패병)
   '저주받은 중급창병': S('armored'), '하급 우두머리 어둑시니': S('armored'), '토우방패병': S('armored'), '망령해골창병': S('armored'),
   '달걀귀신': R('sniper', 'orb'), '고원 척후병': R('sniper', 'arrow'),
+  // 천축과 서라벌 (2026-12-05): 사용자 그림의 몬스터 — 털망토 무당은 푸른 불 웅덩이(독술), 푸른 도끼 나찰은 강타, 깃털 갑주 뇌신병은 갑주,
+  // 여섯 날개 데바는 멀리서 빛을 쏨(저격), 넝쿨뱀은 독술
+  '해골 지팡이 무당': S('hex'), '푸른 도끼 나찰': S('heavy'), '깃털 갑주 뇌신병': S('armored'), '여섯 날개 데바': R('sniper', 'orb'),
+  '사나운 넝쿨뱀': S('hex'), '포악한 넝쿨뱀': S('hex'),
 };

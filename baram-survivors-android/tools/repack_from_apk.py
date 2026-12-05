@@ -181,6 +181,7 @@ def main():
     ysahyung_add(gear, assets, man)
     ycity_add(gear, assets, man)
     yabyss_add(gear, assets, man)
+    yregion_add(gear, assets, man)
     walk_fixes(man)
     ycape_add(gear, assets, man)
     yfx_src_add(gear, assets, man)
@@ -228,12 +229,12 @@ def ground_webp(src, dst):
     Image.open(src).save(dst, "WEBP", lossless=True, quality=80, method=5)
 
 
-def yzone_add(gear, assets, man):
+def yzone_add(gear, assets, man, za=None):
     """Grounds and a raid made from 연's maps since that APK (GEAR_DIR/yzone_add/: tools/yeon_grounds.py build
     into it, then arena with YHUNT_OUT=GEAR_DIR/yzone_add/yhunt — 2026-11-28 하월·사휘도 and 신 용궁 탑 레이드):
     its 연 units (as prepare_assets.py gives "own" units: a sheet, a picture and a monster entry), floors,
     props, the grounds' fields (as webp, ground_webp, as yhunt_add) and music (as OGG, as prepare_assets.py)."""
-    za = os.path.join(gear, "yzone_add")
+    za = za or os.path.join(gear, "yzone_add")  # (yregion_add: 같은 꼴의 다른 폴더)
     if not os.path.isdir(za):
         return
     from PIL import Image
@@ -560,6 +561,32 @@ def walk_fixes(man):
                     raise SystemExit(f"walk_fixes {gid}: {k} {pnt[:2]} is a wall")
         after = sum(map(sum, seen))
         print(f"walk fixes {gid}: {len(fixes)} rects, open {before} -> {after}")
+
+
+def yregion_add(gear, assets, man):
+    """천축과 서라벌 (2026-12-05, GEAR_DIR/yregion_add/): 연 지도로 지은 땅 여섯(tools/yeon_grounds.py build·arena를 이 폴더로 — 연 유닛
+    yunit/*.png, floor_y, prop_y, yhunt, audio/bgm: yzone_add와 같은 꼴), 사용자 그림을 연 몬스터 꼴로 가공한 몬스터(tools/region_assets.py
+    units: dfunit/<id>.webp 시트 + mon/<id>.png, 매니페스트 monsters·yunit — ysahyung_add와 같은 꼴), 지도 탭 그림(ui/<탭>.webp: mapimg),
+    장비 아이콘(gicon: icons)."""
+    ra = os.path.join(gear, "yregion_add")
+    if not os.path.isdir(ra):
+        return
+    yzone_add(gear, assets, man, ra)
+    ud = os.path.join(ra, "dfunit")
+    if os.path.isfile(os.path.join(ud, "index.json")):
+        idx = json.load(open(os.path.join(ud, "index.json"), encoding="utf-8"))
+        man.setdefault("yunit", {})
+        have = {x["id"] for x in man["monsters"]}
+        for mid, u in idx.items():
+            shutil.copyfile(os.path.join(ud, mid + ".webp"), os.path.join(assets, "yunit", mid + ".webp"))
+            shutil.copyfile(os.path.join(ra, "mon", mid + ".png"), os.path.join(assets, "mon", mid + ".png"))
+            man["yunit"][mid] = {k: u[k] for k in ("cell", "foot", "anims", "cols", "foot_w", "ext", "hd") if k in u}
+            if mid not in have:
+                man["monsters"].append({"id": mid, "w": u["w"], "h": u["h"], "pages": [], "name": u["name"], "quick": False})
+        print(f"{len(idx)} 천축과 서라벌 monsters from yregion_add")
+    for n in sorted(os.listdir(os.path.join(ra, "ui"))) if os.path.isdir(os.path.join(ra, "ui")) else []:
+        if n.endswith(".webp"):
+            shutil.copyfile(os.path.join(ra, "ui", n), os.path.join(assets, "ui", n))
 
 
 def yabyss_add(gear, assets, man):

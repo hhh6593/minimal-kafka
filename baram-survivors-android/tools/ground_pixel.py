@@ -26,10 +26,12 @@ from PIL import Image, ImageEnhance, ImageFilter
 # lossless pays for every grain); the abyss's grounds, dark under their light map, are smoothed a little first (their SR grain,
 # not seen in the dark, cost a fifth of their bytes).
 PIX = {
-    'ct_outskirts': {'con': 1.06, 'sat': 1.12},
-    'ct_front': {'con': 1.06, 'sat': 1.1},
-    'ct_ruins': {'con': 1.05, 'sat': 1.08},
-    'ct_downtown': {'n': 96},
+    # (이계 땅 바닥 점검 2026-12-05: 64색은 사진 같은 땅의 그늘·아스팔트에 등고선 얼룩을 남겼다 → 128색. 도심은 픽셀 아트 원본을 최근접으로
+    # 키운 것(city_assets.py pixel_denoise)이라 날 세우기 없이 — 최근접 덩이 둘레에 테가 생기지 않게)
+    'ct_outskirts': {'con': 1.06, 'sat': 1.12, 'n': 128},
+    'ct_front': {'con': 1.06, 'sat': 1.1, 'n': 128},
+    'ct_ruins': {'con': 1.05, 'sat': 1.08, 'n': 128},
+    'ct_downtown': {'n': 128, 'sharp': 0},
     'ab_altar': {'smooth': True},
     'ab_cathedral': {'smooth': True},
     'ab_chapel': {'smooth': True},
@@ -48,8 +50,9 @@ def pixel_look(im, zid=None, n=64, chroma=2.0, sharp=80, con=1.0, sat=1.0, smoot
     """The picture with 연's pixel look (same size). zid takes its settings from PIX."""
     from scipy.cluster.vq import kmeans2
     from scipy.spatial import cKDTree
-    o = dict(n=n, con=con, sat=sat, smooth=smooth)
+    o = dict(n=n, con=con, sat=sat, smooth=smooth, sharp=sharp)
     o.update(PIX.get(zid, {}))
+    sharp = o['sharp']
     x = im.convert('RGB')
     if o['smooth']:
         x = x.filter(ImageFilter.SMOOTH)
