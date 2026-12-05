@@ -16858,7 +16858,7 @@ function makeWalkers() {
   const tiles = [];
   for (let ty = 0; ty < m.rows; ty++) for (let tx = 0; tx < m.cols; tx++) if (onRoad(tx, ty)) tiles.push(ty * m.cols + tx);
   if (!tiles.length) return out;
-  for (const def of TOWN_WALKERS_OF[T.town] || TOWN_WALKERS) {
+  for (const def of (TOWN_WALKERS_OF[T.town] || TOWN_WALKERS).concat(crowdWalkers())) {
     if (def.unit && !(M.yunit && M.yunit[def.unit])) continue;
     if (def.critter && !yt.folk[def.critter]) continue;
     if (def.cls && !(M.yhero2 && M.yhero2[def.cls])) continue;
@@ -16874,7 +16874,21 @@ function makeWalkers() {
       w.gear = Object.assign({}, def.gear);
       Object.defineProperty(w.gear, 'cos', { value: null, enumerable: false, writable: true });
     }
+    if (def.player) Object.assign(w, { cls: def.look.cls, gear: def.look.gear, guild: def.guild, title: def.title, tierI: def.tierI });
+    else w.pz = 'npc'; // (마을 사람의 눈길: the town's own people talk as townsfolk)
     out.push(w);
+  }
+  return out;
+}
+// 복작복작: passers-by who are other players (연's class figures in plain gear, the wars' AI names, some under a guild and a
+// title), walking the town's roads with the town's own people. A big town has more.
+const TOWN_CROWD = { gungnae: 8, buyeo: 6, hanji: 4, market: 5 };
+function crowdWalkers() {
+  const out = [];
+  for (let i = 0; i < (TOWN_CROWD[T.town] ?? 5); i++) {
+    const look = lifeLook(), tierI = lifeTierI();
+    out.push({ player: true, name: aiName(), look, cls: look.cls.id, speed: 38 + Math.random() * 14, lines: [], tierI,
+      guild: Math.random() < 0.4 ? lifeRnd(LIFE_GUILDS) : null, title: Math.random() < 0.6 ? lifeTitle(tierI <= 2) : null });
   }
   return out;
 }
@@ -16894,25 +16908,34 @@ function walkerTurn(w) {
   return false;
 }
 
-let townSaying = 0;
+let townSaying = 0, walkClock = 0;
 function updateWalkers(dt) {
   const ws = T.walkers;
   if (!ws || T.area !== townHub()) return;
   const m = townHubArea(), tile = m.tile;
   townSaying = 0;
+  walkClock += dt;
   for (const w of ws) if (w.say) townSaying++;
   for (const w of ws) {
     // A word now and then: never more than two talking at once; a passer-by near the hero sooner.
     if (w.say) {
       w.sayT += dt;
       if (w.sayT > 3.4) { w.say = null; townSaying--; }
+    } else if (!w.critter && !w.rider && (w.reactAt === undefined || walkClock - w.reactAt > 45) && townSaying < 4 && Math.abs(w.x - T.x) < 64 && Math.abs(w.y - T.y) < 44 && Math.random() < dt * 2) {
+      // (마을 사람의 눈길: a passer-by close to the hero stops, turns to it, says what it sees; once in a while each)
+      w.reactAt = walkClock;
+      if (w.def.rider) continue;
+      w.say = heroReactLine(w);
+      w.sayT = 0;
+      townSaying++;
+      if (!w.moving) { lifeFace(w, T); w.wait = Math.max(w.wait, 2.6); }
     } else {
       w.talk -= dt * (Math.hypot(w.x - T.x, w.y - T.y) < 90 ? 3 : 1);
       if (w.talk <= 0 && townSaying < 2) {
         const ls = w.def.lines, gp = TOWN_GOSSIP_OF[T.town] || TOWN_GOSSIP, gossip = !w.critter && Math.random() < 0.3, r = Math.random();
         // (대사 은행: a rumour from the bank most times, a passer-by of a class its own mutter half the time; the town's own lines else)
         w.say = gossip ? (r < 0.7 ? Ln.line('town.gossip', w) : gp[Math.floor(r * 10) % gp.length])
-          : w.cls && r < 0.5 ? Ln.line('town.idle', w) : ls[Math.floor(Math.random() * ls.length)];
+          : w.cls && (r < 0.5 || !ls.length) ? Ln.line('town.idle', w) : ls[Math.floor(Math.random() * ls.length)];
         w.sayT = 0;
         w.talk = 9 + Math.random() * 12;
         townSaying++;
@@ -16949,6 +16972,8 @@ function updateWalkers(dt) {
     w.gx = (w.tx + w.mdx) * tile + tile / 2;
     w.gy = (w.ty + w.mdy) * tile + tile - 4;
     if (!w.critter && townBodyBlocked(w, w.gx, w.gy)) { w.wait = 0.5 + Math.random() * 0.8; w.steps = 0; continue; }
+    // (복작복작: two stepping into the same tile from either side met in it — the other's goal counts too)
+    if (!w.critter && ws.some(o => o !== w && o.moving && !o.critter && Math.abs(o.gx - w.gx) < 30 && Math.abs(o.gy - w.gy) < 20)) { w.wait = 0.4 + Math.random() * 0.6; w.steps = 0; continue; }
     w.moving = true;
   }
 }
@@ -16989,7 +17014,8 @@ function drawTownWalker(w, now) {
   }
   ctx.font = '8px G7';
   ctx.textAlign = 'center';
-  outline(w.name, w.x, w.y + 10, '#c8e0ff');
+  outline(w.guild ? `[${w.guild}] ${w.name}` : w.name, w.x, w.y + 10, w.guild ? '#9fe0ff' : w.def.player ? '#e6f0ff' : '#c8e0ff');
+  if (w.title && titlesShown(true)) top += drawTitle(w.title, w.x, w.y - top, true) + 2;
   if (w.say) drawBubble(w.say, w.x, w.y - top, w.sayT > 3.1 ? 1 + (w.sayT - 3.1) : 0);
 }
 
@@ -17004,8 +17030,17 @@ function drawTownWalker(w, now) {
 // look like other players (연's class figures in plain gear of a few steps, the wars' AI names and titles), and turn to the
 // hero with a word when it comes close. Light: two scenes at most at once, nine people at most, a scene far off the screen is
 // ended, the looks come from a few gear steps so few figures are composited.
-const LIFE = { maxScenes: 2, maxActors: 9, gap: [5, 10], far: 760, react: 58 };
-const LIFE_GUILDS = ['청운', '흑월', '백호', '주작', '현무', '청룡', '천하', '무림'];
+// (복작복작 2026-12-05, 사용자 "npc 수를 좀 더 늘려줘 약간 복작복작한 느낌"): four scenes at once and sixteen people (was two
+// and nine; sixteen: eighteen cost a phone frame too many), a new one every 2.5 to 6 s (was 5 to 10), the crowd scenes below (a 재주꾼's ring, 삽니다·팝니다, 문파 모집, a
+// newcomer's welcome, a 결투 신청) and more passers-by (TOWN_CROWD): measured on a 4x slowed CPU, see the commit.
+const LIFE = { maxScenes: 4, maxActors: 16, gap: [2.5, 6], far: 760, react: 58 };
+const LIFE_GUILDS = ['청운', '흑월', '백호', '주작', '현무', '청룡', '천하', '무림', '백야', '창천'];
+// 문파 (마을 사람의 눈길): the hero's is 청운 once it has fought a 대항전 (war.js GUILDS[0]); 흑월, 백야, 창천 are the guilds it
+// meets in the 대항전, 쟁 and 통합 대항전 (war.js GUILDS, JAENG_GUILDS, GRAND_GUILDS): rivals.
+const HERO_GUILD = '청운', RIVAL_GUILDS = ['흑월', '백야', '창천'];
+// a passer-by's 전투력 급 (war.js AI_TIERS order: 0 초절정 … 6 입문): most of a town in the middle
+const LIFE_TIER_W = [1, 3, 6, 10, 12, 10, 8];
+function lifeTierI() { let r = Math.random() * 50; for (let i = 0; i < 7; i++) if ((r -= LIFE_TIER_W[i]) < 0) return i; return 6; }
 const LIFE_LOOK_STEP = [0.15, 0.45, 0.8];
 const lifeRnd = a => a[Math.floor(Math.random() * a.length)];
 // (대사 은행 2026-12-05: the scenes' words come from lines.js, by situation and by each one's persona and class; a chat is two
@@ -17035,8 +17070,22 @@ function lifeItemName(a, kind) {
   return (t !== undefined && gearName(a.cls.id, kind, t)) || null;
 }
 
-/** One look from a few steps of plain gear (so the figures composited stay few). */
+/** One look from a few steps of plain gear (so the figures composited stay few). (복작복작: the visit's people come out of a
+ *  pool of LIFE_LOOKS looks, each a copy, so the crowd's frames are made once for many: a new look a figure was most of a
+ *  busy town's frame on a slowed CPU while its layers were put together.) */
+const LIFE_LOOKS = 14;
 function lifeLook() {
+  const pool = T && (T.lookPool || (T.lookPool = []));
+  if (pool && pool.length >= LIFE_LOOKS) {
+    const l = lifeRnd(pool), gear = { ...l.gear };
+    Object.defineProperty(gear, 'cos', { value: null, enumerable: false, writable: true });
+    return { cls: l.cls, gear };
+  }
+  const l = lifeLookNew();
+  if (pool) pool.push({ cls: l.cls, gear: { ...l.gear } });
+  return l;
+}
+function lifeLookNew() {
   const ok = CLASSES.filter(c => M.yhero2 && M.yhero2[c.id] && !c.hidden);
   const cls = lifeRnd(ok.length ? ok : CLASSES), step = lifeRnd(LIFE_LOOK_STEP), gear = {};
   for (const k of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
@@ -17078,6 +17127,10 @@ function lifeActor(kind, o = {}) {
     seed: Math.floor(Math.random() * 1000), reacted: false, ...o };
   if (kind === 'hero' && !a.cls) Object.assign(a, lifeLook());
   if (kind === 'hero' && !a.name) a.name = aiName();
+  if (kind === 'hero') {
+    if (a.tierI === undefined) a.tierI = lifeTierI();
+    if (a.guild === undefined) a.guild = Math.random() < 0.38 ? lifeRnd(LIFE_GUILDS) : null;
+  }
   return a;
 }
 function lifeSay(a, text, t = 2.6) { a.say = text; a.sayT = 0; a.sayLen = t; }
@@ -17091,7 +17144,7 @@ function lifeFace(a, b) {
 function lifePlace(need = 3) {
   const m = townHubArea(), t = m.tile, hx = Math.floor(T.x / t), hy = Math.floor((T.y - 2) / t);
   for (let i = 0; i < 30; i++) {
-    const x = hx + Math.round((Math.random() * 2 - 1) * 6), y = hy + Math.round((Math.random() * 2 - 1) * 3.5);
+    const x = hx + Math.round((Math.random() * 2 - 1) * 9), y = hy + Math.round((Math.random() * 2 - 1) * 5);
     if (Math.abs(x - hx) + Math.abs(y - hy) < 4) continue; // (not on the hero: a little way off, where it is watched)
     if (x < 2 || y < 2 || x >= m.cols - 2 || y >= m.rows - 2) continue;
     let open = 0;
@@ -17101,7 +17154,7 @@ function lifePlace(need = 3) {
     if (townPortals().some(p => Math.hypot(p.x - cx, p.y - cy) < 90) || townDoors().some(d => d.area === T.area && Math.hypot(d.x - cx, d.y - cy) < 70)) continue;
     if (T.folk.some(n => Math.hypot(n.x - cx, n.y - cy) < 60)) continue;
     if (T.life.beggar && Math.hypot(T.life.beggar.x - cx, T.life.beggar.y - cy) < 110) continue;
-    if (T.life.scenes.some(s => Math.hypot(s.cx - cx, s.cy - cy) < 160)) continue;
+    if (T.life.scenes.some(s => Math.hypot(s.cx - cx, s.cy - cy) < 150)) continue;
     const F = lifeFlow(m, x, y, 11);
     const far = F.cells.filter(c => F.dist[c] >= 6);
     if (far.length < need) continue;
@@ -17119,7 +17172,13 @@ function lifePlace(need = 3) {
 }
 /** An actor comes into the scene: set at a cell far off, walking to slot i. */
 function lifeEnter(sc, a, i, from = null) {
-  const c = from !== null ? from : lifeRnd(sc.far), way = lifeWay(sc.F, sc.m, c);
+  let c = from !== null ? from : lifeRnd(sc.far);
+  if (from === null) {
+    // (복작복작: not set down on someone already standing there — the beggar, a passer-by)
+    const t = sc.m.tile, bodies = townBodies();
+    for (let k = 0; k < 8 && bodies.some(o => Math.abs(o.x - ((c % sc.F.C) * t + t / 2)) < 40 && Math.abs(o.y - (Math.floor(c / sc.F.C) * t + t - 4)) < 24); k++) c = lifeRnd(sc.far);
+  }
+  const way = lifeWay(sc.F, sc.m, c);
   [a.x, a.y] = way[0];
   a.home = c;
   a.slot = sc.slots[Math.min(i, sc.slots.length - 1)];
@@ -17344,8 +17403,12 @@ function lifeActors() {
 // would take one into another (a scene's people, the passers-by, the standing folk, the hero) is not taken; it waits, and
 // after a while steps aside. Only in town: the hunts, raids and wars keep their crowds as they are. The dogs run free.
 const TOWN_BODY = { rx: 26, ry: 15 }; // (17·11 let two stand half inside each other: the figures are some 40px wide)
+let townBodiesAt = -1, townBodiesList = null;
 function townBodies() {
-  const out = lifeActors().filter(a => a.kind !== 'critter' && !a.gone && !(a.delay > 0));
+  // (once a frame: every walker's and actor's step asked for the whole list, some forty bodies, forty times a frame)
+  if (townBodiesAt === walkClock && townBodiesList) return townBodiesList;
+  townBodiesAt = walkClock;
+  const out = townBodiesList = lifeActors().filter(a => a.kind !== 'critter' && !a.gone && !(a.delay > 0));
   for (const w of T.walkers || []) if (!w.critter) out.push(w);
   for (const f of T.folk || []) out.push(f);
   out.push(T);
@@ -17375,10 +17438,10 @@ function townSidestep(a) {
   }
   return null;
 }
-function lifeStart() {
+function lifeStart(want = null) {
   const L = T.life, have = lifeActors().length;
-  const kinds = Object.keys(LIFE_SCENES).filter(k => !L.recent.includes(k));
-  const k = lifeRnd(kinds), need = { group: 4, guild: 4, beggar: 3, show: 3, party: 3, dogs: 3, patrol: 3, fight: 3 }[k] || 2;
+  const kinds = Object.keys(LIFE_SCENES).filter(k => !L.recent.includes(k) && !LIFE_CALLED.includes(k));
+  const k = want || lifeRnd(kinds), need = { group: 5, guild: 4, beggar: 3, show: 3, party: 3, dogs: 3, patrol: 3, fight: 3, busk: 6, shout: 4, recruit: 3, newbie: 3, duel: 3, fans: 3, follow: 1 }[k] || 2;
   if (have + need > LIFE.maxActors) return;
   const pl = lifePlace(need);
   if (!pl) return;
@@ -17388,7 +17451,8 @@ function lifeStart() {
   sc.steps = steps;
   L.scenes.push(sc);
   L.recent.push(k);
-  if (L.recent.length > 4) L.recent.shift();
+  if (L.recent.length > 5) L.recent.shift();
+  return sc;
 }
 /** Where `who` of a step points: an actor, or (-2) the open street (no one). */
 function lifeWho(sc, i) { return i >= 0 ? sc.actors[i] : null; }
@@ -17407,13 +17471,13 @@ function lifeStep(sc, dt) {
       break;
     case 'say': if (a) { lifeSay(a, arg, sec || 2.4); sc.wait = sec || 2.4; } break;
     case 'sayp': if (a) lifeSay(a, arg, sec || 2.4); break;
-    case 'face': if (a) { if (arg === -2) { a.fdx = 0; a.fdy = 1; } else if (sc.actors[arg]) lifeFace(a, sc.actors[arg]); } break;
+    case 'face': if (a) { if (arg === -2) { a.fdx = 0; a.fdy = 1; } else if (arg === -3) lifeFace(a, T); else if (sc.actors[arg]) lifeFace(a, sc.actors[arg]); } break;
     case 'wait': sc.wait = arg; break;
     case 'hit': if (a) { a.poseT = 0.22; a.hitT = 0.22; if (sc.actors[arg]) { lifeFace(a, sc.actors[arg]); sc.actors[arg].jolt = 0.18; } sc.pop = { x: a.x, y: a.y - 40, t: 0, text: lifeRnd(['퍽!', '탁!', '어이쿠!']) }; sc.wait = 0.45; } break;
     case 'coin': if (a && sc.actors[arg]) { sc.coin = { x0: a.x, y0: a.y - 30, x1: sc.actors[arg].x, y1: sc.actors[arg].y - 30, t: 0 }; sc.wait = 0.7; } break;
     case 'icon': if (a) a.icon = arg; break;
     case 'shake': for (const x of W) { x.poseT = 0.3; x.cast = true; } sc.pop = { x: (W[0].x + W[1].x) / 2, y: W[0].y - 46, t: 0, text: '거래 성사!', gold: true }; sc.wait = 1.1; break;
-    case 'go': for (const x of W) if (!x.leaving) lifeLeave(sc, x); break;
+    case 'go': for (const x of W) if (!x.leaving) { if (x.ring) lifeLeaveFrom(sc, x); else lifeLeave(sc, x); } break;
     case 'fn': arg(); break;
   }
   sc.i++;
@@ -17452,6 +17516,7 @@ function lifeTick(dt) {
   }
   L.next -= dt;
   if (L.next <= 0 && L.scenes.length < LIFE.maxScenes) { lifeStart(); L.next = LIFE.gap[0] + Math.random() * (LIFE.gap[1] - LIFE.gap[0]); }
+  lifeHeroWatch(L, dt); // (마을 사람의 눈길: a crowd round a famous hero standing about, a newcomer at its heels)
   for (const sc of L.scenes) {
     sc.t += dt;
     // a scene left far behind is over (its people are not walked off the screen nobody sees)
@@ -17463,19 +17528,22 @@ function lifeTick(dt) {
       a.poseT = Math.max(0, a.poseT - dt);
       if (a.jolt > 0) a.jolt -= dt;
       // the hero close by: a word to it, once, and a look its way
-      if (!a.reacted && !a.leaving && !a.moving && a.kind === 'hero' && Math.hypot(a.x - T.x, a.y - T.y) < LIFE.react) {
+      if (a.follow > 0) lifeFollow(sc, a, dt);
+      if (!a.reacted && !a.leaving && !a.moving && a.kind === 'hero' && Math.hypot(a.x - T.x, a.y - T.y) < LIFE.react + 14) {
         a.reacted = true;
         lifeFace(a, T);
         if (!a.say) {
-          lifeSay(a, lifeLine('town.greet', a), 2);
+          // (마을 사람의 눈길: what it says is by what it sees — the hero's title, 전투력, gear, 코디, 문파, deeds, idling)
+          lifeSay(a, heroReactLine(a), 2.4);
           // now and then one beside it says a word about the hero (once a scene)
-          const o = !sc.eyed && Math.random() < 0.35 && sc.actors.find(x => x !== a && x.kind === 'hero' && !x.say && !x.leaving);
-          if (o) { sc.eyed = true; o.reacted = true; lifeFace(o, T); o.say = lifeLine('town.eyeHero', o); o.sayT = -1.4; o.sayLen = 2.2; }
+          const o = !sc.eyed && Math.random() < 0.45 && sc.actors.find(x => x !== a && x.kind === 'hero' && !x.say && !x.leaving);
+          if (o) { sc.eyed = true; o.reacted = true; lifeFace(o, T); o.say = Math.random() < 0.5 ? lifeLine('react.whisper', o, { item: heroFame().item || undefined }) : heroReactLine(o); o.sayT = -1.4; o.sayLen = 2.4; }
         }
       }
     }
     if (sc.pop && (sc.pop.t += dt) > 1.1) sc.pop = null;
     if (sc.coin && (sc.coin.t += dt) > 0.7) sc.coin = null;
+    if (sc.fx && (sc.fx.t += dt) > 1.4) sc.fx = null;
     sc.actors = sc.actors.filter(a => !a.gone);
     if (sc.i >= sc.steps.length && !sc.actors.length) sc.over = true;
   }
@@ -17547,6 +17615,7 @@ function drawLifeActor(a, now) {
 /** The scenes' own marks over the bodies: a blow's word, a handshake's, a coin in the air. */
 function drawLifeMarks() {
   for (const sc of T.life ? T.life.scenes : []) {
+    if (sc.fx && M.fx[sc.fx.id]) drawFx(sc.fx.id, sc.fx.x, sc.fx.y, sc.fx.t, 0.8, 0, 'mid', false);
     if (sc.pop) {
       ctx.font = 'bold 11px G9';
       ctx.textAlign = 'center';
@@ -17562,7 +17631,257 @@ function drawLifeMarks() {
   }
 }
 window.__life = () => (T && T.life ? T.life.scenes.map(s => ({ kind: s.kind, step: s.i, of: s.steps.length, actors: s.actors.map(a => a.name) })) : null);
-window.__lifeStart = k => { if (!T || !T.life) return false; const L = T.life; L.recent = Object.keys(LIFE_SCENES).filter(x => x !== k); lifeStart(); return L.scenes.map(s => s.kind); };
+window.__lifeStart = k => { if (!T || !T.life) return false; const L = T.life; L.recent = []; lifeStart(k); return L.scenes.map(s => s.kind); };
+
+// ---- 마을 사람의 눈길 (2026-12-05, 사용자 "내 캐릭터를 보고 사람들이 반응하는 시나리오 더", "문파 관계, 전투력과 순위, 장비 이름,
+// 진짜 유저 같은 말투"): what a passer-by says when the hero comes close is picked by what it sees, weighted, and what was said
+// in this visit counts against coming up again (T.reactUsed). heroFame() reads the hero once every few seconds (never a frame).
+//  - 문파: one of 청운 (the hero's, once it has fought a 대항전) greets it warmly; one of 흑월, 백야, 창천 glares, taunts, and
+//    gloats or bears a grudge by the last war's result (league.js log); one of another guild may ask it to join.
+//  - 전투력: the hero's 급 (war.js AI_TIERS bands) against the passer-by's own (lifeTierI): two below, awe; above, grudging.
+//  - 장비: the weapon (or the 명품의 piece) by name, 명품의, 진품, 용무기, 최종 무기; the 코디's dress; the 칭호, gold ones most.
+//  - deeds: a raid cleared, the league's 경지, the last war; new (few grounds) or old (many); its class; standing about long.
+// The town's own people (the walkers of the town lists, persona 'npc') speak as townsfolk; the others type like players.
+import { leagueTier, LEAGUE_TIERS } from './league.js';
+const FAME_TIERS = [['초절정고수', 69500], ['절정고수', 56000], ['일류고수', 43000], ['이류고수', 34500], ['삼류무사', 27000], ['하수', 19500], ['입문자', 0]];
+const FAME_GOLD = new Set(['gold', 'seal', 'tiger', 'myth', 'sasin', 'flame', 'blood']);
+let fameAt = 0, fame = null;
+function heroFame() {
+  const now = performance.now();
+  if (fame && now - fameAt < 4000 && fame.cls === T.cls) return fame;
+  fameAt = now;
+  const cls = T.cls, g = savedGear(cls), cp = combatPower(cls);
+  let tierI = FAME_TIERS.findIndex(([, c]) => cp >= cpScale(c));
+  if (tierI < 0) tierI = 6;
+  const title = heroTitle(), look = (titleDef(title) || {}).look;
+  const titleRank = FAME_GOLD.has(look) ? 2 : look && look !== 'plain' ? 1 : 0;
+  let item = null, wgrade = null;
+  try { item = pieceLabel(cls, 'weapon', g.weapon, g.weaponSp); } catch (e) { item = null; }
+  for (const k of ['weapon', 'armor', 'cape', 'helmet', 'shield']) {
+    const sp = g[k + 'Sp'] && SPECIAL[g[k + 'Sp']];
+    if (!sp) continue;
+    const c = sp.craft || null;
+    const gr = c && c.myeongpum ? 'myeongpum' : GYEOK_FINAL_FAM.has(familyOf(sp)) || (c && c.final) ? 'final' : !c || c.special || c.egg ? 'jinpum' : null;
+    if (gr && (k === 'weapon' || gr === 'myeongpum') && !wgrade) { wgrade = gr; try { item = specialName(sp, cls.id); } catch (e) { /* keep */ } }
+  }
+  if (!wgrade && g.weapon >= 0 && g.weapon === dragonTier(cls)) wgrade = 'dragon';
+  if (item && /없음$/.test(item)) item = null;
+  let cos = null;
+  try { const w = wornCostume(cls.id), it = w && w.armor && costumeItems()[w.armor]; cos = it && it.name ? it.name : null; } catch (e) { cos = null; }
+  const cleared = Object.keys(progress.cleared || {}).length;
+  const raids = RAIDS.filter(r => (progress.raids || {})[r.id]).sort((a, b) => (a.level || 0) - (b.level || 0));
+  const L = progress.league, leagueI = L ? leagueTier(L.peak || L.pts || 0) : 0, last = L && L.log && L.log[0];
+  fame = { cls, cp, cpText: cp >= 10000 ? (cp / 10000).toFixed(1).replace(/\.0$/, '') + '만' : String(cp), tierI, tierName: FAME_TIERS[tierI][0],
+    title, titleRank, item, wgrade, cos, cleared, newbie: cleared < 2 && tierI >= 5, vet: cleared >= 12,
+    raid: raids.length ? raids[raids.length - 1].name : null, leagueI, leagueName: LEAGUE_TIERS[leagueI].name,
+    guild: progress.war ? HERO_GUILD : null, lastWon: last ? !!last.won : null };
+  fame.famous = tierI <= 2 || titleRank === 2 || !!fame.raid || wgrade === 'myeongpum' || wgrade === 'final';
+  return fame;
+}
+// the situations the town's own people (persona 'npc') speak in: those with townsfolk rows, and the plain greeting
+const REACT_NPC = new Set(['react.gear', 'react.cos', 'react.titleTop', 'react.awe', 'react.newbie', 'react.raid', 'town.greet']);
+/** The situations open to `a` now, weighted: [weight, situation, slots]. */
+function heroReactChoices(a) {
+  const F = heroFame(), out = [], npc = a.pz === 'npc';
+  const ctx = { item: F.item || undefined, title: F.title, tier: F.tierName, cp: F.cpText, cos: F.cos || undefined, raid: F.raid || undefined,
+    guild: a.guild || undefined, class: F.cls.name };
+  const add = (w, cat, more = null) => { if (w > 0 && Ln.has(cat) && (!npc || REACT_NPC.has(cat))) out.push([w, cat, more ? { ...ctx, ...more } : ctx]); };
+  if (a.guild && !npc) {
+    if (F.guild && a.guild === F.guild) add(7, 'react.ally');
+    else if (F.guild && RIVAL_GUILDS.includes(a.guild)) {
+      add(7, 'react.rival');
+      if (F.lastWon !== null) add(5, F.lastWon ? 'react.rivalLost' : 'react.rivalWon');
+    } else if (!F.guild) add(2.5, 'react.guildAsk');
+  }
+  const d = (a.tierI ?? 4) - F.tierI; // (positive: the passer-by is the weaker)
+  if (d >= 2) add(5, 'react.awe'); else if (d <= -1) add(4, 'react.grudge'); else add(1.5, 'react.peer');
+  if (F.tierI <= 2) add(4, 'react.cpHigh');
+  if (F.tierI >= 5 && !F.newbie) add(2, 'react.cpLow');
+  if (F.wgrade) add(6, 'react.' + F.wgrade);
+  if (F.item) add(F.wgrade ? 2 : 3.5, 'react.gear');
+  if (F.cos) add(3, 'react.cos');
+  if (F.titleRank === 2) add(5, 'react.titleTop'); else if (F.titleRank === 1) add(2, 'react.title'); else if (F.newbie) add(2, 'react.titleNew');
+  if (F.newbie) add(5, 'react.newbie'); else if (F.vet) add(2, 'react.vet');
+  if (F.raid) add(4, 'react.raid');
+  if (F.leagueI >= 3) add(3, 'react.league', { tier: F.leagueName });
+  if (F.guild && F.lastWon !== null && !RIVAL_GUILDS.includes(a.guild)) add(2, F.lastWon ? 'react.warWin' : 'react.warLose');
+  if ((T.idleT || 0) > 7) add(6, 'react.idle');
+  add(2, Ln.has('react.hcls.' + F.cls.id) ? 'react.hcls.' + F.cls.id : 'react.hcls');
+  add(1.5, 'react.party');
+  add(1, 'react.help');
+  add(1.5, 'town.greet');
+  return out;
+}
+/** One passer-by's word on seeing the hero (its situation counted for this visit). */
+function heroReactLine(a) {
+  const ch = heroReactChoices(a), used = T.reactUsed || (T.reactUsed = {});
+  if (!ch.length) return lifeLine('town.greet', a);
+  let sum = 0;
+  for (const c of ch) sum += (c[3] = c[0] / (1 + 1.5 * (used[c[1]] || 0)));
+  let r = Math.random() * sum, pick = ch[ch.length - 1];
+  for (const c of ch) if ((r -= c[3]) < 0) { pick = c; break; }
+  used[pick[1]] = (used[pick[1]] || 0) + 1;
+  T.reactLast = pick[1];
+  return lifeLine(pick[1], a, pick[2]) || lifeLine('town.greet', a);
+}
+window.__heroFame = () => (T ? heroFame() : null);
+window.__heroReact = (o = {}) => { if (!T) return null; const a = lifeActor('hero', o); return { line: heroReactLine(a), cat: T.reactLast, choices: heroReactChoices(a).map(c => c[1] + ':' + c[0]) }; };
+
+// The scenes the hero's own doings call (never drawn at random): a crowd round a famous hero standing about, a newcomer at its heels.
+const LIFE_CALLED = ['fans', 'follow'];
+function lifeHeroWatch(L, dt) {
+  T.idleT = T.moving ? 0 : (T.idleT || 0) + dt;
+  L.fansT = (L.fansT || 0) - dt;
+  L.followT = (L.followT === undefined ? 25 : L.followT) - dt;
+  if (L.scenes.length >= LIFE.maxScenes + 1) return;
+  const F = heroFame();
+  if (F.famous && T.idleT > 5 && L.fansT <= 0 && !L.scenes.some(s => s.kind === 'fans')) { L.fansT = 75; lifeStart('fans'); }
+  else if (T.moving && L.followT <= 0 && (F.famous || F.tierI <= 3) && !L.scenes.some(s => s.kind === 'follow')) { L.followT = 70 + Math.random() * 40; lifeStart('follow'); }
+}
+/** A newcomer following the hero: every so often a short way (the walk grid's, never through a wall) to a tile by the hero. */
+function lifeFollow(sc, a, dt) {
+  a.follow -= dt;
+  a.followT = (a.followT || 0) - dt;
+  if (a.followT > 0 || a.leaving) return;
+  a.followT = 0.8;
+  const m = sc.m, t = m.tile, hx = Math.floor(T.x / t), hy = Math.floor((T.y - 2) / t);
+  if (Math.hypot(a.x - T.x, a.y - T.y) < 70) return;
+  const F = lifeFlow(m, hx, hy, 9), ax = Math.floor(a.x / t), ay = Math.floor((a.y - 2) / t), c = ay * F.C + ax;
+  if (F.dist[c] < 0) { a.follow = 0; return; } // (lost it)
+  const way = lifeWay(F, m, c);
+  a.way = way.slice(1, Math.max(2, way.length - 2));
+  a.moving = a.way.length > 0;
+  if (Math.random() < 0.15 && !a.say) lifeSay(a, lifeLine('react.follow.go', a), 1.6);
+}
+/** Off from wherever it stands now (a follower, far from its scene's place): to an open cell some way off, by the walk grid. */
+function lifeLeaveFrom(sc, a) {
+  const m = sc.m, t = m.tile, F = lifeFlow(m, Math.floor(a.x / t), Math.floor((a.y - 2) / t), 10), far = F.cells.filter(c => F.dist[c] >= 7);
+  if (!far.length) { a.gone = true; return; }
+  a.way = lifeWay(F, m, lifeRnd(far)).reverse().slice(1);
+  a.moving = true;
+  a.leaving = true;
+}
+/** A ring of open tiles round a tile (r: tiles, by the walk grid within r + 2): standing places round a middle. */
+function lifeRing(m, F, x, y, r) {
+  const t = m.tile, out = [];
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    const d = Math.max(Math.abs(dx), Math.abs(dy));
+    if (d < r - 0 || d > r) continue;
+    const sx = x + dx, sy = y + dy, c = sy * F.C + sx;
+    if (!m.walk[sy] || m.walk[sy][sx] !== '.' || F.dist[c] < 0 || F.dist[c] > r + 2) continue;
+    out.push([sx * t + t / 2, sy * t + t - 4]);
+  }
+  // round the ring, spread out (every other first) so a few stand all round
+  out.sort((p, q) => Math.atan2(p[1] - (y * t), p[0] - (x * t)) - Math.atan2(q[1] - (y * t), q[0] - (x * t)));
+  return out.filter((_, i) => i % 2 === 0).concat(out.filter((_, i) => i % 2 === 1));
+}
+/** Into a ring's place (a slot off the scene's middle): its own way from far off to that slot, not through the middle (where
+ *  the 재주꾼 or the hero stands, a body the others would wait behind). Leaves the same way (lifeLeaveFrom). */
+function lifeEnterRing(sc, a, slot) {
+  const m = sc.m, t = m.tile, F = lifeFlow(m, Math.floor(slot[0] / t), Math.floor((slot[1] - 2) / t), 12), far = F.cells.filter(c => F.dist[c] >= 6);
+  const bodies = townBodies(), ok = far.filter(c => { const x = (c % F.C) * t + t / 2, y = Math.floor(c / F.C) * t + t - 4; return !bodies.some(o => Math.abs(o.x - x) < 40 && Math.abs(o.y - y) < 24); });
+  const way = lifeWay(F, m, lifeRnd(ok.length ? ok : far.length ? far : F.cells));
+  [a.x, a.y] = way[0];
+  a.slot = slot;
+  a.way = way.slice(1);
+  a.moving = a.way.length > 0;
+  a.ring = true;
+  sc.actors.push(a);
+  return a;
+}
+Object.assign(LIFE_SCENES, {
+  // 재주꾼 (장터의 구경거리): a 주술사 or 도사 casts sparks over its head, a ring of watchers gathers round, cheers, a coin or two.
+  busk(sc) {
+    const pf = lifeLook(), cls = CLASSES.find(c => c.id === lifeRnd(['mage', 'poet'])) || pf.cls;
+    const b = lifeActor('hero', { ...pf, cls, name: lifeRnd(['재주꾼 ', '광대 ', '떠돌이 술사 ']) + aiName(), pz: 'prank' });
+    if (!(M.yhero2 && M.yhero2[b.cls.id])) b.cls = pf.cls;
+    const ring = lifeRing(sc.m, sc.F, sc.x, sc.y, 2);
+    if (ring.length < 4) return null;
+    sc.slots = [sc.slots[0], ...ring];
+    lifeEnter(sc, b, 0);
+    const n = Math.min(ring.length, 4 + (Math.random() < 0.5 ? 1 : 0)), w = [];
+    for (let i = 1; i <= n; i++) w.push(i);
+    const spark = () => { b.poseT = 0.3; b.cast = true; sc.fx = { id: lifeRnd(['h_levelup', 'h_levelup_force', 'h_hit_light']), x: b.x, y: b.y - 34, t: 0 }; sc.pop = { x: b.x, y: b.y - 64, t: 0, text: lifeRnd(['펑!', '번쩍!', '파바박!']), gold: true }; };
+    const cheer = i => [i, 'say', lifeLine('busk.wow', null), 1.4];
+    for (const i of w) { const a = lifeActor('hero'); lifeEnterRing(sc, a, sc.slots[i]); a.delay = 1 + (i - 1) * 0.6; }
+    return [[[0], 'walk'], [0, 'face', -2], [0, 'say', lifeLine('busk.call', b), 2.2], [-1, 'fn', spark],
+      [w, 'walk'], ...w.map(i => [i, 'face', 0]), [-1, 'fn', spark], [0, 'wait', 1.0], cheer(1), [-1, 'fn', spark], cheer(2),
+      [0, 'say', lifeLine('busk.call', b), 1.8], [-1, 'fn', spark], cheer(3), [-1, 'fn', spark], [0, 'wait', 0.8], cheer(n), [n, 'coin', 0], [1, 'coin', 0],
+      [0, 'say', lifeLine('busk.end', b), 2], [w, 'go'], [0, 'wait', 1], [[0], 'go']];
+  },
+  // 삽니다, 팝니다: a seller cries its piece, two or three stop to look, one haggles; a deal or not.
+  shout(sc) {
+    const buy = Math.random() < 0.45, s = lifeActor('hero', { pz: 'trader' }), ctx = { item: null };
+    lifeEnter(sc, s, 0);
+    ctx.item = lifeItemName(s, lifeRnd(['weapon', 'armor', 'helmet'])) || undefined;
+    const ring = lifeRing(sc.m, sc.F, sc.x, sc.y, 1);
+    if (ring.length < 2) return null;
+    sc.slots = [sc.slots[0], ...ring];
+    const n = Math.min(ring.length, 2 + (Math.random() < 0.6 ? 1 : 0)), w = [];
+    for (let i = 1; i <= n; i++) w.push(i);
+    const deal = Math.random() < 0.6;
+    for (const i of w) { const a = lifeActor('hero'); lifeEnterRing(sc, a, sc.slots[i]); a.delay = 2 + (i - 1) * 0.8; }
+    return [[[0], 'walk'], [0, 'face', -2], ...(buy ? [] : [[0, 'icon', 'weapon']]), [0, 'say', lifeLine(buy ? 'shout.buy' : 'shout.sell', s, ctx), 2.6],
+      [0, 'say', lifeLine(buy ? 'shout.buy' : 'shout.sell', s, ctx), 2.4], [w, 'walk'], ...w.map(i => [i, 'face', 0]),
+      [2, 'say', lifeLine('shout.watch', null), 1.6], [1, 'say', lifeLine('shout.ask', null, ctx), 1.8], [0, 'face', 1], [0, 'say', lifeLine('shout.deal', s), 1.8],
+      ...(deal ? [[[0, 1], 'shake'], [1, 'coin', 0]] : [[1, 'say', lifeRnd(['아 비싸다', '에이', '다음에 올게요', '좀 깎아 주지']), 1.4]]),
+      [0, 'icon', null], [w, 'go'], [0, 'say', lifeLine(buy ? 'shout.buy' : 'shout.sell', s, ctx), 2], [[0], 'go']];
+  },
+  // 문파 모집 외침: one of a guild calls for members; a newcomer or two come and ask; it takes them.
+  recruit(sc) {
+    const gn = lifeRnd(LIFE_GUILDS), r = lifeActor('hero', { guild: gn, title: lifeTitle(true) }), j1 = lifeActor('hero', { pz: 'newb', tierI: 6, guild: null }), j2 = lifeActor('hero', { guild: null });
+    lifeEnter(sc, r, 0);
+    const ctx = { guild: gn };
+    return [[[0], 'walk'], [0, 'face', -2], [0, 'say', lifeLine('recruit.call', r, ctx), 2.8], [-1, 'fn', () => lifeEnter(sc, j1, 1)], [0, 'say', lifeLine('recruit.call', r, ctx), 2.4],
+      [[1], 'walk'], [1, 'face', 0], [0, 'face', 1], [1, 'say', lifeLine('recruit.ask', j1), 1.8], [0, 'say', lifeLine('recruit.ok', r), 1.8],
+      [-1, 'fn', () => { j1.guild = gn; lifeEnter(sc, j2, 2); }], [[2], 'walk'], [2, 'face', 0], [2, 'say', lifeLine('recruit.ask', j2), 1.6], [0, 'say', lifeLine('recruit.ok', r), 1.6],
+      [-1, 'fn', () => { j2.guild = gn; }], [0, 'say', lifeLine('recruit.call', r, ctx), 2], [[0, 1, 2], 'go']];
+  },
+  // 새로 온 사람의 인사: a newcomer says hello to the street; two old hands come over with a word and a potion.
+  newbie(sc) {
+    const nb = lifeActor('hero', { pz: 'newb', title: '초보 사냥꾼', tierI: 6 }), v1 = lifeActor('hero', { pz: 'vet' }), v2 = lifeActor('hero', { pz: 'healer' });
+    Object.assign(nb, (() => { const l = lifeLook(); for (const k of Object.keys(l.gear)) if (k !== 'cos') l.gear[k] = k === 'armor' || k === 'weapon' ? plainList(l.cls.id, k)[0] ?? -1 : -1; return l; })());
+    lifeEnter(sc, nb, 0);
+    return [[[0], 'walk'], [0, 'face', -2], [0, 'say', lifeLine('newbie.hi', nb), 2.4], [-1, 'fn', () => { lifeEnter(sc, v1, 1); lifeEnter(sc, v2, 2); v2.delay = 0.8; }],
+      [0, 'say', lifeLine('newbie.hi', nb), 2], [[1, 2], 'walk'], [1, 'face', 0], [2, 'face', 0], [0, 'face', 1], [1, 'say', lifeLine('newbie.tip', v1), 2.2], [1, 'coin', 0],
+      [0, 'say', lifeLine('newbie.thanks', nb), 1.6], [0, 'face', 2], [2, 'say', lifeLine('newbie.tip', v2), 2.2], [0, 'say', lifeLine('newbie.thanks', nb), 1.6],
+      [[1, 2], 'go'], [0, 'wait', 1.2], [[0], 'go']];
+  },
+  // 결투 신청: two fall out, one asks for a duel in the 투기장; a third comes to watch; off they go (or not).
+  duel(sc) {
+    const a = lifeActor('hero'), b = lifeActor('hero'), w = lifeActor('hero');
+    lifeEnter(sc, a, 0); lifeEnter(sc, b, 1);
+    const yes = Math.random() < 0.7;
+    return [[[0, 1], 'walk'], [0, 'face', 1], [1, 'face', 0], [0, 'say', lifeLine('fight.bump', a), 1.8], [1, 'say', lifeLine('fight.back', b), 1.8],
+      [0, 'say', lifeLine('duel.ask', a), 2], [-1, 'fn', () => lifeEnter(sc, w, 2)], [1, 'say', lifeLine(yes ? 'duel.ok' : 'duel.no', b), 2],
+      ...(yes ? [[[2], 'walk'], [2, 'face', 0], [2, 'say', lifeLine('duel.watch', w), 1.8], [[0, 1, 2], 'go']] : [[0, 'say', lifeRnd(['쫄았냐 ㅋ', '에이', '다음엔 도망 못 감']), 1.6], [[0, 1], 'go']])];
+  },
+  // 유명한 사람 앞에 몰려듦 (불려서만): three to five come round the hero standing about, one calls the others, each a word, then off.
+  fans(sc) {
+    const m = sc.m, t = m.tile, hx = Math.floor(T.x / t), hy = Math.floor((T.y - 2) / t), F = lifeFlow(m, hx, hy, 12);
+    const ring = lifeRing(m, F, hx, hy, 2).filter(p => Math.hypot(p[0] - T.x, p[1] - T.y) > 50);
+    const far = F.cells.filter(c => F.dist[c] >= 7);
+    if (ring.length < 3 || !far.length) return null;
+    Object.assign(sc, { x: hx, y: hy, cx: T.x, cy: T.y, F, far, slots: ring });
+    const n = Math.min(ring.length, 3 + Math.floor(Math.random() * 3)), w = [], Fm = heroFame(), ctx = { title: Fm.title, item: Fm.item || undefined };
+    for (let i = 0; i < n; i++) { const a = lifeActor('hero', { reacted: true, guild: Fm.guild && Math.random() < 0.3 ? Fm.guild : null, tierI: 3 + Math.floor(Math.random() * 4) }); lifeEnterRing(sc, a, ring[i]); a.delay = i * 0.5; w.push(i); }
+    const talk = [];
+    for (let i = 1; i < n; i++) talk.push([i, 'say', Math.random() < 0.55 ? lifeLine('react.fan', sc.actors[i], ctx) : heroReactLine(sc.actors[i]), 1.9]);
+    return [[[0], 'walk'], [0, 'face', -3], [0, 'say', lifeLine('react.fan.open', sc.actors[0], ctx), 1.8], [w, 'walk'], ...w.map(i => [i, 'face', -3]),
+      ...talk, [0, 'say', lifeLine('react.fan', sc.actors[0], ctx), 1.8], [n - 1, 'say', lifeLine('react.fan.end', sc.actors[n - 1]), 1.8], [w, 'go']];
+  },
+  // 졸졸 따라다니는 뉴비 (불려서만): one comes up, asks, follows the hero a while, gives up.
+  follow(sc) {
+    const nb = lifeActor('hero', { pz: 'newb', title: '초보 사냥꾼', tierI: 6, speed: 72, reacted: true });
+    lifeEnter(sc, nb, 0);
+    nb.slot = null;
+    // its way in: to a tile near the hero (by the grid, from where it starts)
+    const m = sc.m, t = m.tile;
+    nb.follow = 0.01;
+    return [[-1, 'fn', () => { nb.follow = 18; nb.followT = 0; }], [0, 'wait', 2.5], [0, 'face', -3], [0, 'say', lifeLine('react.follow.ask', nb), 2.2],
+      [0, 'wait', 13], [0, 'say', lifeLine('react.follow.bye', nb), 1.8], [-1, 'fn', () => { nb.follow = 0; lifeLeaveFrom(sc, nb); void t; }]];
+  },
+});
 
 /** The town's people of the area the hero is in, where they stand (feet). */
 function townFolk(area) {
@@ -24684,14 +25003,16 @@ function drawBubble(text, x, y, age = 0) {
   ctx.font = 'bold 12px G11';
   ctx.textAlign = 'center';
   const h = 20;
-  const w = Math.max(h + 8, Math.ceil(ctx.measureText(text).width) + 18);
+  const tr = ctx.getTransform(), sc = tr.a;
+  // (복작복작: a kept bubble is drawn without measuring its text again, a measure a bubble a frame)
+  const key = 'b|' + sc + '|' + text, kept = !tr.b && !tr.c && tr.d === sc ? textPicGet(key) : null;
+  const w = kept ? Math.round(kept.w) : Math.max(h + 8, Math.ceil(ctx.measureText(text).width) + 18);
   x = Math.round(x);
   const l = x - Math.round(w / 2), t = Math.round(y) - h - 4;
-  const tr = ctx.getTransform(), sc = tr.a;
-  if (!tr.b && !tr.c && tr.d === sc && sc > 0 && sc <= 6 && (!document.fonts || document.fonts.check(ctx.font))) {
-    const key = 'b|' + sc + '|' + text;
-    let e = textPicGet(key);
-    if (!e) {
+  if (kept) ctx.drawImage(kept.c, l, t, kept.w, kept.h);
+  else if (!tr.b && !tr.c && tr.d === sc && sc > 0 && sc <= 6 && (!document.fonts || document.fonts.check(ctx.font))) {
+    let e = null;
+    {
       const c = document.createElement('canvas'), g = c.getContext('2d');
       c.width = Math.ceil(w * sc);
       c.height = Math.ceil((h + 2) * sc);

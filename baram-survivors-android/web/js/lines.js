@@ -16,6 +16,7 @@ import { TALK_LINES } from './lines_talk.js';
 import { RAID_LINES } from './lines_raid.js';
 import { EXTRA_LINES } from './lines_extra.js';
 import { MORE_LINES, MORE_LINES_B } from './lines_more.js';
+import { REACT_LINES } from './lines_react.js'; // (마을 사람의 눈길, 북적이는 무리, 투기장)
 
 export const PERSONAS = { vet: '고인물', newb: '뉴비', brag: '허세꾼', healer: '친절한 치유사', trader: '장사꾼', grump: '투덜이', quiet: '과묵한', prank: '장난꾸러기' };
 const PKEYS = Object.keys(PERSONAS);
@@ -28,7 +29,7 @@ export const JOSA_FORMS = Object.keys(JOSA);
 export const GUILD_NAMES = ['청운', '흑월', '백호', '주작', '현무', '청룡', '천하', '무림', '은하', '적월', '설화', '비천'];
 // (the files add to one another: a key in two of them has the rows of both)
 const BANK = new Map();
-for (const src of [TOWN_LINES, TALK_LINES, FIGHT_LINES, RAID_LINES, EXTRA_LINES, MORE_LINES, MORE_LINES_B]) {
+for (const src of [TOWN_LINES, TALK_LINES, FIGHT_LINES, RAID_LINES, EXTRA_LINES, MORE_LINES, MORE_LINES_B, REACT_LINES]) {
   for (const k of Object.keys(src)) {
     const rows = src[k].split('\n').map(s => s.trim()).filter(Boolean);
     BANK.set(k, BANK.has(k) ? BANK.get(k).concat(rows) : rows);
@@ -130,7 +131,8 @@ function pickIn(key) {
   if (!a || !a.length) return null;
   if (a.length === 1) return a[0];
   let h = recent.get(key);
-  if (!h) recent.set(key, (h = { r: new Int16Array(Math.min(8, a.length >> 1) || 1).fill(-1), i: 0 }));
+  // (a long list keeps more of its last rows: 마을 사람의 눈길 — the same word seldom twice in one visit)
+  if (!h) recent.set(key, (h = { r: new Int16Array(Math.min(a.length > 24 ? 14 : 8, a.length >> 1) || 1).fill(-1), i: 0 }));
   let k = 0;
   for (let n = 0; n < 10; n++) { k = (Math.random() * a.length) | 0; if (!h.r.includes(k)) break; }
   h.r[h.i] = k;
@@ -141,6 +143,8 @@ function pickIn(key) {
 function keyFor(cat, who) {
   const p = who ? personaOf(who) : null, cid = who && (who.cid || (who.cls && who.cls.id));
   const pk = p && cat + '@' + p, ck = cid && cat + '#' + cid, r = Math.random();
+  // (the town's own people, persona 'npc': their own rows whenever the situation has them — they talk as townsfolk, not players)
+  if (p === 'npc' && BANK.has(pk)) return pk;
   if (pk && r < 0.42 && BANK.has(pk)) return pk;
   if (ck && r < 0.62 && BANK.has(ck)) return ck;
   if (BANK.has(cat)) return cat;
