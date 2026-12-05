@@ -1177,6 +1177,7 @@ export const War = {
   },
   raidSpot: (r0, r1) => raidSpot(r0, r1),
   raidLair: () => { const W = A.G().war; return freeNear(W, W.lair[0], W.lair[1], 1); },
+  raidOpen: (x, y) => { const W = A.G().war; return !W || open(W, x, y); }, // (game.js bossMove: a tile the raid's map walks)
   raidBossHp: () => raidBossHp(),
   hurt: (m, dmg, from) => raidHurt(m, dmg, from),
   raidScale: (dmg, e) => raidScale(dmg, e),

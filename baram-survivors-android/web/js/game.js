@@ -6233,6 +6233,12 @@ const BAL = {
   mob: { lo: 1.45, hi: 2.0, deepHi: 1.4, from: 2, to: 14, xpLo: 1.25, xpHi: 1.55, dmgLo: 1, dmgHi: 1 },
   armorUnder: 1.5, // (the armour made for a ground is about a rank under its weapon: 청룡신검 16.4 · 현무불괴갑 15.5, 귀문진혼 17.2 · 환웅'9성 16.6)
   rank: { from: 22, at: 15, per: 0.27, max: 17.7 },
+  // 사냥 개편 (2026-12-04, 사용자 "몬스터 개체 수를 줄이고 피통을 늘려서 좀 더 타격감 있는 느낌 … 장비 스펙이 쎄질수록 빨리 죽이긴"):
+  // the field's floor ×n (fewer, and fewer to draw), each plain one ×hp, champions·leaders ×eliteHp; each kill's experience, gold,
+  // potions and gauge ×1/n (hunt.js rewardK) so the pace a minute holds. The gear curve (GEAR_PERF) does the shredding.
+  crowd: { n: 0.5, hp: 1.9, eliteHp: 1.3, xp: 1.2 }, // (xp: a kill's experience over 1/n — kills fell to 0.4~0.55 a minute, not 0.5: 경험/분 −20%)
+  // the blow that staggers (a share of its life) and how long; the felling blow that stops the world, and for how long
+  feel: { stagger: 0.3, stun: 0.25, felled: 0.4, stop: 0.035 },
 };
 // (GEAR_PERF·gearPerf·gearPerfHp·cpScale: items.js — war.js reads the same 전투력 scale)
 /** The rank a ground is made for (0: none — the grounds' own drops). */
@@ -6380,7 +6386,7 @@ function floorCount(t) {
   // holds as many monsters a screen, not fewer.
   // The wider view's extra monsters come in over the first two minutes, not at the gate.
   const view = 1 + (viewCrowd() - 1) * Math.min(1, t / 120);
-  return Math.round((FLOOR_OPEN[a] + (FLOOR_FIVE[a] - FLOOR_OPEN[a]) * Math.min(1, t / 200)) * view);
+  return Math.round((FLOOR_OPEN[a] + (FLOOR_FIVE[a] - FLOOR_OPEN[a]) * Math.min(1, t / 200)) * view * (G.hunt && !G.endless ? BAL.crowd.n : 1)); // (사냥 개편: BAL.crowd)
 }
 
 // ---------------------------------------------------------------- raids
@@ -6674,6 +6680,110 @@ function towerGateDown(e) {
  * it turns on, its bolts and blasts at the bodies about it (o.bodies: the raid's party; 「쟁」: all
  * three guilds), and its red floor one pattern at a time.
  */
+// ---- 보스 움직임 (2026-12-04, 사용자 "레이드도 보스도 느낌이 전혀 없음. 보스들이 피통만 많은 허수아비에 불과함") — retune here ----
+// Every `every` s (by phase, quicker enraged) the boss moves at the hero with a drawn blow: 도약 (the hero's 3×3, it lands there),
+// 돌진 (a line to the hero, it runs it), 순간이동 (the hero's 3×3, it appears beside). The tiles are G.marks (mob 'boss'): what is drawn is
+// what strikes (game.js mobMark), the hero only, never the 장비 성향 cut (G.teleHit). A move that strikes no one leaves it open (허점):
+// `open` s it does nothing and takes ×openK. Each boss its own pair (BOSS_MOVES by ground or raid, else by its size). At a phase it roars
+// (bossRoar): the field shakes, a moment's dark, its ring, and the floor's edge reddens (drawPhaseEdge).
+const BOSS_MOVE = { every: [10, 7.5, 6], rage: 0.75, first: 6, warn: { leap: 1.1, charge: 0.9, blink: 1 }, k: { leap: 1.7, charge: 1.4, blink: 1.3 },
+  raidShare: { leap: 0.3, charge: 0.25, blink: 0.25 }, len: 7, near: 6, open: 2.5, openK: 1.3 };
+const BOSS_MOVES = {
+  raid_abyss: ['leap', 'blink'], raid_amheuk: ['blink', 'charge'], raid_asura: ['charge', 'leap'], raid_sahyung: ['leap', 'charge'],
+  raid_heaven: ['blink', 'leap'], raid_hell: ['charge', 'leap'], raid_yonggung: ['charge', 'blink'],
+  sh_rift: ['charge', 'leap'], sh_beach: ['leap', 'blink'], sh_grave: ['charge', 'leap'], sh_afterlife: ['blink', 'leap'],
+  ab_chapel: ['blink', 'charge'], ab_dungeon: ['charge', 'leap'], ab_cathedral: ['leap', 'charge'],
+  ct_outskirts: ['charge', 'charge'], ct_ruins: ['leap', 'charge'], ct_front: ['charge', 'blink'], ct_downtown: ['blink', 'charge'],
+};
+function bossMovesOf() {
+  return BOSS_MOVES[G.stage.id] || ((G.boss && G.boss.scale || 1.4) >= 1.6 ? ['leap', 'charge'] : ['charge', 'blink']);
+}
+const bossTileOk = (x, y) => free(x, y) && (!G.war || War.raidOpen(x, y));
+/** The boss's move this frame (true: it is mid-move or open — the caller skips its other blows). */
+function bossMove(b, dt) {
+  const t = G.t, p = G.player, M = BOSS_MOVE;
+  if (b.openT > t) return true; // 허점
+  if (G.dead || !(b.hp > 0) || b.stun > 0 || b.groggyT > t || (b.rg && b.rg.until > t) || t < (G.seqTill || 0) || b.guardT > t) return false;
+  if (G.marks.some(m => m.mob === 'boss' && !m.done)) return true; // (its drawn move falls first)
+  if (b.moveAt === undefined) b.moveAt = t + M.first;
+  if (t < b.moveAt) return false;
+  const d = Math.max(Math.abs(p.tx - b.tx), Math.abs(p.ty - b.ty));
+  if (d > (G.war ? M.near : 12)) { b.moveAt = t + 2; return false; }
+  b.moveAt = t + M.every[Math.min(2, G.phase || 0)] * (G.enraged ? M.rage : 1);
+  const kinds = bossMovesOf(), kind = kinds[(b.moveN = (b.moveN || 0) + 1) % kinds.length];
+  let tiles = [];
+  if (kind === 'charge') {
+    tiles = roleLine(b.tx, b.ty, p.tx, p.ty, Math.min(M.len, d + 2)).filter(([x, y]) => !G.war || War.raidOpen(x, y));
+    if (!tiles.some(([x, y]) => x === p.tx && y === p.ty)) return false;
+  } else {
+    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) if (!(G.arena && !Hunt.open(p.tx + x, p.ty + y)) && (!G.war || War.raidOpen(p.tx + x, p.ty + y))) tiles.push([p.tx + x, p.ty + y]);
+  }
+  const raid = G.war && G.war.raid;
+  const dmg = raid ? p.maxHp * M.raidShare[kind] * raidK() : b.dmg * M.k[kind];
+  faceTo(b, p.tx, p.ty);
+  b.windup = t + M.warn[kind];
+  b.bubble = { text: { leap: '도약!', charge: '돌진!', blink: '어디 보자' }[kind], t };
+  G.marks.push({ tiles, at: t + M.warn[kind], made: t, dmg, mob: 'boss', move: kind, by: b });
+  G.bossMoves = (G.bossMoves || 0) + 1;
+  return true;
+}
+/** A boss's move fell (mobMark): it lands, runs or appears; struck no one — 허점. */
+function bossMoveFall(mk, p, struck) {
+  const b = mk.by, BM = BOSS_MOVE;
+  const spot = (cx, cy) => {
+    for (let r = 0; r <= 2; r++) for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) if (Math.max(Math.abs(x), Math.abs(y)) === r && bossTileOk(cx + x, cy + y)) return [cx + x, cy + y];
+    return null;
+  };
+  let to = null;
+  if (mk.move === 'charge') {
+    for (let i = mk.tiles.length - 1; i >= 0 && !to; i--) { const [x, y] = mk.tiles[i]; if (bossTileOk(x, y) && (!G.arena || Hunt.line(b.tx, b.ty, x, y))) to = [x, y]; }
+  } else {
+    const [cx, cy] = mk.tiles[Math.floor(mk.tiles.length / 2)] || [b.tx, b.ty];
+    to = spot(cx, cy);
+  }
+  if (to) {
+    if (mk.move !== 'charge' && M.fx[FX.summon] && fxBudget('bossmove', 3)) addFx(FX.summon, b.x, b.y - 20, { scale: 0.9 });
+    leave(b);
+    b.fx = b.tx; b.fy = b.ty;
+    b.tx = to[0]; b.ty = to[1];
+    occ.set(key(to[0], to[1]), b);
+    b.mt = 0;
+    b.dur = mk.move === 'charge' ? 0.05 * mk.tiles.length + 0.05 : 0.12;
+    b.moving = true;
+  }
+  b.lunge = 0.45;
+  b.atkAt = G.t;
+  G.shake = Math.max(G.shake, mk.move === 'leap' ? 0.25 : 0.15);
+  if (M.fx.h_hit_fire && fxBudget('bossmove', 3)) addFx('h_hit_fire', (mk.tiles[Math.floor(mk.tiles.length / 2)] || [b.tx])[0] * TILE + TILE / 2, ((mk.tiles[Math.floor(mk.tiles.length / 2)] || [0, b.ty])[1]) * TILE + TILE / 2, { scale: mk.move === 'leap' ? 1.6 : 1.1 });
+  if (!struck && !G.dead) {
+    // 허점: the move found no one — it reels, open
+    b.openT = G.t + BM.open;
+    floatText(b.x, b.y - (b.m ? b.m.h * b.scale : 60) - 10, '허점!', '#ffe08a', true);
+    hitStop(0.06, 'open');
+    G.bossOpens = (G.bossOpens || 0) + 1;
+  }
+}
+/** A phase: the roar — the field shakes, a breath of dark, a ring of its blow round it. */
+function bossRoar(b, phase) {
+  G.shake = Math.max(G.shake, 0.35);
+  G.darkUntil = Math.max(G.darkUntil || 0, G.t + 0.3);
+  hitStop(0.1, 'phase');
+  emote('rage', b);
+  if (M.fx[FX.summon]) addFx(FX.summon, b.x, b.y - 20, { scale: 1.6 + 0.3 * phase });
+  b.bubble = { text: phase >= 2 ? '끝을 보자!' : '크아아!', t: G.t };
+  G.phaseAt = G.t;
+}
+/** The floor's edge reddens with the boss's phase (2: more), pulsing a moment after the roar. */
+function drawPhaseEdge(camX, camY) {
+  const ph = G.phase || 0;
+  if (!ph || !G.enemies.some(e => e.kind === 'boss' && e.hp > 0)) return;
+  const k = (ph >= 2 ? 0.22 : 0.12) + (G.t - (G.phaseAt ?? -9) < 1.2 ? 0.18 * (1 - (G.t - G.phaseAt) / 1.2) : 0) + (G.enraged ? 0.06 : 0);
+  const cx = camX + VW / 2, cy = camY + VH / 2, gr = ctx.createRadialGradient(cx, cy, Math.min(VW, VH) * 0.35, cx, cy, Math.max(VW, VH) * 0.7);
+  gr.addColorStop(0, 'rgba(160, 0, 0, 0)');
+  gr.addColorStop(1, `rgba(170, 10, 10, ${k.toFixed(3)})`);
+  ctx.fillStyle = gr;
+  ctx.fillRect(camX, camY, VW, VH);
+}
 function bossBrain(b, dt, o) {
   const t = G.t, p = G.player;
   const RW = G.war && (G.war.raid || G.stage.jaeng);
@@ -6691,6 +6801,7 @@ function bossBrain(b, dt, o) {
     G.phase = phase;
     banner(`${josa(G.boss.name, '이', '가')} 사나워진다!`);
     bossSay(phase === 1 ? 'p1' : 'p2');
+    bossRoar(b, phase);
     b.guardT = t + 2;
     G.raidT = Math.max(G.raidT, 2.5);
     raidWave(b, 8 + phase * 2);
@@ -6717,6 +6828,7 @@ function bossBrain(b, dt, o) {
     banner(`${G.boss.name} 광폭화!`);
     b.dmg *= 1.3;
   }
+  if (bossMove(b, dt)) return; // 보스 움직임 (2026-12-04): 도약·돌진·순간이동, 허점
   // Every six seconds the boss turns on someone: the warrior most, the hero next.
   G.aggroT -= dt;
   if (G.aggroT <= 0 && RW) {
@@ -8158,6 +8270,7 @@ function addEnemy(m, kind = null, named = null, pack = 0, spot = null) {
   if ((G.stage.abyss || G.stage.deep) && !G.war && !G.stage.raid) hp *= THREAT.depthHp * (G.stage.deep || 1); // 게임성 점검: the deepest grounds (THREAT)
   const dz = dangerNow(), mb = mobBal();
   if (kind !== 'boss') hp *= mb.hp; // 전체 난이도 재조정 (BAL.mob; the hunt's boss by Hunt's own match, PACE.boss)
+  if (G.hunt && !G.endless && kind !== 'boss' && kind !== 'treasure') hp *= kind ? BAL.crowd.eliteHp : BAL.crowd.hp; // 사냥 개편 (BAL.crowd)
   if (dz) hp *= dz.hp; // 위험도 (DANGER)
   const e = {
     m, hp, maxHp: hp, kind, pack, name: named && named.name, scale: named ? named.scale : 1, weak: 1, beast: named && named.beast,
@@ -8184,7 +8297,7 @@ function addEnemy(m, kind = null, named = null, pack = 0, spot = null) {
   place(e, at[0], at[1]);
   G.enemies.push(e);
   if (!kind) assignRole(e); // 몬스터 역할
-  if (!kind && G.hunt) e.xp *= Hunt.rewardK(); // 영역형: a thinner field, each worth more
+  if (!kind && G.hunt) e.xp *= Hunt.rewardK() * (G.endless ? 1 : BAL.crowd.xp); // 영역형: a thinner field, each worth more (사냥 개편: BAL.crowd.xp)
   return e;
 }
 
@@ -8592,6 +8705,8 @@ function mobMark(mk, p) {
     by.lunge = 0.3;
     by.atkAt = G.t;
     by.atk = TEMPERS[by.temper || 'normal'].atk;
+  } else if (mk.mob === 'boss') {
+    bossMoveFall(mk, p, struck);
   } else if (mk.mob === 'heavy') {
     by.lunge = 0.45;
     by.atkAt = G.t;
@@ -9137,6 +9252,7 @@ function hurtEnemy(e, dmg, push = null) {
     * (G.hunt ? Hunt.takeK(e) * (own ? Hunt.react(e) : 1) : 1) // 사냥 기믹: 그로기, 폭주, 속성 반응
     * (own ? titleDmg(e) : 1); // 칭호 (titles.js: 레이드, 쟁, 대항전, 통합 대항전의 피해)
   // 몬스터 역할 '방패': a blow from the side it guards (the hero there) is half stopped — from beside, behind, or while it reels, whole
+  if (e.kind === 'boss' && e.openT > G.t) dmg *= BOSS_MOVE.openK; // 보스 허점 (bossMove)
   // 몬스터 종류 확장 '갑주': every blow cut (any side), each blow a crack — at ROLE.armored.cracks the armour is gone
   // (재조정 4: 방어 성향은 덩치를 상대하려고 든 것 — 강타·갑주에게 주는 피해 +STYLE.tank.vsHeavy a point, the hero's own blows)
   if (own && p.style && p.style.tank && (e.role === 'heavy' || e.role === 'armored')) dmg *= 1 + p.style.tank * STYLE.tank.vsHeavy;
@@ -9179,6 +9295,10 @@ function hurtEnemy(e, dmg, push = null) {
   const RW = G.war && G.war.raid;
   if (RW) dmg = War.raidScale(dmg, e);
   e.hp -= dmg;
+  // 손맛 (2026-12-04 사냥 개편: 적은 수, 두꺼운 몸): a plain one's big blow (a share of its life) staggers it a moment — its drawn blow,
+  // if any, goes with it (mobMark: a reeling maker's tiles fall away) — and the blow that fells it stops the world a breath
+  if (G.hunt && !e.kind && own && dmg >= e.maxHp * BAL.feel.stagger && e.hp > 0) e.stun = Math.max(e.stun || 0, BAL.feel.stun);
+  if (G.hunt && !e.kind && own && e.hp <= 0 && dmg >= e.maxHp * BAL.feel.felled) hitStop(BAL.feel.stop, 'fell');
   if (G.hunt) Hunt.hurt(e, dmg); // 사냥 기믹: 그로기, the boss's measure
   if (e.groggyT > G.t && e.groggyShown !== e.groggyT) { e.groggyShown = e.groggyT; hitStop(0.08, 'groggy'); } // 그로기의 순간
   // 흡혈 (an armour's line): a share of the hero's own blows back, at most vampCap a second (update).
@@ -21438,6 +21558,7 @@ function render(now) {
     } else ctx.fillRect(camX, camY, VW, VH);
   }
 
+  drawPhaseEdge(camX, camY); // 보스 단계: 바닥 가장자리가 붉게
   // A 필살기's dark (castUlt): the field goes dark round the bodies for a moment, as in 연.
   if (G.darkUntil > G.t) {
     ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(0.9, (G.darkUntil - G.t) * 2.5)})`;
@@ -23849,7 +23970,7 @@ const War = initWar({
 const Hunt = initHunt({
   G: () => G, settings: () => settings, progress: () => progress, saveSettings: () => saveJson('bs_settings', settings), audio: () => audio,
   say, banner, emote, josa, floatText, outline, lootFeed, addEnemy, pickMonster, floorCount, huntEvent, pactOn, PACTS,
-  raidPattern, raidWave, raidMarks, killEnemy, clearStage, promoOf, nextChoice, rollMats, dropGear, levelCap, MAX_PASSIVE_LEVEL, mobBal,
+  raidPattern, raidWave, raidMarks, killEnemy, clearStage, promoOf, nextChoice, rollMats, dropGear, levelCap, MAX_PASSIVE_LEVEL, mobBal, bossMove, bossRoar, crowdN: () => (G && G.hunt && !G.endless ? BAL.crowd.n : 1),
   M: () => M, images, pic, picDrop, occ, TILE, MELEE, free, bodiesAt, heroTile, dashFrom, stats, hurtEnemy, applyStatus, around, later, addFx, fxBudget,
   walled: (tx, ty) => !!(G.arena && !Hunt.open(tx, ty)),
   heroStatus, towards, step, leave, relocate: (e, at) => { leave(e); place(e, at[0], at[1]); }, propsNear: () => G.seenProps || [],
