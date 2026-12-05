@@ -10092,24 +10092,23 @@ function dashFrom(x0, y0) {
 }
 
 /**
- * 연환 잔영 (차사 진섬'연, 사용자 2026-12-04 "붉은 원 여러 개가 잔상처럼 돌진하는 곳으로 따라오는"): along the way the hero just went,
- * the red rings of the 차사's own 살극 (o_rp_bisa, 원작 2662 IMG79's ring) come one after another toward where it landed, a tile
- * across each (def.ringTrail; def.ringGap s apart). 보이는 범위 = 맞는 범위: each ring cuts what stands on its tile (def.ringK of the blow).
+ * 진섬'연 (차사, data.js arcPath; 사용자 2026-12-05 "다시 비교해봐 원작과"): 연's own picture of it, Skill_Effect_Reaper_Flash_Cast
+ * (k_rp_flash going down, k_v_rp_flash_u up, k_v_rp_flash_l left, turned over for right: dirFx) — one white and deep-blue
+ * crescent whose pivot is the caster and whose length runs the way it goes. The hero is already at the foe: the crescent is
+ * laid over the way it went, as long as that way (its longer side; at least a tile and a half), and what stood on those tiles
+ * is cut (def.pathK of the blow: 보이는 칸 = 맞는 칸). Each cast of a 연환 chain leaves its own: the 잔상.
  */
-function dashTrail(def, st, smite, x0, y0, x1, y1) {
-  const id = M.fx[def.ringTrail] ? def.ringTrail : null, run = G;
+function dashArc(def, st, smite, bf, flip, x0, y0, x1, y1) {
   const L = Math.hypot(x1 - x0, y1 - y0) / TILE;
-  if (!id || L < 1) return;
-  const n = Math.max(2, Math.min(6, Math.round(L))), seen = new Set();
-  for (let i = 0; i < n; i++) {
-    const k = (i + 0.5) / n, x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k;
-    later(i * (def.ringGap || 0.045), () => {
-      if (G !== run) return;
-      addFx(id, x, y - 24, { cap: 1.1, must: true, alpha: settings.calmFx ? 0.55 : 0.6 + 0.4 * k, rot: rand(-0.4, 0.4) });
-      if (!def.ringK || !st.dmg) return;
-      const tx = Math.floor(x / TILE), ty = Math.floor((y - TILE / 2 + 6) / TILE);
-      for (const o of bodiesAt(tx, ty) || []) if (tkFoe(o) && !seen.has(o)) { seen.add(o); smite(o, st.dmg * def.ringK); }
-    });
+  if (!bf || !M.fx[bf] || L < 0.8) return;
+  fxAt(fxTiles(bf, Math.max(1.5, L + 0.6), 'jsa'), (x0 + x1) / 2, (y0 + y1) / 2 - 24, { flip, alpha: settings.calmFx ? 0.7 : 1 });
+  if (!def.pathK || !st.dmg) return;
+  const seen = new Set(), tile = (x, y) => [Math.floor(x / TILE), Math.floor((y - TILE / 2 + 6) / TILE)];
+  const [ex, ey] = tile(x1, y1);
+  for (let k = 0.25; k < 1; k += 0.125) {
+    const [tx, ty] = tile(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k);
+    if (tx === ex && ty === ey) continue;
+    for (const o of bodiesAt(tx, ty) || []) if (tkFoe(o) && !seen.has(o)) { seen.add(o); smite(o, st.dmg * def.pathK); }
   }
 }
 
@@ -11451,7 +11450,7 @@ function castNow(skill, st) {
       const [bf0, bflip] = dirFx(fxid, skill.id, fx0, fy0), bf = fxFit(bf0, ONE_TILES, 'bl');
       const bgap = Math.max(0.12, Math.min(0.4, fxLife(bf) * 0.8 / (def.count || 1)));
       if (land) {
-        addFx(bf, p.x, p.y - 26, { scale: 0.7, flip: bflip });
+        if (!def.arcPath) addFx(bf, p.x, p.y - 26, { scale: 0.7, flip: bflip });
         const x0 = p.x, y0 = p.y;
         p.x = bx * TILE + TILE / 2;
         p.y = by * TILE + TILE - 6;
@@ -11461,8 +11460,8 @@ function castNow(skill, st) {
       }
       faceFoe(e);
       if (land && def.landInv) p.inv = Math.max(p.inv || 0, def.landInv); // (진섬'연: untouchable a moment where it lands)
-      // 연환 잔영 (차사 진섬'연, data.js ringTrail): red rings of 비사검's 살극 left along the way, each a beat after the last
-      if (def.ringTrail && land) dashTrail(def, st, smite, bx0, by0, p.x, p.y);
+      // 진섬'연 (data.js arcPath): its own crescent laid over the way it went, cutting what stood there
+      if (def.arcPath && land) dashArc(def, st, smite, bf, bflip, bx0, by0, p.x, p.y);
       // Its own blows (def.count) on the one it lands by; the targets the 단 add go to others
       // beside it, not again on the same (on a lone boss that tripled the blow).
       // (one picture while it plays, the blows under it: drawn again only once it is gone)
@@ -13359,8 +13358,8 @@ const TIER_KINDS = {
       if (e.hp <= 0 || G.dead) return;
       const dx = Math.sign(e.tx - p.tx), dy = Math.sign(e.ty - p.ty);
       if (!steering() && tdist(e, p) > 1.5) {
-        const spot = dashLand(e), x0 = p.x, y0 = p.y;
-        if (spot && tkMoveHero(spot[0], spot[1]) && def.ringTrail) dashTrail(def, st, smite, x0, y0, p.x, p.y);
+        const spot = dashLand(e);
+        if (spot) tkMoveHero(spot[0], spot[1]);
       }
       faceFoe(e);
       if (def.landInv) p.inv = Math.max(p.inv || 0, def.landInv); // (혼영난섬: untouchable a moment where it lands)
