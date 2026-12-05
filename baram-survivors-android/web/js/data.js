@@ -1875,37 +1875,37 @@ CLASSES.find(c => c.id === 'reaper').desc = '저승의 백도를 든 근접 격�
 // 아이콘은 그 효과의 가장 큰 프레임(icon/xe_*.png). 이름은 그 모습대로 지은 연 식 이름(원작 9차 목록에 없는 기술).
 const S9X = {
   w_cheongwol: { promo: 9, cls: 'warrior', req: 33, name: '청월참', kind: 'ring10', at: 'self', fx: 'xe_crescent', radius: 1, flat: 0.72, hitAt: 0.2,
-    dmg: 52, cd: 4, ck: 'nova', pre: 'w_tarok', branch: 1,
+    dmg: 52, cd: 4, fxHit: 'h_hit_tiger', ck: 'nova', pre: 'w_tarok', branch: 1,
     desc: '대검을 크게 한 바퀴 휘둘러 푸른 초승달 고리로 몸을 감는다. 고리가 덮는 둘레 한 칸의 몬스터를 모두 벤다' },
-  w_pacheon: { promo: 9, cls: 'warrior', req: 33, name: '파천일섬', kind: 'spot10', pick: 'strong', fx: 'xe_crack', range: 4, tiles: 3, splash: 0.5, hitAt: 0.27,
+  w_pacheon: { promo: 9, cls: 'warrior', req: 33, name: '파천일섬', kind: 'spot10', pifxHit: 'h_hit_tiger', heavy: true, ck: 'strong', fx: 'xe_crack', range: 4, tiles: 3, splash: 0.5, hitAt: 0.27,
     dmg: 105, cd: 6, stun: 1, ck: 'strike', pre: 'w_sentence', branch: 2,
     desc: '네 칸 안의 가장 강한 몬스터(보스 먼저)를 땅이 갈라지도록 금빛 사선으로 내리벤다. 균열이 덮는 둘레의 몬스터도 반만큼 베이고 잠시 기절한다' },
-  r_jajeong: { promo: 9, cls: 'rogue', req: 33, name: '자정쌍인', kind: 'spot10', pick: 'near', n: 3, fx: 'xe_crystal', range: 3, tiles: 1.4, step: 0.07, hitAt: 0.2,
+  r_jajeong: { promo: 9, cls: 'rogue', req: 33, name: '자정쌍인', kind: 'spot10', pifxCast: 'k_r_stealth', fxHit: 'h_ml_cross', ck: 'near', n: 3, fx: 'xe_crystal', range: 3, tiles: 1.4, step: 0.07, hitAt: 0.2,
     again: 0.18, againK: 0.5, dmg: 46, cd: 3, ck: 'strike', pre: 'r_chamgan', branch: 0,
     desc: '세 칸 안의 가까운 몬스터 셋에게 보랏빛 결정의 칼날 두 갈래를 꽂는다. 결정이 닿은 몬스터는 곧이어 한 번 더 베인다' },
-  m_noejeon: { promo: 9, cls: 'mage', req: 33, name: '뇌전낙하', kind: 'spot10', pick: 'near', n: 4, fx: 'xe_bolt', range: 5, tiles: 1.4, step: 0.08, hitAt: 0.11,
+  m_noejeon: { promo: 9, cls: 'mage', req: 33, name: '뇌전낙하', kind: 'spot10', pifxCast: 'k_u_m_seal', fxHit: 'h_hit_light', ck: 'near', n: 4, fx: 'xe_bolt', range: 5, tiles: 1.4, step: 0.08, hitAt: 0.11,
     dmg: 38, cd: 3.5, slow: 1, ck: 'strike', pre: 'm_chain', branch: 1,
     desc: '다섯 칸 안의 가까운 몬스터 넷에게 푸른 벼락을 차례로 떨어뜨린다. 맞은 몬스터는 잠시 느려진다' },
   p_yeonhwa: { promo: 9, cls: 'poet', req: 33, name: '연화법인', kind: 'ring10', at: 'dense', fx: 'xe_lotus', ringF: 0, range: 5, radius: 1, flat: 0.85, hitAt: 0.62,
-    dmg: 60, cd: 6, slow: 1, ck: 'nova', pre: 'p_seongi', branch: 2,
+    dmg: 60, cd: 6, slow: 1, fxCast: 'k_u_p_seal', fxHit: 'h_hit_light', fxAfter: 'k_u_p_sparkle', heavy: true, ck: 'nova', pre: 'p_seongi', branch: 2,
     desc: '다섯 칸 안 몬스터가 가장 많은 곳에 푸른 연꽃 법진(3×3)을 새긴다. 법진이 피어 터지며 그 안의 몬스터를 치고 느리게 한다' },
   a_ssangseong: { promo: 9, cls: 'archer', req: 33, name: '쌍성관일시', kind: 'line10', fx: 'xe_arrow_r', fx2: 'xe_arrow_b', depth: 6, gap: 0.12, hitAt: 0.15,
-    dmg: 44, cd: 3, ck: 'line', pre: 'a_chain', branch: 0,
+    dmg: 44, cd: 3, fxCast: 'k_x_a_eagle_cast', fxHit: 'h_hit_attack', ck: 'line', pre: 'a_chain', branch: 0,
     desc: '몬스터가 가장 많이 선 쪽으로 붉은 화살과 푸른 화살을 잇달아 쏘아 여섯 칸을 꿰뚫는다. 줄기가 지나는 줄의 몬스터가 두 번 맞는다' },
   mk_jingak: { promo: 9, cls: 'monk', req: 33, name: '진각파쇄', kind: 'ring10', at: 'self', fx: 'xe_stone', radius: 1, flat: 0.75, hitAt: 0.25,
-    dmg: 62, cd: 4.5, stun: 1, ck: 'nova', pre: 'mk_stack', branch: 1,
+    dmg: 62, cd: 4.5, stun: 1, fxCast: 'k_x_mk_rupture_cast', fxHit: 'h_ml_upper', fxAfter: 'k_u_mk_energy', heavy: true, ck: 'nova', pre: 'mk_stack', branch: 1,
     desc: '땅을 굴러 돌 조각이 둘레를 휘도는 고리를 일으킨다. 고리 안 둘레 한 칸의 몬스터를 치고 잠시 기절시킨다' },
-  cl_cheonroe: { promo: 9, cls: 'celestial', req: 33, name: '천뢰강림', kind: 'spot10', pick: 'dense', fx: 'xe_pink', range: 5, tiles: 3, splash: 0.7, hitAt: 0.12,
+  cl_cheonroe: { promo: 9, cls: 'celestial', req: 33, name: '천뢰강림', kind: 'spot10', pifxCast: 'k_x_cl_crow_cast', fxHit: 'h_hit_light', fxAfter: 'k_u_cl_soul2', heavy: true, ck: 'dense', fx: 'xe_pink', range: 5, tiles: 3, splash: 0.7, hitAt: 0.12,
     dmg: 78, cd: 5, ck: 'strike', pre: 'cl_shatter', branch: 0,
     desc: '다섯 칸 안 몬스터가 가장 많은 곳에 분홍 번개 기둥을 내리꽂는다. 기둥이 닿는 둘레 한 칸의 몬스터도 크게 맞는다' },
-  dk_gwihwa: { promo: 9, cls: 'dokkaebi', req: 33, name: '귀화폭염', kind: 'spot10', pick: 'dense', fx: 'xe_fire', ringF: 6, range: 5, tiles: 3, splash: 0.7, hitAt: 0.33,
+  dk_gwihwa: { promo: 9, cls: 'dokkaebi', req: 33, name: '귀화폭염', kind: 'spot10', pifxCast: 'k_x_dk_firebat_cast', fxHit: 'h_hit_fire', heavy: true, ck: 'dense', fx: 'xe_fire', ringF: 6, range: 5, tiles: 3, splash: 0.7, hitAt: 0.33,
     dmg: 70, cd: 5, dot: 'burn', ck: 'strike', pre: 'dk_wisp3', branch: 2,
     desc: '도깨비불 구슬을 몬스터가 가장 많은 곳에 떨어뜨려 터뜨린다. 불꽃이 덮는 둘레 한 칸의 몬스터를 태운다(화상)' },
-  rp_myeongbu: { promo: 9, cls: 'reaper', req: 33, name: '명부귀화', kind: 'spot10', pick: 'strong', fx: 'xe_skull', range: 4, tiles: 2.2, splash: 0.6, hitAt: 0.26,
+  rp_myeongbu: { promo: 9, cls: 'reaper', req: 33, name: '명부귀화', kind: 'spot10', pifxCast: 'k_x_rp_burst_cast', fxHit: 'h_ml_slash', fxAfter: 'k_u_rp_redeem', heavy: true, ck: 'strong', fx: 'xe_skull', range: 4, tiles: 2.2, splash: 0.6, hitAt: 0.26,
     dmg: 88, cd: 6, curse: 3, ck: 'strike', pre: 'rp_burst', branch: 1,
     desc: '네 칸 안의 가장 강한 몬스터(보스 먼저) 위로 명부의 푸른 해골 혼령을 불러낸다. 혼령이 덮는 둘레의 몬스터도 베이고 저주에 걸려 받는 피해가 는다' },
   rp_hyeolok: { promo: 9, cls: 'reaper', req: 33, name: '혈옥윤회', kind: 'ring10', at: 'dense', fx: 'xe_vortex', range: 4, radius: 2, flat: 0.75, pull: true, hitAt: 0.6,
-    dmg: 66, cd: 8, ck: 'nova', pre: 'rp_phantom', branch: 0,
+    dmg: 66, cd: 8, fxCast: 'k_x_rp_counter_cast', fxHit: 'h_ml_slash', heavy: true, ck: 'nova', pre: 'rp_phantom', branch: 0,
     desc: '네 칸 안 몬스터가 가장 많은 곳에 검붉은 돌 소용돌이(5×5)를 연다. 고리 안의 몬스터를 가운데로 끌어당긴 뒤 소용돌이가 터지며 벤다' },
 };
 for (const [id, o] of Object.entries(S9X)) {
@@ -1915,6 +1915,10 @@ for (const [id, o] of Object.entries(S9X)) {
   if (!BRANCHES[rest.cls][branch].ids.includes(id)) BRANCHES[rest.cls][branch].ids.push(id);
 }
 
+// 기술 크기 위계 2 (2026-12-05): 화면 전체를 치는 6차 이하 기술(포효검황, 혼마염, 영역속박, 평탄화 …)의 그림이 화면의 0.9를 덮어 9차보다 컸다.
+// 판정(화면)은 그대로, 그림만 화면의 LOW_SCREEN_FRAC 안으로(노도성황·지폭지술이 0.5로 줄었던 것과 같은 길, 사용자 2026-11-28 결정).
+const LOW_SCREEN_FRAC = 0.4;
+for (const s of Object.values(SKILLS)) if (s.kind === 'screen' && (s.promo ?? 0) <= 6 && !s.retired) s.frac = Math.min(s.frac || 0.9, LOW_SCREEN_FRAC);
 export const S9_IDS = Object.keys(S9).concat(Object.keys(S9X));
 
 // The lines (계열) without the merged ones; a spell after a merged one comes after the one it became.
@@ -2789,7 +2793,14 @@ export function skillName(id, level) {
 /** What a skill does at a level: base values grown by level and the hero's passives. */
 /** How many tiles a spell's own area grows by at this 단 (see skillStats). */
 function radiusGrow(s, level) {
-  return s.kind === 'mark' || (s.count || 1) > 1 ? 0 : Math.floor(level / 8);
+  return s.kind === 'mark' || (s.count || 1) > 1 || lowTier(s) ? 0 : Math.floor(level / 8);
+}
+// 기술 크기 위계 (2026-12-05, 사용자 "전사 기준으로 탈명사식이 너무 크게 부각돼. 오히려 9차보다 더 커버리고"): 6차까지의 기술은 8단에서 범위가
+// 한 칸 자라지 않는다(그 그림도 — 보이는 범위 = 맞는 범위: 탈명사식'염 5×5 240px이 9차 144~207px보다 컸음). 그만큼 그 한 방이 세다(LOW_TIER_K).
+// 1~6차 < 7·8차(8단에 자람) < 9차 < 필살기.
+const LOW_TIER_MAX = 6, LOW_TIER_K = 1.2;
+function lowTier(s) {
+  return !!s.radius && (s.promo ?? 0) <= LOW_TIER_MAX && s.kind !== 'screen';
 }
 
 export function skillStats(id, level, p) {
@@ -2801,7 +2812,8 @@ export function skillStats(id, level, p) {
     // A grown spell reaches as far as 8단 does, but strikes as a 5단 would: its own power is in
     // its shape (a triangle, the whole screen), not in a number grown four times over.
     // +15% a 단 (8단 is 2.7 times 1단).
-    dmg: (s.dmg || 0) * Math.pow(1.15, s0.evolved ? 4 : l) * (1 + 0.1 * p.power) * (s.oneCast ? 1 + 0.25 * ((level >= 4) + (level >= 7)) : 1),
+    dmg: (s.dmg || 0) * Math.pow(1.15, s0.evolved ? 4 : l) * (1 + 0.1 * p.power) * (s.oneCast ? 1 + 0.25 * ((level >= 4) + (level >= 7)) : 1)
+      * (level >= 8 && lowTier(s) && !(s.kind === 'mark' || (s.count || 1) > 1) ? LOW_TIER_K : 1),
     // A spell striking many (s.aoe, 스킬 2차 개편) quickens less with its 단 (3% a step, not 7%):
     // its weight is in the blow, not in its pace.
     cd: s.cd * Math.pow(s.aoe ? 0.97 : 0.93, l) * Math.pow(0.92, p.haste),
@@ -2837,6 +2849,7 @@ export function levelText(id, level) {
   if (s.kind === 'cleave' && !s.depth && level % 4 === 0) parts.push('앞쪽 역삼각형이 한 줄 깊어진다');
   else if (s.shape === 'plus' && level === 8 && radiusGrow(s, 8)) parts.push('+자 팔이 한 칸 길어진다');
   else if (s.radius && level === 8 && radiusGrow(s, 8)) parts.push('범위 +1칸');
+  else if (s.radius && level === 8 && lowTier(s) && !(s.kind === 'mark' || (s.count || 1) > 1)) parts.push('피해 +20%');
   return parts.join(', ');
 }
 
