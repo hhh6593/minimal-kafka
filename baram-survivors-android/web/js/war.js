@@ -438,7 +438,7 @@ function injectUi() {
   /* (UI 점검 2026-11-28) On a low phone the column stays above 현황·모여 (at 44% of 360px its 후퇴 sat on 모여);
      over the result and the 현황 board the tactics and the 쟁 commands step aside (they stood over the medals). */
   body:not(.jaeng) #war-tac { top: min(44%, calc(100% - 240px)); }
-  body.jaeng #war-tac, #jaeng-cmds { top: min(34%, calc(100% - 240px)); }
+  body.jaeng #war-tac, #jaeng-cmds { top: min(34%, calc(100% - 256px)); } /* (QA 2026-12-05: 780×360에서 신단이 현황에 11px 겹침) */
   body:has(#war-result:not([hidden])) #war-tac, body:has(#war-result:not([hidden])) #jaeng-cmds,
   body:has(#war-result:not([hidden])) #war-cmd { display: none; }
   #war-tac button { font: 700 11px G11, monospace; padding: 2px 5px; color: #f4e2c0; background: #301a0a; border: 2px solid rgb(230,120,60); min-width: 52px; }
@@ -779,6 +779,7 @@ function setup() {
   A.banner(`${def.name}: ${def.title}`);
   const btn = document.getElementById('war-sb-btn');
   if (btn) btn.hidden = false;
+  document.body.classList.remove('jaeng', 'grand'); // (QA 2026-12-05: 앞 싸움의 꼬리표가 남지 않게)
   document.body.classList.add('war');
   W.idle = pendingWar.idle;
   warmLooks(W);
@@ -6811,6 +6812,7 @@ function raidSetup() {
   if (['mage', 'poet', 'magus', 'celestial'].includes(G.cls.id)) A.say('마법은 사거리 안에만 닿습니다. 보스 가까이(4~5칸)에서 싸우세요.', 'sys');
   const btn = document.getElementById('war-sb-btn');
   if (btn) btn.hidden = false;
+  document.body.classList.remove('jaeng', 'grand'); // (QA 2026-12-05: 앞 싸움의 꼬리표가 남지 않게)
   document.body.classList.add('war');
   warmLooks(W);
 }
@@ -8187,6 +8189,7 @@ function jaengSetup() {
   A.banner(`쟁: ${G.stage.name.replace('쟁: ', '')}`);
   const btn = document.getElementById('war-sb-btn');
   if (btn) btn.hidden = false;
+  document.body.classList.remove('grand');
   document.body.classList.add('war', 'jaeng');
   W.idle = pendingWar.idle;
   warmLooks(W);
@@ -9450,6 +9453,7 @@ function grandSetup() {
   A.banner(`${def.name}: ${def.title}`);
   const btn = document.getElementById('war-sb-btn');
   if (btn) btn.hidden = false;
+  document.body.classList.remove('jaeng');
   document.body.classList.add('war', 'grand');
   W.idle = pendingWar.idle;
   warmLooks(W);

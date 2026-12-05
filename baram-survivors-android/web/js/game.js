@@ -21319,7 +21319,9 @@ function leaveHunt() {
   G = null;
   const wb = document.getElementById('war-sb-btn'); // 대항전's 현황 key goes with the war
   if (wb) wb.hidden = true;
-  document.body.classList.remove('war');
+  // (QA 2026-12-05: 'war'만 떼어 통합 대항전, 쟁 도중 마을로 가면 body.grand, body.jaeng가 남아 다음 싸움 위에 통합 대항전 단계 글
+  //  (1단계 수문, 남문 100%, 보물)이 떠 있고 전술 단추 자리가 쟁 자리였다)
+  document.body.classList.remove('war', 'jaeng', 'grand');
   enterTown(cls);
 }
 
@@ -24599,7 +24601,7 @@ function syncSettings() {
     document.body.classList.toggle('hud-small', settings.barSize === 'small');
     boxes.clear();
   }
-  $('#opt-aifx').textContent = `AI 이펙트 투명도: ${Math.round((1 - aiFxAlpha()) * 100)}%`;
+  $('#opt-aifx').textContent = `다른 캐릭터 이펙트 투명도: ${Math.round((1 - aiFxAlpha()) * 100)}%`;
   $('#opt-raidfx').textContent = '레이드에서 내 기술 이펙트: ' + RAID_FX_NAMES[raidFxMode()];
   $('#opt-overlap').textContent = `겹친 캐릭터 투명도: ${overlapAlpha() >= 1 ? '끔' : Math.round((1 - overlapAlpha()) * 100) + '%'}`;
   $('#opt-warguide').textContent = '대항전 가이드: ' + (settings.warGuide !== false ? '켬' : '끔');
