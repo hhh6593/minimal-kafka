@@ -10757,6 +10757,7 @@ function clearStage() {
   Hunt.note('clear');
   audio.play('win');
   emote(G.stage.raid ? 'godgame' : ['godgame', 'gains', 'cute'][Math.floor(Math.random() * 3)]);
+  if (!G.stage.raid && !G.war && G.party && G.party.length) later(1.2, () => mateSay('hunt.clear')); // (대사 은행)
   const st = qstats();
   if (G.stage.raid) st.raids[G.stage.id] = (st.raids[G.stage.id] || 0) + 1;
   else st.clears[G.stage.id] = (st.clears[G.stage.id] || 0) + 1;
@@ -20124,7 +20125,7 @@ function partyAct(m) {
           downed.hp = downed.maxHp * 0.5;
           addFx(FX.revive, downed.x, downed.y + 2, { anchor: 'bottom' });
           audio.play('revive');
-          downed.bubble = { text: '고마워!', t: G.t + 0.3 };
+          downed.bubble = { text: Ln.line('hunt.thanks', downed) || '고마워!', t: G.t + 0.3 };
           const dd = m.deeds = m.deeds || {};
           dd.revive = (dd.revive || 0) + 1;
         });
@@ -20675,6 +20676,7 @@ function gainXp(v) {
     // the card (nextChoice: levelFx) — in full only every 5th level and for a card that stops.
     if (p.lvl % 5 === 0) G.lvMark = true;
     if (p.lvl % 10 === 0) emote('grind', p);
+    if (p.lvl % 10 === 0 && !G.war && G.party && G.party.length) later(0.8, () => mateSay('hunt.lvup')); // (대사 은행: a companion's word on it)
     // Party members join at levels 3, 9 and 15, as D2 Survivors' mercenaries do.
     const joinAt = [3, 9, 15].indexOf(p.lvl);
     if (joinAt >= 0) {

@@ -292,7 +292,7 @@ export const MORE_LINES_B = {
 이 길 끝에 무리 있어요
 `,
   'hunt.lvup': `
-이제 좀 세진 듯
+점점 세지시네요
 `,
   'hunt.thanks': `
 힐 고마워요

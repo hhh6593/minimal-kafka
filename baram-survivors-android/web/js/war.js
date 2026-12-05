@@ -5368,7 +5368,7 @@ function squadTactics(W, team) {
         q.tac = { kind: 'rally', x: at[0], y: at[1], at: G.t, until: G.t + 30 };
         q.route = null;
         beh(W, 'rally');
-        if (team === 0 && q.leader) chat(W, q.leader.dead ? live[0] : q.leader, 'rally', [`${q.name} 많이 누웠어요! 뒤로 빠져서 모여요!`, '빠져요! 모였다가 다시!', '둘 남았어요, 재집결!'], { every: 15, must: true, emo: 'gone' });
+        if (team === 0 && q.leader) chat(W, q.leader.dead ? live[0] : q.leader, 'rally', Math.random() < 0.5 ? '@war.rally' : [`${q.name} 많이 누웠어요! 뒤로 빠져서 모여요!`, '둘 남았어요, 재집결!'], { every: 15, must: true, emo: 'gone' });
         q.order = { ...(q.order || {}), x: at[0], y: at[1], kind: 'rally', obj: null };
         continue;
       }

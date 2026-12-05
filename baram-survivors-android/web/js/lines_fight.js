@@ -671,7 +671,7 @@ export const FIGHT_LINES = {
 `,
   'hunt.lvup': `
 레벨 올랐다!
-오 강해진 느낌
+오 더 세졌네요
 한 단계 더!
 `,
   'hunt.thanks': `
