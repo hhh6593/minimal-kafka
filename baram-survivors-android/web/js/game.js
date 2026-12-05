@@ -1,7 +1,7 @@
 import {
   CLASSES, SKILLS, PASSIVES, STAGES, MAX_SKILLS, MAX_PASSIVES, MAX_SKILL_LEVEL, MAX_PASSIVE_LEVEL, BOSS_AT, MINI_AT,
   CHAMPIONS_AT, FX, ELEMENTS, PROMOS, PROMO_NAMES, RAIDS, YEON_FX, RAID_BOSS_AT, RAID_LIMIT, GWOE_BEASTS, gwoeWeek, BRANCHES, PROMO_BONUS,
-  skillStats, skillName, levelText, isMend, movesSelf, MEND_FX, MEND_TUNE, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL,
+  skillStats, skillName, levelText, isMend, movesSelf, MEND_FX, MEND_TUNE, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL, CLASS_TRAIT,
   ROLE_NAMES, ROLE_GATE, MON_ROLE_ID, MON_ROLE_NAME, MON_STYLE_ID, MON_STYLE_NAME,
 } from './data.js';
 import { Audio } from './audio.js';
@@ -1275,7 +1275,7 @@ function buildSelect() {
     const rec = best[c.id];
     b.innerHTML = `<div class="slot"><img class="hero" src="${heroPicture(c)}" alt=""></div>
       <b>${c.name}</b><span>${c.desc}</span>
-      <em>필살기 ${ultLook(c.id).name}</em>
+      <em>필살기 ${ultLook(c.id).name}</em>${CLASS_TRAIT[c.id] ? `<em class="trait" style="color:#8a2a10" title="${CLASS_TRAIT[c.id].desc}">특성 ${CLASS_TRAIT[c.id].name}</em>` : ''}
       <small><b class="cp">전투력 ${combatPower(c).toLocaleString()}</b>, ${rec ? `최고 Lv ${rec.lvl}, ${rec.kills}마리` : '기록 없음'}${promoOf(c.id) ? `, ${promoOf(c.id)}차 승급${(PROMO_NAMES[c.id] || [])[promoOf(c.id) - 1] ? ` (${PROMO_NAMES[c.id][promoOf(c.id) - 1]})` : ''}` : ''}</small>`;
     b.onclick = () => {
       chosenClass = c;
@@ -5725,6 +5725,145 @@ function might() {
   return k;
 }
 
+// ---------------------------------------------------------------- 직업 특성 (data.js CLASS_TRAIT, docs/9cha_rules.md 직업 특성)
+// One mechanic of its own a class (사용자 2026-12-04 "저런 재사용 초기화처럼 각 캐릭터 개성에 맞는 추가적인 스킬의 특성"), the hero's
+// own (never an AI's cast, a companion's blow or a 격's): its state in G.tr (a run's own), drawn by drawTrait.
+function traitOf() {
+  return G && G.cls && !SH ? CLASS_TRAIT[G.cls.id] || null : null;
+}
+function TR() {
+  return G.tr || (G.tr = { n: 0, at: -9, aim: 0, gauge: 0, until: -9, chain: 0, live: false, dive: -9, shield: 0, shieldUntil: 0, saidAt: -9, lx: null, ly: null });
+}
+/** A trait's word over the hero, at most one in `gap` s (each its own). */
+function traitSay(text, color = '#ffd27a', gap = 0.6) {
+  const T = TR();
+  if (G.t - T.saidAt < gap) return;
+  T.saidAt = G.t;
+  floatText(G.player.x, G.player.y - 84, text, color, true);
+}
+/** Each frame: 투지 falls away when idle, 조준 fills while the hero stands, 돌파 from the tiles it went, the 보호막 runs out. */
+function traitTick(dt) {
+  const C = traitOf();
+  if (!C || G.dead) return;
+  const T = TR(), p = G.player, id = G.cls.id;
+  if (id === 'warrior' && T.n > 0 && G.t - T.at > C.idle && G.t - (T.fall || 0) >= 1) { T.fall = G.t; T.n--; }
+  if (id === 'monk' && T.n > 0 && G.t - T.at > C.gap) T.n = 0;
+  if (id === 'rogue' && T.n > 0 && G.t > T.until) T.n = 0;
+  if (id === 'archer') {
+    const still = !p.stepping && !p.moving && !(p.slide && G.t - p.slide.t < 0.2);
+    const was = T.aim;
+    T.aim = still ? Math.min(1, T.aim + dt / C.full) : 0;
+    if (was < 1 && T.aim >= 1) traitSay('조준 완료', '#bfe8ff', 1.5);
+  }
+  if (id === 'lancer') {
+    if (T.lx !== null && (p.tx !== T.lx || p.ty !== T.ly)) T.n = Math.min(C.max, T.n + Math.min(3, Math.abs(p.tx - T.lx) + Math.abs(p.ty - T.ly)));
+    T.lx = p.tx; T.ly = p.ty;
+  }
+  if (id === 'poet' && T.shield > 0 && G.t >= T.shieldUntil) T.shield = 0;
+}
+/** The trait's weight on one of the hero's own blows (hurtEnemy): 투지, 연타, 저주 각인, 뚝딱. */
+function traitHit(e) {
+  const C = traitOf();
+  if (!C) return 1;
+  const T = TR(), id = G.cls.id;
+  if (id === 'warrior') {
+    if (G.t - T.at >= C.gap) { T.at = G.t; T.n = Math.min(C.max, T.n + 1); }
+    return 1 + T.n * C.per;
+  }
+  if (id === 'monk') {
+    if (G.t - T.at >= 0.08) { T.n = G.t - T.at <= C.gap ? Math.min(C.max, T.n + 1) : 1; T.at = G.t; if (T.n === C.max && T.said !== T.at) { T.said = T.at; traitSay('연타 30', '#ffb070', 3); } }
+    return 1 + T.n * C.per;
+  }
+  if (id === 'mage') {
+    const m = e.trMark && e.trMark.until > G.t ? e.trMark.n : 0, k = 1 + m * C.per;
+    if (G.blowSrc) e.trMark = { n: Math.min(C.max, m + 1), until: G.t + C.dur };
+    if (m + 1 === C.max && G.blowSrc) traitSay(`저주 각인 ${C.max}겹`, '#c8a0ff', 2.5);
+    return k;
+  }
+  if (id === 'dokkaebi' && G.blowSrc && Math.random() < C.chance) {
+    traitSay('뚝딱!', '#ffd84a', 0.35);
+    return C.k;
+  }
+  return 1;
+}
+/** 급소 (도적): more 치명타 chance a stack. */
+function traitCrit() {
+  const C = traitOf();
+  return C && G.cls.id === 'rogue' && TR().n > 0 && G.t <= TR().until ? TR().n * C.per : 0;
+}
+/** 급소: a foe felled by a 치명타 of the hero's own. */
+function traitCritKill() {
+  const C = traitOf();
+  if (!C || G.cls.id !== 'rogue') return;
+  const T = TR();
+  T.n = Math.min(C.max, (G.t <= T.until ? T.n : 0) + 1);
+  T.until = G.t + C.dur;
+  if (T.n === C.max) traitSay('급소 연쇄', '#ff7a7a', 2);
+}
+/** 투지: struck. */
+function traitHurt() {
+  const C = traitOf();
+  if (!C || G.cls.id !== 'warrior') return;
+  const T = TR();
+  if (G.t - T.at >= C.gap) { T.at = G.t; T.n = Math.min(C.max, T.n + 1); }
+}
+/** 넘치는 기원 (도사): what a heal brings past full life, held as a 보호막. */
+function traitOverheal(over) {
+  const C = traitOf();
+  if (!C || G.cls.id !== 'poet' || !(over > 0)) return;
+  const T = TR(), p = G.player, was = T.shield;
+  T.shield = Math.min(p.maxHp * C.cap, T.shield + over);
+  T.shieldUntil = G.t + C.dur;
+  if (was < p.maxHp * C.cap * 0.5 && T.shield >= p.maxHp * C.cap * 0.5) traitSay('넘치는 기원', '#9ad8ff', 4);
+}
+/** 넘치는 기원's 보호막 takes a blow first (hurtPlayer); what is left of it. */
+function traitAbsorb(taken) {
+  if (!G.tr || !(G.tr.shield > 0) || G.t >= G.tr.shieldUntil) return taken;
+  const a = Math.min(G.tr.shield, taken);
+  G.tr.shield -= a;
+  return taken - a;
+}
+/** A skill's wait runs this much quicker (광폭화, 마도사). */
+function traitHaste() {
+  const C = traitOf();
+  return C && G.cls.id === 'magus' && TR().until > G.t ? 1 + C.haste : 1;
+}
+const CL_DIVE = new Set(), CL_SMITE = new Set();
+/** Before one of the hero's casts (fireSkill): 조준, 돌파, 천기 연계 strengthen it; 광폭 fills. st.dmg changed in place. */
+function traitCast(s, st) {
+  const C = traitOf();
+  if (!C) return;
+  const T = TR(), id = G.cls.id, def = SKILLS[s.id], strikes = st.dmg > 0 && !def.heal;
+  if (id === 'archer' && strikes && T.aim >= 1) { st.dmg *= 1 + C.k; T.aim = 0; traitSay('조준 사격', '#bfe8ff', 0.8); }
+  if (id === 'lancer' && strikes && T.n > 0) { st.dmg *= 1 + T.n * C.per; if (T.n >= C.max) traitSay('돌파', '#ffe08a', 1.5); T.n = 0; }
+  if (id === 'magus' && strikes && !(T.until > G.t)) {
+    T.gauge = Math.min(1, T.gauge + C.fill);
+    if (T.gauge >= 1) { T.gauge = 0; T.until = G.t + C.dur; traitSay('광폭화!', '#ff7ad8', 1); }
+  }
+  if (id === 'celestial') {
+    if (!CL_DIVE.size) { (BRANCHES.celestial[1] || { ids: [] }).ids.forEach(x => CL_DIVE.add(x)); (BRANCHES.celestial[0] || { ids: [] }).ids.forEach(x => CL_SMITE.add(x)); }
+    if (CL_DIVE.has(s.id) || movesSelf(def)) T.dive = G.t;
+    else if (strikes && CL_SMITE.has(s.id) && G.t - T.dive <= C.win) { st.dmg *= 1 + C.k; traitSay('천기 연계', '#a8e8ff', 0.8); }
+  }
+  if (id === 'rogue' && G.ambush && G.buffs.stealth > G.t && strikes) { T.n = C.max; T.until = G.t + C.dur; }
+}
+/** After one of the hero's casts went off (castNow): 연환 (차사) — ready again at once, `max` times running. */
+function traitAfter(skill, def) {
+  const C = traitOf();
+  if (!C || G.cls.id !== 'reaper' || !C.ids.includes(skill.id)) return;
+  const T = TR();
+  if (!T.live || G.t - (T.chainAt || -9) > 2) T.chain = 0;
+  T.live = false;
+  if (T.chain < C.max && (window.__resetAlways || Math.random() < C.chance)) {
+    T.chain++;
+    T.live = true;
+    T.chainAt = G.t;
+    skill.timer = Math.min(skill.timer, C.wait);
+    traitSay(`연환 ${T.chain}`, '#ff5a4a', 0.15);
+    G.resetN = (G.resetN || 0) + 1; // (tests: how many 연환)
+  } else T.chain = 0;
+}
+
 // ---------------------------------------------------------------- 도적의 은신·암습 (바람의나라 연)
 // 연's 투명 (Skill 20210700): five seconds out of sight (it was 2.5 s at three times every blow), and
 // the 도적's great strikes deal half again from behind the foe (필살검무·백호검무·이기어검·필살검강·
@@ -6009,7 +6148,7 @@ function update(dt) {
 
   if (!G.dead) {
     const [dx, dy] = input();
-    if (dx || dy) G.steerAt = G.t;
+    if (dx || dy) { G.steerAt = G.t; p.head = [dx, dy]; p.headAt = G.t; } // (돌진 겨냥: the way the hero goes)
     if (G.war && (dx || dy)) War.moved(); // 대항전·공대: the player is at the keys (not 자리비움)
     if (settings.tiles || G.war) stepHero(dx, dy, dt);
     else {
@@ -6054,6 +6193,7 @@ function update(dt) {
     // Health comes back slowly by itself, as it did in the old game.
     p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.01 * (1 + opt('regen')) * healK() * (1 + (p.style ? p.style.support * STYLE.support.heal : 0)) * dt);
     gearTick(dt);
+    traitTick(dt); // 직업 특성 (data.js CLASS_TRAIT)
   }
   G.shake = Math.max(0, G.shake - dt);
 
@@ -6070,7 +6210,8 @@ function update(dt) {
     for (const s of G.skills) {
       // 마기지체: every spell turns 1.6 times as fast for a while.
       s.timer -= dt * (G.buffs.haste > G.t ? 1.6 : 1) * (1 + 0.08 * opt('haste')) * (G.hunt ? Hunt.cdK() : 1) // 사냥 기믹: 기세 2단
-        * (runCdK || 1); // (직업별 손맛 이동 사격: data.js CLASS_FEEL runCd)
+        * (runCdK || 1) // (직업별 손맛 이동 사격: data.js CLASS_FEEL runCd)
+        * traitHaste(); // 광폭화 (마도사 직업 특성)
       if (s.queued) continue; // (in the 시전 대기열: its wait runs on below zero — what it owes)
       // A spell in the 기술 연계 waits, ready, for the others of the chain.
       if (chain.includes(s) && !stalk) {
@@ -6422,6 +6563,8 @@ function buildIds(cls, start) {
   if (cls === 'poet') open.filter(([, d]) => d.kind === 'heal').sort((a, b) => skillReq(b[1]) - skillReq(a[1])).slice(0, 2).forEach(([id]) => add(id));
   // (9차 스킬 개편: an open 9차 set comes whole — its 보조 공격 and 아우라 strike by themselves.)
   open.filter(([, d]) => d.promo === 9).forEach(([id]) => add(id));
+  // (직업 특성: the skill its trait rides on — 차사 진섬'연 and 연환 — in every fight's kit)
+  if (CLASS_TRAIT[cls] && CLASS_TRAIT[cls].sig) add(CLASS_TRAIT[cls].sig);
   tierKit(cls, promo).forEach(add);
   if (rec) rec.skills.forEach(([id]) => { if (!SKILLS[id] || !SKILLS[id].evolved) add(id); });
   open.sort((a, b) => (a[1].dmg ? 0 : 1) - (b[1].dmg ? 0 : 1) || (b[1].promo || 0) - (a[1].promo || 0) || (b[1].dmg || 0) - (a[1].dmg || 0)).forEach(([id]) => add(id));
@@ -9004,6 +9147,10 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   if (from && from.m) gearProc('hurt', from);
   // 부조리 (격투가 9차 패시브): a blow of one that strikes in its nature raises the barrier first
   if (from && from.m && (from.kind === 'boss' || from.kind === 'mini' || from.kind === 'champ')) bujori9(null);
+  traitHurt(); // 투지 (전사)
+  // 넘치는 기원 (도사): what healing brought past full life takes the blow first
+  taken = traitAbsorb(taken);
+  if (taken <= 0) { p.inv = Math.max(p.inv || 0, 0.15); return; }
   // 보호막 (보조 기술 보호, 호신강기): takes the blow first, as far as it holds.
   if (p.barrier > 0 && G.t < (p.barrierUntil || Infinity)) {
     const a = Math.min(p.barrier, taken);
@@ -9135,7 +9282,8 @@ function hurtEnemy(e, dmg, push = null) {
     * (p.judge && own ? 1 + p.judge : 1) // 심판의낫 (items.js JUDGE_EDGE): every foe alike
     * (p.role && own ? 1 + (e.kind === 'boss' || e.kind === 'mini' ? p.role.boss : e.war ? p.role.war : 0) : 1) // 최종 무기의 성격
     * (G.hunt ? Hunt.takeK(e) * (own ? Hunt.react(e) : 1) : 1) // 사냥 기믹: 그로기, 폭주, 속성 반응
-    * (own ? titleDmg(e) : 1); // 칭호 (titles.js: 레이드, 쟁, 대항전, 통합 대항전의 피해)
+    * (own ? titleDmg(e) : 1) // 칭호 (titles.js: 레이드, 쟁, 대항전, 통합 대항전의 피해)
+    * (own && !G.procHitting ? traitHit(e) : 1); // 직업 특성 (data.js CLASS_TRAIT: 투지·연타·저주 각인·뚝딱)
   // 몬스터 역할 '방패': a blow from the side it guards (the hero there) is half stopped — from beside, behind, or while it reels, whole
   // 몬스터 종류 확장 '갑주': every blow cut (any side), each blow a crack — at ROLE.armored.cracks the armour is gone
   // (재조정 4: 방어 성향은 덩치를 상대하려고 든 것 — 강타·갑주에게 주는 피해 +STYLE.tank.vsHeavy a point, the hero's own blows)
@@ -9152,7 +9300,7 @@ function hurtEnemy(e, dmg, push = null) {
   }
   if (!(dmg > 0)) return 0; // never NaN: a monster with NaN life could not die
   // 치명타: one blow in ten lands at 1.8 times, its number large and golden.
-  const lucky = Math.random() < 0.1 + (own ? GEAR_OPT.crit * opt('crit') + (G.buffs.crit > G.t ? G.buffs.critK || 0 : 0) : 0);
+  const lucky = Math.random() < 0.1 + (own ? GEAR_OPT.crit * opt('crit') + (G.buffs.crit > G.t ? G.buffs.critK || 0 : 0) + traitCrit() : 0);
   if (lucky) dmg *= 1.8 + (own ? GEAR_OPT.critdmg * opt('critdmg') : 0);
   if (G.critProbe) { G.critProbe.n++; if (lucky) G.critProbe.c++; }
   // The 암습's hits (AMBUSH) all show as 치명타 (their weight is already in the blow).
@@ -9179,6 +9327,7 @@ function hurtEnemy(e, dmg, push = null) {
   const RW = G.war && G.war.raid;
   if (RW) dmg = War.raidScale(dmg, e);
   e.hp -= dmg;
+  if (lucky && own && !G.procHitting && e.hp <= 0) traitCritKill(); // 급소 (도적)
   if (G.hunt) Hunt.hurt(e, dmg); // 사냥 기믹: 그로기, the boss's measure
   if (e.groggyT > G.t && e.groggyShown !== e.groggyT) { e.groggyShown = e.groggyT; hitStop(0.08, 'groggy'); } // 그로기의 순간
   // 흡혈 (an armour's line): a share of the hero's own blows back, at most vampCap a second (update).
@@ -9615,6 +9764,65 @@ function leapSpot(e) {
 }
 
 /**
+ * 돌진 겨냥 (사용자 2026-12-04 "돌진기가 그냥 단순 일직선 이동하는 방식이라 이리저리 왔다갔다함. 원작에서는 앞의 가장 가까운
+ * 적(너무 멀리는 아님)에게 이동"; docs/9cha_rules.md 돌진 겨냥): every technique that carries the hero to a foe (blink 진섬·
+ * 비영승보, charge 영풍진격, hop 참간맹습, sunbo9 순보선풍, hwahon9 화혼돌파, the dash rows and smites, the melee classes' own
+ * close-in) picks the same one — the nearest foe in front of the hero (within DASH_AIM.cos of the way it faces, ±60°) and no
+ * farther than the technique's reach or DASH_AIM.far; the boss in reach first (보스 우선). Nothing in front: no carry (the
+ * technique strikes from where the hero stands, or waits). It lands on the near side of the foe (dashLand), so a dash no
+ * longer runs through the crowd to its far side and turns back: what was there before (a lane at the back of the foe, the
+ * densest heap anywhere round, a row to its far end) carried the hero to and fro.
+ */
+const DASH_AIM = { cos: 0.5, far: 5, keep: 2.5 };
+/** The way the hero is going as a unit vector: the way it walked or was last carried, within DASH_AIM.keep s (a blow that turns
+ *  it to a foe beside does not turn the way it goes — the next dash went back to where it came from); else the way it faces
+ *  (its four ways; standing with none, its sprite's side). */
+function heroHeading() {
+  const p = G.player;
+  if (p.head && G.t - (p.headAt || -9) <= DASH_AIM.keep) return p.head;
+  if (p.fdx || p.fdy) { const l = Math.hypot(p.fdx || 0, p.fdy || 0); return [(p.fdx || 0) / l, (p.fdy || 0) / l]; }
+  return [p.face > 0 ? 1 : -1, 0];
+}
+/** Whether a tile is in front of the hero (DASH_AIM cone), and how far. 0 when not. */
+function aheadOf(tx, ty) {
+  const p = G.player, [hx, hy] = heroHeading(), dx = tx - p.tx, dy = ty - p.ty, d = Math.hypot(dx, dy);
+  return d >= 0.5 && (dx * hx + dy * hy) / d >= DASH_AIM.cos ? d : 0;
+}
+/** The foe a dash goes for (see DASH_AIM): the boss within `range`, else the nearest foe in front within it. */
+function dashFoe(range) {
+  const r = Math.min(range || DASH_AIM.far, DASH_AIM.far + 2);
+  const bo = priorityIn(r);
+  if (bo && (bo.kind === 'boss' || bo.shade)) return bo;
+  let best = null, bd = 1e9;
+  for (const e of G.enemies) {
+    if (!tkFoe(e)) continue;
+    const d = aheadOf(e.tx, e.ty);
+    if (d && d <= r + 0.5 && d < bd) { bd = d; best = e; }
+  }
+  return best;
+}
+/** Where a dash to `e` lands: the open tile beside it (eight round, or the four sides: `four`) nearest the hero, one it may
+ *  reach (holdGround, a war's wall, a walled ground's); null when none (the hero then strikes from where it stands). */
+function dashLand(e, four = false) {
+  const p = G.player;
+  let best = null, bd = 1e9;
+  for (const [dx, dy] of four ? DIRS : [...DIRS, [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const x = e.tx + dx, y = e.ty + dy;
+    if (!free(x, y) || holdGround(x, y)) continue;
+    if (G.arena && !Hunt.line(p.tx, p.ty, x, y)) continue;
+    const d = Math.hypot(x - p.tx, y - p.ty) + (dx && dy ? 0.15 : 0);
+    if (d < bd) { bd = d; best = [x, y]; }
+  }
+  return best;
+}
+/** The hero turned toward a foe (one of the four ways, its larger side). */
+function faceFoe(e) {
+  const p = G.player, ex = e.tx - p.tx, ey = e.ty - p.ty;
+  if (!ex && !ey) return;
+  if (Math.abs(ex) >= Math.abs(ey)) { p.fdx = Math.sign(ex) || 1; p.fdy = 0; p.face = p.fdx; } else { p.fdx = 0; p.fdy = Math.sign(ey); }
+}
+
+/**
  * The hero carried to a tile in one move, set down on its middle. A step it was in the middle of
  * is over: left on, the next frame carried the walk on from the tile it had stepped off toward
  * the new one — the hero was drawn back where it had been and slid the leap again (the 필살기's
@@ -9666,12 +9874,35 @@ function dashFrom(x0, y0) {
   }
   const dx = x0 - p.x, dy = y0 - p.y;
   if (Math.hypot(dx, dy) < TILE * 0.8) return;
+  { const l = Math.hypot(dx, dy); p.head = [-dx / l, -dy / l]; p.headAt = G.t; } // (돌진 겨냥: the way it was carried is the way it goes on)
   G.ghosts = (G.ghosts || []).filter(g => G.t - g.t < 0.3);
   for (let i = 0; i < 3; i++) {
     const k = (i + 1) / 4;
     G.ghosts.push({ x: p.x + dx * (1 - k), y: p.y + dy * (1 - k), t: G.t - i * 0.04 });
   }
   p.slide = { dx, dy, t: G.t };
+}
+
+/**
+ * 연환 잔영 (차사 진섬'연, 사용자 2026-12-04 "붉은 원 여러 개가 잔상처럼 돌진하는 곳으로 따라오는"): along the way the hero just went,
+ * the red rings of the 차사's own 살극 (o_rp_bisa, 원작 2662 IMG79's ring) come one after another toward where it landed, a tile
+ * across each (def.ringTrail; def.ringGap s apart). 보이는 범위 = 맞는 범위: each ring cuts what stands on its tile (def.ringK of the blow).
+ */
+function dashTrail(def, st, smite, x0, y0, x1, y1) {
+  const id = M.fx[def.ringTrail] ? def.ringTrail : null, run = G;
+  const L = Math.hypot(x1 - x0, y1 - y0) / TILE;
+  if (!id || L < 1) return;
+  const n = Math.max(2, Math.min(6, Math.round(L))), seen = new Set();
+  for (let i = 0; i < n; i++) {
+    const k = (i + 0.5) / n, x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k;
+    later(i * (def.ringGap || 0.045), () => {
+      if (G !== run) return;
+      addFx(id, x, y - 24, { cap: 1.1, must: true, alpha: settings.calmFx ? 0.55 : 0.6 + 0.4 * k, rot: rand(-0.4, 0.4) });
+      if (!def.ringK || !st.dmg) return;
+      const tx = Math.floor(x / TILE), ty = Math.floor((y - TILE / 2 + 6) / TILE);
+      for (const o of bodiesAt(tx, ty) || []) if (tkFoe(o) && !seen.has(o)) { seen.add(o); smite(o, st.dmg * def.ringK); }
+    });
+  }
 }
 
 /** Where the hero is drawn while a dash is seen travelling its path (p.glide: from x0, y0 by dx, dy over d s — 화혼돌파):
@@ -10500,6 +10731,7 @@ function fireSkill(s, k) {
   // The first blow out of 투명 is the 암습 (AMBUSH).
   const ambush = G.ambush && G.buffs.stealth > G.t && st.dmg > 0 && !SKILLS[s.id].heal;
   if (ambush) { st.dmg *= G.ambush.k || AMBUSH.k; G.ambushShow = G.t + AMBUSH.show; G.ambushKill = promoOf(G.cls.id) >= 5 ? G.t + 0.8 : 0; }
+  traitCast(s, st); // 직업 특성: 조준·돌파·천기 연계·광폭·급소
   G.castCd = st.cd; // 사냥 기믹: a heavy blow fills the boss's 그로기 twice; its element reacts
   G.castElem = G.hunt ? Hunt.elemOf(SKILLS[s.id]) : null;
   G.castDmg = st.dmg || 0;
@@ -10919,28 +11151,28 @@ function castNow(skill, st) {
       const fx0 = p.fdx || 0, fy0 = fx0 ? 0 : p.fdy || 1;
       let near = DIRS.filter(([dx, dy]) => foeAt(dx, dy));
       if (!near.length && def.dash) {
-        // 쇄혼비무: only the way the hero faces, to the first monster up to four tiles off.
-        let k = 2;
-        // (War.pass: the shut gate and the 쪽문 stop it for either side — a dash is not a walk through them.)
-        while (k <= def.dash && !occ.get(key(p.tx + fx0 * k, p.ty + fy0 * k)) && (!G.war || G.war.raid || War.pass(p.tx + fx0 * k, p.ty + fy0 * k))) k++;
-        const b = occ.get(key(p.tx + fx0 * k, p.ty + fy0 * k));
-        if (k <= def.dash && b && b.m && !b.ally && !(b.war && b.team === SIDE) && holdGround(p.tx + fx0 * (k - 1), p.ty + fy0 * (k - 1))) {
-          // Held (a war's point, the red floor, 제자리): the flurry reaches the foe; the hero stays.
+        // 쇄혼비무: to the nearest foe in front, up to four tiles off (돌진 겨냥: dashFoe, landing on its near side — dashLand).
+        const b = dashFoe(def.dash), spot = b ? dashLand(b, true) : null;
+        if (b && !spot) {
+          // Held (a war's point, the red floor, 제자리) or nowhere to land: the flurry reaches the foe; the hero stays.
+          const bw = [Math.sign(b.tx - p.tx), Math.sign(b.ty - p.ty)];
           if (fxid) fxOn(fxid, b);
-          smite(b, st.dmg * 1.6, [fx0, fy0]);
-          meleeSlash(b.tx, b.ty, fx0, fy0, 0);
+          smite(b, st.dmg * 1.6, bw);
+          meleeSlash(b.tx, b.ty, bw[0], bw[1], 0);
           break;
         }
-        if (k <= def.dash && b && b.m && !b.ally && !(b.war && b.team === SIDE) && !occ.has(key(p.tx + fx0 * (k - 1), p.ty + fy0 * (k - 1))) && (!G.arena || Hunt.line(p.tx, p.ty, p.tx + fx0 * (k - 1), p.ty + fy0 * (k - 1)))) {
+        if (b && spot) {
           addFx(fxid, p.x, p.y - 26, { scale: 0.6 });
           const x0 = p.x, y0 = p.y;
-          p.tx += fx0 * (k - 1);
-          p.ty += fy0 * (k - 1);
+          p.tx = spot[0];
+          p.ty = spot[1];
           p.x = p.tx * TILE + TILE / 2;
           p.y = p.ty * TILE + TILE - 6;
           p.stepping = false;
           dashFrom(x0, y0);
-          near = [[fx0, fy0]];
+          faceFoe(b);
+          near = DIRS.filter(([dx, dy]) => foeAt(dx, dy));
+          if (!near.length) near = [[p.fdx || 0, p.fdx ? 0 : p.fdy || 1]];
         }
       }
       if (!near.length) return under ? undefined : retry(0.12);
@@ -10989,20 +11221,21 @@ function castNow(skill, st) {
       // 비영승보 and its kind: to a monster in front (the facing way, a lane three tiles wide),
       // landing at its back, still facing on. Nothing ahead, nothing happens: no jumping off
       // somewhere the player did not mean to go.
-      const fx0 = p.fdx || 0, fy0 = fx0 ? 0 : p.fdy || 1;
-      const ahead = G.enemies.filter(e => {
-        const f = (e.tx - p.tx) * fx0 + (e.ty - p.ty) * fy0, side = Math.abs((e.tx - p.tx) * fy0 + (e.ty - p.ty) * fx0);
-        return e.hp > 0 && f >= 1 && f <= st.range && side <= 1;
-      }).sort((a, b) => (b.kind === 'boss') - (a.kind === 'boss') || tdist(a, p) - tdist(b, p)); // (보스 우선: the boss ahead first)
+      // (돌진 겨냥 2026-12-04: the nearest foe in front, not too far — dashFoe —, landing on its near side — dashLand; it used
+      // to land at the back of the first foe of a lane, and the hero turned round to the crowd it had passed)
+      const ahead = [dashFoe(st.range)].filter(Boolean);
       // Nothing ahead: strike one beside the hero where it stands, without moving.
       const e = ahead[0] || DIRS.map(([dx, dy]) => occ.get(key(p.tx + dx, p.ty + dy))).find(b => b && b.m && !b.ally && !(b.war && b.team === SIDE) && b.hp > 0);
       if (!e) return retry(0.25);
-      const bx = e.tx + fx0, by = e.ty + fy0;
+      const land = ahead[0] && tdist(e, p) > 1.5 ? dashLand(e) : null;
+      const bx = land ? land[0] : p.tx, by = land ? land[1] : p.ty;
+      const fx0 = Math.abs(e.tx - bx) >= Math.abs(e.ty - by) ? Math.sign(e.tx - bx) || 1 : 0, fy0 = fx0 ? 0 : Math.sign(e.ty - by) || 1;
+      const bx0 = p.x, by0 = p.y;
       // 연's picture for the way it goes (up, down, left; right the left turned over).
       // (이펙트=판정: its picture on the one it cuts about a body across, and its blows spread over that picture)
       const [bf0, bflip] = dirFx(fxid, skill.id, fx0, fy0), bf = fxFit(bf0, ONE_TILES, 'bl');
       const bgap = Math.max(0.12, Math.min(0.4, fxLife(bf) * 0.8 / (def.count || 1)));
-      if (ahead[0] && !occ.has(key(bx, by)) && !holdGround(bx, by) && (!G.arena || Hunt.line(p.tx, p.ty, bx, by))) {
+      if (land) {
         addFx(bf, p.x, p.y - 26, { scale: 0.7, flip: bflip });
         const x0 = p.x, y0 = p.y;
         p.x = bx * TILE + TILE / 2;
@@ -11011,6 +11244,10 @@ function castNow(skill, st) {
         p.stepping = false;
         dashFrom(x0, y0);
       }
+      faceFoe(e);
+      if (land && def.landInv) p.inv = Math.max(p.inv || 0, def.landInv); // (진섬'연: untouchable a moment where it lands)
+      // 연환 잔영 (차사 진섬'연, data.js ringTrail): red rings of 비사검's 살극 left along the way, each a beat after the last
+      if (def.ringTrail && land) dashTrail(def, st, smite, bx0, by0, p.x, p.y);
       // Its own blows (def.count) on the one it lands by; the targets the 단 add go to others
       // beside it, not again on the same (on a lone boss that tripled the blow).
       // (one picture while it plays, the blows under it: drawn again only once it is gone)
@@ -11232,6 +11469,9 @@ function castNow(skill, st) {
       // A row that carries the hero (파천검무) goes only the way it faces; one that does not
       // (무형검) may strike the row with most monsters. The hero is not turned either way.
       let best = null, most = 0;
+      // (돌진 겨냥: a row that carries the hero goes toward the nearest foe in front — dashFoe —, else the way it faces)
+      const lineFoe = def.dash ? dashFoe(def.depth) : null;
+      if (lineFoe) faceFoe(lineFoe);
       const ways = def.dash ? [[p.fdx || 0, p.fdx ? 0 : p.fdy || 1]] : [[p.fdx, p.fdy], ...DIRS];
       for (const [dx, dy] of ways) {
         if (!dx && !dy) continue;
@@ -11310,21 +11550,11 @@ function castNow(skill, st) {
         projTrail(def, lpj.trail, row, st.dmg, smite);
       }
       afterAt(p.x + dx * len, p.y - 10 + dy * len, dur);
-      if (def.dash) {
-        const x0 = p.x, y0 = p.y;
-        // Through the row to the farthest open tile along it.
-        for (let k = def.depth + 1; k >= 1; k--) {
-          const tx = p.tx + dx * k, ty = p.ty + dy * k;
-          if (occ.has(key(tx, ty)) || holdGround(tx, ty)) continue; // (not past a war's point, not onto red)
-          if (G.arena && !(Hunt.open(tx, ty) && Hunt.line(p.tx, p.ty, tx, ty))) continue; // (이계의 도시: not into or through a wall)
-          p.tx = tx;
-          p.ty = ty;
-          p.x = tx * TILE + TILE / 2;
-          p.y = ty * TILE + TILE - 6;
-          p.stepping = false;
-          break;
-        }
-        dashFrom(x0, y0);
+      if (def.dash && lineFoe && tdist(lineFoe, p) > 1.5) {
+        // (돌진 겨냥 2026-12-04: to the near side of the nearest foe in front, not through the row to its far end — the hero
+        // then turned back to the crowd it had run through)
+        const spot = dashLand(lineFoe);
+        if (spot) tkMoveHero(spot[0], spot[1]);
       }
       break;
     }
@@ -11572,6 +11802,7 @@ function castNow(skill, st) {
     if (G.fxs.length > n && castAt < n) G.fxs.splice(castAt, 0, G.fxs.pop());
   }
   if (SH) return; // (an AI's cast: what follows is the hero's own — its passives, words, sounds, pose)
+  if (used) traitAfter(skill, def); // 연환 (차사 직업 특성)
   // 9차 절섬 (data.js S9: nine): from the 9차 승급, a second cut follows the first
   if (used && def.nine && !st.nine && (promoOf(G.cls.id) >= 9 || (def.jeol9 && G.training))) later(def.nine.at || 0.3, () => { if (!G.dead) cast(skill, { ...st, dmg: st.dmg * def.nine.k, nine: true }); });
   // 명천검파 (원작 9차; 2662에 장면이 없어 패시브, 그림 없음 — data.js mcheon9): every third cast of a 검기 skill goes
@@ -12862,11 +13093,10 @@ const TIER_KINDS = {
   // 영풍진격, 허공답보, 도깨비걸음: a leap to the thickest of the foes in reach, untouchable on the way, and a
   // slam round where it lands.
   charge({ st, def, fxid, smite }) {
-    const p = G.player, e = tkDensest(st.range, 1);
+    // (돌진 겨냥 2026-12-04: the nearest foe in front, not the thickest heap anywhere round — dashFoe, dashLand)
+    const p = G.player, e = dashFoe(st.range);
     if (!e || steering()) return 0.3;
-    const spot = [...DIRS, [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => [e.tx + dx, e.ty + dy])
-      .filter(([x, y]) => free(x, y) && !holdGround(x, y))
-      .sort((a, b) => Math.hypot(a[0] - p.tx, a[1] - p.ty) - Math.hypot(b[0] - p.tx, b[1] - p.ty))[0];
+    const spot = tdist(e, p) > 1.5 ? dashLand(e) : null; // (beside it already: the slam from where it stands)
     if (!spot && tdist(e, p) > (st.radius || 1) + 0.5) return 0.4;
     if (spot && (spot[0] !== p.tx || spot[1] !== p.ty)) {
       addFx(fxid, p.x, p.y - 26, { scale: 0.8 });
@@ -12897,20 +13127,33 @@ const TIER_KINDS = {
   },
   // 참간맹습: foe to foe, the hero landing behind each in turn.
   hop({ st, def, fxid, smite }) {
-    const p = G.player, first = tkNear(p.tx, p.ty, st.range)[0];
+    // (돌진 겨냥 2026-12-04: the first the nearest foe in front — dashFoe —, each next the nearest to the last that lies on
+    // past it rather than back, landing on the near side of each — dashLand; it landed behind each, and turned back)
+    const p = G.player, first = dashFoe(st.range) || tkNear(p.tx, p.ty, 1.5)[0];
     if (!first) return 0.25;
     const seq = [first];
     while (seq.length < st.count) {
-      const nx = tkNear(seq[seq.length - 1].tx, seq[seq.length - 1].ty, 3).find(e => !seq.includes(e));
+      const a = seq.length > 1 ? seq[seq.length - 2] : p, b = seq[seq.length - 1];
+      const on = e => (e.tx - b.tx) * (b.tx - a.tx) + (e.ty - b.ty) * (b.ty - a.ty) >= 0;
+      const near = tkNear(b.tx, b.ty, 3).filter(e => !seq.includes(e));
+      const nx = near.find(on) || near[0];
       if (!nx) break;
       seq.push(nx);
     }
     seq.forEach((e, i) => later(i * 0.13, () => {
       if (e.hp <= 0 || G.dead) return;
       const dx = Math.sign(e.tx - p.tx), dy = Math.sign(e.ty - p.ty);
-      if (!steering()) tkMoveHero(e.tx + dx, e.ty + dy) || tkMoveHero(e.tx - dy, e.ty + dx);
-      const life = fxOnArea(fxFitFall(fxid, ONE_TILES, 'hp'), e), ex = e.tx, ey = e.ty;
-      for (const [t, k] of beatsUnder(life - 0.1)) later(t, () => { for (const b of bodiesAt(ex, ey) || []) if (b.m && !b.ally && b.hp > 0) { smite(b, st.dmg * k, [dx, dy]); if (!t) tkAfflict(b, def); } });
+      if (!steering() && tdist(e, p) > 1.5) {
+        const spot = dashLand(e), x0 = p.x, y0 = p.y;
+        if (spot && tkMoveHero(spot[0], spot[1]) && def.ringTrail) dashTrail(def, st, smite, x0, y0, p.x, p.y);
+      }
+      faceFoe(e);
+      if (def.landInv) p.inv = Math.max(p.inv || 0, def.landInv); // (혼영난섬: untouchable a moment where it lands)
+      const ex = e.tx, ey = e.ty;
+      // (def.radius — 혼영난섬: the cut drawn over the square round the one it lands by, and all of it struck: 보이는 칸 = 맞는 칸)
+      const life = def.radius ? fxAtTile(fxSquare(fxid, def.radius * 2 + 1, 'hpr'), ex, ey, { must: true }) : fxOnArea(fxFitFall(fxid, ONE_TILES, 'hp'), e);
+      const struck = () => def.radius ? around(ex, ey, def.radius) : (bodiesAt(ex, ey) || []).filter(b => b.m && !b.ally && b.hp > 0);
+      for (const [t, k] of beatsUnder((life || 0.5) - 0.1)) later(t, () => { for (const b of struck()) { smite(b, st.dmg * k, [dx, dy]); if (!t) tkAfflict(b, def); } });
       meleeSlash(e.tx, e.ty, dx || 1, dy, i);
     }));
   },
@@ -13261,9 +13504,10 @@ const TIER_KINDS = {
       : foes.slice(0, 16).sort((a, b) => (b.kind === 'boss') - (a.kind === 'boss') || b.maxHp - a.maxHp || a.hp - b.hp)[0];
     const ex = t.tx - p.tx, ey = t.ty - p.ty;
     if (Math.abs(ex) >= Math.abs(ey)) { p.fdx = Math.sign(ex) || 1; p.fdy = 0; p.face = p.fdx; } else { p.fdx = 0; p.fdy = Math.sign(ey); }
-    if (def.dash && tdist(t, p) > 1.5 && !steering()) {
-      const spot = DIRS.map(([dx, dy]) => [t.tx + dx, t.ty + dy]).filter(([x, y]) => free(x, y) && !holdGround(x, y))
-        .sort((a, b) => Math.hypot(a[0] - p.tx, a[1] - p.ty) - Math.hypot(b[0] - p.tx, b[1] - p.ty))[0];
+    // (돌진 겨냥 2026-12-04: it leaps only to one in front and not too far — the boss anywhere in reach — or strikes from where
+    // it stands: a leap to the strongest anywhere round carried the hero to and fro)
+    if (def.dash && tdist(t, p) > 1.5 && !steering() && (t.kind === 'boss' || (aheadOf(t.tx, t.ty) && tdist(t, p) <= DASH_AIM.far + 0.5))) {
+      const spot = dashLand(t);
       if (spot) { tkMoveHero(spot[0], spot[1]); p.inv = Math.max(p.inv || 0, 0.3); }
     }
     let wait = def.delay || 0.18;
@@ -13336,11 +13580,12 @@ const TIER_KINDS = {
     const sx = p.tx, sy = p.ty, w = def.width || 0, len = def.depth * TILE, step = def.step || 0.05;
     // 화혼돌파: the hero goes with it, to the farthest free tile of the way
     if (def.dash && !steering()) {
-      // (through the crowd: the end of the way, or the free tile nearest it)
+      // (돌진 겨냥 2026-12-04: to the near side of the nearest foe along the way, not through the crowd to its end)
       const [dx, dy] = ways[0];
-      const spots = [];
-      for (let k = def.depth; k >= 2; k--) for (const [ox, oy] of [[0, 0], [dy, dx], [-dy, -dx], [dx, dy]]) spots.push([sx + dx * k + ox, sy + dy * k + oy]);
-      for (const [x, y] of spots) if (tkMoveHero(x, y)) { p.inv = Math.max(p.inv || 0, 0.4); break; }
+      let first = null;
+      for (let k = 1; k <= def.depth && !first; k++) first = onTiles([[sx + dx * k, sy + dy * k], [sx + dx * k + dy, sy + dy * k + dx], [sx + dx * k - dy, sy + dy * k - dx]]).find(tkFoe) || null;
+      const spot = first && tdist(first, p) > 1.5 ? dashLand(first) : null;
+      if (spot && tkMoveHero(spot[0], spot[1])) p.inv = Math.max(p.inv || 0, 0.4);
     }
     // 이계의침식: what it raises stays along its way a moment
     // (명천검파: each pulse lays its 검기 along every arm, turned with it — the cross reads whole)
@@ -13701,23 +13946,16 @@ const TIER_KINDS = {
   // life, every `tick` striking what stands inside its round (def.half: the whirl's half width and depth); landing, the
   // hero takes less a moment (설명창: 순간적으로 방어에 최적화 — `guard` for `guardT` s). 이펙트=판정: the whirl.
   sunbo9({ skill, st, def, smite }) {
-    const p = G.player, fx = p.fdx || (p.fdy ? 0 : p.face || 1), fy = fx ? 0 : p.fdy;
-    const ahead = e => {
-      const a = (e.tx - p.tx) * fx + (e.ty - p.ty) * fy, s = Math.abs((e.tx - p.tx) * fy - (e.ty - p.ty) * fx);
-      return a >= 1 && a <= (def.range || 6) && s <= 1 ? a : 0;
-    };
-    const foes = G.enemies.filter(e => tkFoe(e) && ahead(e));
-    if (!foes.length) return 0.3;
-    let t = null, most = -1;
-    for (const e of foes.slice(0, 24)) {
-      const n = around(e.tx, e.ty, 1).length;
-      if (n > most || (n === most && ahead(e) > ahead(t))) { most = n; t = e; }
+    const p = G.player;
+    // (돌진 겨냥 2026-12-04: the nearest foe in front within its reach — dashFoe —, not the thickest heap of a lane that may
+    // lie past the near ones; down on its near side — dashLand)
+    const t = dashFoe(def.range || 6);
+    if (!t) return 0.3;
+    if (!steering() && tdist(t, p) > 1.5) {
+      const spot = dashLand(t);
+      if (spot) tkMoveHero(spot[0], spot[1]);
     }
-    if (!steering()) {
-      // (down on the near side of it, or beside it: the way it faces stays the way it leapt)
-      const spots = [[t.tx - fx, t.ty - fy], [t.tx - fx + fy, t.ty - fy + fx], [t.tx - fx - fy, t.ty - fy - fx], [t.tx + fy, t.ty + fx], [t.tx - fy, t.ty - fx]];
-      for (const [x, y] of spots) if ((x !== p.tx || y !== p.ty) && ahead({ tx: x, ty: y }) && tkMoveHero(x, y)) break;
-    }
+    faceFoe(t);
     p.inv = Math.max(p.inv || 0, 0.35);
     if (def.guard && !(G.buffs.ward9 > G.t + def.guardT)) { G.buffs.ward9 = G.t + def.guardT; G.buffs.ward9K = Math.max(def.guard, G.buffs.ward9 > G.t ? G.buffs.ward9K || 0 : 0); }
     // (its frames at the original's own pace — 3 s, as long as it strikes — not cut to the game's usual 0.11 s a frame)
@@ -13771,8 +14009,13 @@ const TIER_KINDS = {
   // the hero's feet; drawn going left — flipped going right, turned for up and down) sweeps before it, `ahead` tiles more, while
   // its cyan trails stream back over the path. 이펙트=판정: the path and the sweep ahead, `half` tiles to either side, burnt.
   hwahon9({ st, def, smite }) {
+    // (돌진 겨냥 2026-12-04: turned to the nearest foe in front — dashFoe — and charging only to the tile before it, not the
+    // whole six through the crowd; none in front: the sweep from where it stands)
+    const aim = dashFoe(def.depth || 6);
+    if (aim) faceFoe(aim);
     const p = G.player, fx = p.fdx || (p.fdy ? 0 : p.face || 1), fy = fx ? 0 : p.fdy, run = G, sx = p.tx, sy = p.ty;
-    const deep = def.depth || 6, ahead = def.ahead || 2, half = def.half ?? 1;
+    const deep = aim ? Math.max(0, Math.min(def.depth || 6, Math.abs((aim.tx - sx) * fx + (aim.ty - sy) * fy) - 1)) : 0;
+    const ahead = def.ahead || 2, half = def.half ?? 1;
     const row = k => { const out = []; for (let o = -half; o <= half; o++) out.push([sx + fx * k + (fy ? o : 0), sy + fy * k + (fx ? o : 0)]); return out; };
     let any = false;
     for (let k = 1; k <= deep + ahead && !any; k++) any = onTiles(row(k)).length > 0;
@@ -17851,15 +18094,16 @@ function classFlourish(def, skill, st) {
   if (MELEE.has(cls)) {
     // 돌진: to the nearest foe out of reach, once a second and a half, when no blow lands by the hero.
     const beside = DIRS.some(([dx, dy]) => { const b = occ.get(key(p.tx + dx, p.ty + dy)); return b && b.m && !b.ally && !(b.war && b.team === SIDE); });
-    if (near && !beside && !p.stepping && !steering() && !dashLocked() && G.t - (G.dashAt || -9) > (G.dashUsed ? 3 : 1.5) && tdist(near, p) <= 5 && closeIn(def)) {
-      const spot = leapSpot(near);
+    // (돌진 겨냥 2026-12-04: only to one in front — dashFoe; the nearest anywhere round sent the hero back and forth)
+    const ahead = near && dashFoe(5);
+    if (ahead && !beside && !p.stepping && !steering() && !dashLocked() && G.t - (G.dashAt || -9) > (G.dashUsed ? 3 : 1.5) && tdist(ahead, p) <= 5 && closeIn(def)) {
+      const spot = dashLand(ahead, true);
       if (spot) {
         G.dashAt = G.t;
         // Landing in the crowd, the hero is untouchable for a moment (it chose the fight, not the blows).
         p.inv = Math.max(p.inv, 0.5);
         leapTo(spot[0], spot[1]);
-        const dx = near.tx - p.tx, dy = near.ty - p.ty;
-        if (Math.abs(dx) >= Math.abs(dy)) { p.fdx = Math.sign(dx) || 1; p.fdy = 0; p.face = p.fdx; } else { p.fdx = 0; p.fdy = Math.sign(dy); }
+        faceFoe(ahead);
       }
     }
     return;
@@ -17904,6 +18148,54 @@ function drawYeonStatus() {
   ctx.fillStyle = 'rgb(62,180,60)';
   ctx.fillRect(0, canvas.height - 3 * d, canvas.width * Math.min(1, p.xp / p.next), 3 * d);
   xpShine(0, canvas.height - 3 * d, canvas.width, 3 * d);
+  ctx.restore();
+}
+
+/**
+ * 직업 특성 (data.js CLASS_TRAIT) on the HUD, right of the health and 마력 bars: its name and what it holds now — pips for
+ * stacks (투지, 급소, 돌파, 연환), a bar for a gauge (조준, 광폭, 연타, the 도사's 보호막), a lit word for a window (천기 연계,
+ * 광폭화) — so the player sees it working. Canvas only.
+ */
+function drawTrait() {
+  const C = traitOf();
+  if (!C || !document.body.classList.contains('yeon') || G.dead) return;
+  const T = TR(), p = G.player, id = G.cls.id, cr = boxOf(canvas), d = canvas.width / cr.width;
+  const x = 194 * d, y = 8 * d, w = 112 * d, h = 38 * d;
+  let k = 0, pips = 0, lit = 0, word = '', col = '#ffd27a';
+  if (id === 'warrior') { pips = C.max; lit = T.n; col = '#ff9a4a'; word = `+${Math.round(T.n * C.per * 100)}%`; }
+  else if (id === 'rogue') { const n = G.t <= T.until ? T.n : 0; pips = C.max; lit = n; col = '#ff6a6a'; word = n ? `치명 +${Math.round(n * C.per * 100)}%` : ''; }
+  else if (id === 'lancer') { pips = C.max; lit = T.n; col = '#ffe08a'; word = T.n ? `+${Math.round(T.n * C.per * 100)}%` : ''; }
+  else if (id === 'reaper') { const live = T.live && G.t - (T.chainAt || -9) < 2; pips = C.max; lit = live ? T.chain : 0; col = '#ff4a3a'; word = live ? `연환 ${T.chain}` : ''; }
+  else if (id === 'monk') { const n = G.t - T.at <= C.gap ? T.n : 0; k = n / C.max; col = '#ffb070'; word = n ? `${n}연타 +${(n * C.per * 100).toFixed(1)}%` : ''; }
+  else if (id === 'archer') { k = T.aim; col = '#bfe8ff'; word = T.aim >= 1 ? '조준 완료' : ''; }
+  else if (id === 'magus') { const on = T.until > G.t; k = on ? (T.until - G.t) / C.dur : T.gauge; col = on ? '#ff5ad0' : '#c890ff'; word = on ? '광폭화' : ''; }
+  else if (id === 'poet') { const on = T.shield > 0 && G.t < T.shieldUntil; k = on ? T.shield / (p.maxHp * C.cap) : 0; col = '#9ad8ff'; word = on ? shownNum(T.shield) : ''; }
+  else if (id === 'celestial') { const on = G.t - T.dive <= C.win; k = on ? 1 - (G.t - T.dive) / C.win : 0; col = '#a8e8ff'; word = on ? '연계' : ''; }
+  else if (id === 'mage') { let n = 0; for (const e of G.enemies) if (e.trMark && e.trMark.until > G.t) n++; k = Math.min(1, n / 20); col = '#c8a0ff'; word = n ? `각인 ${n}` : ''; }
+  else if (id === 'dokkaebi') { const on = G.t - TR().saidAt < 0.6; k = on ? 1 : 0; col = '#ffd84a'; word = on ? '뚝딱!' : `${Math.round(C.chance * 100)}%`; }
+  ctx.save();
+  ctx.fillStyle = 'rgba(14,10,8,0.55)';
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = 'rgba(200,160,90,0.8)';
+  ctx.lineWidth = d;
+  ctx.strokeRect(x + 0.5 * d, y + 0.5 * d, w - d, h - d);
+  ctx.font = `bold ${Math.round(9.5 * d)}px G9`;
+  ctx.textAlign = 'left';
+  outline(`특성 ${C.name}`, x + 5 * d, y + 11 * d, '#f0e0c0');
+  if (word) { ctx.font = `bold ${Math.round(8.5 * d)}px G9`; outline(word, x + 5 * d, y + 34 * d, col); }
+  const by = y + 15 * d, bw = w - 10 * d, bh = 7 * d;
+  if (pips) {
+    const g = 2 * d, pw = (bw - g * (pips - 1)) / pips;
+    for (let i = 0; i < pips; i++) {
+      ctx.fillStyle = i < lit ? col : 'rgba(255,255,255,0.14)';
+      ctx.fillRect(x + 5 * d + i * (pw + g), by, pw, bh);
+    }
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.fillRect(x + 5 * d, by, bw, bh);
+    ctx.fillStyle = col;
+    ctx.fillRect(x + 5 * d, by, bw * Math.max(0, Math.min(1, k)), bh);
+  }
   ctx.restore();
 }
 
@@ -18760,7 +19052,9 @@ const WAR_INV = 0.1;
 function heal(n, sound, quiet = false) {
   if (SH) return; // (an AI's cast mends by its own rule)
   const p = G.player;
-  n = Math.min(n * healK() * (1 + (p.style ? p.style.support * STYLE.support.heal : 0)), p.maxHp - p.hp);
+  const raw = n * healK() * (1 + (p.style ? p.style.support * STYLE.support.heal : 0));
+  n = Math.min(raw, p.maxHp - p.hp);
+  if (raw > n) traitOverheal(raw - Math.max(0, n)); // 넘치는 기원 (도사)
   if (n <= 0) return;
   p.hp += n;
   healText(p, n);
@@ -19091,7 +19385,7 @@ const SIGNATURE = { rogue: 'r_stealth' };
 // (도적 손질 2026-11-28: the 도적's strikes are dashes — 비영승보·백호검무·이기어검·은형참절도·멸화의검 are kind 'blink' with blows of
 // their own — and the 자동 선택 took them for a caster's step (3): a 도적 went into 하월·사휘도 on 뇌진주 alone, 70 a second, and fell
 // in a minute. A 도적's striking dash is an attack.)
-const cardAttack = d => !SUPPORT_KINDS.has(d.kind) || (d.kind === 'blink' && d.dmg > 0 && G.cls.id === 'rogue');
+const cardAttack = d => !SUPPORT_KINDS.has(d.kind) || (d.kind === 'blink' && d.dmg > 0 && (G.cls.id === 'rogue' || G.cls.id === 'reaper'));
 function cardScore(o) {
   const p = G.player, low = p.hp < p.maxHp * 0.45;
   const attacks = G.skills.filter(s => cardAttack(SKILLS[s.id])).length;
@@ -21814,6 +22108,7 @@ function render(now) {
   if (shown.warBar !== warBar) { shown.warBar = warBar; document.body.classList.toggle('war-bar', warBar); boxes.clear(); }
   drawSkillBar();
   drawYeonStatus();
+  drawTrait(); // 직업 특성
   drawChain();
   drawLootFeed();
   drawBattleInfo();
@@ -22569,7 +22864,9 @@ function syncUlt() {
   // then the spells learned.
   const effects = [['power', '공격력증가'], ['stealth', '투명'], ['ambushF', '암습 여세'], ['guard', '금강불체'], ['shield', '보호막']]
     .filter(([k]) => G.buffs[k] > G.t).map(([k, n]) => `<span>${n} <b>${Math.ceil(G.buffs[k] - G.t)}초</b></span>`);
-  const magic = effects.join('') + G.skills.map(s => `<span>${skillName(s.id, s.lv)} <b>${s.lv}단</b></span>`).join('');
+  // (직업 특성 first: its name, what it does on a long press or hover)
+  const trait = traitOf(), traitLine = trait ? `<span title="${trait.desc}">특성 ${trait.name} <b>직업</b></span>` : '';
+  const magic = traitLine + effects.join('') + G.skills.map(s => `<span>${skillName(s.id, s.lv)} <b>${s.lv}단</b></span>`).join('');
   if (shown.magic !== magic) {
     shown.magic = magic;
     $('#magic').innerHTML = magic;

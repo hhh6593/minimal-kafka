@@ -81,6 +81,40 @@ export const CLASS_FEEL = {
   poet: { kick: 3, kickT: 0.1, rate: 1.16, crit: 0.05, stop: 0, fly: 0.9 },
 };
 
+// 직업 특성 (2026-12-04, 사용자 "저런 재사용 초기화처럼 각 캐릭터 개성에 맞는 추가적인 스킬의 특성이 더 필요함"; docs/9cha_rules.md 직업
+// 특성): one mechanic of its own a class, from the first level, shown on the HUD (game.js drawTrait) and the class card. Each
+// small on purpose (a hunt's clear and a raid's win only a little changed, measured): not the class's 9차 passives (those stay,
+// tied to their skills), nor the 도적's 투명·암습 (its 급소 builds on it). game.js traitOf / traitMight / traitCast.
+//   warrior 투지: struck or striking, a stack (at most `max`, one in `gap` s); `per` more damage a stack; `idle` s without a
+//     fight and they fall away one a second.
+//   rogue 급소: a 치명타 that fells a foe gives a stack for `dur` s (at most `max`): `per` more 치명타 chance a stack; the 암습 out
+//     of 투명 fills them all.
+//   mage 저주 각인: a 주술사's spell leaves a mark on what it strikes (at most `max`, `dur` s): `per` more damage from the
+//     주술사 a mark.
+//   poet 넘치는 기원: healing past full becomes a shield (at most `cap` of life, `dur` s).
+//   archer 조준: standing still fills the aim over `full` s; full, the next striking skill is `k` stronger.
+//   lancer 돌파: every tile walked or carried a stack (at most `max`); the next striking skill spends them, `per` a stack.
+//   monk 연타: blows landed within `gap` s of each other count up (at most `max`): `per` more damage a count; a gap ends it.
+//   magus 광폭: the skills that strike fill the gauge by `fill` a cast; full, `dur` s of 광폭화: every skill's wait runs `haste`
+//     quicker.
+//   celestial 천기 연계: a 질주 skill (the branch that dives in) makes the 천벌 skills cast within `win` s `k` stronger.
+//   dokkaebi 뚝딱: a striking skill's blow is, `chance` of the time, `k` times as hard (뚝딱!).
+//   reaper 연환: 진섬'연 and 혼영난섬 (`ids`) are, `chance` of the time, ready again at once — `max` times running; `sig` is
+//     in every fight's kit.
+export const CLASS_TRAIT = {
+  warrior: { name: '투지', desc: '맞거나 벨 때마다 투지가 쌓인다(최대 5). 투지 하나에 주는 피해 1.2% 증가. 4초 동안 싸우지 않으면 줄어든다', max: 5, per: 0.012, gap: 0.4, idle: 4 },
+  rogue: { name: '급소', desc: '치명타로 몬스터를 쓰러뜨리면 급소가 쌓인다(최대 5, 3초). 급소 하나에 치명타 확률 1.5% 증가. 투명에서 나오는 암습은 급소를 가득 채운다', max: 5, per: 0.015, dur: 3 },
+  mage: { name: '저주 각인', desc: '주술사의 기술에 맞은 몬스터에 저주 각인이 새겨진다(최대 4겹, 5초). 한 겹에 주술사에게 받는 피해 1.5% 증가', max: 4, per: 0.015, dur: 5 },
+  poet: { name: '넘치는 기원', desc: '체력이 가득 차 넘친 회복은 보호막이 된다(최대 체력의 15%까지, 6초)', cap: 0.15, dur: 6 },
+  archer: { name: '조준', desc: '제자리에 서 있으면 1.2초에 걸쳐 조준이 차오른다. 다 찬 조준은 다음 공격 기술의 피해를 25% 늘리고 사라진다', full: 1.2, k: 0.25 },
+  lancer: { name: '돌파', desc: '걷거나 돌진한 칸마다 돌파가 쌓인다(최대 6). 다음 공격 기술이 돌파를 모두 써서 하나에 피해 4% 증가', max: 6, per: 0.04 },
+  monk: { name: '연타', desc: '1.5초 안에 잇달아 칠 때마다 연타가 오른다(최대 30). 연타 하나에 주는 피해 0.2% 증가, 끊기면 처음부터', max: 30, per: 0.002, gap: 1.5 },
+  magus: { name: '광폭', desc: '공격 기술을 쓸 때마다 광폭 게이지가 찬다(스물다섯 번에 가득). 가득 차면 5초 동안 광폭화하여 모든 기술이 20% 빨리 돈다', fill: 0.04, dur: 5, haste: 0.2 },
+  celestial: { name: '천기 연계', desc: '질주 기술로 뛰어든 뒤 3초 안에 쓰는 천벌 기술의 피해가 20% 늘어난다', win: 3, k: 0.2 },
+  dokkaebi: { name: '뚝딱', desc: '공격 기술의 일격이 7% 확률로 뚝딱 터져 피해가 1.8배가 된다', chance: 0.07, k: 1.8 },
+  reaper: { name: '연환', desc: '진섬\'연과 혼영난섬을 쓰면 35% 확률로 재사용 대기가 곧바로 끝난다. 세 번까지 잇달아 터진다', chance: 0.35, max: 3, ids: ['rp_flash', 'rp_phantom'], wait: 0.22, sig: 'rp_flash' },
+};
+
 // Spell tiers: a skill's name grows with its level, the way Baram's spells come in grades.
 const FIRE = ['화염주', '화염주', '화영열주', '화영열주', '화열참주', '화열참주', '진 화열참주', '극진 화열참주'];
 const tier = base => ['', '', ' 2차', ' 2차', ' 3차', ' 3차', ' 4차', ' 5차'].map(t => base + t);
@@ -1791,6 +1825,30 @@ SKILLS.dk_honbul = { name: '불길한혼불', kind: 'passive', retired: true, wa
 SKILL_ALIAS.dk_honbul = 'dk_hwahon';
 SKILLS.dk_hwahon.desc += '. 9차 패시브 불길한혼불: 둘레의 몬스터에 혼불이 붙고, 불 기술을 쓰면 터져 둘레를 친다';
 for (const id of ['r_tudo', 'm_seonsim', 'cl_shatter', 'md_manafill', 'dk_wisp3', 'l_reflect', 'p_seongi']) Object.assign(SKILLS[id], { promo: 8, req: 30 });
+// 차사 개편 (2026-12-04, 사용자 "차사 스킬이 너무 단조롭고, 칼을 쓰는 캐릭인데 안 어울리는 불이 번지는 범위기들만 있고 주술사랑 비슷한
+// 느낌임. 원작 연에서는 붉은 원 여러 개가 잔상처럼 돌진하는 곳으로 따라오는 스킬이 있었고, 확률적으로 재사용 쿨타임 초기화가 최대 몇 회까지
+// 터져서 쉭쉭 이동하는 스타일리시함이 있었는데"; docs/9cha_rules.md 차사 개편). Only the 차사's own 연 pictures:
+//   진섬'연 (rp_flash) — the signature: to the nearest foe in front (game.js 돌진 겨냥), the red rings of the 차사's 살극
+//     (o_rp_bisa, 원작 2662 IMG79) coming after along the way and cutting what they pass (ringTrail, ringK), and 연환 (CLASS_TRAIT
+//     reaper): 35% that it is ready again at once, up to three times running. Every 차사 kit carries it (game.js buildIds).
+//   무간업화 (rp_inferno, a burning field like the 주술사's) out: its place in 3차 the new 혼영난섬 — foe to foe in front, the red
+//     rings after each leap, 살극's red cuts (k_rp_deadly) on each.
+//   폭화분격 (rp_bomb, a fire god's seal and burn) → 혼백낙인: the red ring of 살극 closes on three foes and cuts them and round
+//     them (k_rp_deadly); no burn.
+Object.assign(SKILLS.rp_flash, { dmg: 18, cd: 2.2, range: 5, count: 2, ringTrail: 'o_rp_bisa', ringK: 0.35, ringGap: 0.045, landInv: 0.25,
+  desc: '앞쪽의 가장 가까운 몬스터 곁으로 번쩍 파고들어 두 번 벤다. 지나온 길을 붉은 잔영의 고리가 따라오며 벤다. 연환: 쓸 때마다 35% 확률로 곧바로 다시 쓸 수 있고, 세 번까지 잇달아 터진다' });
+SKILLS.rp_phantom = { promo: 3, cls: 'reaper', req: 14, name: '혼영난섬', kind: 'hop', fx: 'k_rp_deadly', yeon: true, dmg: 20, cd: 3.4, range: 5, count: 3, radius: 1,
+  ringTrail: 'o_rp_bisa', ringK: 0.3, ringGap: 0.04, landInv: 0.3, ck: 'blink',
+  desc: '앞쪽의 몬스터에서 몬스터로 셋까지 옮겨 다니며 살극의 붉은 칼날로 그 몬스터와 둘레 한 칸을 벤다. 옮겨 갈 때마다 붉은 잔영의 고리가 따라오고, 내려서는 순간 잠시 공격받지 않는다' };
+Object.assign(SKILLS.rp_inferno, { retired: true, was: 'reaper', cls: '-', pre: undefined, up: undefined });
+SKILL_ALIAS.rp_inferno = 'rp_phantom';
+Object.assign(SKILLS.rp_bomb, { name: '혼백낙인', fx: 'o_rp_bisa', fx2: 'k_rp_deadly', dot: undefined, fxs: null, tint: null, modern: null,
+  desc: '몬스터 셋에 살극의 붉은 고리를 새긴다. 1.4초 뒤 고리가 닫히며 그 몬스터와 둘레를 벤다' });
+BRANCHES.reaper[0].ids.push('rp_phantom');
+BRANCHES.reaper[0].note = '베고 파고든다, 붉은 잔영을 끌며';
+BRANCHES.reaper[1].note = '혼을 쏘고 묶는다';
+CLASSES.find(c => c.id === 'reaper').desc = '저승의 백도를 든 근접 격수. 붉은 잔영을 끌며 몬스터 사이를 쉭쉭 파고들어 벤다.';
+
 export const S9_IDS = Object.keys(S9).concat();
 
 // The lines (계열) without the merged ones; a spell after a merged one comes after the one it became.
