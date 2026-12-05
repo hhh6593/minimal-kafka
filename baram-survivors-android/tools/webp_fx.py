@@ -40,7 +40,7 @@ def main():
             if max(im.size) > 16383:  # WebP's limit: keep the PNG
                 continue
             if name.startswith('o_'):
-                im.save(dst, 'WEBP', lossless=True, method=4)
+                im.save(dst, 'WEBP', lossless=True, method=6, quality=100)  # (최대 압축 노력: APK 400MiB 한도)
             else:
                 im.save(dst, 'WEBP', quality=90, alpha_quality=90, method=4)
         if os.path.getsize(dst) >= size:
