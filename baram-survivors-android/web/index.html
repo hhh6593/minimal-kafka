@@ -350,6 +350,10 @@
     #train-meter { line-height: 11px; }
   }
   #talk { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: 70px; /* (소리 조절 두 줄 위로: 2026-12-05 사용자 "말걸기랑 효과 배경음 조절 버튼이 서로 겹침") */ min-width: 0; padding: 10px 16px; }
+  /* 투기장 (2026-12-05): its keys where the talk key is, one over another */
+  #arena-ui { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: 70px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  #arena-ui .btn { min-width: 0; padding: 8px 14px; }
+  #arena-ui #arena-skill { padding: 12px 20px; background: #e8b860; }
   /* 조합 window: tabs, the list of the tab, and the chosen recipe in full. */
   #forge { position: fixed; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .6); }
   #forge[hidden] { display: none; }
@@ -1187,6 +1191,7 @@
   <button id="town-back" class="btn">직업 선택</button>
   <div class="town-tip">끌어서 이동, 마을 사람 곁에서 대화, 왼쪽 단추로 바로 이동</div>
   <button id="talk" class="btn" hidden></button>
+  <div id="arena-ui" hidden><button class="btn" id="arena-skill" hidden>기술</button><button class="btn" id="arena-join">싸움에 끼기</button><button class="btn" id="arena-out">마을로</button></div>
   <!-- (마을 메뉴 정리 2026-12-05: 열세 줄을 무리 넷으로: 사냥·정비·기록·이동, 드물게 쓰는 수련장·동료·주막은 「더 보기」 아래) -->
   <div id="town-quick">
     <button class="btn" id="town-last" data-go="last" hidden></button>
@@ -1194,7 +1199,7 @@
     <div class="tq-row"><span class="tq-h">정비</span><button class="btn" data-go="smith">장비</button><button class="btn" data-go="merchant">상점</button><button class="btn" data-go="coordi">코디</button></div>
     <div class="tq-row"><span class="tq-h">기록</span><button class="btn" data-go="clerk">의뢰</button><button class="btn" data-go="codex">요괴 도감</button></div>
     <div class="tq-row"><span class="tq-h">이동</span><button class="btn" data-go="towns">마을 이동</button><button class="btn" id="tq-more-btn">더 보기 ▾</button></div>
-    <div class="tq-row tq-more" id="tq-more" hidden><span class="tq-h">그밖</span><button class="btn" data-go="training">수련장</button><button class="btn" data-go="party">동료</button><button class="btn" data-go="inn">주막</button></div>
+    <div class="tq-row tq-more" id="tq-more" hidden><span class="tq-h">그밖</span><button class="btn" data-go="training">수련장</button><button class="btn" data-go="arena">투기장</button><button class="btn" data-go="party">동료</button><button class="btn" data-go="inn">주막</button></div>
   </div>
   <div id="town-sound"><button class="btn snd" data-sound="bgm"></button><button class="btn snd" data-sound="sfx"></button></div>
 </div>
