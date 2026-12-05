@@ -15,6 +15,7 @@ export { CITY, CITY_TIER, CITY_GROUNDS, CITY_ROLES } from './city.js';
 import { SOURCE_GYEOK, CRAFT_GYEOK, LATE_SOURCE_GYEOK, NEW_GEAR_GYEOK, NEW_GEAR_TIER } from './gyeok.js';
 import { ARMORY } from './armory.js';
 import { CAPES, capeNames } from './capes.js';
+import { MYEONGPUM, myeongpumNames } from './myeongpum.js';
 export { MUSIN_SET, musinSetOf } from './armory.js';
 
 // The name each source gives its specials.
@@ -671,6 +672,20 @@ for (const c of CAPES) {
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
   for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);
+}
+// 명품의 (2026-12-05, myeongpum.js): 직업마다 원작 명품의 한 벌(의상 + 등, 궁사는 안대) — 용무기 백 뒤, 맨 끝(저장된 자리·아이디는 하나도 안 움직임).
+// 대장장이 조합(타계 마령굴 정복 뒤)과 혼돈의 명부도·지하국대적·선계 레이드 보스의 드문 스페셜 몫. 그 직업만(only).
+for (const c of MYEONGPUM) {
+  CRAFTS.push(c);
+  const sp = { id: c.id, src: 'craft', srcName: '대장장이 조합, 혼돈의 명부도, 지하국대적 레이드, 선계 레이드의 보스가 드물게 떨어뜨림', raid: false, craft: c, kind: c.kind,
+    opt: OPT(c.opt), rank: 0, gyeok: null, base: c.base, worn: c.worn };
+  SPECIALS.push(sp);
+  SPECIAL[c.id] = sp;
+  for (const k of c.only) specialBase(sp, k);
+}
+/** The pictures of the 명품의 pieces (tools/myeongpum_assets.py icons). */
+export function myeongpumPictures() {
+  return myeongpumNames();
 }
 /** The pictures of the 이계의 도시 pieces (tools/city_assets.py icons). */
 export function cityPictures() {
