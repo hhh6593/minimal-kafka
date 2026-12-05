@@ -311,7 +311,7 @@ function cast(s, b, def) {
   s.stat.n++;
   (s.stat.kinds = s.stat.kinds || {})[def.t] = ((s.stat.kinds || {})[def.t] || 0) + 1;
   // the cast: its name on the bar, a banner, the boss's words
-  A.banner(`${g.boss.name}: ${def.name}`);
+  // (the cast's name is on the boss panel's cast bar: no banner over the field for it — 레이드 HUD 정리)
   b.bubble = { text: `${def.name}!`, t };
   if (def.line) A.bossLine(def.line);
   b.windup = m.at;
