@@ -27,6 +27,8 @@ const mpOwned = it => {
   if (!it || !it.mp) return false;
   const s = state();
   if (s.mp && s.mp[it.id]) return true;
+  // (무한장 열쇠교환상에서 열쇠로 바꾼 코디: progress.costume.mpKey[id], 장비는 주지 않고 모습만)
+  if (s.mpKey && s.mpKey[it.id]) return true;
   // (계정 공용: 어느 직업이든 그 장비를 한 번 가지면 모든 직업의 코디로 열림)
   const inv = A.progress().inv || {};
   if (!Object.values(inv).some(b => Array.isArray(b) && b.includes('sp:' + it.mp.gear))) return false;
@@ -327,6 +329,25 @@ export function ownsCostume(id) {
   // (명품의: 그 장비를 그 직업 가방에 가졌을 때 — progress.inv[직업]의 'sp:<장비 id>')
   if (it && it.mp) return mpOwned(it);
   return id === HIDE || isFree(it) || !!state().own[id];
+}
+/** 명품의 코디가 열린 길: 'gear'(그 장비를 가졌던 적이 있음), 'key'(무한장 열쇠로 교환), '' (아직). */
+export function mpLookHow(id) {
+  const it = costumeItems()[id];
+  if (!it || !it.mp) return '';
+  const s = state();
+  if (s.mpKey && s.mpKey[id]) return 'key';
+  return mpOwned(it) ? 'gear' : '';
+}
+/** 무한장 열쇠교환상: 명품의 코디 하나를 모습만 연다(장비와 수치는 주지 않음). 이미 열렸으면 false. */
+export function mpLookUnlock(id) {
+  const it = costumeItems()[id];
+  if (!it || !it.mp || mpOwned(it)) return false;
+  const s = state();
+  s.mpKey = s.mpKey && typeof s.mpKey === 'object' ? s.mpKey : {};
+  s.mpKey[id] = 1;
+  version++;
+  A.save();
+  return true;
 }
 /** How many are owned (the list need not be read yet: 코디 수집 counts from the save). */
 export function ownedCount() { return Object.keys(state().own).length; }
@@ -987,7 +1008,7 @@ function repaint(cls) {
 function howToGet(it, inShop) {
   const g = GRADES[it.grade];
   if (it.musin) return `${it.musin.gate} 승리 시 획득(남녀, 모든 직업 공용)`;
-  if (it.mp) return `같은 이름의 명품의 장비(${CLS_NAME[it.mp.cls] || ''} 장비, 대장장이 조합이나 드물게 보스)를 어느 직업이든 한 번 가지면 모든 직업이 코디로 늘 입을 수 있음. 상점과 뽑기에는 없음`;
+  if (it.mp) return `같은 이름의 명품의 장비(${CLS_NAME[it.mp.cls] || ''} 장비, 대장장이 조합이나 드물게 보스)를 어느 직업이든 한 번 가지면 모든 직업이 코디로 늘 입을 수 있음. 무한장 로비의 열쇠교환상에서 무한장 열쇠로 모습만 바꿀 수도 있음(장비 능력치는 없음). 코디 상점과 뽑기에는 없음`;
   if (it.peril) return `위험도 ${ROMAN_C[it.peril]} 이상으로 사냥터를 정복할 때만 획득(그 위험도의 첫 정복은 확정). 상점과 뽑기에는 없음`;
   if (it.grade <= 1) return `${A.won(g.gold)}에 구매`;
   if (it.grade <= 3) return inShop ? `상점 진열 중: 레이드주화 ${g.coins}개` : '상점 진열(6시간마다 바뀜), 뽑기, 레이드, 대항전, 보스에서 얻습니다';

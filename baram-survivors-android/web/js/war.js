@@ -13144,7 +13144,7 @@ function muhanSetup() {
     feed: [], ghosts: [], crates: [], zones: [], bodies: [], squads: [], nextId: 1, flow: new Map(), sndT: 0, shoutT: 0, fxN: 0, round: 1, gateDown: false,
     map: { cols: mp.cols, rows: mp.rows, w: mp.w, h: mp.h, chunk: mp.chunk, ext: mp.ext, walk: Uint8Array.from(mp.walk.join(''), c => (c === '.' ? 1 : 0)) },
     heroDmgK: 1, roleK: 1, thinkIdx: 0, lastCmd: ids.map(() => 0), cmdSaid: 0, events: [], calls: {},
-    looks: pendingWar.looks || {}, joined: false, run: { ko: 0, streak: 0, honor: 0 },
+    looks: pendingWar.looks || {}, joined: false, run: { ko: 0, streak: 0, honor: 0, keys: 0 },
     mhWatch: [], mhPend: [], heroDot: null, mhEvt: null,
     mhStat: { styles: { brawl: 0, ambush: 0, dot: 0 }, hide: 0, burst: 0, burstHero: 0, dot: 0, dotHero: 0, dotTicks: 0, kite: 0, left: 0, came: 0, watchIn: 0, watchOut: 0, koBy: {}, heroKoBy: {} },
   };
@@ -13534,7 +13534,10 @@ function muhanFall(W, f, by) {
   W.run.streak++;
   const got = A.muhanKo ? A.muhanKo(f, W.run, W.heroCp) : 0;
   W.run.honor += got;
-  if (got > 0) A.floatText(f.x, f.y - 70, `명예 +${got}`, '#ffd860');
+  // (무한장 열쇠: game.js muhanKo가 이 처치의 몫을 run.keyGot에)
+  const key = W.run.keyGot || 0;
+  W.run.keyGot = 0;
+  if (got > 0 || key) A.floatText(f.x, f.y - 70, `명예 +${got}${key ? `  열쇠 +${key}` : ''}`, '#ffd860');
   if (A.audio && G.t - (W.koSnd || -9) > 0.4) { W.koSnd = G.t; A.audio().play('win'); }
 }
 
@@ -13560,7 +13563,7 @@ function muhanHud(G, W) {
   ctx.textAlign = 'center';
   const n = W.bodies.filter(b => !b.dead).length, nw = W.mhWatch.filter(w => !w.out).length;
   const dot = W.heroDot ? (W.heroDot.kind === 'burn' ? '  화상!' : '  중독!') : '';
-  const line = W.joined ? `전투 중  처치 ${W.run.ko}  명예 +${W.run.honor}${dot}` : G.dead ? '사망했습니다..' : `관전 중  싸우는 수행자 ${n}명  구경꾼 ${nw}명`;
+  const line = W.joined ? `전투 중  처치 ${W.run.ko}  명예 +${W.run.honor}  열쇠 +${W.run.keys || 0}${dot}` : G.dead ? '사망했습니다..' : `관전 중  싸우는 수행자 ${n}명  구경꾼 ${nw}명`;
   ctx.font = `bold ${Math.round(11 * u)}px G11`;
   const w = ctx.measureText(line).width + 16 * u, x = cw / 2, y = 6 * u;
   ctx.fillStyle = 'rgba(30,16,8,0.82)';

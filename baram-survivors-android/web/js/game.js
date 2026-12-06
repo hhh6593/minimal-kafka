@@ -15,12 +15,13 @@ import { tgInit, tgReady, tgTiles, tgEdges, tgEdgesOf, tgOrder } from './telegra
 import { applySetForms, castingOf, castFrame } from './setform.js'; // 세트옷 몬스터 (2026-12-05): 스타일룸 변신 모습의 보스
 import * as Abyss from './abyss.js'; // 심연 개편 (2026-11-28): 빛 지도·봉인된 보스 방·피의 제단
 import { CITY_ROLES, CITY_GROUNDS } from './city.js';
+import { MP_CLASSES } from './myeongpum.js'; // 무한장 열쇠교환상: 명품의 한 벌의 이름
 import { CAPE_DROP, CAPE_GLOW } from './capes.js'; // 화려한 망토 (2026-11-29): 보스 드랍·위 단계의 빛
 import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, guildOf, raidAffixLine } from './league.js';
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
 import { TITLE_FX, TITLE_LOOK, FX_KIND, titleDef, titleLook, titleFxText, titleK, titleHtml, AI_TITLES } from './titles.js';
 import { CODEX_REGIONS, CODEX_NEED, CODEX_STEPS, CODEX_MILES, codexStars, codexStep } from './codex.js'; // 요괴 도감 (docs/9cha_rules.md) // 칭호: 모양, 효과 (docs/9cha_rules.md 칭호)
-import { initCostume, bindCoordi, openCoordi, wornCostume, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, dropDyed, releaseCostume } from './costume.js';
+import { initCostume, bindCoordi, openCoordi, wornCostume, mpLookHow, mpLookUnlock, KINDS as COS_KINDS, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, dropDyed, releaseCostume } from './costume.js';
 import {
   SPECIALS, SPECIAL, OPTIONS, KIND_NAME, specialBase, specialName, specialPower, tierSources, raidOf,
   MATS, craftRecipe, STAR_MAX, starCost, CRAFTS, starMats, matCount, DRAGON_MAX, dragonName, craftPicture,
@@ -4850,7 +4851,7 @@ function codexItems(cls) {
     // 현대 총 (craft.egg): 조합이 없는데 '대장장이 조합: + 0전'으로 읽혔다 — 떨어지는 곳으로
     if (sp.craft && sp.craft.egg) from = gunSource(sp.craft);
     // 명품의 (myeongpum.js): 조합이 주된 길, 그 땅·레이드 보스의 드문 스페셜 몫
-    if (sp.craft && sp.craft.myeongpum) from = `명품의 한 벌 (장비와 코디 둘 다), ${from}, 또는 ${sp.craft.dropFrom.map(needsName).join(', ')} 보스가 드물게`;
+    if (sp.craft && sp.craft.myeongpum) from = `명품의 한 벌 (장비와 코디 둘 다), ${from}, 또는 ${sp.craft.dropFrom.map(needsName).join(', ')} 보스가 드물게 (코디 모습만은 무한장 열쇠교환상에서도)`;
     out.push({ sp, grade: sp.craft && !sp.craft.special && !sp.craft.egg ? 'craft' : 'special', tag: sp.craft && sp.craft.egg ? '드랍 전용' : sp.craft && sp.craft.myeongpum ? '명품의' : undefined, kind: sp.kind, name: specialName(sp, cls.id),
       icon: pieceIcon(cls, sp.kind, t, sp.id) || picture(craftPicture(sp, cls.id, b.includes('sp:' + sp.id) ? starOf(cls, 'sp:' + sp.id) : 1)),
       pow: specialPower(sp, cls.id), owned: b.includes('sp:' + sp.id), from,
@@ -19035,6 +19036,10 @@ const MUHAN_TIERS = [
   { at: 3000, name: '결투에 굶주린', k: 32 }, { at: 4000, name: '명예로운 승부사', k: 16 }, { at: 5000, name: '전투의 악귀', k: 16 }, { at: 6000, name: '무한장의 패자', k: 16 },
 ];
 const MUHAN_HALL = 'muhan_hall';
+// 무한장 열쇠 (2026-12-06 사용자 "무한장 열쇠로 명품의 교환하는 기능 넣어"): 싸움방에서 쓰러뜨린 상대 하나에 MH_KEY.ko개, 한 목숨에
+// MH_KEY.streak[0]연승마다 MH_KEY.streak[1]개 더, 처음 오른 명예 등급마다 MH_KEY.tier × 등급 차례만큼. 로비의 열쇠교환상이 명품의 코디(모습만,
+// 장비와 수치는 아님: costume.js mpLookUnlock)와 바꿔 준다. 값은 MH_KEY.price(무기가 가장 비쌈). 손으로 싸우는 한 판에 30~60분이면 한 부위.
+const MH_KEY = { ko: 1, streak: [3, 1], tier: 10, price: { weapon: 110, armor: 80, cape: 60, helmet: 60 } };
 // (2026-12-06 사용자 "유저가 너무 적고": 7 standing about, always the same): MUHAN_CROWD at first, then one walking in or out
 // every MUHAN_FLOW.every s (out by the way to the town or into the 중앙무한장; in from either), between min and max.
 const MUHAN_CROWD = 14;
@@ -19053,9 +19058,18 @@ function muhanBldAt(town = T && T.town) {
 }
 /** The record (progress.muhan): 처치, 최고 연승, 명예 점수, the best tier, 참여, 사망. */
 function muhanRec() {
-  const r = progress.muhan || (progress.muhan = { ko: 0, best: 0, honor: 1000, bestTier: 0, joins: 0, deaths: 0 });
+  const r = progress.muhan || (progress.muhan = { ko: 0, best: 0, honor: 1000, bestTier: 0, joins: 0, deaths: 0, keys: 0, keysGot: 0 });
   if (!(r.honor >= 1000)) r.honor = 1000;
+  if (!(r.keys >= 0)) r.keys = 0;
   return r;
+}
+/** 무한장 열쇠 n개 (r.keys: 가진 것, r.keysGot: 모두 받은 것; run이면 그 판의 몫에도). */
+function muhanKeyAdd(n, run) {
+  const r = muhanRec();
+  r.keys += n;
+  r.keysGot = (r.keysGot || 0) + n;
+  if (run) run.keys = (run.keys || 0) + n;
+  muhanHudShown = '';
 }
 function muhanTierOf(honor) { let i = 0; while (i + 1 < MUHAN_TIERS.length && honor >= MUHAN_TIERS[i + 1].at) i++; return i; }
 /** The building, its door and the lobby's way out, set into the towns' lists once (townWaysFix). */
@@ -19235,7 +19249,7 @@ function muhanBack(cls, town, how, run) {
     say('무한장 로비에서 다시 일어났습니다. 잃은 것은 없습니다.', 'sys');
     T.mhWake = 1.2;
   }
-  if (run && run.ko) say(`이번 싸움: 처치 ${run.ko}, 명예 +${run.honor}`, 'sys');
+  if (run && run.ko) say(`이번 싸움: 처치 ${run.ko}, 명예 +${run.honor}, 무한장 열쇠 +${run.keys || 0} (가진 열쇠 ${muhanRec().keys}개)`, 'sys');
 }
 /** A foe downed by the hero in the fight room (war.js muhanFall): the record, the streak, the 명예 by Elo. */
 function muhanKo(f, run, heroCp) {
@@ -19247,9 +19261,19 @@ function muhanKo(f, run, heroCp) {
   const got = Math.max(1, Math.round(k * (1 - e)));
   r.honor += got;
   const t1 = muhanTierOf(r.honor);
+  // 무한장 열쇠: 처치마다, 연승의 고비마다, 처음 오른 등급마다 (war.js muhanFall이 run.keyGot을 띄운다)
+  let key = MH_KEY.ko;
+  if (run.streak > 0 && run.streak % MH_KEY.streak[0] === 0) {
+    key += MH_KEY.streak[1];
+    say(`${run.streak}연승! 무한장 열쇠 ${MH_KEY.streak[1]}개를 더 받았습니다.`, 'sys');
+  }
+  let tierKey = 0;
+  for (let i = (r.bestTier || 0) + 1; i <= t1; i++) tierKey += MH_KEY.tier * i;
+  muhanKeyAdd(key + tierKey, run);
+  run.keyGot = key + tierKey;
   if (t1 > t0) {
     banner(`명예 등급: ${MUHAN_TIERS[t1].name}`);
-    say(`명예 등급이 ${MUHAN_TIERS[t1].name}(으)로 올랐습니다. 칭호 「${MUHAN_TIERS[t1].name}」를 얻었습니다.`, 'sys');
+    say(`명예 등급이 ${MUHAN_TIERS[t1].name}(으)로 올랐습니다. 칭호 「${MUHAN_TIERS[t1].name}」를 얻었습니다.${tierKey ? ` 무한장 열쇠 ${tierKey}개를 받았습니다.` : ''}`, 'sys');
     progress.titles2 = progress.titles2 || [];
     for (let i = 1; i <= t1; i++) if (!progress.titles2.includes(MUHAN_TIERS[i].name)) progress.titles2.push(MUHAN_TIERS[i].name);
   }
@@ -19273,15 +19297,87 @@ function openMuhan(who) {
   $('#mh-win-body').innerHTML = `<p class="mh-say"><b>${who === 'mudu' ? '무두' : '무천'}</b>${line}</p>
     <div class="mh-tier"><span class="mh-badge t${ti}">${t.name}</span><span>명예 점수 <b>${r.honor}</b>${nx ? `, 다음 등급 ${nx.name}까지 ${nx.at - r.honor}점` : ', 가장 높은 등급'}</span>
     <i class="mh-gauge"><s style="width:${pct}%"></s></i></div>
-    <div class="mh-rec"><span>처치 <b>${r.ko}</b></span><span>최고 연승 <b>${r.best}</b></span><span>최고 달성 등급 <b>${MUHAN_TIERS[r.bestTier || 0].name}</b></span><span>쓰러짐 <b>${r.deaths || 0}</b></span></div>
+    <div class="mh-rec"><span>처치 <b>${r.ko}</b></span><span>최고 연승 <b>${r.best}</b></span><span>최고 달성 등급 <b>${MUHAN_TIERS[r.bestTier || 0].name}</b></span><span>쓰러짐 <b>${r.deaths || 0}</b></span><span>무한장 열쇠 <b>${r.keys}</b>개</span></div>
     <table class="mh-tiers"><tr><th>명예 등급</th><th>명예 점수</th></tr>${MUHAN_TIERS.map((x, i) => `<tr class="${i === ti ? 'on' : ''}"><td>${x.name}</td><td>${x.at}${MUHAN_TIERS[i + 1] ? ` ~ ${MUHAN_TIERS[i + 1].at - 1}` : ' 이상'}</td></tr>`).join('')}</table>
-    <p class="mh-note">싸움방에서는 쓰러뜨린 상대마다 명예 점수를 얻습니다(강한 상대일수록 많이). 쓰러져도 잃는 것은 없고 로비에서 다시 일어납니다. 등급이 오르면 그 이름의 칭호를 얻습니다.</p>`;
+    <p class="mh-note">싸움방에서는 쓰러뜨린 상대마다 명예 점수를 얻습니다(강한 상대일수록 많이). 쓰러져도 잃는 것은 없고 로비에서 다시 일어납니다. 등급이 오르면 그 이름의 칭호를 얻습니다. 무한장 열쇠는 쓰러뜨린 상대마다 ${MH_KEY.ko}개, 한 목숨에 ${MH_KEY.streak[0]}연승마다 ${MH_KEY.streak[1]}개 더, 처음 오른 명예 등급마다 더 얻고, 로비의 열쇠교환상에서 명품의 코디로 바꿉니다.</p>`;
   $('#mh-win-go').hidden = T.area !== MUHAN_HALL && T.area !== townHub();
   $('#mh-win-go').textContent = T.area === MUHAN_HALL ? '중앙무한장으로' : '무한장 로비로';
   $('#mh-win').hidden = false;
   audio && audio.play('click');
 }
 $('#mh-win-close').onclick = () => { $('#mh-win').hidden = true; };
+
+// ---- 열쇠교환상 (무한장 로비): 무한장 열쇠로 명품의 코디(모습만). 상인 창(#trade)의 줄 그대로, 지금 직업의 한 벌이 맨 위.
+const mhKeyArm = { id: '', t: 0 }; // (비싼 교환이라 한 번 더 눌러야: 그 줄과 때)
+function mhKeyPrice(it) { return MH_KEY.price[it.kind] || MH_KEY.price.cape; }
+function openMhKey() {
+  const items = costumeItems();
+  if (!Object.keys(items).length) {
+    // (코디 목록이 아직: 읽힌 뒤 다시)
+    $('#trade-title').textContent = '열쇠교환상';
+    $('#trade-rows').innerHTML = '<div class="note">물건을 꺼내는 중입니다...</div>';
+    $('#trade').hidden = false;
+    loadCostumes().then(() => { if (!$('#trade').hidden && Object.keys(costumeItems()).length) openMhKey(); });
+    return;
+  }
+  const r = muhanRec(), box = $('#trade-rows'), cur = (T && T.cls) || chosenClass;
+  const sc = box.scrollTop;
+  box.innerHTML = '';
+  $('#trade-title').textContent = '열쇠교환상 (명품의 코디)';
+  $('#trade-gold').textContent = `무한장 열쇠 ${r.keys}개`;
+  const say0 = document.createElement('div');
+  say0.className = 'trade-row';
+  say0.innerHTML = `<img class="trade-pic" src="assets/ytown/g_keyman.png" alt=""><div><b>열쇠교환상</b><span>무한장 열쇠를 가져오면 명품의 한 벌의 모습을 내어 주지. 모습만이라 능력치는 없고, 한 번 바꾸면 모든 직업이 코디로 입을 수 있네. 열쇠는 중앙무한장에서 상대를 쓰러뜨리면, 연승을 이으면, 명예 등급이 처음 오르면 얻네.</span></div>`;
+  box.append(say0);
+  const kindName = Object.fromEntries(COS_KINDS);
+  const order = ['weapon', 'armor', 'cape', 'helmet'];
+  const by = {};
+  for (const it of Object.values(items)) if (it.mp) (by[it.mp.cls] = by[it.mp.cls] || []).push(it);
+  const clss = Object.keys(MP_CLASSES).filter(c => by[c]).sort((a, b) => (b === (cur && cur.id)) - (a === (cur && cur.id)));
+  for (const c of clss) {
+    const cn = (CLASSES.find(x => x.id === c) || {}).name || c;
+    const h = document.createElement('h4');
+    h.textContent = `${cn}의 한 벌: ${MP_CLASSES[c].gen}`;
+    h.style.margin = '6px 0 2px';
+    box.append(h);
+    for (const it of by[c].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))) {
+      const how = mpLookHow(it.id), price = mhKeyPrice(it), wear = !cur || it.classes.includes(cur.id);
+      const row = document.createElement('div');
+      row.className = 'trade-row' + (how ? '' : r.keys >= price ? ' ready' : '');
+      row.innerHTML = (it.icon ? `<img class="trade-pic" loading="lazy" src="assets/${it.icon}" alt="">` : '<span class="trade-pic"></span>')
+        + `<div><b>${it.name}</b><span>${kindName[it.kind] || ''} 코디, ${cn} 명품의, ${it.classes.length >= CLASSES.length ? '모든 직업 공용' : `입는 직업: ${it.classes.map(x => (CLASSES.find(y => y.id === x) || {}).name || x).join(', ')}`}${wear ? '' : ` (${josa(cur.name, '은', '는')} 입을 수 없음)`}</span>`
+        + `<span>${how === 'key' ? '보유 (열쇠로 교환함)' : how === 'gear' ? '보유 (장비로 열림)' : `무한장 열쇠 ${price}개`}</span></div>`;
+      const b = document.createElement('button');
+      b.className = 'btn';
+      const armed = mhKeyArm.id === it.id && performance.now() - mhKeyArm.t < 3000;
+      b.textContent = how ? '보유' : armed ? '정말 교환' : '교환';
+      b.disabled = !!how || r.keys < price;
+      b.onclick = () => {
+        if (mpLookHow(it.id)) return;
+        if (!(mhKeyArm.id === it.id && performance.now() - mhKeyArm.t < 3000)) {
+          mhKeyArm.id = it.id; mhKeyArm.t = performance.now();
+          audio && audio.play('click');
+          openMhKey();
+          return;
+        }
+        mhKeyArm.id = '';
+        if (muhanRec().keys < price || !mpLookUnlock(it.id)) return;
+        muhanRec().keys -= price;
+        muhanHudShown = '';
+        saveJson('bs_progress', progress);
+        audio && audio.play('chest');
+        banner(`명품의 코디: ${it.name}`);
+        say(`무한장 열쇠 ${price}개로 명품의 코디 [${it.name}]을(를) 받았습니다. 코디 창의 ${kindName[it.kind] || ''} 칸에서 ${it.classes.length >= CLASSES.length ? '모든 직업이' : '입을 수 있는 직업이'} 입습니다. (남은 열쇠 ${muhanRec().keys}개)`, 'sys');
+        if (T && T.area === MUHAN_HALL) muhanHud();
+        openMhKey();
+      };
+      row.append(b);
+      box.append(row);
+    }
+  }
+  box.scrollTop = sc;
+  $('#trade').hidden = false;
+}
 $('#mh-win-go').onclick = () => {
   $('#mh-win').hidden = true;
   if (!T) return;
@@ -19301,7 +19397,7 @@ function muhanUi() {
 }
 function muhanHud() {
   const r = muhanRec(), t = MUHAN_TIERS[muhanTierOf(r.honor)];
-  const html = `<span><small>명예 등급</small>${t.name} ${r.honor}점</span><span class="mh-hud-rec"><small>무한장 전적</small>처치 ${r.ko}, 최고 연승 ${r.best}</span>`;
+  const html = `<span><small>명예 등급</small>${t.name} ${r.honor}점</span><span class="mh-hud-key"><small>열쇠</small>${r.keys}개</span><span class="mh-hud-rec"><small>무한장 전적</small>처치 ${r.ko}, 최고 연승 ${r.best}</span>`;
   if (html === muhanHudShown) return;
   muhanHudShown = html;
   $('#mh-hud').innerHTML = html;
@@ -19566,6 +19662,8 @@ window.__muhanState = () => {
     door: (townDoors().find(d => d.muhan) || null) };
 };
 window.__mhSkills = () => mhSkills(); // test: the fight room's keys, in order
+window.__mhKeyShop = () => openMhKey(); // test: 열쇠교환상의 창
+window.__mhKeyRule = MH_KEY; // test
 window.__mhReach = s => { const st = stats(s), d = SKILLS[s.id]; return st.dmg && !d.heal ? skillReach(d, st) : 0; }; // test
 window.__muhanLeave = () => {
   if (G && G.war && G.war.muhan) return War.muhanLeave(true);
@@ -19635,7 +19733,7 @@ function talk() {
   else if (n.id === 'codex') openCodex();
   else if (n.id === 'war') War.openBoard();
   else if (n.id === 'mudu' || n.id === 'mucheon') openMuhan(n.id); // 무한장
-  else if (n.id === 'mhkey') return;
+  else if (n.id === 'mhkey') openMhKey();
   else if (n.mute || n.id.startsWith('grd')) return; // (the guards, the palace guards, the beasts: no 말 걸기)
   else if (n.id.startsWith('amb')) townChat(n);
   else openTrade(n.id);
