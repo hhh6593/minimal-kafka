@@ -609,7 +609,9 @@ export function layerOrder(a, f, kinds) {
   // 이미 그 위이고, 뒤에서(망토가 몸 위에 오는 칸) 몸 위로 그리는 칸('f')이면 망토 바로 위로 — 연이 차사의 등 명도를
   // 뒤에서 망토 위에 그리듯. 머리·모자는 그대로 그 위. 연이 그 칸에 순서를 정해 둔 직업 제 레이어는 건드리지 않는다.
   if (kinds.cape && z.indexOf('body') >= 0 && z.indexOf('cape') > z.indexOf('body')) {
-    for (const kind of ['wback', 'sback']) {
+    // (2026-12-06 사용자 "옷날개도": 옷의 날개(aback)도 같다 — 연의 정렬값으로 뒤에서 본 칸의 날개는 망토 위다:
+    // 용화파천의 Sprite_b 21, 용린파천갑 6 대 Cape 4~6, 머리 8. 앞·옆에서는 날개(-16, -9)가 몸 뒤라 그대로.)
+    for (const kind of ['wback', 'sback', 'aback']) {
       const i = z.indexOf(kind);
       if (own.has(kind) || i < 0 || i > z.indexOf('cape') || sideOf(kinds[kind], a, f) !== 'f') continue;
       z.splice(i, 1);
