@@ -10690,17 +10690,27 @@ function rollSpecial(e) {
   const chance = (kd === 'boss' ? 0.03 + SP_PITY * dry : { mini: 0.02, champ: 0.005, treasure: 0.05 }[kd] || 0.00003 * (G.hunt ? Hunt.rewardK() : 1)) * (dz ? dz.rew : 1); // (영역형: a plain one's share)
   // (and a smith's piece this place drops itself now and then: armory.js dropFrom)
   // (사흉수·이계 장비의 완성품은 여기서 빠져 전리품(rollGearFind) 한 길로만 — 드문 대박, 이 땅 보스의 스페셜 몫은 그대로)
-  const mine = SPECIALS.filter(s => (s.src === G.stage.id || (s.craft && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id) && !s.craft.flashy // (화려한 망토: rollCape 따로)
+  const mine0 = SPECIALS.filter(s => (s.src === G.stage.id || (s.craft && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id) && !s.craft.flashy // (화려한 망토: rollCape 따로)
     && !(/^cr_(sh|ct|in|sr)_/.test(s.id) && !s.craft.egg) && !(s.craft.special && s.craft.sahyung === 'baek') // (용무기 백: rollBaek)
-    && (!s.craft.only || s.craft.only.includes(G.cls.id)))) && (s.kind !== 'shield' || hasShield(G.cls.id))
-    && !(s.craft && s.craft.egg && !(s.craft.home && s.craft.home.includes(G.stage.id)) && Math.random() >= s.craft.egg)); // (사흉수 이스터 에그 총: 그 몫의 egg만큼만; 이계의 도시(home)는 제 몫 그대로)
+    && (!s.craft.only || s.craft.only.includes(G.cls.id)))) && (s.kind !== 'shield' || hasShield(G.cls.id)));
+  // (사흉수 이스터 에그 총: 그 몫의 egg만큼만; 이계의 도시(home)는 제 몫 그대로. 2026-12-06: 이 직업이 그 땅의 다른 스페셜을 다 가졌으면
+  //  egg 없이 늘 후보 — 가진 것만 거듭 뜨지 않게)
+  const egg = s => s.craft && s.craft.egg && !(s.craft.home && s.craft.home.includes(G.stage.id));
+  const own0 = bag(G.cls), plainLeft = mine0.some(s => !egg(s) && !own0.includes('sp:' + s.id));
+  const mine = mine0.filter(s => !egg(s) || !plainLeft || Math.random() < s.craft.egg);
   if (!mine.length) return;
   if (Math.random() >= chance) {
     if (e.kind === 'boss' && (G.hunt || raidPlace) && !G.dummy) progress[dryKey] = dry + 1; // (saved with the hunt's record)
     return;
   }
-  const sp = mine[Math.floor(Math.random() * mine.length)];
+  // (2026-12-06, 사용자 "기본 스페셜템 때문에 높은 등급 스페셜은 잘 안 뜨고 뜨는 것만 떠서 재미가 없음"): 고를 때 이 직업이
+  // 아직 없는 것만(다 가졌으면 전부에서), 그리고 그 땅에서 셀수록 무겁게 — 가장 약한 것 1, 가장 센 것 3.
   const spPow = s => specialPower(s, G.cls.id), top = Math.max(...mine.map(spPow));
+  const owned = bag(G.cls), fresh = mine.filter(s => !owned.includes('sp:' + s.id)), pool = fresh.length ? fresh : mine;
+  const lo = Math.min(...pool.map(spPow)), hi = Math.max(...pool.map(spPow));
+  const wt = s => 1 + (hi > lo ? 2 * (spPow(s) - lo) / (hi - lo) : 0);
+  let r = Math.random() * pool.reduce((a, s) => a + wt(s), 0), sp = pool[pool.length - 1];
+  for (const s of pool) { r -= wt(s); if (r < 0) { sp = s; break; } }
   if (spPow(sp) >= top - SP_LOW) progress[dryKey] = 0; // (a low find keeps the count)
   // 스페셜 드롭의 한 방 (기획 P1-9): a column of gold over it and a call across the field (it
   // looked like any plain drop). The slowed breath comes when it is picked up (specialMoment).
