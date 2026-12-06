@@ -5137,7 +5137,8 @@ function openCraft(sink = null) {
   // 레이드 상점: 레이드주화 for today's makers' goods, as the client's raid shop.
   head(`레이드 상점 (레이드주화 ${progress.coins || 0}개)`);
   // (레이드 상점 값 올림 2026-11-30, 사용자 "레이드 상점을 통해 재료 구하기 너무 쉬워서 소모 재화량을 대폭 늘려줘": 값 ×SHOP_PRICE_K)
-  const SHOP = [['scroll', 1, 5], ['kalpa', 5, 8], ['silver1', 5, 6], ['silver2', 2, 15], ['essence', 3, 20], ['silver3', 1, 250], ['pearl', 1, 60]]
+  // (용의 비늘 5개 30주화: 2026-12-06 사용자 "용비늘은 레이드 상점에서 살 수 있게")
+  const SHOP = [['scroll', 1, 5], ['kalpa', 5, 8], ['scale', 5, 10], ['silver1', 5, 6], ['silver2', 2, 15], ['essence', 3, 20], ['silver3', 1, 250], ['pearl', 1, 60]]
     .map(([id, n, price]) => [id, n, Math.round(price * SHOP_PRICE_K)]);
   // 사신수 성물 (파밍 점검 2026-11-28): a piece ★5 takes 36 of its 성물 (8 to make, 28 for the stars), 3~5 a win of its own
   // raid and nothing else — nine wins of the same raid a piece. Once that raid is won, 60 주화 each here (about 5~6 wins).
