@@ -701,11 +701,16 @@ function pullOne(min = 0) {
   let r = Math.random() * 100, g = 0;
   for (; g < 4 && r >= PULL.rate[g]; g++) r -= PULL.rate[g];
   g = Math.max(g, min);
-  for (let k = g; k >= 0; k--) {
+  // (2026-12-06 사용자 "10번인데 10개가 안 나올 때도"): 뽑힌 등급을 다 모았으면 아래 등급, 그것도 다 모았으면 위 등급에서
+  // (일반, 고급은 전으로 사서 먼저 다 모이기 쉬워 그 칸이 뽑히면 빈손이었다). 보장 몫(min)은 그 아래로 내려가지 않음.
+  const order = [];
+  for (let k = g; k >= min; k--) order.push(k);
+  for (let k = g + 1; k <= 4; k++) order.push(k);
+  for (const k of order) {
     const id = randomCostume([k]);
     if (id) { giveCostume(id); return id; }
   }
-  return null;
+  return min > 0 ? pullOne(0) : null;
 }
 
 function pull(n) {
@@ -1277,7 +1282,8 @@ function buildPull(detail) {
       if (!got.length) A.say('더 뽑을 코디가 없습니다.', 'sys');
       else {
         const best = got.reduce((a, b) => (items[b].grade > items[a].grade ? b : a));
-        A.say(`코디 뽑기: ${got.length}개 (최고 등급 [${items[best].name}] ${GRADES[items[best].grade].name})`, 'sys');
+        A.say(`코디 뽑기: ${got.length}개 (최고 등급 [${items[best].name}] ${GRADES[items[best].grade].name})`
+          + (got.length < n ? `, 남은 코디가 ${got.length}개뿐이라 ${A.won(Math.round((n === 10 ? PULL.ten : PULL.gold) * (n - got.length) / n))}을 돌려받았습니다` : ''), 'sys');
       }
       buildCoordi();
     };
