@@ -8604,22 +8604,27 @@ export const JAENG_MAPS = {
 // 왜국 the north road between the first and third camps, the south field, the east's lower road; 용궁 the north hall, the
 // west's middle, the east's south; 하늘 아래 the east corridor, the west and east stairs down to the seals.
 const JSHRINE_SPOTS = { bosspk_jp: [[39, 5], [30, 38], [68, 29]], bosspk_sea: [[44, 7], [20, 30], [46, 30]], bosspk_sky: [[63, 28], [12, 30], [80, 31]],
-  wb_hwatang: [[30, 4], [6, 19], [38, 36]] };
-// 「쟁」 월드 보스의 땅 (2026-12-05, 사용자 "네 모습의 재앙에 맞는 맵"): 네 모습의 재앙(worldboss.js)이 서는 「쟁」은 연의 화탕지옥
-// (kow_hell_01_underworld_02_02_hwatangjiok3, 사냥터 hwatang: 그림 assets/yhunt/hwatang_*, 걷는 칸 매니페스트 yhunt.hwatang)에서 —
-// 검은 허공에 뜬 잿빛 섬과 돌다리, 둑에 갇힌 끓는 용암 웅덩이: 모래무덤, 흑창, 핏날개, 흑금룡의 재앙이 내려앉는 곳. 사냥터의 그림과
-// 걷는 칸을 그대로 쓴다(새 그림 없음, 보이는 벽 = 막는 벽: 용암과 허공은 닫힌 칸). 45x61칸에 열린 칸 969 (옛 들판 2100~2500):
-// 보스는 가운데 위 섬(그 둘레 10칸 안 열린 칸 119, 왜국 들판 138), 세 진영은 왼쪽 위 섬과 아래 두 모서리(보스까지 걸음 37~48),
-// 봉인석은 두 진영 사이마다(왼쪽 가운데 섬, 아래 가운데, 오른쪽 위 다리목), 신단은 위 길, 왼쪽 섬, 오른쪽 섬.
-// 월드 보스가 서는 「쟁」에만 (wbOn); 옛 보스의 「쟁」은 제 들판 그대로. 음악은 지옥 레이드의 마지막 보스 곡(raid_abyss의 것).
-// dim: 땅을 검붉게 한 겹 (붉은 땅 위의 붉은 예고 바닥(blood, chaos)이 묻히지 않게, 레이드의 RAID_ARENA_DIM처럼): 땅 버퍼에 그릴 때 한 번
-// (drawGroundCached) — 프레임마다 드는 값은 없다.
-export const WB_FIELD = { id: 'wb_hwatang', dir: 'yhunt', map: 'hwatang', name: '화탕지옥 불구덩이', lair: [26, 16], camps: [[4, 8], [8, 46], [39, 51]],
+  wb_hwatang: [[30, 4], [6, 19], [38, 36]], wb_altar: [[8, 17], [29, 54], [51, 17]] };
+// 「쟁」 월드 보스의 땅 (2026-12-06, 사용자 "쟁 맵도 뭐 새로 그려봐 화탕지옥이랑 안 어울려"): 네 모습의 재앙(worldboss.js)이 서는 「쟁」은
+// 그를 위해 새로 그린 '봉인된 재앙의 제단'(tools/wb_field.py → GEAR_DIR/ywbfield_add, 빌드가 assets/ywar/wb_altar_*.webp와 매니페스트
+// ywar.wb_altar로): 검은 허공에 뜬 돌 고원. 가운데 흑금룡의 제단(검은 돌에 금빛 문양, 용 문양 셋, 화로 셋, 불씨 가시), 그 둘레 낭떠러지와
+// 고리 길(봉인석 셋이 120도마다), 세 진영으로 뻗은 세 팔(120도 돌림으로 같은 꼴: 보스까지 걸음 21~22칸, 가까운 봉인석 19~21칸, 가까운
+// 신단 24~27칸), 바깥 고리 옆길(진영과 진영 사이, 그 가운데 신단 섬). 세 길마다 한 모습: 위 흑창(쇳빛 땅, 무사 석상, 꽂힌 창칼과 화살),
+// 왼쪽 아래 모래무덤(모래빛 땅, 짐승 해골, 갈비뼈, 뿔, 비석), 오른쪽 아래 핏날개(핏빛 땅, 뼈 가시 둥지, 가시나무). 모두 연 그림(거해지옥의
+// 타일로 짠 땅, 연 지도의 장식, MapObjects), 걷는 칸은 연의 것을 타일과 함께 옮겨 와 보이는 벽 = 막는 벽. 60x60칸에 열린 칸 약 1270.
+// 그림이 빌드에 없으면 예전의 화탕지옥(WB_FIELD_OLD), 그것도 없으면 그 주의 들판. 옛 보스의 「쟁」은 제 들판 그대로.
+// 음악은 지옥 레이드의 마지막 보스 곡(raid_abyss의 것). 땅은 이미 어두워 dim 없음.
+export const WB_FIELD = { id: 'wb_altar', name: '봉인된 재앙의 제단', lair: [30, 30], camps: [[30, 9], [12, 40], [47, 40]],
+  seals: [[17, 22], [29, 45], [42, 22]], music: 'raid_raid_abyss' };
+// (2026-12-05의 땅: 연의 화탕지옥 사냥터(yhunt hwatang)를 그대로, 검붉게 한 겹 dim을 땅 버퍼에 한 번)
+const WB_FIELD_OLD = { id: 'wb_hwatang', dir: 'yhunt', map: 'hwatang', name: '화탕지옥 불구덩이', lair: [26, 16], camps: [[4, 8], [8, 46], [39, 51]],
   seals: [[4, 31], [22, 50], [39, 13]], music: 'raid_raid_abyss', dim: 'rgba(14,4,10,0.26)' };
 /** A field's picture and walk grid in the manifest (the wars' and the 「쟁」's are ywar/; the world boss's 「쟁」 a hunting ground's, yhunt/). */
 const fieldOf = def => (A.M()[def.dir || 'ywar'] || {})[def.map || def.id];
 /** The prefix of a field's picture pieces (<dir>/<map>_<cx>_<cy>.<ext>). */
 const fieldPre = def => `${def.dir || 'ywar'}/${def.map || def.id}_`;
+/** The world boss's field in this build: its own, else 화탕지옥, else none (the week's field). */
+const wbField = () => [WB_FIELD, WB_FIELD_OLD].find(d => fieldOf(d)) || null;
 // first: its first waking (after the seals have begun, before the boss); every: then; buff: its gift (the war's shrine kinds);
 // pts: its points to the guild that takes it (a seal held is 1 a second).
 const JSHRINE = { first: 50, every: 70, warn: 8, take: 5, r: 1.8, buff: 25, pts: 25 };
@@ -8667,8 +8672,9 @@ async function startJaeng(cls, role, opts = {}) {
   const tier = A.promo ? A.promo(cls.id) : 0;
   const wk = jaengWeek(tier, opts.week);
   const raid = A.RAIDS.find(r => r.id === (opts.raid || wk.raid));
-  // (월드 보스: 화탕지옥, WB_FIELD — its own map asked for (opts.map, the tests) or not in the build: the week's field as before)
-  const def = (opts.map ? opts.map === WB_FIELD.id : wbOn()) && fieldOf(WB_FIELD) ? WB_FIELD : JAENG_MAPS[opts.map || wk.map];
+  // (월드 보스: 제 땅 WB_FIELD(없으면 화탕지옥); a field asked for by its id (opts.map, the tests) or none in the build: the week's field as before)
+  const wf = opts.map ? [WB_FIELD, WB_FIELD_OLD].find(d => d.id === opts.map && fieldOf(d)) : wbOn() && wbField();
+  const def = wf || JAENG_MAPS[opts.map || wk.map];
   const map = fieldOf(def), pre = fieldPre(def);
   if (!raid || !map) return false;
   A.setChosenClass(cls);
@@ -9854,14 +9860,14 @@ function jaengShares(W) {
 function jaengCard(cls, pr) {
   const tier = A.promo ? A.promo(cls.id) : 0, wk = jaengWeek(tier);
   const raid = A.RAIDS.find(r => r.id === wk.raid) || {}, boss = (raid.boss || {}).name || raid.name;
-  const wbf = wbOn() && !!fieldOf(WB_FIELD); // (월드 보스의 「쟁」: 화탕지옥에서)
+  const wbf = wbOn() && wbField(); // (월드 보스의 「쟁」: 제 땅에서)
   const st = jaengState(pr), left = Math.max(0, JAENG_PAID - st.paid);
   const all = new URLSearchParams(location.search).has('all');
   const locked = !all && !((pr.cleared || {}).royal && (pr.war || {}).won >= 1);
   const gate = (A.SINSU_GATE[wk.sinsu] || [])[0], open = !gate || (pr.raids || {})[gate];
   return {
     jaeng: true, id: 'jaeng', name: '쟁', title: `월드 보스: ${wbf ? WB_NAME : boss}`, locked, practice: !left, wk,
-    desc: `${wbf ? WB_FIELD.name : JAENG_MAPS[wk.map].name}에 봉인된 ${wbf ? WB_NAME : boss}을(를) 세 문파(${bigOn('jaeng') ? 16 : 12}명씩)가 다툰다. ${clockWords(JAENG.bossAt)} 봉인전(봉인석 셋) 뒤 보스가 깨어나고, 보스에 넣은 피해 몫(합 ${JAENG.pts.boss}점), 막타(+${JAENG.pts.last}), 봉인석, 다른 문파 처치( ${JAENG.pts.kill}, 도움 ${JAENG.pts.assist}), 광역기 끊기(+${JAENG.pts.cut})로 순위를 가린다. ${clockWords(JAENG.time)}이면 보스가 달아난다.`,
+    desc: `${wbf ? wbf.name : JAENG_MAPS[wk.map].name}에 봉인된 ${wbf ? WB_NAME : boss}을(를) 세 문파(${bigOn('jaeng') ? 16 : 12}명씩)가 다툰다. ${clockWords(JAENG.bossAt)} 봉인전(봉인석 셋) 뒤 보스가 깨어나고, 보스에 넣은 피해 몫(합 ${JAENG.pts.boss}점), 막타(+${JAENG.pts.last}), 봉인석, 다른 문파 처치( ${JAENG.pts.kill}, 도움 ${JAENG.pts.assist}), 광역기 끊기(+${JAENG.pts.cut})로 순위를 가린다. ${clockWords(JAENG.time)}이면 보스가 달아난다.`,
     more: `이번 주 보상 ${left}/${JAENG_PAID}회 남음 (월요일 초기화). 보상: 레이드주화, ${open ? A.MATS[wk.sinsu].name : `겁화의 파편 (${A.raidName(gate)}을 깨면 ${A.MATS[wk.sinsu].name})`}, 전, 1위 보스 상자(${boss} 세트 한 부위 50%, 코디 30%), 막타 상자`
       + (locked ? '<br><b style="color:#ff9a8a">왕궁 정복 + 문파대항전 1승 시 해금</b>' : ''),
   };

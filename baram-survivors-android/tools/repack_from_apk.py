@@ -192,6 +192,7 @@ def main():
     ysetform_add(gear, assets, man)
     ext_props_add(gear, assets, man)
     ywboss_add(gear, assets, man)
+    ywbfield_add(gear, assets, man)
     ybgm_hq_add(gear, assets, man)
     floor_calm(assets)
     json.dump(man, open(mpath, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
@@ -565,6 +566,31 @@ def ywboss_add(gear, assets, man):
             n += 1
     man["wboss"] = add
     print(f"{len(add)} world bosses, {n} sheets from ywboss_add")
+
+
+def ywbfield_add(gear, assets, man):
+    """쟁 월드 보스의 땅 (2026-12-06, GEAR_DIR/ywbfield_add/: tools/wb_field.py): 네 모습의 재앙을 위해 새로 그린 '봉인된 재앙의 제단'의
+    1024 px 조각(ywar/wb_altar_<cx>_<cy>.png)을 무손실 WebP로 assets/ywar에, 그 항목(크기, 걷는 칸, 보스, 진영, 봉인석, 신단 자리)을
+    매니페스트 ywar.wb_altar로 (web/js/war.js WB_FIELD가 그린다; 없으면 화탕지옥)."""
+    wa = os.path.join(gear, "ywbfield_add", "ywar")
+    ip = os.path.join(wa, "index.json")
+    if not os.path.isfile(ip):
+        return
+    add = json.load(open(ip, encoding="utf-8"))
+    d = os.path.join(assets, "ywar")
+    os.makedirs(d, exist_ok=True)
+    n = 0
+    for fid, v in add.items():
+        for f in os.listdir(d):
+            if f.startswith(fid + "_") and f.rsplit(".", 1)[0][len(fid) + 1:].replace("_", "").isdigit():
+                os.remove(os.path.join(d, f))
+        for f in sorted(os.listdir(wa)):
+            if f.startswith(fid + "_") and f.endswith(".png") and f[len(fid) + 1:-4].replace("_", "").isdigit():
+                ground_webp(os.path.join(wa, f), os.path.join(d, f[:-4] + ".webp"))
+                n += 1
+        v["ext"] = "webp"
+        man.setdefault("ywar", {})[fid] = v
+    print(f"{len(add)} world-boss field(s), {n} pieces from ywbfield_add")
 
 
 def ymat_add(gear, assets, man):
