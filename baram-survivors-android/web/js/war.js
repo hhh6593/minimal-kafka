@@ -9210,7 +9210,9 @@ function jaengRise(W, team, deaths) {
 // the bar a row lower (the name and its life on one line, the guilds' shares on their strip).
 // barB: the bar's lower edge (CSS px, with a cast showing) reserved; heroRoom: game px under the boss's feet for a hero; headGap:
 // game px between its head and the bar; liftT: the camera's easing (s).
-const WB = { hpK: 0.7, warmAt: 0.07, crowdR: 14, barB: 98, low: 26, heroRoom: 40, headGap: 6, minK: 0.5, liftT: 0.3 };
+// heroMaxY (2026-12-06, 사용자 "쟁할 때 보스 기준으로 카메라가 잡혀 내 캐릭터 포커싱이 안 되는 느낌"): the lift never puts the hero lower than
+// 60% down the screen (it was let down to the bottom edge); the boss's head may then touch the bar rather than the hero leave the middle.
+const WB = { hpK: 0.7, warmAt: 0.07, crowdR: 14, barB: 98, low: 26, heroRoom: 40, headGap: 6, minK: 0.5, liftT: 0.3, heroMaxY: 0.6 };
 let wbInited = false;
 function wbOn() {
   if (window.__noWb) return false;
@@ -9247,7 +9249,7 @@ function wbLift(G, W, cx, cy, VW, VH) {
   if (bd && b && b.wb && b.hp > 0 && !b.wb.dead && !G.dead) {
     const px = VH / Math.max(1, A.boxOf(A.canvas).height || VH), top = (W.wbBarB || WB.barB) * px, head = b.y - bd.h - WB.headGap;
     if (Math.abs(b.x - (cx + VW / 2)) < VW / 2 + bd.w * 0.25 && b.y > cy && b.y < cy + VH + TILE && head < cy + top)
-      want = Math.min(0, Math.max(head - top - cy, G.player.y + WB.low * px - VH - cy));
+      want = Math.min(0, Math.max(head - top - cy, G.player.y - VH * WB.heroMaxY - cy));
   }
   const l = W.wbLift || 0;
   W.wbLift = Math.abs(want - l) < 0.5 ? want : l + (want - l) * (1 - Math.exp(-dt / WB.liftT));
