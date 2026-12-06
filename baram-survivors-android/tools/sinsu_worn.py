@@ -760,11 +760,11 @@ def canon(item, render, conf):
     return pp, g, t, gauntlet
 
 
-def held(pp, g, t, ang, length, mirror, stretch=1.0):
+def held(pp, g, t, ang, length, mirror, stretch=1.0, down=None):
     """The weapon's picture turned and sized: its grip g to its tip t along ang (radians, y down),
     length pixels long; mirrored first where it is held the other way across; drawn out stretch
-    times along its own line (a spear's shaft, its width kept). Returns the touched-up picture and
-    where its grip is in it."""
+    times along its own line (a spear's shaft, its width kept); down(rgba, k): the scaling (default scaled's blend;
+    tools/myeongpum_assets.py passes its pixel-art one). Returns the touched-up picture and where its grip is in it."""
     bb = bbox(pp[..., 3] > 0)
     x0, y0, x1, y1 = bb
     cut = pp[y0:y1 + 1, x0:x1 + 1]
@@ -787,7 +787,7 @@ def held(pp, g, t, ang, length, mirror, stretch=1.0):
             inv[1, 0], inv[1, 1], gy - inv[1, 0] * R - inv[1, 1] * R)
     im = src.transform((2 * R + 1, 2 * R + 1), Image.AFFINE, data, resample=Image.NEAREST)
     k = length / max(1.0, stretch * math.hypot(tx - gx, ty - gy))
-    sc = scaled(np.asarray(im), k, KEEP)
+    sc = down(np.asarray(im), k) if down else scaled(np.asarray(im), k, KEEP)
     cy, cx = R * sc.shape[0] / (2 * R + 1), R * sc.shape[1] / (2 * R + 1)
     bb = bbox(sc[..., 3] > 0)
     if not bb:
@@ -826,7 +826,7 @@ def trail(item, render, cd, f, kfig):
     return sc, round((x0 - FEET[0]) * kfig), round((y0 - FEET[1]) * kfig)
 
 
-def weapon_layers(h2, H, cls, piece, conf, render, poses, Lc, root, rows, cols, height, kfig):
+def weapon_layers(h2, H, cls, piece, conf, render, poses, Lc, root, rows, cols, height, kfig, down=None):
     """The weapon held in 연's hand frame by frame (class_poses): its sheet, and the part 연 draws
     behind the body (wback) where the class's own weapons have one. 연's fist (the body's skin and
     its outline round the hand) drawn back over the grip of a held weapon; a gauntlet (the 칠지천지환
@@ -879,7 +879,7 @@ def weapon_layers(h2, H, cls, piece, conf, render, poses, Lc, root, rows, cols, 
             mirror = (math.cos(p['ang']) * math.cos(a0) < 0) and abs(math.cos(p['ang'])) > 0.2
             if conf.get('mirror') is not None:
                 mirror = mirror != bool(conf['mirror'])
-            sc, gp = held(pp, g, t, p['ang'], length, mirror, stretch)
+            sc, gp = held(pp, g, t, p['ang'], length, mirror, stretch, down)
             if sc is None:
                 continue
             gcx, gcy = gp

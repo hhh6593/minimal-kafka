@@ -299,6 +299,95 @@ def weapon_side(H):
     return side if any(c for r in side for c in r) else []
 
 
+# 손에 든 칼 (2026-12-06, 사용자 "동명성왕신검은 여전히 착용 모습이 이상함"): 원작은 동명성왕신검을 손에 쥐지 않고 등 뒤에 가로로 멘다(서기·걷기는
+# 허리 높이에 눕고, 치기는 그 칼집을 멘 채 흰 칼날을 휘두름). 그 렌더를 손 맞춤(group_sheet)으로 옮겨도 가로로 누운 막대가 몸을 가로지르고
+# 금빛 끝 장식이 손에서 떨어져 떠 보였다. held: 그 그림을 칼 한 자루로(conf held: src 원작 렌더 [cd, mt, frame], grip 손잡이·tip 칼끝,
+# 그 렌더의 픽셀) 잘라 연 전사 칼처럼 쥔다 — tools/sinsu_worn.py weapon_layers 그대로(청룡신검·용무기와 같은 길: 칸마다 연 그 직업 무기들이
+# 모이는 손에 손잡이를, 무기 줄을 따라 칼날을, 몸 뒤 칸은 wback으로, 주먹을 그 위에), 줄임만 명품의 도트 줄임(pixel_down·despeckle)과 색 줄이기.
+# 그 직업만(명품의 무기는 코디가 아님: myeongpum.js noCoordi).
+HELD_COVER = 0.25
+
+
+def yeon_height(h2, H):
+    """연's figure height (feet to the top of the head, standing facing down: body and head layers) — sinsu_worn.build's."""
+    ia = H['anims']['idle_down']
+    top = None
+    for meta in [H['layers']['body']['base'], H['layers'].get('head', {}).get('base')]:
+        if not meta:
+            continue
+        im = np.asarray(Image.open(os.path.join(h2, meta['file'])).convert('RGBA'))
+        cw, ch = meta.get('cell', H['cell'])
+        fy = meta.get('foot', H['foot'])[1]
+        bb = sw.bbox(im[ia['row'] * ch:(ia['row'] + 1) * ch, 0:cw][..., 3] > 30)
+        if bb:
+            top = bb[1] - fy if top is None else min(top, bb[1] - fy)
+    return -top
+
+
+def held_render(render, conf):
+    """render, but in the held picture's source render (conf held src) the piece's parts that are no part of the sword
+    taken off (the plain figure's pixels put back): held "band" [[u0, u1, v0, v1], ...] keeps only what lies in one of
+    them (u along the grip-to-tip line from the grip, v across it, + to its right; source pixels) — 동명성왕신검: its
+    hilt and guard whole, the blade without the sheath's hanging strap and the black clouds curling off it, the winged
+    tip without the cloud trailing past it (blobs at 연's size); with "nored" also the red tassels (sideways bits on an
+    upright blade)."""
+    h = conf['held']
+    cd, mt, j = h.get('src', [2, 1, 0])
+    if 'band' not in h and not h.get('nored'):
+        return render
+
+    def r(item, cd_, mt_):
+        fr = render(item, cd_, mt_)
+        if item != conf['item'] or (cd_, mt_) != (cd, mt):
+            return fr
+        ba = render(None, cd_, mt_)
+        it, b = fr[min(j, len(fr) - 1)].copy(), ba[min(j, len(ba) - 1)]
+        (gx, gy), (tx, ty) = h['grip'], h['tip']
+        d = math.hypot(tx - gx, ty - gy)
+        yy, xx = np.mgrid[0:it.shape[0], 0:it.shape[1]]
+        drop = np.zeros(it.shape[:2], bool)
+        if 'band' in h:
+            u = ((xx - gx) * (tx - gx) + (yy - gy) * (ty - gy)) / d
+            v = ((yy - gy) * (tx - gx) - (xx - gx) * (ty - gy)) / d
+            keep = np.zeros(it.shape[:2], bool)
+            for u0, u1, v0, v1 in h['band']:
+                keep |= (u >= u0) & (u <= u1) & (v >= v0) & (v <= v1)
+            drop |= ~keep
+        if h.get('nored'):
+            c = it[..., :3].astype(int)
+            drop |= (c[..., 0] > 110) & (c[..., 0] > 2 * c[..., 1]) & (c[..., 0] > 2 * c[..., 2])
+        it[drop] = b[drop]
+        out = list(fr)
+        out[min(j, len(fr) - 1)] = it
+        return out
+    return r
+
+
+def held_weapon(dst, h2, H, cls, key, conf, render, pc_h):
+    """A 명품의 weapon held as 연 holds the class's own (conf held): {'mp_<key>': meta, ['mp_<key>_wb': meta]} in dst."""
+    height = yeon_height(h2, H)
+    # 연 그 직업 제 무기들만 따른다(빌드에 든 사신수·서라벌 같은 덧붙인 무기 레이어 s_…는 줄을 흐림: 뒤 서기에서 칼을 거꾸로 잡았다), conf held
+    # "pose"는 sinsu_worn '_pose'의 칸 고침(휘두른 자국이 큰 치기 칸의 칼 방향)
+    ref = [v for v in H['layers'].get('weapon', {}) if not v.startswith('s_')]
+    fixes = {'ref': ref, **conf['held'].get('pose', {})}
+    poses, Lc = sw.class_poses(h2, H, height, fixes)
+    rows = max(a['row'] for a in H['anims'].values()) + 1
+    cols = max(a['n'] for a in H['anims'].values())
+    hc = {'item': conf['item'], **{k: v for k, v in conf['held'].items() if k not in ('pose', 'band', 'nored')}}
+    got = sw.weapon_layers(h2, H, cls, 'mp_' + key, hc, held_render(render, conf), poses, Lc, dst, rows, cols, height, height / pc_h,
+                           down=lambda a, k: despeckle(pixel_down(a, k, cover=HELD_COVER)))
+    out = {}
+    for piece, meta in got.items():
+        png = os.path.join(dst, os.path.basename(meta['file']))
+        fn = os.path.basename(png)[:-4] + '.webp'
+        sheet = quantize_sheet(np.asarray(Image.open(png).convert('RGBA')))
+        Image.fromarray(sheet).save(os.path.join(dst, fn), 'WEBP', lossless=True, method=6, quality=100)
+        os.remove(png)
+        out[piece] = {**meta, 'file': 'sinsu/' + fn}
+        print(key, cls, 'held', meta['kind'], 'k', meta['k'], 'bytes', os.path.getsize(os.path.join(dst, fn)))
+    return out
+
+
 def worn(gear, src, *argv):
     raw = os.path.join(gear, 'sinsu_worn', 'raw')
     h2, index = heroes(gear, src)
@@ -324,6 +413,12 @@ def worn(gear, src, *argv):
             continue
         kind, item = conf['kind'], conf['item']
         conf = {'retouch': True, **conf}
+        if kind == 'weapon' and conf.get('held'):
+            for pcs in out.values():
+                pcs.pop(f'mp_{key}', None)
+                pcs.pop(f'mp_{key}_wb', None)
+            out.setdefault(conf['cls'], {}).update(held_weapon(dst, h2, index[conf['cls']], conf['cls'], key, conf, render, pc_h))
+            continue
         groups = GROUPS_FIT if kind == 'armor' else GROUPS_LOOSE
         kmaxw = None
         for gname, members in groups.items():
