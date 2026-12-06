@@ -1162,7 +1162,8 @@ export const War = {
     // (By its 전투력 as one of its guild (W.heroPw, applyPersonas): it was a fighter's worth whatever its 전투력 — a hero
     // of 1.5만 struck as hard as one of 7.5만 against the same guilds.)
     const target = W.U * 2.6 * clamp(W.heroPw || 1, 0.4, 2.4) * (1 + Math.min(WAR_FAIR.lvlMax, WAR_FAIR.lvlK * Math.max(0, G.player.lvl - W.startLvl))) * (W.role === 'dps' ? W.heroDmgK : 1) * (W.jaeng ? JAENG.heroK : 1);
-    const out = (rate > target ? dmg * target / rate : dmg) * (W.sbuff ? shrineK(W, W.hero, e) : 1);
+    // (지존의 무게 2026-12-06: × WEAK_HIT on a fighter weaker than the hero, heroWeakK)
+    const out = (rate > target ? dmg * target / rate : dmg) * (W.sbuff ? shrineK(W, W.hero, e) : 1) * heroWeakK(W, e);
     if (!W.jaeng) return out;
     // 「쟁」: the guild's 역습 and the seals' gift count for the hero too; a hero away barely scratches.
     const j = out * (e && e.kind === 'boss' ? jaengBossK(W, 0) : W.comeback[0]) * (afk() ? JAENG.afkK : 1);
@@ -6009,6 +6010,19 @@ const WROLE = {
   guardR: 9, hexR: 9, hexEvery: [4.5, 6.5], medicR: 14, reviveR: 9,
   tank: ['warrior', 'monk', 'dokkaebi'], hex: ['mage', 'magus'],
 };
+// 지존의 무게 (WEAK_HIT, 2026-12-06, 사용자 "쟁이나 대항전에 전투력이 5배정도 차이나는애를 죽이려고 하는데 피가 잘 안달아"): the hero's blows
+// are one budget a second (War.scale: 2.6 U × its pw, all it strikes together — measured at 1~4% of its raw blows for a 10만 hero),
+// and its spells strike five or six at once: on each it struck about 0.4~0.66 U a second whatever the one's strength, where an AI of its
+// pw strikes its one foe whole. A 2만 among 10만 (life 2~4 U) took the hero alone 5.7 s (난투) and 8.2 s (쟁), each blow 4% of its bar.
+// Now a blow on a fighter well under the hero lands × ((hero pw ÷ its pw) ÷ from)^exp, at most max; within `from` of the hero's pw (the
+// most of a field drawn about the hero) as it was. A fifth of its 전투력 (pw ratio 5~6) ×5, a half (2~2.5) ×1.5~1.8, 1.6 and under ×1.
+// (At (ratio)^0.85 from 1 the hero's blows in a field about it came to ×1.27 on the whole and its guild won 8 of 8 「쟁」 (4 of 8 before);
+//  with the floor at 1.6 ×1.07.)
+const WEAK_HIT = { from: 1.6, exp: 1.3, max: 5 };
+function heroWeakK(W, e) {
+  if (!e || !e.cls || W.raid || e.cmdr || e.troop || e.gate || e.wb || !(e.pw > 0)) return 1;
+  return clamp(Math.pow((W.heroPw || 1) / e.pw / WEAK_HIT.from, WEAK_HIT.exp), 1, WEAK_HIT.max);
+}
 // The holds and the hexes the roles put on (ROLE_ST): seconds, and 절망's cut of the blows.
 const ROLE_ST = { slow: 2.5, curse: 4, despairSec: 4, despair: 0.8, stun: 0.8 };
 
