@@ -21,7 +21,8 @@
 // those who read it walk to where the solver (bestTile) says; the others do not, and take it. The hero is drawn into every one.
 // game.js: bossBrain calls tick (true while the boss is casting: no other blow), the ground and over passes draw, syncUlt the bar.
 
-import { wbTimeline } from './worldboss.js';
+import { wbTimeline, wbFx, WB_PHASES } from './worldboss.js';
+import { tgReady, tgTiles, tgEdges, tgRing, tgBeam, tgFlash } from './telegraph.js';
 
 let A = null; // game.js internals (initRaidMech)
 const TILE = 48;
@@ -327,6 +328,8 @@ function cast(s, b, def) {
   const C = CALLS[k];
   if (C) A.mechCall(k, C);
   if (A.fxOk(s.theme.big) && A.fxBudget('mechcast', 2)) A.addFx(s.theme.big, b.x, b.y - 10, { scale: 0.9, must: true, mech: true, anchor: 'bottom' });
+  // (「쟁」's world boss: its form's own effect, worldboss.js wbFx — fx_burst, fx_swirl — at its feet; it was never played)
+  if (def.fx && s.tl.wb !== undefined) (s.wbfx = s.wbfx || []).push({ ph: s.tl.wb, seg: def.fx, t0: t, x: b.x, y: b.y });
   if (k === 'dps' || k === 'shrink') A.roar(b, g.phase || 1, true);
 }
 function hint(def) {
@@ -429,10 +432,42 @@ function strike(s, z, share) {
   let hitN = 0;
   for (const m of bodies()) if (z.set.has(dk(m.tx, m.ty))) { hurt(m, share, 'mech'); hitN++; if (isHero(m)) noteHero(s, 'zone'); }
   s.stat.log.push(['zone', +G().t.toFixed(1), hitN]);
-  s.flash.push({ z, t: G().t });
-  A.shake(0.25);
-  burstOver(s, z.tiles, z.fx || s.theme.zone, z.fxScale || 1.25, z.fxN || 7);
+  // (보이는 칸 = 맞는 칸, 2026-12-06: the telegraph is already gone; the theme's 연 picture now covers exactly the zone's tiles)
+  coverFx(z.tiles, z.fx || s.theme.zone, { big: z.tiles.length >= 30 ? s.theme.big : null });
   return hitN;
+}
+/**
+ * A blow landing on a set of tiles: 연's picture over exactly them. The tiles in view are cut into square cells (3 tiles, wider
+ * while that makes more than COVER.max pictures), each cell's picture squared to the cell's own span (fxSquare) at the middle
+ * of the tiles in it; o.big: the big picture at the heart of a large area as well (its size the area's). Returns how many.
+ */
+const COVER = { c0: 3, max: 8, cMax: 9, pad: 0.35, big: 7 }; // (a phone: at most 8 cells a blow, the big one at most 7 tiles across)
+function coverFx(tiles, fx, o = {}) {
+  if (!tiles.length || !A.fxOk(fx)) return 0;
+  const seen = tiles.filter(q => A.near(q[0], q[1]));
+  if (!seen.length) return 0;
+  let c = COVER.c0, cells;
+  for (;;) {
+    cells = new Map();
+    for (const q of seen) { const k = Math.floor(q[0] / c) * 65536 + Math.floor(q[1] / c); let e = cells.get(k); if (!e) cells.set(k, (e = [])); e.push(q); }
+    if (cells.size <= COVER.max || c >= COVER.cMax) break;
+    c++;
+  }
+  let n = 0;
+  for (const e of cells.values()) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, sx = 0, sy = 0;
+    for (const q of e) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); sx += q[0]; sy += q[1]; }
+    const span = Math.max(x1 - x0, y1 - y0) + 1, w = Math.max(1, span) + COVER.pad;
+    if (!A.fxBudget('mechfx', 24)) break;
+    A.addFx(A.fxSquare(fx, w, 'cv'), (sx / e.length) * TILE + TILE / 2, (sy / e.length) * TILE + TILE / 2, { must: true, mech: true, delay: Math.random() * 0.06 });
+    n++;
+  }
+  if (o.big && seen.length >= 8 && A.fxOk(o.big) && A.fxBudget('mechbig', 2)) {
+    let sx = 0, sy = 0;
+    for (const q of seen) { sx += q[0]; sy += q[1]; }
+    A.addFx(A.fxSquare(o.big, Math.min(COVER.big, Math.sqrt(seen.length) + 1), 'cv'), (sx / seen.length) * TILE + TILE / 2, (sy / seen.length) * TILE + TILE / 2, { must: true, mech: true });
+  }
+  return n;
 }
 /** The theme's picture scattered over a set of tiles (a few, spread out; within the fx budget). */
 function burstOver(s, tiles, fx, scale, n) {
@@ -536,7 +571,7 @@ MAKERS.spread = (def, b, s) => {
       if (c !== g.player ? c.dead || c.down || !(c.hp > 0) : g.dead) continue;
       hurt(c, MECH.spreadSelf, 'spread');
       for (const o of all) if (o !== c && near(o, c.tx, c.ty, r)) hitBy.set(o, (hitBy.get(o) || 0) + 1);
-      if (A.near(c.tx, c.ty) && A.fxOk(s.theme.spread) && A.fxBudget('mechfx', 14)) A.addFx(s.theme.spread, c.x, c.y - 10, { scale: 1.1 * r / 2, must: true, mech: true });
+      if (A.near(c.tx, c.ty) && A.fxOk(s.theme.spread) && A.fxBudget('mechfx', 14)) A.addFx(A.fxSquare(s.theme.spread, 2 * r + 1, 'cv'), c.x, c.y - 4, { must: true, mech: true }); // (its ring's size: 보이는 칸 = 맞는 칸)
     }
     let byHero = 0;
     for (const [o, n] of hitBy) { hurt(o, MECH.spread * Math.min(2, n), 'spread'); if (isHero(o)) noteHero(s, 'spread'); else if (near(o, g.player.tx, g.player.ty, r)) byHero++; }
@@ -553,7 +588,7 @@ MAKERS.spread = (def, b, s) => {
     }
     return c;
   };
-  m.draw = ctx => { const k = prog(m); for (const c of on) if (c === g.player ? !g.dead : !c.dead) ringAt(ctx, c.x, c.y, r, '190,90,255', k, true); };
+  m.draw = ctx => { const k = prog(m); for (const c of on) if (c === g.player ? !g.dead : !c.dead) ringK(ctx, c.x, c.y, r, 'danger', k, { old: '190,90,255', fill: true }); };
   m.over = ctx => { for (const c of on) if (c === g.player ? !g.dead : !c.dead) iconOver(ctx, c, '#c070ff', 'spread'); };
   return m;
 };
@@ -578,7 +613,7 @@ MAKERS.stack = (def, b, s) => {
     for (const o of inside) hurt(o, per, 'stack');
     if (inside.includes(g.player)) noteHero(s, 'stack');
     m.n = n;
-    if (A.fxOk(s.theme.stack) && A.near(tgt.tx, tgt.ty)) A.addFx(s.theme.stack, tgt.x, tgt.y - 10, { scale: 1.3, must: true, mech: true });
+    if (A.fxOk(s.theme.stack) && A.near(tgt.tx, tgt.ty)) A.addFx(A.fxSquare(s.theme.stack, 2 * r + 1, 'cv'), tgt.x, tgt.y - 4, { must: true, mech: true }); // (its ring's size)
     A.floatText(tgt.x, tgt.y - 90, n >= need ? `${n}명이 나눠 맞음` : `${n}명뿐!`, n >= need ? '#ffe08a' : '#ff7050', true);
     if (n < need) { s.stat.fail++; } else s.stat.ok++;
     s.stat.log.push(['stack', +G().t.toFixed(1), n, isHero(tgt) ? 'H' : 'R', inside.includes(g.player) ? 1 : 0]);
@@ -586,7 +621,7 @@ MAKERS.stack = (def, b, s) => {
   // (the one it is on goes toward the raid; the others to it)
   m.cost = (x, y, body) => (body === tgt ? -1.2 * bodies().filter(o => o !== body && inR(o.tx, o.ty, x, y, r)).length : inR(tgt.tx, tgt.ty, x, y, r) ? -6 : 0);
   m.goal = o => (o !== tgt && Math.hypot(o.tx - tgt.tx, o.ty - tgt.ty) < 12 && Math.hypot(o.tx - tgt.tx, o.ty - tgt.ty) > r ? [tgt.tx + Math.sign(o.tx - tgt.tx), tgt.ty + Math.sign(o.ty - tgt.ty)] : null);
-  m.draw = ctx => { if (tgt === g.player ? !g.dead : !tgt.dead) ringAt(ctx, tgt.x, tgt.y, r, '255,210,60', prog(m), false, true); };
+  m.draw = ctx => { if (tgt === g.player ? !g.dead : !tgt.dead) ringK(ctx, tgt.x, tgt.y, r, 'gold', prog(m), { old: '255,210,60', arrows: true, strong: true }); };
   m.over = ctx => {
     if (tgt === g.player ? g.dead : tgt.dead) return;
     iconOver(ctx, tgt, '#ffd040', 'stack');
@@ -626,6 +661,7 @@ MAKERS.tower = (def, b, s) => {
       raidWide(Math.min(0.6, MECH.towerFail + MECH.towerFailMore * (miss - 1) + (heroMiss ? MECH.heroTowerFail - MECH.towerFail : 0)), 'towerFail');
       A.banner(heroMiss ? '나의 탑이 비었다! 공대 전체가 무너진다' : `빈 탑 ${miss}개! 공대 전체가 다친다`);
       A.shake(0.45);
+      A.quake('wipe'); // (화면 흔들림: 공대 전체가 무너지는 한 방)
       burstOver(s, bodies().map(o => [o.tx, o.ty]), s.theme.hit, 0.9, 10);
       s.stat.fail++;
       if (heroMiss) s.stat.heroFail = (s.stat.heroFail || 0) + 1;
@@ -668,7 +704,7 @@ MAKERS.buster = (def, b, s) => {
     if (A.fxOk(s.theme.hit)) A.addFx(s.theme.hit, tgt.x, tgt.y - 24, { scale: 2.2, must: true, mech: true });
   };
   m.cost = (x, y, body) => (body !== tgt && inR(tgt.tx, tgt.ty, x, y, r) ? 8 : body === tgt ? bodies().filter(o => o !== body && inR(o.tx, o.ty, x, y, r)).length * 2 : 0);
-  m.draw = ctx => { if (tgt === g.player ? !g.dead : !tgt.dead) ringAt(ctx, tgt.x, tgt.y, r, s.theme.rgb, prog(m), true); };
+  m.draw = ctx => { if (tgt === g.player ? !g.dead : !tgt.dead) ringK(ctx, tgt.x, tgt.y, r, 'danger', prog(m), { old: s.theme.rgb, fill: true, strong: true, accent: s.theme.rgb }); };
   m.over = ctx => { if (tgt === g.player ? !g.dead : !tgt.dead) iconOver(ctx, tgt, '#ff4030', 'buster'); };
   return m;
 };
@@ -707,6 +743,7 @@ MAKERS.dps = (def, b, s) => {
     for (const o of bodies()) hurt(o, isHero(o) ? MECH.dpsFail : MECH.dpsFailMate, 'dps');
     A.banner(`${def.name}! 보호막을 깨지 못했다`);
     A.shake(0.8);
+    A.quake('wipe');
     A.dark(0.5);
     burstOver(s, bodies().map(o => [o.tx, o.ty]), s.theme.zone, 1.2, 12);
     if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y, { scale: 1.6, must: true, mech: true, anchor: 'bottom' });
@@ -752,6 +789,7 @@ MAKERS.adds = (def, b, s) => {
       raidWide(MECH.addsBoom * live.length, 'adds');
       A.banner(`${def.name}이 폭주했다!`);
       A.shake(0.4);
+      A.quake('wipe');
       s.stat.fail++;
     }
   };
@@ -978,6 +1016,7 @@ function softEnrage(s, b, t) {
   b.bubble = { text: `${s.tl.enrage}!`, t };
   raidWide(k, 'enrage');
   A.shake(0.5);
+  A.quake('enrage');
   A.dark(0.25);
   if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y, { scale: 1.5, must: true, mech: true, anchor: 'bottom' });
 }
@@ -1076,8 +1115,61 @@ function strokeEdges(ctx, e, col, w) {
   ctx.lineWidth = w;
   ctx.stroke();
 }
-/** A zone on the floor: tinted tiles, the fill sweeping in its order as the blow comes, the outline; numbers, arrows. */
+/** The tiles in view (with a tile of margin), [x0, y0, x1, y1]. */
+function tView() { const v = A.view(); return [v[0] / TILE - 1, v[1] / TILE - 1, (v[0] + v[2]) / TILE + 1, (v[1] + v[3]) / TILE + 1]; }
+const rgbArr = rgb => rgb.split(',').map(Number);
+/** The boss's colour as an accent (the wave's front): its own hue, mixed half with 연's warning red so danger stays red. */
+const accentCache = new Map();
+function accentOf(s) {
+  let a = accentCache.get(s.theme.rgb);
+  if (!a) { const c = rgbArr(s.theme.rgb); a = [Math.round((c[0] + 245) / 2), Math.round((c[1] + 54) / 2), Math.round((c[2] + 0) / 2)]; accentCache.set(s.theme.rgb, a); }
+  return a;
+}
+const FLASH_T = 0.13; // 맞는 순간 장판 가장자리 번쩍임 (초)
+/** A safe 5×5 (혼돈의 뒤틀림): its tiles and its outline, gold (cached on the zone). */
+function safeArea(z) {
+  if (z.safeT) return z.safeT;
+  const tiles = [], e = [];
+  for (const [x, y] of z.safe) {
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) tiles.push([x + i, y + j, 0]);
+    e.push(x - 2, y - 2, x + 3, y - 2, x - 2, y + 3, x + 3, y + 3, x - 2, y - 2, x - 2, y + 3, x + 3, y - 2, x + 3, y + 3);
+  }
+  return (z.safeT = { tiles, e });
+}
+/** A zone on the floor, in 연's warning art (telegraph.js): its tiles (the fill sweeping them in their order, a bright wave at its
+ *  front), its orange edge; safe spots and lit circles in gold; numbers, arrows. Over the pictures (TOP): the edge only, dark-edged. */
 function drawZone(ctx, s, z, dim = false) {
+  if (z.fell) return;
+  if (!tgReady()) { drawZoneOld(ctx, s, z, dim); return; }
+  const g = G(), t = g.t, v = tView();
+  if (dim) {
+    // a later blow of the run: its outline and number only
+    tgEdges(ctx, edges(z), { view: v, alpha: TOP ? 0.5 : 0.45, dark: TOP });
+    if (z.num) { const far = z.tiles.reduce((a, q) => (q[2] > a[2] ? q : a), z.tiles[0]); if (far) A.text(ctx, String(z.num), far[0] * TILE + TILE / 2, far[1] * TILE + TILE / 2 + 6, 'rgba(255,220,190,0.8)', 1.4); }
+    return;
+  }
+  const k = clamp((t - (z.made || t)) / Math.max(0.1, z.at - (z.made || t)), 0, 1);
+  const soon = z.at - t < 1.8;
+  if (!TOP) tgTiles(ctx, z.tiles, k, { view: v, accent: accentOf(s) });
+  tgEdges(ctx, edges(z), { view: v, dark: true, alpha: TOP ? 0.9 : 1, th: soon ? 12 : 10 });
+  if (z.safe) {
+    const sa = safeArea(z), pulse = 0.85 + 0.15 * Math.sin(t * 8);
+    if (!TOP) tgTiles(ctx, sa.tiles, 1, { kind: 'gold', view: v, uniform: true, alpha: pulse });
+    tgEdges(ctx, sa.e, { kind: 'gold', view: v, dark: TOP, th: 10 });
+  }
+  if (z.lit) for (const [x, y] of z.lit) tgRing(ctx, x * TILE + TILE / 2, y * TILE + TILE / 2, MECH.litR * TILE + TILE / 2, 1, { kind: 'gold', fill: !TOP, top: TOP, closing: false, strong: true });
+  if (z.num) {
+    // its turn's number, at the tile of the zone farthest out on its way
+    const far = z.tiles.reduce((a, q) => (q[2] > a[2] ? q : a), z.tiles[0]);
+    if (far) A.text(ctx, String(z.num), far[0] * TILE + TILE / 2, far[1] * TILE + TILE / 2 + 6, soon ? '#fff' : '#ffd0a0', 2);
+  }
+  if (z.arrow) {
+    const [dx, dy] = z.arrow, b = S().b, cx = b.x + dx * 3 * TILE, cy = b.y + dy * 3 * TILE;
+    A.text(ctx, dx > 0 ? '▶' : dx < 0 ? '◀' : dy > 0 ? '▼' : '▲', cx, cy, '#ff9a4a', 2.4);
+  }
+}
+/** The zone as it was drawn before (no 연 warning art in the build). */
+function drawZoneOld(ctx, s, z, dim) {
   const g = G(), t = g.t;
   if (z.fell) return;
   if (dim) {
@@ -1145,23 +1237,43 @@ function ringAt(ctx, x, y, r, rgb, k, fill, arrows = false) {
   }
   ctx.restore();
 }
-/** A tower: its circle, filling; a beam of light over it; the hero's gold. */
+/** A round warning in 연's art (telegraph.js): kind 'danger' (red: spread, buster) or 'gold' (stand here: stack, tower, lit), k the
+ *  fill. o: { fill (the inside tinted), strong (the ring doubled), arrows (four arrows in: come here), col (the ring's own colour:
+ *  the boss's cast ring in its theme), old (the colour drawn without the art) }. Over the pictures (TOP): the ring only. */
+function ringK(ctx, x, y, r, kind, k, o = {}) {
+  if (!tgReady()) { ringAt(ctx, x, y, r, o.old || (kind === 'gold' ? '255,210,60' : '255,70,40'), k, !!o.fill, !!o.arrows); return; }
+  const R = r * TILE + TILE / 2;
+  tgRing(ctx, x, y - 4, R, k, { kind, fill: o.fill !== false && !TOP, top: TOP, strong: o.strong, col: o.col, closing: o.closing });
+  if (o.arrows) {
+    const c = kind === 'gold' ? '255,214,90' : '255,133,41';
+    ctx.fillStyle = `rgba(${c},0.95)`;
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + G().t * 0.8, ax = x + Math.cos(a) * (R + 10), ay = y - 4 + Math.sin(a) * (R + 8);
+      ctx.beginPath(); ctx.moveTo(ax - Math.cos(a) * 14, ay - Math.sin(a) * 9); ctx.lineTo(ax + Math.cos(a + 0.6) * 9, ay + Math.sin(a + 0.6) * 6); ctx.lineTo(ax + Math.cos(a - 0.6) * 9, ay + Math.sin(a - 0.6) * 6); ctx.closePath();
+      ctx.fill();
+    }
+  }
+}
+/** A tower: its gold ring (stand here), filling; the hero's doubled. */
 function towerAt(ctx, s, q, r, k, m) {
-  const x = q.x * TILE + TILE / 2, y = q.y * TILE + TILE / 2, rgb = q.hero ? '255,215,80' : s.theme.rgb;
+  const x = q.x * TILE + TILE / 2, y = q.y * TILE + TILE / 2;
   const inside = q.hero ? !G().dead && m.inT(G().player, q) : bodies().some(o => m.inT(o, q));
-  ringAt(ctx, x, y + 4, r, rgb, k, inside); // (y + 4: ringAt draws at y − 4, the tile's middle)
+  ringK(ctx, x, y + 4, r, 'gold', k, { old: q.hero ? '255,215,80' : s.theme.rgb, fill: inside || !tgReady() ? true : undefined, strong: q.hero }); // (y + 4: drawn at y − 4, the tile's middle)
 }
 function towerTop(ctx, s, q, k, m) {
   const g = G(), x = q.x * TILE + TILE / 2, y = q.y * TILE + TILE / 2 + 4, rgb = q.hero ? '255,215,80' : s.theme.rgb;
   const H = 150 + 40 * k, w = (1.2 * TILE + TILE / 2) * 0.9;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const gr = ctx.createLinearGradient(0, y - H, 0, y);
-  gr.addColorStop(0, `rgba(${rgb},0)`);
-  gr.addColorStop(1, `rgba(${rgb},${0.18 + 0.2 * k})`);
-  ctx.fillStyle = gr;
-  ctx.fillRect(x - w, y - H, w * 2, H);
-  ctx.restore();
+  if (tgReady()) tgBeam(ctx, x, y, w * 0.7, H, { kind: 'gold', alpha: (q.hero ? 0.55 : 0.4) + 0.3 * k });
+  else {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const gr = ctx.createLinearGradient(0, y - H, 0, y);
+    gr.addColorStop(0, `rgba(${rgb},0)`);
+    gr.addColorStop(1, `rgba(${rgb},${0.18 + 0.2 * k})`);
+    ctx.fillStyle = gr;
+    ctx.fillRect(x - w, y - H, w * 2, H);
+    ctx.restore();
+  }
   const n = q.hero ? (!g.dead && m.inT(g.player, q) ? 1 : 0) : bodies().filter(o => m.inT(o, q)).length;
   A.text(ctx, q.hero ? (n ? '나의 탑 ✔' : '나의 탑') : `${n}/${q.need}`, x, y - H + 18, q.hero ? '#ffe08a' : n >= q.need ? '#fff' : '#ff9a7a', 1.1);
 }
@@ -1185,14 +1297,17 @@ function drawGround(ctx) {
   const s = S();
   if (!s) return;
   const g = G(), t = g.t;
-  if (s.haz.size) {
+  if (s.haz.size && tgReady()) tgTiles(ctx, hazTiles(s), 1, { view: tView(), uniform: true, alpha: 0.85 + 0.15 * Math.sin(t * 3), accent: accentOf(s) });
+  else if (s.haz.size) {
     const v = A.view(), x0 = v[0] / TILE - 1, y0 = v[1] / TILE - 1, x1 = (v[0] + v[2]) / TILE + 1, y1 = (v[1] + v[3]) / TILE + 1;
     ctx.fillStyle = `rgba(${s.theme.rgb},${0.3 + 0.08 * Math.sin(t * 3)})`;
     for (const k of s.haz.keys()) { const x = Math.floor(k / 10000) - 1000, y = (k % 10000) - 1000; if (x >= x0 && x <= x1 && y >= y0 && y <= y1) ctx.fillRect(x * TILE, y * TILE, TILE, TILE); }
   }
   for (const m of s.list) m.draw(ctx);
-  s.flash = s.flash.filter(f => t - f.t < 0.45);
-  for (const f of s.flash) {
+  // (a struck zone: its edge flashes for FLASH_T and is gone; the boss's 연 picture is what shows where it lands)
+  s.flash = s.flash.filter(f => t - f.t < (tgReady() ? FLASH_T : 0.45));
+  if (tgReady()) { const v = tView(); for (const f of s.flash) tgFlash(ctx, edges(f.z), 1 - (t - f.t) / FLASH_T, { view: v }); }
+  else for (const f of s.flash) {
     const a = 0.45 * (1 - (t - f.t) / 0.45);
     ctx.fillStyle = `rgba(255,240,200,${a.toFixed(3)})`;
     for (const [x, y] of f.z.tiles) ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
@@ -1200,7 +1315,7 @@ function drawGround(ctx) {
   // the boss casting: a ring of its colour under it
   if (s.cast && s.cast.at > t && s.b.hp > 0) {
     const k = clamp((t - s.cast.t0) / Math.max(0.1, s.cast.at - s.cast.t0), 0, 1);
-    ringAt(ctx, s.b.x, s.b.y, (s.b.foot || 0) + 0.8, s.theme.rgb, k, false);
+    ringK(ctx, s.b.x, s.b.y, (s.b.foot || 0) + 0.8, 'danger', k, { old: s.theme.rgb, col: rgbArr(s.theme.rgb), fill: false });
   }
 }
 /** Over the bodies and every skill picture (game.js render, after them): the dark of an eclipse with its lit holes, the
@@ -1225,16 +1340,22 @@ function drawOver(ctx) {
   TOP = true;
   try {
     for (const m of s.list) m.draw(ctx);
-    if (s.haz.size) strokeEdges(ctx, hazEdges(s), `rgba(${s.theme.rgb},0.85)`, 2);
-    if (s.cast && s.cast.at > t && s.b.hp > 0) ringAt(ctx, s.b.x, s.b.y, (s.b.foot || 0) + 0.8, s.theme.rgb, clamp((t - s.cast.t0) / Math.max(0.1, s.cast.at - s.cast.t0), 0, 1), false);
+    if (s.haz.size) { if (tgReady()) tgEdges(ctx, hazEdges(s), { view: tView(), dark: true, alpha: 0.85 }); else strokeEdges(ctx, hazEdges(s), `rgba(${s.theme.rgb},0.85)`, 2); }
+    if (s.cast && s.cast.at > t && s.b.hp > 0) ringK(ctx, s.b.x, s.b.y, (s.b.foot || 0) + 0.8, 'danger', clamp((t - s.cast.t0) / Math.max(0.1, s.cast.at - s.cast.t0), 0, 1), { old: s.theme.rgb, col: rgbArr(s.theme.rgb), fill: false });
   } finally { TOP = false; }
   for (const m of s.list) {
     m.over(ctx);
     if (m.clones && !m.done) for (const c of m.clones) A.drawShadow(s.b, c.x * TILE + TILE / 2, c.y * TILE + TILE - 6, 0.5 + 0.2 * Math.sin(t * 5));
   }
+  if (s.wbfx && s.wbfx.length) s.wbfx = s.wbfx.filter(f => wbFx(ctx, f.ph, f.seg, t - f.t0, f.x, f.y, 1));
 }
 /** The lasting hazards' outline (cached while the hazard map stands). */
-const hazCache = new WeakMap();
+const hazCache = new WeakMap(), hazTileCache = new WeakMap();
+function hazTiles(s) {
+  let l = hazTileCache.get(s.haz);
+  if (!l) { l = []; for (const k of s.haz.keys()) l.push([Math.floor(k / 10000) - 1000, (k % 10000) - 1000, 0]); hazTileCache.set(s.haz, l); }
+  return l;
+}
 function hazEdges(s) {
   let e = hazCache.get(s.haz);
   if (e) return e;
@@ -1276,6 +1397,37 @@ function botView() {
   if (!s) return null;
   return { to: g.dead ? null : bestTile(g.player, 8), list: s.list.filter(m => m.kind !== 'adds' && m.kind !== 'dps').map(m => ({ kind: m.kind, name: m.name, at: m.at, t0: m.t0 })), adds: s.list.some(m => m.kind === 'adds' && m.spawned) };
 }
+// 보스 기술 이펙트 (2026-12-06, 사용자 "보스 공격 이펙트는 여전히 안보이네"): a hunting ground's boss had no picture for its blows — its
+// red floor, its bolts and its blast all asked for G.stage.fx, which no hunting ground has (80 of 80) — so they struck unseen. Each
+// ground's boss now takes the theme its land reads as (the raids' own 연 pictures, THEMES), by its id.
+const HUNT_THEME = [
+  [/^ct_/, 'igye'], [/^in_|deva|heaven/, 'sky'], [/hwatang|volcano|pokyeom|fire|magma|flame/, 'fire'], [/cheolsang|hell|jiok|bulmyeol/, 'hell'],
+  [/sea|palace|deepsea|reef|wreck|haewol|geohae|island|lobi|yonggung|hanbing/, 'water'], [/abyss|haunt|skull|tagye|jagwi|ab_|cathedral|grave|qin|wolf/, 'dark'],
+  [/steppe|zud|sandolim|haya|aram|kirin|hwagwa|gareung|baekdu|fallforest|oldaram/, 'wind'], [/murim|musin|bandit|japan|royal|greatwall|ancient|sr_|spidercave/, 'blade'],
+  [/sahwido|blood|altar/, 'blood'],
+];
+/** The theme a stage's boss strikes in: its raid's timeline, an older raid's, 「쟁」's world boss form now, or its ground's look. */
+function themeOf(st) {
+  if (!st) return THEMES.earth;
+  const g = A && A.G(), s = g && g.mech;
+  if (s && s.theme && g.stage === st) return s.theme;
+  const d = RAID_MECH[st.id];
+  const th = d ? d.theme || (d.lord && d.lord.theme) : OLD_THEME[st.id] || (HUNT_THEME.find(([rx]) => rx.test(st.id)) || [0, 'earth'])[1];
+  return THEMES[th] || THEMES.earth;
+}
+/** The 연 picture for a kind of boss blow now (zone, big, hit, …): the boss's own theme. */
+function bossFx(kind) { const g = A.G(), T = themeOf(g && g.stage); return T[kind] || T.zone; }
+/** Every picture a stage's boss can strike with, to load at its start and keep for the run (game.js startFxIds, fxRunPin). */
+function bossFxIds(st) {
+  if (!st) return [];
+  const w = st.war || st;
+  if (st.jaeng || w.jaeng) { const out = new Set(); for (const ph of WB_PHASES) { const T = THEMES[ph.theme]; if (T) for (const k of ['zone', 'big', 'tower', 'spread', 'stack', 'hit']) if (T[k]) out.add(T[k]); } return [...out]; }
+  if (st.war) return [];
+  const ids = fxIds(st.id);
+  if (ids.length) return ids;
+  const T = themeOf(st);
+  return [...new Set(['zone', 'big', 'hit'].map(k => T[k]).filter(Boolean))];
+}
 function fxIds(id) {
   const d = RAID_MECH[id], out = new Set();
   const themes = d ? [d.theme, ...(d.floors || []).map(f => f.theme), d.lord && d.lord.theme].filter(Boolean) : [OLD_THEME[id]].filter(Boolean);
@@ -1293,7 +1445,7 @@ function units(id) {
   return [...out];
 }
 
-const RM = { hpK, units, start, on, busy, tick, drawGround, drawOver, castHud, guard, holds, danger, bestTile, botView, fxIds, stat, MECH, RAID_MECH };
+const RM = { coverFx, hpK, units, start, on, busy, tick, drawGround, drawOver, castHud, guard, holds, danger, bestTile, botView, fxIds, bossFx, bossFxIds, stat, MECH, RAID_MECH };
 export function initRaidMech(api) {
   A = api;
   return RM;

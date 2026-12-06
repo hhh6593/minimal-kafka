@@ -194,6 +194,7 @@ def main():
     ext_props_add(gear, assets, man)
     ywboss_add(gear, assets, man)
     ywbfield_add(gear, assets, man)
+    ywarn_add(gear, assets, man)
     ybgm_hq_add(gear, assets, man)
     floor_calm(assets)
     json.dump(man, open(mpath, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
@@ -601,6 +602,24 @@ def ywboss_add(gear, assets, man):
     man["wboss"] = add
     print(f"{len(add)} world bosses, {n} sheets from ywboss_add")
 
+
+
+def ywarn_add(gear, assets, man):
+    """보스 장판을 연의 그림으로 (2026-12-06, GEAR_DIR/ywarn_add/: tools/yeon_warning.py): 연 Warning 번들의 장판 재료(
+    테두리 Mob_Gage_Emblem, 차오름 Mob_Gage_Wave, 고리 DragonPalace_circle, 빛 띠 Aurora_Mix)를 흰 그림 그대로 assets/ywarn에,
+    index.json을 매니페스트 ui.ywarn에 (web/js/telegraph.js가 한 번 칠해 캐시에 두고 그린다)."""
+    wa = os.path.join(gear, "ywarn_add")
+    ip = os.path.join(wa, "index.json")
+    if not os.path.isfile(ip):
+        return
+    add = json.load(open(ip, encoding="utf-8"))
+    d = os.path.join(assets, "ywarn")
+    os.makedirs(d, exist_ok=True)
+    for v in add.values():
+        shutil.copyfile(os.path.join(wa, v["file"]), os.path.join(d, v["file"]))
+        v.pop("src", None)
+    man.setdefault("ui", {})["ywarn"] = add
+    print(f"{len(add)} warning pictures from ywarn_add")
 
 def ywbfield_add(gear, assets, man):
     """쟁 월드 보스의 땅 (2026-12-06, GEAR_DIR/ywbfield_add/: tools/wb_field.py): 네 모습의 재앙을 위해 새로 그린 '봉인된 재앙의 제단'의

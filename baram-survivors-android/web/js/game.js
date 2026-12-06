@@ -11,6 +11,7 @@ import { initWar, aiName } from './war.js';
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the town's, the companions' words
 import { initHunt } from './hunt.js';
 import { initRaidMech } from './raidmech.js'; // 레이드 기믹 (2026-12-05): FF식 보스 타임라인
+import { tgInit, tgReady, tgTiles, tgEdges, tgEdgesOf, tgOrder } from './telegraph.js'; // 보스 장판 (2026-12-06): 연 Warning 번들의 그림
 import { applySetForms, castingOf, castFrame } from './setform.js'; // 세트옷 몬스터 (2026-12-05): 스타일룸 변신 모습의 보스
 import * as Abyss from './abyss.js'; // 심연 개편 (2026-11-28): 빛 지도·봉인된 보스 방·피의 제단
 import { CITY_ROLES, CITY_GROUNDS } from './city.js';
@@ -514,6 +515,10 @@ function picRelease(keep = []) {
 // and lets go of the previous run's (fxKeep); anything else loads on its first use and is drawn
 // from when it is decoded (fxPic: null until then, so a first use is skipped, never a stall).
 const fxPending = new Map(), fxPinned = new Set();
+// 보스 기술 이펙트 (2026-12-06): the boss's own blows' sheets, held for the run (startFxIds). A raid's boss strikes every ten seconds
+// or so; between its blows the budget let its sheets go (the raid's spells fill it), and each blow fetched and decoded its picture
+// again — the first frames missing on a desktop, most of the blow on a phone. 「쟁」 and the raids' default kit did not load them at all.
+const fxRunPin = new Set();
 /** The decoded sheet of effect `id` (its own sheet, f.src), or null while it loads (and starts it). */
 function fxPic(id) {
   const f = M.fx[id], src = f ? f.src || id : id, im = images[`fx/${src}.png`];
@@ -554,7 +559,7 @@ function fxTrim() {
     if (im === undefined) { fxPaths.delete(path); continue; }
     if (!im || !im.width) continue;
     total += im.width * im.height * 4;
-    if (!fxPinned.has(path.slice(3, -4))) list.push([path, im]);
+    if (!fxPinned.has(path.slice(3, -4)) && !fxRunPin.has(path.slice(3, -4))) list.push([path, im]);
   }
   if (total <= FX_BUDGET) return;
   list.sort((x, y) => (x[1].used || 0) - (y[1].used || 0));
@@ -617,7 +622,7 @@ function fxWarm(ids, wait = 0) {
 /** Lets go of every effect sheet but the common ones and these (a run's own): the next run's are
  *  loaded instead, and a sheet let go loads again if it is used. */
 function fxKeep(ids) {
-  const keep = new Set(fxPinned);
+  const keep = new Set([...fxPinned, ...fxRunPin]);
   for (const id of ids) { const f = id && M.fx[id]; if (f) keep.add(f.src || id); }
   for (const path of Object.keys(images)) {
     if (!path.startsWith('fx/')) continue;
@@ -718,6 +723,7 @@ async function boot() {
   tintWorker(); // (the tint worker up, and its check answered, before a run needs it)
   M = await (await fetch('assets/manifest.json')).json();
   fxWebp = new Set(M.fxWebp || []);
+  tgInit(M); // 보스 장판: 연's warning art (assets/ywarn, a few KB), loaded at once
   // The pixel fonts, before anything is written on the canvas with them.
   await Promise.all(['12px G11', 'bold 12px G11', '10px G9', '8px G7'].map(f => document.fonts.load(f).catch(() => {})));
   audio = new Audio(M.audio);
@@ -6975,7 +6981,11 @@ function fightStart(cls, stage) {
 }
 /** The effect ids a run warms at its start: a fight's hero kit (kitFxIds) or a hunt's whole open kit (runFxIds). */
 function startFxIds(cls, stage) {
-  return (stage.war || stage.jaeng || (stage.raid && !settings.raidManual)) && !window.__fxAll ? kitFxIds(cls, stage, fightStart(cls, stage)) : runFxIds(cls, stage);
+  const out = (stage.war || stage.jaeng || (stage.raid && !settings.raidManual)) && !window.__fxAll ? kitFxIds(cls, stage, fightStart(cls, stage)) : runFxIds(cls, stage);
+  // (보스 기술 이펙트: the boss's blows, loaded with the run and kept for it — a raid's, 「쟁」's four forms', a ground's)
+  fxRunPin.clear();
+  for (const id of RaidMech.bossFxIds(stage)) if (M.fx[id]) { out.add(id); fxRunPin.add(M.fx[id].src || id); }
+  return out;
 }
 
 /** A hunt's build, kept for the class when it went well (its raids start from it). */
@@ -7291,7 +7301,8 @@ function bossMoveFall(mk, p, struck) {
   b.lunge = 0.45;
   b.atkAt = G.t;
   G.shake = Math.max(G.shake, mk.move === 'leap' ? 0.25 : 0.15);
-  if (M.fx.h_hit_fire && fxBudget('bossmove', 3)) addFx('h_hit_fire', (mk.tiles[Math.floor(mk.tiles.length / 2)] || [b.tx])[0] * TILE + TILE / 2, ((mk.tiles[Math.floor(mk.tiles.length / 2)] || [0, b.ty])[1]) * TILE + TILE / 2, { scale: mk.move === 'leap' ? 1.6 : 1.1 });
+  if (M.fx.h_hit_fire && fxBudget('bossmove', 3)) addFx('h_hit_fire', (mk.tiles[Math.floor(mk.tiles.length / 2)] || [b.tx])[0] * TILE + TILE / 2, ((mk.tiles[Math.floor(mk.tiles.length / 2)] || [0, b.ty])[1]) * TILE + TILE / 2, { scale: mk.move === 'leap' ? 1.6 : 1.1, mech: true });
+  bossBlowFx(mk.tiles, mk.move === 'charge' ? 'hit' : 'zone'); // (보스 기술 이펙트: its own picture where it lands)
   if (!struck && !G.dead) {
     // 허점: the move found no one — it reels, open
     b.openT = G.t + BM.open;
@@ -7332,6 +7343,7 @@ function bossSignature(b) {
   const raid = G.war && G.war.raid;
   b.sigAt = t + (raid ? S.raidEvery : S.every) * (G.enraged ? S.rage : 1);
   banner(`${G.boss.name}: ${sg.name}!`);
+  quake('ult'); // (화면 흔들림: 보스의 고유 대기술)
   b.bubble = { text: `${sg.name}!`, t };
   bossRoar(b, G.phase || 2, true);
   (raid ? sg.seq.slice(0, S.raidN) : sg.seq).forEach((k, i) => later(0.6 + i * S.gap, () => { if (G && b.hp > 0 && !G.over) raidPattern(b, k, i > 0); }));
@@ -7439,7 +7451,7 @@ function bossBrain(b, dt, o) {
     addShot(b, tgt, { color: '#c02838', glow: '#ff6a5a', size: 5, speed: 300, onHit: () => {
       const k = 0.12 * raidK() * (G.enraged ? 1.3 : 1);
       if (tgt === p) hurtPlayer(p.maxHp * k, b, true); else if (!tgt.down) hurtMember(tgt, tgt.maxHp * k, b);
-      if (!RW || fxBudget('volley', 4)) addFx(G.stage.fx, tgt.x, tgt.y - 20, { scale: 0.45 });
+      if (fxBudget('volley', 4)) { const id = RaidMech.bossFx('hit'); if (M.fx[id]) addFx(id, tgt.x, tgt.y - 20, { scale: 0.8, cap: 1.6, must: true, mech: true }); }
     } });
   }
   G.blastT = (G.blastT === undefined ? 12 : G.blastT) - dt;
@@ -7466,10 +7478,12 @@ function bossBrain(b, dt, o) {
     for (const x of bodies()) {
       const k = 0.26 * raidK() * (G.enraged ? 1.3 : 1) * (bl.safe ? War.rageBlastK(x, bl) : 1);
       if (!(k > 0)) continue;
-      if (!RW || (Math.abs(x.x - p.x) < VW / 2 && Math.abs(x.y - p.y) < VH / 2 && fxBudget('blast', 8))) addFx(G.stage.fx, x.x, x.y - 20, { scale: 0.6 });
+      if (Math.abs(x.x - p.x) < VW / 2 && Math.abs(x.y - p.y) < VH / 2 && fxBudget('blast', 8)) { const id = RaidMech.bossFx('hit'); if (M.fx[id]) addFx(id, x.x, x.y - 20, { scale: 1, cap: 2, must: true, mech: true }); }
       if (x === p) hurtPlayer(p.maxHp * k, b, true); else hurtMember(x, x.maxHp * k, b);
     }
     G.groupHeal = G.t;
+    { const id = RaidMech.bossFx('big'); if (M.fx[id]) addFx(id, b.x, b.y, { scale: 1.4, must: true, mech: true, anchor: 'bottom' }); }
+    quake('blast'); // (보스의 광역기: 큰 한 방)
     say('광역기가 파티를 덮쳤습니다!', 'warn');
   }
   if (G.war && G.war.raid) heroHunt(b); // 레이드 난이도 상향: 추적 낙인, 그림자 자객
@@ -8462,6 +8476,7 @@ function raidMarks() {
     if (mk.done || G.t < mk.at) continue;
     if (!mk.fell) {
       mk.fell = true;
+      mk.fellT = G.t;
       partyMarks(mk);
       // The next wave of the same blow is laid as this one falls (raidSeq).
       if (mk.onFall) mk.onFall();
@@ -8487,15 +8502,29 @@ function raidMarks() {
 /** A mark falls on the party (and shows): the raiders on its tiles are struck. */
 function partyMarks(mk) {
   G.shake = Math.max(G.shake, 0.2);
-  const fx = M.fx['new_' + G.stage.id] ? 'new_' + G.stage.id : G.stage.fx;
-  mk.tiles.filter((_, i) => i % Math.max(1, Math.floor(mk.tiles.length / 10)) === 0).forEach(([x, y]) =>
-    addFx(fx, x * TILE + TILE / 2, y * TILE + TILE / 2, { scale: 0.7 }));
+  // 보스 기술 이펙트 (2026-12-06): the boss's own themed 연 picture where its red falls (RaidMech.bossFx: a hunting ground had none —
+  // G.stage.fx is a raid's only — and a raid's was a common spell sheet, dropped by the same-picture cap while the raid cast it).
+  // Over exactly the struck tiles (bossBlowFx → RaidMech.coverFx), the telegraph gone first; over every spell (mech).
+  if (mk.mob || mk.slam || mk.hex) {
+    const fx = M.fx['new_' + G.stage.id] ? 'new_' + G.stage.id : G.stage.fx;
+    if (fx && M.fx[fx]) mk.tiles.filter((_, i) => i % Math.max(1, Math.floor(mk.tiles.length / 10)) === 0).forEach(([x, y]) => addFx(fx, x * TILE + TILE / 2, y * TILE + TILE / 2, { scale: 0.7 }));
+  } else bossBlowFx(mk.tiles, mk.brand ? 'hit' : 'zone');
   // The red floor is the boss's blow, but one that could be stepped off: not counted as tanking.
   const boss = G.enemies.find(e => e.kind === 'boss'), floor = { kind: 'boss', floor: true, name: boss ? boss.name : G.stage.name, m: boss && boss.m };
   for (const m of (G.stage.jaeng ? War.jaengBodies() : G.party)) if (!m.down && mk.tiles.some(([x, y]) => x === m.tx && y === m.ty)) {
     hurtMember(m, m.maxHp * mk.share, floor);
     if (G.war) G.war.stat.markHits++;
   }
+}
+
+/** 보스 기술 이펙트: the boss's themed 연 picture over the tiles its blow strikes (those in view), covering them cell by cell;
+ *  a large blow its big picture at the heart as well. Over every spell (mech), never capped. */
+function bossBlowFx(tiles, kind = 'zone') {
+  // 보이는 칸 = 맞는 칸: the telegraph is gone the moment the blow lands; 연's picture then covers exactly its tiles, cell by
+  // cell (RaidMech.coverFx), and a big blow its big picture at its heart too.
+  const id = RaidMech.bossFx(kind);
+  if (!tiles.length || !M.fx[id]) return;
+  RaidMech.coverFx(tiles, id, { big: tiles.length >= 14 ? RaidMech.bossFx('big') : null });
 }
 
 // ---- 레이드 난이도 상향 (2026-11-29, 사용자 "레이드 난이도 올리고, 자동(위험도)은 지금처럼 유지") ----
@@ -9730,6 +9759,8 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   // 반탄공: the blow comes back threefold.
   if (from && from.m && G.buffs.reflect > G.t) later(0.05, () => hurtEnemy(from, taken * 3));
   p.hp -= taken;
+  // (화면 흔들림: a boss's blow that takes a third of the hero's life lands with a shake — quake keeps it small and lone)
+  if (taken >= p.maxHp * 0.33 && (!from || from.kind === 'boss' || hurtTag)) quake('heroBig');
   if (G.war && G.war.raid && G.war.stat) {
     // (balance runs: what struck the hero, as shares of its life)
     const ht = G.war.stat.heroTaken || (G.war.stat.heroTaken = {}), k = hurtTag || (!from ? 'floor' : from.dive ? 'dive' : from.kind === 'boss' ? (pierce ? 'bossSpell' : 'bossBite') : 'mob');
@@ -16130,6 +16161,7 @@ function castUlt() {
   // The field darkens a moment under a 필살기 so its light reads (never a white sheet with 번쩍임 줄이기).
   G.darkUntil = G.t + (def.darken || 0.7);
   G.shake = 0.5;
+  quake('ult'); // (화면 흔들림: 필살기)
   if (!G.stage.raid && !G.war) {
     if (screenFlashOk()) G.whiteAt = G.t;
     hitStop(0.035, 'ult');
@@ -23030,7 +23062,7 @@ const FX_LEAD = { g_zodiac_turtle: 0.28, g_zodiac_dragon: 0.28, g_zodiac_phoenix
 function addFx(id, x, y, o = {}) {
   if (!M.fx[id]) return 0;
   const life = durs(id).reduce((a, b) => a + b, 0);
-  if (G.fxs.length > 260) return life; // a phone draws only so many at once
+  if (G.fxs.length > (o.mech ? 300 : 260)) return life; // a phone draws only so many at once (the boss's blows: a little room past it, 보스 기술 이펙트)
   if (SH && !SH.draw) return life; // (an AI's cast struck unseen: castAs)
   if (o.tint || M.fx[id].tint) tintAhead(id, o.tint || M.fx[id].tint); // (its tint begun now, ahead of its first draw: tintedFx)
   // a picture that strikes nothing, on a body (o.self: a 기원, a buff, a shield on the hero, a companion, a raid or war
@@ -24787,6 +24819,35 @@ function heroFxTag(n) {
   if (!G.war || !G.war.raid) return;
   for (let i = n; i < G.fxs.length; i++) if (!G.fxs[i].by) G.fxs[i].heroFx = true;
 }
+// 화면 흔들림 (2026-12-06, 사용자 "흔들림은 멀미가 날 수 있으니 조심스럽게"): only the biggest blows shake the screen — a 필살기
+// (the hero's, a boss's named great blow), a raid-wide blow or wipe (광역기, 실패한 보호막·탑, 권속 폭주, 소프트 광폭), and a boss's
+// blow that takes a third of the hero's life. Small (at most QUAKE.px CSS px at 켜기, less at 약하게), short (QUAKE.dur s, falling
+// off fast), never chained: one at a time, then QUAKE.cd s with none. Real time, not the game's (speed, hit stops do not stretch it).
+// settings.shake: 'on' 켜기 | 'weak' 약하게 (default) | 'off' 끄기; 번쩍임 줄이기 turns it off too.
+const QUAKE = { px: { on: 3.5, weak: 2, off: 0 }, dur: 0.2, cd: 1.2, max: 3.5 };
+const QUAKE_K = { ult: 1, wipe: 1, blast: 0.85, enrage: 0.85, heroBig: 0.7 };
+const SHAKE_NAMES = { on: '켜기', weak: '약하게', off: '끄기' };
+const shakeMode = () => (settings.calmFx ? 'off' : SHAKE_NAMES[settings.shake] ? settings.shake : 'weak');
+let quakeAt = -99, quakeCd = -99, quakeK = 0;
+function quake(kind) {
+  if (!G || shakeMode() === 'off') return;
+  const now = performance.now() / 1000;
+  if (now < quakeCd) return; // (never chained nor stacked)
+  quakeAt = now;
+  quakeCd = now + QUAKE.cd;
+  quakeK = QUAKE_K[kind] || 0.7;
+  if (window.__quakeLog) window.__quakeLog.push([kind, +G.t.toFixed(2)]);
+}
+/** The camera's offset now (game px), or null. */
+function quakeNow() {
+  const el = performance.now() / 1000 - quakeAt, mode = shakeMode();
+  if (el < 0 || el >= QUAKE.dur || mode === 'off') return null;
+  const u = el / QUAKE.dur, fall = (1 - u) * (1 - u); // (fast decay)
+  // CSS px → game px: the canvas's pixels a CSS pixel, over Z of them a game pixel
+  const css = Math.min(QUAKE.max, QUAKE.px[mode] * quakeK) * fall, k = (canvas.width / Math.max(1, canvas.clientWidth)) / Z;
+  return [Math.round(css * k * Math.sin(el * 90)), Math.round(css * k * 0.7 * Math.cos(el * 115))];
+}
+window.__quake = k => { quakeCd = -99; quake(k || 'ult'); return QUAKE; }; // test
 function render(now) {
   if (gfxHigh() !== gfxAt) resize(); // (화질 changed: drawn so from this frame)
   sweepBitmaps(now);
@@ -24813,11 +24874,10 @@ function render(now) {
   // The screen shakes only for the big moments (a boss's slam, a 일망타진, the hero's 필살기): the
   // small knocks of every blow and 치명타 no longer jitter it (they ran together into a constant
   // tremble). Small, a smooth sway rather than a jump each frame, fading out; none with 번쩍임 줄이기.
-  if (G.shake >= 0.3 && !settings.calmFx) {
-    const a = Math.min(2, (G.shake - 0.2) * 5), w = G.t * 38;
-    camX += Math.round(a * Math.sin(w));
-    camY += Math.round(a * 0.7 * Math.cos(w * 1.3));
-  }
+  // 화면 흔들림 (2026-12-06, 사용자: 흔들림은 멀미가 날 수 있다): only the quake below (the biggest blows: quake), the old G.shake of
+  // every crit and knock no longer moves the screen.
+  const qk = quakeNow();
+  if (qk) { camX += qk[0]; camY += qk[1]; }
   ctx.setTransform(Z, 0, 0, Z, -camX * Z, -camY * Z);
   if (G.war && !G.war.raid) {
     War.drawMap(camX, camY);
@@ -24864,7 +24924,20 @@ function render(now) {
   if (G.mobPools && G.mobPools.length) drawMobPools(); // 몬스터 종류 확장: 독술의 웅덩이 (보이는 칸 = 맞는 칸)
   drawGyeokGround(); // 격's grounds and marks
   // A raid boss's marked tiles, blinking red until they are struck.
+  // 보스 장판 (2026-12-06): in 연's warning art (telegraph.js) — its tiles filling as the blow comes, its orange edge (독술: green);
+  // the old flat squares only while the art is not in.
+  if (G.marks.length && tgReady()) {
+    const v = [camX / TILE - 1, camY / TILE - 1, (camX + VW) / TILE + 1, (camY + VH) / TILE + 1];
+    for (const mk of G.marks) {
+      const k = Math.max(0, Math.min(1, (G.t - mk.made) / Math.max(0.1, mk.at - mk.made))), kind = mk.hex ? 'poison' : 'danger';
+      // (fallen: gone; the boss's 연 picture is what shows on its tiles now: 장판 → 사라짐 → 타격)
+      if (mk.fell) continue;
+      tgTiles(ctx, mk.ordT || (mk.ordT = tgOrder(mk.tiles)), k, { kind, view: v });
+      tgEdges(ctx, mk.edgeSegs || (mk.edgeSegs = tgEdgesOf(mk.tiles)), { kind, view: v, dark: true, col: mk.brand ? [255, 60, 110] : undefined, th: mk.at - G.t < 0.8 ? 12 : 10 });
+    }
+  } else
   for (const mk of G.marks) {
+    if (mk.fell) continue;
     // a soft pulse 1.5 a second (it blinked hard 4 a second); steady with 번쩍임 줄이기
     const pulse = settings.calmFx ? 0.5 : 0.5 + 0.5 * Math.sin((G.t - mk.made) * 9.4);
     ctx.fillStyle = mk.hex ? `rgba(70, 190, 40, ${(0.28 + 0.15 * pulse).toFixed(3)})` : `rgba(220, 30, 20, ${(0.28 + 0.15 * pulse).toFixed(3)})`; // (독술: 독 웅덩이가 될 칸은 초록)
@@ -25077,8 +25150,8 @@ function render(now) {
   const fxOrder = G.fxs.some(f => f.top || f.mech) ? G.fxs.filter(f => !f.top && !f.mech).concat(G.fxs.filter(f => f.top && !f.mech), G.fxs.filter(f => f.mech)) : G.fxs;
   const raidFxK = G.war && G.war.raid ? RAID_FX_K[raidFxMode()] : 1; // (레이드에서 내 기술 이펙트)
   const dimFx = clearNums();
-  for (const f of fxOrder) {
-    if (f.t < 0 || f.floor) continue;
+  const drawOneFx = f => {
+    if (f.t < 0 || f.floor) return;
     let x = f.follow ? p.x + f.x : f.on ? f.on.x + f.x : f.x, y = f.follow ? p.y + f.y : f.on ? f.on.y + f.y : f.y;
     let rot = f.rot;
     if (f.mv) {
@@ -25100,11 +25173,12 @@ function render(now) {
       if (f.by) ctx.globalAlpha *= DIM_FX.ally;
       else if (!f.follow && f.life > DIM_FX.after * 2 && f.t > DIM_FX.after) ctx.globalAlpha *= 1 - (1 - DIM_FX.linger) * Math.min(1, (f.t - DIM_FX.after) / 0.3);
     }
-    if (f.heroFx && raidFxK < 1) { if (!raidFxK) continue; ctx.globalAlpha *= raidFxK; }
+    if (f.heroFx && raidFxK < 1) { if (!raidFxK) return; ctx.globalAlpha *= raidFxK; }
     fxCur = f;
     drawFx(f.id, x, y, f.loop ? now : f.t, f.scale, rot, f.anchor, f.seenLoop ? fxLife(f.id) : f.loop, f.flip, f.tint);
     ctx.globalAlpha = 1;
-  }
+  };
+  for (const f of fxOrder) if (!f.mech) drawOneFx(f);
   fxCur = null;
   drawGyeokLines(); // 격 chains' leaps
   // 공대: the spells of twenty-five hid the boss. Its shape again, faint, over them.
@@ -25120,6 +25194,10 @@ function render(now) {
   // 레이드 기믹: an eclipse's dark, the telegraphs once more, the marks over heads, the shadow copies — over every skill
   // picture (레이드 가독성 2026-12-05: a screen of the hero's or the raiders' spells hid the boss's blows)
   if (G.mech) RaidMech.drawOver(ctx);
+  // 보스 공격 이펙트 (2026-12-06 피드백: 장판이 이펙트를 덮음): the boss's blows (f.mech) last of all, over the telegraphs drawn
+  // again above (drawOver), the bodies and every skill picture: where a blow lands its 연 picture is what is seen.
+  for (const f of fxOrder) if (f.mech) drawOneFx(f);
+  fxCur = null;
   if (trail) {
     for (const sh of G.shots) if (sh.mine && G.t >= (sh.trailAt || 0) && puffs.length < 8) { sh.trailAt = G.t + trail.cd; puffs.push([sh.x, sh.y]); }
     for (const [x, y] of puffs) for (const [id, sc] of trail.layers) { addFx(id, x, y, { scale: sc * trail.scale, tint: fxTintOf(trail.tint, id) }); G.fxs[G.fxs.length - 1].trailFx = true; }
@@ -26188,6 +26266,7 @@ function syncSettings() {
   $('#opt-pace').textContent = '사냥 방식: ' + (settings.legacyPace ? '옛 4분' : '토벌도');
   $('#opt-info').textContent = '전투 정보: ' + (settings.battleInfo !== false ? '켬' : '끔');
   $('#opt-calm').textContent = '번쩍임 줄이기: ' + (settings.calmFx ? '켬' : '끔');
+  if ($('#opt-shake')) $('#opt-shake').textContent = '화면 흔들림: ' + SHAKE_NAMES[SHAKE_NAMES[settings.shake] ? settings.shake : 'weak'] + (settings.calmFx ? ' (번쩍임 줄이기로 꺼짐)' : '');
   $('#opt-screenfx').textContent = '화면 효과(분위기와 피격 가장자리): ' + (settings.screenFx !== false ? '켬' : '끔');
   $('#opt-cam').textContent = '카메라 앞보기: ' + (settings.camLead ? '켬' : '끔');
   $('#opt-bar').textContent = '기술 창: ' + (settings.barSize === 'small' ? '작게' : '보통');
@@ -26449,6 +26528,13 @@ $('#opt-info').onclick = () => {
 // softer white on the struck, the added-light 격 pictures dimmer.
 $('#opt-calm').onclick = () => {
   settings.calmFx = !settings.calmFx;
+  saveJson('bs_settings', settings);
+  syncSettings();
+};
+// 화면 흔들림 (2026-12-06): 약하게 (default) → 끄기 → 켜기
+if ($('#opt-shake')) $('#opt-shake').onclick = () => {
+  const order = ['weak', 'off', 'on'], cur = SHAKE_NAMES[settings.shake] ? settings.shake : 'weak';
+  settings.shake = order[(order.indexOf(cur) + 1) % order.length];
   saveJson('bs_settings', settings);
   syncSettings();
 };
@@ -27412,13 +27498,13 @@ const Hunt = initHunt({
 const RaidMech = initRaidMech({
   G: () => G, banner, say, floatText, audio: () => audio, progress: () => progress, saveProgress: () => saveJson('bs_progress', progress), FX,
   bossLine: text => bossSay('line', text),
-  fxOk: id => !!(id && M.fx[id]), fxBudget, addFx,
+  fxOk: id => !!(id && M.fx[id]), fxBudget, addFx, fxSquare,
   roar: (b, ph, sig) => bossRoar(b, ph, sig),
   raidK: () => raidK(),
   hurtHero: (dmg, from, tag) => { hurtTag = tag; G.teleHit = true; try { hurtPlayer(dmg, null, true); } finally { G.teleHit = false; hurtTag = null; } },
   hurtMember, raidOpen: (x, y) => War.raidOpen(x, y), mechCrowd: () => War.mechCrowd(), raidTarget: () => War.raidTarget(), raidSpot: (a, b) => War.raidSpot(a, b), lair: () => War.lairAt(),
   heroRate: () => War.heroRate(),
-  shake: k => { G.shake = Math.max(G.shake, k); }, dark: k => { G.darkUntil = Math.max(G.darkUntil || 0, G.t + k); },
+  shake: k => { G.shake = Math.max(G.shake, k); }, quake, dark: k => { G.darkUntil = Math.max(G.darkUntil || 0, G.t + k); },
   near: (x, y) => Math.abs(x - G.player.tx) <= 13 && Math.abs(y - G.player.ty) <= 9,
   leap: (b, x, y, d) => bossLeap(b, x, y, d),
   addEnemy, pickMonster: c => pickMonster(c), monster: id => monsterById[id] || null,
