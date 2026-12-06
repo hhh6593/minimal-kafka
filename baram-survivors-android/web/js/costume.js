@@ -370,11 +370,21 @@ export function giveCostume(id) {
   return true;
 }
 
-/** Not owned yet, at random, of the grades given; null when none is left. */
-export function randomCostume(grades = [0, 1, 2, 3]) {
+// (2026-12-06 사용자 "뽑기 내직업 확률올리고"): 뽑기는 지금 직업이 입을 수 있는 코디(그 직업 그림이 있는 것, 환수 포함)를
+// 다른 직업 전용 코디보다 이 배수만큼 더 자주 뽑는다. 등급 확률은 그대로, 같은 등급 안에서만 기울인다. 다른 직업 코디도 나온다.
+export const PULL_OWN_WEIGHT = 4;
+
+/** Not owned yet, at random, of the grades given; null when none is left. With clsId, a look that
+ *  class can wear weighs PULL_OWN_WEIGHT to another class's 1. */
+export function randomCostume(grades = [0, 1, 2, 3], clsId = null) {
   const items = costumeItems(), own = state().own;
   const left = Object.keys(items).filter(id => !own[id] && !isFree(items[id]) && !items[id].mp && !items[id].musin && !items[id].peril && grades.includes(items[id].grade));
-  return left.length ? left[Math.floor(Math.random() * left.length)] : null;
+  if (!left.length) return null;
+  if (!clsId) return left[Math.floor(Math.random() * left.length)];
+  const w = left.map(id => (items[id].classes.includes(clsId) ? PULL_OWN_WEIGHT : 1));
+  let r = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < left.length; i++) if ((r -= w[i]) < 0) return left[i];
+  return left[left.length - 1];
 }
 
 /** A drop from a raid, a war or a boss: tiers 0 (일반·고급), 1 (희귀), 2 (영웅, now and then 전설). */
@@ -710,7 +720,7 @@ function shop() {
 
 /** One pull: a grade by PULL.rate, then a look or pet of it not owned yet (a lower grade when all of
  *  it is owned); null when everything is owned. */
-function pullOne(min = 0) {
+function pullOne(min = 0, clsId = null) {
   let r = Math.random() * 100, g = 0;
   for (; g < 4 && r >= PULL.rate[g]; g++) r -= PULL.rate[g];
   g = Math.max(g, min);
@@ -720,20 +730,20 @@ function pullOne(min = 0) {
   for (let k = g; k >= min; k--) order.push(k);
   for (let k = g + 1; k <= 4; k++) order.push(k);
   for (const k of order) {
-    const id = randomCostume([k]);
+    const id = randomCostume([k], clsId);
     if (id) { giveCostume(id); return id; }
   }
-  return min > 0 ? pullOne(0) : null;
+  return min > 0 ? pullOne(0, clsId) : null;
 }
 
 function pull(n) {
   const p = A.progress(), cost = n === 10 ? PULL.ten : PULL.gold;
   if ((p.gold || 0) < cost) return null;
   p.gold -= cost;
-  const got = [];
+  const got = [], cls = A.cls() && A.cls().id;
   for (let i = 0; i < n; i++) {
     // Ten at once: the last is 희귀 or better if none of the nine was.
-    const id = pullOne(n === 10 && i === 9 && !got.some(x => costumeItems()[x].grade >= 2) ? 2 : 0);
+    const id = pullOne(n === 10 && i === 9 && !got.some(x => costumeItems()[x].grade >= 2) ? 2 : 0, cls);
     if (id) got.push(id);
   }
   // Everything owned already: the 전 of the pulls not made back.
@@ -1278,7 +1288,7 @@ function buildPull(detail) {
   const info = document.createElement('div');
   info.className = 'coordi-info';
   const rate = PULL.rate.map((r, g) => `${GRADES[g].name} ${r}%`).join(', ');
-  info.innerHTML = `<b>코디 뽑기</b><br><small>없는 코디나 환수 하나를 뽑습니다(중복 없음). ${rate}. 10회는 마지막 한 번이 희귀 이상을 보장합니다. 능력치는 없고, 수집 수만큼 코디 수집 효과가 오릅니다.</small>`;
+  info.innerHTML = `<b>코디 뽑기</b><br><small>없는 코디나 환수 하나를 뽑습니다(중복 없음). ${rate}. 10회는 마지막 한 번이 희귀 이상을 보장합니다. 같은 등급 안에서는 지금 직업이 입을 수 있는 코디가 ${PULL_OWN_WEIGHT}배 더 잘 나옵니다. 능력치는 없고, 수집 수만큼 코디 수집 효과가 오릅니다.</small>`;
   const row = document.createElement('div');
   row.className = 'coordi-actions';
   row.style.marginTop = '6px';
