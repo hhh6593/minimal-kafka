@@ -1,5 +1,5 @@
 {
- "_doc": "명품의 (docs/9cha_rules.md 「명품의」): 원작 스타일룸(넥슨 아바타 서버)의 명품의 의상과 한 벌의 등·머리 장식을 직업마다 하나씩, 그 직업 연 영웅에 레이어로. tools/myeongpum_assets.py가 읽는다. key = web/js/myeongpum.js의 키(레이어 이름 s_mp_<key>), cls = 입는 직업, kind = 'armor'(의상: 연 갑옷 자리), 'cape'(등), 'helmet'(머리), 'weapon'(무기: 연 무기 자리, 원작 렌더의 손에 든 모습 그대로). 이름은 tools/item_catalog.json의 원작 이름. maxw·outline·lift는 tools/cape_worn.json과 같다. claw(무기): 손에 쥐는 작은 무기 — 연 무사의 창처럼 치기에도 연의 찌르기 손을 따르고, 원작의 휘두른 자국은 몸 둘레 제자리에(tools/myeongpum_assets.py group_sheet). held(무기): 원작이 손에 쥐지 않고 메는 칼(동명성왕신검) — 그 렌더(src: [cd, mt, frame])에서 grip(손잡이)·tip(칼끝; 그 렌더의 픽셀)으로 잘라 연 그 직업 무기처럼 쥔다(tools/sinsu_worn.py weapon_layers; size는 손에서 칼끝까지를 연 키에 대어). slung(무기): 원작처럼 등에 메고 있다가 치기에만 뽑는 칼(동명성왕신검) — sheath(칼집: 연 크기로 다시 그려 원작 렌더(src·grip·tip·band)의 칼집 자리·기울기 그대로, 원작 몸의 목에 대한 자리를 연 목에, 모든 칸; len은 연 키에 댄 길이, scale은 자리 옮김의 가로 비율, mirror는 뒤집어 쓰는 방향)는 wback 레이어로, blade(뽑은 칼: 다시 그린 외날, size는 손에서 칼끝까지를 연 키에 대어)는 치기 칸에만 weapon 레이어로(tools/myeongpum_assets.py slung_weapon).",
+ "_doc": "명품의 (docs/9cha_rules.md 「명품의」): 원작 스타일룸(넥슨 아바타 서버)의 명품의 의상과 한 벌의 등·머리 장식을 직업마다 하나씩, 그 직업 연 영웅에 레이어로. tools/myeongpum_assets.py가 읽는다. key = web/js/myeongpum.js의 키(레이어 이름 s_mp_<key>), cls = 입는 직업, kind = 'armor'(의상: 연 갑옷 자리), 'cape'(등), 'helmet'(머리), 'weapon'(무기: 연 무기 자리, 원작 렌더의 손에 든 모습 그대로). 이름은 tools/item_catalog.json의 원작 이름. maxw·outline·lift는 tools/cape_worn.json과 같다. claw(무기): 손에 쥐는 작은 무기 — 연 무사의 창처럼 치기에도 연의 찌르기 손을 따르고, 원작의 휘두른 자국은 몸 둘레 제자리에(tools/myeongpum_assets.py group_sheet). held(무기): 원작이 손에 쥐지 않고 메는 칼(동명성왕신검) — 그 렌더(src: [cd, mt, frame])에서 grip(손잡이)·tip(칼끝; 그 렌더의 픽셀)으로 잘라 연 그 직업 무기처럼 쥔다(tools/sinsu_worn.py weapon_layers; size는 손에서 칼끝까지를 연 키에 대어). slung(무기): 원작처럼 등에 메고 있다가 치기에만 뽑는 칼(동명성왕신검) — sheath(칼집: 원작 렌더(src·grip·tip)의 칼집 통째, 원작 몸의 목에 대한 자리를 연 목에, 모든 칸; drawn은 치기에 뽑아 간 자루 길이, mirror는 뒤집어 쓰는 방향)는 wback 레이어로, blade(뽑은 칼: 원작 치기 렌더에서 band로 자른 칼)는 치기 칸에만 weapon 레이어로 — 둘 다 원작 픽셀을 원작 몸에 대한 크기 그대로(연 키/원작 키)(tools/myeongpum_assets.py slung_weapon).",
  "w_armor": {
   "item": "동명성왕신물갑주(남)",
   "cls": "warrior",
@@ -138,9 +138,9 @@
   "cls": "warrior",
   "kind": "weapon",
   "slung": {
-   "sheath": {"src": [0, 1, 0], "grip": [208, 210], "tip": [101, 169], "scale": 0.6, "len": 1.3, "mirror": ["down", "side"],
-    "band": [[-40, 35, -40, 40], [35, 82, -9, 2], [82, 117, -11, 2]]},
-   "blade": {"size": 0.72,
+   "sheath": {"src": [0, 1, 0], "grip": [208, 210], "tip": [101, 169], "drawn": 9, "mirror": ["down", "side"]},
+   "blade": {"src": [3, 3, 5], "grip": [170, 195], "tip": [226, 115], "nored": true,
+    "band": [[-36, -4, -7, 7], [-4, 8, -10, 10], [8, 100, -5, 5]],
     "pose": {"atk_down:1": {"set": 20}, "atk_down:2": {"set": 20}, "atk_up:1": {"set": 160}, "atk_up:2": {"set": 160}}}
   }
  },
