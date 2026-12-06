@@ -13,10 +13,15 @@
   - kind 'armor' (의상): 연 갑옷 자리(레이어 kind 'armor'; 직업의 z 그대로: 몸 위, 머리 아래). 연 갑옷 대신 원작 의상의 제 픽셀을 입는다
     (원작 맨몸의 살색과 같은 곳은 의상이 아니므로 빠지고 연 몸이 그대로 보임). 시전은 원작 마법 동작(mt 4)의 의상을 쓴다(소매가 연의 든 팔을 따름).
     큰 머리 장식이 아닌 옷이라 가슴 기준 추가 축소는 없음.
+다듬기(2026-12-06): 줄일 때 섞지 않는 도트 줄임과 색 줄이기(pixel_down·despeckle·quantize_sheet; 아이콘도 icon_fit), 의상·등은 세로를 연 몸의
+목·발바닥에(fit: yeon_line·orig_line), 무기는 칸마다 원작 손을 연 손(yeon_hands·pick_hand: 연 팔 끝, 그 직업 무기가 모이는 주먹이 손에 있으면
+그 손)에(orig_hand) 맞추고 원작 몸의 살빛(든 팔)은 뺀다. 연이 무기를 안 그리는 칸(무사의 옆 찌르기)에도 보이게 side(weapon_side).
+claw(호령창귀영조): 연 무사의 창처럼 치기에도 서기의 그 무기 그림을 연의 찌르기 손에, 원작의 휘두른 자국은 몸 둘레 제자리에.
 out: worn/mp_<key>.webp + index.json {직업: {mp_<key>: {kind, file:'sinsu/…', cols, cell, foot, side}}} — tools/repack_from_apk.py ycape_add()가
 ycape_add와 같은 꼴로 합친다(레이어 이름 's_' + 키: s_mp_<key>). 게임은 web/js/myeongpum.js의 worn으로 찾는다. 그림은 저장소에 넣지 않는다.
 """
 import json
+import math
 import os
 import sys
 import tempfile
@@ -49,6 +54,194 @@ def hue_keep(a, m, hr):
     return m & (core | (ndimage.binary_dilation(core, iterations=1) & (mx < 0.45)))
 
 
+# 리터치 (2026-12-06, 사용자 "리소스를 외부에서 딴거랑 좀 도트가 깨지는느낌인데 리터치를 살짝 좀 해야할듯"): 원작 렌더를 연 키(약 0.56배)로
+# 줄일 때 sw.scaled는 칸의 평균색(BOX)을 써서 가는 선·무늬가 둘레 색과 섞인 흐린 중간색이 되고(한 장에 수백~천팔백 색), 외곽이 들쭉날쭉했다.
+#   pixel_down: 한 칸에 드는 원작 픽셀(4×4 표본) 가운데 나머지와 가장 가까운 것(medoid) — 섞지 않고 원작에 있던 색 하나를 고름(도트 줄임).
+#     칸의 RETOUCH_COVER 넘게 그려졌으면 불투명(딱 끊긴 가장자리, 반투명 없음).
+#   despeckle: 네 이웃이 서로 비슷한데 혼자 튀는 한 점(줄이며 생긴 티)을 이웃 색으로.
+#   quantize_sheet: 한 장을 RETOUCH_COLORS 색으로(디더 없음; 연 영웅 몸 한 장이 450색쯤). 외곽선 색은 그대로.
+# 바깥 1px 어두운 외곽선은 그대로 sw.touch_up(연 영웅과 같은 두께). 결과는 무손실 webp.
+RETOUCH_COVER, RETOUCH_COLORS = 0.34, 96
+# 손 맞춤에서 치기 칸이 서기·걷기 맞춤을 벗어날 수 있는 만큼 (px)
+ATK_SLACK = 2
+# 손 맞춤으로 옮기는 가장 먼 거리 (px; 원작 손과 연 주먹은 보통 3~9px 차이 — 더 멀면 잘못 잡은 손)
+HAND_MAX = 10
+
+
+def pixel_down(rgba, k, cover=RETOUCH_COVER, n=4, ky=None):
+    """Pixel-art downscale k < 1 (ky: its own factor down): each output pixel takes the medoid of n×n samples of its
+    source area (a real source colour, never a blend), opaque where at least `cover` of the samples are."""
+    ky = k if ky is None else ky
+    if k >= 1 and ky >= 1:
+        return sw.scaled2(rgba, k, ky) if abs(k - ky) > 1e-6 else sw.scaled(rgba, k)
+    h, w = rgba.shape[:2]
+    W, Hh = max(1, round(w * k)), max(1, round(h * ky))
+    t = (np.arange(n) + 0.5) / n
+    sx = np.minimum(w - 1, ((np.arange(W)[:, None] + t[None, :]) * w / W).astype(int)).ravel()
+    sy = np.minimum(h - 1, ((np.arange(Hh)[:, None] + t[None, :]) * h / Hh).astype(int)).ravel()
+    out = np.zeros((Hh, W, 4), np.uint8)
+    for r0 in range(0, Hh, 24):
+        r1 = min(Hh, r0 + 24)
+        smp = rgba[sy[r0 * n:r1 * n]][:, sx]  # ((r1-r0)*n, W*n, 4)
+        smp = smp.reshape(r1 - r0, n, W, n, 4).transpose(0, 2, 1, 3, 4).reshape(r1 - r0, W, n * n, 4)
+        on = smp[..., 3] > 0
+        rgb = smp[..., :3].astype(np.int16)
+        d = np.abs(rgb[:, :, :, None, :] - rgb[:, :, None, :, :]).sum(-1, dtype=np.int32)
+        cost = np.where(on[:, :, None, :], d, 0).sum(-1) + np.where(on, 0, 1 << 28)
+        pick = cost.argmin(-1)
+        o = np.take_along_axis(smp, pick[..., None, None], 2)[:, :, 0].copy()
+        o[..., 3] = np.where(on.mean(-1) >= cover, 255, 0)
+        out[r0:r1] = o
+    return out
+
+
+def despeckle(a, t=110):
+    """A lone pixel unlike all of its four neighbours (opaque, and alike among themselves) takes their colour."""
+    if min(a.shape[:2]) < 3:
+        return a
+    rgb = a[..., :3].astype(int)
+    op = a[..., 3] > 0
+    c = rgb[1:-1, 1:-1]
+    nb = [rgb[:-2, 1:-1], rgb[2:, 1:-1], rgb[1:-1, :-2], rgb[1:-1, 2:]]
+    nop = op[:-2, 1:-1] & op[2:, 1:-1] & op[1:-1, :-2] & op[1:-1, 2:] & op[1:-1, 1:-1]
+    far = np.all([np.abs(c - q).sum(-1) > t for q in nb], 0)
+    alike = np.max([np.abs(p - q).sum(-1) for i, p in enumerate(nb) for q in nb[i + 1:]], 0) < t // 2
+    m = nop & far & alike
+    out = a.copy()
+    if m.any():
+        mean = sum(q for q in nb) // 4
+        # the neighbour colour nearest their mean (a real colour)
+        best = np.argmin([np.abs(q - mean).sum(-1) for q in nb], 0)
+        pick = np.take_along_axis(np.stack(nb, 2), best[..., None, None], 2)[:, :, 0]
+        out[1:-1, 1:-1][m, :3] = pick[m]
+    return out
+
+
+def quantize_sheet(sheet, colors=RETOUCH_COLORS, keep=((22, 18, 26),)):
+    """The sheet's opaque colours cut to `colors` (median cut, no dither); the outline colour kept exact."""
+    op = sheet[..., 3] > 0
+    rgb = sheet[..., :3]
+    fixed = np.zeros(op.shape, bool)
+    for c in keep:
+        fixed |= np.all(rgb == c, -1)
+    m = op & ~fixed
+    if len(np.unique(rgb[m], axis=0)) <= colors:
+        return sheet
+    px = rgb[m].reshape(1, -1, 3)
+    q = Image.fromarray(px, 'RGB').quantize(colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    out = sheet.copy()
+    out[m, :3] = np.asarray(q.convert('RGB')).reshape(-1, 3)
+    return out
+
+
+def orig_hand(it, ba, m):
+    """The original figure's weapon hand in a frame (x, y on the render): the piece's big parts (m less its specks and the
+    plain figure's stray differences), then the figure's skin round them — covered by them in the plain render, or showing
+    by them in the item render — its biggest patch; None when there is none."""
+    from scipy import ndimage
+    lab, n = ndimage.label(ndimage.binary_closing(m, iterations=2))
+    if not n:
+        return None
+    sizes = np.bincount(lab.ravel())[1:]
+    core = m & np.isin(lab, [i + 1 for i in range(n) if sizes[i] >= 0.15 * sizes.max()])
+    near = ndimage.binary_dilation(core, iterations=2)
+    sk = (sw.skin(ba) & (ba[..., 3] > 0) & core) | (sw.skin(it) & (it[..., 3] > 0) & near & ~core)
+    if sk.sum() < 2:
+        return None
+    lab, n = ndimage.label(ndimage.binary_dilation(sk, iterations=1))
+    big = lab == (np.argmax(np.bincount(lab.ravel())[1:]) + 1)
+    ys, xs = np.nonzero(sk & big)
+    return float(xs.mean()), float(ys.mean())
+
+
+def neck_sole(m, top=None):
+    """(neck, sole) rows of a plain figure's mask: the sole its lowest drawn row, the neck the narrowest row from 0.2 to
+    0.5 of the way down from the top of its head."""
+    ys = np.nonzero(m.any(1))[0]
+    t, b = ys.min() if top is None else top, ys.max()
+    rows = range(t + int(0.2 * (b - t)), t + int(0.5 * (b - t)) + 1)
+    w = {y: int(m[y].sum()) for y in rows}
+    neck = min(rows, key=lambda y: (w[y], -y))
+    return neck, b
+
+
+def yeon_line(h2, H):
+    """연's neck and soles (rows from the feet) standing facing down: its body layer (the bald figure)."""
+    meta = H['layers']['body']['base']
+    im = np.asarray(Image.open(os.path.join(h2, meta['file'])).convert('RGBA'))
+    cw, ch = meta.get('cell', H['cell'])
+    fy = meta.get('foot', H['foot'])[1]
+    r = H['anims']['idle_down']['row']
+    n, s_ = neck_sole(im[r * ch:(r + 1) * ch, 0:cw][..., 3] > 30)
+    return n - fy, s_ - fy
+
+
+def orig_line(render):
+    """The original figure's neck and soles (rows from sw.FEET) standing facing down."""
+    n, s_ = neck_sole(sw.opaque(render(None, 2, 1)[0]))
+    return n - sw.FEET[1], s_ - sw.FEET[1]
+
+
+def arm_ends(b):
+    """연's hands in a body cell (sw.layer_cell's canvas): the far end, from the shoulders, of each bare arm — the skin
+    patches that start between the shoulders and the waist (not the head, the ears, the neck's speck or the legs) —
+    [(x, y) from the feet]."""
+    from scipy import ndimage
+    op = b[..., 3] > 100
+    rows = np.nonzero(op.any(1))[0]
+    if not len(rows):
+        return []
+    top = rows.min() - sw.POY
+    h = -top
+    lab, n = ndimage.label(sw.skin_yeon(b) & op)
+    pivot = top + 0.35 * h
+    out = []
+    for i in range(1, n + 1):
+        ys, xs = np.nonzero(lab == i)
+        if len(xs) < 8:
+            continue
+        X, Y = xs - sw.POX, ys - sw.POY
+        if not top + 0.22 * h <= Y.min() <= top + 0.58 * h:
+            continue
+        d = np.hypot(X, Y - pivot)
+        far = d >= np.quantile(d, 0.85)
+        out.append((float(X[far].mean()), float(Y[far].mean())))
+    return out
+
+
+def yeon_hands(h2, H):
+    """연's hands frame by frame ({(anim, f): (fist, arms)} from the feet): fist — tools/seorabeol_weapon_assets.py
+    spear_line's hand (the body's skin where the class's own weapons meet, on class_poses' line) or None; arms — the ends
+    of 연's bare arms (arm_ends). pick_hand chooses."""
+    import seorabeol_weapon_assets as sr
+    auto, _ = sw.class_poses(h2, H, 47)
+    fix = sr.spear_line(h2, H)
+    body = H['layers']['body']['base']
+    out = {}
+    for n, a in H['anims'].items():
+        if n == 'dead':
+            continue
+        for f in range(a['n']):
+            e, p = fix.get(f'{n}:{f}'), auto.get((a['row'], f))
+            fist = (p['gx'] + e['dx'], p['gy'] + e['dy']) if e and p else None
+            out[(n, f)] = (fist, arm_ends(sw.layer_cell(h2, H, body, a['row'], f)))
+    return out
+
+
+def pick_hand(entry, near):
+    """The 연 hand a weapon goes in (entry: yeon_hands'): the arm end at spear_line's fist where that fist is on a hand
+    (the class's weapons are held there), else — a class whose weapons meet elsewhere (the 마도사's rod and orb, the
+    도깨비's clubs on its back: the fist falls on the chest) — the arm end nearest `near` (the original's hand)."""
+    fist, arms = entry
+    if fist and arms:
+        c = min(arms, key=lambda q: math.hypot(q[0] - fist[0], q[1] - fist[1]))
+        if math.hypot(c[0] - fist[0], c[1] - fist[1]) <= 3:
+            return c
+    if arms:
+        return min(arms, key=lambda q: math.hypot(q[0] - near[0], q[1] - near[1]))
+    return fist
+
+
 def pieces():
     return {k: v for k, v in json.load(open(CFG, encoding='utf-8')).items() if not k.startswith('_')}
 
@@ -65,6 +258,12 @@ def heroes(gear, src):
     h2 = os.path.join(gear, OUT, 'work', 'yhero2')
     os.makedirs(h2, exist_ok=True)
     man = json.load(open(os.path.join(src, 'manifest.json'), encoding='utf-8'))
+    # (this tool's own layers already in the build are left out: they must not steer class_poses' weapon line)
+    for H in man['yhero2'].values():
+        if isinstance(H, dict) and 'layers' in H:
+            for vs in H['layers'].values():
+                for v in [v for v in vs if v.startswith('s_mp_')]:
+                    del vs[v]
     json.dump(man['yhero2'], open(os.path.join(h2, 'index.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     for H in man['yhero2'].values():
         for vs in H['layers'].values():
@@ -85,6 +284,21 @@ GROUPS_FIT = {'big': ['warrior', 'magus'], 'mid': ['poet', 'reaper', 'lancer', '
 GROUPS_LOOSE = {'std': ['warrior', 'magus', 'poet', 'reaper', 'lancer', 'celestial', 'rogue', 'mage', 'dokkaebi'], 'monk': ['monk'], 'archer': ['archer']}
 
 
+HANDS = {}
+
+
+def weapon_side(H):
+    """costume.js layerOrder's side for a weapon look (tools/seorabeol_weapon_assets.py worn와 같은 셈): the frames 연 draws no
+    weapon in (the 무사's side thrust: only its wback) show it all the same, in front of the body ('b' facing up); '' = the
+    class's own order. Casts and the fall as 연 has them."""
+    side = [[] for _ in range(max(a['row'] for a in H['anims'].values()) + 1)]
+    for an, a in H['anims'].items():
+        z = a.get('z') or []
+        side[a['row']] = ['' if an.startswith(('cast', 'dead')) or (f < len(z) and 'weapon' in z[f])
+                          else ('b' if an.endswith('_up') else 'f') for f in range(a['n'])]
+    return side if any(c for r in side for c in r) else []
+
+
 def worn(gear, src, *argv):
     raw = os.path.join(gear, 'sinsu_worn', 'raw')
     h2, index = heroes(gear, src)
@@ -103,16 +317,13 @@ def worn(gear, src, *argv):
     os.makedirs(dst, exist_ok=True)
     ip = os.path.join(dst, 'index.json')
     out = json.load(open(ip, encoding='utf-8')) if only and os.path.exists(ip) else {}
-    if not only:
-        for f in os.listdir(dst):
-            if f.endswith('.webp'):
-                os.remove(os.path.join(dst, f))
     ks = {c: ca.hero_scale(h2, H, pc_h)[0] for c, H in index.items() if isinstance(H, dict) and 'anims' in H and H['layers'].get('body')}
     total = 0
     for key, conf in pieces().items():
         if only and key not in only:
             continue
         kind, item = conf['kind'], conf['item']
+        conf = {'retouch': True, **conf}
         groups = GROUPS_FIT if kind == 'armor' else GROUPS_LOOSE
         kmaxw = None
         for gname, members in groups.items():
@@ -124,7 +335,17 @@ def worn(gear, src, *argv):
             if conf.get('maxw') and kmaxw is None:
                 kmaxw = max((lambda bb: bb[2] - bb[0] + 1 if bb else 0)(sw.bbox(sw.piece_pixels(it, ba)[0][..., 3] > 0))
                             for it, ba in zip(render(item, 2, 1), render(None, 2, 1)))
-            got = group_sheet(conf, H, k, render, pc_h, kmaxw)
+            # 옷·등은 세로를 연 몸(목·발바닥)에 맞춘다
+            gconf = conf
+            if kind in ('armor', 'cape') and conf.get('fit', True):
+                gconf = {**conf, 'fit': yeon_line(h2, H) + orig_line(render)}
+            # 무기는 그 주인 직업의 무리 한 장을 주인의 주먹에 맞춘다(같은 몸틀의 다른 직업 코디도 그 장)
+            hands = None
+            if kind == 'weapon' and conf['cls'] in members and conf.get('hand', True):
+                if conf['cls'] not in HANDS:
+                    HANDS[conf['cls']] = yeon_hands(h2, index[conf['cls']])
+                hands = HANDS[conf['cls']]
+            got = group_sheet(gconf, H, k, render, pc_h, kmaxw, hands)
             if not got:
                 print('no pixels', key, gname)
                 continue
@@ -135,59 +356,201 @@ def worn(gear, src, *argv):
             total += size
             for c in members:
                 out.setdefault(c, {})[f'mp_{key}'] = {'kind': kind, 'file': 'sinsu/' + fn, 'cols': cols, 'cell': [cw, ch],
-                                                      'foot': [-L, -T], 'side': [], 'k': round(kk, 3)}
+                                                      'foot': [-L, -T], 'side': weapon_side(index[c]) if kind == 'weapon' else [],
+                                                      'k': round(kk, 3)}
             print(key, gname, kind, 'cell', cw, ch, 'k', round(kk, 3), 'bytes', size)
     json.dump(out, open(ip, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    # 낡은 그림은 다 쓴 뒤에 지운다(처음에 지우면 만드는 동안 index.json의 그림이 비어 있음): index가 가리키지 않는 것만
+    used = {os.path.basename(m['file']) for pcs in out.values() for m in pcs.values()}
+    for f in os.listdir(dst):
+        if f.endswith('.webp') and f not in used:
+            os.remove(os.path.join(dst, f))
     print('total bytes', total)
 
 
-def group_sheet(conf, H, k, render, pc_h, kmaxw=None):
+def group_sheet(conf, H, k, render, pc_h, kmaxw=None, hands=None):
     """One sheet of a piece in a body frame's clips (H: a 연 hero's index entry), its pixels scaled by k (the hero's height
     against the original's): (sheet, cols, (cw, ch), (L, T), k') or None — the cells only as big as what is drawn
-    (tight), each layer with its own cell and feet. Also used by tools/seorabeol_weapon_assets.py."""
+    (tight), each layer with its own cell and feet. Also used by tools/seorabeol_weapon_assets.py.
+    conf "retouch": pixel_down / despeckle / quantize_sheet instead of sw.scaled's blend. hands (a weapon; yeon_hands of
+    the class it is made for): each frame moved so the original's hand (orig_hand) is on 연's fist."""
     kind, item = conf['kind'], conf['item']
     rows = max(a['row'] for a in H['anims'].values()) + 1
     cols = max(a['n'] for a in H['anims'].values())
     kk = min(1.0, conf['maxw'] / max(1, kmaxw * k)) if conf.get('maxw') and kmaxw else 1.0
     cy_o = sw.FEET[1] - ca.CHEST * pc_h
-    cells = {}
-    for name, a in H['anims'].items():
-        if name == 'dead':
-            continue
-        motion, d = name.split('_')
-        cd = sw.DIRS[d]
-        if motion == 'cast':
-            mt = sw.MOTIONS['cast'] if kind in ('armor', 'weapon') else sw.MOTIONS['idle']
-        else:
-            mt = sw.MOTIONS[motion]
-        its, bas = render(item, cd, mt), render(None, cd, mt)
-        for f in range(a['n']):
-            j = min(len(its) - 1, f * len(its) // a['n'])
-            if motion == 'atk':
-                j = min(len(its) - 1, f)
-            pp, _ = sw.piece_pixels(its[j], bas[min(j, len(bas) - 1)])
-            if motion == 'atk' and conf.get('atkHue'):
-                pp[..., 3] = np.where(hue_keep(its[j], pp[..., 3] > 0, conf['atkHue']), 255, 0)
-            if conf.get('keep'):
-                pp[..., 3] = np.where(conf['keep'](its[j], pp[..., 3] > 0, motion), 255, 0)
-            bb = sw.bbox(pp[..., 3] > 0)
-            if not bb:
+    retouch = conf.get('retouch')
+
+    # 몸에 맞춤 (2026-12-06, 사용자 "명품의 옷 위치도 안맞는거 있음"): 원작 몸은 다리가 길어(목에서 발바닥이 키의 0.63, 연은 0.68에 키가 더
+    # 작음) 키 비율 k 하나로 줄이면 옷이 연 목보다 2px, 발바닥보다 5~8px 아래로 내려와 옷자락이 땅에 끌리고 어깨에 연의 속옷이 보였다.
+    # fit (yeon_line·orig_line: 목, 발바닥): 세로는 원작 목 → 연 목, 원작 발바닥 → 연 발바닥으로 (가로는 k 그대로).
+    fit = conf.get('fit')
+    ky = (fit[1] - fit[0]) / (fit[3] - fit[2]) if fit else k
+
+    def mapy(y):
+        return fit[1] + (y - sw.FEET[1] - fit[3]) * ky
+
+    def mapped(x, y):
+        """A point of the original's render on 연's cell (from the feet), as the cells below are placed."""
+        if fit:
+            return (x - sw.FEET[0]) * k * kk, mapy(cy_o) + (y - cy_o) * kk * ky
+        return (x - sw.FEET[0]) * k * kk, ((y - cy_o) * kk + (cy_o - sw.FEET[1])) * k + 2
+
+    def piece(it, ba):
+        """The piece's own pixels in a render; a weapon's without the original figure's skin (its hand and an arm the piece's
+        pose moves off the plain figure's: a yellow stick through the held piece on 연) — with the retouch (명품의)."""
+        pp, _ = sw.piece_pixels(it, ba)
+        if kind == 'weapon' and retouch:
+            pp[..., 3] = np.where(sw.in_palette(it, sw.skin_palette(ba)), 0, pp[..., 3])
+        return pp
+
+    def frames():
+        for name, a in H['anims'].items():
+            if name == 'dead':
                 continue
-            x0, y0, x1, y1 = bb
-            sc = sw.scaled(pp[y0:y1 + 1, x0:x1 + 1], k * kk)
-            if conf.get('lift'):
-                sc = ca.lift(sc, conf['lift'])
-            if conf.get('outline', True):
-                sc = sw.touch_up(sc, 'wings')
+            motion, d = name.split('_')
+            cd = sw.DIRS[d]
+            if motion == 'cast':
+                mt = sw.MOTIONS['cast'] if kind in ('armor', 'weapon') else sw.MOTIONS['idle']
             else:
-                t = sw.touch_up(sc, 'wings')
-                t[..., 3] = np.where(np.pad(sc[..., 3] > 0, 1) & (t[..., 3] > 0), 255, 0)
-                sc = t
-            if not (sc[..., 3] > 0).any():
+                mt = sw.MOTIONS[motion]
+            its, bas = render(item, cd, mt), render(None, cd, mt)
+            for f in range(a['n']):
+                j = min(len(its) - 1, f * len(its) // a['n'])
+                if motion == 'atk':
+                    j = min(len(its) - 1, f)
+                pp = piece(its[j], bas[min(j, len(bas) - 1)])
+                if motion == 'atk' and conf.get('atkHue'):
+                    pp[..., 3] = np.where(hue_keep(its[j], pp[..., 3] > 0, conf['atkHue']), 255, 0)
+                if conf.get('keep'):
+                    pp[..., 3] = np.where(conf['keep'](its[j], pp[..., 3] > 0, motion), 255, 0)
+                yield name, a, motion, d, f, its[j], bas[min(j, len(bas) - 1)], pp
+
+    # 손 맞춤 (2026-12-06, 사용자 "호령창귀영조 약간 손 위치 안맞는듯"): 원작 몸은 팔이 길어 손이 연보다 낮고(서기 3~9px) 옆모습은 몸 앞쪽에 있어,
+    # 원작이 든 자리 그대로 옮기면 무기가 연의 주먹 아래·뒤에 떴다. 칸마다 원작 손(orig_hand) → 연 손(pick_hand: 연 팔 끝)만큼 옮긴다
+    # (HAND_MAX px 안). 손이 안 잡히는 칸은 같은 방향 서기·걷기의 가운데 값, 그것도 없으면 같은 동작의 가운데 값(시전은 옮기지 않음: 연이
+    # 시전에 무기를 안 든다). 치기는 서기·걷기 맞춤에서 ATK_SLACK px 안으로만 — 원작의 휘두른 자국은 몸 둘레의 그림이라 연의 찌르기 주먹을
+    # 따라가면 얼굴을 덮는다.
+    # claw (손에 쥐는 작은 무기, 호령창귀영조의 창귀 머리): 연 무사의 창처럼 칸마다 연 손을 따른다 — 치기도 연의 찌르기 주먹에(그 방향 서기의
+    # 무기 그림을 그 손에), 원작의 휘두른 자국(큰 덩이)은 몸 둘레 제자리(서기·걷기 맞춤)에 그 아래로.
+    claw = bool(conf.get('claw'))
+    hand_max = HAND_MAX * (1.6 if claw else 1)
+    off, at = {}, {}
+    if hands:
+        raw_off = {}
+        for name, a, motion, d, f, it, ba, pp in frames():
+            if motion == 'cast' or (name, f) not in hands:
                 continue
-            px = (x0 - sw.FEET[0]) * k * kk
-            py = ((y0 - cy_o) * kk + (cy_o - sw.FEET[1])) * k + 2
-            cells[(a['row'], f)] = (sc, round(px) - 1, round(py) - 1)
+            oh = orig_hand(it, ba, pp[..., 3] > 0)
+            if claw and motion == 'atk':
+                continue
+            if oh:
+                mx, my = mapped(*oh)
+                h = pick_hand(hands[(name, f)], (mx, my))
+                if h and math.hypot(h[0] - mx, h[1] - my) <= hand_max:  # (further: a hand caught wrong — the far arm, a swing's lights)
+                    raw_off[(name, f)] = (h[0] - mx, h[1] - my)
+
+        def med(vals):
+            return (float(np.median([v[0] for v in vals])), float(np.median([v[1] for v in vals]))) if vals else None
+        for name, a in H['anims'].items():
+            motion, d = name.split('_') if '_' in name else (name, '')
+            if motion in ('cast', 'dead'):
+                continue
+            same = med([v for (n, _), v in raw_off.items() if n == name])
+            walkidle = med([v for (n, _), v in raw_off.items() if n in (f'idle_{d}', f'walk_{d}')])
+            if claw and motion == 'atk':
+                # the stand's piece (its hand: orig_hand) on 연's hand of this frame, the swing round the body
+                it1, ba1 = render(item, sw.DIRS[d], 1)[0], render(None, sw.DIRS[d], 1)[0]
+                p1 = piece(it1, ba1)
+                oh = orig_hand(it1, ba1, p1[..., 3] > 0)
+                for f in range(a['n']):
+                    if oh and (name, f) in hands:
+                        mx, my = mapped(*oh)
+                        h = pick_hand(hands[(name, f)], (mx, my))
+                        if h:
+                            at[(name, f)] = (round(h[0] - mx), round(h[1] - my))
+                    if walkidle:
+                        off[(name, f)] = (round(walkidle[0]), round(walkidle[1]))
+                continue
+            for f in range(a['n']):
+                o = raw_off.get((name, f)) or walkidle or same
+                if not o:
+                    continue
+                if motion == 'atk' and walkidle:
+                    o = tuple(w_ + max(-ATK_SLACK, min(ATK_SLACK, v - w_)) for v, w_ in zip(o, walkidle))
+                elif same and math.hypot(o[0] - same[0], o[1] - same[1]) > 12:
+                    o = same  # (a hand caught far off goes no further than the anim's own median)
+                off[(name, f)] = (round(max(-hand_max, min(hand_max, o[0]))), round(max(-hand_max, min(hand_max, o[1]))))
+
+    def lay(pp):
+        """A piece's pixels (the render's canvas) as a 연 cell part: (picture, x, y of its corner from the feet) or None."""
+        bb = sw.bbox(pp[..., 3] > 0)
+        if not bb:
+            return None
+        x0, y0, x1, y1 = bb
+        if retouch:
+            sc = despeckle(pixel_down(pp[y0:y1 + 1, x0:x1 + 1], k * kk, ky=ky * kk))
+        else:
+            sc = sw.scaled2(pp[y0:y1 + 1, x0:x1 + 1], k * kk, ky * kk)
+        if conf.get('lift'):
+            sc = ca.lift(sc, conf['lift'])
+        if conf.get('outline', True):
+            sc = sw.touch_up(sc, 'wings')
+        else:
+            t = sw.touch_up(sc, 'wings')
+            t[..., 3] = np.where(np.pad(sc[..., 3] > 0, 1) & (t[..., 3] > 0), 255, 0)
+            sc = t
+        if not (sc[..., 3] > 0).any():
+            return None
+        px, py = mapped(x0, y0)
+        return sc, round(px) - 1, round(py) - 1
+
+    def merge(parts):
+        """Parts [(picture, x, y)] drawn in order into one (picture, x, y)."""
+        parts = [q for q in parts if q]
+        if not parts:
+            return None
+        L_, T_ = min(q[1] for q in parts), min(q[2] for q in parts)
+        R_, B_ = max(q[1] + q[0].shape[1] for q in parts), max(q[2] + q[0].shape[0] for q in parts)
+        o = np.zeros((B_ - T_, R_ - L_, 4), np.uint8)
+        for sc, x, y in parts:
+            reg = o[y - T_:y - T_ + sc.shape[0], x - L_:x - L_ + sc.shape[1]]
+            reg[:] = np.where(sc[..., 3:4] > 0, sc, reg)
+        return o, L_, T_
+
+    def shifted(q, o):
+        return (q[0], q[1] + o[0], q[2] + o[1]) if q else None
+
+    cells = {}
+    for name, a, motion, d, f, it, ba, pp in frames():
+        o = off.get((name, f), (0, 0))
+        if claw and (name, f) in at:
+            from scipy import ndimage
+            # the swing: the blow frame's big parts less the held piece where the original holds it (as far round its hand
+            # as the stand's piece reaches from its own); none in a wind-up (no part much bigger than the stand's piece)
+            it1, ba1 = render(item, sw.DIRS[d], 1)[0], render(None, sw.DIRS[d], 1)[0]
+            p1 = piece(it1, ba1)
+            m1 = p1[..., 3] > 0
+            m = pp[..., 3] > 0
+            lab, n = ndimage.label(ndimage.binary_closing(m, iterations=1))
+            swing = None
+            if n and np.bincount(lab.ravel())[1:].max() > 2.5 * m1.sum():
+                sizes = np.bincount(lab.ravel())[1:]
+                keep = m & np.isin(lab, [i + 1 for i in range(n) if sizes[i] >= 0.25 * sizes.max()])
+                oh1, ohb = orig_hand(it1, ba1, m1), orig_hand(it, ba, m)
+                if oh1 and ohb:
+                    ys, xs = np.nonzero(m1)
+                    reach = 1.1 * np.hypot(xs - oh1[0], ys - oh1[1]).max()
+                    yy, xx = np.mgrid[0:m.shape[0], 0:m.shape[1]]
+                    keep &= np.hypot(xx - ohb[0], yy - ohb[1]) > reach
+                sp = pp.copy()
+                sp[..., 3] = np.where(keep, 255, 0)
+                swing = shifted(lay(sp), o)
+            got = merge([swing, shifted(lay(p1), at[(name, f)])])
+        else:
+            got = shifted(lay(pp), o)
+        if got:
+            cells[(a['row'], f)] = got
     if not cells:
         return None
     # 칸: 그린 곳만큼 (tight)
@@ -202,7 +565,25 @@ def group_sheet(conf, H, k, render, pc_h, kmaxw=None):
         h, w = sc.shape[:2]
         reg = sheet[oy:oy + h, ox:ox + w]
         sheet[oy:oy + h, ox:ox + w] = np.where(sc[..., 3:4] > 0, sc, reg)
+    if retouch:
+        sheet = quantize_sheet(sheet)
     return sheet, cols, (cw, ch), (L, T), k * kk
+
+
+def icon_fit(im):
+    """리터치: 칸(fetch_icons.FRAME)보다 큰 원작 아이템 그림을 fetch_icons.normalise의 LANCZOS(흐림·테두리 번짐) 대신 pixel_down으로 먼저
+    줄여 넣는다 — normalise는 칸에 드는 그림을 픽셀 그대로 둔다."""
+    import fetch_icons
+    im = fetch_icons.key_out_backdrop(im.convert('RGBA'))
+    a = np.asarray(im).copy()
+    a[..., 3] = np.where(a[..., 3] >= 72, 255, 0)
+    bb = sw.bbox(a[..., 3] > 0)
+    if not bb:
+        return im
+    a = a[bb[1]:bb[3] + 1, bb[0]:bb[2] + 1]
+    if max(a.shape[:2]) > fetch_icons.FRAME:
+        a = despeckle(pixel_down(a, (fetch_icons.FRAME - 2) / max(a.shape[:2]), cover=0.4))
+    return Image.fromarray(a)
 
 
 def icons(gear, refdir=None):
@@ -220,7 +601,7 @@ def icons(gear, refdir=None):
         p = os.path.join(raw, n + '.png')
         if not os.path.exists(p):
             continue
-        im = fetch_icons.normalise(Image.open(p).convert('RGBA'), ref)
+        im = fetch_icons.normalise(icon_fit(Image.open(p).convert('RGBA')), ref)
         fn = n.encode('utf-8').hex() + '.png'
         im.save(os.path.join(out, fn), optimize=True)
         idx[n] = fn
