@@ -458,14 +458,22 @@ export function bulmyeolGyeok(cls) {
   return { ...g, name: `불멸${DRAGON_HEAD[cls] || '용'}격`, chance: 0.26, dmg: 7.6, tint: SH_TINT.bulmyeol, fx2: 'gx_ring', fx2K: 1.1 };
 }
 GYEOK.dragon_bulmyeol = bulmyeolGyeok(null);
-// 용무기 백 — 특별한 아이템 (sahyung.js SAHYUNG_BAEK, 16.8): 원작 GM 용X제구'백 그대로, 격도 제구의 용X제구격'백 — 같은 적을 두 번,
-// 핵심 기술 재사용 -35%(제구와 같음), 16.8에 맞춰 제구보다 조금 세게(피해 6.4 → 6.7, 확률 22 → 23%), 흰 용·흰 고리(SH_TINT.baek).
+// 용무기 백 — 특별한 아이템 (sahyung.js SAHYUNG_BAEK): 원작 GM 용X제구'백 그대로, 격도 제구의 용X제구격'백 — 같은 적을 두 번,
+// 핵심 기술 재사용 -35%(제구와 같음), 제구보다 조금 세게(피해 6.4 → 6.7, 확률 22 → 23%), 흰 용·흰 고리(SH_TINT.baek).
 // 용무기 줄에서 오지 않으므로 사신수 각인은 없음.
-export function baekGyeok(cls) {
-  const g = dragonGyeok(cls, 9);
-  return { ...g, name: g.name + "'백", chance: 0.23, dmg: 6.7, tint: SH_TINT.baek, fx2: 'gx_ring', fx2K: 1.1 };
+// 백 개편 (2026-12-06): 별마다 자란다(★1 17.0 → ★5 17.4) — 확률 23 → 25%, 피해 6.7 → 7.3, 핵심 기술 재사용 -35% → -50%,
+// ★5는 제십의 격처럼 같은 적을 세 번이고 이름도 용X제십격'백(외형도 흰빛 제십). 제십(24%, 7, -50%) 조금 위, 불멸(26%, 7.6) 아래.
+// star 없이 부르면 BAEK_STAR.of(cls)(game.js가 영웅의 별을 넣음), 그것도 없으면 ★1.
+export const BAEK_STAR = { of: null };
+export const BAEK_GY = { chance: [0.23, 0.005], dmg: [6.7, 0.15], cdCut: [0.35, 0.0375], top: 5 };
+export function baekGyeok(cls, star = null) {
+  const st = Math.max(1, Math.min(BAEK_GY.top, star || (cls && BAEK_STAR.of ? BAEK_STAR.of(cls) : 1) || 1)), n = st - 1;
+  const g = dragonGyeok(cls, st >= BAEK_GY.top ? 10 : 9);
+  const r = x => Math.round(x * 1000) / 1000;
+  return { ...g, name: g.name + "'백", chance: r(BAEK_GY.chance[0] + BAEK_GY.chance[1] * n), dmg: r(BAEK_GY.dmg[0] + BAEK_GY.dmg[1] * n),
+    cdCut: Math.round((BAEK_GY.cdCut[0] + BAEK_GY.cdCut[1] * n) * 100) / 100, tint: SH_TINT.baek, fx2: 'gx_ring', fx2K: 1.1 };
 }
-GYEOK.dragon_baek = baekGyeok(null);
+GYEOK.dragon_baek = baekGyeok(null, 1);
 
 // The 용무기 at 제십 takes one 사신수 (연's 주작의/청룡의/백호의/현무의 용X제십검, items 1001119 …).
 export const SINSU = {
