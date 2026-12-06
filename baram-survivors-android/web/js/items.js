@@ -714,12 +714,13 @@ for (const c of CAPES) {
   SPECIAL[c.id] = sp;
   for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);
 }
-// 천축과 서라벌 (2026-12-05, region.js): 금강영·금강진·브리트라한, 유령구미호·황금구미호·신라왕족·금관장식 — 용무기 백 뒤, 맨 끝(저장된 자리는 안 움직임).
+// 천축과 서라벌 (2026-12-05, region.js): 브리트라한 무기·방어구 6성·9성, 유령구미호·황금구미호·신라왕족·금관장식 — 용무기 백 뒤, 맨 끝(저장된 자리는 안 움직임).
 for (const c of REGION) {
   CRAFTS.push(c);
   const sp = { id: c.id, src: 'craft', srcName: '대장장이 조합', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
     gyeok: null, base: c.base, worn: c.worn,
-    // (서라벌 무기: 손에 든 원작 유령구미호의 옷 — 2단 금빛, 1단 푸른 여우불; 2단은 휘두를 때 금빛 베기: region.js SR_GOLD_DRESS·SR_SWING)
+    // (서라벌 무기: 손에 든 원작 유령구미호의 옷 — 2단 금빛, 1단 푸른 여우불; 2단은 휘두를 때 금빛 베기: region.js SR_GOLD_DRESS·SR_SWING.
+    //  천축 무기: 원작 브리트라한의 옅은 옷 — 1단 푸른 번짐, 2단 옅은 금빛: IN_BOLT_DRESS·IN_GILT_DRESS)
     ...(c.dress ? { dress: c.dress } : {}), ...(c.swing ? { swing: c.swing } : {}) };
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
@@ -764,7 +765,7 @@ export function capePictures() {
 //   16.4 (≈ 군주 ★5) > 용무기 제팔 15.6 > 제칠 14.8 > 심연 14.5 > 군주 14.3 > 아이라바타 14 > 2차 13.5
 //   > 청룡 심판 13.3 > 1차 11.5~12.5.
 // (2026-12-05) 서라벌 2단 황금구미호 17.2 = 용무기 제십, 명품의 무기 16.8 = 태초, 서라벌 1단 유령구미호 16.6 (제구 16.4 위),
-//   천축 2단 금강진 15.0, 1단 금강영 14.4 (region.js REGION_TIER, myeongpum.js MP_TIER).
+//   천축 2단 브리트라한 9성 15.0, 1단 6성 14.4 (region.js REGION_TIER, myeongpum.js MP_TIER).
 // 사신수 지존 (청룡신검·주작선장): 15.9 + 격 0.5 = 16.4 at ★1, the 용무기 제구's, above the 제팔; its stars
 // a little each (SINSU_STAR 0.15: ★5 17.0), so it never passes the 제십. 현무불괴갑 15 (멸아갑 13 위),
 // 백호환령부 14.5 (망토의 꼭대기): their stars as any piece's.
