@@ -4889,7 +4889,7 @@ function buildCodex(again) {
   }
   const grades = $('#codex-grades');
   grades.innerHTML = '';
-  for (const [g, label] of [['all', '전체'], ['plain', '일반'], ['raid', '레이드'], ['craft', '조합'], ['special', '★ 진품']]) {
+  for (const [g, label] of [['all', '전체'], ['plain', '일반'], ['raid', '레이드'], ['craft', '조합'], ['mp', '명품의'], ['special', '★ 진품']]) {
     const btn = document.createElement('button');
     btn.textContent = label;
     btn.className = codexGrade === g ? 'on' : '';
@@ -4903,7 +4903,7 @@ function buildCodex(again) {
   grades.append(own);
   const q = $('#codex-search').value.trim();
   const all = codexItems(cls);
-  const list = all.filter(it => (codexGrade === 'all' || it.grade === codexGrade) && (!codexOwned || it.owned)
+  const list = all.filter(it => (codexGrade === 'all' || it.grade === codexGrade || (codexGrade === 'mp' && it.tag === '명품의')) && (!codexOwned || it.owned)
     && (!q || [it.name, KIND_NAME[it.kind], it.opt || '', ...[].concat(it.from)].some(x => x.includes(q))));
   $('#codex-count').textContent = `${cls.name} 수집 ${all.filter(x => x.owned).length}/${all.length}`;
   const box = $('#codex-rows');
