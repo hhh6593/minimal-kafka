@@ -286,7 +286,14 @@ export function loadCostumes() {
       // (2026-12-05 사용자 "명품의 코디는 통합으로 가능하게": 그림이 있는 모든 직업이 입는다 — 장비 수치는 그 직업만, myeongpum.js only)
       const classes = Object.keys(H2).filter(c => H2[c].layers[lk.kind] && H2[c].layers[lk.kind][lk.layer]);
       if (!classes.length) continue;
-      for (const c of classes) H2[c].layers[lk.kind]['c' + lk.id] = H2[c].layers[lk.kind][lk.layer];
+      // (2026-12-06 사용자 "명품의 코디 버그": 무기 레이어만 옮겨 동명성왕신검을 코디로 입으면 등 칼집(wback)이 없었다 —
+      // 그 장비의 둘째 레이어(무기의 칼집·뒤쪽, 의상의 날개, 방패의 뒤쪽)도 같은 이름으로, 장비로 낄 때와 똑같이)
+      const part = { weapon: 'wback', armor: 'aback', shield: 'sback' }[lk.kind];
+      for (const c of classes) {
+        const L = H2[c].layers;
+        L[lk.kind]['c' + lk.id] = L[lk.kind][lk.layer];
+        if (part && L[part] && L[part][lk.layer]) L[part]['c' + lk.id] = L[part][lk.layer];
+      }
       const gi = A.M().gicon && A.M().gicon[lk.pic];
       items[lk.id] = { id: lk.id, kind: lk.kind, name: lk.name, grade: 4, set: '명품의', whole: false, mp: lk, icon: gi ? `gicon/${gi}` : null, classes };
     }
