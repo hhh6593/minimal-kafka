@@ -5347,7 +5347,7 @@ let forgeTab = null, forgePick = null, forgeFresh = true, forgeBusy = false, for
 window.__forgeTab = (tab, pick = null) => { forgeTab = tab; if (pick !== null) forgePick = pick; openForge(); }; // test: the 대장간 on a tab (and a row)
 const lbScroll = { tab: null };
 const forgeKey = e => e.name.replace(/ ★\d+$/, '').replace(/ \(.*\)$/, '');
-const FORGE_TABS = [['사흉수', /^사흉수 (무기|방어구)/], ['이계', /^이계 (무기|방어구)/], ['천축', /^천축 (무기|방어구)/], ['서라벌', /^서라벌 (무기|방어구)/], ['망토', /^망토 /], ['용무기', /용무기/], ['재료 장비', /^재료 장비/], ['전설', /^전설/], ['사신수', /^사신수 무기/], ['심낫류', /심낫류|심판의낫/], ['무신 방어구', /^무신 방어구/], ['수호신물', /수호신물/], ['레이드 방어구', /^레이드 (투구|방패|망토)/], ['각인', /각인/],
+const FORGE_TABS = [['사흉수', /^사흉수 (무기|방어구)/], ['이계', /^이계 (무기|방어구)/], ['천축', /^천축 (무기|방어구)/], ['서라벌', /^서라벌 (무기|방어구)/], ['명품의', /^명품의/], ['망토', /^망토 /], ['용무기', /용무기/], ['재료 장비', /^재료 장비/], ['전설', /^전설/], ['사신수', /^사신수 무기/], ['심낫류', /심낫류|심판의낫/], ['무신 방어구', /^무신 방어구/], ['수호신물', /수호신물/], ['레이드 방어구', /^레이드 (투구|방패|망토)/], ['각인', /각인/],
   ['강화', /강화/], ['신발', /^신발/], ['레이드 상점', /레이드 상점/], ['옥새 상점', /옥새 상점/]];
 function forgeTabOf(sec) {
   const t = FORGE_TABS.find(([, re]) => re.test(sec));
@@ -5370,6 +5370,7 @@ function openForge() {
   }
   const mats = progress.mats || {}, cls = G ? G.cls : chosenClass;
   const tabs = FORGE_TABS.map(([n]) => n).filter(n => list.some(e => forgeTabOf(e.sec) === n));
+  if (list.some(e => forgeTabOf(e.sec) === '기타')) tabs.push('기타'); // (어느 칸에도 안 맞는 조합이 창에서 사라지지 않게)
   if (reforgePieces(cls).length) tabs.splice(tabs.includes('강화') ? tabs.indexOf('강화') + 1 : tabs.length, 0, '옵션'); // 추가 옵션 (reforgeTab)
   if (!tabs.includes(forgeTab)) forgeTab = tabs[0];
   $('#forge-title').textContent = `${cls.name} 장비 조합`;
