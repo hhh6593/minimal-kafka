@@ -2095,6 +2095,7 @@ function inFoot(tx, ty) {
 
 function startRun(cls, stage, training = false) {
   Ln.setHero(cls.name); // (대사 은행: how the others call the hero)
+  if (T) T.stay = false; // (제자리로: back from a run, the town's gate)
   const gear = savedGear(cls);
   const mons = stageMonsters(stage);
   occ.clear();
@@ -2114,7 +2115,7 @@ function startRun(cls, stage, training = false) {
     cls, stage, ...mons, level: stage.level !== undefined ? stage.level : STAGES.indexOf(stage), ground: makeGround(stage.terrain), marks: [],
     t: 0, kills: 0, gold: 0, over: false, dead: false, paused: false, choosing: false, cleared: false, revived: false,
     player: {
-      hp: Math.round(cls.hp * (1 + 0.1 * up('life'))), maxHp: Math.round(cls.hp * (1 + 0.1 * up('life'))), mp: cls.mp * 0.5, maxMp: cls.mp, speed: cls.speed, armor: cls.armor,
+      hp: cls.hp, maxHp: cls.hp, mp: cls.mp * 0.5, maxMp: cls.mp, speed: cls.speed, armor: cls.armor,
       face: 1, fdx: 0, fdy: 1, phase: 0, lvl: 1, xp: 0, next: xpFor(1), inv: 0,
       hero: true, gear,
       pose: null, poseT: 0, walkT: 0,
@@ -2131,6 +2132,9 @@ function startRun(cls, stage, training = false) {
     banishing: false, extraLives: up('revive'),
   };
   G.meta0 = training ? null : metaSnap(); // the results say what this hunt moved (pkg C)
+  // 주막 상차림: eaten now, on a hunting ground or a raid (applyGear, bankGold)
+  G.meal = !training && !stage.war ? innMeal() : null;
+  if (G.meal) { delete progress.meal; saveJson('bs_progress', progress); }
   G.player.x = TILE / 2;
   G.player.y = TILE - 6;
   heroTile();
@@ -2157,6 +2161,7 @@ function startRun(cls, stage, training = false) {
   $('#vert').innerHTML = '';
   say(`${stage.name}에 들어왔습니다.`, 'sys');
   say(stage.intro);
+  if (G.meal) say(`주막에서 먹은 ${G.meal.name}: 이번 사냥 ${G.meal.desc}`, 'sys');
   if (G.danger && G.danger.t > 0) {
     const d = G.danger;
     say(`위험도 ${ROMAN[d.t]}${d.t === d.auto ? ' (전투력 맞춤)' : ''}: 몬스터 피해 ×${d.dmg.toFixed(1)}(정예 ×${(d.dmg * d.elite).toFixed(1)}), 생명 ×${d.hp.toFixed(1)}, 회복 −${Math.round(d.heal * 100)}%, 보상(돈, 재료, 진품) +${Math.round((d.rew - 1) * 100)}%`, 'warn');
@@ -2420,13 +2425,16 @@ function applyGear() {
   // 투구 adds health, 망토 guards (both only from today's crafted sets).
   const extra = k => (g[k] >= 0 || g[k + 'Sp'] ? Math.max(0, pow(k)) : 0);
   const cs = cardSet(), promo = promoOf(c), cb = costumeBonus(); // cb: 코디 수집
-  const hp = (G.cls.hp + gearLife(G.cls, g)) * (1 + gearStyle(G.cls, g).tank * STYLE.tank.life) + 40 * (bonus.life || 0) + cs.hp + PROMO_BONUS.hp * promo + cb.hp;
+  let hp = (G.cls.hp + gearLife(G.cls, g)) * (1 + gearStyle(G.cls, g).tank * STYLE.tank.life) + 40 * (bonus.life || 0) + cs.hp + PROMO_BONUS.hp * promo + cb.hp;
+  hp += up('life') * Math.max(INN_LIFE.base * G.cls.hp, INN_LIFE.pct * hp); // 주막 체력 단련
+  if (G.meal && G.meal.hp) hp *= 1 + G.meal.hp; // 주막 상차림
   p.hp += hp - (p.gearHp || G.cls.hp);
   p.maxHp += hp - (p.gearHp || G.cls.hp);
   p.gearHp = hp;
   p.armor = G.cls.armor + gearGuard(G.cls, g) + 3 * (bonus.guard || 0) + cs.armor + cb.armor;
   p.gearPower = (1 + 0.12 * pow('weapon')) * gearPerf(Math.max(0, pow('weapon'))) * (1 + 0.15 * (bonus.power || 0)) * (1 + cs.dmg) * (1 + PROMO_BONUS.dmg * promo) * (1 + cb.dmg);
   if (p.style.balance) p.gearPower *= 1 + STYLE.balance.dmg; // 밸런스 (STYLE)
+  if (G.meal && G.meal.dmg) p.gearPower *= 1 + G.meal.dmg; // 주막 상차림
   p.bootPct = bootsPct(progress); // 신발 (boots.js): 이동속도, worn by every class
   // 격: what the worn pieces loose by themselves (gyeok.js), and the statuses the shields ward off.
   const gy = [];
@@ -16604,18 +16612,35 @@ function townExits() { townWaysFix(); const td = townDef(); return td ? td.exits
 // doorway (16px off its middle: the swirl half on the wall), and 국내성's 갑옷점 door on the left post of the building's door, the
 // walk grid's gap a tile to the left of the door drawn. Set once: each house's way out at the middle of the open run it stands in
 // (its own row of the walk grid), and the hub doors listed in TOWN_DOOR_FIX moved onto the door drawn, the grid's gap with them.
-const TOWN_DOOR_FIX = { gn_armor: { x: 1472, open: [[46, 96], [46, 95]], shut: [[44, 96]] } };
+// (문과 길 다시 2026-12-06, 사용자 "포탈 위치가 뜬금없거나 여전히 건물 문에 배치가 안맞는게 있음"): 부여성's five stalls have no drawn
+// door, their ways in stood beside a pillar (the 주막's against one, half way up it): each now in the middle of its bay between two
+// pillars, on the floor at the bay's front. 왕궁's way out stood at the left edge of its six-tile doorway (the fix above takes two to
+// four): its middle. Two of 국내성's ways out stood where no way goes: the 서쪽 포구 길 (환상의 섬) inside the 푸줏간's yard, now at
+// the east end of the bridge over the south-west canal that leaves the map; the 동쪽 길 (대륙) under the pagoda's left pillar, now
+// before the pagoda's stair in the middle (the gate tower at the east road's end: the map's very edge is under the minimap). 부여성's two roads stood in the open yard by the 남문, now on either side of the 남문 itself
+// (the square's only gate). (Not at the very edge on the left or the top: the town's menu and bar cover those.)
+const TOWN_DOOR_FIX = { gn_armor: { x: 1472, open: [[46, 96], [46, 95]], shut: [[44, 96]] },
+  buyeo_smithy: { x: 352 }, buyeo_armor: { x: 1248 }, buyeo_dress: { x: 560 }, buyeo_shrine: { x: 1184 }, buyeo_jumak: { x: 560, y: 1428 } };
+const TOWN_EXIT_FIX = { gn_palace: { x: 704 } };
+const TOWN_GATE_FIX = {
+  gungnae: { world_4: [352, 3880], world_1: [3742, 3800] },
+  buyeo: { 'town:hanji': [620, 1664], 'town:gungnae': [916, 1664] },
+};
 let townWaysDone = false;
 function townWaysFix() {
   const yt = M.ui.ytown;
   if (townWaysDone || !yt) return;
   townWaysDone = true;
   const setTile = (m, c, r, ch) => { if (m && m.walk[r]) m.walk[r] = m.walk[r].slice(0, c) + ch + m.walk[r].slice(c + 1); };
+  for (const [id, fix] of Object.entries(TOWN_GATE_FIX)) {
+    for (const g of (yt.towns && yt.towns[id] && yt.towns[id].gates) || []) if (fix[g.tab]) [g.x, g.y] = fix[g.tab];
+  }
   const exits = [yt.exits || {}, ...Object.values(yt.towns || {}).map(t => t.exits || {})];
   for (const ex of exits) for (const [area, e] of Object.entries(ex)) {
     const m = yt.areas[area];
     if (!m || e.fixed) continue;
     e.fixed = true;
+    if (TOWN_EXIT_FIX[area]) { Object.assign(e, TOWN_EXIT_FIX[area]); continue; }
     const t = m.tile, r = Math.floor((e.y - 2) / t), row = m.walk[r];
     let c = Math.floor(e.x / t);
     if (!row || row[c] !== '.') continue;
@@ -16654,7 +16679,11 @@ function goTown(id) {
   settings.town = id;
   saveJson('bs_settings', settings);
   $('#town-pick').hidden = true;
+  const from = T.town;
   enterTown(T.cls, id);
+  // (문과 길 다시: on foot or from the list, the hero comes in by the road from the town it left, a step inside its gate)
+  const g = T && T.area === townHub() && townPortals().find(p => p.tab === 'town:' + from);
+  if (g) { const q = townOpenNear(g.x, g.y + 56, g); T.x = q[0]; T.y = q[1]; T.fdx = 0; T.fdy = 1; T.warpLock = true; }
   say(`${TOWN_INFO[id].name}에 도착했습니다.`, 'sys');
 }
 /** The town list (마을 이동): each town, open or not, and what it has. */
@@ -16696,6 +16725,7 @@ const townGateCache = new Map();
 function townPortals() {
   const yt = M.ui.ytown;
   if (!yt) return [];
+  townWaysFix();
   const td = townDef();
   if (td) {
     let c = townGateCache.get(T.town);
@@ -17060,7 +17090,7 @@ function drawTownWalker(w, now) {
 // (복작복작 2026-12-05, 사용자 "npc 수를 좀 더 늘려줘 약간 복작복작한 느낌"): four scenes at once and sixteen people (was two
 // and nine; sixteen: eighteen cost a phone frame too many), a new one every 2.5 to 6 s (was 5 to 10), the crowd scenes below (a 재주꾼's ring, 삽니다·팝니다, 문파 모집, a
 // newcomer's welcome, a 결투 신청) and more passers-by (TOWN_CROWD): measured on a 4x slowed CPU, see the commit.
-const LIFE = { maxScenes: 4, maxActors: 16, gap: [2.5, 6], far: 760, react: 58 };
+const LIFE = { maxScenes: 4, maxActors: 16, gap: [2.5, 6], far: 760, react: 58, reach: 18, fade: 0.35 };
 const LIFE_GUILDS = ['청운', '흑월', '백호', '주작', '현무', '청룡', '천하', '무림', '백야', '창천'];
 // 문파 (마을 사람의 눈길): the hero's is 청운 once it has fought a 대항전 (war.js GUILDS[0]); 흑월, 백야, 창천 are the guilds it
 // meets in the 대항전, 쟁 and 통합 대항전 (war.js GUILDS, JAENG_GUILDS, GRAND_GUILDS): rivals.
@@ -17149,6 +17179,37 @@ function lifeWay(F, m, c) {
   for (let k = 0; c >= 0 && k < 400; k++, c = F.from[c]) out.push([(c % F.C) * m.tile + m.tile / 2, Math.floor(c / F.C) * m.tile + m.tile - 4]);
   return out;
 }
+// 오고 가기 (2026-12-06, 사용자 "npc들도 갑자기 아무것도 없던곳에서 튀어나옴"): a scene's people were set down 6 to 11 tiles from its
+// place, the place on the screen near the hero, so they came out of the open street; and at the end of their way back they were
+// gone where they stood. Now they come from where the screen is not (the nearest open cells past its edge, by the walk grid, up to
+// LIFE.reach tiles), or now and then out of a house's door with a short fade; going, they walk out of the screen (or into a door,
+// fading) before they are gone. Where the grid has no cell off the screen (a small closed square), a short fade where they start.
+/** One standing at (x, y) (feet) is seen on the screen (as last drawn), with a margin for the figure and its name. */
+function lifeSeen(x, y, pad = 24) {
+  const cx = T.camX ?? T.x - VW / 2, cy = T.camY ?? T.y - 30 - VH / 2;
+  return x > cx - 30 - pad && x < cx + VW + 30 + pad && y > cy - 16 - pad && y - 72 < cy + VH + pad;
+}
+const cellX = (F, m, c) => (c % F.C) * m.tile + m.tile / 2, cellY = (F, m, c) => Math.floor(c / F.C) * m.tile + m.tile - 4;
+/** Where people may come in from or go out to, of a search (lifeFlow): the nearest cells off the screen at least minD steps away
+ *  (or, none being off it, the cells minD away, faded), and the hub's doors in reach. */
+function lifeEntries(F, m, minD = 6) {
+  const far = F.cells.filter(c => F.dist[c] >= minD);
+  const off = far.filter(c => !lifeSeen(cellX(F, m, c), cellY(F, m, c)));
+  const doors = [];
+  if (T.area === townHub()) for (const d of townDoors()) {
+    if (d.area !== T.area) continue;
+    const c = Math.floor((d.y + 30) / m.tile) * F.C + Math.floor(d.x / m.tile);
+    if (F.dist[c] >= 3) doors.push(c);
+  }
+  return { far: off.length ? off.slice(0, 16) : far, fade: !off.length, doors };
+}
+/** On, from where it stands, to the nearest cell off the screen (a way for one whose way out ended in sight); false: none. */
+function lifeExitWay(a, m) {
+  const t = m.tile, F = lifeFlow(m, Math.floor(a.x / t), Math.floor((a.y - 2) / t), LIFE.reach), E = lifeEntries(F, m, 2);
+  if (E.fade || !E.far.length) return false;
+  a.way = lifeWay(F, m, lifeRnd(E.far.slice(0, 4))).reverse().slice(1);
+  return a.way.length > 0;
+}
 function lifeActor(kind, o = {}) {
   const a = { life: true, kind, x: 0, y: 0, fdx: 0, fdy: 1, mdx: 0, mdy: 1, walkT: 0, moving: false, way: null, say: null, sayT: 0, sayLen: 0, poseT: 0,
     seed: Math.floor(Math.random() * 1000), reacted: false, ...o };
@@ -17182,9 +17243,9 @@ function lifePlace(need = 3) {
     if (T.folk.some(n => Math.hypot(n.x - cx, n.y - cy) < 60)) continue;
     if (T.life.beggar && Math.hypot(T.life.beggar.x - cx, T.life.beggar.y - cy) < 110) continue;
     if (T.life.scenes.some(s => Math.hypot(s.cx - cx, s.cy - cy) < 150)) continue;
-    const F = lifeFlow(m, x, y, 11);
-    const far = F.cells.filter(c => F.dist[c] >= 6);
-    if (far.length < need) continue;
+    const F = lifeFlow(m, x, y, LIFE.reach);
+    const { far, fade, doors } = lifeEntries(F, m);
+    if (!far.length) continue;
     // the open tiles of its 3x3 and a ring round it: the actors' standing places
     const slots = [];
     for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [2, 0], [-2, 0], [1, 1], [-1, 1], [0, -1]]) {
@@ -17193,17 +17254,23 @@ function lifePlace(need = 3) {
     }
     for (let i = slots.length - 1; i >= 0; i--) if (Math.hypot(slots[i][0] - T.x, slots[i][1] - T.y) < 48) slots.splice(i, 1);
     if (slots.length < need) continue;
-    return { x, y, cx, cy, F, far, slots, m };
+    return { x, y, cx, cy, F, far, fade, doors, slots, m };
   }
   return null;
 }
 /** An actor comes into the scene: set at a cell far off, walking to slot i. */
 function lifeEnter(sc, a, i, from = null) {
-  let c = from !== null ? from : lifeRnd(sc.far);
-  if (from === null) {
+  // (the screen has moved since the scene began, with the hero: the ways in are taken again off where it is now)
+  const E = lifeEntries(sc.F, sc.m), seen = c => lifeSeen(cellX(sc.F, sc.m, c), cellY(sc.F, sc.m, c));
+  if (from !== null && seen(from)) from = E.fade ? from : E.far[0];
+  const door = from === null && E.doors.length && Math.random() < 0.3 ? lifeRnd(E.doors) : null;
+  sc.far = E.far;
+  let c = from !== null ? from : door !== null ? door : lifeRnd(E.far);
+  if (door !== null || seen(c)) a.alpha = 0; // (out of a door, or no way in from off the screen: a short fade)
+  if (from === null && door === null) {
     // (복작복작: not set down on someone already standing there — the beggar, a passer-by)
     const t = sc.m.tile, bodies = townBodies();
-    for (let k = 0; k < 8 && bodies.some(o => Math.abs(o.x - ((c % sc.F.C) * t + t / 2)) < 40 && Math.abs(o.y - (Math.floor(c / sc.F.C) * t + t - 4)) < 24); k++) c = lifeRnd(sc.far);
+    for (let k = 0; k < 8 && bodies.some(o => Math.abs(o.x - ((c % sc.F.C) * t + t / 2)) < 40 && Math.abs(o.y - (Math.floor(c / sc.F.C) * t + t - 4)) < 24); k++) c = lifeRnd(E.far);
   }
   const way = lifeWay(sc.F, sc.m, c);
   [a.x, a.y] = way[0];
@@ -17216,7 +17283,8 @@ function lifeEnter(sc, a, i, from = null) {
 }
 /** Off again: back along its own way, gone at its end. */
 function lifeLeave(sc, a, c = null) {
-  const way = lifeWay(sc.F, sc.m, c !== null ? c : a.home).reverse();
+  const to = c !== null ? c : a.home, way = lifeWay(sc.F, sc.m, to).reverse();
+  a.atDoor = !!(sc.doors && sc.doors.includes(to));
   a.way = way;
   a.moving = true;
   a.leaving = true;
@@ -17273,15 +17341,15 @@ const LIFE_SCENES = {
   beggar(sc) {
     const bg = T.life.beggar;
     if (!bg || lifeBeggarBusy() || Math.hypot(bg.x - T.x, bg.y - T.y) > 420) return null;
-    const m = sc.m, t = m.tile, tx = Math.floor(bg.x / t), ty = Math.floor(bg.y / t), F = lifeFlow(m, tx, ty, 11);
+    const m = sc.m, t = m.tile, tx = Math.floor(bg.x / t), ty = Math.floor(bg.y / t), F = lifeFlow(m, tx, ty, LIFE.reach);
     const slots = [];
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [2, 0], [-2, 0], [1, 1], [-1, 1]]) {
       const sx = tx + dx, sy = ty + dy;
       if (m.walk[sy] && m.walk[sy][sx] === '.') slots.push([sx * t + t / 2, sy * t + t - 4]);
     }
-    const far = F.cells.filter(c => F.dist[c] >= 6);
+    const { far, fade, doors } = lifeEntries(F, m);
     if (slots.length < 2 || !far.length) return null;
-    Object.assign(sc, { x: tx, y: ty, cx: bg.x, cy: bg.y, F, far, slots });
+    Object.assign(sc, { x: tx, y: ty, cx: bg.x, cy: bg.y, F, far, fade, doors, slots });
     const p1 = lifeActor('hero'), p2 = lifeActor('hero');
     sc.actors.push(bg);
     lifeEnter(sc, p1, 0); lifeEnter(sc, p2, 1);
@@ -17493,7 +17561,7 @@ function lifeStep(sc, dt) {
   switch (what) {
     case 'walk':
       sc.waitT = (sc.waitT || 0) + dt;
-      if (W.some(x => x.moving && !x.leaving) && sc.waitT < 14) return;
+      if (W.some(x => x.moving && !x.leaving) && sc.waitT < 18) return;
       sc.waitT = 0;
       break;
     case 'say': if (a) { lifeSay(a, arg, sec || 2.4); sc.wait = sec || 2.4; } break;
@@ -17511,9 +17579,22 @@ function lifeStep(sc, dt) {
 }
 function lifeMove(a, dt) {
   if (a.delay > 0) { a.delay -= dt; return; }
+  if (a.fadeOut) { a.alpha = (a.alpha ?? 1) - dt / LIFE.fade; if (a.alpha <= 0) a.gone = true; return; }
+  if (a.alpha !== undefined && a.alpha < 1) a.alpha = Math.min(1, a.alpha + dt / LIFE.fade);
   if (!a.moving || !a.way || !a.way.length) { a.moving = false; return; }
   const [gx, gy] = a.way[0], sp = (a.speed || 56) * dt, dx = gx - a.x, dy = gy - a.y, d = Math.hypot(dx, dy);
-  if (d <= sp) { a.x = gx; a.y = gy; a.way.shift(); if (!a.way.length) { a.moving = false; if (a.leaving) a.gone = true; } }
+  if (d <= sp) {
+    a.x = gx; a.y = gy; a.way.shift();
+    if (!a.way.length) {
+      a.moving = false;
+      // (out of sight: gone; still on the screen, on to the nearest cell off it, or into the door it stands at, fading)
+      if (a.leaving && !a.fadeOut) {
+        if (!lifeSeen(a.x, a.y)) a.gone = true;
+        else if (!a.atDoor && (a.exits || 0) < 2 && lifeExitWay(a, townHubArea())) { a.exits = (a.exits || 0) + 1; a.moving = true; }
+        else a.fadeOut = true;
+      }
+    }
+  }
   else {
     const nx = a.x + dx / d * sp, ny = a.y + dy / d * sp;
     if (Math.abs(dx) > Math.abs(dy)) { a.fdx = a.mdx = Math.sign(dx); a.fdy = a.mdy = 0; } else { a.fdx = a.mdx = 0; a.fdy = a.mdy = Math.sign(dy); }
@@ -17546,8 +17627,21 @@ function lifeTick(dt) {
   lifeHeroWatch(L, dt); // (마을 사람의 눈길: a crowd round a famous hero standing about, a newcomer at its heels)
   for (const sc of L.scenes) {
     sc.t += dt;
-    // a scene left far behind is over (its people are not walked off the screen nobody sees)
-    if (Math.hypot(sc.cx - T.x, sc.cy - T.y) > LIFE.far || sc.t > 90) { sc.over = true; continue; }
+    // a scene left far behind is over (its people are not walked off the screen nobody sees); one gone on too long too. (오고 가기:
+    // those still on the screen, a follower at the hero's heels, walk off it first)
+    if (!sc.ending && (Math.hypot(sc.cx - T.x, sc.cy - T.y) > LIFE.far || sc.t > 90)) {
+      sc.ending = true;
+      sc.i = sc.steps.length;
+      sc.actors = sc.actors.filter(a => a !== L.beggar);
+      for (const a of sc.actors) {
+        if (a.leaving) continue;
+        a.follow = 0;
+        a.say = null;
+        if (!lifeSeen(a.x, a.y, 60)) a.gone = true;
+        else lifeLeaveFrom(sc, a);
+      }
+    }
+    if (sc.t > 130) { sc.over = true; continue; }
     lifeStep(sc, dt);
     for (const a of sc.actors) {
       lifeMove(a, dt);
@@ -17590,6 +17684,18 @@ function lifeIconPic(a) {
 }
 function drawLifeActor(a, now) {
   if (a.delay > 0) return;
+  if (a.alpha !== undefined && a.alpha < 1) {
+    // (오고 가기: fading in or out at a door)
+    if (a.alpha <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = a.alpha;
+    drawLifeActorIn(a, now);
+    ctx.restore();
+    return;
+  }
+  drawLifeActorIn(a, now);
+}
+function drawLifeActorIn(a, now) {
   let top = 60;
   const jx = a.jolt > 0 ? (Math.floor(a.jolt * 40) % 2 ? 2 : -2) : 0;
   if (a.kind === 'hero') {
@@ -17785,9 +17891,9 @@ function lifeFollow(sc, a, dt) {
 }
 /** Off from wherever it stands now (a follower, far from its scene's place): to an open cell some way off, by the walk grid. */
 function lifeLeaveFrom(sc, a) {
-  const m = sc.m, t = m.tile, F = lifeFlow(m, Math.floor(a.x / t), Math.floor((a.y - 2) / t), 10), far = F.cells.filter(c => F.dist[c] >= 7);
-  if (!far.length) { a.gone = true; return; }
-  a.way = lifeWay(F, m, lifeRnd(far)).reverse().slice(1);
+  const m = sc.m, t = m.tile, F = lifeFlow(m, Math.floor(a.x / t), Math.floor((a.y - 2) / t), LIFE.reach), { far } = lifeEntries(F, m, 4);
+  if (!far.length) { a.fadeOut = true; a.leaving = true; return; }
+  a.way = lifeWay(F, m, lifeRnd(far.slice(0, 6))).reverse().slice(1);
   a.moving = true;
   a.leaving = true;
 }
@@ -17808,7 +17914,8 @@ function lifeRing(m, F, x, y, r) {
 /** Into a ring's place (a slot off the scene's middle): its own way from far off to that slot, not through the middle (where
  *  the 재주꾼 or the hero stands, a body the others would wait behind). Leaves the same way (lifeLeaveFrom). */
 function lifeEnterRing(sc, a, slot) {
-  const m = sc.m, t = m.tile, F = lifeFlow(m, Math.floor(slot[0] / t), Math.floor((slot[1] - 2) / t), 12), far = F.cells.filter(c => F.dist[c] >= 6);
+  const m = sc.m, t = m.tile, F = lifeFlow(m, Math.floor(slot[0] / t), Math.floor((slot[1] - 2) / t), LIFE.reach), E = lifeEntries(F, m), far = E.far;
+  if (E.fade) a.alpha = 0;
   const bodies = townBodies(), ok = far.filter(c => { const x = (c % F.C) * t + t / 2, y = Math.floor(c / F.C) * t + t - 4; return !bodies.some(o => Math.abs(o.x - x) < 40 && Math.abs(o.y - y) < 24); });
   const way = lifeWay(F, m, lifeRnd(ok.length ? ok : far.length ? far : F.cells));
   [a.x, a.y] = way[0];
@@ -17913,6 +18020,86 @@ Object.assign(LIFE_SCENES, {
   },
 });
 
+// ---- 말 걸기 (2026-12-06, 사용자 "npc 말걸기능 아무런 상호작용이 없는 애들이 있음", docs/9cha_rules.md "마을 사람과 말 걸기")
+// The stall folk and the guards used to show 「말 걸기」 and do nothing. Each who stands for something does it now; the guards, the
+// palace guards and the beasts have no 말 걸기 (mute: their word still comes as the hero passes).
+//   거지: 적선 TOWN_ALMS전, and a rumour (the 다음 목표) in return.   국내성 궁인: the 대항전 by the hero's record, the 왕궁 door marked.
+//   비밀세작의집 도우미: a hidden thing's rumour (items.js HIDDEN_HINTS), one after another.   백삼: a taste of the day (a meal of the
+//   주막's, once a day, when none is eaten).   푸줏간 순이·옥이: 산적 구이.   국밥집 왈숙이: 국밥.   사바, 사하나: a word on the hero.
+//   소소 (부여성 주막): 코디's 헤어.
+const TOWN_TALK = { g_beggar: 'alms', g_lady: 'palace', g_spy: 'hidden', g_baeksam: 'taste', b_butcher: 'meat', inn: 'soup', h_saba: 'chat', h_sahana: 'chat' };
+const TOWN_ALMS = 100;
+// 관원 (2026-12-06, 사용자 "관원은 어디있는거임"): the 의뢰 were kept by a 알림판 the town lists call 'clerk' (국내성's a small blue
+// figure by the 주막, far from the 남문), so the 관원 the hints send the hero to stood nowhere. Now a 관원 in an official's dress
+// (연's palace guard figure: black 갓, red 관복) stands by the 알림판 in each town, 국내성's before the hall west of the 남문 square
+// (a 관아), the others' by the square where the hero comes in. Both open the 의뢰; the minimap marks the 관원 always (drawTownMinimap).
+const CLERK_LOOK = 'g_pguard';
+// (부여성: the 장돌뱅이 stood on the 북방 한지 마을 road's name plate, now beside the 남문; a step back, by the stall's front)
+const TOWN_SPOT_FIX = { buyeo: { guide: [704, 1522] } };
+const TOWN_CLERK_AT = { gungnae: { x: 1540, y: 4300, bx: 1666, by: 4300 }, buyeo: { x: 904, y: 1522, bx: 960, by: 1520 }, hanji: { x: 1236, y: 1602, bx: 1290, by: 1600 } };
+function townClerk(td, sp, base) {
+  const at = TOWN_CLERK_AT[T.town] || { x: sp.x - 48, y: sp.y, bx: sp.x, by: sp.y }, area = td.hub, yt = M.ui.ytown;
+  const out = [{ id: 'clerk', name: '관원', label: '관원', x: at.x, y: at.y, area, look: yt.folk[CLERK_LOOK] ? CLERK_LOOK : sp.look, line: base.line }];
+  if (yt.folk.clerk) out.push({ id: 'board', name: '의뢰 알림판', label: '의뢰 알림판', x: at.bx, y: at.by, area, look: 'clerk', line: '오늘의 의뢰와 이번 주 의뢰가 붙어 있다.' });
+  return out;
+}
+/** The 관원's word: the 의뢰 done and waiting, or the board's news. */
+function clerkLine() {
+  const n = claimable();
+  return n ? `의뢰 ${n}개를 해냈구려! 보상을 받아 가시오.` : lifeRnd(['나라에서 내린 의뢰가 있소. 해내면 칭호를 내리리다.', '오늘의 의뢰는 날마다 바뀌오. 알림판을 보시오.', '칭호를 바꾸려거든 내게 말하시오.']);
+}
+/** A word with one of the stall folk: what each stands for (TOWN_TALK). */
+function townChat(n) {
+  const L = Math.random();
+  switch (n.talk) {
+    case 'alms': {
+      if ((progress.gold || 0) < TOWN_ALMS) { n.line = '...가진 게 없으면 됐소. 마음만 받으리다.'; break; }
+      progress.gold -= TOWN_ALMS;
+      saveJson('bs_progress', progress);
+      townWallet();
+      let g = null;
+      try { g = nextGoal(T.cls, true); } catch (e) { g = null; }
+      n.line = '아이고, 고맙소! 내 들은 얘기 하나 해 주리다.';
+      say(`거지에게 ${won(TOWN_ALMS)}을 주었습니다. 거지의 귀띔: ${g ? g.text : '요즘은 남문 밖이 조용하다더군.'}`, 'sys');
+      break;
+    }
+    case 'palace': {
+      const lg = progress.league, tier = lg ? LEAGUE_TIERS[leagueTier(lg.peak || lg.pts || 0)].name : null;
+      n.line = !progress.war ? '고구려 왕께서 문파 대항전에 나설 용사를 찾으신답니다. 왕궁 문을 지도에 표시해 드릴게요.'
+        : tier ? `대항전 리그 ${tier}이시군요! 왕께서 기뻐하실 거예요. 왕궁 문은 지도에 표시해 두었어요.` : '대항전 소식은 왕궁에서 들으세요. 왕궁 문을 지도에 표시해 드릴게요.';
+      const d = townDoors().find(x => x.to === 'gn_palace');
+      if (d) townMark(d.x, d.y, '왕궁');
+      break;
+    }
+    case 'hidden': {
+      const hs = Object.values(HIDDEN_HINTS);
+      n.hk = ((n.hk ?? Math.floor(L * hs.length)) + 1) % hs.length;
+      n.line = '쉿, 아무한테나 하는 얘기가 아니오.';
+      say(`비밀세작의집 도우미의 귀띔: ${hs[n.hk]}`, 'sys');
+      break;
+    }
+    case 'taste': {
+      const day = innDay();
+      if (innMeal()) n.line = '벌써 든든히 드셨구먼. 사냥 다녀와서 또 오시오.';
+      else if (progress.innTaste === day) n.line = '오늘 맛보기는 끝났소. 주막에 가면 한 상 차려 줄 거요.';
+      else {
+        progress.innTaste = day;
+        progress.meal = lifeRnd(INN_MEALS).id;
+        saveJson('bs_progress', progress);
+        n.line = `오늘 들어온 시약 맛 좀 보시오! (${innMeal().name}, 다음 사냥에 ${innMeal().desc})`;
+        say(`백삼의 맛보기: ${innMeal().name}, 다음 사냥 한 번 ${innMeal().desc}`, 'sys');
+      }
+      break;
+    }
+    case 'meat': case 'soup': openTrade(n.talk); return;
+    case 'chat': n.line = heroReactLine({ ...n, pz: 'npc', kind: 'hero' }); break;
+    default: return;
+  }
+  audio && audio.play('click');
+}
+/** A place the town points the hero to: marked on the minimap and by an arrow at the screen's edge till the hero is there. */
+function townMark(x, y, label, area = townHub()) { if (T) T.mark = { x, y, label, area }; }
+
 /** The town's people of the area the hero is in, where they stand (feet). */
 function townFolk(area) {
   const yt = M.ui.ytown;
@@ -17937,17 +18124,20 @@ function townFolkAll() {
   const out = [];
   for (const [role, sp] of Object.entries(td.spots)) {
     const base = TOWNSFOLK.find(n => n.id === role);
-    out.push({ id: role, name: sp.name, label: sp.name, x: sp.x, y: sp.y, area: sp.area, look: sp.look,
+    if (role === 'clerk') { out.push(...townClerk(td, sp, base)); continue; }
+    const fx = (TOWN_SPOT_FIX[T.town] || {})[role];
+    out.push({ id: role, name: sp.name, label: sp.name, x: fx ? fx[0] : sp.x, y: fx ? fx[1] : sp.y, area: sp.area, look: sp.look,
       line: TOWN_ROLE_LINE[T.town + ':' + role] || TOWN_ROLE_LINE[role] || (base && base.line) || '어서 오시오.' });
   }
   (td.stalls || TOWN_STALLS[T.town] || []).forEach((st, i) => {
     const lines = st.lines || (td.lines && td.lines[st.look]) || ['어서 오시오.'];
-    out.push({ id: 'amb' + i, name: st.name, label: st.name, x: st.x, y: st.y, area: st.area || td.hub, look: st.look, line: lines[0], lines, k: 0 });
+    out.push({ id: 'amb' + i, name: st.name, label: st.name, x: st.x, y: st.y, area: st.area || td.hub, look: st.look, line: lines[0], lines, k: 0,
+      talk: TOWN_TALK[st.look] || null, mute: !TOWN_TALK[st.look] });
   });
   // (국내성 다시: the gate guards, 연's 고구려 병사·경비대장 figures from the build's units, standing to face the street; a word only)
   (td.guards || []).forEach((g, i) => {
     if (!(M.yunit && M.yunit[g.unit])) return;
-    out.push({ id: 'grd' + i, name: g.name, label: g.name, x: g.x, y: g.y, area: g.area || td.hub, unit: g.unit, line: g.lines[i % g.lines.length], lines: g.lines, k: i });
+    out.push({ id: 'grd' + i, name: g.name, label: g.name, x: g.x, y: g.y, area: g.area || td.hub, unit: g.unit, line: g.lines[i % g.lines.length], lines: g.lines, k: i, mute: true });
   });
   return (td.folkList = out);
 }
@@ -17976,6 +18166,10 @@ function enterTown(cls, town) {
   chosenClass = cls;
   town = town || settings.town || 'gungnae';
   if (!townOpen(town)) town = 'gungnae';
+  // 제자리로 (2026-12-06, 사용자 "말건후에 다시 마을 리스폰 지역으로 돌아가는거 불편함"): back from a screen the town opened (the
+  // 길잡이's list of grounds, the 대항전 board, the raid list, the class list) with no run between, the hero stands where it left,
+  // by the one it talked to, and the town's people go on where they were. A run (startRun) ends it: after one, the 남문.
+  const was = T && T.stay && T.cls === cls && T.town === town && M.ui.ytown && M.ui.ytown.areas[T.area] && T.area !== 'arena' ? T : null;
   // Out of a run: its effect sheets are let go (the next run loads its own), and its pictures
   // (the ground, its monsters, the war's field and fighters); the town's own are loaded.
   fxKeep([]);
@@ -17998,9 +18192,14 @@ function enterTown(cls, town) {
   const hub = T.area;
   T = { cls, town, x: sp[0], y: sp[1], fdx: 0, fdy: yt ? -1 : 1, moving: false,
     walkT: 0, near: null, area: hub };
-  T.folk = townFolk(hub);
-  T.walkers = yt ? makeWalkers() : [];
-  T.life = lifeInit(); // 마을 살림: the little scenes
+  if (was) {
+    Object.assign(T, { area: was.area, x: was.x, y: was.y, fdx: was.fdx, fdy: was.fdy, warpLock: true, lookPool: was.lookPool, reactUsed: was.reactUsed });
+    picWarm(townPics(T.area));
+  }
+  T.folk = townFolk(T.area);
+  T.walkers = was ? was.walkers : yt ? makeWalkers() : [];
+  T.life = was ? was.life : lifeInit(); // 마을 살림: the little scenes
+  T.stay = true;
   Ln.setHero(cls.name); // (대사 은행: how the town calls the hero)
   // The gates' swirls drawn once now, as the town opens, not in the middle of a walk.
   if (yt) {
@@ -18105,10 +18304,12 @@ function updateTown(dt) {
     .sort((a, b) => a[1] - b[1]).map(([n]) => n)[0] || null;
   if ((near && near.id) !== (T.near && T.near.id)) {
     T.near = near;
-    $('#talk').hidden = !near;
-    if (near) $('#talk').textContent = near.id === 'clerk' && M.ui.ytown ? '알림판 보기' : `${near.label}에게 말 걸기`;
+    $('#talk').hidden = !near || !!near.mute; // (the guards and the beasts: a word as the hero passes, nothing to talk of)
+    if (near) $('#talk').textContent = near.id === 'board' || (near.id === 'clerk' && !townDef() && M.ui.ytown) ? '알림판 보기' : `${near.label}에게 말 걸기`;
     if (near && near.lines) { near.k = (near.k + 1) % near.lines.length; near.line = near.id.startsWith('grd') && Math.random() < 0.6 ? Ln.line('guard.idle', near) : near.lines[near.k]; }
+    if (near && near.id === 'clerk' && townDef()) near.line = clerkLine();
   }
+  if (T.mark && T.mark.area === T.area && Math.hypot(T.mark.x - T.x, T.mark.y - T.y) < 70) T.mark = null; // (there)
 }
 
 /** A way out of town: a gate's swirl on the floor (연's 귀문) under its name plate, the guardian
@@ -18408,13 +18609,13 @@ function drawTownMinimap() {
   ctx.beginPath();
   ctx.rect(r.x, r.y, r.w, r.h);
   ctx.clip();
-  const dot = (px, py, color, size, label) => {
+  const dot = (px, py, color, size, label, always = false) => {
     const X = F.X(px), Y = F.Y(py);
     ctx.fillStyle = '#000';
     ctx.fillRect(X - size / 2 - d, Y - size / 2 - d, size + 2 * d, size + 2 * d);
     ctx.fillStyle = color;
     ctx.fillRect(X - size / 2, Y - size / 2, size, size);
-    if (label && big) {
+    if (label && (big || always)) {
       ctx.font = `${Math.round(8 * d)}px G7`;
       ctx.textAlign = 'center';
       outline(label, X, Y - size, '#fff');
@@ -18424,7 +18625,11 @@ function drawTownMinimap() {
     for (const pt of townPortals()) dot(pt.x, pt.y, pt.tab === 'training' ? '#7aff8a' : '#ffb43a', 4 * d, pt.label);
     for (const dr of townDoors()) if (dr.area === T.area) dot(dr.x, dr.y, '#7ad0ff', 3 * d, dr.label);
   } else if (townExits()[T.area]) dot(townExits()[T.area].x, townExits()[T.area].y, '#7ad0ff', 3 * d, '밖으로');
-  for (const n of T.folk) dot(n.x, n.y, '#ffe070', 3 * d, n.label);
+  for (const n of T.folk) if (n.id !== 'clerk') dot(n.x, n.y, '#ffe070', 3 * d, n.label);
+  // (관원: always marked and named, green; the town's pointed place (townMark) blinking over it)
+  const ck = T.folk.find(n => n.id === 'clerk');
+  if (ck) dot(ck.x, ck.y, '#6aff6a', 5 * d, '관원', true);
+  if (T.mark && T.mark.area === T.area && (Math.floor(performance.now() / 300) % 2 === 0)) dot(T.mark.x, T.mark.y, '#ffffff', 6 * d, T.mark.label, true);
   // (the screen's window on the area, as the hunting ground's minimap shows it)
   if (T.camX !== undefined) {
     ctx.strokeStyle = 'rgba(255,255,255,0.6)';
@@ -18573,7 +18778,7 @@ function drawTown(now) {
       const [cw, ch] = f.cell, [fx, fy] = f.foot, i = Math.floor(now * 1000 / f.ms) % f.n;
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.beginPath();
-      ctx.ellipse(Math.round(n.x), Math.round(n.y) - 1, n.id === 'clerk' ? 22 : 9, 3, 0, 0, Math.PI * 2);
+      ctx.ellipse(Math.round(n.x), Math.round(n.y) - 1, n.look === 'clerk' ? 22 : 9, 3, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.drawImage(fim, i * cw, f.row * ch, cw, ch, Math.round(n.x - fx), Math.round(n.y - fy), cw, ch);
     } else {
@@ -18593,8 +18798,33 @@ function drawTown(now) {
     const top = gu ? gu.foot[1] * 0.8 + 4 : yt && yt.folk[T.near.look] ? yt.folk[T.near.look].foot[1] + 6 : 28;
     drawBubble(T.near.line, T.near.x, T.near.y - top, 0);
   }
+  if (T.mark && T.mark.area === T.area) drawTownMark(camX, camY, now);
   if (yt) drawTownMinimap();
   if (T.arena && T.area === 'arena') drawArenaHud();
+}
+/** The town's pointed place (townMark): a bobbing arrow over it on the screen, or at the screen's edge toward it, with its name. */
+function drawTownMark(camX, camY, now) {
+  const mk = T.mark, pad = 26, top = townHeadBottom() + 14;
+  const inX = mk.x > camX + pad && mk.x < camX + VW - pad, inY = mk.y - 60 > camY + top && mk.y < camY + VH - pad;
+  let x = mk.x, y = mk.y - 70 + Math.sin(now * 5) * 3, ang = Math.PI / 2;
+  if (!(inX && inY)) {
+    const cx = camX + VW / 2, cy = camY + VH / 2, dx = mk.x - cx, dy = mk.y - 30 - cy;
+    const k = Math.min((VW / 2 - pad) / Math.max(1, Math.abs(dx)), (VH / 2 - pad - top / 2) / Math.max(1, Math.abs(dy)));
+    x = cx + dx * k; y = cy + top / 2 + dy * k; ang = Math.atan2(dy, dx);
+  }
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.rotate(ang);
+  ctx.fillStyle = '#ffe070';
+  ctx.strokeStyle = '#3a2400';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(10, 0); ctx.lineTo(-6, -7); ctx.lineTo(-3, 0); ctx.lineTo(-6, 7); ctx.closePath();
+  ctx.stroke(); ctx.fill();
+  ctx.restore();
+  ctx.font = 'bold 10px G9';
+  ctx.textAlign = 'center';
+  outline(mk.label, Math.round(x - Math.cos(ang) * 16), Math.round(y - Math.sin(ang) * 16 - 4), '#ffe070');
 }
 
 // Test: the town as it stands (the hero, the folk, who is near), and whether a spot is walkable.
@@ -19059,6 +19289,9 @@ function townErrand(id) {
     return;
   }
   const n = (T && T.folk || []).find(f => f.id === id) || TOWNSFOLK.find(f => f.id === id);
+  // (관원: the 의뢰 open from anywhere; the 관원 is marked as well, on the minimap and by an arrow, for the walk there)
+  const c = id === 'clerk' && T && townDef() && townFolkAll().find(f => f.id === 'clerk');
+  if (c && !(T.area === c.area && Math.hypot(c.x - T.x, c.y - T.y) < 120)) townMark(c.x, c.y, '관원', c.area);
   if (T) T.near = n;
   talk();
 }
@@ -19080,12 +19313,14 @@ function talk() {
     mapTab = 'list';
     showScreen('stages');
   }
-  else if (n.id === 'clerk') openQuests();
+  else if (n.id === 'clerk' || n.id === 'board') openQuests();
   else if (n.id === 'smith') openEquipWindow();
   else if (n.id === 'coordi') openCoordi();
+  else if (n.id === 'hair') openCoordi('hair'); // (부여성 주막의 소소: 오늘은 머리하기 딱 좋은 날)
   else if (n.id === 'codex') openCodex();
   else if (n.id === 'war') War.openBoard();
-  else if (n.id.startsWith('amb') || n.id.startsWith('grd') || n.id === 'hair') return; // (the stall folk and the guards: a word only, in the bubble)
+  else if (n.mute || n.id.startsWith('grd')) return; // (the guards, the palace guards, the beasts: no 말 걸기)
+  else if (n.id.startsWith('amb')) townChat(n);
   else openTrade(n.id);
 }
 
@@ -20125,7 +20360,7 @@ function openQuests() {
 /** The next goal for a class: { text, go } (go: an errand for townErrand, or a stage to open). */
 function nextGoal(cls, noClaim = false) {
   const n = noClaim ? 0 : claimable();
-  if (n) return { text: `의뢰 보상 ${n}개를 받을 수 있습니다. 관원을 찾아가세요`, go: 'clerk', hot: true };
+  if (n) return { text: `의뢰 보상 ${n}개를 받을 수 있습니다. 눌러서 받기 (관원은 지도에 표시)`, go: 'clerk', hot: true };
   // The next 승급: its ground, or the ground that opens it.
   const pr = promoOf(cls.id), promos = PROMOS[cls.id] || [];
   if (pr < promos.length) {
@@ -20231,13 +20466,49 @@ function metaDiff(s) {
 }
 
 // Lasting training sold by the innkeeper, as Charsi's ranks in D2 Survivors.
+// (주막 다시 2026-12-06, 사용자 "주막의 최대체력 늘리거나 카드 뽑기는 이제 사실상 의미없는 기능인듯"; docs/9cha_rules.md "주막"):
+// 체력 단련 gave +10% of the class's bare health (a 100-odd the gear dwarfs by the middle grounds); it is now +3% of the whole
+// (after the gear), or the old +10% of the bare health while that is more, so it counts at every stage. The 다시 뽑기·넘기기·빼기
+// ranks stay (the cards a hunt stops for); beside them the inn now has what is bought again and again: a meal for the next hunt
+// (INN_MEALS, a share of the hero's own numbers) and three 패 a day whose rewards follow the hero's stage (innDraw).
 const TRAINING = [
-  { id: 'reroll', name: '다시 뽑기 +1', max: 3, cost: l => 200 * (l + 1), desc: '사냥마다 다시 뽑기를 한 번 더' },
+  { id: 'reroll', name: '다시 뽑기 +1', max: 3, cost: l => 200 * (l + 1), desc: '사냥마다 다시 뽑기를 한 번 더 (카드를 직접 고를 때)' },
   { id: 'skip', name: '넘기기 +1', max: 3, cost: l => 150 * (l + 1), desc: '사냥마다 넘기기를 한 번 더' },
   { id: 'banish', name: '빼기 +1', max: 3, cost: l => 200 * (l + 1), desc: '사냥마다 빼기를 한 번 더' },
-  { id: 'life', name: '체력 단련', max: 5, cost: l => 150 * (l + 1), desc: '최대 체력 +10%' },
+  { id: 'life', name: '체력 단련', max: 5, cost: l => 300 * (l + 1) * (l + 1), desc: '최대 체력 +3% (장비까지 더한 체력에, 초반엔 기본 체력 +10%)' },
   { id: 'revive', name: '성황령', max: 1, cost: () => 1200, desc: '사냥마다 한 번, 쓰러져도 체력 절반으로 일어난다' },
 ];
+const INN_LIFE = { pct: 0.03, base: 0.1 };
+// 주막 상차림: one at a time, eaten at the start of the next hunting ground or raid (not the 수련장, not a 대항전 or 쟁: their sides are
+// matched). A share of the hero's own numbers, so it is worth the same at the first ground and the last; its price follows the
+// hero's stage (metaLevel: 0 … 33) as a hunt's 전 does: 200 × (1 + L)^1.4, so about a quarter to a third of what a hunt there brings.
+const INN_MEALS = [
+  { id: 'soup', name: '든든한 국밥', hp: 0.15, desc: '최대 체력 +15%' },
+  { id: 'meat', name: '산적 구이', dmg: 0.1, desc: '주는 피해 +10%' },
+  { id: 'wine', name: '동동주 한 사발', gold: 0.3, desc: '사냥으로 얻는 전 +30%' },
+];
+const INN_DRAWS = 3; // 패 뽑기, a day
+function innPrice() { return Math.max(200, Math.round(200 * Math.pow(1 + metaLevel(), 1.4) / 100) * 100); }
+function innMeal(id = progress.meal) { return INN_MEALS.find(m => m.id === id) || null; }
+function innDay() { return new Date().toISOString().slice(0, 10); }
+function innDrawsLeft() { const d = progress.innDraw; return INN_DRAWS - (d && d.day === innDay() ? d.n : 0); }
+/** The hero's own material: what the highest ground it has conquered gives (a 의뢰's material, stageMat). */
+function innMat() {
+  let st = null, lv = -1;
+  for (const [i, s] of STAGES.entries()) { const l = s.level !== undefined ? s.level : i; if (progress.cleared[s.id] && l >= lv) { st = s; lv = l; } }
+  return stageMat(st ? st.id : '', Math.max(0, lv));
+}
+/** One 패: 재료 of the hero's stage (40%), 레이드주화 (25%), double the price back (25%) or a meal on the house (10%). */
+function innDraw() {
+  const L = metaLevel(), price = innPrice(), r = Math.random(), d = progress.innDraw && progress.innDraw.day === innDay() ? progress.innDraw : { day: innDay(), n: 0 };
+  d.n++;
+  progress.innDraw = d;
+  if (r < 0.4) { const m = innMat(); return payReward({ mats: { [m]: 2 + Math.floor(L / 8) } }, '주막 패 (재료)'); }
+  if (r < 0.65) return payReward({ coins: 3 + Math.floor(L / 2) }, '주막 패 (레이드주화)');
+  if (r < 0.9 || innMeal()) return payReward({ gold: price * 2 }, '주막 패 (곱절)');
+  progress.meal = lifeRnd(INN_MEALS).id;
+  say(`주막 패 (한 상): ${innMeal().name}, 다음 사냥에 ${innMeal().desc}`, 'sys');
+}
 
 function up(id) {
   return ((progress.up || {})[id]) || 0;
@@ -20251,7 +20522,8 @@ const MAT_BUYS = 5;
 function openTrade(who) {
   const cls = chosenClass, box = $('#trade-rows');
   box.innerHTML = '';
-  $('#trade-title').textContent = who === 'inn' ? '주모 (단련)' : '상인 (장비)';
+  const only = INN_MEALS.find(m => m.id === who); // (푸줏간·국밥집: one meal of the inn's)
+  $('#trade-title').textContent = only ? `${(T && T.near && T.near.label) || '장터'} (${only.name})` : who === 'inn' ? '주막 (상차림, 패, 단련)' : '상인 (장비)';
   $('#trade-gold').textContent = `소지금 ${won(progress.gold || 0)}`;
   const row = (name, desc, cost, done, buy) => {
     const r = document.createElement('div');
@@ -20271,7 +20543,18 @@ function openTrade(who) {
     r.append(b);
     box.append(r);
   };
-  if (who === 'inn') {
+  const head = text => { const h = document.createElement('h4'); h.textContent = text; h.style.margin = '6px 0 2px'; box.append(h); };
+  if (who === 'inn' || only) {
+    const now = innMeal(), price = innPrice();
+    head(now ? `상차림: 지금 ${now.name} (다음 사냥에 ${now.desc})` : '상차림: 다음 사냥터나 레이드 한 번');
+    for (const m of only ? [only] : INN_MEALS) {
+      row(m.name, `다음 사냥 한 번, ${m.desc}`, price, now ? (now.id === m.id ? '먹는 중' : '한 상만') : false, () => { progress.meal = m.id; audio.play('chest'); });
+    }
+    if (only) { $('#trade').hidden = false; return; }
+    const left = innDrawsLeft();
+    head(`패 뽑기: 오늘 ${left}/${INN_DRAWS}번`);
+    row('패 한 장', `${MATS[innMat()].name} 같은 지금 단계 재료, 레이드주화, 곱절의 전, 한 상 중 하나`, price, left <= 0 && '내일 다시', () => innDraw());
+    head('단련: 한 번 익히면 계속');
     for (const t of TRAINING) {
       const l = up(t.id);
       row(`${t.name}${t.max > 1 ? ` (${l}/${t.max})` : ''}`, t.desc, t.cost(l), l >= t.max, () => {
@@ -22613,7 +22896,7 @@ function leaveHunt() {
 function bankGold() {
   if (!G || G.banked) return;
   G.banked = true;
-  G.gold = Math.round(G.gold * pactReward() * (G.danger && G.danger.t > 0 ? G.danger.rew : 1) * titleNow('gold')); // 규약, 위험도, 칭호 (사냥터만)
+  G.gold = Math.round(G.gold * pactReward() * (G.danger && G.danger.t > 0 ? G.danger.rew : 1) * titleNow('gold') * (G.meal && G.meal.gold ? 1 + G.meal.gold : 1)); // 규약, 위험도, 칭호 (사냥터만), 주막 상차림
   progress.gold = (progress.gold || 0) + G.gold;
   saveJson('bs_progress', progress);
 }
