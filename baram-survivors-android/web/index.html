@@ -291,16 +291,14 @@
       border: 1px solid #a0602a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 1px 1px 0 #000; }
   #town-goal small { font: 10px G9, monospace; color: #ffc860; margin-right: 4px; }
   #town-goal.hot { border-color: #ffd040; box-shadow: 0 0 6px 1px rgba(255, 208, 64, .6); animation: goal-glow 1.2s ease-in-out infinite alternate; }
-  /* 투기장: the bar names the 투기장, and its record takes the 다음 목표 line's place (one strip under the purse, nothing over the ring). */
-  /* (the town's errand keys and its tip line are the town's: in the 투기장 its own keys at the right, nothing at the left top over the stands' corner) */
-  #town.in-arena #town-goal, #town.in-arena #town-quick, #town.in-arena .town-tip { display: none !important; }
-  #arena-hud { display: flex; gap: 10px; margin: -1px 0 0; padding: 2px 8px; font: 700 11px/16px G11, monospace; color: #ffd27a;
+  /* 무한장 로비: the bar names the 무한장, and its 명예 strip takes the 다음 목표 line's place (the town's errand keys and tip hidden there). */
+  #town.in-muhan #town-goal, #town.in-muhan #town-quick, #town.in-muhan .town-tip { display: none !important; }
+  #mh-hud { display: flex; gap: 10px; margin: -1px 0 0; padding: 2px 8px; font: 700 11px/16px G11, monospace; color: #ffd27a;
       background: rgba(30, 16, 8, .85); border: 1px solid #a0602a; white-space: nowrap; overflow: hidden; text-shadow: 1px 1px 0 #000; }
-  #arena-hud[hidden] { display: none; }
-  #arena-hud span { overflow: hidden; text-overflow: ellipsis; }
-  #arena-hud #arena-hud-now { flex: none; }
-  #arena-hud #arena-hud-rec { min-width: 0; color: #e8d8b0; font-weight: 400; }
-  #arena-hud small { font: 10px G9, monospace; color: #ffc860; margin-right: 4px; }
+  #mh-hud[hidden] { display: none; }
+  #mh-hud span { overflow: hidden; text-overflow: ellipsis; flex: none; }
+  #mh-hud .mh-hud-rec { flex: 0 1 auto; min-width: 0; color: #e8d8b0; font-weight: 400; }
+  #mh-hud small { font: 10px G9, monospace; color: #ffc860; margin-right: 4px; }
   @keyframes goal-glow { from { box-shadow: 0 0 3px 0 rgba(255, 208, 64, .4); } to { box-shadow: 0 0 9px 2px rgba(255, 208, 64, .8); } }
   /* 의뢰: a bar for the count, a ready one lit, the week's chest in gold. */
   .qbar { display: inline-block; width: 46px; height: 5px; margin-right: 4px; vertical-align: middle; background: #6a4a2a; border: 1px solid #3a2010; }
@@ -360,10 +358,47 @@
     #train-meter { line-height: 11px; }
   }
   #talk { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: 70px; /* (소리 조절 두 줄 위로: 2026-12-05 사용자 "말걸기랑 효과 배경음 조절 버튼이 서로 겹침") */ min-width: 0; padding: 10px 16px; }
-  /* 투기장 (2026-12-05): its keys where the talk key is, one over another */
-  #arena-ui { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: 70px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-  #arena-ui .btn { min-width: 0; padding: 8px 14px; }
-  #arena-ui #arena-skill { padding: 12px 20px; background: #e8b860; }
+  /* 무한장 로비: 명예 등급 over the talk key */
+  #mh-lobby { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: 118px; }
+  #mh-lobby[hidden] { display: none; }
+  #mh-lobby .btn { min-width: 0; padding: 7px 12px; }
+  /* 무한장 window (무두, 무천) */
+  #mh-win { position: fixed; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .6); }
+  #mh-win[hidden] { display: none; }
+  #mh-win-box { width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 16px); overflow: auto; padding: 6px 10px 10px; background: #2a1a0e;
+      border: 3px solid #8a6a3a; box-shadow: 0 0 0 1px #000; color: #f0e4c8; font: 11px/15px G9, monospace; }
+  #mh-win .caption { display: flex; justify-content: space-between; align-items: center; font: 700 14px G11, monospace; color: #ffd27a; margin-bottom: 4px; }
+  #mh-win .caption .btn { min-width: 0; padding: 3px 10px; }
+  #mh-win .mh-say { margin: 0 0 6px; color: #e8dcc0; }
+  #mh-win .mh-say b { color: #9fe0ff; margin-right: 6px; }
+  #mh-win .mh-tier { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 6px; }
+  #mh-win .mh-tier b, #mh-win .mh-rec b { color: #ffd860; }
+  #mh-win .mh-badge { padding: 1px 8px; font: 700 12px/18px G11, monospace; color: #ffe6a8; background: #4a2a10; border: 1px solid #c8962c; }
+  #mh-win .mh-gauge { position: relative; flex: 1 0 100%; height: 6px; background: #000; border: 1px solid #5a3a1a; }
+  #mh-win .mh-gauge s { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#ffe080, #c8962c); text-decoration: none; }
+  #mh-win .mh-rec { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-bottom: 6px; }
+  #mh-win .mh-tiers { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
+  #mh-win .mh-tiers th { text-align: left; color: #d8b070; font-weight: normal; border-bottom: 1px solid #5a3a1a; }
+  #mh-win .mh-tiers td { padding: 0 2px; line-height: 14px; }
+  #mh-win .mh-tiers tr.on td { color: #ffd860; background: rgba(200, 150, 44, .18); }
+  #mh-win .mh-note { margin: 4px 0 6px; color: #b8a888; font-size: 10px; line-height: 13px; }
+  #mh-win .row { display: flex; justify-content: center; }
+  #mh-win .row .btn { padding: 7px 18px; }
+  /* 무한장 싸움방: 전투 참여 / 관전으로 and 로비로 at the top left under the life bars (the top middle is the HUD line's and the
+     north door's, where the hero comes in); the spells by hand left of the keys */
+  #mh-ui { position: absolute; left: 10px; top: 52px; display: flex; gap: 6px; pointer-events: auto; }
+  #mh-ui[hidden] { display: none; }
+  #mh-ui .btn { min-width: 0; padding: 5px 12px; font-size: 12px; }
+  #mh-ui #mh-join.hot { color: #2a1606; background: #ffd040; border-color: #fff0b0 #8a5a10 #8a5a10 #fff0b0; animation: goal-glow 1.2s ease-in-out infinite alternate; }
+  #mh-bar { position: absolute; right: 108px; bottom: 84px; width: 248px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; pointer-events: auto; }
+  #mh-bar[hidden] { display: none; }
+  #mh-bar .mh-sk { position: relative; flex: none; width: 38px; height: 38px; padding: 0; background: #000; border: 2px solid #9430db; --wait: 0%; touch-action: none; }
+  #mh-bar .mh-sk canvas { position: absolute; left: 1px; top: 1px; width: 32px; height: 32px; }
+  #mh-bar .mh-sk i { position: absolute; left: 0; top: 0; right: 0; height: var(--wait); background: rgba(0, 0, 0, .62); pointer-events: none; }
+  #mh-bar .mh-sk b { position: absolute; left: 0; right: 0; top: 9px; font: 700 14px G9, monospace; color: #fff; text-align: center; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; pointer-events: none; }
+  #mh-bar .mh-sk u { position: absolute; right: 2px; bottom: 0; font: 8px G7, monospace; color: #e8dcc0; text-decoration: none; text-shadow: 1px 1px 0 #000; pointer-events: none; }
+  #mh-bar .mh-sk.ready { border-color: #ffd040; }
+  #mh-bar .mh-sk:active, #mh-bar .mh-sk.press { transform: scale(.92); }
   /* 조합 window: tabs, the list of the tab, and the chosen recipe in full. */
   #forge { position: fixed; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .6); }
   #forge[hidden] { display: none; }
@@ -1197,12 +1232,12 @@
   <div class="town-head">
     <div class="town-top"><span id="town-name"></span><span id="town-gold"></span></div>
     <button id="town-goal" class="btn" hidden></button>
-    <div id="arena-hud" hidden><span id="arena-hud-now"></span><span id="arena-hud-rec"></span></div>
+    <div id="mh-hud" hidden></div>
   </div>
   <button id="town-back" class="btn">직업 선택</button>
   <div class="town-tip">끌어서 이동, 마을 사람 곁에서 대화, 왼쪽 단추로 바로 이동</div>
   <button id="talk" class="btn" hidden></button>
-  <div id="arena-ui" hidden><button class="btn" id="arena-skill" hidden>기술</button><button class="btn" id="arena-join">싸움에 끼기</button><button class="btn" id="arena-out">마을로</button></div>
+  <div id="mh-lobby" hidden><button class="btn" id="mh-lobby-info">명예 등급</button></div>
   <!-- (마을 메뉴 정리 2026-12-05: 열세 줄을 무리 넷으로: 사냥·정비·기록·이동, 드물게 쓰는 수련장·동료·주막은 「더 보기」 아래) -->
   <div id="town-quick">
     <button class="btn" id="town-last" data-go="last" hidden></button>
@@ -1210,9 +1245,17 @@
     <div class="tq-row"><span class="tq-h">정비</span><button class="btn" data-go="smith">장비</button><button class="btn" data-go="merchant">상점</button><button class="btn" data-go="coordi">코디</button></div>
     <div class="tq-row"><span class="tq-h">기록</span><button class="btn" data-go="clerk">의뢰</button><button class="btn" data-go="codex">요괴 도감</button></div>
     <div class="tq-row"><span class="tq-h">이동</span><button class="btn" data-go="towns">마을 이동</button><button class="btn" id="tq-more-btn">더 보기 ▾</button></div>
-    <div class="tq-row tq-more" id="tq-more" hidden><span class="tq-h">그밖</span><button class="btn" data-go="training">수련장</button><button class="btn" data-go="arena">투기장</button><button class="btn" data-go="party">동료</button><button class="btn" data-go="inn">주막</button></div>
+    <div class="tq-row tq-more" id="tq-more" hidden><span class="tq-h">그밖</span><button class="btn" data-go="training">수련장</button><button class="btn" data-go="muhan">무한장</button><button class="btn" data-go="party">동료</button><button class="btn" data-go="inn">주막</button></div>
   </div>
   <div id="town-sound"><button class="btn snd" data-sound="bgm"></button><button class="btn snd" data-sound="sfx"></button></div>
+</div>
+
+<div id="mh-win" hidden>
+  <div id="mh-win-box">
+    <div class="caption"><span>무한장</span><button id="mh-win-close" class="btn">닫기</button></div>
+    <div id="mh-win-body"></div>
+    <div class="row"><button id="mh-win-go" class="btn">중앙무한장으로</button></div>
+  </div>
 </div>
 
 <div id="town-pick" hidden>
@@ -1320,6 +1363,8 @@
   <div id="mini" hidden></div>
   <div id="keys"><button id="speed-btn" hidden>속도 ×1</button><button id="pause-btn">메뉴</button><button id="ult-mode" title="필살기 방식 바꾸기">사냥</button><button id="dashlock-btn" title="돌격 켬: 돌진, 순보, 도약 기술이 적에게 날아든다. 누르면 제자리">돌격 켬</button><button id="util-btn" title="보조 기술 (Q)" hidden><span></span><small></small></button><button id="dash-btn" title="질주 (Shift)" hidden>질주</button><button id="ult"><span></span><small></small></button></div>
   <button id="unfold" hidden>상태창</button>
+  <div id="mh-ui" hidden><button class="btn" id="mh-join">전투 참여</button><button class="btn" id="mh-out">로비로</button></div>
+  <div id="mh-bar" hidden></div>
   <div id="chat"></div>
   <div id="dialog" hidden><canvas id="dlg-face" width="48" height="48"></canvas><div><b id="dlg-name"></b><span id="dlg-text"></span></div></div>
   <div id="bossbar" hidden><b id="bb-name"></b><i><s id="bb-fill"></s><u style="left:70%"></u><u style="left:40%"></u></i><span id="bb-num"></span><i id="bb-gro" hidden><s></s></i><span id="bb-gtx"></span><div id="bb-cast" hidden><i><s id="bb-cfill"></s><em id="bb-cname"></em></i></div></div>

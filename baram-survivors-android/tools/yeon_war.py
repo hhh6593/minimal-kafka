@@ -54,6 +54,9 @@ WARS = {
     # 정전 compound in the middle, entered by its four ways (the south gatehouse, the west and east gateways between the
     # pavilions, the north way between the two halls), the stone dais in the compound's middle as the 단상. 78x60 tiles.
     'grand': ('Maps_5200.unity3d', 'kow_zodiac_whitetiger_siege_00_00_castle', (24, 24, 141, 114)),
+    # 무한장 (2026-12-06): 국내성 무한장의 싸움방, 연의 중앙무한장(chip_kow_guknesung_infinite6) — 사신수 넷이 모서리에 선 방, 바닥 가운데
+    # 주작 문양, 위아래의 붉은 단과 푸른 단. 북쪽 벽 가운데의 문(@WARP_2025)이 무한장 로비로 나가는 길(war.js MUHAN.out).
+    'muhan_mid': ('Maps_1001.unity3d', 'chip_kow_guknesung_infinite6', (7, 6, 40, 39)),
 }
 # The world-boss arenas used before (FLOOR_OPEN's rule is theirs).
 OLD_ARENAS = {

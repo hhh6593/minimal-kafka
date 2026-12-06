@@ -1,8 +1,8 @@
-// 대사 은행: 마을 사람의 눈길, 북적이는 무리, 투기장 (2026-12-05, 사용자 "내 캐릭터를 보고 사람들이 반응하는 시나리오 더",
-// "복작복작", "투기장"). Read by lines.js as the other files are (keys: situation, situation@persona, situation#class).
+// 대사 은행: 마을 사람의 눈길, 북적이는 무리, 무한장 (2026-12-05, 사용자 "내 캐릭터를 보고 사람들이 반응하는 시나리오 더",
+// "복작복작", 2026-12-06 무한장으로). Read by lines.js as the other files are (keys: situation, situation@persona, situation#class).
 // The hero is seen by its 칭호, 전투력, gear, 코디, class, 문파 (청운: 흑월, 백야, 창천 are the rivals of the 대항전 and 쟁), its
 // raids and wars, and its standing about. Slots: the bank's own, and the callers' {tier} (전투력 급), {cp}, {cos} (코디),
-// {wgrade} (명품의, 진품 …), {won} (the last war), {streak} (투기장 연승).
+// {wgrade} (명품의, 진품 …), {won} (the last war).
 // '@npc' rows: the town's own people (the 떠돌이 검객, 포수 …), who talk like townsfolk; the rest type like players.
 
 export const REACT_LINES = {
@@ -197,7 +197,7 @@ export const REACT_LINES = {
 장비만 좋아 보이는데
 나랑 붙으면 모르지 ㅋ
 열심히는 했네
-나중에 투기장에서 보자고
+나중에 무한장에서 보자고
 `,
   'react.peer': `
 비슷한 급이네 ㅎ
@@ -542,13 +542,13 @@ export const REACT_LINES = {
   'duel.ask': `
 야 너 나랑 한 판 붙자
 결투 신청합니다
-투기장 ㄱ?
+무한장 ㄱ?
 아까 그거 결투로 가리자
 `,
   'duel.ok': `
-ㅇㅋ 투기장으로 와
+ㅇㅋ 무한장으로 와
 좋지 지는 사람이 국밥 삼
-콜 투기장 가자
+콜 무한장 가자
 `,
   'duel.no': `
 싫은데 ㅋ
@@ -558,79 +558,32 @@ export const REACT_LINES = {
   'duel.watch': `
 오 결투다
 누가 이기나 보러 가자
-투기장 구경 가야지
+무한장 구경 가야지
 `,
 
-  // ---------------------------------------------------------------- 투기장
-  'arena.cheer': `
-잘한다!!
-때려 때려!
-오오오
-거기서 피해야지!
-와 방금 그거 봤냐
-한 방 더!
-힘내라~
-기술 들어간다!
-ㅋㅋㅋ 맞았다
-이겨라!!
+  // ---------------------------------------------------------------- 무한장 (로비의 수행자들)
+  'muhan.cheer': `
+중앙무한장 지금 난리남
+방금 안에서 연승 끊김 ㅋㅋ
+들어가 봐 오늘 센 사람 많다
+명예 점수 언제 오르냐
+또 졌다 다시 간다
+아 한 대만 덜 맞았어도
 `,
-  'arena.cheer@npc': `
-옳지! 거기서 들어가야지!
-허허, 오늘 투기장 볼 만하구먼.
+  'muhan.cheer@npc': `
+허허, 오늘 무한장 볼 만하구먼.
+젊은이들 기운이 넘치는군.
 `,
-  'arena.ko': `
-쓰러졌다!!
-와 한 방에
-누웠다 ㅋㅋ
-끝났네
-아 아깝다
-`,
-  'arena.taunt': `
-덤벼!
-다음 상대 누구냐
-한 대만 맞아라
-피하지 마!
-이게 진짜 실력이다
-`,
-  'arena.win': `
-내가 이겼다!
-다음 나와
-ㅋ 쉽네
-연승 간다
-`,
-  'arena.down': `
-으악
-아 졌다
-다시 한다
-억울하다
-`,
-  'arena.heroJoin': `
-오 새 사람 들어간다!
-{hero} 들어왔다!
-저 사람도 싸우네
-새 도전자다!
-`,
-  'arena.heroKO': `
-와 {hero} 세다!
-방금 그거 {hero:이} 눕혔다
-{hero} 한 명 더!
-{hero} 연승 가자
-`,
-  'arena.heroDown': `
-아 {hero} 쓰러졌다
-괜찮아 다시 하면 돼
-아깝다 ㅠ
-`,
-  'arena.streak': `
-{streak}연승 ㄷㄷ
-와 {streak}연승째
-누가 좀 막아 봐라 {streak}연승이다
-`,
-  'arena.idle': `
+  'muhan.idle': `
 오늘은 누가 이기려나
 나도 들어갈까
 저 도사 힐 잘 넣는다
 구경이 제일 재밌음
-여기 자리 좋다
+명예 등급 하나만 더
+결투자 찍었다 ㅎㅎ
+승부사 가는 길 멀다
+무천 아저씨한테 등급 물어봐
+소무한장은 언제 열리지
+문파대결장 열리면 우리 문파 나간다
 `,
 };

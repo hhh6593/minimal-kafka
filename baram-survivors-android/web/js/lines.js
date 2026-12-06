@@ -16,7 +16,7 @@ import { TALK_LINES } from './lines_talk.js';
 import { RAID_LINES } from './lines_raid.js';
 import { EXTRA_LINES } from './lines_extra.js';
 import { MORE_LINES, MORE_LINES_B } from './lines_more.js';
-import { REACT_LINES } from './lines_react.js'; // (마을 사람의 눈길, 북적이는 무리, 투기장)
+import { REACT_LINES } from './lines_react.js'; // (마을 사람의 눈길, 북적이는 무리, 무한장)
 
 export const PERSONAS = { vet: '고인물', newb: '뉴비', brag: '허세꾼', healer: '친절한 치유사', trader: '장사꾼', grump: '투덜이', quiet: '과묵한', prank: '장난꾸러기' };
 const PKEYS = Object.keys(PERSONAS);
