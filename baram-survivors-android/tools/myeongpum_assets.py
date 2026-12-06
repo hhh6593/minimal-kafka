@@ -324,21 +324,20 @@ def yeon_height(h2, H):
     return -top
 
 
-def held_render(render, conf):
-    """render, but in the held picture's source render (conf held src) the piece's parts that are no part of the sword
+def held_render(render, item, h):
+    """render, but in the held picture's source render (h: conf held, or slung's blade or sheath; its src) the piece's parts that are no part of the sword
     taken off (the plain figure's pixels put back): held "band" [[u0, u1, v0, v1], ...] keeps only what lies in one of
     them (u along the grip-to-tip line from the grip, v across it, + to its right; source pixels) — 동명성왕신검: its
     hilt and guard whole, the blade without the sheath's hanging strap and the black clouds curling off it, the winged
     tip without the cloud trailing past it (blobs at 연's size); with "nored" also the red tassels (sideways bits on an
     upright blade)."""
-    h = conf['held']
     cd, mt, j = h.get('src', [2, 1, 0])
     if 'band' not in h and not h.get('nored'):
         return render
 
-    def r(item, cd_, mt_):
-        fr = render(item, cd_, mt_)
-        if item != conf['item'] or (cd_, mt_) != (cd, mt):
+    def r(item_, cd_, mt_):
+        fr = render(item_, cd_, mt_)
+        if item_ != item or (cd_, mt_) != (cd, mt):
             return fr
         ba = render(None, cd_, mt_)
         it, b = fr[min(j, len(fr) - 1)].copy(), ba[min(j, len(ba) - 1)]
@@ -374,17 +373,140 @@ def held_weapon(dst, h2, H, cls, key, conf, render, pc_h):
     rows = max(a['row'] for a in H['anims'].values()) + 1
     cols = max(a['n'] for a in H['anims'].values())
     hc = {'item': conf['item'], **{k: v for k, v in conf['held'].items() if k not in ('pose', 'band', 'nored')}}
-    got = sw.weapon_layers(h2, H, cls, 'mp_' + key, hc, held_render(render, conf), poses, Lc, dst, rows, cols, height, height / pc_h,
+    got = sw.weapon_layers(h2, H, cls, 'mp_' + key, hc, held_render(render, conf['item'], conf['held']), poses, Lc, dst, rows, cols, height, height / pc_h,
                            down=lambda a, k: despeckle(pixel_down(a, k, cover=HELD_COVER)))
-    out = {}
-    for piece, meta in got.items():
-        png = os.path.join(dst, os.path.basename(meta['file']))
-        fn = os.path.basename(png)[:-4] + '.webp'
-        sheet = quantize_sheet(np.asarray(Image.open(png).convert('RGBA')))
-        Image.fromarray(sheet).save(os.path.join(dst, fn), 'WEBP', lossless=True, method=6, quality=100)
-        os.remove(png)
-        out[piece] = {**meta, 'file': 'sinsu/' + fn}
-        print(key, cls, 'held', meta['kind'], 'k', meta['k'], 'bytes', os.path.getsize(os.path.join(dst, fn)))
+    return {piece: as_webp(dst, meta, key, cls) for piece, meta in got.items()}
+
+
+def as_webp(dst, meta, key, cls):
+    """weapon_layers' PNG sheet colour-cut (quantize_sheet) and saved as lossless webp in its place: its meta."""
+    png = os.path.join(dst, os.path.basename(meta['file']))
+    fn = os.path.basename(png)[:-4] + '.webp'
+    sheet = quantize_sheet(np.asarray(Image.open(png).convert('RGBA')))
+    Image.fromarray(sheet).save(os.path.join(dst, fn), 'WEBP', lossless=True, method=6, quality=100)
+    os.remove(png)
+    print(key, cls, meta['kind'], 'k', meta['k'], 'bytes', os.path.getsize(os.path.join(dst, fn)))
+    return {**meta, 'file': 'sinsu/' + fn}
+
+
+# 메고 있다가 치기에만 뽑는 칼 (2026-12-06, 사용자 "동명성왕신검은 뒤에서 메고 있다가 공격 시에만 칼을 꺼내는 것"): 원작 그대로 —
+#   칼집(wback 레이어): 모든 칸(서기·걷기·치기·시전)에 등에 비스듬히 멘 채. 원작 뒤 서기 렌더의 칼집 한 자루(slung sheath: src·grip·tip·band,
+#     끝에 끌리는 검은 구름과 위로 말린 구름은 뺌; 끈과 붉은 술은 붙은 채)를 앞·옆에서는 좌우 뒤집어(원작 앞·옆 렌더에 맞춘 자리) 원작 몸의 목에
+#     대한 자리 그대로 연 몸의 목(칸마다: 머리 꼭대기에서 서기의 목만큼 아래, 그 줄의 가운데)에 붙인다 — 몸을 따라 움직이고 떨어져 뜨지 않음.
+#     앞·옆은 몸 뒤, 뒤에서는 몸(등) 위(side 'b'/'f'). 치기 칸은 뽑아 간 자루(손잡이·꼭지: 칼집 줄 위 drawn px 아래)를 뺀 빈 칼집.
+#   뽑은 칼(weapon 레이어): 치기 칸에만, 원작 치기의 흰 칼날(slung blade: 원작 옆 치기 렌더에서 자루·코등이·날만 band로)을 held처럼 연
+#     전사 칼 자리(손·무기 줄)에. 서기·걷기·시전은 손에 아무것도 없음.
+def neck_point(mask, drop=None):
+    """(x, y) of a figure's neck in a mask (neck_sole's row; or `drop` rows below the top of its head), the middle of
+    that row."""
+    ys = np.nonzero(mask.any(1))[0]
+    if not len(ys):
+        return None
+    n = neck_sole(mask)[0] if drop is None else ys.min() + drop
+    xs = np.nonzero(mask[n])[0]
+    return (float(xs.mean()) if len(xs) else float(np.nonzero(mask)[1].mean())), float(n)
+
+
+def align(cand, vis, body, reach=(60, 24)):
+    """The shift (dx, dy) laying mask cand on what shows of the piece in a render (vis): most on it, least on bare
+    ground (off vis and off the plain figure, which may hide it)."""
+    best, at = None, (0, 0)
+    for dy in range(-reach[1], reach[1] + 1):
+        c1 = np.roll(cand, dy, 0)
+        for dx in range(-reach[0], reach[0] + 1):
+            c = np.roll(c1, dx, 1)
+            sc = (c & vis).sum() - (c & ~vis & ~body).sum()
+            if best is None or sc > best:
+                best, at = sc, (dx, dy)
+    return at
+
+
+def slung_weapon(dst, h2, H, cls, key, conf, render, pc_h):
+    """A 명품의 weapon worn as the original wears it (conf slung): its sheath on 연's back in every frame (wback,
+    'mp_<key>_wb', variant 's_mp_<key>') and the drawn blade in 연's hand in the strikes only (weapon, 'mp_<key>')."""
+    from scipy import ndimage
+    sl, item = conf['slung'], conf['item']
+    height = yeon_height(h2, H)
+    kfig = height / pc_h
+    rows = max(a['row'] for a in H['anims'].values()) + 1
+    cols = max(a['n'] for a in H['anims'].values())
+    # the drawn blade: held in the strikes
+    bl = sl['blade']
+    ref = [v for v in H['layers'].get('weapon', {}) if not v.startswith('s_')]
+    poses, Lc = sw.class_poses(h2, H, height, {'ref': ref, **bl.get('pose', {})})
+    atk = {a['row'] for n, a in H['anims'].items() if n.startswith('atk_')}
+    poses = {k_: v for k_, v in poses.items() if k_[0] in atk}
+    hc = {'item': item, **{k_: v for k_, v in bl.items() if k_ not in ('pose', 'band', 'nored')}}
+    got = sw.weapon_layers(h2, H, cls, 'mp_' + key, hc, held_render(render, item, bl), poses, Lc, dst, rows, cols, height, kfig,
+                           down=lambda a, k_: despeckle(pixel_down(a, k_, cover=HELD_COVER)))
+    out = {'mp_' + key: as_webp(dst, got.pop('mp_' + key), key, cls)}
+    for meta in got.values():  # (a class whose own swords have a part behind the body: none for the 전사)
+        os.remove(os.path.join(dst, os.path.basename(meta['file'])))
+    # the sheath: one picture, on 연's neck frame by frame
+    sh = sl['sheath']
+    scd, smt, sj = sh['src']
+    pp, g, t, _ = sw.canon(item, held_render(render, item, sh), {'src': sh['src'], 'grip': sh['grip'], 'tip': sh['tip']})
+    d = math.hypot(t[0] - g[0], t[1] - g[1])
+    yy, xx = np.mgrid[0:pp.shape[0], 0:pp.shape[1]]
+    u = ((xx - g[0]) * (t[0] - g[0]) + (yy - g[1]) * (t[1] - g[1])) / d
+    empty = pp.copy()
+    empty[..., 3] = np.where(u < sh['drawn'], 0, empty[..., 3])
+    fit = yeon_line(h2, H) + orig_line(render)
+    ky = (fit[1] - fit[0]) / (fit[3] - fit[2])
+    ks = kfig * sh.get('scale', 1.0)
+    body = H['layers']['body']['base']
+    place = {}
+    for dname, cd in sw.DIRS.items():
+        it, ba = render(item, cd, 1)[0], render(None, cd, 1)[0]
+        flip = cd != scd and dname in sh.get('mirror', [])
+        pics = [q[:, ::-1] if flip else q for q in (pp, empty)]
+        if cd == scd:
+            sx = sy = 0
+        else:
+            vis = sw.piece_pixels(it, ba)[0][..., 3] > 0
+            vis &= ~(sw.in_palette(it, sw.skin_palette(ba)) & (it[..., 3] > 0))
+            sx, sy = align(pics[0][..., 3] > 0, vis, sw.opaque(ba))
+        nx, ny = neck_point(sw.opaque(ba))
+        laid = []
+        for q in pics:
+            q = np.roll(np.roll(q, sy, 0), sx, 1)
+            bb = sw.bbox(q[..., 3] > 0)
+            x0, y0, x1, y1 = bb
+            sc = sw.touch_up(despeckle(pixel_down(q[y0:y1 + 1, x0:x1 + 1], ks, cover=HELD_COVER)), 'weapon')
+            # its middle's place from the original's neck: across at the picture's scale, down at the bodies' (neck to sole)
+            laid.append((sc, ((x0 + x1) / 2 - nx) * ks, ((y0 + y1) / 2 - ny) * ky))
+        place[dname] = laid
+        print(key, cls, dname, 'sheath shift', (sx, sy), 'mirror', flip)
+    cells, side = {}, [[] for _ in range(rows)]
+    for name, a in H['anims'].items():
+        if name == 'dead':
+            continue
+        dname = name.split('_')[1]
+        b0 = sw.layer_cell(h2, H, body, H['anims'][f'idle_{dname}']['row'], 0)[..., 3] > 100
+        n0 = neck_point(b0)
+        drop = n0[1] - np.nonzero(b0.any(1))[0].min()
+        for f in range(a['n']):
+            bm = sw.layer_cell(h2, H, body, a['row'], f)[..., 3] > 100
+            nx, ny = neck_point(bm, int(drop))
+            sc, ox, oy = place[dname][1 if name.startswith('atk_') else 0]
+            x = round(nx - sw.POX + ox - sc.shape[1] / 2)
+            y = round(ny - sw.POY + oy - sc.shape[0] / 2)
+            cells[(a['row'], f)] = (sc, x, y)
+            side[a['row']].append('f' if dname == 'up' else 'b')
+    L = min(v[1] for v in cells.values())
+    T = min(v[2] for v in cells.values())
+    cw = max(v[1] + v[0].shape[1] for v in cells.values()) - L
+    ch = max(v[2] + v[0].shape[0] for v in cells.values()) - T
+    sheet = np.zeros((rows * ch, cols * cw, 4), np.uint8)
+    for (r, f), (sc, x, y) in cells.items():
+        oy, ox = r * ch + y - T, f * cw + x - L
+        reg = sheet[oy:oy + sc.shape[0], ox:ox + sc.shape[1]]
+        reg[:] = np.where(sc[..., 3:4] > 0, sc, reg)
+    fn = f'mp_{key}_wb_{cls}.webp'
+    Image.fromarray(quantize_sheet(sheet)).save(os.path.join(dst, fn), 'WEBP', lossless=True, method=6, quality=100)
+    print(key, cls, 'sheath', 'k', round(ks, 3), 'cell', cw, ch, 'bytes', os.path.getsize(os.path.join(dst, fn)))
+    out[f'mp_{key}_wb'] = {'kind': 'wback', 'file': 'sinsu/' + fn, 'cols': cols, 'cell': [cw, ch], 'foot': [-L, -T], 'side': side,
+                           'variant': 's_mp_' + key, 'k': round(ks, 3)}
     return out
 
 
@@ -413,11 +535,12 @@ def worn(gear, src, *argv):
             continue
         kind, item = conf['kind'], conf['item']
         conf = {'retouch': True, **conf}
-        if kind == 'weapon' and conf.get('held'):
+        if kind == 'weapon' and (conf.get('held') or conf.get('slung')):
             for pcs in out.values():
                 pcs.pop(f'mp_{key}', None)
                 pcs.pop(f'mp_{key}_wb', None)
-            out.setdefault(conf['cls'], {}).update(held_weapon(dst, h2, index[conf['cls']], conf['cls'], key, conf, render, pc_h))
+            make = slung_weapon if conf.get('slung') else held_weapon
+            out.setdefault(conf['cls'], {}).update(make(dst, h2, index[conf['cls']], conf['cls'], key, conf, render, pc_h))
             continue
         groups = GROUPS_FIT if kind == 'armor' else GROUPS_LOOSE
         kmaxw = None
