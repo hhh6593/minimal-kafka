@@ -1763,11 +1763,13 @@ function recLine(s) {
 /** The 위험도 under a ground's card: 맞춤 by the class's power, a step lower or higher by choice. */
 function dangerRow(s) {
   if (!chosenClass || s.raid || s.id === 'novice') return;
-  const d = dangerOf(chosenClass, s), k = dangerK(d.t), box = document.createElement('div');
+  const d = dangerOf(chosenClass, s), k = dangerK(d.t, d), box = document.createElement('div');
   box.className = 'pacts danger';
   box.innerHTML = `<small>위험도 <b>${ROMAN[d.t]}</b>${d.t === d.auto ? ' (맞춤)' : ` (맞춤 ${ROMAN[d.auto]})`}`
-    + (d.t ? `, 피해 ×${k.dmg.toFixed(1)}(정예 ×${(k.dmg * k.elite).toFixed(1)}) 생명 ×${k.hp.toFixed(1)} 회복 −${Math.round(k.heal * 100)}%, 보상 +${Math.round((k.rew - 1) * 100)}%` : '') + '</small>';
-  box.title = `전투력 ${d.pow.toLocaleString()} / 이 사냥터 기준 ${d.par.toLocaleString()}: 기준을 넘는 만큼 몬스터가 세지고 돈, 재료, 진품 보상이 늘어납니다. 권장 전투력 아래면 주는 피해가 줄고 받는 피해가 늘어납니다.`;
+    + (d.t ? `, 피해 ×${k.dmg.toFixed(1)}(정예 ×${(k.dmg * k.elite).toFixed(1)}) 생명 ×${k.hp.toFixed(1)} 회복 −${Math.round(k.heal * 100)}%${dangerSoftText(k)}, 보상 +${Math.round((k.rew - 1) * 100)}%` : '') + '</small>';
+  box.title = `전투력 ${d.pow.toLocaleString()} / 이 사냥터 기준 ${d.par.toLocaleString()}: 기준을 넘는 만큼 몬스터가 세지고 돈, 재료, 진품 보상이 늘어납니다. `
+    + `VII~X는 그 단계가 요구하는 전투력(이 사냥터 X는 ${Math.round(d.par * DANGER.step ** DANGER.top).toLocaleString()})을 넘는 만큼 몬스터가 덜 세집니다(VII보다 약해지지는 않으며, 보상과 기록은 고른 위험도 그대로). `
+    + '권장 전투력 아래면 주는 피해가 줄고 받는 피해가 늘어납니다.';
   // 위험도 VII~X 전용 보상 (PERIL): the ground's record and the next first conquest
   box.innerHTML += `<small class="peril" style="flex-basis:100%;order:9;color:#8a2a10">${perilLine(s)}${perilMarks() ? `, 위험의 각인 ${perilMarks()}` : ''}</small>`;
   for (const [txt, f] of [['−', o => o - 1], ['맞춤', () => 0], ['+', o => o + 1]]) {
@@ -2151,7 +2153,7 @@ function startRun(cls, stage, training = false) {
   // each loads — the ones a hunt draws at once; made on the first draw it was a frame's stall as each kind first showed
   if (stage.abyss && mons.pool) tintSheets(mons.pool.filter(m => m && M.yunit && M.yunit[m.id]).map(m => yunitPath(m.id)), [ABYSS_TINT]);
   // 위험도 (DANGER): a hunting ground only, by the class's power against the ground's par.
-  G.danger = G.hunt && !training ? Object.assign(dangerOf(cls, stage), dangerK(dangerOf(cls, stage).t)) : null;
+  G.danger = G.hunt && !training ? (d0 => Object.assign(d0, dangerK(d0.t, d0)))(dangerOf(cls, stage)) : null;
   // 사냥터 권장 전투력 (HUNT_REC): the toll under it, once for the run (might, hurtPlayer, drawRecBadge)
   G.under = G.hunt && !training ? huntRecOf(cls, stage) : null;
   $('#dash-btn').hidden = !G.hunt;
@@ -2171,7 +2173,7 @@ function startRun(cls, stage, training = false) {
   if (G.meal) say(`주막에서 먹은 ${G.meal.name}: 이번 사냥 ${G.meal.desc}`, 'sys');
   if (G.danger && G.danger.t > 0) {
     const d = G.danger;
-    say(`위험도 ${ROMAN[d.t]}${d.t === d.auto ? ' (전투력 맞춤)' : ''}: 몬스터 피해 ×${d.dmg.toFixed(1)}(정예 ×${(d.dmg * d.elite).toFixed(1)}), 생명 ×${d.hp.toFixed(1)}, 회복 −${Math.round(d.heal * 100)}%, 보상(돈, 재료, 진품) +${Math.round((d.rew - 1) * 100)}%`, 'warn');
+    say(`위험도 ${ROMAN[d.t]}${d.t === d.auto ? ' (전투력 맞춤)' : ''}: 몬스터 피해 ×${d.dmg.toFixed(1)}(정예 ×${(d.dmg * d.elite).toFixed(1)}), 생명 ×${d.hp.toFixed(1)}, 회복 −${Math.round(d.heal * 100)}%${dangerSoftText(d)}, 보상(돈, 재료, 진품) +${Math.round((d.rew - 1) * 100)}%`, 'warn');
     banner(`위험도 ${ROMAN[d.t]}: 보상 +${Math.round((d.rew - 1) * 100)}%`);
   }
   if (G.under) { // 사냥터 권장 전투력 (HUNT_REC)
@@ -6708,7 +6710,7 @@ const THREAT = { early: 1.25, earlyTo: 11, earlyEnd: 15, champ: 1.25, mini: 1.3,
 // settings.dangerOff, a step off the 맞춤) and the run says it.
 // Measured (bot runs, best 9차): 화탕지옥 82~94% → 위험도 V 5~47% (격투가 70, 도적 46~74); 아람 황무지 95% → IV 40%;
 // 타계 62% (98); 쥐굴·산적굴 VI~VII 63~68% (99); the abyss floors as they were (0: 32~65%).
-const DANGER = { hi: { dmg: 1.25, elite: 1.05, hp: 1.2, healMax: 0.6 }, par: 2100, abyss: 3, free: 1, blow: 0.3, step: 1.25, max: 6, top: 10, up: 4, dmg: 1.4, elite: 1.1, hp: 1.35, heal: 0.1, rew: 0.1 }; // (hunt.js: 2nd affix +8%p a step, from II at once; IV+ two packs a beat; boss blows −3% a step)
+const DANGER = { hi: { dmg: 1.25, elite: 1.05, hp: 1.2, healMax: 0.6 }, par: 2100, abyss: 3, free: 1, blow: 0.3, step: 1.25, max: 6, top: 10, up: 4, dmg: 1.4, elite: 1.1, hp: 1.35, heal: 0.1, rew: 0.1, surplus: 1 }; // (hunt.js: 2nd affix +8%p a step, from II at once; IV+ two packs a beat; boss blows −3% a step)
 // ---- 전체 난이도·수급·성능 재조정 (2026-11-29, docs/9cha_rules.md 같은 제목) — retune here ----
 // 사용자 "몹들 피통도 너무 낮고 … 몬스터 피통을 높이고 경험치량을 늘리고 장비 수급 난이도를 높이고 그에 걸맞는 성능을" ·
 // "방어구도 중요 … 방어력 몰빵·컨트롤·밸런스·서포팅이 가능하게".
@@ -6846,12 +6848,32 @@ function manText(n) {
 function underText(u) {
   return u && u.dealt < 1 ? `피해 −${Math.round((1 - u.dealt) * 100)}%, 받는 피해 +${Math.round((u.taken - 1) * 100)}%` : '';
 }
-function dangerK(t) {
+/** 위험도 t's multipliers; d (dangerOf: pow, par) softens VII~X by the hero's surplus power (dangerSoft). */
+function dangerK(t, d = null) {
   // VII~X (the steps past the 맞춤's cap, DANGER.max): each a gentler step (DANGER.hi) — at the old rate X was ×28.9 피해·×20 생명
   // and the best gear died on 7 of 9 bot runs (매우 어렵지만 가능: docs 게임성 3차 2차 측정)
-  const lo = Math.min(t, DANGER.max), hi = Math.max(0, t - DANGER.max), H = DANGER.hi;
-  return { t, dmg: DANGER.dmg ** lo * H.dmg ** hi, elite: DANGER.elite ** lo * H.elite ** hi, hp: DANGER.hp ** lo * H.hp ** hi,
-    heal: Math.min(H.healMax, DANGER.heal * t), rew: 1 + DANGER.rew * t };
+  const soft = dangerSoft(t, d), e = t - soft; // (the monsters' step: t less the surplus; the spoils, the record and the hunt's own rules keep t)
+  const lo = Math.min(e, DANGER.max), hi = Math.max(0, e - DANGER.max), H = DANGER.hi;
+  return { t, eff: e, soft, dmg: DANGER.dmg ** lo * H.dmg ** hi, elite: DANGER.elite ** lo * H.elite ** hi, hp: DANGER.hp ** lo * H.hp ** hi,
+    heal: Math.min(H.healMax, DANGER.heal * e), rew: 1 + DANGER.rew * t };
+}
+// 위험도 여유 (2026-12-06, 사용자 "위험도 X는 전투력이 9만을 넘어도 토끼굴조차도 엄청 아프네"): VII~X bit as hard on every ground
+// whatever the hero's power — 맞춤 stops at VI, so on 토끼굴 (par 5,165) a 9만 hero is 12.7 steps past the par and X (×18.4 피해,
+// 정예·보스 ×39.7, 생명 ×12.5) asks only 4.8만 of him, yet the blows were the same as on 화탕지옥 (par 2.2만: X asks 20만). The power
+// is mostly the weapon's (life 1,227 at 8.7만, 1,329 at 11.4만): the surplus shortened the kills and nothing else — champions 11~14% of
+// his life a blow (17~18% at most), leaders 20~22%, the boss 12~17% (22%), 1.8~2.4% of life a second; the 8.7만 전사 fell once in three
+// and was at 4~26% at the worst (bot, docs 위험도 여유). Now the steps of power past what t asks
+// (par × step^t) come off the steps past VI, one for one (surplus), never below VII (X stays a step past the 맞춤's cap, whatever the
+// power): 토끼굴 X at 9만 bites as VII.3, at 12만 as VII; a ground whose X asks as much as the hero has or more (화탕지옥, 아람 … at
+// 9만~12만) is X as it was.
+/** The softening as words: " (전투력 여유로 2.7단 완화)" ('' when none). */
+function dangerSoftText(k) {
+  return k && k.soft >= 0.05 ? ` (전투력 여유로 ${k.soft.toFixed(1)}단 완화)` : '';
+}
+function dangerSoft(t, d) {
+  if (!d || !d.par || !d.pow || t <= DANGER.max) return 0;
+  const over = Math.log(d.pow / (d.par * DANGER.step ** t)) / Math.log(DANGER.step);
+  return Math.max(0, Math.min(t - DANGER.max - 1, DANGER.surplus * over));
 }
 const ROMAN = ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII'];
 
