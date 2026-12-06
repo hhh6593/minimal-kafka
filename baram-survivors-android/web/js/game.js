@@ -13311,7 +13311,8 @@ function beatsUnder(span) {
 }
 /** A foe of the hero's (not its war's or raid's own side, not an ally). */
 function tkFoe(e) {
-  return e && e.m && e.hp > 0 && !e.ally && !(e.war && e.team === SIDE);
+  // (무한장's 잠행: a fighter gone 투명 is not seen to be struck, war.js muhanStyle)
+  return e && e.m && e.hp > 0 && !e.ally && !(e.war && e.team === SIDE) && !(e.hidden > G.t && G.war && G.war.muhan);
 }
 /** Foes within `r` tiles of a tile, nearest first. */
 function tkNear(tx, ty, r) {
@@ -15612,7 +15613,7 @@ function plainTarget(reach) {
   const p = G.player;
   let best = priorityIn(reach), bd = best ? -1 : 1e9;
   for (const e of G.enemies) {
-    if (e.hp <= 0 || e.ally || (e.war && e.team === SIDE)) continue;
+    if (e.hp <= 0 || e.ally || (e.war && e.team === SIDE) || (e.hidden > G.t && G.war && G.war.muhan)) continue;
     const d = tdist(e, p);
     if (d < bd && d <= reach) { bd = d; best = e; }
   }
@@ -18391,7 +18392,7 @@ function townBlocked(x, y) {
     const tx = Math.floor(x / m.tile), ty = Math.floor((y - 2) / m.tile);
     if (tx < 0 || ty < 0 || tx >= m.cols || ty >= m.rows || m.walk[ty][tx] !== '.') return true;
     // 무한장 로비: its players stand in the way as the folk do
-    if (T.area === MUHAN_HALL && T.mh && T.mh.crowd.some(n => Math.abs(n.x - x) < 14 && y > n.y - 14 && y < n.y + 6)) return true;
+    if (T.area === MUHAN_HALL && T.mh && T.mh.crowd.some(n => !n.moving && !n.fadeOut && Math.abs(n.x - x) < 14 && y > n.y - 14 && y < n.y + 6)) return true;
     // The guardian statue stands on its base: the hero walks up to it, not through it.
     if (T.area === townHub() && townPortals().some(pt => pt.art === 'statue' && Math.abs(pt.x - x) < 16 && y < pt.y - 12 && y > pt.y - 40)) return true;
     return T.folk.some(n => Math.abs(n.x - x) < 14 && y > n.y - 14 && y < n.y + 6);
@@ -19021,7 +19022,10 @@ const MUHAN_TIERS = [
   { at: 3000, name: '결투에 굶주린', k: 32 }, { at: 4000, name: '명예로운 승부사', k: 16 }, { at: 5000, name: '전투의 악귀', k: 16 }, { at: 6000, name: '무한장의 패자', k: 16 },
 ];
 const MUHAN_HALL = 'muhan_hall';
-const MUHAN_CROWD = 7;
+// (2026-12-06 사용자 "유저가 너무 적고": 7 standing about, always the same): MUHAN_CROWD at first, then one walking in or out
+// every MUHAN_FLOW.every s (out by the way to the town or into the 중앙무한장; in from either), between min and max.
+const MUHAN_CROWD = 14;
+const MUHAN_FLOW = { min: 11, max: 18, every: [2.5, 6], gap: 56 };
 const MUHAN_LINES = {
   mudu: ['더 강한 자와 겨루길 원하는가?', '용감한 도전자군! 이 곳에 무슨일로 왔는가?', '무한장? 수행자들이 강함을 겨루는 곳이지.'],
   mucheon: ['이곳은 무한장이라고 하네.', '무한장은 다른 수행자와 결투를 하는 곳이다.', '승패에 따라 명예 등급이 결정된다. 명예 등급이 높으면 아주 좋은 보상을 얻을 수 있지.', '나는 무한장의 관리자, 무천이라고 한다.'],
@@ -19081,45 +19085,90 @@ function drawMuhanBld() {
 }
 
 // ---- the lobby
-/** The lobby's players: standing about in twos and threes off the doors' row, now and then a word. */
-function muhanCrowd() {
-  const a = M.ui.ytown.areas[MUHAN_HALL], t = a.tile, out = [], d = muhanDef().hall;
+/** The lobby's places to stand: open cells off the doors' row and the ways in and out, shuffled. */
+function muhanSpots() {
+  const a = M.ui.ytown.areas[MUHAN_HALL], t = a.tile, d = muhanDef().hall;
   const spots = [];
   for (let r = 4; r < a.rows - 3; r++) for (let c = 2; c < a.cols - 2; c++) {
     if (a.walk[r][c] !== '.' || a.walk[r - 1][c] !== '.' || a.walk[r + 1] && a.walk[r + 1][c] !== '.') continue;
     const x = c * t + t / 2, y = r * t + t - 4;
     if (Object.values(d.folk).some(f => Math.hypot(f.x - x, f.y - y) < 60)) continue;
     if (Math.abs(x - d.doors.out.x) < 50 && y > 560) continue; // (the way in and out kept clear)
-    if (Math.abs(x - d.doors.muhan_mid.x) < 40 && y < 200) continue;
+    if (Math.abs(x - d.doors.muhan_mid.x) < 44 && y < 270) continue; // (and the way up to the 중앙무한장's door)
     spots.push([x, y]);
   }
   for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
-  for (const [x, y] of spots) {
+  return spots;
+}
+function muhanPerson(x, y) {
+  const a = M.ui.ytown.areas[MUHAN_HALL], s = lifeActor('hero', { reacted: false });
+  s.x = x; s.y = y;
+  s.fdx = Math.random() < 0.5 ? (x < a.w / 2 ? 1 : -1) : 0; s.fdy = s.fdx ? 0 : (Math.random() < 0.5 ? 1 : -1);
+  s.mdx = s.fdx; s.mdy = s.fdy;
+  s.title = s.title || (Math.random() < 0.5 ? lifeRnd(MUHAN_TIERS.slice(1, 6)).name : null);
+  return s;
+}
+/** The lobby's players: standing about in twos and threes off the doors' row, now and then a word. */
+function muhanCrowd() {
+  const out = [];
+  for (const [x, y] of muhanSpots()) {
     if (out.length >= MUHAN_CROWD) break;
-    if (out.some(o => Math.hypot(o.x - x, o.y - y) < 70)) continue;
-    const s = lifeActor('hero', { reacted: false });
-    s.x = x; s.y = y;
-    s.fdx = Math.random() < 0.5 ? (x < a.w / 2 ? 1 : -1) : 0; s.fdy = s.fdx ? 0 : (Math.random() < 0.5 ? 1 : -1);
-    s.mdx = s.fdx; s.mdy = s.fdy;
-    s.title = s.title || (Math.random() < 0.5 ? lifeRnd(MUHAN_TIERS.slice(1, 6)).name : null);
-    out.push(s);
+    if (out.some(o => Math.hypot(o.x - x, o.y - y) < MUHAN_FLOW.gap)) continue;
+    out.push(muhanPerson(x, y));
   }
   return out;
 }
+/** A door's cell in the lobby's grid (the nearest open one to it). */
+function muhanDoorCell(dd) {
+  const a = M.ui.ytown.areas[MUHAN_HALL], t = a.tile, c0 = Math.floor(dd.x / t), r0 = Math.floor((dd.y - 2) / t);
+  for (let k = 0; k < 4; k++) for (let r = r0 - k; r <= r0 + k; r++) for (let c = c0 - k; c <= c0 + k; c++)
+    if (a.walk[r] && a.walk[r][c] === '.') return [c, r];
+  return [c0, r0];
+}
+/** One in or one out of the lobby: in from the town or out of the fight room, walking to a free place; out the same ways. */
+function muhanFlow(L) {
+  const a = M.ui.ytown.areas[MUHAN_HALL], t = a.tile, d = muhanDef().hall;
+  const here = L.crowd.filter(s => !s.mhOut), n = here.length;
+  const go = n >= MUHAN_FLOW.max || (n > MUHAN_FLOW.min && Math.random() < 0.5);
+  const toMid = Math.random() < 0.4, door = toMid ? d.doors.muhan_mid : d.doors.out, [dc, dr] = muhanDoorCell(door);
+  if (go) {
+    const s = lifeRnd(here.filter(o => !o.moving && !o.say && Math.hypot(o.x - T.x, o.y - T.y) > 50));
+    if (!s) return;
+    const F = lifeFlow(a, dc, dr, 80), way = lifeWay(F, a, Math.floor((s.y - 2) / t) * a.cols + Math.floor(s.x / t));
+    if (way.length < 2) return;
+    s.way = way.slice(1); s.moving = true; s.mhOut = true;
+    if (toMid && Math.random() < 0.6) lifeSay(s, lifeRnd(['한판 하고 올게', '중앙무한장 간다', '명예 점수 벌러 가자']), 2.2);
+    L.flowN.out++;
+  } else {
+    const spot = muhanSpots().find(([x, y]) => !L.crowd.some(o => Math.hypot(o.x - x, o.y - y) < MUHAN_FLOW.gap) && Math.hypot(T.x - x, T.y - y) > 40);
+    if (!spot) return;
+    const F = lifeFlow(a, Math.floor(spot[0] / t), Math.floor((spot[1] - 2) / t), 80), c = dr * a.cols + dc;
+    if (F.dist[c] < 0) return;
+    const way = lifeWay(F, a, c), s = muhanPerson(way[0][0], way[0][1]);
+    s.way = way.slice(1); s.moving = true; s.mhIn = true; s.alpha = 0;
+    L.crowd.push(s);
+    L.flowN.in++;
+  }
+}
 function muhanLobbyTick(dt) {
-  if (!T.mh) T.mh = { crowd: muhanCrowd(), chatT: 2, shutSaid: '' };
+  if (!T.mh) T.mh = { crowd: muhanCrowd(), chatT: 2, shutSaid: '', flowT: 3, flowN: { in: 0, out: 0 } };
   const L = T.mh;
   L.chatT -= dt;
   if (L.chatT <= 0) {
-    L.chatT = 2.5 + Math.random() * 3;
-    const s = lifeRnd(L.crowd);
+    L.chatT = 1.8 + Math.random() * 2.4;
+    const s = lifeRnd(L.crowd.filter(o => !o.moving));
     if (s && !s.say) { lifeSay(s, lifeLine(Math.random() < 0.7 ? 'muhan.idle' : 'muhan.cheer', s), 2.4); if (Math.random() < 0.4) { s.poseT = 0.3; s.cast = true; } }
   }
+  if ((L.flowT -= dt) <= 0) { L.flowT = MUHAN_FLOW.every[0] + Math.random() * (MUHAN_FLOW.every[1] - MUHAN_FLOW.every[0]); muhanFlow(L); }
   for (const s of L.crowd) {
+    if (s.moving || s.fadeOut || s.alpha !== undefined) lifeMove(s, dt);
+    if (!s.moving && s.mhOut && !s.fadeOut) s.fadeOut = true; // (at the door: fading out)
+    else if (!s.moving && s.mhIn) { s.mhIn = false; s.fdx = s.mdx = 0; s.fdy = s.mdy = 1; }
     if (s.say && (s.sayT += dt) > s.sayLen) s.say = null;
     s.poseT = Math.max(0, s.poseT - dt);
-    if (!s.reacted && !s.say && Math.abs(s.x - T.x) < 60 && Math.abs(s.y - T.y) < 46) { s.reacted = true; lifeFace(s, T); lifeSay(s, heroReactLine(s), 2.4); }
+    if (!s.reacted && !s.say && !s.moving && Math.abs(s.x - T.x) < 60 && Math.abs(s.y - T.y) < 46) { s.reacted = true; lifeFace(s, T); lifeSay(s, heroReactLine(s), 2.4); }
   }
+  if (L.crowd.some(s => s.gone)) L.crowd = L.crowd.filter(s => !s.gone);
   // The rooms' doors not open: a word when the hero steps on one.
   const d = muhanDef().hall.doors;
   let on = '';
@@ -19272,7 +19321,11 @@ function mhSync() {
     bar.dataset.sig = sig;
     bar.innerHTML = list.map((s, i) => `<button class="mh-sk" data-i="${i}" title="${SKILLS[s.id].name} (${'1234567890-='[i]})"><canvas width="64" height="64"></canvas><i></i><b></b><u>${'1234567890-='[i]}</u></button>`).join('');
     bar.querySelectorAll('.mh-sk').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mhPress(+b.dataset.i); }));
+    mhLaid = '';
   }
+  // (placed again when the screen or the keys beside it change: looked at once a second)
+  const now = performance.now();
+  if (!mhLaid || now - mhLayT > 1000) { mhLayT = now; mhLayout(bar); }
   const btns = bar.children;
   list.forEach((s, i) => {
     const b = btns[i];
@@ -19286,11 +19339,57 @@ function mhSync() {
       }
     }
     // (the shade in tenths: a style set on every frame of every key was a repaint of the bar each frame)
-    const w = Math.max(0, s.timer), k = s.cdMax ? Math.min(1, w / s.cdMax) : 0, sh = `${Math.ceil(k * 10) * 10}%`, tx = w >= 1 ? String(Math.ceil(w)) : '';
+    // (the wait as a dark sweep round the key, in twentieths)
+    const w = Math.max(0, s.timer), k = s.cdMax ? Math.min(1, w / s.cdMax) : 0, sh = `${Math.ceil(k * 20) * 5}%`, tx = w >= 1 ? String(Math.ceil(w)) : w > 0.05 ? w.toFixed(1).slice(1) : '';
     if (b.dataset.sh !== sh) { b.dataset.sh = sh; b.style.setProperty('--wait', sh); b.classList.toggle('ready', k <= 0); }
     if (b.dataset.tx !== tx) { b.dataset.tx = tx; b.children[2].textContent = tx; }
     if (!!s.press !== b.classList.contains('press')) b.classList.toggle('press', !!s.press);
   });
+}
+/** The bar's keys round the 필살기 key (the thumb's place, as a phone's action games have it): big round keys in a block
+ *  hugging the keys' column, on its left and over it, the nearest to the 필살기 key numbered first; clear of the keys, the
+ *  chat, the fight room's keys, the 상태창 tab, of each other, and of the screen's left half (the stick, the hero). The
+ *  largest size (64 down to 44 px) at which all of them fit. */
+let mhLaid = '', mhLayT = 0;
+function mhLayout(bar) {
+  const btns = [...bar.children], n = btns.length;
+  if (!n) return;
+  const R = bar.getBoundingClientRect(), W = R.width, H = R.height;
+  if (!W || !H) return;
+  const rel = el => { const r = el && !el.hidden && el.getBoundingClientRect(); return r && r.width ? [r.left - R.left, r.top - R.top, r.right - R.left, r.bottom - R.top] : null; };
+  const keys = rel($('#keys')) || [W - 8, H - 8, W - 8, H - 8], ult = rel($('#ult')) || keys;
+  const avoid = [keys, rel($('#chat')), rel($('#mh-ui')), rel($('#unfold')), rel($('#mini'))].filter(Boolean);
+  const key = [W, H, n, ...avoid.flat().map(Math.round)].join(',');
+  if (key === mhLaid) return;
+  mhLaid = key;
+  const ax = (ult[0] + ult[2]) / 2, ay = (ult[1] + ult[3]) / 2;
+  const minX = W * 0.52, minY = Math.min(58, H * 0.15);
+  const hits = (x, y, sz, pad, list) => list.some(a => x - pad < a[2] && a[0] < x + sz + pad && y - pad < a[3] && a[1] < y + sz + pad);
+  let best = null;
+  for (let sz = Math.min(64, Math.round(H * 0.155)); sz >= 44 && !best; sz -= 2) {
+    const gap = Math.max(6, Math.round(sz * 0.14)), u = sz + gap, cand = [];
+    // left of the keys' column, rows from the bottom; over it, rows from its top, columns from the screen's right
+    for (let c = 0; c < 8; c++) for (let r = 0; r < 8; r++) {
+      cand.push([keys[0] - gap - sz - c * u, H - 6 - sz - r * u]);
+      cand.push([W - 6 - sz - c * u, keys[1] - gap - sz - r * u]);
+    }
+    const ok = cand.filter(([x, y]) => x >= minX && y >= minY && x + sz <= W - 4 && y + sz <= H - 4 && !hits(x, y, sz, 4, avoid))
+      .map(([x, y]) => [x, y, Math.hypot(x + sz / 2 - ax, y + sz / 2 - ay)]).sort((p, q) => p[2] - q[2]);
+    const placed = [];
+    for (const [x, y] of ok) {
+      if (placed.length >= n) break;
+      if (!hits(x, y, sz, gap - 1, placed.map(([px, py]) => [px, py, px + sz, py + sz]))) placed.push([x, y]);
+    }
+    if (placed.length >= n) best = { sz, placed };
+  }
+  if (!best) {
+    // (no room for all at 44 px: a plain grid left of the keys, bottom up)
+    const sz = 44, gap = 6, cols = Math.max(1, Math.floor((keys[0] - W * 0.4) / (sz + gap)));
+    best = { sz, placed: btns.map((_, i) => [Math.round(keys[0] - (1 + i % cols) * (sz + gap)), Math.round(H - 8 - (1 + Math.floor(i / cols)) * (sz + gap))]) };
+  }
+  bar.style.setProperty('--sk', best.sz + 'px');
+  btns.forEach((b, i) => { b.style.left = best.placed[i][0] + 'px'; b.style.top = best.placed[i][1] + 'px'; });
+  bar.dataset.size = best.sz;
 }
 /** The spells pressed by hand: all but the 필살기 (its own key), the auras and the passives (always on). */
 const MH_AUTO = new Set(['ult', 'aura', 'passive']);
@@ -19344,7 +19443,7 @@ window.__muhanState = () => {
   if (W) return { where: 'room', ...window.__muhanFight() };
   if (!T) return null;
   return { where: T.area === MUHAN_HALL ? 'lobby' : T.area, town: T.town, hero: [Math.round(T.x), Math.round(T.y)], rec: { ...muhanRec() },
-    tier: MUHAN_TIERS[muhanTierOf(muhanRec().honor)].name, crowd: T.mh ? T.mh.crowd.length : 0, folk: T.folk.map(n => n.id), bar: $('#town-name').textContent,
+    tier: MUHAN_TIERS[muhanTierOf(muhanRec().honor)].name, crowd: T.mh ? T.mh.crowd.length : 0, flow: T.mh ? { ...T.mh.flowN, walking: T.mh.crowd.filter(s => s.moving).length } : null, folk: T.folk.map(n => n.id), bar: $('#town-name').textContent,
     door: (townDoors().find(d => d.muhan) || null) };
 };
 window.__muhanLeave = () => {

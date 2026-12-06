@@ -390,15 +390,21 @@
   #mh-ui[hidden] { display: none; }
   #mh-ui .btn { min-width: 0; padding: 5px 12px; font-size: 12px; }
   #mh-ui #mh-join.hot { color: #2a1606; background: #ffd040; border-color: #fff0b0 #8a5a10 #8a5a10 #fff0b0; animation: goal-glow 1.2s ease-in-out infinite alternate; }
-  #mh-bar { position: absolute; right: 108px; bottom: 84px; width: 248px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; pointer-events: auto; }
+  /* 무한장 기술 키 (2026-12-06, 사용자 "스킬 칸이 너무 작아서 뭘 누르기가 많이 불편해"): 38px in a row were 54~64px rounds in arcs
+     round the 필살기 key, each placed by game.js mhLayout (clear of the keys, the chat and each other); --sk its size. */
+  #mh-bar { position: absolute; inset: 0; pointer-events: none; --sk: 58px; }
   #mh-bar[hidden] { display: none; }
-  #mh-bar .mh-sk { position: relative; flex: none; width: 38px; height: 38px; padding: 0; background: #000; border: 2px solid #9430db; --wait: 0%; touch-action: none; }
-  #mh-bar .mh-sk canvas { position: absolute; left: 1px; top: 1px; width: 32px; height: 32px; }
-  #mh-bar .mh-sk i { position: absolute; left: 0; top: 0; right: 0; height: var(--wait); background: rgba(0, 0, 0, .62); pointer-events: none; }
-  #mh-bar .mh-sk b { position: absolute; left: 0; right: 0; top: 9px; font: 700 14px G9, monospace; color: #fff; text-align: center; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; pointer-events: none; }
-  #mh-bar .mh-sk u { position: absolute; right: 2px; bottom: 0; font: 8px G7, monospace; color: #e8dcc0; text-decoration: none; text-shadow: 1px 1px 0 #000; pointer-events: none; }
-  #mh-bar .mh-sk.ready { border-color: #ffd040; }
-  #mh-bar .mh-sk:active, #mh-bar .mh-sk.press { transform: scale(.92); }
+  #mh-bar .mh-sk { position: absolute; left: 0; top: 0; width: var(--sk); height: var(--sk); padding: 0; border-radius: 50%; pointer-events: auto;
+      background: radial-gradient(circle at 50% 40%, #3a2614, #0a0604 72%); border: 3px solid #6a4a8a; box-shadow: 0 2px 5px rgba(0, 0, 0, .7);
+      --wait: 0%; touch-action: none; -webkit-tap-highlight-color: transparent; }
+  #mh-bar .mh-sk canvas { position: absolute; left: 11%; top: 11%; width: 78%; height: 78%; border-radius: 50%; }
+  #mh-bar .mh-sk i { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(0, 0, 0, .7) var(--wait), transparent 0); pointer-events: none; }
+  #mh-bar .mh-sk b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 calc(var(--sk) * .4)/1 G11, monospace;
+      color: #fff; text-shadow: 0 0 4px #000, 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; pointer-events: none; }
+  #mh-bar .mh-sk u { position: absolute; right: -3px; bottom: -3px; min-width: 17px; height: 17px; padding: 0 3px; box-sizing: border-box; border-radius: 9px;
+      font: 700 11px/15px G9, monospace; color: #ffe6a8; background: #2a1606; border: 1px solid #c8962c; text-align: center; text-decoration: none; pointer-events: none; }
+  #mh-bar .mh-sk.ready { border-color: #ffd040; box-shadow: 0 0 7px rgba(255, 208, 64, .65), 0 2px 5px rgba(0, 0, 0, .7); }
+  #mh-bar .mh-sk:active, #mh-bar .mh-sk.press { transform: scale(.9); }
   /* 조합 window: tabs, the list of the tab, and the chosen recipe in full. */
   #forge { position: fixed; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .6); }
   #forge[hidden] { display: none; }
