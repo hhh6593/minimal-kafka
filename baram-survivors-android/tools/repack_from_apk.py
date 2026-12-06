@@ -132,31 +132,7 @@ def main():
     # Looks made since that APK (GEAR_DIR/ycostume_add/: tools/yeon_costume.py's output for a few items, e.g. the
     # 청룡·군주 청룡 심판의낫 치장용 on every class — COSTUME_ALL_CLASSES=1 COSTUME_CAST_BARE=1 COSTUME_IDS=…), merged into
     # the www's ycostume/index.json as prepare_assets.py does (sheets under yhero2/c/).
-    add = os.path.join(gear, "ycostume_add")
-    cip = os.path.join(assets, "ycostume", "index.json")
-    if os.path.isfile(os.path.join(add, "index.json")) and os.path.isfile(cip):
-        ci, ad = json.load(open(cip, encoding="utf-8")), json.load(open(os.path.join(add, "index.json"), encoding="utf-8"))
-        fidx = {f[0]: n for n, f in enumerate(ci["files"])}
-        for cls_id, kinds in ad["layers"].items():
-            for kind, variants in kinds.items():
-                for v, meta in variants.items():
-                    fn = "c/" + os.path.basename(meta["file"])
-                    if fn not in fidx:
-                        shutil.copyfile(os.path.join(add, meta["file"]), os.path.join(assets, "yhero2", fn))
-                        fidx[fn] = len(ci["files"])
-                        ci["files"].append([fn, meta["cols"]] + meta["cell"] + meta["foot"] + ([meta["side"]] if meta.get("side") else []))
-                    ci["layers"].setdefault(cls_id, {}).setdefault(kind, {})[v] = fidx[fn]
-        for iid, it in ad["items"].items():
-            # Its icon (연's item icon, tools/yeon_costume.py icons/<id>.png) with it: merged with no icon the
-            # 청룡·군주 청룡 심판의낫 showed an old sprite's cut-out in the smith's window (사용자 2026-11-24).
-            ic = os.path.join(assets, "ycostume", "i", f"{iid}.png")
-            src = os.path.join(add, it["icon"]) if it.get("icon") else None
-            if src and os.path.isfile(src):
-                os.makedirs(os.path.dirname(ic), exist_ok=True)
-                shutil.copyfile(src, ic)
-            ci["items"][iid] = [it["kind"], it["name"], it.get("grade", 1), it.get("set") or "", it.get("whole", 0), 1 if os.path.isfile(ic) else 0]
-        json.dump(ci, open(cip, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-        print(f"merged {len(ad['items'])} looks from ycostume_add")
+    costume_adds(gear, assets)
     # The battlefields cut again since that APK (GEAR_DIR/ywar_add/: tools/yeon_war.py's ywar/ output — the wider fields
     # of 2026-11-28): each war's chunks and its index entry (size, walk grid) over the old.
     wa = os.path.join(gear, "ywar_add")
@@ -203,6 +179,45 @@ def main():
     # 400MB that can be sent otherwise (2026-11-28).
     import subprocess
     subprocess.run([sys.executable, os.path.join(HERE, "webp_fx.py"), assets], check=True)
+
+
+
+# Add-groups in the ycostume_add format (index.json {items, layers}, s/<sheets>, icons/<id>.png), merged in this order.
+# yyeongseom_add (2026-12-06, tools/yeon_look_transplant.py): 환영두로의 영섬 802555, 연이 마도사에만 그린 무기 외형을
+# 11직업 모두에 (전사 틀 여덟 직업은 같은 그림, 궁사·무사·격투가는 연의 그림을 그 직업의 손으로 옮김).
+COSTUME_ADDS = ("ycostume_add", "yyeongseom_add")
+
+
+def costume_adds(gear, assets):
+    """Looks made since that APK, merged into the www's ycostume/index.json as prepare_assets.py does (sheets under
+    yhero2/c/; a sheet already there by its name is kept)."""
+    cip = os.path.join(assets, "ycostume", "index.json")
+    for sub in COSTUME_ADDS:
+        add = os.path.join(gear, sub)
+        if not (os.path.isfile(os.path.join(add, "index.json")) and os.path.isfile(cip)):
+            continue
+        ci, ad = json.load(open(cip, encoding="utf-8")), json.load(open(os.path.join(add, "index.json"), encoding="utf-8"))
+        fidx = {f[0]: n for n, f in enumerate(ci["files"])}
+        for cls_id, kinds in ad["layers"].items():
+            for kind, variants in kinds.items():
+                for v, meta in variants.items():
+                    fn = "c/" + os.path.basename(meta["file"])
+                    if fn not in fidx:
+                        shutil.copyfile(os.path.join(add, meta["file"]), os.path.join(assets, "yhero2", fn))
+                        fidx[fn] = len(ci["files"])
+                        ci["files"].append([fn, meta["cols"]] + meta["cell"] + meta["foot"] + ([meta["side"]] if meta.get("side") else []))
+                    ci["layers"].setdefault(cls_id, {}).setdefault(kind, {})[v] = fidx[fn]
+        for iid, it in ad["items"].items():
+            # Its icon (연's item icon, tools/yeon_costume.py icons/<id>.png) with it: merged with no icon the
+            # 청룡·군주 청룡 심판의낫 showed an old sprite's cut-out in the smith's window (사용자 2026-11-24).
+            ic = os.path.join(assets, "ycostume", "i", f"{iid}.png")
+            src = os.path.join(add, it["icon"]) if it.get("icon") else None
+            if src and os.path.isfile(src):
+                os.makedirs(os.path.dirname(ic), exist_ok=True)
+                shutil.copyfile(src, ic)
+            ci["items"][iid] = [it["kind"], it["name"], it.get("grade", 1), it.get("set") or "", it.get("whole", 0), 1 if os.path.isfile(ic) else 0]
+        json.dump(ci, open(cip, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+        print(f"merged {len(ad['items'])} looks from {sub}")
 
 
 # 바닥을 차분하게 (2026-11-30, 사용자 "선계 레이드 바닥이 너무 어지러워"): a floor tile of 연's own (floor/<terrain>.png, from the APK) whose
