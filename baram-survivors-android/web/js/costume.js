@@ -550,6 +550,7 @@ export function frameBox(H, metas) {
  *  weapon look's second part behind the body on a class whose own weapons have none). */
 export function layerOrder(a, f, kinds) {
   const z = ((a.z && a.z[f]) || ['body', 'armor', 'head', 'helmet', 'shield', 'weapon']).slice();
+  const own = new Set(z); // 연이 그 칸에 제 순서를 둔 레이어
   if (kinds.face && !z.includes('face')) {
     const i = z.indexOf('head');
     if (i >= 0) z.splice(i + 1, 0, 'face');
@@ -585,6 +586,18 @@ export function layerOrder(a, f, kinds) {
     z.splice(i, 1);
     if (side === 'f') z.splice(Math.max(z.indexOf('body'), z.indexOf('armor')) + 1, 0, kind);
     else z.splice(z.indexOf('body'), 0, kind);
+  }
+  // (사용자 2026-12-06: 환영두로의 영기·흑룡의 망토 같은 등 코디를 입으면 동명성왕신검의 등 칼집이 뒤에서 가려졌다)
+  // 등에 멘 것(무기 룩의 칼집 wback, 방패 룩의 칼집·화살통 sback)은 망토 위에 멘다. 앞·옆에서는 망토가 몸 뒤 맨 아래라
+  // 이미 그 위이고, 뒤에서(망토가 몸 위에 오는 칸) 몸 위로 그리는 칸('f')이면 망토 바로 위로 — 연이 차사의 등 명도를
+  // 뒤에서 망토 위에 그리듯. 머리·모자는 그대로 그 위. 연이 그 칸에 순서를 정해 둔 직업 제 레이어는 건드리지 않는다.
+  if (kinds.cape && z.indexOf('body') >= 0 && z.indexOf('cape') > z.indexOf('body')) {
+    for (const kind of ['wback', 'sback']) {
+      const i = z.indexOf(kind);
+      if (own.has(kind) || i < 0 || i > z.indexOf('cape') || sideOf(kinds[kind], a, f) !== 'f') continue;
+      z.splice(i, 1);
+      z.splice(z.indexOf('cape') + 1, 0, kind);
+    }
   }
   return z;
 }
