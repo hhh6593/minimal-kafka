@@ -387,8 +387,9 @@ def sheet(gear, outp, scale=2):
         if sd and 'weapon' not in z:
             z.insert(z.index('body') + (2 if sd == 'f' else 0), 'weapon')
         for kind in z:
-            if kind == 'weapon':
-                m = wi[cls][key]
+            # (눕혀 드는 직업(LAID)은 몸 뒤 부분이 wback: 무사의 옆 공격은 겸 전체가 여기 — 게임처럼 z 순서대로 그림)
+            if kind in ('weapon', 'wback') and (key if kind == 'weapon' else key + '_wb') in wi[cls]:
+                m = wi[cls][key if kind == 'weapon' else key + '_wb']
                 im = load(os.path.join(gear, OUT, 'worn', os.path.basename(m['file'])))
             elif kind in ('body', 'head'):
                 m = H['layers'][kind]['base']
@@ -400,7 +401,7 @@ def sheet(gear, outp, scale=2):
             cell = im.crop((f * cw, a['row'] * ch, (f + 1) * cw, (a['row'] + 1) * ch))
             layer = Image.new('RGBA', (CW, CH))
             layer.paste(cell, (foot[0] - mfx, foot[1] - mfy))
-            if kind == 'weapon' and glow:
+            if kind in ('weapon', 'wback') and glow:
                 wl = layer
                 # (게임: dressFrame — 무기 모양의 금빛을 흐리게 두 번, 넓은 번짐에 흰 속빛)
                 al = layer.getchannel('A')
