@@ -1163,7 +1163,8 @@ export const War = {
     const rate = W.rawSum / span;
     // (By its 전투력 as one of its guild (W.heroPw, applyPersonas): it was a fighter's worth whatever its 전투력 — a hero
     // of 1.5만 struck as hard as one of 7.5만 against the same guilds.)
-    const target = W.U * 2.6 * clamp(W.heroPw || 1, 0.4, 2.4) * (1 + Math.min(WAR_FAIR.lvlMax, WAR_FAIR.lvlK * Math.max(0, G.player.lvl - W.startLvl))) * (W.role === 'dps' ? W.heroDmgK : 1) * (W.jaeng ? JAENG.heroK : 1);
+    // (무한장: × the hero's 공격 buffs as they stand now, muhanBuffK — the same rule as a fighter's powK on its blows)
+    const target = (W.muhan ? muhanBuffK() : 1) * W.U * 2.6 * clamp(W.heroPw || 1, 0.4, 2.4) * (1 + Math.min(WAR_FAIR.lvlMax, WAR_FAIR.lvlK * Math.max(0, G.player.lvl - W.startLvl))) * (W.role === 'dps' ? W.heroDmgK : 1) * (W.jaeng ? JAENG.heroK : 1);
     // (지존의 무게 2026-12-06: × WEAK_HIT on a fighter weaker than the hero, heroWeakK)
     const out = (rate > target ? dmg * target / rate : dmg) * (W.sbuff ? shrineK(W, W.hero, e) : 1) * heroWeakK(W, e);
     if (!W.jaeng) return out;
@@ -1172,6 +1173,20 @@ export const War = {
     return e && e.wb ? wbTake(W, e, j, false) : j;
   },
   heroDown: () => heroDown(),
+  /** 무한장 (game.js mhChaseStep): the hero's next step on the way to a tile (the room's walls round), [0, 0] there. */
+  heroWay: (tx, ty) => {
+    const G = A.G(), W = G.war, p = G.player;
+    if (!W || !W.map) return [0, 0];
+    const f = flowTo(W, tx, ty, 0), cols = W.map.cols, rows = W.map.rows, h = f[p.ty * cols + p.tx];
+    let best = null, bv = h < 0 ? 1e9 : h;
+    for (const [dx, dy] of DIR4) {
+      const nx = p.tx + dx, ny = p.ty + dy;
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+      const v = f[ny * cols + nx];
+      if (v >= 0 && v < bv) { bv = v; best = [dx, dy]; }
+    }
+    return best || [0, 0];
+  },
   // 무한장 (game.js): into the fight room, 전투 참여 / 관전으로, how it stands, the way out drawn
   startMuhan: (cls, opts) => startMuhan(cls, opts),
   muhanJoin: on => muhanJoin(on),
@@ -2742,7 +2757,8 @@ function hit(W, src, t, dmg) {
       d *= n ? 1 / (1 + WAR_FAIR.crowd * Math.min(4, n)) : alone ? WAR_FAIR.duel : 1;
     }
     const d0 = d;
-    if (!W.raid) d *= W.cutK || 1;
+    // (무한장: its 방어·보호막·blink keep their part past MUHAN.cutMax — a fighter's 보호막 cuts its blows as ever, hit())
+    if (!W.raid) d *= W.muhan && !window.__mhOld ? Math.min(W.cutK || 1, MUHAN.cutMax) : W.cutK || 1;
     if (W.role === 'tank') d *= 0.8 / W.roleK;
     W.hero.lastHitBy = src;
     W.hero.lastHitT = G.t;
@@ -5034,6 +5050,38 @@ function drawTacMark(W, b) {
   ctx.stroke();
   ctx.restore();
   if (label) drawLabel(label, b.x, b.y - 72, '#ff8a7a', 'bold 10px G11');
+}
+/** 무한장's 표적 (game.js mhTap): a red ring under its feet with a second one closing in on it, and a red arrow over its head
+ *  (held to a size a thumb sees on a zoomed-out phone: s, by the screen's zoom). */
+function drawLockMark(G, b) {
+  const ctx = A.ctx, k = (G.t * 1.6) % 1, css = (A.Z() || 1) / (A.canvas.width / Math.max(1, A.canvas.clientWidth)), s = clamp(0.8 / css, 1, 1.8);
+  const rx = TILE * 0.6 * s, ry = TILE * 0.32 * s;
+  ctx.save();
+  ctx.strokeStyle = '#ff4a3a';
+  ctx.lineWidth = 3 * s;
+  ctx.globalAlpha = 0.9;
+  ctx.beginPath();
+  ctx.ellipse(b.x, b.y - 2, rx, ry, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 2 * s;
+  ctx.globalAlpha = 0.8 * (1 - k);
+  ctx.beginPath();
+  ctx.ellipse(b.x, b.y - 2, rx * (1 + 0.6 * (1 - k)), ry * (1 + 0.6 * (1 - k)), 0, 0, Math.PI * 2);
+  ctx.stroke();
+  // the arrow over the head, bobbing
+  const ay = b.y - 64 - 10 * s + Math.sin(G.t * 6) * 3 * s, aw = 8 * s, ah = 10 * s;
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#ff3a2a';
+  ctx.strokeStyle = '#2a0804';
+  ctx.lineWidth = 1.5 * s;
+  ctx.beginPath();
+  ctx.moveTo(b.x - aw, ay - ah);
+  ctx.lineTo(b.x + aw, ay - ah);
+  ctx.lineTo(b.x, ay);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
 }
 /** Test: what the keys offer now, and where the hero's objective is (a directing bot's eye). */
 function tacState() {
@@ -11367,6 +11415,7 @@ function drawBody(b) {
   if (b.wprop === 'mhWatch') return drawMhWatch(G, W, b.w);
   if (b.wprop) return dbg.noprop ? null : drawWarProp(W, b);
   if (W.tac && !W.raid) drawTacMark(W, b);
+  if (W.mhLock === b) drawLockMark(G, b);
   // (무한장's 잠행: a shimmer only, no bar nor name over it)
   const mhHid = W.muhan && b.hidden > G.t;
   const alpha = (mhHid ? 0.16 + 0.06 * Math.sin(G.t * 9) : b.hidden > G.t ? 0.4 : b.lurk > G.t ? (b.team === 0 ? 0.6 : 0.45) : 1) * overAlpha(W, b);
@@ -13001,7 +13050,7 @@ function guideObj(W, a) {
 // (game.js). 전투 참여 puts it in the fight: its whole kit, each spell pressed by hand (G.manual: the 자동 시전 off, the plain
 // attack and the auras as ever). 관전으로 takes it out again (not within MUHAN.calm s of a blow). Downed, it wakes in the lobby,
 // nothing lost. Each foe it downs counts (game.js muhanKo: 처치, 연승, 명예 점수).
-export const MUHAN = { map: 'muhan_mid', n: 7, out: [10, 1], enter: [10, 3], mid: [10, 11], calm: 3, back: 1.8, newT: [4, 8],
+export const MUHAN = { map: 'muhan_mid', n: 7, out: [10, 1], enter: [10, 3], mid: [10, 11], calm: 3, back: 1.8, newT: [4, 8], rest: 20,
   // (2026-12-06 사용자 "유저가 너무 적고"): the room's watchers (구경꾼, never in the fight: MUHAN.watch at a time, one coming
   // in or going out every MUHAN.watchT s) and the fighters' own comings and goings (one walks out by the door now and then,
   // MUHAN.leaveT s apart; a new one comes in by the door or at the room's edge).
@@ -13013,7 +13062,10 @@ export const MUHAN = { map: 'muhan_mid', n: 7, out: [10, 1], enter: [10, 3], mid
   styles: { brawl: 0.45, ambush: 0.3, dot: 0.25 },
   // Who is in the room against the hero (its share of the hero's 전투력): [weight, low, high]: weaker, even, stronger.
   mix: [[0.2, 0.55, 0.8], [0.55, 0.8, 1.2], [0.25, 1.2, 1.6]], room: 0.3, roomK: [0.7, 1.5],
-  ambushK: 2, dot: { sec: 5, k: 0.3, every: 0.5 }, kite: 4.5 };
+  ambushK: 2, dot: { sec: 5, k: 0.3, every: 0.5 }, kite: 4.5,
+  // (사용자 2026-12-06 "실제 스탯이 의미 없다"): the hero's own 공격 buffs count on its blows (buffK, by buffExp), and its 방어,
+  // 보호막 and the blink after a blow keep what they cut past cutMax (the war's cutK makes up the rest, up to CUT_MAX).
+  buffK: [0.75, 1.5], buffExp: 0.8, cutMax: 1.5 };
 // (where a new challenger comes in: round the room's edge, away from the door)
 const MUHAN_IN = [[3, 6], [17, 6], [2, 11], [19, 11], [3, 16], [17, 16], [6, 18], [14, 18], [10, 18], [6, 9], [15, 9], [6, 14], [15, 14]];
 const MUHAN_ROLES = ['dps', 'dps', 'tank', 'support', 'dps', 'tank'];
@@ -13040,6 +13092,11 @@ function muhanRefCp(lv) {
   const T = TIER_ORDER.slice().reverse().map(k => AI_TIERS[k]).find(t => lv <= t.lv[1]) || AI_TIERS.peak;
   const k = clamp((lv - T.lv[0]) / Math.max(1, T.lv[1] - T.lv[0]), 0, 1);
   return cpOf(T.g[0] + (T.g[1] - T.g[0]) * k, (T.promo[0] + T.promo[1]) / 2, lv);
+}
+/** 무한장: the hero's 공격 buffs (game.js heroBuffK: might over its plain might) on the measure of its blows, held to MUHAN.buffK. */
+function muhanBuffK() {
+  if (window.__mhOld || !A.heroBuffK) return 1;
+  return clamp(Math.pow(A.heroBuffK(), MUHAN.buffExp), MUHAN.buffK[0], MUHAN.buffK[1]);
 }
 /** A challenger's share of the room's 전투력 (MUHAN.mix; a test may ask a range of the hero's: __muhanDbg.ratio). */
 function muhanRatio() {
@@ -13081,7 +13138,7 @@ function muhanSetup() {
   const { def } = pendingWar;
   const mp = fieldOf(def);
   const ids = [0];
-  for (let i = 1; i <= MUHAN.n; i++) ids.push(i);
+  for (let i = 1; i <= ((window.__muhanDbg && window.__muhanDbg.n) || MUHAN.n); i++) ids.push(i); // (a test may ask fewer: 1, a 1:1)
   const W = G.war = {
     def, mode: 'muhan', muhan: true, town: pendingWar.muhan.town, teamIds: ids, role: 'dps', side: 'atk', t: 0, left: 1e9, over: false, score: ids.map(() => 0),
     feed: [], ghosts: [], crates: [], zones: [], bodies: [], squads: [], nextId: 1, flow: new Map(), sndT: 0, shoutT: 0, fxN: 0, round: 1, gateDown: false,
@@ -13123,7 +13180,7 @@ function muhanSetup() {
   };
   W.hero.squad = { id: 0, team: 0, members: [W.hero], order: null, leader: null, target: null };
   heroTo(...MUHAN.enter);
-  for (let t = 1; t <= MUHAN.n; t++) {
+  for (let t = 1; t < ids.length; t++) {
     const sq = { id: t, team: t, name: '', members: [], leader: null, order: { kind: 'hold', x: MUHAN.mid[0], y: MUHAN.mid[1], face: [0, 0] }, target: null, said: -9, focusT: 0 };
     W.squads.push(sq);
     W.teams[t].squads.push(sq);
@@ -13252,6 +13309,7 @@ function muhanGone(W, b) {
   const j = G.enemies.indexOf(b);
   if (j >= 0) G.enemies.splice(j, 1);
   A.leave(b);
+  if (W.mhLock === b) W.mhLock = null;
   for (const o of W.bodies) if (o.target === b) o.target = null;
   W.mhPend.push({ team: b.team, sq: b.squad, at: G.t + rnd(MUHAN.newT[0], MUHAN.newT[1]) });
   W.feed.push({ t: G.t, a: '', at: -1, b: `${b.name} 님이 나갔습니다`, bt: b.team, enter: true });
@@ -13414,21 +13472,29 @@ function muhanJoin(on) {
   W.joined = !!on;
   const p = G.player;
   if (on) {
-    p.hp = p.maxHp;
-    p.mp = p.maxMp;
+    // (관전 회복 막기 2026-12-06: 관전으로 and back filled the life, the mana and the waits at once. Now only the first time in
+    // this room, or after MUHAN.rest s of watching; else the hero comes back as it went, and is told so.)
+    const rested = W.mhOutT === undefined || G.t - W.mhOutT >= MUHAN.rest;
+    if (rested) {
+      p.hp = p.maxHp;
+      p.mp = p.maxMp;
+      for (const s of G.skills) s.timer = Math.min(s.timer, 0.5);
+    }
     G.buffs.guard = G.t + 1.5;
     W.run.streak = 0;
     W.hero.hitBy.clear();
-    for (const s of G.skills) s.timer = Math.min(s.timer, 0.5);
     // a newcomer is called out: the nearest turns on it
     const near = W.bodies.filter(b => !b.dead).sort((a, b) => d2(a, W.hero) - d2(b, W.hero))[0];
     if (near) { near.target = W.hero; near.retargetT = G.t + 3; }
-    A.say('전투에 참여했습니다. 기술은 직접 눌러 씁니다. 쓰러지면 무한장 로비에서 다시 일어납니다.', 'sys');
+    if (W.mhOutT === undefined) A.say('전투에 참여했습니다. 기술 키를 길게 누르면 자동 사용을 켜고 끕니다. 상대를 누르면 표적으로 정합니다. 쓰러지면 무한장 로비에서 다시 일어납니다.', 'sys');
+    else if (rested) A.say(`충분히 쉬었습니다. 체력과 마력이 모두 차서 다시 참여합니다.`, 'sys');
+    else A.say(`관전 중에는 체력이 다시 차지 않습니다. 지금 체력 그대로 참여합니다. (${MUHAN.rest}초 넘게 쉬면 모두 찹니다)`, 'warn');
     A.banner('전투 참여');
     A.audio().play('levelup');
   } else {
+    W.mhOutT = G.t;
     for (const b of W.bodies) if (b.target === W.hero) b.target = null;
-    A.say('관전으로 돌아왔습니다. 다치지 않습니다.', 'sys');
+    A.say(`관전으로 돌아왔습니다. 다치지 않습니다. ${MUHAN.rest}초 넘게 쉬어야 체력이 모두 찹니다.`, 'sys');
   }
   return true;
 }

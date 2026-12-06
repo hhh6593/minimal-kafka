@@ -6063,6 +6063,14 @@ function might() {
   return k;
 }
 
+/** 무한장 (war.js War.scale): the hero's blows now against its plain ones (might without its buffs): its 공격 buffs, 암습의 여세,
+ *  a 절망 on it. The war's measure of its blows stood above them all, so a buff there was nothing. */
+function heroBuffK() {
+  let ck = G.cls.dmgK || 1;
+  if (ck < 1) ck = 1 - (1 - ck) * Math.min(1, Math.max(0, G.player.lvl - 15) / 25);
+  return might() / Math.max(1e-6, (G.player.gearPower || 1) * ck);
+}
+
 // ---------------------------------------------------------------- 직업 특성 (data.js CLASS_TRAIT, docs/9cha_rules.md 직업 특성)
 // One mechanic of its own a class (사용자 2026-12-04 "저런 재사용 초기화처럼 각 캐릭터 개성에 맞는 추가적인 스킬의 특성"), the hero's
 // own (never an AI's cast, a companion's blow or a 격's): its state in G.tr (a run's own), drawn by drawTrait.
@@ -6486,7 +6494,8 @@ function update(dt) {
   if (G.hunt || G.training || G.brks) brkTick(); // 부서지는 소품
 
   if (!G.dead) {
-    const [dx, dy] = input();
+    let [dx, dy] = input();
+    if (G.mhChase) [dx, dy] = mhChaseStep(dx, dy); // (무한장: a key pressed out of reach walks the hero to its foe)
     if (dx || dy) { G.steerAt = G.t; p.head = [dx, dy]; p.headAt = G.t; } // (돌진 겨냥: the way the hero goes)
     if (G.war && (dx || dy)) War.moved(); // 대항전·공대: the player is at the keys (not 자리비움)
     if (settings.tiles || G.war) stepHero(dx, dy, dt);
@@ -6531,7 +6540,8 @@ function update(dt) {
     p.poseT = Math.max(0, p.poseT - dt);
     p.mp = Math.min(p.maxMp, p.mp + (p.maxMp / 45) * (1 + 0.25 * G.passives.mana) * (1 + 0.3 * opt('mana')) * dt);
     // Health comes back slowly by itself, as it did in the old game.
-    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.01 * (1 + opt('regen')) * healK() * (1 + (p.style ? p.style.support * STYLE.support.heal : 0)) * dt);
+    // (무한장: not while watching — 관전 was a free mending, war.js muhanJoin)
+    if (!(G.war && G.war.muhan && !G.war.joined)) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.01 * (1 + opt('regen')) * healK() * (1 + (p.style ? p.style.support * STYLE.support.heal : 0)) * dt);
     gearTick(dt);
     traitTick(dt); // 직업 특성 (data.js CLASS_TRAIT)
   }
@@ -6550,6 +6560,7 @@ function update(dt) {
     const stalk = G.ambush;
     const opener = stalk && G.t >= stalk.at + AMBUSH.stalk && G.t < stalk.at + AMBUSH.stalk + AMBUSH.grace ? ambushOpener() : null;
     const sit = castSituation();
+    if (G.war && G.war.mhLock) mhLockCheck(G.war); // (무한장's 표적: gone, down or out of sight, it is let go)
     const rc = !G.war && clsFeel().runCd, runCdK = rc && G.player.stepping ? 1 + rc : 1;
     for (const s of G.skills) {
       // 마기지체: every spell turns 1.6 times as fast for a while.
@@ -11336,6 +11347,8 @@ function bossIn(range, from = G.player) {
 }
 /** 몬스터 역할 '소환': with no boss in reach, a summoner in reach is the one a single blow picks first (it stands back calling more). */
 function priorityIn(range, from = G.player) {
+  // (무한장's 표적: tapped, it is what a single blow takes first while it is in that blow's reach)
+  if (G.war && G.war.mhLock && from === G.player) { const L = G.war.mhLock; if (tkFoe(L) && tdist(L, from) <= range) return L; }
   // (레이드 난이도 상향: a 그림자 자객 within 2.5 tiles of the hero is the one a single blow picks first)
   if (G.war && G.war.raid && from === G.player) for (const e of G.enemies) if (e.shade && e.hp > 0 && tdist(e, from) <= Math.min(range, 2.5)) return e;
   // (레이드 기믹: the boss's priority adds — the hero's single blows take them first, anywhere in reach)
@@ -19319,8 +19332,14 @@ function mhSync() {
   const list = mhSkills(), sig = list.map(s => s.id).join(',');
   if (bar.dataset.sig !== sig) {
     bar.dataset.sig = sig;
-    bar.innerHTML = list.map((s, i) => `<button class="mh-sk" data-i="${i}" title="${SKILLS[s.id].name} (${'1234567890-='[i]})"><canvas width="64" height="64"></canvas><i></i><b></b><u>${'1234567890-='[i]}</u></button>`).join('');
-    bar.querySelectorAll('.mh-sk').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mhPress(+b.dataset.i); }));
+    bar.innerHTML = list.map((s, i) => `<button class="mh-sk" data-i="${i}" title="${SKILLS[s.id].name} (${'1234567890-='[i]}, 길게 누르면 자동 켜기/끄기)"><canvas width="64" height="64"></canvas><i></i><b></b><u>${'1234567890-='[i]}</u><em>자동</em></button>`).join('');
+    // (a tap throws it at once; held MH_HOLD ms, its 자동 turns on or off)
+    bar.querySelectorAll('.mh-sk').forEach(b => {
+      const i = +b.dataset.i, end = () => { clearTimeout(b.hold); b.hold = 0; };
+      // (a hand's press only: a test's or a bot's made-up press has no release to end it)
+      b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mhPress(i); end(); if (e.isTrusted) b.hold = setTimeout(() => { b.hold = 0; mhAutoToggle(i); }, MH_HOLD); });
+      for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, end);
+    });
     mhLaid = '';
   }
   // (placed again when the screen or the keys beside it change: looked at once a second)
@@ -19343,7 +19362,10 @@ function mhSync() {
     const w = Math.max(0, s.timer), k = s.cdMax ? Math.min(1, w / s.cdMax) : 0, sh = `${Math.ceil(k * 20) * 5}%`, tx = w >= 1 ? String(Math.ceil(w)) : w > 0.05 ? w.toFixed(1).slice(1) : '';
     if (b.dataset.sh !== sh) { b.dataset.sh = sh; b.style.setProperty('--wait', sh); b.classList.toggle('ready', k <= 0); }
     if (b.dataset.tx !== tx) { b.dataset.tx = tx; b.children[2].textContent = tx; }
-    if (!!s.press !== b.classList.contains('press')) b.classList.toggle('press', !!s.press);
+    // (kept on the key itself: no read of the page each frame)
+    const pr = !!s.press, au = s.mhAuto === undefined ? (s.mhAuto = mhAutoOn(s)) : s.mhAuto;
+    if (pr !== b.pr) { b.pr = pr; b.classList.toggle('press', pr); }
+    if (au !== b.au) { b.au = au; b.classList.toggle('auto', au); }
   });
 }
 /** The bar's keys round the 필살기 key (the thumb's place, as a phone's action games have it): big round keys in a block
@@ -19394,26 +19416,122 @@ function mhLayout(bar) {
 /** The spells pressed by hand: all but the 필살기 (its own key), the auras and the passives (always on). */
 const MH_AUTO = new Set(['ult', 'aura', 'passive']);
 function mhSkills() { return G.skills.filter(s => SKILLS[s.id] && !MH_AUTO.has(SKILLS[s.id].kind)).slice(0, 12); }
+// 연's 자동 (2026-12-06, 사용자 "수동 스킬이 답답"): each key of the bar may be set to go by itself (a long press on it), as 연
+// lets each slot be. Set so, it goes by the auto loop's own rules (a blow only with a foe in its reach, a buff only in a fight,
+// 투명 kept for one, castHold's beat); a tap on it still throws it at once. Kept by class (progress.mhAuto[class][skill]); unset,
+// the quick plain blows (a wait of MH_AUTO_CD s or less) and the buffs and mends go by themselves, the great ones by hand.
+// MH_BUF: a press this near the end of its wait is kept (the key shown held) and goes the moment it can, for MH_KEEP s.
+// MH_CHASE: pressed with no foe in its reach, the hero walks to one (the 표적 first) and throws it there, for at most so long.
+const MH_AUTO_CD = 1.3, MH_AUTO_KINDS = new Set(['heal', 'regen', 'cleanse', 'thorns']), MH_BUF = 0.3, MH_KEEP = 0.5, MH_CHASE = 2.5, MH_HOLD = 450;
+function mhAutoDefault(s) {
+  const d = SKILLS[s.id];
+  if (!d) return false;
+  if (d.kind === 'buff') return d.buff !== 'stealth';
+  if (MH_AUTO_KINDS.has(d.kind) || d.heal) return true;
+  return !!d.dmg && (stats(s).cd ?? d.cd ?? 9) <= MH_AUTO_CD;
+}
+function mhAutoOn(s) {
+  const m = progress.mhAuto && progress.mhAuto[G.cls.id], v = m && m[s.id];
+  return v === undefined ? mhAutoDefault(s) : !!v;
+}
+/** A long press on a key: its 자동 on or off, kept for the class. */
+function mhAutoToggle(i) {
+  if (mhRunState() !== 'in') return;
+  const s = mhSkills()[i];
+  if (!s) return;
+  s.mhAuto = !mhAutoOn(s);
+  const all = progress.mhAuto || (progress.mhAuto = {}), m = all[G.cls.id] || (all[G.cls.id] = {});
+  m[s.id] = s.mhAuto;
+  saveJson('bs_progress', progress);
+  say(`${SKILLS[s.id].name}: ${s.mhAuto ? '자동 사용' : '직접 누르기'}`, 'sys');
+  floatText(G.player.x, G.player.y - 70, s.mhAuto ? '자동' : '수동', s.mhAuto ? '#7ae8ff' : '#e8d8b0');
+  audio && audio.play('click');
+}
 function mhPress(i) {
   if (mhRunState() !== 'in') return;
   const s = mhSkills()[i];
   if (!s) return;
-  if (s.timer > 0.05) { audio && audio.play('click'); return; }
+  if (s.timer > MH_BUF) { audio && audio.play('click'); return; }
   s.press = true;
+  s.pressUntil = G.t + MH_KEEP;
+}
+/** A foe the hero may strike in `r` tiles of it. */
+function mhInReach(r) {
+  const p = G.player;
+  for (const e of G.enemies) if (tkFoe(e) && tdist(e, p) <= r) return true;
+  return false;
+}
+/** The foe a press out of reach walks to: the 표적, else the nearest seen. */
+function mhChaseTarget() {
+  const W = G.war, L = W && W.mhLock;
+  if (L && tkFoe(L)) return L;
+  const p = G.player;
+  let best = null, bd = 1e9;
+  for (const e of G.enemies) { if (!tkFoe(e) || e.spawnG > G.t) continue; const d = tdist(e, p); if (d < bd) { bd = d; best = e; } }
+  return best;
+}
+/** game.js update, before the hero steps: the way to the foe a key was pressed for (none: the stick moved, it ran out, no foe). */
+function mhChaseStep(dx, dy) {
+  const C = G.mhChase, W = G.war;
+  const stop = () => { G.mhChase = null; if (C.s) C.s.press = false; return [dx, dy]; };
+  if (!W || !W.muhan || !W.joined || dx || dy || G.t > C.until || !C.s.press) return stop();
+  const t = mhChaseTarget();
+  if (!t) return stop();
+  C.t = t;
+  return War.heroWay(t.tx, t.ty);
+}
+/** 무한장's 표적: dropped when it is down, gone or out of sight (a 잠행). */
+function mhLockCheck(W) {
+  const b = W.mhLock;
+  if (!W.muhan || b.dead || !(b.hp > 0) || b.hidden > G.t || !W.bodies.includes(b)) W.mhLock = null;
+}
+/** A tap on the field in the fight room: a fighter under it is the 표적 (again: let go); open ground lets it go. */
+function mhTap(e) {
+  const W = G.war, cv = G.camView || G.camAt;
+  if (!W || !W.muhan || !W.joined || G.dead || !Array.isArray(cv)) return;
+  // (measured on the screen, in CSS px: a finger's width round the fighter's body, whatever the zoom; the nearest)
+  const r = canvas.getBoundingClientRect(), k = Z / (canvas.width / r.width);
+  let best = null, bd = 1e9;
+  for (const b of W.bodies) {
+    if (b.dead || !(b.hp > 0) || b.hidden > G.t) continue;
+    const sx = r.left + (b.x - cv[0]) * k, sy = r.top + (b.y - 24 - cv[1]) * k;
+    const ax = Math.abs(e.clientX - sx), ay = Math.abs(e.clientY - sy);
+    if (ax > Math.max(30, 26 * k) || ay > Math.max(36, 40 * k)) continue;
+    const d = ax + ay * 0.7;
+    if (d < bd) { bd = d; best = b; }
+  }
+  if (!best) {
+    if (W.mhLock) { W.mhLock = null; floatText(G.player.x, G.player.y - 70, '표적 해제', '#c8c8c8'); }
+    return;
+  }
+  if (W.mhLock === best) { W.mhLock = null; floatText(best.x, best.y - 70, '표적 해제', '#c8c8c8'); return; }
+  W.mhLock = best;
+  floatText(best.x, best.y - 70, '표적', '#ff7a6a');
+  audio && audio.play('click');
 }
 /** game.js update: a spell of the manual bar, its wait run down; true when it is the bar's (not the auto loop's). */
 function mhManual(s, sit) {
   const d = SKILLS[s.id];
   if (!d || MH_AUTO.has(d.kind)) return false;
-  if (s.timer > 0) { s.press = false; return true; }
+  if (s.mhAuto === undefined) s.mhAuto = mhAutoOn(s);
+  // (자동: the auto loop's own rules, but a tap on it throws it at once)
+  if (s.mhAuto && !s.press) return false;
+  // (the press kept a moment, MH_KEEP, or while the hero walks to its foe)
+  if (s.press && G.t > s.pressUntil && !(G.mhChase && G.mhChase.s === s)) s.press = false;
+  if (s.timer > 0) return true;
   s.timer = 0;
   if (!s.press) return true;
-  s.press = false;
   const st0 = stats(s), rch = st0.dmg && !d.heal ? skillReach(d, st0) : 0;
-  if (rch && !G.enemies.some(e => tkFoe(e) && tdist(e, G.player) <= rch)) {
-    floatText(G.player.x, G.player.y - 64, '닿는 상대 없음', '#c8c8c8');
+  if (rch && !mhInReach(rch)) {
+    if (!G.mhChase || G.mhChase.s !== s) {
+      if (!mhChaseTarget()) { s.press = false; floatText(G.player.x, G.player.y - 64, '닿는 상대 없음', '#c8c8c8'); return true; }
+      if (G.mhChase && G.mhChase.s) G.mhChase.s.press = false;
+      G.mhChase = { s, t: null, until: G.t + MH_CHASE };
+    }
     return true;
   }
+  if (G.mhChase && G.mhChase.s === s) G.mhChase = null;
+  s.press = false;
   if (movesSelf(d) && dashLocked()) { dashHeld(s.id); return true; }
   fireSkill(s, 1);
   if (s.cdMax) s.timer = s.cdMax;
@@ -19424,8 +19542,9 @@ $('#mh-join').onclick = () => { const W = G && G.war; if (W && W.muhan) War.muha
 $('#mh-out').onclick = () => War.muhanLeave();
 addEventListener('keydown', e => {
   if (mhRunState() !== 'in' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-  const n = '1234567890-='.indexOf(e.key);
-  if (n >= 0) mhPress(n);
+  // (Shift with the number: its 자동 on or off)
+  const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'].indexOf(e.code);
+  if (n >= 0) { if (e.shiftKey) mhAutoToggle(n); else mhPress(n); }
 });
 /** In the fight room, the way out to the lobby on the floor at the north door (drawn with the town's doors' swirl). */
 function drawMuhanRoomDoor() {
@@ -19446,6 +19565,8 @@ window.__muhanState = () => {
     tier: MUHAN_TIERS[muhanTierOf(muhanRec().honor)].name, crowd: T.mh ? T.mh.crowd.length : 0, flow: T.mh ? { ...T.mh.flowN, walking: T.mh.crowd.filter(s => s.moving).length } : null, folk: T.folk.map(n => n.id), bar: $('#town-name').textContent,
     door: (townDoors().find(d => d.muhan) || null) };
 };
+window.__mhSkills = () => mhSkills(); // test: the fight room's keys, in order
+window.__mhReach = s => { const st = stats(s), d = SKILLS[s.id]; return st.dmg && !d.heal ? skillReach(d, st) : 0; }; // test
 window.__muhanLeave = () => {
   if (G && G.war && G.war.muhan) return War.muhanLeave(true);
   if (T && T.area === MUHAN_HALL) { const d = townDoors().find(dd => dd.to === MUHAN_HALL); goArea(townHub(), d.x, d.y + 40, 1); muhanUi(); return T.area; }
@@ -23474,14 +23595,18 @@ const JOY_R = 44;
 canvas.addEventListener('pointerdown', e => {
   audio && audio.unlock();
   if (mmDown(e)) return; // a minimap's (미니맵 확대·이동)
-  if (joy.id !== null) return;
+  // (무한장: a second finger while the stick is held may tap a fighter for the 표적, mhTap)
+  if (joy.id !== null) { if (G && G.war && G.war.muhan) tap2 = { id: e.pointerId, x: e.clientX, y: e.clientY, t0: performance.now() }; return; }
   joy.id = e.pointerId;
+  joy.t0 = performance.now();
   joy.ox = joy.x = e.clientX;
   joy.oy = joy.y = e.clientY;
   canvas.setPointerCapture(e.pointerId);
 });
+let tap2 = null;
 canvas.addEventListener('pointermove', e => {
   if (mmMove(e)) return;
+  if (tap2 && e.pointerId === tap2.id && Math.hypot(e.clientX - tap2.x, e.clientY - tap2.y) >= 12) tap2 = null;
   if (e.pointerId !== joy.id) return;
   joy.x = e.clientX;
   joy.y = e.clientY;
@@ -23489,9 +23614,12 @@ canvas.addEventListener('pointermove', e => {
 for (const t of ['pointerup', 'pointercancel']) {
   canvas.addEventListener(t, e => {
     if (mmUp(e)) return;
+    if (tap2 && e.pointerId === tap2.id) { if (t === 'pointerup' && G && G.war && G.war.muhan && performance.now() - tap2.t0 < 350) mhTap(e); tap2 = null; return; }
     if (e.pointerId !== joy.id) return;
     // In town, a short tap on someone is talking to them, wherever the hero stands.
     if (t === 'pointerup' && T && !G && !$('#town').hidden && Math.hypot(joy.x - joy.ox, joy.y - joy.oy) < 12) tapTown(e);
+    // (무한장: a quick tap on a fighter is its 표적; the stick moved under 10 px is no step, so a tap never walks the hero)
+    if (t === 'pointerup' && G && G.war && G.war.muhan && Math.hypot(joy.x - joy.ox, joy.y - joy.oy) < 12 && performance.now() - joy.t0 < 350) mhTap(e);
     // (대항전·「쟁」's minimap: its touches are taken before the joystick, mmDown)
     joy.id = null;
   });
@@ -27698,7 +27826,7 @@ const War = initWar({
   ctx, canvas, images, pic, occ, crowd, CLASSES, SKILLS, FX, SHOT_FX, MATS, GYEOK, SPECIAL, GEAR, plainList,
   place, step, advance, free, towards, faceTo, tickStatus, addFx, fxOn, fxOnArea, fxSquare, fxBudget, floatText, say, banner, outline, bar, drawBubble, drawGroundCached, boxOf,
   drawYhero2, drawYhero, yGearVariants, drawYunit, yunit, yunitAnim, tinted, fxWarm, shownNum, addShot, later, hurtPlayer, heroStatus, heal, gainXp, xpFor,
-  applyBuild, raidStart, startFxIds, startRun, showScreen, enterTown, savedGear, muhanKo, muhanDown: run => muhanDied(run), muhanBack, wear, bagPieces, gyeokText, loadImage, promo: id => promoOf(id),
+  heroBuffK, applyBuild, raidStart, startFxIds, startRun, showScreen, enterTown, savedGear, muhanKo, muhanDown: run => muhanDied(run), muhanBack, wear, bagPieces, gyeokText, loadImage, promo: id => promoOf(id),
   SINSU_GATE, specialName, raidName: id => (RAIDS.find(r => r.id === id) || { name: id }).name,
   picDrop, picWarm, // (「쟁」 월드 보스: one form's sheets at a time)
   baekDress: (cls, gear) => { const bl = gear && gear.weaponSp && baekLook(cls, gear, gear.weaponSp); return bl ? bl.dz : null; }, dressedSheet, // (용무기 백의 칠: war.js aiVariants)
