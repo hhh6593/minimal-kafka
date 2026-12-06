@@ -242,6 +242,189 @@ def pick_hand(entry, near):
     return fist
 
 
+# 몸을 따라 (2026-12-06, 사용자 "명품의를 입었을때 뭔가 그냥 이미지만 씌워둔 느낌이 넘 강하게 드네"): 의상·등이 몸 위에 붙인 그림처럼 보였다.
+#   - 연 몸은 걷기에서 칸마다 머리·목이 오르내리는데(전사 정수리 -42, -41, -40, -42, -41, -40; 격투가 -41, -42, -43, …) 원작 몸은 걷기에서
+#     오르내리지 않아, 원작 발 기준으로 옮긴 의상·등은 모든 칸 같은 높이(전사 의상 윗줄 -29)에 박혔다 — 목깃이 턱 밑에서 미끄러지고 머리 뒤
+#     장식(신왕의 기운의 붉은 해 등)이 머리와 따로 놀았다.
+#   - 원작 걷기는 4칸(서기·한 발·서기·다른 발), 연은 6칸인데 칸 번호 비율(0,0,1,2,2,3)로만 골라, 전사 몸틀은 연이 오른발을 든 칸(2)에 원작
+#     왼발 든 옷자락이, 격투가는 연이 가장 크게 딛는 칸(1, 4)에 원작 서기 옷이 갔다(다리는 걷는데 옷은 서 있음).
+# body_motion: 칸마다 (1) 원작 칸 j — 연 걸음의 위상(두 발 높이 차: 어느 발을 들었나)과 원작 걸음의 위상이 맞게 원작 4칸을 돌린 자리
+# (앞·뒤는 제 방향에서, 옆은 두 발이 겹쳐 앞모습의 위상); (2) 정수리의 오르내림 — 의상은 칸마다 목을 연 목에(발바닥은 발바닥 그대로: 세로
+# 비율을 칸마다), 등은 통째로 그만큼; (3) 가로 흔들림 — 연 목의 흔들림에서 원작 목의 흔들림(줄인)을 뺀 만큼(걷기·서기, ±3px).
+BOB_MAX = 4
+
+
+def foot_lift(m, cx, foot):
+    """(left, right) lowest drawn rows of a figure's two halves from its feet (a raised foot: more negative)."""
+    out = []
+    for sl in (m[:, :int(round(cx))], m[:, int(round(cx)):]):
+        ys = np.nonzero(sl.any(1))[0]
+        out.append(float(ys.max() - foot) if len(ys) else 0.0)
+    return out
+
+
+def walk_phase(asym_y, asym_o):
+    """The turn of the original's walk (len(asym_o) frames, one cycle) laid on 연's (len(asym_y), one cycle) that best
+    matches which foot is raised (asym: left lowest row less right's): j per 연 frame, or None when either barely lifts."""
+    n, m = len(asym_y), len(asym_o)
+    if max(abs(v) for v in asym_y) < 2 or max(abs(v) for v in asym_o) < 2:
+        return None
+    best = None
+    for step in range(m * 12):
+        phi = step / 12
+        js = [int(round(f * m / n + phi)) % m for f in range(n)]
+        sc = sum(asym_y[f] * asym_o[js[f]] for f in range(n))
+        if best is None or sc > best[0] + 1e-9:
+            best = (sc, js)
+    return best[1]
+
+
+def body_motion(h2, H, render, k):
+    """{(anim, f): {'j': the original's frame, 'top': 연's head-top shift from its stand (px, 연), 'otop': the original's
+    (px, its render), 'dx': the sideways shift (px, 연)}} — see above."""
+    body = H['layers']['body']['base']
+    out = {}
+    ref, phase = {}, {}
+    cells = {}
+
+    def bcell(row, f):
+        if (row, f) not in cells:
+            cells[(row, f)] = sw.layer_cell(h2, H, body, row, f)[..., 3] > 100
+        return cells[(row, f)]
+    for d, cd in sw.DIRS.items():
+        b0 = bcell(H['anims'][f'idle_{d}']['row'], 0)
+        o0 = sw.opaque(render(None, cd, 1)[0])
+        t0, ot0 = np.nonzero(b0.any(1))[0].min(), np.nonzero(o0.any(1))[0].min()
+        ref[d] = (t0, ot0, neck_sole(b0)[0] - t0, neck_sole(o0)[0] - ot0, neck_point(b0)[0], neck_point(o0)[0])
+        a = H['anims'].get(f'walk_{d}')
+        if a:
+            ay = [(lambda q: q[0] - q[1])(foot_lift(bcell(a['row'], f), sw.POX, sw.POY)) for f in range(a['n'])]
+            ao = [(lambda q: q[0] - q[1])(foot_lift(sw.opaque(q), *sw.FEET)) for q in render(None, cd, sw.MOTIONS['walk'])]
+            phase[d] = walk_phase(ay, ao)
+    if phase.get('side') is None:
+        phase['side'] = phase.get('down')
+    for name, a in H['anims'].items():
+        if name == 'dead':
+            continue
+        motion, d = name.split('_')
+        cd = sw.DIRS[d]
+        bas = render(None, cd, sw.MOTIONS[motion])
+        t0, ot0, drop, odrop, nx0, onx0 = ref[d]
+        if motion == 'walk' and phase.get(d) and len(phase[d]) == a['n']:
+            pick = phase[d]
+        elif motion == 'atk':
+            pick = [min(len(bas) - 1, f) for f in range(a['n'])]
+        else:
+            pick = [min(len(bas) - 1, f * len(bas) // a['n']) for f in range(a['n'])]
+        for f in range(a['n']):
+            j = pick[f]
+            bm, om = bcell(a['row'], f), sw.opaque(bas[j])
+            t, ot = np.nonzero(bm.any(1))[0].min(), np.nonzero(om.any(1))[0].min()
+            dx = 0.0
+            if motion in ('walk', 'idle'):
+                dx = (neck_point(bm, int(drop))[0] - nx0) - (neck_point(om, int(odrop))[0] - onx0) * k
+                dx = max(-3.0, min(3.0, dx))
+            out[(name, f)] = {'j': int(j), 'top': int(max(-BOB_MAX, min(BOB_MAX, t - t0))), 'otop': float(max(-8, min(8, ot - ot0))),
+                              'dx': float(dx)}
+    return out
+
+
+# 무기 테두리 (2026-12-06, 사용자 "무기는 테두리에 각 명품의에 어울리는 테두리 전사꺼는 금 혹은 은빛 테두리를 넣으면 오히려 이쁜 느낌도 더 들고
+# 도트깨지는것도 가릴 수 있어보이는데"): 무기 레이어(손에 든 것과 등에 멘 칼집)의 바깥 1px을 그 한 벌에 어울리는 금속빛 두 톤으로 — 빛을 받는
+# 위·왼쪽 가장자리는 밝은 색(hi), 아래·오른쪽은 어두운 색(lo), 옆으로만 닿는 곳은 그 사이. 이미 있는 검은 외곽선(sw.touch_up의 (22,18,26))은
+# 그 자리를 그 색으로 바꾸고(두께가 늘지 않아 몸에 겹쳐도 두 겹이 되지 않음), 외곽선이 없는 그림(동명성왕신검: 원작 픽셀 그대로)은 바깥에 1px을
+# 더한다. 빛나는 색(불길·휘두른 빛: 밝고 짙은 색)의 둘레는 그대로. 색은 tools/myeongpum_worn.json "rim" [hi, lo]를 그 한 벌 그림(의상·등·무기)의
+# 색 가운데 가장 가까운 것으로(그 한 벌의 팔레트에서).
+OUTLINE = (22, 18, 26)
+
+
+def set_palette(dst, key):
+    """The colours of a set's sheets already made (its costume, back and weapon: mp_<prefix>_*)."""
+    pre = key.split('_')[0]
+    cols = []
+    for fn in os.listdir(dst):
+        if fn.startswith(f'mp_{pre}_') and fn.endswith('.webp'):
+            a = np.asarray(Image.open(os.path.join(dst, fn)).convert('RGBA'))
+            cols.append(np.unique(a[a[..., 3] > 0][:, :3], axis=0))
+    return np.unique(np.concatenate(cols), axis=0) if cols else np.zeros((0, 3), np.uint8)
+
+
+def snap(c, pal, far=48):
+    """c moved onto the nearest colour of pal when one is within `far` (sum of channel differences)."""
+    if not len(pal):
+        return tuple(c)
+    d = np.abs(pal.astype(int) - np.array(c)).sum(1)
+    return tuple(int(v) for v in pal[d.argmin()]) if d.min() <= far else tuple(c)
+
+
+RIM_TRAIL = 1.6
+
+
+def rim_sheet(sheet, cell, hi, lo):
+    """A weapon sheet with its rim (see above), cell by cell. Only round the weapon itself: a part of a cell much bigger
+    (RIM_TRAIL times) than the sheet's usual weapon (the median of each cell's biggest part) is a swing's trail (차사의
+    보랏빛 낫 자국, 무사의 검은 소용돌이) and keeps its own edge."""
+    from scipy.ndimage import binary_dilation, label
+    out = sheet.copy()
+    cw, ch = cell
+    mid = tuple((a + b) // 2 for a, b in zip(hi, lo))
+    biggest = []
+    for y0 in range(0, sheet.shape[0], ch):
+        for x0 in range(0, sheet.shape[1], cw):
+            a = sheet[y0:y0 + ch, x0:x0 + cw]
+            lab, n = label(a[..., 3] > 0, structure=np.ones((3, 3)))
+            if n:
+                biggest.append(np.bincount(lab.ravel())[1:].max())
+    lim = RIM_TRAIL * float(np.median(biggest)) if biggest else 0
+    for y0 in range(0, sheet.shape[0], ch):
+        for x0 in range(0, sheet.shape[1], cw):
+            a = sheet[y0:y0 + ch, x0:x0 + cw]
+            op = a[..., 3] > 0
+            if not op.any():
+                continue
+            rgb = a[..., :3].astype(int)
+            mx, mn = rgb.max(-1), rgb.min(-1)
+            glow = op & (mx > 150) & ((mx - mn) > 0.55 * mx)
+            line = op & np.all(rgb == OUTLINE, -1)
+            lab, n = label(op, structure=np.ones((3, 3)))
+            sizes = np.bincount(lab.ravel())
+            op_w = op & (sizes[lab] <= lim)
+            inner = op_w & ~line
+            line = line & op_w
+            # the rim: the outline where there is one, else a ring outside what is not glowing
+            ring = line & binary_dilation(inner & ~glow, iterations=1)
+            if not line.any():
+                ring = binary_dilation(inner & ~glow, iterations=1) & ~op
+            # (an outline pixel between two parts of the piece, inside it: left dark)
+            ring &= binary_dilation(~op, iterations=1) | ~line
+            if not ring.any():
+                continue
+            I = np.pad(inner, 1)
+            below, right, above, left = I[2:, 1:-1], I[1:-1, 2:], I[:-2, 1:-1], I[1:-1, :-2]
+            lit = below.astype(int) + right - above - left
+            c = a.copy()
+            c[ring & (lit > 0)] = (*hi, 255)
+            c[ring & (lit < 0)] = (*lo, 255)
+            c[ring & (lit == 0)] = (*mid, 255)
+            out[y0:y0 + ch, x0:x0 + cw] = c
+    return out
+
+
+def rim_file(dst, meta, key, conf, which=None):
+    """rim_sheet on a made weapon layer's file (meta: its index entry), in place; conf "rim": [hi, lo] or {name: [hi, lo], "pick": name}."""
+    r = conf.get('rim')
+    if not r:
+        return
+    if isinstance(r, dict):
+        r = r[which or r['pick']]
+    pal = set_palette(dst, key)
+    hi, lo = snap(r[0], pal), snap(r[1], pal)
+    p = os.path.join(dst, os.path.basename(meta['file']))
+    a = np.asarray(Image.open(p).convert('RGBA'))
+    Image.fromarray(rim_sheet(a, meta['cell'], hi, lo)).save(p, 'WEBP', lossless=True, method=6, quality=100)
+    print(key, 'rim', hi, lo, os.path.basename(p))
+
+
 def pieces():
     return {k: v for k, v in json.load(open(CFG, encoding='utf-8')).items() if not k.startswith('_')}
 
@@ -285,6 +468,7 @@ GROUPS_LOOSE = {'std': ['warrior', 'magus', 'poet', 'reaper', 'lancer', 'celesti
 
 
 HANDS = {}
+MOTION = {}
 
 
 def weapon_side(H):
@@ -552,6 +736,7 @@ def worn(gear, src, *argv):
     out = json.load(open(ip, encoding='utf-8')) if only and os.path.exists(ip) else {}
     ks = {c: ca.hero_scale(h2, H, pc_h)[0] for c, H in index.items() if isinstance(H, dict) and 'anims' in H and H['layers'].get('body')}
     total = 0
+    fresh = []
     for key, conf in pieces().items():
         if only and key not in only:
             continue
@@ -562,7 +747,9 @@ def worn(gear, src, *argv):
                 pcs.pop(f'mp_{key}', None)
                 pcs.pop(f'mp_{key}_wb', None)
             make = slung_weapon if conf.get('slung') else held_weapon
-            out.setdefault(conf['cls'], {}).update(make(dst, h2, index[conf['cls']], conf['cls'], key, conf, render, pc_h))
+            got = make(dst, h2, index[conf['cls']], conf['cls'], key, conf, render, pc_h)
+            out.setdefault(conf['cls'], {}).update(got)
+            fresh += [(key, conf, m) for m in got.values()]
             continue
         groups = GROUPS_FIT if kind == 'armor' else GROUPS_LOOSE
         kmaxw = None
@@ -585,7 +772,13 @@ def worn(gear, src, *argv):
                 if conf['cls'] not in HANDS:
                     HANDS[conf['cls']] = yeon_hands(h2, index[conf['cls']])
                 hands = HANDS[conf['cls']]
-            got = group_sheet(gconf, H, k, render, pc_h, kmaxw, hands)
+            motion = None
+            if kind in ('armor', 'cape', 'helmet'):
+                mk = (members[0], round(k, 4))
+                if mk not in MOTION:
+                    MOTION[mk] = body_motion(h2, H, render, k)
+                motion = MOTION[mk]
+            got = group_sheet(gconf, H, k, render, pc_h, kmaxw, hands, motion)
             if not got:
                 print('no pixels', key, gname)
                 continue
@@ -598,7 +791,11 @@ def worn(gear, src, *argv):
                 out.setdefault(c, {})[f'mp_{key}'] = {'kind': kind, 'file': 'sinsu/' + fn, 'cols': cols, 'cell': [cw, ch],
                                                       'foot': [-L, -T], 'side': weapon_side(index[c]) if kind == 'weapon' else [],
                                                       'k': round(kk, 3)}
+            if kind == 'weapon':
+                fresh.append((key, conf, out[members[0]][f'mp_{key}']))
             print(key, gname, kind, 'cell', cw, ch, 'k', round(kk, 3), 'bytes', size)
+    for key, conf, meta in fresh:
+        rim_file(dst, meta, key, conf)
     json.dump(out, open(ip, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     # 낡은 그림은 다 쓴 뒤에 지운다(처음에 지우면 만드는 동안 index.json의 그림이 비어 있음): index가 가리키지 않는 것만
     used = {os.path.basename(m['file']) for pcs in out.values() for m in pcs.values()}
@@ -608,12 +805,14 @@ def worn(gear, src, *argv):
     print('total bytes', total)
 
 
-def group_sheet(conf, H, k, render, pc_h, kmaxw=None, hands=None):
+def group_sheet(conf, H, k, render, pc_h, kmaxw=None, hands=None, body=None):
     """One sheet of a piece in a body frame's clips (H: a 연 hero's index entry), its pixels scaled by k (the hero's height
     against the original's): (sheet, cols, (cw, ch), (L, T), k') or None — the cells only as big as what is drawn
     (tight), each layer with its own cell and feet. Also used by tools/seorabeol_weapon_assets.py.
     conf "retouch": pixel_down / despeckle / quantize_sheet instead of sw.scaled's blend. hands (a weapon; yeon_hands of
-    the class it is made for): each frame moved so the original's hand (orig_hand) is on 연's fist."""
+    the class it is made for): each frame moved so the original's hand (orig_hand) is on 연's fist. body (body_motion; the
+    costume, the back piece and the head piece): each frame the original's frame that walks as 연 does, moved with 연's
+    neck — a costume's collar on its neck and its hem on its soles (stretched frame by frame), a back or head piece whole."""
     kind, item = conf['kind'], conf['item']
     rows = max(a['row'] for a in H['anims'].values()) + 1
     cols = max(a['n'] for a in H['anims'].values())
@@ -659,6 +858,8 @@ def group_sheet(conf, H, k, render, pc_h, kmaxw=None, hands=None):
                 j = min(len(its) - 1, f * len(its) // a['n'])
                 if motion == 'atk':
                     j = min(len(its) - 1, f)
+                if body and (name, f) in body and len(its) == len(render(None, cd, sw.MOTIONS[motion])):
+                    j = min(len(its) - 1, body[(name, f)]['j'])
                 pp = piece(its[j], bas[min(j, len(bas) - 1)])
                 if motion == 'atk' and conf.get('atkHue'):
                     pp[..., 3] = np.where(hue_keep(its[j], pp[..., 3] > 0, conf['atkHue']), 255, 0)
@@ -722,16 +923,24 @@ def group_sheet(conf, H, k, render, pc_h, kmaxw=None, hands=None):
                     o = same  # (a hand caught far off goes no further than the anim's own median)
                 off[(name, f)] = (round(max(-hand_max, min(hand_max, o[0]))), round(max(-hand_max, min(hand_max, o[1]))))
 
-    def lay(pp):
-        """A piece's pixels (the render's canvas) as a 연 cell part: (picture, x, y of its corner from the feet) or None."""
+    def lay(pp, mv=None):
+        """A piece's pixels (the render's canvas) as a 연 cell part: (picture, x, y of its corner from the feet) or None.
+        mv (body_motion's frame): moved with 연's neck — a fitted costume stretched from its collar to its hem, else whole."""
         bb = sw.bbox(pp[..., 3] > 0)
         if not bb:
             return None
         x0, y0, x1, y1 = bb
+        kyf, sx, sy = ky, 0.0, 0.0
+        if mv:
+            sx = mv['dx']
+            if fit and kind == 'armor':
+                kyf = (fit[1] - fit[0] - mv['top']) / (fit[3] - fit[2] - mv['otop'])
+            else:
+                sy = mv['top'] - mv['otop'] * (ky if fit else k) * kk
         if retouch:
-            sc = despeckle(pixel_down(pp[y0:y1 + 1, x0:x1 + 1], k * kk, ky=ky * kk))
+            sc = despeckle(pixel_down(pp[y0:y1 + 1, x0:x1 + 1], k * kk, ky=kyf * kk))
         else:
-            sc = sw.scaled2(pp[y0:y1 + 1, x0:x1 + 1], k * kk, ky * kk)
+            sc = sw.scaled2(pp[y0:y1 + 1, x0:x1 + 1], k * kk, kyf * kk)
         if conf.get('lift'):
             sc = ca.lift(sc, conf['lift'])
         if conf.get('outline', True):
@@ -743,7 +952,10 @@ def group_sheet(conf, H, k, render, pc_h, kmaxw=None, hands=None):
         if not (sc[..., 3] > 0).any():
             return None
         px, py = mapped(x0, y0)
-        return sc, round(px) - 1, round(py) - 1
+        if kyf != ky:
+            # the same feet, the collar on 연's neck of this frame
+            py = fit[1] + (cy_o - sw.FEET[1] - fit[3]) * kyf + (y0 - cy_o) * kk * kyf
+        return sc, round(px + sx) - 1, round(py + sy) - 1
 
     def merge(parts):
         """Parts [(picture, x, y)] drawn in order into one (picture, x, y)."""
@@ -788,7 +1000,10 @@ def group_sheet(conf, H, k, render, pc_h, kmaxw=None, hands=None):
                 swing = shifted(lay(sp), o)
             got = merge([swing, shifted(lay(p1), at[(name, f)])])
         else:
-            got = shifted(lay(pp), o)
+            mv = body.get((name, f)) if body else None
+            if mv and motion == 'cast' and kind != 'armor':
+                mv = {**mv, 'otop': 0.0}  # (a back piece casts with the stand's pictures)
+            got = shifted(lay(pp, mv), o)
         if got:
             cells[(a['row'], f)] = got
     if not cells:
