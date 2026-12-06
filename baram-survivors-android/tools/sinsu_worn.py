@@ -835,7 +835,8 @@ def weapon_layers(h2, H, cls, piece, conf, render, poses, Lc, root, rows, cols, 
     line: the blade out of a glove) sits on the fist instead. conf: "size" (SIZE's), "scale": "figure" (a
     glove with no blade: as big as the original's against its figure), "mirror" (turned over)."""
     from scipy.ndimage import binary_dilation
-    pp, g, t, gauntlet = canon(conf['item'], render, conf)
+    # (conf "picture": (pixels, grip, tip) drawn by the caller — tools/myeongpum_assets.py's 동명성왕신검 blade)
+    pp, g, t, gauntlet = (*conf['picture'], False) if 'picture' in conf else canon(conf['item'], render, conf)
     if 'tone' in conf:
         # a pale piece darkened (gamma, then a multiple) before the game's dress turns it to its
         # family's colours: the abyss maps light to embers, so near-white feathers would burn

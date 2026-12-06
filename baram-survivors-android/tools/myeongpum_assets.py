@@ -378,36 +378,6 @@ def held_weapon(dst, h2, H, cls, key, conf, render, pc_h):
     return {piece: as_webp(dst, meta, key, cls) for piece, meta in got.items()}
 
 
-def light_ring(a, lum=70):
-    """연's dark outline (one pixel, its colour) round a piece's light parts only (gold, a white blade): crisp on the game's
-    dark ground like 연's own weapons, while a dark sheath stays as slim as the original draws it (touch_up's ring all round
-    made it a fat bar). Adds a one-pixel margin, as touch_up does."""
-    from scipy.ndimage import binary_dilation
-    m = a[..., 3] > 0
-    light = m & (a[..., :3].astype(int).mean(-1) > lum)
-    out = np.pad(a, ((1, 1), (1, 1), (0, 0)))
-    ring = binary_dilation(np.pad(light, 1)) & ~np.pad(m, 1)
-    out[ring] = (22, 18, 26, 255)
-    return out
-
-
-def fine_down(rgba, k, cut=0.45, sharpen=150):
-    """A fine downscale for a finely drawn piece (동명성왕신검's filigree: pixel_down's one-source-colour cells and despeckle made
-    its gold flat lumps — "장난감처럼 조잡해진 느낌"): area-true LANCZOS on premultiplied colour, a light unsharp mask for the lines,
-    then a hard alpha edge (opaque where at least `cut` covered: no soft fringe on the game's dark ground)."""
-    from PIL import ImageFilter
-    im = Image.fromarray(rgba).convert('RGBa')
-    w, h = max(1, round(rgba.shape[1] * k)), max(1, round(rgba.shape[0] * k))
-    r = im.resize((w, h), Image.LANCZOS).convert('RGBA')
-    if sharpen:
-        rgb = r.convert('RGB').filter(ImageFilter.UnsharpMask(radius=1, percent=sharpen, threshold=1))
-        rgb.putalpha(r.getchannel('A'))
-        r = rgb
-    out = np.asarray(r).copy()
-    out[..., 3] = np.where(out[..., 3] >= cut * 255, 255, 0)
-    return out
-
-
 def as_webp(dst, meta, key, cls, colors=RETOUCH_COLORS):
     """weapon_layers' PNG sheet colour-cut (quantize_sheet) and saved as lossless webp in its place: its meta."""
     png = os.path.join(dst, os.path.basename(meta['file']))
@@ -452,6 +422,107 @@ def align(cand, vis, body, reach=(60, 24)):
     return at
 
 
+# 날카롭게 다시 그림 (2026-12-06, 사용자 "오히려 더 장난감처럼 됐는데 칼날이 예리하고 날카로워 보이고 좀 길어야 돼"): 원작 칼집·칼날의 잔
+# 금빛 무늬는 연 크기(0.3~0.4배)로 줄이면 어떤 줄임(도트·LANCZOS·선명화)으로도 얼룩 덩이가 되고, 테두리를 두르면 장난감 같았다. 그래서
+# 그 칼을 연 칸 크기에서 픽셀 단위로 다시 그린다(SS배 크게 그려 돌린 뒤 가장 가까운 픽셀로 줄임: 선이 흐려지지 않음; 테두리 없음).
+#   뽑은 칼: 금빛 꼭지·감은 자루·날개 코등이, 뿌리 폭 SWORD_W에서 끝으로 가늘어져 뾰족한 외날 — 날 쪽 1px 밝은 빛, 등 쪽 어두운 1px,
+#     가운데 끊긴 새김 줄(원작의 흰 바탕 검은 무늬). 길이는 용무기 백보다 조금 길게(blade size).
+#   칼집: 금빛 꼭지·자루·네모 코등이(원작의 금빛 큐브), 가늘게 좁아지는 검은 옻칠 칼집(위쪽 1px 빛)에 금띠 둘, 끝은 뒤로 젖힌 날개가 달린
+#     금빛 촉. 원작 칼집과 같은 기울기·자리로(뒤에서 본 렌더의 손잡이→끝), 길이 sheath len × 연 키. 치기에는 자루·꼭지가 빠진 칼집.
+SS = 8
+GOLD = ((255, 238, 168), (226, 182, 92), (150, 102, 44))  # 빛, 바탕, 그늘
+STEEL = ((252, 253, 255), (200, 208, 226), (86, 92, 112), (62, 66, 84))  # 날 빛, 날 바탕, 등, 새김
+LACQ = ((104, 106, 128), (30, 28, 40))  # 칼집 옻칠 빛, 바탕
+WRAP = (44, 38, 52)
+SWORD_W = 5.0
+
+
+def _gold(v, half, out, m):
+    out[m & (v > half - 1)] = GOLD[0] + (255,)
+    out[m & (v <= half - 1) & (v >= -half + 1)] = GOLD[1] + (255,)
+    out[m & (v < -half + 1)] = GOLD[2] + (255,)
+
+
+def paint_sword(L, kind, drawn=False):
+    """The sword drawn pixel by pixel at SS times 연's size, lying along +x from its pommel (x 0) to its point (x L, in 연
+    pixels), its top (the edge / the lit side) up: (RGBA, grip (x, y), tip (x, y)) in its own pixels. kind 'blade' (drawn)
+    or 'sheath' (sheathed; drawn=True: its hilt gone, the empty sheath)."""
+    pad, hv = 2, 6
+    W, Hh = int((L + 2 * pad) * SS), int(2 * hv * SS)
+    yy, xx = np.mgrid[0:Hh, 0:W]
+    u = (xx + 0.5) / SS - pad
+    v = hv - (yy + 0.5) / SS
+    out = np.zeros((Hh, W, 4), np.uint8)
+    if kind == 'blade':
+        hilt = [(0, 2.4, 1.5), (2.4, 7, 1.0), (7, 9, 3.0)]
+        b0 = 9
+        bh = SWORD_W / 2 * np.clip((L - u) / (L - b0), 0, 1) ** 0.9
+        m = (u >= b0) & (u <= L) & (np.abs(v) <= bh) & (bh > 0.25)
+        thin = bh < 0.95
+        out[m & (v > bh - 1)] = STEEL[0] + (255,)
+        out[m & (v <= bh - 1) & (v >= -bh + 1)] = STEEL[1] + (255,)
+        out[m & (v < -bh + 1)] = STEEL[2] + (255,)
+        out[m & thin] = STEEL[0] + (255,)
+        eng = m & (np.abs(v + 0.1) < 0.5) & (u > b0 + 2) & (u < b0 + 0.55 * (L - b0)) & (np.floor(u) % 3 != 2) & (bh > 1.4)
+        out[eng] = STEEL[3] + (255,)
+        grip = 4.7
+    else:
+        hilt = [(0, 3, 1.6), (3, 10, 1.1), (10, 14, 2.6)]
+        s0, s1 = 14, L - 7
+        bh = 1.7 - 0.5 * np.clip((u - s0) / (s1 - s0), 0, 1)
+        m = (u >= s0) & (u < s1) & (np.abs(v) <= bh)
+        out[m & (v > bh - 1)] = LACQ[0] + (255,)
+        out[m & (v <= bh - 1)] = LACQ[1] + (255,)
+        for c in (s0 + 0.36 * (s1 - s0), s0 + 0.66 * (s1 - s0)):
+            _gold(v, bh, out, m & (u >= c) & (u < c + 1.6))
+        # the winged point: an arrowhead, a wing swept back from its top
+        th = 2.0 * np.clip((L - u) / 7, 0, 1)
+        _gold(v, th, out, (u >= s1) & (u <= L) & (np.abs(v) <= th) & (th > 0.3))
+        wing = (u >= L - 9.5) & (u <= L - 3.5) & (v >= 1.0) & (v - 1.0 <= (u - (L - 9.5)) * 0.55) & (v - 1.0 >= (u - (L - 9.5)) * 0.55 - 1.3)
+        out[wing & (out[..., 3] == 0)] = GOLD[1] + (255,)
+        grip = 6.5
+    for i, (a0, a1, h) in enumerate(hilt):
+        if drawn and kind == 'sheath' and i < 2:
+            continue
+        mm = (u >= a0) & (u < a1) & (np.abs(v) <= h)
+        if i == 1:  # the wrapped grip: dark, gold studs
+            out[mm] = WRAP + (255,)
+            out[mm & (np.abs(v) < 0.5) & (np.floor(u - a0) % 2 == 1)] = GOLD[1] + (255,)
+        else:
+            _gold(v, h, out, mm)
+            if i == 2 and kind == 'sheath':  # the cube's carved middle
+                out[mm & (np.abs(v) < 0.6) & (np.abs(u - (a0 + a1) / 2) < 0.6)] = GOLD[2] + (255,)
+    gy = hv * SS
+    return out, ((grip + pad) * SS, gy), ((L + pad) * SS, gy)
+
+
+def nearest_down(a, k):
+    """SS-times pictures to 연's pixels: the sample at each pixel's middle (crisp, no blend)."""
+    return np.asarray(Image.fromarray(a).resize((max(1, round(a.shape[1] * k)), max(1, round(a.shape[0] * k))), Image.NEAREST))
+
+
+def pad1(a):
+    return np.pad(a, ((1, 1), (1, 1), (0, 0)))
+
+
+def sheath_pictures(L, ang, flip):
+    """The sheath at 연's size lying at ang (radians, y down, its hilt to its point), its lit side up, mirrored (flip): (full,
+    empty — its hilt drawn out), both on the full one's box."""
+    dx, dy = math.cos(ang), math.sin(ang)
+    left = dx < 0
+    outs = []
+    for drawn in (False, True):
+        pic, _, _ = paint_sword(L, 'sheath', drawn)
+        # (drawn pointing right, its top up, then turned over: its top stays up)
+        im = Image.fromarray(pic).rotate(-math.degrees(math.atan2(dy, abs(dx))), expand=True, resample=Image.NEAREST)
+        a = np.asarray(im)
+        if left != flip:
+            a = a[:, ::-1]
+        outs.append(nearest_down(a, 1 / SS))
+    x0, y0, x1, y1 = sw.bbox(outs[0][..., 3] > 0)
+    return [pad1(a[y0:y1 + 1, x0:x1 + 1]) for a in outs]
+
+
 def slung_weapon(dst, h2, H, cls, key, conf, render, pc_h):
     """A 명품의 weapon worn as the original wears it (conf slung): its sheath on 연's back in every frame (wback,
     'mp_<key>_wb', variant 's_mp_<key>') and the drawn blade in 연's hand in the strikes only (weapon, 'mp_<key>')."""
@@ -467,9 +538,11 @@ def slung_weapon(dst, h2, H, cls, key, conf, render, pc_h):
     poses, Lc = sw.class_poses(h2, H, height, {'ref': ref, **bl.get('pose', {})})
     atk = {a['row'] for n, a in H['anims'].items() if n.startswith('atk_')}
     poses = {k_: v for k_, v in poses.items() if k_[0] in atk}
-    hc = {'item': item, 'outline': light_ring, **{k_: v for k_, v in bl.items() if k_ not in ('pose', 'band', 'nored')}}
-    got = sw.weapon_layers(h2, H, cls, 'mp_' + key, hc, held_render(render, item, bl), poses, Lc, dst, rows, cols, height, kfig,
-                           down=fine_down)
+    # drawn here (paint_sword): its point at size x 연's height from the hand, SS pixels to one of 연's
+    blen = bl['size'] * height
+    pic, g, t = paint_sword(blen + 4.7, 'blade')
+    hc = {'item': item, 'outline': pad1, 'size': bl['size'], 'picture': (pic, g, t)}
+    got = sw.weapon_layers(h2, H, cls, 'mp_' + key, hc, render, poses, Lc, dst, rows, cols, height, kfig, down=nearest_down)
     out = {'mp_' + key: as_webp(dst, got.pop('mp_' + key), key, cls, colors=0)}
     for meta in got.values():  # (a class whose own swords have a part behind the body: none for the 전사)
         os.remove(os.path.join(dst, os.path.basename(meta['file'])))
@@ -477,11 +550,6 @@ def slung_weapon(dst, h2, H, cls, key, conf, render, pc_h):
     sh = sl['sheath']
     scd, smt, sj = sh['src']
     pp, g, t, _ = sw.canon(item, held_render(render, item, sh), {'src': sh['src'], 'grip': sh['grip'], 'tip': sh['tip']})
-    d = math.hypot(t[0] - g[0], t[1] - g[1])
-    yy, xx = np.mgrid[0:pp.shape[0], 0:pp.shape[1]]
-    u = ((xx - g[0]) * (t[0] - g[0]) + (yy - g[1]) * (t[1] - g[1])) / d
-    empty = pp.copy()
-    empty[..., 3] = np.where(u < sh['drawn'], 0, empty[..., 3])
     fit = yeon_line(h2, H) + orig_line(render)
     ky = (fit[1] - fit[0]) / (fit[3] - fit[2])
     ks = kfig * sh.get('scale', 1.0)
@@ -490,7 +558,7 @@ def slung_weapon(dst, h2, H, cls, key, conf, render, pc_h):
     for dname, cd in sw.DIRS.items():
         it, ba = render(item, cd, 1)[0], render(None, cd, 1)[0]
         flip = cd != scd and dname in sh.get('mirror', [])
-        pics = [q[:, ::-1] if flip else q for q in (pp, empty)]
+        pics = [pp[:, ::-1] if flip else pp]
         if cd == scd:
             sx = sy = 0
         else:
@@ -499,12 +567,11 @@ def slung_weapon(dst, h2, H, cls, key, conf, render, pc_h):
             sx, sy = align(pics[0][..., 3] > 0, vis, sw.opaque(ba))
         nx, ny = neck_point(sw.opaque(ba))
         laid = []
-        for q in pics:
-            q = np.roll(np.roll(q, sy, 0), sx, 1)
-            bb = sw.bbox(q[..., 3] > 0)
-            x0, y0, x1, y1 = bb
-            sc = light_ring(fine_down(q[y0:y1 + 1, x0:x1 + 1], ks))
-            # its middle's place from the original's neck: across at the picture's scale, down at the bodies' (neck to sole)
+        q = np.roll(np.roll(pics[0], sy, 0), sx, 1)
+        x0, y0, x1, y1 = sw.bbox(q[..., 3] > 0)
+        # where the original's sheath lies (its middle from the original's neck: across at the picture's scale, down at the
+        # bodies', neck to sole), drawn anew there at the original's slant (its hilt to its point, mirrored as laid)
+        for sc in sheath_pictures(sh['len'] * height, math.atan2(t[1] - g[1], t[0] - g[0]), flip):
             laid.append((sc, ((x0 + x1) / 2 - nx) * ks, ((y0 + y1) / 2 - ny) * ky))
         place[dname] = laid
         print(key, cls, dname, 'sheath shift', (sx, sy), 'mirror', flip)
