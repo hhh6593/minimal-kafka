@@ -100,6 +100,14 @@ export const TITLE_FX = {
   '옥새의 주인': { look: 'seal', from: '옥새 상점 (통합 대항전)', fx: { relic: 0.1 } },
   '백호성의 패자': { look: 'tiger', from: '옥새 상점 (통합 대항전 1위)', fx: { grandDmg: 0.03 } },
   '사신의 수호자': { look: 'sasin', from: '옥새 상점 (통합 대항전)', fx: { grandDmg: 0.02, relic: 0.05 } },
+  // 무한장 명예 등급 (game.js MUHAN_TIERS, 연의 ArenaRewardTitle): 등급에 오르면 그 이름의 칭호, 효과는 없다 (이름과 테만)
+  '도전자': { look: 'plain', from: '무한장 명예 등급', fx: {} },
+  '결투자': { look: 'fine', from: '무한장 명예 등급', fx: {} },
+  '승부사': { look: 'silver', from: '무한장 명예 등급', fx: {} },
+  '결투에 굶주린': { look: 'flame', from: '무한장 명예 등급', fx: {} },
+  '명예로운 승부사': { look: 'gold', from: '무한장 명예 등급', fx: {} },
+  '전투의 악귀': { look: 'blood', from: '무한장 명예 등급', fx: {} },
+  '무한장의 패자': { look: 'tiger', from: '무한장 명예 등급', fx: {} },
 };
 
 /** A title's definition (one not in the table, as an AI's own: its look given, no effect). */

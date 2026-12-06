@@ -187,6 +187,7 @@ def main():
     ycape_add(gear, assets, man)
     yfx_src_add(gear, assets, man)
     ytown_add(gear, assets, man)
+    ymuhan_add(gear, assets, man)
     ymat_add(gear, assets, man)
     yraid_add(gear, assets, man)
     ysetform_add(gear, assets, man)
@@ -531,6 +532,37 @@ def ytown_add(gear, assets, man):
     yt["folk"].update(add["folk"])
     yt["towns"] = add["towns"]
     print(f"{len(add['towns'])} towns, {len(add['areas'])} areas, {n} pictures from ytown_add")
+
+
+def ymuhan_add(gear, assets, man):
+    """무한장 (2026-12-06, GEAR_DIR/ymuhan_add/: tools/yeon_muhan.py): 로비 땅 그림·작은 지도·건물·무두와 무천 그림을 assets/ytown에,
+    로비의 걷는 칸을 매니페스트 ui.ytown.areas에, 사람 그림을 ui.ytown.folk에, 문·사람 자리·건물을 ui.ytown.muhan에; 싸움방 중앙무한장의
+    조각(ywar/muhan_mid_*)과 걷는 칸을 ywar에 (ywar_add처럼 webp로). ytown_add 뒤에 (그것이 towns를 새로 둔다)."""
+    ma = os.path.join(gear, "ymuhan_add")
+    ip = os.path.join(ma, "index.json")
+    yt = man.get("ui", {}).get("ytown")
+    if not os.path.isfile(ip) or not yt:
+        return
+    add = json.load(open(ip, encoding="utf-8"))
+    d = os.path.join(assets, "ytown")
+    os.makedirs(d, exist_ok=True)
+    for f in sorted(os.listdir(os.path.join(ma, "ytown"))):
+        if f.endswith(".png"):
+            shutil.copyfile(os.path.join(ma, "ytown", f), os.path.join(d, f))
+    yt["areas"].update(add["areas"])
+    yt["folk"].update(add["folk"])
+    yt["muhan"] = add["muhan"]
+    wa = os.path.join(ma, "ywar")
+    wi = json.load(open(os.path.join(wa, "index.json"), encoding="utf-8"))
+    wdir = os.path.join(assets, "ywar")
+    os.makedirs(wdir, exist_ok=True)
+    for war, v in wi.items():
+        for n in os.listdir(wa):
+            if n.startswith(war + "_") and n.endswith(".png"):
+                ground_webp(os.path.join(wa, n), os.path.join(wdir, n[:-4] + ".webp"))
+        v["ext"] = "webp"
+        man.setdefault("ywar", {})[war] = v
+    print(f"무한장: {len(add['areas'])} area, {len(add['folk'])} folk, {len(wi)} room from ymuhan_add")
 
 
 def ext_props_add(gear, assets, man):

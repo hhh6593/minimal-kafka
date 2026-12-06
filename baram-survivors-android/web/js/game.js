@@ -696,6 +696,7 @@ function townPics(area) {
     const sp = T && T.x !== undefined && T.area === area ? [T.x, T.y] : townSpawn();
     for (const c of townChunks(area, a, sp[0] - VW / 2, sp[1] - VH / 2, VW, VH, 256)) out.push(c[2]);
   } else out.push(`ytown/${area}.png`);
+  if (T && T.town && area === townHub() && muhanBldAt()) out.push('ytown/muhan_bld.png'); // (무한장's building)
   for (const n of townFolkAll()) {
     if (n.area !== area) continue;
     if (n.look && yt.folk[n.look]) out.push(`ytown/${n.look}.png`);
@@ -6476,8 +6477,10 @@ function update(dt) {
   moveEnemies(dt);
   const fxHero0 = G.fxs.length; // (레이드에서 내 기술 이펙트: the pictures the hero's own casts put up from here — heroFxTag)
   heroBusy = true;
-  if (!G.dead) {
-    const chain = chainSkills();
+  // 무한장: a watcher casts nothing and strikes no one
+  const mhWatch = G.war && G.war.muhan && !G.war.joined;
+  if (!G.dead && !mhWatch) {
+    const chain = G.manual ? [] : chainSkills();
     // 투명's 잠행 (AMBUSH): the blows wait for the 암습; a 투명 run out unspent is simply over.
     if (G.ambush && !(G.buffs.stealth > G.t)) G.ambush = null;
     const stalk = G.ambush;
@@ -6490,6 +6493,7 @@ function update(dt) {
         * (runCdK || 1) // (직업별 손맛 이동 사격: data.js CLASS_FEEL runCd)
         * traitHaste(); // 광폭화 (마도사 직업 특성)
       if (s.queued) continue; // (in the 시전 대기열: its wait runs on below zero — what it owes)
+      if (G.manual && mhManual(s, sit)) continue; // (무한장: pressed by hand, #mh-bar)
       // A spell in the 기술 연계 waits, ready, for the others of the chain.
       if (chain.includes(s) && !stalk) {
         s.timer = Math.max(0, s.timer);
@@ -16043,6 +16047,7 @@ function utilWait() {
 }
 function castUtil() {
   if (!G || G.over || G.dead || G.paused || G.choosing || !utilHere() || utilWait() > 0) return false;
+  if (G.war && G.war.muhan && !G.war.joined) return false; // (무한장: a watcher)
   const p = G.player, id = utilOf(G.cls), U = UTIL[id];
   if (G.war) War.moved();
   switch (id) {
@@ -16107,6 +16112,7 @@ function syncUtil() {
 
 function castUlt() {
   if (!G || G.over || G.dead || G.paused || G.choosing) return;
+  if (G.war && G.war.muhan && !G.war.joined) return; // (무한장: a watcher)
   const p = G.player;
   if (p.mp < p.maxMp || ultWait() > 0) return;
   G.ultAt = G.t;
@@ -16659,6 +16665,7 @@ function townWaysFix() {
     for (const [c, r] of f.open || []) setTile(m, c, r, '.');
     for (const [c, r] of f.shut || []) setTile(m, c, r, '#');
   }
+  muhanWays(yt, setTile); // 무한장: its building in the hub's walk grid, its door and the lobby's way out
 }
 /** A town is open: 국내성 always; the others once so many hunting grounds are conquered (and the build has them). */
 function townOpen(id) {
@@ -16718,7 +16725,6 @@ const PORTAL_ROW = [
   { tab: 'training', label: '수련장', sub: '기술 시험', tint: 'hue-rotate(95deg) saturate(1.5) brightness(1.1)' },
 ];
 const PORTAL_FX = 'k_rp_gate';
-const ARENA_TINT = 'hue-rotate(-60deg) saturate(2) brightness(1.2)'; // (투기장's gate: a hot red-orange swirl)
 let portalCache = null;
 const townGateCache = new Map();
 /** The ways out of the town the hero is in (cached per build and town). */
@@ -16729,8 +16735,8 @@ function townPortals() {
   const td = townDef();
   if (td) {
     let c = townGateCache.get(T.town);
-    if (!c) townGateCache.set(T.town, (c = td.gates.concat(ARENA_GATES[T.town] && M.ywar && M.ywar[ARENA.map] ? [{ tab: 'arena', label: '투기장', sub: '겨루기', ...ARENA_GATES[T.town] }] : []).map(g => ({ tab: g.tab, label: g.label, sub: g.sub || '', x: g.x, y: g.y, r: g.art === 'statue' ? 26 : 30, art: g.art,
-      tint: g.tab === 'arena' ? ARENA_TINT : g.tab.startsWith('town:') ? TOWN_ROAD_TINT : (PORTAL_ROW.find(p => p.tab === g.tab) || {}).tint || null }))));
+    if (!c) townGateCache.set(T.town, (c = td.gates.map(g => ({ tab: g.tab, label: g.label, sub: g.sub || '', x: g.x, y: g.y, r: g.art === 'statue' ? 26 : 30, art: g.art,
+      tint: g.tab.startsWith('town:') ? TOWN_ROAD_TINT : (PORTAL_ROW.find(p => p.tab === g.tab) || {}).tint || null }))));
     return c;
   }
   if (portalCache) return portalCache;
@@ -17733,7 +17739,6 @@ function drawLifeActorIn(a, now) {
   ctx.font = '8px G7';
   ctx.textAlign = 'center';
   outline(a.guild ? `[${a.guild}] ${a.name}` : a.name, a.x, a.y + 10, a.guild ? '#9fe0ff' : a.kind === 'hero' ? '#e6f0ff' : '#c8e0ff');
-  if (a.arenaF && !a.dead) arenaBar(a.x, a.y + 13, a.hp / a.hpMax, a.hp < a.hpMax * 0.3 ? '#ff4a3a' : '#ff9a5a');
   let up = top;
   if (a.title && titlesShown(true)) up += drawTitle(a.title, a.x, a.y - top, true) + 2;
   const ic = lifeIconPic(a);
@@ -17984,7 +17989,7 @@ Object.assign(LIFE_SCENES, {
       [0, 'say', lifeLine('newbie.thanks', nb), 1.6], [0, 'face', 2], [2, 'say', lifeLine('newbie.tip', v2), 2.2], [0, 'say', lifeLine('newbie.thanks', nb), 1.6],
       [[1, 2], 'go'], [0, 'wait', 1.2], [[0], 'go']];
   },
-  // 결투 신청: two fall out, one asks for a duel in the 투기장; a third comes to watch; off they go (or not).
+  // 결투 신청: two fall out, one asks for a duel in the 무한장; a third comes to watch; off they go (or not).
   duel(sc) {
     const a = lifeActor('hero'), b = lifeActor('hero'), w = lifeActor('hero');
     lifeEnter(sc, a, 0); lifeEnter(sc, b, 1);
@@ -18139,6 +18144,7 @@ function townFolkAll() {
     if (!(M.yunit && M.yunit[g.unit])) return;
     out.push({ id: 'grd' + i, name: g.name, label: g.name, x: g.x, y: g.y, area: g.area || td.hub, unit: g.unit, line: g.lines[i % g.lines.length], lines: g.lines, k: i, mute: true });
   });
+  for (const n of muhanFolk(T.town, td)) out.push(n); // 무한장: 무두 by its door, 무천 and the 열쇠교환상 in the lobby
   return (td.folkList = out);
 }
 
@@ -18160,9 +18166,11 @@ function goArea(area, x, y, fdy) {
   // Arrived on a warp floor: it takes the hero nowhere until stepped off.
   T.warpLock = true;
   audio && audio.play('enter');
+  if (area === MUHAN_HALL) picWarm(townPics(area));
+  muhanUi(); // (무한장 로비: the bar names it)
 }
 
-function enterTown(cls, town) {
+function enterTown(cls, town, at) {
   chosenClass = cls;
   town = town || settings.town || 'gungnae';
   if (!townOpen(town)) town = 'gungnae';
@@ -18212,7 +18220,9 @@ function enterTown(cls, town) {
   walletShown = '';
   townWallet();
   $('#town-name').textContent = `${TOWN_INFO[town].name} (${cls.name})`;
-  arenaUi();
+  // (무한장: back from the fight room, into its lobby)
+  if (at && at.area && yt && yt.areas[at.area]) { goArea(at.area, at.x, at.y, at.fdy || 1); picWarm(townPics(at.area)); }
+  muhanUi();
 }
 
 function townBlocked(x, y) {
@@ -18220,9 +18230,8 @@ function townBlocked(x, y) {
   if (m) {
     const tx = Math.floor(x / m.tile), ty = Math.floor((y - 2) / m.tile);
     if (tx < 0 || ty < 0 || tx >= m.cols || ty >= m.rows || m.walk[ty][tx] !== '.') return true;
-    // 투기장: the ring is closed to the hero watching, and holds the hero fighting; the watchers stand in the way
-    if (T.area === 'arena' && T.arena) return arenaInRing(x, y) !== !!T.arena.joined || T.arena.stands.some(n => Math.abs(n.x - x) < 14 && y > n.y - 14 && y < n.y + 6)
-      || (T.arena.joined && T.arena.f.some(n => !n.dead && Math.abs(n.x - x) < 24 && Math.abs(n.y - y) < 13 && Math.hypot(n.x - x, n.y - y) < Math.hypot(n.x - T.x, n.y - T.y)));
+    // 무한장 로비: its players stand in the way as the folk do
+    if (T.area === MUHAN_HALL && T.mh && T.mh.crowd.some(n => Math.abs(n.x - x) < 14 && y > n.y - 14 && y < n.y + 6)) return true;
     // The guardian statue stands on its base: the hero walks up to it, not through it.
     if (T.area === townHub() && townPortals().some(pt => pt.art === 'statue' && Math.abs(pt.x - x) < 16 && y < pt.y - 12 && y > pt.y - 40)) return true;
     return T.folk.some(n => Math.abs(n.x - x) < 14 && y > n.y - 14 && y < n.y + 6);
@@ -18235,7 +18244,6 @@ function townBlocked(x, y) {
 /** A portal's gate opens the hunting grounds of its region, its tab chosen. */
 function openPortal(tab) {
   if (tab === 'training') return startTraining(T ? T.cls : chosenClass);
-  if (tab === 'arena') return enterArena();
   if (tab.startsWith('town:')) return goTown(tab.slice(5));
   showScreen('stages');
   const b = document.querySelector(`#map-tabs button[data-map="${tab}"]`);
@@ -18259,6 +18267,9 @@ function townWarps() {
     }
   } else {
     const ex = exits[T.area];
+    // 무한장 로비: the 중앙무한장 door, into the fight room
+    const md = T.area === MUHAN_HALL && muhanDef() && muhanDef().hall.doors.muhan_mid;
+    if (md && on(md.x, md.y)) hit = () => muhanRoom();
     if (ex && on(ex.x, ex.y)) {
       const d = townDoors().find(dd => dd.to === T.area);
       // (부여성 대장간: 40px under its door was the fence's post, the hero stuck on it: the nearest open ground off the door)
@@ -18275,7 +18286,9 @@ function townWarps() {
 }
 
 function updateTown(dt) {
-  const [dx, dy] = T.dead > 0 ? [0, 0] : input(); // (투기장: downed, the hero lies a moment)
+  // (무한장: downed in the fight room, the hero wakes in the lobby lying a moment)
+  if (T.mhWake > 0) T.mhWake -= dt;
+  const [dx, dy] = T.mhWake > 0 ? [0, 0] : input();
   T.moving = !!(dx || dy);
   if (T.moving) {
     T.fdx = dx;
@@ -18293,8 +18306,7 @@ function updateTown(dt) {
   if (!T) return; // a gate taken (the training ground) leaves the town
   updateWalkers(dt);
   lifeTick(dt);
-  if (T.area === 'arena') arenaTick(dt);
-  if (!T) return;
+  if (T.area === MUHAN_HALL) muhanLobbyTick(dt);
   updateCosPet(T, T, T.cls.id, dt, (TILE / 0.24) * (T.cls.speed / 70));
   townTiger(dt);
   townWallet();
@@ -18598,7 +18610,7 @@ function townMinimapRect() {
   return { x: canvas.width - w - 10 * d, y: 34 * d, w, h, d };
 }
 function drawTownMinimap() {
-  const a = townArea(), r = townMinimapRect(), im = a && !a.arena && pic(`ytown/mm_${T.area}.png`); // (투기장: no small map, its record instead)
+  const a = townArea(), r = townMinimapRect(), im = a && pic(`ytown/mm_${T.area}.png`);
   if (!r || !im || !im.width) return;
   const v = mmView('town'), d = r.d;
   ctx.save();
@@ -18652,7 +18664,7 @@ function townChunks(area, a, x, y, w, h, pad) {
   const c = a.chunk, out = [];
   const x0 = Math.max(0, Math.floor((x - pad) / c)), x1 = Math.min(Math.ceil(a.w / c) - 1, Math.floor((x + w + pad - 1) / c));
   const y0 = Math.max(0, Math.floor((y - pad) / c)), y1 = Math.min(Math.ceil(a.h / c) - 1, Math.floor((y + h + pad - 1) / c));
-  const pre = a.pre || `ytown/${area}_`, ext = a.ext || 'png'; // (투기장: the war's field, its own chunks)
+  const pre = a.pre || `ytown/${area}_`, ext = a.ext || 'png';
   for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) out.push([cx, cy, `${pre}${cx}_${cy}.${ext}`]);
   return out;
 }
@@ -18679,24 +18691,14 @@ function drawTown(now) {
   const yt = M.ui.ytown, area = townArea();
   const map = yt ? null : pic('ui/town.png');
   const mw = yt ? area.w : M.ui.town.w, mh = yt ? area.h : M.ui.town.h;
-  // In the 투기장 stands the view leans down onto the ring, so a watcher sees the fight and not the wall behind.
-  // It leans toward where the fighters are, but never so far that the watcher leaves the view.
-  let ldx = 0, ldy = 0;
-  if (T.arena && !T.arena.joined && !townArenaRingAt(T.x, T.y)) {
-    let n = 0, sx = 0, sy = 0;
-    for (const f of T.arena.f) if (!f.dead) { sx += f.x; sy += f.y; n++; }
-    if (n) {
-      ldx = Math.max(-VW * 0.3, Math.min(VW * 0.3, (sx / n - T.x) * 0.7));
-      ldy = Math.max(0, Math.min(VH * (T.moving ? 0.25 : 0.42), (sy / n - T.y) * 0.8));
-    }
-  }
-  // ...and never so far that the watcher goes up under the town's bar and the record strip (its head and 칭호 below them)
-  if (T.area === 'arena') ldy = Math.max(0, Math.min(ldy, VH / 2 + 30 - townHeadBottom() - 72));
+  const ldx = 0, ldy = 0;
   T.camLx = (T.camLx || 0) + (ldx - (T.camLx || 0)) * 0.08;
   T.camLy = (T.camLy || 0) + (ldy - (T.camLy || 0)) * 0.08;
   let camX = Math.round(T.x - VW / 2 + T.camLx), camY = Math.round(T.y - 30 - VH / 2 + T.camLy);
   camX = VW >= mw ? Math.round((mw - VW) / 2) : Math.max(0, Math.min(mw - VW, camX));
   camY = VH >= mh ? Math.round((mh - VH) / 2) : Math.max(0, Math.min(mh - VH, camY));
+  // 무한장 로비: the hero's head (and its 칭호) never under the town's bar and the 명예 strip: the view slides past the hall's top
+  if (T.area === MUHAN_HALL) camY = Math.min(camY, Math.round(T.y - 84 - townHeadBottom()));
   // Kept for a tap on someone (tapTown).
   T.camX = camX;
   T.camY = camY;
@@ -18714,11 +18716,12 @@ function drawTown(now) {
       else if (pt.art !== 'statue') drawWayOut(pt, now);
       else if (pt.sub !== undefined) drawPortalFx(pt.x, pt.y - 6, 70, pt.tint, now, false);
       for (const d of townDoors()) {
-        if (d.area !== T.area || !seen(d.x, d.y)) continue;
+        if (d.area !== T.area || d.muhan || !seen(d.x, d.y)) continue; // (무한장's: over its building, muhanBodies)
         if (!d.pt) d.pt = { x: d.x, y: d.y + 4, label: d.label, door: true };
         drawWayOut(d.pt, now);
       }
     } else if (townExits()[T.area]) {
+      if (T.area === MUHAN_HALL) drawMuhanDoors(now);
       const ex = townExits()[T.area];
       if (!ex.pt) ex.pt = { x: ex.x, y: ex.y + 4, label: townDef() ? '밖으로' : '장터로', door: true };
       drawWayOut(ex.pt, now);
@@ -18730,10 +18733,8 @@ function drawTown(now) {
     for (const w of T.walkers) bodies.push(w);
     for (const a of lifeActors()) bodies.push(a);
   }
-  if (T.arena && T.area === 'arena') {
-    for (const a of arenaBodies(T.arena)) bodies.push(a);
-    drawWayOut(T.arena.gatePt || (T.arena.gatePt = { x: ARENA.gate[0], y: ARENA.gate[1] + 4, label: '마을로', door: true }), now);
-  }
+  if (yt) muhanBodies(bodies);
+  if (T.area === MUHAN_HALL && T.mh) for (const a of T.mh.crowd) bodies.push(a);
   bodies.sort((a, b) => a.y - b.y);
   // (국내성 다시: a big town's people off the screen are not drawn)
   const offX0 = camX - 90, offX1 = camX + VW + 90, offY0 = camY - 30, offY1 = camY + VH + 140;
@@ -18752,6 +18753,14 @@ function drawTown(now) {
       drawWayOut(b.statue, now);
       continue;
     }
+    if (b.mhBld) {
+      drawMuhanBld();
+      continue;
+    }
+    if (b.mhDoor) {
+      drawWayOut(b.mhDoor, now);
+      continue;
+    }
     if (b.cpet) {
       drawCosPet(ctx, b.cpet);
       continue;
@@ -18763,7 +18772,7 @@ function drawTown(now) {
     if (b.hero) {
       // In town too, the hero in 연's own figure, in the gear it has on.
       if (progress.sealAura && progress.sealAuraOn !== false) sealAura(T.x, T.y, now); // (옥새 문양, 마을에서도)
-      drawYhero2(T.cls, savedGear(T.cls), T, T.x, T.y, T.dead > 0 ? 'dead' : T.poseT > 0 ? (T.cast ? 'cast' : 'attack') : T.moving ? 'walk' : 'idle', 1);
+      drawYhero2(T.cls, savedGear(T.cls), T, T.x, T.y, T.mhWake > 0 ? 'dead' : T.poseT > 0 ? (T.cast ? 'cast' : 'attack') : T.moving ? 'walk' : 'idle', 1);
       continue;
     }
     const n = b.n;
@@ -18790,7 +18799,6 @@ function drawTown(now) {
     outline(n.label, n.x, n.y + 10, n === T.near || (T.near && T.near.id === n.id) ? '#ffe070' : '#efe3c2');
   }
   if (yt && T.area === townHub()) drawLifeMarks();
-  if (T.arena && T.area === 'arena') drawArenaMarks(now);
   // 칭호 over the hero's head (titles.js), over everyone standing in front of it
   if (titlesShown(true)) drawTitle(heroTitle(), T.x, T.y - 52);
   if (T.near) {
@@ -18800,7 +18808,7 @@ function drawTown(now) {
   }
   if (T.mark && T.mark.area === T.area) drawTownMark(camX, camY, now);
   if (yt) drawTownMinimap();
-  if (T.arena && T.area === 'arena') drawArenaHud();
+  if (T.area === MUHAN_HALL) muhanHud();
 }
 /** The town's pointed place (townMark): a bobbing arrow over it on the screen, or at the screen's edge toward it, with its name. */
 function drawTownMark(camX, camY, now) {
@@ -18833,436 +18841,363 @@ window.__townWalk = (x, y) => !townBlocked(x, y);
 window.__townPortals = () => townPortals().map(p => ({ label: p.label, x: p.x, y: p.y, tint: p.tint }));
 window.__townDoors = () => townDoors().map(d => ({ area: d.area, x: d.x, y: d.y, to: d.to, label: d.label, exit: townExits()[d.to] }));
 
-// ---------------------------------------------------------------- 투기장 (2026-12-05, 사용자 "투기장도 추가해줘, 들어가면 npc끼리 싸우고
-// 있고 당연히 나도 같이 싸울 수 있게, 원작 바람의나라 참고")
-// 바람의나라's 국내성 and 부여성 had a 투기장: a walled yard where anyone could fight anyone, watched from its edge. Here it is 연's own
-// 백호성 정전 마당 (the war's 백호 난투 field, tools/yeon_war.py 'nanjeon': assets/ywar, no new pictures), its stone yard below the
-// hall the ring, the dark paving round it the stands. A place of the town (T.area 'arena', walked with the town's own walking and
-// drawn with its bodies), not a run: nothing of a hunt is loaded and nothing is lost in it.
-//  - In the ring, ARENA.fighters fighters of mixed classes (연's class figures in plain gear, the wars' names and titles, a 전투력 급
-//    each) fight all against all: each picks the nearest foe (the one that struck it last first), a close fighter's class steps in
-//    and strikes, a far one keeps its distance and casts; now and then its class's own spell. A fighter downed lies a moment as
-//    연's ghost, is carried off, and a new challenger comes in from the stands; one that downs three in a row is cheered.
-//  - Round the ring, ARENA.stands watchers (the town's people: some players, some townsfolk) cheer, groan at a fall, and turn to
-//    the hero as the town's people do (heroReactLine).
-//  - The hero watches from the stands (the ring is closed to it) or steps in with 싸움에 끼기: then it is a fighter like the others,
-//    strikes the nearest by itself and its 기술 key strikes hard; the ring holds it till 빠지기. Downed, it is back in the stands at
-//    once, whole (nothing lost). Each fighter it downs pays a little 전 and counts toward its 연승 (progress.arena: its best, its
-//    downs); the best is kept.
-//  - Out by the gate at the yard's north end (or 마을로), back where it came in, on open ground facing away (townOpenNear).
-// Light: the fighters' and watchers' looks come from the town's pool (lifeLook), their blows' pictures are the common hit sparks
-// (pinned at boot) and one spell a class, the thinking a few times a second.
-const ARENA = {
-  map: 'nanjeon', fighters: 7, stands: 14,
-  ring: { x0: 238, x1: 1298, y0: 1030, y1: 1468 }, // (world px of the yard's light stone, feet)
-  gate: [752, 900], spawn: [752, 992], // (the gate at the yard's north end on the red carpet; in at the stands' front, the ring in sight)
-  gold: 30, goldStep: 10, goldMax: 90, // a down's 전: 30, +10 a 연승 step, at most 90
+// ---------------------------------------------------------------- 무한장 (2026-12-06, 사용자 "무한장 컨셉으로 가고 맵의 구조도 맞춰줘. 무한장
+// 건물도 따로 있어야할거 같고 들어가면 무한장 로비가 있고 싸울수 있는 방으로 한번더 들어가야할 거임")
+// 연's 국내성 has the 무한장 at its north-east (@WARP_2025 → chip_kow_guknesung_infinite1, 「무한장」): a building of its own, inside it
+// the lobby (무천 the manager, the 열쇠교환상, the rankers' statues) and, along the lobby's north wall, the doors of its rooms:
+// 부무한장, 중앙무한장, 문파대결장, 무한장 준비실, and 소무한장 on the east. Here (tools/yeon_muhan.py, assets ytown/ and ywar/):
+//  - The building: 연's own 무한장 house (its event map's tiles) set on open ground of 국내성 and 부여성 (MUHAN_BLD, the hub's tiles),
+//    drawn among the town's bodies, its walls patched into the hub's walk grid (what is drawn is what blocks); its door into
+//    the lobby. 무두 (연's Unit_334, "더 강한 자와 겨루길 원하는가?") stands by it.
+//  - The lobby: 연's infinite1, its own walk grid; 무천 and the 열쇠교환상 where 연 has them, a few players standing about. The
+//    중앙무한장 door is open (into the fight room, war.js startMuhan); the other rooms' doors are drawn shut.
+//  - The fight room is a run (war.js 무한장): a free-for-all always on, watched until 전투 참여; downed, back here in the lobby.
+//  - 명예 등급 (연's ArenaConfig: ArenaTierRatingTable and the ArenaRewardTitle names): 명예 점수 from 1000, each foe downed in
+//    the fight worth K × (1 − E) by Elo (E: the chance the hero had, by the foe's 전투력 over its own), K by the tier as 연's
+//    table. Nothing is lost on a fall. The tiers 2 to 8 are titles (titles.js) once reached.
+const MUHAN_BLD = { gungnae: [60, 111], buyeo: [31, 30] }; // (the building's top-left tile in the hub: open ground off the roads)
+const MUHAN_TIERS = [
+  { at: 1000, name: '수련자', k: 40 }, { at: 1500, name: '도전자', k: 40 }, { at: 2000, name: '결투자', k: 32 }, { at: 2500, name: '승부사', k: 32 },
+  { at: 3000, name: '결투에 굶주린', k: 32 }, { at: 4000, name: '명예로운 승부사', k: 16 }, { at: 5000, name: '전투의 악귀', k: 16 }, { at: 6000, name: '무한장의 패자', k: 16 },
+];
+const MUHAN_HALL = 'muhan_hall';
+const MUHAN_CROWD = 7;
+const MUHAN_LINES = {
+  mudu: ['더 강한 자와 겨루길 원하는가?', '용감한 도전자군! 이 곳에 무슨일로 왔는가?', '무한장? 수행자들이 강함을 겨루는 곳이지.'],
+  mucheon: ['이곳은 무한장이라고 하네.', '무한장은 다른 수행자와 결투를 하는 곳이다.', '승패에 따라 명예 등급이 결정된다. 명예 등급이 높으면 아주 좋은 보상을 얻을 수 있지.', '나는 무한장의 관리자, 무천이라고 한다.'],
+  mhkey: ['열쇠를 바꾸러 왔나?', '무한장 열쇠는 나에게 맡기게.'],
 };
-// a town's gate to the 투기장 (the town lists have none: set by hand on open ground off the other gates)
-const ARENA_GATES = { gungnae: { x: 1620, y: 3650 }, buyeo: { x: 1216, y: 1584 } };
-const ARENA_RANGED = new Set(['mage', 'poet', 'archer', 'magus', 'celestial']);
-const ARENA_HITS = ['h_ml_slash', 'h_ml_cross', 'h_ml_thrust', 'h_ml_punch', 'h_hit_attack', 'h_hit_6'];
-const ARENA_SHOTS = { mage: 'h_hit_fire', poet: 'h_hit_light', archer: 'h_hit_attack', magus: 'h_hit_light', celestial: 'h_hit_light' };
-/** The 투기장 as a town area (made once from the war's field): its walk grid, its picture's chunks. */
-function arenaArea() {
-  const yt = M.ui.ytown, w = M.ywar && M.ywar[ARENA.map];
-  if (!yt || !w) return null;
-  if (!yt.areas.arena) yt.areas.arena = { w: w.w, h: w.h, tile: TILE, cols: w.cols, rows: w.rows, walk: w.walk, chunk: w.chunk, pre: `ywar/${ARENA.map}_`, ext: w.ext || 'png', spawn: ARENA.spawn, arena: true };
-  return yt.areas.arena;
+const muhanDef = () => (M.ui.ytown && M.ui.ytown.muhan) || null;
+const muhanHere = (town = T && T.town) => !!(muhanDef() && MUHAN_BLD[town] && M.ui.ytown.areas[MUHAN_HALL] && M.ywar && M.ywar.muhan_mid);
+/** The building's top-left in the hub's pixels, or null where the town has none. */
+function muhanBldAt(town = T && T.town) {
+  const b = MUHAN_BLD[town], d = muhanDef();
+  return b && d ? [b[0] * d.bld.tile, b[1] * d.bld.tile] : null;
 }
-const arenaInRing = (x, y) => x >= ARENA.ring.x0 && x <= ARENA.ring.x1 && y >= ARENA.ring.y0 && y <= ARENA.ring.y1;
-/** The class's own spell picture (its first spell), for a fighter's big blow; null if the build has none. */
-function arenaSpellFx(cls) {
-  const sk = SKILLS[cls.start], fx = sk && (typeof sk.fx === 'string' ? sk.fx : null);
-  return fx && M.fx[fx] ? fx : null;
+/** The record (progress.muhan): 처치, 최고 연승, 명예 점수, the best tier, 참여, 사망. */
+function muhanRec() {
+  const r = progress.muhan || (progress.muhan = { ko: 0, best: 0, honor: 1000, bestTier: 0, joins: 0, deaths: 0 });
+  if (!(r.honor >= 1000)) r.honor = 1000;
+  return r;
 }
-/** A fighter's power by its 급 (0 초절정 … 6 입문) against the middle: 1.18 a step. */
-const arenaK = tierI => Math.pow(1.18, 4 - tierI);
-function arenaFighter(A) {
-  const look = lifeLook(), F = heroFame(), g = (Math.random() + Math.random() + Math.random() - 1.5) * 1.6; // (matched around the hero's own band)
-  const tierI = Math.min(6, Math.max(0, Math.round(F.tierI + g)));
-  const f = lifeActor('hero', { ...look, tierI, title: Math.random() < 0.7 ? lifeTitle(tierI <= 2) : null, reacted: true, arenaF: true });
-  const k = arenaK(tierI) * (0.9 + Math.random() * 0.2), ranged = ARENA_RANGED.has(f.cls.id);
-  Object.assign(f, { hpMax: Math.round(100 * k * (ranged ? 0.85 : 1.1)), atk: (ranged ? 8 : 9.5) * k, ranged, reach: ranged ? 170 : 44, cd: ranged ? 1.25 : 0.85,
-    atkT: Math.random(), spT: 3 + Math.random() * 4, thinkT: Math.random() * 0.3, foe: null, lastBy: null, streak: 0, speed: f.cls.speed || 70, spell: arenaSpellFx(f.cls) });
-  f.hp = f.hpMax;
-  // in from a side of the ring
-  const R = ARENA.ring, side = Math.random() < 0.5;
-  // (near the middle, where the stands look: the yard is wider than a phone's view)
-  const mid = ARENA.gate[0], half = 300;
-  f.x = side ? (Math.random() < 0.5 ? mid - half : mid + half) : mid - half + Math.random() * half * 2;
-  f.y = side ? R.y0 + 50 + Math.random() * 200 : R.y0 + 300 + Math.random() * 40;
-  if (A) arenaUnstack(A, f);
-  return f;
-}
-/** Off anyone it was set down on (a newcomer): a little aside until it stands clear. */
-function arenaUnstack(A, f) {
-  for (let k = 0; k < 12; k++) {
-    if (!arenaBodies(A).some(o => o !== f && Math.abs(o.x - f.x) < 34 && Math.abs(o.y - f.y) < 20)) return;
-    f.x = Math.min(ARENA.ring.x1 - 8, Math.max(ARENA.ring.x0 + 8, f.x + (Math.random() * 2 - 1) * 70));
-    f.y = Math.min(ARENA.ring.y1 - 4, Math.max(ARENA.ring.y0 + 8, f.y + (Math.random() * 2 - 1) * 40));
+function muhanTierOf(honor) { let i = 0; while (i + 1 < MUHAN_TIERS.length && honor >= MUHAN_TIERS[i + 1].at) i++; return i; }
+/** The building, its door and the lobby's way out, set into the towns' lists once (townWaysFix). */
+function muhanWays(yt, setTile) {
+  const d = yt.muhan;
+  if (!d) return;
+  for (const [town, at] of Object.entries(MUHAN_BLD)) {
+    const td = yt.towns && yt.towns[town], hub = td && yt.areas[td.hub];
+    if (!hub || !yt.areas[MUHAN_HALL] || !(M.ywar && M.ywar.muhan_mid)) continue;
+    d.bld.block.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] === '#') setTile(hub, at[0] + c, at[1] + r, '#'); });
+    const x = at[0] * d.bld.tile + d.bld.door[0], y = at[1] * d.bld.tile + d.bld.door[1];
+    // (the door's own tile and the two below it open: the way in)
+    for (const r of [0, 1, 2]) setTile(hub, Math.floor(x / d.bld.tile), Math.floor((y - 2) / d.bld.tile) + r, '.');
+    td.doors.push({ area: td.hub, x, y, to: MUHAN_HALL, label: '무한장', muhan: true });
+    td.exits[MUHAN_HALL] = { x: d.hall.doors.out.x, y: d.hall.doors.out.y };
   }
 }
-/** The watchers' places round the ring: the top row of the stands and the two sides (feet), some 64px apart. */
-function arenaStandSpots() {
-  const R = ARENA.ring, out = [];
-  for (let x = R.x0 + 40; x <= R.x1 - 40; x += 72) if (Math.abs(x - ARENA.gate[0]) > 70) out.push([x, R.y0 - 34]);
-  for (let y = R.y0 + 40; y <= R.y1 - 30; y += 64) { out.push([R.x0 - 78, y]); out.push([R.x1 + 56, y]); }
+/** 무두 by the building's door, 무천 and the 열쇠교환상 in the lobby (townFolkAll). */
+function muhanFolk(town, td) {
+  const d = muhanDef(), at = muhanBldAt(town);
+  if (!at || !muhanHere(town)) return [];
+  const f = d.hall.folk, out = [];
+  out.push({ id: 'mudu', name: '무두', label: '무두', x: at[0] + d.bld.door[0] - 64, y: at[1] + d.bld.door[1] + 18, area: td.hub, look: 'g_mudu', line: MUHAN_LINES.mudu[0], lines: MUHAN_LINES.mudu, k: 0 });
+  if (f.mucheon) out.push({ id: 'mucheon', name: '무천', label: '무천', x: f.mucheon.x, y: f.mucheon.y, area: MUHAN_HALL, look: f.mucheon.look, line: MUHAN_LINES.mucheon[0], lines: MUHAN_LINES.mucheon, k: 0 });
+  if (f.keyman) out.push({ id: 'mhkey', name: '열쇠교환상', label: '열쇠교환상', x: f.keyman.x, y: f.keyman.y, area: MUHAN_HALL, look: f.keyman.look, line: MUHAN_LINES.mhkey[0], lines: MUHAN_LINES.mhkey, k: 0 });
   return out;
 }
-function townArenaRingAt(x, y) { const R = ARENA.ring; return x > R.x0 && x < R.x1 && y > R.y0 && y < R.y1; }
-function arenaStart() {
-  const A = { f: [], stands: [], fx: [], pops: [], downs: [], newT: 0, cheerT: 2, chatT: 4, t: 0, joined: false, streak: 0 };
-  const spots = arenaStandSpots().sort(() => Math.random() - 0.5);
-  for (let i = 0; i < Math.min(ARENA.stands, spots.length); i++) {
-    const s = lifeActor('hero', { arenaS: true, reacted: false });
-    // (a few of the town's own people among them: they talk as townsfolk)
-    if (i % 5 === 4) { s.pz = 'npc'; s.name = lifeRnd(['구경꾼 ', '장사꾼 ', '늙은 무사 ']) + aiName(); s.guild = null; }
-    [s.x, s.y] = spots[i];
-    s.fdx = 0; s.fdy = s.y < ARENA.ring.y0 ? 1 : 0;
-    if (!s.fdy) s.fdx = s.x < ARENA.ring.x0 ? 1 : -1;
-    s.mdx = s.fdx; s.mdy = s.fdy;
-    A.stands.push(s);
-  }
-  for (let i = 0; i < ARENA.fighters; i++) A.f.push(arenaFighter(A));
-  return A;
+/** The building among the hub's bodies (drawn at its foot's row: before it the hero is in front, behind it behind), its door's swirl over it. */
+function muhanBodies(bodies) {
+  const at = muhanBldAt();
+  if (!at || T.area !== townHub() || !muhanHere()) return;
+  const d = muhanDef();
+  bodies.push({ mhBld: true, x: at[0] + d.bld.w / 2, y: at[1] + d.bld.foot });
+  const door = townDoors().find(dd => dd.muhan);
+  if (door) bodies.push({ mhDoor: door.pt || (door.pt = { x: door.x, y: door.y + 4, label: door.label, door: true }), x: door.x, y: at[1] + d.bld.foot + 0.5 });
 }
-const arenaBodies = A => A.f.concat(A.stands);
-/** Into the 투기장 from the town (its gate or the menu): where the hero was is kept for the way back. */
-function enterArena() {
-  if (!T || T.area === 'arena') return false;
-  const a = arenaArea();
-  if (!a) { say('이 판에는 투기장 그림이 없습니다.', 'sys'); return false; }
-  T.arenaBack = { area: T.area, x: T.x, y: T.y };
-  T.area = 'arena';
-  T.folk = [];
-  T.near = null;
-  $('#talk').hidden = true;
-  T.arena = arenaStart();
-  T.x = ARENA.spawn[0];
-  T.y = ARENA.spawn[1];
-  T.fdx = 0; T.fdy = 1;
-  T.warpLock = true;
-  T.dead = 0;
-  for (const id of new Set(CLASSES.map(arenaSpellFx).filter(Boolean))) fxPic(id); // (the classes' spells, loaded as they are first drawn)
-  picWarm([0, 1].flatMap(cx => [0, 1].map(cy => `${a.pre}${cx}_${cy}.${a.ext}`)));
-  arenaUi();
-  audio && audio.play('enter');
-  say('투기장에 들어왔습니다. 싸움에 끼려면 "싸움에 끼기"를 누르세요.', 'sys');
-  return true;
+function drawMuhanBld() {
+  const at = muhanBldAt(), im = pic('ytown/muhan_bld.png');
+  if (at && im && im.width) ctx.drawImage(im, at[0], at[1]);
 }
-/** Back to the town, at the 투기장's gate (or where the hero was), on open ground. */
-function leaveArena() {
-  if (!T || T.area !== 'arena') return;
-  arenaSave(); T.camLx = T.camLy = 0;
-  const back = T.arenaBack || { area: townHub(), x: townSpawn()[0], y: townSpawn()[1] };
-  T.arena = null;
-  T.dead = 0;
-  T.poseT = 0;
-  T.flash = 0;
-  goArea(back.area, back.x, back.y, 1);
-  const gate = townPortals().find(p => p.tab === 'arena');
-  if (gate && back.area === townHub() && Math.hypot(back.x - gate.x, back.y - gate.y) < 80) {
-    const q = townOpenNear(gate.x, gate.y + 50, gate);
-    T.x = q[0]; T.y = q[1];
-  } else if (townBlocked(T.x, T.y)) { const q = townOpenNear(T.x, T.y); T.x = q[0]; T.y = q[1]; }
-  T.fdx = 0; T.fdy = 1;
-  arenaUi();
-}
-function arenaSave() {
-  const A = T && T.arena;
-  if (!A || !A.dirty) return;
-  A.dirty = false;
-  saveJson('bs_progress', progress);
-}
-/** Into the ring (or out of it, back to the stands). */
-function arenaJoin(on) {
-  const A = T && T.arena;
-  if (!A || A.joined === on) return;
-  const R = ARENA.ring, F = heroFame();
-  if (on) {
-    A.joined = true;
-    A.streak = 0;
-    A.hpMax = Math.round(100 * arenaK(F.tierI) * (ARENA_RANGED.has(T.cls.id) ? 0.9 : 1.15));
-    A.hp = A.hpMax;
-    A.atk = (ARENA_RANGED.has(T.cls.id) ? 9 : 10.5) * arenaK(F.tierI);
-    A.reach = ARENA_RANGED.has(T.cls.id) ? 170 : 56;
-    A.cd = ARENA_RANGED.has(T.cls.id) ? 1.1 : 0.75;
-    A.atkT = 0.3;
-    A.skT = 0;
-    T.x = Math.min(R.x1 - 10, Math.max(R.x0 + 10, T.x));
-    T.y = R.y0 + 30;
-    T.fdx = 0; T.fdy = 1;
-    const s = lifeRnd(A.stands);
-    if (s) { lifeFace(s, T); lifeSay(s, lifeLine('arena.heroJoin', s), 2.2); }
-    // a newcomer is called out: the two nearest turn on it
-    for (const f of A.f.filter(o => !o.dead).sort((p, q) => Math.hypot(p.x - T.x, p.y - T.y) - Math.hypot(q.x - T.x, q.y - T.y)).slice(0, 2)) { f.foe = T; f.thinkT = 2; }
-    say('투기장 싸움에 끼었습니다. 가까운 상대를 저절로 칩니다. 기술 단추로 세게 칠 수 있습니다.', 'sys');
-  } else {
-    A.joined = false;
-    T.y = R.y0 - 40;
-    T.x = Math.min(R.x1 - 30, Math.max(R.x0 + 30, T.x));
-    const q = townOpenNear(T.x, T.y);
-    T.x = q[0]; T.y = q[1];
-    T.fdx = 0; T.fdy = 1;
-    arenaSave();
-  }
-  arenaUi();
-}
-let arenaHudShown = ''; // (the record strip's last text: set again only when it changes)
-function arenaUi() {
-  const A = T && T.area === 'arena' ? T.arena : null;
-  $('#arena-ui').hidden = !A;
-  // the town's bar: in the 투기장 it names the 투기장, its record in the 다음 목표 line's place; out of it the town again
-  $('#town').classList.toggle('in-arena', !!A);
-  $('#arena-hud').hidden = !A;
-  if (T && T.cls) $('#town-name').textContent = `${A ? '투기장' : TOWN_INFO[T.town] ? TOWN_INFO[T.town].name : ''} (${T.cls.name})`;
-  arenaHudShown = '';
-  if (!A) return;
-  drawArenaHud();
-  $('#arena-join').textContent = A.joined ? '빠지기' : '싸움에 끼기';
-  $('#arena-skill').hidden = !A.joined;
-}
-$('#arena-join').onclick = () => { const A = T && T.arena; if (A) arenaJoin(!A.joined); };
-$('#arena-skill').onclick = () => arenaHeroSkill();
-$('#arena-out').onclick = () => leaveArena();
 
-/** A blow: its number over the one struck, its spark, the struck one jolted; down at 0. by: the striker (T for the hero). */
-function arenaHit(A, by, to, dmg, fx, big = false) {
-  dmg = Math.max(1, Math.round(dmg * (0.85 + Math.random() * 0.3)));
-  const crit = Math.random() < (big ? 0.25 : 0.1);
-  if (crit) dmg = Math.round(dmg * 1.8);
-  if (to === T) {
-    A.hp -= dmg;
-    T.flash = 0.12;
-  } else {
-    to.hp -= dmg;
-    to.jolt = 0.15;
-    to.lastBy = by;
+// ---- the lobby
+/** The lobby's players: standing about in twos and threes off the doors' row, now and then a word. */
+function muhanCrowd() {
+  const a = M.ui.ytown.areas[MUHAN_HALL], t = a.tile, out = [], d = muhanDef().hall;
+  const spots = [];
+  for (let r = 4; r < a.rows - 3; r++) for (let c = 2; c < a.cols - 2; c++) {
+    if (a.walk[r][c] !== '.' || a.walk[r - 1][c] !== '.' || a.walk[r + 1] && a.walk[r + 1][c] !== '.') continue;
+    const x = c * t + t / 2, y = r * t + t - 4;
+    if (Object.values(d.folk).some(f => Math.hypot(f.x - x, f.y - y) < 60)) continue;
+    if (Math.abs(x - d.doors.out.x) < 50 && y > 560) continue; // (the way in and out kept clear)
+    if (Math.abs(x - d.doors.muhan_mid.x) < 40 && y < 200) continue;
+    spots.push([x, y]);
   }
-  if (A.fx.length < 18) A.fx.push({ id: fx, x: to.x, y: to.y - (fx && fx.startsWith('h_ml') ? 22 : 18), t: 0, flip: by.x > to.x, k: big ? 1.15 : 0.85 });
-  if (A.pops.length < 24) A.pops.push({ x: to.x + (Math.random() * 2 - 1) * 6, y: to.y - 46, t: 0, text: String(dmg), col: to === T ? '#ff6a5a' : crit ? '#ffd040' : by === T ? '#ffffff' : '#ffe8c0', big: crit || big });
-  if (to === T) { if (A.hp <= 0) arenaHeroDown(A, by); return; }
-  if (to.hp <= 0 && !to.dead) arenaDown(A, to, by);
+  for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
+  for (const [x, y] of spots) {
+    if (out.length >= MUHAN_CROWD) break;
+    if (out.some(o => Math.hypot(o.x - x, o.y - y) < 70)) continue;
+    const s = lifeActor('hero', { reacted: false });
+    s.x = x; s.y = y;
+    s.fdx = Math.random() < 0.5 ? (x < a.w / 2 ? 1 : -1) : 0; s.fdy = s.fdx ? 0 : (Math.random() < 0.5 ? 1 : -1);
+    s.mdx = s.fdx; s.mdy = s.fdy;
+    s.title = s.title || (Math.random() < 0.5 ? lifeRnd(MUHAN_TIERS.slice(1, 6)).name : null);
+    out.push(s);
+  }
+  return out;
 }
-function arenaDown(A, f, by) {
-  f.dead = 2.6;
-  f.hp = 0;
-  f.moving = false;
-  f.say = null;
-  A.pops.push({ x: f.x, y: f.y - 64, t: 0, text: '쓰러짐!', col: '#ff9a5a', big: true });
-  const s = lifeRnd(A.stands);
-  if (s && !s.say) lifeSay(s, lifeLine('arena.ko', s), 1.8);
-  if (Math.random() < 0.6) lifeSay(f, lifeLine('arena.down', f), 1.6);
-  if (by === T) {
-    A.streak++;
-    const rec = progress.arena || (progress.arena = { downs: 0, best: 0, gold: 0 });
-    const g = Math.min(ARENA.goldMax, ARENA.gold + ARENA.goldStep * (A.streak - 1));
-    rec.downs++;
-    rec.best = Math.max(rec.best, A.streak);
-    rec.gold += g;
-    progress.gold = (progress.gold || 0) + g;
-    A.dirty = true;
-    A.pops.push({ x: T.x, y: T.y - 70, t: 0, text: `${A.streak}연승  +${g}전`, col: '#ffd27a', big: true });
-    const w = lifeRnd(A.stands);
-    if (w) { lifeFace(w, T); lifeSay(w, A.streak >= 3 && Math.random() < 0.6 ? lifeLine('arena.streak', w, { streak: A.streak }) : lifeLine('arena.heroKO', w), 2.2); }
-    if (A.streak % 3 === 0) arenaSave();
-  } else if (by && by.arenaF) {
-    by.streak++;
-    if (Math.random() < 0.5) lifeSay(by, lifeLine('arena.win', by), 1.6);
-    if (by.streak >= 3) { const w = lifeRnd(A.stands); if (w) lifeSay(w, lifeLine('arena.streak', w, { streak: by.streak }), 2.2); }
+function muhanLobbyTick(dt) {
+  if (!T.mh) T.mh = { crowd: muhanCrowd(), chatT: 2, shutSaid: '' };
+  const L = T.mh;
+  L.chatT -= dt;
+  if (L.chatT <= 0) {
+    L.chatT = 2.5 + Math.random() * 3;
+    const s = lifeRnd(L.crowd);
+    if (s && !s.say) { lifeSay(s, lifeLine(Math.random() < 0.7 ? 'muhan.idle' : 'muhan.cheer', s), 2.4); if (Math.random() < 0.4) { s.poseT = 0.3; s.cast = true; } }
   }
-}
-function arenaHeroDown(A, by) {
-  const w = lifeRnd(A.stands);
-  if (w) lifeSay(w, lifeLine('arena.heroDown', w), 2);
-  if (by && by.arenaF) by.streak++;
-  say(`투기장에서 쓰러졌습니다${A.streak ? ` (${A.streak}연승에서 멈춤)` : ''}. 잃은 것은 없습니다. 구경석으로 돌아갑니다.`, 'sys');
-  T.dead = 1.4; // (연's ghost a moment, then the stands)
-  A.hp = 0;
-}
-/** The hero's 기술: a hard blow on the nearest within reach, its class's own spell. */
-function arenaHeroSkill() {
-  const A = T && T.arena;
-  if (!A || !A.joined || T.dead || A.skT > 0) return;
-  const foe = arenaNearest(A, T, A.reach + 40);
-  if (!foe) return;
-  A.skT = 4;
-  lifeFace(T, foe);
-  T.poseT = 0.3; T.cast = true;
-  arenaHit(A, T, foe, A.atk * 2.6, arenaSpellFx(T.cls) || 'h_hit_light', true);
-  audio && audio.play('levelup');
-}
-function arenaNearest(A, from, r = 1e9) {
-  let best = null, bd = r;
-  for (const o of A.f) {
-    if (o === from || o.dead || o.delay > 0) continue;
-    // (a fighter's own pick leans to foes nearer the middle, so the brawl stays in front of the stands)
-    const d = Math.hypot(o.x - from.x, o.y - from.y) + (from !== T && r === 1e9 ? Math.abs(o.x - ARENA.gate[0]) * 0.5 + Math.max(0, o.y - ARENA.ring.y0 - 260) * 0.6 : 0);
-    if (d < bd) { bd = d; best = o; }
-  }
-  if (from !== T && A.joined && !T.dead) { const d = Math.hypot(T.x - from.x, T.y - from.y) * 0.9; if (d < bd) best = T; }
-  return best;
-}
-/** One fighter's think: its foe (its last striker first, else the nearest), where it wants to stand. */
-function arenaThink(A, f) {
-  const alive = o => o && (o === T ? A.joined && !T.dead : !o.dead && A.f.includes(o));
-  if (alive(f.lastBy) && Math.random() < 0.7) f.foe = f.lastBy;
-  else if (!alive(f.foe) || Math.random() < 0.25) f.foe = arenaNearest(A, f);
-  f.thinkT = 0.35 + Math.random() * 0.2;
-}
-function arenaTick(dt) {
-  const A = T.arena;
-  if (!A) return;
-  A.t += dt;
-  if (T.flash > 0) T.flash -= dt;
-  const R = ARENA.ring;
-  // the hero: its ghost a moment, then the stands; its own blows while it is in
-  if (T.dead > 0) {
-    T.dead -= dt;
-    if (T.dead <= 0) { T.dead = 0; arenaJoin(false); }
-  } else if (A.joined) {
-    A.atkT -= dt;
-    A.skT = Math.max(0, A.skT - dt);
-    T.poseT = Math.max(0, (T.poseT || 0) - dt);
-    if (T.poseT <= 0) T.cast = false;
-    const foe = A.atkT <= 0 && arenaNearest(A, T, A.reach);
-    if (foe) {
-      A.atkT = A.cd;
-      if (!T.moving) lifeFace(T, foe);
-      T.poseT = A.reach > 60 ? 0.3 : 0.22;
-      T.cast = A.reach > 60;
-      arenaHit(A, T, foe, A.atk, A.reach > 60 ? ARENA_SHOTS[T.cls.id] || 'h_hit_light' : lifeRnd(ARENA_HITS));
-    }
-    const sk = $('#arena-skill'), lab = A.skT > 0 ? `기술 (${Math.ceil(A.skT)})` : '기술';
-    if (sk.textContent !== lab) sk.textContent = lab;
-  }
-  // the fighters
-  for (const f of A.f) {
-    if (f.say && (f.sayT += dt) > f.sayLen) f.say = null;
-    f.poseT = Math.max(0, f.poseT - dt);
-    if (f.poseT <= 0) f.cast = false;
-    if (f.jolt > 0) f.jolt -= dt;
-    if (f.dead) {
-      f.dead -= dt;
-      if (f.dead <= 0) f.gone = true;
-      continue;
-    }
-    if ((f.thinkT -= dt) <= 0) arenaThink(A, f);
-    const foe = f.foe;
-    f.moving = false;
-    if (!foe || (foe === T ? !A.joined || T.dead : foe.dead)) continue;
-    const dx = foe.x - f.x, dy = foe.y - f.y, d = Math.hypot(dx, dy);
-    // a close fighter steps in; a far one keeps its reach (back off when pressed)
-    let mx = 0, my = 0;
-    if (d > f.reach * 0.9) { mx = dx / d; my = dy / d; } else if (f.ranged && d < 80) { mx = -dx / d; my = -dy / d * 0.6; }
-    if (mx || my) {
-      const sp = (f.speed / 70) * 62 * dt;
-      let nx = f.x + mx * sp, ny = f.y + my * sp * 0.8;
-      nx = Math.min(R.x1 - 6, Math.max(R.x0 + 6, nx));
-      ny = Math.min(R.y1 - 4, Math.max(R.y0 + 6, ny));
-      // not into another (the town's rule: the figures are some 40px wide)
-      const into = A.f.some(o => o !== f && !o.dead && Math.abs(o.x - nx) < 30 && Math.abs(o.y - ny) < 16 && Math.hypot(o.x - nx, o.y - ny) < Math.hypot(o.x - f.x, o.y - f.y))
-        || (A.joined && Math.abs(T.x - nx) < 30 && Math.abs(T.y - ny) < 16 && Math.hypot(T.x - nx, T.y - ny) < Math.hypot(T.x - f.x, T.y - f.y));
-      if (!into) { f.x = nx; f.y = ny; f.moving = true; f.walkT += dt * 1000; }
-      else if (d > f.reach) { f.x += my * sp * 0.6; f.y += -mx * sp * 0.4; f.moving = true; f.walkT += dt * 1000; } // (round it)
-    }
-    if (Math.abs(dx) >= Math.abs(dy) * 0.8) { f.fdx = f.mdx = Math.sign(dx) || 1; f.fdy = f.mdy = 0; } else { f.fdx = f.mdx = 0; f.fdy = f.mdy = Math.sign(dy) || 1; }
-    f.atkT -= dt;
-    f.spT -= dt;
-    if (d <= f.reach + 6 && f.atkT <= 0) {
-      const spell = f.spT <= 0 && f.spell;
-      f.atkT = f.cd * (0.9 + Math.random() * 0.25);
-      f.poseT = f.ranged || spell ? 0.3 : 0.22;
-      f.cast = f.ranged || !!spell;
-      if (spell) f.spT = 5 + Math.random() * 4;
-      if (f.cls.id === 'poet' && f.hp < f.hpMax * 0.5 && Math.random() < 0.4) {
-        // a 도사 mends itself now and then (기원)
-        f.hp = Math.min(f.hpMax, f.hp + f.hpMax * 0.22);
-        A.pops.push({ x: f.x, y: f.y - 50, t: 0, text: '+' + Math.round(f.hpMax * 0.22), col: '#7cf08a' });
-        if (A.fx.length < 18) A.fx.push({ id: 'h_levelup', x: f.x, y: f.y - 20, t: 0, k: 0.6 });
-        continue;
-      }
-      arenaHit(A, f, foe, f.atk * (spell ? 2.2 : 1), spell || (f.ranged ? ARENA_SHOTS[f.cls.id] || 'h_hit_light' : lifeRnd(ARENA_HITS)), !!spell);
-      if (Math.random() < 0.06 && !f.say) lifeSay(f, lifeLine('arena.taunt', f), 1.5);
-    }
-  }
-  // the downed carried off; a new challenger a little after
-  const before = A.f.length;
-  A.f = A.f.filter(f => !f.gone);
-  if (A.f.length < before) A.newT = Math.max(A.newT, 1.2);
-  if (A.f.length < ARENA.fighters && (A.newT -= dt) <= 0) {
-    const f = arenaFighter(A);
-    A.f.push(f);
-    A.newT = 1.5;
-    A.pops.push({ x: f.x, y: f.y - 60, t: 0, text: '새 도전자', col: '#9fe0ff' });
-    if (A.joined && !T.dead && Math.random() < 0.4) { f.foe = T; f.thinkT = 2; } // (a challenger for the hero now and then)
-  }
-  // the stands: a cheer now and then, the hero greeted as the town greets it
-  A.cheerT -= dt;
-  if (A.cheerT <= 0) {
-    A.cheerT = 1.6 + Math.random() * 2.2;
-    const s = lifeRnd(A.stands);
-    if (s && !s.say) { s.poseT = 0.3; s.cast = Math.random() < 0.5; lifeSay(s, lifeLine(Math.random() < 0.8 ? 'arena.cheer' : 'arena.idle', s), 2); }
-  }
-  for (const s of A.stands) {
+  for (const s of L.crowd) {
     if (s.say && (s.sayT += dt) > s.sayLen) s.say = null;
     s.poseT = Math.max(0, s.poseT - dt);
-    if (s.poseT <= 0) s.cast = false;
     if (!s.reacted && !s.say && Math.abs(s.x - T.x) < 60 && Math.abs(s.y - T.y) < 46) { s.reacted = true; lifeFace(s, T); lifeSay(s, heroReactLine(s), 2.4); }
   }
-  for (const x of A.fx) x.t += dt;
-  A.fx = A.fx.filter(x => x.t < (M.fx[x.id] ? Math.min(1.2, durs(x.id).reduce((a, b) => a + b, 0)) : 0));
-  for (const p of A.pops) p.t += dt;
-  A.pops = A.pops.filter(p => p.t < 0.9);
-  // the gate out
-  if (Math.hypot(T.x - ARENA.gate[0], T.y - ARENA.gate[1]) < WARP_R + 6) { if (!T.warpLock) { T.warpLock = true; leaveArena(); } } else T.warpLock = false;
+  // The rooms' doors not open: a word when the hero steps on one.
+  const d = muhanDef().hall.doors;
+  let on = '';
+  for (const [k, dd] of Object.entries(d)) if (dd.shut && Math.hypot(dd.x - T.x, dd.y - T.y) < WARP_R + 8) on = k;
+  if (on && on !== L.shutSaid) say(`${d[on].name}은(는) 지금 열려 있지 않습니다. 가운데 중앙무한장으로 들어가세요.`, 'sys');
+  L.shutSaid = on;
 }
-/** The 투기장's own marks over the bodies: the blows' sparks, the numbers, the hero's life and the record. */
-function drawArenaMarks(now) {
-  const A = T.arena;
-  for (const x of A.fx) if (M.fx[x.id]) drawFx(x.id, x.x, x.y, x.t, x.k || 0.85, 0, 'mid', false, x.flip);
-  for (const p of A.pops) {
-    ctx.font = p.big ? 'bold 12px G9' : 'bold 10px G9';
+/** The lobby's doors: the open one's swirl, the shut ones' names on the wall. */
+function drawMuhanDoors(now) {
+  const d = muhanDef().hall.doors;
+  for (const [k, dd] of Object.entries(d)) {
+    if (k === 'out') continue;
+    if (!dd.shut) { drawWayOut(dd.pt || (dd.pt = { x: dd.x, y: dd.y + 4, label: dd.name, door: true }), now); continue; }
+    ctx.font = '8px G7';
     ctx.textAlign = 'center';
-    outline(p.text, p.x, p.y - p.t * 22, p.col);
+    outline(dd.name, dd.x, dd.y - 42, '#c8b898');
+    outline('닫힘', dd.x, dd.y - 32, '#a08868');
   }
-  if (A.joined && !T.dead) arenaBar(T.x, T.y + 14, A.hp / A.hpMax, '#58e868');
 }
-function arenaBar(x, y, k, col) {
-  const w = 30;
-  ctx.fillStyle = 'rgba(0,0,0,0.65)';
-  ctx.fillRect(Math.round(x - w / 2) - 1, Math.round(y) - 1, w + 2, 5);
-  ctx.fillStyle = col;
-  ctx.fillRect(Math.round(x - w / 2), Math.round(y), Math.round(w * Math.max(0, Math.min(1, k))), 3);
+/** Into the lobby from wherever the hero is in the town (the 「더 보기」 key, __muhan): at its way in, facing up. */
+function muhanGo() {
+  if (!T || !muhanHere()) { say('이 마을에는 무한장이 없습니다. 국내성이나 부여성의 무한장을 찾아가세요.', 'sys'); return false; }
+  if (T.area === MUHAN_HALL) return true;
+  const ex = townExits()[MUHAN_HALL];
+  goArea(MUHAN_HALL, ex.x, ex.y - 40, -1);
+  muhanUi();
+  picWarm(townPics(MUHAN_HALL));
+  return true;
 }
-/** The record: one strip under the town's bar, where the 다음 목표 line is in the town (set only when it changes). */
-function drawArenaHud() {
-  const A = T.arena, rec = progress.arena || { downs: 0, best: 0 };
-  const now = A.joined ? `<small>싸움 중</small>${A.streak}연승, 체력 ${Math.max(0, Math.round(A.hp))}/${A.hpMax}` : `<small>구경 중</small>싸우는 사람 ${A.f.filter(f => !f.dead).length}명`;
-  const recT = `<small>내 기록</small>최고 ${rec.best}연승, 쓰러뜨린 상대 ${rec.downs}`;
-  if (now + recT === arenaHudShown) return;
-  arenaHudShown = now + recT;
-  $('#arena-hud-now').innerHTML = now;
-  $('#arena-hud-rec').innerHTML = recT;
+/** Through the 중앙무한장 door: the fight room (war.js). */
+function muhanRoom() {
+  if (!T || T.area !== MUHAN_HALL || T.mhGoing) return;
+  T.mhGoing = true;
+  const cls = T.cls, town = T.town;
+  say('중앙무한장으로 들어갑니다.', 'sys');
+  War.startMuhan(cls, { town }).then(ok => { if (!ok && T) { T.mhGoing = false; say('이 판에는 중앙무한장 그림이 없습니다.', 'sys'); } });
 }
+/** Back from the fight room (war.js muhanOut): in the lobby, by the room's door or (downed) by 무천, whole. */
+function muhanBack(cls, town, how, run) {
+  mhShown = '';
+  document.body.classList.remove('mh-in');
+  $('#mh-ui').hidden = true;
+  $('#mh-bar').hidden = true;
+  saveJson('bs_progress', progress);
+  const d = muhanDef();
+  const at = how === 'down' ? { x: d.hall.folk.mucheon ? d.hall.folk.mucheon.x - 48 : 352, y: d.hall.folk.mucheon ? d.hall.folk.mucheon.y + 40 : 520, fdy: 1 }
+    : { x: d.hall.doors.muhan_mid.x, y: d.hall.doors.muhan_mid.y + 48, fdy: 1 };
+  enterTown(cls, town, { area: MUHAN_HALL, ...at });
+  if (!T) return;
+  if (how === 'down') {
+    say('무한장 로비에서 다시 일어났습니다. 잃은 것은 없습니다.', 'sys');
+    T.mhWake = 1.2;
+  }
+  if (run && run.ko) say(`이번 싸움: 처치 ${run.ko}, 명예 +${run.honor}`, 'sys');
+}
+/** A foe downed by the hero in the fight room (war.js muhanFall): the record, the streak, the 명예 by Elo. */
+function muhanKo(f, run, heroCp) {
+  const r = muhanRec(), t0 = muhanTierOf(r.honor);
+  r.ko++;
+  r.best = Math.max(r.best, run.streak);
+  const k = MUHAN_TIERS[t0].k, foe = r.honor + 400 * Math.log10(Math.max(0.2, (f.cpAsk || f.cp || heroCp) / heroCp));
+  const e = 1 / (1 + Math.pow(10, (foe - r.honor) / 400));
+  const got = Math.max(1, Math.round(k * (1 - e)));
+  r.honor += got;
+  const t1 = muhanTierOf(r.honor);
+  if (t1 > t0) {
+    banner(`명예 등급: ${MUHAN_TIERS[t1].name}`);
+    say(`명예 등급이 ${MUHAN_TIERS[t1].name}(으)로 올랐습니다. 칭호 「${MUHAN_TIERS[t1].name}」를 얻었습니다.`, 'sys');
+    progress.titles2 = progress.titles2 || [];
+    for (let i = 1; i <= t1; i++) if (!progress.titles2.includes(MUHAN_TIERS[i].name)) progress.titles2.push(MUHAN_TIERS[i].name);
+  }
+  r.bestTier = Math.max(r.bestTier || 0, t1);
+  // (kept now and then while fighting, and at every way out: muhanDied, muhanBack)
+  if (t1 > t0 || Date.now() - (muhanKo.saved || 0) > 10000) { muhanKo.saved = Date.now(); saveJson('bs_progress', progress); }
+  return got;
+}
+function muhanDied(run) {
+  const r = muhanRec();
+  r.deaths = (r.deaths || 0) + 1;
+  r.best = Math.max(r.best, run.streak);
+  saveJson('bs_progress', progress);
+}
+
+// ---- the window (무두, 무천): 명예 등급, the record, the tiers
+function openMuhan(who) {
+  const r = muhanRec(), ti = muhanTierOf(r.honor), t = MUHAN_TIERS[ti], nx = MUHAN_TIERS[ti + 1];
+  const line = who === 'mudu' ? '용감한 도전자군! 이 곳에 무슨일로 왔는가?' : '승패에 따라 명예 등급이 결정된다. 명예 등급이 높으면 아주 좋은 보상을 얻을 수 있지.';
+  const pct = nx ? Math.round((r.honor - t.at) / (nx.at - t.at) * 100) : 100;
+  $('#mh-win-body').innerHTML = `<p class="mh-say"><b>${who === 'mudu' ? '무두' : '무천'}</b>${line}</p>
+    <div class="mh-tier"><span class="mh-badge t${ti}">${t.name}</span><span>명예 점수 <b>${r.honor}</b>${nx ? `, 다음 등급 ${nx.name}까지 ${nx.at - r.honor}점` : ', 가장 높은 등급'}</span>
+    <i class="mh-gauge"><s style="width:${pct}%"></s></i></div>
+    <div class="mh-rec"><span>처치 <b>${r.ko}</b></span><span>최고 연승 <b>${r.best}</b></span><span>최고 달성 등급 <b>${MUHAN_TIERS[r.bestTier || 0].name}</b></span><span>쓰러짐 <b>${r.deaths || 0}</b></span></div>
+    <table class="mh-tiers"><tr><th>명예 등급</th><th>명예 점수</th></tr>${MUHAN_TIERS.map((x, i) => `<tr class="${i === ti ? 'on' : ''}"><td>${x.name}</td><td>${x.at}${MUHAN_TIERS[i + 1] ? ` ~ ${MUHAN_TIERS[i + 1].at - 1}` : ' 이상'}</td></tr>`).join('')}</table>
+    <p class="mh-note">싸움방에서는 쓰러뜨린 상대마다 명예 점수를 얻습니다(강한 상대일수록 많이). 쓰러져도 잃는 것은 없고 로비에서 다시 일어납니다. 등급이 오르면 그 이름의 칭호를 얻습니다.</p>`;
+  $('#mh-win-go').hidden = T.area !== MUHAN_HALL && T.area !== townHub();
+  $('#mh-win-go').textContent = T.area === MUHAN_HALL ? '중앙무한장으로' : '무한장 로비로';
+  $('#mh-win').hidden = false;
+  audio && audio.play('click');
+}
+$('#mh-win-close').onclick = () => { $('#mh-win').hidden = true; };
+$('#mh-win-go').onclick = () => {
+  $('#mh-win').hidden = true;
+  if (!T) return;
+  if (T.area === MUHAN_HALL) muhanRoom();
+  else muhanGo();
+};
+/** The town's bar in the lobby: 무한장, and the 명예 strip in the 다음 목표 line's place. */
+let muhanHudShown = '';
+function muhanUi() {
+  const on = !!(T && T.area === MUHAN_HALL);
+  $('#town').classList.toggle('in-muhan', on);
+  $('#mh-hud').hidden = !on;
+  $('#mh-lobby').hidden = !on;
+  if (T && T.cls) $('#town-name').textContent = `${on ? '무한장' : TOWN_INFO[T.town] ? TOWN_INFO[T.town].name : ''} (${T.cls.name})`;
+  muhanHudShown = '';
+  if (on) muhanHud();
+}
+function muhanHud() {
+  const r = muhanRec(), t = MUHAN_TIERS[muhanTierOf(r.honor)];
+  const html = `<span><small>명예 등급</small>${t.name} ${r.honor}점</span><span class="mh-hud-rec"><small>무한장 전적</small>처치 ${r.ko}, 최고 연승 ${r.best}</span>`;
+  if (html === muhanHudShown) return;
+  muhanHudShown = html;
+  $('#mh-hud').innerHTML = html;
+}
+$('#mh-lobby-info').onclick = () => openMuhan('mucheon');
+
+// ---- in the fight room: 전투 참여 / 관전으로, 로비로, and the spells by hand
+function mhRunState() {
+  const W = G && G.war && G.war.muhan ? G.war : null;
+  return W ? (G.dead ? 'dead' : W.joined ? 'in' : 'watch') : '';
+}
+let mhShown = '';
+/** Kept in step each frame (syncUlt): the keys of the fight room and the bar of spells. */
+function mhSync() {
+  const st = mhRunState();
+  if (st !== mhShown) {
+    mhShown = st;
+    $('#mh-ui').hidden = !st;
+    $('#mh-join').textContent = st === 'in' ? '관전으로' : '전투 참여';
+    $('#mh-join').classList.toggle('hot', st === 'watch');
+    $('#mh-join').disabled = st === 'dead';
+    $('#mh-out').disabled = st === 'dead';
+    document.body.classList.toggle('mh-in', st === 'in');
+  }
+  const bar = $('#mh-bar');
+  if (st !== 'in') { if (!bar.hidden) bar.hidden = true; return; }
+  if (bar.hidden) bar.hidden = false;
+  const list = mhSkills(), sig = list.map(s => s.id).join(',');
+  if (bar.dataset.sig !== sig) {
+    bar.dataset.sig = sig;
+    bar.innerHTML = list.map((s, i) => `<button class="mh-sk" data-i="${i}" title="${SKILLS[s.id].name} (${'1234567890-='[i]})"><canvas width="64" height="64"></canvas><i></i><b></b><u>${'1234567890-='[i]}</u></button>`).join('');
+    bar.querySelectorAll('.mh-sk').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mhPress(+b.dataset.i); }));
+  }
+  const btns = bar.children;
+  list.forEach((s, i) => {
+    const b = btns[i];
+    if (!b) return;
+    if (!b.drawn) {
+      const im = skillIconImage(s.id);
+      if (im && im.width) {
+        const c = b.firstChild.getContext('2d'), k = Math.min(64 / im.width, 64 / im.height);
+        c.drawImage(im, (64 - im.width * k) / 2, (64 - im.height * k) / 2, im.width * k, im.height * k);
+        b.drawn = true;
+      }
+    }
+    // (the shade in tenths: a style set on every frame of every key was a repaint of the bar each frame)
+    const w = Math.max(0, s.timer), k = s.cdMax ? Math.min(1, w / s.cdMax) : 0, sh = `${Math.ceil(k * 10) * 10}%`, tx = w >= 1 ? String(Math.ceil(w)) : '';
+    if (b.dataset.sh !== sh) { b.dataset.sh = sh; b.style.setProperty('--wait', sh); b.classList.toggle('ready', k <= 0); }
+    if (b.dataset.tx !== tx) { b.dataset.tx = tx; b.children[2].textContent = tx; }
+    if (!!s.press !== b.classList.contains('press')) b.classList.toggle('press', !!s.press);
+  });
+}
+/** The spells pressed by hand: all but the 필살기 (its own key), the auras and the passives (always on). */
+const MH_AUTO = new Set(['ult', 'aura', 'passive']);
+function mhSkills() { return G.skills.filter(s => SKILLS[s.id] && !MH_AUTO.has(SKILLS[s.id].kind)).slice(0, 12); }
+function mhPress(i) {
+  if (mhRunState() !== 'in') return;
+  const s = mhSkills()[i];
+  if (!s) return;
+  if (s.timer > 0.05) { audio && audio.play('click'); return; }
+  s.press = true;
+}
+/** game.js update: a spell of the manual bar, its wait run down; true when it is the bar's (not the auto loop's). */
+function mhManual(s, sit) {
+  const d = SKILLS[s.id];
+  if (!d || MH_AUTO.has(d.kind)) return false;
+  if (s.timer > 0) { s.press = false; return true; }
+  s.timer = 0;
+  if (!s.press) return true;
+  s.press = false;
+  const st0 = stats(s), rch = st0.dmg && !d.heal ? skillReach(d, st0) : 0;
+  if (rch && !G.enemies.some(e => tkFoe(e) && tdist(e, G.player) <= rch)) {
+    floatText(G.player.x, G.player.y - 64, '닿는 상대 없음', '#c8c8c8');
+    return true;
+  }
+  if (movesSelf(d) && dashLocked()) { dashHeld(s.id); return true; }
+  fireSkill(s, 1);
+  if (s.cdMax) s.timer = s.cdMax;
+  sit.fired++;
+  return true;
+}
+$('#mh-join').onclick = () => { const W = G && G.war; if (W && W.muhan) War.muhanJoin(!W.joined); };
+$('#mh-out').onclick = () => War.muhanLeave();
+addEventListener('keydown', e => {
+  if (mhRunState() !== 'in' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  const n = '1234567890-='.indexOf(e.key);
+  if (n >= 0) mhPress(n);
+});
+/** In the fight room, the way out to the lobby on the floor at the north door (drawn with the town's doors' swirl). */
+function drawMuhanRoomDoor() {
+  const at = War.muhanOut();
+  if (at) drawWayOut(G.mhDoorPt || (G.mhDoorPt = { x: at[0], y: at[1], label: '로비로', door: true }), G.t);
+}
+
+// Tests: into the lobby (from the town, or the town first), how it stands, back out.
+window.__muhan = (town) => {
+  if (!T || (town && T.town !== town)) { if (G) return false; enterTown(chosenClass || CLASSES[0], town || (T && T.town) || 'gungnae'); }
+  return muhanGo() && T.area;
+};
+window.__muhanState = () => {
+  const W = G && G.war && G.war.muhan ? G.war : null;
+  if (W) return { where: 'room', ...window.__muhanFight() };
+  if (!T) return null;
+  return { where: T.area === MUHAN_HALL ? 'lobby' : T.area, town: T.town, hero: [Math.round(T.x), Math.round(T.y)], rec: { ...muhanRec() },
+    tier: MUHAN_TIERS[muhanTierOf(muhanRec().honor)].name, crowd: T.mh ? T.mh.crowd.length : 0, folk: T.folk.map(n => n.id), bar: $('#town-name').textContent,
+    door: (townDoors().find(d => d.muhan) || null) };
+};
+window.__muhanLeave = () => {
+  if (G && G.war && G.war.muhan) return War.muhanLeave(true);
+  if (T && T.area === MUHAN_HALL) { const d = townDoors().find(dd => dd.to === MUHAN_HALL); goArea(townHub(), d.x, d.y + 40, 1); muhanUi(); return T.area; }
+  return false;
+};
+
 /** The bottom of the town's bar (and the arena's strip under it), in world pixels from the view's top. */
 function townHeadBottom() {
   const h = $('#town .town-head'), d = canvas.width / (canvas.clientWidth || 1);
   return h ? (h.offsetTop + h.offsetHeight + 6) * d / Z : 0;
 }
-// (window.__arena: hunt.js's test hook of the same name reads a hunting ground's walled field while a run is on; out of a run it
-// is this one — into the town's 투기장 — set over it once hunt.js has set its own: arenaHook below initHunt)
-function arenaHook() { if (!T) return false; if (T.area !== 'arena') enterArena(); return !!T.arena; }
-window.__arenaJoin = (on = true) => { arenaJoin(on); return !!(T && T.arena && T.arena.joined); };
-window.__arenaLeave = () => { leaveArena(); return T && T.area; };
-window.__arenaState = () => {
-  const A = T && T.arena;
-  if (!A) return null;
-  return { joined: A.joined, hp: A.hp, hpMax: A.hpMax, streak: A.streak, dead: T.dead, hero: [Math.round(T.x), Math.round(T.y)], rec: progress.arena || null,
-    fighters: A.f.map(f => ({ name: f.name, cls: f.cls.id, hp: Math.round(f.hp), hpMax: f.hpMax, dead: !!f.dead, x: Math.round(f.x), y: Math.round(f.y), streak: f.streak })),
-    stands: A.stands.length, said: A.stands.concat(A.f).filter(s => s.say).map(s => s.name + ': ' + s.say) };
-};
 
 /** The town's shortcut buttons: an errand by the NPC's id, or the raid list. */
 function townErrand(id) {
@@ -19277,7 +19212,7 @@ function townErrand(id) {
   if (id === 'party') return openPartyPick();
   if (id === 'war') return War.openBoard();
   if (id === 'training') return startTraining(T ? T.cls : chosenClass);
-  if (id === 'arena') return enterArena();
+  if (id === 'muhan') return muhanGo();
   if (id === 'coordi') return openCoordi();
   if (id === 'codex') return openCodex();
   if (id === 'towns') return openTownPick();
@@ -19319,6 +19254,8 @@ function talk() {
   else if (n.id === 'hair') openCoordi('hair'); // (부여성 주막의 소소: 오늘은 머리하기 딱 좋은 날)
   else if (n.id === 'codex') openCodex();
   else if (n.id === 'war') War.openBoard();
+  else if (n.id === 'mudu' || n.id === 'mucheon') openMuhan(n.id); // 무한장
+  else if (n.id === 'mhkey') return;
   else if (n.mute || n.id.startsWith('grd')) return; // (the guards, the palace guards, the beasts: no 말 걸기)
   else if (n.id.startsWith('amb')) townChat(n);
   else openTrade(n.id);
@@ -21110,6 +21047,7 @@ function skillIconImage(id) {
  */
 function drawSkillBar() {
   if (!G.skills.length || G.dead || !$('#over').hidden) return;
+  if (G.manual) return; // (무한장: the spells are keys of their own, #mh-bar)
   const W = canvas.width, cr = boxOf(canvas), d = canvas.width / cr.width;
   const yeon = document.body.classList.contains('yeon');
   const small = settings.barSize === 'small';
@@ -24884,6 +24822,7 @@ function render(now) {
   if (G.war && !G.war.raid) {
     War.drawMap(camX, camY);
     War.drawGround();
+    if (G.war.muhan) drawMuhanRoomDoor();
   } else if (G.arena) {
     Hunt.drawMap(ctx, camX, camY); // 사냥 기믹: 연's own map of the ground
     // (레이드 기믹 2026-12-05, 레이드마다 제 땅: a busy or bright hunting map under a raid's telegraphs a little darker, as 선계's floor was calmed)
@@ -26075,6 +26014,7 @@ function syncUlt() {
   if (!G) return;
   const p = G.player;
   syncUtil();
+  mhSync(); // 무한장: 전투 참여 and the spells by hand
   syncDashLock();
   put('#ult-mode', ultMode(G.cls.id) === 'hunt' ? '사냥' : '보스');
   put('#map-name', G.stage.name + (G.cleared ? ' (정복)' : ''));
@@ -27433,7 +27373,7 @@ const War = initWar({
   ctx, canvas, images, pic, occ, crowd, CLASSES, SKILLS, FX, SHOT_FX, MATS, GYEOK, SPECIAL, GEAR, plainList,
   place, step, advance, free, towards, faceTo, tickStatus, addFx, fxOn, fxOnArea, fxSquare, fxBudget, floatText, say, banner, outline, bar, drawBubble, drawGroundCached, boxOf,
   drawYhero2, drawYhero, yGearVariants, drawYunit, yunit, yunitAnim, tinted, fxWarm, shownNum, addShot, later, hurtPlayer, heroStatus, heal, gainXp, xpFor,
-  applyBuild, raidStart, startFxIds, startRun, showScreen, enterTown, savedGear, wear, bagPieces, gyeokText, loadImage, promo: id => promoOf(id),
+  applyBuild, raidStart, startFxIds, startRun, showScreen, enterTown, savedGear, muhanKo, muhanDown: run => muhanDied(run), muhanBack, wear, bagPieces, gyeokText, loadImage, promo: id => promoOf(id),
   SINSU_GATE, specialName, raidName: id => (RAIDS.find(r => r.id === id) || { name: id }).name,
   picDrop, picWarm, // (「쟁」 월드 보스: one form's sheets at a time)
   heroPicture, matPicture: id => { const im = matImage(id); return im ? im.src : ''; },
@@ -27467,7 +27407,6 @@ const Hunt = initHunt({
   saveProgress: () => saveJson('bs_progress', progress),
   mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, MM_KEY_H, boxOf,
 });
-{ const huntArena = window.__arena; window.__arena = (...a) => (G ? (huntArena ? huntArena(...a) : null) : arenaHook()); } // (투기장 test hook)
 
 // 레이드 기믹 (raidmech.js, 2026-12-05): the raid bosses' FF-style timelines — what it needs of the hunt's pieces.
 const RaidMech = initRaidMech({
