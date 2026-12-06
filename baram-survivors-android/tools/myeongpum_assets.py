@@ -378,11 +378,42 @@ def held_weapon(dst, h2, H, cls, key, conf, render, pc_h):
     return {piece: as_webp(dst, meta, key, cls) for piece, meta in got.items()}
 
 
-def as_webp(dst, meta, key, cls):
+def light_ring(a, lum=70):
+    """연's dark outline (one pixel, its colour) round a piece's light parts only (gold, a white blade): crisp on the game's
+    dark ground like 연's own weapons, while a dark sheath stays as slim as the original draws it (touch_up's ring all round
+    made it a fat bar). Adds a one-pixel margin, as touch_up does."""
+    from scipy.ndimage import binary_dilation
+    m = a[..., 3] > 0
+    light = m & (a[..., :3].astype(int).mean(-1) > lum)
+    out = np.pad(a, ((1, 1), (1, 1), (0, 0)))
+    ring = binary_dilation(np.pad(light, 1)) & ~np.pad(m, 1)
+    out[ring] = (22, 18, 26, 255)
+    return out
+
+
+def fine_down(rgba, k, cut=0.45, sharpen=150):
+    """A fine downscale for a finely drawn piece (동명성왕신검's filigree: pixel_down's one-source-colour cells and despeckle made
+    its gold flat lumps — "장난감처럼 조잡해진 느낌"): area-true LANCZOS on premultiplied colour, a light unsharp mask for the lines,
+    then a hard alpha edge (opaque where at least `cut` covered: no soft fringe on the game's dark ground)."""
+    from PIL import ImageFilter
+    im = Image.fromarray(rgba).convert('RGBa')
+    w, h = max(1, round(rgba.shape[1] * k)), max(1, round(rgba.shape[0] * k))
+    r = im.resize((w, h), Image.LANCZOS).convert('RGBA')
+    if sharpen:
+        rgb = r.convert('RGB').filter(ImageFilter.UnsharpMask(radius=1, percent=sharpen, threshold=1))
+        rgb.putalpha(r.getchannel('A'))
+        r = rgb
+    out = np.asarray(r).copy()
+    out[..., 3] = np.where(out[..., 3] >= cut * 255, 255, 0)
+    return out
+
+
+def as_webp(dst, meta, key, cls, colors=RETOUCH_COLORS):
     """weapon_layers' PNG sheet colour-cut (quantize_sheet) and saved as lossless webp in its place: its meta."""
     png = os.path.join(dst, os.path.basename(meta['file']))
     fn = os.path.basename(png)[:-4] + '.webp'
-    sheet = quantize_sheet(np.asarray(Image.open(png).convert('RGBA')))
+    sheet = np.asarray(Image.open(png).convert('RGBA'))
+    sheet = quantize_sheet(sheet, colors) if colors else sheet
     Image.fromarray(sheet).save(os.path.join(dst, fn), 'WEBP', lossless=True, method=6, quality=100)
     os.remove(png)
     print(key, cls, meta['kind'], 'k', meta['k'], 'bytes', os.path.getsize(os.path.join(dst, fn)))
@@ -436,10 +467,10 @@ def slung_weapon(dst, h2, H, cls, key, conf, render, pc_h):
     poses, Lc = sw.class_poses(h2, H, height, {'ref': ref, **bl.get('pose', {})})
     atk = {a['row'] for n, a in H['anims'].items() if n.startswith('atk_')}
     poses = {k_: v for k_, v in poses.items() if k_[0] in atk}
-    hc = {'item': item, **{k_: v for k_, v in bl.items() if k_ not in ('pose', 'band', 'nored')}}
+    hc = {'item': item, 'outline': light_ring, **{k_: v for k_, v in bl.items() if k_ not in ('pose', 'band', 'nored')}}
     got = sw.weapon_layers(h2, H, cls, 'mp_' + key, hc, held_render(render, item, bl), poses, Lc, dst, rows, cols, height, kfig,
-                           down=lambda a, k_: despeckle(pixel_down(a, k_, cover=HELD_COVER)))
-    out = {'mp_' + key: as_webp(dst, got.pop('mp_' + key), key, cls)}
+                           down=fine_down)
+    out = {'mp_' + key: as_webp(dst, got.pop('mp_' + key), key, cls, colors=0)}
     for meta in got.values():  # (a class whose own swords have a part behind the body: none for the 전사)
         os.remove(os.path.join(dst, os.path.basename(meta['file'])))
     # the sheath: one picture, on 연's neck frame by frame
@@ -472,7 +503,7 @@ def slung_weapon(dst, h2, H, cls, key, conf, render, pc_h):
             q = np.roll(np.roll(q, sy, 0), sx, 1)
             bb = sw.bbox(q[..., 3] > 0)
             x0, y0, x1, y1 = bb
-            sc = sw.touch_up(despeckle(pixel_down(q[y0:y1 + 1, x0:x1 + 1], ks, cover=HELD_COVER)), 'weapon')
+            sc = light_ring(fine_down(q[y0:y1 + 1, x0:x1 + 1], ks))
             # its middle's place from the original's neck: across at the picture's scale, down at the bodies' (neck to sole)
             laid.append((sc, ((x0 + x1) / 2 - nx) * ks, ((y0 + y1) / 2 - ny) * ky))
         place[dname] = laid
@@ -503,7 +534,7 @@ def slung_weapon(dst, h2, H, cls, key, conf, render, pc_h):
         reg = sheet[oy:oy + sc.shape[0], ox:ox + sc.shape[1]]
         reg[:] = np.where(sc[..., 3:4] > 0, sc, reg)
     fn = f'mp_{key}_wb_{cls}.webp'
-    Image.fromarray(quantize_sheet(sheet)).save(os.path.join(dst, fn), 'WEBP', lossless=True, method=6, quality=100)
+    Image.fromarray(sheet).save(os.path.join(dst, fn), 'WEBP', lossless=True, method=6, quality=100)
     print(key, cls, 'sheath', 'k', round(ks, 3), 'cell', cw, ch, 'bytes', os.path.getsize(os.path.join(dst, fn)))
     out[f'mp_{key}_wb'] = {'kind': 'wback', 'file': 'sinsu/' + fn, 'cols': cols, 'cell': [cw, ch], 'foot': [-L, -T], 'side': side,
                            'variant': 's_mp_' + key, 'k': round(ks, 3)}

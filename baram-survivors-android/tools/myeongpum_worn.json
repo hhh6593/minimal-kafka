@@ -138,9 +138,9 @@
   "cls": "warrior",
   "kind": "weapon",
   "slung": {
-   "sheath": {"src": [0, 1, 0], "grip": [208, 210], "tip": [101, 169], "scale": 0.72, "drawn": 9, "mirror": ["down", "side"],
-    "band": [[-40, 35, -40, 40], [35, 82, -26, 2], [82, 117, -11, 2]]},
-   "blade": {"src": [3, 3, 5], "grip": [170, 195], "tip": [226, 115], "size": 0.55, "stretch": 0.6, "nored": true,
+   "sheath": {"src": [0, 1, 0], "grip": [208, 210], "tip": [101, 169], "scale": 0.57, "drawn": 9, "mirror": ["down", "side"],
+    "band": [[-40, 35, -40, 40], [35, 82, -9, 2], [82, 117, -11, 2]]},
+   "blade": {"src": [3, 3, 5], "grip": [170, 195], "tip": [226, 115], "size": 0.55, "stretch": 0.8, "nored": true,
     "band": [[-36, -4, -7, 7], [-4, 8, -10, 10], [8, 100, -5, 5]],
     "pose": {"atk_down:1": {"set": 20}, "atk_down:2": {"set": 20}, "atk_up:1": {"set": 160}, "atk_up:2": {"set": 160}}}
   }

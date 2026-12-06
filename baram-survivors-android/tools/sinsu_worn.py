@@ -760,7 +760,7 @@ def canon(item, render, conf):
     return pp, g, t, gauntlet
 
 
-def held(pp, g, t, ang, length, mirror, stretch=1.0, down=None):
+def held(pp, g, t, ang, length, mirror, stretch=1.0, down=None, outline=True):
     """The weapon's picture turned and sized: its grip g to its tip t along ang (radians, y down),
     length pixels long; mirrored first where it is held the other way across; drawn out stretch
     times along its own line (a spear's shaft, its width kept); down(rgba, k): the scaling (default scaled's blend;
@@ -794,7 +794,9 @@ def held(pp, g, t, ang, length, mirror, stretch=1.0, down=None):
         return None, None
     x0, y0, x1, y1 = bb
     sc = sc[y0:y1 + 1, x0:x1 + 1]
-    return touch_up(sc, 'weapon'), (cx - x0 + 1, cy - y0 + 1)
+    # (outline: touch_up's ring of 연's, or a function of the caller's that adds the same one-pixel margin —
+    # tools/myeongpum_assets.py's ring round the light parts only)
+    return (outline(sc) if callable(outline) else touch_up(sc, 'weapon')), (cx - x0 + 1, cy - y0 + 1)
 
 
 def trail(item, render, cd, f, kfig):
@@ -879,7 +881,7 @@ def weapon_layers(h2, H, cls, piece, conf, render, poses, Lc, root, rows, cols, 
             mirror = (math.cos(p['ang']) * math.cos(a0) < 0) and abs(math.cos(p['ang'])) > 0.2
             if conf.get('mirror') is not None:
                 mirror = mirror != bool(conf['mirror'])
-            sc, gp = held(pp, g, t, p['ang'], length, mirror, stretch, down)
+            sc, gp = held(pp, g, t, p['ang'], length, mirror, stretch, down, conf.get('outline', True))
             if sc is None:
                 continue
             gcx, gcy = gp
