@@ -25,7 +25,7 @@ import { AI_TITLES, AI_GRAND_TITLES, titleHtml, titleK } from './titles.js'; // 
 import { wbInit, wbReady, wbStart, wbTick, wbInvuln, wbClampHp, wbDraw, wbBody, wbSheets, wbDie, WB_NAME, WB_PHASES } from './worldboss.js'; // 「쟁」 월드 보스
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the fighters' words by situation, persona and class
 import { gwoeWeek, isMend, movesSelf, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
-import { SPECIAL, specialBase, specialName, DRAGON_LOOK, ABYSS_BASE, STAR_MAX, cpScale, cpUnscale, raidRec, raidRecOn } from './items.js';
+import { SPECIAL, specialBase, specialName, DRAGON_LOOK, ABYSS_BASE, STAR_MAX, BAEK_TOP, cpScale, cpUnscale, raidRec, raidRecOn } from './items.js';
 import { GEAR as GEAR_LINES, RAID_GEAR, raidTier, hasShield, gearName } from './avatar.js';
 import { LEAGUE_TIERS, TIER_REWARD, leagueOf, leagueTier, leagueApply, seasonOf, seasonDaysLeft, warRule, GUILD_SKILLS, GUILD_MAX, GUILD_COST, guildOf, guildCan, guildBuy, guildReset, guildEarn, guildK, leagueGoals, leagueGoalDef, leagueGoalBump, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, foeGuildLv, foeGuildK, FOE_GUILD_LV, raidAffix } from './league.js';
 
@@ -3771,7 +3771,7 @@ function spellFx(id, lv) {
 // The most 전투력 a class can have (game.js __maxPower at Lv 60): a fighter is never above its class's.
 // (2026-11-28: 7.8만 with a shield, 7.22만 without, the 최종 무기 in — was 7.55만·6.88만.)
 // (사흉수 확장 2026-11-28: 8.14만·7.58만 — 용무기 백(지금 불멸 용무기, 같은 자리·18.2)·마령흑월갑, 위 둘 다 그 전 꼭대기의 +4.4~4.9%)
-// (불멸 용무기·백 특수 아이템 2026-11-29: 꼭대기 무기는 같은 아이디·등급·옵션이라 __maxPower 그대로 — 스페셜 백 16.8은 꼭대기 아래)
+// (불멸 용무기·백 특수 아이템 2026-11-29: 꼭대기 무기는 같은 아이디·등급·옵션이라 __maxPower 그대로 — 스페셜 백 17.0~★5 17.4는 꼭대기 아래)
 // (무기 등급 재점검 2026-11-29: 7.72만·7.15만 — 사흉 1·2단·용무기 백·SG의 공격력 옵션 ×1.15가 빠져 백이 문서의 18.2(제십 위 1등급)로;
 //  그 옵션이 전투력을 8.14만까지 부풀렸다. 레이드 세트 ★ 0.25(사흉수 이후)·심연 고유 ★ 0.1도. __maxPower Lv60 11직업 측정값)
 // CAPE_CP_ALLOW: 망토 몫의 손잡이 — '화려한 망토' 작업이 망토를 더하면 그 꼭대기 망토의 전투력 몫(game.js __maxPower 전/후 차이)을 여기 넣는다.
@@ -4249,9 +4249,10 @@ function aiGear(W, cls, tier, g) {
       else if (fam === 'akma' && sp('cr_judge_weapon3', null)) { gear.glow = '#b0100a'; desc.unshift('악마 심판의낫'); }
       if (!gear.glow && layer('s_tc_' + c)) { gear.glow = '#ffd75a'; desc.unshift('태초의 무기'); }
       // 스페셜 용무기 백 (sahyung.js SAHYUNG_BAEK, 2026-11-29): 절정 몇은 그 드문 스페셜을 든다(원작 GM 용X제구'백 레이어, 흰 오러).
+      // (백 개편 2026-12-06: 그 백의 별도 — gear.baekStar, ★5는 흰빛 용무기 제십(game.js baekLook). 절정은 ★1~★5)
       if (tier !== 'peak' && Math.random() < 0.1) {
-        const S0 = SPECIAL.cr_baek_special, lay = S0 && S0.craft.worn[c];
-        if (lay && top && top[lay] && sp('cr_baek_special', null)) { delete gear.aiLayer; gear.glow = '#ffffff'; desc.unshift(specialName(S0, c)); }
+        const S0 = SPECIAL.cr_baek_special, bs = pick([1, 2, 3, 3, 4, 5]);
+        if (S0 && baekLayerOk(S0, c, bs, H) && sp('cr_baek_special', null)) { delete gear.aiLayer; gear.baekStar = bs; gear.glow = '#ffffff'; desc.unshift(`${specialName(S0, c)} ★${bs}`); }
       }
       if (gear.glow) gear.wLabel = desc[0];
       // Its armour: 현무불괴갑 (wings), a 무신 set with its 기운, or the 용 파천갑.
@@ -4265,11 +4266,13 @@ function aiGear(W, cls, tier, g) {
         // (무기 등급 재점검 2026-11-29: 청련지옥구겸도 이 급의 무기. 2026-11-29 불멸 용무기: 꼭대기 cr_sh_dragon은 원작 불멸용X'5강 레이어,
         //  스페셜 용무기 백(원작 GM 용X제구'백)도 가끔)
         const w = pick(['cr_sh_gwimun2', 'cr_sh_hwan2', 'cr_sh_cheon2', 'cr_sh_cheon2', 'cr_sh_dragon', 'cr_sh_dragon', 'cr_sh_dragon', 'cr_judge_weapon4', 'cr_baek_special']);
-        const S0 = SPECIAL[w], lay = S0 && (S0.baek && S0.baek[c] ? 'baek' : S0.wornAll ? S0.wornAll : S0.craft.worn && S0.craft.worn[c]);
+        // (초절정의 백은 ★5: 흰빛 용무기 제십 — 2026-12-06)
+        const S0 = SPECIAL[w], isBaek = w === 'cr_baek_special', lay = S0 && (isBaek ? (baekLayerOk(S0, c, BAEK_TOP, H) ? 'baek' : null) : S0.wornAll ? S0.wornAll : S0.craft.worn && S0.craft.worn[c]);
         if (lay && (lay === 'baek' || (top && top[lay])) && sp(w, null)) {
           delete gear.aiLayer;
-          gear.glow = w === 'cr_sh_dragon' ? '#ff4a2a' : w === 'cr_baek_special' ? '#ffffff' : w === 'cr_judge_weapon4' ? '#1a0a20' : '#c08aff';
-          desc[0] = gear.wLabel = specialName(SPECIAL[w], c);
+          if (isBaek) gear.baekStar = BAEK_TOP;
+          gear.glow = w === 'cr_sh_dragon' ? '#ff4a2a' : isBaek ? '#ffffff' : w === 'cr_judge_weapon4' ? '#1a0a20' : '#c08aff';
+          desc[0] = gear.wLabel = specialName(SPECIAL[w], c) + (isBaek ? ` ★${BAEK_TOP}` : '');
         }
         sp(pick(['cr_sh_armor3', 'cr_sh_armor3', 'cr_sh_armor2']), '사흉수 방어구');
         sp(pick(['cr_sh_helm3', 'cr_sh_helm2']), null);
@@ -4296,9 +4299,23 @@ function aiGear(W, cls, tier, g) {
   pool.push(gear);
   return gear;
 }
+/** Whether a class's build has the layer its 용무기 백 at a star is worn as (game.js baekLook): ★5 its 용무기 제십 (painted white),
+ *  below that the original GM 백 layer, or for a class with no GM 백 (sahyung.js BAEK_OWN) its own 제구 (painted pearl). */
+function baekLayerOk(S0, c, star, H) {
+  const L = H && H.layers && H.layers.weapon, map = (H && H.map && H.map.weapon) || {};
+  if (!L) return false;
+  const step = star >= BAEK_TOP ? 10 : S0.baek && S0.baek[c] ? 9 : 0;
+  if (!step) return !!(S0.craft.worn && L[S0.craft.worn[c]]);
+  const dl = DRAGON_LOOK[c] && DRAGON_LOOK[c][step];
+  return !!((dl && L['c' + dl]) || (map['dragon' + step] && L[map['dragon' + step]]));
+}
 /** A fighter's layers: its gear's as the hero's are worn (yGearVariants), the top weapons' own laid over. */
 function aiVariants(cls, gear) {
   const yv = A.yGearVariants(cls, gear || {});
+  // (용무기 백, 2026-12-06: its paint — ★5 the white 제십, a class with no GM 백 its pearl 제구 — carried in the look and its key
+  //  (a 제십 fighter's frames are not a 백 ★5's), laid on the weapon's sheets when its frames are made: composeFrame)
+  const bz = yv && gear && gear.weaponSp && A.baekDress ? A.baekDress(cls, gear) : null;
+  if (bz) yv.dz = { pal: bz.pal, tint: bz.tint };
   const L = gear && gear.aiLayer, H = A.M().yhero2 && A.M().yhero2[cls.id];
   if (!yv || !L || !H) return yv;
   for (const [kind, v] of Object.entries(L)) {
@@ -11846,7 +11863,8 @@ function composeFrame(H, b, a, f, mirror, force, src) {
       im = A.images[path];
       if (!im || !im.complete || !im.width) return src ? null : false;
     }
-    sheets[kind] = { im: dyeImage(im, meta), meta };
+    const dz = b.yv2.dz && (kind === 'weapon' || kind === 'wback') ? b.yv2.dz : null;
+    sheets[kind] = { im: dz ? A.dressedSheet(im, 'war|' + meta.file, dz.tint, dz.pal) : dyeImage(im, meta), meta };
   }
   // The class's cell, grown where a 코디 reaches past it (costume.js).
   const box = frameBox(H, Object.values(sheets).map(s => s.meta)), { cw, ch, fx, fy } = box;

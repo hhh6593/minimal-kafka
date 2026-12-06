@@ -9,7 +9,7 @@
 import { STAGES, RAIDS, CLASSES } from './data.js';
 import { GEAR, plainTiers, plainList, gearPower, lookTier, raidTier, raidOwner, settleRaidPieces, settleLateRaids, raidPlacesNamed, RAID_GEAR, V4_RAIDS, V5_RAIDS, V7_RAIDS, V8_RAIDS } from './avatar.js';
 import { SAHYUNG, SAHYUNG_BAEK, SAHYUNG_AURA, sahyungNames } from './sahyung.js';
-export { SAHYUNG, SAHYUNG_AURA, SAHYUNG_TIER, SAHYUNG_BAEK } from './sahyung.js';
+export { SAHYUNG, SAHYUNG_AURA, SAHYUNG_TIER, SAHYUNG_BAEK, BAEK_TOP } from './sahyung.js';
 import { CITY, CITY_GUN_FIX, CITY_GROUNDS, cityNames } from './city.js';
 export { CITY, CITY_TIER, CITY_GROUNDS, CITY_ROLES } from './city.js';
 import { SOURCE_GYEOK, CRAFT_GYEOK, LATE_SOURCE_GYEOK, NEW_GEAR_GYEOK, NEW_GEAR_TIER } from './gyeok.js';
@@ -630,6 +630,11 @@ settleLateRaids(V5_RAIDS);
 export const BAEK_STEP = 9;
 // 그 네 직업의 백: 진주빛 흰색에 푸른 기운(pal pearlblue — 어두운 선은 짙은 남색으로 남겨 제구의 명암·무늬가 보임), 옅은 푸른 빛, 불꽃 없음.
 export const BAEK_OWN_DRESS = { pal: 'pearlblue', tint: 0.9, glow: 0.5, glowColor: '#8cc0ff', core: '#d6e8ff', flames: 0, fsc: 0.6 };
+// 백 ★5 (2026-12-06, 사용자 "외형도 제십류에 하얀색 버전으로 5성 기준으로"): 모든 직업이 그 직업 용무기 제십(BAEK5_STEP)을 이 칠로 —
+// pal 'white': 밝은 곳은 거의 순백, 중간 밝기도 흰빛으로 끌어올리고, 어두운 선만 짙은 잿빛 남색으로 남겨 제십의 무늬가 보임.
+// 옅은 흰 빛무리(파랗게 조금 차가운 흰빛)와 작은 흰 불꽃 둘. 진주빛 제구(BAEK_OWN_DRESS)보다 희고 밝게.
+export const BAEK5_STEP = 10;
+export const BAEK5_DRESS = { pal: 'white', tint: 0.92, glow: 0.7, glowColor: '#e6f0ff', core: '#ffffff', flames: 2, fsc: 0.55 };
 export const BAEK_DRESS = { pal: 'pearl', tint: 0.9, glow: 0.95, glowColor: '#9fbcff', core: '#ffffff', flames: 3, fsc: 0.6 };
 
 // ---------------------------------------------------------------- 무기 외형 등급 (무기 등급 재점검 2026-11-29)
@@ -638,7 +643,7 @@ export const BAEK_DRESS = { pal: 'pearl', tint: 0.9, glow: 0.95, glowColor: '#9f
 //   0 일반·스페셜·레이드 세트 — 없음(무기 그림만)
 //   1 전설(1·2차, 백제, 청룡·군주 심판의낫, 현대 총, 용무기 제칠·제팔) — 은은한 색 빛
 //   2 최종(용무기 제구·제십, 사신수 지존, 악마 심판의낫, 심연 고유·태초, 사흉 1·2단) — 더 짙은 빛 + 둘레를 도는 빛 알갱이
-//   3 꼭대기(사흉 3단 천마천사, 청련지옥구겸, 스페셜 용무기 백) — 숨쉬는 큰 빛 + 도는 고리 + 알갱이 더 많이 (격의 꽃: GYEOK_TIER 신화 빛)
+//   3 꼭대기(사흉 3단 천마천사, 청련지옥구겸, 스페셜 용무기 백 ★1~★5 — ★5는 무기 그림도 흰빛 제십) — 숨쉬는 큰 빛 + 도는 고리 + 알갱이 더 많이 (격의 꽃: GYEOK_TIER 신화 빛)
 //   4 맨 꼭대기(불멸 용무기, 2026-11-29) — 가장 화려하게: 더 큰 빛 + 엇갈려 도는 고리 둘(핏빛·금빛) + 알갱이 열 + 발밑에서 오르는 불티
 // 심낫류는 빛 대신 검은 기운(dark 0..3: 청룡 옅게 → 군주 → 악마 짙게 → 구겸 가장 짙고 검은 연기 올라감).
 export const VISUAL_TIER = {
@@ -706,7 +711,9 @@ for (const c of CAPES) {
 {
   const c = SAHYUNG_BAEK;
   CRAFTS.push(c);
-  const sp = { id: c.id, src: 'craft', srcName: '암흑왕, 피의 제단 레이드와 심연 대성당 보스가 드물게 떨어뜨림', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
+  // (srcName: 도감·장비 창의 획득처. 천장 수는 game.js BAEK_DROP.pity와 같게)
+  const sp = { id: c.id, src: 'craft', srcName: '암흑왕 레이드, 피의 제단 레이드, 용암 대성당 보스가 떨어뜨림 (백 전용 천장: 못 받은 처치가 쌓일수록 확률이 오르고 50번째 처치에는 반드시, 다른 스페셜이 나와도 그대로), 조합 없음. 대장장이에서 재료로 5성까지 강화 (다시 얻으면 별 하나), 5성은 흰빛 용무기 제십 외형',
+    raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0,
     gyeok: newGear(c), base: c.base, worn: c.worn,
     // (원작 GM 백류가 없는 직업: 그 직업 용무기 제구를 진주빛으로 — game.js가 sp.baek[직업]을 봄)
     baek: Object.fromEntries((c.baekOwn || []).map(k => [k, true])) };
@@ -764,6 +771,7 @@ export function capePictures() {
 //   용무기 제십 17.2 > 사신수 ★5 17.0 > 악마 심판의낫 16.9 > 태초 16.8 > 용무기 제구 16.4 = 사신수 ★1
 //   16.4 (≈ 군주 ★5) > 용무기 제팔 15.6 > 제칠 14.8 > 심연 14.5 > 군주 14.3 > 아이라바타 14 > 2차 13.5
 //   > 청룡 심판 13.3 > 1차 11.5~12.5.
+// (2026-12-06) 스페셜 용무기 백 17.0 → ★5 17.4 (별 0.1: ★3 = 제십 17.2, ★5 제십 동급, 천마천사 ★5 17.8·불멸 18.2 아래; sahyung.js).
 // (2026-12-05) 서라벌 2단 황금구미호 17.2 = 용무기 제십, 명품의 무기 16.8 = 태초, 서라벌 1단 유령구미호 16.6 (제구 16.4 위),
 //   천축 2단 브리트라한 9성 15.0, 1단 6성 14.4 (region.js REGION_TIER, myeongpum.js MP_TIER).
 // 사신수 지존 (청룡신검·주작선장): 15.9 + 격 0.5 = 16.4 at ★1, the 용무기 제구's, above the 제팔; its stars
@@ -904,6 +912,8 @@ function starMatsBase(sp, star) {
     if (star >= 3) need.scroll = 1;
     return { mats: need, gold: 3000 * star };
   }
+  // (용무기 백, 2026-12-06: 제 별 값 — sahyung.js BAEK_STAR_MATS)
+  if (sp.craft.starMats && sp.craft.starMats[star]) { const r = sp.craft.starMats[star]; return { mats: { ...r.mats }, gold: r.gold }; }
   if (sp.craft.legend) {
     const need = { kalpa: (sp.craft.from ? 3 : 2) * star + 2 };
     if (star === 4) need.scroll = 1;

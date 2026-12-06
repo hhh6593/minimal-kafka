@@ -14,7 +14,8 @@
 //   1단 사냥터 보스(L27~30): 귀문진산·환영은성·천마천육 15 → 16 (악마 심판의낫 15.3·용무기 제십 17.2 아래; 무기 등급 재점검 2026-11-29: 공격력 옵션 없음)
 //   2단 사흉수 레이드·아수라: 귀문진혼·환영금성뇌 16.2 → 17.2 (제십과 같은 끝)
 //   3단 암흑왕: 천마천사 16.8 → 17.8, 불멸 용무기 18.2 (별 없음, 제십을 가진 직업만: fromDragon — 저장 아이디 cr_sh_dragon 그대로)
-//   스페셜: 용무기 백 16.8 (별 없음, 암흑왕·피의 제단 레이드와 심연 대성당 보스의 스페셜 몫으로만, 조합 없음)
+//   스페셜: 용무기 백 17.0 → ★5 17.4 (2026-12-06: 별 0.1씩, ★3에서 제십 17.2와 같고 ★5는 제십 동급, 불멸 18.2 아래.
+//     암흑왕·피의 제단 레이드와 용암 대성당 보스가 제 천장(BAEK_DROP)으로 떨어뜨림, 조합 없음, 별은 재료나 다시 얻은 백으로)
 // 이스터 에그: 현대 총 셋(TRG-21·SG-870.v2·M4A1.Aim, 원작 카탈로그에 있는 무기) — 사흉수의 땅·레이드 보스가 아주 드물게
 // (egg: 그 자리의 스페셜 몫 중 이 확률로만 남김), 조합 없음, 13.5 별 없음(재미, 주력 아님).
 
@@ -51,7 +52,7 @@ const LOOK = { warrior: '청룡의검', rogue: '진아광검', mage: '해룡의�
 const G_W = '사흉수 무기 (사흉수의 땅과 레이드)';
 const G_A = '사흉수 방어구 (환웅 6성, 9성, 마령흑월)';
 // ---- 사흉수 장비 수치 (retune here) ----
-export const SAHYUNG_TIER = { w1: 15, w2: 16.2, w3: 16.8, bulmyeol: 18.2, baek: 16.8, a1: 14.5, a2: 15.6, a3: 16.6, h1: 13.5, h2: 14.8, h3: 15.6, egg: 13.5, starStep: 0.25 };
+export const SAHYUNG_TIER = { w1: 15, w2: 16.2, w3: 16.8, bulmyeol: 18.2, baek: 17.0, baekStep: 0.1, a1: 14.5, a2: 15.6, a3: 16.6, h1: 13.5, h2: 14.8, h3: 15.6, egg: 13.5, starStep: 0.25 };
 const T = SAHYUNG_TIER;
 
 const weapon = (fam, o) => ({
@@ -113,19 +114,36 @@ for (const [k, n, opt] of [['trg', 'TRG-21', 'boss'], ['sg', 'SG-870.v2', 'guard
 
 // 용무기 백 — 특별한 아이템 (2026-11-29, 사용자 "기존처럼 백은 특별한 아이템으로 두자 … 백은 원래도 용~9의 외형이고 스타일룸에 있어"):
 // 원작 스타일룸의 GM 용X제구'백(용무기 제구 모양의 흰 무기) 그대로 — 그림·착용 레이어는 처음 사흉수 확장 때의 것(s_sh_dragon_<직업>).
-// 조합 없음: 암흑왕·피의 제단 레이드와 심연 대성당 보스의 스페셜 몫(game.js rollSpecial: 그 자리 스페셜 셋과 나란히 하나)으로만.
-// 등급 16.8(별 없음): 제구 16.4와 제십 17.2 사이, 3단 천마천사 ★1과 같은 줄 — 불멸 18.2 아래. 스페셜은 꼭대기가 아니라 '드문 대박':
-// 용무기 줄을 다 밟지 않아도 제구'백의 격과 흰 오러를 얻는 길. 맨 끝에 넣어(items.js 망토 뒤) 저장된 자리는 하나도 안 움직임.
+// 조합 없음: 암흑왕·피의 제단 레이드와 용암 대성당(ab_cathedral) 보스가 떨어뜨림. 맨 끝에 넣어(items.js 망토 뒤) 저장된 자리는 하나도 안 움직임.
 // 원작(본섭)에 없는 직업(무사·도깨비·마도사 — 사용자 "무사 도깨비 마도사도 용무기 9류가 연 데이터에 있어")과 GM 백이 제 무기(용비제N권갑)와 맞지 않는 격투가(원작 GM 백류에 용비·권갑이 없음)는 2026-11-29 사용자 "본섭에 없는 직업들은 용무기 백버전을
 // 용무기 9류 하얗고 푸른빛이 돌게 염색해서": 그 직업 자신의 용무기 제구(용무제구창·용비제구권갑·용화제구단봉·용린제구퇴, 연 그림)를 진주빛 흰색에 푸른 빛으로
 // 칠해 든다(items.js BAEK_OWN_DRESS pal 'pearlblue', game.js yGearVariants·pieceIcon·heroLookOf — sp.baek[직업]). 그림 파일 없이 그릴 때 칠함.
+//
+// 백 개편 (2026-12-06, 사용자 "스페셜은 등급 낮은애들이 나오면 항상 초기화되겠네. 확률에 비해 성능이 좀 떨어지는거 같아. 그리고 5성 강화를 하면
+// 제십류 동급, 불멸 밑의 성능을 갖도록 해줘. 외형도 제십류에 하얀색 버전으로 5성 기준으로. 지금은 강화가 아예 막혀있던데"):
+//   - 드랍: 스페셜 몫(rollSpecial)에서 빼고 제 천장(game.js rollBaek, BAEK_DROP): 세 곳 보스 처치마다 따로 굴리고, 못 받은 처치가
+//     쌓일수록 확률이 오르며 BAEK_DROP.pity번째에는 반드시. 다른 스페셜이 나와도 이 셈은 그대로(progress.baekDry).
+//   - 등급: ★1 17.0(16.8에서 올림: 사신수 ★5와 같고 조합으로 만드는 3단 천마천사 ★1 16.8 위 — 드문 대박이 조합품 ★1 밑이던 것을 고침),
+//     별 하나 0.1, ★3 17.2 = 용무기 제십, ★5 17.4(제십 동급, 천마천사 ★5 17.8·불멸 18.2 아래). 격도 별마다 자람(gyeok.js baekGyeok).
+//   - 강화: 대장장이 강화 탭(그리고 용무기 탭의 백 줄)에서 재료로 ★5까지(starMats 아래), 백을 다시 얻으면 별 하나(game.js pickGear).
+//   - 외형: ★5에서 모든 직업이 그 직업 용무기 제십을 흰빛으로(items.js BAEK5_DRESS pal 'white', 제십의 어두운 선은 남김), 이름 그대로.
 export const BAEK_OWN = ['lancer', 'monk', 'magus', 'dokkaebi'];
 const GM_BAEK = c => !BAEK_OWN.includes(c);
+// ---- 백의 별 값 (retune here): starMatsBase가 이것을 쓰고 CRAFT_COST.star(×1.5)·gold(×1.5)를 곱함.
+// ★1→★5 합(×1.5 뒤): 암흑의 결정 42, 정수 54, 겁화의 파편 33, 여의주 8, 은나무 가지 5, 23만 2500전 — 불멸 용무기 조합(제십 위) 무게.
+export const BAEK_STAR_MATS = [
+  null,
+  { mats: { amgyeol: 4, essence: 6, kalpa: 10 }, gold: 20000 }, // ★1 → ★2
+  { mats: { amgyeol: 6, essence: 8, kalpa: 12, pearl: 1 }, gold: 30000 }, // ★2 → ★3
+  { mats: { amgyeol: 8, essence: 10, pearl: 2, silver3: 1 }, gold: 45000 }, // ★3 → ★4
+  { mats: { amgyeol: 10, essence: 12, pearl: 2, silver3: 2 }, gold: 60000 }, // ★4 → ★5
+];
+export const BAEK_TOP = 5; // 흰빛 제십 외형이 되는 별
 export const SAHYUNG_BAEK = {
   id: 'cr_baek_special', group: '용무기 백', kind: 'weapon', legend: true, special: true, sahyung: 'baek', pic: 'name', noCoordi: true,
   name: DRAGON_BAEK, picName: Object.fromEntries(ALL.filter(GM_BAEK).map(c => [c, SAHYUNG_PIC.dragon[c]])),
-  worn: Object.fromEntries(ALL.filter(GM_BAEK).map(c => [c, `s_sh_dragon_${c}`])), baekOwn: BAEK_OWN, look: LOOK, starStep: T.starStep,
-  pow: T.baek, opt: 'haste', stars: 1, aura: 'white', dropFrom: ['raid_amheuk', 'raid_abyss', 'ab_cathedral'], mats: {}, gold: 0,
+  worn: Object.fromEntries(ALL.filter(GM_BAEK).map(c => [c, `s_sh_dragon_${c}`])), baekOwn: BAEK_OWN, look: LOOK, starStep: T.baekStep,
+  pow: T.baek, opt: 'haste', stars: 5, starMats: BAEK_STAR_MATS, aura: 'white', dropFrom: ['raid_amheuk', 'raid_abyss', 'ab_cathedral'], mats: {}, gold: 0,
 };
 
 /** The auras of the top dragon weapons (craft.aura → items.js weaponVisual): 백 흰빛, 불멸 핏빛 + 금빛 알갱이. */

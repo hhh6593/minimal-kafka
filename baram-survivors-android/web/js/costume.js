@@ -1396,11 +1396,14 @@ function figDraw() {
   const gear = Object.assign({}, A.savedGear(figCls));
   Object.defineProperty(gear, 'cos', { value: wornCostume(figCls.id), enumerable: false });
   const want = A.yGearVariants(figCls, gear) || {};
+  // (용무기 백, 2026-12-06: the doll's weapon in its paint as play draws it — ★5 the white 제십, a class with no GM 백 its pearl 제구)
+  const bdz = A.baekDress ? A.baekDress(figCls, gear) : null;
   const sheets = {};
   for (const [kind, v] of Object.entries(want)) {
     const meta = H.layers[kind] && H.layers[kind][v];
     const im = meta && sheet(meta.file);
-    if (im) sheets[kind] = { im: dyeImage(im, meta), meta };
+    const dress = bdz && (kind === 'weapon' || kind === 'wback') && !(gear.cos && gear.cos.weapon && v === 'c' + gear.cos.weapon);
+    if (im) sheets[kind] = { im: dress ? A.dressedSheet(im, 'fig|' + meta.file, bdz.tint, bdz.pal) : dyeImage(im, meta), meta };
   }
   const box = frameBox(H, Object.values(sheets).map(s => s.meta));
   const a = H.anims.idle_down || Object.values(H.anims)[0];
