@@ -24548,13 +24548,16 @@ function whoPiece(a, kind) {
 }
 /** Its figure standing, facing out, on the window's small canvas: the look it wears in town (its frames made once there). */
 function whoPortrait(cv, a, tries = 0) {
-  const g = cv.getContext('2d'), H = M.yhero2 && M.yhero2[a.cls.id], L = a.yvLook;
+  const g = cv.getContext('2d'), H = M.yhero2 && M.yhero2[a.cls.id];
+  // (one not yet seen on the screen — a 단상 ranker up the hall — has no look made: made now, drawn far off the canvas)
+  if (H && (!a.yvLook || a.yvLook.gone)) drawYhero2(a.cls, a.gear, a, -99999, -99999, 'idle', 0);
+  const L = a.yvLook;
   g.clearRect(0, 0, cv.width, cv.height);
   if (!H || !L || L.gone) return;
   const an = H.anims.idle_down || H.anims.walk_down;
   let pic = an && L.frames.get(an.row * 64);
   if (!pic && L.ready) { const sh = heroLookSheets(L); if (sh && L.box) pic = heroFrameMake(L, sh, an, 0); }
-  if (!pic && tries < 12) { setTimeout(() => { if (!$('#who-win').hidden && whoShown === a) whoPortrait(cv, a, tries + 1); }, 150); return; }
+  if (!pic && tries < 30) { setTimeout(() => { if (!$('#who-win').hidden && whoShown === a) whoPortrait(cv, a, tries + 1); }, 150); return; }
   if (!pic || !L.box) return;
   const x = cv.width / 2, y = cv.height - 8;
   g.fillStyle = 'rgba(0,0,0,0.3)';
