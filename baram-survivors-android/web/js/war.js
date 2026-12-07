@@ -13805,7 +13805,7 @@ function muhanFall(W, f, by) {
   if (heroIn) W.mhStat.heroKoBy[f.mhStyle] = (W.mhStat.heroKoBy[f.mhStyle] || 0) + 1;
   // (명예 순위: the downed one's 복수자 self comes for its downer next time; two of the roster: the board between them)
   if (f.mhId) W.mhGrudge[f.mhId] = heroIn ? 'hero' : by && by.mhId ? by.mhId : 0;
-  if (by && by.mhStyle === 'vulture' && [...f.hitBy.keys()].some(o => o !== by)) { muhanAct(W, by, 'steal'); W.mhEvt = { k: 'steal', t: G.t }; }
+  if (by && by.mhStyle === 'vulture' && (f.mhHitBy || [...f.hitBy.keys()]).some(o => o !== by)) { muhanAct(W, by, 'steal'); W.mhEvt = { k: 'steal', t: G.t }; }
   if (!heroIn && by && by.mhId) {
     by.mhRun = (by.mhRun || 0) + 1;
     if (f.mhId && A.muhanAiKo) A.muhanAiKo(by.mhId, f.mhId);
