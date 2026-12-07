@@ -8,7 +8,7 @@ import { Audio } from './audio.js';
 import { GYEOK, STATUS, gyeokText, gyeokFor, dragonGyeok, baekGyeok, BAEK_STAR, bulmyeolGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK, ABYSS_TINT as GY_ABYSS_TINT, GYEOK_SIZE, GYEOK_SIZE_MAX } from './gyeok.js';
 import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS, YEON_TICKS } from './yeon_sounds.js';
 import { initWar, aiName, aiNameR, AI_TIER_INFO } from './war.js';
-import { MR, MR_STYLES, mulberry, mrNew, mrAdvance, mrRanks, mrRankMap, mrOnline, mrGet, mrResult, mrNews, mrWeekKeys } from './muhanrank.js'; // 무한장 명예 순위: the roster
+import { mrFixCp, MR, MR_STYLES, mulberry, mrNew, mrAdvance, mrRanks, mrRankMap, mrOnline, mrGet, mrResult, mrNews, mrWeekKeys } from './muhanrank.js'; // 무한장 명예 순위: the roster
 import * as MhS from './muhanseason.js'; // 무한장 시즌제, 주말 토너먼트, 전용 외형
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the town's, the companions' words
 import { initHunt } from './hunt.js';
@@ -18214,7 +18214,7 @@ window.__lifeStart = k => { if (!T || !T.life) return false; const L = T.life; L
 //  - deeds: a raid cleared, the league's 경지, the last war; new (few grounds) or old (many); its class; standing about long.
 // The town's own people (the walkers of the town lists, persona 'npc') speak as townsfolk; the others type like players.
 import { leagueTier, LEAGUE_TIERS } from './league.js';
-const FAME_TIERS = [['초절정고수', 69500], ['절정고수', 56000], ['일류고수', 43000], ['이류고수', 34500], ['삼류무사', 27000], ['하수', 19500], ['입문자', 0]];
+const FAME_TIERS = [['현경의 고수', 69500], ['화경의 고수', 56000], ['초절정고수', 43000], ['절정고수', 34500], ['일류고수', 27000], ['이류무사', 19500], ['삼류무사', 0]]; // (정파 무림의 경지, war.js AI_TIERS)
 const FAME_GOLD = new Set(['gold', 'seal', 'tiger', 'myth', 'sasin', 'flame', 'blood']);
 let fameAt = 0, fame = null;
 function heroFame() {
@@ -19443,7 +19443,9 @@ function muhanSpots() {
  *  MH_BUCKETS a class (looks made once for many, the lobby's frames bounded: at most four a class), built from a seed of the class
  *  and the bucket; its ★, level and 승급 tuned from its own roster id toward the roster's 전투력 (muhanrank.js e.cp, the spread of
  *  strengths). Its 전투력 is the kit's (cpOfKit): what the lobby, the 상태 정보 and the fight room show and fight with. */
-const MH_BUCKETS = [{ upTo: 9500, at: 6000, grade: 0, cos: 0 }, { upTo: 22000, at: 12500, grade: 0, cos: 1 }, { upTo: 52000, at: 28000, grade: 2, cos: 2 }, { upTo: Infinity, at: 62000, grade: 3, cos: 3, top: true }];
+const MH_BUCKETS = [{ upTo: 9500, at: 6000, grade: 0, cos: 0 }, { upTo: 22000, at: 12500, grade: 0, cos: 1 }, { upTo: 52000, at: 28000, grade: 2, cos: 2 }, { upTo: 72000, at: 60000, grade: 3, cos: 3, top: true },
+  // (2026-12-07 전투력 12만까지: the top's gear made at its own height, ★ and level alone could not lift a 6.2만 kit past 7만)
+  { upTo: 95000, at: 82000, grade: 3, cos: 3, top: true }, { upTo: Infinity, at: 110000, grade: 3, cos: 3, top: true }];
 const mhKits = new Map(), mhGears = new Map();
 function muhanKit(e) {
   const key = e.i + ':' + e.cp;
@@ -19888,6 +19890,7 @@ const mrOpts = () => ({ tierOf: muhanTierOf, tierK: h => MUHAN_TIERS[muhanTierOf
 function muhanBoard() {
   const r = muhanRec();
   if (!r.board || r.board.v !== 1) { r.board = mrNew(mrOpts(), Date.now()); mhBoardV++; }
+  if (mrFixCp(r.board)) mhBoardV++; // (the 전투력 rule of 2026-12-07: up to the server's ceiling)
   return r.board;
 }
 /** A rank on the board as mrRanks gives it, without the sort: a player's id, or one of the hero's rows ('me:직업'; 'me' the class

@@ -10,8 +10,10 @@ export const MR = {
   n: 100, seed: 0x6d75686e, hour: 3600e3, cap: 168, slot: 20 * 60e3,
   // 명예 by share of the roster: [share up to, from, to] (the top few 4200~5500: someone above the hero for a long time)
   spread: [[0.5, 1000, 2200], [0.78, 2200, 3200], [0.93, 3200, 4200], [1, 4200, 5500]],
-  // 전투력 by skill: cp0 at 1000, cp1 at 5500, log-linear, × 0.85~1.15 (see the report: tuned against a new hero's room)
-  cp0: 4500, cp1: 80000,
+  // 전투력 by skill: cp0 at 1000, cp1 at 5500, × 0.92~1.08, never past cpMax (the server's ceiling, war.js AI_MAX_CP).
+  // (사용자 2026-12-07 "분포를 골고루 해서 12만 최대치까지 올리자 그래야 더 진짜 같지": log-linear 4500~8만 → linear 4500~12만:
+  //  the 1위 about 12만 as the war's best, the middle 4~6만, the newcomers still 5천~1만; cpV marks a board made or remade so)
+  cp0: 4500, cp1: 120000, cpMax: 121000, cpV: 2,
   rise: 8, quit: 1 / (24 * 45), gone: 7 * 24, drift: 0.35, skillMax: 6400,
   week: 7 * 24 * 3600e3,
   // 주간 순위 보상 (무한장 열쇠): [rank up to, keys]; past the last, MR.weekMin if the hero fought that week
@@ -46,7 +48,14 @@ export function mulberry(a) {
   };
 }
 const hash01 = (a, b) => mulberry((a * 0x9e3779b1) ^ (b * 0x85ebca6b) ^ 0x1234567)();
-const cpOfSkill = (s, rng) => Math.round(MR.cp0 * Math.pow(MR.cp1 / MR.cp0, Math.max(0, Math.min(1.2, (s - 1000) / 4500))) * (0.85 + 0.3 * rng()) / 10) * 10;
+const cpOfSkill = (s, rng) => Math.round(Math.min(MR.cpMax, (MR.cp0 + (MR.cp1 - MR.cp0) * Math.max(0, Math.min(1, (s - 1000) / 4300))) * (0.92 + 0.16 * rng())) / 10) * 10;
+/** A board made before MR.cpV: each player's 전투력 again by the rule now (from its own skill and id: the same each time). */
+export function mrFixCp(B) {
+  if (!B || B.cpV === MR.cpV) return false;
+  for (const e of B.L) e.cp = cpOfSkill(e.s, mulberry((e.i * 2246822519) ^ 0x5bd1e995));
+  B.cpV = MR.cpV;
+  return true;
+}
 
 function mkEntry(B, rng, o) {
   const names = new Set(B.L.map(e => e.n));
@@ -57,7 +66,7 @@ function mkEntry(B, rng, o) {
 }
 /** A new board: MR.n players, their 명예 spread over the bands, a few rising newcomers among the low. */
 export function mrNew(o, now) {
-  const B = { v: 1, seed: MR.seed, tick: 0, t: now, nid: 1, L: [], seen: null, news: [], wk: now, wkKo: 0, rew: null };
+  const B = { v: 1, cpV: MR.cpV, seed: MR.seed, tick: 0, t: now, nid: 1, L: [], seen: null, news: [], wk: now, wkKo: 0, rew: null };
   const rng = mulberry(B.seed);
   for (let i = 0; i < MR.n; i++) {
     const u = (i + rng()) / MR.n, [, lo, hi] = MR.spread.find(b => u <= b[0]), p = MR.spread.find(b => u <= b[0]);
