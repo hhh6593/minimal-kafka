@@ -19065,8 +19065,8 @@ const MH_KEY = { ko: 1, streak: [3, 1], tier: 10, price: { weapon: 110, armor: 8
 // (2026-12-06 사용자 "유저가 너무 적고": 7 standing about, always the same): MUHAN_CROWD at first, then one walking in or out
 // every MUHAN_FLOW.every s (out by the way to the town or into the 중앙무한장; in from either), between min and max.
 // (2026-12-07 사용자 "무한장 유저가 너무 적긴해": 28 at first, between 24 and 34, one in or out every 1.6~3.6 s; all of the roster)
-const MUHAN_CROWD = 28;
-const MUHAN_FLOW = { min: 24, max: 34, every: [1.6, 3.6], gap: 44 };
+const MUHAN_CROWD = 18; // (2026-12-07 사용자 "길을 막을정도로 너무 많고": 28 → 18, the flow 15~22)
+const MUHAN_FLOW = { min: 15, max: 22, every: [1.6, 3.6], gap: 44 };
 const MUHAN_LINES = {
   mudu: ['더 강한 자와 겨루길 원하는가?', '용감한 도전자군! 이 곳에 무슨일로 왔는가?', '무한장? 수행자들이 강함을 겨루는 곳이지.'],
   mucheon: ['이곳은 무한장이라고 하네.', '무한장은 다른 수행자와 결투를 하는 곳이다.', '승패에 따라 명예 등급이 결정된다. 명예 등급이 높으면 아주 좋은 보상을 얻을 수 있지.', '나는 무한장의 관리자, 무천이라고 한다.'],

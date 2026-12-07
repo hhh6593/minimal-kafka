@@ -13056,11 +13056,12 @@ function guideObj(W, a) {
 // (game.js). 전투 참여 puts it in the fight: its whole kit, each spell pressed by hand (G.manual: the 자동 시전 off, the plain
 // attack and the auras as ever). 관전으로 takes it out again (not within MUHAN.calm s of a blow). Downed, it wakes in the lobby,
 // nothing lost. Each foe it downs counts (game.js muhanKo: 처치, 연승, 명예 점수).
-export const MUHAN = { map: 'muhan_mid', n: 7, out: [10, 1], enter: [10, 3], mid: [10, 11], calm: 3, back: 1.8, newT: [4, 8], rest: 20,
+export const MUHAN = { map: 'muhan_mid', n: 10, out: [10, 1], enter: [10, 3], mid: [10, 11], calm: 3, back: 1.8, newT: [4, 8], rest: 20,
   // (2026-12-06 사용자 "유저가 너무 적고"): the room's watchers (구경꾼, never in the fight: MUHAN.watch at a time, one coming
   // in or going out every MUHAN.watchT s) and the fighters' own comings and goings (one walks out by the door now and then,
   // MUHAN.leaveT s apart; a new one comes in by the door or at the room's edge).
-  watch: [11, 16], watchT: [2.5, 5], leaveT: [25, 55],
+  // (2026-12-07 사용자 "pk존은 너무 적어": fighters 7 → 10, watchers 11~16 → 8~12 to keep the frame as it was)
+  watch: [8, 12], watchT: [2.5, 5], leaveT: [25, 55],
   // The ways of fighting (사용자 "투명을 쓰고 급습하는 애들도 … 도트데미지류 스킬걸고 도망다니는애들도"): weights.
   //  brawl: the war's own fighter (its kit, its plays); ambush (잠행): a 도적's 투명 or a 도깨비's 도깨비감투, it fades out of
   //  sight, steals up on its prey and strikes from hiding (×ambushK), then breaks away; dot: a 주술사's 중독 or a 궁사's
