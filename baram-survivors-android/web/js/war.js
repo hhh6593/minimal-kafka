@@ -3140,6 +3140,7 @@ function kill(W, f, killer) {
   if (W.jaeng) { jaengPk(W, f, by, kv); if (G.aggro === f) G.aggro = raidAggro(); }
   if (!W.raid) roleFall(W, f, by);
   partFall(W, f, by);
+  if (W.muhan) f.mhHitBy = [...f.hitBy.keys()]; // (무한장 막타: who struck it, kept past the clear for game.js muhanKo, muhanreward.js)
   f.hitBy.clear();
   dealt.clear();
   if (W.raid) raidDown(W, f, by);
