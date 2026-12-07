@@ -17892,21 +17892,21 @@ function drawLifeActorIn(a, now) {
     top = u.foot[1] * 0.8 - 4;
   } else if (a.kind === 'plate') {
     // (무한장 단상: the hero's own place among the top, its name on a ring of light)
-    const k = 0.6 + 0.25 * Math.sin(now * 3);
-    ctx.strokeStyle = `rgba(255,216,96,${k})`;
+    const k = (a.cur ? 0.6 : 0.35) + 0.25 * Math.sin(now * 3), col = a.cur ? '#ffd860' : '#e8d4a0';
+    ctx.strokeStyle = a.cur ? `rgba(255,216,96,${k})` : `rgba(232,212,160,${k})`;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.ellipse(Math.round(a.x), Math.round(a.y) - 4, 22, 8, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.font = 'bold 10px G9';
     ctx.textAlign = 'center';
-    outline('★', a.x, a.y - 14, '#ffd860');
+    outline('★', a.x, a.y - 14, col);
     // (its plate over the ring, not under it: the lobby's crowd stands below the 단상)
     let up = 30;
     if (a.title && titlesShown(true)) up += drawTitle(a.title, a.x, a.y - up, true) + 2;
     ctx.font = 'bold 10px G9';
     ctx.textAlign = 'center';
-    outline(a.name, a.x, a.y - up, '#ffd860');
+    outline(a.name, a.x, a.y - up, col);
     return;
   } else if (a.kind === 'critter' || a.kind === 'folk') {
     const f = M.ui.ytown.folk[a.critter || a.look], im = pic(`ytown/${a.critter || a.look}.png`);
@@ -19080,12 +19080,54 @@ function muhanBldAt(town = T && T.town) {
   const b = MUHAN_BLD[town], d = muhanDef();
   return b && d ? [b[0] * d.bld.tile, b[1] * d.bld.tile] : null;
 }
-/** The record (progress.muhan): 처치, 최고 연승, 명예 점수, the best tier, 참여, 사망. */
+/** The record (progress.muhan): 처치, 최고 연승, 명예 점수, the best tier, 참여, 사망 (the account's), 무한장 열쇠.
+ *  직업마다의 명예 (2026-12-07 사용자 "직업별 명예, 한 순위표에 직업마다 한 줄"): r.honorBy[직업] (없으면 1000) and r.statBy[직업]
+ *  { ko, best, bt, deaths }; each class of the hero that has fought is its own row on the board ('me:직업'). r.honor is kept as
+ *  the best of them (for an older build reading the save); r.ko, r.best, r.deaths, r.bestTier (the tier keys: once a tier for the
+ *  account, no dipping with each class), r.keys stay the account's.
+ *  옛 저장 (one honor for the account): no record says which class fought, so the whole of it (with the account's 처치, 연승,
+ *  등급, 쓰러짐) goes to the first class the hero plays after the update (r.mig until then: the class is not known at boot). */
 function muhanRec() {
-  const r = progress.muhan || (progress.muhan = { ko: 0, best: 0, honor: 1000, bestTier: 0, joins: 0, deaths: 0, keys: 0, keysGot: 0 });
+  const r = progress.muhan || (progress.muhan = { ko: 0, best: 0, honor: 1000, bestTier: 0, joins: 0, deaths: 0, keys: 0, keysGot: 0, honorBy: {}, statBy: {} });
   if (!(r.honor >= 1000)) r.honor = 1000;
   if (!(r.keys >= 0)) r.keys = 0;
+  if (!r.statBy || typeof r.statBy !== 'object') r.statBy = {};
+  if (!r.honorBy || typeof r.honorBy !== 'object') {
+    r.honorBy = {};
+    if (r.honor > 1000 || r.ko > 0 || r.deaths > 0) r.mig = 1;
+  }
+  if (r.mig) { const c = mhCurCls(); if (c) mhMigrate(r, c); }
   return r;
+}
+/** The class the hero plays now (in the fight room, in the town; at boot none). */
+function mhCurCls() {
+  const c = (G && G.war && G.war.muhan && G.cls) || (T && T.cls) || chosenClass;
+  return c && c.id ? c.id : null;
+}
+function mhMigrate(r, c) {
+  delete r.mig;
+  r.honorBy[c] = Math.max(1000, Math.round(r.honor) || 1000);
+  r.statBy[c] = { ko: r.ko || 0, best: r.best || 0, bt: r.bestTier || 0, deaths: r.deaths || 0 };
+  const B = r.board;
+  if (B && B.seen && B.seen.me) { B.seen['me:' + c] = B.seen.me; delete B.seen.me; }
+}
+/** A class's 명예 (1000 until it fights) and its own record. */
+const mhH = (r, c) => (c && r.honorBy[c] >= 1000 ? r.honorBy[c] : 1000);
+function mhSt(r, c) {
+  const s = r.statBy[c] || (r.statBy[c] = {});
+  for (const k of ['ko', 'best', 'bt', 'deaths']) if (!(s[k] >= 0)) s[k] = 0;
+  return s;
+}
+function mhSetH(r, c, h) {
+  r.honorBy[c] = Math.max(1000, Math.round(h));
+  r.honor = Math.max(1000, ...Object.values(r.honorBy).filter(x => x >= 1000));
+}
+/** The hero's rows on the board: every class that has fought, and the class played now (played: only those that fought). */
+function mhHeroes(played) {
+  const r = muhanRec(), cur = mhCurCls(), out = [];
+  for (const c of Object.keys(r.honorBy)) if (CLASSES.some(x => x.id === c)) out.push({ cls: c, h: mhH(r, c) });
+  if (cur && !played && !out.some(x => x.cls === cur)) out.push({ cls: cur, h: 1000 });
+  return out;
 }
 /** 무한장 열쇠 n개 (r.keys: 가진 것, r.keysGot: 모두 받은 것; run이면 그 판의 몫에도). */
 function muhanKeyAdd(n, run) {
@@ -19207,10 +19249,11 @@ function muhanCrowd() {
 }
 /** The 단상: the top seven of the board on them (the hero's own place, when it is among them, a plate with its name). */
 function muhanPeds(L) {
-  const B = muhanBoard(), rows = mrRanks(B, muhanRec().honor).slice(0, MH_PED.length), old = L.ped || [];
+  const B = muhanBoard(), rows = mrRanks(B, mhHeroes()).slice(0, MH_PED.length), old = L.ped || [];
   L.ped = rows.map((r, k) => {
-    const [x, y] = MH_PED[k], name = `${r.rank}위 ${r.me ? `${T.cls.name}(나)` : r.e.n}`, title = mhTierName(r.h);
-    if (r.me) return lifeActor('plate', { x, y, name, title, ped: r.rank, mine: true });
+    const [x, y] = MH_PED[k], name = `${r.rank}위 ${r.me ? `${mhClsName(r.cls)}(나)` : r.e.n}`, title = mhTierName(r.h);
+    // (the hero's classes among the top seven: a plate each, the class played now the brighter)
+    if (r.me) return lifeActor('plate', { x, y, name, title, ped: r.rank, mine: true, cur: r.cls === (T.cls && T.cls.id) });
     let a = old.find(o => o.mhId === r.e.i);
     if (!a) { const lk = muhanLook(r.e); a = lifeActor('hero', { cls: lk.cls, gear: lk.gear, mhId: r.e.i, guild: null, tierI: 0 }); a.fdx = a.mdx = 0; a.fdy = a.mdy = 1; }
     Object.assign(a, { x, y, name, title, ped: r.rank });
@@ -19364,9 +19407,12 @@ function muhanNewsScene(L, B, n) {
   const voice = inLobby || lifeRnd(mhFree(L));
   if (n.k === 'top') {
     // (its rank as it stands now: the hero's own 명예 may have moved since)
-    const was = n.was && mrGet(B, n.was), r = mhRankOf(B, e.i);
-    if (r > 3 || (was && mhRankOf(B, was.i) < r)) return false;
-    say(`[무한장] ${e.n}님이 ${was ? `${was.n}님을 제치고 ` : ''}명예 순위 ${r}위에 올랐습니다!`, 'party');
+    // (was: a player, or one of the hero's classes 'me:직업': named as that class)
+    const meWas = typeof n.was === 'string' && n.was.startsWith('me:') && n.was.length > 3 ? n.was : null;
+    const was = !meWas && n.was && mrGet(B, n.was), r = mhRankOf(B, e.i);
+    if (r > 3 || (was && mhRankOf(B, was.i) < r) || (meWas && mhRankOf(B, meWas) < r)) return false;
+    const passed = meWas ? `내 ${josa(mhClsName(meWas.slice(3)), '을', '를')} 제치고 ` : was ? `${was.n}님을 제치고 ` : '';
+    say(`[무한장] ${e.n}님이 ${passed}명예 순위 ${r}위에 올랐습니다!`, 'party');
     if (voice) mhTalk(L, [[voice, inLobby ? `${r}위 자리는 내 거다!` : `${r}위 바뀌었다!`, 0.4]]);
     return true;
   }
@@ -19387,12 +19433,12 @@ function muhanNewsScene(L, B, n) {
 const MH_SCENES = {
   // 상위 랭커가 들어옴: 사람들이 알아봄
   rankerIn(L, B) {
-    const rows = mrRanks(B, muhanRec().honor), rank = mrRankMap(rows);
+    const rows = mrRanks(B, mhHeroes()), rank = mrRankMap(rows);
     const e = muhanLobbyPick(x => rank[x.i] <= 15);
     const s = e && muhanWalkIn(L, e, Math.random() < 0.3);
     if (!s) return false;
     s.onIn = a => {
-      const near = mhNear(L, a, 160).slice(0, 2), r = mrRankMap(mrRanks(B, muhanRec().honor))[e.i];
+      const near = mhNear(L, a, 160).slice(0, 2), r = mrRankMap(mrRanks(B, mhHeroes()))[e.i];
       mhTalk(L, [[a, lifeRnd(['오늘도 한판 해 볼까', '다들 열심이네', '누가 나랑 붙을래?']), 0.2]].concat(
         near.map((o, k) => [o, k ? `와 ${josa(e.n, '이다', '다')}` : `${r}위 ${e.n} 왔다!`, 1.4]), near[0] ? [[a, '사인은 안 해 줘', 1.6]] : []));
     };
@@ -19448,7 +19494,7 @@ const MH_SCENES = {
   },
   // 상위 랭커가 "오늘은 여기까지" 하고 나감
   leave(L, B) {
-    const rank = mrRankMap(mrRanks(B, muhanRec().honor)), a = lifeRnd(mhFree(L).filter(s => rank[s.mhId] <= 30 && Math.hypot(s.x - T.x, s.y - T.y) > 60));
+    const rank = mrRankMap(mrRanks(B, mhHeroes())), a = lifeRnd(mhFree(L).filter(s => rank[s.mhId] <= 30 && Math.hypot(s.x - T.x, s.y - T.y) > 60));
     if (!a) return false;
     const o = mhNear(L, a, 150)[0];
     mhTalk(L, [[a, '오늘은 여기까지', 0.1]].concat(o ? [[o, '수고했어요', 1.4]] : []));
@@ -19459,7 +19505,7 @@ const MH_SCENES = {
   bet(L, B) {
     const a = lifeRnd(mhFree(L)), b = a && mhNear(L, a, 200)[0];
     if (!b) return false;
-    const top = mrRanks(B, muhanRec().honor).filter(r => !r.me).slice(0, 20), x = lifeRnd(top).e, y = lifeRnd(top.filter(r => r.e !== x)).e;
+    const top = mrRanks(B, mhHeroes()).filter(r => !r.me).slice(0, 20), x = lifeRnd(top).e, y = lifeRnd(top.filter(r => r.e !== x)).e;
     mhTalk(L, [[a, `오늘 ${josa(x.n, '이', '가')} 1등 한다에 만 전`, 0.1], [b, `나는 ${y.n}에 걸게`, 1.8]]);
     return true;
   },
@@ -19516,24 +19562,27 @@ function muhanBack(cls, town, how, run) {
 /** A foe downed by the hero in the fight room (war.js muhanFall): the record, the streak, the 명예 by Elo. A roster player
  *  (f.mhId) is rated by its own 명예 on the board, and loses what the hero gains; another (none now) by its 전투력 as before. */
 function muhanKo(f, run, heroCp) {
-  const r = muhanRec(), t0 = muhanTierOf(r.honor), B = muhanBoard(), e = f.mhId ? mrGet(B, f.mhId) : null;
-  const rank0 = e ? mhRankOf(B, e.i) : 0, me0 = mhRankOf(B, 'me');
-  r.ko++;
-  r.best = Math.max(r.best, run.streak);
+  // (직업마다의 명예: only the class played moves; the account's 처치, 연승 and keys as before)
+  const r = muhanRec(), c = mhCurCls() || CLASSES[0].id, cn = mhClsName(c), st = mhSt(r, c), h0 = mhH(r, c), t0 = muhanTierOf(h0);
+  const B = muhanBoard(), e = f.mhId ? mrGet(B, f.mhId) : null;
+  if (!(c in r.honorBy)) mhSetH(r, c, h0);
+  const rank0 = e ? mhRankOf(B, e.i) : 0, me0 = mhRankOf(B, 'me:' + c);
+  r.ko++; st.ko++;
+  r.best = Math.max(r.best, run.streak); st.best = Math.max(st.best, run.streak);
   B.wkFt = (B.wkFt || 0) + 1;
-  const k = MUHAN_TIERS[t0].k, foe = e ? e.h : r.honor + 400 * Math.log10(Math.max(0.2, (f.cpAsk || f.cp || heroCp) / heroCp));
-  const ex = 1 / (1 + Math.pow(10, (foe - r.honor) / 400));
+  const k = MUHAN_TIERS[t0].k, foe = e ? e.h : h0 + 400 * Math.log10(Math.max(0.2, (f.cpAsk || f.cp || heroCp) / heroCp));
+  const ex = 1 / (1 + Math.pow(10, (foe - h0) / 400));
   const got = Math.max(1, Math.round(k * (1 - ex)));
-  r.honor += got;
+  mhSetH(r, c, h0 + got);
   if (e) {
     mrResult(B, e, -got, mrOpts());
     mhBoardV++;
-    const rank1 = mhRankOf(B, e.i), me1 = mhRankOf(B, 'me');
-    say(`${e.n}(${rank0}위${rank1 !== rank0 ? ` → ${rank1}위` : ''}) 처치: 내 명예 +${got}, ${e.n} 명예 -${got}`, 'party');
-    if (me1 < me0) say(`명예 순위 ${me1}위로 올랐습니다.`, 'sys');
+    const rank1 = mhRankOf(B, e.i), me1 = mhRankOf(B, 'me:' + c);
+    say(`${e.n}(${rank0}위${rank1 !== rank0 ? ` → ${rank1}위` : ''}) 처치: 내 ${cn} 명예 +${got}, ${e.n} 명예 -${got}`, 'party');
+    if (me1 < me0) say(`${cn} 명예 순위 ${me1}위로 올랐습니다.`, 'sys');
     if (r.rival && r.rival.id === e.i) { say(`복수 성공! ${josa(e.n, '을', '를')} 쓰러뜨렸습니다.`, 'sys'); r.rival = null; run.revenge = true; }
   }
-  const t1 = muhanTierOf(r.honor);
+  const t1 = muhanTierOf(r.honorBy[c]);
   // 무한장 열쇠: 처치마다, 연승의 고비마다, 처음 오른 등급마다 (war.js muhanFall이 run.keyGot을 띄운다)
   let key = MH_KEY.ko;
   if (run.streak > 0 && run.streak % MH_KEY.streak[0] === 0) {
@@ -19545,12 +19594,13 @@ function muhanKo(f, run, heroCp) {
   muhanKeyAdd(key + tierKey, run);
   run.keyGot = key + tierKey;
   if (t1 > t0) {
-    banner(`명예 등급: ${MUHAN_TIERS[t1].name}`);
-    say(`명예 등급이 ${MUHAN_TIERS[t1].name}(으)로 올랐습니다. 칭호 「${MUHAN_TIERS[t1].name}」를 얻었습니다.${tierKey ? ` 무한장 열쇠 ${tierKey}개를 받았습니다.` : ''}`, 'sys');
+    banner(`${cn} 명예 등급: ${MUHAN_TIERS[t1].name}`);
+    say(`${cn}의 명예 등급이 ${MUHAN_TIERS[t1].name}(으)로 올랐습니다. 칭호 「${MUHAN_TIERS[t1].name}」를 얻었습니다.${tierKey ? ` 무한장 열쇠 ${tierKey}개를 받았습니다.` : ''}`, 'sys');
     progress.titles2 = progress.titles2 || [];
     for (let i = 1; i <= t1; i++) if (!progress.titles2.includes(MUHAN_TIERS[i].name)) progress.titles2.push(MUHAN_TIERS[i].name);
   }
-  r.bestTier = Math.max(r.bestTier || 0, t1);
+  r.bestTier = Math.max(r.bestTier || 0, t1); // (the account's: the tier keys once)
+  st.bt = Math.max(st.bt, t1);
   // (kept now and then while fighting, and at every way out: muhanDied, muhanBack)
   if (t1 > t0 || Date.now() - (muhanKo.saved || 0) > 10000) { muhanKo.saved = Date.now(); saveJson('bs_progress', progress); }
   return got;
@@ -19558,13 +19608,14 @@ function muhanKo(f, run, heroCp) {
 /** Downed in the fight room (war.js muhanDown): nothing lost; the one who downed it (a roster player) gains a little, and is
  *  the hero's 복수 상대 for a while (it comes back for the hero next time: war.js mhRival). */
 function muhanDied(run, by) {
-  const r = muhanRec(), B = muhanBoard();
-  r.deaths = (r.deaths || 0) + 1;
-  r.best = Math.max(r.best, run.streak);
+  const r = muhanRec(), B = muhanBoard(), c = mhCurCls() || CLASSES[0].id, st = mhSt(r, c), h = mhH(r, c);
+  if (!(c in r.honorBy)) mhSetH(r, c, h);
+  r.deaths = (r.deaths || 0) + 1; st.deaths++;
+  r.best = Math.max(r.best, run.streak); st.best = Math.max(st.best, run.streak);
   B.wkFt = (B.wkFt || 0) + 1;
   const e = by && by.mhId ? mrGet(B, by.mhId) : null;
   if (e) {
-    const ex = 1 / (1 + Math.pow(10, (r.honor - e.h) / 400)), d = Math.max(1, Math.round(MUHAN_TIERS[muhanTierOf(e.h)].k * 0.5 * (1 - ex)));
+    const ex = 1 / (1 + Math.pow(10, (h - e.h) / 400)), d = Math.max(1, Math.round(MUHAN_TIERS[muhanTierOf(e.h)].k * 0.5 * (1 - ex)));
     mrResult(B, e, d, mrOpts());
     mhBoardV++;
     r.rival = { id: e.i, at: Date.now() };
@@ -19576,17 +19627,21 @@ function muhanDied(run, by) {
 // ---- 명예 순위 (muhanrank.js): the roster of the 무한장's players, lived on by the real time gone
 const MH_PED_N = 7;
 let mhBoardV = 0; // (bumped as the board changes: the 단상's figures are set again)
-const mrOpts = () => ({ tierOf: muhanTierOf, tierK: h => MUHAN_TIERS[muhanTierOf(h)].k, name: aiNameR, classes: CLASSES.filter(c => !c.hidden).map(c => c.id), heroHonor: muhanRec().honor });
+const mrOpts = () => ({ tierOf: muhanTierOf, tierK: h => MUHAN_TIERS[muhanTierOf(h)].k, name: aiNameR, classes: CLASSES.filter(c => !c.hidden).map(c => c.id), heroes: mhHeroes() });
 function muhanBoard() {
   const r = muhanRec();
   if (!r.board || r.board.v !== 1) { r.board = mrNew(mrOpts(), Date.now()); mhBoardV++; }
   return r.board;
 }
+/** A rank on the board as mrRanks gives it, without the sort: a player's id, or one of the hero's rows ('me:직업'; 'me' the class
+ *  played now). */
 function mhRankOf(B, id) {
-  const h = id === 'me' ? muhanRec().honor : (mrGet(B, id) || { h: 0 }).h;
+  const hs = mhHeroes();
+  if (id === 'me') id = 'me:' + (mhCurCls() || '');
+  const me = typeof id === 'string', c = me ? id.slice(3) : '', h = me ? mhH(muhanRec(), c) : (mrGet(B, id) || { h: 0 }).h;
   let n = 1;
-  for (const e of B.L) if (e.h > h || (e.h === h && (id === 'me' || e.i < id))) n++;
-  if (id !== 'me' && muhanRec().honor > h) n++;
+  for (const e of B.L) if (e.h > h || (e.h === h && (me || e.i < id))) n++;
+  for (const x of hs) if (x.cls !== c && (x.h > h || (me && x.h === h && x.cls < c))) n++;
   return n;
 }
 /** The board lived on to now (an hour a step); in the lobby, the week's reward too. */
@@ -19596,25 +19651,33 @@ function muhanBoardTick(lobby) {
   if (lobby) muhanWeek(B);
   return B;
 }
+/** The hero's best-placed row: those that fought, else the class played now. {rank, cls} */
+function mhBestRow(B) {
+  const hs = mhHeroes(true).length ? mhHeroes(true) : mhHeroes();
+  let best = { rank: B.L.length + 1, cls: null };
+  for (const x of hs) { const rk = mhRankOf(B, 'me:' + x.cls); if (rk < best.rank) best = { rank: rk, cls: x.cls }; }
+  return best;
+}
 /** 주간 순위 보상: every MR.week of real time (or the first visit after), 무한장 열쇠 by the hero's rank (MR.weekKeys). */
 function muhanWeek(B) {
   const now = Date.now();
   if (now - B.wk < MR.week) return;
   B.wk += Math.floor((now - B.wk) / MR.week) * MR.week;
-  const rank = mhRankOf(B, 'me'), keys = mrWeekKeys(rank, (B.wkFt || 0) > 0);
+  // (직업마다 한 줄이지만 보상은 한 번: the hero's best-placed class; "fought this week" is the account's)
+  const { rank, cls } = mhBestRow(B), cn = cls ? `${mhClsName(cls)} ` : '', keys = mrWeekKeys(rank, (B.wkFt || 0) > 0);
   B.wkFt = 0;
-  B.rew = { rank, keys, at: now };
-  if (!keys) { say(`[무한장] 이번 주 명예 순위 ${rank}위. 이번 주에는 싸운 적이 없어 순위 보상이 없습니다.`, 'sys'); return; }
+  B.rew = { rank, keys, at: now, cls };
+  if (!keys) { say(`[무한장] 이번 주 ${cn}명예 순위 ${rank}위. 이번 주에는 싸운 적이 없어 순위 보상이 없습니다.`, 'sys'); return; }
   muhanKeyAdd(keys);
   banner(`이번 주 순위 보상: 무한장 열쇠 ${keys}개`);
-  say(`[무한장] 이번 주 명예 순위 ${rank}위 보상으로 무한장 열쇠 ${keys}개를 받았습니다. (가진 열쇠 ${muhanRec().keys}개)`, 'loot');
+  say(`[무한장] 이번 주 ${cn}명예 순위 ${rank}위 보상으로 무한장 열쇠 ${keys}개를 받았습니다. (가진 열쇠 ${muhanRec().keys}개)`, 'loot');
   saveJson('bs_progress', progress);
 }
 /** Into the lobby: from the town, the ranks as they stood are kept (the window's ▲▼ since the last visit); the board lived on. */
 let mhFromRoom = false;
 function muhanArrive() {
   const B = muhanBoard();
-  if (!mhFromRoom || !B.seen) B.seen = mrRankMap(mrRanks(B, muhanRec().honor));
+  if (!mhFromRoom || !B.seen) B.seen = mrRankMap(mrRanks(B, mhHeroes()));
   mhFromRoom = false;
   muhanBoardTick(true);
 }
@@ -19649,23 +19712,25 @@ function muhanAiKo(wi, li) {
 }
 window.__mhBoard = () => muhanBoard();
 window.__mhBoardAdvance = ms => { const B = muhanBoard(); B.t -= ms; B.wk -= 0; return muhanBoardTick(false); };
-window.__mhRanks = () => mrRanks(muhanBoard(), muhanRec().honor).map(r => ({ rank: r.rank, me: !!r.me, name: r.me ? '나' : r.e.n, h: r.h, id: r.id, cls: r.me ? '' : r.e.c, style: r.me ? '' : r.e.y }));
+window.__mhRanks = () => mrRanks(muhanBoard(), mhHeroes()).map(r => ({ rank: r.rank, me: !!r.me, name: r.me ? `${mhClsName(r.cls)}(나)` : r.e.n, h: r.h, id: r.id, cls: r.me ? r.cls : r.e.c, style: r.me ? '' : r.e.y }));
+window.__mhRec = () => JSON.parse(JSON.stringify(muhanRec(), (k, v) => (k === 'board' ? undefined : v))); // test: the record (no board)
 window.__mhLobby = () => (T && T.mh ? { crowd: T.mh.crowd.length, ped: T.mh.ped.map(a => [a.name, a.title, a.kind]), scN: T.mh.scN || {}, flow: T.mh.flowN } : null);
 // ---- the window (무두, 무천): 명예 등급 (the record, the tiers) and 명예 순위 (the board: the top ten, the rows round the hero, the week's reward)
 let mhTab = 'tier';
 function openMuhan(who, tab) {
   if (tab) mhTab = tab;
-  const r = muhanRec(), ti = muhanTierOf(r.honor), t = MUHAN_TIERS[ti], nx = MUHAN_TIERS[ti + 1];
+  const r = muhanRec(), c = mhCurCls(), cn = c ? mhClsName(c) : '', h = mhH(r, c), st = c && r.statBy[c] ? mhSt(r, c) : { ko: 0, best: 0, bt: 0, deaths: 0 };
+  const ti = muhanTierOf(h), t = MUHAN_TIERS[ti], nx = MUHAN_TIERS[ti + 1];
   const line = who === 'mudu' ? '용감한 도전자군! 이 곳에 무슨일로 왔는가?' : mhTab === 'rank' ? '무한장의 명예 순위다. 매주 순위에 따라 무한장 열쇠를 내어 주지.' : '승패에 따라 명예 등급이 결정된다. 명예 등급이 높으면 아주 좋은 보상을 얻을 수 있지.';
-  const pct = nx ? Math.round((r.honor - t.at) / (nx.at - t.at) * 100) : 100;
+  const pct = nx ? Math.round((h - t.at) / (nx.at - t.at) * 100) : 100;
   const tabs = `<div class="mh-tabs"><button class="btn${mhTab === 'tier' ? ' on' : ''}" data-mhtab="tier">명예 등급</button><button class="btn${mhTab === 'rank' ? ' on' : ''}" data-mhtab="rank">명예 순위</button></div>`;
   const head = `<p class="mh-say"><b>${who === 'mudu' ? '무두' : '무천'}</b>${line}</p>${tabs}`;
   $('#mh-win-body').innerHTML = head + (mhTab === 'rank' ? muhanRankHtml() : `
-    <div class="mh-tier"><span class="mh-badge t${ti}">${t.name}</span><span>명예 점수 <b>${r.honor}</b>${nx ? `, 다음 등급 ${nx.name}까지 ${nx.at - r.honor}점` : ', 가장 높은 등급'}</span>
+    <div class="mh-tier"><span class="mh-badge t${ti}">${t.name}</span><span>${cn ? `${cn} ` : ''}명예 점수 <b>${h}</b>${nx ? `, 다음 등급 ${nx.name}까지 ${nx.at - h}점` : ', 가장 높은 등급'}</span>
     <i class="mh-gauge"><s style="width:${pct}%"></s></i></div>
-    <div class="mh-rec"><span>처치 <b>${r.ko}</b></span><span>최고 연승 <b>${r.best}</b></span><span>최고 달성 등급 <b>${MUHAN_TIERS[r.bestTier || 0].name}</b></span><span>쓰러짐 <b>${r.deaths || 0}</b></span><span>무한장 열쇠 <b>${r.keys}</b>개</span></div>
+    <div class="mh-rec"><span>처치 <b>${st.ko}</b></span><span>최고 연승 <b>${st.best}</b></span><span>최고 달성 등급 <b>${MUHAN_TIERS[st.bt || 0].name}</b></span><span>쓰러짐 <b>${st.deaths}</b></span><span>무한장 열쇠 <b>${r.keys}</b>개</span></div>
     <table class="mh-tiers"><tr><th>명예 등급</th><th>명예 점수</th></tr>${MUHAN_TIERS.map((x, i) => `<tr class="${i === ti ? 'on' : ''}"><td>${x.name}</td><td>${x.at}${MUHAN_TIERS[i + 1] ? ` ~ ${MUHAN_TIERS[i + 1].at - 1}` : ' 이상'}</td></tr>`).join('')}</table>
-    <p class="mh-note">싸움방에서는 쓰러뜨린 상대마다 명예 점수를 얻습니다(순위가 높은 상대일수록 많이, 그만큼 상대의 점수가 깎임). 쓰러져도 잃는 것은 없고 로비에서 다시 일어납니다. 등급이 오르면 그 이름의 칭호를 얻습니다. 무한장 열쇠는 쓰러뜨린 상대마다 ${MH_KEY.ko}개, 한 목숨에 ${MH_KEY.streak[0]}연승마다 ${MH_KEY.streak[1]}개 더, 처음 오른 명예 등급마다, 매주 명예 순위에 따라 더 얻고, 로비의 열쇠교환상에서 명품의 코디로 바꿉니다.</p>`);
+    <p class="mh-note">싸움방에서는 쓰러뜨린 상대마다 명예 점수를 얻습니다(순위가 높은 상대일수록 많이, 그만큼 상대의 점수가 깎임). 명예는 직업마다 따로 쌓이고, 지금 직업의 명예만 움직입니다. 쓰러져도 잃는 것은 없고 로비에서 다시 일어납니다. 등급이 오르면 그 이름의 칭호를 얻습니다. 무한장 열쇠는 쓰러뜨린 상대마다 ${MH_KEY.ko}개, 한 목숨에 ${MH_KEY.streak[0]}연승마다 ${MH_KEY.streak[1]}개 더, 처음 오른 명예 등급마다, 매주 명예 순위에 따라 더 얻고, 로비의 열쇠교환상에서 명품의 코디로 바꿉니다.</p>`);
   for (const b of $('#mh-win-body').querySelectorAll('[data-mhtab]')) b.onclick = () => { audio && audio.play('click'); openMuhan(who, b.dataset.mhtab); };
   $('#mh-win-go').hidden = T.area !== MUHAN_HALL && T.area !== townHub();
   $('#mh-win-go').textContent = T.area === MUHAN_HALL ? '중앙무한장으로' : '무한장 로비로';
@@ -19673,24 +19738,29 @@ function openMuhan(who, tab) {
   audio && audio.play('click');
 }
 function muhanRankHtml() {
-  const B = muhanBoardTick(false), rows = mrRanks(B, muhanRec().honor), me = rows.find(x => x.me), seen = B.seen || {};
+  // (the hero's classes: each a row; the class played now the brightest and the "around me", the others lighter)
+  const B = muhanBoardTick(false), rows = mrRanks(B, mhHeroes()), cur = mhCurCls(), seen = B.seen || {};
+  const mine = rows.filter(x => x.me), me = mine.find(x => x.cls === cur) || mine[0], others = mine.filter(x => x !== me);
   const show = rows.slice(0, 10), lo = Math.max(10, me.rank - 4), hi = Math.min(rows.length, me.rank + 3);
   const tr = x => {
     const was = seen[x.id], d = was ? was - x.rank : 0;
     const mv = !was ? '<span class="mh-new">신규</span>' : d > 0 ? `<span class="mh-up">▲${d}</span>` : d < 0 ? `<span class="mh-dn">▼${-d}</span>` : '<span class="mh-eq">-</span>';
-    const name = x.me ? `${T.cls.name}(나)` : `${x.e.n}${x.e.a ? '' : ' <small>(쉬는 중)</small>'}`;
-    const cls = x.me ? T.cls.name : mhClsName(x.e.c), st = x.me ? '' : (MR_STYLES[x.e.y] || {}).name || '';
-    return `<tr class="${x.me ? 'on me' : ''}"><td>${x.rank}위</td><td>${name}</td><td>${cls}</td><td>${st}</td><td>${mhTierName(x.h)}</td><td>${x.h}</td><td>${mv}</td></tr>`;
+    const name = x.me ? `${mhClsName(x.cls)}(나)` : `${x.e.n}${x.e.a ? '' : ' <small>(쉬는 중)</small>'}`;
+    const cls = x.me ? mhClsName(x.cls) : mhClsName(x.e.c), st = x.me ? '' : (MR_STYLES[x.e.y] || {}).name || '';
+    return `<tr class="${x === me ? 'on me' : x.me ? 'me2' : ''}"><td>${x.rank}위</td><td>${name}</td><td>${cls}</td><td>${st}</td><td>${mhTierName(x.h)}</td><td>${x.h}</td><td>${mv}</td></tr>`;
   };
   let body = show.map(tr).join('');
   if (lo > 10) body += `<tr class="gap"><td colspan="7">...</td></tr>`;
   body += rows.slice(lo, hi).map(tr).join('');
   const next = B.wk + MR.week - Date.now(), dd = Math.max(0, Math.floor(next / 86400e3)), hh = Math.max(0, Math.floor(next % 86400e3 / 3600e3));
   const band = MR.weekKeys.map(([n, k], i) => `${i ? MR.weekKeys[i - 1][0] + 1 + '~' : ''}${n}위 ${k}개`).join(', ');
-  const last = B.rew ? ` 지난 보상: ${B.rew.rank}위, 열쇠 ${B.rew.keys}개.` : '';
-  return `<div class="mh-tier"><span class="mh-badge">${me.rank}위</span><span>전체 ${rows.length}명 중 <b>${me.rank}</b>위, 명예 점수 <b>${me.h}</b></span></div>
+  const last = B.rew ? ` 지난 보상: ${B.rew.cls ? `${mhClsName(B.rew.cls)} ` : ''}${B.rew.rank}위, 열쇠 ${B.rew.keys}개.` : '';
+  const shown = new Set([...show, ...rows.slice(lo, hi)]);
+  const oth = others.length ? `<p class="mh-note mh-oth">내 다른 직업: ${others.map(x => `${shown.has(x) ? '' : '<b>'}${mhClsName(x.cls)} ${x.rank}위${shown.has(x) ? '' : '</b>'}`).join(', ')}</p>` : '';
+  const best = mhBestRow(B);
+  return `<div class="mh-tier"><span class="mh-badge">${me.rank}위</span><span>전체 ${rows.length}명 중 ${mhClsName(me.cls)} <b>${me.rank}</b>위, 명예 점수 <b>${me.h}</b></span></div>${oth}
     <table class="mh-tiers mh-rank"><tr><th>순위</th><th>이름</th><th>직업</th><th>싸움 방식</th><th>명예 등급</th><th>점수</th><th>변동</th></tr>${body}</table>
-    <p class="mh-note"><b>이번 주 순위 보상</b> ${dd}일 ${hh}시간 뒤, 그때의 순위로 무한장 열쇠: ${band}, 그 밖은 이번 주에 한 번이라도 싸웠으면 ${MR.weekMin}개. 지금 순위면 <b>${mrWeekKeys(me.rank, (B.wkFt || 0) > 0)}개</b>.${last} 변동은 지난번 로비에 들어올 때와 견준 것입니다.</p>`;
+    <p class="mh-note"><b>이번 주 순위 보상</b> ${dd}일 ${hh}시간 뒤, 그때의 순위로 무한장 열쇠: ${band}, 그 밖은 이번 주에 한 번이라도 싸웠으면 ${MR.weekMin}개. 보상은 내 직업 가운데 가장 높은 순위 하나로 받습니다. 지금 순위면 ${best.cls && mine.length > 1 ? `${mhClsName(best.cls)} ${best.rank}위로 ` : ''}<b>${mrWeekKeys(best.rank, (B.wkFt || 0) > 0)}개</b>.${last} 변동은 지난번 로비에 들어올 때와 견준 것입니다.</p>`;
 }
 $('#mh-win-close').onclick = () => { $('#mh-win').hidden = true; };
 
@@ -19784,8 +19854,8 @@ function muhanUi() {
   if (on) muhanHud();
 }
 function muhanHud() {
-  const r = muhanRec(), t = MUHAN_TIERS[muhanTierOf(r.honor)];
-  const html = `<span><small>명예 등급</small>${t.name} ${r.honor}점</span><span class="mh-hud-key"><small>열쇠</small>${r.keys}개</span><span class="mh-hud-rec"><small>무한장 전적</small>처치 ${r.ko}, 최고 연승 ${r.best}</span>`;
+  const r = muhanRec(), c = mhCurCls(), h = mhH(r, c), st = c && r.statBy[c] ? mhSt(r, c) : { ko: 0, best: 0 }, t = MUHAN_TIERS[muhanTierOf(h)];
+  const html = `<span><small>명예 등급</small>${t.name} ${h}점</span><span class="mh-hud-key"><small>열쇠</small>${r.keys}개</span><span class="mh-hud-rec"><small>무한장 전적</small>처치 ${st.ko}, 최고 연승 ${st.best}</span>`;
   if (html === muhanHudShown) return;
   muhanHudShown = html;
   $('#mh-hud').innerHTML = html;
@@ -20046,7 +20116,7 @@ window.__muhanState = () => {
   if (W) return { where: 'room', ...window.__muhanFight() };
   if (!T) return null;
   return { where: T.area === MUHAN_HALL ? 'lobby' : T.area, town: T.town, hero: [Math.round(T.x), Math.round(T.y)], rec: { ...muhanRec() },
-    tier: MUHAN_TIERS[muhanTierOf(muhanRec().honor)].name, crowd: T.mh ? T.mh.crowd.length : 0, flow: T.mh ? { ...T.mh.flowN, walking: T.mh.crowd.filter(s => s.moving).length } : null, folk: T.folk.map(n => n.id), bar: $('#town-name').textContent,
+    tier: MUHAN_TIERS[muhanTierOf(mhH(muhanRec(), mhCurCls()))].name, cls: mhCurCls(), crowd: T.mh ? T.mh.crowd.length : 0, flow: T.mh ? { ...T.mh.flowN, walking: T.mh.crowd.filter(s => s.moving).length } : null, folk: T.folk.map(n => n.id), bar: $('#town-name').textContent,
     door: (townDoors().find(d => d.muhan) || null) };
 };
 window.__mhSkills = () => mhSkills(); // test: the fight room's keys, in order

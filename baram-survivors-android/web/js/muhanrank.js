@@ -74,28 +74,30 @@ export function mrNew(o, now) {
   return B;
 }
 
-/** The roster sorted by 명예, the hero among it (id 'me'): [{e, me, h, rank}]. */
-export function mrRanks(B, heroHonor) {
+/** The hero's rows: [{cls, h}] (직업마다 한 줄, id 'me:직업'); a bare number, one row of no class (id 'me:'). */
+const heroRows = heroes => (typeof heroes === 'number' ? [{ cls: '', h: heroes }] : heroes || []);
+/** The roster sorted by 명예, the hero's classes among it (id 'me:직업'): [{e, me, cls, h, rank}]. */
+export function mrRanks(B, heroes) {
   const rows = B.L.map(e => ({ e, h: e.h, id: e.i }));
-  rows.push({ me: true, h: heroHonor, id: 'me' });
-  // (ties: the hero after those already there)
-  rows.sort((a, b) => b.h - a.h || (a.me ? 1 : b.me ? -1 : a.id - b.id));
+  for (const x of heroRows(heroes)) rows.push({ me: true, cls: x.cls, h: x.h, id: 'me:' + x.cls });
+  // (ties: the hero after those already there, its classes by name)
+  rows.sort((a, b) => b.h - a.h || (a.me ? (b.me ? (a.cls < b.cls ? -1 : 1) : 1) : b.me ? -1 : a.id - b.id));
   rows.forEach((r, i) => { r.rank = i + 1; });
   return rows;
 }
 export const mrRankMap = rows => Object.fromEntries(rows.map(r => [r.id, r.rank]));
 
-/** The board lived on to `now`: an hour a step (MR.cap at most). Returns the steps taken. o: { tierOf, tierK, name, base, classes, heroHonor } */
+/** The board lived on to `now`: an hour a step (MR.cap at most). Returns the steps taken. o: { tierOf, tierK, name, base, classes, heroes } */
 export function mrAdvance(B, now, o) {
   let n = Math.floor((now - B.t) / MR.hour);
   if (n <= 0) return 0;
   const steps = Math.min(n, MR.cap);
-  const before = mrRanks(B, o.heroHonor).slice(0, 3).map(r => r.id);
+  const before = mrRanks(B, o.heroes).slice(0, 3).map(r => r.id);
   for (let s = 0; s < steps; s++) mrStep(B, o);
   B.t = n > MR.cap ? now : B.t + n * MR.hour;
-  // 단상의 주인이 바뀜: the top three's news
-  const after = mrRanks(B, o.heroHonor).slice(0, 3).map(r => r.id);
-  after.forEach((id, k) => { if (id !== 'me' && before[k] !== id && !before.slice(0, k).includes(id)) mrNews(B, { k: 'top', i: id, was: before[k] === 'me' ? 0 : before[k], r: k + 1 }); });
+  // 단상의 주인이 바뀜: the top three's news (was: the one passed, a player's id or one of the hero's rows, 'me:직업')
+  const after = mrRanks(B, o.heroes).slice(0, 3).map(r => r.id);
+  after.forEach((id, k) => { if (typeof id === 'number' && before[k] !== id && !before.slice(0, k).includes(id)) mrNews(B, { k: 'top', i: id, was: before[k] || 0, r: k + 1 }); });
   return steps;
 }
 export function mrNews(B, n) {
