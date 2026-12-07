@@ -17,6 +17,7 @@ import { applySetForms, castingOf, castFrame } from './setform.js'; // 세트옷
 import * as Abyss from './abyss.js'; // 심연 개편 (2026-11-28): 빛 지도·봉인된 보스 방·피의 제단
 import { CITY_ROLES, CITY_GROUNDS } from './city.js';
 import { MP_CLASSES } from './myeongpum.js'; // 무한장 열쇠교환상: 명품의 한 벌의 이름
+import { initMuhanReward, mrwKo, mrwTick, mrwArrive, mrwQuestHtml, mrwShopTab, mrwOpenShop, mrwTabs, mrwCosRows } from './muhanreward.js'; // 무한장 보상: 교환 갈래, 칭호, 오늘의 의뢰
 import { CAPE_DROP, CAPE_GLOW } from './capes.js'; // 화려한 망토 (2026-11-29): 보스 드랍·위 단계의 빛
 import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, guildOf, raidAffixLine } from './league.js';
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
@@ -19566,7 +19567,7 @@ function muhanKo(f, run, heroCp) {
   const r = muhanRec(), c = mhCurCls() || CLASSES[0].id, cn = mhClsName(c), st = mhSt(r, c), h0 = mhH(r, c), t0 = muhanTierOf(h0);
   const B = muhanBoard(), e = f.mhId ? mrGet(B, f.mhId) : null;
   if (!(c in r.honorBy)) mhSetH(r, c, h0);
-  const rank0 = e ? mhRankOf(B, e.i) : 0, me0 = mhRankOf(B, 'me:' + c);
+  const rank0 = e ? mhRankOf(B, e.i) : 0, me0 = mhRankOf(B, 'me:' + c), rev = !!(e && r.rival && r.rival.id === e.i);
   r.ko++; st.ko++;
   r.best = Math.max(r.best, run.streak); st.best = Math.max(st.best, run.streak);
   B.wkFt = (B.wkFt || 0) + 1;
@@ -19601,6 +19602,7 @@ function muhanKo(f, run, heroCp) {
   }
   r.bestTier = Math.max(r.bestTier || 0, t1); // (the account's: the tier keys once)
   st.bt = Math.max(st.bt, t1);
+  mrwKo(f, run, e, rank0, rev); // (muhanreward.js: 오늘의 의뢰, 무한장 칭호)
   // (kept now and then while fighting, and at every way out: muhanDied, muhanBack)
   if (t1 > t0 || Date.now() - (muhanKo.saved || 0) > 10000) { muhanKo.saved = Date.now(); saveJson('bs_progress', progress); }
   return got;
@@ -19680,6 +19682,7 @@ function muhanArrive() {
   if (!mhFromRoom || !B.seen) B.seen = mrRankMap(mrRanks(B, mhHeroes()));
   mhFromRoom = false;
   muhanBoardTick(true);
+  mrwArrive(); // (muhanreward.js: 새 날의 의뢰, 순위 칭호, 로비의 의뢰 줄)
 }
 // Who walks into the fight room (war.js muhanFighter, muhanWatcher): anyone online, whatever the rank (as a server's), those who
 // just walked to the 중앙무한장 from the lobby first; the hero's 복수 상대 (r.rival, within MH_RIVAL ms) first of all.
@@ -19721,16 +19724,16 @@ function openMuhan(who, tab) {
   if (tab) mhTab = tab;
   const r = muhanRec(), c = mhCurCls(), cn = c ? mhClsName(c) : '', h = mhH(r, c), st = c && r.statBy[c] ? mhSt(r, c) : { ko: 0, best: 0, bt: 0, deaths: 0 };
   const ti = muhanTierOf(h), t = MUHAN_TIERS[ti], nx = MUHAN_TIERS[ti + 1];
-  const line = who === 'mudu' ? '용감한 도전자군! 이 곳에 무슨일로 왔는가?' : mhTab === 'rank' ? '무한장의 명예 순위다. 매주 순위에 따라 무한장 열쇠를 내어 주지.' : '승패에 따라 명예 등급이 결정된다. 명예 등급이 높으면 아주 좋은 보상을 얻을 수 있지.';
+  const line = who === 'mudu' ? '용감한 도전자군! 이 곳에 무슨일로 왔는가?' : mhTab === 'quest' ? '오늘 맡길 일이다. 해내면 무한장 열쇠를 주지.' : mhTab === 'rank' ? '무한장의 명예 순위다. 매주 순위에 따라 무한장 열쇠를 내어 주지.' : '승패에 따라 명예 등급이 결정된다. 명예 등급이 높으면 아주 좋은 보상을 얻을 수 있지.';
   const pct = nx ? Math.round((h - t.at) / (nx.at - t.at) * 100) : 100;
-  const tabs = `<div class="mh-tabs"><button class="btn${mhTab === 'tier' ? ' on' : ''}" data-mhtab="tier">명예 등급</button><button class="btn${mhTab === 'rank' ? ' on' : ''}" data-mhtab="rank">명예 순위</button></div>`;
+  const tabs = `<div class="mh-tabs"><button class="btn${mhTab === 'tier' ? ' on' : ''}" data-mhtab="tier">명예 등급</button><button class="btn${mhTab === 'rank' ? ' on' : ''}" data-mhtab="rank">명예 순위</button><button class="btn${mhTab === 'quest' ? ' on' : ''}" data-mhtab="quest">오늘의 의뢰</button></div>`;
   const head = `<p class="mh-say"><b>${who === 'mudu' ? '무두' : '무천'}</b>${line}</p>${tabs}`;
-  $('#mh-win-body').innerHTML = head + (mhTab === 'rank' ? muhanRankHtml() : `
+  $('#mh-win-body').innerHTML = head + (mhTab === 'rank' ? muhanRankHtml() : mhTab === 'quest' ? mrwQuestHtml() : `
     <div class="mh-tier"><span class="mh-badge t${ti}">${t.name}</span><span>${cn ? `${cn} ` : ''}명예 점수 <b>${h}</b>${nx ? `, 다음 등급 ${nx.name}까지 ${nx.at - h}점` : ', 가장 높은 등급'}</span>
     <i class="mh-gauge"><s style="width:${pct}%"></s></i></div>
     <div class="mh-rec"><span>처치 <b>${st.ko}</b></span><span>최고 연승 <b>${st.best}</b></span><span>최고 달성 등급 <b>${MUHAN_TIERS[st.bt || 0].name}</b></span><span>쓰러짐 <b>${st.deaths}</b></span><span>무한장 열쇠 <b>${r.keys}</b>개</span></div>
     <table class="mh-tiers"><tr><th>명예 등급</th><th>명예 점수</th></tr>${MUHAN_TIERS.map((x, i) => `<tr class="${i === ti ? 'on' : ''}"><td>${x.name}</td><td>${x.at}${MUHAN_TIERS[i + 1] ? ` ~ ${MUHAN_TIERS[i + 1].at - 1}` : ' 이상'}</td></tr>`).join('')}</table>
-    <p class="mh-note">싸움방에서는 쓰러뜨린 상대마다 명예 점수를 얻습니다(순위가 높은 상대일수록 많이, 그만큼 상대의 점수가 깎임). 명예는 직업마다 따로 쌓이고, 지금 직업의 명예만 움직입니다. 쓰러져도 잃는 것은 없고 로비에서 다시 일어납니다. 등급이 오르면 그 이름의 칭호를 얻습니다. 무한장 열쇠는 쓰러뜨린 상대마다 ${MH_KEY.ko}개, 한 목숨에 ${MH_KEY.streak[0]}연승마다 ${MH_KEY.streak[1]}개 더, 처음 오른 명예 등급마다, 매주 명예 순위에 따라 더 얻고, 로비의 열쇠교환상에서 명품의 코디로 바꿉니다.</p>`);
+    <p class="mh-note">싸움방에서는 쓰러뜨린 상대마다 명예 점수를 얻습니다(순위가 높은 상대일수록 많이, 그만큼 상대의 점수가 깎임). 명예는 직업마다 따로 쌓이고, 지금 직업의 명예만 움직입니다. 쓰러져도 잃는 것은 없고 로비에서 다시 일어납니다. 등급이 오르면 그 이름의 칭호를 얻습니다. 무한장 열쇠는 쓰러뜨린 상대마다 ${MH_KEY.ko}개, 한 목숨에 ${MH_KEY.streak[0]}연승마다 ${MH_KEY.streak[1]}개 더, 처음 오른 명예 등급마다, 매주 명예 순위와 오늘의 의뢰로 더 얻고, 로비의 열쇠교환상에서 명품의 코디, 성장 재료, 소모품으로 바꿉니다.</p>`);
   for (const b of $('#mh-win-body').querySelectorAll('[data-mhtab]')) b.onclick = () => { audio && audio.play('click'); openMuhan(who, b.dataset.mhtab); };
   $('#mh-win-go').hidden = T.area !== MUHAN_HALL && T.area !== townHub();
   $('#mh-win-go').textContent = T.area === MUHAN_HALL ? '중앙무한장으로' : '무한장 로비로';
@@ -19768,6 +19771,7 @@ $('#mh-win-close').onclick = () => { $('#mh-win').hidden = true; };
 const mhKeyArm = { id: '', t: 0 }; // (비싼 교환이라 한 번 더 눌러야: 그 줄과 때)
 function mhKeyPrice(it) { return MH_KEY.price[it.kind] || MH_KEY.price.cape; }
 function openMhKey() {
+  if (mrwShopTab() !== 'cos') { mrwOpenShop(); return; } // (성장, 소모품: muhanreward.js)
   const items = costumeItems();
   if (!Object.keys(items).length) {
     // (코디 목록이 아직: 읽힌 뒤 다시)
@@ -19786,6 +19790,7 @@ function openMhKey() {
   say0.className = 'trade-row';
   say0.innerHTML = `<img class="trade-pic" src="assets/ytown/g_keyman.png" alt=""><div><b>열쇠교환상</b><span>무한장 열쇠를 가져오면 명품의 한 벌의 모습을 내어 주지. 모습만이라 능력치는 없고, 한 번 바꾸면 모든 직업이 코디로 입을 수 있네. 열쇠는 중앙무한장에서 상대를 쓰러뜨리면, 연승을 이으면, 명예 등급이 처음 오르면 얻네.</span></div>`;
   box.append(say0);
+  box.append(mrwTabs()); // (코디 / 성장 / 소모품)
   const kindName = Object.fromEntries(COS_KINDS);
   const order = ['weapon', 'armor', 'cape', 'helmet'];
   const by = {};
@@ -19832,9 +19837,18 @@ function openMhKey() {
       box.append(row);
     }
   }
+  mrwCosRows(box); // (코디 상자: muhanreward.js)
   box.scrollTop = sc;
   $('#trade').hidden = false;
 }
+initMuhanReward({
+  progress: () => progress, save: () => saveJson('bs_progress', progress), say, banner, audio: () => audio, G: () => G,
+  rec: muhanRec, keyAdd: muhanKeyAdd, board: muhanBoard, classes: () => CLASSES, clsName: mhClsName, MATS, matIcon, innMat, metaLevel, innPrice,
+  meals: () => INN_MEALS, meal: () => innMeal(), won, openShop: () => openMhKey(), openQuests: () => { if (T && !G) openMuhan('mucheon', 'quest'); },
+  chestIcon: () => (M.items && M.items.chest ? `assets/item/${M.items.chest.id}.png` : ''),
+  hud: () => { muhanHudShown = ''; if (T && T.area === MUHAN_HALL) muhanHud(); },
+  wallet: () => { const el = $('#town-gold'); if (el) el.innerHTML = walletHTML(progress.gold, progress.coins); },
+});
 $('#mh-win-go').onclick = () => {
   $('#mh-win').hidden = true;
   if (!T) return;
@@ -19871,6 +19885,7 @@ let mhShown = '';
 /** Kept in step each frame (syncUlt): the keys of the fight room and the bar of spells. */
 function mhSync() {
   const st = mhRunState();
+  mrwTick(st); // (muhanreward.js: 관전 없이 버티기, 1초에 한 번)
   if (st !== mhShown) {
     mhShown = st;
     $('#mh-ui').hidden = !st;
