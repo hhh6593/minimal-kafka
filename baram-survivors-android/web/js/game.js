@@ -17132,9 +17132,9 @@ const TOWN_CROWD = { gungnae: 8, buyeo: 6, hanji: 4, market: 5 };
 function crowdWalkers() {
   const out = [];
   for (let i = 0; i < (TOWN_CROWD[T.town] ?? 5); i++) {
-    const look = lifeLook(), tierI = lifeTierI();
+    const tierI = lifeTierI(), look = lifeLook(tierI), tl = AI_TITLES[LIFE_TITLE_TIER[tierI]];
     out.push({ player: true, name: aiName(), look, cls: look.cls.id, speed: 38 + Math.random() * 14, lines: [], tierI,
-      guild: Math.random() < 0.4 ? lifeRnd(LIFE_GUILDS) : null, title: Math.random() < 0.6 ? lifeTitle(tierI <= 2) : null });
+      guild: Math.random() < 0.4 ? lifeRnd(LIFE_GUILDS) : null, title: Math.random() < 0.6 && tl && tl.list.length ? lifeRnd(tl.list) : null });
   }
   return out;
 }
@@ -17287,7 +17287,13 @@ const HERO_GUILD = '청운', RIVAL_GUILDS = ['흑월', '백야', '창천'];
 // a passer-by's 전투력 급 (war.js AI_TIERS order: 0 초절정 … 6 입문): most of a town in the middle
 const LIFE_TIER_W = [1, 3, 6, 10, 12, 10, 8];
 function lifeTierI() { let r = Math.random() * 50; for (let i = 0; i < 7; i++) if ((r -= LIFE_TIER_W[i]) < 0) return i; return 6; }
-const LIFE_LOOK_STEP = [0.15, 0.45, 0.8];
+const LIFE_LOOK_STEP = [0.15, 0.45, 0.8, 1];
+// (사용자 2026-12-07 "장비는 볼품없는데 전투력은 왜 쎈거야? 대충 전투력만 입혀둔거야?"): a passer's gear follows its 급
+// (tierI, TIER_ORDER peak … newbie), so what it wears is what its 상태 정보 shows: the top 급 the best plain gear, the low
+// the plainest. And one with a 급's title (AI_TITLES) is of that 급.
+const LIFE_STEP_OF_TIER = [3, 3, 2, 2, 1, 0, 0];
+const LIFE_TITLE_TIER = ['peak', 'server', 'high', 'upper', 'mid', 'low', 'newbie'];
+function lifeTitleTier(t) { if (!t) return undefined; const i = LIFE_TITLE_TIER.findIndex(k => AI_TITLES[k] && AI_TITLES[k].list.includes(t)); return i >= 0 ? i : undefined; }
 const lifeRnd = a => a[Math.floor(Math.random() * a.length)];
 // (대사 은행 2026-12-05: the scenes' words come from lines.js, by situation and by each one's persona and class; a chat is two
 // or three exchanges of one topic, "A|B" rows. The lists that were here are in the bank, with many more.)
@@ -17320,20 +17326,22 @@ function lifeItemName(a, kind) {
  *  pool of LIFE_LOOKS looks, each a copy, so the crowd's frames are made once for many: a new look a figure was most of a
  *  busy town's frame on a slowed CPU while its layers were put together.) */
 const LIFE_LOOKS = 14;
-function lifeLook() {
-  const pool = T && (T.lookPool || (T.lookPool = []));
-  if (pool && pool.length >= LIFE_LOOKS) {
+function lifeLook(tierI) {
+  const st = tierI === undefined ? Math.floor(Math.random() * 3) : LIFE_STEP_OF_TIER[tierI] ?? 1;
+  // (a pool a gear step, LIFE_LOOKS among them: each look's frames are made once and shared)
+  const all = T && (T.lookPools || (T.lookPools = [])), pool = all && (all[st] || (all[st] = []));
+  if (pool && pool.length >= Math.ceil(LIFE_LOOKS / 3)) {
     const l = lifeRnd(pool), gear = { ...l.gear };
     Object.defineProperty(gear, 'cos', { value: null, enumerable: false, writable: true });
     return { cls: l.cls, gear };
   }
-  const l = lifeLookNew();
+  const l = lifeLookNew(LIFE_LOOK_STEP[st]);
   if (pool) pool.push({ cls: l.cls, gear: { ...l.gear } });
   return l;
 }
-function lifeLookNew() {
+function lifeLookNew(step = lifeRnd(LIFE_LOOK_STEP)) {
   const ok = CLASSES.filter(c => M.yhero2 && M.yhero2[c.id] && !c.hidden);
-  const cls = lifeRnd(ok.length ? ok : CLASSES), step = lifeRnd(LIFE_LOOK_STEP), gear = {};
+  const cls = lifeRnd(ok.length ? ok : CLASSES), gear = {};
   for (const k of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
     const l = plainList(cls.id, k);
     gear[k] = l.length && (k !== 'shield' || hasShield(cls.id)) && (k !== 'helmet' || Math.random() < 0.5) && k !== 'cape' ? l[Math.floor((l.length - 1) * step)] : -1;
@@ -17402,10 +17410,10 @@ function lifeExitWay(a, m) {
 function lifeActor(kind, o = {}) {
   const a = { life: true, kind, x: 0, y: 0, fdx: 0, fdy: 1, mdx: 0, mdy: 1, walkT: 0, moving: false, way: null, say: null, sayT: 0, sayLen: 0, poseT: 0,
     seed: Math.floor(Math.random() * 1000), reacted: false, ...o };
-  if (kind === 'hero' && !a.cls) Object.assign(a, lifeLook());
+  if (kind === 'hero' && a.tierI === undefined) a.tierI = lifeTitleTier(a.title) ?? lifeTierI();
+  if (kind === 'hero' && !a.cls) Object.assign(a, lifeLook(a.tierI));
   if (kind === 'hero' && !a.name) a.name = aiName();
   if (kind === 'hero') {
-    if (a.tierI === undefined) a.tierI = lifeTierI();
     if (a.guild === undefined) a.guild = Math.random() < 0.38 ? lifeRnd(LIFE_GUILDS) : null;
   }
   return a;
@@ -17566,7 +17574,7 @@ const LIFE_SCENES = {
   },
   show(sc) {
     const t = lifeTitle(true), s = lifeActor('hero', { title: t }), w1 = lifeActor('hero'), w2 = lifeActor('hero');
-    const top = lifeLook(); top.gear.weapon = plainList(top.cls.id, 'weapon').slice(-1)[0] ?? top.gear.weapon;
+    const top = lifeLook(s.tierI); top.gear.weapon = plainList(top.cls.id, 'weapon').slice(-1)[0] ?? top.gear.weapon;
     Object.assign(s, top);
     lifeEnter(sc, s, 0); lifeEnter(sc, w1, 1); lifeEnter(sc, w2, 2);
     const ctx = { title: t, item: lifeItemName(s, 'weapon') || undefined };
@@ -18404,7 +18412,7 @@ function enterTown(cls, town, at) {
   T = { cls, town, x: sp[0], y: sp[1], fdx: 0, fdy: yt ? -1 : 1, moving: false,
     walkT: 0, near: null, area: hub };
   if (was) {
-    Object.assign(T, { area: was.area, x: was.x, y: was.y, fdx: was.fdx, fdy: was.fdy, warpLock: true, lookPool: was.lookPool, reactUsed: was.reactUsed });
+    Object.assign(T, { area: was.area, x: was.x, y: was.y, fdx: was.fdx, fdy: was.fdy, warpLock: true, lookPool: was.lookPool, lookPools: was.lookPools, reactUsed: was.reactUsed });
     picWarm(townPics(T.area));
   }
   T.folk = townFolk(T.area);
