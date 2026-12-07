@@ -12674,7 +12674,11 @@ function castNow(skill, st) {
     audio.play('skill_' + skill.id, def.kind, skill.lv);
     // (A blink is a dash and a strike, but a caster's own (주술사's 이형환위) is a spell: the cast.)
     const melee = def.kind === 'slash' || (def.kind === 'blink' && !['mage', 'poet', 'magus'].includes(G.cls.id)) || (def.kind === 'spell' && G.cls.id === 'warrior')
-      || (WEAPON_POSE.has(G.cls.id) && !['buff', 'heal'].includes(def.kind));
+      || (WEAPON_POSE.has(G.cls.id) && !['buff', 'heal'].includes(def.kind))
+      // (사용자 2026-12-07 "근접캐린데 모든 스킬이 마법 시전 모션을 쓰니까 전사같지가 않네"): a close-in class swings its
+      // weapon for every striking skill (the war's fighters do, war.js blowPose); a buff, a heal, an aura is still cast.
+      // 천인 casts its spells, swings the rest.
+      || (MELEE.has(G.cls.id) && (def.dmg || def.hit) && !['buff', 'heal', 'aura', 'shield', 'regen', 'cleanse', 'taunt', 'evade', 'coat9', 'sacrifice'].includes(def.kind) && !(G.cls.id === 'celestial' && def.kind === 'spell'));
     // A 기원 of any kind (운기, 메밀묵섭취, 저승의기원 are 'regen', 신성제마술 a cleanse) is cast, never swung.
     strikePose(melee && !isMend(def) ? 'attack' : 'magic');
     G.player.castUntil = G.t + 0.3; // 기본 공격: not in the middle of a cast
