@@ -425,6 +425,188 @@ def rim_file(dst, meta, key, conf, which=None):
     print(key, 'rim', hi, lo, os.path.basename(p))
 
 
+# 무기 오라 (2026-12-07, 사용자 "금빛 테두리 대신 그 무기 색에 맞는 오라가 무기를 감싸면 어떨까" → 오라(부드럽게)를 골랐다): 무기 레이어(든 것·멘
+# 칼집) 둘레에 그 무기 제 색의 부드러운 빛을 굽는다 — 테두리(rim_sheet)는 계단진 가장자리를 1px로 그대로 따라 그려 거칠어 보였고, 둘레를 몇 px
+# 흐리게 감싸면 도트 깨짐이 빛 속에 묻힌다. 무기 제 픽셀은 그대로, 비어 있던 곳에만(그래서 무기 뒤에 깔림); 검은 외곽선은 그 빛의 짙은 색으로
+# 물들인다. 휘두른 자국(rim_sheet과 같은 RIM_TRAIL 셈)과 빛나는 색(불길)의 둘레에는 굽지 않는다. 주인 직업의 몸·옷·등이 무기보다 먼저 그려지는
+# 곳(under_masks)에는 빛을 두지 않는다(무기 레이어가 몸 위에 그려지는 칸에서 몸이 물들지 않게). 칸(프레임)마다 세기를 AURA_PULSE로 조금씩 —
+# 걸음에 맞춰 숨쉰다. 굽는 것이라 게임에서 드는 값은 없다(그리는 횟수·시트 수 같음; 시트 바이트만 조금 늚).
+# tools/myeongpum_worn.json "aura": {"main": 가운데 색, "accent": 바깥 색, "inner": 무기에 닿는 색(없으면 main을 45% 희게), "sigma": 번짐(기본
+# AURA_SIGMA; 가는 칼은 작게 + "edge": 무기에 닿는 1px을 또렷이), "alpha": 세기} 또는 "auto"(무기 제 픽셀의 색: aura_colours). "aura"가 없으면
+# "rim"(테두리)으로.
+AURA_SIGMA = 1.7
+AURA_ALPHA = 180
+AURA_PULSE = (1.0, 0.82, 0.68, 0.82)
+
+
+def glow_px(a):
+    rgb = a[..., :3].astype(int)
+    mx, mn = rgb.max(-1), rgb.min(-1)
+    return (a[..., 3] > 0) & (mx > 150) & ((mx - mn) > 0.55 * mx)
+
+
+def weapon_mask(sheet, cell):
+    """The weapon itself in each cell (not a swing trail: a part RIM_TRAIL times bigger than the sheet's usual weapon)."""
+    from scipy.ndimage import label
+    cw, ch = cell
+    big = []
+    for y0 in range(0, sheet.shape[0], ch):
+        for x0 in range(0, sheet.shape[1], cw):
+            lab, n = label(sheet[y0:y0 + ch, x0:x0 + cw, 3] > 0, structure=np.ones((3, 3)))
+            if n:
+                big.append(np.bincount(lab.ravel())[1:].max())
+    lim = RIM_TRAIL * float(np.median(big)) if big else 0
+    M = np.zeros(sheet.shape[:2], bool)
+    for y0 in range(0, sheet.shape[0], ch):
+        for x0 in range(0, sheet.shape[1], cw):
+            op = sheet[y0:y0 + ch, x0:x0 + cw, 3] > 0
+            lab, n = label(op, structure=np.ones((3, 3)))
+            if n:
+                M[y0:y0 + ch, x0:x0 + cw] = op & (np.bincount(lab.ravel())[lab] <= lim)
+    return M
+
+
+def aura_colours(sheet, cell):
+    """"auto": (main, accent) from the weapon's own colours in the walk and idle rows (no swing trails or flames): the hue that
+    weighs most (saturation x brightness), made bright; the accent is the next hue at least 60 degrees away, else main deeper."""
+    import colorsys
+    M = weapon_mask(sheet, cell)
+    Mc = M.copy()
+    Mc[6 * cell[1]:] = False
+    if Mc.sum() < 200:
+        Mc = M
+    px = sheet[Mc & (sheet[..., 3] > 200)][:, :3].astype(float)
+    px = px[~np.all(px == OUTLINE, 1)] / 255.0
+    mx, mn = px.max(1), px.min(1)
+    sat = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0)
+    keep = (sat > 0.28) & (mx > 0.3)
+    rgb = lambda h, s_, v: tuple(int(round(x * 255)) for x in colorsys.hsv_to_rgb(h, s_, v))
+    if keep.sum() < max(8, 0.08 * len(px)):
+        return (220, 228, 245), (150, 170, 220)
+    f, sat, v = px[keep], sat[keep], mx[keep]
+    h = np.array([colorsys.rgb_to_hsv(*c)[0] for c in f])
+    nb = 24
+    hist = np.bincount((h * nb).astype(int) % nb, weights=sat * v, minlength=nb)
+    hs = hist + 0.5 * (np.roll(hist, 1) + np.roll(hist, -1))
+    b1 = int(hs.argmax())
+
+    def at(b):
+        sel = np.abs(((h * nb) - b - 0.5 + nb / 2) % nb - nb / 2) <= 1.5
+        return colorsys.rgb_to_hsv(*np.median(f[sel], 0))
+    H1, S1, _ = at(b1)
+    main = rgb(H1, min(max(S1, 0.55), 0.85), 1.0)
+    d = np.minimum(np.abs(np.arange(nb) - b1), nb - np.abs(np.arange(nb) - b1))
+    hs2 = np.where(d >= 4, hs, 0)
+    b2 = int(hs2.argmax())
+    if hs2[b2] >= 0.22 * hs[b1]:
+        H2, S2, _ = at(b2)
+        return main, rgb(H2, min(max(S2, 0.5), 0.85), 0.95)
+    return main, rgb(H1, min(max(S1, 0.55) + 0.15, 0.95), 0.78)
+
+
+def under_masks(dst, h2, H, metas, meta, kind):
+    """{(row, f): where the owner's layers drawn before this weapon layer have pixels} in the weapon layer's cell. metas: the
+    owner's other layers {kind: meta} (base body·head·back from the build, the set's own costume·back from this tool's dst)."""
+    cw, ch = meta['cell']
+    wx, wy = meta['foot']
+    ims = {}
+
+    def img(m):
+        p = os.path.join(dst if m.get('_dst') else h2, os.path.basename(m['file']) if m.get('_dst') else m['file'])
+        if p not in ims:
+            ims[p] = np.asarray(Image.open(p).convert('RGBA'))[..., 3] > 0
+        return ims[p]
+    out = {}
+    for a in H['anims'].values():
+        for f in range(a['n']):
+            z = list(a['z'][f])
+            if kind == 'wback':
+                sd = meta.get('side') or []
+                fr = sd[a['row']][f] if a['row'] < len(sd) and f < len(sd[a['row']]) else 'b'
+                before = z if fr == 'f' else []
+            else:
+                before = z[:z.index('weapon')] if 'weapon' in z else []
+            m_ = np.zeros((ch, cw), bool)
+            for k in before:
+                m = metas.get(k)
+                if not m:
+                    continue
+                lw, lh = m.get('cell', H['cell'])
+                lx, ly = m.get('foot', H['foot'])
+                im = img(m)
+                c = im[a['row'] * lh:(a['row'] + 1) * lh, f * lw:(f + 1) * lw]
+                # the layer's cell origin in the weapon cell: both cells put their foot on the same point
+                ox, oy = wx - lx, wy - ly
+                ya, xa = max(0, -oy), max(0, -ox)
+                yb, xb = min(c.shape[0], ch - oy), min(c.shape[1], cw - ox)
+                if yb > ya and xb > xa:
+                    m_[oy + ya:oy + yb, ox + xa:ox + xb] |= c[ya:yb, xa:xb]
+            out[(a['row'], f)] = m_
+    return out
+
+
+def aura_sheet(sheet, cell, aura, under=None):
+    """A weapon sheet with its aura (see above), cell by cell; aura: {main, accent, inner?, sigma?, edge?, alpha?}."""
+    from scipy.ndimage import binary_dilation, gaussian_filter
+    main = np.array(aura['main'], float)
+    acc = np.array(aura['accent'], float)
+    inner = np.array(aura.get('inner') or (main * 0.55 + 255 * 0.45), float)
+    dark = tuple(int(c * 0.28) for c in aura['main'])
+    sigma = aura.get('sigma', AURA_SIGMA)
+    alpha = aura.get('alpha', AURA_ALPHA)
+    M = weapon_mask(sheet, cell)
+    out = sheet.copy()
+    cw, ch = cell
+    for y0 in range(0, sheet.shape[0], ch):
+        for x0 in range(0, sheet.shape[1], cw):
+            r, f = y0 // ch, x0 // cw
+            a = sheet[y0:y0 + ch, x0:x0 + cw]
+            m = M[y0:y0 + ch, x0:x0 + cw]
+            src = m & ~glow_px(a)
+            if src.sum() < 4:
+                continue
+            c = out[y0:y0 + ch, x0:x0 + cw]
+            c[m & np.all(a[..., :3] == OUTLINE, -1), :3] = dark
+            free = a[..., 3] == 0
+            if under is not None and (r, f) in under:
+                free &= ~under[(r, f)]
+            k = AURA_PULSE[f % len(AURA_PULSE)]
+            g = np.clip(gaussian_filter(binary_dilation(src).astype(float), sigma) * 1.5, 0, 1)
+            sel = free & (g > 0.03)
+            t = (1 - g[sel])[:, None]
+            col = np.where(t < 0.5, inner * (1 - t * 2) + main * (t * 2), main * (1 - (t - 0.5) * 2) + acc * ((t - 0.5) * 2))
+            al = g[sel] * alpha * k
+            if aura.get('edge'):
+                ring = (binary_dilation(src) & free)[sel]
+                col[ring] = inner
+                al[ring] = np.maximum(al[ring], 200 * k)
+            c[sel, :3] = np.clip(col, 0, 255).astype(np.uint8)
+            c[sel, 3] = np.clip(al, 0, 255).astype(np.uint8)
+    return out
+
+
+def aura_file(dst, h2, H, meta, key, conf, metas, kind):
+    """aura_sheet on a made weapon layer's file (meta: its index entry), in place; metas: the owner's layers for under_masks."""
+    p = os.path.join(dst, os.path.basename(meta['file']))
+    a = np.asarray(Image.open(p).convert('RGBA'))
+    au = conf['aura']
+    if au == 'auto' or 'main' not in au:
+        mn, ac = aura_colours(a, meta['cell'])
+        au = {**({} if au == 'auto' else au), 'main': mn, 'accent': ac}
+    Image.fromarray(aura_sheet(a, meta['cell'], au, under_masks(dst, h2, H, metas, meta, kind))).save(p, 'WEBP', lossless=True, method=6, quality=100)
+    print(key, 'aura', au['main'], au['accent'], os.path.basename(p), os.path.getsize(p))
+
+
+def owner_layers(H, mine, pre):
+    """The layers drawn with a weapon on its owner class: base body·head·back (the build) and the set's own costume·back (dst)."""
+    L = H['layers']
+    metas = {k: L[k]['base'] for k in ('body', 'head', 'back') if 'base' in L.get(k, {})}
+    for name, m in mine.items():
+        if name.startswith(f'mp_{pre}_') and m['kind'] in ('armor', 'cape', 'helmet'):
+            metas[m['kind']] = {**m, '_dst': True}
+    return metas
+
+
 def pieces():
     return {k: v for k, v in json.load(open(CFG, encoding='utf-8')).items() if not k.startswith('_')}
 
@@ -749,7 +931,7 @@ def worn(gear, src, *argv):
             make = slung_weapon if conf.get('slung') else held_weapon
             got = make(dst, h2, index[conf['cls']], conf['cls'], key, conf, render, pc_h)
             out.setdefault(conf['cls'], {}).update(got)
-            fresh += [(key, conf, m) for m in got.values()]
+            fresh += [(key, conf, m, conf['cls']) for m in got.values()]
             continue
         groups = GROUPS_FIT if kind == 'armor' else GROUPS_LOOSE
         kmaxw = None
@@ -792,10 +974,13 @@ def worn(gear, src, *argv):
                                                       'foot': [-L, -T], 'side': weapon_side(index[c]) if kind == 'weapon' else [],
                                                       'k': round(kk, 3)}
             if kind == 'weapon':
-                fresh.append((key, conf, out[members[0]][f'mp_{key}']))
+                fresh.append((key, conf, out[members[0]][f'mp_{key}'], conf['cls'] if conf['cls'] in members else members[0]))
             print(key, gname, kind, 'cell', cw, ch, 'k', round(kk, 3), 'bytes', size)
-    for key, conf, meta in fresh:
-        rim_file(dst, meta, key, conf)
+    for key, conf, meta, cls in fresh:
+        if conf.get('aura'):
+            aura_file(dst, h2, index[cls], meta, key, conf, owner_layers(index[cls], out.get(cls, {}), key.split('_')[0]), meta['kind'])
+        else:
+            rim_file(dst, meta, key, conf)
     json.dump(out, open(ip, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     # 낡은 그림은 다 쓴 뒤에 지운다(처음에 지우면 만드는 동안 index.json의 그림이 비어 있음): index가 가리키지 않는 것만
     used = {os.path.basename(m['file']) for pcs in out.values() for m in pcs.values()}
