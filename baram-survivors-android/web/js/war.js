@@ -13153,7 +13153,7 @@ async function startMuhan(cls, opts = {}) {
   await Promise.all(loads);
   const stage = { id: 'muhan', name: '중앙무한장', war: def, terrain: 'war', level: 10, monsters: [], pages: [],
     intro: '무한장의 싸움방. 수행자들이 쉼 없이 겨루고 있다. 지켜보다가 "전투 참여"로 싸움에 낄 수 있다.' };
-  pendingWar = { def, role: 'dps', side: 'atk', looks: sessionLooks, muhan: { town: opts.town || null } };
+  pendingWar = { def, role: 'dps', side: 'atk', looks: sessionLooks, muhan: { town: opts.town || null, duel: opts.duel || null } };
   A.startRun(cls, stage);
   return true;
 }
@@ -13164,14 +13164,15 @@ function muhanSetup() {
   const { def } = pendingWar;
   const mp = fieldOf(def);
   const ids = [0];
-  for (let i = 1; i <= ((window.__muhanDbg && window.__muhanDbg.n) || MUHAN.n); i++) ids.push(i); // (a test may ask fewer: 1, a 1:1)
+  const duel = pendingWar.muhan.duel; // (주말 토너먼트: muhanseason.js, one foe of the bracket)
+  for (let i = 1; i <= (duel ? 1 : (window.__muhanDbg && window.__muhanDbg.n) || MUHAN.n); i++) ids.push(i); // (a test may ask fewer: 1, a 1:1)
   const W = G.war = {
     def, mode: 'muhan', muhan: true, town: pendingWar.muhan.town, teamIds: ids, role: 'dps', side: 'atk', t: 0, left: 1e9, over: false, score: ids.map(() => 0),
     feed: [], ghosts: [], crates: [], zones: [], bodies: [], squads: [], nextId: 1, flow: new Map(), sndT: 0, shoutT: 0, fxN: 0, round: 1, gateDown: false,
     map: { cols: mp.cols, rows: mp.rows, w: mp.w, h: mp.h, chunk: mp.chunk, ext: mp.ext, walk: Uint8Array.from(mp.walk.join(''), c => (c === '.' ? 1 : 0)) },
     heroDmgK: 1, roleK: 1, thinkIdx: 0, lastCmd: ids.map(() => 0), cmdSaid: 0, events: [], calls: {},
     looks: pendingWar.looks || {}, joined: false, run: { ko: 0, streak: 0, honor: 0, keys: 0 },
-    mhWatch: [], mhPend: [], heroDot: null, mhEvt: null, mhGrudge: {},
+    mhWatch: [], mhPend: [], heroDot: null, mhEvt: null, mhGrudge: {}, duel: duel ? { ...duel, res: null } : null,
     mhStat: { styles: {}, act: {}, scenes: {}, hide: 0, burst: 0, burstHero: 0, dot: 0, dotHero: 0, dotTicks: 0, kite: 0, left: 0, came: 0, watchIn: 0, watchOut: 0, koBy: {}, heroKoBy: {} },
   };
   G.bossDue = false;
@@ -13210,11 +13211,12 @@ function muhanSetup() {
     const sq = { id: t, team: t, name: '', members: [], leader: null, order: { kind: 'hold', x: MUHAN.mid[0], y: MUHAN.mid[1], face: [0, 0] }, target: null, said: -9, focusT: 0 };
     W.squads.push(sq);
     W.teams[t].squads.push(sq);
-    muhanFighter(W, t, sq, MUHAN_IN[(t * 2) % MUHAN_IN.length]);
+    muhanFighter(W, t, sq, duel ? A.mhsDuel.foeAt : MUHAN_IN[(t * 2) % MUHAN_IN.length]);
   }
+  if (duel) A.mhsDuel.setup(W, heroTo);
   W.alive = ids.map(t => W.bodies.filter(b => b.team === t));
   muhanLists(W);
-  const nw = Math.round(rnd(MUHAN.watch[0], MUHAN.watch[1] - 1));
+  const nw = duel ? A.mhsDuel.watch : Math.round(rnd(MUHAN.watch[0], MUHAN.watch[1] - 1));
   for (let i = 0; i < nw; i++) muhanWatcher(W, false);
   W.mhWatchT = G.t + rnd(MUHAN.watchT[0], MUHAN.watchT[1]);
   W.mhLeaveAt = G.t + rnd(MUHAN.leaveT[0], MUHAN.leaveT[1]);
@@ -13243,7 +13245,7 @@ function muhanInRoom(W) {
  *  (A test may still ask a way and a share of the hero's 전투력: __muhanDbg.style, .ratio; without the roster, the old draw.) */
 function muhanFighter(W, team, sq, at) {
   const dbg = window.__muhanDbg || {};
-  const P = !dbg.noRoster && A.muhanPick ? A.muhanPick('fight', muhanInRoom(W)) : null;
+  const P = W.duel ? A.muhanPick('duel', null, null, W.duel.foe) : !dbg.noRoster && A.muhanPick ? A.muhanPick('fight', muhanInRoom(W)) : null;
   let style = dbg.style || (P && P.style) || wpick({ brawl: 0.45, ambush: 0.3, dot: 0.25 });
   let want = P ? P.cls : null;
   if (style === 'ambush' && !MUHAN_STEALTH[want]) want = dbg.style || !P ? pick(['rogue', 'rogue', 'dokkaebi']) : want;
@@ -13592,6 +13594,7 @@ function muhanWatchTick(W, dt) {
 }
 /** A watcher's word: of what just happened (named: the 접전's two, a ranker come in, a streak), a bet now and then, or nothing much. */
 function muhanCheer(W, ev, e) {
+  if (W.duel && (e === 'idle' || e === 'ko' || e === 'hero') && Math.random() < 0.7) return A.mhsDuel.cheer(W, e);
   if (e === 'duel') return pick([`${ev.a} 대 ${ev.b}, 접전이다!`, '둘 다 피 없다!', `${ev.b} 버텨라!`, `${ev.a} 이겨라!`]);
   if (e === 'ranker') return pick([`${ev.r}위 ${ev.a} 왔다!`, `${ev.a}다, 다들 조심해`, `오 ${ev.a} 싸우는 거 본다`]);
   if (e === 'streak') return pick([`${ev.a} ${ev.n}연승!`, `${ev.a} 오늘 무섭다`, `누가 ${ev.a} 좀 막아`]);
@@ -13638,7 +13641,7 @@ function updateMuhan(dt) {
   // The downed carried off; a new challenger in its place a few seconds later (and in the place of one who walked out).
   for (const b of W.bodies.slice()) {
     if (b.mhLeave && !b.dead && b.ty <= MUHAN.out[1] + 1 && Math.abs(b.tx - MUHAN.out[0]) <= 1) { muhanGone(W, b); continue; }
-    if (!b.dead) continue;
+    if (!b.dead || W.duel) continue;
     if (!b.mhNext) b.mhNext = G.t + rnd(MUHAN.newT[0], MUHAN.newT[1]);
     if (G.t < b.mhNext) continue;
     const i = W.bodies.indexOf(b);
@@ -13660,13 +13663,14 @@ function updateMuhan(dt) {
     warmKitFx(W);
   }
   // Now and then one has had enough: a fighter long in the room, whole and out of the fight, walks out by the door.
-  if (G.t >= W.mhLeaveAt) {
+  if (G.t >= W.mhLeaveAt && !W.duel) {
     const b = pick(W.bodies.filter(o => !o.dead && !o.mhLeave && o.hp > o.maxHp * 0.4 && G.t - (o.lastHitT || -99) > 2.5 && (o.aliveT || 0) > 8));
     // (none out of the fight just now: looked for again shortly)
     W.mhLeaveAt = G.t + (b ? rnd(MUHAN.leaveT[0], MUHAN.leaveT[1]) : 3);
     if (b) { b.mhLeave = true; b.target = null; b.hidden = 0; shout(W, b, pick(['오늘은 여기까지', '다음에 또 보자', '잠깐 쉬고 올게', '물약 사러 간다'])); }
   }
   muhanWatchTick(W, dt);
+  if (W.duel && A.mhsDuel.tick(W, G, muhanJoin)) return muhanOut(W, 'duel');
   if (G.t >= W.mhSceneT) { W.mhSceneT = G.t + 1; muhanRoomScenes(W); }
   if (!G.dead) h.aliveT = (h.aliveT || 0) + dt;
   // Back to the lobby: downed (after a breath), or out by the north door.
@@ -13736,6 +13740,7 @@ function muhanRoomScenes(W) {
 function muhanJoin(on) {
   const G = A.G(), W = G && G.war;
   if (!W || !W.muhan || G.dead || W.joined === !!on) return false;
+  if (!on && W.duel) { A.say('토너먼트 경기 중에는 관전으로 물러날 수 없습니다. 나가면 기권입니다.', 'warn'); return false; }
   if (!on && G.t - (W.hero.lastHitT || -99) < MUHAN.calm) {
     A.say(`방금 맞았습니다. ${MUHAN.calm}초 동안 맞지 않아야 관전으로 물러날 수 있습니다.`, 'warn');
     return false;
@@ -13833,6 +13838,7 @@ function muhanOut(W, how) {
   const G = A.G();
   W.over = true;
   document.body.classList.remove('war', 'muhan');
+  if (W.duel) W.run.duel = W.duel.res || (how === 'down' ? 'lose' : 'forfeit');
   const cls = G.cls, town = W.town, run = W.run;
   // (after this frame: game.js's update still runs on the run's G to its end)
   setTimeout(() => {
@@ -13850,7 +13856,7 @@ function muhanHud(G, W) {
   ctx.textAlign = 'center';
   const n = W.bodies.filter(b => !b.dead).length, nw = W.mhWatch.filter(w => !w.out).length;
   const dot = W.heroDot ? (W.heroDot.kind === 'burn' ? '  화상!' : '  중독!') : '';
-  const line = W.joined ? `전투 중  처치 ${W.run.ko}  명예 +${W.run.honor}  열쇠 +${W.run.keys || 0}${dot}` : G.dead ? '사망했습니다..' : `관전 중  싸우는 수행자 ${n}명  구경꾼 ${nw}명`;
+  const line = W.duel ? A.mhsDuel.hud(W, G) : W.joined ? `전투 중  처치 ${W.run.ko}  명예 +${W.run.honor}  열쇠 +${W.run.keys || 0}${dot}` : G.dead ? '사망했습니다..' : `관전 중  싸우는 수행자 ${n}명  구경꾼 ${nw}명`;
   ctx.font = `bold ${Math.round(11 * u)}px G11`;
   const w = ctx.measureText(line).width + 16 * u, x = cw / 2, y = 6 * u;
   ctx.fillStyle = 'rgba(30,16,8,0.82)';
