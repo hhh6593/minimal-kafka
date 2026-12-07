@@ -391,6 +391,27 @@
   #mh-win .mh-note { margin: 4px 0 6px; color: #b8a888; font-size: 10px; line-height: 13px; }
   #mh-win .row { display: flex; justify-content: center; }
   #mh-win .row .btn { padding: 7px 18px; }
+  /* 살펴보기: 마을과 무한장 로비의 다른 사람 (상태 정보), the 무한장 window's look */
+  #who-win { position: fixed; inset: 0; z-index: 26; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .45); }
+  #who-win[hidden] { display: none; }
+  #who-win-box { width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - 16px); overflow: auto; padding: 6px 10px 8px; background: #2a1a0e;
+      border: 3px solid #8a6a3a; box-shadow: 0 0 0 1px #000; color: #f0e4c8; font: 11px/15px G9, monospace; }
+  #who-win .caption { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 700 14px G11, monospace; color: #ffd27a; margin-bottom: 4px; }
+  #who-win .caption small { color: #c8b48a; font: 10px G9, monospace; margin-right: 6px; }
+  #who-win .caption .btn { min-width: 0; padding: 3px 10px; }
+  #who-win-body { display: flex; gap: 10px; align-items: flex-start; }
+  #who-win-body .pic { flex: none; background: radial-gradient(#4a3018, #1a0e06); border: 1px solid #5a3a1a; }
+  #who-win-body .pic canvas { position: static; display: block; width: 114px; height: 138px; image-rendering: pixelated; }
+  #who-win-body table { border-collapse: collapse; flex: 1; }
+  #who-win-body th { color: #c8b48a; font-weight: normal; text-align: left; padding-right: 8px; white-space: nowrap; vertical-align: top; }
+  #who-win-body td { text-align: left; }
+  #who-win-body td b { color: #ffd860; } #who-win-body td small { color: #b8a888; } #who-win-body .st { color: #ffd040; }
+  #who-win-body .on { color: #9aff8a; } #who-win-body .off, #who-win-body .foe { color: #ff9a7a; }
+  #who-win-line { margin: 6px 0 0; padding: 3px 6px; background: rgba(0, 0, 0, .35); border: 1px solid #5a3a1a; color: #e8dcc0; }
+  #who-win-line[hidden] { display: none; }
+  #who-win-line b { color: #ff9aff; margin-right: 6px; }
+  #who-win .row { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
+  #who-win .row .btn { min-width: 0; padding: 6px 16px; }
   #mh-win .mh-tabs { display: flex; gap: 4px; margin-bottom: 6px; }
   #mh-win .mh-tabs .btn { min-width: 0; padding: 3px 12px; }
   #mh-win .mh-tabs .btn.on { color: #ffd860; border-color: #c8962c; }
@@ -1288,6 +1309,15 @@
     <div class="caption"><span>무한장</span><button id="mh-win-close" class="btn">닫기</button></div>
     <div id="mh-win-body"></div>
     <div class="row"><button id="mh-win-go" class="btn">중앙무한장으로</button></div>
+  </div>
+</div>
+
+<div id="who-win" hidden>
+  <div id="who-win-box">
+    <div class="caption"><span><small>상태 정보</small><span id="who-win-name"></span></span><button id="who-win-close" class="btn">닫기</button></div>
+    <div id="who-win-body"></div>
+    <p id="who-win-line" hidden></p>
+    <div class="row"><button id="who-win-say" class="btn">귓속말</button><button id="who-win-close2" class="btn">닫기</button></div>
   </div>
 </div>
 

@@ -7,8 +7,8 @@ import {
 import { Audio } from './audio.js';
 import { GYEOK, STATUS, gyeokText, gyeokFor, dragonGyeok, baekGyeok, BAEK_STAR, bulmyeolGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK, ABYSS_TINT as GY_ABYSS_TINT, GYEOK_SIZE, GYEOK_SIZE_MAX } from './gyeok.js';
 import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS, YEON_TICKS } from './yeon_sounds.js';
-import { initWar, aiName, aiNameR } from './war.js';
-import { MR, MR_STYLES, mrNew, mrAdvance, mrRanks, mrRankMap, mrOnline, mrGet, mrResult, mrNews, mrWeekKeys } from './muhanrank.js'; // 무한장 명예 순위: the roster
+import { initWar, aiName, aiNameR, AI_TIER_INFO } from './war.js';
+import { MR, MR_STYLES, mulberry, mrNew, mrAdvance, mrRanks, mrRankMap, mrOnline, mrGet, mrResult, mrNews, mrWeekKeys } from './muhanrank.js'; // 무한장 명예 순위: the roster
 import * as MhS from './muhanseason.js'; // 무한장 시즌제, 주말 토너먼트, 전용 외형
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the town's, the companions' words
 import { initHunt } from './hunt.js';
@@ -1298,6 +1298,7 @@ function showScreen(name) {
   resize();
   if (name === 'title') audio.bgm('title');
   if (name !== 'town' && name !== null && !['equip', 'trade'].includes(name)) $('#talk').hidden = true;
+  if (name !== 'town') $('#who-win').hidden = true; // (살펴보기 goes with the town)
   if (name !== null) $('#train').hidden = true; // 수련장's panel goes with the hunt view
   if (name === 'select' || name === 'stages') audio.bgm(audio.pickBgm('select') ? 'select' : 'title');
   if (name === 'select') buildSelect();
@@ -24232,6 +24233,9 @@ function tapTown(e) {
   const wy = T.camY + (e.clientY - r.top) * (canvas.height / r.height) / Z;
   const hit = T.folk.map(n => [n, Math.abs(n.x - wx) + Math.abs(n.y - 22 - wy) * 0.7])
     .filter(([n, d]) => Math.abs(n.x - wx) < 26 && wy > n.y - 64 && wy < n.y + 10).sort((a, b) => a[1] - b[1])[0];
+  // (살펴보기: another player under the tap, unless an NPC is as near: the NPC's talk first)
+  const who = whoAt(wx, wy);
+  if (who && (!hit || who.d + 6 < hit[1])) { audio && audio.play('click'); openWho(who.a); return; }
   if (!hit) return;
   T.near = hit[0];
   T.fdx = Math.sign(hit[0].x - T.x);
@@ -24240,6 +24244,149 @@ function tapTown(e) {
   talk();
 }
 addEventListener('contextmenu', e => e.preventDefault());
+
+// ---- 살펴보기 (2026-12-07, 사용자 "마을에서도 ai 캐릭들 누르면 상태 정보 조회창 뜨는거도 있으면 좋겠어"): a short tap on another
+// player in town (a passer-by, a scene's people, the 무한장 lobby's crowd and its 단상) opens its 상태 정보: its figure as drawn in
+// town, its 이름, 칭호, 급, 직업, 레벨, 승급, 전투력, gear and 코디, 문파, and for the 무한장's players their 명예. The town's own NPCs
+// (T.folk: shops, quests) keep their talk. Nothing per frame: the people are looked up on the tap only.
+/** The other player nearest a point in the world, forgivingly (its figure's bounds and a margin, a finger's width): or null. */
+function whoAt(wx, wy) {
+  const out = [];
+  if (T.area === townHub()) {
+    for (const w of T.walkers || []) if (w.cls && !w.critter) out.push(w);
+    for (const a of lifeActors()) if (a.kind === 'hero' && !a.gone && !(a.delay > 0) && !(a.alpha !== undefined && a.alpha < 0.4) && a.name !== '거지') out.push(a);
+  }
+  if (T.area === MUHAN_HALL && T.mh) {
+    for (const a of T.mh.crowd) if (a.kind === 'hero' && !a.gone) out.push(a);
+    for (const a of T.mh.ped || []) if (a.kind === 'hero') out.push(a);
+  }
+  let best = null, bd = 1e9;
+  for (const a of out) {
+    const dx = Math.abs(a.x - wx);
+    if (dx > 32 || wy < a.y - 78 || wy > a.y + 16) continue;
+    const d = dx + Math.abs(a.y - 26 - wy) * 0.7;
+    if (d < bd) { bd = d; best = a; }
+  }
+  return best ? { a: best, d: bd } : null;
+}
+/** A seed from a string (a passer-by's name and class: the same person, the same numbers). */
+const whoHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+/** What a player has: its 급's 레벨, 승급, ★ and 전투력 as war.js makes its fighters (setPersona, aiStars, AI_MAX_CP), drawn once from
+ *  its seed (a 무한장 player's roster id; a passer-by's name, class and look) and kept on it. A 무한장 player's 전투력 is its board's. */
+function whoInfo(a) {
+  const e = a.mhId ? mrGet(muhanBoard(), a.mhId) : null;
+  const key = e ? 'mh' + e.i + ':' + e.cp : 'p';
+  if (a.who && a.who.key === key) return a.who;
+  const { AI_TIERS: AT, TIER_ORDER: TO, AI_MAX_CP: MAXCP } = AI_TIER_INFO, cls = a.cls;
+  // (a passer-by's name, class and gear: the town's own 떠돌이 검객 is the same one in every town and visit)
+  const rng = mulberry(e ? (e.i * 2654435761 + 97) >>> 0 : whoHash(`${a.name}|${cls.id}|${a.gear ? a.gear.weapon + ':' + a.gear.armor : ''}`));
+  const ri = ([lo, hi]) => lo + Math.floor(rng() * (hi - lo + 1));
+  const capCp = Math.round((hasShield(cls.id) ? MAXCP.shield : MAXCP.other) * (0.97 + 0.03 * rng()));
+  let tier, cp;
+  if (e) {
+    cp = Math.min(e.cp, capCp);
+    tier = TO.find(k => cp >= AT[k].cp) || 'newbie';
+  } else {
+    // (the town's own people with a class's figure, 떠돌이 검객 and the like: plain folk, of the lower 급)
+    const ti = a.tierI !== undefined ? a.tierI : 4 + Math.floor(rng() * 3);
+    tier = TO[Math.max(0, Math.min(TO.length - 1, ti))];
+  }
+  const t = AT[tier], lo = t.bot || t.cp || 1, hi = Math.max(lo, Math.min(t.top, capCp));
+  const star = () => Math.max(1, Math.min(STAR_MAX, Math.round(t.star + (rng() + rng() + rng() - 1.5) * 2.2)));
+  const stars = { weapon: star(), armor: star() };
+  if (!e) {
+    const base = Math.exp(Math.log(lo) + (Math.log(hi) - Math.log(lo)) * rng());
+    cp = Math.round(Math.max(lo, Math.min(hi, base * (1 + 0.045 * (stars.weapon + stars.armor - 2 * t.star)))));
+  }
+  return (a.who = { key, tier, t, lv: ri(t.lv), promo: ri(t.promo), stars, cp, e });
+}
+/** A piece's name as worn (a special by its own name), or null when none is worn. */
+function whoPiece(a, kind) {
+  const g = a.gear || {}, sp = g[kind + 'Sp'] && SPECIAL[g[kind + 'Sp']];
+  if (sp) return specialName(sp, a.cls.id);
+  if (!(g[kind] >= 0)) return null;
+  return gearName(a.cls.id, kind, g[kind]) || null;
+}
+/** Its figure standing, facing out, on the window's small canvas: the look it wears in town (its frames made once there). */
+function whoPortrait(cv, a, tries = 0) {
+  const g = cv.getContext('2d'), H = M.yhero2 && M.yhero2[a.cls.id], L = a.yvLook;
+  g.clearRect(0, 0, cv.width, cv.height);
+  if (!H || !L || L.gone) return;
+  const an = H.anims.idle_down || H.anims.walk_down;
+  let pic = an && L.frames.get(an.row * 64);
+  if (!pic && L.ready) { const sh = heroLookSheets(L); if (sh && L.box) pic = heroFrameMake(L, sh, an, 0); }
+  if (!pic && tries < 12) { setTimeout(() => { if (!$('#who-win').hidden && whoShown === a) whoPortrait(cv, a, tries + 1); }, 150); return; }
+  if (!pic || !L.box) return;
+  const x = cv.width / 2, y = cv.height - 8;
+  g.fillStyle = 'rgba(0,0,0,0.3)';
+  g.beginPath(); g.ellipse(x, y - 1, 10, 3.5, 0, 0, Math.PI * 2); g.fill();
+  g.drawImage(pic, Math.round(x - L.box.fx), Math.round(y - L.box.fy));
+}
+let whoShown = null;
+/** The 상태 정보 window of a player. */
+function openWho(a) {
+  whoShown = a;
+  const I = whoInfo(a), e = I.e, cls = a.cls, g = a.gear || {};
+  const ttl = e ? (muhanTierOf(e.h) ? mhTierName(e.h) : null) : a.title;
+  const wN = whoPiece(a, 'weapon'), aN = whoPiece(a, 'armor'), hN = whoPiece(a, 'helmet'), sN = hasShield(cls.id) ? whoPiece(a, 'shield') : null;
+  const cos = g.cos ? Object.values(g.cos).map(id => (costumeItems()[id] || {}).name).filter(Boolean) : [];
+  const rel = !a.guild ? '' : progress.war && a.guild === HERO_GUILD ? ' <small>(우리 문파)</small>' : progress.war && RIVAL_GUILDS.includes(a.guild) ? ' <small class="foe">(맞수 문파)</small>' : '';
+  const rows = [
+    ['칭호', ttl ? titleHtml(ttl) : '없음'],
+    ['등급', `<span style="color:${I.t.col}">${I.t.name}</span>`],
+    ['직업', cls.name],
+    ['레벨', `Lv${I.lv}, ${I.promo}차 승급`],
+    ['전투력', `<b>${I.cp.toLocaleString()}</b>`],
+    ['무기', wN ? `${wN} <span class="st">★${I.stars.weapon}</span>` : '맨손'],
+    ['갑옷', aN ? `${aN} <span class="st">★${I.stars.armor}</span>` : '평상복'],
+  ];
+  if (hN) rows.push(['투구', hN]);
+  if (sN) rows.push(['방패', sN]);
+  rows.push(['코디', cos.length ? cos.join(', ') : '없음']);
+  rows.push(['문파', a.guild ? `${a.guild} 문파${rel}` : '없음']);
+  if (e) {
+    const B = muhanBoard(), on = !!a.mhOut || T.mh && T.mh.crowd.includes(a) || mrOnline(B, Date.now()).some(x => x.i === e.i);
+    rows.push(['명예 순위', `<b>${mhRankOf(B, e.i)}위</b> <small>(${B.L.length + mhHeroes().length}명 중)</small>`]);
+    rows.push(['명예 점수', String(e.h)]);
+    rows.push(['명예 등급', mhTierName(e.h)]);
+    rows.push(['싸움 방식', (MR_STYLES[e.y] || {}).name || '난투형']);
+    if (e.w + e.l) rows.push(['전적', `${e.w}승 ${e.l}패${e.k >= 2 ? `, ${e.k}연승 중` : ''}`]);
+    rows.push(['접속', !e.a ? '<span class="off">쉬는 중</span>' : on ? '<span class="on">접속 중</span>' : '<span class="off">접속 안 함</span>']);
+  }
+  $('#who-win-name').textContent = a.ped && e ? `${a.ped}위 ${e.n}` : e ? e.n : a.name;
+  $('#who-win-body').innerHTML = `<div class="pic"><canvas id="who-pic" width="76" height="92"></canvas></div>
+    <table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>`;
+  $('#who-win-line').hidden = true;
+  $('#who-win').hidden = false;
+  whoPortrait($('#who-pic'), a);
+}
+function closeWho() { $('#who-win').hidden = true; whoShown = null; }
+$('#who-win-close').onclick = $('#who-win-close2').onclick = closeWho;
+$('#who-win').addEventListener('click', e => { if (e.target === $('#who-win')) closeWho(); });
+$('#who-win-say').onclick = () => {
+  const a = whoShown;
+  if (!a) return;
+  const ln = (T && heroReactLine(a)) || lifeLine('town.greet', a) || '...';
+  const el = $('#who-win-line');
+  el.innerHTML = `<b>${e2h(a.mhId && a.who && a.who.e ? a.who.e.n : a.name)}</b> ${e2h(ln)}`;
+  el.hidden = false;
+};
+const e2h = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// (test: the window of the one nearest a world point, or of a given person)
+window.__who = (o = {}) => {
+  if (!T) return null;
+  const a = o.a || (o.x !== undefined ? (whoAt(o.x, o.y) || {}).a : null);
+  if (!a) return null;
+  openWho(a);
+  return { name: $('#who-win-name').textContent, rows: [...$('#who-win-body').querySelectorAll('tr')].map(r => r.cells[0].textContent + ':' + r.cells[1].textContent) };
+};
+window.__whoList = () => {
+  if (!T) return [];
+  const out = [];
+  if (T.area === townHub()) { for (const w of T.walkers || []) if (w.cls && !w.critter) out.push(w); for (const a of lifeActors()) if (a.kind === 'hero') out.push(a); }
+  if (T.area === MUHAN_HALL && T.mh) { out.push(...T.mh.crowd.filter(a => a.kind === 'hero'), ...(T.mh.ped || []).filter(a => a.kind === 'hero')); }
+  return out;
+};
 
 /** One of the four directions, or none: the grid has no diagonals. */
 // (the stick as held, before input() makes it one of four ways: heroSlide reads its slant)

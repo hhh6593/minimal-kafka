@@ -3834,6 +3834,8 @@ const AI_TIERS = {
 for (const T of Object.values(AI_TIERS)) { T.cp = cpScale(T.cp); T.top = cpScale(T.top); if (T.bot) T.bot = cpScale(T.bot); }
 AI_TIERS.peak.top = AI_MAX_CP.shield;
 const TIER_ORDER = ['peak', 'server', 'high', 'upper', 'mid', 'low', 'newbie'];
+// (살펴보기 2026-12-07: the town's passers-by and the 무한장's players get their 레벨, 승급, ★ and 전투력 from the same 급, game.js whoInfo)
+export const AI_TIER_INFO = { AI_TIERS, TIER_ORDER, AI_MAX_CP };
 const topTier = t => t === 'server' || t === 'peak'; // (초절정도 절정처럼: 이름·말·꾸밈)
 // The 전투력 of the best gear and 승급 there is (about a hero's at 9차 in the 용무기 제십 and the 사신수).
 const CP_TOP = cpScale(60000);
