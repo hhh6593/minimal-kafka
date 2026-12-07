@@ -10576,6 +10576,7 @@ function steering() {
 function dashFrom(x0, y0) {
   const p = G.player;
   if (!SH) G.carryN = (G.carryN || 0) + 1; // (tests: the hero's carries — window.__carryScan, 돌격 잠금)
+  if (!SH) G.leapAt = G.t; // (무한장: a carry onto the north door is not walking out, war.js updateMuhan)
   // 이계의 도시 (2026-11-28, 보이는 곳 = 맞는 곳): in an arena a carry that ended on a wall or passed through one (돌진·순보·도약,
   // the 필살기's leap) is taken back — every hero carry ends here, so none walks through a building.
   if (G.arena) {
