@@ -24,7 +24,7 @@ import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGo
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
 import { TITLE_FX, TITLE_LOOK, FX_KIND, titleDef, titleLook, titleFxText, titleK, titleHtml, AI_TITLES } from './titles.js';
 import { CODEX_REGIONS, CODEX_NEED, CODEX_STEPS, CODEX_MILES, codexStars, codexStep } from './codex.js'; // 요괴 도감 (docs/9cha_rules.md) // 칭호: 모양, 효과 (docs/9cha_rules.md 칭호)
-import { initCostume, bindCoordi, openCoordi, wornCostume, mpLookHow, mpLookUnlock, KINDS as COS_KINDS, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, dropDyed, releaseCostume } from './costume.js';
+import { initCostume, bindCoordi, openCoordi, wornCostume, mpLookHow, mpLookUnlock, KINDS as COS_KINDS, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, dropDyed, releaseCostume, aiCostume } from './costume.js';
 import {
   SPECIALS, SPECIAL, OPTIONS, KIND_NAME, specialBase, specialName, specialPower, tierSources, raidOf,
   MATS, craftRecipe, STAR_MAX, starCost, CRAFTS, starMats, matCount, DRAGON_MAX, dragonName, craftPicture,
@@ -316,6 +316,7 @@ const DASH_SAY = {
 // the menu switches back to free walking.
 if (settings.tiles === undefined) settings.tiles = true;
 let best = loadJson('bs_best', {});
+let cpKit = null; // (a kit being reckoned: cpOfKit)
 let progress = loadJson('bs_progress', { cleared: {} });
 // (말 다듬기 2026-12-05: 칭호 '패션 리더' → '장안의 멋쟁이'; a title is kept by its name.)
 for (const [o, n] of [['패션 리더', '장안의 멋쟁이']]) {
@@ -2233,6 +2234,7 @@ function savedGear(cls) {
 // options (gearStyle, applyGear's bonus, weaponMult and so 전투력, extraPow, the equipment window) takes it through pieceSp, and
 // counts its lines through optWeights (an added line × REFORGE.addK).
 function reforgeOf(cls, id) {
+  if (cpKit) return null; // (an AI's kit: its pieces as they come)
   const r = cls && progress.reforge && progress.reforge[cls.id], o = r && r[id];
   return o && Array.isArray(o.add) ? o : null;
 }
@@ -2302,15 +2304,35 @@ function cardStars() {
   return n;
 }
 function cardSet() {
-  const n = cardStars();
+  const n = cpKit ? cpKit.cards : cardStars();
   let at = null;
   for (const c of CARD_SETS) if (n >= c[0]) at = c;
   return { stars: n, dmg: at ? at[1] : 0, armor: at ? at[2] : 0, hp: at ? at[3] : 0, next: CARD_SETS.find(c => n < c[0]) };
 }
 /** 전투력, as today's client shows it: the gear's ranks and stars, the 승급, the best level, the cards. */
 function combatPower(cls) {
-  const g = savedGear(cls), c = cls.id;
-  const pw = k => Math.max(0, pieceRank(cls, g, k));
+  return cpOfGear(cls, savedGear(cls));
+}
+// ---- 장비 기준 전투력 (2026-12-07, 사용자 "모든 AI들 장비 기준으로 전투력"): one rule for the hero and every AI ----
+// cpOfKit(class id, kit) reckons a kit's 전투력 by combatPower's own rule (cpOfGear): its gear (pieces, specials, ★), its 승급, its level
+// and its 괴력난신 card stars, so a hero and an AI wearing the same kit show the same number. kit = { lv, promo, gear: { weapon, armor,
+// shield, helmet, cape, weaponSp … }, stars: { weapon, armor, shield, helmet, cape } (★ by kind; the 용무기 its step), cards: stars summed }.
+// While it runs, cpKit stands in for the hero's progress (starOf, reforgeOf: an AI's pieces have no 추가 옵션, promo, level, cards).
+// Called once a fighter or passer is made (never a frame). (cpKit: declared by `best`, above)
+const clsById = id => CLASSES.find(c => c.id === id) || CLASSES[0];
+function cpOfKit(clsId, kit) {
+  const cls = clsById(clsId), g = kit.gear, st = {};
+  for (const k of EQ_KINDS) {
+    if (g[k + 'Sp']) st['sp:' + g[k + 'Sp']] = (kit.stars || {})[k] || 1;
+    else if (g[k] >= 0) st[`${k}:${g[k]}`] = (kit.stars || {})[k] || 1;
+  }
+  cpKit = { stars: st, promo: kit.promo || 0, lv: kit.lv || 1, cards: kit.cards || 0 };
+  try { return cpOfGear(cls, g); } finally { cpKit = null; }
+}
+/** combatPower's rule on a set of gear (the hero's, or a kit's under cpKit). */
+function cpOfGear(cls, g) {
+  const c = cls.id, rk = {};
+  const pw = k => rk[k] ?? (rk[k] = Math.max(0, pieceRank(cls, g, k))); // (each piece's rank once a reckoning)
   // The weapon as it strikes (weaponEff): its 공격력 options and its family's edge on every foe
   // counted, so the ▲/▼ and 가장 강한 장비 agree with the damage done. (By the rank alone a
   // 공격력 piece — 심연 고유 ×2.74 — read below a 진일신검 ×2.50.)
@@ -2319,8 +2341,8 @@ function combatPower(cls) {
   const pe = k => pw(k) * gearPerfHp(pw(k));
   const gear = window.__cpOld ? weaponEff(cls, g) * 3 + pw('armor') * 2 + (hasShield(c) ? pw('shield') : pw('armor') / 2) + pw('helmet') + pw('cape') + extraPow(g, cls)
     : (weaponHit(cls, g) - 1) / 0.12 * 3 + pe('armor') * 2 + (hasShield(c) ? pe('shield') : pe('armor') / 2) + pe('helmet') + pe('cape') + extraPow(g, cls);
-  const set = cardSet(), rec = best[c];
-  return Math.round((gear * 200 + promoOf(c) * 800 + (rec ? rec.lvl : 1) * 60) * (1 + set.dmg) * (1 + PROMO_BONUS.dmg * promoOf(c)) + set.hp * 20);
+  const set = cardSet(), lvl = cpKit ? cpKit.lv : best[c] ? best[c].lvl : 1, promo = cpKit ? cpKit.promo : promoOf(c);
+  return Math.round((gear * 200 + promo * 800 + lvl * 60) * (1 + set.dmg) * (1 + PROMO_BONUS.dmg * promo) + set.hp * 20);
 }
 /** A worn piece's rank (-1: none): a special's with its stars (items.js specialRank), else its
  *  place's power with its stars (the 용무기 its step). One rule for the 전투력, the stats, the card. */
@@ -2413,6 +2435,206 @@ function extraPow(g, cls = null) {
   }
   if (cls) for (const k of EQ_KINDS) { const sp = pieceSp(cls, g[k + 'Sp']); if (sp && sp.add) n += ADD_POW * sp.add.length; }
   return n;
+}
+// ---- AI의 장비 한 벌 (2026-12-07, 사용자 "모든 AI들 장비 기준으로 전투력을 작업해주고 고등급 장비도 입게 해줘") ----
+// Every AI (대항전·쟁·레이드의 문파원, 무한장의 명단, 마을 사람) wears a kit, and its 전투력 is that kit's (cpOfKit): what the 상태 정보
+// and the boards show is what it wears. Each system keeps its own spread (war.js fieldPlan, the 무한장 roster's cp, the town's 급 weights)
+// as a target; the kit is searched to land near it (the inverse of cpOfKit), then its true 전투력 is the AI's:
+//   1. 레벨, 승급, 괴력난신 (card stars) drawn in the 급's ranges (AI_TIERS lv·promo, KIT_CARDS), ★ drawn about its 급's (T.star).
+//   2. The gear (a new look): one rank R for every slot; each slot takes the class's piece whose rank at its ★ lies nearest R
+//      (kitPieces: the grounds' plain line, the raid sets, every special the class may wear — 전설·조합·사신수·심연·태초·사흉수·불멸
+//      용무기·화려한 망토 — and the 용무기 by step); R by bisection so cpOfKit meets the target (about ten reckonings), then each slot
+//      drawn among the pieces within KIT.near of R (the higher grades first for the 일류 up), so one 급 wears more than one thing.
+//      The class's limits hold (craft.only, a shield for a shield class), and a piece whose look moves with its ★ (용무기 단계, 청룡
+//      심판의낫, 용무기 백) keeps that ★ as part of the look (gear.lookSt).
+//   3. Shared looks (their frames made once): a system keeps a few gears a class and 급 (war.js W.looks, the town's lookPools, the
+//      무한장's buckets); a new AI takes the one of them that lands nearest once tuned, a new look only while the pool has room.
+//   4. Tuning (kitTune): ★ a step at a time (the weapon first) while the target lies past what the level can make up, then the level
+//      solved on the straight line it draws (cpOfGear is linear in it), then the 승급 a step if the level ran out. About fifteen
+//      reckonings of 16 µs: a field of seventy is a few ms, once at its start.
+const KIT = { near: 0.6, tries: 12 };
+// 괴력난신 card stars by 급 (CARD_SETS: 12/18/27/36/40/45) — the hero's 전투력 counts them, so the AI's do
+const KIT_CARDS = { peak: [40, 54], server: [27, 48], high: [18, 40], upper: [12, 30], mid: [0, 20], low: [0, 12], newbie: [0, 6], novice: [0, 0] };
+// Below the 입문자's band (the 무한장's newcomers, 4.5천~): levels and 승급 under it
+const KIT_NOVICE = { lv: [10, 26], promo: [0, 1], star: 1.4, step: 0, name: '입문자' };
+const kitPieceMemo = new Map();
+/** A class's pieces of a kind: { t, sp, max, lock, grade, r[★] } (r: the rank at each ★, 1-based). */
+function kitPieces(clsId, k) {
+  const key = clsId + k;
+  if (kitPieceMemo.has(key)) return kitPieceMemo.get(key);
+  const cls = CLASSES.find(c => c.id === clsId), out = [];
+  if (k === 'shield' && !hasShield(clsId)) { kitPieceMemo.set(key, out); return out; }
+  const rankAt = (t, sp, s) => {
+    const g = { [k]: t }, kk = sp ? 'sp:' + sp : `${k}:${t}`;
+    if (sp) g[k + 'Sp'] = sp;
+    cpKit = { stars: { [kk]: s }, promo: 0, lv: 1, cards: 0 };
+    try { return pieceRank(cls, g, k); } finally { cpKit = null; }
+  };
+  // (보이는 것 = 맞는 것: a piece this build cannot draw on the class — a 용무기 백 step with no layer — is not worn)
+  const H = M && M.yhero2 && M.yhero2[clsId];
+  const seen = (t, sp, s) => {
+    if (!H || !H.layers || !H.layers[k]) return true;
+    const g = { [k]: t, lookSt: s ? { [k]: s } : null };
+    if (sp) g[k + 'Sp'] = sp;
+    if (sp === 'cr_baek_special') g.baekStar = s;
+    return !!yGearVariants(cls, g)[k];
+  };
+  const add = (t, sp, max, lock, grade) => {
+    const r = [0];
+    for (let s = 1; s <= max; s++) r.push(rankAt(t, sp, s));
+    if (lock) { for (let s = 1; s <= max; s++) if (seen(t, sp, s)) out.push({ t, sp, max, lock: s, grade, r }); }
+    else if (seen(t, sp, 0)) out.push({ t, sp, max, lock: 0, grade, r });
+  };
+  for (const t of plainList(clsId, k)) add(t, null, STAR_MAX, false, 0);
+  for (const id of Object.keys(RAID_GEAR)) { const t = raidTier(id, clsId, k); if (t >= 0 && !out.some(e => e.t === t && !e.sp)) add(t, null, STAR_MAX, false, 1); }
+  if (k === 'weapon') add(dragonTier(cls), null, DRAGON_MAX, true, 3);
+  for (const sp of Object.values(SPECIAL)) {
+    if (sp.kind !== k || (sp.cls && sp.cls !== clsId) || (sp.craft && sp.craft.only && !sp.craft.only.includes(clsId)) || sp.id === 'cr_sinsu_baekho' || (sp.craft && sp.craft.egg)) continue; // (백호환령부 walks beside its owner; the 이스터 에그 guns are a find, not a kit)
+    let t; try { t = specialBase(sp, clsId); } catch (e) { continue; }
+    if (t === undefined || t === null || t < 0) continue;
+    const fam = familyOf(sp), top = sp.rarity || (sp.craft && (sp.craft.sinsu || sp.craft.sahyung || sp.craft.fromDragon || sp.craft.special)) || ['cheong', 'jujak', 'hyeonmu', 'judge', 'dragon'].includes(fam) || /^cr_(musin|sh_|cape_x_)/.test(sp.id);
+    const lock = sp.id === 'cr_baek_special' || !!(sp.lookSteps && sp.base && sp.base[clsId]);
+    add(t, sp.id, (sp.craft && sp.craft.stars) || STAR_MAX, lock, top ? 3 : sp.craft || sp.raid ? 2 : 1);
+  }
+  kitPieceMemo.set(key, out);
+  return out;
+}
+const kitStarOf = (e, s) => (e.lock ? e.lock : Math.min(e.max, Math.max(1, s)));
+const kitRank = (e, s) => e.r[kitStarOf(e, s)];
+/** Puts a piece on a gear (and its ★ on the kit's stars). */
+function kitPut(kit, k, e, s0 = kit.stars[k]) {
+  const g = kit.gear;
+  delete g[k + 'Sp'];
+  if (!e) { g[k] = -1; return; }
+  g[k] = e.t;
+  if (e.sp) g[k + 'Sp'] = e.sp;
+  kit.stars[k] = kitStarOf(e, s0);
+  if (e.lock) (g.lookSt = g.lookSt || {})[k] = e.lock; else if (g.lookSt) delete g.lookSt[k];
+  if (e.sp === 'cr_baek_special') g.baekStar = e.lock; else if (k === 'weapon') delete g.baekStar;
+}
+/** The 급's levels, 승급, ★ and card stars (a 급 of war.js AI_TIERS, or the novice's under them). */
+function kitTier(tierKey) {
+  const T = tierKey === 'novice' ? KIT_NOVICE : AI_TIER_INFO.AI_TIERS[tierKey];
+  return { T, cards: KIT_CARDS[tierKey] || [0, 0] };
+}
+/** The 급 a 전투력 falls in (the novice under the 입문자's band). */
+function kitTierOf(cp) {
+  const { AI_TIERS: AT, TIER_ORDER: TO } = AI_TIER_INFO;
+  if (cp < (AT.newbie.bot || 12500) * 0.92) return 'novice';
+  return TO.find(k => cp >= AT[k].cp) || 'newbie';
+}
+const kitDraw = (rng, [a, b]) => a + Math.floor(rng() * (b - a + 1));
+/** A new kit's frame for a 급: level, 승급, cards and ★ drawn (no gear yet). */
+function kitBase(tierKey, rng, slots) {
+  const { T, cards } = kitTier(tierKey);
+  const star = () => Math.max(1, Math.min(STAR_MAX, Math.round(T.star + (rng() + rng() + rng() - 1.5) * 2.2)));
+  const cardSteps = [0, ...CARD_SETS.map(c => c[0])].filter(n => n >= cards[0] && n <= cards[1]);
+  return { lv: kitDraw(rng, T.lv), promo: kitDraw(rng, T.promo), cards: cardSteps.length ? cardSteps[Math.floor(rng() * cardSteps.length)] : cards[0],
+    stars: Object.fromEntries(EQ_KINDS.map(k => [k, star()])), gear: { armor: -1, weapon: -1, shield: -1, helmet: -1, cape: -1 }, tier: tierKey, slots };
+}
+/** New gear for a kit about a target: one rank R for every slot (bisection), then each slot drawn near R. o.wear: the slots worn. */
+function kitGear(clsId, kit, target, rng, o = {}) {
+  const wear = EQ_KINDS.filter(k => kitPieces(clsId, k).length && (!o.wear || o.wear.includes(k)));
+  const s0 = { ...kit.stars };
+  const near = (k, R) => { let best = null, bd = 1e9; for (const e of kitPieces(clsId, k)) { const d = Math.abs(kitRank(e, s0[k]) - R); if (d < bd) { bd = d; best = e; } } return best; };
+  const at = R => { for (const k of wear) kitPut(kit, k, near(k, R), s0[k]); return cpOfKit(clsId, kit); };
+  let lo = 0, hi = 24;
+  for (let i = 0; i < KIT.tries; i++) { const m = (lo + hi) / 2; if (at(m) < target) lo = m; else hi = m; }
+  const R = (lo + hi) / 2, hiGrade = o.top ? 3 : o.grade || 0;
+  for (const k of wear) {
+    const c = kitPieces(clsId, k).filter(e => Math.abs(kitRank(e, s0[k]) - R) <= KIT.near);
+    // the 일류 up: the highest grades among them first (전설·조합, then 사신수·심연·사흉수 …)
+    const g = c.length ? Math.max(...c.map(e => Math.min(e.grade, hiGrade))) : 0, pool = c.filter(e => Math.min(e.grade, hiGrade) >= g);
+    kitPut(kit, k, pool.length ? pool[Math.floor(rng() * pool.length)] : near(k, R), s0[k]);
+  }
+  return kit;
+}
+/** Tunes a kit's ★, level and 승급 (within its 급's ranges, o.lv/o.promo to widen) toward a target; returns its true 전투력. */
+function kitTune(clsId, kit, target, rng, o = {}) {
+  const { T } = kitTier(kit.tier), lvR = o.lv || T.lv, prR = o.promo || T.promo, g = kit.gear;
+  const cp = () => cpOfKit(clsId, kit);
+  const worn = EQ_KINDS.filter(k => g[k] >= 0 && !(g.lookSt && g.lookSt[k]));
+  const maxOf = k => { const e = kitPieces(clsId, k).find(x => x.t === g[k] && (x.sp || null) === (g[k + 'Sp'] || null)); return e ? e.max : STAR_MAX; };
+  const at = lv => { const l0 = kit.lv; kit.lv = lv; const v = cp(); kit.lv = l0; return v; };
+  const cdR = o.cards || kitTier(kit.tier).cards, steps = [0, ...CARD_SETS.map(c => c[0])].filter(n => n >= cdR[0] && n <= cdR[1]);
+  let a = at(lvR[0]), b = at(lvR[1]);
+  for (let i = 0; i < 24 && (target > b || target < a); i++) {
+    // a ★ up or down while the level cannot make up the rest, the weapon most often (it counts three times); the ★ run out, the
+    // 괴력난신 a set up or down
+    // (going down, the 괴력난신 first: the 고수 keep their ★ high and wear a plainer piece rather — the pools' gear is made for the
+    //  lower part of a band, aiKitFor)
+    const up = target > b, ks = worn.filter(k => (up ? kit.stars[k] < maxOf(k) : kit.stars[k] > 1));
+    const cdDown = !up && [...steps].reverse().find(x => x < kit.cards);
+    if (cdDown !== undefined && cdDown !== false) kit.cards = cdDown;
+    else if (ks.length) {
+      const k = ks.includes('weapon') && rng() < 0.5 ? 'weapon' : ks[Math.floor(rng() * ks.length)];
+      kit.stars[k] += up ? 1 : -1;
+    } else {
+      const n = up ? steps.find(x => x > kit.cards) : [...steps].reverse().find(x => x < kit.cards);
+      if (n === undefined) break;
+      kit.cards = n;
+    }
+    if (up) b = at(lvR[1]); else a = at(lvR[0]);
+  }
+  for (let i = 0; i < 3; i++) {
+    // the level on its line: 전투력 = a + slope × level (cpOfGear)
+    kit.lv = lvR[0];
+    const a = cp(); kit.lv = lvR[0] + 1;
+    const slope = Math.max(1, cp() - a);
+    kit.lv = Math.max(lvR[0], Math.min(lvR[1], Math.round(lvR[0] + (target - a) / slope)));
+    const v = cp();
+    if (Math.abs(v - target) <= slope || (v < target ? kit.promo >= prR[1] : kit.promo <= prR[0])) break;
+    kit.promo += v < target ? 1 : -1;
+  }
+  return (kit.cp = cp());
+}
+// The classes' piece lists made a few at a time while the title and town idle (about 3 ms a class and kind, 16 ms a class): made
+// at once, the first 대항전's start held a frame of 290 ms where it was 110.
+function kitWarm(i = 0) {
+  const all = CLASSES.flatMap(c => EQ_KINDS.map(k => [c.id, k]));
+  if (i >= all.length) return;
+  const ready = M && M.yhero2;
+  if (!G && ready) kitPieces(...all[i]);
+  setTimeout(() => kitWarm(G || !ready ? i : i + 1), G || !ready ? 1000 : 60);
+}
+setTimeout(() => kitWarm(), 2000);
+/** A kit for an AI of a class about a target 전투력. pool: the gears its system shares for this class and 급 (looks made once);
+ *  o.poolMax: how many it may hold; o.wear: the slots worn; o.top: the high grades first; o.cos: a 코디 step (aiCostume).
+ *  → { lv, promo, cards, stars, gear, cp, tier } (gear shared with the pool: never changed after). */
+function aiKitFor(clsId, target, rng = Math.random, o = {}) {
+  const tierKey = o.tier || kitTierOf(target), pool = o.pool;
+  const fresh = () => Object.assign(kitBase(tierKey, rng), { want: Math.round(target) }); // (want: the target it was found for)
+  // the pool's gears first: the one that lands nearest once tuned
+  // (each reckoned once at its drawn ★ and level, the nearest in logs then tuned: a pool's every gear tuned was three times the cost)
+  if (pool && pool.length) {
+    const kit = fresh(), base = { ...kit.stars };
+    let bd = Infinity, bg = null;
+    for (const g of pool) {
+      kit.gear = g;
+      kit.stars = { ...base };
+      for (const k of EQ_KINDS) if (g.lookSt && g.lookSt[k]) kit.stars[k] = g.lookSt[k];
+      const d = Math.abs(Math.log(cpOfKit(clsId, kit) / target));
+      if (d < bd) { bd = d; bg = g; }
+    }
+    kit.gear = bg;
+    kit.stars = { ...base };
+    for (const k of EQ_KINDS) if (bg.lookSt && bg.lookSt[k]) kit.stars[k] = bg.lookSt[k];
+    kitTune(clsId, kit, target, rng, o);
+    const full = pool.length >= (o.poolMax || 3);
+    if (full || Math.abs(kit.cp - target) <= target * (o.fit || 0.04)) return kit;
+  }
+  const kit = fresh();
+  kitGear(clsId, kit, target, rng, o);
+  if (o.cos !== undefined) {
+    const cos = aiCostume(clsId, o.cos);
+    // (the 코디 never over the weapon or armour of the 이류 up: what is seen is what it wears)
+    if (cos && o.cos >= 2) { delete cos.weapon; if (o.top) { delete cos.armor; delete cos.cape; } }
+    if (cos && Object.keys(cos).length) Object.defineProperty(kit.gear, 'cos', { value: cos, enumerable: false, writable: true });
+  }
+  if (!kit.gear.cos) Object.defineProperty(kit.gear, 'cos', { value: null, enumerable: false, writable: true });
+  kitTune(clsId, kit, target, rng, o);
+  if (pool) pool.push(kit.gear);
+  return kit;
 }
 function raidPower(r) {
   return raidRec(r); // (2026-11-30: 권장 전투력 = the raid's own rung, items.js RAID_REC)
@@ -3484,6 +3706,7 @@ function opt(id) {
 
 /** A piece's star (★1 to ★5) and spare copies, kept per class; key 'kind:tier' or 'sp:id'. */
 function starOf(cls, key) {
+  if (cpKit) return cpKit.stars[key] || 1;
   return ((progress.stars || {})[cls.id] || {})[key] || 1;
 }
 // (용무기 백의 격은 별마다 자람: gyeok.js baekGyeok이 별 없이 불리면 — 장비 창·도감·대장장이의 격 줄 — 그 직업 영웅의 별)
@@ -17318,36 +17541,36 @@ function lifePair(sc, topic, i, j, out) {
 }
 /** The name of the gear an actor holds up (its class's own line: 연's names). */
 function lifeItemName(a, kind) {
+  const sp = a.gear && a.gear[kind + 'Sp'] && SPECIAL[a.gear[kind + 'Sp']];
+  if (sp) return specialName(sp, a.cls.id);
   const t = a.gear && a.gear[kind] >= 0 ? a.gear[kind] : plainList(a.cls.id, kind)[0];
   return (t !== undefined && gearName(a.cls.id, kind, t)) || null;
 }
 
-/** One look from a few steps of plain gear (so the figures composited stay few). (복작복작: the visit's people come out of a
- *  pool of LIFE_LOOKS looks, each a copy, so the crowd's frames are made once for many: a new look a figure was most of a
- *  busy town's frame on a slowed CPU while its layers were put together.) */
-const LIFE_LOOKS = 14;
-function lifeLook(tierI) {
-  const st = tierI === undefined ? Math.floor(Math.random() * 3) : LIFE_STEP_OF_TIER[tierI] ?? 1;
-  // (a pool a gear step, LIFE_LOOKS among them: each look's frames are made once and shared)
-  const all = T && (T.lookPools || (T.lookPools = [])), pool = all && (all[st] || (all[st] = []));
-  if (pool && pool.length >= Math.ceil(LIFE_LOOKS / 3)) {
-    const l = lifeRnd(pool), gear = { ...l.gear };
-    Object.defineProperty(gear, 'cos', { value: null, enumerable: false, writable: true });
-    return { cls: l.cls, gear };
-  }
-  const l = lifeLookNew(LIFE_LOOK_STEP[st]);
-  if (pool) pool.push({ cls: l.cls, gear: { ...l.gear } });
-  return l;
+/** One look of a 급 (so the figures composited stay few). (복작복작: the visit's people come out of a pool of looks, each a copy,
+ *  so the crowd's frames are made once for many: a new look a figure was most of a busy town's frame on a slowed CPU while its
+ *  layers were put together.) (장비 기준 전투력 2026-12-07: a pool a 급, LIFE_POOL looks in each — 19 in all, the 14~20 of the old
+ *  four steps — each a kit's gear found for the lower part of its 급's band (aiKitFor; its wearers' ★ climb from there): the 입문자 in the plainest, the 절정 up in the
+ *  game's high grades with a 코디; whoInfo tunes each one's own ★, level and 승급 on it.) clsId: a look of that class. */
+const LIFE_POOL = [2, 2, 3, 3, 3, 3, 3];
+function lifeLook(tierI, clsId) {
+  const ti = tierI === undefined ? 3 + Math.floor(Math.random() * 4) : Math.max(0, Math.min(6, tierI));
+  const all = T && (T.lookPools || (T.lookPools = [])), pool = all && (all[ti] || (all[ti] = []));
+  const mine = pool && (clsId ? pool.filter(l => l.cls.id === clsId) : pool);
+  const copy = l => { const gear = { ...l.gear }; Object.defineProperty(gear, 'cos', { value: l.gear.cos || null, enumerable: false, writable: true }); return { cls: l.cls, gear }; };
+  if (mine && mine.length && (pool.length >= LIFE_POOL[ti] || clsId)) return copy(lifeRnd(mine));
+  const l = lifeLookNew(ti, clsId);
+  if (pool) pool.push(l);
+  return copy(l);
 }
-function lifeLookNew(step = lifeRnd(LIFE_LOOK_STEP)) {
+function lifeLookNew(ti, clsId) {
   const ok = CLASSES.filter(c => M.yhero2 && M.yhero2[c.id] && !c.hidden);
-  const cls = lifeRnd(ok.length ? ok : CLASSES), gear = {};
-  for (const k of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
-    const l = plainList(cls.id, k);
-    gear[k] = l.length && (k !== 'shield' || hasShield(cls.id)) && (k !== 'helmet' || Math.random() < 0.5) && k !== 'cape' ? l[Math.floor((l.length - 1) * step)] : -1;
-  }
-  Object.defineProperty(gear, 'cos', { value: null, enumerable: false, writable: true });
-  return { cls, gear };
+  const cls = (clsId && ok.find(c => c.id === clsId)) || lifeRnd(ok.length ? ok : CLASSES);
+  const key = LIFE_TITLE_TIER[ti], t = AI_TIER_INFO.AI_TIERS[key], lo = t.bot || t.cp, hi = t.top;
+  // (the 이류 up in a helmet and cape most often; the plainer half the time bare-headed, no cape: as before)
+  const wear = ['weapon', 'armor', 'shield', ...(Math.random() < (ti <= 3 ? 0.9 : 0.5) ? ['helmet'] : []), ...(ti <= 3 ? ['cape'] : [])];
+  const kit = aiKitFor(cls.id, Math.pow(lo, 0.7) * Math.pow(hi, 0.3), Math.random, { tier: key, top: ti <= 1, grade: ti <= 3 ? 2 : 0, cos: LIFE_STEP_OF_TIER[ti], wear });
+  return { cls, gear: kit.gear };
 }
 function lifeTitle(top = false) {
   const t = top ? lifeRnd([AI_TITLES.peak, AI_TITLES.server, AI_TITLES.high]) : lifeRnd([AI_TITLES.upper, AI_TITLES.mid, AI_TITLES.mid, AI_TITLES.low, AI_TITLES.high]);
@@ -17574,7 +17797,7 @@ const LIFE_SCENES = {
   },
   show(sc) {
     const t = lifeTitle(true), s = lifeActor('hero', { title: t }), w1 = lifeActor('hero'), w2 = lifeActor('hero');
-    const top = lifeLook(s.tierI); top.gear.weapon = plainList(top.cls.id, 'weapon').slice(-1)[0] ?? top.gear.weapon;
+    const top = lifeLook(s.tierI); // (its weapon its kit's own: what it holds up is what its 상태 정보 counts)
     Object.assign(s, top);
     lifeEnter(sc, s, 0); lifeEnter(sc, w1, 1); lifeEnter(sc, w2, 2);
     const ctx = { title: t, item: lifeItemName(s, 'weapon') || undefined };
@@ -18145,7 +18368,7 @@ function lifeEnterRing(sc, a, slot) {
 Object.assign(LIFE_SCENES, {
   // 재주꾼 (장터의 구경거리): a 주술사 or 도사 casts sparks over its head, a ring of watchers gathers round, cheers, a coin or two.
   busk(sc) {
-    const pf = lifeLook(), cls = CLASSES.find(c => c.id === lifeRnd(['mage', 'poet'])) || pf.cls;
+    const pf = lifeLook(undefined, lifeRnd(['mage', 'poet'])), cls = pf.cls;
     const b = lifeActor('hero', { ...pf, cls, name: lifeRnd(['재주꾼 ', '광대 ', '떠돌이 술사 ']) + aiName(), pz: 'prank' });
     if (!(M.yhero2 && M.yhero2[b.cls.id])) b.cls = pf.cls;
     const ring = lifeRing(sc.m, sc.F, sc.x, sc.y, 2);
@@ -19216,22 +19439,33 @@ function muhanSpots() {
   for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
   return spots;
 }
-/** A roster player's look in the lobby: its class, plain gear of its 명예's step, two steps (at most two looks a class: their frames
- *  made once for many, as the town's crowd's LIFE_LOOKS; three steps made a new lobby's first seconds miss frames at CPU x4). */
-const mhLooks = new Map();
-function muhanLook(e) {
-  const cls = CLASSES.find(c => c.id === e.c) || CLASSES[0], ti = muhanTierOf(e.h), step = ti >= 3 ? 2 : 0, key = cls.id + step;
-  let g = mhLooks.get(key);
-  if (!g) {
-    g = {};
-    for (const k of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
-      const l = plainList(cls.id, k);
-      g[k] = l.length && (k !== 'shield' || hasShield(cls.id)) && (k !== 'helmet' || step > 0) && k !== 'cape' ? l[Math.floor((l.length - 1) * LIFE_LOOK_STEP[step])] : -1;
-    }
-    Object.defineProperty(g, 'cos', { value: null, enumerable: false, writable: true });
-    mhLooks.set(key, g);
+/** A roster player's kit (장비 기준 전투력 2026-12-07): its gear, ★, 승급, level and cards, the same every visit — the gear one of
+ *  MH_BUCKETS a class (looks made once for many, the lobby's frames bounded: at most four a class), built from a seed of the class
+ *  and the bucket; its ★, level and 승급 tuned from its own roster id toward the roster's 전투력 (muhanrank.js e.cp, the spread of
+ *  strengths). Its 전투력 is the kit's (cpOfKit): what the lobby, the 상태 정보 and the fight room show and fight with. */
+const MH_BUCKETS = [{ upTo: 9500, at: 6000, grade: 0, cos: 0 }, { upTo: 22000, at: 12500, grade: 0, cos: 1 }, { upTo: 52000, at: 28000, grade: 2, cos: 2 }, { upTo: Infinity, at: 62000, grade: 3, cos: 3, top: true }];
+const mhKits = new Map(), mhGears = new Map();
+function muhanKit(e) {
+  const key = e.i + ':' + e.cp;
+  let k = mhKits.get(key);
+  if (k) return k;
+  const bi = MH_BUCKETS.findIndex(b => e.cp < b.upTo), B = MH_BUCKETS[bi], gk = e.c + ':' + bi;
+  let pool = mhGears.get(gk);
+  if (!pool) {
+    pool = [];
+    aiKitFor(e.c, B.at, mulberry(whoHash(gk) ^ 0x6d756b), { pool, poolMax: 1, grade: B.grade, top: B.top, cos: B.cos });
+    mhGears.set(gk, pool);
   }
-  return { cls, gear: g };
+  // (its own ★, level and 승급, a little past its 급's ranges when the bucket's gear asks it)
+  const { T, cards } = kitTier(kitTierOf(e.cp));
+  k = aiKitFor(e.c, e.cp, mulberry((e.i * 2654435761 + 97) >>> 0), { pool, poolMax: 1, lv: [Math.max(1, T.lv[0] - 6), Math.min(60, T.lv[1] + 4)], promo: [Math.max(0, T.promo[0] - 1), Math.min(9, T.promo[1] + 1)], cards: [0, Math.min(54, cards[1] + 18)] });
+  if (mhKits.size > 400) mhKits.clear();
+  mhKits.set(key, k);
+  return k;
+}
+/** A roster player's look in the lobby: its class and its kit's gear (muhanKit). */
+function muhanLook(e) {
+  return { cls: CLASSES.find(c => c.id === e.c) || CLASSES[0], gear: muhanKit(e).gear };
 }
 const mhTierName = h => MUHAN_TIERS[muhanTierOf(h)].name;
 const mhClsName = id => (CLASSES.find(c => c.id === id) || { name: id }).name;
@@ -19711,7 +19945,7 @@ const mhToRoom = [];
 const MH_RIVAL = 30 * 60e3, MH_RIVAL_P = 0.6; // (the one who downed the hero comes back for it, within 30 min, three times in five)
 function muhanPick(kind, inRoom, cls, id) {
   const B = muhanBoard(), r = muhanRec(), now = Date.now();
-  const info = (e, o = {}) => ({ id: e.i, name: e.n, cls: e.c, cp: e.cp, h: e.h, style: e.y, rank: mhRankOf(B, e.i), tier: muhanTierOf(e.h) ? mhTierName(e.h) : null, ...o });
+  const info = (e, o = {}) => ({ id: e.i, name: e.n, cls: e.c, cp: muhanKit(e).cp, kit: muhanKit(e), h: e.h, style: e.y, rank: mhRankOf(B, e.i), tier: muhanTierOf(e.h) ? mhTierName(e.h) : null, ...o });
   if (kind === 'duel') { const e = mrGet(B, id); return e ? info(e) : null; } // (주말 토너먼트의 상대)
   if (kind === 'fight') {
     const rv = r.rival && now - r.rival.at < MH_RIVAL && mrGet(B, r.rival.id);
@@ -19743,6 +19977,7 @@ MhS.initMhSeason({
   startDuel: (cls, duel) => { if (!T || T.mhGoing) return; T.mhGoing = true; War.startMuhan(cls, { town: T.town, duel }).then(ok => { if (!ok && T) T.mhGoing = false; }); },
 });
 window.__mhBoard = () => muhanBoard();
+window.__mhKits = () => muhanBoard().L.map(e => { const k = muhanKit(e); return { i: e.i, n: e.n, c: e.c, h: e.h, want: e.cp, cp: k.cp, lv: k.lv, promo: k.promo, cards: k.cards, stars: k.stars, gear: { ...k.gear } }; }); // test: the roster's kits
 window.__mhBoardAdvance = ms => { const B = muhanBoard(); B.t -= ms; B.wk -= 0; return muhanBoardTick(false); };
 window.__mhRanks = () => mrRanks(muhanBoard(), mhHeroes()).map(r => ({ rank: r.rank, me: !!r.me, name: r.me ? `${mhClsName(r.cls)}(나)` : r.e.n, h: r.h, id: r.id, cls: r.me ? r.cls : r.e.c, style: r.me ? '' : r.e.y }));
 window.__mhRec = () => JSON.parse(JSON.stringify(muhanRec(), (k, v) => (k === 'board' ? undefined : v))); // test: the record (no board)
@@ -24279,40 +24514,33 @@ function whoAt(wx, wy) {
 }
 /** A seed from a string (a passer-by's name and class: the same person, the same numbers). */
 const whoHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
-/** What a player has: its 급's 레벨, 승급, ★ and 전투력 as war.js makes its fighters (setPersona, aiStars, AI_MAX_CP), drawn once from
- *  its seed (a 무한장 player's roster id; a passer-by's name, class and look) and kept on it. A 무한장 player's 전투력 is its board's. */
+/** What a player has: its kit (장비 기준 전투력 2026-12-07) — the gear it wears with its own ★, 레벨, 승급 and cards — and the 전투력
+ *  of that kit by the hero's rule (cpOfKit), its 급 by that 전투력. A 무한장 player's kit is its roster's (muhanKit); a passer-by's
+ *  ★, level and 승급 are tuned on the gear it wears toward a 전투력 drawn in its 급's band, from its seed (its name, class and look:
+ *  the town's own 떠돌이 검객 is the same one in every town and visit), once, and kept on it. */
 function whoInfo(a) {
   const e = a.mhId ? mrGet(muhanBoard(), a.mhId) : null;
   const key = e ? 'mh' + e.i + ':' + e.cp : 'p';
   if (a.who && a.who.key === key) return a.who;
   const { AI_TIERS: AT, TIER_ORDER: TO, AI_MAX_CP: MAXCP } = AI_TIER_INFO, cls = a.cls;
-  // (a passer-by's name, class and gear: the town's own 떠돌이 검객 is the same one in every town and visit)
-  const rng = mulberry(e ? (e.i * 2654435761 + 97) >>> 0 : whoHash(`${a.name}|${cls.id}|${a.gear ? a.gear.weapon + ':' + a.gear.armor : ''}`));
-  const ri = ([lo, hi]) => lo + Math.floor(rng() * (hi - lo + 1));
-  const capCp = Math.round((hasShield(cls.id) ? MAXCP.shield : MAXCP.other) * (0.97 + 0.03 * rng()));
-  let tier, cp;
-  if (e) {
-    cp = Math.min(e.cp, capCp);
-    tier = TO.find(k => cp >= AT[k].cp) || 'newbie';
-  } else {
+  let kit;
+  if (e) kit = muhanKit(e);
+  else {
+    const rng = mulberry(whoHash(`${a.name}|${cls.id}|${a.gear ? a.gear.weapon + ':' + a.gear.armor : ''}`));
     // (the town's own people with a class's figure, 떠돌이 검객 and the like: plain folk, of the lower 급)
-    const ti = a.tierI !== undefined ? a.tierI : 4 + Math.floor(rng() * 3);
-    tier = TO[Math.max(0, Math.min(TO.length - 1, ti))];
+    const ti = a.tierI !== undefined ? a.tierI : 4 + Math.floor(rng() * 3), tk = TO[Math.max(0, Math.min(TO.length - 1, ti))], t = AT[tk];
+    const capCp = (hasShield(cls.id) ? MAXCP.shield : MAXCP.other) * (0.97 + 0.03 * rng()), lo = t.bot || t.cp || 1, hi = Math.max(lo, Math.min(t.top, capCp));
+    kit = aiKitFor(cls.id, Math.exp(Math.log(lo) + (Math.log(hi) - Math.log(lo)) * rng()), rng, { pool: [a.gear || {}], poolMax: 1, tier: tk });
   }
-  const t = AT[tier], lo = t.bot || t.cp || 1, hi = Math.max(lo, Math.min(t.top, capCp));
-  const star = () => Math.max(1, Math.min(STAR_MAX, Math.round(t.star + (rng() + rng() + rng() - 1.5) * 2.2)));
-  const stars = { weapon: star(), armor: star() };
-  if (!e) {
-    const base = Math.exp(Math.log(lo) + (Math.log(hi) - Math.log(lo)) * rng());
-    cp = Math.round(Math.max(lo, Math.min(hi, base * (1 + 0.045 * (stars.weapon + stars.armor - 2 * t.star)))));
-  }
-  return (a.who = { key, tier, t, lv: ri(t.lv), promo: ri(t.promo), stars, cp, e });
+  const tier = TO.find(k => kit.cp >= AT[k].cp) || 'newbie';
+  return (a.who = { key, tier, t: AT[tier], lv: kit.lv, promo: kit.promo, stars: kit.stars, cards: kit.cards, cp: kit.cp, e, kit });
 }
 /** A piece's name as worn (a special by its own name), or null when none is worn. */
 function whoPiece(a, kind) {
   const g = a.gear || {}, sp = g[kind + 'Sp'] && SPECIAL[g[kind + 'Sp']];
   if (sp) return specialName(sp, a.cls.id);
   if (!(g[kind] >= 0)) return null;
+  if (kind === 'weapon' && g.lookSt && g.lookSt.weapon && g.weapon === dragonTier(a.cls)) return dragonName(a.cls.id, g.lookSt.weapon); // (용무기: its step is its name)
   return gearName(a.cls.id, kind, g[kind]) || null;
 }
 /** Its figure standing, facing out, on the window's small canvas: the look it wears in town (its frames made once there). */
@@ -24345,11 +24573,15 @@ function openWho(a) {
     ['직업', cls.name],
     ['레벨', `Lv${I.lv}, ${I.promo}차 승급`],
     ['전투력', `<b>${I.cp.toLocaleString()}</b>`],
-    ['무기', wN ? `${wN} <span class="st">★${I.stars.weapon}</span>` : '맨손'],
+    ['무기', wN ? `${wN}${g.lookSt && g.lookSt.weapon && !g.weaponSp ? '' : ` <span class="st">★${I.stars.weapon}</span>`}` : '맨손'],
     ['갑옷', aN ? `${aN} <span class="st">★${I.stars.armor}</span>` : '평상복'],
   ];
-  if (hN) rows.push(['투구', hN]);
-  if (sN) rows.push(['방패', sN]);
+  // (every piece with its ★, and the 괴력난신 stars: all that its 전투력 counts)
+  if (hN) rows.push(['투구', `${hN} <span class="st">★${I.stars.helmet}</span>`]);
+  if (sN) rows.push(['방패', `${sN} <span class="st">★${I.stars.shield}</span>`]);
+  const cN = whoPiece(a, 'cape');
+  if (cN) rows.push(['망토', `${cN} <span class="st">★${I.stars.cape}</span>`]);
+  if (I.cards) rows.push(['괴력난신', `<span class="st">★${I.cards}</span>`]);
   rows.push(['코디', cos.length ? cos.join(', ') : '없음']);
   rows.push(['문파', a.guild ? `${a.guild} 문파${rel}` : '없음']);
   if (e) {
@@ -24766,7 +24998,7 @@ function yGearVariants(cls, gear) {
     // A look by star (청룡 심판의낫: ★1-2 청룡, ★3-4 진'청룡, ★5 극'청룡; items.js lookSteps).
     const ls = ab && SPECIAL[sp].lookSteps;
     if (ls) {
-      const st = starOf(cls, 'sp:' + sp);
+      const st = (gear.lookSt && gear.lookSt[kind]) || starOf(cls, 'sp:' + sp); // (an AI's kit: its own ★, aiKitFor)
       const at = Object.keys(ls).map(Number).filter(k => k <= st).sort((a, b) => b - a)[0];
       if (at && H.layers[kind] && H.layers[kind]['c' + ls[at]]) ab = [ls[at]];
     }
@@ -24779,7 +25011,7 @@ function yGearVariants(cls, gear) {
     else if (sp) v = map[sp] || (SPECIAL[sp] ? map['t' + lookAt(cls.id, kind, specialBase(SPECIAL[sp], cls.id))] : null);
     else if (kind === 'weapon' && t === dragonTier(cls)) {
       // A step the build's map has no sword of its own for: 연's 치장용 of that step (DRAGON_LOOK).
-      const step = starOf(cls, `weapon:${t}`), dl = DRAGON_LOOK[cls.id] && DRAGON_LOOK[cls.id][step];
+      const step = (gear.lookSt && gear.lookSt.weapon) || starOf(cls, `weapon:${t}`), dl = DRAGON_LOOK[cls.id] && DRAGON_LOOK[cls.id][step];
       v = dl && H.layers.weapon && H.layers.weapon['c' + dl] ? 'c' + dl : map['dragon' + step] || map['t' + t];
     } else if (t !== undefined && t >= 0) v = map['t' + lookAt(cls.id, kind, t)];
     // A look the build drew wrong or lacks, by its variant or the piece's name (items.js LOOK_FIX).
@@ -28386,6 +28618,8 @@ window.__promoTo = (cls, n) => { const d = progress.byClass[cls] || (progress.by
 window.__saveProgress = () => saveJson('bs_progress', progress);
 window.__wearBest = c => { chosenClass = CLASSES[c]; wearBest(CLASSES[c]); };
 window.__power = c => combatPower(CLASSES[c]);
+window.__cpOfKit = (c, kit) => cpOfKit(typeof c === 'number' ? CLASSES[c].id : c, kit);
+window.__aiKit = (c, cp, o = {}) => { const k = aiKitFor(typeof c === 'number' ? CLASSES[c].id : c, cp, Math.random, o); return { ...k, gear: { ...k.gear, cos: k.gear.cos } }; }; // test: a kit about a 전투력 (aiKitFor)
 // test (무기 등급 재점검): the saved gear's ranks as the 전투력 reads them, the weapon's multiplier
 window.__gearRead = c => { const cls = CLASSES[c], g = savedGear(cls); return { weapon: pieceRank(cls, g, 'weapon'), armor: pieceRank(cls, g, 'armor'), helmet: pieceRank(cls, g, 'helmet'), shield: pieceRank(cls, g, 'shield'), mult: weaponMult(cls, g), cp: combatPower(cls) }; };
 // test: the 전투력 of a class with everything at its end — each slot's best piece (a plain tier, the
@@ -28597,7 +28831,7 @@ const War = initWar({
   // definition and its picture at a 단 (the fighters' rotations, as the companions').
   // (무기 외형 등급: a fighter's worn top weapon in the hero's own light — items.js weaponVisual, final and up)
   weaponAura: (b, now) => { const sp = b.gear && b.gear.weaponSp && SPECIAL[b.gear.weaponSp], V = sp && weaponVisual(sp); if (!V || V.tier < 2) return false; drawWeaponAura(V, b.x, b.y, now); return true; },
-  combatPower: c => combatPower(c), heroShotPic: (cls, gear) => heroShotPic(cls, gear), heroBusy: () => heroLoading > 0, fxRoom: () => fxRoom(), fxWarmRoom: ids => fxWarmRoom(ids), tierDef: id => tierDef(id), memberFx: (id, sl) => memberFx(id, sl),
+  combatPower: c => combatPower(c), cpOfKit: (c, kit) => cpOfKit(c, kit), aiKitFor: (c, cp, rng, o) => aiKitFor(c, cp, rng, o), kitTierOf: cp => kitTierOf(cp), heroShotPic: (cls, gear) => heroShotPic(cls, gear), heroBusy: () => heroLoading > 0, fxRoom: () => fxRoom(), fxWarmRoom: ids => fxWarmRoom(ids), tierDef: id => tierDef(id), memberFx: (id, sl) => memberFx(id, sl),
   castAs, skillSheets, plainLook,
   heroTitle: () => wornTitle(), drawTitle, titlesShown, // 칭호 (titles.js): the hero's, drawn over heads
   mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, MM_KEY_H,

@@ -25,8 +25,8 @@ import { AI_TITLES, AI_GRAND_TITLES, titleHtml, titleK } from './titles.js'; // 
 import { wbInit, wbReady, wbStart, wbTick, wbInvuln, wbClampHp, wbDraw, wbBody, wbSheets, wbDie, WB_NAME, WB_PHASES } from './worldboss.js'; // 「쟁」 월드 보스
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the fighters' words by situation, persona and class
 import { gwoeWeek, isMend, movesSelf, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
-import { SPECIAL, specialBase, specialName, DRAGON_LOOK, ABYSS_BASE, STAR_MAX, BAEK_TOP, cpScale, cpUnscale, raidRec, raidRecOn } from './items.js';
-import { GEAR as GEAR_LINES, RAID_GEAR, raidTier, hasShield, gearName } from './avatar.js';
+import { SPECIAL, specialName, dragonName, cpScale, raidRec, raidRecOn } from './items.js';
+import { hasShield, gearName } from './avatar.js';
 import { LEAGUE_TIERS, TIER_REWARD, leagueOf, leagueTier, leagueApply, seasonOf, seasonDaysLeft, warRule, GUILD_SKILLS, GUILD_MAX, GUILD_COST, guildOf, guildCan, guildBuy, guildReset, guildEarn, guildK, leagueGoals, leagueGoalDef, leagueGoalBump, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, foeGuildLv, foeGuildK, FOE_GUILD_LV, raidAffix } from './league.js';
 
 let A = null; // game.js internals (initWar)
@@ -4101,19 +4101,14 @@ function spreadOf(W, team) {
   return { lo: cps[cps.length - 1], hi: cps[0], mid: cps[Math.floor(cps.length / 2)], n: cps.length, place: team === 0 && W.heroCp ? 1 + cps.filter(c => c > W.heroCp).length : 0 };
 }
 /**
- * 강화: each fighter's weapon and armour at a ★ of its own (1 … STAR_MAX, as the hero's pieces), drawn about its
- * 급's middle (AI_TIERS.star) and wide, so a 급 holds both a ★2 sword on a ★5 coat and the other way round, and the
- * 급 overlap. Its 전투력 moves with them inside its 급's band (STAR_CP for each ★ over or under the middle), which its
- * strength follows (applyPersonas: by 전투력 against its guild's mean, so a guild's strength stays as it was and only
- * the spread grows); the weapon's ★ over the armour's leans it to the blow, the other way to life (STAR_LEAN a ★).
+ * 강화: each fighter's pieces at a ★ of their own (1 … STAR_MAX, as the hero's), drawn about its 급's middle (AI_TIERS.star)
+ * and tuned with its kit (game.js aiKitFor), so a 급 holds both a ★2 sword on a ★5 coat and the other way round. (장비 기준
+ * 전투력 2026-12-07: its 전투력 is its kit's own, the ★ in it — no more a band moved by STAR_CP.) The weapon's ★ over the
+ * armour's leans it to the blow, the other way to life (STAR_LEAN a ★).
  */
-const STAR_CP = 0.045, STAR_LEAN = 0.04;
-function aiStars(b, T) {
-  const draw = () => clamp(Math.round(T.star + (Math.random() + Math.random() + Math.random() - 1.5) * 2.2), 1, STAR_MAX);
-  const st = b.stars = { weapon: draw(), armor: draw() };
-  const off = st.weapon + st.armor - 2 * T.star;
-  b.cp = Math.round(clamp(b.cp * (1 + STAR_CP * off), T.bot || T.cp || 1, Math.min(T.top, aiMaxCp(b.cls))));
-  b.starLean = (st.weapon - st.armor) * STAR_LEAN;
+const STAR_LEAN = 0.04;
+function aiStars(b) {
+  b.starLean = (b.stars.weapon - b.stars.armor) * STAR_LEAN;
 }
 // ---- 장비 성향 (전체 난이도·수급·성능 재조정 2026-11-29, 사용자 "이러한 성향은 동료나 적의 스타일에도 녹여져 있어야") ----
 // Each AI fighter (raid, 대항전, 쟁) leans one way, as the hero's gear does (game.js STYLE): by its role, then by chance. Its 전투력 is
@@ -4139,37 +4134,37 @@ function aiStyleOf(b) {
 }
 function setPersona(W, b, slot) {
   const heroCp = W.heroCp;
-  let tier, promo, lv, g;
+  let tier, promo, lv, kit = null;
   if (slot.alt) {
     // The player's own other class: its own level and 승급, its own gear as it is.
     promo = A.promo ? A.promo(b.cls.id) : 0;
     lv = b.lv;
-    g = clamp(lv / 6, 1, 9);
-    tier = tierByCp(cpOf(g, promo, lv));
+    tier = tierByCp(cpOf(clamp(lv / 6, 1, 9), promo, lv));
   } else {
-    const want = slot.cp;
-    tier = tierByCp(want);
-    const T = AI_TIERS[tier];
-    promo = rint(T.promo);
-    lv = rint(T.lv);
-    g = clamp((cpUnscale(want) / (1 + 0.04 * promo) - promo * 800 - lv * 60) / 1440, T.g[0], T.g[1]); // (cpUnscale: its gear rank by the old rule)
+    // (장비 기준 전투력 2026-12-07, 사용자 "모든 AI들 장비 기준으로 전투력"): the curve's draw (fieldPlan) is the target; the
+    // fighter wears a kit found for it (aiGear → game.js aiKitFor: gear, ★, 승급, level, cards) and its 전투력 is that kit's own
+    // (cpOfKit, the hero's rule), what its gear and ★ say. A 무한장 player brings its own kit (slot.kit, its roster's).
+    kit = slot.kit || aiGear(W, b.cls, Math.min(aiMaxCp(b.cls), slot.cp));
+    tier = tierByCp(kit.cp);
+    promo = kit.promo;
+    lv = kit.lv;
   }
   const T = AI_TIERS[tier];
-  // (Its 전투력 is the curve's own (fieldPlan), not its gear's sum: the 급's gear and 승급 ranges stepped at
-  // each 급's edge and opened gaps; the gear and 승급 still show its 급.)
   // (The player's other class: the 전투력 the game shows for it, its gear and 승급 as they are.)
   const altCp = slot.alt && A.combatPower ? A.combatPower(b.cls) : 0;
-  Object.assign(b, { tier, promo, lv, skl: rint(T.sl), cp: altCp || Math.min(aiMaxCp(b.cls), slot.cp ? Math.round(slot.cp) : cpOf(g, promo, lv)), gcd: T.gcd, ultCd: T.ult, healCd: T.heal });
+  Object.assign(b, { tier, promo, lv, skl: rint(T.sl), cp: altCp || kit.cp, gcd: T.gcd, ultCd: T.ult, healCd: T.heal });
   if (!slot.alt) {
-    b.gear = aiGear(W, b.cls, tier, g);
+    b.gear = kit.gear;
+    b.stars = { ...kit.stars };
+    b.kit0 = { lv: kit.lv, promo: kit.promo, cards: kit.cards, stars: b.stars, gear: kit.gear, want: Math.round(slot.cp || 0) }; // (살펴보기, tests: the kit its 전투력 is)
     b.name = styledName(tier, b.name);
-    aiStars(b, T);
+    aiStars(b);
     // Its strength against the hero's (전장 보정 keeps a little of the pull toward the field).
     const rel = clamp(Math.pow(b.cp / heroCp, CP_EXP), 0.45, 2.2);
     b.pw = (1 + (rel - 1) * 0.85) * (b.team !== 0 && !W.raid ? W.foeK || 1 : 1);
     b.maxHp = b.hp = W.refHp * fighterHpK(b.role, b.cls) * b.pw;
   }
-  b.gearDesc = b.stars ? `${b.gear.wName} ★${b.stars.weapon}, ${b.gear.aName} ★${b.stars.armor}` : b.gearDesc || (b.gear && b.gear.desc) || (slot.alt ? '내 장비' : '일반 장비');
+  b.gearDesc = b.stars ? `${b.gear.wName}${b.gear.lookSt && b.gear.lookSt.weapon && !b.gear.weaponSp ? '' : ` ★${b.stars.weapon}`}, ${b.gear.aName} ★${b.stars.armor}` : b.gearDesc || (b.gear && b.gear.desc) || (slot.alt ? '내 장비' : '일반 장비');
   b.yvKey = null;
   b.dodge = clamp(b.dodge + T.dodge, 0.3, 0.98);
   if (!slot.alt) {
@@ -4217,129 +4212,35 @@ function healWait(b) { return (b.healCd || 3.2) * (b.play === 'healbot' ? 0.85 :
 const mendsAll = b => !!(b && b.cls && b.cls.id === 'poet');
 const mendable = (W, b) => (mendsAll(b) ? W.alive[b.team] : [b]);
 
-/** Its gear by its 급 and rank (g, 0-17): pieces of the game's ladders, worn in their own looks. */
-function aiGear(W, cls, tier, g) {
-  const c = cls.id, H = A.M().yhero2 && A.M().yhero2[c];
-  const pool = (W.looks = W.looks || {})[c + ':' + tier] = W.looks[c + ':' + tier] || [];
-  // A look shared by a few of a 급 (their frames made once): two a class and 급, three for the best.
-  if (pool.length >= (topTier(tier) || tier === 'high' || tier === 'upper' ? 3 : 2) && Math.random() < 0.8) return pick(pool);
-  const gear = { armor: 0, weapon: 0, shield: -1, helmet: -1, cape: -1 };
-  const desc = [];
-  const sp = (id, why) => {
-    const s = SPECIAL[id];
-    if (!s || (s.craft && s.craft.only && !s.craft.only.includes(c)) || (s.kind === 'shield' && !hasShield(c))) return false;
-    const t = specialBase(s, c);
-    if (t === undefined || t < 0) return false;
-    gear[s.kind] = t;
-    gear[s.kind + 'Sp'] = id;
-    if (why) desc.push(why);
-    return true;
-  };
-  const line = kind => (A.plainList ? A.plainList(c, kind) : null) || [];
-  const plain = (kind, k) => { const l = line(kind); return l.length ? l[clamp(Math.round(k * (l.length - 1)), 0, l.length - 1)] : -1; };
-  const top = H && H.layers && H.layers.weapon;
-  if (tier === 'newbie' || tier === 'low' || tier === 'mid') {
-    const k = clamp(g / 8.5, 0, 1);
-    for (const kind of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
-      if (kind === 'shield' && !hasShield(c)) continue;
-      if ((kind === 'helmet' || kind === 'cape') && Math.random() < (tier === 'newbie' ? 0.75 : 0.4)) continue;
-      gear[kind] = plain(kind, clamp(k + rnd(-0.12, 0.12), 0, 1));
-    }
-    desc.push(tier === 'newbie' ? '초보 장비' : '사냥터 장비');
-    if (tier === 'mid' && Math.random() < 0.5) sp(pick(['cr_horn_weapon', 'cr_bone_weapon', 'cr_ember_weapon']), '조합 무기');
-    if (tier === 'mid' && Math.random() < 0.35) sp(pick(['cr_bone_armor', 'cr_ember_armor', 'cr_jade_armor']), '조합 갑옷');
-  } else {
-    // A raid's set of about its rank (the 상위: 삼두룡 … 아이라바타; the server's best under the rest).
-    const ids = Object.keys(RAID_GEAR).filter(id => Math.abs(RAID_GEAR[id].pow - Math.min(g, 14)) <= 2);
-    const rid = ids.length ? pick(ids) : 'raid_hydra';
-    for (const kind of ['weapon', 'armor', 'shield']) { const t = raidTier(rid, c, kind); if (t >= 0) gear[kind] = t; }
-    desc.push(`${(A.raidName ? A.raidName(rid) : rid)} 세트`);
-    gear.helmet = GEAR_LINES[c] && GEAR_LINES[c].helmet ? GEAR_LINES[c].helmet.length - 1 : -1; // the 용 투구
-    gear.cape = plain('cape', rnd(0.6, 1));
-    if (!topTier(tier)) {
-      // 일류: half in 전설; 이류: now and then.
-      const lk = tier === 'high' ? 1 : 0.4;
-      if (Math.random() < 0.45 * lk) sp(pick(['cr_gold_weapon', 'cr_steel_weapon']), '전설 무기');
-      if (Math.random() < 0.45 * lk) sp(pick(['cr_gold_armor', 'cr_maryeong_armor', 'cr_steel_armor', 'cr_dragon_armor']), '전설 갑옷');
-      if (Math.random() < 0.35 * lk) sp(pick(['cr_cape_bukdu', 'cr_cape_sari']), null);
-    } else {
-      // 서버 최강급: the top of the weapon ladder, worn and glowing.
-      const fams = ['dragon', 'taecho', 'abyss', 'dragon'];
-      if (c === 'warrior') fams.push('cheong');
-      if (c === 'mage') fams.push('jujak');
-      if (['warrior', 'rogue', 'mage'].includes(c)) fams.push('akma');
-      const fam = pick(fams);
-      const layer = v => (top && top[v] ? ((gear.aiLayer = { weapon: v }), true) : false);
-      if (fam === 'dragon') {
-        const step = 8 + Math.floor(Math.random() * 3), dl = DRAGON_LOOK[c] && DRAGON_LOOK[c][step];
-        const v = dl && top && top['c' + dl] ? 'c' + dl : H && H.map && H.map.weapon ? H.map.weapon['dragon' + step] : null;
-        if (v && layer(v)) { gear.glow = '#7fe8ff'; desc.unshift(`용무기 제${'일이삼사오육칠팔구십'[step - 1]}`); }
-      } else if (fam === 'taecho' && layer('s_tc_' + c)) { gear.glow = '#ffd75a'; desc.unshift('태초의 무기'); }
-      else if (fam === 'abyss' && (layer('s_ab_' + c) || (ABYSS_BASE[c] && layer('c' + ABYSS_BASE[c][0])))) { gear.glow = '#ff3a1a'; desc.unshift('심연 고유 무기'); }
-      else if (fam === 'cheong' && sp('cr_sinsu_cheong', null)) { gear.glow = '#3f9dff'; desc.unshift('청룡신검'); }
-      else if (fam === 'jujak' && sp('cr_sinsu_jujak', null)) { gear.glow = '#ff7a2a'; desc.unshift('주작선장'); }
-      else if (fam === 'akma' && sp('cr_judge_weapon3', null)) { gear.glow = '#b0100a'; desc.unshift('악마 심판의낫'); }
-      if (!gear.glow && layer('s_tc_' + c)) { gear.glow = '#ffd75a'; desc.unshift('태초의 무기'); }
-      // 스페셜 용무기 백 (sahyung.js SAHYUNG_BAEK, 2026-11-29): 절정 몇은 그 드문 스페셜을 든다(원작 GM 용X제구'백 레이어, 흰 오러).
-      // (백 개편 2026-12-06: 그 백의 별도 — gear.baekStar, ★5는 흰빛 용무기 제십(game.js baekLook). 절정은 ★1~★5)
-      if (tier !== 'peak' && Math.random() < 0.1) {
-        const S0 = SPECIAL.cr_baek_special, bs = pick([1, 2, 3, 3, 4, 5]);
-        if (S0 && baekLayerOk(S0, c, bs, H) && sp('cr_baek_special', null)) { delete gear.aiLayer; gear.baekStar = bs; gear.glow = '#ffffff'; desc.unshift(`${specialName(S0, c)} ★${bs}`); }
-      }
-      if (gear.glow) gear.wLabel = desc[0];
-      // Its armour: 현무불괴갑 (wings), a 무신 set with its 기운, or the 용 파천갑.
-      const r = Math.random(), s = pick(['cheong', 'baekho', 'jujak', 'hyeonmu']);
-      if (r < 0.35 && sp('cr_sinsu_hyeonmu', '현무불괴갑')) gear.cape = plain('cape', 1);
-      else if (r < 0.75 && sp(`cr_musin_armor_${s}`, '무신 세트')) sp(`cr_musin_cape_${s}`, '무신의 기운');
-      else { sp('cr_dragon_armor', '용 파천갑'); gear.cape = plain('cape', 1); }
-      if (hasShield(c)) sp(pick(['cr_shield_jibae', 'cr_shield_sura']), null);
-      // 초절정고수 (사흉수 확장): 사흉수의 무기·방어구를 입는다 (원작 GM 무기 레이어가 있는 빌드에서).
-      if (tier === 'peak') {
-        // (무기 등급 재점검 2026-11-29: 청련지옥구겸도 이 급의 무기. 2026-11-29 불멸 용무기: 꼭대기 cr_sh_dragon은 원작 불멸용X'5강 레이어,
-        //  스페셜 용무기 백(원작 GM 용X제구'백)도 가끔)
-        const w = pick(['cr_sh_gwimun2', 'cr_sh_hwan2', 'cr_sh_cheon2', 'cr_sh_cheon2', 'cr_sh_dragon', 'cr_sh_dragon', 'cr_sh_dragon', 'cr_judge_weapon4', 'cr_baek_special']);
-        // (초절정의 백은 ★5: 흰빛 용무기 제십 — 2026-12-06)
-        const S0 = SPECIAL[w], isBaek = w === 'cr_baek_special', lay = S0 && (isBaek ? (baekLayerOk(S0, c, BAEK_TOP, H) ? 'baek' : null) : S0.wornAll ? S0.wornAll : S0.craft.worn && S0.craft.worn[c]);
-        if (lay && (lay === 'baek' || (top && top[lay])) && sp(w, null)) {
-          delete gear.aiLayer;
-          if (isBaek) gear.baekStar = BAEK_TOP;
-          gear.glow = w === 'cr_sh_dragon' ? '#ff4a2a' : isBaek ? '#ffffff' : w === 'cr_judge_weapon4' ? '#1a0a20' : '#c08aff';
-          desc[0] = gear.wLabel = specialName(SPECIAL[w], c) + (isBaek ? ` ★${BAEK_TOP}` : '');
-        }
-        sp(pick(['cr_sh_armor3', 'cr_sh_armor3', 'cr_sh_armor2']), '사흉수 방어구');
-        sp(pick(['cr_sh_helm3', 'cr_sh_helm2']), null);
-        // 화려한 망토 (capes.js) 위 단계: 흑염룡의기운·파멸: 브리트라광륜·백룡의기운(백과 짝)·화룡의기운·오리엔탈샤인날개
-        sp(w === 'cr_baek_special' && Math.random() < 0.6 ? 'cr_cape_x_baekryong' : w === 'cr_sh_dragon' && Math.random() < 0.5 ? 'cr_cape_x_heukyeom' : pick(['cr_cape_x_heukyeom', 'cr_cape_x_britra', 'cr_cape_x_hwaryong', 'cr_cape_x_oriental']), null);
-      } else if (Math.random() < 0.45) {
-        // 절정: 아래 단계 화려한 망토 몇 (사신수·이계·사흉 1단·심연)
-        sp(pick(['cr_cape_x_jujak', 'cr_cape_x_cyber', 'cr_cape_x_guwon', 'cr_cape_x_cheonma', 'cr_cape_x_janhok']), null);
-      }
-    }
-  }
-  // 연's 코디 over it: a hair and a face, finer pieces higher up (never over the top weapon or armour).
-  const cos = aiCostume(c, AI_TIERS[tier].step);
-  if (cos) {
-    if (topTier(tier) || tier === 'high' || tier === 'upper') delete cos.weapon;
-    if (topTier(tier)) { delete cos.armor; delete cos.cape; }
-    if (Object.keys(cos).length) gear.cos = cos;
-  }
-  gear.desc = desc.join(', ');
-  // The weapon and the armour by their names (살펴보기, 명단: each with its wearer's own ★, aiStars).
+/** A fighter's kit about a 전투력 (game.js aiKitFor: the gear, ★, 승급, level and cards whose 전투력 lands nearest it), its look
+ *  out of the few its class and 급 share (W.looks: two a class and 급, three from the 이류 up — their frames made once): the 입문자
+ *  the plainest, the 일류 up the 전설·조합 and the 초절정·절정 the 사신수·심연·태초·사흉수·불멸 용무기·용무기 단계 at high ★, as the
+ *  ladder's rank of the target asks. Names, glow and 코디 are put on a look once. → the kit ({ gear, stars, lv, promo, cards, cp }). */
+const AI_GLOW = { dragon: '#7fe8ff', taecho: '#ffd75a', abyss: '#ff3a1a', cheong: '#3f9dff', jujak: '#ff7a2a' };
+function aiGear(W, cls, want) {
+  const c = cls.id, tier = tierByCp(want), key = c + ':' + tier;
+  const pool = (W.looks = W.looks || {})[key] = W.looks[key] || [];
+  const top = topTier(tier), mid3 = top || tier === 'high' || tier === 'upper';
+  // (the plainer 급 go bare-headed or cloakless now and then, as before)
+  const skip = tier === 'newbie' ? 0.75 : tier === 'low' || tier === 'mid' ? 0.4 : 0;
+  const wear = ['weapon', 'armor', 'shield', 'helmet', 'cape'].filter(k => !((k === 'helmet' || k === 'cape') && Math.random() < skip));
+  const kit = A.aiKitFor(c, want, Math.random, { pool, poolMax: mid3 ? 3 : 2, top, grade: mid3 ? 2 : 0, cos: AI_TIERS[tier].step, wear, tier: A.kitTierOf(want) });
+  const gear = kit.gear;
+  if (gear.wName) return kit;
+  // The look's names and glow, once (살펴보기, 명단: each with its wearer's own ★).
+  const sp = gear.weaponSp && SPECIAL[gear.weaponSp], dragon = !sp && gear.lookSt && gear.lookSt.weapon;
   const nm = kind => (gear[kind + 'Sp'] && SPECIAL[gear[kind + 'Sp']] ? specialName(SPECIAL[gear[kind + 'Sp']], c) : gearName(c, kind, gear[kind])) || (kind === 'weapon' ? '무기' : '갑옷');
-  gear.wName = gear.wLabel || nm('weapon');
+  gear.wName = dragon ? dragonName(c, dragon) : nm('weapon');
   gear.aName = nm('armor');
-  pool.push(gear);
-  return gear;
-}
-/** Whether a class's build has the layer its 용무기 백 at a star is worn as (game.js baekLook): ★5 its 용무기 제십 (painted white),
- *  below that the original GM 백 layer, or for a class with no GM 백 (sahyung.js BAEK_OWN) its own 제구 (painted pearl). */
-function baekLayerOk(S0, c, star, H) {
-  const L = H && H.layers && H.layers.weapon, map = (H && H.map && H.map.weapon) || {};
-  if (!L) return false;
-  const step = star >= BAEK_TOP ? 10 : S0.baek && S0.baek[c] ? 9 : 0;
-  if (!step) return !!(S0.craft.worn && L[S0.craft.worn[c]]);
-  const dl = DRAGON_LOOK[c] && DRAGON_LOOK[c][step];
-  return !!((dl && L['c' + dl]) || (map['dragon' + step] && L[map['dragon' + step]]));
+  if (top || tier === 'high') {
+    // the top weapons glow round their bearer (서버 최강급: 용무기·태초·심연·사신수·심판의낫·사흉수·용무기 백)
+    const fam = dragon ? 'dragon' : sp && sp.rarity ? (sp.taecho ? 'taecho' : 'abyss') : sp && sp.id === 'cr_sinsu_cheong' ? 'cheong' : sp && sp.id === 'cr_sinsu_jujak' ? 'jujak' : null;
+    gear.glow = sp && sp.id === 'cr_sh_dragon' ? '#ff4a2a' : sp && sp.id === 'cr_baek_special' ? '#ffffff' : sp && sp.id === 'cr_judge_weapon4' ? '#1a0a20'
+      : sp && sp.id === 'cr_judge_weapon3' ? '#b0100a' : sp && sp.craft && sp.craft.sahyung ? '#c08aff' : (top || dragon >= 8) && fam ? AI_GLOW[fam] : undefined;
+    if (!gear.glow) delete gear.glow;
+  }
+  gear.desc = `${gear.wName}, ${gear.aName}`;
+  return kit;
 }
 /** A fighter's layers: its gear's as the hero's are worn (yGearVariants), the top weapons' own laid over. */
 function aiVariants(cls, gear) {
@@ -13266,9 +13167,10 @@ function muhanFighter(W, team, sq, at) {
   if (style === 'dot') f.mhDotOf = MUHAN_DOT[f.cls.id];
   if (style === 'zoner') f.mhZoneSk = MUHAN_ZONE[f.cls.id];
   const ratioOld = dbg.ratio ? muhanRatio() : null;
-  const cp = ratioOld ? W.heroCp * ratioOld : P ? P.cp : W.heroCp * muhanRatio() * (W.roomCp || W.heroCp) / W.heroCp;
-  setPersona(W, f, { cp });
-  f.cp = Math.round(cp);
+  const wantCp = ratioOld ? W.heroCp * ratioOld : P ? P.cp : W.heroCp * muhanRatio() * (W.roomCp || W.heroCp) / W.heroCp;
+  // (장비 기준 전투력: a player of the roster wears its own kit — its 전투력 the kit's, as the lobby and its 상태 정보 show it)
+  setPersona(W, f, { cp: wantCp, kit: !ratioOld && P && P.kit ? P.kit : null });
+  const cp = f.cp;
   f.cpAsk = Math.round(cp); // (its match against the hero, for the 명예 without the roster: game.js muhanKo)
   const ratio = ratioOld || clamp(cp / W.heroCp, MUHAN.relK[0], MUHAN.relK[1]);
   f.pw = 1 + (Math.pow(ratio, CP_EXP) - 1) * 0.85;
