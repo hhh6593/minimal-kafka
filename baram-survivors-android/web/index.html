@@ -363,6 +363,12 @@
   #mh-lobby { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: 118px; }
   #mh-lobby[hidden] { display: none; }
   #mh-lobby .btn { min-width: 0; padding: 7px 12px; }
+  /* 무한장 로비의 대화 줄 (명예 순위 소식, 주간 보상): the fight's chat line, over the 직업 선택 key */
+  #mh-chat { position: absolute; left: max(8px, env(safe-area-inset-left)); bottom: 40px; width: min(48%, 400px); height: 50px; overflow: hidden; pointer-events: none;
+      display: flex; flex-direction: column; justify-content: flex-end; color: #fff; font: 10px/12.5px G9, monospace; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }
+  #mh-chat[hidden] { display: none; }
+  #mh-chat p { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: chatfade 9s forwards; }
+  #mh-chat p.sys { color: #9ac8ff; } #mh-chat p.party { color: #9aff8a; } #mh-chat p.warn { color: #ff8a6a; } #mh-chat p.loot { color: #ffd040; font-weight: 700; }
   /* 무한장 window (무두, 무천) */
   #mh-win { position: fixed; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .6); }
   #mh-win[hidden] { display: none; }
@@ -385,6 +391,14 @@
   #mh-win .mh-note { margin: 4px 0 6px; color: #b8a888; font-size: 10px; line-height: 13px; }
   #mh-win .row { display: flex; justify-content: center; }
   #mh-win .row .btn { padding: 7px 18px; }
+  #mh-win .mh-tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+  #mh-win .mh-tabs .btn { min-width: 0; padding: 3px 12px; }
+  #mh-win .mh-tabs .btn.on { color: #ffd860; border-color: #c8962c; }
+  #mh-win .mh-rank td { white-space: nowrap; }
+  #mh-win .mh-rank tr.me td { font-weight: 700; }
+  #mh-win .mh-rank tr.gap td { color: #8a7458; text-align: center; line-height: 10px; }
+  #mh-win .mh-rank small { color: #8a7458; }
+  #mh-win .mh-up { color: #ff8a6a; } #mh-win .mh-dn { color: #7ab8ff; } #mh-win .mh-new { color: #9fe08a; } #mh-win .mh-eq { color: #8a7458; }
   /* 무한장 싸움방: 전투 참여 / 관전으로 and 로비로 at the top left under the life bars (the top middle is the HUD line's and the
      north door's, where the hero comes in); the spells by hand left of the keys */
   #mh-ui { position: absolute; left: 10px; top: 52px; display: flex; gap: 6px; pointer-events: auto; }
@@ -1253,6 +1267,7 @@
   <div class="town-tip">끌어서 이동, 마을 사람 곁에서 대화, 왼쪽 단추로 바로 이동</div>
   <button id="talk" class="btn" hidden></button>
   <div id="mh-lobby" hidden><button class="btn" id="mh-lobby-info">명예 등급</button></div>
+  <div id="mh-chat" hidden></div>
   <!-- (마을 메뉴 정리 2026-12-05: 열세 줄을 무리 넷으로: 사냥·정비·기록·이동, 드물게 쓰는 수련장·동료·주막은 「더 보기」 아래) -->
   <div id="town-quick">
     <button class="btn" id="town-last" data-go="last" hidden></button>

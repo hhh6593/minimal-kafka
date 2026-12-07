@@ -7,7 +7,8 @@ import {
 import { Audio } from './audio.js';
 import { GYEOK, STATUS, gyeokText, gyeokFor, dragonGyeok, baekGyeok, BAEK_STAR, bulmyeolGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK, ABYSS_TINT as GY_ABYSS_TINT, GYEOK_SIZE, GYEOK_SIZE_MAX } from './gyeok.js';
 import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS, YEON_TICKS } from './yeon_sounds.js';
-import { initWar, aiName } from './war.js';
+import { initWar, aiName, aiNameR } from './war.js';
+import { MR, MR_STYLES, mrNew, mrAdvance, mrRanks, mrRankMap, mrOnline, mrGet, mrResult, mrNews, mrWeekKeys } from './muhanrank.js'; // 무한장 명예 순위: the roster
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the town's, the companions' words
 import { initHunt } from './hunt.js';
 import { initRaidMech } from './raidmech.js'; // 레이드 기믹 (2026-12-05): FF식 보스 타임라인
@@ -725,6 +726,7 @@ async function boot() {
   M = await (await fetch('assets/manifest.json')).json();
   fxWebp = new Set(M.fxWebp || []);
   tgInit(M); // 보스 장판: 연's warning art (assets/ywarn, a few KB), loaded at once
+  try { if (progress.muhan) muhanBoardTick(false); } catch (e) { console.warn('muhan board', e); } // (무한장 명예 순위: lived on by the time gone)
   // The pixel fonts, before anything is written on the canvas with them.
   await Promise.all(['12px G11', 'bold 12px G11', '10px G9', '8px G7'].map(f => document.fonts.load(f).catch(() => {})));
   audio = new Audio(M.audio);
@@ -17887,6 +17889,24 @@ function drawLifeActorIn(a, now) {
     if (!an) return;
     drawYunit(yu, a, a.x + jx, a.y, 0.8, 1, an.row, Math.floor((now * 1000 + a.seed) / an.ms) % an.n, dir === 'side' && a.mdx > 0);
     top = u.foot[1] * 0.8 - 4;
+  } else if (a.kind === 'plate') {
+    // (무한장 단상: the hero's own place among the top, its name on a ring of light)
+    const k = 0.6 + 0.25 * Math.sin(now * 3);
+    ctx.strokeStyle = `rgba(255,216,96,${k})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(Math.round(a.x), Math.round(a.y) - 4, 22, 8, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.font = 'bold 10px G9';
+    ctx.textAlign = 'center';
+    outline('★', a.x, a.y - 14, '#ffd860');
+    // (its plate over the ring, not under it: the lobby's crowd stands below the 단상)
+    let up = 30;
+    if (a.title && titlesShown(true)) up += drawTitle(a.title, a.x, a.y - up, true) + 2;
+    ctx.font = 'bold 10px G9';
+    ctx.textAlign = 'center';
+    outline(a.name, a.x, a.y - up, '#ffd860');
+    return;
   } else if (a.kind === 'critter' || a.kind === 'folk') {
     const f = M.ui.ytown.folk[a.critter || a.look], im = pic(`ytown/${a.critter || a.look}.png`);
     if (!f || !im || !im.width) return;
@@ -18341,7 +18361,7 @@ function goArea(area, x, y, fdy) {
   // Arrived on a warp floor: it takes the hero nowhere until stepped off.
   T.warpLock = true;
   audio && audio.play('enter');
-  if (area === MUHAN_HALL) picWarm(townPics(area));
+  if (area === MUHAN_HALL) { picWarm(townPics(area)); muhanArrive(); }
   muhanUi(); // (무한장 로비: the bar names it)
 }
 
@@ -18406,7 +18426,7 @@ function townBlocked(x, y) {
     const tx = Math.floor(x / m.tile), ty = Math.floor((y - 2) / m.tile);
     if (tx < 0 || ty < 0 || tx >= m.cols || ty >= m.rows || m.walk[ty][tx] !== '.') return true;
     // 무한장 로비: its players stand in the way as the folk do
-    if (T.area === MUHAN_HALL && T.mh && T.mh.crowd.some(n => !n.moving && !n.fadeOut && Math.abs(n.x - x) < 14 && y > n.y - 14 && y < n.y + 6)) return true;
+    if (T.area === MUHAN_HALL && T.mh && (T.mh.crowd.some(n => !n.moving && !n.fadeOut && Math.abs(n.x - x) < 14 && y > n.y - 14 && y < n.y + 6) || T.mh.ped.some(n => n.kind === 'hero' && Math.abs(n.x - x) < 14 && y > n.y - 14 && y < n.y + 6))) return true;
     // The guardian statue stands on its base: the hero walks up to it, not through it.
     if (T.area === townHub() && townPortals().some(pt => pt.art === 'statue' && Math.abs(pt.x - x) < 16 && y < pt.y - 12 && y > pt.y - 40)) return true;
     return T.folk.some(n => Math.abs(n.x - x) < 14 && y > n.y - 14 && y < n.y + 6);
@@ -18909,7 +18929,7 @@ function drawTown(now) {
     for (const a of lifeActors()) bodies.push(a);
   }
   if (yt) muhanBodies(bodies);
-  if (T.area === MUHAN_HALL && T.mh) for (const a of T.mh.crowd) bodies.push(a);
+  if (T.area === MUHAN_HALL && T.mh) { for (const a of T.mh.crowd) bodies.push(a); for (const a of T.mh.ped) bodies.push(a); }
   bodies.sort((a, b) => a.y - b.y);
   // (국내성 다시: a big town's people off the screen are not drawn)
   const offX0 = camX - 90, offX1 = camX + VW + 90, offY0 = camY - 30, offY1 = camY + VH + 140;
@@ -19028,8 +19048,10 @@ window.__townDoors = () => townDoors().map(d => ({ area: d.area, x: d.x, y: d.y,
 //    중앙무한장 door is open (into the fight room, war.js startMuhan); the other rooms' doors are drawn shut.
 //  - The fight room is a run (war.js 무한장): a free-for-all always on, watched until 전투 참여; downed, back here in the lobby.
 //  - 명예 등급 (연's ArenaConfig: ArenaTierRatingTable and the ArenaRewardTitle names): 명예 점수 from 1000, each foe downed in
-//    the fight worth K × (1 − E) by Elo (E: the chance the hero had, by the foe's 전투력 over its own), K by the tier as 연's
-//    table. Nothing is lost on a fall. The tiers 2 to 8 are titles (titles.js) once reached.
+//    the fight worth K × (1 − E) by Elo (E: the chance the hero had, by the foe's 명예 on the board over its own), K by the tier
+//    as 연's table; the foe loses as much. Nothing is lost on a fall. The tiers 2 to 8 are titles (titles.js) once reached.
+//  - 명예 순위 (2026-12-07, muhanrank.js): everyone in the lobby and the fight room is one of a lasting roster of MR.n players,
+//    lived on by the real time gone; the top seven on the lobby's 단상; 무천's window shows the board; a weekly reward of keys.
 const MUHAN_BLD = { gungnae: [60, 111], buyeo: [31, 30] }; // (the building's top-left tile in the hub: open ground off the roads)
 const MUHAN_TIERS = [
   { at: 1000, name: '수련자', k: 40 }, { at: 1500, name: '도전자', k: 40 }, { at: 2000, name: '결투자', k: 32 }, { at: 2500, name: '승부사', k: 32 },
@@ -19042,8 +19064,9 @@ const MUHAN_HALL = 'muhan_hall';
 const MH_KEY = { ko: 1, streak: [3, 1], tier: 10, price: { weapon: 110, armor: 80, cape: 60, helmet: 60 } };
 // (2026-12-06 사용자 "유저가 너무 적고": 7 standing about, always the same): MUHAN_CROWD at first, then one walking in or out
 // every MUHAN_FLOW.every s (out by the way to the town or into the 중앙무한장; in from either), between min and max.
-const MUHAN_CROWD = 14;
-const MUHAN_FLOW = { min: 11, max: 18, every: [2.5, 6], gap: 56 };
+// (2026-12-07 사용자 "무한장 유저가 너무 적긴해": 28 at first, between 24 and 34, one in or out every 1.6~3.6 s; all of the roster)
+const MUHAN_CROWD = 28;
+const MUHAN_FLOW = { min: 24, max: 34, every: [1.6, 3.6], gap: 44 };
 const MUHAN_LINES = {
   mudu: ['더 강한 자와 겨루길 원하는가?', '용감한 도전자군! 이 곳에 무슨일로 왔는가?', '무한장? 수행자들이 강함을 겨루는 곳이지.'],
   mucheon: ['이곳은 무한장이라고 하네.', '무한장은 다른 수행자와 결투를 하는 곳이다.', '승패에 따라 명예 등급이 결정된다. 명예 등급이 높으면 아주 좋은 보상을 얻을 수 있지.', '나는 무한장의 관리자, 무천이라고 한다.'],
@@ -19112,6 +19135,9 @@ function drawMuhanBld() {
 }
 
 // ---- the lobby
+// (2026-12-07 무한장 명예 순위: everyone in it is a player of the roster, muhanrank.js; the top seven stand on the 단상, the red
+// mats of 연's lobby: 1위 on the top middle one by the 중앙무한장's door, then the top left and right, then the side pairs.)
+const MH_PED = [[448, 150], [160, 150], [562, 150], [129, 292], [576, 292], [129, 388], [576, 388]];
 /** The lobby's places to stand: open cells off the doors' row and the ways in and out, shuffled. */
 function muhanSpots() {
   const a = M.ui.ytown.areas[MUHAN_HALL], t = a.tile, d = muhanDef().hall;
@@ -19122,28 +19148,77 @@ function muhanSpots() {
     if (Object.values(d.folk).some(f => Math.hypot(f.x - x, f.y - y) < 60)) continue;
     if (Math.abs(x - d.doors.out.x) < 50 && y > 560) continue; // (the way in and out kept clear)
     if (Math.abs(x - d.doors.muhan_mid.x) < 44 && y < 270) continue; // (and the way up to the 중앙무한장's door)
+    if (MH_PED.some(([px, py]) => Math.abs(px - x) < 52 && Math.abs(py - y) < 44)) continue; // (the 단상: the rankers' own)
     spots.push([x, y]);
   }
   for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
   return spots;
 }
-function muhanPerson(x, y) {
-  const a = M.ui.ytown.areas[MUHAN_HALL], s = lifeActor('hero', { reacted: false });
+/** A roster player's look in the lobby: its class, plain gear of its 명예's step, two steps (at most two looks a class: their frames
+ *  made once for many, as the town's crowd's LIFE_LOOKS; three steps made a new lobby's first seconds miss frames at CPU x4). */
+const mhLooks = new Map();
+function muhanLook(e) {
+  const cls = CLASSES.find(c => c.id === e.c) || CLASSES[0], ti = muhanTierOf(e.h), step = ti >= 3 ? 2 : 0, key = cls.id + step;
+  let g = mhLooks.get(key);
+  if (!g) {
+    g = {};
+    for (const k of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
+      const l = plainList(cls.id, k);
+      g[k] = l.length && (k !== 'shield' || hasShield(cls.id)) && (k !== 'helmet' || step > 0) && k !== 'cape' ? l[Math.floor((l.length - 1) * LIFE_LOOK_STEP[step])] : -1;
+    }
+    Object.defineProperty(g, 'cos', { value: null, enumerable: false, writable: true });
+    mhLooks.set(key, g);
+  }
+  return { cls, gear: g };
+}
+const mhTierName = h => MUHAN_TIERS[muhanTierOf(h)].name;
+const mhClsName = id => (CLASSES.find(c => c.id === id) || { name: id }).name;
+/** A roster player standing in the lobby (e: its board entry; none: one online not here yet). */
+function muhanPerson(x, y, e) {
+  e = e || muhanLobbyPick();
+  if (!e) return null;
+  const a = M.ui.ytown.areas[MUHAN_HALL], lk = muhanLook(e);
+  const s = lifeActor('hero', { reacted: false, cls: lk.cls, gear: lk.gear, name: e.n, mhId: e.i, guild: null, tierI: Math.max(0, Math.min(6, 6 - Math.floor((e.h - 1000) / 700))) });
   s.x = x; s.y = y;
   s.fdx = Math.random() < 0.5 ? (x < a.w / 2 ? 1 : -1) : 0; s.fdy = s.fdx ? 0 : (Math.random() < 0.5 ? 1 : -1);
   s.mdx = s.fdx; s.mdy = s.fdy;
-  s.title = s.title || (Math.random() < 0.5 ? lifeRnd(MUHAN_TIERS.slice(1, 6)).name : null);
+  s.title = muhanTierOf(e.h) ? mhTierName(e.h) : null;
   return s;
+}
+/** One online, not in the lobby nor on a 단상 (any rank: whoever is on, as a server's). */
+function muhanLobbyPick(filter) {
+  const B = muhanBoard(), L = T.mh, have = new Set();
+  if (L) { for (const s of L.crowd) have.add(s.mhId); for (const s of L.ped) have.add(s.mhId); }
+  let pool = mrOnline(B, Date.now()).filter(e => !have.has(e.i) && (!filter || filter(e)));
+  if (!pool.length) pool = B.L.filter(e => e.a && !have.has(e.i) && (!filter || filter(e)));
+  return lifeRnd(pool) || null;
 }
 /** The lobby's players: standing about in twos and threes off the doors' row, now and then a word. */
 function muhanCrowd() {
-  const out = [];
+  const L = T.mh;
   for (const [x, y] of muhanSpots()) {
-    if (out.length >= MUHAN_CROWD) break;
-    if (out.some(o => Math.hypot(o.x - x, o.y - y) < MUHAN_FLOW.gap)) continue;
-    out.push(muhanPerson(x, y));
+    if (L.crowd.length >= MUHAN_CROWD) break;
+    if (L.crowd.some(o => Math.hypot(o.x - x, o.y - y) < MUHAN_FLOW.gap)) continue;
+    const s = muhanPerson(x, y);
+    if (!s) break;
+    L.crowd.push(s);
   }
-  return out;
+}
+/** The 단상: the top seven of the board on them (the hero's own place, when it is among them, a plate with its name). */
+function muhanPeds(L) {
+  const B = muhanBoard(), rows = mrRanks(B, muhanRec().honor).slice(0, MH_PED.length), old = L.ped || [];
+  L.ped = rows.map((r, k) => {
+    const [x, y] = MH_PED[k], name = `${r.rank}위 ${r.me ? `${T.cls.name}(나)` : r.e.n}`, title = mhTierName(r.h);
+    if (r.me) return lifeActor('plate', { x, y, name, title, ped: r.rank, mine: true });
+    let a = old.find(o => o.mhId === r.e.i);
+    if (!a) { const lk = muhanLook(r.e); a = lifeActor('hero', { cls: lk.cls, gear: lk.gear, mhId: r.e.i, guild: null, tierI: 0 }); a.fdx = a.mdx = 0; a.fdy = a.mdy = 1; }
+    Object.assign(a, { x, y, name, title, ped: r.rank });
+    return a;
+  });
+  // (who stands on a 단상 is not also in the crowd)
+  const on = new Set(L.ped.map(a => a.mhId));
+  for (const s of L.crowd) if (on.has(s.mhId) && !s.mhOut) { s.gone = true; }
+  L.pedV = mhBoardV;
 }
 /** A door's cell in the lobby's grid (the nearest open one to it). */
 function muhanDoorCell(dd) {
@@ -19152,48 +19227,78 @@ function muhanDoorCell(dd) {
     if (a.walk[r] && a.walk[r][c] === '.') return [c, r];
   return [c0, r0];
 }
-/** One in or one out of the lobby: in from the town or out of the fight room, walking to a free place; out the same ways. */
-function muhanFlow(L) {
+/** One of the lobby walking out (to the town, or into the 중앙무한장: there it may be met, muhanPick). */
+function muhanWalkOut(L, s, toMid) {
+  const a = M.ui.ytown.areas[MUHAN_HALL], t = a.tile, d = muhanDef().hall, [dc, dr] = muhanDoorCell(toMid ? d.doors.muhan_mid : d.doors.out);
+  const F = lifeFlow(a, dc, dr, 80), way = lifeWay(F, a, Math.floor((s.y - 2) / t) * a.cols + Math.floor(s.x / t));
+  if (way.length < 2) return false;
+  s.way = way.slice(1); s.moving = true; s.mhOut = true;
+  if (toMid && s.mhId) { mhToRoom.push({ id: s.mhId, foe: s.mhFoe || 0 }); if (mhToRoom.length > 6) mhToRoom.shift(); }
+  L.flowN.out++;
+  return true;
+}
+/** One coming in (from the town or out of the fight room), walking to a free place. */
+function muhanWalkIn(L, e, fromMid) {
   const a = M.ui.ytown.areas[MUHAN_HALL], t = a.tile, d = muhanDef().hall;
+  const [dc, dr] = muhanDoorCell(fromMid ? d.doors.muhan_mid : d.doors.out);
+  const spot = muhanSpots().find(([x, y]) => !L.crowd.some(o => Math.hypot(o.x - x, o.y - y) < MUHAN_FLOW.gap) && Math.hypot(T.x - x, T.y - y) > 40);
+  if (!spot) return null;
+  const F = lifeFlow(a, Math.floor(spot[0] / t), Math.floor((spot[1] - 2) / t), 80), c = dr * a.cols + dc;
+  if (F.dist[c] < 0) return null;
+  const way = lifeWay(F, a, c), s = muhanPerson(way[0][0], way[0][1], e);
+  if (!s) return null;
+  s.way = way.slice(1); s.moving = true; s.mhIn = true; s.alpha = 0;
+  L.crowd.push(s);
+  L.flowN.in++;
+  return s;
+}
+/** One in or one out of the lobby, between MUHAN_FLOW.min and max. */
+function muhanFlow(L) {
   const here = L.crowd.filter(s => !s.mhOut), n = here.length;
   const go = n >= MUHAN_FLOW.max || (n > MUHAN_FLOW.min && Math.random() < 0.5);
-  const toMid = Math.random() < 0.4, door = toMid ? d.doors.muhan_mid : d.doors.out, [dc, dr] = muhanDoorCell(door);
+  const toMid = Math.random() < 0.4;
   if (go) {
-    const s = lifeRnd(here.filter(o => !o.moving && !o.say && Math.hypot(o.x - T.x, o.y - T.y) > 50));
-    if (!s) return;
-    const F = lifeFlow(a, dc, dr, 80), way = lifeWay(F, a, Math.floor((s.y - 2) / t) * a.cols + Math.floor(s.x / t));
-    if (way.length < 2) return;
-    s.way = way.slice(1); s.moving = true; s.mhOut = true;
+    const s = lifeRnd(here.filter(o => !o.moving && !o.say && !o.mhBusy && Math.hypot(o.x - T.x, o.y - T.y) > 50));
+    if (!s || !muhanWalkOut(L, s, toMid)) return;
     if (toMid && Math.random() < 0.6) lifeSay(s, lifeRnd(['한판 하고 올게', '중앙무한장 간다', '명예 점수 벌러 가자']), 2.2);
-    L.flowN.out++;
-  } else {
-    const spot = muhanSpots().find(([x, y]) => !L.crowd.some(o => Math.hypot(o.x - x, o.y - y) < MUHAN_FLOW.gap) && Math.hypot(T.x - x, T.y - y) > 40);
-    if (!spot) return;
-    const F = lifeFlow(a, Math.floor(spot[0] / t), Math.floor((spot[1] - 2) / t), 80), c = dr * a.cols + dc;
-    if (F.dist[c] < 0) return;
-    const way = lifeWay(F, a, c), s = muhanPerson(way[0][0], way[0][1]);
-    s.way = way.slice(1); s.moving = true; s.mhIn = true; s.alpha = 0;
-    L.crowd.push(s);
-    L.flowN.in++;
-  }
+  } else muhanWalkIn(L, null, toMid);
 }
 function muhanLobbyTick(dt) {
-  if (!T.mh) T.mh = { crowd: muhanCrowd(), chatT: 2, shutSaid: '', flowT: 3, flowN: { in: 0, out: 0 } };
+  if (!T.mh) {
+    T.mh = { crowd: [], ped: [], chatT: 2, shutSaid: '', flowT: 3, flowN: { in: 0, out: 0 }, scT: 6, seq: [], boardT: 60, sc: {} };
+    muhanPeds(T.mh);
+    muhanCrowd();
+  }
   const L = T.mh;
+  if (L.pedV !== mhBoardV) muhanPeds(L);
+  if ((L.boardT -= dt) <= 0) { L.boardT = 60; muhanBoardTick(true); }
   L.chatT -= dt;
   if (L.chatT <= 0) {
     L.chatT = 1.8 + Math.random() * 2.4;
-    const s = lifeRnd(L.crowd.filter(o => !o.moving));
+    const s = lifeRnd(L.crowd.filter(o => !o.moving && !o.mhBusy));
     if (s && !s.say) { lifeSay(s, lifeLine(Math.random() < 0.7 ? 'muhan.idle' : 'muhan.cheer', s), 2.4); if (Math.random() < 0.4) { s.poseT = 0.3; s.cast = true; } }
   }
   if ((L.flowT -= dt) <= 0) { L.flowT = MUHAN_FLOW.every[0] + Math.random() * (MUHAN_FLOW.every[1] - MUHAN_FLOW.every[0]); muhanFlow(L); }
+  // 로비의 이야기 (사용자 "시나리오도 더 추가해주고"): one at a time, MUHAN_SCENE.every s apart (muhanScene)
+  for (let i = L.seq.length - 1; i >= 0; i--) if ((L.seq[i].t -= dt) <= 0) { const q = L.seq.splice(i, 1)[0]; q.f(); }
+  if ((L.scT -= dt) <= 0) { L.scT = MUHAN_SCENE.every[0] + Math.random() * (MUHAN_SCENE.every[1] - MUHAN_SCENE.every[0]); muhanScene(L); }
   for (const s of L.crowd) {
     if (s.moving || s.fadeOut || s.alpha !== undefined) lifeMove(s, dt);
+    // (held up long, the hero standing in the way at a door: one going out fades where it is, one coming in stops there)
+    if (s.moving && s.x === s.mhPx && s.y === s.mhPy) { if ((s.mhStuck = (s.mhStuck || 0) + dt) > 2.5) { s.mhStuck = 0; if (s.mhOut) s.fadeOut = true; else { s.way = null; s.moving = false; } } }
+    else { s.mhStuck = 0; s.mhPx = s.x; s.mhPy = s.y; }
     if (!s.moving && s.mhOut && !s.fadeOut) s.fadeOut = true; // (at the door: fading out)
-    else if (!s.moving && s.mhIn) { s.mhIn = false; s.fdx = s.mdx = 0; s.fdy = s.mdy = 1; }
+    else if (!s.moving && s.mhIn) { s.mhIn = false; s.fdx = s.mdx = 0; s.fdy = s.mdy = 1; if (s.onIn) { const f = s.onIn; s.onIn = null; f(s); } }
     if (s.say && (s.sayT += dt) > s.sayLen) s.say = null;
     s.poseT = Math.max(0, s.poseT - dt);
-    if (!s.reacted && !s.say && !s.moving && Math.abs(s.x - T.x) < 60 && Math.abs(s.y - T.y) < 46) { s.reacted = true; lifeFace(s, T); lifeSay(s, heroReactLine(s), 2.4); }
+    if (!s.reacted && !s.say && !s.moving && !s.mhBusy && Math.abs(s.x - T.x) < 60 && Math.abs(s.y - T.y) < 46) { s.reacted = true; lifeFace(s, T); lifeSay(s, heroReactLine(s), 2.4); }
+  }
+  // The 단상's: a word when the hero comes up to one (its rank, its way of fighting), again once it has been away.
+  for (const a of L.ped) {
+    if (a.say && (a.sayT += dt) > a.sayLen) a.say = null;
+    const near = Math.abs(a.x - T.x) < 56 && Math.abs(a.y - T.y) < 60;
+    if (near && !a.reacted && a.kind === 'hero') { a.reacted = true; lifeFace(a, T); lifeSay(a, muhanPedLine(a), 3.2); }
+    else if (!near && Math.hypot(a.x - T.x, a.y - T.y) > 110) { a.reacted = false; if (!a.say) { a.fdx = a.mdx = 0; a.fdy = a.mdy = 1; } }
   }
   if (L.crowd.some(s => s.gone)) L.crowd = L.crowd.filter(s => !s.gone);
   // The rooms' doors not open: a word when the hero steps on one.
@@ -19203,6 +19308,161 @@ function muhanLobbyTick(dt) {
   if (on && on !== L.shutSaid) say(`${d[on].name}은(는) 지금 열려 있지 않습니다. 가운데 중앙무한장으로 들어가세요.`, 'sys');
   L.shutSaid = on;
 }
+function muhanPedLine(a) {
+  const e = mrGet(muhanBoard(), a.mhId);
+  if (!e) return '...';
+  const st = MR_STYLES[e.y] ? MR_STYLES[e.y].name : '';
+  return lifeRnd([`나는 명예 순위 ${a.ped}위, ${josa(e.n, "이다", "다")}.`, `${a.ped}위 자리는 쉽게 내주지 않는다.`, `${st} ${e.n}, 중앙무한장에서 보자.`, `명예 ${e.h}점. 덤벼 보겠나?`]);
+}
+// 로비의 이야기 (사용자 2026-12-07 "시나리오도 더 추가해주고"): the board's own news first (a 단상 changing hands, a tier reached,
+// a newcomer), else one of the little scenes below, of the roster's players as they stand on the board (names, ranks, streaks).
+// One at a time, MUHAN_SCENE.every s apart, none twice in a row.
+const MUHAN_SCENE = { every: [11, 19], newsAge: 24 };
+const mhNear = (L, s, r = 120) => L.crowd.filter(o => o !== s && !o.moving && !o.mhOut && !o.mhBusy && Math.hypot(o.x - s.x, o.y - s.y) < r)
+  .sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y));
+const mhFree = L => L.crowd.filter(o => !o.moving && !o.mhOut && !o.mhBusy && !o.say && o.mhId);
+const mhLater = (L, t, f) => L.seq.push({ t, f });
+/** An exchange: [who, line, after s] said in turn, each facing the next. */
+function mhTalk(L, steps) {
+  let t = 0;
+  for (const [a, text, dt] of steps) {
+    t += dt || 0;
+    a.mhBusy = true;
+    mhLater(L, t, () => { if (a.gone || a.mhOut) return; const o = steps.find(x => x[0] !== a); if (o) lifeFace(a, o[0]); lifeSay(a, text, 2.6); });
+  }
+  mhLater(L, t + 2.8, () => { for (const [a] of steps) a.mhBusy = false; });
+}
+const MH_TIPS = [
+  ['무한장 처음인데 팁 좀 주세요', '강한 상대를 잡아야 명예가 많이 올라'], ['투명 쓰는 사람 어떻게 잡아요?', '잠행형은 등 뒤를 조심해. 맞으면 모습이 드러나'],
+  ['독 걸리면 어떻게 해요?', '독술형은 도망 다니니까 바로 붙어'], ['체력이 안 차요', '관전으로 20초 넘게 쉬면 다 차'],
+  ['멀리서 쏘는 사람 짜증나요', '저격형은 붙으면 약해. 벽 끼고 들어가'], ['피 조금 남으면 꼭 누가 채가요', '막타형이야. 피 적을 때는 물러나'],
+  ['버티기형은 왜 안 죽어요?', '보호막 끝날 때를 노려'], ['명예 등급 오르면 뭐 줘요?', '처음 오르면 열쇠를 꽤 줘. 칭호도 생기고'],
+];
+function muhanScene(L) {
+  if (L.seq.length) return;
+  const B = muhanBoard();
+  // the board's news first (each said once; only the fresh)
+  for (const n of B.news) {
+    if (n.said) continue;
+    n.said = 1;
+    if (B.tick - n.at > MUHAN_SCENE.newsAge || (n.k === 'tier' && n.t < 3)) continue;
+    if (muhanNewsScene(L, B, n)) return;
+  }
+  const W8 = [['rankerIn', 2], ['grudge', 2], ['streak', 1.4], ['tips', 2], ['afk', 0.8], ['party', 1.4], ['leave', 1.2], ['bet', 1]];
+  for (let k = 0; k < 4; k++) {
+    let r = Math.random() * W8.reduce((a, b) => a + b[1], 0), id = W8[0][0];
+    for (const [s, w] of W8) if ((r -= w) < 0) { id = s; break; }
+    if (id === L.scLast) continue;
+    if (MH_SCENES[id](L, B)) { L.scLast = id; (L.scN = L.scN || {})[id] = (L.scN[id] || 0) + 1; return; }
+  }
+}
+function muhanNewsScene(L, B, n) {
+  const e = mrGet(B, n.i);
+  if (!e) return false;
+  const inLobby = L.crowd.find(s => s.mhId === e.i && !s.mhOut);
+  const voice = inLobby || lifeRnd(mhFree(L));
+  if (n.k === 'top') {
+    // (its rank as it stands now: the hero's own 명예 may have moved since)
+    const was = n.was && mrGet(B, n.was), r = mhRankOf(B, e.i);
+    if (r > 3 || (was && mhRankOf(B, was.i) < r)) return false;
+    say(`[무한장] ${e.n}님이 ${was ? `${was.n}님을 제치고 ` : ''}명예 순위 ${r}위에 올랐습니다!`, 'party');
+    if (voice) mhTalk(L, [[voice, inLobby ? `${r}위 자리는 내 거다!` : `${r}위 바뀌었다!`, 0.4]]);
+    return true;
+  }
+  if (n.k === 'tier') {
+    const tn = MUHAN_TIERS[n.t].name;
+    say(`[무한장] ${e.n}님이 명예 등급 「${tn}」에 올랐습니다.`, 'party');
+    if (voice) mhTalk(L, [[voice, inLobby ? `드디어 ${josa(tn, '이다', '다')}!` : `${e.n} ${tn} 됐대`, 0.4]]);
+    return true;
+  }
+  if (n.k === 'new') {
+    const s = !L.crowd.some(o => o.mhId === e.i) && muhanWalkIn(L, e, false);
+    if (!s) return false;
+    s.onIn = a => { const o = mhNear(L, a)[0]; mhTalk(L, [[a, '처음 왔습니다! 잘 부탁해요', 0.2]].concat(o ? [[o, '어서 와요. 무천한테 먼저 가 봐요', 2]] : [])); };
+    return true;
+  }
+  return false;
+}
+const MH_SCENES = {
+  // 상위 랭커가 들어옴: 사람들이 알아봄
+  rankerIn(L, B) {
+    const rows = mrRanks(B, muhanRec().honor), rank = mrRankMap(rows);
+    const e = muhanLobbyPick(x => rank[x.i] <= 15);
+    const s = e && muhanWalkIn(L, e, Math.random() < 0.3);
+    if (!s) return false;
+    s.onIn = a => {
+      const near = mhNear(L, a, 160).slice(0, 2), r = mrRankMap(mrRanks(B, muhanRec().honor))[e.i];
+      mhTalk(L, [[a, lifeRnd(['오늘도 한판 해 볼까', '다들 열심이네', '누가 나랑 붙을래?']), 0.2]].concat(
+        near.map((o, k) => [o, k ? `와 ${josa(e.n, '이다', '다')}` : `${r}위 ${e.n} 왔다!`, 1.4]), near[0] ? [[a, '사인은 안 해 줘', 1.6]] : []));
+    };
+    return true;
+  },
+  // 원한의 재대결: 둘이 말을 주고받고 함께 중앙무한장으로 (안에서 서로를 먼저 노림: war.js mhFoe)
+  grudge(L) {
+    const a = lifeRnd(mhFree(L)), b = a && mhNear(L, a, 200).find(o => o.mhId && !o.say);
+    if (!b) return false;
+    a.mhFoe = b.mhId; b.mhFoe = a.mhId;
+    mhTalk(L, [[a, `${b.name}, 지난번 빚 갚으러 왔다`, 0.1], [b, '또 지고 싶나? 들어가자', 1.8]]);
+    const c = mhNear(L, a, 160).find(o => o !== b);
+    if (c) mhTalk(L, [[c, '저 둘 또 붙는다', 3.6]]);
+    mhLater(L, 4.4, () => { for (const s of [a, b]) { s.mhBusy = false; if (!s.gone && !s.mhOut) muhanWalkOut(L, s, true); } });
+    return true;
+  },
+  // 연승 알림 (판에서 쌓인 연승)
+  streak(L, B) {
+    const e = B.L.filter(x => x.a && x.k >= 5 && L.sc.streak !== x.i + ':' + x.k).sort((x, y) => y.k - x.k)[0];
+    if (!e) return false;
+    L.sc.streak = e.i + ':' + e.k;
+    say(`[무한장] ${e.n}님 ${e.k}연승 중!`, 'party');
+    const me = L.crowd.find(s => s.mhId === e.i && !s.mhOut && !s.mhBusy), o = lifeRnd(mhFree(L).filter(s => s !== me));
+    mhTalk(L, (me ? [[me, '오늘 손이 잘 풀리네', 0.6]] : []).concat(o ? [[o, me ? `${e.n} 오늘 무섭다` : `${e.n} ${e.k}연승이래`, 1.8]] : []));
+    return true;
+  },
+  // 초보가 묻고 고수가 답함
+  tips(L) {
+    const fr = mhFree(L), a = lifeRnd(fr.filter(s => mrGet(muhanBoard(), s.mhId).h < 1700));
+    const b = a && fr.filter(s => s !== a && mrGet(muhanBoard(), s.mhId).h >= 2800).sort((x, y) => Math.hypot(x.x - a.x, x.y - a.y) - Math.hypot(y.x - a.x, y.y - a.y))[0];
+    if (!b) return false;
+    const [q, ans] = lifeRnd(MH_TIPS);
+    mhTalk(L, [[a, q, 0.1], [b, ans, 2], [a, '고마워요!', 2.4]]);
+    return true;
+  },
+  // 구석에서 잠수
+  afk(L) {
+    const a = lifeRnd(mhFree(L).filter(s => Math.hypot(s.x - T.x, s.y - T.y) > 90));
+    if (!a) return false;
+    a.mhBusy = true;
+    lifeSay(a, '(자리 비움)', 7);
+    const o = mhNear(L, a, 170)[0];
+    if (o) mhTalk(L, [[o, lifeRnd(['저 사람 아까부터 가만히 있네', '잠수 중인가 봐', '밥 먹으러 갔나']), 2.6]]);
+    mhLater(L, 9, () => { a.mhBusy = false; lifeSay(a, '아 다녀왔어요', 2); });
+    return true;
+  },
+  // 파티 모집
+  party(L) {
+    const a = lifeRnd(mhFree(L)), b = a && mhNear(L, a, 200)[0];
+    if (!b) return false;
+    mhTalk(L, [[a, lifeRnd(['중앙무한장 같이 들어갈 분?', '문파대결장 열리면 같이 가요', '같이 연습할 분 구해요', '명예 작업 같이 하실 분']), 0.1], [b, lifeRnd(['저요!', '저도 낄게요', '조금 이따가요', '저는 혼자가 편해서요']), 1.8]]);
+    return true;
+  },
+  // 상위 랭커가 "오늘은 여기까지" 하고 나감
+  leave(L, B) {
+    const rank = mrRankMap(mrRanks(B, muhanRec().honor)), a = lifeRnd(mhFree(L).filter(s => rank[s.mhId] <= 30 && Math.hypot(s.x - T.x, s.y - T.y) > 60));
+    if (!a) return false;
+    const o = mhNear(L, a, 150)[0];
+    mhTalk(L, [[a, '오늘은 여기까지', 0.1]].concat(o ? [[o, '수고했어요', 1.4]] : []));
+    mhLater(L, 2.4, () => { a.mhBusy = false; if (!a.gone) muhanWalkOut(L, a, false); });
+    return true;
+  },
+  // 내기 이야기
+  bet(L, B) {
+    const a = lifeRnd(mhFree(L)), b = a && mhNear(L, a, 200)[0];
+    if (!b) return false;
+    const top = mrRanks(B, muhanRec().honor).filter(r => !r.me).slice(0, 20), x = lifeRnd(top).e, y = lifeRnd(top.filter(r => r.e !== x)).e;
+    mhTalk(L, [[a, `오늘 ${josa(x.n, '이', '가')} 1등 한다에 만 전`, 0.1], [b, `나는 ${y.n}에 걸게`, 1.8]]);
+    return true;
+  },
+};
 /** The lobby's doors: the open one's swirl, the shut ones' names on the wall. */
 function drawMuhanDoors(now) {
   const d = muhanDef().hall.doors;
@@ -19243,6 +19503,7 @@ function muhanBack(cls, town, how, run) {
   const d = muhanDef();
   const at = how === 'down' ? { x: d.hall.folk.mucheon ? d.hall.folk.mucheon.x - 48 : 352, y: d.hall.folk.mucheon ? d.hall.folk.mucheon.y + 40 : 520, fdy: 1 }
     : { x: d.hall.doors.muhan_mid.x, y: d.hall.doors.muhan_mid.y + 48, fdy: 1 };
+  mhFromRoom = true;
   enterTown(cls, town, { area: MUHAN_HALL, ...at });
   if (!T) return;
   if (how === 'down') {
@@ -19251,15 +19512,26 @@ function muhanBack(cls, town, how, run) {
   }
   if (run && run.ko) say(`이번 싸움: 처치 ${run.ko}, 명예 +${run.honor}, 무한장 열쇠 +${run.keys || 0} (가진 열쇠 ${muhanRec().keys}개)`, 'sys');
 }
-/** A foe downed by the hero in the fight room (war.js muhanFall): the record, the streak, the 명예 by Elo. */
+/** A foe downed by the hero in the fight room (war.js muhanFall): the record, the streak, the 명예 by Elo. A roster player
+ *  (f.mhId) is rated by its own 명예 on the board, and loses what the hero gains; another (none now) by its 전투력 as before. */
 function muhanKo(f, run, heroCp) {
-  const r = muhanRec(), t0 = muhanTierOf(r.honor);
+  const r = muhanRec(), t0 = muhanTierOf(r.honor), B = muhanBoard(), e = f.mhId ? mrGet(B, f.mhId) : null;
+  const rank0 = e ? mhRankOf(B, e.i) : 0, me0 = mhRankOf(B, 'me');
   r.ko++;
   r.best = Math.max(r.best, run.streak);
-  const k = MUHAN_TIERS[t0].k, foe = r.honor + 400 * Math.log10(Math.max(0.2, (f.cpAsk || f.cp || heroCp) / heroCp));
-  const e = 1 / (1 + Math.pow(10, (foe - r.honor) / 400));
-  const got = Math.max(1, Math.round(k * (1 - e)));
+  B.wkFt = (B.wkFt || 0) + 1;
+  const k = MUHAN_TIERS[t0].k, foe = e ? e.h : r.honor + 400 * Math.log10(Math.max(0.2, (f.cpAsk || f.cp || heroCp) / heroCp));
+  const ex = 1 / (1 + Math.pow(10, (foe - r.honor) / 400));
+  const got = Math.max(1, Math.round(k * (1 - ex)));
   r.honor += got;
+  if (e) {
+    mrResult(B, e, -got, mrOpts());
+    mhBoardV++;
+    const rank1 = mhRankOf(B, e.i), me1 = mhRankOf(B, 'me');
+    say(`${e.n}(${rank0}위${rank1 !== rank0 ? ` → ${rank1}위` : ''}) 처치: 내 명예 +${got}, ${e.n} 명예 -${got}`, 'party');
+    if (me1 < me0) say(`명예 순위 ${me1}위로 올랐습니다.`, 'sys');
+    if (r.rival && r.rival.id === e.i) { say(`복수 성공! ${josa(e.n, '을', '를')} 쓰러뜨렸습니다.`, 'sys'); r.rival = null; run.revenge = true; }
+  }
   const t1 = muhanTierOf(r.honor);
   // 무한장 열쇠: 처치마다, 연승의 고비마다, 처음 오른 등급마다 (war.js muhanFall이 run.keyGot을 띄운다)
   let key = MH_KEY.ko;
@@ -19282,28 +19554,142 @@ function muhanKo(f, run, heroCp) {
   if (t1 > t0 || Date.now() - (muhanKo.saved || 0) > 10000) { muhanKo.saved = Date.now(); saveJson('bs_progress', progress); }
   return got;
 }
-function muhanDied(run) {
-  const r = muhanRec();
+/** Downed in the fight room (war.js muhanDown): nothing lost; the one who downed it (a roster player) gains a little, and is
+ *  the hero's 복수 상대 for a while (it comes back for the hero next time: war.js mhRival). */
+function muhanDied(run, by) {
+  const r = muhanRec(), B = muhanBoard();
   r.deaths = (r.deaths || 0) + 1;
   r.best = Math.max(r.best, run.streak);
+  B.wkFt = (B.wkFt || 0) + 1;
+  const e = by && by.mhId ? mrGet(B, by.mhId) : null;
+  if (e) {
+    const ex = 1 / (1 + Math.pow(10, (r.honor - e.h) / 400)), d = Math.max(1, Math.round(MUHAN_TIERS[muhanTierOf(e.h)].k * 0.5 * (1 - ex)));
+    mrResult(B, e, d, mrOpts());
+    mhBoardV++;
+    r.rival = { id: e.i, at: Date.now() };
+    say(`${e.n}(${mhRankOf(B, e.i)}위)에게 쓰러졌습니다. ${e.n} 명예 +${d}. 다음에 중앙무한장에 들어가면 ${josa(e.n, '이', '가')} 다시 찾아옵니다.`, 'party');
+  }
   saveJson('bs_progress', progress);
 }
 
-// ---- the window (무두, 무천): 명예 등급, the record, the tiers
-function openMuhan(who) {
+// ---- 명예 순위 (muhanrank.js): the roster of the 무한장's players, lived on by the real time gone
+const MH_PED_N = 7;
+let mhBoardV = 0; // (bumped as the board changes: the 단상's figures are set again)
+const mrOpts = () => ({ tierOf: muhanTierOf, tierK: h => MUHAN_TIERS[muhanTierOf(h)].k, name: aiNameR, classes: CLASSES.filter(c => !c.hidden).map(c => c.id), heroHonor: muhanRec().honor });
+function muhanBoard() {
+  const r = muhanRec();
+  if (!r.board || r.board.v !== 1) { r.board = mrNew(mrOpts(), Date.now()); mhBoardV++; }
+  return r.board;
+}
+function mhRankOf(B, id) {
+  const h = id === 'me' ? muhanRec().honor : (mrGet(B, id) || { h: 0 }).h;
+  let n = 1;
+  for (const e of B.L) if (e.h > h || (e.h === h && (id === 'me' || e.i < id))) n++;
+  if (id !== 'me' && muhanRec().honor > h) n++;
+  return n;
+}
+/** The board lived on to now (an hour a step); in the lobby, the week's reward too. */
+function muhanBoardTick(lobby) {
+  const B = muhanBoard();
+  if (mrAdvance(B, Date.now(), mrOpts())) mhBoardV++;
+  if (lobby) muhanWeek(B);
+  return B;
+}
+/** 주간 순위 보상: every MR.week of real time (or the first visit after), 무한장 열쇠 by the hero's rank (MR.weekKeys). */
+function muhanWeek(B) {
+  const now = Date.now();
+  if (now - B.wk < MR.week) return;
+  B.wk += Math.floor((now - B.wk) / MR.week) * MR.week;
+  const rank = mhRankOf(B, 'me'), keys = mrWeekKeys(rank, (B.wkFt || 0) > 0);
+  B.wkFt = 0;
+  B.rew = { rank, keys, at: now };
+  if (!keys) { say(`[무한장] 이번 주 명예 순위 ${rank}위. 이번 주에는 싸운 적이 없어 순위 보상이 없습니다.`, 'sys'); return; }
+  muhanKeyAdd(keys);
+  banner(`이번 주 순위 보상: 무한장 열쇠 ${keys}개`);
+  say(`[무한장] 이번 주 명예 순위 ${rank}위 보상으로 무한장 열쇠 ${keys}개를 받았습니다. (가진 열쇠 ${muhanRec().keys}개)`, 'loot');
+  saveJson('bs_progress', progress);
+}
+/** Into the lobby: from the town, the ranks as they stood are kept (the window's ▲▼ since the last visit); the board lived on. */
+let mhFromRoom = false;
+function muhanArrive() {
+  const B = muhanBoard();
+  if (!mhFromRoom || !B.seen) B.seen = mrRankMap(mrRanks(B, muhanRec().honor));
+  mhFromRoom = false;
+  muhanBoardTick(true);
+}
+// Who walks into the fight room (war.js muhanFighter, muhanWatcher): anyone online, whatever the rank (as a server's), those who
+// just walked to the 중앙무한장 from the lobby first; the hero's 복수 상대 (r.rival, within MH_RIVAL ms) first of all.
+const mhToRoom = [];
+const MH_RIVAL = 30 * 60e3, MH_RIVAL_P = 0.6; // (the one who downed the hero comes back for it, within 30 min, three times in five)
+function muhanPick(kind, inRoom, cls) {
+  const B = muhanBoard(), r = muhanRec(), now = Date.now();
+  const info = (e, o = {}) => ({ id: e.i, name: e.n, cls: e.c, cp: e.cp, h: e.h, style: e.y, rank: mhRankOf(B, e.i), tier: muhanTierOf(e.h) ? mhTierName(e.h) : null, ...o });
+  if (kind === 'fight') {
+    const rv = r.rival && now - r.rival.at < MH_RIVAL && mrGet(B, r.rival.id);
+    if (rv && !inRoom.has(rv.i) && !r.rival.met) { r.rival.met = true; if (Math.random() < MH_RIVAL_P) return info(rv, { rival: true }); }
+    while (mhToRoom.length) { const q = mhToRoom.shift(), e = mrGet(B, q.id); if (e && !inRoom.has(e.i)) return info(e, { foe: q.foe || 0 }); }
+  }
+  let pool = mrOnline(B, now).filter(e => !inRoom.has(e.i));
+  if (cls) { const c = pool.filter(e => cls.has(e.c)); if (c.length) pool = c; }
+  if (!pool.length) pool = B.L.filter(e => e.a && !inRoom.has(e.i));
+  const e = pool[Math.floor(Math.random() * pool.length)];
+  return e ? info(e) : null;
+}
+/** Two of the roster in the fight room, one downing the other (war.js muhanFall): Elo between them, K 16; the winner's streak. */
+function muhanAiKo(wi, li) {
+  const B = muhanBoard(), w = mrGet(B, wi), l = mrGet(B, li);
+  if (!w || !l) return 0;
+  const d = Math.max(1, Math.round(16 * (1 - 1 / (1 + Math.pow(10, (l.h - w.h) / 400)))));
+  const o = mrOpts();
+  mrResult(B, w, d, o);
+  mrResult(B, l, -d, o);
+  mhBoardV++;
+  return w.k;
+}
+window.__mhBoard = () => muhanBoard();
+window.__mhBoardAdvance = ms => { const B = muhanBoard(); B.t -= ms; B.wk -= 0; return muhanBoardTick(false); };
+window.__mhRanks = () => mrRanks(muhanBoard(), muhanRec().honor).map(r => ({ rank: r.rank, me: !!r.me, name: r.me ? '나' : r.e.n, h: r.h, id: r.id, cls: r.me ? '' : r.e.c, style: r.me ? '' : r.e.y }));
+window.__mhLobby = () => (T && T.mh ? { crowd: T.mh.crowd.length, ped: T.mh.ped.map(a => [a.name, a.title, a.kind]), scN: T.mh.scN || {}, flow: T.mh.flowN } : null);
+// ---- the window (무두, 무천): 명예 등급 (the record, the tiers) and 명예 순위 (the board: the top ten, the rows round the hero, the week's reward)
+let mhTab = 'tier';
+function openMuhan(who, tab) {
+  if (tab) mhTab = tab;
   const r = muhanRec(), ti = muhanTierOf(r.honor), t = MUHAN_TIERS[ti], nx = MUHAN_TIERS[ti + 1];
-  const line = who === 'mudu' ? '용감한 도전자군! 이 곳에 무슨일로 왔는가?' : '승패에 따라 명예 등급이 결정된다. 명예 등급이 높으면 아주 좋은 보상을 얻을 수 있지.';
+  const line = who === 'mudu' ? '용감한 도전자군! 이 곳에 무슨일로 왔는가?' : mhTab === 'rank' ? '무한장의 명예 순위다. 매주 순위에 따라 무한장 열쇠를 내어 주지.' : '승패에 따라 명예 등급이 결정된다. 명예 등급이 높으면 아주 좋은 보상을 얻을 수 있지.';
   const pct = nx ? Math.round((r.honor - t.at) / (nx.at - t.at) * 100) : 100;
-  $('#mh-win-body').innerHTML = `<p class="mh-say"><b>${who === 'mudu' ? '무두' : '무천'}</b>${line}</p>
+  const tabs = `<div class="mh-tabs"><button class="btn${mhTab === 'tier' ? ' on' : ''}" data-mhtab="tier">명예 등급</button><button class="btn${mhTab === 'rank' ? ' on' : ''}" data-mhtab="rank">명예 순위</button></div>`;
+  const head = `<p class="mh-say"><b>${who === 'mudu' ? '무두' : '무천'}</b>${line}</p>${tabs}`;
+  $('#mh-win-body').innerHTML = head + (mhTab === 'rank' ? muhanRankHtml() : `
     <div class="mh-tier"><span class="mh-badge t${ti}">${t.name}</span><span>명예 점수 <b>${r.honor}</b>${nx ? `, 다음 등급 ${nx.name}까지 ${nx.at - r.honor}점` : ', 가장 높은 등급'}</span>
     <i class="mh-gauge"><s style="width:${pct}%"></s></i></div>
     <div class="mh-rec"><span>처치 <b>${r.ko}</b></span><span>최고 연승 <b>${r.best}</b></span><span>최고 달성 등급 <b>${MUHAN_TIERS[r.bestTier || 0].name}</b></span><span>쓰러짐 <b>${r.deaths || 0}</b></span><span>무한장 열쇠 <b>${r.keys}</b>개</span></div>
     <table class="mh-tiers"><tr><th>명예 등급</th><th>명예 점수</th></tr>${MUHAN_TIERS.map((x, i) => `<tr class="${i === ti ? 'on' : ''}"><td>${x.name}</td><td>${x.at}${MUHAN_TIERS[i + 1] ? ` ~ ${MUHAN_TIERS[i + 1].at - 1}` : ' 이상'}</td></tr>`).join('')}</table>
-    <p class="mh-note">싸움방에서는 쓰러뜨린 상대마다 명예 점수를 얻습니다(강한 상대일수록 많이). 쓰러져도 잃는 것은 없고 로비에서 다시 일어납니다. 등급이 오르면 그 이름의 칭호를 얻습니다. 무한장 열쇠는 쓰러뜨린 상대마다 ${MH_KEY.ko}개, 한 목숨에 ${MH_KEY.streak[0]}연승마다 ${MH_KEY.streak[1]}개 더, 처음 오른 명예 등급마다 더 얻고, 로비의 열쇠교환상에서 명품의 코디로 바꿉니다.</p>`;
+    <p class="mh-note">싸움방에서는 쓰러뜨린 상대마다 명예 점수를 얻습니다(순위가 높은 상대일수록 많이, 그만큼 상대의 점수가 깎임). 쓰러져도 잃는 것은 없고 로비에서 다시 일어납니다. 등급이 오르면 그 이름의 칭호를 얻습니다. 무한장 열쇠는 쓰러뜨린 상대마다 ${MH_KEY.ko}개, 한 목숨에 ${MH_KEY.streak[0]}연승마다 ${MH_KEY.streak[1]}개 더, 처음 오른 명예 등급마다, 매주 명예 순위에 따라 더 얻고, 로비의 열쇠교환상에서 명품의 코디로 바꿉니다.</p>`);
+  for (const b of $('#mh-win-body').querySelectorAll('[data-mhtab]')) b.onclick = () => { audio && audio.play('click'); openMuhan(who, b.dataset.mhtab); };
   $('#mh-win-go').hidden = T.area !== MUHAN_HALL && T.area !== townHub();
   $('#mh-win-go').textContent = T.area === MUHAN_HALL ? '중앙무한장으로' : '무한장 로비로';
   $('#mh-win').hidden = false;
   audio && audio.play('click');
+}
+function muhanRankHtml() {
+  const B = muhanBoardTick(false), rows = mrRanks(B, muhanRec().honor), me = rows.find(x => x.me), seen = B.seen || {};
+  const show = rows.slice(0, 10), lo = Math.max(10, me.rank - 4), hi = Math.min(rows.length, me.rank + 3);
+  const tr = x => {
+    const was = seen[x.id], d = was ? was - x.rank : 0;
+    const mv = !was ? '<span class="mh-new">신규</span>' : d > 0 ? `<span class="mh-up">▲${d}</span>` : d < 0 ? `<span class="mh-dn">▼${-d}</span>` : '<span class="mh-eq">-</span>';
+    const name = x.me ? `${T.cls.name}(나)` : `${x.e.n}${x.e.a ? '' : ' <small>(쉬는 중)</small>'}`;
+    const cls = x.me ? T.cls.name : mhClsName(x.e.c), st = x.me ? '' : (MR_STYLES[x.e.y] || {}).name || '';
+    return `<tr class="${x.me ? 'on me' : ''}"><td>${x.rank}위</td><td>${name}</td><td>${cls}</td><td>${st}</td><td>${mhTierName(x.h)}</td><td>${x.h}</td><td>${mv}</td></tr>`;
+  };
+  let body = show.map(tr).join('');
+  if (lo > 10) body += `<tr class="gap"><td colspan="7">...</td></tr>`;
+  body += rows.slice(lo, hi).map(tr).join('');
+  const next = B.wk + MR.week - Date.now(), dd = Math.max(0, Math.floor(next / 86400e3)), hh = Math.max(0, Math.floor(next % 86400e3 / 3600e3));
+  const band = MR.weekKeys.map(([n, k], i) => `${i ? MR.weekKeys[i - 1][0] + 1 + '~' : ''}${n}위 ${k}개`).join(', ');
+  const last = B.rew ? ` 지난 보상: ${B.rew.rank}위, 열쇠 ${B.rew.keys}개.` : '';
+  return `<div class="mh-tier"><span class="mh-badge">${me.rank}위</span><span>전체 ${rows.length}명 중 <b>${me.rank}</b>위, 명예 점수 <b>${me.h}</b></span></div>
+    <table class="mh-tiers mh-rank"><tr><th>순위</th><th>이름</th><th>직업</th><th>싸움 방식</th><th>명예 등급</th><th>점수</th><th>변동</th></tr>${body}</table>
+    <p class="mh-note"><b>이번 주 순위 보상</b> ${dd}일 ${hh}시간 뒤, 그때의 순위로 무한장 열쇠: ${band}, 그 밖은 이번 주에 한 번이라도 싸웠으면 ${MR.weekMin}개. 지금 순위면 <b>${mrWeekKeys(me.rank, (B.wkFt || 0) > 0)}개</b>.${last} 변동은 지난번 로비에 들어올 때와 견준 것입니다.</p>`;
 }
 $('#mh-win-close').onclick = () => { $('#mh-win').hidden = true; };
 
@@ -19391,6 +19777,7 @@ function muhanUi() {
   $('#town').classList.toggle('in-muhan', on);
   $('#mh-hud').hidden = !on;
   $('#mh-lobby').hidden = !on;
+  $('#mh-chat').hidden = !on;
   if (T && T.cls) $('#town-name').textContent = `${on ? '무한장' : TOWN_INFO[T.town] ? TOWN_INFO[T.town].name : ''} (${T.cls.name})`;
   muhanHudShown = '';
   if (on) muhanHud();
@@ -23400,6 +23787,12 @@ function say(text, kind = '') {
   if (kind) p.className = kind;
   chat.append(p);
   while (chat.children.length > 4) chat.firstChild.remove();
+  // (무한장 로비: the town shows no chat; its news and rewards in the lobby's own line)
+  if (T && T.area === MUHAN_HALL && !G) {
+    const mc = $('#mh-chat');
+    mc.append(p.cloneNode(true));
+    while (mc.children.length > 4) mc.firstChild.remove();
+  }
 }
 
 /** The right particle after a Korean word: josa('서생원', '이', '가') -> '서생원이'. */
@@ -27924,7 +28317,7 @@ const War = initWar({
   ctx, canvas, images, pic, occ, crowd, CLASSES, SKILLS, FX, SHOT_FX, MATS, GYEOK, SPECIAL, GEAR, plainList,
   place, step, advance, free, towards, faceTo, tickStatus, addFx, fxOn, fxOnArea, fxSquare, fxBudget, floatText, say, banner, outline, bar, drawBubble, drawGroundCached, boxOf,
   drawYhero2, drawYhero, yGearVariants, drawYunit, yunit, yunitAnim, tinted, fxWarm, shownNum, addShot, later, hurtPlayer, heroStatus, heal, gainXp, xpFor,
-  heroBuffK, applyBuild, raidStart, startFxIds, startRun, showScreen, enterTown, savedGear, muhanKo, muhanDown: run => muhanDied(run), muhanBack, wear, bagPieces, gyeokText, loadImage, promo: id => promoOf(id),
+  heroBuffK, applyBuild, raidStart, startFxIds, startRun, showScreen, enterTown, savedGear, muhanKo, muhanDown: (run, by) => muhanDied(run, by), muhanBack, muhanPick, muhanAiKo, wear, bagPieces, gyeokText, loadImage, promo: id => promoOf(id),
   SINSU_GATE, specialName, raidName: id => (RAIDS.find(r => r.id === id) || { name: id }).name,
   picDrop, picWarm, // (「쟁」 월드 보스: one form's sheets at a time)
   baekDress: (cls, gear) => { const bl = gear && gear.weaponSp && baekLook(cls, gear, gear.weaponSp); return bl ? bl.dz : null; }, dressedSheet, // (용무기 백의 칠: war.js aiVariants)

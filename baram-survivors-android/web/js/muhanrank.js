@@ -1,0 +1,149 @@
+// 무한장 명예 순위 (2026-12-07, 사용자 "온라인 서버처럼 느껴지는 무한장 명예 순위"): every other player of the 무한장 is an AI, but
+// each is one of a lasting roster (progress.muhan.board): made once from a fixed seed (name, class, way of fighting, 전투력, 명예,
+// how often it is online), and lived on by the real time gone (an hour a step, at most MR.cap steps a visit): each one online
+// plays a few matches an hour, its 명예 moving by Elo toward its own strength (its hidden skill), the strong drifting up slowly,
+// a few newcomers climbing fast, now and then one stops playing (and after a week off is replaced by a newcomer). The steps are
+// drawn from the seed and the step's number alone, so the same time gone gives the same board. The fights the hero sees (the
+// fight room, game.js/war.js) move it too. Nothing here runs per frame.
+
+export const MR = {
+  n: 100, seed: 0x6d75686e, hour: 3600e3, cap: 168, slot: 20 * 60e3,
+  // 명예 by share of the roster: [share up to, from, to] (the top few 4200~5500: someone above the hero for a long time)
+  spread: [[0.5, 1000, 2200], [0.78, 2200, 3200], [0.93, 3200, 4200], [1, 4200, 5500]],
+  // 전투력 by skill: cp0 at 1000, cp1 at 5500, log-linear, × 0.85~1.15 (see the report: tuned against a new hero's room)
+  cp0: 4500, cp1: 80000,
+  rise: 8, quit: 1 / (24 * 45), gone: 7 * 24, drift: 0.35, skillMax: 6400,
+  week: 7 * 24 * 3600e3,
+  // 주간 순위 보상 (무한장 열쇠): [rank up to, keys]; past the last, MR.weekMin if the hero fought that week
+  weekKeys: [[1, 50], [3, 35], [10, 25], [30, 15]], weekMin: 5,
+};
+
+// 싸움 방식 (사용자 "전투유형도 늘려줘"): each player's own, kept on the board; by class fit (war.js muhanStyle plays them).
+export const MR_STYLES = {
+  brawl: { name: '난투형' }, ambush: { name: '잠행형' }, dot: { name: '독술형' }, snipe: { name: '저격형' }, tank: { name: '버티기형' },
+  vulture: { name: '막타형' }, berserk: { name: '광전사형' }, hitrun: { name: '치고 빠지기형' }, avenger: { name: '복수자형' },
+  survivor: { name: '생존형' }, zoner: { name: '설치형' },
+};
+const FIT = {
+  ambush: { rogue: 4, dokkaebi: 3 }, dot: { mage: 3, archer: 2 }, snipe: { archer: 3, mage: 2, poet: 2, magus: 2 },
+  tank: { warrior: 3, monk: 3, lancer: 2, dokkaebi: 2, celestial: 2 }, berserk: { warrior: 2, lancer: 2, monk: 2, reaper: 2, dokkaebi: 2 },
+  hitrun: { rogue: 2, reaper: 3, monk: 1, lancer: 1, archer: 1 }, zoner: { archer: 2, poet: 3, magus: 3 },
+};
+export function styleFor(cls, rng) {
+  const w = { brawl: 3, vulture: 1, avenger: 1, survivor: 1 };
+  for (const [s, by] of Object.entries(FIT)) if (by[cls]) w[s] = by[cls];
+  let r = rng() * Object.values(w).reduce((a, b) => a + b, 0);
+  for (const [s, v] of Object.entries(w)) if ((r -= v) < 0) return s;
+  return 'brawl';
+}
+
+export function mulberry(a) {
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const hash01 = (a, b) => mulberry((a * 0x9e3779b1) ^ (b * 0x85ebca6b) ^ 0x1234567)();
+const cpOfSkill = (s, rng) => Math.round(MR.cp0 * Math.pow(MR.cp1 / MR.cp0, Math.max(0, Math.min(1.2, (s - 1000) / 4500))) * (0.85 + 0.3 * rng()) / 10) * 10;
+
+function mkEntry(B, rng, o) {
+  const names = new Set(B.L.map(e => e.n));
+  let n = '';
+  for (let k = 0; k < 40 && (!n || names.has(n)); k++) n = o.name(rng);
+  const c = o.classes[Math.floor(rng() * o.classes.length)];
+  return { i: B.nid++, n, c, y: styleFor(c, rng), o: Math.round((0.3 + 0.45 * rng()) * 100) / 100, a: 1, k: 0, w: 0, l: 0 };
+}
+/** A new board: MR.n players, their 명예 spread over the bands, a few rising newcomers among the low. */
+export function mrNew(o, now) {
+  const B = { v: 1, seed: MR.seed, tick: 0, t: now, nid: 1, L: [], seen: null, news: [], wk: now, wkKo: 0, rew: null };
+  const rng = mulberry(B.seed);
+  for (let i = 0; i < MR.n; i++) {
+    const u = (i + rng()) / MR.n, [, lo, hi] = MR.spread.find(b => u <= b[0]), p = MR.spread.find(b => u <= b[0]);
+    const prev = MR.spread[MR.spread.indexOf(p) - 1], u0 = prev ? prev[0] : 0;
+    const e = mkEntry(B, rng, o);
+    e.s = Math.round(lo + (hi - lo) * (u - u0) / (p[0] - u0));
+    e.h = Math.max(1000, Math.round(e.s + (rng() - 0.5) * 300));
+    B.L.push(e);
+  }
+  // 떠오르는 신인: a few of the low with a strength far over their 명예
+  const low = B.L.filter(e => e.h < 2000);
+  for (let k = 0; k < MR.rise && low.length; k++) { const e = low.splice(Math.floor(rng() * low.length), 1)[0]; e.s += 1200 + Math.round(rng() * 1000); e.r = 1; }
+  for (const e of B.L) { e.cp = cpOfSkill(e.s, rng); e.bt = o.tierOf(e.h); }
+  return B;
+}
+
+/** The roster sorted by 명예, the hero among it (id 'me'): [{e, me, h, rank}]. */
+export function mrRanks(B, heroHonor) {
+  const rows = B.L.map(e => ({ e, h: e.h, id: e.i }));
+  rows.push({ me: true, h: heroHonor, id: 'me' });
+  // (ties: the hero after those already there)
+  rows.sort((a, b) => b.h - a.h || (a.me ? 1 : b.me ? -1 : a.id - b.id));
+  rows.forEach((r, i) => { r.rank = i + 1; });
+  return rows;
+}
+export const mrRankMap = rows => Object.fromEntries(rows.map(r => [r.id, r.rank]));
+
+/** The board lived on to `now`: an hour a step (MR.cap at most). Returns the steps taken. o: { tierOf, tierK, name, base, classes, heroHonor } */
+export function mrAdvance(B, now, o) {
+  let n = Math.floor((now - B.t) / MR.hour);
+  if (n <= 0) return 0;
+  const steps = Math.min(n, MR.cap);
+  const before = mrRanks(B, o.heroHonor).slice(0, 3).map(r => r.id);
+  for (let s = 0; s < steps; s++) mrStep(B, o);
+  B.t = n > MR.cap ? now : B.t + n * MR.hour;
+  // 단상의 주인이 바뀜: the top three's news
+  const after = mrRanks(B, o.heroHonor).slice(0, 3).map(r => r.id);
+  after.forEach((id, k) => { if (id !== 'me' && before[k] !== id && !before.slice(0, k).includes(id)) mrNews(B, { k: 'top', i: id, was: before[k] === 'me' ? 0 : before[k], r: k + 1 }); });
+  return steps;
+}
+export function mrNews(B, n) {
+  B.news.push({ ...n, at: B.tick });
+  if (B.news.length > 12) B.news.splice(0, B.news.length - 12);
+}
+function mrStep(B, o) {
+  const tick = ++B.tick, rng = mulberry((B.seed ^ Math.imul(tick, 0x9e3779b1)) >>> 0);
+  for (let j = B.L.length - 1; j >= 0; j--) {
+    const e = B.L[j];
+    if (!e.a) {
+      if (tick - e.q >= MR.gone) {
+        // a week off: gone from the board, a newcomer in its place
+        const ne = mkEntry(B, rng, o);
+        ne.s = 1100 + Math.round(rng() * 2300);
+        if (rng() < 0.25) { ne.s += 1000; ne.r = 1; }
+        ne.h = 1000; ne.cp = cpOfSkill(ne.s, rng); ne.bt = 0; ne.b = tick;
+        B.L[j] = ne;
+        mrNews(B, { k: 'new', i: ne.i });
+      }
+      continue;
+    }
+    if (rng() < MR.quit) { e.a = 0; e.q = tick; continue; }
+    if (e.s > 3500) e.s = Math.min(MR.skillMax, e.s + MR.drift);
+    e.s += (rng() - 0.5) * 6;
+    if (hash01(e.i, tick) >= e.o * 0.7) continue;
+    const m = rng() < 0.5 ? 1 : 2;
+    for (let k = 0; k < m; k++) {
+      const win = rng() < 1 / (1 + Math.pow(10, (e.h - e.s) / 400));
+      mrResult(B, e, win ? Math.round(o.tierK(e.h) / 2) : -Math.round(o.tierK(e.h) / 2), o);
+    }
+  }
+}
+/** One match's 명예 on a player (d: + won, − lost): its streak, its record, its first time in a tier (news). */
+export function mrResult(B, e, d, o) {
+  e.h = Math.max(1000, e.h + d);
+  if (d > 0) { e.w++; e.k++; } else if (d < 0) { e.l++; e.k = 0; }
+  const t = o.tierOf(e.h);
+  if (t > (e.bt || 0)) { e.bt = t; mrNews(B, { k: 'tier', i: e.i, t }); }
+}
+/** Online just now (by its own share, in slots of MR.slot): who may walk in. */
+export function mrOnline(B, now) {
+  const slot = Math.floor(now / MR.slot);
+  return B.L.filter(e => e.a && hash01(e.i + 7777, slot) < e.o);
+}
+export const mrGet = (B, id) => B.L.find(e => e.i === id) || null;
+/** The week's keys by rank (fought: the hero fought at least once that week). */
+export function mrWeekKeys(rank, fought) {
+  const b = MR.weekKeys.find(([r]) => rank <= r);
+  return b ? b[1] : fought ? MR.weekMin : 0;
+}
