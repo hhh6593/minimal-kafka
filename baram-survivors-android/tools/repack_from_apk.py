@@ -172,6 +172,7 @@ def main():
     ywbfield_add(gear, assets, man)
     ywarn_add(gear, assets, man)
     ybgm_hq_add(gear, assets, man)
+    ymuhancos_add(gear, assets)
     floor_calm(assets)
     json.dump(man, open(mpath, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(f"replaced {len(old_o)} old 9차 sheets with {len(m['fx'])}")
@@ -659,6 +660,22 @@ def ywbfield_add(gear, assets, man):
         v["ext"] = "webp"
         man.setdefault("ywar", {})[fid] = v
     print(f"{len(add)} world-boss field(s), {n} pieces from ywbfield_add")
+
+
+def ymuhancos_add(gear, assets):
+    """무한장 전용 외형의 발밑 빛 (2026-12-07, tools/muhancos_assets.py → GEAR_DIR/ymuhancos_add/): 원작 스타일룸 신발 칸 효과의
+    한 장씩과 index.json을 assets/ymhcos/에 (web/js/muhanseason.js가 index.json을 스스로 읽는다; 매니페스트는 그대로)."""
+    ma = os.path.join(gear, "ymuhancos_add")
+    ip = os.path.join(ma, "index.json")
+    if not os.path.isfile(ip):
+        return
+    idx = json.load(open(ip, encoding="utf-8"))
+    out = os.path.join(assets, "ymhcos")
+    os.makedirs(out, exist_ok=True)
+    for v in idx.values():
+        shutil.copyfile(os.path.join(ma, v["file"]), os.path.join(out, v["file"]))
+    shutil.copyfile(ip, os.path.join(out, "index.json"))
+    print(f"{len(idx)} 무한장 발밑 빛 from ymuhancos_add")
 
 
 def ymat_add(gear, assets, man):
