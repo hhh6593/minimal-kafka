@@ -6725,6 +6725,7 @@ function update(dt) {
 
   if (!G.dead) {
     let [dx, dy] = input();
+    if (dx || dy) G.handAt = G.t; // (the player's own stick: 돌격 간격 autoDashWait)
     if (G.mhChase) [dx, dy] = mhChaseStep(dx, dy); // (무한장: a key pressed out of reach walks the hero to its foe)
     if (dx || dy) { G.steerAt = G.t; p.head = [dx, dy]; p.headAt = G.t; } // (돌진 겨냥: the way the hero goes)
     if (G.war && (dx || dy)) War.moved(); // 대항전·공대: the player is at the keys (not 자리비움)
@@ -6837,8 +6838,11 @@ function update(dt) {
           dashHeld(s.id);
           continue;
         }
+        // 돌격 간격: one carry at a time, none while the stick is moved (autoDashWait); it waits, ready
+        if (movesSelf(d0) && autoDashWait()) { s.timer = 0; continue; }
         if (castHold(s, sit)) continue;
         if (!stalk && castQ() && !QUEUE_SKIP.has(d0.kind) && st0.dmg && st0.cd >= CAST_Q.beat) { queueCast(s); continue; }
+        if (movesSelf(d0)) G.autoDashAt = G.t;
         fireSkill(s, 1);
         sit.fired++;
       }
@@ -10682,6 +10686,16 @@ function dashLocked() {
   const z = G.war ? War.heroHolds() : G.hunt ? Hunt.holdRing() : null;
   return z ? 'zone' : '';
 }
+/**
+ * 돌격 간격 (사용자 2026-12-08 "돌진기 여러개가 연속으로 나가니까 사실상 캐릭터 제어가 어렵네"): the auto-cast techniques that
+ * carry the hero go one at a time — after one, the next waits DASH_SPACE s (it stays ready, nothing owed is lost) — and none
+ * while the player moves the stick (DASH_STEER s after it is let go): the hand steers, the dashes follow it. A 기술 연계
+ * carries the hero once. What the player throws by hand goes anyway.
+ */
+const DASH_SPACE = 2.5, DASH_STEER = 0.35;
+function autoDashWait() {
+  return G.t - (G.autoDashAt ?? -99) < (window.__dashSpace ?? DASH_SPACE) || G.t - (G.handAt ?? -99) < DASH_STEER;
+}
 /** One of the hero's auto-cast techniques waits for 돌격 잠금 (dashLocked): counted, and said once a hold. */
 function dashHeld(id) {
   const H = G.dashHold || (G.dashHold = { n: 0, by: {}, saidT: -99 });
@@ -11708,6 +11722,7 @@ function serveCast() {
     if (rch && !G.enemies.some(e => tkFoe(e) && tdist(e, p) <= rch)) { s.queued = false; s.timer = 0; Q.splice(i--, 1); continue; }
     // (돌격 잠금: one that carries the hero leaves the queue while it holds a ground, as one out of reach — nothing owed kept)
     if (movesSelf(d) && dashLocked()) { s.queued = false; s.timer = 0; Q.splice(i--, 1); dashHeld(s.id); continue; }
+    if (movesSelf(d) && autoDashWait()) continue; // (돌격 간격: it waits its turn in the queue)
     if (bigCast(s, st) && (G.windup || G.t < (G.bigUntil || 0))) continue; // one big at a time
     const r = -s.timer / Math.max(0.2, st.cd);
     if (r > bestR) { bestR = r; best = i; }
@@ -11719,6 +11734,7 @@ function serveCast() {
   s.timer = 0;
   G.castQn = (G.castQn || 0) + 1; // (measuring: casts out of the queue and what they carried)
   G.castQk = (G.castQk || 0) + k;
+  if (movesSelf(SKILLS[s.id])) G.autoDashAt = G.t;
   if (!bigCast(s, st)) {
     fireSkill(s, k);
     // (from when it was due, not from this frame: a slow phone's long frames do not stretch the gap)
@@ -11823,6 +11839,7 @@ function startChain(chain) {
   chain.forEach((s, i) => later(lead + i * CHAIN_GAP, () => {
     if (G.dead || !G.skills.includes(s)) return;
     if (movesSelf(SKILLS[s.id]) && dashLocked()) { s.timer = 0; dashHeld(s.id); return; } // (돌격 잠금: it waits for the next chain)
+    if (movesSelf(SKILLS[s.id])) { if (autoDashWait()) { s.timer = 0; return; } G.autoDashAt = G.t; } // (돌격 간격: one carry a chain)
     fireSkill(s, power);
     if (G.chainRun) G.chainRun.done = i + 1;
   }));
