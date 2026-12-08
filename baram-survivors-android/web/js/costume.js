@@ -14,6 +14,7 @@
 // after the title shows, and each sheet only when it is worn or tried on. The layers join the
 // classes' own (manifest yhero2[cls].layers[kind]["c<id>"]), each with its own cell and foot.
 
+import { spellFxOf, drawSpellFxLoop } from './spellfx.js'; // 무기의 마법 모션 (2026-12-08)
 import { MP_LOOKS } from './myeongpum.js';
 const CLS_NAME = { warrior: '전사', rogue: '도적', mage: '주술사', poet: '도사', archer: '궁사', lancer: '무사', monk: '격투가', magus: '마도사', celestial: '천인', dokkaebi: '도깨비', reaper: '차사' };
 
@@ -1421,8 +1422,12 @@ function drawPreview() {
     g.beginPath();
     g.ellipse(0, -1, 10, 3.5, 0, 0, Math.PI * 2);
     g.fill();
+    // 「마법」: 무기의 마법 모션 (spellfx.js), 몸 뒤 부품과 앞 부품
+    const sfx = pose === 'cast' ? spellFxOf(cls.id, want) : null;
+    if (sfx) drawSpellFxLoop(g, sfx, dir, t, 0);
     g.translate(-box.fx, -box.fy);
     drawLayers(g, H, sheets, a, f, box);
+    if (sfx) { g.translate(box.fx, box.fy); drawSpellFxLoop(g, sfx, dir, t, 1); }
     g.restore();
   });
 }

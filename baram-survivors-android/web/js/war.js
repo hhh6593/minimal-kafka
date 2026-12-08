@@ -27,6 +27,7 @@ import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the fig
 import { gwoeWeek, isMend, movesSelf, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
 import { SPECIAL, specialName, dragonName, cpScale, raidRec, raidRecOn } from './items.js';
 import { hasShield, gearName } from './avatar.js';
+import { spellFxOf, drawSpellFx } from './spellfx.js'; // 무기의 마법 모션 (2026-12-08)
 import { LEAGUE_TIERS, TIER_REWARD, leagueOf, leagueTier, leagueApply, seasonOf, seasonDaysLeft, warRule, GUILD_SKILLS, GUILD_MAX, GUILD_COST, guildOf, guildCan, guildBuy, guildReset, guildEarn, guildK, leagueGoals, leagueGoalDef, leagueGoalBump, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, foeGuildLv, foeGuildK, FOE_GUILD_LV, raidAffix } from './league.js';
 
 let A = null; // game.js internals (initWar)
@@ -11901,8 +11902,12 @@ function drawFighter(b, x, y, pose, alpha, noDraw = false) {
   ctx.globalAlpha = alpha;
   const { cw, fx, fy } = c.box || { cw: H.cell[0], fx: H.foot[0], fy: H.foot[1] };
   const [kx, ky] = kick(b), bx = Math.round(x + kx) - (mirror ? cw - fx : fx), by = Math.round(y + ky) - fy;
+  // 무기의 마법 모션 (spellfx.js): 시전 동작이 시작될 때 한 번, 몸 뒤 부품은 몸 아래에, 앞 부품은 위에.
+  const sfx = spellFxOf(b.cls.id, b.yv2);
+  if (sfx || b.spfx) drawSpellFx(ctx, b, sfx, name === 'cast', dir, mirror, x + kx, y + ky, 0);
   blit(ctx, c, bx, by);
   blitFlash(ctx, b, c, bx, by, alpha);
+  if (b.spfx) drawSpellFx(ctx, b, sfx, name === 'cast', dir, mirror, x + kx, y + ky, 1);
   ctx.globalAlpha = 1;
   return true;
 }

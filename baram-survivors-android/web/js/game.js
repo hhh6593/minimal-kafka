@@ -19,6 +19,7 @@ import * as Abyss from './abyss.js'; // 심연 개편 (2026-11-28): 빛 지도·
 import { CITY_ROLES, CITY_GROUNDS } from './city.js';
 import { MP_CLASSES } from './myeongpum.js'; // 무한장 열쇠교환상: 명품의 한 벌의 이름
 import { initMuhanReward, mrwKo, mrwTick, mrwArrive, mrwQuestHtml, mrwShopTab, mrwOpenShop, mrwTabs, mrwCosRows } from './muhanreward.js'; // 무한장 보상: 교환 갈래, 칭호, 오늘의 의뢰
+import { spellFxOf, drawSpellFx } from './spellfx.js'; // 무기의 마법 모션 (2026-12-08)
 import { CAPE_DROP, CAPE_GLOW } from './capes.js'; // 화려한 망토 (2026-11-29): 보스 드랍·위 단계의 빛
 import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, guildOf, raidAffixLine } from './league.js';
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
@@ -25293,6 +25294,9 @@ function drawYhero2(cls, gear, b, x, y, pose, alpha) {
     S.used = bitmapClock;
   } else if (L.ready) b.yvShown = L;
   const { fx, fy } = S.box, mirror = name !== 'dead' && dir === 'side' && fdx > 0;
+  // 무기의 마법 모션 (spellfx.js): 시전 동작이 시작될 때 한 번, 몸 뒤 부품은 몸 아래에, 앞 부품은 위에.
+  const sfx = spellFxOf(cls.id, b.yv);
+  if (sfx || b.spfx) drawSpellFx(ctx, b, sfx, name === 'cast', dir, mirror, x, y, 0, alpha);
   ctx.save();
   ctx.globalAlpha = 0.3 * alpha;
   ctx.fillStyle = '#000';
@@ -25310,6 +25314,7 @@ function drawYhero2(cls, gear, b, x, y, pose, alpha) {
     ctx.drawImage(struckTint(pic, b.team > 0 ? '#ffffff' : '#ff3a24'), -fx, -fy);
   }
   ctx.restore();
+  if (b.spfx) drawSpellFx(ctx, b, sfx, name === 'cast', dir, mirror, x, y, 1, alpha);
   return true;
 }
 /** A look's sheets asked for ahead (a screen about to show the hero): settles when they are in. */

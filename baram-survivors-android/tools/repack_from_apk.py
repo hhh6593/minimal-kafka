@@ -173,6 +173,7 @@ def main():
     ywarn_add(gear, assets, man)
     ybgm_hq_add(gear, assets, man)
     ymuhancos_add(gear, assets)
+    yspellfx_add(gear, assets)
     floor_calm(assets)
     json.dump(man, open(mpath, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(f"replaced {len(old_o)} old 9차 sheets with {len(m['fx'])}")
@@ -676,6 +677,23 @@ def ymuhancos_add(gear, assets):
         shutil.copyfile(os.path.join(ma, v["file"]), os.path.join(out, v["file"]))
     shutil.copyfile(ip, os.path.join(out, "index.json"))
     print(f"{len(idx)} 무한장 발밑 빛 from ymuhancos_add")
+
+
+
+def yspellfx_add(gear, assets):
+    """무기의 마법 모션 (2026-12-08, tools/yeon_spellfx.py → GEAR_DIR/yspellfx_add/): 연 무기 프리팹의 시전 효과(Spell, Spell_Back,
+    FX 부품) 한 장씩과 index.json을 assets/yspellfx/에 (web/js/spellfx.js가 index.json을 스스로 읽는다; 매니페스트는 그대로)."""
+    ma = os.path.join(gear, "yspellfx_add")
+    ip = os.path.join(ma, "index.json")
+    if not os.path.isfile(ip):
+        return
+    idx = json.load(open(ip, encoding="utf-8"))
+    out = os.path.join(assets, "yspellfx")
+    os.makedirs(out, exist_ok=True)
+    for v in idx["items"].values():
+        shutil.copyfile(os.path.join(ma, v["file"]), os.path.join(out, v["file"]))
+    shutil.copyfile(ip, os.path.join(out, "index.json"))
+    print(f"{len(idx['items'])} 무기 마법 모션 from yspellfx_add")
 
 
 def ymat_add(gear, assets, man):
