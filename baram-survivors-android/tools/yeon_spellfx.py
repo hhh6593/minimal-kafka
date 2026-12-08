@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""바람의나라 연 무기(코디 외형, 실제 장비)의 마법 모션: 마법을 쓸 때 무기 프리팹이 함께 재생하는 시전 효과.
+"""바람의나라 연 무기와 옷(코디 외형, 실제 장비)의 마법 모션: 마법을 쓸 때 아이템 프리팹이 함께 재생하는 시전 효과.
 
     yeon_spellfx.py UNITS ITEMS ITEMS_AVATAR_BIN ASSETS_DIR OUT_DIR
 
@@ -18,7 +18,7 @@ ycostume/index.json): 어느 직업이 어느 무기·방패 외형을 쓰는지
 Output: OUT_DIR/<prefab>.webp (줄: 아래 뒤, 아래 앞, 옆 뒤, 옆 앞, 위 뒤, 위 앞 — 몸 뒤에 그리는 부품과 앞에 그리는 부품;
 칸: 클립을 SFX_FPS로 나눈 장면), OUT_DIR/index.json:
     {"items": {prefab: {"file", "cell": [w, h], "foot": [x, y], "cols", "dirs": {"down": [n, ms, back?, front?], ...}}},
-     "by": {cls: {variant: prefab}}}   (variant: yhero2 layers의 weapon/shield 키, 외형은 "c<id>")
+     "by": {cls: {kind: {variant: prefab}}}}   (kind: KINDS, variant: yhero2 layers의 그 부위 키, 외형은 "c<id>")
 """
 import io
 import json
@@ -43,6 +43,8 @@ CLIP = {d: f'Avatar_0001_Spell_{d.capitalize()}' for d in DIRS}
 FX_PART = C.FX_PART
 # 격투가는 제 Spell(F_Spell)이 공격 클립이라 효과가 없다.
 NO_FX = {'monk'}
+# 프리팹의 시전 효과를 찾아볼 부위.
+KINDS = ('weapon', 'shield', 'cape', 'helmet', 'armor', 'face')
 
 
 def main():
@@ -58,22 +60,22 @@ def main():
         m = re.search(r'item_(\d+)\.prefab', pf or '', re.I)
         return int(m.group(1)) if m else int(iid)
 
-    # 직업마다 무기·방패 변형 키 → 프리팹
+    # 직업마다 부위(KINDS)의 변형 키 → 프리팹. 무기·방패만이 아니다: 망토(아란 망토 …)와 모자(정관장 활기력 삿갓)도 제
+    # 프리팹의 시전 클립에 효과를 둔다.
     want = {}
     for cls, H in man.items():
         if cls in NO_FX:
             continue
-        for kind in ('weapon', 'shield'):
+        for kind in KINDS:
             for v in H['layers'].get(kind, {}):
                 if v.isdigit():
-                    want.setdefault(cls, {})[v] = prefab_of(v)
-        for kind in ('weapon', 'shield'):
+                    want.setdefault(cls, {}).setdefault(kind, {})[v] = prefab_of(v)
             for v in cos['layers'].get(cls, {}).get(kind, {}):
                 m = re.match(r'c(\d+)$', v)
                 if m:
-                    want.setdefault(cls, {})[v] = prefab_of(m.group(1))
-    prefabs = sorted({p for d in want.values() for p in d.values()})
-    print('variants', sum(len(d) for d in want.values()), 'prefabs', len(prefabs), flush=True)
+                    want.setdefault(cls, {}).setdefault(kind, {})[v] = prefab_of(m.group(1))
+    prefabs = sorted({p for d in want.values() for k in d.values() for p in k.values()})
+    print('variants', sum(len(k) for d in want.values() for k in d.values()), 'prefabs', len(prefabs), flush=True)
 
     env = UnityPy.load(units)
     parts, clips = Y.build(env)
@@ -168,11 +170,12 @@ def main():
         res['items'][str(p)] = {'file': fn, 'cell': [W, Hh], 'foot': [FX, FY], 'cols': cols, 'dirs': dirs}
         print(n_done, p, W, Hh, cols, {d: v[:2] for d, v in dirs.items()}, len(buf.getvalue()) // 1024, 'KB', flush=True)
     for cls, d in want.items():
-        for v, p in d.items():
-            if str(p) in res['items']:
-                res['by'].setdefault(cls, {})[v] = str(p)
+        for kind, kv in d.items():
+            for v, p in kv.items():
+                if str(p) in res['items']:
+                    res['by'].setdefault(cls, {}).setdefault(kind, {})[v] = str(p)
     json.dump(res, open(os.path.join(out, 'index.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
-    print('items', len(res['items']), 'variants', sum(len(v) for v in res['by'].values()))
+    print('items', len(res['items']), 'variants', sum(len(k) for v in res['by'].values() for k in v.values()))
 
 
 if __name__ == '__main__':
