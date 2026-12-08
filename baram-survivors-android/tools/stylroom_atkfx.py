@@ -33,7 +33,7 @@ import sinsu_worn as sw  # noqa: E402
 DIRS = ('down', 'side', 'up')
 CD = {'down': 2, 'side': 3, 'up': 0}
 N, MS = 3, 75          # 연 공격 세 장(0.22초)
-SWING_MIN = 120        # 이보다 작으면 자국 없음(무기 지운 찌꺼기)
+SWING_MIN = 200        # 이보다 작으면 자국 없음(무기 지운 찌꺼기, 총의 불꽃 한 점, 활의 화살 조각)
 BLOB_MIN = 20
 
 
