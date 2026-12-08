@@ -2456,7 +2456,7 @@ const KIT = { near: 0.6, tries: 12 };
 // 괴력난신 card stars by 급 (CARD_SETS: 12/18/27/36/40/45) — the hero's 전투력 counts them, so the AI's do
 const KIT_CARDS = { peak: [40, 54], server: [27, 48], high: [18, 40], upper: [12, 30], mid: [0, 20], low: [0, 12], newbie: [0, 6], novice: [0, 0] };
 // Below the 입문자's band (the 무한장's newcomers, 4.5천~): levels and 승급 under it
-const KIT_NOVICE = { lv: [10, 26], promo: [0, 1], star: 1.4, step: 0, name: '입문자' };
+const KIT_NOVICE = { lv: [10, 26], promo: [0, 1], star: 1.4, step: 0, name: '입문' };
 const kitPieceMemo = new Map();
 /** A class's pieces of a kind: { t, sp, max, lock, grade, r[★] } (r: the rank at each ★, 1-based). */
 function kitPieces(clsId, k) {
@@ -18214,7 +18214,7 @@ window.__lifeStart = k => { if (!T || !T.life) return false; const L = T.life; L
 //  - deeds: a raid cleared, the league's 경지, the last war; new (few grounds) or old (many); its class; standing about long.
 // The town's own people (the walkers of the town lists, persona 'npc') speak as townsfolk; the others type like players.
 import { leagueTier, LEAGUE_TIERS } from './league.js';
-const FAME_TIERS = [['현경의 고수', 69500], ['화경의 고수', 56000], ['초절정고수', 43000], ['절정고수', 34500], ['일류고수', 27000], ['이류무사', 19500], ['삼류무사', 0]]; // (정파 무림의 경지, war.js AI_TIERS)
+const FAME_TIERS = [['현경', 69500], ['화경', 56000], ['초절정', 43000], ['절정', 34500], ['일류', 27000], ['이류', 19500], ['삼류', 0]]; // (정파 무림의 경지, war.js AI_TIERS)
 const FAME_GOLD = new Set(['gold', 'seal', 'tiger', 'myth', 'sasin', 'flame', 'blood']);
 let fameAt = 0, fame = null;
 function heroFame() {
@@ -19296,8 +19296,10 @@ window.__townDoors = () => townDoors().map(d => ({ area: d.area, x: d.x, y: d.y,
 //    lived on by the real time gone; the top seven on the lobby's 단상; 무천's window shows the board; a weekly reward of keys.
 const MUHAN_BLD = { gungnae: [60, 111], buyeo: [31, 30] }; // (the building's top-left tile in the hub: open ground off the roads)
 const MUHAN_TIERS = [
-  { at: 1000, name: '수련자', k: 40 }, { at: 1500, name: '도전자', k: 40 }, { at: 2000, name: '결투자', k: 32 }, { at: 2500, name: '승부사', k: 32 },
-  { at: 3000, name: '결투에 굶주린', k: 32 }, { at: 4000, name: '명예로운 승부사', k: 16 }, { at: 5000, name: '전투의 악귀', k: 16 }, { at: 6000, name: '무한장의 패자', k: 16 },
+  // (사용자 2026-12-07 "무한장 승급 기준 점수가 너무 높은거 같아": 1500/2000/2500/3000/4000/5000/6000 → 1200/1500/1900/2400/3000/3700/4500;
+  //  the roster's 1위 (5천대) is now 무한장의 패자, the top tenth 전투의 악귀, a hero who beats the middle of the board 승부사 within a night)
+  { at: 1000, name: '수련자', k: 40 }, { at: 1200, name: '도전자', k: 40 }, { at: 1500, name: '결투자', k: 32 }, { at: 1900, name: '승부사', k: 32 },
+  { at: 2400, name: '결투에 굶주린', k: 32 }, { at: 3000, name: '명예로운 승부사', k: 16 }, { at: 3700, name: '전투의 악귀', k: 16 }, { at: 4500, name: '무한장의 패자', k: 16 },
 ];
 const MUHAN_HALL = 'muhan_hall';
 // 무한장 열쇠 (2026-12-06 사용자 "무한장 열쇠로 명품의 교환하는 기능 넣어"): 싸움방에서 쓰러뜨린 상대 하나에 MH_KEY.ko개, 한 목숨에

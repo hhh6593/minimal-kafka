@@ -3813,7 +3813,7 @@ const AI_MAX_CP = { shield: 123100 + CAPE_CP_ALLOW, other: 115800 + CAPE_CP_ALLO
 const aiMaxCp = cls => (cls && hasShield(cls.id || cls) ? AI_MAX_CP.shield : AI_MAX_CP.other) * rnd(0.97, 1);
 const AI_TIERS = {
   // (사용자 2026-12-07 "현경 화경 이런 무림의 체계 … 정파 기준 무림 세계관 등급으로"): 일곱 급을 정파 무림의 경지로, 아래부터
-  // 삼류, 이류, 일류, 절정, 초절정, 화경, 현경 (league.js LEAGUE_TIERS와 같은 이름, 같은 빛깔). 예전 이름: 입문자, 하수, 삼류무사,
+  // 삼류, 이류, 일류, 절정, 초절정, 화경, 현경 (league.js LEAGUE_TIERS와 같은 이름, 같은 빛깔; 사용자 "간결하게": '~의 고수' 없이). 예전 이름: 입문자, 하수, 삼류무사,
   // 이류고수, 일류고수, 절정고수, 초절정고수.
   // 여섯 급, 무림식 이름. 상향평준화: 맨 아래(입문자)도 1만1천5백 이상, 맨 위(절정)와 4~6배.
   // The bands against the game's own ceiling, measured (game.js __maxPower: each slot's best piece at
@@ -3825,13 +3825,13 @@ const AI_TIERS = {
   // 초절정 한 급 — 7.3만부터 새 천장(AI_MAX_CP 8.14만)까지. 절정은 그 아래로 내려옴.
   // (무기 등급 재점검 2026-11-29: 천장 8.14만 → 7.72만(AI_MAX_CP). 초절정 6.95만~7.72만 — 사흉 2·3단·용무기 백·청련지옥구겸에 마령흑월/환웅'9성,
   //  절정 5.6만~6.95만 — 용무기 제구·제십·사신수·악마 심판의낫·심연·태초. 넓이는 예전과 같은 결(초절정 약 10%, 절정 약 20%).)
-  peak: { name: '현경의 고수', short: '현경', col: '#ffd040', cp: 69500, top: 77750 + CAPE_CP_ALLOW, lv: [58, 60], promo: [9, 9], sl: [8, 8], g: [16.2, 18.2], gcd: 0.6, n: 6, ult: 12, heal: 2.2, dodge: 0.14, edge: 0.3, step: 3, star: 4.6 },
-  server: { name: '화경의 고수', short: '화경', col: '#ff7a6a', cp: 56000, top: 69500, lv: [56, 60], promo: [8, 9], sl: [8, 8], g: [14.5, 17], gcd: 0.62, n: 6, ult: 13, heal: 2.3, dodge: 0.12, edge: 0.25, step: 3, star: 4.3 },
-  high: { name: '초절정고수', short: '초절정', col: '#ffb060', cp: 43000, top: 56000, lv: [50, 57], promo: [6, 8], sl: [7, 8], g: [11, 14], gcd: 0.7, n: 5, ult: 15, heal: 2.6, dodge: 0.08, edge: 0.16, step: 2, star: 3.8 },
-  upper: { name: '절정고수', short: '절정', col: '#c89aff', cp: 34500, top: 43000, lv: [44, 51], promo: [4, 6], sl: [6, 7], g: [9, 11.5], gcd: 0.78, n: 5, ult: 17, heal: 2.85, dodge: 0.04, edge: 0.08, step: 2, star: 3.3 },
-  mid: { name: '일류고수', short: '일류', col: '#8ac8ff', cp: 27000, top: 34500, lv: [37, 45], promo: [3, 5], sl: [5, 6], g: [6, 9], gcd: 0.86, n: 4, ult: 19, heal: 3.1, dodge: 0, edge: 0, step: 1, star: 2.8 },
-  low: { name: '이류무사', short: '이류', col: '#9fd0a0', cp: 19500, top: 27000, lv: [30, 38], promo: [2, 3], sl: [3, 5], g: [4, 6.5], gcd: 0.96, n: 4, ult: 21, heal: 3.4, dodge: -0.03, edge: -0.06, step: 1, star: 2.3 },
-  newbie: { name: '삼류무사', short: '삼류', col: '#b8a888', cp: 0, bot: 12500, top: 19500, lv: [22, 31], promo: [1, 2], sl: [2, 4], g: [2, 4.5], gcd: 1.08, n: 3, ult: 24, heal: 3.8, dodge: -0.06, edge: -0.12, step: 0, star: 1.8 },
+  peak: { name: '현경', short: '현경', col: '#ffd040', cp: 69500, top: 77750 + CAPE_CP_ALLOW, lv: [58, 60], promo: [9, 9], sl: [8, 8], g: [16.2, 18.2], gcd: 0.6, n: 6, ult: 12, heal: 2.2, dodge: 0.14, edge: 0.3, step: 3, star: 4.6 },
+  server: { name: '화경', short: '화경', col: '#ff7a6a', cp: 56000, top: 69500, lv: [56, 60], promo: [8, 9], sl: [8, 8], g: [14.5, 17], gcd: 0.62, n: 6, ult: 13, heal: 2.3, dodge: 0.12, edge: 0.25, step: 3, star: 4.3 },
+  high: { name: '초절정', short: '초절정', col: '#ffb060', cp: 43000, top: 56000, lv: [50, 57], promo: [6, 8], sl: [7, 8], g: [11, 14], gcd: 0.7, n: 5, ult: 15, heal: 2.6, dodge: 0.08, edge: 0.16, step: 2, star: 3.8 },
+  upper: { name: '절정', short: '절정', col: '#c89aff', cp: 34500, top: 43000, lv: [44, 51], promo: [4, 6], sl: [6, 7], g: [9, 11.5], gcd: 0.78, n: 5, ult: 17, heal: 2.85, dodge: 0.04, edge: 0.08, step: 2, star: 3.3 },
+  mid: { name: '일류', short: '일류', col: '#8ac8ff', cp: 27000, top: 34500, lv: [37, 45], promo: [3, 5], sl: [5, 6], g: [6, 9], gcd: 0.86, n: 4, ult: 19, heal: 3.1, dodge: 0, edge: 0, step: 1, star: 2.8 },
+  low: { name: '이류', short: '이류', col: '#9fd0a0', cp: 19500, top: 27000, lv: [30, 38], promo: [2, 3], sl: [3, 5], g: [4, 6.5], gcd: 0.96, n: 4, ult: 21, heal: 3.4, dodge: -0.03, edge: -0.06, step: 1, star: 2.3 },
+  newbie: { name: '삼류', short: '삼류', col: '#b8a888', cp: 0, bot: 12500, top: 19500, lv: [22, 31], promo: [1, 2], sl: [2, 4], g: [2, 4.5], gcd: 1.08, n: 3, ult: 24, heal: 3.8, dodge: -0.06, edge: -0.12, step: 0, star: 1.8 },
 };
 // (전체 난이도 재조정 2: the bands written on the old 전투력 scale, moved onto the new — items.js cpScale; the ceiling is AI_MAX_CP's)
 for (const T of Object.values(AI_TIERS)) { T.cp = cpScale(T.cp); T.top = cpScale(T.top); if (T.bot) T.bot = cpScale(T.bot); }
