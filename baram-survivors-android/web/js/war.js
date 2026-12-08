@@ -27,7 +27,7 @@ import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the fig
 import { gwoeWeek, isMend, movesSelf, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
 import { SPECIAL, specialName, dragonName, cpScale, raidRec, raidRecOn } from './items.js';
 import { hasShield, gearName } from './avatar.js';
-import { spellFxOf, drawSpellFx } from './spellfx.js'; // 무기의 마법 모션 (2026-12-08)
+import { drawMotionFx } from './spellfx.js'; // 무기와 옷의 마법·공격 모션 (2026-12-08)
 import { LEAGUE_TIERS, TIER_REWARD, leagueOf, leagueTier, leagueApply, seasonOf, seasonDaysLeft, warRule, GUILD_SKILLS, GUILD_MAX, GUILD_COST, guildOf, guildCan, guildBuy, guildReset, guildEarn, guildK, leagueGoals, leagueGoalDef, leagueGoalBump, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, foeGuildLv, foeGuildK, FOE_GUILD_LV, raidAffix } from './league.js';
 
 let A = null; // game.js internals (initWar)
@@ -11902,12 +11902,11 @@ function drawFighter(b, x, y, pose, alpha, noDraw = false) {
   ctx.globalAlpha = alpha;
   const { cw, fx, fy } = c.box || { cw: H.cell[0], fx: H.foot[0], fy: H.foot[1] };
   const [kx, ky] = kick(b), bx = Math.round(x + kx) - (mirror ? cw - fx : fx), by = Math.round(y + ky) - fy;
-  // 무기의 마법 모션 (spellfx.js): 시전 동작이 시작될 때 한 번, 몸 뒤 부품은 몸 아래에, 앞 부품은 위에.
-  const sfx = spellFxOf(b.cls.id, b.yv2);
-  if (sfx || b.spfx) drawSpellFx(ctx, b, sfx, name === 'cast', dir, mirror, x + kx, y + ky, 0);
+  // 무기와 옷의 마법·공격 모션 (spellfx.js): 몸 뒤 부품은 몸 아래에, 앞 부품은 위에.
+  drawMotionFx(ctx, b, b.cls.id, b.yv2, name, dir, mirror, x + kx, y + ky, 0, alpha);
   blit(ctx, c, bx, by);
   blitFlash(ctx, b, c, bx, by, alpha);
-  if (b.spfx) drawSpellFx(ctx, b, sfx, name === 'cast', dir, mirror, x + kx, y + ky, 1);
+  if (b.spfx || b.atfx) drawMotionFx(ctx, b, b.cls.id, b.yv2, name, dir, mirror, x + kx, y + ky, 1, alpha);
   ctx.globalAlpha = 1;
   return true;
 }
@@ -12988,7 +12987,8 @@ export const MUHAN = { map: 'muhan_mid', n: 14, out: [10, 1], enter: [10, 3], mi
   // (2026-12-07 무한장 명예 순위) Everyone in the room is a player of the roster (game.js muhanPick: anyone online, whatever
   // the rank), at its own 전투력 (not the hero's give or take): its strength against the hero's by the war's own rule (setPersona:
   // (its cp / the hero's)^CP_EXP), that share held within relK (전장 보정, as in the wars). Its way of fighting is its own (board).
-  relK: [0.5, 1.8],
+  // (2026-12-08: the floor 0.5 → 0.7, a 9만 hero standing still outlived a room of half-strength ones)
+  relK: [0.7, 1.8],
   // the new ways (사용자 "전투유형도 늘려줘"): tank 버티기 (life ×tankHp, a 보호막 every guardT s), berserk 광전사 (blows ×berserkK while
   // it dives, life ×berserkHp), hitrun 치고 빠지기 (in hitIn s, out hitOut s mending hitMend of its life a second), snipe 저격 (keeps
   // its reach, away when closer than reach − snipeGap), zoner 설치형 (a field of its spell every zoneT s, zoneSec s, zoneK of its blow a second),
@@ -13157,7 +13157,7 @@ function muhanInRoom(W) {
  *  (A test may still ask a way and a share of the hero's 전투력: __muhanDbg.style, .ratio; without the roster, the old draw.) */
 function muhanFighter(W, team, sq, at) {
   const dbg = window.__muhanDbg || {};
-  const P = W.duel ? A.muhanPick('duel', null, null, W.duel.foe) : !dbg.noRoster && A.muhanPick ? A.muhanPick('fight', muhanInRoom(W)) : null;
+  const P = W.duel ? A.muhanPick('duel', null, null, W.duel.foe) : !dbg.noRoster && A.muhanPick ? A.muhanPick('fight', muhanInRoom(W), null, null, W.heroCp) : null;
   let style = dbg.style || (P && P.style) || wpick({ brawl: 0.45, ambush: 0.3, dot: 0.25 });
   let want = P ? P.cls : null;
   if (style === 'ambush' && !MUHAN_STEALTH[want]) want = dbg.style || !P ? pick(['rogue', 'rogue', 'dokkaebi']) : want;

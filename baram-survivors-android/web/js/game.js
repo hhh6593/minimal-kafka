@@ -19,7 +19,7 @@ import * as Abyss from './abyss.js'; // 심연 개편 (2026-11-28): 빛 지도·
 import { CITY_ROLES, CITY_GROUNDS } from './city.js';
 import { MP_CLASSES } from './myeongpum.js'; // 무한장 열쇠교환상: 명품의 한 벌의 이름
 import { initMuhanReward, mrwKo, mrwTick, mrwArrive, mrwQuestHtml, mrwShopTab, mrwOpenShop, mrwTabs, mrwCosRows } from './muhanreward.js'; // 무한장 보상: 교환 갈래, 칭호, 오늘의 의뢰
-import { spellFxOf, drawSpellFx } from './spellfx.js'; // 무기의 마법 모션 (2026-12-08)
+import { drawMotionFx } from './spellfx.js'; // 무기와 옷의 마법·공격 모션 (2026-12-08)
 import { CAPE_DROP, CAPE_GLOW } from './capes.js'; // 화려한 망토 (2026-11-29): 보스 드랍·위 단계의 빛
 import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, guildOf, raidAffixLine } from './league.js';
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
@@ -19949,7 +19949,12 @@ function muhanArrive() {
 // just walked to the 중앙무한장 from the lobby first; the hero's 복수 상대 (r.rival, within MH_RIVAL ms) first of all.
 const mhToRoom = [];
 const MH_RIVAL = 30 * 60e3, MH_RIVAL_P = 0.6; // (the one who downed the hero comes back for it, within 30 min, three times in five)
-function muhanPick(kind, inRoom, cls, id) {
+// (사용자 2026-12-08 "9만 전사가 가만히 있어도 안 죽어"): the room drew anyone online alike, and the roster's middle is 4만 —
+//  a 9만 hero met ones at half its strength or less. Now each is drawn by its nearness to the hero's 전투력 (MH_NEAR: the
+//  spread of the log of the share), the far ones kept a little (MH_FAR).
+const MH_NEAR = 0.4, MH_FAR = 0.04;
+const mhNearW = (cp, heroCp) => { const l = Math.log(Math.max(1, cp) / Math.max(1, heroCp)); return MH_FAR + Math.exp(-l * l / (2 * MH_NEAR * MH_NEAR)); };
+function muhanPick(kind, inRoom, cls, id, heroCp = 0) {
   const B = muhanBoard(), r = muhanRec(), now = Date.now();
   const info = (e, o = {}) => ({ id: e.i, name: e.n, cls: e.c, cp: muhanKit(e).cp, kit: muhanKit(e), h: e.h, style: e.y, rank: mhRankOf(B, e.i), tier: muhanTierOf(e.h) ? mhTierName(e.h) : null, ...o });
   if (kind === 'duel') { const e = mrGet(B, id); return e ? info(e) : null; } // (주말 토너먼트의 상대)
@@ -19961,7 +19966,12 @@ function muhanPick(kind, inRoom, cls, id) {
   let pool = mrOnline(B, now).filter(e => !inRoom.has(e.i));
   if (cls) { const c = pool.filter(e => cls.has(e.c)); if (c.length) pool = c; }
   if (!pool.length) pool = B.L.filter(e => e.a && !inRoom.has(e.i));
-  const e = pool[Math.floor(Math.random() * pool.length)];
+  let e = pool[Math.floor(Math.random() * pool.length)];
+  if (heroCp > 0 && pool.length > 1) {
+    const w = pool.map(x => mhNearW(muhanKit(x).cp, heroCp)), sum = w.reduce((a, b) => a + b, 0);
+    let r = Math.random() * sum;
+    for (let i = 0; i < pool.length; i++) if ((r -= w[i]) <= 0) { e = pool[i]; break; }
+  }
   return e ? info(e) : null;
 }
 /** Two of the roster in the fight room, one downing the other (war.js muhanFall): Elo between them, K 16; the winner's streak. */
@@ -25294,9 +25304,8 @@ function drawYhero2(cls, gear, b, x, y, pose, alpha) {
     S.used = bitmapClock;
   } else if (L.ready) b.yvShown = L;
   const { fx, fy } = S.box, mirror = name !== 'dead' && dir === 'side' && fdx > 0;
-  // 무기의 마법 모션 (spellfx.js): 시전 동작이 시작될 때 한 번, 몸 뒤 부품은 몸 아래에, 앞 부품은 위에.
-  const sfx = spellFxOf(cls.id, b.yv);
-  if (sfx || b.spfx) drawSpellFx(ctx, b, sfx, name === 'cast', dir, mirror, x, y, 0, alpha);
+  // 무기와 옷의 마법·공격 모션 (spellfx.js): 몸 뒤 부품은 몸 아래에, 앞 부품은 위에.
+  drawMotionFx(ctx, b, cls.id, b.yv, name, dir, mirror, x, y, 0, alpha);
   ctx.save();
   ctx.globalAlpha = 0.3 * alpha;
   ctx.fillStyle = '#000';
@@ -25314,7 +25323,7 @@ function drawYhero2(cls, gear, b, x, y, pose, alpha) {
     ctx.drawImage(struckTint(pic, b.team > 0 ? '#ffffff' : '#ff3a24'), -fx, -fy);
   }
   ctx.restore();
-  if (b.spfx) drawSpellFx(ctx, b, sfx, name === 'cast', dir, mirror, x, y, 1, alpha);
+  if (b.spfx || b.atfx) drawMotionFx(ctx, b, cls.id, b.yv, name, dir, mirror, x, y, 1, alpha);
   return true;
 }
 /** A look's sheets asked for ahead (a screen about to show the hero): settles when they are in. */
@@ -28638,7 +28647,7 @@ window.__gearRead = c => { const cls = CLASSES[c], g = savedGear(cls); return { 
 // test: the 전투력 of a class with everything at its end — each slot's best piece (a plain tier, the
 // 용무기 at its last step, any special it may wear) at full stars, every 승급, the card sets full,
 // the record at `lvl` — the save put back after. Returns { cp, gear }.
-window.__maxPower = (ci, lvl = 60, skip = null) => { // (skip: an id prefix left out, e.g. 'cr_sh_' — the gear before 사흉수)
+window.__maxPower = (ci, lvl = 60, skip = null, keepIt = false) => { // (skip: an id prefix left out, e.g. 'cr_sh_' — the gear before 사흉수)
   const cls = CLASSES[ci], c = cls.id;
   const keep = JSON.stringify({ gear: progress.gear, stars: progress.stars, cards: progress.cards, byClass: progress.byClass }), keepBest = best[c];
   try {
@@ -28677,9 +28686,11 @@ window.__maxPower = (ci, lvl = 60, skip = null) => { // (skip: an id prefix left
     }
     return { cp: combatPower(cls), gear: JSON.stringify(g) };
   } finally {
-    const k0 = JSON.parse(keep);
-    Object.assign(progress, k0);
-    if (keepBest) best[c] = keepBest; else delete best[c];
+    if (!keepIt) {
+      const k0 = JSON.parse(keep);
+      Object.assign(progress, k0);
+      if (keepBest) best[c] = keepBest; else delete best[c];
+    }
   }
 };
 // test (단계별 장비 경험 2026-11-29): a class put in one step of the gear ladder and saved. o: { lvl, promo (승급 n, else all),

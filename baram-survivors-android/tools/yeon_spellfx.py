@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """바람의나라 연 무기와 옷(코디 외형, 실제 장비)의 마법 모션: 마법을 쓸 때 아이템 프리팹이 함께 재생하는 시전 효과.
 
-    yeon_spellfx.py UNITS ITEMS ITEMS_AVATAR_BIN ASSETS_DIR OUT_DIR
+    yeon_spellfx.py UNITS ITEMS ITEMS_AVATAR_BIN ASSETS_DIR OUT_DIR [spell | atk]
+
+atk (사용자 2026-12-08 "그것도 작업하자": 공격 모션): 같은 방식으로 공격 클립(Attack, 궁사의 A_Atk, 창의 Attack_Spear,
+격투가의 F_Attack)이 켜는 휘두름 부품(Follow, trail, FX …). 직업의 공격 클립이 넷으로 갈리므로 효과는 프리팹과 그 묶음마다
+한 장 ("<prefab>_<묶음>"). 시전 효과는 시전 동안 되풀이되고, 공격 효과는 한 번 재생된다(web/js/spellfx.js).
 
 (사용자 2026-12-08 "지금 모든 코디아이템이던 실제 장비던 마법 모션은 빠져있네 물론 원래 없는것도 있겠지만")
 연의 무기 프리팹 가운데 일부(외형 무기 상당수, 몇몇 장비)는 Avatar_0001_Spell_<방향> 상태에 제 클립을 두고, 그 클립이
@@ -38,17 +42,24 @@ import yeon_itemclip as YI  # noqa: E402
 SFX_FPS = 12
 SFX_MAX = 12
 DIRS = ('down', 'side', 'up')
-CLIP = {d: f'Avatar_0001_Spell_{d.capitalize()}' for d in DIRS}
+MODES = {'spell': ('cast', 'Spell'), 'atk': ('atk', None)}  # (class_anims의 이름 머리, 아이템 클립 이름에 있어야 할 말)
 # 효과 부품: yeon_costume.FX_PART 가운데 그림이 있는 것 (Position, Point, Drop 같은 빈 자리표는 스프라이트가 없어 저절로 빠진다).
 FX_PART = C.FX_PART
-# 격투가는 제 Spell(F_Spell)이 공격 클립이라 효과가 없다.
-NO_FX = {'monk'}
+# 격투가는 제 Spell(F_Spell)이 공격 클립이라 시전 효과가 없다.
+NO_FX = {'spell': {'monk'}, 'atk': set()}
 # 프리팹의 시전 효과를 찾아볼 부위.
 KINDS = ('weapon', 'shield', 'cape', 'helmet', 'armor', 'face')
 
 
 def main():
     units, items, av_bin, assets, out = sys.argv[1:6]
+    mode = sys.argv[6] if len(sys.argv) > 6 else 'spell'
+    pre, must = MODES[mode]
+    # 직업을 공격(시전) 클립 묶음으로: 같은 클립이면 같은 그림
+    clips_of = {cls: tuple(C.class_anims(cls)[f'{pre}_{d}'] for d in DIRS) for cls in json.load(open(os.path.join(assets, 'manifest.json'), encoding='utf-8'))['yhero2']}
+    gname = {}
+    for cls in sorted(clips_of):
+        gname.setdefault(clips_of[cls], cls)
     os.makedirs(out, exist_ok=True)
     table = C.read_table(av_bin)
     man = json.load(open(os.path.join(assets, 'manifest.json'), encoding='utf-8'))['yhero2']
@@ -64,7 +75,7 @@ def main():
     # 프리팹의 시전 클립에 효과를 둔다.
     want = {}
     for cls, H in man.items():
-        if cls in NO_FX:
+        if cls in NO_FX[mode]:
             continue
         for kind in KINDS:
             for v in H['layers'].get(kind, {}):
@@ -74,15 +85,16 @@ def main():
                 m = re.match(r'c(\d+)$', v)
                 if m:
                     want.setdefault(cls, {}).setdefault(kind, {})[v] = prefab_of(m.group(1))
-    prefabs = sorted({p for d in want.values() for k in d.values() for p in k.values()})
+    need = {}  # prefab → 클립 묶음들
+    for cls, d in want.items():
+        for kv in d.values():
+            for p in kv.values():
+                need.setdefault(p, set()).add(clips_of[cls])
+    prefabs = sorted(need)
     print('variants', sum(len(k) for d in want.values() for k in d.values()), 'prefabs', len(prefabs), flush=True)
 
     env = UnityPy.load(units)
     parts, clips = Y.build(env)
-    roots = {}
-    for d in DIRS:
-        c = clips[CLIP[d]]
-        roots[d] = c
 
     env_i = UnityPy.load(items)
     IC = YI.ItemClips(env_i)
@@ -109,25 +121,24 @@ def main():
         x, y = pos[0] + root[0], pos[1] + root[1]
         return YI.turned(im, px, py, x, -y, m)
 
-    res = {'items': {}, 'by': {}}
-    for n_done, p in enumerate(prefabs):
-        if not IC.has(p):
-            continue
+    def one(p, grp, key, res):
+        """프리팹 p의 효과를 클립 묶음 grp(방향별 아바타 클립 이름)로: res['items'][key]."""
         frames = {}
-        for d in DIRS:
-            c = IC.clip(p, CLIP[d])
-            if c is None or 'Spell' not in c.m_Name:
+        for d, cname in zip(DIRS, grp):
+            c = IC.clip(p, cname)
+            if c is None or (must and must not in c.m_Name):
                 continue
             stop = c.m_MuscleClip.m_StopTime or 0.5
             n = max(1, min(SFX_MAX, int(round(stop * SFX_FPS))))
             ms = int(round(stop * 1000 / n))
+            av = clips.get(cname)
             got = []
             for i in range(n):
                 t = i * stop / n
-                st = Y.state_at(roots[d], parts, t)
-                root, body = st[0]['pos'], st[0]['order']
+                st = Y.state_at(av, parts, t) if av is not None else None
+                root, body = (st[0]['pos'], st[0]['order']) if st else ([0, 0], 0)
                 back, front = [], []
-                for name, sp, pos, order, m in IC.posed(p, CLIP[d], t):
+                for name, sp, pos, order, m in IC.posed(p, cname, t):
                     if not FX_PART.search(name):
                         continue
                     try:
@@ -142,7 +153,7 @@ def main():
             if any(b or f for b, f in got):
                 frames[d] = (n, ms, got)
         if not frames:
-            continue
+            return
         allp = [(im, x, y) for _, _, got in frames.values() for b, f in got for _, im, x, y in b + f]
         x0 = min(math.floor(x) for _, x, _ in allp)
         y0 = min(math.floor(y) for _, _, y in allp)
@@ -163,17 +174,26 @@ def main():
                         sheet.alpha_composite(im, (i * W + int(round(FX + x)), (di * 2 + side) * Hh + int(round(FY + y))))
                 hb, hf = hb or bool(b), hf or bool(f)
             dirs[d] = [n, ms, 1 if hb else 0, 1 if hf else 0]
-        fn = f'{p}.webp'
+        fn = f'{key}.webp'
         buf = io.BytesIO()
         sheet.save(buf, 'WEBP', lossless=True, quality=80, method=4)
         open(os.path.join(out, fn), 'wb').write(buf.getvalue())
-        res['items'][str(p)] = {'file': fn, 'cell': [W, Hh], 'foot': [FX, FY], 'cols': cols, 'dirs': dirs}
-        print(n_done, p, W, Hh, cols, {d: v[:2] for d, v in dirs.items()}, len(buf.getvalue()) // 1024, 'KB', flush=True)
+        res['items'][key] = {'file': fn, 'cell': [W, Hh], 'foot': [FX, FY], 'cols': cols, 'dirs': dirs}
+        print(key, W, Hh, cols, {d: v[:2] for d, v in dirs.items()}, len(buf.getvalue()) // 1024, 'KB', flush=True)
+
+    res = {'items': {}, 'by': {}}
+    for n_done, p in enumerate(prefabs):
+        if not IC.has(p):
+            continue
+        for grp in sorted(need[p]):
+            key = str(p) if mode == 'spell' else f'{p}_{gname[grp]}'
+            one(p, grp, key, res)
     for cls, d in want.items():
         for kind, kv in d.items():
             for v, p in kv.items():
-                if str(p) in res['items']:
-                    res['by'].setdefault(cls, {}).setdefault(kind, {})[v] = str(p)
+                key = str(p) if mode == 'spell' else f'{p}_{gname[clips_of[cls]]}'
+                if key in res['items']:
+                    res['by'].setdefault(cls, {}).setdefault(kind, {})[v] = key
     json.dump(res, open(os.path.join(out, 'index.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
     print('items', len(res['items']), 'variants', sum(len(k) for v in res['by'].values() for k in v.values()))
 
