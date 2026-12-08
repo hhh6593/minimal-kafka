@@ -53,7 +53,7 @@ export function applySetForms(M, STAGES, RAIDS) {
 // ---- 그리기: 시트의 줄 고르기 (game.js yunitAnim이 부른다)
 /** Whether the boss is casting (a mechanic's cast, a pattern's warning, a bolt or blast gathering): the magic motion's row. */
 export function castingOf(b, t) {
-  const to = Math.max(b.castTo || 0, b.windup || 0);
+  const to = Math.max(b.castTo || 0, b.windup || 0, b.markTo || 0); // (markTo: a boss's red still to fall, game.js raidMark)
   if (!(to > t)) return null;
   // (its start: when this cast was first seen — one running on, its end put later each frame by raidmech's hold, keeps its start)
   if (b.sfTo !== to) {

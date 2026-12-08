@@ -5217,7 +5217,7 @@ $('#close-codex').onclick = () => { $('#codex').hidden = true; };
  */
 function openCraft(sink = null) {
   const cls = G ? G.cls : chosenClass, b = bag(cls), box = $('#trade-rows');
-  let sec = '', meta = null, lock = null;
+  let sec = '', meta = null, lock = null, kd = null; // (kd: the piece's kind, the forge's 부위 tab — forgeTabOf)
   if (!sink) box.innerHTML = '';
   $('#trade-title').textContent = '대장장이';
   const mats = progress.mats || {};
@@ -5226,7 +5226,8 @@ function openCraft(sink = null) {
   let icon = null, fxs = null;
   const row = (name, desc, label, can, act) => {
     if (sink) {
-      const ent = { sec, name, desc, label, can, icon, meta, star: fxs, lock, act: null };
+      const ent = { sec, name, desc, label, can, icon, meta, star: fxs, lock, kind: kd, act: null };
+      kd = null;
       // The making plays out in the window (forgeRun): suspense, then the result.
       ent.act = () => forgeRun(ent, () => {
         act();
@@ -5478,6 +5479,7 @@ function openCraft(sink = null) {
     const dNow = b.includes(dk0) ? dragonName(cls.id, starOf(cls, dk0)) : '용무기 없음';
     const baseText = (c.from ? `${specialName(base, cls.id)} ★${baseTop} (지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'}) + ` : '')
       + (c.fromDragon ? `${dragonName(cls.id, DRAGON_MAX)} 필요, 조합 뒤에도 남음 (지금 ${dNow}) + ` : '');
+    kd = c.kind;
     icon = pieceIcon(cls, c.kind, specialBase(sp, cls.id), c.id) || picture(craftPicture(sp, cls.id, got ? starOf(cls, key) : 1));
     meta = { mats: c.mats, gold: c.gold, base: c.from ? `${specialName(base, cls.id)} ★${baseTop} (조합에 쓰임, 지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'})`
         : c.fromDragon ? `${dragonName(cls.id, DRAGON_MAX)} (조합 뒤에도 남음, 지금 ${dNow})` : null,
@@ -5634,12 +5636,18 @@ let forgeTab = null, forgePick = null, forgeFresh = true, forgeBusy = false, for
 window.__forgeTab = (tab, pick = null) => { forgeTab = tab; if (pick !== null) forgePick = pick; openForge(); }; // test: the 대장간 on a tab (and a row)
 const lbScroll = { tab: null };
 const forgeKey = e => e.name.replace(/ ★\d+$/, '').replace(/ \(.*\)$/, '');
-const FORGE_TABS = [['사흉수', /^사흉수 (무기|방어구)/], ['이계', /^이계 (무기|방어구)/], ['천축', /^천축 (무기|방어구)/], ['서라벌', /^서라벌 (무기|방어구)/], ['명품의', /^명품의/], ['망토', /^망토 /], ['용무기', /용무기/], ['재료 장비', /^재료 장비/], ['전설', /^전설/], ['사신수', /^사신수 무기/], ['심낫류', /심낫류|심판의낫/], ['무신 방어구', /^무신 방어구/], ['수호신물', /수호신물/], ['레이드 방어구', /^레이드 (투구|방패|망토)/], ['각인', /각인/],
-  ['강화', /강화/], ['신발', /^신발/], ['레이드 상점', /레이드 상점/], ['옥새 상점', /옥새 상점/]];
-function forgeTabOf(sec) {
-  const t = FORGE_TABS.find(([, re]) => re.test(sec));
+// 조합 창 정리 (2026-12-08, 사용자 "조합 장비의 카테고리도 정렬, 투구는 아예 카테고리도 없음"): 20 tabs by where a piece came
+// from (사흉수, 이계, 천축 … 레이드 방어구, 투구 among them) → tabs by the slot it is worn in, each with its sources as headings in
+// the list (forge-sec). A piece's slot is its recipe's kind (kd); a row with none (the 용무기's steps, the 각인, the shops) by its heading.
+const FORGE_TABS = [['무기', /용무기|각인|천상 각성|이계 무기|사신수 무기|심판의낫|심낫류/], ['갑옷', null], ['투구', null], ['방패', /수호신물/], ['망토', /^망토 /],
+  ['신발', /^신발/], ['강화', /^강화/], ['상점', /상점/]];
+const FORGE_KIND = { weapon: '무기', armor: '갑옷', helmet: '투구', shield: '방패', cape: '망토' };
+function forgeTabOf(sec, kind = null) {
+  if (kind && FORGE_KIND[kind]) return FORGE_KIND[kind];
+  const t = FORGE_TABS.find(([, re]) => re && re.test(sec));
   return t ? t[0] : '기타';
 }
+const forgeTabE = e => forgeTabOf(e.sec, e.kind);
 function openForge() {
   const list = [];
   openCraft(list);
@@ -5656,8 +5664,8 @@ function openForge() {
     }
   }
   const mats = progress.mats || {}, cls = G ? G.cls : chosenClass;
-  const tabs = FORGE_TABS.map(([n]) => n).filter(n => list.some(e => forgeTabOf(e.sec) === n));
-  if (list.some(e => forgeTabOf(e.sec) === '기타')) tabs.push('기타'); // (어느 칸에도 안 맞는 조합이 창에서 사라지지 않게)
+  const tabs = FORGE_TABS.map(([n]) => n).filter(n => list.some(e => forgeTabE(e) === n));
+  if (list.some(e => forgeTabE(e) === '기타')) tabs.push('기타'); // (어느 칸에도 안 맞는 조합이 창에서 사라지지 않게)
   if (reforgePieces(cls).length) tabs.splice(tabs.includes('강화') ? tabs.indexOf('강화') + 1 : tabs.length, 0, '옵션'); // 추가 옵션 (reforgeTab)
   if (!tabs.includes(forgeTab)) forgeTab = tabs[0];
   $('#forge-title').textContent = `${cls.name} 장비 조합`;
@@ -5665,7 +5673,7 @@ function openForge() {
   const tb = $('#forge-tabs');
   tb.innerHTML = '';
   for (const t of tabs) {
-    const n = list.filter(e => forgeTabOf(e.sec) === t && e.can).length;
+    const n = list.filter(e => forgeTabE(e) === t && e.can).length;
     const bt = document.createElement('button');
     bt.className = 'btn' + (t === forgeTab ? ' on' : '');
     bt.innerHTML = t + (n ? ` <i>${n}</i>` : '');
@@ -5674,7 +5682,12 @@ function openForge() {
   }
   $('#forge-body').classList.toggle('rf', forgeTab === '옵션');
   if (forgeTab === '옵션') { reforgeTab(cls); forgeOptBar(); forgeLastLine(); $('#forge').hidden = false; lbScroll.tab = forgeTab; return; }
-  const mine = list.filter(e => forgeTabOf(e.sec) === forgeTab);
+  const mine = list.filter(e => forgeTabE(e) === forgeTab);
+  { // (a source's pieces together under its one heading, in the order the sources first come)
+    const at = new Map(), sh = e => e.sec.replace(/ \(.*\)$/, '');
+    mine.forEach(e => { if (!at.has(sh(e))) at.set(sh(e), at.size); });
+    mine.sort((a, b) => at.get(sh(a)) - at.get(sh(b)));
+  }
   const pick = mine.find(e => forgeKey(e) === forgePick) || mine.find(e => e.can) || mine[0];
   forgePick = pick && forgeKey(pick);
   const keep = !forgeFresh && lbScroll.tab === forgeTab;
@@ -5683,7 +5696,11 @@ function openForge() {
   const lb = $('#forge-list'), d = $('#forge-detail');
   const sL = lb.scrollTop, sD = d.scrollTop;
   lb.innerHTML = '';
+  let lastSec = null;
   for (const e of mine) {
+    // (the source's heading over its pieces: 레이드 투구, 사흉수 방어구, 전설 장비 …, its note in brackets left off)
+    const sh = e.sec.replace(/ \(.*\)$/, '');
+    if (sh !== lastSec) { lastSec = sh; const h = document.createElement('div'); h.className = 'forge-sec'; h.textContent = sh; lb.append(h); }
     const it = document.createElement('button');
     it.className = 'forge-item' + (e === pick ? ' on' : '') + (e.can ? ' ready' : '') + (done(e) ? ' done' : '');
     it.innerHTML = (e.icon ? `<img src="${e.icon}" alt="">` : '<span class="noimg"></span>')
@@ -8696,8 +8713,11 @@ function raidMark(b, raw, nth, onFall, opt = null) {
   // the high raids struck 25~60% more, 흑술사's raid 57 downs.)
   const share = opt && opt.share ? opt.share : [0.28, 0.32, 0.36][G.phase] * raidK() * (nth ? 0.7 : 1) * (G.hunt ? Hunt.PACE.share : 1);
   // (opt: 추적 낙인 — its own blow on the hero, and a lighter one on the raiders it catches: mate)
-  G.marks.push({ tiles, at: G.t + warn, made: G.t, dmg: G.player.maxHp * share, share: opt && opt.mate ? opt.mate : share, onFall, brand: !!(opt && opt.brand) });
+  G.marks.push({ tiles, at: G.t + warn, made: G.t, dmg: G.player.maxHp * share, share: opt && opt.mate ? opt.mate : share, onFall, brand: !!(opt && opt.brand), caster: b });
   b.lunge = 0.3;
+  // (모션 맞추기 2026-12-08, 사용자 "몬스터가 아무 모션 없이 걷기만 하는데 공격 스킬이 발동": the boss gathers its blow — its magic
+  // row, or its attack row held at the wind-up — from the red's laying till it falls, then swings as it lands: raidMarks)
+  if (b && b.hp > 0) b.markTo = Math.max(b.markTo || 0, G.t + warn);
 }
 
 // How tall a raid boss stands on screen (px): over the heads of the 25 and their spells.
@@ -8799,6 +8819,7 @@ function raidMarks() {
     if (!mk.fell) {
       mk.fell = true;
       mk.fellT = G.t;
+      if (mk.caster) markSwing(mk.caster);
       partyMarks(mk);
       // The next wave of the same blow is laid as this one falls (raidSeq).
       if (mk.onFall) mk.onFall();
@@ -8819,6 +8840,16 @@ function raidMarks() {
     if (mk.slam && G.hunt) Hunt.slamFell(mk, struck); // 손맛 개편 3: 정예의 강타 (간파)
   }
   G.marks = G.marks.filter(mk => !mk.done);
+}
+
+/** A boss's red falls: it swings (its attack row) as it lands, its gathering kept only for a red of its still to fall. */
+function markSwing(b) {
+  if (!(b.hp > 0) || !G.enemies.includes(b)) return;
+  b.atkAt = G.t;
+  b.lunge = Math.max(b.lunge || 0, 0.3);
+  let to = 0;
+  for (const m of G.marks) if (m.caster === b && !m.fell && !m.done) to = Math.max(to, m.at);
+  b.markTo = to;
 }
 
 /** A mark falls on the party (and shows): the raiders on its tiles are struck. */
@@ -25878,11 +25909,12 @@ function yunitAnim(u, b) {
   // A set-form boss gathering a cast (a mechanic, a pattern's warning, a bolt, a blast): its magic motion until the blow falls
   // (a blow struck at once in the middle of it still swings: the attack row first).
   const cast = R.cast;
-  if (cast && !(b.atkAt !== undefined && (G.t - b.atkAt) * 1000 < (atk ? atk.n * atk.ms : 0))) {
+  if ((cast || (atk && atk.n > 1 && !STILL_ATK.has((b.m && b.m.id) || b.unit))) && !(b.atkAt !== undefined && (G.t - b.atkAt) * 1000 < (atk ? atk.n * atk.ms : 0))) {
     const el = castingOf(b, G.t);
     if (el !== null) {
-      o.a = cast;
-      o.f = castFrame(cast, el);
+      o.a = cast || atk;
+      // (no magic row: its attack row's first half, held at the raise — the blow's wind-up — till it lands; markSwing)
+      o.f = cast ? castFrame(cast, el) : Math.min(Math.max(0, (atk.n >> 1) - 1), Math.floor(el * 1000 / atk.ms));
       return o;
     }
   }

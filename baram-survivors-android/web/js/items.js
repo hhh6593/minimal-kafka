@@ -147,10 +147,18 @@ export function specialName(sp, cls) {
 // Armour, shields, helmets and capes: 15 / 17 (아이라바타's plain armour is 14 already).
 export const SPECIAL_RANK = { weapon: { cap: 14.5, top: 16 }, other: { cap: 15, top: 17 }, powerEdge: 3 };
 export const LATE_SPECIAL = { from: 16, under: 2 };
+// 레이드 장비 재정렬 (2026-12-08, 사용자 "레이드 장비는 너무 약해서 사실상 볼일이 없는 상태"): every raid's 진품 from 아그니 (L17) to
+// 심연 (L34) stood at the same cap — a weapon 14.5 / ★5 16, under every late craft (명품의 16.8, 사흉 16.2~18.2, 불멸 용무기 18.2).
+// Past RAID_LATE.from a raid's 진품 caps climb with its level (weapon +0.11, the rest +0.09 a level): 심연's weapon 16.5 / ★5 18,
+// its armour 16.6 / ★5 18.6 — a late raid's find worth wearing, still under the 불멸 용무기 and the 명품의 at ★5. The raid crafts
+// (레이드 투구·방패·망토) of those raids climb the same way (raidCraftUp).
+export const RAID_LATE = { from: 16, weapon: 0.11, other: 0.09 };
+const raidLateUp = (kind, lvl) => Math.max(0, (lvl || 0) - RAID_LATE.from) * (kind === 'weapon' ? RAID_LATE.weapon : RAID_LATE.other);
 function specialCaps(sp) {
   const c = SPECIAL_RANK[sp.kind === 'weapon' ? 'weapon' : 'other'];
   const cut = sp.kind === 'weapon' && (sp.opts || [sp.opt && sp.opt.id]).includes('power') ? SPECIAL_RANK.powerEdge : 0;
-  return { cap: c.cap - cut, top: c.top - cut };
+  const up = sp.raid ? raidLateUp(sp.kind, sp.rank) : 0;
+  return { cap: c.cap - cut + up, top: c.top - cut + up };
 }
 /** A special counts a rank above its base, and half a rank more for a 격 or a ward. */
 export function specialPower(sp, cls) {
@@ -171,6 +179,8 @@ export function specialPower(sp, cls) {
   // counted the line's last piece (파천비창 6 → 7.5), under the raids of its level by 5~7 ranks: twenty-two grounds whose
   // finds nobody wore. There a ground's special counts LATE_SPECIAL under the strongest raid of its level (L19~26: 12 → 13~13.5).
   if (!sp.raid && sp.rank >= LATE_SPECIAL.from) base = Math.max(base, raidPowAt(sp.rank) - LATE_SPECIAL.under);
+  // (레이드 장비 재정렬: a late raid's 진품 at its raised cap — its base piece no longer holds it under: RAID_LATE)
+  if (sp.raid && sp.rank > RAID_LATE.from) base = Math.max(base, specialCaps(sp).cap);
   return Math.min(specialCaps(sp).cap, base + 1 + (sp.gyeok || sp.ward ? 0.5 : 0));
 }
 /** The set power of the strongest raid of a level or below (0 below the first). */

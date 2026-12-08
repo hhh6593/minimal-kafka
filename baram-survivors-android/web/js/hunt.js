@@ -664,6 +664,7 @@ function slamTick() {
   mk.onFall = () => {
     if (!(by.hp > 0)) return;
     by.lunge = 0.3;
+    by.atkAt = A.G().t; // (모션 맞추기: the 강타 swings as it lands — its wind-up held till now, game.js yunitAnim)
     if (A.audio()) A.audio().play('hit', 'hit', 1, 0.7);
   };
   G.marks.push(mk);

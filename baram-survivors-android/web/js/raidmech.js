@@ -21,7 +21,7 @@
 // those who read it walk to where the solver (bestTile) says; the others do not, and take it. The hero is drawn into every one.
 // game.js: bossBrain calls tick (true while the boss is casting: no other blow), the ground and over passes draw, syncUlt the bar.
 
-import { wbTimeline, wbFx, WB_PHASES } from './worldboss.js';
+import { wbTimeline, wbFx, WB_PHASES, wbActAt } from './worldboss.js';
 import { tgReady, tgTiles, tgEdges, tgRing, tgBeam, tgFlash } from './telegraph.js';
 
 let A = null; // game.js internals (initRaidMech)
@@ -322,6 +322,7 @@ function cast(s, b, def) {
   b.bubble = { text: `${def.name}!`, t };
   if (def.line) A.bossLine(def.line);
   b.windup = m.at;
+  if (b.wb && def.anim) wbActAt(b, def.anim, def.then, t, m.at); // (「쟁」's world boss: the blow's own action, swung as it lands)
   A.audio().play('boss');
   hint(def);
   const k = def.t === 'zone' ? def.shape : def.t;
@@ -430,6 +431,8 @@ function zoneRun(m, s, share, after = null) {
 /** A zone falls: who stands on it is struck, and it shows (the theme's picture over it, a flash of its tiles). */
 function strike(s, z, share) {
   let hitN = 0;
+  // (모션 맞추기: the boss swings as its zone lands — its attack row, game.js yunitAnim; the world boss its own action, wbActAt)
+  if (s.b && s.b.hp > 0 && !s.b.wb) { s.b.atkAt = G().t; s.b.lunge = Math.max(s.b.lunge || 0, 0.3); }
   for (const m of bodies()) if (z.set.has(dk(m.tx, m.ty))) { hurt(m, share, 'mech'); hitN++; if (isHero(m)) noteHero(s, 'zone'); }
   s.stat.log.push(['zone', +G().t.toFixed(1), hitN]);
   // (보이는 칸 = 맞는 칸, 2026-12-06: the telegraph is already gone; the theme's 연 picture now covers exactly the zone's tiles)

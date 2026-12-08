@@ -2753,6 +2753,7 @@ function hit(W, src, t, dmg) {
     // (대항전·「쟁」: as on an AI of its strength, heroWarShare; what its own 방어·blink·보호막 cut kept to WAR_FAIR.cut, cutK.
     // It was heroHurtK · heroGearK by its 전투력 against its guild's: the same for a 1.5만 hero as for a 3만 one within a fifth.)
     let d = W.raid ? dmg / W.refHp * G.player.maxHp * 0.85 * (W.heroArmorK || 1) : heroWarShare(W, dmg) * G.player.maxHp;
+    if (!W.raid && !W.muhan) d *= topK(W); // (고수 견제: a hero over the field is hunted harder)
     // (warrank: many on it at once — a player steps out of a crowd as an AI falls back at its 20~30%: each blow while
     // n strike it within 2 s at 1 / (1 + WAR_FAIR.crowd × (n − 1)); one on one, the two alone, the fighter before it presses its
     // whole kit on it, ×WAR_FAIR.duel — the hero won every 1:1 of its own 전투력, 8 in 8, and fell twice an AI's count in a war.)
@@ -2917,6 +2918,16 @@ function credit(b, what, n) {
  *  W.refHp × its class's × W.heroPw), WAR_FAIR.hpK over it, and what hurtPlayer cuts off it
  *  again kept to WAR_FAIR.cut (heroCutTrack). It was dmg / refHp × 0.85 × √방어 × heroHurtK × heroGearK,
  *  the same share for a hero of 1.5만 and one of 3만 within a fifth: a 3.2만 hero beat a 7.6만 AI one to one 5 in 8. */
+// ---- 고수 견제 (2026-12-08, 사용자 "7만 이상이면 긴장감이 하나도 없어, AI 공격은 아프지도 않고 상태이상도 잘 모르겠어"):
+// a 13만 hero among guilds of about 8.5만 took 0.6 of an even fight's blows (its life as an AI of pw 1.3, lifeK, the foes at
+// 0.5~1.1) and stood at 76% after two minutes of fighting. Over the field (its 전투력 / the guilds' middle, W.fieldCp) the
+// other guilds go for it as a server's 랭커 is gone for: their blows on it ×gap^TOP.exp (at most TOP.max), their holds on it
+// come back sooner (holdImm ÷ that, never under TOP.immMin s). At or under the field: as before.
+const TOP = { exp: 0.8, max: 1.6, immMin: 2.2 };
+function topK(W) {
+  if (W.raid || W.muhan || !(W.fieldCp > 0) || !(W.heroCp > W.fieldCp)) return 1;
+  return Math.min(TOP.max, Math.pow(W.heroCp / W.fieldCp, TOP.exp));
+}
 function heroWarShare(W, dmg) {
   const G = A.G();
   // (쉼 없는 싸움: its life as an AI's of its strength, lifeK)
@@ -4000,6 +4011,7 @@ function applyPersonas(W) {
   // The field's middle: the mean 전투력 of the guilds' own means (each guild's strength is taken from it, below).
   const means = sides.map(t => plans[t].length ? plans[t].reduce((x, q) => x + q.cp, 0) / plans[t].length : 0).filter(x => x > 0);
   const fieldCp = means.length ? means.reduce((x, y) => x + y, 0) / means.length : W.heroCp;
+  W.fieldCp = fieldCp; // (고수 견제: topK)
   for (const team of sides) {
     const list = sideOf(team);
     const own = list.filter(b => !b.alt);
@@ -6164,7 +6176,7 @@ function afflict(W, src, t, kind, sec) {
     if (G.dead) return false;
     if (kind === 'stun' || kind === 'root') {
       if (G.t < (W.heroHoldImm || 0)) return false;
-      W.heroHoldImm = G.t + (kind === 'root' ? 1.2 : 0.8) + WAR_FAIR.holdImm;
+      W.heroHoldImm = G.t + (kind === 'root' ? 1.2 : 0.8) + Math.max(TOP.immMin, WAR_FAIR.holdImm / topK(W));
     }
     A.heroStatus(kind === 'root' ? 'freeze' : kind, src);
   } else {
@@ -6462,7 +6474,7 @@ function bindAce(W, b, t) {
 function bindHero(W, b) {
   const G = A.G();
   if (G.dead || G.t < (W.heroHoldImm || 0)) return false;
-  W.heroHoldImm = G.t + 0.8 + WAR_FAIR.holdImm;
+  W.heroHoldImm = G.t + 0.8 + Math.max(TOP.immMin, WAR_FAIR.holdImm / topK(W));
   A.heroStatus('stun', b);
   shout(W, b, '묶기');
   return true;
@@ -8677,6 +8689,9 @@ const JAENG = {
   sealBuff: 0.15, sealBuffT: 30, sealHold: 0.06, morale: 1.08, moraleTaken: 0.95, heroK: 0.85, afkK: 0.05, bossPw: 1.3,
   // The other guilds' mark on the hero (heroMark): its floor, and more while our guild leads the scores.
   heroMark: 1.6, heroLead: 0.4, hunters: 3,
+  // 잡몹 (jaengMob): life × the hero's unit W.U, a 정예 one in `champ` (life ×champK, bite ×champBite); a bite on the hero
+  // a share of its life (its 방어 still cuts it).
+  mob: { hp: 5, bite: 0.022, champ: 0.12, champK: 5, champBite: 1.6 },
 };
 /** The week's 「쟁」: its boss by the hero's 승급 (하급 ~6차, 중급 7~8차, 상급 9차), its arena by the boss. */
 export function jaengWeek(tier, week = gwoeWeek()) {
@@ -8880,7 +8895,9 @@ function bossTick(dt) {
     const cap = b ? 6 + 3 * (G.phase || 0) : 12;
     if (W.mobs.length - (b ? 1 : 0) < cap) {
       const at = mobSpot();
-      if (at) A.addEnemy(A.pickMonster(false), null, null, 0, at);
+      // (쟁 잡몹 2026-12-08: one in JAENG.mob.champ a 정예)
+      const champ = Math.random() < JAENG.mob.champ;
+      if (at) jaengMob(W, A.addEnemy(A.pickMonster(champ), champ ? 'champ' : null, champ ? { name: '정예', scale: 1.15 } : null, 0, at));
     }
   }
   if (!b && !W.bossDead && !W.bossFled && W.t >= JAENG.bossAt) bossEnter(W);
@@ -8895,6 +8912,15 @@ function bossTick(dt) {
   A.raidMarks();
 }
 
+/** A servant of the 「쟁」 at the field's strength: its life in the hero's unit (W.U), its bite on the hero a share of the
+ *  hero's life (it was the hunt's: 78 of life, 0.7% a bite — a 13만 hero's sweep felled one in 1.2 s, its bite unfelt). */
+function jaengMob(W, e) {
+  if (!e) return;
+  const M = JAENG.mob, k = e.kind === 'champ' || e.kind === 'mini' ? M.champK : e.kind === 'minion' ? 0.6 : 1;
+  e.jm = true;
+  e.hp = e.maxHp = W.U * M.hp * k * (0.85 + Math.random() * 0.3);
+  e.jbite = M.bite * (e.kind === 'champ' || e.kind === 'mini' ? M.champBite : 1);
+}
 /** A spot for a servant: about the boss's altar, on open ground, away from the camps. */
 function mobSpot() {
   const G = A.G(), W = G.war;
@@ -9007,6 +9033,7 @@ function bossDown(W, e, team) {
 const MOB_ATK = { timid: 2.4, normal: 1.6, fierce: 1.1 };
 function mobAct(e, dt) {
   const G = A.G(), W = G.war, p = G.player;
+  if (W.jaeng && !e.jm && e.kind !== 'boss' && !e.war) jaengMob(W, e); // (the boss's waves and 정예 too, not only bossTick's)
   e.cd -= dt;
   e.atk -= dt;
   if (W.over || e.guardT > G.t) return;
@@ -9040,7 +9067,7 @@ function mobAct(e, dt) {
       e.lunge = 0.15;
       e.atkAt = G.t;
       const boss = e.kind === 'boss';
-      if (tgt === p) A.hurtPlayer(boss ? e.dmg : e.dmg * 0.6, e, boss);
+      if (tgt === p) A.hurtPlayer(boss ? e.dmg : e.jbite ? p.maxHp * e.jbite : e.dmg * 0.6, e, boss);
       else {
         if (W.diag) W.diag.mobHits[tgt.team]++;
         raidHurt(tgt, boss ? tgt.maxHp * 0.16 * A.raidK() : tgt.maxHp * e.dmg * 0.6 * 0.8 / heroHpRef(W), e);
@@ -11439,7 +11466,7 @@ function stIcons(G, ctx, b, y) {
   if (b.despairT > G.t) on.push('despair');
   const slow = b.slow > 0;
   if (!on.length && !slow) return;
-  const n = on.length + (slow ? 1 : 0), w = 10;
+  const n = on.length + (slow ? 1 : 0), w = 14; // (고수 견제: 10 → 14, a pinned 지존 seen at a glance)
   let x = Math.round(b.x - (n * w + (n - 1)) / 2);
   for (const k of on) {
     const im = A.images[`hud/st_${ST_ICON[k]}.png`];

@@ -13,7 +13,7 @@
 //             special of that place: game.js rollSpecial)
 //   set       the 사신수 of a 무신 piece (MUSIN_SET: 갑옷 and 기운 of one 신수 worn together)
 
-import { CLASSES } from './data.js';
+import { CLASSES, RAIDS } from './data.js';
 import { MP_SET } from './myeongpum.js';
 
 const ALL = CLASSES.map(c => c.id);
@@ -91,6 +91,13 @@ export const ARMORY = [
   // 이계의 문 레이드 (2026-12-05, 레이드 기믹): its 이계의 핵 → 연's 용맹한 다크 임페리얼 검은날개 (803742, every class's 코디), now and then from the tower itself.
   { id: 'cr_cape_imperial', group: G_CAPE, kind: 'cape', legend: true, name: '다크 임페리얼 날개', look: '몰락자망토', base: each(803742), pow: 15, opt: 'boss', mats: { igyecore: 6, igye: 8, kalpa: 20, scroll: 2 }, gold: 32000, needs: 'raid_igye', dropFrom: ['raid_igye'] },
 ];
+// 레이드 장비 재정렬 (2026-12-08, items.js RAID_LATE): a late raid's own 투구·방패·망토 climb with its level as its 진품 do
+// (지옥 L27's 수라방패 14 → 15, 선계 L28's 비천투구 14 → 15.1), so the last raids' pieces are worn beside the late crafts.
+for (const a of ARMORY) {
+  if (![G_HELM, G_SHIELD, G_CAPE].includes(a.group)) continue;
+  const r = RAIDS.find(x => x.id === a.needs);
+  if (r && r.level > 16) a.pow = Math.round((a.pow + (r.level - 16) * 0.09) * 10) / 10;
+}
 
 // ---------------- 사신수 무신 방어구 (after the 신수's own raid, out of its 성물)
 for (const [s, n] of Object.entries(MUSIN_SETS)) {

@@ -161,6 +161,25 @@ export function wbAct(boss, anim, t, then) {
   return list.reduce((a, s) => a + specLen(w.ph, spec(s)), 0);
 }
 
+/**
+ * A blow's action timed to its landing (모션 맞추기 2026-12-08: wbAct was never called — the forms stood in their idle while their
+ * blows fell): its first frame held from the cast (the wind-up) until the action, played at its own pace, reaches WB_SWING of its
+ * length as the blow lands at `landAt`; then its `then`. A cast too short to hold: the action at once.
+ */
+const WB_SWING = 0.7;
+export function wbActAt(boss, anim, then, t, landAt) {
+  const w = boss.wb;
+  if (!w || w.cine || w.dead) return 0;
+  const sp = spec(anim), len = specLen(w.ph, sp);
+  if (!len) return 0;
+  const hold = landAt - t - len * WB_SWING, list = [];
+  if (hold > 0.05 && !sp.rev) list.push({ ...sp, to: (sp.from || 0) + 1, ms: hold * 1000 });
+  list.push(sp);
+  if (then) list.push(then);
+  play(boss, list, t);
+  return list.reduce((a, s) => a + specLen(w.ph, spec(s)), 0);
+}
+
 /** The boss's world-boss state, its first form standing up out of the sand. */
 export function wbStart(boss, t) {
   boss.wb = { ph: 0, q: [], cur: null, at: t, invTo: t + WB_PHASES[0].inv, cine: null, dead: false, alpha: 1 };
