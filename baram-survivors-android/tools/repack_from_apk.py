@@ -174,6 +174,7 @@ def main():
     ybgm_hq_add(gear, assets, man)
     ymuhancos_add(gear, assets)
     yspellfx_add(gear, assets)
+    yatkfx_add(gear, assets)
     floor_calm(assets)
     json.dump(man, open(mpath, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(f"replaced {len(old_o)} old 9차 sheets with {len(m['fx'])}")
@@ -678,6 +679,31 @@ def ymuhancos_add(gear, assets):
     shutil.copyfile(ip, os.path.join(out, "index.json"))
     print(f"{len(idx)} 무한장 발밑 빛 from ymuhancos_add")
 
+
+
+def yatkfx_add(gear, assets):
+    """무기·망토의 공격 모션 (2026-12-08): GEAR_DIR/yatkfx_add/ 아래 묶음마다(yeon: tools/yeon_spellfx.py atk — 연 프리팹의 휘두름
+    효과, sr: tools/stylroom_atkfx.py — 스타일룸 무기가 내려칠 때의 자국) 그림과 index.json. 묶음의 items와 by[직업][부위]를 합쳐
+    assets/yatkfx/index.json 하나로 (web/js/spellfx.js 공격 세트가 읽는다)."""
+    root = os.path.join(gear, "yatkfx_add")
+    if not os.path.isdir(root):
+        return
+    out = os.path.join(assets, "yatkfx")
+    os.makedirs(out, exist_ok=True)
+    res = {"items": {}, "by": {}}
+    for sub in sorted(os.listdir(root)):
+        ip = os.path.join(root, sub, "index.json")
+        if not os.path.isfile(ip):
+            continue
+        idx = json.load(open(ip, encoding="utf-8"))
+        for k, v in idx["items"].items():
+            shutil.copyfile(os.path.join(root, sub, v["file"]), os.path.join(out, v["file"]))
+            res["items"][k] = v
+        for cls, kinds in idx["by"].items():
+            for kind, m in kinds.items():
+                res["by"].setdefault(cls, {}).setdefault(kind, {}).update(m)
+    json.dump(res, open(os.path.join(out, "index.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    print(f"{len(res['items'])} 공격 모션 from yatkfx_add")
 
 
 def yspellfx_add(gear, assets):

@@ -61,10 +61,25 @@ def fit_weapon(mask, tmpl):
     return out, best[0]
 
 
-def swing_of(item, render, conf):
+BODY_MIN = 24
+
+
+def body_palette(render):
+    """맨몸 렌더의 색 전부(모든 방향·동작): 살·머리·속옷 (seorabeol_weapon_assets.body_palette와 같음)."""
+    pal = set()
+    for cd in range(4):
+        for mt in (1, 2, 3, 4):
+            for f in render(None, cd, mt):
+                pal |= set(map(tuple, f[f[..., 3] > 0][:, :3].tolist()))
+    return pal
+
+
+def swing_of(item, render, conf, bpal):
     """방향마다 (자국 RGBA를 원작 px로 자른 것, 그 왼위 모서리의 발에서의 자리, 몸 앞?) 또는 None."""
     pp, g, t, _ = sw.canon(item, render, conf)
     solid = pp[..., 3] > 0
+    # 무기의 색(서 있는 그림의 무기에만 있고 맨몸에는 없는 색): 내려치는 장에서 무기를 찾는 데 쓴다 — 자국 덩이에 끌려가지 않게
+    wpal = set(map(tuple, pp[solid][:, :3].tolist())) - bpal
     bb = sw.bbox(solid)
     if not bb:
         return {}
@@ -78,8 +93,16 @@ def swing_of(item, render, conf):
         piece, ob = sw.piece_pixels(it, ba)
         own = sw.in_palette(it, sw.skin_palette(ba)) & (it[..., 3] > 0)
         m = (piece[..., 3] > 0) & ~own
-        wmask, score = fit_weapon(m, tmpl)
-        sw_m = m & ~binary_dilation(wmask, iterations=2)
+        # 맨몸 색으로 된 큰 덩이(팔·머리카락이 움직여 생긴 차이)는 몸
+        lab, n = label(sw.in_palette(it, bpal) & m)
+        if n:
+            sizes = np.bincount(lab.ravel())
+            m &= ~np.isin(lab, [i for i in range(1, n + 1) if sizes[i] > BODY_MIN])
+        wm = m & sw.in_palette(it, wpal)
+        wmask, score = fit_weapon(wm if wm.sum() >= 10 else m, tmpl)
+        near = binary_dilation(wmask, iterations=2)
+        # 맞춘 자리 둘레의 무기 색도 무기(돌려 겹친 꼴이 한두 px 어긋난 것)
+        sw_m = m & ~near & ~(wm & binary_dilation(wmask, iterations=3))
         lab, n = label(sw_m)
         if n:
             sizes = np.bincount(lab.ravel())
@@ -140,13 +163,15 @@ def main():
         for k, v in json.load(open(os.path.join(HERE, f), encoding='utf-8')).items():
             if isinstance(v, dict) and v.get('mode') == 'weapon' and not v.get('trail') and (not only or k in only):
                 pieces[k] = v
+    bpal = body_palette(render)
     res = {'items': {}, 'by': {}}
     shots = []
     for piece, conf in pieces.items():
         try:
-            sws = swing_of(conf['item'], render, conf)
+            sws = swing_of(conf['item'], render, conf, bpal)
         except Exception as e:
-            print(piece, 'skip', e)
+            import traceback
+            print(piece, 'skip', repr(e), traceback.format_exc().strip().splitlines()[-3])
             continue
         print(piece, conf['item'], {d: v[3:] for d, v in sws.items()}, flush=True)
         if not sws:
