@@ -10,6 +10,9 @@ import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS, YE
 import { initWar, aiName, aiNameR, AI_TIER_INFO } from './war.js';
 import { mrFixCp, MR, MR_STYLES, mulberry, mrNew, mrAdvance, mrRanks, mrRankMap, mrOnline, mrGet, mrResult, mrNews, mrWeekKeys } from './muhanrank.js'; // 무한장 명예 순위: the roster
 import * as MhS from './muhanseason.js'; // 무한장 시즌제, 주말 토너먼트, 전용 외형
+import { HELMS as HELMS_ALL } from './items.js';
+import { CAPES as CAPES_ALL } from './capes.js';
+import * as Social from './social.js'; // 함께 사는 세상 (2026-12-09): 천하 소식, 내 소식, 귓속말
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the town's, the companions' words
 import { initHunt } from './hunt.js';
 import { initRaidMech } from './raidmech.js'; // 레이드 기믹 (2026-12-05): FF식 보스 타임라인
@@ -5304,6 +5307,7 @@ function openCraft(sink = null) {
     forgeOut = { t: 'ok', from: star, to: star + 1, name: dragon ? dragonName(cls.id, star + 1) : name, dragon };
     say(dragon ? `${dragonName(cls.id, star + 1)} 승급!` : `${name} ★${star + 1} 강화!`, 'sys');
     if (dragon || (csp && (!csp.craft || csp.craft.legend))) banner(dragon ? `승급 성공: ${dragonName(cls.id, star + 1)}` : `강화 성공: ${name} ★${star + 1}`);
+    if (!dragon && csp && star + 1 >= 4) Social.socialHero('star', { item: name, star: star + 1 }); // (천하 소식)
   };
   const dpow = r => Math.round(r * 10) / 10;
   head(`${cls.name}의 용무기`);
@@ -6563,7 +6567,7 @@ function frame(now) {
       update(dt * 0.35);
     } else update(dt);
   }
-  if (T && !G && !$('#town').hidden) updateTown(dt);
+  if (T && !G && !$('#town').hidden) { updateTown(dt); if (T.area !== MUHAN_HALL) Social.socialTick(dt, 'town'); }
   render(now / 1000);
   gfxWatch(now, dt);
   syncUlt();
@@ -6741,6 +6745,7 @@ function update(dt) {
   // 대항전 (war.js): the opening count holds the field.
   if (G.war && War.hold(dt)) return;
   G.t += dt;
+  if (!G.training) Social.socialTick(dt, G.war && !G.war.raid ? 'war' : 'hunt'); // 천하 소식, 귓속말 (social.js)
   const p = G.player;
   if (G.pace) Hunt.tick(dt); // 사냥 기믹: the tempo record, the boss's measure
   if (G.hunt || G.training || G.brks) brkTick(); // 부서지는 소품
@@ -11453,6 +11458,7 @@ function clearStage() {
     G.slowmo = 1.2;
     progress.raids = progress.raids || {};
     progress.raids[G.stage.id] = (progress.raids[G.stage.id] || 0) + 1;
+    if (progress.raids[G.stage.id] === 1) later(2.5, () => Social.socialHero('raidFirst', { raid: G.stage.name.replace(' 레이드', '') }));
     // A raid's spoils: pieces of its set (weapon, armor, shield) the hero does not have yet —
     // two from 삼두룡 up — beside the boss's own drops. With the set complete, any piece (a
     // second one sells, as always).
@@ -21254,7 +21260,7 @@ function wornTitle() {
 function titleMode() {
   if (!G || G.training) return null;
   const W = G.war;
-  if (W) return W.grand ? 'grand' : W.raid ? 'raid' : W.jaeng ? 'jaeng' : 'war';
+  if (W) return W.grand ? 'grand' : W.raid ? 'raid' : W.jaeng ? 'jaeng' : W.muhan ? 'muhan' : 'war';
   return G.stage.raid ? 'raid' : G.stage.jaeng ? 'jaeng' : 'hunt';
 }
 /** 1 + the worn title's share of a kind of effect here (titles.js TITLE_FX), else 1. */
@@ -21263,7 +21269,7 @@ function titleNow(kind) {
 }
 /** The worn title's share of the hero's blows where it works (one of these is the mode's: titleK gives 1 elsewhere). */
 function titleDmg(e) {
-  return titleNow('raid') * titleNow('jaeng') * titleNow('war') * titleNow('grandDmg') * titleNow('dmg') * titleNow('huntDmg')
+  return titleNow('raid') * titleNow('jaeng') * titleNow('war') * titleNow('grandDmg') * titleNow('dmg') * titleNow('huntDmg') * titleNow('muhan')
     * (e.kind === 'boss' ? titleNow('jaengBoss') * titleNow('bossDmg') : 1);
 }
 // ---------------------------------------------------------------- 요괴 도감 (codex.js; docs/9cha_rules.md "장비 밖의 성장")
@@ -21425,8 +21431,8 @@ let titleTab = 'all';
 const TITLE_TABS = [['all', '전체'], ['dmg', '피해'], ['hunt', '사냥'], ['fight', '전투'], ['lock', '아직 없는 칭호']];
 function titleTabOf(t) {
   const fx = titleDef(t).fx || {}, ks = Object.keys(fx);
-  return { dmg: ks.some(k => /dmg|Dmg|raid|jaeng|war/.test(k)), hunt: ks.some(k => FX_KIND[k] && FX_KIND[k].where === 'hunt'),
-    fight: ks.some(k => FX_KIND[k] && ['raid', 'jaeng', 'war', 'grand', 'any'].includes(FX_KIND[k].where)) };
+  return { dmg: ks.some(k => /dmg|Dmg|raid|jaeng|war|muhan/.test(k)), hunt: ks.some(k => FX_KIND[k] && FX_KIND[k].where.startsWith('hunt')),
+    fight: ks.some(k => FX_KIND[k] && ['raid', 'jaeng', 'war', 'grand', 'muhan', 'any'].includes(FX_KIND[k].where)) };
 }
 function openTitles() {
   const box = $('#trade-rows'), keep = box.scrollTop;
@@ -21557,6 +21563,7 @@ function openQuests() {
     row(`${q.text}`, `${bar(have, q.need)}, ${rewardText(q)}, 칭호 ${titleHtml(q.title, true)}${titleFxText(q.title) ? ` (${titleFxText(q.title)})` : ''}`, got ? '완료' : '받기', !got && have >= q.need, () => {
       done[q.id] = true;
       payReward(q, `의뢰 「${q.title}」`);
+      if (q.title) Social.socialHero('title', { title: q.title });
     }, !got && have >= q.need ? 'ready' : '');
   }
   // 위험도 도감 (PERIL): each ground's highest 위험도 conquered, the marks and the sets only it gives
@@ -24060,6 +24067,7 @@ function showResults(title) {
   // 공대 (war.js): the contribution, the tier and its coins, then the war's spotlight result.
   const RW = G.war && G.war.raid;
   if (RW) War.raidEnd(G.cleared && !G.war.wiped, title);
+  if (RW) socialAfterWar(G.war); // 함께 사는 세상 (social.js)
   gatherGear();
   G.over = true;
   // Whatever was open goes: the results are on top of nothing.
@@ -28885,6 +28893,26 @@ window.__fxCover = (g = 48) => {
   return { n, big, ids: ids.size, idl: [...ids], cover: c / on.length, shocks: (G.shocks || []).length, dark: Math.max(0, (G.darkUntil || 0) - G.t), shake: G.shake || 0 };
 };
 
+// 함께 사는 세상 (social.js): what the world's news is made of
+Social.socialInit({
+  say, josa, progress: () => progress, aiName,
+  fame: () => { // (heroFame reads the town's hero; in a hunt or a fight, the hero's class and 경지 alone)
+    if (T && T.cls) return heroFame();
+    const cls = G && G.cls, cp = cls ? combatPower(cls) : 0, i = FAME_TIERS.findIndex(([, c]) => cp >= cpScale(c));
+    return { cls: cls || { name: '협객' }, tierI: i < 0 ? 6 : i, guild: progress.war ? HERO_GUILD : null };
+  },
+  raids: () => RAIDS.filter(r => r.boss).map(r => ({ name: r.name.replace(' 레이드', ''), boss: r.boss.name })),
+  items: () => [...HELMS_ALL.map(h => h.name), ...CAPES_ALL.map(c => c.name)],
+  titles: () => Object.keys(TITLE_FX), guilds: () => [HERO_GUILD, ...RIVAL_GUILDS],
+});
+/** A fight's end (the raid's here, the 대항전·쟁's by war.js finish): its people remembered, a whisper or two later. */
+function socialAfterWar(W) {
+  try {
+    const R = W && W.result;
+    if (R && R.rows && !W.muhan) Social.socialAfter(W.raid ? 'raid' : W.grand ? 'grand' : W.jaeng ? 'jaeng' : 'war', R.rows, W.raid ? !!(G && G.cleared) : W.jaeng || W.grand ? R.place === 0 : R.win === 0, R.rank, W.teams && W.teams[1] && W.teams[1].name);
+  } catch (e) { console.error(e); }
+}
+window.__social = { news: Social.socialNews, state: Social.socialState, hero: Social.socialHero, after: Social.socialAfter }; // (test)
 // ---------------------------------------------------------------- 사신수 문파대항전 (war.js)
 // The war lives in war.js; these are the hunt's own pieces it builds on (the hero, its spells,
 // the grid, the effects, the screens). Kept together here so the two files merge apart.
@@ -28902,7 +28930,7 @@ const War = initWar({
   heroPicture, matPicture: id => { const im = matImage(id); return im ? im.src : ''; },
   // 공대 (the raid on the war's fighters)
   strike: allyStrike, auraK, bossSay, raidK: () => raidK(), RAID_LIMIT, RAID_BOSS_AT, raidPow: id => (RAID_GEAR[id] || { pow: 3 }).pow,
-  altName: c => (PARTY[c.id] ? PARTY[c.id].names[0] : c.name), raidFail: title => showResults(title),
+  altName: c => (PARTY[c.id] ? PARTY[c.id].names[0] : c.name), raidFail: title => showResults(title), socialAfter: W => socialAfterWar(W),
   // 「쟁」 (the world boss fought over by three guilds)
   RAIDS, bossBrain, raidMarks, addEnemy, pickMonster: champ => pickMonster(champ), leave, josa, emote,
   raidSet, raidTier, pickGear, bag: c => bag(c),

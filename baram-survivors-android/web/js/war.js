@@ -6950,6 +6950,7 @@ function finish(W, win, why) {
   // 주간 규칙으로 이긴 판: 성물 +1 (league.js WAR_RULES).
   if (won && W.rule && !W.grand) { pr.mats[matId] = (pr.mats[matId] || 0) + 1; }
   W.result = { win, why, tier, tierK, mats: W.grand ? 0 : mats + (won && W.rule ? 1 : 0), matId, gold, rank: rank + 1, rows, place, seals, sealsHave: pr.seals || 0 };
+  if (A.socialAfter) A.socialAfter(W); // 함께 사는 세상 (game.js social.js): 귓속말
   A.saveProgress();
   W.result.league = leagueAfter(W, place ? { place, placePts: GRAND_PLACE, label: W.def.name, tier } : { win: won, tier, short: !!W.def.short });
   G.over = true;
@@ -9750,6 +9751,7 @@ function finishJaeng(W, win, why) {
   const { tier, k: tierK } = tierOf(W, rows);
   const place = W.rank.indexOf(0);
   W.result = { win, why, tier, tierK, rank: rank + 1, rows, place, rewards: jaengRewards(W, place, tier) };
+  if (A.socialAfter) A.socialAfter(W); // 함께 사는 세상 (game.js social.js): 귓속말
   W.result.league = leagueAfter(W, { place: place + 1, tier });
   G.over = true;
   document.getElementById('levelup').hidden = true;
