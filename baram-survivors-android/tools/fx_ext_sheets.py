@@ -58,8 +58,8 @@ SPECS = {
     'xe_fire': ('ext_df/fx/f8.gif', (1, 15), 55, 150, '불꽃 터짐'),
     # ---- 10차 (2026-12-09, 사용자 "10차 전직을 추가하자 … 스킬이펙트로 쓸만한것들이 꽤나 보이던데"): 직업마다 둘.
     # 받은 GIF가 220ms로 느려 45~70ms로. 직업 색에 맞춰 돌린 것은 HUE (색상 이동, 채도 배).
-    'xt_skysword': ('ext_df/xoxd/p1355_1.gif', None, 70, 210, '붉은 하늘 검 (전사 천검강림)'),
-    'xt_bladestorm': ('ext_df/xoxd/p1355_5.gif', (0, 12), 45, 236, '검붉은 칼바람 (전사 혈풍난참)'),
+    'xt_heavensword': ('yeon:warrior_4th_03_3#280x300', None, None, 300, '연 전사 하늘의 거검과 검비 (전사 천검강림)'),
+    'xt_swordring': ('yeon:warrior_3rd_01', (6, 24), None, 200, '연 전사 검을 박아 둘레를 베는 검기 (전사 검풍난참)'),
     'xt_shadow': ('ext_df/xoxd/p1355_3.gif', None, 60, 96, '보랏빛 그림자 짐승 (도적 암영쇄혼)'),
     'xt_coil': ('ext_df/xoxd/p1355_7.gif', (1, 13), 55, 236, '보랏빛 촉수 소용돌이 (도적 흑영박쇄)'),
     'xt_thunderorb': ('ext_df/xoxd/p1355_2.gif', None, 90, 150, '푸른 번개 구슬 (주술사 벽력구)'),
@@ -69,10 +69,10 @@ SPECS = {
     'xt_windarrow': ('yeon:archer_wind_arrow_b', None, None, 200, '연 바람 화살 회오리 (궁사 선풍시)'),
     'xt_starfall': ('ext_df/xoxd/p1365_8.gif', None, 55, 170, '보랏빛 낙뢰 (궁사 낙성시)'),
     'xt_fang': ('ext_df/fx/f12.gif', (1, 13), 50, 150, '물빛 용의 이빨 (창술사 용아천공)'),
-    'xt_thunderdome': ('ext_df/xoxd/p1365_7.gif', (0, 5), 55, 236, '번개 조각 고리 (창술사 창룡뇌격)'),
-    'xt_darkbomb': ('ext_df/xoxd/p1355_4.gif', (0, 14), 55, 150, '검은 불 폭탄 (격투가 파천권)'),
+    'xt_sparkring': ('yeon:lancer_t_05_1', (3, 17), None, 200, '연 창술사 번개 조각 (창술사 창룡뇌격)'),
+    'xt_palm': ('yeon:fighter_4th_03_1', None, None, 300, '연 격투가 기의 손바닥 충격파 (격투가 파천권)'),
     'xt_goldring': ('ext_df/xoxd/p1365_2.gif', None, 50, 236, '금빛 고리 (격투가 금강파동)'),
-    'xt_voidflame': ('ext_df/xoxd/p1365_3.gif', None, 55, 150, '푸른 혼불 (마도사 마력붕괴)'),
+    'xt_rune': ('yeon:warlock_boundary_break_hit', None, None, 150, '연 마도사 결계가 깨지는 금빛 문양 (마도사 마력붕괴)'),
     'xt_crystal': ('ext_df/fx/f4.gif', (1, 20), 45, 90, '보랏빛 결정 가시 (마도사 비전결정)'),
     'xt_dragon': ('yeon:celestial_thunderdragon_03', None, None, 300, '연 뇌룡 (천인 뇌룡승천)'),
     'xt_halo': ('ext_df/hell/h7.gif', None, 40, 168, '금빛 천륜 (천인 천륜)'),
@@ -165,10 +165,16 @@ def resize(a, k):
 def load_yeon(gear, name):
     """연's own effect, rendered by tools/yeon_skills.py (GEAR_DIR/ext_yeon/<name>.png strip + index.json): frames, ms."""
     d = os.path.join(gear, 'ext_yeon')
+    name, _, cut = name.partition('#')  # ('이름#가로x세로': 칸 가운데만 — 검비 한가운데의 거검이 작게 묻히지 않게)
     e = json.load(open(os.path.join(d, 'index.json')))[name]
     w, h = e['cell']
     st = np.asarray(Image.open(os.path.join(d, name + '.png')).convert('RGBA')).astype(np.float32)
-    return [st[:h, i * w:(i + 1) * w] for i in range(e['n'])], e['ms']
+    fr = [st[:h, i * w:(i + 1) * w] for i in range(e['n'])]
+    if cut:
+        cw, ch = (int(v) for v in cut.split('x'))
+        x0, y0 = max(0, (w - cw) // 2), max(0, (h - ch) // 2)
+        fr = [a[y0:y0 + ch, x0:x0 + cw] for a in fr]
+    return fr, e['ms']
 
 
 def pace(n, ms):

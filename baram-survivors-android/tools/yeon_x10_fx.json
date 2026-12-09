@@ -19,5 +19,20 @@
  },
  "archer_wind_arrow_b": {
   "prefab": "Skill_Effect_Archer_Wind_Arrow_b"
+ },
+ "warrior_4th_03_3": {
+  "prefab": "Skill_Effect_Warrior_4th_03_3"
+ },
+ "warrior_3rd_01": {
+  "prefab": "Skill_Effect_Warrior_3rd_01"
+ },
+ "fighter_4th_03_1": {
+  "prefab": "Skill_Effect_Fighter_4th_03_1"
+ },
+ "lancer_t_05_1": {
+  "prefab": "Skill_Effect_Lancer_T_05-1"
+ },
+ "warlock_boundary_break_hit": {
+  "prefab": "Skill_Effect_Warlock_Boundary_Break_Hit"
  }
 }

@@ -225,7 +225,13 @@ MAP = {
 
 # The clips the game uses that the last APK's build does not carry: made on their own (--add) into
 # GEAR_DIR/ysfx_add/sfx/, which tools/repack_from_apk.py ysfx_add() merges into assets/audio/sfx as OGG.
-ADD_SFX = ['sfx_bat_critical_mon']
+ADD_SFX = ['sfx_bat_critical_mon',
+           # 10차 기술 (2026-12-09, 사용자 "10차 스킬의 사운드도 이상하고"): 전용 소리가 없어 기술 공용 소리가 나던 것에 직업별 연 소리
+           'SFX_Warrior_4th_03_1', 'SFX_Warrior_5th_2_3', 'SFX_Thief_5th_3_6', 'SFX_Thief_4th_03_1', 'SFX_Magician_4th_02_2_3',
+           'SFX_Common_Ice_Break_L_2', 'SFX_Shaman_3rd_01_2', 'SFX_Common_Water_Whoosh_1', 'SFX_Archer_WindArrow',
+           'SFX_Archer_LightningCharge', 'SFX_Lancer_F_07', 'SFX_Lancer_T_05_1', 'SFX_Common_WhitePalm_Hit',
+           'SFX_Warlock_FrenzyOrbIce', 'SFX_Celestial_4th_SoulField',
+           'SFX_Dokkaebi_5th_Jwibulnori_Hit_2', 'SFX_Common_Explosion_3']
 
 
 def add_sfx(src, out, clips=None):
