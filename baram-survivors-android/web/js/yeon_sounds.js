@@ -611,7 +611,8 @@ export const YEON_RAID_BGM = {
  "raid_abyss": "BGM_Raid_Hell_3rdBoss",
  "raid_igye": "nx_23_Burning_the_passion",
  "raid_otake": "BGM_Raid_NewJapan_2ndBoss",
- "raid_choou": "BGM_Raid_NewJapan_4thBoss"
+ "raid_choou": "BGM_Raid_NewJapan_4thBoss",
+ "raid_vasuki": "BGM_Raid_China_3rdBoss_56"
 };
 
 // 효과음 겹침 (사용자 2026-11-28): sounds the build carries in several takes of the same thing (연's own numbered takes,

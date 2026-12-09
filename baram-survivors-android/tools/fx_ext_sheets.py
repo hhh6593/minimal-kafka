@@ -54,6 +54,39 @@ SPECS = {
     'xe_stone': ('ext_df/fx/f6.gif', (1, 15), 50, 168, '갈색 돌 고리'),
     # 도깨비 귀화폭염: 보랏빛 구슬 → 불꽃 터짐 → 연기 (3칸)
     'xe_fire': ('ext_df/fx/f8.gif', (1, 15), 55, 150, '불꽃 터짐'),
+    # ---- 10차 (2026-12-09, 사용자 "10차 전직을 추가하자 … 스킬이펙트로 쓸만한것들이 꽤나 보이던데"): 직업마다 둘.
+    # 받은 GIF가 220ms로 느려 45~70ms로. 직업 색에 맞춰 돌린 것은 HUE (색상 이동, 채도 배).
+    'xt_skysword': ('ext_df/xoxd/p1355_1.gif', None, 70, 210, '붉은 하늘 검 (전사 천검강림)'),
+    'xt_bladestorm': ('ext_df/xoxd/p1355_5.gif', (0, 12), 45, 236, '검붉은 칼바람 (전사 혈풍난참)'),
+    'xt_shadow': ('ext_df/xoxd/p1355_3.gif', None, 60, 96, '보랏빛 그림자 짐승 (도적 암영쇄혼)'),
+    'xt_coil': ('ext_df/xoxd/p1355_7.gif', (1, 13), 55, 236, '보랏빛 촉수 소용돌이 (도적 흑영박쇄)'),
+    'xt_thunderorb': ('ext_df/xoxd/p1355_2.gif', None, 90, 150, '푸른 번개 구슬 (주술사 뇌정천벌)'),
+    'xt_icecircle': ('ext_df/xoxd/p1365_1.gif', None, 55, 236, '푸른 법진 (주술사 빙뢰법진)'),
+    'xt_spirit': ('ext_df/xoxd/p1365_6.gif', None, 55, 170, '금빛 벼락 (도사 성령강림)'),
+    'xt_bubble': ('ext_df/fx/f11.gif', (1, 24), 50, 168, '물의 막 (도사 정화수막)'),
+    'xt_goldink': ('ext_df/xoxd/p1355_8.gif', None, 50, 288, '금빛 화살 줄기 (궁사 금오관일시)'),
+    'xt_starfall': ('ext_df/xoxd/p1365_8.gif', None, 55, 170, '보랏빛 낙뢰 (궁사 낙성시)'),
+    'xt_fang': ('ext_df/fx/f12.gif', (1, 13), 50, 150, '물빛 용의 이빨 (창술사 용아천공)'),
+    'xt_thunderdome': ('ext_df/xoxd/p1365_7.gif', (0, 5), 55, 236, '번개 조각 고리 (창술사 창룡뇌격)'),
+    'xt_darkbomb': ('ext_df/xoxd/p1355_4.gif', (0, 14), 55, 150, '검은 불 폭탄 (격투가 파천권)'),
+    'xt_goldring': ('ext_df/xoxd/p1365_2.gif', None, 50, 236, '금빛 고리 (격투가 금강파동)'),
+    'xt_voidflame': ('ext_df/xoxd/p1365_3.gif', None, 55, 150, '푸른 혼불 (마도사 마력붕괴)'),
+    'xt_crystal': ('ext_df/fx/f4.gif', (1, 20), 45, 90, '보랏빛 결정 가시 (마도사 비전결정)'),
+    'xt_pinkbeam': ('ext_df/xoxd/p1355_6.gif', None, 55, 170, '분홍 빛기둥 (천인 천녀강림)'),
+    'xt_halo': ('ext_df/hell/h7.gif', None, 40, 168, '금빛 천륜 (천인 천륜)'),
+    'xt_hellfire': ('ext_df/xoxd/p1355_1.gif', None, 60, 170, '푸른 도깨비불 기둥 (도깨비 염라귀화)'),
+    'xt_greencircle': ('ext_df/xoxd/p1365_1.gif', None, 55, 236, '푸른빛 도깨비 방진 (도깨비 귀문방진)'),
+    'xt_bloodink': ('ext_df/xoxd/p1355_8.gif', None, 50, 288, '검붉은 먹 칼날 (차사 혈묵참)'),
+    'xt_redgate': ('ext_df/xoxd/p1355_3.gif', None, 60, 236, '검붉은 명계의 문 (차사 명계개문)'),
+}
+# 색 돌리기 (색상 이동 0..1, 채도 배): 직업의 빛깔로.
+HUE = {
+    'xt_spirit': (0.47, 1.2),        # 푸른 벼락 → 금빛
+    'xt_hellfire': (0.58, 1.1),      # 붉은 불기둥 → 푸른 도깨비불
+    'xt_goldink': (0.11, 1.5, 2.6),  # 검붉은 먹 → 금빛 (밝게)
+    'xt_goldring': (0.47, 1.3),      # 푸른 고리 → 금빛
+    'xt_greencircle': (0.8, 1.1),    # 푸른 법진 → 청록
+    'xt_redgate': (0.27, 1.2),       # 보랏빛 → 검붉은
 }
 
 
@@ -99,6 +132,27 @@ def tone(a):
     return out
 
 
+def hue(a, dh, sk, gain=1.0):
+    """Hue turned by dh (0..1) and saturation ×sk, the alpha kept."""
+    rgb = a[..., :3] / 255
+    mx, mn = rgb.max(-1), rgb.min(-1)
+    d = np.maximum(mx - mn, 1e-6)
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    h = np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) / 6
+    h = (h + dh) % 1
+    s = np.clip(np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0) * sk, 0, 1)
+    v = np.clip(mx * gain, 0, 1)
+    i = (np.floor(h * 6) % 6).astype(int)
+    f = h * 6 - np.floor(h * 6)
+    p, q, t = v * (1 - s), v * (1 - f * s), v * (1 - (1 - f) * s)
+    R = np.choose(i, [v, q, p, p, t, v])
+    G = np.choose(i, [t, v, v, q, p, p])
+    B = np.choose(i, [p, p, t, v, v, q])
+    out = a.copy()
+    out[..., :3] = np.dstack([R, G, B]) * 255
+    return out
+
+
 def resize(a, k):
     h, w = a.shape[:2]
     nw, nh = max(1, round(w * k)), max(1, round(h * k))
@@ -119,6 +173,8 @@ def build(gear, fid, spec):
     elif rng:
         fr = fr[rng[0]:rng[1]]
     fr = [tone(unwhite(a)) for a in fr]
+    if fid in HUE:
+        fr = [hue(a, *HUE[fid]) for a in fr]
     # the union box of what the frames draw
     m = np.zeros(fr[0].shape[:2], bool)
     for a in fr:

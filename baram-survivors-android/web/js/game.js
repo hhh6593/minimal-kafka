@@ -7004,7 +7004,7 @@ const BAL = {
     // (성장 로드맵 점검 2026-12-05, 사용자 "7만대 전투력에서 사실상 그 다음 단계 진입이 어려움. 사흉수 마지막 단계를 못 가니 그 윗 암흑왕에 도달하지
     // 못해"): the 사흉수의 땅 were made for 16.1~16.9 — 사흉 2단 (16.2·★5 17.2), which only the 사흉수 레이드 behind 혼돈의 명부도 gives:
     // the best gear before it (사흉 1단 ★5 16, 환웅 6성) fell there 3 runs in 4. Now each for the gear the grounds before it give.
-    byId: { sh_rift: 15, sh_beach: 15.3, sh_grave: 15.6, sh_afterlife: 15.9, bg_strange: 18.4, bg_black: 18.8, bg_bizarre: 19.1, bg_soulsea: 19.3 } }, // (백귀야행: 신화 ★1 → ★4) // (city: 이계의 도시 땅 — its own gear 우주레이저건 15.6·우주복 16, a rank and more under the 사흉 땅 of its level: 도심 전사 이계 장비 3/5 쓰러짐)
+    byId: { sh_rift: 15, sh_beach: 15.3, sh_grave: 15.6, sh_afterlife: 15.9, bg_strange: 18.4, bg_black: 18.8, bg_bizarre: 19.1, bg_soulsea: 19.3, in_sandstorm: 19.5, in_svarga: 19.7, in_shiva: 19.9 } }, // (백귀야행: 신화 ★1 → ★4) // (city: 이계의 도시 땅 — its own gear 우주레이저건 15.6·우주복 16, a rank and more under the 사흉 땅 of its level: 도심 전사 이계 장비 3/5 쓰러짐)
   // 사냥 개편 (2026-12-04, 사용자 "몬스터 개체 수를 줄이고 피통을 늘려서 좀 더 타격감 있는 느낌 … 장비 스펙이 쎄질수록 빨리 죽이긴"):
   // the field's floor ×n (fewer, and fewer to draw), each plain one ×hp, champions·leaders ×eliteHp; each kill's experience, gold,
   // potions and gauge ×1/n (hunt.js rewardK) so the pace a minute holds. The gear curve (GEAR_PERF) does the shredding.
@@ -7020,8 +7020,8 @@ const BAL = {
     // (권장 재조정 2026-12-05, 사용자 "전사라서 그런지 몰라도 타격 맞아도 별로 아프지도 않고": 천축·서라벌은 권장 전투력에서 잡몹 2.5대, 맞는 한 대가
     //  체력의 4~6%, 최저 체력 57% — 같은 권장의 이계 도심(5.7대, 8.5%)보다 한참 쉬웠다. 두께 천축 1.4·서라벌 1.6, 무는 힘 ×bite)
     in_oasis: 1.4, in_naga: 1.4, in_deva: 1.4, sr_toham: 1.6, sr_hwangnyong: 1.6, sr_wolseong: 1.6,
-    bg_strange: 1.6, bg_black: 1.6, bg_bizarre: 1.6, bg_soulsea: 1.5 }, dmg: 0.75, // (백귀야행 2026-12-09: 서라벌만큼, 등급(rank.byId 18.4~19.3)이 장비 곡선을 따라감)
-    bite: { in_oasis: 1.1, in_naga: 1.1, in_deva: 1.1, sr_toham: 1.2, sr_hwangnyong: 1.2, sr_wolseong: 1.2, bg_strange: 1.2, bg_black: 1.2, bg_bizarre: 1.2, bg_soulsea: 1.2 } },
+    bg_strange: 1.6, bg_black: 1.6, bg_bizarre: 1.6, bg_soulsea: 1.5, in_sandstorm: 1.5, in_svarga: 1.55, in_shiva: 1.5 }, dmg: 0.75, // (백귀야행 2026-12-09: 서라벌만큼, 등급(rank.byId 18.4~19.3)이 장비 곡선을 따라감)
+    bite: { in_oasis: 1.1, in_naga: 1.1, in_deva: 1.1, sr_toham: 1.2, sr_hwangnyong: 1.2, sr_wolseong: 1.2, bg_strange: 1.2, bg_black: 1.2, bg_bizarre: 1.2, bg_soulsea: 1.2, in_sandstorm: 1.15, in_svarga: 1.2, in_shiva: 1.15 } },
 };
 // (GEAR_PERF·gearPerf·gearPerfHp·cpScale: items.js — war.js reads the same 전투력 scale)
 /** The rank a ground is made for (0: none — the grounds' own drops). */
@@ -7314,7 +7314,8 @@ function buildIds(cls, start) {
   const open = Object.entries(SKILLS).filter(([id, d]) => fits(id, d) && !d.evolved && d.cls === cls);
   if (cls === 'poet') open.filter(([, d]) => d.kind === 'heal').sort((a, b) => skillReq(b[1]) - skillReq(a[1])).slice(0, 2).forEach(([id]) => add(id));
   // (9차 스킬 개편: an open 9차 set comes whole — its 보조 공격 and 아우라 strike by themselves.)
-  open.filter(([, d]) => d.promo === 9).forEach(([id]) => add(id));
+  // (10차, 2026-12-09: 10차 둘이 먼저, 그다음 9차 묶음)
+  open.filter(([, d]) => d.promo >= 9).sort((a, b) => b[1].promo - a[1].promo).forEach(([id]) => add(id));
   // (직업 특성: the skill its trait rides on — 차사 진섬'연 and 연환 — in every fight's kit)
   if (CLASS_TRAIT[cls] && CLASS_TRAIT[cls].sig) [].concat(CLASS_TRAIT[cls].sig).forEach(add);
   tierKit(cls, promo).forEach(add);
@@ -7605,6 +7606,7 @@ const BOSS_MOVES = {
   sr_toham: ['charge', 'charge'], sr_hwangnyong: ['leap', 'blink'], sr_wolseong: ['blink', 'leap'],
   bg_strange: ['charge', 'leap'], bg_black: ['blink', 'charge'], bg_bizarre: ['leap', 'charge'], bg_soulsea: ['blink', 'leap'], // 백귀야행 (2026-12-09)
   raid_otake: ['blink', 'charge'], raid_choou: ['leap', 'blink'],
+  in_sandstorm: ['charge', 'leap'], in_svarga: ['blink', 'blink'], in_shiva: ['leap', 'charge'], raid_vasuki: ['charge', 'leap'], // 천축 깊은 곳 (2026-12-09)
 };
 function bossMovesOf() {
   return BOSS_MOVES[G.stage.id] || ((G.boss && G.boss.scale || 1.4) >= 1.6 ? ['leap', 'charge'] : ['charge', 'blink']);
@@ -7690,6 +7692,7 @@ const BOSS_SIGNATURE = {
   raid_abyss: { name: '피의 대의식', seq: ['abyssedge', 'bonecage', 'lava'] },
   raid_otake: { name: '삼명검 난무', seq: ['blades', 'iai', 'thunder'] }, // 백귀야행 (2026-12-09)
   raid_choou: { name: '만개한 정원', seq: ['roots', 'seeds', 'spines'] },
+  raid_vasuki: { name: '할라할라', seq: ['venom', 'coil', 'venom'] }, // 천축 깊은 곳 (2026-12-09)
 };
 function bossSignatureOf() {
   const s = BOSS_SIGNATURE[G.stage.id];
@@ -23587,7 +23590,7 @@ function drawCards() {
   for (const [id, d] of Object.entries(SKILLS)) {
     if (!d.pre || !mine(id) || d.evolved || skillReq(d) > lvl || have(id)) continue;
     if (d.promo && promoOf(G.cls.id) < d.promo) continue;
-    const from = G.skills.find(x => x.id === d.pre[0]) || (d.promo === 9 ? lineHeld(d) : null);
+    const from = G.skills.find(x => x.id === d.pre[0]) || (d.promo >= 9 ? lineHeld(d) : null);
     if (!from || from.lv < INHERIT_LV) continue;
     opts.push({ type: 'skill', id, lv: Math.max(1, Math.min(from.lv, levelCap(id))), from: from.id, w: 3.5 + 0.25 * (d.promo || 0) });
   }
@@ -23606,14 +23609,16 @@ function drawCards() {
   // in the place of its weakest spell (a 계승: its slot and its 단). A 9차 hero (Lv 15 in a run: skillReq)
   // ended most hunts with none of them: they came only by their lines, rarely held, the slots full by Lv 20.
   if (promoOf(G.cls.id) >= 9) {
-    const open9 = Object.entries(SKILLS).filter(([id, d]) => d.cls === G.cls.id && d.promo === 9 && !d.evolved && d.kind !== 'ult'
+    // (10차 2026-12-09: 9차·10차 기술 모두, 10차가 열려 있으면 열에 여섯은 10차)
+    const open9 = Object.entries(SKILLS).filter(([id, d]) => d.cls === G.cls.id && d.promo >= 9 && d.promo <= promoOf(G.cls.id) && !d.evolved && d.kind !== 'ult'
       && skillReq(d) <= lvl && !have(id) && !opts.some(o => o.id === id));
-    if (open9.length) {
-      const [id] = open9[Math.floor(Math.random() * open9.length)];
+    const open10 = open9.filter(([, d]) => d.promo >= 10), deal = open10.length && Math.random() < 0.6 ? open10 : open9;
+    if (deal.length) {
+      const [id] = deal[Math.floor(Math.random() * deal.length)];
       if (G.skills.length < MAX_SKILLS) opts.push({ type: 'skill', id, lv: 1, w: 4.75 });
       else {
         const rank = x => (SKILLS[x.id].promo || 0) * 10 + x.lv;
-        const from = G.skills.filter(x => SKILLS[x.id].promo !== 9 && !SKILLS[x.id].evolved && SKILLS[x.id].kind !== 'ult'
+        const from = G.skills.filter(x => (SKILLS[x.id].promo || 0) < 9 && !SKILLS[x.id].evolved && SKILLS[x.id].kind !== 'ult'
           && SKILLS[x.id].kind !== 'heal' && SIGNATURE[G.cls.id] !== x.id).sort((a, b) => rank(a) - rank(b))[0];
         if (from) opts.push({ type: 'skill', id, lv: Math.max(1, Math.min(from.lv, levelCap(id))), from: from.id, w: 4 });
       }

@@ -1916,6 +1916,96 @@ for (const [id, o] of Object.entries(S9X)) {
   if (!BRANCHES[rest.cls][branch].ids.includes(id)) BRANCHES[rest.cls][branch].ids.push(id);
 }
 
+// 9차 추가 기술의 겨냥 (2026-12-09): spot10은 def.pick('strong' 가장 강한, 'dense' 가장 많은 곳)으로 고르는데 위 표는 ck만 적어(그것도 뒤의 ck가
+// 앞을 덮어) 설명의 '가장 강한 몬스터(보스 먼저)', '가장 많은 곳'이 가까운 몬스터로 떨어졌다. 설명대로 (보이는 것 = 맞는 것).
+Object.assign(SKILLS.w_pacheon, { pick: 'strong' });
+Object.assign(SKILLS.rp_myeongbu, { pick: 'strong' });
+Object.assign(SKILLS.cl_cheonroe, { pick: 'dense' });
+Object.assign(SKILLS.dk_gwihwa, { pick: 'dense' });
+
+// ================================================================ 10차 (2026-12-09, 사용자 "컨텐츠가 늘어난만큼 10차 전직을 추가하자 아까보여준거보니까
+// 스킬이펙트로 쓸만한것들이 꽤나 보이던데"): 승급은 천축 깊은 곳의 끝 '시바의 불길 성소'(PROMO_AT). 직업마다 둘, 9차 추가 기술과 같은 동작
+// (game.js X10_KINDS ring10·spot10·line10: 그린 모양 = 맞는 범위), 그 직업 9차보다 한 칸 위(피해 약 1.2배, 범위 한 칸 더 또는 대상 하나 더).
+// 그림: 사용자가 상호 사용허락을 받아 가져온 효과(GEAR_DIR/ext_df/xoxd p1355·p1365, fx/f4·f11·f12, hell/h7)를 가공한 시트 fx "xt_*"
+// (tools/fx_ext_sheets.py: 흰 바탕 빼기, 연 색 맞춤, 맞는 범위 크기, 220ms → 40~90ms, 직업 빛깔로 색 돌리기 HUE).
+// 계승: 그 계열의 9차 기술(pre)이 2단이면 그 자리를 이어받고, 계열이 없으면 레벨업 카드로 (game.js 9차·10차 카드).
+const S10 = {
+  w_cheongeom: { name: '천검강림', kind: 'spot10', pick: 'strong', fx: 'xt_skysword', range: 5, tiles: 2.6, splash: 0.6, hitAt: 0.3, dmg: 130, cd: 6, stun: 1,
+    heavy: true, fxHit: 'h_hit_tiger', ck: 'strike', pre: 'w_pacheon', branch: 2,
+    desc: '다섯 칸 안의 가장 강한 몬스터(보스 먼저) 위로 하늘의 붉은 검을 내리꽂는다. 검이 박힌 둘레의 몬스터도 반 넘게 베이고 잠시 기절한다' },
+  w_hyeolpung: { name: '혈풍난참', kind: 'ring10', at: 'self', fx: 'xt_bladestorm', radius: 2, flat: 0.75, hitAt: 0.42, dmg: 70, cd: 6,
+    heavy: true, fxHit: 'h_ml_slash', ck: 'nova', pre: 'w_cheongwol', branch: 1,
+    desc: '검붉은 칼날을 땅에 박아 몸 둘레 두 칸에 피바람을 일으킨다. 칼바람이 터지며 그 안의 몬스터를 모두 벤다' },
+  r_amyeong: { name: '암영쇄혼', kind: 'spot10', fx: 'xt_shadow', n: 4, range: 4, tiles: 1.6, step: 0.07, hitAt: 0.18, again: 0.2, againK: 0.5, dmg: 52, cd: 3,
+    pifxCast: 'k_r_stealth', fxHit: 'h_ml_cross', ck: 'strike', pre: 'r_jajeong', branch: 0,
+    desc: '네 칸 안의 가까운 몬스터 넷에게 보랏빛 그림자 짐승을 덮씌운다. 짐승이 혼을 물어뜯어 곧이어 한 번 더 베인다' },
+  r_heugyeong: { name: '흑영박쇄', kind: 'ring10', at: 'dense', fx: 'xt_coil', range: 5, radius: 2, flat: 0.75, pull: true, hitAt: 0.35, dmg: 72, cd: 8, stun: 1,
+    heavy: true, fxHit: 'h_ml_slash', ck: 'nova', pre: 'r_chainstar', branch: 1,
+    desc: '다섯 칸 안 몬스터가 가장 많은 곳(5×5)에 보랏빛 그림자 촉수를 풀어 가운데로 끌어당기고, 조여 베어 잠시 묶는다' },
+  m_noejeong: { name: '뇌정천벌', kind: 'spot10', pick: 'dense', fx: 'xt_thunderorb', range: 6, tiles: 3, splash: 0.75, hitAt: 0.2, dmg: 88, cd: 5, slow: 1,
+    pifxCast: 'k_u_m_seal', fxHit: 'h_hit_light', heavy: true, ck: 'strike', pre: 'm_noejeon', branch: 1,
+    desc: '여섯 칸 안 몬스터가 가장 많은 곳에 푸른 번개 구슬을 떨어뜨린다. 구슬이 터지며 둘레 한 칸의 몬스터를 치고 느리게 한다' },
+  m_binglae: { name: '빙뢰법진', kind: 'ring10', at: 'dense', fx: 'xt_icecircle', range: 5, radius: 2, flat: 0.8, hitAt: 0.25, dmg: 66, cd: 7, slow: 2,
+    fxCast: 'k_u_m_seal', fxHit: 'h_hit_light', ck: 'nova', pre: 'm_hwanyeong', branch: 2,
+    desc: '다섯 칸 안 몬스터가 가장 많은 곳에 푸른 법진(5×5)을 펼친다. 법진 안의 몬스터를 치고 오래 느리게 한다' },
+  p_seongryeong: { name: '성령강림', kind: 'spot10', pick: 'dense', fx: 'xt_spirit', range: 5, tiles: 2.4, splash: 0.7, hitAt: 0.1, dmg: 84, cd: 5,
+    fxHit: 'h_hit_light', fxAfter: 'k_u_p_sparkle', heavy: true, ck: 'strike', pre: 'p_thunderbomb', branch: 1,
+    desc: '다섯 칸 안 몬스터가 가장 많은 곳에 하늘의 금빛 벼락을 내린다. 벼락이 감도는 둘레의 몬스터도 크게 맞는다' },
+  p_jeonghwa: { name: '정화수막', kind: 'ring10', at: 'self', fx: 'xt_bubble', radius: 1, flat: 0.85, hitAt: 0.6, dmg: 64, cd: 7, slow: 2,
+    fxCast: 'k_u_p_seal', fxHit: 'h_hit_light', ck: 'nova', pre: 'p_yeonhwa', branch: 2,
+    desc: '몸 둘레에 물의 법진을 그려 맑은 물의 막을 세운다. 막이 덮는 둘레 한 칸의 몬스터를 치고 오래 느리게 한다' },
+  a_geumo: { name: '금오관일시', kind: 'line10', fx: 'xt_goldink', depth: 7, hitAt: 0.1, dmg: 58, cd: 3,
+    fxCast: 'k_x_a_eagle_cast', fxHit: 'h_hit_attack', ck: 'line', pre: 'a_ssangseong', branch: 0,
+    desc: '몬스터가 가장 많이 선 쪽으로 금빛 까마귀의 화살을 쏘아 일곱 칸을 꿰뚫는다' },
+  a_nakseong: { name: '낙성시', kind: 'spot10', fx: 'xt_starfall', n: 3, range: 7, tiles: 1.6, step: 0.1, hitAt: 0.11, dmg: 56, cd: 3.5, stun: 0.5,
+    fxHit: 'h_hit_light', ck: 'strike', pre: 'a_cheongung', branch: 1,
+    desc: '하늘로 쏜 화살이 별똥별처럼 보랏빛 벼락이 되어 일곱 칸 안의 가까운 몬스터 셋에게 떨어진다. 맞은 몬스터는 잠시 멈춘다' },
+  l_yonga: { name: '용아천공', kind: 'spot10', pick: 'strong', fx: 'xt_fang', range: 5, tiles: 2.4, splash: 0.6, hitAt: 0.12, dmg: 125, cd: 6,
+    heavy: true, fxHit: 'k_u_l_bolt', ck: 'strike', pre: 'l_cheongryong', branch: 0,
+    desc: '창끝에 물빛 용의 이빨을 세워 다섯 칸 안의 가장 강한 몬스터(보스 먼저)를 하늘로 꿰뚫어 올린다. 둘레의 몬스터도 반 넘게 맞는다' },
+  l_changryong: { name: '창룡뇌격', kind: 'ring10', at: 'self', fx: 'xt_thunderdome', radius: 2, flat: 0.75, hitAt: 0.1, dmg: 66, cd: 5.5, slow: 1,
+    fxHit: 'k_u_l_bolt', ck: 'nova', pre: 'l_erosion', branch: 1,
+    desc: '창을 땅에 꽂아 번개 조각을 몸 둘레 두 칸에 흩뿌린다. 그 안의 몬스터를 치고 느리게 한다' },
+  mk_pacheon: { name: '파천권', kind: 'spot10', pick: 'strong', fx: 'xt_darkbomb', range: 4, tiles: 2.4, splash: 0.6, hitAt: 0.22, dmg: 120, cd: 5.5, stun: 1,
+    heavy: true, fxCast: 'k_x_mk_rupture_cast', fxHit: 'h_ml_upper', ck: 'strike', pre: 'mk_tugwi', branch: 0,
+    desc: '네 칸 안의 가장 강한 몬스터(보스 먼저)에게 기를 모은 주먹을 꽂아 검은 불꽃으로 터뜨린다. 둘레의 몬스터도 맞고 잠시 기절한다' },
+  mk_geumgang: { name: '금강파동', kind: 'ring10', at: 'self', fx: 'xt_goldring', radius: 2, flat: 0.7, hitAt: 0.15, dmg: 68, cd: 5,
+    fxHit: 'k_u_mk_energy', fxAfter: 'k_u_mk_energy', ck: 'nova', pre: 'mk_jingak', branch: 1,
+    desc: '금강의 기를 터뜨려 금빛 고리가 몸 둘레 두 칸으로 퍼진다. 고리 안의 몬스터를 모두 친다' },
+  md_bungoe: { name: '마력붕괴', kind: 'spot10', pick: 'dense', fx: 'xt_voidflame', range: 5, tiles: 2.6, splash: 0.7, hitAt: 0.2, dmg: 86, cd: 5,
+    fxCast: 'k_u_md_orb', fxHit: 'k_u_md_storm', heavy: true, ck: 'strike', pre: 'md_frenzyshot', branch: 1,
+    desc: '다섯 칸 안 몬스터가 가장 많은 곳에 마력을 한데 모아 무너뜨린다. 푸른 혼불이 솟구치며 둘레의 몬스터를 태운다' },
+  md_gyeoljeong: { name: '비전결정', kind: 'spot10', fx: 'xt_crystal', n: 4, range: 5, tiles: 1.2, step: 0.06, hitAt: 0.1, again: 0.15, againK: 0.5, dmg: 44, cd: 2.6,
+    fxHit: 'k_u_md_storm', ck: 'strike', pre: 'md_crossq', branch: 0,
+    desc: '다섯 칸 안의 가까운 몬스터 넷에게 보랏빛 마력 결정을 꽂는다. 결정이 부서지며 한 번 더 친다' },
+  cl_cheonnyeo: { name: '천녀강림', kind: 'spot10', pick: 'dense', fx: 'xt_pinkbeam', range: 5, tiles: 2.6, splash: 0.7, hitAt: 0.1, dmg: 90, cd: 5,
+    fxHit: 'h_hit_light', fxAfter: 'k_u_cl_soul2', heavy: true, ck: 'strike', pre: 'cl_cheonroe', branch: 0,
+    desc: '다섯 칸 안 몬스터가 가장 많은 곳에 천녀의 분홍 빛기둥을 내린다. 빛이 퍼지는 둘레의 몬스터도 크게 맞는다' },
+  cl_cheonryun: { name: '천륜', kind: 'ring10', at: 'self', fx: 'xt_halo', radius: 1, flat: 0.85, hitAt: 0.2, dmg: 58, cd: 4,
+    fxHit: 'h_hit_light', ck: 'nova', pre: 'cl_cheonsin', branch: 2,
+    desc: '하늘의 금빛 수레바퀴를 몸 위에 띄운다. 바퀴가 도는 둘레 한 칸의 몬스터를 친다' },
+  dk_yeomra: { name: '염라귀화', kind: 'spot10', pick: 'dense', fx: 'xt_hellfire', range: 5, tiles: 2.2, splash: 0.7, hitAt: 0.25, dmg: 86, cd: 5, dot: 'burn',
+    pifxCast: 'k_x_dk_firebat_cast', fxHit: 'h_hit_fire', heavy: true, ck: 'strike', pre: 'dk_gwihwa', branch: 2,
+    desc: '다섯 칸 안 몬스터가 가장 많은 곳에 염라의 푸른 도깨비불 기둥을 세운다. 불기둥 둘레의 몬스터를 태운다(화상)' },
+  dk_gwimun: { name: '귀문방진', kind: 'ring10', at: 'dense', fx: 'xt_greencircle', range: 5, radius: 2, flat: 0.8, hitAt: 0.25, dmg: 66, cd: 7, curse: 3,
+    fxCast: 'k_dk_strength', fxHit: 'h_hit_fire', ck: 'nova', pre: 'dk_simpan', branch: 0,
+    desc: '다섯 칸 안 몬스터가 가장 많은 곳에 도깨비 문의 방진(5×5)을 연다. 방진 안의 몬스터를 치고 저주에 걸어 받는 피해를 늘린다' },
+  rp_hyeolmuk: { name: '혈묵참', kind: 'line10', fx: 'xt_bloodink', depth: 6, hitAt: 0.1, dmg: 60, cd: 3, dot: 'bleed',
+    fxHit: 'h_ml_slash', ck: 'line', pre: 'rp_bisa', branch: 0,
+    desc: '백도에 핏빛 먹을 묻혀 바라보는 쪽 여섯 칸을 한 획으로 긋는다. 베인 몬스터는 피를 흘린다(출혈)' },
+  rp_gaemun: { name: '명계개문', kind: 'ring10', at: 'dense', fx: 'xt_redgate', range: 4, radius: 2, flat: 0.75, pull: true, hitAt: 0.45, dmg: 76, cd: 8, curse: 3,
+    fxCast: 'k_x_rp_counter_cast', fxHit: 'h_ml_slash', heavy: true, ck: 'nova', pre: 'rp_hwangcheon', branch: 1,
+    desc: '네 칸 안 몬스터가 가장 많은 곳(5×5)에 명계의 검붉은 문을 연다. 문이 몬스터를 끌어당겨 물어뜯고 저주에 건다' },
+};
+const S10_CLS = { w: 'warrior', r: 'rogue', m: 'mage', p: 'poet', a: 'archer', l: 'lancer', mk: 'monk', md: 'magus', cl: 'celestial', dk: 'dokkaebi', rp: 'reaper' };
+for (const [id, o] of Object.entries(S10)) {
+  const { pre, branch, ...rest } = o, cls = S10_CLS[id.split('_')[0]];
+  SKILLS[id] = { promo: 10, cls, req: 36, ...rest, yeon: true };
+  if (pre && SKILLS[pre]) SKILLS[id].pre = [pre, 3];
+  if (!BRANCHES[cls][branch].ids.includes(id)) BRANCHES[cls][branch].ids.push(id);
+}
+export const S10_IDS = Object.keys(S10);
+
 // 기술 크기 위계 2 (2026-12-05): 화면 전체를 치는 6차 이하 기술(포효검황, 혼마염, 영역속박, 평탄화 …)의 그림이 화면의 0.9를 덮어 9차보다 컸다.
 // 판정(화면)은 그대로, 그림만 화면의 LOW_SCREEN_FRAC 안으로(노도성황·지폭지술이 0.5로 줄었던 것과 같은 길, 사용자 2026-11-28 결정).
 const LOW_SCREEN_FRAC = 0.4;
@@ -2111,7 +2201,8 @@ export const ULT_TIERS = {
 // 승급 효과: each 승급 makes the class a little stronger for good (피해 +4%, 체력 +8 a step).
 export const PROMO_BONUS = { dmg: 0.04, hp: 8 };
 
-export const PROMO_AT = ['rat', 'deer', 'haunt', 'goblin', 'yogoe', 'royal', 'musin', 'kirin', 'tagye'];
+// 10차 (2026-12-09): 천축 깊은 곳의 끝, 시바의 불길 성소.
+export const PROMO_AT = ['rat', 'deer', 'haunt', 'goblin', 'yogoe', 'royal', 'musin', 'kirin', 'tagye', 'in_shiva'];
 export const PROMOS = Object.fromEntries(CLASSES.map(c => c.id).map(c => [c, PROMO_AT.map(at => ({ at }))]));
 // The 승급 titles of 바람의나라 연 (Strings Job_<n>_1..6), shown for its jobs' tiers; 7차~9차 keep the number.
 export const PROMO_NAMES = { archer: ['명궁', '현궁', '진탄', '심안', '신궁', '천궁'], lancer: ['창객', '창제', '창황', '창성', '신창', '창극'], monk: ['권사', '권호', '권왕', '권제', '권신', '권극'], magus: ['마학사', '마현선', '마광사', '마진선', '마선사', '마천선'], celestial: ['천랑', '천무', '천군', '천위', '재천', '천신'], dokkaebi: ['귀명', '귀제', '귀황', '귀성', '신각', '귀극'], reaper: ['사자', '사명자', '사저', '천명사', '월직', '일직'] };
@@ -2469,15 +2560,15 @@ export const STAGES = [
   // 자리: 지옥 철상지옥(L21) 다음, 심연·이계·사흉 1단 사이를 잇는 길 — 전투력 7만에서 암흑왕(11.4만)으로 오르는 사다리(장비: region.js).
   // recPower: 사냥터 권장 전투력(다른 작업 huntcp의 HUNT_REC.deep에 그대로 넣을 값 — 그 작업이 이 칸을 읽거나 옮겨 적는다).
   // v8: 스페셜 순서가 모든 v7 뒤(저장된 자리는 하나도 안 움직임).
-  { id: 'in_oasis', v8: true, deep: 0.62, recPower: 72000, bgm: 'BGM_Sahwido_BlueValley', name: '천축 모래 샘골', lv: '천축', terrain: 'y_in_oasis', map: 'cheonchuk', at: [0.22, 0.72],
+  { id: 'in_oasis', v8: true, deep: 0.62, recPower: 72000, bgm: 'BGM_Sahwido_BlueValley', name: '천축 모래 샘골', lv: '천축', terrain: 'y_in_oasis', map: 'cheonchuk', at: [0.17, 0.74],
     level: 24, open: 'cheolsang', monsters: ['y316501', 'y316502', 'y316503', 'y316521', 'df_spear'],
     mini: { id: 'df_spear', name: '붉은 두건 창병장', scale: 1.35 }, boss: { id: 'df_ogre', name: '모래 나찰왕', scale: 1.6 },
     intro: '서쪽 끝 모래 바람 속 샘골. 붉은 두건의 창병이 둥근 방패를 세우고, 모래 나찰왕이 푸른 도끼를 휘두른다' },
-  { id: 'in_naga', v8: true, deep: 0.66, recPower: 77000, bgm: 'bgm_00000145_48', name: '나가의 사원', lv: '천축', terrain: 'y_in_naga', map: 'cheonchuk', at: [0.5, 0.5],
+  { id: 'in_naga', v8: true, deep: 0.66, recPower: 77000, bgm: 'bgm_00000145_48', name: '나가의 사원', lv: '천축', terrain: 'y_in_naga', map: 'cheonchuk', at: [0.5, 0.74],
     level: 25, open: 'in_oasis', monsters: ['y311033', 'y311034', 'y311031', 'df_ogre', 'df_spear'],
     mini: { id: 'df_ogre', name: '나찰 문지기', scale: 1.3 }, boss: { id: 'y611012', name: '나가 여왕', scale: 1.8 },
     intro: '밀림에 잠긴 돌 사원. 뱀의 일족 나가가 브리트라의 물길을 지키고, 나찰 문지기가 돌문 앞을 막는다' },
-  { id: 'in_deva', v8: true, deep: 0.7, recPower: 82000, bgm: 'nx_20_Gold_water', name: '수미산 하늘길', lv: '천축', terrain: 'y_in_deva', map: 'cheonchuk', at: [0.76, 0.22],
+  { id: 'in_deva', v8: true, deep: 0.7, recPower: 82000, bgm: 'nx_20_Gold_water', name: '수미산 하늘길', lv: '천축', terrain: 'y_in_deva', map: 'cheonchuk', at: [0.83, 0.74],
     level: 26, open: 'in_naga', monsters: ['df_garuda', 'df_seraph', 'df_spear', 'df_feather'],
     mini: { id: 'df_seraph', name: '여섯 날개 데바', scale: 1.3 }, boss: { id: 'df_feather', name: '뇌신 인드라의 장수', scale: 1.8 },
     intro: '눈 덮인 수미산 꼭대기로 오르는 하늘길. 금빛 가루다가 내리꽂히고, 인드라의 장수가 벼락을 땅에 박는다' },
@@ -2511,6 +2602,21 @@ export const STAGES = [
     level: 38, open: 'bg_bizarre', monsters: ['y316207', 'y316208', 'y316209'],
     mini: { id: 'y617101', name: '은홍날치', scale: 1.1 }, boss: { id: 'y617103', name: '바다영혼의 몸', scale: 1.6 },
     intro: '죽은 이들의 혼이 가라앉는 바다 밑. 초롱아귀의 불빛만 길을 비추고, 바다영혼의 몸이 촉수로 혼을 끌어당긴다' },
+  // 천축 깊은 곳 (2026-12-09, 사용자 "xoxd의 몬스터 외형 활용도 참고해보셈 인도 지역 추가가 되면 좋을듯"): 백귀야행 위, 천축 탭으로 돌아와 그 끝.
+  // 연 지도: 하르주드 고원 전초기지(모래폭풍 지도는 걷는 칸 203뿐이라 좁아 그 이웃), 사휘도 별빛 모래밭, 폭염도 화산. 몬스터는 사휘도의 연 유닛, 길림 태극던전의 폭염귀, 사용자 그림을 연 꼴로 가공한
+  // 둘(tools/region_assets.py df_sadhu 해골 지팡이 고행승, df_asura 푸른 망토 아수라). 시바의 불길 성소를 깨면 10차 승급(PROMO_AT).
+  { id: 'in_sandstorm', v10: true, deep: 0.93, recPower: 158000, bgm: 'BGM_Raid_FantasyIsland_1stField_1_48', name: '사막의 폭풍', lv: '천축', terrain: 'y_in_sandstorm', map: 'cheonchuk', at: [0.83, 0.26],
+    level: 39, open: 'bg_soulsea', monsters: ['y316508', 'y316526', 'y316509', 'df_sadhu'],
+    mini: { id: 'y617303', name: '모래폭풍 들개 우두머리', scale: 1.2 }, boss: { id: 'y617304', name: '모래 밑 선혈 지네', scale: 1.6 },
+    intro: '천축 서쪽 끝, 모래폭풍이 그치지 않는 고원. 해골 지팡이를 든 고행승이 바람 속에서 주문을 외고, 선혈 지네가 모래 밑에서 솟는다' },
+  { id: 'in_svarga', v10: true, deep: 0.94, recPower: 160000, bgm: 'BGM_Sahwido_StarLightSands', name: '스바르가 별빛 모래', lv: '천축', terrain: 'y_in_svarga', map: 'cheonchuk', at: [0.5, 0.26],
+    level: 40, open: 'in_sandstorm', monsters: ['y316507', 'y316511', 'y316512', 'y316525', 'df_sadhu'],
+    mini: { id: 'y617306', name: '은하 나방', scale: 1.2 }, boss: { id: 'df_asura', name: '아수라 검귀', scale: 1.7 },
+    intro: '하늘나라 스바르가로 오르는 별빛 모래밭. 하늘에서 떨어진 별 조각이 굴러다니고, 푸른 망토의 아수라 검귀가 하늘 문을 막아선다' },
+  { id: 'in_shiva', v10: true, deep: 0.95, recPower: 162000, bgm: 'BGM_Sahwido_SilentRift', name: '시바의 불길 성소', lv: '천축', terrain: 'y_in_shiva', map: 'cheonchuk', at: [0.17, 0.26],
+    level: 41, open: 'in_svarga', monsters: ['y316510', 'y316527', 'y316528', 'df_asura', 'df_sadhu'],
+    mini: { id: 'df_asura', name: '아수라 장군', scale: 1.35 }, boss: { id: 'y606002', name: '루드라의 화신', scale: 1.8 },
+    intro: '파괴의 신 시바가 춤추던 용암의 성소. 아수라 장군이 불길 사이를 지키고, 루드라의 화신이 불바퀴를 굴린다. 이곳을 정복하면 10차 승급' },
 ];
 
 // The clock of a hunting ground, as D2 Survivors' acts: the boss comes at 4:00 (shortened from D2 Survivors' 6:00 for tempo); a named
@@ -2698,7 +2804,16 @@ export const RAIDS = [
     name: '초우황 레이드', lv: '공대', terrain: 'y_raid_choou', level: 39, open: 'bg_soulsea',
     monsters: ['y550204', 'y550208', 'y550206', 'y550205', 'y316024'], boss: { id: 'y550211', name: '초우황', scale: 2.0 },
     patterns: ['roots', 'spines', 'venom', 'ring'], patterns1: ['seeds', 'roots'], patterns2: ['drought', 'spines'],
-    intro: '백귀야행 맨 끝, 꽃잎이 흩날리는 여황의 정원. 새론과 유우카가 손님을 맞고, 초우황이 가시와 독꽃을 피운다. 가장 깊은 레이드' },
+    intro: '백귀야행 맨 끝, 꽃잎이 흩날리는 여황의 정원. 새론과 유우카가 손님을 맞고, 초우황이 가시와 독꽃을 피운다' },
+  // 천축 깊은 곳의 레이드 (2026-12-09): 시바의 목에 감긴 뱀왕 바수키(사용자 그림 misc/x1 흑금빛 용: tools/raid_ext_assets.py rx_vasuki),
+  // 사휘도 집회장 보스 단에서. 기믹은 바다를 저을 때 뿜은 할라할라 독(raidmech.js 'venom': 초록 독빛 rx_vs_*).
+  { id: 'raid_vasuki', v10: true, bgm: 'BGM_Raid_China_3rdBoss_56', raid: true, title: '시바의 뱀왕', after: 'raid_choou', arena: 'raid_vasuki', bossHpK: 0.8,
+    portrait: { name: '천축 원정대장', line: '바수키는 할라할라 독을 뿜는다. 초록 웅덩이를 밟지 말고, 똬리가 조여 오면 바깥으로, 독의 탑은 나눠 막아라.' },
+    lines: { enter: '시바의 목을 감던 내가 깨어났다. 바다를 휘젓던 그날처럼.', p1: '할라할라여, 흘러넘쳐라!', p2: '독이 끓는다. 시바도 삼키다 목이 푸르렀지.', summon: ['고행승들아, 주문을 외어라!', '아수라여, 칼을 뽑아라!'], kill: ['독에 녹아라.', '한 모금이면 족하다.'], killHealer: '살리는 손부터 물었다.', low: '아직… 독은 마르지 않았다!' },
+    name: '바수키 레이드', lv: '공대', terrain: 'y_raid_vasuki', level: 42, open: 'in_shiva',
+    monsters: ['y316524', 'y316526', 'y316528', 'df_sadhu', 'df_asura'], boss: { id: 'rx_vasuki', name: '바수키', scale: 1.15 },
+    patterns: ['venom', 'coil', 'breath', 'ring'], patterns1: ['tentacles', 'venom'], patterns2: ['drought', 'breath'],
+    intro: '천축 깊은 곳 맨 끝, 모래에 묻힌 집회장. 시바의 목을 감던 뱀왕 바수키가 깨어나 할라할라 독을 뿜는다. 가장 깊은 레이드' },
 ];
 // 괴력난신 (today's weekly co-op beast hunt): one 괴수 a week, in turn, its ★ cards for the
 // collection (game.js). The week is counted from a fixed Monday, so it turns over on Mondays.

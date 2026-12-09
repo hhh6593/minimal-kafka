@@ -984,6 +984,64 @@
     0.28
    ],
    "note": "백귀야행: 연 영혼 바다"
+  },
+  {
+   "id": "in_sandstorm",
+   "bundle": "Maps_415001.unity3d",
+   "map": "kow_harrzud_01_plateau_02_05_outpost",
+   "music": "BGM_Raid_FantasyIsland_1stField_1_48",
+   "units": [
+    316508,
+    316526,
+    316509
+   ],
+   "mini": 617303,
+   "boss": 617304,
+   "tab": "cheonchuk",
+   "at": [
+    0.3,
+    0.3
+   ],
+   "note": "천축 깊은 곳 (2026-12-09): 백귀야행 위. 연 하르주드 전초기지·사휘도 별빛 모래밭·폭염도 화산 지도, 사휘도의 연 유닛과 tools/region_assets.py(df_sadhu·df_asura)"
+  },
+  {
+   "id": "in_svarga",
+   "bundle": "Maps_416801.unity3d",
+   "map": "kow_sahwido_01_03_starlightsands_01",
+   "music": "BGM_Sahwido_StarLightSands",
+   "units": [
+    316507,
+    316511,
+    316512,
+    316525
+   ],
+   "mini": 617306,
+   "boss": null,
+   "tab": "cheonchuk",
+   "at": [
+    0.68,
+    0.76
+   ],
+   "note": "천축 깊은 곳 (2026-12-09): 백귀야행 위. 연 하르주드 전초기지·사휘도 별빛 모래밭·폭염도 화산 지도, 사휘도의 연 유닛과 tools/region_assets.py(df_sadhu·df_asura)"
+  },
+  {
+   "id": "in_shiva",
+   "bundle": "Maps_411105.unity3d",
+   "map": "kow_island_id_03_pokyeomdo_01_03_volcanic3",
+   "music": "BGM_Sahwido_SilentRift",
+   "units": [
+    316510,
+    316527,
+    316528
+   ],
+   "mini": null,
+   "boss": 606002,
+   "tab": "cheonchuk",
+   "at": [
+    0.88,
+    0.5
+   ],
+   "note": "천축 깊은 곳 (2026-12-09): 백귀야행 위. 연 하르주드 전초기지·사휘도 별빛 모래밭·폭염도 화산 지도, 사휘도의 연 유닛과 tools/region_assets.py(df_sadhu·df_asura)"
   }
  ],
  "raids": [
@@ -1111,6 +1169,19 @@
    ],
    "mini": 550205,
    "boss": 550211
+  },
+  {
+   "id": "raid_vasuki",
+   "bundle": "Maps_1001011.unity3d",
+   "map": "kow_map_sahwido_assemblyplaces_bossstep",
+   "music": "BGM_Raid_China_3rdBoss_56",
+   "units": [
+    316524,
+    316526,
+    316528
+   ],
+   "mini": null,
+   "boss": null
   }
  ],
  "bosses_about": "data.js bosses and leaders that wore the old client's few-frame pictures, as 연 units (tools/yeon_grounds.py bosses): for = ground or raid id, boss or mini, name; old = the old picture id (data.js keeps it as was:, for the life it gave); unit = the 연 unit (Units_Field / FieldBoss / RaidBoss id); how = an exact namesake or the nearest by name and kind.",

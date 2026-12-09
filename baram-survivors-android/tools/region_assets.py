@@ -48,6 +48,9 @@ UNITS = {
     'df_seraph': ('hell/h9', '여섯 날개 데바', [8, 9, 10, 11, 12, 13], [15, 16, 17, 18], [27, 28, 29, 30, 31], None, 66, 120, 100, 'deva', {'align': True}),
     'df_blade': ('igye/i3', '이계 칼날 처형자', [12, 14, 16, 18, 20], [30, 31, 32, 33, 34, 35, 36, 37, 38], None, None, 58, 140, 80, 'igye', {'align': True}),
     'df_cyber': ('igye/i4', '이계 사이버 추적자', [14, 16, 18, 20, 22, 24, 26, 28], [6, 7, 8, 9, 10, 11, 12, 13], None, None, 54, 110, 95, 'igye', {'align': True}),
+    # 천축 깊은 곳 (2026-12-09): 털망토 해골 무당(m1, 서 있는 그림 하나 + 지팡이 휘두름)과 푸른 망토 검객(h2, 큰 렌더).
+    'df_sadhu': ('mon/m1', '해골 지팡이 고행승', [0], [1, 2, 3, 4, 5], None, None, 60, 170, 100, 'india', {}),
+    'df_asura': ('hell/h2', '푸른 망토 아수라', [48, 52, 56, 60, 64, 68], [124, 128, 132, 136, 140], [252, 256, 260, 264], None, 70, 120, 90, 'india', {'align': True}),
 }
 # 땅의 빛: (채도, 대비, 밝기, 색 곱 RGB)
 TONE = {
@@ -301,7 +304,7 @@ def icons(gear, refdir=None):
 
 # 지도 탭 그림: 그 탭 땅들의 연 지도 그림(yhunt 조각을 이어 줄인 것)을 섬처럼 놓은 지도 (tools/city_assets.py overview와 같은 짜임)
 MAPIMG = {
-    'cheonchuk': {'root': 'yregion_add', 'size': (720, 560), 'k': 0.34, 'bg': (40, 26, 12), 'bg2': (96, 66, 30), 'rim': (255, 206, 110), 'n': None},
+    'cheonchuk': {'root': 'yregion_add', 'size': (720, 560), 'k': 0.29, 'bg': (40, 26, 12), 'bg2': (96, 66, 30), 'rim': (255, 206, 110), 'n': None},
     'seorabeol': {'root': 'yregion_add', 'size': (720, 560), 'k': 0.34, 'bg': (14, 22, 30), 'bg2': (42, 62, 70), 'rim': (240, 214, 140), 'n': None},
     # (백귀야행 2026-12-09: 상위 땅 넷, ytop_add)
     'baekgwi': {'root': 'ytop_add', 'size': (720, 560), 'k': 0.3, 'bg': (18, 8, 20), 'bg2': (60, 26, 52), 'rim': (255, 150, 190), 'n': None},
@@ -311,15 +314,18 @@ MAPIMG = {
 def mapimg(gear, tab):
     import city_assets
     root = os.path.join(gear, MAPIMG[tab]['root'])
-    idx = json.load(open(os.path.join(root, 'yhunt', 'index.json'), encoding='utf-8'))
+    # (천축 깊은 곳 2026-12-09: 한 탭의 땅이 두 폴더에 — 앞 셋은 yregion_add, 뒤 셋은 ytop_add. 땅마다 그 그림이 있는 폴더에서)
+    roots = [root] + [os.path.join(gear, r) for r in ('yregion_add', 'ytop_add') if os.path.join(gear, r) != root]
+    idxs = [(r, json.load(open(os.path.join(r, 'yhunt', 'index.json'), encoding='utf-8'))) for r in roots if os.path.isfile(os.path.join(r, 'yhunt', 'index.json'))]
     work = os.path.join(root, 'work')
     os.makedirs(work, exist_ok=True)
     for gid, _x, _y in city_assets.stage_pins(tab):
+        r, idx = next((r, i) for r, i in idxs if gid in i)
         v = idx[gid]
         im = Image.new('RGB', (v['w'], v['h']))
         for cy in range(-(-v['h'] // v['chunk'])):
             for cx in range(-(-v['w'] // v['chunk'])):
-                im.paste(Image.open(os.path.join(root, 'yhunt', f'{gid}_{cx}_{cy}.png')).convert('RGB'), (cx * v['chunk'], cy * v['chunk']))
+                im.paste(Image.open(os.path.join(r, 'yhunt', f'{gid}_{cx}_{cy}.png')).convert('RGB'), (cx * v['chunk'], cy * v['chunk']))
         im.thumbnail((900, 900), Image.LANCZOS)
         im.save(os.path.join(work, gid + '_art.png'))
     city_assets.MAPIMG[tab] = MAPIMG[tab]

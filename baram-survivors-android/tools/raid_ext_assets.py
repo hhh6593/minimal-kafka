@@ -55,6 +55,12 @@ FX = {
     'rx_ig_orb': ('xoxd/p1355_2.gif', 'white', None, 70, 220, (0.33, 1.2)),
     'rx_ig_circle': ('xoxd/p1365_1.gif', 'white', None, 60, 180, (0.17, 1.3)),
     'rx_ig_ring': ('xoxd/p1365_2.gif', 'white', None, 55, 170, (0.17, 1.3)),
+    # 바수키 레이드 (2026-12-09, 천축): 시바가 삼킨 할라할라 독 — 같은 그림들을 독빛 초록으로
+    'rx_vs_circle': ('xoxd/p1365_1.gif', 'white', None, 60, 180, (0.71, 1.2)),
+    'rx_vs_bomb': ('xoxd/p1355_4.gif', 'white', None, 65, 330, (0.3, 1.2)),
+    'rx_vs_pillar': ('xoxd/p1355_6.gif', 'white', None, 65, 320, (0.43, 1.3)),
+    'rx_vs_coil': ('xoxd/p1355_7.gif', 'white', None, 65, 300, (0.58, 1.2)),
+    'rx_vs_ring': ('xoxd/p1365_2.gif', 'white', None, 55, 170, (0.71, 1.3)),
 }
 
 # id: (file, name, walk (stand), attack, dead, scale, walk ms, attack ms)
@@ -62,7 +68,11 @@ UNITS = {
     'rx_ig_lord': ('igye/i1.gif', '이계의 기계 군주', list(range(0, 28, 3)), list(range(30, 52, 3)), [57, 63, 69, 75], 0.62, 120, 85),
     'rx_ig_gunner': ('igye/i2.gif', '강철 포격수', list(range(9, 22, 2)), list(range(24, 34, 2)), [48, 51, 54], 0.55, 120, 90),
     'rx_angel': ('hell/h3.gif', '선계의 수호천', [0, 3, 6, 9, 12, 42, 48], [84, 87, 90, 93, 96], [144, 150, 156], 0.5, 120, 90),
+    # 천축 레이드 (2026-12-09): 흑금빛 용(misc/x1)을 시바의 뱀왕 바수키로. 그림이 GIF 오른쪽 끝에서 잘려 있어 그 끝 FADE px를 흐리게 지운다.
+    'rx_vasuki': ('misc/x1.gif', '바수키', list(range(56, 76, 3)), [36, 38, 40, 42, 44, 46], [80, 84, 88, 92], 0.34, 120, 95),
 }
+# 그림이 캔버스 오른쪽 끝에서 잘린 것: 그 끝에서 px만큼 알파를 0까지 내린다 (잘린 곧은 선이 보이지 않게).
+FADE_RIGHT = {'rx_vasuki': 140}
 
 
 def frames(path):
@@ -106,6 +116,19 @@ def tone(im, t):
     B = np.choose(i.astype(int), [p, p, tt, v, v, q])
     out = np.dstack([R, G_, B, a[..., 3]]) * 255
     return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), 'RGBA')
+
+
+def fade_right(im, px):
+    """The last px columns thinned out by a fixed, blotchy noise (the sheet's alpha is cut at 110 later: full()), so a body cut
+    by the canvas ends in a ragged edge, not a straight line."""
+    a = np.asarray(im).astype(np.float32)
+    h, w = a.shape[:2]
+    ramp = np.clip((w - 1 - np.arange(w)) / px, 0, 1)
+    rng = np.random.default_rng(7)
+    noise = np.asarray(Image.fromarray((rng.random((max(2, h // 24), max(2, w // 24))) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)) / 255.0
+    keep = (ramp[None, :] * 1.3 - 0.3 + (noise - 0.5) * 0.7) > 0
+    a[..., 3] = np.where(keep, a[..., 3], 0)
+    return Image.fromarray(a.astype(np.uint8), 'RGBA')
 
 
 def union(ims):
@@ -172,6 +195,8 @@ def units(src, out, mon):
     idx = {}
     for uid, (f, name, walk, atk, dead, k, wms, ams) in UNITS.items():
         fr, _ = frames(os.path.join(src, f))
+        if uid in FADE_RIGHT:
+            fr = [fade_right(x, FADE_RIGHT[uid]) for x in fr]
         fr = [x.resize((max(1, round(x.width * k)), max(1, round(x.height * k))), Image.LANCZOS) for x in fr]
         rows = {'walk_down': walk, 'idle_down': walk[:1], 'atk_down': atk, 'dead': dead}
         body = union([fr[i] for i in walk])

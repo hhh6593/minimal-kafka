@@ -63,6 +63,8 @@ const THEMES = {
   hell: { rgb: '255,80,30', zone: 'rx_hellbomb', big: 'rx_bonearm', tower: 'k_ab_molten', spread: 'rx_flamecol', stack: 'rx_hellbomb', hit: 'rx_hellcut' },
   sky: { rgb: '150,190,255', zone: 'rx_skyshard', big: 'rx_skyorb', tower: 'rx_skypillar2', spread: 'rx_skypillar', stack: 'rx_skycircle', hit: 'rx_skyball' },
   igye: { rgb: '220,70,255', zone: 'rx_ig_shard', big: 'rx_ig_orb', tower: 'rx_ig_pillar', spread: 'rx_ig_circle', stack: 'rx_ig_ring', hit: 'gx_atom' },
+  // 바수키의 할라할라 독 (2026-12-09): 같은 사용자 그림을 독빛 초록으로 (rx_vs_*)
+  venom: { rgb: '110,230,80', zone: 'rx_vs_circle', big: 'rx_vs_bomb', tower: 'rx_vs_pillar', spread: 'rx_vs_coil', stack: 'rx_vs_ring', hit: 'h_hit_fire' },
 };
 
 // ---- the timelines ----
@@ -189,6 +191,17 @@ export const RAID_MECH = {
         Z('가시 뿌리', 2.8, 'half'), ST('꽃잎 감싸기', 4, { on: 'raider', line: '모여라, 꽃잎 속으로!' }), PO('독꽃 웅덩이', 3, { n: 4 })],
       [SH('정원의 가시 울타리', 3, { R: 12, line: '정원이 닫힌다!' }), DPS('만개의 꽃', 13, { line: '꽃이 다 피면 모두 거름이 된다!' }), TW('꽃봉오리 탑', 4, { n: 4 }), Z('가시 뿌리', 2.6, 'half'),
         SP('꽃가루 표식', 3.4, { n: 5 }), PO('독꽃 웅덩이', 2.8, { n: 4 }), BU('여황의 채찍', 2.6)],
+    ],
+  },
+  // 천축 깊은 곳 (2026-12-09): 바수키 — 할라할라 독 웅덩이, 똬리 조이기(안팎), 독의 탑, 바다 젓기(넉백), 고행승·아수라 호위.
+  raid_vasuki: {
+    theme: 'venom', gap: [13, 11, 9], first: 6, enrage: '할라할라 범람',
+    P: [
+      [PO('할라할라 웅덩이', 3, { n: 3, line: '독이 흘러넘친다!' }), Z('똬리 조이기', 3.2, 'outin', { line: '내 몸이 너희를 감는다. 밖으로 나가 보아라!' }), BU('독니', 3, { line: '너부터 물어 주마!' }), SP('독 비늘', 4, { n: 4, line: '비늘이 너희에게 박힌다!' })],
+      [AD('고행승의 주문', 3, { n: 3, kind: 'heal', unit: 'df_sadhu', line: '고행승들아, 나를 위해 외어라!' }), KN('바다 젓기', 3.6, { line: '바다를 젓던 그날처럼 휘저어 주마!' }), TW('독의 탑', 4.5, { n: 4, line: '독이 탑으로 솟는다. 막지 못하면 터진다!' }),
+        Z('똬리 조이기', 2.8, 'inout'), PO('할라할라 웅덩이', 3, { n: 4 }), ST('독안개 모으기', 4, { on: 'raider', line: '한곳에 모여 함께 녹아라!' })],
+      [SH('뱀왕의 똬리', 3, { R: 12, line: '똬리가 좁혀 온다!' }), DPS('푸른 목의 독', 13, { line: '시바도 삼키지 못한 독이다. 깨지 못하면 모두 녹는다!' }), AD('아수라 호위', 3, { n: 2, kind: 'shield', unit: 'df_asura', line: '아수라여, 칼을 뽑아라!' }),
+        TW('독의 탑', 4, { n: 4 }), SP('독 비늘', 3.4, { n: 5 }), PO('할라할라 웅덩이', 2.8, { n: 4 }), BU('독니', 2.6)],
     ],
   },
   raid_heaven: {

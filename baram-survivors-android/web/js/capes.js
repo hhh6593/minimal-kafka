@@ -70,7 +70,7 @@ export const CAPES = [
   // (20등급 체계 2026-12-09) 지하국대적·선계 → 붉은 깃 날개, 피의 제단 → 가릉빈가의 날개 (망토의 꼭대기: ★5 20등급)
   cape('jwapyeong', '좌평대장군날개', { pow: T.jwapyeong, opt: 'power', extra: 'crit', proc: 'swift', needs: 'raid_hell', dropFrom: ['raid_hell', 'raid_heaven'],
     mats: { hoehan: 12, seongi: 12, essence: 18, kalpa: 26, scroll: 3 }, gold: 60000 }),
-  cape('garyeong', '가릉빈가의날개', { pow: T.garyeong, opt: 'life', extra: 'final', proc: 'swift', glow: 'garyeong', needs: 'raid_abyss', dropFrom: ['raid_abyss', 'raid_otake', 'raid_choou'],
+  cape('garyeong', '가릉빈가의날개', { pow: T.garyeong, opt: 'life', extra: 'final', proc: 'swift', glow: 'garyeong', needs: 'raid_abyss', dropFrom: ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki'],
     mats: { amgyeol: 22, hyeoljeong: 20, essence: 24, kalpa: 34, scroll: 4 }, gold: 96000 }),
 ];
 

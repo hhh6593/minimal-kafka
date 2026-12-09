@@ -42,20 +42,20 @@ export const HELMS = [
   helm('cheonseon', "GM천선의투구'천", '천선의투구', 803101, 15.2, 'boss', ['raid_hell', 'raid_heaven'], { hoehan: 8, seongi: 8, essence: 12, kalpa: 15, scroll: 2 }, 30000),
   helm('maok', 'GM진귀한마옥투구', '진귀한마옥투구', 803078, 16.2, 'haste', ['raid_igye', 'raid_sahyung', 'raid_asura'], { hyeoljeong: 10, igye: 6, essence: 14, kalpa: 18, scroll: 2 }, 38000),
   helm('maokcheon', 'GM마옥천관', '마옥천관', 7100482, 17.4, 'power', ['raid_amheuk'], { amgyeol: 10, hyeoljeong: 10, essence: 16, kalpa: 22, scroll: 3 }, 48000),
-  helm('suhosin', '수호신의보관', '수호신의보관', 803083, 19, 'life', ['raid_abyss', 'raid_otake', 'raid_choou'], { amgyeol: 16, hyeoljeong: 14, essence: 20, kalpa: 30, scroll: 3 }, 64000),
+  helm('suhosin', '수호신의보관', '수호신의보관', 803083, 19, 'life', ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki'], { amgyeol: 16, hyeoljeong: 14, essence: 20, kalpa: 30, scroll: 3 }, 64000),
   // 이름난 갑옷 (투구와 짝이 되는 원작 한 벌의 몸: 검신·대모달·마옥, 푸른빛용갑주, 맨 위는 패자황금갑주)
   armor('a_geomsin', '검신의심장', '검신의심장', 309390, 13, 'life', ['raid_musin'], { ember: 18, jade: 8, essence: 6 }, 10000),
   armor('a_daemodal', 'GM대모달철갑', '대모달철갑', 309367, 14, 'guard', ['raid_varuna'], { scale: 20, pearl: 5, essence: 8, kalpa: 6 }, 14000),
   armor('a_maok', 'GM마옥갑(남)', '마옥갑', 307214, 15, 'regen', ['raid_yonggung'], { pearl: 12, jinju: 8, essence: 12, kalpa: 14, scroll: 1 }, 28000),
   armor('a_pureunyong', 'GM푸른빛용갑주', '푸른빛용갑주', 307219, 15.8, 'boss', ['raid_hell', 'raid_heaven'], { hoehan: 10, seongi: 10, essence: 14, kalpa: 18, scroll: 2 }, 36000),
   armor('a_maok2', 'GM진귀한마옥갑(남)', '진귀한마옥갑', 307193, 16.8, 'life', ['raid_igye', 'raid_sahyung', 'raid_asura'], { hyeoljeong: 12, igye: 8, essence: 16, kalpa: 22, scroll: 2 }, 46000),
-  armor('a_paeja', '패자황금갑주', '패자황금갑주', 342005, 19, 'guard', ['raid_abyss', 'raid_otake', 'raid_choou'], { amgyeol: 18, hyeoljeong: 16, essence: 22, kalpa: 32, scroll: 3 }, 70000),
+  armor('a_paeja', '패자황금갑주', '패자황금갑주', 342005, 19, 'guard', ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki'], { amgyeol: 18, hyeoljeong: 16, essence: 22, kalpa: 32, scroll: 3 }, 70000),
   // 이름난 방패 (방패를 드는 직업만)
   shield('s_geomsin', '검신의방패', '검신의방패', 307213, 13, 'guard', ['raid_musin'], { ember: 16, jade: 6, essence: 5 }, 9000),
   shield('s_gwimun', '인왕산귀문방패', '인왕산귀문방패', 309356, 14.5, 'boss', ['raid_agni'], { ember: 26, essence: 8, kalpa: 8, scroll: 1 }, 17000),
   shield('s_gwimyeon', '무신귀면방10성', '무신귀면방', 9991034, 15, 'power', ['raid_yonggung'], { pearl: 10, jinju: 6, essence: 10, kalpa: 12, scroll: 1 }, 26000),
   shield('s_cheonsin', '천신귀령부10성', '천신귀령부', 9988243, 16.5, 'life', ['raid_igye', 'raid_sahyung', 'raid_asura'], { hyeoljeong: 10, igye: 6, essence: 14, kalpa: 18, scroll: 2 }, 40000),
-  shield('s_brit', '파멸:브리트라방패', '파멸: 브리트라방패', 9991063, 19, 'guard', ['raid_abyss', 'raid_otake', 'raid_choou'], { amgyeol: 16, hyeoljeong: 14, essence: 20, kalpa: 30, scroll: 3 }, 64000),
+  shield('s_brit', '파멸:브리트라방패', '파멸: 브리트라방패', 9991063, 19, 'guard', ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki'], { amgyeol: 16, hyeoljeong: 14, essence: 20, kalpa: 30, scroll: 3 }, 64000),
 ];
 
 /** Every picture these pieces show (tools/helm_assets.py icons). */

@@ -99,6 +99,8 @@ const BOSS_PATTERNS = {
   sr_toham: ['stampede', 'charge', 'quake'], sr_hwangnyong: ['breath', 'meteor', 'ring'], sr_wolseong: ['seal', 'drain', 'ring'],
   // 백귀야행 (2026-12-09): 오로치 여덟 머리 숨결·똬리, 조로구모 거미줄·독, 진'오로치 뿌리·포자·삼두 화염, 바다영혼 촉수·소용돌이·해일
   bg_strange: ['coil', 'venom', 'heads'], bg_black: ['tide', 'venom', 'web'], bg_bizarre: ['roots', 'seeds', 'heads3'], bg_soulsea: ['whirl', 'tide', 'tentacles'],
+  // 천축 깊은 곳 (2026-12-09): 선혈 지네 모래 꺼짐·집게·가뭄, 아수라 검귀 분신·십자 베기·검무, 루드라의 화신 불바퀴·용암·불기둥
+  in_sandstorm: ['sinkhole', 'pincers', 'drought'], in_svarga: ['clones', 'xslash', 'blades'], in_shiva: ['flamewheel', 'lava', 'pillars'],
 };
 
 // ------------------------------------------------------------------ state
@@ -1836,6 +1838,10 @@ export const GROUNDS = {
   bg_black: G_('sea', ['survive', 50, '검은 파도 속 버티기', null, 'bog'], ['bog'], ['vampiric', 'warding']),
   bg_bizarre: G_('isle', ['destroy', 3, '독버섯 포자 무덤 부수기', 'war_rocks'], ['rockfall'], ['burning', 'cursed']),
   bg_soulsea: G_('sea', ['elite', 3, '은홍날치 셋 사냥', 'mini'], [], ['shaman', 'swift']),
+  // 천축 깊은 곳 (2026-12-09): 버티기(모래폭풍), 정예(은하 나방), 부수기(성소의 불항아리)
+  in_sandstorm: G_('newisle', ['survive', 50, '모래폭풍 속 버티기', null, 'bog'], ['rockfall'], ['swift', 'burning']),
+  in_svarga: G_('snow', ['elite', 3, '은하 나방 셋 사냥', 'mini'], ['pillars'], ['warding', 'shaman']),
+  in_shiva: G_('isle', ['destroy', 3, '시바의 불항아리 부수기', 'jar2'], ['rockfall'], ['burning', 'vampiric']),
 };
 
 const AFFIX = {
@@ -3067,6 +3073,9 @@ const AMBIENT_GROUND = {
   // 백귀야행: 기묘한 숲 붉은 잎, 검은 해변 밤, 기괴한 숲 포자 먼지, 영혼 바다 물방울(어둠)
   bg_strange: { light: 0.8, fx: 'leaf', tint: 'rgba(200,40,60,0.08)' }, bg_black: { light: 0.7, fx: null, tint: 'rgba(30,30,70,0.12)' },
   bg_bizarre: { light: 0.75, fx: 'dust', tint: 'rgba(120,60,160,0.10)' }, bg_soulsea: { light: 0.6, fx: 'bubble', tint: 'rgba(30,90,160,0.14)' },
+  // 천축 깊은 곳: 모래폭풍 먼지, 별빛 모래 밤빛, 성소의 불티
+  in_sandstorm: { light: 0.85, fx: 'dust', tint: 'rgba(200,160,90,0.14)' }, in_svarga: { light: 0.7, fx: null, tint: 'rgba(90,60,170,0.12)' },
+  in_shiva: { light: 0.75, fx: 'embers', tint: 'rgba(230,80,30,0.10)' },
 };
 const AMB_PIC = { snow: 'weather_snow', rain: 'csg04_rain', dust: 'weather_tachukbo', bubble: 'bubble_blue', leaf: 'csg04_leaf' };
 

@@ -47,7 +47,7 @@ const PREFIX = {
   raid_igye: '군주의',
   // (2026-12-05 도감 'undefined': 천축, 서라벌 사냥터의 진품 이름)
   in_oasis: '샘골의', in_naga: '나가의', in_deva: '수미산의', sr_toham: '토함산의', sr_hwangnyong: '황룡의', sr_wolseong: '월성의',
-  bg_strange: '오로치의', bg_black: '조로구모의', bg_bizarre: '진오로치의', bg_soulsea: '영혼바다의', raid_otake: '명검의', raid_choou: '여황의', // 백귀야행
+  bg_strange: '오로치의', bg_black: '조로구모의', bg_bizarre: '진오로치의', bg_soulsea: '영혼바다의', raid_otake: '명검의', raid_choou: '여황의', in_sandstorm: '모래폭풍의', in_svarga: '스바르가의', in_shiva: '시바의', raid_vasuki: '바수키의', // 백귀야행, 천축 깊은 곳
 };
 
 // The extra options, in turn. Each special has one.
@@ -282,7 +282,7 @@ export const MATS = {
   igyecore: { name: '이계의 핵', icon: 'm_soul', from: ['raid_igye'] },
   // 천축과 서라벌 (2026-12-05, region.js): 그 장비의 재료 — 땅 셋의 보스 하나에 하나둘, 우두머리 여섯에 하나(사흉의 혈정의 사냥터 몫과 같음).
   // 그림은 연 아이템(영혼 비늘, 금관총 금반지: tools/fetch_icons.py mats → ymat_add)
-  naga: { name: '나가의 비늘', icon: 'gem1', yeon: 56046, from: ['in_oasis', 'in_naga', 'in_deva'] },
+  naga: { name: '나가의 비늘', icon: 'gem1', yeon: 56046, from: ['in_oasis', 'in_naga', 'in_deva', 'in_sandstorm', 'in_svarga', 'in_shiva'] },
   geumgwan: { name: '금관총 금반지', icon: 'm_gold', yeon: 5075, from: ['sr_toham', 'sr_hwangnyong', 'sr_wolseong'] },
 };
 // 사흉수 확장: 그 땅 넷과 레이드 셋도 늘 쓰는 재료(겁화·은나무 파편·조각·조화의 정수)를, 레이드는 고문서·은나무 가지·여의주(용무기 백)를.
@@ -311,7 +311,8 @@ export const MATS = {
   MATS.silver3.from.push('sr_wolseong');
   // 백귀야행 (2026-12-09): 맨 위 장비(피의 제단의 이름난 장비·가릉빈가의날개)의 재료를 더 빨리 — 늘 쓰는 재료와 고문서·은나무 가지,
   // 사흉의 혈정·암흑의 결정(땅 넷), 두 레이드는 여의주도
-  const BG = ['bg_strange', 'bg_black', 'bg_bizarre', 'bg_soulsea'], BGR = ['raid_otake', 'raid_choou'];
+  // (천축 깊은 곳과 바수키 레이드 2026-12-09도 같은 몫)
+  const BG = ['bg_strange', 'bg_black', 'bg_bizarre', 'bg_soulsea', 'in_sandstorm', 'in_svarga', 'in_shiva'], BGR = ['raid_otake', 'raid_choou', 'raid_vasuki'];
   for (const id of ['kalpa', 'silver1', 'silver2', 'essence', 'scroll', 'silver3', 'hyeoljeong', 'amgyeol']) MATS[id].from.push(...BG, ...BGR);
   MATS.pearl.from.push(...BGR);
 }
@@ -1510,7 +1511,7 @@ export function cpUnscale(cp) {
 // (2026-11-30 사용자 "응 달라지게 해": 태염무신~아이라바타도 권장에 따라 세기 — 1·2차 전설의 레이드, 용궁까지 고르게 오름)
 // (게임성 분석 2026-12-09: 이름난 장비 가운데를 내린 뒤 관문마다 ★1 한 벌(전사 11.4만 → 11.9만 → 13.7만)에 맞춰 다시 — 사흉수 10.6만, 아수라 11만,
 //  암흑왕 11.4만, 피의 제단 12.1만 그대로, 그 위 백귀야행의 오타케마루 14.5만·초우황 15.6만)
-export const RAID_REC = { raid_musin: 42000, raid_gwoe: 42000, raid_varuna: 46000, raid_brit: 50000, raid_agni: 55000, raid_airavata: 60000, raid_yonggung: 70000, raid_hell: 86000, raid_heaven: 92000, raid_igye: 96000, raid_sahyung: 106000, raid_asura: 110000, raid_amheuk: 114000, raid_abyss: 121000, raid_otake: 145000, raid_choou: 156000 }; // (성장 로드맵 2026-12-05: 암흑왕 114,000 → 110,000 — 아수라 뒤의 사흉 2단 ★5 10.5만이 6판에 3승, 2단에서 3단으로 가는 문)
+export const RAID_REC = { raid_musin: 42000, raid_gwoe: 42000, raid_varuna: 46000, raid_brit: 50000, raid_agni: 55000, raid_airavata: 60000, raid_yonggung: 70000, raid_hell: 86000, raid_heaven: 92000, raid_igye: 96000, raid_sahyung: 106000, raid_asura: 110000, raid_amheuk: 114000, raid_abyss: 121000, raid_otake: 145000, raid_choou: 156000, raid_vasuki: 166000 }; // (성장 로드맵 2026-12-05: 암흑왕 114,000 → 110,000 — 아수라 뒤의 사흉 2단 ★5 10.5만이 6판에 3승, 2단에서 3단으로 가는 문)
 export function raidRec(r) {
   if (r && RAID_REC[r.id]) return RAID_REC[r.id];
   const L = r ? r.level : 0;
