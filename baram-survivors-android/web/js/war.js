@@ -23,6 +23,7 @@ import { frameBox, drawLayers, dyeImage, dropCostume, aiCostume, loadCostumes } 
 import { raidField, raidSeals, sealGuard } from './abyss.js';
 import { AI_TITLES, AI_GRAND_TITLES, titleHtml, titleK } from './titles.js'; // 칭호: the AI's, and the hero's on the boards
 import { wbInit, wbReady, wbStart, wbTick, wbInvuln, wbClampHp, wbDraw, wbBody, wbSheets, wbDie, WB_NAME, WB_PHASES } from './worldboss.js'; // 「쟁」 월드 보스
+import { banterInit, banterTick, banterKill, banterHeroDown } from './banter.js'; // 판 채팅 (도발·응원·얕봄·우러름)
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the fighters' words by situation, persona and class
 import { gwoeWeek, isMend, movesSelf, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
 import { SPECIAL, specialName, dragonName, cpScale, raidRec, raidRecOn } from './items.js';
@@ -271,6 +272,7 @@ function jaengLists(W) {
 
 export function initWar(api) {
   A = api;
+  banterInit(api, { bubble: t => bubbleText(t) });
   SK = api.SKILLS;
   injectUi();
   window.__war = (id, cls, role, opts = {}) => startWar(id, typeof cls === 'number' ? A.CLASSES[cls] : cls, role, opts);
@@ -1342,6 +1344,7 @@ function update(dt) {
   const G = A.G(), W = G.war;
   if (!W || W.over) return;
   nearKitFx(W);
+  banterTick(W, dt); // (판 채팅)
   if (W.raid) return updateRaid(dt);
   if (W.muhan) return updateMuhan(dt);
   W.t += dt;
@@ -3157,6 +3160,7 @@ function kill(W, f, killer) {
   dealt.clear();
   if (W.raid) raidDown(W, f, by);
   if (W.muhan) muhanFall(W, f, by);
+  banterKill(W, f, by); // (판 채팅: the killer's taunt, the fallen's answer, an ace looked up to)
   if (f.play === 'suicide' && f.team === 0 && Math.random() < 0.6) A.later(rnd(0.8, 1.6), () => { if (!W.over) { f.talked = -99; chat(W, f, 'p' + f.id, '@war.died', { every: 10, must: true, emo: 'gone' }); } });
   if (f.cmdr) credit(by, 'obj', 60);
   else if (f.carry) credit(by, 'obj', 10);
@@ -3248,13 +3252,14 @@ function revive(W, healer, g) {
 function heroDown() {
   const G = A.G(), W = G.war, p = G.player;
   if (G.dead) return;
-  if (W.muhan) return muhanDown(W); // (무한장: back in the lobby, nothing lost; no 성황령 spent)
+  if (W.muhan) { banterHeroDown(W, W.hero.lastHitBy); return muhanDown(W); } // (무한장: back in the lobby, nothing lost; no 성황령 spent)
   // The class's own revive (and 성황령) first, as on any ground.
   if (G.extraLives > 0 || (G.cls.revive && !G.revived)) return false;
   G.dead = true;
   p.hp = 0;
   W.hero.stats.deaths++;
   const by = W.hero.lastHitBy;
+  banterHeroDown(W, by); // (판 채팅)
   const kv = killValue(W, W.hero, by);
   if (by && by.team >= 1) { credit(by, 'kills', kv); W.teams[by.team].kills++; if (W.mode === 'commander') W.score[1] += kv * RISE.killPts; }
   for (const [who, t] of W.hero.hitBy) if (who !== by && G.t - t < 6) credit(who, 'assists', 1);
