@@ -161,6 +161,7 @@ def main():
     yregion_add(gear, assets, man)
     walk_fixes(man)
     ycape_add(gear, assets, man)
+    yhelm_add(gear, assets, man)
     yfx_src_add(gear, assets, man)
     ytown_add(gear, assets, man)
     ymuhan_add(gear, assets, man)
@@ -494,6 +495,19 @@ def ycity_add(gear, assets, man):
             man.setdefault("gicon", {})[key] = fn
     print(f"{n0} 이계의 도시 units, {len(man.get('yhunt', {}))} grounds in all, from ycity_add")
 
+
+
+def yhelm_add(gear, assets, man):
+    """이름난 장비 (2026-12-09, GEAR_DIR/yhelm_add/: tools/helm_assets.py icons): 원작 아이템 렌더 아이콘(gicon, 이름으로)."""
+    gd = os.path.join(gear, "yhelm_add", "gicon")
+    if not os.path.isfile(os.path.join(gd, "index.json")):
+        return
+    os.makedirs(os.path.join(assets, "gicon"), exist_ok=True)
+    idx = json.load(open(os.path.join(gd, "index.json"), encoding="utf-8"))
+    for key, fn in idx.items():
+        shutil.copyfile(os.path.join(gd, fn), os.path.join(assets, "gicon", fn))
+        man.setdefault("gicon", {})[key] = fn
+    print(f"{len(idx)} 이름난 장비 icons from yhelm_add")
 
 
 def ycape_add(gear, assets, man):

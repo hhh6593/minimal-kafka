@@ -36,7 +36,7 @@ import {
   BAEK_DRESS, BAEK_OWN_DRESS, BAEK_STEP, BAEK5_DRESS, BAEK5_STEP, BAEK_TOP, VISUAL_TIER, JUDGE_DARK, weaponVisual,
 } from './items.js';
 import { REFORGE, reforgeAble, reforgeSlots, reforgePool, reforgeCost, reforgeAdd, reforgeView, optText, addText, optWeights } from './items.js'; // 추가 옵션 (pieceSp, 대장장이 옵션 탭)
-import { SP_TINT, PLACE_TINT } from './items.js'; // 색 바꾼 진품, 레이드 장비 (tintOf)
+import { SP_TINT, PLACE_TINT, gradeBand } from './items.js'; // 색 바꾼 진품, 레이드 장비 (tintOf)
 import {
   initAvatars, hasAvatars, gearName, gearIcon, GEAR,
   RAID_GEAR, plainTiers, plainList, gearPower, raidSet, raidTier, MOVED_TIERS, lookAt, raidStarStep, placeKind, LEGACY_WEAPON_PLACES, legacyPlace, raidOwner, CRAFT_GEAR, CRAFT_POWER, hasShield,
@@ -3746,6 +3746,11 @@ function starMaxOf(cls, key) {
   const sp = key.startsWith('sp:') && SPECIAL[key.slice(3)];
   return isDragonKey(cls, key) ? DRAGON_MAX : sp && sp.craft && sp.craft.stars ? sp.craft.stars : STAR_MAX;
 }
+/** 등급대 이름 (items.js GRADE_BANDS: 일반 ~ 신화), 그 색으로. */
+function gradeTag(r) {
+  const b = gradeBand(r);
+  return `<b style="color:${b[2]}">${b[1]}</b>`;
+}
 /** An item icon by the item's name, made to sit with 연's (tools/fetch_icons.py, manifest gicon), or null. */
 function nameIcon(name) {
   const f = name && M && M.gicon && M.gicon[name];
@@ -4290,7 +4295,7 @@ function showPieceTip(cls, kind, t, id) {
   // A weapon: the damage it strikes for alone (its rank, its own 공격력 option, its family's edge on
   // every foe), so two weapons read the same way the ▲/▼ do. (The 용무기's step is in its name, not a ★.)
   const hit = kind === 'weapon' ? `, 공격력 ×${weaponHit(cls, one).toFixed(2)}` : '';
-  const lines = [`<b${sp && sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${name}${st > 1 && !dragon ? ` ★${st}` : ''}</b> <span class="sub">${KIND_NAME[kind]}, ${(Math.round(rank * 10) / 10)}등급${hit}${sp ? sp.craft && !sp.craft.special ? ', 조합' : sp.rarity ? ', 고유' : sp.raid ? ', 레이드 진품' : ', 진품' : dragon ? ', 용무기' : ''}</span>`];
+  const lines = [`<b${sp && sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${name}${st > 1 && !dragon ? ` ★${st}` : ''}</b> <span class="sub">${KIND_NAME[kind]}, ${(Math.round(rank * 10) / 10)}등급 ${gradeTag(rank)}${hit}${sp ? sp.craft && !sp.craft.special ? ', 조합' : sp.rarity ? ', 고유' : sp.raid ? ', 레이드 진품' : ', 진품' : dragon ? ', 용무기' : ''}</span>`];
   if (sp) {
     const [o1, ...more] = sp.optLines || [sp.opt.text];
     lines.push(`<div class="o1">옵션: ${o1}</div>`);
@@ -4735,7 +4740,7 @@ function openPiecePop(kind, t, spId = null) {
   // -- the piece
   const L = [];
   if (!none) {
-    L.push(`<div class="ep-tier"><b>${Math.round(rank * 10) / 10}등급</b>, ${EQ_LABEL[kind]}, ${tag}`
+    L.push(`<div class="ep-tier"><b>${Math.round(rank * 10) / 10}등급</b> ${gradeTag(rank)}, ${EQ_LABEL[kind]}, ${tag}`
       + `${kind === 'weapon' ? `, 공격력 ×${weaponHit(cls, one).toFixed(2)}` : ''}</div>`);
     L.push(`<div class="ep-star">${dragon ? `${dragonName(cls.id, st)} (제${st}/${stMax}단)` : '★'.repeat(st) + '<i>' + '★'.repeat(Math.max(0, stMax - st)) + '</i>'} <small>강화는 대장장이에서</small></div>`);
     if (sp) {
@@ -4775,7 +4780,7 @@ function openPiecePop(kind, t, spId = null) {
   const R = [];
   if (worn) R.push('<div class="ep-now">현재 착용 중인 장비입니다.</div>');
   else {
-    R.push(`<div class="ep-cur">현재 ${EQ_LABEL[kind]}: <b>${cur}</b>${curRank >= 0 ? ` (${Math.round(curRank * 10) / 10}등급)` : ''}</div>`);
+    R.push(`<div class="ep-cur">현재 ${EQ_LABEL[kind]}: <b>${cur}</b>${curRank >= 0 ? ` (${Math.round(curRank * 10) / 10}등급 ${gradeTag(curRank)})` : ''}</div>`);
     R.push('<table class="ep-cmp">'
       + `<tr><th>전투력</th><td>${epDelta(A.power, B.power)}</td></tr>`
       + `<tr><th>공격력</th><td>${epDelta(A.atk, B.atk, '%')}</td></tr>`
@@ -5188,7 +5193,7 @@ function buildCodex(again) {
     const grade = it.tag || { plain: '일반', raid: '레이드', craft: '조합', special: '진품' }[it.grade];
     // A hidden piece not yet found: its shadow, and the old words of where it falls.
     row.innerHTML = (it.icon ? `<img src="${it.icon}" alt=""${it.shadow ? ' style="filter:brightness(0);opacity:.45"' : ''}>` : '<span></span>')
-      + `<div><b>${it.grade === 'special' ? '★' : it.grade === 'craft' ? '◆' : ''}${it.name}</b><i>${grade}</i><i>${KIND_NAME[it.kind]} ${it.pow}등급</i>`
+      + `<div><b>${it.grade === 'special' ? '★' : it.grade === 'craft' ? '◆' : ''}${it.name}</b><i>${grade}</i><i>${KIND_NAME[it.kind]} ${it.pow}등급 ${gradeBand(+it.pow || 0)[1]}</i>`
       + (it.shadow ? `<span>${from}</span>` : `<span>${it.owned ? '✓ 보유, ' : ''}${it.grade === 'special' ? '매우 희귀, ' : ''}${from}${it.opt ? `, ${it.opt}` : ''}</span>`)
       + (it.hint ? `<span class="codex-hint" style="color:#6a2a08;font-style:italic">${it.hint}</span>` : '') + '</div>';
     box.append(row);
@@ -5495,7 +5500,7 @@ function openCraft(sink = null) {
       c.from && !(b.includes(baseKey) && starOf(cls, baseKey) >= baseTop) && `${specialName(base, cls.id)} ★${baseTop} 필요 (지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'})`,
     ].filter(Boolean);
     if (why.length) lock = why.join(', ');
-    row(`${specialName(sp, cls.id)} (${KIND_NAME[c.kind]} ${c.pow}등급${c.stars === 1 ? ', 별 없음' : ''})`, `${gateText}${baseText}${matText(c.mats)} + ${won(c.gold)}, ${sp.opt.text}${sp.gyeok && GYEOK[sp.gyeok] ? ', ' + gyeokFor(sp.gyeok, cls.id).name : ''}${famText}`,
+    row(`${specialName(sp, cls.id)} (${KIND_NAME[c.kind]} ${c.pow}등급, ${gradeBand(c.pow)[1]}${c.stars === 1 ? ', 별 없음' : ''})`, `${gateText}${baseText}${matText(c.mats)} + ${won(c.gold)}, ${sp.opt.text}${sp.gyeok && GYEOK[sp.gyeok] ? ', ' + gyeokFor(sp.gyeok, cls.id).name : ''}${famText}`,
       got ? '보유' : gateOk ? '조합' : '잠김', !got && gateOk && baseOk && have(c.mats) && (progress.gold || 0) >= c.gold, () => {
         progress.gold -= c.gold;
         for (const [id, n] of Object.entries(c.mats)) mats[id] -= n;
@@ -11002,7 +11007,7 @@ function rollSpecial(e) {
   // (and a smith's piece this place drops itself now and then: armory.js dropFrom)
   // (사흉수·이계 장비의 완성품은 여기서 빠져 전리품(rollGearFind) 한 길로만 — 드문 대박, 이 땅 보스의 스페셜 몫은 그대로)
   const mine0 = SPECIALS.filter(s => (s.src === G.stage.id || (s.craft && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id) && !s.craft.flashy // (화려한 망토: rollCape 따로)
-    && !(/^cr_(sh|ct|in|sr)_/.test(s.id) && !s.craft.egg) && !(s.craft.special && s.craft.sahyung === 'baek') // (용무기 백: rollBaek)
+    && !(/^cr_(sh|ct|in|sr|hm)_/.test(s.id) && !s.craft.egg) && !(s.craft.special && s.craft.sahyung === 'baek') // (용무기 백: rollBaek)
     && (!s.craft.only || s.craft.only.includes(G.cls.id)))) && (s.kind !== 'shield' || hasShield(G.cls.id)));
   // (사흉수 이스터 에그 총: 그 몫의 egg만큼만; 이계의 도시(home)는 제 몫 그대로. 2026-12-06: 이 직업이 그 땅의 다른 스페셜을 다 가졌으면
   //  egg 없이 늘 후보 — 가진 것만 거듭 뜨지 않게)
@@ -11065,7 +11070,7 @@ function rollCityGun(e) {
 // 완성품은 ★`star`로 떨어져(조합은 ★1) 같은 보스를 다시 돌 까닭이 되고, 이미 가진 것이면 그 장비의 별 하나(★5까지; 다 찼으면 겁화 `spare`).
 const GEAR_FIND = { raid: 0.03, boss: 0.015, star: 2, pity: { raid: Infinity, boss: Infinity }, spare: 8 }; // (사용자: 직드랍은 아주 드문 대박 — 천장 없음, 조합이 천장)
 function gearFindPool() {
-  return SPECIALS.filter(s => s.craft && /^cr_(sh|ct|in|sr)_/.test(s.id) && !s.craft.egg && !s.craft.fromDragon && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id)
+  return SPECIALS.filter(s => s.craft && /^cr_(sh|ct|in|sr|hm)_/.test(s.id) && !s.craft.egg && !s.craft.fromDragon && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id)
     && (!s.craft.only || s.craft.only.includes(G.cls.id)) && (s.kind !== 'shield' || hasShield(G.cls.id)));
 }
 function rollGearFind(e, how, force = false) {

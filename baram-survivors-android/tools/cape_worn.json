@@ -1,13 +1,51 @@
 {
  "_doc": "화려한 망토 (docs/9cha_rules.md): 원작 스타일룸(넥슨 아바타 서버)의 등 아이템을 연 영웅 11직업에 망토 레이어로. tools/cape_assets.py가 읽는다. key = web/js/capes.js의 망토 키(레이어 이름 s_cape_<key>). maxw: 연 영웅 크기로 줄였을 때 가로 최대 px(넘으면 가슴을 중심으로 더 줄임). outline: 연 식 어두운 테두리(기본 true; 가는 빛줄기 오라는 false). lift: [색상, 채도, 밝기] 어두운 덩이를 그 빛깔 쪽으로(색 맞춤 — 검은 기운이 어두운 바닥에 묻히지 않게).",
- "cyber": {"item": "매드사이버날개"},
- "guwon": {"item": "구원의날개"},
- "cheonma": {"item": "천마제의망토"},
- "jujak": {"item": "오방지신주작비상", "maxw": 118},
- "janhok": {"item": "잔혹천사뼈날개"},
- "hwaryong": {"item": "화룡의기운", "outline": false},
- "oriental": {"item": "오리엔탈샤인날개", "maxw": 104},
- "heukyeom": {"item": "흑염룡의기운", "outline": false, "lift": [0.76, 0.75, 0.62]},
- "britra": {"item": "파멸:브리트라광륜"},
- "baekryong": {"item": "백룡의기운", "outline": false}
+ "cyber": {
+  "item": "매드사이버날개"
+ },
+ "guwon": {
+  "item": "구원의날개"
+ },
+ "cheonma": {
+  "item": "천마제의망토"
+ },
+ "jujak": {
+  "item": "오방지신주작비상",
+  "maxw": 118
+ },
+ "janhok": {
+  "item": "잔혹천사뼈날개"
+ },
+ "hwaryong": {
+  "item": "화룡의기운",
+  "outline": false
+ },
+ "oriental": {
+  "item": "오리엔탈샤인날개",
+  "maxw": 104
+ },
+ "heukyeom": {
+  "item": "흑염룡의기운",
+  "outline": false,
+  "lift": [
+   0.76,
+   0.75,
+   0.62
+  ]
+ },
+ "britra": {
+  "item": "파멸:브리트라광륜"
+ },
+ "baekryong": {
+  "item": "백룡의기운",
+  "outline": false
+ },
+ "jwapyeong": {
+  "item": "좌평대장군날개",
+  "maxw": 110
+ },
+ "garyeong": {
+  "item": "가릉빈가의날개",
+  "maxw": 118
+ }
 }

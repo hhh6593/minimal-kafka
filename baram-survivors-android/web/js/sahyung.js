@@ -52,7 +52,7 @@ const LOOK = { warrior: '청룡의검', rogue: '진아광검', mage: '해룡의�
 const G_W = '사흉수 무기 (사흉수의 땅과 레이드)';
 const G_A = '사흉수 방어구 (환웅 6성, 9성, 마령흑월)';
 // ---- 사흉수 장비 수치 (retune here) ----
-export const SAHYUNG_TIER = { w1: 15, w2: 16.2, w3: 16.8, bulmyeol: 18.2, baek: 17.0, baekStep: 0.1, a1: 14.5, a2: 15.6, a3: 16.6, h1: 13.5, h2: 14.8, h3: 15.6, egg: 13.5, starStep: 0.25 };
+export const SAHYUNG_TIER = { w1: 15, w2: 16.2, w3: 16.8, bulmyeol: 18.2, bulStep: 0.45, baek: 17.0, baekStep: 0.1, a1: 14.5, a2: 15.6, a3: 16.6, h1: 13.5, h2: 14.8, h3: 15.6, egg: 13.5, starStep: 0.25 };
 const T = SAHYUNG_TIER;
 
 const weapon = (fam, o) => ({
@@ -86,7 +86,7 @@ export const SAHYUNG = [
   // ---- 3단: 암흑왕 → 천마천사 (천마천육 ★5에서), 불멸 용무기 (용무기 제십을 가진 직업, 별 없음, 핏빛·금빛 오러; 아이디는 옛 용무기 백의 것)
   weapon('cheon2', { pow: T.w3, opt: 'boss', from: 'cr_sh_cheon1', needs: 'raid_amheuk', dropFrom: ['raid_amheuk'],
     mats: { amgyeol: 12, hyeoljeong: 12, essence: 20, kalpa: 30, scroll: 3 }, gold: 60000 }),
-  weapon('dragon', { pow: T.bulmyeol, opt: 'haste', stars: 1, fromDragon: true, aura: 'bulmyeol', needs: 'raid_amheuk', name: BULMYEOL,
+  weapon('dragon', { pow: T.bulmyeol, opt: 'haste', stars: 5, starStep: T.bulStep, fromDragon: true, aura: 'bulmyeol', needs: 'raid_amheuk', name: BULMYEOL,
     picName: BULMYEOL_PIC, worn: byClass(c => `s_sh_bulmyeol_${c}`),
     mats: { amgyeol: 15, silver3: 3, pearl: 3, essence: 20 }, gold: 80000 }),
   // ---- 방어구: 환웅 '6성(1단 사냥터) → '9성(사흉수·아수라 레이드) → 마령흑월(암흑왕)
