@@ -410,6 +410,9 @@ export const LATE_SOURCE_GYEOK = {
   raid_sahyung: { st: 'despair', weapon: 'gwimunhon' }, raid_asura: { st: 'para', weapon: 'noeryeong' }, raid_amheuk: { st: 'despair', weapon: 'jiok' },
   ct_outskirts: { st: 'stun', weapon: 'turyeong' }, ct_ruins: { st: 'bleed', weapon: 'saseong' }, ct_front: { st: 'stun', weapon: 'gijeol' }, ct_downtown: { st: 'para', weapon: 'noeryeong' }, raid_igye: { st: 'para', weapon: 'noeryeong' },
   ab_chapel: { st: 'curse', weapon: 'jeoju' }, ab_dungeon: { st: 'bleed', weapon: 'saseong' }, ab_cathedral: { st: 'despair', weapon: 'jiok' }, raid_abyss: { st: 'despair', weapon: 'gwimunsang' },
+  // 백귀야행 (2026-12-09)
+  bg_strange: { st: 'curse', weapon: 'honma' }, bg_black: { st: 'bleed', weapon: 'heupyeol' }, bg_bizarre: { st: 'curse', weapon: 'jeoju' }, bg_soulsea: { st: 'freeze', weapon: 'binggyeol' },
+  raid_otake: { st: 'para', weapon: 'noeryeong' }, raid_choou: { st: 'bleed', weapon: 'heupyeol' },
 };
 // (The 사신수's own 격 — 청린수폭, 주작비상, 주작의 불꽃, 백호의 맹렬, 현무의 철옹 — are the 사신수's and the
 // 제십's 각인 only: no boss's special carries them.)

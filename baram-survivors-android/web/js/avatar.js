@@ -123,6 +123,9 @@ export const RAID_GEAR = {
 };
 // 이계의 문 (2026-12-05, V8_RAIDS): 선계 위, 사흉수탑 아래(14.5 → 14.7). 목적은 세트보다 이계의 핵(다크 임페리얼 날개)과 이계 장비.
 RAID_GEAR.raid_igye = { ...RAID_GEAR.raid_heaven, pow: 14.7, armor: '황혼의갑주', shield: '주술방패' };
+// 백귀야행의 두 레이드 (2026-12-09, V9_RAIDS): 피의 제단 위(16 → 16.3, 16.6). 목적은 세트보다 진품(레벨로 오르는 캡)과 맨 위 장비의 재료.
+RAID_GEAR.raid_otake = { ...RAID_GEAR.raid_asura, pow: 16.3 };
+RAID_GEAR.raid_choou = { ...RAID_GEAR.raid_heaven, pow: 16.6, armor: '선녀의옷', shield: '천성대방패' };
 // Raids added after the crafted looks were laid in the lines: their pieces are placed by
 // settleLateRaids (items.js, last of all), each at the end of its line, so no saved place moves.
 const LATE_RAIDS = new Set(['raid_hell', 'raid_heaven']);
@@ -134,7 +137,8 @@ export const V5_RAIDS = new Set(['raid_sahyung', 'raid_asura', 'raid_amheuk']);
 // 심연 개편 (2026-11-28): 이계의 도시 장비 뒤, 맨 끝에 자리 (items.js 끝: settleLateRaids(V7_RAIDS)).
 export const V7_RAIDS = new Set(['raid_abyss']);
 export const V8_RAIDS = new Set(['raid_igye']); // (이계의 문, 2026-12-05: 맨 끝, V7 뒤)
-const EARLY_RAIDS = Object.keys(RAID_GEAR).filter(id => !LATE_RAIDS.has(id) && !V4_RAIDS.has(id) && !V5_RAIDS.has(id) && !V7_RAIDS.has(id) && !V8_RAIDS.has(id));
+export const V9_RAIDS = new Set(['raid_otake', 'raid_choou']); // (백귀야행, 2026-12-09: V8 뒤)
+const EARLY_RAIDS = Object.keys(RAID_GEAR).filter(id => !LATE_RAIDS.has(id) && !V4_RAIDS.has(id) && !V5_RAIDS.has(id) && !V7_RAIDS.has(id) && !V8_RAIDS.has(id) && !V9_RAIDS.has(id));
 
 // 용무기: made only by the smith's 조합, never dropped (see items.js for the recipe).
 export const CRAFT_GEAR = { warrior: '용마제일검', rogue: '용천제일검', mage: '용랑제일봉', poet: '용겸제일봉', archer: '용섬제일궁', lancer: '용무제일창', monk: '용비제일권갑', magus: '용화제일단봉', celestial: '용주제일도', dokkaebi: '용린제일퇴', reaper: '용라제일명도' };
@@ -258,7 +262,7 @@ export function gearPower(cls, kind, tier) {
 export const RAID_STAR_NEW = 0.25;
 export function raidStarStep(cls, kind, tier) {
   const id = raidOwner(cls, kind, tier);
-  return id && (V5_RAIDS.has(id) || V7_RAIDS.has(id) || V8_RAIDS.has(id)) ? RAID_STAR_NEW : 0.5;
+  return id && (V5_RAIDS.has(id) || V7_RAIDS.has(id) || V8_RAIDS.has(id) || V9_RAIDS.has(id)) ? RAID_STAR_NEW : 0.5;
 }
 
 // 무기 등급 재점검 (2026-11-29, docs/9cha_rules.md): the weapon lines moved twice under saved places —

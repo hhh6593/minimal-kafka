@@ -810,12 +810,181 @@
    ],
    "note": "사흉수 확장: 몬스터는 tools/sahyung_assets.py units(1219 공식 그림), 음악은 APK에 있는 것(data.js bgm)"
   },
-  {"id": "in_oasis", "bundle": "Maps_11111111.unity3d", "map": "kow_sahwido_01_01_bluevalley_01", "music": "BGM_Sahwido_BlueValley", "units": [316501, 316502, 316503, 316521], "mini": null, "boss": null, "tab": "cheonchuk", "at": [0.22, 0.7], "note": "천축과 서라벌: 연에는 인도·신라 땅이 없어 결이 맞는 연 지도를 씀. 몬스터는 이 지도의 연 유닛과 빌드에 있는 연 유닛, tools/region_assets.py units(사용자 그림)"},
-  {"id": "in_naga", "bundle": "Maps_411105.unity3d", "map": "kow_island_03_pokyeomdo_01_02_historicsites1", "music": null, "units": [], "mini": null, "boss": null, "tab": "cheonchuk", "at": [0.55, 0.55], "note": "천축과 서라벌: 연에는 인도·신라 땅이 없어 결이 맞는 연 지도를 씀. 몬스터는 이 지도의 연 유닛과 빌드에 있는 연 유닛, tools/region_assets.py units(사용자 그림)"},
-  {"id": "in_deva", "bundle": "Maps_412001.unity3d", "map": "kow_baekdusan_01_baekduvillage_02_06_nokmyeongbong1", "music": null, "units": [], "mini": null, "boss": null, "tab": "cheonchuk", "at": [0.72, 0.2], "note": "천축과 서라벌: 연에는 인도·신라 땅이 없어 결이 맞는 연 지도를 씀. 몬스터는 이 지도의 연 유닛과 빌드에 있는 연 유닛, tools/region_assets.py units(사용자 그림)"},
-  {"id": "sr_toham", "bundle": "Maps_412001.unity3d", "map": "kow_baekdusan_01_baekduvillage_02_05_baekwoonbong1", "music": null, "units": [], "mini": null, "boss": null, "tab": "seorabeol", "at": [0.25, 0.72], "note": "천축과 서라벌: 연에는 인도·신라 땅이 없어 결이 맞는 연 지도를 씀. 몬스터는 이 지도의 연 유닛과 빌드에 있는 연 유닛, tools/region_assets.py units(사용자 그림)"},
-  {"id": "sr_hwangnyong", "bundle": "Maps_407003.unity3d", "map": "kow_sesi_village_temple", "music": null, "units": [], "mini": null, "boss": null, "tab": "seorabeol", "at": [0.55, 0.45], "note": "천축과 서라벌: 연에는 인도·신라 땅이 없어 결이 맞는 연 지도를 씀. 몬스터는 이 지도의 연 유닛과 빌드에 있는 연 유닛, tools/region_assets.py units(사용자 그림)"},
-  {"id": "sr_wolseong", "bundle": "Maps_415501.unity3d", "map": "kow_skybelow_dungeon_02_castlesilence_01", "music": null, "units": [], "mini": null, "boss": null, "tab": "seorabeol", "at": [0.78, 0.2], "note": "천축과 서라벌: 연에는 인도·신라 땅이 없어 결이 맞는 연 지도를 씀. 몬스터는 이 지도의 연 유닛과 빌드에 있는 연 유닛, tools/region_assets.py units(사용자 그림)"}
+  {
+   "id": "in_oasis",
+   "bundle": "Maps_11111111.unity3d",
+   "map": "kow_sahwido_01_01_bluevalley_01",
+   "music": "BGM_Sahwido_BlueValley",
+   "units": [
+    316501,
+    316502,
+    316503,
+    316521
+   ],
+   "mini": null,
+   "boss": null,
+   "tab": "cheonchuk",
+   "at": [
+    0.22,
+    0.7
+   ],
+   "note": "천축과 서라벌: 연에는 인도·신라 땅이 없어 결이 맞는 연 지도를 씀. 몬스터는 이 지도의 연 유닛과 빌드에 있는 연 유닛, tools/region_assets.py units(사용자 그림)"
+  },
+  {
+   "id": "in_naga",
+   "bundle": "Maps_411105.unity3d",
+   "map": "kow_island_03_pokyeomdo_01_02_historicsites1",
+   "music": null,
+   "units": [],
+   "mini": null,
+   "boss": null,
+   "tab": "cheonchuk",
+   "at": [
+    0.55,
+    0.55
+   ],
+   "note": "천축과 서라벌: 연에는 인도·신라 땅이 없어 결이 맞는 연 지도를 씀. 몬스터는 이 지도의 연 유닛과 빌드에 있는 연 유닛, tools/region_assets.py units(사용자 그림)"
+  },
+  {
+   "id": "in_deva",
+   "bundle": "Maps_412001.unity3d",
+   "map": "kow_baekdusan_01_baekduvillage_02_06_nokmyeongbong1",
+   "music": null,
+   "units": [],
+   "mini": null,
+   "boss": null,
+   "tab": "cheonchuk",
+   "at": [
+    0.72,
+    0.2
+   ],
+   "note": "천축과 서라벌: 연에는 인도·신라 땅이 없어 결이 맞는 연 지도를 씀. 몬스터는 이 지도의 연 유닛과 빌드에 있는 연 유닛, tools/region_assets.py units(사용자 그림)"
+  },
+  {
+   "id": "sr_toham",
+   "bundle": "Maps_412001.unity3d",
+   "map": "kow_baekdusan_01_baekduvillage_02_05_baekwoonbong1",
+   "music": null,
+   "units": [],
+   "mini": null,
+   "boss": null,
+   "tab": "seorabeol",
+   "at": [
+    0.25,
+    0.72
+   ],
+   "note": "천축과 서라벌: 연에는 인도·신라 땅이 없어 결이 맞는 연 지도를 씀. 몬스터는 이 지도의 연 유닛과 빌드에 있는 연 유닛, tools/region_assets.py units(사용자 그림)"
+  },
+  {
+   "id": "sr_hwangnyong",
+   "bundle": "Maps_407003.unity3d",
+   "map": "kow_sesi_village_temple",
+   "music": null,
+   "units": [],
+   "mini": null,
+   "boss": null,
+   "tab": "seorabeol",
+   "at": [
+    0.55,
+    0.45
+   ],
+   "note": "천축과 서라벌: 연에는 인도·신라 땅이 없어 결이 맞는 연 지도를 씀. 몬스터는 이 지도의 연 유닛과 빌드에 있는 연 유닛, tools/region_assets.py units(사용자 그림)"
+  },
+  {
+   "id": "sr_wolseong",
+   "bundle": "Maps_415501.unity3d",
+   "map": "kow_skybelow_dungeon_02_castlesilence_01",
+   "music": null,
+   "units": [],
+   "mini": null,
+   "boss": null,
+   "tab": "seorabeol",
+   "at": [
+    0.78,
+    0.2
+   ],
+   "note": "천축과 서라벌: 연에는 인도·신라 땅이 없어 결이 맞는 연 지도를 씀. 몬스터는 이 지도의 연 유닛과 빌드에 있는 연 유닛, tools/region_assets.py units(사용자 그림)"
+  },
+  {
+   "id": "bg_strange",
+   "bundle": "Maps_416001.unity3d",
+   "map": "kow_japan_00_third_01_01_strange_forest_01",
+   "music": "BGM_YongGung_Swirl_56",
+   "units": [
+    316001,
+    316002,
+    316003,
+    316004
+   ],
+   "mini": 316008,
+   "boss": 617001,
+   "tab": "baekgwi",
+   "at": [
+    0.2,
+    0.72
+   ],
+   "note": "백귀야행 (2026-12-09): 연 기묘한 숲"
+  },
+  {
+   "id": "bg_black",
+   "bundle": "Maps_416001.unity3d",
+   "map": "kow_japan_00_third_01_05_black_beach_01",
+   "music": "bgm_00000120",
+   "units": [
+    316017,
+    316018,
+    316019,
+    316020
+   ],
+   "mini": 316022,
+   "boss": 617005,
+   "tab": "baekgwi",
+   "at": [
+    0.42,
+    0.4
+   ],
+   "note": "백귀야행: 연 검은 해변"
+  },
+  {
+   "id": "bg_bizarre",
+   "bundle": "Maps_410001.unity3d",
+   "map": "kow_china_01_jangan_03_04_bizarre_forest_start",
+   "music": "BGM_Raid_YongGung_2ndField_48",
+   "units": [
+    316005,
+    316006,
+    316007,
+    316008,
+    310009
+   ],
+   "mini": 316024,
+   "boss": 617002,
+   "tab": "baekgwi",
+   "at": [
+    0.64,
+    0.66
+   ],
+   "note": "백귀야행: 연 기괴한 숲"
+  },
+  {
+   "id": "bg_soulsea",
+   "bundle": "Maps_416501.unity3d",
+   "map": "kow_younggung_00_new_01_03_soul_sea_01",
+   "music": "BGM_Narin_SaltWaves",
+   "units": [
+    316207,
+    316208,
+    316209
+   ],
+   "mini": 617101,
+   "boss": 617103,
+   "tab": "baekgwi",
+   "at": [
+    0.82,
+    0.28
+   ],
+   "note": "백귀야행: 연 영혼 바다"
+  }
  ],
  "raids": [
   {
@@ -916,6 +1085,32 @@
    "units": [],
    "mini": null,
    "boss": null
+  },
+  {
+   "id": "raid_otake",
+   "bundle": "Maps_416001.unity3d",
+   "map": "kow_japan2_worldboss_03",
+   "music": "BGM_Raid_NewJapan_2ndBoss",
+   "units": [
+    550225,
+    550226,
+    550227
+   ],
+   "mini": 550228,
+   "boss": 550224
+  },
+  {
+   "id": "raid_choou",
+   "bundle": "Maps.unity3d",
+   "map": "kow_map_raid_n_japan_w4",
+   "music": "BGM_Raid_NewJapan_4thBoss",
+   "units": [
+    550204,
+    550208,
+    550206
+   ],
+   "mini": 550205,
+   "boss": 550211
   }
  ],
  "bosses_about": "data.js bosses and leaders that wore the old client's few-frame pictures, as 연 units (tools/yeon_grounds.py bosses): for = ground or raid id, boss or mini, name; old = the old picture id (data.js keeps it as was:, for the life it gave); unit = the 연 unit (Units_Field / FieldBoss / RaidBoss id); how = an exact namesake or the nearest by name and kind.",

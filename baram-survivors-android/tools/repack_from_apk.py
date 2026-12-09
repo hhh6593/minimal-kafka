@@ -159,6 +159,7 @@ def main():
     ycity_add(gear, assets, man)
     yabyss_add(gear, assets, man)
     yregion_add(gear, assets, man)
+    ytop_add(gear, assets, man)
     walk_fixes(man)
     ycape_add(gear, assets, man)
     yhelm_add(gear, assets, man)
@@ -837,6 +838,19 @@ def yregion_add(gear, assets, man):
     for n in sorted(os.listdir(os.path.join(ra, "ui"))) if os.path.isdir(os.path.join(ra, "ui")) else []:
         if n.endswith(".webp"):
             shutil.copyfile(os.path.join(ra, "ui", n), os.path.join(assets, "ui", n))
+
+
+def ytop_add(gear, assets, man):
+    """백귀야행과 두 레이드 (2026-12-09, GEAR_DIR/ytop_add/): 연 지도로 지은 상위 땅 넷(기묘한 숲, 검은 해변, 기괴한 숲, 영혼 바다)과
+    레이드 둘(오타케마루, 초우황)의 연 유닛, 바닥, 소품, 지형(yhunt), 음악 (tools/yeon_grounds.py build·arena를 이 폴더로: yzone_add와 같은 꼴),
+    지도 탭 그림(ui/baekgwi.webp: tools/region_assets.py mapimg)."""
+    ta = os.path.join(gear, "ytop_add")
+    if not os.path.isdir(ta):
+        return
+    yzone_add(gear, assets, man, ta)
+    for n in sorted(os.listdir(os.path.join(ta, "ui"))) if os.path.isdir(os.path.join(ta, "ui")) else []:
+        if n.endswith(".webp"):
+            shutil.copyfile(os.path.join(ta, "ui", n), os.path.join(assets, "ui", n))
 
 
 def yabyss_add(gear, assets, man):

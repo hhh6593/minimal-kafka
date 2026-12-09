@@ -7,7 +7,7 @@
 // what makes a conquered ground worth hunting again; the 도감 shows where each piece drops.
 
 import { STAGES, RAIDS, CLASSES } from './data.js';
-import { GEAR, plainTiers, plainList, gearPower, lookTier, raidTier, raidOwner, settleRaidPieces, settleLateRaids, raidPlacesNamed, RAID_GEAR, V4_RAIDS, V5_RAIDS, V7_RAIDS, V8_RAIDS } from './avatar.js';
+import { GEAR, plainTiers, plainList, gearPower, lookTier, raidTier, raidOwner, settleRaidPieces, settleLateRaids, raidPlacesNamed, RAID_GEAR, V4_RAIDS, V5_RAIDS, V7_RAIDS, V8_RAIDS, V9_RAIDS } from './avatar.js';
 import { SAHYUNG, SAHYUNG_BAEK, SAHYUNG_AURA, sahyungNames } from './sahyung.js';
 export { SAHYUNG, SAHYUNG_AURA, SAHYUNG_TIER, SAHYUNG_BAEK, BAEK_TOP } from './sahyung.js';
 import { CITY, CITY_GUN_FIX, CITY_GROUNDS, cityNames } from './city.js';
@@ -47,6 +47,7 @@ const PREFIX = {
   raid_igye: '군주의',
   // (2026-12-05 도감 'undefined': 천축, 서라벌 사냥터의 진품 이름)
   in_oasis: '샘골의', in_naga: '나가의', in_deva: '수미산의', sr_toham: '토함산의', sr_hwangnyong: '황룡의', sr_wolseong: '월성의',
+  bg_strange: '오로치의', bg_black: '조로구모의', bg_bizarre: '진오로치의', bg_soulsea: '영혼바다의', raid_otake: '명검의', raid_choou: '여황의', // 백귀야행
 };
 
 // The extra options, in turn. Each special has one.
@@ -78,9 +79,9 @@ export const KIND_NAME = { weapon: '무기', armor: '갑옷', shield: '방패', 
 export const SPECIALS = [];
 // The 대격변 places (v2) come last, so the older specials keep the options they had.
 // 연's own grounds (v3) after those, for the same reason; 하월·사휘도·신 용궁 탑 (v4, 2026-11-28) after every v3 one.
-const era = s => (s.v9 ? 8 : s.v8 ? 7 : s.v7 ? 6 : s.v6 ? 5 : s.v5 ? 4 : s.v4 ? 3 : s.v3 ? 2 : s.v2 ? 1 : 0); // (v5: 사흉수 확장, 모든 v4 뒤)
-const SOURCES = [...STAGES.map((s, i) => ({ id: s.id, name: s.name, i: s.level !== undefined ? s.level : i, raid: false, v2: s.v2, v3: s.v3, v4: s.v4, v5: s.v5, v6: s.v6, v7: s.v7, v8: s.v8 })),
-  ...RAIDS.map(r => ({ id: r.id, name: r.name.replace(' 레이드', ''), i: r.level, raid: true, v2: r.v2, v3: r.v3, v4: r.v4, v5: r.v5, v7: r.v7, v9: r.v9 }))] // (v9: 이계의 문 레이드, 2026-12-05 — last of all, after 천축·서라벌's v8: no older special's option moves)
+const era = s => (s.v10 ? 9 : s.v9 ? 8 : s.v8 ? 7 : s.v7 ? 6 : s.v6 ? 5 : s.v5 ? 4 : s.v4 ? 3 : s.v3 ? 2 : s.v2 ? 1 : 0); // (v5: 사흉수 확장, 모든 v4 뒤)
+const SOURCES = [...STAGES.map((s, i) => ({ id: s.id, name: s.name, i: s.level !== undefined ? s.level : i, raid: false, v2: s.v2, v3: s.v3, v4: s.v4, v5: s.v5, v6: s.v6, v7: s.v7, v8: s.v8, v10: s.v10 })),
+  ...RAIDS.map(r => ({ id: r.id, name: r.name.replace(' 레이드', ''), i: r.level, raid: true, v2: r.v2, v3: r.v3, v4: r.v4, v5: r.v5, v7: r.v7, v9: r.v9, v10: r.v10 }))] // (v9: 이계의 문 레이드, 2026-12-05 — last of all, after 천축·서라벌's v8: no older special's option moves)
   .sort((a, b) => era(a) - era(b));
 SOURCES.forEach((src, n) => KINDS.forEach((kind, k) => {
   // A boss's specials carry its nature (gyeok.js SOURCE_GYEOK): the weapon its 격, the armour
@@ -308,6 +309,11 @@ export const MATS = {
   for (const id of ['kalpa', 'silver1', 'silver2', 'essence']) MATS[id].from.push(...IN, ...SR);
   MATS.scroll.from.push(...IN, ...SR);
   MATS.silver3.from.push('sr_wolseong');
+  // 백귀야행 (2026-12-09): 맨 위 장비(피의 제단의 이름난 장비·가릉빈가의날개)의 재료를 더 빨리 — 늘 쓰는 재료와 고문서·은나무 가지,
+  // 사흉의 혈정·암흑의 결정(땅 넷), 두 레이드는 여의주도
+  const BG = ['bg_strange', 'bg_black', 'bg_bizarre', 'bg_soulsea'], BGR = ['raid_otake', 'raid_choou'];
+  for (const id of ['kalpa', 'silver1', 'silver2', 'essence', 'scroll', 'silver3', 'hyeoljeong', 'amgyeol']) MATS[id].from.push(...BG, ...BGR);
+  MATS.pearl.from.push(...BGR);
 }
 // The 사신수 성물's own raids (above); elsewhere a taste only (SINSU_TASTE a boss). 현무's 해왕 gives
 // its full share only once 바루나 has fallen. A 사신수 recipe's gate (needs) is its 성물's raid.
@@ -717,6 +723,7 @@ for (const id of Object.keys(CITY_GUN_FIX)) if (SPECIAL[id]) SPECIAL[id].srcName
 // 심연 개편 (2026-11-28): 피의 제단 레이드의 세트 — 맨 끝 (저장된 자리는 안 움직임)
 settleLateRaids(V7_RAIDS);
 settleLateRaids(V8_RAIDS); // (이계의 문 레이드, 2026-12-05: after all, so no saved place moves)
+settleLateRaids(V9_RAIDS); // (백귀야행의 두 레이드, 2026-12-09: V8 뒤)
 // 화려한 망토 (2026-11-29, capes.js): 원작 스타일룸의 등 아이템 — 모든 것 뒤(피의 제단 세트 뒤), 저장된 자리는 안 움직임.
 // 주로 보스 드랍(game.js rollCape — craft.flashy, rollSpecial의 몫에서는 빠짐), 조합은 느린 길.
 for (const c of CAPES) {
@@ -1501,7 +1508,9 @@ export function cpUnscale(cp) {
 // shown as before (1200 L + 3000) and fought as before (war.js RAID_CP 8000 + 2000 L); from 신 용궁 탑 the 권장 is the rung, by the gear each is for: 신 용궁 탑 2차 전설 ★5, 지하국대적·선계 사신수·용무기, 사흉수탑 사흉 1·2단,
 // 각성한 아수라 사흉 2단 ★5, 암흑왕 3단 문턱, 피의 제단 천마천사 ★5·불멸 한 벌(__maxPower 123,578 아래).
 // (2026-11-30 사용자 "응 달라지게 해": 태염무신~아이라바타도 권장에 따라 세기 — 1·2차 전설의 레이드, 용궁까지 고르게 오름)
-export const RAID_REC = { raid_musin: 42000, raid_gwoe: 42000, raid_varuna: 46000, raid_brit: 50000, raid_agni: 55000, raid_airavata: 60000, raid_yonggung: 70000, raid_hell: 86000, raid_heaven: 92000, raid_igye: 96000, raid_sahyung: 100000, raid_asura: 107000, raid_amheuk: 110000, raid_abyss: 121000 }; // (성장 로드맵 2026-12-05: 암흑왕 114,000 → 110,000 — 아수라 뒤의 사흉 2단 ★5 10.5만이 6판에 3승, 2단에서 3단으로 가는 문)
+// (게임성 분석 2026-12-09: 이름난 장비 가운데를 내린 뒤 관문마다 ★1 한 벌(전사 11.4만 → 11.9만 → 13.7만)에 맞춰 다시 — 사흉수 10.6만, 아수라 11만,
+//  암흑왕 11.4만, 피의 제단 12.1만 그대로, 그 위 백귀야행의 오타케마루 14.5만·초우황 15.6만)
+export const RAID_REC = { raid_musin: 42000, raid_gwoe: 42000, raid_varuna: 46000, raid_brit: 50000, raid_agni: 55000, raid_airavata: 60000, raid_yonggung: 70000, raid_hell: 86000, raid_heaven: 92000, raid_igye: 96000, raid_sahyung: 106000, raid_asura: 110000, raid_amheuk: 114000, raid_abyss: 121000, raid_otake: 145000, raid_choou: 156000 }; // (성장 로드맵 2026-12-05: 암흑왕 114,000 → 110,000 — 아수라 뒤의 사흉 2단 ★5 10.5만이 6판에 3승, 2단에서 3단으로 가는 문)
 export function raidRec(r) {
   if (r && RAID_REC[r.id]) return RAID_REC[r.id];
   const L = r ? r.level : 0;

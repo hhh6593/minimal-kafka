@@ -303,6 +303,8 @@ def icons(gear, refdir=None):
 MAPIMG = {
     'cheonchuk': {'root': 'yregion_add', 'size': (720, 560), 'k': 0.34, 'bg': (40, 26, 12), 'bg2': (96, 66, 30), 'rim': (255, 206, 110), 'n': None},
     'seorabeol': {'root': 'yregion_add', 'size': (720, 560), 'k': 0.34, 'bg': (14, 22, 30), 'bg2': (42, 62, 70), 'rim': (240, 214, 140), 'n': None},
+    # (백귀야행 2026-12-09: 상위 땅 넷, ytop_add)
+    'baekgwi': {'root': 'ytop_add', 'size': (720, 560), 'k': 0.3, 'bg': (18, 8, 20), 'bg2': (60, 26, 52), 'rim': (255, 150, 190), 'n': None},
 }
 
 

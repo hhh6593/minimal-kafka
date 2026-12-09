@@ -23,7 +23,7 @@ const byClass = f => Object.fromEntries(ALL.map(c => [c, f(c)]));
 const G_CAPE = '망토 (레이드와 사흉수의 땅, 이계, 심연의 보스)';
 
 // ---- 화려한 망토 수치 (retune here) ----
-export const CAPE_TIER = { jujak: 14.5, cyber: 14.5, t1: 14.8, abyss: 15.2, t2a: 15.4, t2b: 15.6, t3: 16.2, altar: 16.4, baek: 16.8, jwapyeong: 17.5, garyeong: 19, starStep: 0.25 };
+export const CAPE_TIER = { jujak: 14.5, cyber: 14.5, t1: 14.8, abyss: 15.2, t2a: 15.4, t2b: 15.6, t3: 16.2, altar: 16.4, baek: 16.8, jwapyeong: 16, /* (게임성 분석 2026-12-09: 17.5 → 16, 지하국대적·선계 자리) */ garyeong: 19, starStep: 0.25 };
 const T = CAPE_TIER;
 // 드랍(game.js rollCape): 그 망토의 dropFrom 땅·레이드에서 보스를 쓰러뜨릴 때마다 boss(사냥터) / raid(레이드) 확률로 그곳의 망토 하나
 // (아직 없는 것 먼저). 못 받은 보스가 pity 번 이어지면 반드시(progress.capeDry, 망토 땅 모두 합쳐 셈). rare: 그 망토만의 몫(백룡의기운).
@@ -62,15 +62,15 @@ export const CAPES = [
   cape('heukyeom', '흑염룡의기운', { pow: T.t3, opt: 'boss', extra: 'final', proc: 'swift', glow: 'heukyeom', needs: 'raid_amheuk', dropFrom: ['raid_amheuk'],
     mats: { amgyeol: 16, hyeoljeong: 14, essence: 20, kalpa: 30, scroll: 3 }, gold: 64000 }),
   // 심연 끝: 피의 제단 → 보랏빛 뱀과 눈의 광륜
-  cape('britra', '파멸:브리트라광륜', { pow: T.altar, opt: 'life', extra: 'critdmg', proc: 'swift', glow: 'britra', needs: 'raid_abyss', dropFrom: ['raid_abyss'],
+  cape('britra', '파멸:브리트라광륜', { pow: T.altar, opt: 'life', extra: 'critdmg', proc: 'swift', glow: 'britra', needs: 'raid_abyss', dropFrom: ['raid_abyss', 'raid_otake'],
     mats: { amgyeol: 18, hyeoljeong: 18, essence: 20, kalpa: 30, scroll: 3 }, gold: 70000 }),
   // 용무기 백: 흰 용의 기운 (암흑왕·피의 제단에서 아주 드물게; 조합은 피의 제단을 이긴 뒤, 용무기 재료(은나무 가지·여의주))
   cape('baekryong', '백룡의기운', { pow: T.baek, opt: 'speed', extra: 'final', proc: 'swift', glow: 'baekryong', rare: 0.25, needs: 'raid_abyss',
-    dropFrom: ['raid_amheuk', 'raid_abyss'], mats: { amgyeol: 20, silver3: 3, pearl: 3, essence: 20 }, gold: 90000 }),
+    dropFrom: ['raid_amheuk', 'raid_abyss', 'raid_choou'], mats: { amgyeol: 20, silver3: 3, pearl: 3, essence: 20 }, gold: 90000 }),
   // (20등급 체계 2026-12-09) 지하국대적·선계 → 붉은 깃 날개, 피의 제단 → 가릉빈가의 날개 (망토의 꼭대기: ★5 20등급)
   cape('jwapyeong', '좌평대장군날개', { pow: T.jwapyeong, opt: 'power', extra: 'crit', proc: 'swift', needs: 'raid_hell', dropFrom: ['raid_hell', 'raid_heaven'],
     mats: { hoehan: 12, seongi: 12, essence: 18, kalpa: 26, scroll: 3 }, gold: 60000 }),
-  cape('garyeong', '가릉빈가의날개', { pow: T.garyeong, opt: 'life', extra: 'final', proc: 'swift', glow: 'garyeong', needs: 'raid_abyss', dropFrom: ['raid_abyss'],
+  cape('garyeong', '가릉빈가의날개', { pow: T.garyeong, opt: 'life', extra: 'final', proc: 'swift', glow: 'garyeong', needs: 'raid_abyss', dropFrom: ['raid_abyss', 'raid_otake', 'raid_choou'],
     mats: { amgyeol: 22, hyeoljeong: 20, essence: 24, kalpa: 34, scroll: 4 }, gold: 96000 }),
 ];
 

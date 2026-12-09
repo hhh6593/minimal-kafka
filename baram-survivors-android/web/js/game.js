@@ -2357,12 +2357,15 @@ function pieceRank(cls, g, k) {
 }
 /** The weapon's damage multiplier: ×(1 + 0.12 rank), the 공격력 options worn, its family's edge on
  *  every foe (태초, 심판의낫). */
+const ARMOR_POWER_K = 0.5;
 function weaponMult(cls, g) {
   const sp = g.weaponSp && SPECIAL[g.weaponSp];
   let power = 0;
   for (const k of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
     const s = pieceSp(cls, g[k + 'Sp']);
-    if (s) for (const [o, w] of optWeights(s)) if (o === 'power') power += w; // (추가 옵션 × REFORGE.addK)
+    // (게임성 분석 2026-12-09: 무기 밖 부위(갑옷·방패·투구·망토)의 공격력 줄은 반만 — 그 한 줄(×1.15)이 등급 셋보다 세서, 피의 제단 신화 넷이
+    //  공격력 줄 단 낮은 장비보다 전투력 8% 아래였다. 무기는 그대로)
+    if (s) for (const [o, w] of optWeights(s)) if (o === 'power') power += k === 'weapon' ? w : w * ARMOR_POWER_K; // (추가 옵션 × REFORGE.addK)
   }
   // (태초's first blow and crowd edge are not "every foe": a boss is struck by its rank alone.)
   const edge = sp && sp.taecho ? 1 + TAECHO_EDGE.all : sp && sp.craft && sp.craft.judge ? 1 + (JUDGE_EDGE[sp.id] || 0) : 1;
@@ -6981,7 +6984,7 @@ const THREAT = { early: 1.25, earlyTo: 11, earlyEnd: 15, champ: 1.25, mini: 1.3,
 // settings.dangerOff, a step off the 맞춤) and the run says it.
 // Measured (bot runs, best 9차): 화탕지옥 82~94% → 위험도 V 5~47% (격투가 70, 도적 46~74); 아람 황무지 95% → IV 40%;
 // 타계 62% (98); 쥐굴·산적굴 VI~VII 63~68% (99); the abyss floors as they were (0: 32~65%).
-const DANGER = { hi: { dmg: 1.25, elite: 1.05, hp: 1.2, healMax: 0.6 }, par: 2100, abyss: 3, free: 1, blow: 0.3, step: 1.25, max: 6, top: 10, up: 4, dmg: 1.4, elite: 1.1, hp: 1.35, heal: 0.1, rew: 0.1, surplus: 1 }; // (hunt.js: 2nd affix +8%p a step, from II at once; IV+ two packs a beat; boss blows −3% a step)
+const DANGER = { hi: { dmg: 1.25, elite: 1.05, hp: 1.2, healMax: 0.6 }, par: 2100, abyss: 3, free: 1, blow: 0.3, step: 1.25, max: 6, top: 10, up: 4, dmg: 1.4, elite: 1.1, hp: 1.35, heal: 0.1, rew: 0.1, rewDeep: 0.15, surplus: 1 }; // (hunt.js: 2nd affix +8%p a step, from II at once; IV+ two packs a beat; boss blows −3% a step)
 // ---- 전체 난이도·수급·성능 재조정 (2026-11-29, docs/9cha_rules.md 같은 제목) — retune here ----
 // 사용자 "몹들 피통도 너무 낮고 … 몬스터 피통을 높이고 경험치량을 늘리고 장비 수급 난이도를 높이고 그에 걸맞는 성능을" ·
 // "방어구도 중요 … 방어력 몰빵·컨트롤·밸런스·서포팅이 가능하게".
@@ -7001,7 +7004,7 @@ const BAL = {
     // (성장 로드맵 점검 2026-12-05, 사용자 "7만대 전투력에서 사실상 그 다음 단계 진입이 어려움. 사흉수 마지막 단계를 못 가니 그 윗 암흑왕에 도달하지
     // 못해"): the 사흉수의 땅 were made for 16.1~16.9 — 사흉 2단 (16.2·★5 17.2), which only the 사흉수 레이드 behind 혼돈의 명부도 gives:
     // the best gear before it (사흉 1단 ★5 16, 환웅 6성) fell there 3 runs in 4. Now each for the gear the grounds before it give.
-    byId: { sh_rift: 15, sh_beach: 15.3, sh_grave: 15.6, sh_afterlife: 15.9 } }, // (city: 이계의 도시 땅 — its own gear 우주레이저건 15.6·우주복 16, a rank and more under the 사흉 땅 of its level: 도심 전사 이계 장비 3/5 쓰러짐)
+    byId: { sh_rift: 15, sh_beach: 15.3, sh_grave: 15.6, sh_afterlife: 15.9, bg_strange: 18.4, bg_black: 18.8, bg_bizarre: 19.1, bg_soulsea: 19.3 } }, // (백귀야행: 신화 ★1 → ★4) // (city: 이계의 도시 땅 — its own gear 우주레이저건 15.6·우주복 16, a rank and more under the 사흉 땅 of its level: 도심 전사 이계 장비 3/5 쓰러짐)
   // 사냥 개편 (2026-12-04, 사용자 "몬스터 개체 수를 줄이고 피통을 늘려서 좀 더 타격감 있는 느낌 … 장비 스펙이 쎄질수록 빨리 죽이긴"):
   // the field's floor ×n (fewer, and fewer to draw), each plain one ×hp, champions·leaders ×eliteHp; each kill's experience, gold,
   // potions and gauge ×1/n (hunt.js rewardK) so the pace a minute holds. The gear curve (GEAR_PERF) does the shredding.
@@ -7016,8 +7019,9 @@ const BAL = {
   deep: { hp: { ct_outskirts: 3, ct_ruins: 2.8, ct_front: 2.6, ct_downtown: 2.4, ab_chapel: 2, ab_dungeon: 2, ab_cathedral: 2,
     // (권장 재조정 2026-12-05, 사용자 "전사라서 그런지 몰라도 타격 맞아도 별로 아프지도 않고": 천축·서라벌은 권장 전투력에서 잡몹 2.5대, 맞는 한 대가
     //  체력의 4~6%, 최저 체력 57% — 같은 권장의 이계 도심(5.7대, 8.5%)보다 한참 쉬웠다. 두께 천축 1.4·서라벌 1.6, 무는 힘 ×bite)
-    in_oasis: 1.4, in_naga: 1.4, in_deva: 1.4, sr_toham: 1.6, sr_hwangnyong: 1.6, sr_wolseong: 1.6 }, dmg: 0.75,
-    bite: { in_oasis: 1.1, in_naga: 1.1, in_deva: 1.1, sr_toham: 1.2, sr_hwangnyong: 1.2, sr_wolseong: 1.2 } },
+    in_oasis: 1.4, in_naga: 1.4, in_deva: 1.4, sr_toham: 1.6, sr_hwangnyong: 1.6, sr_wolseong: 1.6,
+    bg_strange: 1.6, bg_black: 1.6, bg_bizarre: 1.6, bg_soulsea: 1.5 }, dmg: 0.75, // (백귀야행 2026-12-09: 서라벌만큼, 등급(rank.byId 18.4~19.3)이 장비 곡선을 따라감)
+    bite: { in_oasis: 1.1, in_naga: 1.1, in_deva: 1.1, sr_toham: 1.2, sr_hwangnyong: 1.2, sr_wolseong: 1.2, bg_strange: 1.2, bg_black: 1.2, bg_bizarre: 1.2, bg_soulsea: 1.2 } },
 };
 // (GEAR_PERF·gearPerf·gearPerfHp·cpScale: items.js — war.js reads the same 전투력 scale)
 /** The rank a ground is made for (0: none — the grounds' own drops). */
@@ -7039,7 +7043,10 @@ function dangerPar(stage) {
   const L = stage.level !== undefined ? stage.level : STAGES.indexOf(stage);
   // (권장 재조정 2026-12-05: 천축의 앞 둘은 이 식의 기준(5.6만·6.7만)이 data.js recPower(7.2만·7.7만)보다 낮아, 권장이 기준으로 깎여 5.6만으로
   //  보였고 권장에 닿은 영웅이 이미 위험도 I~II였다(봇: 8.7만 전사가 샘골·사원에서 쓰러짐). recPower가 있는 땅은 기준을 그 parFloor배 위로)
-  if (stage.recPower) return Math.max(dangerParOf(stage, L), Math.round(stage.recPower * HUNT_REC.parFloor));
+  // (게임성 분석 2026-12-09, 사용자 "게임성 분석 및 개선도 진행": 깊은 땅의 위험도 I이 권장의 1.3~2.5배에서야 붙어, 그 사이는 장비가 오를수록
+  //  잡몹 한 방·보스 구경만 남았다(무풍지대). 권장이 있는 땅은 기준 = 권장 ×parDeep: I이 권장 ×1.23, II ×1.54, III ×1.92부터, 한 단의 보상 +15%)
+  const rec = HUNT_REC.deep[stage.id] || stage.recPower;
+  if (rec) return Math.round(rec * HUNT_REC.parDeep);
   return dangerParOf(stage, L);
 }
 function dangerParOf(stage, L) {
@@ -7051,7 +7058,7 @@ function dangerOf(cls, stage) {
   const pow = combatPower(cls), par = dangerPar(stage), gap = pow / (par * DANGER.free);
   const auto = gap > 1 ? Math.min(DANGER.max, Math.round(Math.log(gap) / Math.log(DANGER.step))) : 0;
   const t = Math.max(0, Math.min(DANGER.top, auto + DANGER.up, auto + (settings.dangerOff || 0)));
-  return { t, auto, par: Math.round(par), pow };
+  return { t, auto, par: Math.round(par), pow, deep: recDeep(stage) };
 }
 // ---- 사냥터 권장 전투력 (2026-12-05, docs/9cha_rules.md 같은 제목, 사용자 "사냥터도 권장 전투력 기준이 있어야 … 최종 장비 기준에서의 마지막 던전을
 // 잡고, 실제 그 적정 전투력이 아니면 입히는 데미지가 감소" · "이계 던전에 내가 75000 전투력 정도인데 일반몹은 그냥 원킬") ----
@@ -7065,13 +7072,13 @@ function dangerOf(cls, stage) {
 //   noShield: a class with no shield counts its armour half instead (combatPower): the same gear reads about 6% lower on the deep grounds.
 // A raid is matched to its own 권장 already (war.js raidRecHpK on the boss's life): none here, nor a war, the 수련장.
 const HUNT_REC = {
-  from: 6, k0: 0.62, kL: 0.013, kMax: 0.8, parK: 1, noShield: 0.94, round: 100, parFloor: 1.3,
+  from: 6, k0: 0.62, kL: 0.013, kMax: 0.8, parK: 1, noShield: 0.94, round: 100, parFloor: 1.3, parDeep: 1.1,
   deep: {
     // (성장 로드맵: each ground asks the gear the grounds and raids before it give — docs 성장 로드맵 표)
     abyss: 70000, abyss2: 72000, abyss3: 74000, abyss4: 76000, cow: 78000, // 끝없는 지옥 (2차 전설 ★5 7.3만으로 들어가 심연 고유·환인방패)
     sh_rift: 78000, sh_beach: 82000, sh_grave: 86000, sh_afterlife: 90000, // 사흉수의 땅 (사흉 1단·환웅 6성: ★1 8.2만 → ★5 9.3만)
     ct_outskirts: 80000, ct_ruins: 84000, ct_front: 88000, ct_downtown: 92000, // 이계의 도시 (블랙라이더 → 우주복 2088 ★5 9.3만)
-    ab_chapel: 102000, ab_dungeon: 110000, ab_cathedral: 120000, // 심연의 땅 (사흉 2단 ★5 10.5만 → 천마천사·불멸 ★5 12만)
+    ab_chapel: 108000, ab_dungeon: 114000, ab_cathedral: 120000, // 심연의 땅 (게임성 분석 2026-12-09: 앞 관문 ★1 한 벌의 0.95~1배 — 10.2·11만에서)
   },
   // [전투력 / 권장, 주는 피해 ×, 받는 피해 ×], straight lines between, the last row the floor
   under: [[1, 1, 1], [0.85, 0.85, 1.15], [0.7, 0.65, 1.35], [0.5, 0.4, 1.6]],
@@ -7126,7 +7133,7 @@ function dangerK(t, d = null) {
   const soft = dangerSoft(t, d), e = t - soft; // (the monsters' step: t less the surplus; the spoils, the record and the hunt's own rules keep t)
   const lo = Math.min(e, DANGER.max), hi = Math.max(0, e - DANGER.max), H = DANGER.hi;
   return { t, eff: e, soft, dmg: DANGER.dmg ** lo * H.dmg ** hi, elite: DANGER.elite ** lo * H.elite ** hi, hp: DANGER.hp ** lo * H.hp ** hi,
-    heal: Math.min(H.healMax, DANGER.heal * e), rew: 1 + DANGER.rew * t };
+    heal: Math.min(H.healMax, DANGER.heal * e), rew: 1 + (d && d.deep ? DANGER.rewDeep : DANGER.rew) * t };
 }
 // 위험도 여유 (2026-12-06, 사용자 "위험도 X는 전투력이 9만을 넘어도 토끼굴조차도 엄청 아프네"): VII~X bit as hard on every ground
 // whatever the hero's power — 맞춤 stops at VI, so on 토끼굴 (par 5,165) a 9만 hero is 12.7 steps past the par and X (×18.4 피해,
@@ -7235,6 +7242,13 @@ function perilLine(s) {
   return parts.join(', ');
 }
 /** The hunt's own 위험도 (G.danger), or none. */
+// 사냥 보스의 붉은 칸 (게임성 분석 2026-12-09): 몫 ×(1 + 0.1 × 위험도, 최대 ×1.6) — 위험도를 올린 만큼 보스 앞이 아프다.
+// (몸통 한 대에 체력 몫 하한도 시험했으나: 끝 장비 전사 봇이 대성당 보스에게 3초마다 3%여도 둘에 하나 쓰러져(전에는 둘 다 버팀) 뺐다)
+const HUNT_BOSS_BITE = { redPer: 0.1, redMax: 1.6 };
+function huntBossBite() {
+  const H = HUNT_BOSS_BITE, t = G.danger ? G.danger.t : 0;
+  return { red: Math.min(H.redMax, 1 + H.redPer * t) };
+}
 function dangerNow() {
   return G && G.danger && G.danger.t > 0 && !G.war && !G.stage.raid && !G.training ? G.danger : null;
 }
@@ -7589,6 +7603,8 @@ const BOSS_MOVES = {
   ct_outskirts: ['charge', 'charge'], ct_ruins: ['leap', 'charge'], ct_front: ['charge', 'blink'], ct_downtown: ['blink', 'charge'],
   in_oasis: ['charge', 'leap'], in_naga: ['blink', 'charge'], in_deva: ['leap', 'blink'], // 천축과 서라벌 (2026-12-05)
   sr_toham: ['charge', 'charge'], sr_hwangnyong: ['leap', 'blink'], sr_wolseong: ['blink', 'leap'],
+  bg_strange: ['charge', 'leap'], bg_black: ['blink', 'charge'], bg_bizarre: ['leap', 'charge'], bg_soulsea: ['blink', 'leap'], // 백귀야행 (2026-12-09)
+  raid_otake: ['blink', 'charge'], raid_choou: ['leap', 'blink'],
 };
 function bossMovesOf() {
   return BOSS_MOVES[G.stage.id] || ((G.boss && G.boss.scale || 1.4) >= 1.6 ? ['leap', 'charge'] : ['charge', 'blink']);
@@ -7672,6 +7688,8 @@ const BOSS_SIGNATURE = {
   raid_asura: { name: '여섯 팔 난무', seq: ['sixarms', 'sixarms', 'stomp'] },
   raid_amheuk: { name: '개기일식', seq: ['eclipse', 'chaosrift', 'eclipse'] },
   raid_abyss: { name: '피의 대의식', seq: ['abyssedge', 'bonecage', 'lava'] },
+  raid_otake: { name: '삼명검 난무', seq: ['blades', 'iai', 'thunder'] }, // 백귀야행 (2026-12-09)
+  raid_choou: { name: '만개한 정원', seq: ['roots', 'seeds', 'spines'] },
 };
 function bossSignatureOf() {
   const s = BOSS_SIGNATURE[G.stage.id];
@@ -8721,7 +8739,7 @@ function raidMark(b, raw, nth, onFall, opt = null) {
   // (A later wave strikes a little lighter: the blow is several.)
   // (Softened with the bosses' own blows: [0.3, 0.35, 0.4] and later waves 0.8 had the raiders on
   // the high raids struck 25~60% more, 흑술사's raid 57 downs.)
-  const share = opt && opt.share ? opt.share : [0.28, 0.32, 0.36][G.phase] * raidK() * (nth ? 0.7 : 1) * (G.hunt ? Hunt.PACE.share : 1);
+  const share = opt && opt.share ? opt.share : [0.28, 0.32, 0.36][G.phase] * raidK() * (nth ? 0.7 : 1) * (G.hunt ? Hunt.PACE.share * huntBossBite().red : 1);
   // (opt: 추적 낙인 — its own blow on the hero, and a lighter one on the raiders it catches: mate)
   G.marks.push({ tiles, at: G.t + warn, made: G.t, dmg: G.player.maxHp * share, share: opt && opt.mate ? opt.mate : share, onFall, brand: !!(opt && opt.brand), caster: b });
   b.lunge = 0.3;
@@ -8736,7 +8754,7 @@ function raidMark(b, raw, nth, onFall, opt = null) {
 const RAID_BOSS_TALL = 170;
 const RAID_MECH_PACE = 1.5; // (the random red floor between the timeline's casts: this much less often)
 function raidBossTall(st) {
-  return st.v5 || st.v7 || st.v9 ? 340 : st.v3 ? 290 : st.v2 ? 230 : 200;
+  return st.v5 || st.v7 || st.v9 || st.v10 ? 340 : st.v3 ? 290 : st.v2 ? 230 : 200;
 }
 function crispScale(s, hd = 1) {
   const q = Math.max(1, Z) / hd; // (canvas px per sheet px = Z · s / hd: a whole number)
@@ -21187,10 +21205,13 @@ function dailyQuests() {
   if (d && d.day === day) return d.list;
   let seed = [...day].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0;
   const rnd = () => (seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296;
-  const open = STAGES.filter((s, i) => unlocked(i));
-  const pick = () => open[Math.floor(rnd() * open.length)];
   const lvl = s => (s.level !== undefined ? s.level : STAGES.indexOf(s));
-  const a = pick(), b = pick(), L = metaLevel();
+  // (게임성 분석 2026-12-09: 열린 땅 아무 곳이라 16만 영웅에게 "쥐굴 300마리"가 나왔다 — 가장 깊이 열린 땅의 레벨 −4 안쪽에서만,
+  //  금은 메타 레벨에 비례해 ×(1 + L/30))
+  const open0 = STAGES.filter((s, i) => unlocked(i) && !s.hidden), topL = Math.max(0, ...open0.map(lvl));
+  const near = open0.filter(s => lvl(s) >= topL - 4), open = near.length ? near : open0.length ? open0 : STAGES.filter((s, i) => unlocked(i));
+  const pick = () => open[Math.floor(rnd() * open.length)];
+  const a = pick(), b = pick(), L = metaLevel(), gk = 1 + L / 30;
   const coins = Math.max(2, Math.round(L / 2));
   const third = [
     { id: 'd_any', text: '아무 사냥터에서 몬스터 800마리', gold: 500, mats: { [stageMat('', L)]: 2 }, key: ['kills'], need: 800 },
@@ -21199,8 +21220,8 @@ function dailyQuests() {
   ];
   if (RAIDS.some(raidOpen)) third.push({ id: 'd_raid', text: '레이드 한 번 이기기', gold: 800, coins: coins * 3, key: ['raidsAll'], need: 1 });
   const list = [
-    { id: 'd_kill', text: `${a.name}에서 몬스터 300마리`, gold: 300 + 60 * lvl(a), mats: { [stageMat(a.id, lvl(a))]: 2 }, key: ['stageKills', a.id], need: 300 },
-    { id: 'd_clear', text: `${josa(b.name, '을', '를')} 정복`, gold: 400 + 80 * lvl(b), coins, mats: { [stageMat(b.id, lvl(b))]: 3 }, key: ['clears', b.id], need: 1 },
+    { id: 'd_kill', text: `${a.name}에서 몬스터 300마리`, gold: Math.round((300 + 60 * lvl(a)) * gk), mats: { [stageMat(a.id, lvl(a))]: 2 }, key: ['stageKills', a.id], need: 300 },
+    { id: 'd_clear', text: `${josa(b.name, '을', '를')} 정복`, gold: Math.round((400 + 80 * lvl(b)) * gk), coins, mats: { [stageMat(b.id, lvl(b))]: 3 }, key: ['clears', b.id], need: 1 },
     third[Math.floor(rnd() * third.length)],
   ].map(q => ({ ...q, base: statOf(q.key) }));
   progress.daily = { day, list, claimed: [] };
@@ -21214,7 +21235,8 @@ function dailyHave(q) {
 
 // 주간 의뢰 (from Monday, as the 괴력난신 and the 쟁): five of them; all five claimed open the week's
 // chest (주간 상자: 레이드주화, 겁화의 파편·조화의 정수, a 희귀 코디).
-const WEEKLY_CHEST = L => ({ coins: 40 + 4 * L, mats: L >= 12 ? { kalpa: 4, essence: 2 } : { silver1: 4, kalpa: 2 }, gold: 2000 + 200 * L, cos: [1] });
+// (게임성 분석 2026-12-09: L30부터 엔드 재료 — 신화 조합 한 번이 겁화 30·정수 20인데 상자는 4·2였다)
+const WEEKLY_CHEST = L => ({ coins: 40 + 4 * L, mats: L >= 30 ? { kalpa: 12, essence: 6, hyeoljeong: 4, amgyeol: 2 } : L >= 12 ? { kalpa: 4, essence: 2 } : { silver1: 4, kalpa: 2 }, gold: 2000 + 200 * L, cos: [1] });
 function weeklyQuests() {
   const week = gwoeWeek();
   const w = progress.weekly;
@@ -21608,9 +21630,14 @@ function nextGoal(cls, noClaim = false) {
     }
     if (st && j >= 0 && unlocked(j)) return { text: `다음 승급 ${pr + 1}차 (${st.name}): 먼저 ${josa(STAGES[j].name, '을', '를')} 정복`, stage: STAGES[j] };
   }
+  // (게임성 분석 2026-12-09: 다음 목표를 전투력으로) 아직 정복 못 한 열린 깊은 땅 가운데 권장이 내 전투력의 1.05배 아래인 첫 곳
+  const cp = combatPower(cls), recTxt = rec => `권장 ${manText(rec)} / 내 ${manText(cp)}`;
+  const deepNext = STAGES.find((s, i) => recDeep(s) && !s.hidden && unlocked(i) && !progress.cleared[s.id] && huntRec(s, cls) <= cp * 1.05);
   // The next raid: the first not won, open or the gate it waits on.
   const raid = RAIDS.find(r => !r.gwoe && !(progress.raids || {})[r.id]);
-  if (raid && raidOpen(raid)) return { text: `레이드 도전: ${raid.name} (Lv ${raid.level}), 이기면 세트 장비와 레이드주화`, go: 'raid' };
+  const rRec = raid ? raidRec(raid) : 0;
+  if (raid && raidOpen(raid) && (!deepNext || rRec <= huntRec(deepNext, cls))) return { text: `레이드 도전: ${raid.name} (${recTxt(rRec)}), 이기면 세트 장비와 레이드주화`, go: 'raid' };
+  if (deepNext) return { text: `다음 사냥터: ${josa(deepNext.name, '을', '를')} 정복 (${recTxt(huntRec(deepNext, cls))})`, stage: deepNext };
   // The 조합 nearest to done among the pieces this class lacks (its gate open).
   const c = nextCraft(cls);
   if (c) return { text: `다음 조합: ${c.name} (${c.need})`, go: 'smith' };

@@ -2493,6 +2493,24 @@ export const STAGES = [
     level: 29, open: 'sr_hwangnyong', monsters: ['sh_bangpae', 'sh_saryeong', 'y304101', 'y304104', 'y304107', 'df_shaman'],
     mini: { id: 'sh_josa', name: '월성 조사술사', scale: 1.25 }, boss: { id: 'df_shaman', name: '월성의 해골 무당', scale: 2.0 },
     intro: '반달 모양 성의 지붕 아래 좁은 길. 저주받은 궁의 병사들이 깨어나고, 해골 무당이 푸른 불로 혼을 부른다' },
+  // 백귀야행 (2026-12-09, 사용자 "상위 사냥터랑 레이드 두 추가 부탁함"): 연의 안 쓰던 지도 넷(기묘한 숲, 검은 해변, 기괴한 숲, 영혼 바다)에
+  // 연의 요괴들. 피의 제단 위 — 권장 13.6만~15.4만(피의 제단 신화 ★1 13.7만에서 ★3~4까지). v10: 모든 옛 진품 뒤에 자리.
+  { id: 'bg_strange', v10: true, deep: 0.86, recPower: 136000, bgm: 'BGM_YongGung_Swirl_56', name: '기묘한 숲', lv: '백귀야행', terrain: 'y_bg_strange', map: 'baekgwi', at: [0.2, 0.72],
+    level: 35, open: 'ab_cathedral', monsters: ['y316001', 'y316002', 'y316003', 'y316004'],
+    mini: { id: 'y316008', name: "진'카마이타치", scale: 1.3 }, boss: { id: 'y617001', name: '여덟 머리 오로치', scale: 1.6 },
+    intro: '안개 낀 붉은 숲. 둔갑한 너구리와 바람 칼의 족제비가 길을 홀리고, 숲 깊은 곳에서 여덟 머리 오로치가 똬리를 푼다' },
+  { id: 'bg_black', v10: true, deep: 0.88, recPower: 142000, bgm: 'bgm_00000120', name: '검은 해변', lv: '백귀야행', terrain: 'y_bg_black', map: 'baekgwi', at: [0.42, 0.4],
+    level: 36, open: 'bg_strange', monsters: ['y316017', 'y316018', 'y316019', 'y316020'],
+    mini: { id: 'y316022', name: "진'키라카사", scale: 1.3 }, boss: { id: 'y617005', name: '거미 여인 조로구모', scale: 1.6 },
+    intro: '검은 모래와 검은 파도의 해변. 캇파와 소 머리 우귀가 물에서 기어 나오고, 바위 그늘에 조로구모가 거미줄을 친다' },
+  { id: 'bg_bizarre', v10: true, deep: 0.9, recPower: 148000, bgm: 'BGM_Raid_YongGung_2ndField_48', name: '기괴한 숲', lv: '백귀야행', terrain: 'y_bg_bizarre', map: 'baekgwi', at: [0.64, 0.66],
+    level: 37, open: 'bg_black', monsters: ['y316005', 'y316006', 'y316007', 'y316008', 'y310009'],
+    mini: { id: 'y316024', name: "진'이츠마데", scale: 1.25 }, boss: { id: 'y617002', name: "진'오로치", scale: 1.7 },
+    intro: '독버섯 포자가 날리는 뒤틀린 숲. 한 번 죽었다 깨어난 진짜 요괴들이 몰려오고, 진\'오로치가 독 숨을 뿜는다' },
+  { id: 'bg_soulsea', v10: true, deep: 0.92, recPower: 154000, bgm: 'BGM_Narin_SaltWaves', name: '영혼 바다', lv: '백귀야행', terrain: 'y_bg_soulsea', map: 'baekgwi', at: [0.82, 0.28],
+    level: 38, open: 'bg_bizarre', monsters: ['y316207', 'y316208', 'y316209'],
+    mini: { id: 'y617101', name: '은홍날치', scale: 1.1 }, boss: { id: 'y617103', name: '바다영혼의 몸', scale: 1.6 },
+    intro: '죽은 이들의 혼이 가라앉는 바다 밑. 초롱아귀의 불빛만 길을 비추고, 바다영혼의 몸이 촉수로 혼을 끌어당긴다' },
 ];
 
 // The clock of a hunting ground, as D2 Survivors' acts: the boss comes at 4:00 (shortened from D2 Survivors' 6:00 for tempo); a named
@@ -2666,6 +2684,21 @@ export const RAIDS = [
     monsters: ['y304028', 'y304027', 'y304029', 'y304136', 'y304033', 'y304034'], boss: { id: 'y615013', name: '피의 제단의 주인', scale: 2.4 },
     patterns: ['abyssedge', 'cross', 'meteor', 'ring'], patterns1: ['bonecage', 'abyssedge'], patterns2: ['pillars', 'lava'], fx: '140',
     intro: '심연의 맨 밑, 핏빛 허공에 뜬 십자 제단. 가장자리를 노리는 손아귀를 피하고, 봉인이 서면 곁 섬의 봉인석을 부숴라. 가장 깊은 레이드' },
+  // 백귀야행의 두 레이드 (2026-12-09): 피의 제단 위. 연의 신 일본 레이드 보스(오타케마루, 초우황)를 그 지도에서.
+  { id: 'raid_otake', v10: true, bgm: 'BGM_Raid_NewJapan_2ndBoss', raid: true, title: '세 명검의 주인', after: 'raid_abyss', arena: 'raid_otake', bossHpK: 0.8,
+    portrait: { name: '백귀야행 원정대장', line: '오타케마루는 칼 셋을 부린다. 붉은 줄이 그어지면 줄 밖으로, 분신이 서면 진짜를 찾아 쳐라.' },
+    lines: {'enter': '내 칼 셋 앞에 선 자가 또 왔구나.', 'p1': '무영도, 멸화검, 섬뢰창. 모두 깨어나라!', 'p2': '하늘의 뇌공신이여, 벼락을 내려라!', 'summon': ['명검들아, 날아라!', '칼이 주인을 찾는다!'], 'kill': ['한 칼이면 족하다.', '칼끝이 무디구나, 너희 목은.'], 'killHealer': '살리는 손부터 베었다.', 'low': '칼이… 무겁구나…', 'enrage': '세 칼이 하나 된다! 모두 베어 주마!', 'death': '칼은… 주인을 잃었다…'},
+    name: '오타케마루 레이드', lv: '공대', terrain: 'y_raid_otake', level: 37, open: 'bg_black',
+    monsters: ['y550225', 'y550226', 'y550227', 'y550228', 'y316005', 'y316008'], boss: { id: 'y550224', name: '오타케마루', scale: 1.8 },
+    patterns: ['iai', 'xslash', 'thunder', 'cross'], patterns1: ['clones', 'iai'], patterns2: ['blades', 'thunder'],
+    intro: '백귀야행의 우두머리가 머무는 산꼭대기. 날아다니는 명검 셋과 뇌공신을 거느린 오타케마루. 발도 일섬의 줄을 피하고 분신 속 진짜를 쳐라' },
+  { id: 'raid_choou', v10: true, bgm: 'BGM_Raid_NewJapan_4thBoss', raid: true, title: '꽃의 여황', after: 'raid_otake', arena: 'raid_choou', bossHpK: 0.8,
+    portrait: { name: '백귀야행 원정대장', line: '초우황의 정원은 발밑부터 가시다. 뿌리가 솟는 자리를 보고, 꽃봉오리는 터지기 전에 꺾어라.' },
+    lines: {'enter': '내 정원에 발을 들였구나. 거름이 되어라.', 'p1': '피어라, 나의 꽃들아!', 'p2': '가시가 자라고, 독이 퍼진다…', 'summon': ['새론, 유우카, 손님을 맞아라!', '봉오리야, 터져라!'], 'kill': ['예쁜 거름이 되었구나.', '꽃이 피를 마신다.'], 'killHealer': '살리는 꽃부터 꺾었다.', 'low': '꽃잎이… 진다…', 'enrage': '정원 전체가 피어난다!', 'death': '봄은… 다시 오리라…'},
+    name: '초우황 레이드', lv: '공대', terrain: 'y_raid_choou', level: 39, open: 'bg_soulsea',
+    monsters: ['y550204', 'y550208', 'y550206', 'y550205', 'y316024'], boss: { id: 'y550211', name: '초우황', scale: 2.0 },
+    patterns: ['roots', 'spines', 'venom', 'ring'], patterns1: ['seeds', 'roots'], patterns2: ['drought', 'spines'],
+    intro: '백귀야행 맨 끝, 꽃잎이 흩날리는 여황의 정원. 새론과 유우카가 손님을 맞고, 초우황이 가시와 독꽃을 피운다. 가장 깊은 레이드' },
 ];
 // 괴력난신 (today's weekly co-op beast hunt): one 괴수 a week, in turn, its ★ cards for the
 // collection (game.js). The week is counted from a fixed Monday, so it turns over on Mondays.

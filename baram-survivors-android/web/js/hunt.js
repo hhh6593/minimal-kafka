@@ -97,6 +97,8 @@ const BOSS_PATTERNS = {
   // 황룡의 그림자 숨결·운석, 해골 무당 봉인·흡혼
   in_oasis: ['sinkhole', 'stomp', 'charge'], in_naga: ['venom', 'molt', 'hunt'], in_deva: ['rain', 'pillars', 'cross'],
   sr_toham: ['stampede', 'charge', 'quake'], sr_hwangnyong: ['breath', 'meteor', 'ring'], sr_wolseong: ['seal', 'drain', 'ring'],
+  // 백귀야행 (2026-12-09): 오로치 여덟 머리 숨결·똬리, 조로구모 거미줄·독, 진'오로치 뿌리·포자·삼두 화염, 바다영혼 촉수·소용돌이·해일
+  bg_strange: ['coil', 'venom', 'heads'], bg_black: ['tide', 'venom', 'web'], bg_bizarre: ['roots', 'seeds', 'heads3'], bg_soulsea: ['whirl', 'tide', 'tentacles'],
 };
 
 // ------------------------------------------------------------------ state
@@ -1829,6 +1831,11 @@ export const GROUNDS = {
   sr_toham: G_('snow', ['drive', 3, '사냥대회: 멧돼지 장수 몰이'], ['stampede'], ['swift', 'burning']),
   sr_hwangnyong: G_('house', ['duel', 3, '토우거인 셋과 맞대결', '토우거인'], ['rockfall'], ['warding', 'cursed']),
   sr_wolseong: G_('house', ['destroy', 3, '혼불 항아리 부수기', 'jar2'], [], ['cursed', 'shaman']),
+  // 백귀야행 (2026-12-09): 추격, 버티기, 부수기, 정예 — 이웃한 땅끼리 겹치지 않게
+  bg_strange: G_('isle', ['chase', 3, '둔갑한 너구리 추격'], [], ['cursed', 'swift']),
+  bg_black: G_('sea', ['survive', 50, '검은 파도 속 버티기', null, 'bog'], ['bog'], ['vampiric', 'warding']),
+  bg_bizarre: G_('isle', ['destroy', 3, '독버섯 포자 무덤 부수기', 'war_rocks'], ['rockfall'], ['burning', 'cursed']),
+  bg_soulsea: G_('sea', ['elite', 3, '은홍날치 셋 사냥', 'mini'], [], ['shaman', 'swift']),
 };
 
 const AFFIX = {
@@ -3057,6 +3064,9 @@ const AMBIENT_GROUND = {
   in_oasis: { fx: 'dust', tint: 'rgba(255,150,60,0.08)' }, in_naga: { light: 0.85, fx: 'leaf', tint: 'rgba(40,140,90,0.08)' },
   in_deva: { light: 1, fx: 'snow', tint: 'rgba(255,236,180,0.10)' }, sr_toham: { fx: 'snow' },
   sr_hwangnyong: { light: 0.9, fx: 'embers', tint: 'rgba(230,140,60,0.06)' }, sr_wolseong: { light: 0.75, fx: null, tint: 'rgba(60,70,140,0.10)' },
+  // 백귀야행: 기묘한 숲 붉은 잎, 검은 해변 밤, 기괴한 숲 포자 먼지, 영혼 바다 물방울(어둠)
+  bg_strange: { light: 0.8, fx: 'leaf', tint: 'rgba(200,40,60,0.08)' }, bg_black: { light: 0.7, fx: null, tint: 'rgba(30,30,70,0.12)' },
+  bg_bizarre: { light: 0.75, fx: 'dust', tint: 'rgba(120,60,160,0.10)' }, bg_soulsea: { light: 0.6, fx: 'bubble', tint: 'rgba(30,90,160,0.14)' },
 };
 const AMB_PIC = { snow: 'weather_snow', rain: 'csg04_rain', dust: 'weather_tachukbo', bubble: 'bubble_blue', leaf: 'csg04_leaf' };
 

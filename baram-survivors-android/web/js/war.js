@@ -3826,7 +3826,8 @@ function spellFx(id, lv) {
 const CAPE_CP_ALLOW = 500; // (화려한 망토 병합 2026-11-29: __maxPower 77,182 → 77,464, +282; 전투력에 성능 곡선이 든 뒤 ×1.6 남짓 → 500)
 // (전체 난이도 재조정 2, 2026-11-29 — 사용자 "전투력 새 성능 반영": 전투력이 장비 성능 곡선(items.js GEAR_PERF)을 셈. __maxPower Lv60
 //  방패 직업 78,030 → 123,578, 방패 없는 직업 72,394 → 116,260(전사·주술사·무사 측정). 아래 급의 경계는 옛 눈금 그대로 적고 cpScale로 옮김.)
-const AI_MAX_CP = { shield: 123100 + CAPE_CP_ALLOW, other: 115800 + CAPE_CP_ALLOW };
+// (게임성 분석 2026-12-09: 20등급·신화 뒤 __maxPower Lv60 방패 162,429, 방패 없는 직업 150,245 — 엔드 장비에도 맞수가 남게)
+const AI_MAX_CP = { shield: 161900 + CAPE_CP_ALLOW, other: 149700 + CAPE_CP_ALLOW };
 const aiMaxCp = cls => (cls && hasShield(cls.id || cls) ? AI_MAX_CP.shield : AI_MAX_CP.other) * rnd(0.97, 1);
 const AI_TIERS = {
   // (사용자 2026-12-07 "현경 화경 이런 무림의 체계 … 정파 기준 무림 세계관 등급으로"): 일곱 급을 정파 무림의 경지로, 아래부터
@@ -8515,7 +8516,7 @@ function rageBlast(bl) {
 // Now the boss hunts the hero itself (game.js HERO_HUNT: 노림수, 추적 낙인, 그림자 자객) by the raid's rung — none on the
 // raids up to 아이라바타, a little on 신 용궁 탑·지하국·선계, the most on 사흉수 → 아수라 → 암흑왕 → 피의 제단 — and rages
 // HERO_THREAT_RAGE × that sooner (피의 제단: 3:30, not 4:00). 사냥터 위험도 is not touched.
-const HERO_THREAT = { raid_yonggung: 0.25, raid_hell: 0.35, raid_heaven: 0.4, raid_igye: 0.5, raid_sahyung: 0.65, raid_asura: 0.75, raid_amheuk: 0.85, raid_abyss: 1 };
+const HERO_THREAT = { raid_yonggung: 0.25, raid_hell: 0.35, raid_heaven: 0.4, raid_igye: 0.5, raid_sahyung: 0.65, raid_asura: 0.75, raid_amheuk: 0.85, raid_abyss: 1, raid_otake: 1, raid_choou: 1 };
 const HERO_THREAT_RAGE = 30;
 function heroThreat() {
   const G = A.G(), W = G && G.war;
@@ -8576,7 +8577,9 @@ const RAID_REC_LIFE = { raid_musin: 1.75, raid_gwoe: 1.75, raid_varuna: 1.75, ra
 function raidRecHpK(W) {
   if (!W.raid || !W.recCp) return 1;
   const cp = W.heroCp || (A.combatPower ? A.combatPower(A.G().cls) : W.recCp);
-  return clamp(Math.pow(W.recCp * RAID_REC_HP.at / Math.max(1, cp), RAID_REC_HP.exp), RAID_REC_HP.lo, RAID_REC_HP.hi) * (RAID_REC_LIFE[A.G().stage.id] || 1);
+  // (게임성 분석 2026-12-09: 방패 없는 직업은 같은 장비가 전투력 6% 낮게 읽힘 — 사냥터 권장처럼 레이드 권장도 ×0.94)
+  const cls = A.G().cls, rec = W.recCp * (cls && !hasShield(cls.id || cls) ? 0.94 : 1);
+  return clamp(Math.pow(rec * RAID_REC_HP.at / Math.max(1, cp), RAID_REC_HP.exp), RAID_REC_HP.lo, RAID_REC_HP.hi) * (RAID_REC_LIFE[A.G().stage.id] || 1);
 }
 // (3~4 minutes now, 5 at most: at 23500 the raids of an active hero fell at 4:50~6:40.)
 const RAID_BOSS_U = 13000; // with the hero's larger share (heroK): the raiders alone no longer finish an easy raid in time (at 21500 they did at 7:19 now and then)

@@ -332,7 +332,8 @@ ARENA_AUTO = ['reef', 'greatwall', 'qin', 'gogyun', 'spidercave', 'gareung', 'po
               'baekdu4', 'hanbing', 'geohae', 'cheolsang', 'zud', 'zud2', 'fallforest', 'jagwi', 'oldaram',
               'haya', 'lobi', 'aram', 'ancient', 'abyss2', 'abyss4', 'haewol', 'sahwido',
               'sh_rift', 'sh_beach', 'sh_grave', 'sh_afterlife',
-              'in_oasis', 'in_naga', 'in_deva', 'sr_toham', 'sr_hwangnyong', 'sr_wolseong']  # (천축과 서라벌 2026-12-05)
+              'in_oasis', 'in_naga', 'in_deva', 'sr_toham', 'sr_hwangnyong', 'sr_wolseong',  # (천축과 서라벌 2026-12-05)
+              'bg_strange', 'bg_black', 'bg_bizarre', 'bg_soulsea', 'raid_otake', 'raid_choou']  # (백귀야행과 두 레이드 2026-12-09)
 ARENA_RIM = 2
 # Arenas whose void, chasms and cliff faces are bare floor ground (연's hell): yeon_war.blocked32's
 # unseen-blocker rule would open them (화탕지옥: the hero and the monsters walked off the cliffs).
@@ -470,7 +471,8 @@ def arena(dec, gear, only=None):
     os.makedirs(d, exist_ok=True)
     ip = os.path.join(d, 'index.json')
     index = json.load(open(ip, encoding='utf-8')) if os.path.isfile(ip) else {}
-    spec = {g['id']: g for g in json.load(open(os.path.join(HERE, 'yeon_grounds.json'), encoding='utf-8'))['grounds']}
+    sp = json.load(open(os.path.join(HERE, 'yeon_grounds.json'), encoding='utf-8'))
+    spec = {g['id']: g for g in sp['grounds'] + sp.get('raids', [])}  # (레이드도 제 지도에서: raid_otake, raid_choou)
     todo = dict(ARENAS)
     for gid in ARENA_AUTO:
         todo[gid] = (spec[gid]['bundle'], spec[gid]['map'], None)
