@@ -29,6 +29,8 @@ BAND = 2
 PEEL = 10
 TONE = (0.93, 1.12)
 COLS = 8
+PACE_T = 0.8
+PACE_MS = (60, 140)
 # id: (source, frames [a, b) / a list / None for all, ms a frame, px of the longer side, what it is)
 SPECS = {
     # 전사 청월참: 푸른 초승달이 몸을 한 바퀴 감는 고리 (가로 3.4칸)
@@ -60,11 +62,11 @@ SPECS = {
     'xt_bladestorm': ('ext_df/xoxd/p1355_5.gif', (0, 12), 45, 236, '검붉은 칼바람 (전사 혈풍난참)'),
     'xt_shadow': ('ext_df/xoxd/p1355_3.gif', None, 60, 96, '보랏빛 그림자 짐승 (도적 암영쇄혼)'),
     'xt_coil': ('ext_df/xoxd/p1355_7.gif', (1, 13), 55, 236, '보랏빛 촉수 소용돌이 (도적 흑영박쇄)'),
-    'xt_thunderorb': ('ext_df/xoxd/p1355_2.gif', None, 90, 150, '푸른 번개 구슬 (주술사 뇌정천벌)'),
+    'xt_thunderorb': ('ext_df/xoxd/p1355_2.gif', None, 90, 150, '푸른 번개 구슬 (주술사 벽력구)'),
     'xt_icecircle': ('ext_df/xoxd/p1365_1.gif', None, 55, 236, '푸른 법진 (주술사 빙뢰법진)'),
-    'xt_spirit': ('ext_df/xoxd/p1365_6.gif', None, 55, 170, '금빛 벼락 (도사 성령강림)'),
+    'xt_holylight': ('yeon:light_power', None, None, 200, '연 성광 폭발 (도사 성령광휘)'),
     'xt_bubble': ('ext_df/fx/f11.gif', (1, 24), 50, 168, '물의 막 (도사 정화수막)'),
-    'xt_goldink': ('ext_df/xoxd/p1355_8.gif', None, 50, 288, '금빛 화살 줄기 (궁사 금오관일시)'),
+    'xt_windarrow': ('yeon:archer_wind_arrow_b', None, None, 200, '연 바람 화살 회오리 (궁사 선풍시)'),
     'xt_starfall': ('ext_df/xoxd/p1365_8.gif', None, 55, 170, '보랏빛 낙뢰 (궁사 낙성시)'),
     'xt_fang': ('ext_df/fx/f12.gif', (1, 13), 50, 150, '물빛 용의 이빨 (창술사 용아천공)'),
     'xt_thunderdome': ('ext_df/xoxd/p1365_7.gif', (0, 5), 55, 236, '번개 조각 고리 (창술사 창룡뇌격)'),
@@ -72,21 +74,16 @@ SPECS = {
     'xt_goldring': ('ext_df/xoxd/p1365_2.gif', None, 50, 236, '금빛 고리 (격투가 금강파동)'),
     'xt_voidflame': ('ext_df/xoxd/p1365_3.gif', None, 55, 150, '푸른 혼불 (마도사 마력붕괴)'),
     'xt_crystal': ('ext_df/fx/f4.gif', (1, 20), 45, 90, '보랏빛 결정 가시 (마도사 비전결정)'),
-    'xt_pinkbeam': ('ext_df/xoxd/p1355_6.gif', None, 55, 170, '분홍 빛기둥 (천인 천녀강림)'),
+    'xt_dragon': ('yeon:celestial_thunderdragon_03', None, None, 300, '연 뇌룡 (천인 뇌룡승천)'),
     'xt_halo': ('ext_df/hell/h7.gif', None, 40, 168, '금빛 천륜 (천인 천륜)'),
-    'xt_hellfire': ('ext_df/xoxd/p1355_1.gif', None, 60, 170, '푸른 도깨비불 기둥 (도깨비 염라귀화)'),
-    'xt_greencircle': ('ext_df/xoxd/p1365_1.gif', None, 55, 236, '푸른빛 도깨비 방진 (도깨비 귀문방진)'),
-    'xt_bloodink': ('ext_df/xoxd/p1355_8.gif', None, 50, 288, '검붉은 먹 칼날 (차사 혈묵참)'),
-    'xt_redgate': ('ext_df/xoxd/p1355_3.gif', None, 60, 236, '검붉은 명계의 문 (차사 명계개문)'),
+    'xt_bluebomb': ('yeon:blue_ifritking_firebomb_c', None, None, 150, '연 푸른 화염탄 (도깨비 청귀염탄)'),
+    'xt_firegod': ('yeon:kyeog_god_of_fire', (8, 24), None, 300, '연 화신의 불바퀴 (도깨비 염라화륜)'),
+    'xt_windslash': ('yeon:reaper_windslash_cast', None, None, 245, '연 푸른 바람 칼날 (차사 귀풍참)'),
+    'xt_wraith': ('yeon:reaper_redemption_cast', None, None, 200, '연 원혼이 솟는 보랏빛 문 (차사 저승개문)'),
 }
 # 색 돌리기 (색상 이동 0..1, 채도 배): 직업의 빛깔로.
 HUE = {
-    'xt_spirit': (0.47, 1.2),        # 푸른 벼락 → 금빛
-    'xt_hellfire': (0.58, 1.1),      # 붉은 불기둥 → 푸른 도깨비불
-    'xt_goldink': (0.11, 1.5, 2.6),  # 검붉은 먹 → 금빛 (밝게)
     'xt_goldring': (0.47, 1.3),      # 푸른 고리 → 금빛
-    'xt_greencircle': (0.8, 1.1),    # 푸른 법진 → 청록
-    'xt_redgate': (0.27, 1.2),       # 보랏빛 → 검붉은
 }
 
 
@@ -165,14 +162,36 @@ def resize(a, k):
     return np.dstack([col, al]).astype(np.uint8)
 
 
+def load_yeon(gear, name):
+    """연's own effect, rendered by tools/yeon_skills.py (GEAR_DIR/ext_yeon/<name>.png strip + index.json): frames, ms."""
+    d = os.path.join(gear, 'ext_yeon')
+    e = json.load(open(os.path.join(d, 'index.json')))[name]
+    w, h = e['cell']
+    st = np.asarray(Image.open(os.path.join(d, name + '.png')).convert('RGBA')).astype(np.float32)
+    return [st[:h, i * w:(i + 1) * w] for i in range(e['n'])], e['ms']
+
+
+def pace(n, ms):
+    """박자 (2026-12-09 사용자 "너무 크고 빠른느낌이라 배속도 전체적으로 체크"): 한 번 도는 데 PACE_T초 안팎,
+    한 프레임 PACE_MS[0]~[1]ms. 연 자체 효과가 50~90ms에 12~24프레임(0.6~2초)이라, 몇 프레임 안 되는 그림이 0.2~0.5초에
+    지나가던 것을 연의 박자에 맞춘다."""
+    return int(min(PACE_MS[1], max(PACE_MS[0], ms, round(PACE_T * 1000 / n))))
+
+
 def build(gear, fid, spec):
     src, rng, ms, px, _ = spec
-    fr = load(os.path.join(gear, src))
+    yeon = src.startswith('yeon:')
+    if yeon:
+        fr, ms0 = load_yeon(gear, src[5:])
+        ms = ms or ms0
+    else:
+        fr = load(os.path.join(gear, src))
     if isinstance(rng, list):  # (the frames picked: a stray flash between the seal and its burst left out)
         fr = [fr[i] for i in rng]
     elif rng:
         fr = fr[rng[0]:rng[1]]
-    fr = [tone(unwhite(a)) for a in fr]
+    if not yeon:  # (연 자체 그림은 이미 연의 빛깔과 투명 바탕)
+        fr = [tone(unwhite(a)) for a in fr]
     if fid in HUE:
         fr = [hue(a, *HUE[fid]) for a in fr]
     # the union box of what the frames draw
@@ -187,6 +206,7 @@ def build(gear, fid, spec):
         cells.pop()
     ch, cw = cells[0].shape[:2]
     n = len(cells)
+    ms = pace(n, ms)
     gc = min(COLS, n)
     sheet = Image.new('RGBA', (gc * cw, ((n + gc - 1) // gc) * ch))
     bb = []
@@ -202,7 +222,7 @@ def build(gear, fid, spec):
     ic = ic.crop(ic.getchannel('A').getbbox())
     ic.thumbnail((64, 64), Image.LANCZOS)
     ic.save(os.path.join(out, 'icon', fid + '.png'), optimize=True)
-    print(fid, n, 'frames', (cw, ch), 'sheet', sheet.size, 'k', round(k, 3))
+    print(fid, n, 'frames', ms, 'ms', (cw, ch), 'sheet', sheet.size, 'k', round(k, 3))
     return {'w': cw, 'h': ch, 'n': n, 'durs': [ms] * n, 'add': False, 'cls': 'gx', 'k': 1.0, 'cols': gc, 'bb': bb}
 
 

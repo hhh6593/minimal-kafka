@@ -13841,6 +13841,7 @@ function tkBurstMark(e) {
 //   line10: 가장 많이 선 줄(네 방향)로 화살 줄기를 def.depth칸 길이 × LINE_ACROSS 폭으로 그려 그 띠를 친다; def.fx2가 있으면 def.gap초 뒤 둘째 줄기.
 // 피해는 def.hitAt초(그림이 가장 크게 닿는 프레임)에 들어간다. AI·동료는 def.ck의 평범한 꼴로(tierDef).
 const X10_FLAT = 0.75;
+const X10_TALL = 1.7;
 /** A picture's frame i: its drawn box's middle from the cell's middle, and its width (picture pixels, before k·scale). */
 function fxFrameBox(id, i) {
   const f = M.fx[id], src = f && (f.src ? M.fx[f.src] || f : f), bb = src && src.bb;
@@ -13860,7 +13861,8 @@ function x10Ring(id, ring, tiles, x, y, o = {}) {
 /** Draws `id` `tiles` tiles wide (all its frames together) on a body: a tall one stood on its feet, else on its middle. */
 function x10Spot(id, tiles, e, o = {}) {
   if (!M.fx[id]) return;
-  const [mx0, my, uw, uh] = fxMid(id), sc = (tiles * TILE) / uw, mx = o.flip ? -mx0 : mx0; // (fxMid: at the picture's own k)
+  // (키 큰 그림 — 하늘 검, 낙뢰 — 은 폭으로만 맞추면 키가 화면 위로 넘어가 보이지 않았다(천검강림, 2026-12-09): 키는 폭의 X10_TALL배까지)
+  const [mx0, my, uw, uh] = fxMid(id), sc = Math.min((tiles * TILE) / uw, (tiles * TILE * X10_TALL) / uh), mx = o.flip ? -mx0 : mx0; // (fxMid: at the picture's own k)
   const tall = uh > uw * 1.3, cx = e.tx * TILE + TILE / 2, feet = e.ty * TILE + TILE - 8;
   const cy = tall ? feet - (uh * sc) / 2 : feet - 22;
   addFx(id, cx - mx * sc, cy - my * sc, { must: true, ...o, scale: sc, anchor: 'mid' });

@@ -1,0 +1,23 @@
+{
+ "celestial_thunderdragon_03": {
+  "prefab": "Skill_Effect_Celestial_ThunderDragon_03"
+ },
+ "light_power": {
+  "prefab": "Skill_Effect_Light_Power"
+ },
+ "blue_ifritking_firebomb_c": {
+  "prefab": "Skill_Effect_Blue_IfritKing_FireBomb_C"
+ },
+ "kyeog_god_of_fire": {
+  "prefab": "Skill_Effect_Kyeog_God_Of_Fire"
+ },
+ "reaper_windslash_cast": {
+  "prefab": "Skill_Effect_Reaper_WindSlash_Cast"
+ },
+ "reaper_redemption_cast": {
+  "prefab": "Skill_Effect_Reaper_Redemption_Cast"
+ },
+ "archer_wind_arrow_b": {
+  "prefab": "Skill_Effect_Archer_Wind_Arrow_b"
+ }
+}
