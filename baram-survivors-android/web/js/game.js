@@ -7021,7 +7021,7 @@ const BAL = {
     //  체력의 4~6%, 최저 체력 57% — 같은 권장의 이계 도심(5.7대, 8.5%)보다 한참 쉬웠다. 두께 천축 1.4·서라벌 1.6, 무는 힘 ×bite)
     in_oasis: 1.4, in_naga: 1.4, in_deva: 1.4, sr_toham: 1.6, sr_hwangnyong: 1.6, sr_wolseong: 1.6,
     bg_strange: 1.6, bg_black: 1.6, bg_bizarre: 1.6, bg_soulsea: 1.5, in_sandstorm: 1.5, in_svarga: 1.55, in_shiva: 1.5 }, dmg: 0.75, // (백귀야행 2026-12-09: 서라벌만큼, 등급(rank.byId 18.4~19.3)이 장비 곡선을 따라감)
-    bite: { in_oasis: 1.1, in_naga: 1.1, in_deva: 1.1, sr_toham: 1.2, sr_hwangnyong: 1.2, sr_wolseong: 1.2, bg_strange: 1.2, bg_black: 1.2, bg_bizarre: 1.2, bg_soulsea: 1.2, in_sandstorm: 1.15, in_svarga: 1.2, in_shiva: 1.15 } },
+    bite: { in_oasis: 1.1, in_naga: 1.1, in_deva: 1.1, sr_toham: 1.2, sr_hwangnyong: 1.2, sr_wolseong: 1.2, bg_strange: 1.2, bg_black: 1.2, bg_bizarre: 1.2, bg_soulsea: 1.2, in_sandstorm: 1.15, in_svarga: 1.2, in_shiva: 1.1 } },
 };
 // (GEAR_PERF·gearPerf·gearPerfHp·cpScale: items.js — war.js reads the same 전투력 scale)
 /** The rank a ground is made for (0: none — the grounds' own drops). */
