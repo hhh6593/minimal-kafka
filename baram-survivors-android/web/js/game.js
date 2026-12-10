@@ -2938,7 +2938,7 @@ function fireSig(S, t) {
     }
     else if (S.draw === 'ratio') { // 칠삼분할: 맞은 적을 가로지르는 금빛 금(7:3 자리)과 그 자리를 내리치는 둔한 한 방
       const nx = -uy, ny = ux, r = TILE * 0.9, cx = t.x + nx * r * 0.4, cy = t.y + ny * r * 0.4 - 20;
-      addFx('cs_zolt', t.x, t.y - 20, { ...o, scale: r * 2 / 300, rot: ang + Math.PI / 2, tint: 'sepia(1) saturate(4) hue-rotate(-10deg) brightness(1.3)' });
+      addFx('cs_zolt', t.x, t.y - 20, { ...o, scale: r * 3.2 / 300, rot: ang + Math.PI / 2, tint: 'sepia(1) saturate(5) hue-rotate(-12deg) brightness(1.6)' });
       addFx('cs_beast', cx, cy, { ...o, scale: 1.25, rot: ang, delay: 0.15 });
       later(0.15, () => { G.shake = Math.max(G.shake || 0, 0.3); });
     }

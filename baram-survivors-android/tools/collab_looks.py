@@ -30,6 +30,15 @@ LOOKS = {
     '9970003': ('hair', '569', '아카자의 머리', 'pink'),
     '9970004': ('hair', '501', '고죠의 흰 머리', 'white'),
     '9970005': ('face', '450810', '고죠의 안대', 'black'),
+    # 둘째 묶음 (2026-12-10 사용자 "더 추가할만한 옷이나 얼굴 망토 머리 더 생각해봐")
+    '9970006': ('armor', '7100003', '탄지로의 하오리', 'checker'),   # 남자 기모노: 녹색·검정 바둑무늬, 바지는 검정
+    '9970007': ('armor', '9990048', '젠이츠의 하오리', 'scales'),    # 노란 기모노: 흰 세모 비늘무늬
+    '9970008': ('armor', '9990046', '불쥐의 옷', 'red'),            # 적백 기모노: 온통 붉게 (이누야샤)
+    '9970009': ('helmet', '2803063', '반요의 개 귀', 'white'),       # 바람늑대의 귀: 흰 귀
+    '9970010': ('helmet', '309248', '나뭇잎 이마 보호대', 'leaf'),   # 수선도사의 머리띠: 쪽빛 띠에 앞쪽 은빛 쇠판
+    '9970011': ('face', '804210', '카카시의 복면', 'navy'),          # 청색 복면: 짙은 쪽빛
+    '9970012': ('hair', '934', '카카시의 은발', 'silver'),           # 바람 뻗친 머리: 잿빛 은발
+    '9970013': ('helmet', '2803023', '밀짚모자', 'straw'),           # 가을 수확자 밀짚모자: 밀짚빛에 붉은 띠 (루피)
 }
 
 RAMPS = {
@@ -40,6 +49,13 @@ RAMPS = {
     'top': [(0.0, (120, 30, 76)), (0.35, (214, 74, 140)), (0.7, (246, 136, 184)), (1.0, (255, 210, 230))],
     'pants': [(0.0, (110, 112, 126)), (0.4, (196, 198, 208)), (0.75, (236, 236, 240)), (1.0, (255, 255, 255))],
     'sash': [(0.0, (12, 18, 50)), (0.5, (36, 60, 140)), (1.0, (110, 150, 230))],
+    'green': [(0.0, (10, 60, 40)), (0.5, (30, 120, 80)), (1.0, (90, 190, 130))],
+    'yellow': [(0.0, (150, 96, 10)), (0.45, (230, 170, 30)), (0.8, (252, 214, 70)), (1.0, (255, 240, 150))],
+    'red': [(0.0, (80, 8, 12)), (0.45, (170, 24, 30)), (0.8, (220, 50, 50)), (1.0, (255, 120, 110))],
+    'navy': [(0.0, (8, 12, 30)), (0.5, (24, 34, 70)), (1.0, (64, 80, 130))],
+    'silver': [(0.0, (90, 96, 110)), (0.4, (160, 166, 178)), (0.75, (206, 210, 220)), (1.0, (240, 242, 248))],
+    'straw': [(0.0, (130, 90, 30)), (0.45, (214, 170, 70)), (0.8, (244, 210, 110)), (1.0, (255, 236, 170))],
+    'steel': [(0.0, (110, 116, 130)), (0.5, (186, 192, 204)), (1.0, (246, 248, 252))],
 }
 
 
@@ -159,6 +175,76 @@ def akaza(cell, foot, h):
     return a.astype(np.uint8)
 
 
+def cloth_mask(c):
+    return (c[..., 3] > 0) & ~is_skin(c[..., :3]) & ~outline(c[..., :3])
+
+
+def checker(cell, foot, h):
+    """탄지로: 녹색·검정 바둑무늬(2px 칸) 하오리, 다리(발에서 키의 18%)는 검은 바지."""
+    c = cell.astype(float)
+    m = cloth_mask(c)
+    l = norm_l(lum(c[..., :3]), m)
+    ys, xs = np.mgrid[0:c.shape[0], 0:c.shape[1]]
+    g = ((xs // 2 + ys // 2) % 2 == 0)
+    legs = ys > foot[1] - h * 0.18
+    a = c.copy()
+    for mm, R in ((m & g & ~legs, RAMPS['green']), (m & (~g | legs), RAMPS['black'])):
+        if mm.any():
+            a[mm, :3] = ramp(l[mm], R)
+    return a.astype(np.uint8)
+
+
+def scales(cell, foot, h):
+    """젠이츠: 노란 하오리에 흰 세모 비늘(4px 칸: 위 줄 셋, 아래 줄 하나), 칸 줄마다 엇갈림."""
+    c = cell.astype(float)
+    m = cloth_mask(c)
+    l = norm_l(lum(c[..., :3]), m)
+    a = c.copy()
+    a[m, :3] = ramp(l[m], RAMPS['yellow'])
+    ys, xs = np.mgrid[0:c.shape[0], 0:c.shape[1]]
+    xx = (xs + (ys // 4) * 2) % 4
+    tri = ((ys % 4 == 0) & (xx < 3)) | ((ys % 4 == 1) & (xx == 1))
+    w = m & tri
+    a[w, :3] = ramp(np.clip(l[w] * 0.3 + 0.7, 0, 1), RAMPS['white'])
+    return a.astype(np.uint8)
+
+
+def leaf(cell, foot, h, row):
+    """나루토: 머리띠를 쪽빛으로, 앞모습(줄 %3 == 0)은 가운데 · 옆모습은 앞쪽(왼쪽) 끝에 은빛 쇠판."""
+    a = recolor(cell, RAMPS['navy'], keep_skin=False)
+    m = a[..., 3] > 0
+    ys, xs = np.nonzero(m)
+    if len(xs) < 3 or row % 3 == 1:
+        return a
+    y0, y1 = ys.min(), ys.max()
+    if row % 3 == 0:
+        cx = int(round(xs.mean()))
+        x0, x1 = cx - 2, cx + 2
+    else:
+        x0, x1 = xs.min(), xs.min() + 3
+    for y in range(y0, y1 + 1):
+        for x in range(max(0, x0), min(a.shape[1], x1 + 1)):
+            if m[y, x]:
+                edge = y in (y0, y1) or x in (x0, x1)
+                a[y, x, :3] = (96, 102, 116) if edge else (222, 226, 236)
+    return a
+
+
+def straw(cell, foot, h):
+    """루피: 밀짚빛 모자에 붉은 띠 (모자 덩이의 위에서 30~45% 줄, 가운데 쪽)."""
+    a = recolor(cell, RAMPS['straw'], keep_skin=False)
+    m = a[..., 3] > 0
+    ys, xs = np.nonzero(m)
+    if len(ys) < 6:
+        return a
+    y0, H = ys.min(), ys.max() - ys.min() + 1
+    W0, W = xs.min(), xs.max() - xs.min() + 1
+    yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+    band = m & (yy >= y0 + H * 0.3) & (yy <= y0 + H * 0.45) & (xx > W0 + W * 0.2) & (xx < W0 + W * 0.8) & ~outline(a[..., :3].astype(float))
+    a[band, :3] = (200, 30, 36)
+    return a
+
+
 def transform(sheet, meta, how):
     cols, cw, ch, fx, fy = meta[1], meta[2], meta[3], meta[4], meta[5]
     arr = np.asarray(sheet.convert('RGBA')).copy()
@@ -176,6 +262,10 @@ def transform(sheet, meta, how):
                 out = akatsuki(cell, (fx, fy), h)
             elif how == 'akaza':
                 out = akaza(cell, (fx, fy), h)
+            elif how in ('checker', 'scales', 'straw'):
+                out = globals()[how](cell, (fx, fy), h)
+            elif how == 'leaf':
+                out = leaf(cell, (fx, fy), h, r)
             else:
                 out = recolor(cell, RAMPS[how], keep_skin=(how != 'black'))
             arr[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw] = out
@@ -191,6 +281,11 @@ def icon_of(src, how):
     if how == 'akaza':
         ys = np.nonzero(im[..., 3] > 0)[0]
         return Image.fromarray(akaza(im, (im.shape[1] / 2, ys.max()), ys.max() - ys.min()))
+    if how in ('checker', 'scales', 'straw'):
+        ys = np.nonzero(im[..., 3] > 0)[0]
+        return Image.fromarray(globals()[how](im, (im.shape[1] / 2, ys.max()), ys.max() - ys.min()))
+    if how == 'leaf':
+        return Image.fromarray(leaf(im, None, 0, 0))
     return Image.fromarray(recolor(im, RAMPS[how], keep_skin=(how != 'black')))
 
 
