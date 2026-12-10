@@ -5,6 +5,12 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 WWW="${1:?usage: tools/repack_apk.sh PREPARED_WWW [IMAGES_DIR]}"
 IMAGES="${2:-/nonexistent}"
+# (2026-12-10: IMAGES_DIR를 빠뜨리면 앱 아이콘이 예비 그림(나무판 위 얼굴)으로 바뀐다 — 사용자 "앱 이모티콘 왜 바뀜?". 없으면 멈춘다;
+#  예비 그림을 일부러 쓸 때만 ALLOW_FALLBACK_ICON=1)
+if [ ! -f "$IMAGES/baram.png" ] && [ "${ALLOW_FALLBACK_ICON:-}" != "1" ]; then
+  echo "IMAGES_DIR/baram.png 없음: 앱 아이콘(옛 바람 구름)이 바뀐다. tools/repack_apk.sh WWW IMAGES_DIR 로" >&2
+  exit 1
+fi
 SDK="${ANDROID_HOME:-/opt/android-sdk}"
 BT="$SDK/build-tools/35.0.0"
 JAR="$SDK/platforms/android-35/android.jar"
