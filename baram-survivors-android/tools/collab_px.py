@@ -83,6 +83,9 @@ TESSAIGA = [
     "..........hffh...sssssssssssssssss..........",
 ]
 
+# 날밑(손잡이가 끝나고 칼날이 시작하는 곳) 가운데 칸: 바탕 무기의 날밑 자리에 이 칸을 맞춤 (collab_restyle.decorate)
+GUARD = {'tanjiro': 13, 'zenitsu': 13, 'inosuke': 12, 'zangetsu': 11, 'tessaiga': 12}
+
 SPRITES = {'tanjiro': TANJIRO, 'zenitsu': ZENITSU, 'inosuke': INOSUKE,
            'zangetsu': ZANGETSU, 'tessaiga': TESSAIGA}
 

@@ -115,6 +115,22 @@ def axis(mask, anchor=None):
         first = np.hypot(*(e1 - anchor)) <= np.hypot(*(e2 - anchor))
     else:
         first = (e1[1] + 0.3 * e1[0]) >= (e2[1] + 0.3 * e2[0])
+    # (2026-12-10 사용자 "검들은 손잡이 위치가 안맞는다": 몸에 가까운 끝이 늘 손잡이는 아님 — 칼을 머리 뒤로 든 칸은 칼끝이 몸 쪽.
+    # 바탕 무기의 날밑(손잡이 쪽 1/10~4/10 사이에서 가장 넓은 곳)이 뚜렷하면 그 가까운 끝이 손잡이)
+    L0 = pr.max() - pr.min()
+    if L0 >= 10:
+        v = (xs - mx) * -u[1] + (ys - my) * u[0]
+        b = np.round(pr - pr.min()).astype(int)
+        lo = np.full(b.max() + 1, np.inf); hi = np.full(b.max() + 1, -np.inf)
+        np.minimum.at(lo, b, v); np.maximum.at(hi, b, v)
+        w = np.where(np.isfinite(lo), hi - lo + 1, 0)
+        med = max(1.0, float(np.median(w[w > 0])))
+        n = len(w)
+        a0, a1 = max(1, int(n * 0.06)), max(2, int(n * 0.42))
+        g1, g2 = w[a0:a1].max(), w[::-1][a0:a1].max()
+        if max(g1, g2) >= med * 1.5 and abs(g1 - g2) >= 1:
+            near_min = g1 > g2  # (날밑이 pr 작은 쪽 = e1 쪽)
+            first = near_min
     hilt, tip = (e1, e2) if first else (e2, e1)
     L = float(np.hypot(*(tip - hilt)))
     if L < 6:
@@ -165,7 +181,17 @@ def decorate(a, key, anchor=None, scale=1.0):
     if key in DRAWN:
         ax = axis(mask, anchor)
         if ax:
-            draw_weapon(a, key, ax[0], ax[2], ax[3] * LONGER.get(key, 1.0))
+            import collab_px
+            hilt, _, d, L = ax
+            sp = collab_px.sprite(key)
+            if sp is not None and key in collab_px.GUARD:
+                # 도트의 날밑을 바탕 무기의 날밑 자리(손이 쥔 곳 바로 앞)에 맞추고, 날밑→칼끝 길이를 바탕 칼날 길이에 맞춤
+                gb = guard_at(mask, hilt, d, L) * L
+                gs, W = collab_px.GUARD[key], sp.shape[1]
+                s_ = (L - gb) * LONGER.get(key, 1.0) / (W - gs)
+                draw_weapon(a, key, hilt + d * (gb - gs * s_), d, W * s_)
+            else:
+                draw_weapon(a, key, hilt, d, L * LONGER.get(key, 1.0))
         return a
     return a
     hilt, tip, d, L = axis(mask, anchor)
@@ -260,7 +286,7 @@ def decorate_sheet(sheet, key, cols, cell, foot, hero_h=46, scale=0.55, pad=0):
 #  이노스케: 쪽빛 도는 잿빛 칼날, 날 쪽은 일부러 깨뜨린 톱니, 쪽빛 끈에 옅은 마름모, 잿빛 날밑
 #  참월(시해): 날밑 없음, 검은 끈 감은 가는 자루, 넓은 검은 칼몸(등은 곧고 날 쪽이 불룩, 칼끝은 휘어 올라 뾰족)에 은빛 날, 자루 끝 사슬
 #  철쇄아(변신): 가는 잿빛 손잡이, 날밑 자리의 흰 털 뭉치, 은회색 넓게 휜 송곳니 칼날(날 쪽 밝게, 등 쪽 그늘)
-DRAWN = ('tanjiro', 'zenitsu', 'inosuke', 'zangetsu', 'tessaiga', 'kokusen', 'fuuma')
+DRAWN = ('tanjiro', 'zenitsu', 'inosuke', 'zangetsu', 'tessaiga', 'kokusen')  # (풍마수리검: 원작 청월표창 그림 그대로 손에, 색만 짙은 강철, 2026-12-10 사용자 "수리검은 몸에 꽂힌 느낌")
 #  유운(주술회전): 곧은 붉은 세 마디, 마디 끝마다 검은 쇠 고리와 그 옆 검은 불꽃 무늬, 마디 사이 짧은 사슬
 #  풍마수리검(나루토): 가운데 고리 구멍, 길쭉한 날 넷이 바람개비처럼 한쪽으로 휨, 짙은 강철에 날 끝 밝게
 

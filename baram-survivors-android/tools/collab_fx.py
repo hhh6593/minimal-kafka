@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""콜라보 무기의 오라와 전용 기술 그림 (2026-12-10, 사용자 "직접그리지말고 이것도 외부 리소스 참고", "오라도 조잡해").
+
+캔버스로 직접 그리던 것(sigfx.js, drawStyledAura)을 버리고 CC0 효과 팩(opengameart, docs/ext_assets.md)을 가공한 시트로:
+검은 바탕 → 밝기를 알파로, 흰·잿빛 그림 → 원작 색으로 물들임(밝기에 따른 색 띠), 크기 맞춤, 게임 fx 시트 꼴(fx_ext_sheets.py와 같음).
+
+    collab_fx.py GEAR_DIR      → GEAR_DIR/yfx_ext/<id>.png (+ index.json에 덧붙임)
+
+오라 (발밑에 납작하게 깔리는 고리, 돌며 반복):
+  ca_fire    탄지로 불꽃 고리          Auras 001_fire (Kutejnikov, CC0)
+  ca_bolt    젠이츠 노란 전기 고리      Auras 003_blue → 노랑
+  ca_sharp   이노스케 날 선 푸른 가시    Auras 001_fire → 강철빛
+  ca_wind    철쇄아 금빛 바람 고리      Auras 004_purple → 금빛
+  ca_dark    참월 검붉은 영압          Auras 002_fire → 검정 심, 붉은 테
+  ca_redbolt 유운 검붉은 전기          Auras 003_blue → 검정 심, 붉은 테
+  ca_steel   풍마수리검 은빛 고리       Auras 004_purple → 은빛
+기술:
+  cs_water   물의 호흡: 휘몰아치는 물줄기와 소용돌이  Water Magic Effect 03·04 (Cethiel, CC0)
+  cs_thunder 벽력일섬: 노란 번개 줄기           electric.png (CC0) → 노랑, 번쩍임 네 가지
+  cs_beast   짐승의 호흡: 톱니 할퀴기 X 자      Slash Effect Collection Lunge Medium (CC0) 겹쳐 X
+  cs_wind    바람의 상처: 금빛 톱니 줄기 셋      Slash Effect Collection Lunge Thrust (CC0) → 금빛
+  cs_getsuga 월아천충: 푸르스름한 흰 초승달      Slash Effect Collection Circular (CC0) → 푸른 흰빛
+  cs_black   흑섬: 사방으로 터지는 검은 번개     electric.png 여섯 갈래 → 검정 심, 붉은 테
+"""
+import json
+import os
+import sys
+
+import numpy as np
+from PIL import Image, ImageSequence
+
+E = 'ext_cc0'
+SC = 'fx_oga_slashcoll/Slash Effect Collection/'
+
+
+def black_to_alpha(a, gain=1.5):
+    """검은 바탕 그림: 알파 = 가장 밝은 채널(gain배, 갈색 바닥에서도 보이게), 색 = 그만큼 나눈 값."""
+    rgb = a[..., :3].astype(np.float32)
+    al0 = rgb.max(-1) * (a[..., 3] / 255.0)
+    al = np.minimum(255, al0 * gain)
+    k = np.maximum(al0, 1)[..., None] / 255
+    col = np.clip(rgb / k, 0, 255)
+    return np.dstack([col, al])
+
+
+def gmap(a, stops, by_alpha=False):
+    """밝기(0~1)에 따라 stops [(l, (r,g,b)), ...] 사이 색으로. 알파는 그대로.
+    by_alpha: 검은 바탕에서 뽑은 그림은 색이 모두 밝아서, 빛의 세기(알파)로 띠를 고름."""
+    l = (a[..., 3] if by_alpha else a[..., :3].max(-1)) / 255.0
+    out = a.astype(np.float32).copy()
+    ls = [s[0] for s in stops]
+    for c in range(3):
+        out[..., c] = np.interp(l, ls, [s[1][c] for s in stops])
+    return out
+
+
+def gif(path, step=1):
+    return [np.asarray(f.convert('RGBA')).astype(np.float32) for f in ImageSequence.Iterator(Image.open(path))][::step]
+
+
+def png(path):
+    return np.asarray(Image.open(path).convert('RGBA')).astype(np.float32)
+
+
+def fit(cells, px, up=2.0):
+    """모든 칸을 같은 상자(합)로 자르고 긴 변을 px로."""
+    cells = same_size(cells)
+    m = np.zeros(cells[0].shape[:2], bool)
+    for a in cells:
+        m |= a[..., 3] > 20
+    ys, xs = np.nonzero(m)
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    k = min(up, px / max(x1 - x0, y1 - y0))
+    out = []
+    for a in cells:
+        c = a[y0:y1, x0:x1]
+        h, w = c.shape[:2]
+        nw, nh = max(1, round(w * k)), max(1, round(h * k))
+        pm = c.copy()
+        pm[..., :3] *= c[..., 3:4] / 255
+        r = np.asarray(Image.fromarray(np.clip(pm, 0, 255).astype(np.uint8), 'RGBA').resize((nw, nh), Image.LANCZOS)).astype(np.float32)
+        al = r[..., 3]
+        col = np.where(al[..., None] > 0, np.clip(r[..., :3] * 255 / np.maximum(al[..., None], 1), 0, 255), 0)
+        al = np.where(al < 12, 0, al)
+        out.append(np.dstack([col, al]).astype(np.uint8))
+    return out
+
+
+def grid(path, cols, rows, n=None):
+    a = png(path)
+    h, w = a.shape[0] // rows, a.shape[1] // cols
+    cells = [a[r * h:(r + 1) * h, c * w:(c + 1) * w] for r in range(rows) for c in range(cols)]
+    return cells[:n] if n else cells
+
+
+def nearest(cells, k):
+    return [np.asarray(Image.fromarray(np.clip(c, 0, 255).astype(np.uint8), 'RGBA').resize((c.shape[1] * k, c.shape[0] * k), Image.NEAREST)).astype(np.float32) for c in cells]
+
+
+def same_size(cells):
+    H = max(c.shape[0] for c in cells)
+    W = max(c.shape[1] for c in cells)
+    out = []
+    for c in cells:
+        z = np.zeros((H, W, 4), np.float32)
+        y, x = (H - c.shape[0]) // 2, (W - c.shape[1]) // 2
+        z[y:y + c.shape[0], x:x + c.shape[1]] = c
+        out.append(z)
+    return out
+
+
+def rot(a, deg):
+    return np.asarray(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA').rotate(deg, Image.BICUBIC, expand=True)).astype(np.float32)
+
+
+def over(*layers):
+    """같은 크기 칸들을 겹침 (밝은 쪽 우선, 알파는 큰 쪽)."""
+    out = layers[0].copy()
+    for b in layers[1:]:
+        m = b[..., 3] > out[..., 3]
+        out[m] = b[m]
+    return out
+
+
+def wipe(a, n, axis=1):
+    """한쪽 끝에서부터 그어지는 n칸 (가로 axis=1)."""
+    W = a.shape[axis]
+    cells = []
+    for i in range(1, n + 1):
+        c = a.copy()
+        cut = int(W * i / n)
+        if axis == 1:
+            c[:, cut:, 3] = 0
+        else:
+            c[cut:, :, 3] = 0
+        cells.append(c)
+    return cells
+
+
+def fade(a, n):
+    return [np.dstack([a[..., :3], a[..., 3] * (1 - (i + 1) / (n + 1))]) for i in range(n)]
+
+
+# 색 띠
+FIRE_DARK = [(0, (200, 16, 30)), (0.5, (140, 0, 16)), (0.8, (30, 0, 6)), (1, (8, 0, 2))]
+STEEL = [(0, (60, 90, 150)), (0.5, (150, 180, 235)), (1, (255, 255, 255))]
+GOLD = [(0, (170, 90, 0)), (0.5, (255, 196, 40)), (1, (255, 252, 220))]
+YELLOW = [(0, (220, 140, 0)), (0.6, (255, 210, 30)), (1, (255, 246, 160))]
+SILVER = [(0, (90, 96, 110)), (0.5, (190, 198, 214)), (1, (255, 255, 255))]
+WATER = [(0, (20, 70, 190)), (0.6, (50, 130, 245)), (0.9, (150, 210, 255)), (1, (235, 248, 255))]
+MOON = [(0, (30, 90, 210)), (0.55, (140, 200, 255)), (1, (255, 255, 255))]
+BLACKRED = [(0, (235, 20, 34)), (0.55, (170, 0, 20)), (0.85, (24, 0, 6)), (1, (6, 0, 2))]
+
+
+def build_all(gear):
+    E_ = os.path.join(gear, E)
+    A = lambda f: os.path.join(E_, 'aura_oga_auras', f)
+    S = lambda f: os.path.join(E_, SC + f)
+    out = {}
+
+    # ---- 오라 (60프레임을 둘에 하나, 납작하게 ky 0.5, 지름 92px) ----
+    def aura(src, cmap, add, step=2, ms=50, px=92):
+        fr = [black_to_alpha(a) for a in gif(A(src), step)]
+        if cmap:
+            fr = [gmap(a, cmap, True) for a in fr]
+        return fit(fr, px, up=1.0), ms, add, {'ky': 0.5}
+    MO = os.path.join(E_, 'more')
+    # 탄지로·젠이츠: para의 기울어진 고리(위에서 비스듬히 본 꼴, 그대로 돎) — Animated Particle Effects 1 (para, CC0)
+    out['ca_fire'] = fit(grid(os.path.join(MO, 'para-fx1/x/particlefx_09.png'), 8, 8)[::2], 74, up=1.0), 50, True, {}
+    out['ca_bolt'] = aura('003_blue.gif', YELLOW, False)  # (전기 고리: 끊긴 마디가 돌며 번쩍임)
+    out['ca_sharp'] = aura('001_fire.gif', STEEL, False)
+    out['ca_wind'] = aura('004_purple.gif', GOLD, False)
+    out['ca_dark'] = aura('002_fire.gif', FIRE_DARK, False)
+    out['ca_redbolt'] = aura('003_blue.gif', BLACKRED, False)
+    out['ca_steel'] = aura('004_purple.gif', SILVER, False)
+
+    # ---- 물의 호흡: 물줄기가 휘몰아 베고 소용돌이로 (Water Magic Effect 03·04, Cethiel, CC0; 제 물빛 그대로) ----
+    wd = os.path.join(MO, 'water-magic-effect/x')
+    wv = [png(os.path.join(wd, g, f'Water__0{i}.png')) for g in ('03', '04') for i in range(1, 6)]
+    out['cs_water'] = fit(wv + fade(wv[-1], 2), 170, up=1.0), 55, False, {}
+    # ---- 벽력일섬: 번개 줄기, 뒤집어 네 가지로 번쩍이고 사라짐 ----
+    el = gmap(black_to_alpha(png(os.path.join(E_, 'fx_oga_electric', 'electric.png')), 2.2), YELLOW, True)
+    var = [el, el[::-1], el[:, ::-1], el[::-1, ::-1]]
+    out['cs_thunder'] = fit(var * 2 + fade(var[0], 3), 200, up=1.0), 50, False, {}
+
+    # ---- 짐승의 호흡: 톱니 할퀴기 둘을 X 자로, 그어지고 사라짐 ----
+    lm = gmap(png(S('Huge/Lunge Medium.png')), STEEL)
+    x1, x2 = same_size([lm, lm[::-1]])
+    xx = over(x1, x2)
+    out['cs_beast'] = fit(wipe(x1, 3) + [over(x1, c) for c in wipe(x2, 3)] + [xx] * 2 + fade(xx, 3), 120, up=1.0), 45, False, {}
+
+    # ---- 바람의 상처: 금빛 톱니 줄기 셋이 앞으로 뻗음 ----
+    lt = gmap(png(S('Huge/Lunge Thrust.png')), GOLD)
+    h = lt.shape[0]
+    big = np.zeros((int(h * 1.9), lt.shape[1], 4), np.float32)
+    for off, flip in ((0, False), (int(h * 0.45), True), (int(h * 0.9), False)):
+        src = lt[::-1] if flip else lt
+        seg = big[off:off + h]
+        m = src[..., 3] > seg[..., 3]
+        seg[m] = src[m]
+    out['cs_wind'] = fit(wipe(big, 5) + [big] * 3 + fade(big, 4), 300, up=1.0), 50, False, {}
+
+    # ---- 월아천충: 초승달 (날아가는 것은 game.js의 mv) ----
+    cc = gmap(png(S('Big/Circular.png')), MOON)
+    out['cs_getsuga'] = fit([cc] * 9 + fade(cc, 3), 120, up=1.0), 60, False, {}
+
+    # ---- 흑섬: 사방으로 터지는 톱니 번개 (Radial Lightning Effect, 13rice, CC0) → 검은 심에 붉은 테 ----
+    rl = grid(os.path.join(MO, 'radial-lightning/spark_radial_spritesheet_13rice_0.png'), 4, 2, 8)[1:]
+    def rim(c, core, edge):
+        from scipy import ndimage
+        m = c[..., 3]
+        g = ndimage.grey_dilation(m, size=(9, 9)).astype(np.float32)
+        g = ndimage.gaussian_filter(g, 2.5)
+        o = np.zeros_like(c)
+        o[..., :3] = edge
+        o[..., 3] = np.minimum(255, g * 0.9)
+        k = m / 255.0
+        o[..., :3] = o[..., :3] * (1 - k[..., None]) + np.array(core) * k[..., None]
+        o[..., 3] = np.maximum(o[..., 3], m)
+        return o
+    out['cs_black'] = fit([rim(c, (8, 0, 4), (220, 16, 30)) for c in rl], 150, up=1.0), 60, False, {}
+    out['cs_bolthit'] = fit([rim(c, (255, 250, 200), (255, 196, 20)) for c in rl], 110, up=1.0), 50, False, {}
+    # ---- 풍마수리검: 네 갈래 바람개비가 돌며 커짐 (Light Magic Effect 16~20, Cethiel, CC0) → 은빛 ----
+    lm = [gmap(png(os.path.join(MO, f'light-magic-effect/x/LightEffect_{i}.png')), SILVER) for i in range(16, 21)]
+    out['cs_fuuma'] = fit(lm + lm[-1:] * 2 + fade(lm[-1], 3), 150, up=1.0), 55, False, {}
+    return out
+
+
+def write(gear, built):
+    dst = os.path.join(gear, 'yfx_ext')
+    os.makedirs(os.path.join(dst, 'icon'), exist_ok=True)
+    ip = os.path.join(dst, 'index.json')
+    idx = json.load(open(ip)) if os.path.exists(ip) else {}
+    for fid, (cells, ms, add, extra) in built.items():
+        ch, cw = cells[0].shape[:2]
+        n = len(cells)
+        gc = min(8, n)
+        sheet = Image.new('RGBA', (gc * cw, ((n + gc - 1) // gc) * ch))
+        bb = []
+        for i, c in enumerate(cells):
+            im = Image.fromarray(c, 'RGBA')
+            sheet.paste(im, ((i % gc) * cw, (i // gc) * ch))
+            box = im.getchannel('A').point(lambda v: 255 if v > 8 else 0).getbbox()
+            bb += [box[0], box[1], box[2] - box[0], box[3] - box[1]] if box else [0, 0, 0, 0]
+        sheet.save(os.path.join(dst, fid + '.png'), optimize=True)
+        best = max(range(n), key=lambda i: (cells[i][..., 3] > 60).sum())
+        ic = Image.fromarray(cells[best], 'RGBA')
+        ic = ic.crop(ic.getchannel('A').getbbox())
+        ic.thumbnail((64, 64), Image.LANCZOS)
+        ic.save(os.path.join(dst, 'icon', fid + '.png'), optimize=True)
+        idx[fid] = {'w': cw, 'h': ch, 'n': n, 'durs': [ms] * n, 'add': add, 'cls': 'gx', 'k': 1.0, 'cols': gc, 'bb': bb, **extra}
+        print(fid, n, 'frames', (cw, ch), 'sheet', sheet.size, os.path.getsize(os.path.join(dst, fid + '.png')), 'bytes')
+    json.dump(idx, open(ip, 'w'), ensure_ascii=False)
+
+
+if __name__ == '__main__':
+    g = sys.argv[1]
+    write(g, build_all(g))

@@ -2909,11 +2909,21 @@ function fireSig(S, t) {
   }
   const x0 = p.x, y0 = p.y;
   if (S.dash) { const n = Math.min(S.dash, S.len); const tx = Math.round(p.tx + ux * n), ty = Math.round(p.ty + uy * n); if (free(tx, ty)) leapTo(tx, ty); }
-  // 원작 기술 모양 그대로 그린 그림 (sigfx.js): 벼락은 돌진한 길 따라, 할퀴기·흑섬은 맞은 적 위, 나머지는 몸에서 앞으로
+  // 원작 기술 모양의 그림 (tools/collab_fx.py: CC0 효과 팩을 원작 색으로 물들인 시트 cs_*, 풍마수리검은 연의 묵마수리검이 날아갔다 돌아옴)
   if (S.draw && fxBudget('gyeok', 3)) {
-    if (S.draw === 'thunder') sigFxAdd(G, 'thunder', { x0, y0, x1: x0 + ux * TILE * (S.dash || S.len), y1: y0 + uy * TILE * (S.dash || S.len) });
-    else if (S.draw === 'beast' || S.draw === 'blackflash') sigFxAdd(G, S.draw, { x: t.x, y: t.y, on: t, ang });
-    else sigFxAdd(G, S.draw, { x: p.x, y: p.y, ang, r: S.r, len: S.len, w: S.w, on0: S.draw === 'fuuma' ? p : null });
+    const o = { must: true, tint: null }, L = TILE * (S.len || S.r || 1);
+    if (S.draw === 'water') addFx('cs_water', p.x + ux * TILE * S.r * 0.5, p.y + uy * TILE * S.r * 0.5 - 18, { ...o, scale: TILE * S.r / 170, rot: ang });
+    else if (S.draw === 'thunder') { const d = TILE * (S.dash || S.len); addFx('cs_thunder', x0 + ux * d / 2, y0 + uy * d / 2 - 20, { ...o, scale: d / 200, rot: ang }); addFx('cs_bolthit', x0 + ux * d, y0 + uy * d - 22, { ...o, scale: 1, delay: 0.08 }); }
+    else if (S.draw === 'beast') addFx('cs_beast', t.x, t.y - 20, { ...o, scale: 1, rot: ang });
+    else if (S.draw === 'windscar') addFx('cs_wind', p.x + ux * L / 2, p.y + uy * L / 2 - 12, { ...o, scale: L / 300, rot: ang });
+    else if (S.draw === 'getsuga') addFx('cs_getsuga', p.x + ux * 30, p.y + uy * 30 - 20, { ...o, scale: 1.1, rot: ang, mv: [ux * (L - 30), uy * (L - 30), 0.7] });
+    else if (S.draw === 'blackflash') addFx('cs_black', t.x, t.y - 20, { ...o, scale: 1 });
+    else if (S.draw === 'fuuma' && M.fx.o_r_swaefly) {
+      const R = TILE * S.r;
+      addFx('cs_fuuma', p.x, p.y - 20, { ...o, scale: TILE * S.r * 2 / 150 });
+      addFx('o_r_swaefly', p.x, p.y - 20, { ...o, scale: 1, mv: [ux * R, uy * R, 0.3] });
+      addFx('o_r_swaefly', p.x + ux * R, p.y + uy * R - 20, { ...o, scale: 1, delay: 0.3, mv: [-ux * R, -uy * R, 0.3] });
+    }
   }
   if (S.shout) G.bubble = { text: S.shout, t: G.t };
   G.shake = Math.max(G.shake || 0, 0.12);
@@ -4591,7 +4601,6 @@ function markCompare(btn, cls, kind, tier, sp, now, top) {
 // 갑옷, 망토, 신발, 아래 보조 기술)과 능력치, 가운데는 고른 칸의 가방 장비(그 칸만, 그 안에서만 밀림), 오른쪽은 고른 장비의
 // 설명과 단추(장착, 비교, 강화, 옵션, 찜)와 입은 것의 격. 카드를 한 번 누르면 고르고, 고른 카드를 다시 누르면 비교 창.
 import { drawFigure, stopFigure } from './costume.js';
-import { sigFxAdd, sigFxDraw } from './sigfx.js'; // 콜라보 무기 전용 기술 그림
 let eqSlot = 'weapon'; // the slot picked in the window (a gear kind, 'boots' or 'util')
 const EQ_SLOTS = [['helmet', '투구', 'l'], ['weapon', '무기', 'l'], ['shield', '방패', 'l'], ['armor', '갑옷', 'r'], ['cape', '망토', 'r'], ['boots', '신발', 'r'], ['util', '보조 기술', 'b']];
 
@@ -27079,7 +27088,6 @@ function render(now) {
 
   drawShocks();
   drawCheongrin(); // 청린수폭's 청룡 (before the splashes and orbs on it)
-  sigFxDraw(ctx, G); // 콜라보 무기 전용 기술 (sigfx.js)
   // Spell effects over everything, at their own size.
   const trail = !G.war && p.trail, puffs = [];
   // (f.top: drawn over the rest — 화살비폭격's rain is not to be lost under the blasts of the skill that brings it)
@@ -27641,7 +27649,8 @@ function drawWeaponAura(V, x, y, now, k = 1) {
   const T = VISUAL_TIER[V.tier];
   if (!T) return;
   const cy = y - 22;
-  if (V.style) { drawStyledAura(V, x, y, now, k); return; }
+  // 콜라보 무기: 외부 효과 팩(CC0)을 물들인 고리 시트를 발밑에 납작하게 (tools/collab_fx.py ca_*)
+  if (V.fx) { if (M.fx[V.fx]) drawFx(V.fx, x, y - 6, now, 0.8 * k, 0, 'mid', true); return; }
   ctx.save();
   if (V.dark !== undefined) {
     // 심낫류: black, laid over the ground (source-over), breathing; the last step's wisps rise from the feet
@@ -27699,79 +27708,6 @@ function drawWeaponAura(V, x, y, now, k = 1) {
 /** 콜라보 무기의 오라 (egg.js EGG_AURA): fire — 몸을 타고 오르는 불꽃 혀와 불티(히노카미 카구라, 참월의 검붉은 영압);
  *  bolt — 몸 둘레에 짧게 지직거리는 꺾인 번개(벼락의 호흡, 흑섬); sharp — 몸 곁을 스치는 날 선 칼바람 획(짐승의 호흡, 풍마);
  *  wind — 몸을 감아 도는 바람 획(바람의 상처). V.dark: 짙은 것은 보통 덧그리기(밝게 더하면 안 보임). 획은 몇 개뿐(폰에서 가볍게). */
-function drawStyledAura(V, x, y, now, k = 1) {
-  const cy = y - 22;
-  ctx.save();
-  const add = V.dark ? 'source-over' : 'lighter';
-  ctx.globalCompositeOperation = add;
-  // 바탕 빛 (숨쉬듯)
-  const r = 30 * k * (1 + 0.06 * Math.sin(now * 2.6));
-  ctx.globalAlpha = V.dark ? 0.42 : 0.5;
-  ctx.drawImage(auraSprite('glow', V.color), x - r * 0.8, cy - r, r * 1.6, r * 2);
-  const rnd = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
-  if (V.style === 'fire') {
-    // 불꽃 혀: 발 둘레에서 솟아 흔들리는 물방울꼴 불길 (붉은 겉불, 주황 속불, 노란 심). 밝은 바닥에서도 보이게 덧칠로 그림
-    ctx.globalCompositeOperation = 'source-over';
-    const tongue = (bx, by, w, h, sway, col, al) => {
-      ctx.globalAlpha = al; ctx.fillStyle = `rgb(${col})`;
-      ctx.beginPath(); ctx.moveTo(bx - w, by);
-      ctx.quadraticCurveTo(bx - w * 1.1, by - h * 0.55, bx + sway, by - h);
-      ctx.quadraticCurveTo(bx + w * 1.1, by - h * 0.55, bx + w, by);
-      ctx.quadraticCurveTo(bx, by + w * 0.7, bx - w, by); ctx.fill();
-    };
-    for (let i = 0; i < 9; i++) {
-      const u = (now * 1.3 + i / 9) % 1, side = ((i / 8) * 2 - 1) * 15 * k;
-      const life = Math.sin(u * Math.PI), bx = x + side, by = y + 2 * k - Math.abs(side) * 0.25;
-      const h = (14 + 22 * life * (1 - Math.abs(side) / (22 * k))) * k, w = (4.5 + 1.5 * life) * k;
-      const sway = Math.sin(now * 7 + i * 1.9) * 4 * k;
-      tongue(bx, by, w, h, sway, V.color, 0.62 * (0.4 + 0.6 * life));
-      tongue(bx, by, w * 0.62, h * 0.68, sway * 0.7, V.mote, 0.8 * (0.4 + 0.6 * life));
-      tongue(bx, by, w * 0.3, h * 0.36, sway * 0.4, V.core, 0.9 * (0.4 + 0.6 * life));
-    }
-    ctx.globalCompositeOperation = add;
-    for (let i = 0; i < 8; i++) { // 불티
-      const u = (now * 0.8 + i / 8) % 1, ex = x + Math.sin(i * 2.4 + now * 1.9) * 15 * k, ey = y - 6 - u * 62 * k, s = (2.6 - 1.4 * u) * k;
-      ctx.globalAlpha = 0.95 * Math.sin(u * Math.PI);
-      ctx.drawImage(auraSprite('mote', V.mote), ex - s, ey - s, s * 2, s * 2);
-    }
-  } else if (V.style === 'bolt') {
-    // 번개: 0.09초마다 바뀌는 꺾인 줄 셋, 몸 둘레에서 바깥으로 (흰 속, 색 테)
-    const tick = Math.floor(now / 0.09);
-    for (let b = 0; b < 3; b++) {
-      if (rnd(tick, b + 9) < 0.25) continue;
-      const a0 = rnd(tick, b) * Math.PI * 2, r0 = 8 * k, r1 = (24 + 10 * rnd(tick, b + 3)) * k;
-      const pts = [];
-      for (let j = 0; j <= 5; j++) {
-        const f = j / 5, rr = r0 + (r1 - r0) * f, aj = a0 + (rnd(tick * 7 + j, b) - 0.5) * 0.9;
-        pts.push([x + Math.cos(aj) * rr, cy + Math.sin(aj) * rr * 1.15]);
-      }
-      for (const [lw, col, al] of [[3.2 * k, V.color, 0.55], [1.4 * k, V.core, 1]]) {
-        ctx.globalAlpha = al; ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = lw; ctx.lineJoin = 'miter';
-        ctx.beginPath(); pts.forEach(([px, py], j) => j ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.stroke();
-      }
-    }
-    for (let i = 0; i < 5; i++) { // 튀는 불꽃 알갱이
-      const u = (now * 1.6 + i / 5) % 1, ang = i * 2.5 + now * 3, rr = (10 + 18 * u) * k, s = (2.4 - u) * k;
-      ctx.globalAlpha = Math.sin(u * Math.PI);
-      ctx.drawImage(auraSprite('mote', V.mote), x + Math.cos(ang) * rr - s, cy + Math.sin(ang) * rr - s, s * 2, s * 2);
-    }
-  } else if (V.style === 'sharp' || V.style === 'wind') {
-    // 칼바람: 몸 곁을 빠르게 긋는 가는 초승달 획 (생겨나 길어졌다 사라짐). wind는 몸을 감아 돌고 조금 더 넓음
-    const n = V.style === 'wind' ? 4 : 5;
-    for (let i = 0; i < n; i++) {
-      const per = V.style === 'wind' ? 0.9 : 0.55, u = (now / per + i / n) % 1, seed = Math.floor(now / per + i / n) * 13 + i;
-      const ang = V.style === 'wind' ? now * 2.2 + (i * Math.PI * 2) / n : rnd(seed, 1) * Math.PI * 2;
-      const rr = (V.style === 'wind' ? 24 : 18 + 8 * rnd(seed, 2)) * k, span = (0.5 + 0.9 * Math.sin(u * Math.PI)) * (V.style === 'wind' ? 0.9 : 0.7);
-      ctx.globalAlpha = 0.95 * Math.sin(u * Math.PI);
-      for (const [lw, col] of [[2.6 * k, V.color], [1.1 * k, V.core]]) {
-        ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = lw; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.ellipse(x, cy, rr, rr * 0.62, 0, ang, ang + span); ctx.stroke();
-      }
-    }
-  }
-  ctx.restore();
-}
-
 // The colour a class shouts its spells in.
 // Kept for reference: the newer game colours shouts by class; the old client does not.
 
