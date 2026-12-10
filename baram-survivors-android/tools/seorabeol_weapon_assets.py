@@ -342,8 +342,9 @@ def worn(gear, src, *argv):
                 # (시전·쓰러짐은 연 그대로: 시전에 두 손을 펴는 직업은 무기를 안 든다)
                 side[a['row']] = ['' if an.startswith(('cast', 'dead')) or (f < len(z) and 'weapon' in z[f])
                                   else ('b' if an.endswith('_up') else 'f') for f in range(a['n'])]
+            # (뒤에서 본 칸은 't': 머리·머리카락까지 모든 레이어 위 — 날 하나가 머리에 가려졌다, 2026-12-10 사용자)
             if S.get('name') == 'eg' and v['layers'][step - 1][5:].rsplit('_', 1)[0] == 'fuuma':
-                side = [[('f' if an.endswith('_up') else 'b')] * a['n'] for an, a in sorted(H['anims'].items(), key=lambda t: t[1]['row'])]
+                side = [[('t' if an.endswith('_up') else 'b')] * a['n'] for an, a in sorted(H['anims'].items(), key=lambda t: t[1]['row'])]
             if not any(c for r in side for c in r):
                 side = []
             key = v['layers'][step - 1][2:]

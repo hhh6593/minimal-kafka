@@ -640,6 +640,8 @@ export function layerOrder(a, f, kinds) {
     // A frame the class's own piece is not drawn in (its shield facing up, its hands in a cast)
     // still shows the look where 연 draws it.
     if (!z.includes(kind)) z.splice(z.indexOf('body'), 0, kind);
+    // 't': 모든 레이어 위 (등에 멘 풍마수리검을 뒤에서 본 칸: 머리·머리카락에 날 하나가 가려졌다, 2026-12-10 사용자)
+    if (side === 't') { z.splice(z.indexOf(kind), 1); z.push(kind); continue; }
     const i = z.indexOf(kind), b = z.indexOf('body');
     if ((side === 'f') === (i > b)) continue;
     z.splice(i, 1);
@@ -668,7 +670,7 @@ function sideOf(sh, a, f) {
   const [row, fr] = layerCell(sh && sh.meta, a, f);
   const s = sh && sh.meta && sh.meta.side, r = s && s[row];
   const c = r && r[fr];
-  return c === 'f' || c === 'b' ? c : null;
+  return c === 'f' || c === 'b' || c === 't' ? c : null;
 }
 
 /** The row and frame of a layer's sheet for frame f of anim a: its own, or — a layer borrowed from another class's rig
