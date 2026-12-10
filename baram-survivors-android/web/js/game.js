@@ -2935,6 +2935,12 @@ function fireSig(S, t) {
       addFx('cs_explode', t.x, t.y - R * 0.35, { ...o, scale: R * 2.2 / 94, delay: 0.3 });
       later(0.3, () => { G.shake = Math.max(G.shake || 0, 0.6); });
     }
+    else if (S.draw === 'ratio') { // 칠삼분할: 맞은 적을 가로지르는 금빛 금(7:3 자리)과 그 자리를 내리치는 둔한 한 방
+      const nx = -uy, ny = ux, r = TILE * 0.9, cx = t.x + nx * r * 0.4, cy = t.y + ny * r * 0.4 - 20;
+      addFx('cs_zolt', t.x, t.y - 20, { ...o, scale: r * 2 / 300, rot: ang + Math.PI / 2, tint: 'sepia(1) saturate(4) hue-rotate(-10deg) brightness(1.3)' });
+      addFx('cs_beast', cx, cy, { ...o, scale: 1.25, rot: ang, delay: 0.15 });
+      later(0.15, () => { G.shake = Math.max(G.shake || 0, 0.3); });
+    }
     else if (S.draw === 'blackflash') addFx('cs_black', t.x, t.y - 20, { ...o, scale: 1 });
     else if (S.draw === 'fuuma' && M.fx.o_r_swaefly) {
       const R = TILE * S.r;
@@ -2946,7 +2952,10 @@ function fireSig(S, t) {
   if (S.shout) G.bubble = { text: S.shout, t: G.t };
   G.shake = Math.max(G.shake || 0, 0.12);
   G.procHitting = true;
-  for (const e of hits) for (let i = 0; i < (S.hits || 1); i++) hurtEnemy(e, gyeokBase() * S.k);
+  // (나나미 시간외 노동: 사냥이 overtime초를 넘기면 피해 ×1.5 — 원작의 '시간외 근무로 주력이 오른다')
+  const ot = S.overtime && G.t >= S.overtime ? 1.5 : 1;
+  if (ot > 1 && !G.otSaid) { G.otSaid = true; G.bubble = { text: '지금부터는 시간외 근무다.', t: G.t }; }
+  for (const e of hits) for (let i = 0; i < (S.hits || 1); i++) hurtEnemy(e, gyeokBase() * S.k * ot);
   G.procHitting = false;
   if (!G.sigSaid || G.t - G.sigSaid > 20) { G.sigSaid = G.t; say(`${S.name}!`, 'sys'); }
 }
@@ -11900,6 +11909,7 @@ function clearStage() {
   if (G.cleared) return;
   G.cleared = true;
   G.clearT = G.t;
+  if (!G.training) eggCount('clear'); // (나나미의 칼: 사냥터를 끝까지 마친 수)
   Hunt.note('clear');
   audio.play('win');
   emote(G.stage.raid ? 'godgame' : ['godgame', 'gains', 'cute'][Math.floor(Math.random() * 3)]);

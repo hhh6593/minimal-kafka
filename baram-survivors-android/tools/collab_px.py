@@ -112,11 +112,24 @@ MEGUMIN = [
     "............................................",
 ]
 
+# 나나미(주술회전): 넓고 무딘 칼, 칼몸은 흰 바탕에 검은 땡땡이 천을 감고 끝만 잿빛 쇠가 드러남, 짧은 검은 손잡이, 작은 네모 날밑.
+NANAMI = [
+    "........................................",
+    "..........GG............................",
+    "..........ggwwwwwwwwwwwwwwwwwwwwwwww....",
+    "KkKkKkKkKkggWWWWKWWWWWWKWWWWWWKWWSSSS...",
+    "kgkKgKkgkKggWKWWWWWWKWWWWWWKWWWWWSSSSS..",
+    "KkKkKkKkKkggWWWKWWWWWWKWWWWWWKWWWSSSSSS.",
+    "..........ggwwwwwwwwwwwwwwwwwwwwwsssssss",
+    "..........GG............................",
+    "........................................",
+]
+
 # 날밑(손잡이가 끝나고 칼날이 시작하는 곳) 가운데 칸: 바탕 무기의 날밑 자리에 이 칸을 맞춤 (collab_restyle.decorate)
-GUARD = {'tanjiro': 13, 'zenitsu': 13, 'inosuke': 12, 'zangetsu': 11, 'tessaiga': 12}
+GUARD = {'nanami': 11, 'tanjiro': 13, 'zenitsu': 13, 'inosuke': 12, 'zangetsu': 11, 'tessaiga': 12}
 
 SPRITES = {'tanjiro': TANJIRO, 'zenitsu': ZENITSU, 'inosuke': INOSUKE,
-           'zangetsu': ZANGETSU, 'tessaiga': TESSAIGA, 'frieren': FRIEREN, 'megumin': MEGUMIN}
+           'zangetsu': ZANGETSU, 'tessaiga': TESSAIGA, 'frieren': FRIEREN, 'megumin': MEGUMIN, 'nanami': NANAMI}
 
 
 def sprite(key):
