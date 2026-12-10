@@ -328,6 +328,15 @@ for (const [o, n] of [['패션 리더', '장안의 멋쟁이']]) {
   if (progress.title === o) progress.title = n;
   for (const k of ['titles', 'titles2']) if (Array.isArray(progress[k])) progress[k] = progress[k].map(t => (t === o ? n : t));
 }
+// 콜라보 숨은 무기: 하나가 얻으면 모든 직업이 (2026-12-10) — 예전에 한 직업만 받은 것도 모든 직업 가방에
+for (const id of Object.keys(progress.eggGot || {})) {
+  if (id.includes(':')) continue;
+  progress.inv = progress.inv || {};
+  for (const c of ['warrior', 'rogue', 'mage', 'poet', 'archer', 'lancer', 'monk', 'magus', 'celestial', 'dokkaebi', 'reaper']) {
+    const b = (progress.inv[c] = progress.inv[c] || ['armor:0', 'weapon:0']);
+    if (!b.includes('sp:' + id)) b.push('sp:' + id);
+  }
+}
 // 스킬 2차 개편: a spell merged into another of its line, or moved up into the 필살기 (data.js
 // SKILL_ALIAS), keeps its place in a saved build and in the 숙련 list under the one it became.
 for (const b of Object.values(progress.builds || {})) {
@@ -5744,7 +5753,7 @@ function openCraft(sink = null) {
   {
     head('숨은 무기 (조합 없음, 숨은 조건으로만)');
     for (const c of EGG_COLLAB) {
-      const sp = SPECIAL[c.id], got = b.includes('sp:' + c.id) || !!(progress.eggGot || {})[cls.id + ':' + c.id]; // (직업마다 따로)
+      const sp = SPECIAL[c.id], got = b.includes('sp:' + c.id) || !!(progress.eggGot || {})[c.id];
       icon = got ? pieceIcon(cls, c.kind, specialBase(sp, cls.id), c.id) || picture(craftPicture(sp, cls.id, 1)) : null;
       meta = { opt: sp.opt.text, got };
       if (!got) lock = '숨은 조건';
@@ -21882,27 +21891,22 @@ function eggCount(key, n = 1, set = false) {
     t2.push(h.title);
     setTimeout(() => { say(`숨은 칭호 「${h.title}」을 얻었습니다! ${titleFxText(h.title)}`, 'warn'); banner(`숨은 칭호: ${h.title}`); audio.play('chest'); }, 1200);
   }
-  // 콜라보 숨은 무기 (egg.js EGG_COLLAB get): 직업마다 따로 센다 (2026-12-10 사용자 "각자 얻게 하자") — 그 직업으로 채운 수가 닿으면 그 직업에 한 번
-  const cls = (G && G.cls) || (T && T.cls) || chosenClass;
-  if (cls && EGG_COLLAB.some(c => c.get.key === key)) {
-    const ec = ((progress.eggC = progress.eggC || {})[cls.id] = progress.eggC[cls.id] || {});
-    ec[key] = set ? Math.max(ec[key] || 0, n) : (ec[key] || 0) + n;
-    const got = (progress.eggGot = progress.eggGot || {});
-    for (const c of EGG_COLLAB) if (c.get.key === key && ec[key] >= c.get.need && !got[cls.id + ':' + c.id]) { got[cls.id + ':' + c.id] = true; grantEgg(c); }
-  }
+  // 콜라보 숨은 무기 (egg.js EGG_COLLAB get): 셈은 모든 직업이 함께, 닿으면 한 번 — 모든 직업 가방에 하나씩 (2026-12-10 사용자 "하나가 얻으면 전부 얻어지게")
+  const got = (progress.eggGot = progress.eggGot || {});
+  for (const c of EGG_COLLAB) if (c.get.key === key && e[key] >= c.get.need && !got[c.id]) { got[c.id] = true; grantEgg(c); }
   saveJson('bs_progress', progress);
 }
-/** A 콜라보 숨은 무기 found by the class played (each class earns its own): in a hunt it falls at the hero's feet in a pink beam; elsewhere straight into that class's bag. */
+/** A 콜라보 숨은 무기 found: one for every class. In a hunt the hero's falls at their feet in a pink beam; every other class's goes straight into its bag. */
 function grantEgg(c) {
   const sp = SPECIAL[c.id];
   if (!sp) return;
   if (G && !G.over && !G.war && G.player) {
     G.drops.push({ x: G.player.x + 18, y: G.player.y, kind: 'gear', gear: { kind: 'weapon', tier: specialBase(sp, G.cls.id), sp: c.id }, beam: '#ff9ac8' });
     specialMoment(specialName(sp, G.cls.id), '숨은 무기');
-  } else {
-    const cls = (G && G.cls) || (T && T.cls) || chosenClass || CLASSES[0], b = bag(cls);
-    if (!b.includes('sp:' + c.id)) b.push('sp:' + c.id);
   }
+  // 모든 직업 가방에 하나씩 (사냥 중인 직업은 발밑에 떨어진 것을 줍는다)
+  const now = G && !G.over && !G.war && G.player ? G.cls : null;
+  for (const cl of CLASSES) { if (cl === now) continue; const b = bag(cl); if (!b.includes('sp:' + c.id)) b.push('sp:' + c.id); }
   setTimeout(() => { say(`숨은 무기 「${c.name}」을 얻었습니다! 전용 기술: ${EGG_SIG[c.sig].name}`, 'warn'); banner(`숨은 무기: ${c.name}`); audio.play('promote'); }, 900);
 }
 // 콜라보 숨은 무기의 셈 (egg.js의 귀띔과 같게): 도깨비·혈귀의 땅, 멧돼지의 땅, 늑대·들개의 땅에서 쓰러뜨린 수, 저승·지옥 정복, 저주받은 땅의 우두머리
