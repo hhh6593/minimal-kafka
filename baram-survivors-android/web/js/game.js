@@ -5744,7 +5744,7 @@ function openCraft(sink = null) {
   {
     head('숨은 무기 (조합 없음, 숨은 조건으로만)');
     for (const c of EGG_COLLAB) {
-      const sp = SPECIAL[c.id], got = b.includes('sp:' + c.id) || !!(progress.eggGot || {})[c.id];
+      const sp = SPECIAL[c.id], got = b.includes('sp:' + c.id) || !!(progress.eggGot || {})[cls.id + ':' + c.id]; // (직업마다 따로)
       icon = got ? pieceIcon(cls, c.kind, specialBase(sp, cls.id), c.id) || picture(craftPicture(sp, cls.id, 1)) : null;
       meta = { opt: sp.opt.text, got };
       if (!got) lock = '숨은 조건';
@@ -21882,12 +21882,17 @@ function eggCount(key, n = 1, set = false) {
     t2.push(h.title);
     setTimeout(() => { say(`숨은 칭호 「${h.title}」을 얻었습니다! ${titleFxText(h.title)}`, 'warn'); banner(`숨은 칭호: ${h.title}`); audio.play('chest'); }, 1200);
   }
-  // 콜라보 숨은 무기 (egg.js EGG_COLLAB get): its count reached, once
-  const got = (progress.eggGot = progress.eggGot || {});
-  for (const c of EGG_COLLAB) if (c.get.key === key && e[key] >= c.get.need && !got[c.id]) { got[c.id] = true; grantEgg(c); }
+  // 콜라보 숨은 무기 (egg.js EGG_COLLAB get): 직업마다 따로 센다 (2026-12-10 사용자 "각자 얻게 하자") — 그 직업으로 채운 수가 닿으면 그 직업에 한 번
+  const cls = (G && G.cls) || (T && T.cls) || chosenClass;
+  if (cls && EGG_COLLAB.some(c => c.get.key === key)) {
+    const ec = ((progress.eggC = progress.eggC || {})[cls.id] = progress.eggC[cls.id] || {});
+    ec[key] = set ? Math.max(ec[key] || 0, n) : (ec[key] || 0) + n;
+    const got = (progress.eggGot = progress.eggGot || {});
+    for (const c of EGG_COLLAB) if (c.get.key === key && ec[key] >= c.get.need && !got[cls.id + ':' + c.id]) { got[cls.id + ':' + c.id] = true; grantEgg(c); }
+  }
   saveJson('bs_progress', progress);
 }
-/** A 콜라보 숨은 무기 found: in a hunt it falls at the hero's feet in a pink beam; elsewhere straight into the bag of the class played. */
+/** A 콜라보 숨은 무기 found by the class played (each class earns its own): in a hunt it falls at the hero's feet in a pink beam; elsewhere straight into that class's bag. */
 function grantEgg(c) {
   const sp = SPECIAL[c.id];
   if (!sp) return;
