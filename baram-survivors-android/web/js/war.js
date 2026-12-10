@@ -30,7 +30,7 @@ import { gwoeWeek, isMend, movesSelf, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_
 import { SPECIAL, specialName, dragonName, cpScale, raidRec, raidRecOn } from './items.js';
 import { hasShield, gearName } from './avatar.js';
 import { drawMotionFx } from './spellfx.js'; // 무기와 옷의 마법·공격 모션 (2026-12-08)
-import { LEAGUE_TIERS, TIER_REWARD, leagueOf, leagueTier, leagueApply, seasonOf, seasonDaysLeft, warRule, GUILD_SKILLS, GUILD_MAX, GUILD_COST, guildOf, guildCan, guildBuy, guildReset, guildEarn, guildK, leagueGoals, leagueGoalDef, leagueGoalBump, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, foeGuildLv, foeGuildK, FOE_GUILD_LV, raidAffix } from './league.js';
+import { MARKS, LEAGUE_TIERS, TIER_REWARD, leagueOf, leagueTier, leagueApply, seasonOf, seasonDaysLeft, warRule, GUILD_SKILLS, GUILD_MAX, GUILD_COST, guildOf, guildCan, guildBuy, guildReset, guildEarn, guildK, leagueGoals, leagueGoalDef, leagueGoalBump, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, foeGuildLv, foeGuildK, FOE_GUILD_LV, raidAffix } from './league.js';
 
 let A = null; // game.js internals (initWar)
 const TILE = 48;
@@ -6984,6 +6984,9 @@ function board(W) {
   return rows;
 }
 
+/** 대항전 pay: 전 × the level's (0.65 at Lv 10, 1 at 24, 1.4 at 40, 1.9 at 60), the tiers apart in 전 and 성물. */
+const WAR_PAY = { lv: [0.4, 40, 0.6, 1.9], tierGold: { S: 3000, A: 1800, B: 900, C: 300 }, tierMat: { S: 5, A: 3, B: 2, C: 1 } };
+const warPayLvK = G => clamp(WAR_PAY.lv[0] + G.player.lvl / WAR_PAY.lv[1], WAR_PAY.lv[2], WAR_PAY.lv[3]);
 function finish(W, win, why) {
   const G = A.G();
   if (W.over) return;
@@ -7000,8 +7003,11 @@ function finish(W, win, why) {
   const shortK = W.def.short ? 0.6 : W.def.payK || 1; // (백호 난투: three minutes, 0.6 of a war's pay; 통합 대항전: six, 1.2)
   // (통합 대항전: a war's pay for the first; the second of four a little of the win's — a 성물 and 800 전)
   const place = W.grand && W.rank ? W.rank.indexOf(0) + 1 : 0, second = place === 2;
-  const mats = Math.max(1, Math.round((2 + (won ? 3 : second ? 1 : 0) + tierN) * shortK));
-  const gold = Math.round((1500 + (won ? 2500 : second ? 800 : 0) + tierN * 700) * shortK);
+  // (장비, PK, 성장 진단 2026-12-10, 사용자 "대항전 레벨 비례 보상"): 전 × the hero's level (WAR_PAY.lv), and the tiers further
+  // apart (WAR_PAY.tierGold, .tierMat) — it was 1500 + 700 a tier whatever the level, S and C 2100 전 and three 성물 apart.
+  const lvK = warPayLvK(G);
+  const mats = Math.max(1, Math.round((2 + (won ? 3 : second ? 1 : 0) + WAR_PAY.tierMat[tier]) * shortK));
+  const gold = Math.round((1500 + (won ? 2500 : second ? 800 : 0) + WAR_PAY.tierGold[tier]) * shortK * lvK);
   const pr = A.progress();
   pr.mats = pr.mats || {};
   // The 신수's 성물 only once its own raid has fallen (items.js SINSU_GATE: 바루나, 아그니,
@@ -7025,7 +7031,7 @@ function finish(W, win, why) {
   A.saveProgress();
   // 주간 규칙으로 이긴 판: 성물 +1 (league.js WAR_RULES).
   if (won && W.rule && !W.grand) { pr.mats[matId] = (pr.mats[matId] || 0) + 1; }
-  W.result = { win, why, tier, tierK, mats: W.grand ? 0 : mats + (won && W.rule ? 1 : 0), matId, gold, rank: rank + 1, rows, place, seals, sealsHave: pr.seals || 0 };
+  W.result = { lvK, win, why, tier, tierK, mats: W.grand ? 0 : mats + (won && W.rule ? 1 : 0), matId, gold, rank: rank + 1, rows, place, seals, sealsHave: pr.seals || 0 };
   if (A.socialAfter) A.socialAfter(W); // 함께 사는 세상 (game.js social.js): 귓속말
   A.saveProgress();
   W.result.league = leagueAfter(W, place ? { place, placePts: GRAND_PLACE, label: W.def.name, tier } : { win: won, tier, short: !!W.def.short });
@@ -7094,7 +7100,7 @@ function showResult(W) {
   const tierLine = W.raid
     ? `레이드주화 ${10 * G.level + (G.stage.gwoe ? 30 : 0)} × 등급 (S 1.5, A 1.25, B 1, C 0.7)${won ? '' : ' × 실패 0.3'}${r.affK > 1 ? ` × 주간 변주 ${r.affK.toFixed(2)}` : ''}, 전 ${won ? 60 : 30}×${G.level}×등급`
     : W.grand ? `사신 옥새 조각: ${r.place}위 ${GRAND_SEALS.place[r.place]} + 등급 ${GRAND_SEALS.tier[r.tier] || 0} + 내 봉헌과 탈환 (최대 ${GRAND_SEALS.handMax})${r.win === 0 && W.rule ? ` + 주간 규칙 ${GRAND_SEALS.rule}` : ''}, 보유 ${r.sealsHave}개 (대장간 옥새 상점), 전은 대항전의 ×${W.def.payK}`
-      : `참여 2 + ${won ? '승리 3 + 주간 규칙 1 + ' : r.place === 2 ? '2위 1 + ' : ''}등급 덤 ${{ S: 4, A: 3, B: 2, C: 1 }[r.tier]}${W.def.payK ? ` (6분 판 ×${W.def.payK})` : ''}`;
+      : `참여 2 + ${won ? '승리 3 + 주간 규칙 1 + ' : r.place === 2 ? '2위 1 + ' : ''}등급 덤 ${WAR_PAY.tierMat[r.tier]}${W.def.payK ? ` (6분 판 ×${W.def.payK})` : ''}, 전 등급 덤 ${WAR_PAY.tierGold[r.tier]} × 레벨 ${(r.lvK || 1).toFixed(2)}`;
   box.innerHTML = `<div class="wr-title" style="${hud('ui_ink_nine') ? `background-image:url(${hud('ui_ink_nine')})` : ''}">${W.raid ? (won ? '레이드 성공' : '레이드 실패') : won ? '승리' : '패배'}</div>
     <div class="wr-stage" style="${hud('ui_light02') ? `background-image:url(${hud('ui_light02')})` : ''}">
       <img class="wr-hero" src="${heroShot(G) || A.heroPicture(G.cls)}" alt="">
@@ -12932,7 +12938,7 @@ function leagueHtml(lg) {
   const parts = lg.parts.map(([k, n]) => `${k} ${n >= 0 ? '+' : ''}${n}`).join(', ');
   const ups = lg.paid.map(([i, rw]) => `<div class="wr-sub lg-up">경지 상승! <b style="color:${LEAGUE_TIERS[i].col}">${LEAGUE_TIERS[i].name}</b>: ${rewardText(rw)}</div>`).join('');
   return `<div class="wr-sub lg-line">문파 리그 <b style="color:${T.col}">${T.name}</b> ${lg.after}점 <b class="${lg.delta >= 0 ? 'lg-plus' : 'lg-minus'}">(${lg.delta >= 0 ? '+' : ''}${lg.delta})</b>${lg.streak >= 2 ? `, ${lg.streak}연승` : ''}
-    <div class="lg-bar"><i style="width:${bar}%;background:${T.col}"></i></div><small>${parts}${nx ? `, 다음 경지 ${nx.name}까지 ${nx.at - lg.after}점` : ', 최고 경지'}${lg.gh ? `, 문파 공훈 +${lg.gh}` : ''}</small></div>${ups}
+    <div class="lg-bar"><i style="width:${bar}%;background:${T.col}"></i></div><small>${lg.marks ? `무훈 증표 +${lg.marks}, ` : ''}${parts}${nx ? `, 다음 경지 ${nx.name}까지 ${nx.at - lg.after}점` : ', 최고 경지'}${lg.gh ? `, 문파 공훈 +${lg.gh}` : ''}</small></div>${ups}
     ${(lg.goals || []).map(g => `<div class="wr-sub lg-up">주간 목표 달성! <b>${g.text}</b>: ${leagueGoalReward(g)} (게시판에서 받기)</div>`).join('')}`;
 }
 function momentsHtml(W) {
@@ -13885,6 +13891,8 @@ function muhanFall(W, f, by) {
 function muhanOut(W, how) {
   const G = A.G();
   W.over = true;
+  // 무훈 증표 (league.js MARKS): a knockout's worth, so much a run
+  if (W.run && W.run.ko && !W.run.marked) { W.run.marked = true; const pr = A.progress(); W.run.marks = Math.min(MARKS.muhanMax, W.run.ko * MARKS.muhanKo); pr.marks = (pr.marks || 0) + W.run.marks; A.say(`무훈 증표 +${W.run.marks} (대장간 무훈 상점)`, "sys"); }
   document.body.classList.remove('war', 'muhan');
   if (W.duel) W.run.duel = W.duel.res || (how === 'down' ? 'lose' : 'forfeit');
   const cls = G.cls, town = W.town, run = W.run;

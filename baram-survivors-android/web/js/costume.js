@@ -16,6 +16,14 @@
 
 import { drawMotionFxLoop } from './spellfx.js'; // 무기와 옷의 마법·공격 모션 (2026-12-08)
 import { MP_LOOKS } from './myeongpum.js';
+import { CRAFTS } from './items.js';
+// 얻은 장비의 모습 (장비 다양성 2026-12-10, 사용자 "멋 세팅별 다양성"): every made piece drawn with a layer of its own (worn:
+// 스타일룸 망토, 사흉 무기, 무신, 서라벌 …) is a look too once owned, by the 명품의 rule (mpOwned: that piece in any class's bag
+// once) — the flashiest pictures were only seen while wearing the piece, so the look went with the grade.
+const GEAR_LOOKS = CRAFTS.filter(c => c.worn && typeof c.worn === 'object' && !c.myeongpum && !c.only).map(c => ({
+  id: 'gl_' + c.id.replace(/^cr_/, ''), kind: c.kind, gear: c.id, cls: '', worn: c.worn,
+  name: typeof c.name === 'string' ? c.name : typeof c.picName === 'string' ? c.picName : Object.values(c.name || {})[0] || c.id,
+}));
 const CLS_NAME = { warrior: '전사', rogue: '도적', mage: '주술사', poet: '도사', archer: '궁사', lancer: '무사', monk: '격투가', magus: '마도사', celestial: '천인', dokkaebi: '도깨비', reaper: '차사' };
 
 export const KINDS = [['armor', '의상'], ['hair', '헤어'], ['head', '얼굴'], ['helmet', '모자'], ['cape', '등'], ['face', '장식'], ['weapon', '무기'], ['shield', '방패'], ['pet', '환수']];
@@ -299,6 +307,18 @@ export function loadCostumes() {
       }
       const gi = A.M().gicon && A.M().gicon[lk.pic];
       items[lk.id] = { id: lk.id, kind: lk.kind, name: lk.name, grade: 4, set: '명품의', whole: false, mp: lk, icon: gi ? `gicon/${gi}` : null, classes };
+    }
+    for (const lk of GEAR_LOOKS) {
+      const part = { weapon: 'wback', armor: 'aback', shield: 'sback' }[lk.kind];
+      const classes = Object.keys(H2).filter(c => lk.worn[c] && H2[c].layers[lk.kind] && H2[c].layers[lk.kind][lk.worn[c]]);
+      if (!classes.length || items[lk.id]) continue;
+      for (const c of classes) {
+        const L = H2[c].layers;
+        L[lk.kind]['c' + lk.id] = L[lk.kind][lk.worn[c]];
+        if (part && L[part] && L[part][lk.worn[c]]) L[part]['c' + lk.id] = L[part][lk.worn[c]];
+      }
+      const pic = CRAFTS.find(c => c.id === lk.gear), gi = pic && typeof pic.picName === 'string' && A.M().gicon && A.M().gicon[pic.picName];
+      items[lk.id] = { id: lk.id, kind: lk.kind, name: lk.name, grade: 4, set: '얻은 장비', whole: false, mp: lk, gearLook: true, icon: gi ? `gicon/${gi}` : null, classes };
     }
     for (const id of Object.keys(items)) if (!items[id].classes.length) delete items[id];
     for (const ps of PERIL_SETS) for (const it of Object.values(items)) if ((it.set === ps.set && it.kind !== 'pet') || ps.pets.includes(it.id)) it.peril = ps.from;
@@ -1009,6 +1029,7 @@ function repaint(cls) {
 function howToGet(it, inShop) {
   const g = GRADES[it.grade];
   if (it.musin) return `${it.musin.gate} 승리 시 획득(남녀, 모든 직업 공용)`;
+  if (it.gearLook) return '같은 이름의 장비를 어느 직업이든 한 번 가지면 그 모습을 코디로 늘 입을 수 있음 (장비를 팔거나 재료로 써도 남음)';
   if (it.mp) return `같은 이름의 명품의 장비(${CLS_NAME[it.mp.cls] || ''} 장비, 대장장이 조합이나 드물게 보스)를 어느 직업이든 한 번 가지면 모든 직업이 코디로 늘 입을 수 있음. 무한장 로비의 열쇠교환상에서 무한장 열쇠로 모습만 바꿀 수도 있음(장비 능력치는 없음). 코디 상점과 뽑기에는 없음`;
   if (it.peril) return `위험도 ${ROMAN_C[it.peril]} 이상으로 사냥터를 정복할 때만 획득(그 위험도의 첫 정복은 확정). 상점과 뽑기에는 없음`;
   if (it.grade <= 1) return `${A.won(g.gold)}에 구매`;

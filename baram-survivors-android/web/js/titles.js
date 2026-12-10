@@ -104,6 +104,9 @@ export const TITLE_FX = {
   '옥새의 주인': { look: 'seal', from: '옥새 상점 (통합 대항전)', fx: { relic: 0.15 } },
   '백호성의 패자': { look: 'tiger', from: '옥새 상점 (통합 대항전 1위)', fx: { grandDmg: 0.06 } },
   '사신의 수호자': { look: 'sasin', from: '옥새 상점 (통합 대항전)', fx: { grandDmg: 0.04, relic: 0.075 } },
+  // 무훈 상점 (game.js MARK_SHOP, 2026-12-10): 대항전, 쟁, 무한장의 무훈 증표로
+  '무훈의 장수': { look: 'flame', from: '무훈 상점 (리그, 무한장)', fx: { war: 0.05, jaeng: 0.05 } },
+  '천하명장': { look: 'myth', from: '무훈 상점 (리그 절정 이상)', fx: { war: 0.05, jaeng: 0.05, muhan: 0.04 } },
   // 무한장 명예 등급 (game.js MUHAN_TIERS, 연의 ArenaRewardTitle): 등급에 오르면 그 이름의 칭호, 2026-12-09부터 무한장 피해 +2~8%
   '도전자': { look: 'plain', from: '무한장 명예 등급', fx: { muhan: 0.02 } },
   '결투자': { look: 'fine', from: '무한장 명예 등급', fx: { muhan: 0.03 } },

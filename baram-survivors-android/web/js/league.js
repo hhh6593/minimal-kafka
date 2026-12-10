@@ -22,6 +22,8 @@ export const LEAGUE_TIERS = [
   { id: 'hyeongyeong', name: '현경', at: 3000, col: '#ffd040' },
 ];
 export const SEASON_WEEKS = 4;
+/** 무훈 증표 a league fight (leagueApply): a loss `play`, a win `win`, and `tier` a 경지 above 삼류; 무한장 `muhanKo` a knockout to `muhanMax` a run. */
+export const MARKS = { play: 2, win: 4, tier: 1, muhanKo: 1, muhanMax: 8 };
 /** The season of a week (four of the 괴력난신's weeks). */
 export const seasonOf = (week = gwoeWeek()) => Math.floor(week / SEASON_WEEKS);
 /** Days left in the season (its last Monday's end). */
@@ -111,7 +113,11 @@ export function leagueApply(pr, o) {
   for (let i = tBefore + 1; i <= tAfter; i++) if (!L.paid.includes(i)) { L.paid.push(i); ups.push(i); }
   L.log.unshift({ what: o.what, d: g.delta, won: g.won, tier: o.tier || '', t: Date.now() });
   L.log.length = Math.min(L.log.length, 12);
-  return { before, after: L.pts, delta: g.delta, parts: g.parts, tBefore, tAfter, ups, streak: L.streak, next: LEAGUE_TIERS[tAfter + 1] || null };
+  // 무훈 증표 (사용자 2026-12-10 "명예 리그 보상도 추가"): the points are a standing, not a purse; each fight pays 증표 besides, more
+  // a win and more the higher the 경지, for the 무훈 상점 at the smith's (game.js MARK_SHOP).
+  const marks = (g.won ? MARKS.win : MARKS.play) + tAfter * MARKS.tier;
+  pr.marks = (pr.marks || 0) + marks;
+  return { marks, before, after: L.pts, delta: g.delta, parts: g.parts, tBefore, tAfter, ups, streak: L.streak, next: LEAGUE_TIERS[tAfter + 1] || null };
 }
 
 // ------------------------------------------------ 주간 전장 규칙
