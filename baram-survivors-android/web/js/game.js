@@ -2251,8 +2251,13 @@ function baseSpOf(cls, id) {
   const proc = o.proc && sp.proc && o.proc !== sp.proc && (PROC_PICK[sp.kind] || []).includes(o.proc) ? o.proc : null;
   if (!base && !proc) return sp;
   const v = { ...sp, baseSet: true };
-  if (base) { const opts = optIds(sp).slice(); opts[0] = base; v.opt = { id: base, text: optText(base) }; v.opts = opts; }
+  const opts = optIds(sp).slice();
+  if (base) opts[0] = base;
   if (proc) v.proc = proc;
+  // (장비 창은 optLines와 opt.text를 읽는다: 바뀐 줄과 특수로 다시 쓴다 — 예전 글자가 남아 보였다)
+  v.opts = opts;
+  v.optLines = opts.map(optText);
+  v.opt = { id: opts[0], text: [...v.optLines, v.proc && PROCS[v.proc] ? PROCS[v.proc].name : ''].filter(Boolean).join(', ') };
   return v;
 }
 /** What 특수 a piece may take instead (PROC_PICK; a piece with none takes none). */
@@ -2262,10 +2267,10 @@ function procPool(cls, id) {
 }
 /** What a piece's 기본 옵션 may become (the 9 OPTIONS, less its own lines; no 방어·체력 on a weapon, as REFORGE.pool). */
 function basePool(cls, id) {
-  const sp = baseSpOf(cls, id), own = optIds(sp);
+  const sp = baseSpOf(cls, id), own = [...optIds(sp), ...reforgeSlotsOf(cls, id).filter(Boolean)];
   return OPTIONS.map(x => x.id).filter(o => !own.includes(o) && !(sp.kind === 'weapon' && (o === 'guard' || o === 'life')));
 }
-/** 기본 옵션 변경권 (무훈 상점): the piece's first line to `to`; its added lines that clash are dropped (reforgeAdd). */
+/** 기본 옵션 변경권 (무훈 상점): the piece's first line to `to`, never one of its own lines (base or added). */
 function baseChange(cls, id, to) {
   const isProc = to.startsWith('p:'), v = isProc ? to.slice(2) : to;
   if (!(progress.optTicket > 0) || !reforgeAble(SPECIAL[id]) || !(isProc ? procPool(cls, id) : basePool(cls, id)).includes(v)) return false;
@@ -4390,7 +4395,7 @@ function showPieceTip(cls, kind, t, id) {
   // A weapon: the damage it strikes for alone (its rank, its own 공격력 option, its family's edge on
   // every foe), so two weapons read the same way the ▲/▼ do. (The 용무기's step is in its name, not a ★.)
   const hit = kind === 'weapon' ? `, 공격력 ×${weaponHit(cls, one).toFixed(2)}` : '';
-  const lines = [`<b${sp && sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${name}${st > 1 && !dragon ? ` ★${st}` : ''}</b> <span class="sub">${KIND_NAME[kind]}, ${(Math.round(rank * 10) / 10)}등급 ${gradeTag(rank)}${hit}${sp ? sp.craft && !sp.craft.special ? ', 조합' : sp.rarity ? ', 고유' : sp.raid ? ', 레이드 진품' : ', 진품' : dragon ? ', 용무기' : ''}</span>`];
+  const lines = [`<b${sp && sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${name}${st > 1 && !dragon ? ` ★${st}` : ''}${sp && awakenOf(cls, id) ? ` 각성 ${awakenOf(cls, id)}단계` : ''}</b> <span class="sub">${KIND_NAME[kind]}, ${(Math.round(rank * 10) / 10)}등급 ${gradeTag(rank)}${hit}${sp ? sp.craft && !sp.craft.special ? ', 조합' : sp.rarity ? ', 고유' : sp.raid ? ', 레이드 진품' : ', 진품' : dragon ? ', 용무기' : ''}</span>`];
   if (sp) {
     const [o1, ...more] = sp.optLines || [sp.opt.text];
     lines.push(`<div class="o1">옵션: ${o1}</div>`);
@@ -4856,7 +4861,7 @@ function openPiecePop(kind, t, spId = null) {
   if (!none) {
     L.push(`<div class="ep-tier"><b>${Math.round(rank * 10) / 10}등급</b> ${gradeTag(rank)}, ${EQ_LABEL[kind]}, ${tag}`
       + `${kind === 'weapon' ? `, 공격력 ×${weaponHit(cls, one).toFixed(2)}` : ''}</div>`);
-    L.push(`<div class="ep-star">${dragon ? `${dragonName(cls.id, st)} (제${st}/${stMax}단)` : '★'.repeat(st) + '<i>' + '★'.repeat(Math.max(0, stMax - st)) + '</i>'} <small>강화는 대장장이에서</small></div>`);
+    L.push(`<div class="ep-star">${dragon ? `${dragonName(cls.id, st)} (제${st}/${stMax}단)` : '★'.repeat(st) + '<i>' + '★'.repeat(Math.max(0, stMax - st)) + '</i>'}${sp && awakenOf(cls, spId) ? ` <b>각성 ${awakenOf(cls, spId)}/${AWAKEN.steps}</b>` : ''} <small>강화는 대장장이에서</small></div>`);
     if (sp) {
       const [o1, ...more] = sp.optLines || [sp.opt.text];
       L.push(`<div class="o1">옵션: ${o1}</div>`);
