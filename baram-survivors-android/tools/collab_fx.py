@@ -142,6 +142,7 @@ def fade(a, n):
 
 
 # 색 띠
+FLAME = [(0, (170, 24, 0)), (0.45, (240, 90, 10)), (0.75, (255, 170, 30)), (1, (255, 240, 170))]
 FIRE_DARK = [(0, (200, 16, 30)), (0.5, (140, 0, 16)), (0.8, (30, 0, 6)), (1, (8, 0, 2))]
 STEEL = [(0, (60, 90, 150)), (0.5, (150, 180, 235)), (1, (255, 255, 255))]
 GOLD = [(0, (170, 90, 0)), (0.5, (255, 196, 40)), (1, (255, 252, 220))]
@@ -166,7 +167,9 @@ def build_all(gear):
         return fit(fr, px, up=1.0), ms, add, {'ky': 0.5}
     MO = os.path.join(E_, 'more')
     # 탄지로·젠이츠: para의 기울어진 고리(위에서 비스듬히 본 꼴, 그대로 돎) — Animated Particle Effects 1 (para, CC0)
-    out['ca_fire'] = fit(grid(os.path.join(MO, 'para-fx1/x/particlefx_09.png'), 8, 8)[::2], 74, up=1.0), 50, True, {}
+    # (원본 고리 아래쪽이 연두빛이라 불꽃 색 띠로 다시 칠함: 바깥 붉은 주황, 가운데 노랑)
+    fire = [gmap(a, FLAME, True) for a in grid(os.path.join(MO, 'para-fx1/x/particlefx_09.png'), 8, 8)[::2]]
+    out['ca_fire'] = fit(fire, 74, up=1.0), 50, True, {}
     out['ca_bolt'] = aura('003_blue.gif', YELLOW, False)  # (전기 고리: 끊긴 마디가 돌며 번쩍임)
     out['ca_sharp'] = aura('001_fire.gif', STEEL, False)
     out['ca_wind'] = aura('004_purple.gif', GOLD, False)
