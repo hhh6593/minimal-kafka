@@ -257,6 +257,7 @@ def heroes(gear, src):
 
 
 def worn(gear, src, *argv):
+    cr.REF_DIR = os.path.join(gear, 'collab_ref')  # (콜라보 무기의 원작 사진 그림: tools/collab_refs.py build)
     raw = os.path.join(gear, 'sinsu_worn', 'raw')
     h2, index = heroes(gear, src)
     R = {}
@@ -351,6 +352,7 @@ def worn(gear, src, *argv):
 
 
 def icons(gear, refdir=None):
+    cr.REF_DIR = os.path.join(gear, 'collab_ref')
     import fetch_gear
     import fetch_icons
     raw = os.path.join(gear, 'gicon', 'raw')

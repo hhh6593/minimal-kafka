@@ -1,0 +1,117 @@
+"""콜라보 무기 도트 (손으로 찍은 점).
+
+원작 사진(collab_refs.py로 곧게 편 것)을 게임 크기(길이 44 px 남짓)로 줄여 놓고, 그 위에서
+윤곽과 무늬를 한 점씩 다시 찍은 그림. 가로 = 손잡이 끝(왼쪽) → 칼끝(오른쪽), 가운데 줄 = 손에 쥐는 중심선,
+아래쪽 = 날 쪽. collab_restyle.draw_weapon이 이것을 길이 L에 맞춰 (가장 가까운 픽셀로) 늘여 붙임.
+"""
+import numpy as np
+
+# 글자 → 색. 글자마다 무기별 팔레트에서 찾고, 없으면 공통에서 찾음.
+COMMON = {
+    'K': (28, 26, 32), 'k': (58, 58, 70), 'S': (196, 202, 214), 's': (242, 244, 250),
+    'W': (240, 238, 228), 'w': (176, 176, 186), 'G': (78, 80, 92), 'g': (130, 134, 148),
+}
+PALS = {
+    'tanjiro': {'R': (150, 34, 56), 'r': (96, 24, 40), 'k': (50, 52, 64)},
+    'zenitsu': {'Y': (240, 196, 40), 'y': (176, 128, 20), 'L': (255, 222, 60), 'W': (246, 244, 236)},
+    'inosuke': {'B': (74, 86, 116), 'b': (128, 142, 178), 'W': (226, 226, 232)},
+    'zangetsu': {'C': (150, 150, 160), 'c': (104, 104, 114)},
+    'tessaiga': {'F': (255, 254, 248), 'f': (222, 214, 196), 'h': (170, 158, 136),
+                 'B': (86, 70, 60), 'b': (140, 116, 96)},
+}
+
+# 탄지로: 검은 칼날에 은빛 날선, 검은 손잡이 끈 사이로 검붉은 마름모, 검은 바퀴 날밑.
+TANJIRO = [
+    "............GG..............................",
+    "...........GKKG.............................",
+    "KKrKKrKKrKKGKkGKkkkkkkkkkkkkkkkkkkkkkkkkkk..",
+    "KRKRRKRRKRRGKKGgKKKKKKKKKKKKKKKKKKKKKKKKKKKk",
+    "KKrKKrKKrKKGKkGSSSSSSSSSSSSSSSSSSSSSSSSSSs..",
+    "...........GKKG.............................",
+    "............GG..............................",
+]
+# 젠이츠: 흰 손잡이 끈에 노란 마름모, 금빛 날밑, 은빛 칼날에 번개 모양 노란 무늬.
+ZENITSU = [
+    "............yy..............................",
+    "...........yYYy.............................",
+    "WWYWWYWWYWWyYWyWSSSSSSSSSSSSSSSSSSSSSSSSSS..",
+    "WYWYYWYYWYYyYYyWSLLsSSLLsSSLLsSSLLsSSLLsSSSs",
+    "WWYWWYWWYWWyYWyWLssLLsLssLLsLssLLsLssLLsLs..",
+    "...........yYYy.............................",
+    "............yy..............................",
+]
+# 이노스케: 흰 천으로 감은 손잡이, 날밑 없이, 쪽빛 잿빛 칼날의 날이 톱니처럼 다 빠짐.
+INOSUKE = [
+    "............................................",
+    "...............b..b...b..b...b...b..b.......",
+    "wWwwWwwWwwWgGBbbbbbbbbbbbbbbbbbbbbbbbbbbbb..",
+    "WwWWwWWwWWwgGBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBk",
+    "wWwwWwwWwwWgGBB.BBB.BB.BBB.BB.BBB.BB.BBB.B..",
+    "..............B...B...B...B...B...B...B.....",
+    "............................................",
+]
+# 참월(시해): 날밑 없는 큰 식칼 모양. 검은 몸통 아래로 넓은 은빛 날, 비스듬히 잘린 칼끝, 흰 천 손잡이와 끝의 사슬.
+ZANGETSU = [
+    "..................................................",
+    "..................................................",
+    "..................................................",
+    "..................................................",
+    "..................................................",
+    "............KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK...",
+    "wWwWwWwWwWwKkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkKK..",
+    "WwWwWwWwWwWKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.",
+    "wWwWwWwWwWwKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "c...........KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "C...........KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.",
+    "c...........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..",
+    ".C..........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS...",
+    ".c..........ssssssssssssssssssssssssssssssssss....",
+    "..C...............................................",
+]
+# 철쇄아(변화): 흰 털 뭉치를 단 넓은 송곳니 칼. 칼날은 밑동이 넓고 날 쪽이 둥글게 부풀어 위로 휜 끝으로 모임.
+TESSAIGA = [
+    "..........fFFf..............................",
+    ".........fFFFFf.............................",
+    "........hfFFFFFfSSSSSSSSSSSSSSSgg...........",
+    "........fFFFFFFFSSSSSSSSSSSSSSSSSSSSgg......",
+    "bBbbBbbBfFFFFFFFSSSSSSSSSSSSSSSSSSSSSSSSgg..",
+    "BbBBbBBbfFFFFFFFSSSSSSSSSSSSSSSSSSSSSSSSSSSs",
+    "bBbbBbbBfFFFFFFFSSSSSSSSSSSSSSSSSSSSSSSSSSs.",
+    "........fFFFFFFFSSSSSSSSSSSSSSSSSSSSSSSSss..",
+    "........hfFFFFFfsSSSSSSSSSSSSSSSSSSSSSss....",
+    ".........hfFFFfhsssSSSSSSSSSSSSSSSsss.......",
+    "..........hffh...sssssssssssssssss..........",
+]
+
+SPRITES = {'tanjiro': TANJIRO, 'zenitsu': ZENITSU, 'inosuke': INOSUKE,
+           'zangetsu': ZANGETSU, 'tessaiga': TESSAIGA}
+
+
+def sprite(key):
+    """key의 도트 (RGBA 배열, 세로 가운데 줄 = 중심선) 또는 None."""
+    rows = SPRITES.get(key)
+    if rows is None:
+        return None
+    W = max(len(r) for r in rows)
+    pal = dict(COMMON, **PALS.get(key, {}))
+    a = np.zeros((len(rows), W, 4), np.uint8)
+    for y, r in enumerate(rows):
+        for x, ch in enumerate(r):
+            if ch != '.':
+                a[y, x, :3] = pal[ch]
+                a[y, x, 3] = 255
+    return a
+
+
+def scaled(key, L):
+    """길이 L에 맞춰 가장 가까운 픽셀로 늘이거나 줄인 도트. 세로도 같은 배율이되 칼날이 한 줄로 뭉개지지 않게 최소 1배."""
+    a = sprite(key)
+    if a is None:
+        return None
+    H, W = a.shape[:2]
+    s = L / W
+    sy = max(s, 1.0) if s < 1 else s
+    nW, nH = max(1, int(round(W * s))), max(1, int(round(H * sy)))
+    xi = np.minimum((np.arange(nW) / s).astype(int), W - 1)
+    yi = np.minimum((np.arange(nH) / sy).astype(int), H - 1)
+    return a[yi][:, xi]

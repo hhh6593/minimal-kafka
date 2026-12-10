@@ -386,10 +386,12 @@ def _playful(u, v, L, P):
                 return None
             cap = max(0.06, 2.0 * px / seg / L * L) if False else max(0.07, 1.6 * px / seg)
             if q < cap or q > 1 - cap:
-                return P['cap']
-            if q < cap + 0.09 or q > 1 - cap - 0.09:  # 검은 불꽃 무늬 (쇠끝 옆, 붉은 바탕에 검은 혀 모양)
-                k = (q - cap) / 0.09 if q < 0.5 else (1 - cap - q) / 0.09
-                return P['flame'] if abs(v) / w < 1 - k * 0.9 else (P['hi'] if v < -w * 0.3 else P['red'])
+                return P['cap'] if abs(v) < w * 0.85 or (q % 0.05) > 0.02 else P['hi2']
+            # 사진의 무늬: 마디마다 비스듬한 검은 띠 둘 (띠는 축에 기운 평행사변형)
+            sk = q + 0.08 * (v / w)
+            band = any(abs(sk - c0) < 0.075 for c0 in ((0.33, 0.7) if i % 2 == 0 else (0.25, 0.62)))
+            if band:
+                return P['flame']
             return P['hi'] if v < -w * 0.35 else P['red']
         if a0 + seg < u < a0 + seg + gap and i < 2:  # 사슬
             return P['chain'] if abs(v) <= max(0.008, 0.6 * px) else None
@@ -424,7 +426,7 @@ PAL = {
     'inosuke': {'blade': (112, 124, 150), 'edge': (172, 184, 206), 'tsuba': (90, 96, 108), 'wrap': (40, 48, 92),
                 'dia': (170, 186, 220), 'kashira': (70, 74, 86)},
     'zangetsu': {'blade': (24, 24, 30), 'edge': (214, 220, 232), 'wrap': (28, 26, 30), 'dia': (150, 30, 36), 'chain': (170, 176, 188)},
-    'kokusen': {'red': (186, 22, 30), 'hi': (236, 70, 60), 'cap': (22, 20, 24), 'flame': (26, 20, 22), 'chain': (150, 150, 160)},
+    'kokusen': {'red': (204, 30, 30), 'hi': (240, 84, 70), 'cap': (24, 22, 26), 'hi2': (70, 70, 78), 'flame': (28, 22, 24), 'chain': (150, 150, 160)},
     'fuuma': {'blade': (96, 102, 116), 'edge': (214, 220, 232), 'back': (52, 56, 66), 'hub': (60, 62, 70), 'hubhi': (140, 146, 160)},
     'tessaiga': {'blade': (190, 196, 204), 'edge': (240, 242, 246), 'back': (128, 134, 146), 'wrap': (110, 104, 96),
                  'wrap2': (60, 56, 52), 'fur': (252, 250, 244), 'fur2': (214, 206, 190)},
@@ -453,12 +455,76 @@ def draw_shuriken(a, c, r, P=None):
 LONGER = {'tessaiga': 1.3}
 
 
+# 원작 사진에서 곧게 편 그림 (tools/collab_refs.py build의 OUT_DIR; seorabeol_weapon_assets.py가 GEAR_DIR/collab_ref로 정함). 있으면
+# draw_weapon은 그것을 게임 크기로 줄여(면적 평균, 알파는 딱 끊음) 색 수를 줄이고(16색) 조금 또렷하게 한 뒤 축에 붙인다 — 사용자
+# "원작 이미지를 게임 크기 비율로 맞추고 거기에 덧대서 도트를 수정". 아주 작은 칸에서는 칼날이 1px 아래로 사라지지 않게 두께만 늘림.
+REF_DIR = None
+# (유운: 사진은 세 마디가 꺾여 겹쳐 곧게 펴면 들쭉날쭉 — 사진의 무늬(붉은 바탕에 비스듬한 검은 띠 둘, 검은 쇠끝)를 그대로 그림으로)
+NO_REF = {'kokusen'}
+_REF = {}
+
+
+def ref_small(key, L):
+    """key의 원작 그림을 길이 L px로 줄인 도트 (RGBA 배열) 또는 None."""
+    import os
+    from PIL import Image, ImageEnhance
+    if not REF_DIR or key in NO_REF or not os.path.exists(os.path.join(REF_DIR, key + '.png')):
+        return None
+    ck = (key, int(round(L)))
+    if ck in _REF:
+        return _REF[ck]
+    src = Image.open(os.path.join(REF_DIR, key + '.png')).convert('RGBA')
+    W, H = src.size
+    s = L / W
+    al = np.asarray(src)[..., 3] > 0
+    col = al[:, int(W * 0.7)]
+    bh = max(1, col.sum())  # (칼날 70% 자리의 두께, 원작 px)
+    thick = float(np.clip(1.5 / (bh * s), 1.0, 2.0))
+    h = max(1, int(round(H * s * thick)))
+    pm = src.convert('RGBa').resize((max(1, int(round(L))), h), Image.BOX).convert('RGBA')
+    arr = np.asarray(pm).copy()
+    arr[..., 3] = np.where(arr[..., 3] >= 110, 255, 0)
+    rgb = Image.fromarray(arr[..., :3])
+    rgb = ImageEnhance.Color(ImageEnhance.Contrast(rgb).enhance(1.15)).enhance(1.2)
+    q = rgb.quantize(16, method=Image.Quantize.MEDIANCUT).convert('RGB')
+    arr[..., :3] = np.asarray(q)
+    _REF[ck] = arr
+    return arr
+
+
+def draw_ref(a, sm, hilt, d, n):
+    """줄인 도트 sm(가로 = 손잡이 끝 → 칼끝, 세로 가운데 = 중심선)을 a에 hilt에서 d 방향으로 (가장 가까운 픽셀) + 외곽선."""
+    H, W = a.shape[:2]
+    out = np.zeros_like(a)
+    ys, xs = np.mgrid[0:H, 0:W]
+    rx, ry = xs + 0.5 - hilt[0], ys + 0.5 - hilt[1]
+    U = rx * d[0] + ry * d[1]
+    V = rx * n[0] + ry * n[1]
+    sx = np.floor(U).astype(int)
+    sy = np.floor(V + sm.shape[0] / 2).astype(int)
+    ok = (sx >= 0) & (sx < sm.shape[1]) & (sy >= 0) & (sy < sm.shape[0])
+    px = sm[np.clip(sy, 0, sm.shape[0] - 1), np.clip(sx, 0, sm.shape[1] - 1)]
+    m = ok & (px[..., 3] > 0)
+    out[m] = px[m]
+    from scipy.ndimage import binary_dilation
+    solid = out[..., 3] > 0
+    out[binary_dilation(solid) & ~solid] = (*OUTLINE, 255)
+    a[...] = out
+    return a
+
+
 def draw_weapon(a, key, hilt, d, L, n=None):
     """a(RGBA, 제자리)를 비우고 key의 칼을 손잡이 끝 hilt에서 d 방향 길이 L로 새로 그림 (+ 짙은 외곽선 한 겹)."""
     if n is None:
         n = np.array([-d[1], d[0]])
         if n[1] < 0:  # (날 쪽은 아래로)
             n = -n
+    import collab_px
+    sm = collab_px.scaled(key, L)
+    if sm is None:
+        sm = ref_small(key, L)
+    if sm is not None:
+        return draw_ref(a, sm, hilt, d, n)
     P = PAL[key]
     H, W = a.shape[:2]
     out = np.zeros_like(a)

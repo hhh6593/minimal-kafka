@@ -2907,7 +2907,14 @@ function fireSig(S, t) {
       for (const [x, y] of S.shape === 'line' ? at : at.slice(0, 1)) addFx(id, x, y, { scale: sc * ABYSS_FX_K, delay: 0.05 * i, rot: S.shape === 'line' || S.shape === 'cone' ? ang : 0, tint: tint || null });
     });
   }
+  const x0 = p.x, y0 = p.y;
   if (S.dash) { const n = Math.min(S.dash, S.len); const tx = Math.round(p.tx + ux * n), ty = Math.round(p.ty + uy * n); if (free(tx, ty)) leapTo(tx, ty); }
+  // 원작 기술 모양 그대로 그린 그림 (sigfx.js): 벼락은 돌진한 길 따라, 할퀴기·흑섬은 맞은 적 위, 나머지는 몸에서 앞으로
+  if (S.draw && fxBudget('gyeok', 3)) {
+    if (S.draw === 'thunder') sigFxAdd(G, 'thunder', { x0, y0, x1: x0 + ux * TILE * (S.dash || S.len), y1: y0 + uy * TILE * (S.dash || S.len) });
+    else if (S.draw === 'beast' || S.draw === 'blackflash') sigFxAdd(G, S.draw, { x: t.x, y: t.y, on: t, ang });
+    else sigFxAdd(G, S.draw, { x: p.x, y: p.y, ang, r: S.r, len: S.len, w: S.w, on0: S.draw === 'fuuma' ? p : null });
+  }
   if (S.shout) G.bubble = { text: S.shout, t: G.t };
   G.shake = Math.max(G.shake || 0, 0.12);
   G.procHitting = true;
@@ -4584,6 +4591,7 @@ function markCompare(btn, cls, kind, tier, sp, now, top) {
 // 갑옷, 망토, 신발, 아래 보조 기술)과 능력치, 가운데는 고른 칸의 가방 장비(그 칸만, 그 안에서만 밀림), 오른쪽은 고른 장비의
 // 설명과 단추(장착, 비교, 강화, 옵션, 찜)와 입은 것의 격. 카드를 한 번 누르면 고르고, 고른 카드를 다시 누르면 비교 창.
 import { drawFigure, stopFigure } from './costume.js';
+import { sigFxAdd, sigFxDraw } from './sigfx.js'; // 콜라보 무기 전용 기술 그림
 let eqSlot = 'weapon'; // the slot picked in the window (a gear kind, 'boots' or 'util')
 const EQ_SLOTS = [['helmet', '투구', 'l'], ['weapon', '무기', 'l'], ['shield', '방패', 'l'], ['armor', '갑옷', 'r'], ['cape', '망토', 'r'], ['boots', '신발', 'r'], ['util', '보조 기술', 'b']];
 
@@ -21882,6 +21890,7 @@ const EGG_STAGES = {
   curse: new Set(['haunt', 'japan', 'yogoe', 'royal', 'reef', 'wreck', 'gogyun', 'gareung', 'baekdu2', 'baekdu3', 'baekdu4', 'abyss', 'abyss4', 'sr_wolseong', 'bg_bizarre', 'bg_strange', 'raid_gwoe']),
 };
 window.__egg = (key, n, set) => (key ? eggCount(key, n, set) : 0, { egg: progress.egg || {}, titles2: progress.titles2 || [] }); // test
+window.__sig = key => { const p = G.player, e = G.enemies.filter(o => o.m && o.hp > 0 && !o.ally).sort((a, b) => Math.hypot(a.tx - p.tx, a.ty - p.ty) - Math.hypot(b.tx - p.tx, b.ty - p.ty))[0], t = e || { tx: p.tx + 2, ty: p.ty, x: p.x + 96, y: p.y }; fireSig(EGG_SIG[key], t); return !!e; }; // test: 콜라보 전용 기술 하나
 /** The conquest titles reached (TITLES: one every three grounds). */
 function conquestTitles(cleared = Object.keys(progress.cleared || {}).length) {
   return TITLES.slice(0, Math.min(TITLES.length, Math.floor(cleared / 3) + 1));
@@ -27070,6 +27079,7 @@ function render(now) {
 
   drawShocks();
   drawCheongrin(); // 청린수폭's 청룡 (before the splashes and orbs on it)
+  sigFxDraw(ctx, G); // 콜라보 무기 전용 기술 (sigfx.js)
   // Spell effects over everything, at their own size.
   const trail = !G.war && p.trail, puffs = [];
   // (f.top: drawn over the rest — 화살비폭격's rain is not to be lost under the blasts of the skill that brings it)
@@ -27700,16 +27710,25 @@ function drawStyledAura(V, x, y, now, k = 1) {
   ctx.drawImage(auraSprite('glow', V.color), x - r * 0.8, cy - r, r * 1.6, r * 2);
   const rnd = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
   if (V.style === 'fire') {
-    // 불꽃 혀: 발 둘레에서 솟아 가늘어지며 흔들림 (세로로 늘인 빛 방울 여럿이 한 혀)
-    for (let i = 0; i < 7; i++) {
-      const u = (now * 1.1 + i / 7) % 1, side = (i % 2 ? 1 : -1) * (6 + 7 * rnd(i, 1)) * k;
-      const fx = x + side * (1 - u * 0.6) + Math.sin(now * 6 + i * 1.7) * 2.5 * k, fy = y - 2 - u * 50 * k;
-      const w = (9 - 6 * u) * k, h = (16 - 6 * u) * k;
-      ctx.globalAlpha = 0.85 * Math.sin(u * Math.PI);
-      ctx.drawImage(auraSprite('glow', u < 0.45 ? (V.core || V.mote) : V.mote), fx - w / 2, fy - h / 2, w, h);
-      ctx.globalAlpha = 0.6 * Math.sin(u * Math.PI);
-      ctx.drawImage(auraSprite('glow', V.color), fx - w, fy - h * 0.8, w * 2, h * 1.6);
+    // 불꽃 혀: 발 둘레에서 솟아 흔들리는 물방울꼴 불길 (붉은 겉불, 주황 속불, 노란 심). 밝은 바닥에서도 보이게 덧칠로 그림
+    ctx.globalCompositeOperation = 'source-over';
+    const tongue = (bx, by, w, h, sway, col, al) => {
+      ctx.globalAlpha = al; ctx.fillStyle = `rgb(${col})`;
+      ctx.beginPath(); ctx.moveTo(bx - w, by);
+      ctx.quadraticCurveTo(bx - w * 1.1, by - h * 0.55, bx + sway, by - h);
+      ctx.quadraticCurveTo(bx + w * 1.1, by - h * 0.55, bx + w, by);
+      ctx.quadraticCurveTo(bx, by + w * 0.7, bx - w, by); ctx.fill();
+    };
+    for (let i = 0; i < 9; i++) {
+      const u = (now * 1.3 + i / 9) % 1, side = ((i / 8) * 2 - 1) * 15 * k;
+      const life = Math.sin(u * Math.PI), bx = x + side, by = y + 2 * k - Math.abs(side) * 0.25;
+      const h = (14 + 22 * life * (1 - Math.abs(side) / (22 * k))) * k, w = (4.5 + 1.5 * life) * k;
+      const sway = Math.sin(now * 7 + i * 1.9) * 4 * k;
+      tongue(bx, by, w, h, sway, V.color, 0.62 * (0.4 + 0.6 * life));
+      tongue(bx, by, w * 0.62, h * 0.68, sway * 0.7, V.mote, 0.8 * (0.4 + 0.6 * life));
+      tongue(bx, by, w * 0.3, h * 0.36, sway * 0.4, V.core, 0.9 * (0.4 + 0.6 * life));
     }
+    ctx.globalCompositeOperation = add;
     for (let i = 0; i < 8; i++) { // 불티
       const u = (now * 0.8 + i / 8) % 1, ex = x + Math.sin(i * 2.4 + now * 1.9) * 15 * k, ey = y - 6 - u * 62 * k, s = (2.6 - 1.4 * u) * k;
       ctx.globalAlpha = 0.95 * Math.sin(u * Math.PI);

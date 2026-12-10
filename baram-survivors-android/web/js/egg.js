@@ -36,13 +36,13 @@ export const EGG_AURA = {
 };
 
 export const EGG_SIG = {
-  water: { name: '물의 호흡 일의 형, 수면 베기', shape: 'cone', r: 3.2, k: 3.2, cd: 5, fx: [['k_l_waves', 1.1, BLUE], ['k_ab_slash', 1.0, BLUE]] },
-  beast: { name: '짐승의 호흡, 찢어 베기', shape: 'target', r: 1.6, k: 2.4, cd: 3.5, hits: 2, fx: [['k_cl_claw', 1.0, ''], ['k_rp_cut', 0.9, '']] },
-  thunder: { name: '벽력일섬', shape: 'line', len: 6, w: 1.2, k: 3.6, cd: 6, dash: 4, fx: [['k_cl_thunder', 1.0, GOLDEN], ['k_a_thunder', 0.9, GOLDEN]] },
-  windscar: { name: '바람의 상처', shape: 'line', len: 7, w: 2.2, k: 4.2, cd: 8, fx: [['xt_windslash', 1.3, GOLDEN], ['xt_windslash', 1.0, GOLDEN]] },
-  getsuga: { name: '월아천충', shape: 'line', len: 8, w: 1.8, k: 4.6, cd: 8, fx: [['k_l_halfmoon', 1.6, 'hue-rotate(170deg) saturate(1.4) brightness(1.3)']] },
-  blackflash: { name: '흑섬', shape: 'target', r: 1, k: 5.0, cd: 7, chance: 0.35, fx: [['k_ab_darkburst', 1.2, BLACKRED], ['k_cl_thunder', 0.8, BLACKRED]] },
-  fuuma: { name: '풍마수리검 회전 베기', shape: 'ring', r: 2.6, k: 2.8, cd: 5, fx: [['xt_swordring', 1.2, ''], ['k_rp_wind', 1.0, '']] },
+  water: { name: '물의 호흡 일의 형, 수면 베기', shape: 'cone', r: 3.2, k: 3.2, cd: 5, draw: 'water', fx: [] },
+  beast: { name: '짐승의 호흡, 찢어 베기', shape: 'target', r: 1.6, k: 2.4, cd: 3.5, hits: 2, draw: 'beast', fx: [] },
+  thunder: { name: '벽력일섬', shape: 'line', len: 6, w: 1.2, k: 3.6, cd: 6, dash: 4, draw: 'thunder', fx: [] },
+  windscar: { name: '바람의 상처', shape: 'line', len: 7, w: 2.2, k: 4.2, cd: 8, draw: 'windscar', fx: [] },
+  getsuga: { name: '월아천충', shape: 'line', len: 8, w: 1.8, k: 4.6, cd: 8, draw: 'getsuga', fx: [] },
+  blackflash: { name: '흑섬', shape: 'target', r: 1, k: 5.0, cd: 7, chance: 0.35, draw: 'blackflash', fx: [] },
+  fuuma: { name: '풍마수리검 회전 베기', shape: 'ring', r: 2.6, k: 2.8, cd: 5, draw: 'fuuma', fx: [] },
   tuna: { name: '참치 내려치기', shape: 'target', r: 1.4, k: 2.2, cd: 4, fx: [['k_mk_quake', 0.9, BLUE]], shout: '참치!' },
 };
 
