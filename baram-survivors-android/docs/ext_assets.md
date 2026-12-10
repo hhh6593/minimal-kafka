@@ -39,5 +39,6 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 | more/slash-hit-gustavo (vfx_slash1~6) | Slash Hit 01 animation vfx, gustavoplima (**CC-BY 4.0**, web/CREDITS.txt 에 이름 표기, APK assets/www 에 들어감) | https://opengameart.org/content/slash-hit-01-animation-vfx | 짐승의 호흡: 톱니 이빨 자국 둘(쪽빛 은빛) |
 | more/light-magic-effect (LightEffect_16~20) | Light Magic Effect, Cethiel | https://opengameart.org/content/light-magic-effect | 풍마수리검 회전 바람개비(은빛) |
 | more/kenney-particle (trace_07, light_01) | Particle Pack, Kenney | https://opengameart.org/content/particle-pack-80-sprites (팩 안 License.txt: CC0) | 졸트라크 흰 빛줄기(눕혀 늘임), 프리렌 발밑 흰 푸른 마법진(돌림) |
+| more/kenney-particle (magic_03, star_06·07·08, scratch_01, twirl_01·02, circle_05, flame_01~06) | Particle Pack, Kenney | 위와 같음 (CC0) | 아카자 파괴살 나침(눈꽃 나침반)·주먹 자국, 시노부 독침, 조로 삼도류 세 줄, 리바이 회전, 이타치 만화경 사륜안(붉은 눈동자에 소용돌이 셋을 곡옥처럼), 아마테라스 검은 불꽃(검게 칠하고 검붉은 테) |
 | more/explosion-effects-and-more (Effect95, Explosion03) | Explosion effects and more, Soluna Software (CC0로 받음) | https://opengameart.org/content/explosion-effects-and-more | 익스플로전 붉은 마법진과 큰 불덩이 |
 | (연 자체) o_r_swaefly | 연 도적 묵마수리검'쇄 | 원작 | 풍마수리검이 날아갔다 돌아옴 |

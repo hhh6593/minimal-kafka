@@ -328,8 +328,8 @@ def decorate_sheet(sheet, key, cols, cell, foot, hero_h=46, scale=0.55, pad=0):
 #  이노스케: 쪽빛 도는 잿빛 칼날, 날 쪽은 일부러 깨뜨린 톱니, 쪽빛 끈에 옅은 마름모, 잿빛 날밑
 #  참월(시해): 날밑 없음, 검은 끈 감은 가는 자루, 넓은 검은 칼몸(등은 곧고 날 쪽이 불룩, 칼끝은 휘어 올라 뾰족)에 은빛 날, 자루 끝 사슬
 #  철쇄아(변신): 가는 잿빛 손잡이, 날밑 자리의 흰 털 뭉치, 은회색 넓게 휜 송곳니 칼날(날 쪽 밝게, 등 쪽 그늘)
-DRAWN = ('tanjiro', 'zenitsu', 'inosuke', 'zangetsu', 'tessaiga', 'kokusen', 'frieren', 'megumin', 'nanami', 'zoro', 'rengoku', 'shinobu', 'levi', 'nyoi')
-STAFF = ('frieren', 'megumin', 'nyoi')  # (마법 지팡이: 손잡이 맞춤 없이 바탕 지팡이 길이 그대로, 2026-12-10)  # (풍마수리검: 원작 청월표창 그림 그대로 손에, 색만 짙은 강철, 2026-12-10 사용자 "수리검은 몸에 꽂힌 느낌")
+DRAWN = ('tanjiro', 'zenitsu', 'inosuke', 'zangetsu', 'tessaiga', 'kokusen', 'frieren', 'megumin', 'nanami', 'zoro', 'rengoku', 'shinobu', 'levi', 'itachi')
+STAFF = ('frieren', 'megumin')  # (마법 지팡이: 손잡이 맞춤 없이 바탕 지팡이 길이 그대로, 2026-12-10)  # (풍마수리검: 원작 청월표창 그림 그대로 손에, 색만 짙은 강철, 2026-12-10 사용자 "수리검은 몸에 꽂힌 느낌")
 #  유운(주술회전): 곧은 붉은 세 마디, 마디 끝마다 검은 쇠 고리와 그 옆 검은 불꽃 무늬, 마디 사이 짧은 사슬
 #  풍마수리검(나루토): 가운데 고리 구멍, 길쭉한 날 넷이 바람개비처럼 한쪽으로 휨, 짙은 강철에 날 끝 밝게
 
@@ -530,7 +530,7 @@ def draw_shuriken(a, c, r, P=None):
 
 
 # 바탕 무기보다 길게 (참고 사진의 비율: 철쇄아는 큰 칼)
-LONGER = {'tessaiga': 1.3, 'nanami': 0.6}  # (나나미: 원작은 팔뚝 남짓한 짧은 칼, 2026-12-10 사용자 "저렇게 길지 않을텐데")
+LONGER = {'tessaiga': 1.3, 'nanami': 0.6, 'itachi': 0.42}  # (나나미: 원작은 팔뚝 남짓한 짧은 칼, 2026-12-10 사용자 "저렇게 길지 않을텐데")
 # (손잡이를 바탕 손잡이보다 조금 길게: 손 아래로 끝이 살짝 보이게. 참월은 천 감은 긴 자루)
 HANDLE = {'zangetsu': 1.4}
 

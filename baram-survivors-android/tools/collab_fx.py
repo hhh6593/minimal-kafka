@@ -196,7 +196,9 @@ def build_all(gear):
         h, w = a.shape[:2]
         y0, x0 = (r.shape[0] - h) // 2, (r.shape[1] - w) // 2
         return r[y0:y0 + h, x0:x0 + w]
-    snow = gmap(over(mg, crot(st, 15)), BLUEFIRE, True)
+    COMPASS = [(0, (10, 40, 160)), (0.5, (40, 140, 255)), (1, (150, 228, 255))]  # (흰빛이 눈부셔 끝을 하늘빛에서 멈춤)
+    snow = gmap(over(mg, crot(st, 15)), COMPASS, True)
+    snow[..., 3] *= 0.75
     seq = []
     for i in range(10):
         f = min(1.0, 0.45 + i * 0.12)
@@ -207,9 +209,9 @@ def build_all(gear):
         y0, x0 = (h - big.shape[0]) // 2, (w - big.shape[1]) // 2
         pad[y0:y0 + big.shape[0], x0:x0 + big.shape[1]] = big
         seq.append(pad)
-    out['cs_compass'] = fit(seq + fade(seq[-1], 3), 150, up=1.0), 55, True, {'ky': 0.5}
+    out['cs_compass'] = fit(seq + fade(seq[-1], 3), 150, up=1.0), 55, False, {'ky': 0.5}
     # 파괴살 주먹 자국: star_08 번쩍임이 커졌다 꺼짐 (푸른 띠)
-    sp = gmap(black_to_alpha(png(os.path.join(kp, 'star_08.png')), 1.2), BLUEFIRE, True)
+    sp = gmap(black_to_alpha(png(os.path.join(kp, 'star_08.png')), 1.2), COMPASS, True)
     pk = []
     for f in (0.4, 0.75, 1.0, 0.85, 0.6):
         h, w = sp.shape[:2]
@@ -233,6 +235,71 @@ def build_all(gear):
         pad[(h - b.shape[0]) // 2:(h - b.shape[0]) // 2 + b.shape[0], (w - b.shape[1]) // 2:(w - b.shape[1]) // 2 + b.shape[1]] = b
         sq.append(pad)
     out['cs_sting'] = fit(sq + fade(sq[-1], 2), 72, up=1.0), 45, True, {}
+    # 조로 삼도류: 나란한 세 줄 베기 자국이 대각선으로 그어지고 사라짐 (Particle Pack scratch_01, Kenney), 초록 도는 흰빛
+    ZG = [(0, (20, 90, 50)), (0.5, (110, 220, 150)), (1, (240, 255, 245))]
+    sc = gmap(black_to_alpha(png(os.path.join(kp, 'scratch_01.png')), 1.3), ZG, True)
+    out['cs_slash3'] = fit(wipe(sc, 5) + [sc, sc] + fade(sc, 3), 130, up=1.0), 45, True, {}
+    # 이타치 만화경 사륜안: 붉은 눈동자(circle_05) 위에 검은 소용돌이(twirl_01) 셋을 120도씩 돌려 겹친 바람개비, 가운데 검은 점.
+    # 커지며 돌다 번쩍이고 사라짐 (Particle Pack, Kenney, CC0)
+    def sized(a, f):
+        h, w = a.shape[:2]
+        b = np.asarray(Image.fromarray(a.clip(0, 255).astype(np.uint8)).resize((max(2, int(w * f)), max(2, int(h * f)))), np.float32)
+        if f > 1:  # (키우면 가운데를 잘라 크기 그대로)
+            y0, x0 = (b.shape[0] - h) // 2, (b.shape[1] - w) // 2
+            return b[y0:y0 + h, x0:x0 + w]
+        pad = np.zeros_like(a)
+        y0, x0 = (h - b.shape[0]) // 2, (w - b.shape[1]) // 2
+        pad[y0:y0 + b.shape[0], x0:x0 + b.shape[1]] = b
+        return pad
+    from scipy import ndimage
+    def glow(c, core, edge, k=0.9, size=7, blur=2.0):  # (검은 심 둘레에 테 빛)
+        m = c[..., 3]
+        g = ndimage.gaussian_filter(ndimage.grey_dilation(m, size=(size, size)).astype(np.float32), blur)
+        o = np.zeros_like(c)
+        w = (m / 255.0)[..., None]
+        o[..., :3] = np.array(edge) * (1 - w) + np.array(core) * w
+        o[..., 3] = np.maximum(np.minimum(255, g * k), m)
+        return o
+    def paint(*ls):  # (차례대로 덧칠: 아래 → 위)
+        o = ls[0].astype(np.float32).copy()
+        for b in ls[1:]:
+            ab, ao = b[..., 3:4] / 255.0, o[..., 3:4] / 255.0
+            a = ab + ao * (1 - ab)
+            o[..., :3] = (b[..., :3] * ab + o[..., :3] * ao * (1 - ab)) / np.maximum(a, 1e-6)
+            o[..., 3:4] = a * 255
+        return o
+    disc = black_to_alpha(png(os.path.join(kp, 'circle_05.png')), 3.0)
+    ring = sized(disc, 1.12)
+    ring[..., :3] = (12, 0, 4)
+    disc[..., :3] = (210, 16, 26)
+    dot = sized(black_to_alpha(png(os.path.join(kp, 'circle_05.png')), 4.0), 0.16)
+    dot[..., :3] = (8, 0, 2)
+    tw1 = black_to_alpha(png(os.path.join(kp, 'twirl_01.png')), 2.4)
+    tw1[..., :3] = (10, 0, 4)
+    tom = sized(tw1, 0.13)  # (작은 초승달 = 곡옥 꼬리)
+    H, Wd = disc.shape[:2]
+    def tomoe(deg):  # 곡옥 셋: 가운데에서 반지름 0.27 자리, 120도씩
+        t = np.zeros_like(disc)
+        q = np.radians(deg)
+        dy, dx = int(-np.cos(q) * H * 0.15), int(np.sin(q) * Wd * 0.15)
+        t = np.roll(np.roll(crot(tom, -deg), dy, 0), dx, 1)
+        return t
+    three = over(tomoe(0), tomoe(120), tomoe(240))
+    flash = gmap(black_to_alpha(png(os.path.join(kp, 'star_08.png')), 1.0), [(0, (120, 0, 10)), (1, (255, 130, 130))], True)
+    eye = []
+    for i, f in enumerate((0.3, 0.6, 0.85, 1.0, 1.0, 1.0, 1.0, 1.0)):
+        e = paint(ring, disc, crot(three, -i * 30), dot)
+        if i == 4:
+            e = paint(e, sized(flash, 0.9))
+        eye.append(sized(e, f))
+    out['cs_sharingan'] = fit(eye + fade(eye[-1], 3), 140, up=1.0), 60, False, {}
+    # 아마테라스: 꺼지지 않는 검은 불꽃 — Particle Pack flame_01~06(Kenney, CC0)의 모양을 짙은 검정으로, 둘레에 검붉은 테 빛
+    fl = []
+    for k in (1, 2, 3, 4, 5, 6):
+        a = black_to_alpha(png(os.path.join(kp, f'flame_0{k}.png')), 3.0)
+        a[..., 3] = np.where(a[..., 3] > 70, np.minimum(255, a[..., 3] * 1.6), a[..., 3] * 0.3)
+        fl.append(glow(a, (6, 0, 3), (170, 0, 36), k=0.55, size=9, blur=3.0))
+    out['cs_amaterasu'] = fit(fl + fl[:3] + fade(fl[3], 3), 64, up=1.0), 70, False, {}
     # 리바이 회전 베기: 은빛 소용돌이 (Particle Pack twirl_02, Kenney), 돌며 사라짐
     tw = gmap(black_to_alpha(png(os.path.join(kp, 'twirl_02.png')), 1.2), STEEL, True)
     out['cs_spin'] = fit([crot(tw, -i * 30) for i in range(8)] + fade(crot(tw, -240), 3), 150, up=1.0), 40, True, {'ky': 0.6}

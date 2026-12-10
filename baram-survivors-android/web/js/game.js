@@ -2924,7 +2924,8 @@ function fireSig(S, t) {
     const o = { must: true, tint: null }, L = TILE * (S.len || S.r || 1);
     if (S.draw === 'water') addFx('cs_water', p.x + ux * TILE * S.r * 0.5, p.y + uy * TILE * S.r * 0.5 - 18, { ...o, scale: TILE * S.r / 170, rot: ang });
     else if (S.draw === 'thunder') { const d = TILE * (S.dash || S.len); addFx('cs_thunder', x0 + ux * d / 2, y0 + uy * d / 2 - 20, { ...o, scale: d / 200, rot: ang }); addFx('cs_bolthit', x0 + ux * d, y0 + uy * d - 50, { ...o, scale: 1, delay: 0.08 }); }
-    else if (S.draw === 'beast') addFx('cs_beast', t.x, t.y - 20, { ...o, scale: 1, rot: ang });
+    else if (S.draw === 'beast') [0, 1, 2, 3].forEach(i => { const q = ang + i * Math.PI / 2 + 0.4, R = TILE * S.r * 0.6; // (둘레 네 방향 난도질)
+      addFx('cs_beast', p.x + Math.cos(q) * R, p.y + Math.sin(q) * R - 20, { ...o, scale: 0.9, rot: q, delay: i * 0.07 }); });
     else if (S.draw === 'windscar') addFx('cs_wind', p.x + ux * L / 2, p.y + uy * L / 2 - 12, { ...o, scale: L / 300, rot: ang });
     else if (S.draw === 'getsuga') addFx('cs_getsuga', p.x + ux * 30, p.y + uy * 30 - 20, { ...o, scale: 1.1, rot: ang, mv: [ux * (L - 30), uy * (L - 30), 0.7] });
     else if (S.draw === 'zoltraak') { // 발밑 마법진에서 곧게 꿰뚫는 흰 빛줄기
@@ -2936,11 +2937,14 @@ function fireSig(S, t) {
       addFx('cs_explode', t.x, t.y - R * 0.35, { ...o, scale: R * 2.2 / 94, delay: 0.3 });
       later(0.3, () => { G.shake = Math.max(G.shake || 0, 0.6); });
     }
-    else if (S.draw === 'onigiri') [-0.6, 0, 0.6].forEach((d, i) => addFx('cs_beast', p.x + ux * TILE * 1.4, p.y + uy * TILE * 1.4 - 20, { ...o, scale: 1.1, rot: ang + d, delay: i * 0.05 }));
+    else if (S.draw === 'onigiri') { const cx = p.x + ux * TILE * 1.5, cy = p.y + uy * TILE * 1.5 - 20; addFx('cs_slash3', cx, cy, { ...o, scale: TILE * S.r / 110, rot: ang }); addFx('cs_slash3', cx, cy, { ...o, scale: TILE * S.r / 110, rot: ang + Math.PI / 2, delay: 0.12 }); }
     else if (S.draw === 'purgatory') { const d = TILE * (S.dash || S.len); [0.25, 0.6, 0.95].forEach((f, i) => addFx('cs_flamewave', x0 + ux * d * f, y0 + uy * d * f - 20, { ...o, scale: TILE * S.w / 120, rot: ang, delay: i * 0.06 })); }
     else if (S.draw === 'sting') [0, 1, 2].forEach(i => addFx('cs_sting', t.x + (i - 1) * 6, t.y - 22 - i * 4, { ...o, scale: 1, delay: i * 0.07 }));
     else if (S.draw === 'spin') addFx('cs_spin', p.x, p.y - 16, { ...o, scale: TILE * S.r * 2 / 150 });
-    else if (S.draw === 'nyoi') { addFx('cs_zolt', p.x + ux * L / 2, p.y + uy * L / 2 - 22, { ...o, scale: L / 300, rot: ang, tint: 'sepia(1) saturate(6) hue-rotate(-25deg) brightness(1.1)' }); addFx('cs_punch', p.x + ux * L, p.y + uy * L - 22, { ...o, scale: 1.4, delay: 0.15, tint: 'sepia(1) saturate(5) hue-rotate(-10deg)' }); }
+    else if (S.draw === 'amaterasu') { // 만화경 사륜안이 눈앞에서 번쩍이고 (붉은 바람개비), 맞은 적마다 검은 불꽃이 붙음 (아래 dot)
+      addFx('cs_sharingan', p.x, p.y - 74, { ...o, scale: 0.55 });
+      hits.slice(0, 5).forEach((e, i) => addFx('cs_amaterasu', e.x, e.y - 18, { ...o, scale: 1, delay: 0.25 + i * 0.04 }));
+    }
     else if (S.draw === 'compass') { // 술식전개 파괴살 나침: 발밑에 펼쳐지는 푸른 눈꽃 나침반, 둘레의 적마다 연달아 주먹 자국
       addFx('cs_compass', p.x, p.y - 4, { ...o, scale: TILE * S.r * 2 / 150 });
       hits.slice(0, 6).forEach((e, i) => { for (let j = 0; j < (S.hits || 1); j++) addFx('cs_punch', e.x + (j - 1) * 8, e.y - 22 - j * 6, { ...o, scale: 1, delay: 0.15 + i * 0.05 + j * 0.09 }); });
@@ -2967,6 +2971,33 @@ function fireSig(S, t) {
   if (ot > 1 && !G.otSaid) { G.otSaid = true; G.bubble = { text: '지금부터는 시간외 근무다.', t: G.t }; }
   for (const e of hits) for (let i = 0; i < (S.hits || 1); i++) hurtEnemy(e, gyeokBase() * S.k * ot);
   G.procHitting = false;
+  // (쏘는 것만이 아닌 전용기: buff 제 몸 강화, zone 발밑에 남아 따라오며 둘레를 연달아 침, dot 맞은 적에 붙어 타는 불꽃이나 독)
+  if (S.buff) {
+    const b = S.buff;
+    if (b.kind === 'haste') G.buffs.haste = Math.max(G.buffs.haste || 0, G.t + b.dur);
+    else { G.buffs['g_' + b.kind] = G.t + b.dur; G.buffs['g_' + b.kind + 'K'] = Math.max(b.k, G.buffs['g_' + b.kind] > G.t ? G.buffs['g_' + b.kind + 'K'] || 0 : 0); }
+    floatText(p.x, p.y - 64, { haste: '기세', power: '힘', speed: '발놀림' }[b.kind] + ' 오름', '#ffd27a');
+    if (b.say) later(0.6, () => { G.bubble = { text: b.say, t: G.t }; });
+  }
+  if (S.zone) {
+    const Z = S.zone, n = Math.floor(Z.dur / Z.every);
+    for (let i = 1; i <= n; i++) later(i * Z.every, () => {
+      if (G.dead) return;
+      const q = G.player, hs = G.enemies.filter(e => e.m && e.hp > 0 && !e.ally && !(e.war && e.team === SIDE) && Math.hypot(e.tx - q.tx, e.ty - q.ty) <= S.r);
+      if (S.draw === 'compass') { addFx('cs_compass', q.x, q.y - 4, { must: true, scale: TILE * S.r * 2 / 150 }); hs.slice(0, 4).forEach((e, j) => addFx('cs_punch', e.x, e.y - 22, { must: true, scale: 0.9, delay: j * 0.05 })); }
+      G.procHitting = true;
+      for (const e of hs) hurtEnemy(e, gyeokBase() * S.k * 0.5);
+      G.procHitting = false;
+    });
+  }
+  if (S.dot) {
+    const D = S.dot;
+    for (const e of hits.slice(0, 8)) for (let i = 1; i <= D.n; i++) later(i * D.every, () => {
+      if (!(e.hp > 0) || !e.m) return;
+      if (D.fx && i % 2 === 0) addFx(D.fx, e.x, e.y - 18, { must: true, scale: D.fx === 'cs_sting' ? 0.6 : 0.9 });
+      G.procHitting = true; hurtEnemy(e, gyeokBase() * D.k); G.procHitting = false;
+    });
+  }
   if (!G.sigSaid || G.t - G.sigSaid > 20) { G.sigSaid = G.t; say(`${S.name}!`, 'sys'); }
 }
 /** The wearer struck ('hit') or was struck ('hurt'): each worn 격 may go off. */
@@ -11797,6 +11828,7 @@ function killEnemy(e) {
     for (const k of ['oni', 'boar', 'wolf']) if (EGG_STAGES[k].has(G.stage.id)) eggCount(k);
     if (G.cls.id === 'warrior' && (G.swordN = (G.swordN || 0) + 1) >= 25) { eggCount('sword', G.swordN); G.swordN = 0; } // (와도 이치몬지: 전사로 쓰러뜨린 수)
     if (G.cls.id === 'monk' && (G.fistN = (G.fistN || 0) + 1) >= 25) { eggCount('fist', G.fistN); G.fistN = 0; } // (아카자의 옷: 격투가로 쓰러뜨린 수, 25마다 셈)
+    if (G.cls.id === 'rogue' && (G.shadowN = (G.shadowN || 0) + 1) >= 25) { eggCount('shadow', G.shadowN); G.shadowN = 0; } // (이타치의 쿠나이: 도적으로 쓰러뜨린 수)
     if ((e.kind === 'boss' || e.kind === 'mini') && EGG_STAGES.curse.has(G.stage.id)) eggCount('curse');
     if (e.kind === 'boss') eggCount('boss'); else if (e.kind === 'mini') eggCount('giant'); // (렌고쿠·시노부 / 리바이)
   }
@@ -11923,7 +11955,6 @@ function clearStage() {
   G.cleared = true;
   G.clearT = G.t;
   if (!G.training) eggCount('clear'); // (나나미의 칼: 사냥터를 끝까지 마친 수)
-  if (G.stage.id === 'raid_wukong') eggCount('wukong'); // (여의봉: 원숭이 왕 레이드 승리)
   { const h = new Date().getHours(); if (!G.training && h >= 4 && h < 7) eggCount('dawn'); } // (아카츠키 망토: 새벽에 마친 사냥)
   Hunt.note('clear');
   audio.play('win');

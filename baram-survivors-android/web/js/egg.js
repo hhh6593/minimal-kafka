@@ -39,7 +39,7 @@ export const EGG_AURA = {
   rengoku: { fx: 'ca_fire', style: 'fire', color: '255,110,20', mote: '255,200,60', core: '255,240,190' },       // 염의 호흡
   shinobu: { fx: 'ca_sharp', style: 'wind', color: '170,110,230', mote: '230,200,255', core: '255,255,255' },     // 나비 같은 보랏빛
   levi: { fx: 'ca_steel', style: 'sharp', color: '150,160,180', mote: '230,236,248', core: '255,255,255' },
-  nyoi: { fx: 'ca_wind', style: 'wind', color: '255,200,60', mote: '255,236,160', core: '255,255,240' },         // 근두운 같은 금빛
+  itachi: { fx: 'ca_dark', style: 'fire', color: '30,6,12', mote: '200,20,30', core: '12,0,4', dark: true },   // 아마테라스의 검은 불꽃
   hakai: { fx: 'ca_bluefire', style: 'fire', color: '40,140,255', mote: '140,230,255', core: '230,255,255' },   // 아카자: 푸른 불꽃 투기
   nanami: { fx: 'ca_steel', style: 'sharp', color: '230,200,120', mote: '255,236,170', core: '255,255,240' },   // 무딘 칼의 누런 칼바람
   megumin: { fx: 'ca_crimson', style: 'fire', color: '230,40,30', mote: '255,150,90', core: '255,236,210' },    // 붉은 폭렬 마력
@@ -47,7 +47,7 @@ export const EGG_AURA = {
 
 export const EGG_SIG = {
   water: { name: '물의 호흡 일의 형, 수면 베기', shape: 'cone', r: 3.2, k: 3.2, cd: 5, draw: 'water', fx: [] },
-  beast: { name: '짐승의 호흡, 찢어 베기', shape: 'target', r: 1.6, k: 2.4, cd: 3.5, hits: 2, draw: 'beast', fx: [] },
+  beast: { name: '짐승의 호흡 오의 엄니, 난도질', shape: 'ring', r: 1.8, k: 1.6, cd: 4, hits: 3, draw: 'beast', fx: [] }, // (둘레를 마구 할퀴는 근접 범위기)
   thunder: { name: '벽력일섬', shape: 'line', len: 6, w: 1.2, k: 3.6, cd: 6, dash: 4, draw: 'thunder', fx: [] },
   windscar: { name: '바람의 상처', shape: 'line', len: 7, w: 2.2, k: 4.2, cd: 8, draw: 'windscar', fx: [] },
   getsuga: { name: '월아천충', shape: 'line', len: 8, w: 1.8, k: 4.6, cd: 8, draw: 'getsuga', fx: [] },
@@ -55,12 +55,17 @@ export const EGG_SIG = {
   zoltraak: { name: '졸트라크', shape: 'line', len: 9, w: 1.2, k: 4.4, cd: 6, draw: 'zoltraak', fx: [] },
   explosion: { name: '익스플로전', shape: 'target', r: 3.4, k: 7.5, cd: 15, draw: 'explosion', fx: [], shout: '익스플로전!' },
   ratio: { name: '십획주법, 칠 대 삼', shape: 'target', r: 1.2, k: 5.2, cd: 6, draw: 'ratio', fx: [], overtime: 480, shout: '칠 대 삼.' },
-  compass: { name: '술식전개 파괴살 나침', shape: 'ring', r: 2.4, k: 2.0, hits: 3, cd: 5, draw: 'compass', fx: [], shout: '파괴살!' },
+  compass: { name: '술식전개 파괴살 나침', shape: 'ring', r: 2.4, k: 1.4, hits: 2, cd: 8, draw: 'compass', fx: [], shout: '파괴살!',
+    zone: { dur: 3, every: 0.75 }, buff: { kind: 'haste', dur: 3 } }, // (발밑 나침반이 3초 동안 따라오며 둘레를 연달아 침, 그동안 기술이 빨리 돎)
   onigiri: { name: '삼도류 오니기리', shape: 'cone', r: 2.6, k: 3.6, cd: 6, draw: 'onigiri', fx: [], shout: '삼도류, 오니기리!' },
-  purgatory: { name: '염의 호흡 오의, 연옥', shape: 'line', len: 7, w: 2.4, k: 4.8, cd: 9, dash: 4, draw: 'purgatory', fx: [], shout: '연옥!' },
-  sting: { name: '충의 호흡, 접무 장난', shape: 'target', r: 0.8, k: 2.6, cd: 2.5, draw: 'sting', fx: [] },
-  spin: { name: '회전 베기', shape: 'ring', r: 2.2, k: 2.2, hits: 2, cd: 4, draw: 'spin', fx: [] },
-  nyoi: { name: '늘어나라 여의봉', shape: 'line', len: 11, w: 1.2, k: 4.0, cd: 7, draw: 'nyoi', fx: [], shout: '늘어나라, 여의봉!' },
+  purgatory: { name: '염의 호흡 오의, 연옥', shape: 'line', len: 7, w: 2.4, k: 4.8, cd: 9, dash: 4, draw: 'purgatory', fx: [], shout: '연옥!',
+    buff: { kind: 'power', k: 0.3, dur: 6, say: '마음을 불태워라!' } }, // (베고 나서 6초 동안 힘 +30%)
+  sting: { name: '충의 호흡, 접무 장난', shape: 'target', r: 1.0, k: 1.4, cd: 3, draw: 'sting', fx: [],
+    dot: { k: 0.5, n: 6, every: 0.5, fx: 'cs_sting', tint: null } }, // (찌른 자리의 독: 3초 동안 여섯 번)
+  spin: { name: '회전 베기', shape: 'ring', r: 2.2, k: 2.0, hits: 2, cd: 5, draw: 'spin', fx: [],
+    buff: { kind: 'speed', k: 0.35, dur: 4 } }, // (입체기동: 4초 동안 발이 빨라짐)
+  amaterasu: { name: '만화경 사륜안, 아마테라스', shape: 'target', r: 1.2, k: 1.2, cd: 8, draw: 'amaterasu', fx: [], shout: '아마테라스.',
+    dot: { k: 0.8, n: 10, every: 0.5, fx: 'cs_amaterasu' } }, // (눈이 번쩍이고, 맞은 적에 검은 불꽃이 5초 동안 붙어 태움)
   fuuma: { name: '풍마수리검 회전 베기', shape: 'ring', r: 2.6, k: 2.8, cd: 5, draw: 'fuuma', fx: [] },
   tuna: { name: '참치 내려치기', shape: 'target', r: 1.4, k: 2.2, cd: 4, fx: [['k_mk_quake', 0.9, BLUE]], shout: '참치!' },
 };
@@ -97,7 +102,7 @@ export const EGG_COLLAB = [
   // 이 멋진 세계에 축복을! (마법 지팡이)
   collab('megumin', '메구밍의 지팡이', "GM천마천사장", 'explosion', 'power', { key: 'ult', need: 100 },
     '"필살기를 백 번 터뜨린 자는, 하루 한 번 크게 터뜨리고 쓰러진다는 마법사의 지팡이를 얻는다지. 폭렬!"'),
-  collab('hakai', '아카자의 파괴살 권갑', '백운권갑', 'compass', 'haste', { key: 'fist', need: 3000 },
+  collab('hakai', '아카자의 파괴살 권갑', '불멸용비권갑', 'compass', 'haste', { key: 'fist', need: 3000 },
     '"맨주먹의 격투가로 삼천을 쓰러뜨리면, 푸른 불꽃이 이는 권갑이 주먹에 감긴다지. 발밑에 눈꽃 같은 나침반이 펼쳐지면 사방을 연달아 친다더군."'),
   // 원피스
   collab('zoro', '와도 이치몬지', '앵화월도9성', 'onigiri', 'power', { key: 'sword', need: 5000 },
@@ -110,9 +115,9 @@ export const EGG_COLLAB = [
   // 진격의 거인
   collab('levi', '입체기동 칼날', '앵화월도9성', 'spin', 'speed', { key: 'giant', need: 300 },
     '"덩치 큰 우두머리 졸개를 삼백 번 쓰러뜨린 자에게, 꺾어 쓰는 네모난 칼날이 쥐어진다 하오. 빙글 돌며 벤다지."'),
-  // 서유기
-  collab('nyoi', '여의봉', '반룡곤', 'nyoi', 'life', { key: 'wukong', need: 10 },
-    '"원숭이 왕을 열 번 이긴 자는, 늘었다 줄었다 하는 금테 두른 붉은 봉을 얻는다 하오."'),
+  // 나루토 (이타치)
+  collab('itachi', '이타치의 쿠나이', '앵화월도9성', 'amaterasu', 'haste', { key: 'shadow', need: 3000 },
+    '"그림자 속 도적으로 삼천을 쓰러뜨리면, 붉은 눈의 사내가 쓰던 쿠나이가 손에 닿는다지. 그 눈이 번쩍이면 꺼지지 않는 검은 불이 붙는다더군."'),
   // 주술회전
   collab('nanami', '나나미의 둔도', '앵화월도9성', 'ratio', 'guard', { key: 'clear', need: 73 },
     '"사냥터를 일흔세 번 끝까지 마치고 칼같이 돌아간 자는, 땡땡이 천을 감은 무딘 칼을 받는다지. 적을 칠 대 삼으로 갈라 그 자리를 친다더군. 오래 싸울수록 세진다나."'),

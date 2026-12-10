@@ -23,7 +23,7 @@ PALS = {
     'rengoku': {'Y': (255, 226, 80), 'O': (246, 136, 24), 'R': (206, 36, 28), 'r': (170, 30, 30), 'y': (255, 214, 140), 'W': (244, 240, 232)},
     'shinobu': {'B': (40, 52, 96), 'b': (70, 86, 140), 'P': (150, 80, 200), 'G': (60, 190, 150), 'g': (30, 120, 96), 'V': (170, 110, 220)},
     'levi': {},
-    'nyoi': {'O': (240, 190, 60), 'o': (160, 110, 20), 'R': (200, 30, 30), 'r': (130, 16, 20)},
+    'itachi': {'S': (92, 98, 112), 's': (160, 166, 180), 'W': (200, 196, 186)},
     'tessaiga': {'F': (255, 254, 248), 'f': (222, 214, 196), 'h': (170, 158, 136),
                  'B': (30, 32, 52), 'b': (226, 224, 216)},
 }
@@ -172,20 +172,24 @@ LEVI = [
     "......gg.g..................................",
     "............................................",
 ]
-# 여의봉: 붉은 봉, 두 끝에 금빛 고리.
-NYOI = [
-    "....o..................................o....",
-    "OOOOoRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRoOOOO",
-    "OOOOoRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRoOOOO",
-    "ooooorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrooooo",
-    "....o..................................o....",
+# 이타치 쿠나이: 둥근 고리 끝, 흰 천을 감은 검은 손잡이, 잎 모양 짙은 강철 날(가운데 능선).
+ITACHI = [
+    "..........................",
+    "............GG............",
+    ".KK.........GgSSSs........",
+    "K..KkWkWkWkWGgSSSSSSSs....",
+    "K..KWkWkWkWkGgsssssssssss.",
+    "K..KkWkWkWkWGgSSSSSSSs....",
+    ".KK.........GgSSSs........",
+    "............GG............",
+    "..........................",
 ]
 
 # 날밑(손잡이가 끝나고 칼날이 시작하는 곳) 가운데 칸: 바탕 무기의 날밑 자리에 이 칸을 맞춤 (collab_restyle.decorate)
-GUARD = {'zoro': 12, 'rengoku': 11, 'shinobu': 10, 'levi': 10, 'nanami': 11, 'tanjiro': 13, 'zenitsu': 13, 'inosuke': 12, 'zangetsu': 11, 'tessaiga': 12}
+GUARD = {'zoro': 12, 'rengoku': 11, 'shinobu': 10, 'levi': 10, 'nanami': 11, 'itachi': 12, 'tanjiro': 13, 'zenitsu': 13, 'inosuke': 12, 'zangetsu': 11, 'tessaiga': 12}
 
 SPRITES = {'tanjiro': TANJIRO, 'zenitsu': ZENITSU, 'inosuke': INOSUKE,
-           'zangetsu': ZANGETSU, 'tessaiga': TESSAIGA, 'frieren': FRIEREN, 'megumin': MEGUMIN, 'nanami': NANAMI, 'zoro': ZORO, 'rengoku': RENGOKU, 'shinobu': SHINOBU, 'levi': LEVI, 'nyoi': NYOI}
+           'zangetsu': ZANGETSU, 'tessaiga': TESSAIGA, 'frieren': FRIEREN, 'megumin': MEGUMIN, 'nanami': NANAMI, 'zoro': ZORO, 'rengoku': RENGOKU, 'shinobu': SHINOBU, 'levi': LEVI, 'itachi': ITACHI}
 
 
 def sprite(key):
