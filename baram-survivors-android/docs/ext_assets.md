@@ -38,4 +38,6 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 | fx_oga_slashcoll (Lunge Thrust, Circular) | Slash Effect Collection | https://opengameart.org/content/slash-effect-collection | 바람의 상처 금빛 줄기, 월아천충 초승달 |
 | more/slash-hit-gustavo (vfx_slash1~6) | Slash Hit 01 animation vfx, gustavoplima (**CC-BY 4.0**, web/CREDITS.txt 에 이름 표기, APK assets/www 에 들어감) | https://opengameart.org/content/slash-hit-01-animation-vfx | 짐승의 호흡: 톱니 이빨 자국 둘(쪽빛 은빛) |
 | more/light-magic-effect (LightEffect_16~20) | Light Magic Effect, Cethiel | https://opengameart.org/content/light-magic-effect | 풍마수리검 회전 바람개비(은빛) |
+| more/kenney-particle (trace_07, light_01) | Particle Pack, Kenney | https://opengameart.org/content/particle-pack-80-sprites (팩 안 License.txt: CC0) | 졸트라크 흰 빛줄기(눕혀 늘임), 프리렌 발밑 흰 푸른 마법진(돌림) |
+| more/explosion-effects-and-more (Effect95, Explosion03) | Explosion effects and more, Soluna Software (CC0로 받음) | https://opengameart.org/content/explosion-effects-and-more | 익스플로전 붉은 마법진과 큰 불덩이 |
 | (연 자체) o_r_swaefly | 연 도적 묵마수리검'쇄 | 원작 | 풍마수리검이 날아갔다 돌아옴 |

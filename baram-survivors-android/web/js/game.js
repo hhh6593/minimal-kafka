@@ -2917,6 +2917,15 @@ function fireSig(S, t) {
     else if (S.draw === 'beast') addFx('cs_beast', t.x, t.y - 20, { ...o, scale: 1, rot: ang });
     else if (S.draw === 'windscar') addFx('cs_wind', p.x + ux * L / 2, p.y + uy * L / 2 - 12, { ...o, scale: L / 300, rot: ang });
     else if (S.draw === 'getsuga') addFx('cs_getsuga', p.x + ux * 30, p.y + uy * 30 - 20, { ...o, scale: 1.1, rot: ang, mv: [ux * (L - 30), uy * (L - 30), 0.7] });
+    else if (S.draw === 'zoltraak') { // 발밑 마법진에서 곧게 꿰뚫는 흰 빛줄기
+      addFx('ca_moon', p.x, p.y - 4, { ...o, scale: 0.9 });
+      addFx('cs_zolt', p.x + ux * L / 2, p.y + uy * L / 2 - 22, { ...o, scale: L / 300, rot: ang, delay: 0.1 });
+    } else if (S.draw === 'explosion') { // 맞은 자리에 붉은 마법진이 퍼지고, 크게 터짐
+      const R = TILE * S.r;
+      addFx('cs_circle_r', t.x, t.y, { ...o, scale: R * 2 / 120 });
+      addFx('cs_explode', t.x, t.y - R * 0.35, { ...o, scale: R * 2.2 / 94, delay: 0.3 });
+      later(0.3, () => { G.shake = Math.max(G.shake || 0, 0.6); });
+    }
     else if (S.draw === 'blackflash') addFx('cs_black', t.x, t.y - 20, { ...o, scale: 1 });
     else if (S.draw === 'fuuma' && M.fx.o_r_swaefly) {
       const R = TILE * S.r;
@@ -17029,6 +17038,7 @@ function castUlt() {
   const p = G.player;
   if (p.mp < p.maxMp || ultWait() > 0) return;
   G.ultAt = G.t;
+  eggCount('ult'); // (메구밍의 지팡이: 필살기를 쓴 수)
   if (G.war) War.moved(); // the player's own key: not 자리비움
   const def = ultLook(G.cls.id);
   p.mp = 0;

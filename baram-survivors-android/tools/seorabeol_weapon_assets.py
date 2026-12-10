@@ -320,7 +320,12 @@ def worn(gear, src, *argv):
             # 콜라보 무기: 바탕 무기를 그 원작 색 배치대로 다시 칠함 (tools/collab_restyle.py; 레이어 s_eg_<key>_<직업>)
             if S.get('name') == 'eg':
                 ek = v['layers'][step - 1][5:].rsplit('_', 1)[0]
-                if ek in cr.DRAWN:
+                if ek == 'fuuma':
+                    # 풍마수리검 (원작: 사스케가 펼친 채 등에 짊어짐): 모든 칸에 등 위쪽 가운데, 앞·옆에서는 몸 뒤(날 끝만 어깨 너머로),
+                    # 뒤를 보면 등 위. 옆을 볼 때는 등 쪽으로 비켜 납작하게 (2026-12-10 사용자 "수리검은 몸에 꽂힌 느낌", "원작 잘 파악")
+                    sheet, (cw, ch), (fx_, fy_) = cr.back_shuriken(sheet, index[cls], cols, (cw, ch), (-L, -T), kk * pc_h, pad=10)
+                    L, T = -fx_, -fy_
+                elif ek in cr.DRAWN:
                     sheet, (cw, ch), (fx_, fy_) = cr.decorate_sheet(sheet, ek, cols, (cw, ch), (-L, -T), hero_h=kk * pc_h, pad=10)
                     L, T = -fx_, -fy_
                 else:
@@ -337,6 +342,8 @@ def worn(gear, src, *argv):
                 # (시전·쓰러짐은 연 그대로: 시전에 두 손을 펴는 직업은 무기를 안 든다)
                 side[a['row']] = ['' if an.startswith(('cast', 'dead')) or (f < len(z) and 'weapon' in z[f])
                                   else ('b' if an.endswith('_up') else 'f') for f in range(a['n'])]
+            if S.get('name') == 'eg' and v['layers'][step - 1][5:].rsplit('_', 1)[0] == 'fuuma':
+                side = [[('f' if an.endswith('_up') else 'b')] * a['n'] for an, a in sorted(H['anims'].items(), key=lambda t: t[1]['row'])]
             if not any(c for r in side for c in r):
                 side = []
             key = v['layers'][step - 1][2:]
@@ -378,7 +385,7 @@ def icons(gear, refdir=None):
             im = fetch_icons.normalise(Image.open(p).convert('RGBA'), ref)
             if S.get('name') == 'eg':
                 ek = v['layers'][step - 1][5:].rsplit('_', 1)[0]
-                im = Image.fromarray(cr.icon(ek, max(im.size)) if ek in cr.DRAWN else cr.restyle(np.asarray(im), ek))
+                im = Image.fromarray(cr.icon(ek, max(im.size)) if ek in cr.DRAWN or ek == 'fuuma' else cr.restyle(np.asarray(im), ek))
             if step == 2 and len(v['items']) == 2:
                 if v['items'][0] == v['items'][1]:
                     im = Image.fromarray(gold(np.asarray(im)))

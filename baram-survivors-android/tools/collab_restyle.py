@@ -186,11 +186,21 @@ def decorate(a, key, anchor=None, scale=1.0):
             sp = collab_px.sprite(key)
             if sp is not None and key in collab_px.GUARD:
                 # 도트의 날밑을 바탕 무기의 날밑 자리(손이 쥔 곳 바로 앞)에 맞추고, 날밑→칼끝 길이를 바탕 칼날 길이에 맞춤
+                # 손잡이는 바탕 무기의 손잡이 길이(손이 쥔 자리)만큼, 날밑부터는 바탕 칼날 길이만큼 따로 늘임
+                # (바탕 무기는 손이 날밑 바로 밑을 쥐고 자루가 손 아래로 길게 늘어짐 → '손잡이 위를 잡은' 꼴. 손잡이를 짧게 줄여
+                #  그 가운데가 손 자리(바탕 날밑)에 오게: 날밑은 손 위로, 손 아래로는 자루 끝만 조금)
                 gb = guard_at(mask, hilt, d, L) * L
-                gs, W = collab_px.GUARD[key], sp.shape[1]
-                s_ = (L - gb) * LONGER.get(key, 1.0) / (W - gs)
-                draw_weapon(a, key, hilt + d * (gb - gs * s_), d, W * s_)
+                Lh = max(3.0, gb * 0.62 * HANDLE.get(key, 1.0))
+                g = gb + Lh * 0.5  # (새 날밑 자리)
+                Lb = max(4.0, (L - g) * LONGER.get(key, 1.0))
+                sm = collab_px.scaled2(key, Lh, Lb)
+                draw_ref(a, sm, hilt + d * (g - (sm.shape[1] - int(round(Lb)))), d, _edge_n(d))
             else:
+                if key in STAFF:
+                    # (지팡이: 머리가 넓어 날밑 찾기가 머리를 손잡이로 봄 — 지팡이는 늘 세워 드니 화면 아래쪽 끝이 밑동)
+                    tip = hilt + d * L
+                    if tip[1] > hilt[1]:
+                        hilt, d = tip, -d
                 draw_weapon(a, key, hilt, d, L * LONGER.get(key, 1.0))
         return a
     return a
@@ -259,6 +269,36 @@ def icon(key, size):
     return draw_weapon(a, key, hilt, d, L, n)
 
 
+def back_shuriken(sheet, H, cols, cell, foot, hero_h, pad=0):
+    """풍마수리검을 등에 짊어진 칸 묶음: 바탕 그림은 버리고 칸마다 (H의 동작 줄: _down·_up·_side) 등 위쪽 가운데에 펼친 수리검.
+    옆 줄은 등 쪽(연의 옆 칸은 왼쪽을 봄 → 오른쪽)으로 비켜 가로로 납작하게."""
+    from PIL import Image
+    cw, ch = cell
+    rows = sheet.shape[0] // ch
+    W2, H2 = cw + 2 * pad, ch + 2 * pad
+    out = np.zeros((rows * H2, cols * W2, 4), np.uint8)
+    r = hero_h * 0.42
+    fx, fy = foot[0] + pad, foot[1] + pad
+    for an, a in H['anims'].items():
+        if a['row'] >= rows:
+            continue
+        side = an.endswith('_side')
+        big = np.zeros((int(2 * r) + 8, int(2 * r) + 8, 4), np.uint8)
+        draw_shuriken(big, (big.shape[1] / 2, big.shape[0] / 2), r)
+        if side:
+            big = np.asarray(Image.fromarray(big).resize((max(3, int(big.shape[1] * 0.4)), big.shape[0]), Image.NEAREST))
+        cx = fx + (hero_h * 0.14 if side else 0)
+        cy = fy - hero_h * (0.66 if an != 'dead' else 0.2)
+        for f in range(min(a['n'], cols)):
+            sub = out[a['row'] * H2:(a['row'] + 1) * H2, f * W2:(f + 1) * W2]
+            x0, y0 = int(round(cx - big.shape[1] / 2)), int(round(cy - big.shape[0] / 2))
+            xs0, ys0 = max(0, -x0), max(0, -y0)
+            xs1, ys1 = min(big.shape[1], W2 - x0), min(big.shape[0], H2 - y0)
+            if xs1 > xs0 and ys1 > ys0:
+                sub[y0 + ys0:y0 + ys1, x0 + xs0:x0 + xs1] = big[ys0:ys1, xs0:xs1]
+    return out, (W2, H2), (fx, fy)
+
+
 def decorate_sheet(sheet, key, cols, cell, foot, hero_h=46, scale=0.55, pad=0):
     """손에 든 무기 칸 묶음(cols × 칸)의 칸마다 decorate. anchor = 발자리에서 키의 반쯤 위(손·몸 자리)."""
     cw, ch = cell
@@ -286,7 +326,8 @@ def decorate_sheet(sheet, key, cols, cell, foot, hero_h=46, scale=0.55, pad=0):
 #  이노스케: 쪽빛 도는 잿빛 칼날, 날 쪽은 일부러 깨뜨린 톱니, 쪽빛 끈에 옅은 마름모, 잿빛 날밑
 #  참월(시해): 날밑 없음, 검은 끈 감은 가는 자루, 넓은 검은 칼몸(등은 곧고 날 쪽이 불룩, 칼끝은 휘어 올라 뾰족)에 은빛 날, 자루 끝 사슬
 #  철쇄아(변신): 가는 잿빛 손잡이, 날밑 자리의 흰 털 뭉치, 은회색 넓게 휜 송곳니 칼날(날 쪽 밝게, 등 쪽 그늘)
-DRAWN = ('tanjiro', 'zenitsu', 'inosuke', 'zangetsu', 'tessaiga', 'kokusen')  # (풍마수리검: 원작 청월표창 그림 그대로 손에, 색만 짙은 강철, 2026-12-10 사용자 "수리검은 몸에 꽂힌 느낌")
+DRAWN = ('tanjiro', 'zenitsu', 'inosuke', 'zangetsu', 'tessaiga', 'kokusen', 'frieren', 'megumin')
+STAFF = ('frieren', 'megumin')  # (마법 지팡이: 손잡이 맞춤 없이 바탕 지팡이 길이 그대로, 2026-12-10)  # (풍마수리검: 원작 청월표창 그림 그대로 손에, 색만 짙은 강철, 2026-12-10 사용자 "수리검은 몸에 꽂힌 느낌")
 #  유운(주술회전): 곧은 붉은 세 마디, 마디 끝마다 검은 쇠 고리와 그 옆 검은 불꽃 무늬, 마디 사이 짧은 사슬
 #  풍마수리검(나루토): 가운데 고리 구멍, 길쭉한 날 넷이 바람개비처럼 한쪽으로 휨, 짙은 강철에 날 끝 밝게
 
@@ -425,22 +466,30 @@ def _playful(u, v, L, P):
 
 
 def _fuuma(x, y, r, P):
-    """풍마수리검: 가운데 (0,0), 반지름 r 안의 점 (x, y) 색. 날 넷, 바람개비처럼 휜 길쭉한 날, 가운데 고리 구멍."""
+    """풍마수리검: 가운데 (0,0), 반지름 r 안의 점 (x, y) 색. (원작: 펼친 날 넷이 X 자로, 모두 같은 쪽으로 휜 낫 모양 넓은 날,
+    가운데 작은 고리와 구멍. 날 가운데 줄에 얕은 날 세움 줄, 바깥으로 휜 쪽이 날.)"""
     q = np.hypot(x, y) / r
     if q > 1:
         return None
-    if q < 0.12:
+    if q < 0.075:
         return None  # 고리 구멍
-    if q < 0.26:
-        return P['hub'] if q > 0.17 else P['hubhi']
-    ang = np.arctan2(y, x)
+    if q < 0.165:
+        return P['hub'] if q > 0.12 else P['hubhi']
     for k in range(4):
-        # 날 k: 가운데에서 바깥으로 곧게 뻗다가 끝이 한쪽으로 휨, 밑동 넓고 끝 뾰족
-        a = ang - (k * np.pi / 2 + 0.35 * q * q)
-        a = (a + np.pi) % (2 * np.pi) - np.pi
-        half = 0.42 * (1 - q) ** 0.9 + 0.02
-        if -half * 0.35 <= a <= half:
-            return P['edge'] if a > half * 0.55 else (P['blade'] if a > 0 else P['back'])
+        th = k * np.pi / 2 + np.pi / 4
+        u = (x * np.cos(th) + y * np.sin(th)) / r  # 날 축을 따라
+        v = (-x * np.sin(th) + y * np.cos(th)) / r  # 날 축에 수직
+        if not 0.1 <= u <= 1.0:
+            continue
+        c = 0.5 * u ** 2.6  # (끝으로 갈수록 한쪽으로 크게 휨: 낫)
+        w = 0.13 * np.sin(np.pi * (u - 0.1) / 0.9) ** 1.1 + 0.012
+        d = v - c
+        if -0.55 * w <= d <= w:
+            if d > 0.6 * w:
+                return P['edge']
+            if abs(d - 0.2 * w) < 0.09 * w + 0.02:
+                return P['bevel']
+            return P['blade'] if d > 0.2 * w else P['back']
     return None
 
 
@@ -453,7 +502,8 @@ PAL = {
                 'dia': (170, 186, 220), 'kashira': (70, 74, 86)},
     'zangetsu': {'blade': (24, 24, 30), 'edge': (214, 220, 232), 'wrap': (28, 26, 30), 'dia': (150, 30, 36), 'chain': (170, 176, 188)},
     'kokusen': {'red': (204, 30, 30), 'hi': (240, 84, 70), 'cap': (24, 22, 26), 'hi2': (70, 70, 78), 'flame': (28, 22, 24), 'chain': (150, 150, 160)},
-    'fuuma': {'blade': (96, 102, 116), 'edge': (214, 220, 232), 'back': (52, 56, 66), 'hub': (60, 62, 70), 'hubhi': (140, 146, 160)},
+    'fuuma': {'blade': (196, 202, 214), 'edge': (246, 248, 252), 'back': (138, 144, 158), 'bevel': (110, 116, 130),
+              'hub': (84, 88, 98), 'hubhi': (200, 204, 214)},
     'tessaiga': {'blade': (190, 196, 204), 'edge': (240, 242, 246), 'back': (128, 134, 146), 'wrap': (110, 104, 96),
                  'wrap2': (60, 56, 52), 'fur': (252, 250, 244), 'fur2': (214, 206, 190)},
 }
@@ -479,6 +529,13 @@ def draw_shuriken(a, c, r, P=None):
 
 # 바탕 무기보다 길게 (참고 사진의 비율: 철쇄아는 큰 칼)
 LONGER = {'tessaiga': 1.3}
+# (손잡이를 바탕 손잡이보다 조금 길게: 손 아래로 끝이 살짝 보이게. 참월은 천 감은 긴 자루)
+HANDLE = {'zangetsu': 1.4}
+
+
+def _edge_n(d):
+    n = np.array([-d[1], d[0]])
+    return -n if n[1] < 0 else n
 
 
 # 원작 사진에서 곧게 편 그림 (tools/collab_refs.py build의 OUT_DIR; seorabeol_weapon_assets.py가 GEAR_DIR/collab_ref로 정함). 있으면

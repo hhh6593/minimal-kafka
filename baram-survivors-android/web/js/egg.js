@@ -33,6 +33,8 @@ export const EGG_AURA = {
   zangetsu: { fx: 'ca_dark', style: 'fire', color: '40,10,18', mote: '220,30,40', core: '20,0,6', dark: true }, // 검붉은 영압
   kokusen: { fx: 'ca_redbolt', style: 'bolt', color: '200,20,30', mote: '20,0,8', core: '255,60,60', dark: true }, // 흑섬: 검은 번개에 붉은 테
   fuuma: { fx: 'ca_steel', style: 'sharp', color: '150,160,180', mote: '230,236,248', core: '255,255,255' },
+  frieren: { fx: 'ca_moon', style: 'wind', color: '170,210,255', mote: '230,240,255', core: '255,255,255' },     // 발밑에서 도는 흰 푸른 마법진
+  megumin: { fx: 'ca_crimson', style: 'fire', color: '230,40,30', mote: '255,150,90', core: '255,236,210' },    // 붉은 폭렬 마력
 };
 
 export const EGG_SIG = {
@@ -42,6 +44,8 @@ export const EGG_SIG = {
   windscar: { name: '바람의 상처', shape: 'line', len: 7, w: 2.2, k: 4.2, cd: 8, draw: 'windscar', fx: [] },
   getsuga: { name: '월아천충', shape: 'line', len: 8, w: 1.8, k: 4.6, cd: 8, draw: 'getsuga', fx: [] },
   blackflash: { name: '흑섬', shape: 'target', r: 1, k: 5.0, cd: 7, chance: 0.35, draw: 'blackflash', fx: [] },
+  zoltraak: { name: '졸트라크', shape: 'line', len: 9, w: 1.2, k: 4.4, cd: 6, draw: 'zoltraak', fx: [] },
+  explosion: { name: '익스플로전', shape: 'target', r: 3.4, k: 7.5, cd: 15, draw: 'explosion', fx: [], shout: '익스플로전!' },
   fuuma: { name: '풍마수리검 회전 베기', shape: 'ring', r: 2.6, k: 2.8, cd: 5, draw: 'fuuma', fx: [] },
   tuna: { name: '참치 내려치기', shape: 'target', r: 1.4, k: 2.2, cd: 4, fx: [['k_mk_quake', 0.9, BLUE]], shout: '참치!' },
 };
@@ -72,6 +76,12 @@ export const EGG_COLLAB = [
   // 나루토
   collab('fuuma', '풍마수리검', "GM진'청월표창", 'fuuma', 'speed', { key: 'dash', need: 500 },
     '"닌자처럼 오백 번 달려 나간 자의 등에 커다란 표창이 걸린다 하오."'),
+  // 장송의 프리렌 (마법 지팡이)
+  collab('frieren', '프리렌의 지팡이', "GM천마천사장", 'zoltraak', 'boss', { key: 'treasure', need: 100 },
+    '"보물을 지고 달아나는 놈을 백 번 잡은 자는, 보물상자만 보면 머리부터 들이민다는 마법사의 지팡이를 줍는다 하오. 곧게 꿰뚫는 흰 빛을 쏜다지."'),
+  // 이 멋진 세계에 축복을! (마법 지팡이)
+  collab('megumin', '메구밍의 지팡이', "GM천마천사장", 'explosion', 'power', { key: 'ult', need: 100 },
+    '"필살기를 백 번 터뜨린 자는, 하루 한 번 크게 터뜨리고 쓰러진다는 마법사의 지팡이를 얻는다지. 폭렬!"'),
   // 이스터에그 (농담)
   collab('tuna', '냉동참치', '냉동다랑어', 'tuna', 'magnet', { key: 'meal', need: 77 },
     '"주막에서 일흔일곱 상을 비운 단골에게 주모가 꽁꽁 언 생선을 건넨다더군. 그걸로 때리면 아프다오."', { pow: T.tuna }),

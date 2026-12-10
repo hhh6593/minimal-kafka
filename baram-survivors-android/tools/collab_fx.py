@@ -143,6 +143,7 @@ def fade(a, n):
 
 # 색 띠
 FLAME = [(0, (170, 24, 0)), (0.45, (240, 90, 10)), (0.75, (255, 170, 30)), (1, (255, 240, 170))]
+CRIMSON = [(0, (120, 0, 12)), (0.5, (230, 40, 30)), (0.85, (255, 150, 90)), (1, (255, 236, 210))]
 FIRE_DARK = [(0, (200, 16, 30)), (0.5, (140, 0, 16)), (0.8, (30, 0, 6)), (1, (8, 0, 2))]
 STEEL = [(0, (60, 90, 150)), (0.5, (150, 180, 235)), (1, (255, 255, 255))]
 GOLD = [(0, (170, 90, 0)), (0.5, (255, 196, 40)), (1, (255, 252, 220))]
@@ -176,6 +177,11 @@ def build_all(gear):
     out['ca_dark'] = aura('002_fire.gif', FIRE_DARK, False)
     out['ca_redbolt'] = aura('003_blue.gif', BLACKRED, False)
     out['ca_steel'] = aura('004_purple.gif', SILVER, False)
+    # 프리렌: 발밑에서 천천히 도는 흰 푸른 마법진 (Particle Pack light_01, Kenney, CC0)
+    lc = gmap(black_to_alpha(png(os.path.join(MO, 'kenney-particle/x/PNG/light_01.png')), 1.1), MOON, True)
+    lc[..., 3] *= 0.8
+    out['ca_moon'] = fit([rot(lc, i * 7.5) for i in range(12)], 92, up=1.0), 70, True, {'ky': 0.5}
+    out['ca_crimson'] = aura('001_fire.gif', CRIMSON, False)  # 메구밍 (붉은 폭렬 마력)
 
     # ---- 물의 호흡: 물줄기가 휘몰아 베고 소용돌이로 (Water Magic Effect 03·04, Cethiel, CC0; 제 물빛 그대로) ----
     wd = os.path.join(MO, 'water-magic-effect/x')
@@ -234,6 +240,23 @@ def build_all(gear):
     # ---- 풍마수리검: 네 갈래 바람개비가 돌며 커짐 (Light Magic Effect 16~20, Cethiel, CC0) → 은빛 ----
     lm = [gmap(png(os.path.join(MO, f'light-magic-effect/x/LightEffect_{i}.png')), SILVER) for i in range(16, 21)]
     out['cs_fuuma'] = fit(lm + lm[-1:] * 2 + fade(lm[-1], 3), 150, up=1.0), 55, False, {}
+    # ---- 마법 지팡이 둘 (2026-12-10 사용자 "마법계열은 뭐 없을지") ----
+    # 폭렬 마법진: 커지며 퍼지는 고리 (Explosion effects and more Effect95, Soluna Software, CC0) → 붉은
+    ef = grid(os.path.join(MO, 'explosion-effects-and-more/Effect95.png'), 4, 4)
+    out['cs_circle_r'] = fit([gmap(black_to_alpha(a), CRIMSON, True) for a in ef], 120, up=1.0), 40, False, {'ky': 0.5}
+    # 졸트라크: 곧게 뻗는 흰 빛줄기 (Particle Pack trace_07, Kenney, CC0)를 길게 늘여 뻗어 나가고 깜박이다 사라짐
+    tr = black_to_alpha(png(os.path.join(MO, 'kenney-particle/x/PNG/trace_07.png')), 1.3)  # (검은 바탕 흑백의 세로 줄 → 눕힘)
+    tr = np.rot90(tr)
+    m = tr[..., 3] > 8
+    ys, xs = np.nonzero(m)
+    tr = tr[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    tr = np.asarray(Image.fromarray(tr.astype(np.uint8)).resize((512, 44), Image.BILINEAR)).astype(np.float32)
+    beam = gmap(tr, [(0, (60, 120, 255)), (0.6, (170, 210, 255)), (1, (255, 255, 255))], True)
+    core = beam.copy(); core[..., 3] *= 0.75
+    out['cs_zolt'] = fit(wipe(beam, 3) + [beam, core, beam, core] + fade(beam, 3), 300, up=1.0), 45, False, {}
+    # 익스플로전: 크게 피어오르는 불덩이 (Explosion03, Soluna Software, CC0) 둘을 겹쳐 더 크게
+    ex = [black_to_alpha(a, 1.2) for a in grid(os.path.join(MO, 'explosion-effects-and-more/Explosion03.png'), 4, 4)]
+    out['cs_explode'] = fit(ex, 200, up=1.0), 60, True, {}
     return out
 
 
