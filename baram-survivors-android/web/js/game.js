@@ -27631,6 +27631,7 @@ function drawWeaponAura(V, x, y, now, k = 1) {
   const T = VISUAL_TIER[V.tier];
   if (!T) return;
   const cy = y - 22;
+  if (V.style) { drawStyledAura(V, x, y, now, k); return; }
   ctx.save();
   if (V.dark !== undefined) {
     // 심낫류: black, laid over the ground (source-over), breathing; the last step's wisps rise from the feet
@@ -27681,6 +27682,73 @@ function drawWeaponAura(V, x, y, now, k = 1) {
     const s = (Math.sin(ang) > 0 ? 3.2 : 2.4) * k;
     ctx.globalAlpha = Math.sin(ang) > 0 ? 0.95 : 0.55;
     ctx.drawImage(auraSprite('mote', V.mote || V.color), mx - s, my - s, s * 2, s * 2);
+  }
+  ctx.restore();
+}
+
+/** 콜라보 무기의 오라 (egg.js EGG_AURA): fire — 몸을 타고 오르는 불꽃 혀와 불티(히노카미 카구라, 참월의 검붉은 영압);
+ *  bolt — 몸 둘레에 짧게 지직거리는 꺾인 번개(벼락의 호흡, 흑섬); sharp — 몸 곁을 스치는 날 선 칼바람 획(짐승의 호흡, 풍마);
+ *  wind — 몸을 감아 도는 바람 획(바람의 상처). V.dark: 짙은 것은 보통 덧그리기(밝게 더하면 안 보임). 획은 몇 개뿐(폰에서 가볍게). */
+function drawStyledAura(V, x, y, now, k = 1) {
+  const cy = y - 22;
+  ctx.save();
+  const add = V.dark ? 'source-over' : 'lighter';
+  ctx.globalCompositeOperation = add;
+  // 바탕 빛 (숨쉬듯)
+  const r = 30 * k * (1 + 0.06 * Math.sin(now * 2.6));
+  ctx.globalAlpha = V.dark ? 0.42 : 0.5;
+  ctx.drawImage(auraSprite('glow', V.color), x - r * 0.8, cy - r, r * 1.6, r * 2);
+  const rnd = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
+  if (V.style === 'fire') {
+    // 불꽃 혀: 발 둘레에서 솟아 가늘어지며 흔들림 (세로로 늘인 빛 방울 여럿이 한 혀)
+    for (let i = 0; i < 7; i++) {
+      const u = (now * 1.1 + i / 7) % 1, side = (i % 2 ? 1 : -1) * (6 + 7 * rnd(i, 1)) * k;
+      const fx = x + side * (1 - u * 0.6) + Math.sin(now * 6 + i * 1.7) * 2.5 * k, fy = y - 2 - u * 50 * k;
+      const w = (9 - 6 * u) * k, h = (16 - 6 * u) * k;
+      ctx.globalAlpha = 0.85 * Math.sin(u * Math.PI);
+      ctx.drawImage(auraSprite('glow', u < 0.45 ? (V.core || V.mote) : V.mote), fx - w / 2, fy - h / 2, w, h);
+      ctx.globalAlpha = 0.6 * Math.sin(u * Math.PI);
+      ctx.drawImage(auraSprite('glow', V.color), fx - w, fy - h * 0.8, w * 2, h * 1.6);
+    }
+    for (let i = 0; i < 8; i++) { // 불티
+      const u = (now * 0.8 + i / 8) % 1, ex = x + Math.sin(i * 2.4 + now * 1.9) * 15 * k, ey = y - 6 - u * 62 * k, s = (2.6 - 1.4 * u) * k;
+      ctx.globalAlpha = 0.95 * Math.sin(u * Math.PI);
+      ctx.drawImage(auraSprite('mote', V.mote), ex - s, ey - s, s * 2, s * 2);
+    }
+  } else if (V.style === 'bolt') {
+    // 번개: 0.09초마다 바뀌는 꺾인 줄 셋, 몸 둘레에서 바깥으로 (흰 속, 색 테)
+    const tick = Math.floor(now / 0.09);
+    for (let b = 0; b < 3; b++) {
+      if (rnd(tick, b + 9) < 0.25) continue;
+      const a0 = rnd(tick, b) * Math.PI * 2, r0 = 8 * k, r1 = (24 + 10 * rnd(tick, b + 3)) * k;
+      const pts = [];
+      for (let j = 0; j <= 5; j++) {
+        const f = j / 5, rr = r0 + (r1 - r0) * f, aj = a0 + (rnd(tick * 7 + j, b) - 0.5) * 0.9;
+        pts.push([x + Math.cos(aj) * rr, cy + Math.sin(aj) * rr * 1.15]);
+      }
+      for (const [lw, col, al] of [[3.2 * k, V.color, 0.55], [1.4 * k, V.core, 1]]) {
+        ctx.globalAlpha = al; ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = lw; ctx.lineJoin = 'miter';
+        ctx.beginPath(); pts.forEach(([px, py], j) => j ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.stroke();
+      }
+    }
+    for (let i = 0; i < 5; i++) { // 튀는 불꽃 알갱이
+      const u = (now * 1.6 + i / 5) % 1, ang = i * 2.5 + now * 3, rr = (10 + 18 * u) * k, s = (2.4 - u) * k;
+      ctx.globalAlpha = Math.sin(u * Math.PI);
+      ctx.drawImage(auraSprite('mote', V.mote), x + Math.cos(ang) * rr - s, cy + Math.sin(ang) * rr - s, s * 2, s * 2);
+    }
+  } else if (V.style === 'sharp' || V.style === 'wind') {
+    // 칼바람: 몸 곁을 빠르게 긋는 가는 초승달 획 (생겨나 길어졌다 사라짐). wind는 몸을 감아 돌고 조금 더 넓음
+    const n = V.style === 'wind' ? 4 : 5;
+    for (let i = 0; i < n; i++) {
+      const per = V.style === 'wind' ? 0.9 : 0.55, u = (now / per + i / n) % 1, seed = Math.floor(now / per + i / n) * 13 + i;
+      const ang = V.style === 'wind' ? now * 2.2 + (i * Math.PI * 2) / n : rnd(seed, 1) * Math.PI * 2;
+      const rr = (V.style === 'wind' ? 24 : 18 + 8 * rnd(seed, 2)) * k, span = (0.5 + 0.9 * Math.sin(u * Math.PI)) * (V.style === 'wind' ? 0.9 : 0.7);
+      ctx.globalAlpha = 0.95 * Math.sin(u * Math.PI);
+      for (const [lw, col] of [[2.6 * k, V.color], [1.1 * k, V.core]]) {
+        ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = lw; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.ellipse(x, cy, rr, rr * 0.62, 0, ang, ang + span); ctx.stroke();
+      }
+    }
   }
   ctx.restore();
 }

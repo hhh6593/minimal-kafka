@@ -44,6 +44,7 @@ sys.path.insert(0, HERE)
 import cape_assets as ca  # noqa: E402
 import myeongpum_assets as mp  # noqa: E402
 import sinsu_worn as sw  # noqa: E402
+import collab_restyle as cr  # noqa: E402
 
 # 무기마다 다듬기 (tools/myeongpum_worn.json과 같은 뜻; reach: 공격 동작의 휘두른 자국을 가슴에서 그 원작 px 안으로 — 명도·포의 원작 자국은
 # 영웅 키의 서너 배로 화면을 덮었다). SETS[set]['tune'], 'reach'는 그 세트 모든 무기의 기본.
@@ -188,11 +189,11 @@ def body_keep(pal, reach=None):
 def table():
     """region.js의 표: {직업: {'items': [1단, 2단], 'names': [1단 이름, 2단 이름], 'icons': [1단 아이콘 이름, 2단]}}."""
     if S.get('name') == 'eg':
-        # 이스터에그 무기 (egg.js EGG_WEAPON_ART): 무기마다 한 단, 모든 직업 — 아이콘 이름은 원작 그림 이름
+        # 이스터에그 무기 (egg.js EGG_WEAPON_ART): 무기마다 한 단, 모든 직업 — 아이콘 이름은 picName (콜라보는 무기 이름)
         js = ("import('./web/js/egg.js').then(m => { const a = m.EGG_WEAPON_ART, n = a.ids.map((_, i) => i + 1); "
               "console.log(JSON.stringify(Object.fromEntries(a.classes.map(c => [c, "
               "{ items: n.map(i => a.item(c, i)), names: n.map(i => a.name(c, i)), layers: n.map(i => a.layer(c, i)), "
-              "icons: n.map(i => a.item(c, i)) }])))) })")
+              "icons: n.map(i => a.icon(c, i)) }])))) })")
         return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', js], cwd=ROOT))
     js = ("import('./web/js/region.js').then(m => { const a = m.REGION_WEAPON_ART['" + S.get('name', 'sr') + "']; "
           "console.log(JSON.stringify(Object.fromEntries(a.classes.map(c => [c, "
@@ -315,6 +316,14 @@ def worn(gear, src, *argv):
                 print('no pixels', cls, item)
                 continue
             sheet, cols, (cw, ch), (L, T), kk = got
+            # 콜라보 무기: 바탕 무기를 그 원작 색 배치대로 다시 칠함 (tools/collab_restyle.py; 레이어 s_eg_<key>_<직업>)
+            if S.get('name') == 'eg':
+                ek = v['layers'][step - 1][5:].rsplit('_', 1)[0]
+                if ek in cr.DRAWN:
+                    sheet, (cw, ch), (fx_, fy_) = cr.decorate_sheet(sheet, ek, cols, (cw, ch), (-L, -T), hero_h=kk * pc_h, pad=10)
+                    L, T = -fx_, -fy_
+                else:
+                    sheet = cr.restyle(sheet, ek)
             # 2단이 1단과 같은 그림이면 금빛판 (두 단짜리 세트만)
             if step == 2 and len(v['items']) == 2 and v['items'][0] == v['items'][1]:
                 sheet = gold(sheet)
@@ -365,6 +374,9 @@ def icons(gear, refdir=None):
                 print('no picture:', item)
                 continue
             im = fetch_icons.normalise(Image.open(p).convert('RGBA'), ref)
+            if S.get('name') == 'eg':
+                ek = v['layers'][step - 1][5:].rsplit('_', 1)[0]
+                im = Image.fromarray(cr.icon(ek, max(im.size)) if ek in cr.DRAWN else cr.restyle(np.asarray(im), ek))
             if step == 2 and len(v['items']) == 2:
                 if v['items'][0] == v['items'][1]:
                     im = Image.fromarray(gold(np.asarray(im)))

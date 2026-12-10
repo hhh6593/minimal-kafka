@@ -1,0 +1,488 @@
+"""콜라보 무기 다시 칠하기 (2026-12-10, 사용자 "외부 리소스를 참고해서 기존 무기 베이스에 연이든 원본게임든 참고해서 콜라보무기 디자인은 맞춰야지").
+
+원작 스타일룸 무기 하나(egg.js collab의 base: 모양이 가장 닮은 것)를 바탕으로, 그 콜라보 무기의 원작 색 배치대로 부분마다 다시 칠한다.
+픽셀마다 색 갈래(무채색 / 색상 범위)를 보고, 그 갈래를 밝기 → 새 색의 그러데이션(ramp)으로 바꾼다 — 밝기 단계(명암, 외곽선, 반짝임)는
+원작 그대로라 연의 픽셀 그림 결이 남고, 손에 든 모든 방향·동작 칸(tools/seorabeol_weapon_assets.py worn)과 아이콘에 똑같이 쓰인다.
+
+STYLES[key] = [(갈래, ramp), ...] — 갈래: 'gray'(채도 0.18 아래), (h0, h1)(색상 도, 채도 0.18 이상; h0 > h1이면 0도를 넘어 감),
+'all'; (h0, h1, l0, l1)은 밝기도 그 사이만. 앞의 갈래가 먼저 잡는다. ramp: [(밝기 0~1, (r, g, b)), ...]. 외곽선(가장 센 채널이 0.16 아래)은 그대로.
+"""
+import numpy as np
+
+# 참고한 원작 디자인 (색·모양만, 그림은 원작 스타일룸 무기를 다시 칠한 것):
+#  탄지로 일륜도 — 칠흑 칼날에 날 끝만 희게 빛남, 검은 바퀴 모양 둥근 날밑, 검은 손잡이 끈 (바탕: 흑월도 — 술 없는 일본도)
+#  젠이츠 일륜도 — 칼날에 칼 길이를 따라 노란 번개 무늬(날 쪽 지그재그 띠), 금빛 날밑, 흰 끈 손잡이 (바탕: 흑월도, 탄지로와 같은 일본도)
+#  이노스케 쌍일륜도 — 돌에 쳐서 일부러 이를 빠뜨린 톱날 일본도, 쪽빛 도는 잿빛(옅은 하늘빛) 칼날 (바탕: 혈마흑영패도 — 톱니 가는 칼)
+#  철쇄아 (변신) — 짐승 송곳니 같은 넓고 흰 칼날, 날밑에 흰 털 뭉치, 낡은 검은 손잡이 (바탕: 천인절단도 — 휜 넓은 칼)
+#  참월 (시해, 길이가 이치고 키만 함) — 날밑 없는 커다란 식칼 꼴, 검은 칼몸에 은빛 날, 흰 천 감은 자루 (바탕: 참마도)
+#  유운 (주술회전) — 붉은 세 마디 곤, 마디 끝은 검은 쇠, 고리·사슬로 이음 (바탕: 반룡곤 — 마디 곤)
+#  풍마수리검 (나루토) — 네 날 접는 큰 표창, 거무스름한 강철 (바탕: 청월표창)
+BLACK_BLADE = [(0.1, (12, 12, 18)), (0.5, (28, 28, 38)), (0.75, (48, 50, 64)), (0.9, (86, 90, 110)), (1.0, (150, 156, 180))]
+BLACK = [(0.1, (10, 10, 12)), (0.5, (28, 28, 32)), (0.8, (60, 60, 66)), (1.0, (110, 110, 118))]
+TEAL_BLACK = [(0.1, (8, 16, 18)), (0.5, (22, 44, 48)), (0.8, (40, 80, 84)), (1.0, (90, 140, 140))]
+SILVER_GOLD = [(0.1, (70, 50, 10)), (0.4, (200, 160, 30)), (0.65, (250, 214, 60)), (0.85, (255, 240, 140)), (1.0, (255, 255, 236))]
+GOLD = [(0.1, (60, 36, 6)), (0.4, (180, 120, 20)), (0.65, (244, 196, 40)), (0.85, (255, 232, 100)), (1.0, (255, 252, 210))]
+WHITE_WRAP = [(0.1, (60, 56, 50)), (0.45, (170, 164, 150)), (0.75, (232, 228, 216)), (1.0, (255, 255, 250))]
+INDIGO_STEEL = [(0.1, (20, 24, 40)), (0.4, (70, 80, 108)), (0.65, (120, 132, 160)), (0.85, (176, 186, 206)), (1.0, (236, 240, 250))]
+INDIGO = [(0.1, (12, 14, 30)), (0.45, (36, 40, 80)), (0.75, (64, 72, 128)), (1.0, (120, 130, 190))]
+FANG = [(0.1, (70, 60, 50)), (0.4, (196, 188, 170)), (0.7, (238, 234, 222)), (1.0, (255, 255, 252))]
+FUR = [(0.1, (90, 80, 66)), (0.45, (214, 204, 180)), (0.75, (246, 240, 226)), (1.0, (255, 255, 255))]
+OLD_HILT = [(0.1, (16, 12, 10)), (0.5, (44, 34, 30)), (0.8, (84, 66, 54)), (1.0, (140, 116, 96))]
+CLEAVER = [(0.1, (10, 10, 14)), (0.35, (26, 26, 32)), (0.6, (48, 48, 58)), (0.78, (140, 144, 158)), (1.0, (240, 244, 255))]
+CRIMSON = [(0.1, (40, 4, 8)), (0.4, (140, 16, 24)), (0.7, (214, 40, 40)), (1.0, (255, 140, 120))]
+STEEL = [(0.1, (12, 14, 18)), (0.4, (56, 60, 70)), (0.7, (118, 124, 136)), (0.88, (186, 192, 204)), (1.0, (240, 244, 250))]
+BRIGHT_STEEL = [(0.1, (70, 74, 86)), (0.45, (160, 166, 180)), (0.75, (214, 218, 228)), (1.0, (252, 252, 255))]
+DARK_STEEL = [(0.1, (8, 8, 10)), (0.5, (34, 36, 42)), (0.8, (70, 74, 84)), (1.0, (130, 136, 148))]
+
+STYLES = {
+    'tanjiro': [('gray', BLACK_BLADE), ('all', BLACK)],
+    'zenitsu': [('gray', BRIGHT_STEEL), ('all', WHITE_WRAP)],
+    'inosuke': [((300, 40), INDIGO_STEEL), ('gray', INDIGO_STEEL), ('all', INDIGO)],
+    # (칼몸의 붉은 결은 흰 송곳니로, 손잡이의 짙은 붉은 끈(밝기 0.22 아래)은 낡은 검은 끈으로, 금빛 눈알 날밑은 털빛으로)
+    'tessaiga': [('gray', FANG), ((330, 30, 0.0, 0.22), OLD_HILT), ((330, 30), FANG), ((30, 90), FUR), ('all', OLD_HILT)],
+    'zangetsu': [('gray', CLEAVER), ('all', WHITE_WRAP)],
+    'kokusen': [((0, 50), CRIMSON), ((330, 360), CRIMSON), ('all', BLACK)],
+    'fuuma': [('gray', STEEL), ('all', DARK_STEEL)],
+}
+
+
+def _hsl(rgb):
+    mx, mn = rgb.max(-1), rgb.min(-1)
+    l = 0.3 * rgb[..., 0] + 0.59 * rgb[..., 1] + 0.11 * rgb[..., 2]
+    s = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0)
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    d = np.maximum(mx - mn, 1e-6)
+    h = np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) * 60
+    return h, s, l
+
+
+def restyle(a, key):
+    """RGBA uint8 배열을 STYLES[key]대로 다시 칠한 새 배열 (key가 없으면 그대로)."""
+    rules = STYLES.get(key)
+    if not rules:
+        return a
+    a = a.copy()
+    rgb = a[..., :3].astype(float) / 255
+    h, s, l = _hsl(rgb)
+    on = a[..., 3] > 0
+    free = on & (rgb.max(-1) >= 0.16)  # (외곽선: 가장 센 채널도 짙은 것만 — 짙은 빨강 칼몸은 칠함)
+    out = a[..., :3].astype(float)
+    # (밝기를 그 갈래 안에서 조금 펴서: 바탕 무기마다 밝기 폭이 달라도 ramp 전체를 씀)
+    for sel, ramp in rules:
+        if sel == 'all':
+            m = free
+        elif sel == 'gray':
+            m = free & (s < 0.18)
+        else:
+            h0, h1 = sel[:2]
+            hm = (h >= h0) & (h < h1) if h0 <= h1 else (h >= h0) | (h < h1)
+            m = free & (s >= 0.18) & hm
+            if len(sel) == 4:
+                m &= (l >= sel[2]) & (l < sel[3])
+        if not m.any():
+            continue
+        lo, hi = np.percentile(l[m], 2), np.percentile(l[m], 99.5)
+        l2 = np.clip(0.1 + (l - lo) / max(hi - lo, 1e-3) * 0.9, 0.1, 1.0)
+        xs = [p for p, _ in ramp]
+        tgt = np.stack([np.interp(l2, xs, [c[i] for _, c in ramp]) for i in range(3)], -1)
+        out[m] = tgt[m]
+        free = free & ~m
+    a[..., :3] = np.clip(out, 0, 255).astype(np.uint8)
+    return a
+
+
+# ---- 모양 덧그리기 (2026-12-10 사용자 "컬러만 재조정하는거임..?"): 색만으로는 원작 특징이 안 남는 것 ----
+# 칸(손에 든 한 방향·한 동작) 또는 아이콘마다 무기 픽셀의 주축(PCA)으로 손잡이 끝(hilt)·칼끝(tip)을 잡고, 그 축 위 비율 자리에 그린다:
+#  탄지로: 검은 둥근 날밑 (손잡이에서 22%, 축에 수직인 납작한 원판)
+#  젠이츠: 칼날을 따라 번개 무늬 (날 쪽으로 치우친 지그재그, 칼 픽셀 안에서만)
+#  철쇄아: 날밑의 흰 털 뭉치 (손잡이에서 25%, 보송한 덩이)
+#  참월: 자루 끝에서 뒤로 흩날리는 흰 천 (축을 이어 물결)
+OUTLINE = (20, 18, 22)
+
+
+def axis(mask, anchor=None):
+    """무기 픽셀의 주축: (손잡이 끝, 칼끝, 단위 벡터 손잡이→칼끝, 길이) 또는 None. anchor(손·몸 자리)에 가까운 끝이 손잡이;
+    없으면 아래(오른쪽 아래) 끝."""
+    ys, xs = np.nonzero(mask)
+    if len(xs) < 12:
+        return None
+    mx, my = xs.mean(), ys.mean()
+    u = np.linalg.eigh(np.cov(np.vstack([xs - mx, ys - my])))[1][:, 1]
+    pr = (xs - mx) * u[0] + (ys - my) * u[1]
+    e1 = np.array([xs[pr.argmin()], ys[pr.argmin()]], float)
+    e2 = np.array([xs[pr.argmax()], ys[pr.argmax()]], float)
+    if anchor is not None:
+        first = np.hypot(*(e1 - anchor)) <= np.hypot(*(e2 - anchor))
+    else:
+        first = (e1[1] + 0.3 * e1[0]) >= (e2[1] + 0.3 * e2[0])
+    hilt, tip = (e1, e2) if first else (e2, e1)
+    L = float(np.hypot(*(tip - hilt)))
+    if L < 6:
+        return None
+    return hilt, tip, (tip - hilt) / L, L
+
+
+def _put(a, x, y, c, alpha=255):
+    x, y = int(round(x)), int(round(y))
+    if 0 <= y < a.shape[0] and 0 <= x < a.shape[1]:
+        a[y, x, :3] = c
+        a[y, x, 3] = max(a[y, x, 3], alpha)
+
+
+def _disc(a, cx, cy, rx, ry, d, fill, edge=OUTLINE):
+    """축 d 방향 반지름 rx, 수직 ry인 납작한 원판 (외곽선 한 겹)."""
+    n = np.array([-d[1], d[0]])
+    R = int(max(rx, ry)) + 2
+    for yy in range(int(cy) - R, int(cy) + R + 1):
+        for xx in range(int(cx) - R, int(cx) + R + 1):
+            v = np.array([xx - cx, yy - cy])
+            q = (v @ d / max(rx, 0.6)) ** 2 + (v @ n / max(ry, 0.6)) ** 2
+            if q <= 1.0:
+                _put(a, xx, yy, fill if q < 0.45 else edge)
+
+
+def guard_at(mask, hilt, d, L, lo=0.08, hi=0.45):
+    """손잡이에서 lo~hi 사이, 축에 수직인 폭이 가장 넓은 곳(날밑)의 축 위 비율."""
+    ys, xs = np.nonzero(mask)
+    t = ((xs - hilt[0]) * d[0] + (ys - hilt[1]) * d[1]) / L
+    w = np.abs((xs - hilt[0]) * -d[1] + (ys - hilt[1]) * d[0])
+    best, bf = -1, (lo + hi) / 2
+    for f in np.linspace(lo, hi, 16):
+        m = np.abs(t - f) < 0.04
+        if m.any() and w[m].max() > best:
+            best, bf = w[m].max(), f
+    return bf
+
+
+def decorate(a, key, anchor=None, scale=1.0):
+    """RGBA 배열 한 칸(또는 아이콘)에 key의 모양을 덧그림 (제자리). scale: 그 칸의 픽셀 크기(아이콘 1, 손에 든 것 ~0.5)."""
+    mask = a[..., 3] > 40
+    if key == 'fuuma':
+        ys, xs = np.nonzero(mask)
+        if len(xs) >= 12:
+            draw_shuriken(a, (xs.mean(), ys.mean()), 0.5 * max(xs.max() - xs.min(), ys.max() - ys.min()) + 0.5)
+        return a
+    if key in DRAWN:
+        ax = axis(mask, anchor)
+        if ax:
+            draw_weapon(a, key, ax[0], ax[2], ax[3] * LONGER.get(key, 1.0))
+        return a
+    return a
+    hilt, tip, d, L = axis(mask, anchor)
+    n = np.array([-d[1], d[0]])
+    if key in ('tanjiro', 'zenitsu'):
+        g = hilt + d * L * guard_at(mask, hilt, d, L)
+        r = max(1.8, L * 0.1)
+        _disc(a, g[0], g[1], max(0.9, r * 0.38), r, d, (34, 34, 40) if key == 'tanjiro' else (236, 190, 40),
+              OUTLINE if key == 'tanjiro' else (90, 60, 8))
+        # (날밑의 바퀴 구멍: 가운데 옅은 점 둘)
+        if r >= 3 and key == 'tanjiro':
+            for s_ in (-0.5, 0.5):
+                _put(a, *(g + n * r * s_), (70, 72, 84))
+        if key == 'tanjiro':
+            return a
+    if key == 'tessaiga':
+        g = hilt + d * L * guard_at(mask, hilt, d, L)
+        r = max(2.0, L * 0.11)
+        # 보송한 덩이: 꽉 찬 원에 가장자리가 털처럼 들쭉날쭉(각도마다 반지름이 출렁), 위는 밝고 아래로 그늘, 둘레 외곽선
+        R = int(r) + 3
+        for yy in range(int(g[1]) - R, int(g[1]) + R + 1):
+            for xx in range(int(g[0]) - R, int(g[0]) + R + 1):
+                v = np.array([xx - g[0], yy - g[1]])
+                rad = r * (1 + 0.22 * np.sin(7 * np.arctan2(v[1], v[0])))
+                q = np.hypot(*v)
+                if q <= rad:
+                    shade = (255, 254, 248) if v[1] < 0.25 * rad else (222, 214, 196)
+                    _put(a, xx, yy, shade if q < rad - 0.9 else (150, 138, 120))
+    if key == 'zenitsu':
+        # 날밑 너머 칼날, 날 쪽(축의 한쪽)으로 지그재그 — 칼 픽셀 안에서만
+        steps = max(6, int(L * 1.2))
+        w = max(0.8, L * 0.04)
+        g0 = guard_at(mask, hilt, d, L)
+        for i in range(steps + 1):
+            f = g0 + 0.04 + (0.97 - g0 - 0.04) * i / steps
+            z = 4 * abs((i * 5 / steps) % 1 - 0.5) - 1  # (세모 물결: 칼 길이에 번개 다섯 꺾임)
+            for s_ in ((0,) if scale < 0.8 else (0, 0.7)):
+                p = hilt + d * L * f + n * (w * z + s_)
+                x, y = int(round(p[0])), int(round(p[1]))
+                if 0 <= y < a.shape[0] and 0 <= x < a.shape[1] and mask[y, x]:
+                    a[y, x, :3] = (255, 214, 40)
+    elif key == 'zangetsu':
+        # 자루 끝에서 칼끝 반대로 길이 40%의 흰 천, 물결
+        steps = max(8, int(L * 0.5))
+        for i in range(steps):
+            f = i / steps
+            p = hilt - d * L * 0.4 * f + n * np.sin(f * 7.0) * max(1.0, L * 0.05) * f
+            wv = 1 if scale < 0.8 else 2
+            for s in range(-wv, wv + 1):
+                q = p + n * s * 0.7
+                _put(a, *q, (246, 244, 236) if abs(s) < wv else (150, 146, 138))
+    return a
+
+
+def icon(key, size):
+    """콜라보 무기 아이콘 (size×size): 오른쪽 아래 손잡이에서 왼쪽 위 칼끝으로 대각선 (풍마수리검은 가운데)."""
+    a = np.zeros((size, size, 4), np.uint8)
+    if key == 'fuuma':
+        return draw_shuriken(a, (size / 2, size / 2), size / 2 - 2)
+    m = 3 + (size * 0.18 if key == 'zangetsu' else 0)  # (참월: 자루 끝 사슬 자리)
+    hilt = np.array([size - m, size - m], float)
+    d = np.array([-1.0, -1.0]) / np.sqrt(2)
+    L = (size - m - 3) * np.sqrt(2) * (0.92 if key in ('tessaiga', 'zangetsu') else 1.0)
+    n = np.array([-d[1], d[0]]) * (-1 if key == 'tessaiga' else 1)
+    return draw_weapon(a, key, hilt, d, L, n)
+
+
+def decorate_sheet(sheet, key, cols, cell, foot, hero_h=46, scale=0.55, pad=0):
+    """손에 든 무기 칸 묶음(cols × 칸)의 칸마다 decorate. anchor = 발자리에서 키의 반쯤 위(손·몸 자리)."""
+    cw, ch = cell
+    rows = sheet.shape[0] // ch
+    # (칸마다 둘레 pad px 여백: 바탕보다 긴 칼·사슬이 칸 밖으로 잘리지 않게. 발자리도 그만큼 옮김)
+    W2, H2 = cw + 2 * pad, ch + 2 * pad
+    out = np.zeros((rows * H2, cols * W2, 4), np.uint8)
+    for r in range(rows):
+        for c in range(cols):
+            sub = out[r * H2:(r + 1) * H2, c * W2:(c + 1) * W2]
+            sub[pad:pad + ch, pad:pad + cw] = sheet[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw]
+            if (sub[..., 3] > 40).sum() < 12:
+                continue
+            anchor = np.array([foot[0] + pad, foot[1] + pad - hero_h * 0.5], float)
+            decorate(sub, key, anchor, scale)
+    return out, (W2, H2), (foot[0] + pad, foot[1] + pad)
+
+
+# ---- 원작 설계대로 새로 그리기 (2026-12-10 사용자가 보낸 참고 사진: 귀멸의 칼날 일륜도 여럿, 블리치 참월들, 철쇄아) ----
+# 색만으로는 원작 모양(곧고 긴 일본도와 손잡이 끈 무늬, 칼끝이 휜 식칼 꼴 참월과 사슬, 털 달린 송곳니 철쇄아)이 안 나와서:
+# 바탕 무기 렌더는 칸마다 손잡이 끝·칼끝(축)과 길이만 주고, 칼은 그 축 위에 원작 설계(손잡이에서 칼끝까지 비율 u, 축에 수직 폭 v)로
+# 픽셀마다 새로 칠한 뒤 연처럼 짙은 외곽선 한 겹. 아주 작은 칸에서도 보이게 폭은 최소 픽셀을 지킴.
+#  탄지로: 칠흑 칼날(날 끝만 가늘게 잿빛), 검은 둥근 날밑, 검은 끈에 짙은 붉은 마름모, 손잡이 26%
+#  젠이츠: 은빛 칼날에 날 쪽 노란·주황 번개 불꽃 무늬, 금빛 날밑, 흰 끈에 노란 세모, 금빛 손잡이 끝
+#  이노스케: 쪽빛 도는 잿빛 칼날, 날 쪽은 일부러 깨뜨린 톱니, 쪽빛 끈에 옅은 마름모, 잿빛 날밑
+#  참월(시해): 날밑 없음, 검은 끈 감은 가는 자루, 넓은 검은 칼몸(등은 곧고 날 쪽이 불룩, 칼끝은 휘어 올라 뾰족)에 은빛 날, 자루 끝 사슬
+#  철쇄아(변신): 가는 잿빛 손잡이, 날밑 자리의 흰 털 뭉치, 은회색 넓게 휜 송곳니 칼날(날 쪽 밝게, 등 쪽 그늘)
+DRAWN = ('tanjiro', 'zenitsu', 'inosuke', 'zangetsu', 'tessaiga', 'kokusen', 'fuuma')
+#  유운(주술회전): 곧은 붉은 세 마디, 마디 끝마다 검은 쇠 고리와 그 옆 검은 불꽃 무늬, 마디 사이 짧은 사슬
+#  풍마수리검(나루토): 가운데 고리 구멍, 길쭉한 날 넷이 바람개비처럼 한쪽으로 휨, 짙은 강철에 날 끝 밝게
+
+
+def _katana(u, v, L, P, key):
+    """일본도 한 자루: (색 또는 None). u: 손잡이 끝 0 → 칼끝 1, v: 축에 수직(+는 날 쪽), 둘 다 길이 L 비율."""
+    px = 1.0 / L  # 한 픽셀
+    hu, gu = 0.26, 0.29  # 손잡이 끝, 날밑 끝
+    if u < 0 or u > 1:
+        return None
+    if u < hu:  # 손잡이
+        w = max(0.022, 1.2 * px)
+        if abs(v) > w:
+            return None
+        if u < 0.025:
+            return P['kashira']
+        # 끈 무늬: 손잡이를 따라 마름모(세모) — 칸 하나 길이 c
+        c = max(0.05, 3.2 * px)
+        ph = (u / c) % 1
+        if key == 'zenitsu':  # 세모: 한 칸의 앞 절반에서 폭이 줄어드는 세모
+            tri = abs(v) / w < (1 - ph * 2) if ph < 0.5 else False
+            return P['dia'] if tri else P['wrap']
+        dia = abs(v) / w + abs(ph - 0.5) * 2 < 0.75
+        return P['dia'] if dia else P['wrap']
+    if u < gu:  # 날밑 (둥근 판, 축에 수직으로 넓음: 옆에서 본 원판이라 축 방향으로 얇은 타원)
+        w = max(0.06, 2.6 * px)
+        f = (u - (hu + gu) / 2) / ((gu - hu) / 2 + 0.6 * px)
+        return P['tsuba'] if (v / w) ** 2 + f * f * 0.3 <= 1 else None
+    # 칼날: 아주 조금 휨(날 반대쪽으로), 칼끝 쪽 뾰족
+    t = (u - gu) / (1 - gu)
+    bend = -0.035 * t * t
+    w = max(0.026 * (1 - t ** 6), 0.9 * px) if t < 0.985 else 0
+    vv = v - bend
+    if not (-w <= vv <= w):
+        if key == 'inosuke' and 0 < vv <= w + max(0.012, 1.0 * px) and int(t * 22) % 2 == 0:
+            return None
+        return None
+    if key == 'inosuke':
+        # 톱니: 날 쪽 가장자리를 마디마다 파냄
+        seg = (t * 18) % 1
+        if vv > w * (0.1 + 0.9 * abs(seg - 0.5) * 2):
+            return None
+    edge = vv > w * 0.35
+    if key == 'zenitsu':
+        # 번개 불꽃 무늬: 날 쪽 절반에서 지그재그 경계 아래는 노랑·주황
+        z = abs((t * 6) % 1 - 0.5) * 2  # 0..1 (세모 물결)
+        if vv > w * (0.9 - 2.0 * z):
+            return P['bolt'] if vv > w * (0.4 - 1.2 * z) else P['bolt2']
+    return P['edge'] if edge else P['blade']
+
+
+def _zangetsu(u, v, L, P):
+    px = 1.0 / L
+    if u < -0.32 or u > 1:
+        return None
+    if u < 0:  # 자루 끝 사슬 (고리마다 속이 빈 고리)
+        c = max(0.045, 3 * px)
+        k = int(-u / c)
+        sway = 0.04 * np.sin(-u * 9)
+        ph = (-u / c) % 1
+        r = max(0.018, 1.2 * px)
+        d_ = abs(v - sway)
+        if k % 2 == 0:
+            return P['chain'] if d_ <= r and (ph < 0.25 or ph > 0.75 or d_ > r * 0.4) else None
+        return P['chain'] if d_ <= r * 0.6 else None
+    if u < 0.2:  # 가는 자루, 검은 끈에 붉은 무늬
+        w = max(0.02, 1.2 * px)
+        if abs(v) > w:
+            return None
+        return P['dia'] if (u / max(0.045, 3 * px)) % 1 < 0.3 else P['wrap']
+    t = (u - 0.2) / 0.8
+    spine = -max(0.03, 1.4 * px)  # 등: 곧음 (날 반대쪽)
+    # 날 쪽: 밑동 0.09 → 가운데 0.15로 불룩 → 끝에서 등 쪽으로 휘어 올라 뾰족
+    edge = 0.09 + 0.07 * np.sin(np.pi * min(t / 0.8, 1) * 0.6)
+    if t > 0.8:
+        k = (t - 0.8) / 0.2
+        edge = edge * (1 - k) ** 0.6 + spine * k
+        spine = spine - 0.05 * k * k  # (끝이 등 쪽으로 살짝 들림)
+    if not (spine <= v <= edge):
+        return None
+    return P['edge'] if v > edge - max(0.035, 1.4 * px) else P['blade']
+
+
+def _tessaiga(u, v, L, P):
+    px = 1.0 / L
+    if u < 0 or u > 1:
+        return None
+    if u < 0.15:  # 가는 손잡이
+        w = max(0.018, 1.1 * px)
+        if abs(v) > w:
+            return None
+        return P['wrap2'] if (u / max(0.035, 2.6 * px)) % 1 < 0.35 else P['wrap']
+    if u < 0.25:  # 털 뭉치: 날밑을 둥글게 감싼 들쭉날쭉한 덩이 (참고 사진: 칼날 밑동보다 넓음)
+        f = (u - 0.2) / 0.05
+        r = max(0.11, 4.2 * px)
+        rad = r * (1 + 0.18 * np.sin(23 * v / r + 3 * f))
+        if f * f * 0.9 + (v / rad) ** 2 <= 1:
+            return P['fur'] if v < rad * 0.3 else P['fur2']
+        return None
+    t = (u - 0.25) / 0.75
+    # 송곳니 (참고 사진의 휜 칼): 칼 전체가 날 쪽으로 활처럼 휨 — 등은 오목, 날은 볼록, 끝으로 갈수록 좁아져 뾰족
+    spine = -max(0.03, 1.4 * px) + 0.13 * t * t
+    width = (0.075 + 0.03 * np.sin(np.pi * min(1.0, t * 2.2))) * (1 - t ** 2.2) + max(0.0, 1.2 * px) * (1 - t)
+    edge = spine + width
+    if not (spine <= v <= edge):
+        return None
+    span = max(edge - spine, 1e-3)
+    q = (v - spine) / span
+    return P['edge'] if q > 0.72 else (P['blade'] if q > 0.25 else P['back'])
+
+
+def _playful(u, v, L, P):
+    """유운: 곧은 세 마디 (u 0~1 = 세 마디 + 사이 사슬 둘)."""
+    px = 1.0 / L
+    w = max(0.03, 1.6 * px)
+    gap = max(0.03, 2.0 * px)
+    seg = (1 - 2 * gap) / 3
+    for i in range(3):
+        a0 = i * (seg + gap)
+        if a0 <= u <= a0 + seg:
+            q = (u - a0) / seg
+            if abs(v) > w:
+                return None
+            cap = max(0.06, 2.0 * px / seg / L * L) if False else max(0.07, 1.6 * px / seg)
+            if q < cap or q > 1 - cap:
+                return P['cap']
+            if q < cap + 0.09 or q > 1 - cap - 0.09:  # 검은 불꽃 무늬 (쇠끝 옆, 붉은 바탕에 검은 혀 모양)
+                k = (q - cap) / 0.09 if q < 0.5 else (1 - cap - q) / 0.09
+                return P['flame'] if abs(v) / w < 1 - k * 0.9 else (P['hi'] if v < -w * 0.3 else P['red'])
+            return P['hi'] if v < -w * 0.35 else P['red']
+        if a0 + seg < u < a0 + seg + gap and i < 2:  # 사슬
+            return P['chain'] if abs(v) <= max(0.008, 0.6 * px) else None
+    return None
+
+
+def _fuuma(x, y, r, P):
+    """풍마수리검: 가운데 (0,0), 반지름 r 안의 점 (x, y) 색. 날 넷, 바람개비처럼 휜 길쭉한 날, 가운데 고리 구멍."""
+    q = np.hypot(x, y) / r
+    if q > 1:
+        return None
+    if q < 0.12:
+        return None  # 고리 구멍
+    if q < 0.26:
+        return P['hub'] if q > 0.17 else P['hubhi']
+    ang = np.arctan2(y, x)
+    for k in range(4):
+        # 날 k: 가운데에서 바깥으로 곧게 뻗다가 끝이 한쪽으로 휨, 밑동 넓고 끝 뾰족
+        a = ang - (k * np.pi / 2 + 0.35 * q * q)
+        a = (a + np.pi) % (2 * np.pi) - np.pi
+        half = 0.42 * (1 - q) ** 0.9 + 0.02
+        if -half * 0.35 <= a <= half:
+            return P['edge'] if a > half * 0.55 else (P['blade'] if a > 0 else P['back'])
+    return None
+
+
+PAL = {
+    'tanjiro': {'blade': (24, 24, 30), 'edge': (92, 96, 110), 'tsuba': (30, 30, 34), 'wrap': (26, 24, 28), 'dia': (150, 32, 40),
+                'kashira': (40, 40, 44)},
+    'zenitsu': {'blade': (196, 200, 210), 'edge': (236, 238, 244), 'bolt': (255, 206, 40), 'bolt2': (246, 140, 30),
+                'tsuba': (232, 180, 40), 'wrap': (246, 244, 236), 'dia': (250, 200, 40), 'kashira': (220, 170, 40)},
+    'inosuke': {'blade': (112, 124, 150), 'edge': (172, 184, 206), 'tsuba': (90, 96, 108), 'wrap': (40, 48, 92),
+                'dia': (170, 186, 220), 'kashira': (70, 74, 86)},
+    'zangetsu': {'blade': (24, 24, 30), 'edge': (214, 220, 232), 'wrap': (28, 26, 30), 'dia': (150, 30, 36), 'chain': (170, 176, 188)},
+    'kokusen': {'red': (186, 22, 30), 'hi': (236, 70, 60), 'cap': (22, 20, 24), 'flame': (26, 20, 22), 'chain': (150, 150, 160)},
+    'fuuma': {'blade': (96, 102, 116), 'edge': (214, 220, 232), 'back': (52, 56, 66), 'hub': (60, 62, 70), 'hubhi': (140, 146, 160)},
+    'tessaiga': {'blade': (190, 196, 204), 'edge': (240, 242, 246), 'back': (128, 134, 146), 'wrap': (110, 104, 96),
+                 'wrap2': (60, 56, 52), 'fur': (252, 250, 244), 'fur2': (214, 206, 190)},
+}
+
+
+def draw_shuriken(a, c, r, P=None):
+    """a(제자리)를 비우고 가운데 c, 반지름 r의 풍마수리검 (+ 외곽선)."""
+    P = P or PAL['fuuma']
+    H, W = a.shape[:2]
+    out = np.zeros_like(a)
+    for y in range(max(0, int(c[1] - r - 1)), min(H, int(c[1] + r + 2))):
+        for x in range(max(0, int(c[0] - r - 1)), min(W, int(c[0] + r + 2))):
+            col = _fuuma(x + 0.5 - c[0], y + 0.5 - c[1], r, P)
+            if col is not None:
+                out[y, x, :3] = col
+                out[y, x, 3] = 255
+    from scipy.ndimage import binary_dilation
+    solid = out[..., 3] > 0
+    out[binary_dilation(solid) & ~solid] = (*OUTLINE, 255)
+    a[...] = out
+    return a
+
+
+# 바탕 무기보다 길게 (참고 사진의 비율: 철쇄아는 큰 칼)
+LONGER = {'tessaiga': 1.3}
+
+
+def draw_weapon(a, key, hilt, d, L, n=None):
+    """a(RGBA, 제자리)를 비우고 key의 칼을 손잡이 끝 hilt에서 d 방향 길이 L로 새로 그림 (+ 짙은 외곽선 한 겹)."""
+    if n is None:
+        n = np.array([-d[1], d[0]])
+        if n[1] < 0:  # (날 쪽은 아래로)
+            n = -n
+    P = PAL[key]
+    H, W = a.shape[:2]
+    out = np.zeros_like(a)
+    ys, xs = np.mgrid[0:H, 0:W]
+    rx, ry = xs + 0.5 - hilt[0], ys + 0.5 - hilt[1]
+    U = (rx * d[0] + ry * d[1]) / L
+    V = (rx * n[0] + ry * n[1]) / L
+    near = (U > -0.4) & (U < 1.02) & (np.abs(V) < 0.3)
+    for y, x in zip(*np.nonzero(near)):
+        u, v = U[y, x], V[y, x]
+        if key in ('tanjiro', 'zenitsu', 'inosuke'):
+            c = _katana(u, v, L, P, key)
+        elif key == 'zangetsu':
+            c = _zangetsu(u, v, L, P)
+        elif key == 'kokusen':
+            c = _playful(u, v, L, P)
+        else:
+            c = _tessaiga(u, v, L, P)
+        if c is not None:
+            out[y, x, :3] = c
+            out[y, x, 3] = 255
+    solid = out[..., 3] > 0
+    from scipy.ndimage import binary_dilation
+    ring = binary_dilation(solid) & ~solid
+    out[ring] = (*OUTLINE, 255)
+    a[...] = out
+    return a

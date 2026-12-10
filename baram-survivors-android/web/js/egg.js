@@ -1,6 +1,7 @@
 // 이스터에그 무기 (2026-12-10, 사용자 "이스터에그는 귀멸의칼날 이누야샤 주술회전 나루토 같은 것들의 콜라보 아이템이나 스킬을 표현",
 // "최대한 비슷하게 꾸며보는 방식", "이런 오프라인 게임에서는 써도 된다고 모두 허락받음")와 단품 화려 무기 (사용자 고름: "단품 화려 무기").
-// 그림은 모두 원작 스타일룸 무기(가장 닮은 것을 골라 그대로), 손에 든 모습은 tools/seorabeol_weapon_assets.py --set=eg
+// 그림은 원작 스타일룸 무기: 단품은 그대로, 콜라보는 모양이 가장 닮은 무기(artBase)를 원작 색 배치대로 다시 칠함(tools/collab_restyle.py;
+// 2026-12-10 사용자 "외부 리소스를 참고해서 기존 무기 베이스에 ... 콜라보무기 디자인은 맞춰야지"). 손에 든 모습은 tools/seorabeol_weapon_assets.py --set=eg
 // (모든 직업이 든다: 현대 총과 같은 길, 원작 무기 종류의 동작). 레이어 s_eg_<key>_<직업>.
 //
 // 콜라보 (collab): 조합 없음, 숨은 조건(game.js eggCount)으로만 — 칭호 창의 숨은 칭호처럼 「???」와 귀띔.
@@ -21,6 +22,19 @@ const T = EGG_TIER;
 // fx: [이펙트, 크기, 칠(css filter)] — 없는 빌드면 건너뜀(피해는 그대로)
 const BLUE = 'hue-rotate(185deg) saturate(1.6) brightness(1.15)', GOLDEN = 'sepia(1) saturate(3) hue-rotate(5deg) brightness(1.35)';
 const WHITE = 'grayscale(1) brightness(1.8)', BLACKRED = 'grayscale(1) brightness(0.35) sepia(1) hue-rotate(-40deg) saturate(4)';
+// 무기를 든 몸 둘레의 오라 (2026-12-10 사용자 "탄지로는 불오라 젠이츠는 번개 이펙트 이노스케는 날카로운 느낌의 등 이펙트 오라도 주변부에"):
+// style fire(불꽃 혀가 몸을 타고 오르고 불티), bolt(몸 둘레에 번개가 지직), sharp(칼바람 획이 스침), wind(소용돌이 바람 획).
+// color: 바탕 빛, mote: 불티·번개·획의 색, core: 가운데 흰빛.
+export const EGG_AURA = {
+  tanjiro: { style: 'fire', color: '255,96,24', mote: '255,170,60', core: '255,236,180' },      // 히노카미 카구라
+  zenitsu: { style: 'bolt', color: '255,214,40', mote: '255,236,90', core: '255,255,230' },     // 벼락의 호흡
+  inosuke: { style: 'sharp', color: '120,150,210', mote: '210,226,255', core: '255,255,255' },  // 짐승의 호흡: 날 선 칼바람
+  tessaiga: { style: 'wind', color: '255,226,120', mote: '255,244,190', core: '255,255,240' },  // 바람의 상처
+  zangetsu: { style: 'fire', color: '40,10,18', mote: '220,30,40', core: '20,0,6', dark: true }, // 검붉은 영압
+  kokusen: { style: 'bolt', color: '200,20,30', mote: '20,0,8', core: '255,60,60', dark: true }, // 흑섬: 검은 번개에 붉은 테
+  fuuma: { style: 'sharp', color: '150,160,180', mote: '230,236,248', core: '255,255,255' },
+};
+
 export const EGG_SIG = {
   water: { name: '물의 호흡 일의 형, 수면 베기', shape: 'cone', r: 3.2, k: 3.2, cd: 5, fx: [['k_l_waves', 1.1, BLUE], ['k_ab_slash', 1.0, BLUE]] },
   beast: { name: '짐승의 호흡, 찢어 베기', shape: 'target', r: 1.6, k: 2.4, cd: 3.5, hits: 2, fx: [['k_cl_claw', 1.0, ''], ['k_rp_cut', 0.9, '']] },
@@ -35,28 +49,28 @@ export const EGG_SIG = {
 // 숨은 조건 (game.js eggCount의 key, need)와 귀띔(옛 바람 말투, 참인 것만)
 const collab = (key, name, pic, sig, opt, get, hint, o = {}) => ({
   id: 'cr_eg_' + key, eggKey: key, group: '숨은 무기 (콜라보)', kind: 'weapon', legend: true, collab: true, special: true, noCoordi: true,
-  pic: 'name', ownIcon: true, name, picName: pic, worn: byClass(c => `s_eg_${key}_${c}`), look: LOOK, pow: o.pow || T.collab, opt, sig,
-  get, hint, mats: {}, gold: 0, starStep: T.starStep, ...o,
+  pic: 'name', ownIcon: true, name, picName: name, artBase: pic, worn: byClass(c => `s_eg_${key}_${c}`), look: LOOK, pow: o.pow || T.collab, opt, sig,
+  get, hint, mats: {}, gold: 0, starStep: T.starStep, aura: null, eggAura: key, ...o,
 });
 export const EGG_COLLAB = [
   // 귀멸의 칼날
-  collab('tanjiro', '탄지로의 흑도 일륜도', 'GM차사명도', 'water', 'power', { key: 'oni', need: 3000 },
+  collab('tanjiro', '탄지로의 흑도 일륜도', '앵화월도9성', 'water', 'power', { key: 'oni', need: 3000 },
     '"도깨비 땅에서 혈귀를 삼천 베면, 검게 물든 칼 한 자루가 손에 닿는다 하오. 물결처럼 베는 칼이라지."'),
-  collab('inosuke', '이노스케의 이 빠진 쌍일륜도', '염인백화검', 'beast', 'haste', { key: 'boar', need: 1500 },
+  collab('inosuke', '이노스케의 이 빠진 일륜도', '앵화월도9성', 'beast', 'haste', { key: 'boar', need: 1500 },
     '"멧돼지를 천오백 마리 쓰러뜨린 자에게 멧돼지 탈을 쓴 사내가 이 빠진 칼을 던져 준다지. 저돌맹진!"'),
-  collab('zenitsu', '젠이츠의 벼락 일륜도', '진환영금성뇌도', 'thunder', 'speed', { key: 'flee', need: 30 },
+  collab('zenitsu', '젠이츠의 벼락 일륜도', '앵화월도9성', 'thunder', 'speed', { key: 'flee', need: 30 },
     '"싸움에서 서른 번 도망친 겁쟁이가 있었는데, 잠든 채로는 번개처럼 벤다더군."'),
   // 이누야샤
-  collab('tessaiga', '철쇄아', '백만절단도', 'windscar', 'boss', { key: 'wolf', need: 2000 },
+  collab('tessaiga', '철쇄아', '천인절단도', 'windscar', 'boss', { key: 'wolf', need: 2000 },
     '"늑대와 개의 무리를 이천 베면, 낡은 칼이 송곳니처럼 커진다 하오. 바람의 상처를 베는 칼이라지."'),
   // 블리치
   collab('zangetsu', '참월', '참마도', 'getsuga', 'power', { key: 'reaper', need: 10 },
     '"저승의 명부를 열 번 정복한 사신은 날밑 없는 큰칼을 받는다네. 달을 베는 칼이라지."'),
   // 주술회전
-  collab('kokusen', '흑섬의 검', '흑화검', 'blackflash', 'power', { key: 'curse', need: 300 },
-    '"저주받은 것들의 우두머리를 삼백 번 베면, 검은 번개가 칼끝에 깃든다지. 맞는 순간 아주 짧게 겹쳐야 하네."'),
+  collab('kokusen', '유운', '반룡곤', 'blackflash', 'power', { key: 'curse', need: 300 },
+    '"저주받은 것들의 우두머리를 삼백 번 쓰러뜨리면, 주력 없이 힘으로만 휘두르는 붉은 세 마디 곤이 손에 들어온다지. 맞는 순간 아주 짧게 겹치면 검은 번개가 튄다네."'),
   // 나루토
-  collab('fuuma', '풍마수리검', '청월표창9성', 'fuuma', 'speed', { key: 'dash', need: 500 },
+  collab('fuuma', '풍마수리검', "GM진'청월표창", 'fuuma', 'speed', { key: 'dash', need: 500 },
     '"닌자처럼 오백 번 달려 나간 자의 등에 커다란 표창이 걸린다 하오."'),
   // 이스터에그 (농담)
   collab('tuna', '냉동참치', '냉동다랑어', 'tuna', 'magnet', { key: 'meal', need: 77 },
@@ -86,6 +100,6 @@ export const EGG = [...EGG_COLLAB, ...EGG_FLASHY];
 
 /** The pictures, for tools/seorabeol_weapon_assets.py --set=eg: one step per weapon, every class. */
 export const EGG_WEAPON_ART = {
-  classes: ALL, ids: EGG.map(c => c.id), item: (c, i) => EGG[i - 1].picName, name: (c, i) => EGG[i - 1].name,
+  classes: ALL, ids: EGG.map(c => c.id), item: (c, i) => EGG[i - 1].artBase || EGG[i - 1].picName, icon: (c, i) => EGG[i - 1].picName, name: (c, i) => EGG[i - 1].name,
   layer: (c, i) => `s_eg_${EGG[i - 1].id.slice(6)}_${c}`,
 };
