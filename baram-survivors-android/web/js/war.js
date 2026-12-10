@@ -1490,7 +1490,7 @@ function tickBody(W, b, dt) {
 //    own moment (startDelay); a red floor is seen at its own moment by each (dodgeJit: 0~0.35 s, most soon);
 //  - 복수: a fallen one comes back for its killer two times in five, while it is near (20 s), and says so;
 //  - the killer now and then shows off (an emoticon).
-export const PLAY_STYLE = { dodgeJit: 0.35, revengeP: 0.4, revengeSec: 25, revengeR: 10, killEmo: 0.22, turn: 0.45, step: 0.18, buff: 0.06 };
+export const PLAY_STYLE = { dodgeJit: 0.35, revengeP: 0.4, revengeSec: 25, revengeR: 10, killEmo: 0.22, turn: 0.45, step: 0.3, buff: 0.06 };
 function startDelay() {
   const r = Math.random();
   return r < 0.55 ? rnd(0, 0.7) : r < 0.9 ? rnd(0.7, 2) : rnd(2, 3.6);
@@ -1510,7 +1510,8 @@ function fidget(W, dt) {
       const away = b.tx !== b.fid0[0] || b.ty !== b.fid0[1];
       const d = pick([[1, 0], [-1, 0], [0, 1], [0, -1]]);
       const to = away ? b.fid0 : [b.tx + d[0], b.ty + d[1]];
-      if (open(W, to[0], to[1], b.team) && !(G.player.tx === to[0] && G.player.ty === to[1])) { b.dest = to; walk(W, b); b.dest = null; }
+      // (only onto a tile no one stands on or is bound for: a step out made the camp's shared tiles 0 → 1 in 5)
+      if (open(W, to[0], to[1], b.team) && slotLoad(W, b, to[0], to[1]) === 0) { b.dest = to; walk(W, b); b.dest = null; }
     } else if (r < dt * (PLAY_STYLE.turn + PLAY_STYLE.step + PLAY_STYLE.buff) && onScreen(b)) {
       const id = b.party && b.party.buffs && b.party.buffs[0];
       if (id && SK[id] && fxOk()) { castFx(W, b, id, b); pose(b, 'cast'); }
