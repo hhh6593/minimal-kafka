@@ -34,7 +34,7 @@ import {
   MATS, craftRecipe, STAR_MAX, starCost, CRAFTS, starMats, matCount, DRAGON_MAX, dragonName, craftPicture,
   RARITY, loadAbyssLoot, rollAbyssItem, taechoChance, CLASSIC_AXIS, TAECHO_EDGE, ABYSS_SWING, MELEE_WEAPON, ABYSS_TRAIL, ABYSS_FX_K,
   DRAGON_STEP, ABYSS_HUNT, JUJAK_AURA, WEAPON_FAMILY, familyOf, familyLine, DRAGON_LOOK, LOOK_FIX,
-  GEAR_OPT, PROCS, optIds, specialRank, MUSIN_SET, musinSetOf, JUDGE_EDGE, FINAL_ROLE, FINAL_SHIELD_ROLE, gyeokTier, NAME_ICONS, TOP_GYEOK_FX,
+  GEAR_OPT, PROCS, optIds, specialRank, MUSIN_SET, musinSetOf, JUDGE_EDGE, FINAL_ROLE, roleText, FINAL_SHIELD_ROLE, gyeokTier, NAME_ICONS, TOP_GYEOK_FX,
   sinsuCount, SINSU_GATE, needsMet, needsName, AKMA_DROP, FAMILY_TINT, SINSU_TINT, HEAVEN_DRESS, HEAVEN_COST,
   BAEK_DRESS, BAEK_OWN_DRESS, BAEK_STEP, BAEK5_DRESS, BAEK5_STEP, BAEK_TOP, VISUAL_TIER, JUDGE_DARK, weaponVisual,
 } from './items.js';
@@ -2378,8 +2378,38 @@ function cpOfGear(cls, g) {
  *  place's power with its stars (the 용무기 its step). One rule for the 전투력, the stats, the card. */
 function pieceRank(cls, g, k) {
   const sp = g[k + 'Sp'] && SPECIAL[g[k + 'Sp']];
-  if (sp) return specialRank(sp, cls.id, starOf(cls, 'sp:' + sp.id));
+  if (sp) { const st = starOf(cls, 'sp:' + sp.id); return specialRank(sp, cls.id, st) + awakenRank(cls, sp, st); }
   return g[k] < 0 || g[k] === undefined ? -1 : gearPower(cls.id, k, g[k]) + starPow(cls, `${k}:${g[k]}`);
+}
+// 계열 각성 (장비 다양성 2026-12-10): a family's top weapon at ★5 — 사신수 청룡·주작, 심연과 태초의 고유, 악마 심판의낫 — climbs in
+// AWAKEN.steps steps to AWAKEN.top, where the 불멸 용무기 alone stood: at the top the weapons differ by their edge (FINAL_ROLE),
+// not by grade. Kept in progress.awaken[class id][special id] = steps.
+const AWAKEN = { steps: 3, top: 20, from: 17, named: { armor: 18.8, shield: 18.8, helmet: 18, cape: 18 }, cost: [
+  { mats: { pearl: 2, amgyeol: 4, hyeoljeong: 6 }, gold: 60000 },
+  { mats: { pearl: 3, amgyeol: 6, hyeoljeong: 8, silver3: 1 }, gold: 90000 },
+  { mats: { pearl: 4, amgyeol: 8, hyeoljeong: 10, silver3: 2 }, gold: 130000 },
+] };
+/** Whether a piece can be awakened: its family's name, else ''. */
+function awakenFam(sp) {
+  if (!sp) return '';
+  // (부족한 꼭대기: 갑옷·방패·투구·망토는 20등급이 하나씩뿐 — 18등급을 넘는 이름난 진품(늦은 레이드, 마옥천관, 다크 임페리얼 날개 …)도
+  //  (갑옷·방패는 꼭대기 셋: 바수키, 여황, 명검 — 아래 레이드의 사다리는 그대로) 각성으로 20까지: 꼭대기에서 특수(호신강기, 흡정, 진각, 질풍)와 옵션으로 고른다)
+  const r5 = specialRank(sp, 'warrior', 5);
+  if (r5 >= (AWAKEN.named[sp.kind] || 99) && r5 < AWAKEN.top - 1e-6 && !sp.rarity && !(sp.craft && sp.craft.fromDragon)) return '진품';
+  if (sp.kind !== 'weapon') return '';
+  if (sp.rarity === 'unique') return specialRank(sp, 'warrior', 5) >= AWAKEN.from ? (sp.taecho ? '태초' : '심연') : ''; // (깊은 층의 고유만)
+  if (sp.id === 'cr_sinsu_cheong' || sp.id === 'cr_sinsu_jujak') return '사신수';
+  if (sp.id === 'cr_judge_weapon4') return '심판의낫';
+  return '';
+}
+function awakenOf(cls, id) {
+  return (progress.awaken && progress.awaken[cls.id] && progress.awaken[cls.id][id]) || 0;
+}
+/** The rank 각성 adds to a piece at ★5 (an AI's kit: none). */
+function awakenRank(cls, sp, star) {
+  if (cpKit || star < 5 || !awakenFam(sp)) return 0;
+  const n = Math.min(AWAKEN.steps, awakenOf(cls, sp.id));
+  return n ? Math.max(0, AWAKEN.top - specialRank(sp, cls.id, 5)) * n / AWAKEN.steps : 0;
 }
 /** The weapon's damage multiplier: ×(1 + 0.12 rank), the 공격력 options worn, its family's edge on
  *  every foe (태초, 심판의낫). */
@@ -5640,6 +5670,32 @@ function openCraft(sink = null) {
         banner(`천상의 ${dragonName(cls.id, DRAGON_MAX)}`);
       });
   }
+  // 계열 각성 (AWAKEN): the family weapons and the named pieces past 18 in the bag.
+  {
+    const aw = [...new Set(b.filter(k => k.startsWith('sp:')).map(k => k.slice(3)))].map(id => SPECIAL[id]).filter(sp => awakenFam(sp));
+    if (aw.length) head('계열 각성 (★5 계열 무기와 꼭대기 진품을 20등급까지, 성격은 그대로)');
+    for (const sp of aw) {
+      const st = starOf(cls, 'sp:' + sp.id), n = awakenOf(cls, sp.id), c = AWAKEN.cost[Math.min(n, AWAKEN.steps - 1)];
+      const r5 = specialRank(sp, cls.id, 5), next = r5 + Math.max(0, AWAKEN.top - r5) * Math.min(AWAKEN.steps, n + 1) / AWAKEN.steps;
+      icon = pieceIcon(cls, sp.kind, specialBase(sp, cls.id), sp.id);
+      kd = sp.kind;
+      meta = { mats: c.mats, gold: c.gold, got: n >= AWAKEN.steps };
+      const role = roleText(familyOf(sp) === 'cheong' || familyOf(sp) === 'jujak' ? FINAL_ROLE.sinsu : sp.rarity ? (sp.taecho ? FINAL_ROLE.taecho : FINAL_ROLE.abyss) : null);
+      const why = st < 5 ? `★5에서 (지금 ★${st})` : '';
+      const nowR = r5 + Math.max(0, AWAKEN.top - r5) * n / AWAKEN.steps;
+      row(`${awakenFam(sp)} 각성 ${Math.min(n + 1, AWAKEN.steps)}단계: ${specialName(sp, cls.id)} (${n >= AWAKEN.steps ? `${AWAKEN.top}등급` : `${nowR.toFixed(1)} → ${next.toFixed(1)}등급`})`,
+        n >= AWAKEN.steps ? `각성 완료, ${AWAKEN.top}등급` : `${why ? why + ', ' : ''}${matText(c.mats)} + ${won(c.gold)}, ${(r5 + Math.max(0, AWAKEN.top - r5) * n / AWAKEN.steps).toFixed(1)} → ${next.toFixed(1)}등급${role ? `, 성격 ${role}` : sp.id === 'cr_judge_weapon4' ? ', 성격 모든 적 고르게' : ''}`,
+        n >= AWAKEN.steps ? '완료' : '각성', n < AWAKEN.steps && st >= 5 && have(c.mats) && (progress.gold || 0) >= c.gold, () => {
+          progress.gold -= c.gold;
+          for (const [id, k] of Object.entries(c.mats)) mats[id] -= k;
+          progress.mats = mats;
+          const a = progress.awaken = progress.awaken || {}, ac = a[cls.id] = a[cls.id] || {};
+          ac[sp.id] = n + 1;
+          say(`${specialName(sp, cls.id)} 각성 ${n + 1}단계! ${next.toFixed(1)}등급`, 'sys');
+          banner(`각성 ${n + 1}단계: ${specialName(sp, cls.id)}`);
+        });
+    }
+  }
   head('강화 (사본이나 재료로 별 올리기)');
   // 확률 강화 (today's way, optional): half the materials, but it can fail — 손상 (spent for
   // nothing) or 부식 (a star back) — at 90% … 10% from 제일 to 제구.
@@ -5724,7 +5780,7 @@ const forgeKey = e => e.name.replace(/ ★\d+$/, '').replace(/ \(.*\)$/, '');
 // 조합 창 정리 (2026-12-08, 사용자 "조합 장비의 카테고리도 정렬, 투구는 아예 카테고리도 없음"): 20 tabs by where a piece came
 // from (사흉수, 이계, 천축 … 레이드 방어구, 투구 among them) → tabs by the slot it is worn in, each with its sources as headings in
 // the list (forge-sec). A piece's slot is its recipe's kind (kd); a row with none (the 용무기's steps, the 각인, the shops) by its heading.
-const FORGE_TABS = [['무기', /용무기|각인|천상 각성|이계 무기|사신수 무기|심판의낫|심낫류/], ['갑옷', null], ['투구', null], ['방패', /수호신물/], ['망토', /^망토 /],
+const FORGE_TABS = [['무기', /용무기|각인|천상 각성|계열 각성|이계 무기|사신수 무기|심판의낫|심낫류/], ['갑옷', null], ['투구', null], ['방패', /수호신물/], ['망토', /^망토 /],
   ['신발', /^신발/], ['강화', /^강화/], ['상점', /상점/]];
 const FORGE_KIND = { weapon: '무기', armor: '갑옷', helmet: '투구', shield: '방패', cape: '망토' };
 function forgeTabOf(sec, kind = null) {

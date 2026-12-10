@@ -1292,7 +1292,15 @@ export const JUDGE_EDGE = { cr_judge_weapon: 0.04, cr_judge_weapon2: 0.06, cr_ju
 // 최종 무기의 성격 (사용자 2026-11-23): 등급은 같고 장점만 다르다. boss: 보스·우두머리에게, war: 대항전·쟁의 적에게.
 // 태초 = 사냥(TAECHO_EDGE 잡몹·첫 타) + 보스, 심판의낫 = 고르게 + 생명력(JUDGE_EDGE, opt life), 심연 = PVP + 보스(지옥에서 조금 더).
 // 사용자 결정: 용무기 보스형, 사신수 PVP형, 태초 사냥+보스, 심연 PVP+보스, 심판의낫 하이브리드+생명력(악마 심판의낫만 최고 등급).
-export const FINAL_ROLE = { dragon: { boss: 0.15, war: 0 }, sinsu: { boss: 0, war: 0.15 }, abyss: { boss: 0.1, war: 0.1 }, taecho: { boss: 0.1, war: 0 } };
+// (장비 다양성 2026-12-10, 사용자 "등급만이 전부가 아닌 특색"): the edges larger and paid for — 용무기 보스 +25% (대인 −5%), 사신수 대인
+// +25% (보스 −5%), 심연 둘 다 +15% — and every family's top weapon reaches 20 by 각성 (game.js AWAKEN), so at the top the choice
+// is the edge, not the grade (용무기 alone stood at 20; a 15% edge under a ×1.37 grade gap was nothing).
+export const FINAL_ROLE = { dragon: { boss: 0.25, war: -0.05 }, sinsu: { boss: -0.05, war: 0.25 }, abyss: { boss: 0.15, war: 0.15 }, taecho: { boss: 0.1, war: 0 } };
+/** The edge of a family's final weapon in words (FINAL_ROLE). */
+export function roleText(r) {
+  const p = (k, n) => n ? `${k} ${n > 0 ? '+' : ''}${Math.round(n * 100)}%` : '';
+  return r ? [p('보스와 우두머리', r.boss), p('대항전과 쟁의 적', r.war)].filter(Boolean).join(', ') : '';
+}
 // A weapon's 격 grows with the weapon: from rank `at` its picture is drawn fxK times larger and a
 // 격 that strikes round (area) reaches `area` tiles further (진청룡마령참 on a 13+ weapon, the
 // 사신수's, the 용무기 제구·제십's). Single-target 격 stay single (the 용X격): only the picture grows.
@@ -1332,7 +1340,7 @@ export const WEAPON_FAMILY = {
   hyeonmu: { name: '사신수 현무', role: '방어, 보호막', best: '생존, 방어 담당',
     text: '갑옷 자리. 맞을 때 현무의 철옹: 주변 기절과 받는 피해 -40%.' },
   abyss: { name: '심연 고유', role: '대인전과 보스, 어둠 폭발', best: '보스, 대항전, 끝없는 지옥',
-    text: '보스와 우두머리, 대항전과 쟁의 적에게 피해 +10%, 끝없는 지옥에서는 +15% 더. 적을 쓰러뜨리면 20% 확률로 어둠 폭발이 일어나 주변을 칩니다. 깊은 층에서 얻은 것일수록 등급이 높습니다 (가장 깊은 층 13.8). 별 하나에 +0.1 (★5 17.6).' },
+    text: '보스와 우두머리, 대항전과 쟁의 적에게 피해 +15%, 끝없는 지옥에서는 +15% 더. 적을 쓰러뜨리면 20% 확률로 어둠 폭발이 일어나 주변을 칩니다. 깊은 층에서 얻은 것일수록 등급이 높습니다 (가장 깊은 층 13.8). 별 하나에 +0.1 (★5 17.6).' },
   taecho: { name: '태초의 무기', role: '무리 사냥, 첫 일격', best: '사냥 (끝없는 지옥 밖)',
     text: '처음 맞는 적(체력이 가득한 적)에게 피해 +40%, 일반 몬스터에게 +15%, 보스와 우두머리에게 +10%. 태초광명 격: 넓은 금빛 일격과 기절. 등급 13.8 (★5 17.6). 끝없는 지옥 밖 사냥에서는 가장 강합니다. 얻는 곳: 세계석 요새 군주, 소 왕.' },
   gold: { name: '전설 금린', role: '마비로 제압, 대인전', best: '문파전',
@@ -1367,7 +1375,8 @@ export function familyOf(sp, dragon = false, raid = false) {
 /** One line for the equipment window: "[용무기] 성장형 단일 화력 — 강점: 보스·레이드 딜". */
 export function familyLine(key) {
   const f = WEAPON_FAMILY[key];
-  return f ? `[${f.name}] ${f.role} (강점: ${f.best})` : '';
+  const r = FINAL_ROLE[{ dragon: 'dragon', cheong: 'sinsu', jujak: 'sinsu', abyss: 'abyss', taecho: 'taecho' }[key]];
+  return f ? `[${f.name}] ${f.role} (강점: ${f.best}${r ? `; ${roleText(r)}` : ''})` : '';
 }
 
 // ---------------------------------------------------------------- 전체 난이도·수급·성능 재조정 (2026-11-29) — retune here
