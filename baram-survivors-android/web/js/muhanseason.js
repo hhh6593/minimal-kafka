@@ -59,10 +59,11 @@ export const MHS_COS = {
   },
   // (스타일룸 신발 칸: tools/muhancos.json)
   foot: {
-    sea: { name: '고요의 바다 빛무리', tier: 4 }, silver: { name: '은빛 티끌', tier: 6 },
-    bless: { name: '축복의 반짝임', how: '주말 토너먼트 4강' }, wave: { name: '너울 파도', how: '주말 토너먼트 준우승' },
-    dragon: { name: '청룡 구름', how: '주말 토너먼트 우승' }, noble: { name: '고구려 구름무늬', how: '시즌 30위 이내' },
-    abyss: { name: '심연의 수정', how: '시즌 10위 이내' }, gold: { name: '금빛 아롱 무리', how: '시즌 3위 이내' }, halo: { name: '선비의 후광', how: '시즌 1위' },
+    // (2026-12-10 사용자 "무한장 꾸미기오라가 좀 별로라서": 성기던 일곱을 연 원본 발밑 오라로. 키는 그대로라 얻은 것·고른 것이 이어진다)
+    sea: { name: '고요의 바다 빛무리', tier: 4 }, silver: { name: '붉은 연화', tier: 6 },
+    bless: { name: '금빛 소용돌이', how: '주말 토너먼트 4강' }, wave: { name: '너울 파도', how: '주말 토너먼트 준우승' },
+    dragon: { name: '승자의 기운', how: '주말 토너먼트 우승' }, noble: { name: '금빛 법진', how: '시즌 30위 이내' },
+    abyss: { name: '심연의 보랏빛 불길', how: '시즌 10위 이내' }, gold: { name: '푸른 기염', how: '시즌 3위 이내' }, halo: { name: '황금 법륜', how: '시즌 1위' },
   },
 };
 const SLOT_NAME = { plate: '이름표', win: '승리 동작', foot: '발밑 빛' };
@@ -513,7 +514,9 @@ export function mhsUnder(ctx, x, y, now) {
   const f = foot[id], im = A.pic('ymhcos/' + f.file);
   if (!im) return;
   const k = Math.floor(now * 1000 / f.ms) % f.n;
+  if (f.add) { ctx.save(); ctx.globalCompositeOperation = 'screen'; } // (연 가산 오라: 빛을 바닥에 겹친다. lighter는 밝은 바닥에서 하얗게 날아가 screen)
   ctx.drawImage(im, k * f.w, 0, f.w, f.h, Math.round(x - f.foot[0]), Math.round(y - f.foot[1]), f.w, f.h);
+  if (f.add) ctx.restore();
 }
 /** The 이름표 under the hero's feet. */
 export function mhsPlate(ctx, x, y, cls) {

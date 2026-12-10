@@ -993,8 +993,29 @@ def main():
     ipath = os.path.join(out, 'index.json')
     # SKILLS_BUNDLE may name more bundles, comma-separated (FXs.unity3d holds what some prefabs use).
     env = UnityPy.load(*bundle.split(','))
-    cont = {k.rsplit('/', 1)[-1].rsplit('.', 1)[0].lower(): v for k, v in env.container.items()}
+    # (같은 이름의 스프라이트·텍스처가 있으면 .prefab을 앞세운다: ZodiacEnchantSkill_* 처럼 그림과 이름이 같은 효과)
+    cont = {}
+    for k, v in sorted(env.container.items(), key=lambda kv: kv[0].lower().endswith('.prefab')):
+        cont[k.rsplit('/', 1)[-1].rsplit('.', 1)[0].lower()] = v
     index = json.load(open(ipath, encoding='utf-8')) if os.path.isfile(ipath) else {}
+    # 묶음 목록(container)에 없는 뿌리 GameObject(FXs의 ZodiacEnchantSkill_*, 5th_Banner_Event_Buff …)는 이름으로 찾는다
+    want = {s.get('prefab', '').lower() for s in m.values()} - set(cont) - {''}
+    if want:
+        class _Go:
+            def __init__(self, g): self.g = g
+            def read(self): return self.g
+        for o in env.objects:
+            if o.type.name != 'GameObject':
+                continue
+            try:
+                g = o.read()
+                if g.m_Name.lower() not in want:
+                    continue
+                t = comp(g, 'Transform')
+                if t is not None and (t.m_Father is None or t.m_Father.path_id == 0):
+                    cont[g.m_Name.lower()] = _Go(g)
+            except Exception:
+                pass
     for sid, spec in m.items():
         pf = spec.get('prefab')
         if pf and pf.lower() in cont:

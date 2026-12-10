@@ -1,0 +1,33 @@
+{
+ "_doc": "연 FXs.unity3d의 발밑 오라 프리팹. tools/yeon_skills.py SKILLS,FXS tools/yeon_auras.json GEAR_DIR/ext_yeon_aura 로 그린다 (tools/muhancos_assets.py yeon_piece가 쓴다).",
+ "fx_aura_1": {
+  "prefab": "fx_aura_1"
+ },
+ "fx_aura_2": {
+  "prefab": "fx_aura_2"
+ },
+ "fx_aura_3": {
+  "prefab": "fx_aura_3"
+ },
+ "fx_aura_5_1": {
+  "prefab": "fx_aura_5_1"
+ },
+ "fx_aura_5_2": {
+  "prefab": "fx_aura_5_2"
+ },
+ "fx_aura_5_3": {
+  "prefab": "fx_aura_5_3"
+ },
+ "aura": {
+  "prefab": "aura"
+ },
+ "aura_5": {
+  "prefab": "aura_5"
+ },
+ "munpa_war_win_buff": {
+  "prefab": "Munpa_War_Win_Buff"
+ },
+ "effect_invade_aura": {
+  "prefab": "Effect_Invade_Aura"
+ }
+}

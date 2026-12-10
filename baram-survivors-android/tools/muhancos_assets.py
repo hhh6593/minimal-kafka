@@ -44,7 +44,7 @@ def raw_path(gear, item):
 
 def fetch(gear):
     os.makedirs(os.path.join(gear, OUT, 'raw'), exist_ok=True)
-    for item in [None] + [c['item'] for c in pieces().values()]:
+    for item in [None] + [c['item'] for c in pieces().values() if c.get('item')]:
         p = raw_path(gear, item)
         if os.path.exists(p):
             continue
@@ -68,6 +68,54 @@ def frames(p):
     return [np.asarray(f.convert('RGBA')) for f in ImageSequence.Iterator(Image.open(p))]
 
 
+def ext_strip(gear, c):
+    """CC0 외부 오라(GEAR_DIR/ext_cc0/<팩>/…, 출처와 라이선스는 docs/ext_assets.md): 격자 한 장(grid 칸 크기, n 칸)을 모든 칸의
+    그린 곳을 합친 상자로 잘라 띠로. 발점 foot은 원래 칸 기준 → 자른 칸 기준."""
+    im = np.asarray(Image.open(os.path.join(gear, 'ext_cc0', c['ext'])).convert('RGBA'))
+    g, n = int(c['grid']), int(c['n'])
+    cols = im.shape[1] // g
+    fr = [im[(i // cols) * g:(i // cols + 1) * g, (i % cols) * g:(i % cols + 1) * g] for i in range(n)]
+    on = np.any([f[..., 3] > 8 for f in fr], 0)
+    ys, xs = np.nonzero(on)
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    w, h = x1 - x0, y1 - y0
+    strip = Image.new('RGBA', (w * n, h))
+    for i, f in enumerate(fr):
+        strip.paste(Image.fromarray(np.ascontiguousarray(f[y0:y1, x0:x1])), (i * w, 0))
+    ft = c.get('foot', [g // 2, g])
+    return {'cell': [w, h], 'n': n, 'ms': int(c.get('ms', 60)), 'add': False, 'anchor': [ft[0] - x0, ft[1] - y0]}, strip
+
+
+def yeon_piece(gear, key, c):
+    """연 원본의 발밑 오라(2026-12-10, 사용자 "안쓴 오라 같은건 그 무한장 꾸미기 발밑에 뜨는 오라중에 … 대체해도 좋을듯"):
+    tools/yeon_skills.py가 FXs.unity3d의 프리팹(tools/yeon_auras.json)을 그린 띠(GEAR_DIR/ext_yeon_aura/<이름>.png + index.json)를
+    k배로 줄이거나 늘려 같은 꼴(여러 칸 가로 한 장)로. 가산 효과(검은 바탕)는 밝기를 알파로 바꿔 두고 add: 게임이 더해 그린다."""
+    if c.get('ext'):
+        meta, im = ext_strip(gear, c)
+    else:
+        src = os.path.join(gear, 'ext_yeon_aura')
+        meta = json.load(open(os.path.join(src, 'index.json'), encoding='utf-8'))[c['yeon']]
+        im = Image.open(os.path.join(src, c['yeon'] + '.png')).convert('RGBA')
+    if c.get('foot') and not c.get('ext'):  # (연 프리팹의 원점이 발이 아닌 것: 문파전 승리 버프는 원점이 고리 위)
+        meta = {**meta, 'anchor': c['foot']}
+    (cw, ch), n, k = meta['cell'], meta['n'], float(c.get('k', 1))
+    a = np.asarray(im).astype(np.float32)
+    if meta['add']:
+        m = a[..., :3].max(-1)
+        a[..., 3] = m
+        a[..., :3] = np.where(m[..., None] > 0, a[..., :3] * 255 / np.maximum(m[..., None], 1), 0)
+    im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA')
+    w, h = max(1, round(cw * k)), max(1, round(ch * k))
+    sheet = Image.new('RGBA', (w * n, h))
+    for i in range(n):
+        sheet.paste(im.crop((i * cw, 0, (i + 1) * cw, ch)).resize((w, h), Image.LANCZOS), (i * w, 0))
+    fn = f'{key}.webp'
+    sheet.save(os.path.join(gear, OUT, fn), 'WEBP', lossless=True, method=4)
+    print(key, c.get('yeon') or c['ext'], w, h, n)
+    return {'file': fn, 'n': n, 'w': w, 'h': h, 'foot': [round(meta['anchor'][0] * k), round(meta['anchor'][1] * k)],
+            'ms': int(c.get('ms', meta['ms'])), 'item': c.get('name', c.get('yeon')), 'add': bool(meta['add'])}
+
+
 def build(gear):
     import myeongpum_assets as mp
     naked = frames(raw_path(gear, None))
@@ -76,6 +124,9 @@ def build(gear):
     foot = (int(round(xs.mean())), int(ys.max()))  # 원작 맨몸의 발바닥 가운데
     idx = {}
     for key, c in pieces().items():
+        if c.get('yeon') or c.get('ext'):
+            idx[key] = yeon_piece(gear, key, c)
+            continue
         fr = frames(raw_path(gear, c['item']))
         cut = []
         for i, f in enumerate(fr):
