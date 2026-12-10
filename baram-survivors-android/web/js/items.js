@@ -16,6 +16,8 @@ import { SOURCE_GYEOK, CRAFT_GYEOK, LATE_SOURCE_GYEOK, NEW_GEAR_GYEOK, NEW_GEAR_
 import { ARMORY } from './armory.js';
 import { CAPES, capeNames } from './capes.js';
 import { REGION, REGION_COLOR, regionNames } from './region.js';
+import { EGG, EGG_SIG } from './egg.js';
+export { EGG, EGG_SIG, EGG_COLLAB, EGG_FLASHY } from './egg.js';
 export { REGION, REGION_TIER, INDIA_GROUNDS, SILLA_GROUNDS } from './region.js';
 import { MYEONGPUM, myeongpumNames } from './myeongpum.js';
 import { HELMS, helmNames } from './helms.js';
@@ -706,6 +708,7 @@ export function weaponVisual(sp, dragonStep = 0, sinsu = null) {
   if (sp.kind === 'weapon' && c.region === 'silla') return c.regionStep >= 2 ? { tier: 2, color: REGION_COLOR.silla, mote: '255,240,190' } : { tier: 1, color: '150,205,255' };
   if (sp.kind === 'weapon' && c.region) return { tier: c.regionStep >= 2 ? 2 : 1, color: REGION_COLOR[c.region], mote: REGION_COLOR[c.region] };
   if (sp.kind === 'weapon' && (c.city || c.egg)) return { tier: 1, color: '120,230,255' };
+  if (sp.kind === 'weapon' && (c.collab || c.flashy)) return { tier: c.flashy ? 2 : 1, color: c.flashy ? '255,214,120' : '255,150,190', mote: c.flashy ? '255,240,190' : '255,190,220' };
   if (sp.kind === 'weapon' && c.legend) return { tier: 1, color: '255,217,138' };
   return null;
 }
@@ -781,6 +784,16 @@ for (const c of HELMS) {
   CRAFTS.push(c);
   const sp = { id: c.id, src: 'craft', srcName: `대장장이 조합, ${c.dropFrom.map(r => (RAIDS.find(x => x.id === r) || { name: r }).name).join(', ')} 보스가 드물게 떨어뜨림`,
     raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0, gyeok: null, base: c.base, worn: c.worn };
+  SPECIALS.push(sp);
+  SPECIAL[c.id] = sp;
+  for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);
+}
+// 이스터에그 무기 (2026-12-10, egg.js): 콜라보(숨은 조건으로만, 전용 기술 sig)와 화려한 단품(레이드마다 하나) — 맨 끝, 모든 직업.
+for (const c of EGG) {
+  CRAFTS.push(c);
+  const sp = { id: c.id, src: 'craft', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0, gyeok: null, base: c.base, worn: c.worn,
+    srcName: c.collab ? `숨은 무기 (조합 없음): ${c.hint}` : `대장장이 조합 (${(RAIDS.find(x => x.id === c.needs) || { name: c.needs }).name}를 이긴 뒤), 그 보스가 드물게 떨어뜨림`,
+    ...(c.sig ? { sig: c.sig } : {}) };
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
   for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);

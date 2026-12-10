@@ -1,0 +1,91 @@
+// 이스터에그 무기 (2026-12-10, 사용자 "이스터에그는 귀멸의칼날 이누야샤 주술회전 나루토 같은 것들의 콜라보 아이템이나 스킬을 표현",
+// "최대한 비슷하게 꾸며보는 방식", "이런 오프라인 게임에서는 써도 된다고 모두 허락받음")와 단품 화려 무기 (사용자 고름: "단품 화려 무기").
+// 그림은 모두 원작 스타일룸 무기(가장 닮은 것을 골라 그대로), 손에 든 모습은 tools/seorabeol_weapon_assets.py --set=eg
+// (모든 직업이 든다: 현대 총과 같은 길, 원작 무기 종류의 동작). 레이어 s_eg_<key>_<직업>.
+//
+// 콜라보 (collab): 조합 없음, 숨은 조건(game.js eggCount)으로만 — 칭호 창의 숨은 칭호처럼 「???」와 귀띔.
+//   각자 전용 기술(sig): 때릴 때 cd마다 한 번, 원작 기술을 닮은 연 이펙트(물결, 할퀴기, 벼락, 바람 베기, 초승달, 검은 번개, 표창)를
+//   그 기술의 색으로 칠해 쏘고, 그 모양 안의 적을 친다(보이는 것 = 맞는 것). 피해는 격 위력(gyeokBase) × k.
+// 단품 화려 (flashy): 레이드마다 하나, 조합(레이드를 이긴 뒤) + 그 레이드 보스가 드물게.
+
+const ALL = ['warrior', 'rogue', 'mage', 'poet', 'archer', 'lancer', 'monk', 'magus', 'celestial', 'dokkaebi', 'reaper'];
+const byClass = f => Object.fromEntries(ALL.map(c => [c, f(c)]));
+const LOOK = { warrior: '청룡의검', rogue: '진아광검', mage: '해룡의지팡이', poet: '백운장', archer: "극'흑일신궁", lancer: '천부연극', monk: '백운권갑',
+  magus: '금홍비단봉', celestial: '금홍비포', dokkaebi: '금홍퇴', reaper: '바람홍옥명도' };
+
+// ---- 수치 (retune here) ----
+export const EGG_TIER = { collab: 16.8, flashy: 17.2, tuna: 15.0, starStep: 0.25 };
+const T = EGG_TIER;
+
+// 전용 기술의 모양: line(앞으로 곧게, len칸·폭 w칸), cone(앞 부채꼴, r칸), ring(몸 둘레 r칸), target(맞은 적 하나 + 곁 r칸)
+// fx: [이펙트, 크기, 칠(css filter)] — 없는 빌드면 건너뜀(피해는 그대로)
+const BLUE = 'hue-rotate(185deg) saturate(1.6) brightness(1.15)', GOLDEN = 'sepia(1) saturate(3) hue-rotate(5deg) brightness(1.35)';
+const WHITE = 'grayscale(1) brightness(1.8)', BLACKRED = 'grayscale(1) brightness(0.35) sepia(1) hue-rotate(-40deg) saturate(4)';
+export const EGG_SIG = {
+  water: { name: '물의 호흡 일의 형, 수면 베기', shape: 'cone', r: 3.2, k: 3.2, cd: 5, fx: [['k_l_waves', 1.1, BLUE], ['k_ab_slash', 1.0, BLUE]] },
+  beast: { name: '짐승의 호흡, 찢어 베기', shape: 'target', r: 1.6, k: 2.4, cd: 3.5, hits: 2, fx: [['k_cl_claw', 1.0, ''], ['k_rp_cut', 0.9, '']] },
+  thunder: { name: '벽력일섬', shape: 'line', len: 6, w: 1.2, k: 3.6, cd: 6, dash: 4, fx: [['k_cl_thunder', 1.0, GOLDEN], ['k_a_thunder', 0.9, GOLDEN]] },
+  windscar: { name: '바람의 상처', shape: 'line', len: 7, w: 2.2, k: 4.2, cd: 8, fx: [['xt_windslash', 1.3, GOLDEN], ['xt_windslash', 1.0, GOLDEN]] },
+  getsuga: { name: '월아천충', shape: 'line', len: 8, w: 1.8, k: 4.6, cd: 8, fx: [['k_l_halfmoon', 1.6, 'hue-rotate(170deg) saturate(1.4) brightness(1.3)']] },
+  blackflash: { name: '흑섬', shape: 'target', r: 1, k: 5.0, cd: 7, chance: 0.35, fx: [['k_ab_darkburst', 1.2, BLACKRED], ['k_cl_thunder', 0.8, BLACKRED]] },
+  fuuma: { name: '풍마수리검 회전 베기', shape: 'ring', r: 2.6, k: 2.8, cd: 5, fx: [['xt_swordring', 1.2, ''], ['k_rp_wind', 1.0, '']] },
+  tuna: { name: '참치 내려치기', shape: 'target', r: 1.4, k: 2.2, cd: 4, fx: [['k_mk_quake', 0.9, BLUE]], shout: '참치!' },
+};
+
+// 숨은 조건 (game.js eggCount의 key, need)와 귀띔(옛 바람 말투, 참인 것만)
+const collab = (key, name, pic, sig, opt, get, hint, o = {}) => ({
+  id: 'cr_eg_' + key, eggKey: key, group: '숨은 무기 (콜라보)', kind: 'weapon', legend: true, collab: true, special: true, noCoordi: true,
+  pic: 'name', ownIcon: true, name, picName: pic, worn: byClass(c => `s_eg_${key}_${c}`), look: LOOK, pow: o.pow || T.collab, opt, sig,
+  get, hint, mats: {}, gold: 0, starStep: T.starStep, ...o,
+});
+export const EGG_COLLAB = [
+  // 귀멸의 칼날
+  collab('tanjiro', '탄지로의 흑도 일륜도', 'GM차사명도', 'water', 'power', { key: 'oni', need: 3000 },
+    '"도깨비 땅에서 혈귀를 삼천 베면, 검게 물든 칼 한 자루가 손에 닿는다 하오. 물결처럼 베는 칼이라지."'),
+  collab('inosuke', '이노스케의 이 빠진 쌍일륜도', '염인백화검', 'beast', 'haste', { key: 'boar', need: 1500 },
+    '"멧돼지를 천오백 마리 쓰러뜨린 자에게 멧돼지 탈을 쓴 사내가 이 빠진 칼을 던져 준다지. 저돌맹진!"'),
+  collab('zenitsu', '젠이츠의 벼락 일륜도', '진환영금성뇌도', 'thunder', 'speed', { key: 'flee', need: 30 },
+    '"싸움에서 서른 번 도망친 겁쟁이가 있었는데, 잠든 채로는 번개처럼 벤다더군."'),
+  // 이누야샤
+  collab('tessaiga', '철쇄아', '백만절단도', 'windscar', 'boss', { key: 'wolf', need: 2000 },
+    '"늑대와 개의 무리를 이천 베면, 낡은 칼이 송곳니처럼 커진다 하오. 바람의 상처를 베는 칼이라지."'),
+  // 블리치
+  collab('zangetsu', '참월', '참마도', 'getsuga', 'power', { key: 'reaper', need: 10 },
+    '"저승의 명부를 열 번 정복한 사신은 날밑 없는 큰칼을 받는다네. 달을 베는 칼이라지."'),
+  // 주술회전
+  collab('kokusen', '흑섬의 검', '흑화검', 'blackflash', 'power', { key: 'curse', need: 300 },
+    '"저주받은 것들의 우두머리를 삼백 번 베면, 검은 번개가 칼끝에 깃든다지. 맞는 순간 아주 짧게 겹쳐야 하네."'),
+  // 나루토
+  collab('fuuma', '풍마수리검', '청월표창9성', 'fuuma', 'speed', { key: 'dash', need: 500 },
+    '"닌자처럼 오백 번 달려 나간 자의 등에 커다란 표창이 걸린다 하오."'),
+  // 이스터에그 (농담)
+  collab('tuna', '냉동참치', '냉동다랑어', 'tuna', 'magnet', { key: 'meal', need: 77 },
+    '"주막에서 일흔일곱 상을 비운 단골에게 주모가 꽁꽁 언 생선을 건넨다더군. 그걸로 때리면 아프다오."', { pow: T.tuna }),
+];
+
+// 단품 화려: 레이드마다 하나 (조합은 그 레이드를 이긴 뒤, 그 레이드 보스가 드물게)
+const flashy = (key, pic, raid, opt, mats, gold) => ({
+  id: 'cr_eg_' + key, group: '화려한 단품 무기 (레이드마다 하나, 모든 직업)', kind: 'weapon', legend: true, flashy: true, noCoordi: true,
+  pic: 'name', ownIcon: true, name: pic.replace(/^GM/, ''), picName: pic, worn: byClass(c => `s_eg_${key}_${c}`), look: LOOK, pow: T.flashy, opt,
+  needs: raid, dropFrom: [raid], mats, gold, starStep: T.starStep,
+});
+const M = (a, b) => ({ essence: 14, kalpa: 24, scroll: 2, ...a, ...b });
+export const EGG_FLASHY = [
+  flashy('yeorae', '여래법장', 'raid_heaven', 'life', M({ hyeoljeong: 6 }), 60000),
+  flashy('noesin', '뇌신법장', 'raid_agni', 'haste', M({ hyeoljeong: 6 }), 60000),
+  flashy('wiryeong', '백만위령선', 'raid_yonggung', 'boss', M({ hyeoljeong: 8 }), 64000),
+  flashy('gwangryong', '광룡마장', 'raid_igye', 'power', M({ hyeoljeong: 8 }), 64000),
+  flashy('geumseong', '진환영금성뇌포', 'raid_asura', 'magnet', M({ amgyeol: 6 }), 68000),
+  flashy('hwangryong', '황룡의검', 'raid_choou', 'power', M({ amgyeol: 8 }), 72000),
+  flashy('cheonsang', '천상화', 'raid_otake', 'haste', M({ amgyeol: 8 }), 72000),
+  flashy('sahon', 'GM사혼명도', 'raid_amheuk', 'haste', M({ amgyeol: 6 }), 68000),
+  flashy('yongju', '용주제팔도', 'raid_abyss', 'boss', M({ amgyeol: 6 }), 68000),
+  flashy('heugok', 'GM흑옥방천극', 'raid_vasuki', 'boss', M({ amgyeol: 10, silver3: 1 }), 80000),
+];
+export const EGG = [...EGG_COLLAB, ...EGG_FLASHY];
+
+/** The pictures, for tools/seorabeol_weapon_assets.py --set=eg: one step per weapon, every class. */
+export const EGG_WEAPON_ART = {
+  classes: ALL, ids: EGG.map(c => c.id), item: (c, i) => EGG[i - 1].picName, name: (c, i) => EGG[i - 1].name,
+  layer: (c, i) => `s_eg_${EGG[i - 1].id.slice(6)}_${c}`,
+};

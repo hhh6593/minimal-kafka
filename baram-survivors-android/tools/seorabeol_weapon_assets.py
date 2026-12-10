@@ -68,6 +68,10 @@ SETS = {
     'jh': {'out': 'yjh_add', 'prefix': 'jh', 'tune': {'reach': 112},
            'laid': {'lancer': {'size': 1.05, 'hold': 0.35, 'tip': [120, 152]}},
            'halo': ((255, 70, 70), 0.55), 'sheet_glow': ((255, 208, 208), (255, 59, 59), 0.6)},
+    # 이스터에그 무기 (2026-12-10, egg.js): 콜라보 여덟과 화려한 단품 열, 무기마다 한 단·모든 직업. 무사도 눕히지 않고 원작 동작 그대로(laid 없음),
+    # 금빛 칠·테 없음(원작 그대로).
+    'eg': {'out': 'yeg_add', 'prefix': 'eg', 'tune': {'reach': 118}, 'laid': {}, 'halo': None,
+           'sheet_glow': ((255, 240, 240), (255, 150, 190), 0.0)},
 }
 S = SETS['sr']
 OUT = S['out']
@@ -183,6 +187,13 @@ def body_keep(pal, reach=None):
 
 def table():
     """region.js의 표: {직업: {'items': [1단, 2단], 'names': [1단 이름, 2단 이름], 'icons': [1단 아이콘 이름, 2단]}}."""
+    if S.get('name') == 'eg':
+        # 이스터에그 무기 (egg.js EGG_WEAPON_ART): 무기마다 한 단, 모든 직업 — 아이콘 이름은 원작 그림 이름
+        js = ("import('./web/js/egg.js').then(m => { const a = m.EGG_WEAPON_ART, n = a.ids.map((_, i) => i + 1); "
+              "console.log(JSON.stringify(Object.fromEntries(a.classes.map(c => [c, "
+              "{ items: n.map(i => a.item(c, i)), names: n.map(i => a.name(c, i)), layers: n.map(i => a.layer(c, i)), "
+              "icons: n.map(i => a.item(c, i)) }])))) })")
+        return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', js], cwd=ROOT))
     js = ("import('./web/js/region.js').then(m => { const a = m.REGION_WEAPON_ART['" + S.get('name', 'sr') + "']; "
           "console.log(JSON.stringify(Object.fromEntries(a.classes.map(c => [c, "
           "{ items: [a.item(c, 1), a.item(c, 2)], names: [a.name(c, 1), a.name(c, 2)], layers: [a.layer(c, 1), a.layer(c, 2)], "
@@ -238,7 +249,7 @@ def heroes(gear, src):
     h2, index = mp.heroes(gear, src)
     for H in index.values():
         for kind in ('weapon', 'wback'):
-            for v in [v for v in H['layers'].get(kind, {}) if v.startswith(('s_sr_', 's_in_', 's_jh_'))]:
+            for v in [v for v in H['layers'].get(kind, {}) if v.startswith(('s_sr_', 's_in_', 's_jh_', 's_eg_'))]:
                 del H['layers'][kind][v]
     json.dump(index, open(os.path.join(h2, 'index.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     return h2, index
@@ -289,7 +300,7 @@ def worn(gear, src, *argv):
                         'variant': 's_' + key, 'item': item}
                     print(cls, step, item, kind, 'laid cell', meta['cell'], 'bytes', size)
             continue
-        for step in (1, 2):
+        for step in range(1, len(v['items']) + 1):
             item = v['items'][step - 1]
             conf = {'item': item, 'kind': 'weapon', **tune(item)}
             conf['keep'] = body_keep(pal, conf.get('reach'))
@@ -304,8 +315,8 @@ def worn(gear, src, *argv):
                 print('no pixels', cls, item)
                 continue
             sheet, cols, (cw, ch), (L, T), kk = got
-            # 2단이 1단과 같은 그림이면 금빛판
-            if step == 2 and v['items'][0] == v['items'][1]:
+            # 2단이 1단과 같은 그림이면 금빛판 (두 단짜리 세트만)
+            if step == 2 and len(v['items']) == 2 and v['items'][0] == v['items'][1]:
                 sheet = gold(sheet)
             # 연이 그 직업 무기를 안 그리는 서기·걷기·공격 칸에도 이 무기는 보이게 — 칸마다 몸 앞 'f'(뒤를 보면 'b')
             # (costume.js layerOrder의 side; 연이 그리는 칸은 '' = 그 직업 순서 그대로)
@@ -341,16 +352,20 @@ def icons(gear, refdir=None):
         os.remove(os.path.join(out, f))
     ref = fetch_icons.reference(refdir or gear)
     idx, total = {}, 0
+    done = set()
     for cls, v in table().items():
-        for step in (1, 2):
+        for step in range(1, len(v['items']) + 1):
             item, name = v['items'][step - 1], v['icons'][step - 1]
+            if name in done:  # (모든 직업이 같은 무기: 아이콘 하나)
+                continue
+            done.add(name)
             fetch_gear.fetch(raw, item)
             p = os.path.join(raw, item + '.png')
             if not os.path.exists(p):
                 print('no picture:', item)
                 continue
             im = fetch_icons.normalise(Image.open(p).convert('RGBA'), ref)
-            if step == 2:
+            if step == 2 and len(v['items']) == 2:
                 if v['items'][0] == v['items'][1]:
                     im = Image.fromarray(gold(np.asarray(im)))
                 im = glow_icon(im, S['halo'][0], strength=S['halo'][1])

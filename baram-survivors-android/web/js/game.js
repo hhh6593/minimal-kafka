@@ -11,6 +11,7 @@ import { initWar, aiName, aiNameR, AI_TIER_INFO } from './war.js';
 import { mrFixCp, MR, MR_STYLES, mulberry, mrNew, mrAdvance, mrRanks, mrRankMap, mrOnline, mrGet, mrResult, mrNews, mrWeekKeys } from './muhanrank.js'; // 무한장 명예 순위: the roster
 import * as MhS from './muhanseason.js'; // 무한장 시즌제, 주말 토너먼트, 전용 외형
 import { HELMS as HELMS_ALL } from './items.js';
+import { EGG_SIG, EGG_COLLAB } from './items.js'; // 이스터에그 무기 (egg.js)
 import { CAPES as CAPES_ALL } from './capes.js';
 import * as Social from './social.js'; // 함께 사는 세상 (2026-12-09): 천하 소식, 내 소식, 귓속말
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the town's, the companions' words
@@ -2813,6 +2814,7 @@ function applyGear() {
   const have = layers => layers.filter(l => M.fx[l[0]]);
   const fxTint = ws && ws.dress && ws.dress.fxTint || null; // a filter, or one per effect (TAECHO_DRESS)
   p.swing = ws && ws.swing && have(set.hit).length ? { ...ws.swing, hit: have(set.hit), heavy: ws.swing.heavy ? have(set.heavy) : null, tint: fxTint } : null;
+  p.sig = ws && ws.sig && EGG_SIG[ws.sig] ? EGG_SIG[ws.sig] : null; // 콜라보 숨은 무기의 전용 기술 (egg.js)
   p.trail = far && ws && ws.rarity && have(ABYSS_TRAIL.layers).length ? { ...ABYSS_TRAIL, layers: have(ABYSS_TRAIL.layers), tint: fxTint } : null;
 }
 
@@ -2883,6 +2885,36 @@ function gyeokBase() {
 // 격 cooldowns are 연's, a little shorter (×0.6) for a hunt of minutes.
 const GYEOK_CD_K = 0.6;
 
+/** 콜라보 숨은 무기의 전용 기술 (egg.js EGG_SIG): the shape from the hero toward the struck, its pictures along it, and every
+ *  foe inside struck (보이는 것 = 맞는 것). line: len tiles ahead, w wide; cone: r tiles, ±60°; ring: r round the hero; target: r round the struck. */
+function fireSig(S, t) {
+  const p = G.player, ang = Math.atan2(t.ty - p.ty, t.tx - p.tx), ux = Math.cos(ang), uy = Math.sin(ang);
+  const inside = e => {
+    if (S.shape === 'target') return Math.hypot(e.tx - t.tx, e.ty - t.ty) <= S.r;
+    const dx = e.tx - p.tx, dy = e.ty - p.ty, d = Math.hypot(dx, dy);
+    if (S.shape === 'ring') return d <= S.r;
+    if (S.shape === 'cone') return d <= S.r && (d < 0.5 || (dx * ux + dy * uy) / d >= 0.5);
+    const along = dx * ux + dy * uy, side = Math.abs(dx * uy - dy * ux);
+    return along >= -0.5 && along <= S.len && side <= S.w / 2;
+  };
+  const hits = G.enemies.filter(e => e.m && e.hp > 0 && !e.ally && !(e.war && e.team === SIDE) && inside(e));
+  // pictures: along the line (three steps), round the hero (ring), or on the struck
+  if (fxBudget('gyeok', 3)) {
+    const at = S.shape === 'line' ? [0.3, 0.6, 0.9].map(f => [p.x + ux * TILE * S.len * f, p.y + uy * TILE * S.len * f - 18])
+      : S.shape === 'ring' ? [[p.x, p.y - 18]] : S.shape === 'cone' ? [[p.x + ux * TILE * S.r * 0.55, p.y + uy * TILE * S.r * 0.55 - 18]] : [[t.x, t.y - 18]];
+    S.fx.forEach(([id, sc, tint], i) => {
+      if (!M.fx[id]) return;
+      for (const [x, y] of S.shape === 'line' ? at : at.slice(0, 1)) addFx(id, x, y, { scale: sc * ABYSS_FX_K, delay: 0.05 * i, rot: S.shape === 'line' || S.shape === 'cone' ? ang : 0, tint: tint || null });
+    });
+  }
+  if (S.dash) { const n = Math.min(S.dash, S.len); const tx = Math.round(p.tx + ux * n), ty = Math.round(p.ty + uy * n); if (free(tx, ty)) leapTo(tx, ty); }
+  if (S.shout) G.bubble = { text: S.shout, t: G.t };
+  G.shake = Math.max(G.shake || 0, 0.12);
+  G.procHitting = true;
+  for (const e of hits) for (let i = 0; i < (S.hits || 1); i++) hurtEnemy(e, gyeokBase() * S.k);
+  G.procHitting = false;
+  if (!G.sigSaid || G.t - G.sigSaid > 20) { G.sigSaid = G.t; say(`${S.name}!`, 'sys'); }
+}
 /** The wearer struck ('hit') or was struck ('hurt'): each worn 격 may go off. */
 function gyeokProc(on, t) {
   const p = G.player;
@@ -2909,6 +2941,7 @@ function gyeokProc(on, t) {
       for (const [id, sc, dy, dl] of w.heavy) { const [x, y] = at(0.9, dy); addFx(id, x, y, { scale: sc * ABYSS_FX_K, delay: land + dl, tint: fxTintOf(w.tint, id) }); }
     }
   }
+  if (on === 'hit' && p.sig && t && t.m && G.t >= (G.sigAt || 0) && (!p.sig.chance || Math.random() < p.sig.chance)) { G.sigAt = G.t + p.sig.cd; fireSig(p.sig, t); }
   if (!p.gyeoks || !p.gyeoks.length || !t || !t.m) return;
   G.gyeokCd = G.gyeokCd || {};
   for (const g of p.gyeoks) {
@@ -5681,6 +5714,17 @@ function openCraft(sink = null) {
       row(`${specialName(sp, cls.id)} (무기 ${c.pow}등급, 별 없음)`, `${gunSource(c)}, ${sp.opt.text}`, got ? '보유' : '드랍 전용', false, () => {});
     }
   }
+  // 숨은 무기 (콜라보, egg.js): 조합 없음 — 얻기 전에는 「???」와 귀띔만, 얻은 뒤에는 이름과 전용 기술.
+  {
+    head('숨은 무기 (조합 없음, 숨은 조건으로만)');
+    for (const c of EGG_COLLAB) {
+      const sp = SPECIAL[c.id], got = b.includes('sp:' + c.id) || !!(progress.eggGot || {})[c.id];
+      icon = got ? pieceIcon(cls, c.kind, specialBase(sp, cls.id), c.id) || picture(craftPicture(sp, cls.id, 1)) : null;
+      meta = { opt: sp.opt.text, got };
+      if (!got) lock = '숨은 조건';
+      row(got ? `${c.name} (무기 ${c.pow}등급)` : '「???」', got ? `전용 기술: ${EGG_SIG[c.sig].name}, ${sp.opt.text}` : c.hint, got ? '보유' : '숨김', false, () => {});
+    }
+  }
   // 사신수 각인: the 용무기 at 제십 takes one 신수's nature (연's 주작의/청룡의/백호의/현무의 용X제십검).
   const dKey = `weapon:${dragonTier(cls)}`;
   if (b.includes(dKey) && starOf(cls, dKey) >= DRAGON_MAX) {
@@ -5825,7 +5869,7 @@ const forgeKey = e => e.name.replace(/ ★\d+$/, '').replace(/ \(.*\)$/, '');
 // 조합 창 정리 (2026-12-08, 사용자 "조합 장비의 카테고리도 정렬, 투구는 아예 카테고리도 없음"): 20 tabs by where a piece came
 // from (사흉수, 이계, 천축 … 레이드 방어구, 투구 among them) → tabs by the slot it is worn in, each with its sources as headings in
 // the list (forge-sec). A piece's slot is its recipe's kind (kd); a row with none (the 용무기's steps, the 각인, the shops) by its heading.
-const FORGE_TABS = [['무기', /용무기|각인|천상 각성|계열 각성|이계 무기|사신수 무기|심판의낫|심낫류/], ['갑옷', null], ['투구', null], ['방패', /수호신물/], ['망토', /^망토 /],
+const FORGE_TABS = [['무기', /용무기|각인|천상 각성|계열 각성|이계 무기|사신수 무기|심판의낫|심낫류|숨은 무기|화려한 단품/], ['갑옷', null], ['투구', null], ['방패', /수호신물/], ['망토', /^망토 /],
   ['신발', /^신발/], ['강화', /^강화/], ['상점', /상점/]];
 const FORGE_KIND = { weapon: '무기', armor: '갑옷', helmet: '투구', shield: '방패', cape: '망토' };
 function forgeTabOf(sec, kind = null) {
@@ -11380,7 +11424,7 @@ function rollSpecial(e) {
   // (and a smith's piece this place drops itself now and then: armory.js dropFrom)
   // (사흉수·이계 장비의 완성품은 여기서 빠져 전리품(rollGearFind) 한 길로만 — 드문 대박, 이 땅 보스의 스페셜 몫은 그대로)
   const mine0 = SPECIALS.filter(s => (s.src === G.stage.id || (s.craft && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id) && !s.craft.flashy // (화려한 망토: rollCape 따로)
-    && !(/^cr_(sh|ct|in|sr|hm)_/.test(s.id) && !s.craft.egg) && !(s.craft.special && s.craft.sahyung === 'baek') // (용무기 백: rollBaek)
+    && !(/^cr_(sh|ct|in|sr|hm|jh|eg)_/.test(s.id) && !s.craft.egg) && !(s.craft.special && s.craft.sahyung === 'baek') // (용무기 백: rollBaek)
     && (!s.craft.only || s.craft.only.includes(G.cls.id)))) && (s.kind !== 'shield' || hasShield(G.cls.id)));
   // (사흉수 이스터 에그 총: 그 몫의 egg만큼만; 이계의 도시(home)는 제 몫 그대로. 2026-12-06: 이 직업이 그 땅의 다른 스페셜을 다 가졌으면
   //  egg 없이 늘 후보 — 가진 것만 거듭 뜨지 않게)
@@ -11443,7 +11487,7 @@ function rollCityGun(e) {
 // 완성품은 ★`star`로 떨어져(조합은 ★1) 같은 보스를 다시 돌 까닭이 되고, 이미 가진 것이면 그 장비의 별 하나(★5까지; 다 찼으면 겁화 `spare`).
 const GEAR_FIND = { raid: 0.03, boss: 0.015, star: 2, pity: { raid: Infinity, boss: Infinity }, spare: 8 }; // (사용자: 직드랍은 아주 드문 대박 — 천장 없음, 조합이 천장)
 function gearFindPool() {
-  return SPECIALS.filter(s => s.craft && /^cr_(sh|ct|in|sr|hm)_/.test(s.id) && !s.craft.egg && !s.craft.fromDragon && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id)
+  return SPECIALS.filter(s => s.craft && /^cr_(sh|ct|in|sr|hm|jh|eg)_/.test(s.id) && !s.craft.egg && !s.craft.fromDragon && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id)
     && (!s.craft.only || s.craft.only.includes(G.cls.id)) && (s.kind !== 'shield' || hasShield(G.cls.id)));
 }
 function rollGearFind(e, how, force = false) {
@@ -11695,6 +11739,10 @@ function killEnemy(e) {
   const st = qstats();
   st.kills++;
   st.stageKills[G.stage.id] = (st.stageKills[G.stage.id] || 0) + 1;
+  if (!G.war && !G.training) {
+    for (const k of ['oni', 'boar', 'wolf']) if (EGG_STAGES[k].has(G.stage.id)) eggCount(k);
+    if ((e.kind === 'boss' || e.kind === 'mini') && EGG_STAGES.curse.has(G.stage.id)) eggCount('curse');
+  }
   if (e.kind === 'boss' && !e.towerGate) st.bosses[G.stage.id] = (st.bosses[G.stage.id] || 0) + 1;
   G.enemies.splice(at, 1);
   leave(e);
@@ -11867,6 +11915,7 @@ function clearStage() {
     if (mh.length) later(3.6, () => banner(`코디 헤어: ${mh.join(', ')}`));
   } else {
     progress.cleared[G.stage.id] = true;
+    if (EGG_STAGES.reaper.has(G.stage.id)) eggCount('reaper');
     if (/^abyss[234]?$/.test(G.stage.id)) eggCount('hell', ['abyss', 'abyss2', 'abyss3', 'abyss4'].filter(id => progress.cleared[id]).length, true);
     if (G.hunt) Hunt.cleared(); // 사냥 기믹: the slow moment, the 갈림길's spoils
     promote();
@@ -21806,8 +21855,32 @@ function eggCount(key, n = 1, set = false) {
     t2.push(h.title);
     setTimeout(() => { say(`숨은 칭호 「${h.title}」을 얻었습니다! ${titleFxText(h.title)}`, 'warn'); banner(`숨은 칭호: ${h.title}`); audio.play('chest'); }, 1200);
   }
+  // 콜라보 숨은 무기 (egg.js EGG_COLLAB get): its count reached, once
+  const got = (progress.eggGot = progress.eggGot || {});
+  for (const c of EGG_COLLAB) if (c.get.key === key && e[key] >= c.get.need && !got[c.id]) { got[c.id] = true; grantEgg(c); }
   saveJson('bs_progress', progress);
 }
+/** A 콜라보 숨은 무기 found: in a hunt it falls at the hero's feet in a pink beam; elsewhere straight into the bag of the class played. */
+function grantEgg(c) {
+  const sp = SPECIAL[c.id];
+  if (!sp) return;
+  if (G && !G.over && !G.war && G.player) {
+    G.drops.push({ x: G.player.x + 18, y: G.player.y, kind: 'gear', gear: { kind: 'weapon', tier: specialBase(sp, G.cls.id), sp: c.id }, beam: '#ff9ac8' });
+    specialMoment(specialName(sp, G.cls.id), '숨은 무기');
+  } else {
+    const cls = (G && G.cls) || (T && T.cls) || chosenClass || CLASSES[0], b = bag(cls);
+    if (!b.includes('sp:' + c.id)) b.push('sp:' + c.id);
+  }
+  setTimeout(() => { say(`숨은 무기 「${c.name}」을 얻었습니다! 전용 기술: ${EGG_SIG[c.sig].name}`, 'warn'); banner(`숨은 무기: ${c.name}`); audio.play('promote'); }, 900);
+}
+// 콜라보 숨은 무기의 셈 (egg.js의 귀띔과 같게): 도깨비·혈귀의 땅, 멧돼지의 땅, 늑대·들개의 땅에서 쓰러뜨린 수, 저승·지옥 정복, 저주받은 땅의 우두머리
+const EGG_STAGES = {
+  oni: new Set(['goblin', 'haunt', 'yogoe', 'japan', 'skull', 'tagye', 'hwatang', 'hanbing', 'geohae', 'cheolsang', 'sh_grave', 'bg_strange', 'bg_bizarre']),
+  boar: new Set(['pig', 'sr_toham', 'raid_boar']),
+  wolf: new Set(['wolf', 'fox', 'pokyeom', 'zud', 'zud2', 'steppe', 'in_sandstorm']),
+  reaper: new Set(['hwatang', 'hanbing', 'geohae', 'cheolsang', 'sh_afterlife', 'abyss', 'abyss2', 'abyss3', 'abyss4']),
+  curse: new Set(['haunt', 'japan', 'yogoe', 'royal', 'reef', 'wreck', 'gogyun', 'gareung', 'baekdu2', 'baekdu3', 'baekdu4', 'abyss', 'abyss4', 'sr_wolseong', 'bg_bizarre', 'bg_strange', 'raid_gwoe']),
+};
 window.__egg = (key, n, set) => (key ? eggCount(key, n, set) : 0, { egg: progress.egg || {}, titles2: progress.titles2 || [] }); // test
 /** The conquest titles reached (TITLES: one every three grounds). */
 function conquestTitles(cleared = Object.keys(progress.cleared || {}).length) {
@@ -22844,6 +22917,7 @@ function classFlourish(def, skill, st) {
       const spot = dashLand(ahead, true);
       if (spot) {
         G.dashAt = G.t;
+        eggCount('dash');
         // Landing in the crowd, the hero is untouchable for a moment (it chose the fight, not the blows).
         p.inv = Math.max(p.inv, 0.5);
         leapTo(spot[0], spot[1]);
@@ -24522,6 +24596,7 @@ function leaveHunt() {
   if (G && G.training) return leaveTraining();
   if ($('#promo-fx')) { forgeSprites = []; $('#promo-fx').remove(); } // the 승급 의식 goes with the results
   if (G) {
+    if (!G.over && !G.war && !G.dead && !G.cleared && G.t > 20) eggCount('flee'); // (젠이츠의 숨은 무기: 도망친 판)
     if (!G.over) gatherGear();
     record();
     bankGold();
@@ -24919,7 +24994,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
   if (e.code === 'Space') castUlt();
   if (e.code === 'KeyQ') castUtil();
-  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') Hunt.dash(); // 사냥 기믹: 질주
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { if (Hunt.dash() !== false) eggCount('dash'); } // 사냥 기믹: 질주
   if (e.code === 'KeyZ' && G && !G.over && !e.repeat && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) cycleZoom(); // 화면 확대
 });
 addEventListener('keyup', e => keys.delete(e.code));
@@ -28514,7 +28589,7 @@ const toggleAuto = () => {
   }
 };
 $('#opt-auto').onclick = toggleAuto;
-$('#dash-btn').onclick = () => Hunt.dash(); // 사냥 기믹: 질주
+$('#dash-btn').onclick = () => { if (Hunt.dash() !== false) eggCount('dash'); }; // 사냥 기믹: 질주
 // 사냥 기믹: the old four-minute script, kept for comparison (takes effect from the next hunt).
 $('#opt-pace').onclick = () => {
   settings.legacyPace = !settings.legacyPace;
