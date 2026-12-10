@@ -2936,6 +2936,15 @@ function fireSig(S, t) {
       addFx('cs_explode', t.x, t.y - R * 0.35, { ...o, scale: R * 2.2 / 94, delay: 0.3 });
       later(0.3, () => { G.shake = Math.max(G.shake || 0, 0.6); });
     }
+    else if (S.draw === 'onigiri') [-0.6, 0, 0.6].forEach((d, i) => addFx('cs_beast', p.x + ux * TILE * 1.4, p.y + uy * TILE * 1.4 - 20, { ...o, scale: 1.1, rot: ang + d, delay: i * 0.05 }));
+    else if (S.draw === 'purgatory') { const d = TILE * (S.dash || S.len); [0.25, 0.6, 0.95].forEach((f, i) => addFx('cs_flamewave', x0 + ux * d * f, y0 + uy * d * f - 20, { ...o, scale: TILE * S.w / 120, rot: ang, delay: i * 0.06 })); }
+    else if (S.draw === 'sting') [0, 1, 2].forEach(i => addFx('cs_sting', t.x + (i - 1) * 6, t.y - 22 - i * 4, { ...o, scale: 1, delay: i * 0.07 }));
+    else if (S.draw === 'spin') addFx('cs_spin', p.x, p.y - 16, { ...o, scale: TILE * S.r * 2 / 150 });
+    else if (S.draw === 'nyoi') { addFx('cs_zolt', p.x + ux * L / 2, p.y + uy * L / 2 - 22, { ...o, scale: L / 300, rot: ang, tint: 'sepia(1) saturate(6) hue-rotate(-25deg) brightness(1.1)' }); addFx('cs_punch', p.x + ux * L, p.y + uy * L - 22, { ...o, scale: 1.4, delay: 0.15, tint: 'sepia(1) saturate(5) hue-rotate(-10deg)' }); }
+    else if (S.draw === 'compass') { // 술식전개 파괴살 나침: 발밑에 펼쳐지는 푸른 눈꽃 나침반, 둘레의 적마다 연달아 주먹 자국
+      addFx('cs_compass', p.x, p.y - 4, { ...o, scale: TILE * S.r * 2 / 150 });
+      hits.slice(0, 6).forEach((e, i) => { for (let j = 0; j < (S.hits || 1); j++) addFx('cs_punch', e.x + (j - 1) * 8, e.y - 22 - j * 6, { ...o, scale: 1, delay: 0.15 + i * 0.05 + j * 0.09 }); });
+    }
     else if (S.draw === 'ratio') { // 칠삼분할: 맞은 적을 가로지르는 금빛 금(7:3 자리)과 그 자리를 내리치는 둔한 한 방
       const nx = -uy, ny = ux, r = TILE * 0.9, cx = t.x + nx * r * 0.4, cy = t.y + ny * r * 0.4 - 20;
       addFx('cs_zolt', t.x, t.y - 20, { ...o, scale: r * 3.2 / 300, rot: ang + Math.PI / 2, tint: 'sepia(1) saturate(5) hue-rotate(-12deg) brightness(1.6)' });
@@ -11786,8 +11795,10 @@ function killEnemy(e) {
   st.stageKills[G.stage.id] = (st.stageKills[G.stage.id] || 0) + 1;
   if (!G.war && !G.training) {
     for (const k of ['oni', 'boar', 'wolf']) if (EGG_STAGES[k].has(G.stage.id)) eggCount(k);
+    if (G.cls.id === 'warrior' && (G.swordN = (G.swordN || 0) + 1) >= 25) { eggCount('sword', G.swordN); G.swordN = 0; } // (와도 이치몬지: 전사로 쓰러뜨린 수)
     if (G.cls.id === 'monk' && (G.fistN = (G.fistN || 0) + 1) >= 25) { eggCount('fist', G.fistN); G.fistN = 0; } // (아카자의 옷: 격투가로 쓰러뜨린 수, 25마다 셈)
     if ((e.kind === 'boss' || e.kind === 'mini') && EGG_STAGES.curse.has(G.stage.id)) eggCount('curse');
+    if (e.kind === 'boss') eggCount('boss'); else if (e.kind === 'mini') eggCount('giant'); // (렌고쿠·시노부 / 리바이)
   }
   if (e.kind === 'boss' && !e.towerGate) st.bosses[G.stage.id] = (st.bosses[G.stage.id] || 0) + 1;
   G.enemies.splice(at, 1);
@@ -11912,6 +11923,7 @@ function clearStage() {
   G.cleared = true;
   G.clearT = G.t;
   if (!G.training) eggCount('clear'); // (나나미의 칼: 사냥터를 끝까지 마친 수)
+  if (G.stage.id === 'raid_wukong') eggCount('wukong'); // (여의봉: 원숭이 왕 레이드 승리)
   { const h = new Date().getHours(); if (!G.training && h >= 4 && h < 7) eggCount('dawn'); } // (아카츠키 망토: 새벽에 마친 사냥)
   Hunt.note('clear');
   audio.play('win');

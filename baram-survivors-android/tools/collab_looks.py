@@ -39,6 +39,17 @@ LOOKS = {
     '9970011': ('face', '804210', '카카시의 복면', 'navy'),          # 청색 복면: 짙은 쪽빛
     '9970012': ('hair', '934', '카카시의 은발', 'silver'),           # 바람 뻗친 머리: 잿빛 은발
     '9970013': ('helmet', '2803023', '밀짚모자', 'straw'),           # 가을 수확자 밀짚모자: 밀짚빛에 붉은 띠 (루피)
+    # 셋째 묶음 (2026-12-10 사용자 "나머지 목록도 좋은거 같아")
+    '9970014': ('cape', '803689', '염주의 불꽃 하오리', 'capeflame'),   # 해군 제독 망토: 흰 바탕, 자락에 붉은 주황 불꽃 (렌고쿠)
+    '9970015': ('cape', '803689', '대장의 하오리', 'capebleach'),       # 같은 망토: 흰 바탕, 자락에 검은 띠와 흰 마름모 (블리치)
+    '9970016': ('cape', '803689', '마법사의 흰 망토', 'capegold'),      # 같은 망토: 흰 바탕에 금빛 가두리 (프리렌)
+    '9970017': ('armor', '803364', '귀살대 제복', 'corps'),             # 해군 제독 검은 제복: 칠흑에 흰 띠
+    '9970018': ('helmet', '2803037', '멧돼지 탈', 'boar'),              # 흑호 인형탈: 잿빛 쪽빛 멧돼지 털 (이노스케)
+    '9970019': ('hair', '569', '사스케의 머리', 'blackhair'),           # 삐죽 더벅 머리: 푸른빛 도는 검정
+    '9970020': ('hair', '501', '나루토의 머리', 'yellowhair'),          # 삐죽 머리: 노랑
+    '9970021': ('hair', '870', '이타치의 묶은 머리', 'blackhair'),      # 높게 묶은 머리: 검정
+    '9970022': ('hair', '934', '젠이츠의 머리', 'tipped'),              # 바람 뻗친 머리: 노랑, 끝(아래 1/3)은 주황
+    '9970023': ('hair', '855', '렌고쿠의 머리', 'flamehair'),           # 한 가닥 삐쭉 머리: 금빛, 가장자리는 진홍
 }
 
 RAMPS = {
@@ -56,6 +67,12 @@ RAMPS = {
     'silver': [(0.0, (90, 96, 110)), (0.4, (160, 166, 178)), (0.75, (206, 210, 220)), (1.0, (240, 242, 248))],
     'straw': [(0.0, (130, 90, 30)), (0.45, (214, 170, 70)), (0.8, (244, 210, 110)), (1.0, (255, 236, 170))],
     'steel': [(0.0, (110, 116, 130)), (0.5, (186, 192, 204)), (1.0, (246, 248, 252))],
+    'cloak': [(0.0, (150, 152, 164)), (0.4, (214, 216, 224)), (0.8, (244, 244, 248)), (1.0, (255, 255, 255))],
+    'boar': [(0.0, (34, 40, 56)), (0.45, (88, 98, 122)), (0.8, (150, 160, 182)), (1.0, (214, 220, 232))],
+    'blackhair': [(0.0, (6, 8, 16)), (0.5, (22, 26, 44)), (1.0, (70, 80, 120))],
+    'yellowhair': [(0.0, (160, 100, 10)), (0.45, (240, 186, 30)), (0.8, (255, 224, 80)), (1.0, (255, 246, 170))],
+    'orange': [(0.0, (150, 50, 0)), (0.5, (240, 120, 20)), (1.0, (255, 200, 110))],
+    'crimson': [(0.0, (110, 0, 10)), (0.5, (200, 20, 30)), (1.0, (255, 110, 80))],
 }
 
 
@@ -245,6 +262,80 @@ def straw(cell, foot, h):
     return a
 
 
+def _bottom(m, frac):
+    """m의 아래쪽 frac 줄(덩이의 위에서 아래까지 높이에 대한 몫)과, 열마다 덩이 아랫끝까지의 거리."""
+    ys = np.nonzero(m)[0]
+    if len(ys) < 4:
+        return np.zeros_like(m), None
+    y0, y1 = ys.min(), ys.max()
+    yy = np.arange(m.shape[0])[:, None] + np.zeros(m.shape)
+    return m & (yy >= y1 - (y1 - y0) * frac), yy
+
+
+def cape_hem(cell, foot, h, mode):
+    """흰 망토 셋: capeflame(자락에 불꽃 혀), capebleach(자락 검은 띠에 흰 마름모), capegold(금빛 가두리)."""
+    a = recolor(cell, RAMPS['cloak'], keep_skin=False)
+    c = cell.astype(float)
+    m = (c[..., 3] > 0) & ~outline(c[..., :3])
+    if mode == 'capegold':
+        from scipy.ndimage import binary_erosion
+        edge = m & ~binary_erosion(m)
+        a[edge, :3] = (232, 184, 64)
+        return a
+    ys, xs = np.nonzero(m)
+    if len(ys) < 4:
+        return a
+    y0, y1 = ys.min(), ys.max()
+    H = y1 - y0 + 1
+    yy, xx = np.mgrid[0:m.shape[0], 0:m.shape[1]]
+    if mode == 'capeflame':
+        # 자락 위로 열마다 출렁이는 불꽃 혀 (높이 H의 20~42%), 아래는 진홍 · 가운데 주황 · 혀끝 노랑
+        top = y1 - H * (0.2 + 0.22 * (0.5 + 0.5 * np.sin(xx * 1.3) * np.cos(xx * 0.55)))
+        f = m & (yy >= top)
+        t = np.clip((yy - top) / np.maximum(y1 - top, 1), 0, 1)
+        a[f & (t < 0.3), :3] = (255, 214, 60)
+        a[f & (t >= 0.3) & (t < 0.65), :3] = (246, 120, 24)
+        a[f & (t >= 0.65), :3] = (200, 28, 30)
+        return a
+    band = m & (yy >= y1 - H * 0.2)
+    l = norm_l(lum(c[..., :3]), band)
+    a[band, :3] = ramp(l[band], RAMPS['black'])
+    dia = band & ((np.abs((xx % 6) - 2.5) + np.abs((yy - (y1 - H * 0.1)))) < 2.0)
+    a[dia, :3] = (240, 240, 244)
+    return a
+
+
+def corps(cell, foot, h):
+    c = cell.astype(float)
+    hh, s = hue_sat(c[..., :3])
+    alpha = c[..., 3] > 0
+    skin, line = is_skin(c[..., :3]), outline(c[..., :3])
+    belt = alpha & ~skin & ~line & (hh > 15) & (hh < 50) & (s > 0.3)
+    a = recolor(cell, RAMPS['black'])
+    a[belt, :3] = (238, 238, 242)
+    return a
+
+
+def hair_split(cell, mode):
+    """tipped: 노란 머리 아래 1/3 주황 (젠이츠). flamehair: 금빛 머리 가장자리 두 겹 진홍 (렌고쿠)."""
+    c = cell.astype(float)
+    m = (c[..., 3] > 0) & ~outline(c[..., :3])
+    l = norm_l(lum(c[..., :3]), m)
+    a = c.copy()
+    if not m.any():
+        return cell
+    a[m, :3] = ramp(l[m], RAMPS['yellowhair'])
+    if mode == 'tipped':
+        low, _ = _bottom(m, 0.33)
+        a[low, :3] = ramp(l[low], RAMPS['orange'])
+    else:
+        from scipy.ndimage import binary_erosion
+        al = c[..., 3] > 0
+        rim = m & ~binary_erosion(al, iterations=2)
+        a[rim, :3] = ramp(l[rim], RAMPS['crimson'])
+    return a.astype(np.uint8)
+
+
 def transform(sheet, meta, how):
     cols, cw, ch, fx, fy = meta[1], meta[2], meta[3], meta[4], meta[5]
     arr = np.asarray(sheet.convert('RGBA')).copy()
@@ -266,6 +357,12 @@ def transform(sheet, meta, how):
                 out = globals()[how](cell, (fx, fy), h)
             elif how == 'leaf':
                 out = leaf(cell, (fx, fy), h, r)
+            elif how in ('capeflame', 'capebleach', 'capegold'):
+                out = cape_hem(cell, (fx, fy), h, how)
+            elif how == 'corps':
+                out = corps(cell, (fx, fy), h)
+            elif how in ('tipped', 'flamehair'):
+                out = hair_split(cell, how)
             else:
                 out = recolor(cell, RAMPS[how], keep_skin=(how != 'black'))
             arr[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw] = out
@@ -286,6 +383,12 @@ def icon_of(src, how):
         return Image.fromarray(globals()[how](im, (im.shape[1] / 2, ys.max()), ys.max() - ys.min()))
     if how == 'leaf':
         return Image.fromarray(leaf(im, None, 0, 0))
+    if how in ('capeflame', 'capebleach', 'capegold'):
+        return Image.fromarray(cape_hem(im, None, 0, how))
+    if how == 'corps':
+        return Image.fromarray(corps(im, None, 0))
+    if how in ('tipped', 'flamehair'):
+        return Image.fromarray(hair_split(im, how))
     return Image.fromarray(recolor(im, RAMPS[how], keep_skin=(how != 'black')))
 
 

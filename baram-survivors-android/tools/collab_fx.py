@@ -151,6 +151,7 @@ YELLOW = [(0, (220, 140, 0)), (0.6, (255, 210, 30)), (1, (255, 246, 160))]
 SILVER = [(0, (90, 96, 110)), (0.5, (190, 198, 214)), (1, (255, 255, 255))]
 WATER = [(0, (20, 70, 190)), (0.6, (50, 130, 245)), (0.9, (150, 210, 255)), (1, (235, 248, 255))]
 MOON = [(0, (30, 90, 210)), (0.55, (140, 200, 255)), (1, (255, 255, 255))]
+BLUEFIRE = [(0, (10, 40, 160)), (0.45, (40, 140, 255)), (0.8, (140, 230, 255)), (1, (240, 255, 255))]
 BLACKRED = [(0, (235, 20, 34)), (0.55, (170, 0, 20)), (0.85, (24, 0, 6)), (1, (6, 0, 2))]
 
 
@@ -182,6 +183,59 @@ def build_all(gear):
     lc[..., 3] *= 0.8
     out['ca_moon'] = fit([rot(lc, i * 7.5) for i in range(12)], 92, up=1.0), 70, True, {'ky': 0.5}
     out['ca_crimson'] = aura('001_fire.gif', CRIMSON, False)  # 메구밍 (붉은 폭렬 마력)
+    # 아카자: 푸른 불꽃 투기 (같은 불꽃 오라를 푸른 띠로)
+    out['ca_bluefire'] = aura('001_fire.gif', BLUEFIRE, False)
+    # 아카자 술식전개 파괴살 나침: 발밑의 눈꽃 나침반 — Particle Pack magic_03(네 바늘 고리)에 star_07(여덟 갈래)을 겹쳐
+    # 열두 갈래 눈꽃처럼, 푸른 띠로 칠해 펼쳐지며 돌다 사라짐 (Kenney, CC0)
+    kp = os.path.join(MO, 'kenney-particle/x/PNG')
+    mg = black_to_alpha(png(os.path.join(kp, 'magic_03.png')), 1.2)
+    st = black_to_alpha(png(os.path.join(kp, 'star_07.png')), 1.2)
+    st = np.asarray(Image.fromarray(st.clip(0, 255).astype(np.uint8)).resize(mg.shape[1::-1]), float)
+    def crot(a, deg):  # (돌려도 크기 그대로: 가운데 자르기)
+        r = rot(a, deg)
+        h, w = a.shape[:2]
+        y0, x0 = (r.shape[0] - h) // 2, (r.shape[1] - w) // 2
+        return r[y0:y0 + h, x0:x0 + w]
+    snow = gmap(over(mg, crot(st, 15)), BLUEFIRE, True)
+    seq = []
+    for i in range(10):
+        f = min(1.0, 0.45 + i * 0.12)
+        c = crot(snow, i * 6)
+        h, w = c.shape[:2]
+        big = np.asarray(Image.fromarray(c.clip(0, 255).astype(np.uint8)).resize((max(2, int(w * f)), max(2, int(h * f)))), float)
+        pad = np.zeros_like(c)
+        y0, x0 = (h - big.shape[0]) // 2, (w - big.shape[1]) // 2
+        pad[y0:y0 + big.shape[0], x0:x0 + big.shape[1]] = big
+        seq.append(pad)
+    out['cs_compass'] = fit(seq + fade(seq[-1], 3), 150, up=1.0), 55, True, {'ky': 0.5}
+    # 파괴살 주먹 자국: star_08 번쩍임이 커졌다 꺼짐 (푸른 띠)
+    sp = gmap(black_to_alpha(png(os.path.join(kp, 'star_08.png')), 1.2), BLUEFIRE, True)
+    pk = []
+    for f in (0.4, 0.75, 1.0, 0.85, 0.6):
+        h, w = sp.shape[:2]
+        b = np.asarray(Image.fromarray(sp.clip(0, 255).astype(np.uint8)).resize((max(2, int(w * f)), max(2, int(h * f)))), float)
+        pad = np.zeros_like(sp)
+        pad[(h - b.shape[0]) // 2:(h - b.shape[0]) // 2 + b.shape[0], (w - b.shape[1]) // 2:(w - b.shape[1]) // 2 + b.shape[1]] = b
+        pk.append(pad)
+    out['cs_punch'] = fit(pk + fade(pk[-1], 2), 64, up=1.0), 45, True, {}
+    # 렌고쿠 연옥: 물의 호흡과 같은 휘몰아치는 물줄기 시트를 불꽃 띠로 (Water Magic Effect, Cethiel, CC0)
+    wd2 = os.path.join(MO, 'water-magic-effect/x')
+    fw = [gmap(png(os.path.join(wd2, g, f'Water__0{i}.png')), FLAME, True) for g in ('03', '04') for i in range(1, 6)]
+    out['cs_flamewave'] = fit(fw + fade(fw[-1], 2), 170, up=1.0), 55, True, {}
+    # 시노부 접무: 보랏빛 바늘 번쩍임 (Particle Pack star_06, Kenney)
+    PURPLE = [(0, (60, 10, 120)), (0.5, (170, 90, 230)), (1, (245, 225, 255))]
+    sg = gmap(black_to_alpha(png(os.path.join(kp, 'star_06.png')), 1.2), PURPLE, True)
+    sq = []
+    for f in (0.5, 1.0, 0.8, 0.55):
+        h, w = sg.shape[:2]
+        b = np.asarray(Image.fromarray(sg.clip(0, 255).astype(np.uint8)).resize((max(2, int(w * f)), max(2, int(h * f)))), float)
+        pad = np.zeros_like(sg)
+        pad[(h - b.shape[0]) // 2:(h - b.shape[0]) // 2 + b.shape[0], (w - b.shape[1]) // 2:(w - b.shape[1]) // 2 + b.shape[1]] = b
+        sq.append(pad)
+    out['cs_sting'] = fit(sq + fade(sq[-1], 2), 72, up=1.0), 45, True, {}
+    # 리바이 회전 베기: 은빛 소용돌이 (Particle Pack twirl_02, Kenney), 돌며 사라짐
+    tw = gmap(black_to_alpha(png(os.path.join(kp, 'twirl_02.png')), 1.2), STEEL, True)
+    out['cs_spin'] = fit([crot(tw, -i * 30) for i in range(8)] + fade(crot(tw, -240), 3), 150, up=1.0), 40, True, {'ky': 0.6}
 
     # ---- 물의 호흡: 물줄기가 휘몰아 베고 소용돌이로 (Water Magic Effect 03·04, Cethiel, CC0; 제 물빛 그대로) ----
     wd = os.path.join(MO, 'water-magic-effect/x')

@@ -35,6 +35,12 @@ export const EGG_AURA = {
   kokusen: { fx: 'ca_redbolt', style: 'bolt', color: '200,20,30', mote: '20,0,8', core: '255,60,60', dark: true }, // 흑섬: 검은 번개에 붉은 테
   fuuma: { fx: 'ca_steel', style: 'sharp', color: '150,160,180', mote: '230,236,248', core: '255,255,255' },
   frieren: { fx: 'ca_moon', style: 'wind', color: '170,210,255', mote: '230,240,255', core: '255,255,255' },     // 발밑에서 도는 흰 푸른 마법진
+  zoro: { fx: 'ca_steel', style: 'sharp', color: '60,170,90', mote: '200,255,210', core: '255,255,255' },        // 초록 칼바람
+  rengoku: { fx: 'ca_fire', style: 'fire', color: '255,110,20', mote: '255,200,60', core: '255,240,190' },       // 염의 호흡
+  shinobu: { fx: 'ca_sharp', style: 'wind', color: '170,110,230', mote: '230,200,255', core: '255,255,255' },     // 나비 같은 보랏빛
+  levi: { fx: 'ca_steel', style: 'sharp', color: '150,160,180', mote: '230,236,248', core: '255,255,255' },
+  nyoi: { fx: 'ca_wind', style: 'wind', color: '255,200,60', mote: '255,236,160', core: '255,255,240' },         // 근두운 같은 금빛
+  hakai: { fx: 'ca_bluefire', style: 'fire', color: '40,140,255', mote: '140,230,255', core: '230,255,255' },   // 아카자: 푸른 불꽃 투기
   nanami: { fx: 'ca_steel', style: 'sharp', color: '230,200,120', mote: '255,236,170', core: '255,255,240' },   // 무딘 칼의 누런 칼바람
   megumin: { fx: 'ca_crimson', style: 'fire', color: '230,40,30', mote: '255,150,90', core: '255,236,210' },    // 붉은 폭렬 마력
 };
@@ -49,6 +55,12 @@ export const EGG_SIG = {
   zoltraak: { name: '졸트라크', shape: 'line', len: 9, w: 1.2, k: 4.4, cd: 6, draw: 'zoltraak', fx: [] },
   explosion: { name: '익스플로전', shape: 'target', r: 3.4, k: 7.5, cd: 15, draw: 'explosion', fx: [], shout: '익스플로전!' },
   ratio: { name: '십획주법, 칠 대 삼', shape: 'target', r: 1.2, k: 5.2, cd: 6, draw: 'ratio', fx: [], overtime: 480, shout: '칠 대 삼.' },
+  compass: { name: '술식전개 파괴살 나침', shape: 'ring', r: 2.4, k: 2.0, hits: 3, cd: 5, draw: 'compass', fx: [], shout: '파괴살!' },
+  onigiri: { name: '삼도류 오니기리', shape: 'cone', r: 2.6, k: 3.6, cd: 6, draw: 'onigiri', fx: [], shout: '삼도류, 오니기리!' },
+  purgatory: { name: '염의 호흡 오의, 연옥', shape: 'line', len: 7, w: 2.4, k: 4.8, cd: 9, dash: 4, draw: 'purgatory', fx: [], shout: '연옥!' },
+  sting: { name: '충의 호흡, 접무 장난', shape: 'target', r: 0.8, k: 2.6, cd: 2.5, draw: 'sting', fx: [] },
+  spin: { name: '회전 베기', shape: 'ring', r: 2.2, k: 2.2, hits: 2, cd: 4, draw: 'spin', fx: [] },
+  nyoi: { name: '늘어나라 여의봉', shape: 'line', len: 11, w: 1.2, k: 4.0, cd: 7, draw: 'nyoi', fx: [], shout: '늘어나라, 여의봉!' },
   fuuma: { name: '풍마수리검 회전 베기', shape: 'ring', r: 2.6, k: 2.8, cd: 5, draw: 'fuuma', fx: [] },
   tuna: { name: '참치 내려치기', shape: 'target', r: 1.4, k: 2.2, cd: 4, fx: [['k_mk_quake', 0.9, BLUE]], shout: '참치!' },
 };
@@ -85,6 +97,22 @@ export const EGG_COLLAB = [
   // 이 멋진 세계에 축복을! (마법 지팡이)
   collab('megumin', '메구밍의 지팡이', "GM천마천사장", 'explosion', 'power', { key: 'ult', need: 100 },
     '"필살기를 백 번 터뜨린 자는, 하루 한 번 크게 터뜨리고 쓰러진다는 마법사의 지팡이를 얻는다지. 폭렬!"'),
+  collab('hakai', '아카자의 파괴살 권갑', '백운권갑', 'compass', 'haste', { key: 'fist', need: 3000 },
+    '"맨주먹의 격투가로 삼천을 쓰러뜨리면, 푸른 불꽃이 이는 권갑이 주먹에 감긴다지. 발밑에 눈꽃 같은 나침반이 펼쳐지면 사방을 연달아 친다더군."'),
+  // 원피스
+  collab('zoro', '와도 이치몬지', '앵화월도9성', 'onigiri', 'power', { key: 'sword', need: 5000 },
+    '"칼잡이 전사로 오천을 베면, 흰 칼집의 곧은 칼이 손에 닿는다지. 세 자루를 한꺼번에 휘두른다나. 길은 자주 잃는다더군."'),
+  // 귀멸의 칼날 (염주)
+  collab('rengoku', '렌고쿠의 불꽃 일륜도', '앵화월도9성', 'purgatory', 'boss', { key: 'boss', need: 500 },
+    '"우두머리를 오백 번 쓰러뜨린 자는, 불꽃 날밑의 붉은 칼을 받는다 하오. 마음을 불태우라!"'),
+  collab('shinobu', '시노부의 찌르는 일륜도', '앵화월도9성', 'sting', 'haste', { key: 'boss', need: 200 },
+    '"우두머리를 이백 번 쓰러뜨리면, 나비 날밑을 단 바늘 같은 칼을 얻는다지. 목은 못 베어도 독으로 찌른다나."'),
+  // 진격의 거인
+  collab('levi', '입체기동 칼날', '앵화월도9성', 'spin', 'speed', { key: 'giant', need: 300 },
+    '"덩치 큰 우두머리 졸개를 삼백 번 쓰러뜨린 자에게, 꺾어 쓰는 네모난 칼날이 쥐어진다 하오. 빙글 돌며 벤다지."'),
+  // 서유기
+  collab('nyoi', '여의봉', '반룡곤', 'nyoi', 'life', { key: 'wukong', need: 10 },
+    '"원숭이 왕을 열 번 이긴 자는, 늘었다 줄었다 하는 금테 두른 붉은 봉을 얻는다 하오."'),
   // 주술회전
   collab('nanami', '나나미의 둔도', '앵화월도9성', 'ratio', 'guard', { key: 'clear', need: 73 },
     '"사냥터를 일흔세 번 끝까지 마치고 칼같이 돌아간 자는, 땡땡이 천을 감은 무딘 칼을 받는다지. 적을 칠 대 삼으로 갈라 그 자리를 친다더군. 오래 싸울수록 세진다나."'),
@@ -143,5 +171,24 @@ export const EGG_LOOKS = [
     hint: '"천오백 번 달려 나간 자는, 얼굴을 반쯤 가린 은발의 스승처럼 된다지. 남의 기술을 베낀다나."' },
   { key: 'luffy', name: '밀짚모자', ids: ['9970013'], get: { key: 'meal', need: 100 },
     hint: '"주막에서 백 상을 비우고도 고기를 더 찾는 자에게, 붉은 띠를 두른 밀짚모자가 씌워진다 하오."' },
+  // 셋째 묶음 (사용자 "나머지 목록도 좋은거 같아")
+  { key: 'rengoku_l', name: '염주의 불꽃 하오리와 머리', ids: ['9970014', '9970023'], get: { key: 'boss', need: 500 },
+    hint: '"우두머리를 오백 번 쓰러뜨린 자의 어깨에는, 자락에 불꽃이 이는 흰 겉옷이 걸린다 하오."' },
+  { key: 'bleach_l', name: '대장의 하오리', ids: ['9970015'], get: { key: 'reaper', need: 10 },
+    hint: '"저승의 명부를 열 번 정복한 사신은, 자락에 검은 띠를 두른 흰 겉옷을 입는다네."' },
+  { key: 'frieren_l', name: '마법사의 흰 망토', ids: ['9970016'], get: { key: 'treasure', need: 100 },
+    hint: '"보물을 쫓는 마법사는 금빛 가두리의 흰 망토를 두른다지."' },
+  { key: 'corps', name: '귀살대 제복', ids: ['9970017'], get: { key: 'oni', need: 1000 },
+    hint: '"혈귀를 천 베면 흰 띠를 맨 검은 제복이 주어진다 하오."' },
+  { key: 'inosuke_l', name: '멧돼지 탈', ids: ['9970018'], get: { key: 'boar', need: 1500 },
+    hint: '"멧돼지를 천오백 마리 쓰러뜨리면 그 머리를 뒤집어쓰게 된다지. 저돌맹진!"' },
+  { key: 'naruto_h', name: '나루토의 머리', ids: ['9970020'], get: { key: 'dash', need: 500 },
+    hint: '"오백 번 달려 나간 닌자의 머리는 노랗게 뻗친다 하오."' },
+  { key: 'sasuke_h', name: '사스케의 머리', ids: ['9970019'], get: { key: 'dash', need: 1000 },
+    hint: '"천 번 달려 나간 자의 머리는 검고 뒤로 삐죽 선다지."' },
+  { key: 'itachi_h', name: '이타치의 묶은 머리', ids: ['9970021'], get: { key: 'dawn', need: 7 },
+    hint: '"새벽의 무리에는 검은 머리를 묶은 형도 있었다 하오."' },
+  { key: 'zenitsu_hair', name: '젠이츠의 머리', ids: ['9970022'], get: { key: 'flee', need: 30 },
+    hint: '"벼락 맞고 노랗게 바랜 머리, 끝은 주황이라지."' },
 ];
 export const EGG_LOOK_IDS = new Set(EGG_LOOKS.flatMap(l => l.ids));

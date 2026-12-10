@@ -19,6 +19,11 @@ PALS = {
     'frieren': {'M': (128, 40, 44), 'm': (84, 24, 30), 'O': (232, 184, 64), 'W': (240, 242, 248), 'w': (176, 182, 198),
                 'R': (220, 28, 40), 'r': (140, 10, 22), 'h': (255, 190, 190), 'B': (206, 30, 44)},
     'megumin': {'N': (120, 76, 42), 'n': (76, 46, 26), 'O': (232, 184, 64), 'R': (230, 40, 30), 'r': (150, 16, 12), 'h': (255, 200, 170)},
+    'zoro': {'O': (232, 184, 64), 'o': (150, 104, 20), 'W': (244, 242, 236)},
+    'rengoku': {'Y': (255, 226, 80), 'O': (246, 136, 24), 'R': (206, 36, 28), 'r': (170, 30, 30), 'y': (255, 214, 140), 'W': (244, 240, 232)},
+    'shinobu': {'B': (40, 52, 96), 'b': (70, 86, 140), 'P': (150, 80, 200), 'G': (60, 190, 150), 'g': (30, 120, 96), 'V': (170, 110, 220)},
+    'levi': {},
+    'nyoi': {'O': (240, 190, 60), 'o': (160, 110, 20), 'R': (200, 30, 30), 'r': (130, 16, 20)},
     'tessaiga': {'F': (255, 254, 248), 'f': (222, 214, 196), 'h': (170, 158, 136),
                  'B': (30, 32, 52), 'b': (226, 224, 216)},
 }
@@ -125,11 +130,62 @@ NANAMI = [
     "........................................",
 ]
 
+# 조로 와도 이치몬지: 흰 끈 손잡이에 검은 마름모, 금빛 둥근 날밑, 곧은 은빛 칼날.
+ZORO = [
+    "............................................",
+    "...........Oo...............................",
+    "WKWWKWWKWWKOoSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.",
+    "KWWKWWKWWKWOosssSsssSsssSsssSsssSsssSsssSsss",
+    "WWKWWKWWKWWOoggggggggggggggggggggggggggggg..",
+    "...........Oo...............................",
+    "............................................",
+]
+# 렌고쿠: 흰 끈 손잡이, 불꽃 날밑(노랑·주황·진홍 혀), 붉은 주황 칼날에 밝은 날선, 밑동의 글자 자리.
+RENGOKU = [
+    "..........Y.................................",
+    "..........OO................................",
+    "..........ROR...............................",
+    "rWWrWWrWWrROROOOOOOOOOOOOOOOOOOOOOOOOOOOOOO.",
+    "WWrWWrWWrWRORRRKRKRKRRRRRRRRRRRRRRRRRRRRRRRR",
+    "WrWWrWWrWWRORyyyyyyyyyyyyyyyyyyyyyyyyyyyyy..",
+    "..........ROR...............................",
+    "..........OO................................",
+    "..........Y.................................",
+]
+# 시노부: 쪽빛 손잡이, 마름모꼴 나비 날밑(녹색 가운데, 보라 날개), 가는 바늘 칼날(녹색에서 보라로).
+SHINOBU = [
+    "..........P.................................",
+    ".........PPP................................",
+    "bBbBbBbBbGGGgggggggggggg....................",
+    "BbBbBbBbBGGGGGGGGGGGGGGGGGGVVVVVVVVVVVVVSSSs",
+    "bBbBbBbBbGGG................................",
+    ".........PPP................................",
+    "..........P.................................",
+]
+# 리바이(진격의 거인 입체기동 칼날): 검은 손잡이와 잿빛 방아쇠, 날밑 없이 넓은 네모 은빛 날에 다섯 칸마다 꺾는 금.
+LEVI = [
+    "............................................",
+    ".........gSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.",
+    "KKKKKKKKKKSSSSgSSSSgSSSSgSSSSgSSSSgSSSSgSSSS",
+    "kkkkkkkkkkSSSSgSSSSgSSSSgSSSSgSSSSgSSSSgSSSS",
+    "KKKKKKKKKKssssssssssssssssssssssssssssssssss",
+    "......gg.g..................................",
+    "............................................",
+]
+# 여의봉: 붉은 봉, 두 끝에 금빛 고리.
+NYOI = [
+    "....o..................................o....",
+    "OOOOoRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRoOOOO",
+    "OOOOoRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRoOOOO",
+    "ooooorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrooooo",
+    "....o..................................o....",
+]
+
 # 날밑(손잡이가 끝나고 칼날이 시작하는 곳) 가운데 칸: 바탕 무기의 날밑 자리에 이 칸을 맞춤 (collab_restyle.decorate)
-GUARD = {'nanami': 11, 'tanjiro': 13, 'zenitsu': 13, 'inosuke': 12, 'zangetsu': 11, 'tessaiga': 12}
+GUARD = {'zoro': 12, 'rengoku': 11, 'shinobu': 10, 'levi': 10, 'nanami': 11, 'tanjiro': 13, 'zenitsu': 13, 'inosuke': 12, 'zangetsu': 11, 'tessaiga': 12}
 
 SPRITES = {'tanjiro': TANJIRO, 'zenitsu': ZENITSU, 'inosuke': INOSUKE,
-           'zangetsu': ZANGETSU, 'tessaiga': TESSAIGA, 'frieren': FRIEREN, 'megumin': MEGUMIN, 'nanami': NANAMI}
+           'zangetsu': ZANGETSU, 'tessaiga': TESSAIGA, 'frieren': FRIEREN, 'megumin': MEGUMIN, 'nanami': NANAMI, 'zoro': ZORO, 'rengoku': RENGOKU, 'shinobu': SHINOBU, 'levi': LEVI, 'nyoi': NYOI}
 
 
 def sprite(key):
