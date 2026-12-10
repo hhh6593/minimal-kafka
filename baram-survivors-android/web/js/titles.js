@@ -115,7 +115,28 @@ export const TITLE_FX = {
   '명예로운 승부사': { look: 'gold', from: '무한장 명예 등급', fx: { muhan: 0.06 } },
   '전투의 악귀': { look: 'blood', from: '무한장 명예 등급', fx: { muhan: 0.07 } },
   '무한장의 패자': { look: 'tiger', from: '무한장 명예 등급', fx: { muhan: 0.08 } },
+  // 숨은 칭호 (HIDDEN_TITLES 아래): 이상한 짓을 오래 한 사람에게만
+  '거지의 벗': { look: 'ink', from: '숨은 칭호', fx: { drop: 0.04 } },
+  '주막 단골': { look: 'rose', from: '숨은 칭호', fx: { gold: 0.04 } },
+  '황금을 쫓는 자': { look: 'gold', from: '숨은 칭호', fx: { gold: 0.06 } },
+  '잠수의 달인': { look: 'plain', from: '숨은 칭호', fx: { exp: 0.02 } },
+  '칠전팔기': { look: 'ink', from: '숨은 칭호', fx: { huntDmg: 0.04 } },
+  '음매': { look: 'frost', from: '숨은 칭호', fx: { bossDmg: 0.04 } },
+  '지옥 순례자': { look: 'blood', from: '숨은 칭호', fx: { dmg: 0.04 } },
 };
+
+// 숨은 칭호 (2026-12-10 사용자 "이스터에그적 요소도 게임성 확인할것"): 숨은 것이 끝없는 지옥 줄(맨 끝)에만 몰려 있어서, 처음부터 할 수 있는
+// 엉뚱한 짓에도 작은 보상을. 칭호 창 「아직 없는 칭호」에 「???」와 옛 바람 말투의 귀띔(참인 것만)으로 보이고, 얻는 순간 띠와 외침.
+// key: game.js eggCount가 세는 것. 효과는 다른 칭호처럼 작게(+2~6%).
+export const HIDDEN_TITLES = [
+  { title: '거지의 벗', key: 'alms', need: 20, hint: '"국내성 거지는 스무 번 적선한 이를 벗이라 부른다더군."' },
+  { title: '주막 단골', key: 'meal', need: 30, hint: '"주막에서 서른 상을 비운 손님은 주모가 이름을 외운다오."' },
+  { title: '황금을 쫓는 자', key: 'treasure', need: 30, hint: '"보물을 지고 달아나는 놈들, 서른을 잡으면 금빛이 몸에 밴다 하네."' },
+  { title: '잠수의 달인', key: 'idle', need: 1, hint: '"마을 한가운데서 세 각(3분) 동안 꼼짝 않는 자가 있다던데… 무슨 수련인지."' },
+  { title: '칠전팔기', key: 'death', need: 77, hint: '"일흔일곱 번 유령이 되고도 일어선 자, 그런 이는 쉬이 쓰러지지 않지."' },
+  { title: '음매', key: 'cow', need: 10, hint: '"없다는 들판의 소 왕을 열 번 눕힌 자가 있다지. 음매."' },
+  { title: '지옥 순례자', key: 'hell', need: 4, hint: '"끝없는 지옥 네 층을 모두 정복한 자만이 받는 이름이 있다네."' },
+];
 
 /** A title's definition (one not in the table, as an AI's own: its look given, no effect). */
 export function titleDef(t) {

@@ -26,7 +26,7 @@ import { drawMotionFx } from './spellfx.js'; // 무기와 옷의 마법·공격 
 import { CAPE_DROP, CAPE_GLOW } from './capes.js'; // 화려한 망토 (2026-11-29): 보스 드랍·위 단계의 빛
 import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, guildOf, raidAffixLine } from './league.js';
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
-import { TITLE_FX, TITLE_LOOK, FX_KIND, titleDef, titleLook, titleFxText, titleK, titleHtml, AI_TITLES } from './titles.js';
+import { TITLE_FX, TITLE_LOOK, FX_KIND, titleDef, titleLook, titleFxText, titleK, titleHtml, AI_TITLES, HIDDEN_TITLES } from './titles.js';
 import { CODEX_REGIONS, CODEX_NEED, CODEX_STEPS, CODEX_MILES, codexStars, codexStep } from './codex.js'; // 요괴 도감 (docs/9cha_rules.md) // 칭호: 모양, 효과 (docs/9cha_rules.md 칭호)
 import { initCostume, bindCoordi, openCoordi, wornCostume, mpLookHow, mpLookUnlock, KINDS as COS_KINDS, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, dropDyed, releaseCostume, aiCostume } from './costume.js';
 import {
@@ -2154,7 +2154,7 @@ function startRun(cls, stage, training = false) {
   G.meta0 = training ? null : metaSnap(); // the results say what this hunt moved (pkg C)
   // 주막 상차림: eaten now, on a hunting ground or a raid (applyGear, bankGold)
   G.meal = !training && !stage.war ? innMeal() : null;
-  if (G.meal) { delete progress.meal; saveJson('bs_progress', progress); }
+  if (G.meal) { delete progress.meal; saveJson('bs_progress', progress); eggCount('meal'); }
   G.player.x = TILE / 2;
   G.player.y = TILE - 6;
   heroTile();
@@ -11514,8 +11514,8 @@ window.__capeDrop = (n = 0) => {
 };
 
 /**
- * 끝없는 지옥's weapons (items.js rollAbyssItem): 고유 only, and rare: the boss a third of the time
- * (the 소 왕 always, his own horn), a leader one in ten, a champion one in a hundred; the rest none.
+ * 끝없는 지옥's weapons (items.js rollAbyssItem): 고유 only, and rare: the boss one in twenty (sure on the 25th; the 소 왕
+ * always, his own horn), a leader 1.5%, a champion 0.15% (ABYSS_DROP); the rest none. items.js HIDDEN_HINTS say the same.
  */
 // ---- abyss drop rates (retune here) ----
 // (Was boss 35%, mini 10%, champ 1%: about 0.64 uniques a hunt, every unique within a few dozen
@@ -11574,6 +11574,7 @@ window.__baekRoll = (n = 0) => {
 const ABYSS_PITY = { unique: 25, taecho: 30 };
 function rollAbyss(e) {
   const cowKing = G.stage.id === 'cow' && e.kind === 'boss';
+  if (cowKing) eggCount('cow');
   const lord = e.kind === 'boss' && (cowKing || G.stage.id === 'abyss4');
   const tcDue = lord && (progress.tcDry || 0) + 1 >= ABYSS_PITY.taecho;
   const abDue = e.kind === 'boss' && !cowKing && (progress.abDry || 0) + 1 >= ABYSS_PITY.unique;
@@ -11739,6 +11740,7 @@ function killEnemy(e) {
     G.drops.push({ x: e.x, y: e.y, kind: 'chest' });
     for (let i = 0; i < 6; i++) G.drops.push({ x: e.x + (i % 3 - 1) * 20, y: e.y + (i < 3 ? -14 : 14), kind: 'coin' });
     say('보물을 지닌 몬스터를 잡았습니다!');
+    eggCount('treasure');
     later(0.25, () => pullLoot());
   } else if (e.kind === 'boss' && e.towerGate) {
     towerGateDown(e);
@@ -11865,6 +11867,7 @@ function clearStage() {
     if (mh.length) later(3.6, () => banner(`코디 헤어: ${mh.join(', ')}`));
   } else {
     progress.cleared[G.stage.id] = true;
+    if (/^abyss[234]?$/.test(G.stage.id)) eggCount('hell', ['abyss', 'abyss2', 'abyss3', 'abyss4'].filter(id => progress.cleared[id]).length, true);
     if (G.hunt) Hunt.cleared(); // 사냥 기믹: the slow moment, the 갈림길's spoils
     promote();
     if (G.stage.id === 'cheolsang' && !progress.abyss && st.clears.cheolsang >= 3) {
@@ -18745,6 +18748,7 @@ window.__heroReact = (o = {}) => { if (!T) return null; const a = lifeActor('her
 const LIFE_CALLED = ['fans', 'follow'];
 function lifeHeroWatch(L, dt) {
   T.idleT = T.moving ? 0 : (T.idleT || 0) + dt;
+  if (T.idleT > 180 && !T.idleEgg) { T.idleEgg = true; eggCount('idle'); }
   L.fansT = (L.fansT || 0) - dt;
   L.followT = (L.followT === undefined ? 25 : L.followT) - dt;
   if (L.scenes.length >= LIFE.maxScenes + 1) return;
@@ -18939,6 +18943,7 @@ function townChat(n) {
       try { g = nextGoal(T.cls, true); } catch (e) { g = null; }
       n.line = '아이고, 고맙소! 내 들은 얘기 하나 해 주리다.';
       say(`거지에게 ${won(TOWN_ALMS)}을 주었습니다. 거지의 귀띔: ${g ? g.text : '요즘은 남문 밖이 조용하다더군.'}`, 'sys');
+      eggCount('alms');
       break;
     }
     case 'palace': {
@@ -21791,6 +21796,19 @@ window.__codexFill = (rid, frac = 0.7) => {
   return codexRegion(rid).have;
 };
 
+/** 숨은 칭호 (titles.js HIDDEN_TITLES): count an odd deed (set: the count itself), and give the title whose count is reached. */
+function eggCount(key, n = 1, set = false) {
+  const e = (progress.egg = progress.egg || {});
+  e[key] = set ? Math.max(e[key] || 0, n) : (e[key] || 0) + n;
+  const t2 = (progress.titles2 = progress.titles2 || []);
+  for (const h of HIDDEN_TITLES) {
+    if (h.key !== key || e[key] < h.need || t2.includes(h.title)) continue;
+    t2.push(h.title);
+    setTimeout(() => { say(`숨은 칭호 「${h.title}」을 얻었습니다! ${titleFxText(h.title)}`, 'warn'); banner(`숨은 칭호: ${h.title}`); audio.play('chest'); }, 1200);
+  }
+  saveJson('bs_progress', progress);
+}
+window.__egg = (key, n, set) => (key ? eggCount(key, n, set) : 0, { egg: progress.egg || {}, titles2: progress.titles2 || [] }); // test
 /** The conquest titles reached (TITLES: one every three grounds). */
 function conquestTitles(cleared = Object.keys(progress.cleared || {}).length) {
   return TITLES.slice(0, Math.min(TITLES.length, Math.floor(cleared / 3) + 1));
@@ -21861,6 +21879,9 @@ function openTitles() {
       card(titleHtml(q.title), `${q.text} (${have}/${q.need}), 관원에게서 받기${fx ? `, 효과: ${fx}` : ''}`, have >= q.need ? '관원에게' : '-', false, () => {}, 'missing');
     }
     if (!left.length) box.append(Object.assign(document.createElement('div'), { className: 'note', textContent: '모든 의뢰 칭호를 얻었습니다.' }));
+    // 숨은 칭호: 이름 대신 「???」와 귀띔만
+    const t2 = progress.titles2 || [];
+    for (const h of HIDDEN_TITLES) if (!t2.includes(h.title)) card('<span class="ttl ttl-ink">「???」</span>', `숨은 칭호. ${h.hint}`, '-', false, () => {}, 'missing');
   } else {
     if (titleTab === 'all') {
       const ct = TITLES[Math.min(TITLES.length - 1, Math.floor(Object.keys(progress.cleared || {}).length / 3))];
@@ -24291,6 +24312,7 @@ function die() {
   }
   G.dead = true;
   p.hp = 0;
+  if (!G.training) eggCount('death');
   audio.play('lose');
   audio.stopBgm();
   say('유령이 되었습니다…', 'warn');

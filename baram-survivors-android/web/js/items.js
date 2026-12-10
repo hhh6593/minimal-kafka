@@ -1218,20 +1218,20 @@ export function abyssPreview(u, rank = 26) {
 // The hidden top weapons the 도감 does not name the way to: until one is found, a line in the voice
 // of an old 바람 NPC, true to where and how rare (keep in step with game.js ABYSS_DROP / rollAbyss /
 // clearStage and TAECHO_DROP, AKMA_DROP above). The 끝없는 지옥 opens once 철상지옥 is conquered
-// three times; on its four floors (and the cows') a boss drops a unique one time in five, a leader
-// 6%, a champion 0.6%, which of the six at random, stronger the deeper the floor. The 소 왕 always
-// drops his horn, and a 태초 one hunt in eight; the 세계석 요새's lord a 태초 one in twenty (20% × 25%).
+// three times; on its four floors (and the cows') a boss drops a unique one time in twenty (sure on the 25th), a leader
+// 1.5%, a champion 0.15% (game.js ABYSS_DROP), which of the six at random, stronger the deeper the floor. The 소 왕 always
+// drops his horn, and a 태초 one hunt in eight; the 세계석 요새's lord a 태초 one in eighty (5% × 25%; both sure on the 30th).
 // The 소 레벨 opens one 세계석 요새 conquest in four. 악마 심판의낫: one 지하국대적 win in 25.
 // gate: added while the 끝없는 지옥 is still shut.
 export const HIDDEN_HINTS = {
-  raven: '"붉은 깃털 하나가 지옥 바닥에 떨어져 있었지. 끝없는 지옥 층의 주인을 다섯 베면 한 번은 그 발톱이 구른다 하더이다."',
-  andariel: '"묘지 밑 어둠에 독니가 잠들어 있소. 지옥 네 층 어디든 주인이 다섯에 한 번 흘리고, 우두머리는 그보다 한참 드물다오."',
-  mephisto: '"증오는 깊은 곳일수록 짙은 법이라네. 끝없는 지옥의 주인 다섯에 하나, 아래층에서 얻은 것일수록 더 매섭지."',
-  diablo: '"공포의 군주라 하나 그 뿔은 어느 층 주인의 손에도 쥐여 있으니… 주인 다섯에 하나, 졸개 정예는 백을 베어도 어렵다네."',
-  baal: '"세계석의 부서진 조각이 지옥 네 층에 흩어졌소. 층의 주인이 다섯에 한 번 쥐고 있고, 세계석 요새의 것이 가장 밝다 하지. 스물다섯을 연달아 빈손으로 보내는 주인은 없다네."',
-  tyrael: '"타락한 천사의 맹세는 빛이 닿지 않는 곳에 묻혔다네. 끝없는 지옥의 주인 다섯에 하나, 우두머리는 열여섯에 하나 꼴이라 하오."',
+  raven: '"붉은 깃털 하나가 지옥 바닥에 떨어져 있었지. 끝없는 지옥 층의 주인을 스물 베면 한 번은 그 발톱이 구른다 하더이다."',
+  andariel: '"묘지 밑 어둠에 독니가 잠들어 있소. 지옥 네 층 어디든 주인이 스물에 한 번 흘리고, 우두머리는 그보다 한참 드물다오."',
+  mephisto: '"증오는 깊은 곳일수록 짙은 법이라네. 끝없는 지옥의 주인 스물에 하나, 아래층에서 얻은 것일수록 더 매섭지."',
+  diablo: '"공포의 군주라 하나 그 뿔은 어느 층 주인의 손에도 쥐여 있으니… 주인 스물에 하나, 졸개 정예는 오백을 베어도 어렵다네."',
+  baal: '"세계석의 부서진 조각이 지옥 네 층에 흩어졌소. 층의 주인이 스물에 한 번 쥐고 있고, 세계석 요새의 것이 가장 밝다 하지. 스물다섯을 연달아 빈손으로 보내는 주인은 없다네."',
+  tyrael: '"타락한 천사의 맹세는 빛이 닿지 않는 곳에 묻혔다네. 끝없는 지옥의 주인 스물에 하나, 우두머리는 일흔에 하나 꼴이라 하오."',
   cow: '"세계석 요새의 군주를 꺾고 나면, 네 번에 한 번쯤 어디선가 음매 소리가 들린다지. 그 들판의 소 왕은 쓰러질 때 반드시 뿔을 떨군다네."',
-  taecho: '"태초의 빛은 두 곳에 잠들었느니라. 세계석 요새의 군주가 스무 번에 한 번 흘리고, 음매 우는 들판의 소 왕이 여덟 번에 한 번 뿔과 함께 내어 주리라. 서른 번을 헛되이 베게 두지는 않느니라."',
+  taecho: '"태초의 빛은 두 곳에 잠들었느니라. 세계석 요새의 군주가 여든 번에 한 번 흘리고, 음매 우는 들판의 소 왕이 여덟 번에 한 번 뿔과 함께 내어 주리라. 서른 번을 헛되이 베게 두지는 않느니라."',
   cr_judge_weapon3: '"지하국의 대적, 아홉 머리를 다 베어도 그 낫을 내주는 건 스물다섯 번에 한 번뿐이라네. 기다리기 싫거든 회한옥\'심을 모아 군주의 낫을 벼리게."',
   gate: '(그 문은 철상지옥을 세 번 정복한 자의 발밑에서 열린다 하네)',
 };
