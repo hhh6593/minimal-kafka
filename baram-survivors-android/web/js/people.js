@@ -258,3 +258,19 @@ export function peopleState() {
   for (const [k, l] of Object.entries(P.g)) out[k] = l.map(p => ({ n: p.n, c: p.c, t: p.t, v: p.v, met: p.met, w: p.w, rez: p.rez, kh: p.kh, hk: p.hk }));
   return out;
 }
+
+// ---------------------------------------------------------------- 복수 (war.js PLAY_STYLE)
+const REVENGE = {
+  ally: ['{n} 아까 너!', '{n} 어디 갔냐', '{n} 기다려라', '아까 {n}한테 당함 ㅂㄷ', '{n} 잡으러 감'],
+  hero: ['{n} 아까 그 사람 어디 갔냐', '{n} 기다려라', '{n} 아까 너지', '{n} 다시 붙자'],
+};
+/** A fallen one back from the camp, after its killer: says so (ours in the party chat, a foe's after the hero shouted). */
+export function peopleRevenge(W, b, foe) {
+  if (!A || !W || W.over || !b || !foe || Math.random() > 0.6) return;
+  const G = A.G();
+  if (G.t - (W.revengeT || -99) < 8) return;
+  W.revengeT = G.t;
+  const n = foe.hero ? heroCall(W) : foe.name;
+  if (b.team === 0) post(W, b, fill(pick(REVENGE.ally), { n }));
+  else if (foe.hero) post(W, b, fill(pick(REVENGE.hero), { n }));
+}

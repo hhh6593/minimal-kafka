@@ -24,7 +24,7 @@ import { raidField, raidSeals, sealGuard } from './abyss.js';
 import { AI_TITLES, AI_GRAND_TITLES, titleHtml, titleK } from './titles.js'; // 칭호: the AI's, and the hero's on the boards
 import { wbInit, wbReady, wbStart, wbTick, wbInvuln, wbClampHp, wbDraw, wbBody, wbSheets, wbDie, WB_NAME, WB_PHASES } from './worldboss.js'; // 「쟁」 월드 보스
 import { banterInit, banterTick, banterKill, banterHeroDown } from './banter.js'; // 판 채팅 (도발·응원·얕봄·우러름)
-import { peopleInit, peopleBind, peopleOpen, peopleEvent, peopleHeroKill, peopleEnd, followUp, voiced, fresh, recent, peopleState } from './people.js'; // 사람 명부, 말투, 주고받기 (2026-12-10)
+import { peopleInit, peopleBind, peopleOpen, peopleEvent, peopleHeroKill, peopleEnd, peopleRevenge, followUp, voiced, fresh, recent, peopleState } from './people.js'; // 사람 명부, 말투, 주고받기 (2026-12-10)
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the fighters' words by situation, persona and class
 import { gwoeWeek, isMend, movesSelf, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
 import { SPECIAL, specialName, dragonName, cpScale, raidRec, raidRecOn } from './items.js';
@@ -915,6 +915,9 @@ function mkFighter(W, team, role, squad, want = null) {
     speed: cls.speed || 70, dead: false, respawnAt: 0, carry: null, said: -9, bubble: null, aliveT: 0,
     // How well it reads a red floor: some step off at once, some late, some not at all.
     dodge: rnd(0.65, 0.97), react: rnd(0.1, 0.35),
+    // (출발, 2026-12-10: the whole field stepped off in one frame as the count ended — 51 of 70 in a war; people
+    //  go when they look up: most within the second, some two, a few three or four)
+    goAt: startDelay(),
   };
   f.hp = f.maxHp;
   persona(f);
@@ -1251,6 +1254,7 @@ export const War = {
     W.countdown -= dt;
     const now = Math.ceil(W.countdown - 1);
     if (now !== before && now >= 0) A.audio().play(now === 0 ? 'levelup' : 'click');
+    if (W.countdown > 1) fidget(W, dt);
     return W.countdown > 1;
   },
   props: () => [],
@@ -1468,6 +1472,7 @@ function tickBody(W, b, dt) {
     // (Stepping apart from a spread spell's wind-up: that step is taken before the next thought;
     // it still strikes what is in reach.)
     if (b.scatterT > G.t && b.dest) { const t = b.target; if (t && t.team !== b.team && b.role !== 'healer' && alive(t) && d2(b, t) <= (b.kit.range > 1 ? b.kit.range + 0.5 : 1.5)) act(W, b, t); }
+    else if (W.t < (b.goAt || 0) && !W.muhan && !nearest(W, b, 3)) { /* (출발: not yet — each its own moment, playStyle) */ }
     else if (b.stun <= 0 && !trollThink(W, b)) (W.jaeng ? thinkJaeng : W.grand ? thinkGrand : W.raid && !b.cmdr && !b.troop ? thinkRaid : think)(W, b);
     // Its own words now and then (its 급 and way: the server's best, a 뉴비, a 힐 집착 …).
     if (b.play && b.team === 0 && Math.random() < 0.006) personaTalk(W, b);
@@ -1475,6 +1480,42 @@ function tickBody(W, b, dt) {
   if (W.muhan && b.mhStyle && b.stun <= 0) muhanStyle(W, b);
   if (!b.moving && b.stun <= 0 && !b.dest && !b.troop && !b.cmdr) spread(W, b);
   if (!b.moving && b.stun <= 0 && b.dest && !(b.rootT > G.t)) walk(W, b);
+}
+
+// ------------------------------------------------ 플레이 스타일 (2026-12-10, 사용자 "플레이 스타일적인 부분에서는 없는지")
+// Measured (style/probe.js, a war, a raid, a 쟁): the count stood everyone still as statues (97% of the bodies), then 51
+// of 70 stepped off in the same frame; a red floor had 12~14 of the raid step off within one quarter second; a fallen one
+// came back to whatever was nearest, its killer forgotten. So:
+//  - the count: people mill about their camp (a turn, a step and back, a buff for show), and at the end each goes in its
+//    own moment (startDelay); a red floor is seen at its own moment by each (dodgeJit: 0~0.35 s, most soon);
+//  - 복수: a fallen one comes back for its killer two times in five, while it is near (20 s), and says so;
+//  - the killer now and then shows off (an emoticon).
+export const PLAY_STYLE = { dodgeJit: 0.35, revengeP: 0.4, revengeSec: 25, revengeR: 10, killEmo: 0.22, turn: 0.45, step: 0.18, buff: 0.06 };
+function startDelay() {
+  const r = Math.random();
+  return r < 0.55 ? rnd(0, 0.7) : r < 0.9 ? rnd(0.7, 2) : rnd(2, 3.6);
+}
+/** The opening count: everyone at its camp turns, takes a step out and back, casts a buff for show. Cheap (a few a second). */
+function fidget(W, dt) {
+  const G = A.G();
+  for (const b of W.bodies) {
+    if (b.dead || !b.cls || b.troop || b.cmdr || b.gate || b.hero) continue;
+    A.advance(b, dt);
+    if (b.moving) { b.walkT += dt * 1000; continue; }
+    b.poseT = Math.max(0, b.poseT - dt);
+    if (!b.fid0) b.fid0 = [b.tx, b.ty];
+    const r = Math.random();
+    if (r < dt * PLAY_STYLE.turn) { const d = pick([[1, 0], [-1, 0], [0, 1], [0, -1]]); b.fdx = d[0]; b.fdy = d[1]; if (d[0]) b.face = d[0]; }
+    else if (r < dt * (PLAY_STYLE.turn + PLAY_STYLE.step)) {
+      const away = b.tx !== b.fid0[0] || b.ty !== b.fid0[1];
+      const d = pick([[1, 0], [-1, 0], [0, 1], [0, -1]]);
+      const to = away ? b.fid0 : [b.tx + d[0], b.ty + d[1]];
+      if (open(W, to[0], to[1], b.team) && !(G.player.tx === to[0] && G.player.ty === to[1])) { b.dest = to; walk(W, b); b.dest = null; }
+    } else if (r < dt * (PLAY_STYLE.turn + PLAY_STYLE.step + PLAY_STYLE.buff) && onScreen(b)) {
+      const id = b.party && b.party.buffs && b.party.buffs[0];
+      if (id && SK[id] && fxOk()) { castFx(W, b, id, b); pose(b, 'cast'); }
+    }
+  }
 }
 
 /** One tile toward the body's destination along the field's paths; through its own side, round a foe. */
@@ -1974,6 +2015,8 @@ function think(W, b) {
   if (!t) { const f = tacFocus(W, b); if (f) { t = f; why = 'focus'; } }
   // Taunted: the taunter, while the taunt lasts.
   if (!t && b.taunt && b.taunt.until > G.t && alive(b.taunt.by) && d2(b, b.taunt.by) < 9) { t = b.taunt.by; why = 'taunt'; }
+  // 복수: back from the camp, the one who felled it, if it is near (playStyle).
+  if (!t && b.revenge && W.t < (b.revengeUntil || 0) && alive(b.revenge) && !unseenHid(b.revenge) && d2(b, b.revenge) < PLAY_STYLE.revengeR) { t = b.revenge; why = 'revenge'; }
   // A target is held a few seconds, then looked at again.
   if (!t && b.target && alive(b.target) && !unseenHid(b.target) && d2(b, b.target) < 9 && G.t < (b.retargetT || 0)) { t = b.target; why = b.tWhy || 'held'; }
   if (!t && sq.target && alive(sq.target) && !unseenHid(sq.target) && d2(b, sq.target) < 9) { t = sq.target; why = 'squad'; }
@@ -3170,6 +3213,9 @@ function kill(W, f, killer) {
   if (W.raid) raidDown(W, f, by);
   if (W.muhan) muhanFall(W, f, by);
   banterKill(W, f, by); // (판 채팅: the killer's taunt, the fallen's answer, an ace looked up to)
+  // (playStyle: the fallen may come back for its killer; the killer now and then shows off)
+  f.revenge = !W.raid && !W.muhan && by && (by.cls || by.hero) && !f.troop && !f.cmdr && Math.random() < PLAY_STYLE.revengeP ? by : null;
+  if (by && by.cls && !by.hero && !by.troop && !by.cmdr && Math.random() < PLAY_STYLE.killEmo) emo(by, pick(['hehe', 'gains', 'godgame']));
   if (by && by.hero) { peopleEvent(W, 'heroKilled', f); peopleHeroKill(W); }
   if (f.play === 'suicide' && f.team === 0 && Math.random() < 0.6) A.later(rnd(0.8, 1.6), () => { if (!W.over) { f.talked = -99; chat(W, f, 'p' + f.id, '@war.died', { every: 10, must: true, emo: 'gone' }); } });
   if (f.cmdr) credit(by, 'obj', 60);
@@ -3226,6 +3272,8 @@ function respawn(W, b) {
   b.upT = W.t;
   b.rootT = b.despairT = 0;
   if (!W.raid) b.spawnG = G.t + RISE.guard; // (쉼 없는 싸움: a moment untouchable at its camp)
+  if (b.revenge && alive(b.revenge) && !b.revenge.troop) { b.revengeUntil = W.t + PLAY_STYLE.revengeSec; A.later(rnd(0.5, 1.5), () => { if (!W.over && !b.dead) peopleRevenge(W, b, b.revenge); }); }
+  else b.revenge = null;
   const at = b.home || W.teams[b.team].spawn;
   placeBody(W, b, at);
   listOf(b.team).push(b);
@@ -7578,7 +7626,9 @@ function dodge(W, b) {
   if (!W.danger.size) return false;
   const mk = W.danger.get(dk(b.tx, b.ty));
   if (!mk) return false;
-  if (G.t - mk.made < b.react) return false;
+  // (each red floor seen at its own moment: 12~14 of the raid stepped off within a quarter second, one body)
+  if (b.seeFor !== mk) { b.seeFor = mk; b.seeJit = Math.random() * Math.random() * PLAY_STYLE.dodgeJit; }
+  if (G.t - mk.made < b.react + b.seeJit) return false;
   if (b.dodgeFor !== mk) {
     b.dodgeFor = mk;
     b.dodgeOk = Math.random() < b.dodge;
