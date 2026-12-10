@@ -868,7 +868,14 @@ export const PROCS = {
   killheal: { name: '흡정', chance: 0.1, cd: 0.5, k: 0.02, fx: 'k_c_heal', text: '몬스터를 쓰러뜨리면 10% 확률로 체력 2% 회복' },
   shock: { name: '진각', cd: 4, area: 2, dmg: 1.5, fx: 'k_mk_quake', text: '맞으면 주변 2칸에 충격파(격 위력 ×1.5, 4초마다)' },
   swift: { name: '질풍', cd: 8, k: 0.35, sec: 2.5, fx: 'k_rp_walk', text: '맞으면 2.5초 동안 이동속도 +35%(8초마다)' },
+  // (장비 다양성 2026-12-10: 특수 4종 → 8종. 새 넷은 기본 옵션 변경권으로만 새긴다 — 이미 가진 장비의 특수는 그대로)
+  thorn: { name: '가시', cd: 1.5, dmg: 0.8, fx: 'k_mk_quake', text: '맞으면 때린 적에게 되받아치기(격 위력 ×0.8, 1.5초마다)' },
+  mend: { name: '회생', cd: 12, k: 0.012, sec: 5, fx: 'k_c_heal', text: '맞으면 5초 동안 초당 체력 1.2% 회복(12초마다)' },
+  rage: { name: '분노', k: 0.2, at: 0.4, text: '체력이 40% 아래면 주는 피해 +20%' },
+  hunter: { name: '추격', cd: 6, k: 0.12, move: 0.2, sec: 3, fx: 'k_rp_walk', text: '적을 쓰러뜨리면 3초 동안 주는 피해 +12%, 이동속도 +20%(6초마다)' },
 };
+/** What 특수 a kind may take by the 기본 옵션 변경권 (the first two are the kind's own draw, PROC_POOL). */
+export const PROC_PICK = { armor: ['barrier', 'killheal', 'thorn', 'mend', 'rage'], shield: ['shock', 'barrier', 'thorn', 'rage'], helmet: ['killheal', 'shock', 'mend', 'rage', 'hunter'], cape: ['swift', 'killheal', 'hunter', 'mend'] };
 const PROC_POOL = { armor: ['barrier', 'killheal'], shield: ['shock', 'barrier'], helmet: ['killheal', 'shock'], cape: ['swift', 'killheal'] };
 const OPT_TEXT = Object.fromEntries([...OPTIONS, ...EXTRA_OPTIONS].map(o => [o.id, o.text]));
 /** A piece's high grade: a raid's, a deep ground's (rank 15+), the smith's 전설·사신수 (rank 10+). */

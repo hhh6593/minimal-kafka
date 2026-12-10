@@ -34,7 +34,7 @@ import {
   MATS, craftRecipe, STAR_MAX, starCost, CRAFTS, starMats, matCount, DRAGON_MAX, dragonName, craftPicture,
   RARITY, loadAbyssLoot, rollAbyssItem, taechoChance, CLASSIC_AXIS, TAECHO_EDGE, ABYSS_SWING, MELEE_WEAPON, ABYSS_TRAIL, ABYSS_FX_K,
   DRAGON_STEP, ABYSS_HUNT, JUJAK_AURA, WEAPON_FAMILY, familyOf, familyLine, DRAGON_LOOK, LOOK_FIX,
-  GEAR_OPT, PROCS, optIds, specialRank, MUSIN_SET, musinSetOf, JUDGE_EDGE, FINAL_ROLE, roleText, FINAL_SHIELD_ROLE, gyeokTier, NAME_ICONS, TOP_GYEOK_FX,
+  GEAR_OPT, PROCS, PROC_PICK, optIds, specialRank, MUSIN_SET, musinSetOf, JUDGE_EDGE, FINAL_ROLE, roleText, FINAL_SHIELD_ROLE, gyeokTier, NAME_ICONS, TOP_GYEOK_FX,
   sinsuCount, SINSU_GATE, needsMet, needsName, AKMA_DROP, FAMILY_TINT, SINSU_TINT, HEAVEN_DRESS, HEAVEN_COST,
   BAEK_DRESS, BAEK_OWN_DRESS, BAEK_STEP, BAEK5_DRESS, BAEK5_STEP, BAEK_TOP, VISUAL_TIER, JUDGE_DARK, weaponVisual,
 } from './items.js';
@@ -2240,16 +2240,25 @@ function savedGear(cls) {
 function reforgeOf(cls, id) {
   if (cpKit) return null; // (an AI's kit: its pieces as they come)
   const r = cls && progress.reforge && progress.reforge[cls.id], o = r && r[id];
-  if (o && o.base && !Array.isArray(o.add)) o.add = [];
+  if (o && (o.base || o.proc) && !Array.isArray(o.add)) o.add = [];
   return o && Array.isArray(o.add) ? o : null;
 }
 /** A special with its 기본 옵션 as the 기본 옵션 변경권 set it (progress.reforge[cls][id].base: the first line's id), else SPECIAL's. */
 function baseSpOf(cls, id) {
   const sp = SPECIAL[id], o = sp && reforgeOf(cls, id);
-  if (!o || !o.base || o.base === sp.opt.id || !OPTIONS.some(x => x.id === o.base)) return sp;
-  const opts = optIds(sp).slice();
-  opts[0] = o.base;
-  return { ...sp, opt: { id: o.base, text: optText(o.base) }, opts, baseSet: true };
+  if (!o) return sp;
+  const base = o.base && o.base !== sp.opt.id && OPTIONS.some(x => x.id === o.base) ? o.base : null;
+  const proc = o.proc && sp.proc && o.proc !== sp.proc && (PROC_PICK[sp.kind] || []).includes(o.proc) ? o.proc : null;
+  if (!base && !proc) return sp;
+  const v = { ...sp, baseSet: true };
+  if (base) { const opts = optIds(sp).slice(); opts[0] = base; v.opt = { id: base, text: optText(base) }; v.opts = opts; }
+  if (proc) v.proc = proc;
+  return v;
+}
+/** What 특수 a piece may take instead (PROC_PICK; a piece with none takes none). */
+function procPool(cls, id) {
+  const sp = baseSpOf(cls, id);
+  return sp && sp.proc ? (PROC_PICK[sp.kind] || []).filter(x => x !== sp.proc && PROCS[x]) : [];
 }
 /** What a piece's 기본 옵션 may become (the 9 OPTIONS, less its own lines; no 방어·체력 on a weapon, as REFORGE.pool). */
 function basePool(cls, id) {
@@ -2258,10 +2267,11 @@ function basePool(cls, id) {
 }
 /** 기본 옵션 변경권 (무훈 상점): the piece's first line to `to`; its added lines that clash are dropped (reforgeAdd). */
 function baseChange(cls, id, to) {
-  if (!(progress.optTicket > 0) || !reforgeAble(SPECIAL[id]) || !basePool(cls, id).includes(to)) return false;
+  const isProc = to.startsWith('p:'), v = isProc ? to.slice(2) : to;
+  if (!(progress.optTicket > 0) || !reforgeAble(SPECIAL[id]) || !(isProc ? procPool(cls, id) : basePool(cls, id)).includes(v)) return false;
   progress.optTicket--;
   const r = progress.reforge = progress.reforge || {}, rc = r[cls.id] = r[cls.id] || {};
-  rc[id] = { ...(rc[id] || {}), add: (rc[id] && rc[id].add) || [], base: to };
+  rc[id] = { ...(rc[id] || {}), add: (rc[id] && rc[id].add) || [], [isProc ? 'proc' : 'base']: v };
   pieceSpMemo.delete(cls.id + '|' + id);
   saveJson('bs_progress', progress);
   if (G && G.cls && G.cls.id === cls.id) applyGear();
@@ -2455,10 +2465,10 @@ function gearLife(cls, g) {
 //   밸런스: 방어·회피·공격 each at least one and none of 방어·회피·서포트 past 3 — 피해 +8% · 받는 피해 −8% (a build leaning
 //   hard one way gives it up for its way's own)
 const STYLE = {
-  tank: { name: '방어', lines: ['guard', 'life'], procs: ['barrier', 'shock'], taken: 0.035, dot: 0.0175, life: 0.04, vsHeavy: 0.05 }, // (dot: 지속 피해·독 웅덩이, 한 방의 반 — 사용자 승인 2026-11-29; life: 최대 체력 +4% a point — dot만으로는 방어 몰빵이 L30 1/4)
-  dodge: { name: '회피', lines: ['speed', 'haste'], procs: ['swift'], evade: 0.04, move: 0.02 },
-  support: { name: '서포트', lines: ['regen', 'mana', 'magnet'], procs: ['killheal'], heal: 0.06, ally: 0.004, allyR: 5 },
-  strike: { name: '공격', lines: ['power', 'boss', 'crit', 'critdmg', 'final', 'floor', 'vamp'], procs: [] },
+  tank: { name: '방어', lines: ['guard', 'life'], procs: ['barrier', 'shock', 'thorn'], taken: 0.035, dot: 0.0175, life: 0.04, vsHeavy: 0.05 }, // (dot: 지속 피해·독 웅덩이, 한 방의 반 — 사용자 승인 2026-11-29; life: 최대 체력 +4% a point — dot만으로는 방어 몰빵이 L30 1/4)
+  dodge: { name: '회피', lines: ['speed', 'haste'], procs: ['swift', 'hunter'], evade: 0.04, move: 0.02 },
+  support: { name: '서포트', lines: ['regen', 'mana', 'magnet'], procs: ['killheal', 'mend'], heal: 0.06, ally: 0.004, allyR: 5 },
+  strike: { name: '공격', lines: ['power', 'boss', 'crit', 'critdmg', 'final', 'floor', 'vamp'], procs: ['rage'] },
   max: 5, balance: { dmg: 0.08, taken: 0.08, top: 3 }, // (0.04 each: 밸런스 원형이 명부도·대성당에서 둘 다 쓰러짐 — 다른 셋은 깸)
 };
 /** The ways a set of gear leans (STYLE): points of each, and whether it is 밸런스. */
@@ -2909,6 +2919,11 @@ function gearProc(on, t) {
   if (!p.procs || !p.procs.size || G.dead) return;
   const cd = (G.procCd = G.procCd || {});
   const ready = id => p.procs.has(id) && G.t >= (cd[id] || 0);
+  if (on === 'kill' && ready('hunter')) {
+    cd.hunter = G.t + PROCS.hunter.cd;
+    G.buffs.hunter = G.t + PROCS.hunter.sec;
+    if (M.fx[PROCS.hunter.fx] && fxBudget('proc', 2)) addFx(PROCS.hunter.fx, 0, -26, { follow: true, scale: 0.7 });
+  }
   if (on === 'kill' && ready('killheal') && Math.random() < PROCS.killheal.chance) {
     cd.killheal = G.t + PROCS.killheal.cd;
     if (p.hp < p.maxHp) {
@@ -2925,6 +2940,20 @@ function gearProc(on, t) {
     for (const e of G.enemies) if (e.hp > 0 && !(e.war && e.team === SIDE) && Math.abs(e.tx - p.tx) <= P.area && Math.abs(e.ty - p.ty) <= P.area) hurtEnemy(e, base * P.dmg);
     G.procHitting = false;
     floatText(p.x, p.y - 78, P.name, '#ffd27a', true);
+  }
+  if (ready('thorn') && t && t.hp > 0 && !(t.war && t.team === SIDE)) {
+    const P = PROCS.thorn;
+    cd.thorn = G.t + P.cd;
+    if (M.fx[P.fx] && fxBudget('proc', 2)) addFx(P.fx, t.x, t.y - 10, { scale: 0.5 });
+    G.procHitting = true;
+    hurtEnemy(t, gyeokBase() * P.dmg);
+    G.procHitting = false;
+  }
+  if (ready('mend')) {
+    const P = PROCS.mend;
+    cd.mend = G.t + P.cd;
+    G.buffs.mend = G.t + P.sec;
+    if (M.fx[P.fx] && fxBudget('proc', 2)) addFx(P.fx, 0, -26, { follow: true, scale: 0.7 });
   }
   if (ready('swift')) {
     const P = PROCS.swift;
@@ -2946,6 +2975,10 @@ function gearTick(dt) {
     }
   }
   if (p.barrierUntil && G.t >= p.barrierUntil) { p.barrier = 0; p.barrierUntil = 0; }
+  if (G.buffs.mend > G.t && !G.dead) { // 회생 (PROCS.mend): paid out once a second, as 흡혈
+    G.mendT = (G.mendT || 0) + dt;
+    if (G.mendT >= 1) { G.mendT -= 1; if (p.hp < p.maxHp) heal(p.maxHp * PROCS.mend.k, false, true); }
+  }
   if (p.procs && p.procs.has('barrier')) {
     const cd = (G.procCd = G.procCd || {}), P = PROCS.barrier;
     if (G.t >= (cd.barrier || P.cd * 0.5)) {
@@ -5532,7 +5565,7 @@ function openCraft(sink = null) {
       });
     };
     buy(`기본 옵션 변경권 1장 (보유 ${progress.optTicket || 0})`, MARK_SHOP.optTicket, () => { progress.optTicket = (progress.optTicket || 0) + 1; say('기본 옵션 변경권을 받았습니다. 대장간 옵션 탭에서 장비의 기본 옵션을 원하는 것으로 바꿉니다.', 'sys'); },
-      '', null, '장비 기본 옵션 하나를 골라 바꾸기');
+      '', null, '장비 기본 옵션이나 특수 하나를 골라 바꾸기');
     buy(`재련 인장 1개 (보유 ${progress.rfSeal || 0})`, MARK_SHOP.rfSeal, () => { progress.rfSeal = (progress.rfSeal || 0) + 1; say('재련 인장을 받았습니다. 다음 추가 옵션 재설정의 재료와 전이 절반이 됩니다.', 'sys'); });
     buy(`${MATS.kalpa.name} 5개`, MARK_SHOP.kalpa, () => { mats.kalpa = (mats.kalpa || 0) + 5; progress.mats = mats; say(`${MATS.kalpa.name} 5개를 받았습니다.`, 'sys'); }, '', matIcon('kalpa'));
     buy('코디 상자 (희귀)', MARK_SHOP.cosRare, () => { if (!dropCostume([1], '무훈 상점')) { progress.marks += MARK_SHOP.cosRare; say('더 받을 희귀 코디가 없습니다.', 'sys'); } });
@@ -6017,9 +6050,10 @@ function reforgeTab(cls) {
   if (!id) return;
   const sp = baseSpOf(cls, id), add = reforgeSlotsOf(cls, id), own = optIds(sp);
   if (reforgeSlot >= add.length) reforgeSlot = 0;
-  const tickets = progress.optTicket || 0, bPool = basePool(cls, id);
+  const tickets = progress.optTicket || 0, bPool = basePool(cls, id).concat(procPool(cls, id).map(x => 'p:' + x));
   if (reforgeBaseTo && !bPool.includes(reforgeBaseTo)) reforgeBaseTo = null;
-  const baseChips = bPool.map(o => `<button data-base="${o}" class="${o === reforgeBaseTo ? 'on' : ''}">${styleTag(optStyle(o))}${optText(o)}</button>`).join('');
+  const chipText = o => o.startsWith('p:') ? `${styleTag(procStyle(o.slice(2)))}특수 ${PROCS[o.slice(2)].name}: ${PROCS[o.slice(2)].text}` : `${styleTag(optStyle(o))}${optText(o)}`;
+  const baseChips = bPool.map(o => `<button data-base="${o}" class="${o === reforgeBaseTo ? 'on' : ''}">${chipText(o)}</button>`).join('');
   for (const i of [...reforgeLocks]) if (!add[i]) reforgeLocks.delete(i);
   const slot = reforgeSlot, now = add[slot];
   const pool = reforgePool(sp, add.filter((x, j) => x && j !== slot));
@@ -6043,8 +6077,8 @@ function reforgeTab(cls) {
   d.innerHTML = `<div class="fd-head">${icon ? `<img src="${icon}" alt="">` : ''}<div><b>${specialName(sp, cls.id)}${star > 1 ? ` ★${star}` : ''}</b><span>${KIND_NAME[sp.kind]} ${Math.round(pow * 10) / 10}등급, ${isWorn ? '착용 중' : '가방'}, 추가 옵션 ${add.length}칸 (기본의 ${Math.round(REFORGE.addK * 100)}% 효과)</span></div></div>`
     + refund
     + `<div class="rf-h">기본 옵션${sp.baseSet ? ' (변경권으로 바꿈)' : ''}</div>${baseRows}`
-    + `<div class="rf-h">기본 옵션 바꾸기 (기본 옵션 변경권 ${tickets}장, 무훈 상점)</div><div class="rf-pool rf-base-pool">${baseChips}</div>`
-    + `<div class="rf-cost"><div><b>첫 기본 옵션을 ${reforgeBaseTo ? `「${optText(reforgeBaseTo)}」(으)로` : '고른 것으로'} (변경권 1장)</b><button class="btn rf-base-go">${tickets ? (reforgeBaseTo ? '변경' : '먼저 고르세요') : '변경권 없음'}</button></div></div>`
+    + `<div class="rf-h">기본 옵션이나 특수 바꾸기 (기본 옵션 변경권 ${tickets}장, 무훈 상점)</div><div class="rf-pool rf-base-pool">${baseChips}</div>`
+    + `<div class="rf-cost"><div><b>${reforgeBaseTo && reforgeBaseTo.startsWith('p:') ? `특수를 「${PROCS[reforgeBaseTo.slice(2)].name}」(으)로` : `첫 기본 옵션을 ${reforgeBaseTo ? `「${optText(reforgeBaseTo)}」(으)로` : '고른 것으로'}`} (변경권 1장)</b><button class="btn rf-base-go">${tickets ? (reforgeBaseTo ? '변경' : '먼저 고르세요') : '변경권 없음'}</button></div></div>`
     + `<div class="rf-h">추가 옵션 (칸을 골라 지정 변경, 잠근 칸은 재설정에서 그대로)</div>${addRows}`
     + `<div class="rf-h">${slot + 1}번째 칸에 새길 수 있는 것</div><div class="rf-pool">${chips}</div>`
     + `<div class="rf-style">${isWorn ? `착용 ${styleText(styleWith(cls, id, null))}` : '가방에 있는 장비: 착용하면 성향에 더해집니다'}${after}</div>`
@@ -6058,7 +6092,7 @@ function reforgeTab(cls) {
     const to = reforgeBaseTo;
     if (!baseChange(cls, id, to)) return;
     reforgeBaseTo = null;
-    say(`${specialName(sp, cls.id)}의 기본 옵션이 「${optText(to)}」(으)로 바뀌었습니다.`, 'sys');
+    say(to.startsWith('p:') ? `${specialName(sp, cls.id)}의 특수가 「${PROCS[to.slice(2)].name}」(으)로 바뀌었습니다.` : `${specialName(sp, cls.id)}의 기본 옵션이 「${optText(to)}」(으)로 바뀌었습니다.`, 'sys');
     openForge();
   };
   d.querySelectorAll('.rf-slot').forEach(el => { el.onclick = () => { if (forgeBusy) return; reforgeSlot = +el.dataset.slot; reforgeTarget = null; openForge(); }; });
@@ -6460,6 +6494,9 @@ function might() {
   if (G.buffs.power > G.t) k *= 1 + (G.buffs.powerK || 0.5);
   // 암습의 여세: for a moment after the 암습 every blow lands as from behind (연's 배후 공격 +50%).
   if (G.buffs.ambushF > G.t) k *= AMBUSH.followK;
+  // 분노·추격 (items.js PROCS.rage, .hunter)
+  { const pl = G.player; if (pl.procs && pl.procs.has('rage') && pl.hp < pl.maxHp * PROCS.rage.at) k *= 1 + PROCS.rage.k; }
+  if (G.buffs.hunter > G.t) k *= 1 + PROCS.hunter.k;
   // 치유의반향 (도사 9차 패시브, data.js p_banhyang.full9): at full health the blows are stronger.
   const f9 = G.cls.id === 'poet' && SKILLS.p_banhyang && SKILLS.p_banhyang.full9;
   if (f9 && G.player.hp >= G.player.maxHp * f9.at && promoOf('poet') >= 9) k *= 1 + f9.k;
@@ -7020,7 +7057,7 @@ function heroSpeed() {
   const held = p.sts && (heroStatusOn('stun') || heroStatusOn('para') || heroStatusOn('freeze')) ? 0.3 : p.sts && heroStatusOn('slow') ? 0.65 : 1;
   return (TILE / 0.24) * (p.speed / 70) * (1 + 0.08 * G.passives.speed) * (1 + 0.1 * opt('speed')) * (1 + (p.style ? p.style.dodge * STYLE.dodge.move : 0)) * heroMove().k
     * (G.buffs.g_speed > G.t ? 1 + (G.buffs.g_speedK || 0) : 1) * held
-    * (G.buffs.swift > G.t ? 1 + PROCS.swift.k : 1) * (G.buffs.chosang > G.t ? 1 + UTIL.chosang.speed : 1)
+    * (G.buffs.swift > G.t ? 1 + PROCS.swift.k : 1) * (G.buffs.hunter > G.t ? 1 + PROCS.hunter.move : 1) * (G.buffs.chosang > G.t ? 1 + UTIL.chosang.speed : 1)
     * (G.hunt ? Hunt.speedK() : 1) // 사냥 기믹: 기세 1단
     * (G.war && War.speedK ? War.speedK() : 1) // 통합 대항전: 보물 운반 중
     * titleNow('move') // 칭호 (titles.js, 사냥터만)
