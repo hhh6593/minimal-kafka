@@ -12,7 +12,7 @@
 let A = null, H = null;
 export function banterInit(api, helpers) { A = api; H = helpers; }
 
-export const BANTER = { every: [6, 10], gap: 3.2, bubble: 2.5, killP: 0.35, heroP: 0.6, weakK: 0.65, strongK: 1.35 };
+export const BANTER = { every: [9, 15], quiet: 6, gap: 3.2, bubble: 2.5, killP: 0.35, heroP: 0.6, weakK: 0.65, strongK: 1.35 };
 
 // {name}: the one spoken of, {guild}: its guild, {me}: the speaker's guild, {cp}: the one spoken of's 전투력 (만)
 const L = {
@@ -115,14 +115,14 @@ const L = {
 {name} 장비 뭐 끼셨어요
 {name}님 무섭다
 {name} 혼자 다 잡네
-{name}님 따라갈게요
 저분이 {name}임?
 {name} 미쳤다
 {name}님 멋있어요
-{name} 피해 피해
-{name} 오면 도망가라
+#{name} 피해 피해
+#{name} 오면 도망가라
 `,
   aweAlly: `
+{name}님 따라갈게요
 {name}님 든든하다
 {name}님 버스 감사합니다
 {name}님 믿고 갑니다
@@ -145,16 +145,16 @@ const L = {
 `,
   // ---- 영웅 (플레이어)
   heroStrong: `
-{name} 왔다 조심해
+#{name} 왔다 조심해
 {name} 전투력 {cp} 넘는대
-{name} 랭커임
-{name} 혼자 오면 피해
-{name} 잡으면 술 산다
-다 같이 {name} 묶어
+#{name} 랭커임
+#{name} 혼자 오면 피해
+#{name} 잡으면 술 산다
+#다 같이 {name} 묶어
 `,
   heroWeak: `
 {name} 전투력 {cp} ㅋㅋ
-{name} 먼저 따자
+#{name} 먼저 따자
 {name} 쉬운 상대네
 {name} 혼자 다니네 ㅋ
 `,
@@ -268,17 +268,27 @@ function speak(W, who, key, ctx, force = false) {
   if (!who || who.dead || W.over) return false;
   if (!force && G.t < (W.banT || 0)) return false;
   if (G.t - (who.banSaid || -99) < 8) return false;
-  const text = fill(pick(BANK[key]), ctx || {});
+  // (사람 명부 2026-12-10: the speaker's voice, and no line said again within 45 s — people.js)
+  // (#: a word to its own guild — another guild's comes over its head only, below)
+  let inner = false;
+  const gen = () => { let r = pick(BANK[key]); inner = r[0] === '#'; if (inner) r = r.slice(1); r = fill(r, ctx || {}); return H.voiced ? H.voiced(who, r) : r; };
+  const text = H.fresh && !W.muhan ? H.fresh(W, gen) : gen();
   if (!text) return false;
   W.banT = G.t + BANTER.gap * rnd(0.9, 1.4);
   who.banSaid = G.t;
   who.bubble = { text: H.bubble(text), t: G.t };
   const ours = !W.muhan && (who.team === 0 || W.raid);
+  // Another guild's words to its own (its cheer, its ace looked up to, its weak one mocked) are its guild chat: over its head
+  // only. They came as 외치기 — 「[흑월] 아기천풍이: 태양님 믿고 갑니다」 to our screen — as no player would shout them.
+  if (!ours && !W.muhan && (inner || OWN_TALK.has(key))) return true;
   const tag = W.muhan ? '[무한장] ' : ours ? '' : `[${guildName(W, who.team)}] `;
   A.say(`${tag}${who.name}: ${text}`, ours ? 'party' : 'shout');
+  W.lastLine = G.t;
   if (W.diag) W.diag.banter = (W.diag.banter || 0) + 1;
+  if (ours && H.followUp) H.followUp(W, who, text);
   return true;
 }
+const OWN_TALK = new Set(['aweAlly', 'sneerAlly', 'cheer', 'cheerBehind']);
 
 // ---------------------------------------------------------------- events
 
@@ -342,6 +352,8 @@ export function banterTick(W, dt) {
   if (G.t < W.banNext) return;
   W.banNext = G.t + rnd(...BANTER.every);
   if (G.t < (W.banT || 0)) return;
+  // (사람 명부: the field's small talk waits for a quiet moment in the chat)
+  if (!W.muhan && G.t - (W.lastLine || -99) < BANTER.quiet) return;
   try {
     if (W.raid) raidTalk(W);
     else if (W.muhan) muhanTalk(W);
