@@ -115,6 +115,37 @@ export const CLASS_TRAIT = {
   reaper: { name: '연환', desc: '진섬\'연과 살극을 쓰면 50% 확률로 재사용 대기가 곧바로 끝난다. 세 번까지 잇달아 터진다', chance: 0.5, max: 3, ids: ['rp_flash', 'rp_phantom'], wait: 0.22, sig: ['rp_flash', 'rp_phantom'] },
 };
 
+// 9차 패시브 (2026-12-10, 사용자 "10차는 … 패시브 형식으로 넣는 방향도 검토", "패시브도 뭔가 이펙트가 있으면 좋을거 같은데",
+// "오러시안이라기 보다는 10차 패시브에도 이펙트가 있으면 좋겟어", "그냥 10차말고 9차 패시브로 넣자"): 9차 승급부터 직업마다 하나, 늘 켜져
+// 있다(기술 칸을 차지하지 않는다; 수련장에서는 승급 없이도). 터질 때마다 그 직업의 연 그림 중 게임에서 쓰지 않던 것(fx k_p9_<직업>,
+// tools/passive9_fx.json; 격투가만 맞는 연 그림이 없어 CC0, docs/ext_assets.md)이 몸이나 맞은 몬스터 위에 뜬다. 직업 특성(CLASS_TRAIT)과
+// 겹치지 않는 것으로. 동작은 game.js 9차 패시브(p9*).
+//   at: 그림을 거는 곳 (hero: 발 기준 dx·dy, foe: 맞은 몬스터 위), loop: 그 초 동안 몸에 붙어 돈다.
+export const PASSIVE9 = {
+  warrior: { name: '검신', fx: 'k_p9_warrior', dy: 6, kills: 12,
+    desc: '9차 기술로 몬스터를 열두 마리 쓰러뜨릴 때마다 불꽃 검기가 몸을 휘감고, 방금 쓴 9차 기술을 곧바로 다시 쓸 수 있다' },
+  rogue: { name: '그림자 분신', fx: 'k_p9_rogue', dx: -22, dy: 0, chance: 0.2, k: 0.5, cd: 1.5,
+    desc: '기술의 일격이 치명타가 나면 20% 확률로 등 뒤에 그림자 분신이 나타나, 그 기술을 반의 위력으로 한 번 더 쓴다 (1.5초에 한 번)' },
+  mage: { name: '마나 역류', fx: 'k_p9_mage', dy: 10, chance: 0.15, cd: 1.5,
+    desc: '공격 기술을 쓸 때 15% 확률로 발밑에서 별빛 마력이 솟으며 그 기술의 재사용 대기가 곧바로 끝난다' },
+  poet: { name: '생명의 샘', fx: 'k_p9_poet', dy: -30, at: 0.4, heal: 0.3, cd: 30,
+    desc: '체력이 40% 아래로 떨어지면 발밑에 맑은 샘물이 솟아 최대 체력의 30%를 곧바로 채운다 (30초에 한 번)' },
+  archer: { name: '연사', fx: 'k_p9_archer', dx: 12, dy: -14, chance: 0.2, k: 0.6, cd: 1,
+    desc: '공격 기술을 쓸 때 20% 확률로 분홍 기운이 터지며 같은 기술이 한 번 더 나간다 (60%)' },
+  lancer: { name: '창룡의 기세', fx: 'k_p9_lancer', chance: 0.12, k: 0.5, cd: 0.6,
+    desc: '기술에 맞은 몬스터에게 12% 확률로 노란 번개가 튀어, 그 몬스터와 둘레 한 칸에 그 일격의 반만큼 피해를 준다' },
+  monk: { name: '기 폭발', fx: 'k_p9_monk', dy: 0, every: 8, k: 1,
+    desc: '공격 기술을 여덟 번 쓸 때마다 몸에서 금빛 기가 터지고, 다음 공격 기술의 피해가 두 배가 된다' },
+  magus: { name: '마력 과부하', fx: 'k_p9_magus', dy: -4, every: 4, k: 0.8, radius: 2, at: 0.35,
+    desc: '공격 기술을 네 번 쓸 때마다 음양 구슬이 몸을 돌다 터져, 둘레 두 칸의 몬스터에게 그 기술 피해의 80%를 준다' },
+  celestial: { name: '천인합일', fx: 'k_p9_celestial', dy: 0, every: 30, dur: 5, guard: 0.35,
+    desc: '30초마다 발밑에 금빛 연화좌가 피어 5초 동안 받는 피해가 35% 준다' },
+  dokkaebi: { name: '잔불', fx: 'k_p9_dokkaebi', n: 2, reach: 2, sec: 4, cd: 0.25,
+    desc: '불타던(화상) 몬스터가 쓰러지면 도깨비 불길이 휘돌아, 두 칸 안의 몬스터 둘에게 옮겨 붙는다' },
+  reaper: { name: '명부', fx: 'k_p9_reaper', dy: -24, at: 0.15, heal: 0.01, cd: 0.8,
+    desc: '체력이 15% 아래로 떨어진 일반 몬스터는 기술에 맞는 순간 명부에 올라 쓰러지고, 거둔 혼이 돌아와 최대 체력의 1%를 채운다' },
+};
+
 // Spell tiers: a skill's name grows with its level, the way Baram's spells come in grades.
 const FIRE = ['화염주', '화염주', '화영열주', '화영열주', '화열참주', '화열참주', '진 화열참주', '극진 화열참주'];
 const tier = base => ['', '', ' 2차', ' 2차', ' 3차', ' 3차', ' 4차', ' 5차'].map(t => base + t);
@@ -1998,13 +2029,24 @@ const S10 = {
     desc: '네 칸 안 몬스터가 가장 많은 곳(5×5)에 저승 문을 열어 원혼을 풀어낸다. 솟아오른 원혼이 몬스터를 끌어당겨 물어뜯고 저주에 건다' },
 };
 const S10_CLS = { w: 'warrior', r: 'rogue', m: 'mage', p: 'poet', a: 'archer', l: 'lancer', mk: 'monk', md: 'magus', cl: 'celestial', dk: 'dokkaebi', rp: 'reaper' };
+// 9차로 (2026-12-10, 사용자 "10차는 아무래도 없다보니 … 지금 작업중인 애들은 9차로 빼고", "각 직업의 스킬은 연에서 쓰이는 직업에 맞추는걸
+// 최우선으로", "그냥 10차말고 9차 패시브로 넣자. 10차는 나중 컨텐츠로 미루고"): 10차 승급은 뺐다(PROMO_AT). 그림이 게임 안 다른 그림과
+// 겹치지 않고 그 직업에 맞는 일곱만 9차 기술로 남기고(S10_KEEP), 나머지 열다섯(그림이 이미 쓰인 연 기술·레이드 보스 기술과 같던 것)은
+// 물러나 저장된 자리는 그 계열의 9차 기술(pre)로 (SKILL_ALIAS). 10차 자리는 직업마다 하나씩 9차 패시브(PASSIVE9)가 맡는다.
+const S10_KEEP = new Set(['p_seongryeong', 'p_jeonghwa', 'l_yonga', 'md_bungoe', 'md_gyeoljeong', 'cl_cheonryun', 'dk_yeomra']);
 for (const [id, o] of Object.entries(S10)) {
   const { pre, branch, ...rest } = o, cls = S10_CLS[id.split('_')[0]];
-  SKILLS[id] = { promo: 10, cls, req: 36, ...rest, yeon: true };
+  if (!S10_KEEP.has(id)) {
+    SKILLS[id] = { ...rest, retired: true, was: cls, cls: '-', promo: 9, req: 33, yeon: true };
+    SKILL_ALIAS[id] = pre;
+    continue;
+  }
+  // (10차 수치는 그 직업 9차보다 한 칸 위(피해 약 1.2배)였다: 9차 자리의 몫으로)
+  SKILLS[id] = { promo: 9, cls, req: 33, ...rest, dmg: Math.round(rest.dmg / 1.2), yeon: true };
   if (pre && SKILLS[pre]) SKILLS[id].pre = [pre, 3];
   if (!BRANCHES[cls][branch].ids.includes(id)) BRANCHES[cls][branch].ids.push(id);
 }
-export const S10_IDS = Object.keys(S10);
+export const S10_IDS = [...S10_KEEP];
 
 // 기술 크기 위계 2 (2026-12-05): 화면 전체를 치는 6차 이하 기술(포효검황, 혼마염, 영역속박, 평탄화 …)의 그림이 화면의 0.9를 덮어 9차보다 컸다.
 // 판정(화면)은 그대로, 그림만 화면의 LOW_SCREEN_FRAC 안으로(노도성황·지폭지술이 0.5로 줄었던 것과 같은 길, 사용자 2026-11-28 결정).
@@ -2202,7 +2244,8 @@ export const ULT_TIERS = {
 export const PROMO_BONUS = { dmg: 0.04, hp: 8 };
 
 // 10차 (2026-12-09): 천축 깊은 곳의 끝, 시바의 불길 성소.
-export const PROMO_AT = ['rat', 'deer', 'haunt', 'goblin', 'yogoe', 'royal', 'musin', 'kirin', 'tagye', 'in_shiva'];
+// (2026-12-10: 10차 승급은 나중 콘텐츠로 미뤘다 — 시바의 불길 성소는 사냥터로만)
+export const PROMO_AT = ['rat', 'deer', 'haunt', 'goblin', 'yogoe', 'royal', 'musin', 'kirin', 'tagye'];
 export const PROMOS = Object.fromEntries(CLASSES.map(c => c.id).map(c => [c, PROMO_AT.map(at => ({ at }))]));
 // The 승급 titles of 바람의나라 연 (Strings Job_<n>_1..6), shown for its jobs' tiers; 7차~9차 keep the number.
 export const PROMO_NAMES = { archer: ['명궁', '현궁', '진탄', '심안', '신궁', '천궁'], lancer: ['창객', '창제', '창황', '창성', '신창', '창극'], monk: ['권사', '권호', '권왕', '권제', '권신', '권극'], magus: ['마학사', '마현선', '마광사', '마진선', '마선사', '마천선'], celestial: ['천랑', '천무', '천군', '천위', '재천', '천신'], dokkaebi: ['귀명', '귀제', '귀황', '귀성', '신각', '귀극'], reaper: ['사자', '사명자', '사저', '천명사', '월직', '일직'] };
@@ -2616,7 +2659,7 @@ export const STAGES = [
   { id: 'in_shiva', v10: true, deep: 0.95, recPower: 162000, bgm: 'BGM_Sahwido_SilentRift', name: '시바의 불길 성소', lv: '천축', terrain: 'y_in_shiva', map: 'cheonchuk', at: [0.17, 0.26],
     level: 41, open: 'in_svarga', monsters: ['y316510', 'y316527', 'y316528', 'df_asura', 'df_sadhu'],
     mini: { id: 'df_asura', name: '아수라 장군', scale: 1.35 }, boss: { id: 'y606002', name: '루드라의 화신', scale: 1.8 },
-    intro: '파괴의 신 시바가 춤추던 용암의 성소. 아수라 장군이 불길 사이를 지키고, 루드라의 화신이 불바퀴를 굴린다. 이곳을 정복하면 10차 승급' },
+    intro: '파괴의 신 시바가 춤추던 용암의 성소. 아수라 장군이 불길 사이를 지키고, 루드라의 화신이 불바퀴를 굴린다' },
 ];
 
 // The clock of a hunting ground, as D2 Survivors' acts: the boss comes at 4:00 (shortened from D2 Survivors' 6:00 for tempo); a named

@@ -3827,8 +3827,8 @@ const CAPE_CP_ALLOW = 500; // (화려한 망토 병합 2026-11-29: __maxPower 77
 // (전체 난이도 재조정 2, 2026-11-29 — 사용자 "전투력 새 성능 반영": 전투력이 장비 성능 곡선(items.js GEAR_PERF)을 셈. __maxPower Lv60
 //  방패 직업 78,030 → 123,578, 방패 없는 직업 72,394 → 116,260(전사·주술사·무사 측정). 아래 급의 경계는 옛 눈금 그대로 적고 cpScale로 옮김.)
 // (게임성 분석 2026-12-09: 20등급·신화 뒤 __maxPower Lv60 방패 162,429, 방패 없는 직업 150,245 — 엔드 장비에도 맞수가 남게)
-// (10차 승급 2026-12-09: 승급 하나(전투력 +800, 피해 +4%)가 더해져 방패 168,627, 방패 없는 직업 156,085)
-const AI_MAX_CP = { shield: 168100 + CAPE_CP_ALLOW, other: 155600 + CAPE_CP_ALLOW };
+// (10차 승급 2026-12-09에 168,100·155,600으로 올렸다가 2026-12-10 10차를 나중 콘텐츠로 미뤄 되돌림)
+const AI_MAX_CP = { shield: 161900 + CAPE_CP_ALLOW, other: 149700 + CAPE_CP_ALLOW };
 const aiMaxCp = cls => (cls && hasShield(cls.id || cls) ? AI_MAX_CP.shield : AI_MAX_CP.other) * rnd(0.97, 1);
 const AI_TIERS = {
   // (사용자 2026-12-07 "현경 화경 이런 무림의 체계 … 정파 기준 무림 세계관 등급으로"): 일곱 급을 정파 무림의 경지로, 아래부터

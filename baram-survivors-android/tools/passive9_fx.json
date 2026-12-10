@@ -1,0 +1,14 @@
+{
+ "_doc": "9차 패시브 발동 그림 (2026-12-10). 연 프리팹은 tools/yeon_skills.py SKILLS,FXS tools/passive9_fx.json DIR 로 그리고, tools/passive9_fx.py GEAR DIR... 가 k 배로 줄이거나 키워 GEAR_DIR/yskill_add/p9_<직업>.png로 (게임 fx k_p9_<직업>). ext: 외부 CC0 시트 (docs/ext_assets.md).",
+ "p9_warrior": {"prefab": "Skill_Effect_Warrior_ChargeOrder_Cast", "src": "warrior_chargeorder_cast", "k": 0.48},
+ "p9_rogue": {"prefab": "Skill_Effect_Thief_3rd_02_Idle", "src": "thief_3rd_02_idle", "k": 1.25},
+ "p9_mage": {"prefab": "Skill_Effect_Magician_3rd_03_Hit", "src": "magician_3rd_03_hit", "k": 2.2},
+ "p9_poet": {"prefab": "Skill_Effect_Shaman_3rd_03_Hit", "src": "shaman_3rd_03_hit", "k": 2.4},
+ "p9_archer": {"prefab": "Skill_Effect_Archer_Ihyuldaebob_b", "src": "archer_ihyuldaebob_b", "k": 1.25},
+ "p9_lancer": {"prefab": "Skill_Effect_Lancer_T_04_Super", "src": "lancer_t_04_super", "k": 1.8, "add": true},
+ "p9_monk": {"ext": "kut_002_fire", "src": "kut_002_fire", "k": 0.38},
+ "p9_magus": {"prefab": "Skill_Effect_Warlock_Orb_Yinyang_Idle", "src": "warlock_orb_yinyang_idle", "k": 1.4},
+ "p9_celestial": {"prefab": "Skill_Effect_Celestial_1st_UniformChange_Cast_Creation", "src": "celestial_1st_uniformchange_cast_creation", "k": 1.3},
+ "p9_dokkaebi": {"prefab": "Skill_Effect_Dokkaebi_Punishment_Cast_Left", "src": "dokkaebi_punishment_cast_left", "k": 0.8},
+ "p9_reaper": {"prefab": "Skill_Effect_Reaper_Redemption_Loop", "src": "reaper_redemption_loop", "k": 1.35}
+}

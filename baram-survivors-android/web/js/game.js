@@ -1,7 +1,7 @@
 import {
   CLASSES, SKILLS, PASSIVES, STAGES, MAX_SKILLS, MAX_PASSIVES, MAX_SKILL_LEVEL, MAX_PASSIVE_LEVEL, BOSS_AT, MINI_AT,
   CHAMPIONS_AT, FX, ELEMENTS, PROMOS, PROMO_NAMES, RAIDS, YEON_FX, RAID_BOSS_AT, RAID_LIMIT, GWOE_BEASTS, gwoeWeek, BRANCHES, PROMO_BONUS,
-  skillStats, areaCap, skillName, levelText, isMend, movesSelf, MEND_FX, MEND_TUNE, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL, CLASS_TRAIT,
+  skillStats, areaCap, skillName, levelText, isMend, movesSelf, MEND_FX, MEND_TUNE, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL, CLASS_TRAIT, PASSIVE9,
   ROLE_NAMES, ROLE_GATE, MON_ROLE_ID, MON_ROLE_NAME, MON_STYLE_ID, MON_STYLE_NAME,
 } from './data.js';
 import { Audio } from './audio.js';
@@ -1319,7 +1319,7 @@ function buildSelect() {
     const rec = best[c.id];
     b.innerHTML = `<div class="slot"><img class="hero" src="${heroPicture(c)}" alt=""></div>
       <b>${c.name}</b><span>${c.desc}</span>
-      <em>필살기 ${ultLook(c.id).name}</em>${CLASS_TRAIT[c.id] ? `<em class="trait" style="color:#8a2a10" title="${CLASS_TRAIT[c.id].desc}">특성 ${CLASS_TRAIT[c.id].name}</em>` : ''}
+      <em>필살기 ${ultLook(c.id).name}</em>${CLASS_TRAIT[c.id] ? `<em class="trait" style="color:#8a2a10" title="${CLASS_TRAIT[c.id].desc}">특성 ${CLASS_TRAIT[c.id].name}</em>` : ''}${PASSIVE9[c.id] ? `<em class="trait" style="color:${promoOf(c.id) >= 9 ? '#6a3a9a' : '#8a8078'}" title="9차 패시브${promoOf(c.id) >= 9 ? '' : ' (9차 승급 뒤)'}: ${PASSIVE9[c.id].desc}">9차 ${PASSIVE9[c.id].name}</em>` : ''}
       <small><b class="cp">전투력 ${combatPower(c).toLocaleString()}</b>, ${rec ? `최고 Lv ${rec.lvl}, ${rec.kills}마리` : '기록 없음'}${promoOf(c.id) ? `, ${promoOf(c.id)}차 승급${(PROMO_NAMES[c.id] || [])[promoOf(c.id) - 1] ? ` (${PROMO_NAMES[c.id][promoOf(c.id) - 1]})` : ''}` : ''}</small>`;
     b.onclick = () => {
       chosenClass = c;
@@ -6452,6 +6452,140 @@ function traitCast(s, st) {
   }
   if (id === 'rogue' && G.ambush && G.buffs.stealth > G.t && strikes) { T.n = C.max; T.until = G.t + C.dur; }
 }
+// ---------------------------------------------------------------- 9차 패시브 (data.js PASSIVE9, docs/9cha_rules.md 9차 패시브)
+// The hero's own (never an AI's cast, a companion's blow or a 격's), from the 9차 승급 (수련장: always). Each, when it goes off,
+// shows its own picture (k_p9_<class>) on the hero or the struck — what it does is what is seen. State in G.p9 (a run's own).
+function p9Of() {
+  if (!G || !G.cls || SH || G.dead) return null;
+  const C = PASSIVE9[G.cls.id];
+  return C && (G.training || window.__p9Always || promoOf(G.cls.id) >= 9) ? C : null;
+}
+function P9() {
+  return G.p9 || (G.p9 = { n: 0, kills: 0, at: -99, next: 0, guard: -9, charged: false, st: {} });
+}
+/** Its picture on the hero, hung from its pivot (dx, dy from the feet), at the size it was made (not the body's cap). */
+function p9Fx(C, o = {}) {
+  if (!M.fx[C.fx]) return;
+  const f0 = FXC;
+  FXC = 0;
+  try {
+    if (o.loop) tkLoop(C.fx, C.dx || 0, C.dy || 0, o.loop, { follow: true, anchor: 'bottom', alpha: 1 });
+    else addFx(C.fx, C.dx || 0, C.dy || 0, { follow: true, anchor: 'bottom' });
+  } finally { FXC = f0; }
+}
+function p9Say(C, color) {
+  P9().fired = (P9().fired || 0) + 1; // (tests: how many times it went off)
+  floatText(G.player.x, G.player.y - 96, C.name, color, true);
+}
+/** Each frame: 생명의 샘 (도사), 천인합일 (천인). */
+function p9Tick() {
+  const C = p9Of();
+  if (!C) return;
+  const P = P9(), p = G.player, id = G.cls.id;
+  if (id === 'poet' && p.hp > 0 && p.hp < p.maxHp * C.at && G.t >= P.at) {
+    P.at = G.t + C.cd;
+    p9Fx(C);
+    p9Say(C, '#9ad8ff');
+    heal(p.maxHp * C.heal, false);
+  }
+  if (id === 'celestial' && G.t >= P.next && tkNear(p.tx, p.ty, 6).length) {
+    P.next = G.t + C.every;
+    P.guard = G.t + C.dur;
+    p9Fx(C, { loop: C.dur });
+    p9Say(C, '#ffe08a');
+  }
+}
+/** 천인합일: what a blow takes while the 연화좌 stands. */
+function p9Guard() {
+  const C = G.p9 && G.cls && PASSIVE9[G.cls.id];
+  return C && G.cls.id === 'celestial' && G.p9.guard > G.t ? 1 - C.guard : 1;
+}
+/** Before one of the hero's casts (fireSkill, after the trait): 기 폭발 (격투가) doubles the charged one; its stats kept for a
+ *  second one (그림자 분신, 연사). */
+function p9Cast(s, st) {
+  const C = p9Of();
+  if (!C) return;
+  const P = P9(), id = G.cls.id, def = SKILLS[s.id], strikes = st.dmg > 0 && !def.heal;
+  P.st[s.id] = st;
+  if (id === 'monk' && strikes) {
+    if (P.charged) { st.dmg *= 1 + C.k; P.charged = false; }
+    else if (++P.n >= C.every) { P.n = 0; P.charged = true; p9Fx(C); p9Say(C, '#ffd27a'); }
+  }
+}
+/** After one of the hero's casts went off (castNow): 마나 역류, 연사, 마력 과부하. */
+function p9After(skill, def, st) {
+  const C = p9Of();
+  if (!C || st.nine || !(st.dmg > 0) || def.heal || def.kind === 'ult') return;
+  const P = P9(), id = G.cls.id, run = G;
+  if (id === 'mage' && G.t >= P.at && (window.__p9Always || Math.random() < C.chance)) {
+    P.at = G.t + C.cd;
+    skill.timer = Math.min(skill.timer, 0.05);
+    p9Fx(C);
+    p9Say(C, '#c8a0ff');
+  }
+  if (id === 'archer' && G.t >= P.at && (window.__p9Always || Math.random() < C.chance)) {
+    P.at = G.t + C.cd;
+    p9Fx(C);
+    p9Say(C, '#ff9ad8');
+    later(0.2, () => { if (G === run && !G.dead) cast(skill, { ...st, dmg: st.dmg * C.k, nine: true }); });
+  }
+  if (id === 'magus' && ++P.n >= C.every) {
+    P.n = 0;
+    p9Fx(C);
+    p9Say(C, '#ff9af0');
+    const blow = st.dmg * C.k;
+    later(C.at, () => {
+      if (G !== run || G.dead) return;
+      const p = G.player;
+      G.procHitting = true; G.blowSrc = skill.id;
+      for (const e of around(p.tx, p.ty, C.radius)) hurtEnemy(e, blow);
+      G.procHitting = false; G.blowSrc = null;
+    });
+  }
+}
+/** On one of the hero's own skill blows (hurtEnemy, after it landed): 검신, 그림자 분신, 창룡의 기세, 잔불, 명부. */
+function p9Hit(e, dmg, lucky) {
+  const C = p9Of();
+  if (!C) return;
+  const P = P9(), id = G.cls.id, src = G.blowSrc, run = G;
+  const skill = src && src !== 'ult' && !G.procHitting ? G.skills.find(x => x.id === src) : null;
+  if (id === 'dokkaebi' && e.hp <= 0 && e.st && e.st.burn && e.st.burn.until > G.t) {
+    const next = tkNear(e.tx, e.ty, C.reach).filter(o => o !== e && !(o.st && o.st.burn && o.st.burn.until > G.t)).slice(0, C.n);
+    for (const o of next) applyStatus(o, 'burn', C.sec, 1);
+    if (next.length && G.t >= P.at) { P.at = G.t + C.cd; fxOn(C.fx, e, { area: true }); }
+    return;
+  }
+  if (!skill) return;
+  if (id === 'warrior' && e.hp <= 0 && SKILLS[src].promo === 9 && ++P.kills >= C.kills) {
+    P.kills = 0;
+    skill.timer = Math.min(skill.timer, 0.05);
+    p9Fx(C);
+    p9Say(C, '#ff9a5a');
+  }
+  if (id === 'rogue' && lucky && G.t >= P.at && P.st[src] && (window.__p9Always || Math.random() < C.chance)) {
+    P.at = G.t + C.cd;
+    p9Fx(C);
+    p9Say(C, '#b89aff');
+    const st = P.st[src];
+    later(0.25, () => { if (G === run && !G.dead) cast(skill, { ...st, dmg: st.dmg * C.k, nine: true }); });
+  }
+  if (id === 'lancer' && e.hp > 0 && G.t >= P.at && (window.__p9Always || Math.random() < C.chance)) {
+    P.at = G.t + C.cd;
+    fxOn(C.fx, e, { area: true });
+    G.procHitting = true; G.quietHit = true;
+    for (const o of around(e.tx, e.ty, 1)) hurtEnemy(o, o === e ? dmg * C.k : dmg * C.k * 0.6);
+    G.procHitting = false; G.quietHit = false;
+  }
+  if (id === 'reaper' && e.hp > 0 && !e.kind && !e.war && !e.brk && e.hp <= e.maxHp * C.at) {
+    const left = e.hp;
+    e.hp = 0;
+    tally(e, left);
+    const p = G.player;
+    p.hp = Math.min(p.maxHp, p.hp + p.maxHp * C.heal * healK());
+    if (G.t >= P.at) { P.at = G.t + C.cd; p9Fx(C); }
+  }
+}
+
 /** After one of the hero's casts went off (castNow): 연환 (차사) — ready again at once, `max` times running. */
 function traitAfter(skill, def) {
   const C = traitOf();
@@ -6804,6 +6938,7 @@ function update(dt) {
     if (!(G.war && G.war.muhan && !G.war.joined)) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.01 * (1 + opt('regen')) * healK() * (1 + (p.style ? p.style.support * STYLE.support.heal : 0)) * dt);
     gearTick(dt);
     traitTick(dt); // 직업 특성 (data.js CLASS_TRAIT)
+    p9Tick(); // 9차 패시브: 생명의 샘, 천인합일
   }
   G.shake = Math.max(0, G.shake - dt);
 
@@ -10127,7 +10262,7 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   if (from && from.m && (from.kind === 'boss' || from.kind === 'mini' || from.kind === 'champ')) bujori9(null);
   traitHurt(); // 투지 (전사)
   // 넘치는 기원 (도사): what healing brought past full life takes the blow first
-  taken = traitAbsorb(taken);
+  taken = traitAbsorb(taken) * p9Guard(); // (천인합일: 9차 패시브)
   if (taken <= 0) { p.inv = Math.max(p.inv || 0, 0.15); return; }
   // 보호막 (보조 기술 보호, 호신강기): takes the blow first, as far as it holds.
   if (p.barrier > 0 && G.t < (p.barrierUntil || Infinity)) {
@@ -10315,6 +10450,7 @@ function hurtEnemy(e, dmg, push = null) {
   if (G.hunt && !e.kind && own && dmg >= e.maxHp * BAL.feel.stagger && e.hp > 0) e.stun = Math.max(e.stun || 0, BAL.feel.stun);
   if (G.hunt && !e.kind && own && e.hp <= 0 && dmg >= e.maxHp * BAL.feel.felled) hitStop(BAL.feel.stop, 'fell');
   if (lucky && own && !G.procHitting && e.hp <= 0) traitCritKill(); // 급소 (도적)
+  if (own) p9Hit(e, dmg, lucky); // 9차 패시브 (data.js PASSIVE9)
   if (G.hunt) Hunt.hurt(e, dmg); // 사냥 기믹: 그로기, the boss's measure
   if (e.groggyT > G.t && e.groggyShown !== e.groggyT) { e.groggyShown = e.groggyT; hitStop(0.08, 'groggy'); } // 그로기의 순간
   // 흡혈 (an armour's line): a share of the hero's own blows back, at most vampCap a second (update).
@@ -11858,6 +11994,7 @@ function fireSkill(s, k) {
   const ambush = G.ambush && G.buffs.stealth > G.t && st.dmg > 0 && !SKILLS[s.id].heal;
   if (ambush) { st.dmg *= G.ambush.k || AMBUSH.k; G.ambushShow = G.t + AMBUSH.show; G.ambushKill = promoOf(G.cls.id) >= 5 ? G.t + 0.8 : 0; }
   traitCast(s, st); // 직업 특성: 조준·돌파·천기 연계·광폭·급소
+  p9Cast(s, st); // 9차 패시브: 기 폭발
   G.castCd = st.cd; // 사냥 기믹: a heavy blow fills the boss's 그로기 twice; its element reacts
   G.castElem = G.hunt ? Hunt.elemOf(SKILLS[s.id]) : null;
   G.castDmg = st.dmg || 0;
@@ -12933,6 +13070,7 @@ function castNow(skill, st) {
   }
   if (SH) return; // (an AI's cast: what follows is the hero's own — its passives, words, sounds, pose)
   if (used) traitAfter(skill, def); // 연환 (차사 직업 특성)
+  if (used) p9After(skill, def, st); // 9차 패시브: 마나 역류, 연사, 마력 과부하
   // 9차 절섬 (data.js S9: nine): from the 9차 승급, a second cut follows the first
   if (used && def.nine && !st.nine && (promoOf(G.cls.id) >= 9 || (def.jeol9 && G.training))) later(def.nine.at || 0.3, () => { if (!G.dead) cast(skill, { ...st, dmg: st.dmg * def.nine.k, nine: true }); });
   // 명천검파 (원작 9차; 2662에 장면이 없어 패시브, 그림 없음 — data.js mcheon9): every third cast of a 검기 skill goes
@@ -23614,7 +23752,7 @@ function drawCards() {
     // (10차 2026-12-09: 9차·10차 기술 모두, 10차가 열려 있으면 열에 여섯은 10차)
     const open9 = Object.entries(SKILLS).filter(([id, d]) => d.cls === G.cls.id && d.promo >= 9 && d.promo <= promoOf(G.cls.id) && !d.evolved && d.kind !== 'ult'
       && skillReq(d) <= lvl && !have(id) && !opts.some(o => o.id === id));
-    const open10 = open9.filter(([, d]) => d.promo >= 10), deal = open10.length && Math.random() < 0.6 ? open10 : open9;
+    const deal = open9; // (10차는 나중 콘텐츠로: 2026-12-10)
     if (deal.length) {
       const [id] = deal[Math.floor(Math.random() * deal.length)];
       if (G.skills.length < MAX_SKILLS) opts.push({ type: 'skill', id, lv: 1, w: 4.75 });
@@ -24211,7 +24349,9 @@ function promote() {
     const tierSpells = Object.values(SKILLS).filter(d => d.cls === cls && d.promo === n + 1);
     const cards = tierSpells.filter(d => !d.evolved).map(d => d.name);
     const grown = tierSpells.filter(d => d.evolved).map(d => d.name + ' 각성');
-    const what = cards.concat(grown).join(', ');
+    // (9차 패시브, data.js PASSIVE9: the 9차 brings the class's own passive too)
+    const pas = n + 1 === 9 && PASSIVE9[cls] ? [`9차 패시브 ${PASSIVE9[cls].name}`] : [];
+    const what = cards.concat(grown, pas).join(', ');
     say(`${n + 1}차 승급! 이제 ${what}.`, 'sys');
     G.promoted = (G.promoted || []).concat(`${n + 1}차 승급: ${what}`);
     (G.promoCeremony = G.promoCeremony || []).push({ n: n + 1, cls: G.cls, ids: tierSpells.map(d => Object.keys(SKILLS).find(k => SKILLS[k] === d)) });
