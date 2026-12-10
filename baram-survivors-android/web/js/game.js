@@ -2473,7 +2473,7 @@ const STYLE = {
   tank: { name: '방어', lines: ['guard', 'life'], procs: ['barrier', 'shock', 'thorn'], taken: 0.035, dot: 0.0175, life: 0.04, vsHeavy: 0.05 }, // (dot: 지속 피해·독 웅덩이, 한 방의 반 — 사용자 승인 2026-11-29; life: 최대 체력 +4% a point — dot만으로는 방어 몰빵이 L30 1/4)
   dodge: { name: '회피', lines: ['speed', 'haste'], procs: ['swift', 'hunter'], evade: 0.04, move: 0.02 },
   support: { name: '서포트', lines: ['regen', 'mana', 'magnet'], procs: ['killheal', 'mend'], heal: 0.06, ally: 0.004, allyR: 5 },
-  strike: { name: '공격', lines: ['power', 'boss', 'crit', 'critdmg', 'final', 'floor', 'vamp'], procs: ['rage'] },
+  strike: { name: '공격', lines: ['power', 'boss', 'crit', 'critdmg', 'final', 'floor', 'vamp'], procs: ['rage', 'blood'] },
   max: 5, balance: { dmg: 0.08, taken: 0.08, top: 3 }, // (0.04 each: 밸런스 원형이 명부도·대성당에서 둘 다 쓰러짐 — 다른 셋은 깸)
 };
 /** The ways a set of gear leans (STYLE): points of each, and whether it is 밸런스. */
@@ -2924,6 +2924,13 @@ function gearProc(on, t) {
   if (!p.procs || !p.procs.size || G.dead) return;
   const cd = (G.procCd = G.procCd || {});
   const ready = id => p.procs.has(id) && G.t >= (cd[id] || 0);
+  // 혈기 (적혈 무기): every kill adds a stack (up to max) and refreshes the time; the stacks fall away together.
+  if (on === 'kill' && p.procs.has('blood')) {
+    const B = PROCS.blood;
+    G.bloodN = G.buffs.blood > G.t ? Math.min(B.max, (G.bloodN || 0) + 1) : 1;
+    G.buffs.blood = G.t + B.sec;
+    if (G.bloodN === B.max && M.fx[B.fx] && fxBudget('proc', 2) && G.t >= (cd.bloodFx || 0)) { cd.bloodFx = G.t + 3; addFx(B.fx, 0, -26, { follow: true, scale: 0.6 }); }
+  }
   if (on === 'kill' && ready('hunter')) {
     cd.hunter = G.t + PROCS.hunter.cd;
     G.buffs.hunter = G.t + PROCS.hunter.sec;
@@ -6502,6 +6509,7 @@ function might() {
   // 분노·추격 (items.js PROCS.rage, .hunter)
   { const pl = G.player; if (pl.procs && pl.procs.has('rage') && pl.hp < pl.maxHp * PROCS.rage.at) k *= 1 + PROCS.rage.k; }
   if (G.buffs.hunter > G.t) k *= 1 + PROCS.hunter.k;
+  if (G.buffs.blood > G.t) k *= 1 + PROCS.blood.k * (G.bloodN || 0);
   // 치유의반향 (도사 9차 패시브, data.js p_banhyang.full9): at full health the blows are stronger.
   const f9 = G.cls.id === 'poet' && SKILLS.p_banhyang && SKILLS.p_banhyang.full9;
   if (f9 && G.player.hp >= G.player.maxHp * f9.at && promoOf('poet') >= 9) k *= 1 + f9.k;

@@ -41,10 +41,10 @@ const CROWN = { warrior: '전사', rogue: '도적', mage: '주술사', poet: '�
 const LOOK = { warrior: '청룡의검', rogue: '진아광검', mage: '해룡의지팡이', poet: '백운장', archer: "극'흑일신궁", lancer: '천부연극', monk: '백운권갑', magus: '금홍비단봉', celestial: '금홍비포', dokkaebi: '금홍퇴', reaper: '바람홍옥명도' };
 
 // ---- 천축·서라벌 장비 수치 (retune here) ----
-export const REGION_TIER = { in1: 14.4, in2: 15.0, sr1: 16.6, sr2: 17.2, ia1: 13.8, ih1: 12.8, ia2: 14.4, ih2: 13.4, sa1: 14.8, sh1: 13.8, sa2: 15.4, sh2: 14.4, starStep: 0.25 };
+export const REGION_TIER = { in1: 14.4, in2: 15.0, sr1: 16.6, sr2: 17.2, jh1: 17.0, jh2: 17.6, ia1: 13.8, ih1: 12.8, ia2: 14.4, ih2: 13.4, sa1: 14.8, sh1: 13.8, sa2: 15.4, sh2: 14.4, starStep: 0.25 };
 const T = REGION_TIER;
 // 무기 빛(items.js weaponVisual): 천축 벼락의 푸른빛, 서라벌 금관의 금빛 — 2단은 한 단 짙게
-export const REGION_COLOR = { india: '130,200,255', silla: '255,214,120' };
+export const REGION_COLOR = { india: '130,200,255', silla: '255,214,120', abyss: '235,60,60' };
 
 const G_IW = '천축 무기 (브리트라한 6성, 9성)', G_IA = '천축 방어구 (브리트라한 6성, 9성)';
 const G_SW = '서라벌 무기 (유령구미호, 황금구미호)', G_SA = '서라벌 방어구 (신라왕족, 서리화랑, 금관장식)';
@@ -114,10 +114,32 @@ const inWeapon = (id, step, o) => ({
   // (그림이 없는 빌드: 선계 무기 모양 — 레이어가 있으면 worn이 앞선다)
   worn: byClass(c => inLayer(c, step)), look: LOOK, dress: step === 2 ? IN_GILT_DRESS : IN_BOLT_DRESS, starStep: T.starStep, ...o,
 });
+// ---- 심연 무기: 원작 고대마령의적혈 (2026-12-10, 사용자 "무기를 외부 리소스나 스타일에서 더 가져온건 없어?") — 스타일룸에 있고 아직 안 쓴 무기 줄.
+// 1단 = 원작 5성(검은 쇠, 1~5성은 같은 그림), 2단 = 10성(핏빛 결이 붙음). 이름도 원작 그대로. 서라벌 2단(17.2)과 레이드 무기(18.3~18.5) 사이.
+// 2단은 무기 가운데 처음으로 특수를 가진다: 혈기(적을 쓰러뜨릴 때마다 주는 피해가 쌓임, items.js PROCS.blood).
+// 종류: 원작 줄에 곤·신령이 없어 격투가는 선(부채: 주먹 곁에서 휘두르는 원작 동작이 격투가 주먹질과 가장 덜 어긋남).
+export const JH_WEAPON = {
+  warrior: '검', rogue: '도', mage: '봉', poet: '장', archer: '궁', lancer: '겸', monk: '선', magus: '단봉', celestial: '포',
+  dokkaebi: '화도', reaper: '명도',
+};
+export const JH_STAR = { 1: 5, 2: 10 };
+export const jhItem = (c, step) => `고대마령의적혈${JH_WEAPON[c]}${JH_STAR[step]}성`;
+export const jhName = jhItem;
+export const jhLayer = (c, step) => `s_jh_${c}_${step}`;
+// 손에 든 모습의 옷: 1단 옅은 검붉은 번짐, 2단 핏빛 번짐과 붉은 불티 둘(서라벌 2단의 금빛 베기는 없음)
+export const JH_DARK_DRESS = { tint: 0, glow: 0.32, glowColor: '#9a2a3a', flames: 0, fsc: 0.5 };
+export const JH_BLOOD_DRESS = { tint: 0, glow: 0.6, glowColor: '#ff3b3b', core: '#ffd0d0', flames: 2, fsc: 0.55 };
+const G_JW = '심연 무기 (고대마령의적혈 5성, 10성)';
+const jhWeapon = (id, step, o) => ({
+  id, group: G_JW, kind: 'weapon', legend: true, region: 'abyss', regionStep: step, pic: 'name', noCoordi: true, ownIcon: true,
+  name: byClass(c => jhName(c, step)), picName: byClass(c => jhItem(c, step)),
+  worn: byClass(c => jhLayer(c, step)), look: LOOK, dress: step === 2 ? JH_BLOOD_DRESS : JH_DARK_DRESS, starStep: T.starStep, ...o,
+});
 /** The 천축·서라벌 weapons' pictures by set, for tools/seorabeol_weapon_assets.py (--set=sr | in). */
 export const REGION_WEAPON_ART = {
   sr: { classes: Object.keys(SR_WEAPON), item: srItem, name: srName, layer: srLayer, ids: ['cr_sr_w1', 'cr_sr_w2'] },
   in: { classes: Object.keys(IN_WEAPON), item: inItem, name: inName, layer: inLayer, ids: ['cr_in_w1', 'cr_in_w2'] },
+  jh: { classes: Object.keys(JH_WEAPON), item: jhItem, name: jhName, layer: jhLayer, ids: ['cr_jh_w1', 'cr_jh_w2'] },
 };
 const armor = (id, group, region, kind, pics, base, o) => ({
   id, group, kind, legend: true, region, pic: 'name', gmIcon: true, noCoordi: true, name: pics, picName: pics, base,
@@ -138,6 +160,11 @@ export const REGION = [
     dropFrom: ['in_deva'], mats: { naga: 10, essence: 12, kalpa: 18, scroll: 2 }, gold: 32000 }),
   armor('cr_in_h2', G_IA, 'india', 'helmet', byClass(c => `브리트라한의${CASTER.has(c) ? '마관' : '투구'}9성`), each(7100484), { pow: T.ih2, opt: 'haste', from: 'cr_in_h1', needs: 'in_deva',
     dropFrom: ['in_deva'], mats: { naga: 8, essence: 10, kalpa: 14, scroll: 2 }, gold: 26000 }),
+  // ---- 심연: 피의 예배당·지하 감옥 → 고대마령의적혈 5성, 용암 대성당 → 10성 (혈정: 피의 재료)
+  jhWeapon('cr_jh_w1', 1, { pow: T.jh1, opt: 'power', needs: 'ab_chapel', dropFrom: ['ab_chapel', 'ab_dungeon'],
+    mats: { hyeoljeong: 8, amgyeol: 4, essence: 14, kalpa: 24, scroll: 2 }, gold: 52000 }),
+  jhWeapon('cr_jh_w2', 2, { pow: T.jh2, opt: 'boss', proc: 'blood', from: 'cr_jh_w1', needs: 'ab_cathedral', dropFrom: ['ab_cathedral'],
+    mats: { hyeoljeong: 14, amgyeol: 8, essence: 16, kalpa: 30, scroll: 3, silver3: 1 }, gold: 70000 }),
   // ---- 서라벌: 토함산 기슭·황룡사 옛터 → 유령구미호, 월성 옛 궁궐 → 황금구미호
   srWeapon('cr_sr_w1', 1, { pow: T.sr1, opt: 'life', needs: 'sr_toham', dropFrom: ['sr_toham', 'sr_hwangnyong'],
     mats: { geumgwan: 8, essence: 12, kalpa: 20, scroll: 2 }, gold: 34000 }),

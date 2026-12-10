@@ -757,7 +757,7 @@ for (const c of REGION) {
     gyeok: null, base: c.base, worn: c.worn,
     // (서라벌 무기: 손에 든 원작 유령구미호의 옷 — 2단 금빛, 1단 푸른 여우불; 2단은 휘두를 때 금빛 베기: region.js SR_GOLD_DRESS·SR_SWING.
     //  천축 무기: 원작 브리트라한의 옅은 옷 — 1단 푸른 번짐, 2단 옅은 금빛: IN_BOLT_DRESS·IN_GILT_DRESS)
-    ...(c.dress ? { dress: c.dress } : {}), ...(c.swing ? { swing: c.swing } : {}) };
+    ...(c.dress ? { dress: c.dress } : {}), ...(c.swing ? { swing: c.swing } : {}), ...(c.proc ? { proc: c.proc } : {}) };
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
   for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);
@@ -872,6 +872,8 @@ export const PROCS = {
   thorn: { name: '가시', cd: 1.5, dmg: 0.8, fx: 'k_mk_quake', text: '맞으면 때린 적에게 되받아치기(격 위력 ×0.8, 1.5초마다)' },
   mend: { name: '회생', cd: 12, k: 0.012, sec: 5, fx: 'k_c_heal', text: '맞으면 5초 동안 초당 체력 1.2% 회복(12초마다)' },
   rage: { name: '분노', k: 0.2, at: 0.4, text: '체력이 40% 아래면 주는 피해 +20%' },
+  // (심연 적혈 무기 2026-12-10: 무기의 첫 특수 — 고대마령의적혈 10성만, region.js)
+  blood: { name: '혈기', k: 0.03, max: 5, sec: 6, fx: 'k_ab_darkburst', text: '적을 쓰러뜨릴 때마다 6초 동안 주는 피해 +3%, 5번까지 쌓임' },
   hunter: { name: '추격', cd: 6, k: 0.12, move: 0.2, sec: 3, fx: 'k_rp_walk', text: '적을 쓰러뜨리면 3초 동안 주는 피해 +12%, 이동속도 +20%(6초마다)' },
 };
 /** What 특수 a kind may take by the 기본 옵션 변경권 (the first two are the kind's own draw, PROC_POOL). */

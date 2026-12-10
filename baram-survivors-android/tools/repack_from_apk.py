@@ -520,7 +520,7 @@ def ycape_add(gear, assets, man):
     layers.weapon["s_sr_<직업>_<단>"](2단은 금빛판; 무사는 몸 뒤 wback도 — meta variant)와 1단·2단 아이콘(gicon, 이름으로).
     천축 무기 (2026-12-06, GEAR_DIR/yin_add/: tools/seorabeol_weapon_assets.py --set=in): 같은 꼴 — 원작 브리트라한 6성·9성 무기의
     layers.weapon["s_in_<직업>_<단>"](무사는 wback도)와 아이콘."""
-    for sub, what in (("ycape_add", "화려한 망토"), ("ymp_add", "명품의"), ("ysr_add", "서라벌 무기"), ("yin_add", "천축 무기")):
+    for sub, what in (("ycape_add", "화려한 망토"), ("ymp_add", "명품의"), ("ysr_add", "서라벌 무기"), ("yin_add", "천축 무기"), ("yjh_add", "심연 무기")):
         ca = os.path.join(gear, sub)
         if not os.path.isdir(ca):
             continue

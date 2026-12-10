@@ -7,6 +7,7 @@
     seorabeol_weapon_assets.py worn GEAR_DIR YHERO2_SRC       → GEAR_DIR/ysr_add/worn/ (레이어 s_sr_<직업>_<단>, 그 직업에만)
     seorabeol_weapon_assets.py icons GEAR_DIR [REF_DIR]       아이템 그림(원작 렌더, 2단은 금빛) → GEAR_DIR/ysr_add/gicon/
     seorabeol_weapon_assets.py sheet GEAR_DIR OUT.png         모아 보기(직업 × 1단·2단 아이콘, 든 모습 서기·공격; 2단은 게임의 금빛 번짐 흉내)
+    (--set=jh: 심연 무기, 원작 고대마령의적혈<종류>5성 → 10성, region.js JH_WEAPON → GEAR_DIR/yjh_add, 레이어 s_jh_<직업>_<단>)
     (모두 --set=in을 붙이면 천축 무기: 원작 브리트라한의<종류>6성 → 9성, region.js IN_WEAPON → GEAR_DIR/yin_add, 레이어 s_in_<직업>_<단>)
 
 천축 무기 (2026-12-06, 사용자 "천축도 서라벌이랑 동일하게 무기가 외형이 별론데 이건 브리트라 무기 있으니까 그걸 대체시키면 될듯"): 같은 길,
@@ -63,6 +64,10 @@ SETS = {
     'in': {'out': 'yin_add', 'prefix': 'in', 'tune': {'reach': 112},
            'laid': {'lancer': {'size': 1.05, 'hold': 0.35, 'tip': [120, 152]}},
            'halo': ((255, 214, 130), 0.5), 'sheet_glow': ((255, 244, 218), (255, 210, 122), 0.5)},
+    # 심연 무기 (2026-12-10): 원작 고대마령의적혈 5성 → 10성 (region.js JH_WEAPON). 10성 아이콘은 옅은 핏빛 테.
+    'jh': {'out': 'yjh_add', 'prefix': 'jh', 'tune': {'reach': 112},
+           'laid': {'lancer': {'size': 1.05, 'hold': 0.35, 'tip': [120, 152]}},
+           'halo': ((255, 70, 70), 0.55), 'sheet_glow': ((255, 208, 208), (255, 59, 59), 0.6)},
 }
 S = SETS['sr']
 OUT = S['out']
@@ -233,7 +238,7 @@ def heroes(gear, src):
     h2, index = mp.heroes(gear, src)
     for H in index.values():
         for kind in ('weapon', 'wback'):
-            for v in [v for v in H['layers'].get(kind, {}) if v.startswith(('s_sr_', 's_in_'))]:
+            for v in [v for v in H['layers'].get(kind, {}) if v.startswith(('s_sr_', 's_in_', 's_jh_'))]:
                 del H['layers'][kind][v]
     json.dump(index, open(os.path.join(h2, 'index.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     return h2, index
