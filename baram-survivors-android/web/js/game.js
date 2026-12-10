@@ -6330,6 +6330,13 @@ function heroBuffK() {
   return might() / Math.max(1e-6, (G.player.gearPower || 1) * ck);
 }
 
+/** 쟁·대항전 (war.js War.scale): what lifts the hero's blows there besides its 전투력 — its 공격 buffs (heroBuffK), the worn
+ *  title's share in this mode (titleDmg) and the final weapon's 성격 on a war's fighter. The war's cap stood on 전투력 alone,
+ *  so a title or a buff there was cut away (docs/9cha_rules.md 장비, PK, 성장 진단). */
+function heroWarK() {
+  const p = G.player;
+  return heroBuffK() * titleDmg({}) * (p.role ? 1 + (p.role.war || 0) : 1);
+}
 // ---------------------------------------------------------------- 직업 특성 (data.js CLASS_TRAIT, docs/9cha_rules.md 직업 특성)
 // One mechanic of its own a class (사용자 2026-12-04 "저런 재사용 초기화처럼 각 캐릭터 개성에 맞는 추가적인 스킬의 특성"), the hero's
 // own (never an AI's cast, a companion's blow or a 격's): its state in G.tr (a run's own), drawn by drawTrait.
@@ -29111,7 +29118,7 @@ const War = initWar({
   ctx, canvas, images, pic, occ, crowd, CLASSES, SKILLS, FX, SHOT_FX, MATS, GYEOK, SPECIAL, GEAR, plainList,
   place, step, advance, free, towards, faceTo, tickStatus, addFx, fxOn, fxOnArea, fxSquare, fxBudget, floatText, say, banner, outline, bar, drawBubble, drawGroundCached, boxOf,
   drawYhero2, drawYhero, yGearVariants, drawYunit, yunit, yunitAnim, tinted, fxWarm, shownNum, addShot, later, hurtPlayer, heroStatus, heal, gainXp, xpFor,
-  heroBuffK, applyBuild, raidStart, startFxIds, startRun, showScreen, enterTown, savedGear, mhsDuel: MhS.MhsDuel, muhanKo, muhanDown: (run, by) => muhanDied(run, by), muhanBack, muhanPick, muhanAiKo, wear, bagPieces, gyeokText, loadImage, promo: id => promoOf(id),
+  heroBuffK, heroWarK, applyBuild, raidStart, startFxIds, startRun, showScreen, enterTown, savedGear, mhsDuel: MhS.MhsDuel, muhanKo, muhanDown: (run, by) => muhanDied(run, by), muhanBack, muhanPick, muhanAiKo, wear, bagPieces, gyeokText, loadImage, promo: id => promoOf(id),
   SINSU_GATE, specialName, raidName: id => (RAIDS.find(r => r.id === id) || { name: id }).name,
   picDrop, picWarm, // (「쟁」 월드 보스: one form's sheets at a time)
   baekDress: (cls, gear) => { const bl = gear && gear.weaponSp && baekLook(cls, gear, gear.weaponSp); return bl ? bl.dz : null; }, dressedSheet, // (용무기 백의 칠: war.js aiVariants)

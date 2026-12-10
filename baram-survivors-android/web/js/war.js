@@ -80,7 +80,7 @@ const foeKOf = (cp, mode) => 1 + (clamp(1 + FOE_HERO * (Math.pow(cp / FIELD.mid,
  * (It was the six 급's bands by fixed shares, the same for every hero: the guilds' middle 3.5~3.8만, a hero of 8.5만 1st~6th of
  * 35 and of 12만 always 1st, and a raid of 12.1만 drawn about 3.7만.)
  */
-const FIELD = { mid: 65000, heroK: 0.62, lo: 0.5, hi: 0.24, raid: 0.9, min: 12500, pile: 0.94 };
+const FIELD = { mid: 65000, heroK: 0.62, pkMid: 27000, pkK: 0.55, headMid: 50000, pkMin: 6000, lo: 0.5, hi: 0.24, raid: 0.9, min: 12500, pile: 0.94 };
 const ROLES = {
   tank: { name: '방패', desc: '앞줄에서 적을 붙잡고 도발한다. 받은 피해와 막아 낸 공격이 기여도가 된다.', bonus: '체력 +35%, 받는 피해 -20%, 6초마다 주변 적 도발' },
   healer: { name: '치유사', desc: '가장 위태로운 아군을 살린다. 회복량과 부활이 기여도가 된다.', bonus: '회복 +60%, 4초마다 주변 아군 기원, 쓰러진 아군 위에 서면 부활' },
@@ -1182,7 +1182,7 @@ export const War = {
     // (By its 전투력 as one of its guild (W.heroPw, applyPersonas): it was a fighter's worth whatever its 전투력 — a hero
     // of 1.5만 struck as hard as one of 7.5만 against the same guilds.)
     // (무한장: × the hero's 공격 buffs as they stand now, muhanBuffK — the same rule as a fighter's powK on its blows)
-    const target = (W.muhan ? muhanBuffK() : 1) * W.U * 2.6 * clamp(W.heroPw || 1, 0.4, 2.4) * (1 + Math.min(WAR_FAIR.lvlMax, WAR_FAIR.lvlK * Math.max(0, G.player.lvl - W.startLvl))) * (W.role === 'dps' ? W.heroDmgK : 1) * (W.jaeng ? JAENG.heroK : 1);
+    const target = (W.muhan ? muhanBuffK() : W.raid ? 1 : warBuffK()) * W.U * 2.6 * clamp(W.heroPw || 1, 0.4, 2.4) * (1 + Math.min(WAR_FAIR.lvlMax, WAR_FAIR.lvlK * Math.max(0, G.player.lvl - W.startLvl))) * (W.role === 'dps' ? W.heroDmgK : 1) * (W.jaeng ? JAENG.heroK : 1);
     // (지존의 무게 2026-12-06: × WEAK_HIT on a fighter weaker than the hero, heroWeakK)
     const out = (rate > target ? dmg * target / rate : dmg) * (W.sbuff ? shrineK(W, W.hero, e) : 1) * heroWeakK(W, e);
     if (!W.jaeng) return out;
@@ -4005,7 +4005,7 @@ const raidPwOf = (W, cp) => clamp(Math.pow(cp / W.raidCp, RAID_EXP), 0.3, 2.2);
 const bandCp = t => { const T = AI_TIERS[t], lo = T.bot || T.cp, hi = T.top; return Math.exp(rnd(Math.log(lo), Math.log(hi))); };
 /** The heads of a make (its lead), then the rest: by the old fixed shares (old: the raid's measure of its old crowd) or about
  *  the field's middle `mid` (FIELD). */
-function sidePlan(n, make, mid, old) {
+function sidePlan(n, make, mid, old, headK = 1) {
   const out = [];
   let pairCp = 0;
   for (const [t, how] of make.lead || []) {
@@ -4014,7 +4014,7 @@ function sidePlan(n, make, mid, old) {
     const cp = how === 'pair' && pairCp ? clamp(pairCp * rnd(0.93, 1.05), AI_TIERS[t].cp, AI_TIERS[t].top)
       : how === 'top' ? AI_TIERS[t].top * rnd(0.93, 1) : bandCp(t);
     if (how === 'pair') pairCp = pairCp || cp;
-    out.push({ cp });
+    out.push({ cp: cp * headK });
   }
   const left = n - out.length;
   if (old) {
@@ -4032,7 +4032,8 @@ function sidePlan(n, make, mid, old) {
       //  that drew past it (×0.94~1) a field about a 12만 hero held four or five at the ceiling a guild, and a hero at it was 5th~11th of 35)
       for (let k = 0; k < 6 && cp > top; k++) { const z = gauss(); cp = c * Math.exp(z * (z < 0 ? FIELD.lo : FIELD.hi)); }
       if (cp > top) cp = top * rnd(FIELD.pile, 1); // (one of the server's best, at the ceiling: setPersona keeps it to its class's)
-      if (cp < FIELD.min) cp = FIELD.min * rnd(1, 1.3);
+      const floor = headK < 1 ? FIELD.pkMin : FIELD.min; // (쟁·대항전 under a field low enough: its own 초보 too, pkMin)
+      if (cp < floor) cp = floor * rnd(1, 1.3);
       out.push({ cp });
     }
   }
@@ -4043,7 +4044,11 @@ const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(
 /** The field's middle (FIELD): the server's and the hero's, in logs; a raid's about its 권장 (its rung's for the older raids). */
 function fieldMid(W) {
   const base = W.raid ? (W.recCp || W.raidCp || FIELD.mid) * FIELD.raid : FIELD.mid;
-  return Math.pow(base, 1 - FIELD.heroK) * Math.pow(Math.max(5000, W.heroCp || base), FIELD.heroK);
+  // 쟁·대항전 (장비, PK, 성장 진단 2026-12-10): about a lower middle (pkMid) and less of the hero's (pkK), so the hero's place in
+  // its guild climbs with its 전투력 — under the field at 5천 (pw about 0.45), its middle at 2.7만, near its top at 9만 and more
+  // (about 1.75); at 0.62 about 6.5만 it stood still from 3.5만 to 9만 (0.92 … 1.09).
+  const pk = !W.raid && !window.__warOldField, k = pk ? FIELD.pkK : FIELD.heroK;
+  return Math.pow(pk ? FIELD.pkMid : base, 1 - k) * Math.pow(Math.max(5000, W.heroCp || base), k);
 }
 function fieldPlan(W, sizes) {
   const out = {};
@@ -4052,7 +4057,9 @@ function fieldPlan(W, sizes) {
   for (const t of Object.keys(sizes).map(Number)) {
     const make = pick(SIDE_MAKES);
     W.makes[t] = make.name;
-    out[t] = sidePlan(sizes[t], make, W.fieldMid);
+    // (쟁·대항전: the heads down with a field under FIELD.headMid — two 12만 heads in a guild of 12 held a 5천 hero at a fifth
+    //  of its guild's middle and a 3.5만 one no higher than a 2만, whatever the field)
+    out[t] = sidePlan(sizes[t], make, W.fieldMid, false, W.raid || window.__warOldField ? 1 : clamp(W.fieldMid / FIELD.headMid, 0.3, 1));
     if (W.raid) W.raidCrowdK = raidCrowdK(W, sizes[t], make);
   }
   return out;
@@ -13154,6 +13161,12 @@ function muhanRefCp(lv) {
   return cpOf(T.g[0] + (T.g[1] - T.g[0]) * k, (T.promo[0] + T.promo[1]) / 2, lv);
 }
 /** 무한장: the hero's 공격 buffs (game.js heroBuffK: might over its plain might) on the measure of its blows, held to MUHAN.buffK. */
+/** 쟁·대항전: the hero's blows' measure × what lifts them besides its 전투력 (game.js heroWarK: buffs, title, weapon's 성격), by
+ *  MUHAN's own rule — the cap stood on 전투력 alone and cut them away (docs/9cha_rules.md 장비, PK, 성장 진단). */
+function warBuffK() {
+  if (window.__warOldCap || !A.heroWarK) return 1;
+  return clamp(Math.pow(A.heroWarK(), MUHAN.buffExp), MUHAN.buffK[0], MUHAN.buffK[1]);
+}
 function muhanBuffK() {
   if (window.__mhOld || !A.heroBuffK) return 1;
   return clamp(Math.pow(A.heroBuffK(), MUHAN.buffExp), MUHAN.buffK[0], MUHAN.buffK[1]);
