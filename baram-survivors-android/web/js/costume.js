@@ -17,6 +17,7 @@
 import { drawMotionFxLoop } from './spellfx.js'; // 무기와 옷의 마법·공격 모션 (2026-12-08)
 import { MP_LOOKS } from './myeongpum.js';
 import { CRAFTS } from './items.js';
+import { EGG_LOOKS } from './egg.js'; // 콜라보 숨은 코디
 // 얻은 장비의 모습 (장비 다양성 2026-12-10, 사용자 "멋 세팅별 다양성"): every made piece drawn with a layer of its own (worn:
 // 스타일룸 망토, 사흉 무기, 무신, 서라벌 …) is a look too once owned, by the 명품의 rule (mpOwned: that piece in any class's bag
 // once) — the flashiest pictures were only seen while wearing the piece, so the look went with the grade.
@@ -29,7 +30,7 @@ const CLS_NAME = { warrior: '전사', rogue: '도적', mage: '주술사', poet: 
 export const KINDS = [['armor', '의상'], ['hair', '헤어'], ['head', '얼굴'], ['helmet', '모자'], ['cape', '등'], ['face', '장식'], ['weapon', '무기'], ['shield', '방패'], ['pet', '환수']];
 // Kinds every class has for free: not bought, not dropped, not counted in 코디 수집.
 const FREE = new Set(['hair', 'head']);
-const isFree = it => !!it && FREE.has(it.kind) && !it.musin;
+const isFree = it => !!it && FREE.has(it.kind) && !it.musin && !it.egg;
 // 명품의 (MP_LOOKS): 가진 장비로 열리는 코디 — 상점·뽑기·드랍·수집 밖
 // (한 번 가지면 그 코디는 늘 열림: progress.costume.mp[id] — 장비를 벼림 재료로 쓰거나 팔아도 코디는 남는다)
 const mpOwned = it => {
@@ -196,6 +197,14 @@ export function releaseCostume() {
   dyed.clear();
 }
 
+/** 콜라보 숨은 코디 (egg.js EGG_LOOKS) l: its looks given (once); true when any was new. Before the list is loaded, false. */
+export function giveEggLook(l) {
+  if (!A || !D) return false;
+  let any = false;
+  for (const id of l.ids) if (giveCostume(id) || state().own[id]) any = true;
+  return any;
+}
+
 /** Gives the 사신수 무신의 헤어 whose raids are all won (progress.raids); their names. */
 export function unlockMusinHair(from) {
   if (!A || !D) return [];
@@ -321,6 +330,8 @@ export function loadCostumes() {
       items[lk.id] = { id: lk.id, kind: lk.kind, name: lk.name, grade: 4, set: '얻은 장비', whole: false, mp: lk, gearLook: true, icon: gi ? `gicon/${gi}` : null, classes };
     }
     for (const id of Object.keys(items)) if (!items[id].classes.length) delete items[id];
+    // 콜라보 숨은 코디 (egg.js EGG_LOOKS): 숨은 조건으로만 — 상점·뽑기·드랍·AI 밖
+    for (const l of EGG_LOOKS) for (const id of l.ids) if (items[id]) items[id].egg = l;
     for (const ps of PERIL_SETS) for (const it of Object.values(items)) if ((it.set === ps.set && it.kind !== 'pet') || ps.pets.includes(it.id)) it.peril = ps.from;
     D = { items };
     // A save whose raids were won before these hairs came gets them now.
@@ -427,7 +438,7 @@ export const PULL_OWN_WEIGHT = 4;
  *  class can wear weighs PULL_OWN_WEIGHT to another class's 1. */
 export function randomCostume(grades = [0, 1, 2, 3], clsId = null) {
   const items = costumeItems(), own = state().own;
-  const left = Object.keys(items).filter(id => !own[id] && !isFree(items[id]) && !items[id].mp && !items[id].musin && !items[id].peril && grades.includes(items[id].grade));
+  const left = Object.keys(items).filter(id => !own[id] && !isFree(items[id]) && !items[id].mp && !items[id].musin && !items[id].peril && !items[id].egg && grades.includes(items[id].grade));
   if (!left.length) return null;
   if (!clsId) return left[Math.floor(Math.random() * left.length)];
   const w = left.map(id => (items[id].classes.includes(clsId) ? PULL_OWN_WEIGHT : 1));
@@ -486,7 +497,7 @@ export function aiCostume(clsId, step) {
   const items = costumeItems();
   const list = (kind, grades) => {
     const key = clsId + kind + grades.join();
-    if (!aiLists.has(key)) aiLists.set(key, Object.keys(items).filter(id => items[id].kind === kind && grades.includes(items[id].grade) && items[id].classes.includes(clsId) && !items[id].peril));
+    if (!aiLists.has(key)) aiLists.set(key, Object.keys(items).filter(id => items[id].kind === kind && grades.includes(items[id].grade) && items[id].classes.includes(clsId) && !items[id].peril && !items[id].egg));
     return aiLists.get(key);
   };
   const any = ids => (ids.length ? ids[Math.floor(Math.random() * ids.length)] : null);
@@ -759,7 +770,7 @@ function shop() {
   const s = state(), items = costumeItems(), slot = Math.floor(Date.now() / SHOP_MS);
   if (!s.shop || s.shop.slot !== slot || !s.shop.ids.every(id => items[id])) {
     // Mostly 희귀 and 영웅 (the grades not for sale at all times), some of the others.
-    const pool = Object.keys(items).filter(id => items[id].grade < 4 && !s.own[id] && !isFree(items[id]) && !items[id].mp && !items[id].musin && !items[id].peril);
+    const pool = Object.keys(items).filter(id => items[id].grade < 4 && !s.own[id] && !isFree(items[id]) && !items[id].mp && !items[id].musin && !items[id].peril && !items[id].egg);
     const ids = [];
     for (let i = 0; i < SHOP_N * 6 && ids.length < SHOP_N && pool.length; i++) {
       const id = pool[Math.floor(Math.random() * pool.length)], g = items[id].grade;
@@ -1031,6 +1042,7 @@ function repaint(cls) {
 function howToGet(it, inShop) {
   const g = GRADES[it.grade];
   if (it.musin) return `${it.musin.gate} 승리 시 획득(남녀, 모든 직업 공용)`;
+  if (it.egg) return `숨은 조건으로만 획득(모든 직업 공용). 상점과 뽑기에는 없음. ${it.egg.hint}`;
   if (it.gearLook) return '같은 이름의 장비를 어느 직업이든 한 번 가지면 그 모습을 코디로 늘 입을 수 있음 (장비를 팔거나 재료로 써도 남음)';
   if (it.mp) return `같은 이름의 명품의 장비(${CLS_NAME[it.mp.cls] || ''} 장비, 대장장이 조합이나 드물게 보스)를 어느 직업이든 한 번 가지면 모든 직업이 코디로 늘 입을 수 있음. 무한장 로비의 열쇠교환상에서 무한장 열쇠로 모습만 바꿀 수도 있음(장비 능력치는 없음). 코디 상점과 뽑기에는 없음`;
   if (it.peril) return `위험도 ${ROMAN_C[it.peril]} 이상으로 사냥터를 정복할 때만 획득(그 위험도의 첫 정복은 확정). 상점과 뽑기에는 없음`;

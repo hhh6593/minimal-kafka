@@ -119,3 +119,16 @@ export const EGG_WEAPON_ART = {
   classes: ALL, ids: EGG.map(c => c.id), item: (c, i) => EGG[i - 1].artBase || EGG[i - 1].picName, icon: (c, i) => EGG[i - 1].picName, name: (c, i) => EGG[i - 1].name,
   layer: (c, i) => `s_eg_${EGG[i - 1].id.slice(6)}_${c}`,
 };
+
+// 콜라보 숨은 코디 (2026-12-10 사용자 "아카츠키 옷이나 아카자 옷 같은 콜라보 옷도 있으면 좋을듯 고죠 사토루 안대나 머리 등도"):
+// 그림은 tools/collab_looks.py (연 코디를 원작 색 배치대로 다시 칠함, id 9970xxx). 숨은 무기처럼 조건(game.js eggCount)으로만,
+// 한 번 채우면 모든 직업이 입는다(코디는 계정 공용). 상점·뽑기·드랍 밖. ids: 한 조건에 함께 주는 코디들.
+export const EGG_LOOKS = [
+  { key: 'akatsuki', name: '아카츠키 망토', ids: ['9970001'], get: { key: 'dawn', need: 7 },
+    hint: '"새벽 네 시에서 일곱 시 사이에 사냥터를 일곱 번 마친 자에게, 붉은 구름이 수놓인 검은 겉옷이 온다 하오. 새벽이라는 이름의 무리라지."' },
+  { key: 'akaza', name: '아카자의 옷과 머리', ids: ['9970002', '9970003'], get: { key: 'fist', need: 3000 },
+    hint: '"맨주먹의 격투가로 삼천을 쓰러뜨리면, 강한 자만 찾아다니는 분홍 머리 무인의 옷을 얻는다지. 약한 자는 싫다더군."' },
+  { key: 'gojo', name: '고죠의 흰 머리와 안대', ids: ['9970004', '9970005'], get: { key: 'curse', need: 1000 },
+    hint: '"저주받은 것들의 우두머리를 천 번 쓰러뜨린 자는, 눈을 가리고도 다 본다는 가장 강한 자의 흰 머리와 검은 안대를 얻는다 하오."' },
+];
+export const EGG_LOOK_IDS = new Set(EGG_LOOKS.flatMap(l => l.ids));

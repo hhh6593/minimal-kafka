@@ -190,7 +190,7 @@ def main():
 # Add-groups in the ycostume_add format (index.json {items, layers}, s/<sheets>, icons/<id>.png), merged in this order.
 # yyeongseom_add (2026-12-06, tools/yeon_look_transplant.py): 환영두로의 영섬 802555, 연이 마도사에만 그린 무기 외형을
 # 11직업 모두에 (전사 틀 여덟 직업은 같은 그림, 궁사·무사·격투가는 연의 그림을 그 직업의 손으로 옮김).
-COSTUME_ADDS = ("ycostume_add", "yyeongseom_add")
+COSTUME_ADDS = ("ycostume_add", "yyeongseom_add", "ycollab_look_add")  # (ycollab_look_add: tools/collab_looks.py 콜라보 숨은 코디, 2026-12-10)
 
 
 def costume_adds(gear, assets):

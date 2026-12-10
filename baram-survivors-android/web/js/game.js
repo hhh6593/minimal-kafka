@@ -11,7 +11,8 @@ import { initWar, aiName, aiNameR, AI_TIER_INFO } from './war.js';
 import { mrFixCp, MR, MR_STYLES, mulberry, mrNew, mrAdvance, mrRanks, mrRankMap, mrOnline, mrGet, mrResult, mrNews, mrWeekKeys } from './muhanrank.js'; // 무한장 명예 순위: the roster
 import * as MhS from './muhanseason.js'; // 무한장 시즌제, 주말 토너먼트, 전용 외형
 import { HELMS as HELMS_ALL } from './items.js';
-import { EGG_SIG, EGG_COLLAB } from './items.js'; // 이스터에그 무기 (egg.js)
+import { EGG_SIG, EGG_COLLAB } from './items.js';
+import { EGG_LOOKS } from './egg.js'; // 콜라보 숨은 코디 // 이스터에그 무기 (egg.js)
 import { CAPES as CAPES_ALL } from './capes.js';
 import * as Social from './social.js'; // 함께 사는 세상 (2026-12-09): 천하 소식, 내 소식, 귓속말
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the town's, the companions' words
@@ -29,7 +30,7 @@ import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGo
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
 import { TITLE_FX, TITLE_LOOK, FX_KIND, titleDef, titleLook, titleFxText, titleK, titleHtml, AI_TITLES, HIDDEN_TITLES } from './titles.js';
 import { CODEX_REGIONS, CODEX_NEED, CODEX_STEPS, CODEX_MILES, codexStars, codexStep } from './codex.js'; // 요괴 도감 (docs/9cha_rules.md) // 칭호: 모양, 효과 (docs/9cha_rules.md 칭호)
-import { initCostume, bindCoordi, openCoordi, wornCostume, mpLookHow, mpLookUnlock, KINDS as COS_KINDS, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, dropDyed, releaseCostume, aiCostume } from './costume.js';
+import { initCostume, bindCoordi, openCoordi, wornCostume, mpLookHow, mpLookUnlock, KINDS as COS_KINDS, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, giveEggLook, dropDyed, releaseCostume, aiCostume } from './costume.js';
 import {
   SPECIALS, SPECIAL, OPTIONS, KIND_NAME, specialBase, specialName, specialPower, tierSources, raidOf,
   MATS, craftRecipe, STAR_MAX, starCost, CRAFTS, starMats, matCount, DRAGON_MAX, dragonName, craftPicture,
@@ -876,7 +877,7 @@ async function boot() {
   showScreen('title');
   requestAnimationFrame(frame);
   // The 코디 list (some 1400 looks and 360 pets) after the title is up: its sheets only when worn.
-  setTimeout(() => loadCostumes(), 50);
+  setTimeout(() => loadCostumes().then(() => eggLooksSync(false)), 50);
 }
 
 /** A boss or leader's monster. One that wore an old picture and now wears a 연 unit (was: the old
@@ -11785,6 +11786,7 @@ function killEnemy(e) {
   st.stageKills[G.stage.id] = (st.stageKills[G.stage.id] || 0) + 1;
   if (!G.war && !G.training) {
     for (const k of ['oni', 'boar', 'wolf']) if (EGG_STAGES[k].has(G.stage.id)) eggCount(k);
+    if (G.cls.id === 'monk' && (G.fistN = (G.fistN || 0) + 1) >= 25) { eggCount('fist', G.fistN); G.fistN = 0; } // (아카자의 옷: 격투가로 쓰러뜨린 수, 25마다 셈)
     if ((e.kind === 'boss' || e.kind === 'mini') && EGG_STAGES.curse.has(G.stage.id)) eggCount('curse');
   }
   if (e.kind === 'boss' && !e.towerGate) st.bosses[G.stage.id] = (st.bosses[G.stage.id] || 0) + 1;
@@ -11910,6 +11912,7 @@ function clearStage() {
   G.cleared = true;
   G.clearT = G.t;
   if (!G.training) eggCount('clear'); // (나나미의 칼: 사냥터를 끝까지 마친 수)
+  { const h = new Date().getHours(); if (!G.training && h >= 4 && h < 7) eggCount('dawn'); } // (아카츠키 망토: 새벽에 마친 사냥)
   Hunt.note('clear');
   audio.play('win');
   emote(G.stage.raid ? 'godgame' : ['godgame', 'gains', 'cute'][Math.floor(Math.random() * 3)]);
@@ -21904,7 +21907,19 @@ function eggCount(key, n = 1, set = false) {
   // 콜라보 숨은 무기 (egg.js EGG_COLLAB get): 셈은 모든 직업이 함께, 닿으면 한 번 — 모든 직업 가방에 하나씩 (2026-12-10 사용자 "하나가 얻으면 전부 얻어지게")
   const got = (progress.eggGot = progress.eggGot || {});
   for (const c of EGG_COLLAB) if (c.get.key === key && e[key] >= c.get.need && !got[c.id]) { got[c.id] = true; grantEgg(c); }
+  eggLooksSync(true);
   saveJson('bs_progress', progress);
+}
+/** 콜라보 숨은 코디 (egg.js EGG_LOOKS): a count reached gives its looks to the wardrobe (every class), once — when the list is loaded
+ *  (a save that reached it before the looks came gets them at the next load). */
+function eggLooksSync(tell) {
+  const e = progress.egg || {}, gl = (progress.eggLook = progress.eggLook || {});
+  for (const l of EGG_LOOKS) {
+    if (gl[l.key] || (e[l.get.key] || 0) < l.get.need || !giveEggLook(l)) continue;
+    gl[l.key] = true;
+    saveJson('bs_progress', progress);
+    setTimeout(() => { say(`숨은 코디 「${l.name}」을 얻었습니다! (마을 코디에서 모든 직업이 입을 수 있음)`, 'warn'); banner(`숨은 코디: ${l.name}`); audio.play('promote'); }, tell ? 1500 : 3000);
+  }
 }
 /** A 콜라보 숨은 무기 found: one for every class. In a hunt the hero's falls at their feet in a pink beam; every other class's goes straight into its bag. */
 function grantEgg(c) {
