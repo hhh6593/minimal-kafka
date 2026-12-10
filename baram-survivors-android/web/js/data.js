@@ -120,29 +120,30 @@ export const CLASS_TRAIT = {
 // 있다(기술 칸을 차지하지 않는다; 수련장에서는 승급 없이도). 터질 때마다 그 직업의 연 그림 중 게임에서 쓰지 않던 것(fx k_p9_<직업>,
 // tools/passive9_fx.json; 격투가만 맞는 연 그림이 없어 CC0, docs/ext_assets.md)이 몸이나 맞은 몬스터 위에 뜬다. 직업 특성(CLASS_TRAIT)과
 // 겹치지 않는 것으로. 동작은 game.js 9차 패시브(p9*).
-//   at: 그림을 거는 곳 (hero: 발 기준 dx·dy, foe: 맞은 몬스터 위), loop: 그 초 동안 몸에 붙어 돈다.
+//   dx·dy: 몸에 거는 그림의 중심(연 그림의 pivot)이 발에서 떨어진 만큼. under: 몸 밑에 그려 몸을 가리지 않는다(사용자 2026-12-10 "캐릭터 측면을
+//   돌때 캐릭터를 가려버리고"). k: 연 원본 크기에 곱하는 배율(없으면 1, 연 원본 크기). 무사 번개와 도깨비 불길은 맞은 몬스터 위에.
 export const PASSIVE9 = {
-  warrior: { name: '검신', fx: 'k_p9_warrior', dy: 6, kills: 12,
+  warrior: { name: '검신', fx: 'k_p9_warrior', under: true, dy: 0, kills: 12,
     desc: '9차 기술로 몬스터를 열두 마리 쓰러뜨릴 때마다 불꽃 검기가 몸을 휘감고, 방금 쓴 9차 기술을 곧바로 다시 쓸 수 있다' },
-  rogue: { name: '그림자 분신', fx: 'k_p9_rogue', dx: -22, dy: 0, chance: 0.2, k: 0.5, cd: 1.5,
+  rogue: { name: '그림자 분신', fx: 'k_p9_rogue', under: true, dx: -30, dy: 0, chance: 0.2, k: 0.5, cd: 1.5,
     desc: '기술의 일격이 치명타가 나면 20% 확률로 등 뒤에 그림자 분신이 나타나, 그 기술을 반의 위력으로 한 번 더 쓴다 (1.5초에 한 번)' },
-  mage: { name: '마나 역류', fx: 'k_p9_mage', dy: 10, chance: 0.15, cd: 1.5,
+  mage: { name: '마나 역류', fx: 'k_p9_mage', dy: -6, chance: 0.15, cd: 1.5,
     desc: '공격 기술을 쓸 때 15% 확률로 발밑에서 별빛 마력이 솟으며 그 기술의 재사용 대기가 곧바로 끝난다' },
-  poet: { name: '생명의 샘', fx: 'k_p9_poet', dy: -30, at: 0.4, heal: 0.3, cd: 30,
+  poet: { name: '생명의 샘', fx: 'k_p9_poet', under: true, k: 1.6, dy: -40, at: 0.4, heal: 0.3, cd: 30,
     desc: '체력이 40% 아래로 떨어지면 발밑에 맑은 샘물이 솟아 최대 체력의 30%를 곧바로 채운다 (30초에 한 번)' },
   archer: { name: '연사', fx: 'k_p9_archer', dx: 12, dy: -14, chance: 0.2, k: 0.6, cd: 1,
     desc: '공격 기술을 쓸 때 20% 확률로 분홍 기운이 터지며 같은 기술이 한 번 더 나간다 (60%)' },
   lancer: { name: '창룡의 기세', fx: 'k_p9_lancer', chance: 0.12, k: 0.5, cd: 0.6,
     desc: '기술에 맞은 몬스터에게 12% 확률로 노란 번개가 튀어, 그 몬스터와 둘레 한 칸에 그 일격의 반만큼 피해를 준다' },
-  monk: { name: '기 폭발', fx: 'k_p9_monk', dy: 0, every: 8, k: 1,
+  monk: { name: '기 폭발', fx: 'k_p9_monk', under: true, dy: -24, every: 8, k: 1,
     desc: '공격 기술을 여덟 번 쓸 때마다 몸에서 금빛 기가 터지고, 다음 공격 기술의 피해가 두 배가 된다' },
-  magus: { name: '마력 과부하', fx: 'k_p9_magus', dy: -4, every: 4, k: 0.8, radius: 2, at: 0.35,
+  magus: { name: '마력 과부하', fx: 'k_p9_magus', dx: 20, dy: -10, every: 4, k: 0.8, radius: 2, at: 0.35,
     desc: '공격 기술을 네 번 쓸 때마다 음양 구슬이 몸을 돌다 터져, 둘레 두 칸의 몬스터에게 그 기술 피해의 80%를 준다' },
-  celestial: { name: '천인합일', fx: 'k_p9_celestial', dy: 0, every: 30, dur: 5, guard: 0.35,
+  celestial: { name: '천인합일', fx: 'k_p9_celestial', under: true, dy: 0, every: 30, dur: 5, guard: 0.35,
     desc: '30초마다 발밑에 금빛 연화좌가 피어 5초 동안 받는 피해가 35% 준다' },
   dokkaebi: { name: '잔불', fx: 'k_p9_dokkaebi', n: 2, reach: 2, sec: 4, cd: 0.25,
     desc: '불타던(화상) 몬스터가 쓰러지면 도깨비 불길이 휘돌아, 두 칸 안의 몬스터 둘에게 옮겨 붙는다' },
-  reaper: { name: '명부', fx: 'k_p9_reaper', dy: -24, at: 0.15, heal: 0.01, cd: 0.8,
+  reaper: { name: '명부', fx: 'k_p9_reaper', dx: -20, dy: -12, at: 0.15, heal: 0.01, cd: 0.8,
     desc: '체력이 15% 아래로 떨어진 일반 몬스터는 기술에 맞는 순간 명부에 올라 쓰러지고, 거둔 혼이 돌아와 최대 체력의 1%를 채운다' },
 };
 

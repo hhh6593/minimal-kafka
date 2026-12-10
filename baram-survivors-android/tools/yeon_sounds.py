@@ -179,6 +179,12 @@ MAP = {
         'rp_crush': 'SFX_Reaper_4th_Crush', 'rp_madness': 'SFX_Reaper_4th_Madness', 'rp_burst': 'SFX_Reaper_5th_SoulBurst', 'rp_resurrect': 'SFX_Reaper_5th_Resurrect',
         'rp_deadly': 'SFX_Reaper_6th_DeadlySlash', 'rp_chain': 'SFX_Reaper_Redemption', 'rp_barrier': 'SFX_Reaper_Barrier', 'rp_eye': 'SFX_Reaper_MindEye',
         'rp_gate': 'SFX_Reaper_4th_HellGate', 'rp_ult': 'SFX_Reaper_5th_Advent',
+        # 9차 패시브 (data.js PASSIVE9, 2026-12-10): the clip of its picture's own 연 prefab (its PlaySound event or the skill of that
+        # name): 돌격령, 3차 그림자(Spawn), 3차 별빛, 3차 샘물, 번개(T_04_Super), 오행구슬, 징벌, 구원의 혼(Loop의 PlaySound). 연에 소리가
+        # 없는 그림은 그 직업의 가까운 소리: 이혈대법 → 혈격(BloodStrike), 연화좌 → 완전방어, 격투가(CC0 그림) → 투지.
+        'p9_warrior': 'SFX_Warrior_ChargeOrder', 'p9_rogue': 'SFX_Thief_3rd_02', 'p9_mage': 'SFX_Magician_3rd_03', 'p9_poet': 'SFX_Shaman_3rd_03',
+        'p9_archer': 'SFX_Archer_BloodStrikeR5_Hit', 'p9_lancer': 'SFX_Lancer_T_04_Super', 'p9_monk': 'fx_skill_fightspirit', 'p9_magus': 'SFX_Warlock_OrbYinyang',
+        'p9_celestial': 'SFX_Celestial_CompleteDefense_Cast', 'p9_dokkaebi': 'SFX_Dokkaebi_Punishment', 'p9_reaper': 'SFX_Reaper_Redemption_Hit',
     },
     # Audit (each spell's icon, effect and sound out of the same 연 skill record): the record's own
     # sound field first, then the PlaySound event in its effect's animation (the 3차 sounds are

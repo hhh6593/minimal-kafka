@@ -7,6 +7,16 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+def edge_mask(w, h, m=0.12):
+    mk = Image.new('L', (w, h))
+    px = mk.load()
+    for y in range(h):
+        for x in range(w):
+            d = min(x / w, (w - 1 - x) / w, y / h, (h - 1 - y) / h) / m
+            px[x, y] = int(255 * max(0.0, min(1.0, d)))
+    return mk
+
+
 def find(srcs, key):
     for d in srcs:
         ip = os.path.join(d, 'index.json')
@@ -40,7 +50,11 @@ def main():
                     for x in range(cw):
                         r, g, b, a = px[x, y]
                         px[x, y] = (r * a // 255, g * a // 255, b * a // 255, 255 if a else 0)
-            res.paste(fr.resize((w, h), Image.LANCZOS), (i * w, 0))
+            fr = fr.resize((w, h), Image.LANCZOS)
+            if add:
+                # (더해 그리는 빛의 옅은 번짐이 칸 끝까지 닿아 네모난 테두리로 보였다: 칸 가장자리 12%를 0으로 흐리게)
+                fr = Image.composite(fr, Image.new('RGBA', fr.size, (0, 0, 0, 0)), edge_mask(w, h))
+            res.paste(fr, (i * w, 0))
         res.save(os.path.join(out, fid + '.png'), optimize=True)
         index[fid] = {'cell': [w, h], 'n': n, 'ms': k['ms'], 'add': add,
                       'anchor': [round(k['anchor'][0] * c['k']), round(k['anchor'][1] * c['k'])], 'prefab': c.get('prefab', c.get('ext'))}

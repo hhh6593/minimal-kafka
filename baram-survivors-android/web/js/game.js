@@ -6463,14 +6463,21 @@ function p9Of() {
 function P9() {
   return G.p9 || (G.p9 = { n: 0, kills: 0, at: -99, next: 0, guard: -9, charged: false, st: {} });
 }
-/** Its picture on the hero, hung from its pivot (dx, dy from the feet), at the size it was made (not the body's cap). */
+/** Its picture on the hero, hung from its pivot (dx, dy from the feet), at 연's own size times what every picture on the hero is
+ *  drawn at (addFx's big: 1.3, 차사·격투가 1 — the size their own skills are seen at). C.under: drawn under the bodies (f.floor),
+ *  the hero over it — a picture that goes round the body never hides it (사용자 2026-12-10 "캐릭터 측면을 돌때 캐릭터를 가려버리고").
+ *  And 연's own clip of that picture (yeon_sounds.js skill_p9_<class>). */
 function p9Fx(C, o = {}) {
+  audio.play('skill_p9_' + G.cls.id, 'passive');
   if (!M.fx[C.fx]) return;
+  const big = G.cls.id === 'reaper' || G.cls.id === 'monk' ? 1 : 1.3, scale = big * (C.k || 1);
   const f0 = FXC;
   FXC = 0;
   try {
-    if (o.loop) tkLoop(C.fx, C.dx || 0, C.dy || 0, o.loop, { follow: true, anchor: 'bottom', alpha: 1 });
-    else addFx(C.fx, C.dx || 0, C.dy || 0, { follow: true, anchor: 'bottom' });
+    const n = G.fxs.length;
+    if (o.loop) tkLoop(C.fx, C.dx || 0, C.dy || 0, o.loop, { follow: true, anchor: 'bottom', alpha: 1, scale });
+    else addFx(C.fx, C.dx || 0, C.dy || 0, { follow: true, anchor: 'bottom', scale });
+    if (C.under && G.fxs.length > n) G.fxs[G.fxs.length - 1].floor = true;
   } finally { FXC = f0; }
 }
 function p9Say(C, color) {
@@ -6552,7 +6559,7 @@ function p9Hit(e, dmg, lucky) {
   if (id === 'dokkaebi' && e.hp <= 0 && e.st && e.st.burn && e.st.burn.until > G.t) {
     const next = tkNear(e.tx, e.ty, C.reach).filter(o => o !== e && !(o.st && o.st.burn && o.st.burn.until > G.t)).slice(0, C.n);
     for (const o of next) applyStatus(o, 'burn', C.sec, 1);
-    if (next.length && G.t >= P.at) { P.at = G.t + C.cd; fxOn(C.fx, e, { area: true }); }
+    if (next.length && G.t >= P.at) { P.at = G.t + C.cd; fxOn(C.fx, e, { area: true }); audio.play('skill_p9_dokkaebi', 'passive'); }
     return;
   }
   if (!skill) return;
@@ -6572,6 +6579,7 @@ function p9Hit(e, dmg, lucky) {
   if (id === 'lancer' && e.hp > 0 && G.t >= P.at && (window.__p9Always || Math.random() < C.chance)) {
     P.at = G.t + C.cd;
     fxOn(C.fx, e, { area: true });
+    audio.play('skill_p9_lancer', 'passive');
     G.procHitting = true; G.quietHit = true;
     for (const o of around(e.tx, e.ty, 1)) hurtEnemy(o, o === e ? dmg * C.k : dmg * C.k * 0.6);
     G.procHitting = false; G.quietHit = false;
@@ -14029,7 +14037,11 @@ const X10_KINDS = {
     else if (!tkNear(p.tx, p.ty, R + 0.5).length) return 0.3;
     const x = c === p ? p.x : c.tx * TILE + TILE / 2, y = c === p ? p.y - 16 : c.ty * TILE + TILE - 24;
     const rx = (R + 0.5) * TILE, ry = rx * (def.flat || X10_FLAT);
+    // (몸을 감는 고리(at self)는 몸 밑에 — 그 가운데 흰 빛(천륜)·물의 막(정화수막)이 내 캐릭터를 덮어 가렸다; 사용자 2026-12-10
+    // "캐릭터 측면을 돌때 캐릭터를 가려버리고". 맞는 범위는 그대로, 그림만 몸과 몬스터 밑 바닥 층(f.floor)으로)
+    const n0 = G.fxs.length;
     x10Ring(def.fx, def.ringF ?? -1, (2 * R + 1) * X10_DRAW, x, y);
+    if (c === p && G.fxs.length > n0) G.fxs[G.fxs.length - 1].floor = true;
     if (def.pull) later(0.1, () => {
       if (G !== run) return;
       const tx = Math.round((x - TILE / 2) / TILE), ty = Math.round((y + 24 - TILE) / TILE);
@@ -26609,7 +26621,8 @@ function render(now) {
   const rfk = G.war && G.war.raid ? RAID_FX_K[raidFxMode()] : 1; // (레이드에서 내 기술 이펙트)
   for (const f of G.fxs) if (f.floor && f.t >= 0 && !(f.heroFx && !rfk)) {
     if (f.heroFx && rfk < 1) ctx.globalAlpha = rfk;
-    (fxCur = f), drawFx(f.id, f.x, f.y, f.loop ? now : f.t, f.scale, f.rot, f.anchor, f.seenLoop ? fxLife(f.id) : f.loop, f.flip, f.tint);
+    // (f.follow: on the hero, under it — 9차 패시브 p9Fx)
+    (fxCur = f), drawFx(f.id, f.follow ? p.x + f.x : f.x, f.follow ? p.y + f.y : f.y, f.loop ? now : f.t, f.scale, f.rot, f.anchor, f.seenLoop ? fxLife(f.id) : f.loop, f.flip, f.tint);
     ctx.globalAlpha = 1;
   }
   const marked = heroMarkOn();
@@ -29007,6 +29020,7 @@ window.__gather = (r = 4) => { // test: the field's foes set round the hero (for
 };
 window.__skillAlias = () => SKILL_ALIAS; // test: skills merged into others (스킬 2차 개편)
 window.__skills = () => SKILLS; // test: the skill table (9차 스킬 개편)
+window.__p9Fire = () => { const C = PASSIVE9[G.cls.id]; if (C) p9Fx(C, G.cls.id === 'celestial' ? { loop: C.dur } : {}); return C && C.fx; }; // test: a 9차 패시브's picture and clip now
 window.__ultAt = n => { G.ultPromo = n; ultPrime(); return ultLook(G.cls.id).name; }; // test: the 필살기 of a 승급 band
 window.__ultGrand = () => ULT_GRAND; // test: the 필살기 단계 위엄 table (measuring what each layer costs)
 // Test (필살기 단계 위엄): what the effects up now cover of the view — the drawn part of each picture

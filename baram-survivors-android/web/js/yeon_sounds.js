@@ -517,6 +517,17 @@ export const YEON_SOUNDS = {
  "skill_rp_gate": "SFX_Reaper_4th_HellGate",
  "skill_rp_myeonggye": "SFX_Reaper_4th_HellGate",
  "skill_rp_ult": "SFX_Reaper_5th_Advent",
+ "skill_p9_warrior": "SFX_Warrior_ChargeOrder",
+ "skill_p9_rogue": "SFX_Thief_3rd_02",
+ "skill_p9_mage": "SFX_Magician_3rd_03",
+ "skill_p9_poet": "SFX_Shaman_3rd_03",
+ "skill_p9_archer": "SFX_Archer_BloodStrikeR5_Hit",
+ "skill_p9_lancer": "SFX_Lancer_T_04_Super",
+ "skill_p9_monk": "fx_skill_fightspirit",
+ "skill_p9_magus": "SFX_Warlock_OrbYinyang",
+ "skill_p9_celestial": "SFX_Celestial_CompleteDefense_Cast",
+ "skill_p9_dokkaebi": "SFX_Dokkaebi_Punishment",
+ "skill_p9_reaper": "SFX_Reaper_Redemption_Hit",
  // 소리 없던 기술 (사용자 2026-12-05: 도깨비 9차 "효과음이 기본 공격 타격음과 같음" — 시전음이 없어 들리는 것은 기본 타격음뿐이었다):
  // 원작 9차·필살기 등 연에 같은 기록이 없는 기술에, 연이 비슷한 기술에 쓰는 연 자신의 소리 (파형·길이·스펙트럼으로 고름).
  // 같은 직업 9차끼리 겹치지 않게 (귀화폭염은 8차 권선징악과 같던 Nemesis → 폭발음).
