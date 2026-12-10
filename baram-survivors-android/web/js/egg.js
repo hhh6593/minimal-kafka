@@ -27,7 +27,7 @@ const WHITE = 'grayscale(1) brightness(1.8)', BLACKRED = 'grayscale(1) brightnes
 // color: 바탕 빛, mote: 불티·번개·획의 색, core: 가운데 흰빛.
 export const EGG_AURA = {
   tanjiro: { fx: 'ca_fire', style: 'fire', color: '255,96,24', mote: '255,170,60', core: '255,236,180' },      // 히노카미 카구라
-  zenitsu: { fx: 'ca_bolt', style: 'bolt', color: '255,214,40', mote: '255,236,90', core: '255,255,230' },     // 벼락의 호흡
+  zenitsu: { fx: 'ca_bolt', fx2: 'ca_spark', style: 'bolt', color: '255,214,40', mote: '255,236,90', core: '255,255,230' },     // 벼락의 호흡
   inosuke: { fx: 'ca_sharp', style: 'sharp', color: '120,150,210', mote: '210,226,255', core: '255,255,255' },  // 짐승의 호흡: 날 선 칼바람
   tessaiga: { fx: 'ca_wind', style: 'wind', color: '255,226,120', mote: '255,244,190', core: '255,255,240' },  // 바람의 상처
   zangetsu: { fx: 'ca_dark', style: 'fire', color: '40,10,18', mote: '220,30,40', core: '20,0,6', dark: true }, // 검붉은 영압

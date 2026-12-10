@@ -24,15 +24,18 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 
 ## 콜라보 무기 오라와 전용 기술 (tools/collab_fx.py → GEAR_DIR/yfx_ext/ca_*, cs_*; 원본은 GEAR_DIR/ext_cc0/)
 
-2026-12-10 사용자 "직접그리지말고 이것도 외부 리소스 참고", "원작이랑 잘 어울리는 이펙트를 더 찾아봐". 모두 opengameart 페이지에서 CC0 확인.
+2026-12-10 사용자 "직접그리지말고 이것도 외부 리소스 참고", "원작이랑 잘 어울리는 이펙트를 더 찾아봐". 모두 opengameart 페이지에서 라이선스 확인 (Slash Hit 01만 CC-BY, 나머지 CC0).
 
 | 팩 (GEAR_DIR/ext_cc0/) | 제목, 만든 이 | 출처 | 쓰는 곳 |
 |---|---|---|---|
 | aura_oga_auras (001_fire, 002_fire, 003_blue, 004_purple) | Auras, Kutejnikov | https://opengameart.org/content/auras | 젠이츠 전기 고리(003 노랑), 이노스케 날 선 고리(001 강철빛), 철쇄아(004 금빛), 참월(002 검붉은), 유운(003 검붉은), 풍마수리검(004 은빛) |
-| more/para-fx1 (particlefx_09) | Animated Particle Effects 1, para | https://opengameart.org/content/animated-particle-effects-1 | 탄지로 불꽃 고리 오라 |
+| more/para-fx1 (particlefx_09) | Animated Particle Effects 1, para | https://opengameart.org/content/animated-particle-effects-1 | 탄지로 불꽃 고리 오라 (원본 아래쪽 연두빛을 불꽃 색 띠로 다시 칠함) |
 | more/water-magic-effect (03, 04) | Water Magic Effect, Cethiel | https://opengameart.org/content/water-magic-effect | 물의 호흡 일의 형 |
 | fx_oga_electric (electric.png) | Electric | https://opengameart.org/content/electric | 벽력일섬 번개 줄기(노랑) |
-| more/radial-lightning (spark_radial_spritesheet_13rice_0) | Radial Lightning Effect, 13rice | https://opengameart.org/content/radial-lightning-effect | 벽력일섬 끝 번쩍임(노랑), 흑섬(검은 심에 붉은 테) |
-| fx_oga_slashcoll (Lunge Medium, Lunge Thrust, Circular) | Slash Effect Collection | https://opengameart.org/content/slash-effect-collection | 짐승의 호흡 X 할퀴기, 바람의 상처 금빛 줄기, 월아천충 초승달 |
+| more/radial-lightning (spark_radial_spritesheet_13rice_0) | Radial Lightning Effect, 13rice | https://opengameart.org/content/radial-lightning-effect | 흑섬(검은 심에 붉은 테) |
+| more/gothicvania-magic9 (spritesheets/Lightning.png) | Gothicvania Magic Pack 9, ansimuz | https://opengameart.org/content/gothicvania-magic-pack-9 | 벽력일섬 끝: 내리꽂히는 번개와 땅 튐(푸른 끝도 노랗게) |
+| more/elec-disintegrate (disintegrate03~06) | Electrical Disintegration Animation, superjoe | https://opengameart.org/content/electrical-disintegration-animation | 젠이츠 몸을 감싸는 전기 (오라 두 번째 겹 ca_spark, 노랗게) |
+| fx_oga_slashcoll (Lunge Thrust, Circular) | Slash Effect Collection | https://opengameart.org/content/slash-effect-collection | 바람의 상처 금빛 줄기, 월아천충 초승달 |
+| more/slash-hit-gustavo (vfx_slash1~6) | Slash Hit 01 animation vfx, gustavoplima (**CC-BY 4.0**, web/CREDITS.txt 에 이름 표기, APK assets/www 에 들어감) | https://opengameart.org/content/slash-hit-01-animation-vfx | 짐승의 호흡: 톱니 이빨 자국 둘(쪽빛 은빛) |
 | more/light-magic-effect (LightEffect_16~20) | Light Magic Effect, Cethiel | https://opengameart.org/content/light-magic-effect | 풍마수리검 회전 바람개비(은빛) |
 | (연 자체) o_r_swaefly | 연 도적 묵마수리검'쇄 | 원작 | 풍마수리검이 날아갔다 돌아옴 |

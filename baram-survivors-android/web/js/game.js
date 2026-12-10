@@ -2899,7 +2899,7 @@ function fireSig(S, t) {
   };
   const hits = G.enemies.filter(e => e.m && e.hp > 0 && !e.ally && !(e.war && e.team === SIDE) && inside(e));
   // pictures: along the line (three steps), round the hero (ring), or on the struck
-  if (fxBudget('gyeok', 3)) {
+  if (S.fx.length && fxBudget('gyeok', 3)) {
     const at = S.shape === 'line' ? [0.3, 0.6, 0.9].map(f => [p.x + ux * TILE * S.len * f, p.y + uy * TILE * S.len * f - 18])
       : S.shape === 'ring' ? [[p.x, p.y - 18]] : S.shape === 'cone' ? [[p.x + ux * TILE * S.r * 0.55, p.y + uy * TILE * S.r * 0.55 - 18]] : [[t.x, t.y - 18]];
     S.fx.forEach(([id, sc, tint], i) => {
@@ -2910,10 +2910,10 @@ function fireSig(S, t) {
   const x0 = p.x, y0 = p.y;
   if (S.dash) { const n = Math.min(S.dash, S.len); const tx = Math.round(p.tx + ux * n), ty = Math.round(p.ty + uy * n); if (free(tx, ty)) leapTo(tx, ty); }
   // 원작 기술 모양의 그림 (tools/collab_fx.py: CC0 효과 팩을 원작 색으로 물들인 시트 cs_*, 풍마수리검은 연의 묵마수리검이 날아갔다 돌아옴)
-  if (S.draw && fxBudget('gyeok', 3)) {
+  if (S.draw) { // (전용 기술은 재사용 대기가 길어 그림 예산을 따지지 않음: 다른 기술 그림에 밀려 안 보이던 것)
     const o = { must: true, tint: null }, L = TILE * (S.len || S.r || 1);
     if (S.draw === 'water') addFx('cs_water', p.x + ux * TILE * S.r * 0.5, p.y + uy * TILE * S.r * 0.5 - 18, { ...o, scale: TILE * S.r / 170, rot: ang });
-    else if (S.draw === 'thunder') { const d = TILE * (S.dash || S.len); addFx('cs_thunder', x0 + ux * d / 2, y0 + uy * d / 2 - 20, { ...o, scale: d / 200, rot: ang }); addFx('cs_bolthit', x0 + ux * d, y0 + uy * d - 22, { ...o, scale: 1, delay: 0.08 }); }
+    else if (S.draw === 'thunder') { const d = TILE * (S.dash || S.len); addFx('cs_thunder', x0 + ux * d / 2, y0 + uy * d / 2 - 20, { ...o, scale: d / 200, rot: ang }); addFx('cs_bolthit', x0 + ux * d, y0 + uy * d - 50, { ...o, scale: 1, delay: 0.08 }); }
     else if (S.draw === 'beast') addFx('cs_beast', t.x, t.y - 20, { ...o, scale: 1, rot: ang });
     else if (S.draw === 'windscar') addFx('cs_wind', p.x + ux * L / 2, p.y + uy * L / 2 - 12, { ...o, scale: L / 300, rot: ang });
     else if (S.draw === 'getsuga') addFx('cs_getsuga', p.x + ux * 30, p.y + uy * 30 - 20, { ...o, scale: 1.1, rot: ang, mv: [ux * (L - 30), uy * (L - 30), 0.7] });
@@ -21899,7 +21899,7 @@ const EGG_STAGES = {
   curse: new Set(['haunt', 'japan', 'yogoe', 'royal', 'reef', 'wreck', 'gogyun', 'gareung', 'baekdu2', 'baekdu3', 'baekdu4', 'abyss', 'abyss4', 'sr_wolseong', 'bg_bizarre', 'bg_strange', 'raid_gwoe']),
 };
 window.__egg = (key, n, set) => (key ? eggCount(key, n, set) : 0, { egg: progress.egg || {}, titles2: progress.titles2 || [] }); // test
-window.__sig = key => { const p = G.player, e = G.enemies.filter(o => o.m && o.hp > 0 && !o.ally).sort((a, b) => Math.hypot(a.tx - p.tx, a.ty - p.ty) - Math.hypot(b.tx - p.tx, b.ty - p.ty))[0], t = e || { tx: p.tx + 2, ty: p.ty, x: p.x + 96, y: p.y }; fireSig(EGG_SIG[key], t); return !!e; }; // test: 콜라보 전용 기술 하나
+window.__sig = (key, fake) => { const p = G.player, e = !fake && G.enemies.filter(o => o.m && o.hp > 0 && !o.ally).sort((a, b) => Math.hypot(a.tx - p.tx, a.ty - p.ty) - Math.hypot(b.tx - p.tx, b.ty - p.ty))[0], t = e || { tx: p.tx + 2, ty: p.ty, x: p.x + 96, y: p.y }; fireSig(EGG_SIG[key], t); return !!e; }; // test: 콜라보 전용 기술 하나
 /** The conquest titles reached (TITLES: one every three grounds). */
 function conquestTitles(cleared = Object.keys(progress.cleared || {}).length) {
   return TITLES.slice(0, Math.min(TITLES.length, Math.floor(cleared / 3) + 1));
@@ -27650,7 +27650,11 @@ function drawWeaponAura(V, x, y, now, k = 1) {
   if (!T) return;
   const cy = y - 22;
   // 콜라보 무기: 외부 효과 팩(CC0)을 물들인 고리 시트를 발밑에 납작하게 (tools/collab_fx.py ca_*)
-  if (V.fx) { if (M.fx[V.fx]) drawFx(V.fx, x, y - 6, now, 0.8 * k, 0, 'mid', true); return; }
+  if (V.fx) {
+    if (M.fx[V.fx]) drawFx(V.fx, x, y - 6, now, 0.8 * k, 0, 'mid', true);
+    if (V.fx2 && M.fx[V.fx2]) drawFx(V.fx2, x, y - 26 * k, now, 0.8 * k, 0, 'mid', true); // (몸을 감싸는 두 번째 겹: 젠이츠 전기)
+    return;
+  }
   ctx.save();
   if (V.dark !== undefined) {
     // 심낫류: black, laid over the ground (source-over), breathing; the last step's wisps rise from the feet

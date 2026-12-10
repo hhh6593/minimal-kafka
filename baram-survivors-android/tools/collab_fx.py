@@ -186,11 +186,14 @@ def build_all(gear):
     var = [el, el[::-1], el[:, ::-1], el[::-1, ::-1]]
     out['cs_thunder'] = fit(var * 2 + fade(var[0], 3), 200, up=1.0), 50, False, {}
 
-    # ---- 짐승의 호흡: 톱니 할퀴기 둘을 X 자로, 그어지고 사라짐 ----
-    lm = gmap(png(S('Huge/Lunge Medium.png')), STEEL)
-    x1, x2 = same_size([lm, lm[::-1]])
-    xx = over(x1, x2)
-    out['cs_beast'] = fit(wipe(x1, 3) + [over(x1, c) for c in wipe(x2, 3)] + [xx] * 2 + fade(xx, 3), 120, up=1.0), 45, False, {}
+    # ---- 짐승의 호흡: 톱니 이빨 자국 둘이 엇갈려 X 자 (Slash Hit 01, gustavoplima, CC-BY) → 쪽빛 은빛 ----
+    sh = [gmap(png(os.path.join(MO, f'slash-hit-gustavo/vfx_slash{i}.png')), STEEL) for i in range(1, 7)]
+    def pair(c):  # (두 자루: 같은 이빨 자국을 옆으로 비껴 하나 더, 뒤쪽은 조금 어둡게)
+        b = np.roll(np.roll(c, 70, 1), 40, 0)
+        b[..., :3] *= 0.8
+        return over(b, c)
+    pc = [pair(c) for c in sh]
+    out['cs_beast'] = fit(pc + [pc[-1]] + fade(pc[-1], 2), 120, up=1.0), 65, False, {}
 
     # ---- 바람의 상처: 금빛 톱니 줄기 셋이 앞으로 뻗음 ----
     lt = gmap(png(S('Huge/Lunge Thrust.png')), GOLD)
@@ -222,7 +225,12 @@ def build_all(gear):
         o[..., 3] = np.maximum(o[..., 3], m)
         return o
     out['cs_black'] = fit([rim(c, (8, 0, 4), (220, 16, 30)) for c in rl], 150, up=1.0), 60, False, {}
-    out['cs_bolthit'] = fit([rim(c, (255, 250, 200), (255, 196, 20)) for c in rl], 110, up=1.0), 50, False, {}
+    # 벽력일섬 끝: 하늘에서 내리꽂히는 번개와 땅 튐 (Gothicvania Magic Pack 9 Lightning, ansimuz, CC0) → 푸른 끝도 노랗게
+    gl = png(os.path.join(MO, 'gothicvania-magic9/x/Magic Pack 9 files/spritesheets/Lightning.png'))
+    out['cs_bolthit'] = fit([gmap(gl[:, i * 64:(i + 1) * 64], YELLOW) for i in range(10)], 120, up=1.0), 55, False, {}
+    # 젠이츠 몸을 감싸는 전기 (Electrical Disintegration, superjoe, CC0) 3~6칸을 오가며 → 노랗게
+    ed = [gmap(png(os.path.join(MO, f'elec-disintegrate/x/disintegrate{i:02d}.png')), YELLOW) for i in (3, 4, 5, 6, 5, 4)]
+    out['ca_spark'] = fit(ed, 66, up=1.0), 80, False, {}
     # ---- 풍마수리검: 네 갈래 바람개비가 돌며 커짐 (Light Magic Effect 16~20, Cethiel, CC0) → 은빛 ----
     lm = [gmap(png(os.path.join(MO, f'light-magic-effect/x/LightEffect_{i}.png')), SILVER) for i in range(16, 21)]
     out['cs_fuuma'] = fit(lm + lm[-1:] * 2 + fade(lm[-1], 3), 150, up=1.0), 55, False, {}

@@ -1,0 +1,8 @@
+바람 서바이버 외부 그림 출처
+
+CC-BY (이름 표기)
+- Slash Hit 01 animation vfx, gustavoplima, CC-BY 4.0
+  https://opengameart.org/content/slash-hit-01-animation-vfx
+  (짐승의 호흡 이빨 자국, 색을 바꿈)
+
+그 밖의 외부 효과 그림은 CC0이며 목록은 저장소 docs/ext_assets.md 에 있음.
