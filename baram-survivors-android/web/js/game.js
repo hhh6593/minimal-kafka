@@ -1526,7 +1526,7 @@ function buildStages() {
       const face = boss.m && monsterById[boss.m.id] ? boss.m.id : (pool[pool.length - 1] || {}).id;
       const rec = chosenClass ? huntRec(s, chosenClass) : 0, ru = rec && huntUnder(pow, rec);
       const recTag = rec ? ` <small class="rec" style="color:${REC_TONE[ru.r >= 1 ? 'ok' : ru.r >= HUNT_REC.under[1][0] ? 'near' : 'low']}">권장 ${manText(rec)}</small>` : '';
-      b.innerHTML = `<img src="${monFace(face)}" alt=""><div><b>${s.name} <small>Lv ${s.lv}</small>${recTag}</b>`
+      b.innerHTML = `<img src="${monFace(face)}" alt=""><div><b>${s.name} <small>Lv ${s.lv}</small>${recTag}${open ? weekTag(s) : ''}</b>`
         + `<span class="st ${done ? 'done' : open ? 'open' : 'shut'}">${done ? '정복' : open ? '도전 가능' : '잠김'}${(perilSave().best[s.id] || 0) ? `, 위험도 ${ROMAN[perilSave().best[s.id]]}` : ''}</span>`
         + `<span>${open ? s.intro : lockReason(i)}</span></div>`;
       b.onclick = () => { pickedStage = s; buildStages(); };
@@ -1756,7 +1756,7 @@ function stageInfo() {
   const { pool, boss } = stageMonsters(s);
   const show = [pool[0], pool[Math.floor(pool.length / 2)], pool[pool.length - 1]].filter((m, k, a) => m && a.indexOf(m) === k);
   $('#stage-info').innerHTML = `<h3>${s.name}</h3><div class="lv">난이도 ${'★'.repeat(Math.min(5, 1 + Math.floor(i / 3)))}, 적정 Lv ${s.lv}</div>
-    ${recLine(s)}<p>${s.intro}</p>
+    ${recLine(s)}${(a => a ? `<div class="party wk"><b>이번 주의 땅: ${a.name}</b>, ${a.desc}${weekLands().done[s.id] ? ', 보물 상자 받음' : ', 이번 주 첫 정복에 보물 상자'}</div>` : '')(open && weekAffix(s))}<p>${s.intro}</p>
     <div class="mons">${show.map(m => `<img src="${monFace(m.id)}" alt="">`).join('')}</div>
     <div class="boss">${boss.m && monsterById[boss.m.id] ? `<img src="${monFace(boss.m.id)}" alt="">` : ''}<span>보스: <b>${boss.name}</b></span></div>${lootLine(s.id)}
     <div class="state${progress.cleared[s.id] ? ' done' : ''}">${progress.cleared[s.id] ? '정복한 사냥터'
@@ -1776,6 +1776,53 @@ function stageInfo() {
   $('#go').disabled = !open;
   $('#go').textContent = open ? `${josa(chosenClass.name, '으로', '로')} 입장` : '잠긴 사냥터';
 }
+
+// ---------------------------------------------------------------- 이번 주의 땅
+//
+// Each week three of the grounds open to the hero take on a 기운 for the week (WEEK_AFFIX): harder in one way, richer in another.
+// The first conquest of each in the week gives a 보물 상자 (weekLandChest). Rolled once a week from the grounds open at that time
+// (progress.weekLand), so the three stay put all week.
+const WEEK_AFFIX = [
+  { id: 'blood', name: '피의 달', desc: '몬스터 피해 +25%, 얻는 전 +60%', dmg: 1.25, gold: 1.6 },
+  { id: 'harvest', name: '풍년', desc: '몬스터 생명 +20%, 재료 두 배', hp: 1.2, mats: 2 },
+  { id: 'elite', name: '장수의 땅', desc: '정예와 우두머리 생명 +40%, 진품이 두 배로 잘 나옴', eliteHp: 1.4, sp: 2 },
+  { id: 'curse', name: '저주받은 땅', desc: '회복 -40%, 얻는 전 +40%, 진품 +50%', heal: 0.4, gold: 1.4, sp: 1.5 },
+  { id: 'gale', name: '거센 바람', desc: '몬스터 생명 -15%, 피해 +15%, 재료 +50%', hp: 0.85, dmg: 1.15, mats: 1.5 },
+];
+function weekLands() {
+  const wk = weekKey(), W = progress.weekLand;
+  if (W && W.wk === wk) return W;
+  // the grounds open and within reach: conquered, or its 권장 not far over the hero's 전투력 (the class in hand)
+  const cls = chosenClass || CLASSES[0], pow = combatPower(cls);
+  const open = STAGES.filter((st, i) => !st.hidden && st.id !== 'novice' && unlocked(i));
+  let pool = open.filter(st => progress.cleared[st.id] || huntRec(st, cls) <= pow * 1.15);
+  if (pool.length < 3) pool = open.slice(0, 3);
+  const r = mulberry32(hashStr(wk + (progress.heroName || '')));
+  const pick = [];
+  while (pool.length && pick.length < 3) pick.push(pool.splice(Math.floor(r() * pool.length), 1)[0].id);
+  const aff = WEEK_AFFIX.map(a => a.id).sort(() => r() - 0.5);
+  progress.weekLand = { wk, lands: pick.map((id, k) => ({ id, a: aff[k % aff.length] })), done: {} };
+  saveJson('bs_progress', progress);
+  return progress.weekLand;
+}
+/** The 기운 on a ground this week, or null. */
+function weekAffix(st) {
+  if (!st || st.raid || st.war || st.jaeng) return null;
+  const l = weekLands().lands.find(x => x.id === st.id);
+  return l ? WEEK_AFFIX.find(a => a.id === l.a) || null : null;
+}
+/** The first conquest of a 이번 주의 땅 this week: a chest of 전, its own materials and 레이드주화. */
+function weekLandChest() {
+  const W = weekLands(), id = G.stage.id;
+  if (!G.affix || W.done[id]) return;
+  W.done[id] = 1;
+  const L = metaLevel(), mats = {};
+  for (const [m, d] of Object.entries(MATS)) if (d.from.includes(id) && !m.startsWith('sinsu_')) mats[m] = 3;
+  payReward({ gold: Math.round(400 * Math.pow(1 + L, 1.3) / 10) * 10, coins: 10, mats }, `이번 주의 땅 「${G.stage.name}」 보물 상자`);
+  banner(`이번 주의 땅 정복! 보물 상자`);
+  saveJson('bs_progress', progress);
+}
+const weekTag = st => { const a = weekAffix(st); return a ? `<small class="wk-tag" title="${a.desc}">이번 주: ${a.name}</small>` : ''; };
 
 /** 사냥터 권장 전투력 (HUNT_REC) on a ground's card: the 권장, the class's own and the toll under it, in its tone. */
 function recLine(s) {
@@ -2129,7 +2176,7 @@ function inFoot(tx, ty) {
 
 function startRun(cls, stage, training = false) {
   if (stage && stage.gwoe) applySetForms(M, STAGES, RAIDS); // (이번 주 괴수가 앱을 켠 채 바뀌면 새 괴수도 세트옷을: 입은 보스는 건너뜀)
-  Ln.setHero(cls.name); // (대사 은행: how the others call the hero)
+  Ln.setHero(progress.heroName || cls.name); // (대사 은행: how the others call the hero)
   if (T) T.stay = false; // (제자리로: back from a run, the town's gate)
   const gear = savedGear(cls);
   const mons = stageMonsters(stage);
@@ -2175,6 +2222,7 @@ function startRun(cls, stage, training = false) {
   heroTile();
   applyGear();
   Hunt.start(G); // 사냥 기믹 (hunt.js)
+  G.affix = !training && G.hunt ? weekAffix(stage) : null; // 이번 주의 땅 (Hunt.start gives G.hunt)
   // (프레임 끊김 점검 2026-11-29) an abyss ground's own monsters' sheets in its tint (render's monsterTint), made in the worker as
   // each loads — the ones a hunt draws at once; made on the first draw it was a frame's stall as each kind first showed
   if (stage.abyss && mons.pool) tintSheets(mons.pool.filter(m => m && M.yunit && M.yunit[m.id]).map(m => yunitPath(m.id)), [ABYSS_TINT]);
@@ -2197,6 +2245,7 @@ function startRun(cls, stage, training = false) {
   say(`${stage.name}에 들어왔습니다.`, 'sys');
   say(stage.intro);
   if (G.meal) say(`주막에서 먹은 ${G.meal.name}: 이번 사냥 ${G.meal.desc}`, 'sys');
+  if (G.affix) say(`이번 주의 땅, ${G.affix.name}: ${G.affix.desc}`, 'warn');
   if (!training && !stage.war && !stage.raid) tipOnce('move', '화면을 끌어 걸어 다닙니다. 기술은 저절로 나가니 피하고 줍는 데 마음 쓰세요.');
   if (G.danger && G.danger.t > 0) {
     const d = G.danger;
@@ -9861,6 +9910,8 @@ function addEnemy(m, kind = null, named = null, pack = 0, spot = null) {
   if (kind !== 'boss' && kind !== 'treasure') hp *= kind ? mb.thickElite : mb.thick; // 사냥터 권장 전투력: the deep grounds (BAL.deep)
   if (G.hunt && !G.endless && kind !== 'boss' && kind !== 'treasure') hp *= kind ? BAL.crowd.eliteHp : BAL.crowd.hp; // 사냥 개편 (BAL.crowd)
   if (dz) hp *= dz.hp; // 위험도 (DANGER)
+  const af = G.affix;
+  if (af) hp *= (af.hp || 1) * (kind === 'champ' || kind === 'mini' || kind === 'boss' ? af.eliteHp || 1 : 1); // 이번 주의 땅
   const e = {
     m, hp, maxHp: hp, kind, pack, name: named && named.name, scale: named ? named.scale : 1, weak: 1, beast: named && named.beast,
     // Seconds per tile: small monsters scurry, big ones lumber.
@@ -10676,6 +10727,7 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   // 위험도: no blow of a monster past DANGER.blow of the hero's life (a strong one's bite ×20 felled at a stroke, no warning)
   if (from && from.m && dangerNow()) taken = Math.min(taken, p.maxHp * DANGER.blow) * perilMarkK().guard; // (위험의 각인)
   if (G.under) taken *= G.under.taken; // 사냥터 권장 전투력 (HUNT_REC): under it, a harder bite
+  if (G.affix && G.affix.dmg && from && from.m) taken *= G.affix.dmg; // 이번 주의 땅
   if (G.buffs.shield > G.t) taken = Math.max(1, taken / 2);
   // 장비 성향: 방어 a point, 밸런스 (a blow of a monster or a fighter, not a red floor)
   if (p.style && from && !pierce && !G.teleHit) taken *= (1 - p.style.tank * STYLE.tank.taken) * (p.style.balance ? 1 - STYLE.balance.taken : 1);
@@ -11666,7 +11718,7 @@ function rollSpecial(e) {
   const dry = progress[dryKey] || 0;
   const dz = dangerNow();
   const kd = e.towerGate ? 'mini' : e.kind; // (신 용궁 탑's guardians as leaders)
-  const chance = (kd === 'boss' ? 0.03 + SP_PITY * dry : { mini: 0.02, champ: 0.005, treasure: 0.05 }[kd] || 0.00003 * (G.hunt ? Hunt.rewardK() : 1)) * (dz ? dz.rew : 1); // (영역형: a plain one's share)
+  const chance = (kd === 'boss' ? 0.03 + SP_PITY * dry : { mini: 0.02, champ: 0.005, treasure: 0.05 }[kd] || 0.00003 * (G.hunt ? Hunt.rewardK() : 1)) * (dz ? dz.rew : 1) * (G.affix && G.affix.sp || 1); // (영역형: a plain one's share)
   // (and a smith's piece this place drops itself now and then: armory.js dropFrom)
   // (사흉수·이계 장비의 완성품은 여기서 빠져 전리품(rollGearFind) 한 길로만 — 드문 대박, 이 땅 보스의 스페셜 몫은 그대로)
   const mine0 = SPECIALS.filter(s => (s.src === G.stage.id || (s.craft && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id) && !s.craft.flashy // (화려한 망토: rollCape 따로)
@@ -11906,6 +11958,7 @@ function rollMats(e) {
     if (n && Math.random() < titleNow('drop') - 1) n++; // 칭호 (titles.js: 재료만, 장비는 아님; 사냥터만)
     const dz = dangerNow();
     if (n && dz && Math.random() < dz.rew - 1) n++; // 위험도: richer spoils
+    if (n && G.affix && G.affix.mats) n = Math.floor(n * G.affix.mats + Math.random()); // 이번 주의 땅 (기대값 n×배수)
     for (let i = 0; i < n; i++) G.drops.push({ x: e.x + (i - n / 2) * 14, y: e.y + 6, kind: 'mat', mat: id });
   }
 }
@@ -12122,6 +12175,7 @@ function clearStage() {
   audio.play('win');
   emote(G.stage.raid ? 'godgame' : ['godgame', 'gains', 'cute'][Math.floor(Math.random() * 3)]);
   if (!G.stage.raid && !G.war && G.party && G.party.length) later(1.2, () => mateSay('hunt.clear')); // (대사 은행)
+  if (G.affix) later(1.5, () => weekLandChest());
   if (!G.stage.raid && !G.war && !G.training) later(2.5, () => tipOnce('clear', '정복했습니다! 마을 대장간의 조합에서 모은 재료로 진품 장비를 만들 수 있습니다. 정복한 땅은 위험도를 올려 더 큰 보상을 노릴 수 있습니다.'));
   const st = qstats();
   if (G.stage.raid) st.raids[G.stage.id] = (st.raids[G.stage.id] || 0) + 1;
@@ -22466,6 +22520,10 @@ function nextGoal(cls, noClaim = false) {
   const rRec = raid ? raidRec(raid) : 0;
   if (raid && raidOpen(raid) && (!deepNext || rRec <= huntRec(deepNext, cls))) return { text: `레이드 도전: ${raid.name} (${recTxt(rRec)}), 이기면 세트 장비와 레이드주화`, go: 'raid' };
   if (deepNext) return { text: `다음 사냥터: ${josa(deepNext.name, '을', '를')} 정복 (${recTxt(huntRec(deepNext, cls))})`, stage: deepNext };
+  // 이번 주의 땅: one not yet conquered this week
+  const WL = weekLands(), wl = WL.lands.find(x => !WL.done[x.id]);
+  const wst = wl && STAGES.find(x => x.id === wl.id), wa = wl && WEEK_AFFIX.find(a => a.id === wl.a);
+  if (wst && wa) return { text: `이번 주의 땅: ${josa(wst.name, '을')} 정복하면 보물 상자 (${wa.name})`, stage: wst };
   // The 조합 nearest to done among the pieces this class lacks (its gate open).
   const c = nextCraft(cls);
   if (c) return { text: `다음 조합: ${c.name} (${c.need})`, go: 'smith' };
@@ -24319,7 +24377,7 @@ function updatePickups(dt) {
 // 대항전·「쟁」 (PvP): what mends the hero — its own 기원, 흡혈, the healers', its health coming back — less for a hero well
 // over its guild (war.js heroHealK); a war's guilds are the hero's match only once it can fall. (Not a raid.)
 // (위험도: the hero's own mending −DANGER.heal a step — the best gear's regen, kill-heals and drain outran any bite)
-const healK = () => (G.war && !G.war.raid ? War.heroHealK() : 1) * (dangerNow() ? 1 - G.danger.heal : 1);
+const healK = () => (G.war && !G.war.raid ? War.heroHealK() : 1) * (dangerNow() ? 1 - G.danger.heal : 1) * (G.affix && G.affix.heal ? 1 - G.affix.heal : 1);
 const WAR_INV = 0.1;
 function heal(n, sound, quiet = false) {
   if (SH) return; // (an AI's cast mends by its own rule)
@@ -25038,7 +25096,7 @@ function bankGold() {
   // 쉬고 온 기운 (townWelcome): a hunting ground's 전, the next few hunts after a long time away
   const rest = progress.rested > 0 && G.hunt && !G.training && !G.war && G.gold > 0 ? 1 + LOGIN.rest.k : 1;
   if (rest > 1) { progress.rested--; say(`쉬고 온 기운: 전 +${Math.round(LOGIN.rest.k * 100)}% (남은 판 ${progress.rested})`, 'sys'); }
-  G.gold = Math.round(G.gold * rest * pactReward() * (G.danger && G.danger.t > 0 ? G.danger.rew : 1) * titleNow('gold') * (G.meal && G.meal.gold ? 1 + G.meal.gold : 1)); // 규약, 위험도, 칭호 (사냥터만), 주막 상차림
+  G.gold = Math.round(G.gold * rest * (G.affix && G.affix.gold || 1) * pactReward() * (G.danger && G.danger.t > 0 ? G.danger.rew : 1) * titleNow('gold') * (G.meal && G.meal.gold ? 1 + G.meal.gold : 1)); // 규약, 위험도, 칭호 (사냥터만), 주막 상차림
   progress.gold = (progress.gold || 0) + G.gold;
   saveJson('bs_progress', progress);
 }
