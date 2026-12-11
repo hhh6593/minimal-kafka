@@ -390,7 +390,32 @@ def build_all(gear):
     ret = grid(os.path.join(MO, 'pvfx-reticle/lock-on-reticle.png'), 8, 2, 12)
     ret = nearest([gmap(a, GOLD) for a in ret], 2)
     out['cs_reticle'] = fit(ret, 96, up=1.0), 60, False, {}
+    # 탄지로 생생유전 (2026-12-11 사용자 "저 생생유전 후보"): 애니 10형 장면에서 휘감는 물줄기 → 용 머리가 커지는 대목만,
+    # 어두운 바탕을 밝기로 빼고 네모 테두리는 둥글게 흐려 지움 (ext_anime: 원작사 허락, git 밖 로컬 빌드에만)
+    sg = os.path.join(gear, 'ext_anime/kny/Tanjiro_using_Tenth_Form.gif')
+    if os.path.exists(sg):
+        out['cs_seisei'] = fit(anime_key(sg, range(216, 238, 2)), 220, up=1.0), 75, False, {}
     return out
+
+
+def anime_key(path, idx, lo=70, hi=150, edge=0.12, sat=1.45, gain=0.6):
+    """애니 장면 GIF의 칸들: 어두운 바탕을 밝기로 빼고(알파).
+    (2026-12-11 사용자 "가장자리 흐려지는건 덧씌우기나 색감을 올려서 보정해 물길이 이어지게": 둥근 흐림 대신 네모에 가까운 테두리 끝만 살짝 흐리고,
+     알파를 감마(gain)로 끌어올리고 채도를 올려 물줄기가 끊기지 않고 진하게)"""
+    im = Image.open(path)
+    cells = []
+    for i in idx:
+        im.seek(i)
+        a = np.asarray(im.convert('RGB')).astype(np.float32)
+        h, w = a.shape[:2]
+        al = np.clip((a.max(-1) - lo) / (hi - lo), 0, 1) ** gain
+        yy, xx = np.mgrid[0:h, 0:w]
+        r = (np.abs((xx - w / 2) / (w / 2)) ** 4 + np.abs((yy - h / 2) / (h / 2)) ** 4) ** 0.25
+        al *= np.clip((1 - r) / edge, 0, 1)
+        m = a.mean(-1, keepdims=True)
+        a = np.clip(m + (a - m) * sat, 0, 255)
+        cells.append(np.dstack([a, al * 255]))
+    return cells + fade(cells[-1], 1)
 
 
 def write(gear, built):

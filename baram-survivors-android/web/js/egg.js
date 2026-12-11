@@ -43,9 +43,10 @@ export const EGG_AURA = {
 };
 
 export const EGG_SIG = {
-  water: { name: '물의 호흡 일의 형, 수면 베기', shape: 'cone', r: 3.2, k: 3.2, cd: 5, draw: 'water', fx: [] },
-  beast: { name: '짐승의 호흡 오의 엄니, 난도질', shape: 'ring', r: 1.8, k: 1.6, cd: 4, hits: 3, draw: 'beast', fx: [] }, // (둘레를 마구 할퀴는 근접 범위기)
-  thunder: { name: '벽력일섬', shape: 'line', len: 6, w: 1.2, k: 3.6, cd: 6, dash: 4, draw: 'thunder', fx: [] },
+  // (귀멸의 칼날 전용기 wrap: 2026-12-11 사용자 "칼을 휘감으면서 범위기로" — 먼저 호흡의 기운이 칼에 감기고, 둘레나 넓은 띠를 한꺼번에 침)
+  water: { name: '물의 호흡 십의 형, 생생유전', shape: 'ring', r: 3.0, k: 3.2, cd: 5, draw: 'water', fx: [], wrap: { fx: 'cs_water', k: 0.4 } },
+  beast: { name: '짐승의 호흡 오의 엄니, 난도질', shape: 'ring', r: 2.4, k: 1.6, cd: 4, hits: 3, draw: 'beast', fx: [], wrap: { fx: 'k_l_wind', k: 0.7, tint: 'grayscale(0.85) brightness(1.15)' } }, // (둘레를 마구 할퀴는 근접 범위기)
+  thunder: { name: '벽력일섬', shape: 'line', len: 6, w: 2.4, k: 3.6, cd: 6, dash: 4, endR: 2.0, draw: 'thunder', fx: [], wrap: { fx: 'k_x_cl_thunder_1', k: 0.22 } },
   windscar: { name: '바람의 상처', shape: 'line', len: 7, w: 2.2, k: 4.2, cd: 8, draw: 'windscar', fx: [] },
   getsuga: { name: '월아천충', shape: 'line', len: 8, w: 1.8, k: 4.6, cd: 8, draw: 'getsuga', fx: [] },
   blackflash: { name: '흑섬', shape: 'target', r: 1, k: 5.0, cd: 7, chance: 0.35, draw: 'blackflash', fx: [] },
@@ -55,9 +56,9 @@ export const EGG_SIG = {
   compass: { name: '술식전개 파괴살 나침', shape: 'ring', r: 2.4, k: 1.4, hits: 2, cd: 8, draw: 'compass', fx: [], shout: '파괴살!',
     zone: { dur: 3, every: 0.75 }, buff: { kind: 'haste', dur: 3 } }, // (발밑 나침반이 3초 동안 따라오며 둘레를 연달아 침, 그동안 기술이 빨리 돎)
   onigiri: { name: '삼도류 오니기리', shape: 'cone', r: 2.6, k: 3.6, cd: 6, draw: 'onigiri', fx: [], shout: '삼도류, 오니기리!' },
-  purgatory: { name: '염의 호흡 오의, 연옥', shape: 'line', len: 7, w: 2.4, k: 4.8, cd: 9, dash: 4, draw: 'purgatory', fx: [], shout: '연옥!',
+  purgatory: { name: '염의 호흡 오의, 연옥', shape: 'line', len: 7, w: 2.8, k: 4.8, cd: 9, dash: 4, endR: 2.4, draw: 'purgatory', fx: [], shout: '연옥!', wrap: { fx: 'g_china', k: 0.75 },
     buff: { kind: 'power', k: 0.3, dur: 6, say: '마음을 불태워라!' } }, // (베고 나서 6초 동안 힘 +30%)
-  sting: { name: '충의 호흡, 접무 장난', shape: 'target', r: 1.0, k: 1.4, cd: 3, draw: 'sting', fx: [],
+  sting: { name: '충의 호흡, 접무 장난', shape: 'target', r: 2.2, k: 1.4, cd: 3, draw: 'sting', fx: [], wrap: { fx: 'k_cl_brilliant', k: 0.3, tint: 'hue-rotate(40deg) saturate(1.4)' },
     dot: { k: 0.5, n: 6, every: 0.5, fx: 'g_poison_purple', scale: 0.5 } }, // (찌른 자리의 독: 3초 동안 여섯 번)
   spin: { name: '회전 베기', shape: 'ring', r: 2.2, k: 2.0, hits: 2, cd: 5, draw: 'spin', fx: [],
     buff: { kind: 'speed', k: 0.35, dur: 4 } }, // (입체기동: 4초 동안 발이 빨라짐)

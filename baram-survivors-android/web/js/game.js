@@ -2917,7 +2917,10 @@ function fireSig(S, t) {
     if (S.shape === 'ring') return d <= S.r;
     if (S.shape === 'cone') return d <= S.r && (d < 0.5 || (dx * ux + dy * uy) / d >= 0.5);
     const along = dx * ux + dy * uy, side = Math.abs(dx * uy - dy * ux);
-    return along >= -0.5 && along <= S.len && side <= S.w / 2;
+    if (along >= -0.5 && along <= S.len && side <= S.w / 2) return true;
+    // (endR: 돌진 끝자리 둘레도 함께 침 — 귀칼 전용기를 범위기로)
+    if (S.endR) { const n = S.dash || S.len; return hypot(e.tx - (p.tx + ux * n), e.ty - (p.ty + uy * n)) <= S.endR; }
+    return false;
   };
   const hits = G.enemies.filter(e => e.m && e.hp > 0 && !e.ally && !(e.war && e.team === SIDE) && inside(e));
   // pictures: along the line (three steps), round the hero (ring), or on the struck
@@ -2941,16 +2944,25 @@ function fireSig(S, t) {
     const T_PURPLE = 'hue-rotate(75deg) saturate(1.3)', T_SILVER = 'grayscale(1) brightness(1.25)', T_BLACK = 'saturate(0.35) brightness(0.55) contrast(1.3)';
     const T_ICE = 'sepia(1) hue-rotate(170deg) saturate(3.5) brightness(1.15)';
     // (물의 호흡: 2026-12-11 사용자 "전사 전체기 연기 모션을 베껴쓰는": 전사 필살기 돌격명령의 k_w_tarok을 빼고, 앞쪽으로 휘감아 베는 물결 둘)
-    if (S.draw === 'water') { [0, 1].forEach(i => addFx('cs_water', p.x + ux * R * (0.45 + i * 0.25), p.y + uy * R * (0.45 + i * 0.25) - 20,
-      { ...o, scale: R * (1.0 - i * 0.2) / 120, rot: ang + (i ? 0.5 : -0.3), flip: !!i, delay: i * 0.14 }));
-      // (2026-12-11 사용자 "탄지로 생생유전": 물결 베기 끝에 물의 용이 감아 오르며 고리로 터짐 — 연 g_roaring_dragon 원색 그대로)
-      addFx('g_roaring_dragon', p.x + ux * R * 0.7, p.y + uy * R * 0.7 - 30, { ...o, scale: R * 1.5 / 420, delay: 0.22 }); }
+    // (wrap: 칼에 먼저 감기는 호흡의 기운 — 칼 쥔 손 언저리, 쏘는 쪽으로 조금)
+    if (S.wrap && M.fx[S.wrap.fx]) addFx(S.wrap.fx, x0 + ux * 10, y0 - 26, { ...o, scale: S.wrap.k, tint: S.wrap.tint || null, rot: S.wrap.fx === 'cs_water' ? ang : 0 });
+    // (생생유전: 2026-12-11 사용자 "저 생생유전 후보, 사람 손이 안 찍힌 프레임부터" — 애니 10형의 휘감는 물줄기가 용 머리로 커짐(cs_seisei),
+    //  둘레를 도는 물결 둘과 함께 둘레 전체를 침. 그림이 없는 빌드는 연 g_roaring_dragon)
+    if (S.draw === 'water') { [0, 1].forEach(i => { const q = ang + i * Math.PI; addFx('cs_water', p.x + Math.cos(q) * R * 0.5, p.y + Math.sin(q) * R * 0.5 - 20,
+      { ...o, scale: R * 0.8 / 120, rot: q + Math.PI / 2, delay: 0.08 + i * 0.1 }); });
+      if (M.fx.cs_seisei) addFx('cs_seisei', p.x + ux * R * 0.25, p.y + uy * R * 0.25 - 34, { ...o, scale: R * 2.1 / 220, flip: ux >= 0, delay: 0.15 });
+      else addFx('g_roaring_dragon', p.x + ux * R * 0.4, p.y + uy * R * 0.4 - 30, { ...o, scale: R * 1.5 / 420, delay: 0.22 });
+      later(0.4, () => { G.shake = Math.max(G.shake || 0, 0.3); }); }
     else if (S.draw === 'thunder') { const d = TILE * (S.dash || S.len);
       addFx('o_m_jeondo', x0 + ux * d / 2, y0 + uy * d / 2 - 20, { ...o, scale: d / 290, rot: ang, tint: T_YELLOW });
       addFx('o_m_jeondo', x0 + ux * d / 2, y0 + uy * d / 2 - 20, { ...o, scale: d / 290, rot: ang, tint: T_YELLOW, delay: 0.2 });
-      addFx('k_x_cl_thunder_1', x0 + ux * d, y0 + uy * d - 40, { ...o, scale: 0.42, delay: 0.08 }); }
+      addFx('k_x_cl_thunder_1', x0 + ux * d, y0 + uy * d - 40, { ...o, scale: 0.42, delay: 0.08 });
+      // (끝자리 둘레(endR)에 번개가 갈래로 떨어짐)
+      const er = TILE * (S.endR || 0);
+      for (let i = 0; i < 4; i++) { const q = ang + i * Math.PI / 2 + 0.6; addFx('k_x_cl_thunder_1', x0 + ux * d + Math.cos(q) * er * 0.7, y0 + uy * d + Math.sin(q) * er * 0.7 - 40, { ...o, scale: 0.3, delay: 0.14 + i * 0.05 }); }
+      later(0.15, () => { G.shake = Math.max(G.shake || 0, 0.3); }); }
     else if (S.draw === 'beast') [0, 1, 2, 3].forEach(i => { const q = ang + i * Math.PI / 2 + 0.4;
-      addFx('g_tf_backho_claw', p.x + Math.cos(q) * R * 0.55, p.y + Math.sin(q) * R * 0.55 - 20, { ...o, scale: R * 0.7 / 230, rot: q, tint: T_STEEL, delay: i * 0.07 }); });
+      addFx('g_tf_backho_claw', p.x + Math.cos(q) * R * 0.55, p.y + Math.sin(q) * R * 0.55 - 20, { ...o, scale: R * 1.05 / 230, rot: q, tint: 'grayscale(0.6) brightness(1.05) contrast(1.3)', delay: i * 0.07 }); });
     else if (S.draw === 'windscar') [0.3, 0.6, 0.9].forEach((f, i) =>
       addFx('g_tf_backho_claw', p.x + ux * L * f, p.y + uy * L * f - 16, { ...o, scale: TILE * S.w / 200, rot: ang - Math.PI / 4, tint: T_GOLD, delay: i * 0.08 }));
     else if (S.draw === 'getsuga') [0.2, 0.5, 0.8].forEach((f, i) => // (검은 초승달이 차례로 앞으로: 연 k_v_rp_flash_l, 볼록한 쪽이 앞)
@@ -2988,8 +3000,11 @@ function fireSig(S, t) {
     }
     else if (S.draw === 'sting') { // (원작: 나비처럼 날아들어 바늘 같은 칼로 연달아 찌르고 독을 넣음. 가는 분홍 칼빛만 보이던 것을 연 원본 찌르기 터짐 셋과 보랏빛 독으로)
       const T_SHINOBU = 'hue-rotate(100deg) saturate(1.6) brightness(1.1)';
-      [0, 1, 2].forEach(i => addFx('h_ml_thrust', t.x + (i - 1) * 9, t.y - 26 + (i % 2) * 6, { ...o, scale: 0.85, rot: ang + Math.PI / 2 + (i - 1) * 0.25, tint: T_SHINOBU, delay: i * 0.09 }));
-      addFx('g_poison_purple', t.x, t.y - 18, { ...o, scale: 0.45, delay: 0.3 });
+      // (범위기로: 둘레의 적 여럿을 나비처럼 옮겨 다니며 찌름)
+      [t, ...hits.filter(e => e !== t).slice(0, 4)].forEach((e, j) => {
+        [0, 1, 2].forEach(i => addFx('h_ml_thrust', e.x + (i - 1) * 9, e.y - 26 + (i % 2) * 6, { ...o, scale: 1.25, rot: ang + Math.PI / 2 + (i - 1) * 0.25, tint: T_SHINOBU, delay: j * 0.12 + i * 0.07 }));
+        addFx('g_poison_purple', e.x, e.y - 18, { ...o, scale: 0.65, delay: j * 0.12 + 0.3 });
+      });
     }
     else if (S.draw === 'spin') { addFx('k_mk_feint', p.x, p.y - 12, { ...o, scale: R * 2 / 80, tint: T_SILVER });
       [0, 1, 2].forEach(i => addFx('k_r_ult', p.x + Math.cos(ang + i * 2.1) * R * 0.5, p.y + Math.sin(ang + i * 2.1) * R * 0.5 - 20, { ...o, scale: 1.2, rot: ang + i * 2.1, tint: T_SILVER, delay: i * 0.08 })); }
