@@ -409,7 +409,7 @@ def icons(gear, refdir=None):
                 ek = v['layers'][step - 1][5:].rsplit('_', 1)[0]
                 # (연 스타일룸 바탕: 그 무기의 연 아이콘을 다시 칠함 — 손에 든 그림과 같은 꼴. 연 www는 YEON_ASSETS 또는 gear 옆 newwww)
                 ya = os.environ.get('YEON_ASSETS') or os.path.join(gear, '..', '..', 'newwww', 'assets')
-                yi = cr.yeon_icon(ya, ek) if ek in cr.YEON_BASE else None
+                yi = cr.yeon_icon(ya, ek) if ek in cr.YEON_BASE and ek not in cr.YEON_DECO else None  # (원작 도트로 바꿔 그린 칼은 아이콘도 그 도트)
                 if yi is not None:
                     im = fetch_icons.normalise(yi, ref)
                 else:

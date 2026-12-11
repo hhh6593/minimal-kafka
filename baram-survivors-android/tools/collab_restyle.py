@@ -97,12 +97,89 @@ def yeon_sheets(assets, key):
         _, cols, cw, ch, fx, fy, side = ent
         a = np.array(Image.open(os.path.join(assets, 'yhero2', ent[0])).convert('RGBA'))
         meta = {'cols': cols, 'cell': [cw, ch], 'foot': [fx, fy], 'side': [list(r) for r in side]}
-        a = restyle(a, key)
+        if kind in YEON_DECO.get(key, {}):
+            # 모양까지 원작으로: 연 칸(동작)마다 칼몸 축 위에 collab_px의 원작 도트 (2026-12-11 사용자 "디자인이 하나도 안바뀜")
+            a, (cw, ch), (fx, fy) = deco_yeon(a, key, (cw, ch), (fx, fy), YEON_DECO[key][kind])
+            meta.update(cell=[cw, ch], foot=[fx, fy])
+        else:
+            a = restyle(a, key)
         if kind == 'shield' and key in YEON_MIRROR:
             out = [o for o in out if o[0] not in ('weapon', 'wback')]
             out.append(('weapon', mirror_hand(a, (cw, ch), (fx, fy)), meta))
         out.append((kind, a, meta))
     return out
+
+
+# 연 칸에서 원작 도트로 바꿔 그릴 칸 (kind → 줄 묶음, None = 모든 줄). 이타치는 뽑아 든 칼(공격 줄)만: 허리에 찬 칸은 칼집이라 색만.
+YEON_DECO = {
+    'itachi': {'weapon': (6, 7, 8), 'wback': (6, 7, 8)},
+    'zangetsu': {'weapon': None, 'wback': None},
+    'levi': {'shield': None},
+    'nanami': {'weapon': None, 'wback': None},
+}
+# 칼몸이 아닌 연 픽셀(빛 번짐·휘두른 자국)의 색상 범위 (채도 0.3 이상)
+NOT_CORE = {'zangetsu': [(160, 240)], 'itachi': [(250, 335)], 'nanami': [(160, 240)]}
+
+
+def _core(t, key):
+    """연 칸 하나에서 칼몸 픽셀 (빛·자국 색을 빼고 가장 큰 덩이)."""
+    from scipy import ndimage
+    rgb = t[..., :3].astype(float) / 255
+    h, s, l = _hsl(rgb)
+    m = t[..., 3] > 120
+    for h0, h1 in NOT_CORE.get(key, []):
+        m &= ~((s >= 0.3) & (h >= h0) & (h < h1))
+    lab, n = ndimage.label(m, np.ones((3, 3)))
+    if n == 0:
+        return m
+    sz = ndimage.sum(m, lab, range(1, n + 1))
+    return lab == (1 + int(np.argmax(sz)))
+
+
+def _length(m):
+    ys, xs = np.nonzero(m)
+    if len(xs) < 12:
+        return 0.0
+    mx, my = xs.mean(), ys.mean()
+    u = np.linalg.eigh(np.cov(np.vstack([xs - mx, ys - my])))[1][:, 1]
+    pr = (xs - mx) * u[0] + (ys - my) * u[1]
+    return float(pr.max() - pr.min())
+
+
+def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56):
+    """연 무기 칸 묶음의 칸마다: 칼몸이 그 묶음에서 가장 긴 것의 55% 이상이면 그 축 위에 key의 원작 도트를 새로 그리고
+    (빛·휘두른 자국 중 큰 덩이는 다시 칠해 밑에 남기고, 칼 둘레 작은 빛 조각은 뺌), 아니면 색만 다시 칠함.
+    칸 둘레에 pad px 여백 (원작 도트가 바탕보다 길 때). 돌려줌: (배열, (칸 너비, 높이), (발 x, y))."""
+    from scipy import ndimage
+    cw, ch = cell
+    rows, cols = raw.shape[0] // ch, raw.shape[1] // cw
+    W2, H2 = cw + 2 * pad, ch + 2 * pad
+    out = np.zeros((rows * H2, cols * W2, 4), np.uint8)
+    rs = restyle(raw, key)
+    cores = {(r, c): _core(raw[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw], key) for r in range(rows) for c in range(cols)}
+    lens = {k: _length(m) for k, m in cores.items()}
+    Lmax = max(lens.values()) or 1.0
+    for (r, c), m in cores.items():
+        sub = out[r * H2:(r + 1) * H2, c * W2:(c + 1) * W2]
+        rst = rs[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw]
+        if (rows_on is not None and r not in rows_on) or lens[r, c] < 0.55 * Lmax:
+            sub[pad:pad + ch, pad:pad + cw] = rst
+            continue
+        blade = np.zeros_like(sub)
+        blade[pad:pad + ch, pad:pad + cw][m] = raw[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw][m]
+        decorate(blade, key, np.array([foot[0] + pad, foot[1] + pad - hero_h * 0.5]), 0.55)
+        rest = rst.copy()
+        rest[m] = 0
+        lab, n = ndimage.label(rest[..., 3] > 0, np.ones((3, 3)))
+        if n:
+            sz = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
+            for i, z in enumerate(sz):
+                if z < max(40, m.sum() * 1.5):
+                    rest[lab == i + 1] = 0
+        sub[pad:pad + ch, pad:pad + cw] = rest
+        on = blade[..., 3] > 0
+        sub[on] = blade[on]
+    return out, (W2, H2), (foot[0] + pad, foot[1] + pad)
 
 
 def mirror_hand(a, cell, foot):
