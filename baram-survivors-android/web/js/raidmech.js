@@ -1,4 +1,4 @@
-import { hypot } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
+import { hypot, clamp, rand as rnd, pick, shuffle } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
 // 레이드 기믹 (2026-12-05, 사용자 "레이드가 여전히 시체 수준으로 행동 패턴이 없고 … 사흉수라는 보스 이름과 개성에 맞는 악랄하고 범위기
 // 스킬을 사용하고 돌진하고 기믹이 있어서 파헤쳐야 하거나 … 파이널 판타지 레이드 같은 데서 여러 가지 참고해봐 … 보스의 난이도를 높여보는 건").
 //
@@ -28,9 +28,6 @@ import { tgReady, tgTiles, tgEdges, tgRing, tgBeam, tgFlash } from './telegraph.
 let A = null; // game.js internals (initRaidMech)
 const TILE = 48;
 const dk = (x, y) => (x + 1000) * 10000 + (y + 1000); // (war.js dk: the same key)
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const rnd = (a, b) => a + Math.random() * (b - a);
-const pick = a => a[Math.floor(Math.random() * a.length)];
 
 // ---- tuning ----
 export const MECH = {
@@ -280,6 +277,8 @@ function timelineOf() {
 function S() { return G().mech; }
 // The raiders: the party in a raid; in 「쟁」 (월드 보스) every guild's fighters about the boss (A.mechCrowd)
 const crowd = () => (A.mechCrowd ? A.mechCrowd() : G().party);
+// (the hazards' signature, war.js W.mechSig: counted on across raids — a new raid's first hazard map never takes an old one's number)
+let hazSig = 0;
 
 /** A boss stands (game.js raidSpawn): its timeline begins. (「쟁」's world boss, worldboss.js: its form's own, wbTimeline.) */
 function start(b) {
@@ -288,7 +287,7 @@ function start(b) {
   const keep = g.mech || {};
   g.mech = {
     tl, b, theme: THEMES[tl.theme] || THEMES.fire, ph: -1, i: 0, next: g.t + tl.first, list: [], cast: null, castN: 0,
-    haz: keep.haz || new Map(), hazSig: 0, hazAt: 0, pools: keep.pools || [], shrinkR: keep.shrinkR || 0,
+    haz: keep.haz || new Map(), hazSig, hazAt: 0, pools: keep.pools || [], shrinkR: keep.shrinkR || 0,
     rates: [], enrN: 0, enrAt: 0, stat: keep.stat || { n: 0, ok: 0, fail: 0, log: [] }, flash: [], light: !!tl.light,
   };
   W().mechDanger = g.mech.haz;
@@ -385,6 +384,19 @@ function bodies() {
   if (!g.dead) out.push(g.player);
   for (const m of crowd()) if (!m.hero && !m.dead && !m.down && m.hp > 0) out.push(m);
   return out;
+}
+/** bodies() for the drawing (towers', stacks' counts): made once a frame (a frame's draws see the same raid). */
+let bfG = null, bfT = NaN, bfL = null;
+function bodiesFrame() {
+  const g = G();
+  if (g !== bfG || g.t !== bfT || !bfL) { bfG = g; bfT = g.t; bfL = bodies(); }
+  return bfL;
+}
+/** How many of all (but one) stand within r of (x, y). */
+function countIn(all, but, x, y, r) {
+  let n = 0;
+  for (const o of all) if (o !== but && inR(o.tx, o.ty, x, y, r)) n++;
+  return n;
 }
 const isHero = m => m === G().player;
 function hurt(m, share, tag) {
@@ -598,7 +610,7 @@ MAKERS.zone = (def, b, s) => {
 
 MAKERS.spread = (def, b, s) => {
   const g = G(), at = g.t + def.cast, r = def.r || 2;
-  const raiders = crowd().filter(m => !m.hero && !m.dead && !m.down && m.hp > 0 && m.role !== 'tank').sort(() => Math.random() - 0.5).slice(0, def.n || 4);
+  const raiders = shuffle(crowd().filter(m => !m.hero && !m.dead && !m.down && m.hp > 0 && m.role !== 'tank')).slice(0, def.n || 4);
   const on = [g.player, ...raiders];
   const m = base({ kind: 'spread', on, at, r, hard: MECH.hard.spread });
   m.tick = () => {
@@ -657,13 +669,14 @@ MAKERS.stack = (def, b, s) => {
     s.stat.log.push(['stack', +G().t.toFixed(1), n, isHero(tgt) ? 'H' : 'R', inside.includes(g.player) ? 1 : 0]);
   };
   // (the one it is on goes toward the raid; the others to it)
-  m.cost = (x, y, body) => (body === tgt ? -1.2 * bodies().filter(o => o !== body && inR(o.tx, o.ty, x, y, r)).length : inR(tgt.tx, tgt.ty, x, y, r) ? -6 : 0);
+  m.cost = (x, y, body, all) => (body === tgt ? -1.2 * countIn(all || bodies(), body, x, y, r) : inR(tgt.tx, tgt.ty, x, y, r) ? -6 : 0);
   m.goal = o => (o !== tgt && hypot(o.tx - tgt.tx, o.ty - tgt.ty) < 12 && hypot(o.tx - tgt.tx, o.ty - tgt.ty) > r ? [tgt.tx + Math.sign(o.tx - tgt.tx), tgt.ty + Math.sign(o.ty - tgt.ty)] : null);
   m.draw = ctx => { if (tgt === g.player ? !g.dead : !tgt.dead) ringK(ctx, tgt.x, tgt.y, r, 'gold', prog(m), { old: '255,210,60', arrows: true, strong: true }); };
   m.over = ctx => {
     if (tgt === g.player ? g.dead : tgt.dead) return;
     iconOver(ctx, tgt, '#ffd040', 'stack');
-    const n = bodies().filter(o => near(o, tgt.tx, tgt.ty, r)).length;
+    let n = 0;
+    for (const o of bodiesFrame()) if (near(o, tgt.tx, tgt.ty, r)) n++;
     A.text(ctx, `${n}/${def.need || MECH.stackNeed}`, tgt.x, tgt.y + 22, n >= (def.need || MECH.stackNeed) ? '#ffe08a' : '#ff9a7a');
   };
   return m;
@@ -741,7 +754,7 @@ MAKERS.buster = (def, b, s) => {
     if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, tgt.x, tgt.y + 4, { scale: 0.85, must: true, mech: true, anchor: 'bottom' });
     if (A.fxOk(s.theme.hit)) A.addFx(s.theme.hit, tgt.x, tgt.y - 24, { scale: 2.2, must: true, mech: true });
   };
-  m.cost = (x, y, body) => (body !== tgt && inR(tgt.tx, tgt.ty, x, y, r) ? 8 : body === tgt ? bodies().filter(o => o !== body && inR(o.tx, o.ty, x, y, r)).length * 2 : 0);
+  m.cost = (x, y, body, all) => (body !== tgt && inR(tgt.tx, tgt.ty, x, y, r) ? 8 : body === tgt ? countIn(all || bodies(), body, x, y, r) * 2 : 0);
   m.draw = ctx => { if (tgt === g.player ? !g.dead : !tgt.dead) ringK(ctx, tgt.x, tgt.y, r, 'danger', prog(m), { old: s.theme.rgb, fill: true, strong: true, accent: s.theme.rgb }); };
   m.over = ctx => { if (tgt === g.player ? !g.dead : !tgt.dead) iconOver(ctx, tgt, '#ff4030', 'buster'); };
   return m;
@@ -885,7 +898,7 @@ MAKERS.devour = (def, b, s) => {
   pm.t0 = st.t0 = G().t;
   const both = base({ kind: 'devour', at: pm.at, end: st.at, hard: MECH.hard.pull + 0.04 });
   both.tick = dt => { if (!pm.done) pm.tick(dt); if (!st.done) st.tick(dt); both.done = pm.done && st.done; };
-  both.cost = (x, y, body) => pm.cost(x, y, body) + (G().t > pm.at ? st.cost(x, y, body) : 0);
+  both.cost = (x, y, body, all) => pm.cost(x, y, body, all) + (G().t > pm.at ? st.cost(x, y, body, all) : 0);
   both.draw = ctx => { pm.draw(ctx); if (G().t > pm.at - 0.5) st.draw(ctx); };
   both.over = ctx => { st.over(ctx); };
   both.parts = [pm, st];
@@ -997,7 +1010,7 @@ MAKERS.tether = (def, b, s) => {
 MAKERS.pools = (def, b, s) => {
   // blood welling under some of the raid (and the hero): a lasting hazard that spreads a ring every 10 s, three rings at most
   const g = G(), at = g.t + def.cast, spots = [];
-  const cand = [g.player, ...crowd().filter(m => !m.hero && !m.dead && m.hp > 0)].sort(() => Math.random() - 0.5);
+  const cand = shuffle([g.player, ...crowd().filter(m => !m.hero && !m.dead && m.hp > 0)]);
   for (const c of cand) {
     if (spots.length >= (def.n || 3)) break;
     if (!spots.some(q => hypot(q[0] - c.tx, q[1] - c.ty) < 5) && hypot(c.tx - b.tx, c.ty - b.ty) > (b.foot || 0) + 2) spots.push([c.tx, c.ty]);
@@ -1026,7 +1039,7 @@ function hazBuild(s) {
   for (const q of s.pools) for (const [x, y] of circleT(q.x, q.y, q.r)) if (openT(x, y)) h.set(dk(x, y), { made: q.t0, haz: true });
   if (s.shrinkR) { const [cx, cy] = s.shrinkC; for (const [x, y] of ringT(cx, cy, s.shrinkR, s.shrinkR + 14)) if (openT(x, y)) h.set(dk(x, y), { made: g.t, haz: true, edge: true }); }
   s.haz = h;
-  s.hazSig++;
+  s.hazSig = ++hazSig;
   W().mechDanger = h;
   W().mechSig = s.hazSig;
 }
@@ -1078,21 +1091,27 @@ function rateNow(s) {
 }
 
 // ---------------------------------------------------------------- the solver (where to stand) and the raiders
-/** The best tile for a body about its own: the sum of the mechanics' costs, a little for every step. */
-function bestTile(body, R = 7) {
+/** The boss's own red floor falling soon (a mechanic's tile is no good under a blow): its tiles' keys, or null. */
+function redSoon() {
+  let red = null;
+  const t = G().t;
+  for (const mk of G().marks) if (!mk.done && mk.at - t < 1.6) { red = red || new Set(); for (const q of mk.tiles) red.add(dk(q[0], q[1])); }
+  return red;
+}
+/** The best tile for a body about its own: the sum of the mechanics' costs, a little for every step. ctx: { red, all } made
+ *  once for many bodies (raidersFollow): the red floor and bodies() (the costs count bodies about a tile). */
+function bestTile(body, R = 7, ctx = null) {
   const s = S();
   if (!s || (!s.list.length && !s.haz.has(dk(body.tx, body.ty)))) return null;
   const bx = body.tx, by = body.ty, b = s.b, foot = (b && b.foot) || 0;
-  // (the boss's own red floor falling soon counts too: a mechanic's tile is no good under a blow)
-  let red = null;
-  for (const mk of G().marks) if (!mk.done && mk.at - G().t < 1.6) { red = red || new Set(); for (const [x, y] of mk.tiles) red.add(dk(x, y)); }
+  const red = ctx ? ctx.red : redSoon(), all = ctx ? ctx.all : bodies();
   let best = null, bc = 1e9, here = 0;
   for (let dx = -R; dx <= R; dx++) for (let dy = -R; dy <= R; dy++) {
     const x = bx + dx, y = by + dy;
     if (!openT(x, y)) continue;
     if (b && Math.max(Math.abs(x - b.tx), Math.abs(y - b.ty)) <= foot && (dx || dy)) continue;
     let c = Math.max(Math.abs(dx), Math.abs(dy)) * 0.35;
-    for (const m of s.list) c += m.cost(x, y, body);
+    for (const m of s.list) c += m.cost(x, y, body, all);
     if (s.haz.has(dk(x, y))) c += 6;
     if (red && red.has(dk(x, y))) c += 9;
     if (!dx && !dy) here = c;
@@ -1117,6 +1136,7 @@ function raidersFollow(s, t) {
       if (m.assign) m.assign(raiders.filter(o => m.read.get(o).ok && o.role !== 'tank'));
     }
   }
+  let bt = null;
   for (const o of raiders) {
     // close to the fight only (a raider at the camp has nothing to read)
     if (b2(o, s.b) > 16) continue;
@@ -1126,8 +1146,9 @@ function raidersFollow(s, t) {
     // (a raider given a place — its tower, the stack it joins — walks there; else the solver's tile about it)
     let to = null;
     for (const m of live) if (m.goal && (to = m.goal(o))) break;
-    if (to && hypot(to[0] - o.tx, to[1] - o.ty) < 1.2) to = bestTile(o, 2) || [o.tx, o.ty];
-    if (!to) to = bestTile(o, 6);
+    if (!bt) bt = { red: redSoon(), all: bodies() }; // (once a pass, for every raider's solve)
+    if (to && hypot(to[0] - o.tx, to[1] - o.ty) < 1.2) to = bestTile(o, 2, bt) || [o.tx, o.ty];
+    if (!to) to = bestTile(o, 6, bt);
     if (to && !(o.taskGo && o.taskGo.mech) && Math.random() < 0.08) A.mechTalk(o, SAYS);
     if (to) o.taskGo = { at: to, until: t + 0.9 };
     else if (o.taskGo && o.taskGo.mech) o.taskGo = null;
@@ -1154,8 +1175,23 @@ function strokeEdges(ctx, e, col, w) {
   ctx.stroke();
 }
 /** The tiles in view (with a tile of margin), [x0, y0, x1, y1]. */
-function tView() { const v = A.view(); return [v[0] / TILE - 1, v[1] / TILE - 1, (v[0] + v[2]) / TILE + 1, (v[1] + v[3]) / TILE + 1]; }
+const tv = [0, 0, 0, 0], tvAt = [NaN, NaN, NaN, NaN];
+function tView() { // (one array, made again only when the view moves: asked per zone, per pass)
+  const v = A.view();
+  if (v[0] !== tvAt[0] || v[1] !== tvAt[1] || v[2] !== tvAt[2] || v[3] !== tvAt[3]) {
+    tvAt[0] = v[0]; tvAt[1] = v[1]; tvAt[2] = v[2]; tvAt[3] = v[3];
+    tv[0] = v[0] / TILE - 1; tv[1] = v[1] / TILE - 1; tv[2] = (v[0] + v[2]) / TILE + 1; tv[3] = (v[1] + v[3]) / TILE + 1;
+  }
+  return tv;
+}
 const rgbArr = rgb => rgb.split(',').map(Number);
+/** A theme colour 'r,g,b' as [r, g, b], made once per colour (the same array each time: telegraph.js keys its sprites on it). */
+const rgbCache = new Map();
+function rgbOf(rgb) {
+  let a = rgbCache.get(rgb);
+  if (!a) rgbCache.set(rgb, (a = rgbArr(rgb)));
+  return a;
+}
 /** The boss's colour as an accent (the wave's front): its own hue, mixed half with 연's warning red so danger stays red. */
 const accentCache = new Map();
 function accentOf(s) {
@@ -1174,6 +1210,11 @@ function safeArea(z) {
   }
   return (z.safeT = { tiles, e });
 }
+/** The zone's tile farthest out on its way (where its number stands): kept on the zone while its tiles stay. */
+function farTile(z) {
+  if (z.farOf !== z.tiles) { z.farOf = z.tiles; z.far = z.tiles.reduce((a, q) => (q[2] > a[2] ? q : a), z.tiles[0]); }
+  return z.far;
+}
 /** A zone on the floor, in 연's warning art (telegraph.js): its tiles (the fill sweeping them in their order, a bright wave at its
  *  front), its orange edge; safe spots and lit circles in gold; numbers, arrows. Over the pictures (TOP): the edge only, dark-edged. */
 function drawZone(ctx, s, z, dim = false) {
@@ -1183,7 +1224,7 @@ function drawZone(ctx, s, z, dim = false) {
   if (dim) {
     // a later blow of the run: its outline and number only
     tgEdges(ctx, edges(z), { view: v, alpha: TOP ? 0.5 : 0.45, dark: TOP });
-    if (z.num) { const far = z.tiles.reduce((a, q) => (q[2] > a[2] ? q : a), z.tiles[0]); if (far) A.text(ctx, String(z.num), far[0] * TILE + TILE / 2, far[1] * TILE + TILE / 2 + 6, 'rgba(255,220,190,0.8)', 1.4); }
+    if (z.num) { const far = farTile(z); if (far) A.text(ctx, String(z.num), far[0] * TILE + TILE / 2, far[1] * TILE + TILE / 2 + 6, 'rgba(255,220,190,0.8)', 1.4); }
     return;
   }
   const k = clamp((t - (z.made || t)) / Math.max(0.1, z.at - (z.made || t)), 0, 1);
@@ -1198,7 +1239,7 @@ function drawZone(ctx, s, z, dim = false) {
   if (z.lit) for (const [x, y] of z.lit) tgRing(ctx, x * TILE + TILE / 2, y * TILE + TILE / 2, MECH.litR * TILE + TILE / 2, 1, { kind: 'gold', fill: !TOP, top: TOP, closing: false, strong: true });
   if (z.num) {
     // its turn's number, at the tile of the zone farthest out on its way
-    const far = z.tiles.reduce((a, q) => (q[2] > a[2] ? q : a), z.tiles[0]);
+    const far = farTile(z);
     if (far) A.text(ctx, String(z.num), far[0] * TILE + TILE / 2, far[1] * TILE + TILE / 2 + 6, soon ? '#fff' : '#ffd0a0', 2);
   }
   if (z.arrow) {
@@ -1213,7 +1254,7 @@ function drawZoneOld(ctx, s, z, dim) {
   if (dim) {
     // a later blow of the run: its outline and number only
     strokeEdges(ctx, edges(z), `rgba(${s.theme.rgb},${TOP ? 0.55 : 0.35})`, 2);
-    if (z.num) { const far = z.tiles.reduce((a, q) => (q[2] > a[2] ? q : a), z.tiles[0]); if (far) A.text(ctx, String(z.num), far[0] * TILE + TILE / 2, far[1] * TILE + TILE / 2 + 6, 'rgba(255,220,190,0.8)', 1.4); }
+    if (z.num) { const far = farTile(z); if (far) A.text(ctx, String(z.num), far[0] * TILE + TILE / 2, far[1] * TILE + TILE / 2 + 6, 'rgba(255,220,190,0.8)', 1.4); }
     return;
   }
   const k = clamp((t - (z.made || t)) / Math.max(0.1, z.at - (z.made || t)), 0, 1), rgb = s.theme.rgb;
@@ -1239,7 +1280,7 @@ function drawZoneOld(ctx, s, z, dim) {
   }
   if (z.num) {
     // its turn's number, at the tile of the zone farthest out on its way
-    const far = z.tiles.reduce((a, q) => (q[2] > a[2] ? q : a), z.tiles[0]);
+    const far = farTile(z);
     if (far) A.text(ctx, String(z.num), far[0] * TILE + TILE / 2, far[1] * TILE + TILE / 2 + 6, soon ? '#fff' : '#ffd0a0', 2);
   }
   if (z.arrow) {
@@ -1295,7 +1336,9 @@ function ringK(ctx, x, y, r, kind, k, o = {}) {
 /** A tower: its gold ring (stand here), filling; the hero's doubled. */
 function towerAt(ctx, s, q, r, k, m) {
   const x = q.x * TILE + TILE / 2, y = q.y * TILE + TILE / 2;
-  const inside = q.hero ? !G().dead && m.inT(G().player, q) : bodies().some(o => m.inT(o, q));
+  let inside = false;
+  if (q.hero) inside = !G().dead && m.inT(G().player, q);
+  else for (const o of bodiesFrame()) if (m.inT(o, q)) { inside = true; break; }
   ringK(ctx, x, y + 4, r, 'gold', k, { old: q.hero ? '255,215,80' : s.theme.rgb, fill: inside || !tgReady() ? true : undefined, strong: q.hero }); // (y + 4: drawn at y − 4, the tile's middle)
 }
 function towerTop(ctx, s, q, k, m) {
@@ -1312,7 +1355,9 @@ function towerTop(ctx, s, q, k, m) {
     ctx.fillRect(x - w, y - H, w * 2, H);
     ctx.restore();
   }
-  const n = q.hero ? (!g.dead && m.inT(g.player, q) ? 1 : 0) : bodies().filter(o => m.inT(o, q)).length;
+  let n = 0;
+  if (q.hero) n = !g.dead && m.inT(g.player, q) ? 1 : 0;
+  else for (const o of bodiesFrame()) if (m.inT(o, q)) n++;
   A.text(ctx, q.hero ? (n ? '나의 탑 ✔' : '나의 탑') : `${n}/${q.need}`, x, y - H + 18, q.hero ? '#ffe08a' : n >= q.need ? '#fff' : '#ff9a7a', 1.1);
 }
 /** An icon over a body's head: the mechanic it bears. */
@@ -1343,7 +1388,10 @@ function drawGround(ctx) {
   }
   for (const m of s.list) m.draw(ctx);
   // (a struck zone: its edge flashes for FLASH_T and is gone; the boss's 연 picture is what shows where it lands)
-  s.flash = s.flash.filter(f => t - f.t < (tgReady() ? FLASH_T : 0.45));
+  const fl = tgReady() ? FLASH_T : 0.45, F = s.flash; // (in place: no new array a frame)
+  let j = 0;
+  for (let i = 0; i < F.length; i++) if (t - F[i].t < fl) F[j++] = F[i];
+  F.length = j;
   if (tgReady()) { const v = tView(); for (const f of s.flash) tgFlash(ctx, edges(f.z), 1 - (t - f.t) / FLASH_T, { view: v }); }
   else for (const f of s.flash) {
     const a = 0.45 * (1 - (t - f.t) / 0.45);
@@ -1353,7 +1401,7 @@ function drawGround(ctx) {
   // the boss casting: a ring of its colour under it
   if (s.cast && s.cast.at > t && s.b.hp > 0) {
     const k = clamp((t - s.cast.t0) / Math.max(0.1, s.cast.at - s.cast.t0), 0, 1);
-    ringK(ctx, s.b.x, s.b.y, (s.b.foot || 0) + 0.8, 'danger', k, { old: s.theme.rgb, col: rgbArr(s.theme.rgb), fill: false });
+    ringK(ctx, s.b.x, s.b.y, (s.b.foot || 0) + 0.8, 'danger', k, { old: s.theme.rgb, col: rgbOf(s.theme.rgb), fill: false });
   }
 }
 /** Over the bodies and every skill picture (game.js render, after them): the dark of an eclipse with its lit holes, the
@@ -1379,7 +1427,7 @@ function drawOver(ctx) {
   try {
     for (const m of s.list) m.draw(ctx);
     if (s.haz.size) { if (tgReady()) tgEdges(ctx, hazEdges(s), { view: tView(), dark: true, alpha: 0.85 }); else strokeEdges(ctx, hazEdges(s), `rgba(${s.theme.rgb},0.85)`, 2); }
-    if (s.cast && s.cast.at > t && s.b.hp > 0) ringK(ctx, s.b.x, s.b.y, (s.b.foot || 0) + 0.8, 'danger', clamp((t - s.cast.t0) / Math.max(0.1, s.cast.at - s.cast.t0), 0, 1), { old: s.theme.rgb, col: rgbArr(s.theme.rgb), fill: false });
+    if (s.cast && s.cast.at > t && s.b.hp > 0) ringK(ctx, s.b.x, s.b.y, (s.b.foot || 0) + 0.8, 'danger', clamp((t - s.cast.t0) / Math.max(0.1, s.cast.at - s.cast.t0), 0, 1), { old: s.theme.rgb, col: rgbOf(s.theme.rgb), fill: false });
   } finally { TOP = false; }
   for (const m of s.list) {
     m.over(ctx);
