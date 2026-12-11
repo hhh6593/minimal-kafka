@@ -7425,22 +7425,25 @@ function update(dt) {
   heroFxTag(fxHero1);
   updateStyle(dt);
   if (!G.dead) updatePickups(dt);
+  // (끝난 것 치우기: 제자리 compact — 매 틱 새 배열 넷을 만들던 것, 리팩토링·최적화 2026-12-11)
   for (const f of G.fxs) f.t += dt;
-  G.fxs = G.fxs.filter(f => f.t < f.life && !(f.on && fxDone(f)));
+  compact(G.fxs, fxLive);
   for (const d of G.dying) d.t += dt;
   if (G.shocks) {
     for (const s of G.shocks) s.t += dt;
-    G.shocks = G.shocks.filter(s => s.t < 0.3);
+    compact(G.shocks, shockLive);
   }
-  G.dying = G.dying.filter(d => d.t < 1.2);
+  compact(G.dying, dyingLive);
   for (const t of G.texts) {
     t.t += dt;
     if (t.t < 0.15 && !t.sum) t.y -= 40 * dt;
   }
-  G.texts = G.texts.filter(t => t.t < 1.1);
+  compact(G.texts, textLive);
   if (G.bubble && G.t - G.bubble.t > 1.3) G.bubble = null;
   if (G.training) trainTick();
 }
+
+const fxLive = f => f.t < f.life && !(f.on && fxDone(f)), shockLive = s => s.t < 0.3, dyingLive = d => d.t < 1.2, textLive = t => t.t < 1.1;
 
 // ---------------------------------------------------------------- monsters
 
@@ -22902,15 +22905,14 @@ function stepMember(m, dt) {
  * Spells in flight between the party and the foe: a glowing ball that follows its target and
  * does its work on arrival (a heal, a buff, a blow), so the skills are seen crossing the field.
  */
+const notDone = x => !x.done;
 function addShot(from, to, o) {
-  G.shots.push({ x: from.x, y: from.y - 26, to, t: 0, trail: [], ...o });
+  G.shots.push({ x: from.x, y: from.y - 26, to, t: 0, ...o });
 }
 function updateShots(dt) {
   for (const sh of G.shots) {
     const tx = sh.to.x, ty = sh.to.y - 26, dx = tx - sh.x, dy = ty - sh.y, d = hypot(dx, dy);
     sh.t += dt;
-    sh.trail.unshift([sh.x, sh.y]);
-    if (sh.trail.length > 6) sh.trail.pop();
     const stepLen = (sh.speed || 360) * dt;
     if (d <= stepLen + 6 || sh.t > 2.5 || (sh.to.hp !== undefined && sh.to.hp <= 0 && !sh.to.cls)) {
       sh.done = true;
@@ -22920,7 +22922,7 @@ function updateShots(dt) {
     sh.x += (dx / d) * stepLen;
     sh.y += (dy / d) * stepLen;
   }
-  G.shots = G.shots.filter(sh => !sh.done);
+  compact(G.shots, notDone); // (제자리: 매 프레임 새 배열을 만들지 않게; 아무도 그리지 않던 sh.trail도 뺌)
 }
 /** What flies between bodies is the game's own spell picture, small, by the colour it was given.
  * Green (#58e868, 누리의 기원's moon 3) and gold (#ffe680, 신령의기원's ring 131) are 기원 and 부활
@@ -26889,6 +26891,8 @@ function camFollow(now, lead) {
 // Back to front by the feet, in place, those at the same height kept in their order (as the
 // stable sort kept them). A loop of its own rather than sort with a comparator: each of the
 // thousand calls of a crowd made new numbers (the feet read out, the difference handed back).
+/** 그릴 몸 목록 (render가 매 프레임 비우고 다시 채움). */
+const DRAW_LIST = [];
 function sortByFeet(list) {
   for (let i = 1; i < list.length; i++) {
     const b = list[i], y = b.y;
@@ -27101,7 +27105,18 @@ function render(now) {
   // Bodies, back to front.
   const seenProps = (G.war && !G.war.raid) || G.arena ? [] : G.broken ? propsInView(camX, camY).filter(b => !G.broken.has(b.x + ',' + b.y)) : propsInView(camX, camY); // 사냥 기믹: broken jars
   G.seenProps = seenProps;
-  const bodies = G.enemies.concat(G.allies, G.party, G.war ? (G.war.raid ? War.props().concat(seenProps) : War.props()) : seenProps, G.pet ? [G.pet] : [], G.cpet ? [G.cpet] : [], G.brks || []);
+  // (리팩토링·최적화 2026-12-11: 화면 밖 몸은 그리지 않음 — 넓은 사냥터의 몹 400여 마리를 매 프레임 이어 붙여 삽입 정렬하고
+  //  모두 그렸음. 다시 쓰는 배열 하나에 화면 안(큰 보스 몫 여백)만 모아 정렬)
+  const bodies = DRAW_LIST;
+  bodies.length = 0;
+  // (화면 밖 몸은 정렬·그리기에서 뺀다: 큰 그림(우두머리·건물) 끝이 걸릴 만큼 넉넉히, 우두머리는 늘)
+  const vx0 = camX - 400, vx1 = camX + VW + 400, vy0 = camY - 120, vy1 = camY + VH + 600;
+  const take = list => { if (list) for (const b of list) if (b.kind === 'boss' || (b.x >= vx0 && b.x <= vx1 && b.y >= vy0 && b.y <= vy1)) bodies.push(b); };
+  take(G.enemies); take(G.allies); take(G.party);
+  if (G.war) { take(War.props()); if (G.war.raid) take(seenProps); } else take(seenProps);
+  if (G.pet) bodies.push(G.pet);
+  if (G.cpet) bodies.push(G.cpet);
+  take(G.brks);
   bodies.push(p);
   sortByFeet(bodies);
   const hidden = G.buffs.stealth > G.t;
@@ -27242,7 +27257,6 @@ function render(now) {
   const trail = !G.war && p.trail, puffs = [];
   // (f.top: drawn over the rest — 화살비폭격's rain is not to be lost under the blasts of the skill that brings it)
   // (f.mech: 레이드 기믹's pictures — the boss's blows — over every skill picture, the hero's top ones too: 레이드 가독성)
-  const fxOrder = G.fxs.some(f => f.top || f.mech) ? G.fxs.filter(f => !f.top && !f.mech).concat(G.fxs.filter(f => f.top && !f.mech), G.fxs.filter(f => f.mech)) : G.fxs;
   const raidFxK = G.war && G.war.raid ? RAID_FX_K[raidFxMode()] : 1; // (레이드에서 내 기술 이펙트)
   const dimFx = clearNums();
   const drawOneFx = f => {
@@ -27273,7 +27287,9 @@ function render(now) {
     drawFx(f.id, x, y, f.loop ? now : f.t, f.scale, rot, f.anchor, f.seenLoop ? fxLife(f.id) : f.loop, f.flip, f.tint);
     ctx.globalAlpha = 1;
   };
-  for (const f of fxOrder) if (!f.mech) drawOneFx(f);
+  // (그리는 순서 — 보통 → f.top → (보스 다시) → f.mech — 를 배열 셋 만들지 않고 같은 목록을 두 번 훑어서)
+  for (const f of G.fxs) if (!f.top && !f.mech) drawOneFx(f);
+  for (const f of G.fxs) if (f.top && !f.mech) drawOneFx(f);
   fxCur = null;
   drawGyeokLines(); // 격 chains' leaps
   // 공대: the spells of twenty-five hid the boss. Its shape again, faint, over them.
@@ -27291,7 +27307,7 @@ function render(now) {
   if (G.mech) RaidMech.drawOver(ctx);
   // 보스 공격 이펙트 (2026-12-06 피드백: 장판이 이펙트를 덮음): the boss's blows (f.mech) last of all, over the telegraphs drawn
   // again above (drawOver), the bodies and every skill picture: where a blow lands its 연 picture is what is seen.
-  for (const f of fxOrder) if (f.mech) drawOneFx(f);
+  for (const f of G.fxs) if (f.mech) drawOneFx(f);
   fxCur = null;
   if (trail) {
     for (const sh of G.shots) if (sh.mine && G.t >= (sh.trailAt || 0) && puffs.length < 8) { sh.trailAt = G.t + trail.cd; puffs.push([sh.x, sh.y]); }
