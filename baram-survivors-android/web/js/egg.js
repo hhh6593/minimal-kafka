@@ -27,22 +27,22 @@ const WHITE = 'grayscale(1) brightness(1.8)', BLACKRED = 'grayscale(1) brightnes
 // style fire(불꽃 혀가 몸을 타고 오르고 불티), bolt(몸 둘레에 번개가 지직), sharp(칼바람 획이 스침), wind(소용돌이 바람 획).
 // color: 바탕 빛, mote: 불티·번개·획의 색, core: 가운데 흰빛.
 export const EGG_AURA = {
-  tanjiro: { fx: 'ca_fire', style: 'fire', color: '255,96,24', mote: '255,170,60', core: '255,236,180' },      // 히노카미 카구라
-  zenitsu: { fx: 'ca_bolt', fx2: 'ca_spark', style: 'bolt', color: '255,214,40', mote: '255,236,90', core: '255,255,230' },     // 벼락의 호흡
-  inosuke: { fx: 'ca_sharp', style: 'sharp', color: '120,150,210', mote: '210,226,255', core: '255,255,255' },  // 짐승의 호흡: 날 선 칼바람
-  tessaiga: { fx: 'ca_wind', style: 'wind', color: '255,226,120', mote: '255,244,190', core: '255,255,240' },  // 바람의 상처
-  zangetsu: { fx: 'ca_dark', style: 'fire', color: '40,10,18', mote: '220,30,40', core: '20,0,6', dark: true }, // 검붉은 영압
-  kokusen: { fx: 'ca_redbolt', style: 'bolt', color: '200,20,30', mote: '20,0,8', core: '255,60,60', dark: true }, // 흑섬: 검은 번개에 붉은 테
-  fuuma: { fx: 'ca_steel', style: 'sharp', color: '150,160,180', mote: '230,236,248', core: '255,255,255' },
-  frieren: { fx: 'ca_moon', style: 'wind', color: '170,210,255', mote: '230,240,255', core: '255,255,255' },     // 발밑에서 도는 흰 푸른 마법진
-  zoro: { fx: 'ca_steel', style: 'sharp', color: '60,170,90', mote: '200,255,210', core: '255,255,255' },        // 초록 칼바람
-  rengoku: { fx: 'ca_fire', style: 'fire', color: '255,110,20', mote: '255,200,60', core: '255,240,190' },       // 염의 호흡
-  shinobu: { fx: 'ca_sharp', style: 'wind', color: '170,110,230', mote: '230,200,255', core: '255,255,255' },     // 나비 같은 보랏빛
-  levi: { fx: 'ca_steel', style: 'sharp', color: '150,160,180', mote: '230,236,248', core: '255,255,255' },
-  itachi: { fx: 'ca_dark', style: 'fire', color: '30,6,12', mote: '200,20,30', core: '12,0,4', dark: true },   // 아마테라스의 검은 불꽃
-  hakai: { fx: 'ca_bluefire', style: 'fire', color: '40,140,255', mote: '140,230,255', core: '230,255,255' },   // 아카자: 푸른 불꽃 투기
-  nanami: { fx: 'ca_steel', style: 'sharp', color: '230,200,120', mote: '255,236,170', core: '255,255,240' },   // 무딘 칼의 누런 칼바람
-  megumin: { fx: 'ca_crimson', style: 'fire', color: '230,40,30', mote: '255,150,90', core: '255,236,210' },    // 붉은 폭렬 마력
+  tanjiro: { fx: 'g_china', k: 1.15, style: 'fire', color: '255,96,24', mote: '255,170,60', core: '255,236,180' },      // 히노카미 카구라
+  zenitsu: { fx: 'k_a_thunder', k: 0.42, tint: 'hue-rotate(-165deg) saturate(1.8) brightness(1.15)', style: 'bolt', color: '255,214,40', mote: '255,236,90', core: '255,255,230' },     // 벼락의 호흡
+  inosuke: { fx: 'k_l_wind', k: 1.25, tint: 'grayscale(0.85) brightness(1.15)', style: 'sharp', color: '120,150,210', mote: '210,226,255', core: '255,255,255' },  // 짐승의 호흡: 날 선 칼바람
+  tessaiga: { fx: 'k_l_wind', k: 1.25, tint: 'sepia(1) saturate(3.5) hue-rotate(-8deg) brightness(1.1)', style: 'wind', color: '255,226,120', mote: '255,244,190', core: '255,255,240' },  // 바람의 상처
+  zangetsu: { fx: 'o_w_heukgwang', k: 0.34, style: 'fire', color: '40,10,18', mote: '220,30,40', core: '20,0,6', dark: true }, // 검붉은 영압
+  kokusen: { fx: 'k_a_thunder', k: 0.45, tint: 'hue-rotate(165deg) saturate(3.5) brightness(0.95) contrast(1.3)', style: 'bolt', color: '200,20,30', mote: '20,0,8', core: '255,60,60', dark: true }, // 흑섬: 검은 번개에 붉은 테
+  fuuma: { fx: 'k_mk_feint', k: 1.25, tint: 'grayscale(1) brightness(1.25)', style: 'sharp', color: '150,160,180', mote: '230,236,248', core: '255,255,255' },
+  frieren: { fx: 'o_cl_sunbo', k: 0.26, tint: 'saturate(0.45) brightness(1.3)', style: 'wind', color: '170,210,255', mote: '230,240,255', core: '255,255,255' },     // 발밑에서 도는 흰 푸른 마법진
+  zoro: { fx: 'k_mk_feint', k: 1.25, tint: 'hue-rotate(-75deg) saturate(1.5)', style: 'sharp', color: '60,170,90', mote: '200,255,210', core: '255,255,255' },        // 초록 칼바람
+  rengoku: { fx: 'g_china', k: 1.15, style: 'fire', color: '255,110,20', mote: '255,200,60', core: '255,240,190' },       // 염의 호흡
+  shinobu: { fx: 'k_cl_brilliant', k: 0.38, tint: 'hue-rotate(40deg) saturate(1.4)', style: 'wind', color: '170,110,230', mote: '230,200,255', core: '255,255,255' },     // 나비 같은 보랏빛
+  levi: { fx: 'k_mk_feint', k: 1.25, tint: 'grayscale(1) brightness(1.25)', style: 'sharp', color: '150,160,180', mote: '230,236,248', core: '255,255,255' },
+  itachi: { fx: 'o_w_heukaura', k: 0.6, style: 'fire', color: '30,6,12', mote: '200,20,30', core: '12,0,4', dark: true },   // 아마테라스의 검은 불꽃
+  hakai: { fx: 'k_mk_endure', k: 0.7, style: 'fire', color: '40,140,255', mote: '140,230,255', core: '230,255,255' },   // 아카자: 푸른 불꽃 투기
+  nanami: { fx: 'k_mk_feint', k: 1.25, tint: 'sepia(1) saturate(3.5) hue-rotate(-8deg) brightness(1.1)', style: 'sharp', color: '230,200,120', mote: '255,236,170', core: '255,255,240' },   // 무딘 칼의 누런 칼바람
+  megumin: { fx: 'g_china', k: 1.15, tint: 'hue-rotate(-18deg) saturate(1.6)', style: 'fire', color: '230,40,30', mote: '255,150,90', core: '255,236,210' },    // 붉은 폭렬 마력
 };
 
 export const EGG_SIG = {

@@ -27759,7 +27759,8 @@ function drawWeaponAura(V, x, y, now, k = 1) {
   const cy = y - 22;
   // 콜라보 무기: 외부 효과 팩(CC0)을 물들인 고리 시트를 발밑에 납작하게 (tools/collab_fx.py ca_*)
   if (V.fx) {
-    if (M.fx[V.fx]) drawFx(V.fx, x, y - 6, now, 0.8 * k, 0, 'mid', true);
+    // (2026-12-11: 외부 고리 시트 대신 연 원본 고리 이펙트를 원작 색으로 — V.k 크기, V.tint 물들임)
+    if (M.fx[V.fx]) drawFx(V.fx, x, y - 6, now, (V.k || 0.8) * k, 0, 'mid', true, false, V.tint || null);
     if (V.fx2 && M.fx[V.fx2]) drawFx(V.fx2, x, y - 26 * k, now, 0.8 * k, 0, 'mid', true); // (몸을 감싸는 두 번째 겹: 젠이츠 전기)
     return;
   }
