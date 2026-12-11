@@ -2967,7 +2967,11 @@ function fireSig(S, t) {
       addFx('k_cl_acumen', x0 + ux * (d + TILE * 0.5), y0 + uy * (d + TILE * 0.5) - 24, { ...o, scale: TILE * S.w / 80, rot: ang, delay: 0.25 });
       later(0.25, () => { G.shake = Math.max(G.shake || 0, 0.35); });
     }
-    else if (S.draw === 'sting') [0, 1, 2].forEach(i => addFx('k_r_flysword', t.x + (i - 1) * 8, t.y - 22 - i * 4, { ...o, scale: 1.4, rot: ang, tint: T_PURPLE, delay: i * 0.07 }));
+    else if (S.draw === 'sting') { // (원작: 나비처럼 날아들어 바늘 같은 칼로 연달아 찌르고 독을 넣음. 가는 분홍 칼빛만 보이던 것을 연 원본 찌르기 터짐 셋과 보랏빛 독으로)
+      const T_SHINOBU = 'hue-rotate(100deg) saturate(1.6) brightness(1.1)';
+      [0, 1, 2].forEach(i => addFx('h_ml_thrust', t.x + (i - 1) * 9, t.y - 26 + (i % 2) * 6, { ...o, scale: 0.85, rot: ang + Math.PI / 2 + (i - 1) * 0.25, tint: T_SHINOBU, delay: i * 0.09 }));
+      addFx('g_poison_purple', t.x, t.y - 18, { ...o, scale: 0.45, delay: 0.3 });
+    }
     else if (S.draw === 'spin') { addFx('k_mk_feint', p.x, p.y - 12, { ...o, scale: R * 2 / 80, tint: T_SILVER });
       [0, 1, 2].forEach(i => addFx('k_r_ult', p.x + Math.cos(ang + i * 2.1) * R * 0.5, p.y + Math.sin(ang + i * 2.1) * R * 0.5 - 20, { ...o, scale: 1.2, rot: ang + i * 2.1, tint: T_SILVER, delay: i * 0.08 })); }
     else if (S.draw === 'amaterasu') { // 만화경 사륜안이 머리 위에서 번쩍이고, 맞은 적에 검은 불꽃 (아래 dot)
