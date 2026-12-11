@@ -267,9 +267,21 @@ function jaengLists(W) {
   const G = A.G(), ids = W.teamIds;
   // (Each guild's foes in turn after it — 1, 2 for 0; 2, 0 for 1; 0, 1 for 2: a look-around's ties
   // fall on each guild alike, not on the first.)
-  W.foes = ids.map(t => { const out = []; for (let k = 1; k < ids.length; k++) for (const b of W.alive[ids[(t + k) % ids.length]]) out.push(b); return out; });
-  W.mobs = G.enemies.filter(e => !e.war && e.hp > 0);
-  W.boss = W.mobs.find(e => e.kind === 'boss') || null;
+  foeLists(W);
+  const mobs = W.mobs || (W.mobs = []);
+  mobs.length = 0;
+  W.boss = null;
+  for (const e of G.enemies) if (!e.war && e.hp > 0) { mobs.push(e); if (!W.boss && e.kind === 'boss') W.boss = e; }
+}
+/** Every guild's foes, made again each frame into the same arrays (read within the frame only, as the lists of the living). */
+function foeLists(W) {
+  const ids = W.teamIds, n = ids.length;
+  if (!W.foes || W.foes.length !== n) W.foes = ids.map(() => []);
+  for (let t = 0; t < n; t++) {
+    const out = W.foes[t];
+    out.length = 0;
+    for (let k = 1; k < n; k++) for (const b of W.alive[ids[(t + k) % n]]) out.push(b);
+  }
 }
 
 export function initWar(api) {
@@ -1151,7 +1163,7 @@ function placeBody(W, b, at) {
   moved(b, 'place');
 }
 /** Who last moved a body, for the wall test (__wallCheck): war.js's own steps, or else game.js's. */
-function moved(b, how) { b.mv = how; b.mvX = b.tx; b.mvY = b.ty; }
+function moved(b, how) { b.mv = how; b.mvX = b.tx; b.mvY = b.ty; gridTouch(b); }
 function freeNear(W, x, y, team) {
   for (let r = 0; r < 10; r++)
     for (let dx = -r; dx <= r; dx++)
@@ -1391,6 +1403,21 @@ export const War = {
 };
 
 function update(dt) {
+  // (the look-arounds' grid is read only inside the frame's update: game.js asks between frames from lists as they stand)
+  try { updateWar(dt); } finally { gridLive = null; }
+}
+/** The fallen's marks while they lie, the kill feed's last six seconds (in place: two new arrays a frame before). */
+let gfT = 0;
+const ghostOn = g => g.b.dead && gfT < g.until, feedOn = f => gfT - f.t < 6;
+function ghostsFeed(W, t) { gfT = t; compact(W.ghosts, ghostOn); compact(W.feed, feedOn); }
+/** The lists of the living by team, made again each frame into the same arrays (they are read within the frame only). */
+function aliveLists(W, n) {
+  const L = W.alive && W.alive.length === n && W.alive.reuse ? W.alive : (W.alive = Array.from({ length: n }, () => []));
+  L.reuse = true;
+  for (const l of L) l.length = 0;
+  return L;
+}
+function updateWar(dt) {
   const G = A.G(), W = G.war;
   if (!W || W.over) return;
   nearKitFx(W);
@@ -1411,11 +1438,12 @@ function update(dt) {
   if (W.portal && !G.dead && portalStep(W, h)) { h.tx = p.tx; h.ty = p.ty; h.x = p.x; h.y = p.y; }
   // Lists of the living, by team, for every look-around this frame.
   const teams = teamsOf(W);
-  W.alive = teams.map(() => []);
+  aliveLists(W, teams.length);
   for (const b of W.bodies) if (!b.dead) W.alive[b.team].push(b);
   if (!h.dead) W.alive[0].push(h);
   if (W.gate && !W.gateDown) W.alive[W.gate.team].push(W.gate);
   if (W.teamIds) { jaengLists(W); dangerMap(W, G); }
+  gridLive = gridBuild(W);
   // How many foes have each one as their target (pickFoe spreads the blows by it).
   for (const t of teams) for (const b of W.alive[t]) b.engaged = 0;
   for (const t of teams) for (const b of W.alive[t]) if (b.target && b.target.engaged !== undefined && !b.target.dead) b.target.engaged++;
@@ -1459,8 +1487,7 @@ function update(dt) {
   if (!W.jaeng) warCommands(W, dt);
   endgameTick(W, dt);
   tacTick(W, dt);
-  W.ghosts = W.ghosts.filter(g => !g.b.dead ? false : G.t < g.until);
-  W.feed = W.feed.filter(f => G.t - f.t < 6);
+  ghostsFeed(W, G.t);
   // Budgets for a field of fifty: numbers (each is several glyph pictures) and effects.
   if (G.texts.length > 30) G.texts.splice(0, G.texts.length - 30);
   if (G.fxs.length > 45) G.fxs.splice(0, G.fxs.length - 45);
@@ -1729,7 +1756,7 @@ function slotLoad(W, b, x, y) {
   if (h && h !== b) { if (!h.war || h.gate || h.wprop || h.team !== b.team) return 99; n++; }
   if (c) for (const o of c) if (o !== b) { if (o.team !== b.team) return 99; n++; }
   if (!G.dead && p.tx === x && p.ty === y) { if (b.team !== 0) return 99; n++; }
-  const cl = W.claims && W.claims.get(k);
+  const cl = W.claims && W.claims.get(y * 4096 + x);
   if (cl) for (const o of cl) {
     if (o === b) continue;
     if (o.dead || !o.slot || o.slot[0] !== x || o.slot[1] !== y || !alive(o.slotFor)) { cl.delete(o); continue; }
@@ -1739,47 +1766,79 @@ function slotLoad(W, b, x, y) {
 }
 function claim(W, b, at, t) {
   const G = A.G(), claims = W.claims || (W.claims = new Map());
-  if (b.slot) { const old = claims.get(k2(b.slot[0], b.slot[1])); if (old) old.delete(b); }
+  // (keyed y·4096 + x: a string made for every claim and every look at one)
+  if (b.slot) { const old = claims.get(b.slot[1] * 4096 + b.slot[0]); if (old) old.delete(b); }
   b.slot = at; b.slotFor = t; b.slotT = G.t + rnd(1.2, 2);
-  if (at) { const k = k2(at[0], at[1]); let set = claims.get(k); if (!set) claims.set(k, set = new Set()); set.add(b); }
+  if (at) { const k = at[1] * 4096 + at[0]; let set = claims.get(k); if (!set) claims.set(k, set = new Set()); set.add(b); }
 }
-/** The tiles from which b reaches t (a gate: the row before it; a body: the ring round it). */
-function slotTiles(W, b, t, reach) {
-  const out = [];
-  if (t.gate) {
-    const y = b.team !== t.team ? t.y1 + 1 : t.y0 - 1;
-    for (let x = t.x0 - 1; x <= t.x1 + 1; x++) { const d = gateDist(t, { tx: x, ty: y }); if (d <= reach) out.push([x, y, d]); }
-    return out;
-  }
-  const R = Math.ceil(reach);
-  for (let dx = -R; dx <= R; dx++)
-    for (let dy = -R; dy <= R; dy++) {
-      const d = hypot(dx, dy);
-      if (d >= 0.9 && d <= reach) out.push([t.tx + dx, t.ty + dy, d]);
-    }
-  return out;
-}
-/** A place round t within reach for a blade (kept a while once taken), or null when none has room. */
+/**
+ * A place round t within reach for a blade (kept a while once taken), or null when none has room. The tiles from which b
+ * reaches t — a gate: the row before it; a body: the ring round it — looked at in place, in the order they were listed
+ * (slotTiles made an array of [x, y, d] arrays for each look, roomyFoe's a look for every foe near).
+ */
 function meleeSlot(W, b, t, reach, keep = true) {
   const G = A.G(), cur = b.slot;
   if (keep && cur && b.slotFor === t && G.t < b.slotT) {
-    const d = t.gate ? gateDist(t, { tx: cur[0], ty: cur[1] }) : hypot(cur[0] - t.tx, cur[1] - t.ty);
+    const d = t.gate ? gateDistXY(t, cur[0], cur[1]) : hypot(cur[0] - t.tx, cur[1] - t.ty);
     if (d <= reach && slotLoad(W, b, cur[0], cur[1]) < SHARE_CAP) return cur;
   }
-  let best = null, bc = 1e9;
-  for (const [x, y, d] of slotTiles(W, b, t, reach)) {
-    if (!open(W, x, y, b.team) || (W.danger && W.danger.size && W.danger.has(dk(x, y)))) continue;
-    const load = slotLoad(W, b, x, y);
-    if (load >= SHARE_CAP) continue;
-    const c = Math.abs(x - b.tx) + Math.abs(y - b.ty) + load * 2.2 + d * 0.15;
-    if (c < bc) { bc = c; best = [x, y]; }
+  const danger = W.danger && W.danger.size ? W.danger : null;
+  let bx = 0, by = 0, found = false, bc = 1e9;
+  if (t.gate) {
+    const y = b.team !== t.team ? t.y1 + 1 : t.y0 - 1;
+    for (let x = t.x0 - 1; x <= t.x1 + 1; x++) {
+      const d = gateDistXY(t, x, y);
+      if (d > reach || !open(W, x, y, b.team) || (danger && danger.has(dk(x, y)))) continue;
+      const load = slotLoad(W, b, x, y);
+      if (load >= SHARE_CAP) continue;
+      const c = Math.abs(x - b.tx) + Math.abs(y - b.ty) + load * 2.2 + d * 0.15;
+      if (c < bc) { bc = c; bx = x; by = y; found = true; }
+    }
+  } else {
+    const R = Math.ceil(reach), tx = t.tx, ty = t.ty;
+    for (let dx = -R; dx <= R; dx++)
+      for (let dy = -R; dy <= R; dy++) {
+        const d = hypot(dx, dy), x = tx + dx, y = ty + dy;
+        if (d < 0.9 || d > reach || !open(W, x, y, b.team) || (danger && danger.has(dk(x, y)))) continue;
+        const load = slotLoad(W, b, x, y);
+        if (load >= SHARE_CAP) continue;
+        const c = Math.abs(x - b.tx) + Math.abs(y - b.ty) + load * 2.2 + d * 0.15;
+        if (c < bc) { bc = c; bx = x; by = y; found = true; }
+      }
   }
+  const best = found ? [bx, by] : null;
   if (keep) claim(W, b, best, t);
   return best;
 }
 /** A foe near with room round it, for a blade whose own target is ringed full. */
 function roomyFoe(W, b, r, not) {
   let best = null, bs = 1e9;
+  const g = gridOf(W);
+  if (g) {
+    // (the scan keeps the first of the best with room it meets)
+    let bk = 0;
+    const safe = campSafe(W);
+    gridSpan(g, b.tx, b.ty, r);
+    const x0 = GR[0], y0 = GR[1], x1 = GR[2], y1 = GR[3];
+    for (const ft of foeTeams(W, b.team)) {
+      const c = g.cells[ft];
+      if (!c || (b.only !== undefined && ft !== b.only)) continue;
+      for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+        const ci = cy * g.gw + cx;
+        for (let j = c.start[ci], je = c.start[ci + 1]; j < je; j++) {
+          const e = c.items[j];
+          if (e === not || unseenHid(e) || (safe && inCamp(W, e))) continue;
+          const d = d2(b, e);
+          if (d > r || unseen(W, b, e, d)) continue;
+          const s = d + 0.8 * Math.min(4, e.engaged || 0) + (e.troop || e.cmdr ? 1 : 0);
+          if (s > bs) continue;
+          const k = foeRank(W, b.team, e);
+          if ((s < bs || k < bk) && meleeSlot(W, b, e, 1.5, false)) { bs = s; best = e; bk = k; }
+        }
+      }
+    }
+    return best;
+  }
   for (const e of foesOf(W, b.team)) {
     if (e === not || e.gate || unseenHid(e) || (campSafe(W) && inCamp(W, e)) || (b.only !== undefined && e.team !== b.only)) continue;
     const d = d2(b, e);
@@ -1795,17 +1854,24 @@ function bladeDest(W, b, t, reach) {
   return meleeSlot(W, b, t, reach) || meleeSlot(W, b, t, reach + 1.3, false) || [t.tx, t.ty];
 }
 
+const SPREAD_DIRS = DIR4.slice(); // (shuffled in place each time: a copy and a biased sort before)
+/** game.js's key of the tile a body stands on (A.occ, A.crowd: 'x,y'), made again only when it moved — stackOff and overAlpha
+ *  asked for it every frame for every body. */
+function tkey(b) {
+  if (b.kx0 !== b.tx || b.ky0 !== b.ty) { b.kx0 = b.tx; b.ky0 = b.ty; b.tk = b.tx + ',' + b.ty; }
+  return b.tk;
+}
 /** Standing on a shared tile a while: to a free tile beside (still in reach of its target). */
 function spread(W, b, now = false) {
   const G = A.G();
   if (!now && G.t < (b.spreadT || 0)) return;
   b.spreadT = G.t + rnd(0.7, 1.3);
-  const k = k2(b.tx, b.ty);
+  const k = tkey(b);
   const p = G.player, hero = !G.dead && p.tx === b.tx && p.ty === b.ty;
   if (!A.crowd.has(k) && !hero) return;
   const t = b.target && alive(b.target) ? b.target : null;
   const reach = t ? (W.raid || W.jaeng ? reachOf(b, t) : b.kit.range > 1 ? b.kit.range + 0.5 : 1.5) : 0;
-  for (const [dx, dy] of [...DIR4].sort(() => Math.random() - 0.5)) {
+  for (const [dx, dy] of shuffle(SPREAD_DIRS)) {
     const x = b.tx + dx, y = b.ty + dy;
     if (!open(W, x, y, b.team) || !A.free(x, y) || (W.danger && W.danger.size && W.danger.has(dk(x, y)))) continue;
     if (t && (t.gate ? gateDist(t, { tx: x, ty: y }) : hypot(x - t.tx, y - t.ty)) > reach) continue;
@@ -1816,7 +1882,7 @@ function spread(W, b, now = false) {
 
 /** Where on its tile a body stands: apart from the others sharing it (and off the hero's middle). */
 function stackOff(W, b, dt) {
-  const G = A.G(), k = k2(b.tx, b.ty), h = A.occ.get(k), c = A.crowd.get(k), p = G.player;
+  const G = A.G(), k = tkey(b), h = A.occ.get(k), c = A.crowd.get(k), p = G.player;
   const hero = !G.dead && p.tx === b.tx && p.ty === b.ty;
   const n = (h ? 1 : 0) + (c ? c.length : 0) + (hero ? 1 : 0);
   let tx = 0, ty = 0;
@@ -1838,14 +1904,108 @@ function overAlpha(W, b) {
   const v = A.settings().overlapAlpha, k = typeof v === 'number' && v > 0 && v <= 1 ? v : 0.5;
   if (k >= 1) return 1;
   if (!G.dead && Math.abs(b.x - p.x) < 26 && b.y >= p.y - 4 && b.y - p.y < 44) return k;
-  const key = k2(b.tx, b.ty);
+  const key = tkey(b);
   if (A.crowd.has(key) && A.occ.get(key) !== b) return k;
   return 1;
+}
+
+
+// ---------------------------------------------------------------- the look-arounds' grid
+//
+// (성능 2026-12-11: a war of 40~60 bodies asked "who is near" — nearest, pickFoe, enemiesNear, packNear, around, countAt,
+// roomyFoe — by running down a whole side's list, a few thousand times a second.) Each frame, once the lists of the living are
+// made (update, updateMuhan), every side's living are sorted into cells of GRID.cs × GRID.cs tiles, and a look-around reads
+// only the cells its reach touches. The answers are the lists' own: the same filters, and ties broken by the place in the
+// list the scan would have met first (e._ai, the body's index in its side's list, and for 「쟁」·통합 대항전·무한장 the order
+// of the guilds in foesOf). A body steps at most a tile or two in a frame: the cells read reach GRID.m tiles further, and a
+// body carried further (a portal, placeBody; a spell of the hero's code, aiCast) has the grid made again before the next
+// look. Outside update (game.js asking between frames) the grid is off and the lists are scanned as before.
+const GRID = { cs: 4, m: 2 };
+let gridLive = null; // (the grid of the war being updated; null outside update)
+function gridBuild(W) {
+  const teams = teamsOf(W), cols = W.map.cols, rows = W.map.rows;
+  const gw = Math.ceil(cols / GRID.cs), gh = Math.ceil(rows / GRID.cs), nc = gw * gh;
+  let g = W.grid;
+  if (!g || g.nc !== nc) g = W.grid = { W, gw, gh, nc, cells: [], pos: new Int32Array(nc), dirty: false, n: teams.length };
+  g.n = teams.length;
+  for (const t of teams) {
+    let c = g.cells[t];
+    if (!c) c = g.cells[t] = { start: new Int32Array(nc + 1), items: [] };
+    const start = c.start, list = W.alive[t] || [];
+    start.fill(0);
+    let n = 0;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      e._ai = i;
+      if (e.gate) continue;
+      const cx = clamp(Math.floor(e.tx / GRID.cs), 0, gw - 1), cy = clamp(Math.floor(e.ty / GRID.cs), 0, gh - 1);
+      e._gx = e.tx; e._gy = e.ty; e._gc = cy * gw + cx;
+      start[e._gc + 1]++;
+      n++;
+    }
+    for (let i = 0; i < nc; i++) start[i + 1] += start[i];
+    const pos = g.pos, items = c.items;
+    pos.set(start.subarray(0, nc));
+    items.length = n;
+    for (let i = 0; i < list.length; i++) { const e = list[i]; if (!e.gate) items[pos[e._gc]++] = e; }
+  }
+  g.dirty = false;
+  return g;
+}
+/** The grid to read now, or null (outside update, a raid). Made again first when a body was carried past its margin. */
+function gridOf(W) {
+  const g = gridLive;
+  if (!g || g.W !== W) return null;
+  if (g.dirty) gridBuild(W);
+  return g;
+}
+/** A body set on its tile by war.js (moved): past the grid's margin from where the grid has it, the grid is made again. */
+function gridTouch(b) {
+  const g = gridLive;
+  if (g && !g.dirty && b._gx !== undefined && (Math.abs(b.tx - b._gx) > GRID.m || Math.abs(b.ty - b._gy) > GRID.m)) g.dirty = true;
+}
+/** After game.js's own code moved bodies (a spell cast with the hero's code): any carried past the margin, the grid made again. */
+function gridCheck(W) {
+  const g = gridLive;
+  if (!g || g.W !== W || g.dirty) return;
+  for (const t of teamsOf(W)) for (const e of W.alive[t]) if (!e.gate && (Math.abs(e.tx - e._gx) > GRID.m || Math.abs(e.ty - e._gy) > GRID.m)) { g.dirty = true; return; }
+}
+/** The place of e in foesOf(W, team) — the order the list scan meets it (its guild's turn after `team`, then its index). */
+function foeRank(W, team, e) {
+  return W.foes ? ((e.team - team + W.teamIds.length) % W.teamIds.length) * 65536 + e._ai : e._ai;
+}
+/** The cells round (x, y) out to r tiles and the margin: [cx0, cy0, cx1, cy1] in GR (no array made). */
+const GR = new Int32Array(4);
+function gridSpan(g, x, y, r) {
+  const R = r + GRID.m;
+  GR[0] = clamp(Math.floor((x - R) / GRID.cs), 0, g.gw - 1); GR[1] = clamp(Math.floor((y - R) / GRID.cs), 0, g.gh - 1);
+  GR[2] = clamp(Math.floor((x + R) / GRID.cs), 0, g.gw - 1); GR[3] = clamp(Math.floor((y + R) / GRID.cs), 0, g.gh - 1);
+}
+/** The guilds whose living are `team`'s foes (foesOf): the other of two, else every other guild. */
+function foeTeams(W, team) {
+  if (!W.foes) return FOE1[team] || (FOE1[team] = [1 - team]);
+  const ids = W.teamIds, k = W.teamIds.length;
+  let l = FOEN[team];
+  if (!l || l.k !== k) { l = FOEN[team] = []; l.k = k; for (const t of ids) if (t !== team) l.push(t); }
+  return l;
+}
+const FOE1 = [], FOEN = [];
+// (sorts a look-around's finds into the order the list scan made them: a few at most, insertion)
+function sortByRank(out, W, team) {
+  for (let i = 1; i < out.length; i++) {
+    const v = out[i], k = foeRank(W, team, v[0]);
+    let j = i - 1;
+    while (j >= 0 && foeRank(W, team, out[j][0]) > k) { out[j + 1] = out[j]; j--; }
+    out[j + 1] = v;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- thinking
 
 function enemiesNear(W, b, r) {
+  const g = gridOf(W);
+  if (g) return enemiesNearG(W, g, b, r);
   const out = [];
   for (const e of foesOf(W, b.team)) {
     if (e.gate) continue;
@@ -1856,12 +2016,44 @@ function enemiesNear(W, b, r) {
   if (W.mobs) for (const e of W.mobs) { const d = d2(b, e); if (d <= r) out.push([e, d]); }
   return out;
 }
+function enemiesNearG(W, g, b, r) {
+  const out = [], safe = campSafe(W), now = A.G().t;
+  gridSpan(g, b.tx, b.ty, r);
+  const x0 = GR[0], y0 = GR[1], x1 = GR[2], y1 = GR[3];
+  for (const ft of foeTeams(W, b.team)) {
+    const c = g.cells[ft];
+    if (!c) continue;
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+      const ci = cy * g.gw + cx;
+      for (let j = c.start[ci], je = c.start[ci + 1]; j < je; j++) {
+        const e = c.items[j];
+        if (safe && inCamp(W, e)) continue;
+        const d = d2(b, e);
+        if (d <= r && !(e.lurk > now && d > AMBUSH_SEE)) out.push([e, d]);
+      }
+    }
+  }
+  if (out.length > 1) sortByRank(out, W, b.team);
+  if (W.mobs) for (const e of W.mobs) { const d = d2(b, e); if (d <= r) out.push([e, d]); }
+  return out;
+}
 /** The bodies of t's own side near t (a spread spell's victims round its target). A raid's
  * monsters have no team: they are side 1. Before, this asked for t's foes — the caster's own
  * side — and every spread spell of the war struck the caster's friends round its target. */
 function packNear(W, t, r) {
   const out = [];
   if (t.gate && !(t.team >= 0)) return [[t, 0]]; // (통합 대항전: a gate is no guild's, alone in its blow)
+  const g = t.team !== undefined && gridOf(W), c = g && g.cells[t.team];
+  if (c) {
+    gridSpan(g, t.tx, t.ty, r);
+    for (let cy = GR[1], y1 = GR[3], x0 = GR[0], x1 = GR[2]; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+      const ci = cy * g.gw + cx;
+      for (let j = c.start[ci], je = c.start[ci + 1]; j < je; j++) { const e = c.items[j], d = d2(t, e); if (d <= r) out.push([e, d]); }
+    }
+    // (in its side's list order, as the scan gave them)
+    for (let i = 1; i < out.length; i++) { const v = out[i]; let j = i - 1; while (j >= 0 && out[j][0]._ai > v[0]._ai) { out[j + 1] = out[j]; j--; } out[j + 1] = v; }
+    return out;
+  }
   for (const e of t.team !== undefined ? W.alive[t.team] : W.mobs || W.alive[1]) {
     if (e.gate) continue;
     const d = d2(t, e);
@@ -1895,7 +2087,7 @@ function scatterFrom(W, t, r) {
   if (t.team === undefined || t.hero) return;
   for (const [e] of packNear(W, t, r + 0.5)) {
     if (e.hero || e.cmdr || e.troop || e.dead) continue;
-    const k = k2(e.tx, e.ty);
+    const k = tkey(e);
     if (!A.crowd.has(k) && !(A.occ.get(k) === e && A.crowd.has(k))) continue;
     if (Math.random() > (e.dodge || 0.6)) continue;
     e.spreadT = 0;
@@ -1909,6 +2101,8 @@ function burstAt(W, t) {
   B[t.team] = { t: A.G().t, x: t.tx, y: t.ty };
 }
 function nearest(W, b, r) {
+  const g = gridOf(W);
+  if (g) return nearestG(W, g, b, r);
   let best = null, bd = r;
   for (const e of foesOf(W, b.team)) {
     if (e.gate) continue;
@@ -1916,6 +2110,30 @@ function nearest(W, b, r) {
     if (campSafe(W) && inCamp(W, e)) continue;
     const d = d2(b, e);
     if (d <= bd && !unseen(W, b, e, d)) { bd = d; best = e; }
+  }
+  if (W.mobs) for (const e of W.mobs) { const d = d2(b, e); if (d <= bd && !(e.guardT > A.G().t)) { bd = d; best = e; } }
+  return best;
+}
+// (the scan keeps the last of the nearest it meets: d <= bd)
+function nearestG(W, g, b, r) {
+  let best = null, bd = r, bk = -1;
+  const safe = campSafe(W);
+  gridSpan(g, b.tx, b.ty, r);
+  const x0 = GR[0], y0 = GR[1], x1 = GR[2], y1 = GR[3];
+  for (const ft of foeTeams(W, b.team)) {
+    const c = g.cells[ft];
+    if (!c) continue;
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+      const ci = cy * g.gw + cx;
+      for (let j = c.start[ci], je = c.start[ci + 1]; j < je; j++) {
+        const e = c.items[j];
+        if (unseenHid(e) || (safe && inCamp(W, e))) continue;
+        const d = d2(b, e);
+        if (d > bd) continue;
+        const k = foeRank(W, b.team, e);
+        if ((d < bd || k > bk) && !unseen(W, b, e, d)) { bd = d; best = e; bk = k; }
+      }
+    }
   }
   if (W.mobs) for (const e of W.mobs) { const d = d2(b, e); if (d <= bd && !(e.guardT > A.G().t)) { bd = d; best = e; } }
   return best;
@@ -1930,7 +2148,31 @@ function nearest(W, b, r) {
 function pickFoe(W, b, r) {
   const G = A.G();
   let best = null, bs = 1e9;
-  for (const e of foesOf(W, b.team)) {
+  const g = gridOf(W);
+  if (g) {
+    // (the scan keeps the first of the best it meets: s < bs)
+    let bk = 0;
+    const safe = campSafe(W);
+    gridSpan(g, b.tx, b.ty, r);
+    const x0 = GR[0], y0 = GR[1], x1 = GR[2], y1 = GR[3];
+    for (const ft of foeTeams(W, b.team)) {
+      const c = g.cells[ft];
+      if (!c || (b.only !== undefined && ft !== b.only)) continue;
+      for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+        const ci = cy * g.gw + cx;
+        for (let j = c.start[ci], je = c.start[ci + 1]; j < je; j++) {
+          const e = c.items[j];
+          if (unseenHid(e) || (safe && inCamp(W, e))) continue;
+          const d = d2(b, e);
+          if (d > r || unseen(W, b, e, d)) continue;
+          const s = d - (e.relic ? 4 : 0) - (e.role === 'tank' ? 1.6 : 0) + 0.8 * Math.min(4, e.engaged || 0) + (e.hero ? 0.8 - 0.8 * heroMark(W) - (W.jaeng && b.only === 0 ? 2 : 0) : 0) + (e.troop || e.cmdr ? 1 : 0) + (inDuel(W, b, e) ? 6 : 0);
+          if (s > bs) continue;
+          const k = foeRank(W, b.team, e);
+          if (s < bs || k < bk) { bs = s; best = e; bk = k; }
+        }
+      }
+    }
+  } else for (const e of foesOf(W, b.team)) {
     if (e.gate) continue;
     if (unseenHid(e)) continue;
     if (b.only !== undefined && e.team !== b.only) continue; // 「쟁」: a squad sent on one guild
@@ -2166,9 +2408,10 @@ function gateHold(W, b, order) {
   } else b.dest = [clamp(b.dest[0], g.x0 - 7, g.x1 + 7), clamp(b.dest[1], g.y1 + 1, g.y1 + 4)];
 }
 
-function gateDist(g, b) {
-  const dx = b.tx < g.x0 ? g.x0 - b.tx : b.tx > g.x1 ? b.tx - g.x1 : 0;
-  const dy = b.ty < g.y0 ? g.y0 - b.ty : b.ty > g.y1 ? b.ty - g.y1 : 0;
+function gateDist(g, b) { return gateDistXY(g, b.tx, b.ty); }
+function gateDistXY(g, x, y) {
+  const dx = x < g.x0 ? g.x0 - x : x > g.x1 ? x - g.x1 : 0;
+  const dy = y < g.y0 ? g.y0 - y : y > g.y1 ? y - g.y1 : 0;
   return hypot(dx, dy);
 }
 function gateFront(W, b, t) {
@@ -2718,7 +2961,7 @@ function aiCast(W, b, id, o = {}) {
   // twice the deaths of a war, 현무 성문 down and 수성대장 felled in 0:30~1:40 of five minutes (balance runs).
   const field = !W.raid, got = new Map();
   let spent = 0, lead = o.at && o.at !== b ? o.at : null;
-  return A.castAs(pos, id, o.lv || b.skl || 1, {
+  const cast = A.castAs(pos, id, o.lv || b.skl || 1, {
     cls: o.cls || b.cls || pos.cls, foes: foes || undefined, team: b.team || 0, at: o.at, on: o.on || pos, alpha: aiAlpha(), draw: o.draw !== false,
     hit: n === undefined ? null : (e, share) => {
       if (W.over || !alive(e)) return 0;
@@ -2745,6 +2988,8 @@ function aiCast(W, b, id, o = {}) {
       return 0;
     },
   });
+  gridCheck(W); // (the hero's code may have carried bodies: a pull, a charge)
+  return cast;
 }
 /** A 필살기 (kind ult: the hero's is a scene of its own, castUlt, not played by a fighter): its picture over the square it
  *  strikes, 2r tiles across (보이는 범위 = 맞는 범위). { life, r }. */
@@ -3193,7 +3438,12 @@ function heroCap(what, n) {
  */
 const AFK_AFTER = 20, AFK_K = 0.2;
 function afk() {
+  // (once a frame: it was asked for every blow of the hero's, and ran down the 거점 and 봉인석 each time)
   const G = A.G(), W = G.war;
+  if (W.afkAt !== G.t) { W.afkAt = G.t; W.afkNow = afkNow(G, W); }
+  return W.afkNow;
+}
+function afkNow(G, W) {
   if (G.dead || W.t <= AFK_AFTER || G.t - (W.movedT || 0) <= AFK_AFTER) return false;
   if (W.flags && W.flags.some(f => heroIn(W, f.x, f.y, 2.2))) return false;
   if (W.seals && W.seals.some(f => heroIn(W, f.x, f.y, 2.2))) return false;
@@ -3510,11 +3760,12 @@ function heroHeal(n, fx, poet = false, skip = null) {
 
 // ---------------------------------------------------------------- objectives
 
+const crateLeft = c => !c.done;
 function objectives(W, dt) {
   const G = A.G();
   // Supply crates: a few at a time at their spots; carried home, they help the guild.
   W.crateT = (W.crateT || 6) - dt;
-  const spots = W.mode === 'siege' ? W.def.cratesOut.concat(W.def.cratesIn) : W.def.crates;
+  const spots = W.crateSpots || (W.crateSpots = W.mode === 'siege' ? W.def.cratesOut.concat(W.def.cratesIn) : W.def.crates); // (made once, not a frame)
   const crK = (W.rule && W.rule.crateK) || 1;
   if (W.crateT <= 0 && W.crates.length < 3 * crK) {
     W.crateT = 18 / crK;
@@ -3539,7 +3790,7 @@ function objectives(W, dt) {
     const b = A.occ.get(k2(c.x, c.y));
     if (b && b.war && !b.troop && !b.cmdr && !b.carry && !b.dead) { c.by = b; b.carry = c; }
   }
-  W.crates = W.crates.filter(c => !c.done);
+  compact(W.crates, crateLeft);
   // 정찰: holding a watch post a few seconds shows the enemy to the guild (+10% blows, 30 s).
   for (const z of W.zones) {
     const [n0, n1] = countAt(W, z.x, z.y, 1.5);
@@ -3598,6 +3849,19 @@ function heroIn(W, x, y, r) {
 }
 function countAt(W, x, y, r) {
   const n = teamsOf(W).map(() => 0);
+  const g = gridOf(W);
+  if (g) {
+    gridSpan(g, x, y, r);
+    for (const t of teamsOf(W)) {
+      const c = g.cells[t];
+      if (!c) continue;
+      for (let cy = GR[1]; cy <= GR[3]; cy++) for (let cx = GR[0]; cx <= GR[2]; cx++) {
+        const ci = cy * g.gw + cx;
+        for (let j = c.start[ci], je = c.start[ci + 1]; j < je; j++) { const b = c.items[j]; if (!b.troop && hypot(b.tx - x, b.ty - y) <= r) n[t]++; }
+      }
+    }
+    return n;
+  }
   for (const t of teamsOf(W)) for (const b of W.alive[t]) if (!b.gate && !b.troop && hypot(b.tx - x, b.ty - y) <= r) n[t]++;
   return n;
 }
@@ -3646,9 +3910,10 @@ const FLAG_TURN = 0.07;
 function capture(W, dt) {
   const G = A.G();
   for (const f of W.flags) {
-    const [n0, n1] = countAt(W, f.x, f.y, 2.2);
-    const sup0 = W.alive[0].filter(b => b.role === 'support' && hypot(b.tx - f.x, b.ty - f.y) <= 2.2).length;
-    const sup1 = W.alive[1].filter(b => b.role === 'support' && hypot(b.tx - f.x, b.ty - f.y) <= 2.2).length;
+    // (one pass a side: who stands in the circle, and how many of them are 책사 — countAt and two filtered copies before)
+    let n0 = 0, n1 = 0, sup0 = 0, sup1 = 0;
+    for (const b of W.alive[0]) { if (!(hypot(b.tx - f.x, b.ty - f.y) <= 2.2)) continue; if (b.role === 'support') sup0++; if (!b.gate && !b.troop) n0++; }
+    for (const b of W.alive[1]) { if (!(hypot(b.tx - f.x, b.ty - f.y) <= 2.2)) continue; if (b.role === 'support') sup1++; if (!b.gate && !b.troop) n1++; }
     const heroSup = W.role === 'support' && heroIn(W, f.x, f.y, 2.2) ? W.roleK : 0;
     let push = (n0 + sup0 + heroSup) - (n1 + sup1);
     // Both guilds in the circle: it holds while they are about even; one two or more ahead turns it, slowly (by its
@@ -6040,6 +6305,30 @@ function finalOrders(W, team, set, squads) {
 
 /** How many of list stand within r tiles (steps across and down) of who, who and gates aside. */
 function around(who, list, r) {
+  const g = gridLive && gridOf(gridLive.W);
+  if (g) {
+    // (the list is a side's living, or a side's foes: counted from the cells of the side or sides)
+    const W = g.W;
+    let only = -1, not = -1;
+    for (const t of teamsOf(W)) {
+      if (list === W.alive[t]) { only = t; break; }
+      if (W.foes && list === W.foes[t]) { not = t; break; }
+    }
+    if (only >= 0 || not >= 0) {
+      let n = 0;
+      gridSpan(g, who.tx, who.ty, r);
+      for (const t of teamsOf(W)) {
+        if (only >= 0 ? t !== only : t === not) continue;
+        const c = g.cells[t];
+        if (!c) continue;
+        for (let cy = GR[1]; cy <= GR[3]; cy++) for (let cx = GR[0]; cx <= GR[2]; cx++) {
+          const ci = cy * g.gw + cx;
+          for (let j = c.start[ci], je = c.start[ci + 1]; j < je; j++) { const o = c.items[j]; if (o !== who && Math.abs(o.tx - who.tx) + Math.abs(o.ty - who.ty) <= r) n++; }
+        }
+      }
+      return n;
+    }
+  }
   let n = 0;
   for (let i = 0; i < list.length; i++) { const o = list[i]; if (o !== who && !o.gate && Math.abs(o.tx - who.tx) + Math.abs(o.ty - who.ty) <= r) n++; }
   return n;
@@ -7643,8 +7932,7 @@ function updateRaid(dt) {
   if (W.map.walk.length && G.arena) raidSeals(G, W, { addEnemy: A.addEnemy, kill: A.killEnemy, pickMonster: A.pickMonster, rate: raidHeroRate(W), banner: A.banner, say: A.say,
     bubble: text => { if (W.boss) W.boss.bubble = { text, t: G.t }; } }); // 심연 개편: 피의 제단의 봉인
   raidBanter(W);
-  W.ghosts = W.ghosts.filter(g => !g.b.dead ? false : G.t < g.until);
-  W.feed = W.feed.filter(f => G.t - f.t < 6);
+  ghostsFeed(W, G.t);
   if (G.texts.length > 40) G.texts.splice(0, G.texts.length - 40);
   if (G.fxs.length > 45) G.fxs.splice(0, G.fxs.length - 45);
   if (window.__dbgWar && window.__dbgWar.notext) G.texts.length = 0;
@@ -7660,9 +7948,15 @@ function updateRaid(dt) {
 function dangerMap(W, G) {
   const last = G.marks.length ? G.marks[G.marks.length - 1] : null;
   const pl = W.pools && W.pools.length ? W.pools[W.pools.length - 1] : null;
-  const sig = G.marks.length + ':' + (last ? last.made : 0) + ':' + G.marks.filter(m => m.done).length + ':' + (W.pools ? W.pools.length : 0) + ':' + (pl ? pl.made : 0) + ':' + (W.mechSig || 0);
-  if (sig === W.dangerSig) return;
-  W.dangerSig = sig;
+  // (what the red floor stands on, as six numbers: a string of them and a filtered copy of the marks made every frame before;
+  // W.dangerSig '' still says "made anew")
+  let done = 0;
+  for (let i = 0; i < G.marks.length; i++) if (G.marks[i].done) done++;
+  const S = W.dangerS || (W.dangerS = new Float64Array(6));
+  const v0 = G.marks.length, v1 = last ? last.made : 0, v2 = W.pools ? W.pools.length : 0, v3 = pl ? pl.made : 0, v4 = W.mechSig || 0;
+  if (W.dangerSig && S[0] === v0 && S[1] === v1 && S[2] === done && S[3] === v2 && S[4] === v3 && S[5] === v4) return;
+  W.dangerSig = 'on';
+  S[0] = v0; S[1] = v1; S[2] = done; S[3] = v2; S[4] = v3; S[5] = v4;
   W.danger.clear();
   for (const mk of G.marks) {
     if (mk.done) continue;
@@ -10064,6 +10358,9 @@ function jaengGoal(W) {
 /** Under the boss's bar (game.js #bossbar): each guild's share of its life struck, in its colour. */
 function jaengShares(W) {
   const G = A.G();
+  // (four times a second, the bar's DOM looked up and set then; every frame before, its words only four times)
+  if (W && G.t - (W.shareT || -9) < 0.25 && G.t >= (W.shareT || -9)) return;
+  if (W) W.shareT = G.t;
   let el = document.getElementById('jaeng-share');
   const bar = document.getElementById('bossbar');
   if (!bar) return;
@@ -10077,8 +10374,6 @@ function jaengShares(W) {
   if (!W || !W.jaeng || !W.boss) { el.hidden = true; return; }
   el.hidden = false;
   const all = W.bossMax || 1;
-  if (G.t - (W.shareT || -9) < 0.25) return;
-  W.shareT = G.t;
   el.innerHTML = W.teamIds.map(t => `<i style="width:${(W.bossDmg[t] / all * 100).toFixed(1)}%;background:${teamCol('bar', t)}"></i>`).join('')
     + `<span>${W.teamIds.map(t => `${W.teams[t].name} ${Math.round(W.bossDmg[t] / all * 100)}%`).join(', ')}</span>`;
 }
@@ -11582,7 +11877,9 @@ function drawBody(b) {
   const dh = d2(b, W.hero);
   if (b.troop ? dh < 4 : (dh < 8 || b.leader || b.cmdr)) {
     // The name, outlined once into a small picture and kept (four fillTexts a name a frame added up).
-    const key = b.name + nameCol + (b.rank || '');
+    // (the key kept on the body while its name, colour and rank stand: a new string a fighter a frame before)
+    if (b.labN !== b.name || b.labC !== nameCol || b.labR !== b.rank) { b.labN = b.name; b.labC = nameCol; b.labR = b.rank; b.labKey = b.name + nameCol + (b.rank || ''); }
+    const key = b.labKey;
     let lab = labels.get(key);
     if (!lab) {
       lab = document.createElement('canvas');
@@ -11624,7 +11921,11 @@ function drawBody(b) {
   // 분대 전술 over its leader (ours always; another's 매복 only once it springs).
   if (b.leader && b.squad && !W.raid && !b.carry) {
     const tg = sqTag(b.squad);
-    if (tg && (b.team === 0 || tg !== SQ_TAC.ambush)) drawLabel(`${b.squad.name}: ${tg.name}`, b.x, b.y - top - 18 - lift, tg.col);
+    if (tg && (b.team === 0 || tg !== SQ_TAC.ambush)) {
+      const q = b.squad;
+      if (q.tagFor !== tg || q.tagName !== q.name) { q.tagFor = tg; q.tagName = q.name; q.tagText = `${q.name}: ${tg.name}`; }
+      drawLabel(q.tagText, b.x, b.y - top - 18 - lift, tg.col);
+    }
   }
   if (b.bubble && dh < 8 && G.t - b.bubble.t < 1.4 && G.t >= b.bubble.t) A.drawBubble(b.bubble.text, b.x, b.y - top - 14 - lift, G.t - b.bubble.t);
   if (b.emo && dh < 9) drawEmo(b, b.y - top - lift - (b.bubble && G.t - b.bubble.t < 1.4 ? 38 : 10));
@@ -11635,8 +11936,10 @@ function drawBody(b) {
   if (b.jz && b.swarmN >= 2 && !b.dead) focusMark(G, ctx, b.x, b.y, b.y - top - 38 - lift);
 }
 const ST_ICON = { stun: 'icon_stun', root: 'icon_freezen', curse: 'debuff_gumiho_01', despair: 'debuff_dead_1' };
+const ST_ON = []; // (reused: a new array a fighter a frame before)
 function stIcons(G, ctx, b, y) {
-  const on = [];
+  const on = ST_ON;
+  on.length = 0;
   if (b.stun > 0.3) on.push('stun');
   if (b.rootT > G.t) on.push('root');
   if (b.curse > 0) on.push('curse');
@@ -13774,19 +14077,17 @@ function drawMhWatch(G, W, w) {
 }
 
 /** Each side's foes this frame: every other fighter standing, the hero only while it fights. */
-function muhanLists(W) {
-  const ids = W.teamIds;
-  W.foes = ids.map(t => { const out = []; for (let k = 1; k < ids.length; k++) for (const b of W.alive[ids[(t + k) % ids.length]]) out.push(b); return out; });
-}
+function muhanLists(W) { foeLists(W); }
 
 function updateMuhan(dt) {
   const G = A.G(), W = G.war, p = G.player, h = W.hero;
   W.t += dt;
   h.tx = p.tx; h.ty = p.ty; h.x = p.x; h.y = p.y; h.hp = p.hp; h.maxHp = p.maxHp; h.dead = G.dead;
-  W.alive = W.teamIds.map(() => []);
+  aliveLists(W, W.teamIds.length);
   for (const b of W.bodies) if (!b.dead) W.alive[b.team].push(b);
   if (!h.dead && W.joined) W.alive[0].push(h);
   muhanLists(W);
+  gridLive = gridBuild(W);
   for (const l of W.alive) for (const b of l) b.engaged = 0;
   for (const l of W.alive) for (const b of l) if (b.target && b.target.engaged !== undefined && !b.target.dead) b.target.engaged++;
   const nb = W.bodies.length;
@@ -13848,8 +14149,7 @@ function updateMuhan(dt) {
       if (G.t - (W.outSaid || -9) > 2) { W.outSaid = G.t; A.say('싸우는 중에는 나갈 수 없습니다. 잠시 물러나 숨을 고르세요.', 'warn'); }
     } else return muhanOut(W, 'door');
   }
-  W.ghosts = W.ghosts.filter(g => !g.b.dead ? false : G.t < g.until);
-  W.feed = W.feed.filter(f => G.t - f.t < 6);
+  ghostsFeed(W, G.t);
   // (eight fighters and the watchers: the numbers and pictures held a little lower than six fighters had them, 30 and 45,
   // so a burst of the hero's spells on a crowd costs a phone's frame no more than before)
   if (G.texts.length > 22) G.texts.splice(0, G.texts.length - 22);
