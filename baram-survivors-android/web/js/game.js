@@ -3,7 +3,7 @@ import { heroAnim } from './pose.js'; // 몸짓 → 연 클립 (game.js·war.js 
 import {
   CLASSES, SKILLS, PASSIVES, STAGES, MAX_SKILLS, MAX_PASSIVES, MAX_SKILL_LEVEL, MAX_PASSIVE_LEVEL, BOSS_AT, MINI_AT,
   CHAMPIONS_AT, FX, ELEMENTS, PROMOS, PROMO_NAMES, RAIDS, YEON_FX, RAID_BOSS_AT, RAID_LIMIT, GWOE_BEASTS, gwoeWeek, BRANCHES, PROMO_BONUS,
-  skillStats, areaCap, skillName, levelText, isMend, movesSelf, MEND_FX, MEND_TUNE, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL, CLASS_TRAIT, PASSIVE9,
+  skillStats, areaCap, skillName, levelText, isMend, movesSelf, MEND_FX, MEND_TUNE, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL, CLASS_TRAIT, PASSIVE9, SIDES, SIDE_AT, SIDE_RANK_DMG,
   ROLE_NAMES, ROLE_GATE, MON_ROLE_ID, MON_ROLE_NAME, MON_STYLE_ID, MON_STYLE_NAME,
 } from './data.js';
 import { Audio } from './audio.js';
@@ -683,7 +683,7 @@ function skillFxIds(id, out = new Set()) {
  *  승급 (as the level-up cards offer it), its 필살기 band, its close-in look, the ground's own effect. */
 function runFxIds(cls, stage) {
   const out = new Set(), promo = promoOf(cls.id);
-  for (const [id, d] of Object.entries(SKILLS)) if ((d.cls === cls.id || d.cls === 'all' || !d.cls) && promo >= (d.promo || 0)) skillFxIds(id, out);
+  for (const [id, d] of Object.entries(SKILLS)) if ((!d.cls || forCls(d, cls.id)) && promo >= (d.promo || 0)) skillFxIds(id, out);
   try { fxRefs(ultTier(cls.id, promoOf(cls.id)), out); fxRefs(ultLook(cls.id), out); } catch (e) { /* no tier */ }
   fxRefs(MELEE_LOOK[cls.id], out);
   if (stage) { fxRefs([stage.fx, 'new_' + stage.id], out); if (stage.boss) fxRefs(stage.boss, out); }
@@ -2828,10 +2828,13 @@ function applyGear() {
   let hp = (G.cls.hp + gearLife(G.cls, g)) * (1 + gearStyle(G.cls, g).tank * STYLE.tank.life) + 40 * (bonus.life || 0) + cs.hp + PROMO_BONUS.hp * promo + cb.hp;
   hp += up('life') * Math.max(INN_LIFE.base * G.cls.hp, INN_LIFE.pct * hp); // 주막 체력 단련
   if (G.meal && G.meal.hp) hp *= 1 + G.meal.hp; // 주막 상차림
+  G.side = SIDES[sideOf(c)] || null; // 정파·사파
+  G.sideK = G.side ? (1 + (G.side.dmg || 0)) * (1 + SIDE_RANK_DMG * sideRank(c).i) : 1;
+  if (G.side) hp = Math.round(hp * (1 + G.side.hp));
   p.hp += hp - (p.gearHp || G.cls.hp);
   p.maxHp += hp - (p.gearHp || G.cls.hp);
   p.gearHp = hp;
-  p.armor = G.cls.armor + gearGuard(G.cls, g) + 3 * (bonus.guard || 0) + cs.armor + cb.armor;
+  p.armor = G.cls.armor + gearGuard(G.cls, g) + 3 * (bonus.guard || 0) + cs.armor + cb.armor + (G.side && G.side.armor || 0);
   p.gearPower = (1 + 0.12 * pow('weapon')) * gearPerf(Math.max(0, pow('weapon'))) * (1 + 0.15 * gearPowerLines(G.cls, g)) * (1 + cs.dmg) * (1 + PROMO_BONUS.dmg * promo) * (1 + cb.dmg);
   if (p.style.balance) p.gearPower *= 1 + STYLE.balance.dmg; // 밸런스 (STYLE)
   if (G.meal && G.meal.dmg) p.gearPower *= 1 + G.meal.dmg; // 주막 상차림
@@ -6657,7 +6660,7 @@ function buildTree(cls, hot = new Set()) {
       : ', 모든 승급 완료');
   const box = $('#tree-rows');
   box.innerHTML = '';
-  const mine = Object.entries(SKILLS).filter(([, d]) => d.cls === cls.id || d.cls === 'all');
+  const mine = Object.entries(SKILLS).filter(([, d]) => forCls(d, cls.id));
   // 승급의 길: the nine steps, the ground each needs, done or not, and what they have given.
   const path = document.createElement('div');
   path.className = 'promo-path';
@@ -6812,6 +6815,7 @@ function might() {
   if (f9 && G.player.hp >= G.player.maxHp * f9.at && promoOf('poet') >= 9) k *= 1 + f9.k;
   if (G.danger && G.danger.t > 0) k *= perilMarkK().dmg; // 위험의 각인 (PERIL.mark): a 위험도 hunt only
   if (G.catchup) k *= 1 + G.catchup.dmg; // 선배의 가르침
+  k *= sideMight(); // 정파·사파 (data.js SIDES): 사파의 피해, 계급
   if (G.under) k *= G.under.dealt; // 사냥터 권장 전투력 (HUNT_REC): under it, weaker blows
   return k;
 }
@@ -7954,7 +7958,7 @@ function applyBuild(start) {
 /** The skills of applyBuild for a class at a level (no run needed: a war's or raid's effects are warmed from it, kitFxIds). */
 function buildIds(cls, start) {
   const rec = (progress.builds || {})[cls], promo = promoOf(cls);
-  const fits = (id, d) => d && (d.cls === cls || d.cls === 'all') && d.kind !== 'ult' && promo >= (d.promo || 0)
+  const fits = (id, d) => d && forCls(d, cls) && d.kind !== 'ult' && promo >= (d.promo || 0)
     && skillReq(d) <= start;
   const ids = [], add = id => { if (ids.length < MAX_SKILLS && !ids.includes(id) && fits(id, SKILLS[id])) ids.push(id); };
   // A 도사 keeps two of its heals: in a raid it is the party's healer.
@@ -10742,6 +10746,7 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   if (G.under) taken *= G.under.taken; // 사냥터 권장 전투력 (HUNT_REC): under it, a harder bite
   if (G.affix && G.affix.dmg && from && from.m) taken *= G.affix.dmg; // 이번 주의 땅
   if (G.catchup) taken *= 1 - G.catchup.taken; // 선배의 가르침
+  if (G.side && G.side.taken) taken *= 1 + G.side.taken; // 정파
   if (G.buffs.shield > G.t) taken = Math.max(1, taken / 2);
   // 장비 성향: 방어 a point, 밸런스 (a blow of a monster or a fighter, not a red floor)
   if (p.style && from && !pierce && !G.teleHit) taken *= (1 - p.style.tank * STYLE.tank.taken) * (p.style.balance ? 1 - STYLE.balance.taken : 1);
@@ -10967,6 +10972,7 @@ function hurtEnemy(e, dmg, push = null) {
     * (own ? titleDmg(e) : 1) // 칭호 (titles.js: 레이드, 쟁, 대항전, 통합 대항전의 피해)
     * (own && !e.war ? 1 + codexRunK().dmg : 1) // 요괴 도감 (codex.js: 그 지역 사냥터에서만)
     * (own && !G.procHitting ? traitHit(e) : 1) // 직업 특성 (data.js CLASS_TRAIT: 투지·연타·저주 각인·뚝딱)
+    * (own && G.side ? sideSkillK(G.blowSrc) : 1) // 정파는 여럿을 치는 기술, 사파는 하나를 노리는 기술
   // 몬스터 역할 '방패': a blow from the side it guards (the hero there) is half stopped — from beside, behind, or while it reels, whole
   if (e.kind === 'boss' && e.openT > G.t) dmg *= BOSS_MOVE.openK; // 보스 허점 (bossMove)
   // 몬스터 종류 확장 '갑주': every blow cut (any side), each blow a crack — at ROLE.armored.cracks the armour is gone
@@ -10984,7 +10990,7 @@ function hurtEnemy(e, dmg, push = null) {
   }
   if (!(dmg > 0)) return 0; // never NaN: a monster with NaN life could not die
   // 치명타: one blow in ten lands at 1.8 times, its number large and golden.
-  const lucky = Math.random() < 0.1 + (own ? GEAR_OPT.crit * opt('crit') + (G.buffs.crit > G.t ? G.buffs.critK || 0 : 0) + traitCrit() : 0);
+  const lucky = Math.random() < 0.1 + (own ? GEAR_OPT.crit * opt('crit') + (G.buffs.crit > G.t ? G.buffs.critK || 0 : 0) + traitCrit() + (G.side && G.side.crit || 0) : 0);
   if (lucky) dmg *= 1.8 + (own ? GEAR_OPT.critdmg * opt('critdmg') : 0);
   if (G.critProbe) { G.critProbe.n++; if (lucky) G.critProbe.c++; }
   // The 암습's hits (AMBUSH) all show as 치명타 (their weight is already in the blow).
@@ -11991,6 +11997,7 @@ function killEnemy(e) {
   const at = G.enemies.indexOf(e);
   if (at < 0) return;
   G.kills++;
+  if (G.side && G.side.leech && !G.dead) G.player.hp = Math.min(G.player.maxHp, G.player.hp + G.player.maxHp * G.side.leech * healK()); // 사파
   codexKill(e); // 요괴 도감 (codex.js)
   if (G.hunt) Hunt.kill(e); // 사냥 기믹: 토벌도
   if (G.endEnd) Hunt.sweepKill(e); // 사냥 기믹: 소탕's spoils
@@ -13538,13 +13545,17 @@ function castNow(skill, st) {
       later(0.1, () => {
         meleeImpact(3);
         afterAt(p.x, p.y - 10, 0, reach * 2 + 1);
+        let drained = 0;
         for (const e of around(p.tx, p.ty, reach)) {
           if (def.stun) { e.stun = def.stun; cutBlast(e); }
           bindBlast(e, def);
           hitOn(e);
           smite(e, st.dmg * beats[0][1]);
           fling(e, p.tx, p.ty);
+          drained++;
         }
+        // 흡성대법 (data.js x_heupseong): 맞은 몬스터 하나에 최대 체력의 drain만큼, 열까지
+        if (def.drain && drained && !G.dead) heal(Math.round(p.maxHp * def.drain * Math.min(10, drained) * healK()), false, true);
       });
       break;
     }
@@ -19486,7 +19497,7 @@ function enterTown(cls, town, at) {
   audio.bgm(audio.map && audio.map['bgm_town_' + town] ? 'town_' + town : 'town');
   walletShown = '';
   townWallet();
-  $('#town-name').textContent = `${TOWN_INFO[town].name} (${progress.heroName ? progress.heroName + ', ' : ''}${cls.name})`;
+  $('#town-name').textContent = `${TOWN_INFO[town].name} (${progress.heroName ? progress.heroName + ', ' : ''}${SIDES[sideOf(cls.id)] ? SIDES[sideOf(cls.id)].name + ' ' : ''}${cls.name})`;
   // (무한장: back from the fight room, into its lobby)
   if (at && at.area && yt && yt.areas[at.area]) { goArea(at.area, at.x, at.y, at.fdy || 1); picWarm(townPics(at.area)); }
   muhanUi();
@@ -19600,6 +19611,7 @@ function townWelcome() {
   const due = progress.storyDue || [];
   const next = () => {
     if (due.length) { const m = due.shift(); saveJson('bs_progress', progress); storyCard(m, next); return; }
+    if (T && T.cls && sideDue(T.cls.id)) return askSide(T.cls.id, next);
     if (!progress.heroName && !progress.nameAsked && Object.keys(progress.cleared || {}).length) askHeroName();
   };
   next();
@@ -21420,6 +21432,125 @@ function openFriends() {
   show();
 }
 
+// ---------------------------------------------------------------- 정파·사파 (data.js SIDES)
+// (2026-12-11, 사용자 "정파 사파로 나누어서 특정시점에 선택을해서 스킬 구조도 선택한 거에 따라 약간씩 다르게 … 마치 귀혼처럼"): 3차 승급을 넘은
+// 직업은 마을에서 정파와 사파 가운데 하나를 고른다(직업마다 따로). 성향(체력·방어 또는 피해·치명타·흡혈), 여럿을 치는 기술과 하나를 노리는
+// 기술의 무게, 그쪽의 무공 둘(3차·6차)이 달라진다. 사냥, 레이드, 쟁, 대항전에서 공적이 쌓여 계급이 오르고 계급마다 피해 +1%.
+// 쟁과 대항전은 war.js가 globalThis.__heroSide로 읽어 문파에 정파·사파를 붙인다.
+function sideOf(c) { return (progress && progress.side && progress.side[c]) || ''; }
+function forCls(d, cls) { return !!d && (d.cls === cls || (d.cls === 'all' && (!d.side || d.side === sideOf(cls)))); }
+function sideMerit(c) { return (progress.sideMerit || {})[c] || 0; }
+function sideRank(c) {
+  const S = SIDES[sideOf(c)];
+  if (!S) return null;
+  const m = sideMerit(c);
+  let i = 0;
+  S.ranks.forEach(([, at], k) => { if (m >= at) i = k; });
+  return { i, name: S.ranks[i][0], next: S.ranks[i + 1] || null, m };
+}
+const sideMight = () => G.sideK || 1;
+const SIDE_AOE = new Set(['screen', 'nova', 'rain', 'wave', 'zone', 'vortex', 'spin', 'gust', 'barrage', 'orbit', 'totem', 'aura']);
+const sideSkillCache = new Map();
+/** 정파: 여럿을 치는 기술 +aoe, 사파: 하나를 노리는 기술 +single (data.js SIDES). */
+function sideSkillK(id) {
+  const d = id && SKILLS[id];
+  if (!d || !G.side) return 1;
+  const key = G.side.short + id;
+  let k = sideSkillCache.get(key);
+  if (k === undefined) {
+    const aoe = d.radius > 0 || (d.count || 1) > 1 || (d.max || 1) > 1 || SIDE_AOE.has(d.kind);
+    k = 1 + (aoe ? G.side.aoe : G.side.single);
+    sideSkillCache.set(key, k);
+  }
+  return k;
+}
+globalThis.__heroSide = () => sideOf(G && G.cls ? G.cls.id : T && T.cls ? T.cls.id : chosenClass && chosenClass.id ? chosenClass.id : '');
+/** 공적: the class's merit in its 정파 or 사파, and a 계급 when it climbs. */
+function sideGain(c, n, why) {
+  if (!c || !sideOf(c) || !(n > 0)) return;
+  const before = sideRank(c).i;
+  (progress.sideMerit = progress.sideMerit || {})[c] = sideMerit(c) + n;
+  const r = sideRank(c), S = SIDES[sideOf(c)];
+  if (G) { G.sideGot = (G.sideGot || 0) + n; if (r.i > before) G.sideUp = r.name; }
+  if (r.i > before) {
+    say(`${S.name}의 공적이 쌓여 「${r.name}」${particle(r.name, '이')} 되었습니다. 주는 피해 +${Math.round(r.i * SIDE_RANK_DMG * 100)}%`, 'sys');
+    banner(`${S.name} ${r.name}`);
+  } else if (why) say(`${S.name} 공적 +${n} (${why})`, 'sys');
+}
+/** The choice, once a class has passed its 3차 승급. */
+function askSide(cls, after) {
+  if ($('#side-win')) return;
+  const c = CLASSES.find(x => x.id === cls);
+  const w = document.createElement('div');
+  w.id = 'side-win';
+  const card = k => {
+    const S = SIDES[k], sk = Object.values(SKILLS).filter(d => d.side === k).map(d => `${d.promo}차 ${d.name}`).join(', ');
+    return `<button class="sw-card sw-${k}" data-k="${k}"><b>${S.name}</b><i>${S.hall}</i><p>${S.feel}</p><span>${S.desc}</span><span>무공: ${sk}</span></button>`;
+  };
+  w.innerHTML = `<div class="sw-box"><div class="caption">정파와 사파</div><p>${c.name}${particle(c.name, '이')} ${SIDE_AT}차 승급을 넘어 무림에 이름이 알려졌습니다. 어느 쪽에 설지 고르세요. `
+    + `직업마다 따로 고르며, 쟁과 대항전에서는 반대편 문파와 맞서게 됩니다.</p><div class="sw-row">${card('jung')}${card('sa')}</div>`
+    + `<div class="row"><button class="btn hot" id="sw-ok" disabled>고르기</button><button class="btn" id="sw-later">나중에</button></div></div>`;
+  document.body.append(w);
+  let pick = '';
+  w.querySelectorAll('.sw-card').forEach(b => {
+    b.onclick = () => {
+      pick = b.dataset.k;
+      w.querySelectorAll('.sw-card').forEach(x => x.classList.toggle('on', x === b));
+      const ok = w.querySelector('#sw-ok');
+      ok.disabled = false;
+      ok.textContent = `${SIDES[pick].name}의 길을 걷는다`;
+      audio && audio.play('click');
+    };
+  });
+  w.querySelector('#sw-later').onclick = () => { askSide.later.add(cls); w.remove(); if (after) after(); };
+  w.querySelector('#sw-ok').onclick = () => {
+    if (!pick) return;
+    (progress.side = progress.side || {})[cls] = pick;
+    saveJson('bs_progress', progress);
+    w.remove();
+    audio && audio.play('levelup');
+    const S = SIDES[pick];
+    banner(`${c.name}, ${S.name}에 들다`);
+    say(`${c.name}${particle(c.name, '이')} ${S.name}에 들었습니다. ${S.desc}. 이제 사냥 카드에 ${josa(Object.values(SKILLS).filter(d => d.side === pick).map(d => d.name).join(', '), '이', '가')} 나옵니다.`, 'sys');
+    townSideName();
+    if (after) after();
+  };
+}
+askSide.later = new Set();
+const sideDue = c => c && promoOf(c) >= SIDE_AT && !sideOf(c) && !askSide.later.has(c);
+function townSideName() {
+  if (!T || !T.cls || !TOWN_INFO[T.town]) return;
+  const S = SIDES[sideOf(T.cls.id)];
+  $('#town-name').textContent = `${TOWN_INFO[T.town].name} (${progress.heroName ? progress.heroName + ', ' : ''}${S ? S.name + ' ' : ''}${T.cls.name})`;
+}
+/** 정사: each class's side, 계급 and 공적, its 무공, and 전향 (gold, and half the merit). */
+const SIDE_TURN = { gold: 30000, keep: 0.5 };
+function openSides() {
+  const { head, row, show } = listWin('정파와 사파', `전 ${progress.gold.toLocaleString()}`, openSides);
+  head('직업마다');
+  for (const c of CLASSES) {
+    const k = sideOf(c.id), S = SIDES[k], r = sideRank(c.id), pr = promoOf(c.id);
+    if (!S) {
+      row(`<b>${c.name}</b> <small>${pr}차 승급</small><span>${pr >= SIDE_AT ? '아직 고르지 않았습니다' : `${SIDE_AT}차 승급 뒤에 고릅니다`}</span>`,
+        pr >= SIDE_AT ? [['고르기', () => { askSide.later.delete(c.id); askSide(c.id, openSides); }]] : []);
+      continue;
+    }
+    const nx = r.next ? `, 다음 「${r.next[0]}」까지 공적 ${r.next[1] - r.m}` : '';
+    const other = SIDES[k === 'jung' ? 'sa' : 'jung'];
+    row(`<b><span style="color:${S.color}">${S.name}</span> ${c.name}</b> <small>${r.name}, 공적 ${r.m}${nx}</small><span>${S.desc}, 계급 피해 +${Math.round(r.i * SIDE_RANK_DMG * 100)}%</span>`,
+      [[`${other.name}로 전향 (전 ${SIDE_TURN.gold.toLocaleString()})`, progress.gold >= SIDE_TURN.gold ? () => {
+        progress.gold -= SIDE_TURN.gold;
+        progress.side[c.id] = k === 'jung' ? 'sa' : 'jung';
+        progress.sideMerit[c.id] = Math.floor(sideMerit(c.id) * SIDE_TURN.keep);
+        say(`${c.name}${particle(c.name, '이')} ${other.name}로 전향했습니다. 공적이 절반으로 줄었습니다.`, 'sys');
+        townSideName();
+      } : null]]);
+  }
+  head('공적 쌓는 법');
+  row('<span>사냥터 정복 +2, 레이드 클리어 +4, 쟁과 대항전 참가 +3, 승리 +8, 반대편 무사를 쓰러뜨릴 때마다 +1</span>', []);
+  show();
+}
+
 /** 이름 짓기: the hero's own name, shown in the chat, the wars and the 무한장 in place of 「직업(나)」.
  *  Asked once on the first coming to town (it may be left), and from the town menu's 「이름」 again. */
 function askHeroName() {
@@ -21444,7 +21575,7 @@ function askHeroName() {
     w.remove();
     audio && audio.play('chest');
     say(`이제부터 천하가 그대를 「${v}」${particle(v, '으로')} 부릅니다.`, 'sys');
-    if (T) { $('#town-name').textContent = `${TOWN_INFO[T.town].name} (${v}, ${T.cls.name})`; Ln.setHero(v); }
+    if (T) { townSideName(); Ln.setHero(v); }
   };
 }
 
@@ -21454,6 +21585,7 @@ function townErrand(id) {
   if (id === 'friends') return openFriends();
   if (id === 'story') return openStory();
   if (id === 'road') return openRoadmap();
+  if (id === 'side') return openSides();
   if (id === 'last') {
     const st = lastHuntStage();
     if (!st) return;
@@ -21539,7 +21671,7 @@ function startTraining(cls) {
 
 /** The class's spells for the panel: all of them (a locked one marked), the 필살기 apart. */
 function trainSkills(cls) {
-  return Object.entries(SKILLS).filter(([, d]) => (d.cls === cls.id || d.cls === 'all') && d.kind !== 'ult' && d.kind !== 'passive')
+  return Object.entries(SKILLS).filter(([, d]) => forCls(d, cls.id) && d.kind !== 'ult' && d.kind !== 'passive')
     .sort((a, b) => (a[1].promo || 0) - (b[1].promo || 0) || skillReq(a[1]) - skillReq(b[1])).map(([id]) => id);
 }
 
@@ -24625,7 +24757,7 @@ function evolve() {
 /** The first card's wide blow for a class whose 1차 attacks all strike one foe (the best of these its 승급 opens). */
 const FIRST_AREA = { rogue: ['r_suhyo', 'r_jiok'] };
 function drawCards() {
-  const lvl = G.player.lvl, mine = id => SKILLS[id].cls === G.cls.id || SKILLS[id].cls === 'all';
+  const lvl = G.player.lvl, mine = id => forCls(SKILLS[id], G.cls.id);
   const have = id => G.skills.some(x => x.id === id || x.from === id || x.from2 === id);
   const banned = o => G.banished.has(o.type + ':' + o.id);
   if (G.firstCard) {
@@ -25105,6 +25237,7 @@ function resultsHTML(style, huntGold) {
     $('#go-goal').hidden = !g && !nc;
   } catch (e) { /* the goal is a hint only */ }
   out.push(`<div class="r-skills">${G.skills.map(s => skillName(s.id, s.lv)).join(', ')}</div>`);
+  if (G.sideGot && G.side) { const r = sideRank(G.cls.id); out.push(`<div class="r-side" style="color:${G.side.color}"><b>${G.side.name}</b> 공적 +${G.sideGot}${G.sideUp ? `, 「${G.sideUp}」${particle(G.sideUp, "으로")} 오름!` : r ? `, ${r.name} (${r.m}${r.next ? '/' + r.next[1] : ''})` : ''}</div>`); }
   return out.join('');
 }
 
@@ -25179,6 +25312,8 @@ function showResults(title) {
   for (const m of G.party || []) if (m.friend && !G.friendBonded) { G.friendBonded = true; m.friend.bond = (m.friend.bond || 0) + 1; }
   // 공대 (war.js): the contribution, the tier and its coins, then the war's spotlight result.
   const RW = G.war && G.war.raid;
+  if (G.cleared && !G.training && !G.war && !G.endless) sideGain(G.cls.id, G.stage.raid ? 4 : 2);
+  if (RW && G.cleared) sideGain(G.cls.id, 4);
   if (RW) War.raidEnd(G.cleared && !G.war.wiped, title);
   if (RW) socialAfterWar(G.war); // 함께 사는 세상 (social.js)
   gatherGear();
@@ -30059,6 +30194,8 @@ window.__gather = (r = 4) => { // test: the field's foes set round the hero (for
 };
 window.__skillAlias = () => SKILL_ALIAS; // test: skills merged into others (스킬 2차 개편)
 window.__skills = () => SKILLS; // test: the skill table (9차 스킬 개편)
+window.__addSkill = (id, lv) => { addSkill(id); const s = G.skills.find(x => x.id === id); if (s && lv) s.lv = lv; }; // test: 정파·사파 무공
+window.__sidePool = () => Object.keys(SKILLS).filter(id => SKILLS[id].side && forCls(SKILLS[id], G.cls.id)); // test
 window.__p9Fire = () => { const C = PASSIVE9[G.cls.id]; if (C) p9Fx(C, G.cls.id === 'celestial' ? { loop: C.dur } : {}); return C && C.fx; }; // test: a 9차 패시브's picture and clip now
 window.__ultAt = n => { G.ultPromo = n; ultPrime(); return ultLook(G.cls.id).name; }; // test: the 필살기 of a 승급 band
 window.__ultGrand = () => ULT_GRAND; // test: the 필살기 단계 위엄 table (measuring what each layer costs)
@@ -30134,6 +30271,13 @@ Social.socialInit({
 });
 /** A fight's end (the raid's here, the 대항전·쟁's by war.js finish): its people remembered, a whisper or two later. */
 function socialAfterWar(W) {
+  try {
+    if (W && !W.raid && !W.muhan && G && G.cls) { // 정파·사파 공적 (war.js __warSideKills, __warSideWin)
+      const won = W.result && (W.result.win === 0 || W.result.place === 1), k = globalThis.__warSideKills || 0;
+      sideGain(G.cls.id, 3 + (won ? 8 : 0) + k, `${won ? '승리' : '참가'}${k ? `, 반대편 ${k}명 처치` : ''}`);
+      globalThis.__warSideKills = 0;
+    }
+  } catch (e) { console.error(e); }
   try {
     const R = W && W.result;
     if (R && R.rows && !W.muhan) Social.socialAfter(W.raid ? 'raid' : W.grand ? 'grand' : W.jaeng ? 'jaeng' : 'war', R.rows, W.raid ? !!(G && G.cleared) : W.jaeng || W.grand ? R.place === 0 : R.win === 0, R.rank, W.teams && W.teams[1] && W.teams[1].name);

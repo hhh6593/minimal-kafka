@@ -1123,6 +1123,20 @@
   #tip-card { position: fixed; top: 46px; left: 50%; transform: translateX(-50%); z-index: 12; max-width: min(86vw, 460px); background: rgba(24,16,6,.9); border: 2px solid #c8a050; border-radius: 4px; padding: 4px 10px; color: #fff4d8; font: 11px/15px G9, monospace; text-align: center; animation: rpop .3s ease-out; }
   #tip-card b { color: #ffd060; margin-right: 4px; } #tip-card small { display: block; color: #b09870; font-size: 9px; }
   #tip-card[hidden] { display: none; }
+  #side-win { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; }
+  #side-win .sw-box { background: #e8d2a0; border: 3px solid #5a3410; border-radius: 4px; padding: 8px 12px; max-width: 460px; color: #3a2008; text-align: center; font-size: 11px; }
+  #side-win .sw-row { display: flex; gap: 8px; margin: 6px 0; }
+  #side-win .sw-card { flex: 1; display: flex; flex-direction: column; gap: 3px; padding: 8px 6px; border: 2px solid #7a4a18; border-radius: 4px; cursor: pointer; font: inherit; text-align: center; }
+  #side-win .sw-card b { font-size: 18px; letter-spacing: 4px; }
+  #side-win .sw-card i { font-style: normal; font-size: 10px; opacity: .8; }
+  #side-win .sw-card p { margin: 2px 0; font-size: 11px; }
+  #side-win .sw-card span { font-size: 10px; }
+  #side-win .sw-jung { background: linear-gradient(#fff6dc, #ecd9a6); color: #4a3408; }
+  #side-win .sw-jung b { color: #a07810; }
+  #side-win .sw-sa { background: linear-gradient(#3a1414, #1e0a0a); color: #f0d8d0; border-color: #6a1010; }
+  #side-win .sw-sa b { color: #e04030; }
+  #side-win .sw-card.on { outline: 3px solid #ffcc40; transform: scale(1.03); }
+  #side-win .row { display: flex; gap: 6px; justify-content: center; }
   #name-win { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; }
   #name-win .nw-box { background: #e8d2a0; border: 3px solid #5a3410; border-radius: 4px; padding: 8px 14px; max-width: 340px; color: #3a2008; text-align: center; font-size: 11px; }
   #name-win .nw-row { display: flex; gap: 6px; justify-content: center; margin: 6px 0 2px; }
@@ -1332,7 +1346,7 @@
   <div id="town-quick">
     <button class="btn" id="town-last" data-go="last" hidden></button>
     <div class="tq-row"><span class="tq-h">사냥</span><button class="btn" data-go="guide">사냥터</button><button class="btn" data-go="raid">레이드</button><button class="btn" data-go="war">대항전</button></div>
-    <div class="tq-row"><span class="tq-h">정비</span><button class="btn" data-go="smith">장비</button><button class="btn" data-go="merchant">상점</button><button class="btn" data-go="coordi">코디</button></div>
+    <div class="tq-row"><span class="tq-h">정비</span><button class="btn" data-go="smith">장비</button><button class="btn" data-go="merchant">상점</button><button class="btn" data-go="coordi">코디</button><button class="btn" data-go="side">정사</button></div>
     <div class="tq-row"><span class="tq-h">기록</span><button class="btn" data-go="clerk">의뢰</button><button class="btn" data-go="codex">도감</button><button class="btn" data-go="road">성장 길</button></div>
     <div class="tq-row"><span class="tq-h">이동</span><button class="btn" data-go="towns">마을 이동</button><button class="btn" id="tq-more-btn">더 보기 ▾</button></div>
     <div class="tq-row tq-more" id="tq-more" hidden><span class="tq-h">그밖</span><button class="btn" data-go="training">수련장</button><button class="btn" data-go="muhan">무한장</button><button class="btn" data-go="party">동료</button><button class="btn" data-go="friends">친구</button><button class="btn" data-go="story">이야기</button><button class="btn" data-go="inn">주막</button><button class="btn" data-go="name">이름</button><button class="btn" data-go="chatlog">대화 기록</button></div>

@@ -1220,6 +1220,33 @@ for (const [from, into] of Object.entries(AWAKEN)) {
   SKILLS[into].evolved = true;
   SKILLS[into].desc = `${SKILLS[from].name} 8단 + 9차 승급. ` + SKILLS[into].desc;
 }
+// 정파·사파 (2026-12-11, 사용자 "정파 사파로 나누어서 특정시점에 선택을해서 스킬 구조도 선택한 거에 따라 약간씩 다르게 … 마치 귀혼처럼"):
+// 귀혼은 공력 40에 정파(체력·방어, 일대다)와 사파(공격, 일대일)로 갈렸다. 여기서는 3차 승급에 직업마다 하나를 고른다
+// (game.js 정사). 정파는 몸이 단단해지고 여럿을 치는 기술이, 사파는 피해와 치명타가 오르고 하나를 노리는 기술이 세진다.
+// 고른 쪽의 무공 둘(3차, 6차)이 카드에 나오고, 공적이 쌓이면 계급이 오른다. 무공 그림은 게임에서 쓰지 않던 연 원본.
+export const SIDE_AT = 3;
+export const SIDES = {
+  jung: { name: '정파', short: '정', color: '#d8b040', hall: '무림맹', hp: 0.15, armor: 2, taken: -0.06, aoe: 0.12, single: 0,
+    desc: '체력 +15%, 방어 +2, 받는 피해 -6%, 여럿을 치는 기술 피해 +12%',
+    feel: '정도를 걷는 무림의 협객들. 몸이 단단하고 여럿을 상대하는 데 강하다',
+    ranks: [['무명소졸', 0], ['정파 문도', 20], ['협객', 60], ['대협', 150], ['무림맹 장로', 350], ['무림맹주', 800]] },
+  sa: { name: '사파', short: '사', color: '#c03030', hall: '사도련', hp: -0.08, dmg: 0.1, crit: 0.05, leech: 0.004, aoe: 0, single: 0.15,
+    desc: '주는 피해 +10%, 치명타 확률 +5%, 처치마다 체력 0.4% 회복, 하나를 노리는 기술 피해 +15%, 체력 -8%',
+    feel: '힘이 곧 법인 흑도의 고수들. 몸은 덜 단단하지만 하나를 노려 끝내는 데 강하다',
+    ranks: [['무명소졸', 0], ['흑도 졸개', 20], ['흑도 무사', 60], ['사도 고수', 150], ['사도련 장로', 350], ['사도련주', 800]] },
+};
+export const SIDE_RANK_DMG = 0.01; // 계급 하나에 주는 피해 +1%
+Object.assign(SKILLS, {
+  x_cheongang: { cls: 'all', side: 'jung', promo: 3, req: 8, name: '천강진기', kind: 'nova', fx: 'k_p_cheonseon', dmg: 26, cd: 5, radius: 1, stun: 0.6,
+    desc: '정파의 무공. 몸에서 천강의 기운을 터뜨려 둘레의 몬스터를 치고 잠시 기절시킨다' },
+  x_cheonroe: { cls: 'all', side: 'jung', promo: 6, req: 18, name: '천뢰신공', kind: 'strike', fx: 'k_p_geomok', dmg: 42, cd: 4, range: 7, radius: 1, count: 2,
+    hitAt: 0.3, shape: 'plus', strongest: true, desc: '정파의 무공. 벼락을 불러 가장 강한 몬스터 둘과 그 상하좌우를 내리친다' },
+  x_heupseong: { cls: 'all', side: 'sa', promo: 3, req: 8, name: '흡성대법', kind: 'nova', fx: 'k_md_yinyang', dmg: 22, cd: 5, radius: 1, drain: 0.012,
+    desc: '사파의 마공. 둘레 몬스터의 기를 빨아들이며 치고, 맞은 몬스터 하나에 최대 체력의 1.2%를 채운다' },
+  x_hyeolma: { cls: 'all', side: 'sa', promo: 6, req: 18, name: '혈마강림', kind: 'nova', fx: 'k_md_frenetic', dmg: 62, cd: 6, radius: 2, hpCost: 0.05,
+    desc: '사파의 마공. 체력 5%를 바쳐 혈마의 기운을 터뜨리고 둘레 두 칸을 크게 친다' },
+});
+
 // The 5차+ spells' own looks. The old site has an effect for every spell up to 4차; past that
 // the game borrows them, so each spell here picks its own (some from effects no spell used)
 // and its own colour, drawn as a canvas/CSS filter over the effect and its icon: no two read
