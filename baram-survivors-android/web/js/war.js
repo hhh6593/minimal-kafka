@@ -374,7 +374,7 @@ function releaseWar(all) {
   portraits.clear();
   for (let ph = 0; ph < WB_PHASES.length; ph++) wbFree(ph); // (「쟁」 월드 보스's sheets)
   if (all) {
-    for (const e of frames.values()) freePic(e && e.pic);
+    for (const e of frames.values()) { if (e) e.gone = true; freePic(e && e.pic); }
     frames.clear();
     lookAny.clear();
   }
@@ -689,7 +689,7 @@ async function startWar(id, cls, role, opts = {}) {
   const loads = loadField(`ywar/${id}_`, map, seq);
   // The fighters' looks (aiLooks), kept for the session: a later war's frames are made already (see warmLooks).
   await aiLooksReady();
-  if (seq !== startSeq) return false;
+  if (seq !== startSeq) return true;
   const looks = sessionLooks;
   // The effects of the hero's own spells, the hits, kills and revives decoded now (off the main
   // thread). The fighters' spells are not: every class's kit at once was some 245 MB decoded at the
@@ -707,7 +707,7 @@ async function startWar(id, cls, role, opts = {}) {
   if (def.grand) for (const n of ['war_door', 'war_lock', 'war_bossaltar', 'war_seal', 'war_brazier'])
     if (!A.images[`prop/${n}.png`] && (A.M().prop || {})[n]) loads.push(A.loadImage(`prop/${n}.png`));
   await Promise.all(loads);
-  if (seq !== startSeq) return false; // (left, or another started, while it loaded)
+  if (seq !== startSeq) return true; // (left, or another started, while it loaded: given up, not failed — game.js's town says a failure)
   const stage = {
     id: 'war_' + id, name: def.name, war: def, terrain: 'war', level: 10, monsters: [], intro: def.desc, pages: [],
   };
@@ -716,10 +716,31 @@ async function startWar(id, cls, role, opts = {}) {
   return true;
 }
 let pendingWar = null, sessionLooks = null;
+/**
+ * A war's common state (the five setups: 대항전, 레이드, 「쟁」, 통합 대항전, 무한장 — each wrote these out, and drifted: the
+ * base war had no `danger` to look at), the field's walkable tiles from its map (mp: the war's own; a raid passes its
+ * `map` in `extra`), and the mode's own fields over it.
+ */
+function newWar(mp, extra) {
+  return Object.assign({
+    t: 0, over: false, side: 'atk', feed: [], ghosts: [], crates: [], zones: [], bodies: [], squads: [], nextId: 1, flow: new Map(),
+    sndT: 0, shoutT: 0, fxN: 0, round: 1, gateDown: false, heroDmgK: 1, roleK: 1, thinkIdx: 0, events: [], danger: new Map(), dangerSig: '',
+    map: mp ? { cols: mp.cols, rows: mp.rows, w: mp.w, h: mp.h, chunk: mp.chunk, ext: mp.ext, walk: Uint8Array.from(mp.walk.join(''), c => (c === '.' ? 1 : 0)) } : null,
+  }, extra);
+}
+/**
+ * Counters for the tests (__warState().diag): whom the enemy's blows fall on, whom the healers mend, how long the guild's
+ * fighters stand about their camp … — kept only under window.__warDiag (set it before the war starts): counting them cost
+ * a look-around a fighter a frame (campIdle) and work in every blow.
+ */
+function warDiag(more) {
+  if (!window.__warDiag) return null;
+  return Object.assign({ atk: { hero: 0, tank: 0, other: 0 }, heal: { tank: 0, hero: 0, other: 0 }, campIdle: 0, stuck: {} }, more);
+}
 /** The start under way (startWar, startJaeng, startMuhan): bumped by each start and by releaseWar, so a start whose field was
  *  still loading when the board was left (or a second tap started another) stops at its next await instead of starting a
  *  war over the town. */
-let startSeq = 0;
+let startSeq = 0; // (a start given up returns true, as one handled: false is a field missing, which the town reports)
 /**
  * The field's pieces (1024 pixels square) as decoded bitmaps, kept for the war (prefix: the field's, `ywar/cheong_` …):
  * drawn from their <img> each was decoded on the spot the first time it came into view (and again once the browser had
@@ -762,16 +783,11 @@ function setup() {
   const G = A.G();
   const { def, role, side } = pendingWar;
   const M = A.M(), mp = M.ywar[def.map || def.id];
-  const W = G.war = {
-    def, mode: def.mode, role, side, t: 0, left: def.time, over: false, score: [0, 0], feed: [], ghosts: [], crates: [], zones: [],
-    bodies: [], squads: [], nextId: 1, flow: new Map(), sndT: 0, shoutT: 0, fxN: 0, round: 1, gateDown: false,
-    map: { cols: mp.cols, rows: mp.rows, w: mp.w, h: mp.h, chunk: mp.chunk, ext: mp.ext, walk: Uint8Array.from(mp.walk.join(''), c => (c === '.' ? 1 : 0)) },
-    heroDmgK: 1, roleK: 1, thinkIdx: 0, lastCmd: [0, 0], cmdSaid: 0, events: [],
-    // Counters for the tests (__warState().diag): whom the enemy's blows fall on, whom the
-    // healers mend, how long the guild's fighters stand about their camp.
-    diag: { atk: { hero: 0, tank: 0, other: 0 }, heal: { tank: 0, hero: 0, other: 0 }, campIdle: 0, stuck: {} },
+  const W = G.war = newWar(mp, {
+    def, mode: def.mode, role, side, left: def.time, score: [0, 0], lastCmd: [0, 0], cmdSaid: 0,
+    diag: warDiag(),
     looks: pendingWar.looks || {},
-  };
+  });
   G.bossDue = false;
   // 연's PvP opening: an ink blot with 3, 2, 1, 시작 — nobody moves until it is done.
   W.countdown = 4;
@@ -1073,9 +1089,14 @@ let flowQ = new Int32Array(0);
 function flowTo(W, x, y, team) {
   const key = x + ',' + y + ',' + (W.gate && (!W.gateDown || W.postern) ? (team === W.gate.team ? 'g' : 'n') + (W.gateDown ? 'd' : '') : '') + (W.gateCell ? W.gateKey : '');
   let f = W.flow.get(key);
-  if (f) return f;
+  // (kept as the most recent: the oldest unused field goes first, not the oldest made — a camp's or a 거점's field, asked
+  // for every step, was let go and made again every 97 new fields)
+  if (f) { W.flow.delete(key); W.flow.set(key, f); return f; }
   const { cols, rows } = W.map, n = cols * rows;
-  f = new Int16Array(n).fill(-1);
+  // (the field let go for room is filled again for this one: a new map-sized array a field was most of a march's garbage)
+  let old = null;
+  if (W.flow.size > 96) { const k0 = W.flow.keys().next().value; old = W.flow.get(k0); W.flow.delete(k0); }
+  f = old && old.length === n ? old.fill(-1) : new Int16Array(n).fill(-1);
   // (성능 점검 2026-11-28: open() inlined and the four ways unrolled, in DIR4's order, the queue kept — the same field;
   // a siege's fields were a twentieth of its frame)
   if (flowQ.length < n) flowQ = new Int32Array(n);
@@ -1102,7 +1123,6 @@ function flowTo(W, x, y, team) {
     const rv = prt && prt.get(c);
     if (rv) for (const a of rv) if (f[a] < 0) { const ax = a % cols, ay = (a - ax) / cols; if (pass(ax, ay)) { f[a] = dv; q[t++] = a; } }
   }
-  if (W.flow.size > 96) W.flow.delete(W.flow.keys().next().value);
   W.flow.set(key, f);
   return f;
 }
@@ -1195,14 +1215,9 @@ export const War = {
     // 「쟁」: no blow into or out of a camp.
     if (campSafe(W) && e && e.war && !e.gate && (e.team === 0 || inCamp(W, e) || inCamp(W, W.hero))) return 0;
     if (e && e.spawnG > G.t) return 0; // (쉼 없는 싸움: just up at its camp or raised) // (nor on its own guild: a status ticking on one; 「쟁」 and 통합 대항전) // (nor on its own guild: a status ticking on one)
-    const win = W.rawWin || (W.rawWin = []);
-    win.push([G.t, dmg]);
-    W.rawSum = (W.rawSum || 0) + dmg;
-    while (win.length && G.t - win[0][0] > 8) W.rawSum -= win.shift()[1];
     // (warrank: the first blows after a lull may fill WAR_FAIR.burst s of the cap at once — it was 3 s, a third of a fight's
     // damage at the first swing: a 3.2만 hero beat a 3.2만 AI 8 times in 8)
-    const span = Math.max(WAR_FAIR.burst, Math.min(8, G.t - win[0][0]));
-    const rate = W.rawSum / span;
+    const rate = heroRate(W, G.t, dmg, WAR_FAIR.burst);
     // (By its 전투력 as one of its guild (W.heroPw, applyPersonas): it was a fighter's worth whatever its 전투력 — a hero
     // of 1.5만 struck as hard as one of 7.5만 against the same guilds.)
     // (무한장: × the hero's 공격 buffs as they stand now, muhanBuffK — the same rule as a fighter's powK on its blows)
@@ -1362,7 +1377,7 @@ export const War = {
     return WAR_FAIR.heal;
   },
   /** A hero's life at the raid's own level, for the servants' bites on a raider. */
-  raidHeroHp: () => { const G = A.G(), W = G.war; return (150 + 20 * Math.floor(W.lvRec / 4)) * (1 + 0.08 * G.level); },
+  raidHeroHp: () => heroHpRef(A.G().war),
   /** The hero struck in a raid: its share of life, counted as a raider's. */
   // (Struck, as a fighter struck in hit() is: the healers' "being struck" — the tank first while
   // it is, the 보호 at the brink — saw the hero struck only by the guilds, never by the boss or its
@@ -1557,10 +1572,13 @@ function walk(W, b) {
   } else if (near <= 3 && (opts = A.towards(b, dx0, dy0)).some(([dx, dy]) => open(W, b.tx + dx, b.ty + dy, b.team))) {
     // (Close by, straight on; round by the paths when a wall stands in the straight way.)
   } else {
-    // (a far destination by a shared point on a 3-tile grid: a crowd marching to forty spots made forty fields a second)
-    const [fx0, fy0] = near > 9 ? snap(W, Math.round(dx0 / 3) * 3, Math.round(dy0 / 3) * 3) : [dx0, dy0];
+    // (a far destination by a shared point on a 3-tile grid: a crowd marching to forty spots made forty fields a second;
+    // within 9 tiles on a 2-tile grid — a chase's target moves a tile and its chasers' fields were all made again; the last
+    // 4 tiles to the very tile, and to it too where the shared point is not reached from here or reached already)
+    const g = near > 9 ? 3 : near > 4 ? 2 : 0;
+    const [fx0, fy0] = g ? snap(W, Math.round(dx0 / g) * g, Math.round(dy0 / g) * g) : [dx0, dy0];
     let f = flowTo(W, fx0, fy0, b.team);
-    if (f[b.ty * cols + b.tx] < 0 && (fx0 !== dx0 || fy0 !== dy0)) f = flowTo(W, dx0, dy0, b.team);
+    if (f[b.ty * cols + b.tx] <= 0 && (fx0 !== dx0 || fy0 !== dy0)) f = flowTo(W, dx0, dy0, b.team);
     // A destination it cannot reach (behind the shut gate, in the castle's wall walk, across water): it stood on the spot
     // for good (엔드게임 점검 2026-11-28: the siege's fighters sent to roam or hunt inside the castle stood still before it,
     // 6~40 of them a war). Now to the nearest tile it can reach.
@@ -2760,8 +2778,7 @@ function endTalk(W, key, ctx) {
   for (let i = 0; i < 1 && ours.length; i++) {
     const b = ours.splice((Math.random() * ours.length) | 0, 1)[0], text = wline(b, i && key === '@raid.clear' ? '@raid.loot' : key, ctx);
     if (!text) continue;
-    A.say(`${b.name}: ${text}`, 'party');
-    if (!b.dead) b.bubble = { text: bubbleText(text), t: A.G().t };
+    speak(W, b, text, { live: true, say: true });
   }
 }
 /** 대사 은행: a word from one of the hero's squad as the war opens (a few seconds in). */
@@ -2779,9 +2796,23 @@ function talk(W, b, lines, ctx) {
   b.talked = G.t;
   const text = wline(b, lines, ctx);
   if (!text) return;
-  b.bubble = { text: bubbleText(text), t: G.t };
   // In the chat when near the hero and the guild's last line is a few seconds old (it keeps four).
-  if (b.team === 0 && d2(b, W.hero) < 14 && G.t - (W.chatT || -99) >= 3) { W.chatT = W.lastLine = G.t; A.say(`${b.name}: ${text}`, 'party'); followUp(W, b, text); }
+  speak(W, b, text, { say: b.team === 0 && d2(b, W.hero) < 14 && G.t - (W.chatT || -99) >= 3, chatT: true, last: true, follow: true });
+}
+/**
+ * A fighter's line shown: its bubble, and with `say` in the party chat (`tag` before its name). The copies each kept their
+ * own marks, kept here as options: chatT (the guild's chat clock, talk's and chat's 3~3.5 s gap), last (W.lastLine, the
+ * quiet people.js waits for), follow (people.js's answer to it), live (no bubble over one fallen meanwhile).
+ */
+function speak(W, b, text, o) {
+  const t = A.G().t;
+  if (!(o.live && b.dead)) b.bubble = { text: bubbleText(text), t };
+  if (!o.say) return false;
+  A.say(`${o.tag || ''}${b.name}: ${text}`, 'party');
+  if (o.chatT) W.chatT = t;
+  if (o.last) W.lastLine = t;
+  if (o.follow) followUp(W, b, text);
+  return true;
 }
 
 // ---------------------------------------------------------------- blows and deaths
@@ -2909,11 +2940,13 @@ function struck(G, W, t, src) {
   if (Math.abs(t.x - p.x) < A.VW() / 2 && Math.abs(t.y - p.y) < A.VH() / 2) A.audio().play('war_hit');
 }
 /** The jolt of a struck body (pixels, x and y), easing back over a tenth of a second. */
+// (written on the body, b.kx and b.ky: a new [x, y] a fighter a frame was garbage for nothing)
 function kick(b) {
   const kt = b.kickAt !== undefined ? A.G().t - b.kickAt : 9;
-  if (kt >= 0.12) return [0, 0];
+  if (kt >= 0.12) { b.kx = b.ky = 0; return; }
   const k = 3 * (1 - kt / 0.12);
-  return [(b.kdx || 0) * k, (b.kdy || 0) * k * 0.6];
+  b.kx = (b.kdx || 0) * k;
+  b.ky = (b.kdy || 0) * k * 0.6;
 }
 /** A frame's tint for a blink (kept with the frame entry). */
 function flashPic(e, color) {
@@ -4645,15 +4678,9 @@ function chat(W, b, kind, lines, o = {}) {
   b.talked = G.t;
   const text = wline(b, lines, o.ctx);
   if (!text) return false;
-  b.bubble = { text: bubbleText(text), t: G.t };
-  if (o.emo) emo(b, o.emo);
   const near = d2(b, W.hero) < 14 || b.squad === W.hero.squad;
-  if (near && G.t - (W.chatT || -99) >= (o.gap || 3.5)) {
-    W.chatT = W.lastLine = G.t;
-    A.say(`${b.name}: ${text}`, 'party');
-    if (W.diag) W.diag.lines = (W.diag.lines || 0) + 1;
-    followUp(W, b, text);
-  }
+  if (o.emo) emo(b, o.emo);
+  if (speak(W, b, text, { say: near && G.t - (W.chatT || -99) >= (o.gap || 3.5), chatT: true, last: true, follow: true }) && W.diag) W.diag.lines = (W.diag.lines || 0) + 1;
   return true;
 }
 const FILLER_GAP = 7;
@@ -4682,9 +4709,7 @@ function answers(W, who, lines, n) {
   pool.forEach((b, i) => A.later(rnd(0.5, 1.2) + i * rnd(0.6, 1.4), () => {
     if (W.over || b.dead) return;
     b.talked = -99;
-    const text = wline(b, lines);
-    b.bubble = { text: bubbleText(text), t: A.G().t };
-    if (i === 0 || Math.random() < 0.5) { W.chatT = A.G().t; A.say(`${b.name}: ${text}`, 'party'); }
+    speak(W, b, wline(b, lines), { say: i === 0 || Math.random() < 0.5, chatT: true });
     if (Math.random() < 0.4) emo(b, pick(['ready', 'bros', 'gains']));
   }));
 }
@@ -7470,13 +7495,12 @@ function raidSetup() {
   // (심연 개편: 피의 제단 — 그 땅의 걷는 칸을 함께 씀, 허공 = 벽; 진영·보스 자리도 그 그림의 것)
   const fld = raidField(G);
   const { cols, rows } = fld || RAID;
-  const W = G.war = {
-    raid: true, def: { id: st.id, name: st.name, title: st.title || '레이드' }, mode: 'raid', role, side: 'atk', t: 0, left: A.RAID_LIMIT, over: false,
-    score: [0, 0], feed: [], ghosts: [], crates: [], zones: [], bodies: [], squads: [], nextId: 1, flow: new Map(), sndT: 0, shoutT: 0, fxN: 0,
-    round: 1, gateDown: false, heroDmgK: 1, roleK: 1, thinkIdx: 0, lastCmd: [0, 0], cmdSaid: -99, events: [], danger: new Map(), dangerSig: '',
+  const W = G.war = newWar(null, {
+    raid: true, def: { id: st.id, name: st.name, title: st.title || '레이드' }, mode: 'raid', role, side: 'atk', left: A.RAID_LIMIT,
+    score: [0, 0], lastCmd: [0, 0], cmdSaid: -99,
     calls: {}, stat: { markHits: 0, dodges: 0, cuts: 0, heroCuts: 0, deaths: 0, revives: 0 }, fit: 0,
     map: { cols, rows, w: cols * TILE, h: rows * TILE, chunk: 1024, walk: fld ? fld.walk : new Uint8Array(cols * rows).fill(1) },
-  };
+  });
   W.countdown = 4;
   // The hero's revives: five in the first raids, four in the middle ones, three in the hardest
   // (아그니, 아이라바타 …). Before, it got up as often as it fell.
@@ -7890,20 +7914,31 @@ function raidScale(dmg, e = null) {
   }
   return raidScaleRaw(dmg) * bondDmg(W, W.hero);
 }
+/**
+ * The hero's raw blows a second over the last RATE.win s (War.scale's cap, raidScaleRaw's): `dmg` added at `t`, the sum over
+ * the span from the oldest blow still in it (at least minSpan, at most RATE.win s). Kept in a ring of RATE.step s buckets —
+ * it was a list of every blow, an array made for each and shift()ed out, a hero's spells landing many times a second.
+ */
+const RATE = { win: 8, step: 0.25 }, RATE_N = Math.round(RATE.win / RATE.step) + 1;
+function heroRate(W, t, dmg, minSpan) {
+  let r = W.rawRate;
+  if (!r) r = W.rawRate = { k: new Float64Array(RATE_N).fill(-1e9), sum: new Float64Array(RATE_N), first: new Float64Array(RATE_N) };
+  const k = Math.floor(t / RATE.step), i = k % RATE_N;
+  if (r.k[i] !== k) { r.k[i] = k; r.sum[i] = 0; r.first[i] = t; }
+  r.sum[i] += dmg;
+  let total = 0, oldest = t;
+  for (let j = 0; j < RATE_N; j++) if (r.k[j] > k - RATE_N) { total += r.sum[j]; if (r.first[j] < oldest) oldest = r.first[j]; }
+  return total / Math.max(minSpan, Math.min(RATE.win, t - oldest));
+}
 function raidScaleRaw(dmg, onBoss = false) {
   const G = A.G(), W = G.war;
   // 자리비움: a hero away from the controls (its spells still fire by themselves) barely scratches
   // the boss, so the raid is the player's to win: the raiders alone run out of time. At 0.15 an
   // idle 전사 (tough, its swings landing whenever the boss walked up) still won 멧돼지왕 at 7:13.
   if (afk()) dmg *= 0.05;
-  const win = W.rawWin || (W.rawWin = []);
-  win.push([G.t, dmg]);
-  W.rawSum = (W.rawSum || 0) + dmg;
   W.rawAll = (W.rawAll || 0) + dmg;
   if (onBoss) W.rawBoss = (W.rawBoss || 0) + dmg;
-  while (win.length && G.t - win[0][0] > 8) W.rawSum -= win.shift()[1];
-  const span = Math.max(3, Math.min(8, G.t - win[0][0]));
-  const rate = W.rawSum / span;
+  const rate = heroRate(W, G.t, dmg, 3);
   const target = raidHeroRate(W) * (1 + 0.03 * Math.max(0, G.player.lvl - W.startLvl)) * (W.role === 'dps' ? W.heroDmgK : 1) * raidEff(W);
   if (rate > target) return dmg * target / rate;
   // Below it (a caster's spells, which keep to their own reach, reached about 40% of a 도적's capped
@@ -8162,9 +8197,7 @@ function call(W, kind, every, lines, ctx) {
   // (사람 명부: the call comes a moment after the sign, as a person sees it and types — it came the same instant before)
   A.later(rnd(0.35, 1.1), () => {
     if (W.over || A.G().war !== W) return;
-    A.say(`[공대장] ${who.name}: ${text}`, 'party');
-    W.lastLine = A.G().t;
-    if (who && !who.dead) who.bubble = { text: bubbleText(text), t: A.G().t };
+    speak(W, who, text, { live: true, say: true, tag: '[공대장] ', last: true });
   });
   return true;
 }
@@ -8873,9 +8906,9 @@ async function startJaeng(cls, role, opts = {}) {
   for (const n of ['war_sealstone1', 'war_sealstone2', 'war_sealstone3', 'war_sealring', 'war_bossmark', 'war_bossaltar', 'war_totem', 'war_totem_r', 'war_brazier'])
     if (!A.images[`prop/${n}.png`] && (A.M().prop || {})[n]) loads.push(A.loadImage(`prop/${n}.png`));
   await aiLooksReady();
-  if (seq !== startSeq) return false;
+  if (seq !== startSeq) return true;
   await Promise.all(loads);
-  if (seq !== startSeq) return false;
+  if (seq !== startSeq) return true;
   const boss = raid.boss || {}, bossName = wbOn() ? WB_NAME : boss.name || raid.name; // (월드 보스: 그 이름으로 띠와 소개도)
   const stage = {
     ...raid, raid: false, jaeng: true, id: 'jaeng_' + raid.id, raidId: raid.id, name: `쟁: ${bossName}`, war: def, terrain: 'war',
@@ -8891,18 +8924,16 @@ function jaengSetup() {
   const G = A.G();
   const { def, role, jaeng } = pendingWar;
   const mp = fieldOf(def);
-  const W = G.war = {
+  const W = G.war = newWar(mp, {
     def: { ...def, name: '쟁', title: G.stage.name.replace('쟁: ', '') + ' 쟁탈전', time: JAENG.time },
-    mode: 'bosspk', jaeng: true, teamIds: [0, 1, 2], role, side: 'atk', t: 0, left: JAENG.time, over: false,
+    mode: 'bosspk', jaeng: true, teamIds: [0, 1, 2], role, side: 'atk', left: JAENG.time,
     score: [0, 0, 0], pts: [0, 1, 2].map(() => ({ boss: 0, last: 0, cut: 0, seal: 0, pk: 0, mob: 0, shrine: 0 })), mobKills: [0, 0, 0],
     bossDmg: [0, 0, 0], bossWin: [[], [], []], pkHeat: [[0, 0, 0], [0, 0, 0], [0, 0, 0]], comeback: [1, 1, 1], sealN: [0, 0, 0], sealUntil: 0,
-    feed: [], ghosts: [], crates: [], zones: [], bodies: [], squads: [], nextId: 1, flow: new Map(), sndT: 0, shoutT: 0, fxN: 0, round: 1, gateDown: false,
-    map: { cols: mp.cols, rows: mp.rows, w: mp.w, h: mp.h, chunk: mp.chunk, ext: mp.ext, walk: Uint8Array.from(mp.walk.join(''), c => (c === '.' ? 1 : 0)) },
-    heroDmgK: 1, roleK: 1, thinkIdx: 0, lastCmd: [0, 0, 0], cmdSaid: 0, events: [], danger: new Map(), dangerSig: '', calls: {},
+    lastCmd: [0, 0, 0], cmdSaid: 0, calls: {},
     stat: { markHits: 0, dodges: 0, cuts: 0, heroCuts: 0, deaths: 0, revives: 0 }, jphase: 'gather', week: jaeng.wk, raidId: jaeng.raid.id, practice: jaeng.practice,
-    diag: { atk: { hero: 0, tank: 0, other: 0 }, heal: { tank: 0, hero: 0, other: 0 }, campIdle: 0, stuck: {}, friendly: 0, mobHits: [0, 0, 0], pkKills: 0, check: 0, vulture: 0, regroup: 0, orders: {} },
+    diag: warDiag({ friendly: 0, mobHits: [0, 0, 0], pkKills: 0, check: 0, vulture: 0, regroup: 0, orders: {} }),
     looks: pendingWar.looks || {},
-  };
+  });
   G.bossDue = false;
   // (hunt.js's 토벌도 is set up before the war is: not a hunt's here.)
   G.hunt = null;
@@ -9240,6 +9271,7 @@ function mobAct(e, dt) {
   if (opts.length && Math.random() < 0.3) { const [dx, dy] = pick(DIR4); if (open(W, e.tx + dx, e.ty + dy)) A.step(e, dx, dy, st); }
 }
 /** A hero's life at the field's level, for a servant's bite on a fighter (as a raid's). */
+/** A hero's life at the raid's own level (the servants' bites on a raider are in its shares; War.raidHeroHp for game.js). */
 function heroHpRef(W) { return (150 + 20 * Math.floor(W.lvRec / 4)) * (1 + 0.08 * A.G().level); }
 
 /**
@@ -9316,10 +9348,7 @@ function jaengCall(W, team, kind, lines) {
   W.calls[kind] = G.t;
   const who = W.teams[0].squads.map(q => q.leader).find(l => l && !l.dead && !l.hero);
   if (!who) return false;
-  const text = wline(who, lines);
-  A.say(`[${W.teams[0].name} 지휘] ${who.name}: ${text}`, 'party');
-  who.bubble = { text: bubbleText(text), t: G.t };
-  W.chatT = G.t;
+  speak(W, who, wline(who, lines), { say: true, tag: `[${W.teams[0].name} 지휘] `, chatT: true });
   return true;
 }
 
@@ -10299,16 +10328,14 @@ function grandSetup() {
   const { def, role } = pendingWar;
   const M = A.M(), mp = M.ywar[def.map || def.id];
   const ids = [0, 1, 2, 3];
-  const W = G.war = {
-    def, mode: 'grand', grand: true, teamIds: ids, role, side: 'atk', t: 0, left: def.time, over: false, score: [0, 0, 0, 0],
-    feed: [], ghosts: [], crates: [], zones: [], bodies: [], squads: [], nextId: 1, flow: new Map(), sndT: 0, shoutT: 0, fxN: 0, round: 1, gateDown: false,
-    map: { cols: mp.cols, rows: mp.rows, w: mp.w, h: mp.h, chunk: mp.chunk, ext: mp.ext, walk: Uint8Array.from(mp.walk.join(''), c => (c === '.' ? 1 : 0)) },
-    heroDmgK: 1, roleK: 1, thinkIdx: 0, lastCmd: [0, 0, 0, 0], cmdSaid: 0, events: [], danger: new Map(), dangerSig: '',
+  const W = G.war = newWar(mp, {
+    def, mode: 'grand', grand: true, teamIds: ids, role, side: 'atk', left: def.time, score: [0, 0, 0, 0],
+    lastCmd: [0, 0, 0, 0], cmdSaid: 0,
     gphase: 'gate', holdT: [0, 0, 0, 0], holdBest: [0, 0, 0, 0], overtime: 0,
     stat: { gates: [], picks: [], drops: [], offers: [], steals: [], returns: 0, carrierKills: [0, 0, 0, 0], heroCarry: 0, heroPicks: 0, heroOffers: 0, focus: 0, peel: 0, dives: 0, vulture: 0 },
-    diag: { atk: { hero: 0, tank: 0, other: 0 }, heal: { tank: 0, hero: 0, other: 0 }, campIdle: 0, stuck: {}, friendly: 0, orders: {} },
+    diag: warDiag({ friendly: 0, orders: {} }),
     looks: pendingWar.looks || {},
-  };
+  });
   G.bossDue = false;
   G.hunt = null;
   W.countdown = 4;
@@ -11774,6 +11801,7 @@ function keepFrame(key, c) {
 function dropFrame(key) {
   const e = frames.get(key);
   frames.delete(key);
+  if (e) e.gone = true; // (a body's kept frame, drawFighter's b.fc, is made again)
   freePic(e && e.pic);
 }
 function freePic(pic) {
@@ -11872,7 +11900,9 @@ function drawUnit(yu, b, row, f, mirror, alpha) {
     g.drawImage(im, (f % cols) * cw * hd, (row + Math.floor(f / cols)) * ch * hd, cw * hd, ch * hd, 0, 0, cw * s, ch * s);
     c = keepFrame(key, c);
   }
-  const ctx = A.ctx, [kx, ky] = kick(b);
+  const ctx = A.ctx;
+  kick(b);
+  const kx = b.kx, ky = b.ky;
   ctx.globalAlpha = alpha;
   const bx = Math.round(b.x + kx - (mirror ? cw - fx : fx) * s), by = Math.round(b.y + ky - fy * s);
   blit(ctx, c, bx, by);
@@ -12048,6 +12078,14 @@ function composeFrame(H, b, a, f, mirror, force, src) {
   composeMs += nowMs() - t0;
   return c;
 }
+/** A pose as the sheets name its clip (game.js drawYhero2's table: 'magic', strikePose's spell, is the cast clip). */
+const POSE_ANIM = { walk: 'walk', attack: 'atk', cast: 'cast', magic: 'cast', idle: 'idle', dead: 'dead' };
+/** A look's key as a small number (the frame kept on the body is checked by it, not by the long key). */
+const yvIds = new Map();
+function yvIdOf(b) {
+  if (b.yvIdKey !== b.yvKey) { b.yvIdKey = b.yvKey; let id = yvIds.get(b.yvKey); if (id === undefined) yvIds.set(b.yvKey, id = yvIds.size + 1); b.yvId = id; }
+  return b.yvId;
+}
 function drawFighter(b, x, y, pose, alpha, noDraw = false) {
   const M = A.M(), H = M.yhero2 && M.yhero2[b.cls.id];
   if (!H) return false;
@@ -12058,16 +12096,27 @@ function drawFighter(b, x, y, pose, alpha, noDraw = false) {
   }
   const fdx = b.fdx || 0, fdy = b.fdy === undefined ? 1 : b.fdy;
   const dir = fdx ? 'side' : fdy < 0 ? 'up' : 'down';
-  const name = { walk: 'walk', attack: 'atk', cast: 'cast', idle: 'idle', dead: 'dead' }[pose] || 'idle';
+  const name = POSE_ANIM[pose] || 'idle';
   const a = name === 'dead' && H.anims.dead ? H.anims.dead : H.anims[`${name}_${dir}`] || H.anims[`idle_${dir}`] || H.anims.walk_down;
   let f = 0;
   if (name === 'walk') f = Math.floor((b.walkT || 0) / a.ms) % a.n;
   else if (name === 'atk' || name === 'cast') f = Math.min(a.n - 1, Math.floor((1 - Math.max(0, b.poseT) / (name === 'atk' ? 0.22 : 0.3)) * a.n));
   let mirror = name !== 'dead' && dir === 'side' && fdx > 0;
+  // The frame it drew last, kept on it: the same look, row, frame and side (most frames of most fighters), drawn again
+  // without its key made and looked up; the kept frames' order (FRAMES_MAX) touched once in a while, not every draw.
+  const yv = yvIdOf(b), fc = b.fc;
+  let c;
+  if (fc && fc.yv === yv && fc.row === a.row && fc.f === f && fc.m === mirror && !fc.e.gone && (fc.e.pic || noDraw)) {
+    c = fc.e;
+    if (!noDraw && ++fc.n >= 30) { fc.n = 0; frames.delete(fc.k); frames.set(fc.k, c); }
+    b.lastKey = fc.k;
+    if (noDraw) return true;
+    return blitFighter(b, H, c, x, y, name, dir, mirror, alpha);
+  }
   let k = b.yvKey + '|' + a.row + '|' + f + (mirror ? 'm' : '');
   const last = b.lastKey && frames.has(b.lastKey) ? b.lastKey : lookAny.get(b.yvKey);
   // A frame missing in play: its look queued to be made (wantLook); meanwhile the last it showed.
-  let c = composeFrame(H, b, a, f, mirror, noDraw);
+  c = composeFrame(H, b, a, f, mirror, noDraw);
   if (c === false) return false;
   if (!c) {
     // Out of this frame's making time: the frame it showed last (made already), as it was.
@@ -12077,9 +12126,17 @@ function drawFighter(b, x, y, pose, alpha, noDraw = false) {
     mirror = !!c.m;
   }
   // (kept the longest of all: the frames drawn lately; FRAMES_MAX lets go of the least lately drawn)
-  else if (!noDraw) { frames.delete(k); frames.set(k, c); }
+  else {
+    if (!noDraw) { frames.delete(k); frames.set(k, c); }
+    // (kept on the body for the next draw: the frame it asked for, not a stand-in)
+    if (b.fc) { const o = b.fc; o.yv = yv; o.row = a.row; o.f = f; o.m = mirror; o.e = c; o.k = k; o.n = 0; }
+    else b.fc = { yv, row: a.row, f, m: mirror, e: c, k, n: 0 };
+  }
   b.lastKey = k;
   if (noDraw) return true;
+  return blitFighter(b, H, c, x, y, name, dir, mirror, alpha);
+}
+function blitFighter(b, H, c, x, y, name, dir, mirror, alpha) {
   const ctx = A.ctx;
   if (!shadowPic) {
     shadowPic = document.createElement('canvas');
@@ -12093,7 +12150,8 @@ function drawFighter(b, x, y, pose, alpha, noDraw = false) {
   }
   ctx.globalAlpha = alpha;
   const { cw, fx, fy } = c.box || { cw: H.cell[0], fx: H.foot[0], fy: H.foot[1] };
-  const [kx, ky] = kick(b), bx = Math.round(x + kx) - (mirror ? cw - fx : fx), by = Math.round(y + ky) - fy;
+  kick(b);
+  const kx = b.kx, ky = b.ky, bx = Math.round(x + kx) - (mirror ? cw - fx : fx), by = Math.round(y + ky) - fy;
   // 무기와 옷의 마법·공격 모션 (spellfx.js): 몸 뒤 부품은 몸 아래에, 앞 부품은 위에.
   drawMotionFx(ctx, b, b.cls.id, b.yv2, name, dir, mirror, x + kx, y + ky, 0, alpha);
   blit(ctx, c, bx, by);
@@ -13254,9 +13312,9 @@ async function startMuhan(cls, opts = {}) {
   for (const col of Object.values(A.SHOT_FX || {})) fxIds.add(col);
   loads.push(A.fxWarm(fxIds));
   await aiLooksReady();
-  if (seq !== startSeq) return false;
+  if (seq !== startSeq) return true;
   await Promise.all(loads);
-  if (seq !== startSeq) return false;
+  if (seq !== startSeq) return true;
   const stage = { id: 'muhan', name: '중앙무한장', war: def, terrain: 'war', level: 10, monsters: [], pages: [],
     intro: '무한장의 싸움방. 수행자들이 쉼 없이 겨루고 있다. 지켜보다가 "전투 참여"로 싸움에 낄 수 있다.' };
   pendingWar = { def, role: 'dps', side: 'atk', looks: sessionLooks, muhan: { town: opts.town || null, duel: opts.duel || null } };
@@ -13272,15 +13330,13 @@ function muhanSetup() {
   const ids = [0];
   const duel = pendingWar.muhan.duel; // (주말 토너먼트: muhanseason.js, one foe of the bracket)
   for (let i = 1; i <= (duel ? 1 : (window.__muhanDbg && window.__muhanDbg.n) || MUHAN.n); i++) ids.push(i); // (a test may ask fewer: 1, a 1:1)
-  const W = G.war = {
-    def, mode: 'muhan', muhan: true, town: pendingWar.muhan.town, teamIds: ids, role: 'dps', side: 'atk', t: 0, left: 1e9, over: false, score: ids.map(() => 0),
-    feed: [], ghosts: [], crates: [], zones: [], bodies: [], squads: [], nextId: 1, flow: new Map(), sndT: 0, shoutT: 0, fxN: 0, round: 1, gateDown: false,
-    map: { cols: mp.cols, rows: mp.rows, w: mp.w, h: mp.h, chunk: mp.chunk, ext: mp.ext, walk: Uint8Array.from(mp.walk.join(''), c => (c === '.' ? 1 : 0)) },
-    heroDmgK: 1, roleK: 1, thinkIdx: 0, lastCmd: ids.map(() => 0), cmdSaid: 0, events: [], calls: {},
+  const W = G.war = newWar(mp, {
+    def, mode: 'muhan', muhan: true, town: pendingWar.muhan.town, teamIds: ids, role: 'dps', side: 'atk', left: 1e9, score: ids.map(() => 0),
+    lastCmd: ids.map(() => 0), cmdSaid: 0, calls: {},
     looks: pendingWar.looks || {}, joined: false, run: { ko: 0, streak: 0, honor: 0, keys: 0 },
     mhWatch: [], mhPend: [], heroDot: null, mhEvt: null, mhGrudge: {}, duel: duel ? { ...duel, res: null } : null,
     mhStat: { styles: {}, act: {}, scenes: {}, hide: 0, burst: 0, burstHero: 0, dot: 0, dotHero: 0, dotTicks: 0, kite: 0, left: 0, came: 0, watchIn: 0, watchOut: 0, koBy: {}, heroKoBy: {} },
-  };
+  });
   G.bossDue = false;
   G.hunt = null;
   G.manual = true; // (game.js: every spell by hand)
