@@ -117,6 +117,8 @@ YEON_DECO = {
     'levi': {'shield': None},
     'nanami': {'weapon': None, 'wback': None},
 }
+# 칼을 옆으로 눕혀 드는 콜라보: 칼끝 방향의 아래 기울기 (x 1에 y)
+SIDEWAYS = {'levi': 0.35}
 # 칼몸이 아닌 연 픽셀(빛 번짐·휘두른 자국)의 색상 범위 (채도 0.3 이상)
 NOT_CORE = {'zangetsu': [(160, 240)], 'itachi': [(250, 335)], 'nanami': [(160, 240)]}
 
@@ -167,7 +169,15 @@ def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56):
             continue
         blade = np.zeros_like(sub)
         blade[pad:pad + ch, pad:pad + cw][m] = raw[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw][m]
-        decorate(blade, key, np.array([foot[0] + pad, foot[1] + pad - hero_h * 0.5]), 0.55)
+        anchor = np.array([foot[0] + pad, foot[1] + pad - hero_h * 0.5])
+        ax = axis(blade[..., 3] > 40, anchor) if key in SIDEWAYS else None
+        if ax:
+            # 칼끝을 바깥 옆으로 조금 아래 (입체기동: 위로 세워 들지 않고 옆으로, 2026-12-11 사용자)
+            hilt, _, d, L = ax
+            nd = np.array([1.0 if d[0] >= 0 else -1.0, SIDEWAYS[key]])
+            draw_weapon(blade, key, hilt, nd / np.hypot(*nd), L * 0.8)
+        else:
+            decorate(blade, key, anchor, 0.55)
         rest = rst.copy()
         rest[m] = 0
         lab, n = ndimage.label(rest[..., 3] > 0, np.ones((3, 3)))
