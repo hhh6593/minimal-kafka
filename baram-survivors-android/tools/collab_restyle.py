@@ -62,12 +62,13 @@ STYLES = {
     'megumin': [((15, 75), CRIMSON), ((75, 200), CRIMSON)],
     # (귀칼·조로 일륜도, 2026-12-11 사용자 "귀칼 칼들 너무 장난감같아, 조로도" → "여귀검사 도는 귀칼이랑 하나도 안어울려" → 신월태도 고름:
     #  손으로 찍은 굵고 곧은 도트 대신 연 「신월태도」(곧고 가는 일본도, 둥근 날밑, 끈 감은 손잡이)의 모양·명암·모션 그대로, 부분 색만 원작대로.
-    #  'trail' = 검은 외곽선에서 2px 넘게 떨어진 것(외곽선 없는 휘두른 흰 자국), 칼날 = 푸르스름한 무채, 손잡이 끈 = 검붉음, 날밑·손잡이 끝 = 금빛)
-    'tanjiro': [('trail', WATER_TRAIL), ((200, 260), BLACK_BLADE), ('gray', BLACK_BLADE), ((330, 20), BLACK_RED), ((20, 70), BLACK)],
-    'zenitsu': [('trail', YELLOW_TRAIL), ((200, 260), ZEN_BLADE), ('gray', ZEN_BLADE), ((330, 20), WHITE_WRAP), ((20, 70), GOLD)],
-    'rengoku': [('trail', FLAME), ((200, 260), FLAME_BLADE), ('gray', FLAME_BLADE), ((330, 20), CRIMSON), ((20, 70), FLAME)],
-    'shinobu': [('trail', BUTTERFLY), ((200, 260), SHINOBU_BLADE), ('gray', SHINOBU_BLADE), ((330, 20), INDIGO), ((20, 70), BUTTERFLY)],
-    'zoro': [('trail', GREEN), ((200, 260), BRIGHT_STEEL), ('gray', BRIGHT_STEEL), ((330, 20), WHITE_WRAP), ((20, 70), GOLD)],
+    #  → 그림자 검객의 영검 칼집·먹물 소용돌이로 ('ink' = 먹물 덩이 안쪽, 'lacquer' = 옻칠 칼집 몸: 조로만 흰 칼집)
+#  'trail' = 검은 외곽선에서 2px 넘게 떨어진 것(외곽선 없는 휘두른 흰 자국), 칼날 = 푸르스름한 무채, 손잡이 끈 = 검붉음, 날밑·손잡이 끝 = 금빛)
+    'tanjiro': [('ink', WATER_TRAIL), ('lacquer', BLACK), ('trail', WATER_TRAIL), ((200, 260), BLACK_BLADE), ('gray', BLACK_BLADE), ((330, 20), BLACK_RED), ((20, 70), BLACK)],
+    'zenitsu': [('ink', YELLOW_TRAIL), ('lacquer', BLACK), ('trail', YELLOW_TRAIL), ((200, 260), ZEN_BLADE), ('gray', ZEN_BLADE), ((330, 20), WHITE_WRAP), ((20, 70), GOLD)],
+    'rengoku': [('ink', FLAME), ('lacquer', BLACK), ('trail', FLAME), ((200, 260), FLAME_BLADE), ('gray', FLAME_BLADE), ((330, 20), CRIMSON), ((20, 70), FLAME)],
+    'shinobu': [('ink', BUTTERFLY), ('lacquer', BLACK), ('trail', BUTTERFLY), ((200, 260), SHINOBU_BLADE), ('gray', SHINOBU_BLADE), ((330, 20), INDIGO), ((20, 70), BUTTERFLY)],
+    'zoro': [('ink', GREEN), ('lacquer', WHITE_WRAP), ('trail', GREEN), ((200, 260), BRIGHT_STEEL), ('gray', BRIGHT_STEEL), ((330, 20), WHITE_WRAP), ((20, 70), GOLD)],
     'hakai': [((330, 40), INDIGO)],
     # (나나미 둔도, 2026-12-11 사용자 "나나미것도 같이": 도트 덧그림(짧고 뭉툭해 장난감 같던 것) 대신 환두대검의 곧고 넓은 칼 그대로,
     #  칼몸은 흰 천, 그 위에 성긴 땡땡이(DOTS), 손잡이는 검정, 휘두른 자국은 누런 금빛)
@@ -85,12 +86,15 @@ YEON_BASE = {
     'megumin': (340004, 'warrior'),   # 호박별단봉: 짙은 고리 머리의 구슬을 붉게 (업화가 깃든 지팡이·용랑제일봉은 머리 위로 너무 솟음; 등의 책 칸은 뺌)
     'hakai': (7100132, 'monk'),       # 용비제일권갑: 주먹에 감는 가는 권갑 (붉은 데 → 쪽빛; 푸른 맹독 권갑은 너무 부풀어 보였음)
     'kokusen': (70033, 'warrior'),    # 반룡곤: 사슬로 이은 마디 곤 (붉은 마디, 검은 쇠)
-    'nanami': (307128, 'warrior'),    # 현랑작두: 넓고 곧은 무딘 칼 (2026-12-11 사용자 "나나미것도": 환두대검은 끝이 뾰족하고 가늚; 흰 천에 땡땡이, 검은 손잡이)
+    'nanami': (307123, 'warrior'),    # 안시도: 짧고 가벼운 흰 칼 (2026-12-11 사용자 "나나미껀 무기가 짧고 가벼운 단검같은 포지션": 현랑작두는 너무 넓고 무거움)
+    # (예전: 307128 현랑작두: 넓고 곧은 무딘 칼 (2026-12-11 사용자 "나나미것도": 환두대검은 끝이 뾰족하고 가늚; 흰 천에 땡땡이, 검은 손잡이)
     'levi': (307188, 'warrior'),      # 현철흑도: 옆으로 쥔 곧은 칼, 오른손은 왼손 그림을 좌우로 뒤집어 (YEON_OFF, yeon_sheets)
     # 일본도 콜라보: 여귀검사의 도처럼 허리에 칼집을 차고 벨 때 뽑음 (2026-12-11 사용자 "착용모션이 이상한게 많아": 칼을 머리 위로 세워 듦)
     # (2026-12-11 사용자 "여귀검사 도는 귀칼이랑 하나도 안어울려": 신월태도 — 곧고 가는 일본도, 서기·걷기는 허리 칼집(wback))
-    'tanjiro': (320012, 'warrior'), 'zenitsu': (320012, 'warrior'), 'rengoku': (320012, 'warrior'),
-    'shinobu': (320012, 'warrior'), 'zoro': (320012, 'warrior'),
+    # (2026-12-11 사용자 "신월태도 검집이 싱크로율이 너무 낮는데": 그림자 검객의 영검 — 가는 검은 옻칠 칼집을 모든 방향에서 허리에 차고,
+    #  벨 때 뽑아 먹물 소용돌이를 그림; 소용돌이는 'ink' 갈래로 캐릭터 색 (탄지로 물, 젠이츠 번개 등))
+    'tanjiro': (802501, 'warrior'), 'zenitsu': (802501, 'warrior'), 'rengoku': (802501, 'warrior'),
+    'shinobu': (802501, 'warrior'), 'zoro': (802501, 'warrior'),
     'inosuke': (307188, 'warrior'),   # 쌍칼: 입체기동처럼 양손에 옆으로
     'tessaiga': (309171, 'warrior'),  # 큰 송곳니 칼: 참월처럼 등에 비스듬히
 }
@@ -319,7 +323,23 @@ def restyle(a, key):
     # (밝기를 그 갈래 안에서 조금 펴서: 바탕 무기마다 밝기 폭이 달라도 ramp 전체를 씀)
     dot_m = None
     for sel, ramp in rules:
-        if sel == 'trail':
+        if sel == 'ink':
+            # (외곽선보다 두꺼운 검은 덩이의 안쪽 = 먹물 자국: 가장자리에서 멀수록 밝게)
+            from scipy.ndimage import distance_transform_cdt
+            dark = on & (rgb.max(-1) < 0.06)
+            d = distance_transform_cdt(dark, metric='chessboard')
+            m = dark & (d >= 2)
+            if not m.any():
+                continue
+            l2 = np.clip(0.35 + d * 0.15, 0.1, 1.0)
+            xs = [p for p, _ in ramp]
+            tgt = np.stack([np.interp(l2, xs, [c[i] for _, c in ramp]) for i in range(3)], -1)
+            out[m] = tgt[m]
+            continue
+        if sel == 'lacquer':
+            # (외곽선만큼 짙지만 순흑은 아닌 무채색 = 옻칠 칼집 몸)
+            m = on & (rgb.max(-1) >= 0.04) & (rgb.max(-1) < 0.3) & (s < 0.18)
+        elif sel == 'trail':
             # (외곽선(아주 검은 픽셀)이 둘러싼 안쪽 = 칼몸; 그 밖에서 외곽선과 2px 넘게 떨어진 것 = 외곽선 없는 휘두른 자국)
             # (외곽선은 대각으로 이어진 곳이 많아 한 겹 불려 닫은 뒤 안을 채움)
             from scipy.ndimage import distance_transform_cdt, binary_fill_holes, binary_dilation
