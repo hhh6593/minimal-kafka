@@ -193,6 +193,8 @@ export const EGG_LOOKS = [
     hint: '"우두머리를 오백 번 쓰러뜨린 자의 어깨에는, 자락에 불꽃이 이는 흰 겉옷이 걸린다 하오."' },
   { key: 'bleach_l', name: '대장의 하오리', ids: ['9970015'], get: { key: 'reaper', need: 10 },
     hint: '"저승의 명부를 열 번 정복한 사신은, 자락에 검은 띠를 두른 흰 겉옷을 입는다네."' },
+  { key: 'hollow_l', name: '호로화 가면', ids: ['9970029'], get: { key: 'reaper', need: 30 },
+    hint: '"저승의 명부를 서른 번 정복한 사신의 얼굴에는, 한쪽에 붉은 줄이 그어진 흰 가면이 돋는다네."' },
   { key: 'frieren_l', name: '마법사의 흰 망토', ids: ['9970016'], get: { key: 'treasure', need: 100 },
     hint: '"보물을 쫓는 마법사는 금빛 가두리의 흰 망토를 두른다지."' },
   { key: 'corps', name: '귀살대 제복', ids: ['9970017'], get: { key: 'oni', need: 1000 },

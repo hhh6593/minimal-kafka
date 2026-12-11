@@ -57,6 +57,9 @@ LOOKS = {
     '9970026': ('hair', '870', '요리이치의 긴 머리', 'redblack'),         # 높게 묶은 머리: 붉은 기 도는 검정
     '9970027': ('armor', '7100003', '코쿠시보의 기모노', 'kokupurple'),   # 남자 기모노: 짙은 보랏빛
     '9970028': ('hair', '870', '코쿠시보의 묶은 머리', 'blackhair'),      # 높게 묶은 머리: 검정
+    # (2026-12-11 사용자 "호로화 가면도 있으면 좋을듯"): 환영두로의 영면A(804244, 흰 탈에 한쪽만 붉은 무늬 — 이치고 호로 가면과 같은 배치)
+    #  → 흰 바탕은 더 희게, 눈구멍은 검게, 붉은 무늬는 진홍으로 또렷이
+    '9970029': ('face', '804244', '호로화 가면', 'hollow'),
 }
 
 RAMPS = {
@@ -82,6 +85,7 @@ RAMPS = {
     'burgundy': [(0.0, (34, 6, 10)), (0.45, (96, 20, 26)), (0.8, (150, 36, 40)), (1.0, (200, 70, 66))],
     'redblack': [(0.0, (14, 4, 6)), (0.5, (48, 12, 14)), (1.0, (130, 36, 34))],
     'kokupurple': [(0.0, (18, 8, 28)), (0.45, (60, 26, 88)), (0.8, (110, 60, 150)), (1.0, (170, 120, 210))],
+    'hollow': [(0.0, (14, 14, 20)), (0.3, (150, 156, 172)), (0.6, (232, 236, 244)), (1.0, (255, 255, 255))],
     'crimson': [(0.0, (110, 0, 10)), (0.5, (200, 20, 30)), (1.0, (255, 110, 80))],
 }
 
@@ -347,6 +351,30 @@ def hair_split(cell, mode):
     return a.astype(np.uint8)
 
 
+def hollow(cell):
+    """호로 가면: 붉은 무늬는 진홍으로 남기고, 나머지 탈은 흰빛(어두운 눈구멍은 검게). 살빛(이마 위 머리)은 그대로."""
+    a = cell.astype(float)
+    m = (a[..., 3] > 0) & ~outline(a[..., :3]) & ~is_skin(a[..., :3])
+    h, sat = hue_sat(a[..., :3])
+    red = m & ((h < 20) | (h > 330)) & (sat > 0.45)
+    w = m & ~red
+    l = norm_l(lum(a[..., :3]), w)
+    a[w, :3] = ramp(l[w], RAMPS['hollow'])
+    lr = norm_l(lum(a[..., :3]), red)
+    a[red, :3] = ramp(lr[red], RAMPS['crimson'])
+    # (입은 모습엔 붉은 무늬가 몇 점뿐이라 호로 가면으로 안 읽힘: 원작처럼 탈의 왼쪽 3할 자리에 위아래로 붉은 줄 두 가닥을 탈 위에만)
+    ys, xs = np.nonzero(w)
+    if len(xs) and red.sum() < 6:
+        x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
+        W, H = x1 - x0 + 1, y1 - y0 + 1
+        if W >= 4 and H >= 4:
+            for cx in (x0 + int(W * 0.22), x0 + int(W * 0.36)):
+                for y in range(y0 + int(H * 0.15), y0 + int(H * 0.8) + 1):
+                    if w[y, cx]:
+                        a[y, cx, :3] = (200, 20, 30)
+    return a.astype(np.uint8)
+
+
 def transform(sheet, meta, how):
     cols, cw, ch, fx, fy = meta[1], meta[2], meta[3], meta[4], meta[5]
     arr = np.asarray(sheet.convert('RGBA')).copy()
@@ -374,6 +402,8 @@ def transform(sheet, meta, how):
                 out = corps(cell, (fx, fy), h)
             elif how in ('tipped', 'flamehair'):
                 out = hair_split(cell, how)
+            elif how == 'hollow':
+                out = hollow(cell)
             else:
                 out = recolor(cell, RAMPS[how], keep_skin=(how != 'black'))
             arr[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw] = out
@@ -400,6 +430,8 @@ def icon_of(src, how):
         return Image.fromarray(corps(im, None, 0))
     if how in ('tipped', 'flamehair'):
         return Image.fromarray(hair_split(im, how))
+    if how == 'hollow':
+        return Image.fromarray(hollow(im))
     return Image.fromarray(recolor(im, RAMPS[how], keep_skin=(how != 'black')))
 
 

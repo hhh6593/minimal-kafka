@@ -2966,8 +2966,13 @@ function fireSig(S, t) {
       addFx('g_tf_backho_claw', p.x + Math.cos(q) * R * 0.55, p.y + Math.sin(q) * R * 0.55 - 20, { ...o, scale: R * 1.05 / 230, rot: q, tint: 'grayscale(0.6) brightness(1.05) contrast(1.3)', delay: i * 0.07 }); });
     else if (S.draw === 'windscar') [0.3, 0.6, 0.9].forEach((f, i) =>
       addFx('g_tf_backho_claw', p.x + ux * L * f, p.y + uy * L * f - 16, { ...o, scale: TILE * S.w / 200, rot: ang - Math.PI / 4, tint: T_GOLD, delay: i * 0.08 }));
-    else if (S.draw === 'getsuga') [0.2, 0.5, 0.8].forEach((f, i) => // (검은 초승달이 차례로 앞으로: 연 k_v_rp_flash_l, 볼록한 쪽이 앞)
-      addFx('k_v_rp_flash_l', p.x + ux * L * f, p.y + uy * L * f - 20, { ...o, scale: TILE * S.w / 110, rot: ang + Math.PI, delay: i * 0.1, alpha: 1 - i * 0.15 }));
+    else if (S.draw === 'getsuga') { // (검은 초승달이 차례로 앞으로: 연 k_v_rp_flash_l, 볼록한 쪽이 앞)
+      // (2026-12-11 사용자 "월아천충은 색 안맞는데 그냥 만해 색으로": 푸르고 흰 시해 빛 대신 만해 천쇄참월 — 붉은 테 두른 칠흑 초승달.
+      //  붉게 물들인 것을 조금 크게 뒤에, 칠흑을 앞에 겹침)
+      const T_GRED = 'sepia(1) saturate(7) hue-rotate(-50deg) brightness(0.9)', T_GBLK = 'grayscale(1) brightness(0.12) contrast(2)';
+      [0.2, 0.5, 0.8].forEach((f, i) => { const gx = p.x + ux * L * f, gy = p.y + uy * L * f - 20, sc = TILE * S.w / 110;
+        addFx('k_v_rp_flash_l', gx, gy, { ...o, scale: sc * 1.15, rot: ang + Math.PI, tint: T_GRED, delay: i * 0.1, alpha: 1 - i * 0.15 });
+        addFx('k_v_rp_flash_l', gx, gy, { ...o, scale: sc * 0.95, rot: ang + Math.PI, tint: T_GBLK, delay: i * 0.1, alpha: 1 - i * 0.15 }); }); }
     else if (S.draw === 'zoltraak') { // 발밑 마법진에서 곧게 꿰뚫는 흰 빛줄기
       // (원작: 지팡이 끝에 작은 흰 술식이 번쩍이고, 가늘고 곧은 흰 빛줄기가 꿰뚫음. 2026-12-11 사용자 "더 이상해졌다": 큰 얼음 마법진·굵은 빛기둥을 버림.
       // 푸른 기 도는 흰 빛줄기(cs_zolt) 겹겹이, 지팡이 끝에 작은 흰 고리와 섬광)
