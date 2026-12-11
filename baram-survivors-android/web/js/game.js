@@ -29403,6 +29403,7 @@ window.__promoCeremony = (c, n) => promoCeremony([{ n, cls: CLASSES[c], ids: Obj
 // Test hooks (the career sim: a class played from an empty save, buying and making between hunts):
 // the save, wearing the best, the 전투력, the 필살기 key. Nothing calls these in play.
 window.__progress = () => progress;
+window.__toScreen = (x, y) => { const v = worldToScreen(x, y), r = canvas.getBoundingClientRect(); return v && [r.left + v[0] * r.width / canvas.width, r.top + v[1] * r.height / canvas.height]; }; // test: world → page (css px)
 // test: a class's 승급 up to n (its grounds marked done in this session's progress, not saved)
 window.__promoTo = (cls, n) => { const d = progress.byClass[cls] || (progress.byClass[cls] = {}); PROMOS[cls].forEach((pr, i) => { if (i < n) d[pr.at] = true; }); return promoOf(cls); };
 window.__saveProgress = () => saveJson('bs_progress', progress);
