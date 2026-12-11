@@ -53,7 +53,16 @@ AREAS = {
     'gn_shrine': ('Maps_1001.unity3d', 'chip_kow_guknesung_sunghwangdang', None),
     'gn_butcher': ('Maps_1001.unity3d', 'chip_kow_guknesung_butcher_shop', None),
     'gn_palace': ('Maps_1001.unity3d', 'chip_kow_guknesung_palace', None),
+    # 정파·사파의 본진 (2026-12-11, 사용자 "정파 사파 본진"): 정파의 무림맹은 연의 장안성 정전(kow_china_01_jangan_01_01_place1: 바둑판
+    # 바닥, 붉은 융단, 용 병풍 앞 옥좌), 국내성 동쪽 해자 안의 담장 두른 푸른 기와 전각으로 들어간다. 사파의 사도련은 연의
+    # 저승 오관대왕전(kow_hell_01_underworld_00_07_ogwandaewang: 검붉은 기둥, 검은 돌바닥, 핏빛 융단), 부여성 장터 남쪽 빈 가게의
+    # 가운데 칸으로 들어간다. 둘 다 사냥터·다른 마을이 쓰지 않는 맵.
+    'hall_jung': ('Maps_410001.unity3d', 'kow_china_01_jangan_01_01_place1', None),
+    'hall_sa': ('Maps_414001.unity3d', 'kow_hell_01_underworld_00_07_ogwandaewang', None),
 }
+# Tiles (the 연 map's own) kept blocked though open_ghosts opens the lump they are in: a thing drawn in the tiles stands there
+# (무림맹: the tall candle stands along the 융단, each in a lump with two tiles of an object not drawn).
+SHUT = {'hall_jung': [(c, r) for c in (18, 28) for r in range(22, 43, 4)]}
 # A big hub is cut into square pieces (the game draws and keeps only those near the screen): 국내성 is 3904x4608.
 CHUNK = {'gungnae': 1024}
 MINIMAP = {'buyeo': ('Minimaps.unity3d', 'kow_buyeo_01_00_market_m'), 'hanji': ('Minimaps_1010.unity3d', 'kow_map_coldland_town_m')}
@@ -73,6 +82,10 @@ FOLK = {
     'g_guide': {'still': 'baram_Unit_346'}, 'g_board': {'still': 'Baram_Unit_674'}, 'g_lady': {'still': 'baram_Unit_331'},
     'g_beggar': {'still': 'baram_Unit_201'}, 'g_spy': {'still': 'baram_Unit_362'}, 'g_baeksam': {'still': 'baram_Unit_318'},
     'g_king': {'still': 'baram_Unit_343'}, 'g_pguard': {'still': 'baram_Unit_340'},
+    # 본진 (Units_Npc): 무림맹주는 고원 장로(1109, 흰 수염에 지팡이), 맹의 호위는 중국경비대장(808), 제자는 혜천대사(826);
+    # 사도련주는 평등대왕(1091, 붉은 얼굴로 옥좌에 앉은), 련의 보초는 암흑왕의방보초(754), 살수는 자객(741)
+    'hj_master': {'still': 'Baram_Unit_1109'}, 'hj_guard': {'still': 'Baram_Unit_808'}, 'hj_monk': {'still': 'Baram_Unit_826'},
+    'hs_master': {'still': 'Baram_Unit_1091'}, 'hs_guard': {'still': 'Baram_Unit_754'}, 'hs_blade': {'still': 'Baram_Unit_741'},
 }
 
 # Each town, in its 연 maps' own pixels (before the crop): where its people stand (role → area, x, y, folk, name), the doors
@@ -90,11 +103,19 @@ TOWNS = {
             'clerk': ('buyeo', 1136, 1736, 'clerk', '알림판'),
             'guide': ('buyeo', 848, 1736, 'b_peddler', '장돌뱅이'),
             'hair': ('buyeo_jumak', 416, 276, 'b_hair', '소소'),
+            # 사도련주: 오관대왕의 옥좌 자리(연의 NPC_212822)
+            'side_sa': ('hall_sa', 832, 600, 'hs_master', '사도련주'),
         },
         # (the market's stalls: each door on the floor in front of a stall's middle)
         'doors': [('buyeo', 560, 448, 'buyeo_smithy', '대장간'), ('buyeo', 1472, 448, 'buyeo_armor', '갑옷점'),
                   ('buyeo', 704, 1024, 'buyeo_dress', '포목상'), ('buyeo', 1312, 1024, 'buyeo_shrine', '성황당'),
-                  ('buyeo', 704, 1568, 'buyeo_jumak', '주막')],
+                  ('buyeo', 704, 1568, 'buyeo_jumak', '주막'),
+                  # (사도련: 주막 옆 빈 가게, 가운데 칸 바닥. 겉보기엔 문 닫은 가게)
+                  ('buyeo', 1264, 1620, 'hall_sa', '사도련')],
+        # 사도련의 졸개들 (a word only)
+        'stalls': [('hall_sa', 704, 1100, 'hs_guard', '사도련 보초', ['볼일 없으면 썩 꺼져라.', '련주님 앞에선 고개를 숙여라.', '여기서 본 건 밖에 나가서 입도 뻥끗하지 마.']),
+                   ('hall_sa', 960, 1100, 'hs_guard', '사도련 보초', ['칼 맞기 싫으면 조용히 다녀.', '힘 있는 놈이 곧 법이다.']),
+                   ('hall_sa', 1040, 1500, 'hs_blade', '사도련 살수', ['오늘 밤 누군가는 눈을 못 뜨겠지.', '돈만 맞으면 누구든 베어 주지.', '정파 놈들 위선은 보기만 해도 속이 뒤집혀.'])],
         # (마을 길 점검 2026-12-05: 장터는 남문 하나로만 트여 있다. 다른 마을 가는 길도 장터 한가운데가 아니라 남문 안 길 양쪽에)
         'gates': [{'x': 960, 'y': 1850, 'tab': 'world_1', 'label': '남문', 'sub': '대륙 사냥터'},
                   {'x': 1200, 'y': 1776, 'tab': 'town:gungnae', 'label': '국내성 가는 길', 'sub': '마을'},
@@ -133,11 +154,15 @@ TOWNS = {
             'war': ('gn_palace', 688, 364, 'g_king', '고구려 왕'),
             'clerk': ('gungnae', 1936, 5628, 'g_board', '국내성 알림판'),
             'guide': ('gungnae', 1968, 6460, 'g_guide', '초보사냥터 도우미'),
+            # 무림맹주: 옥좌로 오르는 계단 아래(연의 SAFENPC_210011 조금 위)
+            'side_jung': ('hall_jung', 736, 628, 'hj_master', '무림맹주'),
         },
         'doors': [('gungnae', 2112, 4657, 'gn_smithy', '대장간'), ('gungnae', 2784, 6135, 'gn_armor', '갑옷점'),
                   ('gungnae', 2848, 5906, 'gn_dress', '포목상'), ('gungnae', 1504, 4947, 'gn_butcher', '푸줏간'),
                   ('gungnae', 2016, 5587, 'gn_jumak', '주막'), ('gungnae', 1552, 3691, 'gn_shrine', '성황당'),
-                  ('gungnae', 3712, 3723, 'gn_palace', '왕궁')],
+                  ('gungnae', 3712, 3723, 'gn_palace', '왕궁'),
+                  # (무림맹: 동쪽 해자 안, 담장을 두른 푸른 기와 전각의 문. 남문 안 수로 남쪽 전각은 관원과 의뢰 알림판이 선 관아라 피했다)
+                  ('gungnae', 4992, 5620, 'hall_jung', '무림맹')],
         # (마을 길 점검 2026-12-05: 길은 길 끝에, 다만 화면 가장자리의 메뉴·작은 지도·이름줄에 가리지 않게 가장자리에서 몇 칸 안쪽. 남문은 성문 아치를 나선 자리, 대륙은 동쪽 큰길 끝, 환상의 섬·부여성은 서쪽 두 길 끝,
         # 한지 마을은 왕궁 서쪽 북쪽 길 끝, 수련장은 광장 서쪽 담장 안 무도장 마당, 석상은 광장 한가운데)
         'gates': [{'x': 3712, 'y': 7600, 'tab': 'gungnae', 'label': '남문', 'sub': '국내성 사냥터'},
@@ -156,7 +181,11 @@ TOWNS = {
                    ('gn_palace', 480, 524, 'g_pguard', '왕궁 경비병', ['국내성 왕궁에 오신 걸 환영합니다.', '왕궁 안에선 소란을 삼가 주시기 바랍니다.']),
                    ('gn_palace', 896, 524, 'g_pguard', '왕궁 경비병', ['왕궁 안에선 소란을 삼가 주시기 바랍니다.']),
                    ('gn_palace', 480, 812, 'g_pguard', '왕궁 경비병', ['국내성 왕궁에 오신 걸 환영합니다.']),
-                   ('gn_palace', 896, 812, 'g_pguard', '왕궁 경비병', ['왕궁 안에선 소란을 삼가 주시기 바랍니다.'])],
+                   ('gn_palace', 896, 812, 'g_pguard', '왕궁 경비병', ['왕궁 안에선 소란을 삼가 주시기 바랍니다.']),
+                   # 무림맹: 계단 양옆의 호위(연의 중국경비대장 자리 NPC_210009·210010), 융단 곁의 제자
+                   ('hall_jung', 576, 652, 'hj_guard', '무림맹 호위무사', ['맹주님을 뵈러 왔소? 예를 갖추시오.', '맹 안에서는 칼을 뽑지 마시오.']),
+                   ('hall_jung', 896, 652, 'hj_guard', '무림맹 호위무사', ['요즘 사도련 무리가 부쩍 설친다더군.', '협의를 지키는 자라면 언제든 환영이오.']),
+                   ('hall_jung', 448, 1180, 'hj_monk', '무림맹 제자', ['아미타불. 먼 길 오셨습니다.', '수련은 하루도 거르면 안 된다고 배웠지요.', '맹주님께선 공을 세운 이를 잊지 않으십니다.'])],
         # the gate guards (연's 고구려 병사·경비대장 figures, war_g1·war_g2·war_cap1 of the build's units), standing
         'guards': [('gungnae', 3648, 7328, 'war_g1', '고구려 병사'), ('gungnae', 3808, 7328, 'war_g2', '고구려 병사'),
                    ('gungnae', 3888, 7280, 'war_cap1', '경비대장'),
@@ -333,6 +362,8 @@ def main():
             n = open_ghosts(walk, keep)
             if n:
                 print(f'{key}: opened {n} tiles under objects not drawn')
+            for c, r in SHUT.get(key, []):
+                walk[r - off[1] // T][c - off[0] // T] = False
         areas[key] = {'w': img.width, 'h': img.height, 'tile': T, 'cols': len(walk[0]), 'rows': len(walk)}
         if key in CHUNK:
             c = CHUNK[key]
