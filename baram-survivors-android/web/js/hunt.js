@@ -1,4 +1,4 @@
-import { hypot } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
+import { hypot, josa } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
 // 사냥 대개편 (design/hunt_overhaul.md): the hunting grounds' own rules, kept apart from game.js
 // as war.js is. game.js calls in where marked "사냥 기믹".
 //
@@ -675,7 +675,7 @@ function slamTick() {
   G.marks.push(mk);
   by.windup = mk.at;
   G.teleN = (G.teleN || 0) + 1;
-  if (G.t - (H.slamSaid || -99) > 30) { H.slamSaid = G.t; A.say(`${by.name || '정예'}이(가) 강타를 모읍니다. 붉은 칸에서 벗어나세요! (떨어지기 직전 질주: 간파)`, 'warn'); }
+  if (G.t - (H.slamSaid || -99) > 30) { H.slamSaid = G.t; A.say(`${josa(by.name || '정예', '이')} 강타를 모읍니다. 붉은 칸에서 벗어나세요! (떨어지기 직전 질주: 간파)`, 'warn'); }
   note('slam:' + shape);
 }
 /** A slam fell: the hero out of it by a 질주 just before (간파), or struck (game.js raidMarks). */
@@ -1185,7 +1185,7 @@ function kill(e) {
   if (e.camp) G.campKills = (G.campKills || 0) + 1;
   const g = H.goal;
   if (g && !g.over && g.kind === 'destroy' && e.goal === 'nest') goalStep(`${g.label.split(' ')[0]} 하나를 부쉈습니다!`);
-  if (g && !g.over && g.kind === 'elite' && e.goal === 'elite') goalStep(`${e.name}을(를) 쓰러뜨렸습니다!`);
+  if (g && !g.over && g.kind === 'elite' && e.goal === 'elite') goalStep(`${josa(e.name, '을')} 쓰러뜨렸습니다!`);
   if (g && !g.over && g.kind === 'streak' && g.ring && !e.goal && !e.kind) {
     // (judged where it stood: the ring drawn round the spot)
     const S = GOAL_TUNE.streak, R = g.ring, [cx, cy] = ringAt(R.at);
@@ -2153,7 +2153,7 @@ function goalTick(dt) {
         e.guardT = t + 1.5;
         g.grace = t + 6;
         A.floatText(e.x, e.y - 40, '놓쳤다!', '#ffd84a', true);
-        goalStep(`${e.name}을(를) 붙잡았지만 달아났습니다!`);
+        goalStep(`${josa(e.name, '을')} 붙잡았지만 달아났습니다!`);
       }
     } else if (e && !G.enemies.includes(e)) {
       g.target = null;
