@@ -386,6 +386,10 @@ def build_all(gear):
     # 익스플로전: 크게 피어오르는 불덩이 (Explosion03, Soluna Software, CC0) 둘을 겹쳐 더 크게
     ex = [black_to_alpha(a, 1.2) for a in grid(os.path.join(MO, 'explosion-effects-and-more/Explosion03.png'), 4, 4)]
     out['cs_explode'] = fit(ex, 200, up=1.0), 60, True, {}
+    # 칠 대 삼 (나나미): 맞은 자리를 겨누는 금빛 조준선 — PVFX Foundry telegraphs/lock-on-reticle (nerijs, CC0), 도트 그대로 두 배
+    ret = grid(os.path.join(MO, 'pvfx-reticle/lock-on-reticle.png'), 8, 2, 12)
+    ret = nearest([gmap(a, GOLD) for a in ret], 2)
+    out['cs_reticle'] = fit(ret, 96, up=1.0), 60, False, {}
     return out
 
 

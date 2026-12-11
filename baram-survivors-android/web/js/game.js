@@ -2935,14 +2935,16 @@ function fireSig(S, t) {
   if (S.draw) { // (전용 기술은 재사용 대기가 길어 그림 예산을 따지지 않음: 다른 기술 그림에 밀려 안 보이던 것)
     // (2026-12-11 사용자 "게임 스타일이랑 안 어울리는 이펙트": 외부 고해상도 그림 대신 연 원본 이펙트를 원작 색으로 물들여 씀.
     //  만화경 사륜안만 연에 닮은 것이 없어 외부 그림 그대로)
-    const o = { must: true, tint: null, anchor: 'mid' }, L = TILE * (S.len || S.r || 1), R = TILE * (S.r || 1); // (연 그림은 제 꼭짓점(ax, ay)에 걸리므로 가운데로 놓음)
+    const o = { must: true, tint: null, anchor: 'mid', solid: true }, L = TILE * (S.len || S.r || 1), R = TILE * (S.r || 1); // (연 그림은 제 꼭짓점(ax, ay)에 걸리므로 가운데로 놓음)
     const T_YELLOW = 'hue-rotate(-165deg) saturate(1.6) brightness(1.15)', T_STEEL = 'grayscale(0.85) brightness(1.15)', T_GOLD = 'sepia(1) saturate(3.5) hue-rotate(-8deg) brightness(1.1)';
     const T_WHITE = 'grayscale(1) brightness(1.5)', T_RED = 'hue-rotate(75deg) saturate(2.2)', T_BLUE = 'hue-rotate(-120deg) saturate(1.4)', T_GREEN = 'hue-rotate(-75deg) saturate(1.5)';
     const T_PURPLE = 'hue-rotate(75deg) saturate(1.3)', T_SILVER = 'grayscale(1) brightness(1.25)', T_BLACK = 'saturate(0.35) brightness(0.55) contrast(1.3)';
     const T_ICE = 'sepia(1) hue-rotate(170deg) saturate(3.5) brightness(1.15)';
     // (물의 호흡: 2026-12-11 사용자 "전사 전체기 연기 모션을 베껴쓰는": 전사 필살기 돌격명령의 k_w_tarok을 빼고, 앞쪽으로 휘감아 베는 물결 둘)
-    if (S.draw === 'water') [0, 1].forEach(i => addFx('cs_water', p.x + ux * R * (0.45 + i * 0.25), p.y + uy * R * (0.45 + i * 0.25) - 20,
+    if (S.draw === 'water') { [0, 1].forEach(i => addFx('cs_water', p.x + ux * R * (0.45 + i * 0.25), p.y + uy * R * (0.45 + i * 0.25) - 20,
       { ...o, scale: R * (1.0 - i * 0.2) / 120, rot: ang + (i ? 0.5 : -0.3), flip: !!i, delay: i * 0.14 }));
+      // (2026-12-11 사용자 "탄지로 생생유전": 물결 베기 끝에 물의 용이 감아 오르며 고리로 터짐 — 연 g_roaring_dragon 원색 그대로)
+      addFx('g_roaring_dragon', p.x + ux * R * 0.7, p.y + uy * R * 0.7 - 30, { ...o, scale: R * 1.5 / 420, delay: 0.22 }); }
     else if (S.draw === 'thunder') { const d = TILE * (S.dash || S.len);
       addFx('o_m_jeondo', x0 + ux * d / 2, y0 + uy * d / 2 - 20, { ...o, scale: d / 290, rot: ang, tint: T_YELLOW });
       addFx('o_m_jeondo', x0 + ux * d / 2, y0 + uy * d / 2 - 20, { ...o, scale: d / 290, rot: ang, tint: T_YELLOW, delay: 0.2 });
@@ -2974,7 +2976,11 @@ function fireSig(S, t) {
       addFx('k_r_dance', cx, cy, { ...o, scale: R * 1.1 / 55, rot: ang + Math.PI / 2, tint: T_GREEN, delay: 0.15 }); }
     else if (S.draw === 'purgatory') { // 연옥: 돌진한 길에 불 범이 달려가고 불길이 남으며, 끝에서 불꽃 초승달로 벰
       const d = TILE * (S.dash || S.len);
-      addFx('k_cl_tiger', x0 + ux * d * 0.5, y0 + uy * d * 0.5 - 24, { ...o, scale: d / 230, rot: ang + Math.PI });
+      // (2026-12-11 사용자 "렌고쿠 불꽃 용 느낌": 돌진 길을 불꽃 용이 머리부터 달려 나감 — 연 k_v_l_firedragon_l(머리가 왼쪽),
+      //  오른쪽으로 갈 땐 뒤집고 돌려 머리가 앞으로·배가 아래로)
+      const rf = ux >= 0;
+      addFx('k_v_l_firedragon_l', x0 + ux * d * 0.55, y0 + uy * d * 0.55 - 24, { ...o, scale: d * 1.15 / 283, rot: rf ? ang : ang + Math.PI, flip: rf });
+      addFx('k_u_l_dragonhead', x0 + ux * (d + TILE * 0.4), y0 + uy * (d + TILE * 0.4) - 28, { ...o, scale: TILE * S.w / 90, rot: rf ? ang : ang + Math.PI, flip: rf, delay: 0.3 });
       for (let i = 0; i < 5; i++) { const f = (i + 0.5) / 5;
         addFx('k_m_quake', x0 + ux * d * f, y0 + uy * d * f - 14, { ...o, scale: 0.8, delay: 0.05 + i * 0.05 }); }
       addFx('k_cl_acumen', x0 + ux * (d + TILE * 0.5), y0 + uy * (d + TILE * 0.5) - 24, { ...o, scale: TILE * S.w / 80, rot: ang, delay: 0.25 });
@@ -3001,10 +3007,14 @@ function fireSig(S, t) {
       hits.slice(0, 6).forEach((e, i) => { for (let j = 0; j < (S.hits || 1); j++) addFx('k_mk_bung', e.x + (j - 1) * 8, e.y - 22 - j * 6, { ...o, scale: 0.9, delay: 0.15 + i * 0.05 + j * 0.09 }); });
     }
     else if (S.draw === 'ratio') { // 칠삼분할: 맞은 적의 7:3 자리를 가르는 금빛 금, 그 자리를 내리치는 한 방
-      const nx = -uy, ny = ux, r = TILE * 0.9, cx = t.x + nx * r * 0.4, cy = t.y + ny * r * 0.4 - 20;
-      addFx('o_md_cross9', t.x, t.y - 20, { ...o, scale: r * 2.6 / (362 * 0.62), rot: ang + Math.PI / 2, tint: T_GOLD });
-      addFx('k_mk_pointlight', cx, cy, { ...o, scale: 0.6, tint: T_GOLD, delay: 0.15 }); // (전사 타력광풍의 k_w_chohon 대신, 칠 대 삼 자리에 금빛 섬광)
-      later(0.15, () => { G.shake = Math.max(G.shake || 0, 0.3); });
+      // (칠삼분할: 맞은 적의 칠 대 삼 자리를 겨눠 내리침)
+      // (2026-12-11 사용자 "금빛 균열이랑 조준선 합치면": 칠 대 삼 자리에 금빛 조준선(cs_reticle, PVFX CC0)이 맞춰지고, 내리친 자리에 금빛 균열(xe_crack))
+      // (조준은 몸의 칠 대 삼 자리 — 발밑이 아닌, 머리에서 3할 내려온 곳. 크기는 몸에 맞춤)
+      const bh = t.m ? t.m.h * (t.scale || 1) : 56, rx = t.x, ry = t.y - bh * 0.7;
+      addFx('cs_reticle', rx, ry, { ...o, scale: Math.max(1.3, bh * 1.5 / 80) });
+      addFx('xe_crack', rx, ry, { ...o, scale: Math.max(0.8, bh * 1.4 / 150), delay: 0.3 });
+      addFx('k_mk_pointlight', rx, ry, { ...o, scale: 0.6, tint: T_GOLD, delay: 0.3 });
+      later(0.3, () => { G.shake = Math.max(G.shake || 0, 0.3); });
     }
     else if (S.draw === 'blackflash') { addFx('k_cl_blood', t.x, t.y - 22, { ...o, scale: 1.4, tint: T_RED }); addFx('cs_black', t.x, t.y - 20, { ...o, scale: 0.7, delay: 0.1 }); }
     else if (S.draw === 'fuuma' && M.fx.o_r_swaefly) {
@@ -25069,7 +25079,7 @@ function addFx(id, x, y, o = {}) {
   const skip = FX_LEAD[id] || 0;
   G.fxs.push({ uid: ++fxUid, id, x, y, t: skip - (o.delay || 0), life, scale: o.scale || 1, rot: o.rot || 0,
     follow: o.follow, anchor: o.anchor || 'center', big: area > 120000, mv: o.mv, flip: o.flip, tint: o.tint, skip, fadeIn: skip ? 0.2 : 0,
-    alpha: o.alpha, on: o.on, path: o.mv && o.path, mech: o.mech }); // (o.alpha: an AI fighter's picture, see-through: war.js aiAlpha)
+    alpha: o.alpha, on: o.on, path: o.mv && o.path, mech: o.mech, solid: o.solid }); // (o.solid: 진하게 — drawFx; o.alpha: an AI fighter's picture, see-through: war.js aiAlpha)
   // (o.path: 투사체 성격 — the way a flying picture goes, flyAt)
   return life;
 }
@@ -25107,6 +25117,26 @@ function fxFrame(d, t, loop) {
  * as large as its frames): bb stays in the cell's own pixels, so it is drawn the same size.
  */
 let fxScaleLog = null; // test (tools/fx_drawscale.json): the largest canvas pixels a cell pixel each sheet is drawn at
+// Whether a sheet's empty space is see-through (true) or black (false), looked at once per sheet
+// on a small copy (o.solid needs it: a black backed picture laid down as it is shows a black box).
+const fxSeeMemo = new WeakMap();
+function fxSeeThrough(pic) {
+  let v = fxSeeMemo.get(pic);
+  if (v !== undefined) return v;
+  v = false;
+  try {
+    const W = 48, H = 48, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(pic, 0, 0, W, H);
+    const d = x.getImageData(0, 0, W, H).data;
+    // (테두리만 비어 있고 칸 안이 검은 시트도 있어, 불투명한 검은 점이 얼마나 되는지로 봄)
+    let blk = 0;
+    for (let j = 0; j < d.length; j += 4) if (d[j + 3] > 200 && d[j] + d[j + 1] + d[j + 2] < 40) blk++;
+    v = blk < W * H * 0.08;
+  } catch (e) { v = false; }
+  fxSeeMemo.set(pic, v);
+  return v;
+}
+
 function fxBlit(c, pic, f, i, dx, dy, k, sid, kv = k) {
   const sh = f.src ? M.fx[f.src] : f, bb = sh.bb, at = sh.at, b4 = i * 4;
   if (fxScaleLog && sid) { const T = c.getTransform(), q = hypot(T.a, T.b) * k, key = f.src || sid; if (!(fxScaleLog[key] >= q)) fxScaleLog[key] = q; }
@@ -25177,6 +25207,14 @@ function drawFx(id, x, y, t, scale, rot, anchor, loop, flip, tint) {
   const dy = f.ax !== undefined && anchor !== 'mid' ? oy - f.ay * kv + (anchor === 'bottom' ? 0 : 14) : oy + (anchor === 'bottom' ? -h : -h / 2);
   // Only the part of the cell that shows (tools/fx_trim.py): most of a cell is empty, and every
   // pixel drawn is blended.
+  // (o.solid, 콜라보 전용기 2026-12-11 사용자 "이펙트가 너무 옅은거 아님?": 빛을 더하는(lighter) 연 그림은 밝은 땅에서 색이 바래 보여,
+  //  한 번 제 색 그대로 깔고 그 위에 빛을 더함)
+  //  검은 바탕 그림(번개, 폭렬 등)은 제 색으로 깔면 검은 네모가 보여, 빛을 한 번 더 더함
+  if (f.add && fxCur && fxCur.solid) {
+    if (fxSeeThrough(pic)) ctx.globalCompositeOperation = op0;
+    fxBlit(ctx, pic, f, i, dx, dy, k, id, kv);
+    ctx.globalCompositeOperation = 'lighter';
+  }
   fxBlit(ctx, pic, f, i, dx, dy, k, id, kv);
   if (fxDrawLog && fxCur) fxLogDraw(f, i, dx, dy, k, kv, x, y, turn, rot, flip);
   if (turn) {
