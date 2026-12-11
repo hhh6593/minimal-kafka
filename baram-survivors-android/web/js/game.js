@@ -6778,7 +6778,7 @@ function mastered(cls) {
 }
 
 function stats(skill) {
-  return skillStats(skill.id, skill.lv, G.passives);
+  return skillStats(skill.id, skill.lv, heroPass());
 }
 
 /** The hero's damage multiplier right now. */
@@ -6805,6 +6805,7 @@ function might() {
   const f9 = G.cls.id === 'poet' && SKILLS.p_banhyang && SKILLS.p_banhyang.full9;
   if (f9 && G.player.hp >= G.player.maxHp * f9.at && promoOf('poet') >= 9) k *= 1 + f9.k;
   if (G.danger && G.danger.t > 0) k *= perilMarkK().dmg; // 위험의 각인 (PERIL.mark): a 위험도 hunt only
+  if (G.paths) k *= 1 + pathOn('dmg') + (G.player.hp < G.player.maxHp * 0.5 ? pathOn('rage') : 0); // 갈림길
   if (G.under) k *= G.under.dealt; // 사냥터 권장 전투력 (HUNT_REC): under it, weaker blows
   return k;
 }
@@ -10734,6 +10735,7 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   if (from && from.m && dangerNow()) taken = Math.min(taken, p.maxHp * DANGER.blow) * perilMarkK().guard; // (위험의 각인)
   if (G.under) taken *= G.under.taken; // 사냥터 권장 전투력 (HUNT_REC): under it, a harder bite
   if (G.affix && G.affix.dmg && from && from.m) taken *= G.affix.dmg; // 이번 주의 땅
+  if (G.paths) taken *= 1 + pathOn('taken'); // 갈림길 (질풍, 불괴)
   if (G.buffs.shield > G.t) taken = Math.max(1, taken / 2);
   // 장비 성향: 방어 a point, 밸런스 (a blow of a monster or a fighter, not a red floor)
   if (p.style && from && !pierce && !G.teleHit) taken *= (1 - p.style.tank * STYLE.tank.taken) * (p.style.balance ? 1 - STYLE.balance.taken : 1);
@@ -10958,7 +10960,8 @@ function hurtEnemy(e, dmg, push = null) {
     * (G.hunt ? Hunt.takeK(e) * (own ? Hunt.react(e) : 1) : 1) // 사냥 기믹: 그로기, 폭주, 속성 반응
     * (own ? titleDmg(e) : 1) // 칭호 (titles.js: 레이드, 쟁, 대항전, 통합 대항전의 피해)
     * (own && !e.war ? 1 + codexRunK().dmg : 1) // 요괴 도감 (codex.js: 그 지역 사냥터에서만)
-    * (own && !G.procHitting ? traitHit(e) : 1); // 직업 특성 (data.js CLASS_TRAIT: 투지·연타·저주 각인·뚝딱)
+    * (own && !G.procHitting ? traitHit(e) : 1) // 직업 특성 (data.js CLASS_TRAIT: 투지·연타·저주 각인·뚝딱)
+    * (own && G.paths ? 1 + (e.kind === 'boss' || e.kind === 'mini' || e.kind === 'champ' ? pathOn('elite') : pathOn('mob')) : 1); // 갈림길 (일격)
   // 몬스터 역할 '방패': a blow from the side it guards (the hero there) is half stopped — from beside, behind, or while it reels, whole
   if (e.kind === 'boss' && e.openT > G.t) dmg *= BOSS_MOVE.openK; // 보스 허점 (bossMove)
   // 몬스터 종류 확장 '갑주': every blow cut (any side), each blow a crack — at ROLE.armored.cracks the armour is gone
@@ -11965,6 +11968,7 @@ function rollMats(e) {
     const dz = dangerNow();
     if (n && dz && Math.random() < dz.rew - 1) n++; // 위험도: richer spoils
     if (n && G.affix && G.affix.mats) n = Math.floor(n * G.affix.mats + Math.random()); // 이번 주의 땅 (기대값 n×배수)
+    if (n && G.paths && Math.random() < pathOn('mats')) n++; // 갈림길 (재물)
     for (let i = 0; i < n; i++) G.drops.push({ x: e.x + (i - n / 2) * 14, y: e.y + 6, kind: 'mat', mat: id });
   }
 }
@@ -11983,6 +11987,7 @@ function killEnemy(e) {
   const at = G.enemies.indexOf(e);
   if (at < 0) return;
   G.kills++;
+  if (G.paths && !G.dead) { const lc = pathOn('leech'); if (lc) G.player.hp = Math.min(G.player.maxHp, G.player.hp + G.player.maxHp * lc * healK()); } // 갈림길 (혈풍)
   codexKill(e); // 요괴 도감 (codex.js)
   if (G.hunt) Hunt.kill(e); // 사냥 기믹: 토벌도
   if (G.endEnd) Hunt.sweepKill(e); // 사냥 기믹: 소탕's spoils
@@ -14394,7 +14399,7 @@ function tkNear(tx, ty, r) {
 /** A utility skill's blow (its `hit`, grown as a spell's dmg grows: +15% a 단, 힘). */
 function tkHit(def, skill) {
   // (기술 크기 상한: 반경이 상한에 걸려 덜 자란 만큼 — data.js AREA_CAP, areaK)
-  const ak = def.radius && skill.id && SKILLS[skill.id] === def ? skillStats(skill.id, skill.lv || 1, G.passives).areaK || 1 : 1;
+  const ak = def.radius && skill.id && SKILLS[skill.id] === def ? skillStats(skill.id, skill.lv || 1, heroPass()).areaK || 1 : 1;
   return (def.hit || 0) * Math.pow(1.15, (skill.lv || 1) - 1) * (1 + 0.1 * (G.passives.power || 0)) * ak;
 }
 /** A looping picture kept for `life` seconds at (x, y) (or on the hero, follow). */
@@ -24450,6 +24455,7 @@ function gainXp(v) {
     if (p.lvl % 5 === 0) G.lvMark = true;
     if (p.lvl % 10 === 0) emote('grind', p);
     if (p.lvl % 10 === 0 && !G.war && G.party && G.party.length) later(0.8, () => mateSay('hunt.lvup')); // (대사 은행: a companion's word on it)
+    if (PATH_AT.includes(p.lvl) && G.hunt && !G.war && !G.stage.raid && !G.training) G.pathDue = (G.pathDue || 0) + 1; // 갈림길
     // Party members join at levels 3, 9 and 15, as D2 Survivors' mercenaries do.
     const joinAt = [3, 9, 15].indexOf(p.lvl);
     if (joinAt >= 0) {
@@ -24637,11 +24643,13 @@ function nextChoice() {
   G.pendingLevels--;
   const first = G.firstCard, tune = G.tuneCard;
   G.tuneCard = false;
-  const picks = drawCards();
+  const fork = G.pathDue > 0 && !first;
+  if (fork) G.pathDue--;
+  const picks = fork ? pathCards() : drawCards();
   if (!picks.length) picks.push({ type: 'heal' }, { type: 'gold' });
   // 사냥 기믹: only a pick with something new in it (a new spell, a 계승, a 정비 pick) stops the
   // hunt; a pick of raises only is taken as the 자동 선택 would, named in the feed.
-  const stop = !G.hunt || first || tune || Hunt.stops(picks);
+  const stop = !G.hunt || first || tune || fork || Hunt.stops(picks);
   if (tune && G.hunt) G.rerolls++; // 정비: a free deal again
   if (G.pace) { G.pace.cards++; if (stop) G.pace.manual++; }
   G.choosing = true;
@@ -24682,8 +24690,14 @@ function nextChoice() {
       name = ps.name;
       text = ps.desc;
       tag = `Lv ${o.lv}`;
+    } else if (o.type === 'path') {
+      const x = PATHS.find(v => v.id === o.id);
+      icon = itemIcon(M.items[x.icon] ? x.icon : 'p_power');
+      name = x.name;
+      text = x.desc;
+      tag = '갈림길';
+      b.classList.add('path');
     } else if (o.type === 'heal') {
-      icon = itemIcon('heal');
       name = '회복';
       text = '체력 50 회복';
       tag = '';
@@ -24717,6 +24731,7 @@ $('#lv-reroll').onclick = () => {
   if (!G || !G.choosing || !G.rerolls) return;
   G.rerolls--;
   G.pendingLevels++;
+  if ([...document.querySelectorAll('#choices .choice')].some(b => b._card && b._card.type === 'path')) G.pathDue = (G.pathDue || 0) + 1; // (갈림길 다시 뽑기: 길 셋 그대로 다시)
   G.choosing = false;
   G.redeal = true;
   nextChoice();
@@ -24736,7 +24751,7 @@ $('#lv-banish').onclick = () => {
 
 /** A card's name, for the feed. */
 function cardName(o) {
-  return o.type === 'skill' ? skillName(o.id, o.lv) : o.type === 'passive' ? PASSIVES[o.id].name : o.type === 'heal' ? '회복' : '전';
+  return o.type === 'skill' ? skillName(o.id, o.lv) : o.type === 'passive' ? PASSIVES[o.id].name : o.type === 'path' ? PATHS.find(v => v.id === o.id).name : o.type === 'heal' ? '회복' : '전';
 }
 
 /**
@@ -24755,6 +24770,30 @@ const SIGNATURE = { rogue: 'r_stealth' };
 // their own — and the 자동 선택 took them for a caster's step (3): a 도적 went into 하월·사휘도 on 뇌진주 alone, 70 a second, and fell
 // in a minute. A 도적's striking dash is an attack.)
 const cardAttack = d => !SUPPORT_KINDS.has(d.kind) || (d.kind === 'blink' && d.dmg > 0 && (G.cls.id === 'rogue' || G.cls.id === 'reaper'));
+// ---------------------------------------------------------------- 갈림길
+// (2026-12-11 게임성 점검: 카드가 매판 같은 길로만 흘러 빌드 선택이 없었음) At Lv 8 and Lv 22 of a hunting ground the cards are three
+// 길 instead: each changes how the hunt is fought for the rest of it (G.paths), and the two taken never repeat in a hunt.
+const PATHS = [
+  { id: 'storm', name: '폭풍의 길', desc: '기술 범위와 사거리 크게 늘어남 (공력 3단만큼), 주는 피해 -5%', area: 3, dmg: -0.05, icon: 'p_area' },
+  { id: 'blade', name: '일격의 길', desc: '정예와 우두머리에게 주는 피해 +40%, 무리에게 -10%', elite: 0.4, mob: -0.1, icon: 'p_power' },
+  { id: 'gale', name: '질풍의 길', desc: '기술이 훨씬 빨리 돌아옴 (지력 3단만큼), 받는 피해 +10%', haste: 3, taken: 0.1, icon: 'p_haste' },
+  { id: 'iron', name: '불괴의 길', desc: '받는 피해 -25%, 최대 체력 +20%, 주는 피해 -10%', taken: -0.25, hp: 0.2, dmg: -0.1, icon: 'p_armor' },
+  { id: 'blood', name: '혈풍의 길', desc: '처치마다 체력 0.5% 회복, 체력이 절반 아래면 주는 피해 +30%', leech: 0.005, rage: 0.3, icon: 'p_life' },
+  { id: 'fortune', name: '재물의 길', desc: '전 +30%, 재료가 더 자주 나옴, 주는 피해 -5%', gold: 0.3, mats: 0.3, dmg: -0.05, icon: 'coin' },
+];
+const PATH_AT = [8, 22];
+const pathOn = k => { let v = 0; for (const x of G.paths || []) v += x[k] || 0; return v; };
+/** The passives with a 길's own (폭풍: 공력, 질풍: 지력), for skillStats. */
+function heroPass() {
+  if (!G.paths || !G.paths.length) return G.passives;
+  return G.passCache && G.passCache.src === G.passives ? G.passCache.v : (G.passCache = { src: G.passives, v: { ...G.passives, area: (G.passives.area || 0) + pathOn('area'), haste: (G.passives.haste || 0) + pathOn('haste') } }).v;
+}
+function pathCards() {
+  const taken = new Set((G.paths || []).map(x => x.id)), pool = PATHS.filter(x => !taken.has(x.id));
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  return pool.slice(0, 3).map(x => ({ type: 'path', id: x.id }));
+}
+
 function cardScore(o) {
   const p = G.player, low = p.hp < p.maxHp * 0.45;
   const attacks = G.skills.filter(s => cardAttack(SKILLS[s.id])).length;
@@ -24791,6 +24830,7 @@ function cardScore(o) {
     return base + (low && (o.id === 'life' || o.id === 'armor') ? 6 : 0) - (o.lv - 1) * 0.4;
   }
   if (o.type === 'heal') return low ? 15 : 1;
+  if (o.type === 'path') return 20 + Math.random() * 5 + (o.id === 'iron' && low ? 5 : 0);
   return 0.5;
 }
 function bestCard(picks) {
@@ -24826,7 +24866,15 @@ function choose(o) {
       G.player.hp += 20;
     }
   } else if (o.type === 'heal') heal(50, true);
-  else G.gold += 100;
+  else if (o.type === 'path') {
+    const x = PATHS.find(v => v.id === o.id);
+    (G.paths = G.paths || []).push(x);
+    G.passCache = null;
+    if (x.hp) { G.player.maxHp = Math.round(G.player.maxHp * (1 + x.hp)); G.player.hp = Math.round(G.player.hp * (1 + x.hp)); }
+    audio.play('levelup');
+    banner(x.name);
+    say(`${josa(x.name, '을', '를')} 걷습니다: ${x.desc}`, 'sys');
+  } else G.gold += 100;
   if (G.hunt && Hunt.cardBonus(o)) lootFeed(`카드 무게: ${cardName(o)} +1`); // 사냥 기믹: past Lv 20, two steps
   $('#levelup').hidden = true;
   G.choosing = false;
@@ -24987,7 +25035,7 @@ function resultsHTML(style, huntGold) {
     if (g) out.push(`<div class="r-next"><small>다음 목표</small> ${g.text}</div>`);
     $('#go-goal').hidden = !g && !nc;
   } catch (e) { /* the goal is a hint only */ }
-  out.push(`<div class="r-skills">${G.skills.map(s => skillName(s.id, s.lv)).join(', ')}</div>`);
+  out.push(`<div class="r-skills">${G.paths && G.paths.length ? `<b>${G.paths.map(x => x.name).join(', ')}</b>, ` : ''}${G.skills.map(s => skillName(s.id, s.lv)).join(', ')}</div>`);
   return out.join('');
 }
 
@@ -25132,7 +25180,7 @@ function bankGold() {
   // 쉬고 온 기운 (townWelcome): a hunting ground's 전, the next few hunts after a long time away
   const rest = progress.rested > 0 && G.hunt && !G.training && !G.war && G.gold > 0 ? 1 + LOGIN.rest.k : 1;
   if (rest > 1) { progress.rested--; say(`쉬고 온 기운: 전 +${Math.round(LOGIN.rest.k * 100)}% (남은 판 ${progress.rested})`, 'sys'); }
-  G.gold = Math.round(G.gold * rest * (G.affix && G.affix.gold || 1) * pactReward() * (G.danger && G.danger.t > 0 ? G.danger.rew : 1) * titleNow('gold') * (G.meal && G.meal.gold ? 1 + G.meal.gold : 1)); // 규약, 위험도, 칭호 (사냥터만), 주막 상차림
+  G.gold = Math.round(G.gold * rest * (G.affix && G.affix.gold || 1) * (G.paths ? 1 + pathOn('gold') : 1) * pactReward() * (G.danger && G.danger.t > 0 ? G.danger.rew : 1) * titleNow('gold') * (G.meal && G.meal.gold ? 1 + G.meal.gold : 1)); // 규약, 위험도, 칭호 (사냥터만), 주막 상차림
   progress.gold = (progress.gold || 0) + G.gold;
   saveJson('bs_progress', progress);
 }
