@@ -2927,7 +2927,7 @@ function drawMap(ctx, camX, camY) {
     }
     return arenaPaint(g, R, x0, y0, VW, VH, im => arenaBms.get(im) || A.images[im]); // (넓은 사냥터: the joined halves)
   });
-  abyssDraw(ctx, G, A.TILE); // 심연 개편: 닫힌 결계(붉은 빛의 벽 = 닫힌 칸)·봉인석 고리
+  abyssDraw(ctx, G, A.TILE, camX, camY, A.VW(), A.VH()); // 심연 개편: 닫힌 결계(붉은 빛의 벽 = 닫힌 칸)·봉인석 고리
   if (window.__dbgHunt && window.__dbgHunt.walls) {
     const VW = A.VW(), VH = A.VH();
     ctx.fillStyle = 'rgba(255,0,0,0.3)';

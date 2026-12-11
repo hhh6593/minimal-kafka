@@ -120,34 +120,73 @@ export function goalSpots(G, kind) {
   return null;
 }
 
-/** Over the ground (world px): the shut gate as a wall of red light, the runes' and seals' rings. */
-export function abyssDraw(ctx, G, TILE) {
+/** The gate's tiles by column (its glow's alpha goes by x alone: one path a column), made once. */
+function gateCols(R) {
+  if (R.gate.cols) return R.gate.cols;
+  const by = new Map();
+  for (const c of R.gate.tiles) {
+    const x = c % R.map.cols;
+    let l = by.get(x);
+    if (!l) by.set(x, (l = []));
+    l.push(Math.floor(c / R.map.cols));
+  }
+  return (R.gate.cols = [...by].map(([x, ys]) => ({ x, ys })));
+}
+/** Over the ground (world px): the shut gate as a wall of red light, the runes' and seals' rings. vx, vy, vw, vh: the view
+ *  (world px; the tiles out of it are skipped — left out, all are drawn). */
+export function abyssDraw(ctx, G, TILE, vx = -1e9, vy = -1e9, vw = 2e9, vh = 2e9) {
   const R = G && G.arena;
   if (!R) return;
-  const t = G.t;
+  const t = G.t, vx1 = vx + vw, vy1 = vy + vh;
   if (R.gate && (!R.gate.open || t - R.gate.at < 1.2)) {
-    const fade = R.gate.open ? 1 - (t - R.gate.at) / 1.2 : 1;
+    const fade = R.gate.open ? 1 - (t - R.gate.at) / 1.2 : 1, cols = gateCols(R);
     ctx.save();
-    for (const c of R.gate.tiles) {
-      const x = (c % R.map.cols) * TILE, y = Math.floor(c / R.map.cols) * TILE;
+    // the fill: a column's tiles in one path (they share its alpha); the bars: every tile's in one path, one stroke
+    ctx.fillStyle = '#7a0606';
+    let any = false;
+    for (const { x: tx, ys } of cols) {
+      const x = tx * TILE;
+      if (x + TILE < vx || x > vx1) continue;
+      ctx.beginPath();
+      let n = 0;
+      for (const ty of ys) { const y = ty * TILE; if (y + TILE < vy || y > vy1) continue; ctx.rect(x, y, TILE, TILE); n++; }
+      if (!n) continue;
+      any = true;
       ctx.globalAlpha = fade * (0.45 + 0.15 * Math.sin(t * 5 + x * 0.05));
-      ctx.fillStyle = '#7a0606';
-      ctx.fillRect(x, y, TILE, TILE);
+      ctx.fill();
+    }
+    if (any) {
+      ctx.beginPath();
+      for (const { x: tx, ys } of cols) {
+        const x = tx * TILE;
+        if (x + TILE < vx || x > vx1) continue;
+        for (const ty of ys) {
+          const y = ty * TILE;
+          if (y + TILE < vy || y > vy1) continue;
+          for (let k = 6; k < TILE; k += 12) { ctx.moveTo(x + k, y + 2); ctx.lineTo(x + k, y + TILE - 2); }
+        }
+      }
       ctx.globalAlpha = fade * 0.9;
       ctx.strokeStyle = '#ff3a2a';
       ctx.lineWidth = 2;
-      for (let k = 6; k < TILE; k += 12) { ctx.beginPath(); ctx.moveTo(x + k, y + 2); ctx.lineTo(x + k, y + TILE - 2); ctx.stroke(); }
+      ctx.stroke();
     }
     ctx.restore();
   }
   const W = G.war;
-  // (피의 제단: 붉은 허공·붉은 바닥 위에서 붉은 예고 칸이 묻히지 않게, 내리칠 칸마다 노란 테두리 — 그린 칸 = 맞는 칸)
+  // (피의 제단: 붉은 허공·붉은 바닥 위에서 붉은 예고 칸이 묻히지 않게, 내리칠 칸마다 노란 테두리 — 그린 칸 = 맞는 칸; 보이는 칸만, 한 번의 stroke)
   if (W && G.marks && G.marks.length) {
     ctx.save();
     ctx.strokeStyle = '#ffd23a';
     ctx.lineWidth = 2;
     ctx.globalAlpha = 0.85;
-    for (const m of G.marks) if (!m.done && m.tiles) for (const [x, y] of m.tiles) ctx.strokeRect(x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4);
+    ctx.beginPath();
+    for (const m of G.marks) if (!m.done && m.tiles) for (const [x, y] of m.tiles) {
+      const px = x * TILE, py = y * TILE;
+      if (px + TILE < vx || px > vx1 || py + TILE < vy || py > vy1) continue;
+      ctx.rect(px + 2, py + 2, TILE - 4, TILE - 4);
+    }
+    ctx.stroke();
     ctx.restore();
   }
   if (W && W.abyssSeal) {
