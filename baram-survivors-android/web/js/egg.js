@@ -102,7 +102,7 @@ export const EGG_COLLAB = [
   // 이 멋진 세계에 축복을! (마법 지팡이)
   collab('megumin', '메구밍의 지팡이', "GM천마천사장", 'explosion', 'power', { key: 'ult', need: 100 },
     '"필살기를 백 번 터뜨린 자는, 하루 한 번 크게 터뜨리고 쓰러진다는 마법사의 지팡이를 얻는다지. 폭렬!"'),
-  collab('hakai', '아카자의 파괴살 권갑', '불멸용비권갑', 'compass', 'haste', { key: 'fist', need: 3000 },
+  collab('hakai', '아카자의 파괴살 권갑', '앵화월도9성', 'compass', 'haste', { key: 'fist', need: 3000 },
     '"맨주먹의 격투가로 삼천을 쓰러뜨리면, 푸른 불꽃이 이는 권갑이 주먹에 감긴다지. 발밑에 눈꽃 같은 나침반이 펼쳐지면 사방을 연달아 친다더군."'),
   // 원피스
   collab('zoro', '와도 이치몬지', '앵화월도9성', 'onigiri', 'power', { key: 'sword', need: 5000 },

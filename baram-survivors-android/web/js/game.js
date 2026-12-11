@@ -2943,7 +2943,8 @@ function fireSig(S, t) {
     else if (S.draw === 'spin') addFx('cs_spin', p.x, p.y - 16, { ...o, scale: TILE * S.r * 2 / 150 });
     else if (S.draw === 'amaterasu') { // 만화경 사륜안이 눈앞에서 번쩍이고 (붉은 바람개비), 맞은 적마다 검은 불꽃이 붙음 (아래 dot)
       addFx('cs_sharingan', p.x, p.y - 74, { ...o, scale: 0.55 });
-      hits.slice(0, 5).forEach((e, i) => addFx('cs_amaterasu', e.x, e.y - 18, { ...o, scale: 1, delay: 0.25 + i * 0.04 }));
+      addFx('cs_amaterasu', t.x, t.y - 18, { ...o, scale: 1.2, delay: 0.25 });
+      hits.filter(e => e !== t).slice(0, 4).forEach((e, i) => addFx('cs_amaterasu', e.x, e.y - 18, { ...o, scale: 1, delay: 0.3 + i * 0.04 }));
     }
     else if (S.draw === 'compass') { // 술식전개 파괴살 나침: 발밑에 펼쳐지는 푸른 눈꽃 나침반, 둘레의 적마다 연달아 주먹 자국
       addFx('cs_compass', p.x, p.y - 4, { ...o, scale: TILE * S.r * 2 / 150 });

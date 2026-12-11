@@ -23,6 +23,7 @@ PALS = {
     'rengoku': {'Y': (255, 226, 80), 'O': (246, 136, 24), 'R': (206, 36, 28), 'r': (170, 30, 30), 'y': (255, 214, 140), 'W': (244, 240, 232)},
     'shinobu': {'B': (40, 52, 96), 'b': (70, 86, 140), 'P': (150, 80, 200), 'G': (60, 190, 150), 'g': (30, 120, 96), 'V': (170, 110, 220)},
     'levi': {},
+    'hakai': {'N': (30, 36, 70), 'n': (52, 62, 110), 'B': (40, 120, 240), 'b': (20, 60, 170), 'C': (130, 220, 255), 'c': (200, 245, 255), 'w': (255, 255, 255)},
     'itachi': {'S': (92, 98, 112), 's': (160, 166, 180), 'W': (200, 196, 186)},
     'tessaiga': {'F': (255, 254, 248), 'f': (222, 214, 196), 'h': (170, 158, 136),
                  'B': (30, 32, 52), 'b': (226, 224, 216)},
@@ -185,11 +186,22 @@ ITACHI = [
     "..........................",
 ]
 
+# 아카자 파괴살 권갑: 주먹에 감은 검푸른 천, 손등 마디에 푸른 불꽃 테 (짧게, 주먹 크기).
+HAKAI = [
+    "..............bb....",
+    "...........bBBCCb...",
+    "NnNnNnNnNnBBCCcCCb..",
+    "nNnNnNnNnNBCcwwcCCb.",
+    "NnNnNnNnNnBBCCcCCb..",
+    "...........bBBCCb...",
+    "..............bb....",
+]
+
 # 날밑(손잡이가 끝나고 칼날이 시작하는 곳) 가운데 칸: 바탕 무기의 날밑 자리에 이 칸을 맞춤 (collab_restyle.decorate)
-GUARD = {'zoro': 12, 'rengoku': 11, 'shinobu': 10, 'levi': 10, 'nanami': 11, 'itachi': 12, 'tanjiro': 13, 'zenitsu': 13, 'inosuke': 12, 'zangetsu': 11, 'tessaiga': 12}
+GUARD = {'zoro': 12, 'rengoku': 11, 'shinobu': 10, 'levi': 10, 'nanami': 11, 'itachi': 12, 'hakai': 10, 'tanjiro': 13, 'zenitsu': 13, 'inosuke': 12, 'zangetsu': 11, 'tessaiga': 12}
 
 SPRITES = {'tanjiro': TANJIRO, 'zenitsu': ZENITSU, 'inosuke': INOSUKE,
-           'zangetsu': ZANGETSU, 'tessaiga': TESSAIGA, 'frieren': FRIEREN, 'megumin': MEGUMIN, 'nanami': NANAMI, 'zoro': ZORO, 'rengoku': RENGOKU, 'shinobu': SHINOBU, 'levi': LEVI, 'itachi': ITACHI}
+           'zangetsu': ZANGETSU, 'tessaiga': TESSAIGA, 'frieren': FRIEREN, 'megumin': MEGUMIN, 'nanami': NANAMI, 'zoro': ZORO, 'rengoku': RENGOKU, 'shinobu': SHINOBU, 'levi': LEVI, 'itachi': ITACHI, 'hakai': HAKAI}
 
 
 def sprite(key):
