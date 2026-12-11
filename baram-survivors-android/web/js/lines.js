@@ -8,6 +8,7 @@
 //  - Pairs ("A|B"): one says, the other answers; the town's chats and groups are made of them.
 // Cheap: a line is picked when someone speaks (seconds apart), never a frame; the lists are split once, when first asked.
 import { CLASSES, STAGES, RAIDS } from './data.js';
+import { pick, batchim, particle as utilParticle } from './util.js';
 import { GEAR } from './avatar.js';
 import { AI_TITLES } from './titles.js';
 import { TOWN_LINES } from './lines_town.js';
@@ -63,7 +64,6 @@ function sources() {
   };
   return SRC;
 }
-const rnd = a => a[(Math.random() * a.length) | 0];
 let nameFn = null, heroWord = '나그네';
 /** Hooks from the game: how a passer-by is named (war.js aiName), how the hero is called (its class's name). */
 export function initLines(o = {}) { if (o.name) nameFn = o.name; if (o.hero) heroWord = o.hero; }
@@ -74,36 +74,29 @@ function slotValue(k, who, ctx) {
   if (ctx && ctx[k] != null) return ctx[k];
   const S = sources(), cid = who && (who.cid || (who.cls && who.cls.id));
   switch (k) {
-    case 'name': case 'foe': return nameFn ? nameFn() : rnd(FALLBACK_NAMES);
+    case 'name': case 'foe': return nameFn ? nameFn() : pick(FALLBACK_NAMES);
     case 'hero': return heroWord;
-    case 'item': return rnd(cid && S.items[cid] && S.items[cid].length ? S.items[cid] : S.all);
-    case 'map': return rnd(S.maps);
-    case 'boss': return rnd(S.bosses);
-    case 'raid': return rnd(S.raids);
-    case 'mob': return rnd(S.mobs);
-    case 'title': return rnd(S.titles);
-    case 'class': return rnd(S.classes);
-    case 'guild': return rnd(GUILD_NAMES);
-    case 'town': return rnd(S.towns);
-    case 'money': return rnd(S.money);
+    case 'item': return pick(cid && S.items[cid] && S.items[cid].length ? S.items[cid] : S.all);
+    case 'map': return pick(S.maps);
+    case 'boss': return pick(S.bosses);
+    case 'raid': return pick(S.raids);
+    case 'mob': return pick(S.mobs);
+    case 'title': return pick(S.titles);
+    case 'class': return pick(S.classes);
+    case 'guild': return pick(GUILD_NAMES);
+    case 'town': return pick(S.towns);
+    case 'money': return pick(S.money);
     case 'point': return '거점';
   }
   return '';
 }
-/** Does a word end in a final consonant (and is it ㄹ)? Digits are read as Korean numbers. */
-function batchim(word) {
-  const ch = word.charCodeAt(word.length - 1);
-  if (ch >= 0xac00 && ch <= 0xd7a3) { const f = (ch - 0xac00) % 28; return f ? (f === 8 ? 'l' : 'y') : ''; }
-  if (ch >= 48 && ch <= 57) return '0136780'.includes(word[word.length - 1]) ? (word.endsWith('1') || word.endsWith('7') || word.endsWith('8') ? 'l' : 'y') : '';
-  return '';
-}
+/** The particle after a slot (util.js's batchim·particle; the forms util.js does not know — 이랑·랑, 나, 이에요·예요, 이야, 다, 이면·면 — from this table). */
 function particle(word, form) {
   const p = JOSA[form];
   if (!p) return form;
-  const b = batchim(word);
-  if (form === '으로' || form === '로') return b === 'y' ? '으로' : '로';
-  return b ? p[0] : p[1];
+  return UTIL_FORMS.has(form) ? utilParticle(word, form) : batchim(word) ? p[0] : p[1];
 }
+const UTIL_FORMS = new Set(['이', '가', '을', '를', '은', '는', '과', '와', '으로', '로', '아', '야', '이나', '이다']);
 const SLOT_RE = /\{([a-z]+)(?::([가-힣]+))?\}/g;
 /** A row with its slots filled (who: the speaker, for its class's gear; ctx: values the caller knows). */
 export function fill(t, who, ctx) {
