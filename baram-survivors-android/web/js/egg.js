@@ -61,11 +61,11 @@ export const EGG_SIG = {
   purgatory: { name: '염의 호흡 오의, 연옥', shape: 'line', len: 7, w: 2.4, k: 4.8, cd: 9, dash: 4, draw: 'purgatory', fx: [], shout: '연옥!',
     buff: { kind: 'power', k: 0.3, dur: 6, say: '마음을 불태워라!' } }, // (베고 나서 6초 동안 힘 +30%)
   sting: { name: '충의 호흡, 접무 장난', shape: 'target', r: 1.0, k: 1.4, cd: 3, draw: 'sting', fx: [],
-    dot: { k: 0.5, n: 6, every: 0.5, fx: 'cs_sting', tint: null } }, // (찌른 자리의 독: 3초 동안 여섯 번)
+    dot: { k: 0.5, n: 6, every: 0.5, fx: 'g_poison_purple', scale: 0.5 } }, // (찌른 자리의 독: 3초 동안 여섯 번)
   spin: { name: '회전 베기', shape: 'ring', r: 2.2, k: 2.0, hits: 2, cd: 5, draw: 'spin', fx: [],
     buff: { kind: 'speed', k: 0.35, dur: 4 } }, // (입체기동: 4초 동안 발이 빨라짐)
   amaterasu: { name: '만화경 사륜안, 아마테라스', shape: 'target', r: 1.2, k: 1.2, cd: 8, draw: 'amaterasu', fx: [], shout: '아마테라스.',
-    dot: { k: 0.8, n: 10, every: 0.5, fx: 'cs_amaterasu' } }, // (눈이 번쩍이고, 맞은 적에 검은 불꽃이 5초 동안 붙어 태움)
+    dot: { k: 0.8, n: 10, every: 0.5, fx: 'k_ab_darkburst', scale: 0.4, tint: 'saturate(0.35) brightness(0.55) contrast(1.3)' } }, // (눈이 번쩍이고, 맞은 적에 검은 불꽃이 5초 동안 붙어 태움)
   fuuma: { name: '풍마수리검 회전 베기', shape: 'ring', r: 2.6, k: 2.8, cd: 5, draw: 'fuuma', fx: [] },
   tuna: { name: '참치 내려치기', shape: 'target', r: 1.4, k: 2.2, cd: 4, fx: [['k_mk_quake', 0.9, BLUE]], shout: '참치!' },
 };

@@ -2922,50 +2922,63 @@ function fireSig(S, t) {
   if (S.dash) { const n = Math.min(S.dash, S.len); const tx = Math.round(p.tx + ux * n), ty = Math.round(p.ty + uy * n); if (free(tx, ty)) leapTo(tx, ty); }
   // 원작 기술 모양의 그림 (tools/collab_fx.py: CC0 효과 팩을 원작 색으로 물들인 시트 cs_*, 풍마수리검은 연의 묵마수리검이 날아갔다 돌아옴)
   if (S.draw) { // (전용 기술은 재사용 대기가 길어 그림 예산을 따지지 않음: 다른 기술 그림에 밀려 안 보이던 것)
-    const o = { must: true, tint: null }, L = TILE * (S.len || S.r || 1);
-    if (S.draw === 'water') addFx('cs_water', p.x + ux * TILE * S.r * 0.5, p.y + uy * TILE * S.r * 0.5 - 18, { ...o, scale: TILE * S.r / 170, rot: ang });
-    else if (S.draw === 'thunder') { const d = TILE * (S.dash || S.len); addFx('cs_thunder', x0 + ux * d / 2, y0 + uy * d / 2 - 20, { ...o, scale: d / 200, rot: ang }); addFx('cs_bolthit', x0 + ux * d, y0 + uy * d - 50, { ...o, scale: 1, delay: 0.08 }); }
-    else if (S.draw === 'beast') [0, 1, 2, 3].forEach(i => { const q = ang + i * Math.PI / 2 + 0.4, R = TILE * S.r * 0.6; // (둘레 네 방향 난도질)
-      addFx('cs_beast', p.x + Math.cos(q) * R, p.y + Math.sin(q) * R - 20, { ...o, scale: 0.9, rot: q, delay: i * 0.07 }); });
-    else if (S.draw === 'windscar') addFx('cs_wind', p.x + ux * L / 2, p.y + uy * L / 2 - 12, { ...o, scale: L / 300, rot: ang });
-    else if (S.draw === 'getsuga') addFx('cs_getsuga', p.x + ux * 30, p.y + uy * 30 - 20, { ...o, scale: 1.1, rot: ang, mv: [ux * (L - 30), uy * (L - 30), 0.7] });
+    // (2026-12-11 사용자 "게임 스타일이랑 안 어울리는 이펙트": 외부 고해상도 그림 대신 연 원본 이펙트를 원작 색으로 물들여 씀.
+    //  만화경 사륜안만 연에 닮은 것이 없어 외부 그림 그대로)
+    const o = { must: true, tint: null, anchor: 'mid' }, L = TILE * (S.len || S.r || 1), R = TILE * (S.r || 1); // (연 그림은 제 꼭짓점(ax, ay)에 걸리므로 가운데로 놓음)
+    const T_YELLOW = 'hue-rotate(-165deg) saturate(1.6) brightness(1.15)', T_STEEL = 'grayscale(0.85) brightness(1.15)', T_GOLD = 'sepia(1) saturate(3.5) hue-rotate(-8deg) brightness(1.1)';
+    const T_WHITE = 'grayscale(1) brightness(1.5)', T_RED = 'hue-rotate(75deg) saturate(2.2)', T_BLUE = 'hue-rotate(-120deg) saturate(1.4)', T_GREEN = 'hue-rotate(-75deg) saturate(1.5)';
+    const T_PURPLE = 'hue-rotate(75deg) saturate(1.3)', T_SILVER = 'grayscale(1) brightness(1.25)', T_BLACK = 'saturate(0.35) brightness(0.55) contrast(1.3)';
+    const T_ICE = 'sepia(1) hue-rotate(170deg) saturate(3.5) brightness(1.15)';
+    if (S.draw === 'water') addFx('k_w_tarok', p.x + ux * R * 0.5, p.y + uy * R * 0.5 - 18, { ...o, scale: R * 1.2 / 155, rot: ang });
+    else if (S.draw === 'thunder') { const d = TILE * (S.dash || S.len);
+      addFx('o_m_jeondo', x0 + ux * d / 2, y0 + uy * d / 2 - 20, { ...o, scale: d / 290, rot: ang, tint: T_YELLOW });
+      addFx('o_m_jeondo', x0 + ux * d / 2, y0 + uy * d / 2 - 20, { ...o, scale: d / 290, rot: ang, tint: T_YELLOW, delay: 0.2 });
+      addFx('k_x_cl_thunder_1', x0 + ux * d, y0 + uy * d - 40, { ...o, scale: 0.42, delay: 0.08 }); }
+    else if (S.draw === 'beast') [0, 1, 2, 3].forEach(i => { const q = ang + i * Math.PI / 2 + 0.4;
+      addFx('g_tf_backho_claw', p.x + Math.cos(q) * R * 0.55, p.y + Math.sin(q) * R * 0.55 - 20, { ...o, scale: R * 0.7 / 230, rot: q, tint: T_STEEL, delay: i * 0.07 }); });
+    else if (S.draw === 'windscar') [0.3, 0.6, 0.9].forEach((f, i) =>
+      addFx('g_tf_backho_claw', p.x + ux * L * f, p.y + uy * L * f - 16, { ...o, scale: TILE * S.w / 200, rot: ang - Math.PI / 4, tint: T_GOLD, delay: i * 0.08 }));
+    else if (S.draw === 'getsuga') [0.2, 0.5, 0.8].forEach((f, i) => // (검은 초승달이 차례로 앞으로: 연 k_v_rp_flash_l, 볼록한 쪽이 앞)
+      addFx('k_v_rp_flash_l', p.x + ux * L * f, p.y + uy * L * f - 20, { ...o, scale: TILE * S.w / 110, rot: ang + Math.PI, delay: i * 0.1, alpha: 1 - i * 0.15 }));
     else if (S.draw === 'zoltraak') { // 발밑 마법진에서 곧게 꿰뚫는 흰 빛줄기
       addFx('ca_moon', p.x, p.y - 4, { ...o, scale: 0.9 });
-      addFx('cs_zolt', p.x + ux * L / 2, p.y + uy * L / 2 - 22, { ...o, scale: L / 300, rot: ang, delay: 0.1 });
-    } else if (S.draw === 'explosion') { // 맞은 자리에 붉은 마법진이 퍼지고, 크게 터짐
-      const R = TILE * S.r;
-      addFx('cs_circle_r', t.x, t.y, { ...o, scale: R * 2 / 120 });
-      addFx('cs_explode', t.x, t.y - R * 0.35, { ...o, scale: R * 2.2 / 94, delay: 0.3 });
-      later(0.3, () => { G.shake = Math.max(G.shake || 0, 0.6); });
+      addFx('o_md_cross9', p.x + ux * L / 2, p.y + uy * L / 2 - 22, { ...o, scale: L / (362 * 0.62), rot: ang, tint: T_WHITE, delay: 0.1 });
+    } else if (S.draw === 'explosion') { // 맞은 자리에 붉은 불 마법진이 그려지고, 크게 터짐
+      addFx('y_hwaryong', t.x, t.y - 10, { ...o, scale: R * 2 / 260 });
+      addFx('k_a_bomb', t.x, t.y - R * 0.3, { ...o, scale: R * 2.2 / 280, delay: 0.45 });
+      later(0.45, () => { G.shake = Math.max(G.shake || 0, 0.6); });
     }
-    else if (S.draw === 'onigiri') { const cx = p.x + ux * TILE * 1.5, cy = p.y + uy * TILE * 1.5 - 20; addFx('cs_slash3', cx, cy, { ...o, scale: TILE * S.r / 110, rot: ang }); addFx('cs_slash3', cx, cy, { ...o, scale: TILE * S.r / 110, rot: ang + Math.PI / 2, delay: 0.12 }); }
-    else if (S.draw === 'purgatory') { // 연옥: 돌진한 길을 따라 불길이 차례로 솟고, 끝에서 큰 불꽃 초승달로 벰 (cs_fireup, cs_flameslash)
-      const d = TILE * (S.dash || S.len), n = 7;
-      for (let i = 0; i < n; i++) { const f = (i + 0.5) / n, sd = (i % 2 ? 1 : -1) * TILE * 0.35;
-        addFx('cs_fireup', x0 + ux * d * f - uy * sd, y0 + uy * d * f + ux * sd - 22, { ...o, scale: 0.8 + 0.25 * (i % 3), delay: i * 0.04 }); }
-      addFx('cs_flameslash', x0 + ux * (d + TILE * 0.6), y0 + uy * (d + TILE * 0.6) - 22, { ...o, scale: TILE * S.w / 110, rot: ang, delay: 0.22 });
-      later(0.22, () => { G.shake = Math.max(G.shake || 0, 0.35); });
+    else if (S.draw === 'onigiri') { const cx = p.x + ux * TILE * 1.4, cy = p.y + uy * TILE * 1.4 - 20;
+      addFx('k_r_dance', cx, cy, { ...o, scale: R * 1.1 / 55, rot: ang, tint: T_GREEN });
+      addFx('k_r_dance', cx, cy, { ...o, scale: R * 1.1 / 55, rot: ang + Math.PI / 2, tint: T_GREEN, delay: 0.15 }); }
+    else if (S.draw === 'purgatory') { // 연옥: 돌진한 길에 불 범이 달려가고 불길이 남으며, 끝에서 불꽃 초승달로 벰
+      const d = TILE * (S.dash || S.len);
+      addFx('k_cl_tiger', x0 + ux * d * 0.5, y0 + uy * d * 0.5 - 24, { ...o, scale: d / 230, rot: ang + Math.PI });
+      for (let i = 0; i < 5; i++) { const f = (i + 0.5) / 5;
+        addFx('k_m_quake', x0 + ux * d * f, y0 + uy * d * f - 14, { ...o, scale: 0.8, delay: 0.05 + i * 0.05 }); }
+      addFx('k_cl_acumen', x0 + ux * (d + TILE * 0.5), y0 + uy * (d + TILE * 0.5) - 24, { ...o, scale: TILE * S.w / 80, rot: ang, delay: 0.25 });
+      later(0.25, () => { G.shake = Math.max(G.shake || 0, 0.35); });
     }
-    else if (S.draw === 'sting') [0, 1, 2].forEach(i => addFx('cs_sting', t.x + (i - 1) * 6, t.y - 22 - i * 4, { ...o, scale: 1, delay: i * 0.07 }));
-    else if (S.draw === 'spin') addFx('cs_spin', p.x, p.y - 16, { ...o, scale: TILE * S.r * 2 / 150 });
-    else if (S.draw === 'amaterasu') { // 만화경 사륜안이 눈앞에서 번쩍이고 (붉은 바람개비), 맞은 적마다 검은 불꽃이 붙음 (아래 dot)
+    else if (S.draw === 'sting') [0, 1, 2].forEach(i => addFx('k_r_flysword', t.x + (i - 1) * 8, t.y - 22 - i * 4, { ...o, scale: 1.4, rot: ang, tint: T_PURPLE, delay: i * 0.07 }));
+    else if (S.draw === 'spin') { addFx('k_mk_feint', p.x, p.y - 12, { ...o, scale: R * 2 / 80, tint: T_SILVER });
+      [0, 1, 2].forEach(i => addFx('k_r_ult', p.x + Math.cos(ang + i * 2.1) * R * 0.5, p.y + Math.sin(ang + i * 2.1) * R * 0.5 - 20, { ...o, scale: 1.2, rot: ang + i * 2.1, tint: T_SILVER, delay: i * 0.08 })); }
+    else if (S.draw === 'amaterasu') { // 만화경 사륜안이 머리 위에서 번쩍이고, 맞은 적에 검은 불꽃 (아래 dot)
       addFx('cs_sharingan', p.x, p.y - 74, { ...o, scale: 0.55 });
-      addFx('cs_amaterasu', t.x, t.y - 18, { ...o, scale: 1.2, delay: 0.25 });
-      hits.filter(e => e !== t).slice(0, 4).forEach((e, i) => addFx('cs_amaterasu', e.x, e.y - 18, { ...o, scale: 1, delay: 0.3 + i * 0.04 }));
+      addFx('k_ab_darkburst', t.x, t.y - 26, { ...o, scale: 0.55, tint: T_BLACK, delay: 0.25 });
+      hits.filter(e => e !== t).slice(0, 4).forEach((e, i) => addFx('k_ab_darkburst', e.x, e.y - 26, { ...o, scale: 0.45, tint: T_BLACK, delay: 0.3 + i * 0.04 }));
     }
-    else if (S.draw === 'compass') { // 술식전개 파괴살 나침: 발밑에 펼쳐지는 푸른 눈꽃 나침반, 둘레의 적마다 연달아 주먹 자국
-      addFx('cs_compass', p.x, p.y - 4, { ...o, scale: TILE * S.r * 2 / 150 });
-      hits.slice(0, 6).forEach((e, i) => { for (let j = 0; j < (S.hits || 1); j++) addFx('cs_punch', e.x + (j - 1) * 8, e.y - 22 - j * 6, { ...o, scale: 1, delay: 0.15 + i * 0.05 + j * 0.09 }); });
+    else if (S.draw === 'compass') { // 술식전개 파괴살 나침: 발밑에 펼쳐지는 푸른 나침반, 둘레의 적마다 연달아 푸른 주먹 자국
+      addFx('o_r_venomstar', p.x, p.y - 8, { ...o, scale: R * 2 / (100 * 0.75), tint: T_ICE }); // (눈꽃 무늬 나침반: 연 o_r_venomstar를 푸르게)
+      hits.slice(0, 6).forEach((e, i) => { for (let j = 0; j < (S.hits || 1); j++) addFx('k_mk_bung', e.x + (j - 1) * 8, e.y - 22 - j * 6, { ...o, scale: 0.9, delay: 0.15 + i * 0.05 + j * 0.09 }); });
     }
-    else if (S.draw === 'ratio') { // 칠삼분할: 맞은 적을 가로지르는 금빛 금(7:3 자리)과 그 자리를 내리치는 둔한 한 방
+    else if (S.draw === 'ratio') { // 칠삼분할: 맞은 적의 7:3 자리를 가르는 금빛 금, 그 자리를 내리치는 한 방
       const nx = -uy, ny = ux, r = TILE * 0.9, cx = t.x + nx * r * 0.4, cy = t.y + ny * r * 0.4 - 20;
-      addFx('cs_zolt', t.x, t.y - 20, { ...o, scale: r * 3.2 / 300, rot: ang + Math.PI / 2, tint: 'sepia(1) saturate(5) hue-rotate(-12deg) brightness(1.6)' });
-      addFx('cs_beast', cx, cy, { ...o, scale: 1.25, rot: ang, delay: 0.15 });
+      addFx('o_md_cross9', t.x, t.y - 20, { ...o, scale: r * 2.6 / (362 * 0.62), rot: ang + Math.PI / 2, tint: T_GOLD });
+      addFx('k_w_chohon', cx, cy, { ...o, scale: 1.5, tint: T_GOLD, delay: 0.15 });
       later(0.15, () => { G.shake = Math.max(G.shake || 0, 0.3); });
     }
-    else if (S.draw === 'blackflash') addFx('cs_black', t.x, t.y - 20, { ...o, scale: 1 });
+    else if (S.draw === 'blackflash') { addFx('k_cl_blood', t.x, t.y - 22, { ...o, scale: 1.4, tint: T_RED }); addFx('cs_black', t.x, t.y - 20, { ...o, scale: 0.7, delay: 0.1 }); }
     else if (S.draw === 'fuuma' && M.fx.o_r_swaefly) {
-      const R = TILE * S.r;
       addFx('cs_fuuma', p.x, p.y - 20, { ...o, scale: TILE * S.r * 2 / 150 });
       addFx('o_r_swaefly', p.x, p.y - 20, { ...o, scale: 1, mv: [ux * R, uy * R, 0.3] });
       addFx('o_r_swaefly', p.x + ux * R, p.y + uy * R - 20, { ...o, scale: 1, delay: 0.3, mv: [-ux * R, -uy * R, 0.3] });
@@ -2992,7 +3005,7 @@ function fireSig(S, t) {
     for (let i = 1; i <= n; i++) later(i * Z.every, () => {
       if (G.dead) return;
       const q = G.player, hs = G.enemies.filter(e => e.m && e.hp > 0 && !e.ally && !(e.war && e.team === SIDE) && Math.hypot(e.tx - q.tx, e.ty - q.ty) <= S.r);
-      if (S.draw === 'compass') { addFx('cs_compass', q.x, q.y - 4, { must: true, scale: TILE * S.r * 2 / 150 }); hs.slice(0, 4).forEach((e, j) => addFx('cs_punch', e.x, e.y - 22, { must: true, scale: 0.9, delay: j * 0.05 })); }
+      if (S.draw === 'compass') { if (i === 2) addFx('o_r_venomstar', q.x, q.y - 8, { must: true, anchor: 'mid', scale: TILE * S.r * 2 / 75, tint: 'sepia(1) hue-rotate(170deg) saturate(3.5) brightness(1.15)' }); hs.slice(0, 4).forEach((e, j) => addFx('k_mk_bung', e.x, e.y - 22, { must: true, scale: 0.8, delay: j * 0.05 })); }
       G.procHitting = true;
       for (const e of hs) hurtEnemy(e, gyeokBase() * S.k * 0.5);
       G.procHitting = false;
@@ -3002,7 +3015,7 @@ function fireSig(S, t) {
     const D = S.dot;
     for (const e of hits.slice(0, 8)) for (let i = 1; i <= D.n; i++) later(i * D.every, () => {
       if (!(e.hp > 0) || !e.m) return;
-      if (D.fx && i % 2 === 0) addFx(D.fx, e.x, e.y - 18, { must: true, scale: D.fx === 'cs_sting' ? 0.6 : 0.9 });
+      if (D.fx && i % 2 === 0) addFx(D.fx, e.x, e.y - 22, { must: true, scale: D.scale || 0.6, tint: D.tint || null });
       G.procHitting = true; hurtEnemy(e, gyeokBase() * D.k); G.procHitting = false;
     });
   }
