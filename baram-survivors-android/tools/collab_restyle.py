@@ -98,6 +98,38 @@ YEON_BASE = {
     'inosuke': (307188, 'warrior'),   # 쌍칼: 입체기동처럼 양손에 옆으로
     'tessaiga': (309171, 'warrior'),  # 큰 송곳니 칼: 참월처럼 등에 비스듬히
 }
+# 손에 든 칼을 손잡이 쪽 끝을 축으로 줄이는 것 (2026-12-11 사용자 "나나미껀 무기가 짧고 가벼운 단검같은 포지션": 안시도도 연 크기로는 머리만큼 김)
+YEON_SCALE = {'nanami': 0.7}
+
+
+def shrink_at_hilt(a, cell, k):
+    """칸마다 칼 픽셀의 주축 양 끝 중 어두운 쪽(검은 손잡이)을 축으로 k배 줄임 (축 자리는 그대로라 쥔 손에 붙어 있음)."""
+    from PIL import Image
+    cw, ch = cell
+    out = np.zeros_like(a)
+    for y0 in range(0, a.shape[0], ch):
+        for x0 in range(0, a.shape[1], cw):
+            t = a[y0:y0 + ch, x0:x0 + cw]
+            ys, xs = np.nonzero(t[..., 3] > 0)
+            if len(xs) < 4:
+                out[y0:y0 + ch, x0:x0 + cw] = t
+                continue
+            P = np.stack([xs, ys], 1).astype(float)
+            c = P.mean(0)
+            v = np.linalg.svd(P - c, full_matrices=False)[2][0]
+            d = (P - c) @ v
+            lum = t[ys, xs, :3].astype(float).mean(1)
+            lo, hi = d <= np.percentile(d, 12), d >= np.percentile(d, 88)
+            end = lo if lum[lo].mean() < lum[hi].mean() else hi
+            hx, hy = P[end].mean(0)
+            im = Image.fromarray(t).resize((max(1, round(cw * k)), max(1, round(ch * k))), Image.NEAREST)
+            px, py = round(hx - hx * k), round(hy - hy * k)
+            tile = Image.new('RGBA', (cw, ch))
+            tile.paste(im, (px, py))
+            out[y0:y0 + ch, x0:x0 + cw] = np.array(tile)
+    return out
+
+
 # '.'(안 그림) 칸을 비우는 바탕 무기
 HIDE_DOT = {802501}
 # 바탕 무기의 몸 뒤 칸을 쓰지 않는 것 (호박별단봉의 등에 멘 책)
@@ -145,6 +177,8 @@ def yeon_sheets(assets, key):
             meta.update(cell=[cw, ch], foot=[fx, fy])
         else:
             a = restyle(a, key)
+        if key in YEON_SCALE and kind == 'weapon':
+            a = shrink_at_hilt(a, (cw, ch), YEON_SCALE[key])
         if kind == 'shield' and key in YEON_MIRROR:
             out = [o for o in out if o[0] not in ('weapon', 'wback')]
             out.append(('weapon', mirror_hand(a, (cw, ch), (fx, fy)), meta))
