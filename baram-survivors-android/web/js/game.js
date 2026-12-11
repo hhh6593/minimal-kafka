@@ -1,4 +1,5 @@
-import { hypot } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
+import { hypot } from './util.js';
+import { heroAnim } from './pose.js'; // 몸짓 → 연 클립 (game.js·war.js 같은 표) // 거리: Math.hypot보다 빠름 (util.js)
 import {
   CLASSES, SKILLS, PASSIVES, STAGES, MAX_SKILLS, MAX_PASSIVES, MAX_SKILL_LEVEL, MAX_PASSIVE_LEVEL, BOSS_AT, MINI_AT,
   CHAMPIONS_AT, FX, ELEMENTS, PROMOS, PROMO_NAMES, RAIDS, YEON_FX, RAID_BOSS_AT, RAID_LIMIT, GWOE_BEASTS, gwoeWeek, BRANCHES, PROMO_BONUS,
@@ -2307,7 +2308,7 @@ function pieceSp(cls, id) {
   if (!sp0) return null;
   const o = reforgeOf(cls, id);
   if (!o) return sp0;
-  const key = cls.id + '|' + id, stamp = o.add.join(',') + '|' + (o.base || ''), hit = pieceSpMemo.get(key);
+  const key = cls.id + '|' + id, stamp = o.add.join(',') + '|' + (o.base || '') + '|' + (o.proc || ''), hit = pieceSpMemo.get(key);
   if (hit && hit.stamp === stamp && hit.base === sp0) return hit.v;
   const sp = baseSpOf(cls, id);
   const v = reforgeView(sp, reforgeSlotsOf(cls, id)) || sp;
@@ -2441,15 +2442,23 @@ function awakenRank(cls, sp, star) {
 /** The weapon's damage multiplier: ×(1 + 0.12 rank), the 공격력 options worn, its family's edge on
  *  every foe (태초, 심판의낫). */
 const ARMOR_POWER_K = 0.5;
-function weaponMult(cls, g) {
-  const sp = g.weaponSp && SPECIAL[g.weaponSp];
+/** 장비 다섯 부위 (한 곳에: 글로 여러 번 적던 것). */
+const EQ_KINDS = ['weapon', 'armor', 'shield', 'helmet', 'cape'];
+/** 입은 장비의 공격력 줄 합 (무기 ×1, 다른 부위 × ARMOR_POWER_K). 전투력(weaponMult)과 실제 피해(applyGear)가 같이 씀
+ *  (리팩토링 점검 2026-12-11: 반감이 전투력에만 들어가고 실제 피해엔 온전히 들어가, 전투력과 사냥 속 세기가 어긋났음). */
+function gearPowerLines(cls, g) {
   let power = 0;
-  for (const k of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
+  for (const k of EQ_KINDS) {
     const s = pieceSp(cls, g[k + 'Sp']);
     // (게임성 분석 2026-12-09: 무기 밖 부위(갑옷·방패·투구·망토)의 공격력 줄은 반만 — 그 한 줄(×1.15)이 등급 셋보다 세서, 피의 제단 신화 넷이
     //  공격력 줄 단 낮은 장비보다 전투력 8% 아래였다. 무기는 그대로)
     if (s) for (const [o, w] of optWeights(s)) if (o === 'power') power += k === 'weapon' ? w : w * ARMOR_POWER_K; // (추가 옵션 × REFORGE.addK)
   }
+  return power;
+}
+function weaponMult(cls, g) {
+  const sp = g.weaponSp && SPECIAL[g.weaponSp];
+  const power = gearPowerLines(cls, g);
   // (태초's first blow and crowd edge are not "every foe": a boss is struck by its rank alone.)
   const edge = sp && sp.taecho ? 1 + TAECHO_EDGE.all : sp && sp.craft && sp.craft.judge ? 1 + (JUDGE_EDGE[sp.id] || 0) : 1;
   return (1 + 0.12 * Math.max(0, pieceRank(cls, g, 'weapon'))) * (1 + 0.15 * power) * edge;
@@ -2738,7 +2747,7 @@ function applyGear() {
   // Each star above ★1 adds half a rank.
   const pow = k => pieceRank(G.cls, g, k);
   const bonus = p.bonus = {};
-  for (const k of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
+  for (const k of EQ_KINDS) {
     const sp = pieceSp(G.cls, g[k + 'Sp']);
     if (sp) for (const [o, w] of optWeights(sp)) bonus[o] = (bonus[o] || 0) + w; // (추가 옵션 × REFORGE.addK)
   }
@@ -2746,7 +2755,7 @@ function applyGear() {
   const mset = musinSetOf(g);
   if (mset) for (const o of mset.lines) bonus[o] = (bonus[o] || 0) + 1;
   // The features of the pieces besides the weapon (items.js PROCS): each once, however many carry it.
-  p.procs = new Set(['weapon', 'armor', 'shield', 'helmet', 'cape'].map(k => pieceSp(G.cls, g[k + 'Sp']) && pieceSp(G.cls, g[k + 'Sp']).proc).filter(Boolean));
+  p.procs = new Set(EQ_KINDS.map(k => pieceSp(G.cls, g[k + 'Sp']) && pieceSp(G.cls, g[k + 'Sp']).proc).filter(Boolean));
   p.style = gearStyle(G.cls, g); // 장비 성향 (STYLE)
   if (mset && mset.proc) p.procs.add(mset.proc);
   // 투구 adds health, 망토 guards (both only from today's crafted sets).
@@ -2759,7 +2768,7 @@ function applyGear() {
   p.maxHp += hp - (p.gearHp || G.cls.hp);
   p.gearHp = hp;
   p.armor = G.cls.armor + gearGuard(G.cls, g) + 3 * (bonus.guard || 0) + cs.armor + cb.armor;
-  p.gearPower = (1 + 0.12 * pow('weapon')) * gearPerf(Math.max(0, pow('weapon'))) * (1 + 0.15 * (bonus.power || 0)) * (1 + cs.dmg) * (1 + PROMO_BONUS.dmg * promo) * (1 + cb.dmg);
+  p.gearPower = (1 + 0.12 * pow('weapon')) * gearPerf(Math.max(0, pow('weapon'))) * (1 + 0.15 * gearPowerLines(G.cls, g)) * (1 + cs.dmg) * (1 + PROMO_BONUS.dmg * promo) * (1 + cb.dmg);
   if (p.style.balance) p.gearPower *= 1 + STYLE.balance.dmg; // 밸런스 (STYLE)
   if (G.meal && G.meal.dmg) p.gearPower *= 1 + G.meal.dmg; // 주막 상차림
   p.bootPct = bootsPct(progress); // 신발 (boots.js): 이동속도, worn by every class
@@ -2768,7 +2777,7 @@ function applyGear() {
   p.wards = new Set();
   // A weapon's 격 is drawn as large as the weapon strikes a boss (items.js GYEOK_TIER, weaponEff).
   const eff = weaponEff(G.cls, g);
-  for (const k of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
+  for (const k of EQ_KINDS) {
     const sp = g[k + 'Sp'] && SPECIAL[g[k + 'Sp']];
     if (!sp) continue;
     if (sp.gyeok && GYEOK[sp.gyeok]) {
@@ -4327,13 +4336,14 @@ function iconImage(src) {
     return im && im.complete && im.width ? im : null;
   }
   let im = dropPics.get(src);
-  if (!im) { im = new Image(); im.src = src; dropPics.set(src, im); }
+  if (!im) { im = new Image(); im.src = src; dropPics.set(src, im); if (dropPics.size > DROP_MAX) dropPics.delete(dropPics.keys().next().value); } // (DROP_MAX가 있었지만 쓰이지 않아 끝없이 쌓였음)
   return im.complete && im.width ? im : null;
 }
 function gearDropIcon(g) {
   const gc = G && (g.cls && g.cls !== G.cls.id ? CLASSES.find(c => c.id === g.cls) || G.cls : G.cls);
   if (!gc) return null;
-  try { const ic = pieceIcon(gc, g.kind, g.tier, g.sp || null); return tintPending ? null : ic; } catch (e) { return null; }
+  // null: 아직 (물들이기 중, 다시 봄); false: 그림 없음으로 끝 (매 프레임 다시 만들지 않게 — 리팩토링 점검 2026-12-11)
+  try { const ic = pieceIcon(gc, g.kind, g.tier, g.sp || null); return tintPending ? null : ic || false; } catch (e) { return false; }
 }
 /** A drop's picture on the ground (what the renderer draws; also window.__dropImg). */
 function dropImage(d) {
@@ -4475,7 +4485,7 @@ function wear(kind, tier, sp = null) {
 
 /** 이동속도 of a class as the equipment window shows it (in a hunt with its 민첩 too), and its 경공. */
 function moveInfo(cls, bootId) {
-  const g = savedGear(cls), spd = ['weapon', 'armor', 'shield', 'helmet', 'cape'].reduce((n, k) => n + (pieceSp(cls, g[k + 'Sp']) ? optWeights(pieceSp(cls, g[k + 'Sp'])).reduce((m, [o, w]) => m + (o === 'speed' ? w : 0), 0) : 0), 0);
+  const g = savedGear(cls), spd = EQ_KINDS.reduce((n, k) => n + (pieceSp(cls, g[k + 'Sp']) ? optWeights(pieceSp(cls, g[k + 'Sp'])).reduce((m, [o, w]) => m + (o === 'speed' ? w : 0), 0) : 0), 0);
   const base = (1 + 0.08 * (G && G.cls === cls ? G.passives.speed : 0)) * (1 + 0.1 * spd) * (1 + gearStyle(cls, g).dodge * STYLE.dodge.move);
   const st = bootsState(progress), id = bootId === undefined ? st.worn : bootId;
   return moveBonus(base, id ? BOOT[id].pct : 0);
@@ -4590,7 +4600,7 @@ function wornGyeok(cls, g) {
   if (fam) lines.push(`<b>${familyLine(fam)}</b>`, WEAPON_FAMILY[fam].text);
   const aura = auraOf(cls, g);
   if (aura) lines.push(`주작의 기운: 주변 ${JUJAK_AURA.r}칸 안의 아군(동료, 공대원, 문파원) 공격력 +${Math.round(aura * 100)}%`);
-  for (const k of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
+  for (const k of EQ_KINDS) {
     const sp = pieceSp(cls, g[k + 'Sp']);
     if (!sp) continue;
     if (sp.gyeok && GYEOK[sp.gyeok]) lines.push(gyeokText(sp.gyeok, cls.id));
@@ -4630,9 +4640,7 @@ function powerWith(cls, kind, tier, sp = null) {
   progress.gear = progress.gear || {};
   const keep = progress.gear[cls.id];
   progress.gear[cls.id] = Object.assign(savedGear(cls), { [kind]: tier, [kind + 'Sp']: sp });
-  const v = combatPower(cls);
-  progress.gear[cls.id] = keep;
-  return v;
+  try { return combatPower(cls); } finally { progress.gear[cls.id] = keep; } // (계산이 던져도 시험 장비가 저장되지 않게)
 }
 
 /** The pieces of a kind the bag holds, as [tier, special id or null]. */
@@ -4669,7 +4677,7 @@ function bestPiece(cls, kind, ps, g = savedGear(cls)) {
 }
 /** Wears the strongest piece of every kind (bestPiece: its 성향 kept where it costs little). */
 function wearBest(cls) {
-  for (const kind of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
+  for (const kind of EQ_KINDS) {
     const ps = bagPieces(cls, kind);
     if (!ps.length) continue;
     const top = bestPiece(cls, kind, ps);
@@ -4906,7 +4914,6 @@ function buildEquip() {
 // Around it: NEW marks, 찜, sorting and filters kept in settings.eq, a toast with 되돌리기,
 // 자동 착용 of better drops, and 「바로 착용」 on the results screen.
 
-const EQ_KINDS = ['weapon', 'armor', 'shield', 'helmet', 'cape'];
 const EQ_LABEL = { weapon: '무기', armor: '갑옷', shield: '방패', helmet: '투구', cape: '망토' };
 /** The window's remembered choices: sort (rank | power), filter (all | up | new | fav), 자동 착용. */
 function eqPrefs() {
@@ -5340,7 +5347,7 @@ let codexCls = null, codexGrade = 'all', codexOwned = false;
 
 function codexItems(cls) {
   const b = bag(cls), out = [];
-  for (const kind of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
+  for (const kind of EQ_KINDS) {
     if (kind === 'shield' && !hasShield(cls.id)) continue;
     const plain = new Set(plainList(cls.id, kind));
     GEAR[cls.id][kind].forEach((name, t) => {
@@ -5924,7 +5931,7 @@ function openCraft(sink = null) {
   // star unless it was crafted ('sp:cr_') — so a piece found once never showed, though it is worn and can be
   // raised as soon as a copy comes. Now all are shown, the worn ones first, then those with copies to spend.
   const worn = savedGear(cls), wornKey = k => {
-    if (k.startsWith('sp:')) return ['weapon', 'armor', 'shield', 'helmet', 'cape'].some(x => worn[x + 'Sp'] === k.slice(3));
+    if (k.startsWith('sp:')) return EQ_KINDS.some(x => worn[x + 'Sp'] === k.slice(3));
     const [kind, t] = k.split(':');
     return !worn[kind + 'Sp'] && worn[kind] === +t;
   };
@@ -5981,7 +5988,7 @@ $('#equip-hairface').onclick = () => openCoordi('hair');
 // test: the smith's rows for a class as the window lists them ([section, name, icon], tools: the 강화 audit)
 window.__forgeRows = c => { const was = chosenClass; if (!G) chosenClass = CLASSES[c]; const l = []; try { openCraft(l); } finally { if (!G) chosenClass = was; } return l.map(e => [e.sec, e.name, e.icon, e.label]); };
 window.__matIcons = () => Object.keys(MATS).map(id => [id, MATS[id].name, matIcon(id)]);
-window.__forgeKeys = c => { const cls = CLASSES[c]; return ['weapon', 'armor', 'shield', 'helmet', 'cape'].flatMap(k => (GEAR[cls.id][k] || []).map((_, i) => `${k}:${i}`))
+window.__forgeKeys = c => { const cls = CLASSES[c]; return EQ_KINDS.flatMap(k => (GEAR[cls.id][k] || []).map((_, i) => `${k}:${i}`))
   .concat(SPECIALS.filter(s => (!s.craft || !s.craft.only || s.craft.only.includes(cls.id)) && (s.kind !== 'shield' || hasShield(cls.id))).map(s => 'sp:' + s.id)); };
 
 // ---------------------------------------------------------------- 조합 window
@@ -6113,7 +6120,7 @@ function reforgePieces(cls) {
 function styleWith(cls, id, add) {
   if (!add) return gearStyle(cls, savedGear(cls));
   const r = progress.reforge = progress.reforge || {}, rc = r[cls.id] = r[cls.id] || {}, was = rc[id];
-  rc[id] = { add };
+  rc[id] = { ...was, add }; // (기본 옵션 변경권(base·proc)은 그대로 두고 추가 옵션만 시험)
   try { return gearStyle(cls, savedGear(cls)); } finally { if (was) rc[id] = was; else delete rc[id]; }
 }
 /** Pays for and makes one action. what: { slot, to } (지정 변경) or { locks: Set } (재설정). Returns the changes [{ slot, from, to }] or null. */
@@ -10584,7 +10591,6 @@ function barred(e) {
 }
 
 function hurtPlayer(dmg, from = null, pierce = false) {
-  if (G.hunt && !G.dead && !(G.player.inv > 0)) { Hunt.hurtTaken(dmg); Hunt.hurtBy(from); } // 사냥 기믹: 받은 피해, 정예 속성
   const p = G.player;
   if (G.buffs.guard > G.t || p.inv > 0) return;
   // 회피 (data.js CLASSES evade, 도적 손질 2026-11-28): the quick one steps out of a monster's blow now and then — not a
@@ -10596,6 +10602,8 @@ function hurtPlayer(dmg, from = null, pierce = false) {
     if (G.t - (p.evadeShown || -9) > 0.5) { p.evadeShown = G.t; floatText(p.x, p.y - 64, '회피', '#d8d0ff'); }
     return;
   }
+  // 사냥 기믹 정예 속성 (빙결·흡혈): 막기·회피로 피한 일격엔 걸지 않음 (리팩토링 점검 2026-12-11: 맨 앞에서 불러 막은 일격에도 걸렸음)
+  if (G.hunt && !G.dead) Hunt.hurtBy(from);
   // 방어: a share of each blow, not a flat amount (taken off flat, a good shield turned every
   // monster's bite into 1): 10 cuts a third, 20 half, never more than 70%.
   // A raid boss's blows are measured on the hero's life and go through armor.
@@ -10659,6 +10667,8 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   // 반탄공: the blow comes back threefold.
   if (from && from.m && G.buffs.reflect > G.t) later(0.05, () => hurtEnemy(from, taken * 3));
   p.hp -= taken;
+  // 사냥 기믹 받은 피해 (평가·무결 웨이브): 방어·보호막을 거친 실제 피해로 (예전엔 깎이기 전 피해를 셈: 방어 많은 몸도 맨몸처럼 평가)
+  if (G.hunt && !G.dead) Hunt.hurtTaken(taken);
   // (화면 흔들림: a boss's blow that takes a third of the hero's life lands with a shake — quake keeps it small and lone)
   if (taken >= p.maxHp * 0.33 && (!from || from.kind === 'boss' || hurtTag)) quake('heroBig');
   if (G.war && G.war.raid && G.war.stat) {
@@ -11942,7 +11952,8 @@ function killEnemy(e) {
 /** With the boss, the whole field falls (over two seconds), giving its experience. */
 function fieldFalls() {
   const rest = G.enemies.slice();
-  rest.forEach((o, i) => later(0.02 * i % 2, () => { if (o.hp > 0) killEnemy(o); }));
+  rest.forEach((o, i) => later(Math.min(2, 0.02 * (i + 1)), () => { // (0.02 * i % 2는 (0.02*i)%2라 100마다 0으로 돌아가 보스 처치 안에서 곧장 처치가 겹쳐 돌았음)
+    if (o.hp > 0) killEnemy(o); }));
 }
 
 /**
@@ -12128,13 +12139,24 @@ function skillReach(d, st) {
     default: return 0;
   }
 }
+/** 가까운 적 n까지 (range 칸 안, 가까운 순). 적 가리기는 tkFoe 하나로 (리팩토링 점검 2026-12-11: 여기와 onScreen엔 거르기가
+ *  없거나 hp만 봐, 주문·강타·화면기·격·펫이 우리 편 쟁 무사나 무한장에서 잠행한 몸을 노렸음). n=1은 정렬 없이 한 번 훑기. */
 function nearestEnemies(n, range, from = G.player) {
-  return G.enemies
-    .map(e => [e, tdist(e, from)])
-    .filter(([, d]) => d <= range)
-    .sort((a, b) => a[1] - b[1])
-    .slice(0, n)
-    .map(([e]) => e);
+  if (n === 1) {
+    let best = null, bd = range;
+    for (const e of G.enemies) {
+      if (!tkFoe(e)) continue;
+      const d = tdist(e, from);
+      if (d < bd || (best === null && d <= bd)) { best = e; bd = d; }
+    }
+    return best ? [best] : [];
+  }
+  const near = [];
+  for (const e of G.enemies) { if (!tkFoe(e)) continue; const d = tdist(e, from); if (d <= range) near.push([e, d]); }
+  near.sort((a, b) => a[1] - b[1]);
+  const out = [];
+  for (let i = 0; i < near.length && i < n; i++) out.push(near[i][0]);
+  return out;
 }
 /** 보스 우선 (사용자 피드백: 보스가 나와도 어그로가 계속 빠져서 잡몹을 친다): the ground's boss when it is a foe within
  *  `range` tiles of the hero, else null. Since 사냥 개편 A the field stays full while the boss stands (50~90 of the crowd,
@@ -12243,7 +12265,7 @@ function plusTiles(tx, ty, r) {
 /** Every monster on the screen (지폭지술, 폭류유성, 귀염추혼소). */
 function onScreen() {
   const p = G.player, v = viewTiles();
-  return G.enemies.filter(e => e.hp > 0 && Math.abs(e.tx - p.tx) <= v.w && Math.abs(e.ty - p.ty) <= v.h);
+  return G.enemies.filter(e => tkFoe(e) && Math.abs(e.tx - p.tx) <= v.w && Math.abs(e.ty - p.ty) <= v.h);
 }
 
 /** The foes on the tiles round a spot (a war's or a raid's own fighters, team 0, are not foes:
@@ -12597,7 +12619,8 @@ function castAs(by, id, lv, o = {}) {
   const on = o.on || by, onHero = on === real.player || on.hero;
   const p = {
     x: by.x, y: by.y, tx: by.tx, ty: by.ty, fdx: by.fdx || 0, fdy: by.fdx ? 0 : by.fdy || 1, face: by.face || by.fdx || 1,
-    hp: def.kind === 'heal' || def.ck === 'heal' || isMend(def) ? 50 : 100, maxHp: 100, // (a mend is cast on one hurt) mp: 1e9, maxMp: 1e9, lvl: real.player.lvl, gear: by.gear, gearPower: 1, bonus: {},
+    hp: def.kind === 'heal' || def.ck === 'heal' || isMend(def) ? 50 : 100, maxHp: 100, mp: 1e9, maxMp: 1e9, lvl: real.player.lvl, gear: by.gear, gearPower: 1, bonus: {}, // (hp 50: a mend is cast on one hurt)
+    // (리팩토링 점검 2026-12-11: 위 줄 주석이 mp부터 bonus까지 삼켜, AI 시전의 마력 줄이 NaN을 쓰고 lvl·gear가 비어 있었음)
   };
   if (o.at && o.at !== by && (o.at.tx !== by.tx || o.at.ty !== by.ty)) {
     const dx = o.at.tx - by.tx, dy = o.at.ty - by.ty;
@@ -17166,7 +17189,7 @@ function castUlt() {
   }
   const lvl = p.lvl, pw = (1 + 0.1 * G.passives.power) * (1 + 0.15 * promoOf(G.cls.id));
   const v = viewTiles();
-  const onScreen = () => G.enemies.filter(e => e.hp > 0 && !e.ally && !(e.war && e.team === SIDE) && Math.abs(e.tx - p.tx) <= v.w && Math.abs(e.ty - p.ty) <= v.h);
+  const onScreen = () => G.enemies.filter(e => tkFoe(e) && Math.abs(e.tx - p.tx) <= v.w && Math.abs(e.ty - p.ty) <= v.h); // (적 가리기: tkFoe 하나로)
   // The 필살기's two ways, switched by the player at the button: 사냥 strikes everything on the
   // screen, 보스 puts eight times the blow into the strongest foe in sight (and a little around it).
   const base = (G.cls.id === 'warrior' ? p.maxHp * 0.9 : 60 + lvl * 12) * pw * (def.k || 1);
@@ -19240,6 +19263,7 @@ function enterTown(cls, town, at) {
   const was = T && T.stay && T.cls === cls && T.town === town && M.ui.ytown && M.ui.ytown.areas[T.area] && T.area !== 'arena' ? T : null;
   // Out of a run: its effect sheets are let go (the next run loads its own), and its pictures
   // (the ground, its monsters, the war's field and fighters); the town's own are loaded.
+  fxRunPin.clear(); // (리팩토링 점검: 레이드 보스의 고정 이펙트가 마을·수련장에서도 남아 메모리 예산을 먹었음)
   fxKeep([]);
   leaveScreen(cls, savedGear(cls), ['ytown/']);
   War.release(true);
@@ -22425,7 +22449,7 @@ function openTrade(who) {
     // pieces (plainList). It used to walk the whole line, so the 용무기 (10등급, made from 15 비늘 and
     // a 여의주) sold for 9000전 and a raid's 11등급 방패 for 250전.
     const b = bag(cls);
-    for (const kind of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
+    for (const kind of EQ_KINDS) {
       if (kind === 'shield' && !hasShield(cls.id)) continue;
       const tier = plainList(cls.id, kind).find(i => !b.includes(`${kind}:${i}`));
       if (tier === undefined) continue;
@@ -24740,6 +24764,9 @@ function showResults(title) {
 
 function leaveHunt() {
   if (G && G.training) return leaveTraining();
+  // (리팩토링 점검 2026-12-11: 멈춤 창 「마을로 가기」가 무한장에서도 여기로 와, 싸우는 중 나가기 막기·무훈 증표 정산·
+  //  토너먼트 결과(mhsBack)를 건너뜀 — 지는 판을 나갔다 다시 「경기 시작」으로 거저 재도전이 됐음. 무한장은 제 나가기로)
+  if (G && G.war && G.war.muhan && !G.war.over) { War.muhanLeave(); return; }
   if ($('#promo-fx')) { forgeSprites = []; $('#promo-fx').remove(); } // the 승급 의식 goes with the results
   if (G) {
     if (!G.over && !G.war && !G.dead && !G.cleared && G.t > 20) eggCount('flee'); // (젠이츠의 숨은 무기: 도망친 판)
@@ -24753,7 +24780,7 @@ function leaveHunt() {
   if (wb) wb.hidden = true;
   // (QA 2026-12-05: 'war'만 떼어 통합 대항전, 쟁 도중 마을로 가면 body.grand, body.jaeng가 남아 다음 싸움 위에 통합 대항전 단계 글
   //  (1단계 수문, 남문 100%, 보물)이 떠 있고 전술 단추 자리가 쟁 자리였다)
-  document.body.classList.remove('war', 'jaeng', 'grand');
+  document.body.classList.remove('war', 'jaeng', 'grand', 'muhan', 'mh-in');
   enterTown(cls);
 }
 
@@ -25965,17 +25992,9 @@ function drawYhero2(cls, gear, b, x, y, pose, alpha) {
   }
   L.used = bitmapClock;
   if (b.hero || b === T) L.mine = true;
-  const fdx = b.fdx || 0, fdy = b.fdy === undefined ? 1 : b.fdy;
-  const dir = fdx ? 'side' : fdy < 0 ? 'up' : 'down';
-  // 'magic' (strikePose: a spell, a 기원, the casters' plain blow) is 연's cast clip; it fell to
-  // idle here, so a 마도사's or 주술사's spells went off with the hero standing still.
-  const name = { walk: 'walk', attack: 'atk', cast: 'cast', magic: 'cast', idle: 'idle', dead: 'dead' }[pose] || 'idle';
-  // A fallen hero is 연's own ghost: the dead frame, the same from every side.
-  const a = name === 'dead' && H.anims.dead ? H.anims.dead
-    : H.anims[`${name}_${dir}`] || H.anims[`idle_${dir}`] || H.anims.walk_down;
-  let f = 0;
-  if (name === 'walk') f = Math.floor((b.walkT || 0) / a.ms) % a.n;
-  else if (name === 'atk' || name === 'cast') f = Math.min(a.n - 1, Math.floor((1 - Math.max(0, b.poseT) / (name === 'atk' ? 0.22 : 0.3)) * a.n));
+  // (몸짓 → 클립: pose.js heroAnim — 'magic'은 시전 클립, 쓰러진 영웅은 방향 없는 연의 유령 칸)
+  const { a, f, name, dir } = heroAnim(H.anims, pose, b, true);
+  const fdx = b.fdx || 0;
   // The layers composited once per frame and kept: six draws from big sheets each frame (연's
   // 도깨비 and 궁사 cells are 193 px a side) were a fifth of a phone's frame.
   const fk = a.row * 64 + f;
@@ -26191,7 +26210,7 @@ function spTinted(cls, gear, kind, im, path) {
 }
 function spTintKey(cls, gear) {
   if (!gear) return '';
-  const k = ['weapon', 'armor', 'shield', 'helmet', 'cape'].map(s => tintOf(cls, s, gear[s], gear[s + 'Sp']) || '').join(',');
+  const k = EQ_KINDS.map(s => tintOf(cls, s, gear[s], gear[s + 'Sp']) || '').join(',');
   return k === ',,,,' ? '' : '|t' + k;
 }
 /** A worn layer as the hero wears it: 현무불괴갑's outfit recoloured (SINSU_DRESS with armor), else as it is. */
@@ -26374,14 +26393,8 @@ function drawBladeFlames(pts, ox, oy, dz, g = ctx) {
 function drawYhero(clsId, armor, b, x, y, pose, alpha) {
   const yh = yheroKey(clsId, armor);
   if (!yh) return false;
-  const fdx = b.fdx || 0, fdy = b.fdy === undefined ? 1 : b.fdy;
-  const dir = fdx ? 'side' : fdy < 0 ? 'up' : 'down';
-  const name = { walk: 'walk', attack: 'atk', cast: 'cast', magic: 'cast', idle: 'idle' }[pose] || 'idle';
-  const a = yh.u.anims[`${name}_${dir}`] || yh.u.anims[`idle_${dir}`] || yh.u.anims.walk_down;
-  let f = 0;
-  if (name === 'walk') f = Math.floor((b.walkT || 0) / a.ms) % a.n;
-  else if (name === 'atk' || name === 'cast') f = Math.min(a.n - 1, Math.floor((1 - Math.max(0, b.poseT) / (name === 'atk' ? 0.22 : 0.3)) * a.n));
-  drawYunit(yh, b, x, y, 1, alpha, a.row, f, dir === 'side' && fdx > 0);
+  const h = heroAnim(yh.u.anims, pose, b);
+  drawYunit(yh, b, x, y, 1, alpha, h.a.row, h.f, h.mirror);
   return true;
 }
 
@@ -28189,7 +28202,7 @@ function syncUlt() {
   // The boss's bar across the top, as a raid shows it: also for leaders on any ground.
   const big = G.training ? null : G.enemies.find(e => e.kind === 'boss') || G.enemies.find(e => e.kind === 'mini');
   $('#bossbar').hidden = !big;
-  if (!big && shown.phMarks) { shown.phMarks = false; document.body.classList.remove('bossraid'); }
+  if (!big && shown.phMarks) { shown.phMarks = false; document.body.classList.remove('bossraid'); $('#bossbar').classList.remove('phased'); }
   if (big) {
     put('#bb-name', big.name + (G.stage.raid ? ['', ' (분노)', ' (광폭)'][G.phase || 0] : ''));
     $('#bb-fill').style.width = Math.max(0, big.hp / big.maxHp * 100).toFixed(1) + '%';
@@ -29156,7 +29169,7 @@ window.__gearTest = () => {
       bad.push(label + ': ' + e.message);
     }
   };
-  for (const kind of ['weapon', 'armor', 'shield', 'helmet', 'cape']) {
+  for (const kind of EQ_KINDS) {
     (GEAR[c][kind] || []).forEach((name, t) => check(`${kind} ${t} ${name}`, kind, t, null));
   }
   let n = 0;
@@ -29169,7 +29182,7 @@ window.__gearTest = () => {
   }
   try { $('#equip').hidden = false; buildEquip(); $('#equip').hidden = true; } catch (e) { bad.push('equip window: ' + e.message); }
   for (const [k, v] of Object.entries(keep)) if (!k.endsWith('Sp')) wear(k, v, keep[k + 'Sp'] || null);
-  return { cls: c, tried: ['weapon', 'armor', 'shield', 'helmet', 'cape'].reduce((a, k) => a + (GEAR[c][k] || []).length, 0) + n, bad };
+  return { cls: c, tried: EQ_KINDS.reduce((a, k) => a + (GEAR[c][k] || []).length, 0) + n, bad };
 };
 window.__dragonTier = () => dragonTier(G.cls);
 // Test (weapon bench): put on one weapon of a family, as a player who has it at its best would.
