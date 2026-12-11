@@ -38,7 +38,9 @@ LOOKS = {
     '9970010': ('helmet', '309248', '나뭇잎 이마 보호대', 'leaf'),   # 수선도사의 머리띠: 쪽빛 띠에 앞쪽 은빛 쇠판
     '9970011': ('face', '804210', '카카시의 복면', 'navy'),          # 청색 복면: 짙은 쪽빛
     '9970012': ('hair', '934', '카카시의 은발', 'silver'),           # 바람 뻗친 머리: 잿빛 은발
-    '9970013': ('helmet', '2803023', '밀짚모자', 'straw'),           # 가을 수확자 밀짚모자: 밀짚빛에 붉은 띠 (루피)
+    '9970024': ('hair', '950', '이누야샤의 흰 머리', 'white'),         # 은익섬광 머리(남): 등까지 내려오는 긴 머리를 흰빛으로 (2026-12-11 사용자 "이누야샤 머리는 흰색일텐데")
+    '9970013': ('helmet', '803014', '밀짚모자', 'straw'),            # 바캉스 모자(남): 챙 넓은 밀짚모자의 푸른 띠를 붉게, 밀짚은 노랗게 (루피)
+                                                                      # (2026-12-11 사용자 "그냥 모자에 빨간줄만 그은거같음": 가을 수확자 모자에 줄을 긋던 것을 띠 있는 원본 모자로)
     # 셋째 묶음 (2026-12-10 사용자 "나머지 목록도 좋은거 같아")
     '9970014': ('cape', '803689', '염주의 불꽃 하오리', 'capeflame'),   # 해군 제독 망토: 흰 바탕, 자락에 붉은 주황 불꽃 (렌고쿠)
     '9970015': ('cape', '803689', '대장의 하오리', 'capebleach'),       # 같은 망토: 흰 바탕, 자락에 검은 띠와 흰 마름모 (블리치)
@@ -248,17 +250,18 @@ def leaf(cell, foot, h, row):
 
 
 def straw(cell, foot, h):
-    """루피: 밀짚빛 모자에 붉은 띠 (모자 덩이의 위에서 30~45% 줄, 가운데 쪽)."""
+    """루피: 원본 모자(바캉스 모자)의 띠(푸른 빛)는 붉게, 나머지 밀짚은 노란 밀짚빛으로. 줄을 새로 긋지 않고 원본의 띠 자리 그대로."""
+    c = cell.astype(float)
+    rgb = c[..., :3] / 255
+    mx, mn = rgb.max(-1), rgb.min(-1)
+    sat = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0)
+    blue = (c[..., 3] > 0) & (sat > 0.22) & (rgb[..., 2] > rgb[..., 0] + 0.06) & (rgb[..., 2] >= rgb[..., 1] - 0.02)
     a = recolor(cell, RAMPS['straw'], keep_skin=False)
-    m = a[..., 3] > 0
-    ys, xs = np.nonzero(m)
-    if len(ys) < 6:
-        return a
-    y0, H = ys.min(), ys.max() - ys.min() + 1
-    W0, W = xs.min(), xs.max() - xs.min() + 1
-    yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
-    band = m & (yy >= y0 + H * 0.3) & (yy <= y0 + H * 0.45) & (xx > W0 + W * 0.2) & (xx < W0 + W * 0.8) & ~outline(a[..., :3].astype(float))
-    a[band, :3] = (200, 30, 36)
+    if blue.any():
+        l = 0.3 * rgb[..., 0] + 0.59 * rgb[..., 1] + 0.11 * rgb[..., 2]
+        lo, hi = np.percentile(l[blue], 2), np.percentile(l[blue], 98)
+        l2 = np.clip((l - lo) / max(hi - lo, 1e-3), 0, 1)
+        a[blue, :3] = ramp(l2[blue], RAMPS['red'])
     return a
 
 

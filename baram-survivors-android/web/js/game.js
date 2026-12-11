@@ -2929,7 +2929,9 @@ function fireSig(S, t) {
     const T_WHITE = 'grayscale(1) brightness(1.5)', T_RED = 'hue-rotate(75deg) saturate(2.2)', T_BLUE = 'hue-rotate(-120deg) saturate(1.4)', T_GREEN = 'hue-rotate(-75deg) saturate(1.5)';
     const T_PURPLE = 'hue-rotate(75deg) saturate(1.3)', T_SILVER = 'grayscale(1) brightness(1.25)', T_BLACK = 'saturate(0.35) brightness(0.55) contrast(1.3)';
     const T_ICE = 'sepia(1) hue-rotate(170deg) saturate(3.5) brightness(1.15)';
-    if (S.draw === 'water') addFx('k_w_tarok', p.x + ux * R * 0.5, p.y + uy * R * 0.5 - 18, { ...o, scale: R * 1.2 / 155, rot: ang });
+    // (물의 호흡: 2026-12-11 사용자 "전사 전체기 연기 모션을 베껴쓰는": 전사 필살기 돌격명령의 k_w_tarok을 빼고, 앞쪽으로 휘감아 베는 물결 둘)
+    if (S.draw === 'water') [0, 1].forEach(i => addFx('cs_water', p.x + ux * R * (0.45 + i * 0.25), p.y + uy * R * (0.45 + i * 0.25) - 20,
+      { ...o, scale: R * (1.0 - i * 0.2) / 120, rot: ang + (i ? 0.5 : -0.3), flip: !!i, delay: i * 0.14 }));
     else if (S.draw === 'thunder') { const d = TILE * (S.dash || S.len);
       addFx('o_m_jeondo', x0 + ux * d / 2, y0 + uy * d / 2 - 20, { ...o, scale: d / 290, rot: ang, tint: T_YELLOW });
       addFx('o_m_jeondo', x0 + ux * d / 2, y0 + uy * d / 2 - 20, { ...o, scale: d / 290, rot: ang, tint: T_YELLOW, delay: 0.2 });
@@ -2976,8 +2978,12 @@ function fireSig(S, t) {
       [0, 1, 2].forEach(i => addFx('k_r_ult', p.x + Math.cos(ang + i * 2.1) * R * 0.5, p.y + Math.sin(ang + i * 2.1) * R * 0.5 - 20, { ...o, scale: 1.2, rot: ang + i * 2.1, tint: T_SILVER, delay: i * 0.08 })); }
     else if (S.draw === 'amaterasu') { // 만화경 사륜안이 머리 위에서 번쩍이고, 맞은 적에 검은 불꽃 (아래 dot)
       addFx('cs_sharingan', p.x, p.y - 74, { ...o, scale: 0.55 });
-      addFx('k_ab_darkburst', t.x, t.y - 26, { ...o, scale: 0.55, tint: T_BLACK, delay: 0.25 });
-      hits.filter(e => e !== t).slice(0, 4).forEach((e, i) => addFx('k_ab_darkburst', e.x, e.y - 26, { ...o, scale: 0.45, tint: T_BLACK, delay: 0.3 + i * 0.04 }));
+      // (2026-12-11 사용자 "검은색 불이 잘 나오는지 확인이 불가": 검은 덩어리 대신 연 원본 불꽃 혀(k_u_m_bluefire)를 칠흑으로, 그 밑에 검붉은 불티 빛)
+      const T_AMA = 'grayscale(1) brightness(0.22) contrast(1.8)', T_EMBER = 'hue-rotate(-25deg) saturate(1.6) brightness(0.55)';
+      [t, ...hits.filter(e => e !== t).slice(0, 4)].forEach((e, i) => {
+        addFx('k_ab_embers', e.x, e.y - 18, { ...o, scale: i ? 0.9 : 1.1, tint: T_EMBER, delay: 0.25 + i * 0.04 });
+        addFx('k_u_m_bluefire', e.x, e.y - 30, { ...o, scale: i ? 0.55 : 0.7, tint: T_AMA, delay: 0.28 + i * 0.04 });
+      });
     }
     else if (S.draw === 'compass') { // 술식전개 파괴살 나침: 발밑에 펼쳐지는 푸른 나침반, 둘레의 적마다 연달아 푸른 주먹 자국
       addFx('o_r_venomstar', p.x, p.y - 8, { ...o, scale: R * 2 / (100 * 0.75), tint: T_ICE }); // (눈꽃 무늬 나침반: 연 o_r_venomstar를 푸르게)
@@ -2986,7 +2992,7 @@ function fireSig(S, t) {
     else if (S.draw === 'ratio') { // 칠삼분할: 맞은 적의 7:3 자리를 가르는 금빛 금, 그 자리를 내리치는 한 방
       const nx = -uy, ny = ux, r = TILE * 0.9, cx = t.x + nx * r * 0.4, cy = t.y + ny * r * 0.4 - 20;
       addFx('o_md_cross9', t.x, t.y - 20, { ...o, scale: r * 2.6 / (362 * 0.62), rot: ang + Math.PI / 2, tint: T_GOLD });
-      addFx('k_w_chohon', cx, cy, { ...o, scale: 1.5, tint: T_GOLD, delay: 0.15 });
+      addFx('k_mk_pointlight', cx, cy, { ...o, scale: 0.6, tint: T_GOLD, delay: 0.15 }); // (전사 타력광풍의 k_w_chohon 대신, 칠 대 삼 자리에 금빛 섬광)
       later(0.15, () => { G.shake = Math.max(G.shake || 0, 0.3); });
     }
     else if (S.draw === 'blackflash') { addFx('k_cl_blood', t.x, t.y - 22, { ...o, scale: 1.4, tint: T_RED }); addFx('cs_black', t.x, t.y - 20, { ...o, scale: 0.7, delay: 0.1 }); }
@@ -3027,6 +3033,7 @@ function fireSig(S, t) {
     const D = S.dot;
     for (const e of hits.slice(0, 8)) for (let i = 1; i <= D.n; i++) later(i * D.every, () => {
       if (!(e.hp > 0) || !e.m) return;
+      if (D.under && i % 2 === 0) addFx(D.under, e.x, e.y - 16, { must: true, scale: D.underScale || 0.8, tint: D.underTint || null }); // (불 밑의 어스름한 빛: 검은 불이 땅빛에 묻히지 않게)
       if (D.fx && i % 2 === 0) addFx(D.fx, e.x, e.y - 22, { must: true, scale: D.scale || 0.6, tint: D.tint || null });
       G.procHitting = true; hurtEnemy(e, gyeokBase() * D.k); G.procHitting = false;
     });

@@ -65,7 +65,7 @@ export const EGG_SIG = {
   spin: { name: '회전 베기', shape: 'ring', r: 2.2, k: 2.0, hits: 2, cd: 5, draw: 'spin', fx: [],
     buff: { kind: 'speed', k: 0.35, dur: 4 } }, // (입체기동: 4초 동안 발이 빨라짐)
   amaterasu: { name: '만화경 사륜안, 아마테라스', shape: 'target', r: 1.2, k: 1.2, cd: 8, draw: 'amaterasu', fx: [], shout: '아마테라스.',
-    dot: { k: 0.8, n: 10, every: 0.5, fx: 'k_ab_darkburst', scale: 0.4, tint: 'saturate(0.35) brightness(0.55) contrast(1.3)' } }, // (눈이 번쩍이고, 맞은 적에 검은 불꽃이 5초 동안 붙어 태움)
+    dot: { k: 0.8, n: 10, every: 0.5, fx: 'k_u_m_bluefire', scale: 0.5, tint: 'grayscale(1) brightness(0.22) contrast(1.8)', under: 'k_ab_embers', underScale: 0.8, underTint: 'hue-rotate(-25deg) saturate(1.6) brightness(0.55)' } }, // (눈이 번쩍이고, 맞은 적에 검은 불꽃이 5초 동안 붙어 태움)
   fuuma: { name: '풍마수리검 회전 베기', shape: 'ring', r: 2.6, k: 2.8, cd: 5, draw: 'fuuma', fx: [] },
   tuna: { name: '참치 내려치기', shape: 'target', r: 1.4, k: 2.2, cd: 4, fx: [['k_mk_quake', 0.9, BLUE]], shout: '참치!' },
 };
@@ -168,7 +168,7 @@ export const EGG_LOOKS = [
     hint: '"검게 물든 칼을 받는 날, 녹색과 검정 바둑무늬 겉옷도 어깨에 걸쳐진다 하오."' },
   { key: 'zenitsu_h', name: '젠이츠의 하오리', ids: ['9970007'], get: { key: 'flee', need: 30 },
     hint: '"서른 번 도망친 겁쟁이에게는 흰 세모 비늘이 박힌 노란 겉옷이 어울린다지."' },
-  { key: 'inuyasha', name: '불쥐의 옷과 개 귀', ids: ['9970008', '9970009'], get: { key: 'wolf', need: 2000 },
+  { key: 'inuyasha', name: '불쥐의 옷과 흰 머리, 개 귀', ids: ['9970008', '9970009', '9970024'], get: { key: 'wolf', need: 2000 },
     hint: '"늑대와 개의 무리를 이천 벤 자는, 불에도 타지 않는 붉은 옷과 쫑긋한 흰 귀를 얻는다 하오."' },
   { key: 'naruto', name: '나뭇잎 이마 보호대', ids: ['9970010'], get: { key: 'dash', need: 500 },
     hint: '"오백 번 달려 나간 닌자의 이마에는 은빛 쇠판을 단 쪽빛 띠가 매인다 하오."' },
