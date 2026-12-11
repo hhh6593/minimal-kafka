@@ -79,7 +79,7 @@ export const EGG_SIG = {
 
 // 숨은 조건 (game.js eggCount의 key, need)와 귀띔(옛 바람 말투, 참인 것만)
 const collab = (key, name, pic, sig, opt, get, hint, o = {}) => ({
-  id: 'cr_eg_' + key, eggKey: key, group: '숨은 무기 (콜라보)', kind: 'weapon', legend: true, collab: true, special: true, noCoordi: true,
+  id: 'cr_eg_' + key, eggKey: key, group: '풍문의 무기', kind: 'weapon', legend: true, collab: true, special: true, noCoordi: true,
   pic: 'name', ownIcon: true, name, picName: name, artBase: pic, worn: byClass(c => `s_eg_${key}_${c}`), look: LOOK, pow: o.pow || T.collab, opt, sig,
   get, hint, mats: {}, gold: 0, starStep: T.starStep, aura: null, eggAura: key, ...o,
 });
@@ -140,7 +140,7 @@ export const EGG_COLLAB = [
 
 // 단품 화려: 레이드마다 하나 (조합은 그 레이드를 이긴 뒤, 그 레이드 보스가 드물게)
 const flashy = (key, pic, raid, opt, mats, gold) => ({
-  id: 'cr_eg_' + key, group: '화려한 단품 무기 (레이드마다 하나, 모든 직업)', kind: 'weapon', legend: true, flashy: true, noCoordi: true,
+  id: 'cr_eg_' + key, group: '토벌의 보물', kind: 'weapon', legend: true, flashy: true, noCoordi: true,
   pic: 'name', ownIcon: true, name: pic.replace(/^GM/, ''), picName: pic, worn: byClass(c => `s_eg_${key}_${c}`), look: LOOK, pow: T.flashy, opt,
   needs: raid, dropFrom: [raid], mats, gold, starStep: T.starStep,
 });

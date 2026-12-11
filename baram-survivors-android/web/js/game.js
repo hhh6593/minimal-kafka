@@ -5491,7 +5491,7 @@ function codexHidden(cls, b) {
     // The shadow: the look it would have (the same for every unique of a class; 태초 its own).
     const ab = sp.base && sp.base[cls.id], abIt = ab && costumeItems()[ab[0]];
     const icon = taechoIcon(cls, sp) || (abIt && abIt.icon ? 'assets/' + abIt.icon : null);
-    out.push({ abyss: un.taecho ? 'taecho' : 'abyss', grade: 'special', kind: 'weapon', name: un.taecho ? '태초의 ???' : un.name, icon, pow: '??', owned: false, tag: '숨은 무기', shadow: true,
+    out.push({ abyss: un.taecho ? 'taecho' : 'abyss', grade: 'special', kind: 'weapon', name: un.taecho ? '태초의 ???' : un.name, icon, pow: '??', owned: false, tag: '풍문의 무기', shadow: true,
       from: un.u === 'cow' || un.taecho ? '???' : '끝없는 지옥', hint: HIDDEN_HINTS[un.u] + (abyssFound() ? '' : ' ' + HIDDEN_HINTS.gate) });
   }
   return out;
@@ -5569,7 +5569,7 @@ $('#close-codex').onclick = () => { $('#codex').hidden = true; };
  */
 function openCraft(sink = null) {
   const cls = G ? G.cls : chosenClass, b = bag(cls), box = $('#trade-rows');
-  let sec = '', meta = null, lock = null, kd = null; // (kd: the piece's kind, the forge's 부위 tab — forgeTabOf)
+  let sec = '', meta = null, lock = null, kd = null, rid = null; // (kd: the piece's kind, the forge's 부위 tab — forgeTabOf; rid: a row's own key when names repeat)
   if (!sink) box.innerHTML = '';
   $('#trade-title').textContent = '대장장이';
   const mats = progress.mats || {};
@@ -5578,8 +5578,9 @@ function openCraft(sink = null) {
   let icon = null, fxs = null;
   const row = (name, desc, label, can, act) => {
     if (sink) {
-      const ent = { sec, name, desc, label, can, icon, meta, star: fxs, lock, kind: kd, act: null };
+      const ent = { sec, name, desc, label, can, icon, meta, star: fxs, lock, kind: kd, id: rid, act: null };
       kd = null;
+      rid = null;
       // The making plays out in the window (forgeRun): suspense, then the result.
       ent.act = () => forgeRun(ent, () => {
         act();
@@ -5903,13 +5904,14 @@ function openCraft(sink = null) {
   }
   // 숨은 무기 (콜라보, egg.js): 조합 없음 — 얻기 전에는 「???」와 귀띔만, 얻은 뒤에는 이름과 전용 기술.
   {
-    head('숨은 무기 (조합 없음, 숨은 조건으로만)');
+    head('풍문의 무기'); // (2026-12-11 사용자 "숨은무기 화려한 단품무기 이런건 너무 ai 말투")
     for (const c of EGG_COLLAB) {
       const sp = SPECIAL[c.id], got = b.includes('sp:' + c.id) || !!(progress.eggGot || {})[c.id];
       icon = got ? pieceIcon(cls, c.kind, specialBase(sp, cls.id), c.id) || picture(craftPicture(sp, cls.id, 1)) : null;
       meta = { opt: sp.opt.text, got };
-      if (!got) lock = '숨은 조건';
-      row(got ? `${c.name} (무기 ${c.pow}등급)` : '「???」', got ? `전용 기술: ${EGG_SIG[c.sig].name}, ${sp.opt.text}` : c.hint, got ? '보유' : '숨김', false, () => {});
+      if (!got) lock = '아직 소문뿐';
+      rid = c.id;
+      row(got ? `${c.name} (무기 ${c.pow}등급)` : '「???」', got ? `전용 기술: ${EGG_SIG[c.sig].name}, ${sp.opt.text}` : c.hint, got ? '보유' : '소문뿐', false, () => {});
     }
   }
   // 사신수 각인: the 용무기 at 제십 takes one 신수's nature (연's 주작의/청룡의/백호의/현무의 용X제십검).
@@ -6052,11 +6054,12 @@ window.__forgeKeys = c => { const cls = CLASSES[c]; return EQ_KINDS.flatMap(k =>
 let forgeTab = null, forgePick = null, forgeFresh = true, forgeBusy = false, forgeOut = null, forgeLast = null;
 window.__forgeTab = (tab, pick = null) => { forgeTab = tab; if (pick !== null) forgePick = pick; openForge(); }; // test: the 대장간 on a tab (and a row)
 const lbScroll = { tab: null };
-const forgeKey = e => e.name.replace(/ ★\d+$/, '').replace(/ \(.*\)$/, '');
+// (2026-12-11 사용자 "숨은무기 섹션이 클릭이 안됨": 얻기 전의 것은 이름이 모두 「???」라 무엇을 눌러도 첫째가 골라졌음 → 제 키(id)가 있으면 그것으로)
+const forgeKey = e => e.id || e.name.replace(/ ★\d+$/, '').replace(/ \(.*\)$/, '');
 // 조합 창 정리 (2026-12-08, 사용자 "조합 장비의 카테고리도 정렬, 투구는 아예 카테고리도 없음"): 20 tabs by where a piece came
 // from (사흉수, 이계, 천축 … 레이드 방어구, 투구 among them) → tabs by the slot it is worn in, each with its sources as headings in
 // the list (forge-sec). A piece's slot is its recipe's kind (kd); a row with none (the 용무기's steps, the 각인, the shops) by its heading.
-const FORGE_TABS = [['무기', /용무기|각인|천상 각성|계열 각성|이계 무기|사신수 무기|심판의낫|심낫류|숨은 무기|화려한 단품/], ['갑옷', null], ['투구', null], ['방패', /수호신물/], ['망토', /^망토 /],
+const FORGE_TABS = [['무기', /용무기|각인|천상 각성|계열 각성|이계 무기|사신수 무기|심판의낫|심낫류|풍문의 무기|토벌의 보물/], ['갑옷', null], ['투구', null], ['방패', /수호신물/], ['망토', /^망토 /],
   ['신발', /^신발/], ['강화', /^강화/], ['상점', /상점/]];
 const FORGE_KIND = { weapon: '무기', armor: '갑옷', helmet: '투구', shield: '방패', cape: '망토' };
 function forgeTabOf(sec, kind = null) {
@@ -22117,12 +22120,12 @@ function grantEgg(c) {
   if (!sp) return;
   if (G && !G.over && !G.war && G.player) {
     G.drops.push({ x: G.player.x + 18, y: G.player.y, kind: 'gear', gear: { kind: 'weapon', tier: specialBase(sp, G.cls.id), sp: c.id }, beam: '#ff9ac8' });
-    specialMoment(specialName(sp, G.cls.id), '숨은 무기');
+    specialMoment(specialName(sp, G.cls.id), '풍문의 무기');
   }
   // 모든 직업 가방에 하나씩 (사냥 중인 직업은 발밑에 떨어진 것을 줍는다)
   const now = G && !G.over && !G.war && G.player ? G.cls : null;
   for (const cl of CLASSES) { if (cl === now) continue; const b = bag(cl); if (!b.includes('sp:' + c.id)) b.push('sp:' + c.id); }
-  setTimeout(() => { say(`숨은 무기 「${c.name}」을 얻었습니다! 전용 기술: ${EGG_SIG[c.sig].name}`, 'warn'); banner(`숨은 무기: ${c.name}`); audio.play('promote'); }, 900);
+  setTimeout(() => { say(`소문으로만 듣던 「${c.name}」을 손에 넣었습니다! 전용 기술: ${EGG_SIG[c.sig].name}`, 'warn'); banner(`풍문의 무기: ${c.name}`); audio.play('promote'); }, 900);
 }
 // 콜라보 숨은 무기의 셈 (egg.js의 귀띔과 같게): 도깨비·혈귀의 땅, 멧돼지의 땅, 늑대·들개의 땅에서 쓰러뜨린 수, 저승·지옥 정복, 저주받은 땅의 우두머리
 const EGG_STAGES = {

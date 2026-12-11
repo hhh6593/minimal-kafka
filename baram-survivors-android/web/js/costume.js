@@ -1056,7 +1056,7 @@ function repaint(cls) {
 function howToGet(it, inShop) {
   const g = GRADES[it.grade];
   if (it.musin) return `${it.musin.gate} 승리 시 획득(남녀, 모든 직업 공용)`;
-  if (it.egg) return `숨은 조건으로만 획득(모든 직업 공용). 상점과 뽑기에는 없음. ${it.egg.hint}`;
+  if (it.egg) return `상점에도 뽑기에도 나오지 않는 옷, 모든 직업이 함께 입는다. ${it.egg.hint}`;
   if (it.gearLook) return '같은 이름의 장비를 어느 직업이든 한 번 가지면 그 모습을 코디로 늘 입을 수 있음 (장비를 팔거나 재료로 써도 남음)';
   if (it.mp) return `같은 이름의 명품의 장비(${CLS_NAME[it.mp.cls] || ''} 장비, 대장장이 조합이나 드물게 보스)를 어느 직업이든 한 번 가지면 모든 직업이 코디로 늘 입을 수 있음. 무한장 로비의 열쇠교환상에서 무한장 열쇠로 모습만 바꿀 수도 있음(장비 능력치는 없음). 코디 상점과 뽑기에는 없음`;
   if (it.peril) return `위험도 ${ROMAN_C[it.peril]} 이상으로 사냥터를 정복할 때만 획득(그 위험도의 첫 정복은 확정). 상점과 뽑기에는 없음`;

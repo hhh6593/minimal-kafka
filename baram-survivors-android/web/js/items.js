@@ -794,7 +794,7 @@ for (const c of HELMS) {
 for (const c of EGG) {
   CRAFTS.push(c);
   const sp = { id: c.id, src: 'craft', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0, gyeok: null, base: c.base, worn: c.worn,
-    srcName: c.collab ? `숨은 무기 (조합 없음): ${c.hint}` : `대장장이 조합 (${(RAIDS.find(x => x.id === c.needs) || { name: c.needs }).name}를 이긴 뒤), 그 보스가 드물게 떨어뜨림`,
+    srcName: c.collab ? `풍문으로만 전해지는 무기: ${c.hint}` : `대장장이 조합 (${(RAIDS.find(x => x.id === c.needs) || { name: c.needs }).name}를 이긴 뒤), 그 보스가 드물게 떨어뜨림`,
     ...(c.sig ? { sig: c.sig } : {}) };
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
