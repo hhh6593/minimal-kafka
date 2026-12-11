@@ -365,11 +365,12 @@ export function initWar(api) {
  *  made pictures (names, plates, glows) let go; with `all` (the town, a hunt) the fighters' frames
  *  too (some 3000 cropped pictures: the next war makes its own again in its opening count). */
 function releaseWar(all) {
+  startSeq++; // (a start still loading stops: the screen it was for is gone)
   warmGen++;
   warming.clear();
   warmQueue.length = 0;
   for (const [path, bm] of mapBms) { if (bm && bm.close) bm.close(); mapBms.delete(path); }
-  for (const m of [labels, plates, hudPics, glowPics]) { for (const v of m.values()) { const pic = v && (v.pic || v.c || v); if (pic && pic.close) pic.close(); } m.clear(); }
+  for (const m of [labels, plates, hudPics, glowPics]) clearPics(m);
   portraits.clear();
   for (let ph = 0; ph < WB_PHASES.length; ph++) wbFree(ph); // (「쟁」 월드 보스's sheets)
   if (all) {
@@ -633,7 +634,14 @@ export function openBoard() {
   if (gr) gr.onclick = () => { guildReset(pr); A.saveProgress(); guildOpen = true; openBoard(); };
   const gd = box.querySelector('.wb-guild');
   if (gd) gd.ontoggle = () => { guildOpen = gd.open; };
-  document.getElementById('wb-go').onclick = () => (w.jaeng ? !w.locked && startJaeng(cls, pickRole, {}) : startWar(pickWar, cls, pickRole, { side: pickSide }));
+  // (one start at a time: the key is shut while the field loads — two taps were two wars started, startSeq)
+  const go = document.getElementById('wb-go');
+  go.onclick = () => {
+    if (go.disabled || (w.jaeng && w.locked)) return;
+    go.disabled = true;
+    const started = w.jaeng ? startJaeng(cls, pickRole, {}) : startWar(pickWar, cls, pickRole, { side: pickSide });
+    Promise.resolve(started).then(ok => { if (!ok && go.isConnected) go.disabled = false; });
+  };
   A.showScreen('war-board');
 }
 
@@ -676,19 +684,12 @@ async function startWar(id, cls, role, opts = {}) {
   if (!def || !map) return false;
   id = def.map || id; // (the field's pieces: 백호 난투 is fought on 백호성's)
   A.setChosenClass(cls);
+  const seq = ++startSeq;
   // The battlefield's pieces, before the field is shown.
-  const loads = [];
-  // The field's pieces (1024 pixels square) as decoded bitmaps, kept for the war: drawn from their
-  // <img> each was decoded on the spot the first time it came into view (and again once the
-  // browser had let it go) — a long frame each time the fight moved across the field.
-  for (const [path, bm] of mapBms) if (!path.startsWith(`ywar/${id}_`)) { if (bm && bm.close) bm.close(); mapBms.delete(path); }
-  for (let cy = 0; cy * map.chunk < map.h; cy++)
-    for (let cx = 0; cx * map.chunk < map.w; cx++) {
-      const p = `ywar/${id}_${cx}_${cy}.${map.ext || 'png'}`; // (ext: webp for the fields cut since, repack_from_apk.py)
-      if (!mapBms.has(p)) loads.push(sheetBitmap(p).then(bm => { if (bm) mapBms.set(p, bm); }));
-    }
+  const loads = loadField(`ywar/${id}_`, map, seq);
   // The fighters' looks (aiLooks), kept for the session: a later war's frames are made already (see warmLooks).
   await aiLooksReady();
+  if (seq !== startSeq) return false;
   const looks = sessionLooks;
   // The effects of the hero's own spells, the hits, kills and revives decoded now (off the main
   // thread). The fighters' spells are not: every class's kit at once was some 245 MB decoded at the
@@ -706,6 +707,7 @@ async function startWar(id, cls, role, opts = {}) {
   if (def.grand) for (const n of ['war_door', 'war_lock', 'war_bossaltar', 'war_seal', 'war_brazier'])
     if (!A.images[`prop/${n}.png`] && (A.M().prop || {})[n]) loads.push(A.loadImage(`prop/${n}.png`));
   await Promise.all(loads);
+  if (seq !== startSeq) return false; // (left, or another started, while it loaded)
   const stage = {
     id: 'war_' + id, name: def.name, war: def, terrain: 'war', level: 10, monsters: [], intro: def.desc, pages: [],
   };
@@ -714,6 +716,26 @@ async function startWar(id, cls, role, opts = {}) {
   return true;
 }
 let pendingWar = null, sessionLooks = null;
+/** The start under way (startWar, startJaeng, startMuhan): bumped by each start and by releaseWar, so a start whose field was
+ *  still loading when the board was left (or a second tap started another) stops at its next await instead of starting a
+ *  war over the town. */
+let startSeq = 0;
+/**
+ * The field's pieces (1024 pixels square) as decoded bitmaps, kept for the war (prefix: the field's, `ywar/cheong_` …):
+ * drawn from their <img> each was decoded on the spot the first time it came into view (and again once the browser had
+ * let it go) — a long frame each time the fight moved across the field. Another field's pieces are let go. A piece that
+ * comes in after its start was given up (seq) is closed, not kept. Returns the loads.
+ */
+function loadField(prefix, map, seq) {
+  const loads = [];
+  for (const [path, bm] of mapBms) if (!path.startsWith(prefix)) { if (bm && bm.close) bm.close(); mapBms.delete(path); }
+  for (let cy = 0; cy * map.chunk < map.h; cy++)
+    for (let cx = 0; cx * map.chunk < map.w; cx++) {
+      const p = `${prefix}${cx}_${cy}.${map.ext || 'png'}`; // (ext: webp for the fields cut since, repack_from_apk.py)
+      if (!mapBms.has(p)) loads.push(sheetBitmap(p).then(bm => { if (!bm) return; if (seq !== startSeq || mapBms.has(p)) { if (bm.close) bm.close(); } else mapBms.set(p, bm); }));
+    }
+  return loads;
+}
 // The fighters' looks: four a class for the session, one for each step of a fighter's strength
 // (aiLook), each in plain gear of its step and 연's own 코디 pieces (costume.js aiCostume) — a
 // crowd of fifty in some forty looks rather than two a class. Fighters of a look share its
@@ -1136,6 +1158,10 @@ function heroTo(x, y) {
 
 export const War = {
   setup: () => setup(),
+  /** Every piece of the war's screen let go (leaveWar, and game.js leaveHunt on any way out of a war). */
+  exitUi: () => exitUi(),
+  /** Android back over the war's own layers (game.js __appBack): true when one was closed. */
+  backLayer: () => backLayer(),
   update: dt => update(dt),
   open: (x, y) => { const G = A.G(); return open(G.war, x, y, 0); },
   /** May body b stand on (x, y) (its own side's 쪽문, never the other's)? */
@@ -3207,6 +3233,7 @@ function kill(W, f, killer) {
   if (!W.raid) roleFall(W, f, by);
   partFall(W, f, by);
   if (W.muhan) f.mhHitBy = [...f.hitBy.keys()]; // (무한장 막타: who struck it, kept past the clear for game.js muhanKo, muhanreward.js)
+  const heroTook = f.hitBy.has(W.hero); // (the hero's assist, below: read before the clear — it was read after, and never held)
   f.hitBy.clear();
   dealt.clear();
   if (W.raid) raidDown(W, f, by);
@@ -3221,7 +3248,7 @@ function kill(W, f, killer) {
   else if (f.carry) credit(by, 'obj', 10);
   // The hero gains as from a kill.
   const heroIn = by === W.hero || (f.lastHitBy === W.hero);
-  if (!W.muhan && (heroIn || (W.hero.stats && [...f.hitBy.keys()].includes(W.hero)))) A.gainXp(Math.max(3, A.xpFor(G.player.lvl) / (W.role === 'dps' ? 6 : 9)));
+  if (!W.muhan && (heroIn || (W.hero.stats && heroTook))) A.gainXp(Math.max(3, A.xpFor(G.player.lvl) / (W.role === 'dps' ? 6 : 9)));
   if (onScreen(f) && A.M().fx.h_kill && A.fxBudget('kill', 6)) A.fxOn('h_kill', f, { scale: f.cmdr ? 1.2 : 0.7 });
   if (!f.troop) W.feed.push({ t: G.t, a: by ? by.name || (by.m && by.m.name) || '몬스터' : '?', at: by && by.team !== undefined ? by.team : W.teamIds ? -1 : 1 - f.team, b: f.name, bt: f.team, big: !!f.cmdr });
   if (W.mode === 'commander' && !f.troop && by) W.score[by.team] += f.cmdr ? 0 : ((W.rule && W.rule.killPts) || 1) * kv * RISE.killPts;
@@ -3258,24 +3285,31 @@ function warLog(W, f, by) {
   const cpOfB = b => b ? (b.hero ? W.heroCp : b.cp || 0) : 0;
   window.__warLog.push({ t: +W.t.toFixed(1), team: f.team, hero: !!f.hero, cp: cpOfB(f), life: +(W.t - (f.upT || 0)).toFixed(1), by: by ? (by.war || by.hero ? cpOfB(by) : -1) : 0, byHero: !!(by && by.hero), n: foes.size });
 }
-function respawn(W, b) {
-  const G = A.G();
+/**
+ * A fallen fighter up again (respawn at its camp, revive where it lay): the same clean slate both ways — its statuses,
+ * its taunt and its retreat gone. (revive kept the statuses, the taunt and a 'retreat' it fell in: a raised fighter
+ * walked back to its camp at full stride and stood taunted by one long gone.) hpK: its life's share; guard: its
+ * untouchable moment (대항전·「쟁」).
+ */
+function raiseBody(W, b, at, hpK, guard) {
   b.dead = false;
   b.down = false;
-  b.hp = b.maxHp;
   b.respawnAt = 0;
+  b.hp = b.maxHp * hpK;
   b.stun = b.slow = b.curse = 0;
   b.st = null;
   b.state = 'go';
   b.taunt = null;
   b.upT = W.t;
   b.rootT = b.despairT = 0;
-  if (!W.raid) b.spawnG = G.t + RISE.guard; // (쉼 없는 싸움: a moment untouchable at its camp)
-  if (b.revenge && alive(b.revenge) && !b.revenge.troop) { b.revengeUntil = W.t + PLAY_STYLE.revengeSec; A.later(rnd(0.5, 1.5), () => { if (!W.over && !b.dead) peopleRevenge(W, b, b.revenge); }); }
-  else b.revenge = null;
-  const at = b.home || W.teams[b.team].spawn;
+  if (!W.raid) b.spawnG = A.G().t + guard;
   placeBody(W, b, at);
   listOf(b.team).push(b);
+}
+function respawn(W, b) {
+  raiseBody(W, b, b.home || W.teams[b.team].spawn, 1, RISE.guard); // (쉼 없는 싸움: a moment untouchable at its camp)
+  if (b.revenge && alive(b.revenge) && !b.revenge.troop) { b.revengeUntil = W.t + PLAY_STYLE.revengeSec; A.later(rnd(0.5, 1.5), () => { if (!W.over && !b.dead) peopleRevenge(W, b, b.revenge); }); }
+  else b.revenge = null;
   if (onScreen(b) && A.M().fx.k_revive) A.addFx('k_revive', b.x, b.y + 2, { anchor: 'bottom', scale: 0.7 });
 }
 
@@ -3283,16 +3317,7 @@ function revive(W, healer, g) {
   const G = A.G(), b = g.b;
   if (!b.dead) return;
   if (healer.cd) healer.cd.r = W.raid ? 18 : RISE.reviveCd;
-  b.respawnAt = 0;
-  b.dead = false;
-  b.down = false;
-  b.hp = b.maxHp * (W.raid ? 0.4 : 0.5);
-  b.upT = W.t;
-  b.stun = b.slow = b.curse = 0;
-  b.rootT = b.despairT = 0;
-  if (!W.raid) b.spawnG = G.t + 1;
-  placeBody(W, b, [g.tx, g.ty]);
-  listOf(b.team).push(b);
+  raiseBody(W, b, [g.tx, g.ty], W.raid ? 0.4 : 0.5, 1);
   W.ghosts = W.ghosts.filter(x => x !== g);
   // (쉼 없는 싸움: the same one raised again within half a minute counts half)
   credit(healer, 'revives', !W.raid && G.t - (b.raisedT || -99) < 30 ? 0.5 : 1);
@@ -5819,6 +5844,7 @@ function reviveHero(W, healer, g) {
   G.dead = false;
   W.heroBack = 0;
   W.hero.dead = false;
+  W.hero.upT = W.t; // (as heroUp: the time it stands counts from here)
   p.hp = Math.max(1, p.maxHp * 0.4);
   G.buffs.guard = Math.max(G.buffs.guard, G.t + 1.5);
   W.ghosts = W.ghosts.filter(x => x !== g);
@@ -7127,24 +7153,36 @@ function showResult(W) {
   A.showScreen('war-result');
 }
 
-function leaveWar(again) {
+/**
+ * Every piece of the war's screen put away: the guide, the 현황 board and its key, the commands and tactics, the 「쟁」
+ * shares under the boss's bar, 통합 대항전's panel, the result and the board, the body's mode classes; a start that was
+ * waiting (pendingWar) dropped. One list for every way out (leaveWar; game.js leaveHunt — the pause menu's 마을로 left
+ * the 현황 board, the tactics and the 「쟁」 shares standing over the town).
+ */
+function exitUi() {
   closeGuide();
-  const gk0 = document.getElementById('war-guide-open');
-  if (gk0) gk0.hidden = true;
+  const hide = id => { const e = document.getElementById(id); if (e) e.hidden = true; };
+  for (const id of ['war-guide-open', 'war-sb-btn', 'war-sb', 'war-cmd', 'war-tac', 'jaeng-share', 'grand-hud', 'war-result', 'war-board']) hide(id);
+  const bar = document.getElementById('bossbar');
+  if (bar) bar.classList.remove('wbb');
+  document.body.classList.remove('war', 'jaeng', 'grand');
+  pendingWar = null;
+}
+/** Android back over the war's layers, the top-most first: the 현황 board, the guide, the result (to the town), the board (as its 마을로). */
+function backLayer() {
+  const shown = id => { const e = document.getElementById(id); return e && !e.hidden ? e : null; };
+  const sb = shown('war-sb');
+  if (sb) { sb.hidden = true; return true; }
+  if (guideOpen()) { closeGuide(); return true; }
+  if (shown('war-result')) { leaveWar(false); return true; }
+  if (shown('war-board')) { const back = document.getElementById('wb-back'); if (back) back.click(); return true; }
+  return false;
+}
+function leaveWar(again) {
   const G = A.G();
   const cls = G ? G.cls : A.chosenClass(), raid = G && G.war && G.war.raid ? G.stage : null;
-  const btn = document.getElementById('war-sb-btn');
-  if (btn) btn.hidden = true;
-  document.getElementById('war-sb').hidden = true;
-  const wc = document.getElementById('war-cmd');
-  if (wc) wc.hidden = true;
-  const tc = document.getElementById('war-tac');
-  if (tc) tc.hidden = true;
-  document.body.classList.remove('war', 'jaeng', 'grand');
-  const share = document.getElementById('jaeng-share');
-  if (share) share.hidden = true;
-  const gh = document.getElementById('grand-hud');
-  if (gh) gh.hidden = true;
+  exitUi();
+  if (A.bankGold) A.bankGold(); // (game.js: the war's gold to the purse once, as a hunt's — leaveHunt does it)
   A.setG(null);
   if (raid && again) A.startRun(cls, raid);
   else if (again) openBoard();
@@ -8830,17 +8868,14 @@ async function startJaeng(cls, role, opts = {}) {
   const map = fieldOf(def), pre = fieldPre(def);
   if (!raid || !map) return false;
   A.setChosenClass(cls);
-  const loads = [];
-  for (const [path, bm] of mapBms) if (!path.startsWith(pre)) { if (bm && bm.close) bm.close(); mapBms.delete(path); }
-  for (let cy = 0; cy * map.chunk < map.h; cy++)
-    for (let cx = 0; cx * map.chunk < map.w; cx++) {
-      const p = `${pre}${cx}_${cy}.${map.ext || 'png'}`;
-      if (!mapBms.has(p)) loads.push(sheetBitmap(p).then(bm => { if (bm) mapBms.set(p, bm); }));
-    }
+  const seq = ++startSeq;
+  const loads = loadField(pre, map, seq);
   for (const n of ['war_sealstone1', 'war_sealstone2', 'war_sealstone3', 'war_sealring', 'war_bossmark', 'war_bossaltar', 'war_totem', 'war_totem_r', 'war_brazier'])
     if (!A.images[`prop/${n}.png`] && (A.M().prop || {})[n]) loads.push(A.loadImage(`prop/${n}.png`));
   await aiLooksReady();
+  if (seq !== startSeq) return false;
   await Promise.all(loads);
+  if (seq !== startSeq) return false;
   const boss = raid.boss || {}, bossName = wbOn() ? WB_NAME : boss.name || raid.name; // (월드 보스: 그 이름으로 띠와 소개도)
   const stage = {
     ...raid, raid: false, jaeng: true, id: 'jaeng_' + raid.id, raidId: raid.id, name: `쟁: ${bossName}`, war: def, terrain: 'war',
@@ -11550,7 +11585,7 @@ function drawBody(b) {
         g.fillStyle = RANK_COL[b.rank - 1];
         g.fillText(String(b.rank), x0 + 10, 10);
       }
-      if (labels.size > 400) labels.clear();
+      if (labels.size > 400) clearPics(labels);
       keep(labels, key, lab);
     }
     ctx.drawImage(lab, Math.round(b.x - lab.width / 2), Math.round(b.y + 9 - 9));
@@ -11677,9 +11712,24 @@ function drawCue(ctx, b, t) {
  * the GPU, while a plain canvas drawn into the field is uploaded again at every draw — with fifty
  * fighters that upload was most of a frame.
  */
-function keep(map, key, c) {
-  map.set(key, c);
-  if (window.createImageBitmap) createImageBitmap(c).then(bm => { if (map.get(key) === c) map.set(key, bm); }).catch(() => {});
+function keep(map, key, c) { cacheBitmap(map, key, c); }
+/**
+ * `c` kept under `key` (or `entry`, an object holding it as .c), swapped for its bitmap once made. A bitmap that comes back
+ * after its key was replaced or the map cleared is closed (it was dropped unclosed: GPU memory held till the collector
+ * came, as keepFrame and releaseWar already did right).
+ */
+function cacheBitmap(map, key, c, entry = null) {
+  map.set(key, entry || c);
+  if (!window.createImageBitmap) return;
+  createImageBitmap(c).then(bm => {
+    const cur = map.get(key);
+    if (entry ? cur === entry : cur === c) { if (entry) entry.c = bm; else map.set(key, bm); } else bm.close();
+  }).catch(() => {});
+}
+/** A cache of pictures emptied: its bitmaps closed first (a plain map.clear() left them to the collector). */
+function clearPics(map) {
+  for (const v of map.values()) { const pic = v && (v.pic || v.c || v); if (pic && pic.close) pic.close(); }
+  map.clear();
 }
 /** A body's frame kept cropped to what is drawn (most of a cell is empty): { pic, ox, oy }.
  *  `c` is the one canvas every frame is drawn on (composeCanvas): only the drawn box is copied out,
@@ -11771,7 +11821,7 @@ function drawLabel(text, x, y, color, font = '8px G7') {
     for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) g.fillText(text, w / 2 + dx, h - 3 + dy);
     g.fillStyle = color;
     g.fillText(text, w / 2, h - 3);
-    if (labels.size > 400) labels.clear();
+    if (labels.size > 400) clearPics(labels);
     keep(labels, key, lab);
     lab = labels.get(key);
   }
@@ -12585,9 +12635,8 @@ function hudText(t, x, y, color) {
     g.fillStyle = color;
     g.fillText(t, 2, base);
     e = { c, base, w: c.width };
-    if (hudPics.size > 300) hudPics.clear();
-    hudPics.set(key, e);
-    if (window.createImageBitmap) createImageBitmap(c).then(bm => { e.c = bm; }).catch(() => {});
+    if (hudPics.size > 300) clearPics(hudPics);
+    cacheBitmap(hudPics, key, c, e);
   }
   const al = ctx.textAlign, x0 = al === 'center' ? x - e.w / 2 : al === 'right' ? x - e.w + 2 : x - 2;
   ctx.drawImage(e.c, Math.round(x0), Math.round(y - e.base));
@@ -13198,19 +13247,16 @@ async function startMuhan(cls, opts = {}) {
   const map = fieldOf(def), pre = fieldPre(def);
   if (!map) return false;
   A.setChosenClass(cls);
-  const loads = [];
-  for (const [path, bm] of mapBms) if (!path.startsWith(pre)) { if (bm && bm.close) bm.close(); mapBms.delete(path); }
-  for (let cy = 0; cy * map.chunk < map.h; cy++)
-    for (let cx = 0; cx * map.chunk < map.w; cx++) {
-      const p = `${pre}${cx}_${cy}.${map.ext || 'png'}`;
-      if (!mapBms.has(p)) loads.push(sheetBitmap(p).then(bm => { if (bm) mapBms.set(p, bm); }));
-    }
+  const seq = ++startSeq;
+  const loads = loadField(pre, map, seq);
   const fxIds = new Set(['h_hit_tiger', 'h_kill', 'k_revive', A.FX.revive, A.FX.shield, A.FX.heal]);
   if (A.startFxIds) for (const id of A.startFxIds(cls, { war: def })) fxIds.add(id);
   for (const col of Object.values(A.SHOT_FX || {})) fxIds.add(col);
   loads.push(A.fxWarm(fxIds));
   await aiLooksReady();
+  if (seq !== startSeq) return false;
   await Promise.all(loads);
+  if (seq !== startSeq) return false;
   const stage = { id: 'muhan', name: '중앙무한장', war: def, terrain: 'war', level: 10, monsters: [], pages: [],
     intro: '무한장의 싸움방. 수행자들이 쉼 없이 겨루고 있다. 지켜보다가 "전투 참여"로 싸움에 낄 수 있다.' };
   pendingWar = { def, role: 'dps', side: 'atk', looks: sessionLooks, muhan: { town: opts.town || null, duel: opts.duel || null } };
