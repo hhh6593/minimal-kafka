@@ -98,6 +98,8 @@ YEON_BASE = {
     'inosuke': (307188, 'warrior'),   # 쌍칼: 입체기동처럼 양손에 옆으로
     'tessaiga': (309171, 'warrior'),  # 큰 송곳니 칼: 참월처럼 등에 비스듬히
 }
+# '.'(안 그림) 칸을 비우는 바탕 무기
+HIDE_DOT = {802501}
 # 바탕 무기의 몸 뒤 칸을 쓰지 않는 것 (호박별단봉의 등에 멘 책)
 NO_WBACK = {'megumin'}
 # 왼손에 쥐는 짝 (방패 칸): 입체기동 쌍칼 ← 연의 짝 칼 현철백검·현철흑도 (2026-12-11 사용자 "쌍칼을 들려면 방패도 필요", "옆으로 들기")
@@ -130,6 +132,13 @@ def yeon_sheets(assets, key):
         _, cols, cw, ch, fx, fy, side = ent
         a = np.array(Image.open(os.path.join(assets, 'yhero2', ent[0])).convert('RGBA'))
         meta = {'cols': cols, 'cell': [cw, ch], 'foot': [fx, fy], 'side': [list(r) for r in side]}
+        if iid in HIDE_DOT:
+            # (연에서 '.' 칸은 그 층을 그리지 않음: 그림자 검객의 영검은 손 칸에도 칼집 그림이 남아 있어 칼집이 둘로 보였음)
+            a = a.copy()
+            for r, row in enumerate(side):
+                for c, code in enumerate(row):
+                    if code == '.':
+                        a[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw] = 0
         if kind in YEON_DECO.get(key, {}):
             # 모양까지 원작으로: 연 칸(동작)마다 칼몸 축 위에 collab_px의 원작 도트 (2026-12-11 사용자 "디자인이 하나도 안바뀜")
             a, (cw, ch), (fx, fy) = deco_yeon(a, key, (cw, ch), (fx, fy), YEON_DECO[key][kind])
