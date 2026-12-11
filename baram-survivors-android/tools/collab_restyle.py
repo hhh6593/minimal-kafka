@@ -193,7 +193,8 @@ def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56):
         rst = rs[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw]
         # 칼집인지: 여귀검사의 도는 칼집이 붉고 칼날은 잿빛 — 공격 칸에서도 칼을 뽑은 손 반대쪽에 칼집을 쥠
         # (줄로만 가르면 공격 칸의 칼집까지 칼로 그려 쌍검처럼, 하나는 떨어지는 것처럼 보였음, 2026-12-11 사용자)
-        sheath = key in SHEATHED and _reddish(raw[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw], m)
+        sheath = key in SHEATHED and (r not in SHEATHED[key] or _reddish(raw[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw], m))
+        # (걷기·서기 줄은 예전대로 모두 칼집 — 색으로 가르니 귀칼 칼집이 칼로 바뀌어 짧아짐, 2026-12-11 사용자)
         # (기준 길이: 칼집 줄은 묶음 전체에서 가장 긴 것 — 손잡이 끝 조각은 뺌; 칼 줄은 그 줄에서 가장 긴 것 — 휘두르는 동안 짧아 보이는 칸도 칼로)
         ref = Lmax if sheath or key not in SHEATHED else max(lens[r, cc] for cc in range(cols)) or 1.0
         if (rows_on is not None and r not in rows_on) or lens[r, c] < 0.55 * ref:
