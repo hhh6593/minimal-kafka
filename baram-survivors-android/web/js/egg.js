@@ -157,8 +157,8 @@ export const EGG_WEAPON_ART = {
 // 그림은 tools/collab_looks.py (연 코디를 원작 색 배치대로 다시 칠함, id 9970xxx). 숨은 무기처럼 조건(game.js eggCount)으로만,
 // 한 번 채우면 모든 직업이 입는다(코디는 계정 공용). 상점·뽑기·드랍 밖. ids: 한 조건에 함께 주는 코디들.
 export const EGG_LOOKS = [
-  { key: 'akatsuki', name: '아카츠키 망토', ids: ['9970001'], get: { key: 'dawn', need: 7 },
-    hint: '"새벽 네 시에서 일곱 시 사이에 사냥터를 일곱 번 마친 자에게, 붉은 구름이 수놓인 검은 겉옷이 온다 하오. 새벽이라는 이름의 무리라지."' },
+  { key: 'akatsuki', name: '아카츠키 망토', ids: ['9970001'], get: { key: 'tails', need: 9 },
+    hint: '"여우굴의 꼬리 아홉 달린 여우를 아홉 번 사냥한 자에게, 붉은 구름이 수놓인 검은 겉옷이 온다 하오. 꼬리 달린 짐승을 쫓는 새벽의 무리라지."' },
   { key: 'akaza', name: '아카자의 옷과 머리', ids: ['9970002', '9970003'], get: { key: 'fist', need: 3000 },
     hint: '"맨주먹의 격투가로 삼천을 쓰러뜨리면, 강한 자만 찾아다니는 분홍 머리 무인의 옷을 얻는다지. 약한 자는 싫다더군."' },
   { key: 'gojo', name: '고죠의 흰 머리와 안대', ids: ['9970004', '9970005'], get: { key: 'curse', need: 1000 },
@@ -191,7 +191,7 @@ export const EGG_LOOKS = [
     hint: '"오백 번 달려 나간 닌자의 머리는 노랗게 뻗친다 하오."' },
   { key: 'sasuke_h', name: '사스케의 머리', ids: ['9970019'], get: { key: 'dash', need: 1000 },
     hint: '"천 번 달려 나간 자의 머리는 검고 뒤로 삐죽 선다지."' },
-  { key: 'itachi_h', name: '이타치의 묶은 머리', ids: ['9970021'], get: { key: 'dawn', need: 7 },
+  { key: 'itachi_h', name: '이타치의 묶은 머리', ids: ['9970021'], get: { key: 'tails', need: 9 },
     hint: '"새벽의 무리에는 검은 머리를 묶은 형도 있었다 하오."' },
   { key: 'zenitsu_hair', name: '젠이츠의 머리', ids: ['9970022'], get: { key: 'flee', need: 30 },
     hint: '"벼락 맞고 노랗게 바랜 머리, 끝은 주황이라지."' },

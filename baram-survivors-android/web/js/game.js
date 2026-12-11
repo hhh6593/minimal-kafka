@@ -11860,6 +11860,7 @@ function killEnemy(e) {
     if (G.cls.id === 'rogue' && (G.shadowN = (G.shadowN || 0) + 1) >= 25) { eggCount('shadow', G.shadowN); G.shadowN = 0; } // (이타치의 쿠나이: 도적으로 쓰러뜨린 수)
     if ((e.kind === 'boss' || e.kind === 'mini') && EGG_STAGES.curse.has(G.stage.id)) eggCount('curse');
     if (e.kind === 'boss') eggCount('boss'); else if (e.kind === 'mini') eggCount('giant'); // (렌고쿠·시노부 / 리바이)
+    if ((e.kind === 'boss' || e.kind === 'mini') && G.stage.id === 'fox') eggCount('tails'); // (아카츠키 망토·이타치 머리: 여우굴의 구미호·불구미호, 꼬리 달린 짐승 사냥. 사용자 2026-12-11: 새벽 플레이 조건은 어렵다)
   }
   if (e.kind === 'boss' && !e.towerGate) st.bosses[G.stage.id] = (st.bosses[G.stage.id] || 0) + 1;
   G.enemies.splice(at, 1);
@@ -11984,7 +11985,6 @@ function clearStage() {
   G.cleared = true;
   G.clearT = G.t;
   if (!G.training) eggCount('clear'); // (나나미의 칼: 사냥터를 끝까지 마친 수)
-  { const h = new Date().getHours(); if (!G.training && h >= 4 && h < 7) eggCount('dawn'); } // (아카츠키 망토: 새벽에 마친 사냥)
   Hunt.note('clear');
   audio.play('win');
   emote(G.stage.raid ? 'godgame' : ['godgame', 'gains', 'cute'][Math.floor(Math.random() * 3)]);
