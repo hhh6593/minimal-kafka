@@ -104,7 +104,7 @@ YEON_SCALE = {}  # (나나미 안시도 0.7배 → 중식도로 바꿔 원래 �
 
 
 # 손잡이를 주축 방향으로 n px 늘이는 것 (원작 둔도: 손잡이가 칼날만큼 긺; 연 중식도는 손 밑 끝이 한 점뿐)
-HILT_EXT = {'nanami': 4}
+HILT_EXT = {'nanami': 6}  # (원작 사진: 손잡이가 칼날의 6할, 날밑 없이 검정)
 
 
 def _hilt_axis(t):
@@ -461,7 +461,8 @@ def restyle(a, key):
         ys, xs = np.mgrid[0:a.shape[0], 0:a.shape[1]]
         bx, by = (xs + (ys // 2 % 2)) // 2, ys // 2
         hsh = (bx * 73856093 ^ by * 19349663) & 0xffff
-        pat = (hsh % 5 < 2) & ((xs + (ys // 2 % 2)) % 2 == 0) | ((hsh % 5 == 0) & ((xs + ys) % 2 == 0))
+        # (2026-12-11 사용자가 보낸 원작 사진: 젖소 무늬처럼 크고 촘촘한 짙은 남색 얼룩이 칼몸의 4할쯤 — 2x2 덩이를 통째로)
+        pat = hsh % 5 < 2
         inner = binary_erosion(dot_m) if binary_erosion(dot_m).sum() > 6 else dot_m
         out[inner & pat] = DOTS[key]
     a[..., :3] = np.clip(out, 0, 255).astype(np.uint8)
@@ -469,7 +470,7 @@ def restyle(a, key):
 
 
 # 칼몸('gray' 갈래)에 성긴 점 무늬를 찍는 것: {키: 점 색}
-DOTS = {'nanami': (26, 24, 30)}
+DOTS = {'nanami': (28, 32, 52)}
 
 
 # ---- 모양 덧그리기 (2026-12-10 사용자 "컬러만 재조정하는거임..?"): 색만으로는 원작 특징이 안 남는 것 ----
