@@ -43,6 +43,11 @@ ZEN_BLADE = [(0.1, (16, 14, 10)), (0.45, (40, 36, 30)), (0.7, (120, 100, 40)), (
 FLAME_BLADE = [(0.1, (40, 6, 4)), (0.4, (150, 30, 14)), (0.65, (226, 80, 20)), (0.85, (255, 170, 50)), (1.0, (255, 240, 190))]
 SHINOBU_BLADE = [(0.1, (20, 40, 40)), (0.45, (70, 130, 120)), (0.75, (150, 210, 196)), (1.0, (236, 255, 250))]
 NANAMI_CLOTH = [(0.1, (120, 116, 112)), (0.35, (186, 182, 174)), (0.7, (226, 222, 212)), (1.0, (252, 250, 244))]  # (바탕 칼의 검은 등줄도 흰 천의 그늘로)
+SUN_FLAME = [(0.1, (90, 10, 6)), (0.4, (220, 50, 16)), (0.7, (255, 150, 30)), (1.0, (255, 240, 170))]
+RED_BLADE = [(0.1, (14, 6, 8)), (0.5, (40, 14, 16)), (0.8, (130, 26, 24)), (1.0, (230, 70, 44))]  # (요리이치: 검은 칼이 쥐는 힘에 붉게 — 혁도)
+MOON_PURPLE = [(0.1, (40, 10, 70)), (0.45, (130, 60, 200)), (0.75, (200, 150, 250)), (1.0, (250, 235, 255))]
+KOKU_BLADE = [(0.1, (30, 6, 24)), (0.45, (110, 20, 60)), (0.75, (180, 60, 110)), (1.0, (240, 170, 200))]  # (코쿠시보: 살로 된 검붉은 보랏빛 칼)
+PURPLE_LAC = [(0.1, (14, 6, 20)), (0.5, (36, 16, 48)), (1.0, (80, 50, 100))]
 BUTTERFLY = [(0.1, (40, 14, 60)), (0.45, (120, 60, 180)), (0.75, (190, 130, 230)), (1.0, (250, 220, 255))]
 
 STYLES = {
@@ -68,6 +73,8 @@ STYLES = {
     'zenitsu': [('ink', YELLOW_TRAIL), ('lacquer', BLACK), ('trail', YELLOW_TRAIL), ((200, 260), ZEN_BLADE), ('gray', ZEN_BLADE), ((330, 20), WHITE_WRAP), ((20, 70), GOLD)],
     'rengoku': [('ink', FLAME), ('lacquer', BLACK), ('trail', FLAME), ((200, 260), FLAME_BLADE), ('gray', FLAME_BLADE), ((330, 20), CRIMSON), ((20, 70), FLAME)],
     'shinobu': [('ink', BUTTERFLY), ('lacquer', BLACK), ('trail', BUTTERFLY), ((200, 260), SHINOBU_BLADE), ('gray', SHINOBU_BLADE), ((330, 20), INDIGO), ((20, 70), BUTTERFLY)],
+    'yoriichi': [('ink', SUN_FLAME), ('lacquer', BLACK), ('trail', SUN_FLAME), ((200, 260), RED_BLADE), ('gray', RED_BLADE), ((330, 20), BLACK_RED), ((20, 70), CRIMSON)],
+    'kokushibo': [('ink', MOON_PURPLE), ('lacquer', PURPLE_LAC), ('trail', MOON_PURPLE), ((200, 260), KOKU_BLADE), ('gray', KOKU_BLADE), ((330, 20), PURPLE_LAC), ((20, 70), MOON_PURPLE)],
     'zoro': [('ink', GREEN), ('lacquer', WHITE_WRAP), ('trail', GREEN), ((200, 260), BRIGHT_STEEL), ('gray', BRIGHT_STEEL), ((330, 20), WHITE_WRAP), ((20, 70), GOLD)],
     'hakai': [((330, 40), INDIGO)],
     # (나나미 둔도, 2026-12-11 사용자 "나나미것도 같이": 도트 덧그림(짧고 뭉툭해 장난감 같던 것) 대신 환두대검의 곧고 넓은 칼 그대로,
@@ -96,6 +103,7 @@ YEON_BASE = {
     #  벨 때 뽑아 먹물 소용돌이를 그림; 소용돌이는 'ink' 갈래로 캐릭터 색 (탄지로 물, 젠이츠 번개 등))
     'tanjiro': (802501, 'warrior'), 'zenitsu': (802501, 'warrior'), 'rengoku': (802501, 'warrior'),
     'shinobu': (802501, 'warrior'), 'zoro': (802501, 'warrior'),
+    'yoriichi': (802501, 'warrior'), 'kokushibo': (802501, 'warrior'),  # (요리이치·코쿠시보도 같은 칼집과 먹물 소용돌이: 해의 불꽃 / 보랏빛 달)
     'inosuke': (307188, 'warrior'),   # 쌍칼: 입체기동처럼 양손에 옆으로
     'tessaiga': (309171, 'warrior'),  # 큰 송곳니 칼: 참월처럼 등에 비스듬히
 }

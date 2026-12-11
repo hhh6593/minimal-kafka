@@ -3026,10 +3026,28 @@ function fireSig(S, t) {
       // (2026-12-11 사용자 "금빛 균열이랑 조준선 합치면": 칠 대 삼 자리에 금빛 조준선(cs_reticle, PVFX CC0)이 맞춰지고, 내리친 자리에 금빛 균열(xe_crack))
       // (조준은 몸의 칠 대 삼 자리 — 발밑이 아닌, 머리에서 3할 내려온 곳. 크기는 몸에 맞춤)
       const bh = t.m ? t.m.h * (t.scale || 1) : 56, rx = t.x, ry = t.y - bh * 0.7;
+      // (2026-12-11 사용자가 보낸 애니 장면 "기술 참고": 어깨 너머로 크게 젖혔다가 비스듬히 내리치는 한 방 — 연 전사 k_w_flash를 금빛으로, 맞은 적 위로 크게)
+      addFx('k_w_flash', rx, ry, { ...o, scale: Math.max(1.2, bh * 1.8 / 90), rot: ux >= 0 ? Math.PI * 0.25 : Math.PI * 0.75, flip: ux < 0, tint: T_GOLD, delay: 0.22 });
       addFx('cs_reticle', rx, ry, { ...o, scale: Math.max(1.3, bh * 1.5 / 80) });
       addFx('xe_crack', rx, ry, { ...o, scale: Math.max(0.8, bh * 1.4 / 150), delay: 0.3 });
       addFx('k_mk_pointlight', rx, ry, { ...o, scale: 0.6, tint: T_GOLD, delay: 0.3 });
       later(0.3, () => { G.shake = Math.max(G.shake || 0, 0.3); });
+    }
+    else if (S.draw === 'sun') { // (일의 호흡 십삼의 형: 열두 형이 몸 둘레를 한 바퀴 이어 돌고 — 연 k_cl_acumen 불꽃 초승달 열둘 —, 발밑에 붉은 해 고리, 끝에 불기둥)
+      addFx('y_hwaryong', p.x, p.y - 6, { ...o, scale: R * 2 / 260, alpha: 0.85 });
+      for (let i = 0; i < 12; i++) { const q = ang + i * Math.PI / 6;
+        addFx('k_cl_acumen', p.x + Math.cos(q) * R * 0.62, p.y + Math.sin(q) * R * 0.62 - 22, { ...o, scale: R * 0.75 / 110, rot: q + Math.PI / 2, delay: i * 0.055 }); }
+      addFx('k_ab_fireburst', p.x, p.y - 60, { ...o, scale: R * 1.1 / 165, delay: 0.66 });
+      later(0.66, () => { G.shake = Math.max(G.shake || 0, 0.45); });
+    }
+    else if (S.draw === 'moon') { // (월의 호흡 월홍 편할월: 앞 부채꼴에 큰 보랏빛 반달 셋 — 연 k_w_flash·k_l_halfmoon을 보랏빛으로 —, 그 사이 작은 초승달(k_ab_slash)이 제각각 흩어짐)
+      const T_MOON = 'hue-rotate(70deg) saturate(1.5) brightness(1.1)', T_MOONS = 'hue-rotate(-70deg) saturate(1.3) brightness(1.2)';
+      [-0.5, 0, 0.5].forEach((da, i) => { const q = ang + da;
+        addFx('k_w_flash', p.x + Math.cos(q) * R * 0.55, p.y + Math.sin(q) * R * 0.55 - 22, { ...o, scale: R * 0.9 / 90, rot: q, tint: T_MOON, delay: i * 0.1 }); });
+      addFx('k_l_halfmoon', p.x + ux * R * 0.6, p.y + uy * R * 0.6 - 26, { ...o, scale: R * 1.4 / 185, rot: ang, tint: T_MOON, delay: 0.15 });
+      for (let i = 0; i < 12; i++) { const q = ang + (Math.random() - 0.5) * 2.0, d = R * (0.3 + Math.random() * 0.7);
+        addFx('k_ab_slash', p.x + Math.cos(q) * d, p.y + Math.sin(q) * d - 24, { ...o, scale: 0.5 + Math.random() * 0.7, rot: Math.random() * Math.PI * 2, tint: T_MOONS, delay: 0.1 + i * 0.04 }); }
+      later(0.2, () => { G.shake = Math.max(G.shake || 0, 0.3); });
     }
     else if (S.draw === 'blackflash') { addFx('k_cl_blood', t.x, t.y - 22, { ...o, scale: 1.4, tint: T_RED }); addFx('cs_black', t.x, t.y - 20, { ...o, scale: 0.7, delay: 0.1 }); }
     else if (S.draw === 'fuuma' && M.fx.o_r_swaefly) {
