@@ -44,12 +44,13 @@ STYLES = {
     'zangetsu': [((180, 270), CLEAVER), ('gray', CLEAVER), ('all', WHITE_WRAP)],
     'kokusen': [((0, 50), CRIMSON), ((330, 360), CRIMSON), ('all', BLACK)],
     'fuuma': [('gray', STEEL), ('all', DARK_STEEL)],
-    'hakai': [('all', HAKAI)],
     # (이타치 암부 닌자도, 2026-12-11 사용자 "여귀검사 무기 모션을 그대로 사용하되 뒤로 매는 모션이나 이런것도 동일하고 디자인만 바꾸길":
     #  연 스타일룸 「여귀검사의 도」(802532) 무사 그림을 칸 그대로(허리에 찬 칼집, 뽑아 베는 칸, 시전 칸) — 붉은 칼집·손잡이는 칠흑으로,
     #  보랏빛 칼바람은 검붉게(사용자 "이타치랑 보랏빛은 안어울려"), 칼날은 은빛)
-    'itachi': [((235, 345), CRIMSON), ((345, 70), BLACK), ('gray', STEEL), ('all', BLACK)],
-    'frieren': [((170, 280), GOLD), ((330, 15), CRIMSON), ('gray', WHITE_WRAP), ('all', WHITE_WRAP)],
+    'itachi': [((235, 345), CRIMSON), ((15, 70), WHITE_WRAP), ((345, 15), DARK_STEEL), ('gray', BRIGHT_STEEL), ('all', DARK_STEEL)],
+    'frieren': [((220, 320), CRIMSON), ('gray', WHITE_WRAP), ('all', GOLD)],
+    'megumin': [((220, 330), CRIMSON)],
+    'hakai': [((330, 40), INDIGO)],
     'nanami': [('gray', WHITE_WRAP), ('all', BLACK)],
     'levi': [('gray', BRIGHT_STEEL), ('all', DARK_STEEL)],
 }
@@ -59,18 +60,21 @@ STYLES = {
 #  {키: (연 장비 id, 그 그림이 있는 직업)}
 YEON_BASE = {
     'itachi': (802532, 'warrior'),    # 여귀검사의 도: 허리에 찬 칼집, 뽑아 베기
-    'zangetsu': (802531, 'warrior'),  # 남귀검사의 대검: 칠흑 큰 칼을 등에 비스듬히 메고, 벨 때 뽑아 듦
-    'frieren': (802544, 'warrior'),   # 고귀한 서약 지팡이: 둥근 고리 머리의 가는 지팡이 (푸른 구슬 → 금빛 고리, 흰 자루)
-    'megumin': (802553, 'warrior'),   # 업화가 깃든 지팡이: 붉은 불꽃 머리의 짙은 지팡이 (원작 색 그대로)
-    'hakai': (307261, 'monk'),        # 푸른 맹독 권갑: 두 주먹에 끼는 권갑 (쪽빛에 푸른 불빛)
+    'zangetsu': (309171, 'warrior'),  # 영웅의칼'령: 끝이 날카로운 큰 칼을 등에 비스듬히 메고, 벨 때 뽑아 듦 (남귀검사의 대검은 등 칸이 없어 바꿈)
+    'frieren': (340011, 'warrior'),   # 월암단봉: 흰 초승달 머리에 구슬 박힌 가는 지팡이 (구슬 → 붉게, 자루 금빛; 고귀한 서약 지팡이는 너무 컸음)
+    'megumin': (7100130, 'warrior'),  # 용랑제일봉: 구불구불한 나무 지팡이 머리에 구슬 (구슬 → 붉게; 업화가 깃든 지팡이는 너무 컸음)
+    'hakai': (7100132, 'monk'),       # 용비제일권갑: 주먹에 감는 가는 권갑 (붉은 데 → 쪽빛; 푸른 맹독 권갑은 너무 부풀어 보였음)
     'kokusen': (70033, 'warrior'),    # 반룡곤: 사슬로 이은 마디 곤 (붉은 마디, 검은 쇠)
     'nanami': (309025, 'warrior'),    # 환두대검: 곧고 긴 칼 (흰 천을 감은 칼날, 검은 손잡이)
-    'levi': (307186, 'warrior'),      # 현철백검: 옆으로 쥔 곧은 칼 (오른손)
+    'levi': (307188, 'warrior'),      # 현철흑도: 옆으로 쥔 곧은 칼, 오른손은 왼손 그림을 좌우로 뒤집어 (YEON_OFF, yeon_sheets)
 }
 # 왼손에 쥐는 짝 (방패 칸): 입체기동 쌍칼 ← 연의 짝 칼 현철백검·현철흑도 (2026-12-11 사용자 "쌍칼을 들려면 방패도 필요", "옆으로 들기")
 YEON_OFF = {
     'levi': (307188, 'warrior'),      # 현철흑도: 왼손에 옆으로 쥔 칼
 }
+# 오른손 칼을 왼손 칼(YEON_OFF)을 좌우로 뒤집어 만드는 쌍칼 (옆을 보는 줄은 그대로: 한 손만 보임)
+YEON_MIRROR = {'levi'}
+SIDE_ROWS = (1, 4, 7, 10)
 
 
 def yeon_sheets(assets, key):
@@ -92,7 +96,33 @@ def yeon_sheets(assets, key):
             continue
         _, cols, cw, ch, fx, fy, side = ent
         a = np.array(Image.open(os.path.join(assets, 'yhero2', ent[0])).convert('RGBA'))
-        out.append((kind, restyle(a, key), {'cols': cols, 'cell': [cw, ch], 'foot': [fx, fy], 'side': [list(r) for r in side]}))
+        meta = {'cols': cols, 'cell': [cw, ch], 'foot': [fx, fy], 'side': [list(r) for r in side]}
+        a = restyle(a, key)
+        if kind == 'shield' and key in YEON_MIRROR:
+            out = [o for o in out if o[0] not in ('weapon', 'wback')]
+            out.append(('weapon', mirror_hand(a, (cw, ch), (fx, fy)), meta))
+        out.append((kind, a, meta))
+    return out
+
+
+def mirror_hand(a, cell, foot):
+    """왼손 그림을 발 x를 축으로 좌우로 뒤집어 오른손 그림으로 (앞·뒤를 보는 줄만; 옆을 보는 줄은 그대로).
+    칸 너비가 발 둘레로 고르지 않으면 넘치는 쪽은 잘림."""
+    cw, ch = cell
+    fx = foot[0]
+    out = a.copy()
+    rows = a.shape[0] // ch
+    for r in range(rows):
+        if r in SIDE_ROWS:
+            continue
+        for c in range(a.shape[1] // cw):
+            fr = a[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw]
+            m = np.zeros_like(fr)
+            for x in range(cw):
+                nx = 2 * fx - x
+                if 0 <= nx < cw:
+                    m[:, nx] = fr[:, x]
+            out[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw] = m
     return out
 
 
