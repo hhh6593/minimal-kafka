@@ -1,4 +1,5 @@
 import { hypot, clamp, rand as rnd, pick, shuffle, shuffled, compact, dayKey } from './util.js'; // 공통 도구 (util.js): 거리는 Math.hypot보다 빠름
+import { POSE_ANIM } from './pose.js';
 // 사신수 문파대항전: two guilds of twenty, a war for each 사신수 (청룡전 거점 점령, 백호전 대장전,
 // 주작전 호위, 현무전 수성/공성), fought on 바람의나라 연's own 사신수 공성전 castles and the 길림 field.
 //
@@ -12382,7 +12383,7 @@ function composeFrame(H, b, a, f, mirror, force, src) {
   return c;
 }
 /** A pose as the sheets name its clip (game.js drawYhero2's table: 'magic', strikePose's spell, is the cast clip). */
-const POSE_ANIM = { walk: 'walk', attack: 'atk', cast: 'cast', magic: 'cast', idle: 'idle', dead: 'dead' };
+// (POSE_ANIM: pose.js, game.js와 같은 표 하나)
 /** A look's key as a small number (the frame kept on the body is checked by it, not by the long key). */
 const yvIds = new Map();
 function yvIdOf(b) {

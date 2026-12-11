@@ -24806,8 +24806,8 @@ function leaveHunt() {
   }
   const cls = G ? G.cls : chosenClass;
   G = null;
-  const wb = document.getElementById('war-sb-btn'); // 대항전's 현황 key goes with the war
-  if (wb) wb.hidden = true;
+  if (War.exitUi) War.exitUi(); // 대항전의 창·단추·현황 키를 한곳에서 치움 (war.js exitUi — leaveWar와 같은 정리)
+  else { const wb = document.getElementById('war-sb-btn'); if (wb) wb.hidden = true; }
   // (QA 2026-12-05: 'war'만 떼어 통합 대항전, 쟁 도중 마을로 가면 body.grand, body.jaeng가 남아 다음 싸움 위에 통합 대항전 단계 글
   //  (1단계 수문, 남문 100%, 보물)이 떠 있고 전술 단추 자리가 쟁 자리였다)
   document.body.classList.remove('war', 'jaeng', 'grand', 'muhan', 'mh-in');
@@ -29169,6 +29169,7 @@ window.__appPause = on => {
 // nothing left to go back to (the app then exits on a second press).
 window.__appBack = () => {
   if (closeTopLayer()) return true; // the top-most window or popup first
+  if (War.backLayer && War.backLayer()) return true; // 대항전의 현황·안내·결과·판 고르기 창 (war.js)
   if (!$('#codex').hidden) {
     $('#codex').hidden = true;
     return true;
