@@ -36,10 +36,19 @@ export function tgInit(M, root = 'assets/') {
   return true;
 }
 const ok = k => { const im = pics[k]; return !!(im && im.complete && im.naturalWidth); };
-export function tgReady() { return !!IDX && ok('frame') && ok('wave') && ok('ring'); }
+export function tgReady() { return !!IDX && ok('frame') && ok('wave') && ok('ring') && (!IDX.beam || ok('beam')); }
 
 function mk(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
 const rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+// Per colour array (TG_COL's, or a caller's kept one): its css string and its sprites, so a frame makes no key strings. A fresh
+// array each call still works (it misses here and finds its sprite by the string key in cache).
+const byCol = new WeakMap();
+function colOf(col) {
+  let o = byCol.get(col);
+  if (!o) byCol.set(col, (o = { css: rgba(col, 1), key: col.join(',') }));
+  return o;
+}
+const css = col => colOf(col).css;
 /** A finished sprite: the canvas until its bitmap is made (then the bitmap: a canvas drawn every frame is copied up each time). */
 function done(key, c) {
   const e = { c, bm: null };
@@ -58,43 +67,52 @@ function tinted(c, col, a = 1) {
 }
 /** The wave's front over a tile (drawn added): Mob_Gage_Wave in the accent. */
 function waveSpr(col) {
-  const key = `w|${col.join(',')}`;
+  const o = colOf(col);
+  if (o.w) return o.w;
+  const key = `w|${o.key}`;
   let e = cache.get(key);
-  if (e) return e;
+  if (e) return (o.w = e);
   const S = TILE * SC, c = mk(S, S);
   c.getContext('2d').drawImage(pics.wave, 0, 0, S, S);
-  return done(key, tinted(c, col));
+  return (o.w = done(key, tinted(c, col)));
 }
 /** An edge piece: the middle of Mob_Gage_Emblem's left side (its glowing line), as a strip a tile long, either way. */
 function edgeSpr(col, vert, dark) {
-  const key = `e|${col.join(',')}|${vert ? 1 : 0}|${dark ? 1 : 0}`;
+  const o = colOf(col), j = (vert ? 1 : 0) + (dark ? 2 : 0), es = o.e || (o.e = []);
+  if (es[j]) return es[j];
+  const key = `e|${o.key}|${vert ? 1 : 0}|${dark ? 1 : 0}`;
   let e = cache.get(key);
-  if (e) return e;
+  if (e) return (es[j] = e);
   const f = pics.frame, fw = f.naturalWidth, th = 14, L = TILE * SC, c = vert ? mk(th * SC, L) : mk(L, th * SC), g = c.getContext('2d');
   // (the emblem's left side: x 0..th of the frame's own 128 px, rows from its middle third — the straight part)
   const sx = 0, sy = Math.round(fw * 0.35), sw = Math.round(th * fw / 128), sh = Math.round(fw * 0.3);
   if (vert) g.drawImage(f, sx, sy, sw, sh, 0, 0, th * SC, L);
   else { g.translate(0, th * SC); g.rotate(-Math.PI / 2); g.drawImage(f, sx, sy, sw, sh, 0, 0, th * SC, L); }
-  return done(key, tinted(c, dark ? [0, 0, 0] : col, dark ? 0.7 : 1));
+  return (es[j] = done(key, tinted(c, dark ? [0, 0, 0] : col, dark ? 0.7 : 1)));
 }
 /** A round warning's ring (DragonPalace_circle), cropped to the ring and tinted; with its share of the width (r). */
 function ringSpr(col) {
-  const key = `r|${col.join(',')}`;
+  const o = colOf(col);
+  if (o.r) return o.r;
+  const key = `r|${o.key}`;
   let e = cache.get(key);
-  if (e) return e;
+  if (e) return (o.r = e);
   const R = IDX.ring, im = pics.ring, w = im.naturalWidth, half = Math.ceil(w * (R.r + R.hw * 3)), c = mk(half * 2, half * 2);
   c.getContext('2d').drawImage(im, w / 2 - half, w / 2 - half, half * 2, half * 2, 0, 0, half * 2, half * 2);
   e = done(key, tinted(c, col));
   e.k = (w * R.r) / half; // (the ring's radius as a share of the sprite's half)
-  return e;
+  return (o.r = e);
 }
 /** A pillar of light (Aurora_Mix's streak), fading up, tinted. */
+// (a plain white pillar stands in while Aurora_Mix loads, or in a build without it: kept apart, so the real one is made once it is in)
 function beamSpr(col) {
-  const key = `b|${col.join(',')}`;
+  const o = colOf(col);
+  if (o.b) return o.b;
+  const im = pics.beam, real = !!(im && im.naturalWidth), key = `${real ? 'b' : 'b0'}|${o.key}`;
   let e = cache.get(key);
-  if (e) return e;
-  const im = pics.beam, c = mk(64, 192), g = c.getContext('2d');
-  if (im && im.naturalWidth) g.drawImage(im, 0, 0, 64, 192);
+  if (e) { if (real) o.b = e; return e; }
+  const c = mk(64, 192), g = c.getContext('2d');
+  if (real) g.drawImage(im, 0, 0, 64, 192);
   else { g.fillStyle = '#fff'; g.fillRect(16, 0, 32, 192); }
   tinted(c, col);
   g.globalCompositeOperation = 'destination-in';
@@ -103,7 +121,9 @@ function beamSpr(col) {
   gr.addColorStop(1, 'rgba(0,0,0,1)');
   g.fillStyle = gr;
   g.fillRect(0, 0, 64, 192);
-  return done(key, c);
+  e = done(key, c);
+  if (real || !IDX || !IDX.beam) o.b = e; // (no picture coming: the stand-in is the beam)
+  return e;
 }
 
 /**
@@ -123,7 +143,7 @@ export function tgTiles(ctx, tiles, k, o = {}) {
   for (const q of tiles) if (!v || !(q[0] < v[0] || q[0] > v[2] || q[1] < v[1] || q[1] > v[3])) { ctx.rect(q[0] * TILE, q[1] * TILE, TILE, TILE); n++; }
   if (n) {
     ctx.globalAlpha = a0 * al * (o.uniform ? 0.13 + 0.05 * Math.min(1, k) : 0.13 + 0.17 * late * late);
-    ctx.fillStyle = rgba(late > 0 ? C.lit : C.gage, 1);
+    ctx.fillStyle = css(late > 0 ? C.lit : C.gage);
     ctx.fill();
   }
   if (k > 0 && k < 1 && !o.uniform && n) { // the fill's front: 연's wave, added
@@ -179,7 +199,7 @@ export function tgEdges(ctx, e0, o = {}) {
   }
   if (n) {
     if (o.dark) { ctx.globalAlpha = a0 * al * 0.55; ctx.strokeStyle = 'rgb(20,4,2)'; ctx.lineWidth = 3.4; ctx.stroke(); }
-    ctx.globalAlpha = a0 * al; ctx.strokeStyle = rgba(col, 1); ctx.lineWidth = th >= 10 ? 2 : 1.6; ctx.stroke();
+    ctx.globalAlpha = a0 * al; ctx.strokeStyle = css(col); ctx.lineWidth = th >= 10 ? 2 : 1.6; ctx.stroke();
   }
   ctx.globalAlpha = a0;
 }
@@ -190,7 +210,7 @@ export function tgRing(ctx, x, y, R, k, o = {}) {
   // the inside: a faint flat disc, its filled part (k) a little brighter (path fills: a sprite the ring's size was ten times dearer)
   if (o.fill !== false && !o.top) {
     ctx.beginPath(); ctx.arc(x, y, R, 0, TAU);
-    ctx.globalAlpha = a0 * al * 0.12; ctx.fillStyle = rgba(C.gage, 1); ctx.fill();
+    ctx.globalAlpha = a0 * al * 0.12; ctx.fillStyle = css(C.gage); ctx.fill();
     if (k > 0.02) { ctx.beginPath(); ctx.arc(x, y, R * Math.min(1, k), 0, TAU); ctx.globalAlpha = a0 * al * 0.1; ctx.fill(); }
   }
   // 연's ring (DragonPalace_circle) as the glow on a small one; a big one a soft wide line instead (its band kept a few px)
@@ -200,16 +220,16 @@ export function tgRing(ctx, x, y, R, k, o = {}) {
     ctx.drawImage(src(e), x - s, y - s, s * 2, s * 2);
   } else {
     ctx.beginPath(); ctx.arc(x, y, R - 2.5, 0, TAU);
-    ctx.globalAlpha = a0 * al * (o.strong ? 0.35 : 0.25) * (o.top ? 0.6 : 1); ctx.strokeStyle = rgba(col, 1); ctx.lineWidth = 5; ctx.stroke();
+    ctx.globalAlpha = a0 * al * (o.strong ? 0.35 : 0.25) * (o.top ? 0.6 : 1); ctx.strokeStyle = css(col); ctx.lineWidth = 5; ctx.stroke();
   }
   // a crisp line at R: the edge of what is hit (a dark line under it)
   const lw = o.strong ? 2.2 : 1.6;
   ctx.beginPath(); ctx.arc(x, y, R, 0, TAU);
   ctx.globalAlpha = a0 * al * 0.55; ctx.strokeStyle = 'rgb(20,4,2)'; ctx.lineWidth = lw + 1.6; ctx.stroke();
-  ctx.globalAlpha = a0 * al * 0.95; ctx.strokeStyle = rgba(col, 1); ctx.lineWidth = lw; ctx.stroke();
+  ctx.globalAlpha = a0 * al * 0.95; ctx.strokeStyle = css(col); ctx.lineWidth = lw; ctx.stroke();
   // the closing ring (연's DragonPalace warnings close theirs as the blow comes): a thin line at k
   if (k > 0.05 && k < 1 && o.closing !== false) {
-    ctx.globalAlpha = a0 * al * 0.7; ctx.lineWidth = 1.2; ctx.strokeStyle = rgba(C.wave || col, 1);
+    ctx.globalAlpha = a0 * al * 0.7; ctx.lineWidth = 1.2; ctx.strokeStyle = css(C.wave || col);
     ctx.beginPath(); ctx.arc(x, y, R * k, 0, TAU); ctx.stroke();
   }
   ctx.globalAlpha = a0;
