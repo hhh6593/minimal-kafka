@@ -71,6 +71,45 @@ const MODE_NAME = { war: '대항전', jaeng: '쟁', grand: '통합 대항전', r
 
 const S = { next: 0, replies: [], whispers: [], t: 0 };
 
+// ---------------------------------------------------------------- 친구
+// (2026-12-11 게임성 점검 "혼자 하는 느낌"): someone met in a raid or a war may ask to be friends (a whisper); a friend's deeds
+// come as news now and then, a friend whispers before a hunt and cheers the hero's own news, and one friend can be taken into
+// the hunts (game.js openFriends, joinParty). progress.friends: { n, c (class id), lv (경지 1..9), bond, since }.
+export const FRIEND = { cap: 12, askP: 0.3, newsP: 0.35, huntP: 0.3 };
+const FRIEND_ASK = ['오늘 같이 해서 즐거웠어요. 친구 추가했어요!', '실력 좋으시네요, 친구 받아 주세요 ㅎㅎ', '다음에도 같이 해요, 친구 걸었어요', '친구 해요! 사냥 같이 가요'];
+const FRIEND_NEWS = [
+  { k: 'promo', t: '친구 {name}님이 {lv}차 승급했습니다!' },
+  { k: 'raid', t: '친구 {name}님이 {raid:을를} 쓰러뜨렸습니다!' },
+  { k: 'star', t: '친구 {name}님이 {item} ★{star} 강화에 성공했습니다!' },
+];
+const FRIEND_HUNT = ['{stage} 가세요? 조심히 다녀와요', '오 {stage} ㄱㄱ, 저도 이따 갈게요', '사냥 화이팅 ㅎㅎ', '{stage} 우두머리 아프니까 물약 챙겨요', '오늘도 열심히네요 ㅋㅋ'];
+const FRIEND_CHEER = ['와 축하해요!!', '역시 {hero2}님 ㅊㅊ', '친구가 자랑스럽네요 ㅋㅋ', '대박 축하해요', '나도 빨리 따라갈게요'];
+function friendsAll() { const p = A.progress(); return p.friends = p.friends || []; }
+export function friendList() { return friendsAll(); }
+export function befriend(n, c) {
+  const F = friendsAll();
+  if (!n || F.some(f => f.n === n) || F.length >= FRIEND.cap) return false;
+  F.push({ n, c: c || null, lv: 1 + Math.floor(rnd(0, 4)), bond: 1, since: Date.now() });
+  if (A.save) A.save();
+  return true;
+}
+export function unfriend(n) { const F = friendsAll(), i = F.findIndex(f => f.n === n); if (i >= 0) F.splice(i, 1); }
+/** A hunt begins: now and then a friend whispers. */
+export function socialHuntStart(stage) {
+  const F = friendsAll();
+  if (!A || !F.length || Math.random() > FRIEND.huntP) return;
+  const f = pick(F);
+  S.whispers.push({ wait: rnd(5, 12), text: `[귓속말] ${f.n}: ${fill(pick(FRIEND_HUNT), { stage })}` });
+}
+function friendNews() {
+  const f = pick(friendsAll()), n = pick(FRIEND_NEWS), raid = pick(A.raids());
+  if (n.k === 'promo') { if (f.lv >= 9) return false; f.lv++; if (A.save) A.save(); }
+  say(`[천하] ${fill(n.t, { name: f.n, lv: f.lv, raid: raid.name, item: pick(A.items()), star: pick([3, 4, 5]) })}`, 'shout');
+  queueReplies(REPLY[n.k === 'promo' ? 'title' : n.k] || REPLY.star, { name: f.n, raid: raid.name, star: 4, guild: '', guild2: '' }, 1);
+  S.replies.push({ at: S.t + rnd(2, 4), text: `${A.heroName()}: ${pick(['ㅊㅊ!', '축하해요!', '오 대박', '역시 ㅋㅋ'])}`, hero: true });
+  return true;
+}
+
 function metNames() { const p = A.progress(); return p.met = p.met || []; }
 /** Remember the people met in a fight (most recent first, a few dozen). */
 export function socialMet(names) {
@@ -97,6 +136,7 @@ function ctxNews() {
 }
 function say(text, kind) { A.say(text, kind); }
 function queueReplies(pool, ctx, k) {
+  S.replies.sort((a, b) => a.at - b.at);
   let at = S.t;
   for (let i = 0; i < k; i++) {
     at += rnd(...SOCIAL.reply);
@@ -107,6 +147,7 @@ function queueReplies(pool, ctx, k) {
 }
 
 function news() {
+  if (friendsAll().length && Math.random() < FRIEND.newsP && friendNews()) return;
   const n = pick(NEWS), c = ctxNews();
   c.guild2 = pick(A.guilds().filter(g => g !== c.guild));
   const text = fill(n.t, c);
@@ -124,6 +165,8 @@ export function socialHero(kind, ctx = {}) {
   const strong = F.tierI <= 2;
   const pools = [HERO_REPLY.cheer, HERO_REPLY.cheer, strong ? HERO_REPLY.awe : HERO_REPLY.envy, HERO_REPLY.envy, HERO_REPLY.ask];
   if (F.guild) pools.push(HERO_REPLY.rival);
+  const fr = friendsAll();
+  if (fr.length) { const f = pick(fr); f.bond = (f.bond || 0) + 1; S.whispers.push({ wait: rnd(3, 6), text: `[귓속말] ${f.n}: ${fill(pick(FRIEND_CHEER), { hero2: A.heroName() })}` }); }
   const k = kind === 'star' && (ctx.star || 0) < 5 ? 2 : 3;
   for (let i = 0; i < k; i++) queueReplies(pick(pools), c, 1);
   S.next = Math.max(S.next, S.t + 30); // (그 뒤 한동안 남의 소식은 쉰다)
@@ -135,7 +178,8 @@ export function socialHero(kind, ctx = {}) {
  */
 export function socialAfter(how, rows, won, heroRank, boss) {
   if (!A || !rows || !rows.length) return;
-  const allies = rows.filter(x => x.b && !x.b.hero && x.b.team === 0).map(x => x.b.name);
+  const allyB = rows.filter(x => x.b && !x.b.hero && x.b.team === 0).map(x => x.b);
+  const allies = allyB.map(b => b.name);
   const foes = rows.filter(x => x.b && !x.b.hero && x.b.team !== 0).map(x => x.b.name);
   socialMet([...allies.slice(0, 6), ...foes.slice(0, 6)]);
   const F = A.fame(), c = { mode: MODE_NAME[how] || '대항전', class: F.cls.name, boss: boss || '보스' };
@@ -147,6 +191,12 @@ export function socialAfter(how, rows, won, heroRank, boss) {
   }
   let at = 0;
   for (const [who, line] of out) { at += rnd(...SOCIAL.whisperWait); S.whispers.push({ wait: at, text: `[귓속말] ${who}: ${fill(line, c)}` }); }
+  // 친구 신청: an ally of this fight (the top of the board first) not yet a friend, now and then (more after a win)
+  const FL = friendsAll(), cand = allyB.find(b => !FL.some(f => f.n === b.name));
+  if (cand && FL.length < FRIEND.cap && Math.random() < FRIEND.askP * (won ? 1.5 : 1)) {
+    at += rnd(...SOCIAL.whisperWait);
+    S.whispers.push({ wait: at, text: `[귓속말] ${cand.name}: ${pick(FRIEND_ASK)}`, friend: { n: cand.name, c: cand.cls && cand.cls.id } });
+  }
 }
 
 /** Each frame where the chat shows (a hunt, a raid, the town; not a war, which talks for itself). */
@@ -154,11 +204,15 @@ export function socialTick(dt, where) {
   if (!A) return;
   S.t += dt;
   if (!S.next) S.next = S.t + rnd(...SOCIAL.first);
-  while (S.replies.length && S.replies[0].at <= S.t) say(S.replies.shift().text, '');
+  while (S.replies.length && S.replies[0].at <= S.t) { const r = S.replies.shift(); say(r.text, r.hero ? 'whisper' : ''); }
   if (S.whispers.length && where !== 'war') {
     const w = S.whispers[0];
     w.wait -= dt;
-    if (w.wait <= 0) { S.whispers.shift(); say(w.text, 'whisper'); }
+    if (w.wait <= 0) {
+      S.whispers.shift();
+      say(w.text, 'whisper');
+      if (w.friend && befriend(w.friend.n, w.friend.c)) say(`${w.friend.n}님과 친구가 되었습니다. 마을 메뉴의 「친구」에서 사냥에 함께 데려갈 수 있습니다.`, 'sys');
+    }
   }
   if (where === 'war') return;
   if (S.t >= S.next) { S.next = S.t + rnd(...SOCIAL.every); news(); }

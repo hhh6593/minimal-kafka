@@ -2246,6 +2246,12 @@ function startRun(cls, stage, training = false) {
   say(stage.intro);
   if (G.meal) say(`주막에서 먹은 ${G.meal.name}: 이번 사냥 ${G.meal.desc}`, 'sys');
   if (G.affix) say(`이번 주의 땅, ${G.affix.name}: ${G.affix.desc}`, 'warn');
+  if (!training && !stage.war && !stage.raid) {
+    Social.socialHuntStart(stage.name);
+    const fr = progress.friendHunt && Social.friendList().find(f => f.n === progress.friendHunt);
+    const fc = fr && (CLASSES.find(c => c.id === fr.c && PARTY[c.id]) || CLASSES.find(c => c.id !== cls.id && PARTY[c.id]));
+    if (fc) { (G.joining = G.joining || []).push({ cls: fc, fr }); G.joinWait = -4; }
+  }
   if (!training && !stage.war && !stage.raid) tipOnce('move', '화면을 끌어 걸어 다닙니다. 기술은 저절로 나가니 피하고 줍는 데 마음 쓰세요.');
   if (G.danger && G.danger.t > 0) {
     const d = G.danger;
@@ -21283,6 +21289,32 @@ function townHeadBottom() {
 }
 
 /** The town's shortcut buttons: an errand by the NPC's id, or the raid list. */
+/** 친구 (social.js): the list, the one taken into the hunts, and letting one go. Through the 관원's window frame (#trade). */
+function openFriends() {
+  const box = $('#trade-rows');
+  box.innerHTML = '';
+  $('#trade-title').textContent = '친구';
+  const F = Social.friendList();
+  $('#trade-gold').textContent = `친구 ${F.length}/${Social.FRIEND.cap}${progress.friendHunt ? `, 사냥 동행: ${progress.friendHunt}` : ''}`;
+  const row = (html, label, act, cls = '') => {
+    const r = document.createElement('div');
+    r.className = 'trade-row' + (cls ? ' ' + cls : '');
+    r.innerHTML = `<div>${html}</div>`;
+    for (const [t, f] of label) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = t; b.disabled = !f; if (f) b.onclick = () => { f(); saveJson('bs_progress', progress); openFriends(); }; r.append(b); }
+    box.append(r);
+  };
+  if (!F.length) row('<b>아직 친구가 없습니다</b><span>레이드, 대항전, 쟁에서 함께 싸운 사람이 친구 신청을 보내 옵니다.</span>', []);
+  for (const f of F.slice().sort((a, b) => (b.bond || 0) - (a.bond || 0))) {
+    const c = CLASSES.find(x => x.id === f.c), on = progress.friendHunt === f.n;
+    const days = Math.max(1, Math.round((Date.now() - (f.since || Date.now())) / 86400000));
+    row(`<b>${f.n}</b> <small>${c ? c.name : '협객'}, ${f.lv || 1}차 승급</small><span>친해진 지 ${days}일, 함께한 일 ${f.bond || 0}번</span>`,
+      [[on ? '동행 중' : '사냥에 데려가기', on ? null : () => { progress.friendHunt = f.n; say(`다음 사냥부터 ${f.n}님이 함께합니다.`, 'sys'); }],
+       ...(on ? [['그만 데려가기', () => { delete progress.friendHunt; }]] : []),
+       ['친구 끊기', () => { Social.unfriend(f.n); if (progress.friendHunt === f.n) delete progress.friendHunt; }]], on ? 'ready' : '');
+  }
+  $('#trade').hidden = false;
+}
+
 /** 이름 짓기: the hero's own name, shown in the chat, the wars and the 무한장 in place of 「직업(나)」.
  *  Asked once on the first coming to town (it may be left), and from the town menu's 「이름」 again. */
 function askHeroName() {
@@ -21314,6 +21346,7 @@ function askHeroName() {
 function townErrand(id) {
   if (id === 'name') return askHeroName();
   if (id === 'chatlog') return openChatLog();
+  if (id === 'friends') return openFriends();
   if (id === 'last') {
     const st = lastHuntStage();
     if (!st) return;
@@ -22880,12 +22913,12 @@ const MATE_STYLE = {
   of: { warrior: 'tank', lancer: 'tank', dokkaebi: 'tank', rogue: 'dodge', archer: 'dodge', reaper: 'dodge', monk: 'balance', poet: 'support', celestial: 'support', mage: 'balance', magus: 'balance' },
   tank: 0.15, dodge: 0.12, support: 0.0025, supportR: 5,
 };
-function joinParty(cls) {
+function joinParty(cls, fr = null) {
   const p = G.player;
   const def = PARTY[cls.id];
-  // Mine: a class picked in 동료 설정, or one played before; it shares the conquest (promote).
-  const own = (settings.partyPick || []).includes(cls.id) || ownCompanions().includes(cls.id), promo = own ? promoOf(cls.id) : 0;
-  const name = own ? `내 ${cls.name}` : def.names[Math.floor(Math.random() * def.names.length)];
+  // Mine: a class picked in 동료 설정, or one played before; it shares the conquest (promote). A friend (social.js) is never mine.
+  const own = !fr && ((settings.partyPick || []).includes(cls.id) || ownCompanions().includes(cls.id)), promo = own ? promoOf(cls.id) : 0;
+  const name = fr ? fr.n : own ? `내 ${cls.name}` : def.names[Math.floor(Math.random() * def.names.length)];
   if (own) companionWearBest(cls);
   const gear = savedGear(cls);
   const slot = G.party.length;
@@ -22903,6 +22936,7 @@ function joinParty(cls) {
   m.x = m.tx * TILE + TILE / 2;
   m.y = m.ty * TILE + TILE - 6;
   m.lv = Math.max(1, m.baseLv);
+  if (fr) { m.friend = fr; m.baseLv = m.lv = Math.min(6, 1 + Math.floor((fr.lv || 1) / 2)); } // 친구: its 경지 for its strength
   if (own) {
     m.cl = companionStart(cls.id, p.lvl);
     const rec = best[cls.id];
@@ -22913,7 +22947,8 @@ function joinParty(cls) {
   m.hp = m.maxHp;
   m.gearStyle = MATE_STYLE.of[cls.id] || 'balance'; // 장비 성향 (MATE_STYLE)
   G.party.push(m);
-  say(own ? `${name}(Lv ${m.cl})${promo ? `(${promo}차 승급)` : ''}이(가) 함께합니다. 이 사냥터를 깨면 ${cls.name}의 기록에도 남습니다.`
+  say(fr ? `${fr.n}: ${(a => a[(Math.random() * a.length) | 0])(['왔어요~ 같이 가요!', 'ㅎㅇ 늦었죠 ㅋㅋ', '저 왔어요, 앞은 맡길게요', '오늘도 잘 부탁해요!'])}`
+    : own ? `${name}(Lv ${m.cl})${promo ? `(${promo}차 승급)` : ''}이(가) 함께합니다. 이 사냥터를 깨면 ${cls.name}의 기록에도 남습니다.`
     : `${josa(name, '이', '가')} 파티에 들어왔습니다. (${cls.name})`, 'party');
 }
 
@@ -23085,9 +23120,9 @@ function updateParty(dt) {
     G.joinWait = (G.joinWait || 0) + dt;
     if (G.joinWait > 0.8) {
       G.joinWait = 0;
-      const c = G.joining.shift();
-      joinParty(c);
-      banner(`동료 ${G.party[G.party.length - 1].name}(${c.name}) 합류`);
+      const j = G.joining.shift(), c = j.cls || j;
+      joinParty(c, j.fr);
+      banner(`${j.fr ? '친구' : '동료'} ${G.party[G.party.length - 1].name}(${c.name}) 합류`);
     }
   }
   mateChatter();
@@ -25024,6 +25059,7 @@ function promoCeremony(list) {
 
 function showResults(title) {
   if (!G || G.over) return;
+  for (const m of G.party || []) if (m.friend && !G.friendBonded) { G.friendBonded = true; m.friend.bond = (m.friend.bond || 0) + 1; }
   // 공대 (war.js): the contribution, the tier and its coins, then the war's spotlight result.
   const RW = G.war && G.war.raid;
   if (RW) War.raidEnd(G.cleared && !G.war.wiped, title);
@@ -29969,7 +30005,7 @@ window.__fxCover = (g = 48) => {
 
 // 함께 사는 세상 (social.js): what the world's news is made of
 Social.socialInit({
-  say, josa, progress: () => progress, aiName,
+  say, josa, progress: () => progress, aiName, save: () => saveJson('bs_progress', progress), heroName: () => progress.heroName || (G ? G.cls.name : T ? T.cls.name : '협객'),
   fame: () => { // (heroFame reads the town's hero; in a hunt or a fight, the hero's class and 경지 alone)
     if (T && T.cls) return heroFame();
     const cls = G && G.cls, cp = cls ? combatPower(cls) : 0, i = FAME_TIERS.findIndex(([, c]) => cp >= cpScale(c));
@@ -29986,7 +30022,7 @@ function socialAfterWar(W) {
     if (R && R.rows && !W.muhan) Social.socialAfter(W.raid ? 'raid' : W.grand ? 'grand' : W.jaeng ? 'jaeng' : 'war', R.rows, W.raid ? !!(G && G.cleared) : W.jaeng || W.grand ? R.place === 0 : R.win === 0, R.rank, W.teams && W.teams[1] && W.teams[1].name);
   } catch (e) { console.error(e); }
 }
-window.__social = { news: Social.socialNews, state: Social.socialState, hero: Social.socialHero, after: Social.socialAfter }; // (test)
+window.__social = { news: Social.socialNews, state: Social.socialState, hero: Social.socialHero, after: Social.socialAfter, befriend: Social.befriend }; // (test)
 // ---------------------------------------------------------------- 사신수 문파대항전 (war.js)
 // The war lives in war.js; these are the hunt's own pieces it builds on (the hero, its spells,
 // the grid, the effects, the screens). Kept together here so the two files merge apart.
