@@ -103,6 +103,50 @@ YEON_BASE = {
 YEON_SCALE = {}  # (나나미 안시도 0.7배 → 중식도로 바꿔 원래 크기)
 
 
+# 손잡이를 주축 방향으로 n px 늘이는 것 (원작 둔도: 손잡이가 칼날만큼 긺; 연 중식도는 손 밑 끝이 한 점뿐)
+HILT_EXT = {'nanami': 4}
+
+
+def _hilt_axis(t):
+    """칸 하나의 주축 단위벡터(손잡이 쪽으로)와 손잡이 끝 픽셀 마스크. 휘두른 자국(채도 높은 픽셀)은 빼고 잼."""
+    rgb = t[..., :3].astype(float) / 255
+    sat = rgb.max(-1) - rgb.min(-1)
+    ys, xs = np.nonzero((t[..., 3] > 0) & (sat < 0.25))
+    if len(xs) < 6:
+        return None
+    P = np.stack([xs, ys], 1).astype(float)
+    c = P.mean(0)
+    v = np.linalg.svd(P - c, full_matrices=False)[2][0]
+    d = (P - c) @ v
+    lum = t[ys, xs, :3].astype(float).mean(1)
+    lo, hi = d <= np.percentile(d, 12), d >= np.percentile(d, 88)
+    if lum[lo].mean() < lum[hi].mean():
+        v, d = -v, -d
+    end = d >= d.max() - 2.5
+    return v, xs[end], ys[end]
+
+
+def extend_hilt(a, cell, n):
+    """칸마다 손잡이 끝(주축의 어두운 쪽 끝 2.5px) 픽셀을 축 방향으로 1..n px 밀어 빈 자리만 채움 (원래 픽셀 그대로 늘임)."""
+    cw, ch = cell
+    a = a.copy()
+    for y0 in range(0, a.shape[0], ch):
+        for x0 in range(0, a.shape[1], cw):
+            t = a[y0:y0 + ch, x0:x0 + cw]
+            got = _hilt_axis(t)
+            if got is None:
+                continue
+            v, ex, ey = got
+            src = t[ey, ex].copy()
+            for k in range(1, n + 1):
+                nx, ny = np.rint(ex + v[0] * k).astype(int), np.rint(ey + v[1] * k).astype(int)
+                ok = (nx >= 0) & (ny >= 0) & (nx < cw) & (ny < ch)
+                nx, ny, sk = nx[ok], ny[ok], src[ok]
+                empty = t[ny, nx, 3] == 0
+                t[ny[empty], nx[empty]] = sk[empty]
+    return a
+
+
 def shrink_at_hilt(a, cell, k):
     """칸마다 칼 픽셀의 주축 양 끝 중 어두운 쪽(검은 손잡이)을 축으로 k배 줄임 (축 자리는 그대로라 쥔 손에 붙어 있음)."""
     from PIL import Image
@@ -178,6 +222,8 @@ def yeon_sheets(assets, key):
             meta.update(cell=[cw, ch], foot=[fx, fy])
         else:
             a = restyle(a, key)
+        if key in HILT_EXT and kind == 'weapon':
+            a = extend_hilt(a, (cw, ch), HILT_EXT[key])
         if key in YEON_SCALE and kind == 'weapon':
             a = shrink_at_hilt(a, (cw, ch), YEON_SCALE[key])
         if kind == 'shield' and key in YEON_MIRROR:
@@ -406,19 +452,24 @@ def restyle(a, key):
         xs = [p for p, _ in ramp]
         tgt = np.stack([np.interp(l2, xs, [c[i] for _, c in ramp]) for i in range(3)], -1)
         out[m] = tgt[m]
-        if sel == 'gray':
-            dot_m = m
+        if sel == 'gray' or ramp is NANAMI_CLOTH:
+            dot_m = m if dot_m is None else (dot_m | m)
         free = free & ~m
     if key in DOTS and dot_m is not None:
+        # (원작 둔도: 흰 천 전체에 넥타이 같은 고르지 않은 검은 얼룩 — 2px 덩이를 엇갈린 격자에 해시로 흩뿌림, 칼 외곽선 바로 안쪽은 흰 채로)
+        from scipy.ndimage import binary_erosion
         ys, xs = np.mgrid[0:a.shape[0], 0:a.shape[1]]
-        pat = (xs % 4 == (ys // 4 % 2) * 2) & (ys % 4 == 1)
-        out[dot_m & pat] = DOTS[key]
+        bx, by = (xs + (ys // 2 % 2)) // 2, ys // 2
+        hsh = (bx * 73856093 ^ by * 19349663) & 0xffff
+        pat = (hsh % 5 < 2) & ((xs + (ys // 2 % 2)) % 2 == 0) | ((hsh % 5 == 0) & ((xs + ys) % 2 == 0))
+        inner = binary_erosion(dot_m) if binary_erosion(dot_m).sum() > 6 else dot_m
+        out[inner & pat] = DOTS[key]
     a[..., :3] = np.clip(out, 0, 255).astype(np.uint8)
     return a
 
 
 # 칼몸('gray' 갈래)에 성긴 점 무늬를 찍는 것: {키: 점 색}
-DOTS = {'nanami': (70, 66, 74)}
+DOTS = {'nanami': (26, 24, 30)}
 
 
 # ---- 모양 덧그리기 (2026-12-10 사용자 "컬러만 재조정하는거임..?"): 색만으로는 원작 특징이 안 남는 것 ----
