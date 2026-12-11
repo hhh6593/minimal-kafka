@@ -112,13 +112,15 @@ def yeon_sheets(assets, key):
 
 # 연 칸에서 원작 도트로 바꿔 그릴 칸 (kind → 줄 묶음, None = 모든 줄). 이타치는 뽑아 든 칼(공격 줄)만: 허리에 찬 칸은 칼집이라 색만.
 YEON_DECO = {
-    'itachi': {'weapon': (6, 7, 8), 'wback': (6, 7, 8)},
+    'itachi': {'weapon': None, 'wback': None},
     'zangetsu': {'weapon': None, 'wback': None},
     'levi': {'shield': None},
     'nanami': {'weapon': None, 'wback': None},
 }
 # 칼을 옆으로 눕혀 드는 콜라보: 칼끝 방향의 아래 기울기 (x 1에 y)
 SIDEWAYS = {'levi': 0.35}
+# 칼을 뽑아 드는 줄(공격)만 칼, 나머지 줄은 칼집에 꽂은 모습(key + '_sheath')으로; 칼집 줄에서 짧은 조각(손잡이 끝 등)은 뺌
+SHEATHED = {'itachi': (6, 7, 8)}
 # 칼몸이 아닌 연 픽셀(빛 번짐·휘두른 자국)의 색상 범위 (채도 0.3 이상)
 NOT_CORE = {'zangetsu': [(160, 240)], 'itachi': [(250, 335)], 'nanami': [(160, 240)]}
 
@@ -164,8 +166,12 @@ def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56):
     for (r, c), m in cores.items():
         sub = out[r * H2:(r + 1) * H2, c * W2:(c + 1) * W2]
         rst = rs[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw]
-        if (rows_on is not None and r not in rows_on) or lens[r, c] < 0.55 * Lmax:
-            sub[pad:pad + ch, pad:pad + cw] = rst
+        sheath = key in SHEATHED and r not in SHEATHED[key]
+        # (기준 길이: 칼집 줄은 묶음 전체에서 가장 긴 것 — 손잡이 끝 조각은 뺌; 칼 줄은 그 줄에서 가장 긴 것 — 휘두르는 동안 짧아 보이는 칸도 칼로)
+        ref = Lmax if sheath or key not in SHEATHED else max(lens[r, cc] for cc in range(cols)) or 1.0
+        if (rows_on is not None and r not in rows_on) or lens[r, c] < 0.55 * ref:
+            if not sheath:
+                sub[pad:pad + ch, pad:pad + cw] = rst
             continue
         blade = np.zeros_like(sub)
         blade[pad:pad + ch, pad:pad + cw][m] = raw[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw][m]
@@ -177,7 +183,7 @@ def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56):
             nd = np.array([1.0 if d[0] >= 0 else -1.0, SIDEWAYS[key]])
             draw_weapon(blade, key, hilt, nd / np.hypot(*nd), L * 0.8)
         else:
-            decorate(blade, key, anchor, 0.55)
+            decorate(blade, key + '_sheath' if sheath else key, anchor, 0.55)
         rest = rst.copy()
         rest[m] = 0
         lab, n = ndimage.label(rest[..., 3] > 0, np.ones((3, 3)))
@@ -503,7 +509,7 @@ def decorate_sheet(sheet, key, cols, cell, foot, hero_h=46, scale=0.55, pad=0):
 #  이노스케: 쪽빛 도는 잿빛 칼날, 날 쪽은 일부러 깨뜨린 톱니, 쪽빛 끈에 옅은 마름모, 잿빛 날밑
 #  참월(시해): 날밑 없음, 검은 끈 감은 가는 자루, 넓은 검은 칼몸(등은 곧고 날 쪽이 불룩, 칼끝은 휘어 올라 뾰족)에 은빛 날, 자루 끝 사슬
 #  철쇄아(변신): 가는 잿빛 손잡이, 날밑 자리의 흰 털 뭉치, 은회색 넓게 휜 송곳니 칼날(날 쪽 밝게, 등 쪽 그늘)
-DRAWN = ('tanjiro', 'zenitsu', 'inosuke', 'zangetsu', 'tessaiga', 'kokusen', 'frieren', 'megumin', 'nanami', 'zoro', 'rengoku', 'shinobu', 'levi', 'itachi', 'hakai')
+DRAWN = ('tanjiro', 'zenitsu', 'inosuke', 'zangetsu', 'tessaiga', 'kokusen', 'frieren', 'megumin', 'nanami', 'zoro', 'rengoku', 'shinobu', 'levi', 'itachi', 'itachi_sheath', 'hakai')
 STAFF = ('frieren', 'megumin')  # (마법 지팡이: 손잡이 맞춤 없이 바탕 지팡이 길이 그대로, 2026-12-10)  # (풍마수리검: 원작 청월표창 그림 그대로 손에, 색만 짙은 강철, 2026-12-10 사용자 "수리검은 몸에 꽂힌 느낌")
 #  유운(주술회전): 곧은 붉은 세 마디, 마디 끝마다 검은 쇠 고리와 그 옆 검은 불꽃 무늬, 마디 사이 짧은 사슬
 #  풍마수리검(나루토): 가운데 고리 구멍, 길쭉한 날 넷이 바람개비처럼 한쪽으로 휨, 짙은 강철에 날 끝 밝게
@@ -705,7 +711,7 @@ def draw_shuriken(a, c, r, P=None):
 
 
 # 바탕 무기보다 길게 (참고 사진의 비율: 철쇄아는 큰 칼)
-LONGER = {'tessaiga': 1.3, 'nanami': 0.6, 'itachi': 0.9, 'hakai': 0.3}  # (나나미: 원작은 팔뚝 남짓한 짧은 칼, 2026-12-10 사용자 "저렇게 길지 않을텐데")
+LONGER = {'tessaiga': 1.3, 'nanami': 0.6, 'itachi': 0.9, 'itachi_sheath': 0.9, 'hakai': 0.3}  # (나나미: 원작은 팔뚝 남짓한 짧은 칼, 2026-12-10 사용자 "저렇게 길지 않을텐데")
 # (손잡이를 바탕 손잡이보다 조금 길게: 손 아래로 끝이 살짝 보이게. 참월은 천 감은 긴 자루)
 HANDLE = {'zangetsu': 1.4}
 

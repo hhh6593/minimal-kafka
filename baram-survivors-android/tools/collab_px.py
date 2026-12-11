@@ -188,6 +188,13 @@ ITACHI = [
     "..k....k.......................................",
 ]
 
+# 이타치 닌자도를 칼집에 꽂은 모습 (허리에 찬 칸): 손잡이·날밑은 같고 칼날 자리는 짙은 칼집 (윗줄 옅은 빛, 끝 마개)
+ITACHI_SHEATH = ITACHI[:3] + [
+    "gKKkKKkKKkKKGgwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwgg",
+    "gKwKKwKKwKKKGgkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkgg",
+    "gKKkKKkKKkKKGgKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKgg",
+] + ITACHI[6:]
+
 # 아카자 파괴살 권갑: 주먹에 감은 검푸른 천, 손등 마디에 푸른 불꽃 테 (짧게, 주먹 크기).
 HAKAI = [
     "..............bb....",
@@ -200,10 +207,10 @@ HAKAI = [
 ]
 
 # 날밑(손잡이가 끝나고 칼날이 시작하는 곳) 가운데 칸: 바탕 무기의 날밑 자리에 이 칸을 맞춤 (collab_restyle.decorate)
-GUARD = {'zoro': 12, 'rengoku': 11, 'shinobu': 10, 'levi': 10, 'nanami': 11, 'itachi': 12, 'hakai': 10, 'tanjiro': 13, 'zenitsu': 13, 'inosuke': 12, 'zangetsu': 11, 'tessaiga': 12}
+GUARD = {'zoro': 12, 'rengoku': 11, 'shinobu': 10, 'levi': 10, 'nanami': 11, 'itachi': 12, 'itachi_sheath': 12, 'hakai': 10, 'tanjiro': 13, 'zenitsu': 13, 'inosuke': 12, 'zangetsu': 11, 'tessaiga': 12}
 
 SPRITES = {'tanjiro': TANJIRO, 'zenitsu': ZENITSU, 'inosuke': INOSUKE,
-           'zangetsu': ZANGETSU, 'tessaiga': TESSAIGA, 'frieren': FRIEREN, 'megumin': MEGUMIN, 'nanami': NANAMI, 'zoro': ZORO, 'rengoku': RENGOKU, 'shinobu': SHINOBU, 'levi': LEVI, 'itachi': ITACHI, 'hakai': HAKAI}
+           'zangetsu': ZANGETSU, 'tessaiga': TESSAIGA, 'frieren': FRIEREN, 'megumin': MEGUMIN, 'nanami': NANAMI, 'zoro': ZORO, 'rengoku': RENGOKU, 'shinobu': SHINOBU, 'levi': LEVI, 'itachi': ITACHI, 'itachi_sheath': ITACHI_SHEATH, 'hakai': HAKAI}
 
 
 def sprite(key):

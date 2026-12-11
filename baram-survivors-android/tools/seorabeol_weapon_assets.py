@@ -311,7 +311,7 @@ def worn(gear, src, *argv):
                 key = v['layers'][step - 1][2:]
                 for kind, a, meta in cr.yeon_sheets(src, ek0):
                     side = [list(r) for r in meta['side']]
-                    if cls != cr.YEON_BASE[ek0][1]:
+                    if True:  # (시전 칸은 모든 직업이 서기 칸: 연 원본 시전 칸의 분신·빛 그림이 몸에 붙어 보였음, 2026-12-11)
                         a = cr.cast_as_idle(a, meta['cell'])
                         for i, c in zip((3, 4, 5), (9, 10, 11)):
                             if c < len(side):
