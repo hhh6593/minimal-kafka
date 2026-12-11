@@ -3846,8 +3846,10 @@ function applyStatus(e, kind, sec, k = 1) {
 /** Damage over time and the end of statuses, every half second. */
 function tickStatus(e) {
   let any = false;
-  for (const [kind, s] of Object.entries(e.st)) {
-    if (s.until <= G.t) { delete e.st[kind]; continue; }
+  const st = e.st; // (for-in: 적마다 매 틱 entries 배열을 만들지 않게)
+  for (const kind in st) {
+    const s = st[kind];
+    if (s.until <= G.t) { delete st[kind]; continue; }
     any = true;
     if (G.t - s.tick < 0.5) continue;
     s.tick = G.t;
@@ -10883,7 +10885,8 @@ function hurtEnemy(e, dmg, push = null) {
     const heavy = dmg >= e.maxHp * 0.35;
     // As 연 shows them, a handful of big numbers at a time, not a wall: past 16 on the field a
     // blow's number takes the place of the smallest showing, or is not shown.
-    const nums = G.texts.filter(t => t.num && !t.heal && !t.mana && t.t < 0.9);
+    const nums = HIT_NUMS; nums.length = 0; // (재사용 배열: 타격마다 새 배열을 만들지 않게)
+    for (const t of G.texts) if (t.num && !t.heal && !t.mana && t.t < 0.9) nums.push(t);
     let show = true;
     if (nums.length >= (clearNums() ? CLEAR_NUM.max : 16)) {
       const low = nums.reduce((a, t) => ((t.v || 0) < (a.v || 0) ? t : a), nums[0]);
@@ -21864,9 +21867,17 @@ function titleNow(kind) {
   return titleK(wornTitle(), kind, titleMode());
 }
 /** The worn title's share of the hero's blows where it works (one of these is the mode's: titleK gives 1 elsewhere). */
+// (칭호 배율은 칭호·전장이 바뀔 때만 다시 센다: 매 타격 아홉 번 titleK(split 포함)를 부르던 것 — 리팩토링·최적화 2026-12-11)
+const HIT_NUMS = [];
+const titleDmgMemo = { t: undefined, m: undefined, k: 1, boss: 1 };
 function titleDmg(e) {
-  return titleNow('raid') * titleNow('jaeng') * titleNow('war') * titleNow('grandDmg') * titleNow('dmg') * titleNow('huntDmg') * titleNow('muhan')
-    * (e.kind === 'boss' ? titleNow('jaengBoss') * titleNow('bossDmg') : 1);
+  const t = wornTitle(), m = titleMode(), c = titleDmgMemo;
+  if (c.t !== t || c.m !== m) {
+    c.t = t; c.m = m;
+    c.k = titleNow('raid') * titleNow('jaeng') * titleNow('war') * titleNow('grandDmg') * titleNow('dmg') * titleNow('huntDmg') * titleNow('muhan');
+    c.boss = titleNow('jaengBoss') * titleNow('bossDmg');
+  }
+  return e.kind === 'boss' ? c.k * c.boss : c.k;
 }
 // ---------------------------------------------------------------- 요괴 도감 (codex.js; docs/9cha_rules.md "장비 밖의 성장")
 // The book's entries: every hunting ground of a region (not the raids, not 쟁), its monsters (stageMonsters' pool), its
@@ -28186,19 +28197,22 @@ function drawMenuBackdrop(now) {
 const ultBtn = $('#ult');
 
 const shown = {};
+// (HUD 요소는 한 번 찾아 둔다: 매 프레임 querySelector 수십 번이 폰에서 비용 — 리팩토링·최적화 2026-12-11)
+const hudEls = {};
+const hudEl = s => { const e = hudEls[s]; return e && e.isConnected ? e : (hudEls[s] = $(s)); };
 
 /** Sets an element's text only when it changed (the panel is refreshed every frame). */
 function put(id, text) {
   if (shown[id] === text) return;
   shown[id] = text;
-  $(id).textContent = text;
+  hudEl(id).textContent = text;
 }
 
 function gauge(sel, k, text) {
   const w = (Math.max(0, Math.min(1, k)) * 100).toFixed(1) + '%';
   if (shown[sel] !== w) {
     shown[sel] = w;
-    $(sel + ' i').style.width = w;
+    hudEl(sel + ' i').style.width = w;
   }
   put(sel + ' span', text);
 }
@@ -28224,19 +28238,21 @@ function syncUlt() {
     : G.stage.raid && !G.cleared ? `남은 시간 ${clock(Math.max(0, RAID_LIMIT - G.t))}` : '');
   // The boss's bar across the top, as a raid shows it: also for leaders on any ground.
   const big = G.training ? null : G.enemies.find(e => e.kind === 'boss') || G.enemies.find(e => e.kind === 'mini');
-  $('#bossbar').hidden = !big;
-  if (!big && shown.phMarks) { shown.phMarks = false; document.body.classList.remove('bossraid'); $('#bossbar').classList.remove('phased'); }
+  const bbar = hudEl('#bossbar');
+  if (bbar.hidden !== !big) bbar.hidden = !big;
+  if (!big && shown.phMarks) { shown.phMarks = false; document.body.classList.remove('bossraid'); bbar.classList.remove('phased'); }
   if (big) {
     put('#bb-name', big.name + (G.stage.raid ? ['', ' (분노)', ' (광폭)'][G.phase || 0] : ''));
-    $('#bb-fill').style.width = Math.max(0, big.hp / big.maxHp * 100).toFixed(1) + '%';
+    const bw = Math.max(0, big.hp / big.maxHp * 100).toFixed(1) + '%';
+    if (shown.bbW !== bw) { shown.bbW = bw; hudEl('#bb-fill').style.width = bw; }
     put('#bb-num', `${shownNum(Math.max(0, big.hp))} / ${shownNum(big.maxHp)}`);
     // 레이드 기믹: the cast bar (its name, filling) and a DPS check's shield; the phase marks on the life bar
-    const ch = big.kind === 'boss' && G.mech ? RaidMech.castHud() : null, cb = $('#bb-cast');
+    const ch = big.kind === 'boss' && G.mech ? RaidMech.castHud() : null, cb = hudEl('#bb-cast');
     if (cb.hidden !== !ch) cb.hidden = !ch;
     if (ch) {
       put('#bb-cname', ch.shield !== null ? `${ch.name}  보호막 ${Math.ceil(ch.shield * 100)}%  ${ch.left.toFixed(1)}초` : `${ch.name}  ${ch.left.toFixed(1)}초`);
       const w = (ch.shield !== null ? ch.shield * 100 : ch.k * 100).toFixed(0) + '%';
-      if (shown.castW !== w) { shown.castW = w; $('#bb-cfill').style.width = w; }
+      if (shown.castW !== w) { shown.castW = w; hudEl('#bb-cfill').style.width = w; }
       const st = ch.shield !== null ? 'shield' : 'cast';
       if (shown.castS !== st) { shown.castS = st; cb.dataset.state = st; }
     }
@@ -28244,17 +28260,17 @@ function syncUlt() {
     // (레이드 HUD 정리: the banners just under the boss panel as it stands — its cast bar comes and goes; CSS --bbb)
     if (marks && !(G.t - (shown.bbbT ?? -9) < 0.25 && G.t >= shown.bbbT)) {
       shown.bbbT = G.t; // (measured four times a second: a layout read every frame is a cost on a phone)
-      const r = $('#bossbar').getBoundingClientRect(), v = Math.round(r.bottom) + 'px';
+      const r = bbar.getBoundingClientRect(), v = Math.round(r.bottom) + 'px';
       G.bbBottom = r.bottom;
       if (shown.bbb !== v) { shown.bbb = v; document.body.style.setProperty('--bbb', v); }
     }
-    if (shown.phMarks !== marks) { shown.phMarks = marks; $('#bossbar').classList.toggle('phased', marks); document.body.classList.toggle('bossraid', marks); }
+    if (shown.phMarks !== marks) { shown.phMarks = marks; bbar.classList.toggle('phased', marks); document.body.classList.toggle('bossraid', marks); }
     // 무력화 게이지 (엔드게임 3차): under the boss's life, in a raid
-    const gh = big.kind === 'boss' && G.war && G.war.raid ? War.groHud() : null, gb = $('#bb-gro');
-    gb.hidden = !gh;
+    const gh = big.kind === 'boss' && G.war && G.war.raid ? War.groHud() : null, gb = hudEl('#bb-gro');
+    if (gb.hidden !== !gh) gb.hidden = !gh;
     if (gh) {
       const w = (Math.max(0, Math.min(1, gh.k)) * 100).toFixed(1) + '%';
-      if (shown.groW !== w) { shown.groW = w; $('#bb-gro s').style.width = w; }
+      if (shown.groW !== w) { shown.groW = w; hudEl('#bb-gro s').style.width = w; }
       if (shown.groS !== gh.state) { shown.groS = gh.state; gb.dataset.state = gh.state; }
       put('#bb-gtx', gh.text);
     } else put('#bb-gtx', '');
@@ -28267,9 +28283,21 @@ function syncUlt() {
     put('#ult small', ultWait() > 0 ? `${Math.ceil(ultWait())}초` : ready ? '준비됨' : `${Math.floor(100 * p.mp / p.maxMp)}%`);
     const ic = `url(${ultShown(G.cls.id).icon})`;
     if (shown.ultIcon !== ic) { shown.ultIcon = ic; ultBtn.style.backgroundImage = ic; }
-    ultBtn.classList.toggle('ready', ready);
+    if (shown.ultReady !== ready) { shown.ultReady = ready; ultBtn.classList.toggle('ready', ready); }
     return;
   }
+  const ready = p.mp >= p.maxMp && !G.dead && ultWait() <= 0;
+  put('#ult span', ultShown(G.cls.id).name);
+  put('#ult small', ultWait() > 0 ? `${Math.ceil(ultWait())}초` : ready ? '준비됨' : `마력 ${Math.floor(p.mp)}/${p.maxMp}`);
+  if (shown.ultReady !== ready) { shown.ultReady = ready; ultBtn.classList.toggle('ready', ready); }
+  gauge('#g-hp', p.hp / p.maxHp, shownNum(Math.max(0, p.hp)));
+  gauge('#g-mp', p.mp / p.maxMp, String(Math.floor(p.mp)));
+  put('#sd-exp', String(Math.floor(p.total || 0)));
+  put('#sd-gold', String(G.gold));
+  put('#sd-pos', `${String(p.tx + 500).padStart(4, '0')} ${String(p.ty + 500).padStart(4, '0')}`);
+  // (아래 칸들: 이름·능력치·주문 목록·장비 칸은 초당 다섯 번만 다시 엮는다 — 매 프레임 HTML 문자열·JSON을 만들던 것)
+  if (G.t - (shown.panelT ?? -9) < 0.2 && G.t >= shown.panelT) return;
+  shown.panelT = G.t;
   const cleared = Object.keys(progress.cleared).length;
   put('#sd-clan', G.stage.map === 'world_4' ? '환상의 섬' : '고구려');
   put('#sd-ct', G.stage.name);
@@ -28284,11 +28312,6 @@ function syncUlt() {
   put('#sd-str', String(bs + p.lvl + G.passives.power * 3));
   put('#sd-int', String(bi + p.lvl + G.passives.haste * 3));
   put('#sd-dex', String(bd + p.lvl + G.passives.speed * 3));
-  gauge('#g-hp', p.hp / p.maxHp, shownNum(Math.max(0, p.hp)));
-  gauge('#g-mp', p.mp / p.maxMp, String(Math.floor(p.mp)));
-  put('#sd-exp', String(Math.floor(p.total || 0)));
-  put('#sd-gold', String(G.gold));
-  put('#sd-pos', `${String(p.tx + 500).padStart(4, '0')} ${String(p.ty + 500).padStart(4, '0')}`);
   const look = JSON.stringify(p.gear);
   if (shown.hero !== look) {
     shown.hero = look;
@@ -28327,10 +28350,6 @@ function syncUlt() {
     shown.slots = slots;
     $('#side-slots').innerHTML = slots;
   }
-  const ready = p.mp >= p.maxMp && !G.dead && ultWait() <= 0;
-  put('#ult span', ultShown(G.cls.id).name);
-  put('#ult small', ultWait() > 0 ? `${Math.ceil(ultWait())}초` : ready ? '준비됨' : `마력 ${Math.floor(p.mp)}/${p.maxMp}`);
-  ultBtn.classList.toggle('ready', ready);
 }
 
 /** Folds the side panel away for a wider view, or brings it back; remembered between runs. */
