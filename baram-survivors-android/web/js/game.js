@@ -2825,6 +2825,7 @@ function applyGear() {
   const fxTint = ws && ws.dress && ws.dress.fxTint || null; // a filter, or one per effect (TAECHO_DRESS)
   p.swing = ws && ws.swing && have(set.hit).length ? { ...ws.swing, hit: have(set.hit), heavy: ws.swing.heavy ? have(set.heavy) : null, tint: fxTint } : null;
   p.sig = ws && ws.sig && EGG_SIG[ws.sig] ? EGG_SIG[ws.sig] : null; // 콜라보 숨은 무기의 전용 기술 (egg.js)
+  p.swingTint = ws && ws.swingTint || null; // (콜라보 무기의 휘두름 빛깔: 직업 기본 베기 그림을 그 무기 색으로, 이타치는 검붉게)
   p.trail = far && ws && ws.rarity && have(ABYSS_TRAIL.layers).length ? { ...ABYSS_TRAIL, layers: have(ABYSS_TRAIL.layers), tint: fxTint } : null;
 }
 
@@ -11464,7 +11465,7 @@ function meleeSlash(tx, ty, dx, dy, h = 0) {
   const x = tx * TILE + TILE / 2, y = ty * TILE + TILE / 2 - 4;
   const along = Math.atan2(dy || 0, dx || 0.0001);
   const rot = look.turn ? along + Math.PI / 2 + (h % 2 ? 0.7 : -0.5) : (h % 2 ? 0.5 : -0.3);
-  addFx(look.slash, x + rand(-5, 5), y + rand(-5, 3), { scale: look.ss * (h % 3 === 2 ? 1.15 : 1), rot, body: ONE_TILES });
+  addFx(look.slash, x + rand(-5, 5), y + rand(-5, 3), { scale: look.ss * (h % 3 === 2 ? 1.15 : 1), rot, body: ONE_TILES, tint: G.player.swingTint || null });
 }
 
 /** The flash on one struck monster, and once in a while a slash arc over it too. */
@@ -11475,7 +11476,7 @@ function meleeMark(e, look, crit) {
   if (own && !crit) return;
   if (G.t - (e.markT || -9) > 0.25 && fxBudget('hit', crit ? 16 : 12)) {
     e.markT = G.t;
-    fxOn(look.hit, e, { scale: look.hs * (crit ? 1.4 : 1), rot: rand(-0.5, 0.5) });
+    fxOn(look.hit, e, { scale: look.hs * (crit ? 1.4 : 1), rot: rand(-0.5, 0.5), tint: G.player.swingTint || null });
   }
   // Area blows (a 퇴격, a 반월참, an earthquake) show arcs on the struck as well, not only the flash.
   if (!own && G.t - (G.areaAt || -9) > 0.5 && G.t - (G.arcT || -9) > 0.06 && Math.random() < 0.35) {
