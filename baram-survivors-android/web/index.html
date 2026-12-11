@@ -1115,6 +1115,13 @@
   #stage-info .wk { color: #8a1a00; }
   #choices .choice.path { border-color: #c8501a; box-shadow: 0 0 0 2px #e8a040 inset; }
   #choices .choice.path i { color: #c8501a; font-weight: 700; }
+  #story-card { position: fixed; inset: 0; z-index: 61; background: rgba(0,0,0,.78); display: flex; align-items: center; justify-content: center; animation: rpop .4s ease-out; }
+  #story-card .sc-box { max-width: min(88vw, 520px); color: #f4e6c8; font: 13px/21px G9, monospace; text-align: center; }
+  #story-card .sc-box > small { display: block; color: #b09060; font-size: 10px; }
+  #story-card .sc-box > b { display: block; font-size: 18px; color: #ffd890; margin: 4px 0 10px; }
+  #story-card p { margin: 0 0 8px; opacity: 0; animation: scin .8s ease-out forwards; }
+  #story-card .sc-tap { margin-top: 10px; color: #806848; }
+  @keyframes scin { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   #tip-card { position: fixed; top: 46px; left: 50%; transform: translateX(-50%); z-index: 12; max-width: min(86vw, 460px); background: rgba(24,16,6,.9); border: 2px solid #c8a050; border-radius: 4px; padding: 4px 10px; color: #fff4d8; font: 11px/15px G9, monospace; text-align: center; animation: rpop .3s ease-out; }
   #tip-card b { color: #ffd060; margin-right: 4px; } #tip-card small { display: block; color: #b09870; font-size: 9px; }
   #tip-card[hidden] { display: none; }
@@ -1330,7 +1337,7 @@
     <div class="tq-row"><span class="tq-h">정비</span><button class="btn" data-go="smith">장비</button><button class="btn" data-go="merchant">상점</button><button class="btn" data-go="coordi">코디</button></div>
     <div class="tq-row"><span class="tq-h">기록</span><button class="btn" data-go="clerk">의뢰</button><button class="btn" data-go="codex">요괴 도감</button></div>
     <div class="tq-row"><span class="tq-h">이동</span><button class="btn" data-go="towns">마을 이동</button><button class="btn" id="tq-more-btn">더 보기 ▾</button></div>
-    <div class="tq-row tq-more" id="tq-more" hidden><span class="tq-h">그밖</span><button class="btn" data-go="training">수련장</button><button class="btn" data-go="muhan">무한장</button><button class="btn" data-go="party">동료</button><button class="btn" data-go="friends">친구</button><button class="btn" data-go="inn">주막</button><button class="btn" data-go="name">이름</button><button class="btn" data-go="chatlog">대화 기록</button></div>
+    <div class="tq-row tq-more" id="tq-more" hidden><span class="tq-h">그밖</span><button class="btn" data-go="training">수련장</button><button class="btn" data-go="muhan">무한장</button><button class="btn" data-go="party">동료</button><button class="btn" data-go="friends">친구</button><button class="btn" data-go="story">이야기</button><button class="btn" data-go="inn">주막</button><button class="btn" data-go="name">이름</button><button class="btn" data-go="chatlog">대화 기록</button></div>
   </div>
   <div id="town-sound"><button class="btn snd" data-sound="bgm"></button><button class="btn snd" data-sound="sfx"></button></div>
 </div>

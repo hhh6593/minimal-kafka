@@ -12187,6 +12187,7 @@ function clearStage() {
   emote(G.stage.raid ? 'godgame' : ['godgame', 'gains', 'cute'][Math.floor(Math.random() * 3)]);
   if (!G.stage.raid && !G.war && G.party && G.party.length) later(1.2, () => mateSay('hunt.clear')); // (대사 은행)
   if (G.affix) later(1.5, () => weekLandChest());
+  if (!G.stage.raid && !G.war && !G.training) storyOnClear(G.stage);
   if (!G.stage.raid && !G.war && !G.training) later(2.5, () => tipOnce('clear', '정복했습니다! 마을 대장간의 조합에서 모은 재료로 진품 장비를 만들 수 있습니다. 정복한 땅은 위험도를 올려 더 큰 보상을 노릴 수 있습니다.'));
   const st = qstats();
   if (G.stage.raid) st.raids[G.stage.id] = (st.raids[G.stage.id] || 0) + 1;
@@ -19489,6 +19490,57 @@ function enterTown(cls, town, at) {
   setTimeout(() => { if (T && !G) townWelcome(); }, 600);
 }
 
+// ---------------------------------------------------------------- 바람의 이야기
+// (2026-12-11 게임성 점검: 사냥터를 옮겨 다닐 까닭이 숫자뿐이었음) A chapter for each region, opened by its first conquest and told
+// on the next coming to town (townWelcome); the town menu's 「이야기」 reads them again.
+const STORY = [
+  { map: 'gungnae', title: '국내성의 바람', text: ['국내성 남문 밖 사냥터에 요즘 짐승이 부쩍 늘었다.', '관원은 굴마다 이상한 바람이 분다고 했다. 처음엔 철 바뀌는 바람인 줄만 알았다.', '눈이 붉게 물든 다람쥐 한 마리가 덤벼들기 전까지는.'] },
+  { map: 'world_1', title: '대륙으로', text: ['바람은 국내성만의 일이 아니었다. 용궁의 문지기도, 북방 초원의 늑대도 같은 바람에 미쳐 날뛰었다.', '무림 수련장의 노사부가 말했다.', '"바람이 시작된 곳을 찾게. 짐승만 잡아서는 끝나지 않아."'] },
+  { map: 'world_4', title: '안개 속의 섬', text: ['지도에 없던 섬이 안개 속에서 떠올랐다.', '섬사람들은 화산이 깨어난 날부터 바람이 불기 시작했다고 입을 모았다.', '폐허 동굴 벽에는 하늘 아래 땅을 가리키는 옛 그림이 새겨져 있었다.'] },
+  { map: 'skybelow', title: '하늘 아래', text: ['하늘 아래 땅은 오래전 무너진 도성의 흔적 위에 있었다.', '몰락의 숲 나무들은 모두 한쪽으로 누워 있었다. 바람이 한 방향에서만 쉼 없이 불어 왔다는 뜻이다.', '그 끝은 땅 밑, 지옥의 문이었다.'] },
+  { map: 'hell', title: '열린 지옥문', text: ['화탕지옥의 불길 사이로 낯선 목소리가 들렸다. "산 자가 여기까지 오다니."', '지옥을 지키던 옥졸들마저 바람에 쫓겨 자리를 비웠다.', '누군가 지옥의 문을 억지로 열어 두고 있었다.'] },
+  { map: 'cheonchuk', title: '모래 바람의 경전', text: ['천축 상인들은 서쪽 사막에서 불어오는 모래 바람을 두려워했다.', '나가의 사원 승려가 경전 한 구절을 읽어 주었다. "세 개의 문이 열리면 바람은 멈추지 않는다."', '지옥의 문, 그리고 아직 보지 못한 두 개의 문.'] },
+  { map: 'seorabeol', title: '천 년 전의 문지기', text: ['서라벌 옛 궁궐에는 천 년 전 바람을 막았던 사람들의 이야기가 남아 있었다.', '황룡사 옛터 주춧돌에 문 하나를 닫는 법이 새겨져 있었다.', '다만 그 문을 닫은 이는 끝내 돌아오지 못했다고 한다.'] },
+  { map: 'igye', title: '두 번째 문', text: ['두 번째 문 너머는 이 세상이 아니었다. 회색 건물이 하늘을 찌르고 쇠로 된 짐승이 거리를 달렸다.', '이계 사람들도 같은 바람에 시달리고 있었다.', '바람은 문과 문 사이를 오가며 점점 세지고 있었다.'] },
+  { map: 'simyeon', title: '바람을 부르는 기도', text: ['세 번째 문은 아래로, 더 아래로 이어졌다.', '심연의 예배당에서 누군가 쉼 없이 기도를 올리고 있었다. 바람을 부르는 기도였다.', '용암 대성당 깊은 곳에 그 목소리의 주인이 있다.'] },
+  { map: 'baekgwi', title: '바람의 처음', text: ['문을 닫을 때마다 바람은 잠시 잦아들었다가 다른 곳에서 터져 나왔다.', '백귀가 사는 땅, 영혼 바다 위로 마지막 바람이 몰려들고 있었다.', '이제 남은 것은 바람이 처음 일어난 그 한 곳뿐이다.'] },
+];
+/** A conquest: the region's chapter, once, kept for the town. */
+function storyOnClear(st) {
+  const ch = st && STORY.find(c => c.map === st.map);
+  const S = progress.story || (progress.story = {});
+  if (!ch || S[ch.map]) return;
+  S[ch.map] = 1;
+  (progress.storyDue = progress.storyDue || []).push(ch.map);
+  saveJson('bs_progress', progress);
+}
+function storyCard(map, then) {
+  const ch = STORY.find(c => c.map === map);
+  if (!ch || $('#story-card')) return then && then();
+  const w = document.createElement('div');
+  w.id = 'story-card';
+  const n = STORY.indexOf(ch) + 1;
+  w.innerHTML = `<div class="sc-box"><small>바람의 이야기 ${n}장</small><b>${ch.title}</b>${ch.text.map((t, i) => `<p style="animation-delay:${0.4 + i * 0.9}s">${t}</p>`).join('')}<small class="sc-tap">눌러서 닫기</small></div>`;
+  w.onclick = () => { w.remove(); if (then) then(); };
+  document.body.append(w);
+}
+function openStory() {
+  const box = $('#trade-rows');
+  box.innerHTML = '';
+  $('#trade-title').textContent = '바람의 이야기';
+  const S = progress.story || {};
+  $('#trade-gold').textContent = `${STORY.filter(c => S[c.map]).length}/${STORY.length}장`;
+  STORY.forEach((c, i) => {
+    const r = document.createElement('div');
+    r.className = 'trade-row' + (S[c.map] ? '' : ' locked');
+    const region = (STAGES.find(x => x.map === c.map && !x.hidden) || {}).name || '';
+    r.innerHTML = S[c.map] ? `<div><b>${i + 1}장. ${c.title}</b><span>${c.text.join(' ')}</span></div>` : `<div><b>${i + 1}장. ???</b><span>${region ? `${region} 쪽 땅을 처음 정복하면 열립니다` : '아직 닿지 않은 땅'}</span></div>`;
+    if (S[c.map]) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = '다시 보기'; b.onclick = () => storyCard(c.map); r.append(b); }
+    box.append(r);
+  });
+  $('#trade').hidden = false;
+}
+
 // ---------------------------------------------------------------- 출석과 쉬고 온 기운
 //
 // The first coming to town each day: 출석 (its 전 follows the hero's stage, the 7th day of a run of days a 코디 상자 and
@@ -19519,7 +19571,12 @@ function townWelcome() {
     }
   }
   saveJson('bs_progress', progress);
-  if (!progress.heroName && !progress.nameAsked && Object.keys(progress.cleared || {}).length) askHeroName();
+  const due = progress.storyDue || [];
+  const next = () => {
+    if (due.length) { const m = due.shift(); saveJson('bs_progress', progress); storyCard(m, next); return; }
+    if (!progress.heroName && !progress.nameAsked && Object.keys(progress.cleared || {}).length) askHeroName();
+  };
+  next();
 }
 
 function townBlocked(x, y) {
@@ -21352,6 +21409,7 @@ function townErrand(id) {
   if (id === 'name') return askHeroName();
   if (id === 'chatlog') return openChatLog();
   if (id === 'friends') return openFriends();
+  if (id === 'story') return openStory();
   if (id === 'last') {
     const st = lastHuntStage();
     if (!st) return;
