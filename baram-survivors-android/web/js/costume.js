@@ -1,3 +1,4 @@
+import { hypot } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
 // 코디 (외형): 바람의나라 연's own costume items (tools/yeon_costume.py) worn over the hero's gear —
 // outfits, hats, back and face pieces, weapon and shield looks — and 연's pets (tools/yeon_pets.py),
 // one walking at the hero's heel. A costume only changes the look: the slot's piece keeps its
@@ -723,9 +724,9 @@ export function updateCosPet(holder, hero, clsId, dt, speed = 160) {
   if (!p || p.id !== it.id) p = holder.cpet = { cpet: true, id: it.id, it, x: hero.x - 26, y: hero.y + 6, fdx: -1, fdy: 0, moving: false, t: 0 };
   p.t += dt;
   const fx = hero.fdx || 0, fy = hero.fdy === undefined ? 1 : hero.fdy;
-  const n = Math.hypot(fx, fy) || 1;
+  const n = hypot(fx, fy) || 1;
   const tx = hero.x - fx / n * 26 + (fy ? 14 : 0), ty = hero.y - fy / n * 18 + (fx ? 8 : 0);
-  const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
+  const dx = tx - p.x, dy = ty - p.y, d = hypot(dx, dy);
   if (d > 260) { p.x = tx; p.y = ty; p.moving = false; return; }
   // Walks past 10px off its spot, stops under 3 (no flicker at one distance), and turns only on a
   // clear heading: a side row while it goes mostly sideways, front or back only when clearly up or

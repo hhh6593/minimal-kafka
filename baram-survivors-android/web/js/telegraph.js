@@ -1,3 +1,4 @@
+import { hypot } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
 // 보스 장판 (2026-12-06, 사용자 "해당 장판들은 직접 만든거 같은데 좀 짜치기도"): the floor telegraphs drawn with 연's own warning art
 // (tools/yeon_warning.py: the Warning bundle's Mob_Gage_Emblem edge, Mob_Gage_Wave front, DragonPalace_circle ring, Aurora_Mix
 // streak → assets/ywarn/, manifest ui.ywarn): the area a faint red, its edge 연's orange glow with one crisp line on it, a bright
@@ -247,7 +248,7 @@ export function tgOrder(tiles) {
   for (const q of tiles) { cx += q[0]; cy += q[1]; }
   cx /= tiles.length; cy /= tiles.length;
   let m = 0;
-  const d = tiles.map(q => { const r = Math.hypot(q[0] - cx, q[1] - cy); m = Math.max(m, r); return r; });
+  const d = tiles.map(q => { const r = hypot(q[0] - cx, q[1] - cy); m = Math.max(m, r); return r; });
   return tiles.map((q, i) => [q[0], q[1], m ? 0.9 * d[i] / m : 0]);
 }
 /** The sprites made so far (test). */

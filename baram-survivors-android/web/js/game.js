@@ -1,3 +1,4 @@
+import { hypot } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
 import {
   CLASSES, SKILLS, PASSIVES, STAGES, MAX_SKILLS, MAX_PASSIVES, MAX_SKILL_LEVEL, MAX_PASSIVE_LEVEL, BOSS_AT, MINI_AT,
   CHAMPIONS_AT, FX, ELEMENTS, PROMOS, PROMO_NAMES, RAIDS, YEON_FX, RAID_BOSS_AT, RAID_LIMIT, GWOE_BEASTS, gwoeWeek, BRANCHES, PROMO_BONUS,
@@ -1608,7 +1609,7 @@ function buildStages() {
     const c = P(on || goalPin || pins[0] || { style: { left: '50', top: '50' } });
     for (const e of [on, goalPin]) if (e) e.classList.add('named');
     pins.filter(e => e.classList.contains('next') && !e.classList.contains('named'))
-      .map(e => [e, Math.hypot(P(e)[0] - c[0], P(e)[1] - c[1])]).sort((a, b) => a[1] - b[1])
+      .map(e => [e, hypot(P(e)[0] - c[0], P(e)[1] - c[1])]).sort((a, b) => a[1] - b[1])
       .slice(0, 3).forEach(([e]) => e.classList.add('named'));
   }
   mapApply();
@@ -1664,7 +1665,7 @@ function mapZoomBind() {
     if (pts.size === 1) { const v = mapZ(); drag = { p: at(e), x: v.x, y: v.y }; moved = false; pinch = null; }
     if (pts.size === 2) {
       const [a, b] = [...pts.values()];
-      pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z: mapZ().z, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
+      pinch = { d: hypot(a[0] - b[0], a[1] - b[1]) || 1, z: mapZ().z, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
       moved = true;
     }
   });
@@ -1673,7 +1674,7 @@ function mapZoomBind() {
     pts.set(e.pointerId, at(e));
     const v = mapZ();
     if (pinch && pts.size >= 2) {
-      const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const [a, b] = [...pts.values()], d = hypot(a[0] - b[0], a[1] - b[1]) || 1, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       // (about the fingers' middle, which may move as well)
       v.x += m[0] - pinch.m[0];
       v.y += m[1] - pinch.m[1];
@@ -1683,7 +1684,7 @@ function mapZoomBind() {
     }
     if (!drag) return;
     const p = at(e), dx = p[0] - drag.p[0], dy = p[1] - drag.p[1];
-    if (!moved && Math.hypot(dx, dy) < 8) return;
+    if (!moved && hypot(dx, dy) < 8) return;
     if (!moved) { moved = true; try { map.setPointerCapture(e.pointerId); } catch (x) { /* gone */ } }
     v.x = drag.x + dx;
     v.y = drag.y + dy;
@@ -2113,7 +2114,7 @@ function advance(b, dt) {
 
 function tdist(a, b) {
   // (레이드 보스의 몸 (foot): a raid boss drawn two to three times larger stands on (2 foot + 1)² tiles — what is seen is what is hit)
-  const d = Math.hypot(a.tx - b.tx, a.ty - b.ty);
+  const d = hypot(a.tx - b.tx, a.ty - b.ty);
   return a.foot || b.foot ? Math.max(0, d - (a.foot || 0) - (b.foot || 0)) : d;
 }
 /** Whether (tx, ty) is under a raid boss's body (its own tile aside). */
@@ -2901,8 +2902,8 @@ const GYEOK_CD_K = 0.6;
 function fireSig(S, t) {
   const p = G.player, ang = Math.atan2(t.ty - p.ty, t.tx - p.tx), ux = Math.cos(ang), uy = Math.sin(ang);
   const inside = e => {
-    if (S.shape === 'target') return Math.hypot(e.tx - t.tx, e.ty - t.ty) <= S.r;
-    const dx = e.tx - p.tx, dy = e.ty - p.ty, d = Math.hypot(dx, dy);
+    if (S.shape === 'target') return hypot(e.tx - t.tx, e.ty - t.ty) <= S.r;
+    const dx = e.tx - p.tx, dy = e.ty - p.ty, d = hypot(dx, dy);
     if (S.shape === 'ring') return d <= S.r;
     if (S.shape === 'cone') return d <= S.r && (d < 0.5 || (dx * ux + dy * uy) / d >= 0.5);
     const along = dx * ux + dy * uy, side = Math.abs(dx * uy - dy * ux);
@@ -3022,7 +3023,7 @@ function fireSig(S, t) {
     const Z = S.zone, n = Math.floor(Z.dur / Z.every);
     for (let i = 1; i <= n; i++) later(i * Z.every, () => {
       if (G.dead) return;
-      const q = G.player, hs = G.enemies.filter(e => e.m && e.hp > 0 && !e.ally && !(e.war && e.team === SIDE) && Math.hypot(e.tx - q.tx, e.ty - q.ty) <= S.r);
+      const q = G.player, hs = G.enemies.filter(e => e.m && e.hp > 0 && !e.ally && !(e.war && e.team === SIDE) && hypot(e.tx - q.tx, e.ty - q.ty) <= S.r);
       if (S.draw === 'compass') { if (i === 2) addFx('o_r_venomstar', q.x, q.y - 8, { must: true, anchor: 'mid', scale: TILE * S.r * 2 / 75, tint: 'sepia(1) hue-rotate(170deg) saturate(3.5) brightness(1.15)' }); hs.slice(0, 4).forEach((e, j) => addFx('k_mk_bung', e.x, e.y - 22, { must: true, scale: 0.8, delay: j * 0.05 })); }
       G.procHitting = true;
       for (const e of hs) hurtEnemy(e, gyeokBase() * S.k * 0.5);
@@ -3499,7 +3500,7 @@ function gyLand(o) {
     if (!near.length) return;
     let e;
     if (v.focus) e = o.lock && o.lock.hp > 0 && near.includes(o.lock) ? o.lock : gunFocus(v);
-    else { const c = o.e && o.e.hp > 0 ? o.e : near[0]; near.sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y)); e = near[o.i % Math.min(near.length, 4)]; }
+    else { const c = o.e && o.e.hp > 0 ? o.e : near[0]; near.sort((a, b) => hypot(a.x - c.x, a.y - c.y) - hypot(b.x - c.x, b.y - c.y)); e = near[o.i % Math.min(near.length, 4)]; }
     hurtEnemy(e, o.dmg, v.push ? [Math.sign(e.tx - p.tx), Math.sign(e.ty - p.ty)] : undefined);
     if (v.push) gyShove(e, Math.sign(e.tx - p.tx), Math.sign(e.ty - p.ty));
     gyLine(p.x, p.y - 24, e.x, e.y - 20, g.tracer || '255,220,140', 'shot');
@@ -8623,7 +8624,7 @@ function raidPattern(b, kind, follow = false) {
     const half = side => {
       const tiles = [];
       for (let x = -4; x <= 4; x++) for (let y = -4; y <= 4; y++) {
-        const d = Math.hypot(x, y);
+        const d = hypot(x, y);
         if (d < 1.5 || d > 4.4) continue;
         let da = Math.atan2(y, x) - a0;
         da = Math.atan2(Math.sin(da), Math.cos(da));
@@ -8654,10 +8655,10 @@ function raidPattern(b, kind, follow = false) {
     // 악마불가살: it eats iron — a line from it to the three raiders farthest within ten tiles (it draws their blades),
     // then it bites all round itself (three out): off the lines, then out of its reach.
     waves.push(() => {
-      const far = partyBodies().filter(x => !x.down && !x.dead && Math.hypot(x.tx - b.tx, x.ty - b.ty) <= 10)
-        .sort((u, v) => Math.hypot(v.tx - b.tx, v.ty - b.ty) - Math.hypot(u.tx - b.tx, u.ty - b.ty)).slice(0, 3);
+      const far = partyBodies().filter(x => !x.down && !x.dead && hypot(x.tx - b.tx, x.ty - b.ty) <= 10)
+        .sort((u, v) => hypot(v.tx - b.tx, v.ty - b.ty) - hypot(u.tx - b.tx, u.ty - b.ty)).slice(0, 3);
       const tiles = [];
-      for (const x of far.length ? far : [raidAim()]) ray(b.tx, b.ty, Math.atan2(x.ty - b.ty, x.tx - b.tx), 1, Math.hypot(x.tx - b.tx, x.ty - b.ty) + 1, tiles);
+      for (const x of far.length ? far : [raidAim()]) ray(b.tx, b.ty, Math.atan2(x.ty - b.ty, x.tx - b.tx), 1, hypot(x.tx - b.tx, x.ty - b.ty) + 1, tiles);
       return tiles;
     });
     waves.push(() => sq(b.tx, b.ty, 3, [], 0));
@@ -8907,7 +8908,7 @@ const OWN_PATTERNS = (() => {
     },
     // 백두 요괴목: roots burst under its mark and under each about it, then creep out slantwise
     roots(waves, b) {
-      const t0 = aim(), at = [[t0.tx, t0.ty], ...partyBodies().filter(x => x !== t0 && !x.down && !x.dead && Math.hypot(x.tx - b.tx, x.ty - b.ty) < 10).slice(0, 2).map(x => [x.tx, x.ty])];
+      const t0 = aim(), at = [[t0.tx, t0.ty], ...partyBodies().filter(x => x !== t0 && !x.down && !x.dead && hypot(x.tx - b.tx, x.ty - b.ty) < 10).slice(0, 2).map(x => [x.tx, x.ty])];
       waves.push(() => at.flatMap(([x, y]) => plusTiles(x, y, 2)));
       waves.push(() => at.flatMap(([x, y]) => { const out = []; for (const [u, v] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (let k = 1; k <= 4; k++) out.push([x + u * k, y + v * k]); return out; }));
     },
@@ -8977,7 +8978,7 @@ const OWN_PATTERNS = (() => {
       const t0 = aim(), cx = t0.tx, cy = t0.ty, a0 = Math.random() * Math.PI * 2, P = [];
       for (let i = 0; i < 5; i++) P.push([cx + Math.cos(a0 + i * 2 * Math.PI / 5) * 4, cy + Math.sin(a0 + i * 2 * Math.PI / 5) * 4]);
       waves.push(() => P.flatMap(([x, y]) => sq(Math.round(x), Math.round(y), 1)));
-      waves.push(() => { const out = []; for (let i = 0; i < 5; i++) { const [x0, y0] = P[i], [x1, y1] = P[(i + 2) % 5], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2); for (let k = 0; k <= n; k++) out.push([Math.round(x0 + (x1 - x0) * k / n), Math.round(y0 + (y1 - y0) * k / n)]); } return out; });
+      waves.push(() => { const out = []; for (let i = 0; i < 5; i++) { const [x0, y0] = P[i], [x1, y1] = P[(i + 2) % 5], n = Math.ceil(hypot(x1 - x0, y1 - y0) * 2); for (let k = 0; k <= n; k++) out.push([Math.round(x0 + (x1 - x0) * k / n), Math.round(y0 + (y1 - y0) * k / n)]); } return out; });
     },
     // 유혹의 수목자 (산돌림 협곡): seeds dropped about its mark (one tile each), then each bursts into a cross two out
     seeds(waves, b) {
@@ -9008,7 +9009,7 @@ const OWN_PATTERNS = (() => {
     // 비명의 세암 (로비해변): its scream goes out in a cone toward its mark, near, then middle, then far
     scream(waves, b) {
       const t0 = aim(), a0 = Math.atan2(t0.ty - b.ty, t0.tx - b.tx);
-      const band = (r0, r1) => sq(b.tx, b.ty, r1).filter(([x, y]) => { const r = Math.hypot(x - b.tx, y - b.ty); let d = Math.atan2(y - b.ty, x - b.tx) - a0; d = Math.atan2(Math.sin(d), Math.cos(d)); return r >= r0 && r < r1 + 0.5 && Math.abs(d) <= Math.PI / 3; });
+      const band = (r0, r1) => sq(b.tx, b.ty, r1).filter(([x, y]) => { const r = hypot(x - b.tx, y - b.ty); let d = Math.atan2(y - b.ty, x - b.tx) - a0; d = Math.atan2(Math.sin(d), Math.cos(d)); return r >= r0 && r < r1 + 0.5 && Math.abs(d) <= Math.PI / 3; });
       waves.push(() => band(1, 3));
       waves.push(() => band(3.5, 6));
       waves.push(() => band(6.5, 9));
@@ -9030,7 +9031,7 @@ const OWN_PATTERNS = (() => {
     // 핏빛 백작 (지하 묘지): a thread of blood from its mark to it (and a pool where it stood), then it drinks — all round itself
     drain(waves, b) {
       const t0 = aim();
-      waves.push(() => ray(b.tx, b.ty, Math.atan2(t0.ty - b.ty, t0.tx - b.tx), 1, Math.hypot(t0.tx - b.tx, t0.ty - b.ty), sq(t0.tx, t0.ty, 1)));
+      waves.push(() => ray(b.tx, b.ty, Math.atan2(t0.ty - b.ty, t0.tx - b.tx), 1, hypot(t0.tx - b.tx, t0.ty - b.ty), sq(t0.tx, t0.ty, 1)));
       waves.push(() => sq(b.tx, b.ty, 3, [], 1));
     },
     // 고통의 처녀 (고통의 전당): the iron maiden's walls about its mark (a box), then its doors shut — the inside
@@ -9120,7 +9121,7 @@ Object.assign(OWN_PATTERNS, (() => {
       const half = side => {
         const tiles = [];
         for (let x = -6; x <= 6; x++) for (let y = -6; y <= 6; y++) {
-          const d = Math.hypot(x, y);
+          const d = hypot(x, y);
           if (d < 1.5 || d > 6.4) continue;
           let da = Math.atan2(y, x) - a0;
           da = Math.atan2(Math.sin(da), Math.cos(da));
@@ -10050,7 +10051,7 @@ function stepSide(e, p, st) {
 function mobRole(e, dt, p) {
   if (e.wave || e.march || e.flee || e.goal || e.hunt) return false;
   const dx = p.tx - e.tx, dy = p.ty - e.ty, cheb = Math.max(Math.abs(dx), Math.abs(dy)), man = Math.abs(dx) + Math.abs(dy);
-  const d = Math.hypot(dx, dy), st = () => e.stepTime * (e.slow > 0 ? 2 : 1);
+  const d = hypot(dx, dy), st = () => e.stepTime * (e.slow > 0 ? 2 : 1);
   // 대형 (hunt.js formation): 매복 stands a moment where it sprang up; 횡대 walks on in its row a while, then hunts.
   const F = e.form;
   if (F) {
@@ -10068,7 +10069,7 @@ function mobRole(e, dt, p) {
   if (R === 'shield') {
     // the shield turns to the hero now and then, not every step: get round it and it is open
     if (e.gdx === undefined || G.t >= (e.gT || 0)) {
-      const l = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+      const l = hypot(p.x - e.x, p.y - e.y) || 1;
       e.gdx = (p.x - e.x) / l; e.gdy = (p.y - e.y) / l;
       e.gT = G.t + ROLE.shield.turn * (0.8 + Math.random() * 0.4);
     }
@@ -10480,7 +10481,7 @@ function moveEnemies(dt) {
     // they reach it (war.js reachOf: about two tiles), or it stood wedged in the crowd, its target a
     // tile out of reach, never striking nor stepping — no swing, no stride: a still picture.
     const reach = e.kind === 'boss' && G.war && G.war.raid ? (e.foot !== undefined ? e.foot + 1.6 : 1.3 + 0.6 * (e.baseScale || 1)) : 0;
-    const inReach = t => reach ? Math.hypot(e.tx - t.tx, e.ty - t.ty) <= reach : Math.abs(e.tx - t.tx) + Math.abs(e.ty - t.ty) <= 1;
+    const inReach = t => reach ? hypot(e.tx - t.tx, e.ty - t.ty) <= reach : Math.abs(e.tx - t.tx) + Math.abs(e.ty - t.ty) <= 1;
     if (reach && e.atk <= 0 && tgt && !inReach(tgt) && raidSwat(e, inReach)) continue;
     if (tgt && tgt !== p) {
       if (inReach(tgt)) {
@@ -10563,10 +10564,10 @@ function raidSwat(e, inReach) {
   let best = null, bd = 1e9;
   for (const m of G.party) {
     if (m.down || m.dead || !m.war || !inReach(m)) continue;
-    const d = Math.hypot(e.tx - m.tx, e.ty - m.ty);
+    const d = hypot(e.tx - m.tx, e.ty - m.ty);
     if (d < bd) { bd = d; best = m; }
   }
-  if (!G.dead && !(G.buffs.stealth > G.t) && inReach(p) && Math.hypot(e.tx - p.tx, e.ty - p.ty) < bd) best = p;
+  if (!G.dead && !(G.buffs.stealth > G.t) && inReach(p) && hypot(e.tx - p.tx, e.ty - p.ty) < bd) best = p;
   if (!best) return false;
   e.atk = TEMPERS[e.temper || 'normal'].atk;
   e.lunge = 0.15;
@@ -10686,7 +10687,7 @@ function heroStruck(taken, from) {
   const p = G.player, k = taken / Math.max(1, p.maxHp);
   p.flash = 0.14;
   p.hurtAt = G.t;
-  const dx = from && from.x !== undefined ? p.x - from.x : 0, dy = from && from.y !== undefined ? p.y - from.y : 0, d = Math.hypot(dx, dy);
+  const dx = from && from.x !== undefined ? p.x - from.x : 0, dy = from && from.y !== undefined ? p.y - from.y : 0, d = hypot(dx, dy);
   p.hdx = d ? dx / d : 0;
   p.hdy = d ? dy / d : 0;
   G.hurtEdge = { t: G.t, a: Math.min(STRUCK.edge[2], STRUCK.edge[0] + STRUCK.edge[1] * k) };
@@ -10706,7 +10707,7 @@ function drawHurtEdge() {
   if (a < 0.01) return;
   if (settings.calmFx) a *= 0.5;
   const w = canvas.width, hh = canvas.height;
-  const gr = ctx.createRadialGradient(w / 2, hh / 2, hh * 0.32, w / 2, hh / 2, Math.hypot(w, hh) / 2);
+  const gr = ctx.createRadialGradient(w / 2, hh / 2, hh * 0.32, w / 2, hh / 2, hypot(w, hh) / 2);
   gr.addColorStop(0, 'rgba(190,0,0,0)');
   gr.addColorStop(1, `rgba(210,16,8,${a.toFixed(3)})`);
   ctx.fillStyle = gr;
@@ -10793,7 +10794,7 @@ function hurtEnemy(e, dmg, push = null) {
     e.blockAt = G.t;
   }
   if (e.role === 'shield' && e.gdx !== undefined && !(e.stun > 0)) {
-    const vx = p.x - e.x, vy = p.y - e.y, l = Math.hypot(vx, vy) || 1;
+    const vx = p.x - e.x, vy = p.y - e.y, l = hypot(vx, vy) || 1;
     if ((vx * e.gdx + vy * e.gdy) / l > ROLE.shield.front) { dmg *= ROLE.shield.k; e.blockAt = G.t; }
   }
   if (!(dmg > 0)) return 0; // never NaN: a monster with NaN life could not die
@@ -11176,7 +11177,7 @@ function fling(e, ox, oy) {
   if (!e || e.hp <= 0 || e.kind || e.war || e.ally || G.stage.raid || G.war || !MELEE_LOOK[G.cls.id]) return;
   let dx = e.tx - ox, dy = e.ty - oy;
   if (!dx && !dy) dx = G.player.face || 1;
-  const d = Math.hypot(dx, dy);
+  const d = hypot(dx, dy);
   e.kickAt = G.t;
   e.kdx = dx / d;
   e.kdy = dy / d;
@@ -11245,7 +11246,7 @@ function holdGround(tx, ty) {
   // 대항전: never onto a wall, nor through one (the castle's walls, a cliff, the shut gate).
   if (!War.clear(G.player.tx, G.player.ty, tx, ty)) return true;
   const z = War.anchor();
-  return !!z && Math.hypot(tx - z.x, ty - z.y) > z.r;
+  return !!z && hypot(tx - z.x, ty - z.y) > z.r;
 }
 
 /**
@@ -11294,7 +11295,7 @@ function dashHeld(id) {
 function leapSpot(e) {
   const p = G.player;
   return DIRS.map(([dx, dy]) => [e.tx + dx, e.ty + dy]).filter(([x, y]) => free(x, y) && !holdGround(x, y))
-    .sort((a, b) => Math.hypot(a[0] - p.tx, a[1] - p.ty) - Math.hypot(b[0] - p.tx, b[1] - p.ty))[0] || null;
+    .sort((a, b) => hypot(a[0] - p.tx, a[1] - p.ty) - hypot(b[0] - p.tx, b[1] - p.ty))[0] || null;
 }
 
 /**
@@ -11314,12 +11315,12 @@ const DASH_AIM = { cos: 0.5, far: 5, keep: 2.5 };
 function heroHeading() {
   const p = G.player;
   if (p.head && G.t - (p.headAt || -9) <= DASH_AIM.keep) return p.head;
-  if (p.fdx || p.fdy) { const l = Math.hypot(p.fdx || 0, p.fdy || 0); return [(p.fdx || 0) / l, (p.fdy || 0) / l]; }
+  if (p.fdx || p.fdy) { const l = hypot(p.fdx || 0, p.fdy || 0); return [(p.fdx || 0) / l, (p.fdy || 0) / l]; }
   return [p.face > 0 ? 1 : -1, 0];
 }
 /** Whether a tile is in front of the hero (DASH_AIM cone), and how far. 0 when not. */
 function aheadOf(tx, ty) {
-  const p = G.player, [hx, hy] = heroHeading(), dx = tx - p.tx, dy = ty - p.ty, d = Math.hypot(dx, dy);
+  const p = G.player, [hx, hy] = heroHeading(), dx = tx - p.tx, dy = ty - p.ty, d = hypot(dx, dy);
   return d >= 0.5 && (dx * hx + dy * hy) / d >= DASH_AIM.cos ? d : 0;
 }
 /** The foe a dash goes for (see DASH_AIM): the boss within `range`, else the nearest foe in front within it. */
@@ -11344,7 +11345,7 @@ function dashLand(e, four = false) {
     const x = e.tx + dx, y = e.ty + dy;
     if (!free(x, y) || holdGround(x, y)) continue;
     if (G.arena && !Hunt.line(p.tx, p.ty, x, y)) continue;
-    const d = Math.hypot(x - p.tx, y - p.ty) + (dx && dy ? 0.15 : 0);
+    const d = hypot(x - p.tx, y - p.ty) + (dx && dy ? 0.15 : 0);
     if (d < bd) { bd = d; best = [x, y]; }
   }
   return best;
@@ -11419,8 +11420,8 @@ function dashFrom(x0, y0) {
     }
   }
   const dx = x0 - p.x, dy = y0 - p.y;
-  if (Math.hypot(dx, dy) < TILE * 0.8) return;
-  { const l = Math.hypot(dx, dy); p.head = [-dx / l, -dy / l]; p.headAt = G.t; } // (돌진 겨냥: the way it was carried is the way it goes on)
+  if (hypot(dx, dy) < TILE * 0.8) return;
+  { const l = hypot(dx, dy); p.head = [-dx / l, -dy / l]; p.headAt = G.t; } // (돌진 겨냥: the way it was carried is the way it goes on)
   G.ghosts = (G.ghosts || []).filter(g => G.t - g.t < 0.3);
   for (let i = 0; i < 3; i++) {
     const k = (i + 1) / 4;
@@ -11437,7 +11438,7 @@ function dashFrom(x0, y0) {
  * is cut (def.pathK of the blow: 보이는 칸 = 맞는 칸). Each cast of a 연환 chain leaves its own: the 잔상.
  */
 function dashArc(def, st, smite, bf, flip, x0, y0, x1, y1) {
-  const L = Math.hypot(x1 - x0, y1 - y0) / TILE;
+  const L = hypot(x1 - x0, y1 - y0) / TILE;
   if (!bf || !M.fx[bf] || L < 0.8) return;
   fxAt(fxTiles(bf, Math.max(1.5, L + 0.6), 'jsa'), (x0 + x1) / 2, (y0 + y1) / 2 - 24, { flip, alpha: settings.calmFx ? 0.7 : 1 });
   if (!def.pathK || !st.dmg) return;
@@ -11460,7 +11461,7 @@ function dashArc(def, st, smite, bf, flip, x0, y0, x1, y1) {
  */
 const SERPENT = { dot: 'k_rp_madness', step: 0.6, tiles: 1.75, perTile: 0.022, maxT: 0.1, alpha: 0.9 };
 function serpentTrail(def, st, smite, x0, y0, x1, y1) {
-  const L = Math.hypot(x1 - x0, y1 - y0) / TILE, run = G, p = G.player;
+  const L = hypot(x1 - x0, y1 - y0) / TILE, run = G, p = G.player;
   if (L < 0.8 || !M.fx[SERPENT.dot]) return;
   const d = Math.min(SERPENT.maxT, L * SERPENT.perTile);
   // (seen travelling the way, not popping: the circles form round it as it passes — glideAt, drawHero)
@@ -11877,7 +11878,7 @@ function killEnemy(e) {
   G.enemies.splice(at, 1);
   leave(e);
   // The body is thrown a little away from the hero as it falls.
-  const kp = G.player, kl = Math.hypot(e.x - kp.x, e.y - kp.y) || 1;
+  const kp = G.player, kl = hypot(e.x - kp.x, e.y - kp.y) || 1;
   const dy = { e, t: 0, kx: (e.x - kp.x) / kl, ky: (e.y - kp.y) / kl, fly: !e.kind && !!MELEE_LOOK[G.cls.id] && !G.war && !G.allyHitting && kl < TILE * 4 };
   // 연's kill burst on the fallen, a few at a time.
   if (M.fx.h_kill && fxBudget('kill', 6)) {
@@ -12094,10 +12095,10 @@ function clearStage() {
  */
 function sweepField() {
   const p = G.player, run = G;
-  const reach = Math.hypot(VW0, VH0) * 0.6;
+  const reach = hypot(VW0, VH0) * 0.6;
   for (const e of G.enemies.slice()) {
     if (e.kind === 'boss') continue;
-    const d = Math.hypot(e.x - p.x, e.y - p.y);
+    const d = hypot(e.x - p.x, e.y - p.y);
     if (d > reach) continue;
     later(0.15 + d / 700, () => { if (G === run && !G.dead) killEnemy(e); });
   }
@@ -12456,8 +12457,8 @@ function lure() {
     }
   }
   for (const e of foes) {
-    const spot = ring.filter(([x, y]) => free(x, y) && Math.hypot(x - p.tx, y - p.ty) < tdist(e, p) && (!G.war || War.clear(e.tx, e.ty, x, y)) && (!G.arena || Hunt.line(e.tx, e.ty, x, y)))
-      .sort((a, b) => Math.hypot(a[0] - e.tx, a[1] - e.ty) - Math.hypot(b[0] - e.tx, b[1] - e.ty))[0];
+    const spot = ring.filter(([x, y]) => free(x, y) && hypot(x - p.tx, y - p.ty) < tdist(e, p) && (!G.war || War.clear(e.tx, e.ty, x, y)) && (!G.arena || Hunt.line(e.tx, e.ty, x, y)))
+      .sort((a, b) => hypot(a[0] - e.tx, a[1] - e.ty) - hypot(b[0] - e.tx, b[1] - e.ty))[0];
     if (!spot) continue;
     leave(e);
     e.fx = e.tx;
@@ -12753,7 +12754,7 @@ function castNow(skill, st) {
     const q = from || (pj && pj.sky ? { x: end.x - TILE * pj.sky * 0.3 * Math.sign(e.x - G.player.x || 1), y: end.y - TILE * pj.sky } : { x: G.player.x, y: G.player.y - 26 });
     const dx = end.x - q.x, dy = end.y - q.y;
     // (직업별 손맛: a 궁사's arrow crisper in flight than a 도사's charm — data.js CLASS_FEEL fly)
-    const fl = (projFly(pj, Math.hypot(dx, dy)) || Math.min(0.22, 0.08 + Math.hypot(dx, dy) / 1600)) * (SH ? 1 : clsFeel().fly || 1);
+    const fl = (projFly(pj, hypot(dx, dy)) || Math.min(0.22, 0.08 + hypot(dx, dy) / 1600)) * (SH ? 1 : clsFeel().fly || 1);
     const rot = Math.atan2(dy, dx) + Math.PI / 2, path = projPath(pj, to ? null : e);
     // (def.shotTiles: a thrown thing longer than a body — 무형투창's spear, 사용자 2026-11-23: 표창 같다 — drawn that
     // many tiles long, its own length, not the 1.4 of a shot)
@@ -12762,7 +12763,7 @@ function castNow(skill, st) {
     if (pj && pj.trail) projTrail(def, pj.trail, projTiles(q, end, fl), st.dmg, smite);
     if (!to) return fl;
     // what stands on its way to the far end struck as it passes (pierce: that share of the blow), the one aimed at as before
-    const seen = new Set([e]), L = Math.hypot(dx, dy) || 1;
+    const seen = new Set([e]), L = hypot(dx, dy) || 1;
     for (const o of G.enemies) {
       if (seen.has(o) || o.hp <= 0 || !tkFoe(o)) continue;
       const ox = o.x - q.x, oy = o.y - 20 - q.y, along = (ox * dx + oy * dy) / L;
@@ -12770,7 +12771,7 @@ function castNow(skill, st) {
       seen.add(o);
       later(fl * along / L, () => { if (o.hp > 0) { hitOn(o); smite(o, st.dmg * pj.pierce); } });
     }
-    return fl * Math.min(1, Math.hypot(e.x - q.x, e.y - 20 - q.y) / L);
+    return fl * Math.min(1, hypot(e.x - q.x, e.y - 20 - q.y) / L);
   };
   classFlourish(def, skill, st);
   const p = G.player;
@@ -12984,7 +12985,7 @@ function castNow(skill, st) {
         if (e.hp <= 0) return;
         // (pierce: on past it to the spell's reach, its way's foes struck as it passes)
         const far = pj && pj.pierce ? (() => {
-          const q = G.player, dx = e.x - q.x, dy = e.y - 20 - (q.y - 26), L = Math.hypot(dx, dy) || 1, R = st.range * TILE;
+          const q = G.player, dx = e.x - q.x, dy = e.y - 20 - (q.y - 26), L = hypot(dx, dy) || 1, R = st.range * TILE;
           return { x: q.x + dx / L * R, y: q.y - 26 + dy / L * R };
         })() : null;
         later(shoot(e, null, far), () => land(e));
@@ -13068,7 +13069,7 @@ function castNow(skill, st) {
         const ux = Math.sign(fx), uy = Math.sign(fy);
         const tiles = [];
         for (let a = 1; a <= j9.depth; a++) for (let s = -j9.half; s <= j9.half; s++) tiles.push([p.tx + ux * a + uy * s, p.ty + uy * a + ux * s]);
-        const hit = onTiles(tiles).sort((a, b) => Math.hypot(a.tx - p.tx, a.ty - p.ty) - Math.hypot(b.tx - p.tx, b.ty - p.ty));
+        const hit = onTiles(tiles).sort((a, b) => hypot(a.tx - p.tx, a.ty - p.ty) - hypot(b.tx - p.tx, b.ty - p.ty));
         if (!hit.length && !st.nine) return retry(0.2);
         // (drawn going right: flipped going left, turned for up and down; out from a tile ahead to the square's far half)
         const jl = j9.life || 0.39;
@@ -13295,7 +13296,7 @@ function castNow(skill, st) {
         const ring = [];
         for (let r = 1; r <= 3; r++) for (let yy = -r; yy <= r; yy++) for (let xx = -r; xx <= r; xx++) if (Math.max(Math.abs(xx), Math.abs(yy)) === r) ring.push([p.tx + xx, p.ty + yy]);
         all.slice().sort((a, b) => tdist(a, p) - tdist(b, p)).slice(0, 16).forEach(e => {
-          const spot = ring.filter(([x, y]) => free(x, y) && Math.hypot(x - p.tx, y - p.ty) < tdist(e, p)).sort((a, b) => Math.hypot(a[0] - e.tx, a[1] - e.ty) - Math.hypot(b[0] - e.tx, b[1] - e.ty))[0];
+          const spot = ring.filter(([x, y]) => free(x, y) && hypot(x - p.tx, y - p.ty) < tdist(e, p)).sort((a, b) => hypot(a[0] - e.tx, a[1] - e.ty) - hypot(b[0] - e.tx, b[1] - e.ty))[0];
           if (spot) tkShove(e, spot[0], spot[1]);
         });
         later(0.55, () => {
@@ -13572,7 +13573,7 @@ function eungchuk9(st, def, smite) {
   later(dur, () => {
     if (G !== run) return;
     if (M.fx[def.fxEnd]) G.fxs.push({ id: def.fxEnd, x: ex, y: ey, t: 0, life: fxLife(def.fxEnd), scale: capK(def.fxEnd, 1, (2 * R) / TILE), rot: 0, anchor: 'bottom', alpha, must: true });
-    const inDisk = e => tkFoe(e) && Math.hypot(e.x - ex, e.y - 24 - ey) <= R;
+    const inDisk = e => tkFoe(e) && hypot(e.x - ex, e.y - 24 - ey) <= R;
     // drawn in to the middle as the disk turns, blown up as it shatters (its last frames)
     later(0.15, () => { if (G === run) for (const e of G.enemies) if (inDisk(e)) tkShove(e, e.tx - Math.sign(e.tx - (sx + dx * D)), e.ty - Math.sign(e.ty - (sy + dy * D))); });
     later(Math.max(0.2, fxLife(def.fxEnd) - 0.16), () => {
@@ -13667,7 +13668,7 @@ function cheon9(st, def, smite) {
       if (G !== run) return;
       G.quietHit = true;
       // (이펙트=판정: what stands inside the burst's own round — 110 px across — its body's middle within `burstR`)
-      for (const e of G.enemies) if (tkFoe(e) && (e === t || Math.hypot(e.x - bx, e.y - 24 - by) <= R)) { smite(e, e === t ? st.dmg : st.dmg * 0.7); tkAfflict(e, def); }
+      for (const e of G.enemies) if (tkFoe(e) && (e === t || hypot(e.x - bx, e.y - 24 - by) <= R)) { smite(e, e === t ? st.dmg : st.dmg * 0.7); tkAfflict(e, def); }
       G.quietHit = false;
     });
   });
@@ -13841,7 +13842,7 @@ function saechul9(st, def, smite) {
   const run = G, x0 = p.x, y0 = p.y - 20, struck = new Set(), beam = M.fx[def.fxBeam] ? def.fxBeam : null;
   ahead.forEach((t, i) => later(i * 0.03, () => {
     if (G !== run) return;
-    const bx = t.x, by = t.y - 10, dx = bx - x0, dy = by - y0, L = Math.hypot(dx, dy) || 1, ang = Math.atan2(dy, dx);
+    const bx = t.x, by = t.y - 10, dx = bx - x0, dy = by - y0, L = hypot(dx, dy) || 1, ang = Math.atan2(dy, dx);
     if (beam) {
       G.fxs.push({ id: beam, x: x0, y: y0, t: 0, life: fxLife(beam), scale: 1, rot: ang - SAECHUL_A, stretch: [ang, Math.max(0.15, L / SAECHUL_L)], anchor: 'bottom', alpha: 1, must: true });
       if (M.fx[def.fxBurst]) G.fxs.push({ id: def.fxBurst, x: bx, y: by, t: 0, life: fxLife(def.fxBurst), scale: 1, flip: dx > 4, anchor: 'mid', alpha: 1, must: true });
@@ -13855,7 +13856,7 @@ function saechul9(st, def, smite) {
     later(0.12, () => {
       if (G !== run) return;
       G.quietHit = true;
-      for (const e of G.enemies) if (tkFoe(e) && !struck.has(e) && (e === t || Math.hypot(e.x - bx, e.y - 10 - by) <= R)) { struck.add(e); smite(e, st.dmg); }
+      for (const e of G.enemies) if (tkFoe(e) && !struck.has(e) && (e === t || hypot(e.x - bx, e.y - 10 - by) <= R)) { struck.add(e); smite(e, st.dmg); }
       G.quietHit = false;
     });
   }));
@@ -13902,7 +13903,7 @@ function gong9(st, def, smite) {
     // (fxEnd: the ring bursting over the end it stuns — 2R tiles across, 이펙트=판정)
     if (def.fxEnd && M.fx[def.fxEnd]) fxAtTile(fxSquare(def.fxEnd, 2 * R, 'ge'), ex, ey);
     G.quietHit = true;
-    for (const e of G.enemies) if (tkFoe(e) && Math.hypot(e.tx - ex, e.ty - ey) <= R) {
+    for (const e of G.enemies) if (tkFoe(e) && hypot(e.tx - ex, e.ty - ey) <= R) {
       smite(e, st.dmg);
       tkAfflict(e, { stun: def.stun });
       // (the formation broken: scattered a tile away from the end)
@@ -14180,8 +14181,8 @@ function tkFoe(e) {
 /** Foes within `r` tiles of a tile, nearest first. */
 function tkNear(tx, ty, r) {
   const out = [];
-  for (const e of G.enemies) if (tkFoe(e) && Math.hypot(e.tx - tx, e.ty - ty) <= r) out.push(e);
-  out.sort((a, b) => Math.hypot(a.tx - tx, a.ty - ty) - Math.hypot(b.tx - tx, b.ty - ty));
+  for (const e of G.enemies) if (tkFoe(e) && hypot(e.tx - tx, e.ty - ty) <= r) out.push(e);
+  out.sort((a, b) => hypot(a.tx - tx, a.ty - ty) - hypot(b.tx - tx, b.ty - ty));
   // 보스 우선 (단계별 장비 검토 2 2026-11-29, 사용자 "보스 포커싱 안 되는 문제 또 발생함"): the 차수별 고유 기술 (TIER_KINDS — most of a
   // 7~9차 kit: 연쇄·표식·돌진·난무·9차 기술) take `tkNear(hero)[0]` or its first few, nearest first, so with the boss's crowd round
   // it they struck the crowd (bd62273 put the boss first only in the old kinds: spell·strike·line·cleave·기본 공격). Asked
@@ -14240,7 +14241,7 @@ function flyAt(f) {
   // (home: to where the one it chases is now; when it falls, on to where it last was)
   if (pa.to && pa.to.hp > 0 && !f.follow) { pa.mx = pa.to.x - f.x; pa.my = pa.to.y - 20 - f.y; }
   if (pa.mx !== undefined) { mx = pa.mx; my = pa.my; }
-  const L = Math.hypot(mx, my) || 1, nx = -my / L, ny = mx / L, h = pa.h, n = pa.n;
+  const L = hypot(mx, my) || 1, nx = -my / L, ny = mx / L, h = pa.h, n = pa.n;
   const at = q => {
     let s = 0, up = 0;
     if (pa.k === 'arc') up = h * 4 * q * (1 - q);
@@ -14259,7 +14260,7 @@ function flyAt(f) {
 }
 /** The tiles a shot passes from `a` to `b` (pixel spots of its flight, a body's middle), each with when it is over it. */
 function projTiles(a, b, fl) {
-  const L = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.round(L / TILE)), out = [], seen = new Set();
+  const L = hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.round(L / TILE)), out = [], seen = new Set();
   for (let i = 1; i <= n; i++) {
     const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n, tx = Math.floor(x / TILE), ty = Math.floor((y + 24) / TILE);
     if (seen.has(tx + ',' + ty) || (tx === G.player.tx && ty === G.player.ty)) continue;
@@ -15196,7 +15197,7 @@ const TIER_KINDS = {
     G.ward9Hits = def.wardHits ? { n: 0, at: def.wardHits, until: end } : null;
     const tick = () => {
       if (G !== run || G.dead || G.t >= end) return;
-      if (Math.hypot(p.x - cx, p.y - fy - cy) > R) {
+      if (hypot(p.x - cx, p.y - fy - cy) > R) {
         if (!def.stay) { fx.life = Math.min(fx.life, fx.t + 0.15); G.buffs.ward9 = 0; return; }
         if (G.ward9Hits) G.ward9Hits.inside = false;
         later(0.2, tick);
@@ -15313,7 +15314,7 @@ const TIER_KINDS = {
     let wait = def.delay || 0.18;
     if (def.shot) {
       const sp = def.fxShot && M.fx[def.fxShot] ? def.fxShot : fxid, dx = t.x - p.x, dy = t.y - 20 - (p.y - 26);
-      const fl = Math.min(0.24, 0.08 + Math.hypot(dx, dy) / 1500);
+      const fl = Math.min(0.24, 0.08 + hypot(dx, dy) / 1500);
       addFx(fxTiles(sp, ONE_TILES, 'ss'), p.x, p.y - 26, { mv: [dx, dy, fl], rot: def.fxShot ? Math.atan2(dy, dx) + Math.PI / 2 : 0 });
       wait = fl;
     }
@@ -15440,8 +15441,8 @@ const TIER_KINDS = {
   swae9({ skill, st, def, smite }) {
     // (the original's own size: def.fx itself, not grown with the 단 — what it strikes is fixed in pixels)
     const p = G.player, R = def.ring || 159, fxid = def.fx;
-    const cx = p.x, cy = p.y - 20, inRing = e => Math.hypot(e.x - cx, e.y - 20 - cy) <= R;
-    if (!G.enemies.some(e => tkFoe(e) && Math.hypot(e.x - cx, e.y - 20 - cy) <= R + 24)) return 0.3;
+    const cx = p.x, cy = p.y - 20, inRing = e => hypot(e.x - cx, e.y - 20 - cy) <= R;
+    if (!G.enemies.some(e => tkFoe(e) && hypot(e.x - cx, e.y - 20 - cy) <= R + 24)) return 0.3;
     const run = G, n = def.n || 8, dur = def.dur || 5, alpha = settings.calmFx ? 0.75 : 1;
     G.swaeUntil = G.t + 0.2 + dur; // (죽음의희열 waits for these to fall)
     const spots = [];
@@ -15637,7 +15638,7 @@ const TIER_KINDS = {
     const bx = p.x, by = p.y - 26, along = (t.x - p.x) * dx + (t.y - 20 - by) * dy;
     const pull = Math.max(0, TILE * 1.6 - along);
     const ex = t.x + dx * pull, ey = t.y - 20 + dy * pull;
-    const sx = bx + dx * TILE, sy = by + dy * TILE, dist = Math.hypot(ex - sx, ey - sy), fly = 0.12 + dist / 900, hold = def.hold || 1.0;
+    const sx = bx + dx * TILE, sy = by + dy * TILE, dist = hypot(ex - sx, ey - sy), fly = 0.12 + dist / 900, hold = def.hold || 1.0;
     // (보이는 범위 = 맞는 범위: the sphere strikes the one under it — a body across, as each smaller one on those it leaps to)
     const put = (id, x, y, life, o = {}) => G.fxs.push({ id, x, y, t: 0, life, scale: (o.scale || 1) * capK(id, o.scale || 1, bodyTiles(t), rot), rot, flip, anchor: 'bottom', loop: o.loop, seenLoop: o.loop,
       mv: o.mv, must: true, alpha: settings.calmFx ? 0.8 : 1 });
@@ -15656,7 +15657,7 @@ const TIER_KINDS = {
       // the lightning leaping on from it: the nearest round the one struck (not one at the hero's side)
       // (its round, f.w·k/2 scaled, clear of the hero's body — half a hero, 26 px, round its middle)
       const sc = def.chainScale || 0.6, clear = f.w * (f.k || 1) / 2 * sc + 26;
-      const near = tkNear(t.tx, t.ty, 3).filter(o => o !== t && Math.hypot(o.x - p.x, o.y - 20 - (p.y - 26)) >= clear).slice(0, def.chain || 2);
+      const near = tkNear(t.tx, t.ty, 3).filter(o => o !== t && hypot(o.x - p.x, o.y - 20 - (p.y - 26)) >= clear).slice(0, def.chain || 2);
       near.forEach((o, i) => later(0.25 * (i + 1), () => {
         if (G !== run || o.hp <= 0) return;
         const ox = o.x, oy = o.y - 20, life = Math.max(0.3, hold - 0.25 * (i + 1));
@@ -15923,7 +15924,7 @@ const TIER_KINDS = {
         later(life * 0.5, () => {
           if (G !== run) return;
           G.quietHit = true;
-          for (const e of G.enemies) if (tkFoe(e) && (e === t || Math.hypot(e.x - x, e.y - 24 - y) <= def.reach)) smite(e, e === t ? st.dmg : st.dmg * 0.7);
+          for (const e of G.enemies) if (tkFoe(e) && (e === t || hypot(e.x - x, e.y - 24 - y) <= def.reach)) smite(e, e === t ? st.dmg : st.dmg * 0.7);
           G.quietHit = false;
         });
       }));
@@ -15963,7 +15964,7 @@ const TIER_KINDS = {
       G.fxs.push({ id: def.fx + '#bud', x, y, t: 0, life: bud, scale: 1, rot: 0, anchor: 'bottom', alpha, must: true, top: true });
       later(bud, () => { if (G !== run) return; const h = tkLoop(def.fx + '#held', x, y, Math.max(0.3, dur - bud - i * 0.03), { anchor: 'bottom', alpha }); if (h) { h.top = true; h.must = true; } });
     }));
-    const near = (e, r, o = [0, 0]) => pts.some(([x, y]) => Math.hypot(e.x - x - o[0], e.y - 24 - y - o[1]) <= r);
+    const near = (e, r, o = [0, 0]) => pts.some(([x, y]) => hypot(e.x - x - o[0], e.y - 24 - y - o[1]) <= r);
     const ticks = Math.max(1, Math.round(dur / (def.tick || 0.5)));
     for (let k = 1; k <= ticks; k++) later(k * (def.tick || 0.5), () => {
       if (G !== run || G.dead) return;
@@ -16054,7 +16055,7 @@ const TIER_KINDS = {
       const pool = tkNear(p.tx, p.ty, R).slice(0, def.per || 3);
       pool.forEach((t, j) => {
         // (the arrow's head starts at the hero, the spikes trailing it; it goes until its far end is on the foe)
-        const ux = t.x - p.x, uy = t.y - p.y, d = Math.hypot(ux, uy) || 1;
+        const ux = t.x - p.x, uy = t.y - p.y, d = hypot(ux, uy) || 1;
         const go = Math.max(0, d - len);
         G.fxs.push({ id: def.fx, x: p.x, y: p.y - 24, t: 0, life: 0.2, scale: bsc, rot: Math.atan2(-uy, -ux), anchor: 'bottom', alpha, must: true,
           mv: [(ux / d) * go, (uy / d) * go, 0.16], fadeOut: 0.06 });
@@ -16088,7 +16089,7 @@ function bujori9(kind) {
  *  no picture of it), and the skill's wait shrinks `cut` a foe (at most `cutMax`). */
 function gongmyeong(gm, skill, st) {
   const p = G.player, run = G;
-  const marked = G.enemies.filter(e => tkFoe(e) && e.mark9 > G.t && Math.hypot(e.tx - p.tx, e.ty - p.ty) <= gm.reach).slice(0, gm.max);
+  const marked = G.enemies.filter(e => tkFoe(e) && e.mark9 > G.t && hypot(e.tx - p.tx, e.ty - p.ty) <= gm.reach).slice(0, gm.max);
   if (!marked.length) return;
   const blow = (st.dmg || 30) * gm.k;
   marked.forEach((e, i) => later(0.12 + i * 0.05, () => {
@@ -16107,7 +16108,7 @@ function gongmyeong(gm, skill, st) {
  *  the original shows no picture of it) — and then it clings anew to the `n` nearest foes within `cling` tiles for `life` s. */
 function honbul(hb, skill, st) {
   const p = G.player, run = G, blow = (st.dmg || st.hit || 30) * hb.k;
-  const lit = G.enemies.filter(e => tkFoe(e) && e.honbul9 > G.t && Math.hypot(e.tx - p.tx, e.ty - p.ty) <= hb.reach).slice(0, 8);
+  const lit = G.enemies.filter(e => tkFoe(e) && e.honbul9 > G.t && hypot(e.tx - p.tx, e.ty - p.ty) <= hb.reach).slice(0, 8);
   lit.forEach((e, i) => {
     e.honbul9 = 0;
     later(0.15 + i * 0.05, () => {
@@ -16366,9 +16367,9 @@ function overcurrent(hit, dmg) {
   if (!c || !(G.overcur > G.t) || !hit.length || G.t < (G.overcurAt || 0)) return;
   G.overcurAt = G.t + c.every - 0.05;
   // (the farthest two within the bolts' length: the bolts are drawn near their own length, not shrunk to a stub)
-  const p = G.player, near = hit.filter(e => e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= c.reach).sort((a, b) => Math.hypot(b.x - p.x, b.y - p.y) - Math.hypot(a.x - p.x, a.y - p.y)).slice(0, 2);
+  const p = G.player, near = hit.filter(e => e.hp > 0 && hypot(e.x - p.x, e.y - p.y) <= c.reach).sort((a, b) => hypot(b.x - p.x, b.y - p.y) - hypot(a.x - p.x, a.y - p.y)).slice(0, 2);
   for (const e of near) {
-    const a = Math.atan2(e.y - p.y, e.x - p.x), len = Math.hypot(e.x - p.x, e.y - p.y), f = M.fx[c.fx];
+    const a = Math.atan2(e.y - p.y, e.x - p.x), len = hypot(e.x - p.x, e.y - p.y), f = M.fx[c.fx];
     if (f) addFx(c.fx, 0, -20, { follow: true, rot: a, must: true, anchor: 'bottom', scale: Math.max(0.6, Math.min(1, len / (f.w * (f.k || 1) * 0.9))) });
     later(0.05, () => { if (e.hp > 0) { G.quietHit = true; hurtEnemy(e, dmg * c.k); G.quietHit = false; } });
   }
@@ -16508,7 +16509,7 @@ function plainAttack(dt) {
   const dmg = plainDmg();
   p.atkT = pr.cd;
   const dx = t.tx - p.tx, dy = t.ty - p.ty;
-  const dist = Math.hypot(t.x - p.x, t.y - p.y) || 1;
+  const dist = hypot(t.x - p.x, t.y - p.y) || 1;
   // Walking a tile at a time, the facing is the player's: a blow does not turn the hero.
   if ((dx || dy) && !settings.tiles) {
     p.fdx = Math.sign(dx);
@@ -16530,7 +16531,7 @@ function plainAttack(dt) {
     p.lungeAt = G.t;
     p.ldx = (t.x - p.x) / dist;
     p.ldy = (t.y - p.y) / dist;
-    p.lungeK = Math.min(2.4, 0.6 + Math.hypot(dx, dy) * 0.6);
+    p.lungeK = Math.min(2.4, 0.6 + hypot(dx, dy) * 0.6);
     const sx = Math.sign(dx), sy = Math.sign(dy);
     later(0.07, () => {
       if (G.dead) return;
@@ -16698,7 +16699,7 @@ const ULT_MECH = {
     const ring = [];
     for (let r = 1; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r) ring.push([p.tx + dx, p.ty + dy]);
     seen.slice().sort((a, b) => tdist(a, p) - tdist(b, p)).slice(0, 24).forEach((e, i) => later(0.1 + i * 0.02, () => {
-      const spot = ring.filter(([x, y]) => free(x, y) && Math.hypot(x - p.tx, y - p.ty) < tdist(e, p)).sort((a, b) => Math.hypot(a[0] - e.tx, a[1] - e.ty) - Math.hypot(b[0] - e.tx, b[1] - e.ty))[0];
+      const spot = ring.filter(([x, y]) => free(x, y) && hypot(x - p.tx, y - p.ty) < tdist(e, p)).sort((a, b) => hypot(a[0] - e.tx, a[1] - e.ty) - hypot(b[0] - e.tx, b[1] - e.ty))[0];
       if (spot) tkShove(e, spot[0], spot[1]);
     }));
     const at = t.hold || 1.1;
@@ -16793,7 +16794,7 @@ const ULT_MECH = {
         const at = 0.15 + k * (t.gap || 0.3) + (i % 12) * 0.015;
         later(at, () => {
           if (e.hp <= 0) return;
-          const dx = e.x - p.x, dy = e.y - 20 - (p.y - 26), fl = Math.min(0.3, 0.08 + Math.hypot(dx, dy) / 1400);
+          const dx = e.x - p.x, dy = e.y - 20 - (p.y - 26), fl = Math.min(0.3, 0.08 + hypot(dx, dy) / 1400);
           if (i < 12 && t.shot && M.fx[t.shot]) addFx(t.shot, p.x, p.y - 26, { mv: [dx, dy, fl], rot: Math.atan2(dy, dx) + Math.PI / 2, scale: t.shotScale || 1.2 });
           later(fl, () => { if (k === n - 1 || i < 6) ultHitPic(t, e, 0); strike(e, share); });
         });
@@ -17433,7 +17434,7 @@ function tigerFollow(pet, x, y, walkDx, belowPet, speed, dt) {
   // never walks across one to get there (it is there at once, as when far behind)
   const A_ = G && G.arena, far = A_ /* (심연 개편: 피의 제단 레이드도 걷는 칸 위) */ && !Hunt.line(...tkTile(pet.x, pet.y), ...tkTile(hx, hy));
   if (A_ && !Hunt.open(...tkTile(hx, hy))) { hx = x; hy = y + 4; }
-  const dx = hx - pet.x, dy = hy - pet.y, d = Math.hypot(dx, dy);
+  const dx = hx - pet.x, dy = hy - pet.y, d = hypot(dx, dy);
   if (d > TILE * 8 || (A_ && (far || !Hunt.open(...tkTile(pet.x, pet.y))))) { pet.x = hx; pet.y = hy; pet.walking = false; return; }
   // Walking starts past 12px and stops under 3 (no flicker between the two at one distance).
   pet.walking = pet.walking ? d > 3 : d > 12;
@@ -17930,8 +17931,8 @@ function townRoads() {
       if (m.walk[ty][tx] !== '.') continue;
       const cx = tx * m.tile + m.tile / 2, cy = ty * m.tile + m.tile - 4;
       if (townPortals().some(p => Math.abs(p.x - cx) < 64 && Math.abs(p.y - cy) < 48)) continue;
-      if (townDoors().some(d => d.area === townHub() && Math.hypot(d.x - cx, d.y - cy) < 40)) continue;
-      if (folk.some(s => Math.hypot(s.x - cx, s.y - cy) < 40)) continue;
+      if (townDoors().some(d => d.area === townHub() && hypot(d.x - cx, d.y - cy) < 40)) continue;
+      if (folk.some(s => hypot(s.x - cx, s.y - cy) < 40)) continue;
       g[ty * m.cols + tx] = 1;
     }
   }
@@ -18022,7 +18023,7 @@ function updateWalkers(dt) {
       townSaying++;
       if (!w.moving) { lifeFace(w, T); w.wait = Math.max(w.wait, 2.6); }
     } else {
-      w.talk -= dt * (Math.hypot(w.x - T.x, w.y - T.y) < 90 ? 3 : 1);
+      w.talk -= dt * (hypot(w.x - T.x, w.y - T.y) < 90 ? 3 : 1);
       if (w.talk <= 0 && townSaying < 2) {
         const ls = w.def.lines, gp = TOWN_GOSSIP_OF[T.town] || TOWN_GOSSIP, gossip = !w.critter && Math.random() < 0.3, r = Math.random();
         // (대사 은행: a rumour from the bank most times, a passer-by of a class its own mutter half the time; the town's own lines else)
@@ -18282,10 +18283,10 @@ function lifePlace(need = 3) {
     for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) if (m.walk[yy][xx] === '.') open++;
     if (open < 7) continue;
     const cx = x * t + t / 2, cy = y * t + t - 4;
-    if (townPortals().some(p => Math.hypot(p.x - cx, p.y - cy) < 90) || townDoors().some(d => d.area === T.area && Math.hypot(d.x - cx, d.y - cy) < 70)) continue;
-    if (T.folk.some(n => Math.hypot(n.x - cx, n.y - cy) < 60)) continue;
-    if (T.life.beggar && Math.hypot(T.life.beggar.x - cx, T.life.beggar.y - cy) < 110) continue;
-    if (T.life.scenes.some(s => Math.hypot(s.cx - cx, s.cy - cy) < 150)) continue;
+    if (townPortals().some(p => hypot(p.x - cx, p.y - cy) < 90) || townDoors().some(d => d.area === T.area && hypot(d.x - cx, d.y - cy) < 70)) continue;
+    if (T.folk.some(n => hypot(n.x - cx, n.y - cy) < 60)) continue;
+    if (T.life.beggar && hypot(T.life.beggar.x - cx, T.life.beggar.y - cy) < 110) continue;
+    if (T.life.scenes.some(s => hypot(s.cx - cx, s.cy - cy) < 150)) continue;
     const F = lifeFlow(m, x, y, LIFE.reach);
     const { far, fade, doors } = lifeEntries(F, m);
     if (!far.length) continue;
@@ -18295,7 +18296,7 @@ function lifePlace(need = 3) {
       const sx = x + dx, sy = y + dy;
       if (m.walk[sy] && m.walk[sy][sx] === '.') slots.push([sx * t + t / 2, sy * t + t - 4]);
     }
-    for (let i = slots.length - 1; i >= 0; i--) if (Math.hypot(slots[i][0] - T.x, slots[i][1] - T.y) < 48) slots.splice(i, 1);
+    for (let i = slots.length - 1; i >= 0; i--) if (hypot(slots[i][0] - T.x, slots[i][1] - T.y) < 48) slots.splice(i, 1);
     if (slots.length < need) continue;
     return { x, y, cx, cy, F, far, fade, doors, slots, m };
   }
@@ -18383,7 +18384,7 @@ const LIFE_SCENES = {
   // passers-by come to it; the scene is about it, and it stays when they have gone.
   beggar(sc) {
     const bg = T.life.beggar;
-    if (!bg || lifeBeggarBusy() || Math.hypot(bg.x - T.x, bg.y - T.y) > 420) return null;
+    if (!bg || lifeBeggarBusy() || hypot(bg.x - T.x, bg.y - T.y) > 420) return null;
     const m = sc.m, t = m.tile, tx = Math.floor(bg.x / t), ty = Math.floor(bg.y / t), F = lifeFlow(m, tx, ty, LIFE.reach);
     const slots = [];
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [2, 0], [-2, 0], [1, 1], [-1, 1]]) {
@@ -18522,8 +18523,8 @@ function lifeBeggar() {
     for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) if (m.walk[yy][xx] === '.') open++;
     if (open < 8) continue;
     const cx = x * t + t / 2, cy = y * t + t - 4;
-    if (townPortals().some(p => Math.hypot(p.x - cx, p.y - cy) < 110) || townDoors().some(d => d.area === T.area && Math.hypot(d.x - cx, d.y - cy) < 90)) continue;
-    if (T.folk.some(n => Math.hypot(n.x - cx, n.y - cy) < 80)) continue;
+    if (townPortals().some(p => hypot(p.x - cx, p.y - cy) < 110) || townDoors().some(d => d.area === T.area && hypot(d.x - cx, d.y - cy) < 90)) continue;
+    if (T.folk.some(n => hypot(n.x - cx, n.y - cy) < 80)) continue;
     const bg = M.ui.ytown.folk.g_beggar ? lifeActor('folk', { look: 'g_beggar', name: '거지' }) : lifeActor('hero', { name: '거지' });
     Object.assign(bg, { x: cx, y: cy, fdx: 0, fdy: 1, mdx: 0, mdy: 1, fixed: true });
     return bg;
@@ -18558,7 +18559,7 @@ function townBodyBlocked(self, nx, ny, bodies = townBodies()) {
     if (o === self) continue;
     const ex = Math.abs(nx - o.x) / TOWN_BODY.rx, ey = Math.abs(ny - o.y) / TOWN_BODY.ry;
     if (ex * ex + ey * ey >= 1) continue;
-    if (Math.hypot(nx - o.x, ny - o.y) < Math.hypot(self.x - o.x, self.y - o.y) - 0.01) return true;
+    if (hypot(nx - o.x, ny - o.y) < hypot(self.x - o.x, self.y - o.y) - 0.01) return true;
   }
   return false;
 }
@@ -18572,7 +18573,7 @@ function townSidestep(a) {
     const nx = tx + dx, ny = ty + dy;
     if (!m.walk[ny] || m.walk[ny][nx] !== '.') continue;
     const px = nx * t + t / 2, py = ny * t + t - 4;
-    if (!bodies.some(o => o !== a && Math.hypot(o.x - px, o.y - py) < TOWN_BODY.rx)) return [px, py];
+    if (!bodies.some(o => o !== a && hypot(o.x - px, o.y - py) < TOWN_BODY.rx)) return [px, py];
   }
   return null;
 }
@@ -18625,7 +18626,7 @@ function lifeMove(a, dt) {
   if (a.fadeOut) { a.alpha = (a.alpha ?? 1) - dt / LIFE.fade; if (a.alpha <= 0) a.gone = true; return; }
   if (a.alpha !== undefined && a.alpha < 1) a.alpha = Math.min(1, a.alpha + dt / LIFE.fade);
   if (!a.moving || !a.way || !a.way.length) { a.moving = false; return; }
-  const [gx, gy] = a.way[0], sp = (a.speed || 56) * dt, dx = gx - a.x, dy = gy - a.y, d = Math.hypot(dx, dy);
+  const [gx, gy] = a.way[0], sp = (a.speed || 56) * dt, dx = gx - a.x, dy = gy - a.y, d = hypot(dx, dy);
   if (d <= sp) {
     a.x = gx; a.y = gy; a.way.shift();
     if (!a.way.length) {
@@ -18663,7 +18664,7 @@ function lifeTick(dt) {
   if (bg && !lifeBeggarBusy()) {
     if (bg.say && (bg.sayT += dt) > bg.sayLen) bg.say = null;
     L.begT -= dt;
-    if (L.begT <= 0 && !bg.say && Math.hypot(bg.x - T.x, bg.y - T.y) < 80) { lifeFace(bg, T); lifeSay(bg, lifeLine('beg.ask'), 2.4); L.begT = 14; }
+    if (L.begT <= 0 && !bg.say && hypot(bg.x - T.x, bg.y - T.y) < 80) { lifeFace(bg, T); lifeSay(bg, lifeLine('beg.ask'), 2.4); L.begT = 14; }
   }
   L.next -= dt;
   if (L.next <= 0 && L.scenes.length < LIFE.maxScenes) { lifeStart(); L.next = LIFE.gap[0] + Math.random() * (LIFE.gap[1] - LIFE.gap[0]); }
@@ -18672,7 +18673,7 @@ function lifeTick(dt) {
     sc.t += dt;
     // a scene left far behind is over (its people are not walked off the screen nobody sees); one gone on too long too. (오고 가기:
     // those still on the screen, a follower at the hero's heels, walk off it first)
-    if (!sc.ending && (Math.hypot(sc.cx - T.x, sc.cy - T.y) > LIFE.far || sc.t > 90)) {
+    if (!sc.ending && (hypot(sc.cx - T.x, sc.cy - T.y) > LIFE.far || sc.t > 90)) {
       sc.ending = true;
       sc.i = sc.steps.length;
       sc.actors = sc.actors.filter(a => a !== L.beggar);
@@ -18693,7 +18694,7 @@ function lifeTick(dt) {
       if (a.jolt > 0) a.jolt -= dt;
       // the hero close by: a word to it, once, and a look its way
       if (a.follow > 0) lifeFollow(sc, a, dt);
-      if (!a.reacted && !a.leaving && !a.moving && a.kind === 'hero' && Math.hypot(a.x - T.x, a.y - T.y) < LIFE.react + 14) {
+      if (!a.reacted && !a.leaving && !a.moving && a.kind === 'hero' && hypot(a.x - T.x, a.y - T.y) < LIFE.react + 14) {
         a.reacted = true;
         lifeFace(a, T);
         if (!a.say) {
@@ -18944,7 +18945,7 @@ function lifeFollow(sc, a, dt) {
   if (a.followT > 0 || a.leaving) return;
   a.followT = 0.8;
   const m = sc.m, t = m.tile, hx = Math.floor(T.x / t), hy = Math.floor((T.y - 2) / t);
-  if (Math.hypot(a.x - T.x, a.y - T.y) < 70) return;
+  if (hypot(a.x - T.x, a.y - T.y) < 70) return;
   const F = lifeFlow(m, hx, hy, 9), ax = Math.floor(a.x / t), ay = Math.floor((a.y - 2) / t), c = ay * F.C + ax;
   if (F.dist[c] < 0) { a.follow = 0; return; } // (lost it)
   const way = lifeWay(F, m, c);
@@ -19059,7 +19060,7 @@ Object.assign(LIFE_SCENES, {
   // 유명한 사람 앞에 몰려듦 (불려서만): three to five come round the hero standing about, one calls the others, each a word, then off.
   fans(sc) {
     const m = sc.m, t = m.tile, hx = Math.floor(T.x / t), hy = Math.floor((T.y - 2) / t), F = lifeFlow(m, hx, hy, 12);
-    const ring = lifeRing(m, F, hx, hy, 2).filter(p => Math.hypot(p[0] - T.x, p[1] - T.y) > 50);
+    const ring = lifeRing(m, F, hx, hy, 2).filter(p => hypot(p[0] - T.x, p[1] - T.y) > 50);
     const far = F.cells.filter(c => F.dist[c] >= 7);
     if (ring.length < 3 || !far.length) return null;
     Object.assign(sc, { x: hx, y: hy, cx: T.x, cy: T.y, F, far, slots: ring });
@@ -19313,11 +19314,11 @@ function openPortal(tab) {
 function townWarps() {
   const yt = M.ui.ytown;
   if (!yt) return;
-  const on = (x, y) => Math.hypot(x - T.x, y - T.y) < WARP_R;
+  const on = (x, y) => hypot(x - T.x, y - T.y) < WARP_R;
   let hit = null;
   const hub = townHub(), exits = townExits();
   if (T.area === hub) {
-    for (const pt of townPortals()) if (Math.hypot(pt.x - T.x, pt.y - T.y) < (pt.r || WARP_R)) hit = () => openPortal(pt.tab);
+    for (const pt of townPortals()) if (hypot(pt.x - T.x, pt.y - T.y) < (pt.r || WARP_R)) hit = () => openPortal(pt.tab);
     for (const d of townDoors()) {
       if (d.area === T.area && on(d.x, d.y)) {
         const ex = exits[d.to] || { x: yt.areas[d.to].spawn[0], y: yt.areas[d.to].spawn[1] + 40 };
@@ -19371,7 +19372,7 @@ function updateTown(dt) {
   townWallet();
   // Who is close enough to talk to: the nearest within reach (across a shop's counter in a house).
   const reach = M.ui.ytown ? (T.area === townHub() ? 52 : 84) : TOWN_TILE * 1.6;
-  const near = T.folk.map(n => [n, Math.hypot(n.x - T.x, n.y - T.y)]).filter(([, d]) => d < reach)
+  const near = T.folk.map(n => [n, hypot(n.x - T.x, n.y - T.y)]).filter(([, d]) => d < reach)
     .sort((a, b) => a[1] - b[1]).map(([n]) => n)[0] || null;
   if ((near && near.id) !== (T.near && T.near.id)) {
     T.near = near;
@@ -19380,7 +19381,7 @@ function updateTown(dt) {
     if (near && near.lines) { near.k = (near.k + 1) % near.lines.length; near.line = near.id.startsWith('grd') && Math.random() < 0.6 ? Ln.line('guard.idle', near) : near.lines[near.k]; }
     if (near && near.id === 'clerk' && townDef()) near.line = clerkLine();
   }
-  if (T.mark && T.mark.area === T.area && Math.hypot(T.mark.x - T.x, T.mark.y - T.y) < 70) T.mark = null; // (there)
+  if (T.mark && T.mark.area === T.area && hypot(T.mark.x - T.x, T.mark.y - T.y) < 70) T.mark = null; // (there)
 }
 
 /** A way out of town: a gate's swirl on the floor (연's 귀문) under its name plate, the guardian
@@ -19598,7 +19599,7 @@ function mmDown(e) {
   const same = [...mmTouch.values()].filter(t => t.id === h.m.T.id && !t.key);
   if (same.length === 2 && h.m.T.v.mode === 'big') {
     const [a, b] = same;
-    mmPinch = { id: h.m.T.id, d: Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1]) || 1, z: h.m.T.v.z };
+    mmPinch = { id: h.m.T.id, d: hypot(a.p[0] - b.p[0], a.p[1] - b.p[1]) || 1, z: h.m.T.v.z };
     a.moved = b.moved = true;
   }
   try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* gone */ }
@@ -19614,14 +19615,14 @@ function mmMove(e) {
   if (mmPinch && mmPinch.id === t.id) {
     const both = [...mmTouch.values()].filter(o => o.id === t.id && !o.key);
     if (both.length >= 2) {
-      const [a, b] = both, dd = Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1]) || 1;
+      const [a, b] = both, dd = hypot(a.p[0] - b.p[0], a.p[1] - b.p[1]) || 1;
       mmZoom(m.T, mmPinch.z * dd / mmPinch.d / m.T.v.z, (a.p[0] + b.p[0]) / 2, (a.p[1] + b.p[1]) / 2);
       // (its window again for the next move: it was drawn before the zoom)
       Object.assign(m.T, mmFrame(t.id, m.T.r, m.T.mw, m.T.mh, 0, 0));
       return true;
     }
   }
-  if (!t.moved && Math.hypot(x - t.p0[0], y - t.p0[1]) < 8) return true;
+  if (!t.moved && hypot(x - t.p0[0], y - t.p0[1]) < 8) return true;
   t.moved = true;
   const v = m.T.v;
   v.follow = false;
@@ -20057,7 +20058,7 @@ function muhanSpots() {
   for (let r = 4; r < a.rows - 3; r++) for (let c = 2; c < a.cols - 2; c++) {
     if (a.walk[r][c] !== '.' || a.walk[r - 1][c] !== '.' || a.walk[r + 1] && a.walk[r + 1][c] !== '.') continue;
     const x = c * t + t / 2, y = r * t + t - 4;
-    if (Object.values(d.folk).some(f => Math.hypot(f.x - x, f.y - y) < 60)) continue;
+    if (Object.values(d.folk).some(f => hypot(f.x - x, f.y - y) < 60)) continue;
     if (Math.abs(x - d.doors.out.x) < 50 && y > 560) continue; // (the way in and out kept clear)
     if (Math.abs(x - d.doors.muhan_mid.x) < 44 && y < 270) continue; // (and the way up to the 중앙무한장's door)
     if (MH_PED.some(([px, py]) => Math.abs(px - x) < 52 && Math.abs(py - y) < 44)) continue; // (the 단상: the rankers' own)
@@ -20123,7 +20124,7 @@ function muhanCrowd() {
   const L = T.mh;
   for (const [x, y] of muhanSpots()) {
     if (L.crowd.length >= MUHAN_CROWD) break;
-    if (L.crowd.some(o => Math.hypot(o.x - x, o.y - y) < MUHAN_FLOW.gap)) continue;
+    if (L.crowd.some(o => hypot(o.x - x, o.y - y) < MUHAN_FLOW.gap)) continue;
     const s = muhanPerson(x, y);
     if (!s) break;
     L.crowd.push(s);
@@ -20167,7 +20168,7 @@ function muhanWalkOut(L, s, toMid) {
 function muhanWalkIn(L, e, fromMid) {
   const a = M.ui.ytown.areas[MUHAN_HALL], t = a.tile, d = muhanDef().hall;
   const [dc, dr] = muhanDoorCell(fromMid ? d.doors.muhan_mid : d.doors.out);
-  const spot = muhanSpots().find(([x, y]) => !L.crowd.some(o => Math.hypot(o.x - x, o.y - y) < MUHAN_FLOW.gap) && Math.hypot(T.x - x, T.y - y) > 40);
+  const spot = muhanSpots().find(([x, y]) => !L.crowd.some(o => hypot(o.x - x, o.y - y) < MUHAN_FLOW.gap) && hypot(T.x - x, T.y - y) > 40);
   if (!spot) return null;
   const F = lifeFlow(a, Math.floor(spot[0] / t), Math.floor((spot[1] - 2) / t), 80), c = dr * a.cols + dc;
   if (F.dist[c] < 0) return null;
@@ -20184,7 +20185,7 @@ function muhanFlow(L) {
   const go = n >= MUHAN_FLOW.max || (n > MUHAN_FLOW.min && Math.random() < 0.5);
   const toMid = Math.random() < 0.4;
   if (go) {
-    const s = lifeRnd(here.filter(o => !o.moving && !o.say && !o.mhBusy && Math.hypot(o.x - T.x, o.y - T.y) > 50));
+    const s = lifeRnd(here.filter(o => !o.moving && !o.say && !o.mhBusy && hypot(o.x - T.x, o.y - T.y) > 50));
     if (!s || !muhanWalkOut(L, s, toMid)) return;
     if (toMid && Math.random() < 0.6) lifeSay(s, lifeRnd(['한판 하고 올게', '중앙무한장 간다', '명예 점수 벌러 가자']), 2.2);
   } else muhanWalkIn(L, null, toMid);
@@ -20224,13 +20225,13 @@ function muhanLobbyTick(dt) {
     if (a.say && (a.sayT += dt) > a.sayLen) a.say = null;
     const near = Math.abs(a.x - T.x) < 56 && Math.abs(a.y - T.y) < 60;
     if (near && !a.reacted && a.kind === 'hero') { a.reacted = true; lifeFace(a, T); lifeSay(a, muhanPedLine(a), 3.2); }
-    else if (!near && Math.hypot(a.x - T.x, a.y - T.y) > 110) { a.reacted = false; if (!a.say) { a.fdx = a.mdx = 0; a.fdy = a.mdy = 1; } }
+    else if (!near && hypot(a.x - T.x, a.y - T.y) > 110) { a.reacted = false; if (!a.say) { a.fdx = a.mdx = 0; a.fdy = a.mdy = 1; } }
   }
   if (L.crowd.some(s => s.gone)) L.crowd = L.crowd.filter(s => !s.gone);
   // The rooms' doors not open: a word when the hero steps on one.
   const d = muhanDef().hall.doors;
   let on = '';
-  for (const [k, dd] of Object.entries(d)) if (dd.shut && Math.hypot(dd.x - T.x, dd.y - T.y) < WARP_R + 8) on = k;
+  for (const [k, dd] of Object.entries(d)) if (dd.shut && hypot(dd.x - T.x, dd.y - T.y) < WARP_R + 8) on = k;
   if (on && on !== L.shutSaid) say(`${d[on].name}은(는) 지금 열려 있지 않습니다. 가운데 중앙무한장으로 들어가세요.`, 'sys');
   L.shutSaid = on;
 }
@@ -20244,8 +20245,8 @@ function muhanPedLine(a) {
 // a newcomer), else one of the little scenes below, of the roster's players as they stand on the board (names, ranks, streaks).
 // One at a time, MUHAN_SCENE.every s apart, none twice in a row.
 const MUHAN_SCENE = { every: [11, 19], newsAge: 24 };
-const mhNear = (L, s, r = 120) => L.crowd.filter(o => o !== s && !o.moving && !o.mhOut && !o.mhBusy && Math.hypot(o.x - s.x, o.y - s.y) < r)
-  .sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y));
+const mhNear = (L, s, r = 120) => L.crowd.filter(o => o !== s && !o.moving && !o.mhOut && !o.mhBusy && hypot(o.x - s.x, o.y - s.y) < r)
+  .sort((a, b) => hypot(a.x - s.x, a.y - s.y) - hypot(b.x - s.x, b.y - s.y));
 const mhFree = L => L.crowd.filter(o => !o.moving && !o.mhOut && !o.mhBusy && !o.say && o.mhId);
 const mhLater = (L, t, f) => L.seq.push({ t, f });
 /** An exchange: [who, line, after s] said in turn, each facing the next. */
@@ -20351,7 +20352,7 @@ const MH_SCENES = {
   // 초보가 묻고 고수가 답함
   tips(L) {
     const fr = mhFree(L), a = lifeRnd(fr.filter(s => mrGet(muhanBoard(), s.mhId).h < 1700));
-    const b = a && fr.filter(s => s !== a && mrGet(muhanBoard(), s.mhId).h >= 2800).sort((x, y) => Math.hypot(x.x - a.x, x.y - a.y) - Math.hypot(y.x - a.x, y.y - a.y))[0];
+    const b = a && fr.filter(s => s !== a && mrGet(muhanBoard(), s.mhId).h >= 2800).sort((x, y) => hypot(x.x - a.x, x.y - a.y) - hypot(y.x - a.x, y.y - a.y))[0];
     if (!b) return false;
     const [q, ans] = lifeRnd(MH_TIPS);
     mhTalk(L, [[a, q, 0.1], [b, ans, 2], [a, '고마워요!', 2.4]]);
@@ -20359,7 +20360,7 @@ const MH_SCENES = {
   },
   // 구석에서 잠수
   afk(L) {
-    const a = lifeRnd(mhFree(L).filter(s => Math.hypot(s.x - T.x, s.y - T.y) > 90));
+    const a = lifeRnd(mhFree(L).filter(s => hypot(s.x - T.x, s.y - T.y) > 90));
     if (!a) return false;
     a.mhBusy = true;
     lifeSay(a, '(자리 비움)', 7);
@@ -20377,7 +20378,7 @@ const MH_SCENES = {
   },
   // 상위 랭커가 "오늘은 여기까지" 하고 나감
   leave(L, B) {
-    const rank = mrRankMap(mrRanks(B, mhHeroes())), a = lifeRnd(mhFree(L).filter(s => rank[s.mhId] <= 30 && Math.hypot(s.x - T.x, s.y - T.y) > 60));
+    const rank = mrRankMap(mrRanks(B, mhHeroes())), a = lifeRnd(mhFree(L).filter(s => rank[s.mhId] <= 30 && hypot(s.x - T.x, s.y - T.y) > 60));
     if (!a) return false;
     const o = mhNear(L, a, 150)[0];
     mhTalk(L, [[a, '오늘은 여기까지', 0.1]].concat(o ? [[o, '수고했어요', 1.4]] : []));
@@ -20870,7 +20871,7 @@ function mhLayout(bar) {
       cand.push([W - 6 - sz - c * u, keys[1] - gap - sz - r * u]);
     }
     const ok = cand.filter(([x, y]) => x >= minX && y >= minY && x + sz <= W - 4 && y + sz <= H - 4 && !hits(x, y, sz, 4, avoid))
-      .map(([x, y]) => [x, y, Math.hypot(x + sz / 2 - ax, y + sz / 2 - ay)]).sort((p, q) => p[2] - q[2]);
+      .map(([x, y]) => [x, y, hypot(x + sz / 2 - ax, y + sz / 2 - ay)]).sort((p, q) => p[2] - q[2]);
     const placed = [];
     for (const [x, y] of ok) {
       if (placed.length >= n) break;
@@ -21082,7 +21083,7 @@ function townErrand(id) {
   const n = (T && T.folk || []).find(f => f.id === id) || TOWNSFOLK.find(f => f.id === id);
   // (관원: the 의뢰 open from anywhere; the 관원 is marked as well, on the minimap and by an arrow, for the walk there)
   const c = id === 'clerk' && T && townDef() && townFolkAll().find(f => f.id === 'clerk');
-  if (c && !(T.area === c.area && Math.hypot(c.x - T.x, c.y - T.y) < 120)) townMark(c.x, c.y, '관원', c.area);
+  if (c && !(T.area === c.area && hypot(c.x - T.x, c.y - T.y) < 120)) townMark(c.x, c.y, '관원', c.area);
   if (T) T.near = n;
   talk();
 }
@@ -21202,7 +21203,7 @@ function brkDef(k) { return M.ui && M.ui.eprop && M.ui.eprop[k]; }
 function brkWall(tx, ty) { return !!(G.brkWalls && G.brkWalls.has(key(tx, ty))); }
 /** No whole camp's tile on the straight way between two tiles (sampled as Hunt.line samples a wall). */
 function brkLine(x0, y0, x1, y1) {
-  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 4));
+  const n = Math.max(1, Math.ceil(hypot(x1 - x0, y1 - y0) * 4));
   for (let i = 1; i <= n; i++) if (brkWall(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n))) return false;
   return true;
 }
@@ -21555,12 +21556,12 @@ function leaveTraining() {
 /** An open place for the hero near (x, y): the nearest walkable one, a little off the gate `from` (2026-12-05: out of 수련장 the
  *  hero was set 50px under its gate, which after the gate moved into the walled yard was on the wall, stuck). */
 function townOpenNear(x, y, from = null) {
-  if (!townBlocked(x, y) && (!from || Math.hypot(x - from.x, y - from.y) >= 36)) return [x, y];
+  if (!townBlocked(x, y) && (!from || hypot(x - from.x, y - from.y) >= 36)) return [x, y];
   for (let r = 12; r <= 240; r += 12) {
     // below first (the way out of a gate is toward the viewer), then the sides, then above
     for (const [dx, dy] of [[0, 1], [-1, 1], [1, 1], [-1, 0], [1, 0], [0, -1], [-1, -1], [1, -1]]) {
       const nx = x + dx * r, ny = y + dy * r;
-      if (townBlocked(nx, ny) || (from && Math.hypot(nx - from.x, ny - from.y) < 36)) continue;
+      if (townBlocked(nx, ny) || (from && hypot(nx - from.x, ny - from.y) < 36)) continue;
       return [nx, ny];
     }
   }
@@ -22026,7 +22027,7 @@ const EGG_STAGES = {
   curse: new Set(['haunt', 'japan', 'yogoe', 'royal', 'reef', 'wreck', 'gogyun', 'gareung', 'baekdu2', 'baekdu3', 'baekdu4', 'abyss', 'abyss4', 'sr_wolseong', 'bg_bizarre', 'bg_strange', 'raid_gwoe']),
 };
 window.__egg = (key, n, set) => (key ? eggCount(key, n, set) : 0, { egg: progress.egg || {}, titles2: progress.titles2 || [] }); // test
-window.__sig = (key, fake) => { const p = G.player, e = !fake && G.enemies.filter(o => o.m && o.hp > 0 && !o.ally).sort((a, b) => Math.hypot(a.tx - p.tx, a.ty - p.ty) - Math.hypot(b.tx - p.tx, b.ty - p.ty))[0], t = e || { tx: p.tx + 2, ty: p.ty, x: p.x + 96, y: p.y }; fireSig(EGG_SIG[key], t); return !!e; }; // test: 콜라보 전용 기술 하나
+window.__sig = (key, fake) => { const p = G.player, e = !fake && G.enemies.filter(o => o.m && o.hp > 0 && !o.ally).sort((a, b) => hypot(a.tx - p.tx, a.ty - p.ty) - hypot(b.tx - p.tx, b.ty - p.ty))[0], t = e || { tx: p.tx + 2, ty: p.ty, x: p.x + 96, y: p.y }; fireSig(EGG_SIG[key], t); return !!e; }; // test: 콜라보 전용 기술 하나
 /** The conquest titles reached (TITLES: one every three grounds). */
 function conquestTitles(cleared = Object.keys(progress.cleared || {}).length) {
   return TITLES.slice(0, Math.min(TITLES.length, Math.floor(cleared / 3) + 1));
@@ -22882,7 +22883,7 @@ function addShot(from, to, o) {
 }
 function updateShots(dt) {
   for (const sh of G.shots) {
-    const tx = sh.to.x, ty = sh.to.y - 26, dx = tx - sh.x, dy = ty - sh.y, d = Math.hypot(dx, dy);
+    const tx = sh.to.x, ty = sh.to.y - 26, dx = tx - sh.x, dy = ty - sh.y, d = hypot(dx, dy);
     sh.t += dt;
     sh.trail.unshift([sh.x, sh.y]);
     if (sh.trail.length > 6) sh.trail.pop();
@@ -23658,7 +23659,7 @@ function partyAct(m) {
         break;
       }
       const t = near(1)[0];
-      if (!t || Math.hypot(t.x - m.x, t.y - m.y) > TILE * 1.6) break;
+      if (!t || hypot(t.x - m.x, t.y - m.y) > TILE * 1.6) break;
       face(t);
       if (boss && t === boss && m.cd.d <= 0) {
         m.cd.d = 18;
@@ -23685,7 +23686,7 @@ function partyAct(m) {
       // 무사: in front with the warrior — 월하일섬 thrusts at what is within two tiles, 반월참 into a
       // crowd, 유성창 on the boss now and then; 진기보호 when hurt.
       const t = boss || near(1)[0];
-      if (!t || Math.hypot(t.x - m.x, t.y - m.y) > TILE * 2.6) break;
+      if (!t || hypot(t.x - m.x, t.y - m.y) > TILE * 2.6) break;
       face(t);
       if (m.hp < m.maxHp * 0.4 && m.cd.e <= 0) {
         m.cd.e = 15;
@@ -23720,7 +23721,7 @@ function partyAct(m) {
       // 격투가: up close with the warrior — 붕권 at what stands beside it, 천지파동 into a crowd,
       // 전광석화 on the boss now and then; 금강불괴 when hurt.
       const t = boss || near(1)[0];
-      if (!t || Math.hypot(t.x - m.x, t.y - m.y) > TILE * 1.8) break;
+      if (!t || hypot(t.x - m.x, t.y - m.y) > TILE * 1.8) break;
       face(t);
       if (m.hp < m.maxHp * 0.4 && m.cd.e <= 0) {
         m.cd.e = 15;
@@ -23825,7 +23826,7 @@ function partyAct(m) {
       // 도깨비: the party's second wall beside the warrior — 퇴격 at what stands close, 회전회오리 into
       // a crowd, 일격필살'징벌 on the boss now and then; 귀체 when hurt.
       const t = boss || near(1)[0];
-      if (!t || Math.hypot(t.x - m.x, t.y - m.y) > TILE * 1.8) break;
+      if (!t || hypot(t.x - m.x, t.y - m.y) > TILE * 1.8) break;
       face(t);
       if (m.hp < m.maxHp * 0.4 && m.cd.e <= 0) {
         m.cd.e = 14;
@@ -23860,7 +23861,7 @@ function partyAct(m) {
       // 차사: in close from the far side like the rogue — 절섬 at what stands near, 나선회륜 into a
       // crowd, 진섬'연 on the boss now and then; 흡기공 when hurt.
       const t = boss || near(1)[0];
-      if (!t || Math.hypot(t.x - m.x, t.y - m.y) > TILE * 1.8) break;
+      if (!t || hypot(t.x - m.x, t.y - m.y) > TILE * 1.8) break;
       face(t);
       if (m.hp < m.maxHp * 0.4 && m.cd.e <= 0) {
         m.cd.e = 13;
@@ -24012,13 +24013,13 @@ function updatePickups(dt) {
   const near = !pull && G.pullUntil > G.t ? G.pullReach || TILE * 7 : 0;
   for (const d of G.drops) {
     if (pull || (near && Math.abs(d.x - p.x) < near && Math.abs(d.y - p.y) < near)) {
-      const dx = p.x - d.x, dy = p.y - 8 - d.y, l = Math.hypot(dx, dy) || 1;
+      const dx = p.x - d.x, dy = p.y - 8 - d.y, l = hypot(dx, dy) || 1;
       d.v = (d.v || 120) + 1800 * dt;
       const step = Math.min(l, d.v * dt);
       d.x += dx / l * step;
       d.y += dy / l * step;
     }
-    if (Math.hypot(d.x - p.x, d.y - p.y) < reach) {
+    if (hypot(d.x - p.x, d.y - p.y) < reach) {
       d.taken = true;
       if (d.kind === 'gear') pickGear(d.gear);
       else if (d.kind === 'mat') {
@@ -25051,7 +25052,7 @@ function fxFrame(d, t, loop) {
 let fxScaleLog = null; // test (tools/fx_drawscale.json): the largest canvas pixels a cell pixel each sheet is drawn at
 function fxBlit(c, pic, f, i, dx, dy, k, sid, kv = k) {
   const sh = f.src ? M.fx[f.src] : f, bb = sh.bb, at = sh.at, b4 = i * 4;
-  if (fxScaleLog && sid) { const T = c.getTransform(), q = Math.hypot(T.a, T.b) * k, key = f.src || sid; if (!(fxScaleLog[key] >= q)) fxScaleLog[key] = q; }
+  if (fxScaleLog && sid) { const T = c.getTransform(), q = hypot(T.a, T.b) * k, key = f.src || sid; if (!(fxScaleLog[key] >= q)) fxScaleLog[key] = q; }
   if (at) {
     if (b4 + 3 < at.length && at[b4 + 2]) c.drawImage(pic, at[b4], at[b4 + 1], at[b4 + 2], at[b4 + 3], dx + bb[b4] * k, dy + bb[b4 + 1] * kv, bb[b4 + 2] * k, bb[b4 + 3] * kv);
     return;
@@ -25160,7 +25161,7 @@ canvas.addEventListener('pointerdown', e => {
 let tap2 = null;
 canvas.addEventListener('pointermove', e => {
   if (mmMove(e)) return;
-  if (tap2 && e.pointerId === tap2.id && Math.hypot(e.clientX - tap2.x, e.clientY - tap2.y) >= 12) tap2 = null;
+  if (tap2 && e.pointerId === tap2.id && hypot(e.clientX - tap2.x, e.clientY - tap2.y) >= 12) tap2 = null;
   if (e.pointerId !== joy.id) return;
   joy.x = e.clientX;
   joy.y = e.clientY;
@@ -25171,9 +25172,9 @@ for (const t of ['pointerup', 'pointercancel']) {
     if (tap2 && e.pointerId === tap2.id) { if (t === 'pointerup' && G && G.war && G.war.muhan && performance.now() - tap2.t0 < 350) mhTap(e); tap2 = null; return; }
     if (e.pointerId !== joy.id) return;
     // In town, a short tap on someone is talking to them, wherever the hero stands.
-    if (t === 'pointerup' && T && !G && !$('#town').hidden && Math.hypot(joy.x - joy.ox, joy.y - joy.oy) < 12) tapTown(e);
+    if (t === 'pointerup' && T && !G && !$('#town').hidden && hypot(joy.x - joy.ox, joy.y - joy.oy) < 12) tapTown(e);
     // (무한장: a quick tap on a fighter is its 표적; the stick moved under 10 px is no step, so a tap never walks the hero)
-    if (t === 'pointerup' && G && G.war && G.war.muhan && Math.hypot(joy.x - joy.ox, joy.y - joy.oy) < 12 && performance.now() - joy.t0 < 350) mhTap(e);
+    if (t === 'pointerup' && G && G.war && G.war.muhan && hypot(joy.x - joy.ox, joy.y - joy.oy) < 12 && performance.now() - joy.t0 < 350) mhTap(e);
     // (대항전·「쟁」's minimap: its touches are taken before the joystick, mmDown)
     joy.id = null;
   });
@@ -25351,7 +25352,7 @@ function input() {
   else if (joy.id !== null) {
     x = joy.x - joy.ox;
     y = joy.y - joy.oy;
-    if (Math.hypot(x, y) < 10) x = y = 0;
+    if (hypot(x, y) < 10) x = y = 0;
   } else {
     // The key held down last wins, so turning a corner feels right.
     for (const k of keys) {
@@ -26077,7 +26078,7 @@ function classicSheet(im, path, name, H, meta) {
   const skin = i => p[i] > 170 && p[i + 1] > 115 && p[i + 1] < 228 && p[i + 2] < 175 && p[i] - p[i + 2] > 45;
   // The picture's own line (CLASSIC_AXIS), else upright with its handle at the bottom.
   const ax = CLASSIC_AXIS[name] || [pic.width / 2, pic.height, pic.width / 2, 0];
-  const pl = Math.hypot(ax[2] - ax[0], ax[3] - ax[1]), pa = Math.atan2(ax[3] - ax[1], ax[2] - ax[0]);
+  const pl = hypot(ax[2] - ax[0], ax[3] - ax[1]), pa = Math.atan2(ax[3] - ax[1], ax[2] - ax[0]);
   const trail = document.createElement('canvas'), hand = document.createElement('canvas');
   trail.width = hand.width = W;
   trail.height = hand.height = im.height;
@@ -26110,11 +26111,11 @@ function classicSheet(im, path, name, H, meta) {
     const A = [mx + ux * lo, my + uy * lo], B = [mx + ux * hi, my + uy * hi];
     // The hand's end: nearer the body's middle (the feet, half a body up).
     const bx = x0 + ffx, by = y0 + ffy - 24;
-    const [grip, tip] = Math.hypot(A[0] - bx, A[1] - by) <= Math.hypot(B[0] - bx, B[1] - by) ? [A, B] : [B, A];
+    const [grip, tip] = hypot(A[0] - bx, A[1] - by) <= hypot(B[0] - bx, B[1] - by) ? [A, B] : [B, A];
     // (A rod 연 holds pointing down, turned up about the hand: the old staff by the shoulder.)
     if (ax[5] && tip[1] > grip[1]) tip[1] = grip[1] - (tip[1] - grip[1]);
     // (Never shorter than CLASSIC_MIN: 연's rods are short, old 바람's staffs stand to the shoulder.)
-    const dl = Math.max(1, Math.hypot(tip[0] - grip[0], tip[1] - grip[1]));
+    const dl = Math.max(1, hypot(tip[0] - grip[0], tip[1] - grip[1]));
     const len = Math.max(CLASSIC_MIN * (ax[4] || 1), dl * CLASSIC_REACH * (ax[4] || 1));
     // a short drawing lengthened: the grip stays, the tip goes out along the same line
     { const r = len / dl; tip[0] = grip[0] + (tip[0] - grip[0]) * r; tip[1] = grip[1] + (tip[1] - grip[1]) * r; }
@@ -26853,13 +26854,13 @@ function camFollow(now, lead) {
     C.x = g.x; C.y = g.y; C.easing = false;
     return [Math.round(C.x + lead.x - VW / 2), Math.round(C.y + lead.y - 30 - VH / 2)];
   }
-  const far = Math.hypot(p.x - C.x, p.y - C.y);
+  const far = hypot(p.x - C.x, p.y - C.y);
   if (far > TILE * 1.5 && far < TILE * 30 && !C.easing) C.easing = true;
   if (C.easing) {
     const k = 1 - Math.exp(-dt / 0.1 * 2.3);
     C.x += (p.x - C.x) * k;
     C.y += (p.y - C.y) * k;
-    if (Math.hypot(p.x - C.x, p.y - C.y) < 2) C.easing = false;
+    if (hypot(p.x - C.x, p.y - C.y) < 2) C.easing = false;
   }
   if (!C.easing) { C.x = p.x; C.y = p.y; }
   return [Math.round(C.x + lead.x - VW / 2), Math.round(C.y + lead.y - 30 - VH / 2)];
@@ -27374,7 +27375,7 @@ function render(now) {
   if (dark) {
     // Caves and houses are dim away from the hero, as in the old game's dungeons.
     const cx = canvas.width / 2, cy = canvas.height / 2;
-    const gr = ctx.createRadialGradient(cx, cy, canvas.height * 0.35, cx, cy, Math.hypot(cx, cy));
+    const gr = ctx.createRadialGradient(cx, cy, canvas.height * 0.35, cx, cy, hypot(cx, cy));
     gr.addColorStop(0, 'rgba(0,0,0,0)');
     gr.addColorStop(1, `rgba(0,0,0,${dark})`);
     ctx.fillStyle = gr;
@@ -27408,7 +27409,7 @@ function render(now) {
     // a slow throb (1.2 a second; it was 2.9, near the rate that troubles the eye), still with 번쩍임 줄이기
     const k = settings.calmFx ? 0.3 : 0.27 + 0.08 * Math.sin(G.t * 7.5);
     const gr = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, canvas.height * 0.3,
-      canvas.width / 2, canvas.height / 2, Math.hypot(canvas.width, canvas.height) / 2);
+      canvas.width / 2, canvas.height / 2, hypot(canvas.width, canvas.height) / 2);
     gr.addColorStop(0, 'rgba(160,0,0,0)');
     gr.addColorStop(1, `rgba(200,20,10,${k})`);
     ctx.fillStyle = gr;
@@ -27418,7 +27419,7 @@ function render(now) {
   // 절망 on the hero: the screen darkens round its edge, as the original's 절망 blinds.
   if (p.sts && heroStatusOn('despair')) {
     const gr = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, canvas.height * 0.25,
-      canvas.width / 2, canvas.height / 2, Math.hypot(canvas.width, canvas.height) / 2);
+      canvas.width / 2, canvas.height / 2, hypot(canvas.width, canvas.height) / 2);
     gr.addColorStop(0, 'rgba(0,0,0,0)');
     gr.addColorStop(1, 'rgba(0,0,0,0.75)');
     ctx.fillStyle = gr;
@@ -28098,7 +28099,7 @@ function drawJoystick() {
   ctx.beginPath();
   ctx.arc(joy.ox, joy.oy, JOY_R, 0, Math.PI * 2);
   ctx.stroke();
-  const dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy), m = Math.min(d, JOY_R);
+  const dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = hypot(dx, dy), m = Math.min(d, JOY_R);
   ctx.fillStyle = 'rgba(255,244,214,0.45)';
   ctx.beginPath();
   ctx.arc(joy.ox + (d ? (dx / d) * m : 0), joy.oy + (d ? (dy / d) * m : 0), 16, 0, Math.PI * 2);
@@ -29239,7 +29240,7 @@ window.__dummyField = (r, k) => {
   G.bossDue = false;
   const p = G.player;
   for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
-    if ((!x && !y) || Math.hypot(x, y) > r + 0.5 || !free(p.tx + x, p.ty + y)) continue;
+    if ((!x && !y) || hypot(x, y) > r + 0.5 || !free(p.tx + x, p.ty + y)) continue;
     const e = addEnemy(pickMonster(), null, null, 0, [p.tx + x, p.ty + y]);
     if (e) e.hp = e.maxHp = e.maxHp * k;
   }
@@ -29471,7 +29472,7 @@ window.__fxDraw = (list, w, h) => {
 window.__fxScale = on => { if (on) fxScaleLog = fxScaleLog || {}; return fxScaleLog; }; // test: tools/fx_drawscale.json
 window.__gather = (r = 4) => { // test: the field's foes set round the hero (for frames of a skill going off)
   const p = G.player, spots = [];
-  for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if ((x || y) && Math.hypot(x, y) <= r + 0.5) spots.push([p.tx + x, p.ty + y]);
+  for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if ((x || y) && hypot(x, y) <= r + 0.5) spots.push([p.tx + x, p.ty + y]);
   spots.sort(() => Math.random() - 0.5);
   let n = 0;
   for (const e of G.enemies) { const s = spots.find(([x, y]) => free(x, y)); if (s && tkShove(e, s[0], s[1])) { e.mt = e.dur; e.moving = false; n++; } }

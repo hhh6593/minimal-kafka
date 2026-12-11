@@ -1,3 +1,4 @@
+import { hypot } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
 // 레이드 기믹 (2026-12-05, 사용자 "레이드가 여전히 시체 수준으로 행동 패턴이 없고 … 사흉수라는 보스 이름과 개성에 맞는 악랄하고 범위기
 // 스킬을 사용하고 돌진하고 기믹이 있어서 파헤쳐야 하거나 … 파이널 판타지 레이드 같은 데서 여러 가지 참고해봐 … 보스의 난이도를 높여보는 건").
 //
@@ -398,8 +399,8 @@ function hurt(m, share, tag) {
 }
 function raidWide(share, tag) { for (const m of bodies()) hurt(m, share, tag); }
 // (a ring of r: the tiles whose middles lie inside its drawn circle, r + half a tile — what is seen is what is hit)
-const near = (a, x, y, r) => Math.hypot(a.tx - x, a.ty - y) <= r + 0.5;
-const inR = (x0, y0, x, y, r) => Math.hypot(x - x0, y - y0) <= r + 0.5;
+const near = (a, x, y, r) => hypot(a.tx - x, a.ty - y) <= r + 0.5;
+const inR = (x0, y0, x, y, r) => hypot(x - x0, y - y0) <= r + 0.5;
 
 // ---------------------------------------------------------------- shapes (tiles [x, y, o]: o, 0..1, the order they fill)
 function openT(x, y) { return A.raidOpen(x, y); }
@@ -408,11 +409,11 @@ function shape(list) {
   for (const q of list) { const k = dk(q[0], q[1]); if (seen.has(k) || !openT(q[0], q[1])) continue; seen.add(k); out.push(q); }
   return { tiles: out, set: seen };
 }
-function circleT(cx, cy, r) { const o = []; const R = Math.ceil(r); for (let x = -R; x <= R; x++) for (let y = -R; y <= R; y++) { const d = Math.hypot(x, y); if (d <= r + 0.3) o.push([cx + x, cy + y, d / Math.max(1, r)]); } return o; }
-function ringT(cx, cy, r0, r1) { const o = []; const R = Math.ceil(r1); for (let x = -R; x <= R; x++) for (let y = -R; y <= R; y++) { const d = Math.hypot(x, y); if (d > r0 + 0.3 && d <= r1 + 0.3) o.push([cx + x, cy + y, (r1 - d) / Math.max(1, r1 - r0)]); } return o; }
-function halfT(cx, cy, dx, dy, R) { const o = []; for (let x = -R; x <= R; x++) for (let y = -R; y <= R; y++) { const v = x * dx + y * dy; if (v >= 1 && Math.hypot(x, y) <= R + 0.3) o.push([cx + x, cy + y, v / R]); } return o; }
+function circleT(cx, cy, r) { const o = []; const R = Math.ceil(r); for (let x = -R; x <= R; x++) for (let y = -R; y <= R; y++) { const d = hypot(x, y); if (d <= r + 0.3) o.push([cx + x, cy + y, d / Math.max(1, r)]); } return o; }
+function ringT(cx, cy, r0, r1) { const o = []; const R = Math.ceil(r1); for (let x = -R; x <= R; x++) for (let y = -R; y <= R; y++) { const d = hypot(x, y); if (d > r0 + 0.3 && d <= r1 + 0.3) o.push([cx + x, cy + y, (r1 - d) / Math.max(1, r1 - r0)]); } return o; }
+function halfT(cx, cy, dx, dy, R) { const o = []; for (let x = -R; x <= R; x++) for (let y = -R; y <= R; y++) { const v = x * dx + y * dy; if (v >= 1 && hypot(x, y) <= R + 0.3) o.push([cx + x, cy + y, v / R]); } return o; }
 function lineT(x0, y0, a, len, w) { const o = [], c = Math.cos(a), s = Math.sin(a); for (let k = -len; k <= len; k += 0.5) for (let q = -w; q <= w; q += 0.5) o.push([Math.round(x0 + c * k - s * q), Math.round(y0 + s * k + c * q), (k + len) / (2 * len)]); return o; }
-function wedgeT(cx, cy, a0, half, R) { const o = []; for (let x = -R; x <= R; x++) for (let y = -R; y <= R; y++) { const d = Math.hypot(x, y); if (d < 1 || d > R + 0.3) continue; let da = Math.atan2(y, x) - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) <= half) o.push([cx + x, cy + y, d / R]); } return o; }
+function wedgeT(cx, cy, a0, half, R) { const o = []; for (let x = -R; x <= R; x++) for (let y = -R; y <= R; y++) { const d = hypot(x, y); if (d < 1 || d > R + 0.3) continue; let da = Math.atan2(y, x) - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) <= half) o.push([cx + x, cy + y, d / R]); } return o; }
 /** A zone: its tiles, when it strikes, its look. */
 function zone(tiles, at, o = {}) {
   const z = shape(tiles);
@@ -560,7 +561,7 @@ MAKERS.zone = (def, b, s) => {
     m.moveAt = t + def.cast * 0.5;
     m.shift = () => {
       let sp2 = spot();
-      for (let i = 0; i < 6 && Math.hypot(sp2[0] - sp[0], sp2[1] - sp[1]) < 4; i++) sp2 = spot();
+      for (let i = 0; i < 6 && hypot(sp2[0] - sp[0], sp2[1] - sp[1]) < 4; i++) sp2 = spot();
       sp = sp2;
       const nz = zone(circleT(bx, by, R).filter(([x, y]) => Math.max(Math.abs(x - sp[0]), Math.abs(y - sp[1])) > 2), z.at, { safe: [sp], fxN: 9, made: z.made });
       m.zones[0] = nz;
@@ -571,9 +572,9 @@ MAKERS.zone = (def, b, s) => {
     const R = 11, lit = [], LR = MECH.litR;
     for (let i = 0; i < 80 && lit.length < (def.n || 3) + 1; i++) {
       const a = Math.random() * Math.PI * 2, r = rnd(3 + foot, 8), x = Math.round(bx + Math.cos(a) * r), y = Math.round(by + Math.sin(a) * r);
-      if (openT(x, y) && !lit.some(q => Math.hypot(q[0] - x, q[1] - y) < 5)) lit.push([x, y]);
+      if (openT(x, y) && !lit.some(q => hypot(q[0] - x, q[1] - y) < 5)) lit.push([x, y]);
     }
-    const all = circleT(bx, by, R).filter(([x, y]) => !lit.some(q => Math.hypot(q[0] - x, q[1] - y) <= LR + 0.5)); // (the lit circle as drawn)
+    const all = circleT(bx, by, R).filter(([x, y]) => !lit.some(q => hypot(q[0] - x, q[1] - y) <= LR + 0.5)); // (the lit circle as drawn)
     m.zones.push(zone(all, at, { lit, dark: true, fxN: 10, share: MECH.litShare }));
   } else if (def.shape === 'clones') {
     // shadow copies about the boss, each striking a 3-wide line through it to the far side
@@ -634,7 +635,7 @@ MAKERS.stack = (def, b, s) => {
   const g = G(), at = g.t + def.cast, r = def.r || 1.6;
   let tgt = g.player;
   if (def.on === 'raider') {
-    const pool = crowd().filter(m => !m.hero && !m.dead && !m.down && m.hp > 0 && m.role !== 'tank' && Math.hypot(m.tx - b.tx, m.ty - b.ty) < 12);
+    const pool = crowd().filter(m => !m.hero && !m.dead && !m.down && m.hp > 0 && m.role !== 'tank' && hypot(m.tx - b.tx, m.ty - b.ty) < 12);
     if (pool.length) tgt = pick(pool);
   }
   const m = base({ kind: 'stack', tgt, at, r, hard: MECH.hard.stack });
@@ -657,7 +658,7 @@ MAKERS.stack = (def, b, s) => {
   };
   // (the one it is on goes toward the raid; the others to it)
   m.cost = (x, y, body) => (body === tgt ? -1.2 * bodies().filter(o => o !== body && inR(o.tx, o.ty, x, y, r)).length : inR(tgt.tx, tgt.ty, x, y, r) ? -6 : 0);
-  m.goal = o => (o !== tgt && Math.hypot(o.tx - tgt.tx, o.ty - tgt.ty) < 12 && Math.hypot(o.tx - tgt.tx, o.ty - tgt.ty) > r ? [tgt.tx + Math.sign(o.tx - tgt.tx), tgt.ty + Math.sign(o.ty - tgt.ty)] : null);
+  m.goal = o => (o !== tgt && hypot(o.tx - tgt.tx, o.ty - tgt.ty) < 12 && hypot(o.tx - tgt.tx, o.ty - tgt.ty) > r ? [tgt.tx + Math.sign(o.tx - tgt.tx), tgt.ty + Math.sign(o.ty - tgt.ty)] : null);
   m.draw = ctx => { if (tgt === g.player ? !g.dead : !tgt.dead) ringK(ctx, tgt.x, tgt.y, r, 'gold', prog(m), { old: '255,210,60', arrows: true, strong: true }); };
   m.over = ctx => {
     if (tgt === g.player ? g.dead : tgt.dead) return;
@@ -671,7 +672,7 @@ MAKERS.stack = (def, b, s) => {
 MAKERS.tower = (def, b, s) => {
   const g = G(), at = g.t + def.cast, r = def.r || 1.2, p = g.player, n = def.n || 3, towers = [];
   // the hero's first, 3~5 tiles from the hero toward the boss side; the others 4~7 off the boss, spread out
-  const ok = (x, y) => openT(x, y) && !towers.some(q => Math.hypot(q.x - x, q.y - y) < 4) && Math.hypot(x - b.tx, y - b.ty) > (b.foot || 0) + 2.5;
+  const ok = (x, y) => openT(x, y) && !towers.some(q => hypot(q.x - x, q.y - y) < 4) && hypot(x - b.tx, y - b.ty) > (b.foot || 0) + 2.5;
   for (let i = 0; i < 80 && towers.length < n; i++) {
     const hero = !towers.length;
     const cx = hero ? p.tx : b.tx, cy = hero ? p.ty : b.ty, a = Math.random() * Math.PI * 2, rr = hero ? rnd(3, 5) : rnd(4, 7.5);
@@ -716,7 +717,7 @@ MAKERS.tower = (def, b, s) => {
   m.assign = list => {
     // raiders (by knack) to the towers that are not the hero's, nearest first
     for (const q of towers) if (!q.hero) {
-      const c = list.filter(o => !o.mechTower).sort((a, z) => Math.hypot(a.tx - q.x, a.ty - q.y) - Math.hypot(z.tx - q.x, z.ty - q.y))[0];
+      const c = list.filter(o => !o.mechTower).sort((a, z) => hypot(a.tx - q.x, a.ty - q.y) - hypot(z.tx - q.x, z.ty - q.y))[0];
       if (c) c.mechTower = q;
     }
   };
@@ -841,7 +842,7 @@ MAKERS.adds = (def, b, s) => {
 function carryAll(b, n, away) {
   const g = G();
   for (const o of bodies()) {
-    const dx = o.tx - b.tx, dy = o.ty - b.ty, d = Math.hypot(dx, dy) || 1;
+    const dx = o.tx - b.tx, dy = o.ty - b.ty, d = hypot(dx, dy) || 1;
     const ux = dx / d * (away ? 1 : -1), uy = dy / d * (away ? 1 : -1);
     let tx = o.tx, ty = o.ty;
     const steps = away ? n : Math.min(n, Math.max(0, d - (b.foot || 0) - 1));
@@ -873,7 +874,7 @@ MAKERS.pull = (def, b, s) => {
     }
     tk();
   };
-  run.cost = (x, y) => { const t = G().t; return bite.set.has(dk(x, y)) && pulled ? 10 : !pulled && Math.hypot(x - b.tx, y - b.ty) < r + (def.n || 3) + 0.5 ? 3 : 0; };
+  run.cost = (x, y) => { const t = G().t; return bite.set.has(dk(x, y)) && pulled ? 10 : !pulled && hypot(x - b.tx, y - b.ty) < r + (def.n || 3) + 0.5 ? 3 : 0; };
   run.at = at; run.end = bite.at;
   return run;
 };
@@ -910,7 +911,7 @@ MAKERS.knock = (def, b, s) => {
   };
   run.cost = (x, y) => {
     if (thrown) return ring.set.has(dk(x, y)) ? 10 : 0;
-    const dx = x - b.tx, dy = y - b.ty, d = Math.hypot(dx, dy) || 1;
+    const dx = x - b.tx, dy = y - b.ty, d = hypot(dx, dy) || 1;
     let lx = x, ly = y;
     for (let k = 1; k <= n; k++) { const nx = Math.round(x + dx / d * k), ny = Math.round(y + dy / d * k); if (!openT(nx, ny)) return 10; lx = nx; ly = ny; }
     return ring.set.has(dk(lx, ly)) || S().haz.has(dk(lx, ly)) ? 9 : 0;
@@ -941,7 +942,7 @@ MAKERS.tether = (def, b, s) => {
   const g = G(), p = g.player, at = g.t + def.cast + def.sec;
   let to = null;
   if (def.to === 'raider') {
-    const pool = crowd().filter(m => !m.hero && !m.dead && !m.down && m.hp > 0 && m.role !== 'tank' && Math.hypot(m.tx - p.tx, m.ty - p.ty) < 9);
+    const pool = crowd().filter(m => !m.hero && !m.dead && !m.down && m.hp > 0 && m.role !== 'tank' && hypot(m.tx - p.tx, m.ty - p.ty) < 9);
     to = pool.length ? pick(pool) : null;
   }
   const anchor = to || b, need = def.need || 7;
@@ -950,7 +951,7 @@ MAKERS.tether = (def, b, s) => {
     const t = G().t;
     if (g.dead) { m.done = true; return; }
     if (anchor !== b && (anchor.dead || !(anchor.hp > 0))) { m.done = true; return; }
-    const d = Math.hypot(p.tx - anchor.tx, p.ty - anchor.ty);
+    const d = hypot(p.tx - anchor.tx, p.ty - anchor.ty);
     m.held = d >= need ? m.held + dt : 0;
     if (m.held >= 1) {
       m.done = true;
@@ -971,10 +972,10 @@ MAKERS.tether = (def, b, s) => {
     if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, p.x, p.y, { scale: 1, must: true, mech: true, anchor: 'bottom' });
     s.stat.fail++; s.stat.heroFail = (s.stat.heroFail || 0) + 1;
   };
-  m.cost = (x, y, body) => (isHero(body) ? (Math.hypot(x - anchor.tx, y - anchor.ty) < need ? 7 : 0) : body === anchor ? (Math.hypot(x - p.tx, y - p.ty) < need ? 6 : 0) : 0);
+  m.cost = (x, y, body) => (isHero(body) ? (hypot(x - anchor.tx, y - anchor.ty) < need ? 7 : 0) : body === anchor ? (hypot(x - p.tx, y - p.ty) < need ? 6 : 0) : 0);
   m.draw = ctx => {
     if (g.dead) return;
-    const d = Math.hypot(p.tx - anchor.tx, p.ty - anchor.ty), k = clamp(d / need, 0, 1);
+    const d = hypot(p.tx - anchor.tx, p.ty - anchor.ty), k = clamp(d / need, 0, 1);
     ctx.save();
     ctx.strokeStyle = `rgba(${s.theme.rgb},${0.55 + 0.35 * Math.sin(G().t * 10)})`;
     ctx.lineWidth = 4 - 2 * k;
@@ -986,7 +987,7 @@ MAKERS.tether = (def, b, s) => {
   };
   m.over = ctx => {
     if (g.dead) return;
-    const d = Math.hypot(p.tx - anchor.tx, p.ty - anchor.ty);
+    const d = hypot(p.tx - anchor.tx, p.ty - anchor.ty);
     A.text(ctx, d >= need ? '끊는 중…' : `${Math.max(0, Math.ceil(m.at - G().t))}초 ${Math.floor(d)}/${need}칸`, (p.x + anchor.x) / 2, (p.y + anchor.y) / 2 - 30, d >= need ? '#ffe08a' : '#ff9a7a');
     iconOver(ctx, p, '#ff4060', 'tether');
   };
@@ -999,7 +1000,7 @@ MAKERS.pools = (def, b, s) => {
   const cand = [g.player, ...crowd().filter(m => !m.hero && !m.dead && m.hp > 0)].sort(() => Math.random() - 0.5);
   for (const c of cand) {
     if (spots.length >= (def.n || 3)) break;
-    if (!spots.some(q => Math.hypot(q[0] - c.tx, q[1] - c.ty) < 5) && Math.hypot(c.tx - b.tx, c.ty - b.ty) > (b.foot || 0) + 2) spots.push([c.tx, c.ty]);
+    if (!spots.some(q => hypot(q[0] - c.tx, q[1] - c.ty) < 5) && hypot(c.tx - b.tx, c.ty - b.ty) > (b.foot || 0) + 2) spots.push([c.tx, c.ty]);
   }
   const m = base({ kind: 'pools', at, hard: MECH.hard.zone });
   const first = zone(spots.flatMap(([x, y]) => circleT(x, y, 1)), at, { fxN: 6 });
@@ -1125,7 +1126,7 @@ function raidersFollow(s, t) {
     // (a raider given a place — its tower, the stack it joins — walks there; else the solver's tile about it)
     let to = null;
     for (const m of live) if (m.goal && (to = m.goal(o))) break;
-    if (to && Math.hypot(to[0] - o.tx, to[1] - o.ty) < 1.2) to = bestTile(o, 2) || [o.tx, o.ty];
+    if (to && hypot(to[0] - o.tx, to[1] - o.ty) < 1.2) to = bestTile(o, 2) || [o.tx, o.ty];
     if (!to) to = bestTile(o, 6);
     if (to && !(o.taskGo && o.taskGo.mech) && Math.random() < 0.08) A.mechTalk(o, SAYS);
     if (to) o.taskGo = { at: to, until: t + 0.9 };
@@ -1134,7 +1135,7 @@ function raidersFollow(s, t) {
   }
   for (const o of raiders) if (o.mechTower && !live.some(m => m.towers && m.towers.includes(o.mechTower))) o.mechTower = null;
 }
-const b2 = (a, b) => Math.hypot(a.tx - b.tx, a.ty - b.ty);
+const b2 = (a, b) => hypot(a.tx - b.tx, a.ty - b.ty);
 
 // ---------------------------------------------------------------- drawing
 const prog = m => clamp((G().t - m.t0) / Math.max(0.1, m.at - m.t0), 0, 1);

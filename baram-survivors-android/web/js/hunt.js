@@ -1,3 +1,4 @@
+import { hypot } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
 // 사냥 대개편 (design/hunt_overhaul.md): the hunting grounds' own rules, kept apart from game.js
 // as war.js is. game.js calls in where marked "사냥 기믹".
 //
@@ -1188,7 +1189,7 @@ function kill(e) {
   if (g && !g.over && g.kind === 'streak' && g.ring && !e.goal && !e.kind) {
     // (judged where it stood: the ring drawn round the spot)
     const S = GOAL_TUNE.streak, R = g.ring, [cx, cy] = ringAt(R.at);
-    if (Math.hypot(e.x - cx, e.y - cy) <= S.r * A.TILE) {
+    if (hypot(e.x - cx, e.y - cy) <= S.r * A.TILE) {
       R.c = G.t - R.lastT <= S.gap * (1 + terrShare(G)) ? R.c + 1 : 1; // (영역형: a thinner field, a longer breath between)
       R.lastT = G.t;
       if (R.c >= R.need) {
@@ -1201,7 +1202,7 @@ function kill(e) {
   }
   if (g && !g.over && g.kind === 'purify' && g.items[0] && !e.goal) {
     const it = g.items[0], [cx, cy] = ringAt(it.at);
-    if (Math.hypot(e.x - cx, e.y - cy) <= GOAL_TUNE.cap.r * A.TILE && (it.kc || 0) < GOAL_TUNE.cap.killMax) {
+    if (hypot(e.x - cx, e.y - cy) <= GOAL_TUNE.cap.r * A.TILE && (it.kc || 0) < GOAL_TUNE.cap.killMax) {
       it.kc = (it.kc || 0) + GOAL_TUNE.cap.kill; // (at most killMax of a spot from kills: the rest is standing in it)
       it.fill = Math.min(0.999, it.fill + GOAL_TUNE.cap.kill);
     }
@@ -1377,7 +1378,7 @@ function hud(ctx, cv) {
   }
   if (H.warnAt !== null && G.t < H.warnAt + PACE.warn + 0.3) {
     const k = 0.3 + 0.25 * Math.sin(G.t * 16);
-    const gr = ctx.createRadialGradient(cv.width / 2, cv.height / 2, cv.height * 0.3, cv.width / 2, cv.height / 2, Math.hypot(cv.width, cv.height) / 2);
+    const gr = ctx.createRadialGradient(cv.width / 2, cv.height / 2, cv.height * 0.3, cv.width / 2, cv.height / 2, hypot(cv.width, cv.height) / 2);
     gr.addColorStop(0, 'rgba(160,0,0,0)');
     gr.addColorStop(1, `rgba(220,20,10,${k})`);
     ctx.fillStyle = gr;
@@ -1702,7 +1703,7 @@ function hud2(ctx, cv) {
   }
   if (m.frenzy > G.t) {
     const k = 0.25 + 0.12 * Math.sin(G.t * 10);
-    const gr = ctx.createRadialGradient(cv.width / 2, cv.height / 2, cv.height * 0.35, cv.width / 2, cv.height / 2, Math.hypot(cv.width, cv.height) / 2);
+    const gr = ctx.createRadialGradient(cv.width / 2, cv.height / 2, cv.height * 0.35, cv.width / 2, cv.height / 2, hypot(cv.width, cv.height) / 2);
     gr.addColorStop(0, 'rgba(255,200,40,0)');
     gr.addColorStop(1, `rgba(255,190,40,${k})`);
     ctx.fillStyle = gr;
@@ -2081,7 +2082,7 @@ function goalTick(dt) {
     const it = g.items[0];
     if (it) {
       const C = GOAL_TUNE.cap, [cx, cy] = ringAt(it.at), R = C.r * A.TILE;
-      const foes = Math.min(C.foeMax, G.enemies.filter(e => !e.goal && e.hp > 0 && Math.hypot(e.x - cx, e.y - cy) <= R).length);
+      const foes = Math.min(C.foeMax, G.enemies.filter(e => !e.goal && e.hp > 0 && hypot(e.x - cx, e.y - cy) <= R).length);
       it.inside = inRing(it.at, C.r);
       if (it.inside) { it.out = 0; it.fill = Math.min(1, it.fill + dt / C.fill / (1 + foes * C.foe)); }
       else if ((it.out = (it.out || 0) + dt) > C.hold) it.fill = Math.max(0, it.fill - dt / C.decay);
@@ -2116,7 +2117,7 @@ function goalTick(dt) {
     if (it.hp <= 0) goalDone(false);
   } else if (g.kind === 'escort') {
     const c = g.cart;
-    const by = Math.hypot(p.x - c.x * A.TILE, p.y - (c.y * A.TILE + A.TILE / 2 - 6)) <= GOAL_TUNE.escortR * A.TILE; // (the ring drawn round it)
+    const by = hypot(p.x - c.x * A.TILE, p.y - (c.y * A.TILE + A.TILE / 2 - 6)) <= GOAL_TUNE.escortR * A.TILE; // (the ring drawn round it)
     let bite = 0;
     for (const e of G.enemies) if (!e.kind && Math.abs(e.tx + 0.5 - c.x) <= 1.5 && Math.abs(e.ty + 0.5 - c.y) <= 1.5) bite++;
     c.hp -= bite * dt * 0.004;
@@ -2182,7 +2183,7 @@ function goalTick(dt) {
     const S = GOAL_TUNE.streak, R = g.ring, [cx, cy] = ringAt(R.at), Rp = S.r * A.TILE;
     if (R.c && t - R.lastT > S.gap) { R.c = 0; A.floatText(cx, cy - 60, '연쇄 끊김', '#ff9a6a', true); }
     // the pack kept up while the hero is at the ring (not past `cap` of a ring's: the field does not swell)
-    const inRingN = G.enemies.filter(e => !e.kind && e.hp > 0 && Math.hypot(e.x - cx, e.y - cy) <= Rp).length;
+    const inRingN = G.enemies.filter(e => !e.kind && e.hp > 0 && hypot(e.x - cx, e.y - cy) <= Rp).length;
     if (inRingN < S.refill && t - R.fedT > S.every && R.fed < R.cap && inRing(R.at, S.r + 2)) streakFeed(g, S.refill);
   } else if (g.kind === 'relay' && g.items[0]) {
     const Q = GOAL_TUNE.relay, it = g.items[0];
@@ -2421,7 +2422,7 @@ function ringAt(at) {
 /** The hero's feet within r tiles of an objective's ring centre: what the drawn ring shows. */
 function inRing(at, r) {
   const p = A.G().player, [cx, cy] = ringAt(at);
-  return Math.hypot(p.x - cx, p.y - cy) <= r * A.TILE;
+  return hypot(p.x - cx, p.y - cy) <= r * A.TILE;
 }
 
 /**
@@ -2437,7 +2438,7 @@ function holdRing() {
   if (g.kind === 'relay') return on(g.items[0] && g.items[0].at, GOAL_TUNE.relay.r);
   if (g.kind === 'escort' && g.cart) {
     const c = g.cart, p = G.player;
-    return Math.hypot(p.x - c.x * A.TILE, p.y - (c.y * A.TILE + A.TILE / 2 - 6)) <= GOAL_TUNE.escortR * A.TILE ? { x: c.x, y: c.y, r: GOAL_TUNE.escortR } : null;
+    return hypot(p.x - c.x * A.TILE, p.y - (c.y * A.TILE + A.TILE / 2 - 6)) <= GOAL_TUNE.escortR * A.TILE ? { x: c.x, y: c.y, r: GOAL_TUNE.escortR } : null;
   }
   if (g.kind === 'survive' && (g.mode === 'warm' || g.mode === 'moon')) for (const it of g.items) { const z = on(it.at, it.r); if (z) return z; }
   return null;
@@ -2453,13 +2454,13 @@ function goalSpot() {
   if (g.kind === 'escort') return [Math.floor(g.cart.x), Math.floor(g.cart.y)];
   if (g.kind === 'chase') { const e = g.target; return e && [e.tx, e.ty]; }
   if (g.kind === 'elite') {
-    const p = G.player, es = G.enemies.filter(o => o.goal === 'elite' && o.hp > 0).sort((a, b) => Math.hypot(a.tx - p.tx, a.ty - p.ty) - Math.hypot(b.tx - p.tx, b.ty - p.ty));
+    const p = G.player, es = G.enemies.filter(o => o.goal === 'elite' && o.hp > 0).sort((a, b) => hypot(a.tx - p.tx, a.ty - p.ty) - hypot(b.tx - p.tx, b.ty - p.ty));
     return es[0] ? [es[0].tx, es[0].ty] : null;
   }
   if (g.kind === 'duel') return g.master && g.master.hp > 0 ? [g.master.tx, g.master.ty] : null; // (맞대결: the foe itself)
   if (g.kind === 'streak') return g.ring && g.ring.at;
   if (g.kind === 'relay') return g.items[0] && g.items[0].at;
-  if (g.kind === 'survive' && g.items.length) { const p = G.player; const it = g.items.slice().sort((a, b) => Math.hypot(a.at[0] - p.tx, a.at[1] - p.ty) - Math.hypot(b.at[0] - p.tx, b.at[1] - p.ty))[0]; return it.at; }
+  if (g.kind === 'survive' && g.items.length) { const p = G.player; const it = g.items.slice().sort((a, b) => hypot(a.at[0] - p.tx, a.at[1] - p.ty) - hypot(b.at[0] - p.tx, b.at[1] - p.ty))[0]; return it.at; }
   return null;
 }
 
@@ -2616,7 +2617,7 @@ function drawGoalHud(ctx, cv) {
   const sw = A.VW() / A.TILE / 2, sh = A.VH() / A.TILE / 2;
   if (Math.abs(dx) < sw - 0.5 && Math.abs(dy) < sh - 0.5) return;
   // how far on foot (the walled map's walk, else as the crow flies)
-  const walk = G.arena && flowAt(at[0], at[1]) >= 0 ? flowAt(at[0], at[1]) : Math.round(Math.hypot(dx, dy));
+  const walk = G.arena && flowAt(at[0], at[1]) >= 0 ? flowAt(at[0], at[1]) : Math.round(hypot(dx, dy));
   const a = Math.atan2(dy, dx), cx = cv.width / 2, cy = cv.height / 2;
   const r = Math.min(cx / Math.abs(Math.cos(a) || 1e-6), cy / Math.abs(Math.sin(a) || 1e-6)) - 26 * s;
   const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
@@ -2657,7 +2658,7 @@ function breakTick() {
   for (const b of list) {
     if (!/^(jar\d|field_barrel|house_barrel)$/.test(b.prop)) continue;
     const k = b.x + ',' + b.y;
-    if (G.broken.has(k) || Math.hypot(b.x - p.x, b.y - p.y) > 30) continue;
+    if (G.broken.has(k) || hypot(b.x - p.x, b.y - p.y) > 30) continue;
     G.broken.add(k);
     const r = Math.random();
     const more = H.paths.treasure ? 2 : 1;
@@ -2739,7 +2740,7 @@ function line(x0, y0, x1, y1) {
   if (!A.G().arena) return true;
   // (the body's footprint, 0.35 of a tile round its middle, sampled eight times a tile along the way: a way that only grazes a
   // wall's corner is shut too — the drawn glide passes through what the footprint touches)
-  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 8)), F = 0.35;
+  const n = Math.max(1, Math.ceil(hypot(x1 - x0, y1 - y0) * 8)), F = 0.35;
   for (let i = 1; i <= n; i++) {
     const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n;
     for (const [ox, oy] of [[-F, -F], [F, -F], [-F, F], [F, F]]) if (!open(Math.round(x + ox), Math.round(y + oy))) return false;
@@ -3171,7 +3172,7 @@ function ambient(ctx, cv, camX, camY) {
     }
     if (am.tint) { g.fillStyle = am.tint; g.fillRect(0, 0, w, h); }
     if (am.edge) {
-      const gr = g.createRadialGradient(w / 2, h / 2, h * 0.45, w / 2, h / 2, Math.hypot(w, h) / 2);
+      const gr = g.createRadialGradient(w / 2, h / 2, h * 0.45, w / 2, h / 2, hypot(w, h) / 2);
       gr.addColorStop(0, 'rgba(0,0,0,0)');
       gr.addColorStop(1, am.edge);
       g.fillStyle = gr;

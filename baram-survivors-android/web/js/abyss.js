@@ -1,3 +1,4 @@
+import { hypot } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
 // 심연 개편 (2026-11-28, docs/9cha_rules.md "심연 개편"): 사흉수의 땅 아래, 끝없는 지옥의 바닥 — 심연의 땅 셋과 최종 레이드 하나.
 // 땅 그림은 사용자가 권리자에게 메일로 허락을 받았다는 위에서 본 전투 지도 넷(tools/abyss_assets.py: 한 어두운 붉은 팔레트·원작 픽셀 2배,
 // 걷는 칸 tools/abyss_walk.json), 몬스터·보스는 빌드에 있는 연의 지옥·심연 몬스터. 이 모듈은 그 땅의 규칙만 — 걸음·싸움은 game.js·hunt.js 그대로:
@@ -99,7 +100,7 @@ function nearChain(G, spots) {
   let at = [p.tx, p.ty];
   while (left.length) {
     let bi = 0;
-    left.forEach((a, i) => { if (Math.hypot(a[0] - at[0], a[1] - at[1]) < Math.hypot(left[bi][0] - at[0], left[bi][1] - at[1])) bi = i; });
+    left.forEach((a, i) => { if (hypot(a[0] - at[0], a[1] - at[1]) < hypot(left[bi][0] - at[0], left[bi][1] - at[1])) bi = i; });
     at = left.splice(bi, 1)[0];
     out.push(at);
   }
@@ -178,7 +179,7 @@ export function raidField(G) {
     for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) sum[(y + 1) * (cols + 1) + x + 1] = at(x, y) + sum[y * (cols + 1) + x + 1] + sum[(y + 1) * (cols + 1) + x] - sum[y * (cols + 1) + x];
     const box = (x, y, r) => { const x0 = Math.max(0, x - r), y0 = Math.max(0, y - r), x1 = Math.min(cols, x + r + 1), y1 = Math.min(rows, y + r + 1); return sum[y1 * (cols + 1) + x1] - sum[y0 * (cols + 1) + x1] - sum[y1 * (cols + 1) + x0] + sum[y0 * (cols + 1) + x0]; };
     let lair = null, lb = -1;
-    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (at(x, y)) { const v = box(x, y, 6) * 4 + box(x, y, 2) - Math.hypot(x - cols / 2, y - rows / 2) * 0.5; if (v > lb) { lb = v; lair = [x, y]; } }
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (at(x, y)) { const v = box(x, y, 6) * 4 + box(x, y, 2) - hypot(x - cols / 2, y - rows / 2) * 0.5; if (v > lb) { lb = v; lair = [x, y]; } }
     if (!lair) return null;
     const dist = new Int16Array(cols * rows).fill(-1), q = [lair];
     dist[lair[1] * cols + lair[0]] = 0;

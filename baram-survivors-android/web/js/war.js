@@ -1,3 +1,4 @@
+import { hypot } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
 // 사신수 문파대항전: two guilds of twenty, a war for each 사신수 (청룡전 거점 점령, 백호전 대장전,
 // 주작전 호위, 현무전 수성/공성), fought on 바람의나라 연's own 사신수 공성전 castles and the 길림 field.
 //
@@ -242,7 +243,7 @@ function wline(b, lines, ctx) {
 const BUBBLE_MAX = 18; // (the bank's war lines are short; longer ones are cut in the bubble, whole in the chat)
 const bubbleText = t => (t.length > BUBBLE_MAX ? t.slice(0, BUBBLE_MAX - 1) + '…' : t);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const d2 = (a, b) => Math.hypot(a.tx - b.tx, a.ty - b.ty);
+const d2 = (a, b) => hypot(a.tx - b.tx, a.ty - b.ty);
 
 // ------------------------------------------------ sides
 // A war has two guilds (0 is the hero's) and a raid one side against the boss's monsters; 「쟁」 has
@@ -1712,7 +1713,7 @@ function slotTiles(W, b, t, reach) {
   const R = Math.ceil(reach);
   for (let dx = -R; dx <= R; dx++)
     for (let dy = -R; dy <= R; dy++) {
-      const d = Math.hypot(dx, dy);
+      const d = hypot(dx, dy);
       if (d >= 0.9 && d <= reach) out.push([t.tx + dx, t.ty + dy, d]);
     }
   return out;
@@ -1721,7 +1722,7 @@ function slotTiles(W, b, t, reach) {
 function meleeSlot(W, b, t, reach, keep = true) {
   const G = A.G(), cur = b.slot;
   if (keep && cur && b.slotFor === t && G.t < b.slotT) {
-    const d = t.gate ? gateDist(t, { tx: cur[0], ty: cur[1] }) : Math.hypot(cur[0] - t.tx, cur[1] - t.ty);
+    const d = t.gate ? gateDist(t, { tx: cur[0], ty: cur[1] }) : hypot(cur[0] - t.tx, cur[1] - t.ty);
     if (d <= reach && slotLoad(W, b, cur[0], cur[1]) < SHARE_CAP) return cur;
   }
   let best = null, bc = 1e9;
@@ -1766,7 +1767,7 @@ function spread(W, b, now = false) {
   for (const [dx, dy] of [...DIR4].sort(() => Math.random() - 0.5)) {
     const x = b.tx + dx, y = b.ty + dy;
     if (!open(W, x, y, b.team) || !A.free(x, y) || (W.danger && W.danger.size && W.danger.has(dk(x, y)))) continue;
-    if (t && (t.gate ? gateDist(t, { tx: x, ty: y }) : Math.hypot(x - t.tx, y - t.ty)) > reach) continue;
+    if (t && (t.gate ? gateDist(t, { tx: x, ty: y }) : hypot(x - t.tx, y - t.ty)) > reach) continue;
     b.dest = [x, y];
     return;
   }
@@ -2127,7 +2128,7 @@ function gateHold(W, b, order) {
 function gateDist(g, b) {
   const dx = b.tx < g.x0 ? g.x0 - b.tx : b.tx > g.x1 ? b.tx - g.x1 : 0;
   const dy = b.ty < g.y0 ? g.y0 - b.ty : b.ty > g.y1 ? b.ty - g.y1 : 0;
-  return Math.hypot(dx, dy);
+  return hypot(dx, dy);
 }
 function gateFront(W, b, t) {
   // (통합 대항전: a gate's own outside face — the side away from the compound — the tile of it nearest the body)
@@ -2228,7 +2229,7 @@ function thinkHealer(W, b, order) {
   const hurt = mendsAll(b) ? W.alive[b.team].filter(m => !m.gate && d2(m, b) < 5 && hpk(m) < 0.7).length : 0;
   // A spread spell just fell on the crowd near (W.burst): the group's mend comes at two hurt, and
   // sooner again (a crowd that stands closer is struck together, so it is mended together).
-  const bu = W.burst && W.burst[b.team], burst = bu && G.t - bu.t < 1.8 && Math.hypot(bu.x - b.tx, bu.y - b.ty) < 6;
+  const bu = W.burst && W.burst[b.team], burst = bu && G.t - bu.t < 1.8 && hypot(bu.x - b.tx, bu.y - b.ty) < 6;
   if ((hurt >= 3 || (burst && hurt >= 2)) && b.cd.d <= 0 && b.mp >= 0.1) {
     b.cd.d = (burst ? 8 : 12) * MEND_TUNE.cd;
     tally(b, 'heal');
@@ -2277,7 +2278,7 @@ function thinkHealer(W, b, order) {
     else if (anchor) {
       const foe = nearest(W, anchor, 8);
       if (foe) {
-        const dx = anchor.tx - foe.tx, dy = anchor.ty - foe.ty, n = Math.hypot(dx, dy) || 1;
+        const dx = anchor.tx - foe.tx, dy = anchor.ty - foe.ty, n = hypot(dx, dy) || 1;
         at = [Math.round(anchor.tx + dx / n * 2.2), Math.round(anchor.ty + dy / n * 2.2)];
       } else at = d2(anchor, order) < 6 ? formation(W, b, order) : [anchor.tx + (b.fjx || 0), anchor.ty + 1];
     } else at = formation(W, b, order);
@@ -2302,7 +2303,7 @@ function healerAnchor(W, b, sq, order) {
   for (const m of W.alive[b.team]) {
     if (m.role !== 'tank' || m.cmdr || m.troop || m.gate || m === b) continue;
     if (m.squad === sq) return m;
-    const d = Math.hypot(m.tx - order.x, m.ty - order.y);
+    const d = hypot(m.tx - order.x, m.ty - order.y);
     if (d < bd && d < 10) { bd = d; best = m; }
   }
   return best || sq.members.find(m => m !== b && m.role !== 'healer' && (m.hero ? !G.dead : !m.dead)) || null;
@@ -2337,7 +2338,7 @@ function thinkHealerRaid(W, b, order) {
   const hurt = mendsAll(b) ? W.alive[b.team].filter(m => !m.gate && d2(m, b) < 5 && hpk(m) < 0.7).length : 0;
   // A spread spell just fell on the crowd near (W.burst): the group's mend comes at two hurt, and
   // sooner again (a crowd that stands closer is struck together, so it is mended together).
-  const bu = W.burst && W.burst[b.team], burst = bu && G.t - bu.t < 1.8 && Math.hypot(bu.x - b.tx, bu.y - b.ty) < 6;
+  const bu = W.burst && W.burst[b.team], burst = bu && G.t - bu.t < 1.8 && hypot(bu.x - b.tx, bu.y - b.ty) < 6;
   if ((hurt >= 3 || (burst && hurt >= 2)) && b.cd.d <= 0 && b.mp >= 0.1) {
     b.cd.d = (burst ? 8 : 12) * MEND_TUNE.cd;
     tally(b, 'heal');
@@ -2459,7 +2460,7 @@ function thinkCmdr(W, b) {
       const w = b.wind;
       b.wind = null;
       for (const e of foesOf(W, b.team)) {
-        if (e.gate || Math.hypot(e.tx - w.x, e.ty - w.y) > w.r) continue;
+        if (e.gate || hypot(e.tx - w.x, e.ty - w.y) > w.r) continue;
         hit(W, b, e, W.U * 3.5 * (b.pw || 1));
         if (!e.hero) e.stun = Math.max(e.stun, 1);
       }
@@ -2878,7 +2879,7 @@ function struck(G, W, t, src) {
   t.flashAt = G.t;
   t.flash = 0.12;
   t.kickAt = G.t;
-  const dx = src && src.x !== undefined ? t.x - src.x : 0, dy = src && src.y !== undefined ? t.y - src.y : 0, d = Math.hypot(dx, dy);
+  const dx = src && src.x !== undefined ? t.x - src.x : 0, dy = src && src.y !== undefined ? t.y - src.y : 0, d = hypot(dx, dy);
   t.kdx = d ? dx / d : 0;
   t.kdy = d ? dy / d : 0;
   const p = G.player;
@@ -3517,7 +3518,7 @@ function objectives(W, dt) {
 function holdsZone(W, b) {
   const G = A.G();
   if (!W || W.over || !b || b.dead || b.gate || b.troop) return null;
-  const x = b.tx, y = b.ty, team = b.team || 0, at = (zx, zy, r) => (Math.hypot(x - zx, y - zy) <= r ? { x: zx, y: zy, r } : null);
+  const x = b.tx, y = b.ty, team = b.team || 0, at = (zx, zy, r) => (hypot(x - zx, y - zy) <= r ? { x: zx, y: zy, r } : null);
   let z = null;
   if (W.raid) {
     if (b.hero && A.mechHolds && A.mechHolds()) return { x, y, r: 1 }; // (레이드 기믹: while a mechanic is on, the hero's own steps decide)
@@ -3538,11 +3539,11 @@ function holdsZone(W, b) {
 }
 function heroIn(W, x, y, r) {
   const G = A.G(), p = G.player;
-  return !G.dead && Math.hypot(p.tx - x, p.ty - y) <= r;
+  return !G.dead && hypot(p.tx - x, p.ty - y) <= r;
 }
 function countAt(W, x, y, r) {
   const n = teamsOf(W).map(() => 0);
-  for (const t of teamsOf(W)) for (const b of W.alive[t]) if (!b.gate && !b.troop && Math.hypot(b.tx - x, b.ty - y) <= r) n[t]++;
+  for (const t of teamsOf(W)) for (const b of W.alive[t]) if (!b.gate && !b.troop && hypot(b.tx - x, b.ty - y) <= r) n[t]++;
   return n;
 }
 
@@ -3591,8 +3592,8 @@ function capture(W, dt) {
   const G = A.G();
   for (const f of W.flags) {
     const [n0, n1] = countAt(W, f.x, f.y, 2.2);
-    const sup0 = W.alive[0].filter(b => b.role === 'support' && Math.hypot(b.tx - f.x, b.ty - f.y) <= 2.2).length;
-    const sup1 = W.alive[1].filter(b => b.role === 'support' && Math.hypot(b.tx - f.x, b.ty - f.y) <= 2.2).length;
+    const sup0 = W.alive[0].filter(b => b.role === 'support' && hypot(b.tx - f.x, b.ty - f.y) <= 2.2).length;
+    const sup1 = W.alive[1].filter(b => b.role === 'support' && hypot(b.tx - f.x, b.ty - f.y) <= 2.2).length;
     const heroSup = W.role === 'support' && heroIn(W, f.x, f.y, 2.2) ? W.roleK : 0;
     let push = (n0 + sup0 + heroSup) - (n1 + sup1);
     // Both guilds in the circle: it holds while they are about even; one two or more ahead turns it, slowly (by its
@@ -3609,15 +3610,15 @@ function capture(W, dt) {
     else if (Math.abs(f.prog) < 0.05 && f.owner !== -1 && Math.sign(-push) !== (f.owner === 0 ? -1 : 1)) f.owner = -1;
     // Standing in the circle is work: points for whoever holds it there.
     const who = push > 0 ? 0 : 1;
-    for (const b of W.alive[who]) if (!b.gate && Math.hypot(b.tx - f.x, b.ty - f.y) <= 2.2) credit(b, 'obj', dt * 2.5);
+    for (const b of W.alive[who]) if (!b.gate && hypot(b.tx - f.x, b.ty - f.y) <= 2.2) credit(b, 'obj', dt * 2.5);
     if (before !== f.owner && f.owner >= 0) {
       rushNote(W, 'flag', f.x, f.y, f.owner);
       f.takenT = W.t;
       A.say(`${W.teams[f.owner].name} 문파가 ${f.name} 거점을 점령했습니다!`, f.owner === 0 ? 'sys' : 'warn');
       if (f.owner === 0) A.banner(`${f.name} 거점 점령!`);
-      if (f.owner === 0) { const by = W.alive[0].find(b => !b.hero && !b.dead && b.cls && Math.hypot(b.tx - f.x, b.ty - f.y) <= 3); if (by) chat(W, by, 'capture', '@war.capture', { every: 10, must: true, gap: 1.5, emo: 'ready', ctx: { point: f.name === '중' ? '중앙' : f.name } }); }
+      if (f.owner === 0) { const by = W.alive[0].find(b => !b.hero && !b.dead && b.cls && hypot(b.tx - f.x, b.ty - f.y) <= 3); if (by) chat(W, by, 'capture', '@war.capture', { every: 10, must: true, gap: 1.5, emo: 'ready', ctx: { point: f.name === '중' ? '중앙' : f.name } }); }
       moment(W, `${W.teams[f.owner].name}, ${f.name === '중' ? '중앙' : f.name} 거점 점령${heroIn(W, f.x, f.y, 2.5) && f.owner === 0 ? ' (내 참여)' : ''}`, f.owner, { hero: f.owner === 0 && heroIn(W, f.x, f.y, 2.5), kind: 'flag' });
-      for (const b of W.alive[f.owner]) if (Math.hypot(b.tx - f.x, b.ty - f.y) <= 2.5) credit(b, 'obj', 25);
+      for (const b of W.alive[f.owner]) if (hypot(b.tx - f.x, b.ty - f.y) <= 2.5) credit(b, 'obj', 25);
     }
   }
   W.tickT = (W.tickT || 0) + dt;
@@ -3659,9 +3660,9 @@ function escort(W, dt) {
     const v = c.speed * (c.boost > G.t ? 1.6 : 1) * (1 + 0.1 * Math.min(4, lead - 1)) * (nd ? 0.6 : 1);
     c.i = Math.min(W.path.length - 1, c.i + v * dt);
     c.moving = true;
-    for (const b of W.alive[att]) if (!b.gate && Math.hypot(b.tx - c.tx, b.ty - c.ty) <= CART.ring) credit(b, 'obj', dt * 2);
+    for (const b of W.alive[att]) if (!b.gate && hypot(b.tx - c.tx, b.ty - c.ty) <= CART.ring) credit(b, 'obj', dt * 2);
   } else if (nd) {
-    for (const b of W.alive[1 - att]) if (!b.gate && Math.hypot(b.tx - c.tx, b.ty - c.ty) <= CART.ring) credit(b, 'obj', dt * 1.5);
+    for (const b of W.alive[1 - att]) if (!b.gate && hypot(b.tx - c.tx, b.ty - c.ty) <= CART.ring) credit(b, 'obj', dt * 1.5);
   }
   cartPos(W);
   // (the half's seconds when its furthest was reached: two carts held at the same spot — 75% : 75%, the 본당's steps — went
@@ -4693,7 +4694,7 @@ function following(W, b) {
 /** Where the hero is heading with purpose: a point not ours, the cart, the enemy's 진영대장 or gate, the boss. */
 function heroObjective(W) {
   const G = A.G(), p = G.player;
-  const near = (x, y, r) => Math.hypot(p.tx - x, p.ty - y) <= r;
+  const near = (x, y, r) => hypot(p.tx - x, p.ty - y) <= r;
   if (W.grand) return grandObjective(W);
   if (W.raid || W.jaeng) {
     const bs = W.boss;
@@ -4920,7 +4921,7 @@ function tacPick(W) {
   let best = null, bs = 1e9;
   for (const e of foesOf(W, 0)) {
     if (e.gate || e.dead || !(e.hp > 0) || unseenHid(e) || e.troop || (campSafe(W) && inCamp(W, e))) continue;
-    const d = Math.hypot(e.tx - p.tx, e.ty - p.ty);
+    const d = hypot(e.tx - p.tx, e.ty - p.ty);
     if (d > 7) continue;
     const s = d - (e.role === 'healer' ? 2.5 : 0) - (1 - hpk(e)) * 4 - (e.cmdr ? 4 : 0) - (e.carry ? 2 : 0) - (e.relic ? 5 : 0) - (e.hero ? 1 : 0);
     if (s < bs) { bs = s; best = e; }
@@ -4934,7 +4935,7 @@ function warTactic(kind) {
   if (!W || W.raid || W.over || !def || G.dead || (W.countdown || 0) > 1 || W.aiOnly) return false;
   if (tacWait(W, kind) > 0) return false;
   const T = tacOf(W), p = G.player, now = G.t;
-  const who = new Set(W.alive[0].filter(b => !b.troop && !b.gate && !b.cmdr && !b.dead && Math.hypot(b.tx - p.tx, b.ty - p.ty) <= def.r));
+  const who = new Set(W.alive[0].filter(b => !b.troop && !b.gate && !b.cmdr && !b.dead && hypot(b.tx - p.tx, b.ty - p.ty) <= def.r));
   let text, what;
   if (kind === 'focus') {
     const e = tacPick(W);
@@ -4949,7 +4950,7 @@ function warTactic(kind) {
     text = pick(['총공격! 지금 밀어요!', '전원 돌격!! 지금이에요!', '다 같이 들어가요!']);
   } else {
     if (who.size < 2) { A.say('[전술] 후퇴: 주변에 아군이 없습니다', 'warn'); return false; }
-    const sp = W.teams[0].spawn, dx = sp[0] - p.tx, dy = sp[1] - p.ty, n = Math.hypot(dx, dy) || 1;
+    const sp = W.teams[0].spawn, dx = sp[0] - p.tx, dy = sp[1] - p.ty, n = hypot(dx, dy) || 1;
     const at = snap(W, p.tx + dx / n * Math.min(7, n), p.ty + dy / n * Math.min(7, n));
     T.regroup = { who, at, until: now + def.sec, k0: W.teams[0].kills, k1: foeKills(W) };
     text = pick(['다들 빠져요! 뒤에서 정비!', '후퇴! 모여서 다시 가요!', '빠져요 빠져! 정비하고 다시!']);
@@ -5093,8 +5094,8 @@ function drawLockMark(G, b) {
 function tacState() {
   const G = A.G(), W = G && G.war;
   if (!W || W.raid) return null;
-  const p = G.player, foes = foesOf(W, 0).filter(e => !e.gate && !e.dead && !(campSafe(W) && inCamp(W, e)) && Math.hypot(e.tx - p.tx, e.ty - p.ty) <= 8);
-  const mates = W.alive[0].filter(b => !b.hero && !b.troop && !b.gate && Math.hypot(b.tx - p.tx, b.ty - p.ty) <= 8);
+  const p = G.player, foes = foesOf(W, 0).filter(e => !e.gate && !e.dead && !(campSafe(W) && inCamp(W, e)) && hypot(e.tx - p.tx, e.ty - p.ty) <= 8);
+  const mates = W.alive[0].filter(b => !b.hero && !b.troop && !b.gate && hypot(b.tx - p.tx, b.ty - p.ty) <= 8);
   return {
     ready: Object.fromEntries(Object.keys(TACTICS).map(k => [k, tacWait(W, k) <= 0 && !G.dead])),
     near: { foes: foes.length, mates: mates.length, hurt: mates.filter(b => hpk(b) < 0.5).length },
@@ -5104,7 +5105,7 @@ function tacState() {
 /** Where the guild's objective is for the hero (a bot's way): the point to take, the cart, the gate, the 대장, the boss. */
 function heroGoal(W) {
   const G = A.G(), p = G.player;
-  const nearOf = l => l.slice().sort((a, b) => Math.hypot(a.x - p.tx, a.y - p.ty) - Math.hypot(b.x - p.tx, b.y - p.ty))[0];
+  const nearOf = l => l.slice().sort((a, b) => hypot(a.x - p.tx, a.y - p.ty) - hypot(b.x - p.tx, b.y - p.ty))[0];
   if (W.grand) return grandGoal(W);
   if (W.jaeng) {
     if (W.boss && W.boss.hp > 0) return [W.boss.tx, W.boss.ty + 2];
@@ -5174,10 +5175,10 @@ function commandOrders(W) {
   const spreadOn = (qs, x, y, kind, obj) => qs.forEach((q, i) => set(q, x + ((i % 3) - 1) * 1.4, y + (i > 2 ? 1 : -1) * 0.8, kind, obj));
   const all = squads.slice(), half = squads.filter((q, i) => i % 2 === 0), flankers = squads.filter(q => q.flank), rest = squads.filter(q => !q.flank);
   if (W.mode === 'capture') {
-    const P = W.plans && W.plans[0], byNear = W.flags.slice().sort((a, b) => Math.hypot(a.x - mine[0], a.y - mine[1]) - Math.hypot(b.x - mine[0], b.y - mine[1]));
+    const P = W.plans && W.plans[0], byNear = W.flags.slice().sort((a, b) => hypot(a.x - mine[0], a.y - mine[1]) - hypot(b.x - mine[0], b.y - mine[1]));
     // 돌격's point is the hero's to choose (2026-11-28): the one not ours it stands nearest (within 12 tiles), else the plan's.
-    const hp = A.G().player, heroAt = !A.G().dead && W.flags.filter(f => f.owner !== 0 && Math.hypot(f.x - hp.tx, f.y - hp.ty) <= 12)
-      .sort((a, b) => Math.hypot(a.x - hp.tx, a.y - hp.ty) - Math.hypot(b.x - hp.tx, b.y - hp.ty))[0];
+    const hp = A.G().player, heroAt = !A.G().dead && W.flags.filter(f => f.owner !== 0 && hypot(f.x - hp.tx, f.y - hp.ty) <= 12)
+      .sort((a, b) => hypot(a.x - hp.tx, a.y - hp.ty) - hypot(b.x - hp.tx, b.y - hp.ty))[0];
     const target = heroAt || (P && P.target && P.target.owner !== 0 && P.target) || byNear.find(f => f.owner !== 0) || byNear[byNear.length - 1];
     const owned = byNear.filter(f => f.owner === 0);
     if (c.kind === 'charge') spreadOn(all, target.x, target.y, 'capture');
@@ -5195,9 +5196,9 @@ function commandOrders(W) {
     else if (c.kind === 'hold') spreadOn(half, myC.home[0] + Math.sign(W.def.mid[0] - myC.home[0]) * 3, myC.home[1], 'defend');
     else if (c.kind === 'flank' && !thC.dead) {
       // Round the side: a point five tiles off the line from the middle to their 대장, then in.
-      const mx = W.def.mid[0], my = W.def.mid[1], dx = thC.tx - mx, dy = thC.ty - my, L = Math.hypot(dx, dy) || 1;
+      const mx = W.def.mid[0], my = W.def.mid[1], dx = thC.tx - mx, dy = thC.ty - my, L = hypot(dx, dy) || 1;
       flankers.forEach((q, i) => {
-        const near = Math.hypot(q.leader ? q.leader.tx - thC.tx : 99, q.leader ? q.leader.ty - thC.ty : 99) < 7;
+        const near = hypot(q.leader ? q.leader.tx - thC.tx : 99, q.leader ? q.leader.ty - thC.ty : 99) < 7;
         const s = i % 2 ? 1 : -1;
         if (near) set(q, thC.tx, thC.ty, 'assault', thC);
         else set(q, thC.tx - dx / L * 3 + (-dy / L) * 5 * s, thC.ty - dy / L * 3 + (dx / L) * 5 * s, 'assault', thC);
@@ -5289,7 +5290,7 @@ function capturePlan(W, team, set, squads) {
   const G = A.G(), T = W.teams[team], mine = T.spawn, them = 1 - team;
   const P = (W.plans = W.plans || [null, null])[team] || (W.plans[team] = { t: 0, target: null, flank: null, pushing: false, stagedAt: 0, nDef: 1, brokeT: 0, a: 0.5 });
   const a = P.a = aggression(W, team);
-  const byNear = W.flags.slice().sort((x, y) => Math.hypot(x.x - mine[0], x.y - mine[1]) - Math.hypot(y.x - mine[0], y.y - mine[1]));
+  const byNear = W.flags.slice().sort((x, y) => hypot(x.x - mine[0], x.y - mine[1]) - hypot(y.x - mine[0], y.y - mine[1]));
   const owned = byNear.filter(f => f.owner === team), notMine = byNear.filter(f => f.owner !== team);
   const foesAt = (f, r = 5) => countAt(W, f.x, f.y, r)[them];
   const friendsAt = (f, r = 5) => countAt(W, f.x, f.y, r)[team];
@@ -5298,7 +5299,7 @@ function capturePlan(W, team, set, squads) {
     P.nDef = !owned.length ? 0 : a > 0.75 ? 0 : a > 0.42 ? 1 : 2;
     let best = null, bs = 1e9;
     for (const f of notMine) {
-      const s = Math.hypot(f.x - mine[0], f.y - mine[1]) * 0.25 + foesAt(f, 6) * 1.5 - (f.owner === -1 ? 4 : 0) + (f === P.target ? -1 : 0);
+      const s = hypot(f.x - mine[0], f.y - mine[1]) * 0.25 + foesAt(f, 6) * 1.5 - (f.owner === -1 ? 4 : 0) + (f === P.target ? -1 : 0);
       if (s < bs) { bs = s; best = f; }
     }
     if (!best) best = byNear.slice().sort((x, y) => foesAt(y, 7) - foesAt(x, 7))[0] || byNear[byNear.length - 1];
@@ -5310,7 +5311,7 @@ function capturePlan(W, team, set, squads) {
   // of the time; a guild far ahead may keep to its own plan).
   const L = W.lead;
   if (team === 0 && L && L.on && L.objKind === 'flag' && !A.G().dead) {
-    const hf = W.flags.find(f => f.owner !== 0 && Math.hypot(f.x - G.player.tx, f.y - G.player.ty) <= 4);
+    const hf = W.flags.find(f => f.owner !== 0 && hypot(f.x - G.player.tx, f.y - G.player.ty) <= 4);
     if (hf && hf !== P.target && G.t - (P.heroT || -99) > 15 && Math.random() < 0.4 + 0.6 * a) {
       P.heroT = G.t;
       P.target = hf;
@@ -5342,7 +5343,7 @@ function capturePlan(W, team, set, squads) {
   // "standing about its camp").
   const es = W.teams[them].spawn;
   const guard = owned.filter(f => f !== byNear[0] || owned.length === 1 || foesAt(f, 9) > 0)
-    .sort((x, y) => (foesAt(y, 6) - foesAt(x, 6)) || (Math.hypot(x.x - es[0], x.y - es[1]) - Math.hypot(y.x - es[0], y.y - es[1])));
+    .sort((x, y) => (foesAt(y, 6) - foesAt(x, 6)) || (hypot(x.x - es[0], x.y - es[1]) - hypot(y.x - es[0], y.y - es[1])));
   const order = [0, 4, 3, 2, 1].map(i => squads[i]).filter(Boolean);
   const keepers = order.slice(0, Math.min(P.nDef, guard.length));
   const pushers = squads.filter(q => !keepers.includes(q));
@@ -5358,9 +5359,9 @@ function capturePlan(W, team, set, squads) {
   // Gather a few tiles short of the target, then go in together.
   const [sx, sy] = stagePoint(W, target, pushers, mine);
   const alivePush = pushers.flatMap(q => q.members.filter(m => (m.hero ? !G.dead : !m.dead)));
-  const close = alivePush.filter(m => Math.hypot(m.tx - target.x, m.ty - target.y) < 7).length;
+  const close = alivePush.filter(m => hypot(m.tx - target.x, m.ty - target.y) < 7).length;
   if (!P.pushing) {
-    const gathered = alivePush.filter(m => Math.hypot(m.tx - sx, m.ty - sy) <= 4.5 || Math.hypot(m.tx - target.x, m.ty - target.y) <= 5).length;
+    const gathered = alivePush.filter(m => hypot(m.tx - sx, m.ty - sy) <= 4.5 || hypot(m.tx - target.x, m.ty - target.y) <= 5).length;
     if (gathered >= Math.max(3, alivePush.length * (0.75 - 0.25 * a)) || G.t - P.stagedAt > 6 + 6 * (1 - a) || close >= alivePush.length * 0.6) {
       P.pushing = true;
       P.pushT = G.t;
@@ -5368,7 +5369,7 @@ function capturePlan(W, team, set, squads) {
     }
   } else if (G.t - P.pushT > 8) {
     // Broken: few of ours left by the point, many of theirs: back to gather.
-    const foes = foesAt(target, 5), ours = alivePush.filter(m => Math.hypot(m.tx - target.x, m.ty - target.y) <= 5).length;
+    const foes = foesAt(target, 5), ours = alivePush.filter(m => hypot(m.tx - target.x, m.ty - target.y) <= 5).length;
     if (ours <= 2 && foes >= 5 && target.owner !== team) {
       if (!P.brokeT) P.brokeT = G.t;
       if (G.t - P.brokeT > 3) {
@@ -5396,7 +5397,7 @@ function stagePoint(W, f, pushers, mine) {
   for (const q of pushers) for (const m of q.members) if (m.hero ? !G.dead : !m.dead) { cx += m.tx; cy += m.ty; n++; }
   if (!n) { cx = mine[0]; cy = mine[1]; n = 1; }
   cx /= n; cy /= n;
-  const dx = cx - f.x, dy = cy - f.y, L = Math.hypot(dx, dy) || 1, r = Math.min(6, L);
+  const dx = cx - f.x, dy = cy - f.y, L = hypot(dx, dy) || 1, r = Math.min(6, L);
   return snap(W, f.x + dx / L * r, f.y + dy / L * r);
 }
 function pushCall(W, pushers, target, P) {
@@ -5435,7 +5436,7 @@ function commanderPlan(W, team, set, squads, blob) {
     chat(W, ld, 'heroPoint', ['대장 쪽으로 갔어요! 다 같이 들어가요!', '지원 갑니다! 대장 점사!'], { every: 15, must: true, gap: 1.5, emo: 'ready' });
   }
   if (P.phase === 'gather') {
-    const there = alive.filter(m => Math.hypot(m.tx - mid[0], m.ty - mid[1]) < 6).length;
+    const there = alive.filter(m => hypot(m.tx - mid[0], m.ty - mid[1]) < 6).length;
     // Into their court only with the numbers or once the clock runs (a guild that went in
     // short-handed fed the other its kills).
     const up = W.alive[team].length - W.alive[1 - team].length;
@@ -5487,7 +5488,7 @@ function rushTick(W) {
   for (const e of R.open) {
     for (const t of teamsOf(W)) {
       if (t === e.team) continue;
-      for (const b of W.alive[t]) if (!b.gate && !b.troop && Math.hypot(b.tx - e.x, b.ty - e.y) <= RUSH.r) { e.seen.add(b); if (e.first === null) e.first = Math.round(W.t - e.t); }
+      for (const b of W.alive[t]) if (!b.gate && !b.troop && hypot(b.tx - e.x, b.ty - e.y) <= RUSH.r) { e.seen.add(b); if (e.first === null) e.first = Math.round(W.t - e.t); }
     }
     for (const s of RUSH.meas) if (e.at[s] === undefined && W.t - e.t >= s) e.at[s] = e.seen.size;
   }
@@ -5533,7 +5534,7 @@ function sqTag(q) {
 
 /** A way round from a to b: a point off the straight line, on the field's paths no more than 1.7 times the straight way. */
 function flankVia(W, a, b, team, side = 0) {
-  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = hypot(dx, dy);
   if (L < 12) return null;
   const cols = W.map.cols, fb = flowTo(W, b[0], b[1], team), ai = Math.round(a[1]) * cols + Math.round(a[0]), direct = fb[ai];
   if (!(direct > 0)) return null;
@@ -5562,7 +5563,7 @@ function ambushSpot(W, from, at, team) {
   const on = new Set(path.map(([x, y]) => y * W.map.cols + x));
   const k = Math.max(0, path.length - 1 - Math.round(rnd(6, 9)));
   const [cx, cy] = path[k], [nx, ny] = path[Math.min(path.length - 1, k + 2)];
-  const dx = nx - cx, dy = ny - cy, L = Math.hypot(dx, dy) || 1;
+  const dx = nx - cx, dy = ny - cy, L = hypot(dx, dy) || 1;
   let best = null, bs = -1e9;
   for (const s of [-1, 1]) for (const r of [2, 3, 4]) {
     const x = Math.round(cx - dy / L * s * r), y = Math.round(cy + dx / L * s * r);
@@ -5591,7 +5592,7 @@ function squadTactics(W, team) {
     const tac = q.tac;
     // ---- 재집결: ended once back to strength and mended about its point, or after half a minute
     if (tac && tac.kind === 'rally') {
-      const back = live.filter(m => !m.hero && Math.hypot(m.tx - tac.x, m.ty - tac.y) <= 5);
+      const back = live.filter(m => !m.hero && hypot(m.tx - tac.x, m.ty - tac.y) <= 5);
       const hp = back.length ? back.reduce((a, m) => a + hpk(m), 0) / back.length : 0;
       if ((back.length >= Math.ceil(n * 0.75) && hp >= 0.65) || G.t > tac.until) {
         q.tac = null;
@@ -5610,7 +5611,7 @@ function squadTactics(W, team) {
     const behindGate = W.mode === 'siege' && team !== W.attacker && !W.gateDown;
     if (!q.tac && c && !behindGate && W.t > 25 && W.phase !== 'final' && G.t >= (q.rallyCd || 0) && (live.length <= 1 ||
       (live.length <= Math.floor(n * 0.4) && foesBy() >= live.length + 1) || (live.length <= Math.ceil(n * 0.6) && foesBy() >= live.length + 3))) {
-      const L = Math.hypot(sp[0] - c[0], sp[1] - c[1]);
+      const L = hypot(sp[0] - c[0], sp[1] - c[1]);
       if (L > 12) {
         const k = Math.min(10, L - 6) / L, at = snap(W, c[0] + (sp[0] - c[0]) * k, c[1] + (sp[1] - c[1]) * k);
         q.tac = { kind: 'rally', x: at[0], y: at[1], at: G.t, until: G.t + 30 };
@@ -5635,7 +5636,7 @@ function squadTactics(W, team) {
     const o = q.order;
     if (!o || !c) { q.route = null; continue; }
     // ---- 우회: a far order is gone to round the side now and then (the hero's 우회: always)
-    const far = Math.hypot(o.x - c[0], o.y - c[1]);
+    const far = hypot(o.x - c[0], o.y - c[1]);
     const key = o.kind + ':' + (o.kind === 'pk' ? 't' + o.team : o.kind === 'boss' ? 'boss' : Math.round(o.x / 4) + ',' + Math.round(o.y / 4));
     if (q.route && (q.route.key !== key || G.t > q.route.until)) q.route = null;
     if (!q.route && far >= (q.flank === true ? FLANK_FAR_CALLED : FLANK_FAR) && q.routeKey !== key && o.kind !== 'follow' && o.kind !== 'defend' && !(W.mode === 'siege' && o.kind === 'gate') && !(W.grand && (o.kind === 'escort' || o.kind === 'altar' || o.kind === 'hunt'))) {
@@ -5654,7 +5655,7 @@ function squadTactics(W, team) {
     if (q.route && !q.route.done) {
       const R = q.route, ld = q.leader && !q.leader.dead ? q.leader : null;
       const at = ld ? [ld.tx, ld.ty] : c;
-      if (Math.hypot(at[0] - R.via[0], at[1] - R.via[1]) <= 3.5) { R.done = true; beh(W, 'flankIn'); }
+      if (hypot(at[0] - R.via[0], at[1] - R.via[1]) <= 3.5) { R.done = true; beh(W, 'flankIn'); }
       else q.order = { ...o, x: R.via[0], y: R.via[1], via: true, to: [o.x, o.y], face: [Math.sign(o.x - R.via[0]), Math.sign(o.y - R.via[1])] };
     }
   }
@@ -5670,7 +5671,7 @@ function squadTactics(W, team) {
       const o = q.order, guard = [o.x, o.y];
       let from = foeSpawn();
       let bd = 1e9;
-      for (const t of foeTeams) { const cc = centroid(W, t, null); if (cc) { const d = Math.hypot(cc[0] - guard[0], cc[1] - guard[1]); if (d > 8 && d < bd) { bd = d; from = cc; } } }
+      for (const t of foeTeams) { const cc = centroid(W, t, null); if (cc) { const d = hypot(cc[0] - guard[0], cc[1] - guard[1]); if (d > 8 && d < bd) { bd = d; from = cc; } } }
       const s = ambushSpot(W, from, guard, team);
       if (s) {
         q.tac = { kind: 'ambush', x: s.x, y: s.y, guard, at: G.t, until: G.t + 32, sprung: 0, face: [Math.sign(s.from[0] - s.x), Math.sign(s.from[1] - s.y)] };
@@ -5728,8 +5729,8 @@ function partyCasts(W, b) {
   // (Not a raid hero whose revives are spent: it lies till the raid is over.)
   if (b.team === 0 && b.role === 'healer' && G.dead && b.cd.r <= 0 && !W.heroOut) {
     const g = W.ghosts.find(x => x.b === W.hero);
-    if (g && Math.hypot(g.tx - b.tx, g.ty - b.ty) < (W.raid ? 7 : 6) && G.t - g.t > 1 + (b.lagK || 1) * 0.6 && (!W.raid || !G.over)) {
-      if (Math.hypot(g.tx - b.tx, g.ty - b.ty) > 3) { b.dest = snap(W, g.tx, g.ty); return true; }
+    if (g && hypot(g.tx - b.tx, g.ty - b.ty) < (W.raid ? 7 : 6) && G.t - g.t > 1 + (b.lagK || 1) * 0.6 && (!W.raid || !G.over)) {
+      if (hypot(g.tx - b.tx, g.ty - b.ty) > 3) { b.dest = snap(W, g.tx, g.ty); return true; }
       reviveHero(W, b, g);
       return true;
     }
@@ -5929,8 +5930,8 @@ function warPhase(W) {
 function finalPoint(W, prev) {
   if (W.mode === 'capture') {
     if (prev && prev.f) return prev;
-    const mid = W.flags.slice().sort((a, b) => Math.hypot(a.x - (W.teams[0].spawn[0] + W.teams[1].spawn[0]) / 2, a.y - (W.teams[0].spawn[1] + W.teams[1].spawn[1]) / 2)
-      - Math.hypot(b.x - (W.teams[0].spawn[0] + W.teams[1].spawn[0]) / 2, b.y - (W.teams[0].spawn[1] + W.teams[1].spawn[1]) / 2))[0];
+    const mid = W.flags.slice().sort((a, b) => hypot(a.x - (W.teams[0].spawn[0] + W.teams[1].spawn[0]) / 2, a.y - (W.teams[0].spawn[1] + W.teams[1].spawn[1]) / 2)
+      - hypot(b.x - (W.teams[0].spawn[0] + W.teams[1].spawn[0]) / 2, b.y - (W.teams[0].spawn[1] + W.teams[1].spawn[1]) / 2))[0];
     return { x: mid.x, y: mid.y, f: mid, name: `${mid.name} 거점` };
   }
   // 대장전: the middle of the court (at the leading side's 대장 the trailing guild ran into its
@@ -5950,7 +5951,7 @@ function spreadOrders(W, team, set, squads) {
   const G = A.G(), spots = roamSpots(W);
   if (!spots.length) return;
   const T = W.teams[team], es = W.teams[1 - team].spawn, ms = T.spawn;
-  const L = Math.hypot(es[0] - ms[0], es[1] - ms[1]) || 1;
+  const L = hypot(es[0] - ms[0], es[1] - ms[1]) || 1;
   // Spots on our half and the middle, more forward for the bold.
   const fwd = s => ((s[0] - ms[0]) * (es[0] - ms[0]) + (s[1] - ms[1]) * (es[1] - ms[1])) / L / L;
   const ok = spots.filter(s => fwd(s) > 0.1 && fwd(s) < 0.75);
@@ -6167,7 +6168,7 @@ function warRoles(W) {
       let best = null, bd = 1e9;
       for (const pk of W.packs) {
         if (pk.team !== team || pk.members.length >= WROLE.pack.max) continue;
-        const c = pk.c || [b.tx, b.ty], d = Math.hypot(c[0] - b.tx, c[1] - b.ty);
+        const c = pk.c || [b.tx, b.ty], d = hypot(c[0] - b.tx, c[1] - b.ty);
         if (d < bd) { bd = d; best = pk; }
       }
       const loose = free.filter(x => x.wrole === 'swarm' && !x.pack).length;
@@ -6199,13 +6200,13 @@ function packTick(W, pk) {
   pk.c = live.length ? [live.reduce((a, m) => a + m.tx, 0) / live.length, live.reduce((a, m) => a + m.ty, 0) / live.length] : null;
   if (!pk.c) { pk.phase = 'gather'; pk.t = G.t; return; }
   let t = packFoe(W, pk);
-  if (!t || Math.hypot(t.tx - pk.c[0], t.ty - pk.c[1]) > P.seek * 1.3) {
+  if (!t || hypot(t.tx - pk.c[0], t.ty - pk.c[1]) > P.seek * 1.3) {
     // The nearest 지존 of the other sides, one no other pack of ours is on if there is one.
     let best = null, bs = 1e9;
     for (const ft of teamsOf(W)) if (ft !== pk.team) for (const j of W.jz[ft] || []) {
       if (j.hero ? G.dead : !alive(j)) continue;
       if (unseenHid(j) || (campSafe(W) && inCamp(W, j))) continue;
-      const jj = j.hero ? W.hero : j, d = Math.hypot(jj.tx - pk.c[0], jj.ty - pk.c[1]);
+      const jj = j.hero ? W.hero : j, d = hypot(jj.tx - pk.c[0], jj.ty - pk.c[1]);
       if (d > P.seek) continue;
       const s = d + (W.packs.some(o => o !== pk && o.team === pk.team && o.target === j) ? 8 : 0);
       if (s < bs) { bs = s; best = j; }
@@ -6214,8 +6215,8 @@ function packTick(W, pk) {
     t = best;
   }
   if (!t) { pk.phase = 'gather'; return; }
-  const tt = t.hero ? W.hero : t, dc = Math.hypot(tt.tx - pk.c[0], tt.ty - pk.c[1]);
-  const spread = live.reduce((a, m) => Math.max(a, Math.hypot(m.tx - pk.c[0], m.ty - pk.c[1])), 0);
+  const tt = t.hero ? W.hero : t, dc = hypot(tt.tx - pk.c[0], tt.ty - pk.c[1]);
+  const spread = live.reduce((a, m) => Math.max(a, hypot(m.tx - pk.c[0], m.ty - pk.c[1])), 0);
   if (pk.phase === 'gather') {
     if ((live.length >= P.min && spread <= 4) || G.t - pk.t > P.gather || dc <= P.near) {
       pk.phase = dc <= P.near ? 'swarm' : 'sneak';
@@ -6226,7 +6227,7 @@ function packTick(W, pk) {
       packSay(W, pk, pk.via ? '@war.sneak' : '@war.swarm', t);
     }
   } else if (pk.phase === 'sneak') {
-    if (pk.via && Math.hypot(pk.via[0] - pk.c[0], pk.via[1] - pk.c[1]) < 3) pk.via = null;
+    if (pk.via && hypot(pk.via[0] - pk.c[0], pk.via[1] - pk.c[1]) < 3) pk.via = null;
     if (dc <= P.near) { pk.phase = 'swarm'; pk.t = G.t; packSay(W, pk, '@war.pin', t); }
   } else if (pk.phase === 'swarm') {
     if (dc > P.seek * 0.6) { pk.phase = 'sneak'; pk.via = null; }
@@ -6323,7 +6324,7 @@ function swarmThink(W, b, order) {
   if (!t) return false;
   const tt = t.hero ? W.hero : t;
   const near = nearest(W, b, b.kit.range + 0.5);
-  if (pk.phase === 'gather' || (pk.phase !== 'swarm' && Math.hypot(b.tx - pk.c[0], b.ty - pk.c[1]) > 7)) {
+  if (pk.phase === 'gather' || (pk.phase !== 'swarm' && hypot(b.tx - pk.c[0], b.ty - pk.c[1]) > 7)) {
     // to the pack (one risen at its camp walks back to it), striking only what is in reach
     if (near) act(W, b, near);
     b.dest = snap(W, Math.round(pk.c[0] + (b.fjx || 0)), Math.round(pk.c[1] + (b.fjy || 0)));
@@ -6394,7 +6395,7 @@ function medicRevive(W, b) {
       const f = x.b;
       if (f.team !== b.team || f.cmdr || f.troop || (x.raiser && x.raiser !== b && !x.raiser.dead)) continue;
       if (f.hero ? !G.dead || W.heroOut : !f.dead) continue;
-      const left = (f.hero ? W.heroBack : f.respawnAt) - G.t, d = Math.hypot(x.tx - b.tx, x.ty - b.ty);
+      const left = (f.hero ? W.heroBack : f.respawnAt) - G.t, d = hypot(x.tx - b.tx, x.ty - b.ty);
       if (d > WROLE.reviveR || left < d * 0.3 + 0.4) continue;
       const s = d - (f.jz || f.hero ? 6 : 0);
       if (s < bs) { bs = s; g = x; }
@@ -6406,7 +6407,7 @@ function medicRevive(W, b) {
     if (b.team === 0) chat(W, b, 'rezGo', '@war.rezGo', { every: 8, p: 0.8, ctx: { name: g.b.hero ? W.hero.name : g.b.name } });
     else if (d2(b, W.hero) < 12) talk(W, b, '@war.rezGo', { name: g.b.name });
   }
-  const f = g.b, d = Math.hypot(g.tx - b.tx, g.ty - b.ty);
+  const f = g.b, d = hypot(g.tx - b.tx, g.ty - b.ty);
   // (the fallen lies while it is being raised)
   const hold = G.t + RISE.raise + 0.6;
   if (f.hero) W.heroBack = Math.max(W.heroBack, Math.min(hold, G.t + 4)); else f.respawnAt = Math.max(f.respawnAt, hold);
@@ -7560,7 +7561,7 @@ function updateRaid(dt) {
   // 공대: the time the hero was in the fight (moved in the last three seconds, or by the boss,
   // where its spells reach), for its tier. Standing back at the camp is not.
   const pl = G.player, bs = W.boss;
-  if (!G.dead && (G.t - (W.movedT || 0) < 3 || (bs && !bs.dying && Math.hypot(bs.tx - pl.tx, bs.ty - pl.ty) <= 7))) W.activeT = (W.activeT || 0) + dt;
+  if (!G.dead && (G.t - (W.movedT || 0) < 3 || (bs && !bs.dying && hypot(bs.tx - pl.tx, bs.ty - pl.ty) <= 7))) W.activeT = (W.activeT || 0) + dt;
   heroRole(W, dt);
   if (G.dead && W.heroBack && G.t >= W.heroBack) heroUp(W);
   W.cmdT = (W.cmdT || 0) - dt;
@@ -7622,7 +7623,7 @@ function safeNear(W, b) {
         if (Math.abs(dx) + Math.abs(dy) !== r) continue;
         const x = b.tx + dx, y = b.ty + dy;
         if (!open(W, x, y) || W.danger.has(dk(x, y)) || !A.free(x, y)) continue;
-        const s = t ? Math.abs(Math.hypot(x - t.tx, y - t.ty) - reach * 0.8) : 0;
+        const s = t ? Math.abs(hypot(x - t.tx, y - t.ty) - reach * 0.8) : 0;
         if (s < bs) { bs = s; best = [x, y]; }
       }
     if (best) return best;
@@ -7701,7 +7702,7 @@ function thinkRaid(W, b) {
     let best = null, bd = 1e9;
     for (const e of W.alive[1]) {
       if (e.kind === 'boss') continue;
-      const d = Math.hypot(e.tx - order.x, e.ty - order.y) * 0.6 + d2(b, e);
+      const d = hypot(e.tx - order.x, e.ty - order.y) * 0.6 + d2(b, e);
       if (d < bd) { bd = d; best = e; }
     }
     t = best;
@@ -8304,7 +8305,7 @@ function taskStart(W, T, kind) {
     c.at = at;
     c.need = 4;
     // Five of the raid go to it (three must make it; the hero is the fourth).
-    const go = raiders.filter(m => m.role !== 'tank').sort((a, b) => Math.hypot(a.tx - at[0], a.ty - at[1]) - Math.hypot(b.tx - at[0], b.ty - at[1])).slice(0, 5);
+    const go = raiders.filter(m => m.role !== 'tank').sort((a, b) => hypot(a.tx - at[0], a.ty - at[1]) - hypot(b.tx - at[0], b.ty - at[1])).slice(0, 5);
     for (const m of go) m.taskGo = { at: snap(W, at[0] + pick([-1, 0, 1]), at[1] + pick([-1, 0, 1])), until: c.until };
   } else if (kind === 'spread') {
     c.need = 1;
@@ -8341,7 +8342,7 @@ function taskTick(W, T, dt) {
   } else if (k === 'berserk') {
     const e = c.on;
     if (!(e.hp > 0)) return taskEnd(W, T, true);
-    if (up && Math.hypot(e.tx - p.tx, e.ty - p.ty) <= 2.2) {
+    if (up && hypot(e.tx - p.tx, e.ty - p.ty) <= 2.2) {
       c.prog += dt;
       if (c.prog >= 2) {
         e.stun = Math.max(e.stun, 3);
@@ -8352,7 +8353,7 @@ function taskTick(W, T, dt) {
       }
     }
     if (left <= 0) {
-      raidPulse(W, 0.3, W.alive[0].filter(x => !x.hero && x.role === 'healer' && Math.hypot(x.tx - e.tx, x.ty - e.ty) <= 4));
+      raidPulse(W, 0.3, W.alive[0].filter(x => !x.hero && x.role === 'healer' && hypot(x.tx - e.tx, x.ty - e.ty) <= 4));
       return taskEnd(W, T, false);
     }
   } else if (k === 'focus') {
@@ -8429,7 +8430,7 @@ function taskTick(W, T, dt) {
       return taskEnd(W, T, ok);
     }
   } else if (k === 'soak') {
-    const [x, y] = c.at, inside = m => Math.hypot(m.tx - x, m.ty - y) <= 1.6;
+    const [x, y] = c.at, inside = m => hypot(m.tx - x, m.ty - y) <= 1.6;
     const heroIn = up && inside(p);
     const n = W.alive[0].filter(m => !m.hero && inside(m)).length + (heroIn ? 1 : 0);
     c.prog = n;
@@ -8598,7 +8599,7 @@ function rageBlast(bl) {
   if (!spots.length) return;
   bl.safe = spots;
   W.rageBlasts = (W.rageBlasts || 0) + 1;
-  const near = m => spots.reduce((b, q) => (Math.hypot(q[0] - m.tx, q[1] - m.ty) < Math.hypot(b[0] - m.tx, b[1] - m.ty) ? q : b), spots[0]);
+  const near = m => spots.reduce((b, q) => (hypot(q[0] - m.tx, q[1] - m.ty) < hypot(b[0] - m.tx, b[1] - m.ty) ? q : b), spots[0]);
   for (const m of W.alive[0]) {
     if (m.hero || m.dead || Math.random() > Math.min(0.95, (m.dodge || 0.6) + 0.15)) continue;
     const q = near(m);
@@ -9296,7 +9297,7 @@ function jaengTick(W, dt) {
   // turns it twice as fast.
   if (W.jphase !== 'gather') for (const s of W.seals) {
     const n = W.teamIds.map(() => 0);
-    for (const t of W.teamIds) for (const b of W.alive[t]) if (Math.hypot(b.tx - s.x, b.ty - s.y) <= 2.2) n[t] += (b.hero ? W.role : b.role) === 'support' ? 2 : 1;
+    for (const t of W.teamIds) for (const b of W.alive[t]) if (hypot(b.tx - s.x, b.ty - s.y) <= 2.2) n[t] += (b.hero ? W.role : b.role) === 'support' ? 2 : 1;
     const here = W.teamIds.filter(t => n[t] > 0);
     s.contest = here.length > 1;
     if (here.length !== 1) continue;
@@ -9304,14 +9305,14 @@ function jaengTick(W, dt) {
     if (s.owner === t) { s.prog = 1; s.cap = t; continue; }
     if (s.cap !== t) { s.prog = Math.max(0, s.prog - dt * 0.25 * n[t]); if (s.prog <= 0) { s.cap = t; if (s.owner >= 0) { s.owner = -1; } } continue; }
     s.prog = Math.min(1, s.prog + dt * 0.12 * n[t]);
-    for (const b of W.alive[t]) if (Math.hypot(b.tx - s.x, b.ty - s.y) <= 2.2) credit(b.hero ? W.hero : b, 'obj', dt * 2.5);
+    for (const b of W.alive[t]) if (hypot(b.tx - s.x, b.ty - s.y) <= 2.2) credit(b.hero ? W.hero : b, 'obj', dt * 2.5);
     if (s.prog >= 1) {
       const lost = s.owner;
       s.owner = t;
       rushNote(W, 'seal', s.x, s.y, t);
       s.takenT = W.t;
       s.takenBy = t;
-      for (const b of W.alive[t]) if (Math.hypot(b.tx - s.x, b.ty - s.y) <= 2.5) credit(b, 'obj', 25);
+      for (const b of W.alive[t]) if (hypot(b.tx - s.x, b.ty - s.y) <= 2.5) credit(b, 'obj', 25);
       W.feed.push({ t: G.t, a: W.teams[t].name, at: t, b: `봉인석(${s.name}) 점령`, bt: -1, gold: true });
       if (t === 0) A.banner(`봉인석(${s.name}) 점령!`);
       if (lost === 0) jaengCall(W, 0, 'sealLost', ['봉인 뺏겼어요ㅠ', `${s.name} 뺏김! 다시 가요`]);
@@ -9515,7 +9516,7 @@ function jshrineTick(W, dt) {
   if (s.state !== 'up') return;
   if (W.left < 5) { s.state = 'gone'; return; }
   const n = W.teamIds.map(() => 0);
-  for (const t of W.teamIds) for (const b of W.alive[t]) if (Math.hypot(b.tx - s.x, b.ty - s.y) <= JSHRINE.r) n[t] += 1;
+  for (const t of W.teamIds) for (const b of W.alive[t]) if (hypot(b.tx - s.x, b.ty - s.y) <= JSHRINE.r) n[t] += 1;
   const here = W.teamIds.filter(t => n[t] > 0);
   s.contest = here.length > 1;
   if (s.contest) return;
@@ -9536,7 +9537,7 @@ function jshrineTaken(W, team) {
   s.at = W.t + s.every;
   s.taken[team]++;
   const heroThere = team === 0 && heroIn(W, s.x, s.y, JSHRINE.r + 0.5);
-  for (const b of W.alive[team]) if (Math.hypot(b.tx - s.x, b.ty - s.y) <= JSHRINE.r + 0.5) credit(b.hero ? W.hero : b, 'obj', 25);
+  for (const b of W.alive[team]) if (hypot(b.tx - s.x, b.ty - s.y) <= JSHRINE.r + 0.5) credit(b.hero ? W.hero : b, 'obj', 25);
   W.feed.push({ t: G.t, a: W.teams[team].name, at: team, b: `${K.short} 신단 차지`, bt: -1, gold: true });
   A.say(`${W.teams[team].name} 문파가 ${K.name}을 차지했습니다! (+${JSHRINE.pts}점, ${Math.round(JSHRINE.buff * k)}초 ${K.desc})`, team === 0 ? 'sys' : 'warn');
   if (team === 0) A.banner(`${K.name} 획득! +${JSHRINE.pts}점, ${K.desc}`);
@@ -9555,7 +9556,7 @@ function jshrineOrders(W) {
     const pool = T.squads.filter(q => q !== W.hero.squad && !held.includes(q) && livingOf(q).length >= 2 && !(q.order && q.order.kind === 'regroup'));
     if (!pool.length) continue;
     const at = q => squadCentre(W, q) || T.spawn;
-    pool.sort((a, b) => Math.hypot(at(a)[0] - s.x, at(a)[1] - s.y) - Math.hypot(at(b)[0] - s.x, at(b)[1] - s.y));
+    pool.sort((a, b) => hypot(at(a)[0] - s.x, at(a)[1] - s.y) - hypot(at(b)[0] - s.x, at(b)[1] - s.y));
     jaengSet(W, team, pool[0], s.x, s.y, 'jshrine', {}, team === 0 && s.state === 'soon' ? `${pool[0].name || '한 분대'} 신단 먹으러 가요!` : null);
   }
 }
@@ -9619,7 +9620,7 @@ function jaengPlan(W, team, loud = false) {
   const toPk = (q, t, say) => { const c = centroid(W, t, boss) || W.teams[t].spawn; set(q, c[0], c[1], 'pk', { team: t }, say); };
   const others = W.teamIds.filter(t => t !== team);
   const name = t => W.teams[t].name;
-  const nearSeals = W.seals.slice().sort((a, b) => Math.hypot(a.x - sp[0], a.y - sp[1]) - Math.hypot(b.x - sp[0], b.y - sp[1]));
+  const nearSeals = W.seals.slice().sort((a, b) => hypot(a.x - sp[0], a.y - sp[1]) - hypot(b.x - sp[0], b.y - sp[1]));
   const standing = W.alive[team].length;
   // The hero's own call holds its squad (and the first) while it lasts.
   const hc = team === 0 && W.heroCmd && W.heroCmd.until > G.t ? W.heroCmd : null;
@@ -10051,7 +10052,7 @@ function heroCommand(kind) {
   const others = W.teamIds.filter(t => t !== 0);
   const target = others.reduce((a, t) => (share15(W, t) + W.score[t] / 5000 > share15(W, a) + W.score[a] / 5000 ? t : a));
   const p = G.player;
-  const seal = W.seals.filter(s => s.owner !== 0).sort((a, b) => Math.hypot(a.x - p.tx, a.y - p.ty) - Math.hypot(b.x - p.tx, b.y - p.ty))[0];
+  const seal = W.seals.filter(s => s.owner !== 0).sort((a, b) => hypot(a.x - p.tx, a.y - p.ty) - hypot(b.x - p.tx, b.y - p.ty))[0];
   const label = { boss: '보스 집중', pk: `견제(${W.teams[target].name})`, seal: '봉인', shrine: `신단(${kind === 'shrine' ? SHRINE_KINDS[js.kind].short : ''})` }[kind];
   W.heroCmd = { kind: kind === 'boss' && !W.boss ? 'seal' : kind, team: target, seal, until: G.t + 20, label };
   if (W.diag) W.diag.heroCmds = (W.diag.heroCmds || 0) + 1;
@@ -10242,7 +10243,7 @@ function portalWay(W, o) {
     return { x: Math.round((g.x0 + g.x1) / 2), y: g.y1, via: g.dead ? '정전 입구' : `${g.name} (부숴서 정전으로)` };
   }
   let best = null;
-  for (const [x, y] of GRAND_MAP.hallOut) if (!best || Math.hypot(x - p.tx, y - p.ty) < Math.hypot(best.x - p.tx, best.y - p.ty)) best = { x, y, via: '출구' };
+  for (const [x, y] of GRAND_MAP.hallOut) if (!best || hypot(x - p.tx, y - p.ty) < hypot(best.x - p.tx, best.y - p.ty)) best = { x, y, via: '출구' };
   return best || o;
 }
 /** Where the hall begins on the 'grandhall' field (its x in tiles). */
@@ -10420,7 +10421,7 @@ function grandGateBreak(W, by, g, quiet = false) {
   A.say(`${by ? by.name + '의 일격에 ' : ''}${g.name}이 무너졌습니다!${who ? ` ${who}가 정전 안으로 들어갑니다.` : ''}`, team === 0 ? 'sys' : 'warn');
   if (A.M().fx.h_kill) A.addFx('h_kill', g.x, g.y - 40, { scale: 1.6 });
   A.audio().play('kill');
-  if (Math.hypot(G.player.tx - g.tx, G.player.ty - g.ty) < 14) G.shake = 0.35;
+  if (hypot(G.player.tx - g.tx, G.player.ty - g.ty) < 14) G.shake = 0.35;
   if (first) {
     // 수문 연쇄 개방: the others give way GRAND.allOpen s after the first, and the treasure wakes then, at the spot farthest
     // from the first gate: its breakers are inside first, no more (with one gate down the guild that broke it held the altar
@@ -10444,7 +10445,7 @@ function relicAt(W) {
 }
 /** A guild's own carrier, or null. */
 function carrierOf(W, team) { const b = relicBy(W); return b && b.team === team ? b : null; }
-function inAltar(W, x, y, r = GRAND.altarR) { return Math.hypot(x - W.altar[0], y - W.altar[1]) <= r; }
+function inAltar(W, x, y, r = GRAND.altarR) { return hypot(x - W.altar[0], y - W.altar[1]) <= r; }
 /** The treasure wakes at one of its spots (not the last one; the first by the gate that fell, the nearest of the far ones). */
 function relicWake(W, gate) {
   const R = W.relic, spots = GRAND_MAP.relics.map(([x, y]) => snap(W, x, y));
@@ -10552,7 +10553,7 @@ function grandCall(W, team, key, lines) {
 /** Who stands within r of (x, y), counted by guild (the hero with its own). */
 function grandNear(W, x, y, r) {
   const n = W.teamIds.map(() => 0);
-  for (const t of W.teamIds) for (const b of W.alive[t]) if (!b.gate && Math.hypot(b.tx - x, b.ty - y) <= r) n[t]++;
+  for (const t of W.teamIds) for (const b of W.alive[t]) if (!b.gate && hypot(b.tx - x, b.ty - y) <= r) n[t]++;
   return n;
 }
 
@@ -10590,7 +10591,7 @@ function grandTick(W, dt) {
       if (R.prog >= 1) {
         // The hero first when it stands there; else the nearest of the guild.
         let by = heroOn ? W.hero : null, bd = 9;
-        if (!by) for (const b of W.alive[t]) { if (b.gate || b.hero) continue; const d = Math.hypot(b.tx - R.x, b.ty - R.y); if (d <= 1.2 && d < bd) { bd = d; by = b; } }
+        if (!by) for (const b of W.alive[t]) { if (b.gate || b.hero) continue; const d = hypot(b.tx - R.x, b.ty - R.y); if (d <= 1.2 && d < bd) { bd = d; by = b; } }
         if (by) relicTake(W, by, 'pick');
       }
     } else if (here.length > 1) { R.at = W.t; R.contest = true; }
@@ -10634,7 +10635,7 @@ function grandTick(W, dt) {
       R.steal += dt / GRAND.stealSec * (1 + 0.15 * Math.min(4, n[t] - 1)) * share * (heroOn ? 1.3 * heroRelicK(W) : 1) * (1 + gk(W, 'banner', t));
       if (R.steal >= 1) {
         let by = heroOn ? W.hero : null, bd = 9;
-        if (!by) for (const b of W.alive[t]) { if (b.gate || b.hero) continue; const d = Math.hypot(b.tx - W.altar[0], b.ty - W.altar[1]); if (d <= GRAND.altarR && d < bd) { bd = d; by = b; } }
+        if (!by) for (const b of W.alive[t]) { if (b.gate || b.hero) continue; const d = hypot(b.tx - W.altar[0], b.ty - W.altar[1]); if (d <= GRAND.altarR && d < bd) { bd = d; by = b; } }
         if (by) relicTake(W, by, 'steal');
       }
     } else R.steal = Math.max(0, R.steal - dt * 0.5);
@@ -10693,7 +10694,7 @@ function grandCentroid(W, t, near = null, r = 12) {
   let n = 0, x = 0, y = 0;
   for (const b of W.alive[t]) {
     if (b.gate || inCamp(W, b)) continue;
-    if (near && Math.hypot(b.tx - near[0], b.ty - near[1]) > r) continue;
+    if (near && hypot(b.tx - near[0], b.ty - near[1]) > r) continue;
     x += b.tx; y += b.ty; n++;
   }
   return n ? [Math.round(x / n), Math.round(y / n), n] : null;
@@ -10795,12 +10796,12 @@ function grandPlanFree(W, team, P, set) {
     return;
   }
   if (R.state === 'carried') {
-    const ct = R.team, far = Math.hypot(sp[0] - at[0], sp[1] - at[1]);
+    const ct = R.team, far = hypot(sp[0] - at[0], sp[1] - at[1]);
     // 어부지리: another guild (not the carrier's) all over the carrier while we are far: the ring instead.
     const others = W.teamIds.filter(t => t !== team && t !== ct);
     const busy = others.find(t => countNear(W, t, at[0], at[1], 5) >= 4);
     const ours = grandCentroid(W, team);
-    const dOurs = ours ? Math.hypot(ours[0] - at[0], ours[1] - at[1]) : far;
+    const dOurs = ours ? hypot(ours[0] - at[0], ours[1] - at[1]) : far;
     if (busy !== undefined && dOurs > 14) {
       W.stat.vulture++;
       for (const q of sqs) set(q, A2[0] + (q.id - 1) * 2, A2[1] + 3, 'stage', {}, q === sqs[0] ? `${name(busy)}이 운반자 잡는 중! 우린 단상 앞에서 기다려요` : null);
@@ -10822,7 +10823,7 @@ function grandPlanFree(W, team, P, set) {
       if (t === team) continue;
       const c = grandCentroid(W, t, A2, 16);
       if (!c) continue;
-      const d = Math.hypot(c[0] - A2[0], c[1] - A2[1]);
+      const d = hypot(c[0] - A2[0], c[1] - A2[1]);
       if (d > GRAND.altarR + 1 && d < bd) { bd = d; best = [c, t]; }
     }
     if (best) set(sqs[2], best[0][0], best[0][1], 'clash', { team: best[1] }, `${name(best[1])} 올라와요! 3분대 앞에서 끊어요!`);
@@ -10834,7 +10835,7 @@ function grandPlanFree(W, team, P, set) {
   const brawl = others.find(t => countNear(W, t, A2[0], A2[1], 4) >= 4);
   const ours = grandCentroid(W, team, A2, 30);
   const ownerIn = countNear(W, o, A2[0], A2[1], GRAND.altarR);
-  if (brawl !== undefined && ownerIn >= 5 && (!ours || Math.hypot(ours[0] - A2[0], ours[1] - A2[1]) > 7)) {
+  if (brawl !== undefined && ownerIn >= 5 && (!ours || hypot(ours[0] - A2[0], ours[1] - A2[1]) > 7)) {
     W.stat.vulture++;
     for (const q of sqs) set(q, A2[0] + (q.id - 1) * 3, A2[1] + 7, 'stage', {}, q === sqs[0] ? `${name(brawl)}이 ${name(o)}랑 싸우는 중! 계단 앞에서 기다렸다 들어가요` : null);
     return;
@@ -10882,14 +10883,14 @@ function thinkGrand(W, b) {
     }
   }
   // Another guild's altar: those sent there strike its keepers in the ring first (3차: they came and stood about it).
-  if (R.state === 'altar' && R.owner !== b.team && order.kind === 'altar' && b.role !== 'healer' && Math.hypot(b.tx - W.altar[0], b.ty - W.altar[1]) <= 9) {
+  if (R.state === 'altar' && R.owner !== b.team && order.kind === 'altar' && b.role !== 'healer' && hypot(b.tx - W.altar[0], b.ty - W.altar[1]) <= 9) {
     let t = null, td = 9;
     for (const e of W.alive[R.owner]) { if (e.gate || unseenHid(e) || !inAltar(W, e.tx, e.ty, GRAND.altarR + 0.5)) continue; const d = d2(b, e); if (d < td) { td = d; t = e; } }
     if (t) return partStrike(W, b, t, 'ring');
   }
   // The treasure on the ground beside it: on to it (two of a guild at most).
-  if (R.state === 'ground' && b.role !== 'healer' && Math.hypot(b.tx - R.x, b.ty - R.y) <= (order.kind === 'relic' ? 7 : 3)) {
-    const mine = W.alive[b.team].filter(m => !m.hero && m !== b && Math.hypot(m.tx - R.x, m.ty - R.y) <= 1.2).length;
+  if (R.state === 'ground' && b.role !== 'healer' && hypot(b.tx - R.x, b.ty - R.y) <= (order.kind === 'relic' ? 7 : 3)) {
+    const mine = W.alive[b.team].filter(m => !m.hero && m !== b && hypot(m.tx - R.x, m.ty - R.y) <= 1.2).length;
     if (mine < 2) {
       b.dest = [R.x, R.y];
       const t = nearest(W, b, b.kit.range + 0.5);
@@ -10936,7 +10937,7 @@ function grandGoal(W) {
   return W.altar || [G.player.tx, G.player.ty];
 }
 function grandObjective(W) {
-  const G = A.G(), p = G.player, R = W.relic, near = (x, y, r) => Math.hypot(p.tx - x, p.ty - y) <= r;
+  const G = A.G(), p = G.player, R = W.relic, near = (x, y, r) => hypot(p.tx - x, p.ty - y) <= r;
   if (R.state === 'ground' && near(R.x, R.y, 5)) return { x: R.x, y: R.y, kind: 'flag' };
   if (R.state === 'altar' && R.owner !== 0 && near(W.altar[0], W.altar[1], 5)) return { x: W.altar[0], y: W.altar[1], kind: 'flag' };
   if (R.by === W.hero) return { x: W.altar[0], y: W.altar[1], kind: 'flag' };
@@ -10947,7 +10948,7 @@ function grandObjective(W) {
 function grandHold(W, b) {
   const R = W.relic, x = b.tx, y = b.ty;
   if (R.state === 'carried' && R.by === (b.hero ? W.hero : b)) return { x, y, r: inAltar(W, x, y) ? GRAND.altarR : 0.5 };
-  if (R.state === 'ground' && Math.hypot(x - R.x, y - R.y) <= 1.2) return { x: R.x, y: R.y, r: 1.2 };
+  if (R.state === 'ground' && hypot(x - R.x, y - R.y) <= 1.2) return { x: R.x, y: R.y, r: 1.2 };
   if ((R.state === 'altar' || R.state === 'carried') && inAltar(W, x, y)) return { x: W.altar[0], y: W.altar[1], r: GRAND.altarR };
   return null;
 }
@@ -11416,7 +11417,7 @@ function drawGround() {
     ctx.fillStyle = blink ? 'rgba(230,30,20,0.45)' : 'rgba(230,30,20,0.25)';
     for (let x = w.x - w.r; x <= w.x + w.r; x++)
       for (let y = w.y - w.r; y <= w.y + w.r; y++)
-        if (Math.hypot(x - w.x, y - w.y) <= w.r) ctx.fillRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
+        if (hypot(x - w.x, y - w.y) <= w.r) ctx.fillRect(x * TILE + 1, y * TILE + 1, TILE - 2, TILE - 2);
     ctx.restore();
   }
   if (W.cart) {
@@ -12495,7 +12496,7 @@ function hud() {
   const near = !W.raid && W.teams.find(t => t.cmd && t.cmd.wind && d2(t.cmd, W.hero) < 8);
   if (near) {
     const k = 0.25 + 0.2 * Math.sin(G.t * 20);
-    const gr = ctx.createRadialGradient(cw / 2, ch / 2, ch * 0.3, cw / 2, ch / 2, Math.hypot(cw, ch) / 2);
+    const gr = ctx.createRadialGradient(cw / 2, ch / 2, ch * 0.3, cw / 2, ch / 2, hypot(cw, ch) / 2);
     gr.addColorStop(0, 'rgba(160,0,0,0)');
     gr.addColorStop(1, `rgba(220,20,10,${k})`);
     ctx.fillStyle = gr;
@@ -12693,7 +12694,7 @@ function endgameTick(W, dt) {
 function shrineSpot(W) {
   const list = SHRINE_SPOTS[W.def.map || W.def.id] || [W.def.mid || W.teams[0].spawn];
   let spots = list;
-  if (W.mode === 'escort' && W.cart) spots = list.slice().sort((a, b) => Math.hypot(a[0] - W.cart.tx, a[1] - W.cart.ty) - Math.hypot(b[0] - W.cart.tx, b[1] - W.cart.ty)).slice(0, 2);
+  if (W.mode === 'escort' && W.cart) spots = list.slice().sort((a, b) => hypot(a[0] - W.cart.tx, a[1] - W.cart.ty) - hypot(b[0] - W.cart.tx, b[1] - W.cart.ty)).slice(0, 2);
   const s = W.shrine, pool = spots.filter(p => !(s.last && Math.abs(p[0] - s.last[0]) + Math.abs(p[1] - s.last[1]) < 3));
   return snap(W, ...pick(pool.length ? pool : spots));
 }
@@ -12735,7 +12736,7 @@ function shrineTaken(W, team) {
   s.at = W.t + s.every;
   s.taken[team]++;
   const heroThere = team === 0 && heroIn(W, s.x, s.y, SHRINE.r + 0.5);
-  for (const b of W.alive[team]) if (!b.gate && Math.hypot(b.tx - s.x, b.ty - s.y) <= SHRINE.r + 0.5) credit(b, 'obj', 30);
+  for (const b of W.alive[team]) if (!b.gate && hypot(b.tx - s.x, b.ty - s.y) <= SHRINE.r + 0.5) credit(b, 'obj', 30);
   A.say(`${W.teams[team].name} 문파가 ${K.name}을 차지했습니다! (${Math.round(SHRINE.buff * k)}초 ${K.desc})`, team === 0 ? 'sys' : 'warn');
   if (team === 0) A.banner(`${K.name} 획득! ${K.desc}`);
   A.audio().play(team === 0 ? 'levelup' : 'click');
@@ -12752,7 +12753,7 @@ function shrineOrders(W) {
     const pool = T.squads.filter(q => q !== W.hero.squad && livingOf(q).length >= 2 && !(q.tac && q.tac.kind === 'rally'));
     if (!pool.length) continue;
     const at = q => squadCentre(W, q) || T.spawn;
-    pool.sort((a, b) => Math.hypot(at(a)[0] - s.x, at(a)[1] - s.y) - Math.hypot(at(b)[0] - s.x, at(b)[1] - s.y));
+    pool.sort((a, b) => hypot(at(a)[0] - s.x, at(a)[1] - s.y) - hypot(at(b)[0] - s.x, at(b)[1] - s.y));
     const gap = progressNow(W) * (team === 0 ? 1 : -1);
     // 거점 쟁탈 (4차): the other side a quarter of the way to taking it: two squads (three of a large guild) go at it.
     const losing = rushOn() && (team === 0 ? s.prog > 0.25 : s.prog < -0.25);
@@ -12788,9 +12789,9 @@ function ramTick(W, dt) {
   // (and the defence's archers and casters on the wall, once it is at the gate: 1.5% a second each, three at most — the
   // close-in seldom came out to it, and a ram at the gate went unburnt to the end, 11~18 blows: balance runs)
   const atGate = r.i >= r.path.length - 3;
-  const wall = atGate ? Math.min(3, W.alive[def].filter(b => !b.gate && !b.troop && !b.hero && b.kit && b.kit.range > 1 && Math.hypot(b.tx - r.tx, b.ty - r.ty) <= 7).length) : 0;
+  const wall = atGate ? Math.min(3, W.alive[def].filter(b => !b.gate && !b.troop && !b.hero && b.kit && b.kit.range > 1 && hypot(b.tx - r.tx, b.ty - r.ty) <= 7).length) : 0;
   const burn = (Math.min(5, nd + heroDef) * 4 + wall * 1.5) * dt / (r.k > 1 ? 1.2 : 1) * (1 + gk(W, 'ram', def));
-  if (burn > 0) { r.hp -= burn; r.flash = 0.1; for (const b of W.alive[def]) if (!b.gate && Math.hypot(b.tx - r.tx, b.ty - r.ty) <= R) credit(b, 'obj', dt * 2); }
+  if (burn > 0) { r.hp -= burn; r.flash = 0.1; for (const b of W.alive[def]) if (!b.gate && hypot(b.tx - r.tx, b.ty - r.ty) <= R) credit(b, 'obj', dt * 2); }
   if (r.hp <= 0) {
     r.state = 'wait'; r.at = W.t + Math.round(50 / r.k); r.i = 0; r.downs++; ramPos(W);
     A.say(`${W.teams[def].name} 문파가 충차를 불태웠습니다! (${Math.round(50 / r.k)}초 뒤 다시)`, def === 0 ? 'sys' : 'warn');
@@ -12806,7 +12807,7 @@ function ramTick(W, dt) {
     if (lead > 0) {
       r.i = Math.min(r.path.length - 1, r.i + 0.55 * (1 + 0.1 * Math.min(3, lead - 1)) * dt);
       r.moving = true;
-      for (const b of W.alive[att]) if (!b.gate && Math.hypot(b.tx - r.tx, b.ty - r.ty) <= R) credit(b, 'obj', dt * 1.5);
+      for (const b of W.alive[att]) if (!b.gate && hypot(b.tx - r.tx, b.ty - r.ty) <= R) credit(b, 'obj', dt * 1.5);
     }
     ramPos(W);
     return;
@@ -12820,7 +12821,7 @@ function ramTick(W, dt) {
     W.gate.hp -= d;
     r.gateDmg += d / W.gate.maxHp;
     W.gate.flash = 0.15;
-    if (Math.hypot(G.player.tx - r.tx, G.player.ty - r.ty) < 10) G.shake = Math.max(G.shake || 0, 0.15);
+    if (hypot(G.player.tx - r.tx, G.player.ty - r.ty) < 10) G.shake = Math.max(G.shake || 0, 0.15);
     A.audio().play('war_hit');
     if (r.hits === 1) r.reached = (r.reached || 0) + 1; // (리그 주간 목표 '충차를 성문에 붙이기')
     if (r.hits === 1) { A.say(`충차가 성문을 들이받습니다! (4초마다 성문 −${(2 * r.k).toFixed(1)}%)`, att === 0 ? 'sys' : 'warn'); moment(W, '충차가 성문을 들이받음', att, { kind: 'ramGate' }); }
@@ -13535,7 +13536,7 @@ function awayFrom(W, b, t, r) {
     for (let k = r; k >= 1; k--) {
       const x = b.tx + dx * k, y = b.ty + dy * k;
       if (!open(W, x, y, b.team)) continue;
-      const d = Math.hypot(x - t.tx, y - t.ty);
+      const d = hypot(x - t.tx, y - t.ty);
       if (d > bd) { bd = d; best = [x, y]; }
       break;
     }
@@ -13615,7 +13616,7 @@ function muhanWatchTick(W, dt) {
     const w = W.mhWatch[i];
     w.poseT = Math.max(0, w.poseT - dt);
     if (!w.path.length) { if (w.moving) { w.moving = false; if (w.out) { W.mhWatch.splice(i, 1); continue; } watchFace(w); } continue; }
-    const [gx, gy] = tilePx(w.path[0]), dx = gx - w.x, dy = gy - w.y, d = Math.hypot(dx, dy), step = 72 * dt;
+    const [gx, gy] = tilePx(w.path[0]), dx = gx - w.x, dy = gy - w.y, d = hypot(dx, dy), step = 72 * dt;
     w.moving = true;
     w.walkT += dt * 1000;
     if (Math.abs(dx) > Math.abs(dy)) { w.fdx = Math.sign(dx); w.fdy = 0; } else { w.fdx = 0; w.fdy = Math.sign(dy); }
