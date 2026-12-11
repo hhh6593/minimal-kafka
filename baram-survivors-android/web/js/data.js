@@ -2860,22 +2860,34 @@ export const RAIDS = [
     intro: '천축 깊은 곳 맨 끝, 모래에 묻힌 집회장. 시바의 목을 감던 뱀왕 바수키가 깨어나 할라할라 독을 뿜는다. 가장 깊은 레이드' },
 ];
 // 괴력난신 (today's weekly co-op beast hunt): one 괴수 a week, in turn, its ★ cards for the
-// collection (game.js). The week is counted from a fixed Monday, so it turns over on Mondays.
+// collection (game.js). The week is counted from a fixed Monday, so it turns over on Mondays at local midnight
+// (as muhanreward.js's weekKey: util.js; it was UTC midnight before — 09:00 Monday in Korea).
 export const GWOE_BEASTS = [
   ['saryeong', '사령웅', '3074'], ['josajang', '조사장', '10013'], ['bihyeong', '비형랑', '4006'], ['heukhwa', '흑화랑', '3074'],
   ['ogutai', '오구타이', '10013'], ['kurakan', '쿠라칸', '12046'], ['garuda', '가루다', '2037'], ['ganesha', '가네샤', '2037'],
   ['dohwa', '도화랑', '3074'], ['sadaham', '사다함', '4006'], ['jinmyo', '진묘수', '12046'],
 ];
 export function gwoeWeek(now = Date.now()) {
-  return Math.floor((now - Date.UTC(2024, 0, 1)) / (7 * 864e5));
+  const d = new Date(now); // (whole local days since Monday 2024-01-01: no daylight-saving hour can tip it)
+  return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2024, 0, 1)) / (7 * 864e5));
 }
-const [gKey, gName, gHit] = GWOE_BEASTS[gwoeWeek() % GWOE_BEASTS.length];
+// This week's 괴수, read when asked (not once at load: a game left open over Monday gets the new one). A beast's boss
+// is made once and kept (setform.js dresses it in place).
+const GWOE_BOSS = {};
+let gwoeAt = -1e15, gwoeCur = null;
+function gwoeNow() {
+  const t = Date.now();
+  if (t - gwoeAt < 60e3 && t >= gwoeAt) return gwoeCur;
+  gwoeAt = t;
+  const [key, name, hit] = GWOE_BEASTS[((gwoeWeek(t) % GWOE_BEASTS.length) + GWOE_BEASTS.length) % GWOE_BEASTS.length];
+  return (gwoeCur = GWOE_BOSS[key] || (GWOE_BOSS[key] = { name, boss: { id: hit, name, scale: 1.2, beast: key } }));
+}
 RAIDS.push({ id: 'raid_gwoe', arena: 'greatwall', /* (레이드 기믹 2026-12-05: 제 땅) */ v2: true, gwoe: true, bgm: 'bs_suhwa', raid: true, title: '이번 주의 괴수',
   lines: {'enter': '크르르… 신력을 탐하는 자들이 또 왔구나.', 'p1': '괴수의 피가 끓는다!', 'p2': '이제 진짜 모습을 보여 주마!', 'summon': ['따르는 것들아, 덮쳐라!', '괴수의 무리여!'], 'kill': ['약하다, 약해!', '하나 쓰러졌다!'], 'killHealer': '치유하던 자부터 먹어 치웠다!', 'low': '이 힘이… 빠져나간다…', 'enrage': '모조리 찢어 주마!', 'death': '내 신력을… 가져가라…'},
-  name: `괴력난신: ${gName}`, lv: '파티', terrain: 'cave', level: 14, open: 'royal',
-  monsters: ['3066', '3067', '3068', '12026', '12039', '9014'], boss: { id: gHit, name: gName, scale: 1.2, beast: gKey },
+  get name() { return `괴력난신: ${gwoeNow().name}`; }, lv: '파티', terrain: 'cave', level: 14, open: 'royal',
+  monsters: ['3066', '3067', '3068', '12026', '12039', '9014'], get boss() { return gwoeNow().boss; },
   patterns: ['stomp', 'ring', 'cross', 'meteor'], patterns1: ['pounce'], patterns2: ['ward'], fx: '140',
-  intro: `이번 주의 괴수 ${gName}. 쓰러뜨리면 ${gName}의 ★ 효과 카드를 얻는다(주 3번, 월요일에 바뀜)` });
+  get intro() { const n = gwoeNow().name; return `이번 주의 괴수 ${n}. 쓰러뜨리면 ${n}의 ★ 효과 카드를 얻는다(주 3번, 월요일에 바뀜)`; } });
 
 // The ladder in order of strength, whatever order they were written in.
 RAIDS.sort((a, b) => a.level - b.level);

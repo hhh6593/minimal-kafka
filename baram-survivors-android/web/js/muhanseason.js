@@ -25,6 +25,7 @@
 
 import { MR, mrAdvance, mrRanks, mrRankMap, mrOnline, mrGet, mrNews, mulberry } from './muhanrank.js';
 import { TITLE_FX, TITLE_LOOK } from './titles.js';
+import { dayKey, josa, particle } from './util.js';
 
 export const MHS = { season: 4 * MR.week, keep: 0.5, maxCatch: 6, hofMax: 24, pedTop: 7 };
 // 시즌 보상 by the hero's best class final rank: [rank up to, keys, title (N: the season), the 칭호's look, 발밑 빛, 승리 동작]
@@ -113,6 +114,11 @@ function st() {
   if (!S.on || typeof S.on !== 'object') S.on = {};
   if (!S.tourDone || typeof S.tourDone !== 'object') S.tourDone = {};
   if (!S.splates || typeof S.splates !== 'object') S.splates = {};
+  if (S.dk !== 2) { // (once: the weekend keys of an old save, unpadded, as weekendKey now writes them)
+    S.dk = 2;
+    for (const k of Object.keys(S.tourDone)) { const p = padKey(k); if (p !== k) { S.tourDone[p] = Object.assign(S.tourDone[p] || {}, S.tourDone[k]); delete S.tourDone[k]; } }
+    if (S.tour && S.tour.wk) S.tour.wk = padKey(S.tour.wk);
+  }
   return S;
 }
 const soft = (h, k = MHS.keep) => Math.max(1000, Math.round(1000 + (h - 1000) * k));
@@ -232,8 +238,10 @@ function weekendKey(now = Date.now()) {
   const d = new Date(now), day = d.getDay();
   if (day !== 6 && day !== 0) return null;
   const s = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (day === 0 ? 1 : 0));
-  return `${s.getFullYear()}-${s.getMonth() + 1}-${s.getDate()}`;
+  return dayKey(s);
 }
+/** An old save's weekend key ('2026-1-3', before util.js's dayKey) as dayKey writes it ('2026-01-03'). */
+const padKey = k => String(k).replace(/^(\d+)-(\d+)-(\d+)$/, (_, y, m, d) => `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`);
 function nextWeekend(now = Date.now()) {
   const d = new Date(now), s = new Date(d.getFullYear(), d.getMonth(), d.getDate() + ((6 - d.getDay() + 7) % 7));
   return s.getTime();
@@ -243,7 +251,7 @@ function tourEnter(cls) {
   const S = st(), B = A.board(), now = Date.now(), wk = weekendKey(now);
   if (!wk) return '주말 토너먼트는 토요일과 일요일에만 열립니다.';
   if (S.tour && !S.tour.done) return '진행 중인 토너먼트가 있습니다.';
-  if ((S.tourDone[wk] || {})[cls]) return `이번 주말에는 ${A.clsName(cls)}(으)로 이미 참가했습니다. 다른 직업으로는 참가할 수 있습니다.`;
+  if ((S.tourDone[wk] || {})[cls]) return `이번 주말에는 ${josa(A.clsName(cls), '으로')} 이미 참가했습니다. 다른 직업으로는 참가할 수 있습니다.`;
   const take = new Set(), pool = [];
   for (const e of mrOnline(B, now).sort((a, b) => b.h - a.h)) if (pool.length < 7) { pool.push(e); take.add(e.i); }
   for (const e of B.L.filter(x => x.a && !take.has(x.i)).sort((a, b) => b.h - a.h)) if (pool.length < 7) pool.push(e);
@@ -252,7 +260,7 @@ function tourEnter(cls) {
   S.tour = { wk, cls, seed: (now & 0x7fffffff) ^ 0x5eed, P, R: [slots], round: 0, live: null, done: false, place: null, at: now };
   (S.tourDone[wk] = S.tourDone[wk] || {})[cls] = '진행 중';
   for (const k of Object.keys(S.tourDone)) if (k !== wk && Object.keys(S.tourDone).length > 6) delete S.tourDone[k];
-  A.say(`[무한장] 주말 토너먼트에 ${A.clsName(cls)}(으)로 참가했습니다. 여덟 명 가운데 시드 ${P.findIndex(p => p.me) + 1}번입니다.`, 'party');
+  A.say(`[무한장] 주말 토너먼트에 ${josa(A.clsName(cls), '으로')} 참가했습니다. 여덟 명 가운데 시드 ${P.findIndex(p => p.me) + 1}번입니다.`, 'party');
   A.save();
   return '';
 }
@@ -326,7 +334,7 @@ function tourStale() {
 function tourPlay() {
   const S = st(), t = S.tour, T = A.T();
   if (!t || t.done || !T || T.area !== A.HALL) return;
-  if (T.cls.id !== t.cls) { A.say(`이 토너먼트는 ${A.clsName(t.cls)}(으)로 참가했습니다. 그 직업으로 이어 가세요.`, 'warn'); return; }
+  if (T.cls.id !== t.cls) { A.say(`이 토너먼트는 ${josa(A.clsName(t.cls), '으로')} 참가했습니다. 그 직업으로 이어 가세요.`, 'warn'); return; }
   if (weekendKey() !== t.wk) { tourStale(); return; }
   const f = t.P[heroFoe(t)];
   if (!f || !mrGet(A.board(), f.i)) { tourResolve('win'); return; } // (the foe gone from the board: 부전승)
@@ -362,10 +370,10 @@ export function mhsTourHtml() {
   const rew = ['win', 'second', 'semi'].map(k => `${MHS_TOUR[k].name} 열쇠 ${MHS_TOUR[k].keys}개와 칭호 「${MHS_TOUR[k].title}」`).join(', ');
   if (t && !t.done) {
     const f = t.P[heroFoe(t)];
-    head = `<b>${A.clsName(t.cls)}</b>(으)로 참가 중. 다음 경기: <b>${MHS_TOUR.rounds[t.round]}</b>, 상대 <b>${f ? f.n : '-'}</b> (명예 ${f ? f.h : '-'}).`;
+    head = `<b>${A.clsName(t.cls)}</b>${particle(A.clsName(t.cls), '으로')} 참가 중. 다음 경기: <b>${MHS_TOUR.rounds[t.round]}</b>, 상대 <b>${f ? f.n : '-'}</b> (명예 ${f ? f.h : '-'}).`;
     act = inHall ? `<button class="btn hot" data-mhs="play">${MHS_TOUR.rounds[t.round]} 경기 시작</button><button class="btn" data-mhs="quit">기권</button>` : '<small>무한장 로비에서 경기를 시작합니다.</small>';
   } else if (!wk) head = `주말 토너먼트는 토요일과 일요일에 열립니다. 다음 대회까지 ${ddhh(nextWeekend(now) - now)}.`;
-  else if (cls && (S.tourDone[wk] || {})[cls]) head = `이번 주말에는 ${A.clsName(cls)}(으)로 참가했습니다 (${S.tourDone[wk][cls]}). 다른 직업으로 한 번 더 참가할 수 있습니다.`;
+  else if (cls && (S.tourDone[wk] || {})[cls]) head = `이번 주말에는 ${josa(A.clsName(cls), '으로')} 참가했습니다 (${S.tourDone[wk][cls]}). 다른 직업으로 한 번 더 참가할 수 있습니다.`;
   else { head = '이번 주말 토너먼트가 열렸습니다. 지금 접속한 상위 수행자 일곱과 겨룹니다.'; act = inHall ? '<button class="btn hot" data-mhs="enter">참가하기</button>' : '<small>무한장 로비의 대회 진행관에게 참가합니다.</small>'; }
   const last = t ? `${t.done ? `<p class="mh-note">${t.wk} 주말, ${A.clsName(t.cls)}: <b>${MHS_TOUR[t.place].name}</b></p>` : ''}${bracketHtml(t)}` : '';
   return `<p class="mhs-season">${head}</p>${act ? `<div class="mhs-act">${act}</div>` : ''}${last}
@@ -374,9 +382,16 @@ export function mhsTourHtml() {
 
 // ---------------------------------------------------------------- 외형
 let cosV = 0;
+// (asked every frame by mhsUnder·mhsPlate·the win pose: made again when the looks change — cosV — the best tier rises, or the
+//  record is a new one; the Set is shared: read only)
+const ownMemo = {};
 function owned(slot) {
-  const S = st(), bt = A.rec().bestTier || 0, out = new Set(S.own[slot]);
+  const S = st(), bt = A.rec().bestTier || 0, list = S.own[slot];
+  const m = ownMemo[slot];
+  if (m && m.v === cosV && m.bt === bt && m.S === S && m.list === list && m.n === list.length) return m.out;
+  const out = new Set(list);
   for (const [id, c] of Object.entries(MHS_COS[slot])) if (c.tier && bt >= c.tier) out.add(id);
+  ownMemo[slot] = { v: cosV, bt, S, list, n: list.length, out };
   return out;
 }
 const cosDef = (slot, id) => (slot === 'plate' && id && id[0] === 's' && /^s\d+$/.test(id) ? st().splates[id] : MHS_COS[slot][id]) || null;

@@ -35,6 +35,7 @@
 // 한 번 얻으면 계속 가진다 (주마다 빼앗으면 단 칭호가 말없이 바뀌어 헷갈리고, 1위는 한 번이라도 오르기 어렵다).
 
 import { TITLE_FX, titleFxText, titleHtml } from './titles.js';
+import { dayKey, weekKey as weekKeyOf, josa, particle } from './util.js';
 import { MR_STYLES, mulberry } from './muhanrank.js';
 import { dropCostume, randomCostume } from './costume.js';
 
@@ -64,10 +65,9 @@ export const MH_TITLES = [
 for (const d of MH_TITLES) if (!TITLE_FX[d.t]) TITLE_FX[d.t] = { look: d.look, from: d.from, fx: d.fx };
 
 // ------------------------------------------------ the record (progress.muhan.rw), robust to an old or broken save
-function dayKey(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 const now = () => new Date(Date.now() + (+window.__mrwShift || 0)); // (test: the clock moved on)
 const today = () => dayKey(now());
-function weekKey() { const d = now(), x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return dayKey(x); }
+const weekKey = () => weekKeyOf(now());
 function rw() {
   const r = A.rec();
   const w = r.rw && typeof r.rw === 'object' ? r.rw : (r.rw = {});
@@ -194,7 +194,7 @@ function titles(tell) {
   if (!got.length) return;
   // (several at once, as the 1위 with the 3위권 and the rest under it: one line, the best named in the banner)
   if (tell) {
-    A.say(`칭호 ${got.map(t => `「${t}」`).join(', ')}을(를) 얻었습니다. ${got.length === 1 ? `효과: ${titleFxText(got[0])}. ` : ''}칭호 창이나 관원에게서 답니다.`, 'sys');
+    A.say(`칭호 ${got.map(t => `「${t}」`).join(', ')}${particle(got[got.length - 1], '을')} 얻었습니다. ${got.length === 1 ? `효과: ${titleFxText(got[0])}. ` : ''}칭호 창이나 관원에게서 답니다.`, 'sys');
     A.banner(`칭호: ${got[0]}`);
   }
   A.save();
@@ -251,7 +251,7 @@ function goods(tab) {
     ];
   }
   if (tab === 'use') {
-    const meal = A.meal(), out = A.meals().map(m => ({ id: m.id, icon: '', name: `주막 상차림: ${m.name}`, desc: `다음 사냥터나 레이드 한 번, ${m.desc}${meal ? ` (지금 ${meal.name}을(를) 먹는 중, 한 상만)` : ''}`, price: 12, wk: 5, lock: !!meal, give: () => { A.progress().meal = m.id; } }));
+    const meal = A.meal(), out = A.meals().map(m => ({ id: m.id, icon: '', name: `주막 상차림: ${m.name}`, desc: `다음 사냥터나 레이드 한 번, ${m.desc}${meal ? ` (지금 ${josa(meal.name, '을')} 먹는 중, 한 상만)` : ''}`, price: 12, wk: 5, lock: !!meal, give: () => { A.progress().meal = m.id; } }));
     const g = A.innPrice() * 2;
     out.push({ id: 'coins', icon: 'assets/hud/ui_Icon_Medal_Gold_01.png', name: '레이드주화 20개', desc: `대장장이의 레이드 상점에서 쓰는 주화, 보유 ${A.progress().coins || 0}`, price: 6, wk: 5, give: () => give({ coins: 20 }) });
     out.push({ id: 'gold', icon: 'assets/hud/ui_icon_gold2.png', name: `전 꾸러미 ${A.won(g)}`, desc: '지금 단계의 사냥 한 판 몫의 절반쯤 (단계가 오르면 커짐)', price: 10, wk: 5, give: () => give({ gold: g }) });
@@ -309,7 +309,7 @@ export function mrwBuy(id, tab = tabOf(id)) {
   A.hud();
   A.audio() && A.audio().play('chest');
   const tail = `(남은 열쇠 ${r.keys}개, 이번 주 ${it.wk - w.buy[wid]}번 남음)`;
-  A.say(tab === 'cos' ? `무한장 열쇠 ${it.price}개로 ${it.name}를 열었습니다. ${tail}` : `무한장 열쇠 ${it.price}개로 ${it.name}을(를) 받았습니다. ${tail}`, 'sys');
+  A.say(tab === 'cos' ? `무한장 열쇠 ${it.price}개로 ${josa(it.name, '을')} 열었습니다. ${tail}` : `무한장 열쇠 ${it.price}개로 ${josa(it.name, '을')} 받았습니다. ${tail}`, 'sys');
   if (tab === 'cos' && got) A.banner(`코디: ${got}`);
   return true;
 }

@@ -1,4 +1,4 @@
-import { hypot } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
+import { hypot, josa, shuffle } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
 // 사냥 대개편 (design/hunt_overhaul.md): the hunting grounds' own rules, kept apart from game.js
 // as war.js is. game.js calls in where marked "사냥 기믹".
 //
@@ -583,9 +583,10 @@ function radar(ctx, cv) {
   ctx.strokeRect(r.x - 2.5 * d, r.y - 2.5 * d, r.w + 5 * d, r.h + 5 * d);
   ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
   let n = 0;
-  for (const e of G.enemies) {
-    if (e.kind || e.camp || e.ally || n++ > 160 || Math.abs(e.tx - p.tx) > R || Math.abs(e.ty - p.ty) > R) continue;
-    ctx.fillStyle = '#d83a2a';
+  ctx.fillStyle = '#d83a2a';
+  for (const e of G.enemies) { // (161 at most of those in range: counted after the range test, not every one on the map)
+    if (e.kind || e.camp || e.ally || Math.abs(e.tx - p.tx) > R || Math.abs(e.ty - p.ty) > R) continue;
+    if (n++ > 160) break;
     ctx.fillRect(X(e.tx) - d, Y(e.ty) - d, 2 * d, 2 * d);
   }
   drawCamps(ctx, X, Y, d);
@@ -675,7 +676,7 @@ function slamTick() {
   G.marks.push(mk);
   by.windup = mk.at;
   G.teleN = (G.teleN || 0) + 1;
-  if (G.t - (H.slamSaid || -99) > 30) { H.slamSaid = G.t; A.say(`${by.name || '정예'}이(가) 강타를 모읍니다. 붉은 칸에서 벗어나세요! (떨어지기 직전 질주: 간파)`, 'warn'); }
+  if (G.t - (H.slamSaid || -99) > 30) { H.slamSaid = G.t; A.say(`${josa(by.name || '정예', '이')} 강타를 모읍니다. 붉은 칸에서 벗어나세요! (떨어지기 직전 질주: 간파)`, 'warn'); }
   note('slam:' + shape);
 }
 /** A slam fell: the hero out of it by a 질주 just before (간파), or struck (game.js raidMarks). */
@@ -725,7 +726,7 @@ function leader() {
   const G = A.G();
   if (!A.addEnemy(G.mini.m, 'mini', G.mini)) return false;
   for (let i = 0; i < 3; i++) A.addEnemy(A.pickMonster(), 'minion');
-  A.say(`${A.josa(G.mini.name, '이', '가')} 나타났습니다!`, 'warn');
+  A.say(`${josa(G.mini.name, '이')} 나타났습니다!`, 'warn');
   A.banner(`${G.mini.name} 등장`);
   note('mini');
   return true;
@@ -779,7 +780,7 @@ function beats(dt) {
     H.warnAt = t;
     H.warn = PACE.warn;
     A.banner(`${G.boss.name}의 기운이 다가온다!`);
-    A.say(`토벌도가 가득 찼습니다. ${A.josa(G.boss.name, '이', '가')} 나타납니다!`, 'warn');
+    A.say(`토벌도가 가득 찼습니다. ${josa(G.boss.name, '이')} 나타납니다!`, 'warn');
     A.audio() && A.audio().play('boss');
     note('act3');
     if (H.wv.state === 'run') harvest(); // the drive's spoils in before the fight
@@ -813,7 +814,7 @@ function edgeRow(d, k, band = 99) {
 
 /** The side a drive comes from: the one with most room (on a bounded map). */
 function waveSide() {
-  const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]].sort(() => Math.random() - 0.5);
+  const sides = shuffle([[1, 0], [-1, 0], [0, 1], [0, -1]]);
   if (!A.G().arena) return sides[0];
   let best = sides[0], n = -1;
   for (const d of sides) { const k = edgeRow(d, 1).length; if (k > n) { n = k; best = d; } }
@@ -875,7 +876,7 @@ function waveRow(W, r, n) {
   const G = A.G(), m = A.pickMonster();
   // On the band, a row in and the next behind it; not enough room there (a wall): a row further
   // out, then the whole side; what finds no room there (a walled map) comes in from wherever the field may.
-  const P = PACE.wave, sh = a => a.sort(() => Math.random() - 0.5);
+  const P = PACE.wave, sh = shuffle; // (in place, evenly: util.js)
   const spots = [...sh(edgeRow(W.side, 1 + (r & 1), P.span)), ...sh(edgeRow(W.side, 3, P.span)), ...sh(edgeRow(W.side, 2 - (r & 1)))];
   for (let i = 0; i < n && G.enemies.length < 420; i++) {
     const at = spots[i] && A.free(spots[i][0], spots[i][1]) ? spots[i] : null;
@@ -930,7 +931,7 @@ function fieldTick() {
     e.patT = t + 3;
     H.fieldBoss = e;
     A.banner(`떠돌이 보스: ${G.boss.name}!`);
-    A.say(`떠도는 ${A.josa(G.boss.name, '이', '가')} 나타났습니다! 붉은 칸을 피하며 잡으면 레이드주화를 얻습니다.`, 'warn');
+    A.say(`떠도는 ${josa(G.boss.name, '이')} 나타났습니다! 붉은 칸을 피하며 잡으면 레이드주화를 얻습니다.`, 'warn');
     const au = A.audio();
     if (au) au.play('boss');
     note('mini:field');
@@ -1057,7 +1058,7 @@ function callBoss() {
   const au = A.audio();
   if (au) { au.play('boss'); au.bgm('boss'); }
   G.shake = 0.6;
-  A.say(`${A.josa(G.boss.name, '이', '가')} 나타났습니다! 붉은 칸을 피하세요.`, 'warn');
+  A.say(`${josa(G.boss.name, '이')} 나타났습니다! 붉은 칸을 피하세요.`, 'warn');
   A.emote(Math.random() < 0.5 ? 'ready' : 'popcorn');
 }
 
@@ -1100,7 +1101,7 @@ function bossFight(dt) {
   if (phase > G.phase) {
     G.phase = phase;
     b.guardT = t + 2;
-    A.banner(`${A.josa(G.boss.name, '이', '가')} 사나워진다!`);
+    A.banner(`${josa(G.boss.name, '이')} 사나워진다!`);
     A.bossRoar(b, phase); // (2026-12-04 보스 움직임: 포효)
     A.raidWave(b, 6 + 2 * phase);
     G.raidT = Math.max(G.raidT, 2.5);
@@ -1185,7 +1186,7 @@ function kill(e) {
   if (e.camp) G.campKills = (G.campKills || 0) + 1;
   const g = H.goal;
   if (g && !g.over && g.kind === 'destroy' && e.goal === 'nest') goalStep(`${g.label.split(' ')[0]} 하나를 부쉈습니다!`);
-  if (g && !g.over && g.kind === 'elite' && e.goal === 'elite') goalStep(`${e.name}을(를) 쓰러뜨렸습니다!`);
+  if (g && !g.over && g.kind === 'elite' && e.goal === 'elite') goalStep(`${josa(e.name, '을')} 쓰러뜨렸습니다!`);
   if (g && !g.over && g.kind === 'streak' && g.ring && !e.goal && !e.kind) {
     // (judged where it stood: the ring drawn round the spot)
     const S = GOAL_TUNE.streak, R = g.ring, [cx, cy] = ringAt(R.at);
@@ -1334,11 +1335,41 @@ function clockText() {
 }
 
 /** Where the gauge stands: under the map's name, or under the leader's bar while it shows. */
+let bossBarEl = null; // (#bossbar, found once: the DOM may not be there when this module loads)
 function hudTop(cv) {
-  const s = cv.width / 860, bb = document.querySelector('#bossbar');
-  return (bb && !bb.hidden ? 90 : 46) * s;
+  if (!bossBarEl || !bossBarEl.isConnected) bossBarEl = document.querySelector('#bossbar');
+  const bb = bossBarEl;
+  return (bb && !bb.hidden ? 90 : 46) * (cv.width / 860);
 }
 
+let dashEl = null; // (#dash-btn, found once)
+/** Does the hero stand in a 강타's (or a mob's) red, still to fall? */
+function onSlam(G) {
+  const p = G.player;
+  for (const m of G.marks) {
+    if (!(m.slam || m.mob) || m.done) continue;
+    for (const q of m.tiles) if (q[0] === p.tx && q[1] === p.ty) return true;
+  }
+  return false;
+}
+/** A full-screen glow from the rim (r0: the clear middle's radius as a share of the height), made once per screen size and
+ *  colour at full strength, its strength put on with globalAlpha (a gradient per frame before). */
+const rimCache = new Map();
+function rimGlow(ctx, cv, r0, rgb0, rgb, a) {
+  const key = rgb0 + rgb + r0, w = cv.width, h = cv.height;
+  let e = rimCache.get(key);
+  if (!e || e.w !== w || e.h !== h) {
+    const gr = ctx.createRadialGradient(w / 2, h / 2, h * r0, w / 2, h / 2, hypot(w, h) / 2);
+    gr.addColorStop(0, `rgba(${rgb0},0)`);
+    gr.addColorStop(1, `rgba(${rgb},1)`);
+    rimCache.set(key, (e = { w, h, gr }));
+  }
+  const a0 = ctx.globalAlpha;
+  ctx.globalAlpha = a0 * a;
+  ctx.fillStyle = e.gr;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = a0;
+}
 /** The gauge across the top, and the boss's warning on the screen's edge. */
 function hud(ctx, cv) {
   const G = A.G(), H = G.hunt;
@@ -1377,12 +1408,7 @@ function hud(ctx, cv) {
     }
   }
   if (H.warnAt !== null && G.t < H.warnAt + PACE.warn + 0.3) {
-    const k = 0.3 + 0.25 * Math.sin(G.t * 16);
-    const gr = ctx.createRadialGradient(cv.width / 2, cv.height / 2, cv.height * 0.3, cv.width / 2, cv.height / 2, hypot(cv.width, cv.height) / 2);
-    gr.addColorStop(0, 'rgba(160,0,0,0)');
-    gr.addColorStop(1, `rgba(220,20,10,${k})`);
-    ctx.fillStyle = gr;
-    ctx.fillRect(0, 0, cv.width, cv.height);
+    rimGlow(ctx, cv, 0.3, '160,0,0', '220,20,10', 0.3 + 0.25 * Math.sin(G.t * 16));
   }
 }
 
@@ -1702,23 +1728,20 @@ function hud2(ctx, cv) {
     A.outline(MOMENTUM_NAME[m.tier], x, y + 13 * s, m.tier === 4 ? '#ff8a4a' : '#ffe9a0');
   }
   if (m.frenzy > G.t) {
-    const k = 0.25 + 0.12 * Math.sin(G.t * 10);
-    const gr = ctx.createRadialGradient(cv.width / 2, cv.height / 2, cv.height * 0.35, cv.width / 2, cv.height / 2, hypot(cv.width, cv.height) / 2);
-    gr.addColorStop(0, 'rgba(255,200,40,0)');
-    gr.addColorStop(1, `rgba(255,190,40,${k})`);
-    ctx.fillStyle = gr;
-    ctx.fillRect(0, 0, cv.width, cv.height);
+    rimGlow(ctx, cv, 0.35, '255,200,40', '255,190,40', 0.25 + 0.12 * Math.sin(G.t * 10));
   }
-  const b = document.querySelector('#dash-btn');
+  if (!dashEl || !dashEl.isConnected) dashEl = document.querySelector('#dash-btn');
+  const b = dashEl;
   if (b) {
     if (b.hidden) b.hidden = false;
     const w = Math.max(0, (G.dashReady || 0) - G.t);
     const txt = w > 0 ? `${w.toFixed(1)}` : '질주';
     if (b._t !== txt) { b._t = txt; b.textContent = txt; }
-    b.classList.toggle('ready', w <= 0);
+    const ready = w <= 0;
+    if (b._ready !== ready) { b._ready = ready; b.classList.toggle('ready', ready); }
     // (손맛 개편 4: the button glows too while the hero stands in a 강타's red — a 질주 now is a 간파)
-    const p = G.player, onSlam = G.marks.some(m => (m.slam || m.mob) && !m.done && m.tiles.some(([x, y]) => x === p.tx && y === p.ty));
-    b.classList.toggle('glow', chainReady() || (onSlam && w <= 0));
+    const glow = chainReady() || (ready && onSlam(G));
+    if (b._glow !== glow) { b._glow = glow; b.classList.toggle('glow', glow); }
   }
 }
 
@@ -2153,7 +2176,7 @@ function goalTick(dt) {
         e.guardT = t + 1.5;
         g.grace = t + 6;
         A.floatText(e.x, e.y - 40, '놓쳤다!', '#ffd84a', true);
-        goalStep(`${e.name}을(를) 붙잡았지만 달아났습니다!`);
+        goalStep(`${josa(e.name, '을')} 붙잡았지만 달아났습니다!`);
       }
     } else if (e && !G.enemies.includes(e)) {
       g.target = null;
@@ -2353,10 +2376,15 @@ function affixTick() {
   const G = A.G(), t = G.t;
   if (t - (G.hunt.affT || 0) < 0.5) return;
   G.hunt.affT = t;
+  let wards = null; // (warding: its pack's others shielded — the packs counted once, then one pass, not one pass per warder)
   for (const e of G.enemies) {
     if (!e.affix || e.hp <= 0) continue;
     if (has(e, 'burning') && t - (e.burnT || 0) > 2) { e.burnT = t; hazardMark([[e.tx, e.ty], [e.tx + 1, e.ty], [e.tx - 1, e.ty]], 0.9); }
-    if (has(e, 'warding')) for (const o of G.enemies) if (o !== e && o.pack === e.pack) o.ward = t + 0.7;
+    if (has(e, 'warding')) { if (!wards) wards = new Map(); wards.set(e.pack, (wards.get(e.pack) || 0) + 1); e.wardSelf = t; }
+  }
+  if (wards) for (const o of G.enemies) {
+    const n = wards.get(o.pack);
+    if (n && n - (o.wardSelf === t ? 1 : 0) > 0) o.ward = t + 0.7;
   }
 }
 
@@ -2444,23 +2472,37 @@ function holdRing() {
   return null;
 }
 
+// (asked up to four times a frame — the radar, the minimap, the arrow, the line: worked out once per game moment)
+let gsG = null, gsGoal = null, gsT = NaN, gsV = null;
 function goalSpot() {
   const G = A.G(), H = G && G.hunt, g = H && H.goal;
   if (!g || g.over) return null;
+  if (G === gsG && g === gsGoal && G.t === gsT) return gsV;
+  gsG = G; gsGoal = g; gsT = G.t;
+  return (gsV = goalSpotNow(G, g));
+}
+function goalSpotNow(G, g) {
   if (g.kind === 'collect') { const it = g.items.find(i => !i.done); return it && it.at; }
   if (g.kind === 'purify') return g.items[0] && g.items[0].at;
   if (g.kind === 'destroy') { const e = G.enemies.find(o => o.goal === 'nest'); return e && [e.tx, e.ty]; }
   if (g.kind === 'defend') return g.items[0] && g.items[0].at;
   if (g.kind === 'escort') return [Math.floor(g.cart.x), Math.floor(g.cart.y)];
   if (g.kind === 'chase') { const e = g.target; return e && [e.tx, e.ty]; }
-  if (g.kind === 'elite') {
-    const p = G.player, es = G.enemies.filter(o => o.goal === 'elite' && o.hp > 0).sort((a, b) => hypot(a.tx - p.tx, a.ty - p.ty) - hypot(b.tx - p.tx, b.ty - p.ty));
-    return es[0] ? [es[0].tx, es[0].ty] : null;
+  if (g.kind === 'elite') { // (the nearest: the first of the nearest, as the stable sort had it)
+    const p = G.player;
+    let best = null, bd = Infinity;
+    for (const o of G.enemies) if (o.goal === 'elite' && o.hp > 0) { const d = hypot(o.tx - p.tx, o.ty - p.ty); if (d < bd) { bd = d; best = o; } }
+    return best ? [best.tx, best.ty] : null;
   }
   if (g.kind === 'duel') return g.master && g.master.hp > 0 ? [g.master.tx, g.master.ty] : null; // (맞대결: the foe itself)
   if (g.kind === 'streak') return g.ring && g.ring.at;
   if (g.kind === 'relay') return g.items[0] && g.items[0].at;
-  if (g.kind === 'survive' && g.items.length) { const p = G.player; const it = g.items.slice().sort((a, b) => hypot(a.at[0] - p.tx, a.at[1] - p.ty) - hypot(b.at[0] - p.tx, b.at[1] - p.ty))[0]; return it.at; }
+  if (g.kind === 'survive' && g.items.length) {
+    const p = G.player;
+    let it = null, bd = Infinity;
+    for (const o of g.items) { const d = hypot(o.at[0] - p.tx, o.at[1] - p.ty); if (d < bd) { bd = d; it = o; } }
+    return (it || g.items[0]).at;
+  }
   return null;
 }
 
@@ -2743,7 +2785,8 @@ function line(x0, y0, x1, y1) {
   const n = Math.max(1, Math.ceil(hypot(x1 - x0, y1 - y0) * 8)), F = 0.35;
   for (let i = 1; i <= n; i++) {
     const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n;
-    for (const [ox, oy] of [[-F, -F], [F, -F], [-F, F], [F, F]]) if (!open(Math.round(x + ox), Math.round(y + oy))) return false;
+    if (!open(Math.round(x - F), Math.round(y - F)) || !open(Math.round(x + F), Math.round(y - F))
+      || !open(Math.round(x - F), Math.round(y + F)) || !open(Math.round(x + F), Math.round(y + F))) return false;
   }
   return true;
 }
@@ -2756,8 +2799,8 @@ function flowFresh() {
   R.at = k;
   const f = R.flow;
   f.fill(-1);
-  // (A hero pressed onto a closed tile: the search starts from the open ones round it.)
-  const q = new Int32Array(m.cols * m.rows);
+  // (A hero pressed onto a closed tile: the search starts from the open ones round it.) The queue kept on the arena.
+  const q = R.flowQ && R.flowQ.length === m.cols * m.rows ? R.flowQ : (R.flowQ = new Int32Array(m.cols * m.rows));
   let h = 0, n = 0;
   for (let r = 0; r <= 3 && !n; r++)
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
@@ -2788,14 +2831,19 @@ function flowDirs(b, tx, ty) {
   if (!G.arena || tx !== G.player.tx || ty !== G.player.ty) return null;
   const here = flowAt(b.tx, b.ty);
   if (here < 0) return null;
+  // (the DIR4 pairs themselves, nearest first — a stable insertion, as the sort was: one small array a step, not nine; read only)
   const out = [];
-  for (const [dx, dy] of DIR4) {
-    const d = flowAt(b.tx + dx, b.ty + dy);
-    if (d >= 0 && d < here) out.push([dx, dy, d]);
+  for (const D of DIR4) {
+    const d = flowAt(b.tx + D[0], b.ty + D[1]);
+    if (!(d >= 0 && d < here)) continue;
+    let j = out.length;
+    out.push(D);
+    while (j > 0 && flowD[j - 1] > d) { out[j] = out[j - 1]; flowD[j] = flowD[j - 1]; j--; }
+    out[j] = D; flowD[j] = d;
   }
-  out.sort((a, c) => a[2] - c[2]);
-  return out.map(([dx, dy]) => [dx, dy]);
+  return out;
 }
+const flowD = new Int32Array(4);
 
 /** A tile a monster may be born on: open, and within 25 steps of the hero. */
 function reach(tx, ty) {
@@ -2911,6 +2959,44 @@ function arenaPaint(g, R, x0, y0, VW, VH, pic, s = 1) {
   return ok;
 }
 
+/** The minimap's crowd: the 161 nearest (by steps) of the plain ones, picked again at most every 0.25 s (a sort of the whole
+ *  crowd every frame before); a small crowd, all of it. */
+const MM_NEAR = 161;
+let mmNearG = null, mmNearAt = -1, mmNearList = [], mmKeys = new Float64Array(512);
+function mmNear(G, p) {
+  const es = G.enemies;
+  if (es.length <= MM_NEAR) return es;
+  if (G === mmNearG && G.t >= mmNearAt && G.t - mmNearAt < 0.25) return mmNearList;
+  mmNearG = G; mmNearAt = G.t;
+  if (mmKeys.length < es.length) mmKeys = new Float64Array(es.length * 2);
+  // each plain one as (steps away) * 65536 + its place in the list: the 161 smallest found by quickselect, no sort, no garbage
+  let n = 0;
+  for (let i = 0; i < es.length; i++) {
+    const e = es[i];
+    if (e.kind || e.dying || e.ally) continue;
+    mmKeys[n++] = Math.round(Math.abs(e.tx - p.tx) + Math.abs(e.ty - p.ty)) * 65536 + i;
+  }
+  const out = mmNearList;
+  out.length = 0;
+  if (n > MM_NEAR) quickselect(mmKeys, n, MM_NEAR);
+  for (let i = 0, k = Math.min(n, MM_NEAR); i < k; i++) out.push(es[mmKeys[i] % 65536]);
+  return out;
+}
+/** Partly order a[0..n): its k smallest first (in no order). */
+function quickselect(a, n, k) {
+  let lo = 0, hi = n - 1;
+  while (lo < hi) {
+    const pv = a[(lo + hi) >> 1];
+    let i = lo, j = hi;
+    while (i <= j) {
+      while (a[i] < pv) i++;
+      while (a[j] > pv) j--;
+      if (i <= j) { const t = a[i]; a[i] = a[j]; a[j] = t; i++; j--; }
+    }
+    if (k - 1 <= j) hi = j; else if (k - 1 >= i) lo = i; else break;
+  }
+}
+
 function drawMap(ctx, camX, camY) {
   const G = A.G(), R = G.arena, m = R.map, c = m.chunk;
   // Into the ground's buffer (game.js drawGroundCached): painted again only as the view leaves it.
@@ -2927,7 +3013,7 @@ function drawMap(ctx, camX, camY) {
     }
     return arenaPaint(g, R, x0, y0, VW, VH, im => arenaBms.get(im) || A.images[im]); // (넓은 사냥터: the joined halves)
   });
-  abyssDraw(ctx, G, A.TILE); // 심연 개편: 닫힌 결계(붉은 빛의 벽 = 닫힌 칸)·봉인석 고리
+  abyssDraw(ctx, G, A.TILE, camX, camY, A.VW(), A.VH()); // 심연 개편: 닫힌 결계(붉은 빛의 벽 = 닫힌 칸)·봉인석 고리
   if (window.__dbgHunt && window.__dbgHunt.walls) {
     const VW = A.VW(), VH = A.VH();
     ctx.fillStyle = 'rgba(255,0,0,0.3)';
@@ -2955,7 +3041,10 @@ function minimap(ctx, cv) {
   const maxW = (v.mode === 'big' ? 300 : 116) * d, maxH = v.mode === 'big' ? bigH : 92 * d, k = Math.min(maxW / m.w, maxH / m.h);
   const w = m.w * k, h = m.h * k, r = { x: cv.width - w - 10 * d - room.pad, y: 6 * d, w, h, d };
   const p = G.player, T = A.mmFrame('hunt', r, m.w, m.h, p.x, p.y);
-  const bg = A.mmBackOf('hunt:' + R.id, m.w, m.h, (g, s) => {
+  // (the key carries the gate's state: the back is painted again when the 심연 gate opens, its tiles no longer drawn as wall)
+  const gk = R.gate ? (R.gate.open ? 2 : 1) : 0;
+  if (R.mmKeyG !== gk || !R.mmKey) { R.mmKeyG = gk; R.mmKey = `hunt:${R.id}:${gk}`; }
+  const bg = A.mmBackOf(R.mmKey, m.w, m.h, (g, s) => {
     let ok = true;
     if (m.base) {
       for (const pc of arenaPieces(R.id, m)) {
@@ -2987,11 +3076,9 @@ function minimap(ctx, cv) {
     ctx.fillRect(px - s / 2, py - s / 2, s, s);
   };
   // (the crowd as small red points, the nearest 160 at most; the strong over them)
-  let n = 0;
-  const near = G.enemies.length > 160 ? G.enemies.slice().sort((a, b) => Math.abs(a.tx - p.tx) + Math.abs(a.ty - p.ty) - Math.abs(b.tx - p.tx) - Math.abs(b.ty - p.ty)) : G.enemies;
-  for (const e of near) {
-    if (e.kind || e.dying || e.ally || n++ > 160) continue;
-    ctx.fillStyle = '#d83a2a';
+  ctx.fillStyle = '#d83a2a';
+  for (const e of mmNear(G, p)) {
+    if (e.kind || e.dying || e.ally || e.hp <= 0) continue; // (hp: one fallen since the pick, up to 0.25 s ago)
     ctx.fillRect(T.X(e.x) - d, T.Y(e.y) - d, 2 * d, 2 * d);
   }
   drawCamps(ctx, X, Y, d); // 영역형 무리: gold rings standing, red roused

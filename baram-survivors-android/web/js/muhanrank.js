@@ -6,6 +6,8 @@
 // drawn from the seed and the step's number alone, so the same time gone gives the same board. The fights the hero sees (the
 // fight room, game.js/war.js) move it too. Nothing here runs per frame.
 
+import { mulberry } from './util.js';
+
 export const MR = {
   n: 100, seed: 0x6d75686e, hour: 3600e3, cap: 168, slot: 20 * 60e3,
   // 명예 by share of the roster: [share up to, from, to] (the top few 4200~5500: someone above the hero for a long time)
@@ -39,14 +41,7 @@ export function styleFor(cls, rng) {
   return 'brawl';
 }
 
-export function mulberry(a) {
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+export { mulberry }; // (util.js's: the same seeds give the same rolls; game.js·muhanreward·muhanseason import it from here)
 const hash01 = (a, b) => mulberry((a * 0x9e3779b1) ^ (b * 0x85ebca6b) ^ 0x1234567)();
 const cpOfSkill = (s, rng) => Math.round(Math.min(MR.cpMax, (MR.cp0 + (MR.cp1 - MR.cp0) * Math.max(0, Math.min(1, (s - 1000) / 4300))) * (0.92 + 0.16 * rng())) / 10) * 10;
 /** A board made before MR.cpV: each player's 전투력 again by the rule now (from its own skill and id: the same each time). */

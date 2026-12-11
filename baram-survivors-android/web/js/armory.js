@@ -13,12 +13,11 @@
 //             special of that place: game.js rollSpecial)
 //   set       the 사신수 of a 무신 piece (MUSIN_SET: 갑옷 and 기운 of one 신수 worn together)
 
-import { CLASSES, RAIDS } from './data.js';
+import { RAIDS } from './data.js';
+import { CLS_IDS as ALL, each } from './itemdefs.js';
 import { MP_SET } from './myeongpum.js';
 
-const ALL = CLASSES.map(c => c.id);
 const SHIELDED = ['warrior', 'rogue', 'mage', 'poet'];
-const each = id => Object.fromEntries(ALL.map(c => [c, [id]]));
 // 연's per-class helmets of a set (its 투구 / 두건 / 모자 / 머리띠 … one per class's own headgear).
 const byClass = m => Object.fromEntries(Object.entries(m).map(([c, id]) => [c, [id]]));
 

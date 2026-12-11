@@ -12,10 +12,10 @@ const KINDS = ['weapon', 'shield', 'cape', 'helmet', 'armor', 'face'];
 const SFX_MIN_MS = 360;
 // (the drawn pose's name → its effects; key: the body's field for its playing effect)
 const SETS = {
-  cast: { dir: 'yspellfx', key: 'spfx', loop: true, idx: null, asked: false, list: new WeakMap() },
-  atk: { dir: 'yatkfx', key: 'atfx', loop: false, idx: null, asked: false, list: new WeakMap() },
+  cast: { dir: 'yspellfx', key: 'spfx', pk: 'spfxPT', loop: true, idx: null, asked: false, list: new WeakMap() },
+  atk: { dir: 'yatkfx', key: 'atfx', pk: 'atfxPT', loop: false, idx: null, asked: false, list: new WeakMap() },
 };
-const pics = new Map();
+// (pictures: one <img> per effect of the index, kept on its entry — as many as the index has, no more)
 
 function boot(S) {
   if (S.asked) return;
@@ -23,13 +23,11 @@ function boot(S) {
   fetch(`assets/${S.dir}/index.json`).then(r => (r.ok ? r.json() : null)).then(j => { S.idx = j; }).catch(() => {});
 }
 
-function picOf(S, file) {
-  const k = S.dir + '/' + file;
-  let im = pics.get(k);
+function picOf(S, fx) {
+  let im = fx.im;
   if (!im) {
-    im = new Image();
-    im.src = 'assets/' + k;
-    pics.set(k, im);
+    im = fx.im = new Image();
+    im.src = 'assets/' + S.dir + '/' + fx.file;
   }
   return im.complete && im.naturalWidth ? im : null;
 }
@@ -51,7 +49,7 @@ function fxOf(S, clsId, want) {
 }
 
 function play(g, S, b, fxs, on, dir, mirror, x, y, side, alpha) {
-  const now = performance.now(), key = S.key, pk = key + 'PT';
+  const now = performance.now(), key = S.key, pk = S.pk;
   if (side === 0) {
     const pt = on ? b.poseT || 0 : 0;
     // (a pose begun anew: poseT set back up)
@@ -76,7 +74,7 @@ function play(g, S, b, fxs, on, dir, mirror, x, y, side, alpha) {
     } else if (i >= d[0]) continue; // 공격: 한 번
     live = true;
     if (!d[2 + side]) continue;
-    const im = picOf(S, fx.file);
+    const im = picOf(S, fx);
     if (!im) continue;
     const [w, h] = fx.cell, [fx0, fy0] = fx.foot, row = DIRS.indexOf(dn) * 2 + side;
     g.save();
@@ -109,7 +107,7 @@ export function drawMotionFxLoop(g, clsId, want, pose, dir, t, side) {
   for (const fx of fxOf(S, clsId, want) || []) {
     const dn = fx.dirs[dir] ? dir : 'down', d = fx.dirs[dn];
     if (!d || !d[2 + side]) continue;
-    const im = picOf(S, fx.file);
+    const im = picOf(S, fx);
     if (!im) continue;
     const [w, h] = fx.cell, [fx0, fy0] = fx.foot, row = DIRS.indexOf(dn) * 2 + side;
     // (공격: 한 번 — the caller's t runs over the figure's swing and starts again with it)

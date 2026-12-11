@@ -18,8 +18,7 @@
 //   심연 끝  파멸:브리트라광륜  16.4  피의 제단 (빛)
 //   용무기 백 백룡의기운        16.8  암흑왕·피의 제단에서 아주 드물게, 조합은 피의 제단을 이긴 뒤 (빛 — 용무기 백의 흰 오러와 짝)
 
-const ALL = ['warrior', 'rogue', 'mage', 'poet', 'archer', 'lancer', 'monk', 'magus', 'celestial', 'dokkaebi', 'reaper'];
-const byClass = f => Object.fromEntries(ALL.map(c => [c, f(c)]));
+import { byClass } from './itemdefs.js'; // (직업 목록·직업별 표: data.js CLASSES에서)
 const G_CAPE = '망토 (레이드와 사흉수의 땅, 이계, 심연의 보스)';
 
 // ---- 화려한 망토 수치 (retune here) ----

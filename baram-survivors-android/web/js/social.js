@@ -5,17 +5,17 @@
 //  3. 귓속말: 대항전, 쟁, 레이드가 끝나면 함께 싸운 사람이나 맞선 사람이 마을이나 다음 사냥에서 귓속말을 보낸다.
 // 화면에 그리는 것은 없고 채팅 줄만 쓴다 (렉 없음).
 
+import { pick, rand as rnd, josa } from './util.js';
+
 let A = null;
 export function socialInit(api) { A = api; }
 
 export const SOCIAL = { every: [45, 90], first: [12, 22], reply: [1.4, 3.2], metMax: 40, metShare: 0.5, whisperWait: [4, 9] };
 
-const pick = a => a[Math.floor(Math.random() * a.length)];
-const rnd = (a, b) => a + Math.random() * (b - a);
 const fill = (t, o) => t.replace(/\{(\w+)(?::(\S)(\S))?\}/g, (m, k, x, y) => {
   const v = o[k];
   if (v === undefined) return m;
-  return x ? A.josa(String(v), x, y) : String(v);
+  return x ? josa(String(v), x) : String(v); // (y: the other form, util.js's josa knows the pair)
 });
 
 // ---------------------------------------------------------------- 천하 소식

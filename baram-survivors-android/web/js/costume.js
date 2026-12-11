@@ -1,4 +1,4 @@
-import { hypot } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
+import { hypot, josa, particle } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
 // 코디 (외형): 바람의나라 연's own costume items (tools/yeon_costume.py) worn over the hero's gear —
 // outfits, hats, back and face pieces, weapon and shield looks — and 연's pets (tools/yeon_pets.py),
 // one walking at the hero's heel. A costume only changes the look: the slot's piece keeps its
@@ -45,6 +45,7 @@ const mpOwned = it => {
   if (!Object.values(inv).some(b => Array.isArray(b) && b.includes('sp:' + it.mp.gear))) return false;
   s.mp = s.mp && typeof s.mp === 'object' ? s.mp : {};
   s.mp[it.id] = 1;
+  version++; // (newly open: what is worn may change — petOf's memo, game.js's look keyed on costumeVersion)
   A.save();
   return true;
 };
@@ -213,7 +214,7 @@ export function unlockMusinHair(from) {
   for (const h of MUSIN_HAIR) {
     if (items[h.id] && h.raids.every(r => won[r]) && giveCostume(h.id)) got.push(h.name);
   }
-  if (got.length && from) A.say(`${from}: 코디 헤어 [${got.join('], [')}]을(를) 얻었습니다! (마을 코디 → 헤어에서 착용)`, 'sys');
+  if (got.length && from) A.say(`${from}: 코디 헤어 [${got.join('], [')}]${particle(got[got.length - 1], '을')} 얻었습니다! (마을 코디 → 헤어에서 착용)`, 'sys');
   return got;
 }
 
@@ -348,13 +349,17 @@ export function loadCostumes() {
 export function costumeItems() { return (D && D.items) || {}; }
 
 function state() {
+  // (the record set right once and then kept: it was copied anew on every call, many a frame)
   const p = A.progress();
-  p.costume = Object.assign({ own: {}, wear: {} }, p.costume || {});
-  if (!p.costume.started) {
-    for (const id of STARTER) p.costume.own[id] = 1;
-    p.costume.started = 1;
+  let c = p.costume;
+  if (!c || typeof c !== 'object') c = p.costume = {};
+  if (!c.own || typeof c.own !== 'object') c.own = {};
+  if (!c.wear || typeof c.wear !== 'object') c.wear = {};
+  if (!c.started) {
+    for (const id of STARTER) c.own[id] = 1;
+    c.started = 1;
   }
-  return p.costume;
+  return c;
 }
 
 export function ownsCostume(id) {
@@ -456,7 +461,7 @@ export function dropCostume(tiers, from) {
   const id = randomCostume(grades) || randomCostume([0, 1, 2]);
   if (!id || !giveCostume(id)) return null;
   const it = costumeItems()[id];
-  A.say(`${from}: ${it.kind === 'pet' ? '환수' : '코디'} [${it.name}]을(를) 얻었습니다! (마을 코디에서 착용)`, 'sys');
+  A.say(`${from}: ${it.kind === 'pet' ? '환수' : '코디'} [${it.name}]${particle(it.name, '을')} 얻었습니다! (마을 코디에서 착용)`, 'sys');
   return it.name;
 }
 
@@ -471,7 +476,7 @@ export function perilCostume(t, from, top = false) {
   const id = left[Math.floor(Math.random() * left.length)];
   if (!giveCostume(id)) return null;
   const it = items[id];
-  A.say(`${from}: 위험도 전용 ${it.kind === 'pet' ? '환수' : '코디'} [${it.name}]을(를) 얻었습니다! (마을 코디에서 착용)`, 'sys');
+  A.say(`${from}: 위험도 전용 ${it.kind === 'pet' ? '환수' : '코디'} [${it.name}]${particle(it.name, '을')} 얻었습니다! (마을 코디에서 착용)`, 'sys');
   return it.name;
 }
 /** 위험도 전용 코디: how many of each set are owned, of how many ({set, from, own, all}). */
@@ -710,10 +715,18 @@ export function drawLayers(g, H, sheets, a, f, box) {
 
 /** The pet a class has out (its item), or null. */
 export function petOf(clsId) {
+  // (asked every frame by updateCosPet: worked out again when the looks change — version — or the record is a new one, and
+  //  at least every second, for a 명품의 look opened by gear just come into the bag)
+  const st = A && A.progress().costume, now = performance.now();
+  let m = petMemo.get(clsId);
+  if (m && m.v === version && m.st === st && m.D === D && now - m.at < 1000) return m.it;
   const w = wornCostume(clsId);
-  const it = w && w.pet && costumeItems()[w.pet];
-  return it && it.pet ? it : null;
+  const it0 = w && w.pet && costumeItems()[w.pet], it = it0 && it0.pet ? it0 : null;
+  if (!m) petMemo.set(clsId, (m = {}));
+  m.v = version; m.st = A && A.progress().costume; m.D = D; m.at = now; m.it = it;
+  return it;
 }
+const petMemo = new Map();
 
 /** Moves the pet of `holder` (holder.cpet) after `hero` ({x, y, fdx, fdy, face}): it walks to a
  *  spot a little behind and beside the hero, and waits there. One pet, the hero's only. */
@@ -1065,7 +1078,7 @@ function buyButton(id, after) {
     else p.coins -= g.coins;
     giveCostume(id);
     state().own[id] = 1;
-    A.say(`${it.kind === 'pet' ? '환수' : '코디'} [${it.name}]을(를) 샀습니다.`, 'sys');
+    A.say(`${it.kind === 'pet' ? '환수' : '코디'} [${it.name}]${particle(it.name, '을')} 샀습니다.`, 'sys');
     after();
   };
   return buy;
@@ -1187,7 +1200,7 @@ function dyeRow(cls, detail) {
       if (d.gold) p.gold -= d.gold;
       else p.coins -= d.coins;
       giveDye(d.id);
-      A.say(`염색약 [${d.name}]을(를) 구매했습니다. 이제 언제든 그 색으로 염색할 수 있습니다.`, 'sys');
+      A.say(`염색약 [${d.name}]${particle(d.name, '을')} 구매했습니다. 이제 언제든 그 색으로 염색할 수 있습니다.`, 'sys');
       buildCoordi();
     };
     note.append(buy);
@@ -1276,7 +1289,7 @@ function presetRow(cls) {
       } else {
         trial = applyPreset(cls.id, i);
         pick = null;
-        A.say(`${pr.name}을(를) 입었습니다.`, 'sys');
+        A.say(`${josa(pr.name, '을')} 입었습니다.`, 'sys');
       }
       buildCoordi();
     };
