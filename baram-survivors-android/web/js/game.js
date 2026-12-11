@@ -2933,6 +2933,7 @@ function fireSig(S, t) {
     });
   }
   const x0 = p.x, y0 = p.y;
+  if (S.closeIn && hypot(t.tx - p.tx, t.ty - p.ty) > 1.5) { const tx = Math.round(t.tx - ux), ty = Math.round(t.ty - uy); if (free(tx, ty)) leapTo(tx, ty); } // (나나미: 맞은 적 곁으로 한달음)
   if (S.dash) { const n = Math.min(S.dash, S.len); const tx = Math.round(p.tx + ux * n), ty = Math.round(p.ty + uy * n); if (free(tx, ty)) leapTo(tx, ty); }
   // 원작 기술 모양의 그림 (tools/collab_fx.py: CC0 효과 팩을 원작 색으로 물들인 시트 cs_*, 풍마수리검은 연의 묵마수리검이 날아갔다 돌아옴)
   if (S.draw) { // (전용 기술은 재사용 대기가 길어 그림 예산을 따지지 않음: 다른 기술 그림에 밀려 안 보이던 것)
@@ -3027,21 +3028,23 @@ function fireSig(S, t) {
       // (조준은 몸의 칠 대 삼 자리 — 발밑이 아닌, 머리에서 3할 내려온 곳. 크기는 몸에 맞춤)
       const bh = t.m ? t.m.h * (t.scale || 1) : 56, rx = t.x, ry = t.y - bh * 0.7;
       // (2026-12-11 사용자가 보낸 애니 장면 "기술 참고": 어깨 너머로 크게 젖혔다가 비스듬히 내리치는 한 방 — 연 전사 k_w_flash를 금빛으로, 맞은 적 위로 크게)
-      addFx('k_w_flash', rx, ry, { ...o, scale: Math.max(1.2, bh * 1.8 / 90), rot: ux >= 0 ? Math.PI * 0.25 : Math.PI * 0.75, flip: ux < 0, tint: T_GOLD, delay: 0.22 });
+      // (첫 그림: 반달이 곧게 서 보였음 → 기울이지 않은 연 그림이 이미 비스듬함; 멀면 맞은 적 곁으로 한달음에 다가가 내리침)
+      addFx('k_w_flash', rx, ry, { ...o, scale: Math.max(1.3, bh * 2.0 / 90), flip: ux < 0, tint: T_GOLD, delay: 0.22 });
       addFx('cs_reticle', rx, ry, { ...o, scale: Math.max(1.3, bh * 1.5 / 80) });
       addFx('xe_crack', rx, ry, { ...o, scale: Math.max(0.8, bh * 1.4 / 150), delay: 0.3 });
       addFx('k_mk_pointlight', rx, ry, { ...o, scale: 0.6, tint: T_GOLD, delay: 0.3 });
       later(0.3, () => { G.shake = Math.max(G.shake || 0, 0.3); });
     }
-    else if (S.draw === 'sun') { // (일의 호흡 십삼의 형: 열두 형이 몸 둘레를 한 바퀴 이어 돌고 — 연 k_cl_acumen 불꽃 초승달 열둘 —, 발밑에 붉은 해 고리, 끝에 불기둥)
-      addFx('y_hwaryong', p.x, p.y - 6, { ...o, scale: R * 2 / 260, alpha: 0.85 });
+    else if (S.draw === 'sun') { // (일의 호흡 십삼의 형: 열두 형이 몸 둘레를 한 바퀴 이어 돌고 — 연 k_cl_acumen 불꽃 초승달 열둘을 해의 붉은 주황으로 —, 끝에 불기둥)
+      // (첫 그림 2026-12-11: 불기둥이 몸을 덮을 만큼 크고 발밑 고리가 검붉은 원판으로 남았음 → 고리를 빼고 불기둥을 몸 크기로)
+      const T_SUN = 'sepia(1) saturate(5) hue-rotate(-22deg) brightness(1.05)';
       for (let i = 0; i < 12; i++) { const q = ang + i * Math.PI / 6;
-        addFx('k_cl_acumen', p.x + Math.cos(q) * R * 0.62, p.y + Math.sin(q) * R * 0.62 - 22, { ...o, scale: R * 0.75 / 110, rot: q + Math.PI / 2, delay: i * 0.055 }); }
-      addFx('k_ab_fireburst', p.x, p.y - 60, { ...o, scale: R * 1.1 / 165, delay: 0.66 });
+        addFx('k_cl_acumen', p.x + Math.cos(q) * R * 0.62, p.y + Math.sin(q) * R * 0.62 - 22, { ...o, scale: R * 0.75 / 110, rot: q + Math.PI / 2, tint: T_SUN, delay: i * 0.055 }); }
+      addFx('k_ab_fireburst', p.x, p.y - 44, { ...o, scale: 0.5, delay: 0.66 });
       later(0.66, () => { G.shake = Math.max(G.shake || 0, 0.45); });
     }
     else if (S.draw === 'moon') { // (월의 호흡 월홍 편할월: 앞 부채꼴에 큰 보랏빛 반달 셋 — 연 k_w_flash·k_l_halfmoon을 보랏빛으로 —, 그 사이 작은 초승달(k_ab_slash)이 제각각 흩어짐)
-      const T_MOON = 'hue-rotate(70deg) saturate(1.5) brightness(1.1)', T_MOONS = 'hue-rotate(-70deg) saturate(1.3) brightness(1.2)';
+      const T_MOON = 'sepia(1) saturate(3) hue-rotate(235deg) brightness(1.05)', T_MOONS = 'hue-rotate(-70deg) saturate(1.3) brightness(1.2)';
       [-0.5, 0, 0.5].forEach((da, i) => { const q = ang + da;
         addFx('k_w_flash', p.x + Math.cos(q) * R * 0.55, p.y + Math.sin(q) * R * 0.55 - 22, { ...o, scale: R * 0.9 / 90, rot: q, tint: T_MOON, delay: i * 0.1 }); });
       addFx('k_l_halfmoon', p.x + ux * R * 0.6, p.y + uy * R * 0.6 - 26, { ...o, scale: R * 1.4 / 185, rot: ang, tint: T_MOON, delay: 0.15 });

@@ -54,7 +54,7 @@ export const EGG_SIG = {
   blackflash: { name: '흑섬', shape: 'target', r: 1, k: 5.0, cd: 7, chance: 0.35, draw: 'blackflash', fx: [] },
   zoltraak: { name: '졸트라크', shape: 'line', len: 9, w: 1.2, k: 4.4, cd: 6, draw: 'zoltraak', fx: [] },
   explosion: { name: '익스플로전', shape: 'target', r: 3.4, k: 7.5, cd: 15, draw: 'explosion', fx: [], shout: '익스플로전!' },
-  ratio: { name: '십획주법, 칠 대 삼', shape: 'target', r: 1.2, k: 5.2, cd: 6, draw: 'ratio', fx: [], overtime: 480, shout: '칠 대 삼.' },
+  ratio: { name: '십획주법, 칠 대 삼', shape: 'target', r: 1.2, closeIn: true, k: 5.2, cd: 6, draw: 'ratio', fx: [], overtime: 480, shout: '칠 대 삼.' },
   compass: { name: '술식전개 파괴살 나침', shape: 'ring', r: 2.4, k: 1.4, hits: 2, cd: 8, draw: 'compass', fx: [], shout: '파괴살!',
     zone: { dur: 3, every: 0.75 }, buff: { kind: 'haste', dur: 3 } }, // (발밑 나침반이 3초 동안 따라오며 둘레를 연달아 침, 그동안 기술이 빨리 돎)
   onigiri: { name: '삼도류 오니기리', shape: 'cone', r: 2.6, k: 3.6, cd: 6, draw: 'onigiri', fx: [], shout: '삼도류, 오니기리!' },
