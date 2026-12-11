@@ -2941,8 +2941,14 @@ function fireSig(S, t) {
     else if (S.draw === 'getsuga') [0.2, 0.5, 0.8].forEach((f, i) => // (검은 초승달이 차례로 앞으로: 연 k_v_rp_flash_l, 볼록한 쪽이 앞)
       addFx('k_v_rp_flash_l', p.x + ux * L * f, p.y + uy * L * f - 20, { ...o, scale: TILE * S.w / 110, rot: ang + Math.PI, delay: i * 0.1, alpha: 1 - i * 0.15 }));
     else if (S.draw === 'zoltraak') { // 발밑 마법진에서 곧게 꿰뚫는 흰 빛줄기
-      addFx('ca_moon', p.x, p.y - 4, { ...o, scale: 0.9 });
-      addFx('o_md_cross9', p.x + ux * L / 2, p.y + uy * L / 2 - 22, { ...o, scale: L / (362 * 0.62), rot: ang, tint: T_WHITE, delay: 0.1 });
+      // (원작: 지팡이 끝에 흰 술식 마법진이 먼저 펼쳐지고, 그 한가운데서 가늘고 곧은 흰 빛줄기가 뻗음. 연 원본 마법진·빛기둥)
+      const d0 = TILE * 0.7, sx = p.x + ux * d0, sy = p.y + uy * d0 - 24, BL = L - d0;
+      addFx('xt_icecircle', sx, sy, { ...o, scale: 0.55, tint: 'saturate(0.45) brightness(1.2)' });
+      const T_BEAM = 'saturate(0.1) brightness(1.45)';
+      // (빛기둥 그림은 첫 몇 장만 곧은 줄기: 잇달아 겹쳐 0.5초쯤 쏘아지는 동안 이어 보이게)
+      for (let i = 0; i < 6; i++) addFx('k_u_l_moonbeam', sx + ux * BL / 2, sy + uy * BL / 2, { ...o, scale: BL / (360 * 1.319), rot: ang + Math.PI / 2, tint: i % 2 ? null : T_BEAM, delay: 0.22 + i * 0.08 });
+      addFx('k_mk_pointlight', sx, sy, { ...o, scale: 0.45, tint: T_WHITE, delay: 0.2 });
+      for (const e of hits.slice(0, 4)) addFx('k_mk_pointlight', e.x, e.y - 20, { ...o, scale: 0.3, tint: T_WHITE, delay: 0.3 });
     } else if (S.draw === 'explosion') { // 맞은 자리에 붉은 불 마법진이 그려지고, 크게 터짐
       addFx('y_hwaryong', t.x, t.y - 10, { ...o, scale: R * 2 / 260 });
       addFx('k_a_bomb', t.x, t.y - R * 0.3, { ...o, scale: R * 2.2 / 280, delay: 0.45 });

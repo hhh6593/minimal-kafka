@@ -6833,3 +6833,5 @@ web/js/egg.js. 그림은 모두 원작 스타일룸 무기 중 가장 닮은 것
 | 회전 베기 (리바이) | k_mk_feint 고리 + k_r_ult 셋 (은빛) |
 | 아마테라스 | cs_sharingan(외부, 연에 닮은 것 없음) + k_ab_darkburst 검은 불꽃 (어둡게) |
 | 풍마수리검 | 그대로 (cs_fuuma + 연 o_r_swaefly) |
+
+- 졸트라크(12-11 다시): 지팡이 끝에 흰 술식 마법진(xt_icecircle)을 펼치고 그 가운데서 곧은 흰 빛줄기(k_u_l_moonbeam)를 0.5초 쏨. 풍마수리검 날아가는 수리검은 강철 회색.
