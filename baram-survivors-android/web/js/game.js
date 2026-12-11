@@ -2980,8 +2980,8 @@ function fireSig(S, t) {
     else if (S.draw === 'blackflash') { addFx('k_cl_blood', t.x, t.y - 22, { ...o, scale: 1.4, tint: T_RED }); addFx('cs_black', t.x, t.y - 20, { ...o, scale: 0.7, delay: 0.1 }); }
     else if (S.draw === 'fuuma' && M.fx.o_r_swaefly) {
       addFx('cs_fuuma', p.x, p.y - 20, { ...o, scale: TILE * S.r * 2 / 150 });
-      addFx('o_r_swaefly', p.x, p.y - 20, { ...o, scale: 1, mv: [ux * R, uy * R, 0.3] });
-      addFx('o_r_swaefly', p.x + ux * R, p.y + uy * R - 20, { ...o, scale: 1, delay: 0.3, mv: [-ux * R, -uy * R, 0.3] });
+      addFx('o_r_swaefly', p.x, p.y - 20, { ...o, scale: 1, tint: T_STEEL, mv: [ux * R, uy * R, 0.3] });
+      addFx('o_r_swaefly', p.x + ux * R, p.y + uy * R - 20, { ...o, scale: 1, tint: T_STEEL, delay: 0.3, mv: [-ux * R, -uy * R, 0.3] });
     }
   }
   if (S.shout) G.bubble = { text: S.shout, t: G.t };
