@@ -13515,17 +13515,20 @@ function castNow(skill, st) {
       break;
     }
     case 'buff': {
-      G.buffs[def.buff] = G.t + st.duration;
+      // (게임성 점검 2026-12-11: 버프가 겹치면 뒤에 쓴 약한 것이 앞의 센 것을 덮어 전사 진백호령 +80% 뒤 광폭이면 +60%로 줄었음 →
+      //  아직 남은 것이 있으면 세기와 끝나는 때 모두 큰 쪽)
+      const was = G.buffs[def.buff] || 0, live = was > G.t;
+      G.buffs[def.buff] = Math.max(was, G.t + st.duration);
       if (def.buff === 'stealth') {
         // 투명: the 잠행 begins (AMBUSH); the monsters about lose the hero.
         G.ambush = { at: G.t, k: AMBUSH.k + AMBUSH.kLv * (skill.lv - 1) };
         if (!SH) for (const e of G.enemies) if (!e.kind && tdist(e, p) <= 8) e.lostAt = G.t;
       }
-      if (def.buff === 'power') G.buffs.powerK = def.power;
+      if (def.buff === 'power') G.buffs.powerK = live ? Math.max(G.buffs.powerK || 0, def.power) : def.power;
       // 스킬 2차 개편: what each class's buff brings besides (no two alike): 흡혈 (drain: a share of the
       // blows back as life), 치명 (crit: more 치명타), 가속 (haste too), 기운 (aura: strikes round the hero).
-      if (def.drain) { G.buffs.drain = G.t + st.duration; G.buffs.drainK = def.drain; }
-      if (def.crit) { G.buffs.crit = G.t + st.duration; G.buffs.critK = def.crit; }
+      if (def.drain) { const on = (G.buffs.drain || 0) > G.t; G.buffs.drain = Math.max(G.buffs.drain || 0, G.t + st.duration); G.buffs.drainK = on ? Math.max(G.buffs.drainK || 0, def.drain) : def.drain; }
+      if (def.crit) { const on = (G.buffs.crit || 0) > G.t; G.buffs.crit = Math.max(G.buffs.crit || 0, G.t + st.duration); G.buffs.critK = on ? Math.max(G.buffs.critK || 0, def.crit) : def.crit; }
       if (def.alsoHaste) G.buffs.haste = Math.max(G.buffs.haste, G.t + st.duration);
       if (def.alsoShield) G.buffs.shield = Math.max(G.buffs.shield, G.t + def.alsoShield);
       if (def.aura) {
