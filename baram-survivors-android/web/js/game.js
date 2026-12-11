@@ -1816,6 +1816,7 @@ function weekLandChest() {
   const W = weekLands(), id = G.stage.id;
   if (!G.affix || W.done[id]) return;
   W.done[id] = 1;
+  progress.wkChests = (progress.wkChests || 0) + 1;
   const L = metaLevel(), mats = {};
   for (const [m, d] of Object.entries(MATS)) if (d.from.includes(id) && !m.startsWith('sinsu_')) mats[m] = 3;
   payReward({ gold: Math.round(400 * Math.pow(1 + L, 1.3) / 10) * 10, coins: 10, mats }, `이번 주의 땅 「${G.stage.name}」 보물 상자`);
@@ -22051,6 +22052,9 @@ function payReward(r, from) {
   return cos;
 }
 
+const REGION_NAME = { gungnae: '국내성', world_1: '대륙', world_4: '환상의 섬', skybelow: '하늘 아래', hell: '지옥', cheonchuk: '천축', seorabeol: '서라벌', igye: '이계', simyeon: '심연', baekgwi: '백귀의 땅' };
+const REGION_QUESTS = [['gungnae', '국내성의 수호자', 3000, 20], ['world_1', '대륙을 누빈 자', 10000, 60], ['world_4', '섬의 개척자', 6000, 40], ['skybelow', '하늘 아래 길잡이', 8000, 50],
+  ['hell', '지옥 순례자', 12000, 80], ['cheonchuk', '천축 구법승', 12000, 80], ['seorabeol', '서라벌의 문지기', 10000, 60], ['igye', '이계 방랑자', 15000, 100], ['simyeon', '심연을 본 자', 15000, 100], ['baekgwi', '백귀 토벌대', 20000, 120]];
 const QUESTS = [
   { id: 'q_novice', title: '초보 사냥꾼', text: '왕초보사냥터 정복', gold: 50, need: 1, have: s => s.clears.novice || 0 },
   { id: 'q_rat', title: '쥐잡이', text: '쥐굴의 서생원 3번 쓰러뜨리기', gold: 300, mats: { fur: 2 }, need: 3, have: s => s.bosses.rat || 0 },
@@ -22091,6 +22095,13 @@ const QUESTS = [
   { id: 'q_kills100k', title: '만마의 적', text: '몬스터 누적 100000마리', gold: 15000, coins: 80, mats: { essence: 3 }, need: 100000, have: s => s.kills },
   { id: 'q_raid30', title: '천하무쌍', text: '레이드 누적 30번 이기기', gold: 15000, coins: 120, need: 30, have: s => sumOf(s.raids) },
   { id: 'q_peril10c', title: '혈풍의 길', text: '위험도 X로 사냥터 20곳 정복', gold: 30000, coins: 150, need: 20, have: () => perilCount(10) },
+  // 지역 정복 (2026-12-11 게임성 점검: 긴 목표가 레벨과 수집뿐이었음) — a region's every ground, any class
+  ...REGION_QUESTS.map(([map, title, gold, coins]) => ({ id: 'q_rg_' + map, title, text: `${REGION_NAME[map]}의 사냥터 모두 정복`, gold, coins,
+    need: STAGES.filter(st => st.map === map && !st.hidden).length, have: () => STAGES.filter(st => st.map === map && !st.hidden && progress.cleared[st.id]).length })),
+  { id: 'q_story', title: '바람을 쫓는 자', text: '바람의 이야기 10장 모두 보기', gold: 20000, coins: 100, need: 10, have: () => Object.keys(progress.story || {}).length },
+  { id: 'q_promo9x3', title: '삼재의 지존', text: '세 직업 9차 승급', gold: 30000, coins: 150, mats: { essence: 5 }, need: 3, have: () => CLASSES.filter(c => promoOf(c.id) >= 9).length },
+  { id: 'q_weekland', title: '바람을 읽는 자', text: '이번 주의 땅 보물 상자 10번 받기', gold: 8000, coins: 60, need: 10, have: () => progress.wkChests || 0 },
+  { id: 'q_friends', title: '사귐의 달인', text: '친구 8명 사귀기', gold: 4000, coins: 30, need: 8, have: () => (progress.friends || []).length },
 ];
 function costumeOwned() { return Object.keys(((progress.costume || {}).own) || {}).length; }
 function perilCount(t) { return Object.values(perilSave().best).filter(x => x >= t).length; }
@@ -24836,7 +24847,7 @@ const PATHS = [
   { id: 'blade', name: '일격의 길', desc: '정예와 우두머리에게 주는 피해 +40%, 무리에게 -10%', elite: 0.4, mob: -0.1, icon: 'p_power' },
   { id: 'gale', name: '질풍의 길', desc: '기술이 훨씬 빨리 돌아옴 (지력 3단만큼), 받는 피해 +10%', haste: 3, taken: 0.1, icon: 'p_haste' },
   { id: 'iron', name: '불괴의 길', desc: '받는 피해 -25%, 최대 체력 +20%, 주는 피해 -10%', taken: -0.25, hp: 0.2, dmg: -0.1, icon: 'p_armor' },
-  { id: 'blood', name: '혈풍의 길', desc: '처치마다 체력 0.5% 회복, 체력이 절반 아래면 주는 피해 +30%', leech: 0.005, rage: 0.3, icon: 'p_life' },
+  { id: 'blood', name: '혈기의 길', desc: '처치마다 체력 0.5% 회복, 체력이 절반 아래면 주는 피해 +30%', leech: 0.005, rage: 0.3, icon: 'p_life' },
   { id: 'fortune', name: '재물의 길', desc: '전 +30%, 재료가 더 자주 나옴, 주는 피해 -5%', gold: 0.3, mats: 0.3, dmg: -0.05, icon: 'coin' },
 ];
 const PATH_AT = [8, 22];
