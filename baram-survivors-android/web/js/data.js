@@ -3301,3 +3301,52 @@ export const MON_STYLE_NAME = {
   '해골 지팡이 무당': S('hex'), '푸른 도끼 나찰': S('heavy'), '깃털 갑주 뇌신병': S('armored'), '여섯 날개 데바': R('sniper', 'orb'),
   '사나운 넝쿨뱀': S('hex'), '포악한 넝쿨뱀': S('hex'),
 };
+
+// 합격기 (2026-12-11, hunt.js): 계열이 다른 두 기술을 한 판에서 둘 다 4단 넘게 올리면 깨어나고, 그 뒤로 두 기술이 1.5초 안에
+// 잇달아 나가면 한 번 더 크게 터진다. 4차 승급까지의 기술로만 짝지어 대부분이 볼 수 있게. fx: 터질 때 쓸 그림 (둘 중 한 기술의 것).
+export const COMBOS = {
+  warrior: [
+    { id: 'w_c1', name: '백호비검', a: 'w_tiger', b: 'w_fly', fx: '20' },
+    { id: 'w_c2', name: '질풍쌍참', a: 'w_slash', b: 'w_tiger', fx: '20' },
+  ],
+  rogue: [
+    { id: 'r_c1', name: '뇌영보', a: 'r_bolt', b: 'r_blink', fx: '31' },
+    { id: 'r_c2', name: '무형검무', a: 'r_dance', b: 'r_formless', fx: '55' },
+  ],
+  mage: [
+    { id: 'm_c1', name: '빙화쌍주', a: 'm_fire', b: 'm_ice', fx: '29' },
+    { id: 'm_c2', name: '삼매저주', a: 'm_sammae', b: 'm_curse', fx: '94' },
+  ],
+  poet: [
+    { id: 'p_c1', name: '자무결계', a: 'p_orb', b: 'p_barrier', fx: '25' },
+    { id: 'p_c2', name: '지진파력', a: 'p_quake', b: 'p_wave', fx: '123' },
+  ],
+  archer: [
+    { id: 'a_c1', name: '마탄연사', a: 'a_shot', b: 'a_bomb', fx: '147' },
+    { id: 'a_c2', name: '화염나선', a: 'a_spiral', b: 'a_firewall', fx: '22' },
+  ],
+  lancer: [
+    { id: 'l_c1', name: '월하반월', a: 'l_moon', b: 'l_halfmoon', fx: '20' },
+    { id: 'l_c2', name: '환영유성', a: 'l_phantom', b: 'l_meteor', fx: '147' },
+  ],
+  monk: [
+    { id: 'mk_c1', name: '붕권파동', a: 'mk_bung', b: 'mk_quake', fx: '25' },
+    { id: 'mk_c2', name: '비연점혈', a: 'mk_smash', b: 'mk_pointblue', fx: '20' },
+  ],
+  magus: [
+    { id: 'md_c1', name: '광폭마력구', a: 'md_sphere', b: 'md_frenzyexp', fx: '25' },
+    { id: 'md_c2', name: '마령화살', a: 'md_arrow', b: 'md_spirit', fx: '144' },
+  ],
+  celestial: [
+    { id: 'cl_c1', name: '염화비암', a: 'cl_boom', b: 'cl_ago', fx: '7' },
+    { id: 'cl_c2', name: '삼족오찰나', a: 'cl_crow', b: 'cl_moment', fx: '52' },
+  ],
+  dokkaebi: [
+    { id: 'dk_c1', name: '불꽃방망이', a: 'dk_wisp', b: 'dk_repel', fx: '7' },
+    { id: 'dk_c2', name: '징벌걸기', a: 'dk_punish', b: 'dk_paddle', fx: '139' },
+  ],
+  reaper: [
+    { id: 'rp_c1', name: '절혼영살', a: 'rp_cut', b: 'rp_shot', fx: '20' },
+    { id: 'rp_c2', name: '회륜대영살', a: 'rp_spiral', b: 'rp_arrow', fx: '25' },
+  ],
+};

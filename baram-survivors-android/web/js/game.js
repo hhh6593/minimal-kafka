@@ -24889,7 +24889,9 @@ function drawCards() {
   }
   const opts = [];
   // Spells and passives that lead to an evolution the hero is working toward weigh more.
-  const wanted = new Set();
+  // (2026-12-11: it was never filled, every passive weighed 1.3 — now the combos' other halves and the passives the build
+  // leans on, hunt.js wanted)
+  const wanted = Hunt.wanted();
   for (const s of G.skills) {
     if (SKILLS[s.id].evolved || s.lv >= levelCap(s.id)) continue;
     // A spell that grows (up) with the 승급 already won weighs a little more.
@@ -24914,7 +24916,7 @@ function drawCards() {
       if (d.pre) continue;
       // The class's own way of fighting (the 도적's 투명) comes up more often.
       // A higher 승급's spell comes up more: the hero won it to use it.
-      opts.push({ type: 'skill', id, lv: 1, w: SIGNATURE[G.cls.id] === id ? 4 : 2.5 + 0.25 * (d.promo || 0) });
+      opts.push({ type: 'skill', id, lv: 1, w: (SIGNATURE[G.cls.id] === id ? 4 : 2.5 + 0.25 * (d.promo || 0)) + (wanted.has(id) ? 1.5 : 0) });
     }
   }
   // 9차: one of the 9차 spells the hero has no line to, a deal — a new spell while a slot is free, else
@@ -25037,6 +25039,8 @@ function nextChoice() {
       if (o.from) text = `${SKILLS[o.from].name} 자리를 잇는다 (${o.lv}단 그대로). ` + text;
       tag = (o.from ? '계승' : o.mastered ? '숙련' : o.lv === 1 ? '새 마법' : `Lv ${o.lv}`)
         + (def.elem ? ` <u style="background:${ELEMENTS[def.elem][1]}">${ELEMENTS[def.elem][0]}</u>` : '');
+      const ht = Hunt.cardTag(o); // 사냥 기믹: 각성까지 n단, 합격기
+      if (ht) tag += ` <u style="background:#7a5a1a">${ht}</u>`;
     } else if (o.type === 'passive') {
       const ps = PASSIVES[o.id];
       icon = itemIcon(ps.item);
@@ -25145,11 +25149,11 @@ function cardScore(o) {
     }
     if (attack && AREA_KINDS.has(d.kind)) v += 2;
     if (kept.includes(o.id)) v += 3;
-    return v;
+    return v + Hunt.cardPlus(o); // 사냥 기믹: 합격기, 각성
   }
   if (o.type === 'passive') {
     const base = { power: 9, haste: 8, area: 6, life: 6, armor: 6, mana: 4, speed: 4, magnet: 2 }[o.id] || 3;
-    return base + (low && (o.id === 'life' || o.id === 'armor') ? 6 : 0) - (o.lv - 1) * 0.4;
+    return base + (low && (o.id === 'life' || o.id === 'armor') ? 6 : 0) - (o.lv - 1) * 0.4 + Hunt.cardPlus(o);
   }
   if (o.type === 'heal') return low ? 15 : 1;
   return 0.5;
