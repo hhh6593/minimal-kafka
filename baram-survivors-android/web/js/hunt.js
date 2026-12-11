@@ -237,7 +237,11 @@ function spawn(dt) {
   const B = PACE.boss, rest = H.wv.state === 'rest';
   const base = boss ? Math.max(B.floorMin, Math.min(B.floorMax, A.floorCount(ct) * B.floorK))
     : A.floorCount(ct) * (H.act === 1 ? PACE.open : 1) * (rest ? PACE.wave.restK : H.wv.state === 'warn' ? PACE.wave.warnK : 1);
-  const floor = Math.round(base * (A.pactOn('horde') ? 1.35 : 1) * (G.arena ? 0.8 : 1));
+  // 숨 고르기 (2026-12-11 게임성 점검: 토벌도가 차자마자 우두머리가 무리 한복판에 떨어져 쉴 틈이 없었음): while the boss's air
+  // gathers, half the crowd and a fifth of the hero's life back over the warning
+  const lull = !boss && H.warnAt !== null;
+  if (lull && !G.dead && G.player.hp > 0) G.player.hp = Math.min(G.player.maxHp, G.player.hp + G.player.maxHp * 0.2 / Math.max(1, H.warn || 5) * dt);
+  const floor = Math.round(base * (lull ? 0.5 : 1) * (A.pactOn('horde') ? 1.35 : 1) * (G.arena ? 0.8 : 1));
   H.floor = floor;
   // 영역형: the chasing crowd is the floor less the camps' share; the camps keep their own (campTick)
   const tShare = terrShare(G), swarmFloor = tShare ? Math.round(floor * (1 - tShare)) : floor;
