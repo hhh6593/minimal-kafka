@@ -25741,6 +25741,8 @@ function yGearVariants(cls, gear) {
   }
   // What of the weapon goes behind the body (the 무사's spear shaft, the 격투가's far fist).
   if (out.weapon && H.layers.wback && H.layers.wback[out.weapon]) out.wback = out.weapon;
+  // 쌍칼 콜라보 (입체기동 칼날): 왼손의 짝 칼은 방패 칸에 (tools/collab_restyle.py YEON_OFF; 끼운 방패 대신 보임)
+  if (out.weapon && H.layers.shield && H.layers.shield[out.weapon]) out.shield = out.weapon;
   // What of an outfit worn as 연's own look is not on the body (the 용 파천·멸아 wings).
   if (out.armor && H.layers.aback && H.layers.aback[out.armor]) out.aback = out.armor;
   // 현무불괴갑's wings, the original's own (items.js wornBack).

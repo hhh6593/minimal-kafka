@@ -41,11 +41,69 @@ STYLES = {
     'inosuke': [((300, 40), INDIGO_STEEL), ('gray', INDIGO_STEEL), ('all', INDIGO)],
     # (칼몸의 붉은 결은 흰 송곳니로, 손잡이의 짙은 붉은 끈(밝기 0.22 아래)은 낡은 검은 끈으로, 금빛 눈알 날밑은 털빛으로)
     'tessaiga': [('gray', FANG), ((330, 30, 0.0, 0.22), OLD_HILT), ((330, 30), FANG), ((30, 90), FUR), ('all', OLD_HILT)],
-    'zangetsu': [('gray', CLEAVER), ('all', WHITE_WRAP)],
+    'zangetsu': [((180, 270), CLEAVER), ('gray', CLEAVER), ('all', WHITE_WRAP)],
     'kokusen': [((0, 50), CRIMSON), ((330, 360), CRIMSON), ('all', BLACK)],
     'fuuma': [('gray', STEEL), ('all', DARK_STEEL)],
     'hakai': [('all', HAKAI)],
+    # (이타치 암부 닌자도, 2026-12-11 사용자 "여귀검사 무기 모션을 그대로 사용하되 뒤로 매는 모션이나 이런것도 동일하고 디자인만 바꾸길":
+    #  연 스타일룸 「여귀검사의 도」(802532) 무사 그림을 칸 그대로(허리에 찬 칼집, 뽑아 베는 칸, 시전 칸) — 붉은 칼집·손잡이는 칠흑으로,
+    #  보랏빛 칼바람은 검붉게(사용자 "이타치랑 보랏빛은 안어울려"), 칼날은 은빛)
+    'itachi': [((235, 345), CRIMSON), ((345, 70), BLACK), ('gray', STEEL), ('all', BLACK)],
+    'frieren': [((170, 280), GOLD), ((330, 15), CRIMSON), ('gray', WHITE_WRAP), ('all', WHITE_WRAP)],
+    'nanami': [('gray', WHITE_WRAP), ('all', BLACK)],
+    'levi': [('gray', BRIGHT_STEEL), ('all', DARK_STEEL)],
 }
+# 연 스타일룸 무기를 칸 그대로 바탕으로 쓰는 콜라보 (그 무기의 원작 모션·등에 멘 칼집까지 같고 색만 다름): {키: 연 장비 id}
+# (2026-12-11 사용자 "지팡이류는 너무 큼", "아카자 권갑 좀 이상", "유운도 드는게 이상", "나나미 무기도 단도느낌", "참월도 끝이 날카롭고 등에 매는":
+#  고전 바탕 그림에 도트를 덧대던 것을, 닮은 연 스타일룸 무기를 칸 그대로 바탕으로 — 크기·쥐는 자리·등에 메는 모션이 원작대로)
+#  {키: (연 장비 id, 그 그림이 있는 직업)}
+YEON_BASE = {
+    'itachi': (802532, 'warrior'),    # 여귀검사의 도: 허리에 찬 칼집, 뽑아 베기
+    'zangetsu': (802531, 'warrior'),  # 남귀검사의 대검: 칠흑 큰 칼을 등에 비스듬히 메고, 벨 때 뽑아 듦
+    'frieren': (802544, 'warrior'),   # 고귀한 서약 지팡이: 둥근 고리 머리의 가는 지팡이 (푸른 구슬 → 금빛 고리, 흰 자루)
+    'megumin': (802553, 'warrior'),   # 업화가 깃든 지팡이: 붉은 불꽃 머리의 짙은 지팡이 (원작 색 그대로)
+    'hakai': (307261, 'monk'),        # 푸른 맹독 권갑: 두 주먹에 끼는 권갑 (쪽빛에 푸른 불빛)
+    'kokusen': (70033, 'warrior'),    # 반룡곤: 사슬로 이은 마디 곤 (붉은 마디, 검은 쇠)
+    'nanami': (309025, 'warrior'),    # 환두대검: 곧고 긴 칼 (흰 천을 감은 칼날, 검은 손잡이)
+    'levi': (307186, 'warrior'),      # 현철백검: 옆으로 쥔 곧은 칼 (오른손)
+}
+# 왼손에 쥐는 짝 (방패 칸): 입체기동 쌍칼 ← 연의 짝 칼 현철백검·현철흑도 (2026-12-11 사용자 "쌍칼을 들려면 방패도 필요", "옆으로 들기")
+YEON_OFF = {
+    'levi': (307188, 'warrior'),      # 현철흑도: 왼손에 옆으로 쥔 칼
+}
+
+
+def yeon_sheets(assets, key):
+    """연 스타일룸 무사 무기(YEON_BASE[key])의 손에 든 칸(weapon)과 몸 뒤 칼집 칸(wback)을 STYLES[key]로 다시 칠해
+    [(kind, RGBA 배열, meta)]로. meta: cols, cell, foot, side (연 코디 목록 ycostume/index.json의 것 그대로).
+    무사 아닌 직업도 같은 그림(모든 직업이 같은 칸 배치), 다만 시전 칸은 서기 칸으로 (두 손을 펴는 직업: game.js borrowRemap처럼)."""
+    import json, os
+    from PIL import Image
+    iid, src_cls = YEON_BASE[key]
+    ix = json.load(open(os.path.join(assets, 'ycostume', 'index.json'), encoding='utf-8'))
+    out = []
+    for kind in ('weapon', 'wback', 'shield'):
+        if kind == 'shield':
+            if key not in YEON_OFF:
+                continue
+            iid, src_cls = YEON_OFF[key]
+        ent = next((e for e in ix['files'] if e[0] == f'c/{kind}_{iid}_{src_cls}.webp'), None)
+        if not ent:
+            continue
+        _, cols, cw, ch, fx, fy, side = ent
+        a = np.array(Image.open(os.path.join(assets, 'yhero2', ent[0])).convert('RGBA'))
+        out.append((kind, restyle(a, key), {'cols': cols, 'cell': [cw, ch], 'foot': [fx, fy], 'side': [list(r) for r in side]}))
+    return out
+
+
+def cast_as_idle(a, cell, idle_rows=(3, 4, 5), cast_rows=(9, 10, 11)):
+    """시전 칸 줄을 서기 칸 줄로 (무사가 아닌 직업: 시전에 무기를 뽑아 휘두르는 무사 그림 대신 차고 선 그림)."""
+    a = a.copy()
+    ch = cell[1]
+    for i, c in zip(idle_rows, cast_rows):
+        if (c + 1) * ch <= a.shape[0]:
+            a[c * ch:(c + 1) * ch] = a[i * ch:(i + 1) * ch]
+    return a
 
 
 def _hsl(rgb):
@@ -637,3 +695,13 @@ def draw_weapon(a, key, hilt, d, L, n=None):
     out[ring] = (*OUTLINE, 255)
     a[...] = out
     return a
+
+
+def yeon_icon(assets, key):
+    """연 스타일룸 바탕 무기의 아이콘(ycostume/i/<id>.png)을 STYLES[key]로 다시 칠한 PIL 그림 (없으면 None)."""
+    import os
+    from PIL import Image
+    p = os.path.join(assets, 'ycostume', 'i', f'{YEON_BASE[key][0]}.png')
+    if not os.path.isfile(p):
+        return None
+    return Image.fromarray(restyle(np.asarray(Image.open(p).convert('RGBA')), key))

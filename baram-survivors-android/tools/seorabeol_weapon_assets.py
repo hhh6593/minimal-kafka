@@ -293,17 +293,38 @@ def worn(gear, src, *argv):
                 for kind, (a, meta) in made[item].items():
                     if step == 2 and v['items'][0] == v['items'][1]:
                         a = gold(a)
-                    fn = key + ('_wb' if kind == 'wback' else '') + '.webp'
+                    sfx = {'wback': '_wb', 'shield': '_sh'}.get(kind, '')
+                    fn = key + sfx + '.webp'
                     Image.fromarray(a).save(os.path.join(dst, fn), 'WEBP', lossless=True, method=6, quality=100)
                     size = os.path.getsize(os.path.join(dst, fn))
                     total += size
-                    out.setdefault(cls, {})[key + ('_wb' if kind == 'wback' else '')] = {
+                    out.setdefault(cls, {})[key + sfx] = {
                         **{x: meta[x] for x in ('cols', 'cell', 'foot', 'side')}, 'kind': kind, 'file': 'sinsu/' + fn,
                         'variant': 's_' + key, 'item': item}
                     print(cls, step, item, kind, 'laid cell', meta['cell'], 'bytes', size)
             continue
         for step in range(1, len(v['items']) + 1):
             item = v['items'][step - 1]
+            # 연 스타일룸 무기를 칸 그대로 쓰는 콜라보 (cr.YEON_BASE: 이타치 ← 여귀검사의 도): 원작 모션·허리 칼집 그대로, 색만
+            ek0 = v['layers'][step - 1][5:].rsplit('_', 1)[0] if S.get('name') == 'eg' else None
+            if ek0 in cr.YEON_BASE:
+                key = v['layers'][step - 1][2:]
+                for kind, a, meta in cr.yeon_sheets(src, ek0):
+                    side = [list(r) for r in meta['side']]
+                    if cls != cr.YEON_BASE[ek0][1]:
+                        a = cr.cast_as_idle(a, meta['cell'])
+                        for i, c in zip((3, 4, 5), (9, 10, 11)):
+                            if c < len(side):
+                                side[c] = list(side[i])
+                    sfx = {'wback': '_wb', 'shield': '_sh'}.get(kind, '')
+                    fn = key + sfx + '.webp'
+                    Image.fromarray(a).save(os.path.join(dst, fn), 'WEBP', lossless=True, method=6, quality=100)
+                    total += os.path.getsize(os.path.join(dst, fn))
+                    out.setdefault(cls, {})[key + sfx] = {
+                        'kind': kind, 'file': 'sinsu/' + fn, 'cols': meta['cols'], 'cell': meta['cell'], 'foot': meta['foot'],
+                        'side': side, 'variant': 's_' + key, 'item': f'yeon:{cr.YEON_BASE[ek0][0]}'}
+                    print(cls, ek0, kind, 'yeon base', cr.YEON_BASE[ek0][0])
+                continue
             conf = {'item': item, 'kind': 'weapon', **tune(item)}
             conf['keep'] = body_keep(pal, conf.get('reach'))
             if item not in made:
@@ -386,7 +407,13 @@ def icons(gear, refdir=None):
             im = fetch_icons.normalise(Image.open(p).convert('RGBA'), ref)
             if S.get('name') == 'eg':
                 ek = v['layers'][step - 1][5:].rsplit('_', 1)[0]
-                im = Image.fromarray(cr.icon(ek, max(im.size)) if ek in cr.DRAWN or ek == 'fuuma' else cr.restyle(np.asarray(im), ek))
+                # (연 스타일룸 바탕: 그 무기의 연 아이콘을 다시 칠함 — 손에 든 그림과 같은 꼴. 연 www는 YEON_ASSETS 또는 gear 옆 newwww)
+                ya = os.environ.get('YEON_ASSETS') or os.path.join(gear, '..', '..', 'newwww', 'assets')
+                yi = cr.yeon_icon(ya, ek) if ek in cr.YEON_BASE else None
+                if yi is not None:
+                    im = fetch_icons.normalise(yi, ref)
+                else:
+                    im = Image.fromarray(cr.icon(ek, max(im.size)) if ek in cr.DRAWN or ek == 'fuuma' else cr.restyle(np.asarray(im), ek))
             if step == 2 and len(v['items']) == 2:
                 if v['items'][0] == v['items'][1]:
                     im = Image.fromarray(gold(np.asarray(im)))
