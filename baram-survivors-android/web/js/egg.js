@@ -207,5 +207,10 @@ export const EGG_LOOKS = [
     hint: '"새벽의 무리에는 검은 머리를 묶은 형도 있었다 하오."' },
   { key: 'zenitsu_hair', name: '젠이츠의 머리', ids: ['9970022'], get: { key: 'flee', need: 30 },
     hint: '"벼락 맞고 노랗게 바랜 머리, 끝은 주황이라지."' },
+  // 넷째 묶음 (2026-12-11 요리이치·코쿠시보: 숨은 무기와 같은 조건)
+  { key: 'yoriichi_l', name: '요리이치의 하오리와 머리', ids: ['9970025', '9970026'], get: { key: 'oni', need: 10000 },
+    hint: '"혈귀를 만 벤 자의 어깨에는 검붉은 겉옷이 걸리고, 긴 머리는 붉은 기를 띤다 하오."' },
+  { key: 'kokushibo_l', name: '코쿠시보의 기모노와 머리', ids: ['9970027', '9970028'], get: { key: 'death', need: 60 },
+    hint: '"예순 번 쓰러지고도 일어난 자는 보랏빛 옷을 입고 검은 머리를 높게 묶는다 하오."' },
 ];
 export const EGG_LOOK_IDS = new Set(EGG_LOOKS.flatMap(l => l.ids));
