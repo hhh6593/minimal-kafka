@@ -1,4 +1,4 @@
-import { hypot, josa as utilJosa, particle, dayKey, weekKey, mulberry as mulberry32, hashStr, compact } from './util.js';
+import { hypot, josa as utilJosa, particle, dayKey, weekKey, mulberry as mulberry32, hashStr, compact, meName } from './util.js';
 import { heroAnim } from './pose.js'; // 몸짓 → 연 클립 (game.js·war.js 같은 표) // 거리: Math.hypot보다 빠름 (util.js)
 import {
   CLASSES, SKILLS, PASSIVES, STAGES, MAX_SKILLS, MAX_PASSIVES, MAX_SKILL_LEVEL, MAX_PASSIVE_LEVEL, BOSS_AT, MINI_AT,
@@ -326,6 +326,7 @@ if (settings.tiles === undefined) settings.tiles = true;
 let best = loadJson('bs_best', {});
 let cpKit = null; // (a kit being reckoned: cpOfKit)
 let progress = loadJson('bs_progress', { cleared: {} });
+globalThis.__heroNick = () => (progress && progress.heroName) || '';
 // (말 다듬기 2026-12-05: 칭호 '패션 리더' → '장안의 멋쟁이'; a title is kept by its name.)
 for (const [o, n] of [['패션 리더', '장안의 멋쟁이']]) {
   if (progress.title === o) progress.title = n;
@@ -1897,7 +1898,7 @@ function raidInfo(r) {
     <p>${r.intro}. 바닥이 붉게 깜빡이는 칸은 곧 내리친다: 한 칸씩 걸어 피하라.</p>
     ${r.portrait ? `<div class="party" style="display:flex;gap:6px;align-items:center">${r.portrait.pic ? `<img src="assets/${r.portrait.pic}" alt="" style="width:58px;height:65px;object-fit:cover;border:1px solid #8a7050">` : ''}<span><b>${r.portrait.name}</b>: “${r.portrait.line}”</span></div>` : ''}
     <div class="mons"><img src="${monFace((namedMonster(r.boss) || r.boss).id)}" alt=""></div>
-    <div class="party">${chosenClass.name}(나) Lv ${start}부터, 공격대 25명${party.length ? `, 내 다른 직업: ${party.slice(0, 4).join(', ')}` : ''}</div>
+    <div class="party">${meName(chosenClass.name)} Lv ${start}부터, 공격대 25명${party.length ? `, 내 다른 직업: ${party.slice(0, 4).join(', ')}` : ''}</div>
     <div class="party raid-roles">역할 ${Object.entries(War.ROLES).map(([id, x]) => `<button data-rrole="${id}" title="${x.desc}" style="font:11px G9,sans-serif;padding:0 5px;margin:0 1px;border:1px solid ${id === role ? '#c08a10' : '#8a7050'};background:${id === role ? '#ffe9a8' : '#f4e6c4'};color:${id === role ? '#7a3a00' : '#4a3a28'}${roles.includes(id) ? '' : ';opacity:0.7'}">${x.name}</button>`).join('')} <small>, 보상 등급은 역할별 기여로</small></div>
     <div class="boss">난이도 ${raidStars(r)}, 보상 ${RAID_GEAR[r.id].pow}등급 세트, ${won(120 * r.level)}, 레이드주화 ${10 * r.level + (r.gwoe ? 30 : 0)}</div>
     <div class="party raid-affix" style="color:#7a3a00">${raidAffixLine()}</div>${lootLine(r.id)}
@@ -2196,6 +2197,7 @@ function startRun(cls, stage, training = false) {
   say(`${stage.name}에 들어왔습니다.`, 'sys');
   say(stage.intro);
   if (G.meal) say(`주막에서 먹은 ${G.meal.name}: 이번 사냥 ${G.meal.desc}`, 'sys');
+  if (!training && !stage.war && !stage.raid) tipOnce('move', '화면을 끌어 걸어 다닙니다. 기술은 저절로 나가니 피하고 줍는 데 마음 쓰세요.');
   if (G.danger && G.danger.t > 0) {
     const d = G.danger;
     say(`위험도 ${ROMAN[d.t]}${d.t === d.auto ? ' (전투력 맞춤)' : ''}: 몬스터 피해 ×${d.dmg.toFixed(1)}(정예 ×${(d.dmg * d.elite).toFixed(1)}), 생명 ×${d.hp.toFixed(1)}, 회복 −${Math.round(d.heal * 100)}%${dangerSoftText(d)}, 보상(돈, 재료, 진품) +${Math.round((d.rew - 1) * 100)}%`, 'warn');
@@ -9744,7 +9746,7 @@ function spawn(dt) {
     audio.bgm('boss');
     G.shake = 0.6;
     say(`${josa(G.boss.name, '이', '가')} 나타났습니다!`, 'warn');
-
+    tipOnce('boss', '우두머리는 큰 기술 전에 붉은 표시를 깝니다. 표시가 뜨면 그 밖으로 걸어 나가세요.');
     emote(Math.random() < 0.5 ? 'ready' : 'popcorn');
   }
   if (boss) {
@@ -12120,6 +12122,7 @@ function clearStage() {
   audio.play('win');
   emote(G.stage.raid ? 'godgame' : ['godgame', 'gains', 'cute'][Math.floor(Math.random() * 3)]);
   if (!G.stage.raid && !G.war && G.party && G.party.length) later(1.2, () => mateSay('hunt.clear')); // (대사 은행)
+  if (!G.stage.raid && !G.war && !G.training) later(2.5, () => tipOnce('clear', '정복했습니다! 마을 대장간의 조합에서 모은 재료로 진품 장비를 만들 수 있습니다. 정복한 땅은 위험도를 올려 더 큰 보상을 노릴 수 있습니다.'));
   const st = qstats();
   if (G.stage.raid) st.raids[G.stage.id] = (st.raids[G.stage.id] || 0) + 1;
   else st.clears[G.stage.id] = (st.clears[G.stage.id] || 0) + 1;
@@ -19403,7 +19406,7 @@ function enterTown(cls, town, at) {
   T.walkers = was ? was.walkers : yt ? makeWalkers() : [];
   T.life = was ? was.life : lifeInit(); // 마을 살림: the little scenes
   T.stay = true;
-  Ln.setHero(cls.name); // (대사 은행: how the town calls the hero)
+  Ln.setHero(progress.heroName || cls.name); // (대사 은행: how the town calls the hero)
   // The gates' swirls drawn once now, as the town opens, not in the middle of a walk.
   if (yt) {
     for (const pt of townPortals()) portalSprite(pt.tint, pt.art === 'statue' ? 70 : 84, pt.art !== 'statue');
@@ -19414,10 +19417,44 @@ function enterTown(cls, town, at) {
   audio.bgm(audio.map && audio.map['bgm_town_' + town] ? 'town_' + town : 'town');
   walletShown = '';
   townWallet();
-  $('#town-name').textContent = `${TOWN_INFO[town].name} (${cls.name})`;
+  $('#town-name').textContent = `${TOWN_INFO[town].name} (${progress.heroName ? progress.heroName + ', ' : ''}${cls.name})`;
   // (무한장: back from the fight room, into its lobby)
   if (at && at.area && yt && yt.areas[at.area]) { goArea(at.area, at.x, at.y, at.fdy || 1); picWarm(townPics(at.area)); }
   muhanUi();
+  setTimeout(() => { if (T && !G) townWelcome(); }, 600);
+}
+
+// ---------------------------------------------------------------- 출석과 쉬고 온 기운
+//
+// The first coming to town each day: 출석 (its 전 follows the hero's stage, the 7th day of a run of days a 코디 상자 and
+// 레이드주화), and after a long time away 쉬고 온 기운: the next few hunts bring more 전 (bankGold). The hero's name is
+// asked once, on the first day.
+const LOGIN = { gold: l => Math.round(150 * Math.pow(1 + l, 1.3) / 10) * 10, week: { coins: 20, cos: [1] }, rest: { hours: 16, hunts: 3, k: 0.5 } };
+function townWelcome() {
+  const today = dayKey(), L = progress.login || (progress.login = { day: '', streak: 0, total: 0, at: 0 });
+  const now = Date.now(), away = L.at ? (now - L.at) / 3600000 : 0;
+  L.at = now;
+  if (L.day !== today) {
+    const y = new Date(); y.setDate(y.getDate() - 1);
+    L.streak = L.day === dayKey(y) ? L.streak + 1 : 1;
+    L.day = today;
+    L.total = (L.total || 0) + 1;
+    const r = { gold: LOGIN.gold(metaLevel()) };
+    const seventh = L.streak % 7 === 0;
+    if (seventh) Object.assign(r, LOGIN.week);
+    if (L.total > 1 || L.streak > 1) {
+      payReward(r, `출석 ${L.streak}일째`);
+      banner(seventh ? `${L.streak}일 연속 출석! 코디 상자` : `출석 ${L.streak}일째`);
+      if (!seventh) say(`이어서 ${7 - L.streak % 7}일 더 오면 코디 상자와 레이드주화를 받습니다.`, 'sys');
+      $('#town-gold').innerHTML = walletHTML(progress.gold, progress.coins);
+    }
+    if (away >= LOGIN.rest.hours) {
+      progress.rested = LOGIN.rest.hunts;
+      say(`푹 쉬고 왔습니다. 다음 사냥 ${LOGIN.rest.hunts}판은 얻는 전이 ${Math.round(LOGIN.rest.k * 100)}% 더 많습니다.`, 'sys');
+    }
+  }
+  saveJson('bs_progress', progress);
+  if (!progress.heroName && !progress.nameAsked && Object.keys(progress.cleared || {}).length) askHeroName();
 }
 
 function townBlocked(x, y) {
@@ -20269,7 +20306,7 @@ function muhanCrowd() {
 function muhanPeds(L) {
   const B = muhanBoard(), rows = mrRanks(B, mhHeroes()).slice(0, MH_PED.length), old = L.ped || [];
   L.ped = rows.map((r, k) => {
-    const [x, y] = MH_PED[k], name = `${r.rank}위 ${r.me ? `${mhClsName(r.cls)}(나)` : r.e.n}`, title = mhTierName(r.h);
+    const [x, y] = MH_PED[k], name = `${r.rank}위 ${r.me ? meName(mhClsName(r.cls)) : r.e.n}`, title = mhTierName(r.h);
     // (the hero's classes among the top seven: a plate each, the class played now the brighter)
     if (r.me) return lifeActor('plate', { x, y, name, title, ped: r.rank, mine: true, cur: r.cls === (T.cls && T.cls.id) });
     let a = old.find(o => o.mhId === r.e.i);
@@ -20755,7 +20792,7 @@ MhS.initMhSeason({
 window.__mhBoard = () => muhanBoard();
 window.__mhKits = () => muhanBoard().L.map(e => { const k = muhanKit(e); return { i: e.i, n: e.n, c: e.c, h: e.h, want: e.cp, cp: k.cp, lv: k.lv, promo: k.promo, cards: k.cards, stars: k.stars, gear: { ...k.gear } }; }); // test: the roster's kits
 window.__mhBoardAdvance = ms => { const B = muhanBoard(); B.t -= ms; B.wk -= 0; return muhanBoardTick(false); };
-window.__mhRanks = () => mrRanks(muhanBoard(), mhHeroes()).map(r => ({ rank: r.rank, me: !!r.me, name: r.me ? `${mhClsName(r.cls)}(나)` : r.e.n, h: r.h, id: r.id, cls: r.me ? r.cls : r.e.c, style: r.me ? '' : r.e.y }));
+window.__mhRanks = () => mrRanks(muhanBoard(), mhHeroes()).map(r => ({ rank: r.rank, me: !!r.me, name: r.me ? meName(mhClsName(r.cls)) : r.e.n, h: r.h, id: r.id, cls: r.me ? r.cls : r.e.c, style: r.me ? '' : r.e.y }));
 window.__mhRec = () => JSON.parse(JSON.stringify(muhanRec(), (k, v) => (k === 'board' ? undefined : v))); // test: the record (no board)
 window.__mhLobby = () => (T && T.mh ? { crowd: T.mh.crowd.length, ped: T.mh.ped.map(a => [a.name, a.title, a.kind]), scN: T.mh.scN || {}, flow: T.mh.flowN } : null);
 // ---- the window (무두, 무천): 명예 등급 (the record, the tiers) and 명예 순위 (the board: the top ten, the rows round the hero, the week's reward)
@@ -20789,7 +20826,7 @@ function muhanRankHtml() {
   const tr = x => {
     const was = seen[x.id], d = was ? was - x.rank : 0;
     const mv = !was ? '<span class="mh-new">신규</span>' : d > 0 ? `<span class="mh-up">▲${d}</span>` : d < 0 ? `<span class="mh-dn">▼${-d}</span>` : '<span class="mh-eq">-</span>';
-    const name = x.me ? `${mhClsName(x.cls)}(나)` : `${x.e.n}${x.e.a ? '' : ' <small>(쉬는 중)</small>'}`;
+    const name = x.me ? meName(mhClsName(x.cls)) : `${x.e.n}${x.e.a ? '' : ' <small>(쉬는 중)</small>'}`;
     const cls = x.me ? mhClsName(x.cls) : mhClsName(x.e.c), st = x.me ? '' : (MR_STYLES[x.e.y] || {}).name || '';
     return `<tr class="${x === me ? 'on me' : x.me ? 'me2' : ''}"><td>${x.rank}위</td><td>${name}</td><td>${cls}</td><td>${st}</td><td>${mhTierName(x.h)}</td><td>${x.h}</td><td>${mv}</td></tr>`;
   };
@@ -21192,7 +21229,37 @@ function townHeadBottom() {
 }
 
 /** The town's shortcut buttons: an errand by the NPC's id, or the raid list. */
+/** 이름 짓기: the hero's own name, shown in the chat, the wars and the 무한장 in place of 「직업(나)」.
+ *  Asked once on the first coming to town (it may be left), and from the town menu's 「이름」 again. */
+function askHeroName() {
+  if ($('#name-win')) return;
+  progress.nameAsked = true;
+  saveJson('bs_progress', progress);
+  const w = document.createElement('div');
+  w.id = 'name-win';
+  w.innerHTML = `<div class="nw-box"><div class="caption">이름 짓기</div><p>천하에 알릴 이름을 정하세요. 채팅과 대항전, 무한장 순위에 이 이름으로 나옵니다.</p>`
+    + `<div class="nw-row"><input id="nw-in" maxlength="8" autocomplete="off" spellcheck="false"><button class="btn" id="nw-dice">아무거나</button></div><small id="nw-msg">한글, 영문, 숫자로 2~8자</small>`
+    + `<div class="row"><button class="btn hot" id="nw-ok">이 이름으로</button><button class="btn" id="nw-no">${progress.heroName ? '그대로 두기' : '나중에'}</button></div></div>`;
+  document.body.append(w);
+  const inp = w.querySelector('#nw-in');
+  inp.value = progress.heroName || aiName().replace(/[^가-힣A-Za-z0-9]/g, '').slice(0, 8);
+  w.querySelector('#nw-dice').onclick = () => { inp.value = aiName().replace(/[^가-힣A-Za-z0-9]/g, '').slice(0, 8); };
+  w.querySelector('#nw-no').onclick = () => w.remove();
+  w.querySelector('#nw-ok').onclick = () => {
+    const v = inp.value.trim();
+    if (!/^[가-힣A-Za-z0-9]{2,8}$/.test(v)) { w.querySelector('#nw-msg').textContent = '한글, 영문, 숫자로 2~8자만 됩니다'; return; }
+    progress.heroName = v;
+    saveJson('bs_progress', progress);
+    w.remove();
+    audio && audio.play('chest');
+    say(`이제부터 천하가 그대를 「${v}」${particle(v, '으로')} 부릅니다.`, 'sys');
+    if (T) { $('#town-name').textContent = `${TOWN_INFO[T.town].name} (${v}, ${T.cls.name})`; Ln.setHero(v); }
+  };
+}
+
 function townErrand(id) {
+  if (id === 'name') return askHeroName();
+  if (id === 'chatlog') return openChatLog();
   if (id === 'last') {
     const st = lastHuntStage();
     if (!st) return;
@@ -24485,6 +24552,7 @@ function nextChoice() {
   if (tune && G.hunt) G.rerolls++; // 정비: a free deal again
   if (G.pace) { G.pace.cards++; if (stop) G.pace.manual++; }
   G.choosing = true;
+  if (stop) tipOnce('card', '같은 기술을 거듭 고르면 단이 오르고, 짝이 맞는 기술과 함께 끝까지 올리면 진화합니다.');
   // The full level-up (chime, burst, LEVEL UP, the chat line) only for cards shown to the player,
   // a card with something new in it, and every 5th level — not more than once in 6 seconds unless
   // the cards are shown; the rest go quietly: a gold shine on the experience bar and the feed line.
@@ -24967,7 +25035,10 @@ function leaveHunt() {
 function bankGold() {
   if (!G || G.banked) return;
   G.banked = true;
-  G.gold = Math.round(G.gold * pactReward() * (G.danger && G.danger.t > 0 ? G.danger.rew : 1) * titleNow('gold') * (G.meal && G.meal.gold ? 1 + G.meal.gold : 1)); // 규약, 위험도, 칭호 (사냥터만), 주막 상차림
+  // 쉬고 온 기운 (townWelcome): a hunting ground's 전, the next few hunts after a long time away
+  const rest = progress.rested > 0 && G.hunt && !G.training && !G.war && G.gold > 0 ? 1 + LOGIN.rest.k : 1;
+  if (rest > 1) { progress.rested--; say(`쉬고 온 기운: 전 +${Math.round(LOGIN.rest.k * 100)}% (남은 판 ${progress.rested})`, 'sys'); }
+  G.gold = Math.round(G.gold * rest * pactReward() * (G.danger && G.danger.t > 0 ? G.danger.rew : 1) * titleNow('gold') * (G.meal && G.meal.gold ? 1 + G.meal.gold : 1)); // 규약, 위험도, 칭호 (사냥터만), 주막 상차림
   progress.gold = (progress.gold || 0) + G.gold;
   saveJson('bs_progress', progress);
 }
@@ -25050,7 +25121,39 @@ function note(text) {
 }
 
 /** A line in the chat window. kind 'sys' is the blue system line, 'warn' red. */
+/** 첫 안내: a short card at the top, once ever for each id (progress.tips), and its line in the chat. */
+function tipOnce(id, text) {
+  const t = progress.tips || (progress.tips = {});
+  if (t[id] || settings.noTips) return;
+  t[id] = 1;
+  saveJson('bs_progress', progress);
+  say(`[안내] ${text}`, 'sys');
+  tipQueue.push(text);
+  if (tipQueue.length === 1) tipShow();
+}
+const tipQueue = [];
+function tipShow() {
+  let el = $('#tip-card');
+  if (!el) { el = document.createElement('div'); el.id = 'tip-card'; el.onclick = () => tipNext(); document.body.append(el); }
+  el.innerHTML = `<b>처음 안내</b> ${tipQueue[0]}<small>눌러서 닫기</small>`;
+  el.hidden = false;
+  clearTimeout(el.t);
+  el.t = setTimeout(tipNext, 8000);
+}
+function tipNext() {
+  const el = $('#tip-card');
+  tipQueue.shift();
+  if (tipQueue.length) tipShow();
+  else if (el) { clearTimeout(el.t); el.hidden = true; }
+}
+
+// 대화 기록: every line said, the last CHATLOG_MAX, to read again by its kind (openChatLog)
+const CHATLOG = [], CHATLOG_MAX = 200;
+const CHAT_TABS = [['', '전체'], ['party', '파티'], ['shout', '천하'], ['whisper', '귓속말'], ['sys', '알림']];
 function say(text, kind = '') {
+  CHATLOG.push({ text, kind, at: Date.now() });
+  if (CHATLOG.length > CHATLOG_MAX) CHATLOG.splice(0, CHATLOG.length - CHATLOG_MAX);
+  if ($('#chatlog')) chatLogFill();
   const chat = $('#chat');
   const p = document.createElement('p');
   p.textContent = text;
@@ -25063,6 +25166,32 @@ function say(text, kind = '') {
     mc.append(p.cloneNode(true));
     while (mc.children.length > 4) mc.firstChild.remove();
   }
+}
+
+let chatTab = '';
+function openChatLog() {
+  if ($('#chatlog')) return $('#chatlog').remove();
+  const w = document.createElement('div');
+  w.id = 'chatlog';
+  w.innerHTML = `<div class="cl-box"><div class="caption">대화 기록</div><div class="cl-tabs">${CHAT_TABS.map(([k, n]) => `<button class="btn" data-k="${k}">${n}</button>`).join('')}</div>`
+    + `<div class="cl-rows"></div><div class="row"><button class="btn" id="cl-close">닫기</button></div></div>`;
+  document.body.append(w);
+  w.querySelectorAll('.cl-tabs button').forEach(b => { b.onclick = () => { chatTab = b.dataset.k; chatLogFill(); }; });
+  w.querySelector('#cl-close').onclick = () => w.remove();
+  w.onclick = e => { if (e.target === w) w.remove(); };
+  chatLogFill();
+}
+function chatLogFill() {
+  const w = $('#chatlog');
+  if (!w) return;
+  w.querySelectorAll('.cl-tabs button').forEach(b => b.classList.toggle('on', b.dataset.k === chatTab));
+  const box = w.querySelector('.cl-rows'), atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 8;
+  const rows = CHATLOG.filter(x => !chatTab || x.kind === chatTab || (chatTab === 'sys' && (x.kind === 'warn' || x.kind === 'loot')));
+  box.innerHTML = rows.length ? rows.map(x => {
+    const d = new Date(x.at);
+    return `<p class="${x.kind}"><small>${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}</small> ${x.text.replace(/</g, '&lt;')}</p>`;
+  }).join('') : '<p><small>아직 없습니다</small></p>';
+  if (atEnd) box.scrollTop = box.scrollHeight;
 }
 
 /** The right particle after a Korean word: josa('서생원', '이', '가') -> '서생원이'. */
@@ -28708,6 +28837,7 @@ $('#keep').onclick = () => {
   banner(G.hunt ? '소탕 2:30' : '계속 사냥');
 };
 $('#to-select').onclick = () => leaveHunt();
+$('#open-chatlog').onclick = () => openChatLog();
 // 다음 목표로: 마을로 가서 바로 그 목표의 창(사냥터, 관원, 대장간, 레이드)을 연다
 $('#go-goal').onclick = () => { leaveHunt(); setTimeout(() => { syncTownGoal(); goTownGoal(); }, 0); };
 $('#ult-mode').onclick = e => { e.stopPropagation(); toggleUltMode(); };

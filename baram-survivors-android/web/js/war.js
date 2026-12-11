@@ -1,4 +1,4 @@
-import { hypot, clamp, rand as rnd, pick, shuffle, shuffled, compact, dayKey } from './util.js'; // 공통 도구 (util.js): 거리는 Math.hypot보다 빠름
+import { hypot, clamp, rand as rnd, pick, shuffle, shuffled, compact, dayKey, meName } from './util.js'; // 공통 도구 (util.js): 거리는 Math.hypot보다 빠름
 import { POSE_ANIM } from './pose.js';
 // 사신수 문파대항전: two guilds of twenty, a war for each 사신수 (청룡전 거점 점령, 백호전 대장전,
 // 주작전 호위, 현무전 수성/공성), fought on 바람의나라 연's own 사신수 공성전 castles and the 길림 field.
@@ -840,7 +840,7 @@ function setup() {
   layout(W);
   // The hero, as one of its guild.
   W.hero = {
-    id: 0, hero: true, team: 0, name: `${G.cls.name}(나)`, role, cls: G.cls, tx: 0, ty: 0, x: 0, y: 0, hp: 1, maxHp: 1, dead: false,
+    id: 0, hero: true, team: 0, name: meName(G.cls.name), role, cls: G.cls, tx: 0, ty: 0, x: 0, y: 0, hp: 1, maxHp: 1, dead: false,
     stats: blankStats(), hitBy: new Map(), m: { h: 46 }, scale: 1,
   };
   const sp = W.teams[0].spawn;
@@ -7821,7 +7821,7 @@ function raidSetup() {
     { id: 1, name: (G.boss && G.boss.name) || (st.boss && st.boss.name) || '보스', color: '#ff7a6a', cmd: null, squads: [], spawn: W.lair.slice(), kills: 0, troops: [] }, // (신 용궁 탑: the floor's guardian first)
   ];
   W.hero = {
-    id: 0, hero: true, team: 0, name: `${G.cls.name}(나)`, role, cls: G.cls, tx: 0, ty: 0, x: 0, y: 0, hp: 1, maxHp: 1, dead: false,
+    id: 0, hero: true, team: 0, name: meName(G.cls.name), role, cls: G.cls, tx: 0, ty: 0, x: 0, y: 0, hp: 1, maxHp: 1, dead: false,
     stats: blankStats(), hitBy: new Map(), m: { h: 46 }, scale: 1, aliveT: 0,
   };
   heroTo(...W.camp);
@@ -9271,7 +9271,7 @@ function jaengSetup() {
   if (W.wb) { G.boss = { ...G.boss, name: WB_NAME }; W.wbLog = []; wbWarm(0); }
   W.seals = def.seals.map((at, i) => { const s = snap(W, at[0], at[1]); return { x: s[0], y: s[1], owner: -1, cap: -1, prog: 0, name: ['비석', '구슬', '돌무지'][i], stone: `war_sealstone${i + 1}`, i }; });
   W.hero = {
-    id: 0, hero: true, team: 0, name: `${G.cls.name}(나)`, role, cls: G.cls, tx: 0, ty: 0, x: 0, y: 0, hp: 1, maxHp: 1, dead: false,
+    id: 0, hero: true, team: 0, name: meName(G.cls.name), role, cls: G.cls, tx: 0, ty: 0, x: 0, y: 0, hp: 1, maxHp: 1, dead: false,
     stats: blankStats(), hitBy: new Map(), m: { h: 46 }, scale: 1, aliveT: 0, bthr: 0,
   };
   heroTo(...W.teams[0].spawn);
@@ -10690,7 +10690,7 @@ function grandSetup() {
   for (const [x, y, n, out] of GRAND_MAP.hallOut) { const g = W.gates.find(q => q.name === n); if (g) link([x, y], out || g.front, () => true); }
   W.relic = { state: 'wait', x: 0, y: 0, by: null, team: -1, owner: -1, prog: 0, progTeam: -1, offer: 0, steal: 0, stealTeam: -1, at: 0, spot: -1, n: 0 };
   W.hero = {
-    id: 0, hero: true, team: 0, name: `${G.cls.name}(나)`, role, cls: G.cls, tx: 0, ty: 0, x: 0, y: 0, hp: 1, maxHp: 1, dead: false,
+    id: 0, hero: true, team: 0, name: meName(G.cls.name), role, cls: G.cls, tx: 0, ty: 0, x: 0, y: 0, hp: 1, maxHp: 1, dead: false,
     stats: blankStats(), hitBy: new Map(), m: { h: 46 }, scale: 1, aliveT: 0,
   };
   heroTo(...W.teams[0].spawn);
@@ -13668,7 +13668,7 @@ function muhanSetup() {
   // Each fighter a side of its own; its camp off the field (no camp's quick mending, no falling back to it).
   W.teams = ids.map(i => ({ id: i, name: i ? `도전자${i}` : '나', color: '#ff7a6a', cmd: null, squads: [], spawn: [-99, -99], kills: 0, troops: [] }));
   W.hero = {
-    id: 0, hero: true, team: 0, name: `${G.cls.name}(나)`, role: 'dps', cls: G.cls, tx: 0, ty: 0, x: 0, y: 0, hp: 1, maxHp: 1, dead: false,
+    id: 0, hero: true, team: 0, name: meName(G.cls.name), role: 'dps', cls: G.cls, tx: 0, ty: 0, x: 0, y: 0, hp: 1, maxHp: 1, dead: false,
     stats: blankStats(), hitBy: new Map(), m: { h: 46 }, scale: 1, aliveT: 0,
   };
   W.hero.squad = { id: 0, team: 0, members: [W.hero], order: null, leader: null, target: null };

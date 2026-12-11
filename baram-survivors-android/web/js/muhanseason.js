@@ -25,7 +25,7 @@
 
 import { MR, mrAdvance, mrRanks, mrRankMap, mrOnline, mrGet, mrNews, mulberry } from './muhanrank.js';
 import { TITLE_FX, TITLE_LOOK } from './titles.js';
-import { dayKey, josa, particle } from './util.js';
+import { dayKey, josa, particle, meName } from './util.js';
 
 export const MHS = { season: 4 * MR.week, keep: 0.5, maxCatch: 6, hofMax: 24, pedTop: 7 };
 // 시즌 보상 by the hero's best class final rank: [rank up to, keys, title (N: the season), the 칭호's look, 발밑 빛, 승리 동작]
@@ -221,7 +221,7 @@ export function mhsSeasonHtml(B) {
 }
 
 // ---------------------------------------------------------------- 명예의 전당
-const who = x => (x.me ? `${A.clsName(x.cls)}(나)` : `${x.n} <small>${A.clsName(x.c)}</small>`);
+const who = x => (x.me ? meName(A.clsName(x.cls)) : `${x.n} <small>${A.clsName(x.c)}</small>`);
 const dstr = t => { const d = new Date(t); return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`; };
 export function mhsHofHtml() {
   const S = st(), list = S.hof.slice().reverse();
@@ -311,10 +311,10 @@ function tourFinish(t, place) {
   if (P.keys) A.keyAdd(P.keys);
   if (P.title) giveTitle(P.title, P.look, '무한장 주말 토너먼트');
   for (const s of ['foot', 'win', 'plate']) if (P[s]) giveCos(s, P[s]);
-  if (place === 'win') { A.banner(`주말 토너먼트 우승: 무한장 열쇠 ${P.keys}개`); A.say(`[무한장] ${cn}(나)님이 주말 토너먼트에서 우승했습니다! 보상: 무한장 열쇠 ${P.keys}개, 칭호 「${P.title}」, 발밑 빛 「${MHS_COS.foot[P.foot].name}」, 우승자의 이름표.`, 'party'); }
+  if (place === 'win') { A.banner(`주말 토너먼트 우승: 무한장 열쇠 ${P.keys}개`); A.say(`[무한장] ${meName(cn)}님이 주말 토너먼트에서 우승했습니다! 보상: 무한장 열쇠 ${P.keys}개, 칭호 「${P.title}」, 발밑 빛 「${MHS_COS.foot[P.foot].name}」, 우승자의 이름표.`, 'party'); }
   else {
     if (P.keys) { A.banner(`주말 토너먼트 ${P.name}: 무한장 열쇠 ${P.keys}개`); A.say(`[무한장] 주말 토너먼트 ${P.name}. 보상: 무한장 열쇠 ${P.keys}개, 칭호 「${P.title}」, 발밑 빛 「${MHS_COS.foot[P.foot].name}」, 승리 동작 「${MHS_COS.win[P.win].name}」.`, 'loot'); }
-    A.say(`[무한장] 주말 토너먼트 우승: ${champ.me ? `${cn}(나)` : champ.n}님`, 'party');
+    A.say(`[무한장] 주말 토너먼트 우승: ${champ.me ? `${meName(cn)}` : champ.n}님`, 'party');
   }
   mrNews(B, { k: 'tour', i: champ.me ? 0 : champ.i, me: champ.me ? 1 : 0, place });
   A.bump();
@@ -358,7 +358,7 @@ function bracketHtml(t) {
     const cell = k => {
       if (!R || R[k] === undefined) return '<span class="mhs-p x">-</span>';
       const p = t.P[R[k]], won = t.R[r + 1] && t.R[r + 1].includes(R[k]), lost = t.R[r + 1] && !won;
-      return `<span class="mhs-p${R[k] === me ? ' me' : ''}${won || r === 3 ? ' w' : ''}${lost ? ' out' : ''}">${p.me ? `${A.clsName(p.cls)}(나)` : p.n} <small>${p.h}</small></span>`;
+      return `<span class="mhs-p${R[k] === me ? ' me' : ''}${won || r === 3 ? ' w' : ''}${lost ? ' out' : ''}">${p.me ? meName(A.clsName(p.cls)) : p.n} <small>${p.h}</small></span>`;
     };
     cols.push(`<div class="mhs-col">${Array.from({ length: 8 >> r }, (_, k) => cell(k)).join('')}</div>`);
   }
@@ -483,7 +483,7 @@ export const MhsDuel = {
     return D.res === 'win' && G.t >= D.endT;
   },
   hud(W, G) {
-    const D = W.duel, hn = `${G.cls.name}(나)`;
+    const D = W.duel, hn = meName(G.cls.name);
     return !D.go ? `토너먼트 ${D.label}  ${hn} 대 ${D.name}  곧 시작` : D.res === 'win' ? `토너먼트 ${D.label}  승리!` : `토너먼트 ${D.label}  ${hn} 대 ${D.name}`;
   },
   cheer(W, e) {

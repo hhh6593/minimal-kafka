@@ -64,6 +64,8 @@ export function particle(word, form) {
   const p = JOSA_PAIRS[form];
   return p ? (b ? p[0] : p[1]) : form;
 }
+/** The hero as shown to all: the name the player gave it, or its class with 「(나)」 (game.js sets __heroNick). */
+export const meName = cls => (globalThis.__heroNick && globalThis.__heroNick()) || cls + '(나)';
 /** 낱말에 조사를 붙임: josa('서생원', '이') -> '서생원이', josa('어검술', '으로') -> '어검술로'. */
 export const josa = (word, form) => word + particle(word, form);
 

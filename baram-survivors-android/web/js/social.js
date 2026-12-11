@@ -5,7 +5,7 @@
 //  3. 귓속말: 대항전, 쟁, 레이드가 끝나면 함께 싸운 사람이나 맞선 사람이 마을이나 다음 사냥에서 귓속말을 보낸다.
 // 화면에 그리는 것은 없고 채팅 줄만 쓴다 (렉 없음).
 
-import { pick, rand as rnd, josa } from './util.js';
+import { pick, rand as rnd, josa, meName } from './util.js';
 
 let A = null;
 export function socialInit(api) { A = api; }
@@ -118,7 +118,7 @@ function news() {
 /** The hero's own deed told to all, and the answers (kind: star | raidFirst | title | craft). */
 export function socialHero(kind, ctx = {}) {
   if (!A || !HERO_NEWS[kind]) return;
-  const F = A.fame(), c = { hero: `${F.guild ? F.guild + ' 문파 ' : ''}${F.cls.name}(나)`, class: F.cls.name, ...ctx };
+  const F = A.fame(), c = { hero: `${F.guild ? F.guild + ' 문파 ' : ''}${meName(F.cls.name)}`, class: F.cls.name, ...ctx };
   const text = fill(HERO_NEWS[kind], c);
   say(`[천하] ${text}`, 'shout');
   const strong = F.tierI <= 2;

@@ -1104,6 +1104,21 @@
   @keyframes rpop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
   #over-stats .r-death { font-size: 10px; display: flex; flex-direction: column; align-items: center; color: #5a1a08; background: #f6e6dc; border: 1px solid #c08a70; border-radius: 3px; padding: 2px 6px; margin: 2px 0; }
   #over-stats .r-death b { color: #8a1a00; }
+  #chatlog { position: fixed; inset: 0; z-index: 58; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; }
+  #chatlog .cl-box { background: #f0d9a8; border: 3px solid #5a3410; border-radius: 4px; padding: 6px 10px; width: min(92vw, 560px); max-height: 88vh; display: flex; flex-direction: column; }
+  #chatlog .cl-tabs { display: flex; gap: 4px; margin: 4px 0; }
+  #chatlog .cl-tabs .btn.on { background: #7a4a18; color: #fff4d8; }
+  #chatlog .cl-rows { flex: 1; overflow-y: auto; min-height: 120px; max-height: 60vh; background: #fff6e0; border: 1px solid #a07a48; padding: 3px 6px; font: 11px/15px G9, monospace; color: #2a1a08; }
+  #chatlog .cl-rows p { margin: 0; } #chatlog .cl-rows small { color: #8a6a40; }
+  #chatlog p.sys { color: #1a2a8a; } #chatlog p.party { color: #1a6a10; } #chatlog p.warn { color: #a01800; } #chatlog p.shout { color: #8a4a00; } #chatlog p.whisper { color: #a0207a; } #chatlog p.loot { color: #9a6a00; font-weight: 700; }
+  #tip-card { position: fixed; top: 46px; left: 50%; transform: translateX(-50%); z-index: 12; max-width: min(86vw, 460px); background: rgba(24,16,6,.9); border: 2px solid #c8a050; border-radius: 4px; padding: 4px 10px; color: #fff4d8; font: 11px/15px G9, monospace; text-align: center; animation: rpop .3s ease-out; }
+  #tip-card b { color: #ffd060; margin-right: 4px; } #tip-card small { display: block; color: #b09870; font-size: 9px; }
+  #tip-card[hidden] { display: none; }
+  #name-win { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; }
+  #name-win .nw-box { background: #e8d2a0; border: 3px solid #5a3410; border-radius: 4px; padding: 8px 14px; max-width: 340px; color: #3a2008; text-align: center; font-size: 11px; }
+  #name-win .nw-row { display: flex; gap: 6px; justify-content: center; margin: 6px 0 2px; }
+  #name-win input { font: inherit; font-size: 14px; width: 150px; padding: 3px 6px; border: 2px solid #7a4a18; background: #fff8e8; color: #2a1404; }
+  #name-win small { display: block; color: #7a4a18; margin-bottom: 6px; }
   #over-stats .r-skills { font-size: 9px; color: #6a4a2a; }
   /* 승급 의식 (over the results), and the gold line of a special found. */
   #promo-fx { position: fixed; z-index: 60; cursor: pointer; }
@@ -1311,7 +1326,7 @@
     <div class="tq-row"><span class="tq-h">정비</span><button class="btn" data-go="smith">장비</button><button class="btn" data-go="merchant">상점</button><button class="btn" data-go="coordi">코디</button></div>
     <div class="tq-row"><span class="tq-h">기록</span><button class="btn" data-go="clerk">의뢰</button><button class="btn" data-go="codex">요괴 도감</button></div>
     <div class="tq-row"><span class="tq-h">이동</span><button class="btn" data-go="towns">마을 이동</button><button class="btn" id="tq-more-btn">더 보기 ▾</button></div>
-    <div class="tq-row tq-more" id="tq-more" hidden><span class="tq-h">그밖</span><button class="btn" data-go="training">수련장</button><button class="btn" data-go="muhan">무한장</button><button class="btn" data-go="party">동료</button><button class="btn" data-go="inn">주막</button></div>
+    <div class="tq-row tq-more" id="tq-more" hidden><span class="tq-h">그밖</span><button class="btn" data-go="training">수련장</button><button class="btn" data-go="muhan">무한장</button><button class="btn" data-go="party">동료</button><button class="btn" data-go="inn">주막</button><button class="btn" data-go="name">이름</button><button class="btn" data-go="chatlog">대화 기록</button></div>
   </div>
   <div id="town-sound"><button class="btn snd" data-sound="bgm"></button><button class="btn snd" data-sound="sfx"></button></div>
 </div>
@@ -1402,7 +1417,7 @@
   <div id="pause-box">
     <div class="caption">메뉴</div>
     <div class="row"><button id="resume" class="btn">계속하기</button><button id="quit" class="btn">마을로 가기</button><button id="war-guide-open" class="btn" hidden>대항전 안내 보기</button></div>
-    <div class="row"><button id="open-equip" class="btn">장비</button><button id="open-sounds" class="btn">소리 설정</button><button id="open-tree" class="btn">기술 트리</button><button id="open-codex" class="btn">도감</button><button id="open-titles" class="btn">칭호</button></div>
+    <div class="row"><button id="open-equip" class="btn">장비</button><button id="open-sounds" class="btn">소리 설정</button><button id="open-tree" class="btn">기술 트리</button><button id="open-codex" class="btn">도감</button><button id="open-titles" class="btn">칭호</button><button id="open-chatlog" class="btn">대화 기록</button></div>
     <div class="row">
       <button id="opt-bgm" class="btn"></button>
       <button id="opt-sfx" class="btn"></button>
