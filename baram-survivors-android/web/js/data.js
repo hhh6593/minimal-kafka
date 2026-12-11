@@ -1227,15 +1227,42 @@ for (const [from, into] of Object.entries(AWAKEN)) {
 export const SIDE_AT = 3;
 export const SIDES = {
   jung: { name: '정파', short: '정', color: '#d8b040', hall: '무림맹', hp: 0.15, armor: 2, taken: -0.06, aoe: 0.12, single: 0,
-    desc: '체력 +15%, 방어 +2, 받는 피해 -6%, 여럿을 치는 기술 피해 +12%',
+    desc: '체력 +15%, 방어 +2, 받는 피해 -6%, 여럿을 치는 기술 피해 +12%. 주수 계열에 정공 여파(곁의 셋에게 30%, 가끔 기절)',
     feel: '정도를 걷는 무림의 협객들. 몸이 단단하고 여럿을 상대하는 데 강하다',
     ranks: [['무명소졸', 0], ['정파 문도', 20], ['협객', 60], ['대협', 150], ['무림맹 장로', 350], ['무림맹주', 800]] },
   sa: { name: '사파', short: '사', color: '#c03030', hall: '사도련', hp: -0.08, dmg: 0.1, crit: 0.05, leech: 0.004, aoe: 0, single: 0.15,
-    desc: '주는 피해 +10%, 치명타 확률 +5%, 처치마다 체력 0.4% 회복, 하나를 노리는 기술 피해 +15%, 체력 -8%',
+    desc: '주는 피해 +10%, 치명타 확률 +5%, 처치마다 체력 0.4% 회복, 하나를 노리는 기술 피해 +15%, 체력 -8%. 주수 계열에 혈흔(출혈, 빈사의 몬스터 처결)',
     feel: '힘이 곧 법인 흑도의 고수들. 몸은 덜 단단하지만 하나를 노려 끝내는 데 강하다',
     ranks: [['무명소졸', 0], ['흑도 졸개', 20], ['흑도 무사', 60], ['사도 고수', 150], ['사도련 장로', 350], ['사도련주', 800]] },
 };
 export const SIDE_RANK_DMG = 0.01; // 계급 하나에 주는 피해 +1%
+// 주수 계열 (스킬 구조): 직업의 세 계열 가운데 정파와 사파가 닦는 계열이 다르다 (data.js BRANCHES의 몇 번째). 그 계열 기술이 카드에 훨씬
+// 자주 나오고 진영의 수법이 실린다. 정파 정공 여파: 맞은 몬스터 곁 한 칸의 셋에게 그 일격의 30%, 10%로 잠깐 기절.
+// 사파 혈흔: 맞은 몬스터에 출혈(3초, 겹칠수록 아픔, 우두머리는 안 걸림), 체력 10% 아래 일반 몬스터는 그 자리에서 처결, 그 계열 피해 +10%.
+export const SIDE_BRANCH = {
+  warrior: { jung: 1, sa: 0 }, rogue: { jung: 0, sa: 1 }, mage: { jung: 1, sa: 0 }, poet: { jung: 2, sa: 1 },
+  archer: { jung: 1, sa: 0 }, lancer: { jung: 1, sa: 0 }, monk: { jung: 0, sa: 1 }, magus: { jung: 0, sa: 1 },
+  celestial: { jung: 0, sa: 1 }, dokkaebi: { jung: 1, sa: 0 }, reaper: { jung: 1, sa: 0 },
+};
+export const SIDE_RIDER = {
+  jung: { name: '정공 여파', splash: 0.3, n: 3, stun: 0.1, stunSec: 0.5, w: 1.6 },
+  sa: { name: '혈흔', bleed: 3, exec: 0.1, dmg: 0.1, w: 1.6 },
+};
+// 진영 승급 이름 (귀혼처럼 같은 직업도 갈래마다 이름이 다르다): 4차, 6차, 9차부터
+export const SIDE_PROMO = {
+  warrior: { jung: ['검협', '대검협', '검성'], sa: ['혈검', '혈검마', '검마'] },
+  rogue: { jung: ['협도', '비협', '검선'], sa: ['암객', '살수', '혈영'] },
+  mage: { jung: ['도술사', '현술사', '천술사'], sa: ['요술사', '혈술사', '마술사'] },
+  poet: { jung: ['도인', '진인', '천사'], sa: ['방사', '요도', '마도인'] },
+  archer: { jung: ['신궁협', '천궁협', '궁성'], sa: ['독궁', '혈궁', '궁마'] },
+  lancer: { jung: ['창협', '대창협', '창성'], sa: ['혈창', '광창', '창마'] },
+  monk: { jung: ['권협', '대권협', '권성'], sa: ['독수', '혈수', '권마'] },
+  magus: { jung: ['기공사', '현공사', '천공사'], sa: ['광마사', '혈마사', '천마사'] },
+  celestial: { jung: ['천위', '천장', '천성'], sa: ['천랑', '천귀', '천마'] },
+  dokkaebi: { jung: ['귀협', '대귀협', '귀성'], sa: ['악귀', '혈귀', '귀마'] },
+  reaper: { jung: ['명사', '명부사', '명왕'], sa: ['혼객', '혈혼', '사신'] },
+};
+export const sidePromoName = (cls, side, n) => (SIDE_PROMO[cls] && SIDE_PROMO[cls][side] && n >= 4 ? SIDE_PROMO[cls][side][n >= 9 ? 2 : n >= 6 ? 1 : 0] : '');
 Object.assign(SKILLS, {
   x_cheongang: { cls: 'all', side: 'jung', promo: 3, req: 8, name: '천강진기', kind: 'nova', fx: 'k_p_cheonseon', dmg: 26, cd: 5, radius: 1, stun: 0.6,
     desc: '정파의 무공. 몸에서 천강의 기운을 터뜨려 둘레의 몬스터를 치고 잠시 기절시킨다' },
@@ -1245,6 +1272,11 @@ Object.assign(SKILLS, {
     desc: '사파의 마공. 둘레 몬스터의 기를 빨아들이며 치고, 맞은 몬스터 하나에 최대 체력의 1.2%를 채운다' },
   x_hyeolma: { cls: 'all', side: 'sa', promo: 6, req: 18, name: '혈마강림', kind: 'nova', fx: 'k_md_frenetic', dmg: 62, cd: 6, radius: 2, hpCost: 0.05,
     desc: '사파의 마공. 체력 5%를 바쳐 혈마의 기운을 터뜨리고 둘레 두 칸을 크게 친다' },
+  // 계급 무공 (sideRank: 그 계급부터, 대협·사도 고수): 카드에 나오려면 공적을 쌓아야 한다
+  x_geumgang: { cls: 'all', side: 'jung', promo: 6, sideRank: 3, req: 22, name: '금강불괴', kind: 'buff', buff: 'power', power: 0.3, fx: 'k_md_boundary', cd: 18, duration: 5,
+    alsoShield: 2.5, aura: 14, auraR: 1, desc: '정파의 절기. 5초 동안 금강불괴의 몸이 되어 처음 2.5초는 피해를 받지 않고, 힘이 30% 오르며 곁의 몬스터를 거듭 친다' },
+  x_cheonma: { cls: 'all', side: 'sa', promo: 6, sideRank: 3, req: 22, name: '천마해체대법', kind: 'buff', buff: 'power', power: 0.6, fx: 'k_md_silence', cd: 18, duration: 6,
+    drain: 0.06, crit: 0.15, hpCost: 0.15, desc: '사파의 절기. 체력 15%를 태워 6초 동안 힘 +60%, 치명타 확률 +15%, 준 피해의 6%를 체력으로 빨아들인다' },
 });
 
 // The 5차+ spells' own looks. The old site has an effect for every spell up to 4차; past that
