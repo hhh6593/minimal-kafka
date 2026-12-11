@@ -19534,24 +19534,10 @@ function storyCard(map, then) {
 }
 /** 성장 길: the class's road at a glance — its 승급 and their grounds, the regions conquered, the raids won. */
 function openRoadmap() {
-  const cls = T ? T.cls : chosenClass, box = $('#trade-rows');
-  box.innerHTML = '';
-  $('#trade-title').textContent = `성장 길 (${cls.name})`;
-  const pr = promoOf(cls.id), names = PROMO_NAMES[cls.id] || [];
-  $('#trade-gold').textContent = `${pr}차 승급, 전투력 ${manText(combatPower(cls))}`;
-  const row = (html, state, go) => {
-    const r = document.createElement('div');
-    r.className = 'trade-row' + (state === 'done' ? '' : state === 'next' ? ' ready' : ' locked');
-    r.innerHTML = `<div>${html}</div>`;
-    const b = document.createElement('button');
-    b.className = 'btn';
-    b.textContent = state === 'done' ? '완료' : state === 'next' ? '가 보기' : '잠김';
-    b.disabled = state !== 'next' || !go;
-    if (go) b.onclick = () => { $('#trade').hidden = true; go(); };
-    r.append(b);
-    box.append(r);
-  };
-  const head = t => { const h = document.createElement('h4'); h.textContent = t; h.style.margin = '6px 0 2px'; box.append(h); };
+  const cls = T ? T.cls : chosenClass, pr = promoOf(cls.id), names = PROMO_NAMES[cls.id] || [];
+  const W = listWin(`성장 길 (${cls.name})`, `${pr}차 승급, 전투력 ${manText(combatPower(cls))}`), head = W.head;
+  const row = (html, state, go) => W.row(html, [[state === 'done' ? '완료' : state === 'next' ? '가 보기' : '잠김', state === 'next' && go ? () => { $('#trade').hidden = true; go(); } : null]],
+    state === 'done' ? '' : state === 'next' ? 'ready' : 'locked');
   head('승급');
   (PROMOS[cls.id] || []).forEach((x, i) => {
     const st = STAGES.find(v => v.id === x.at), n = i + 1, done = pr >= n, next = n === pr + 1;
@@ -19572,24 +19558,18 @@ function openRoadmap() {
     row(`<b>${r.name}</b><span>${won ? `${won}번 처치` : open ? `권장 ${manText(raidRec(r))}` : raidLock(r)}</span>`, won ? 'done' : open ? 'next' : 'lock',
       open && !won ? () => townErrand('raid') : null);
   }
-  $('#trade').hidden = false;
+  W.show();
 }
 
 function openStory() {
-  const box = $('#trade-rows');
-  box.innerHTML = '';
-  $('#trade-title').textContent = '바람의 이야기';
   const S = progress.story || {};
-  $('#trade-gold').textContent = `${STORY.filter(c => S[c.map]).length}/${STORY.length}장`;
+  const { row, show } = listWin('바람의 이야기', `${STORY.filter(c => S[c.map]).length}/${STORY.length}장`);
   STORY.forEach((c, i) => {
-    const r = document.createElement('div');
-    r.className = 'trade-row' + (S[c.map] ? '' : ' locked');
     const region = (STAGES.find(x => x.map === c.map && !x.hidden) || {}).name || '';
-    r.innerHTML = S[c.map] ? `<div><b>${i + 1}장. ${c.title}</b><span>${c.text.join(' ')}</span></div>` : `<div><b>${i + 1}장. ???</b><span>${region ? `${region} 쪽 땅을 처음 정복하면 열립니다` : '아직 닿지 않은 땅'}</span></div>`;
-    if (S[c.map]) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = '다시 보기'; b.onclick = () => storyCard(c.map); r.append(b); }
-    box.append(r);
+    if (S[c.map]) row(`<b>${i + 1}장. ${c.title}</b><span>${c.text.join(' ')}</span>`, [['다시 보기', () => storyCard(c.map)]]);
+    else row(`<b>${i + 1}장. ???</b><span>${region ? `${region} 쪽 땅을 처음 정복하면 열립니다` : '아직 닿지 않은 땅'}</span>`, [], 'locked');
   });
-  $('#trade').hidden = false;
+  show();
 }
 
 // ---------------------------------------------------------------- 출석과 쉬고 온 기운
@@ -21402,20 +21382,37 @@ function townHeadBottom() {
 }
 
 /** The town's shortcut buttons: an errand by the NPC's id, or the raid list. */
-/** 친구 (social.js): the list, the one taken into the hunts, and letting one go. Through the 관원's window frame (#trade). */
-function openFriends() {
+/** The 관원's window frame (#trade) for a list: emptied, titled; head() a heading, row() a line with its keys
+ *  ([label, act|null] each; act runs, then the window is drawn again by redraw). */
+function listWin(title, sub, redraw) {
   const box = $('#trade-rows');
   box.innerHTML = '';
-  $('#trade-title').textContent = '친구';
-  const F = Social.friendList();
-  $('#trade-gold').textContent = `친구 ${F.length}/${Social.FRIEND.cap}${progress.friendHunt ? `, 사냥 동행: ${progress.friendHunt}` : ''}`;
-  const row = (html, label, act, cls = '') => {
-    const r = document.createElement('div');
-    r.className = 'trade-row' + (cls ? ' ' + cls : '');
-    r.innerHTML = `<div>${html}</div>`;
-    for (const [t, f] of label) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = t; b.disabled = !f; if (f) b.onclick = () => { f(); saveJson('bs_progress', progress); openFriends(); }; r.append(b); }
-    box.append(r);
+  $('#trade-title').textContent = title;
+  $('#trade-gold').textContent = sub;
+  return {
+    head(t) { const h = document.createElement('h4'); h.textContent = t; h.style.margin = '6px 0 2px'; box.append(h); },
+    row(html, keys = [], cls = '') {
+      const r = document.createElement('div');
+      r.className = 'trade-row' + (cls ? ' ' + cls : '');
+      r.innerHTML = `<div>${html}</div>`;
+      for (const [t, f] of keys) {
+        const b = document.createElement('button');
+        b.className = 'btn';
+        b.textContent = t;
+        b.disabled = !f;
+        if (f) b.onclick = () => { f(); saveJson('bs_progress', progress); if (redraw) redraw(); };
+        r.append(b);
+      }
+      box.append(r);
+    },
+    show() { $('#trade').hidden = false; },
   };
+}
+
+/** 친구 (social.js): the list, the one taken into the hunts, and letting one go. Through the 관원's window frame (#trade). */
+function openFriends() {
+  const F = Social.friendList();
+  const { row, show } = listWin('친구', `친구 ${F.length}/${Social.FRIEND.cap}${progress.friendHunt ? `, 사냥 동행: ${progress.friendHunt}` : ''}`, openFriends);
   if (!F.length) row('<b>아직 친구가 없습니다</b><span>레이드, 대항전, 쟁에서 함께 싸운 사람이 친구 신청을 보내 옵니다.</span>', []);
   for (const f of F.slice().sort((a, b) => (b.bond || 0) - (a.bond || 0))) {
     const c = CLASSES.find(x => x.id === f.c), on = progress.friendHunt === f.n;
@@ -21425,7 +21422,7 @@ function openFriends() {
        ...(on ? [['그만 데려가기', () => { delete progress.friendHunt; }]] : []),
        ['친구 끊기', () => { Social.unfriend(f.n); if (progress.friendHunt === f.n) delete progress.friendHunt; }]], on ? 'ready' : '');
   }
-  $('#trade').hidden = false;
+  show();
 }
 
 /** 이름 짓기: the hero's own name, shown in the chat, the wars and the 무한장 in place of 「직업(나)」.
@@ -24981,6 +24978,7 @@ function choose(o) {
     say(`${josa(skillName(o.id, o.lv), '을', '를')} 익혔습니다.`);
   } else if (o.type === 'passive') {
     G.passives[o.id]++;
+    G.passCache = null; // (heroPass: the 길's passives over the new count)
     if (o.id === 'life') {
       G.player.maxHp += 20;
       G.player.hp += 20;
