@@ -42,5 +42,6 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 | more/kenney-particle (trace_07, light_01) | Particle Pack, Kenney | https://opengameart.org/content/particle-pack-80-sprites (팩 안 License.txt: CC0) | 졸트라크 흰 빛줄기(눕혀 늘임), 프리렌 발밑 흰 푸른 마법진(돌림) |
 | more/kenney-particle (magic_03, star_06·07·08, scratch_01, twirl_01·02, circle_05, flame_01~06) | Particle Pack, Kenney | 위와 같음 (CC0) | 아카자 파괴살 나침(눈꽃 나침반)·주먹 자국, 시노부 독침, 조로 삼도류 세 줄, 리바이 회전, 이타치 만화경 사륜안(붉은 눈동자에 소용돌이 셋을 곡옥처럼), 아마테라스 검은 불꽃(검게 칠하고 검붉은 테) |
 | more/pvfx-reticle (telegraphs/lock-on-reticle) | PVFX Foundry 1.3.0, nerijs (https://nerijs.itch.io, 팩 안 LICENSE.txt: CC0 1.0) | itch.io nerijs PVFX Foundry | 나나미 칠 대 삼: 몸의 칠 대 삼 자리를 겨누는 금빛 조준선 (cs_reticle, 금빛으로 칠하고 도트 두 배). 2026-12-11 사용자 "금빛 균열이랑 조준선 합치면" — 균열은 xe_crack |
+| ext_anime/kny/Tanjiro_using_Tenth_Form.gif (216~236번 칸) | 귀멸의 칼날 애니 10형 생생유전 장면 (원작사 허락: 개인 로컬 게임, 사용자 전언 2026-12-11; **git 밖, 로컬 빌드에만**) | https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/5/5f/Tanjiro_using_Tenth_Form.gif | 탄지로 생생유전: 사람 손이 안 찍힌 휘감는 물줄기 → 용 머리 (cs_seisei, 밝기로 바탕 빼고 채도·알파 올림) |
 | more/explosion-effects-and-more (Effect95, Explosion03) | Explosion effects and more, Soluna Software (CC0로 받음) | https://opengameart.org/content/explosion-effects-and-more | 익스플로전 붉은 마법진과 큰 불덩이 |
 | (연 자체) o_r_swaefly | 연 도적 묵마수리검'쇄 | 원작 | 풍마수리검이 날아갔다 돌아옴 |
