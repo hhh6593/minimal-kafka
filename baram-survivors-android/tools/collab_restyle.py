@@ -33,11 +33,13 @@ CRIMSON = [(0.1, (40, 4, 8)), (0.4, (140, 16, 24)), (0.7, (214, 40, 40)), (1.0, 
 STEEL = [(0.1, (12, 14, 18)), (0.4, (56, 60, 70)), (0.7, (118, 124, 136)), (0.88, (186, 192, 204)), (1.0, (240, 244, 250))]
 BRIGHT_STEEL = [(0.1, (70, 74, 86)), (0.45, (160, 166, 180)), (0.75, (214, 218, 228)), (1.0, (252, 252, 255))]
 HAKAI = [(0.1, (8, 14, 46)), (0.45, (26, 64, 160)), (0.75, (70, 160, 250)), (1.0, (220, 250, 255))]  # (아카자: 쪽빛 권갑에 푸른 불빛)
+GREEN = [(0.1, (6, 30, 14)), (0.4, (20, 110, 50)), (0.7, (60, 190, 90)), (1.0, (190, 255, 200))]
+FLAME = [(0.1, (60, 10, 4)), (0.4, (200, 60, 10)), (0.7, (250, 150, 30)), (1.0, (255, 240, 160))]
 DARK_STEEL = [(0.1, (8, 8, 10)), (0.5, (34, 36, 42)), (0.8, (70, 74, 84)), (1.0, (130, 136, 148))]
 
 STYLES = {
     'tanjiro': [('gray', BLACK_BLADE), ('all', BLACK)],
-    'zenitsu': [('gray', BRIGHT_STEEL), ('all', WHITE_WRAP)],
+    'zenitsu': [((250, 335), GOLD), ('gray', BRIGHT_STEEL), ('all', WHITE_WRAP)],
     'inosuke': [((300, 40), INDIGO_STEEL), ('gray', INDIGO_STEEL), ('all', INDIGO)],
     # (칼몸의 붉은 결은 흰 송곳니로, 손잡이의 짙은 붉은 끈(밝기 0.22 아래)은 낡은 검은 끈으로, 금빛 눈알 날밑은 털빛으로)
     'tessaiga': [('gray', FANG), ((330, 30, 0.0, 0.22), OLD_HILT), ((330, 30), FANG), ((30, 90), FUR), ('all', OLD_HILT)],
@@ -49,7 +51,9 @@ STYLES = {
     #  보랏빛 칼바람은 검붉게(사용자 "이타치랑 보랏빛은 안어울려"), 칼날은 은빛)
     'itachi': [((235, 345), CRIMSON), ((15, 70), WHITE_WRAP), ((345, 15), DARK_STEEL), ('gray', BRIGHT_STEEL), ('all', DARK_STEEL)],
     'frieren': [((220, 320), CRIMSON), ('gray', WHITE_WRAP), ('all', GOLD)],
-    'megumin': [((220, 330), CRIMSON)],
+    'megumin': [((15, 75), CRIMSON), ((75, 200), CRIMSON)],
+    'zoro': [((250, 335), GREEN)],
+    'rengoku': [((250, 335), FLAME)],
     'hakai': [((330, 40), INDIGO)],
     'nanami': [('gray', WHITE_WRAP), ('all', BLACK)],
     'levi': [('gray', BRIGHT_STEEL), ('all', DARK_STEEL)],
@@ -62,18 +66,26 @@ YEON_BASE = {
     'itachi': (802532, 'warrior'),    # 여귀검사의 도: 허리에 찬 칼집, 뽑아 베기
     'zangetsu': (309171, 'warrior'),  # 영웅의칼'령: 끝이 날카로운 큰 칼을 등에 비스듬히 메고, 벨 때 뽑아 듦 (남귀검사의 대검은 등 칸이 없어 바꿈)
     'frieren': (340011, 'warrior'),   # 월암단봉: 흰 초승달 머리에 구슬 박힌 가는 지팡이 (구슬 → 붉게, 자루 금빛; 고귀한 서약 지팡이는 너무 컸음)
-    'megumin': (7100130, 'warrior'),  # 용랑제일봉: 구불구불한 나무 지팡이 머리에 구슬 (구슬 → 붉게; 업화가 깃든 지팡이는 너무 컸음)
+    'megumin': (340004, 'warrior'),   # 호박별단봉: 짙은 고리 머리의 구슬을 붉게 (업화가 깃든 지팡이·용랑제일봉은 머리 위로 너무 솟음; 등의 책 칸은 뺌)
     'hakai': (7100132, 'monk'),       # 용비제일권갑: 주먹에 감는 가는 권갑 (붉은 데 → 쪽빛; 푸른 맹독 권갑은 너무 부풀어 보였음)
     'kokusen': (70033, 'warrior'),    # 반룡곤: 사슬로 이은 마디 곤 (붉은 마디, 검은 쇠)
     'nanami': (309025, 'warrior'),    # 환두대검: 곧고 긴 칼 (흰 천을 감은 칼날, 검은 손잡이)
     'levi': (307188, 'warrior'),      # 현철흑도: 옆으로 쥔 곧은 칼, 오른손은 왼손 그림을 좌우로 뒤집어 (YEON_OFF, yeon_sheets)
+    # 일본도 콜라보: 여귀검사의 도처럼 허리에 칼집을 차고 벨 때 뽑음 (2026-12-11 사용자 "착용모션이 이상한게 많아": 칼을 머리 위로 세워 듦)
+    'tanjiro': (802532, 'warrior'), 'zenitsu': (802532, 'warrior'), 'rengoku': (802532, 'warrior'),
+    'shinobu': (802532, 'warrior'), 'zoro': (802532, 'warrior'),
+    'inosuke': (307188, 'warrior'),   # 쌍칼: 입체기동처럼 양손에 옆으로
+    'tessaiga': (309171, 'warrior'),  # 큰 송곳니 칼: 참월처럼 등에 비스듬히
 }
+# 바탕 무기의 몸 뒤 칸을 쓰지 않는 것 (호박별단봉의 등에 멘 책)
+NO_WBACK = {'megumin'}
 # 왼손에 쥐는 짝 (방패 칸): 입체기동 쌍칼 ← 연의 짝 칼 현철백검·현철흑도 (2026-12-11 사용자 "쌍칼을 들려면 방패도 필요", "옆으로 들기")
 YEON_OFF = {
     'levi': (307188, 'warrior'),      # 현철흑도: 왼손에 옆으로 쥔 칼
+    'inosuke': (307188, 'warrior'),
 }
 # 오른손 칼을 왼손 칼(YEON_OFF)을 좌우로 뒤집어 만드는 쌍칼 (옆을 보는 줄은 그대로: 한 손만 보임)
-YEON_MIRROR = {'levi'}
+YEON_MIRROR = {'levi', 'inosuke'}
 SIDE_ROWS = (1, 4, 7, 10)
 
 
@@ -92,7 +104,7 @@ def yeon_sheets(assets, key):
                 continue
             iid, src_cls = YEON_OFF[key]
         ent = next((e for e in ix['files'] if e[0] == f'c/{kind}_{iid}_{src_cls}.webp'), None)
-        if not ent:
+        if not ent or (kind == 'wback' and key in NO_WBACK):
             continue
         _, cols, cw, ch, fx, fy, side = ent
         a = np.array(Image.open(os.path.join(assets, 'yhero2', ent[0])).convert('RGBA'))
@@ -116,13 +128,17 @@ YEON_DECO = {
     'zangetsu': {'weapon': None, 'wback': None},
     'levi': {'shield': None},
     'nanami': {'weapon': None, 'wback': None},
+    'inosuke': {'shield': None},
+    'tessaiga': {'weapon': None, 'wback': None},
+    **{k: {'weapon': None, 'wback': None} for k in ('tanjiro', 'zenitsu', 'rengoku', 'shinobu', 'zoro')},
 }
 # 칼을 옆으로 눕혀 드는 콜라보: 칼끝 방향의 아래 기울기 (x 1에 y)
-SIDEWAYS = {'levi': 0.35}
+SIDEWAYS = {'levi': 0.35, 'inosuke': 0.35}
 # 칼을 뽑아 드는 줄(공격)만 칼, 나머지 줄은 칼집에 꽂은 모습(key + '_sheath')으로; 칼집 줄에서 짧은 조각(손잡이 끝 등)은 뺌
-SHEATHED = {'itachi': (6, 7, 8)}
+SHEATHED = {k: (6, 7, 8) for k in ('itachi', 'tanjiro', 'zenitsu', 'rengoku', 'shinobu', 'zoro')}
 # 칼몸이 아닌 연 픽셀(빛 번짐·휘두른 자국)의 색상 범위 (채도 0.3 이상)
-NOT_CORE = {'zangetsu': [(160, 240)], 'itachi': [(250, 335)], 'nanami': [(160, 240)]}
+NOT_CORE = {'zangetsu': [(160, 240)], 'itachi': [(250, 335)], 'nanami': [(160, 240)], 'tessaiga': [(160, 240)],
+            **{k: [(250, 335)] for k in ('tanjiro', 'zenitsu', 'rengoku', 'shinobu', 'zoro')}}
 
 
 def _core(t, key):
@@ -509,7 +525,8 @@ def decorate_sheet(sheet, key, cols, cell, foot, hero_h=46, scale=0.55, pad=0):
 #  이노스케: 쪽빛 도는 잿빛 칼날, 날 쪽은 일부러 깨뜨린 톱니, 쪽빛 끈에 옅은 마름모, 잿빛 날밑
 #  참월(시해): 날밑 없음, 검은 끈 감은 가는 자루, 넓은 검은 칼몸(등은 곧고 날 쪽이 불룩, 칼끝은 휘어 올라 뾰족)에 은빛 날, 자루 끝 사슬
 #  철쇄아(변신): 가는 잿빛 손잡이, 날밑 자리의 흰 털 뭉치, 은회색 넓게 휜 송곳니 칼날(날 쪽 밝게, 등 쪽 그늘)
-DRAWN = ('tanjiro', 'zenitsu', 'inosuke', 'zangetsu', 'tessaiga', 'kokusen', 'frieren', 'megumin', 'nanami', 'zoro', 'rengoku', 'shinobu', 'levi', 'itachi', 'itachi_sheath', 'hakai')
+DRAWN = ('tanjiro', 'zenitsu', 'inosuke', 'zangetsu', 'tessaiga', 'kokusen', 'frieren', 'megumin', 'nanami', 'zoro', 'rengoku', 'shinobu', 'levi', 'itachi', 'itachi_sheath', 'hakai',
+         'tanjiro_sheath', 'zenitsu_sheath', 'rengoku_sheath', 'shinobu_sheath', 'zoro_sheath')
 STAFF = ('frieren', 'megumin')  # (마법 지팡이: 손잡이 맞춤 없이 바탕 지팡이 길이 그대로, 2026-12-10)  # (풍마수리검: 원작 청월표창 그림 그대로 손에, 색만 짙은 강철, 2026-12-10 사용자 "수리검은 몸에 꽂힌 느낌")
 #  유운(주술회전): 곧은 붉은 세 마디, 마디 끝마다 검은 쇠 고리와 그 옆 검은 불꽃 무늬, 마디 사이 짧은 사슬
 #  풍마수리검(나루토): 가운데 고리 구멍, 길쭉한 날 넷이 바람개비처럼 한쪽으로 휨, 짙은 강철에 날 끝 밝게

@@ -213,8 +213,30 @@ SPRITES = {'tanjiro': TANJIRO, 'zenitsu': ZENITSU, 'inosuke': INOSUKE,
            'zangetsu': ZANGETSU, 'tessaiga': TESSAIGA, 'frieren': FRIEREN, 'megumin': MEGUMIN, 'nanami': NANAMI, 'zoro': ZORO, 'rengoku': RENGOKU, 'shinobu': SHINOBU, 'levi': LEVI, 'itachi': ITACHI, 'itachi_sheath': ITACHI_SHEATH, 'hakai': HAKAI}
 
 
+# 칼집에 꽂은 모습 (허리에 찬 칸, collab_restyle.SHEATHED): 손잡이·날밑은 그대로, 날밑 너머는 이 색의 칼집 (윗줄 밝게, 아랫줄 그늘)
+SHEATH = {'tanjiro': (34, 32, 40), 'zenitsu': (34, 32, 40), 'rengoku': (40, 32, 32), 'shinobu': (32, 34, 48), 'zoro': (232, 230, 220)}
+for _k in SHEATH:
+    GUARD[_k + '_sheath'] = GUARD[_k]
+
+
+def _sheathed(a, g, col):
+    a = a.copy()
+    col = np.array(col, float)
+    for x in range(g + 1, a.shape[1]):
+        ys = np.nonzero(a[:, x, 3])[0]
+        if len(ys) == 0:
+            continue
+        for y in ys:
+            k = 1.35 if y == ys.min() else 0.7 if y == ys.max() else 1.0
+            a[y, x, :3] = np.clip(col * k + (12 if y == ys.min() else 0), 0, 255).astype(np.uint8)
+    return a
+
+
 def sprite(key):
     """key의 도트 (RGBA 배열, 세로 가운데 줄 = 중심선) 또는 None."""
+    if key not in SPRITES and key.endswith('_sheath') and key[:-7] in SHEATH:
+        b = sprite(key[:-7])
+        return None if b is None else _sheathed(b, GUARD[key[:-7]], SHEATH[key[:-7]])
     rows = SPRITES.get(key)
     if rows is None:
         return None
