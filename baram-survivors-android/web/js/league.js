@@ -28,7 +28,7 @@ export const MARKS = { play: 2, win: 4, tier: 1, muhanKo: 1, muhanMax: 8 };
 export const seasonOf = (week = gwoeWeek()) => Math.floor(week / SEASON_WEEKS);
 /** Days left in the season (its last Monday's end). */
 export function seasonDaysLeft(now = Date.now()) {
-  const week = gwoeWeek(now), end = Date.UTC(2024, 0, 1) + (seasonOf(week) + 1) * SEASON_WEEKS * 7 * 864e5;
+  const week = gwoeWeek(now), end = new Date(2024, 0, 1 + (seasonOf(week) + 1) * SEASON_WEEKS * 7).getTime(); // (현지 자정: gwoeWeek와 같은 기준)
   return Math.max(1, Math.ceil((end - now) / 864e5));
 }
 export function leagueTier(pts) {

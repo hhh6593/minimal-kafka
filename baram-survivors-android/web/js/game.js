@@ -2127,6 +2127,7 @@ function inFoot(tx, ty) {
 }
 
 function startRun(cls, stage, training = false) {
+  if (stage && stage.gwoe) applySetForms(M, STAGES, RAIDS); // (이번 주 괴수가 앱을 켠 채 바뀌면 새 괴수도 세트옷을: 입은 보스는 건너뜀)
   Ln.setHero(cls.name); // (대사 은행: how the others call the hero)
   if (T) T.stay = false; // (제자리로: back from a run, the town's gate)
   const gear = savedGear(cls);
@@ -21884,6 +21885,7 @@ function titleNow(kind) {
 /** The worn title's share of the hero's blows where it works (one of these is the mode's: titleK gives 1 elsewhere). */
 // (칭호 배율은 칭호·전장이 바뀔 때만 다시 센다: 매 타격 아홉 번 titleK(split 포함)를 부르던 것 — 리팩토링·최적화 2026-12-11)
 const HIT_NUMS = [];
+const BRAND_COL = [255, 60, 110]; // (낙인 장판 테두리 색: 한 배열을 계속 넘겨 telegraph의 색별 캐시가 맞게)
 const titleDmgMemo = { t: undefined, m: undefined, k: 1, boss: 1 };
 function titleDmg(e) {
   const t = wornTitle(), m = titleMode(), c = titleDmgMemo;
@@ -27057,7 +27059,7 @@ function render(now) {
       // (fallen: gone; the boss's 연 picture is what shows on its tiles now: 장판 → 사라짐 → 타격)
       if (mk.fell) continue;
       tgTiles(ctx, mk.ordT || (mk.ordT = tgOrder(mk.tiles)), k, { kind, view: v });
-      tgEdges(ctx, mk.edgeSegs || (mk.edgeSegs = tgEdgesOf(mk.tiles)), { kind, view: v, dark: true, col: mk.brand ? [255, 60, 110] : undefined, th: mk.at - G.t < 0.8 ? 12 : 10 });
+      tgEdges(ctx, mk.edgeSegs || (mk.edgeSegs = tgEdgesOf(mk.tiles)), { kind, view: v, dark: true, col: mk.brand ? BRAND_COL : undefined, th: mk.at - G.t < 0.8 ? 12 : 10 });
     }
   } else
   for (const mk of G.marks) {
