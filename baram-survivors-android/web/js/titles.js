@@ -111,6 +111,15 @@ export const TITLE_FX = {
   '삼재의 지존': { look: 'gold', from: '칭호 의뢰 (세 직업 9차)', fx: { dmg: 0.06 } },
   '바람을 읽는 자': { look: 'silver', from: '칭호 의뢰 (이번 주의 땅 상자 10번)', fx: { gold: 0.06 } },
   '사귐의 달인': { look: 'rose', from: '칭호 의뢰 (친구 8명)', fx: { exp: 0.04 } },
+  // 정파·사파 계급 (game.js sideGain, data.js SIDES): 셋째 계급부터
+  '협객': { look: 'silver', from: '정파 공적 60', fx: { exp: 0.04 } },
+  '대협': { look: 'gold', from: '정파 공적 150', fx: { raid: 0.04 } },
+  '무림맹 장로': { look: 'gold', from: '정파 공적 350', fx: { raid: 0.06 } },
+  '무림맹주': { look: 'tiger', from: '정파 공적 800', fx: { raid: 0.06, move: 0.04 } },
+  '흑도 무사': { look: 'ink', from: '사파 공적 60', fx: { gold: 0.04 } },
+  '사도 고수': { look: 'flame', from: '사파 공적 150', fx: { jaeng: 0.04 } },
+  '사도련 장로': { look: 'flame', from: '사파 공적 350', fx: { raid: 0.06 } },
+  '사도련주': { look: 'myth', from: '사파 공적 800', fx: { jaeng: 0.06, gold: 0.04 } },
   // 요괴 도감 (codex.js CODEX_MILES)
   '요괴 사냥꾼': { look: 'violet', from: '요괴 도감 (별 60개)', fx: { exp: 0.04 } },
   '요괴 박사': { look: 'gold', from: '요괴 도감 (별 300개)', fx: { drop: 0.04 } },

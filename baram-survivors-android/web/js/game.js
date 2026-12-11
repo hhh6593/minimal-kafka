@@ -21475,6 +21475,8 @@ function sideGain(c, n, why) {
   if (r.i > before) {
     say(`${S.name}의 공적이 쌓여 「${r.name}」${particle(r.name, '이')} 되었습니다. 주는 피해 +${Math.round(r.i * SIDE_RANK_DMG * 100)}%`, 'sys');
     banner(`${S.name} ${r.name}`);
+    if (r.i >= 2) Social.socialHero('side', { side: S.name, srank: r.name });
+    if (r.i >= 2) { progress.titles2 = progress.titles2 || []; if (!progress.titles2.includes(r.name)) { progress.titles2.push(r.name); say(`칭호 「${r.name}」${particle(r.name, '을')} 얻었습니다.`, 'sys'); } }
   } else if (why) say(`${S.name} 공적 +${n} (${why})`, 'sys');
 }
 /** The choice, once a class has passed its 3차 승급. */
@@ -24832,6 +24834,8 @@ function drawCards() {
     if (lv >= MAX_PASSIVE_LEVEL || (!lv && owned >= MAX_PASSIVES)) continue;
     opts.push({ type: 'passive', id, lv: lv + 1, w: wanted.has(id) ? 3 : 1.3 });
   }
+  // 정파·사파: 정파는 여럿을 치는 기술이, 사파는 하나를 노리는 기술이, 둘 다 제 무공이 더 자주 나온다 (data.js SIDES)
+  if (G.side) for (const o of opts) if (o.type === 'skill') o.w *= (SKILLS[o.id].side ? 1.4 : 1) * (SKILLS[o.id].dmg && sideSkillK(o.id) > 1 ? 1.35 : 1);
   const pool = opts.filter(o => !banned(o));
   const picks = [];
   while (picks.length < 3 && pool.length) {

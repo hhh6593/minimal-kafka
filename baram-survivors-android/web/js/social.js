@@ -30,8 +30,12 @@ const NEWS = [
   { k: 'war', t: '{guild} 문파가 대항전에서 {guild2} 문파를 꺾었습니다!' },
   { k: 'craft', t: '{name}님이 대장간에서 {item:을를} 만들었습니다!' },
   { k: 'drop', t: '{name}님이 {raid}에서 {item:을를} 얻었습니다!' },
+  { k: 'side', t: '{name}님이 {side}의 「{srank}」 자리에 올랐습니다!' },
+  { k: 'sidewar', t: '[정사대전] 이번 주는 {side} 쪽 문파들이 대항전을 휩쓸고 있습니다!' },
 ];
 const REPLY = {
+  side: ['ㅊㅊ', '{side} 쪽 사람 많네', '나도 전향할까', '협객은 언제 되냐', '사도련주 누구임?', '무림맹주 노려본다', '공적 쌓기 빡세다', '{side} 무섭다'],
+  sidewar: ['다음 주는 우리가 이긴다', '정파 힘내요', '사파 너무 세다', '위선자 정파 놈들 ㅋㅋ', '사파 잡배들 또 몰려온다', '대항전 가자 다들', '정사대전 꿀잼'],
   star: ['ㅊㅊ', '와 ★{star}...', '부럽다 진짜', '저거 얼마 들었을까', '나도 강화 가야지', '운 좋네', '{name}님 축하요', 'ㄷㄷ', '난 ★2에서 세 번 터짐 ㅠ', '강화 잘 붙는 날인가 보다'],
   fail: ['ㅠㅠ', '아이고', '힘내요', '저거 아프겠다', '난 오늘 강화 안 함', '부식은 진짜 너무해', '다시 올리면 되죠'],
   raid: ['{guild} 문파 잘하네', 'ㅊㅊ', '우리도 가자', '저기 파티 구하나요?', '{raid} 아직 무서운데', '보상 뭐 나왔어요?', '역시 {guild}'],
@@ -48,6 +52,7 @@ const HERO_NEWS = {
   raidFirst: '{hero:이가} 처음으로 {raid:을를} 쓰러뜨렸습니다!',
   title: '{hero:이가} 칭호 「{title}」 획득!',
   craft: '{hero:이가} 대장간에서 {item:을를} 만들었습니다!',
+  side: '{hero:이가} {side}의 「{srank}」 자리에 올랐습니다!',
 };
 const HERO_REPLY = {
   cheer: ['ㅊㅊ!!', '축하해요!', '청운 문파 대단하네', '와 {class} 멋있다', '{class}님 축하요', '대박'],
@@ -127,11 +132,13 @@ function someone() {
   return m.length && Math.random() < SOCIAL.metShare ? pick(m) : A.aiName();
 }
 
+const sideCtx = () => { const j = Math.random() < 0.5; return { side: j ? '정파' : '사파', srank: pick(j ? ['협객', '대협', '무림맹 장로'] : ['흑도 무사', '사도 고수', '사도련 장로']) }; };
 function ctxNews() {
   const raid = pick(A.raids());
   return {
     name: someone(), item: pick(A.items()), star: pick([3, 4, 4, 5, 5]), raid: raid.name, boss: raid.boss,
     title: pick(A.titles()), guild: pick(A.guilds()), guild2: null, n: Math.floor(rnd(8, 31)),
+    ...sideCtx(),
   };
 }
 function say(text, kind) { A.say(text, kind); }
