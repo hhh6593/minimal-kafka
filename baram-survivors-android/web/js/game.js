@@ -1,4 +1,4 @@
-import { hypot } from './util.js';
+import { hypot, josa as utilJosa, particle, dayKey, weekKey, mulberry as mulberry32, hashStr, compact } from './util.js';
 import { heroAnim } from './pose.js'; // 몸짓 → 연 클립 (game.js·war.js 같은 표) // 거리: Math.hypot보다 빠름 (util.js)
 import {
   CLASSES, SKILLS, PASSIVES, STAGES, MAX_SKILLS, MAX_PASSIVES, MAX_SKILL_LEVEL, MAX_PASSIVE_LEVEL, BOSS_AT, MINI_AT,
@@ -1881,7 +1881,7 @@ function raidOpen(r) {
 }
 /** What a raid still waits on, for its card. */
 function raidLock(r) {
-  if (!progress.cleared[r.open]) return `${STAGES.find(x => x.id === r.open).name}을(를) 정복하면 해금`;
+  if (!progress.cleared[r.open]) return `${josa(STAGES.find(x => x.id === r.open).name, '을')} 정복하면 해금`;
   return `${RAIDS.find(x => x.id === r.after).name} 승리 시 해금`;
 }
 
@@ -5064,7 +5064,7 @@ function openPiecePop(kind, t, spId = null) {
     }
     const from = pieceFrom(cls, kind, t, spId);
     if (from) L.push(`<div class="from">획득처: ${from}</div>`);
-  } else L.push(`<div class="none">${EQ_LABEL[kind]}을(를) 해제합니다.</div>`);
+  } else L.push(`<div class="none">${josa(EQ_LABEL[kind], '을')} 해제합니다.</div>`);
   L.push(`<div class="from">착용 직업: ${pieceClasses(cls, kind, spId)}</div>`);
   // -- the comparison with what is worn now
   const curSp = g0[kind + 'Sp'] && SPECIAL[g0[kind + 'Sp']], curT = g0[kind];
@@ -5120,7 +5120,7 @@ function equipFromPop(kind, t, spId) {
   closePiecePop();
   equipTip = [kind, t, spId];
   buildEquip();
-  eqToast(t < 0 && !spId ? `${EQ_LABEL[kind]}을(를) 해제했습니다` : `${name} 착용`, () => { wear(...prev); buildEquip(); });
+  eqToast(t < 0 && !spId ? `${josa(EQ_LABEL[kind], '을')} 해제했습니다` : `${name} 착용`, () => { wear(...prev); buildEquip(); });
 }
 /** A line under the window's rows, with 되돌리기 where there is something to undo. */
 let eqToastTimer = 0;
@@ -5700,7 +5700,7 @@ function openCraft(sink = null) {
     };
     for (const [id, gate] of Object.entries(SINSU_GATE)) {
       const open = gate.some(r => (progress.raids || {})[r]);
-      buy(`${MATS[id].name} 1개 (골라 받는 성물)`, GRAND_SHOP.sinsu, true, () => { mats[id] = (mats[id] || 0) + 1; progress.mats = mats; say(`${MATS[id].name}을(를) 받았습니다.`, 'sys'); },
+      buy(`${MATS[id].name} 1개 (골라 받는 성물)`, GRAND_SHOP.sinsu, true, () => { mats[id] = (mats[id] || 0) + 1; progress.mats = mats; say(`${josa(MATS[id].name, '을')} 받았습니다.`, 'sys'); },
         open ? '' : `${gate.map(r => (RAIDS.find(x => x.id === r) || {}).name || r).join(' 또는 ')} 레이드를 이긴 뒤`, matIcon(id));
     }
     buy(`${MATS.kalpa.name} 5개`, GRAND_SHOP.kalpa, true, () => { mats.kalpa = (mats.kalpa || 0) + 5; progress.mats = mats; say(`${MATS.kalpa.name} 5개를 받았습니다.`, 'sys'); }, '', matIcon('kalpa'));
@@ -8359,7 +8359,7 @@ function bossBrain(b, dt, o) {
     b.bubble = { text: '모두 쓸어 주마!', t: G.t };
     if (rage) War.rageBlast(G.blast);
     else {
-      say(`${G.boss.name}이(가) 힘을 모읍니다! (광역기)`, 'warn');
+      say(`${josa(G.boss.name, '이')} 힘을 모읍니다! (광역기)`, 'warn');
       banner('광역기 준비! 마비로 끊어라');
     }
   }
@@ -20256,7 +20256,7 @@ function muhanLobbyTick(dt) {
   const d = muhanDef().hall.doors;
   let on = '';
   for (const [k, dd] of Object.entries(d)) if (dd.shut && hypot(dd.x - T.x, dd.y - T.y) < WARP_R + 8) on = k;
-  if (on && on !== L.shutSaid) say(`${d[on].name}은(는) 지금 열려 있지 않습니다. 가운데 중앙무한장으로 들어가세요.`, 'sys');
+  if (on && on !== L.shutSaid) say(`${josa(d[on].name, '은')} 지금 열려 있지 않습니다. 가운데 중앙무한장으로 들어가세요.`, 'sys');
   L.shutSaid = on;
 }
 function muhanPedLine(a) {
@@ -20504,7 +20504,7 @@ function muhanKo(f, run, heroCp) {
   run.keyGot = key + tierKey;
   if (t1 > t0) {
     banner(`${cn} 명예 등급: ${MUHAN_TIERS[t1].name}`);
-    say(`${cn}의 명예 등급이 ${MUHAN_TIERS[t1].name}(으)로 올랐습니다. 칭호 「${MUHAN_TIERS[t1].name}」를 얻었습니다.${tierKey ? ` 무한장 열쇠 ${tierKey}개를 받았습니다.` : ''}`, 'sys');
+    say(`${cn}의 명예 등급이 ${josa(MUHAN_TIERS[t1].name, '으로')} 올랐습니다. 칭호 「${MUHAN_TIERS[t1].name}」${particle(MUHAN_TIERS[t1].name, '을')} 얻었습니다.${tierKey ? ` 무한장 열쇠 ${tierKey}개를 받았습니다.` : ''}`, 'sys');
     progress.titles2 = progress.titles2 || [];
     for (let i = 1; i <= t1; i++) if (!progress.titles2.includes(MUHAN_TIERS[i].name)) progress.titles2.push(MUHAN_TIERS[i].name);
   }
@@ -21339,8 +21339,7 @@ function brkBreak(b) {
   if (b.train) return;
   const loot = BRK_LOOT[b.brk] || ['coin'];
   loot.forEach((kind, i) => G.drops.push({ x: b.x + (i - (loot.length - 1) / 2) * 18, y: b.y - 6 + (i % 2) * 10, kind }));
-  const c = b.name.charCodeAt(b.name.length - 1) - 0xac00;
-  say(`${b.name}${c >= 0 && c % 28 ? '을' : '를'} 부쉈습니다.`, 'sys');
+  say(`${josa(b.name, '을')} 부쉈습니다.`, 'sys');
 }
 function brkTick() {
   if (G.hunt && !G.brkSeeded && G.t > 1.5) brkSeed();
@@ -21771,11 +21770,12 @@ function perilCount(t) { return Object.values(perilSave().best).filter(x => x >=
 /** Today's three 의뢰: drawn from the grounds already open, the same all day. The third turns over
  *  among a few kinds (any ground, a raid, an A grade, a 대항전) so the board is not the same each day. */
 function dailyQuests() {
-  const day = new Date().toISOString().slice(0, 10);
+  // (리팩토링 점검 2026-12-11: 하루의 경계를 현지 자정 하나로 — UTC라 한국에선 아침 9시에 바뀌어 무한장 의뢰(자정)와 어긋났음.
+  //  씨앗 난수도 mulberry로: 예전 식은 2^53을 넘어 아랫자리가 반올림 잡음이었음)
+  const day = dayKey();
   const d = progress.daily;
   if (d && d.day === day) return d.list;
-  let seed = [...day].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0;
-  const rnd = () => (seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296;
+  const rnd = mulberry32(hashStr('daily|' + day));
   const lvl = s => (s.level !== undefined ? s.level : STAGES.indexOf(s));
   // (게임성 분석 2026-12-09: 열린 땅 아무 곳이라 16만 영웅에게 "쥐굴 300마리"가 나왔다 — 가장 깊이 열린 땅의 레벨 −4 안쪽에서만,
   //  금은 메타 레벨에 비례해 ×(1 + L/30))
@@ -22372,7 +22372,7 @@ const INN_MEALS = [
 const INN_DRAWS = 3; // 패 뽑기, a day
 function innPrice() { return Math.max(200, Math.round(200 * Math.pow(1 + metaLevel(), 1.4) / 100) * 100); }
 function innMeal(id = progress.meal) { return INN_MEALS.find(m => m.id === id) || null; }
-function innDay() { return new Date().toISOString().slice(0, 10); }
+function innDay() { return dayKey(); } // (현지 자정 기준: 일일 의뢰·무한장과 같은 하루)
 function innDrawsLeft() { const d = progress.innDraw; return INN_DRAWS - (d && d.day === innDay() ? d.n : 0); }
 /** The hero's own material: what the highest ground it has conquered gives (a 의뢰's material, stageMat). */
 function innMat() {
@@ -22764,9 +22764,9 @@ function memberAnchor(m) {
   // Never out of reach of the hero: four tiles at most.
   at = [Math.max(p.tx - 4, Math.min(p.tx + 4, at[0])), Math.max(p.ty - 4, Math.min(p.ty + 4, at[1]))];
   // Off a red tile before it falls.
-  if (G.marks.some(mk => mk.tiles.some(([x, y]) => x === at[0] && y === at[1]))) {
+  if (onRed(at[0], at[1])) { // (붉은 칸 판정 onRed 하나로: 끝난 표시(done)·레이드 기믹도 봄)
     const free2 = [[2, 0], [-2, 0], [0, 2], [0, -2], [3, 1], [-3, -1]].map(([dx, dy]) => [at[0] + dx, at[1] + dy])
-      .find(([x, y]) => !G.marks.some(mk => mk.tiles.some(([a, b]) => a === x && b === y)));
+      .find(([x, y]) => !onRed(x, y));
     if (free2) at = free2;
   }
   return arenaNear(at);
@@ -22846,7 +22846,7 @@ function updateParty(dt) {
  */
 function stepMember(m, dt) {
   const p = G.player;
-  const red = a => G.marks.some(mk => mk.tiles.some(([x, y]) => x === a[0] && y === a[1]));
+  const red = a => onRed(a[0], a[1]);
   m.anchorT = (m.anchorT || 0) - dt;
   if (!m.anchor || m.anchorT <= 0 || red(m.anchor)) {
     m.anchorT = 0.6;
@@ -24887,10 +24887,10 @@ function say(text, kind = '') {
 }
 
 /** The right particle after a Korean word: josa('서생원', '이', '가') -> '서생원이'. */
-function josa(word, withFinal, without) {
-  const c = word.charCodeAt(word.length - 1);
-  const has = c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0;
-  return word + (has ? withFinal : without);
+// (util.js의 조사 하나로 — 리팩토링 점검 2026-12-11: 받침 ㄹ 뒤에 '으로'(어검술으로), 숫자 뒤 조사(1를)를 틀리게 붙였음.
+//  셋째 인자는 예전 부르는 꼴 그대로 받되 쓰지 않음: 둘째 꼴 하나로 짝을 앎)
+function josa(word, withFinal) {
+  return utilJosa(String(word), withFinal);
 }
 
 // (the painters are kept functions handed the text and colour: a new closure per call before)
@@ -26698,7 +26698,7 @@ function drawMonster(b, x, y, s, alpha = 1) {
   const img = b.m.img, id = b.m.id, dx = b.mdx || 0, dy = b.mdy === undefined ? 1 : b.mdy;
   const turn = TOP_DOWN.has(id) ? 0 : SNAKES.has(id) ? Math.PI : null;
   if (turn === null) {
-    drawWalker(img, x, y, b.face, b.phase, b.moving, b.flash, s, alpha, b.moving ? dx : 0);
+    drawWalker(img, x, y, b.face, b.phase, b.moving, b.flash > 0 ? Math.min(1, b.flash / 0.12) * hitWhite(b) : 0, s, alpha, b.moving ? dx : 0); // (맞은 흰빛: 다른 몹과 같은 식 — 잦아듦·보스 줄임)
     return;
   }
   // The head at the bottom (top-down) or the top (snakes): rotate so it points the way it goes.
@@ -26719,7 +26719,7 @@ function drawMonster(b, x, y, s, alpha = 1) {
   ctx.rotate(ang);
   const sil = silhouette(img), o = Math.max(1, s);
   ctx.globalAlpha = alpha * 0.85;
-  for (const [ox, oy] of [[-o, 0], [o, 0], [0, -o], [0, o]]) ctx.drawImage(sil, -w / 2 + ox, -h / 2 + oy, w, h);
+  drawSilOutline(sil, -w / 2, -h / 2, w, h, o);
   ctx.globalAlpha = alpha;
   ctx.drawImage(img, -w / 2, -h / 2, w, h);
   if (b.flash > 0) {
@@ -26729,6 +26729,13 @@ function drawMonster(b, x, y, s, alpha = 1) {
   ctx.restore();
 }
 
+/** 실루엣을 네 방향으로 o px 밀어 그린 테두리 (연의 검은 윤곽; 매 그림마다 배열 다섯을 만들던 것을 풀어 씀). */
+function drawSilOutline(sil, x, y, w, h, o) {
+  ctx.drawImage(sil, x - o, y, w, h);
+  ctx.drawImage(sil, x + o, y, w, h);
+  ctx.drawImage(sil, x, y - o, w, h);
+  ctx.drawImage(sil, x, y + o, w, h);
+}
 function drawWalker(img, x, y, face, phase, moving, flash, scale = 1, alpha = 1, lean = 0) {
   if (monsterTint) img = tinted(img, monsterTint);
   const w = Math.round(img.width * scale), h = Math.round(img.height * scale);
@@ -26751,11 +26758,11 @@ function drawWalker(img, x, y, face, phase, moving, flash, scale = 1, alpha = 1,
   // 연's sprites wear a dark outline: the silhouette a pixel out on four sides, under the picture.
   const sil = silhouette(img), o = Math.max(1, scale);
   ctx.globalAlpha = alpha * 0.85;
-  for (const [ox, oy] of [[-o, 0], [o, 0], [0, -o], [0, o]]) ctx.drawImage(sil, -w / 2 + ox, -h + oy, w, h);
+  drawSilOutline(sil, -w / 2, -h, w, h, o);
   ctx.globalAlpha = alpha;
   ctx.drawImage(img, -w / 2, -h, w, h);
   if (flash > 0) {
-    ctx.globalAlpha = alpha * (settings.calmFx ? 0.35 : 1);
+    ctx.globalAlpha = alpha * flash; // (flash: 흰빛의 세기 0..1, 부르는 쪽이 hitWhite로)
     ctx.drawImage(white(img), -w / 2, -h, w, h);
   }
   ctx.restore();
