@@ -30,6 +30,7 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 |---|---|---|---|
 | aura_oga_auras (001_fire, 002_fire, 003_blue, 004_purple) | Auras, Kutejnikov | https://opengameart.org/content/auras | 젠이츠 전기 고리(003 노랑), 이노스케 날 선 고리(001 강철빛), 철쇄아(004 금빛), 참월(002 검붉은), 유운(003 검붉은), 풍마수리검(004 은빛) |
 | more/para-fx1 (particlefx_09) | Animated Particle Effects 1, para | https://opengameart.org/content/animated-particle-effects-1 | 탄지로 불꽃 고리 오라 (원본 아래쪽 연두빛을 불꽃 색 띠로 다시 칠함) |
+| more/para-fx2 (fire_01) | Animated Particle Effects 2, para (받은 묶음 이름 para_CC0_particlefx-2.zip, CC0) | https://opengameart.org/content/animated-particle-effects-2 | 렌고쿠 연옥: 돌진한 길에 솟는 불길 (끝의 초승달은 Slash Effect Collection Circular를 불꽃 띠로) |
 | more/water-magic-effect (03, 04) | Water Magic Effect, Cethiel | https://opengameart.org/content/water-magic-effect | 물의 호흡 일의 형 |
 | fx_oga_electric (electric.png) | Electric | https://opengameart.org/content/electric | 벽력일섬 번개 줄기(노랑) |
 | more/radial-lightning (spark_radial_spritesheet_13rice_0) | Radial Lightning Effect, 13rice | https://opengameart.org/content/radial-lightning-effect | 흑섬(검은 심에 붉은 테) |
