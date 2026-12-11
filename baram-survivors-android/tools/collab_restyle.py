@@ -133,6 +133,9 @@ YEON_DECO = {
     **{k: {'weapon': None, 'wback': None} for k in ('tanjiro', 'zenitsu', 'rengoku', 'shinobu', 'zoro')},
 }
 # 칼을 옆으로 눕혀 드는 콜라보: 칼끝 방향의 아래 기울기 (x 1에 y)
+# 짧은 칼집 조각(등 뒤로 보이는 손잡이 끝 등)도 버리지 않고 남기는 것: 이타치는 여귀검사의 도가 매인 모습을 칸마다 그대로
+# (2026-12-11 사용자 "이타치 무기는 여귀검사 무기처럼 뒤로 매는 모션이길", "귀칼이랑 왜 자꾸 하나로 묶어서" — 귀칼은 손대지 않음)
+KEEP_SHORT = {'itachi'}
 SIDEWAYS = {'levi': 0.35, 'inosuke': 0.35}
 # 칼을 뽑아 드는 줄(공격)만 칼, 나머지 줄은 칼집에 꽂은 모습(key + '_sheath')으로; 칼집 줄에서 짧은 조각(손잡이 끝 등)은 뺌
 SHEATHED = {k: (6, 7, 8) for k in ('itachi', 'tanjiro', 'zenitsu', 'rengoku', 'shinobu', 'zoro')}
@@ -198,7 +201,7 @@ def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56):
         # (기준 길이: 칼집 줄은 묶음 전체에서 가장 긴 것 — 손잡이 끝 조각은 뺌; 칼 줄은 그 줄에서 가장 긴 것 — 휘두르는 동안 짧아 보이는 칸도 칼로)
         ref = Lmax if sheath or key not in SHEATHED else max(lens[r, cc] for cc in range(cols)) or 1.0
         if (rows_on is not None and r not in rows_on) or lens[r, c] < 0.55 * ref:
-            if not sheath:
+            if not sheath or key in KEEP_SHORT:
                 sub[pad:pad + ch, pad:pad + cw] = rst
             continue
         blade = np.zeros_like(sub)
@@ -219,6 +222,9 @@ def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56):
             sz = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
             for i, z in enumerate(sz):
                 if z < max(40, m.sum() * 1.5):
+                    # (이타치: 칼을 뽑은 칸에도 허리에 남는 칼집은 원본대로 둠 — 붉은 칼집 조각)
+                    if key in KEEP_SHORT and z >= 12 and _reddish(raw[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw], lab == i + 1):
+                        continue
                     rest[lab == i + 1] = 0
         sub[pad:pad + ch, pad:pad + cw] = rest
         on = blade[..., 3] > 0
