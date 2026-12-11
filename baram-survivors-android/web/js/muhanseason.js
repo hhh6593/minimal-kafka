@@ -382,9 +382,16 @@ export function mhsTourHtml() {
 
 // ---------------------------------------------------------------- 외형
 let cosV = 0;
+// (asked every frame by mhsUnder·mhsPlate·the win pose: made again when the looks change — cosV — the best tier rises, or the
+//  record is a new one; the Set is shared: read only)
+const ownMemo = {};
 function owned(slot) {
-  const S = st(), bt = A.rec().bestTier || 0, out = new Set(S.own[slot]);
+  const S = st(), bt = A.rec().bestTier || 0, list = S.own[slot];
+  const m = ownMemo[slot];
+  if (m && m.v === cosV && m.bt === bt && m.S === S && m.list === list && m.n === list.length) return m.out;
+  const out = new Set(list);
   for (const [id, c] of Object.entries(MHS_COS[slot])) if (c.tier && bt >= c.tier) out.add(id);
+  ownMemo[slot] = { v: cosV, bt, S, list, n: list.length, out };
   return out;
 }
 const cosDef = (slot, id) => (slot === 'plate' && id && id[0] === 's' && /^s\d+$/.test(id) ? st().splates[id] : MHS_COS[slot][id]) || null;
