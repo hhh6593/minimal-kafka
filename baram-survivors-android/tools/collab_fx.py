@@ -336,6 +336,14 @@ def build_all(gear):
     # ---- 월아천충: 초승달 (날아가는 것은 game.js의 mv) ----
     cc = gmap(png(S('Big/Circular.png')), MOON)
     out['cs_getsuga'] = fit([cc] * 9 + fade(cc, 3), 120, up=1.0), 60, False, {}
+    # ---- 렌고쿠 연옥 (2026-12-11 사용자 "좀 별로네": 물줄기 시트를 불꽃 색으로 칠한 것 → 원작처럼 지나간 자리에 솟는 불길 + 끝의 큰 불꽃 베기) ----
+    # 솟는 불길: Animated Particle Effects 2 fire_01 (para, CC0), 8×8 칸 중 넷에 하나, 일어났다 사그라듦
+    pf = grid(os.path.join(E_, 'more', 'para-fx2', 'x', 'fire_01.png'), 8, 8)
+    up_ = pf[::4]
+    out['cs_fireup'] = fit(up_ + fade(up_[-1], 3), 72, up=1.0), 50, False, {}
+    # 끝의 불꽃 베기: 월아천충과 같은 초승달(Slash Effect Collection Circular, CC0)을 불꽃 띠로, 그어지고 사라짐
+    fc = gmap(png(S('Big/Circular.png')), FLAME)
+    out['cs_flameslash'] = fit(wipe(fc, 4) + [fc] * 3 + fade(fc, 4), 160, up=1.0), 45, True, {}
 
     # ---- 흑섬: 사방으로 터지는 톱니 번개 (Radial Lightning Effect, 13rice, CC0) → 검은 심에 붉은 테 ----
     rl = grid(os.path.join(MO, 'radial-lightning/spark_radial_spritesheet_13rice_0.png'), 4, 2, 8)[1:]

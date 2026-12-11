@@ -2938,7 +2938,13 @@ function fireSig(S, t) {
       later(0.3, () => { G.shake = Math.max(G.shake || 0, 0.6); });
     }
     else if (S.draw === 'onigiri') { const cx = p.x + ux * TILE * 1.5, cy = p.y + uy * TILE * 1.5 - 20; addFx('cs_slash3', cx, cy, { ...o, scale: TILE * S.r / 110, rot: ang }); addFx('cs_slash3', cx, cy, { ...o, scale: TILE * S.r / 110, rot: ang + Math.PI / 2, delay: 0.12 }); }
-    else if (S.draw === 'purgatory') { const d = TILE * (S.dash || S.len); [0.25, 0.6, 0.95].forEach((f, i) => addFx('cs_flamewave', x0 + ux * d * f, y0 + uy * d * f - 20, { ...o, scale: TILE * S.w / 120, rot: ang, delay: i * 0.06 })); }
+    else if (S.draw === 'purgatory') { // 연옥: 돌진한 길을 따라 불길이 차례로 솟고, 끝에서 큰 불꽃 초승달로 벰 (cs_fireup, cs_flameslash)
+      const d = TILE * (S.dash || S.len), n = 7;
+      for (let i = 0; i < n; i++) { const f = (i + 0.5) / n, sd = (i % 2 ? 1 : -1) * TILE * 0.35;
+        addFx('cs_fireup', x0 + ux * d * f - uy * sd, y0 + uy * d * f + ux * sd - 22, { ...o, scale: 0.8 + 0.25 * (i % 3), delay: i * 0.04 }); }
+      addFx('cs_flameslash', x0 + ux * (d + TILE * 0.6), y0 + uy * (d + TILE * 0.6) - 22, { ...o, scale: TILE * S.w / 110, rot: ang, delay: 0.22 });
+      later(0.22, () => { G.shake = Math.max(G.shake || 0, 0.35); });
+    }
     else if (S.draw === 'sting') [0, 1, 2].forEach(i => addFx('cs_sting', t.x + (i - 1) * 6, t.y - 22 - i * 4, { ...o, scale: 1, delay: i * 0.07 }));
     else if (S.draw === 'spin') addFx('cs_spin', p.x, p.y - 16, { ...o, scale: TILE * S.r * 2 / 150 });
     else if (S.draw === 'amaterasu') { // 만화경 사륜안이 눈앞에서 번쩍이고 (붉은 바람개비), 맞은 적마다 검은 불꽃이 붙음 (아래 dot)
