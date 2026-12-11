@@ -726,7 +726,7 @@ function leader() {
   const G = A.G();
   if (!A.addEnemy(G.mini.m, 'mini', G.mini)) return false;
   for (let i = 0; i < 3; i++) A.addEnemy(A.pickMonster(), 'minion');
-  A.say(`${A.josa(G.mini.name, '이', '가')} 나타났습니다!`, 'warn');
+  A.say(`${josa(G.mini.name, '이')} 나타났습니다!`, 'warn');
   A.banner(`${G.mini.name} 등장`);
   note('mini');
   return true;
@@ -780,7 +780,7 @@ function beats(dt) {
     H.warnAt = t;
     H.warn = PACE.warn;
     A.banner(`${G.boss.name}의 기운이 다가온다!`);
-    A.say(`토벌도가 가득 찼습니다. ${A.josa(G.boss.name, '이', '가')} 나타납니다!`, 'warn');
+    A.say(`토벌도가 가득 찼습니다. ${josa(G.boss.name, '이')} 나타납니다!`, 'warn');
     A.audio() && A.audio().play('boss');
     note('act3');
     if (H.wv.state === 'run') harvest(); // the drive's spoils in before the fight
@@ -931,7 +931,7 @@ function fieldTick() {
     e.patT = t + 3;
     H.fieldBoss = e;
     A.banner(`떠돌이 보스: ${G.boss.name}!`);
-    A.say(`떠도는 ${A.josa(G.boss.name, '이', '가')} 나타났습니다! 붉은 칸을 피하며 잡으면 레이드주화를 얻습니다.`, 'warn');
+    A.say(`떠도는 ${josa(G.boss.name, '이')} 나타났습니다! 붉은 칸을 피하며 잡으면 레이드주화를 얻습니다.`, 'warn');
     const au = A.audio();
     if (au) au.play('boss');
     note('mini:field');
@@ -1058,7 +1058,7 @@ function callBoss() {
   const au = A.audio();
   if (au) { au.play('boss'); au.bgm('boss'); }
   G.shake = 0.6;
-  A.say(`${A.josa(G.boss.name, '이', '가')} 나타났습니다! 붉은 칸을 피하세요.`, 'warn');
+  A.say(`${josa(G.boss.name, '이')} 나타났습니다! 붉은 칸을 피하세요.`, 'warn');
   A.emote(Math.random() < 0.5 ? 'ready' : 'popcorn');
 }
 
@@ -1101,7 +1101,7 @@ function bossFight(dt) {
   if (phase > G.phase) {
     G.phase = phase;
     b.guardT = t + 2;
-    A.banner(`${A.josa(G.boss.name, '이', '가')} 사나워진다!`);
+    A.banner(`${josa(G.boss.name, '이')} 사나워진다!`);
     A.bossRoar(b, phase); // (2026-12-04 보스 움직임: 포효)
     A.raidWave(b, 6 + 2 * phase);
     G.raidT = Math.max(G.raidT, 2.5);
