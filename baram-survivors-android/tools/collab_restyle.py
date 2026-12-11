@@ -178,6 +178,20 @@ def _length(m):
     return float(pr.max() - pr.min())
 
 
+def flat_sheath(t, col=(36, 34, 42)):
+    """남긴 칼집 조각을 무늬 없이 민 칼집 색으로: 윗가장자리 옅게, 아랫가장자리 그늘, 나머지 한 색
+    (여귀검사의 도의 손잡이·칼집 사이 마름모 고리 무늬를 지움 — 2026-12-11 사용자 "칼집과 손잡이 사이 문양은 못없애?")."""
+    out = t.copy()
+    a = t[..., 3] > 0
+    up = np.zeros_like(a); up[1:] = a[:-1]
+    dn = np.zeros_like(a); dn[:-1] = a[1:]
+    base = np.array(col, float)
+    out[..., :3][a] = base.astype(np.uint8)
+    out[..., :3][a & ~up] = np.clip(base * 1.7 + 10, 0, 255).astype(np.uint8)
+    out[..., :3][a & ~dn & up] = (base * 0.6).astype(np.uint8)
+    return out
+
+
 def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56):
     """연 무기 칸 묶음의 칸마다: 칼몸이 그 묶음에서 가장 긴 것의 55% 이상이면 그 축 위에 key의 원작 도트를 새로 그리고
     (빛·휘두른 자국 중 큰 덩이는 다시 칠해 밑에 남기고, 칼 둘레 작은 빛 조각은 뺌), 아니면 색만 다시 칠함.
@@ -201,7 +215,9 @@ def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56):
         # (기준 길이: 칼집 줄은 묶음 전체에서 가장 긴 것 — 손잡이 끝 조각은 뺌; 칼 줄은 그 줄에서 가장 긴 것 — 휘두르는 동안 짧아 보이는 칸도 칼로)
         ref = Lmax if sheath or key not in SHEATHED else max(lens[r, cc] for cc in range(cols)) or 1.0
         if (rows_on is not None and r not in rows_on) or lens[r, c] < 0.55 * ref:
-            if not sheath or key in KEEP_SHORT:
+            if key in KEEP_SHORT and sheath:
+                sub[pad:pad + ch, pad:pad + cw] = flat_sheath(rst)
+            elif not sheath:
                 sub[pad:pad + ch, pad:pad + cw] = rst
             continue
         blade = np.zeros_like(sub)
@@ -224,6 +240,7 @@ def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56):
                 if z < max(40, m.sum() * 1.5):
                     # (이타치: 칼을 뽑은 칸에도 허리에 남는 칼집은 원본대로 둠 — 붉은 칼집 조각)
                     if key in KEEP_SHORT and z >= 12 and _reddish(raw[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw], lab == i + 1):
+                        rest[lab == i + 1] = flat_sheath(rest)[lab == i + 1]
                         continue
                     rest[lab == i + 1] = 0
         sub[pad:pad + ch, pad:pad + cw] = rest
