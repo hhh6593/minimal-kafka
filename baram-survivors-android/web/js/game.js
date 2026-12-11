@@ -2224,6 +2224,10 @@ function startRun(cls, stage, training = false) {
   applyGear();
   Hunt.start(G); // 사냥 기믹 (hunt.js)
   G.affix = !training && G.hunt ? weekAffix(stage) : null; // 이번 주의 땅 (Hunt.start gives G.hunt)
+  // 선배의 가르침 (2026-12-11 게임성 점검: 새 직업은 맨바닥부터라 다른 직업을 해 볼 엄두가 안 남): a class two or more 승급 behind the
+  // hero's best class hunts with the others' teaching — 주는 피해 +25%, 받는 피해 −15% — on the hunting grounds only.
+  { const top = Math.max(...CLASSES.map(c => promoOf(c.id))), mine = promoOf(cls.id);
+    G.catchup = !training && G.hunt && !stage.raid && !stage.war && top - mine >= 2 ? { dmg: 0.25, taken: 0.15 } : null; }
   // (프레임 끊김 점검 2026-11-29) an abyss ground's own monsters' sheets in its tint (render's monsterTint), made in the worker as
   // each loads — the ones a hunt draws at once; made on the first draw it was a frame's stall as each kind first showed
   if (stage.abyss && mons.pool) tintSheets(mons.pool.filter(m => m && M.yunit && M.yunit[m.id]).map(m => yunitPath(m.id)), [ABYSS_TINT]);
@@ -2247,6 +2251,7 @@ function startRun(cls, stage, training = false) {
   say(stage.intro);
   if (G.meal) say(`주막에서 먹은 ${G.meal.name}: 이번 사냥 ${G.meal.desc}`, 'sys');
   if (G.affix) say(`이번 주의 땅, ${G.affix.name}: ${G.affix.desc}`, 'warn');
+  if (G.catchup) say(`선배의 가르침: 다른 직업보다 승급이 뒤처져 주는 피해 +25%, 받는 피해 -15% (두 단계 안으로 따라잡을 때까지)`, 'sys');
   if (!training && !stage.war && !stage.raid) {
     Social.socialHuntStart(stage.name);
     const fr = progress.friendHunt && Social.friendList().find(f => f.n === progress.friendHunt);
@@ -6807,6 +6812,7 @@ function might() {
   if (f9 && G.player.hp >= G.player.maxHp * f9.at && promoOf('poet') >= 9) k *= 1 + f9.k;
   if (G.danger && G.danger.t > 0) k *= perilMarkK().dmg; // 위험의 각인 (PERIL.mark): a 위험도 hunt only
   if (G.paths) k *= 1 + pathOn('dmg') + (G.player.hp < G.player.maxHp * 0.5 ? pathOn('rage') : 0); // 갈림길
+  if (G.catchup) k *= 1 + G.catchup.dmg; // 선배의 가르침
   if (G.under) k *= G.under.dealt; // 사냥터 권장 전투력 (HUNT_REC): under it, weaker blows
   return k;
 }
@@ -10737,6 +10743,7 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   if (G.under) taken *= G.under.taken; // 사냥터 권장 전투력 (HUNT_REC): under it, a harder bite
   if (G.affix && G.affix.dmg && from && from.m) taken *= G.affix.dmg; // 이번 주의 땅
   if (G.paths) taken *= 1 + pathOn('taken'); // 갈림길 (질풍, 불괴)
+  if (G.catchup) taken *= 1 - G.catchup.taken; // 선배의 가르침
   if (G.buffs.shield > G.t) taken = Math.max(1, taken / 2);
   // 장비 성향: 방어 a point, 밸런스 (a blow of a monster or a fighter, not a red floor)
   if (p.style && from && !pierce && !G.teleHit) taken *= (1 - p.style.tank * STYLE.tank.taken) * (p.style.balance ? 1 - STYLE.balance.taken : 1);
@@ -19525,6 +19532,49 @@ function storyCard(map, then) {
   w.onclick = () => { w.remove(); if (then) then(); };
   document.body.append(w);
 }
+/** 성장 길: the class's road at a glance — its 승급 and their grounds, the regions conquered, the raids won. */
+function openRoadmap() {
+  const cls = T ? T.cls : chosenClass, box = $('#trade-rows');
+  box.innerHTML = '';
+  $('#trade-title').textContent = `성장 길 (${cls.name})`;
+  const pr = promoOf(cls.id), names = PROMO_NAMES[cls.id] || [];
+  $('#trade-gold').textContent = `${pr}차 승급, 전투력 ${manText(combatPower(cls))}`;
+  const row = (html, state, go) => {
+    const r = document.createElement('div');
+    r.className = 'trade-row' + (state === 'done' ? '' : state === 'next' ? ' ready' : ' locked');
+    r.innerHTML = `<div>${html}</div>`;
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.textContent = state === 'done' ? '완료' : state === 'next' ? '가 보기' : '잠김';
+    b.disabled = state !== 'next' || !go;
+    if (go) b.onclick = () => { $('#trade').hidden = true; go(); };
+    r.append(b);
+    box.append(r);
+  };
+  const head = t => { const h = document.createElement('h4'); h.textContent = t; h.style.margin = '6px 0 2px'; box.append(h); };
+  head('승급');
+  (PROMOS[cls.id] || []).forEach((x, i) => {
+    const st = STAGES.find(v => v.id === x.at), n = i + 1, done = pr >= n, next = n === pr + 1;
+    const sk = Object.values(SKILLS).filter(d => d.cls === cls.id && d.promo === n && !d.evolved).map(d => d.name).slice(0, 3).join(', ');
+    row(`<b>${n}차${names[i] ? ` ${names[i]}` : ''}</b><span>${st ? josa(st.name, '을', '를') + ' 정복' : ''}${sk ? `, 새 기술: ${sk}` : ''}</span>`, done ? 'done' : next ? 'next' : 'lock',
+      next && st ? () => { pickedStage = st; mapTab = st.map || mapTab; showScreen('stages'); } : null);
+  });
+  head('지역');
+  for (const [map] of REGION_QUESTS) {
+    const all = STAGES.filter(v => v.map === map && !v.hidden), got = all.filter(v => progress.cleared[v.id]).length;
+    const first = all.find((v, i) => !progress.cleared[v.id] && unlocked(STAGES.indexOf(v)));
+    row(`<b>${REGION_NAME[map]}</b><span>사냥터 ${got}/${all.length}${(progress.story || {})[map] ? ', 이야기 열림' : ''}</span>`, got >= all.length ? 'done' : first ? 'next' : 'lock',
+      first ? () => { pickedStage = first; mapTab = first.map || mapTab; showScreen('stages'); } : null);
+  }
+  head('레이드');
+  for (const r of RAIDS.filter(x => !x.gwoe)) {
+    const won = (progress.raids || {})[r.id], open = raidOpen(r);
+    row(`<b>${r.name}</b><span>${won ? `${won}번 처치` : open ? `권장 ${manText(raidRec(r))}` : raidLock(r)}</span>`, won ? 'done' : open ? 'next' : 'lock',
+      open && !won ? () => townErrand('raid') : null);
+  }
+  $('#trade').hidden = false;
+}
+
 function openStory() {
   const box = $('#trade-rows');
   box.innerHTML = '';
@@ -21411,6 +21461,7 @@ function townErrand(id) {
   if (id === 'chatlog') return openChatLog();
   if (id === 'friends') return openFriends();
   if (id === 'story') return openStory();
+  if (id === 'road') return openRoadmap();
   if (id === 'last') {
     const st = lastHuntStage();
     if (!st) return;
