@@ -13,6 +13,7 @@ import { hypot, josa, shuffle } from './util.js'; // 거리: Math.hypot보다 �
 // 계속 사냥 never take these rules.
 
 import { abyssStart, abyssDraw, openGate, goalSpots } from './abyss.js';
+import { SKILLS, COMBOS, MAX_SKILL_LEVEL } from './data.js';
 
 let A = null; // game.js internals (initHunt)
 
@@ -44,7 +45,7 @@ export const PACE = {
   wave: { first: 38, every: 45, warn: 5, len: 15, rest: 5, k: 1, secs: 6, min: 16, max: 140, hp: 0.2, step: 0.6, done: 0.75, restK: 0.6, warnK: 0.6, span: 5, rowEvery: 0.4, rows: 8 },
   // 판 중 사건 (개편 A, P1-3; no longer asked — 2차 피드백): when the first and the second happen.
   choice: { first: 55, second: 35 },
-  stopMax: 6,
+  stopMax: 10, // (2026-12-11: 합격기를 잇는 카드, 각성 단을 채우는 카드, 처음 고르는 보조 능력도 멈춰 세움 — 6 → 10)
   // 필드 보스 (개편 A, P2-4, 연): on a ground conquered before, three runs in ten a roaming one of the
   // ground's boss comes past 60% of the gauge, with its blows; 레이드주화, a special's chance.
   field: { chance: 0.3, at: 0.6, life: 0.35, every: 5 },                // cards that stop the hunt (자동 선택 off), the 정비 among them
@@ -122,6 +123,7 @@ function start(G) {
     wv: { n: 0, state: 'idle', next: PACE.wave.first, ok: 0, clean: 0 },
     asked: 0,
   };
+  eventsStart(G.hunt);
   G.phase = 0;
   arenaStart(G);
   ambientLoad(G);
@@ -770,10 +772,11 @@ function beats(dt) {
     if (H.paths.treasure && H.treasures < 3 && t >= H.treasureAt && H.warnAt === null) { H.treasures++; H.treasureAt = t + 35; goblin(); }
   }
   // Nothing new for a while (between the drives): a champion pack, a 보물 도깨비, a pack again.
-  if (t >= PACE.introAt && t - H.lastNew >= PACE.gap && H.warnAt === null && H.wv.state === 'idle') {
-    const kinds = ['champ', H.treasures < 1 ? 'treasure' : 'champ', 'champ', 'treasure'];
-    const k = kinds[H.beat++ % kinds.length];
-    if (k === 'treasure' && H.treasures < 4) { H.treasures++; goblin(); } else champs();
+  // (2026-12-11: the kinds come off the run's own shuffled deck — 정예, 보물 도깨비, 저주 제단, 사당, 현상수배, 매복 — and the
+  // gap itself is a little longer or shorter each run, so no two runs keep the same rhythm)
+  if (t >= PACE.introAt && t - H.lastNew >= (H.gap || PACE.gap) && H.warnAt === null && H.wv.state === 'idle') {
+    H.beat++;
+    gapEvent(deckDraw(H));
   }
   // The boss is called: at 100%, or at the latest by 3:30 (a weak hero still gets there).
   // (an objective under way holds the boss a while: a strong hero filled the gauge before it could be done, and it failed —
@@ -900,6 +903,7 @@ function harvest() {
   if (G.pace) (G.pace.waves = G.pace.waves || []).push([Math.round(W.at), Math.round(t - W.at), W.want, W.total, W.killed, Math.round(W.rate || 0)]);
   W.state = 'rest';
   W.until = t + PACE.wave.rest;
+  if (H.act === 2 && Math.random() < EV.shrine.chance) shrines(); // 사당 축복: sometimes in the breath after a drive
   G.vacuumAt = t;
   G.vacuumEnd = t + 1.6;
   G.vacuumSaid = false;
@@ -1171,7 +1175,7 @@ function takeK(e) {
 function tick(dt) {
   sample();
   const G = A.G(), H = G.hunt;
-  if (H) { momentumTick(); release(); unstick(); }
+  if (H) { momentumTick(); release(); unstick(); eventsTick(dt); comboTick(); }
   if (!H || H.act >= 3 || !dt) return;
   const p = G.player;
   let n = 0;
@@ -1187,6 +1191,8 @@ function kill(e) {
   if (e.affix) affixDeath(e);
   if (e.wave && H.wv.id === e.wave) H.wv.killed++;
   if (e.field) fieldDeath(e);
+  if (e.bountyT) bountyDeath(e);
+  if (e.kind === 'champ' || e.kind === 'mini') charmDrop(e);
   if (e.camp) G.campKills = (G.campKills || 0) + 1;
   const g = H.goal;
   if (g && !g.over && g.kind === 'destroy' && e.goal === 'nest') goalStep(`${g.label.split(' ')[0]} 하나를 부쉈습니다!`);
@@ -1250,9 +1256,14 @@ function stops(picks) {
   // (a new spell only while the build is still being chosen: the first three; and no more than
   // six stops a run, one kept for the 정비 — 개편 A, P1-4)
   // (the 정비 is held a place until it is dealt or the boss is up: it stops without asking here)
-  const H = G.hunt, keep = H.paths.tune || H.act >= 3 ? 0 : 1;
-  if (G.pace && G.pace.manual >= PACE.stopMax - keep) return false;
-  return picks.some(o => o.type === 'skill' && (o.from || o.mastered || (o.lv === 1 && G.skills.length < 3)));
+  const H = G.hunt, keep = H.paths.tune || H.act >= 3 ? 0 : 1, manual = G.pace ? G.pace.manual : 0;
+  // (2026-12-11) a card that wakes a 합격기 or brings a spell to its 각성's 단: shown, with a little room of its own past the cap
+  if (manual < PACE.stopMax + 2 && picks.some(o => comboCompletes(o) || awakenStep(o))) return true;
+  if (manual >= PACE.stopMax - keep) return false;
+  // a passive's first pick, for the first three passives (more would spend the stops before the build's big moments)
+  const owned = Object.values(G.passives).filter(v => v > 0).length;
+  return picks.some(o => (o.type === 'skill' && (o.from || o.mastered || (o.lv === 1 && G.skills.length < 3)))
+    || (o.type === 'passive' && o.lv === 1 && owned < 3));
 }
 
 /** Past Lv 20 a card weighs two steps: the extra one, if the spell or skill may take it. */
@@ -1314,15 +1325,20 @@ function takePath(k, event = false) {
   }
   if (k === 'tune') tune();
   if (k === 'swift') H.k *= 0.85;
-  if (k === 'pact') {
-    const off = Object.keys(A.PACTS).filter(id => !A.pactOn(id));
-    const id = off[Math.floor(Math.random() * off.length)];
-    if (id) { G.pacts = { ...(G.pacts || {}), [id]: true }; A.say(`규약 ${A.PACTS[id].name}: ${A.PACTS[id].desc}`, 'warn'); }
-  }
+  if (k === 'pact') pactTake();
   if (k === 'swift') for (const e of G.enemies) e.stepTime *= 0.87;
 }
 
 /** A monster's step on the 속공 path. */
+/** A pact not yet on, turned on for the run (위험 감수, 저주 제단); its id, or null when every one is on already. */
+function pactTake() {
+  const G = A.G();
+  const off = Object.keys(A.PACTS).filter(id => !A.pactOn(id));
+  const id = off[Math.floor(Math.random() * off.length)];
+  if (id) { G.pacts = { ...(G.pacts || {}), [id]: true }; A.say(`규약 ${A.PACTS[id].name}: ${A.PACTS[id].desc}`, 'warn'); }
+  return id || null;
+}
+
 function stepK() {
   const H = A.G().hunt;
   return H && H.paths.swift ? 0.87 : 1;
@@ -1543,7 +1559,8 @@ function react(e) {
   } else if (el === 'fire' && (e.stun > 0 || live('para'))) {
     r = 'blast';
     const near = A.around(e.tx, e.ty, 1).filter(o => o !== e).slice(0, 8), base = G.castDmg || 0;
-    if (base > 0) A.later(0.06, () => { for (const o of near) if (o.hp > 0) A.hurtEnemy(o, base * 0.5); });
+    const bk = blessOn('elem') ? EV.bless.react : 1;
+    if (base > 0) A.later(0.06, () => { for (const o of near) if (o.hp > 0) A.hurtEnemy(o, base * 0.5 * bk); });
     if (A.M().fx.h_hit_fire) A.addFx('h_hit_fire', e.x, e.y - 16, { scale: 0.8 });
   } else if (el === 'water' && (live('poison') || live('venom'))) {
     r = 'purge';
@@ -1552,6 +1569,7 @@ function react(e) {
     s.until = G.t;
   }
   if (!r) return 1;
+  if (blessOn('elem')) k = 1 + (k - 1) * EV.bless.react + (k === 1 ? 0.5 : 0); // 조화의 축복: a reaction's weight twice (those with none of their own, ×1.5)
   e.reactAt = G.t;
   mo().reactions++;
   if (A.fxBudget('react', 3)) A.floatText(e.x, e.y - e.m.h * e.scale - 30, REACT[r][0], REACT[r][1], true);
@@ -1584,7 +1602,7 @@ function dash(dir = null) {
   }
   if (!land) return false;
   const quick = G.t - G.combo.t < 0.6;
-  G.dashReady = G.t + (quick ? DASH.quick : DASH.cd);
+  G.dashReady = G.t + (quick ? DASH.quick : DASH.cd) * (blessOn('wind') ? EV.bless.dash : 1); // (바람의 축복: half the wait)
   G.dashFrom = { t: G.t, tx: bx, ty: by };
   G.dashBtnAt = G.t;
   G.dashUsed = true;
@@ -1709,6 +1727,7 @@ function grade() {
 function world(ctx) {
   const G = A.G();
   if (!G.hunt) return;
+  if (G.hunt.bounty) drawBounty(ctx);
   const im = A.images['hud/st_debuff_dead_1.png'];
   for (const e of G.enemies) {
     if (!executable(e)) continue;
@@ -1730,6 +1749,12 @@ function hud2(ctx, cv) {
     ctx.font = `${Math.round(9 * s)}px G9`;
     ctx.textAlign = 'left';
     A.outline(MOMENTUM_NAME[m.tier], x, y + 13 * s, m.tier === 4 ? '#ff8a4a' : '#ffe9a0');
+  }
+  const bl = G.hunt && G.hunt.bless;
+  if (bl && bl.until > G.t) {
+    ctx.font = `${Math.round(10 * s)}px G9`;
+    ctx.textAlign = 'center';
+    A.outline(`${EV.bless.names[bl.k]} ${Math.ceil(bl.until - G.t)}초`, cv.width / 2, 50 * s, '#bfe8ff'); // (under the 토벌도 line)
   }
   if (m.frenzy > G.t) {
     rimGlow(ctx, cv, 0.35, '255,200,40', '255,190,40', 0.25 + 0.12 * Math.sin(G.t * 10));
@@ -2523,6 +2548,7 @@ function drawGoal(ctx) {
     ctx.fillStyle = `rgba(70,120,40,${0.28 * Math.min(1, (b.until - G.t) / 2)})`;
     ctx.fillRect((b.x - b.r) * T, (b.y - b.r) * T, (2 * b.r + 1) * T, (2 * b.r + 1) * T);
   }
+  if (H) drawEvents(ctx);
   if (!g) return;
   const at = (x, y) => [x * T + T / 2, y * T + T - 6];
   const pic = (name, x, y, alpha = 1) => {
@@ -3287,6 +3313,495 @@ function ambientLoad(G) {
   if (name && (A.M().yamb || []).includes(name) && !A.images[`yamb/${name}.png`]) A.loadImage(`yamb/${name}.png`);
 }
 
+// ------------------------------------------------------------------ 사냥 사건 2 (2026-12-11 게임성 점검)
+//
+// 판마다 결이 다르게, 그리고 영웅이 움직일 까닭이 있게:
+//   저주 제단 — 4~6칸 앞에 선다. 그 둘레에 2초 서 있으면 규약 하나가 켜지고(몬스터가 세지는 만큼 보상도) 상자 둘. 20초 그대로 두면 사라진다.
+//   사당 축복 — 몰이 파도 뒤 숨 돌릴 때 이따금 사당 셋. 하나를 밟으면 30초 축복(폭주, 질주 대기 절반, 속성 반응 두 배), 나머지는 꺼진다.
+//   현상수배 — 속성 둘 붙은 이름난 정예. 25초 안에 잡으면 보상 두 배, 못 잡으면 보물 도깨비처럼 달아난다.
+//   사건 패 — 빈틈을 메우는 사건이 판마다 섞인 순서로 나오고, 정예·우두머리가 오는 토벌도 자리도 조금씩 흔들린다.
+//   부적 — 정예·우두머리가 이따금 떨군다. 빨려 오지 않으니 걸어가 밟아야: 흡입(떨어진 것 모두 끌어옴), 천벌(화면 안 잡몹을 친다).
+//   합격기 — 계열이 다른 두 기술(data.js COMBOS)을 둘 다 4단 넘게 올리면 깨어나, 둘이 1.5초 안에 잇달아 나가면 한 번 더 크게 터진다.
+// 모든 그림은 있는 것(소품 war_altar·war_brazier·war_lantern·war_seal, 물건 그림, 기술 그림)을 그대로 쓴다.
+export const EV = {
+  deck: ['champ', 'treasure', 'altar', 'shrine', 'bounty', 'ambush', 'champ', 'treasure'],
+  jitter: { champ: 0.06, mini: 0.05, gap: 3 },
+  altar: { r: [4, 6], ring: 1.4, hold: 2, life: 20, chests: 2 },
+  shrine: { chance: 0.4, life: 12, ring: 0.9, again: 50 },
+  bless: { sec: 30, dash: 0.5, react: 2, names: { fury: '분노의 축복', wind: '바람의 축복', elem: '조화의 축복' } },
+  bounty: { sec: 25, hp: 2.5, scale: 1.3, flee: 6 },
+  charm: { champ: 0.08, mini: 0.35, life: 25, max: 2, r: 0.9 },
+  combo: { lv: 4, win: 1.5, cd: 3, k: 2.2, r: 2 },
+};
+const SHRINES = [
+  { k: 'fury', name: '분노의 사당', prop: 'war_brazier', col: '#ff9a5a', say: '30초 동안 폭주합니다.', short: '30초 폭주' },
+  { k: 'wind', name: '바람의 사당', prop: 'war_lantern', col: '#9ae8ff', say: '30초 동안 질주를 두 배로 자주 쓸 수 있습니다.', short: '30초 질주 대기 절반' },
+  { k: 'elem', name: '조화의 사당', prop: 'war_seal', col: '#c8a0ff', say: '30초 동안 속성 반응의 힘이 두 배가 됩니다.', short: '30초 속성 반응 두 배' },
+];
+const CHARM_NAME = { pull: '흡입 부적', smite: '천벌 부적' };
+const CHARM_ITEM = { pull: 'magnet', smite: 'm_scroll' };
+
+/** A run's own rhythm: the deck shuffled, the champions' and leaders' marks shaken a little, the gap too. */
+function eventsStart(H) {
+  const J = EV.jitter, sh = (v, k) => Math.max(0.05, Math.min(0.95, v + (Math.random() * 2 - 1) * k));
+  H.deck = shuffle(EV.deck.slice());
+  H.champsAt = H.champsAt.map(v => sh(v, J.champ)).sort((a, b) => a - b);
+  H.minisAt = H.minisAt.map(v => sh(v, J.mini)).sort((a, b) => a - b);
+  H.gap = PACE.gap + Math.round((Math.random() * 2 - 1) * J.gap);
+  H.charms = [];
+  H.combo = { woke: {}, last: {}, cd: 0, chk: 0, fired: 0 };
+}
+
+/** The next gap event off the deck (once through, shuffled again; one altar a run). */
+function deckDraw(H) {
+  if (!H.deck || !H.deck.length) H.deck = shuffle(EV.deck.filter(k => k !== 'altar' || !H.altarUsed));
+  let k = H.deck.shift();
+  if (k === 'altar' && (H.altarUsed || H.act < 2)) k = 'champ';
+  if ((k === 'shrine' && (H.shrines || H.act < 2)) || (k === 'bounty' && H.bounty)) k = 'champ';
+  return k;
+}
+
+function gapEvent(k) {
+  const G = A.G(), H = G.hunt;
+  if (k === 'treasure' && H.treasures < 4) { H.treasures++; goblin(); }
+  else if (k === 'altar') altar();
+  else if (k === 'shrine') shrines();
+  else if (k === 'bounty') bounty();
+  else if (k === 'ambush') ambushPack();
+  else champs();
+}
+
+// ---------------- 저주 제단
+
+function altar() {
+  const G = A.G(), H = G.hunt, R = EV.altar;
+  H.altarUsed = true;
+  H.altar = { at: spotNear(R.r[0], R.r[1]), until: G.t + R.life, hold: 0 };
+  A.say('저주 제단이 솟았습니다. 그 곁에 2초 서 있으면 규약이 걸리는 대신 보상이 커지고 상자 둘을 받습니다.', 'warn');
+  A.banner('저주 제단');
+  note('event:altar');
+}
+
+function altarTick(dt) {
+  const G = A.G(), H = G.hunt, al = H.altar, R = EV.altar;
+  if (G.t >= al.until || H.warnAt !== null) {
+    H.altar = null;
+    A.lootFeed('저주 제단이 사그라졌습니다');
+    return;
+  }
+  const inside = inRing(al.at, R.ring);
+  al.hold = inside ? al.hold + dt : Math.max(0, al.hold - dt * 2);
+  al.inside = inside;
+  if (al.hold < R.hold) return;
+  H.altar = null;
+  const [x, y] = ringAt(al.at);
+  const id = pactTake();
+  A.banner(id ? `저주를 받아들였다: ${A.PACTS[id].name}` : '저주를 받아들였다');
+  if (!id) A.say('더 걸 규약이 없어 상자만 받습니다.', 'sys');
+  for (let i = 0; i < R.chests; i++) G.drops.push({ x: x + (i ? 18 : -18), y: y + 10, kind: 'chest' });
+  if (A.M().fx['44']) A.addFx('44', x, y - 20, { scale: 0.9 });
+  G.shake = Math.max(G.shake || 0, 0.25);
+  const au = A.audio();
+  if (au) au.play('chest');
+  note('event:altar:take');
+}
+
+// ---------------- 사당 축복
+
+function shrines() {
+  const G = A.G(), H = G.hunt;
+  if (H.shrines || G.t < (H.shrineAgain || 0)) return false;
+  const spots = [];
+  for (let i = 0; i < 12 && spots.length < 3; i++) {
+    const at = spotNear(3, 5);
+    if (!spots.some(o => Math.abs(o[0] - at[0]) + Math.abs(o[1] - at[1]) < 3)) spots.push(at);
+  }
+  if (spots.length < 3) return false;
+  H.shrineAgain = G.t + EV.shrine.again;
+  H.shrines = shuffle(SHRINES.slice()).map((d, i) => ({ d, at: spots[i] }));
+  H.shrineUntil = G.t + EV.shrine.life;
+  A.say('사당 셋이 나타났습니다. 하나를 골라 밟으면 30초 동안 축복을 받습니다.', 'sys');
+  A.banner('사당 셋, 하나만 고르세요');
+  note('event:shrine');
+  return true;
+}
+
+function shrineTick() {
+  const G = A.G(), H = G.hunt;
+  if (G.t >= H.shrineUntil) { H.shrines = null; return; }
+  for (const s of H.shrines) {
+    if (!inRing(s.at, EV.shrine.ring)) continue;
+    H.shrines = null;
+    bless(s.d);
+    const [x, y] = ringAt(s.at);
+    if (A.M().fx.h_levelup) A.addFx('h_levelup', x, y, { anchor: 'bottom' });
+    return;
+  }
+}
+
+function bless(d) {
+  const G = A.G(), H = G.hunt, B = EV.bless;
+  H.bless = { k: d.k, until: G.t + B.sec };
+  if (d.k === 'fury') {
+    const m = mo();
+    m.tier = 4;
+    m.best = 4;
+    m.frenzy = G.t + B.sec;
+    m.frenzyAgain = G.t + B.sec + FRENZY_GAP;
+    m.dropAt = G.t;
+  }
+  if (d.k === 'wind') G.dashReady = Math.min(G.dashReady || 0, G.t);
+  A.banner(B.names[d.k]);
+  A.say(`${d.name}: ${d.say}`, 'sys');
+  const au = A.audio();
+  if (au) au.play('levelup');
+  note('event:bless:' + d.k);
+}
+
+/** 사당 축복 k is on now. */
+function blessOn(k) {
+  const G = A.G(), b = G && G.hunt && G.hunt.bless;
+  return !!(b && b.k === k && b.until > G.t);
+}
+
+// ---------------- 현상수배 정예
+
+function bounty() {
+  const G = A.G(), H = G.hunt, B = EV.bounty;
+  const a = affixOf(G) || 'swift', a2 = affixOf(G, a);
+  const e = A.addEnemy(A.pickMonster(true), 'champ', { name: '정예', scale: B.scale }, ++G.packs, spotNear(5, 7));
+  if (!e) return champs();
+  affix(e, a);
+  affix(e, a2);
+  e.name = `현상수배 ${e.name}`;
+  e.hp = e.maxHp = e.maxHp * B.hp;
+  e.bountyT = G.t + B.sec;
+  e.noticed = true;
+  H.bounty = e;
+  A.banner(`현상수배: ${e.name.slice(5)}`);
+  A.say(`현상수배 정예가 나타났습니다! ${B.sec}초 안에 잡으면 보상이 두 배입니다.`, 'warn');
+  note('elite:bounty');
+}
+
+function bountyTick() {
+  const G = A.G(), H = G.hunt, e = H.bounty;
+  if (e.hp <= 0 || !G.enemies.includes(e)) { H.bounty = null; return; }
+  if (!e.flee && G.t >= e.bountyT) {
+    // gone over its time: it runs as the 보물 도깨비 runs (game.js: e.flee), out of the hunt in a few seconds
+    e.flee = G.t + EV.bounty.flee;
+    e.stepTime = Math.min(e.stepTime, 0.3);
+    e.windup = 0;
+    A.say('현상수배 정예가 달아납니다! 서두르세요.', 'warn');
+    note('elite:bounty:flee');
+  }
+}
+
+/** The named one fell: in time, its spoils twice over (another roll of materials, a chest, coins). */
+function bountyDeath(e) {
+  const G = A.G(), H = G.hunt;
+  H.bounty = null;
+  if (e.flee) { A.lootFeed('현상수배 정예를 늦게 잡았습니다'); return; }
+  A.rollMats(e);
+  A.rollMats(e);
+  G.drops.push({ x: e.x, y: e.y + 12, kind: 'chest' });
+  for (let i = 0; i < 5; i++) G.drops.push({ x: e.x + (i - 2) * 14, y: e.y - 6, kind: 'coin' });
+  gain(PACE.champ * 2);
+  A.banner('현상수배 완료! 보상 두 배');
+  note('elite:bounty:done');
+}
+
+/** 그 사람의 표: its name and the seconds left, always over it (not only near, as other champions'). */
+function drawBounty(ctx) {
+  const G = A.G(), e = G.hunt.bounty;
+  if (!e || e.hp <= 0) return;
+  const y = e.y - e.m.h * e.scale - 18;
+  ctx.font = 'bold 11px G9';
+  ctx.textAlign = 'center';
+  A.outline(e.flee ? '달아나는 중' : `현상수배 ${Math.max(0, Math.ceil(e.bountyT - G.t))}초`, e.x, y, e.flee ? '#ffd84a' : '#ff6a4a');
+  ctx.strokeStyle = 'rgba(255,90,60,0.8)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(e.x, e.y + 2, A.TILE * 0.75, A.TILE * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
+}
+
+// ---------------- 매복 정예 무리
+
+function ambushPack() {
+  const G = A.G();
+  const n = formation(G, 'ambush', 10);
+  if (!n) return champs();
+  champs(1);
+  A.banner('매복! 정예가 이끄는 무리');
+  note('event:ambush');
+}
+
+// ---------------- 부적
+
+function charmDrop(e) {
+  const G = A.G(), H = G.hunt, C = EV.charm;
+  if (!H.charms || H.charms.length >= C.max) return;
+  if (Math.random() >= (e.kind === 'mini' ? C.mini : C.champ)) return;
+  const k = Math.random() < 0.5 ? 'pull' : 'smite';
+  H.charms.push({ x: e.x, y: e.y, k, until: G.t + C.life });
+  A.floatText(e.x, e.y - 40, CHARM_NAME[k], '#ffe07a', true);
+}
+
+function charmTick() {
+  const G = A.G(), H = G.hunt, p = G.player, R = EV.charm.r * A.TILE;
+  for (let i = H.charms.length - 1; i >= 0; i--) {
+    const c = H.charms[i];
+    if (G.t >= c.until) { H.charms.splice(i, 1); continue; }
+    if (Math.abs(c.x - p.x) > R || Math.abs(c.y - p.y) > R) continue;
+    H.charms.splice(i, 1);
+    charmUse(c);
+  }
+}
+
+function charmUse(c) {
+  const G = A.G(), p = G.player;
+  A.floatText(p.x, p.y - 80, CHARM_NAME[c.k], '#ffe07a', true);
+  const au = A.audio();
+  if (c.k === 'pull') {
+    G.vacuumAt = G.t;
+    G.vacuumEnd = G.t + 1.6;
+    G.vacuumSaid = false;
+    if (au) au.play('pickup');
+  } else {
+    // 천벌: every plain monster on the screen struck hard (leaders, champions and bosses spared)
+    const hw = A.VW() / 2, hh = A.VH() / 2, hit = [];
+    for (const e of G.enemies) if (!e.kind && e.hp > 0 && !e.ally && Math.abs(e.x - p.x) < hw && Math.abs(e.y - p.y) < hh && hit.length < 90) hit.push(e);
+    let n = 0;
+    G.procHitting = true;
+    try {
+      for (const e of hit) {
+        if (n++ < 10 && A.M().fx['89']) A.addFx('89', e.x, e.y - 16, { scale: 0.6 });
+        A.hurtEnemy(e, e.maxHp * 3);
+      }
+    } finally { G.procHitting = false; }
+    G.shake = Math.max(G.shake || 0, 0.3);
+    G.flash = G.t;
+    if (au) au.play('skill_nova');
+  }
+  note('event:charm:' + c.k);
+}
+
+// ---------------- 합격기
+
+/** The class's combos (data.js COMBOS). */
+function combos() {
+  const G = A.G();
+  return (G && G.cls && COMBOS[G.cls.id]) || [];
+}
+/** The held spell of a combo's side: itself, or the spell that took its place (계승). */
+function heldOf(id) {
+  const G = A.G();
+  return G.skills.find(x => x.id === id || x.from === id) || null;
+}
+
+function comboWake(c) {
+  const G = A.G(), H = G.hunt;
+  if (H.combo.woke[c.id]) return;
+  H.combo.woke[c.id] = true;
+  const na = SKILLS[c.a].name, nb = SKILLS[c.b].name;
+  A.banner(`합격기 각성: ${c.name}`);
+  A.say(`${josa(na, '와')} ${josa(nb, '이')} 어우러져 합격기 ${josa(c.name, '이')} 깨어났습니다. 두 기술이 잇달아 나가면 한 번 더 터집니다.`, 'sys');
+  const au = A.audio();
+  if (au) au.play('levelup');
+  note('event:combo:' + c.id);
+}
+
+/** Each frame: casts seen by their wait starting over (fireSkill: timer += cd); twice a second, the combos' 단 checked. */
+function comboTick() {
+  const G = A.G(), H = G.hunt, C = H.combo, list = combos();
+  if (!C || !list.length || G.dead) return;
+  const t = G.t;
+  if (t >= C.chk) {
+    C.chk = t + 0.5;
+    for (const c of list) {
+      if (C.woke[c.id]) continue;
+      const a = heldOf(c.a), b = heldOf(c.b);
+      if (a && b && a.lv >= EV.combo.lv && b.lv >= EV.combo.lv) comboWake(c);
+    }
+  }
+  let any = false;
+  for (const c of list) if (C.woke[c.id]) { any = true; break; }
+  if (!any) return;
+  for (const s of G.skills) {
+    const was = s.hcT;
+    s.hcT = s.timer;
+    if (was === undefined || !(s.timer > was + 0.05)) continue;
+    for (const c of list) {
+      if (!C.woke[c.id]) continue;
+      const side = s.id === c.a || s.from === c.a ? 'a' : s.id === c.b || s.from === c.b ? 'b' : null;
+      if (!side) continue;
+      C.last[c.id + side] = t;
+      const other = C.last[c.id + (side === 'a' ? 'b' : 'a')];
+      if (other !== undefined && t - other <= EV.combo.win && t >= C.cd) comboFire(c);
+    }
+  }
+}
+
+/** The combo strike: on the thickest knot of monsters near the hero, the two spells' blows together, in one of their pictures. */
+function comboFire(c) {
+  const G = A.G(), H = G.hunt, C = H.combo, p = G.player, K = EV.combo;
+  let best = null, bn = 0, seen = 0;
+  for (const e of G.enemies) {
+    if (e.hp <= 0 || e.ally || Math.abs(e.tx - p.tx) > 6 || Math.abs(e.ty - p.ty) > 5) continue;
+    if (seen++ >= 24) break;
+    const n = A.around(e.tx, e.ty, 1).length;
+    if (n > bn) { bn = n; best = e; }
+  }
+  if (!best) return;
+  C.cd = G.t + K.cd;
+  C.last = {};
+  C.fired++;
+  const sa = heldOf(c.a), sb = heldOf(c.b);
+  const dmg = ((sa ? A.stats(sa).dmg || 0 : 0) + (sb ? A.stats(sb).dmg || 0 : 0)) * K.k;
+  const T = A.TILE, x = best.tx * T + T / 2, y = best.ty * T + T / 2;
+  const fx = [c.fx, SKILLS[c.a].fx, SKILLS[c.b].fx, 'h_hit_tiger'].find(k => k && A.M().fx[k]);
+  if (fx) A.addFx(fx, x, y, { scale: 1.3, cap: 2 * K.r + 1 });
+  const hit = A.around(best.tx, best.ty, K.r);
+  G.procHitting = true;
+  try { if (dmg > 0) for (const e of hit) if (e.hp > 0) A.hurtEnemy(e, dmg); } finally { G.procHitting = false; }
+  A.floatText(x, y - 50, c.name, '#ffd84a', true);
+  G.shake = Math.max(G.shake || 0, 0.2);
+  const au = A.audio();
+  if (au) au.play('skill_nova');
+  note('event:combofire');
+}
+
+// ---------------- cards (game.js drawCards, cardScore, the card's tag)
+
+/** What the hero's build is working toward: the combos' other halves (spells) and the passives that feed them. */
+function wanted() {
+  const G = A.G(), out = new Set();
+  if (!G || !G.skills) return out;
+  for (const c of combos()) {
+    const a = heldOf(c.a), b = heldOf(c.b);
+    if (a && !b) out.add(c.b);
+    if (b && !a) out.add(c.a);
+    if (a && b) out.add('haste'); // two spells that must fall close: their waits shorter
+  }
+  for (const s of G.skills) {
+    const d = SKILLS[s.id];
+    if (!d) continue;
+    if (d.up && SKILLS[d.up] && A.promoOf(G.cls.id) >= (SKILLS[d.up].promo || 0)) out.add('power'); // the line to its 각성
+    if (d.kind === 'nova' || d.kind === 'screen' || d.kind === 'cleave' || d.kind === 'aura') out.add('area');
+  }
+  return out;
+}
+
+/** This card's spell the one a combo of the class waits on: the combo, else null. */
+function comboOf(o) {
+  if (o.type !== 'skill') return null;
+  let any = null;
+  for (const c of combos()) {
+    if (o.id !== c.a && o.id !== c.b) continue;
+    if (heldOf(o.id === c.a ? c.b : c.a)) return c; // (the one whose other half is held first)
+    any = any || c;
+  }
+  return any;
+}
+/** Taking this card wakes a combo (both at 4단 after it). */
+function comboCompletes(o) {
+  const G = A.G(), c = comboOf(o);
+  if (!c || !G.hunt || !G.hunt.combo || G.hunt.combo.woke[c.id]) return false;
+  const mine = o.id === c.a ? c.a : c.b, other = heldOf(mine === c.a ? c.b : c.a);
+  return o.lv === EV.combo.lv && !!other && other.lv >= EV.combo.lv;
+}
+/** The 단 left before this spell's 각성 (its 승급 already won), or -1. */
+function awakenLeft(o) {
+  const G = A.G();
+  if (o.type !== 'skill' || o.from) return -1;
+  const d = SKILLS[o.id], into = d && d.up && SKILLS[d.up];
+  if (!into || A.promoOf(G.cls.id) < (into.promo || 0)) return -1;
+  return Math.max(0, MAX_SKILL_LEVEL - o.lv);
+}
+/** This card brings its spell to the 단 its 각성 needs. */
+function awakenStep(o) {
+  return awakenLeft(o) === 0;
+}
+/** The card's own tag (nextChoice): how far its 각성, or the combo it belongs to. */
+function cardTag(o) {
+  const G = A.G();
+  if (!G || !G.hunt) return '';
+  const n = awakenLeft(o);
+  if (n > 0) return `각성까지 ${n}단`;
+  if (n === 0) return '각성 준비';
+  const c = comboOf(o);
+  return c ? `합격: ${c.name}` : '';
+}
+/** The 자동 선택's lean (cardScore): a card that wakes a combo or reaches a 각성, a combo's half, a wanted passive. */
+function cardPlus(o) {
+  const G = A.G();
+  if (!G || !G.hunt) return 0;
+  if (o.type === 'passive') return o.lv === 1 && wanted().has(o.id) ? 1.5 : 0;
+  if (comboCompletes(o) || awakenStep(o)) return 4;
+  return comboOf(o) ? 1.5 : 0;
+}
+
+/** Each frame: the run's events (the altar, the shrines, the named one, the charms). */
+function eventsTick(dt) {
+  const G = A.G(), H = G.hunt;
+  if (H.altar) altarTick(dt);
+  if (H.shrines) shrineTick();
+  if (H.bounty) bountyTick();
+  if (H.charms && H.charms.length) charmTick();
+}
+
+/** On the ground (under the bodies): the altar and its ring, the shrines, the charms. */
+function drawEvents(ctx) {
+  const G = A.G(), H = G.hunt, T = A.TILE, t = G.t;
+  const prop = (name, x, y, max = 72, alpha = 1) => {
+    const im = propImg(name);
+    if (!im) return;
+    const s = Math.min(1, max / Math.max(im.width, im.height));
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(im, Math.round(x - im.width * s / 2), Math.round(y - im.height * s), Math.round(im.width * s), Math.round(im.height * s));
+    ctx.globalAlpha = 1;
+  };
+  const arc = (x, y, r, k, col, w = 3) => {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = w;
+    ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
+  };
+  ctx.font = 'bold 11px G9';
+  ctx.textAlign = 'center';
+  const al = H.altar;
+  if (al) {
+    const [x, y] = ringAt(al.at), R = EV.altar.ring * T, left = al.until - t;
+    ctx.fillStyle = al.inside ? 'rgba(200,40,60,0.2)' : 'rgba(200,40,60,0.08)';
+    ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+    arc(x, y, R, 1, 'rgba(0,0,0,0.45)', 4);
+    arc(x, y, R, al.hold / EV.altar.hold, '#ff5a6a');
+    prop('war_altar', x, y, 80, left < 4 ? 0.5 + 0.5 * Math.abs(Math.sin(t * 6)) : 1);
+    A.outline(`저주 제단 ${Math.ceil(left)}초`, x, y - 86, '#ff9aa6');
+  }
+  if (H.shrines) {
+    const left = Math.max(0, H.shrineUntil - t) / EV.shrine.life; // (the ring's arc: how long before they go out)
+    for (const s of H.shrines) {
+      const [x, y] = ringAt(s.at), R = EV.shrine.ring * T;
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+      arc(x, y, R, 1, 'rgba(0,0,0,0.4)', 3);
+      arc(x, y, R, left, s.d.col, 2);
+      prop(s.d.prop, x, y + Math.sin(t * 3) * 1.5, 60);
+      A.outline(s.d.name, x, y - 80, s.d.col);
+      A.outline(s.d.short, x, y - 66, '#e8e8e8');
+    }
+  }
+  if (H.charms && H.charms.length) {
+    const items = A.M().items;
+    for (const c of H.charms) {
+      const it = items[CHARM_ITEM[c.k]], im = it && A.pic(`item/${it.id}.png`), by = c.y - 4 + Math.sin(t * 5) * 2;
+      ctx.strokeStyle = c.k === 'pull' ? 'rgba(120,220,255,0.7)' : 'rgba(255,220,90,0.8)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(c.x, c.y + 2, T * 0.5, T * 0.25, 0, 0, Math.PI * 2); ctx.stroke();
+      if (im) ctx.drawImage(im, Math.round(c.x - 12), Math.round(by - 24), 24, 24);
+      if (c.until - t > 3 || Math.sin(t * 10) > 0) A.outline(CHARM_NAME[c.k], c.x, by - 30, '#ffe07a');
+    }
+  }
+}
+
 // ------------------------------------------------------------------ 반복 판 (P6)
 //
 // A ground conquered before can be entered three ways (the stage card's buttons): 정복 (the three
@@ -3353,7 +3868,7 @@ export function initHunt(api) {
     ground: drawGoal, move, hurtBy, GROUNDS, GROUPS, groundOf: ground,
     open, line, cam, drawMap, minimap, flowDirs, reach, spawnTile, ambient, sweep, sweepKill, MODES, starTotal,
     world, speedK, cdK, tryExecute, react, elemOf, dash, cancel, chainPower, hurtTaken, grade, trainTried, firstPicks, slamFell, SLAM, FORM,
-    TERR, terrShare, campIdle, rewardK, comboGap, radar, camps, holdRing,
+    TERR, terrShare, campIdle, rewardK, comboGap, radar, camps, holdRing, wanted, cardTag, cardPlus,
     bossPatternsOf: id => BOSS_PATTERNS[id] || null, // (game.js BOSS_SIGNATURE: a hunting boss's own blow for its signature)
     arenaAt: (G, id) => arenaStart(G, id), // (심연 개편: 레이드 '피의 제단'이 그 땅의 걷는 칸 위에서)
     tick(dt) { tick(dt); },
@@ -3370,5 +3885,15 @@ export function initHunt(api) {
   window.__hazard = k => hazard(k);
   window.__arena = () => { const G = A.G(); return G && G.arena && { id: G.arena.id, stuck: G.arena.stuck || 0, cols: G.arena.map.cols, rows: G.arena.map.rows }; };
   window.__momentum = () => { const G = A.G(); return G && G.momentum; };
+  // test: 사냥 사건 (altar, shrine, bounty, ambush, charm:pull|smite, combo:<index>) at once
+  window.__huntEv = k => {
+    const G = A.G(), H = G && G.hunt;
+    if (!H) return false;
+    if (k.startsWith('charm:')) { (H.charms = H.charms || []).push({ x: G.player.x + 2 * A.TILE, y: G.player.y, k: k.slice(6), until: G.t + EV.charm.life }); return true; }
+    if (k.startsWith('combo:')) { const c = (COMBOS[G.cls.id] || [])[+k.slice(6)]; if (c) comboWake(c); return !!c; }
+    gapEvent(k);
+    return true;
+  };
+  window.__huntCard = o => ({ tag: cardTag(o), stop: stops([o]), plus: cardPlus(o), wanted: [...wanted()] }); // test: a card's 합격기·각성 reading
   return H;
 }
