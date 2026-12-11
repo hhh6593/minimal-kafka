@@ -1,4 +1,4 @@
-import { hypot } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
+import { hypot, clamp, rand as rnd, pick, shuffle, shuffled, compact, dayKey } from './util.js'; // 공통 도구 (util.js): 거리는 Math.hypot보다 빠름
 // 사신수 문파대항전: two guilds of twenty, a war for each 사신수 (청룡전 거점 점령, 백호전 대장전,
 // 주작전 호위, 현무전 수성/공성), fought on 바람의나라 연's own 사신수 공성전 castles and the 길림 field.
 //
@@ -25,7 +25,7 @@ import { raidField, raidSeals, sealGuard } from './abyss.js';
 import { AI_TITLES, AI_GRAND_TITLES, titleHtml, titleK } from './titles.js'; // 칭호: the AI's, and the hero's on the boards
 import { wbInit, wbReady, wbStart, wbTick, wbInvuln, wbClampHp, wbDraw, wbBody, wbSheets, wbDie, WB_NAME, WB_PHASES } from './worldboss.js'; // 「쟁」 월드 보스
 import { banterInit, banterTick, banterKill, banterHeroDown } from './banter.js'; // 판 채팅 (도발·응원·얕봄·우러름)
-import { peopleInit, peopleBind, peopleOpen, peopleEvent, peopleHeroKill, peopleEnd, peopleRevenge, followUp, voiced, fresh, recent, peopleState } from './people.js'; // 사람 명부, 말투, 주고받기 (2026-12-10)
+import { heroCall as heroCallP, peopleInit, peopleBind, peopleOpen, peopleEvent, peopleHeroKill, peopleEnd, peopleRevenge, followUp, voiced, fresh, recent, peopleState } from './people.js'; // 사람 명부, 말투, 주고받기 (2026-12-10)
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the fighters' words by situation, persona and class
 import { gwoeWeek, isMend, movesSelf, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
 import { SPECIAL, specialName, dragonName, cpScale, raidRec, raidRecOn } from './items.js';
@@ -221,8 +221,6 @@ function rolesFor(cls) {
   return r;
 }
 
-const rnd = (a, b) => a + Math.random() * (b - a);
-const pick = a => a[Math.floor(Math.random() * a.length)];
 // 대사 은행: a fighter's way of talking from its 급 and way of playing (a 입문자 is a 뉴비, the 힐봇 kind, the chatter a joker …),
 // else from its name (lines.js personaOf). Lines given as '@situation' come from the bank (wline), arrays as before.
 const PLAY_PZ = { healbot: 'healer', chatter: 'prank', greedy: 'brag', careful: 'quiet', afk: 'grump', wander: 'newb', suicide: 'prank', late: 'grump' };
@@ -242,7 +240,6 @@ function wline(b, lines, ctx) {
 }
 const BUBBLE_MAX = 18; // (the bank's war lines are short; longer ones are cut in the bubble, whole in the chat)
 const bubbleText = t => (t.length > BUBBLE_MAX ? t.slice(0, BUBBLE_MAX - 1) + '…' : t);
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const d2 = (a, b) => hypot(a.tx - b.tx, a.ty - b.ty);
 
 // ------------------------------------------------ sides
@@ -277,7 +274,7 @@ function jaengLists(W) {
 
 export function initWar(api) {
   A = api;
-  banterInit(api, { bubble: t => bubbleText(t), voiced, fresh, recent, followUp });
+  banterInit(api, { bubble: t => bubbleText(t), voiced, fresh, recent, followUp, fieldMid: fieldMidOf });
   peopleInit(api, { bubble: t => bubbleText(t) });
   window.__people = () => peopleState();
   window.__warFinish = win => { const W = A.G() && A.G().war; if (W && !W.over && !W.raid) (W.jaeng ? finishJaeng(W, win ? 0 : 1, '시험') : finish(W, win ? 0 : 1, '시험')); }; // test: a war ended now
@@ -4038,7 +4035,7 @@ function sidePlan(n, make, mid, old, headK = 1) {
       out.push({ cp });
     }
   }
-  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  shuffle(out);
   return out;
 }
 const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
@@ -4050,6 +4047,15 @@ function fieldMid(W) {
   // (about 1.75); at 0.62 about 6.5만 it stood still from 3.5만 to 9만 (0.92 … 1.09).
   const pk = !W.raid && !window.__warOldField, k = pk ? FIELD.pkK : FIELD.heroK;
   return Math.pow(pk ? FIELD.pkMid : base, 1 - k) * Math.pow(Math.max(5000, W.heroCp || base), k);
+}
+/** The field's middle 전투력 as the chat weighs the strong and the weak (banter.js, through its helpers): the guilds' drawn
+ *  mean (W.fieldCp, applyPersonas); 무한장, drawn without a plan, the mean of its fighters'. (banter.js kept its own copy
+ *  under the same name as fieldMid above, which is the middle the guilds are drawn about — not this.) */
+function fieldMidOf(W) {
+  if (W.fieldCp > 0) return W.fieldCp;
+  let s = 0, n = 0;
+  for (const b of W.bodies) if (b.cp > 0 && !b.troop && !b.cmdr) { s += b.cp; n++; }
+  return n ? s / n : W.heroCp || 1;
 }
 function fieldPlan(W, sizes) {
   const out = {};
@@ -4124,7 +4130,7 @@ function applyPersonas(W) {
     // The ones who play badly: not a squad's leader nor the hero's own healer.
     const cand = own.filter(b => !b.leader && !b.pocket && b.role !== 'tank');
     for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
-    const kinds = TROLLS.slice().sort(() => Math.random() - 0.5);
+    const kinds = shuffled(TROLLS);
     for (let i = 0; i < Math.min(W.nTroll, cand.length); i++) setPlay(W, cand[i], kinds[i]);
   }
   peopleBind(W); // (사람 명부: each fighter someone of its guild's roster, its name and voice)
@@ -4647,7 +4653,7 @@ function drawEmo(b, y) {
 /** A few of the guild answer the hero's call, one after another. */
 function answers(W, who, lines, n) {
   const G = A.G();
-  const pool = who.filter(b => !b.dead).sort(() => Math.random() - 0.5).slice(0, n);
+  const pool = shuffle(who.filter(b => !b.dead)).slice(0, n);
   pool.forEach((b, i) => A.later(rnd(0.5, 1.2) + i * rnd(0.6, 1.4), () => {
     if (W.over || b.dead) return;
     b.talked = -99;
@@ -6844,7 +6850,7 @@ function warArena(o) {
   const used = new Set();
   const take = (team, s) => {
     const ok = x => x.cls && !x.cmdr && !x.troop && !x.alt && x.team === team && !used.has(x);
-    const pool = W.bodies.slice().sort(() => Math.random() - 0.5);
+    const pool = shuffled(W.bodies);
     const b = pool.find(x => ok(x) && (!s.role || x.role === s.role) && (!s.cls || x.cls.id === s.cls)) || pool.find(x => ok(x) && (!s.role || x.role === s.role)) || pool.find(ok);
     used.add(b);
     return b;
@@ -7486,7 +7492,7 @@ function raidSetup() {
   W.crowdK = (W.bodies.length + 2.8) / (24 + 2.8);
   // The player's own other grown classes come along, by their names and gear, among the crowd.
   const best = A.best();
-  const alts = A.CLASSES.filter(c => c.id !== G.cls.id && best[c.id] && best[c.id].lvl >= 8).sort(() => Math.random() - 0.5).slice(0, 4);
+  const alts = shuffle(A.CLASSES.filter(c => c.id !== G.cls.id && best[c.id] && best[c.id].lvl >= 8)).slice(0, 4);
   const altNames = [];
   for (const c of alts) {
     const fits = rolesFor(c);
@@ -8056,7 +8062,7 @@ function poolTick(W, dt) {
   W.pools = (W.pools || []).filter(q => G.t < q.until);
   if (boss && !boss.dying && !(boss.rg && boss.rg.until > G.t) && G.t >= (W.poolAt || (W.poolAt = G.t + 6))) {
     W.poolAt = G.t + P.every;
-    const raiders = W.alive[0].slice().sort(() => Math.random() - 0.5);
+    const raiders = shuffled(W.alive[0]);
     const el = pick(POOL_EL);
     // (the hero among those it falls under now and then, as any raider)
     for (const m of raiders.slice(0, P.n)) {
@@ -8106,7 +8112,7 @@ function drawBond(G, W, ctx) {
   ctx.restore();
 }
 
-const heroCallW = W => (W.hero && W.hero.name || '').replace('(나)', '').trim() || '탱';
+const heroCallW = W => heroCallP(W, '탱');
 /** The raid leader's word in the party chat, each kind not too often. */
 function call(W, kind, every, lines, ctx) {
   const G = A.G();
@@ -8273,7 +8279,7 @@ function taskStart(W, T, kind) {
     m.mark = c;
     c.on = m;
   } else if (kind === 'cleanse') {
-    const pool = raiders.filter(x => x.role !== 'tank').sort(() => Math.random() - 0.5).slice(0, 2);
+    const pool = shuffle(raiders.filter(x => x.role !== 'tank')).slice(0, 2);
     if (!pool.length) return;
     for (const m of pool) { m.curseMark = c; c.list.push(m); }
     c.need = pool.length;
@@ -12913,7 +12919,7 @@ const rewardText = rw => [rw.gold ? `전 ${rw.gold.toLocaleString()}` : '', rw.c
 /** The war's end in the league (finish, finishJaeng): points, the 경지 reached and its reward. */
 function leagueAfter(W, o) {
   const pr = A.progress();
-  const day = new Date().toISOString().slice(0, 10);
+  const day = dayKey(); // (현지 시각: UTC로 끊던 날은 한국에서 아침 9시에 바뀌었음)
   const lg = leagueApply(pr, { ...o, day, rule: W.rule ? W.rule.name : null, what: W.def.name || W.def.title });
   lg.paid = [];
   for (const i of lg.ups) { const rw = TIER_REWARD[i]; if (rw) { payReward(pr, rw, `리그 ${LEAGUE_TIERS[i].name}`); lg.paid.push([i, rw]); } }
@@ -12954,7 +12960,7 @@ function momentsHtml(W) {
 function leagueBoardHtml(pr) {
   const L = leagueOf(pr), i = leagueTier(L.pts), T = LEAGUE_TIERS[i], nx = LEAGUE_TIERS[i + 1];
   const bar = nx ? Math.round((L.pts - T.at) / (nx.at - T.at) * 100) : 100, R = warRule();
-  const day = new Date().toISOString().slice(0, 10);
+  const day = dayKey(); // (현지 시각: UTC로 끊던 날은 한국에서 아침 9시에 바뀌었음)
   const pend = L.pending ? `<div class="lg-pend">지난 시즌 최고 경지 <b style="color:${LEAGUE_TIERS[L.pending.tier].col}">${LEAGUE_TIERS[L.pending.tier].name}</b> 보상: ${rewardText(L.pending.reward)} <button class="btn" id="lg-claim">받기</button></div>` : '';
   return `<div class="wb-league"><div><b>문파 리그 시즌 ${L.season - (L.first ?? L.season) + 1}</b> <b style="color:${T.col}">${T.name}</b> ${L.pts}점${nx ? ` <small>(${nx.name}까지 ${nx.at - L.pts})</small>` : ''}, ${L.won}승 ${L.played - L.won}패${L.streak >= 2 ? `, ${L.streak}연승` : ''}, 시즌 끝까지 ${seasonDaysLeft()}일
     <div class="lg-bar"><i style="width:${bar}%;background:${T.col}"></i></div></div>

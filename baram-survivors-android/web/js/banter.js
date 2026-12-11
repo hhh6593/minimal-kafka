@@ -9,6 +9,9 @@
 //
 // war.js calls: banterInit(A, helpers) once; banterTick(W, dt) every frame; banterKill(W, f, by) at a fall; banterHeroDown(W, by).
 
+import { pick, rand as rnd } from './util.js';
+import { heroCall as heroCallP } from './people.js';
+
 let A = null, H = null;
 export function banterInit(api, helpers) { A = api; H = helpers; }
 
@@ -240,13 +243,11 @@ const L = {
 `,
 };
 const BANK = Object.fromEntries(Object.entries(L).map(([k, v]) => [k, v.split('\n').map(s => s.trim()).filter(Boolean)]));
-const pick = a => a[(Math.random() * a.length) | 0];
-const rnd = (a, b) => a + Math.random() * (b - a);
 const man = cp => (cp >= 10000 ? `${Math.round(cp / 1000) / 10}만` : `${Math.round(cp)}`);
 const fill = (s, c) => s.replace(/\{(\w+)\}/g, (_, k) => (c[k] !== undefined ? c[k] : ''));
 
-/** The hero as the others call it: its class (it has no name of its own: 「전사(나)」 is how it reads itself). */
-const heroCall = W => (W.hero.name || '').replace('(나)', '').trim() || '저 사람';
+/** The hero as the others call it (people.js heroCall). */
+const heroCall = W => heroCallP(W, '저 사람');
 function cpOf(W, b) { return b && b.hero ? W.heroCp || 0 : (b && b.cp) || 0; }
 function nameOf(W, b) { return b && b.hero ? heroCall(W) : (b && b.name) || '?'; }
 function guildName(W, t) { return W.muhan ? '' : (W.teams && W.teams[t] && W.teams[t].name) || ''; }
@@ -255,12 +256,8 @@ function speakers(W, team, not = null) {
   for (const b of W.bodies) if (b.team === team && !b.hero && b.cls && !b.troop && !b.cmdr && !b.gate && b !== not && !b.dead) out.push(b);
   return out;
 }
-function fieldMid(W) {
-  if (W.fieldCp > 0) return W.fieldCp;
-  let s = 0, n = 0;
-  for (const b of W.bodies) if (b.cp > 0 && !b.troop && !b.cmdr) { s += b.cp; n++; }
-  return n ? s / n : W.heroCp || 1;
-}
+/** The field's middle 전투력: war.js's (its guilds' mean, else the field's middle it drew them about — H.fieldMid). */
+const fieldMid = W => H.fieldMid(W);
 
 /** One line from `who` (a fighter), in the chat and its bubble: true when said. */
 function speak(W, who, key, ctx, force = false) {

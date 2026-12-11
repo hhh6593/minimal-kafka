@@ -188,7 +188,7 @@ export function openGuide(steps, host, o = {}) {
   run = { steps, host, i: 0, key: '', last: o.last || '닫기' };
   ui.el.hidden = false;
   show();
-  requestAnimationFrame(frame);
+  if (!raf) raf = requestAnimationFrame(frame); // (one loop: opened again while open, it was a second loop, then a third …)
   return true;
 }
 export function guideOpen() { return !!run; }
@@ -221,9 +221,11 @@ function close() {
 }
 
 /** Every frame while open: the dark with its holes, and the box beside them. */
+let raf = 0;
 function frame() {
+  raf = 0;
   if (!run) return;
-  requestAnimationFrame(frame);
+  raf = requestAnimationFrame(frame);
   const s = run.steps[run.i], vw = innerWidth, vh = innerHeight, dpr = devicePixelRatio || 1;
   let holes = [];
   try { holes = (run.host.targets(s) || []).filter(r => r && r.w > 1 && r.h > 1); } catch (e) { holes = []; }

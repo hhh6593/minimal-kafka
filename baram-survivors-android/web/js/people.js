@@ -12,13 +12,13 @@
 //  4. 주고받기: 물음에는 누가 답하고, 칭찬받은 사람은 받아치고, 자책에는 누가 다독이고, 인사에는 인사가 온다.
 // 화면에 새로 그리는 것은 없고 채팅 줄과 말풍선만 쓴다 (렉 없음). 고르는 일은 누가 말할 때만 (몇 초에 한 번).
 
+import { pick, rand as rnd, shuffle } from './util.js';
+
 let A = null, H = null;
 export function peopleInit(api, helpers) { A = api; H = helpers; }
 
 export const PEOPLE = { cap: 80, reuse: 0.8, raidOwn: 0.45, recent: 45, threadGap: 6, replyP: 0.55 };
 const TIERS = ['peak', 'server', 'high', 'upper', 'mid', 'low', 'newbie'];
-const pick = a => a[(Math.random() * a.length) | 0];
-const rnd = (a, b) => a + Math.random() * (b - a);
 const fill = (s, c) => s.replace(/\{(\w+)\}/g, (_, k) => (c && c[k] !== undefined ? c[k] : ''));
 
 // ---------------------------------------------------------------- 말투
@@ -111,7 +111,9 @@ export function peopleBind(W) {
   }
 }
 
-const heroCall = W => (W.hero && W.hero.name || '').replace('(나)', '').trim() || '그쪽';
+/** The hero as the others call it: its class without 「(나)」 (it has no name of its own); `none` when there is no hero yet.
+ *  (한 곳에: banter.js와 war.js가 따로 베껴 쓰던 것 — banter.js 것은 W.hero가 없을 때 넘어졌음) */
+export const heroCall = (W, none = '그쪽') => (W && W.hero && W.hero.name || '').replace('(나)', '').trim() || none;
 function guildOf(W, t) { return (W.teams && W.teams[t] && W.teams[t].name) || ''; }
 /** A line from a fighter to the chat (party for ours and the raid, shout for another guild) and its bubble. */
 function post(W, b, text, own = null) {
@@ -143,7 +145,7 @@ const L = {
 export function peopleOpen(W) {
   if (!A || !W || W.muhan || W.arena) return;
   const G = A.G(), h = heroCall(W);
-  const ours = speakersOf(W, 0).sort(() => Math.random() - 0.5);
+  const ours = shuffle(speakersOf(W, 0));
   const known = ours.filter(b => b.person && b.person.met > 0).sort((a, b) => (b.person.met + 3 * b.person.rez + 2 * b.person.w) - (a.person.met + 3 * a.person.rez + 2 * a.person.w));
   let at = rnd(0.6, 1.4);
   const q = [];
@@ -209,7 +211,7 @@ export function peopleEnd(W, won) {
     p.seen = Date.now();
   }
   const h = heroCall(W);
-  const ours = speakersOf(W, 0).sort(() => Math.random() - 0.5).slice(0, 2 + (Math.random() < 0.5 ? 1 : 0));
+  const ours = shuffle(speakersOf(W, 0)).slice(0, 2 + (Math.random() < 0.5 ? 1 : 0));
   let at = 0.15;
   // (real time: the fight's clock stops once it is over, and A.later with it; all before the result shows, 1.4 s)
   for (const b of ours) { const text = fill(pick(won ? END.win : END.lose), { h }); setTimeout(() => post(W, b, text, true), at * 1000); at += rnd(0.2, 0.4); }
