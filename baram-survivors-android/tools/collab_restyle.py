@@ -156,6 +156,15 @@ def _core(t, key):
     return lab == (1 + int(np.argmax(sz)))
 
 
+def _reddish(t, m):
+    """칼몸 픽셀 m 중 붉은 것(색상 330~20도, 채도 0.3 이상)이 35% 넘는지."""
+    if not m.any():
+        return False
+    h, s_, _ = _hsl(t[..., :3].astype(float) / 255)
+    red = (s_ >= 0.3) & ((h >= 330) | (h < 20))
+    return red[m].mean() > 0.35
+
+
 def _length(m):
     ys, xs = np.nonzero(m)
     if len(xs) < 12:
@@ -182,7 +191,9 @@ def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56):
     for (r, c), m in cores.items():
         sub = out[r * H2:(r + 1) * H2, c * W2:(c + 1) * W2]
         rst = rs[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw]
-        sheath = key in SHEATHED and r not in SHEATHED[key]
+        # 칼집인지: 여귀검사의 도는 칼집이 붉고 칼날은 잿빛 — 공격 칸에서도 칼을 뽑은 손 반대쪽에 칼집을 쥠
+        # (줄로만 가르면 공격 칸의 칼집까지 칼로 그려 쌍검처럼, 하나는 떨어지는 것처럼 보였음, 2026-12-11 사용자)
+        sheath = key in SHEATHED and _reddish(raw[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw], m)
         # (기준 길이: 칼집 줄은 묶음 전체에서 가장 긴 것 — 손잡이 끝 조각은 뺌; 칼 줄은 그 줄에서 가장 긴 것 — 휘두르는 동안 짧아 보이는 칸도 칼로)
         ref = Lmax if sheath or key not in SHEATHED else max(lens[r, cc] for cc in range(cols)) or 1.0
         if (rows_on is not None and r not in rows_on) or lens[r, c] < 0.55 * ref:
