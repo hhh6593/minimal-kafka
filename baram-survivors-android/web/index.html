@@ -1097,6 +1097,13 @@
   #over-stats .r-quest .done { color: #0a6a10; font-weight: 700; }
   #over-stats .r-next { font-size: 10px; color: #4a2a08; }
   #over-stats .r-next small { color: #a05a00; font-weight: 700; margin-right: 3px; }
+  #over-stats .r-open { font-size: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; align-items: center; }
+  #over-stats .r-open small { color: #0a6a10; font-weight: 700; }
+  #over-stats .r-open span { background: #e6f6d8; border: 1px solid #7ab060; border-radius: 3px; padding: 0 4px; color: #1a4a08; animation: rpop .35s ease-out both; }
+  #over-stats .r-open span:nth-child(3) { animation-delay: .12s; } #over-stats .r-open span:nth-child(4) { animation-delay: .24s; }
+  @keyframes rpop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+  #over-stats .r-death { font-size: 10px; display: flex; flex-direction: column; align-items: center; color: #5a1a08; background: #f6e6dc; border: 1px solid #c08a70; border-radius: 3px; padding: 2px 6px; margin: 2px 0; }
+  #over-stats .r-death b { color: #8a1a00; }
   #over-stats .r-skills { font-size: 9px; color: #6a4a2a; }
   /* 승급 의식 (over the results), and the gold line of a special found. */
   #promo-fx { position: fixed; z-index: 60; cursor: pointer; }
@@ -1379,7 +1386,7 @@
     <div class="caption" id="over-title"></div>
     <div id="over-stats"></div>
     <div id="over-wear"></div>
-    <div class="row"><button id="again" class="btn">다시 사냥</button><button id="keep" class="btn" hidden>계속 사냥</button><button id="to-select" class="btn">마을로</button></div>
+    <div class="row"><button id="again" class="btn">다시 사냥</button><button id="keep" class="btn" hidden>계속 사냥</button><button id="to-select" class="btn">마을로</button><button id="go-goal" class="btn hot" hidden>다음 목표로</button></div>
   </div>
 </div>
 

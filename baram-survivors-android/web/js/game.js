@@ -10727,6 +10727,7 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   // 반탄공: the blow comes back threefold.
   if (from && from.m && G.buffs.reflect > G.t) later(0.05, () => hurtEnemy(from, taken * 3));
   p.hp -= taken;
+  hurtNote(taken, from, pierce); // (결과창의 쓰러진 까닭)
   // 사냥 기믹 받은 피해 (평가·무결 웨이브): 방어·보호막을 거친 실제 피해로 (예전엔 깎이기 전 피해를 셈: 방어 많은 몸도 맨몸처럼 평가)
   if (G.hunt && !G.dead) Hunt.hurtTaken(taken);
   // (화면 흔들림: a boss's blow that takes a third of the hero's life lands with a shake — quake keeps it small and lone)
@@ -10744,6 +10745,37 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   heroStruck(taken, from);
   floatText(p.x, p.y - 64, '-' + shownNum(taken), '#ff6060');
   if (p.hp <= 0) die();
+}
+
+/** What struck the hero, kept for the results of a lost hunt: the share by kind and the last blow (deathAdvice). */
+function hurtNote(taken, from, pierce) {
+  const k = !from ? (hurtTag === 'slam' || hurtTag === 'brand' || G.teleHit ? 'tele' : 'floor')
+    : from.kind === 'boss' || from.kind === 'mini' ? (pierce ? 'tele' : 'boss') : from.war ? 'war' : 'mob';
+  const H = G.hurtBy || (G.hurtBy = {});
+  H[k] = (H[k] || 0) + taken;
+  // the crowd round the hero at the blow (몰려 갇힘)
+  let near = 0;
+  if (k === 'mob') for (const e of G.enemies) if (e.hp > 0 && Math.abs(e.x - G.player.x) < 96 && Math.abs(e.y - G.player.y) < 96 && ++near > 8) break;
+  G.lastBy = { k, near, name: from ? (from.name || (from.m && from.m.name) || '') : '' };
+}
+
+/** 쓰러진 까닭과 처방: one line for what felled the hero, one for what to do next time. */
+function deathAdvice() {
+  if (!G.dead || !G.lastBy) return '';
+  const H = G.hurtBy || {}, all = Object.values(H).reduce((a, b) => a + b, 0) || 1, L = G.lastBy;
+  const KN = { mob: '몬스터 무리', boss: '우두머리의 일격', tele: '표시된 큰 기술', floor: '바닥 함정', war: '상대 무사' };
+  const top = Object.entries(H).sort((a, b) => b[1] - a[1])[0];
+  const why = `쓰러진 까닭: ${L.name ? L.name + '의 ' : ''}${KN[L.k] || '일격'}`
+    + (!top ? '' : top[0] === L.k ? ` (받은 피해의 ${Math.round(100 * top[1] / all)}%)` : `, 받은 피해의 ${Math.round(100 * top[1] / all)}%는 ${KN[top[0]] || top[0]}`);
+  const tips = [];
+  if (G.under) tips.push(`이곳 권장 전투력에 못 미칩니다. 대장간 강화나 조합을 먼저 하거나 한 단계 아래 땅에서 재료를 모으세요`);
+  const main = top ? top[0] : L.k;
+  if (main === 'tele' || main === 'floor') tips.push('붉은 표시는 터지기 전에 보입니다. 표시가 뜨면 공격을 멈추고 밖으로 걸어 나가세요');
+  else if (main === 'boss') tips.push('우두머리에게 붙어 서지 말고 한 걸음 떨어져 치세요. 주막 상차림 든든한 국밥이 체력을 15% 올려 줍니다');
+  else if (main === 'mob') tips.push(L.near > 8 ? '무리에 둘러싸였습니다. 넓게 치는 기술을 먼저 키우고, 벽으로 몰리지 않게 크게 돌며 움직이세요' : '체력이 낮을 땐 무리에서 빠져 회복 구슬을 먼저 주우세요');
+  if (!up('revive')) tips.push('주막의 성황령을 사 두면 한 번은 다시 일어납니다');
+  if (!G.meal) tips.push('사냥 전 주막에서 상차림을 먹으면 한 판 동안 힘이 됩니다');
+  return `<div class="r-death"><b>${why}</b>${tips.slice(0, 2).map(t => `<span>${t}</span>`).join('')}</div>`;
 }
 
 // 피격 연출 (타격감 점검 2026-11-28): the hero struck showed only its red number — no motion, no sound ('hurt' was '-'),
@@ -22253,6 +22285,8 @@ function openQuests() {
   };
   const head = text => { const h = document.createElement('h4'); h.textContent = text; h.style.margin = '6px 0 2px'; box.append(h); };
   const bar = (have, need) => `<i class="qbar"><i style="width:${Math.round(100 * Math.min(1, have / need))}%"></i></i>${have}/${need}`;
+  const nAll = claimable();
+  if (nAll > 1) row(`받을 보상 ${nAll}개`, '오늘, 이번 주, 리그, 칭호 의뢰의 완료 보상을 한 번에', '모두 받기', true, () => claimAll(), 'ready chest');
   head('오늘의 의뢰 (매일 갱신)');
   const daily = dailyQuests();
   for (const q of daily) {
@@ -22317,6 +22351,21 @@ function openQuests() {
   box.scrollTop = keep;
 }
 
+/** 모두 받기: every finished 의뢰's reward at once (the same paths as each row's 받기). */
+function claimAll() {
+  const s = qstats(), done = progress.quests = progress.quests || {}, W = progress.weekly;
+  for (const q of dailyQuests()) if (!progress.daily.claimed.includes(q.id) && dailyHave(q) >= q.need) { progress.daily.claimed.push(q.id); payReward(q, '오늘의 의뢰'); }
+  const weekly = weeklyQuests();
+  for (const q of weekly) if (!W.claimed.includes(q.id) && dailyHave(q) >= q.need) { W.claimed.push(q.id); payReward(q, '이번 주 의뢰'); }
+  if (!W.chest && weekly.every(q => W.claimed.includes(q.id))) { W.chest = true; payReward(WEEKLY_CHEST(metaLevel()), '주간 상자'); banner('주간 상자를 열었습니다!'); }
+  if (progress.war) for (const g of leagueGoalsReady(progress)) leagueGoalClaim(progress, g.id);
+  for (const q of QUESTS) if (!done[q.id] && q.have(s) >= q.need) {
+    done[q.id] = true;
+    payReward(q, `의뢰 「${q.title}」`);
+    if (q.title) Social.socialHero('title', { title: q.title });
+  }
+}
+
 // ---------------------------------------------------------------- 다음 목표
 //
 // One line at the top of the town: the nearest thing that makes the hero stronger — a 의뢰 to claim,
@@ -22379,7 +22428,14 @@ function nextCraft(cls) {
   }
   if (!bestC) return null;
   const sp = SPECIAL[bestC.id];
-  const lack = Object.entries(bestC.mats).map(([id, n]) => `${MATS[id].name} ${Math.min(n, mats[id] || 0)}/${n}`).join(', ');
+  const lack = Object.entries(bestC.mats).map(([id, n]) => {
+    const have = Math.min(n, mats[id] || 0);
+    if (have >= n) return `${MATS[id].name} ${have}/${n}`;
+    // 어디서 모으나: the first won ground (or raid) that gives it
+    const f = MATS[id].from.find(x => progress.cleared[x] || (progress.raids || {})[x]);
+    const at = f && (STAGES.find(v => v.id === f) || RAIDS.find(v => v.id === f));
+    return `${MATS[id].name} ${have}/${n}${at ? ` (${at.name})` : ''}`;
+  }).join(', ');
   return { name: sp ? specialName(sp, cls.id) : bestC.id, need: bestK >= 1 ? `재료가 모였습니다! (${won(bestC.gold)})` : lack };
 }
 let townGoal = null;
@@ -22416,7 +22472,16 @@ function metaSnap() {
   try {
     for (const x of dailyQuests().concat(weeklyQuests())) q[x.id] = dailyHave(x);
   } catch (e) { /* the board can wait */ }
-  return { gold: progress.gold || 0, coins: progress.coins || 0, mats: Object.assign({}, progress.mats), cos: costumeOwned(), q };
+  const t = {};
+  try { const st = qstats(); for (const x of QUESTS) if (!(progress.quests || {})[x.id]) t[x.id] = Math.min(x.need, x.have(st)); } catch (e) { /* */ }
+  return { gold: progress.gold || 0, coins: progress.coins || 0, mats: Object.assign({}, progress.mats), cos: costumeOwned(), q, t, open: openNow() };
+}
+/** The grounds and raids open now (a hunt's results name what it opened). */
+function openNow() {
+  const o = [];
+  STAGES.forEach((s, i) => { if (!s.hidden && unlocked(i)) o.push('s:' + s.id); });
+  for (const r of RAIDS) if (raidOpen(r)) o.push('r:' + r.id);
+  return o;
 }
 /** What the hunt moved: coins, materials by name (×n), 코디 found, 의뢰 lines. */
 function metaDiff(s) {
@@ -22432,7 +22497,26 @@ function metaDiff(s) {
     const claimed = (progress.daily.claimed || []).includes(x.id) || (progress.weekly.claimed || []).includes(x.id);
     if (now > was && !claimed) quests.push({ text: x.text, now, need: x.need, done: now >= x.need, week: x.id.startsWith('w_') });
   }
-  return { coins: (progress.coins || 0) - s.coins, mats, cos: costumeOwned() - s.cos, quests };
+  // 칭호 의뢰 moved by this hunt, the nearest to done first
+  const titles = [];
+  try {
+    const st = qstats();
+    for (const x of QUESTS) {
+      if (!(x.id in (s.t || {}))) continue;
+      const now = Math.min(x.need, x.have(st)), was = s.t[x.id];
+      if (now > was) titles.push({ text: x.text, title: x.title, now, need: x.need, done: now >= x.need, k: now / x.need });
+    }
+    titles.sort((a, b) => b.k - a.k);
+  } catch (e) { /* */ }
+  // 새로 열림: what was shut at the start and is open now
+  const was = new Set(s.open || []), opened = [];
+  try {
+    for (const k of openNow()) if (!was.has(k)) {
+      const id = k.slice(2), x = k[0] === 's' ? STAGES.find(v => v.id === id) : RAIDS.find(v => v.id === id);
+      if (x) opened.push((k[0] === 'r' ? '레이드 ' : '') + x.name);
+    }
+  } catch (e) { /* */ }
+  return { coins: (progress.coins || 0) - s.coins, mats, cos: costumeOwned() - s.cos, quests, titles, opened };
 }
 
 // Lasting training sold by the innkeeper, as Charsi's ranks in D2 Survivors.
@@ -24695,6 +24779,7 @@ function gainedSummary(list, most = 8) {
  *  them as style.parts [[label, value], ...]; else the 기세·처형·일망타진·반응 counts). */
 function resultsHTML(style, huntGold) {
   const d = metaDiff(G.meta0);
+  $('#go-goal').hidden = true;
   const chip = (html, cls = '') => `<span class="rchip${cls ? ' ' + cls : ''}">${html}</span>`;
   const out = [];
   out.push(`<div class="r-head">${style ? `<b class="r-grade g${style.g}">${style.g}</b>` : ''}<div class="r-who"><b>${G.cls.name}, Lv ${G.player.lvl}, ${G.stage.name}</b><br>`
@@ -24723,16 +24808,23 @@ function resultsHTML(style, huntGold) {
   if (gear.length) gains.push(chip(`장비 ${gainedSummary(gear, 4)}`, 'gear'));
   out.push(`<div class="r-gains">${gains.join('')}</div>`);
   if (G.promoted) out.push(`<div class="r-promo">${G.promoted.join('<br>')}</div>`);
+  if (d && d.opened.length) out.push(`<div class="r-open"><small>새로 열림</small>${d.opened.slice(0, 4).map(x => `<span>${x}</span>`).join('')}</div>`);
+  out.push(deathAdvice());
   const comp = companionSummary() + companionDeeds();
   if (comp) out.push(`<div class="r-comp">${comp.replace(/^<br>/, '').replace(/<br>/g, ', ')}</div>`);
   if (d && d.quests.length) {
     out.push(`<div class="r-quest">${d.quests.slice(0, 3).map(q => `<span class="${q.done ? 'done' : ''}">${q.week ? '주간' : '오늘'}: ${q.text} ${q.now}/${q.need}${q.done ? ' ✔ 보상 받기' : ''}</span>`).join('')}</div>`);
   }
+  if (d && d.titles.length) {
+    out.push(`<div class="r-quest">${d.titles.slice(0, 2).map(q => `<span class="${q.done ? 'done' : ''}">칭호 「${q.title}」: ${q.text} ${q.now.toLocaleString()}/${q.need.toLocaleString()}${q.done ? ' ✔ 보상 받기' : ''}</span>`).join('')}</div>`);
+  }
+  if (G.codexNew) out.push(`<div class="r-quest"><span>요괴 도감에 새로 적힌 것 ${G.codexNew}</span></div>`);
   try {
     const nc = claimable();
     if (nc) out.push(`<div class="r-quest"><span class="done">관원에게 받을 의뢰 보상 ${nc}개</span></div>`);
     const g = nextGoal(G.cls, true); // (the 의뢰 to claim are listed just above)
     if (g) out.push(`<div class="r-next"><small>다음 목표</small> ${g.text}</div>`);
+    $('#go-goal').hidden = !g && !nc;
   } catch (e) { /* the goal is a hint only */ }
   out.push(`<div class="r-skills">${G.skills.map(s => skillName(s.id, s.lv)).join(', ')}</div>`);
   return out.join('');
@@ -28616,6 +28708,8 @@ $('#keep').onclick = () => {
   banner(G.hunt ? '소탕 2:30' : '계속 사냥');
 };
 $('#to-select').onclick = () => leaveHunt();
+// 다음 목표로: 마을로 가서 바로 그 목표의 창(사냥터, 관원, 대장간, 레이드)을 연다
+$('#go-goal').onclick = () => { leaveHunt(); setTimeout(() => { syncTownGoal(); goTownGoal(); }, 0); };
 $('#ult-mode').onclick = e => { e.stopPropagation(); toggleUltMode(); };
 // 돌격 기술 (docs/9cha_rules.md 돌격 잠금): one setting, settings.dash, on the HUD's 돌격 key and the menu alike; each press
 // 돌격 켬 > 제자리 > 돌격 끔 > 돌격 켬, kept with the settings. In a held ground (거점, 신단, 점령) the dashes wait by
