@@ -17807,13 +17807,14 @@ const WARP_R = 18;
 // hub has its own ways out (the hunting grounds of its region, the roads to the other towns) and its own folk, stall
 // keepers, passers-by and beasts. A town opens as the hero's conquests reach it; 국내성 is always open.
 const TOWN_INFO = {
-  gungnae: { name: '국내성', need: 0, text: '고구려의 도읍. 레이드 석상과 수련장이 있는 곳' },
-  buyeo: { name: '부여성', need: 5, text: '대륙의 장터 마을. 포목상과 성황당 할머니의 요괴 도감' },
+  gungnae: { name: '국내성', need: 0, text: '고구려의 도읍. 레이드 석상과 수련장, 정파의 무림맹이 있는 곳' },
+  buyeo: { name: '부여성', need: 5, text: '대륙의 장터 마을. 포목상과 성황당 할머니의 요괴 도감, 사파의 사도련' },
   hanji: { name: '한지 마을', need: 25, text: '북방의 눈 마을. 장로 바야스와 북쪽 사냥터로 가는 길' },
 };
 const AREA_NAME = { gungnae: '국내성', gn_smithy: '털보네 대장간', gn_armor: '떼보네 갑옷점', gn_jumak: '왈숙 언니네 주막', gn_dress: '이쁜이네 포목상',
   gn_shrine: '좌 성황당', gn_butcher: '순이네 푸줏간', gn_palace: '국내성 왕궁', market: '국내성 장터', smithy: '대장간', armor: '갑옷점', jumak: '주막', buyeo: '부여성 장터', buyeo_smithy: '대장간',
-  buyeo_armor: '갑옷점', buyeo_jumak: '주막', buyeo_dress: '포목상', buyeo_shrine: '성황당', hanji: '한지 마을', hanji_smithy: '대장간', hanji_jumak: '주막' };
+  buyeo_armor: '갑옷점', buyeo_jumak: '주막', buyeo_dress: '포목상', buyeo_shrine: '성황당', hanji: '한지 마을', hanji_smithy: '대장간', hanji_jumak: '주막',
+  hall_jung: '무림맹', hall_sa: '사도련' };
 const TOWN_ROAD_TINT = 'hue-rotate(60deg) saturate(1.4) brightness(1.2)';
 const TOWN_ROLE_LINE = {
   coordi: '고운 비단으로 지은 옷이 많답니다. 골라 보세요.',
@@ -17877,7 +17878,8 @@ function townExits() { townWaysFix(); const td = townDef(); return td ? td.exits
 // (the square's only gate). (Not at the very edge on the left or the top: the town's menu and bar cover those.)
 const TOWN_DOOR_FIX = { gn_armor: { x: 1472, open: [[46, 96], [46, 95]], shut: [[44, 96]] },
   buyeo_smithy: { x: 352 }, buyeo_armor: { x: 1248 }, buyeo_dress: { x: 560 }, buyeo_shrine: { x: 1184 }, buyeo_jumak: { x: 560, y: 1428 } };
-const TOWN_EXIT_FIX = { gn_palace: { x: 704 } };
+// (본진: 무림맹·사도련의 나가는 길은 연의 @WARP가 다섯 칸 트인 문의 왼쪽 끝에 있다. 그 가운데로)
+const TOWN_EXIT_FIX = { gn_palace: { x: 704 }, hall_jung: { x: 752 }, hall_sa: { x: 848 } };
 const TOWN_GATE_FIX = {
   gungnae: { world_4: [352, 3880], world_1: [3742, 3800] },
   buyeo: { 'town:hanji': [620, 1664], 'town:gungnae': [916, 1664] },
@@ -19411,10 +19413,13 @@ function townFolkAll() {
     const base = TOWNSFOLK.find(n => n.id === role);
     if (role === 'clerk') { out.push(...townClerk(td, sp, base)); continue; }
     const fx = (TOWN_SPOT_FIX[T.town] || {})[role];
-    out.push({ id: role, name: sp.name, label: sp.name, x: fx ? fx[0] : sp.x, y: fx ? fx[1] : sp.y, area: sp.area, look: sp.look,
-      line: TOWN_ROLE_LINE[T.town + ':' + role] || TOWN_ROLE_LINE[role] || (base && base.line) || '어서 오시오.' });
+    const n = { id: role, name: sp.name, label: sp.name, x: fx ? fx[0] : sp.x, y: fx ? fx[1] : sp.y, area: sp.area, look: sp.look,
+      line: TOWN_ROLE_LINE[T.town + ':' + role] || TOWN_ROLE_LINE[role] || (base && base.line) || '어서 오시오.' };
+    if (TOWN_SIDE_LINES[role]) Object.assign(n, { lines: TOWN_SIDE_LINES[role], line: TOWN_SIDE_LINES[role][0], k: 0 }); // 본진의 맹주·련주
+    out.push(n);
   }
-  (td.stalls || TOWN_STALLS[T.town] || []).forEach((st, i) => {
+  // (본진: 사도련의 졸개들이 부여성의 첫 stalls라, 그 마을의 장터 사람들(TOWN_STALLS)과 함께)
+  [...(td.stalls || []), ...(TOWN_STALLS[T.town] || [])].forEach((st, i) => {
     const lines = st.lines || (td.lines && td.lines[st.look]) || ['어서 오시오.'];
     out.push({ id: 'amb' + i, name: st.name, label: st.name, x: st.x, y: st.y, area: st.area || td.hub, look: st.look, line: lines[0], lines, k: 0,
       talk: TOWN_TALK[st.look] || null, mute: !TOWN_TALK[st.look] });
@@ -21689,6 +21694,43 @@ function askHeroName() {
   };
 }
 
+// ---- 본진 (2026-12-11): 정파의 무림맹(국내성, 수로 남쪽 푸른 기와 전각)과 사파의 사도련(부여성, 장터 남쪽 빈 가게), 연의 맵으로
+// (tools/yeon_towns.py hall_jung·hall_sa). 맹주·련주에게 말을 걸면 진영에 들고 승급을 받는 창(globalThis.__sideHall)이 열린다.
+const TOWN_SIDE_HALL = { side_jung: { side: 'jung', town: 'gungnae', area: 'hall_jung', name: '무림맹' },
+  side_sa: { side: 'sa', town: 'buyeo', area: 'hall_sa', name: '사도련' } };
+const TOWN_SIDE_LINES = {
+  side_jung: ['어서 오게. 이곳은 정도를 지키는 이들이 모이는 무림맹일세.', '힘은 약한 이를 지키라고 있는 걸세. 그걸 잊지 말게.',
+    '공을 쌓으면 맹은 그만한 자리로 보답하지.', '요즘 사도련 놈들이 다시 머리를 들고 있다더군. 조심하게.'],
+  side_sa: ['흐흐, 제 발로 사도련까지 기어 들어오다니 배짱은 있군.', '여기선 강한 놈이 위에 선다. 그게 전부다.',
+    '공을 세워 와라. 그럼 자리도, 힘도 내주마.', '정파 늙은이들 잔소리는 지겹지 않더냐?'],
+};
+/** 맹주·련주와 말하기: the side's own window when there is one (globalThis.__sideHall), else a word of theirs. */
+function sideHallTalk(n) {
+  const h = TOWN_SIDE_HALL[n.id];
+  if (typeof globalThis.__sideHall === 'function') { globalThis.__sideHall(h.side); return; }
+  n.k = ((n.k || 0) + 1) % n.lines.length;
+  n.line = n.lines[n.k];
+  audio && audio.play('click');
+}
+/** 마을 메뉴 「본진」: the door of the hero's own side's hall marked (its town first, if the hero is in another); no side yet,
+ *  the hall of the town the hero is in (무림맹 in 국내성, 사도련 in 부여성). */
+function sideHallWay() {
+  if (!T || !townDef()) return;
+  const k = sideOf(T.cls.id) || (T.town === 'buyeo' ? 'sa' : T.town === 'gungnae' ? 'jung' : '');
+  if (!k) { say('정파의 무림맹은 국내성에, 사파의 사도련은 부여성에 있습니다.', 'sys'); return; }
+  const h = Object.values(TOWN_SIDE_HALL).find(x => x.side === k);
+  if (T.town === h.town && T.area === h.area) { say(`이미 ${h.name} 안에 있습니다.`, 'sys'); return; }
+  if (T.town !== h.town) {
+    goTown(h.town);
+    if (!T || T.town !== h.town) return; // (그 마을이 아직 닫혀 있다: goTown이 알렸다)
+  }
+  const d = townDoors().find(x => x.to === h.area);
+  if (!d) return;
+  townMark(d.x, d.y, h.name, d.area);
+  say(`${h.name} 가는 문을 지도에 표시했습니다.`, 'sys');
+  audio && audio.play('click');
+}
+
 function townErrand(id) {
   if (id === 'name') return askHeroName();
   if (id === 'chatlog') return openChatLog();
@@ -21711,6 +21753,7 @@ function townErrand(id) {
   if (id === 'coordi') return openCoordi();
   if (id === 'codex') return openCodex();
   if (id === 'towns') return openTownPick();
+  if (id === 'side_hall') return sideHallWay();
   if (id === 'raid') {
     mapTab = 'raid';
     // A raid picked, or the list would open on the map of the hardest hunting ground instead.
@@ -21751,6 +21794,7 @@ function talk() {
   else if (n.id === 'war') War.openBoard();
   else if (n.id === 'mudu' || n.id === 'mucheon') openMuhan(n.id); // 무한장
   else if (n.id === 'mhkey') openMhKey();
+  else if (TOWN_SIDE_HALL[n.id]) sideHallTalk(n);
   else if (MhS.mhsTalk(n.id)) return;
   else if (n.mute || n.id.startsWith('grd')) return; // (the guards, the palace guards, the beasts: no 말 걸기)
   else if (n.id.startsWith('amb')) townChat(n);
