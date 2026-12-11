@@ -13,8 +13,7 @@
 // (게임성 분석 2026-12-09: 가운데가 뒤 레이드의 장비를 건너뛰어 사다리가 납작했다 — 제 레이드 자리로: 용왕의금관 14.6, 마옥갑·무신귀면방 15,
 //  천선의투구 15.2, 푸른빛용갑주 15.8, 진귀한마옥투구 16.2, 천신귀령부 16.5, 진귀한마옥갑 16.8, 마옥천관 17.4. 피의 제단 넷(19)은 그대로)
 
-const ALL = ['warrior', 'rogue', 'mage', 'poet', 'archer', 'lancer', 'monk', 'magus', 'celestial', 'dokkaebi', 'reaper'];
-const each = id => Object.fromEntries(ALL.map(c => [c, [id]]));
+import { each } from './itemdefs.js'; // (직업 목록·직업별 표: data.js CLASSES에서)
 const G_OF = { helmet: '이름난 투구', armor: '이름난 갑옷', shield: '이름난 방패' };
 const G_TAIL = ' (레이드 보스가 드물게, 대장장이 조합)';
 

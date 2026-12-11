@@ -7,6 +7,7 @@
 // what makes a conquered ground worth hunting again; the 도감 shows where each piece drops.
 
 import { STAGES, RAIDS, CLASSES } from './data.js';
+import { byClass } from './itemdefs.js';
 import { GEAR, plainTiers, plainList, gearPower, lookTier, raidTier, raidOwner, settleRaidPieces, settleLateRaids, raidPlacesNamed, RAID_GEAR, V4_RAIDS, V5_RAIDS, V7_RAIDS, V8_RAIDS, V9_RAIDS } from './avatar.js';
 import { SAHYUNG, SAHYUNG_BAEK, SAHYUNG_AURA, sahyungNames } from './sahyung.js';
 export { SAHYUNG, SAHYUNG_AURA, SAHYUNG_TIER, SAHYUNG_BAEK, BAEK_TOP } from './sahyung.js';
@@ -1168,7 +1169,7 @@ export const CLASSIC_AXIS = {
 // class's kind, as the original draws them worn laid on 연's heroes (tools/sinsu_worn.py, layers
 // "s_tc_<class>", the gauntlet on the fist), dressed in the same gold-white. The 격투가's, with no
 // glove of the line, the 칠지천지환영검. TAECHO_BASE's ids: the look where a build lacks the layers.
-export const TAECHO_WORN = Object.fromEntries(['warrior', 'rogue', 'mage', 'poet', 'archer', 'lancer', 'monk', 'magus', 'celestial', 'dokkaebi', 'reaper'].map(c => [c, 's_tc_' + c]));
+export const TAECHO_WORN = byClass(c => 's_tc_' + c);
 export const TAECHO_BASE = {
   warrior: [1171, '칠지천지환검'], rogue: [1272, '칠지천지환도'], mage: [1372, '칠지천지환봉'], poet: [1471, '칠지천지환장'],
   archer: [220077, '칠지천지환궁'], lancer: [1324, '칠지천지환창'], monk: [70025, '칠지천지환영검'], magus: [330064, '칠지천지환단봉'],

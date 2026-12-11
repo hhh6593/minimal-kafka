@@ -10,10 +10,7 @@
 //   그 기술의 색으로 칠해 쏘고, 그 모양 안의 적을 친다(보이는 것 = 맞는 것). 피해는 격 위력(gyeokBase) × k.
 // 단품 화려 (flashy): 레이드마다 하나, 조합(레이드를 이긴 뒤) + 그 레이드 보스가 드물게.
 
-const ALL = ['warrior', 'rogue', 'mage', 'poet', 'archer', 'lancer', 'monk', 'magus', 'celestial', 'dokkaebi', 'reaper'];
-const byClass = f => Object.fromEntries(ALL.map(c => [c, f(c)]));
-const LOOK = { warrior: '청룡의검', rogue: '진아광검', mage: '해룡의지팡이', poet: '백운장', archer: "극'흑일신궁", lancer: '천부연극', monk: '백운권갑',
-  magus: '금홍비단봉', celestial: '금홍비포', dokkaebi: '금홍퇴', reaper: '바람홍옥명도' };
+import { CLS_IDS as ALL, byClass, WEAPON_LOOK as LOOK } from './itemdefs.js'; // (직업 목록·직업별 표: data.js CLASSES에서)
 
 // ---- 수치 (retune here) ----
 export const EGG_TIER = { collab: 16.8, flashy: 17.2, tuna: 15.0, starStep: 0.25 };

@@ -10,9 +10,7 @@
 // 현대 방어구 (조합 + 그 땅에서 드물게): 블랙라이더(외곽·폐허) → 사이버펑크(전장) → 우주복 2088(도심), 갑옷·투구 한 벌씩.
 //   그림은 원작 렌더(gmIcon), 입은 모습은 연의 비슷한 코디(base: 비밀요원·파워레인저·잠수부).
 
-const ALL = ['warrior', 'rogue', 'mage', 'poet', 'archer', 'lancer', 'monk', 'magus', 'celestial', 'dokkaebi', 'reaper'];
-const each = id => Object.fromEntries(ALL.map(c => [c, [id]]));
-const byClass = f => Object.fromEntries(ALL.map(c => [c, f(c)]));
+import { byClass, each, WEAPON_LOOK as LOOK } from './itemdefs.js'; // (직업 목록·직업별 표: data.js CLASSES에서)
 
 export const CITY_GROUNDS = ['ct_outskirts', 'ct_ruins', 'ct_front', 'ct_downtown'];
 // 몬스터 역할 꼬리표 (다른 작업의 몬스터 역할 체계가 읽을 수 있게: ranged 총잡이·charger 돌진·flank 측면·shield 방패·summoner 부르기).
@@ -31,7 +29,6 @@ export const CITY_TIER = {
 const T = CITY_TIER;
 const G_W = '이계 무기 (이계의 도시)';
 const G_A = '이계 방어구 (블랙라이더, 사이버펑크, 우주복 2088 순)';
-const LOOK = { warrior: '청룡의검', rogue: '진아광검', mage: '해룡의지팡이', poet: '백운장', archer: "극'흑일신궁", lancer: '천부연극', monk: '백운권갑', magus: '금홍비단봉', celestial: '금홍비포', dokkaebi: '금홍퇴', reaper: '바람홍옥명도' };
 
 // 사흉수 확장의 총 셋(sahyung.js cr_sh_gun_*)은 이 줄의 일부: 그 수치와 주된 곳을 여기서 정함 (items.js가 덮음)
 export const CITY_GUN_FIX = {

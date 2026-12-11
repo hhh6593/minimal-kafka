@@ -19,9 +19,7 @@
 // 이스터 에그: 현대 총 셋(TRG-21·SG-870.v2·M4A1.Aim, 원작 카탈로그에 있는 무기) — 사흉수의 땅·레이드 보스가 아주 드물게
 // (egg: 그 자리의 스페셜 몫 중 이 확률로만 남김), 조합 없음, 13.5 별 없음(재미, 주력 아님).
 
-const ALL = ['warrior', 'rogue', 'mage', 'poet', 'archer', 'lancer', 'monk', 'magus', 'celestial', 'dokkaebi', 'reaper'];
-const each = id => Object.fromEntries(ALL.map(c => [c, [id]]));
-const byClass = f => Object.fromEntries(ALL.map(c => [c, f(c)]));
+import { CLS_IDS as ALL, byClass, each, WEAPON_LOOK as LOOK } from './itemdefs.js'; // (직업 목록·직업별 표: data.js CLASSES에서)
 const noGM = n => n.replace(/^GM/, '').replace(/^\[[^\]]*\]/, '');
 
 // 원작 이름 (tools/sahyung_worn.json과 같은 고름)
@@ -47,7 +45,6 @@ const BULMYEOL = byClass(c => BULMYEOL_PIC[c].replace(/'\d강$/, ''));
 const DRAGON_BAEK = { warrior: "용마제구검'백", rogue: "용천제구검'백", mage: "용랑제구봉'백", poet: "용겸제구봉'백", archer: "용섬제구궁'백", lancer: "용무제구창'백", monk: "용비제구권갑'백", magus: "용화제구단봉'백", celestial: "용주제구도'백", dokkaebi: "용린제구퇴'백", reaper: "용라제구명도'백" };
 
 // 무기의 바탕 모양(그림이 없는 빌드에서): 선계 레이드 세트의 무기 — 모든 줄에 이미 있는 이름(새 자리를 안 만든다)
-const LOOK = { warrior: '청룡의검', rogue: '진아광검', mage: '해룡의지팡이', poet: '백운장', archer: "극'흑일신궁", lancer: '천부연극', monk: '백운권갑', magus: '금홍비단봉', celestial: '금홍비포', dokkaebi: '금홍퇴', reaper: '바람홍옥명도' };
 
 const G_W = '사흉수 무기 (사흉수의 땅과 레이드)';
 const G_A = '사흉수 방어구 (환웅 6성, 9성, 마령흑월)';

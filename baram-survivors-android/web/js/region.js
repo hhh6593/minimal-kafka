@@ -23,9 +23,7 @@
 // 얻는 길: 조합이 주된 길(재료: 나가의 비늘·신라 금관 조각 — 그 땅의 보스 하나에 하나둘, 우두머리 여섯에 하나), 드랍은 그 땅 보스의 스페셜 몫으로만
 // 아주 드물게(다른 특수 장비와 같은 rollSpecial). 2단은 1단 ★5에서 벼림(from).
 
-const ALL = ['warrior', 'rogue', 'mage', 'poet', 'archer', 'lancer', 'monk', 'magus', 'celestial', 'dokkaebi', 'reaper'];
-const byClass = f => Object.fromEntries(ALL.map(c => [c, f(c)]));
-const each = id => Object.fromEntries(ALL.map(c => [c, [id]]));
+import { byClass, each, WEAPON_LOOK as LOOK } from './itemdefs.js'; // (직업 목록·직업별 표: data.js CLASSES에서)
 
 export const INDIA_GROUNDS = ['in_oasis', 'in_naga', 'in_deva'];
 export const SILLA_GROUNDS = ['sr_toham', 'sr_hwangnyong', 'sr_wolseong'];
@@ -38,7 +36,6 @@ const CASTER = new Set(['mage', 'poet', 'magus', 'celestial']);
 // 금관장식: 원작 직업 이름 (무사 ← 살수, 격투가 ← 흑화랑, 도깨비 ← 영술사: data.js의 9차 계승과 같음)
 const CROWN = { warrior: '전사', rogue: '도적', mage: '주술사', poet: '도사', archer: '궁사', lancer: '살수', monk: '흑화랑', magus: '마도사', celestial: '천인', dokkaebi: '영술사', reaper: '차사' };
 // 무기의 바탕 모양(그림이 없는 빌드에서): 사흉수 무기와 같은 선계 세트의 무기
-const LOOK = { warrior: '청룡의검', rogue: '진아광검', mage: '해룡의지팡이', poet: '백운장', archer: "극'흑일신궁", lancer: '천부연극', monk: '백운권갑', magus: '금홍비단봉', celestial: '금홍비포', dokkaebi: '금홍퇴', reaper: '바람홍옥명도' };
 
 // ---- 천축·서라벌 장비 수치 (retune here) ----
 export const REGION_TIER = { in1: 14.4, in2: 15.0, sr1: 16.6, sr2: 17.2, jh1: 17.0, jh2: 17.6, ia1: 13.8, ih1: 12.8, ia2: 14.4, ih2: 13.4, sa1: 14.8, sh1: 13.8, sa2: 15.4, sh2: 14.4, starStep: 0.25 };
