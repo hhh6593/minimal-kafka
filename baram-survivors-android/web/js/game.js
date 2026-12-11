@@ -10712,6 +10712,26 @@ function heroStruck(taken, from) {
   audio.play(k >= STRUCK.heavy && audio.fileOf('hurt_big') ? 'hurt_big' : 'hurt');
 }
 /** The screen's red edge: the last blow's, fading, and the slow throb of a hero low on life. */
+// (화면 가장자리 물들이기 하나로: 어둠·피격·폭발 예고·절망이 같은 원형 그라데이션을 매 프레임 새로 만들던 것.
+//  그라데이션은 화면 크기·안쪽 반지름·색마다 한 번 만들어 두고, 진하기는 globalAlpha로 — 리팩토링·최적화 2026-12-11)
+const edgeGrads = new Map();
+function screenEdge(innerK, rgb0, rgb1, a) {
+  if (a <= 0.003) return;
+  const w = canvas.width, h = canvas.height, key = `${w}x${h}|${innerK}|${rgb0}|${rgb1}`;
+  let gr = edgeGrads.get(key);
+  if (!gr) {
+    if (edgeGrads.size > 24) edgeGrads.clear();
+    gr = ctx.createRadialGradient(w / 2, h / 2, h * innerK, w / 2, h / 2, hypot(w, h) / 2);
+    gr.addColorStop(0, `rgba(${rgb0},0)`);
+    gr.addColorStop(1, `rgba(${rgb1},1)`);
+    edgeGrads.set(key, gr);
+  }
+  const ga = ctx.globalAlpha;
+  ctx.globalAlpha = ga * Math.min(1, a);
+  ctx.fillStyle = gr;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = ga;
+}
 function drawHurtEdge() {
   const p = G.player;
   if (!p || G.dead) return;
@@ -10721,12 +10741,7 @@ function drawHurtEdge() {
   if (life < STRUCK.low) a = Math.max(a, (0.4 + 0.6 * (STRUCK.low - life) / STRUCK.low) * (STRUCK.lowA[0] + STRUCK.lowA[1] * Math.sin(G.t * 5)));
   if (a < 0.01) return;
   if (settings.calmFx) a *= 0.5;
-  const w = canvas.width, hh = canvas.height;
-  const gr = ctx.createRadialGradient(w / 2, hh / 2, hh * 0.32, w / 2, hh / 2, hypot(w, hh) / 2);
-  gr.addColorStop(0, 'rgba(190,0,0,0)');
-  gr.addColorStop(1, `rgba(210,16,8,${a.toFixed(3)})`);
-  ctx.fillStyle = gr;
-  ctx.fillRect(0, 0, w, hh);
+  screenEdge(0.32, '190,0,0', '210,16,8', a);
 }
 // A struck figure's tint (one copy of the frame in that colour, kept with the frame).
 const struckCache = new WeakMap();
@@ -27421,12 +27436,7 @@ function render(now) {
   const dark = !G.stage.abyss && !G.hunt && DARK[G.stage.terrain]; // 사냥 기믹: the group's own light (hunt.js)
   if (dark) {
     // Caves and houses are dim away from the hero, as in the old game's dungeons.
-    const cx = canvas.width / 2, cy = canvas.height / 2;
-    const gr = ctx.createRadialGradient(cx, cy, canvas.height * 0.35, cx, cy, hypot(cx, cy));
-    gr.addColorStop(0, 'rgba(0,0,0,0)');
-    gr.addColorStop(1, `rgba(0,0,0,${dark})`);
-    ctx.fillStyle = gr;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    screenEdge(0.35, '0,0,0', '0,0,0', dark);
   }
   // A 신화 격's light in its family's colour (fireGyeok): round the struck, not the whole screen,
   // rising in 60 ms and fading over 0.4 s; the blood families darken instead of lighting red.
@@ -27455,22 +27465,12 @@ function render(now) {
   if (G.blast) {
     // a slow throb (1.2 a second; it was 2.9, near the rate that troubles the eye), still with 번쩍임 줄이기
     const k = settings.calmFx ? 0.3 : 0.27 + 0.08 * Math.sin(G.t * 7.5);
-    const gr = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, canvas.height * 0.3,
-      canvas.width / 2, canvas.height / 2, hypot(canvas.width, canvas.height) / 2);
-    gr.addColorStop(0, 'rgba(160,0,0,0)');
-    gr.addColorStop(1, `rgba(200,20,10,${k})`);
-    ctx.fillStyle = gr;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    screenEdge(0.3, '160,0,0', '200,20,10', k);
   }
   if (settings.screenFx !== false) drawHurtEdge(); // 피격 연출: the last blow's red edge, a slow red throb when low on life
   // 절망 on the hero: the screen darkens round its edge, as the original's 절망 blinds.
   if (p.sts && heroStatusOn('despair')) {
-    const gr = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, canvas.height * 0.25,
-      canvas.width / 2, canvas.height / 2, hypot(canvas.width, canvas.height) / 2);
-    gr.addColorStop(0, 'rgba(0,0,0,0)');
-    gr.addColorStop(1, 'rgba(0,0,0,0.75)');
-    ctx.fillStyle = gr;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    screenEdge(0.25, '0,0,0', '0,0,0', 0.75);
   }
   // 연속 처치: the count at the top right while a streak runs.
   const c = G.combo;
