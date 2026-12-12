@@ -28,7 +28,7 @@ import { wbInit, wbReady, wbStart, wbTick, wbInvuln, wbClampHp, wbDraw, wbBody, 
 import { banterInit, banterTick, banterKill, banterHeroDown, banterPk, banterPkAs } from './banter.js'; // 판 채팅 (도발·응원·얕봄·우러름)
 import { heroCall as heroCallP, peopleInit, peopleBind, peopleOpen, peopleEvent, peopleHeroKill, peopleEnd, peopleRevenge, followUp, voiced, fresh, recent, peopleState, peopleSay, peopleNemesis, peopleNote } from './people.js'; // 사람 명부, 말투, 주고받기 (2026-12-10)
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the fighters' words by situation, persona and class
-import { gwoeWeek, isMend, movesSelf, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
+import { gwoeWeek, isMend, movesSelf, SIDE_OUGI, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
 import { SPECIAL, specialName, dragonName, cpScale, raidRec, raidRecOn } from './items.js';
 import { hasShield, gearName } from './avatar.js';
 import { drawMotionFx } from './spellfx.js'; // 무기와 옷의 마법·공격 모션 (2026-12-08)
@@ -3101,6 +3101,8 @@ function hit(W, src, t, dmg) {
   if (W.tac && !W.raid) dmg *= tacK(W, src, t); // (전술: 집중 · 총공격 · 후퇴)
   if (W.sbuff && !W.raid) dmg *= shrineK(W, src, t); // (신단 · 역전의 기세)
   if (src.starLean) dmg *= 1 + src.starLean;
+  if (src.sideK) { ougiFillAI(W, src); if (src.ougiT > G.t) dmg *= SIDE_OUGI[src.sideK].dmg; } // (진영 오의: AI)
+  if (t.sideK && t.ougiT > G.t) dmg *= SIDE_OUGI[t.sideK].taken;
   if (src.ambushT > G.t) dmg *= AMBUSH_K; // (기습: a sprung 매복's first seconds) // (강화: the weapon's ★ over the armour's, aiStars)
   if ((W.raid || W.mobs) && !t.war && !t.hero) return raidHit(W, src, t, dmg);
   if (t.spawnG > G.t) return; // (쉼 없는 싸움: just up at its camp or raised)
@@ -5234,8 +5236,39 @@ function nearKitFx(W) {
   else if (ids.size && A.fxRoom()) A.fxWarm(ids);
 }
 /** One skill of the fighter's turn, if one is ready and it suits; true when it cast. */
+/** 진영 무공 (2026-12-12 사용자 "AI들한테도 다 적용되는 사항이지?"): 4차 이상으로 문파가 정파·사파에 선 AI는 그 진영의 공격 무공 하나
+ *  (천강진기·천뢰신공 / 흡성대법·혈마강림 가운데 차수가 닿는 가장 높은 것)와, 6차 이상이면 힘 무공 (금강불괴 / 천마해체대법) 을 기술 칸에 더 든다.
+ *  그림은 영웅이 쓰는 것과 같은 계열별 그림 (castAs 안에서 G.cls 가 그 AI의 직업이라 game.js mugongFx 가 계열을 고른다). */
+function sideKit(W, b) {
+  const sd = W.sides && b.team >= 0 && !b.troop && !b.hero && (b.promo || 0) >= 4 ? W.sides[b.team] || '' : '';
+  b.sideK = sd;
+  if (!sd || !b.skills) return;
+  const sl = b.skl || 1, mine = Object.entries(SK).filter(([, d]) => d.side === sd && d.cls === 'all' && (d.promo || 0) <= b.promo);
+  const atk = mine.filter(([, d]) => AI_ATK.has(d.kind) && (d.dmg || 0) > 0).sort((x, y) => (y[1].promo || 0) - (x[1].promo || 0))[0];
+  if (atk) {
+    const [id, d] = atk, aoe = AOE_KINDS.has(d.kind) || (d.radius || 0) >= 1 || (d.count || 1) >= 2;
+    b.skills.push({ id, kind: aoe ? 'aoe' : 'single', cd: Math.max(1.3, (d.cd || 3) * Math.pow(0.93, sl - 1) * AI_CD), k: Math.pow(clamp(d.cd || 2, 1, 8), 0.7) * (aoe ? SK_AOE : 1), r: d.kind === 'screen' ? 2.2 : 1.5, d });
+  }
+  const pw = mine.find(([, d]) => d.kind === 'buff' && d.buff === 'power');
+  if (pw && !b.skills.some(x => x.kind === 'buff')) b.skills.push({ id: pw[0], kind: 'buff', cd: Math.max(10, (pw[1].cd || 12) * AI_CD), d: pw[1] });
+}
+/** 진영 오의 (game.js ougiFill 과 같은 셈): 때릴 때마다 0.25초에 한 칸, SIDE_OUGI.max 칸이 차면 dur 초 동안 오의 (주는 피해 ×dmg, 받는 피해 ×taken),
+ *  끝나고 cool 초는 차지 않는다. 그림은 원수에게만 (drawBody: 모두에게 그리면 눈이 아프다). */
+function ougiFillAI(W, b) {
+  const G = A.G(), O = SIDE_OUGI[b.sideK];
+  if (!O || b.ougiT > G.t || (b.ougiCool || 0) > G.t || G.t - (b.ougiF || 0) < 0.25) return;
+  b.ougiF = G.t;
+  b.ougiG = (b.ougiG || 0) + 2; // (AI는 영웅보다 드물게 친다: 한 대에 두 칸, 40칸이면 스무 대쯤)
+  if (b.ougiG < O.max) return;
+  b.ougiG = 0;
+  b.ougiT0 = G.t;
+  b.ougiT = G.t + O.dur;
+  b.ougiCool = b.ougiT + O.cool;
+  if (onScreen(b) && Math.random() < 0.6) shout(W, b, O.name);
+}
 function castSkills(W, b, t, many, big) {
   const G = A.G();
+  if (b.sideK === undefined) sideKit(W, b);
   if (!b.skills || !b.skills.length || G.t < (b.gcdT || 0)) return false;
   if (b.role === 'healer' && (b.play === 'healbot' || (t && t.kind === 'boss' && Math.random() < 0.4))) return false;
   const sk = b.sk || (b.sk = {});
@@ -12342,8 +12375,11 @@ function drawBody(b) {
     // (진영 오라 2026-12-12: 처음엔 문파원 모두에게 깔았으나 "전 캐릭이 다 보여서 눈 아프다" → 영웅(game.js drawHero)과 내 원수 하나만.
     //  원수의 발밑 불고리·문양은 '저놈이다' 표시도 겸한다)
     if (b.nemesis && !b.dead && W.sides && W.sides[b.team] && A.sideAura) A.sideAura(b.x, b.y, performance.now(), W.sides[b.team], b.promo >= 9, alpha * 0.8);
+    const ou = b.nemesis && !b.dead && b.ougiT > G.t && A.ougiLook; // (진영 오의 그림: 원수만, 영웅 것과 같은 계열별 그림)
+    if (ou) A.ougiLook(b.x, b.y, performance.now(), b.sideK, b.cls.id, G.t - b.ougiT0, b.ougiT - G.t, false, alpha);
     if (b.gear && !b.dead && !dbg.noglow && !(A.weaponAura && A.weaponAura(b, G.t)) && b.gear.glow) drawGlow(ctx, b, b.gear.glow);
     drawFighter(b, b.x, b.y, pose, alpha) || A.drawYhero2(b.cls, b.gear, b, b.x, b.y, pose, alpha) || A.drawYhero(b.cls.id, b.gear ? b.gear.armor : 0, b, b.x, b.y, pose, alpha);
+    if (ou) A.ougiLook(b.x, b.y, performance.now(), b.sideK, b.cls.id, G.t - b.ougiT0, b.ougiT - G.t, true, alpha);
     top = 50;
   } else {
     const yu = b.unit && A.yunit({ id: b.unit });

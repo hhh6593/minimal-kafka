@@ -12989,8 +12989,8 @@ function mugongFx(id) {
 function skillSheets(id, lv) {
   const d = SKILLS[id];
   if (!d) return [];
-  const base = mugongFx(id) || d.yeon ? d.fx : d.modern && M.fx[d.modern] ? d.modern : d.promo === 4 && M.fx['new_' + id] ? 'new_' + id
-    : d.fxs ? d.fxs[Math.min(lv || 1, d.fxs.length) - 1] : M.fx['s_' + id] ? 's_' + id : d.fx;
+  const base = mugongFx(id) || (d.yeon ? d.fx : d.modern && M.fx[d.modern] ? d.modern : d.promo === 4 && M.fx['new_' + id] ? 'new_' + id
+    : d.fxs ? d.fxs[Math.min(lv || 1, d.fxs.length) - 1] : M.fx['s_' + id] ? 's_' + id : d.fx);
   const ids = [base, d.fx, d.fx2, d.fxCast, d.fxShot, d.fxHit, d.fxAfter, d.landFire, ...(d.serpent ? [SERPENT.dot] : []), 'k_' + id, 'k_x_' + id + '_cast', 'k_x_' + id + '_hit', 'k_x_' + id + '_shot'];
   return [...new Set(ids.filter(f => f && M.fx[f]))];
 }
@@ -21797,25 +21797,27 @@ function ougiFill() {
  *  처음 0.3초 동안 펼쳐지고 끝 0.4초에 사라진다. front: 영웅을 그린 뒤 한 번 더 불러 앞쪽 칼만 그린다. */
 function sideOugiDraw(x, y, now, front) {
   if (!(G.ougiT > G.t)) return;
-  const k = G.ougiSide;
-  // 오의가 열리는 순간 솟는 기운 한 번 (sd_rise_*): 발끝에서 위로, 영웅 뒤에 (몸을 가리지 않게) 1.2초
-  const el = G.t - G.ougiT0, rid = 'sd_rise_' + k;
-  if (!front && el < 1.2 && M.fx[rid]) {
-    const a1 = ctx.globalAlpha;
-    ctx.globalAlpha = a1 * Math.min(1, (1.2 - el) / 0.3);
-    drawFx(rid, x, y + 4, el * 1000, 1.3, 0, 'bottom', true);
-    ctx.globalAlpha = a1;
-  }
   const tf = window.__ougiFx; // (시험: 후보 그림 바꿔 보기 {id, dy, anchor, k})
   if (tf && M.fx[tf.id]) { if (front) return; const a1 = ctx.globalAlpha; ctx.globalAlpha = a1 * 0.95; drawFx(tf.id, x, y - heroHeight() * tf.dy, now, tf.k || 1, 0, tf.anchor || 'mid', true); ctx.globalAlpha = a1; return; }
-  const fam = MUGONG_FAM[G.cls.id] || 'sword', L = OUGI_LOOK[k + '_' + fam] || OUGI_LOOK[fam];
-  let id = 'sd_ougi_' + k + '_' + fam;
-  if (fam === 'sword' && k === 'jung') id += front ? '_f' : '_b'; // (어검술만 앞뒤 두 장; 혈마검륜은 땅에 눕힌 바퀴라 영웅 뒤 한 장)
+  ougiLook(x, y, now, G.ougiSide, G.cls.id, G.t - G.ougiT0, G.ougiT - G.t, front);
+}
+/** 오의 그림 한 겹 (영웅도 쟁의 AI 원수도 이것으로): side 진영, cid 직업, el 연 지 몇 초, left 남은 초, front 영웅 앞 겹 (어검술 앞쪽 칼),
+ *  k 투명도. 오의가 열리는 순간 솟는 기운 (sd_rise_*) 이 1.2초 발끝에서 위로, 영웅 뒤에. */
+function ougiLook(x, y, now, side, cid, el, left, front, k = 1) {
+  const a0 = ctx.globalAlpha, rid = 'sd_rise_' + side;
+  if (!front && el < 1.2 && M.fx[rid]) {
+    ctx.globalAlpha = a0 * k * Math.min(1, (1.2 - el) / 0.3);
+    drawFx(rid, x, y + 4, el * 1000, 1.3, 0, 'bottom', true);
+    ctx.globalAlpha = a0;
+  }
+  const fam = MUGONG_FAM[cid] || 'sword', L = OUGI_LOOK[side + '_' + fam] || OUGI_LOOK[fam];
+  let id = 'sd_ougi_' + side + '_' + fam;
+  if (fam === 'sword' && side === 'jung') id += front ? '_f' : '_b'; // (어검술만 앞뒤 두 장; 혈마검륜은 땅에 눕힌 바퀴라 영웅 뒤 한 장)
   else if (front) return;
   if (!M.fx[id]) return;
-  const open = Math.min(1, (G.t - G.ougiT0) / 0.3), end = Math.min(1, (G.ougiT - G.t) / 0.4), a0 = ctx.globalAlpha;
-  ctx.globalAlpha = a0 * Math.min(open, end) * L.a;
-  drawFx(id, x, y - heroHeight() * L.dy, now, L.k0 + (1 - L.k0) * open, 0, 'mid', true);
+  const open = Math.min(1, el / 0.3), end = Math.min(1, left / 0.4);
+  ctx.globalAlpha = a0 * k * Math.min(open, end) * L.a;
+  drawFx(id, x, y - 44 * L.dy, now, L.k0 + (1 - L.k0) * open, 0, 'mid', true);
   ctx.globalAlpha = a0;
 }
 const OUGI_LOOK = {
@@ -30964,7 +30966,7 @@ const War = initWar({
   sideAura: (x, y, now, side, risen, k) => sideAura(x, y, now, side, risen, k),
   weaponAura: (b, now) => { const sp = b.gear && b.gear.weaponSp && SPECIAL[b.gear.weaponSp], V = sp && weaponVisual(sp); if (!V || V.tier < 2) return false; drawWeaponAura(V, b.x, b.y, now); return true; },
   combatPower: c => combatPower(c), cpOfKit: (c, kit) => cpOfKit(c, kit), aiKitFor: (c, cp, rng, o) => aiKitFor(c, cp, rng, o), kitTierOf: cp => kitTierOf(cp), heroShotPic: (cls, gear) => heroShotPic(cls, gear), heroBusy: () => heroLoading > 0, fxRoom: () => fxRoom(), fxWarmRoom: ids => fxWarmRoom(ids), tierDef: id => tierDef(id), memberFx: (id, sl) => memberFx(id, sl),
-  castAs, skillSheets, plainLook,
+  castAs, skillSheets, plainLook, ougiLook,
   heroTitle: () => wornTitle(), drawTitle, titlesShown, // 칭호 (titles.js): the hero's, drawn over heads
   mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, MM_KEY_H,
   // 레이드 기믹 (raidmech.js): the shield adds' guard, whether a mechanic holds the hero's ground, whether the boss is casting
