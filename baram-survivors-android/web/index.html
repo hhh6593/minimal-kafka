@@ -1123,7 +1123,11 @@
   #tip-card { position: fixed; top: 46px; left: 50%; transform: translateX(-50%); z-index: 12; max-width: min(86vw, 460px); background: rgba(24,16,6,.9); border: 2px solid #c8a050; border-radius: 4px; padding: 4px 10px; color: #fff4d8; font: 11px/15px G9, monospace; text-align: center; animation: rpop .3s ease-out; }
   #tip-card b { color: #ffd060; margin-right: 4px; } #tip-card small { display: block; color: #b09870; font-size: 9px; }
   #tip-card[hidden] { display: none; }
-  #side-win { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; }
+  .sc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 2px; }
+.sc-two > div { border-left: 3px solid; padding: 2px 6px; font-size: 12px; line-height: 1.45; }
+.sc-hd > div { font-weight: bold; font-size: 14px; border: 0; }
+.trade-row.sub { background: none; border: 0; padding-top: 6px; }
+#side-win { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; }
   #side-win .sw-box { background: #e8d2a0; border: 3px solid #5a3410; border-radius: 4px; padding: 8px 12px; max-width: 460px; color: #3a2008; text-align: center; font-size: 11px; }
   #side-win .sw-row { display: flex; gap: 8px; margin: 6px 0; }
   #side-win .sw-card { flex: 1; display: flex; flex-direction: column; gap: 3px; padding: 8px 6px; border: 2px solid #7a4a18; border-radius: 4px; cursor: pointer; font: inherit; text-align: center; }
@@ -1345,7 +1349,7 @@
   <!-- (마을 메뉴 정리 2026-12-05: 열세 줄을 무리 넷으로: 사냥·정비·기록·이동, 드물게 쓰는 수련장·동료·주막은 「더 보기」 아래) -->
   <div id="town-quick">
     <button class="btn" id="town-last" data-go="last" hidden></button>
-    <div class="tq-row"><span class="tq-h">사냥</span><button class="btn" data-go="guide">사냥터</button><button class="btn" data-go="raid">레이드</button><button class="btn" data-go="war">대항전</button></div>
+    <div class="tq-row"><span class="tq-h">사냥</span><button class="btn" data-go="guide">사냥터</button><button class="btn" data-go="raid">레이드</button><button class="btn" data-go="war">대항전</button><button class="btn" data-go="skills">기술</button></div>
     <div class="tq-row"><span class="tq-h">정비</span><button class="btn" data-go="smith">장비</button><button class="btn" data-go="merchant">상점</button><button class="btn" data-go="coordi">코디</button><button class="btn" data-go="side">정사</button></div>
     <div class="tq-row"><span class="tq-h">기록</span><button class="btn" data-go="clerk">의뢰</button><button class="btn" data-go="codex">도감</button><button class="btn" data-go="road">성장 길</button></div>
     <div class="tq-row"><span class="tq-h">이동</span><button class="btn" data-go="towns">마을 이동</button><button class="btn" data-go="side_hall">본진</button><button class="btn" id="tq-more-btn">더 보기 ▾</button></div>

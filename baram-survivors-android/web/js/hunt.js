@@ -3594,7 +3594,7 @@ function combos() {
 /** The held spell of a combo's side: itself, or the spell that took its place (계승). */
 function heldOf(id) {
   const G = A.G();
-  return G.skills.find(x => x.id === id || x.from === id) || null;
+  return G.skills.find(x => x.id === id || x.from === id || x.slot === id || (SKILLS[x.id] && SKILLS[x.id].base === id)) || null; // (정파·사파 파생도 그 바탕으로)
 }
 
 function comboWake(c) {
@@ -3631,7 +3631,8 @@ function comboTick() {
     if (was === undefined || !(s.timer > was + 0.05)) continue;
     for (const c of list) {
       if (!C.woke[c.id]) continue;
-      const side = s.id === c.a || s.from === c.a ? 'a' : s.id === c.b || s.from === c.b ? 'b' : null;
+      const bs = SKILLS[s.id] && SKILLS[s.id].base;
+      const side = s.id === c.a || s.from === c.a || bs === c.a ? 'a' : s.id === c.b || s.from === c.b || bs === c.b ? 'b' : null;
       if (!side) continue;
       C.last[c.id + side] = t;
       const other = C.last[c.id + (side === 'a' ? 'b' : 'a')];

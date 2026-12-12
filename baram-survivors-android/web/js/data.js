@@ -1240,7 +1240,8 @@ export const SIDE_RANK_DMG = 0.01; // 계급 하나에 주는 피해 +1%
 // 자주 나오고 진영의 수법이 실린다. 정파 정공 여파: 맞은 몬스터 곁 한 칸의 셋에게 그 일격의 30%, 10%로 잠깐 기절.
 // 사파 혈흔: 맞은 몬스터에 출혈(3초, 겹칠수록 아픔, 우두머리는 안 걸림), 체력 10% 아래 일반 몬스터는 그 자리에서 처결, 그 계열 피해 +10%.
 export const SIDE_BRANCH = {
-  warrior: { jung: 1, sa: 0 }, rogue: { jung: 0, sa: 1 }, mage: { jung: 1, sa: 0 }, poet: { jung: 2, sa: 1 },
+  // (2026-12-11 점검: 주술사 사파가 화염 계열(기술 둘)뿐이라 빈약했다 → 화염과 주술 둘을 닦는다)
+  warrior: { jung: 1, sa: 0 }, rogue: { jung: 0, sa: 1 }, mage: { jung: 1, sa: [0, 2] }, poet: { jung: 2, sa: 1 },
   archer: { jung: 1, sa: 0 }, lancer: { jung: 1, sa: 0 }, monk: { jung: 0, sa: 1 }, magus: { jung: 0, sa: 1 },
   celestial: { jung: 0, sa: 1 }, dokkaebi: { jung: 1, sa: 0 }, reaper: { jung: 1, sa: 0 },
 };
@@ -3350,3 +3351,90 @@ export const COMBOS = {
     { id: 'rp_c2', name: '회륜대영살', a: 'rp_spiral', b: 'rp_arrow', fx: '25' },
   ],
 };
+
+// ---------------------------------------------------------------- 정파·사파 파생 기술 (2026-12-11)
+// 귀혼의 정파·사파처럼 같은 직업도 고른 쪽에 따라 기술이 갈라진다. 진영에 든 뒤 4차, 6차, 9차 승급(본진에서 받음)마다 그 진영의 주수 계열
+// 기술 하나가 파생 기술로 바뀐다. 파생 기술은 바탕 기술의 자리를 잇고(pre), 바탕의 그림을 진영 빛깔로 쓴다(tint → s_<id>).
+//   정파(정공): 넓게 치고 묶는다. 범위 +1칸(범위가 있는 기술) 또는 대상 +1, 피해 ×1.05, 맞은 몬스터 기절 0.6초(25%), 정공 여파 두 배.
+//   사파(마공): 하나를 녹이고 피로 값을 치른다. 피해 ×1.5, 가장 강한 몬스터부터, 재사용 ×0.9, 시전마다 체력 1.5%, 혈흔 두 배와 흡혈.
+// [바탕 기술, 파생 이름, 설명 끝말] 4차·6차·9차 순.
+export const SIDE_DERIVE = {
+  warrior: {
+    jung: [['w_tiger', '백호정참', '앞을 넓게 베어 몬스터를 묶는다'], ['w_howl', '천호포효', '온 화면을 울리는 정파의 포효'], ['w_tarok', '천강광풍', '몸을 돌려 둘레를 넓게 휩쓴다']],
+    sa: [['w_fly', '혈어검', '피를 먹인 검기가 가장 강한 몬스터를 노린다'], ['w_sword', '쇄혼혈무', '한 몬스터를 거듭 베어 피를 흘린다'], ['w_rush', '혈풍돌격', '피바람을 두르고 한 줄을 꿰뚫는다']],
+  },
+  rogue: {
+    jung: [['r_dance', '청풍검무', '바람처럼 오가며 여럿을 벤다'], ['r_flysword', '정심어검', '바른 마음으로 날린 검이 여럿을 꿴다'], ['r_hidden', '천강참절', '보이지 않는 칼이 둘레를 넓게 끊는다']],
+    sa: [['r_bolt', '혈뇌주', '독 묻은 구슬이 가장 강한 몬스터에 박힌다'], ['r_formless', '혈무형검', '보이지 않는 피의 칼'], ['r_shuriken', '흡혈십자수리검', '피를 빨아들이는 십자 수리검']],
+  },
+  mage: {
+    jung: [['m_ice', '정빙주', '맑은 냉기가 둘레까지 얼린다'], ['m_frost', '천상한파', '하늘의 한기가 화면을 덮는다'], ['m_chain', '천뢰사슬', '벼락이 한 몬스터 더 건너뛴다']],
+    sa: [['m_fire', '혈염주', '피로 지핀 불꽃이 가장 강한 몬스터를 태운다'], ['m_sammae', '마염진화', '마공의 삼매진화'], ['m_seonsim', '흑심단멸', '검은 마음으로 한 몬스터를 터뜨린다']],
+  },
+  poet: {
+    jung: [['p_wave', '정기무참진', '바른 기운의 진이 넓게 퍼진다'], ['p_spirit', '천신의기원', '하늘의 기원이 더 크게 감싼다'], ['p_seongi', '천선전도', '선기의 물결이 더 멀리 간다']],
+    sa: [['p_orb', '혈자무주', '피로 물든 구슬이 가장 강한 몬스터를 친다'], ['p_judge', '혈천벌', '하늘의 벌을 사파의 방식으로'], ['p_flash', '흑섬광', '검은 섬광이 한 몬스터를 꿰뚫는다']],
+  },
+  archer: {
+    jung: [['a_bomb', '천강마탄', '터지는 자리가 한 칸 넓다'], ['a_storm', '천궁폭우', '화살비가 더 넓게 쏟아진다'], ['a_whirl', '정풍화우', '바른 바람의 화살비']],
+    sa: [['a_spiral', '혈나선시', '피 먹은 화살이 한 줄을 꿰뚫는다'], ['a_tempest', '흡혈폭풍시', '가장 강한 몬스터에 화살을 몰아친다'], ['a_inferno', '혈염마탄시', '핏빛 불화살']],
+  },
+  lancer: {
+    jung: [['l_meteor', '천강유성창', '떨어지는 창이 한 칸 넓게 친다'], ['l_waves', '정기창파', '창의 물결이 여럿을 밀어낸다'], ['l_formless', '천강지창', '보이지 않는 창이 넓게 박힌다']],
+    sa: [['l_moon', '혈월일섬', '핏빛 달 아래 한 줄을 벤다'], ['l_rush', '혈영쇄도', '그림자 창이 한 몬스터에 몰린다'], ['l_annihil', '혈룡사멸', '피의 용이 가장 강한 몬스터를 삼킨다']],
+  },
+  monk: {
+    jung: [['mk_bung', '천강붕권', '바른 주먹이 앞을 넓게 친다'], ['mk_wolf', '정기낭아권', '이리의 이빨 같은 주먹이 여럿을 문다'], ['mk_kyokushin', '천강극진권', '한 줄을 꿰뚫는 정파의 극진']],
+    sa: [['mk_pointblue', '사혈:기', '죽는 혈을 찔러 기를 끊는다'], ['mk_pointlight', '사혈:광', '죽는 혈을 찔러 빛을 터뜨린다'], ['mk_pointburst', '사혈:폭', '죽는 혈을 찔러 몸을 터뜨린다']],
+  },
+  magus: {
+    jung: [['md_cross', '정기십자광선', '바른 기운의 십자 빛'], ['md_ray', '정기조사', '맑은 기운을 넓게 쏟는다'], ['md_stormfrenzy', '천강신장', '하늘의 기운을 여럿에게 내린다']],
+    sa: [['md_frenzyexp', '혈폭기폭사', '피를 태워 기를 터뜨린다'], ['md_wave', '혈마파장', '피의 파장이 가장 강한 몬스터로 몰린다'], ['md_bust', '혈마대방출', '마공을 한꺼번에 쏟아낸다']],
+  },
+  celestial: {
+    jung: [['cl_storm', '천강선풍', '하늘의 바람이 넓게 몰아친다'], ['cl_storm2', '천장폭풍', '천장군의 폭풍'], ['cl_crowfire', '천신삼족오', '삼족오가 한 몬스터 더 태운다']],
+    sa: [['cl_ago', '혈비암격', '피를 먹은 몸이 가장 강한 몬스터로 뛰어든다'], ['cl_brilliant', '혈풍번쩍', '피바람을 두르고 돈다'], ['cl_claw', '혈룡조수', '피의 용의 발톱']],
+  },
+  dokkaebi: {
+    jung: [['dk_roar', '천둥괴성격', '천둥 같은 호통이 앞을 넓게 친다'], ['dk_whirl', '정기회오리', '방망이 회오리가 한 칸 넓다'], ['dk_weight', '만근추', '만 근의 무게로 둘레를 짓누른다']],
+    sa: [['dk_punish', "일격필살'혈벌", '가장 강한 몬스터에 피의 벌'], ['dk_judgment', "일격필살'마벌", '마공을 실은 한 방'], ['dk_hamstring', '단근걸이', '힘줄을 끊어 쓰러뜨린다']],
+  },
+  reaper: {
+    jung: [['rp_shot', '정혼살', '맑은 넋의 화살이 한 몬스터 더 맞힌다'], ['rp_arrow', '천혼대영살', '하늘의 넋이 넓게 떨어진다'], ['rp_burst', '천혼방출', '넋의 기운을 넓게 터뜨린다']],
+    sa: [['rp_asura', '혈수라마검', '수라의 피 칼'], ['rp_wind', '혈풍일섬', '피바람 한 줄'], ['rp_phantom', '혈살극', '가장 강한 몬스터를 거듭 벤다']],
+  },
+};
+export const DERIVE_TINT = { jung: 'sepia(1) saturate(3) hue-rotate(5deg) brightness(1.2)', sa: 'sepia(1) saturate(6) hue-rotate(-45deg) brightness(0.85)' };
+export const DERIVE_K = {
+  jung: { dmg: 1.05, cd: 1, stun: 0.25, stunSec: 0.6, rider: 2 },
+  sa: { dmg: 1.5, cd: 0.9, hpCost: 0.015, rider: 2, leech: 0.03 },
+};
+const DERIVE_TIERS = [4, 6, 9];
+export const DERIVED = {}; // 파생 id → { base, side, tier }
+for (const [cls, sides] of Object.entries(SIDE_DERIVE)) {
+  for (const [side, list] of Object.entries(sides)) {
+    list.forEach(([base, name, line], i) => {
+      const b = SKILLS[base];
+      if (!b) return;
+      const id = `${base}_${side}`, K = DERIVE_K[side], tier = DERIVE_TIERS[i];
+      const d = { ...b, cls, name, promo: Math.max(tier, b.promo || 0), pre: [base], derive: side, base, tint: DERIVE_TINT[side], fxk: (b.fxk || 1) * 1.1 };
+      delete d.names; delete d.up; delete d.evolved; delete d.fxs; delete d.modern; delete d.yeon;
+      d.fx = b.fxs ? b.fxs[b.fxs.length - 1] : b.fx;
+      d.req = Math.max(b.req || 1, tier * 3);
+      if (d.dmg) d.dmg = +(b.dmg * K.dmg).toFixed(1);
+      if (d.cd) d.cd = +(b.cd * K.cd).toFixed(2);
+      if (side === 'jung') {
+        if (b.radius > 0) d.radius = b.radius + 1; else if ((b.count || 1) > 1 || b.kind === 'spell' || b.kind === 'chain') d.count = (b.count || 1) + 1;
+        else d.dmg = +(d.dmg * 1.1).toFixed(1);
+      } else {
+        d.strongest = true;
+        if ((b.radius || 0) >= 2) d.radius = b.radius - 1;
+      }
+      d.desc = `${side === 'jung' ? '정파' : '사파'} 파생 기술 (${b.name}). ${line}. `
+        + (side === 'jung' ? `범위나 대상이 늘고, 맞은 몬스터를 ${Math.round(K.stun * 100)}%로 기절시키며 정공 여파가 두 배다`
+          : `피해 ×${K.dmg}, 가장 강한 몬스터부터 노리고, 시전마다 체력 ${K.hpCost * 100}%를 치르며 혈흔 두 배에 준 피해의 ${K.leech * 100}%를 빨아들인다`);
+      SKILLS[id] = d;
+      DERIVED[id] = { base, side, tier };
+    });
+  }
+}
