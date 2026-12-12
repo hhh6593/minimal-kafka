@@ -20304,6 +20304,7 @@ function drawTown(now) {
       // In town too, the hero in 연's own figure, in the gear it has on.
       if (progress.sealAura && progress.sealAuraOn !== false) sealAura(T.x, T.y, now); // (옥새 문양, 마을에서도)
       MhS.mhsUnder(ctx, T.x, T.y, now); // (무한장 꾸미기: 발밑 빛)
+      if (T.cls) sideAura(T.x, T.y, now, sideOf(T.cls.id), promoOf(T.cls.id) >= 9); // (진영 오라, 마을에서도)
       drawYhero2(T.cls, savedGear(T.cls), T, T.x, T.y, T.mhWake > 0 ? 'dead' : T.poseT > 0 ? (T.cast ? 'cast' : 'attack') : T.moving ? 'walk' : 'idle', 1);
       continue;
     }
@@ -29010,13 +29011,13 @@ function weaponVisualOf(cls, gear) {
 /** 진영 오라 (2026-12-12 사용자 "오라부터 후보 보여줘" → 정파 2, 사파 3): 진영에 든 영웅의 발밑에 늘 깔린다. 정파는 금빛 나침 문양진,
  *  사파는 핏빛 불고리 (외부 그림 tools/collab_fx.py sd_aura_*, 바닥에 눕혀 천천히 돈다). 9차 승급부터는 몸을 감싸는 솟는 기운
  *  (sd_rise_*)이 한 겹 더. 영웅 뒤에, 조금 옅게 (몸을 가리지 않게). 그림 한두 장이라 프레임 부담은 거의 없다. */
-function sideAura(x, y, now) {
-  const k = G && G.cls && sideOf(G.cls.id);
-  if (!k || settings.sideAura === false) return;
+function sideAura(x, y, now, side, risen, k = 1) {
+  if (side === undefined) { const c = G && G.cls; side = c ? sideOf(c.id) : ''; risen = c && promoOf(c.id) >= 9; }
+  if (!side || settings.sideAura === false) return;
   const a0 = ctx.globalAlpha;
-  ctx.globalAlpha = a0 * 0.92;
-  if (M.fx['sd_aura_' + k]) drawFx('sd_aura_' + k, x, y - 2, now, 0.8, 0, 'mid', true);
-  if (promoOf(G.cls.id) >= 9 && M.fx['sd_rise_' + k]) { ctx.globalAlpha = a0 * 0.8; drawFx('sd_rise_' + k, x, y + 4, now, 1.05, 0, 'bottom', true); }
+  ctx.globalAlpha = a0 * 0.92 * k;
+  if (M.fx['sd_aura_' + side]) drawFx('sd_aura_' + side, x, y - 2, now, 0.8, 0, 'mid', true);
+  if (risen && M.fx['sd_rise_' + side]) { ctx.globalAlpha = a0 * 0.8 * k; drawFx('sd_rise_' + side, x, y + 4, now, 1.05, 0, 'bottom', true); }
   ctx.globalAlpha = a0;
 }
 function heroAura(p, x, y, now) {
@@ -30868,6 +30869,7 @@ const War = initWar({
   // AI 동료 (war.js personas): the hero's 전투력 (the spread of the fighters' specs), a skill's own
   // definition and its picture at a 단 (the fighters' rotations, as the companions').
   // (무기 외형 등급: a fighter's worn top weapon in the hero's own light — items.js weaponVisual, final and up)
+  sideAura: (x, y, now, side, risen, k) => sideAura(x, y, now, side, risen, k),
   weaponAura: (b, now) => { const sp = b.gear && b.gear.weaponSp && SPECIAL[b.gear.weaponSp], V = sp && weaponVisual(sp); if (!V || V.tier < 2) return false; drawWeaponAura(V, b.x, b.y, now); return true; },
   combatPower: c => combatPower(c), cpOfKit: (c, kit) => cpOfKit(c, kit), aiKitFor: (c, cp, rng, o) => aiKitFor(c, cp, rng, o), kitTierOf: cp => kitTierOf(cp), heroShotPic: (cls, gear) => heroShotPic(cls, gear), heroBusy: () => heroLoading > 0, fxRoom: () => fxRoom(), fxWarmRoom: ids => fxWarmRoom(ids), tierDef: id => tierDef(id), memberFx: (id, sl) => memberFx(id, sl),
   castAs, skillSheets, plainLook,
