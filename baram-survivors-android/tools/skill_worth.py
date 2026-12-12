@@ -27,6 +27,8 @@ for line in open(sys.argv[1]):
         a[1].append((j['bby'] or {}).get(i, 0) / max(1, j['bT']))
 out = {}
 for (side, c, i), (cr, bo) in sorted(acc.items()):
+    if max(st.mean(cr), st.mean(bo)) < 5:  # (허수아비 앞에서 못 쓰는 기술(돌진 등): 표에서 빼고 어림값으로)
+        continue
     T = out.setdefault(side, {'v': {}, 'n': {}})
     key = f'{c}:{i}' if i.startswith('x_') else i
     T['v'][key] = [round(st.mean(cr)), round(st.mean(bo))]

@@ -858,6 +858,17 @@ async function boot() {
   part('gy_hm_rise', 'y_hyeonmu', 0, 15);
   part('gy_hm_shell', 'g_sw_hyunmu', 2, 6);
   part('gy_hm_shard', 'g_sw_hyunmu', 6, 24);
+  // 진영 파생 (data.js SIDE_DERIVE): the base's picture as it now stands (연's own k_<id>, YEON_FX, 4차 new_<id>, its last 단's), in the
+  // side's colour. (2026-12-12: 파생은 data.js에서 바탕의 부팅 전 그림을 베껴, 연 원본으로 바뀐 바탕보다 초라했다 — 사혈:광이 점혈:광의
+  // 푸른 기운 없이 작은 불꽃만)
+  for (const [id, info] of Object.entries(DERIVED)) {
+    const d = SKILLS[id], b = SKILLS[info.base];
+    if (!d || !b) continue;
+    const look = b.yeon ? b.fx : b.modern && M.fx[b.modern] ? b.modern : b.promo === 4 && M.fx['new_' + info.base] ? 'new_' + info.base
+      : b.fxs ? b.fxs[b.fxs.length - 1] : b.fx;
+    if (M.fx[look]) Object.assign(d, { fx: look, fxs: null, modern: null, yeon: false, fxk: (b.fxk || 1) * 1.1 });
+    for (const k of ['fx2', 'fxCast', 'fxShot', 'fxHit', 'fxAfter', 'pattern', 'fxMark', 'frac']) if (b[k] !== undefined) d[k] = b[k];
+  }
   // Each 5차+ spell's effect in its own colour and size: a second name for the same picture.
   for (const [id, def] of Object.entries(SKILLS)) {
     if (def.tint && M.fx[def.fx]) M.fx['s_' + id] = { ...M.fx[def.fx], src: def.fx, tint: def.tint, k: def.fxk };
@@ -21622,7 +21633,7 @@ function openSideCompare(cls0) {
     }
   };
   const recCol = k => { const ids = recFor(k), other = recFor(k === 'jung' ? 'sa' : 'jung');
-    return ids.map((id, i) => { const d = SKILLS[id], mark = d.derive ? ` <u style="background:${SIDES[k].color}">파생</u>` : d.side ? ` <u style="background:${SIDES[k].color}">무공</u>` : !other.includes(id) ? ' <u style="background:#666">이쪽만</u>' : '';
+    return ids.map((id, i) => { const d = SKILLS[id], mark = d.derive ? ` <u style="background:${SIDES[k].color}">파생</u>` : d.side ? ` <u style="background:${SIDES[k].color}">무공</u>` : !other.includes(id) ? ` <u style="background:#666">${SIDES[k].name}만</u>` : '';
       return `${i + 1}. ${d.name}${mark}`; }).join('<br>'); };
   const J = col('jung'), A = col('sa');
   J.rec = recCol('jung'); A.rec = recCol('sa');
