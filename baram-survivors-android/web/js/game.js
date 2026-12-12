@@ -7996,7 +7996,7 @@ function recommendIds(cls) {
   top(open.filter(id => SKILLS[id].promo >= 9 && !SKILLS[id].derive)).forEach(add);
   if (CLASS_TRAIT[cls] && CLASS_TRAIT[cls].sig) [].concat(CLASS_TRAIT[cls].sig).forEach(add);
   // the blows by their worth (skillVal: 피해 × 대상 ÷ 재사용, 주수 계열 ×1.2), the strongest ten
-  const atk = open.filter(id => SKILLS[id].dmg > 0 && !isMend(SKILLS[id]) && (!SUPPORT_KINDS.has(SKILLS[id].kind) || cardAttack(SKILLS[id])))
+  const atk = open.filter(id => SKILLS[id].dmg > 0 && !isMend(SKILLS[id]) && (!SUPPORT_KINDS.has(SKILLS[id].kind) || (SKILLS[id].kind === 'blink' && (cls === 'rogue' || cls === 'reaper'))))
     .map(id => form(id)).filter((id, i, a) => a.indexOf(id) === i)
     .sort((a, b) => skillVal(cls, b) - skillVal(cls, a));
   for (const id of atk) if (ids.length < MAX_SKILLS - 2) add(id);
@@ -8011,7 +8011,7 @@ function recommendIds(cls) {
 function skillVal(cls, id) {
   const d = SKILLS[id];
   if (!d || !(d.dmg > 0)) return 0;
-  const tg = SCREENISH.has(d.kind) ? 5 : (d.radius || 0) > 0 ? Math.min(5, 1 + 2 * d.radius) * (d.count || 1) ** 0.5 : (d.count || 1);
+  const tg = d.kind === 'screen' ? 10 : SCREENISH.has(d.kind) ? 5 : (d.radius || 0) > 0 ? Math.min(5, 1 + 2 * d.radius) * (d.count || 1) ** 0.5 : (d.count || 1);
   const side = isMajor(cls, id) ? 1.2 : 1;
   return d.dmg * tg / Math.max(0.6, d.cd || 3) * side * (d.derive === 'sa' ? DERIVE_K.sa.dmg / 1.2 : 1);
 }
@@ -21508,7 +21508,7 @@ function openLoadout(cls0) {
   W.row(`<b>자동 추천</b><span>승급, 진영, 새로 익힌 기술에 맞춰 저절로 다시 짭니다. 손대면 직접 고름으로 바뀝니다.</span>`,
     [[L.auto ? '켜짐' : '켜기', L.auto ? null : () => { L.auto = true; }]]);
   W.row(`<b>성장 방식</b><span>사냥에서 레벨이 오를 때 어느 기술부터 단이 오르는지. ${{ even: '공격 기술을 고르게', focus: '배치 순서대로 하나씩 끝까지', area: '광역 기술 먼저', single: '단일 기술 먼저' }[L.grow]}</span>`,
-    Object.entries(GROW).map(([k, n]) => [n, L.grow === k ? null : () => { L.grow = k; }]));
+    Object.entries(GROW).map(([k, n]) => [n, L.grow === k ? null : () => { L.grow = k; L.growSet = true; }]));
   W.head(`배치한 기술 ${L.skills.length}/${MAX_SKILLS}`);
   L.skills.forEach((id, i) => {
     W.row(`${icon(id)}<b>${SKILLS[id].name}</b> ${tags(id)}<span>${line(id)}</span>`, [
@@ -25215,7 +25215,7 @@ function levelFx(full) {
 // 한 번 익힌 기술은 직업에 남는다(progress.learned: 사냥에서 처음 그 레벨에 닿거나, 승급·진영으로 열린 것). 사냥 전에 기술 배치
 // (progress.loadout: 기술 12칸, 보조 능력 6칸, 성장 방식)를 자동 추천이나 직접 고르기로 정한다. 사냥 안에서는 레벨이 오르면
 // 배치된 기술이 그 레벨에 깨어나고(아직 닿지 못한 윗 단계는 같은 줄의 아래 단계가 대신), 레벨마다 성장 방식대로 하나가 한 단 오른다.
-const GROW = { even: '고르게', focus: '앞에서부터', area: '광역 먼저', single: '단일 먼저' };
+const GROW = { core: '주력 먼저', even: '고르게', focus: '앞에서부터', area: '광역 먼저', single: '단일 먼저' };
 function canLearn(cls, id) {
   const d = SKILLS[id];
   if (!d || d.evolved || d.kind === 'ult' || d.kind === 'passive') return false;
@@ -25239,12 +25239,12 @@ function learnUpTo(cls, lvl) {
 }
 function loadoutOf(cls) {
   const all = progress.loadout = progress.loadout || {};
-  const L = all[cls] = all[cls] || { auto: true, grow: 'even', skills: [], passives: [] };
+  const L = all[cls] = all[cls] || { auto: true, grow: 'core', growSet: true, skills: [], passives: [] };
   if (L.auto) { L.skills = recommendIds(cls); L.passives = recommendPassives(cls).slice(); }
   const m = learnedMap(cls);
   L.skills = L.skills.filter(id => m[id] && canLearn(cls, id)).slice(0, MAX_SKILLS);
   L.passives = L.passives.filter(k => PASSIVES[k]).slice(0, MAX_PASSIVES);
-  if (!GROW[L.grow]) L.grow = 'even';
+  if (!GROW[L.grow] || !L.growSet) { L.grow = GROW[L.grow] && L.grow !== 'even' ? L.grow : 'core'; L.growSet = true; } // (주력 먼저가 기본: 고르게는 열두 칸에 단이 흩어져 대표 기술이 약해짐)
   return L;
 }
 /** A level's growth in a hunt (in place of the cards): new skills learned, the loadout's skills woken (or a line's step taken),
@@ -25267,6 +25267,9 @@ function nextChoice() {
     if (loadoutOf(cls).auto) G.load = null;
   }
   const L = G.load = G.load || loadoutOf(cls);
+  // a held skill the loadout no longer sets (자동 추천이 바뀜: 더 센 기술을 익힘) keeps its place only until a set skill wakes,
+  // then hands it its place and 단, as a 임시 칸 does (그러지 않으면 열두 칸이 찬 채 새 대표 기술이 끝내 깨어나지 못함)
+  for (const s of G.skills) if (s.slot && !L.skills.includes(s.slot)) { s.filler = true; delete s.slot; }
   while (G.pendingLevels > 0) {
     G.pendingLevels--;
     const tune = G.tuneCard;
@@ -25283,6 +25286,11 @@ function nextChoice() {
           say(`${josa(was, '이', '가')} ${josa(SKILLS[at].name, '으로', '로')} 이어졌습니다.`, 'sys');
           woke.push(at);
         }
+      } else if (G.skills.some(s => !s.slot && (s.id === at || lineRoot(s.id) === lineRoot(at)))) {
+        // already held unset (임시 칸, 또는 배치에서 빠졌던 기술): the slot takes it, its 단 kept
+        const own = G.skills.find(s => !s.slot && (s.id === at || lineRoot(s.id) === lineRoot(at)));
+        own.slot = id; own.filler = false;
+        if (own.id !== at && !SKILLS[own.id].evolved) { own.from = own.id; own.id = at; own.lv = Math.min(own.lv, levelCap(at)); own.timer = 0.2; woke.push(at); }
       } else if (!G.skills.some(s => s.id === at)) {
         // a 임시 칸 (filler) gives its place and its 단 to the skill it kept warm
         const f = G.skills.length >= MAX_SKILLS ? G.skills.filter(s => s.filler).sort((a, b) => skillVal(cls, a.id) - skillVal(cls, b.id))[0] : null;
@@ -25334,6 +25342,8 @@ function growPoint(L) {
   const area = s => (AREA_KINDS.has(SKILLS[s.id].kind) || (SKILLS[s.id].radius || 0) >= 1 || (SKILLS[s.id].count || 1) >= 3) ? 1 : 0;
   const att = s => cardAttack(SKILLS[s.id]) ? 1 : 0;
   const key = {
+    // 주력 먼저: 배치 앞의 넷(추천이면 값 높은 순)이 다른 칸보다 두 단 앞서 자람 (예전 카드처럼 대표 기술이 깊어짐)
+    core: (a, b) => att(b) - att(a) || (a.lv - (order(a) < 4 ? 2 : 0)) - (b.lv - (order(b) < 4 ? 2 : 0)) || order(a) - order(b),
     even: (a, b) => att(b) - att(a) || a.lv - b.lv || order(a) - order(b),
     focus: (a, b) => order(a) - order(b),
     area: (a, b) => area(b) - area(a) || a.lv - b.lv || order(a) - order(b),
@@ -30764,3 +30774,6 @@ $('#equip-coordi').onclick = () => openCoordi();
 
 ensureSeen();
 boot();
+window.__recDump = (lvl = 29) => CLASSES.map(c => { learnUpTo(c.id, lvl); const ids = recommendIds(c.id);
+  const atk = learnedIds(c.id).filter(id => SKILLS[id].dmg > 0).sort((a, b) => skillVal(c.id, b) - skillVal(c.id, a)).slice(0, 16);
+  return c.id + ' promo' + promoOf(c.id) + '\n  REC ' + ids.join(' ') + '\n  VAL ' + atk.map(id => id + ':' + skillVal(c.id, id).toFixed(0) + (ids.includes(id) ? '' : '(x)')).join(' '); }).join('\n'); // test
