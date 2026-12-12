@@ -15022,7 +15022,9 @@ const SECT_KINDS = {
     if (strain) { p.hp = Math.max(1, p.hp - p.maxHp * 0.04); floatText(p.x, p.y - 70, '반동', '#ff8a6a'); }
     const [dx, dy] = best, len = depth * TILE, fly = 0.3, sx = p.tx, sy = p.ty, sc = def.fxScale || 1, rot = Math.atan2(dy, dx) + Math.PI / 2;
     // (포효하는 용이 앞에 크게 솟고, 그 기운이 줄을 따라 뻗는다)
+    // (사용자 2026-12-12 "청룡마룡창이랑 똑같은 거 아니야?": 푸른 물 용은 청룡과 겹쳐서, 금빛으로 물들인 용 기운 + 손바닥 장풍이 터지는 장법으로)
     addFx(fxid, p.x + dx * TILE * 1.6, p.y - 40 + dy * TILE * 1.6, { scale: sc, must: true });
+    if (def.fx2) later(0.12, () => fxAt(fxSquare(def.fx2, 3, 'hr'), p.x + dx * TILE * 2, p.y - 20 + dy * TILE * 2));
     addFx(fxid, p.x + dx * TILE * 0.5, p.y - 26 + dy * TILE * 0.5, { mv: [dx * len, dy * len, fly], rot, scale: sc * 0.5 });
     for (const e of onTiles(sxRow(sx, sy, dx, dy, depth, 1))) later(fly * Math.min(1, sxDist(e, sx, sy) / depth), () => {
       if (e.hp <= 0) return;
@@ -15320,7 +15322,8 @@ const SECT_KINDS = {
       if (!free(x, y) || (G.war && !G.war.raid && !War.open(x, y))) continue;
       const a = { m, ally: true, scale: 1, t: 0, life: st.duration || 8, dmg: st.dmg * (blood ? 1.5 : 1), face: 1, phase: 0, cd: 0, atk: 0, hp: 1, flash: 0, mdx: 0, mdy: 1 };
       place(a, x, y);
-      addFx(fxid, a.x, a.y - 20, { scale: 0.8 });
+      // (땅을 뚫고 솟는 뼈 손: 강시 한 칸 크기로)
+      addFx(fxid, a.x, a.y - 16, { scale: 0.22 });
       G.allies.push(a);
       made++;
     }
