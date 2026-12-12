@@ -3457,16 +3457,16 @@ for (const [cls, sides] of Object.entries(SIDE_DERIVE)) {
 export const SECT9 = {};
 [
   ['w_s9_jung', 'warrior', 'jung', '화산파', '매화검법', 'nova', { dmg: 62, cd: 6, radius: 2 }, '검기가 매화 꽃잎처럼 흩날리며 둘레 두 칸을 거듭 벤다', 'w_tarok_jung'],
-  ['w_s9_sa', 'warrior', 'sa', '천마신교', '천마검', 'line', { dmg: 78, cd: 4, depth: 7 }, '검은 검강 한 줄기가 앞의 일곱 칸을 가른다', 'w_rush_sa'],
+  ['w_s9_sa', 'warrior', 'sa', '천마신교', '천마검', 'strike', { dmg: 72, cd: 4, radius: 1, count: 3, range: 7, strongest: true }, '먹빛 검강이 가장 강한 몬스터 셋을 必자로 가른다', 'w_rush_sa'],
   ['r_s9_jung', 'rogue', 'jung', '사천당가', '만천화우', 'strike', { dmg: 48, cd: 5, radius: 2, count: 2, range: 7 }, '하늘을 덮는 암기가 두 곳에 비처럼 쏟아진다', 'r_shuriken_sa'],
   ['r_s9_sa', 'rogue', 'sa', '하오문', '혈영살', 'strike', { dmg: 70, cd: 4, radius: 0, count: 4, range: 7, strongest: true, hitAt: 0.15 }, '그림자 분신이 가장 강한 몬스터 넷의 등 뒤에서 목을 긋는다', 'r_hidden_jung'],
   ['l_s9_jung', 'lancer', 'jung', '무당파', '태극창', 'nova', { dmg: 58, cd: 6, radius: 2, stun: 0.8 }, '창끝으로 태극을 그려 둘레 두 칸을 휘감고 잠시 묶는다', 'l_formless_jung'],
   ['l_s9_sa', 'lancer', 'sa', '혈교', '혈룡창', 'line', { dmg: 82, cd: 4, depth: 7 }, '핏빛 용이 창끝에서 뻗어 나가 앞의 일곱 칸을 꿰뚫는다', 'l_annihil_sa'],
   ['rp_s9_jung', 'reaper', 'jung', '점창파', '사일검', 'strike', { dmg: 40, cd: 4, radius: 0, count: 6, range: 6, hitAt: 0.1 }, '해를 쏘아 떨어뜨리는 쾌검이 여섯 몬스터를 한순간에 벤다', 'rp_burst_jung'],
   ['rp_s9_sa', 'reaper', 'sa', '귀문', '탈혼술', 'strike', { dmg: 66, cd: 4, radius: 1, count: 3, range: 6, strongest: true, drain: 0.006 }, '원귀가 가장 강한 몬스터 셋의 혼을 뽑아 그 기운을 빼앗는다', 'rp_phantom_sa'],
-  ['mk_s9_jung', 'monk', 'jung', '소림사', '백보신권', 'line', { dmg: 76, cd: 4, depth: 7 }, '백 걸음 밖까지 닿는 금빛 권경이 앞의 일곱 칸을 친다', 'mk_kyokushin_jung'],
+  ['mk_s9_jung', 'monk', 'jung', '소림사', '백보신권', 'strike', { dmg: 70, cd: 4, radius: 1, count: 2, range: 7, strongest: true }, '백 걸음 밖까지 닿는 금빛 권경이 가장 강한 몬스터 둘을 내리친다', 'mk_kyokushin_jung'],
   ['mk_s9_sa', 'monk', 'sa', '수라문', '파천권', 'nova', { dmg: 74, cd: 6, radius: 2, hpCost: 0.03 }, '체력 3%를 바쳐 땅을 내리쳐 둘레 두 칸을 가른다', 'mk_pointburst_sa'],
-  ['dk_s9_jung', 'dokkaebi', 'jung', '개방', '항룡십팔장', 'line', { dmg: 80, cd: 4, depth: 7 }, '용이 뻗는 장풍이 앞의 일곱 칸을 휩쓴다', 'dk_goldhit_jung'],
+  ['dk_s9_jung', 'dokkaebi', 'jung', '개방', '항룡십팔장', 'strike', { dmg: 64, cd: 4.5, radius: 2, range: 6 }, '용이 뻗는 장풍이 몬스터가 몰린 곳 둘레 두 칸을 휩쓴다', 'dk_goldhit_jung'],
   ['dk_s9_sa', 'dokkaebi', 'sa', '만독문', '독장', 'strike', { dmg: 52, cd: 4, radius: 2, count: 2, range: 6, slow: 2, curse: 4 }, '독안개 손바닥이 두 곳을 덮어 몬스터를 느리게 하고 받는 피해를 늘린다', 'dk_hamstring_sa'],
   ['m_s9_jung', 'mage', 'jung', '곤륜파', '운뢰', 'strike', { dmg: 56, cd: 4, radius: 1, count: 3, range: 7, stun: 0.5 }, '구름 속 벼락이 세 곳에 떨어져 잠시 기절시킨다', 'm_chain_jung'],
   ['m_s9_sa', 'mage', 'sa', '마교', '혈우', 'strike', { dmg: 60, cd: 5, radius: 3, count: 1, range: 7, strongest: true, drain: 0.004 }, '가장 강한 몬스터 둘레 세 칸에 핏빛 비가 내려 기운을 빨아들인다', 'm_seonsim_sa'],
@@ -3476,7 +3476,7 @@ export const SECT9 = {};
   ['md_s9_sa', 'magus', 'sa', '귀곡', '강시술', 'strike', { dmg: 80, cd: 4, radius: 1, count: 2, range: 7, strongest: true }, '강시를 일으켜 가장 강한 몬스터 둘을 물어뜯게 한다', 'md_bust_sa'],
   ['cl_s9_jung', 'celestial', 'jung', '곤륜', '선인강림', 'nova', { dmg: 66, cd: 7, radius: 3 }, '선인의 기운이 내려앉아 둘레 세 칸을 정화한다', 'cl_crowfire_jung'],
   ['cl_s9_sa', 'celestial', 'sa', '천마신교', '천마강림', 'nova', { dmg: 80, cd: 7, radius: 3, hpCost: 0.05 }, '체력 5%를 바쳐 천마의 마기를 내려 둘레 세 칸을 짓누른다', 'cl_snake_sa'],
-  ['a_s9_jung', 'archer', 'jung', '낙일궁', '낙일시', 'line', { dmg: 90, cd: 5, depth: 8 }, '해를 떨어뜨린다는 한 발이 앞의 여덟 칸을 꿰뚫는다', 'a_whirl_jung'],
+  ['a_s9_jung', 'archer', 'jung', '낙일궁', '낙일시', 'strike', { dmg: 96, cd: 5, radius: 2, count: 1, range: 8, strongest: true }, '해를 떨어뜨린다는 한 발이 금빛 고리에서 내리꽂혀 가장 강한 몬스터 둘레 두 칸을 친다', 'a_whirl_jung'],
   ['a_s9_sa', 'archer', 'sa', '혈궁', '귀영시', 'strike', { dmg: 50, cd: 4, radius: 3, count: 1, range: 7 }, '귀신 화살이 비처럼 쏟아져 둘레 세 칸을 덮는다', 'a_inferno_sa'],
 ].forEach(([id, cls, side, sect, name, kind, st, line, alt]) => {
   const a = SKILLS[alt];
@@ -3484,3 +3484,18 @@ export const SECT9 = {};
     desc: `${sect}의 9차 절기. ${line}` };
   SECT9[id] = { cls, side, sect };
 });
+// 문파 절기 그림 (2026-12-12 후보판 cand_01~11 의 1순위, 약한 것은 차선): 연 원본 그림 (fx) 에 tint (CSS 필터) 로 문파 빛깔
+{
+  const PINK = 'sepia(1) saturate(4) hue-rotate(285deg) brightness(1.15)', GOLD = 'sepia(1) saturate(3.2) hue-rotate(-12deg) brightness(1.2)', BLOOD = DERIVE_TINT.sa;
+  const LOOK = {
+    w_s9_jung: ['k_w_howl', PINK], w_s9_sa: ['k_r_pilgeom'], r_s9_jung: ['k_l_burst'], r_s9_sa: ['k_r_bunhon', BLOOD],
+    l_s9_jung: ['k_cl_bagua'], l_s9_sa: ['xe_arrow_r'], rp_s9_jung: ['k_rp_wind'], rp_s9_sa: ['k_m_chaos'],
+    mk_s9_jung: ['k_u_mk_palm', GOLD], mk_s9_sa: ['xt_palm'], dk_s9_jung: ['g_roaring_dragon'], dk_s9_sa: ['y_hyeoldok'],
+    m_s9_jung: ['k_p_thunderbomb'], m_s9_sa: ['rx_bloodbeam'], p_s9_jung: ['y_seongi'], p_s9_sa: ['k_u_cl_losshit'],
+    md_s9_jung: ['k_p_cheonseon'], md_s9_sa: ['k_rp_inferno'], cl_s9_jung: ['k_p_saint'], cl_s9_sa: ['k_x_cl_crow_cast'],
+    a_s9_jung: ['k_a_chasearrow'], a_s9_sa: ['o_a_hwasalbi', BLOOD],
+  };
+  for (const [id, [fx, tint, k]] of Object.entries(LOOK)) { SKILLS[id].fx = fx; if (tint) SKILLS[id].tint = tint; if (k) SKILLS[id].fxk = k; }
+  // 줄 기술은 한 칸짜리 그림이 날아가 작았다: 9차 절기답게 두 칸 넘게
+  Object.assign(SKILLS.l_s9_sa, { flyTiles: 2 });
+}
