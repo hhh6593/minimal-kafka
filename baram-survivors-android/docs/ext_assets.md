@@ -99,3 +99,21 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 | fx_oga_ninja (Katana_Pixel) | Ninja Throwing Items Kit, CC0 | https://opengameart.org/content/ninja-throwing-items-kit-32x32 | 어검술, 혈마검륜 칼 |
 | more/spring-vfx (springvfxpack.zip, 20250519bloomingSakura-Sheet 앞 10칸) | Spring VFX Pack, Gabriel "tiopalada" Lima, CC0 (팩 안 README.html) | OpenGameArt (tiopalada) | 화산파 이십사수매화검법 꽃잎 sx_sakura (꽃송이 칸은 뺌) |
 | more/kenney-particle (smoke_01·02·04·05·07, spark_01) | Particle Pack, Kenney, CC0 (팩 안 License.txt) | (위 표) | 사파 오의 검은 마기 연기, 붉은 불씨 |
+
+### 9차 문파 절기 22개 (tools/collab_fx.py sx_*, tools/fx_ext_sheets.py xs_*)
+
+2026-12-12 사용자 "이런 겹치는 상황 안 나오게 잘 검토해": 절기마다 다른 기술, 격, 레이드 기믹, 이스터에그가 쓰지 않는 제 그림만 쓴다 (남의 그림을 물들인 것도 겹침으로 친다).
+라이선스 문구를 팩 안 파일이나 받아 둔 출처 페이지에서 직접 확인한 팩만 썼다.
+
+| 팩 (GEAR_DIR/ext_cc0/) | 제목, 만든 이, 라이선스 | 출처 | 쓰는 곳 |
+|---|---|---|---|
+| more/free-pixel-fx-codemanu (01·03·04·07·08·10·12·13·14·16·17·18·20) | Free Pixel FX, CodeManu, 퍼블릭 도메인 (팩 안 README.txt) | itch.io CodeManu | 운룡 구름, 영사장 독기, 백보 기 모음, 항룡 장풍, 태극 원, 백보 고리, 구음 내상, 혈하 소용돌이, 만천 표창, 사양 지는 해, 합마공 독기, 탈명 넋불, 만천 독 |
+| more/explosion-effects-and-more (Explosion21) | Explosion effects and more, Soluna Software (CC0) | (위 표) | 후예사일 떨어지는 해 |
+| more/earth-impact (x/1, x/5) | Earth Impact, Cethiel, CC0 | (위 표) | 구음백골조 내리찍은 금, 석병팔진 돌 |
+| more/elemental-weapons (Nature·Fire·Blood·Ice) | Elemental Weapons, Cethiel, CC0 | (위 표) | 만고 독시, 후예 해살, 규화침 바늘, 만천 비수, 태극 창 |
+| more/arcane (01·03·04·05) | Arcane Magic Effect, Cethiel, CC0 | (위 표) | 천마 마기·군림보, 강시 넋, 만고 고독 터짐 |
+| more/cosmic-time (4) | Cosmic Time Magic Effect, Cethiel, CC0 | (위 표) | 항룡 금빛 충격 고리 |
+| more/pixel-art-sword-slash | Pixel art sword slash effect, tbbk, CC0 (출처 페이지 라이선스 그림 cc0) | https://opengameart.org/content/pixel-art-sword-slash-effect | 구음백골조 할큄 |
+| more/kenney-particle (light_03) | Particle Pack, Kenney, CC0 | (위 표) | 불광보조 부처 빛 |
+| ext_df/xoxd (p1355_1·4·5·6·8, p1365_3·4·7) | 사용자가 상호 사용허락을 받아 가져온 효과 GIF (git 밖) | 사용자 전달 | 혈하 창·핏자국, 탈명 혼, 혈도 칼날, 소요 기둥, 벽력 폭발·갈래, 오뢰 법진 |
+| (연 자체) o_w_heukryong, y_suhyo, rx_skyring | 연 원본 중 쓰지 않던 그림 | 원작 | 천마 검은 급류, 사양 붉은 찌르기, 규화침 터짐 |

@@ -14885,13 +14885,14 @@ function sxStepIn(p, range) {
   if (s) tkMoveHero(s[0], s[1]);
   return e;
 }
-// 만천화우의 암기 (사용자 2026-12-12 "묵마수리검의 수리검이나 표창 같은 이펙트로 여러 암기가 날아가는 느낌"): 돌며 나는 십자 수리검
-// (맹독표창의 표창 o_r_venomstar), 쿠나이 모양 비수 (묵마수리검'쇄 o_r_swaestar, 왼쪽을 향한 그림), 날아가는 비침 (o_r_swaefly, 오른쪽)
+// 만천화우의 암기 (사용자 2026-12-12 "묵마수리검의 수리검이나 표창 같은 이펙트로 여러 암기가 날아가는 느낌"): 돌며 나는 네 날 표창 (sx_phantom)과
+// 곧게 꽂히는 은빛 비수 (sx_kunai, 오른쪽을 향한 그림). (같은 날 "겹치는 상황 안 나오게": 맹독표창·묵마수리검의 그림은 그 기술들에게 돌려줌)
 const SX_ANGI = [
-  { id: 'o_r_venomstar', k: 0.62, o: { path: { k: 'line', h: 0, n: 1, spinV: 22, turn: false } } },
-  { id: 'o_r_swaestar', k: 0.7, o: { rotOff: Math.PI } },
-  { id: 'o_r_swaefly', k: 0.6, o: { rotOff: 0 } },
+  { id: 'sx_phantom', k: 0.75, o: { path: { k: 'line', h: 0, n: 1, spinV: 22, turn: false } } },
+  { id: 'sx_kunai', k: 0.9, o: { rotOff: 0 } },
 ];
+// 강시진의 강시 색 (사용자 2026-12-12 "강시는 색상이라도 좀 변경해줘 구분이 안돼"): 푸른 바다 산송장을 창백한 녹색 시체빛으로, 혈강시는 핏빛으로
+const GANGSI_TINT = 'sepia(1) saturate(3) hue-rotate(70deg) brightness(1.05)', GANGSI_BLOOD = 'sepia(1) saturate(7) hue-rotate(-50deg) brightness(0.8)';
 const SECT_KINDS = {
   // 화산 이십사수매화검법: 스물네 번 찌르고(맞은 몬스터마다 꽃잎이 쌓임), 매화만리향 — 꽃잎만큼 매화가 터진다
   sx_maehwa({ st, def, fxid, smite }) {
@@ -15001,9 +15002,8 @@ const SECT_KINDS = {
       if (G.dead || e.hp <= 0) return;
       const d = tdist(e, p), k = 1 + (def.far || 0.1) * d, dx = Math.sign(e.tx - p.tx), dy = Math.sign(e.ty - p.ty);
       streak(p.x, p.y - 22, dx, dy, Math.max(1, Math.round(d)));
-      // (백 걸음 밖까지 날아가는 금빛 장인: 손바닥 기운이 곧게 날아가 박힌다)
-      addFx(def.fx3 || fxid, p.x, p.y - 30, { mv: [e.x - p.x, e.y - p.y - 4, 0.18], scale: 1.3 });
-      later(0.18, () => fxOnArea(fxFitFall(fxid, 3, 'bb'), e));
+      // (보이지 않는 권경: 날아가는 그림 없이 바람 줄기만 스치고, 닿은 자리에서 흰 고리가 터진다)
+      later(0.12, () => fxOnArea(fxFit(fxid, 3, 'bb'), e));
       G.shake = Math.max(G.shake, 0.2);
       meleeImpact(3);
       smite(e, st.dmg * k, [dx, dy]);
@@ -15021,11 +15021,10 @@ const SECT_KINDS = {
     const strain = skill.hangN >= 3, k = strain ? 1.3 : 1;
     if (strain) { p.hp = Math.max(1, p.hp - p.maxHp * 0.04); floatText(p.x, p.y - 70, '반동', '#ff8a6a'); }
     const [dx, dy] = best, len = depth * TILE, fly = 0.3, sx = p.tx, sy = p.ty, sc = def.fxScale || 1, rot = Math.atan2(dy, dx) + Math.PI / 2;
-    // (포효하는 용이 앞에 크게 솟고, 그 기운이 줄을 따라 뻗는다)
-    // (사용자 2026-12-12 "청룡마룡창이랑 똑같은 거 아니야?": 푸른 물 용은 청룡과 겹쳐서, 금빛으로 물들인 용 기운 + 손바닥 장풍이 터지는 장법으로)
-    addFx(fxid, p.x + dx * TILE * 1.6, p.y - 40 + dy * TILE * 1.6, { scale: sc, must: true });
-    if (def.fx2) later(0.12, () => fxAt(fxSquare(def.fx2, 3, 'hr'), p.x + dx * TILE * 2, p.y - 20 + dy * TILE * 2));
-    addFx(fxid, p.x + dx * TILE * 0.5, p.y - 26 + dy * TILE * 0.5, { mv: [dx * len, dy * len, fly], rot, scale: sc * 0.5 });
+    // (사용자 2026-12-12 "청룡마룡창이랑 똑같은 거 아니야?", "합마공이랑 겹치는 거 아니야?": 용 그림과 손바닥 그림은 다른 기술의 것이라,
+    //  손 앞에서 금빛 충격 고리가 터지고 소용돌이치는 금빛 장풍이 줄을 따라 뻗었다 되돌아온다)
+    if (def.fx2) fxAt(fxSquare(def.fx2, 2, 'hr'), p.x + dx * TILE, p.y - 24 + dy * TILE, { must: true });
+    addFx(fxid, p.x + dx * TILE * 0.5, p.y - 26 + dy * TILE * 0.5, { mv: [dx * len, dy * len, fly], rot, scale: sc * 1.4 });
     for (const e of onTiles(sxRow(sx, sy, dx, dy, depth, 1))) later(fly * Math.min(1, sxDist(e, sx, sy) / depth), () => {
       if (e.hp <= 0) return;
       smite(e, st.dmg * k, [dx, dy]);
@@ -15033,7 +15032,8 @@ const SECT_KINDS = {
     });
     meleeImpact(2);
     later(fly + 0.1, () => {
-      addFx(fxid, (sx + dx * depth) * TILE + TILE / 2, (sy + dy * depth) * TILE + TILE - 30, { mv: [-dx * len, -dy * len, fly], rot: rot + Math.PI, scale: sc * 0.75, alpha: 0.8 });
+      if (def.fx2) fxAt(fxSquare(def.fx2, 1.6, 'hr2'), (sx + dx * depth) * TILE + TILE / 2, (sy + dy * depth) * TILE + TILE - 30);
+      addFx(fxid, (sx + dx * depth) * TILE + TILE / 2, (sy + dy * depth) * TILE + TILE - 30, { mv: [-dx * len, -dy * len, fly], rot: rot + Math.PI, scale: sc * 1.1, alpha: 0.8 });
       for (const e of onTiles(sxRow(sx, sy, dx, dy, depth, 1))) later(fly * Math.max(0, depth - sxDist(e, sx, sy)) / depth, () => { if (e.hp > 0) smite(e, st.dmg * 0.5 * k); });
     });
   },
@@ -15093,7 +15093,7 @@ const SECT_KINDS = {
     const [dx, dy] = best, len = depth * TILE, fly = 0.22, k = (1 + 0.06 * n) * (full ? 1.6 : 1);
     for (const w of full ? [-1, 0, 1] : [0]) {
       const ox = dy * w, oy = dx * w;
-      addFx(fxid, p.x + (dx * 0.5 + ox) * TILE, p.y - 24 + (dy * 0.5 + oy) * TILE, { mv: [dx * len, dy * len, fly], rot: Math.atan2(dy, dx) + Math.PI / 2, scale: def.fxScale || 0.9 });
+      addFx(fxid, p.x + (dx * 0.5 + ox) * TILE, p.y - 24 + (dy * 0.5 + oy) * TILE, { mv: [dx * len, dy * len, fly], rot: Math.atan2(dy, dx), scale: def.fxScale || 0.9 });
       const hit = onTiles(sxRow(p.tx + ox, p.ty + oy, dx, dy, depth)).sort((a, b) => sxDist(a, p.tx, p.ty) - sxDist(b, p.tx, p.ty));
       hit.forEach((e, i) => later(fly * Math.min(1, sxDist(e, p.tx, p.ty) / depth), () => {
         if (e.hp <= 0) return;
@@ -15242,7 +15242,8 @@ const SECT_KINDS = {
     floatText(p.x, p.y - 70, '합마공', '#bfe39a');
     later(crouch, () => {
       if (G.dead) return;
-      fxAt(fxSquare(fxid, R * 2 + 1, 'hm'), 0, -24, { follow: true });
+      // (사용자 2026-12-12 "항룡십팔장이랑 합마공 겹치는 거 아니야?": 손바닥 장풍은 항룡에게 두고, 합마공은 웅크린 몸에서 독기가 둥글게 터져 퍼진다)
+      fxAt(fxSquare(fxid, R, 'hm'), 0, -24, { follow: true, alpha: 0.6 });
       shock(p.x, p.y - 4, R + 0.5, '190,230,150');
       meleeImpact(3);
       for (const e of around(p.tx, p.ty, R)) {
@@ -15252,7 +15253,7 @@ const SECT_KINDS = {
       }
       tkNear(p.tx, p.ty, st.range).slice(0, def.snakes || 3).forEach((e, i) => {
         const fly = 0.25 + 0.04 * tdist(e, p);
-        later(i * 0.06, () => sxShoot(def.fx2, p, e, fly, 0.8, { path: projPath({ sp: 6, path: 'home', h: 1.2 }, e) }));
+        later(i * 0.06, () => sxShoot(def.fx2, p, e, fly, 0.9, { rotOff: -1.1, path: projPath({ sp: 6, path: 'home', h: 1.2 }, e) }));
         later(i * 0.06 + fly, () => { if (e.hp > 0) { smite(e, st.dmg * 0.6); tkAfflict(e, def); } });
       });
     });
@@ -15320,10 +15321,10 @@ const SECT_KINDS = {
       if (made >= n) break;
       const x = p.tx + dx, y = p.ty + dy;
       if (!free(x, y) || (G.war && !G.war.raid && !War.open(x, y))) continue;
-      const a = { m, ally: true, scale: 1, t: 0, life: st.duration || 8, dmg: st.dmg * (blood ? 1.5 : 1), face: 1, phase: 0, cd: 0, atk: 0, hp: 1, flash: 0, mdx: 0, mdy: 1 };
+      const a = { m, ally: true, tint: blood ? GANGSI_BLOOD : GANGSI_TINT, scale: 1, t: 0, life: st.duration || 8, dmg: st.dmg * (blood ? 1.5 : 1), face: 1, phase: 0, cd: 0, atk: 0, hp: 1, flash: 0, mdx: 0, mdy: 1 };
       place(a, x, y);
-      // (땅을 뚫고 솟는 뼈 손: 강시 한 칸 크기로)
-      addFx(fxid, a.x, a.y - 16, { scale: 0.22 });
+      // (강시가 일어설 때 솟는 푸르죽죽한 넋: 강시 한 칸 크기로)
+      addFx(fxid, a.x, a.y - 24, { scale: 0.55 });
       G.allies.push(a);
       made++;
     }
@@ -15377,7 +15378,7 @@ const SECT_KINDS = {
     if (n < 4) {
       foes.slice(0, 5).forEach((e, i) => {
         const fly = 0.08 + 0.025 * tdist(e, p);
-        later(i * 0.07, () => sxShoot(fxid, p, e, fly, 0.55, { rot: true }));
+        later(i * 0.07, () => sxShoot(fxid, p, e, fly, 0.9, { rotOff: 0 }));
         later(i * 0.07 + fly, () => { if (e.hp <= 0) return; smite(e, st.dmg * 0.5); e.gu = Math.min(9, (e.gu || 0) + 1); e.guT = G.t + 8; applyStatus(e, 'poison', 3); watch(e); });
       });
       return;
@@ -15386,7 +15387,7 @@ const SECT_KINDS = {
     if (!best) { skill.mango = 3; return 0.25; }
     const [dx, dy] = best, sx = p.tx, sy = p.ty, fly = 0.25;
     floatText(p.x, p.y - 70, '만고독시', '#9be36a');
-    addFx(def.fx3 || fxid, p.x + dx * TILE * 0.5, p.y - 24 + dy * TILE * 0.5, { mv: [dx * depth * TILE, dy * depth * TILE, fly], rot: Math.atan2(dy, dx) + Math.PI / 2, scale: 1 });
+    addFx(def.fx3 || fxid, p.x + dx * TILE * 0.5, p.y - 24 + dy * TILE * 0.5, { mv: [dx * depth * TILE, dy * depth * TILE, fly], rot: Math.atan2(dy, dx), scale: 1.8 });
     for (const e of onTiles(sxRow(sx, sy, dx, dy, depth))) later(fly * Math.min(1, sxDist(e, sx, sy) / depth), () => {
       if (e.hp <= 0) return;
       const g = e.gu || 0;
@@ -29004,7 +29005,9 @@ function render(now) {
       continue;
     }
     if (b.ally) {
+      monsterTint = b.tint || null; // (강시진의 강시: 시체빛·핏빛으로 몬스터와 구분)
       drawMonster(b, b.x, b.y, 1, Math.min(1, (b.life - b.t) * 2) * 0.85);
+      monsterTint = null;
       continue;
     }
     const s = b.scale;
@@ -29022,7 +29025,8 @@ function render(now) {
     const lx = (b.lunge > 0 ? Math.sign(p.x - b.x) * 3 : 0) + (b.kdx || 0) * kk + wob;
     const ly = (b.lunge > 0 ? Math.sign(p.y - b.y) * 3 : 0) + (b.kdy || 0) * kk;
     // The treasure-bearer in gold, from a tinted copy made once.
-    monsterTint = b.flee ? GOLD_TINT : G.stage.abyss ? (b.kind && b.kind !== 'minion' ? ABYSS_LEAD_TINT : ABYSS_TINT) : null;
+    // (b.tint: 제 색을 가진 것 — 강시진의 강시는 몬스터와 구분되게 시체빛·핏빛)
+    monsterTint = b.tint ? b.tint : b.flee ? GOLD_TINT : G.stage.abyss ? (b.kind && b.kind !== 'minion' ? ABYSS_LEAD_TINT : ABYSS_TINT) : null;
     if (b.wb && War.drawWb(b, lx, ly)) { /* 「쟁」's world boss: its form's own sheet (war.js, worldboss.js) */ }
     else if (b.beast) drawBeast(b, 1, lx, ly, 0.62 * s);
     else drawMonster(b, b.x + lx, b.y + ly, s);

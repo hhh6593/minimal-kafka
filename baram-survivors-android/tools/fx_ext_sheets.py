@@ -80,6 +80,15 @@ SPECS = {
     'xt_firegod': ('yeon:kyeog_god_of_fire', (8, 24), None, 300, '연 화신의 불바퀴 (도깨비 염라화륜)'),
     'xt_windslash': ('yeon:reaper_windslash_cast', None, None, 245, '연 푸른 바람 칼날 (차사 귀풍참)'),
     'xt_wraith': ('yeon:reaper_redemption_cast', None, None, 200, '연 원혼이 솟는 보랏빛 문 (차사 저승개문)'),
+    # ---- 9차 문파 절기 (2026-12-12, 사용자 "이런 겹치는 상황 안 나오게 잘 검토해"): 다른 기술이 쓰지 않는 그림만, 절기마다 하나씩
+    'xs_bloodspear': ('ext_df/xoxd/p1355_1.gif', None, 60, 150, '붉은 불꽃 창 (혈교 혈하창)'),
+    'xs_bloodcut': ('ext_df/xoxd/p1355_5.gif', (1, 15), 50, 150, '검붉은 칼날 베기 (혈도문 혈도대법)'),
+    'xs_soulorb': ('ext_df/xoxd/p1355_4.gif', None, 60, 130, '검은 혼 구슬과 금빛 고리 (살막 탈명추혼)'),
+    'xs_pinkpillar': ('ext_df/xoxd/p1355_6.gif', None, 55, 150, '분홍 소용돌이 기둥 (성수파 소요삼소산)'),
+    'xs_bloodsmear': ('ext_df/xoxd/p1355_8.gif', None, 70, 150, '검붉은 핏자국 (혈교 혈하창의 피의 강)'),
+    'xs_thundercircle': ('ext_df/xoxd/p1365_4.gif', None, 50, 150, '푸른 법진에서 솟는 벼락 (종남파 오뢰정법)'),
+    'xs_thunderblast': ('ext_df/xoxd/p1365_3.gif', None, 55, 170, '검푸른 벼락 폭발 (벽력당 벽력뇌공)'),
+    'xs_thundercrack': ('ext_df/xoxd/p1365_7.gif', None, 50, 130, '푸른 벼락 갈래 (벽력당 벽력뇌공의 연쇄)'),
 }
 # 색 돌리기 (색상 이동 0..1, 채도 배): 직업의 빛깔로.
 HUE = {

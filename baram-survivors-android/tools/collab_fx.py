@@ -723,6 +723,70 @@ def build_all(gear):
     # (사용자 2026-12-12 "벚꽃잎 모션에 바람 이펙트는 쓰지 마", "너무 화려한 벚꽃은 쓰지 마": 꽃송이가 피는 칸과 거품 칸은 뺌)
     sak = grid(os.path.join(MO, 'spring-vfx/x/20250519bloomingSakura-Sheet.png'), 5, 8)[:10]
     out['sx_sakura'] = fit(sak, 150, up=2.0), 80, False, {}
+    # 점창 후예사일의 떨어지는 해 (Explosion21, explosion-effects-and-more, CC0): 둥근 불덩이가 부풀었다 사그라듦
+    # (사용자 2026-12-12 "이런 겹치는 상황 안 나오게": 다른 기술이 쓰는 성광 폭발 xt_holylight 대신)
+    sun = [black_to_alpha(a, 1.2) for a in grid(os.path.join(MO, 'explosion-effects-and-more/Explosion21.png'), 4, 4)][:15]
+    out['sx_sun'] = fit(sun, 150, up=2.0), 60, False, {}
+    # 9차 문파 절기가 다른 기술과 그림을 나눠 쓰지 않게 (사용자 2026-12-12 "이런 겹치는 상황 안 나오게 잘 검토해"):
+    # Free Pixel FX (CodeManu, 퍼블릭 도메인, 팩 안 README.txt), 100px 칸
+    CM = lambda f, n: grid(os.path.join(MO, 'free-pixel-fx-codemanu/x', f), n, n)
+    out['sx_felring'] = fit(CM('17_felspell_spritesheet.png', 10)[::4], 150, up=2.0), 50, False, {}     # 백타산 합마공: 독기가 둥글게 터짐
+    out['sx_phantom'] = fit(CM('14_phantom_spritesheet.png', 8)[::2], 70, up=2.0), 40, False, {}       # 사천당가 만천화우: 흰 네 날 표창
+    out['sx_vortex'] = fit(CM('13_vortex_spritesheet.png', 8)[::2], 150, up=2.0), 50, False, {}        # 혈교 혈하창: 피의 강이 터지는 붉은 소용돌이
+    out['sx_nebula'] = fit(CM('12_nebula_spritesheet.png', 8)[::2], 130, up=2.0), 50, False, {}        # 흑풍쌍살 구음백골조: 안에서 터지는 흰 내상
+    out['sx_ring'] = fit(CM('10_weaponhit_spritesheet.png', 6), 150, up=2.0), 40, False, {}            # 소림 백보신권: 권경이 닿는 흰 고리
+    out['sx_dusk'] = fit(CM('16_sunburn_spritesheet.png', 8)[::2], 120, up=2.0), 50, False, {}         # 점창 사양무광: 지는 해
+    out['sx_midnight'] = fit(CM('18_midnight_spritesheet.png', 8)[::2], 110, up=2.0), 50, False, {}    # 살막 탈명추혼: 혼 표식의 푸른 넋불
+    # 제갈 석병팔진의 돌 (Earth Impact 5, CC0): 둥글게 놓이는 돌덩이들을 잿빛 돌색으로
+    ei = os.path.join(MO, 'earth-impact/x/5')
+    st = [gmap(black_to_alpha(png(os.path.join(ei, f)), 3.0), SILVER, True) for f in sorted(os.listdir(ei)) if f.endswith('.png')]
+    out['sx_stones'] = fit(st, 220, up=2.0), 70, False, {}
+    # 아미 불광보조의 부처 빛 (Particle Pack light_03, Kenney, CC0): 둥근 빛무리를 금빛으로 물들여, 천천히 돌며 부풀었다 잦아듦
+    # (5x Special Effects 는 출처 페이지 라이선스를 직접 확인하지 못해 쓰지 않음)
+    l3 = gmap(black_to_alpha(png(os.path.join(MO, 'kenney-particle/x/PNG/light_03.png')), 1.2), GOLD, True)
+    def _glow(i, n=12):
+        k = 0.55 + 0.45 * math.sin(math.pi * (i + 1) / (n + 1))
+        c = rot(l3, i * 6)
+        im = Image.fromarray(np.clip(c, 0, 255).astype(np.uint8), 'RGBA')
+        W = im.width
+        sm = im.resize((max(2, int(W * k)), max(2, int(W * k))), Image.LANCZOS)
+        z = Image.new('RGBA', (W, W)); z.paste(sm, ((W - sm.width) // 2, (W - sm.height) // 2))
+        return alpha(np.asarray(z).astype(np.float32), 0.6 + 0.4 * k)
+    out['sx_glow'] = fit([_glow(i) for i in range(12)], 150, up=1.0), 70, False, {}
+    # 남은 아홉 절기도 제 그림만 (2026-12-12 두 번째 검토: 청룡참 계열·파천권·마력파장·묵혈독·이타치와 겹치던 것):
+    # Elemental Weapons (Cethiel, CC0) 의 가는 화살 꼴 칸 (8번) 하나를 눕혀 날림. 오독문 만고독시는 풀빛 그대로, 점창 후예사일은 금빛 해살
+    ew = lambda el: [rot(c, -90) for c in mseq('more/elemental-weapons/x/' + el)[8:9]]
+    out['sx_gudart'] = fit(ew('Nature'), 90, up=2.0), 80, False, {}
+    out['sx_sunarrow'] = fit(shade(ew('Fire'), MGOLD), 110, up=2.0), 80, False, {}
+    # 오독문 고독이 터짐: Arcane 04 (Cethiel, CC0) 를 독빛으로
+    VEN = [(0, (10, 60, 10)), (0.5, (60, 170, 40)), (0.85, (160, 235, 90)), (1, (235, 255, 200))]
+    out['sx_guburst'] = fit(shade(mseq('more/arcane/x/04'), VEN), 150, up=2.0), 60, False, {}
+    # 천마신교 천마재림: 두르는 마기 (Arcane 01) 와 군림보 발밑 (Arcane 05) 을 검보랏빛으로
+    DARK = [(0, (8, 0, 14)), (0.5, (60, 10, 80)), (0.85, (150, 50, 170)), (1, (225, 170, 235))]
+    out['sx_magi'] = fit(shade(mseq('more/arcane/x/01'), DARK), 150, up=2.0), 70, False, {}
+    out['sx_gunrim'] = fit(shade(mseq('more/arcane/x/05'), DARK), 150, up=2.0), 60, False, {}
+    # 배교 강시진: 강시가 일어설 때 솟는 넋 (Arcane 03) 을 푸르죽죽한 빛으로
+    GHO = [(0, (10, 40, 30)), (0.5, (60, 150, 120)), (0.85, (150, 230, 190)), (1, (235, 255, 245))]
+    out['sx_wisp'] = fit(shade(mseq('more/arcane/x/03'), GHO), 130, up=2.0), 70, False, {}
+    # 흑풍쌍살 구음백골조의 할큄: Pixel art sword slash (tbbk, CC0) 흰 초승달 칼기
+    out['sx_rake'] = fit(grid(os.path.join(MO, 'pixel-art-sword-slash/pixel_art_sword_slash_sprites.png'), 3, 3), 130, up=3.0), 50, False, {}
+    # 개방 항룡십팔장: 곧게 뻗는 장풍 (CodeManu 07 firespin, 퍼블릭 도메인) 과 끝의 충격 고리 (Cosmic Time 4, CC0) 를 금빛으로
+    out['sx_jangpung'] = fit(shade(CM('7_firespin_spritesheet.png', 8)[::2], MGOLD), 120, up=2.0), 40, False, {}
+    out['sx_goldshock'] = fit(shade(mseq('more/cosmic-time/x/4'), MGOLD), 170, up=2.0), 70, False, {}
+    # 일월신교 규화침의 붉은 바늘 (Elemental Weapons Blood 8번), 사천당가 만천화우의 비수 (Ice 8번을 은빛으로), 무당 태극창의 되찌르는 창 (Ice 3번 창날을 흰 물빛으로, 세운 채)
+    out['sx_needle'] = fit(ew('Blood'), 80, up=2.0), 80, False, {}
+    out['sx_kunai'] = fit(shade(ew('Ice'), SILVER), 70, up=2.0), 80, False, {}
+    out['sx_taespear'] = fit(shade(mseq('more/elemental-weapons/x/Ice')[3:4], MOON), 150, up=3.0), 80, False, {}
+    # 무당 태극창의 받아내는 원 (CodeManu 08 protectioncircle 을 은빛으로), 소림 백보신권의 기 모음 (04 casting), 곤륜 운룡대팔식의 구름 (01 magicspell 을 흰 물빛으로)
+    out['sx_taegeuk'] = fit(shade(CM('8_protectioncircle_spritesheet.png', 8)[::2], SILVER), 150, up=2.0), 50, False, {}
+    out['sx_gi'] = fit(shade(CM('4_casting_spritesheet.png', 9)[::2], MGOLD), 110, up=2.0), 40, False, {}
+    out['sx_cloud'] = fit([alpha(c, 0.6) for c in shade(CM('1_magicspell_spritesheet.png', 9)[::2], MOON)], 110, up=2.0), 40, False, {}  # (여덟 번 내리꽂히는 자리마다 깔려 옅게)
+    # 백타산 영사장의 뱀처럼 휘는 독기 (03 bluefire 를 독빛으로), 사천당가 만천화우의 독이 터짐 (20 magicbubbles 를 독빛으로)
+    out['sx_snakefire'] = fit(shade(CM('3_bluefire_spritesheet.png', 8)[::2], VEN), 80, up=2.0), 40, False, {}
+    out['sx_dokbubble'] = fit(shade(CM('20_magicbubbles_spritesheet.png', 8)[::2], VEN), 110, up=2.0), 40, False, {}
+    # 구음백골조가 붙잡아 내리찍은 자리의 금 (Earth Impact 1, CC0) 을 뼛빛으로
+    ei1 = os.path.join(MO, 'earth-impact/x/1')
+    out['sx_bonecrack'] = fit([gmap(black_to_alpha(png(os.path.join(ei1, f)), 3.0), SILVER, True) for f in sorted(os.listdir(ei1), key=nat) if f.endswith('.png')], 150, up=2.0), 70, False, {}
     return out
 
 
