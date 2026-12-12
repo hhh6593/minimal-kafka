@@ -1123,7 +1123,7 @@
   #story-card p { margin: 0 0 8px; opacity: 0; animation: scin .8s ease-out forwards; }
   #story-card .sc-tap { margin-top: 10px; color: #806848; }
   @keyframes scin { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-  #tip-card { position: fixed; top: 46px; left: 50%; transform: translateX(-50%); z-index: 12; max-width: min(86vw, 460px); background: rgba(24,16,6,.9); border: 2px solid #c8a050; border-radius: 4px; padding: 4px 10px; color: #fff4d8; font: 11px/15px G9, monospace; text-align: center; animation: rpop .3s ease-out; }
+  #tip-card { position: fixed; bottom: max(96px, 24%); left: calc((100% - var(--side, 0px)) / 2); transform: translateX(-50%); z-index: 12; pointer-events: none; max-width: min(86vw, 460px); background: rgba(24,16,6,.9); border: 2px solid #c8a050; border-radius: 4px; padding: 4px 10px; color: #fff4d8; font: 11px/15px G9, monospace; text-align: center; animation: rpop .3s ease-out; }
   #tip-card b { color: #ffd060; margin-right: 4px; } #tip-card small { display: block; color: #b09870; font-size: 9px; }
   #tip-card[hidden] { display: none; }
   .sc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 2px; }

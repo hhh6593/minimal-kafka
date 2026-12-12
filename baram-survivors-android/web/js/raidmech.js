@@ -215,7 +215,29 @@ export const RAID_MECH = {
 // the middle rungs a spread, and from the high ones towers. No DPS check, adds nor tether; their blows × MECH.light.
 const OLD_THEME = { raid_boar: 'earth', raid_tiger: 'earth', raid_goblin: 'earth', raid_hydra: 'fire', raid_sorcerer: 'dark', raid_sea: 'water', raid_fire: 'fire',
   raid_wukong: 'wind', raid_musin: 'blade', raid_brit: 'dark', raid_varuna: 'water', raid_agni: 'fire', raid_airavata: 'sky', raid_gwoe: 'earth' };
+// (2차 개편 2026-12-12: 예전 레이드 14개가 모두 '대격·회오리·표식·기둥' 한 벌이었다. 보스마다 제 기믹, 세 단계, 소프트 광폭화 이름)
+const OLD_TL = {
+  raid_boar: [[Z('멧돼지 돌진', 3.4, 'lines', { n: 2, line: '꿀꿀! 들이받는다!' }), Z('엄니 휘두르기', 3.4, 'half')], [Z('땅 구르기', 3.4, 'inout', { line: '발을 구른다!' })], [Z('멧돼지 돌진', 3, 'lines', { n: 3 })], '성난 멧돼지'],
+  raid_tiger: [[Z('산군의 할퀴기', 3.4, 'half', { line: '어흥!' }), Z('산군의 도약', 3.4, 'lines', { n: 2 })], [Z('산군의 포효', 3.4, 'inout', { line: '산이 운다!' })], [Z('산군의 할퀴기', 3, 'half')], '산의 분노'],
+  raid_goblin: [[Z('방망이 내려찍기', 3.4, 'half', { line: '뚝딱!' }), SP('도깨비불', 4.2, { n: 3, line: '불 받아라!' })], [Z('도깨비 분신', 3.6, 'clones', { n: 2, line: '나도 나, 저것도 나!' })], [Z('방망이 회오리', 3.2, 'inout')], '도깨비 난장'],
+  raid_hydra: [[Z('세 갈래 불길', 3.4, 'lines', { n: 3, line: '세 머리가 함께 뿜는다!' }), Z('꼬리 휘두르기', 3.4, 'half')], [PO('독 웅덩이', 3, { n: 2, line: '독이 고인다…' })], [Z('세 머리 회오리', 3.2, 'inout')], '세 머리의 격노'],
+  raid_sorcerer: [[Z('흑마술 일식', 4.6, 'lit', { n: 3, line: '빛을 거둔다!' }), SP('저주 표식', 4.2, { n: 3 })], [Z('그림자 분신', 3.8, 'clones', { n: 3, line: '그림자들아!' })], [Z('어둠의 반쪽', 3.2, 'half')], '흑마술 폭주'],
+  raid_sea: [[Z('해일', 3.4, 'half', { line: '바다가 일어선다!' }), Z('소용돌이', 3.4, 'inout')], [PO('물방울 감옥', 3, { n: 2 }), TW('파도 기둥', 4.4, { n: 3 })], [Z('해일', 3, 'half'), SP('물보라', 4, { n: 3 })], '바다의 분노'],
+  raid_fire: [[TW('화령의 불기둥', 4.6, { n: 3, line: '불기둥에 몸을 던져라!' }), Z('불의 회오리', 3.4, 'outin')], [PO('불바다', 3, { n: 3, line: '땅이 끓는다!' })], [Z('불의 반쪽', 3, 'half'), SP('불씨', 4, { n: 3 })], '화령 폭발'],
+  raid_wukong: [[Z('분신술', 3.8, 'clones', { n: 3, line: '털 한 올이 나 하나!' }), Z('여의봉 돌진', 3.4, 'lines', { n: 3 })], [Z('근두운 회오리', 3.2, 'inout', { line: '구름을 타고 돈다!' }), BU('여의봉 내려치기', 3.2)], [SP('금고아 표식', 4, { n: 4 }), Z('분신술', 3.4, 'clones', { n: 4 })], '대성의 난동'],
+  raid_musin: [[Z('여섯 칼 춤', 3.6, 'arms', { line: '칼 여섯이 돈다!' }), Z('발도 일섬', 3.4, 'lines', { n: 3 })], [BU('무신의 일격', 3.2, { line: '너부터 벤다!' }), TW('무신의 기둥', 4.4, { n: 3 })], [Z('여섯 칼 춤', 3.2, 'arms', { step: 0.55 }), SP('검기', 4, { n: 4 })], '무신 각성'],
+  raid_gwoe: [[Z('진묘수의 발굽', 3.4, 'half', { line: '무덤을 지킨다!' }), TW('수호 기둥', 4.6, { n: 4 })], [Z('땅 가르기', 3.4, 'lines', { n: 3 }), KN('무덤의 울림', 3.6)], [Z('진묘수의 발굽', 3, 'half'), SP('봉인 표식', 4, { n: 4 })], '무덤의 저주'],
+  raid_varuna: [[KN('바다의 밀치기', 3.6, { line: '물러가라!' }), PO('조수 웅덩이', 3, { n: 3 })], [Z('해일', 3.4, 'half'), ST('물의 그물', 4.2, { on: 'raider', line: '그물에 모여라!' })], [KN('바다의 밀치기', 3.2), Z('조수 회오리', 3.2, 'outin')], '대해의 심판'],
+  raid_brit: [[Z('가뭄의 일식', 4.6, 'lit', { n: 3, line: '물을 삼켰다. 빛도 삼킨다!' }), PO('독 웅덩이', 3, { n: 3 })], [Z('똬리', 3.4, 'outin', { line: '조인다!' }), SP('비늘 표식', 4.2, { n: 4 })], [Z('가뭄의 일식', 4.2, 'lit', { n: 2 }), BU('독니', 3)], '가뭄의 끝'],
+  raid_agni: [[TW('아그니의 불기둥', 4.6, { n: 4, line: '불을 받들어라!' }), PO('불바다', 3, { n: 3 })], [SP('불의 낙인', 4.2, { n: 4 }), BU('화염 주먹', 3.2)], [SH('불의 고리', 3, { R: 11, line: '불이 너희를 조인다!' }), Z('불의 회오리', 3.2, 'inout')], '불의 신'],
+  raid_airavata: [[Z('코끼리 돌진', 3.4, 'lines', { n: 3, line: '하늘 코끼리가 달린다!' }), KN('천둥 발굽', 3.6)], [TW('하늘의 기둥', 4.4, { n: 4 }), BU('상아 찌르기', 3.2)], [Z('코끼리 돌진', 3, 'lines', { n: 4 }), SP('번개 표식', 4, { n: 4 })], '천상의 진노'],
+};
 function oldTimeline(st) {
+  const o = OLD_TL[st.id];
+  if (o) {
+    const [p1, p2, p3, enrage] = o;
+    return { theme: OLD_THEME[st.id] || 'earth', gap: [13, 11, 9.5], first: 7, light: true, enrage, P: [p1, [...p2, ...p1], [...p3, ...p2, ...p1]] };
+  }
   const n = st.boss && st.boss.name ? st.boss.name : '보스', lv = st.level || 1;
   const a = [Z(`${n}의 대격`, 3.4, 'half'), Z(`${n}의 회오리`, 3.4, 'inout')];
   if (lv >= 9) a.push(SP(`${n}의 표식`, 4.2, { n: 3 }));
@@ -246,6 +268,7 @@ const HINTS = {
   tether: '사슬로 묶인 이와 멀리 떨어져 사슬을 끊으세요',
   pools: '핏물이 점점 번집니다. 밟지 마세요',
   shrink: '가장자리가 좁혀 옵니다. 안쪽으로',
+  raidwide: '피할 수 없는 공대 전체 피해입니다. 체력을 채워 두고, 이어 오는 강타에 대비하세요',
 };
 
 // The raid leader's call on each (the raid is seen to read it), and what a raider says as it moves to it.
@@ -256,7 +279,7 @@ const CALLS = {
   spread: ['표식 받은 사람 흩어져요!', '보라 원 서로 떨어져요!'], stack: ['금빛 고리로 다 모여요!', '모여서 나눠 맞아요!'], tower: ['탑 하나씩 들어가요!', '탑 비우면 다 죽어요!'],
   buster: ['탱 쪽에서 떨어져요!', '방패 일격 온다!'], dps: ['보호막 딜 몰아요!', '보호막 깨요 전부 딜!'], adds: ['권속부터 잡아요!', '표시된 놈 먼저!'],
   knock: ['보스 붙어요, 밀려나요!', '넉백! 가장자리 조심!'], pull: ['끌려가요, 바로 나와요!'], devour: ['끌려간 뒤 밖에서 모여요!'], tether: ['사슬 끊어요, 멀리!'],
-  pools: ['핏물 밟지 마요!'], shrink: ['가장자리 좁혀 와요, 안으로!'],
+  pools: ['핏물 밟지 마요!'], shrink: ['가장자리 좁혀 와요, 안으로!'], raidwide: ['전체 피해 와요, 힐 준비!', '피 채워요, 광역 와요!'],
 };
 const SAYS = ['갑니다!', '자리 잡아요', '피해요!', '들어가요!', '빠질게요!', '확인!'];
 
@@ -269,10 +292,30 @@ function W() { return G().war; }
 function timelineOf() {
   const g = G(), st = g.stage, d = RAID_MECH[st.id];
   if (d) {
-    if (d.floors) return g.towerSt ? d.floors[g.floor || 0] || null : d.lord;
-    return d;
+    if (d.floors) return tierTimeline(g.towerSt ? d.floors[g.floor || 0] || null : d.lord);
+    return tierTimeline(d);
   }
-  return st.raid && OLD_THEME[st.id] ? oldTimeline(st) : null;
+  return st.raid && OLD_THEME[st.id] ? tierTimeline(oldTimeline(st)) : null;
+}
+// 레이드 난이도 (2차 개편, FF/WoW식): 영웅부터 두 번째 단계 뒤로 공대 전체 피해(힐 점검)가 끼고, 신화의 마지막 단계는 장판과 표식이 한꺼번에
+// (with: 두 기믹을 동시에), 그 단계의 탑과 밀치기도 겹친다. tier: 'hero'|'myth'인 항목은 그 난이도부터.
+const DIFF_RANK = { normal: 0, hero: 1, myth: 2 };
+const RW_NAME = { fire: '불바다', earth: '대지 진동', wind: '폭풍의 숨', maw: '굶주린 포효', chaos: '혼돈의 파동', blade: '칼바람', dark: '어둠의 물결', blood: '피의 홍수',
+  water: '해일', hell: '지옥불 분출', sky: '천벌', igye: '차원 붕괴', venom: '독무' };
+function tierTimeline(tl) {
+  if (!tl) return tl;
+  const rank = DIFF_RANK[(A.raidDiff && A.raidDiff().id) || 'normal'] || 0, last = tl.P.length - 1;
+  const P = tl.P.map((ph, i) => {
+    const a = ph.filter(d => !d.tier || DIFF_RANK[d.tier] <= rank);
+    if (rank >= 1 && (i >= 1 || last === 0)) a.push({ t: 'raidwide', name: RW_NAME[tl.theme] || '공대 강타', cast: 3.4, share: 0.16 + 0.04 * rank, bleed: rank >= 2 });
+    if (rank >= 2 && i === last) {
+      const z = a.find(d => d.t === 'zone' && !d.with), sp = a.find(d => d.t === 'spread'), tw = a.find(d => d.t === 'tower'), kn = a.find(d => d.t === 'knock' || d.t === 'zone' && d !== z);
+      if (z && sp) a.push({ ...z, name: `${z.name}과 ${sp.name}`, with: [{ ...sp, cast: z.cast }] });
+      if (tw && kn && kn.t === 'knock') a.push({ ...kn, name: `${kn.name}과 ${tw.name}`, with: [{ ...tw, cast: kn.cast + 1.2 }] });
+    }
+    return a;
+  });
+  return { ...tl, P, gap: tl.gap };
 }
 function S() { return G().mech; }
 // The raiders: the party in a raid; in 「쟁」 (월드 보스) every guild's fighters about the boss (A.mechCrowd)
@@ -325,7 +368,8 @@ function tick(b, dt) {
   const fn = typeof window !== 'undefined' && window.__mechForce;
   if (fn && !s.list.length) { const fd = s.tl.P.flat().find(d => d.name === fn); window.__mechForce = null; if (fd) { cast(s, b, fd); return true; } }
   if (t < s.next || s.list.some(m => m.hold)) return false;
-  if (g.dead) { s.next = t + 1; return false; }
+  // (2차 개편: 영웅이 쓰러져 있는 동안 보스가 기믹을 멈췄고, 마지막 부활 뒤로는 끝까지 아무것도 안 했다. 이제 계속 시전하고,
+  //  영웅을 노리는 기믹은 공격대원에게로)
   const list = s.tl.P[s.ph];
   if (s.ph > 0 && s.i >= list.length && list.length > 1) s.i = 1; // (a later phase's first, its transition, comes once; the rest rotate)
   let def = list[s.i % list.length];
@@ -333,22 +377,36 @@ function tick(b, dt) {
   // (a DPS check, adds or the closing dark: once a phase — while a shield stands the raid's blows go into it, not the boss)
   s.once = s.once || new Set();
   for (let k = 0; k < list.length && ONCE.has(def.t) && s.once.has(def); k++) { def = list[s.i % list.length]; s.i++; }
-  if (ONCE.has(def.t)) { if (s.once.has(def)) { s.next = t + 2; return false; } s.once.add(def); }
-  cast(s, b, def);
-  return true;
+  if (ONCE.has(def.t) && s.once.has(def)) { s.next = t + 2; return false; }
+  if (g.dead) {
+    if (def.t === 'tether' && def.to !== 'raider') { s.next = t + 1; return false; }
+    if (def.on === 'hero') def = { ...def, on: 'raider' };
+  }
+  // (딜 체크가 다른 보호막과 겹쳐 시전이 안 되면 그 단계의 딜 체크가 영영 빠졌다: 시전이 된 뒤에만 '한 번' 처리, 안 되면 곧 다시)
+  const ok = cast(s, b, def);
+  if (ONCE.has(def.t)) { if (ok) s.once.add(def); else s.i--; }
+  return ok;
 }
 function cast(s, b, def) {
   const g = G(), t = g.t, M = MAKERS[def.t];
-  if (!M) { s.next = t + 2; return; }
+  if (!M) { s.next = t + 2; return false; }
   const m = M(def, b, s);
-  if (!m) { s.next = t + 2; return; }
+  if (!m) { s.next = t + 2; return false; }
   m.def = def; m.name = def.name; m.t0 = t;
   m.at = m.at || t + def.cast;
   // (the boss stands casting until its blow is cast: a run of zones until the last, a DPS check its whole length, a tether or adds their cast)
   s.cast = { name: def.name, t0: t, at: m.busyTo || t + def.cast, kind: def.t, shield: m.shield || null };
   s.castN++;
   s.list.push(m);
-  s.next = (m.end || m.at) + s.tl.gap[Math.min(s.tl.gap.length - 1, s.ph)] * (g.enraged ? 0.8 : 1);
+  // (with: 함께 오는 기믹 — 신화의 장판과 표식, 밀치기와 탑. 따로 그려지고 따로 맞는다)
+  for (const d of def.with || []) {
+    const M2 = MAKERS[d.t], m2 = M2 && M2(d, b, s);
+    if (!m2) continue;
+    m2.def = d; m2.name = d.name; m2.t0 = t; m2.at = m2.at || t + d.cast;
+    s.list.push(m2);
+    m.end = Math.max(m.end || m.at, m2.end || m2.at);
+  }
+  s.next = (m.end || m.at) + s.tl.gap[Math.min(s.tl.gap.length - 1, s.ph)] * (g.enraged ? 0.8 : 1) * (A.raidDiff ? A.raidDiff().gap : 1);
   s.stat.n++;
   (s.stat.kinds = s.stat.kinds || {})[def.t] = ((s.stat.kinds || {})[def.t] || 0) + 1;
   // the cast: its name on the bar, a banner, the boss's words
@@ -366,6 +424,7 @@ function cast(s, b, def) {
   // (「쟁」's world boss: its form's own effect, worldboss.js wbFx — fx_burst, fx_swirl — at its feet; it was never played)
   if (def.fx && s.tl.wb !== undefined) (s.wbfx = s.wbfx || []).push({ ph: s.tl.wb, seg: def.fx, t0: t, x: b.x, y: b.y });
   if (k === 'dps' || k === 'shrink') A.roar(b, g.phase || 1, true);
+  return true;
 }
 function hint(def) {
   const k = def.t === 'zone' ? def.shape : def.t, pr = A.progress();
@@ -545,7 +604,7 @@ MAKERS.zone = (def, b, s) => {
   } else if (def.shape === 'inout' || def.shape === 'outin') {
     const r = 3 + foot, inner = zone(circleT(bx, by, r), 0), outer = zone(ringT(bx, by, r, 11), 0);
     const [z1, z2] = def.shape === 'inout' ? [inner, outer] : [outer, inner];
-    z1.at = at; z2.at = at + 1.7;
+    z1.at = at; z2.at = at + Math.max(2.1, (3 + foot) * 0.3 + 0.9); // (2차 개편: 1.7초는 공격대가 큰 보스 발밑을 빠져나오기에 짧아 둘째 판정이 늘 맞았다)
     m.zones.push(z1, z2);
   } else if (def.shape === 'lines') {
     // charges across the floor: 3 wide, through the raid, each at its own angle, one after another (it runs each)
@@ -747,7 +806,13 @@ MAKERS.buster = (def, b, s) => {
     m.done = true;
     const alive = tgt === g.player ? !g.dead : !tgt.dead && tgt.hp > 0;
     if (!alive) return;
-    hurt(tgt, isHero(tgt) ? MECH.buster : MECH.busterMate, 'buster');
+    // 탱커 교대 (2차 개편, FF/WoW식): 탱커 강타는 20초 동안 남는 '약화'를 쌓는다 (한 겹마다 다음 강타 +60%). 두 겹이면 다른 탱커가
+    // 도발해 받아가야 한다 (war.js의 탱커가 그렇게 하고, 영웅이 두 겹이면 경고)
+    const now = G().t, n = tgt.mVulnT > now ? tgt.mVuln || 0 : 0;
+    hurt(tgt, (isHero(tgt) ? MECH.buster : MECH.busterMate) * (1 + 0.6 * n), 'buster');
+    tgt.mVuln = n + 1; tgt.mVulnT = now + 20;
+    A.floatText(tgt.x, tgt.y - 64, `약화 ${n + 1}겹`, n ? '#ff5050' : '#ffb060', true);
+    if (isHero(tgt) && n + 1 >= 2) A.banner('약화 두 겹! 다음 강타 전에 다른 탱커에게 보스를 넘겨라');
     if (isHero(tgt)) noteHero(s, 'buster');
     for (const o of bodies()) if (o !== tgt && near(o, tgt.tx, tgt.ty, r)) { hurt(o, MECH.busterSplash, 'buster'); if (isHero(o)) noteHero(s, 'busterSplash'); }
     A.shake(0.35);
@@ -757,6 +822,27 @@ MAKERS.buster = (def, b, s) => {
   m.cost = (x, y, body, all) => (body !== tgt && inR(tgt.tx, tgt.ty, x, y, r) ? 8 : body === tgt ? countIn(all || bodies(), body, x, y, r) * 2 : 0);
   m.draw = ctx => { if (tgt === g.player ? !g.dead : !tgt.dead) ringK(ctx, tgt.x, tgt.y, r, 'danger', prog(m), { old: s.theme.rgb, fill: true, strong: true, accent: s.theme.rgb }); };
   m.over = ctx => { if (tgt === g.player ? !g.dead : !tgt.dead) iconOver(ctx, tgt, '#ff4030', 'buster'); };
+  return m;
+};
+
+// 공대 전체 피해 (2차 개편, FF/WoW의 레이드와이드): 피할 수 없다. 체력을 채워 두고 버티는 힐 점검 (신화는 이어서 3초 출혈)
+MAKERS.raidwide = (def, b, s) => {
+  const g = G(), at = g.t + def.cast, share = def.share || 0.18;
+  const m = base({ kind: 'raidwide', at, hits: 0 });
+  m.end = at + (def.bleed ? 3 : 0);
+  m.tick = () => {
+    const t = G().t;
+    if (!m.hits && t >= at) {
+      m.hits = 1;
+      raidWide(share, 'raidwide');
+      A.shake(0.45);
+      if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y - 10, { scale: 1.6, must: true, mech: true, anchor: 'bottom' });
+      A.floatText(g.player.x, g.player.y - 90, def.name, `rgb(${s.theme.rgb})`, true);
+    }
+    if (def.bleed && m.hits && m.hits < 4 && t >= at + m.hits) { m.hits++; raidWide(share * 0.15, 'raidwide'); }
+    if (t >= m.end && m.hits) m.done = true;
+  };
+  m.draw = ctx => { if (G().t < at) ringK(ctx, b.x, b.y, 12, 'danger', prog(m), { old: s.theme.rgb }); };
   return m;
 };
 

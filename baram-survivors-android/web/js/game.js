@@ -1974,7 +1974,9 @@ function raidInfo(r) {
     <div class="mons"><img src="${monFace((namedMonster(r.boss) || r.boss).id)}" alt=""></div>
     <div class="party">${meName(chosenClass.name)} Lv ${start}부터, 공격대 25명${party.length ? `, 내 다른 직업: ${party.slice(0, 4).join(', ')}` : ''}</div>
     <div class="party raid-roles">역할 ${Object.entries(War.ROLES).map(([id, x]) => `<button data-rrole="${id}" title="${x.desc}" style="font:11px G9,sans-serif;padding:0 5px;margin:0 1px;border:1px solid ${id === role ? '#c08a10' : '#8a7050'};background:${id === role ? '#ffe9a8' : '#f4e6c4'};color:${id === role ? '#7a3a00' : '#4a3a28'}${roles.includes(id) ? '' : ';opacity:0.7'}">${x.name}</button>`).join('')} <small>, 보상 등급은 역할별 기여로</small></div>
-    <div class="boss">난이도 ${raidStars(r)}, 보상 ${RAID_GEAR[r.id].pow}등급 세트, ${won(120 * r.level)}, 레이드주화 ${10 * r.level + (r.gwoe ? 30 : 0)}</div>
+    <div class="party raid-diff">난이도 ${Object.values(RAID_DIFF).map(D => { const on = raidDiffPick(r.id) === D.id, ok = raidDiffOpen(r.id, D.id); return `<button data-rdiff="${D.id}" ${ok ? '' : 'disabled'} style="font:11px G9,sans-serif;padding:0 6px;margin:0 1px;border:1px solid ${on ? D.color : '#8a7050'};background:${on ? '#ffe9a8' : '#f4e6c4'};color:${D.color};${ok ? '' : 'opacity:0.45'}">${D.name}${raidWeekFirst(r.id, D.id) && D.id !== 'normal' && ok ? ' ★' : ''}</button>`; }).join('')}
+      <small>${{ normal: '기본 세기', hero: '피해 1.3배, 기믹이 빨라지고 보스 체력 1.35배. 이번 주 첫 승리는 장비 한 점 더, 보상 1.6배', myth: '피해 1.6배, 기믹이 더 빨라지고 보스 체력 1.75배, 4분 30초에 최후의 격노. 이번 주 첫 승리는 장비 한 점 더, 보상 2.4배' }[raidDiffPick(r.id)]}${raidDiffOpen(r.id, 'hero') ? '' : ', 일반을 이기면 영웅이 열림'}${raidDiffOpen(r.id, 'hero') && !raidDiffOpen(r.id, 'myth') ? ', 영웅을 이기면 신화가 열림' : ''}</small></div>
+    <div class="boss">별 ${raidStars(r)}, 보상 ${RAID_GEAR[r.id].pow}등급 세트, ${won(120 * r.level)}, 레이드주화 ${10 * r.level + (r.gwoe ? 30 : 0)}</div>
     <div class="party raid-affix" style="color:#7a3a00">${raidAffixLine()}</div>${lootLine(r.id)}
     <div class="party" style="color:${combatPower(chosenClass) >= raidPower(r) ? '#1e6a10' : '#9a1800'}">권장 전투력 ${raidPower(r).toLocaleString()}, 내 전투력 ${combatPower(chosenClass).toLocaleString()}</div>
     <div class="party">${raidSet(r.id, chosenClass.id).map(([k, n]) => {
@@ -1982,6 +1984,9 @@ function raidInfo(r) {
       return `${{ weapon: '무기', armor: '갑옷', shield: '방패' }[k]} ${n}${owned ? '(보유)' : ''}`;
     }).join(', ')}</div>
     <div class="state">${raidOpen(r) ? '25인 공격대 레이드' : raidLock(r)}</div>`;
+  $('#stage-info').querySelectorAll('[data-rdiff]').forEach(b => {
+    b.onclick = () => { (settings.raidDiff = settings.raidDiff || {})[r.id] = b.dataset.rdiff; saveJson('bs_settings', settings); audio && audio.play('click'); raidInfo(r); };
+  });
   $('#stage-info').querySelectorAll('[data-rrole]').forEach(b => {
     b.onclick = () => { (settings.raidRoles = settings.raidRoles || {})[chosenClass.id] = b.dataset.rrole; saveJson('bs_settings', settings); raidInfo(r); };
   });
@@ -8153,12 +8158,27 @@ function keepBuild() {
 
 /** How hard a raid's boss strikes, by its rung: 0.58 for the first, 1 for 화령. */
 function raidK() {
-  return Math.min(1, 0.5 + G.level / 24);
+  // (2차 개편: 12레벨 뒤로는 모든 레이드가 같은 세기였다. 12 넘어 한 레벨마다 0.8%씩, 그리고 난이도 배율)
+  return Math.min(1, 0.5 + G.level / 24) * (1 + Math.max(0, G.level - 12) * 0.008) * raidDiff().dmg * (G.mythFury ? 1.5 : 1);
 }
+/** 레이드 난이도 (2차 개편 2026-12-12, FF/WoW식): 일반, 영웅(일반을 이기면), 신화(영웅을 이기면). 피해, 기믹 간격, 보스 체력, 보상.
+ *  난이도마다 주에 한 번 첫 승리는 덤 장비 한 점과 보상 배율 (그 뒤로는 일반 보상: 막지 않는다). 신화는 4:30에 최후의 격노. */
+const RAID_DIFF = {
+  normal: { id: 'normal', name: '일반', dmg: 1, gap: 1, hp: 1, pay: 1, color: '#4a3a28' },
+  hero: { id: 'hero', name: '영웅', dmg: 1.3, gap: 0.85, hp: 1.35, pay: 1.6, color: '#2a5aa8' },
+  myth: { id: 'myth', name: '신화', dmg: 1.6, gap: 0.72, hp: 1.75, pay: 2.4, color: '#9a1a6a', fury: 270 },
+};
+function raidDiff() { return RAID_DIFF[(G && G.raidDiff) || 'normal'] || RAID_DIFF.normal; }
+function raidDiffWon(id) { return ((progress.raidDiffWon || {})[id]) || {}; }
+function raidDiffOpen(id, k) { return k === 'normal' || QUERY.has('all') || (k === 'hero' ? !!(progress.raids || {})[id] : !!raidDiffWon(id).hero); }
+function raidDiffPick(id) { const k = (settings.raidDiff || {})[id] || 'normal'; return raidDiffOpen(id, k) ? k : 'normal'; }
+/** 이번 주 이 난이도의 첫 승리인지 (덤 보상). */
+function raidWeekFirst(id, k) { const L = progress.raidLock; return !(L && L.wk === gwoeWeek() && L.done && L.done[id + ':' + k]); }
+function raidWeekMark(id, k) { const wk = gwoeWeek(); if (!progress.raidLock || progress.raidLock.wk !== wk) progress.raidLock = { wk, done: {} }; progress.raidLock.done[id + ':' + k] = 1; }
 
 /** Difficulty as stars, for the raid list. */
 function raidStars(r) {
-  const n = Math.max(1, Math.min(5, Math.round(r.level / 2.4)));
+  const n = Math.max(1, Math.min(5, Math.round(r.level / 8.5))); // (2차 개편: 레벨 42까지라 /2.4는 25개 중 19개가 별 다섯)
   return '★'.repeat(n) + '☆'.repeat(5 - n);
 }
 
@@ -8175,6 +8195,7 @@ function raidStart(rec, id = G && G.cls ? G.cls.id : chosenClass && chosenClass.
 
 /** A raid: the hero starts grown (its build fitted to the start level), and the raid gathers. */
 function raidSetup() {
+  G.raidDiff = raidDiffPick(G.stage.id);
   const p = G.player, rec = best[G.cls.id];
   const start = raidStart(rec);
   p.lvl = start;
@@ -8572,6 +8593,13 @@ function bossBrain(b, dt, o) {
     emote('rage');
     banner(`${G.boss.name} 광폭화!`);
     b.dmg *= 1.3;
+  }
+  // 신화 난이도: 4분 30초의 최후의 격노 (모든 레이드 피해 1.5배, raidK) — 그 전에 끝내라
+  if (RW && !G.mythFury && raidDiff().fury && G.t > raidDiff().fury) {
+    G.mythFury = true;
+    banner(`${G.boss.name}: 최후의 격노! 30초 안에 쓰러뜨려라`);
+    bossSay('enrage');
+    G.shake = Math.max(G.shake, 0.5);
   }
   if (G.war && (G.war.raid || b.wb) && RaidMech.tick(b, dt)) return; // 레이드 기믹 (2026-12-05): its named casts (true while it casts; 「쟁」's world boss too)
   if (!b.wb && bossMove(b, dt)) return; // 보스 움직임 (2026-12-04): 도약·돌진·순간이동, 허점
@@ -12363,7 +12391,11 @@ function clearStage() {
     const set = raidSet(G.stage.id, G.cls.id).map(([kind, name]) => ({ kind, name, tier: raidTier(G.stage.id, G.cls.id, kind) }));
     const missing = set.filter(g => !b.includes(`${g.kind}:${g.tier}`)).sort(() => Math.random() - 0.5);
     const pool = missing.length ? missing : set.slice().sort(() => Math.random() - 0.5);
-    const got = pool.slice(0, G.level >= 7 ? 2 : 1);
+    const D = raidDiff(), wkFirst = raidWeekFirst(G.stage.id, D.id), extra = D.id !== 'normal' && wkFirst ? 1 : 0;
+    raidWeekMark(G.stage.id, D.id);
+    (progress.raidDiffWon = progress.raidDiffWon || {})[G.stage.id] = { ...raidDiffWon(G.stage.id), [D.id]: 1 };
+    if (D.id !== 'normal') later(1.8, () => banner(`${D.name} 난이도 승리!${extra ? ' 이번 주 첫 승리 덤' : ''}`));
+    const got = pool.slice(0, (G.level >= 7 ? 2 : 1) + extra);
     got.forEach((g, i) => G.drops.push({ x: p.x + (i ? 40 : -40), y: p.y + 24, kind: 'gear', gear: { kind: g.kind, tier: g.tier } }));
     const names = got.map(g => g.name).join(', ');
     say(`레이드 전용 장비가 떨어졌습니다: ${names}`, 'sys');
@@ -12376,7 +12408,8 @@ function clearStage() {
       G.drops.push({ x: p.x, y: p.y - 30, kind: 'gear', gear: { kind: 'weapon', tier: specialBase(ak, G.cls.id), sp: ak.id } });
       later(2.4, () => banner(`★ ${specialName(ak, G.cls.id)}`));
     }
-    G.gold += 120 * G.level;
+    G.gold += Math.round(120 * G.level * (wkFirst ? D.pay : 1));
+    if (extra) rollGearFind(null, 'raid'); // (영웅·신화의 주 첫 승리: 완성품 한 번 더)
     // 레이드주화 for the raid shop (in the smith's window).
     // 공대: paid at the end by the hero's tier (war.js raidEnd).
     const coins = 10 * G.level + (G.stage.gwoe ? 30 : 0);
@@ -26818,12 +26851,17 @@ function tipOnce(id, text) {
 const tipQueue = [];
 function tipShow() {
   let el = $('#tip-card');
-  if (!el) { el = document.createElement('div'); el.id = 'tip-card'; el.onclick = () => tipNext(); document.body.append(el); }
-  el.innerHTML = `<b>처음 안내</b> ${tipQueue[0]}<small>눌러서 닫기</small>`;
+  if (!el) { el = document.createElement('div'); el.id = 'tip-card'; document.body.append(el); }
+  // (The card lets every touch through to what lies under it: on the top row it sat over the town's
+  // 기술 and 사냥 buttons for 8 seconds a tip, and a tap there only turned to the next tip, so the
+  // buttons seemed not to answer. Any touch now closes it, and the touch still does its own job.)
+  el.innerHTML = `<b>처음 안내</b> ${tipQueue[0]}<small>아무 곳이나 누르면 닫힘</small>`;
+  el.shownAt = performance.now();
   el.hidden = false;
   clearTimeout(el.t);
   el.t = setTimeout(tipNext, 8000);
 }
+document.addEventListener('pointerdown', () => { const el = $('#tip-card'); if (el && !el.hidden && performance.now() - (el.shownAt || 0) > 600) tipNext(); }, { capture: true });
 function tipNext() {
   const el = $('#tip-card');
   tipQueue.shift();
@@ -31689,7 +31727,7 @@ window.__social = { news: Social.socialNews, state: Social.socialState, hero: So
 // The war lives in war.js; these are the hunt's own pieces it builds on (the hero, its spells,
 // the grid, the effects, the screens). Kept together here so the two files merge apart.
 const War = initWar({
-  G: () => G, setG: v => { G = v; }, M: () => M, Z: () => Z, VW: () => VW, VH: () => VH, VW0: () => VW0, VH0: () => VH0, worldToScreen, settings: () => settings, saveSettings: () => saveJson('bs_settings', settings),
+  G: () => G, raidDiff: () => raidDiff(), setG: v => { G = v; }, M: () => M, Z: () => Z, VW: () => VW, VH: () => VH, VW0: () => VW0, VH0: () => VH0, worldToScreen, settings: () => settings, saveSettings: () => saveJson('bs_settings', settings),
   progress: () => progress, best: () => best, audio: () => audio, chosenClass: () => chosenClass, setChosenClass: c => { chosenClass = c; },
   saveProgress: () => saveJson('bs_progress', progress),
   ctx, canvas, images, pic, occ, crowd, CLASSES, SKILLS, FX, SHOT_FX, MATS, GYEOK, SPECIAL, GEAR, plainList,
@@ -31734,7 +31772,7 @@ const Hunt = initHunt({
 
 // 레이드 기믹 (raidmech.js, 2026-12-05): the raid bosses' FF-style timelines — what it needs of the hunt's pieces.
 const RaidMech = initRaidMech({
-  G: () => G, banner, say, floatText, audio: () => audio, progress: () => progress, saveProgress: () => saveJson('bs_progress', progress), FX,
+  G: () => G, raidDiff: () => raidDiff(), banner, say, floatText, audio: () => audio, progress: () => progress, saveProgress: () => saveJson('bs_progress', progress), FX,
   bossLine: text => bossSay('line', text),
   fxOk: id => !!(id && M.fx[id]), fxBudget, addFx, fxSquare,
   roar: (b, ph, sig) => bossRoar(b, ph, sig),
@@ -31775,5 +31813,6 @@ window.__recDump = (lvl = 29) => CLASSES.map(c => { learnUpTo(c.id, lvl); const 
   return c.id + ' promo' + promoOf(c.id) + '\n  REC ' + ids.join(' ') + '\n  VAL ' + atk.map(id => id + ':' + skillVal(c.id, id).toFixed(0) + (ids.includes(id) ? '' : '(x)')).join(' '); }).join('\n'); // test
 window.__growTo = lvl => { const p = G.player; p.lvl = lvl; learnUpTo(G.cls.id, lvl); G.load = null; applyBuild(lvl); G.pendingLevels = 0; return G.skills.map(s => s.id + ':' + s.lv).join(' '); }; // test (고정 조건 시험)
 window.__promoAll = () => { for (const c of CLASSES) { const b = progress.byClass[c.id] = progress.byClass[c.id] || {}; for (const pr of PROMOS[c.id]) b[pr.at] = true; } delete progress.promoGate; return CLASSES.map(c => promoOf(c.id)).join(''); }; // test
+window.__tip = () => tipOnce('t' + Math.random(), '정복했습니다! 마을 대장간의 조합에서 모은 재료로 진품 장비를 만들 수 있습니다. 정복한 땅은 위험도를 올려 더 큰 보상을 노릴 수 있습니다.'); // test
 window.__atkList = c => Object.keys(SKILLS).filter(id => canLearn(c, id) && SKILLS[id].dmg > 0 && !isMend(SKILLS[id])); // test (기술 값 측정)
 window.__sideCmp = c => openSideCompare(CLASSES.find(x => x.id === c)); window.__loadoutWin = c => openLoadout(CLASSES.find(x => x.id === c)); // test (스크린샷)

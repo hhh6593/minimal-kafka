@@ -8584,6 +8584,11 @@ function thinkRaid(W, b) {
     // (Not while the hero tank's task is to take it back from a healer: that is the hero's.)
     const heroJob = W.tasks && W.tasks.cur && W.tasks.cur.kind === 'hold';
     if (!held && !heroJob && b.cd.c <= 0 && d2(b, boss) < 6) raidTaunt(W, b);
+    // 탱커 교대: 보스를 잡은 탱커(영웅 포함)의 약화가 두 겹이면, 약화 없는 탱커가 도발해 받아간다
+    else if (held && ag !== b && (ag.mVuln || 0) >= 2 && ag.mVulnT > G.t && !(b.mVulnT > G.t && b.mVuln >= 1) && b.cd.c <= 0 && d2(b, boss) < 7) {
+      raidTaunt(W, b);
+      talk(W, b, ['교대합니다!', '제가 받을게요!', '약화 빠질 때까지 쉬세요']);
+    }
     t = boss;
   }
   if (!t && order.kind === 'adds') {
@@ -8639,7 +8644,8 @@ function raidAggro() {
   const pool = [];
   for (const m of W.alive[0]) {
     if (m.hero) continue;
-    for (let i = 0; i < (m.role === 'tank' ? 6 : 1); i++) pool.push(m);
+    const worn = m.mVulnT > G.t && (m.mVuln || 0) >= 2; // (약화 두 겹인 탱커는 다음 차례에서 빠진다)
+    for (let i = 0; i < (m.role === 'tank' && !worn ? 6 : 1); i++) pool.push(m);
   }
   if (!G.dead && !(G.buffs.stealth > G.t)) for (let i = 0; i < (W.role === 'tank' ? 6 : 1); i++) pool.push(G.player);
   return pool.length ? pick(pool) : null;
@@ -9561,7 +9567,7 @@ function raidSpot(r0 = 4, r1 = 9) {
 function raidBossHp() {
   const G = A.G(), W = G.war;
   // (심연 개편: 피의 제단은 곁 섬을 오가는 만큼 덜; QA 2026-11-28: 사흉수·아수라·암흑왕은 최고 장비로도 절반이 시간 초과라 0.85 — data.js bossHpK)
-  return W.U * RAID_BOSS_U * (W.crowdK || 1) * (G.stage.bossHpK || 1) * raidRecHpK(W) * (A.mechHpK ? A.mechHpK() : 1);
+  return W.U * RAID_BOSS_U * (W.crowdK || 1) * (G.stage.bossHpK || 1) * raidRecHpK(W) * (A.mechHpK ? A.mechHpK() : 1) * (A.raidDiff ? A.raidDiff().hp : 1);
 }
 // (2026-11-30 권장 전투력: the boss's life by the hero's 전투력 against the raid's 권장 (items.js RAID_REC) — ×((권장 × at) / cp)^exp within lo…hi:
 //  at the 권장 ×0.75 (the floor), 10% under ×0.97, 20% under ×1.3, 30% under ×1.8. (exp 1.5·at 0.93 left the bots no gradient: 67% at the 권장
