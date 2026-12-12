@@ -3420,6 +3420,9 @@ for (const [cls, sides] of Object.entries(SIDE_DERIVE)) {
       const d = { ...b, cls, name, promo: Math.max(tier, b.promo || 0), pre: [base], derive: side, base, tint: DERIVE_TINT[side], fxk: (b.fxk || 1) * 1.1 };
       delete d.names; delete d.up; delete d.evolved; delete d.fxs; delete d.modern; delete d.yeon;
       d.fx = b.fxs ? b.fxs[b.fxs.length - 1] : b.fx;
+      // 그림 배치 (2026-12-12 사용자: 색만이 아니라 배치도 바꿔 파생답게): 정파는 펼침(좌우로 비스듬히 한 번 더)·여운(같은 자리에 크고 옅게 한 박자 늦게),
+      // 사파는 엇베기(뒤집힌 그림이 엇갈려 겹침)·연격(작아지며 세 번 거듭). 9차 파생은 둘 다. game.js deriveLay
+      d.lay = side === 'jung' ? ['fan', 'echo', 'fan echo'][i] : ['cross', 'stack', 'cross stack'][i];
       d.req = Math.max(b.req || 1, tier * 3);
       if (d.dmg) d.dmg = +(b.dmg * K.dmg).toFixed(1);
       if (d.cd) d.cd = +(b.cd * K.cd).toFixed(2);

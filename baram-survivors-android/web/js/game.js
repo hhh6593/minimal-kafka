@@ -13003,7 +13003,22 @@ function cast(skill, st) {
   if (!SH) audio.wantTicks(tickSet(skill.id));
   // (G.castId: whose blows these are, for the tests' share by skill — tally, later)
   const c0 = G.castId; G.castId = skill.id;
-  try { return inCastFx(() => castNow(skill, st)); } finally { G.castId = c0; }
+  const n0 = G.fxs.length;
+  try { return inCastFx(() => castNow(skill, st)); } finally { G.castId = c0; if (SKILLS[skill.id] && SKILLS[skill.id].lay) deriveLay(SKILLS[skill.id].lay, n0); }
+}
+/** 파생 기술의 그림 배치 (data.js d.lay): 바탕 기술의 연 그림을 그대로 쓰되, 시전 때 놓인 그림 둘까지를 진영의 수법대로 한 번 더 놓는다.
+ *  펼침과 여운은 맞는 범위 안에서 넓게, 엇베기와 연격은 한 자리에 거듭 (보이는 것 = 맞는 것: 자리는 그대로, 돌리고 뒤집고 겹칠 뿐). */
+function deriveLay(lay, n0) {
+  if (SH || G.fxs.length > 180 || (settings.calmFx && G.fxs.length > 90)) return;
+  const made = G.fxs.slice(n0).filter(f => !f.mv && !f.big && !f.follow).slice(0, 2);
+  const put = (f, o) => G.fxs.push({ ...f, uid: ++fxUid, ...o });
+  for (const f of made) {
+    const a = f.alpha || 1;
+    if (lay.includes('fan')) for (const s of [-1, 1]) put(f, { t: f.t - 0.05 - (s > 0 ? 0.05 : 0), rot: f.rot + s * 0.32, scale: f.scale * 0.9, alpha: a * 0.5 });
+    if (lay.includes('echo')) put(f, { t: f.t - 0.16, scale: f.scale * 1.18, alpha: a * 0.4 });
+    if (lay.includes('cross')) put(f, { t: f.t - 0.1, flip: !f.flip, rot: f.rot + 0.45, scale: f.scale * 0.88, alpha: a * 0.9 });
+    if (lay.includes('stack')) for (let i = 1; i <= 2; i++) put(f, { t: f.t - 0.09 * i, rot: f.rot + (i % 2 ? -0.25 : 0.25), scale: f.scale * (1 - 0.14 * i), alpha: a * (1 - 0.15 * i) });
+  }
 }
 function castNow(skill, st) {
   const def = SKILLS[skill.id];
@@ -21738,13 +21753,27 @@ function sideRider(e, dmg) {
         hurtEnemy(o, dmg * R.splash * x);
         if (++n >= R.n) break;
       }
-      if (e.hp > 0 && Math.random() < (K ? K.stun : R.stun)) applyStatus(e, 'stun', K ? K.stunSec : R.stunSec);
+      if (e.hp > 0 && Math.random() < (K ? K.stun : R.stun)) {
+        applyStatus(e, 'stun', K ? K.stunSec : R.stunSec);
+        // 정파의 기절: 머리 위에 금빛 고리가 돈다 (연 xt_halo, 정파 색)
+        if (!SH && M.fx.xt_halo && fxBudget('sideStun', 3)) fxOnBody('xt_halo', e, -(e.m ? e.m.h * (e.scale || 1) : 50) - 4, { scale: 0.32, alpha: 0.9 });
+      }
     }
     if (R.bleed && e.hp > 0) {
       applyStatus(e, 'bleed', R.bleed * x);
-      if (K && K.leech && G.player.hp > 0) { const p = G.player; p.hp = Math.min(p.maxHp, p.hp + Math.min(p.maxHp * 0.02, dmg * might() * K.leech) * healK()); }
+      // 사파의 출혈: 맞은 몸에 피가 듣는다 (연 g_nura_bleed)
+      if (!SH && M.fx.g_nura_bleed && fxBudget('sideBleed', 4)) fxOnBody('g_nura_bleed', e, -(e.m ? e.m.h * (e.scale || 1) * 0.5 : 24), { scale: 1.1 });
+      if (K && K.leech && G.player.hp > 0) {
+        const p = G.player; p.hp = Math.min(p.maxHp, p.hp + Math.min(p.maxHp * 0.02, dmg * might() * K.leech) * healK());
+        // 흡혈: 붉은 기운이 몸을 휘감아 든다 (연 k_a_bloodsuck), 1.2초에 한 번
+        if (!SH && M.fx.k_a_bloodsuck && !(G.leechFxT > G.t)) { G.leechFxT = G.t + 1.2; fxOnBody('k_a_bloodsuck', p, -22, { scale: 0.75, alpha: 0.85 }); }
+      }
       if (!e.kind && !e.war && e.hp < e.maxHp * R.exec) {
-        if (fxBudget('sideExec', 2)) floatText(e.x, e.y - 30, '처결', '#e03030');
+        if (fxBudget('sideExec', 2)) {
+          floatText(e.x, e.y - 30, '처결', '#e03030');
+          // 처결: 붉은 엇베기 (연 k_rp_deadly)
+          if (!SH && M.fx.k_rp_deadly) fxOn('k_rp_deadly', e, { scale: 1 });
+        }
         hurtEnemy(e, e.hp / Math.max(0.2, might()) * 2 + 1);
       }
     }
