@@ -282,6 +282,9 @@
   #town-quick .tq-h { flex: none; width: 28px; align-self: stretch; display: flex; align-items: center; justify-content: center; font: 10px G9, monospace; color: #ffd27a;
     background: rgba(20, 10, 4, 0.78); border: 1px solid rgba(255, 210, 122, 0.55); border-radius: 2px; }
   #town-quick .tq-row .btn { padding: 4px 7px; white-space: nowrap; }
+  /* (2차 점검, 사용자 "마을에서 기술 버튼 안 눌림": 두 글자 단추가 40x28로 가장 작아 살짝 빗나가면 뒤의 화면이 받았다. 최소 크기와 둘레의 닿는 자리를 넓힘) */
+  #town-quick .tq-row .btn { min-width: 48px; min-height: 30px; position: relative; touch-action: manipulation; }
+  #town-quick .tq-row .btn::after { content: ''; position: absolute; inset: -2px -2px; }
   #town-quick .tq-more { padding: 3px 0 0; border-top: 1px dashed rgba(244, 226, 192, 0.45); }
   #town-quick #tq-more-btn.on { border-color: #ffe080 #8a5a00 #8a5a00 #ffe080; }
   #town-quick #town-last { align-self: flex-start; }

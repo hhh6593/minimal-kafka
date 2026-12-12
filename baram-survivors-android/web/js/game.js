@@ -3999,7 +3999,7 @@ function tickStatus(e) {
     let d = 0;
     if (kind === 'poison') d = Math.min(e.maxHp * 0.012, base * 0.6) * s.k;
     else if (kind === 'venom') d = Math.min(e.maxHp * 0.025, base * 1.1) * s.k;
-    else if (kind === 'bleed') d = e.maxHp * 0.005 * s.n;
+    else if (kind === 'bleed') d = Math.min(e.maxHp * 0.005, base * 0.25) * s.n; // (2차 점검: 상한이 없어 정예·쟁 무사가 녹았다)
     else if (kind === 'burn') d = base * 0.5 * s.k;
     if (big) d = Math.min(d, base * 0.8);
     if (d > 0) dotHit(e, d, STATUS[kind].color);
@@ -13907,7 +13907,7 @@ function castNow(skill, st) {
   if (used) battleInfo('cast', null, () => `[${skillName(skill.id, skill.lv)}]을(를) 외웠습니다.`);
   if ((used || def.kind === 'heal') && window.__castLog) window.__castLog.push([skill.id, def.kind, +G.t.toFixed(2), Math.min(99, ...G.enemies.filter(e => e.hp > 0 && !e.ally && !(e.war && e.team === SIDE)).map(e => tdist(e, p)))]); // test: casts with no foe about
   if (used && (def.dmg || def.kind === 'nova')) G.lastHit = G.t;
-  if (used && def.derive === 'sa' && !SH) p.hp = Math.max(1, p.hp - p.maxHp * DERIVE_K.sa.hpCost); // 사파 파생: 피로 값을 치른다
+  if (used && def.derive === 'sa' && !SH) p.hp = Math.max(1, p.hp - p.maxHp * DERIVE_K.sa.hpCost * Math.min(1, (st.cd || 3) / 3)); // 사파 파생 (2차 점검: 짧은 쿨 기술이 초당 3.5%씩 깎였다, 쿨에 비례): 피로 값을 치른다
   if (used) {
     // (The field goes dark only under a 필살기 (castUlt): a plain skill comes round every few seconds,
     // and a dark sheet each time — 마도사's 광폭멸천강·광폭파장 did — read as the screen flickering.)
@@ -14917,7 +14917,24 @@ function sxShoot(id, p, e, fly, scale, o = {}) {
   const a = Math.atan2(e.y - 28 - fy, e.x - fx), rot = o.rotOff !== undefined ? a + o.rotOff : o.rot ? a + Math.PI / 2 : 0;
   addFx(id, fx, fy, { mv: [e.x - fx, e.y - 28 - fy, fly], scale, rot, path: o.path });
 }
+/** 집중 대상 (2차 점검 2026-12-12, 사용자 "규화참같이 여러 번 이동하며 치는 기술이 보스를 집중해야 할 때 포커싱이 풀려 잡몹을
+ *  계속 때림"): 보스·표적·레이드 우선 몬스터가 닿는 곳에 있으면 그것 (여러 번 뛰는 기술이 매 번 이것을 다시 고른다). */
+function focusFoe(range) {
+  const b = priorityIn(range);
+  return b && b.hp > 0 && tkFoe(b) ? b : null;
+}
+/** 같은 대상 둘레를 돌며 내려설 칸: i번째 뜀마다 다른 쪽 (여덟 방향을 세 칸씩 건너), 없으면 가장 가까운 곁. */
+function circleLand(e, i) {
+  const p = G.player;
+  for (let k = 0; k < 8; k++) {
+    const [dx, dy] = DIRS8[(i * 3 + k) % 8], x = e.tx + dx, y = e.ty + dy;
+    if ((x !== p.tx || y !== p.ty) && free(x, y) && !occ.has(key(x, y))) return [x, y];
+  }
+  return dashLand(e);
+}
 function sxStepIn(p, range) {
+  const f = focusFoe(range); // (보스가 닿는 곳에 있으면 곁의 잡몹보다 보스)
+  if (f) { if (tdist(f, p) > 1.5 && !steering()) { const s = dashLand(f); if (s) tkMoveHero(s[0], s[1]); } return f; }
   let e = tkNear(p.tx, p.ty, 1.5)[0];
   if (e) return e;
   e = dashFoe(range);
@@ -14955,7 +14972,7 @@ const SECT_KINDS = {
     later(n * gap + 0.2, () => {
       // 매화만리향: 맞은 몬스터마다 꽃잎이 흩어지고, 그 둘레 세 칸에 꽃잎이 내려앉는다 (화려한 꽃송이 없이 꽃잎만)
       if (def.fx2) {
-        fxAtTile(fxSquare(def.fx2, 4, 'mh'), cx, cy, { must: true });
+        fxAtTile(fxSquare(def.fx2, 3, 'mh'), cx, cy, { must: true }); // (3x3 판정에 맞춤)
         for (const t of petals.keys()) if (t.hp > 0) fxOn(def.fx2, t, { scale: 1.2 });
       }
       floatText(p.x, p.y - 70, '매화만리향', '#ffb6d9');
@@ -14974,7 +14991,8 @@ const SECT_KINDS = {
       const foes = tkNear(p.tx, p.ty, st.range).slice(0, 12);
       for (let i = 0; i < per && foes.length; i++) {
         // (두 손에서 부채꼴로 흩뿌려 하늘을 덮는다: 몸 둘레 반원에서 출발해 천천히 날아가 박힌다)
-        const e = foes[(i + w * 3) % foes.length], fly = 0.24 + 0.04 * tdist(e, p), wp = SX_ANGI[(i + w) % SX_ANGI.length];
+        const foc = i % 2 === 0 && focusFoe(st.range);
+        const e = foc || foes[(i + w * 3) % foes.length], fly = 0.24 + 0.04 * tdist(e, p), wp = SX_ANGI[(i + w) % SX_ANGI.length];
         const fa = -Math.PI * (0.1 + 0.8 * ((i + 0.5 * w) % per) / per), ox = Math.cos(fa) * 34, oy = Math.sin(fa) * 26;
         later(i * 0.03, () => sxShoot(M.fx[wp.id] ? wp.id : fxid, p, e, fly, wp.k, { ...wp.o, ox, oy, path: wp.o.path && { ...wp.o.path } }));
         later(i * 0.03 + fly, () => { if (e.hp <= 0) return; smite(e, st.dmg * def.k); got.set(e, (got.get(e) || 0) + 1); applyStatus(e, 'poison', 3); });
@@ -15010,12 +15028,13 @@ const SECT_KINDS = {
   },
   // 점창 사일검법 사양무광: 가장 지친 몬스터에게 달려들어 찌르고, 쓰러뜨리면 곧장 다음으로 (네 번까지)
   sx_sayang({ st, def, fxid, smite }) {
-    const p = G.player, pick = r => tkNear(p.tx, p.ty, r).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+    const p = G.player, pick = r => focusFoe(r) || tkNear(p.tx, p.ty, r).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
     const first = pick(st.range);
     if (!first) return 0.3;
     const step = (e, i) => {
       if (!e || G.dead || i >= (def.jumps || 4)) return;
-      if (!steering() && tdist(e, p) > 1.5) { const s = dashLand(e); if (s) tkMoveHero(s[0], s[1]); }
+      const foc = e === focusFoe(st.range + 2);
+      if (!steering() && (tdist(e, p) > 1.5 || (foc && i))) { const s = foc && i ? circleLand(e, i) : dashLand(e); if (s) tkMoveHero(s[0], s[1]); }
       faceFoe(e);
       p.inv = Math.max(p.inv || 0, 0.25);
       fxOn(fxid, e, { scale: 0.9 });
@@ -15024,7 +15043,7 @@ const SECT_KINDS = {
       if (!e.kind && !e.war && left < def.below) smite(e, e.maxHp * 4);
       else smite(e, st.dmg * (1 + (1 - left) * (e.kind ? 0.6 : 1)));
       later(0.06, () => {
-        if (e.hp > 0) return;
+        if (e.hp > 0) { if (foc) later(0.12, () => step(e, i + 1)); return; } // (보스: 쓰러지지 않아도 둘레를 돌며 계속 찌른다)
         if (def.fx2) fxOn(def.fx2, e, { scale: 0.7 });
         floatText(e.x, e.y - 44, '사양무광', '#ffb070');
         later(0.12, () => step(pick(4), i + 1));
@@ -15085,7 +15104,7 @@ const SECT_KINDS = {
     if (!foes.length) return 0.3;
     const pic = fxFit(fxid, ONE_TILES * 1.4, 'or');
     for (let i = 0; i < 5; i++) later(i * 0.16, () => {
-      const e = foes[i % foes.length];
+      const e = (i % 2 === 0 && focusFoe(st.range)) || foes[i % foes.length];
       if (!e || e.hp <= 0) return;
       fxOnArea(pic, e);
       G.shake = Math.max(G.shake, 0.06);
@@ -15100,7 +15119,8 @@ const SECT_KINDS = {
     const p = G.player, R = st.radius || 2;
     if (!tkNear(p.tx, p.ty, R + 2).length && p.hp >= p.maxHp * 0.9) return 0.4;
     const tx = p.tx, ty = p.ty, life = st.duration || 5, run = G;
-    tkLoopAt(fxSquare(fxid, R + 1, 'bg'), tx * TILE + TILE / 2, ty * TILE + TILE - 30, life, { alpha: 0.5 });
+    tkLoopAt(fxSquare(fxid, R * 2 + 1, 'bg'), // (이펙트=판정: 5x5를 치는데 3칸으로 그려졌다)
+      tx * TILE + TILE / 2, ty * TILE + TILE - 30, life, { alpha: 0.5 });
     G.buffs.shield = Math.max(G.buffs.shield || 0, G.t + (def.shieldT || 3));
     if (def.fx2) addFx(def.fx2, 0, -26, { follow: true, self: true });
     for (let k = 1; k <= Math.round(life / 0.5); k++) later(k * 0.5, () => {
@@ -15177,28 +15197,54 @@ const SECT_KINDS = {
       }
     });
   },
-  // 일월신교 규화침: 몬스터 사이를 네 번 순간이동하며 곁의 셋에 바늘을 박고, 잠시 뒤 박힌 바늘 수만큼 터진다
+  // 일월신교 규화침 (2차 점검 2026-12-12, 사용자 "만천화우에 비해 규화침이 너무 약하고 타격감도 덜함"): 사파의 암살 절기. 정파
+  // 만천화우가 넓게 덮는 비라면 규화침은 한 놈을 꿰뚫는다. 여섯 번 순간이동하며 (보스가 닿는 곳에 있으면 그 둘레를 돌며) 곁의 셋에 바늘을
+  // 박고, 잠시 뒤 박힌 바늘 수만큼 터지며, 가장 많이 박힌 하나의 혈을 마지막 일침이 찌른다.
   sx_gyuhwa({ st, def, fxid, smite }) {
-    const p = G.player;
+    const p = G.player, run = G;
     if (!tkNear(p.tx, p.ty, st.range).length) return 0.3;
-    const stuck = new Map(), hops = def.hops || 4;
-    p.inv = Math.max(p.inv || 0, hops * 0.14 + 0.2);
-    for (let h = 0; h < hops; h++) later(h * 0.14, () => {
-      if (G.dead) return;
+    const stuck = new Map(), hops = def.hops || 6, gap = 0.12;
+    p.inv = Math.max(p.inv || 0, hops * gap + 0.25);
+    for (let h = 0; h < hops; h++) later(h * gap, () => {
+      if (G !== run || G.dead) return;
       const foes = tkNear(p.tx, p.ty, st.range);
       if (!foes.length) return;
-      const t = foes[(h * 2) % foes.length];
-      if (!steering()) { const s = dashLand(t); if (s) { if (def.fx3) addFx(def.fx3, p.x, p.y - 26, { scale: 0.6 }); tkMoveHero(s[0], s[1]); } }
-      for (const e of tkNear(p.tx, p.ty, 3).slice(0, 3)) {
+      const foc = focusFoe(st.range + 1), t = foc || foes[(h * 2) % foes.length];
+      if (!steering()) { const s = foc ? circleLand(t, h) : dashLand(t); if (s) tkMoveHero(s[0], s[1]); }
+      faceFoe(t);
+      G.shake = Math.max(G.shake, 0.08);
+      if (!SH && fxBudget('gyuhwaS', 3)) audio.play('hit', 'strike', 1, 0.55 + 0.05 * h);
+      const near3 = tkNear(p.tx, p.ty, 3).slice(0, 3);
+      if (foc && !near3.includes(foc)) near3.unshift(foc), near3.length = Math.min(3, near3.length);
+      for (const e of near3) {
         // (붉은 실을 단 수놓는 바늘: 가늘고 긴 비침 둘이 겹쳐 꽂힌다)
-        const fly = 0.12 + 0.03 * tdist(e, p);
-        sxShoot(fxid, p, e, fly, 1.0, { rotOff: 0, oy: -6 });
-        later(0.04, () => sxShoot(fxid, p, e, fly, 0.9, { rotOff: 0, oy: 6 }));
-        later(fly, () => { if (e.hp <= 0) return; smite(e, st.dmg * 0.15); stuck.set(e, (stuck.get(e) || 0) + 1); });
+        const fly = 0.1 + 0.025 * tdist(e, p);
+        sxShoot(fxid, p, e, fly, 1.05, { rotOff: 0, oy: -6 });
+        later(0.03, () => sxShoot(fxid, p, e, fly, 0.95, { rotOff: 0, oy: 6 }));
+        later(fly, () => { if (e.hp <= 0) return; smite(e, st.dmg * (e === foc ? 0.3 : 0.18)); stuck.set(e, (stuck.get(e) || 0) + (e === foc ? 2 : 1)); });
       }
     });
-    later(hops * 0.14 + 0.9, () => {
-      for (const [e, n] of stuck) if (e.hp > 0) { if (def.fx2) fxOn(def.fx2, e, { scale: 0.5 + 0.1 * Math.min(4, n) }); smite(e, st.dmg * 0.35 * n); }
+    later(hops * gap + 0.55, () => {
+      if (G !== run) return;
+      let top = null, tn = 0;
+      for (const [e, n] of stuck) {
+        if (e.hp <= 0) continue;
+        if (n > tn) { tn = n; top = e; }
+        if (def.fx2) fxOn(def.fx2, e, { scale: 0.55 + 0.08 * Math.min(6, n) });
+        smite(e, st.dmg * 0.3 * n);
+      }
+      G.shake = Math.max(G.shake, 0.18);
+      if (!SH) audio.play('hit', 'strike', 1, 0.9);
+      // 마지막 일침: 가장 많이 박힌 하나의 혈을 찌른다 (박힌 수가 많을수록 세게)
+      if (top) later(0.18, () => {
+        if (G !== run || top.hp <= 0) return;
+        if (def.fx2) fxOn(def.fx2, top, { scale: 1.4 });
+        sxShoot(fxid, p, top, 0.08, 1.6, { rotOff: 0 });
+        floatText(top.x, top.y - 56, '규화일침', '#ff6ab0', true);
+        G.shake = Math.max(G.shake, 0.3);
+        if (typeof hitStop === 'function' && !G.war && !G.stage.raid) hitStop(0.06);
+        smite(top, st.dmg * (1 + 0.25 * Math.min(8, tn)));
+      });
     });
   },
   // 혈교 혈하창: 체력 4%를 바쳐 줄을 꿰찌르면 그 자리에 피의 강이 흘러(치고, 그 위 몬스터 수만큼 체력을 채움) 4초 뒤 터진다
@@ -15285,7 +15331,7 @@ const SECT_KINDS = {
     later(crouch, () => {
       if (G.dead) return;
       // (사용자 2026-12-12 "항룡십팔장이랑 합마공 겹치는 거 아니야?": 손바닥 장풍은 항룡에게 두고, 합마공은 웅크린 몸에서 독기가 둥글게 터져 퍼진다)
-      fxAt(fxSquare(fxid, R, 'hm'), 0, -24, { follow: true, alpha: 0.6 });
+      fxAt(fxSquare(fxid, R * 2 + 1, 'hm'), 0, -24, { follow: true, alpha: 0.85 }); // (이펙트=판정: 5x5 폭발이 2칸으로 그려졌다)
       shock(p.x, p.y - 4, R + 0.5, '190,230,150');
       meleeImpact(3);
       for (const e of around(p.tx, p.ty, R)) {
@@ -15879,7 +15925,9 @@ const TIER_KINDS = {
     // past it rather than back, landing on the near side of each — dashLand; it landed behind each, and turned back)
     const p = G.player, first = dashFoe(st.range) || tkNear(p.tx, p.ty, 1.5)[0];
     if (!first) return 0.25;
-    const seq = [first];
+    const seq = [first], foc = focusFoe(st.range);
+    // (보스가 닿는 곳에 있으면 매 뜀을 보스 둘레에: 잡몹으로 옮겨 가 포커싱이 풀리던 것)
+    if (foc) { seq[0] = foc; while (seq.length < st.count) seq.push(foc); }
     while (seq.length < st.count) {
       const a = seq.length > 1 ? seq[seq.length - 2] : p, b = seq[seq.length - 1];
       const on = e => (e.tx - b.tx) * (b.tx - a.tx) + (e.ty - b.ty) * (b.ty - a.ty) >= 0;
@@ -15894,8 +15942,8 @@ const TIER_KINDS = {
     seq.forEach((e, i) => later(i * gap, () => {
       if (e.hp <= 0 || G.dead) return;
       const dx = Math.sign(e.tx - p.tx), dy = Math.sign(e.ty - p.ty);
-      if (!steering() && tdist(e, p) > 1.5) {
-        const spot = dashLand(e), x0 = p.x, y0 = p.y;
+      if (!steering() && (tdist(e, p) > 1.5 || (foc && i))) {
+        const spot = foc && i ? circleLand(e, i) : dashLand(e), x0 = p.x, y0 = p.y;
         if (spot && tkMoveHero(spot[0], spot[1]) && def.serpent) serpentTrail(def, st, smite, x0, y0, p.x, p.y);
       }
       faceFoe(e);
@@ -16241,14 +16289,14 @@ const TIER_KINDS = {
       const seen = new Set();
       for (let k = 1; k <= rows; k++) later(0.04 + (k - 1) * (0.26 / rows), () => {
         if (G !== run) return;
-        G.procHitting = true; // (no hit sparks of the blade's on them: the original shows none)
+        G.quietHit = true; // (불꽃만 가림. procHitting은 직업 특성·흡혈·정사 효과까지 꺼서 압도적진격만 그것들을 잃었다: 2차 점검)
         for (const o of onTiles(row(k))) {
           if (seen.has(o)) continue;
           seen.add(o);
           smite(o, st.dmg);
           tkAfflict(o, def);
         }
-        G.procHitting = false;
+        G.quietHit = false;
       });
       return;
     }
@@ -22172,6 +22220,42 @@ function listWin(title, sub, redraw) {
   };
 }
 
+/** 기술 계보 (2차 점검 2026-12-12, 사용자 "규화침이랑 만천화우가 정사 구분되는 스킬인데 헷갈림, 스킬 계보 보여주는 것도 있으면
+ *  좋을듯"): 9차 진영 절기의 정파와 사파 짝, 파생 기술의 바탕과 두 갈래, 승급 줄기. 내 노선은 색으로 표시. */
+function openLineage(cls) {
+  const c = cls.id, side = sideOf(c), mine = k => k === side;
+  const W = listWin(`기술 계보 (${cls.name})`, side ? `내 노선: ${SIDES[side].name}` : '아직 정파나 사파에 들지 않음', null);
+  const tag = k => `<u style="background:${SIDES[k].color}">${SIDES[k].name}${mine(k) ? ' (내 노선)' : ''}</u>`;
+  const has = id => learnedMap(c)[id] ? '' : ' <i style="opacity:.6">(아직 못 익힘)</i>';
+  W.row('', [['기술 배치로 돌아가기', () => setTimeout(() => openLoadout(cls), 0)]]);
+  W.head('9차 진영 절기 (둘 중 내 노선 하나만 열림)');
+  const sect = Object.keys(SKILLS).filter(id => SKILLS[id].cls === c && SKILLS[id].sect);
+  const pair = ['jung', 'sa'].map(k => sect.find(id => SKILLS[id].derive === k)).filter(Boolean);
+  for (const id of pair) {
+    const d = SKILLS[id];
+    W.row(`<b>${d.name}</b> ${tag(d.derive)} <u style="background:#555">${d.sect}</u>${has(id)}<span>${d.desc || ''}</span>`, [], mine(d.derive) ? '' : 'sub');
+  }
+  if (pair.length === 2) W.row(`<span>${josa(SKILLS[pair[0]].name, '과')} ${josa(SKILLS[pair[1]].name, '은')} 같은 자리의 짝입니다. 정파는 넓게 다스리고, 사파는 값을 치르고 한 곳을 깊게 찌릅니다.</span>`, []);
+  W.head('파생 기술 (4, 6, 9차 승급에 바탕 기술이 두 갈래로)');
+  const byBase = {};
+  for (const [id, info] of Object.entries(DERIVED)) if (SKILLS[id] && SKILLS[id].cls === c) (byBase[info.base] = byBase[info.base] || {})[info.side] = id;
+  for (const [base, two] of Object.entries(byBase)) {
+    const b = SKILLS[base];
+    const part = k => two[k] ? `${tag(k)} <b>${SKILLS[two[k]].name}</b> ${SKILLS[two[k]].promo}차` : '';
+    W.row(`<b>${b.name}</b> 에서 갈래<span>${part('jung')}<br>${part('sa')}</span>`, []);
+  }
+  W.head('승급 줄기 (같은 기술이 레벨과 승급에 따라 이름과 모습을 바꿈)');
+  const root = id => { let d = SKILLS[id], r = id; for (let k = 0; d && d.pre && k < 12; k++) { r = d.pre[0]; d = SKILLS[r]; } return r; };
+  const lines = {};
+  for (const id of Object.keys(SKILLS)) { const d = SKILLS[id]; if (d.cls !== c || d.derive || d.side || d.sect || d.kind === 'ult' || d.evolved) continue; (lines[root(id)] = lines[root(id)] || []).push(id); }
+  for (const ids of Object.values(lines)) {
+    if (ids.length < 2) continue;
+    ids.sort((a, b) => skillReq(SKILLS[a]) - skillReq(SKILLS[b]));
+    W.row(`<span>${ids.map(id => `<b>${SKILLS[id].name}</b> Lv ${skillReq(SKILLS[id])}`).join(' → ')}</span>`, []);
+  }
+  W.show();
+}
+
 /** 기술 배치 창: 익힌 기술 가운데 사냥에 들고 갈 12개와 보조 능력 6개, 성장 방식. 자동 추천이면 승급·진영·익힘에 따라 저절로 바뀐다. */
 function openLoadout(cls0, sit0) {
   const sit = openLoadout.sit = SITS[sit0] ? sit0 : SITS[openLoadout.sit] ? openLoadout.sit : 'hunt';
@@ -22183,7 +22267,7 @@ function openLoadout(cls0, sit0) {
   const combos = COMBOS[c] || [];
   const tags = id => {
     const d = SKILLS[id], t = [];
-    if (d.sect) t.push(`<u style="background:${SIDES[d.derive].color}">${d.sect} 절기</u>`);
+    if (d.sect) t.push(`<u style="background:${SIDES[d.derive].color}">${SIDES[d.derive].name} ${d.sect} 절기</u>`);
     else if (d.derive) t.push(`<u style="background:${SIDES[d.derive].color}">${SIDES[d.derive].name} 파생</u>`);
     else if (d.side) t.push(`<u style="background:${SIDES[d.side].color}">${SIDES[d.side].name} 무공</u>`);
     else if (isMajor(c, id)) t.push(`<u style="background:${S.color}">주수 계열</u>`);
@@ -22198,6 +22282,7 @@ function openLoadout(cls0, sit0) {
   W.head('상황');
   W.row(`<span>사냥터는 사냥 배치, 레이드는 보스와 레이드 배치, 쟁과 대항전, 무한장은 쟁과 대항전 배치로 들어갑니다.</span>`,
     Object.entries(SITS).map(([k, n]) => [k === sit ? `${n} (보는 중)` : n, k === sit ? null : () => { openLoadout.sit = k; }]));
+  W.row('<span>정파와 사파로 갈리는 기술, 승급마다 이어지는 줄기를 한눈에 봅니다.</span>', [['기술 계보 보기', () => setTimeout(() => openLineage(cls), 0)]]);
   W.head('배치 방식');
   const autoWhat = { hunt: '몬스터 떼를 넓게 치는 기술을 앞에, 힘과 막기 하나씩', boss: '한 몸에 센 기술을 앞에, 막기와 힘, 회복 하나씩',
     pvp: '한 몸에 센 기술과 기절, 둔화, 붙는 기술을 앞에, 막기와 몸 빼기, 힘 하나씩' }[sit];
