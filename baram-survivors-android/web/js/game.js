@@ -869,6 +869,12 @@ async function boot() {
     if (M.fx[look]) Object.assign(d, { fx: look, fxs: null, modern: null, yeon: false, fxk: (b.fxk || 1) * 1.1 });
     for (const k of ['fx2', 'fxCast', 'fxShot', 'fxHit', 'fxAfter', 'pattern', 'fxMark', 'frac']) if (b[k] !== undefined) d[k] = b[k];
   }
+  // 9차 문파 절기의 둘째·셋째 그림도 제 빛깔로 (def.tints: { fx2: CSS 필터 })
+  for (const [id, def] of Object.entries(SKILLS)) if (def.tints) for (const [k, t] of Object.entries(def.tints)) if (M.fx[def[k]]) {
+    const nid = 't' + k + '_' + id;
+    M.fx[nid] = { ...M.fx[def[k]], src: M.fx[def[k]].src || def[k], tint: t };
+    def[k] = nid;
+  }
   // Each 5차+ spell's effect in its own colour and size: a second name for the same picture.
   for (const [id, def] of Object.entries(SKILLS)) {
     if (def.tint && M.fx[def.fx]) M.fx['s_' + id] = { ...M.fx[def.fx], src: def.fx, tint: def.tint, k: def.fxk };
@@ -12991,7 +12997,7 @@ function skillSheets(id, lv) {
   if (!d) return [];
   const base = mugongFx(id) || (d.yeon ? d.fx : d.modern && M.fx[d.modern] ? d.modern : d.promo === 4 && M.fx['new_' + id] ? 'new_' + id
     : d.fxs ? d.fxs[Math.min(lv || 1, d.fxs.length) - 1] : M.fx['s_' + id] ? 's_' + id : d.fx);
-  const ids = [base, d.fx, d.fx2, d.fxCast, d.fxShot, d.fxHit, d.fxAfter, d.landFire, ...(d.serpent ? [SERPENT.dot] : []), 'k_' + id, 'k_x_' + id + '_cast', 'k_x_' + id + '_hit', 'k_x_' + id + '_shot'];
+  const ids = [base, d.fx, d.fx2, d.fx3, d.fxCast, d.fxShot, d.fxHit, d.fxAfter, d.landFire, ...(d.serpent ? [SERPENT.dot] : []), 'k_' + id, 'k_x_' + id + '_cast', 'k_x_' + id + '_hit', 'k_x_' + id + '_shot'];
   return [...new Set(ids.filter(f => f && M.fx[f]))];
 }
 /** A fighter's plain blow seen as the hero's own is (plainAttack): a close-in class's slash on the struck, a far one's
@@ -14846,8 +14852,524 @@ const X10_KINDS = {
   },
 };
 
+// 9차 문파 절기 (data.js SECT9; 2026-12-12 사용자 "기술마다 서로 다른 특색이 있기 마련인데 무조건 범위기로만 만든다" — 원작
+// 조사 scratchpad mg/s9/research_jung·sa): 기술마다 원작이 그리는 동작 그대로. 이십사수매화는 스물네 번 찌른 뒤 매화가 피고,
+// 만천화우는 시간차로 쏟아지는 암기, 태극창은 끌어당겨 흘린 뒤 되찌르기, 사양무광은 베어 넘길 때마다 다음으로 건너가는 처형,
+// 백보신권은 기를 모아 먼 하나를 치는 권경(멀수록 세다), 항룡십팔장은 곧게 뻗었다 되돌아오는 장풍(거듭 쓰면 반동), 오뢰정법은
+// 다섯 번의 벼락, 불광보조는 연꽃 회복 장판, 석병팔진은 가두는 돌기둥 진, 운룡대팔식은 여덟 번 내리꽂는 급강하, 후예사일은
+// 쏠 때마다 해가 쌓여 아홉째에 세 줄을 꿰뚫는다. 사파: 혈도대법은 옆과 뒤로 돌아 베어 다섯 번째에 처형, 규화침은 순간이동하며
+// 박은 바늘이 그 수만큼 터지고, 혈하창은 체력을 바쳐 꿰찌른 자리에 피의 강(흡혈)이 흐르다 터지며, 탈명추혼은 혼 표식이 기준
+// 아래로 떨어진 몬스터를 거두고(거두면 다시 쓸 수 있음), 구음백골조는 할퀴고 붙잡아 내상을 남기고, 합마공은 웅크려 받아낸 뒤
+// 터뜨리며 뱀 장풍이 쫓아가고, 벽력뇌공은 쓸 때마다 단이 올라 낙뢰, 연쇄, 번개 돌진, 소요삼소산은 세 번 웃고 쓰러지는 독,
+// 강시진은 강시를 일으키고(체력을 바치면 혈강시), 천마재림은 체력을 바쳐 마기를 두르고 걸음마다 짓누른 뒤 검은 급류, 만고독시는
+// 쌓인 고독이 죽으면 옆으로 옮겨 가다 네 번째 한 발에 터진다.
+function sxRow(sx, sy, dx, dy, depth, wide = 0) {
+  const t = [];
+  for (let s = 1; s <= depth; s++) for (let w = -wide; w <= wide; w++) t.push([sx + dx * s + dy * w, sy + dy * s + dx * w]);
+  return t;
+}
+const DIRS8 = [[0, 1], [-1, 0], [1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+const sxDist = (e, sx, sy) => Math.abs(e.tx - sx) + Math.abs(e.ty - sy);
+function sxShoot(id, p, e, fly, scale, o = {}) {
+  addFx(id, p.x, p.y - 24, { mv: [e.x - p.x, e.y - p.y - 4, fly], scale, rot: o.rot ? Math.atan2(e.y - p.y, e.x - p.x) + Math.PI / 2 : 0, path: o.path });
+}
+function sxStepIn(p, range) {
+  let e = tkNear(p.tx, p.ty, 1.5)[0];
+  if (e) return e;
+  e = dashFoe(range);
+  if (!e || steering()) return null;
+  const s = dashLand(e);
+  if (s) tkMoveHero(s[0], s[1]);
+  return e;
+}
+const SECT_KINDS = {
+  // 화산 이십사수매화검법: 스물네 번 찌르고(맞은 몬스터마다 꽃잎이 쌓임), 매화만리향 — 꽃잎만큼 매화가 터진다
+  sx_maehwa({ st, def, fxid, smite }) {
+    const p = G.player, e = sxStepIn(p, st.range || 4);
+    if (!e) return 0.3;
+    faceFoe(e);
+    const n = def.thrusts || 24, gap = 0.035, petals = new Map(), cx = e.tx, cy = e.ty;
+    for (let i = 0; i < n; i++) later(i * gap, () => {
+      const pool = around(cx, cy, 1);
+      if (!pool.length || G.dead) return;
+      const t = pool[i % pool.length];
+      if (i % 3 === 0) fxOn(fxid, t, { scale: 0.5, flip: p.face < 0 });
+      smite(t, st.dmg * def.k);
+      petals.set(t, (petals.get(t) || 0) + 1);
+    });
+    later(n * gap + 0.2, () => {
+      if (def.fx2) fxAtTile(fxSquare(def.fx2, 3, 'mh'), cx, cy, { must: true });
+      floatText(p.x, p.y - 70, '매화만리향', '#ffb6d9');
+      G.shake = Math.max(G.shake, 0.15);
+      meleeImpact(3);
+      for (const [t, k] of petals) if (t.hp > 0) smite(t, st.dmg * (0.5 + 0.06 * k));
+    });
+  },
+  // 사천당가 만천화우: 세 차례 시간차로 쏟아지는 암기, 셋 넘게 박힌 몬스터에게서 독이 터진다
+  sx_manchun({ st, def, fxid, smite }) {
+    const p = G.player;
+    if (!tkNear(p.tx, p.ty, st.range).length) return 0.3;
+    const got = new Map(), waves = def.waves || 3, per = def.per || 8;
+    for (let w = 0; w < waves; w++) later(w * 0.3, () => {
+      if (G.dead) return;
+      const foes = tkNear(p.tx, p.ty, st.range).slice(0, 12);
+      for (let i = 0; i < per && foes.length; i++) {
+        const e = foes[(i + w * 3) % foes.length], fly = 0.1 + 0.025 * tdist(e, p);
+        later(i * 0.02, () => sxShoot(fxid, p, e, fly, 0.3));
+        later(i * 0.02 + fly, () => { if (e.hp <= 0) return; smite(e, st.dmg * def.k); got.set(e, (got.get(e) || 0) + 1); applyStatus(e, 'poison', 3); });
+      }
+    });
+    later(waves * 0.3 + 0.35, () => {
+      for (const [e, n] of got) if (e.hp > 0 && n >= 3) { if (def.fx2) fxOn(def.fx2, e, { scale: 0.6 }); smite(e, st.dmg * 0.2 * n); }
+    });
+  },
+  // 무당 태극창: 원을 그리며 받아내고(잠시 피해 없음) 둘레를 끌어당긴 뒤, 끌어온 만큼 세게 되찌른다
+  sx_taeguk({ st, def, fxid, smite }) {
+    const p = G.player, R = st.radius || 3;
+    if (!tkNear(p.tx, p.ty, R).length) return 0.3;
+    const hold = def.hold || 0.8;
+    G.buffs.guard = Math.max(G.buffs.guard, G.t + hold);
+    if (def.fx2) tkLoop(fxSquare(def.fx2, 3, 'tg'), 0, -20, hold + 0.1, { follow: true, alpha: 0.9 });
+    floatText(p.x, p.y - 70, '사량발천근', '#cfe8ff');
+    let drawn = 0;
+    for (const at of [0.15, 0.45]) later(at, () => {
+      for (const e of tkNear(p.tx, p.ty, R)) if (tdist(e, p) > 1.5 && tkShove(e, e.tx + Math.sign(p.tx - e.tx), e.ty + Math.sign(p.ty - e.ty))) drawn++;
+    });
+    later(hold, () => {
+      if (G.dead) return;
+      const k = 1 + Math.min(6, drawn) * 0.12, depth = def.depth || 4, best = tkBestRow(depth);
+      if (best) {
+        const [dx, dy, hit] = best, mid = (depth + 1) / 2;
+        fxAt(fxRect(fxid, LINE_ACROSS, depth, 'tq'), p.x + dx * mid * TILE, p.y - 22 + dy * mid * TILE, { rot: Math.atan2(dy, dx) + Math.PI / 2 });
+        for (const e of hit) { smite(e, st.dmg * 1.3 * k, [dx, dy]); tkAfflict(e, def); }
+      }
+      for (const e of around(p.tx, p.ty, 1)) { smite(e, st.dmg * k); tkAfflict(e, def); }
+      meleeImpact(3);
+    });
+  },
+  // 점창 사일검법 사양무광: 가장 지친 몬스터에게 달려들어 찌르고, 쓰러뜨리면 곧장 다음으로 (네 번까지)
+  sx_sayang({ st, def, fxid, smite }) {
+    const p = G.player, pick = r => tkNear(p.tx, p.ty, r).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+    const first = pick(st.range);
+    if (!first) return 0.3;
+    const step = (e, i) => {
+      if (!e || G.dead || i >= (def.jumps || 4)) return;
+      if (!steering() && tdist(e, p) > 1.5) { const s = dashLand(e); if (s) tkMoveHero(s[0], s[1]); }
+      faceFoe(e);
+      p.inv = Math.max(p.inv || 0, 0.25);
+      fxOn(fxid, e, { scale: 0.9 });
+      meleeSlash(e.tx, e.ty, p.fdx || 1, p.fdy, i);
+      const left = e.hp / e.maxHp;
+      if (!e.kind && !e.war && left < def.below) smite(e, e.maxHp * 4);
+      else smite(e, st.dmg * (1 + (1 - left) * (e.kind ? 0.6 : 1)));
+      later(0.06, () => {
+        if (e.hp > 0) return;
+        if (def.fx2) fxOn(def.fx2, e, { scale: 0.7 });
+        floatText(e.x, e.y - 44, '사양무광', '#ffb070');
+        later(0.12, () => step(pick(4), i + 1));
+      });
+    };
+    step(first, 0);
+  },
+  // 소림 백보신권: 기를 모았다가 가장 강한 몬스터 하나를 보이지 않는 권경으로 친다 (한 칸 멀어질 때마다 10% 더 세다)
+  sx_baekbo({ st, def, fxid, smite }) {
+    const p = G.player, foes = tkNear(p.tx, p.ty, st.range);
+    if (!foes.length) return 0.3;
+    const e = foes.slice().sort((a, b) => b.maxHp - a.maxHp || tdist(b, p) - tdist(a, p))[0];
+    if (def.fx2) addFx(def.fx2, 0, -26, { follow: true, self: true });
+    faceFoe(e);
+    later(def.charge || 0.45, () => {
+      if (G.dead || e.hp <= 0) return;
+      const d = tdist(e, p), k = 1 + (def.far || 0.1) * d, dx = Math.sign(e.tx - p.tx), dy = Math.sign(e.ty - p.ty);
+      streak(p.x, p.y - 22, dx, dy, Math.max(1, Math.round(d)));
+      fxOnArea(fxFitFall(fxid, 3, 'bb'), e);
+      G.shake = Math.max(G.shake, 0.2);
+      meleeImpact(3);
+      smite(e, st.dmg * k, [dx, dy]);
+      for (let s = 2; s >= 1; s--) if (tkShove(e, e.tx + dx * s, e.ty + dy * s)) break;
+      tkAfflict(e, def);
+      for (const o of around(e.tx, e.ty, 1)) if (o !== e) smite(o, st.dmg * 0.35 * k);
+    });
+  },
+  // 개방 항룡십팔장 항룡유회: 곧게 뻗어 밀어내고 끝에서 되돌아와 한 번 더. 6초 안에 세 번째부터는 반동(체력 4%)에 30% 더 세다
+  sx_hangryong({ skill, st, def, fxid, smite }) {
+    const p = G.player, depth = def.depth || 7, best = tkBestRow(depth);
+    if (!best) return 0.25;
+    skill.hangN = G.t - (skill.hangAt || -99) < 6 ? (skill.hangN || 0) + 1 : 1;
+    skill.hangAt = G.t;
+    const strain = skill.hangN >= 3, k = strain ? 1.3 : 1;
+    if (strain) { p.hp = Math.max(1, p.hp - p.maxHp * 0.04); floatText(p.x, p.y - 70, '반동', '#ff8a6a'); }
+    const [dx, dy] = best, len = depth * TILE, fly = 0.3, sx = p.tx, sy = p.ty, sc = def.fxScale || 1, rot = Math.atan2(dy, dx) + Math.PI / 2;
+    addFx(fxid, p.x + dx * TILE * 0.5, p.y - 26 + dy * TILE * 0.5, { mv: [dx * len, dy * len, fly], rot, scale: sc });
+    for (const e of onTiles(sxRow(sx, sy, dx, dy, depth, 1))) later(fly * Math.min(1, sxDist(e, sx, sy) / depth), () => {
+      if (e.hp <= 0) return;
+      smite(e, st.dmg * k, [dx, dy]);
+      for (let s = 2; s >= 1; s--) if (tkShove(e, e.tx + dx * s, e.ty + dy * s)) break;
+    });
+    meleeImpact(2);
+    later(fly + 0.1, () => {
+      addFx(fxid, (sx + dx * depth) * TILE + TILE / 2, (sy + dy * depth) * TILE + TILE - 30, { mv: [-dx * len, -dy * len, fly], rot: rot + Math.PI, scale: sc * 0.75, alpha: 0.8 });
+      for (const e of onTiles(sxRow(sx, sy, dx, dy, depth, 1))) later(fly * Math.max(0, depth - sxDist(e, sx, sy)) / depth, () => { if (e.hp > 0) smite(e, st.dmg * 0.5 * k); });
+    });
+  },
+  // 종남 오뢰정법: 가장 강한 몬스터들에게 벼락 다섯이 차례로 떨어지고, 벼락마다 곁의 하나로 튄다
+  sx_oroe({ st, def, fxid, smite }) {
+    const p = G.player, foes = tkNear(p.tx, p.ty, st.range).sort((a, b) => b.maxHp - a.maxHp).slice(0, 5);
+    if (!foes.length) return 0.3;
+    const pic = fxFit(fxid, ONE_TILES * 1.4, 'or');
+    for (let i = 0; i < 5; i++) later(i * 0.16, () => {
+      const e = foes[i % foes.length];
+      if (!e || e.hp <= 0) return;
+      fxOnArea(pic, e);
+      G.shake = Math.max(G.shake, 0.06);
+      smite(e, st.dmg);
+      tkAfflict(e, def);
+      const nx = tkNear(e.tx, e.ty, 2.5).find(o => o !== e);
+      if (nx) later(0.08, () => { if (nx.hp > 0) { if (def.fx2) fxOn(def.fx2, nx, { scale: 0.6 }); smite(nx, st.dmg * 0.5); } });
+    });
+  },
+  // 아미 불광보조: 발밑에 연꽃이 피어 그 위에 선 동안 체력을 채우고 둘레를 치며, 잠시 받는 피해가 반이 된다
+  sx_bulgwang({ st, def, fxid, smite }) {
+    const p = G.player, R = st.radius || 2;
+    if (!tkNear(p.tx, p.ty, R + 2).length && p.hp >= p.maxHp * 0.9) return 0.4;
+    const tx = p.tx, ty = p.ty, life = st.duration || 5, run = G;
+    tkLoopAt(fxSquare(fxid, R * 2 + 1, 'bg'), tx * TILE + TILE / 2, ty * TILE + TILE - 30, life, { alpha: 0.85 });
+    G.buffs.shield = Math.max(G.buffs.shield || 0, G.t + (def.shieldT || 3));
+    if (def.fx2) addFx(def.fx2, 0, -26, { follow: true, self: true });
+    for (let k = 1; k <= Math.round(life / 0.5); k++) later(k * 0.5, () => {
+      if (G !== run || G.dead) return;
+      for (const e of around(tx, ty, R)) smite(e, st.dmg * 0.22);
+      if (Math.abs(p.tx - tx) <= R && Math.abs(p.ty - ty) <= R) heal(p.maxHp * (def.heal || 0.015), false, true);
+    });
+  },
+  // 제갈 석병팔진: 몬스터가 몰린 곳에 돌기둥 여덟의 진을 세워, 안의 몬스터를 느리게 하고 빠져나가려는 몬스터를 되밀며 치고 가끔 멈춘다
+  sx_seokbyeong({ st, def, fxid, smite }) {
+    const e = tkDensest(st.range, st.radius);
+    if (!e) return 0.3;
+    const cx = e.tx, cy = e.ty, R = st.radius, life = st.duration || 6, run = G;
+    tkLoopAt(fxSquare(fxid, R * 2 + 1, 'sb'), cx * TILE + TILE / 2, cy * TILE + TILE - 30, life, { alpha: 0.7 });
+    if (def.fx2) for (const [dx, dy] of DIRS8) tkLoopAt(fxFit(def.fx2, ONE_TILES, 'sbs'), (cx + dx * (R + 1)) * TILE + TILE / 2, (cy + dy * (R + 1)) * TILE + TILE - 12, life, { alpha: 0.95 });
+    for (let k = 0; k < Math.round(life / 0.5); k++) later(0.2 + k * 0.5, () => {
+      if (G !== run) return;
+      for (const o of around(cx, cy, R)) {
+        smite(o, st.dmg * 0.2);
+        o.slow = Math.max(o.slow || 0, 0.8);
+        if (Math.abs(o.tx - cx) === R || Math.abs(o.ty - cy) === R) tkShove(o, o.tx - Math.sign(o.tx - cx), o.ty - Math.sign(o.ty - cy));
+        if (k % 3 === 0) tkAfflict(o, def);
+      }
+    });
+  },
+  // 점창 후예사일: 줄을 꿰뚫는 한 발(꿰뚫을수록 세다). 쏠 때마다 해가 하나씩 쌓여(한 발 6%) 아홉째에 세 줄을 쏜다
+  sx_huye({ skill, st, def, fxid, smite }) {
+    const p = G.player, depth = def.depth || 9, best = tkBestRow(depth);
+    if (!best) return 0.25;
+    const n = (skill.sun = Math.min(9, (skill.sun || 0) + 1)), full = n >= 9;
+    if (full) { skill.sun = 0; floatText(p.x, p.y - 74, '후예사일', '#ffd36a'); }
+    const [dx, dy] = best, len = depth * TILE, fly = 0.22, k = (1 + 0.06 * n) * (full ? 1.6 : 1);
+    for (const w of full ? [-1, 0, 1] : [0]) {
+      const ox = dy * w, oy = dx * w;
+      addFx(fxid, p.x + (dx * 0.5 + ox) * TILE, p.y - 24 + (dy * 0.5 + oy) * TILE, { mv: [dx * len, dy * len, fly], rot: Math.atan2(dy, dx) + Math.PI / 2, scale: def.fxScale || 0.9 });
+      const hit = onTiles(sxRow(p.tx + ox, p.ty + oy, dx, dy, depth)).sort((a, b) => sxDist(a, p.tx, p.ty) - sxDist(b, p.tx, p.ty));
+      hit.forEach((e, i) => later(fly * Math.min(1, sxDist(e, p.tx, p.ty) / depth), () => {
+        if (e.hp <= 0) return;
+        if (full && def.fx2 && i < 3) fxOn(def.fx2, e, { scale: 0.6 });
+        smite(e, st.dmg * k * (1 + 0.2 * i), [dx, dy]);
+      }));
+    }
+  },
+  // 혈도문 혈도대법: 옆과 뒤로 돌아 들어가 세 번 벤다. 한 몬스터에 다섯 번 쌓이면 처형
+  sx_hyeoldo({ st, def, fxid, smite }) {
+    const p = G.player;
+    let e = sxStepIn(p, st.range || 4);
+    if (!e) return 0.3;
+    for (let i = 0; i < (def.cuts || 3); i++) later(i * 0.16, () => {
+      if (G.dead) return;
+      if (e.hp <= 0) e = tkNear(p.tx, p.ty, 3)[0];
+      if (!e) return;
+      if (!steering()) {
+        const sides = DIRS8.map(([dx, dy]) => [e.tx + dx, e.ty + dy]).filter(([x, y]) => free(x, y) && (x !== p.tx || y !== p.ty));
+        const s = sides[(i * 3 + 1) % Math.max(1, sides.length)];
+        if (s) tkMoveHero(s[0], s[1]);
+      }
+      faceFoe(e);
+      fxOn(fxid, e, { scale: 0.85, flip: i % 2 === 1 });
+      meleeSlash(e.tx, e.ty, p.fdx || 1, p.fdy, i);
+      smite(e, st.dmg * (def.k || 0.6));
+      const s = (e.tkStack = e.tkStack || {}), c = (s.hyeoldo = (s.hyeoldo || 0) + 1), t = e;
+      if (c >= (def.stacks || 5)) {
+        s.hyeoldo = 0;
+        later(0.1, () => {
+          if (t.hp <= 0) return;
+          if (def.fx2) fxOnArea(fxSquare(def.fx2, 3, 'hd'), t, { tile: true });
+          floatText(t.x, t.y - 50, '혈도', '#ff3a3a');
+          G.shake = Math.max(G.shake, 0.2);
+          meleeImpact(3);
+          smite(t, st.dmg * (t.kind ? 2 : 4));
+        });
+      }
+    });
+  },
+  // 일월신교 규화침: 몬스터 사이를 네 번 순간이동하며 곁의 셋에 바늘을 박고, 잠시 뒤 박힌 바늘 수만큼 터진다
+  sx_gyuhwa({ st, def, fxid, smite }) {
+    const p = G.player;
+    if (!tkNear(p.tx, p.ty, st.range).length) return 0.3;
+    const stuck = new Map(), hops = def.hops || 4;
+    p.inv = Math.max(p.inv || 0, hops * 0.14 + 0.2);
+    for (let h = 0; h < hops; h++) later(h * 0.14, () => {
+      if (G.dead) return;
+      const foes = tkNear(p.tx, p.ty, st.range);
+      if (!foes.length) return;
+      const t = foes[(h * 2) % foes.length];
+      if (!steering()) { const s = dashLand(t); if (s) { if (def.fx3) addFx(def.fx3, p.x, p.y - 26, { scale: 0.6 }); tkMoveHero(s[0], s[1]); } }
+      for (const e of tkNear(p.tx, p.ty, 3).slice(0, 3)) {
+        const fly = 0.06 + 0.02 * tdist(e, p);
+        sxShoot(fxid, p, e, fly, 0.3, { rot: true });
+        later(fly, () => { if (e.hp <= 0) return; smite(e, st.dmg * 0.15); stuck.set(e, (stuck.get(e) || 0) + 1); });
+      }
+    });
+    later(hops * 0.14 + 0.9, () => {
+      for (const [e, n] of stuck) if (e.hp > 0) { if (def.fx2) fxOn(def.fx2, e, { scale: 0.5 + 0.1 * Math.min(4, n) }); smite(e, st.dmg * 0.35 * n); }
+    });
+  },
+  // 혈교 혈하창: 체력 4%를 바쳐 줄을 꿰찌르면 그 자리에 피의 강이 흘러(치고, 그 위 몬스터 수만큼 체력을 채움) 4초 뒤 터진다
+  sx_hyeolha({ st, def, fxid, smite }) {
+    const p = G.player, depth = def.depth || 6, best = tkBestRow(depth);
+    if (!best || p.hp < p.maxHp * 0.25) return 0.3;
+    p.hp = Math.max(1, p.hp - p.maxHp * (def.hpCost || 0.04));
+    const [dx, dy, hit] = best, mid = (depth + 1) / 2, tiles = sxRow(p.tx, p.ty, dx, dy, depth), run = G, life = def.life || 4;
+    fxAt(fxRect(fxid, LINE_ACROSS, depth, 'hh'), p.x + dx * mid * TILE, p.y - 22 + dy * mid * TILE, { rot: Math.atan2(dy, dx) + Math.PI / 2 });
+    meleeImpact(2);
+    later(0.08, () => { for (const e of hit) if (e.hp > 0) smite(e, st.dmg, [dx, dy]); });
+    if (def.fx2) for (const [x, y] of tiles) tkLoopAt(fxFit(def.fx2, ONE_TILES, 'hr'), x * TILE + TILE / 2, y * TILE + TILE - 12, life, { alpha: 0.8 });
+    for (let k = 1; k <= Math.round(life / 0.5); k++) later(k * 0.5, () => {
+      if (G !== run) return;
+      const on = onTiles(tiles);
+      for (const e of on) smite(e, st.dmg * 0.2);
+      if (on.length) heal(p.maxHp * Math.min(0.02, 0.004 * on.length), false, true);
+    });
+    later(life, () => {
+      if (G !== run) return;
+      if (def.fx3) tiles.forEach(([x, y], i) => { if (i % 2 === 0) fxAtTile(fxSquare(def.fx3, 1.4, 'hb'), x, y); });
+      G.shake = Math.max(G.shake, 0.15);
+      for (const e of onTiles(tiles)) smite(e, st.dmg * 1.2);
+    });
+  },
+  // 살막 탈명추혼: 가장 강한 몬스터 셋에 혼 표식(받는 피해 증가). 표식 단 몬스터가 체력 30% 아래로 떨어지면 혼을 거두고(보스 제외),
+  // 하나라도 거두면 이 기술을 곧바로 다시 쓸 수 있다
+  sx_talmyeong({ skill, st, def, fxid, smite }) {
+    const p = G.player, life = def.life || 5, run = G;
+    const foes = tkNear(p.tx, p.ty, st.range).filter(e => !(e.soulMark > G.t)).sort((a, b) => b.maxHp - a.maxHp).slice(0, st.count || 3);
+    if (!foes.length) return 0.3;
+    let reaped = false;
+    for (const e of foes) {
+      const pic = tkLoop(fxid, e.x, e.y - 30, life, { scale: 0.6 * capK(fxid, 0.6, bodyTiles(e)), alpha: 0.9 });
+      const end = () => { e.soulMark = 0; if (pic) pic.life = pic.t; };
+      e.soulMark = G.t + life;
+      e.curse = Math.max(e.curse || 0, life);
+      smite(e, st.dmg * 0.5);
+      const watch = () => {
+        if (G !== run || !(e.soulMark > G.t) || e.hp <= 0) return end();
+        if (pic) { pic.x = e.x; pic.y = e.y - (e.m.h * (e.scale || 1)) * 0.6; }
+        if (!e.kind && !e.war && e.hp / e.maxHp < (def.below || 0.3)) {
+          if (def.fx2) fxOn(def.fx2, e, { scale: 0.8 });
+          floatText(e.x, e.y - 50, '탈명', '#b9a6ff');
+          smite(e, e.maxHp * 4);
+          end();
+          if (!reaped) { reaped = true; skill.timer = Math.min(skill.timer || 0, 0.3); }
+          return;
+        }
+        later(0.1, watch);
+      };
+      later(0.1, watch);
+    }
+  },
+  // 구음백골조: 다섯 번 할퀴고 붙잡아 내리찍은 뒤, 2초 뒤 내상이 터진다
+  sx_baekgol({ st, def, fxid, smite }) {
+    const p = G.player, e = sxStepIn(p, st.range || 3);
+    if (!e) return 0.3;
+    faceFoe(e);
+    for (let i = 0; i < 5; i++) later(i * 0.08, () => { if (e.hp > 0) { fxOn(fxid, e, { scale: 0.7, flip: i % 2 === 1 }); smite(e, st.dmg * 0.3); } });
+    later(0.5, () => {
+      if (e.hp <= 0) return;
+      e.stun = Math.max(e.stun || 0, e.kind ? 0.4 : 1);
+      cutBlast(e);
+      if (def.fx2) fxOn(def.fx2, e, { scale: 0.9 });
+      meleeImpact(3);
+      smite(e, st.dmg * 1.2);
+      later(def.delay || 2, () => {
+        if (e.hp <= 0) return;
+        if (def.fx3) fxOn(def.fx3, e, { scale: 0.8 });
+        floatText(e.x, e.y - 50, '내상', '#e8e0d0');
+        smite(e, st.dmg * (def.inner || 1.5));
+      });
+    });
+  },
+  // 백타산 합마공: 두꺼비처럼 웅크려 받아내고(잠시 피해 없음) 터뜨려 둘레를 밀어내며, 영사장 — 뱀처럼 휘는 장풍 셋이 쫓아가 독을 남긴다
+  sx_hapma({ st, def, fxid, smite }) {
+    const p = G.player, R = st.radius || 2;
+    if (!tkNear(p.tx, p.ty, st.range).length) return 0.3;
+    const crouch = def.crouch || 0.55;
+    G.buffs.guard = Math.max(G.buffs.guard, G.t + crouch);
+    if (def.fx3) addFx(def.fx3, 0, -20, { follow: true, self: true });
+    floatText(p.x, p.y - 70, '합마공', '#bfe39a');
+    later(crouch, () => {
+      if (G.dead) return;
+      fxAt(fxSquare(fxid, R * 2 + 1, 'hm'), 0, -24, { follow: true });
+      shock(p.x, p.y - 4, R + 0.5, '190,230,150');
+      meleeImpact(3);
+      for (const e of around(p.tx, p.ty, R)) {
+        smite(e, st.dmg);
+        const dx = Math.sign(e.tx - p.tx), dy = Math.sign(e.ty - p.ty);
+        for (let k = 2; k >= 1; k--) if (tkShove(e, e.tx + dx * k, e.ty + dy * k)) break;
+      }
+      tkNear(p.tx, p.ty, st.range).slice(0, def.snakes || 3).forEach((e, i) => {
+        const fly = 0.25 + 0.04 * tdist(e, p);
+        later(i * 0.06, () => sxShoot(def.fx2, p, e, fly, 0.45, { path: projPath({ sp: 6, path: 'home', h: 1.2 }, e) }));
+        later(i * 0.06 + fly, () => { if (e.hp > 0) { smite(e, st.dmg * 0.6); tkAfflict(e, def); } });
+      });
+    });
+  },
+  // 벽력당 벽력뇌공: 쓸 때마다 단이 오른다. 일단 낙뢰(가장 강한 하나와 곁), 이단 연쇄 번개, 삼단 번개처럼 줄을 꿰뚫고 달려간다
+  sx_byeok({ skill, st, def, fxid, smite }) {
+    const p = G.player, foes = tkNear(p.tx, p.ty, st.range);
+    if (!foes.length) return 0.3;
+    let n = (skill.byeok || 0) % 3 + 1;
+    const best = n === 3 ? tkBestRow(5) : null;
+    if (n === 3 && (!best || steering())) n = 1;
+    skill.byeok = n === 1 && (skill.byeok || 0) % 3 === 2 ? 0 : n;
+    floatText(p.x, p.y - 70, ['', '벽력 일단', '벽력 이단', '벽력 삼단'][n], '#bcd8ff');
+    if (n === 1) {
+      const e = foes.slice().sort((a, b) => b.maxHp - a.maxHp)[0];
+      fxOnArea(fxFit(fxid, 3, 'bk1'), e);
+      G.shake = Math.max(G.shake, 0.12);
+      for (const o of around(e.tx, e.ty, 1)) { smite(o, st.dmg * (o === e ? 1.4 : 0.6)); tkAfflict(o, def); }
+    } else if (n === 2) {
+      return TIER_KINDS.chain({ st: { ...st, count: 6 }, def: { ...def, jump: 3, decay: 0.9 }, fxid: def.fx2 || fxid, smite });
+    } else {
+      const [dx, dy, hit] = best, sx = p.tx, sy = p.ty;
+      let k = 5;
+      while (k > 1 && !tkMoveHero(sx + dx * k, sy + dy * k)) k--;
+      p.inv = Math.max(p.inv || 0, 0.3);
+      streak(sx * TILE + TILE / 2, sy * TILE + TILE - 22, dx, dy, k);
+      hit.forEach((e, i) => later(0.03 * i, () => { if (e.hp > 0) { if (def.fx3) fxOn(def.fx3, e, { scale: 0.7 }); smite(e, st.dmg * 1.2, [dx, dy]); tkAfflict(e, def); } }));
+    }
+  },
+  // 성수파 소요삼소산: 몬스터가 몰린 곳에 독가루. 맞은 몬스터는 기술이 막히고 중독되며, 1초마다 웃다가 세 번째 웃음에 쓰러진다
+  // (체력 반 아래 졸개는 그대로 죽고, 나머지와 보스는 크게 다친다)
+  sx_samso({ st, def, fxid, smite }) {
+    const e0 = tkDensest(st.range, st.radius);
+    if (!e0) return 0.3;
+    fxAtTile(fxSquare(fxid, st.radius * 2 + 1, 'ss'), e0.tx, e0.ty, { must: true });
+    for (const e of around(e0.tx, e0.ty, st.radius)) {
+      if (e.laugh > G.t) continue;
+      e.laugh = G.t + 3;
+      applyStatus(e, 'silence', 3.2);
+      applyStatus(e, 'poison', 3.2);
+      smite(e, st.dmg * 0.3);
+      ['하', '하하', '하하하'].forEach((t, i) => later(0.9 + i * 0.9, () => {
+        if (e.hp <= 0) return;
+        floatText(e.x, e.y - 50 - i * 6, t, '#d8a6ff');
+        if (i < 2) return;
+        if (def.fx2) fxOn(def.fx2, e, { scale: 0.8 });
+        if (!e.kind && !e.war && e.hp / e.maxHp < 0.5) smite(e, e.maxHp * 4);
+        else smite(e, st.dmg * (e.kind ? 2.5 : 1.8));
+      }));
+    }
+  },
+  // 배교 강시진: 곁에 강시 둘을 일으킨다. 체력이 반 넘게 남았으면 5%를 바쳐 혈강시(1.5배)로. (AI가 쓰면 땅에서 솟아 한 번 문다)
+  sx_gangsi({ st, def, fxid, smite }) {
+    const p = G.player, foes = tkNear(p.tx, p.ty, st.range);
+    if (!foes.length) return 0.3;
+    const m = monsterById[def.allyMon], n = st.count || 2;
+    if (SH || !m) {
+      foes.slice(0, n).forEach((e, i) => later(i * 0.1, () => { if (e.hp > 0) { fxOn(fxid, e, { scale: 0.8 }); smite(e, st.dmg * 1.5); } }));
+      return;
+    }
+    const blood = p.hp > p.maxHp * 0.5;
+    if (blood) p.hp -= p.maxHp * (def.hpCost || 0.05);
+    let made = 0;
+    for (const [dx, dy] of [...DIRS8, ...DIRS8.map(([a, b]) => [a * 2, b * 2])]) {
+      if (made >= n) break;
+      const x = p.tx + dx, y = p.ty + dy;
+      if (!free(x, y) || (G.war && !G.war.raid && !War.open(x, y))) continue;
+      const a = { m, ally: true, scale: 1, t: 0, life: st.duration || 8, dmg: st.dmg * (blood ? 1.5 : 1), face: 1, phase: 0, cd: 0, atk: 0, hp: 1, flash: 0, mdx: 0, mdy: 1 };
+      place(a, x, y);
+      addFx(fxid, a.x, a.y - 20, { scale: 0.8 });
+      G.allies.push(a);
+      made++;
+    }
+    if (made) floatText(p.x, p.y - 70, blood ? '혈강시' : '강시진', blood ? '#ff6a6a' : '#b8d8a0');
+    else return 0.4;
+  },
+  // 천마신교 천마재림: 체력 8%를 바쳐 4초 동안 마기를 두르고 걸음마다 발밑을 짓누르다(천마군림보), 끝에 검은 급류로 줄을 쓸어버린다
+  sx_cheonma({ st, def, fxid, smite }) {
+    const p = G.player;
+    if (!tkNear(p.tx, p.ty, 4).length || p.hp < p.maxHp * 0.3) return 0.4;
+    p.hp -= p.maxHp * (def.hpCost || 0.08);
+    const life = def.life || 4, run = G;
+    tkLoop(fxid, 0, -26, life, { follow: true, alpha: 0.9 });
+    floatText(p.x, p.y - 74, '천마재림', '#c070ff');
+    for (let k = 0; k < Math.round(life / 0.5); k++) later(0.3 + k * 0.5, () => {
+      if (G !== run || G.dead) return;
+      if (def.fx2) fxAt(fxSquare(def.fx2, 3, 'cm'), p.x, p.y - 20);
+      for (const e of around(p.tx, p.ty, 1)) smite(e, st.dmg * 0.35);
+    });
+    later(life, () => {
+      if (G !== run || G.dead) return;
+      const depth = def.depth || 6, best = tkBestRow(depth);
+      if (!best) return;
+      const [dx, dy] = best, sx = p.tx, sy = p.ty;
+      if (def.fx3) fxAt(fxTiles(def.fx3, 3, 'ct'), p.x, p.y - 24, { mv: [dx * depth * TILE, dy * depth * TILE, 0.5] });
+      G.shake = Math.max(G.shake, 0.2);
+      for (const e of onTiles(sxRow(sx, sy, dx, dy, depth, 1))) later(0.5 * Math.min(1, sxDist(e, sx, sy) / depth), () => { if (e.hp > 0) smite(e, st.dmg * 1.6, [dx, dy]); });
+    });
+  },
+  // 오독문 만고독시: 다섯 발에 고독을 심는다(맞을 때마다 하나, 8초). 고독을 품은 몬스터가 죽으면 가장 가까운 몬스터로 옮겨 가고,
+  // 네 번째마다 모아 쏜 한 발이 줄을 꿰뚫으며 쌓인 고독을 터뜨린다 (고독 하나에 40%)
+  sx_mango({ skill, st, def, fxid, smite }) {
+    const p = G.player, foes = tkNear(p.tx, p.ty, st.range);
+    if (!foes.length) return 0.3;
+    const run = G, n = (skill.mango = (skill.mango || 0) % 4 + 1);
+    const watch = e => {
+      if (e.guRun) return;
+      e.guRun = true;
+      const tick = () => {
+        if (G !== run || !e.gu || G.t > e.guT) { e.guRun = false; e.gu = 0; return; }
+        if (e.hp <= 0) {
+          const nx = tkNear(e.tx, e.ty, 3).find(o => o !== e && o.hp > 0);
+          if (nx) { nx.gu = Math.min(9, (nx.gu || 0) + e.gu); nx.guT = G.t + 8; if (def.fx2) fxOn(def.fx2, nx, { scale: 0.45 }); watch(nx); }
+          e.guRun = false; e.gu = 0;
+          return;
+        }
+        later(0.2, tick);
+      };
+      later(0.2, tick);
+    };
+    if (n < 4) {
+      foes.slice(0, 5).forEach((e, i) => {
+        const fly = 0.08 + 0.025 * tdist(e, p);
+        later(i * 0.07, () => sxShoot(fxid, p, e, fly, 0.55, { rot: true }));
+        later(i * 0.07 + fly, () => { if (e.hp <= 0) return; smite(e, st.dmg * 0.5); e.gu = Math.min(9, (e.gu || 0) + 1); e.guT = G.t + 8; applyStatus(e, 'poison', 3); watch(e); });
+      });
+      return;
+    }
+    const depth = def.depth || 8, best = tkBestRow(depth);
+    if (!best) { skill.mango = 3; return 0.25; }
+    const [dx, dy] = best, sx = p.tx, sy = p.ty, fly = 0.25;
+    floatText(p.x, p.y - 70, '만고독시', '#9be36a');
+    addFx(def.fx3 || fxid, p.x + dx * TILE * 0.5, p.y - 24 + dy * TILE * 0.5, { mv: [dx * depth * TILE, dy * depth * TILE, fly], rot: Math.atan2(dy, dx) + Math.PI / 2, scale: 1 });
+    for (const e of onTiles(sxRow(sx, sy, dx, dy, depth))) later(fly * Math.min(1, sxDist(e, sx, sy) / depth), () => {
+      if (e.hp <= 0) return;
+      const g = e.gu || 0;
+      if (g && def.fx2) fxOn(def.fx2, e, { scale: 0.5 + 0.08 * g });
+      smite(e, st.dmg * (1.2 + 0.4 * g), [dx, dy]);
+      e.gu = 0;
+    });
+  },
+};
 const TIER_KINDS = {
   ...X10_KINDS,
+  ...SECT_KINDS,
   // 사슬벼락, 광폭구슬'뇌: from the nearest foe to the next unstruck within `jump` tiles, `count` times.
   chain({ st, def, fxid, smite }) {
     const p = G.player, first = tkNear(p.tx, p.ty, st.range)[0];
@@ -30609,6 +31131,18 @@ window.__dummyField = (r, k) => {
   const p = G.player;
   for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
     if ((!x && !y) || hypot(x, y) > r + 0.5 || !free(p.tx + x, p.ty + y)) continue;
+    const e = addEnemy(pickMonster(), null, null, 0, [p.tx + x, p.ty + y]);
+    if (e) e.hp = e.maxHp = e.maxHp * k;
+  }
+  return G.enemies.length;
+};
+// test (문파 절기 장면): 성기게 흩어 세운 허수아비 — 빽빽한 원판은 그림이 몬스터에 묻혀 안 보였다
+window.__sparseField = (k = 400) => {
+  G.dummy = true;
+  G.bossDue = false;
+  const p = G.player;
+  for (const [x, y] of [[2, 0], [-2, 1], [1, 2], [3, -2], [-3, -1], [0, -3], [4, 1], [-1, 4], [5, -1], [2, 3]]) {
+    if (!free(p.tx + x, p.ty + y)) continue;
     const e = addEnemy(pickMonster(), null, null, 0, [p.tx + x, p.ty + y]);
     if (e) e.hp = e.maxHp = e.maxHp * k;
   }

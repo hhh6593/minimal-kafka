@@ -3453,49 +3453,58 @@ for (const [cls, sides] of Object.entries(SIDE_DERIVE)) {
 
 // 9차 문파 절기 (2026-12-12 사용자 "9차에는 아무것도 없는 게 아쉽다. 전사는 무당·화산, 도적은 사천당가처럼 무림에 맞는 스킬을"):
 // 직업마다 정파 문파 하나, 사파 문파 하나의 9차 절기. 진영 파생과 같이 derive 로 제 진영에만 열리고 (forCls), sect 는 문파 이름 (기술 창 꼬리표).
-// 그림은 tools/collab_fx.py sx9_<id> (없으면 fxAlt: 그 직업 9차 파생의 그림).
 export const SECT9 = {};
-[
-  ['w_s9_jung', 'warrior', 'jung', '화산파', '매화검법', 'nova', { dmg: 62, cd: 6, radius: 2 }, '검기가 매화 꽃잎처럼 흩날리며 둘레 두 칸을 거듭 벤다', 'w_tarok_jung'],
-  ['w_s9_sa', 'warrior', 'sa', '천마신교', '천마검', 'strike', { dmg: 72, cd: 4, radius: 1, count: 3, range: 7, strongest: true }, '먹빛 검강이 가장 강한 몬스터 셋을 必자로 가른다', 'w_rush_sa'],
-  ['r_s9_jung', 'rogue', 'jung', '사천당가', '만천화우', 'strike', { dmg: 48, cd: 5, radius: 2, count: 2, range: 7 }, '하늘을 덮는 암기가 두 곳에 비처럼 쏟아진다', 'r_shuriken_sa'],
-  ['r_s9_sa', 'rogue', 'sa', '하오문', '혈영살', 'strike', { dmg: 70, cd: 4, radius: 0, count: 4, range: 7, strongest: true, hitAt: 0.15 }, '그림자 분신이 가장 강한 몬스터 넷의 등 뒤에서 목을 긋는다', 'r_hidden_jung'],
-  ['l_s9_jung', 'lancer', 'jung', '무당파', '태극창', 'nova', { dmg: 58, cd: 6, radius: 2, stun: 0.8 }, '창끝으로 태극을 그려 둘레 두 칸을 휘감고 잠시 묶는다', 'l_formless_jung'],
-  ['l_s9_sa', 'lancer', 'sa', '혈교', '혈룡창', 'line', { dmg: 82, cd: 4, depth: 7 }, '핏빛 용이 창끝에서 뻗어 나가 앞의 일곱 칸을 꿰뚫는다', 'l_annihil_sa'],
-  ['rp_s9_jung', 'reaper', 'jung', '점창파', '사일검', 'strike', { dmg: 40, cd: 4, radius: 0, count: 6, range: 6, hitAt: 0.1 }, '해를 쏘아 떨어뜨리는 쾌검이 여섯 몬스터를 한순간에 벤다', 'rp_burst_jung'],
-  ['rp_s9_sa', 'reaper', 'sa', '귀문', '탈혼술', 'strike', { dmg: 66, cd: 4, radius: 1, count: 3, range: 6, strongest: true, drain: 0.006 }, '원귀가 가장 강한 몬스터 셋의 혼을 뽑아 그 기운을 빼앗는다', 'rp_phantom_sa'],
-  ['mk_s9_jung', 'monk', 'jung', '소림사', '백보신권', 'strike', { dmg: 70, cd: 4, radius: 1, count: 2, range: 7, strongest: true }, '백 걸음 밖까지 닿는 금빛 권경이 가장 강한 몬스터 둘을 내리친다', 'mk_kyokushin_jung'],
-  ['mk_s9_sa', 'monk', 'sa', '수라문', '파천권', 'nova', { dmg: 74, cd: 6, radius: 2, hpCost: 0.03 }, '체력 3%를 바쳐 땅을 내리쳐 둘레 두 칸을 가른다', 'mk_pointburst_sa'],
-  ['dk_s9_jung', 'dokkaebi', 'jung', '개방', '항룡십팔장', 'strike', { dmg: 64, cd: 4.5, radius: 2, range: 6 }, '용이 뻗는 장풍이 몬스터가 몰린 곳 둘레 두 칸을 휩쓴다', 'dk_goldhit_jung'],
-  ['dk_s9_sa', 'dokkaebi', 'sa', '만독문', '독장', 'strike', { dmg: 52, cd: 4, radius: 2, count: 2, range: 6, slow: 2, curse: 4 }, '독안개 손바닥이 두 곳을 덮어 몬스터를 느리게 하고 받는 피해를 늘린다', 'dk_hamstring_sa'],
-  ['m_s9_jung', 'mage', 'jung', '곤륜파', '운뢰', 'strike', { dmg: 56, cd: 4, radius: 1, count: 3, range: 7, stun: 0.5 }, '구름 속 벼락이 세 곳에 떨어져 잠시 기절시킨다', 'm_chain_jung'],
-  ['m_s9_sa', 'mage', 'sa', '마교', '혈우', 'strike', { dmg: 60, cd: 5, radius: 3, count: 1, range: 7, strongest: true, drain: 0.004 }, '가장 강한 몬스터 둘레 세 칸에 핏빛 비가 내려 기운을 빨아들인다', 'm_seonsim_sa'],
-  ['p_s9_jung', 'poet', 'jung', '아미파', '연화', 'nova', { dmg: 50, cd: 7, radius: 2, drain: 0.01 }, '연꽃이 피어나 둘레 두 칸을 치고, 맞은 몬스터마다 체력 1%를 채운다', 'p_seongi_jung'],
-  ['p_s9_sa', 'poet', 'sa', '만독문', '고독', 'strike', { dmg: 46, cd: 4, radius: 1, count: 3, range: 7, curse: 5 }, '독벌레를 풀어 세 곳의 몬스터를 물고 받는 피해를 늘린다', 'p_flash_sa'],
-  ['md_s9_jung', 'magus', 'jung', '제갈세가', '팔괘진', 'strike', { dmg: 58, cd: 6, radius: 2, count: 1, range: 7, stun: 1.2 }, '팔괘진을 펼쳐 둘레 두 칸의 몬스터를 가두고 친다', 'md_stormfrenzy_jung'],
-  ['md_s9_sa', 'magus', 'sa', '귀곡', '강시술', 'strike', { dmg: 80, cd: 4, radius: 1, count: 2, range: 7, strongest: true }, '강시를 일으켜 가장 강한 몬스터 둘을 물어뜯게 한다', 'md_bust_sa'],
-  ['cl_s9_jung', 'celestial', 'jung', '곤륜', '선인강림', 'nova', { dmg: 66, cd: 7, radius: 3 }, '선인의 기운이 내려앉아 둘레 세 칸을 정화한다', 'cl_crowfire_jung'],
-  ['cl_s9_sa', 'celestial', 'sa', '천마신교', '천마강림', 'nova', { dmg: 80, cd: 7, radius: 3, hpCost: 0.05 }, '체력 5%를 바쳐 천마의 마기를 내려 둘레 세 칸을 짓누른다', 'cl_snake_sa'],
-  ['a_s9_jung', 'archer', 'jung', '낙일궁', '낙일시', 'strike', { dmg: 96, cd: 5, radius: 2, count: 1, range: 8, strongest: true }, '해를 떨어뜨린다는 한 발이 금빛 고리에서 내리꽂혀 가장 강한 몬스터 둘레 두 칸을 친다', 'a_whirl_jung'],
-  ['a_s9_sa', 'archer', 'sa', '혈궁', '귀영시', 'strike', { dmg: 50, cd: 4, radius: 3, count: 1, range: 7 }, '귀신 화살이 비처럼 쏟아져 둘레 세 칸을 덮는다', 'a_inferno_sa'],
-].forEach(([id, cls, side, sect, name, kind, st, line, alt]) => {
-  const a = SKILLS[alt];
-  SKILLS[id] = { cls, side, derive: side, sect, promo: 9, req: 30, name, kind, ...st, fx: a ? a.fx : 'k_p_cheonseon', fxAlt: a ? a.fx : null,
-    desc: `${sect}의 9차 절기. ${line}` };
-  SECT9[id] = { cls, side, sect };
-});
-// 문파 절기 그림 (2026-12-12 후보판 cand_01~11 의 1순위, 약한 것은 차선): 연 원본 그림 (fx) 에 tint (CSS 필터) 로 문파 빛깔
+// (2026-12-12 원작 조사 뒤 다시 짬: 모두 범위기였던 것을 기술마다 원작의 동작으로 — game.js SECT_KINDS sx_*)
 {
   const PINK = 'sepia(1) saturate(4) hue-rotate(285deg) brightness(1.15)', GOLD = 'sepia(1) saturate(3.2) hue-rotate(-12deg) brightness(1.2)', BLOOD = DERIVE_TINT.sa;
-  const LOOK = {
-    w_s9_jung: ['k_w_howl', PINK], w_s9_sa: ['k_r_pilgeom'], r_s9_jung: ['k_l_burst'], r_s9_sa: ['k_r_bunhon', BLOOD],
-    l_s9_jung: ['k_cl_bagua'], l_s9_sa: ['xe_arrow_r'], rp_s9_jung: ['k_rp_wind'], rp_s9_sa: ['k_m_chaos'],
-    mk_s9_jung: ['k_u_mk_palm', GOLD], mk_s9_sa: ['xt_palm'], dk_s9_jung: ['g_roaring_dragon'], dk_s9_sa: ['y_hyeoldok'],
-    m_s9_jung: ['k_p_thunderbomb'], m_s9_sa: ['rx_bloodbeam'], p_s9_jung: ['y_seongi'], p_s9_sa: ['k_u_cl_losshit'],
-    md_s9_jung: ['k_p_cheonseon'], md_s9_sa: ['k_rp_inferno'], cl_s9_jung: ['k_p_saint'], cl_s9_sa: ['k_x_cl_crow_cast'],
-    a_s9_jung: ['k_a_chasearrow'], a_s9_sa: ['o_a_hwasalbi', BLOOD],
-  };
-  for (const [id, [fx, tint, k]] of Object.entries(LOOK)) { SKILLS[id].fx = fx; if (tint) SKILLS[id].tint = tint; if (k) SKILLS[id].fxk = k; }
-  // 줄 기술은 한 칸짜리 그림이 날아가 작았다: 9차 절기답게 두 칸 넘게
-  Object.assign(SKILLS.l_s9_sa, { flyTiles: 2 });
+  const DUSK = 'sepia(1) saturate(3) hue-rotate(-25deg) brightness(0.8)', BONE = 'grayscale(1) brightness(1.35) contrast(1.2)', VENOM = 'sepia(1) saturate(4) hue-rotate(60deg) brightness(0.95)';
+  [
+    ['w_s9_jung', 'warrior', 'jung', '화산파', '이십사수매화검법', { kind: 'sx_maehwa', ck: 'slash', dmg: 60, cd: 6, range: 4, depth: 2, thrusts: 24, k: 0.06, fx: 'h_ml_thrust', fx2: 'k_w_howl', tints: { fx2: PINK } },
+      '스물네 번 찌르며 맞은 몬스터마다 꽃잎을 남기고, 마지막 초식 매화만리향에 꽃잎 수만큼 매화가 터진다'],
+    ['w_s9_sa', 'warrior', 'sa', '혈도문', '혈도대법', { kind: 'sx_hyeoldo', ck: 'blink', dmg: 70, cd: 4, range: 4, cuts: 3, k: 0.6, stacks: 5, fx: 'new_w_blood', fx2: 'rx_hellcut', tints: { fx2: BLOOD } },
+      '괴이한 각도로 옆과 뒤로 돌아 들어가 세 번 벤다. 한 몬스터에 다섯 번 쌓이면 붉은 칼이 목을 친다'],
+    ['r_s9_jung', 'rogue', 'jung', '사천당가', '만천화우', { kind: 'sx_manchun', ck: 'spell', dmg: 40, cd: 5, range: 6, waves: 3, per: 8, k: 0.3, fx: '145', fx2: 'g_poison_green' },
+      '피할 곳과 때를 모두 막는 암기가 세 차례 쏟아지고, 셋 넘게 박힌 몬스터에게서 독이 터진다'],
+    ['r_s9_sa', 'rogue', 'sa', '일월신교', '규화침', { kind: 'sx_gyuhwa', ck: 'blink', dmg: 46, cd: 5, range: 5, hops: 4, fx: 'k_r_shadowstar', fx2: 'k_a_blood5', fx3: 'k_r_blink' },
+      '눈에 보이지 않는 빠르기로 네 번 자리를 옮기며 바늘을 박고, 잠시 뒤 박힌 바늘 수만큼 터진다'],
+    ['l_s9_jung', 'lancer', 'jung', '무당파', '태극창', { kind: 'sx_taeguk', ck: 'line', dmg: 56, cd: 6, radius: 3, depth: 4, hold: 0.8, stun: 0.8, fx: 'xe_arrow_b', fx2: 'k_p_taiji' },
+      '원을 그리며 받아내는 동안 피해를 입지 않고 둘레를 끌어당긴 뒤, 끌어온 만큼 세게 되찌른다'],
+    ['l_s9_sa', 'lancer', 'sa', '혈교', '혈하창', { kind: 'sx_hyeolha', ck: 'line', dmg: 62, cd: 6, depth: 6, hpCost: 0.04, life: 4, fx: 'xe_arrow_r', fx2: 'rx_bloodink', fx3: 'k_cl_blood2' },
+      '체력 4%를 바쳐 줄을 꿰찌르면 그 자리에 피의 강이 흘러 몬스터를 치고 체력을 채우다가, 4초 뒤 터진다'],
+    ['rp_s9_jung', 'reaper', 'jung', '점창파', '사양무광', { kind: 'sx_sayang', ck: 'blink', dmg: 64, cd: 5, range: 5, jumps: 4, below: 0.3, fx: 'k_rp_cut', fx2: 'k_m_sun', tints: { fx2: DUSK } },
+      '사일검법의 초식. 가장 지친 몬스터에게 달려들어 찌르고, 쓰러뜨리면 곧장 다음으로 건너간다 (네 번까지)'],
+    ['rp_s9_sa', 'reaper', 'sa', '살막', '탈명추혼', { kind: 'sx_talmyeong', ck: 'spell', dmg: 50, cd: 6, range: 7, count: 3, life: 5, below: 0.3, fx: 'k_rp_eye', fx2: 'xe_skull' },
+      '가장 강한 몬스터 셋에 혼 표식을 남겨 받는 피해를 늘리고, 체력 30% 아래로 떨어진 몬스터의 혼을 거둔다. 거두면 곧바로 다시 쓸 수 있다'],
+    ['mk_s9_jung', 'monk', 'jung', '소림사', '백보신권', { kind: 'sx_baekbo', ck: 'spell', dmg: 110, cd: 5, range: 8, charge: 0.45, far: 0.1, stun: 0.6, fx: 'k_u_mk_palm', tint: GOLD, fx2: 'k_u_mk_energy' },
+      '기를 모았다가 가장 강한 몬스터 하나를 보이지 않는 권경으로 친다. 한 칸 멀어질 때마다 10% 더 세다'],
+    ['mk_s9_sa', 'monk', 'sa', '흑풍쌍살', '구음백골조', { kind: 'sx_baekgol', ck: 'slash', dmg: 70, cd: 5, range: 3, depth: 2, delay: 2, inner: 1.5, fx: 'k_cl_claw', tint: BONE, fx2: 'rx_bonearm', fx3: 'k_mk_pointburst' },
+      '백골 손톱으로 다섯 번 할퀴고 붙잡아 내리찍은 뒤, 2초 뒤 내상이 터진다'],
+    ['dk_s9_jung', 'dokkaebi', 'jung', '개방', '항룡십팔장', { kind: 'sx_hangryong', ck: 'line', dmg: 62, cd: 4.5, depth: 7, fx: 'g_roaring_dragon', fxScale: 0.8 },
+      '항룡유회. 곧게 뻗는 장풍이 몬스터를 밀어내고 끝에서 되돌아온다. 6초 안에 거듭 쓰면 세 번째부터 반동(체력 4%)을 받는 대신 30% 더 세다'],
+    ['dk_s9_sa', 'dokkaebi', 'sa', '백타산', '합마공', { kind: 'sx_hapma', ck: 'nova', dmg: 64, cd: 6, radius: 2, range: 6, crouch: 0.55, snakes: 3, dot: 'poison', fx: 'k_dk_shock', fx2: 'k_cl_snake', fx3: 'k_dk_strength' },
+      '두꺼비처럼 웅크려 받아내는 동안 피해를 입지 않고, 터뜨려 둘레를 밀어낸다. 영사장, 뱀처럼 휘는 장풍 셋이 쫓아가 독을 남긴다'],
+    ['m_s9_jung', 'mage', 'jung', '종남파', '오뢰정법', { kind: 'sx_oroe', ck: 'spell', dmg: 58, cd: 5, range: 7, stun: 0.4, fx: 'k_cl_thunder', fx2: 'k_p_noejeon' },
+      '다섯 갈래 벼락이 가장 강한 몬스터들에게 차례로 떨어지고, 벼락마다 곁의 하나로 튄다'],
+    ['m_s9_sa', 'mage', 'sa', '벽력당', '벽력뇌공', { kind: 'sx_byeok', ck: 'spell', dmg: 62, cd: 4, range: 7, stun: 0.4, fx: 'xt_cheonroe', fx2: 'k_m_chain', fx3: 'k_l_thunder' },
+      '쓸 때마다 단이 오른다. 일단 낙뢰, 이단 연쇄 번개, 삼단 번개처럼 줄을 꿰뚫고 달려간다'],
+    ['p_s9_jung', 'poet', 'jung', '아미파', '불광보조', { kind: 'sx_bulgwang', ck: 'nova', dmg: 40, cd: 9, radius: 2, duration: 5, heal: 0.015, shieldT: 3, fx: 'xe_lotus', fx2: 'k_p_protect' },
+      '발밑에 연꽃이 피어 그 위에 선 동안 체력을 채우고 둘레를 치며, 3초 동안 받는 피해가 반이 된다'],
+    ['p_s9_sa', 'poet', 'sa', '성수파', '소요삼소산', { kind: 'sx_samso', ck: 'spell', dmg: 56, cd: 6, radius: 2, range: 6, fx: 'g_poison_purple', fx2: 'xe_skull' },
+      '독가루에 맞은 몬스터는 기술이 막히고 중독되어 1초마다 웃다가, 세 번째 웃음에 쓰러진다'],
+    ['md_s9_jung', 'magus', 'jung', '제갈세가', '석병팔진', { kind: 'sx_seokbyeong', ck: 'spell', dmg: 54, cd: 8, radius: 2, range: 7, duration: 6, stun: 0.4, fx: 'k_p_cheonseon', fx2: 'xe_stone' },
+      '몬스터가 몰린 곳에 돌기둥 여덟의 진을 세워 안의 몬스터를 느리게 하고, 빠져나가려는 몬스터를 되민다'],
+    ['md_s9_sa', 'magus', 'sa', '배교', '강시진', { kind: 'sx_gangsi', ck: 'spell', dmg: 40, cd: 10, range: 7, count: 2, duration: 8, hpCost: 0.05, allyMon: 'y309054', fx: 'rx_bonearm2' },
+      '곁에 강시 둘을 일으킨다. 체력이 반 넘게 남았으면 5%를 바쳐 1.5배 센 혈강시로 일으킨다'],
+    ['cl_s9_jung', 'celestial', 'jung', '곤륜파', '운룡대팔식', { kind: 'hop', ck: 'blink', dmg: 46, cd: 6, range: 5, count: 8, gap: 0.15, runInv: true, landInv: 0.3, radius: 1, fx: 'k_u_cl_dragon' },
+      '구름 속 용처럼 공중에서 몸을 여덟 번 뒤집으며, 피해를 입지 않고 몬스터 사이로 여덟 번 내리꽂힌다'],
+    ['cl_s9_sa', 'celestial', 'sa', '천마신교', '천마재림', { kind: 'sx_cheonma', ck: 'nova', dmg: 66, radius: 2, cd: 9, depth: 6, life: 4, hpCost: 0.08, fx: 'o_w_heukaura', fx2: 'k_ab_darkburst', fx3: 'rx_darkcoil' },
+      '체력 8%를 바쳐 4초 동안 마기를 두르고 걸음마다 발밑을 짓누르다가(천마군림보), 끝에 검은 급류로 줄을 쓸어버린다'],
+    ['a_s9_jung', 'archer', 'jung', '점창파', '후예사일', { kind: 'sx_huye', ck: 'line', dmg: 70, cd: 4, depth: 9, fx: 'k_a_spiral', tint: GOLD, fx2: 'k_m_sun' },
+      '줄을 꿰뚫는 한 발(꿰뚫을수록 세다). 쏠 때마다 해가 하나씩 쌓여 6%씩 세지고, 아홉째에 세 줄을 함께 쏜다'],
+    ['a_s9_sa', 'archer', 'sa', '오독문', '만고독시', { kind: 'sx_mango', ck: 'spell', dmg: 56, cd: 3, range: 7, depth: 8, fx: 'k_a_shot', tint: VENOM, fx2: 'g_poison_green', fx3: 'k_a_inferno', tints: { fx3: VENOM } },
+      '다섯 발에 고독을 심고, 고독을 품은 몬스터가 죽으면 곁으로 옮겨 간다. 네 번째마다 모아 쏜 한 발이 쌓인 고독을 터뜨린다'],
+  ].forEach(([id, cls, side, sect, name, o, line]) => {
+    SKILLS[id] = { cls, side, derive: side, sect, promo: 9, req: 30, name, ...o, desc: `${sect}의 9차 절기. ${line}` };
+    SECT9[id] = { cls, side, sect };
+  });
 }
