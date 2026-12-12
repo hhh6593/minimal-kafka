@@ -618,13 +618,29 @@ def build_all(gear):
     out['sd_ougi_jung_sword_b'] = back, 50, False, {}
     out['sd_ougi_jung_sword_f'] = front, 50, False, {}
     # 권 호신강기: Fire FX (mikodrak, CC0) 를 금빛으로, 몸을 감싸 타오르는 기운 (옅게)
-    out['sd_ougi_jung_fist'] = fit([alpha(c, 0.8) for c in shade(gifs_('more/fire-fx-mikodrak/x/fire_1_40_black.gif', 2), GW)], 120, 1.6), 50, False, {}
+    out['sd_ougi_jung_fist'] = fit([alpha(c, 0.85) for c in shade(gifs_('more/fire-fx-mikodrak/x/fire_1_40_black.gif', 2), MGOLD)], 120, 1.6), 50, False, {}
     # 술 금빛 후광: Cosmic Time 2 마지막 칸 (문양 원판, Cethiel CC0) 을 등 뒤에 세워 천천히 돈다
     ct = os.path.join(MO, 'cosmic-time/x/2')
     disc = shade([black_to_alpha(png(os.path.join(ct, sorted(os.listdir(ct))[-1])))], GW)[0]
     out['sd_ougi_jung_magic'] = fit([alpha(rot(disc, -i * 10), 1.0) for i in range(36)], 96, 1.0), 80, False, {}
     # 사파: Auras 001_fire (Kutejnikov, CC0) 핏빛으로, 몸을 휘감아 돈다
-    out['sd_ougi_sa'] = fit(shade(gifs_('aura_oga_auras/001_fire.gif', 4), MBLOOD), 120, 1.0), 60, False, {}
+    # (2026-12-12 "사파도 나눠": 정파와 짝을 이루되 핏빛. 권은 이 불꽃 그대로 혈마강기)
+    out['sd_ougi_sa_fist'] = fit(shade(gifs_('aura_oga_auras/001_fire.gif', 4), MBLOOD), 120, 1.0), 60, False, {}
+    # 검 혈검: 어검술 칼을 핏빛으로 다시 물들이고 반대로, 더 빠르게 돈다
+    BL2 = [(0, (30, 0, 2)), (0.45, (140, 4, 10)), (0.8, (215, 24, 22)), (1, (255, 120, 90))]
+    out['sd_ougi_sa_sword_b'] = [c.astype(np.uint8) for c in shade([c.astype(np.float32) for c in back[::-1]], BL2)], 36, False, {}
+    out['sd_ougi_sa_sword_f'] = [c.astype(np.uint8) for c in shade([c.astype(np.float32) for c in front[::-1]], BL2)], 36, False, {}
+    # 궁 혈익: 날개를 핏빛으로
+    out['sd_ougi_sa_bow'] = [c.astype(np.uint8) for c in shade([c.astype(np.float32) for c in out['sd_ougi_jung_bow'][0]], BL2)], 90, False, {}
+    # 술 핏빛 후광: Cosmic Time 1 마지막 칸 (다른 문양, Cethiel CC0) 을 핏빛으로 거꾸로 돌린다
+    ct1 = os.path.join(MO, 'cosmic-time/x/1')
+    disc1 = shade([max([black_to_alpha(png(os.path.join(ct1, f))) for f in os.listdir(ct1) if f.endswith('.png')], key=lambda a: a[..., 3].sum())], BL2)[0]  # (가장 꽉 찬 칸)
+    ys, xs = np.nonzero(disc1[..., 3] > 20)
+    r1 = max(ys.max() - ys.min(), xs.max() - xs.min()) // 2 + 2
+    cy1, cx1 = (ys.max() + ys.min()) // 2, (xs.max() + xs.min()) // 2
+    sq = np.zeros((2 * r1, 2 * r1, 4), np.float32)
+    paste(sq, disc1, r1 - (cx1 - disc1.shape[1] / 2), r1 - (cy1 - disc1.shape[0] / 2))  # (문양 한가운데를 축으로)
+    out['sd_ougi_sa_magic'] = fit([rot(sq, i * 10) for i in range(36)], 96, 1.0), 80, False, {}
     return out
 
 

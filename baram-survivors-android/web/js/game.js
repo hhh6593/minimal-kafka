@@ -21785,17 +21785,16 @@ function ougiFill() {
     if (M.fx['sd_rise_' + k]) fxOnBody('sd_rise_' + k, G.player, 4, { scale: 1.3 }); // (솟는 기운 한 번: 오의가 열리는 순간)
   }
 }
-/** 오의 상태의 그림. 정파는 직업 계열마다 다르다 (MUGONG_FAM): 검 어검술 (금빛 칼 여섯 자루가 몸을 감싸 돈다, 뒤쪽 반은 영웅 뒤 앞쪽 반은 앞),
- *  권 호신강기 (몸을 감싸 타오르는 금빛 기운), 술 금빛 후광 (등 뒤 문양 원판), 궁 등에서 돋은 금빛 날개. 사파는 몸을 휘감는 핏빛 불꽃.
+/** 오의 상태의 그림. 직업 계열마다 다르다 (MUGONG_FAM, 그림 sd_ougi_<진영>_<계열>): 검 어검술/혈검 (칼 여섯 자루가 몸을 감싸 돈다, 뒤쪽 반은 영웅 뒤 앞쪽 반은 앞),
+ *  권 호신강기/혈마강기 (몸을 감싸 타오르는 기운), 술 후광 (등 뒤 문양 원판), 궁 등에서 돋은 날개. 정파 금빛, 사파 핏빛.
  *  처음 0.3초 동안 펼쳐지고 끝 0.4초에 사라진다. front: 영웅을 그린 뒤 한 번 더 불러 앞쪽 칼만 그린다. */
 function sideOugiDraw(x, y, now, front) {
   if (!(G.ougiT > G.t)) return;
   const k = G.ougiSide;
   const tf = window.__ougiFx; // (시험: 후보 그림 바꿔 보기 {id, dy, anchor, k})
   if (tf && M.fx[tf.id]) { if (front) return; const a1 = ctx.globalAlpha; ctx.globalAlpha = a1 * 0.95; drawFx(tf.id, x, y - heroHeight() * tf.dy, now, tf.k || 1, 0, tf.anchor || 'mid', true); ctx.globalAlpha = a1; return; }
-  const fam = k === 'jung' ? MUGONG_FAM[G.cls.id] || 'sword' : '';
-  const L = k === 'jung' ? OUGI_LOOK[fam] : { id: 'sd_ougi_sa', dy: 0.42, a: 0.85, k0: 0.7 };
-  let id = L.id;
+  const fam = MUGONG_FAM[G.cls.id] || 'sword', L = OUGI_LOOK[fam];
+  let id = 'sd_ougi_' + k + '_' + fam;
   if (fam === 'sword') id += front ? '_f' : '_b';
   else if (front) return;
   if (!M.fx[id]) return;
@@ -21805,10 +21804,10 @@ function sideOugiDraw(x, y, now, front) {
   ctx.globalAlpha = a0;
 }
 const OUGI_LOOK = {
-  sword: { id: 'sd_ougi_jung_sword', dy: 0.45, a: 0.95, k0: 0.6 },
-  fist: { id: 'sd_ougi_jung_fist', dy: 0.42, a: 0.85, k0: 0.7 },
-  magic: { id: 'sd_ougi_jung_magic', dy: 0.62, a: 0.9, k0: 0.5 },
-  bow: { id: 'sd_ougi_jung_bow', dy: 0.58, a: 0.95, k0: 0.6 } };
+  sword: { dy: 0.45, a: 0.95, k0: 0.6 },
+  fist: { dy: 0.42, a: 0.85, k0: 0.7 },
+  magic: { dy: 0.62, a: 0.9, k0: 0.5 },
+  bow: { dy: 0.58, a: 0.95, k0: 0.6 } };
 function sideRider(e, dmg) {
   const R = SIDE_RIDER[sideOf(G.cls.id)];
   if (!R) return;
