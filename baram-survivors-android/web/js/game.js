@@ -21782,7 +21782,6 @@ function ougiFill() {
   if (!SH) {
     G.shake = Math.max(G.shake || 0, 0.22);
     audio.play(k === 'jung' ? 'promote' : 'skill_rp_drain', 'buff', 1, k === 'jung' ? 1.1 : 0.85);
-    if (M.fx['sd_rise_' + k]) fxOnBody('sd_rise_' + k, G.player, 4, { scale: 1.3 }); // (솟는 기운 한 번: 오의가 열리는 순간)
   }
 }
 /** 오의 상태의 그림. 직업 계열마다 다르다 (MUGONG_FAM, 그림 sd_ougi_<진영>_<계열>): 검 어검술/혈검 (칼 여섯 자루가 몸을 감싸 돈다, 뒤쪽 반은 영웅 뒤 앞쪽 반은 앞),
@@ -21791,11 +21790,19 @@ function ougiFill() {
 function sideOugiDraw(x, y, now, front) {
   if (!(G.ougiT > G.t)) return;
   const k = G.ougiSide;
+  // 오의가 열리는 순간 솟는 기운 한 번 (sd_rise_*): 발끝에서 위로, 영웅 뒤에 (몸을 가리지 않게) 1.2초
+  const el = G.t - G.ougiT0, rid = 'sd_rise_' + k;
+  if (!front && el < 1.2 && M.fx[rid]) {
+    const a1 = ctx.globalAlpha;
+    ctx.globalAlpha = a1 * Math.min(1, (1.2 - el) / 0.3);
+    drawFx(rid, x, y + 4, el * 1000, 1.3, 0, 'bottom', true);
+    ctx.globalAlpha = a1;
+  }
   const tf = window.__ougiFx; // (시험: 후보 그림 바꿔 보기 {id, dy, anchor, k})
   if (tf && M.fx[tf.id]) { if (front) return; const a1 = ctx.globalAlpha; ctx.globalAlpha = a1 * 0.95; drawFx(tf.id, x, y - heroHeight() * tf.dy, now, tf.k || 1, 0, tf.anchor || 'mid', true); ctx.globalAlpha = a1; return; }
-  const fam = MUGONG_FAM[G.cls.id] || 'sword', L = OUGI_LOOK[fam];
+  const fam = MUGONG_FAM[G.cls.id] || 'sword', L = OUGI_LOOK[k + '_' + fam] || OUGI_LOOK[fam];
   let id = 'sd_ougi_' + k + '_' + fam;
-  if (fam === 'sword') id += front ? '_f' : '_b';
+  if (fam === 'sword' && k === 'jung') id += front ? '_f' : '_b'; // (어검술만 앞뒤 두 장; 혈마검륜은 땅에 눕힌 바퀴라 영웅 뒤 한 장)
   else if (front) return;
   if (!M.fx[id]) return;
   const open = Math.min(1, (G.t - G.ougiT0) / 0.3), end = Math.min(1, (G.ougiT - G.t) / 0.4), a0 = ctx.globalAlpha;
@@ -21807,7 +21814,12 @@ const OUGI_LOOK = {
   sword: { dy: 0.45, a: 0.95, k0: 0.6 },
   fist: { dy: 0.42, a: 0.85, k0: 0.7 },
   magic: { dy: 0.62, a: 0.9, k0: 0.5 },
-  bow: { dy: 0.58, a: 0.95, k0: 0.6 } };
+  bow: { dy: 0.58, a: 0.95, k0: 0.6 },
+  // (사파: 그림 한가운데가 아닌 곳이 발에 오도록. 혈마검륜 바퀴와 마기 연기 뿌리는 그림 아래쪽에 있어 발 높이에 맞춘다)
+  sa_sword: { dy: 0.89, a: 1, k0: 0.6 },
+  sa_fist: { dy: 1.48, a: 1, k0: 0.8 },
+  sa_magic: { dy: 0.6, a: 0.95, k0: 0.5 },
+  sa_bow: { dy: 0.58, a: 1, k0: 0.6 } };
 function sideRider(e, dmg) {
   const R = SIDE_RIDER[sideOf(G.cls.id)];
   if (!R) return;

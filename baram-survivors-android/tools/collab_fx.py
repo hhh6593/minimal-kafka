@@ -155,6 +155,100 @@ BLUEFIRE = [(0, (10, 40, 160)), (0.45, (40, 140, 255)), (0.8, (140, 230, 255)), 
 BLACKRED = [(0, (235, 20, 34)), (0.55, (170, 0, 20)), (0.85, (24, 0, 6)), (1, (6, 0, 2))]
 
 
+def sa_ougi(E_, MO):
+    """사파 오의 (2026-12-12 "정사 색만 달라 뚜렷하지 않다" → 생김새부터 따로): 검은 마기에 붉은 테, 보통 섞기 ('lighter' 아님, 검정이 보이게).
+    검 혈마검륜 (Ninja Throwing Kit 카타나, 땅에 눕혀 칼끝 바깥으로 톱날처럼 돈다), 권 마기 (Kenney Particle Pack 연기, CC0),
+    술 혈월 (Cosmic Time 원판을 검붉게), 궁 마익 (hires-slashes 날개를 검게, 테만 붉게). 모두 칸을 겹쳐 놓을 뿐 손으로 그린 것 없음."""
+    import math, random
+    KP = os.path.join(MO, 'kenney-particle/x/PNG')
+    def A(a): return np.clip(a, 0, 255).astype(np.uint8)
+    def scale(a, k):
+        im = Image.fromarray(A(a), 'RGBA'); return np.asarray(im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.LANCZOS)).astype(np.float32)
+    def over(z, a, cx, cy, op=1.0):  # 알파 합성 (검은 연기가 겹쳐 짙어지게)
+        h, w = a.shape[:2]; y0, x0 = int(cy - h / 2), int(cx - w / 2)
+        ys, xs, ye, xe = max(0, y0), max(0, x0), min(z.shape[0], y0 + h), min(z.shape[1], x0 + w)
+        if ye <= ys or xe <= xs: return
+        s = a[ys - y0:ye - y0, xs - x0:xe - x0]; d = z[ys:ye, xs:xe]
+        sa = s[..., 3:4] / 255 * op; da = d[..., 3:4] / 255; oa = sa + da * (1 - sa)
+        d[..., :3] = np.where(oa > 0, (s[..., :3] * sa + d[..., :3] * da * (1 - sa)) / np.maximum(oa, 1e-6), 0); d[..., 3:4] = oa * 255
+    def dark(a, rim=(220, 20, 24), mid=(80, 0, 8), core=(10, 0, 2)):  # 흰 가루 → 가장자리 붉고 속 검게 (짙을수록 검다)
+        t = np.clip(a[..., 3] / 255.0 * 1.6, 0, 1) ** 0.7
+        o = a.copy()
+        for k in range(3): o[..., k] = np.interp(t, [0, 0.35, 1], [rim[k], mid[k], core[k]])
+        return o
+    def lum_dark(a, st):
+        L = (0.3 * a[..., 0] + 0.59 * a[..., 1] + 0.11 * a[..., 2]) / 255.0
+        o = a.copy()
+        for k in range(3): o[..., k] = np.interp(L, [t[0] for t in st], [t[1][k] for t in st])
+        return o
+    out = {}
+    smokes = [scale(black_to_alpha(png(os.path.join(KP, f'smoke_0{i}.png')), 1.2), 1 / 8) for i in (1, 2, 4, 5, 7)]  # 64px
+    def mist(W, H, N, base_y, spread, rise, size, seed, op=0.55, frames=24):
+        R = random.Random(seed); P = [(R.uniform(-spread, spread), R.random(), R.choice(smokes), R.uniform(0, 360), R.uniform(0.7, 1.2)) for _ in range(N)]
+        out = []
+        for i in range(frames):
+            z = np.zeros((H, W, 4), np.float32)
+            for dx, ph, sm, r0, sk in P:
+                t = (ph + i / frames) % 1
+                a = dark(rot(scale(sm, size * sk * (0.5 + 0.8 * t)), r0 + t * 60))
+                over(z, a, W / 2 + dx * (1 - 0.3 * t), base_y - rise * t, op * math.sin(math.pi * t))
+            out.append(z)
+        return out
+    # 1 검 혈마검륜: 핏빛 칼 여덟 자루가 칼끝을 바깥으로 땅에 눕혀 톱날처럼 돈다 + 발밑에서 검은 마기
+    kat = png(os.path.join(E_, 'fx_oga_ninja/Ninja Throwing Kit/Katana_Pixel.png'))
+    kat = np.asarray(Image.fromarray(A(kat), 'RGBA').resize((104, 104), Image.NEAREST)).astype(np.float32)
+    kat[..., :3] = np.maximum(kat[..., :3], 60)
+    kat = lum_dark(kat, [(0, (255, 60, 40)), (0.35, (200, 10, 16)), (0.7, (60, 0, 6)), (1, (14, 0, 2))])  # (밝은 칼날일수록 검게, 테만 붉게)
+    kat = np.maximum(kat, np.asarray(Image.fromarray(A(kat), 'RGBA').filter(ImageFilter.MaxFilter(3))).astype(np.float32) * [[[0.9, 0.05, 0.08, 1]]])
+    ms = mist(200, 150, 14, 112, 50, 70, 0.7, 1, 0.85)
+    cells = []
+    for i in range(24):
+        z = ms[i].copy()
+        for k in range(8):
+            ang = 2 * math.pi * (k / 8 + i / 24 / 2)
+            b = np.asarray(Image.fromarray(A(kat), 'RGBA').rotate(-math.degrees(ang) - 45, Image.BICUBIC, expand=True)).astype(np.float32)  # 카타나는 대각선 그림
+            b = np.asarray(Image.fromarray(A(b), 'RGBA').resize((b.shape[1], max(1, int(b.shape[0] * 0.55))), Image.LANCZOS)).astype(np.float32)
+            over(z, b, 100 + 40 * math.cos(ang), 112 + 16 * math.sin(ang))
+        cells.append(A(z))
+    out['sd_ougi_sa_sword'] = cells, 50, False, {}
+    # 2 권 마기: 몸 둘레에서 검은 연기가 피어올라 감싼다, 속에 붉은 불씨
+    ms = mist(150, 170, 22, 150, 36, 120, 0.85, 2, 0.95)
+    emb = scale(black_to_alpha(png(os.path.join(KP, 'spark_01.png'))), 1 / 24); emb = lum_dark(emb, [(0, (120, 0, 0)), (1, (255, 80, 40))])
+    R = random.Random(5); E = [(R.uniform(-30, 30), R.random()) for _ in range(10)]
+    cells = []
+    for i in range(24):
+        z = ms[i].copy()
+        for dx, ph in E:
+            t = (ph + i / 24) % 1; over(z, emb, 75 + dx, 150 - 130 * t, math.sin(math.pi * t))
+        cells.append(A(z))
+    out['sd_ougi_sa_fist'] = cells, 60, False, {}
+    # 3 술 혈월: 등 뒤에 검붉은 달 (Cosmic Time 원판을 검게, 붉은 테) + 둘레 검은 안개
+    ct = os.path.join(MO, 'cosmic-time/x/2'); disc = black_to_alpha(png(os.path.join(ct, sorted(os.listdir(ct))[-1])))
+    disc = lum_dark(disc, [(0, (10, 0, 2)), (0.4, (60, 0, 6)), (0.8, (200, 16, 20)), (1, (255, 90, 70))])
+    disc = fit([disc], 110, 1.0)[0].astype(np.float32)
+    moon = np.zeros((96, 96, 4), np.float32); yy, xx = np.mgrid[:96, :96]; rr = np.hypot(xx - 48, yy - 48)
+    moon[..., 0] = 90 - rr; moon[..., 1] = 0; moon[..., 2] = 4; moon[..., 3] = np.clip((40 - rr) * 40, 0, 220)  # (검붉은 달 바탕: 그림 한 장 위에 놓는 바닥색)
+    ms = mist(170, 170, 14, 120, 60, 60, 0.75, 3, 0.8)
+    cells = []
+    for i in range(24):
+        z = ms[i].copy(); over(z, moon, 85, 85, 0.85); over(z, rot(disc, i * 5), 85, 85, 1.0); cells.append(A(z))
+    out['sd_ougi_sa_magic'] = cells, 80, False, {}
+    # 4 궁 마익: 날개를 검게 (흰 깃이 짙을수록 검고 테만 붉게), 깃 끝에서 검은 안개
+    raw = png(os.path.join(MO, 'hires-slashes/x/High res slashes/Fumiko mockup wings.png'))
+    mx, mn = raw[..., :3].max(-1), raw[..., :3].min(-1); wg = raw.copy(); wg[..., 3] *= ((mx - mn) / np.maximum(mx, 1) < 0.15) * (mx > 150); wg = wg[:, :214]
+    wim = Image.fromarray(A(wg), 'RGBA'); cells = []
+    ms = mist(440, 300, 14, 150, 190, 60, 1.8, 4, 0.8, 16)
+    for i in range(16):
+        cv = Image.new('RGBA', (440, 300)); cv.paste(wim, (220 - 211, 150 - 92), wim)
+        cv = cv.rotate(-12 * math.sin(i / 16 * 2 * math.pi), Image.BICUBIC, center=(220, 150))
+        L = np.asarray(cv).astype(np.float32)[:, :222]; w = np.concatenate([L, L[:, ::-1][:, 2:]], 1)
+        w = lum_dark(w, [(0, (240, 30, 30)), (0.55, (110, 0, 10)), (0.85, (25, 0, 4)), (1, (8, 0, 2))])
+        e = np.asarray(Image.fromarray(A(w), 'RGBA').filter(ImageFilter.MaxFilter(5))).astype(np.float32); e[..., :3] = (200, 10, 16); e[..., 3] *= 0.8
+        z = ms[i].copy(); over(z, e, 220, 150); over(z, w, 220, 150); cells.append(z)
+    out['sd_ougi_sa_bow'] = [A(c) for c in same_size([scale(c, 140 / c.shape[1]) for c in cells])], 90, False, {}
+    return out
+
+
 def build_all(gear):
     E_ = os.path.join(gear, E)
     A = lambda f: os.path.join(E_, 'aura_oga_auras', f)
@@ -624,23 +718,7 @@ def build_all(gear):
     disc = shade([black_to_alpha(png(os.path.join(ct, sorted(os.listdir(ct))[-1])))], GW)[0]
     out['sd_ougi_jung_magic'] = fit([alpha(rot(disc, -i * 10), 1.0) for i in range(36)], 96, 1.0), 80, False, {}
     # 사파: Auras 001_fire (Kutejnikov, CC0) 핏빛으로, 몸을 휘감아 돈다
-    # (2026-12-12 "사파도 나눠": 정파와 짝을 이루되 핏빛. 권은 이 불꽃 그대로 혈마강기)
-    out['sd_ougi_sa_fist'] = fit(shade(gifs_('aura_oga_auras/001_fire.gif', 4), MBLOOD), 120, 1.0), 60, False, {}
-    # 검 혈검: 어검술 칼을 핏빛으로 다시 물들이고 반대로, 더 빠르게 돈다
-    BL2 = [(0, (30, 0, 2)), (0.45, (140, 4, 10)), (0.8, (215, 24, 22)), (1, (255, 120, 90))]
-    out['sd_ougi_sa_sword_b'] = [c.astype(np.uint8) for c in shade([c.astype(np.float32) for c in back[::-1]], BL2)], 36, False, {}
-    out['sd_ougi_sa_sword_f'] = [c.astype(np.uint8) for c in shade([c.astype(np.float32) for c in front[::-1]], BL2)], 36, False, {}
-    # 궁 혈익: 날개를 핏빛으로
-    out['sd_ougi_sa_bow'] = [c.astype(np.uint8) for c in shade([c.astype(np.float32) for c in out['sd_ougi_jung_bow'][0]], BL2)], 90, False, {}
-    # 술 핏빛 후광: Cosmic Time 1 마지막 칸 (다른 문양, Cethiel CC0) 을 핏빛으로 거꾸로 돌린다
-    ct1 = os.path.join(MO, 'cosmic-time/x/1')
-    disc1 = shade([max([black_to_alpha(png(os.path.join(ct1, f))) for f in os.listdir(ct1) if f.endswith('.png')], key=lambda a: a[..., 3].sum())], BL2)[0]  # (가장 꽉 찬 칸)
-    ys, xs = np.nonzero(disc1[..., 3] > 20)
-    r1 = max(ys.max() - ys.min(), xs.max() - xs.min()) // 2 + 2
-    cy1, cx1 = (ys.max() + ys.min()) // 2, (xs.max() + xs.min()) // 2
-    sq = np.zeros((2 * r1, 2 * r1, 4), np.float32)
-    paste(sq, disc1, r1 - (cx1 - disc1.shape[1] / 2), r1 - (cy1 - disc1.shape[0] / 2))  # (문양 한가운데를 축으로)
-    out['sd_ougi_sa_magic'] = fit([rot(sq, i * 10) for i in range(36)], 96, 1.0), 80, False, {}
+    out.update(sa_ougi(E_, MO))  # (사파 오의: 계열별 검은 마기)
     return out
 
 

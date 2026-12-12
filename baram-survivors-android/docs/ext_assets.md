@@ -87,3 +87,14 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 | more/blood-magic-effect | Blood - Magic Effect, Cethiel, CC0 | https://opengameart.org/content/blood-magic-effect | 천마신공 술 |
 | more/fire-fx-mikodrak (fire_1_40_black) | Fire FX - Burning Fire Animation, mikodrak, CC0 | https://opengameart.org/content/fire-fx-burning-fire-animation | 천마신공 궁 |
 | more/hires-slashes (Fumiko mockup wings) | High resolution slash effects, metashinryu, CC0 | https://opengameart.org/content/high-resolution-slash-effects | 천강오의 날개 (후보 1) |
+
+### 계열별 오의 (sd_ougi_<진영>_<계열>, 2026-12-12)
+
+정파 금빛 (보통 섞기): 검 어검술 (fx_oga_ninja Katana_Pixel, 뒤쪽 반 _b 와 앞쪽 반 _f), 권 호신강기 (fire-fx-mikodrak), 술 금빛 후광 (cosmic-time 2), 궁 금빛 날개 (hires-slashes 날개).
+사파 검은 마기 (tools/collab_fx.py sa_ougi): 검 혈마검륜 (카타나를 땅에 눕혀 칼끝 바깥으로 돌림), 권 마기, 술 혈월 (cosmic-time 2 원판을 검붉게), 궁 마익 (날개를 검게, 테만 붉게).
+검은 연기는 모두 아래 팩에서 가져와 겹쳐 놓았다.
+
+| 팩 (GEAR_DIR/ext_cc0/) | 제목, 만든 이, 라이선스 | 출처 | 쓰는 곳 |
+|---|---|---|---|
+| fx_oga_ninja (Katana_Pixel) | Ninja Throwing Items Kit, CC0 | https://opengameart.org/content/ninja-throwing-items-kit-32x32 | 어검술, 혈마검륜 칼 |
+| more/kenney-particle (smoke_01·02·04·05·07, spark_01) | Particle Pack, Kenney, CC0 (팩 안 License.txt) | (위 표) | 사파 오의 검은 마기 연기, 붉은 불씨 |
