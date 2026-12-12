@@ -21539,8 +21539,8 @@ function openLoadout(cls0) {
   W.head('배치 방식');
   W.row(`<b>자동 추천</b><span>승급, 진영, 새로 익힌 기술에 맞춰 저절로 다시 짭니다. 손대면 직접 고름으로 바뀝니다.</span>`,
     [[L.auto ? '켜짐' : '켜기', L.auto ? null : () => { L.auto = true; }]]);
-  W.row(`<b>성장 방식</b><span>사냥에서 레벨이 오를 때 어느 기술부터 단이 오르는지. ${{ core: '배치 앞의 넷이 두 단 앞서고 나머지는 고르게', even: '공격 기술을 고르게', focus: '배치 순서대로 하나씩 끝까지', area: '광역 기술 먼저', single: '단일 기술 먼저' }[L.grow]}</span>`,
-    Object.entries(GROW).map(([k, n]) => [n, L.grow === k ? null : () => { L.grow = k; L.growSet = true; }]));
+  W.row(`<b>성장 방식</b><span>사냥에서 레벨이 오를 때 어느 기술부터 단이 오르는지. ${{ core: '배치 앞의 넷이 두 단 앞서고 나머지는 고르게', even: '공격 기술을 고르게', focus: '배치 순서대로 하나씩 끝까지', area: '광역 기술 먼저', single: '단일 기술 먼저' }[L.grow]}</span>`, []);
+  W.row('', Object.entries(GROW).map(([k, n]) => [n, L.grow === k ? null : () => { L.grow = k; L.growSet = true; }]));
   W.head(`배치한 기술 ${L.skills.length}/${MAX_SKILLS}`);
   L.skills.forEach((id, i) => {
     W.row(`${icon(id)}<b>${SKILLS[id].name}</b> ${tags(id)}<span>${line(id)}</span>`, [
@@ -30839,3 +30839,4 @@ window.__recDump = (lvl = 29) => CLASSES.map(c => { learnUpTo(c.id, lvl); const 
 window.__growTo = lvl => { const p = G.player; p.lvl = lvl; learnUpTo(G.cls.id, lvl); G.load = null; applyBuild(lvl); G.pendingLevels = 0; return G.skills.map(s => s.id + ':' + s.lv).join(' '); }; // test (고정 조건 시험)
 window.__promoAll = () => { for (const c of CLASSES) { const b = progress.byClass[c.id] = progress.byClass[c.id] || {}; for (const pr of PROMOS[c.id]) b[pr.at] = true; } delete progress.promoGate; return CLASSES.map(c => promoOf(c.id)).join(''); }; // test
 window.__atkList = c => Object.keys(SKILLS).filter(id => canLearn(c, id) && SKILLS[id].dmg > 0 && !isMend(SKILLS[id])); // test (기술 값 측정)
+window.__sideCmp = c => openSideCompare(CLASSES.find(x => x.id === c)); window.__loadoutWin = c => openLoadout(CLASSES.find(x => x.id === c)); // test (스크린샷)
