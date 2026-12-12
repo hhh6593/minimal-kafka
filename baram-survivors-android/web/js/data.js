@@ -1243,7 +1243,7 @@ export const SIDE_BRANCH = {
   // (2026-12-11 점검: 주술사 사파가 화염 계열(기술 둘)뿐이라 빈약했다 → 화염과 주술 둘을 닦는다)
   warrior: { jung: 1, sa: 0 }, rogue: { jung: 0, sa: 1 }, mage: { jung: 1, sa: [0, 2] }, poet: { jung: 2, sa: 1 },
   archer: { jung: 1, sa: 0 }, lancer: { jung: 1, sa: 0 }, monk: { jung: 0, sa: 1 }, magus: { jung: 0, sa: 1 },
-  celestial: { jung: 0, sa: 1 }, dokkaebi: { jung: 1, sa: 0 }, reaper: { jung: 1, sa: 0 },
+  celestial: { jung: 0, sa: [1, 2] }, dokkaebi: { jung: 1, sa: 0 }, reaper: { jung: 1, sa: 0 },
 };
 export const SIDE_RIDER = {
   jung: { name: '정공 여파', splash: 0.3, n: 3, stun: 0.1, stunSec: 0.5, w: 1.6 },
@@ -3393,7 +3393,8 @@ export const SIDE_DERIVE = {
   },
   celestial: {
     jung: [['cl_storm', '천강선풍', '하늘의 바람이 넓게 몰아친다'], ['cl_storm2', '천장폭풍', '천장군의 폭풍'], ['cl_crowfire', '천신삼족오', '삼족오가 한 몬스터 더 태운다']],
-    sa: [['cl_ago', '혈비암격', '피를 먹은 몸이 가장 강한 몬스터로 뛰어든다'], ['cl_brilliant', '혈풍번쩍', '피바람을 두르고 돈다'], ['cl_claw', '혈룡조수', '피의 용의 발톱']],
+    // (2026-12-12 실측: 질주 계열 바탕(비암격·빙글번쩍)이 약해 천인 사파만 보스에서 정파보다 약했다 → 수호 계열의 피 빼앗는 기술로)
+    sa: [['cl_claw', '혈룡조수', '피의 용의 발톱이 가장 강한 몬스터부터 할퀸다'], ['cl_blood2', '혈류폭탈', '가장 강한 몬스터의 피를 한꺼번에 빼앗는다'], ['cl_snake', '혈홍무기', '붉은 뱀이 가장 강한 몬스터를 문다']],
   },
   dokkaebi: {
     jung: [['dk_roar', '천둥괴성격', '천둥 같은 호통이 앞을 넓게 친다'], ['dk_whirl', '정기회오리', '방망이 회오리가 한 칸 넓다'], ['dk_weight', '만근추', '만 근의 무게로 둘레를 짓누른다']],
