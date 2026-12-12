@@ -30443,7 +30443,9 @@ window.__dummyBoss = () => {
   G.dummy = true;
   G.bossDue = false;
   for (const e of G.enemies.slice()) { G.enemies.splice(G.enemies.indexOf(e), 1); leave(e); }
-  const bo = addEnemy(G.boss.m, 'boss', G.boss);
+  // (2026-12-12: 보스가 멀리 서면 영웅이 다가가지 않아 근접 기술이 하나도 안 맞았다 → 영웅 곁 두 칸에)
+  const p = G.player, at = [[2, 0], [-2, 0], [0, 2], [0, -2], [2, 1], [-2, 1], [1, 2]].map(([x, y]) => [p.tx + x, p.ty + y]).find(([x, y]) => free(x, y));
+  const bo = addEnemy(G.boss.m, 'boss', G.boss, 0, at || undefined);
   if (bo) bo.hp = bo.maxHp = 1e12;
   return !!bo;
 };
