@@ -21586,7 +21586,8 @@ function openLoadout(cls0) {
   const combos = COMBOS[c] || [];
   const tags = id => {
     const d = SKILLS[id], t = [];
-    if (d.derive) t.push(`<u style="background:${SIDES[d.derive].color}">${SIDES[d.derive].name} 파생</u>`);
+    if (d.sect) t.push(`<u style="background:${SIDES[d.derive].color}">${d.sect} 절기</u>`);
+    else if (d.derive) t.push(`<u style="background:${SIDES[d.derive].color}">${SIDES[d.derive].name} 파생</u>`);
     else if (d.side) t.push(`<u style="background:${SIDES[d.side].color}">${SIDES[d.side].name} 무공</u>`);
     else if (isMajor(c, id)) t.push(`<u style="background:${S.color}">주수 계열</u>`);
     for (const k of combos) if (k.a === (d.base || id) || k.b === (d.base || id)) t.push(`<u style="background:#7a5a1a">합격 ${k.name}</u>`);
@@ -21662,7 +21663,8 @@ function openSideCompare(cls0) {
       derive: der.map(([b, n], i) => { const id = `${b}_${k}`, d = SKILLS[id], bd = SKILLS[b]; if (!d) return '';
         const ch = k === 'jung' ? (d.radius > (bd.radius || 0) ? `범위 ${bd.radius}→${d.radius}` : d.count > (bd.count || 1) ? `대상 ${bd.count || 1}→${d.count}` : `피해 ×${(d.dmg / bd.dmg).toFixed(2)}`) + `, 기절 ${Math.round(K.stun * 100)}%, 여파 두 배`
           : `피해 ×${K.dmg}, 강한 몬스터 우선${d.radius < (bd.radius || 0) ? `, 범위 ${bd.radius}→${d.radius}` : ''}, 시전마다 체력 ${K.hpCost * 100}%, 흡혈`;
-        return `${[4, 6, 9][i]}차 <b>${n}</b> ← ${bd.name} (${ch})`; }).join('<br>'),
+        return `${[4, 6, 9][i]}차 <b>${n}</b> ← ${bd.name} (${ch})`; }).join('<br>')
+        + Object.entries(SKILLS).filter(([, d]) => d.sect && d.cls === c && d.derive === k).map(([, d]) => `<br>9차 <b>${d.name}</b> (${d.sect} 절기): ${d.desc.replace(/^[^.]*\. /, '')}`).join(''),
       arts: Object.values(SKILLS).filter(d => d.side === k).map(d => d.sideRank ? `${S.ranks[d.sideRank][0]} ${d.name}` : `${d.promo}차 ${d.name}`).join(', '),
       promo: [4, 6, 9].map(n => `${n}차 ${sidePromoName(c, k, n)}`).join(', '),
     };
@@ -21682,7 +21684,7 @@ function openSideCompare(cls0) {
     }
   };
   const recCol = k => { const ids = recFor(k), other = recFor(k === 'jung' ? 'sa' : 'jung');
-    return ids.map((id, i) => { const d = SKILLS[id], mark = d.derive ? ` <u style="background:${SIDES[k].color}">파생</u>` : d.side ? ` <u style="background:${SIDES[k].color}">무공</u>` : !other.includes(id) ? ` <u style="background:#666">${SIDES[k].name} 전용</u>` : '';
+    return ids.map((id, i) => { const d = SKILLS[id], mark = d.sect ? ` <u style="background:${SIDES[k].color}">${d.sect} 절기</u>` : d.derive ? ` <u style="background:${SIDES[k].color}">파생</u>` : d.side ? ` <u style="background:${SIDES[k].color}">무공</u>` : !other.includes(id) ? ` <u style="background:#666">${SIDES[k].name} 전용</u>` : '';
       return `${i + 1}. ${d.name}${mark}`; }).join('<br>'); };
   const J = col('jung'), A = col('sa');
   J.rec = recCol('jung'); A.rec = recCol('sa');

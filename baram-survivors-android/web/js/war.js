@@ -5242,6 +5242,8 @@ function nearKitFx(W) {
 function sideKit(W, b) {
   const sd = W.sides && b.team >= 0 && !b.troop && !b.hero && (b.promo || 0) >= 4 ? W.sides[b.team] || '' : '';
   b.sideK = sd;
+  // (진영 파생·문파 절기는 제 진영 것만: aiKit 는 진영을 모르고 정파·사파 파생을 다 넣었다)
+  if (b.skills) b.skills = b.skills.filter(x => !x.d.derive || x.d.derive === sd);
   if (!sd || !b.skills) return;
   const sl = b.skl || 1, mine = Object.entries(SK).filter(([, d]) => d.side === sd && d.cls === 'all' && (d.promo || 0) <= b.promo);
   const atk = mine.filter(([, d]) => AI_ATK.has(d.kind) && (d.dmg || 0) > 0).sort((x, y) => (y[1].promo || 0) - (x[1].promo || 0))[0];
