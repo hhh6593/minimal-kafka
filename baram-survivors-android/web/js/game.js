@@ -30816,3 +30816,4 @@ boot();
 window.__recDump = (lvl = 29) => CLASSES.map(c => { learnUpTo(c.id, lvl); const ids = recommendIds(c.id);
   const atk = learnedIds(c.id).filter(id => SKILLS[id].dmg > 0).sort((a, b) => skillVal(c.id, b) - skillVal(c.id, a)).slice(0, 16);
   return c.id + ' promo' + promoOf(c.id) + '\n  REC ' + ids.join(' ') + '\n  VAL ' + atk.map(id => id + ':' + skillVal(c.id, id).toFixed(0) + (ids.includes(id) ? '' : '(x)')).join(' '); }).join('\n'); // test
+window.__growTo = lvl => { const p = G.player; p.lvl = lvl; learnUpTo(G.cls.id, lvl); G.load = null; applyBuild(lvl); G.pendingLevels = 0; return G.skills.map(s => s.id + ':' + s.lv).join(' '); }; // test (고정 조건 시험)
