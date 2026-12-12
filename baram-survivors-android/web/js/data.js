@@ -3527,19 +3527,23 @@ export const SECT9 = {};
 // 허수아비 보스 + 떼에 준 피해(보스 9배 셈)를 그 직업 9차 공격기의 가운데값과 견줘 쟀다. 차수 p 의 기술은 그 값의 0.8 + 0.08p
 // 배를 크게 넘지 않게 (넘은 만큼 깎되 0.5배까지), 9차라도 가운데값의 2.5배를 넘으면 2배로, 9차인데 45% 아래인 공격기는 1.6배까지
 // 올림. 문파 절기(9차 정사파)는 진영의 얼굴이라 가운데값의 1.5배까지 (1.8배 한도). 정파 파생의 범위 +1이 넓이로는 두세 배라 천강마탄·천강붕권·천혼방출처럼 9차를 크게 앞지른 것이 많았다.
-// (값: 피해 배수, 파생은 바탕과 따로. 버티기·덫·희생형은 재지 않음)
+// (값: 피해 배수, 두 차례 실측을 곱한 것. 파생은 바탕과 따로. 버티기·덫·희생형, 체력 30% 아래를 거두는 절기는 허수아비로 못 재어 손대지 않음)
 export const TIER_BAL = {
-  a_firewall: 0.64, a_flame: 0.69, a_bomb: 0.5, a_freeze: 0.73, a_storm: 0.61, a_breakair: 0.69,
-  a_whirl: 0.5, a_fetter: 0.53, a_cheongung: 0.61, a_s9_sa: 1.71, a_inferno_sa: 1.37, a_eungchuk: 1.6,
-  cl_storm: 0.5, cl_armor: 0.68, cl_storm2: 0.5, cl_ego: 0.5, cl_s9_jung: 0.5, cl_cheonroe: 1.6,
-  cl_cheonryun: 1.6, cl_snake_sa: 1.6, dk_judgment: 0.75, dk_judgment_sa: 0.65, dk_goldhit: 0.5, dk_nemesis: 0.74,
-  dk_s9_sa: 1.5, dk_yeomra: 1.6, l_meteor: 0.5, l_extinct: 0.5, l_burst: 0.67, l_formless: 0.51,
-  l_s9_jung: 1.13, l_s9_sa: 1.69, l_yonga: 1.57, l_dimension: 1.59, m_jiokchak: 0.67, m_cross: 0.59,
-  m_seonsim: 0.82, m_s9_jung: 1.5, m_s9_sa: 1.8, md_bungoe: 1.6, md_gongjeon: 1.6, mk_bung: 0.5,
-  mk_pointlight: 0.77, mk_pointburst: 0.87, mk_bung_jung: 0.5, mk_combo: 0.54, mk_s9_sa: 1.31, mk_magung: 1.6,
-  p_s9_sa: 0.69, p_s9_jung: 0.77, p_seongryeong: 1.41, p_thunderbomb: 1.6, rp_arrow: 0.6, rp_burst: 0.5,
-  rp_s9_jung: 1.6, rp_s9_sa: 1.8, r_tudo: 0.51, r_s9_jung: 1.76, w_slash: 0.83, w_s9_sa: 1.05,
-  w_s9_jung: 1.8, w_pacheon: 1.44,
+  a_firewall: 0.64, a_flame: 0.69, a_bomb: 0.41, a_freeze: 0.53, a_storm: 0.61, a_breakair: 0.69,
+  a_whirl: 0.39, a_fetter: 0.42, a_cheongung: 0.61, a_s9_sa: 2.0, a_inferno_sa: 1.37, a_eungchuk: 1.6,
+  cl_storm: 0.29, cl_armor: 0.57, cl_storm2: 0.5, cl_ego: 0.29, cl_s9_jung: 0.28, cl_cheonroe: 1.6,
+  cl_cheonryun: 1.6, cl_snake_sa: 2.0, dk_judgment: 0.75, dk_judgment_sa: 0.65, dk_goldhit: 0.43, dk_nemesis: 0.74,
+  dk_s9_sa: 1.78, dk_yeomra: 2.0, l_meteor: 0.5, l_extinct: 0.5, l_burst: 0.67, l_formless: 0.51,
+  l_s9_jung: 1.44, l_s9_sa: 2.0, l_yonga: 2.0, l_dimension: 2.0, m_jiokchak: 0.67, m_cross: 0.59,
+  m_seonsim: 0.82, m_s9_jung: 2.0, m_s9_sa: 2.0, md_bungoe: 2.0, md_gongjeon: 2.0, mk_bung: 0.25,
+  mk_pointlight: 0.56, mk_pointburst: 0.65, mk_bung_jung: 0.25, mk_combo: 0.54, mk_s9_sa: 1.31, mk_magung: 2.0,
+  p_s9_sa: 0.52, p_s9_jung: 0.77, p_seongryeong: 1.41, p_thunderbomb: 1.6, rp_arrow: 0.6, rp_burst: 0.4,
+  rp_s9_jung: 1.6, rp_s9_sa: 1.8, r_tudo: 0.26, r_s9_jung: 1.76, w_slash: 0.83, w_s9_sa: 1.24,
+  w_s9_jung: 2.0, w_pacheon: 1.44, a_bomb_jung: 0.5, a_storm_jung: 0.77, a_whirl_jung: 0.6, a_air: 1.55,
+  cl_storm_jung: 0.5, cl_storm2_jung: 0.5, cl_crowfire_jung: 0.69, cl_s9_sa: 1.2, dk_wispexp_jung: 0.5, dk_wisp3: 0.76,
+  dk_goldhit_jung: 0.5, l_meteor_jung: 0.61, m_toema: 0.75, m_chain_jung: 1.37, m_noejeon: 1.42, m_hwanyeong: 1.57,
+  md_stormfrenzy: 0.79, md_stormfrenzy_jung: 0.58, md_bust_sa: 1.43, mk_uppercut: 0.73, mk_pointlight_sa: 0.73, mk_s9_jung: 0.75,
+  rp_arrow_jung: 0.5, rp_burst_jung: 0.5, rp_hyeolok: 1.35, r_chamgan: 0.61, r_hyeoldok: 0.56, w_rush_sa: 1.52,
 };
 for (const [id, k] of Object.entries(TIER_BAL)) {
   const s = SKILLS[id];
