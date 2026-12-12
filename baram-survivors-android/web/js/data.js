@@ -3459,11 +3459,11 @@ export const SECT9 = {};
   const PINK = 'sepia(1) saturate(4) hue-rotate(285deg) brightness(1.15)', GOLD = 'sepia(1) saturate(3.2) hue-rotate(-12deg) brightness(1.2)', BLOOD = DERIVE_TINT.sa;
   const DUSK = 'sepia(1) saturate(3) hue-rotate(-25deg) brightness(0.8)', BONE = 'grayscale(1) brightness(1.35) contrast(1.2)', VENOM = 'sepia(1) saturate(4) hue-rotate(60deg) brightness(0.95)';
   [
-    ['w_s9_jung', 'warrior', 'jung', '화산파', '이십사수매화검법', { kind: 'sx_maehwa', ck: 'slash', dmg: 60, cd: 6, range: 4, depth: 2, thrusts: 24, k: 0.06, fx: 'h_ml_thrust', fx2: 'k_w_howl', tints: { fx2: PINK } },
+    ['w_s9_jung', 'warrior', 'jung', '화산파', '이십사수매화검법', { kind: 'sx_maehwa', ck: 'slash', dmg: 60, cd: 6, range: 4, depth: 2, thrusts: 24, k: 0.06, fx: 'h_ml_thrust', fx2: 'sx_sakura' },
       '스물네 번 찌르며 맞은 몬스터마다 꽃잎을 남기고, 마지막 초식 매화만리향에 꽃잎 수만큼 매화가 터진다'],
     ['w_s9_sa', 'warrior', 'sa', '혈도문', '혈도대법', { kind: 'sx_hyeoldo', ck: 'blink', dmg: 70, cd: 4, range: 4, cuts: 3, k: 0.6, stacks: 5, fx: 'new_w_blood', fx2: 'rx_hellcut', tints: { fx2: BLOOD } },
       '괴이한 각도로 옆과 뒤로 돌아 들어가 세 번 벤다. 한 몬스터에 다섯 번 쌓이면 붉은 칼이 목을 친다'],
-    ['r_s9_jung', 'rogue', 'jung', '사천당가', '만천화우', { kind: 'sx_manchun', ck: 'spell', dmg: 40, cd: 5, range: 6, waves: 3, per: 8, k: 0.3, fx: '145', fx2: 'g_poison_green' },
+    ['r_s9_jung', 'rogue', 'jung', '사천당가', '만천화우', { kind: 'sx_manchun', ck: 'spell', dmg: 40, cd: 5, range: 6, waves: 3, per: 8, k: 0.3, fx: 'o_r_venomstar', fx2: 'g_poison_green', fx3: 'o_r_swaestar', fxMore: ['o_r_swaefly'] },
       '피할 곳과 때를 모두 막는 암기가 세 차례 쏟아지고, 셋 넘게 박힌 몬스터에게서 독이 터진다'],
     ['r_s9_sa', 'rogue', 'sa', '일월신교', '규화침', { kind: 'sx_gyuhwa', ck: 'blink', dmg: 46, cd: 5, range: 5, hops: 4, fx: 'k_r_shadowstar', fx2: 'k_a_blood5', fx3: 'k_r_blink' },
       '눈에 보이지 않는 빠르기로 네 번 자리를 옮기며 바늘을 박고, 잠시 뒤 박힌 바늘 수만큼 터진다'],

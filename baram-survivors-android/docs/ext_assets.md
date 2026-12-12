@@ -97,4 +97,5 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 | 팩 (GEAR_DIR/ext_cc0/) | 제목, 만든 이, 라이선스 | 출처 | 쓰는 곳 |
 |---|---|---|---|
 | fx_oga_ninja (Katana_Pixel) | Ninja Throwing Items Kit, CC0 | https://opengameart.org/content/ninja-throwing-items-kit-32x32 | 어검술, 혈마검륜 칼 |
+| more/spring-vfx (springvfxpack.zip, 20250519bloomingSakura-Sheet 앞 10칸) | Spring VFX Pack, Gabriel "tiopalada" Lima, CC0 (팩 안 README.html) | OpenGameArt (tiopalada) | 화산파 이십사수매화검법 꽃잎 sx_sakura (꽃송이 칸은 뺌) |
 | more/kenney-particle (smoke_01·02·04·05·07, spark_01) | Particle Pack, Kenney, CC0 (팩 안 License.txt) | (위 표) | 사파 오의 검은 마기 연기, 붉은 불씨 |

@@ -12997,7 +12997,7 @@ function skillSheets(id, lv) {
   if (!d) return [];
   const base = mugongFx(id) || (d.yeon ? d.fx : d.modern && M.fx[d.modern] ? d.modern : d.promo === 4 && M.fx['new_' + id] ? 'new_' + id
     : d.fxs ? d.fxs[Math.min(lv || 1, d.fxs.length) - 1] : M.fx['s_' + id] ? 's_' + id : d.fx);
-  const ids = [base, d.fx, d.fx2, d.fx3, d.fxCast, d.fxShot, d.fxHit, d.fxAfter, d.landFire, ...(d.serpent ? [SERPENT.dot] : []), 'k_' + id, 'k_x_' + id + '_cast', 'k_x_' + id + '_hit', 'k_x_' + id + '_shot'];
+  const ids = [base, d.fx, d.fx2, d.fx3, ...(d.fxMore || []), d.fxCast, d.fxShot, d.fxHit, d.fxAfter, d.landFire, ...(d.serpent ? [SERPENT.dot] : []), 'k_' + id, 'k_x_' + id + '_cast', 'k_x_' + id + '_hit', 'k_x_' + id + '_shot'];
   return [...new Set(ids.filter(f => f && M.fx[f]))];
 }
 /** A fighter's plain blow seen as the hero's own is (plainAttack): a close-in class's slash on the struck, a far one's
@@ -14871,7 +14871,9 @@ function sxRow(sx, sy, dx, dy, depth, wide = 0) {
 const DIRS8 = [[0, 1], [-1, 0], [1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const sxDist = (e, sx, sy) => Math.abs(e.tx - sx) + Math.abs(e.ty - sy);
 function sxShoot(id, p, e, fly, scale, o = {}) {
-  addFx(id, p.x, p.y - 24, { mv: [e.x - p.x, e.y - p.y - 4, fly], scale, rot: o.rot ? Math.atan2(e.y - p.y, e.x - p.x) + Math.PI / 2 : 0, path: o.path });
+  // (o.rot: 위를 향한 그림을 날아가는 쪽으로; o.rotOff: 옆을 향한 그림 — 오른쪽 0, 왼쪽 π)
+  const a = Math.atan2(e.y - p.y, e.x - p.x), rot = o.rotOff !== undefined ? a + o.rotOff : o.rot ? a + Math.PI / 2 : 0;
+  addFx(id, p.x, p.y - 24, { mv: [e.x - p.x, e.y - p.y - 4, fly], scale, rot, path: o.path });
 }
 function sxStepIn(p, range) {
   let e = tkNear(p.tx, p.ty, 1.5)[0];
@@ -14882,6 +14884,13 @@ function sxStepIn(p, range) {
   if (s) tkMoveHero(s[0], s[1]);
   return e;
 }
+// 만천화우의 암기 (사용자 2026-12-12 "묵마수리검의 수리검이나 표창 같은 이펙트로 여러 암기가 날아가는 느낌"): 돌며 나는 십자 수리검
+// (맹독표창의 표창 o_r_venomstar), 쿠나이 모양 비수 (묵마수리검'쇄 o_r_swaestar, 왼쪽을 향한 그림), 날아가는 비침 (o_r_swaefly, 오른쪽)
+const SX_ANGI = [
+  { id: 'o_r_venomstar', k: 0.32, o: { path: { k: 'line', h: 0, n: 1, spinV: 26, turn: false } } },
+  { id: 'o_r_swaestar', k: 0.4, o: { rotOff: Math.PI } },
+  { id: 'o_r_swaefly', k: 0.38, o: { rotOff: 0 } },
+];
 const SECT_KINDS = {
   // 화산 이십사수매화검법: 스물네 번 찌르고(맞은 몬스터마다 꽃잎이 쌓임), 매화만리향 — 꽃잎만큼 매화가 터진다
   sx_maehwa({ st, def, fxid, smite }) {
@@ -14894,11 +14903,17 @@ const SECT_KINDS = {
       if (!pool.length || G.dead) return;
       const t = pool[i % pool.length];
       if (i % 3 === 0) fxOn(fxid, t, { scale: 0.5, flip: p.face < 0 });
+      // (찌를 때마다 검끝에서 꽃잎이 흩날린다: 여섯 번에 한 번, 맞은 몬스터 곁)
+      if (def.fx2 && i % 6 === 2) addFx(def.fx2, t.x + (Math.random() - 0.5) * TILE, t.y - 30 + (Math.random() - 0.5) * TILE * 0.6, { scale: 1 });
       smite(t, st.dmg * def.k);
       petals.set(t, (petals.get(t) || 0) + 1);
     });
     later(n * gap + 0.2, () => {
-      if (def.fx2) fxAtTile(fxSquare(def.fx2, 3, 'mh'), cx, cy, { must: true });
+      // 매화만리향: 맞은 몬스터마다 꽃잎이 흩어지고, 그 둘레 세 칸에 꽃잎이 내려앉는다 (화려한 꽃송이 없이 꽃잎만)
+      if (def.fx2) {
+        fxAtTile(fxSquare(def.fx2, 4, 'mh'), cx, cy, { must: true });
+        for (const t of petals.keys()) if (t.hp > 0) fxOn(def.fx2, t, { scale: 1.2 });
+      }
       floatText(p.x, p.y - 70, '매화만리향', '#ffb6d9');
       G.shake = Math.max(G.shake, 0.15);
       meleeImpact(3);
@@ -14914,8 +14929,8 @@ const SECT_KINDS = {
       if (G.dead) return;
       const foes = tkNear(p.tx, p.ty, st.range).slice(0, 12);
       for (let i = 0; i < per && foes.length; i++) {
-        const e = foes[(i + w * 3) % foes.length], fly = 0.1 + 0.025 * tdist(e, p);
-        later(i * 0.02, () => sxShoot(fxid, p, e, fly, 0.3));
+        const e = foes[(i + w * 3) % foes.length], fly = 0.1 + 0.025 * tdist(e, p), wp = SX_ANGI[(i + w) % SX_ANGI.length];
+        later(i * 0.02, () => sxShoot(M.fx[wp.id] ? wp.id : fxid, p, e, fly, wp.k, { ...wp.o, path: wp.o.path && { ...wp.o.path } }));
         later(i * 0.02 + fly, () => { if (e.hp <= 0) return; smite(e, st.dmg * def.k); got.set(e, (got.get(e) || 0) + 1); applyStatus(e, 'poison', 3); });
       }
     });

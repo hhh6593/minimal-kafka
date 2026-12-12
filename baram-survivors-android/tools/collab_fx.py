@@ -719,6 +719,10 @@ def build_all(gear):
     out['sd_ougi_jung_magic'] = fit([alpha(rot(disc, -i * 10), 1.0) for i in range(36)], 96, 1.0), 80, False, {}
     # 사파: Auras 001_fire (Kutejnikov, CC0) 핏빛으로, 몸을 휘감아 돈다
     out.update(sa_ougi(E_, MO))  # (사파 오의: 계열별 검은 마기)
+    # 화산 이십사수매화검법의 꽃잎 (Spring VFX Pack bloomingSakura, CC0): 꽃잎만 잔잔히 흩날리는 앞 10칸
+    # (사용자 2026-12-12 "벚꽃잎 모션에 바람 이펙트는 쓰지 마", "너무 화려한 벚꽃은 쓰지 마": 꽃송이가 피는 칸과 거품 칸은 뺌)
+    sak = grid(os.path.join(MO, 'spring-vfx/x/20250519bloomingSakura-Sheet.png'), 5, 8)[:10]
+    out['sx_sakura'] = fit(sak, 150, up=2.0), 80, False, {}
     return out
 
 
