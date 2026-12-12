@@ -29,6 +29,20 @@ for fi, fn in enumerate(sys.argv[1:]):
         a = (acc if fi == 0 else kitacc).setdefault((side, c, i), [[], []])
         a[0].append((j['cby'] or {}).get(i, 0) / max(1, j['cT']))
         a[1].append((j['bby'] or {}).get(i, 0) / max(1, j['bT']))
+# 묶음 측정만 있는 기술은 같은 직업·진영에서 둘 다 잰 기술의 (열두 칸 / 묶음) 중앙값을 곱해 맞춘다 (0.5~3배)
+ratio = {}
+for (side, c, i), kv in kitacc.items():
+    g = acc.get((side, c, i))
+    if not g:
+        continue
+    for w in (0, 1):
+        gm, km = st.mean(g[w]), st.mean(kv[w])
+        if gm >= 5 and km >= 5:
+            ratio.setdefault((side, c, w), []).append(km / gm)
+for (side, c, i), v in list(acc.items()):
+    if (side, c, i) in kitacc:
+        continue
+    acc[(side, c, i)] = [[x * min(3, max(0.5, st.median(ratio.get((side, c, w), [1])))) for x in v[w]] for w in (0, 1)]
 for k, v in kitacc.items():
     acc[k] = v  # 열두 칸 안의 값이 먼저
 out = {}

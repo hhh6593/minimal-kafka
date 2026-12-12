@@ -13011,6 +13011,12 @@ function cast(skill, st) {
 function deriveLay(lay, n0) {
   if (SH || G.fxs.length > 180 || (settings.calmFx && G.fxs.length > 90)) return;
   const made = G.fxs.slice(n0).filter(f => !f.mv && !f.big && !f.follow).slice(0, 2);
+  // 진영의 표: 정파는 발밑에 금빛 고리, 사파는 체력을 치르는 핏기둥 (외부 그림 xt_goldring, rx_bloodbeam), 0.8초에 한 번
+  if (made.length && !(G.layT > G.t)) {
+    G.layT = G.t + 0.8;
+    const jung = lay.includes('fan') || lay.includes('echo'), id = jung ? 'xt_goldring' : 'rx_bloodbeam';
+    if (M.fx[id]) fxOnBody(id, G.player, jung ? 4 : 0, { scale: jung ? 0.55 : 0.4, alpha: 0.8, anchor: jung ? undefined : 'bottom' });
+  }
   const put = (f, o) => G.fxs.push({ ...f, uid: ++fxUid, ...o });
   for (const f of made) {
     const a = f.alpha || 1;
