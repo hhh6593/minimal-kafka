@@ -19577,7 +19577,14 @@ function townArea() {
 }
 
 /** Moves the hero to another area of the town, standing at (x, y). */
+/** 마을 배경음: 마을마다 제 곡, 정파 무림맹·사파 사도련 안은 본진 곡 (2026-12-12 사용자 "정파 사파의 본진 브금이 안 어울려": 본진 안도
+ *  국내성·부여성 마을 곡이었다). */
+function townBgmKey(town, area) {
+  if ((area === 'hall_jung' || area === 'hall_sa') && audio.map && audio.map['bgm_' + area]) return area;
+  return audio.map && audio.map['bgm_town_' + town] ? 'town_' + town : 'town';
+}
 function goArea(area, x, y, fdy) {
+  if (T && audio) audio.bgm(townBgmKey(T.town, area));
   T.area = area;
   T.x = x;
   T.y = y;
@@ -19640,7 +19647,7 @@ function enterTown(cls, town, at) {
   }
   showScreen('town');
   syncLastHunt();
-  audio.bgm(audio.map && audio.map['bgm_town_' + town] ? 'town_' + town : 'town');
+  audio.bgm(townBgmKey(town, at && at.area));
   walletShown = '';
   townWallet();
   $('#town-name').textContent = `${TOWN_INFO[town].name} (${progress.heroName ? progress.heroName + ', ' : ''}${SIDES[sideOf(cls.id)] ? SIDES[sideOf(cls.id)].name + ' ' : ''}${cls.name})`;
@@ -19761,7 +19768,8 @@ function townWelcome() {
       askSide.later.add(T.cls.id);
       say(`${T.cls.name}${particle(T.cls.name, '이')} ${SIDE_AT}차 승급을 넘어 무림에 이름이 알려졌습니다. 국내성의 무림맹(정파)이나 부여성의 사도련(사파)을 찾아가 어느 쪽에 설지 고르세요. 4차부터 승급도 그 본진에서 받습니다.`, 'sys');
       banner('정파와 사파, 본진을 찾아가세요');
-      if (T.town === 'gungnae' || T.town === 'buyeo') setTimeout(() => { if (T) sideHallWay(); }, 500);
+      // (2026-12-12 사용자 "정사를 안 고른 캐릭이 이전 캐릭이 갔던 본진으로 강제 이동": 마을이 앞 캐릭의 본진 마을이면 그 본진 안으로
+      //  끌려 들어갔다. 알림과 「본진」 메뉴만 두고 저절로 옮기지 않는다)
     }
     if (!progress.heroName && !progress.nameAsked && Object.keys(progress.cleared || {}).length) askHeroName();
   };
@@ -21318,7 +21326,7 @@ function mhSync() {
     }
     // (the shade in tenths: a style set on every frame of every key was a repaint of the bar each frame)
     // (the wait as a dark sweep round the key, in twentieths)
-    const w = Math.max(0, s.timer), k = s.cdMax ? Math.min(1, w / s.cdMax) : 0, sh = `${Math.ceil(k * 20) * 5}%`, tx = w >= 1 ? String(Math.ceil(w)) : w > 0.05 ? w.toFixed(1).slice(1) : '';
+    const w = Math.max(0, s.timer), k = s.cdMax ? Math.min(1, w / s.cdMax) : 0, sh = `${Math.ceil(k * 20) * 5}%`, tx = s.cdMax && s.cdMax < 2.5 ? '' : w >= 1 ? String(Math.ceil(w)) : w > 0.05 ? w.toFixed(1).slice(1) : ''; // (2026-12-12 "쿨이 매우 짧은 스킬의 .0 숫자가 계속 깜빡여 정신없다": 2.5초 미만 재사용은 그림자만, 숫자 없이)
     if (b.dataset.sh !== sh) { b.dataset.sh = sh; b.style.setProperty('--wait', sh); b.classList.toggle('ready', k <= 0); }
     if (b.dataset.tx !== tx) { b.dataset.tx = tx; b.children[2].textContent = tx; }
     // (kept on the key itself: no read of the page each frame)
@@ -30119,7 +30127,7 @@ document.addEventListener('click', e => {
 
 const EVENTS = [['hit', '타격'], ['crit', '치명타'], ['kill', '몬스터 쓰러짐'], ['hurt', '맞음'], ['levelup', '레벨업'], ['pickup', '줍기'],
   ['heal', '회복'], ['chest', '보물 상자'], ['boss', '보스 등장'], ['win', '정복'], ['lose', '유령이 됨'], ['revive', '부활'], ['click', '단추 누름']];
-const MUSIC = [['title', '처음 화면'], ['select', '직업과 사냥터 선택'], ['town', '국내성'], ['boss', '보스'], ...STAGES.map(s => ['stage_' + s.id, s.name]),
+const MUSIC = [['title', '처음 화면'], ['select', '직업과 사냥터 선택'], ['town', '국내성'], ['hall_jung', '정파 무림맹'], ['hall_sa', '사파 사도련'], ['boss', '보스'], ...STAGES.map(s => ['stage_' + s.id, s.name]),
   ...RAIDS.map(r => ['raid_' + r.id, r.name])];
 
 // Sound kinds the player sorts the numbered sounds into, and which game sounds draw on each.
@@ -30246,6 +30254,9 @@ function soundDefaults() {
   if (has('nx_08_2_Goguryeo')) d.bgm_town_gungnae = 'nx_08_2_Goguryeo'; else if (has('bgm_00000001_48')) d.bgm_town_gungnae = 'bgm_00000001_48';
   if (has('nx_08_1_Buyeo')) d.bgm_town_buyeo = 'nx_08_1_Buyeo'; else if (has('bgm_00000002_48')) d.bgm_town_buyeo = 'bgm_00000002_48';
   if (has('nx_10_4way_battle')) d.bgm_boss = 'nx_10_4way_battle';
+  // 본진 곡: 정파 무림맹은 소림 곡의 장중함, 사파 사도련은 어두운 흑왕 곡 (마을 곡이 본진 안까지 이어지던 것을 바꿈)
+  if (has('bs_shaolin')) d.bgm_hall_jung = 'bs_shaolin';
+  if (has('bs_darkking')) d.bgm_hall_sa = 'bs_darkking';
   for (const st of STAGES) if (has(st.bgm)) d['bgm_stage_' + st.id] = st.bgm;
   for (const r of RAIDS) if (has(r.bgm)) d['bgm_raid_' + r.id] = r.bgm;
   // 연's boss and raid music: the boss theme, and each raid's by where it is fought.
