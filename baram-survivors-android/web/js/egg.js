@@ -139,9 +139,13 @@ export const EGG_COLLAB = [
 ];
 
 // 단품 화려: 레이드마다 하나 (조합은 그 레이드를 이긴 뒤, 그 레이드 보스가 드물게)
+// (2차 점검 2026-12-12: 레이드 레벨과 상관없이 모두 17.2라 아그니(Lv 17)·용궁(Lv 22)에서 3%로 뜨면 그 무렵 장비의 세 등급 위였고,
+//  바수키(Lv 42)의 것은 불멸 용무기보다 아래라 쫓을 까닭이 없었다 → 그 레이드 레벨을 따라 14.8 ~ 18.6)
+const RAID_LV = { raid_agni: 17, raid_yonggung: 22, raid_heaven: 28, raid_igye: 29, raid_asura: 31, raid_amheuk: 32, raid_abyss: 34, raid_otake: 37, raid_choou: 39, raid_vasuki: 42 };
+const flashyPow = raid => Math.min(18.6, +(14.8 + ((RAID_LV[raid] || 28) - 17) * 0.152).toFixed(2));
 const flashy = (key, pic, raid, opt, mats, gold) => ({
   id: 'cr_eg_' + key, group: '토벌의 보물', kind: 'weapon', legend: true, flashy: true, noCoordi: true,
-  pic: 'name', ownIcon: true, name: pic.replace(/^GM/, ''), picName: pic, worn: byClass(c => `s_eg_${key}_${c}`), look: LOOK, pow: T.flashy, opt,
+  pic: 'name', ownIcon: true, name: pic.replace(/^GM/, ''), picName: pic, worn: byClass(c => `s_eg_${key}_${c}`), look: LOOK, pow: flashyPow(raid), opt,
   needs: raid, dropFrom: [raid], mats, gold, starStep: T.starStep,
 });
 const M = (a, b) => ({ essence: 14, kalpa: 24, scroll: 2, ...a, ...b });

@@ -5519,6 +5519,8 @@ function codexItems(cls) {
       : sp.srcName;
     // 화려한 망토 (capes.js): 주된 길은 보스 드랍 — 그 땅·레이드 이름을 앞에
     if (sp.craft && sp.craft.flashy) from = `${sp.craft.dropFrom.map(needsName).join(', ')} 보스 드랍${sp.craft.rare ? ', 드물게' : ''}, 또는 ${from}`;
+    // (2차 점검: 이름난 장비·지역 장비는 레이드와 사냥터 보스가 완성품을 드물게 떨어뜨리는데(GEAR_FIND) 도감엔 조합만 적혀 있었음)
+    else if (sp.craft && sp.craft.dropFrom && sp.craft.dropFrom.length && /^cr_(sh|ct|in|sr|hm|jh|rg)_/.test(sp.id)) from = `${from}, 또는 ${sp.craft.dropFrom.map(needsName).join(', ')} 보스가 드물게 완성품`;
     // 현대 총 (craft.egg): 조합이 없는데 '대장장이 조합: + 0전'으로 읽혔다 — 떨어지는 곳으로
     if (sp.craft && sp.craft.egg) from = gunSource(sp.craft);
     // 명품의 (myeongpum.js): 조합이 주된 길, 그 땅·레이드 보스의 드문 스페셜 몫
@@ -9796,14 +9798,17 @@ function endlessSpawn(dt) {
   if (G.endEnd && G.t >= G.endEnd && !G.over) {
     sweepField();
     G.endEnd = 0;
+    G.sweepOver = true; // (2차 점검: 끝난 뒤 3초 동안도 220마리까지 계속 나왔다)
     later(3, () => { if (G && !G.over && !G.dead) showResults(`${G.stage.name} 소탕 완료`); });
     return;
   }
+  if (G.sweepOver) return;
   const t = G.t, floor = G.endEnd !== undefined ? Math.min(220, 90 + (t - G.clearT) * 2) : Math.min(FIELD_MAX, 40 + (t - G.clearT) * 0.5);
   G.spawnT -= dt;
   if (G.spawnT <= 0) {
     G.spawnT = 0.5;
-    for (let i = 0; i < 3 && G.enemies.length < floor; i++) addEnemy(pickMonster(Math.random() < 0.3));
+    const per = G.endEnd ? Math.min(12, Math.ceil((floor - G.enemies.length) / 4)) : 3; // (소탕: 바닥까지 빨리 채운다)
+    for (let i = 0; i < per && G.enemies.length < floor; i++) addEnemy(pickMonster(Math.random() < 0.3));
   }
   if (t >= G.endlessChamp) {
     G.endlessChamp = t + (G.endEnd ? 30 : 60);
@@ -9991,15 +9996,17 @@ function huntEvent(kind) {
     const [dx, dy] = DIRS[Math.floor(Math.random() * 4)];
     const m = pickMonster();
     let n = 0;
+    const line = G.lineN = (G.lineN || 0) + 1;
     for (let k = -6; k <= 6; k++) {
       const tx = dx ? p.tx - dx * v.w : p.tx + k, ty = dy ? p.ty - dy * v.h : p.ty + k;
       if (!free(tx, ty)) continue;
       const e = addEnemy(m, null, null, 0, [tx, ty]);
-      if (e) { e.march = [dx, dy]; n++; }
+      if (e) { e.march = [dx, dy]; e.line = line; n++; }
     }
     const from = { '1,0': '서쪽', '-1,0': '동쪽', '0,1': '북쪽', '0,-1': '남쪽' }[dx + ',' + dy];
     say(`${from}에서 몬스터 무리가 몰려옵니다!`, 'warn');
     banner('몰이: 한 줄로 몰려온다!');
+    return n ? { id: line, n } : null;
   } else if (kind === 'ring') {
     // A ring five tiles out, all at once: break through it.
     const m = pickMonster();
@@ -10689,6 +10696,7 @@ function moveEnemies(dt) {
       // Event monsters: the drive walks on in its line; the treasure runs from the hero.
       const far = Math.abs(e.tx - p.tx) > v.w + 3 || Math.abs(e.ty - p.ty) > v.h + 3;
       if ((e.march && far) || (e.flee && G.t > e.flee)) {
+        if (e.line) (G.lineGone = G.lineGone || {})[e.line] = (G.lineGone[e.line] || 0) + 1;
         gone.push(e);
         continue;
       }
@@ -30413,7 +30421,7 @@ async function goHunt() {
   goingHunt = true;
   try { await Promise.race([Promise.all([fxWarm(runFxIds(chosenClass, pickedStage)), picWarm(runPics(chosenClass, pickedStage)), heroWarm(chosenClass, savedGear(chosenClass))]), new Promise(r => setTimeout(r, 3000))]); } finally { goingHunt = false; if (go) go.disabled = false; }
   startRun(chosenClass, pickedStage);
-  if (G && G.hunt && G.hunt.mode === 'conquer' && pickedMode === 'sweep' && progress.cleared[G.stage.id]) Hunt.sweep(G); // 사냥 기믹: 소탕
+  if (G && G.hunt && G.hunt.mode === 'sweep') Hunt.sweep(G); // 사냥 기믹: 소탕
 }
 /** The ground of the last hunt, if it is still open to this hero. */
 function lastHuntStage() {

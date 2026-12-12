@@ -160,8 +160,10 @@ export function specialName(sp, cls) {
 // 사신수 (15, ★5 17) and the 용무기 제십 (17.2, ×3.06); with 공격력 11.5 (×2.74) / 13 (×2.94).
 // (Before: 15 / 13.5 at ★1 with no top: 아이라바타's bow at ★5 struck ×3.29, over the 용무기 제십.)
 // Armour, shields, helmets and capes: 15 / 17 (아이라바타's plain armour is 14 already).
-export const SPECIAL_RANK = { weapon: { cap: 14.5, top: 16 }, other: { cap: 15, top: 17 }, powerEdge: 3 };
-export const LATE_SPECIAL = { from: 16, under: 2 };
+// (2차 점검 2026-12-12: 장비 곡선이 1.1^등급이 된 뒤로 공격력 ×1.15는 한 등급 반 값인데 세 등급을 깎아, 바수키·아이라바타 진품이 그 레이드의
+//  일반 무기보다 13~23% 약했다 → 0.6. 사냥터 L35부터의 진품은 그 레벨 레이드보다 0.8 아래로, 상한도 레이드처럼 오름)
+export const SPECIAL_RANK = { weapon: { cap: 14.5, top: 16 }, other: { cap: 15, top: 17 }, powerEdge: 0.6 };
+export const LATE_SPECIAL = { from: 16, under: 2, deep: 35, deepUnder: 0.8 };
 // 레이드 장비 재정렬 (2026-12-08, 사용자 "레이드 장비는 너무 약해서 사실상 볼일이 없는 상태"): every raid's 진품 from 아그니 (L17) to
 // 심연 (L34) stood at the same cap — a weapon 14.5 / ★5 16, under every late craft (명품의 16.8, 사흉 16.2~18.2, 불멸 용무기 18.2).
 // Past RAID_LATE.from a raid's 진품 caps climb with its level (weapon +0.11, the rest +0.09 a level): 심연's weapon 16.5 / ★5 18,
@@ -172,7 +174,7 @@ const raidLateUp = (kind, lvl) => Math.max(0, (lvl || 0) - RAID_LATE.from) * (ki
 function specialCaps(sp) {
   const c = SPECIAL_RANK[sp.kind === 'weapon' ? 'weapon' : 'other'];
   const cut = sp.kind === 'weapon' && (sp.opts || [sp.opt && sp.opt.id]).includes('power') ? SPECIAL_RANK.powerEdge : 0;
-  const up = sp.raid ? raidLateUp(sp.kind, sp.rank) : 0;
+  const up = sp.raid || sp.rank >= LATE_SPECIAL.deep ? raidLateUp(sp.kind, sp.rank) : 0;
   return { cap: c.cap - cut + up, top: c.top - cut + up };
 }
 /** A special counts a rank above its base, and half a rank more for a 격 or a ward. */
@@ -193,7 +195,7 @@ export function specialPower(sp, cls) {
   // 무기 드랍처 점검 (2026-11-28): past the grounds' own line (L16 up: 지옥 앞, 지옥·하늘 아래, 심연) every ground's special
   // counted the line's last piece (파천비창 6 → 7.5), under the raids of its level by 5~7 ranks: twenty-two grounds whose
   // finds nobody wore. There a ground's special counts LATE_SPECIAL under the strongest raid of its level (L19~26: 12 → 13~13.5).
-  if (!sp.raid && sp.rank >= LATE_SPECIAL.from) base = Math.max(base, raidPowAt(sp.rank) - LATE_SPECIAL.under);
+  if (!sp.raid && sp.rank >= LATE_SPECIAL.from) base = Math.max(base, raidPowAt(sp.rank) - (sp.rank >= LATE_SPECIAL.deep ? LATE_SPECIAL.deepUnder : LATE_SPECIAL.under));
   // (레이드 장비 재정렬: a late raid's 진품 at its raised cap — its base piece no longer holds it under: RAID_LATE)
   if (sp.raid && sp.rank > RAID_LATE.from) base = Math.max(base, specialCaps(sp).cap);
   return Math.min(specialCaps(sp).cap, base + 1 + (sp.gyeok || sp.ward ? 0.5 : 0));

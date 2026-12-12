@@ -1892,7 +1892,7 @@ export const GROUNDS = {
   bg_bizarre: G_('isle', ['destroy', 3, '독버섯 포자 무덤 부수기', 'war_rocks'], ['rockfall'], ['burning', 'cursed']),
   bg_soulsea: G_('sea', ['elite', 3, '은홍날치 셋 사냥', 'mini'], [], ['shaman', 'swift']),
   // 천축 깊은 곳 (2026-12-09): 버티기(모래폭풍), 정예(은하 나방), 부수기(성소의 불항아리)
-  in_sandstorm: G_('newisle', ['survive', 50, '모래폭풍 속 버티기', null, 'bog'], ['rockfall'], ['swift', 'burning']),
+  in_sandstorm: G_('newisle', ['survive', 50, '모래폭풍 속 버티기', null, 'storm'], ['rockfall'], ['swift', 'burning']),
   in_svarga: G_('snow', ['elite', 3, '은하 나방 셋 사냥', 'mini'], ['pillars'], ['warding', 'shaman']),
   in_shiva: G_('isle', ['destroy', 3, '시바의 불항아리 부수기', 'jar2'], ['rockfall'], ['burning', 'vampiric']),
 };
@@ -1925,7 +1925,12 @@ function spotNear(r0, r1) {
     }
     if (best >= 0) return [best % m.cols, Math.floor(best / m.cols)];
   }
-  return [p.tx + r0, p.ty];
+  // (2차 점검: 벽 속에 떨어지던 마지막 수. 바깥으로 넓혀 가며 빈 칸을 찾는다)
+  for (let r = r0; r < r0 + 12; r++) for (let k = 0; k < 16; k++) {
+    const a = k / 16 * Math.PI * 2, tx = p.tx + Math.round(Math.cos(a) * r), ty = p.ty + Math.round(Math.sin(a) * r);
+    if (A.free(tx, ty) && open(tx, ty)) return [tx, ty];
+  }
+  return [p.tx, p.ty];
 }
 
 // ---------------- the objective
@@ -2070,6 +2075,7 @@ function goalDone(ok) {
   H.goalDone = ok;
   H.goalBonus = ok && g.ok;
   for (const e of G.enemies) if (e.goal && e.hp > 0 && e.kind !== 'mini') { e.hp = 0; A.killEnemy(e); }
+  if (!ok) for (const e of G.enemies) if (e.goal && e.kind === 'mini' && e.hp > 0) { e.flee = G.t + 0.1; e.goal = null; } // (실패한 목표의 추격 대상·맞대결 상대는 물러간다)
   if (ok) {
     const took = G.t - g.at, lim = g.limit ? g.limit - g.at : 0, fast = lim && took <= lim * GOAL_TUNE.fast;
     A.banner(`목표 달성: ${g.label}${fast ? ' (신속 달성!)' : ''}`);
@@ -2169,13 +2175,24 @@ function goalTick(dt) {
     if (it.hp <= 0) goalDone(false);
   } else if (g.kind === 'escort') {
     const c = g.cart;
+    // 수레 약탈꾼: 9초마다 넷이 수레를 노린다 (영웅이 가까이 가면 영웅에게 돌아선다)
+    if (!g.raidT) g.raidT = t + 6;
+    if (t >= g.raidT && !g.over) {
+      g.raidT = t + 9;
+      for (let i = 0; i < 4; i++) {
+        const a = Math.random() * Math.PI * 2, s = [Math.floor(c.x) + Math.round(Math.cos(a) * 6), Math.floor(c.y) + Math.round(Math.sin(a) * 4)];
+        const e = A.free(s[0], s[1]) && A.addEnemy(A.pickMonster(), null, null, 0, s);
+        if (e) e.hunt = { to: [Math.floor(c.x), Math.floor(c.y)], cart: true };
+      }
+    }
+    for (const e of G.enemies) if (e.hunt && e.hunt.cart) e.hunt.to = [Math.floor(c.x), Math.floor(c.y)];
     const by = hypot(p.x - c.x * A.TILE, p.y - (c.y * A.TILE + A.TILE / 2 - 6)) <= GOAL_TUNE.escortR * A.TILE; // (the ring drawn round it)
     let bite = 0;
-    for (const e of G.enemies) if (!e.kind && Math.abs(e.tx + 0.5 - c.x) <= 1.5 && Math.abs(e.ty + 0.5 - c.y) <= 1.5) bite++;
+    for (const e of G.enemies) if (!e.kind && e.hunt && e.hunt.cart && Math.abs(e.tx + 0.5 - c.x) <= 1.5 && Math.abs(e.ty + 0.5 - c.y) <= 1.5) bite++; // (2차 점검: 수레를 노리는 놈만. 영웅에게 몰린 들판 전체가 세던 탓에 멈춰 섰다)
     c.hp -= bite * dt * 0.004;
     if (c.hp < 0.5) g.ok = false;
-    if (by && bite < 3) {
-      c.done += dt * 0.9;
+    if (by) {
+      c.done += dt * 0.9 / (1 + 0.3 * bite);
       if (c.path) {
         const i = Math.min(c.path.length - 1, Math.floor(c.done)), j = Math.min(c.path.length - 1, i + 1), f = c.done - Math.floor(c.done);
         const nx = c.path[i][0] + (c.path[j][0] - c.path[i][0]) * f + 0.5, ny = c.path[i][1] + (c.path[j][1] - c.path[i][1]) * f + 0.5;
@@ -2183,7 +2200,7 @@ function goalTick(dt) {
         c.x = nx; c.y = ny;
       } else c.x += c.dx * dt * 0.9;
     }
-    c.moving = by && bite < 3;
+    c.moving = by;
     const part = Math.floor(c.done / (g.n / 3));
     while (g.step < Math.min(3, part)) goalStep();
     if (c.hp <= 0) goalDone(false);
@@ -2252,19 +2269,27 @@ function goalTick(dt) {
       relayRing(g, spotNear(...Q.near));
     }
   } else if (g.kind === 'drive') {
+    // (2차 점검: 한 줄이 그냥 지나가도 단계가 올랐다. 이제 그 줄의 60%를 잡아야 한 단계, 놓치면 다음 줄이 온다.)
     if (!g.line && t >= g.next && g.step < g.n) {
-      g.line = A.huntEvent('march') || -1;
-      g.lineAt = t;
+      const L = A.huntEvent('march');
+      if (L) { g.line = L.id; g.lineN = L.n; g.lineAt = t; } else g.next = t + 2;
     }
-    if (g.line && (t - g.lineAt > 14 || !G.enemies.some(e => e.march))) { g.line = 0; g.next = t + 4; goalStep(); }
+    if (g.line) {
+      const left = G.enemies.filter(e => e.line === g.line && e.hp > 0).length, gone = (G.lineGone && G.lineGone[g.line]) || 0;
+      const killed = g.lineN - left - gone, need = Math.ceil(g.lineN * 0.6);
+      if (killed >= need) { for (const e of G.enemies) if (e.line === g.line) e.march = null; g.line = 0; g.next = t + 4; goalStep(); }
+      else if (t - g.lineAt > 18 || g.lineN - gone < need) {
+        g.line = 0; g.next = t + 3; g.ok = false;
+        A.floatText(G.player.x, G.player.y - 70, '놓쳤다!', '#ff9a6a', true);
+      }
+    }
   }
 }
 
 /** The cart's way on a bounded map: the open tiles of a walk n long, away from where it starts. */
 function cartPath(x, y, n) {
-  const G = A.G();
-  if (!G.arena) return null;
-  const m = G.arena.map, prev = new Map(), q = [[x, y]], k = (a, b) => a * 4096 + b;
+  // (2차 점검: 열린 들판에서는 길 없이 x로만 밀려 벽을 지나갔다. 이제 들판도 걸을 수 있는 칸으로 길을 낸다.)
+  const prev = new Map(), q = [[x, y]], k = (a, b) => a * 4096 + b;
   prev.set(k(x, y), null);
   let far = [x, y], fd = 0;
   const dist = new Map([[k(x, y), 0]]);
@@ -2274,7 +2299,7 @@ function cartPath(x, y, n) {
     if (d >= n) continue;
     for (const [dx, dy] of DIR4) {
       const nx = cx + dx, ny = cy + dy;
-      if (!open(nx, ny) || dist.has(k(nx, ny))) continue;
+      if (!open(nx, ny) || !A.free(nx, ny) || dist.has(k(nx, ny)) || Math.abs(nx - x) + Math.abs(ny - y) > n * 2) continue;
       dist.set(k(nx, ny), d + 1);
       prev.set(k(nx, ny), [cx, cy]);
       q.push([nx, ny]);
@@ -2523,6 +2548,7 @@ function goalSpotNow(G, g) {
     for (const o of G.enemies) if (o.goal === 'elite' && o.hp > 0) { const d = hypot(o.tx - p.tx, o.ty - p.ty); if (d < bd) { bd = d; best = o; } }
     return best ? [best.tx, best.ty] : null;
   }
+  if (g.kind === 'drive' && g.line) { const p = G.player; let best = null, bd = Infinity; for (const o of G.enemies) if (o.line === g.line && o.hp > 0) { const d = hypot(o.tx - p.tx, o.ty - p.ty); if (d < bd) { bd = d; best = o; } } return best ? [best.tx, best.ty] : null; }
   if (g.kind === 'duel') return g.master && g.master.hp > 0 ? [g.master.tx, g.master.ty] : null; // (맞대결: the foe itself)
   if (g.kind === 'streak') return g.ring && g.ring.at;
   if (g.kind === 'relay') return g.items[0] && g.items[0].at;
@@ -3825,7 +3851,7 @@ function modeStart(G) {
   const done = !!A.progress().cleared[G.stage.id];
   H.mode = done ? mode : 'conquer';
   if (H.mode === 'rush') {
-    const p = G.player, start = A.raidStart(A.best()[G.cls.id]);
+    const p = G.player, start = Math.max(A.raidStart(A.best()[G.cls.id]), parseInt(String(G.stage.lv || '').split('~').pop()) || 1); // (2차 점검: 기록 없는 직업이 Lv 1로 보스 앞에 섰다. 사냥터 권장 레벨이 바닥)
     p.lvl = start;
     p.next = A.xpFor(start);
     G.pendingLevels = 0;
