@@ -388,6 +388,31 @@ def build_all(gear):
         return z
     seq = tc[:6] + [tc[5]] + tc[6:]
     out['xt_cheonroe'] = fit([glow(twin(seq[i], seq[max(0, i - 2)])) for i in range(len(seq))], 240, up=1.0), 60, False, {}
+    # ---- 진영 오라 (2026-12-12 사용자 "오라부터 후보 보여줘" → 정파 2, 사파 3, 9차에 솟는 기운): 발밑에 늘 깔리는 진영 표시 ----
+    # 정파: 나침 문양진 (Cosmic Time Magic Effect 2, 마지막 칸) 금빛, 바닥에 납작하게 눕혀 천천히 돈다
+    # 사파: 핏빛 불고리 (Fire Wrath Magic Effect 5, 가득 찬 두 칸을 번갈아) 핏빛, 같은 식으로 돈다
+    # 9차: 솟는 기운 (Explosion effects and more Aura38, Soluna Software) 금빛 / 핏빛
+    SGOLD = [(0, (140, 70, 0)), (0.45, (235, 160, 20)), (0.8, (255, 210, 70)), (1, (255, 245, 190))]
+    SBLOOD = [(0, (70, 0, 6)), (0.5, (200, 16, 24)), (0.85, (255, 80, 60)), (1, (255, 190, 170))]
+
+    def lay_flat(a, deg, w=200, k=0.42):
+        im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA').rotate(deg, Image.BICUBIC)
+        return np.asarray(im.resize((w, int(w * k)), Image.LANCZOS)).astype(np.float32)
+
+    def side_ground(srcs, stops, n=36):
+        cells = [gmap(black_to_alpha(png(f)), stops, True) for f in srcs]
+        H = max(c.shape[0] for c in cells); W = max(c.shape[1] for c in cells)
+        cells = same_size(cells)
+        return [lay_flat(cells[i % len(cells)], -i * 360 / n).astype(np.uint8) for i in range(n)]
+    ct = os.path.join(MO, 'cosmic-time/x')
+    cj = sorted(os.listdir(os.path.join(ct, '2')))[-1]
+    out['sd_aura_jung'] = side_ground([os.path.join(ct, '2', cj)], SGOLD), 110, False, {}
+    fw = os.path.join(MO, 'fire-wrath/x/SD/5')
+    fs = sorted(os.listdir(fw))
+    out['sd_aura_sa'] = side_ground([os.path.join(fw, fs[2]), os.path.join(fw, fs[3])], SBLOOD), 110, False, {}
+    a38 = grid(os.path.join(E_, 'aura_oga_soluna-aura38/Aura38.png'), 8, 4)
+    out['sd_rise_jung'] = fit([gmap(a, SGOLD, True) for a in a38], 128, up=1.0), 60, False, {}
+    out['sd_rise_sa'] = fit([gmap(a, SBLOOD, True) for a in a38], 128, up=1.0), 60, False, {}
     # 젠이츠 몸을 감싸는 전기 (Electrical Disintegration, superjoe, CC0) 3~6칸을 오가며 → 노랗게
     ed = [gmap(png(os.path.join(MO, f'elec-disintegrate/x/disintegrate{i:02d}.png')), YELLOW) for i in (3, 4, 5, 6, 5, 4)]
     out['ca_spark'] = fit(ed, 66, up=1.0), 80, False, {}

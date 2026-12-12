@@ -28919,6 +28919,7 @@ function drawHero(now, hidden, xray = false) {
   if (!hidden && G.war && G.war.muhan) MhS.mhsUnder(ctx, hx, hy, now); // (무한장 꾸미기: 발밑 빛)
   if (!hidden && progress.sealAura && progress.sealAuraOn !== false) sealAura(hx, hy, now); // (옥새 문양: 통합 대항전 옥새 상점)
   if (!hidden) capeGlow(p, hx, hy, now); // (화려한 망토: 위 단계의 빛)
+  if (!hidden) sideAura(hx, hy, now); // (진영 오라: 정파 금빛 문양진, 사파 핏빛 불고리)
   if (!hidden) heroAura(p, hx, hy, now); // (무기 외형 등급: 용무기 백 흰 오러, 불멸 용무기 핏빛·금빛)
   if (drawYhero2(G.cls, p.gear, p, hx, hy, yPose, hidden ? 0.45 : 1)) return;
   // (a class 연's layers do not have falls back to 연's first figures; nothing for the moment a sheet is loading)
@@ -29005,6 +29006,18 @@ function weaponVisualOf(cls, gear) {
   if (sp) return weaponVisual(sp, 0, sinsu);
   if (gear.weapon >= 0 && gear.weapon === dragonTier(cls)) return weaponVisual(null, starOf(cls, `weapon:${gear.weapon}`), starOf(cls, `weapon:${gear.weapon}`) >= DRAGON_MAX ? sinsu : null);
   return null;
+}
+/** 진영 오라 (2026-12-12 사용자 "오라부터 후보 보여줘" → 정파 2, 사파 3): 진영에 든 영웅의 발밑에 늘 깔린다. 정파는 금빛 나침 문양진,
+ *  사파는 핏빛 불고리 (외부 그림 tools/collab_fx.py sd_aura_*, 바닥에 눕혀 천천히 돈다). 9차 승급부터는 몸을 감싸는 솟는 기운
+ *  (sd_rise_*)이 한 겹 더. 영웅 뒤에, 조금 옅게 (몸을 가리지 않게). 그림 한두 장이라 프레임 부담은 거의 없다. */
+function sideAura(x, y, now) {
+  const k = G && G.cls && sideOf(G.cls.id);
+  if (!k || settings.sideAura === false) return;
+  const a0 = ctx.globalAlpha;
+  ctx.globalAlpha = a0 * 0.92;
+  if (M.fx['sd_aura_' + k]) drawFx('sd_aura_' + k, x, y - 2, now, 0.8, 0, 'mid', true);
+  if (promoOf(G.cls.id) >= 9 && M.fx['sd_rise_' + k]) { ctx.globalAlpha = a0 * 0.8; drawFx('sd_rise_' + k, x, y + 4, now, 1.05, 0, 'bottom', true); }
+  ctx.globalAlpha = a0;
 }
 function heroAura(p, x, y, now) {
   const V = weaponVisualOf(G.cls, p.gear);

@@ -45,3 +45,11 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 | ext_anime/kny/Tanjiro_using_Tenth_Form.gif (216~236번 칸) | 귀멸의 칼날 애니 10형 생생유전 장면 (원작사 허락: 개인 로컬 게임, 사용자 전언 2026-12-11; **git 밖, 로컬 빌드에만**) | https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/5/5f/Tanjiro_using_Tenth_Form.gif | 탄지로 생생유전: 사람 손이 안 찍힌 휘감는 물줄기 → 용 머리 (cs_seisei, 밝기로 바탕 빼고 채도·알파 올림) |
 | more/explosion-effects-and-more (Effect95, Explosion03) | Explosion effects and more, Soluna Software (CC0로 받음) | https://opengameart.org/content/explosion-effects-and-more | 익스플로전 붉은 마법진과 큰 불덩이 |
 | (연 자체) o_r_swaefly | 연 도적 묵마수리검'쇄 | 원작 | 풍마수리검이 날아갔다 돌아옴 |
+
+## 진영 오라 (tools/collab_fx.py → GEAR_DIR/yfx_ext/sd_*; 2026-12-12 사용자 후보 중 정파 2, 사파 3, 9차 솟는 기운)
+
+| 팩 (GEAR_DIR/ext_cc0/) | 제목, 만든 이 | 출처 | 쓰는 곳 |
+|---|---|---|---|
+| more/cosmic-time (2번 묶음 마지막 칸) | Cosmic Time Magic Effect, Cethiel (CC0) | https://opengameart.org/content/cosmic-time-magic-effect | 정파 오라 sd_aura_jung: 금빛 나침 문양진을 바닥에 눕혀 돌림 |
+| more/fire-wrath (SD 5번 묶음 셋째·넷째 칸) | Fire Wrath Magic Effect, Cethiel (CC0) | https://opengameart.org/content/fire-wrath-magic-effect | 사파 오라 sd_aura_sa: 핏빛 불고리 |
+| aura_oga_soluna-aura38 (Aura38) | Explosion effects and more, Soluna Software (CC0) | https://opengameart.org/content/explosion-effects-and-more | 9차 솟는 기운 sd_rise_jung (금빛), sd_rise_sa (핏빛) |
