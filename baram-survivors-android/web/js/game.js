@@ -25295,7 +25295,7 @@ function nextChoice() {
         // a 임시 칸 (filler) gives its place and its 단 to the skill it kept warm
         const f = G.skills.length >= MAX_SKILLS ? G.skills.filter(s => s.filler).sort((a, b) => skillVal(cls, a.id) - skillVal(cls, b.id))[0] : null;
         if (f) { G.skills.splice(G.skills.indexOf(f), 1); G.skills.push({ id: at, slot: id, lv: Math.min(f.lv, levelCap(at)), timer: 0.3, from: f.id }); woke.push(at); }
-        else if (G.skills.length < MAX_SKILLS) { G.skills.push({ id: at, slot: id, lv: 1, timer: 0.3 + Math.random() * 0.6 }); woke.push(at); }
+        else if (G.skills.length < MAX_SKILLS) { G.skills.push({ id: at, slot: id, lv: 1, timer: 0.3 + Math.random() * 0.6 }); woke.push(at); G.growDebt = (G.growDebt || 0) + 1; }
       }
     }
     // 임시 칸: a slot whose skill is not yet awake holds the best learned blow open at this level meanwhile
@@ -25308,11 +25308,16 @@ function nextChoice() {
       for (const id of cand) {
         if (fillers >= asleep || G.skills.length >= MAX_SKILLS) break;
         G.skills.push({ id, lv: 1, filler: true, timer: 0.3 + Math.random() * 0.6 });
+        G.growDebt = (G.growDebt || 0) + 1;
         fillers++;
         woke.push(id);
       }
     }
-    const n = G.firstCard ? 0 : 1 + (G.hunt && p.lvl > 20 ? 1 : 0) + (tune ? 1 : 0);
+    let n = G.firstCard ? 0 : 1 + (G.hunt && p.lvl > 20 ? 1 : 0) + (tune ? 1 : 0);
+    // a skill newly set takes a level's 단 (예전 카드에서 새 기술 하나가 카드 한 장이었듯: 공짜로 열두 칸이 차면 성장이 두세 배로 부풂)
+    const pay = Math.min(n, G.growDebt || 0);
+    n -= pay; G.growDebt = (G.growDebt || 0) - pay;
+    if (G.firstCard) G.growDebt = 0; // (Lv 1에 깨어나는 기술들은 시작의 몫)
     G.firstCard = false;
     for (let i = 0; i < n; i++) { const g = growPoint(L); if (g) grew.push(g); }
     while (evolve());
