@@ -3079,6 +3079,7 @@ function speak(W, b, text, o) {
 function hit(W, src, t, dmg) {
   const G = A.G();
   if (!alive(t) || W.over) return;
+  if (src && src.gearStyle === 'strike' && !src.hero) dmg *= AI_STYLE.strike.dmg; // (공격형 AI_STYLE)
   if (W.muhan && t.hero && !W.joined) return; // (무한장: the watcher is untouched)
   // (PK 결투: none strikes the hero's duellist, a stray sweep neither; the hero itself is only passed over — no shield to fight under)
   if (t.pkDuel && !t.hero && t.pkDuel !== src) return;
@@ -5041,14 +5042,19 @@ export const AI_STYLE = {
   dodge: { name: '회피형', hp: 0.92, dodge: 0.08 },
   support: { name: '서포트형', hp: 1, heal: 0.88 },
   balance: { name: '밸런스형', hp: 1 },
-  // the shares by role: [tank, dodge, support, balance]
-  by: { tank: [0.65, 0, 0, 0.35], healer: [0, 0, 0.7, 0.3], support: [0.1, 0.2, 0.4, 0.3], dps: [0.15, 0.35, 0, 0.5] },
+  // (2026-12-12 사용자 "방어·서포트·전투·유틸 장비 … 유저도 각각의 특색에 맞게 여러 타입이 나와야": 공격형은 몸을 내주고 세게 치고,
+  //  유틸형은 기술이 빨리 돈다. 전투력은 그대로, 나눠 가질 뿐)
+  strike: { name: '공격형', hp: 0.88, dmg: 1.12 },
+  util: { name: '유틸형', hp: 0.96, cd: 0.86 },
+  // the shares by role: [tank, dodge, support, balance, strike, util]
+  by: { tank: [0.6, 0, 0, 0.25, 0, 0.15], healer: [0, 0, 0.6, 0.2, 0, 0.2], support: [0.1, 0.15, 0.35, 0.2, 0, 0.2], dps: [0.1, 0.25, 0, 0.25, 0.28, 0.12] },
 };
+const AI_STYLE_KEYS = ['tank', 'dodge', 'support', 'balance', 'strike', 'util'];
 const aiStyleHp = b => (b.gearStyle && AI_STYLE[b.gearStyle] ? AI_STYLE[b.gearStyle].hp : 1);
 function aiStyleOf(b) {
-  const w = AI_STYLE.by[b.role] || AI_STYLE.by.dps, keys = ['tank', 'dodge', 'support', 'balance'];
+  const w = AI_STYLE.by[b.role] || AI_STYLE.by.dps, keys = AI_STYLE_KEYS;
   let r = Math.random();
-  for (let i = 0; i < 4; i++) { if ((r -= w[i]) < 0) return keys[i]; }
+  for (let i = 0; i < keys.length; i++) { if ((r -= w[i] || 0) < 0) return keys[i]; }
   return 'balance';
 }
 function setPersona(W, b, slot) {
@@ -5289,7 +5295,7 @@ function castSkills(W, b, t, many, big) {
     // A spread spell where it spreads (a crowd, the gate, a boss), else the single blows.
     if (s.kind === 'aoe' && !(many >= 2 || big) && b.skills.some(x => x.kind === 'single' && G.t >= (sk[x.id] || 0))) continue;
     if (movesSelf(s.d) && holdsZone(W, b)) continue; // (돌격 잠금: one holding a point keeps to it — the next one tried)
-    sk[s.id] = G.t + s.cd * rnd(0.9, 1.15) * haste;
+    sk[s.id] = G.t + s.cd * rnd(0.9, 1.15) * haste * (b.gearStyle === 'util' ? AI_STYLE.util.cd : 1);
     b.gcdT = G.t + b.gcd * (b.role === 'healer' ? 1.7 : 1) * (b.play === 'chatter' ? 2 : 1) * rnd(0.85, 1.2) * haste;
     // (nothing in the hero's reach of it — a blink with no foe ahead —: not cast, the next one tried)
     if (castSkill(W, b, t, s)) return true;

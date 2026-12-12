@@ -3422,7 +3422,7 @@ export const DERIVE_K = {
   jung: { dmg: 1.3, cd: 1, stun: 0.25, stunSec: 0.6, rider: 2 },
   sa: { dmg: 1.45, cd: 0.9, hpCost: 0.015, rider: 2, leech: 0.03, minion: 0.7 }, // (2026-12-12 실측: ×1.5, ×1.3에도 떼에서 정파와 같거나 앞섬 → ×1.2, 진영 피해 +10%도 뺌. 광역기 바탕의 사파 파생(혈룡사멸, 사혈)이 떼 피해의 절반을 넘어 minion: 졸개에겐 70%)
 };
-const DERIVE_TIERS = [4, 6, 9];
+const DERIVE_TIERS = [4, 6, 9], JUNG_AREA_K = 0.6;
 export const DERIVED = {}; // 파생 id → { base, side, tier }
 for (const [cls, sides] of Object.entries(SIDE_DERIVE)) {
   for (const [side, list] of Object.entries(sides)) {
@@ -3440,7 +3440,9 @@ for (const [cls, sides] of Object.entries(SIDE_DERIVE)) {
       if (d.dmg) d.dmg = +(b.dmg * K.dmg).toFixed(1);
       if (d.cd) d.cd = +(b.cd * K.cd).toFixed(2);
       if (side === 'jung') {
-        if (b.radius > 0) d.radius = b.radius + 1; else if ((b.count || 1) > 1 || b.kind === 'spell' || b.kind === 'chain') d.count = (b.count || 1) + 1;
+        // (2026-12-12 실측: 범위 +1 은 넓이로 2.8배(반경 1→2), 피해 ×1.3 과 겹쳐 떼에 바탕의 3.6배 — 천강마탄·천혼방출이 9차를 몇 배 앞섬.
+        //  범위가 느는 정파 파생은 한 번의 피해를 ×0.6: 떼에 약 2.2배, 하나에 0.8배)
+        if (b.radius > 0) { d.radius = b.radius + 1; d.dmg = +(d.dmg * JUNG_AREA_K).toFixed(1); } else if ((b.count || 1) > 1 || b.kind === 'spell' || b.kind === 'chain') d.count = (b.count || 1) + 1;
         else d.dmg = +(d.dmg * 1.1).toFixed(1);
       } else {
         d.strongest = true;
@@ -3519,4 +3521,28 @@ export const SECT9 = {};
     SKILLS[id] = { cls, side, derive: side, sect, promo: 9, req: 30, name, ...o, desc: `${sect}의 9차 절기. ${line}` };
     SECT9[id] = { cls, side, sect };
   });
+}
+
+// 차수별 피해 정렬 (2026-12-12 사용자 "저차수 스킬이 이상하게 고차수보다 압도적으로 세진 않은지"): 직업마다 기술 하나만 쥐고 8초,
+// 허수아비 보스 + 떼에 준 피해(보스 9배 셈)를 그 직업 9차 공격기의 가운데값과 견줘 쟀다. 차수 p 의 기술은 그 값의 0.8 + 0.08p
+// 배를 크게 넘지 않게 (넘은 만큼 깎되 0.5배까지), 9차라도 가운데값의 2.5배를 넘으면 2배로, 9차인데 45% 아래인 공격기는 1.6배까지
+// 올림. 문파 절기(9차 정사파)는 진영의 얼굴이라 가운데값의 1.5배까지 (1.8배 한도). 정파 파생의 범위 +1이 넓이로는 두세 배라 천강마탄·천강붕권·천혼방출처럼 9차를 크게 앞지른 것이 많았다.
+// (값: 피해 배수, 파생은 바탕과 따로. 버티기·덫·희생형은 재지 않음)
+export const TIER_BAL = {
+  a_firewall: 0.64, a_flame: 0.69, a_bomb: 0.5, a_freeze: 0.73, a_storm: 0.61, a_breakair: 0.69,
+  a_whirl: 0.5, a_fetter: 0.53, a_cheongung: 0.61, a_s9_sa: 1.71, a_inferno_sa: 1.37, a_eungchuk: 1.6,
+  cl_storm: 0.5, cl_armor: 0.68, cl_storm2: 0.5, cl_ego: 0.5, cl_s9_jung: 0.5, cl_cheonroe: 1.6,
+  cl_cheonryun: 1.6, cl_snake_sa: 1.6, dk_judgment: 0.75, dk_judgment_sa: 0.65, dk_goldhit: 0.5, dk_nemesis: 0.74,
+  dk_s9_sa: 1.5, dk_yeomra: 1.6, l_meteor: 0.5, l_extinct: 0.5, l_burst: 0.67, l_formless: 0.51,
+  l_s9_jung: 1.13, l_s9_sa: 1.69, l_yonga: 1.57, l_dimension: 1.59, m_jiokchak: 0.67, m_cross: 0.59,
+  m_seonsim: 0.82, m_s9_jung: 1.5, m_s9_sa: 1.8, md_bungoe: 1.6, md_gongjeon: 1.6, mk_bung: 0.5,
+  mk_pointlight: 0.77, mk_pointburst: 0.87, mk_bung_jung: 0.5, mk_combo: 0.54, mk_s9_sa: 1.31, mk_magung: 1.6,
+  p_s9_sa: 0.69, p_s9_jung: 0.77, p_seongryeong: 1.41, p_thunderbomb: 1.6, rp_arrow: 0.6, rp_burst: 0.5,
+  rp_s9_jung: 1.6, rp_s9_sa: 1.8, r_tudo: 0.51, r_s9_jung: 1.76, w_slash: 0.83, w_s9_sa: 1.05,
+  w_s9_jung: 1.8, w_pacheon: 1.44,
+};
+for (const [id, k] of Object.entries(TIER_BAL)) {
+  const s = SKILLS[id];
+  if (!s) continue;
+  for (const f of ['dmg', 'hit']) if (typeof s[f] === 'number') s[f] = +(s[f] * k).toFixed(1); // (9차의 지속형은 hit 가 한 번의 피해)
 }

@@ -2585,14 +2585,17 @@ function gearLife(cls, g) {
 //   hard one way gives it up for its way's own)
 const STYLE = {
   tank: { name: '방어', lines: ['guard', 'life'], procs: ['barrier', 'shock', 'thorn'], taken: 0.035, dot: 0.0175, life: 0.04, vsHeavy: 0.05 }, // (dot: 지속 피해·독 웅덩이, 한 방의 반 — 사용자 승인 2026-11-29; life: 최대 체력 +4% a point — dot만으로는 방어 몰빵이 L30 1/4)
-  dodge: { name: '회피', lines: ['speed', 'haste'], procs: ['swift', 'hunter'], evade: 0.04, move: 0.02 },
-  support: { name: '서포트', lines: ['regen', 'mana', 'magnet'], procs: ['killheal', 'mend'], heal: 0.06, ally: 0.004, allyR: 5 },
+  dodge: { name: '회피', lines: ['speed'], procs: ['swift', 'hunter'], evade: 0.04, move: 0.02 },
+  support: { name: '서포트', lines: ['regen', 'mana'], procs: ['killheal', 'mend'], heal: 0.06, ally: 0.004, allyR: 5 },
+  // 유틸 (2026-12-12 사용자 "방어·서포트·전투·유틸 장비 등 다양한 유형"): 기술 재사용·줍는 거리 줄이 기술이 도는 빠르기와 버팀으로 —
+  // 기술 재사용 회복 +2.5% a point, 받는 상태이상(기절·마비·빙결·둔화·중독 …) 시간 −10% a point
+  util: { name: '유틸', lines: ['haste', 'magnet'], procs: [], cd: 0.025, cc: 0.1 },
   strike: { name: '공격', lines: ['power', 'boss', 'crit', 'critdmg', 'final', 'floor', 'vamp'], procs: ['rage', 'blood'] },
   max: 5, balance: { dmg: 0.08, taken: 0.08, top: 3 }, // (0.04 each: 밸런스 원형이 명부도·대성당에서 둘 다 쓰러짐 — 다른 셋은 깸)
 };
 /** The ways a set of gear leans (STYLE): points of each, and whether it is 밸런스. */
 function gearStyle(cls, g) {
-  const n = { tank: 0, dodge: 0, support: 0, strike: 0 };
+  const n = { tank: 0, dodge: 0, support: 0, strike: 0, util: 0 };
   for (const k of EQ_KINDS) {
     const sp = pieceSp(cls, g[k + 'Sp']);
     if (!sp) continue;
@@ -2602,11 +2605,22 @@ function gearStyle(cls, g) {
   const mset = musinSetOf(g);
   if (mset) for (const o of mset.lines) for (const w of Object.keys(n)) if (STYLE[w].lines.includes(o)) n[w]++;
   for (const w of Object.keys(n)) n[w] = Math.min(STYLE.max, n[w]);
-  n.balance = n.tank >= 1 && n.dodge >= 1 && n.strike >= 1 && /* (추가 옵션 반 점 하나로는 아님) */ Math.max(n.tank, n.dodge, n.support) <= STYLE.balance.top;
+  n.balance = n.tank >= 1 && (n.dodge >= 1 || n.util >= 1) && n.strike >= 1 && /* (유틸이 회피의 기술 재사용 줄을 가져가 회피 대신도 셈) */ /* (추가 옵션 반 점 하나로는 아님) */ Math.max(n.tank, n.dodge, n.support) <= STYLE.balance.top;
   return n;
 }
+/** 성향마다 지금 붙는 효과 (장비 창 성향 칸에 손을 올리면). */
+function styleEffect(st) {
+  const pc = v => Math.round(v * 1000) / 10, o = [];
+  if (st.tank) o.push(`방어: 받는 피해 -${pc(st.tank * STYLE.tank.taken)}%, 최대 체력 +${pc(st.tank * STYLE.tank.life)}%`);
+  if (st.dodge) o.push(`회피: 피함 +${pc(st.dodge * STYLE.dodge.evade)}%, 이동 +${pc(st.dodge * STYLE.dodge.move)}%`);
+  if (st.support) o.push(`서포트: 받는 회복 +${pc(st.support * STYLE.support.heal)}%, 곁의 동료 회복`);
+  if (st.util) o.push(`유틸: 기술 재사용 +${pc(st.util * STYLE.util.cd)}% 빠르게, 상태이상 -${pc(st.util * STYLE.util.cc)}%`);
+  if (st.strike) o.push(`공격: 공격 옵션 그대로`);
+  if (st.balance) o.push(`밸런스: 피해 +${pc(STYLE.balance.dmg)}%, 받는 피해 -${pc(STYLE.balance.taken)}%`);
+  return o.join('\n');
+}
 function styleText(st) {
-  const ws = ['tank', 'dodge', 'support', 'strike'].filter(w => st[w]).map(w => `${STYLE[w].name} ${st[w]}`);
+  const ws = ['tank', 'dodge', 'support', 'strike', 'util'].filter(w => st[w]).map(w => `${STYLE[w].name} ${st[w]}`);
   return ws.length ? `성향 ${ws.join(', ')}${st.balance ? ' (밸런스)' : ''}` : '성향 없음';
 }
 function gearGuard(cls, g) {
@@ -4091,7 +4105,8 @@ function heroStatus(kind, from) {
     if (G.t - (G.wardSaid || -9) > 3) { G.wardSaid = G.t; floatText(p.x, p.y - 78, `${STATUS[kind].name} 막음`, '#9ad8ff'); }
     return;
   }
-  const sec = { poison: 4, venom: 4, bleed: 4, burn: 4, stun: 0.8, para: 0.8, freeze: 1.2, slow: 2.5, curse: 5, despair: 5, silence: 3, mark: 4 }[kind] || 3;
+  const sec = ({ poison: 4, venom: 4, bleed: 4, burn: 4, stun: 0.8, para: 0.8, freeze: 1.2, slow: 2.5, curse: 5, despair: 5, silence: 3, mark: 4 }[kind] || 3)
+    * (1 - (p.style ? p.style.util * STYLE.util.cc : 0)); // (유틸 성향 STYLE.util)
   p.sts = p.sts || {};
   p.sts[kind] = { until: G.t + sec, tick: G.t };
   if (G.t - (G.stSaid || -9) > 2) { G.stSaid = G.t; floatText(p.x, p.y - 78, STATUS[kind].name, '#ff9a6a'); }
@@ -4813,7 +4828,7 @@ function bestPiece(cls, kind, ps, g = savedGear(cls)) {
   const pw = ps.map(q => powerWith(cls, kind, q[0], q[1]));
   const top = Math.max(...pw);
   const st = gearStyle(cls, g);
-  const lead = st.balance ? 'balance' : ['tank', 'dodge', 'support'].filter(w => st[w] >= 2).sort((a, b) => st[b] - st[a])[0];
+  const lead = st.balance ? 'balance' : ['tank', 'dodge', 'support', 'util'].filter(w => st[w] >= 2).sort((a, b) => st[b] - st[a])[0];
   if (!lead) return ps[pw.indexOf(top)];
   const keep = q => { const n = gearStyle(cls, Object.assign({}, g, { [kind]: q[0], [kind + 'Sp']: q[1] || null })); return lead === 'balance' ? (n.balance ? 1 : 0) : n[lead]; };
   let best = null, bk = -1, bp = -1;
@@ -4971,7 +4986,7 @@ function buildDoll(cls, g, b, now) {
   }
   const s = gearStats(cls, g);
   $('#eq-dstat').innerHTML = `<span>공격력 <b>+${s.atk}%</b></span><span>체력 <b>+${s.hp.toLocaleString()}</b></span>`
-    + `<span>방어 <b>+${s.def}</b></span><span>이동 <b>+${s.spd}%</b></span><span class="eq-style">${s.style}</span>`;
+    + `<span>방어 <b>+${s.def}</b></span><span>이동 <b>+${s.spd}%</b></span><span class="eq-style" title="${s.styleFx}">${s.style}</span>`;
   drawFigure($('#eq-fig'), cls);
 }
 
@@ -5114,6 +5129,7 @@ function gearStats(cls, g) {
       hp: Math.round(shownLife(cls, g)),
       def: gearGuard(cls, g),
       style: styleText(gearStyle(cls, g)),
+      styleFx: styleEffect(gearStyle(cls, g)),
       spd: moveInfo(cls).pct,
       lines: wornGyeok(cls, g).lines,
       opts: EQ_KINDS.map(k => pieceSp(cls, g[k + 'Sp'])).filter(Boolean).flatMap(sp => [...(sp.optLines || [sp.opt.text]), ...(sp.addLines || []).map(x => '추가 ' + x)]),
@@ -6259,7 +6275,7 @@ function openForge() {
 // slots (items.js REFORGE.slots by grade) set here — 재설정 draws every slot not locked again (잠금 재설정: × (1 + lockK a lock)),
 // 지정 변경 sets one slot to the line chosen. The new lines are revealed one by one (reforgeReveal), a tap skips.
 let reforgePick = null, reforgeSlot = 0, reforgeTarget = null, reforgeLocks = new Set(), reforgeBaseTo = null;
-const STYLE_KEYS = ['tank', 'dodge', 'support', 'strike'];
+const STYLE_KEYS = ['tank', 'dodge', 'support', 'strike', 'util'];
 const optStyle = o => STYLE_KEYS.find(w => STYLE[w].lines.includes(o)) || null;
 const procStyle = p => STYLE_KEYS.find(w => STYLE[w].procs.includes(p)) || null;
 const styleTag = w => `<i class="rf-st${w ? ' rf-' + w : ''}">${w ? STYLE[w].name : '기타'}</i>`;
@@ -7501,11 +7517,13 @@ function update(dt) {
     const sit = castSituation();
     if (G.war && G.war.mhLock) mhLockCheck(G.war); // (무한장's 표적: gone, down or out of sight, it is let go)
     const rc = !G.war && clsFeel().runCd, runCdK = rc && G.player.stepping ? 1 + rc : 1;
+    const utilCdK = 1 + (G.player.style ? G.player.style.util * STYLE.util.cd : 0);
     for (const s of G.skills) {
       // 마기지체: every spell turns 1.6 times as fast for a while.
       s.timer -= dt * (G.buffs.haste > G.t ? 1.6 : 1) * (1 + 0.08 * opt('haste')) * (G.hunt ? Hunt.cdK() : 1) // 사냥 기믹: 기세 2단
         * (runCdK || 1) // (직업별 손맛 이동 사격: data.js CLASS_FEEL runCd)
-        * traitHaste(); // 광폭화 (마도사 직업 특성)
+        * traitHaste() // 광폭화 (마도사 직업 특성)
+        * utilCdK; // (유틸 성향 STYLE.util)
       if (s.queued) continue; // (in the 시전 대기열: its wait runs on below zero — what it owes)
       if (G.manual && mhManual(s, sit)) continue; // (무한장: pressed by hand, #mh-bar)
       // A spell in the 기술 연계 waits, ready, for the others of the chain.
