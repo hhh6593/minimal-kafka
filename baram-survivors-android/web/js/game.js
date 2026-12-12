@@ -6710,7 +6710,6 @@ function buildTree(cls, hot = new Set()) {
         const q = SKILLS[d.pre[0]];
         note = (note ? note + ', ' : '') + `${q.name}(${q.promo ? q.promo + '차' : '일반'}) ${INHERIT_LV}단에서 계승 (자리와 단을 이어받음)`;
       }
-      if (!note && mastered(cls.id).includes(id)) note = '숙련: 첫 카드에 등장';
       const el = treeSpell(id, note ? { note } : {});
       if (hot.has(id)) el.style.outline = '2px solid #7a1800';
       grid.append(el);
@@ -7991,23 +7990,32 @@ function recommendIds(cls) {
     roots.add(r);
     ids.push(id);
   };
-  const open = Object.keys(SKILLS).filter(id => ok(id) && SKILLS[id].cls === cls);
+  const open = Object.keys(SKILLS).filter(id => ok(id) && (SKILLS[id].cls === cls || SKILLS[id].side));
   const top = (list) => list.sort((a, b) => (SKILLS[b].promo || 0) - (SKILLS[a].promo || 0) || (SKILLS[b].dmg || 0) - (SKILLS[a].dmg || 0));
   if (cls === 'poet') top(open.filter(id => SKILLS[id].kind === 'heal')).slice(0, 2).forEach(add);
   top(open.filter(id => SKILLS[id].promo >= 9 && !SKILLS[id].derive)).forEach(add);
   if (CLASS_TRAIT[cls] && CLASS_TRAIT[cls].sig) [].concat(CLASS_TRAIT[cls].sig).forEach(add);
-  if (side) {
-    top(open.filter(id => SKILLS[id].derive === side)).forEach(add);
-    Object.keys(SKILLS).filter(id => ok(id) && SKILLS[id].side === side).forEach(add); // 진영 무공 (x_)
-  }
-  tierKit(cls, promo).forEach(add);
-  const major = id => isMajor(cls, id) ? 1 : 0;
-  open.filter(id => !SUPPORT_KINDS.has(SKILLS[id].kind) || SKILLS[id].dmg)
-    .sort((a, b) => major(b) - major(a) || (AREA_KINDS.has(SKILLS[b].kind) ? 1 : 0) - (AREA_KINDS.has(SKILLS[a].kind) ? 1 : 0)
-      || (SKILLS[b].promo || 0) - (SKILLS[a].promo || 0) || (SKILLS[b].dmg || 0) - (SKILLS[a].dmg || 0)).forEach(add);
+  // the blows by their worth (skillVal: 피해 × 대상 ÷ 재사용, 주수 계열 ×1.2), the strongest ten
+  const atk = open.filter(id => SKILLS[id].dmg > 0 && !isMend(SKILLS[id]) && (!SUPPORT_KINDS.has(SKILLS[id].kind) || cardAttack(SKILLS[id])))
+    .map(id => form(id)).filter((id, i, a) => a.indexOf(id) === i)
+    .sort((a, b) => skillVal(cls, b) - skillVal(cls, a));
+  for (const id of atk) if (ids.length < MAX_SKILLS - 2) add(id);
+  // a power, a guard: the support a fight wants
+  for (const f of [d => d.kind === 'buff' && d.buff === 'power', d => d.kind === 'buff' && (d.buff === 'shield' || d.buff === 'guard')])
+    top(open.filter(id => f(SKILLS[id]))).slice(0, 1).forEach(add);
+  for (const id of atk) add(id);
   add('c_heal');
   return ids;
 }
+/** 기술의 값 (자동 추천과 임시 칸): 8단의 피해 × 맞히는 수 ÷ 재사용. 범위는 넓이만큼(다섯까지), 진영의 주수 계열 ×1.2. */
+function skillVal(cls, id) {
+  const d = SKILLS[id];
+  if (!d || !(d.dmg > 0)) return 0;
+  const tg = SCREENISH.has(d.kind) ? 5 : (d.radius || 0) > 0 ? Math.min(5, 1 + 2 * d.radius) * (d.count || 1) ** 0.5 : (d.count || 1);
+  const side = isMajor(cls, id) ? 1.2 : 1;
+  return d.dmg * tg / Math.max(0.6, d.cd || 3) * side * (d.derive === 'sa' ? DERIVE_K.sa.dmg / 1.2 : 1);
+}
+const SCREENISH = new Set(['screen', 'rain', 'wave', 'nova', 'vortex', 'spin', 'zone', 'aura', 'ring10', 'spot10']);
 /** A loadout's skill as it stands at a level: itself once its level is reached, else the step below in its line (a 파생's base,
  *  a 계승's 'pre') the class has learned — the old 계승: the line climbs in the same slot. */
 function lineAt(cls, id, lvl) {
@@ -8020,6 +8028,7 @@ function lineAt(cls, id, lvl) {
   }
   return null;
 }
+function lineRoot(id) { let d = SKILLS[id], r = id; for (let i = 0; d && d.pre && i < 12; i++) { r = d.pre[0]; d = SKILLS[r]; } return r; }
 const PASSIVE_PICK = { '': ['power', 'haste', 'life', 'area', 'armor', 'mana'], jung: ['life', 'armor', 'area', 'power', 'haste', 'mana'], sa: ['power', 'haste', 'area', 'life', 'speed', 'armor'] };
 function recommendPassives(cls) { return PASSIVE_PICK[sideOf(cls)] || PASSIVE_PICK['']; }
 /**
@@ -21480,7 +21489,7 @@ function openLoadout(cls0) {
   const cls = cls0 || (T ? T.cls : chosenClass), c = cls.id, L = loadoutOf(c), side = sideOf(c), S = SIDES[side];
   const W = listWin(`기술 배치 (${cls.name})`, `${L.auto ? '자동 추천' : '직접 고름'}, 성장 ${GROW[L.grow]}`, () => openLoadout(cls));
   const manual = () => { if (L.auto) { L.auto = false; } };
-  const icon = id => { try { return skillIcon(id, SKILLS[id].fx).outerHTML; } catch (e) { return ''; } };
+  const icon = id => { try { const im = skillIcon(id, SKILLS[id].fx); im.style.cssText += ';width:30px;height:30px;object-fit:contain;vertical-align:middle;margin-right:6px;float:left'; return im.outerHTML; } catch (e) { return ''; } };
   const brName = id => { const d = SKILLS[id], b = branchOf(d.base || id), Lb = BRANCHES[c] || []; return Lb[b] ? Lb[b].name : d.side ? '진영 무공' : ''; };
   const combos = COMBOS[c] || [];
   const tags = id => {
@@ -21493,7 +21502,7 @@ function openLoadout(cls0) {
   };
   const line = id => {
     const d = SKILLS[id], req = skillReq(d), lo = d.pre && lineAt(c, d.pre[0], req - 1);
-    return `${d.promo ? d.promo + '차, ' : ''}${brName(id)}, 사냥 Lv ${req}에 깨어남${lo ? ` (그 전엔 ${SKILLS[lo].name})` : ''}`;
+    return [d.promo ? d.promo + '차' : '', brName(id), `사냥 Lv ${req}에 깨어남${lo ? ` (그 전엔 ${SKILLS[lo].name})` : ''}`].filter(Boolean).join(', ');
   };
   W.head('배치 방식');
   W.row(`<b>자동 추천</b><span>승급, 진영, 새로 익힌 기술에 맞춰 저절로 다시 짭니다. 손대면 직접 고름으로 바뀝니다.</span>`,
@@ -21571,7 +21580,7 @@ function openSideCompare(cls0) {
   W.row(`<div class="sc-two sc-hd"><div style="color:${J.S.color}">정파 (${J.S.hall})</div><div style="color:${A.S.color}">사파 (${A.S.hall})</div></div>`, []);
   two('싸움결', 'feel');
   two('성향', 'stat');
-  two('주수 계열 (카드 대신 추천·성장에서 앞섬, 수법이 붙음)', 'major');
+  two('주수 계열 (추천과 성장에서 앞서고 수법이 붙음)', 'major');
   two('수법', 'rider');
   two('파생 기술 (본진 승급으로 바뀜)', 'derive');
   two('진영 무공', 'arts');
@@ -21723,8 +21732,8 @@ function sideHall(k) {
     }
   }
   head('주수 계열과 수법');
-  row(`<b>정파와 사파의 기술 구조를 나란히 보기</b><span>주수 계열, 수법, 파생 기술, 무공, 승급 이름</span>`, [['비교', () => openSideCompare(cls)], ['기술 배치', () => openLoadout(cls)]]);
-  row(`<b>${cls.name}: ${majorName(c, k)} 계열</b><span>${S.name}은 이 계열을 닦습니다. 카드에 더 자주 나오고, ${riderTxt}</span>`, []);
+  row(`<b>정파와 사파의 기술 구조를 나란히 보기</b><span>주수 계열, 수법, 파생 기술, 무공, 승급 이름</span>`, [['비교', () => setTimeout(() => openSideCompare(cls))], ['기술 배치', () => setTimeout(() => openLoadout(cls))]]);
+  row(`<b>${cls.name}: ${majorName(c, k)} 계열</b><span>${S.name}${particle(S.name, '은')} 이 계열을 닦습니다. 자동 추천과 성장에서 앞서고, ${riderTxt}</span>`, []);
   row(`<b>${S.name}의 성향</b><span>${S.desc}</span>`, []);
   const sk = Object.values(SKILLS).filter(d => d.side === k).map(d => d.sideRank ? `${S.ranks[d.sideRank][0]} 계급 ${d.name}` : `${d.promo}차 ${d.name}`).join(', ');
   row(`<b>${S.name}의 무공</b><span>${sk}</span>`, []);
@@ -21825,10 +21834,10 @@ function openSides() {
     const nx = r.next ? `, 다음 「${r.next[0]}」까지 공적 ${r.next[1] - r.m}` : '';
     const other = SIDES[k === 'jung' ? 'sa' : 'jung'];
     row(`<b><span style="color:${S.color}">${S.name}</span> ${c.name}</b> <small>${r.name}, 공적 ${r.m}${nx}${promoRaw(c.id) > pr ? `, ${S.hall}에서 승급 대기` : ''}</small><span>주수 계열 ${majorName(c.id, k)} (${SIDE_RIDER[k].name}), 계급 피해 +${Math.round(r.i * SIDE_RANK_DMG * 100)}%</span>`,
-      [[S.hall, T && T.cls.id === c.id ? () => sideHall(k) : null], [`${other.name}로 전향 (전 ${SIDE_TURN.gold.toLocaleString()})`, progress.gold >= SIDE_TURN.gold ? () => turnSide(c.id) : null]]);
+      [[S.hall, T && T.cls.id === c.id ? () => setTimeout(() => sideHall(k)) : null], [`${other.name}로 전향 (전 ${SIDE_TURN.gold.toLocaleString()})`, progress.gold >= SIDE_TURN.gold ? () => turnSide(c.id) : null]]);
   }
   head('기술 구조');
-  row('<span>정파와 사파가 고른 직업의 기술을 어떻게 바꾸는지 나란히 봅니다</span>', [['비교', T ? () => openSideCompare() : null]]);
+  row('<span>정파와 사파가 고른 직업의 기술을 어떻게 바꾸는지 나란히 봅니다</span>', [['비교', T ? () => setTimeout(() => openSideCompare()) : null]]);
   head('공적 쌓는 법');
   row('<span>사냥터 정복 +2, 레이드 클리어 +4, 쟁과 대항전 참가 +3, 승리 +8, 반대편 무사를 쓰러뜨릴 때마다 +1</span>', []);
   show();
@@ -25274,9 +25283,25 @@ function nextChoice() {
           say(`${josa(was, '이', '가')} ${josa(SKILLS[at].name, '으로', '로')} 이어졌습니다.`, 'sys');
           woke.push(at);
         }
-      } else if (G.skills.length < MAX_SKILLS && !G.skills.some(s => s.id === at)) {
-        G.skills.push({ id: at, slot: id, lv: 1, timer: 0.3 + Math.random() * 0.6 });
-        woke.push(at);
+      } else if (!G.skills.some(s => s.id === at)) {
+        // a 임시 칸 (filler) gives its place and its 단 to the skill it kept warm
+        const f = G.skills.length >= MAX_SKILLS ? G.skills.filter(s => s.filler).sort((a, b) => skillVal(cls, a.id) - skillVal(cls, b.id))[0] : null;
+        if (f) { G.skills.splice(G.skills.indexOf(f), 1); G.skills.push({ id: at, slot: id, lv: Math.min(f.lv, levelCap(at)), timer: 0.3, from: f.id }); woke.push(at); }
+        else if (G.skills.length < MAX_SKILLS) { G.skills.push({ id: at, slot: id, lv: 1, timer: 0.3 + Math.random() * 0.6 }); woke.push(at); }
+      }
+    }
+    // 임시 칸: a slot whose skill is not yet awake holds the best learned blow open at this level meanwhile
+    const asleep = L.skills.filter(id => !G.skills.some(s => s.slot === id)).length;
+    let fillers = G.skills.filter(s => s.filler).length;
+    if (fillers < asleep && G.skills.length < MAX_SKILLS) {
+      const lines = new Set(L.skills.map(id => lineRoot(id)));
+      const cand = learnedIds(cls).filter(id => skillReq(SKILLS[id]) <= p.lvl && SKILLS[id].dmg > 0 && SKILLS[id].kind !== 'ult' && !isMend(SKILLS[id])
+        && !lines.has(lineRoot(id)) && !G.skills.some(s => s.id === id || lineRoot(s.id) === lineRoot(id))).sort((a, b) => skillVal(cls, b) - skillVal(cls, a));
+      for (const id of cand) {
+        if (fillers >= asleep || G.skills.length >= MAX_SKILLS) break;
+        G.skills.push({ id, lv: 1, filler: true, timer: 0.3 + Math.random() * 0.6 });
+        fillers++;
+        woke.push(id);
       }
     }
     const n = G.firstCard ? 0 : 1 + (G.hunt && p.lvl > 20 ? 1 : 0) + (tune ? 1 : 0);
@@ -30565,6 +30590,7 @@ window.__gather = (r = 4) => { // test: the field's foes set round the hero (for
 window.__skillAlias = () => SKILL_ALIAS; // test: skills merged into others (스킬 2차 개편)
 window.__skills = () => SKILLS; // test: the skill table (9차 스킬 개편)
 window.__addSkill = (id, lv) => { addSkill(id); const s = G.skills.find(x => x.id === id); if (s && lv) s.lv = lv; }; // test: 정파·사파 무공
+window.__loadout = c => { const L = loadoutOf(c); return { ...L, skills: L.skills.slice() }; }; // test: 기술 배치
 window.__sidePool = () => Object.keys(SKILLS).filter(id => SKILLS[id].side && forCls(SKILLS[id], G.cls.id)); // test
 window.__p9Fire = () => { const C = PASSIVE9[G.cls.id]; if (C) p9Fx(C, G.cls.id === 'celestial' ? { loop: C.dur } : {}); return C && C.fx; }; // test: a 9차 패시브's picture and clip now
 window.__ultAt = n => { G.ultPromo = n; ultPrime(); return ultLook(G.cls.id).name; }; // test: the 필살기 of a 승급 band
