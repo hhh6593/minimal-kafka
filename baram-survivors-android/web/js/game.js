@@ -21659,8 +21659,8 @@ function openSideCompare(cls0) {
       return `${i + 1}. ${d.name}${mark}`; }).join('<br>'); };
   const J = col('jung'), A = col('sa');
   J.rec = recCol('jung'); A.rec = recCol('sa');
-  J.good = '사냥터의 몬스터 떼를 쓸고 오래 버팀. 기절과 번짐으로 몰려드는 적을 묶음. 시험(직업 11, 사냥 90초) 처치 수가 사파보다 두 할쯤 많음';
-  A.good = '우두머리, 정예, 쟁의 무사를 빨리 끝냄. 대신 몸이 약하고 기술마다 체력을 씀. 시험(허수아비 보스 20초) 보스 피해가 정파보다 세 할쯤 큼';
+  J.good = '사냥터의 몬스터 떼를 쓸고 오래 버팀. 기절과 번짐으로 몰려드는 적을 묶음. 떼를 상대할 때 사파보다 1.3배쯤 셈 (직업 11개 시험의 가운데 값)';
+  A.good = '우두머리, 정예, 쟁의 무사를 빨리 끝냄. 대신 몸이 약하고 기술마다 체력을 쓰며 졸개에게는 피해가 덜 들어감. 보스를 상대할 때 정파보다 1.35배쯤 셈 (직업 11개 시험의 가운데 값)';
   const two = (label, key) => W.row(`<b>${label}</b><div class="sc-two"><div style="border-color:${J.S.color}">${J[key]}</div><div style="border-color:${A.S.color}">${A[key]}</div></div>`, []);
   W.row(`<div class="sc-two sc-hd"><div style="color:${J.S.color}">정파 (${J.S.hall})</div><div style="color:${A.S.color}">사파 (${A.S.hall})</div></div>`, []);
   two('싸움결', 'feel');
