@@ -72,3 +72,18 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 | more/fire-wrath (SD/1, SD/2) | Fire Wrath Magic Effect, Cethiel, CC0 | (위 표) | 혈마강림 검 (혈마의 날개), 궁 (핏빛 불바다) |
 | aura_oga_auras (002_fire) | Auras, Kutejnikov, CC0 | (위 표) | 혈마강림 권 |
 | fx_oga_plasma (Plasma Giga Shockwave) | RC Art Plasma Electric Animations, CC0 | https://opengameart.org/content/plasma-electric-effect-animations | 혈마강림 술 (핏빛 충격파) |
+
+### 강화 무공 (금강불괴, 천마신공) 와 진영 오의 (sd_ougi_jung, sd_ougi_sa)
+
+2026-12-12 opengameart 페이지에서 라이선스 확인.
+
+| 팩 (GEAR_DIR/ext_cc0/) | 제목, 만든 이, 라이선스 | 출처 | 쓰는 곳 |
+|---|---|---|---|
+| fx_oga_weaponslash (Classic/3) | Weapon Slash - Effect, Cethiel, CC0 | (위 표) | 금강불괴 검 (도는 금빛 칼기) |
+| more/cosmic-time (1, 3) | Cosmic Time Magic Effect, Cethiel, CC0 | (위 표) | 금강불괴 권, 궁 |
+| aura_oga_auras (003_blue 금빛 물들임, 001_fire 핏빛) | Auras, Kutejnikov, CC0 | (위 표) | 금강불괴 술, 혈마오의 |
+| more/fire-wrath (SD/3) | Fire Wrath Magic Effect, Cethiel, CC0 | (위 표) | 천마신공 검 |
+| more/magic-flame | magic flame, CC0 | https://opengameart.org/content/magic-flame | 천마신공 권 |
+| more/blood-magic-effect | Blood - Magic Effect, Cethiel, CC0 | https://opengameart.org/content/blood-magic-effect | 천마신공 술 |
+| more/fire-fx-mikodrak (fire_1_40_black) | Fire FX - Burning Fire Animation, mikodrak, CC0 | https://opengameart.org/content/fire-fx-burning-fire-animation | 천마신공 궁 |
+| more/hires-slashes (Fumiko mockup wings) | High resolution slash effects, metashinryu, CC0 | https://opengameart.org/content/high-resolution-slash-effects | 천강오의 날개 (후보 1) |

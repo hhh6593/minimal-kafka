@@ -3,7 +3,7 @@ import { heroAnim } from './pose.js'; // 몸짓 → 연 클립 (game.js·war.js 
 import {
   CLASSES, SKILLS, PASSIVES, STAGES, MAX_SKILLS, MAX_PASSIVES, MAX_SKILL_LEVEL, MAX_PASSIVE_LEVEL, BOSS_AT, MINI_AT,
   CHAMPIONS_AT, FX, ELEMENTS, PROMOS, PROMO_NAMES, RAIDS, YEON_FX, RAID_BOSS_AT, RAID_LIMIT, GWOE_BEASTS, gwoeWeek, BRANCHES, PROMO_BONUS,
-  skillStats, areaCap, skillName, levelText, isMend, movesSelf, MEND_FX, MEND_TUNE, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL, CLASS_TRAIT, PASSIVE9, SIDES, SIDE_AT, SIDE_RANK_DMG, SIDE_BRANCH, SIDE_RIDER, sidePromoName, DERIVED, DERIVE_K, SIDE_DERIVE, COMBOS,
+  skillStats, areaCap, skillName, levelText, isMend, movesSelf, MEND_FX, MEND_TUNE, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL, CLASS_TRAIT, PASSIVE9, SIDES, SIDE_AT, SIDE_RANK_DMG, SIDE_BRANCH, SIDE_RIDER, SIDE_OUGI, sidePromoName, DERIVED, DERIVE_K, SIDE_DERIVE, COMBOS,
   ROLE_NAMES, ROLE_GATE, MON_ROLE_ID, MON_ROLE_NAME, MON_STYLE_ID, MON_STYLE_NAME,
 } from './data.js';
 import { Audio } from './audio.js';
@@ -6834,6 +6834,7 @@ function might() {
   if (G.catchup) k *= 1 + G.catchup.dmg; // 선배의 가르침
   k *= sideMight(); // 정파·사파 (data.js SIDES): 사파의 피해, 계급
   if (G.under) k *= G.under.dealt; // 사냥터 권장 전투력 (HUNT_REC): under it, weaker blows
+  if (G.ougiT > G.t) k *= SIDE_OUGI[G.ougiSide].dmg; // 진영 오의
   return k;
 }
 
@@ -10848,6 +10849,7 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   if (G.affix && G.affix.dmg && from && from.m) taken *= G.affix.dmg; // 이번 주의 땅
   if (G.catchup) taken *= 1 - G.catchup.taken; // 선배의 가르침
   if (G.side && G.side.taken) taken *= 1 + G.side.taken; // 정파
+  if (G.ougiT > G.t) taken *= SIDE_OUGI[G.ougiSide].taken; // 천강오의
   if (G.buffs.shield > G.t) taken = Math.max(1, taken / 2);
   // 장비 성향: 방어 a point, 밸런스 (a blow of a monster or a fighter, not a red floor)
   if (p.style && from && !pierce && !G.teleHit) taken *= (1 - p.style.tank * STYLE.tank.taken) * (p.style.balance ? 1 - STYLE.balance.taken : 1);
@@ -21763,10 +21765,44 @@ function isMajor(cls, id) {
   const m = majorBranch(cls, k), b = branchOf(id);
   return Array.isArray(m) ? m.includes(b) : b === m;
 }
+/** 진영 오의 (data.js SIDE_OUGI): 정사 여파가 터질 때마다 한 칸 (0.25초에 한 칸까지), 다 차면 오의 상태. */
+function ougiFill() {
+  const k = sideOf(G.cls.id), O = SIDE_OUGI[k];
+  if (!O || G.ougiT > G.t || G.ougiCool > G.t || G.ougiFillT > G.t || window.__noOugi) return; // (__noOugi: 밸런스 비교용)
+  G.ougiFillT = G.t + 0.25;
+  G.ougi = (G.ougi || 0) + 1;
+  if (G.ougi < O.max) return;
+  G.ougi = 0;
+  G.ougiSide = k;
+  G.ougiT = G.t + O.dur;
+  G.ougiCool = G.ougiT + O.cool;
+  G.ougiT0 = G.t;
+  G.ougiN = (G.ougiN || 0) + 1;
+  floatText(G.player.x, G.player.y - heroHeight() - 22, O.name, O.col);
+  if (!SH) {
+    G.shake = Math.max(G.shake || 0, 0.22);
+    audio.play(k === 'jung' ? 'promote' : 'skill_rp_drain', 'buff', 1, k === 'jung' ? 1.1 : 0.85);
+    if (M.fx['sd_rise_' + k]) fxOnBody('sd_rise_' + k, G.player, 4, { scale: 1.3 }); // (솟는 기운 한 번: 오의가 열리는 순간)
+  }
+}
+/** 오의 상태의 그림: 정파는 등에서 돋은 금빛 날개 (영웅 뒤, 어깨 높이에 뿌리), 사파는 몸을 휘감는 핏빛 불꽃. 처음 0.3초 동안 펼쳐진다. */
+function sideOugiDraw(x, y, now) {
+  if (!(G.ougiT > G.t)) return;
+  const k = G.ougiSide, id = 'sd_ougi_' + k;
+  const tf = window.__ougiFx; // (시험: 후보 그림 바꿔 보기 {id, dy, anchor, k})
+  if (tf && M.fx[tf.id]) { const a1 = ctx.globalAlpha; ctx.globalAlpha = a1 * 0.95; drawFx(tf.id, x, y - heroHeight() * tf.dy, now, tf.k || 1, 0, tf.anchor || 'mid', true); ctx.globalAlpha = a1; return; }
+  if (!M.fx[id]) return;
+  const open = Math.min(1, (G.t - G.ougiT0) / 0.3), end = Math.min(1, (G.ougiT - G.t) / 0.4), a0 = ctx.globalAlpha;
+  ctx.globalAlpha = a0 * Math.min(open, end) * (k === 'jung' ? 0.95 : 0.85);
+  if (k === 'jung') drawFx(id, x, y - heroHeight() * 0.58, now, 0.6 + 0.4 * open, 0, 'mid', true);
+  else drawFx(id, x, y - heroHeight() * 0.42, now, 0.7 + 0.3 * open, 0, 'mid', true);
+  ctx.globalAlpha = a0;
+}
 function sideRider(e, dmg) {
   const R = SIDE_RIDER[sideOf(G.cls.id)];
   if (!R) return;
   G.sideProcN = (G.sideProcN || 0) + 1;
+  ougiFill();
   const dv = SKILLS[G.blowSrc] && SKILLS[G.blowSrc].derive, K = dv ? DERIVE_K[dv] : null, x = K ? K.rider : 1;
   G.procHitting = true;
   try {
@@ -21785,6 +21821,7 @@ function sideRider(e, dmg) {
     }
     if (R.bleed && e.hp > 0) {
       applyStatus(e, 'bleed', R.bleed * x);
+      if (G.ougiT > G.t && SIDE_OUGI[G.ougiSide].leech && G.player.hp > 0) { const p = G.player; p.hp = Math.min(p.maxHp, p.hp + Math.min(p.maxHp * 0.01, dmg * might() * SIDE_OUGI[G.ougiSide].leech) * healK()); } // 혈마오의
       // 사파의 출혈: 맞은 몸에 피가 듣는다 (연 g_nura_bleed)
       if (!SH && M.fx.g_nura_bleed && fxBudget('sideBleed', 4)) fxOnBody('g_nura_bleed', e, -(e.m ? e.m.h * (e.scale || 1) * 0.5 : 24), { scale: 1.1 });
       // 사파 파생의 손맛 (2026-12-12 사용자 "사파 안보이는 문제"): 한 몸을 노리는 사파 기술(혈풍돌격, 혈뇌주, 사혈 ...)은 바탕 그림이
@@ -28603,6 +28640,15 @@ function render(now) {
     ctx.fillRect(bx, by, Math.round(28 * Math.max(0, p.hp / p.maxHp)), 2);
     ctx.fillStyle = '#2a9a14';
     ctx.fillRect(bx, by + 2, Math.round(28 * Math.max(0, p.hp / p.maxHp)), 1);
+    // 진영 오의 게이지: 체력 막대 바로 밑에 가는 줄 (오의 중엔 남은 시간이 줄어든다)
+    const ok = G.cls && sideOf(G.cls.id), O = ok && SIDE_OUGI[ok];
+    if (O) {
+      const on = G.ougiT > G.t, f = on ? (G.ougiT - G.t) / O.dur : (G.ougi || 0) / O.max;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(bx - 1, by + 4, 30, 3);
+      ctx.fillStyle = on && Math.floor(G.t * 6) % 2 ? '#fff6d0' : O.col;
+      ctx.fillRect(bx, by + 5, Math.round(28 * Math.max(0, Math.min(1, f))), 1);
+    }
     // 칭호 over the bar (titles.js; 메뉴 「칭호 표시」), the ▼ of 내 캐릭터 표시 over the title
     const wt = titlesShown(true) ? wornTitle() : null;
     if (wt) titleH = drawTitle(wt, p.x, by - 1) + 1;
@@ -28930,6 +28976,7 @@ function drawHero(now, hidden, xray = false) {
   if (!hidden && G.war && G.war.muhan) MhS.mhsUnder(ctx, hx, hy, now); // (무한장 꾸미기: 발밑 빛)
   if (!hidden && progress.sealAura && progress.sealAuraOn !== false) sealAura(hx, hy, now); // (옥새 문양: 통합 대항전 옥새 상점)
   if (!hidden) capeGlow(p, hx, hy, now); // (화려한 망토: 위 단계의 빛)
+  if (!hidden) sideOugiDraw(hx, hy, now); // (진영 오의: 날개, 핏빛 불꽃)
   if (!hidden) sideAura(hx, hy, now); // (진영 오라: 정파 금빛 문양진, 사파 핏빛 불고리)
   if (!hidden) heroAura(p, hx, hy, now); // (무기 외형 등급: 용무기 백 흰 오러, 불멸 용무기 핏빛·금빛)
   if (drawYhero2(G.cls, p.gear, p, hx, hy, yPose, hidden ? 0.45 : 1)) return;
@@ -30765,6 +30812,7 @@ window.__gather = (r = 4) => { // test: the field's foes set round the hero (for
 window.__skillAlias = () => SKILL_ALIAS; // test: skills merged into others (스킬 2차 개편)
 window.__skills = () => SKILLS; // test: the skill table (9차 스킬 개편)
 window.__addSkill = (id, lv) => { addSkill(id); const s = G.skills.find(x => x.id === id); if (s && lv) s.lv = lv; }; // test: 정파·사파 무공
+window.__ougiNow = () => { const O = SIDE_OUGI[sideOf(G.cls.id)]; if (!O) return false; G.ougi = O.max - 1; G.ougiFillT = 0; G.ougiCool = 0; ougiFill(); return G.ougiT > G.t; }; // test: 진영 오의 바로
 window.__loadout = c => { const L = loadoutOf(c); return { ...L, skills: L.skills.slice() }; }; // test: 기술 배치
 window.__sidePool = () => Object.keys(SKILLS).filter(id => SKILLS[id].side && forCls(SKILLS[id], G.cls.id)); // test
 window.__p9Fire = () => { const C = PASSIVE9[G.cls.id]; if (C) p9Fx(C, G.cls.id === 'celestial' ? { loop: C.dur } : {}); return C && C.fx; }; // test: a 9차 패시브's picture and clip now

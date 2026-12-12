@@ -549,6 +549,49 @@ def build_all(gear):
     out['sm_hyeolma_fist'] = fit(shade([black_to_alpha(a) for a in gif(os.path.join(E_, 'aura_oga_auras/002_fire.gif'), 6)], MBLOOD), 190, 1.0), 60, False, {}
     out['sm_hyeolma_magic'] = fit(shade(mseq(PL + 'Plasma Giga Shockwave')[:9], MBLOOD), 140, 1.0), 60, False, {}
     out['sm_hyeolma_bow'] = fit(shade(mseq('more/fire-wrath/x/SD/1'), MBLOOD), 190, 1.4), 80, False, {}
+    # ---- 강화 무공 계열별 (2026-12-12 사용자 "응 좋아"): 금강불괴 (몸 둘레를 치는 동안 돌며 반복), 천마해체대법 (몸에서 한 번) ----
+    P_ = PL
+
+    def spin(cells, n=12, deg=30):
+        return [rot(cells[i % len(cells)], -i * deg) for i in range(n)]
+
+    def gifs_(p, step=1):
+        return [black_to_alpha(a) for a in gif(os.path.join(E_, p), step)]
+    mf = os.path.join(MO, 'magic-flame/x/magic-flame-effect')
+    flame = [black_to_alpha(png(os.path.join(mf, f)), 1.8) for f in sorted(os.listdir(mf), key=nat)[::3]]
+    out['sm_geumgang_sword'] = fit([alpha(c, 0.75) for c in shade(spin(radial(mseq(WS + 'Classic/3'), 4)), MGOLD2)], 150, 1.0), 70, False, {}
+    out['sm_geumgang_fist'] = fit(shade(mseq('more/cosmic-time/x/1'), MGOLD), 140, 1.2), 90, False, {}
+    out['sm_geumgang_magic'] = fit([alpha(c, 0.85) for c in shade(gifs_('aura_oga_auras/003_blue.gif', 6), MGOLD)], 140, 1.0), 60, False, {}
+    out['sm_geumgang_bow'] = fit(shade(mseq('more/cosmic-time/x/3'), MGOLD), 140, 1.2), 90, False, {}
+    out['sm_cheonma_sword'] = fit(shade(mseq('more/fire-wrath/x/SD/3'), MBLOOD), 160, 1.4), 80, False, {}
+    out['sm_cheonma_fist'] = fit([alpha(c, 0.7) for c in shade(flame, MBLOOD)], 170, 1.4), 50, False, {}  # (불기둥이 몸을 가려 옅게)
+    out['sm_cheonma_magic'] = fit(shade(mseq('more/blood-magic-effect/x', step=2), MBLOOD), 150, 1.4), 70, False, {}
+    out['sm_cheonma_bow'] = fit(shade(gifs_('more/fire-fx-mikodrak/x/fire_1_40_black.gif', 2), MBLOOD), 130, 1.4), 50, False, {}
+    # ---- 진영 오의 (2026-12-12 정파 1, 사파 2; "날개가 이미지 자른 것처럼 안 붙어 있다" → 뿌리를 등 한가운데 모으고 퍼덕) ----
+    # 정파: High res slashes 의 흰 날개 (Fumiko mockup wings, CC0) 사람 그림은 빼고 흰 깃만, 뿌리를 축으로 위아래 9도 퍼덕,
+    #       좌우 대칭으로 붙이고 뿌리 둘레를 흐린 빛으로 이어 등에서 돋는 느낌. 영웅 뒤에 그린다 (game.js sideOugiDraw)
+    raw = png(os.path.join(MO, 'hires-slashes/x/High res slashes/Fumiko mockup wings.png'))
+    mx, mn = raw[..., :3].max(-1), raw[..., :3].min(-1)
+    wg = raw.copy()
+    wg[..., 3] *= ((mx - mn) / np.maximum(mx, 1) < 0.15) * (mx > 150)
+    wg = wg[:, :214]
+    wim = Image.fromarray(np.clip(wg, 0, 255).astype(np.uint8), 'RGBA')
+    GW = [(0, (150, 90, 10)), (0.5, (240, 180, 50)), (0.85, (255, 225, 120)), (1, (255, 250, 220))]
+    wings = []
+    for i in range(16):
+        c = Image.new('RGBA', (440, 300))
+        c.paste(wim, (220 - 211, 150 - 92), wim)
+        c = c.rotate(-9 * math.sin(i / 16 * 2 * math.pi), Image.BICUBIC, center=(220, 150))
+        L = np.asarray(c).astype(np.float32)[:, :222]
+        z = shade([np.concatenate([L, L[:, ::-1][:, 2:]], 1)], GW)[0]
+        g = np.asarray(Image.fromarray(np.clip(z, 0, 255).astype(np.uint8), 'RGBA').filter(ImageFilter.GaussianBlur(5))).astype(np.float32)
+        g[..., 3] *= 0.7
+        m = z[..., 3] > 0
+        g[m] = z[m]
+        wings.append(g)
+    out['sd_ougi_jung'] = [c.astype(np.uint8) for c in same_size([scale(c, 130 / c.shape[1]) for c in wings])], 90, False, {}
+    # 사파: Auras 001_fire (Kutejnikov, CC0) 핏빛으로, 몸을 휘감아 돈다
+    out['sd_ougi_sa'] = fit(shade(gifs_('aura_oga_auras/001_fire.gif', 4), MBLOOD), 120, 1.0), 60, False, {}
     return out
 
 
