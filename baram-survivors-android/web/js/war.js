@@ -12339,8 +12339,9 @@ function drawBody(b) {
   else if (b.cls) {
     if (b.cue && G.t - b.cue.t < 0.5 && !dbg.nocue) drawCue(ctx, b, G.t - b.cue.t);
     // (무기 외형 등급 2026-11-29: a final or top weapon worn as a special — 사흉수 3단·용무기 백·악마 심판의낫·사신수 — in the hero's own aura)
-    // (진영 오라 2026-12-12 "마을이랑 쟁에도 오라 넣고": 문파의 정사대로 발밑에, 9차는 솟는 기운까지. 영웅은 game.js drawHero가 그린다)
-    if (!b.hero && !b.dead && !b.troop && !b.cmdr && W.sides && W.sides[b.team] && A.sideAura) A.sideAura(b.x, b.y, performance.now(), W.sides[b.team], b.promo >= 9, alpha * 0.6); // (남은 영웅보다 옅게: 한 화면에 열 명 넘게 서도 어지럽지 않게)
+    // (진영 오라 2026-12-12: 처음엔 문파원 모두에게 깔았으나 "전 캐릭이 다 보여서 눈 아프다" → 영웅(game.js drawHero)과 내 원수 하나만.
+    //  원수의 발밑 불고리·문양은 '저놈이다' 표시도 겸한다)
+    if (b.nemesis && !b.dead && W.sides && W.sides[b.team] && A.sideAura) A.sideAura(b.x, b.y, performance.now(), W.sides[b.team], b.promo >= 9, alpha * 0.8);
     if (b.gear && !b.dead && !dbg.noglow && !(A.weaponAura && A.weaponAura(b, G.t)) && b.gear.glow) drawGlow(ctx, b, b.gear.glow);
     drawFighter(b, b.x, b.y, pose, alpha) || A.drawYhero2(b.cls, b.gear, b, b.x, b.y, pose, alpha) || A.drawYhero(b.cls.id, b.gear ? b.gear.armor : 0, b, b.x, b.y, pose, alpha);
     top = 50;
