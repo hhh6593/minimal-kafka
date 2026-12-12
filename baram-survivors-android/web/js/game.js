@@ -21763,7 +21763,7 @@ function sideRider(e, dmg) {
       if (e.hp > 0 && Math.random() < (K ? K.stun : R.stun)) {
         applyStatus(e, 'stun', K ? K.stunSec : R.stunSec);
         // 정파의 기절: 머리 위에 금빛 고리가 돈다 (연 xt_halo, 정파 색)
-        if (!SH && M.fx.xt_halo && fxBudget('sideStun', 3)) { fxOnBody('xt_halo', e, -(e.m ? e.m.h * (e.scale || 1) : 50) - 4, { scale: 0.32, alpha: 0.9 }); if (fxBudget('sideStunS', 1)) audio.play('hit', 'strike', 1, 0.7); }
+        if (!SH && M.fx.xt_halo && fxBudget('sideStun', 3)) { fxOnBody('xt_halo', e, -(e.m ? e.m.h * (e.scale || 1) : 50) - 6, { scale: 0.5, solid: true }); if (fxBudget('sideStunS', 1)) audio.play('hit', 'strike', 1, 0.7); }
       }
     }
     if (R.bleed && e.hp > 0) {
