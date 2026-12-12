@@ -13519,7 +13519,7 @@ function castNow(skill, st) {
       // (def.rowFx: on each tile of the row, as the hero goes through it, a picture of its own — 추격's wind ring and the arrow
       // driven down into it (k_a_chasearrow), a body across and stood on the tile's feet; each in the row is struck when the
       // arrow lands on its tile, rowHit seconds into the picture: 보이는 것 = 맞는 것)
-      const rowFx = def.rowFx && M.fx[def.rowFx] ? fxFit(def.rowFx, ONE_TILES * 1.3, 'rw') : null;
+      const rowFx = def.rowFx && M.fx[def.rowFx] ? fxFit(def.rowFx, ONE_TILES * (def.rowK || 1.3), def.rowK ? 'rw' + def.rowK : 'rw') : null;
       const rowAt = d => 0.04 + dur * Math.min(1, d / def.depth);
       if (rowFx) {
         for (let k2 = 1; k2 <= def.depth; k2++) {

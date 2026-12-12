@@ -2050,9 +2050,10 @@ const S10 = {
   p_seongryeong: { name: '성령광휘', kind: 'spot10', pick: 'dense', fx: 'xt_holylight', range: 5, tiles: 2.4, splash: 0.7, hitAt: 0.3, dmg: 84, cd: 5,
     fxHit: 'h_hit_light', fxAfter: 'k_u_p_sparkle', heavy: true, ck: 'strike', pre: 'p_thunderbomb', branch: 1,
     desc: '다섯 칸 안 몬스터가 가장 많은 곳에 성령의 빛을 모아 터뜨린다. 금빛 고리로 퍼지는 빛에 둘레의 몬스터도 크게 맞는다' },
-  p_jeonghwa: { name: '정화수막', kind: 'ring10', at: 'self', fx: 'xt_bubble', radius: 1, flat: 0.85, hitAt: 0.72, dmg: 64, cd: 7, slow: 2,
+  p_jeonghwa: { name: '정화수막', kind: 'ring10', at: 'self', fx: 'xt_bubble', radius: 2, tint: 'sepia(1) saturate(4) hue-rotate(160deg) brightness(1.05) contrast(1.2)', // (사용자 2026-12-12 "정화수막 짜침": 허연 막이 몸에 붙어 흐릿했음 → 맑은 물빛, 둘레 두 칸)
+    flat: 0.85, hitAt: 0.72, dmg: 64, cd: 7, slow: 2,
     fxCast: 'k_u_p_seal', fxHit: 'h_hit_light', ck: 'nova', pre: 'p_yeonhwa', branch: 2,
-    desc: '몸 둘레에 물의 법진을 그려 맑은 물의 막을 세운다. 막이 덮는 둘레 한 칸의 몬스터를 치고 오래 느리게 한다' },
+    desc: '몸 둘레에 물의 법진을 그려 맑은 물의 막을 세운다. 막이 덮는 둘레 두 칸의 몬스터를 치고 오래 느리게 한다' },
   a_geumo: { name: '선풍시', kind: 'spot10', pick: 'dense', fx: 'xt_windarrow', range: 6, tiles: 2.4, splash: 0.7, hitAt: 0.5, dmg: 80, cd: 4.5, slow: 1,
     fxCast: 'k_x_a_eagle_cast', fxHit: 'h_hit_attack', ck: 'strike', pre: 'a_ssangseong', branch: 0,
     desc: '여섯 칸 안 몬스터가 가장 많은 곳에 바람을 감은 화살을 쏘아 내리꽂는다. 화살이 푸른 회오리로 터지며 둘레의 몬스터를 치고 느리게 한다' },
@@ -3414,7 +3415,9 @@ export const SIDE_DERIVE = {
   },
 };
 // (사용자 2026-12-12 "천강광풍 색이 왜 이리 연해": 정파 금빛이 옅어 푸른 그림이 허옇게 바래 보였음 → 금빛을 짙게)
-export const DERIVE_TINT = { jung: 'sepia(1) saturate(3.4) hue-rotate(-10deg) brightness(1) contrast(1.15)', sa: 'sepia(1) saturate(6) hue-rotate(-45deg) brightness(0.85)' };
+export const DERIVE_TINT = { jung: 'sepia(1) saturate(3.4) hue-rotate(-10deg) brightness(1) contrast(1.15)', sa: 'sepia(1) saturate(5) hue-rotate(-50deg) brightness(1.2) contrast(1.25)' };
+// (사용자 2026-12-12 "혈풍돌격 너무 짜침, 이런 스킬 전수조사": 기술 160개 캡처에서 사파 파생 13개가 하위권. 붉은 빛이 어두워(밝기 0.85) 갈색 땅에
+//  묻혔고 크기도 바탕의 1.1배뿐이라, 사파는 밝은 핏빛에 1.35배)
 export const DERIVE_K = {
   jung: { dmg: 1.3, cd: 1, stun: 0.25, stunSec: 0.6, rider: 2 },
   sa: { dmg: 1.45, cd: 0.9, hpCost: 0.015, rider: 2, leech: 0.03, minion: 0.7 }, // (2026-12-12 실측: ×1.5, ×1.3에도 떼에서 정파와 같거나 앞섬 → ×1.2, 진영 피해 +10%도 뺌. 광역기 바탕의 사파 파생(혈룡사멸, 사혈)이 떼 피해의 절반을 넘어 minion: 졸개에겐 70%)
@@ -3427,7 +3430,7 @@ for (const [cls, sides] of Object.entries(SIDE_DERIVE)) {
       const b = SKILLS[base];
       if (!b) return;
       const id = `${base}_${side}`, K = DERIVE_K[side], tier = DERIVE_TIERS[i];
-      const d = { ...b, cls, name, promo: Math.max(tier, b.promo || 0), pre: [base], derive: side, base, tint: DERIVE_TINT[side], fxk: (b.fxk || 1) * 1.1 };
+      const d = { ...b, cls, name, promo: Math.max(tier, b.promo || 0), pre: [base], derive: side, base, tint: DERIVE_TINT[side], fxk: (b.fxk || 1) * (side === 'sa' ? 1.35 : 1.1) };
       delete d.names; delete d.up; delete d.evolved; delete d.fxs; delete d.modern; delete d.yeon;
       d.fx = b.fxs ? b.fxs[b.fxs.length - 1] : b.fx;
       // 그림 배치 (2026-12-12 사용자: 색만이 아니라 배치도 바꿔 파생답게): 정파는 펼침(좌우로 비스듬히 한 번 더)·여운(같은 자리에 크고 옅게 한 박자 늦게),
@@ -3451,6 +3454,9 @@ for (const [cls, sides] of Object.entries(SIDE_DERIVE)) {
     });
   }
 }
+// 파생 기술 하나하나의 덧그림 (2026-12-12 사용자 "혈풍돌격 너무 짜침"): 바탕(회선돌격)의 작은 회오리를 물들인 것만으로는 한 줄을 꿰뚫는 돌격으로
+// 보이지 않았다. 지나는 칸마다 제 그림의 피바람이 돈다 (game.js line 의 rowFx, 외부 sx_bloodwhirl: 이 기술만 씀)
+if (SKILLS.w_rush_sa) Object.assign(SKILLS.w_rush_sa, { rowFx: 'sx_bloodwhirl', rowK: 2 });
 
 // 9차 문파 절기 (2026-12-12 사용자 "9차에는 아무것도 없는 게 아쉽다. 전사는 무당·화산, 도적은 사천당가처럼 무림에 맞는 스킬을"):
 // 직업마다 정파 문파 하나, 사파 문파 하나의 9차 절기. 진영 파생과 같이 derive 로 제 진영에만 열리고 (forCls), sect 는 문파 이름 (기술 창 꼬리표).

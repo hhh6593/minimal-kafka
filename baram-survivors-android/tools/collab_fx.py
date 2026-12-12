@@ -769,6 +769,10 @@ def build_all(gear):
     GHO = [(0, (10, 40, 30)), (0.5, (60, 150, 120)), (0.85, (150, 230, 190)), (1, (235, 255, 245))]
     out['sx_wisp'] = fit(shade(mseq('more/arcane/x/03'), GHO), 130, up=2.0), 70, False, {}
     # 흑풍쌍살 구음백골조의 할큄: Pixel art sword slash (tbbk, CC0) 흰 초승달 칼기
+    # 사파 파생 혈풍돌격 (2026-12-12 사용자 "혈풍돌격 너무 짜침"): 지나는 칸마다 도는 피바람 (Kenney Particle Pack twirl_03, CC0, 아무 데도 안 쓴 그림)
+    tw = gmap(black_to_alpha(png(os.path.join(MO, 'kenney-particle/x/PNG', 'twirl_03.png')), 1.6), SBLOOD, True)
+    out['sx_bloodwhirl'] = fit([np.dstack([c[..., :3], c[..., 3] * min(1, 0.45 + i * 0.2)]) for i, c in enumerate(rot(tw, -32 * i) for i in range(8))]
+                               + fade(rot(tw, -256), 3), 110, up=1.0), 45, True, {}
     out['sx_rake'] = fit(grid(os.path.join(MO, 'pixel-art-sword-slash/pixel_art_sword_slash_sprites.png'), 3, 3), 130, up=3.0), 50, False, {}
     # 개방 항룡십팔장: 곧게 뻗는 장풍 (CodeManu 07 firespin, 퍼블릭 도메인) 과 끝의 충격 고리 (Cosmic Time 4, CC0) 를 금빛으로
     out['sx_jangpung'] = fit(shade(CM('7_firespin_spritesheet.png', 8)[::2], MGOLD), 120, up=2.0), 40, False, {}
