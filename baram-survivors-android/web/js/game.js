@@ -19,6 +19,7 @@ import { CAPES as CAPES_ALL } from './capes.js';
 import * as Social from './social.js'; // 함께 사는 세상 (2026-12-09): 천하 소식, 내 소식, 귓속말
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the town's, the companions' words
 import { initHunt } from './hunt.js';
+import { SKILL_WORTH } from './worth.js'; // 기술 값 (실측: tools/skill_worth.py)
 import { initRaidMech } from './raidmech.js'; // 레이드 기믹 (2026-12-05): FF식 보스 타임라인
 import { tgInit, tgReady, tgTiles, tgEdges, tgEdgesOf, tgOrder } from './telegraph.js'; // 보스 장판 (2026-12-06): 연 Warning 번들의 그림
 import { applySetForms, castingOf, castFrame } from './setform.js'; // 세트옷 몬스터 (2026-12-05): 스타일룸 변신 모습의 보스
@@ -8018,11 +8019,30 @@ function recommendIds(cls) {
   add('c_heal');
   return ids;
 }
-/** 기술의 값 (자동 추천과 임시 칸): 8단의 피해 × 맞히는 수 ÷ 재사용. 범위는 넓이만큼(다섯까지), 진영의 주수 계열 ×1.2. */
+/** 기술의 값 (자동 추천과 임시 칸). 실측표(worth.js SKILL_WORTH: 같은 레벨 32, 8단, 같은 장비로 몬스터 떼 24와 허수아비 보스에 20초씩
+ *  홀로 쳐 본 초당 피해, 진영별)가 있으면 그것: 진영 없음은 떼와 보스를 반씩, 정파는 떼 0.65, 사파는 보스 0.65 (2026-12-12: 데이터로
+ *  어림한 값이 비검술처럼 실제 피해의 절반을 내는 기술을 낮게 쳐 사파 배치에서 빠졌다). 표에 없으면 어림값(skillGuess)을 그 직업 표의 눈금에 맞춰. */
+const WORTH_W = { '': [0.5, 0.5], jung: [0.65, 0.35], sa: [0.35, 0.65] };
+const worthScale = new Map();
 function skillVal(cls, id) {
   const d = SKILLS[id];
   if (!d || !(d.dmg > 0)) return 0;
-  const tg = d.kind === 'screen' ? 14 : SCREENISH.has(d.kind) ? 5 : (d.radius || 0) > 0 ? Math.min(5, 1 + 2 * d.radius) * (d.count || 1) ** 0.5 : (d.count || 1);
+  const side = sideOf(cls), T = SKILL_WORTH[side] || SKILL_WORTH[''], w = T && (T.v[id] || T.v[cls + ':' + id]); // (모든 직업의 진영 무공은 직업마다 따로)
+  if (w) return worthOf(T, cls, w, side);
+  const k = worthScale.get(cls + side) ?? (() => { // 어림값을 실측 눈금으로: 그 직업에서 둘 다 있는 기술들의 중앙값 비
+    const r = Object.keys(T ? T.v : {}).filter(x => SKILLS[x] && SKILLS[x].cls === cls && skillGuess(cls, x) > 0).map(x => worthOf(T, cls, T.v[x], side) / skillGuess(cls, x)).sort((a, b) => a - b);
+    const m = r.length ? r[r.length >> 1] : 1; worthScale.set(cls + side, m); return m; })();
+  return skillGuess(cls, id) * k;
+}
+function worthOf(T, cls, w, side) {
+  const [wc, wb] = WORTH_W[side] || WORTH_W[''], n = T.n[cls] || [1, 1];
+  return 30 * (wc * w[0] / n[0] + wb * w[1] / n[1]);
+}
+/** 어림값: 8단의 피해 × 맞히는 수 ÷ 재사용. 범위는 넓이만큼(다섯까지), 화면 전체는 14, 진영의 주수 계열 ×1.2. */
+function skillGuess(cls, id) {
+  const d = SKILLS[id];
+  if (!d || !(d.dmg > 0)) return 0;
+  const tg = d.kind === 'screen' ? 14 : SCREENISH.has(d.kind) ? 5 : d.kind === 'cleave' ? Math.min(5, d.max || 3) : (d.radius || 0) > 0 ? Math.min(5, 1 + 2 * d.radius) * (d.count || 1) ** 0.5 : (d.count || 1);
   const side = isMajor(cls, id) ? 1.2 : 1;
   return d.dmg * tg / Math.max(0.6, d.cd || 3) * side * (d.derive === 'sa' ? DERIVE_K.sa.dmg / 1.2 : 1);
 }
@@ -30817,3 +30837,5 @@ window.__recDump = (lvl = 29) => CLASSES.map(c => { learnUpTo(c.id, lvl); const 
   const atk = learnedIds(c.id).filter(id => SKILLS[id].dmg > 0).sort((a, b) => skillVal(c.id, b) - skillVal(c.id, a)).slice(0, 16);
   return c.id + ' promo' + promoOf(c.id) + '\n  REC ' + ids.join(' ') + '\n  VAL ' + atk.map(id => id + ':' + skillVal(c.id, id).toFixed(0) + (ids.includes(id) ? '' : '(x)')).join(' '); }).join('\n'); // test
 window.__growTo = lvl => { const p = G.player; p.lvl = lvl; learnUpTo(G.cls.id, lvl); G.load = null; applyBuild(lvl); G.pendingLevels = 0; return G.skills.map(s => s.id + ':' + s.lv).join(' '); }; // test (고정 조건 시험)
+window.__promoAll = () => { for (const c of CLASSES) { const b = progress.byClass[c.id] = progress.byClass[c.id] || {}; for (const pr of PROMOS[c.id]) b[pr.at] = true; } delete progress.promoGate; return CLASSES.map(c => promoOf(c.id)).join(''); }; // test
+window.__atkList = c => Object.keys(SKILLS).filter(id => canLearn(c, id) && SKILLS[id].dmg > 0 && !isMend(SKILLS[id])); // test (기술 값 측정)

@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""기술 값 실측표 (web/js/worth.js) 만들기.
+
+측정: 테스트 서버에서 직업 × 진영(없음/정파/사파)마다 익힐 수 있는 공격 기술을 다섯씩 배치해(수동 배치) 레벨 32, 8단으로 세우고
+허수아비 보스(죽지 않음) 20초, 몬스터 떼 24(체력 ×4, 매초 채움) 20초를 쳐서 기술마다 준 피해(G.dealt.byB / by)를 잰다.
+한 줄 JSON씩: {cls, side, bby, bT, cby, cT, kit}. (scratchpad의 fx2.js가 그 측정기)
+
+사용: python3 tools/skill_worth.py worth.txt > web/js/worth.js
+"""
+import json, sys, statistics as st
+
+CLS = ['warrior', 'rogue', 'mage', 'poet', 'archer', 'lancer', 'monk', 'magus', 'celestial', 'dokkaebi', 'reaper']
+acc = {}  # (side, cls, id) -> [crowd dps list, boss dps list]
+for line in open(sys.argv[1]):
+    try:
+        j = json.loads(line)
+    except ValueError:
+        continue
+    if j.get('dead') or j.get('errs'):
+        continue
+    side = '' if j['side'] == '-' else j['side']
+    c = CLS[j['cls']]
+    ids = [x.split(':')[0] for x in j['kit'].split()]
+    for i in ids:
+        a = acc.setdefault((side, c, i), [[], []])
+        a[0].append((j['cby'] or {}).get(i, 0) / max(1, j['cT']))
+        a[1].append((j['bby'] or {}).get(i, 0) / max(1, j['bT']))
+out = {}
+for (side, c, i), (cr, bo) in sorted(acc.items()):
+    T = out.setdefault(side, {'v': {}, 'n': {}})
+    key = f'{c}:{i}' if i.startswith('x_') else i
+    T['v'][key] = [round(st.mean(cr)), round(st.mean(bo))]
+for side, T in out.items():
+    for c in CLS:
+        mine = [v for k, v in T['v'].items() if (k.split(':')[1] if ':' in k else k) and (k.startswith(c + ':') or (':' not in k and k in {i for (s, cc, i) in acc if cc == c and s == side}))]
+        cs = [v[0] for v in mine if v[0] > 0] or [1]
+        bs = [v[1] for v in mine if v[1] > 0] or [1]
+        T['n'][c] = [round(st.median(cs)) or 1, round(st.median(bs)) or 1]
+print('// 기술 값 실측표: tools/skill_worth.py가 만든다 (레벨 32, 8단, 몬스터 떼 24와 허수아비 보스에 20초씩 홀로 친 초당 피해).')
+print('// v: 기술 → [떼 피해, 보스 피해], n: 직업 → 그 직업 기술들의 중앙값 (game.js skillVal이 진영에 따라 섞는다).')
+print('export const SKILL_WORTH = ' + json.dumps(out, ensure_ascii=False, separators=(',', ':')) + ';')
