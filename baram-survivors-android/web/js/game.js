@@ -13022,7 +13022,7 @@ function deriveLay(lay, n0) {
   if (made.length && !(G.layT > G.t)) {
     G.layT = G.t + 0.8;
     const jung = lay.includes('fan') || lay.includes('echo'), id = jung ? 'xt_goldring' : 'rx_bloodbeam';
-    if (M.fx[id]) fxOnBody(id, G.player, jung ? 4 : 0, { scale: jung ? 0.55 : 0.4, alpha: 0.8, anchor: jung ? undefined : 'bottom' });
+    if (M.fx[id]) fxOnBody(id, G.player, jung ? 4 : 0, { scale: jung ? 0.55 : 0.55, alpha: 0.85, anchor: jung ? undefined : 'bottom' });
   }
   const put = (f, o) => G.fxs.push({ ...f, uid: ++fxUid, ...o });
   for (const f of made) {
@@ -21776,6 +21776,13 @@ function sideRider(e, dmg) {
       applyStatus(e, 'bleed', R.bleed * x);
       // 사파의 출혈: 맞은 몸에 피가 듣는다 (연 g_nura_bleed)
       if (!SH && M.fx.g_nura_bleed && fxBudget('sideBleed', 4)) fxOnBody('g_nura_bleed', e, -(e.m ? e.m.h * (e.scale || 1) * 0.5 : 24), { scale: 1.1 });
+      // 사파 파생의 손맛 (2026-12-12 사용자 "사파 안보이는 문제"): 한 몸을 노리는 사파 기술(혈풍돌격, 혈뇌주, 사혈 ...)은 바탕 그림이
+      // 작아 맞혀도 보이지 않았다: 맞은 몸에 붉은 칼날이 내리꽂혀 피가 터진다 (외부 rx_hellcut), 한 몸에 0.7초에 한 번
+      if (dv === 'sa' && !SH && M.fx.rx_hellcut && !(e.saMarkT > G.t) && fxBudget('saMark', 3)) {
+        e.saMarkT = G.t + 0.7;
+        fxOn('rx_hellcut', e, { scale: 1.2 }); // (몸 크기까지: 보이는 범위 = 맞는 범위)
+        if (fxBudget('saMarkS', 1)) audio.play('hit', 'strike', 1, 0.85);
+      }
       if (K && K.leech && G.player.hp > 0) {
         const p = G.player; p.hp = Math.min(p.maxHp, p.hp + Math.min(p.maxHp * 0.02, dmg * might() * K.leech) * healK());
         // 흡혈: 붉은 기운이 몸을 휘감아 든다 (연 k_a_bloodsuck), 1.2초에 한 번
