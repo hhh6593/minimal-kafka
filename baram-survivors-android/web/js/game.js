@@ -8018,6 +8018,12 @@ function recommendIds(cls) {
   if (cls === 'poet') top(open.filter(id => SKILLS[id].kind === 'heal')).slice(0, 2).forEach(add);
   top(open.filter(id => SKILLS[id].promo >= 9 && !SKILLS[id].derive)).forEach(add);
   if (CLASS_TRAIT[cls] && CLASS_TRAIT[cls].sig) [].concat(CLASS_TRAIT[cls].sig).forEach(add);
+  // 진영 기술 먼저 (2026-12-12 사용자 "정사 스킬 비중이 너무 적고"): the side's 파생 three and its 무공 that strike are set before
+  // the rest by worth, so a side chosen shows in the fight (they were set only when their base made the ten by worth: 1~4 of 12)
+  if (side) {
+    top(open.filter(id => SKILLS[id].derive === side)).forEach(add);
+    top(open.filter(id => SKILLS[id].side === side && SKILLS[id].cls === 'all' && SKILLS[id].dmg > 0)).forEach(add);
+  }
   // the blows by their worth (skillVal: 피해 × 대상 ÷ 재사용, 주수 계열 ×1.2), the strongest ten
   const atk = open.filter(id => SKILLS[id].dmg > 0 && !isMend(SKILLS[id]) && (!SUPPORT_KINDS.has(SKILLS[id].kind) || (SKILLS[id].kind === 'blink' && (cls === 'rogue' || cls === 'reaper'))))
     .map(id => form(id)).filter((id, i, a) => a.indexOf(id) === i)
@@ -19670,14 +19676,14 @@ function storyCard(map, then) {
 function openRoadmap() {
   const cls = T ? T.cls : chosenClass, pr = promoOf(cls.id), raw = promoRaw(cls.id), names = (PROMOS[cls.id] || []).map((x, i) => promoName(cls.id, i + 1));
   const W = listWin(`성장 길 (${cls.name})`, `${pr}차 승급, 전투력 ${manText(combatPower(cls))}`), head = W.head;
-  const row = (html, state, go) => W.row(html, [[state === 'done' ? '완료' : state === 'next' ? '가 보기' : '잠김', state === 'next' && go ? () => { $('#trade').hidden = true; go(); } : null]],
+  const row = (html, state, go) => W.row(html, [[state === 'done' ? '완료' : state === 'next' ? '이동' : '잠김', state === 'next' && go ? () => { $('#trade').hidden = true; go(); } : null]],
     state === 'done' ? '' : state === 'next' ? 'ready' : 'locked');
   head('승급');
   (PROMOS[cls.id] || []).forEach((x, i) => {
     const st = STAGES.find(v => v.id === x.at), n = i + 1, done = pr >= n, next = n === pr + 1, hall = next && raw >= n;
     const sk = Object.values(SKILLS).filter(d => forCls(d, cls.id) && d.cls === cls.id && d.promo === n && !d.evolved).map(d => d.name).slice(0, 3).join(', ');
     row(`<b>${n}차${names[i] ? ` ${names[i]}` : ''}</b><span>${hall ? `정복 끝, ${hallName(cls.id)}에서 승급` : st ? josa(st.name, '을', '를') + ' 정복' : ''}${n > SIDE_AT && !hall ? `, ${hallName(cls.id)}에서 승급` : ''}${sk ? `, 새 기술: ${sk}` : ''}</span>`, done ? 'done' : next ? 'next' : 'lock',
-      hall ? () => sideHall(sideOf(cls.id) || 'jung') : next && st ? () => { pickedStage = st; mapTab = st.map || mapTab; showScreen('stages'); } : null);
+      hall ? () => (T ? sideHallWay() : sideHall(sideOf(cls.id) || 'jung')) : next && st ? () => { pickedStage = st; mapTab = st.map || mapTab; showScreen('stages'); } : null);
   });
   head('지역');
   for (const [map] of REGION_QUESTS) {
@@ -22004,10 +22010,13 @@ function sideHallWay() {
     goTown(h.town);
     if (!T || T.town !== h.town) return; // (그 마을이 아직 닫혀 있다: goTown이 알렸다)
   }
-  const d = townDoors().find(x => x.to === h.area);
-  if (!d) return;
-  townMark(d.x, d.y, h.name, d.area);
-  say(`${h.name} 가는 문을 지도에 표시했습니다.`, 'sys');
+  // (본진 바로 가기 2026-12-12, 사용자 "본진 버튼을 클릭이 안됨": the door marked on the map read as nothing done) the hero is
+  // taken into the hall itself, as through its door.
+  const yt = M.ui.ytown, ex = townExits()[h.area] || (yt && yt.areas[h.area] && { x: yt.areas[h.area].spawn[0], y: yt.areas[h.area].spawn[1] + 40 });
+  if (!ex) return;
+  goArea(h.area, ex.x, ex.y - 40, -1);
+  const q = townOpenNear(T.x, T.y, ex); T.x = q[0]; T.y = q[1];
+  say(`${h.name}에 들어왔습니다.`, 'sys');
   audio && audio.play('click');
 }
 

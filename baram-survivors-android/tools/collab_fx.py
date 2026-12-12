@@ -27,7 +27,7 @@ import os
 import sys
 
 import numpy as np
-from PIL import Image, ImageSequence
+from PIL import Image, ImageFilter, ImageSequence
 
 E = 'ext_cc0'
 SC = 'fx_oga_slashcoll/Slash Effect Collection/'
@@ -363,6 +363,31 @@ def build_all(gear):
     # 벽력일섬 끝: 하늘에서 내리꽂히는 번개와 땅 튐 (Gothicvania Magic Pack 9 Lightning, ansimuz, CC0) → 푸른 끝도 노랗게
     gl = png(os.path.join(MO, 'gothicvania-magic9/x/Magic Pack 9 files/spritesheets/Lightning.png'))
     out['cs_bolthit'] = fit([gmap(gl[:, i * 64:(i + 1) * 64], YELLOW) for i in range(10)], 120, up=1.0), 55, False, {}
+    # 천뢰신공 (정파 무공, 2026-12-12 사용자 "전사 정파 기준으로 안 어울린 이펙트 나뭇가지"): 연의 거목(k_p_geomok) 대신 같은 번개를
+    # 도트 그대로 두 배로 키워 크게, 푸른 끝까지 금빛과 흰빛으로 (하늘의 벼락이 내리꽂혀 땅에서 터짐)
+    THUNDER = [(0, (200, 120, 10)), (0.55, (255, 214, 70)), (0.85, (255, 248, 200)), (1, (255, 255, 255))]
+    tc = nearest([gmap(gl[:, i * 64:(i + 1) * 64], THUNDER) for i in range(10)], 2)
+
+    def glow(a, r=5, col=(255, 170, 20), k=0.85):
+        # 줄기가 가늘어 칸에 맞추면 실처럼 보여서: 둘레에 금빛 번짐을 깔고, 곁가지 번개(좌우 뒤집어 작게)를 하나 더
+        al = Image.fromarray(np.clip(a[..., 3], 0, 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(r))
+        g = np.zeros_like(a); g[..., :3] = col; g[..., 3] = np.minimum(255, np.asarray(al).astype(np.float32) * 1.6 * k)
+        o = g.copy(); m = a[..., 3] / 255.0
+        o[..., :3] = g[..., :3] * (1 - m[..., None]) + a[..., :3] * m[..., None]
+        o[..., 3] = np.maximum(g[..., 3], a[..., 3])
+        return o
+
+    def twin(a, b):
+        H, W = a.shape[:2]
+        z = np.zeros((H, W * 2, 4), np.float32)
+        z[:, W // 2:W // 2 + W] = a
+        bb = np.asarray(Image.fromarray(np.clip(b[:, ::-1], 0, 255).astype(np.uint8)).resize((int(W * 0.7), int(H * 0.7)))).astype(np.float32)
+        y0, x0 = H - bb.shape[0], int(W * 1.05)
+        m = bb[..., 3] > z[y0:, x0:x0 + bb.shape[1], 3]
+        z[y0:, x0:x0 + bb.shape[1]][m] = bb[m]
+        return z
+    seq = tc[:6] + [tc[5]] + tc[6:]
+    out['xt_cheonroe'] = fit([glow(twin(seq[i], seq[max(0, i - 2)])) for i in range(len(seq))], 240, up=1.0), 60, False, {}
     # 젠이츠 몸을 감싸는 전기 (Electrical Disintegration, superjoe, CC0) 3~6칸을 오가며 → 노랗게
     ed = [gmap(png(os.path.join(MO, f'elec-disintegrate/x/disintegrate{i:02d}.png')), YELLOW) for i in (3, 4, 5, 6, 5, 4)]
     out['ca_spark'] = fit(ed, 66, up=1.0), 80, False, {}

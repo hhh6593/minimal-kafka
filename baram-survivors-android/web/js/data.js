@@ -1265,13 +1265,13 @@ export const SIDE_PROMO = {
 };
 export const sidePromoName = (cls, side, n) => (SIDE_PROMO[cls] && SIDE_PROMO[cls][side] && n >= 4 ? SIDE_PROMO[cls][side][n >= 9 ? 2 : n >= 6 ? 1 : 0] : '');
 Object.assign(SKILLS, {
-  x_cheongang: { cls: 'all', side: 'jung', promo: 3, req: 8, name: '천강진기', kind: 'nova', fx: 'k_p_cheonseon', dmg: 26, cd: 5, radius: 1, stun: 0.6,
+  x_cheongang: { cls: 'all', side: 'jung', promo: 3, req: 8, name: '천강진기', kind: 'nova', fx: 'k_p_cheonseon', dmg: 36, cd: 5, radius: 1, stun: 0.6,
     desc: '정파의 무공. 몸에서 천강의 기운을 터뜨려 둘레의 몬스터를 치고 잠시 기절시킨다' },
-  x_cheonroe: { cls: 'all', side: 'jung', promo: 6, req: 18, name: '천뢰신공', kind: 'strike', fx: 'k_p_geomok', dmg: 32, cd: 4, range: 7, radius: 1, count: 2,
+  x_cheonroe: { cls: 'all', side: 'jung', promo: 6, req: 18, name: '천뢰신공', kind: 'strike', fx: 'xt_cheonroe', dmg: 45, cd: 4, range: 7, radius: 1, count: 2,
     hitAt: 0.3, shape: 'plus', strongest: true, desc: '정파의 무공. 벼락을 불러 가장 강한 몬스터 둘과 그 상하좌우를 내리친다' },
-  x_heupseong: { cls: 'all', side: 'sa', promo: 3, req: 8, name: '흡성대법', kind: 'nova', fx: 'k_md_yinyang', dmg: 22, cd: 5, radius: 1, drain: 0.012,
+  x_heupseong: { cls: 'all', side: 'sa', promo: 3, req: 8, name: '흡성대법', kind: 'nova', fx: 'k_md_yinyang', dmg: 31, cd: 5, radius: 1, drain: 0.012,
     desc: '사파의 마공. 둘레 몬스터의 기를 빨아들이며 치고, 맞은 몬스터 하나에 최대 체력의 1.2%를 채운다' },
-  x_hyeolma: { cls: 'all', side: 'sa', promo: 6, req: 18, name: '혈마강림', kind: 'nova', fx: 'k_md_frenetic', dmg: 50, cd: 6, radius: 2, hpCost: 0.05,
+  x_hyeolma: { cls: 'all', side: 'sa', promo: 6, req: 18, name: '혈마강림', kind: 'nova', fx: 'k_md_frenetic', dmg: 70, cd: 6, radius: 2, hpCost: 0.05,
     desc: '사파의 마공. 체력 5%를 바쳐 혈마의 기운을 터뜨리고 둘레 두 칸을 크게 친다' },
   // 계급 무공 (sideRank: 그 계급부터, 대협·사도 고수): 익히려면 공적을 쌓아야 한다
   x_geumgang: { cls: 'all', side: 'jung', promo: 6, sideRank: 3, req: 22, name: '금강불괴', kind: 'buff', buff: 'power', power: 0.3, fx: 'k_md_boundary', cd: 18, duration: 5,
@@ -3408,8 +3408,8 @@ export const SIDE_DERIVE = {
 };
 export const DERIVE_TINT = { jung: 'sepia(1) saturate(3) hue-rotate(5deg) brightness(1.2)', sa: 'sepia(1) saturate(6) hue-rotate(-45deg) brightness(0.85)' };
 export const DERIVE_K = {
-  jung: { dmg: 1.05, cd: 1, stun: 0.25, stunSec: 0.6, rider: 2 },
-  sa: { dmg: 1.2, cd: 0.9, hpCost: 0.015, rider: 2, leech: 0.03, minion: 0.7 }, // (2026-12-12 실측: ×1.5, ×1.3에도 떼에서 정파와 같거나 앞섬 → ×1.2, 진영 피해 +10%도 뺌. 광역기 바탕의 사파 파생(혈룡사멸, 사혈)이 떼 피해의 절반을 넘어 minion: 졸개에겐 70%)
+  jung: { dmg: 1.3, cd: 1, stun: 0.25, stunSec: 0.6, rider: 2 },
+  sa: { dmg: 1.45, cd: 0.9, hpCost: 0.015, rider: 2, leech: 0.03, minion: 0.7 }, // (2026-12-12 실측: ×1.5, ×1.3에도 떼에서 정파와 같거나 앞섬 → ×1.2, 진영 피해 +10%도 뺌. 광역기 바탕의 사파 파생(혈룡사멸, 사혈)이 떼 피해의 절반을 넘어 minion: 졸개에겐 70%)
 };
 const DERIVE_TIERS = [4, 6, 9];
 export const DERIVED = {}; // 파생 id → { base, side, tier }

@@ -34,7 +34,7 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 | more/water-magic-effect (03, 04) | Water Magic Effect, Cethiel | https://opengameart.org/content/water-magic-effect | 물의 호흡 일의 형 |
 | fx_oga_electric (electric.png) | Electric | https://opengameart.org/content/electric | 벽력일섬 번개 줄기(노랑) |
 | more/radial-lightning (spark_radial_spritesheet_13rice_0) | Radial Lightning Effect, 13rice | https://opengameart.org/content/radial-lightning-effect | 흑섬(검은 심에 붉은 테) |
-| more/gothicvania-magic9 (spritesheets/Lightning.png) | Gothicvania Magic Pack 9, ansimuz | https://opengameart.org/content/gothicvania-magic-pack-9 | 벽력일섬 끝: 내리꽂히는 번개와 땅 튐(푸른 끝도 노랗게) |
+| more/gothicvania-magic9 (spritesheets/Lightning.png) | Gothicvania Magic Pack 9, ansimuz | https://opengameart.org/content/gothicvania-magic-pack-9 | 벽력일섬 끝: 내리꽂히는 번개와 땅 튐(푸른 끝도 노랗게); 정파 무공 천뢰신공 xt_cheonroe (두 배로 키우고 금빛 번짐과 곁가지 번개를 더함, 연의 거목 k_p_geomok 대신) |
 | more/elec-disintegrate (disintegrate03~06) | Electrical Disintegration Animation, superjoe | https://opengameart.org/content/electrical-disintegration-animation | 젠이츠 몸을 감싸는 전기 (오라 두 번째 겹 ca_spark, 노랗게) |
 | fx_oga_slashcoll (Lunge Thrust, Circular) | Slash Effect Collection | https://opengameart.org/content/slash-effect-collection | 바람의 상처 금빛 줄기, 월아천충 초승달 |
 | more/slash-hit-gustavo (vfx_slash1~6) | Slash Hit 01 animation vfx, gustavoplima (**CC-BY 4.0**, web/CREDITS.txt 에 이름 표기, APK assets/www 에 들어감) | https://opengameart.org/content/slash-hit-01-animation-vfx | 짐승의 호흡: 톱니 이빨 자국 둘(쪽빛 은빛) |
