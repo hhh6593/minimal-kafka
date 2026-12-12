@@ -14991,7 +14991,8 @@ const SECT_KINDS = {
   },
   // 소림 백보신권: 기를 모았다가 가장 강한 몬스터 하나를 보이지 않는 권경으로 친다 (한 칸 멀어질 때마다 10% 더 세다)
   sx_baekbo({ st, def, fxid, smite }) {
-    const p = G.player, foes = tkNear(p.tx, p.ty, st.range);
+    // (보이는 몬스터만: 화면 밖의 센 몬스터를 치면 아무것도 안 보인 채 피해만 뜬다)
+    const p = G.player, v = viewTiles(), foes = tkNear(p.tx, p.ty, st.range).filter(e => Math.abs(e.tx - p.tx) < v.w && Math.abs(e.ty - p.ty) < v.h);
     if (!foes.length) return 0.3;
     const e = foes.slice().sort((a, b) => b.maxHp - a.maxHp || tdist(b, p) - tdist(a, p))[0];
     if (def.fx2) addFx(def.fx2, 0, -26, { follow: true, self: true });
@@ -15000,7 +15001,9 @@ const SECT_KINDS = {
       if (G.dead || e.hp <= 0) return;
       const d = tdist(e, p), k = 1 + (def.far || 0.1) * d, dx = Math.sign(e.tx - p.tx), dy = Math.sign(e.ty - p.ty);
       streak(p.x, p.y - 22, dx, dy, Math.max(1, Math.round(d)));
-      fxOnArea(fxFitFall(fxid, 3, 'bb'), e);
+      // (백 걸음 밖까지 날아가는 금빛 장인: 손바닥 기운이 곧게 날아가 박힌다)
+      addFx(def.fx3 || fxid, p.x, p.y - 30, { mv: [e.x - p.x, e.y - p.y - 4, 0.18], scale: 1.3 });
+      later(0.18, () => fxOnArea(fxFitFall(fxid, 3, 'bb'), e));
       G.shake = Math.max(G.shake, 0.2);
       meleeImpact(3);
       smite(e, st.dmg * k, [dx, dy]);
@@ -15018,7 +15021,9 @@ const SECT_KINDS = {
     const strain = skill.hangN >= 3, k = strain ? 1.3 : 1;
     if (strain) { p.hp = Math.max(1, p.hp - p.maxHp * 0.04); floatText(p.x, p.y - 70, '반동', '#ff8a6a'); }
     const [dx, dy] = best, len = depth * TILE, fly = 0.3, sx = p.tx, sy = p.ty, sc = def.fxScale || 1, rot = Math.atan2(dy, dx) + Math.PI / 2;
-    addFx(fxid, p.x + dx * TILE * 0.5, p.y - 26 + dy * TILE * 0.5, { mv: [dx * len, dy * len, fly], rot, scale: sc });
+    // (포효하는 용이 앞에 크게 솟고, 그 기운이 줄을 따라 뻗는다)
+    addFx(fxid, p.x + dx * TILE * 1.6, p.y - 40 + dy * TILE * 1.6, { scale: sc, must: true });
+    addFx(fxid, p.x + dx * TILE * 0.5, p.y - 26 + dy * TILE * 0.5, { mv: [dx * len, dy * len, fly], rot, scale: sc * 0.5 });
     for (const e of onTiles(sxRow(sx, sy, dx, dy, depth, 1))) later(fly * Math.min(1, sxDist(e, sx, sy) / depth), () => {
       if (e.hp <= 0) return;
       smite(e, st.dmg * k, [dx, dy]);
@@ -15051,7 +15056,7 @@ const SECT_KINDS = {
     const p = G.player, R = st.radius || 2;
     if (!tkNear(p.tx, p.ty, R + 2).length && p.hp >= p.maxHp * 0.9) return 0.4;
     const tx = p.tx, ty = p.ty, life = st.duration || 5, run = G;
-    tkLoopAt(fxSquare(fxid, R * 2 + 1, 'bg'), tx * TILE + TILE / 2, ty * TILE + TILE - 30, life, { alpha: 0.85 });
+    tkLoopAt(fxSquare(fxid, R * 2 + 1, 'bg'), tx * TILE + TILE / 2, ty * TILE + TILE - 30, life, { alpha: 0.5 });
     G.buffs.shield = Math.max(G.buffs.shield || 0, G.t + (def.shieldT || 3));
     if (def.fx2) addFx(def.fx2, 0, -26, { follow: true, self: true });
     for (let k = 1; k <= Math.round(life / 0.5); k++) later(k * 0.5, () => {
@@ -15090,7 +15095,8 @@ const SECT_KINDS = {
       const hit = onTiles(sxRow(p.tx + ox, p.ty + oy, dx, dy, depth)).sort((a, b) => sxDist(a, p.tx, p.ty) - sxDist(b, p.tx, p.ty));
       hit.forEach((e, i) => later(fly * Math.min(1, sxDist(e, p.tx, p.ty) / depth), () => {
         if (e.hp <= 0) return;
-        if (full && def.fx2 && i < 3) fxOn(def.fx2, e, { scale: 0.6 });
+        // (쏘아 떨어뜨린 해: 첫 몬스터에서 금빛으로 터진다. 아홉째에는 줄마다 셋)
+        if (def.fx2 && (i === 0 || (full && i < 3))) fxOn(def.fx2, e, { scale: full ? 1.1 : 0.7 });
         smite(e, st.dmg * k * (1 + 0.2 * i), [dx, dy]);
       }));
     }
@@ -15140,8 +15146,10 @@ const SECT_KINDS = {
       const t = foes[(h * 2) % foes.length];
       if (!steering()) { const s = dashLand(t); if (s) { if (def.fx3) addFx(def.fx3, p.x, p.y - 26, { scale: 0.6 }); tkMoveHero(s[0], s[1]); } }
       for (const e of tkNear(p.tx, p.ty, 3).slice(0, 3)) {
-        const fly = 0.06 + 0.02 * tdist(e, p);
-        sxShoot(fxid, p, e, fly, 0.3, { rot: true });
+        // (붉은 실을 단 수놓는 바늘: 가늘고 긴 비침 둘이 겹쳐 꽂힌다)
+        const fly = 0.12 + 0.03 * tdist(e, p);
+        sxShoot(fxid, p, e, fly, 0.45, { rotOff: 0, oy: -6 });
+        later(0.04, () => sxShoot(fxid, p, e, fly, 0.4, { rotOff: 0, oy: 6 }));
         later(fly, () => { if (e.hp <= 0) return; smite(e, st.dmg * 0.15); stuck.set(e, (stuck.get(e) || 0) + 1); });
       }
     });
@@ -15242,7 +15250,7 @@ const SECT_KINDS = {
       }
       tkNear(p.tx, p.ty, st.range).slice(0, def.snakes || 3).forEach((e, i) => {
         const fly = 0.25 + 0.04 * tdist(e, p);
-        later(i * 0.06, () => sxShoot(def.fx2, p, e, fly, 0.45, { path: projPath({ sp: 6, path: 'home', h: 1.2 }, e) }));
+        later(i * 0.06, () => sxShoot(def.fx2, p, e, fly, 0.8, { path: projPath({ sp: 6, path: 'home', h: 1.2 }, e) }));
         later(i * 0.06 + fly, () => { if (e.hp > 0) { smite(e, st.dmg * 0.6); tkAfflict(e, def); } });
       });
     });
