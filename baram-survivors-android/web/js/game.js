@@ -21519,7 +21519,7 @@ function openLoadout(cls0) {
   W.head('배치 방식');
   W.row(`<b>자동 추천</b><span>승급, 진영, 새로 익힌 기술에 맞춰 저절로 다시 짭니다. 손대면 직접 고름으로 바뀝니다.</span>`,
     [[L.auto ? '켜짐' : '켜기', L.auto ? null : () => { L.auto = true; }]]);
-  W.row(`<b>성장 방식</b><span>사냥에서 레벨이 오를 때 어느 기술부터 단이 오르는지. ${{ even: '공격 기술을 고르게', focus: '배치 순서대로 하나씩 끝까지', area: '광역 기술 먼저', single: '단일 기술 먼저' }[L.grow]}</span>`,
+  W.row(`<b>성장 방식</b><span>사냥에서 레벨이 오를 때 어느 기술부터 단이 오르는지. ${{ core: '배치 앞의 넷이 두 단 앞서고 나머지는 고르게', even: '공격 기술을 고르게', focus: '배치 순서대로 하나씩 끝까지', area: '광역 기술 먼저', single: '단일 기술 먼저' }[L.grow]}</span>`,
     Object.entries(GROW).map(([k, n]) => [n, L.grow === k ? null : () => { L.grow = k; L.growSet = true; }]));
   W.head(`배치한 기술 ${L.skills.length}/${MAX_SKILLS}`);
   L.skills.forEach((id, i) => {
@@ -21580,19 +21580,41 @@ function openSideCompare(cls0) {
       major: major.map(b => `<b>${b.name}</b>: ${b.ids.filter(id => SKILLS[id] && !SKILLS[id].evolved).map(id => SKILLS[id].name).join(', ')}`).join('<br>'),
       rider: k === 'jung' ? `${R.name}: 곁 ${R.n}에게 피해 ${Math.round(R.splash * 100)}% 번짐, ${Math.round(R.stun * 100)}% 기절` : `${R.name}: 출혈 ${R.bleed}초, 피해 +${Math.round(R.dmg * 100)}%, 체력 ${Math.round(R.exec * 100)}% 아래 졸개 처결`,
       derive: der.map(([b, n], i) => { const id = `${b}_${k}`, d = SKILLS[id], bd = SKILLS[b]; if (!d) return '';
-        const ch = k === 'jung' ? (d.radius > (bd.radius || 0) ? `범위 ${bd.radius}→${d.radius}` : d.count > (bd.count || 1) ? `대상 ${bd.count || 1}→${d.count}` : '피해 +15%') + `, 기절 ${Math.round(K.stun * 100)}%`
-          : `피해 ×${K.dmg}, 강한 몬스터 우선${d.radius < (bd.radius || 0) ? `, 범위 ${bd.radius}→${d.radius}` : ''}, 체력 ${K.hpCost * 100}%`;
+        const ch = k === 'jung' ? (d.radius > (bd.radius || 0) ? `범위 ${bd.radius}→${d.radius}` : d.count > (bd.count || 1) ? `대상 ${bd.count || 1}→${d.count}` : `피해 ×${(d.dmg / bd.dmg).toFixed(2)}`) + `, 기절 ${Math.round(K.stun * 100)}%, 여파 두 배`
+          : `피해 ×${K.dmg}, 강한 몬스터 우선${d.radius < (bd.radius || 0) ? `, 범위 ${bd.radius}→${d.radius}` : ''}, 시전마다 체력 ${K.hpCost * 100}%, 흡혈`;
         return `${[4, 6, 9][i]}차 <b>${n}</b> ← ${bd.name} (${ch})`; }).join('<br>'),
       arts: Object.values(SKILLS).filter(d => d.side === k).map(d => d.sideRank ? `${S.ranks[d.sideRank][0]} ${d.name}` : `${d.promo}차 ${d.name}`).join(', '),
       promo: [4, 6, 9].map(n => `${n}차 ${sidePromoName(c, k, n)}`).join(', '),
     };
   };
+  // 같은 직업, 같은 승급에서 익힐 수 있는 것을 다 익혔을 때 각 진영의 자동 추천 열두 칸 (진영을 바꿔 보는 셈이라 저장은 건드리지 않음)
+  const recFor = k => {
+    const side0 = progress.side && progress.side[c], L0 = progress.learned && progress.learned[c], la = progress.loadout && progress.loadout[c];
+    progress.side = progress.side || {}; progress.learned = progress.learned || {};
+    try {
+      progress.side[c] = k;
+      progress.learned[c] = Object.fromEntries(Object.keys(SKILLS).filter(id => canLearn(c, id)).map(id => [id, 1]));
+      return recommendIds(c);
+    } finally {
+      if (side0) progress.side[c] = side0; else delete progress.side[c];
+      if (L0) progress.learned[c] = L0; else delete progress.learned[c];
+      if (la) progress.loadout[c] = la;
+    }
+  };
+  const recCol = k => { const ids = recFor(k), other = recFor(k === 'jung' ? 'sa' : 'jung');
+    return ids.map((id, i) => { const d = SKILLS[id], mark = d.derive ? ` <u style="background:${SIDES[k].color}">파생</u>` : d.side ? ` <u style="background:${SIDES[k].color}">무공</u>` : !other.includes(id) ? ' <u style="background:#666">이쪽만</u>' : '';
+      return `${i + 1}. ${d.name}${mark}`; }).join('<br>'); };
   const J = col('jung'), A = col('sa');
+  J.rec = recCol('jung'); A.rec = recCol('sa');
+  J.good = '사냥터의 몬스터 떼를 쓸고 오래 버팀. 기절과 번짐으로 몰려드는 적을 묶음. 시험(직업 11, 사냥 90초) 처치 수가 사파보다 두 할쯤 많음';
+  A.good = '우두머리, 정예, 쟁의 무사를 빨리 끝냄. 대신 몸이 약하고 기술마다 체력을 씀. 시험(허수아비 보스 20초) 보스 피해가 정파보다 세 할쯤 큼';
   const two = (label, key) => W.row(`<b>${label}</b><div class="sc-two"><div style="border-color:${J.S.color}">${J[key]}</div><div style="border-color:${A.S.color}">${A[key]}</div></div>`, []);
   W.row(`<div class="sc-two sc-hd"><div style="color:${J.S.color}">정파 (${J.S.hall})</div><div style="color:${A.S.color}">사파 (${A.S.hall})</div></div>`, []);
   two('싸움결', 'feel');
   two('성향', 'stat');
   two('주수 계열 (추천과 성장에서 앞서고 수법이 붙음)', 'major');
+  two('잘하는 곳', 'good');
+  two(`자동 추천 배치 (${promoOf(c)}차, 다 익혔을 때)`, 'rec');
   two('수법', 'rider');
   two('파생 기술 (본진 승급으로 바뀜)', 'derive');
   two('진영 무공', 'arts');
