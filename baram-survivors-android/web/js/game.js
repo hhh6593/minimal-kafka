@@ -7961,7 +7961,7 @@ function floorCount(t) {
  */
 function applyBuild(start) {
   const cls = G.cls.id;
-  G.load = loadoutOf(cls);
+  G.load = loadoutOf(cls, sitNow());
   G.skills = [];
   for (const slot of G.load.skills) {
     const id = lineAt(cls, slot, start), d = id && SKILLS[id];
@@ -7976,13 +7976,13 @@ function applyBuild(start) {
   // 체력 단련 gives its health as when picked on a card.
   G.player.maxHp += 20 * G.passives.life;
   G.player.hp = G.player.maxHp;
-  say(`최고 기록의 기술로 시작 (Lv ${start}): ${G.skills.map(s => skillName(s.id, s.lv)).join(', ')}`, 'sys');
+  say(`${SITS[sitNow()]} 배치로 시작 (Lv ${start}): ${G.skills.map(s => skillName(s.id, s.lv)).join(', ')}`, 'sys');
 }
 /** The skills of applyBuild for a class at a level (no run needed: a war's or raid's effects are warmed from it, kitFxIds):
  *  the class's 기술 배치 (loadoutOf), each as it stands at that level (lineAt: a 계승 or 파생 not yet reached is its line's step below). */
-function buildIds(cls, start) {
+function buildIds(cls, start, sit) {
   const out = [];
-  for (const id of loadoutOf(cls).skills) {
+  for (const id of loadoutOf(cls, sit).skills) {
     const at = lineAt(cls, id, start);
     if (at && !out.includes(at) && out.length < MAX_SKILLS) out.push(at);
   }
@@ -7991,7 +7991,7 @@ function buildIds(cls, start) {
 /** 자동 추천: what a sound player would set. The class's 9차 set whole, its trait's skill, the side's 파생 and 주수 계열, the strongest
  *  blows of each kind of its highest 승급 (tierKit), a power, a guard, a heal; then its other open blows, area before single,
  *  higher 승급 first — of what it has learned (learnedIds). A 파생 takes its base's place, a line's higher step the lower's. */
-function recommendIds(cls) {
+function recommendIds(cls, sit = 'hunt') {
   const learned = new Set(learnedIds(cls)), promo = promoOf(cls), side = sideOf(cls);
   const ok = id => learned.has(id) && SKILLS[id] && SKILLS[id].kind !== 'ult' && !SKILLS[id].evolved;
   // a skill's newest form the class has learned: its 파생 (own side), else itself
@@ -8022,23 +8022,32 @@ function recommendIds(cls) {
   };
   const open = Object.keys(SKILLS).filter(id => ok(id) && (SKILLS[id].cls === cls || SKILLS[id].side));
   const top = (list) => list.sort((a, b) => (SKILLS[b].promo || 0) - (SKILLS[a].promo || 0) || (SKILLS[b].dmg || 0) - (SKILLS[a].dmg || 0));
-  if (cls === 'poet') top(open.filter(id => SKILLS[id].kind === 'heal')).slice(0, 2).forEach(add);
-  top(open.filter(id => SKILLS[id].promo >= 9 && !SKILLS[id].derive)).forEach(add);
-  if (CLASS_TRAIT[cls] && CLASS_TRAIT[cls].sig) [].concat(CLASS_TRAIT[cls].sig).forEach(add);
+  if (cls === 'poet') top(open.filter(id => SKILLS[id].kind === 'heal')).slice(0, sit === 'hunt' ? 2 : 1).forEach(add);
+  // (보스·레이드, 쟁·대항전: 문파 절기와 직업 특성 기술만 먼저, 나머지 9차·파생·진영 무공도 그 상황의 값으로 겨룸. 사냥은 아래 그대로)
+  if (sit !== 'hunt') {
+    open.filter(id => SKILLS[id].sect).forEach(add);
+    if (CLASS_TRAIT[cls] && CLASS_TRAIT[cls].sig) [].concat(CLASS_TRAIT[cls].sig).forEach(add);
+  }
+  if (sit === 'hunt') top(open.filter(id => SKILLS[id].promo >= 9 && !SKILLS[id].derive)).forEach(add);
+  if (sit === 'hunt' && CLASS_TRAIT[cls] && CLASS_TRAIT[cls].sig) [].concat(CLASS_TRAIT[cls].sig).forEach(add);
   // 진영 기술 먼저 (2026-12-12 사용자 "정사 스킬 비중이 너무 적고"): the side's 파생 three and its 무공 that strike are set before
   // the rest by worth, so a side chosen shows in the fight (they were set only when their base made the ten by worth: 1~4 of 12)
-  if (side) {
+  if (side && sit === 'hunt') {
     top(open.filter(id => SKILLS[id].derive === side)).forEach(add);
     top(open.filter(id => SKILLS[id].side === side && SKILLS[id].cls === 'all' && SKILLS[id].dmg > 0)).forEach(add);
   }
   // the blows by their worth (skillVal: 피해 × 대상 ÷ 재사용, 주수 계열 ×1.2), the strongest ten
-  const atk = open.filter(id => SKILLS[id].dmg > 0 && !isMend(SKILLS[id]) && (!SUPPORT_KINDS.has(SKILLS[id].kind) || (SKILLS[id].kind === 'blink' && (cls === 'rogue' || cls === 'reaper'))))
+  // (상황별: 사냥은 떼를 치는 값, 보스·레이드는 한 몸을 치는 값, 쟁·대항전은 한 몸 + 묶고 붙는 기술. sitVal)
+  const atk = open.filter(id => SKILLS[id].dmg > 0 && !isMend(SKILLS[id]) && (!SUPPORT_KINDS.has(SKILLS[id].kind) || (SKILLS[id].kind === 'blink' && (cls === 'rogue' || cls === 'reaper' || sit === 'pvp'))))
     .map(id => form(id)).filter((id, i, a) => a.indexOf(id) === i)
-    .sort((a, b) => skillVal(cls, b) - skillVal(cls, a));
-  for (const id of atk) if (ids.length < MAX_SKILLS - 2) add(id);
-  // a power, a guard: the support a fight wants
-  for (const f of [d => d.kind === 'buff' && d.buff === 'power', d => d.kind === 'buff' && (d.buff === 'shield' || d.buff === 'guard')])
-    top(open.filter(id => f(SKILLS[id]))).slice(0, 1).forEach(add);
+    .sort((a, b) => sitVal(cls, b, sit) - sitVal(cls, a, sit));
+  const keep = sit === 'hunt' ? 2 : 3;
+  for (const id of atk) if (ids.length < MAX_SKILLS - keep) add(id);
+  // the support a fight wants: 사냥은 힘·막기, 보스·레이드는 막기·힘·회복, 쟁·대항전은 막기·몸 빼기(순보·회피)·힘
+  const isPow = d => d.kind === 'buff' && d.buff === 'power', isGuard = d => d.kind === 'buff' && (d.buff === 'shield' || d.buff === 'guard');
+  const isMove = d => ['blink', 'evade', 'hop', 'charge'].includes(d.kind), isHeal = d => d.kind === 'heal' || d.kind === 'regen';
+  const sup = sit === 'boss' ? [isGuard, isPow, isHeal] : sit === 'pvp' ? [isGuard, isMove, isPow] : [isPow, isGuard];
+  for (const f of sup) top(open.filter(id => f(SKILLS[id]))).slice(0, 1).forEach(add);
   for (const id of atk) add(id);
   add('c_heal');
   return ids;
@@ -8057,6 +8066,23 @@ function skillVal(cls, id) {
     const r = Object.keys(T ? T.v : {}).filter(x => SKILLS[x] && SKILLS[x].cls === cls && skillGuess(cls, x) > 0).map(x => worthOf(T, cls, T.v[x], side) / skillGuess(cls, x)).sort((a, b) => a - b);
     const m = r.length ? r[r.length >> 1] : 1; worthScale.set(cls + side, m); return m; })();
   return skillGuess(cls, id) * k;
+}
+/** 상황별 값: 사냥은 skillVal 그대로; 보스·레이드는 실측의 보스 몫(w[1])을 크게, 어림값은 맞히는 수를 거의 빼고;
+ *  쟁·대항전은 한 몸 몫에 기절·둔화·밀치기, 붙는 기술(순보·돌진)을 1.3배. */
+function sitVal(cls, id, sit) {
+  if (!sit || sit === 'hunt') return skillVal(cls, id);
+  const d = SKILLS[id];
+  if (!d || !(d.dmg > 0)) return 0;
+  const side = sideOf(cls), T = SKILL_WORTH[side] || SKILL_WORTH[''], w = T && (T.v[id] || T.v[cls + ':' + id]);
+  let v;
+  if (w) { const n = T.n[cls] || [1, 1], wb = sit === 'boss' ? 0.85 : 0.7; v = 30 * ((1 - wb) * w[0] / n[0] + wb * w[1] / n[1]); }
+  else {
+    const g = skillGuess(cls, id), tg = d.kind === 'screen' ? 14 : SCREENISH.has(d.kind) ? 5 : (d.radius || 0) > 0 ? Math.min(5, 1 + 2 * d.radius) : (d.count || 1);
+    v = g / Math.max(1, tg) ** 0.75 * (worthScale.get(cls + side) || 1);
+  }
+  if (sit === 'pvp' && (d.stun || d.slow || d.push || d.knock || d.dash || ['blink', 'charge', 'hop', 'knock'].includes(d.kind))) v *= 1.3;
+  if (sit === 'boss' && d.strongest) v *= 1.15;
+  return v;
 }
 function worthOf(T, cls, w, side) {
   const [wc, wb] = WORTH_W[side] || WORTH_W[''], n = T.n[cls] || [1, 1];
@@ -8094,7 +8120,7 @@ function recommendPassives(cls) { return PASSIVE_PICK[sideOf(cls)] || PASSIVE_PI
  */
 function kitFxIds(cls, stage, start) {
   const out = new Set();
-  for (const id of buildIds(cls.id, start)) skillFxIds(id, out);
+  for (const id of buildIds(cls.id, start, stageSit(stage))) skillFxIds(id, out);
   try { fxRefs(ultTier(cls.id, promoOf(cls.id)), out); fxRefs(ultLook(cls.id), out); } catch (e) { /* no tier */ }
   fxRefs(MELEE_LOOK[cls.id], out);
   if (stage) { fxRefs([stage.fx, 'new_' + stage.id], out); if (stage.boss) fxRefs(stage.boss, out); }
@@ -13764,7 +13790,8 @@ function castNow(skill, st) {
       // (연's own big 기원 pictures — 운공체식's water sphere — drawn at their size were two and a half
       // heroes high round a hero who heals every few seconds: about one and a half now.)
       // (only over a hero it mended: a 기원 cast for a companion shows over that one, healMember — 보이는 범위 = 맞는 범위)
-      if (hfx && heroHurt) addFx(hfx, 0, -26, { follow: true, self: true, scale: hfx !== fxid && /^y_/.test(hfx) ? 0.65 : 1 });
+      if (hfx && heroHurt) addFx(hfx, 0, -26, { follow: true, self: true, scale: (hfx !== fxid && /^y_/.test(hfx) ? 0.65 : 1) * (def.shieldT && (def.promo || 0) >= 7 ? 1.5 : 1) });
+      if (hfx && def.shieldT) buffLinger(hfx, def, def.shieldT);
       audio.play('skill_' + skill.id, def.kind, skill.lv);
       note(`${skillName(skill.id, skill.lv)}의 효과를 받습니다.`);
       used = false;
@@ -13806,7 +13833,7 @@ function castNow(skill, st) {
       // 이펙트=판정: a buff that strikes round the hero (def.aura) keeps its picture round the hero, as wide as
       // what it strikes, as long as it strikes (it was one flash at the start and seconds of blows unseen)
       if (def.aura) tkLoopAt(fxSquare(uf, (def.auraR || 1) * 2 + 1, 'au'), 0, -24, Math.round(st.duration / 0.5) * 0.5 + 0.2, { follow: true, alpha: settings.calmFx ? 0.4 : 0.6 });
-      else addFx(uf, 0, -26, { follow: true, self: true, flip: uflip });
+      else { addFx(uf, 0, -26, { follow: true, self: true, flip: uflip, scale: (def.promo || 0) >= 7 ? 1.5 : 1 }); buffLinger(uf, def, st.duration); }
       break;
     }
     default: {
@@ -14495,6 +14522,12 @@ function fxOnArea(id, b, o = {}) {
   return fxAt(id, bx, by - 24, o);
 }
 /** tkLoop with the drawn part's middle on (x, y) (fxAt). */
+/** 7차 넘는 강화기의 남는 빛 (2026-12-12 사용자 "약한 기술 다 고쳐": 정신집중, 광폭화, 그림자방패 같은 강화기가 몸 위에 작게 한 번 번쩍이고
+ *  끝나 걸렸는지 안 보였다): 걸린 동안 제 그림이 몸 둘레 두 칸 남짓에 옅게 돈다. */
+function buffLinger(id, def, dur) {
+  if (SH || !id || !M.fx[id] || (def.promo || 0) < 7 || !(dur > 0.5)) return;
+  tkLoopAt(fxSquare(id, 2.2, 'bf'), 0, -24, Math.min(dur, 8), { follow: true, alpha: settings.calmFx ? 0.25 : 0.42 });
+}
 function tkLoopAt(id, x, y, life, o = {}) {
   if (!id || !M.fx[id]) return null;
   const [mx, my] = fxMid(id);
@@ -16194,6 +16227,8 @@ const TIER_KINDS = {
       const rows = Math.max(deep, went + 2);
       // (the hero is at the charge's end at once, the camera with it: the wall is held on the hero, not sent after it)
       addFx(fxid, 0, fx ? 0 : -20, { follow: true, anchor: 'bottom', must: true, flip: fx > 0, rot: fy < 0 ? Math.PI / 2 : fy > 0 ? -Math.PI / 2 : 0 });
+      // (2026-12-12 사용자 "약한 기술 다 고쳐": 돌진 끝에 한 번 번쩍이고 끝나 짧게 보였음 → 지나온 칸마다 불고리가 작게 남아 타오른다)
+      if (!SH) for (let k = 0; k < went; k++) addFx(fxid, (sx + fx * k) * TILE + TILE / 2, (sy + fy * k) * TILE + TILE - 4, { anchor: 'bottom', scale: 0.5, alpha: 0.85, delay: 0.05 + k * 0.05, flip: fx > 0 });
       G.shake = Math.max(G.shake, 0.06);
       const seen = new Set();
       for (let k = 1; k <= rows; k++) later(0.04 + (k - 1) * (0.26 / rows), () => {
@@ -22130,9 +22165,10 @@ function listWin(title, sub, redraw) {
 }
 
 /** 기술 배치 창: 익힌 기술 가운데 사냥에 들고 갈 12개와 보조 능력 6개, 성장 방식. 자동 추천이면 승급·진영·익힘에 따라 저절로 바뀐다. */
-function openLoadout(cls0) {
-  const cls = cls0 || (T ? T.cls : chosenClass), c = cls.id, L = loadoutOf(c), side = sideOf(c), S = SIDES[side];
-  const W = listWin(`기술 배치 (${cls.name})`, `${L.auto ? '자동 추천' : '직접 고름'}, 성장 ${GROW[L.grow]}`, () => openLoadout(cls));
+function openLoadout(cls0, sit0) {
+  const sit = openLoadout.sit = SITS[sit0] ? sit0 : SITS[openLoadout.sit] ? openLoadout.sit : 'hunt';
+  const cls = cls0 || (T ? T.cls : chosenClass), c = cls.id, L = loadoutOf(c, sit), side = sideOf(c), S = SIDES[side], hunt = sit === 'hunt';
+  const W = listWin(`기술 배치 (${cls.name}, ${SITS[sit]})`, `${L.auto ? '자동 추천' : '직접 고름'}${hunt ? `, 성장 ${GROW[L.grow]}` : ''}`, () => openLoadout(cls));
   const manual = () => { if (L.auto) { L.auto = false; } };
   const icon = id => { try { const im = skillIcon(id, SKILLS[id].fx); im.style.cssText += ';width:30px;height:30px;object-fit:contain;vertical-align:middle;margin-right:6px;float:left'; return im.outerHTML; } catch (e) { return ''; } };
   const brName = id => { const d = SKILLS[id], b = branchOf(d.base || id), Lb = BRANCHES[c] || []; return Lb[b] ? Lb[b].name : d.side ? '진영 무공' : ''; };
@@ -22150,11 +22186,18 @@ function openLoadout(cls0) {
     const d = SKILLS[id], req = skillReq(d), lo = d.pre && lineAt(c, d.pre[0], req - 1);
     return [d.promo ? d.promo + '차' : '', brName(id), `사냥 Lv ${req}에 깨어남${lo ? ` (그 전엔 ${SKILLS[lo].name})` : ''}`].filter(Boolean).join(', ');
   };
+  // (상황별 배치: 사냥, 보스와 레이드, 쟁과 대항전마다 열두 칸을 따로. 들어가는 곳에 맞춰 저절로 바뀌어 낀다)
+  W.head('상황');
+  W.row(`<span>사냥터는 사냥 배치, 레이드는 보스와 레이드 배치, 쟁과 대항전, 무한장은 쟁과 대항전 배치로 들어갑니다.</span>`,
+    Object.entries(SITS).map(([k, n]) => [k === sit ? `${n} (보는 중)` : n, k === sit ? null : () => { openLoadout.sit = k; }]));
   W.head('배치 방식');
-  W.row(`<b>자동 추천</b><span>승급, 진영, 새로 익힌 기술에 맞춰 저절로 다시 짭니다. 손대면 직접 고름으로 바뀝니다.</span>`,
+  const autoWhat = { hunt: '몬스터 떼를 넓게 치는 기술을 앞에, 힘과 막기 하나씩', boss: '한 몸에 센 기술을 앞에, 막기와 힘, 회복 하나씩',
+    pvp: '한 몸에 센 기술과 기절, 둔화, 붙는 기술을 앞에, 막기와 몸 빼기, 힘 하나씩' }[sit];
+  W.row(`<b>자동 추천</b><span>${autoWhat}. 승급, 진영, 새로 익힌 기술에 맞춰 저절로 다시 짭니다. 기술 하나라도 손대면 이 상황만 직접 고름으로 바뀝니다.</span>`,
     [[L.auto ? '켜짐' : '켜기', L.auto ? null : () => { L.auto = true; }]]);
-  W.row(`<b>성장 방식</b><span>사냥에서 레벨이 오를 때 어느 기술부터 단이 오르는지. ${{ core: '배치 앞의 넷이 두 단 앞서고 나머지는 고르게', even: '공격 기술을 고르게', focus: '배치 순서대로 하나씩 끝까지', area: '광역 기술 먼저', single: '단일 기술 먼저' }[L.grow]}</span>`, []);
-  W.row('', Object.entries(GROW).map(([k, n]) => [n, L.grow === k ? null : () => { L.grow = k; L.growSet = true; }]));
+  if (!hunt) W.row('<span>사냥 배치를 그대로 가져와 여기서 고쳐 씁니다.</span>', [['사냥 배치 가져오기', () => { L.auto = false; L.skills.length = 0; L.skills.push(...loadoutOf(c).skills); }]]);
+  if (hunt) W.row(`<b>성장 방식</b><span>사냥에서 레벨이 오를 때 어느 기술부터 단이 오르는지. ${{ core: '배치 앞의 넷이 두 단 앞서고 나머지는 고르게', even: '공격 기술을 고르게', focus: '배치 순서대로 하나씩 끝까지', area: '광역 기술 먼저', single: '단일 기술 먼저' }[L.grow]}</span>`, []);
+  if (hunt) W.row('', Object.entries(GROW).map(([k, n]) => [n, L.grow === k ? null : () => { L.grow = k; L.growSet = true; }]));
   W.head(`배치한 기술 ${L.skills.length}/${MAX_SKILLS}`);
   L.skills.forEach((id, i) => {
     W.row(`${icon(id)}<b>${SKILLS[id].name}</b> ${tags(id)}<span>${line(id)}</span>`, [
@@ -22182,7 +22225,8 @@ function openLoadout(cls0) {
     });
   }
   W.head(`보조 능력 ${L.passives.length}/${MAX_PASSIVES} (세 레벨마다 하나씩 오름)`);
-  for (const [k, ps] of Object.entries(PASSIVES)) {
+  if (!hunt) W.row(`<span>보조 능력은 모든 상황에서 같이 씁니다: ${L.passives.map(k => PASSIVES[k].name).join(', ')}. 바꾸려면 사냥 배치에서</span>`, []);
+  if (hunt) for (const [k, ps] of Object.entries(PASSIVES)) {
     const on = L.passives.includes(k);
     W.row(`<b>${ps.name}</b><span>${ps.desc}</span>`, [[on ? '빼기' : '넣기', on || L.passives.length < MAX_PASSIVES ? () => {
       manual();
@@ -26011,7 +26055,7 @@ function learnUpTo(cls, lvl) {
   for (const id of Object.keys(SKILLS)) if (!m[id] && canLearn(cls, id) && skillReq(SKILLS[id]) <= lvl) { m[id] = 1; got.push(id); }
   return got;
 }
-function loadoutOf(cls) {
+function loadoutOf(cls, sit = 'hunt') {
   const all = progress.loadout = progress.loadout || {};
   const L = all[cls] = all[cls] || { auto: true, grow: 'core', growSet: true, skills: [], passives: [] };
   if (L.auto) { L.skills = recommendIds(cls); L.passives = recommendPassives(cls).slice(); }
@@ -26019,8 +26063,25 @@ function loadoutOf(cls) {
   L.skills = L.skills.filter(id => m[id] && canLearn(cls, id)).slice(0, MAX_SKILLS);
   L.passives = L.passives.filter(k => PASSIVES[k]).slice(0, MAX_PASSIVES);
   if (!GROW[L.grow] || !L.growSet) { L.grow = GROW[L.grow] && L.grow !== 'even' ? L.grow : 'core'; L.growSet = true; } // (주력 먼저가 기본: 고르게는 열두 칸에 단이 흩어져 대표 기술이 약해짐)
-  return L;
+  if (sit !== 'boss' && sit !== 'pvp') return L;
+  // 상황별 배치 (2026-12-12 사용자 "자동배치 구현해 상황별로 나누고, 수동으로 스킬별로 사용자가 수정할 수도 있어야 함"): 보스·레이드와
+  // 쟁·대항전·무한장은 제 열두 칸을 따로 둔다 (L.sets[sit]: auto면 그 상황의 자동 추천, 손대면 직접 고름). 보조 능력과 성장 방식은 사냥과 같이 쓴다.
+  const sets = L.sets = L.sets || {};
+  const S = sets[sit] = sets[sit] || { auto: true, skills: [] };
+  if (S.auto) S.skills = recommendIds(cls, sit);
+  S.skills = (S.skills || []).filter(id => m[id] && canLearn(cls, id)).slice(0, MAX_SKILLS);
+  if (!Object.prototype.hasOwnProperty.call(S, 'sit')) {
+    Object.defineProperty(S, 'sit', { value: sit, enumerable: false });
+    Object.defineProperty(S, 'passives', { get: () => L.passives, enumerable: false });
+    Object.defineProperty(S, 'grow', { get: () => L.grow, set: v => { L.grow = v; }, enumerable: false });
+    Object.defineProperty(S, 'growSet', { get: () => L.growSet, set: v => { L.growSet = v; }, enumerable: false });
+  }
+  return S;
 }
+/** 상황: 사냥, 보스·레이드, 쟁·대항전 (기술 배치를 따로 둠). */
+const SITS = { hunt: '사냥', boss: '보스와 레이드', pvp: '쟁과 대항전' };
+function sitNow() { return !G ? 'hunt' : (G.stage && G.stage.raid) || (G.war && G.war.raid) ? 'boss' : G.war ? 'pvp' : 'hunt'; }
+function stageSit(st) { return !st ? 'hunt' : st.raid ? 'boss' : st.war || st.jaeng || st.muhan || st.grand ? 'pvp' : 'hunt'; }
 /** A level's growth in a hunt (in place of the cards): new skills learned, the loadout's skills woken (or a line's step taken),
  *  and one 단 grown (two past Lv 20, as the cards were), the 보조 능력 every third level. */
 function nextChoice() {
@@ -26836,7 +26897,7 @@ function addFx(id, x, y, o = {}) {
   // second pictures kept the base's blue or white: every picture its blows put down, at the cast or later (G.castId: later keeps it),
   // takes the side's colour)
   const cd = G.castId && SKILLS[G.castId];
-  if (cd && cd.derive && cd.tint && !o.tint && !M.fx[id].tint && !/^(xt_|rx_|cs_|ca_|k_rp_deadly|k_a_bloodsuck|g_nura)/.test(id)) o = { ...o, tint: cd.tint };
+  if (cd && cd.derive && cd.tint && !o.tint && !M.fx[id].tint && !/^(xt_|rx_|cs_|ca_|sx_blood|k_rp_deadly|k_a_bloodsuck|g_nura)/.test(id)) o = { ...o, tint: cd.tint };
   if (o.tint || M.fx[id].tint) tintAhead(id, o.tint || M.fx[id].tint); // (its tint begun now, ahead of its first draw: tintedFx)
   // a picture that strikes nothing, on a body (o.self: a 기원, a buff, a shield on the hero, a companion, a raid or war
   // fighter): no larger than the body and a little round it (selfCapK)
@@ -31440,6 +31501,8 @@ window.__skills = () => SKILLS; // test: the skill table (9차 스킬 개편)
 window.__addSkill = (id, lv) => { addSkill(id); const s = G.skills.find(x => x.id === id); if (s && lv) s.lv = lv; }; // test: 정파·사파 무공
 window.__ougiNow = () => { const O = SIDE_OUGI[sideOf(G.cls.id)]; if (!O) return false; G.ougi = O.max - 1; G.ougiFillT = 0; G.ougiCool = 0; ougiFill(); return G.ougiT > G.t; }; // test: 진영 오의 바로
 window.__loadout = c => { const L = loadoutOf(c); return { ...L, skills: L.skills.slice() }; }; // test: 기술 배치
+window.__loadoutSit = (c, sit) => loadoutOf(c, sit).skills.map(id => SKILLS[id].name); // test: 상황별 배치
+window.__sitNow = () => sitNow();
 window.__sidePool = () => Object.keys(SKILLS).filter(id => SKILLS[id].side && forCls(SKILLS[id], G.cls.id)); // test
 window.__p9Fire = () => { const C = PASSIVE9[G.cls.id]; if (C) p9Fx(C, G.cls.id === 'celestial' ? { loop: C.dur } : {}); return C && C.fx; }; // test: a 9차 패시브's picture and clip now
 window.__ultAt = n => { G.ultPromo = n; ultPrime(); return ultLook(G.cls.id).name; }; // test: the 필살기 of a 승급 band

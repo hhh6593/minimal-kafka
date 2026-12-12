@@ -3457,6 +3457,11 @@ for (const [cls, sides] of Object.entries(SIDE_DERIVE)) {
 // 파생 기술 하나하나의 덧그림 (2026-12-12 사용자 "혈풍돌격 너무 짜침"): 바탕(회선돌격)의 작은 회오리를 물들인 것만으로는 한 줄을 꿰뚫는 돌격으로
 // 보이지 않았다. 지나는 칸마다 제 그림의 피바람이 돈다 (game.js line 의 rowFx, 외부 sx_bloodwhirl: 이 기술만 씀)
 if (SKILLS.w_rush_sa) Object.assign(SKILLS.w_rush_sa, { rowFx: 'sx_bloodwhirl', rowK: 2 });
+// (2차: 혈월일섬은 줄을 따라 칸마다 붉은 초승달, 혈풍일섬은 칸마다 세로로 그어지는 피 베기. 외부 sx_bloodmoon, sx_bloodslash: 기술마다 하나)
+if (SKILLS.l_moon_sa) Object.assign(SKILLS.l_moon_sa, { rowFx: 'sx_bloodmoon', rowK: 1.7 });
+if (SKILLS.rp_wind_sa) Object.assign(SKILLS.rp_wind_sa, { rowFx: 'sx_bloodslash', rowK: 2.2 });
+// (2차: 천선의영역의 금빛 막이 허옇게 바래 땅과 몸을 덮었음 → 금빛을 짙게)
+if (SKILLS.p_zone9) SKILLS.p_zone9.tint = 'sepia(0.6) saturate(2.6) contrast(1.3) brightness(0.95)';
 
 // 9차 문파 절기 (2026-12-12 사용자 "9차에는 아무것도 없는 게 아쉽다. 전사는 무당·화산, 도적은 사천당가처럼 무림에 맞는 스킬을"):
 // 직업마다 정파 문파 하나, 사파 문파 하나의 9차 절기. 진영 파생과 같이 derive 로 제 진영에만 열리고 (forCls), sect 는 문파 이름 (기술 창 꼬리표).

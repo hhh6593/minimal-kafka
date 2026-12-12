@@ -115,6 +115,6 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 | more/cosmic-time (4) | Cosmic Time Magic Effect, Cethiel, CC0 | (위 표) | 항룡 금빛 충격 고리 |
 | more/pixel-art-sword-slash | Pixel art sword slash effect, tbbk, CC0 (출처 페이지 라이선스 그림 cc0) | https://opengameart.org/content/pixel-art-sword-slash-effect | 구음백골조 할큄 |
 | more/kenney-particle (light_03) | Particle Pack, Kenney, CC0 | (위 표) | 불광보조 부처 빛 |
-| more/kenney-particle (twirl_03) | Particle Pack, Kenney, CC0 | (위 표) | 사파 파생 혈풍돌격의 지나는 칸마다 도는 피바람 (sx_bloodwhirl, 이 기술만) |
+| more/kenney-particle (twirl_03, slash_01, slash_04) | Particle Pack, Kenney, CC0 | (위 표) | 사파 파생 혈풍돌격의 칸마다 도는 피바람 (sx_bloodwhirl), 혈월일섬의 붉은 초승달 (sx_bloodmoon), 혈풍일섬의 피 베기 (sx_bloodslash): 기술마다 하나 |
 | ext_df/xoxd (p1355_1·4·5·6·8, p1365_3·4·7) | 사용자가 상호 사용허락을 받아 가져온 효과 GIF (git 밖) | 사용자 전달 | 혈하 창·핏자국, 탈명 혼, 혈도 칼날, 소요 기둥, 벽력 폭발·갈래, 오뢰 법진 |
 | (연 자체) o_w_heukryong, y_suhyo, rx_skyring | 연 원본 중 쓰지 않던 그림 | 원작 | 천마 검은 급류, 사양 붉은 찌르기, 규화침 터짐 |

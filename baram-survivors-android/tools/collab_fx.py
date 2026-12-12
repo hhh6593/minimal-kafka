@@ -773,6 +773,13 @@ def build_all(gear):
     tw = gmap(black_to_alpha(png(os.path.join(MO, 'kenney-particle/x/PNG', 'twirl_03.png')), 1.6), SBLOOD, True)
     out['sx_bloodwhirl'] = fit([np.dstack([c[..., :3], c[..., 3] * min(1, 0.45 + i * 0.2)]) for i, c in enumerate(rot(tw, -32 * i) for i in range(8))]
                                + fade(rot(tw, -256), 3), 110, up=1.0), 45, True, {}
+    # 사파 파생 혈월일섬(창), 혈풍일섬(차사) (2026-12-12 사용자 "약한 기술 다 고쳐"): 줄을 따라 칸마다 그어지는 붉은 초승달 / 세로 베기
+    # (Kenney Particle Pack slash_01, slash_04, CC0, 아무 데도 안 쓴 그림, 기술마다 하나씩)
+    KPP = os.path.join(MO, 'kenney-particle/x/PNG')
+    bm = gmap(black_to_alpha(png(os.path.join(KPP, 'slash_01.png')), 1.7), MBLOOD, True)
+    out['sx_bloodmoon'] = fit(wipe(bm, 4) + [bm, bm] + fade(bm, 4), 110, up=1.0), 45, True, {}
+    bs = gmap(black_to_alpha(png(os.path.join(KPP, 'slash_04.png')), 1.8), SBLOOD, True)
+    out['sx_bloodslash'] = fit(wipe(bs, 4) + [bs] + fade(bs, 4), 110, up=1.0), 40, True, {}
     out['sx_rake'] = fit(grid(os.path.join(MO, 'pixel-art-sword-slash/pixel_art_sword_slash_sprites.png'), 3, 3), 130, up=3.0), 50, False, {}
     # 개방 항룡십팔장: 곧게 뻗는 장풍 (CodeManu 07 firespin, 퍼블릭 도메인) 과 끝의 충격 고리 (Cosmic Time 4, CC0) 를 금빛으로
     out['sx_jangpung'] = fit(shade(CM('7_firespin_spritesheet.png', 8)[::2], MGOLD), 120, up=2.0), 40, False, {}
