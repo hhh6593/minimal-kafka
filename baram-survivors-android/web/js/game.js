@@ -11266,7 +11266,7 @@ function heroTick() {
 function tickSet(src) {
   if (src === 'ult') return YEON_TICKS.cls[G.cls.id];
   const d = SKILLS[src];
-  return d ? YEON_TICKS.skill[src] || YEON_TICKS.cls[d.cls] || YEON_TICKS.cls[G.cls.id] : null;
+  return d ? YEON_TICKS.skill[src] || (d.base && YEON_TICKS.skill[d.base]) || YEON_TICKS.cls[d.cls] || YEON_TICKS.cls[G.cls.id] : null;
 }
 function clsFeel() {
   return (G && G.cls && CLASS_FEEL[G.cls.id]) || FEEL_PLAIN;
@@ -21762,7 +21762,7 @@ function sideRider(e, dmg) {
       if (e.hp > 0 && Math.random() < (K ? K.stun : R.stun)) {
         applyStatus(e, 'stun', K ? K.stunSec : R.stunSec);
         // 정파의 기절: 머리 위에 금빛 고리가 돈다 (연 xt_halo, 정파 색)
-        if (!SH && M.fx.xt_halo && fxBudget('sideStun', 3)) fxOnBody('xt_halo', e, -(e.m ? e.m.h * (e.scale || 1) : 50) - 4, { scale: 0.32, alpha: 0.9 });
+        if (!SH && M.fx.xt_halo && fxBudget('sideStun', 3)) { fxOnBody('xt_halo', e, -(e.m ? e.m.h * (e.scale || 1) : 50) - 4, { scale: 0.32, alpha: 0.9 }); if (fxBudget('sideStunS', 1)) audio.play('hit', 'strike', 1, 0.7); }
       }
     }
     if (R.bleed && e.hp > 0) {
@@ -21772,13 +21772,15 @@ function sideRider(e, dmg) {
       if (K && K.leech && G.player.hp > 0) {
         const p = G.player; p.hp = Math.min(p.maxHp, p.hp + Math.min(p.maxHp * 0.02, dmg * might() * K.leech) * healK());
         // 흡혈: 붉은 기운이 몸을 휘감아 든다 (연 k_a_bloodsuck), 1.2초에 한 번
-        if (!SH && M.fx.k_a_bloodsuck && !(G.leechFxT > G.t)) { G.leechFxT = G.t + 1.2; fxOnBody('k_a_bloodsuck', p, -22, { scale: 0.75, alpha: 0.85 }); }
+        if (!SH && M.fx.k_a_bloodsuck && !(G.leechFxT > G.t)) { G.leechFxT = G.t + 1.2; fxOnBody('k_a_bloodsuck', p, -22, { scale: 0.75, alpha: 0.85 }); if (!(G.leechST > G.t)) { G.leechST = G.t + 3.5; audio.play('heal', 'heal', 1, 1.25); } }
       }
       if (!e.kind && !e.war && e.hp < e.maxHp * R.exec) {
         if (fxBudget('sideExec', 2)) {
           floatText(e.x, e.y - 30, '처결', '#e03030');
           // 처결: 붉은 엇베기 (연 k_rp_deadly)
           if (!SH && M.fx.k_rp_deadly) fxOn('k_rp_deadly', e, { scale: 1 });
+          // (손맛: 짧게 흔들고 치명타 소리를 낮게, 몬스터는 잠깐 멈칫)
+          if (!SH) { G.shake = Math.max(G.shake || 0, 0.16); audio.play('crit', 'strike', 1, 0.8); }
         }
         hurtEnemy(e, e.hp / Math.max(0.2, might()) * 2 + 1);
       }
@@ -30169,6 +30171,16 @@ function applySounds() {
     saveJson('bs_settings', settings);
   }
   audio.map = Object.assign(soundDefaults(), settings.sounds || {});
+  // 파생 기술의 소리 (2026-12-12): 이름 없는 기술의 공통 소리로 떨어지던 것을 바탕 기술의 소리로. 정파는 낮고 묵직하게(0.9배),
+  // 사파는 높고 날카롭게(1.12배) 같은 소리를 떨어뜨려 듣기에도 갈린다
+  for (const [id, info] of Object.entries(DERIVED)) {
+    const k = 'skill_' + id;
+    if (settings.sounds && settings.sounds[k]) continue;
+    const r = info.side === 'jung' ? 0.9 : 1.12, pitch = v => { const [n, q] = String(v).split('@'); return `${n}@${+((+q || 1) * r).toFixed(3)}`; };
+    const b = audio.map['skill_' + info.base];
+    if (b === '-') continue;
+    audio.map[k] = Array.isArray(b) ? b.map(pitch) : pitch(b || 'skill_' + info.base);
+  }
 }
 
 // ---- quick sort: play each unsorted sound once, one tap files it under a kind
