@@ -14872,8 +14872,9 @@ const DIRS8 = [[0, 1], [-1, 0], [1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, 
 const sxDist = (e, sx, sy) => Math.abs(e.tx - sx) + Math.abs(e.ty - sy);
 function sxShoot(id, p, e, fly, scale, o = {}) {
   // (o.rot: 위를 향한 그림을 날아가는 쪽으로; o.rotOff: 옆을 향한 그림 — 오른쪽 0, 왼쪽 π)
-  const a = Math.atan2(e.y - p.y, e.x - p.x), rot = o.rotOff !== undefined ? a + o.rotOff : o.rot ? a + Math.PI / 2 : 0;
-  addFx(id, p.x, p.y - 24, { mv: [e.x - p.x, e.y - p.y - 4, fly], scale, rot, path: o.path });
+  const fx = p.x + (o.ox || 0), fy = p.y - 24 + (o.oy || 0);
+  const a = Math.atan2(e.y - 28 - fy, e.x - fx), rot = o.rotOff !== undefined ? a + o.rotOff : o.rot ? a + Math.PI / 2 : 0;
+  addFx(id, fx, fy, { mv: [e.x - fx, e.y - 28 - fy, fly], scale, rot, path: o.path });
 }
 function sxStepIn(p, range) {
   let e = tkNear(p.tx, p.ty, 1.5)[0];
@@ -14887,9 +14888,9 @@ function sxStepIn(p, range) {
 // 만천화우의 암기 (사용자 2026-12-12 "묵마수리검의 수리검이나 표창 같은 이펙트로 여러 암기가 날아가는 느낌"): 돌며 나는 십자 수리검
 // (맹독표창의 표창 o_r_venomstar), 쿠나이 모양 비수 (묵마수리검'쇄 o_r_swaestar, 왼쪽을 향한 그림), 날아가는 비침 (o_r_swaefly, 오른쪽)
 const SX_ANGI = [
-  { id: 'o_r_venomstar', k: 0.32, o: { path: { k: 'line', h: 0, n: 1, spinV: 26, turn: false } } },
-  { id: 'o_r_swaestar', k: 0.4, o: { rotOff: Math.PI } },
-  { id: 'o_r_swaefly', k: 0.38, o: { rotOff: 0 } },
+  { id: 'o_r_venomstar', k: 0.62, o: { path: { k: 'line', h: 0, n: 1, spinV: 22, turn: false } } },
+  { id: 'o_r_swaestar', k: 0.7, o: { rotOff: Math.PI } },
+  { id: 'o_r_swaefly', k: 0.6, o: { rotOff: 0 } },
 ];
 const SECT_KINDS = {
   // 화산 이십사수매화검법: 스물네 번 찌르고(맞은 몬스터마다 꽃잎이 쌓임), 매화만리향 — 꽃잎만큼 매화가 터진다
@@ -14925,16 +14926,18 @@ const SECT_KINDS = {
     const p = G.player;
     if (!tkNear(p.tx, p.ty, st.range).length) return 0.3;
     const got = new Map(), waves = def.waves || 3, per = def.per || 8;
-    for (let w = 0; w < waves; w++) later(w * 0.3, () => {
+    for (let w = 0; w < waves; w++) later(w * 0.4, () => {
       if (G.dead) return;
       const foes = tkNear(p.tx, p.ty, st.range).slice(0, 12);
       for (let i = 0; i < per && foes.length; i++) {
-        const e = foes[(i + w * 3) % foes.length], fly = 0.1 + 0.025 * tdist(e, p), wp = SX_ANGI[(i + w) % SX_ANGI.length];
-        later(i * 0.02, () => sxShoot(M.fx[wp.id] ? wp.id : fxid, p, e, fly, wp.k, { ...wp.o, path: wp.o.path && { ...wp.o.path } }));
-        later(i * 0.02 + fly, () => { if (e.hp <= 0) return; smite(e, st.dmg * def.k); got.set(e, (got.get(e) || 0) + 1); applyStatus(e, 'poison', 3); });
+        // (두 손에서 부채꼴로 흩뿌려 하늘을 덮는다: 몸 둘레 반원에서 출발해 천천히 날아가 박힌다)
+        const e = foes[(i + w * 3) % foes.length], fly = 0.24 + 0.04 * tdist(e, p), wp = SX_ANGI[(i + w) % SX_ANGI.length];
+        const fa = -Math.PI * (0.1 + 0.8 * ((i + 0.5 * w) % per) / per), ox = Math.cos(fa) * 34, oy = Math.sin(fa) * 26;
+        later(i * 0.03, () => sxShoot(M.fx[wp.id] ? wp.id : fxid, p, e, fly, wp.k, { ...wp.o, ox, oy, path: wp.o.path && { ...wp.o.path } }));
+        later(i * 0.03 + fly, () => { if (e.hp <= 0) return; smite(e, st.dmg * def.k); got.set(e, (got.get(e) || 0) + 1); applyStatus(e, 'poison', 3); });
       }
     });
-    later(waves * 0.3 + 0.35, () => {
+    later(waves * 0.4 + 0.6, () => {
       for (const [e, n] of got) if (e.hp > 0 && n >= 3) { if (def.fx2) fxOn(def.fx2, e, { scale: 0.6 }); smite(e, st.dmg * 0.2 * n); }
     });
   },
