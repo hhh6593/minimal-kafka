@@ -589,7 +589,40 @@ def build_all(gear):
         m = z[..., 3] > 0
         g[m] = z[m]
         wings.append(g)
-    out['sd_ougi_jung'] = [c.astype(np.uint8) for c in same_size([scale(c, 130 / c.shape[1]) for c in wings])], 90, False, {}
+    out['sd_ougi_jung_bow'] = [c.astype(np.uint8) for c in same_size([scale(c, 130 / c.shape[1]) for c in wings])], 90, False, {}
+    # (2026-12-12 "직업별로 다르게": 궁 날개, 검 어검술, 권 호신강기, 술 금빛 후광)
+    # 검 어검술: Ninja Throwing Kit 의 카타나 (CC0) 를 칼끝 아래로 금빛, 여섯 자루가 몸 둘레 타원을 돈다.
+    #   뒤쪽 반(_b)은 영웅 뒤에, 앞쪽 반(_f)은 영웅 앞에 그려 칼이 몸을 감싸 돈다. 두 장은 칸 수, 크기, 길이가 같아 맞물린다
+    kat = png(os.path.join(E_, 'fx_oga_ninja/Ninja Throwing Kit/Katana_Pixel.png'))
+    kat = np.asarray(Image.fromarray(kat.astype(np.uint8), 'RGBA').resize((96, 96), Image.NEAREST).rotate(-90, Image.NEAREST)).astype(np.float32)
+    kat[..., :3] = np.maximum(kat[..., :3], 90)
+    kat = scale(shade([kat], [(0, (120, 70, 0)), (0.5, (235, 175, 40)), (1, (255, 250, 210))])[0], 0.85)
+    kg = np.asarray(Image.fromarray(np.clip(kat, 0, 255).astype(np.uint8), 'RGBA').filter(ImageFilter.GaussianBlur(3))).astype(np.float32)
+    kg[..., 3] = np.minimum(255, kg[..., 3] * 2)
+    km = kat[..., 3] > 0
+    kg[km] = kat[km]
+    back, front = [], []
+    for i in range(24):
+        zb, zf = np.zeros((130, 180, 4), np.float32), np.zeros((130, 180, 4), np.float32)
+        items = []
+        for k in range(6):
+            ang = 2 * math.pi * (k / 6 + i / 24)
+            depth = (math.sin(ang) + 1) / 2
+            a = kg.copy()
+            a[..., 3] *= 0.55 + 0.45 * depth
+            items.append((depth, scale(a, 0.8 + 0.25 * depth), 90 + 62 * math.cos(ang), 66 + 16 * math.sin(ang)))
+        for d, a, x, y in sorted(items, key=lambda t: t[0]):
+            paste(zf if d >= 0.5 else zb, a, x, y)
+        back.append(zb.astype(np.uint8))
+        front.append(zf.astype(np.uint8))
+    out['sd_ougi_jung_sword_b'] = back, 50, False, {}
+    out['sd_ougi_jung_sword_f'] = front, 50, False, {}
+    # 권 호신강기: Fire FX (mikodrak, CC0) 를 금빛으로, 몸을 감싸 타오르는 기운 (옅게)
+    out['sd_ougi_jung_fist'] = fit([alpha(c, 0.8) for c in shade(gifs_('more/fire-fx-mikodrak/x/fire_1_40_black.gif', 2), GW)], 120, 1.6), 50, False, {}
+    # 술 금빛 후광: Cosmic Time 2 마지막 칸 (문양 원판, Cethiel CC0) 을 등 뒤에 세워 천천히 돈다
+    ct = os.path.join(MO, 'cosmic-time/x/2')
+    disc = shade([black_to_alpha(png(os.path.join(ct, sorted(os.listdir(ct))[-1])))], GW)[0]
+    out['sd_ougi_jung_magic'] = fit([alpha(rot(disc, -i * 10), 1.0) for i in range(36)], 96, 1.0), 80, False, {}
     # 사파: Auras 001_fire (Kutejnikov, CC0) 핏빛으로, 몸을 휘감아 돈다
     out['sd_ougi_sa'] = fit(shade(gifs_('aura_oga_auras/001_fire.gif', 4), MBLOOD), 120, 1.0), 60, False, {}
     return out

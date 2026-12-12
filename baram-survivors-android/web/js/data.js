@@ -1253,8 +1253,8 @@ export const SIDE_RIDER = {
 // 게이지가 차고 (0.25초에 한 칸까지, max칸), 다 차면 dur초 동안 오의 상태. 정파는 등에 금빛 날개가 돋아 힘과 함께 받는 피해가 줄고,
 // 사파는 핏빛 불꽃이 휘감아 힘이 크게 오르고 준 피해 일부를 빨아들인다. 끝나면 cool초 동안은 차지 않는다.
 export const SIDE_OUGI = {
-  jung: { name: '천강오의', dmg: 1.2, taken: 0.7, leech: 0, max: 60, dur: 7, cool: 6, col: '#ffd040' },
-  sa: { name: '혈마오의', dmg: 1.4, taken: 1, leech: 0.02, max: 60, dur: 7, cool: 6, col: '#e02424' },
+  jung: { name: '천강오의', dmg: 1.2, taken: 0.7, leech: 0, max: 40, dur: 7, cool: 6, col: '#ffd040' },
+  sa: { name: '혈마오의', dmg: 1.4, taken: 1, leech: 0.02, max: 40, dur: 7, cool: 6, col: '#e02424' },
 };
 // 진영 승급 이름 (귀혼처럼 같은 직업도 갈래마다 이름이 다르다): 4차, 6차, 9차부터
 export const SIDE_PROMO = {

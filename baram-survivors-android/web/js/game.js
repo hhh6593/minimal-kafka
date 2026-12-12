@@ -21785,19 +21785,30 @@ function ougiFill() {
     if (M.fx['sd_rise_' + k]) fxOnBody('sd_rise_' + k, G.player, 4, { scale: 1.3 }); // (솟는 기운 한 번: 오의가 열리는 순간)
   }
 }
-/** 오의 상태의 그림: 정파는 등에서 돋은 금빛 날개 (영웅 뒤, 어깨 높이에 뿌리), 사파는 몸을 휘감는 핏빛 불꽃. 처음 0.3초 동안 펼쳐진다. */
-function sideOugiDraw(x, y, now) {
+/** 오의 상태의 그림. 정파는 직업 계열마다 다르다 (MUGONG_FAM): 검 어검술 (금빛 칼 여섯 자루가 몸을 감싸 돈다, 뒤쪽 반은 영웅 뒤 앞쪽 반은 앞),
+ *  권 호신강기 (몸을 감싸 타오르는 금빛 기운), 술 금빛 후광 (등 뒤 문양 원판), 궁 등에서 돋은 금빛 날개. 사파는 몸을 휘감는 핏빛 불꽃.
+ *  처음 0.3초 동안 펼쳐지고 끝 0.4초에 사라진다. front: 영웅을 그린 뒤 한 번 더 불러 앞쪽 칼만 그린다. */
+function sideOugiDraw(x, y, now, front) {
   if (!(G.ougiT > G.t)) return;
-  const k = G.ougiSide, id = 'sd_ougi_' + k;
+  const k = G.ougiSide;
   const tf = window.__ougiFx; // (시험: 후보 그림 바꿔 보기 {id, dy, anchor, k})
-  if (tf && M.fx[tf.id]) { const a1 = ctx.globalAlpha; ctx.globalAlpha = a1 * 0.95; drawFx(tf.id, x, y - heroHeight() * tf.dy, now, tf.k || 1, 0, tf.anchor || 'mid', true); ctx.globalAlpha = a1; return; }
+  if (tf && M.fx[tf.id]) { if (front) return; const a1 = ctx.globalAlpha; ctx.globalAlpha = a1 * 0.95; drawFx(tf.id, x, y - heroHeight() * tf.dy, now, tf.k || 1, 0, tf.anchor || 'mid', true); ctx.globalAlpha = a1; return; }
+  const fam = k === 'jung' ? MUGONG_FAM[G.cls.id] || 'sword' : '';
+  const L = k === 'jung' ? OUGI_LOOK[fam] : { id: 'sd_ougi_sa', dy: 0.42, a: 0.85, k0: 0.7 };
+  let id = L.id;
+  if (fam === 'sword') id += front ? '_f' : '_b';
+  else if (front) return;
   if (!M.fx[id]) return;
   const open = Math.min(1, (G.t - G.ougiT0) / 0.3), end = Math.min(1, (G.ougiT - G.t) / 0.4), a0 = ctx.globalAlpha;
-  ctx.globalAlpha = a0 * Math.min(open, end) * (k === 'jung' ? 0.95 : 0.85);
-  if (k === 'jung') drawFx(id, x, y - heroHeight() * 0.58, now, 0.6 + 0.4 * open, 0, 'mid', true);
-  else drawFx(id, x, y - heroHeight() * 0.42, now, 0.7 + 0.3 * open, 0, 'mid', true);
+  ctx.globalAlpha = a0 * Math.min(open, end) * L.a;
+  drawFx(id, x, y - heroHeight() * L.dy, now, L.k0 + (1 - L.k0) * open, 0, 'mid', true);
   ctx.globalAlpha = a0;
 }
+const OUGI_LOOK = {
+  sword: { id: 'sd_ougi_jung_sword', dy: 0.45, a: 0.95, k0: 0.6 },
+  fist: { id: 'sd_ougi_jung_fist', dy: 0.42, a: 0.85, k0: 0.7 },
+  magic: { id: 'sd_ougi_jung_magic', dy: 0.62, a: 0.9, k0: 0.5 },
+  bow: { id: 'sd_ougi_jung_bow', dy: 0.58, a: 0.95, k0: 0.6 } };
 function sideRider(e, dmg) {
   const R = SIDE_RIDER[sideOf(G.cls.id)];
   if (!R) return;
@@ -28976,12 +28987,13 @@ function drawHero(now, hidden, xray = false) {
   if (!hidden && G.war && G.war.muhan) MhS.mhsUnder(ctx, hx, hy, now); // (무한장 꾸미기: 발밑 빛)
   if (!hidden && progress.sealAura && progress.sealAuraOn !== false) sealAura(hx, hy, now); // (옥새 문양: 통합 대항전 옥새 상점)
   if (!hidden) capeGlow(p, hx, hy, now); // (화려한 망토: 위 단계의 빛)
-  if (!hidden) sideOugiDraw(hx, hy, now); // (진영 오의: 날개, 핏빛 불꽃)
+  if (!hidden) sideOugiDraw(hx, hy, now); // (진영 오의: 계열별 정파 오의, 사파 핏빛 불꽃)
   if (!hidden) sideAura(hx, hy, now); // (진영 오라: 정파 금빛 문양진, 사파 핏빛 불고리)
   if (!hidden) heroAura(p, hx, hy, now); // (무기 외형 등급: 용무기 백 흰 오러, 불멸 용무기 핏빛·금빛)
-  if (drawYhero2(G.cls, p.gear, p, hx, hy, yPose, hidden ? 0.45 : 1)) return;
-  // (a class 연's layers do not have falls back to 연's first figures; nothing for the moment a sheet is loading)
-  drawYhero(G.cls.id, p.gear ? p.gear.armor : 0, p, hx, hy, yPose, hidden ? 0.45 : 1);
+  if (!drawYhero2(G.cls, p.gear, p, hx, hy, yPose, hidden ? 0.45 : 1))
+    // (a class 연's layers do not have falls back to 연's first figures; nothing for the moment a sheet is loading)
+    drawYhero(G.cls.id, p.gear ? p.gear.armor : 0, p, hx, hy, yPose, hidden ? 0.45 : 1);
+  if (!hidden) sideOugiDraw(hx, hy, now, true); // (어검술의 앞쪽 칼: 영웅 앞)
 }
 
 /** 화려한 망토의 빛 (capes.js CAPE_GLOW: 흑염룡의기운·파멸: 브리트라광륜·백룡의기운): 영웅 뒤 가슴께에 둥근 빛 한 장.
