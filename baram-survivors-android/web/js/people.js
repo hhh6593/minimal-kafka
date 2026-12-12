@@ -159,7 +159,8 @@ export function peopleOpen(W) {
   if (fresh.length && Math.random() < 0.6) { const r = ours.find(b => b !== k && !fresh.includes(b)); if (r) q.push([r, pick(L.hiBack)]); }
   if (!W.raid) {
     const foes = W.bodies.filter(b => b.team !== 0 && b.cls && b.person && b.person.met > 0 && !b.troop && !b.cmdr);
-    const g = foes.find(b => b.person.kh > 0) || foes.find(b => b.person.hk > 0) || (Math.random() < 0.5 ? foes[0] : null);
+    // (원수는 war.js pkStart가 따로 인사한다)
+    const g = foes.find(b => b.person.kh > 0 && !b.nemesis) || foes.find(b => b.person.hk > 0 && !b.nemesis) || (Math.random() < 0.5 ? foes.find(b => !b.nemesis) : null);
     if (g) {
       const p = g.person;
       q.push([g, fill(pick(p.kh > 0 ? L.foeGrudge : p.hk > 0 ? L.foeRevenge : L.foeKnown), { h, g: guildOf(W, 0) }), true]);
@@ -267,12 +268,37 @@ const REVENGE = {
   hero: ['{n} 아까 그 사람 어디 갔냐', '{n} 기다려라', '{n} 아까 너지', '{n} 다시 붙자'],
 };
 /** A fallen one back from the camp, after its killer: says so (ours in the party chat, a foe's after the hero shouted). */
-export function peopleRevenge(W, b, foe) {
-  if (!A || !W || W.over || !b || !foe || Math.random() > 0.6) return;
+export function peopleRevenge(W, b, foe, force = false) {
+  if (!A || !W || W.over || !b || !foe || (!force && Math.random() > 0.6)) return;
   const G = A.G();
-  if (G.t - (W.revengeT || -99) < 8) return;
+  // (force: 영웅에게 잡힌 사람은 반드시 한마디 한다. 겹쳐 나오지 않게 2초만 띄운다)
+  if (G.t - (W.revengeT || -99) < (force ? 2 : 8)) return;
   W.revengeT = G.t;
   const n = foe.hero ? heroCall(W) : foe.name;
   if (b.team === 0) post(W, b, fill(pick(REVENGE.ally), { n }));
   else if (foe.hero) post(W, b, fill(pick(REVENGE.hero), { n }));
+}
+
+// ---------------------------------------------------------------- PK의 기억 (war.js PK 손맛, 2026-12-11)
+/** A fighter's line in the chat (its voice, the guild's tag for another guild): war.js's 원수, 결투, 현상금 lines. */
+export function peopleSay(W, b, text) { return post(W, b, text); }
+/** 원수: of the other guilds' people in this fight, the one who took the hero down most often before (kh, at least `min`). */
+export function peopleNemesis(W, min = 2) {
+  if (!A || !W || W.muhan || W.raid || W.arena) return null;
+  let best = null;
+  for (const b of W.bodies) {
+    const p = b.person;
+    if (!p || b.team === 0 || b.hero || b.troop || b.cmdr || (p.kh || 0) < min) continue;
+    if (!best || p.kh > best.person.kh || (p.kh === best.person.kh && (p.hk || 0) < (best.person.hk || 0))) best = b;
+  }
+  return best;
+}
+/** What the PK left in a person's memory. kind: 'settle' (the hero paid back its 원수: one fall forgiven) ·
+ *  'duelWon' (b beat the hero 1:1) · 'duelLost' (the hero beat b 1:1). */
+export function peopleNote(W, b, kind) {
+  if (!A || !W || W.muhan || !b || !b.person) return;
+  const p = b.person;
+  if (kind === 'settle') { p.paid = (p.paid || 0) + 1; p.kh = Math.max(0, (p.kh || 0) - 1); }
+  else if (kind === 'duelWon') p.dw = (p.dw || 0) + 1;
+  else if (kind === 'duelLost') p.dl = (p.dl || 0) + 1;
 }

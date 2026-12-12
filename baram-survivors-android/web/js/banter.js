@@ -216,6 +216,140 @@ const L = {
 {name}님 또 바닥 밟았네
 {name}님 패턴 좀 외워요
 `,
+  // ---- PK 손맛 (war.js pkFall, pkReact, 결투, 원수)
+  struckAggro: `
+어딜 때려
+{name} 너 일루 와
+나 때렸냐?
+{name} 거기 서라
+아프네 ㅋ 너 찍었다
+{name} 맞짱 뜨자는 거지?
+간지럽다 ㅋㅋ
+`,
+  struckRun: `
+#피 없다 빠짐
+#잠깐 빠질게요
+#아 피 없어 ㅠ
+#힐 좀요 빠집니다
+`,
+  potion: `
+#물약 먹고 다시 감
+#물약 빨고 온다
+#휴 물약 있었네
+`,
+  streakSelf: `
+오늘 손 풀렸다
+누가 나 좀 막아봐
+줄 서라 ㅋ
+다음 누구냐
+멈출 생각 없다
+`,
+  bountyCall: `
+#{name} 현상금 붙었다 잡아
+#{name} 다 같이 물어
+#{name} 저거 누가 좀 끊어
+#{name} 혼자 다 잡는다 막아
+`,
+  shutdown: `
+{name} 연속킬 끊었다 ㅋㅋ
+현상금 잘 받아갑니다
+{name} 거기까지
+{name} 신났었지? ㅋ
+`,
+  shutBack: `
+아 끊겼네
+한 명만 더 잡으면 됐는데
+누가 뒤에서 쳤냐
+아깝다 ㅠ
+`,
+  revengeHit: `
+아 복수당했네
+{name} 기억력 좋네
+그래 한 번씩 주고받자
+`,
+  nemesisHi: `
+{name} 또 왔네 ㅋ 오늘도 내 밥
+{name} 오늘도 눕혀 준다
+{name} 지난번 기억나지?
+{name} 너는 내가 맡는다
+{name} 아직도 그 실력이냐 ㅋ
+`,
+  nemesisDown: `
+운 좋았다 {name}
+이번만이다
+다음 판에 갚는다
+{name} 좀 늘었네
+`,
+  nemesisWin: `
+{name} 역시 내 밥 ㅋ
+{name} 오늘도 누웠네
+{name} 또 왔냐 ㅋㅋ
+`,
+  duelAsk: `
+{name} 1:1 ㄱ?
+{name} 맞짱 뜰래?
+{name} 둘이서 붙자
+{name} 손 풀렸으면 1:1 하자
+{name} 피하지 마라 1:1이다
+`,
+  duelNo: `
+쫄았냐 ㅋ
+도망가네 ㅋㅋ
+{name} 안 받네 ㅋ
+`,
+  duelWatch: `
+1:1 떴다 구경 ㄱㄱ
+다들 손 대지 마요 1:1임
+{name}님 이겨라!!
+오 1:1 ㅋㅋ 팝콘 각
+`,
+  duelWatchFoe: `
+#{name} 1:1 중이다 끼지 마
+#{name} 이겨라
+#{name} 저거 잡아라
+`,
+  duelWon: `
+1:1은 내가 이기지 ㅋ
+{name} 다음에 다시 와라
+{name} 연습 좀 하고 와
+`,
+  duelLost: `
+인정합니다
+와 세다
+{name} 다음엔 이긴다
+1:1은 졌다 ㅠ
+`,
+  finalMin: `
+마지막 1분이다!
+지금 잡으면 두 배다
+끝까지 물어!
+1분 남았다 다 들어가
+`,
+  // ---- 정파와 사파 (game.js __heroSide, war.js W.sides)
+  sideJung: `
+사파 잡배들 다 쓸어버려
+{guild} 사파 놈들 오늘 정리한다
+사파는 뒤치기밖에 모르지
+{guild} 같은 사파 놈들한테 질 순 없다
+사파 놈들 한 놈도 보내지 마
+`,
+  sideSa: `
+위선자 정파 놈들 ㅋㅋ
+정파는 말만 많지
+{guild} 정의로운 척 오지네
+정파 나리들 오늘 눕는 날이다
+{guild} 정파 체면 오늘 다 구긴다
+`,
+  sideKillJung: `
+사파 하나 정리
+사파 주제에 까불더니
+{name} 사파답게 누워 있어라
+`,
+  sideKillSa: `
+정파 하나 눕혔다 ㅋ
+정파도 별거 없네
+{name} 정파 체면이 말이 아니네
+`,
   // ---- 무한장
   mhKill: `
 다음 도전자
@@ -285,7 +419,18 @@ function speak(W, who, key, ctx, force = false) {
   if (ours && H.followUp) H.followUp(W, who, text);
   return true;
 }
-const OWN_TALK = new Set(['aweAlly', 'sneerAlly', 'cheer', 'cheerBehind']);
+const OWN_TALK = new Set(['aweAlly', 'sneerAlly', 'cheer', 'cheerBehind', 'finalMin']);
+/** war.js's PK moments (struck, streaks, the bounty, 원수, 결투): one line from `who` (force: past the field's gap). */
+export function banterPk(W, who, key, ctx = {}, force = false) {
+  if (!A || !who || !BANK[key]) return false;
+  try { return speak(W, who, key, ctx, force); } catch (e) { return false; }
+}
+/** The same from one already fallen (its ghost speaks in the chat). */
+export function banterPkAs(W, who, key, ctx = {}) {
+  if (!A || !who || !BANK[key]) return false;
+  try { return sayAs(W, who, key, ctx); } catch (e) { return false; }
+}
+const sideOf = (W, t) => (W.sides && W.sides[t]) || '';
 
 // ---------------------------------------------------------------- events
 
@@ -305,7 +450,9 @@ export function banterKill(W, f, by) {
     return;
   }
   if (!by.hero && by.cls && Math.random() < BANTER.killP) {
-    const key = ratio < BANTER.weakK ? 'killWeak' : ratio > BANTER.strongK || fc > mid * BANTER.strongK ? 'killStrong' : 'killTaunt';
+    const bs = sideOf(W, by.team), fs = sideOf(W, f.team);
+    let key = ratio < BANTER.weakK ? 'killWeak' : ratio > BANTER.strongK || fc > mid * BANTER.strongK ? 'killStrong' : 'killTaunt';
+    if (bs && fs && bs !== fs && key === 'killTaunt' && Math.random() < 0.4) key = bs === 'jung' ? 'sideKillJung' : 'sideKillSa';
     if (speak(W, by, key, ctx)) {
       // the fallen (or a mate of its guild) answers a moment later
       if (Math.random() < 0.55) A.later(rnd(1, 2.2), () => {
@@ -383,6 +530,11 @@ function guildTalk(W) {
       if (Math.random() < 0.55 && top.cp > mid * 1.15) return speak(W, who, top.team === t ? 'aweAlly' : 'awe', { name: top.name, cp: man(top.cp) });
       if (bot.cp < mid * BANTER.weakK) return speak(W, who, bot.team === t ? 'sneerAlly' : 'sneer', { name: bot.name, cp: man(bot.cp), guild: guildName(W, bot.team) });
     }
+  }
+  // 정파와 사파: a guild of the other side is spoken of as such now and then
+  if (r < 0.75 && foe !== null && sideOf(W, t) && Math.random() < 0.3) {
+    const other = foes.filter(x => sideOf(W, x) && sideOf(W, x) !== sideOf(W, t));
+    if (other.length) return speak(W, who, sideOf(W, t) === 'jung' ? 'sideJung' : 'sideSa', { guild: guildName(W, pick(other)), me });
   }
   // guild against guild: the leader mocks, the one behind bites back, or a cheer of its own
   if (r < 0.75 && foe !== null) {

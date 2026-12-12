@@ -25,8 +25,8 @@ import { frameBox, drawLayers, dyeImage, dropCostume, aiCostume, loadCostumes } 
 import { raidField, raidSeals, sealGuard } from './abyss.js';
 import { AI_TITLES, AI_GRAND_TITLES, titleHtml, titleK } from './titles.js'; // 칭호: the AI's, and the hero's on the boards
 import { wbInit, wbReady, wbStart, wbTick, wbInvuln, wbClampHp, wbDraw, wbBody, wbSheets, wbDie, WB_NAME, WB_PHASES } from './worldboss.js'; // 「쟁」 월드 보스
-import { banterInit, banterTick, banterKill, banterHeroDown } from './banter.js'; // 판 채팅 (도발·응원·얕봄·우러름)
-import { heroCall as heroCallP, peopleInit, peopleBind, peopleOpen, peopleEvent, peopleHeroKill, peopleEnd, peopleRevenge, followUp, voiced, fresh, recent, peopleState } from './people.js'; // 사람 명부, 말투, 주고받기 (2026-12-10)
+import { banterInit, banterTick, banterKill, banterHeroDown, banterPk, banterPkAs } from './banter.js'; // 판 채팅 (도발·응원·얕봄·우러름)
+import { heroCall as heroCallP, peopleInit, peopleBind, peopleOpen, peopleEvent, peopleHeroKill, peopleEnd, peopleRevenge, followUp, voiced, fresh, recent, peopleState, peopleSay, peopleNemesis, peopleNote } from './people.js'; // 사람 명부, 말투, 주고받기 (2026-12-10)
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the fighters' words by situation, persona and class
 import { gwoeWeek, isMend, movesSelf, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
 import { SPECIAL, specialName, dragonName, cpScale, raidRec, raidRecOn } from './items.js';
@@ -331,6 +331,7 @@ export function initWar(api) {
     hero: [A.G().player.tx, A.G().player.ty], heroCp: W.heroCp, refCp: W.refCp, roomCp: Math.round(W.roomCp), U: W.U, refHp: W.refHp, cutK: W.cutK || 1, watchers: W.mhWatch.filter(w => !w.out).length, stat: JSON.parse(JSON.stringify(W.mhStat)), heroDot: W.heroDot ? W.heroDot.kind : null,
     fighters: W.bodies.map(b => ({ name: b.name, cls: b.cls && b.cls.id, style: b.mhStyle, hidden: b.hidden > A.G().t, leave: !!b.mhLeave, cpAsk: b.cpAsk, pw: +(b.pw || 0).toFixed(2), tier: b.tier, cp: b.cp, hp: Math.round(b.hp), maxHp: Math.round(b.maxHp), dead: b.dead, at: [b.tx, b.ty], target: b.target ? (b.target.hero ? 'hero' : b.target.name) : null })) } : null; };
   // 「쟁」: window.__jaeng(classIndex | class, role, { map, raid, week, idle, practice })
+  window.__pkState = pkState; // (PK 손맛: test)
   window.__jaeng = (cls, role, opts = {}) => startJaeng(typeof cls === 'number' ? A.CLASSES[cls] : cls, role, opts);
   window.__jaengCmd = kind => heroCommand(kind);
   window.__warCmd = kind => warCommand(kind);
@@ -522,6 +523,8 @@ function injectUi() {
   #war-cmd { position: fixed; left: 50%; top: 21%; transform: translateX(-50%); z-index: 31; display: flex; flex-direction: column; align-items: center; gap: 3px;
     padding: 4px 6px; background: rgba(20,14,6,0.82); border: 2px solid #c08a10; border-radius: 4px; max-width: 96vw; }
   #war-cmd[hidden], body:not(.war) #war-cmd { display: none; }
+  #pk-duel { position: fixed; left: 50%; top: 64%; transform: translateX(-50%); z-index: 32; font: 700 13px G11, monospace; padding: 5px 14px; color: #ffe8b0; background: #5a1206; border: 2px solid rgb(255,208,64); }
+  #pk-duel[hidden], body:not(.war) #pk-duel, body:has(#war-result:not([hidden])) #pk-duel { display: none; }
   #war-cmd .wc-h { font: 700 11px G11, monospace; color: #ffd27a; }
   #war-cmd .wc-row { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
   #war-cmd button { font: 700 12px G11, monospace; padding: 3px 8px; color: #f4e2c0; background: #2a1606; border: 2px solid rgb(192,138,16); min-width: 64px; }
@@ -1465,6 +1468,7 @@ function updateWar(dt) {
   heroRole(W, dt);
   warRoles(W);
   if (G.dead && W.heroBack && G.t >= W.heroBack) heroUp(W);
+  if (W.pk) pkTick(W);
   if (W.jaeng) jaengTick(W, dt);
   else if (W.grand) grandTick(W, dt);
   else objectives(W, dt);
@@ -2166,7 +2170,8 @@ function pickFoe(W, b, r) {
           if (unseenHid(e) || (safe && inCamp(W, e))) continue;
           const d = d2(b, e);
           if (d > r || unseen(W, b, e, d)) continue;
-          const s = d - (e.relic ? 4 : 0) - (e.role === 'tank' ? 1.6 : 0) + 0.8 * Math.min(4, e.engaged || 0) + (e.hero ? 0.8 - 0.8 * heroMark(W) - (W.jaeng && b.only === 0 ? 2 : 0) : 0) + (e.troop || e.cmdr ? 1 : 0) + (inDuel(W, b, e) ? 6 : 0);
+          if (e.pkDuel && e.pkDuel !== b) continue; // (PK 결투: not struck into)
+          const s = d - (e.relic ? 4 : 0) - (e.role === 'tank' ? 1.6 : 0) + 0.8 * Math.min(4, e.engaged || 0) + (e.hero ? 0.8 - 0.8 * heroMark(W) - (W.pkHot || 0) - (W.jaeng && b.only === 0 ? 2 : 0) : 0) + (e.troop || e.cmdr ? 1 : 0) + (inDuel(W, b, e) ? 6 : 0) - (e.bounty ? 2 : 0);
           if (s > bs) continue;
           const k = foeRank(W, b.team, e);
           if (s < bs || k < bk) { bs = s; best = e; bk = k; }
@@ -2180,7 +2185,8 @@ function pickFoe(W, b, r) {
     if (campSafe(W) && inCamp(W, e)) continue; // (none is struck in its own camp)
     const d = d2(b, e);
     if (d > r || unseen(W, b, e, d)) continue;
-    const s = d - (e.relic ? 4 : 0) - (e.role === 'tank' ? 1.6 : 0) + 0.8 * Math.min(4, e.engaged || 0) + (e.hero ? 0.8 - 0.8 * heroMark(W) - (W.jaeng && b.only === 0 ? 2 : 0) : 0) + (e.troop || e.cmdr ? 1 : 0) + (inDuel(W, b, e) ? 6 : 0);
+    if (e.pkDuel && e.pkDuel !== b) continue;
+    const s = d - (e.relic ? 4 : 0) - (e.role === 'tank' ? 1.6 : 0) + 0.8 * Math.min(4, e.engaged || 0) + (e.hero ? 0.8 - 0.8 * heroMark(W) - (W.pkHot || 0) - (W.jaeng && b.only === 0 ? 2 : 0) : 0) + (e.troop || e.cmdr ? 1 : 0) + (inDuel(W, b, e) ? 6 : 0) - (e.bounty ? 2 : 0);
     if (s < bs) { bs = s; best = e; }
   }
   // 「쟁」: a servant in the way is struck too (the boss is the 보스 order's, not a passing blow's).
@@ -2229,7 +2235,7 @@ function think(W, b) {
   if (hideThink(W, b, order)) return;
   // Low: back to a healer or the camp; back in once mended.
   // (쉼 없는 싸움: a 방해 떼 does not fall back — it falls, rises and goes again)
-  if (b.state !== 'retreat' && k < retreatAt(b, 0.2, 0.3) && !b.carry && b.wrole !== 'swarm') {
+  if (b.state !== 'retreat' && k < retreatAt(b, 0.2, 0.3) && !b.carry && b.wrole !== 'swarm' && !b.pkDuel) { // (PK 결투: fought out)
     b.state = 'retreat';
     chat(W, b, 'low', b.wrole === 'carry' ? '@war.needHeal' : '@war.heal', { every: 10, p: 0.5, emo: Math.random() < 0.3 ? 'dizzy' : null });
   }
@@ -2249,6 +2255,8 @@ function think(W, b) {
       return;
     }
   }
+  // (PK 결투: the hero's duellist fights it out, its part and its squad's call left aside)
+  if (b.pkDuel && alive(b.pkDuel)) return duelThink(W, b);
   // 그때그때의 역할 (쉼 없는 싸움): 방해 떼, 저주, 탱.
   if (order.kind !== 'rally' && roleThink(W, b, order)) return;
   // 전장의 역할 (warrank): the hold on the other side's ace, the focus on it held, the peel, the ace's own fight.
@@ -2297,15 +2305,18 @@ function think(W, b) {
   // healer keep the defenders off them). Struck only when it was the one meant (aiCast), it was left standing while
   // the crowd before it fought on: the gate held to the end in every war (balance runs).
   if (!t && order.kind === 'gate' && (b.role === 'dps' || b.role === 'support') && alive(order.obj) && order.obj.gate && gateDist(order.obj, b) <= Math.max(2, b.kit.range) + 2) { t = order.obj; why = 'obj'; }
+  // (PK 결투: the hero's duellist on the hero, while it lasts)
+  if (!t && b.pkDuel && alive(b.pkDuel)) { t = b.pkDuel; why = 'duel'; }
   // 전술 집중: the hero's called foe, while the call lasts.
   if (!t) { const f = tacFocus(W, b); if (f) { t = f; why = 'focus'; } }
   // Taunted: the taunter, while the taunt lasts.
   if (!t && b.taunt && b.taunt.until > G.t && alive(b.taunt.by) && d2(b, b.taunt.by) < 9) { t = b.taunt.by; why = 'taunt'; }
   // 복수: back from the camp, the one who felled it, if it is near (playStyle).
-  if (!t && b.revenge && W.t < (b.revengeUntil || 0) && alive(b.revenge) && !unseenHid(b.revenge) && d2(b, b.revenge) < PLAY_STYLE.revengeR) { t = b.revenge; why = 'revenge'; }
+  if (!t && b.revenge && W.t < (b.revengeUntil || 0) && alive(b.revenge) && !unseenHid(b.revenge) && d2(b, b.revenge) < (b.revengeR || PLAY_STYLE.revengeR) && !duelOff(b, b.revenge) && !(campSafe(W) && inCamp(W, b.revenge))) { t = b.revenge; why = 'revenge'; }
   // A target is held a few seconds, then looked at again.
   if (!t && b.target && alive(b.target) && !unseenHid(b.target) && d2(b, b.target) < 9 && G.t < (b.retargetT || 0)) { t = b.target; why = b.tWhy || 'held'; }
   if (!t && sq.target && alive(sq.target) && !unseenHid(sq.target) && d2(b, sq.target) < 9) { t = sq.target; why = 'squad'; }
+  if (t && duelOff(b, t)) t = null; // (PK 결투: another's 1:1 is left be)
   if (!t) { t = pickFoe(W, b, b.role === 'tank' ? 6 : 7); why = 'pick'; }
   // The objective's own target: the gate, the commander, the cart's defenders.
   if (!t && order.obj && alive(order.obj) && order.obj.team !== b.team) { t = order.obj; why = 'order'; }
@@ -3029,6 +3040,7 @@ function endTalk(W, key, ctx) {
 }
 /** 대사 은행: a word from one of the hero's squad as the war opens (a few seconds in). */
 function openTalk(W) {
+  pkStart(W); // (PK 손맛: the sides, the 원수 — before peopleOpen, which leaves the 원수 to it)
   peopleOpen(W); // (사람 명부: ㅎㅇ, an old acquaintance, a foe that remembers)
   A.later(rnd(4.5, 6.5), () => {
     if (W.over || A.G().war !== W) return;
@@ -3068,6 +3080,8 @@ function hit(W, src, t, dmg) {
   const G = A.G();
   if (!alive(t) || W.over) return;
   if (W.muhan && t.hero && !W.joined) return; // (무한장: the watcher is untouched)
+  // (PK 결투: none strikes the hero's duellist, a stray sweep neither; the hero itself is only passed over — no shield to fight under)
+  if (t.pkDuel && !t.hero && t.pkDuel !== src) return;
   // 「쟁」: no blow on one's own guild, none into or out of a camp; a guild behind strikes harder.
   if (W.jaeng && src.team !== undefined && t.team !== undefined) {
     if (src.team === t.team) { if (W.diag) W.diag.friendly++; return; }
@@ -3476,6 +3490,7 @@ function heroHit(e, dmg) {
     e.tWhy = 'struck';
     e.retargetT = G.t + rnd(2, 3);
   }
+  if (e.cls && !e.cmdr && !e.gate && !e.troop && G.t >= (e.pkReactT || 0)) pkReact(W, e);
 }
 
 function kill(W, f, killer) {
@@ -3491,7 +3506,8 @@ function kill(W, f, killer) {
   if (at >= 0) list.splice(at, 1);
   // A raider lies longer (a healer can raise it meanwhile) and longer still once the boss rages.
   // (쉼 없는 싸움 2026-12-05: 대항전·「쟁」 every fighter back in RISE.sec — riseOf; the 진영대장 and the guards as before)
-  const respawnK = !W.raid && !f.cmdr && !f.troop ? riseOf(W, f) : W.jaeng ? jaengRise(W, f.team, f.stats.deaths) : W.raid ? 14 + Math.min(8, W.t / 40) + (G.enraged ? 12 : 0)
+  // (PK 손맛: 「쟁」 first — jaengRise was never reached, the 대항전's branch took every 「쟁」 fighter before it)
+  const respawnK = W.jaeng && !f.cmdr && !f.troop ? jaengRise(W, f) : !W.raid && !f.cmdr && !f.troop ? riseOf(W, f) : W.raid ? 14 + Math.min(8, W.t / 40) + (G.enraged ? 12 : 0)
     : (f.cmdr ? 40 : f.troop ? 25 : 7 + Math.min(6, W.t / 60)) + (W.slowRise === f.team ? 5 : 0)
       // 대장전 is scored in kills: a guild well ahead rises a little slower, one well behind a little
       // sooner (a lead fed itself — fewer foes up, more kills — to 180 : 90 either way).
@@ -3508,12 +3524,14 @@ function kill(W, f, killer) {
   const by = killer && killer.team !== f.team ? killer : f.lastHitBy;
   const kv = killValue(W, f, by);
   if (by && by.stats) { credit(by, 'kills', kv); W.teams[by.team].kills++; }
+  // (PK 손맛: 연속 처치, 현상금, 복수, 원수, 결투, 최후의 1분 — the score's share of this fall)
+  const pkK = pkFall(W, f, by);
   if (W.diag && by) { const k = by.style === 'hunter' ? 'hunterKills' : by.style === 'diver' && f.role === 'healer' ? 'diverKills' : null; if (k) W.diag[k] = (W.diag[k] || 0) + 1; if (f.duel && f.duel.with === by && f.duel.until > G.t) W.diag.duelKills = (W.diag.duelKills || 0) + 1; }
   const dealt = f.dmgBy || new Map();
   for (const [who, t] of f.hitBy) if (who !== by && who.team !== f.team && G.t - t < 6 && (dealt.get(who) || 0) >= f.maxHp * 0.1) credit(who, 'assists', 1);
   if (!W.raid) helpAssists(W, f, by, dealt);
   if (window.__warLog) warLog(W, f, by);
-  if (W.jaeng) { jaengPk(W, f, by, kv); if (G.aggro === f) G.aggro = raidAggro(); }
+  if (W.jaeng) { jaengPk(W, f, by, kv * pkK); if (G.aggro === f) G.aggro = raidAggro(); }
   if (!W.raid) roleFall(W, f, by);
   partFall(W, f, by);
   if (W.muhan) f.mhHitBy = [...f.hitBy.keys()]; // (무한장 막타: who struck it, kept past the clear for game.js muhanKo, muhanreward.js)
@@ -3524,7 +3542,10 @@ function kill(W, f, killer) {
   if (W.muhan) muhanFall(W, f, by);
   banterKill(W, f, by); // (판 채팅: the killer's taunt, the fallen's answer, an ace looked up to)
   // (playStyle: the fallen may come back for its killer; the killer now and then shows off)
-  f.revenge = !W.raid && !W.muhan && by && (by.cls || by.hero) && !f.troop && !f.cmdr && Math.random() < PLAY_STYLE.revengeP ? by : null;
+  // (PK 손맛: one the hero felled always comes back for it, and says so; a 원수 hunts the hero all fight)
+  f.revenge = !W.raid && !W.muhan && by && (by.cls || by.hero) && !f.troop && !f.cmdr && (by.hero || Math.random() < PLAY_STYLE.revengeP) ? by : null;
+  f.revengeR = f.revenge && f.revenge.hero ? PK.revengeR : 0;
+  if (f.nemesis) { f.revenge = W.hero; f.revengeR = PK.nemesisR; }
   if (by && by.cls && !by.hero && !by.troop && !by.cmdr && Math.random() < PLAY_STYLE.killEmo) emo(by, pick(['hehe', 'gains', 'godgame']));
   if (by && by.hero) { peopleEvent(W, 'heroKilled', f); peopleHeroKill(W); }
   if (f.play === 'suicide' && f.team === 0 && Math.random() < 0.6) A.later(rnd(0.8, 1.6), () => { if (!W.over) { f.talked = -99; chat(W, f, 'p' + f.id, '@war.died', { every: 10, must: true, emo: 'gone' }); } });
@@ -3534,8 +3555,8 @@ function kill(W, f, killer) {
   const heroIn = by === W.hero || (f.lastHitBy === W.hero);
   if (!W.muhan && (heroIn || (W.hero.stats && heroTook))) A.gainXp(Math.max(3, A.xpFor(G.player.lvl) / (W.role === 'dps' ? 6 : 9)));
   if (onScreen(f) && A.M().fx.h_kill && A.fxBudget('kill', 6)) A.fxOn('h_kill', f, { scale: f.cmdr ? 1.2 : 0.7 });
-  if (!f.troop) W.feed.push({ t: G.t, a: by ? by.name || (by.m && by.m.name) || '몬스터' : '?', at: by && by.team !== undefined ? by.team : W.teamIds ? -1 : 1 - f.team, b: f.name, bt: f.team, big: !!f.cmdr });
-  if (W.mode === 'commander' && !f.troop && by) W.score[by.team] += f.cmdr ? 0 : ((W.rule && W.rule.killPts) || 1) * kv * RISE.killPts;
+  if (!f.troop) W.feed.push({ t: G.t, a: by ? sideTagged(W, by.team, by.name || (by.m && by.m.name) || '몬스터') : '?', at: by && by.team !== undefined ? by.team : W.teamIds ? -1 : 1 - f.team, b: sideTagged(W, f.team, f.name), bt: f.team, big: !!f.cmdr, me: by === W.hero ? 1 : 0 });
+  if (W.mode === 'commander' && !f.troop && by) W.score[by.team] += f.cmdr ? 0 : ((W.rule && W.rule.killPts) || 1) * kv * pkK * RISE.killPts;
   // 혈풍 (주간 규칙): the one who felled it gets back a part of its life.
   if (W.rule && W.rule.killHeal && by && !W.raid) {
     if (by === W.hero) { if (!G.dead) G.player.hp = Math.min(G.player.maxHp, G.player.hp + G.player.maxHp * W.rule.killHeal * War.heroHealK()); }
@@ -3592,7 +3613,8 @@ function raiseBody(W, b, at, hpK, guard) {
 }
 function respawn(W, b) {
   raiseBody(W, b, b.home || W.teams[b.team].spawn, 1, RISE.guard); // (쉼 없는 싸움: a moment untouchable at its camp)
-  if (b.revenge && alive(b.revenge) && !b.revenge.troop) { b.revengeUntil = W.t + PLAY_STYLE.revengeSec; A.later(rnd(0.5, 1.5), () => { if (!W.over && !b.dead) peopleRevenge(W, b, b.revenge); }); }
+  if (b.nemesis) { b.revenge = W.hero; b.revengeR = PK.nemesisR; b.revengeUntil = 1e9; }
+  else if (b.revenge && alive(b.revenge) && !b.revenge.troop) { const foe = b.revenge; b.revengeUntil = W.t + PLAY_STYLE.revengeSec; A.later(rnd(0.5, 1.5), () => { if (!W.over && !b.dead) peopleRevenge(W, b, foe, !!foe.hero); }); }
   else b.revenge = null;
   if (onScreen(b) && A.M().fx.k_revive) A.addFx('k_revive', b.x, b.y + 2, { anchor: 'bottom', scale: 0.7 });
 }
@@ -3628,16 +3650,18 @@ function heroDown() {
   banterHeroDown(W, by); // (판 채팅)
   peopleEvent(W, 'killedHero', by);
   const kv = killValue(W, W.hero, by);
-  if (by && by.team >= 1) { credit(by, 'kills', kv); W.teams[by.team].kills++; if (W.mode === 'commander') W.score[1] += kv * RISE.killPts; }
+  const rise = W.raid ? 0 : heroRise(W); // (PK 손맛: read before pkFall ends the hero's streak)
+  const pkK = W.raid ? 1 : pkFall(W, W.hero, by);
+  if (by && by.team >= 1) { credit(by, 'kills', kv); W.teams[by.team].kills++; if (W.mode === 'commander') W.score[1] += kv * pkK * RISE.killPts; }
   for (const [who, t] of W.hero.hitBy) if (who !== by && G.t - t < 6) credit(who, 'assists', 1);
   if (window.__warLog) warLog(W, W.hero, by);
-  if (W.jaeng) jaengPk(W, W.hero, by, kv);
+  if (W.jaeng) jaengPk(W, W.hero, by, kv * pkK);
   if (!W.raid) { helpAssists(W, W.hero, by, new Map()); roleFall(W, W.hero, by); }
   if (W.grand && W.hero.relic) relicDrop(W, W.hero, by);
   W.hero.hitBy.clear();
   if ((W.raid || W.jaeng) && G.aggro === p) G.aggro = raidAggro();
   if (W.raid && W.role === 'tank') rageDelay(G); // (the hero main tank down: as a raider tank's fall)
-  W.feed.push({ t: G.t, a: by ? by.name : '?', at: by && by.team >= 1 ? by.team : 1, b: W.hero.name, bt: 0 });
+  W.feed.push({ t: G.t, a: by ? sideTagged(W, by.team, by.name) : '?', at: by && by.team >= 1 ? by.team : 1, b: sideTagged(W, 0, W.hero.name), bt: 0, me: 2 });
   // 레이드: the hero gets up a few times only (raidRevives); then it lies till the raid is over
   // and the raiders fight on (the result, rewards and the way back to town as always).
   if (W.raid && W.revivesLeft !== undefined) {
@@ -3653,7 +3677,8 @@ function heroDown() {
     W.revivesLeft--;
   }
   // (쉼 없는 싸움: 대항전·「쟁」 back in RISE.sec, as every fighter)
-  W.heroBack = G.t + (W.raid ? 9 + Math.min(8, W.t / 45) : RISE.sec);
+  // (PK 손맛: a little longer for a hero that keeps falling, gentler than the AI's — heroRise)
+  W.heroBack = G.t + (W.raid ? 9 + Math.min(8, W.t / 45) : rise);
   W.heroDownT = G.t;
   W.ghosts.push({ b: W.hero, tx: p.tx, ty: p.ty, x: p.x, y: p.y, t: G.t, until: W.heroBack });
   A.say(`쓰러졌습니다… ${Math.ceil(W.heroBack - G.t)}초 뒤 진영에서 다시 일어납니다.${W.raid && W.revivesLeft !== undefined ? ` (남은 부활 ${W.revivesLeft}회)` : ''}`, 'warn');
@@ -3672,6 +3697,468 @@ function heroUp(W) {
   W.hero.upT = W.t;
   A.addFx(A.FX.revive, 0, 2, { follow: true, anchor: 'bottom' });
   A.say('진영에서 다시 일어났습니다.', 'sys');
+}
+
+// ------------------------------------------------ PK 손맛 (2026-12-11, 「쟁」·대항전·통합 대항전)
+// 판을 봐도 사람과 붙는 맛이 없었다: 죽어도 3초면 그대로 돌아오고, 몇 명을 연달아 잡아도 결과 창의 한 줄뿐이고, 나를 잡은 사람도
+// 내가 잡은 사람도 다음 순간 잊혔다. 그래서 (모두 이벤트에서만 돌고, 매 프레임 하는 일은 그리기와 4번/초의 확인뿐):
+//  - 연속 처치: 3·5·8연속을 배너와 채팅으로 알리고, 5연속부터 현상금 (머리 위 표식, 다들 노림). 끊으면 점수 ×PK.shutK와 보상.
+//    영웅이 연달아 잡으면 적이 더 몰린다 (W.pkHot: pickFoe·heroHunt).
+//  - 복수: 영웅을 잡은 자는 다시 일어난 영웅의 복수 대상 (표식, 잡으면 보상). 영웅에게 잡힌 AI는 반드시 복수하러 온다.
+//  - 원수: 사람 명부에서 영웅을 가장 많이 잡은 사람 (2번 이상)이 이 판 내내 영웅을 노린다. 잡으면 빚 청산.
+//  - 결투: 적의 지존·원수가 가까이서 1:1을 청하면 「결투 받기」, 받으면 남들은 끼지 않는다.
+//  - 죽음의 값: 1분 안에 쓰러진 만큼 조금씩 늦게 일어난다 (현상금이 걸린 채 쓰러지면 더). 영웅은 더 너그럽게.
+//  - 최후의 1분: 처치 점수 두 배. 큰 순간은 그 자리에서 화면 아래 띠로 보인다.
+//  - 정파와 사파: 문파마다 편이 있고 (game.js __heroSide), 현황과 처치 기록에 [정]·[사], 서로 욕한다 (banter.js).
+const PK = {
+  bounty: 5, shutK: 1.5, finalK: 2, finalAt: 60, revengeR: 14, nemesisR: 16, revT: 90,
+  duelR: 6, duelHp: 0.6, offer: 5, duelLen: 30, duelCd: 40, duelFar: 14, ringR: 3.2, bannerGap: 2.6, live: 2,
+  rise: { per: 0.8, cap: 5, streak: 2, heroPer: 0.6, heroCap: 6, heroStreak: 1.5 },
+  gold: { bounty: 300, revenge: 150, nemesis: 600, duel: 250 },
+};
+const SIDE_NAME = { jung: '정파', sa: '사파' };
+const SIDE_TAG = { jung: '[정]', sa: '[사]' };
+const GUILD_SIDE = { 청운: 'jung', 창천: 'jung', 흑월: 'sa' };
+/** The hero's side as game.js tells it ('jung', 'sa', or '' when it has none yet). */
+function heroSide() {
+  try { const f = globalThis.__heroSide, v = typeof f === 'function' ? f() : ''; return v === 'jung' || v === 'sa' ? v : ''; } catch (e) { return ''; }
+}
+const otherSide = s => (s === 'jung' ? 'sa' : 'jung');
+function sideTag(W, t) { const s = W.sides && t >= 0 && W.sides[t]; return s ? SIDE_TAG[s] : ''; }
+function sideTagged(W, t, name) { const s = W.sides && t >= 0 && W.sides[t]; return s ? SIDE_TAG[s] + name : name; }
+function sideWord(W, t) { const s = W.sides && W.sides[t]; return s ? ` (${SIDE_NAME[s]})` : ''; }
+/** A guild as the announcements say it: [사]흑월 */
+const gname = (W, t) => sideTagged(W, t, (W.teams[t] && W.teams[t].name) || '');
+
+/** As the fight opens (openTalk, startJaeng): the sides, the 원수, the clocks. Before peopleOpen (it leaves the 원수 to this). */
+function pkStart(W) {
+  if (W.raid || W.muhan || W.arena || W.practiceRoom) return;
+  const G = A.G();
+  W.pk = { tick: 0, banT: -99, banPri: 0, live: null, line: '', sideKills: 0, gold: 0, golds: [], final: false, rev: null, lastBy: null, duel: null, duelCd: G.t + 25, wasDead: false, nem: null, nemPaid: false };
+  W.pkHot = 0;
+  globalThis.__warSideKills = 0;
+  globalThis.__warSideWin = false;
+  // 정파와 사파: 대항전은 우리 문파가 영웅의 편, 상대가 다른 편. 「쟁」·통합 대항전은 문파마다 (백야는 판마다), 우리는 영웅의 편.
+  const hs = heroSide(), n = W.teams.length, sides = new Array(n).fill('');
+  if (!W.jaeng && !W.grand) { sides[0] = hs || GUILD_SIDE[W.teams[0].name] || 'jung'; sides[1] = otherSide(sides[0]); }
+  else {
+    for (let t = 0; t < n; t++) sides[t] = GUILD_SIDE[W.teams[t].name] || (Math.random() < 0.5 ? 'jung' : 'sa');
+    if (hs) sides[0] = hs;
+    if (sides.every(x => x === sides[0])) sides[n - 1] = otherSide(sides[0]);
+  }
+  W.sides = sides;
+  const of = s => W.teams.filter((x, i) => sides[i] === s).map(x => x.name).join(', ');
+  A.say(`정파 ${of('jung')} 대 사파 ${of('sa')}. 우리 문파는 ${SIDE_NAME[sides[0]]}입니다`, 'sys');
+  // 원수: the one of the other guilds who took the hero down most (people.js memory)
+  const nem = peopleNemesis(W, 2);
+  if (nem) {
+    nem.nemesis = true;
+    nem.revenge = W.hero;
+    nem.revengeR = PK.nemesisR;
+    nem.revengeUntil = 1e9;
+    W.pk.nem = nem;
+    A.later(rnd(2.5, 4), () => {
+      if (W.over || A.G().war !== W) return;
+      A.say(`원수 ${gname(W, nem.team)} ${nem.name}: 지금까지 나를 ${nem.person.kh}번 쓰러뜨린 사람입니다`, 'warn');
+      pkBanner(W, `원수 등장: ${nem.name}`, 2);
+      banterPk(W, nem, 'nemesisHi', { name: heroCallP(W) }, true);
+    });
+  }
+}
+/** A banner from the PK (one every PK.bannerGap s unless it matters more than the last). */
+function pkBanner(W, text, pri = 1) {
+  const P = W.pk, G = A.G();
+  if (!P || W.over) return;
+  if (G.t - P.banT < PK.bannerGap && pri <= P.banPri) return;
+  P.banT = G.t;
+  P.banPri = pri;
+  A.banner(text);
+}
+/** The strip at the bottom of the screen for two seconds (a big or the hero's moment as it happens). */
+function pkLive(W, text, col = '#ffffff') {
+  const P = W.pk, G = A.G();
+  if (!P || G.t - P.banT < 0.3) return; // (the banner just said it)
+  P.live = { text, col, t: G.t };
+}
+function pkGold(W, why, n) {
+  const P = W.pk;
+  if (!P) return;
+  P.gold += n;
+  if (!P.golds.includes(why)) P.golds.push(why);
+}
+
+/** A fall in the PK's eyes (kill, heroDown): streaks, the bounty, 복수, 원수, 결투, the side's count. The score's share of it back. */
+function pkFall(W, f, by) {
+  const P = W.pk, G = A.G();
+  if (!P || W.over || f.troop || f.cmdr || f.gate) return 1;
+  let k = P.final ? PK.finalK : 1;
+  const h = W.hero, ok = !!(by && by !== f && by.team !== f.team && (by.hero || (by.cls && by.stats && !by.troop && !by.cmdr)));
+  const fs = f.pkStreak || 0;
+  const hc = heroCallP(W);
+  // 결투: its end by this fall
+  const D = P.duel;
+  if (D && D.state === 'on') {
+    if (f === D.foe) pkDuelEnd(W, by === h ? 'win' : 'void');
+    else if (f.hero) pkDuelEnd(W, by === D.foe ? 'lose' : 'void');
+  }
+  // 현상금 회수: a streak of five or more ended
+  if (ok && fs >= PK.bounty) {
+    k *= PK.shutK;
+    credit(by, 'obj', 8);
+    if (by.hero) {
+      pkBanner(W, `현상금 획득! ${f.name} 제압`, 3);
+      A.say(`${gname(W, f.team)} ${f.name}의 ${fs}연속 처치를 끊었습니다. 현상금 획득!`, 'sys');
+      moment(W, `${f.name}의 ${fs}연속 처치를 끊음`, 0, { hero: true, big: true, kind: 'shutdown' });
+      pkGold(W, '현상금', PK.gold.bounty);
+      if (Math.random() < 0.6) A.later(rnd(0.8, 1.6), () => banterPkAs(W, f, 'shutBack', { name: hc }));
+    } else if (f.hero) {
+      A.say(`${gname(W, by.team)} ${by.name}에게 내 ${fs}연속 처치가 끊겼습니다`, 'warn');
+      pkLive(W, `${fs}연속 처치 끊김`, '#ff9a8a');
+      banterPk(W, by, 'shutdown', { name: hc }, true);
+    } else {
+      const text = `${gname(W, by.team)} ${by.name}, ${gname(W, f.team)} ${f.name}의 ${fs}연속 처치를 끊었습니다`;
+      const near = d2(f, h) < 16 || by.team === 0 || f.team === 0;
+      if (near) A.say(text, by.team === 0 ? 'sys' : 'warn');
+      if (d2(f, h) < 16) pkBanner(W, `${f.name} 제압!`, 1);
+      moment(W, text, by.team, { kind: 'shutdown' });
+      if (Math.random() < 0.4) banterPk(W, by, 'shutdown', { name: f.name });
+    }
+  }
+  f.pkStreak = 0;
+  f.bounty = false;
+  if (f.hero) { W.pkHot = 0; if (ok) P.lastBy = by; }
+  // 복수 성공, 빚 청산
+  if (by === h) {
+    if (P.rev && P.rev.b === f && G.t < P.rev.until) {
+      P.rev = null;
+      pkBanner(W, `복수 성공! ${f.name}`, 3);
+      A.say(`복수했습니다! ${gname(W, f.team)} ${f.name}`, 'sys');
+      moment(W, `복수 성공: ${f.name}`, 0, { hero: true, big: true, kind: 'revenge' });
+      credit(h, 'obj', 6);
+      pkGold(W, '복수', PK.gold.revenge);
+      if (Math.random() < 0.5) A.later(rnd(0.8, 1.6), () => banterPkAs(W, f, 'revengeHit', { name: hc }));
+    }
+    if (f.nemesis && !P.nemPaid) {
+      P.nemPaid = true;
+      pkBanner(W, `빚 청산! ${f.name}`, 4);
+      A.say(`원수 ${f.name}에게 진 빚을 갚았습니다. 빚 청산 보상은 판이 끝나면 받습니다`, 'sys');
+      moment(W, `빚 청산: 원수 ${f.name}`, 0, { hero: true, big: true, kind: 'nemesis' });
+      peopleNote(W, f, 'settle');
+      pkGold(W, '빚 청산', PK.gold.nemesis);
+      A.later(rnd(0.8, 1.6), () => banterPkAs(W, f, 'nemesisDown', { name: hc }));
+    }
+    if (W.sides && W.sides[f.team] && W.sides[f.team] !== W.sides[0]) globalThis.__warSideKills = ++P.sideKills;
+  } else if (f.hero && by && by.nemesis) A.later(rnd(0.6, 1.2), () => banterPk(W, by, 'nemesisWin', { name: hc }, true));
+  if (!ok) return k;
+  // the killer's streak
+  const n = by.pkStreak = (by.pkStreak || 0) + 1;
+  if (n >= PK.bounty) by.bounty = true;
+  if (by.hero && n >= 3) W.pkHot = Math.min(4, 0.5 * (n - 1));
+  if (n === 3 || n === 5 || n === 8 || (n >= 10 && n % 5 === 0)) pkStreakSay(W, by, n);
+  return k;
+}
+function pkStreakSay(W, b, n) {
+  const h = W.hero, bountyNew = n === PK.bounty;
+  if (b.hero) {
+    const text = n >= 8 ? `${n}연속 처치! 학살 중입니다` : bountyNew ? `${n}연속 처치! 현상금이 걸렸습니다` : `${n}연속 처치!`;
+    pkBanner(W, text, 3);
+    A.say(text, 'sys');
+    if (bountyNew) A.say('적들이 나를 노리기 시작합니다', 'warn');
+    moment(W, `내 ${n}연속 처치`, 0, { hero: true, big: n >= PK.bounty, kind: 'streak' });
+    if (n >= PK.bounty) {
+      // one of another guild near calls it to its own (its bubble)
+      let e = null;
+      for (const t of teamsOf(W)) if (t !== 0) for (const x of W.alive[t]) if (x.cls && !x.troop && !x.cmdr && !x.gate && d2(x, h) < 12) { e = x; break; }
+      if (e) banterPk(W, e, 'bountyCall', { name: heroCallP(W) }, true);
+    }
+    return;
+  }
+  // (a field of forty: a three in the chat only by the hero, a five by it or ours, an eight for all)
+  const near = d2(b, h) < 16;
+  const text = n >= 8 ? `${gname(W, b.team)} ${b.name} ${n}연속 처치! 학살 중입니다` : bountyNew ? `${gname(W, b.team)} ${b.name} ${n}연속 처치! 현상금이 걸렸습니다` : `${gname(W, b.team)} ${b.name} ${n}연속 처치`;
+  if (n >= 8 || near || (n >= PK.bounty && b.team === 0)) A.say(text, b.team === 0 ? 'sys' : 'warn');
+  if (n === 8 || (n >= PK.bounty && near)) pkBanner(W, text, n >= 8 ? 2 : 1);
+  if (n >= PK.bounty) moment(W, text, b.team, { big: n >= 8, kind: 'streak' });
+  if (Math.random() < 0.5) banterPk(W, b, 'streakSelf', {});
+  if (bountyNew && b.team !== 0) {
+    const m = W.alive[0].find(x => !x.hero && x.cls && !x.troop && !x.cmdr && d2(x, b) < 14);
+    if (m) chat(W, m, 'pkBounty', [`${b.name} 현상금 붙었어요 잡아요!`, `${b.name} 다 같이 물어요`, `${b.name} 누가 좀 끊어요`], { every: 12, must: true, gap: 1 });
+  }
+}
+
+/** The hero struck a fighter (heroHit, once in PK reaction s each): the aggressive turn on it with a word, the careful back off
+ *  (a potion once in a while), the rest now and then. */
+function pkReact(W, e) {
+  const G = A.G(), P = W.pk;
+  if (!P || W.over || G.dead) return;
+  e.pkReactT = G.t + 4;
+  if (e.pkDuel || (P.duel && P.duel.state === 'on')) return;
+  const k = hpk(e);
+  const aggro = e.play === 'aggro' || e.play === 'charger' || e.play === 'greedy' || e.style === 'hunter' || e.style === 'diver';
+  const careful = e.play === 'careful' || e.timid || e.style === 'cautious';
+  if (careful && k < 0.4 && e.state !== 'retreat' && e.role !== 'tank' && !e.carry && !e.relic) {
+    e.state = 'retreat';
+    e.retreatTo = undefined;
+    if (G.t >= (e.potT || 0) && Math.random() < 0.6) pkPotion(W, e);
+    else if (Math.random() < 0.5) banterPk(W, e, 'struckRun', {});
+    return;
+  }
+  if (k < 0.3 && G.t >= (e.potT || 0) && Math.random() < 0.3) return pkPotion(W, e);
+  if (e.role === 'healer' || (e.role === 'tank' && e.play !== 'aggro') || e.target === W.hero) return;
+  if (Math.random() >= (aggro ? 0.25 : careful ? 0.04 : 0.1)) return;
+  e.target = W.hero;
+  e.tWhy = 'struck';
+  e.retargetT = G.t + rnd(3, 5);
+  if (Math.random() < 0.45) banterPk(W, e, 'struckAggro', { name: heroCallP(W) });
+}
+function pkPotion(W, e) {
+  const G = A.G();
+  e.potT = G.t + 20;
+  e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.3);
+  if (onScreen(e) && A.FX.heal) A.addFx(A.FX.heal, e.x, e.y + 2, { anchor: 'bottom', scale: 0.7 });
+  if (Math.random() < 0.5) banterPk(W, e, 'potion', {});
+}
+
+/** 죽음의 값: the fallen's deaths within a minute (this one counted after), each PK.rise.per s more, and more for a bounty lost. */
+function deathCost(W, f, per, cap, streak) {
+  const G = A.G(), ts = f.pkDeaths || (f.pkDeaths = []);
+  let n = 0;
+  for (let i = 0; i < ts.length; i++) if (G.t - ts[i] < 60) n++;
+  ts.push(G.t);
+  if (ts.length > 8) ts.shift();
+  return Math.min(cap, per * n) + ((f.pkStreak || 0) >= PK.bounty ? streak : 0);
+}
+/** How long the hero lies (대항전·「쟁」): RISE.sec and its 죽음의 값, gentler than the AI's (at most PK.rise.heroCap). */
+function heroRise(W) {
+  if (!W.pk) return RISE.sec;
+  const R = PK.rise;
+  return Math.min(R.heroCap, RISE.sec + deathCost(W, W.hero, R.heroPer, R.heroCap, R.heroStreak));
+}
+
+/** Four times a second (and the hero's rise each frame): 최후의 1분, 복수 대상, 결투, the HUD's line. */
+function pkTick(W) {
+  const P = W.pk, G = A.G();
+  if (!P || W.over) return;
+  if (G.dead) P.wasDead = true;
+  else if (P.wasDead) { P.wasDead = false; pkHeroUp(W); }
+  if (G.t < P.tick) return;
+  P.tick = G.t + 0.25;
+  // (통합 대항전 has its own last minute: GRAND.finalAt, the altar's points ×2)
+  if (!P.final && !W.grand && W.left <= PK.finalAt && W.t > 90 && !(W.mode === 'escort' && W.round === 1)) {
+    P.final = true;
+    P.finalPts = !!(W.jaeng || W.mode === 'commander'); // (where a kill scores)
+    pkBanner(W, P.finalPts ? '최후의 1분! 처치 점수 두 배' : '최후의 1분!', 5);
+    A.say(P.finalPts ? '최후의 1분! 지금부터 처치 점수가 두 배입니다' : '최후의 1분! 끝까지 밀어붙이세요', 'warn');
+    moment(W, '최후의 1분', 0, { big: true, kind: 'final' });
+    if (P.finalPts) for (const t of teamsOf(W)) { const b = W.alive[t].find(x => x.cls && !x.hero && !x.troop && !x.cmdr); if (b) banterPk(W, b, 'finalMin', {}, true); }
+  }
+  if (P.rev && (G.t > P.rev.until || !W.bodies.includes(P.rev.b))) P.rev = null;
+  pkDuelTick(W, G);
+  pkLine(W, G);
+}
+/** The hero up again: its killer the 복수 대상 for PK.revT s. */
+function pkHeroUp(W) {
+  const P = W.pk, G = A.G(), b = P.lastBy;
+  P.lastBy = null;
+  if (!b || !b.cls || b.troop || b.cmdr || b.hero) return;
+  P.rev = { b, until: G.t + PK.revT };
+  pkBanner(W, `복수 대상: ${b.name}`, 2);
+  A.say(`복수 대상: ${gname(W, b.team)} ${b.name}. 잡으면 추가 보상`, 'sys');
+}
+/** The line under the field (복수 대상, 원수, 결투, who hunts the hero), made again four times a second. */
+function pkLine(W, G) {
+  const P = W.pk, h = W.hero, parts = PK_PARTS;
+  parts.length = 0;
+  const D = P.duel;
+  if (D && D.state === 'on') parts.push(`결투 중: ${D.foe.name} ${Math.max(0, Math.ceil(D.until - G.t))}초`);
+  if (P.rev) parts.push(`복수 대상: ${P.rev.b.name}${P.rev.b.dead ? ' (쓰러짐)' : ''}`);
+  if (P.nem && !P.nemPaid) parts.push(`원수: ${P.nem.name}`);
+  if (!G.dead) {
+    let n = 0;
+    for (const t of teamsOf(W)) if (t !== 0) for (const e of W.alive[t]) if (e.target === h && d2(e, h) < 12) n++;
+    if (n >= 3) parts.push(`나를 노리는 적 ${n}명`);
+  }
+  if ((h.pkStreak || 0) >= 3) parts.push(`${h.pkStreak}연속 처치 중`);
+  if (P.final && P.finalPts) parts.push('처치 점수 ×2');
+  if (parts.length > 3) parts.length = 3;
+  P.line = parts.join('   ');
+}
+const PK_PARTS = [];
+
+/** 결투: an ace, a 지존 or the 원수 of another guild near asks the hero 1:1 (both over PK.duelHp of their life). */
+function pkDuelTick(W, G) {
+  const P = W.pk, D = P.duel, h = W.hero;
+  if (D) {
+    if (D.state === 'offer') {
+      if (G.t > D.until || !alive(D.foe) || G.dead) {
+        pkDuelBtn(false);
+        if (alive(D.foe) && !G.dead && Math.random() < 0.6) banterPk(W, D.foe, 'duelNo', { name: heroCallP(W) }, true);
+        P.duel = null;
+        P.duelCd = G.t + PK.duelCd;
+      }
+      return;
+    }
+    if (G.t > D.until || d2(D.foe, h) > PK.duelFar) pkDuelEnd(W, 'draw');
+    return;
+  }
+  if (G.t < P.duelCd || G.dead || W.countdown > 0 || hpk(h) < PK.duelHp || inCamp(W, h)) return;
+  P.duelCd = G.t + 3;
+  // (a 1:1 is asked away from the crowd: two foes near the hero at most besides the one who asks)
+  let crowd = 0;
+  for (const t of teamsOf(W)) if (t !== 0) for (const e of W.alive[t]) if (!e.gate && d2(e, h) < 5) crowd++;
+  if (crowd > 3) return;
+  let best = null, bd = PK.duelR;
+  for (const t of teamsOf(W)) if (t !== 0) for (const e of W.alive[t]) {
+    if (!(e.ace || e.jz || e.nemesis) || !e.cls || e.troop || e.cmdr || e.gate || e.relic || e.carry) continue;
+    const d = d2(e, h);
+    if (d < bd && hpk(e) > PK.duelHp && !inCamp(W, e)) { bd = d; best = e; }
+  }
+  if (!best || Math.random() > (best.nemesis ? 0.7 : 0.35)) return;
+  P.duel = { foe: best, state: 'offer', until: G.t + PK.offer };
+  banterPk(W, best, 'duelAsk', { name: heroCallP(W) }, true);
+  A.say(`${gname(W, best.team)} ${best.name} 님이 1:1 결투를 청합니다`, 'warn');
+  pkDuelBtn(true);
+}
+function pkDuelBtn(on) {
+  let b = document.getElementById('pk-duel');
+  if (!b) {
+    if (!on) return;
+    b = document.createElement('button');
+    b.id = 'pk-duel';
+    b.className = 'btn';
+    b.textContent = '결투 받기';
+    b.onclick = ev => { ev.stopPropagation(); const G = A.G(); if (G && G.war && G.war.pk) pkDuelAccept(G.war); };
+    document.body.append(b);
+  }
+  b.hidden = !on;
+}
+function pkDuelAccept(W) {
+  const P = W.pk, D = P && P.duel, G = A.G(), h = W.hero;
+  pkDuelBtn(false);
+  if (!D || D.state !== 'offer' || W.over || G.dead || !alive(D.foe)) return;
+  const f = D.foe;
+  D.state = 'on';
+  D.until = G.t + PK.duelLen;
+  f.pkDuel = h;
+  h.pkDuel = f;
+  f.state = 'go';
+  f.retreatTo = undefined;
+  f.target = h;
+  f.tWhy = 'duel';
+  f.retargetT = G.t + 2;
+  pkBanner(W, `1:1 결투: ${f.name}`, 3);
+  A.say(`${f.name} 님과 1:1 결투를 시작합니다. 다른 사람은 끼어들지 않습니다`, 'sys');
+  // the lookers-on
+  const mate = W.alive[0].find(x => !x.hero && x.cls && !x.troop && !x.cmdr && d2(x, h) < 14);
+  if (mate) A.later(rnd(0.6, 1.4), () => banterPk(W, mate, 'duelWatch', { name: heroCallP(W) }, true));
+  const theirs = W.alive[f.team].find(x => x !== f && x.cls && !x.troop && !x.cmdr && d2(x, f) < 14);
+  if (theirs) A.later(rnd(1.6, 2.6), () => banterPk(W, theirs, 'duelWatchFoe', { name: f.name }));
+}
+/** how: 'win' · 'lose' · 'draw' (time, or one walked off) · 'void' (another struck the last blow). */
+function pkDuelEnd(W, how) {
+  const P = W.pk, D = P && P.duel, G = A.G(), h = W.hero;
+  if (!D) return;
+  P.duel = null;
+  P.duelCd = G.t + PK.duelCd;
+  pkDuelBtn(false);
+  const f = D.foe, hc = heroCallP(W);
+  f.pkDuel = null;
+  h.pkDuel = null;
+  if (f.tWhy === 'duel') f.retargetT = 0;
+  if (D.state !== 'on') return;
+  if (how === 'win') {
+    pkBanner(W, `결투 승리! ${f.name}`, 4);
+    A.say(`1:1 결투에서 ${gname(W, f.team)} ${f.name} 님을 이겼습니다`, 'sys');
+    moment(W, `1:1 결투 승리: ${f.name}`, 0, { hero: true, big: true, kind: 'duel' });
+    peopleNote(W, f, 'duelLost');
+    pkGold(W, '결투 승리', PK.gold.duel);
+    A.later(rnd(0.8, 1.6), () => banterPkAs(W, f, 'duelLost', { name: hc }));
+  } else if (how === 'lose') {
+    pkBanner(W, `결투 패배: ${f.name}`, 4);
+    A.say(`1:1 결투에서 ${gname(W, f.team)} ${f.name} 님에게 졌습니다`, 'warn');
+    moment(W, `1:1 결투 패배: ${f.name}`, 0, { hero: true, big: true, kind: 'duel' });
+    peopleNote(W, f, 'duelWon');
+    A.later(rnd(0.6, 1.2), () => banterPk(W, f, 'duelWon', { name: hc }, true));
+  } else if (how === 'draw') A.say('결투가 승부 없이 끝났습니다', 'sys');
+  else A.say('누가 끼어들어 결투가 무효가 됐습니다', 'warn');
+}
+/** The hero's duellist (think, thinkJaeng): on the hero, at its reach, striking when it can. */
+function duelThink(W, b) {
+  const t = b.pkDuel;
+  b.target = t;
+  b.tWhy = 'duel';
+  b.retargetT = A.G().t + 1;
+  const dist = d2(b, t);
+  if (dist <= reachOf(b, t) + 0.5) act(W, b, t);
+  b.dest = dist > (b.kit.range > 1 ? b.kit.range : 1.5) ? [t.tx, t.ty] : null;
+}
+/** A duellist another should leave be (the hero's 결투: neither side strikes into it). */
+const duelOff = (b, e) => !!(e && e.pkDuel && e.pkDuel !== b);
+
+/** Under and over a fighter the PK marks (drawBody): 결투, 복수 대상, 원수, 현상금. */
+function drawPkMark(W, b, ty) {
+  const P = W.pk;
+  let label = null, col = null;
+  if (b.pkDuel) { label = '결투'; col = '#ffd040'; }
+  else if (P.rev && P.rev.b === b) { label = '복수 대상'; col = '#ff6a4a'; }
+  else if (b.nemesis && !P.nemPaid) { label = '원수'; col = '#ff3a2a'; }
+  else if (b.bounty) { label = '현상금'; col = '#ffd040'; }
+  if (!label) return;
+  const G = A.G(), ctx = A.ctx;
+  ctx.save();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.65 + 0.3 * Math.sin(G.t * 6);
+  ctx.beginPath();
+  ctx.ellipse(b.x, b.y - 2, TILE * 0.55, TILE * 0.3, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+  drawLabel(label, b.x, ty, col, 'bold 10px G11');
+}
+/** The PK on the HUD: the moment's strip (two seconds) and the standing line, at the bottom middle. */
+function pkHud(G, W, ctx, cw, ch, u) {
+  const P = W.pk;
+  if (!P) return;
+  ctx.textAlign = 'center';
+  const L = P.live, y0 = ch - (W.jaeng ? 76 : W.grand ? 52 : 62) * u;
+  if (L && G.t - L.t < PK.live) {
+    ctx.font = `bold ${Math.round(13 * u)}px G11`;
+    const w = ctx.measureText(L.text).width + 28 * u;
+    ctx.globalAlpha = Math.min(1, (PK.live - (G.t - L.t)) * 3);
+    ctx.fillStyle = 'rgba(16,8,4,0.72)';
+    ctx.fillRect(cw / 2 - w / 2, y0 - 15 * u, w, 20 * u);
+    ctx.fillStyle = L.col;
+    ctx.fillRect(cw / 2 - w / 2, y0 - 15 * u, w, u);
+    ctx.fillRect(cw / 2 - w / 2, y0 + 4 * u, w, u);
+    hudText(L.text, cw / 2, y0, L.col);
+    ctx.globalAlpha = 1;
+  }
+  if (P.line) {
+    ctx.font = `${Math.round(10 * u)}px G9`;
+    hudText(P.line, cw / 2, y0 + 17 * u, '#ffc8a0');
+  }
+}
+/** As the fight ends (finish, finishJaeng): the side's count for game.js, and the PK's gold. */
+function pkEnd(W, win) {
+  pkDuelBtn(false);
+  const P = W.pk;
+  if (!P) return;
+  globalThis.__warSideKills = P.sideKills;
+  globalThis.__warSideWin = !!(W.sides && win >= 0 && W.sides[win] && W.sides[win] === W.sides[0]);
+  if (P.gold > 0 && !W.practice) {
+    const g = Math.round(P.gold * warPayLvK(A.G())), pr = A.progress();
+    pr.gold = (pr.gold || 0) + g;
+    A.say(`PK 보상 ${g.toLocaleString()}전 (${P.golds.join(', ')})`, 'sys');
+    A.saveProgress();
+  }
+}
+/** Test: the PK as it stands. */
+function pkState() {
+  const G = A.G(), W = G && G.war, P = W && W.pk;
+  if (!P) return null;
+  const nm = b => b ? b.name : null;
+  return { sides: W.sides, heat: W.pkHot, final: P.final, rev: P.rev && nm(P.rev.b), nem: nm(P.nem), nemPaid: P.nemPaid, duel: P.duel && { foe: nm(P.duel.foe), state: P.duel.state }, line: P.line, gold: P.gold, sideKills: P.sideKills,
+    heroStreak: W.hero.pkStreak || 0, bounties: W.bodies.filter(b => b.bounty).map(b => [b.name, b.pkStreak]), top: Math.max(0, ...W.bodies.map(b => b.pkStreak || 0)) };
 }
 
 /** The role's own work for the hero: a taunt, a 기원 now and then, a guard and a curse. */
@@ -6455,12 +6942,14 @@ const ROLE_ST = { slow: 2.5, curse: 4, despairSec: 4, despair: 0.8, stun: 0.8 };
 
 function riseOf(W, f) {
   const G = A.G();
+  // (PK 손맛: 죽음의 값 — each fall within a minute PK.rise.per s more, at most cap; a bounty lost PK.rise.streak more)
+  const cost = W.pk ? deathCost(W, f, PK.rise.per, PK.rise.cap, PK.rise.streak) : 0;
   // A 지존 felled near a 치유 of its side waits for the 부활 (the 치유 sees it lie and comes).
   if (f.jz && W.alive[f.team].some(m => m.wrole === 'medic' && !m.hero && d2(m, f) <= WROLE.reviveR)) {
     if (f.team === 0) A.later(0.5, () => { if (!W.over && f.dead) chat(W, f, 'needRez', '@war.needRez', { every: 10, p: 0.8 }); });
-    return RISE.wait;
+    return Math.max(RISE.wait, RISE.sec + cost);
   }
-  return RISE.sec + rnd(0, 0.4) + (G.enraged && W.jaeng ? 1 : 0);
+  return RISE.sec + rnd(0, 0.4) + (G.enraged && W.jaeng ? 1 : 0) + cost;
 }
 /** A kill's worth (KILLV): the felled one's strength over the killer's, less again for the same one within a minute. */
 function killValue(W, f, by) {
@@ -7341,6 +7830,7 @@ function finish(W, win, why) {
   W.over = true;
   W.win = win;
   W.why = why;
+  pkEnd(W, win); // (PK 손맛: game.js's side count, the PK's gold)
   if (W.cmds) { if (W.cmds.cur) cmdEnd(W, W.cmds); W.cmds.ask = null; cmdPanel(W); }
   const rows = board(W);
   const mine = rows.filter(x => x.b.team === 0);
@@ -7402,7 +7892,7 @@ function rowHtml(W, x, i) {
 }
 function tables(W, rows) {
   const head = '<tr><th>#</th><th>이름</th><th>급</th><th>전투력</th><th>승급</th><th>직업</th><th>역할</th><th>기여</th><th>피해</th><th>회복</th><th>받은</th><th>목표</th><th>K/D/A</th><th>부활</th></tr>';
-  return `<div class="wr-cols">${(W.raid ? [0] : teamsOf(W)).map(t => `<table><caption style="color:${W.teams[t].color}">${W.teams[t].name}${W.raid ? '' : ' 문파'}${W.over ? (W.win === t ? ' (승리)' : ' (패배)') : ''}</caption>${head}${rows.filter(x => x.b.team === t).map((x, i) => rowHtml(W, x, i)).join('')}</table>`).join('')}</div>`;
+  return `<div class="wr-cols">${(W.raid ? [0] : teamsOf(W)).map(t => `<table><caption style="color:${W.teams[t].color}">${W.teams[t].name}${W.raid ? '' : ' 문파' + sideWord(W, t)}${W.over ? (W.win === t ? ' (승리)' : ' (패배)') : ''}</caption>${head}${rows.filter(x => x.b.team === t).map((x, i) => rowHtml(W, x, i)).join('')}</table>`).join('')}</div>`;
 }
 
 /** The hero as it stood in the war, in 연's layers and its own gear, for the result's spotlight. */
@@ -9312,6 +9802,7 @@ function jaengSetup() {
   if (fit) A.say(`역할에 맞는 격 ${fit}개: ${ROLES[role].name} 효과 +${Math.round((W.roleK - 1) * 100)}%`, 'sys');
   if (pocket) A.say(`${pocket.name}(${pocket.cls.name})이(가) 당신을 전담 치유합니다`, 'sys');
   A.banner(`쟁: ${G.stage.name.replace('쟁: ', '')}`);
+  pkStart(W); // (PK 손맛)
   peopleOpen(W); // (사람 명부)
   const btn = document.getElementById('war-sb-btn');
   if (btn) btn.hidden = false;
@@ -9716,11 +10207,11 @@ function jaengPk(W, f, by, kv = 1) {
   const dealt = f.dmgBy || new Map(), seen = new Set([by.team]);
   for (const [who, t] of f.hitBy) if (who.team >= 0 && who.team !== f.team && !seen.has(who.team) && G.t - t < 6 && (dealt.get(who) || 0) >= f.maxHp * 0.1) { seen.add(who.team); W.pts[who.team].pk += JAENG.pts.assist / (W.crowdK || 1); }
 }
-/** How long a fallen one lies: ten seconds and two a fall (five at most), ten more in the rage; a
- * guild ahead a little longer, one behind a little sooner. */
-function jaengRise(W, team, deaths) {
-  const G = A.G(), others = W.teamIds.filter(t => t !== team), mean = others.reduce((a, t) => a + W.score[t], 0) / others.length;
-  return 10 + 2 * Math.min(5, deaths) + (G.enraged ? 10 : 0) + clamp((W.score[team] - mean) / 60, -3, 3);
+/** How long a fallen one lies in a 「쟁」: as in a war (riseOf: RISE.sec and the 죽음의 값), a guild ahead a second longer, one
+ *  behind a second sooner. (It was ten seconds and two a fall and never reached: kill's 대항전 branch came first.) */
+function jaengRise(W, f) {
+  const team = f.team, others = W.teamIds.filter(t => t !== team), mean = others.reduce((a, t) => a + W.score[t], 0) / others.length;
+  return Math.max(RISE.sec, riseOf(W, f) + clamp((W.score[team] - mean) / 120, -1, 1));
 }
 
 
@@ -10094,6 +10585,7 @@ function countNear(W, t, x, y, r) {
 function thinkJaeng(W, b) {
   const order = myOrder(W, b);
   if (dodge(W, b)) return;
+  if (b.pkDuel && alive(b.pkDuel)) { b.only = undefined; return duelThink(W, b); } // (PK 결투)
   b.only = order.kind === 'pk' ? order.team : undefined;
   // (월드 보스: a named blow read — its step out of the blow, to the tower, into the stack — taken first, striking what is in reach)
   if (b.taskGo && b.taskGo.mech && b.taskGo.until > A.G().t) {
@@ -10117,7 +10609,7 @@ function thinkJaeng(W, b) {
     // A strong hero (heroMark) by the boss is gone for by the other guilds' blades near it, now and then — as a server's
     // 랭커 is (it stood among them at the boss untouched: 0 deaths in every 「쟁」, balance runs).
     const G = A.G(), hm = heroMark(W);
-    if (!onMe && hm > 0 && b.team !== 0 && !G.dead && !unseenHid(W.hero) && !inCamp(W, W.hero) && d2(b, W.hero) <= 6 && G.t >= (b.markT || 0)) {
+    if (!onMe && hm > 0 && b.team !== 0 && !G.dead && !W.hero.pkDuel && !unseenHid(W.hero) && !inCamp(W, W.hero) && d2(b, W.hero) <= 6 && G.t >= (b.markT || 0)) {
       b.markT = G.t + 2.5;
       if (Math.random() < 0.45 * hm) { close = W.hero; onMe = true; b.tWhy = 'mark'; }
     }
@@ -10137,11 +10629,15 @@ function thinkJaeng(W, b) {
 function heroHunt(W, b) {
   const G = A.G(), h = W.hero;
   if (b.team === 0 || b.role === 'healer' || b.state === 'retreat' || G.dead || W.aiOnly || W.t < JAENG.gather || inCamp(W, h) || unseenHid(h)) return false;
+  // (PK 손맛: its duellist on it; none other while the 1:1 lasts; one come back for it, a 원수, after it)
+  if (b.pkDuel === h) { b.target = h; b.tWhy = 'duel'; b.retargetT = G.t + 2; return true; }
+  if (h.pkDuel) return false;
+  if (b.revenge === h && W.t < (b.revengeUntil || 0) && d2(b, h) <= (b.revengeR || PLAY_STYLE.revengeR)) { b.target = h; b.tWhy = 'revenge'; b.retargetT = G.t + 3; return true; }
   if (b.target === h && b.tWhy === 'hunt' && G.t < (b.retargetT || 0) && d2(b, h) <= 12) return true;
   if (d2(b, h) > 10 || G.t < (b.huntAskT || 0)) return false;
   b.huntAskT = G.t + 1.5;
   const lead = W.score[0] >= Math.max(...W.score.filter((x, i) => i !== 0)) && W.t > JAENG.bossAt;
-  const want = JAENG.hunters + (lead ? 1 : 0) + Math.floor(Math.max(0, heroMark(W) - JAENG.heroMark - (lead ? JAENG.heroLead : 0)));
+  const want = JAENG.hunters + (lead ? 1 : 0) + Math.floor(Math.max(0, heroMark(W) - JAENG.heroMark - (lead ? JAENG.heroLead : 0))) + Math.floor((W.pkHot || 0) / 1.5);
   const n = W.alive[b.team].filter(m => m.target === h && m.tWhy === 'hunt' && G.t < (m.retargetT || 0)).length;
   if (n >= want) return false;
   b.target = h;
@@ -10217,6 +10713,7 @@ function finishJaeng(W, win, why) {
   const rank = mine.findIndex(x => x.b === W.hero);
   const { tier, k: tierK } = tierOf(W, rows);
   const place = W.rank.indexOf(0);
+  pkEnd(W, win); // (PK 손맛)
   W.result = { win, why, tier, tierK, rank: rank + 1, rows, place, rewards: jaengRewards(W, place, tier) };
   if (A.socialAfter) A.socialAfter(W); // 함께 사는 세상 (game.js social.js): 귓속말
   W.result.league = leagueAfter(W, { place: place + 1, tier });
@@ -10316,7 +10813,7 @@ function jaengHud(G, W, ctx, cw, ch, u, d) {
   bar(xR + half + 3 * u, half, 2);
   ctx.font = `${Math.round(9 * u)}px G9`;
   const lead = W.score.indexOf(Math.max(...W.score));
-  const tag = t => `${lead === t && W.score[t] > 0 ? '♛' : ''}${W.teams[t].name} ${Math.round(W.score[t])}`;
+  const tag = t => `${lead === t && W.score[t] > 0 ? '♛' : ''}${sideTag(W, t)}${W.teams[t].name} ${Math.round(W.score[t])}`;
   ctx.textAlign = 'left';
   hudText(tag(0), xL + 2 * u, by0 + 14 * u, teamCol('name', 0));
   hudText(tag(1), xR + 2 * u, by0 + 14 * u, teamCol('name', 1));
@@ -11220,7 +11717,7 @@ function grandPlanFree(W, team, P, set) {
 function thinkGrand(W, b) {
   const G = A.G(), R = W.relic;
   if (b.relic) return thinkCarrier(W, b);
-  if (b.state === 'retreat' || hpk(b) < retreatAt(b, 0.2, 0.3)) return think(W, b);
+  if (b.pkDuel || b.state === 'retreat' || hpk(b) < retreatAt(b, 0.2, 0.3)) return think(W, b);
   const order = myOrder(W, b), by = relicBy(W);
   if (b.role !== 'healer' && by) {
     const bat = by.hero ? W.hero : by;
@@ -11631,7 +12128,7 @@ function grandHud(G, W, ctx, cw, ch, u, d) {
     ctx.font = `${Math.round(9 * u)}px G9`;
     ctx.textAlign = 'left';
     const mark = R.state === 'altar' && R.owner === t ? '♛' : R.state === 'carried' && R.team === t ? '◆' : '';
-    hudText(`${mark}${W.teams[t].name} ${Math.round(W.score[t])}`, x + 2 * u, by0 + 14 * u, teamCol('name', t));
+    hudText(`${mark}${sideTag(W, t)}${W.teams[t].name} ${Math.round(W.score[t])}`, x + 2 * u, by0 + 14 * u, teamCol('name', t));
   });
   ctx.fillStyle = '#e8dcc0';
   ctx.fillRect(bx, by0 - 2 * u, boxW, boxH);
@@ -11739,6 +12236,9 @@ function drawGround() {
     ctx.fill();
     ctx.restore();
   };
+  // (PK 결투: the ring the 1:1 is fought in, about the two)
+  const pd = W.pk && W.pk.duel;
+  if (pd && pd.state === 'on' && !G.dead) ring((pd.foe.tx + W.hero.tx) / 2, (pd.foe.ty + W.hero.ty) / 2, PK.ringR, '#ffd040');
   // 신단 · 충차: the ring that counts, as a 거점's (what is seen is what counts).
   const sh = W.shrine;
   if (sh && (sh.state === 'up' || sh.state === 'soon')) {
@@ -11935,6 +12435,7 @@ function drawBody(b) {
   stIcons(G, ctx, b, b.y - top - 26 - lift);
   // 집중: a 지존 a pack is swarming (a red ring under it, the word over it)
   if (b.jz && b.swarmN >= 2 && !b.dead) focusMark(G, ctx, b.x, b.y, b.y - top - 38 - lift);
+  if (W.pk && !b.dead && b.cls) drawPkMark(W, b, b.y - top - 38 - lift - (b.jz && b.swarmN >= 2 ? 12 : 0));
 }
 const ST_ICON = { stun: 'icon_stun', root: 'icon_freezen', curse: 'debuff_gumiho_01', despair: 'debuff_dead_1' };
 const ST_ON = []; // (reused: a new array a fighter a frame before)
@@ -12805,15 +13306,19 @@ function hud() {
     const e = document.getElementById(id), r = e && A.boxOf(e);
     if (r && r.width > 0) { keyL = Math.min(keyL, (r.left - cb.left) * dpx); keyT = Math.min(keyT, (r.top - cb.top) * dpx); }
   }
+  // (PK 손맛: the hero's own kills gold and larger, its falls larger)
+  const feedFont = ctx.font, meFont = W.pk ? `bold ${Math.round(11 * u)}px G11` : feedFont;
   for (const f of W.feed.slice(-5)) {
     const a = Math.min(1, (6 - (G.t - f.t)) * 2);
     ctx.globalAlpha = a;
+    if (f.me) { ctx.font = meFont; y += 2 * u; }
     const x = y + 4 * u > keyT ? Math.min(cw - 8 * u, keyL - 6 * dpx) : cw - 8 * u;
-    hudText(f.b, x, y, f.gold ? '#ffd040' : f.bt < 0 ? '#ffd27a' : teamCol('name', f.bt));
+    hudText(f.b, x, y, f.me === 1 || f.gold ? '#ffd040' : f.bt < 0 ? '#ffd27a' : teamCol('name', f.bt));
     const wb = ctx.measureText(f.b).width;
     if (icon) ctx.drawImage(icon, x - wb - 16 * u, y - 10 * u, 12 * u, 12 * u);
-    hudText(f.a, x - wb - 20 * u, y, f.at < 0 ? '#ffd27a' : teamCol('name', f.at));
+    hudText(f.a, x - wb - 20 * u, y, f.me === 1 ? '#ffd040' : f.at < 0 ? '#ffd27a' : teamCol('name', f.at));
     y += 13 * u;
+    if (f.me) { ctx.font = feedFont; y += 2 * u; }
   }
   ctx.globalAlpha = 1;
   // Where the feed ends (canvas pixels): the pickup list (game.js drawLootFeed) goes under it.
@@ -12920,6 +13425,7 @@ function hud() {
     ctx.fillStyle = gr;
     ctx.fillRect(0, 0, cw, ch);
   }
+  if (W.pk) pkHud(G, W, ctx, cw, ch, u);
   ctx.restore();
   drawWarMinimap(G, W, ctx);
   drawCountdown(W);
@@ -12927,7 +13433,7 @@ function hud() {
 }
 /** Each guild's standing for the top bars, by the war's mode. */
 function sideProgress(W) {
-  const name = t => W.teams[t].name;
+  const name = t => sideTagged(W, t, W.teams[t].name);
   if (W.raid) {
     const n = W.alive ? W.alive[0].length : 0, all = W.bodies.length + 1, b = W.boss, G = A.G();
     const bk = b ? hpk(b) : G.cleared ? 0 : 1;
@@ -13031,6 +13537,7 @@ const SHRINE_SPOTS = {
 };
 function moment(W, text, team = 0, o = {}) {
   (W.moments = W.moments || []).push({ t: Math.round(W.t), text, team, hero: !!o.hero, big: !!o.big, kind: o.kind || '' });
+  if (o.hero || o.big) pkLive(W, text, o.hero ? '#ffe08a' : team === 0 ? '#bfe0ff' : '#ffc0b0'); // (PK 손맛: seen as it happens)
   if (W.moments.length > 80) W.moments.splice(0, W.moments.length - 80);
 }
 function endgameSetup(W) {
