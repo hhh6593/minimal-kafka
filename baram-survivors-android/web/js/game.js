@@ -7983,10 +7983,21 @@ function recommendIds(cls) {
     if (!SKILLS[id]) return;
     id = form(id);
     if (ids.length >= MAX_SKILLS || ids.includes(id) || !ok(id)) return;
+    const d = SKILLS[id];
+    if (d.derive) {
+      // a 파생 takes only its own base's place (and the steps below it): not a higher step of the line (2026-12-12: 도사 사파의
+      // 자무주 파생(4차)이 같은 줄의 천벌(5차)을, 차사 정파의 파생이 영기방출을 밀어내 진영을 고르면 오히려 약해졌다)
+      const below = new Set(); for (let b = d.base, i = 0; b && i < 12; i++) { below.add(b); b = SKILLS[b] && SKILLS[b].pre && SKILLS[b].pre[0]; }
+      for (let i = ids.length - 1; i >= 0; i--) if (below.has(ids[i])) ids.splice(i, 1);
+      ids.push(id);
+      return;
+    }
     const r = root(id);
-    if (roots.has(r) && !SKILLS[id].derive) return; // (a line once: its highest step stands, lineAt brings the lower in its place)
-    // a 파생 or a higher step pushes out a lower step of its line already set
-    for (let i = ids.length - 1; i >= 0; i--) if (root(ids[i]) === r) ids.splice(i, 1);
+    if (roots.has(r)) return; // (a line once: its highest step stands, lineAt brings the lower in its place)
+    // a 파생 already set from a step below this one stays; a plain lower step of the line gives way
+    for (let i = ids.length - 1; i >= 0; i--) if (root(ids[i]) === r && !SKILLS[ids[i]].derive) ids.splice(i, 1);
+    // ... but not to a step that is only the base of a 파생 already set (the 파생 holds that place)
+    if (ids.some(x => SKILLS[x].derive && SKILLS[x].base === id)) return;
     roots.add(r);
     ids.push(id);
   };
@@ -8011,7 +8022,7 @@ function recommendIds(cls) {
 function skillVal(cls, id) {
   const d = SKILLS[id];
   if (!d || !(d.dmg > 0)) return 0;
-  const tg = d.kind === 'screen' ? 10 : SCREENISH.has(d.kind) ? 5 : (d.radius || 0) > 0 ? Math.min(5, 1 + 2 * d.radius) * (d.count || 1) ** 0.5 : (d.count || 1);
+  const tg = d.kind === 'screen' ? 14 : SCREENISH.has(d.kind) ? 5 : (d.radius || 0) > 0 ? Math.min(5, 1 + 2 * d.radius) * (d.count || 1) ** 0.5 : (d.count || 1);
   const side = isMajor(cls, id) ? 1.2 : 1;
   return d.dmg * tg / Math.max(0.6, d.cd || 3) * side * (d.derive === 'sa' ? DERIVE_K.sa.dmg / 1.2 : 1);
 }
