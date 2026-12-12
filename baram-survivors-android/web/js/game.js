@@ -11070,6 +11070,7 @@ function hurtEnemy(e, dmg, push = null) {
     * (own && !G.procHitting ? traitHit(e) : 1) // 직업 특성 (data.js CLASS_TRAIT: 투지·연타·저주 각인·뚝딱)
     * (own && G.side ? sideSkillK(G.blowSrc) : 1) // 정파는 여럿을 치는 기술, 사파는 하나를 노리는 기술
     * (own && G.side && G.side.big && (e.kind === 'boss' || e.kind === 'mini' || e.war) ? 1 + G.side.big : 1) // 사파: 우두머리, 정예, 쟁의 무사에게 더 (2026-12-12 점검: 보스에서도 정파가 앞서 사파를 고를 까닭이 없었음)
+    * (own && !(e.kind === 'boss' || e.kind === 'mini' || e.war) && SKILLS[G.blowSrc] && SKILLS[G.blowSrc].derive === 'sa' ? DERIVE_K.sa.minion : 1) // 사파 파생: 졸개에겐 덜 (강한 놈을 노리는 수)
   // 몬스터 역할 '방패': a blow from the side it guards (the hero there) is half stopped — from beside, behind, or while it reels, whole
   if (e.kind === 'boss' && e.openT > G.t) dmg *= BOSS_MOVE.openK; // 보스 허점 (bossMove)
   // 몬스터 종류 확장 '갑주': every blow cut (any side), each blow a crack — at ROLE.armored.cracks the armour is gone

@@ -3407,7 +3407,7 @@ export const SIDE_DERIVE = {
 export const DERIVE_TINT = { jung: 'sepia(1) saturate(3) hue-rotate(5deg) brightness(1.2)', sa: 'sepia(1) saturate(6) hue-rotate(-45deg) brightness(0.85)' };
 export const DERIVE_K = {
   jung: { dmg: 1.05, cd: 1, stun: 0.25, stunSec: 0.6, rider: 2 },
-  sa: { dmg: 1.2, cd: 0.9, hpCost: 0.015, rider: 2, leech: 0.03 }, // (2026-12-12 실측: ×1.5, ×1.3에도 떼에서 정파와 같거나 앞섬 → ×1.2, 진영 피해 +10%도 뺌)
+  sa: { dmg: 1.2, cd: 0.9, hpCost: 0.015, rider: 2, leech: 0.03, minion: 0.6 }, // (2026-12-12 실측: ×1.5, ×1.3에도 떼에서 정파와 같거나 앞섬 → ×1.2, 진영 피해 +10%도 뺌. 광역기 바탕의 사파 파생(혈룡사멸, 사혈)이 떼 피해의 절반을 넘어 minion: 졸개에겐 60%)
 };
 const DERIVE_TIERS = [4, 6, 9];
 export const DERIVED = {}; // 파생 id → { base, side, tier }
@@ -3435,7 +3435,7 @@ for (const [cls, sides] of Object.entries(SIDE_DERIVE)) {
       }
       d.desc = `${side === 'jung' ? '정파' : '사파'} 파생 기술 (${b.name}). ${line}. `
         + (side === 'jung' ? `범위나 대상이 늘고, 맞은 몬스터를 ${Math.round(K.stun * 100)}%로 기절시키며 정공 여파가 두 배다`
-          : `피해 ×${K.dmg}, 가장 강한 몬스터부터 노리고, 시전마다 체력 ${K.hpCost * 100}%를 치르며 혈흔 두 배에 준 피해의 ${K.leech * 100}%를 빨아들인다`);
+          : `피해 ×${K.dmg}(졸개에겐 ${Math.round(K.dmg * K.minion * 100)}%), 가장 강한 몬스터부터 노리고, 시전마다 체력 ${K.hpCost * 100}%를 치르며 혈흔 두 배에 준 피해의 ${K.leech * 100}%를 빨아들인다`);
       SKILLS[id] = d;
       DERIVED[id] = { base, side, tier };
     });
