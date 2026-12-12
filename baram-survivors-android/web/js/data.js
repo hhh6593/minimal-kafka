@@ -3413,7 +3413,8 @@ export const SIDE_DERIVE = {
     sa: [['rp_asura', '혈수라마검', '수라의 피 칼'], ['rp_wind', '혈풍일섬', '피바람 한 줄'], ['rp_phantom', '혈살극', '가장 강한 몬스터를 거듭 벤다']],
   },
 };
-export const DERIVE_TINT = { jung: 'sepia(0.6) saturate(2.2) hue-rotate(-6deg) brightness(1.08)', sa: 'sepia(1) saturate(6) hue-rotate(-45deg) brightness(0.85)' };
+// (사용자 2026-12-12 "천강광풍 색이 왜 이리 연해": 정파 금빛이 옅어 푸른 그림이 허옇게 바래 보였음 → 금빛을 짙게)
+export const DERIVE_TINT = { jung: 'sepia(1) saturate(3.4) hue-rotate(-10deg) brightness(1) contrast(1.15)', sa: 'sepia(1) saturate(6) hue-rotate(-45deg) brightness(0.85)' };
 export const DERIVE_K = {
   jung: { dmg: 1.3, cd: 1, stun: 0.25, stunSec: 0.6, rider: 2 },
   sa: { dmg: 1.45, cd: 0.9, hpCost: 0.015, rider: 2, leech: 0.03, minion: 0.7 }, // (2026-12-12 실측: ×1.5, ×1.3에도 떼에서 정파와 같거나 앞섬 → ×1.2, 진영 피해 +10%도 뺌. 광역기 바탕의 사파 파생(혈룡사멸, 사혈)이 떼 피해의 절반을 넘어 minion: 졸개에겐 70%)

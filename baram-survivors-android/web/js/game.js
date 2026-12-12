@@ -14904,9 +14904,10 @@ const SECT_KINDS = {
       const pool = around(cx, cy, 1);
       if (!pool.length || G.dead) return;
       const t = pool[i % pool.length];
-      if (i % 3 === 0) fxOn(fxid, t, { scale: 0.5, flip: p.face < 0 });
-      // (찌를 때마다 검끝에서 꽃잎이 흩날린다: 여섯 번에 한 번, 맞은 몬스터 곁)
-      if (def.fx2 && i % 6 === 2) addFx(def.fx2, t.x + (Math.random() - 0.5) * TILE, t.y - 30 + (Math.random() - 0.5) * TILE * 0.6, { scale: 1 });
+      // (사용자 2026-12-12 "이십사수매화검법인데 꽃잎이 안 보임": 찌르기는 검 휘두름으로 보이고, 세 번에 한 번 맞은 자리에 꽃잎이 크게 흩날린다)
+      if (i % 2 === 0) meleeSlash(t.tx, t.ty, p.fdx || 1, p.fdy, i);
+      if (i % 3 === 0) fxOn(fxid, t, { scale: 1.1, flip: i % 2 === 1 });
+      if (def.fx2 && i % 6 === 2) addFx(def.fx2, t.x + (Math.random() - 0.5) * TILE, t.y - 30 + (Math.random() - 0.5) * TILE * 0.6, { scale: 1.4 });
       smite(t, st.dmg * def.k);
       petals.set(t, (petals.get(t) || 0) + 1);
     });
@@ -22401,8 +22402,9 @@ function sideRider(e, dmg) {
       }
       if (e.hp > 0 && Math.random() < (K ? K.stun : R.stun)) {
         applyStatus(e, 'stun', K ? K.stunSec : R.stunSec);
-        // 정파의 기절: 머리 위에 금빛 고리가 돈다 (연 xt_halo, 정파 색)
-        if (!SH && M.fx.xt_halo && fxBudget('sideStun', 3)) { fxOnBody('xt_halo', e, -(e.m ? e.m.h * (e.scale || 1) : 50) - 6, { scale: 0.5, solid: true }); if (fxBudget('sideStunS', 1)) audio.play('hit', 'strike', 1, 0.7); }
+        // 정파의 기절: 예전엔 머리 위에 xt_halo를 그렸으나 몸을 덮는 금빛 구슬로 보여 몬스터처럼 읽혔고 천륜과 그림이 겹쳤다
+        // (사용자 2026-12-12 "저 금빛 고리 몬스터가 어디에나 나옴"): 그림 없이 '기절' 글자와 소리만
+        if (!SH && fxBudget('sideStunS', 1)) audio.play('hit', 'strike', 1, 0.7);
       }
     }
     if (R.bleed && e.hp > 0) {
@@ -22511,9 +22513,12 @@ function turnSide(c) {
   const k = sideOf(c), cls = CLASSES.find(x => x.id === c), other = SIDES[k === 'jung' ? 'sa' : 'jung'];
   progress.gold -= SIDE_TURN.gold;
   progress.side[c] = k === 'jung' ? 'sa' : 'jung';
-  progress.sideMerit[c] = Math.floor(sideMerit(c) * SIDE_TURN.keep);
+  (progress.sideMerit = progress.sideMerit || {})[c] = Math.floor(sideMerit(c) * SIDE_TURN.keep);
   saveJson('bs_progress', progress);
   say(`${cls.name}${particle(cls.name, '이')} ${other.name}로 전향했습니다. 공적이 절반으로 줄었습니다.`, 'sys');
+  banner(`${other.name}로 전향`);
+  openSides.done = `${cls.name}${particle(cls.name, '이')} ${other.name}로 전향했습니다. 공적이 절반으로 줄었습니다`;
+  audio && audio.play('chest');
   townSideName();
 }
 /** 공적: the class's merit in its 정파 or 사파, and a 계급 when it climbs. */
@@ -22573,18 +22578,33 @@ function townSideName() {
 const SIDE_TURN = { gold: 30000, keep: 0.5 };
 function openSides() {
   const { head, row, show } = listWin('정파와 사파', `전 ${progress.gold.toLocaleString()}`, openSides);
-  head('직업마다');
-  for (const c of CLASSES) {
+  // (사용자 2026-12-12 "정사를 고를때 본인 캐릭터만 변경 가능하게, 누르면 아무 반응도 없지만 변경은 됨"): 고르기와 전향은 지금 쓰는
+  // 직업만 (맨 위에), 다른 직업은 보기만. 전향은 한 번 더 눌러 확인하고, 바뀌면 알림 글과 소리.
+  const me = (T ? T.cls : chosenClass) || CLASSES[0], ask = openSides.ask;
+  openSides.ask = null;
+  if (openSides.done) { row(`<b style="color:#2a6a1a">${openSides.done}</b>`, []); openSides.done = null; }
+  for (const c of [me, ...CLASSES.filter(x => x.id !== me.id)]) {
+    const mine = c.id === me.id;
+    if (mine) head('지금 직업');
+    else if (c === CLASSES.filter(x => x.id !== me.id)[0]) head('다른 직업 (그 직업으로 바꾼 뒤에 고를 수 있습니다)');
     const k = sideOf(c.id), S = SIDES[k], r = sideRank(c.id), pr = promoOf(c.id);
     if (!S) {
       row(`<b>${c.name}</b> <small>${pr}차 승급</small><span>${pr >= SIDE_AT ? '아직 고르지 않았습니다' : `${SIDE_AT}차 승급 뒤에 고릅니다`}</span>`,
-        pr >= SIDE_AT ? [['고르기', () => { askSide.later.delete(c.id); askSide(c.id, openSides); }]] : []);
+        mine && pr >= SIDE_AT ? [['고르기', () => { askSide.later.delete(c.id); askSide(c.id, openSides); }]] : []);
       continue;
     }
     const nx = r.next ? `, 다음 「${r.next[0]}」까지 공적 ${r.next[1] - r.m}` : '';
     const other = SIDES[k === 'jung' ? 'sa' : 'jung'];
-    row(`<b><span style="color:${S.color}">${S.name}</span> ${c.name}</b> <small>${r.name}, 공적 ${r.m}${nx}${promoRaw(c.id) > pr ? `, ${S.hall}에서 승급 대기` : ''}</small><span>주수 계열 ${majorName(c.id, k)} (${SIDE_RIDER[k].name}), 계급 피해 +${Math.round(r.i * SIDE_RANK_DMG * 100)}%</span>`,
-      [[S.hall, T && T.cls.id === c.id ? () => setTimeout(() => sideHall(k)) : null], [`${other.name}로 전향 (전 ${SIDE_TURN.gold.toLocaleString()})`, progress.gold >= SIDE_TURN.gold ? () => turnSide(c.id) : null]]);
+    const info = `<b><span style="color:${S.color}">${S.name}</span> ${c.name}</b> <small>${r.name}, 공적 ${r.m}${nx}${promoRaw(c.id) > pr ? `, ${S.hall}에서 승급 대기` : ''}</small><span>주수 계열 ${majorName(c.id, k)} (${SIDE_RIDER[k].name}), 계급 피해 +${Math.round(r.i * SIDE_RANK_DMG * 100)}%</span>`;
+    if (!mine) { row(info, []); continue; }
+    const can = progress.gold >= SIDE_TURN.gold;
+    if (ask === c.id && can) {
+      row(info + `<span style="color:#a02020">정말 ${other.name}로 전향할까요? 전 ${SIDE_TURN.gold.toLocaleString()}이 들고 공적이 절반으로 줄어듭니다</span>`,
+        [['전향한다', () => turnSide(c.id)], ['그만두기', () => {}]]);
+      continue;
+    }
+    row(info, [[S.hall, T && T.cls.id === c.id ? () => setTimeout(() => sideHall(k)) : null],
+      [can ? `${other.name}로 전향 (전 ${SIDE_TURN.gold.toLocaleString()})` : `전향에 전 ${SIDE_TURN.gold.toLocaleString()} 필요`, can ? () => { openSides.ask = c.id; audio && audio.play('click'); } : null]]);
   }
   head('기술 구조');
   row('<span>정파와 사파가 고른 직업의 기술을 어떻게 바꾸는지 나란히 봅니다</span>', [['비교', T ? () => setTimeout(() => openSideCompare()) : null]]);
