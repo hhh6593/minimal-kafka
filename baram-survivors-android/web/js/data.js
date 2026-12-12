@@ -3377,7 +3377,7 @@ export const SIDE_DERIVE = {
   },
   archer: {
     jung: [['a_bomb', '천강마탄', '터지는 자리가 한 칸 넓다'], ['a_storm', '천궁폭우', '화살비가 더 넓게 쏟아진다'], ['a_whirl', '정풍화우', '바른 바람의 화살비']],
-    sa: [['a_spiral', '혈나선시', '피 먹은 화살이 한 줄을 꿰뚫는다'], ['a_tempest', '흡혈폭풍시', '가장 강한 몬스터에 화살을 몰아친다'], ['a_inferno', '혈염마탄시', '핏빛 불화살']],
+    sa: [['a_spiral', '혈나선시', '피 먹은 화살이 한 줄을 꿰뚫는다'], ['a_rapid', '혈연사', '피 먹은 화살을 가장 강한 몬스터에 몰아친다'], ['a_inferno', '혈염마탄시', '핏빛 불화살']],
   },
   lancer: {
     jung: [['l_meteor', '천강유성창', '떨어지는 창이 한 칸 넓게 친다'], ['l_waves', '정기창파', '창의 물결이 여럿을 밀어낸다'], ['l_formless', '천강지창', '보이지 않는 창이 넓게 박힌다']],
@@ -3406,7 +3406,7 @@ export const SIDE_DERIVE = {
     sa: [['rp_asura', '혈수라마검', '수라의 피 칼'], ['rp_wind', '혈풍일섬', '피바람 한 줄'], ['rp_phantom', '혈살극', '가장 강한 몬스터를 거듭 벤다']],
   },
 };
-export const DERIVE_TINT = { jung: 'sepia(1) saturate(3) hue-rotate(5deg) brightness(1.2)', sa: 'sepia(1) saturate(6) hue-rotate(-45deg) brightness(0.85)' };
+export const DERIVE_TINT = { jung: 'sepia(0.6) saturate(2.2) hue-rotate(-6deg) brightness(1.08)', sa: 'sepia(1) saturate(6) hue-rotate(-45deg) brightness(0.85)' };
 export const DERIVE_K = {
   jung: { dmg: 1.3, cd: 1, stun: 0.25, stunSec: 0.6, rider: 2 },
   sa: { dmg: 1.45, cd: 0.9, hpCost: 0.015, rider: 2, leech: 0.03, minion: 0.7 }, // (2026-12-12 실측: ×1.5, ×1.3에도 떼에서 정파와 같거나 앞섬 → ×1.2, 진영 피해 +10%도 뺌. 광역기 바탕의 사파 파생(혈룡사멸, 사혈)이 떼 피해의 절반을 넘어 minion: 졸개에겐 70%)

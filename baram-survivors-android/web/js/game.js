@@ -26170,6 +26170,11 @@ function addFx(id, x, y, o = {}) {
   const life = durs(id).reduce((a, b) => a + b, 0);
   if (G.fxs.length > (o.mech ? 300 : 260)) return life; // a phone draws only so many at once (the boss's blows: a little room past it, 보스 기술 이펙트)
   if (SH && !SH.draw) return life; // (an AI's cast struck unseen: castAs)
+  // (진영 색 2026-12-12 사용자 "전반적으로 다 검수": a 파생's own picture was in the side's colour (s_<id>) but its hits, sparks and
+  // second pictures kept the base's blue or white: every picture its blows put down, at the cast or later (G.castId: later keeps it),
+  // takes the side's colour)
+  const cd = G.castId && SKILLS[G.castId];
+  if (cd && cd.derive && cd.tint && !o.tint && !M.fx[id].tint && !/^(xt_|rx_|cs_|ca_|k_rp_deadly|k_a_bloodsuck|g_nura)/.test(id)) o = { ...o, tint: cd.tint };
   if (o.tint || M.fx[id].tint) tintAhead(id, o.tint || M.fx[id].tint); // (its tint begun now, ahead of its first draw: tintedFx)
   // a picture that strikes nothing, on a body (o.self: a 기원, a buff, a shield on the hero, a companion, a raid or war
   // fighter): no larger than the body and a little round it (selfCapK)
