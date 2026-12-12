@@ -53,3 +53,22 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 | more/cosmic-time (2번 묶음 마지막 칸) | Cosmic Time Magic Effect, Cethiel (CC0) | https://opengameart.org/content/cosmic-time-magic-effect | 정파 오라 sd_aura_jung: 금빛 나침 문양진을 바닥에 눕혀 돌림 |
 | more/fire-wrath (SD 5번 묶음 셋째·넷째 칸) | Fire Wrath Magic Effect, Cethiel (CC0) | https://opengameart.org/content/fire-wrath-magic-effect | 사파 오라 sd_aura_sa: 핏빛 불고리 |
 | aura_oga_soluna-aura38 (Aura38) | Explosion effects and more, Soluna Software (CC0) | https://opengameart.org/content/explosion-effects-and-more | 9차 솟는 기운 sd_rise_jung (금빛), sd_rise_sa (핏빛) |
+
+## 진영 무공 직업 계열별 그림 (tools/collab_fx.py → yfx_ext/sm_<무공>_<계열>; 2026-12-12 사용자 "무공 이펙트 후보" 16안)
+
+검(전사·도적·무사·차사) 권(격투가·도깨비) 술(주술사·도사·마도사·천인) 궁(궁사). 2026-12-12 opengameart 페이지에서 라이선스 다시 확인.
+
+| 팩 (GEAR_DIR/ext_cc0/) | 제목, 만든 이, 라이선스 | 출처 | 쓰는 곳 |
+|---|---|---|---|
+| fx_oga_weaponslash (Classic/1, Alternative 3/5) | Weapon Slash - Effect, Cethiel, CC0 | https://opengameart.org/content/weapon-slash-effect | 천강진기 검 (세 갈래 금빛 칼기), 흡성대법 검 (여섯 줄기 칼기가 빨려 듦) |
+| more/earth-impact (x/2, x/3) | Earth Impact - Magic Effect, Cethiel, CC0 | https://opengameart.org/content/earth-impact-magic-effect | 천강진기 권 (금빛 문양 땅울림), 흡성대법 권 (핏빛 가시) |
+| more/light-magic-effect | Light Magic Effect, Cethiel, CC0 | (위 표) | 천강진기 술 (빛의 별 폭발) |
+| more/pure-projectile | Pure Projectile - Magic Effect, Cethiel, CC0 | https://opengameart.org/content/pure-projectile-magic-effect | 천강진기 궁 (팔방 빛화살) |
+| more/elemental-weapons (Light) | Elemental Weapons - Effect, Cethiel, CC0 | https://opengameart.org/content/elemental-weapons-effect | 천뢰신공 검 (내리꽂히는 빛의 검) |
+| more/radial-lightning (spark_03) | Radial Lightning Effect, CC0 | https://opengameart.org/content/radial-lightning-effect | 천뢰신공 권 (금빛 번개 회오리) |
+| more/pixel-lightning-marco (Lightning_Yellow_0) | Pixel Lightning, marco-l (**CC-BY 4.0**, web/CREDITS.txt 에 이름 표기) | https://opengameart.org/content/pixel-lightning | 천뢰신공 궁 (꺾여 내리치는 벼락) |
+| more/arcane (06) | Arcane Magic Effect, Cethiel, CC0 | https://opengameart.org/content/arcane-magic-effect | 흡성대법 술 |
+| more/cosmic-time (5) | Cosmic Time Magic Effect, Cethiel, CC0 | (위 표) | 흡성대법 궁, 흡성대법 검 끝의 감김 |
+| more/fire-wrath (SD/1, SD/2) | Fire Wrath Magic Effect, Cethiel, CC0 | (위 표) | 혈마강림 검 (혈마의 날개), 궁 (핏빛 불바다) |
+| aura_oga_auras (002_fire) | Auras, Kutejnikov, CC0 | (위 표) | 혈마강림 권 |
+| fx_oga_plasma (Plasma Giga Shockwave) | RC Art Plasma Electric Animations, CC0 | https://opengameart.org/content/plasma-electric-effect-animations | 혈마강림 술 (핏빛 충격파) |

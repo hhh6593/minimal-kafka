@@ -445,6 +445,110 @@ def build_all(gear):
     sg = os.path.join(gear, 'ext_anime/kny/Tanjiro_using_Tenth_Form.gif')
     if os.path.exists(sg):
         out['cs_seisei'] = fit(anime_key(sg, range(216, 238, 2)), 220, up=1.0), 75, False, {}
+    # ---- 진영 무공 직업 계열별 그림 (2026-12-12 사용자 "무공 이펙트 후보 보여줘" → 16안, 흡성대법 검은 A안) ----
+    # 무공의 효과는 그대로, 그림만 계열마다: 검(전사·도적·무사·차사) 권(격투가·도깨비) 술(주술사·도사·마도사·천인) 궁(궁사).
+    # sm_<무공>_<계열>. 천뢰신공 술은 지금의 xt_cheonroe 그대로 (game.js mugongFx가 없으면 원래 그림).
+    import math, re as _re
+    MGOLD = [(0, (140, 70, 0)), (0.45, (235, 160, 20)), (0.8, (255, 210, 70)), (1, (255, 245, 190))]
+    MGOLD2 = [(0, (120, 60, 0)), (0.5, (220, 150, 20)), (0.85, (255, 200, 60)), (1, (255, 236, 160))]
+    MBLOOD = [(0, (50, 0, 4)), (0.5, (160, 6, 14)), (0.85, (225, 30, 26)), (1, (255, 110, 80))]
+    nat = lambda t: [int(x) if x.isdigit() else x for x in _re.split(r'(\d+)', t)]
+
+    def mseq(d, step=1, gain=1.5):
+        d = os.path.join(E_, d)
+        fs = sorted([f for f in os.listdir(d) if f.endswith('.png')], key=nat)[::step]
+        return [black_to_alpha(png(os.path.join(d, f)), gain) for f in fs]
+
+    def shade(cells, st):
+        """원래 그림의 밝기로 색 띠를 골라 명암을 살림 (알파는 그대로)."""
+        out_ = []
+        for c in cells:
+            L = (0.3 * c[..., 0] + 0.59 * c[..., 1] + 0.11 * c[..., 2]) / 255.0 * np.clip(c[..., 3] / 255.0, 0, 1) ** 0.5
+            m = c[..., 3] > 30
+            L = np.clip(L / max(0.05, np.percentile(L[m], 97) if m.any() else 1), 0, 1)
+            o = c.copy()
+            for k in range(3):
+                o[..., k] = np.interp(L, [t[0] for t in st], [t[1][k] for t in st])
+            out_.append(o)
+        return out_
+
+    def radial(cells, n, off=0):
+        out_ = []
+        for c in cells:
+            rs = same_size([rot(c, off + i * 360 / n) for i in range(n)])
+            o = rs[0]
+            for r_ in rs[1:]:
+                o = over(o, r_)
+            out_.append(o)
+        return out_
+
+    def drop(cells):
+        out_ = []
+        for i, c in enumerate(cells):
+            h = c.shape[0]
+            z = np.zeros((int(h * 1.6), c.shape[1], 4), np.float32)
+            y = int((1 - min(1, (i + 1) / max(1, len(cells) * 0.5))) * h * 0.6)
+            z[y:y + h] = c
+            out_.append(z)
+        return out_
+
+    alpha = lambda c, k: np.dstack([c[..., :3], c[..., 3] * k])
+
+    def scale(c, k):
+        im = Image.fromarray(np.clip(c, 0, 255).astype(np.uint8), 'RGBA')
+        return np.asarray(im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.LANCZOS)).astype(np.float32)
+
+    def paste(z, c, cx, cy):
+        h, w = c.shape[:2]
+        y0, x0 = int(cy - h / 2), int(cx - w / 2)
+        ys, xs, ye, xe = max(0, y0), max(0, x0), min(z.shape[0], y0 + h), min(z.shape[1], x0 + w)
+        if ye <= ys or xe <= xs:
+            return
+        src = c[ys - y0:ye - y0, xs - x0:xe - x0]
+        m = src[..., 3] > z[ys:ye, xs:xe, 3]
+        z[ys:ye, xs:xe][m] = src[m]
+
+    WS = 'fx_oga_weaponslash/'
+    PL = 'fx_oga_plasma/RC Art - Plasma Electric Animations/Sprites/'
+    # 천강진기 (정파: 둘레를 치고 기절)
+    out['sm_cheongang_sword'] = fit([alpha(c, 0.8) for c in shade(radial(mseq(WS + 'Classic/1'), 3), MGOLD2)], 160, 1.0), 60, False, {}
+    out['sm_cheongang_fist'] = fit(shade(mseq('more/earth-impact/x/2', gain=3), MGOLD), 150, 1.2), 80, False, {}
+    out['sm_cheongang_magic'] = fit(shade(mseq('more/light-magic-effect/x', step=2), MGOLD), 150, 1.2), 50, False, {}
+    pj = [np.pad(c, ((0, 0), (c.shape[1], 0), (0, 0))) for c in mseq('more/pure-projectile/x/Files', step=3)]
+    out['sm_cheongang_bow'] = fit(shade(radial(pj, 8), MGOLD), 150, 1.0), 60, False, {}
+    # 천뢰신공 (정파: 가장 강한 몬스터에 벼락). 빛의 검은 굵게 (후보 때 가늘다는 점 보강)
+    lw = [np.maximum(c, np.asarray(Image.fromarray(np.clip(c, 0, 255).astype(np.uint8), 'RGBA').filter(ImageFilter.MaxFilter(3))).astype(np.float32)) for c in mseq('more/elemental-weapons/x/Light')]
+    out['sm_cheonroe_sword'] = fit(shade(drop(lw), MGOLD), 200, 3.0), 60, False, {}
+    out['sm_cheonroe_fist'] = fit(shade([black_to_alpha(c) for c in grid(os.path.join(MO, 'radial-lightning/spark_03.png'), 4, 2)[1:]], MGOLD), 150, 1.0), 60, False, {}
+    out['sm_cheonroe_bow'] = fit(shade([black_to_alpha(c) for c in grid(os.path.join(MO, 'pixel-lightning-marco/Lightning_Yellow_0.png'), 6, 2)], MGOLD), 190, 2.0), 50, False, {}
+    # 흡성대법 (사파: 기를 빨아들임). 검은 A안: 여섯 줄기 핏빛 칼기가 돌며 몸으로 빨려 들고, 다 모이면 핏빛 기운이 감김
+    thick = lambda cs, n: [np.maximum(c, np.asarray(Image.fromarray(np.clip(c, 0, 255).astype(np.uint8), 'RGBA').filter(ImageFilter.MaxFilter(n))).astype(np.float32)) for c in cs]
+    streak = shade(thick(mseq(WS + 'Alternative 3/5', gain=2.2), 5), MBLOOD)  # (게임 안에서 가늘어 보여 굵게)
+    vort = shade(mseq('more/cosmic-time/x/5'), MBLOOD)
+    A = []
+    for i in range(10):
+        z = np.zeros((300, 300, 4), np.float32)
+        t = i / 9
+        r = 125 * (1 - t) ** 1.3 + 14
+        st_ = streak[min(len(streak) - 1, 1 + i // 3)]
+        if t > 0.55:
+            paste(z, alpha(scale(vort[min(len(vort) - 1, int((t - 0.55) / 0.45 * len(vort)))], 0.75), 0.85), 150, 150)
+        for k in range(6):
+            ang = k * 60 + 30 * t
+            zz = np.zeros_like(z)
+            paste(zz, alpha(rot(scale(st_, 0.95 * (1 - 0.45 * t)), -ang - 45), 1.0 - 0.35 * t), 150 + r * math.cos(math.radians(ang)), 150 + r * math.sin(math.radians(ang)))
+            m = zz[..., 3] > z[..., 3]
+            z[m] = zz[m]
+        A.append(z)
+    out['sm_heupseong_sword'] = fit(A, 180, 1.0), 55, False, {}
+    out['sm_heupseong_fist'] = fit(shade(thick(mseq('more/earth-impact/x/3', gain=4.5), 3), MBLOOD), 150, 1.2), 80, False, {}  # (땅을 쳐 핏빛 가시가 솟음: x/1은 게임 안에서 흐려 x/3)
+    out['sm_heupseong_magic'] = fit(shade(mseq('more/arcane/x/06'), MBLOOD), 150, 1.2), 70, False, {}
+    out['sm_heupseong_bow'] = fit(vort, 150, 1.2), 80, False, {}
+    # 혈마강림 (사파: 크게 터짐)
+    out['sm_hyeolma_sword'] = fit(shade(mseq('more/fire-wrath/x/SD/2'), MBLOOD), 190, 1.4), 80, False, {}
+    out['sm_hyeolma_fist'] = fit(shade([black_to_alpha(a) for a in gif(os.path.join(E_, 'aura_oga_auras/002_fire.gif'), 6)], MBLOOD), 190, 1.0), 60, False, {}
+    out['sm_hyeolma_magic'] = fit(shade(mseq(PL + 'Plasma Giga Shockwave')[:9], MBLOOD), 140, 1.0), 60, False, {}
+    out['sm_hyeolma_bow'] = fit(shade(mseq('more/fire-wrath/x/SD/1'), MBLOOD), 190, 1.4), 80, False, {}
     return out
 
 

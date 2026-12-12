@@ -12974,10 +12974,20 @@ window.__fxExt = () => G.fxs.filter(f => f.t >= 0 && M.fx[f.id]).map(f => {
 });
 /** The sheets a skill's cast at a 단 draws from (to be decoded before a fighter casts it in view): its picture at that 단
  *  and its stages (fxCast, fxShot, fxHit, fxAfter, fx2, 연's k_x_<id>_*). */
+/** 진영 무공 직업 계열별 그림 (2026-12-12 사용자 "무공 이펙트 후보" → 16안): 효과는 그대로, 그림만 검·권·술·궁 계열마다
+ *  (tools/collab_fx.py sm_<무공>_<계열>). 없으면 null (천뢰신공 술처럼 원래 그림 그대로). */
+const MUGONG_FAM = { warrior: 'sword', rogue: 'sword', lancer: 'sword', reaper: 'sword', monk: 'fist', dokkaebi: 'fist',
+  mage: 'magic', poet: 'magic', magus: 'magic', celestial: 'magic', archer: 'bow' };
+function mugongFx(id) {
+  const d = SKILLS[id], c = G && G.cls ? G.cls.id : T && T.cls ? T.cls.id : '';
+  if (!d || !d.side || d.cls !== 'all' || !c) return null;
+  const f = 'sm_' + id.replace(/^x_/, '') + '_' + (MUGONG_FAM[c] || 'sword');
+  return M.fx[f] ? f : null;
+}
 function skillSheets(id, lv) {
   const d = SKILLS[id];
   if (!d) return [];
-  const base = d.yeon ? d.fx : d.modern && M.fx[d.modern] ? d.modern : d.promo === 4 && M.fx['new_' + id] ? 'new_' + id
+  const base = mugongFx(id) || d.yeon ? d.fx : d.modern && M.fx[d.modern] ? d.modern : d.promo === 4 && M.fx['new_' + id] ? 'new_' + id
     : d.fxs ? d.fxs[Math.min(lv || 1, d.fxs.length) - 1] : M.fx['s_' + id] ? 's_' + id : d.fx;
   const ids = [base, d.fx, d.fx2, d.fxCast, d.fxShot, d.fxHit, d.fxAfter, d.landFire, ...(d.serpent ? [SERPENT.dot] : []), 'k_' + id, 'k_x_' + id + '_cast', 'k_x_' + id + '_hit', 'k_x_' + id + '_shot'];
   return [...new Set(ids.filter(f => f && M.fx[f]))];
@@ -13038,8 +13048,8 @@ function castNow(skill, st) {
   // The spell's picture at this level (the site draws each grade of 신수마법 and 기원 differently).
   // 4차 승급 spells, the last of the tree, show today's client effect when the build has it.
   // 5차+ spells draw their effect in their own colour (s_<id>, made at boot from def.tint).
-  const fxBase = def.yeon ? def.fx : def.modern && M.fx[def.modern] ? def.modern : def.promo === 4 && M.fx['new_' + skill.id] ? 'new_' + skill.id
-    : def.fxs ? def.fxs[Math.min(skill.lv, def.fxs.length) - 1] : M.fx['s_' + skill.id] ? 's_' + skill.id : def.fx;
+  const fxBase = mugongFx(skill.id) || (def.yeon ? def.fx : def.modern && M.fx[def.modern] ? def.modern : def.promo === 4 && M.fx['new_' + skill.id] ? 'new_' + skill.id
+    : def.fxs ? def.fxs[Math.min(skill.lv, def.fxs.length) - 1] : M.fx['s_' + skill.id] ? 's_' + skill.id : def.fx);
   // A spell grows with its 단, as a survivors weapon does: its picture 6% larger a step.
   const fxReach = grownFx(fxBase, skill.lv);
   // A close-in fighter's techniques are drawn as 연 draws them, two to four tiles across and
