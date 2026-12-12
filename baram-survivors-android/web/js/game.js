@@ -22755,9 +22755,10 @@ function startTraining(cls) {
   startRun(cls, { ...STAGES[0], level: 0, name: '국내성 수련장', intro: '수련장 송백인형은 쓰러지지 않고 맞서 싸우지도 않습니다. 왼쪽에서 기술을 골라 시험해 보세요.' }, true);
 }
 
-/** The class's spells for the panel: all of them (a locked one marked), the 필살기 apart. */
+/** The class's spells for the panel: all of them (a locked one marked), the 필살기 apart. 진영 파생과 9차 문파 절기는 정파, 사파 둘 다
+ *  (사용자 2026-12-12 "왜 수련장에서 신규 9차들이 안 보이지?": 진영을 안 골랐거나 다른 진영이면 forCls 가 빼서 하나도 안 보였음) */
 function trainSkills(cls) {
-  return Object.entries(SKILLS).filter(([, d]) => forCls(d, cls.id) && d.kind !== 'ult' && d.kind !== 'passive')
+  return Object.entries(SKILLS).filter(([, d]) => (forCls(d, cls.id) || (d.derive && d.cls === cls.id)) && d.kind !== 'ult' && d.kind !== 'passive')
     .sort((a, b) => (a[1].promo || 0) - (b[1].promo || 0) || skillReq(a[1]) - skillReq(b[1])).map(([id]) => id);
 }
 
@@ -23062,10 +23063,10 @@ function buildTrainPanel() {
     const d = SKILLS[id], b = document.createElement('button');
     b.className = 'tsk' + ((d.promo || 0) > tier ? ' locked' : '');
     b.dataset.id = id;
-    b.title = d.name;
+    b.title = d.sect ? `${d.sect} ${d.name}` : d.name;
     b.append(skillIcon(id, d.fxs ? d.fxs[d.fxs.length - 1] : d.fx));
     const n = document.createElement('span');
-    n.textContent = d.name;
+    n.textContent = d.sect ? `${d.name} (${d.sect})` : d.name;
     b.append(n);
     b.onclick = () => trainPick(id);
     box.append(b);
