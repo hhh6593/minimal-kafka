@@ -3139,15 +3139,15 @@ function hit(W, src, t, dmg) {
     }
     const d0 = d;
     // (무한장: its 방어·보호막·blink keep their part past MUHAN.cutMax — a fighter's 보호막 cuts its blows as ever, hit())
-    if (!W.raid) d *= W.muhan && !window.__mhOld ? Math.min(W.cutK || 1, MUHAN.cutMax) : W.cutK || 1;
+    if (!W.raid) d *= W.cutK || 1;
     if (W.role === 'tank') d *= 0.8 / W.roleK;
     W.hero.lastHitBy = src;
     W.hero.lastHitT = G.t;
     t.hitBy.set(src, G.t);
-    const before = G.player.hp;
+    const before = G.player.hp, unhit = G.player.inv > 0 || G.buffs.guard > G.t; // (무적 틈·돌진 무적: 솜씨로 피한 것, 보정 셈 밖)
     A.hurtPlayer(d, src);
     const took = Math.max(0, before - Math.max(0, G.player.hp));
-    if (!W.raid && before > 0) heroCutTrack(W, d0, took);
+    if (!W.raid && before > 0 && !unhit) heroCutTrack(W, d0, took);
     // (in the blow's own measure: the share of its life taken, back in the life of an AI of its strength — heroWarShare)
     const eqHp = W.raid ? W.refHp : W.refHp / Math.max(1e-6, heroWarShare(W, W.refHp));
     credit(W.hero, 'taken', took / G.player.maxHp * eqHp);
@@ -3314,14 +3314,21 @@ function heroWarShare(W, dmg) {
  * WAR_FAIR.cut of them cut away on average, the share is raised to make it up (W.cutK, ×1 … ×CUT_MAX). Measured: a 3.2만
  * 전사 took 27% of what was asked of it (its 방어 3, the blink, its 보호막) and beat a 7.6만 AI one to one.
  */
-const CUT_MAX = 2.5;
+// (2026-12-12 사용자 "8만 도적으로 쟁·무한장, 아예 죽질 않네" + "방어력 몰빵 장비면 그럴 수 있지, 장비 특성도 고려"): measured, an 8만 도적 kit
+// took 3~5% of what was asked (its 방어 46 → ×0.3, 성향·9차 기운·최종 방패·보호막 on top: ×0.13 a blow), and the make-up was held to ×2.5
+// (무한장 ×1.5): it stood two minutes under a fighter's whole kit. Now the make-up reaches CUT_MAX and the cut it may keep is
+// WAR_FAIR.cut and its gear's own lean (방어 성향 STYLE_CUT.tank a point, 회피 STYLE_CUT.dodge, at most STYLE_CUT.max): a 방어 build
+// stands longer than an even one, as it should, and none stands for ever. Blows its untouchable moments let by (a blink, a dash's 무적)
+// are its own play and count neither way (the make-up was raised by them before, then fell on the next blow at ×5: why CUT_MAX was cut).
+const CUT_MAX = 8, STYLE_CUT = { tank: 0.04, dodge: 0.03, max: 0.2 };
 function heroCutTrack(W, asked, took) {
-  const q = W.cut || (W.cut = { asked: 0, took: 0 });
+  const q = W.cut || (W.cut = { asked: 0, took: 0 }), p = A.G().player;
   q.asked = q.asked * 0.9 + asked;
   q.took = q.took * 0.9 + Math.min(took / Math.max(1e-6, W.cutK || 1), asked); // (in the asked blow's measure)
-  if (q.asked < 0.05 * A.G().player.maxHp) return;
-  const r = q.took / q.asked;
-  W.cutK = clamp((1 - WAR_FAIR.cut) / Math.max(0.05, r), 1, CUT_MAX);
+  if (q.asked < 0.05 * p.maxHp) return;
+  const r = q.took / q.asked, st = p.style || {};
+  const keep = WAR_FAIR.cut + Math.min(STYLE_CUT.max, (st.tank || 0) * STYLE_CUT.tank + (st.dodge || 0) * STYLE_CUT.dodge);
+  W.cutK = clamp((1 - keep) / Math.max(0.02, r), 1, CUT_MAX);
 }
 // (장비의 몫 heroGearK (rel^-0.6) and heroHurtK (+0.35 over the guild's middle), 2026-11-28, gave way to heroWarShare:
 //  the hero's life as an AI's of its 전투력, warrank 2026-11-29.)

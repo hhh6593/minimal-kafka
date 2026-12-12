@@ -10892,13 +10892,15 @@ function barred(e) {
 
 function hurtPlayer(dmg, from = null, pierce = false) {
   const p = G.player;
-  if (G.buffs.guard > G.t || p.inv > 0) return;
+  const HT = window.__hurtTrace; // test: where each blow went (난이도 분석)
+  if (G.buffs.guard > G.t || p.inv > 0) { if (HT) HT.push(['inv', dmg, G.buffs.guard > G.t ? 'guard' : 'blink']); return; }
   // 회피 (data.js CLASSES evade, 도적 손질 2026-11-28): the quick one steps out of a monster's blow now and then — not a
   // red floor's, not a war's fighter
   // (+ 장비 성향 회피 — not on a drawn blow: G.teleHit, a mob's red or green tiles or a shot's drawn way, 재조정 4)
   const evade = (G.cls.evade || 0) + (p.style && !G.teleHit ? p.style.dodge * STYLE.dodge.evade : 0);
   if (evade > 0 && from && from.m && !from.war && !pierce && Math.random() < evade) {
     p.inv = 0.12;
+    if (HT) HT.push(['evade', dmg]);
     if (G.t - (p.evadeShown || -9) > 0.5) { p.evadeShown = G.t; floatText(p.x, p.y - 64, '회피', '#d8d0ff'); }
     return;
   }
@@ -10955,13 +10957,16 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   if (from && from.m && (from.kind === 'boss' || from.kind === 'mini' || from.kind === 'champ')) bujori9(null);
   traitHurt(); // 투지 (전사)
   // 넘치는 기원 (도사): what healing brought past full life takes the blow first
+  const tPre = taken;
   taken = traitAbsorb(taken) * p9Guard(); // (천인합일: 9차 패시브)
+  if (HT) HT.push(['calc', dmg, +(tPre / dmg).toFixed(3), +(taken / Math.max(1e-9, tPre)).toFixed(3), ac]);
   if (taken <= 0) { p.inv = Math.max(p.inv || 0, 0.15); return; }
   // 보호막 (보조 기술 보호, 호신강기): takes the blow first, as far as it holds.
   if (p.barrier > 0 && G.t < (p.barrierUntil || Infinity)) {
     const a = Math.min(p.barrier, taken);
     p.barrier -= a;
     taken -= a;
+    if (HT) HT.push(['barrier', a]);
     if (taken <= 0) {
       p.inv = 0.25;
       if (G.t - (p.barrierShown || -9) > 0.6) { p.barrierShown = G.t; floatText(p.x, p.y - 64, '흡수', '#9ad8ff'); }
@@ -11389,11 +11394,14 @@ function meleeBig(id, kind, lv) {
 function dirFx(fxid, sid, dx, dy) {
   if (!fxid || (!dx && !dy)) return [fxid, false];
   const way = Math.abs(dx) > Math.abs(dy) ? 'l' : dy < 0 ? 'u' : null;
-  const v = way && `k_v_${sid}_${way}`, f = M.fx[fxid], base = M.fx['k_' + sid];
+  // (사용자 2026-12-12 "무사 정기창파는 바라보는 방향도 이상함": a 진영 파생 looked for its ways under its own id — k_v_l_waves_jung_l,
+  // none — and drew 만경창파's one way whichever way it faced. Its base's ways, in its own colour.)
+  const root = DERIVED[sid] ? DERIVED[sid].base : sid;
+  const v = way && `k_v_${root}_${way}`, f = M.fx[fxid], base = M.fx['k_' + root];
   if (!v || !M.fx[v] || !f || !base) return [fxid, false];
-  const mult = (f.k || 1) / (base.k || 1);
-  const id = Math.abs(mult - 1) > 0.01 ? `${v}#x${mult.toFixed(3)}` : v;
-  if (!M.fx[id]) M.fx[id] = { ...M.fx[v], src: v, k: (M.fx[v].k || 1) * mult };
+  const mult = (f.k || 1) / (base.k || 1), tint = f.tint && !M.fx[v].tint ? f.tint : null;
+  const id = (Math.abs(mult - 1) > 0.01 ? `${v}#x${mult.toFixed(3)}` : v) + (tint ? `#t_${sid}` : '');
+  if (!M.fx[id]) M.fx[id] = { ...M.fx[v], src: v, k: (M.fx[v].k || 1) * mult, ...(tint ? { tint } : {}) };
   return [id, way === 'l' && dx > 0];
 }
 
@@ -11419,11 +11427,18 @@ function screenFx(id, sid, frac = 0.9, flip = false, hold = 0) {
   const stages = [`k_x_${sid}_1`, `k_x_${sid}_2`].filter(s => M.fx[s]);
   let at = 0, end = 0;
   for (const s of [...stages, id]) {
-    const b = fxIn(s, want, high, 'scr');
+    let b = fxIn(s, want, high, 'scr');
+    // (도트 지킴: laid as copies, as many across as the screen is wide — fitted by its height, the sides were bare)
+    const fb = M.fx[b];
+    if (fb && fb.tile > 1) {
+      const m = fxMid(b), cols = Math.min(7, Math.max(fb.tile, Math.round(want * TILE / (m[2] / fb.tile * 0.86))));
+      if (cols > fb.tile) { const kw = b + 'w'; if (!M.fx[kw]) M.fx[kw] = { ...fb, tileX: cols }; fxMids.delete(kw); b = kw; }
+    }
     // Centred on the hero, not hung from its own pivot (that put a screen-high picture under it).
     const t0 = at;
     later(at, () => {
-      fxAt(b, 0, -24, { follow: true, flip: flip && s === id, must: false });
+      // (area: the screen's own size — not grown the 1.3 a small picture on a body is, addFx big: it stood past the screen)
+      fxAt(b, 0, -24, { follow: true, flip: flip && s === id, must: false, area: true });
       // (hold: kept looping that long, while the blows it stands for still fall — a rain over the screen)
       const f = G.fxs[G.fxs.length - 1];
       if (hold && s === id && f && f.id === b) { f.loop = f.seenLoop = true; f.life = Math.max(f.life, hold - t0); }
@@ -13576,7 +13591,7 @@ function castNow(skill, st) {
       // as the picture reaches it; its way bent (wave, spin) and the tiles it passed burning a while (trail))
       const lpj = !def.dash && def.proj, lx = p.tx, ly = p.ty, len = def.depth * TILE;
       const dur = lpj && lpj.sp ? (def.depth - 0.5) / lpj.sp : 0.14 + 0.025 * def.depth, lpath = projPath(lpj, null);
-      const beam = M.fx['k_x_' + skill.id + '_beam'];
+      const beam = M.fx['k_x_' + (def.base || skill.id) + '_beam'];
       // 이펙트=판정: what is drawn lies on the row it strikes — a beam laid along the row's own tiles (it hung
       // from its pivot, half of it behind the hero), 연's way picture set over the row's middle — each as long as
       // the row and two tiles across it (fxRect; from its pivot at the hero it reached behind and far to the sides), a flying one a body
@@ -13594,11 +13609,11 @@ function castNow(skill, st) {
           later(rowAt(k2), () => addFx(rowFx, tx * TILE + TILE / 2, ty * TILE + TILE - 20, { must: true, area: true }));
         }
       } else if (beam) {
-        llife = fxAt(fxRect('k_x_' + skill.id + '_beam', LINE_ACROSS, def.depth, 'bm'), p.x + dx * rmid * TILE, p.y - 24 + dy * rmid * TILE, { rot: Math.atan2(dy, dx) + Math.PI / 2 });
+        llife = fxAt(fxRect('k_x_' + (def.base || skill.id) + '_beam', LINE_ACROSS, def.depth, 'bm'), p.x + dx * rmid * TILE, p.y - 24 + dy * rmid * TILE, { rot: Math.atan2(dy, dx) + Math.PI / 2 });
       } else {
         const [lf, lflip] = dirFx(fxid, skill.id, dx, dy);
         const lfx = M.fx[lf];
-        const way = lfx && M.fx['k_v_' + skill.id + '_l'] && lfx.ax !== undefined;
+        const way = lfx && M.fx['k_v_' + (def.base || skill.id) + '_l'] && lfx.ax !== undefined; // (파생: 바탕의 방향 그림)
         if (way) llife = fxAt(dx ? fxRect(lf, def.depth, LINE_ACROSS, 'lw') : fxRect(lf, LINE_ACROSS, def.depth, 'lw'), p.x + dx * rmid * TILE, p.y - 24 + dy * rmid * TILE, { flip: lflip });
         else {
           // (def.flyUp: a picture that faces up — 봉황신법's rising phoenix — turned to fly its way, def.flyTiles long; it was
@@ -14412,8 +14427,21 @@ function fxTiles(id, tiles, tag = 't') {
   const now = ext * (f.k || 1), want = tiles * TILE;
   if (Math.abs(now - want) < 2) return id;
   const key = `${id}#${tag}${Math.round(want)}`;
-  if (!M.fx[key]) M.fx[key] = { ...f, src: f.src || id, k: (f.k || 1) * want / now };
+  if (!M.fx[key]) M.fx[key] = fxGrow(f, id, want / now);
   return key;
+}
+/** 도트 지킴 (사용자 2026-12-12 "짜치는 스킬, 크기·도트 깨짐", 주술사부터): a small picture fitted to a wide area was blown up
+ *  whole — 마비's 57px cloud to three tiles (×2.5), 지폭지술·혼돈 over the screen (×5.4), drawn smooth past ×1.5, a blurred
+ *  blob. Grown more than FX_UPMAX, it is laid as a grid of n × n copies each at most FX_UPMAX (drawFx, f.tile), so the area
+ *  seen is still the area struck and its pixels stay the original's. (at most FX_TILE_MAX a side: 25 blits) */
+const FX_UPMAX = 1.5, FX_TILE_MAX = 5;
+function fxGrow(f, id, m) {
+  const base = { ...f, src: f.src || id };
+  // (a pillar or a beam — far taller or wider than the other way — is one thing, not a field: grown whole)
+  const u = fxUnion(id), uw = u ? u.x1 - u.x0 : f.w, uh = (u ? u.y1 - u.y0 : f.h) * (f.ky || 1);
+  if (m <= FX_UPMAX || f.noTile || uh > uw * 1.8 || uw > uh * 1.8 || f.tile) return { ...base, k: (f.k || 1) * m };
+  const n = Math.min(FX_TILE_MAX, Math.ceil(m / FX_UPMAX));
+  return { ...base, k: (f.k || 1) * m / n, tile: n };
 }
 /** 보이는 범위 = 맞는 범위: a picture drawn as large as fits in w × h tiles (what all its frames draw, its shape kept). */
 function fxIn(id, w, h, tag = 'in', grow = true) {
@@ -14423,7 +14451,7 @@ function fxIn(id, w, h, tag = 'in', grow = true) {
   const m = Math.min(grow ? 1e9 : 1, (w * TILE) / uw, (h * TILE) / uh);
   if (Math.abs(m - 1) < 0.02) return id;
   const key = `${id}#${tag}${Math.round(w * 10)}x${Math.round(h * 10)}`;
-  if (!M.fx[key]) M.fx[key] = { ...f, src: f.src || id, k: (f.k || 1) * m };
+  if (!M.fx[key]) M.fx[key] = fxGrow(f, id, m);
   return key;
 }
 /** 이펙트=판정: how many tiles across a blow on one body is drawn — the body's own size (사용자 규칙, 보이는 범위 =
@@ -14463,6 +14491,7 @@ function fxFitFall(id, tiles, tag = 'f') {
 }
 window.__fallSeen = () => [...fallSeen]; // test: the pillars fitted by their width
 window.__fxDrawn = () => (G ? G.fxs.map(f => { const m = M.fx[f.id] ? fxMid(f.id) : [0, 0, 0, 0]; return [f.uid, f.id, Math.round(m[2] * (f.scale || 1)), Math.round(m[3] * (f.scale || 1)), Math.round(fxLife(f.id) * 1000)]; }) : []); // test: what each effect on the field is drawn at (px) and how long it lasts (skill FX audit)
+window.__fxAudit = () => (G ? G.fxs.map(f => { const d = M.fx[f.id]; if (!d) return null; const m = fxMid(f.id); return [f.id + (d.tile ? "~" + d.tile : ""), +((f.scale || 1) * (d.k || 1)).toFixed(2), Math.round(m[2] * (f.scale || 1)), Math.round(m[3] * (f.scale || 1))]; }).filter(Boolean) : []); // test: effective upscale of each effect drawn (>1.5 is smoothed: blurred pixels)
 /** 이펙트=판정 for what strikes nothing — a 기원, a buff, a shield on a body (the hero's, a companion's, a raid or war
  *  fighter's): its drawn part never more than SELF_TILES across (a tall one by its width), shrunk only. (사용자 피드백:
  *  구름의 기원's ring stood about five heroes high round a hero it only mends; 완력 on a raid's 도깨비 four tiles wide.)
@@ -14497,8 +14526,9 @@ function fxMid(id) {
   let m = fxMids.get(id);
   if (m) return m;
   const f = M.fx[id], k = f ? f.k || 1 : 1, ky = f ? f.ky || 1 : 1, u = f && fxUnion(id);
-  m = u ? [((u.x0 + u.x1) / 2 - f.w / 2) * k, ((u.y0 + u.y1) / 2 - f.h / 2) * k * ky, (u.x1 - u.x0) * k, (u.y1 - u.y0) * k * ky]
-    : [0, 0, f ? f.w * k : 0, f ? f.h * k * ky : 0];
+  const n = (f && f.tile) || 1, nx = (f && f.tileX) || n; // (f.tile: laid n × n, fxGrow — the whole grid's size; tileX columns)
+  m = u ? [((u.x0 + u.x1) / 2 - f.w / 2) * k, ((u.y0 + u.y1) / 2 - f.h / 2) * k * ky, (u.x1 - u.x0) * k * nx, (u.y1 - u.y0) * k * ky * n]
+    : [0, 0, f ? f.w * k * nx : 0, f ? f.h * k * ky * n : 0];
   fxMids.set(id, m);
   return m;
 }
@@ -14585,7 +14615,9 @@ function fxSquare(id, tiles, tag = 'q') {
   // (보이는 범위 = 맞는 범위: one too tall for the stretch is shrunk whole into the square — a pillar stood a tile over it)
   const k = (want / uw) * Math.min(1, uw / (uh * ky));
   const key = `${id}#${tag}s${Math.round(want)}`;
-  if (!M.fx[key]) M.fx[key] = { ...f, src: f.src || id, k, ky: (f.ky || 1) * ky };
+  // (도트 지킴, fxGrow: grown past FX_UPMAX, laid as copies)
+  const n = k > FX_UPMAX && !f.tile && !f.noTile ? Math.min(FX_TILE_MAX, Math.ceil(k / FX_UPMAX)) : 1;
+  if (!M.fx[key]) M.fx[key] = { ...f, src: f.src || id, k: k / n, ky: (f.ky || 1) * ky, ...(n > 1 ? { tile: n } : {}) };
   return key;
 }
 /** How long a picture is seen (seconds): its frames' time up to the last that draws anything (연's strips often end
@@ -27166,8 +27198,22 @@ function fxLogDraw(f, i, dx, dy, k, kv, x, y, turn, rot, flip) {
 }
 window.__clearFoes = () => { for (const e of G.enemies) leave(e); G.enemies.length = 0; timers.length = 0; G.fxs.length = 0; }; // test: the field emptied (and what was still to come)
 window.__fxMeasure = on => { const r = { draw: fxDrawLog, hit: fxHitLog }; fxDrawLog = on ? {} : null; fxHitLog = on ? [] : null; return r; };
+let fxTiling = false;
 function drawFx(id, x, y, t, scale, rot, anchor, loop, flip, tint) {
   const f = M.fx[id];
+  // (도트 지킴, fxGrow: n × n copies at the original's pixels over the area, each a beat after the middle — the blast
+  // spreading — and rows shifted half a copy so it reads as one field, not a chequer)
+  if (f && f.tile > 1 && !fxTiling) {
+    const n = f.tile, nx = f.tileX || n, m = fxMid(id), gap = f.add ? 1 : 0.86, cw = (m[2] / nx) * scale * gap, ch = (m[3] / n) * scale * gap, c = (n - 1) / 2, cx = (nx - 1) / 2;
+    fxTiling = true;
+    for (let b = 0; b < n; b++) for (let a = 0; a < nx; a++) {
+      const ex = cx ? (a - cx) / cx : 0, ey = c ? (b - c) / c : 0, d = Math.hypot(ex, ey), tt = t - d * 0.12;
+      if (tt < 0 || (n >= 3 && d > 1.3)) continue; // (the far corners left: the area round, not square)
+      drawFx(id, x + (a - cx + (b % 2 ? 0.25 : -0.25)) * cw, y + (b - c) * ch, tt, scale, rot, anchor, loop, flip, tint);
+    }
+    fxTiling = false;
+    return;
+  }
   const im = fxPic(id);
   if (!im) return; // (still loading: drawn from when it is ready)
   // (its tint made in the worker the first time: drawn from when it is in, as a sheet still loading — tintedFx)

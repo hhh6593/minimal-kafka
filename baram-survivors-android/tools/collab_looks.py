@@ -27,7 +27,7 @@ LOOKS = {
     # id: (kind, 바탕 id, 이름, 방법)
     '9970001': ('armor', '803335', '아카츠키 망토', 'akatsuki'),
     '9970002': ('armor', '307133', '아카자의 옷', 'akaza'),
-    '9970003': ('hair', '569', '아카자의 머리', 'pink'),
+    '9970003': ('hair', '511', '아카자의 머리', 'pink'),           # 까치집 머리: 짧고 사방으로 뻗친 가시 (2026-12-12 사용자 "사스케·아카자 머리는 색깔놀이, 원작과 안 맞음": 둘 다 569를 색만 바꿨었다)
     '9970004': ('hair', '501', '고죠의 흰 머리', 'white'),
     '9970005': ('face', '450810', '고죠의 안대', 'black'),
     # 둘째 묶음 (2026-12-10 사용자 "더 추가할만한 옷이나 얼굴 망토 머리 더 생각해봐")
@@ -47,7 +47,7 @@ LOOKS = {
     '9970016': ('cape', '803689', '마법사의 흰 망토', 'capegold'),      # 같은 망토: 흰 바탕에 금빛 가두리 (프리렌)
     '9970017': ('armor', '803364', '귀살대 제복', 'corps'),             # 해군 제독 검은 제복: 칠흑에 흰 띠
     '9970018': ('helmet', '2803037', '멧돼지 탈', 'boar'),              # 흑호 인형탈: 잿빛 쪽빛 멧돼지 털 (이노스케)
-    '9970019': ('hair', '569', '사스케의 머리', 'blackhair'),           # 삐죽 더벅 머리: 푸른빛 도는 검정
+    '9970019': ('hair', '888', '사스케의 머리', 'blackhair'),           # 그림자 검객 머리: 얼굴 옆으로 내려오는 긴 옆머리, 뒤로 뻗친 머리 (원작 사스케), 푸른빛 도는 검정
     '9970020': ('hair', '501', '나루토의 머리', 'yellowhair'),          # 삐죽 머리: 노랑
     '9970021': ('hair', '870', '이타치의 묶은 머리', 'blackhair'),      # 높게 묶은 머리: 검정
     '9970022': ('hair', '934', '젠이츠의 머리', 'tipped'),              # 바람 뻗친 머리: 노랑, 끝(아래 1/3)은 주황
@@ -435,6 +435,9 @@ def icon_of(src, how):
     return Image.fromarray(recolor(im, RAMPS[how], keep_skin=(how != 'black')))
 
 
+COMPANION = {'hair': ['back'], 'armor': ['aback'], 'shield': ['sback'], 'weapon': ['wback']}
+
+
 def main(www, out):
     assets = os.path.join(www, 'assets')
     ix = json.load(open(os.path.join(assets, 'ycostume', 'index.json'), encoding='utf-8'))
@@ -445,17 +448,22 @@ def main(www, out):
     for nid, (kind, base, name, how) in LOOKS.items():
         n = 0
         for cls, kinds in ix['layers'].items():
-            fi = kinds.get(kind, {}).get('c' + base)
-            if fi is None:
+            if kinds.get(kind, {}).get('c' + base) is None:
                 continue
-            meta = F[fi]
-            im = transform(Image.open(os.path.join(assets, 'yhero2', meta[0])), meta, how)
-            fn = f's/{kind}_{nid}_{cls}.webp'
-            im.save(os.path.join(out, fn), 'WEBP', lossless=True, method=6, quality=100)
-            ent = {'file': fn, 'cols': meta[1], 'cell': [meta[2], meta[3]], 'foot': [meta[4], meta[5]]}
-            if len(meta) > 6 and meta[6]:
-                ent['side'] = meta[6]
-            res['layers'].setdefault(cls, {}).setdefault(kind, {})['c' + nid] = ent
+            # (2026-12-12 사용자 "이누야샤 머리: 앞모습은 단발인데 뒷머리가 안 보임": 바탕 머리 950의 등 뒤 긴 머리는 따로 된 back 레이어였는데
+            #  hair만 옮겨, 앞에선 단발로 보이고 뒷머리는 사라졌다. 바탕이 가진 짝 레이어(머리의 back, 옷의 aback, 방패의 sback, 무기의 wback)도 같은 색으로)
+            for part in [kind] + COMPANION.get(kind, []):
+                fi = kinds.get(part, {}).get('c' + base)
+                if fi is None:
+                    continue
+                meta = F[fi]
+                im = transform(Image.open(os.path.join(assets, 'yhero2', meta[0])), meta, how)
+                fn = f's/{part}_{nid}_{cls}.webp'
+                im.save(os.path.join(out, fn), 'WEBP', lossless=True, method=6, quality=100)
+                ent = {'file': fn, 'cols': meta[1], 'cell': [meta[2], meta[3]], 'foot': [meta[4], meta[5]]}
+                if len(meta) > 6 and meta[6]:
+                    ent['side'] = meta[6]
+                res['layers'].setdefault(cls, {}).setdefault(part, {})['c' + nid] = ent
             n += 1
         ic = os.path.join(assets, 'ycostume', 'i', base + '.png')
         it = {'kind': kind, 'name': name, 'grade': 4, 'set': '콜라보'}

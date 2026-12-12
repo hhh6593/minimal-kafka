@@ -558,7 +558,36 @@ export const YEON_SOUNDS = {
  "skill_r_ult2": "SFX_Thief_4th_03_2",
  "skill_w_charge": "SFX_Warrior_ChargeOrder",
  "skill_p_zone9": "SFX_Shaman_6th_1@0.9",
- "skill_p_saint": "fx_skill_heal_10"
+ "skill_p_saint": "fx_skill_heal_10",
+ // (사용자 2026-12-12 "스킬 효과음도 챙길것": 9차 문파 절기와 x_ 무공 28개가 제 소리 없이 공용 소리만 냈다. 결에 맞는 연 원본, 정파는 낮게 사파는 높게)
+ "skill_w_s9_jung": "SFX_Warrior_5th_2_2@0.95",
+ "skill_w_s9_sa": "SFX_Warrior_6th_1@1.1",
+ "skill_r_s9_jung": "SFX_Thief_5th_3_3@0.95",
+ "skill_r_s9_sa": "SFX_Thief_5th_3_4@1.1",
+ "skill_l_s9_jung": "SFX_Lancer_5th_2@0.92",
+ "skill_l_s9_sa": "SFX_Lancer_F_03_Super@1.1",
+ "skill_rp_s9_jung": "SFX_Reaper_5th_SoulBurst@0.92",
+ "skill_rp_s9_sa": "SFX_Reaper_Cutoff@1.1",
+ "skill_mk_s9_jung": "SFX_Fighter_5th_1@0.92",
+ "skill_mk_s9_sa": "SFX_Fighter_4th_03_2@1.1",
+ "skill_dk_s9_jung": "SFX_Dokkaebi_6th_DokkaebiStorm@0.9",
+ "skill_dk_s9_sa": "SFX_Dokkaebi_5th_Weight_Attack@1.1",
+ "skill_m_s9_jung": "SFX_Shaman_ThunderCloud@0.92",
+ "skill_m_s9_sa": "SFX_Magician_4th_02_2_3@1.1",
+ "skill_p_s9_jung": "SFX_Shaman_6th_1@0.92",
+ "skill_p_s9_sa": "SFX_Warlock_Decay@1.15",
+ "skill_md_s9_jung": "SFX_Celestial_5th_Bagua@0.92",
+ "skill_md_s9_sa": "SFX_Warlock_BloodBat@1.05",
+ "skill_cl_s9_jung": "SFX_Celestial_4th_ThunderDragon@0.95",
+ "skill_cl_s9_sa": "SFX_Celestial_AgoDestruction_Alt@1.08",
+ "skill_a_s9_jung": "SFX_Archer_6th_1@0.92",
+ "skill_a_s9_sa": "SFX_Archer_5th_2@1.1",
+ "skill_x_cheongang": "SFX_Warrior_5th_3@0.9",
+ "skill_x_cheonroe": "SFX_Archer_ThunderCharge",
+ "skill_x_heupseong": "SFX_Celestial_BloodRobbery@0.9",
+ "skill_x_hyeolma": "SFX_Warlock_BoundaryBreak@0.9",
+ "skill_x_geumgang": "SFX_Warrior_Impregnability",
+ "skill_x_cheonma": "SFX_Warlock_ExFrenzy"
 };
 
 // 연's music for the moments the old soundtrack has nothing for.
