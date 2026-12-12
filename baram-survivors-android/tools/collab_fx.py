@@ -741,7 +741,7 @@ def build_all(gear):
     ei = os.path.join(MO, 'earth-impact/x/5')
     st = [gmap(black_to_alpha(png(os.path.join(ei, f)), 3.0), SILVER, True) for f in sorted(os.listdir(ei)) if f.endswith('.png')]
     out['sx_stones'] = fit(st, 220, up=2.0), 70, False, {}
-    # 아미 불광보조의 부처 빛 (Particle Pack light_03, Kenney, CC0): 둥근 빛무리를 금빛으로 물들여, 천천히 돌며 부풀었다 잦아듦
+    # 아미 불광보조의 부처 빛 (Particle Pack light_03, Kenney, CC0): 둥근 빛무리를 금빛으로 물들여, 천천히 돌며 밝아졌다 잦아듦
     # (5x Special Effects 는 출처 페이지 라이선스를 직접 확인하지 못해 쓰지 않음)
     l3 = gmap(black_to_alpha(png(os.path.join(MO, 'kenney-particle/x/PNG/light_03.png')), 1.2), GOLD, True)
     def _glow(i, n=12):
@@ -749,9 +749,9 @@ def build_all(gear):
         c = rot(l3, i * 6)
         im = Image.fromarray(np.clip(c, 0, 255).astype(np.uint8), 'RGBA')
         W = im.width
-        sm = im.resize((max(2, int(W * k)), max(2, int(W * k))), Image.LANCZOS)
+        sm = im.resize((max(2, int(W * 0.9)), max(2, int(W * 0.9))), Image.LANCZOS)  # (크기는 그대로: 칸마다 크기가 바뀌면 맞춤 칸 크기가 첫 칸 기준이라 커짐)
         z = Image.new('RGBA', (W, W)); z.paste(sm, ((W - sm.width) // 2, (W - sm.height) // 2))
-        return alpha(np.asarray(z).astype(np.float32), 0.6 + 0.4 * k)
+        return alpha(np.asarray(z).astype(np.float32), 0.35 + 0.45 * k)
     out['sx_glow'] = fit([_glow(i) for i in range(12)], 150, up=1.0), 70, False, {}
     # 남은 아홉 절기도 제 그림만 (2026-12-12 두 번째 검토: 청룡참 계열·파천권·마력파장·묵혈독·이타치와 겹치던 것):
     # Elemental Weapons (Cethiel, CC0) 의 가는 화살 꼴 칸 (8번) 하나를 눕혀 날림. 오독문 만고독시는 풀빛 그대로, 점창 후예사일은 금빛 해살

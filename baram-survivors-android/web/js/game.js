@@ -15058,7 +15058,7 @@ const SECT_KINDS = {
     const p = G.player, R = st.radius || 2;
     if (!tkNear(p.tx, p.ty, R + 2).length && p.hp >= p.maxHp * 0.9) return 0.4;
     const tx = p.tx, ty = p.ty, life = st.duration || 5, run = G;
-    tkLoopAt(fxSquare(fxid, R * 2 + 1, 'bg'), tx * TILE + TILE / 2, ty * TILE + TILE - 30, life, { alpha: 0.5 });
+    tkLoopAt(fxSquare(fxid, R + 1, 'bg'), tx * TILE + TILE / 2, ty * TILE + TILE - 30, life, { alpha: 0.5 });
     G.buffs.shield = Math.max(G.buffs.shield || 0, G.t + (def.shieldT || 3));
     if (def.fx2) addFx(def.fx2, 0, -26, { follow: true, self: true });
     for (let k = 1; k <= Math.round(life / 0.5); k++) later(k * 0.5, () => {
@@ -15072,7 +15072,7 @@ const SECT_KINDS = {
     const e = tkDensest(st.range, st.radius);
     if (!e) return 0.3;
     const cx = e.tx, cy = e.ty, R = st.radius, life = st.duration || 6, run = G;
-    tkLoopAt(fxSquare(fxid, R * 2 + 1, 'sb'), cx * TILE + TILE / 2, cy * TILE + TILE - 30, life, { alpha: 0.7 });
+    tkLoopAt(fxSquare(fxid, R * 2 + 1, 'sb'), cx * TILE + TILE / 2, cy * TILE + TILE - 30, life, { alpha: 1 });
     if (def.fx2) for (const [dx, dy] of DIRS8) tkLoopAt(fxFit(def.fx2, ONE_TILES, 'sbs'), (cx + dx * (R + 1)) * TILE + TILE / 2, (cy + dy * (R + 1)) * TILE + TILE - 12, life, { alpha: 0.95 });
     for (let k = 0; k < Math.round(life / 0.5); k++) later(0.2 + k * 0.5, () => {
       if (G !== run) return;
@@ -15150,8 +15150,8 @@ const SECT_KINDS = {
       for (const e of tkNear(p.tx, p.ty, 3).slice(0, 3)) {
         // (붉은 실을 단 수놓는 바늘: 가늘고 긴 비침 둘이 겹쳐 꽂힌다)
         const fly = 0.12 + 0.03 * tdist(e, p);
-        sxShoot(fxid, p, e, fly, 0.45, { rotOff: 0, oy: -6 });
-        later(0.04, () => sxShoot(fxid, p, e, fly, 0.4, { rotOff: 0, oy: 6 }));
+        sxShoot(fxid, p, e, fly, 1.0, { rotOff: 0, oy: -6 });
+        later(0.04, () => sxShoot(fxid, p, e, fly, 0.9, { rotOff: 0, oy: 6 }));
         later(fly, () => { if (e.hp <= 0) return; smite(e, st.dmg * 0.15); stuck.set(e, (stuck.get(e) || 0) + 1); });
       }
     });
