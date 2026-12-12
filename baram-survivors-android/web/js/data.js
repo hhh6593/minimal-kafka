@@ -1226,8 +1226,8 @@ for (const [from, into] of Object.entries(AWAKEN)) {
 // 고른 쪽의 무공 둘(3차, 6차)을 익히고, 공적이 쌓이면 계급이 오른다. 무공 그림은 게임에서 쓰지 않던 연 원본.
 export const SIDE_AT = 3;
 export const SIDES = {
-  jung: { name: '정파', short: '정', color: '#d8b040', hall: '무림맹', hp: 0.15, armor: 2, taken: -0.06, aoe: 0.12, single: 0,
-    desc: '체력 +15%, 방어 +2, 받는 피해 -6%, 여럿을 치는 기술 피해 +12%. 주수 계열에 정공 여파(곁의 셋에게 30%, 가끔 기절)',
+  jung: { name: '정파', short: '정', color: '#d8b040', hall: '무림맹', hp: 0.15, armor: 2, taken: -0.06, aoe: 0.2, single: 0,
+    desc: '체력 +15%, 방어 +2, 받는 피해 -6%, 여럿을 치는 기술 피해 +20%. 주수 계열에 정공 여파(곁의 셋에게 30%, 가끔 기절)',
     feel: '정도를 걷는 무림의 협객들. 몸이 단단하고 여럿을 상대하는 데 강하다',
     ranks: [['무명소졸', 0], ['정파 문도', 20], ['협객', 60], ['대협', 150], ['무림맹 장로', 350], ['무림맹주', 800]] },
   sa: { name: '사파', short: '사', color: '#c03030', hall: '사도련', hp: -0.08, dmg: 0.1, crit: 0.05, leech: 0.004, aoe: 0, single: 0.15, big: 0.2,
@@ -3407,7 +3407,7 @@ export const SIDE_DERIVE = {
 export const DERIVE_TINT = { jung: 'sepia(1) saturate(3) hue-rotate(5deg) brightness(1.2)', sa: 'sepia(1) saturate(6) hue-rotate(-45deg) brightness(0.85)' };
 export const DERIVE_K = {
   jung: { dmg: 1.05, cd: 1, stun: 0.25, stunSec: 0.6, rider: 2 },
-  sa: { dmg: 1.5, cd: 0.9, hpCost: 0.015, rider: 2, leech: 0.03 },
+  sa: { dmg: 1.3, cd: 0.9, hpCost: 0.015, rider: 2, leech: 0.03 }, // (2026-12-12 실측: ×1.5면 떼에서도 정파와 같아 사파가 어디서나 앞섬)
 };
 const DERIVE_TIERS = [4, 6, 9];
 export const DERIVED = {}; // 파생 id → { base, side, tier }

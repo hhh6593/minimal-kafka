@@ -8031,9 +8031,9 @@ function recommendIds(cls) {
   return ids;
 }
 /** 기술의 값 (자동 추천과 임시 칸). 실측표(worth.js SKILL_WORTH: 같은 레벨 32, 8단, 같은 장비로 몬스터 떼 24와 허수아비 보스에 20초씩
- *  홀로 쳐 본 초당 피해, 진영별)가 있으면 그것: 진영 없음은 떼와 보스를 반씩, 정파는 떼 0.65, 사파는 보스 0.65 (2026-12-12: 데이터로
+ *  홀로 쳐 본 초당 피해, 진영별)가 있으면 그것: 진영 없음은 떼와 보스를 반씩, 정파는 떼 0.6, 사파는 보스 0.6 (2026-12-12: 데이터로
  *  어림한 값이 비검술처럼 실제 피해의 절반을 내는 기술을 낮게 쳐 사파 배치에서 빠졌다). 표에 없으면 어림값(skillGuess)을 그 직업 표의 눈금에 맞춰. */
-const WORTH_W = { '': [0.5, 0.5], jung: [0.65, 0.35], sa: [0.35, 0.65] };
+const WORTH_W = { '': [0.5, 0.5], jung: [0.6, 0.4], sa: [0.4, 0.6] };
 const worthScale = new Map();
 function skillVal(cls, id) {
   const d = SKILLS[id];
@@ -21633,7 +21633,7 @@ function openSideCompare(cls0) {
     }
   };
   const recCol = k => { const ids = recFor(k), other = recFor(k === 'jung' ? 'sa' : 'jung');
-    return ids.map((id, i) => { const d = SKILLS[id], mark = d.derive ? ` <u style="background:${SIDES[k].color}">파생</u>` : d.side ? ` <u style="background:${SIDES[k].color}">무공</u>` : !other.includes(id) ? ` <u style="background:#666">${SIDES[k].name}만</u>` : '';
+    return ids.map((id, i) => { const d = SKILLS[id], mark = d.derive ? ` <u style="background:${SIDES[k].color}">파생</u>` : d.side ? ` <u style="background:${SIDES[k].color}">무공</u>` : !other.includes(id) ? ` <u style="background:#666">${SIDES[k].name} 전용</u>` : '';
       return `${i + 1}. ${d.name}${mark}`; }).join('<br>'); };
   const J = col('jung'), A = col('sa');
   J.rec = recCol('jung'); A.rec = recCol('sa');

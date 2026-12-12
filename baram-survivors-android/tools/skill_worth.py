@@ -5,26 +5,32 @@
 허수아비 보스(죽지 않음) 20초, 몬스터 떼 24(체력 ×4, 매초 채움) 20초를 쳐서 기술마다 준 피해(G.dealt.byB / by)를 잰다.
 한 줄 JSON씩: {cls, side, bby, bT, cby, cT, kit}. (scratchpad의 fx2.js가 그 측정기)
 
-사용: python3 tools/skill_worth.py worth.txt > web/js/worth.js
+사용: python3 tools/skill_worth.py worth.txt [kit.txt ...] > web/js/worth.js
+둘째 파일부터는 자동 추천 열두 칸 그대로 친 측정: 합격(이중공격+백호참 같은 짝)과 특성처럼 다른 기술과 어울려 나는 피해가 있어,
+열두 칸 안에서 잰 값이 있으면 홀로 잰 값보다 그것을 쓴다 (이중공격: 홀로 초당 256, 열두 칸 안에서 1600).
 """
 import json, sys, statistics as st
 
 CLS = ['warrior', 'rogue', 'mage', 'poet', 'archer', 'lancer', 'monk', 'magus', 'celestial', 'dokkaebi', 'reaper']
 acc = {}  # (side, cls, id) -> [crowd dps list, boss dps list]
-for line in open(sys.argv[1]):
+kitacc = {}
+for fi, fn in enumerate(sys.argv[1:]):
+  for line in open(fn):
     try:
         j = json.loads(line)
     except ValueError:
         continue
-    if j.get('dead') or j.get('errs'):
+    if j.get('dead') or j.get('errs') or 'cby' not in j:
         continue
     side = '' if j['side'] == '-' else j['side']
     c = CLS[j['cls']]
     ids = [x.split(':')[0] for x in j['kit'].split()]
     for i in ids:
-        a = acc.setdefault((side, c, i), [[], []])
+        a = (acc if fi == 0 else kitacc).setdefault((side, c, i), [[], []])
         a[0].append((j['cby'] or {}).get(i, 0) / max(1, j['cT']))
         a[1].append((j['bby'] or {}).get(i, 0) / max(1, j['bT']))
+for k, v in kitacc.items():
+    acc[k] = v  # 열두 칸 안의 값이 먼저
 out = {}
 for (side, c, i), (cr, bo) in sorted(acc.items()):
     if max(st.mean(cr), st.mean(bo)) < 5:  # (허수아비 앞에서 못 쓰는 기술(돌진 등): 표에서 빼고 어림값으로)
