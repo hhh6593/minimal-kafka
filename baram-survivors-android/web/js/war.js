@@ -506,9 +506,9 @@ function injectUi() {
   body:not(.war) #war-call-btn { display: none; }
   .jaeng-cmd { font: 700 11px G11, monospace; padding: 2px 5px; color: #f4e2c0; background: #2a1030; border: 2px solid rgb(176,90,255); }
   .jaeng-cmd.cool { opacity: 0.45; }
-  #jaeng-cmds { position: fixed; right: calc(env(safe-area-inset-right) + 4px); top: 34%; z-index: 30; display: flex; flex-direction: column; gap: 3px; }
+  #jaeng-cmds { position: fixed; right: calc(env(safe-area-inset-right) + 4px); top: 34%; z-index: 30; display: grid; grid-template-columns: repeat(2, auto); gap: 3px; } /* (탈출 넷째 키: 2×2, 세로 넷은 현황에 겹침) */
   body:not(.jaeng) #jaeng-cmds { display: none; }
-  #war-tac { position: fixed; right: calc(env(safe-area-inset-right) + 4px); top: 44%; z-index: 30; display: flex; flex-direction: column; gap: 3px; }
+  #war-tac { position: fixed; right: calc(env(safe-area-inset-right) + 4px); top: 44%; z-index: 30; display: grid; grid-template-columns: repeat(2, auto); gap: 3px; } /* (탈출 넷째 키: 2×2, 세로 넷은 현황에 겹침) */
   body.jaeng #war-tac { top: 34%; right: calc(env(safe-area-inset-right) + 62px); }
   #war-tac[hidden], body:not(.war) #war-tac { display: none; }
   /* (UI 점검 2026-11-28) On a low phone the column stays above 현황·모여 (at 44% of 360px its 후퇴 sat on 모여);
@@ -3989,6 +3989,24 @@ function heroRise(W) {
 /** 회생술 (league.js) takes its seconds off every rise, the hero's too, down to this. */
 const RISE_MIN = 1.5;
 
+// (2차 개편 PK, 2026-12-13: a hero fallen to three at once never saw it coming and none of its own came: now a warning and a
+//  call — the nearest 방패 of ours takes one of them off it (taunt), the nearest 치유사 comes to it.)
+const FOCUS_WARN = { n: 3, r: 7, every: 10, help: 12 };
+function focusWarn(W) {
+  const G = A.G(), h = W.hero;
+  if (G.dead || W.raid || W.muhan || G.t < (W.focusWarnT || 0)) return;
+  const on = [];
+  for (const t of teamsOf(W)) if (t !== 0) for (const e of W.alive[t]) if (e.target === h && !e.troop && !e.cmdr && d2(e, h) <= FOCUS_WARN.r) on.push(e);
+  if (on.length < FOCUS_WARN.n) return;
+  W.focusWarnT = G.t + FOCUS_WARN.every;
+  A.banner(`점사 경고! 적 ${on.length}명이 나를 노린다 (탈출, 후퇴)`);
+  A.floatText(G.player.x, G.player.y - 96, '점사 주의!', '#ff6a5a', true);
+  const mine = W.alive[0].filter(b => !b.hero && !b.troop && !b.cmdr && b.cls && d2(b, h) <= FOCUS_WARN.help);
+  const tank = mine.filter(b => b.role === 'tank').sort((a, b) => d2(a, h) - d2(b, h))[0];
+  const heal = mine.filter(b => b.role === 'healer').sort((a, b) => d2(a, h) - d2(b, h))[0];
+  if (tank) { const e = on[0]; tank.target = e; tank.tWhy = 'peel'; tank.retargetT = G.t + 4; e.taunt = { by: tank, until: G.t + 3 }; chat(W, tank, 'peelHero', ['제가 받을게요! 빠지세요!', '이쪽 봐라!', '영웅님 뒤로!'], { every: 6, must: true }); }
+  if (heal) { heal.dest = [h.tx, h.ty]; chat(W, heal, 'healHero', ['힐 갑니다 버티세요!', '피 채워드릴게요!'], { every: 6, p: 0.8 }); }
+}
 /** Four times a second (and the hero's rise each frame): 최후의 1분, 복수 대상, 결투, the HUD's line. */
 function pkTick(W) {
   const P = W.pk, G = A.G();
@@ -3997,6 +4015,7 @@ function pkTick(W) {
   else if (P.wasDead) { P.wasDead = false; pkHeroUp(W); }
   if (G.t < P.tick) return;
   P.tick = G.t + 0.25;
+  focusWarn(W);
   // (통합 대항전 has its own last minute: GRAND.finalAt, the altar's points ×2)
   if (!P.final && !W.grand && W.left <= PK.finalAt && W.t > 90 && !(W.mode === 'escort' && W.round === 1)) {
     P.final = true;
@@ -5823,7 +5842,10 @@ const TACTICS = {
   focus: { name: '집중', cd: 8, sec: 8, k: 1.5, r: 12, tip: '내 곁의 적 하나(치유사, 약한 적, 대장 우선)를 주변 12칸 아군 모두가 8초 동안 노린다 (그 적에게 피해 +50%)' },
   surge: { name: '총공격', cd: 30, sec: 12, k: 1.35, taken: 0.75, speed: 1.2, r: 12, tip: '내 주변 12칸 아군: 12초 동안 공격 +35%, 받는 피해 −25%, 이동 +20%' },
   regroup: { name: '후퇴', cd: 40, sec: 8, taken: 0.65, mend: 0.04, r: 14, tip: '내 주변 14칸 아군이 우리 쪽으로 물러나 8초 동안 받는 피해 −35%, 초당 체력 4% 회복' },
+  // (2차 개편 PK, 2026-12-13: a hold chained on the hero was waited out; PK games give one key that breaks it)
+  escape: { name: '탈출', cd: 40, sec: 2, r: 0, tip: '기절, 마비, 빙결, 둔화를 바로 풀고 2초 동안 상태이상에 걸리지 않는다' },
 };
+const ESCAPE_STS = ['stun', 'para', 'freeze', 'slow', 'silence'];
 function tacOf(W) { return W.tac || (W.tac = { at: {}, focus: null, surge: null, regroup: null, log: [], uiT: 0 }); }
 function tacWait(W, kind) { const T = tacOf(W), at = T.at[kind]; return at === undefined ? 0 : Math.max(0, TACTICS[kind].cd * (1 - gk(W, 'tactic')) - (A.G().t - at)); }
 /** A guild's 문파 기술 (ours: league.js guildK, read at the war's start: W.gk; the others': foeGuildK by our 경지, W.gkT). */
@@ -5849,6 +5871,19 @@ function warTactic(kind) {
   if (!W || W.raid || W.over || !def || G.dead || (W.countdown || 0) > 1 || W.aiOnly) return false;
   if (tacWait(W, kind) > 0) return false;
   const T = tacOf(W), p = G.player, now = G.t;
+  if (kind === 'escape') {
+    const held = ESCAPE_STS.filter(k => p.sts && p.sts[k] && p.sts[k].until > now);
+    if (!held.length) { A.say('[전술] 탈출: 걸린 상태이상이 없습니다', 'warn'); return false; }
+    for (const k of held) delete p.sts[k];
+    W.heroHoldImm = Math.max(W.heroHoldImm || 0, now + def.sec);
+    W.escapeT = now + def.sec;
+    T.at[kind] = now;
+    A.floatText(p.x, p.y - 78, '탈출!', '#9ad8ff', true);
+    A.say('[전술] 탈출: 상태이상을 풀었습니다', 'party');
+    if (W.diag) (W.diag.tac = W.diag.tac || {})[kind] = (W.diag.tac[kind] || 0) + 1;
+    tacKeys(W, true);
+    return true;
+  }
   const who = new Set(W.alive[0].filter(b => !b.troop && !b.gate && !b.cmdr && !b.dead && hypot(b.tx - p.tx, b.ty - p.ty) <= def.r));
   let text, what;
   if (kind === 'focus') {
@@ -7197,6 +7232,7 @@ function afflict(W, src, t, kind, sec) {
   if (!t || !src) return false;
   if (t.hero) {
     if (G.dead) return false;
+    if (G.t < (W.escapeT || 0) && (ESCAPE_STS.includes(kind) || kind === 'root')) return false; // (탈출's 2 s)
     if (kind === 'stun' || kind === 'root') {
       if (G.t < (W.heroHoldImm || 0)) return false;
       W.heroHoldImm = G.t + (kind === 'root' ? 1.2 : 0.8) + Math.max(TOP.immMin, WAR_FAIR.holdImm / topK(W));
@@ -7498,7 +7534,7 @@ function bindHero(W, b) {
   const G = A.G();
   if (G.dead || G.t < (W.heroHoldImm || 0)) return false;
   W.heroHoldImm = G.t + 0.8 + Math.max(TOP.immMin, WAR_FAIR.holdImm / topK(W));
-  A.heroStatus('stun', b);
+  if (A.G().t >= (W.escapeT || 0)) A.heroStatus('stun', b);
   shout(W, b, '묶기');
   return true;
 }

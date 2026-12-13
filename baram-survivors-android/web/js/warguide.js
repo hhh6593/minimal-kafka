@@ -55,7 +55,7 @@ export const GUIDE_MODES = {
 export const GUIDE_BASIC = [
   { t: '지휘 선택', x: i => (i.mode === 'grand' ? '1분마다 위에 지휘 창이 뜹니다. 고르면 문파가 1분 동안 그대로 움직입니다.' : '1분마다 위에 지휘 창이 뜹니다. 돌격, 수비, 우회, 집결 가운데 하나를 고르세요.'),
     at: i => (i.mode === 'grand' ? '#grand-cmd||#grand-phase' : undefined) },
-  { t: '전술', x: '집중은 곁의 적 하나를 다 함께, 총공격은 잠시 강하게, 후퇴는 물러나 회복.', at: '#war-tac' },
+  { t: '전술', x: '집중은 곁의 적 하나를 다 함께, 총공격은 잠시 강하게, 후퇴는 물러나 회복, 탈출은 기절과 빙결을 바로 푼다.', at: '#war-tac' },
   { t: '현황과 모여, 다시 보기', x: '현황은 문파원 상태, 모여는 곁의 아군을 부릅니다. 안내는 메뉴에서 다시 볼 수 있습니다.', at: ['#war-sb-btn', '#war-call-btn'] },
 ];
 // (kept for the 가이드 보기 key: every step of a war at once, GUIDE_BASIC with them)
