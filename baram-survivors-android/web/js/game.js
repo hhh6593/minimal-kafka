@@ -3197,15 +3197,19 @@ function fireSig(S, t) {
       addFx('k_mk_pointlight', rx, ry, { ...o, scale: 0.6, tint: T_GOLD, delay: 0.3 });
       later(0.3, () => { G.shake = Math.max(G.shake || 0, 0.3); });
     }
-    else if (S.draw === 'sun') { // (해의 호흡 십삼의 형: 2026-12-13 사용자 "렌고쿠가 더 멋있는데 요리이치도 더 찾아봐" — 렌고쿠의 한 줄 불꽃 용과 달리
-      //  둘레 전체: 발밑에 금빛 불꽃 고리(k_v_l_annihil_l, 해무리)가 크게 돌고, 열두 형의 불꽃 초승달(k_cl_acumen)이 그 고리를 따라 차례로 베고,
-      //  마지막에 날개 펼친 금빛 불기둥(k_cl_crowfire)이 해가 솟듯 몸에서 치솟음. 셋 다 다른 기술이 쓰지 않는 그림. 맞은 적엔 해의 불씨(아래 dot))
+    else if (S.draw === 'sun') { // (해의 호흡 십삼의 형: 2026-12-13 사용자 "렌고쿠가 더 멋있는데 요리이치도 더 찾아봐", "불기둥은 주작 같아 안 어울림, 해의 호흡은 용"
+      //  — 원작 칠의 형 일훈의 용 두무처럼: 발밑에 금빛 해무리 고리(k_v_l_annihil_l)가 돌고, 열두 형의 불꽃 초승달(k_cl_acumen)이 그 고리를 따라 베는 사이
+      //  불꽃 용 머리(k_l_firedragon의 앞 불꽃 부분만, 뒤의 검은 연기는 자름)가 둘레 세 곳에서 차례로 고개를 들고, 마지막에 몸 위로 큰 용 머리.
+      //  렌고쿠의 용(k_v_l_firedragon_l: 한 줄로 달려가는 몸통)과는 다른 그림. 맞은 적엔 해의 불씨(아래 dot))
       const T_SUN = 'sepia(1) saturate(5) hue-rotate(-22deg) brightness(1.05)';
       addFx('k_v_l_annihil_l', p.x, p.y - 18, { ...o, scale: R * 2 / 241 * 1.05 });
       addFx('k_v_l_annihil_l', p.x, p.y - 18, { ...o, scale: R * 2 / 241 * 0.7, rot: Math.PI, delay: 0.35 });
       for (let i = 0; i < 12; i++) { const q = ang + i * Math.PI / 6;
         addFx('k_cl_acumen', p.x + Math.cos(q) * R * 0.62, p.y + Math.sin(q) * R * 0.62 - 22, { ...o, scale: R * 0.75 / 110, rot: q + Math.PI / 2, tint: T_SUN, delay: 0.1 + i * 0.05 }); }
-      addFx('k_cl_crowfire', p.x, p.y - 20, { ...o, anchor: null, scale: 1.0, delay: 0.7 });
+      const dr = { ...o, until: 0.3, fadeOut: 0.12 }; // (가운데로 놓음: 연 그림의 꼭짓점은 그림 위쪽 바깥이라 발밑 아래로 처졌음)
+      [0, 1, 2].forEach(i => { const q = ang + i * 2.1;
+        addFx('k_l_firedragon', p.x + Math.cos(q) * R * 0.55, p.y + Math.sin(q) * R * 0.45 - 40, { ...dr, scale: 1.35, flip: Math.cos(q) < 0, delay: 0.15 + i * 0.18 }); });
+      addFx('k_l_firedragon', p.x, p.y - 60, { ...dr, scale: 2.2, until: 0.4, delay: 0.72 });
       later(0.75, () => { G.shake = Math.max(G.shake || 0, 0.5); });
     }
     else if (S.draw === 'moon') { // (월의 호흡 월홍 편할월: 2026-12-13 사용자 "저 초승달모양 색바꿔서 코쿠시보에 쓰면 좋을거 같은데" — 매끈한 초승달(cs_getsuga)을
@@ -27280,7 +27284,8 @@ function addFx(id, x, y, o = {}) {
   // 연's 신수 각인 pictures open on four frames of a pure white shape (280 ms): started past them,
   // faded in instead (a white pop the size of the beast, seen at every 현무·청룡·주작 격).
   const skip = FX_LEAD[id] || 0;
-  G.fxs.push({ uid: ++fxUid, id, x, y, t: skip - (o.delay || 0), life, scale: o.scale || 1, rot: o.rot || 0,
+  // (o.until: only the first seconds of a picture, faded out over o.fadeOut — 해의 호흡의 용 머리: 연 k_l_firedragon은 뒤가 검은 연기라 앞의 불꽃 용 머리만)
+  G.fxs.push({ uid: ++fxUid, id, x, y, t: skip - (o.delay || 0), life: o.until ? Math.min(life, skip + o.until) : life, fadeOut: o.fadeOut, scale: o.scale || 1, rot: o.rot || 0,
     follow: o.follow, anchor: o.anchor || 'center', big: area > 120000, mv: o.mv, flip: o.flip, tint: o.tint, skip, fadeIn: skip ? 0.2 : 0,
     alpha: o.alpha, on: o.on, path: o.mv && o.path, mech: o.mech, solid: o.solid }); // (o.solid: 진하게 — drawFx; o.alpha: an AI fighter's picture, see-through: war.js aiAlpha)
   // (o.path: 투사체 성격 — the way a flying picture goes, flyAt)
