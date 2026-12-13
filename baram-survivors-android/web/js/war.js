@@ -130,7 +130,7 @@ export const WARS = {
   },
   hyeonmu: {
     id: 'hyeonmu', name: '현무전', mode: 'siege', title: '수성과 공성', mat: 'sinsu_hyeonmu', sinsu: '현무', art: 'ui_sinsu_castlebattle_03', pic: 'ui_img_sinsu_2',
-    desc: '현무성 남문. 공성은 5분 안에 성문을 부수고 수성대장을 쓰러뜨려야 하고, 수성은 끝까지 버티면 이긴다.',
+    desc: '현무성 남문. 공성은 5분 안에 성문을 부수면 이기고, 수성대장까지 쓰러뜨리면 그 자리에서 이긴다. 수성은 끝까지 성문을 지키면 이긴다.',
     time: 300, gate: { x0: 38, x1: 41, y0: 22, y1: 25 }, inside: [40, 1], outside: [40, 44], cmdIn: [40, 7], cmdOut: [40, 46],
     // 쪽문: the defence's own way out through the castle's wall (rows 24~25), under the inner wall's gaps (x 28~29, 50~51; the field cut wider 2026-11-28: everything 14 tiles east).
     posterns: [[29, 24], [29, 25], [50, 24], [50, 25]],
@@ -1008,7 +1008,7 @@ function mkCommanders(W) {
     const unit = A.M().yunit && A.M().yunit[units[team]] ? units[team] : null;
     const c = {
       war: true, cmdr: true, id: W.nextId++, team, role: 'tank', cls: null, unit, name: `${W.teams[team].name} 진영대장`, lv: 50, pw: team === 1 ? W.foeK : 1,
-      maxHp: W.refHp * (W.mode === 'commander' ? 10 : W.mode === 'siege' ? 28 : 20), hp: 0, x: 0, y: 0, tx: 0, ty: 0, fx: 0, fy: 0, mt: 0, dur: 0.4, moving: false, phase: 0,
+      maxHp: W.refHp * (W.mode === 'commander' ? CMD_HP : W.mode === 'siege' ? 28 : 20), hp: 0, x: 0, y: 0, tx: 0, ty: 0, fx: 0, fy: 0, mt: 0, dur: 0.4, moving: false, phase: 0,
       face: 1, mdx: 0, mdy: 1, fdx: 0, fdy: 1, walkT: 0, pose: null, poseT: 0, flash: 0, stun: 0, slow: 0, curse: 0, st: null,
       m: { h: 96, area: 9000, id: unit || 'c' }, scale: 1.25, cd: { a: 1, b: 3, c: 6, d: 9, e: 4, r: 0 }, thinkT: 0, target: null, dest: null,
       stats: blankStats(), hitBy: new Map(), dmgIn: [], shield: 0, speed: 55, dead: false, respawnAt: 0, home: snap(W, ...at[team]), quietT: 0,
@@ -1239,7 +1239,7 @@ export const War = {
     // (무한장: × the hero's 공격 buffs as they stand now, muhanBuffK — the same rule as a fighter's powK on its blows)
     const target = (W.muhan ? muhanBuffK() : W.raid ? 1 : warBuffK()) * W.U * 2.6 * clamp(W.heroPw || 1, 0.4, 2.4) * (1 + Math.min(WAR_FAIR.lvlMax, WAR_FAIR.lvlK * Math.max(0, G.player.lvl - W.startLvl))) * (W.role === 'dps' ? W.heroDmgK : 1) * (W.jaeng ? JAENG.heroK : 1);
     // (지존의 무게 2026-12-06: × WEAK_HIT on a fighter weaker than the hero, heroWeakK)
-    const out = (rate > target ? dmg * target / rate : dmg) * (W.sbuff ? shrineK(W, W.hero, e) : 1) * heroWeakK(W, e);
+    const out = (rate > target ? dmg * target / rate : dmg) * (W.sbuff ? shrineK(W, W.hero, e) : 1) * heroWeakK(W, e) * (e && e.cmdr && W.mode === 'commander' ? CMD_HERO_K : 1);
     if (!W.jaeng) return out;
     // 「쟁」: the guild's 역습 and the seals' gift count for the hero too; a hero away barely scratches.
     const j = out * (e && e.kind === 'boss' ? jaengBossK(W, 0) : W.comeback[0]) * (afk() ? JAENG.afkK : 1);
@@ -1521,7 +1521,8 @@ function tickBody(W, b, dt) {
   for (const k in b.cd) b.cd[k] -= dt;
   // Health back slowly; quickly at the camp.
   const home = W.teams[b.team].spawn, atBase = Math.abs(b.tx - home[0]) + Math.abs(b.ty - home[1]) <= 4;
-  b.hp = Math.min(b.maxHp, b.hp + b.maxHp * (atBase ? 0.08 : 0.006) * dt);
+  // (not the 진영대장: 0.6%/s gave it back a 3% fall in two minutes while struck; it mends only out of a fight, thinkCmdr)
+  if (!b.cmdr) b.hp = Math.min(b.maxHp, b.hp + b.maxHp * (atBase ? 0.08 : 0.006) * dt);
   // (A raid's healers mend all the while: their mana comes back faster, or the raid's healing fell short.)
   if (b.mp < 1) b.mp = Math.min(1, b.mp + (atBase ? 0.1 : W.raid ? 0.06 : 0.022) * dt);
   if (W.diag && !W.raid && b.team === 0 && !b.troop && !b.cmdr) {
@@ -2150,6 +2151,11 @@ function nearestG(W, g, b, r) {
  * hero's spells touched turned on the hero (one in seven of its hits, and a hero's spells hit
  * many times a second): the whole enemy guild ended up on the hero.
  */
+// 현무전 돌파 (2026-12-13 2차 점검 "현무전 공격 측이 이길 수 없음"): 성문이 무너지면 모든 분대가 수성대장을 노려도, 길드원은
+// 늘 눈앞의 수성 측과 맞붙어 성문 앞에 묶였다 (수성대장 곁 0명, 체력 100% 그대로 판 끝). 성문을 넘어 수성대장 SIEGE_DIVE 칸
+// 안에 든 공격 측은 그를 먼저 친다 — PK 게임의 공성처럼 문이 뚫리면 대장에게 몰린다.
+const SIEGE_DIVE = 6;
+const CMD_DIVE = 3;
 function pickFoe(W, b, r) {
   const G = A.G();
   let best = null, bs = 1e9;
@@ -2217,6 +2223,19 @@ function heroMark(W) {
   return Math.max(W.markK, JAENG.heroMark * WAR_FAIR.mark) + lead;
 }
 function hpk(b) { return b.hp / b.maxHp; }
+// (백호전 진영 돌파, 2026-12-13: over 300 s no push came within 12 tiles of a 진영대장 — its side rose 9 tiles off it every 3~8 s —
+//  and every war ended on kills. Now while CMD_BREACH.n foes stand within CMD_BREACH.r of it, its fallen lie CMD_BREACH.sec longer.)
+const CMD_BREACH = { n: 4, r: 7, sec: 6 };
+// (the hero beside a 진영대장 for 25 s took 2% off it — 13854, ten fighters' life — : none could ever fall. Now seven, and the
+//  hero's blows on it count CMD_HERO_K: a push the hero leads can end the war, as the 백호전's line says)
+const CMD_HP = 7, CMD_HERO_K = 2.5;
+function cmdBreach(W, team) {
+  const c = W.teams[team] && W.teams[team].cmd;
+  if (!alive(c)) return 0;
+  let n = 0;
+  for (const e of W.alive[1 - team] || []) if (!e.troop && Math.hypot(e.tx - c.tx, e.ty - c.ty) <= CMD_BREACH.r && ++n >= CMD_BREACH.n) return CMD_BREACH.sec;
+  return 0;
+}
 function alive(t) { return t && !t.dead && t.hp > 0 && !(t.gate && A.G().war.gateDown); }
 /** Gone 투명: the hero under its buff, or a fighter of the 도적 in its 잠행 — not to be chosen. */
 function unseenHid(e) { const G = A.G(); return e.hidden > G.t || (e.hero && G.buffs.stealth > G.t); }
@@ -2300,7 +2319,21 @@ function think(W, b) {
   }
   // An assault: the objective first once it is near (the 진영대장 does not wait its turn).
   let why = t ? 'peel' : '';
-  if (!t && order.kind === 'assault' && alive(order.obj) && d2(b, order.obj) < 12 && (b.role !== 'tank' || !nearest(W, b, 2))) { t = order.obj; why = 'obj'; }
+  if (!t && order.kind === 'assault' && alive(order.obj) && d2(b, order.obj) < (W.mode === 'commander' ? 18 : 12) && (b.role !== 'tank' || !nearest(W, b, 2))) { t = order.obj; why = 'obj'; }
+  // (백호전 대장 점사, 2026-12-13: six of ours beside a 3% 진영대장 struck the fighters round it and never it, and it stood up
+  //  to full. Now the near ones go for it (CMD_DIVE tiles, half of them twice as far), and the whole field once it is low.)
+  if (!t && W.mode === 'commander' && b.role !== 'healer' && b.team < 2) {
+    const ec = W.teams[1 - b.team].cmd;
+    if (alive(ec)) {
+      const d = Math.hypot(ec.tx - b.tx, ec.ty - b.ty);
+      if (d <= (b.id % 2 ? CMD_DIVE * 2 : CMD_DIVE) || (hpk(ec) < 0.4 && d <= 9)) { t = ec; why = 'obj'; }
+    }
+  }
+  // (현무전 돌파 SIEGE_DIVE: 문이 뚫리면 수성대장 곁의 공격 측은 그를 먼저)
+  if (!t && W.mode === 'siege' && W.gateDown && b.team === W.attacker && b.role !== 'healer') {
+    const dc = W.teams[1 - W.attacker].cmd;
+    if (alive(dc) && Math.hypot(dc.tx - b.tx, dc.ty - b.ty) <= (b.id % 2 ? SIEGE_DIVE : SIEGE_DIVE * 2 + 1)) { t = dc; why = 'obj'; }
+  }
   // 공성: the squads sent to the gate strike it once they stand before it (their blades and casters; the tank and the
   // healer keep the defenders off them). Struck only when it was the one meant (aiCast), it was left standing while
   // the crowd before it fought on: the gate held to the end in every war (balance runs).
@@ -2317,7 +2350,9 @@ function think(W, b) {
   if (!t && b.target && alive(b.target) && !unseenHid(b.target) && d2(b, b.target) < 9 && G.t < (b.retargetT || 0)) { t = b.target; why = b.tWhy || 'held'; }
   if (!t && sq.target && alive(sq.target) && !unseenHid(sq.target) && d2(b, sq.target) < 9) { t = sq.target; why = 'squad'; }
   if (t && duelOff(b, t)) t = null; // (PK 결투: another's 1:1 is left be)
-  if (!t) { t = pickFoe(W, b, b.role === 'tank' ? 6 : 7); why = 'pick'; }
+  // (백호전 돌격: it was drawn into every fight within 7 tiles on its way and no push came within 12 of the 대장)
+  const rush = W.mode === 'commander' && order.kind === 'assault' && alive(order.obj);
+  if (!t) { t = pickFoe(W, b, rush ? 3 : b.role === 'tank' ? 6 : 7); why = 'pick'; }
   // The objective's own target: the gate, the commander, the cart's defenders.
   if (!t && order.obj && alive(order.obj) && order.obj.team !== b.team) { t = order.obj; why = 'order'; }
   b.tWhy = why;
@@ -2769,7 +2804,12 @@ function thinkCmdr(W, b) {
     const t = nearest(W, b, 5);
     b.dest = t && Math.abs(t.tx - b.home[0]) + Math.abs(t.ty - b.home[1]) < 4 ? [t.tx, t.ty]
       : (Math.abs(b.tx - b.home[0]) + Math.abs(b.ty - b.home[1]) > 0 ? b.home : null);
-    if (G.t - b.quietT > 5 && G.t - (b.lastHitT || -9) > 6) b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.0015);
+    // (it came back to full while foes stood round it unstruck, and from 3% in a minute: now only with none within 8 tiles for
+    //  10 s, and up to half what it lost — a 대장 worn down stays worn)
+    b.lowHp = Math.min(b.lowHp ?? b.maxHp, b.hp);
+    const top = b.maxHp - (b.maxHp - b.lowHp) * 0.5;
+    if (enemiesNear(W, b, 8).length) b.quietT = G.t;
+    else if (G.t - b.quietT > 10 && G.t - (b.lastHitT || -9) > 10 && b.hp < top) b.hp = Math.min(top, b.hp + b.maxHp * 0.0015);
   }
 }
 
@@ -3329,7 +3369,9 @@ function heroCutTrack(W, asked, took) {
   if (q.asked < 0.05 * p.maxHp) return;
   const r = q.took / q.asked, st = p.style || {};
   const keep = WAR_FAIR.cut + Math.min(STYLE_CUT.max, (st.tank || 0) * STYLE_CUT.tank + (st.dodge || 0) * STYLE_CUT.dodge);
-  W.cutK = clamp((1 - keep) / Math.max(0.02, r), 1, CUT_MAX);
+  // (2026-12-13: both an even and a 방어 kit hit CUT_MAX and died alike at ~40 s in 무한장; the ceiling now shrinks with the
+  //  build's lean too, so a 방어 kit keeps its edge: 방어 5 → ×5.1)
+  W.cutK = clamp((1 - keep) / Math.max(0.02, r), 1, CUT_MAX * (1 - keep) / (1 - WAR_FAIR.cut));
 }
 // (장비의 몫 heroGearK (rel^-0.6) and heroHurtK (+0.35 over the guild's middle), 2026-11-28, gave way to heroWarShare:
 //  the hero's life as an AI's of its 전투력, warrank 2026-11-29.)
@@ -3518,11 +3560,11 @@ function kill(W, f, killer) {
   // (쉼 없는 싸움 2026-12-05: 대항전·「쟁」 every fighter back in RISE.sec — riseOf; the 진영대장 and the guards as before)
   // (PK 손맛: 「쟁」 first — jaengRise was never reached, the 대항전's branch took every 「쟁」 fighter before it)
   const respawnK = W.jaeng && !f.cmdr && !f.troop ? jaengRise(W, f) : !W.raid && !f.cmdr && !f.troop ? riseOf(W, f) : W.raid ? 14 + Math.min(8, W.t / 40) + (G.enraged ? 12 : 0)
-    : (f.cmdr ? 40 : f.troop ? 25 : 7 + Math.min(6, W.t / 60)) + (W.slowRise === f.team ? 5 : 0)
+    : (f.cmdr ? 40 : f.troop ? 25 : 7 + Math.min(6, W.t / 60)) + (W.slowRise === f.team ? (W.mode === 'siege' ? 15 : 5) : 0) /* (현무전 돌파: 문이 뚫린 수성 측은 15초 늦게) */
       // 대장전 is scored in kills: a guild well ahead rises a little slower, one well behind a little
       // sooner (a lead fed itself — fewer foes up, more kills — to 180 : 90 either way).
-      + (W.mode === 'commander' && !f.cmdr && !f.troop ? clamp((W.score[f.team] - W.score[1 - f.team]) / 12, -3, 3) : 0);
-  f.respawnAt = W.mode === 'commander' && f.cmdr ? 0 : G.t + (!W.raid && !f.cmdr && !f.troop ? respawnK : Math.max(3, respawnK - (!W.raid && !f.cmdr ? gk(W, 'rise', f.team) : 0)));
+      + (W.mode === 'commander' && !f.cmdr && !f.troop ? clamp((W.score[f.team] - W.score[1 - f.team]) / 12, -3, 3) + cmdBreach(W, f.team) : 0);
+  f.respawnAt = W.mode === 'commander' && f.cmdr ? 0 : G.t + (!W.raid && !f.cmdr && !f.troop ? Math.max(RISE_MIN, respawnK - gk(W, 'rise', f.team)) /* (회생술: never reached the fighters before) */ : Math.max(3, respawnK - (!W.raid && !f.cmdr ? gk(W, 'rise', f.team) : 0)));
   f.dest = null;
   f.target = null;
   W.ghosts.push({ b: f, tx: f.tx, ty: f.ty, x: f.x, y: f.y, t: G.t, until: f.respawnAt || G.t + 3 });
@@ -3940,10 +3982,12 @@ function deathCost(W, f, per, cap, streak) {
 }
 /** How long the hero lies (대항전·「쟁」): RISE.sec and its 죽음의 값, gentler than the AI's (at most PK.rise.heroCap). */
 function heroRise(W) {
-  if (!W.pk) return RISE.sec;
+  if (!W.pk) return Math.max(RISE_MIN, RISE.sec - gk(W, 'rise', 0));
   const R = PK.rise;
-  return Math.min(R.heroCap, RISE.sec + deathCost(W, W.hero, R.heroPer, R.heroCap, R.heroStreak));
+  return Math.max(RISE_MIN, Math.min(R.heroCap, RISE.sec + deathCost(W, W.hero, R.heroPer, R.heroCap, R.heroStreak)) - gk(W, 'rise', 0));
 }
+/** 회생술 (league.js) takes its seconds off every rise, the hero's too, down to this. */
+const RISE_MIN = 1.5;
 
 /** Four times a second (and the hero's rise each frame): 최후의 1분, 복수 대상, 결투, the HUD's line. */
 function pkTick(W) {
@@ -4520,7 +4564,9 @@ function escort(W, dt) {
 // rather than feed (재집결): the gate fell at its floor, 3:30, and the defence that only fought lost 4 of 4 — balance runs.)
 // (240 → 300, 엔드게임 2026-11-28: the 충차 and the shrines' gifts came on top of the guild's blows — the gate fell at 2:50~3:20
 // and the defence that fought lost 2 of 2; the guild's own blows alone now take five minutes, the ram and the 화약 make the rest.)
-const GATE_SEC = 300;
+// (300 → 200, 2026-12-13 2차 점검 "현무전 공격 측이 이길 수 없음": 판이 300초인데 성문도 300초 — 공격 측 길드가 쉬지 않고 쳐도
+//  판 끝에 성문이 32% 남았고 공격 측은 늘 졌다. 충차·화약을 더하고 3분 남짓에 무너져 수성대장 몫이 남게.)
+const GATE_SEC = 200;
 function siege(W, dt) {
   // The commander of the defence can be reached only once the gate is down.
   const def = 1 - W.attacker, c = W.teams[def].cmd;
@@ -5685,7 +5731,9 @@ function warCommands(W, dt) {
   const C = W.cmds || (W.cmds = { next: 20, ask: null, cur: null, log: [] });
   if ((W.countdown || 0) > 0 || W.over) return;
   if (C.cur && W.t >= C.cur.until) cmdEnd(W, C);
-  if (C.ask && W.t >= C.ask.until) { C.ask = null; cmdPanel(W); A.say('[지휘] 선택이 없어 문파 지휘관이 판단합니다', 'sys'); }
+  // (2026-12-13 2차 점검: "문파 지휘관이 판단합니다" 하고는 아무 지휘도 하지 않아, 고르지 않은 1분 동안 우리 문파만 손을 놓았다 —
+  //  현무전 공성에서 우리 쪽 성문 공격이 판 끝까지 32% 남던 까닭 하나. 이제 지휘관이 정말 고른다: autoCmd)
+  if (C.ask && W.t >= C.ask.until) { C.ask = null; cmdPanel(W); const k = autoCmd(W); if (k && warCommand(k)) A.say(`[지휘] 선택이 없어 문파 지휘관이 「${cmdTable(W)[k].name}」을 골랐습니다`, 'sys'); else A.say('[지휘] 선택이 없어 문파 지휘관이 판단합니다', 'sys'); }
   if (!C.ask && !C.cur && W.t >= C.next && W.left > 25) {
     C.ask = { at: W.t, until: W.t + WAR_COMMAND_PICK };
     C.next = W.t + WAR_COMMAND_EVERY;
@@ -5697,6 +5745,15 @@ function warCommands(W, dt) {
     const n = Math.max(0, Math.ceil(C.ask.until - W.t));
     if (el && el.textContent !== String(n)) el.textContent = n;
   }
+}
+/** What the guild's own commander picks when the hero does not: the push the moment calls for. */
+function autoCmd(W) {
+  const ks = cmdChoices(W).map(([k]) => k), has = k => ks.includes(k);
+  let k = 'charge';
+  if (W.mode === 'siege' && W.attacker !== 0 && !W.gateDown) k = 'flank'; // (수성: 근접만 쪽문으로 나가 막기)
+  else if (W.mode === 'siege' && W.attacker !== 0 && W.gateDown) k = 'hold';
+  else if (W.mode === 'capture' && W.score[0] > W.score[1] + 20) k = 'hold';
+  return has(k) ? k : ks[0];
 }
 function cmdPanel(W) {
   const el = document.getElementById('war-cmd'), C = W.cmds;
@@ -6118,8 +6175,8 @@ function warGoal(W) {
   }
   if (W.mode === 'siege') {
     const att = W.attacker === 0, dc = W.teams[1 - W.attacker].cmd;
-    if (W.gateDown) return att ? `목표: 수성대장(${Math.round(hpk(dc) * 100)}%) 쓰러뜨리기` : `목표: 수성대장(${Math.round(hpk(dc) * 100)}%) 지키기 (본진으로)`;
-    return att ? `목표: 현무 성문 부수기 (${Math.ceil(W.gate.hp / W.gate.maxHp * 100)}%)` : `목표: 성문(${Math.ceil(W.gate.hp / W.gate.maxHp * 100)}%) 지키기. 근접은 쪽문으로 나가 막고 원거리는 문 안에서`;
+    if (W.gateDown) return att ? `목표: 성문 돌파, 이대로 시간이 끝나면 승리. 수성대장(${Math.round(hpk(dc) * 100)}%)을 쓰러뜨리면 바로 승리` : `목표: 성문이 뚫렸다. 수성대장(${Math.round(hpk(dc) * 100)}%)이 쓰러지면 바로 패배`;
+    return att ? `목표: 현무 성문 부수기 (${Math.ceil(W.gate.hp / W.gate.maxHp * 100)}%), 시간 안에 부수면 승리` : `목표: 성문(${Math.ceil(W.gate.hp / W.gate.maxHp * 100)}%) 지키기. 근접은 쪽문으로 나가 막고 원거리는 문 안에서`;
   }
   return '';
 }
@@ -6308,7 +6365,7 @@ function commanderPlan(W, team, set, squads, blob) {
   }
   // The assault: broken (few of ours near their 대장, many of theirs) or too long: back to the middle.
   const near = alive.filter(m => d2(m, theirC) < 8).length, foes = W.alive[1 - team].filter(e => d2(e, theirC) < 8).length;
-  if ((G.t - P.at > 12 && near <= 2 && foes >= 5) || G.t - P.at > 50) {
+  if ((G.t - P.at > 15 && near <= 1 && foes >= 6) || G.t - P.at > 60) {
     P.phase = 'gather';
     P.at = G.t;
     const ld = main.map(q => q.leader).find(l => l && !l.dead && !l.hero);
@@ -7816,7 +7873,10 @@ function checkEnd(W) {
   } else if (W.mode === 'siege') {
     const dc = W.teams[1 - W.attacker].cmd;
     if (dc.dead) { win = W.attacker; why = '수성대장 격파'; }
-    else if (left) { win = 1 - W.attacker; why = W.gateDown ? '수성대장 생존' : '성문 사수'; }
+    // (2026-12-13 "현무전 공격 측이 이길 수 없음": 성문이 무너져도 수성대장은 본진 곁에서 되살아나는 수성 측 뒤라 한 번도 쓰러지지
+    //  않았다 — 공격 측은 성문을 부수고도 늘 졌다. PK 게임의 공성처럼 성문을 부순 채 시간이 끝나면 공성 성공, 수성대장을
+    //  쓰러뜨리면 그 자리에서 끝)
+    else if (left) { win = W.gateDown ? W.attacker : 1 - W.attacker; why = W.gateDown ? '성문 돌파 (공성 성공)' : '성문 사수'; }
   }
   if (win >= 0) finish(W, win, why);
 }
@@ -13627,7 +13687,7 @@ function endgameSetup(W) {
   if (W.rule.cmdHpK && W.mode !== 'siege') for (const t of W.teams) { t.cmd.maxHp *= W.rule.cmdHpK; t.cmd.hp = t.cmd.maxHp; }
   if (W.mode === 'siege') {
     const g = W.gate, from = snap(W, W.def.outside[0], W.def.outside[1] - 2), to = snap(W, g.tx, g.y1 + 2);
-    W.ram = { path: pathCells(W, from, to), i: 0, hp: 0, maxHp: 1, state: 'wait', at: 45, beat: 0, tx: from[0], ty: from[1], x: 0, y: 0, moving: false, hits: 0, k: W.rule.ramK || 1, downs: 0, gateDmg: 0 };
+    W.ram = { path: pathCells(W, from, to), i: 0, hp: 0, maxHp: 1, state: 'wait', at: 30, beat: 0, tx: from[0], ty: from[1], x: 0, y: 0, moving: false, hits: 0, k: W.rule.ramK || 1, downs: 0, gateDmg: 0 };
     ramPos(W);
   }
   A.say(`[이번 주 전장 규칙] ${W.rule.name}, ${W.rule.desc}`, 'sys');
@@ -13654,7 +13714,7 @@ function endgameTick(W, dt) {
   if (W.jaeng || !W.shrine || W.over || (W.countdown || 0) > 0) return;
   for (const t of [0, 1]) {
     const rg = shrineOn(W, t, 'regen');
-    if (rg) for (const b of W.alive[t]) if (!b.gate && !b.hero && b.hp < b.maxHp) b.hp = Math.min(b.maxHp, b.hp + b.maxHp * rg * dt);
+    if (rg) for (const b of W.alive[t]) if (!b.gate && !b.cmdr && !b.hero && b.hp < b.maxHp) b.hp = Math.min(b.maxHp, b.hp + b.maxHp * rg * dt);
   }
   const rg0 = shrineOn(W, 0, 'regen');
   if (rg0 && !G.dead) G.player.hp = Math.min(G.player.maxHp, G.player.hp + G.player.maxHp * rg0 * dt * War.heroHealK());
@@ -13755,6 +13815,7 @@ function ramPos(W) {
   r.tx = Math.round(a[0] + (b[0] - a[0]) * f);
   r.ty = Math.round(a[1] + (b[1] - a[1]) * f);
 }
+const RAM_HIT = 0.035;
 function ramTick(W, dt) {
   const G = A.G(), r = W.ram, att = W.attacker, def = 1 - att;
   if (W.gateDown) { r.state = 'done'; return; }
@@ -13801,14 +13862,15 @@ function ramTick(W, dt) {
   if (r.beat >= 4) {
     r.beat = 0;
     r.hits++;
-    const d = W.gate.maxHp * 0.02 * r.k;
+    // (0.02 → RAM_HIT, 2026-12-13 "현무전 공격 측이 이길 수 없음": 길드원 40 중 성문에 붙는 건 0~5, 충차 12번에 24% — 판 끝에 성문 27~32%)
+    const d = W.gate.maxHp * RAM_HIT * r.k;
     W.gate.hp -= d;
     r.gateDmg += d / W.gate.maxHp;
     W.gate.flash = 0.15;
     if (hypot(G.player.tx - r.tx, G.player.ty - r.ty) < 10) G.shake = Math.max(G.shake || 0, 0.15);
     A.audio().play('war_hit');
     if (r.hits === 1) r.reached = (r.reached || 0) + 1; // (리그 주간 목표 '충차를 성문에 붙이기')
-    if (r.hits === 1) { A.say(`충차가 성문을 들이받습니다! (4초마다 성문 −${(2 * r.k).toFixed(1)}%)`, att === 0 ? 'sys' : 'warn'); moment(W, '충차가 성문을 들이받음', att, { kind: 'ramGate' }); }
+    if (r.hits === 1) { A.say(`충차가 성문을 들이받습니다! (4초마다 성문 −${(RAM_HIT * 100 * r.k).toFixed(1)}%)`, att === 0 ? 'sys' : 'warn'); moment(W, '충차가 성문을 들이받음', att, { kind: 'ramGate' }); }
     if (W.gate.hp <= 0) gateBreak(W, null);
   }
 }
