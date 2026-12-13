@@ -134,11 +134,11 @@ YEON_BASE = {
     'inosuke': (307188, 'warrior'),   # 쌍칼: 입체기동처럼 양손에 옆으로
     'tessaiga': (309171, 'warrior'),  # 큰 송곳니 칼: 참월처럼 등에 비스듬히
     'sasuke': (801810, 'warrior'),    # 이가닌자의 검: 곧고 가는 닌자 칼 (쿠사나기)
-    'sesshomaru': (802534, 'warrior'),  # 마검 : 아포피스: 톱니진 마검 (투귀신)
+    'sesshomaru': (309025, 'warrior'),  # 환두대검: 곧은 양날검을 한 손으로 (투귀신은 곧은 양날검: 아포피스는 옆으로 눕혀 드는 큰 마검, 백의 무사의 장검은 휜 칼에 끈이라 바꿈)
     'miroku': (307110, 'warrior'),    # 진선역봉: 갈고리 머리의 긴 지팡이 (석장)
-    'cheongmyeong': (307118, 'warrior'),  # 염인백화검: 곧은 칼 (매화검)
+    'cheongmyeong': (307118, 'warrior'),  # 염인백화검: 곧은 칼을 드는 동작만 (모양은 collab_px 매화검)
     'jinwoo': (307267, 'warrior'),    # 별모래 단검: 짧은 단검 (카사카의 독니)
-    'dokja': (802560, 'warrior'),     # 백의 무사의 장검: 곧은 장검, 허리에 참 (부러지지 않는 신념)
+    'dokja': (7100252, 'warrior'),    # 사인검: 곧은 장검 (부러지지 않는 신념; 백의 무사의 장검은 휜 칼에 끈이 달려 바꿈)
 }
 # 손에 든 칼을 손잡이 쪽 끝을 축으로 줄이는 것 (2026-12-11 사용자 "나나미껀 무기가 짧고 가벼운 단검같은 포지션": 안시도도 연 크기로는 머리만큼 김)
 YEON_SCALE = {}  # (나나미 안시도 0.7배 → 중식도로 바꿔 원래 크기)
@@ -281,11 +281,15 @@ YEON_DECO = {
     'levi': {'shield': None},
     'inosuke': {'shield': None},
     'tessaiga': {'weapon': None, 'wback': None},
+    **{k: {'weapon': None, 'wback': None} for k in ('sasuke', 'sesshomaru', 'miroku', 'cheongmyeong', 'jinwoo', 'dokja')},
 }
 # 칼을 옆으로 눕혀 드는 콜라보: 칼끝 방향의 아래 기울기 (x 1에 y)
 # 짧은 칼집 조각(등 뒤로 보이는 손잡이 끝 등)도 버리지 않고 남기는 것: 이타치는 여귀검사의 도가 매인 모습을 칸마다 그대로
 # (2026-12-11 사용자 "이타치 무기는 여귀검사 무기처럼 뒤로 매는 모션이길", "귀칼이랑 왜 자꾸 하나로 묶어서" — 귀칼은 손대지 않음)
 KEEP_SHORT = {'itachi'}
+# 기준 길이를 그 줄에서 가장 긴 칸으로 (서기 칸의 칼이 휘두르는 칸보다 짧아 원작 도트로 안 바뀌던 것: 2026-12-13 사스케 등)
+REST_DROP_HUE = {'miroku': (15, 75)}
+ROW_REF = {'sasuke', 'sesshomaru', 'miroku', 'cheongmyeong', 'jinwoo', 'dokja'}
 SIDEWAYS = {'levi': 0.35, 'inosuke': 0.35}
 # 칼을 뽑아 드는 줄(공격)만 칼, 나머지 줄은 칼집에 꽂은 모습(key + '_sheath')으로; 칼집 줄에서 짧은 조각(손잡이 끝 등)은 뺌
 SHEATHED = {k: (6, 7, 8) for k in ('itachi', 'tanjiro', 'zenitsu', 'rengoku', 'shinobu', 'zoro')}
@@ -363,8 +367,8 @@ def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56):
         sheath = key in SHEATHED and (r not in SHEATHED[key] or _reddish(raw[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw], m))
         # (걷기·서기 줄은 예전대로 모두 칼집 — 색으로 가르니 귀칼 칼집이 칼로 바뀌어 짧아짐, 2026-12-11 사용자)
         # (기준 길이: 칼집 줄은 묶음 전체에서 가장 긴 것 — 손잡이 끝 조각은 뺌; 칼 줄은 그 줄에서 가장 긴 것 — 휘두르는 동안 짧아 보이는 칸도 칼로)
-        ref = Lmax if sheath or key not in SHEATHED else max(lens[r, cc] for cc in range(cols)) or 1.0
-        if (rows_on is not None and r not in rows_on) or lens[r, c] < 0.55 * ref:
+        ref = Lmax if sheath or (key not in SHEATHED and key not in ROW_REF) else max(lens[r, cc] for cc in range(cols)) or 1.0
+        if (rows_on is not None and r not in rows_on) or lens[r, c] < (0.3 if key in ROW_REF else 0.55) * ref:
             if key in KEEP_SHORT and sheath:
                 sub[pad:pad + ch, pad:pad + cw] = flat_sheath(rst)
             elif not sheath:
@@ -383,6 +387,11 @@ def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56):
             decorate(blade, key + '_sheath' if sheath else key, anchor, 0.55)
         rest = rst.copy()
         rest[m] = 0
+        if key in REST_DROP_HUE:
+            # (바탕 무기 몸의 남은 조각: 진선역봉의 금빛 갈고리 머리가 따로 떨어진 덩이라 새 고리 옆에 그대로 남았음)
+            h0, h1 = REST_DROP_HUE[key]
+            hh, ss, _ = _hsl(raw[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw, :3].astype(float) / 255)
+            rest[(ss >= 0.25) & (hh >= h0) & (hh < h1)] = 0
         lab, n = ndimage.label(rest[..., 3] > 0, np.ones((3, 3)))
         if n:
             sz = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
@@ -750,8 +759,9 @@ def decorate_sheet(sheet, key, cols, cell, foot, hero_h=46, scale=0.55, pad=0):
 #  참월(시해): 날밑 없음, 검은 끈 감은 가는 자루, 넓은 검은 칼몸(등은 곧고 날 쪽이 불룩, 칼끝은 휘어 올라 뾰족)에 은빛 날, 자루 끝 사슬
 #  철쇄아(변신): 가는 잿빛 손잡이, 날밑 자리의 흰 털 뭉치, 은회색 넓게 휜 송곳니 칼날(날 쪽 밝게, 등 쪽 그늘)
 DRAWN = ('tanjiro', 'zenitsu', 'inosuke', 'zangetsu', 'tessaiga', 'kokusen', 'frieren', 'megumin', 'nanami', 'zoro', 'rengoku', 'shinobu', 'levi', 'itachi', 'itachi_sheath', 'hakai',
-         'tanjiro_sheath', 'zenitsu_sheath', 'rengoku_sheath', 'shinobu_sheath', 'zoro_sheath')
-STAFF = ('frieren', 'megumin')  # (마법 지팡이: 손잡이 맞춤 없이 바탕 지팡이 길이 그대로, 2026-12-10)  # (풍마수리검: 원작 청월표창 그림 그대로 손에, 색만 짙은 강철, 2026-12-10 사용자 "수리검은 몸에 꽂힌 느낌")
+         'tanjiro_sheath', 'zenitsu_sheath', 'rengoku_sheath', 'shinobu_sheath', 'zoro_sheath',
+         'sasuke', 'sesshomaru', 'miroku', 'cheongmyeong', 'jinwoo', 'dokja')
+STAFF = ('frieren', 'megumin', 'miroku')  # (마법 지팡이: 손잡이 맞춤 없이 바탕 지팡이 길이 그대로, 2026-12-10)  # (풍마수리검: 원작 청월표창 그림 그대로 손에, 색만 짙은 강철, 2026-12-10 사용자 "수리검은 몸에 꽂힌 느낌")
 #  유운(주술회전): 곧은 붉은 세 마디, 마디 끝마다 검은 쇠 고리와 그 옆 검은 불꽃 무늬, 마디 사이 짧은 사슬
 #  풍마수리검(나루토): 가운데 고리 구멍, 길쭉한 날 넷이 바람개비처럼 한쪽으로 휨, 짙은 강철에 날 끝 밝게
 
@@ -952,7 +962,7 @@ def draw_shuriken(a, c, r, P=None):
 
 
 # 바탕 무기보다 길게 (참고 사진의 비율: 철쇄아는 큰 칼)
-LONGER = {'tessaiga': 1.3, 'nanami': 0.6, 'itachi': 0.9, 'itachi_sheath': 0.9, 'hakai': 0.3}  # (나나미: 원작은 팔뚝 남짓한 짧은 칼, 2026-12-10 사용자 "저렇게 길지 않을텐데")
+LONGER = {'miroku': 1.25, 'tessaiga': 1.3, 'nanami': 0.6, 'itachi': 0.9, 'itachi_sheath': 0.9, 'hakai': 0.3}  # (나나미: 원작은 팔뚝 남짓한 짧은 칼, 2026-12-10 사용자 "저렇게 길지 않을텐데")
 # (손잡이를 바탕 손잡이보다 조금 길게: 손 아래로 끝이 살짝 보이게. 참월은 천 감은 긴 자루)
 HANDLE = {'zangetsu': 1.4}
 

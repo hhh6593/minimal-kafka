@@ -25,6 +25,14 @@ PALS = {
     'levi': {},
     'hakai': {'N': (30, 36, 70), 'n': (52, 62, 110), 'B': (40, 120, 240), 'b': (20, 60, 170), 'C': (130, 220, 255), 'c': (200, 245, 255), 'w': (255, 255, 255)},
     'itachi': {'S': (200, 206, 218), 's': (150, 156, 170), 'w': (120, 122, 134), 'K': (22, 20, 26), 'k': (54, 52, 60), 'G': (176, 180, 190), 'g': (214, 206, 186)},
+    'sasuke': {'K': (24, 20, 30), 'k': (54, 46, 70), 'w': (96, 88, 112), 'G': (70, 72, 84), 'g': (112, 118, 132), 'S': (178, 184, 198), 's': (238, 242, 250)},
+    'sesshomaru': {'Q': (34, 30, 42), 'q': (84, 78, 96), 'R': (128, 30, 34), 'r': (70, 16, 22), 'Y': (210, 170, 60), 'y': (130, 96, 26),
+                   'S': (168, 176, 198), 's': (228, 234, 248), 'b': (100, 106, 136)},
+    'miroku': {'N': (150, 108, 40), 'n': (226, 186, 80), 'O': (236, 196, 64), 'o': (255, 236, 150), 'r': (176, 132, 36)},
+    'cheongmyeong': {'Y': (190, 150, 56), 'y': (120, 88, 30), 'K': (34, 26, 30), 'k': (84, 36, 44), 'g': (150, 156, 170), 's': (226, 230, 240),
+                     'P': (226, 110, 150), 'R': (190, 30, 46), 'r': (120, 16, 30)},
+    'jinwoo': {'W': (232, 224, 200), 'w': (168, 156, 128), 'k': (40, 32, 44), 'G': (60, 56, 74), 'K': (22, 18, 32), 'e': (200, 228, 252), 'E': (120, 170, 230)},
+    'dokja': {'K': (20, 20, 26), 'k': (50, 50, 60), 'G': (150, 154, 168), 'g': (96, 100, 114), 'w': (150, 154, 168), 's': (232, 236, 246)},
     'tessaiga': {'F': (255, 254, 248), 'f': (222, 214, 196), 'h': (170, 158, 136),
                  'B': (30, 32, 52), 'b': (226, 224, 216)},
 }
@@ -206,11 +214,85 @@ HAKAI = [
     "..............bb....",
 ]
 
+# 쿠사나기의 검 (나루토, 사스케): 날밑 없는 곧은 직도. 검보랏빛 끈 감은 손잡이, 가는 쇠 고리, 곧은 은빛 칼날에 비스듬히 끊긴 칼끝 (등은 곧게 끝까지, 날 쪽이 올라가 만남)
+SASUKE = [
+    "...............................................",
+    "...............................................",
+    "...........G...................................",
+    "gKkKKkKKkKKGGggggggggggggggggggggggggggggggggg..",
+    "gKwKKwKKwKKGGSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSs",
+    "gKkKKkKKkKKGGssssssssssssssssssssssssssssssss...",
+    "...........G...................................",
+    "...............................................",
+    "...............................................",
+]
+# 투귀신 (이누야샤, 셋쇼마루): 곧은 양날검. 둥근 노란 손잡이 끝, 붉은 끈 손잡이, 네모난 검은 날밑, 푸르스름한 넓은 칼날 가운데 등줄, 양쪽 날이 모여 뾰족한 끝
+SESSHOMARU = [
+    "...............................................",
+    "............QQ.................................",
+    "............Qq.................................",
+    "yYrRrrRrrRrrQqSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..",
+    "YYRrRRrRRrRRQqbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbs",
+    "yYrRrrRrrRrrQqsssssssssssssssssssssssssssssss..",
+    "............Qq.................................",
+    "............QQ.................................",
+    "...............................................",
+]
+# (서기 칸 지팡이 길이 28 px 남짓에 맞춰 1배로: 크게 그려 줄이면 고리 양끝 칸이 빠져 삼지창처럼 보였음)
+# 미로쿠의 석장 (이누야샤): 금빛 긴 자루 (마디마다 밝은 띠), 머리는 끝이 둥글게 모인 큰 금빛 고리, 고리 바깥에 걸린 작은 고리 여섯, 자루 끝이 고리 안에서 구슬로 끝남
+MIROKU = [
+    "....................rOOOOr..",
+    "..................OOo....OO.",
+    ".................Oo.......Oo",
+    ".................O.........O",
+    "NNNNnNNNNnNNNNNNOOnnno.....O",
+    ".................O.........O",
+    ".................Oo.......Oo",
+    "..................OOo....OO.",
+    "....................rOOOOr..",
+]
+# 청명의 매화검 (화산귀환): 곧고 가는 양날 검. 금빛 손잡이 끝에 붉은 술, 검붉은 끈 손잡이, 날개 모양 금빛 날밑, 칼날 가운데 등줄에 매화 무늬, 마름모로 모인 칼끝
+CHEONGMYEONG = [
+    "...............................................",
+    "...............................................",
+    "...........yY..................................",
+    "YkKkKKkKKkKYYsssssssssssssssssssssssssssssss...",
+    "YKkKkkKkkKkYYgPgggggPgggggPggggggggggggggggggs.",
+    "YkKkKKkKKkKYYsssssssssssssssssssssssssssssss...",
+    ".R.........yY..................................",
+    "RrR............................................",
+    ".r.............................................",
+]
+# 카사카의 독니 (나 혼자만 레벨업, 성진우): 짧은 단검. 검은 띠 두른 뼈 손잡이, 작은 날밑, 밑동이 넓은 검은 칼날이 송곳니처럼 위로 휘어 끝으로, 날 쪽은 희푸름
+JINWOO = [
+    "...........................Ke",
+    "..........G..........KKKKKKe.",
+    "wWkWwWkWwWGKKKKKKKKKKKKKKee..",
+    "WWkWWWkWWWGKKKKKKKKKKKeeE....",
+    "wWkWwWkWwWGeeeeeeeeeeeE......",
+    "..........G..................",
+    ".............................",
+]
+# 부러지지 않는 신념 (전지적 독자 시점, 김독자): 곧은 장검. 은빛 손잡이 끝, 검은 끈 손잡이, 곧은 은빛 십자 날밑, 검은 칼몸 양쪽에 흰 날, 뾰족한 끝
+DOKJA = [
+    "...............................................",
+    "...............................................",
+    "...........gG..................................",
+    "gkKkkKkkKkkGGwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww..",
+    "GKkKKkKKkKKGGKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKs",
+    "gkKkkKkkKkkGGsssssssssssssssssssssssssssssss...",
+    "...........Gg..................................",
+    "...............................................",
+    "...............................................",
+]
+
 # 날밑(손잡이가 끝나고 칼날이 시작하는 곳) 가운데 칸: 바탕 무기의 날밑 자리에 이 칸을 맞춤 (collab_restyle.decorate)
-GUARD = {'zoro': 12, 'rengoku': 11, 'shinobu': 10, 'levi': 10, 'nanami': 11, 'itachi': 12, 'itachi_sheath': 12, 'hakai': 10, 'tanjiro': 13, 'zenitsu': 13, 'inosuke': 12, 'zangetsu': 11, 'tessaiga': 12}
+GUARD = {'zoro': 12, 'rengoku': 11, 'shinobu': 10, 'levi': 10, 'nanami': 11, 'itachi': 12, 'itachi_sheath': 12, 'hakai': 10, 'tanjiro': 13, 'zenitsu': 13, 'inosuke': 12, 'zangetsu': 11, 'tessaiga': 12,
+         'sasuke': 12, 'sesshomaru': 13, 'cheongmyeong': 12, 'jinwoo': 10, 'dokja': 12}
 
 SPRITES = {'tanjiro': TANJIRO, 'zenitsu': ZENITSU, 'inosuke': INOSUKE,
-           'zangetsu': ZANGETSU, 'tessaiga': TESSAIGA, 'frieren': FRIEREN, 'megumin': MEGUMIN, 'nanami': NANAMI, 'zoro': ZORO, 'rengoku': RENGOKU, 'shinobu': SHINOBU, 'levi': LEVI, 'itachi': ITACHI, 'itachi_sheath': ITACHI_SHEATH, 'hakai': HAKAI}
+           'zangetsu': ZANGETSU, 'tessaiga': TESSAIGA, 'frieren': FRIEREN, 'megumin': MEGUMIN, 'nanami': NANAMI, 'zoro': ZORO, 'rengoku': RENGOKU, 'shinobu': SHINOBU, 'levi': LEVI, 'itachi': ITACHI, 'itachi_sheath': ITACHI_SHEATH, 'hakai': HAKAI,
+           'sasuke': SASUKE, 'sesshomaru': SESSHOMARU, 'miroku': MIROKU, 'cheongmyeong': CHEONGMYEONG, 'jinwoo': JINWOO, 'dokja': DOKJA}
 
 
 # 칼집에 꽂은 모습 (허리에 찬 칸, collab_restyle.SHEATHED): 손잡이·날밑은 그대로, 날밑 너머는 이 색의 칼집 (윗줄 밝게, 아랫줄 그늘)
@@ -260,8 +342,9 @@ def scaled(key, L):
     s = L / W
     sy = max(s, 1.0) if s < 1 else s
     nW, nH = max(1, int(round(W * s))), max(1, int(round(H * sy)))
-    xi = np.minimum((np.arange(nW) / s).astype(int), W - 1)
-    yi = np.minimum((np.arange(nH) / sy).astype(int), H - 1)
+    # (픽셀 가운데에서 뽑음: 왼쪽 끝에서 뽑으면 1배를 조금 넘게 늘일 때 맨 끝 칸(칼끝, 고리 끝)이 빠졌음, 2026-12-13)
+    xi = np.minimum(((np.arange(nW) + 0.5) / s).astype(int), W - 1)
+    yi = np.minimum(((np.arange(nH) + 0.5) / sy).astype(int), H - 1)
     return a[yi][:, xi]
 
 
@@ -276,9 +359,9 @@ def scaled2(key, Lh, Lb):
     sb = Lb / (W - gs)
     sy = max(sb, 1.0)
     nh, nb = max(1, int(round(Lh))), max(1, int(round(Lb)))
-    xh = np.minimum((np.arange(nh) * gs / nh).astype(int), gs - 1)
-    xb = gs + np.minimum((np.arange(nb) / sb).astype(int), W - gs - 1)
+    xh = np.minimum(((np.arange(nh) + 0.5) * gs / nh).astype(int), gs - 1)
+    xb = gs + np.minimum(((np.arange(nb) + 0.5) / sb).astype(int), W - gs - 1)
     xi = np.concatenate([xh, xb])
     nH = max(1, int(round(H * sy)))
-    yi = np.minimum((np.arange(nH) / sy).astype(int), H - 1)
+    yi = np.minimum(((np.arange(nH) + 0.5) / sy).astype(int), H - 1)
     return a[yi][:, xi]
