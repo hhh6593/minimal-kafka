@@ -270,9 +270,9 @@ function tourEnter(cls) {
   if (!wk) return '주말 토너먼트는 토요일과 일요일에만 열립니다.';
   if (S.tour && !S.tour.done) return '진행 중인 토너먼트가 있습니다.';
   if ((S.tourDone[wk] || {})[cls]) return `이번 주말에는 ${josa(A.clsName(cls), '으로')} 이미 참가했습니다. 다른 직업으로는 참가할 수 있습니다.`;
-  const take = new Set(), pool = [];
-  for (const e of mrOnline(B, now).sort((a, b) => b.h - a.h)) if (pool.length < 7) { pool.push(e); take.add(e.i); }
-  for (const e of B.L.filter(x => x.a && !take.has(x.i)).sort((a, b) => b.h - a.h)) if (pool.length < 7) pool.push(e);
+  // (일곱: 내 명예 언저리의 수행자, 접속 중이면 조금 앞 — 명예 상위 일곱이면 명예가 낮은 나는 늘 8번 시드로 첫 판에 1위를 만남)
+  const pool = [], on = new Set(mrOnline(B, now).map(e => e.i)), h = A.H(cls), gap = e => Math.abs(e.h - h) - (on.has(e.i) ? 150 : 0);
+  for (const e of B.L.filter(x => x.a).sort((a, b) => gap(a) - gap(b))) if (pool.length < 7) pool.push(e);
   const P = pool.map(e => ({ i: e.i, n: e.n, c: e.c, h: e.h })).concat([{ me: 1, cls, h: A.H(cls) }]).sort((a, b) => b.h - a.h);
   const slots = SEED_POS.slice(); // (P sorted by 명예: its index is the seed)
   S.tour = { wk, cls, seed: (now & 0x7fffffff) ^ 0x5eed, P, R: [slots], round: 0, live: null, done: false, place: null, at: now };
@@ -361,7 +361,7 @@ function tourPlay() {
   A.closeWin();
   const r = t.round, info = A.pick('duel', null, null, f.i), h = A.H(t.cls);
   A.startDuel(T.cls, {
-    kind: 'tour', title: '주말 토너먼트', foe: f.i, name: f.n, label: MHS_TOUR.rounds[r], floor: MHS_TOUR.floor[r], pot: MHS_TOUR.pot[r], watch: MHS_TOUR.watch[r],
+    kind: 'tour', arena: 'bimu', title: '주말 토너먼트', foe: f.i, name: f.n, label: MHS_TOUR.rounds[r], floor: MHS_TOUR.floor[r], pot: MHS_TOUR.pot[r], watch: MHS_TOUR.watch[r],
     intro: { me: { name: meName(A.clsName(t.cls)), cls: A.clsName(t.cls), cp: Math.round(A.heroCp(t.cls)), tier: `${A.TIERS[A.tierOf(h)].name} ${h}`, tag: `시드 ${meIdx(t) + 1}번` },
       foe: { name: f.n, cls: A.clsName(f.c), cp: info ? Math.round(info.cp) : 0, tier: info && info.tier ? `${info.tier} ${f.h}` : `명예 ${f.h}`, tag: `시드 ${t.P.indexOf(f) + 1}번` } },
     announce: [`주말 토너먼트 ${MHS_TOUR.rounds[r]}, ${f.n}님 입장!`, `맞서는 ${meName(A.clsName(t.cls))}님 입장!`],
@@ -503,7 +503,7 @@ export function mhsNewsLine(B, n) {
 // win: a 물약 (DUEL_AI.pot of them, D.pot) when low, its 각성 once under DUEL_AI.awakeAt (blows ×DUEL_AI.awakeK for DUEL_AI.awakeSec s);
 // before the bell the two are shown side by side (선수 소개, D.intro), and the crowd answers what happens (W.mhEvt: swing, pot, awake, low).
 export const DUEL_AI = { potAt: 0.32, potHeal: 0.28, awakeAt: 0.5, awakeK: 1.22, awakeSec: 7, lowAt: 0.25 };
-const DUEL_EVT = new Set(['pot', 'awake', 'low', 'swing', 'bell']);
+const DUEL_EVT = new Set(['pot', 'awake', 'low', 'swing', 'bell', 'ko', 'down']);
 const duelTitle = D => D.title || '주말 토너먼트';
 const duelFoe = W => W.bodies.find(b => b.team === 1);
 function vsCard(D, G) {
@@ -518,6 +518,12 @@ function vsCard(D, G) {
   document.body.append(el);
   setTimeout(() => el.classList.add('out'), 2100);
   setTimeout(() => el.remove(), 2600);
+}
+function refSay(W, G, text) {
+  const r = W.mhWatch.find(w => w.ref);
+  if (!r) return;
+  r.bubble = { text, t: G.t };
+  r.pose = 'cast'; r.poseT = 0.5;
 }
 export const MhsDuel = {
   foeAt: [10, 14], watch: 14,
@@ -534,9 +540,11 @@ export const MhsDuel = {
   },
   tick(W, G, join) {
     const D = W.duel, f = duelFoe(W);
-    if (!D.go && !G.dead && W.t >= 2.6) { D.go = 1; join(true); if (f) { f.target = W.hero; f.retargetT = G.t + 99; } W.mhEvt = { k: 'bell', t: G.t }; A.banner('시작!'); }
+    // (심판: 서로 인사, 종, 판정)
+    if (!D.bow && W.t >= 0.9) { D.bow = 1; refSay(W, G, '두 사람 앞으로. 서로 예를 갖추고!'); }
+    if (!D.go && !G.dead && W.t >= 2.6) { D.go = 1; join(true); if (f) { f.target = W.hero; f.retargetT = G.t + 99; } W.mhEvt = { k: 'bell', t: G.t }; A.banner('시작!'); refSay(W, G, '시작!'); }
     if (!D.res && D.go) {
-      if (!f || f.dead) { D.res = 'win'; D.endT = G.t + 2.6; A.banner('승리!'); }
+      if (!f || f.dead) { D.res = 'win'; D.endT = G.t + 2.6; A.banner('승리!'); W.mhEvt = { k: 'ko', t: G.t }; refSay(W, G, `그만! ${G.cls.name} 승!`); }
       else {
         const k = f.hp / f.maxHp, hk = G.player.hp / Math.max(1, G.player.maxHp);
         if (k < DUEL_AI.potAt && D.pots > 0 && G.t > (D.potT || 0)) { // (물약: 숨 돌릴 틈에 한 모금)
@@ -554,13 +562,25 @@ export const MhsDuel = {
           W.mhEvt = { k: 'awake', t: G.t, a: D.name };
         }
         const low = hk < DUEL_AI.lowAt ? 'me' : k < DUEL_AI.lowAt ? 'foe' : '';
-        if (low && D.low !== low) { D.low = low; W.mhEvt = { k: 'low', t: G.t, a: low }; }
+        let fresh = W.mhEvt && W.mhEvt.t === G.t; // (이 순간 이미 뜬 일: 물약·각성)
+        if (low && D.low !== low && !fresh) { D.low = low; W.mhEvt = { k: 'low', t: G.t, a: low }; fresh = true; }
         const lead = hk - k > 0.3 ? 'me' : k - hk > 0.3 ? 'foe' : '';
-        if (lead && D.lead && lead !== D.lead) W.mhEvt = { k: 'swing', t: G.t, a: lead };
+        // (역전: 위기와 한 순간에 오면 위기가 먼저 — 「위험해!」가 「역전이다!」에 덮였음)
+        if (lead && D.lead && lead !== D.lead && !fresh) W.mhEvt = { k: 'swing', t: G.t, a: lead };
         if (lead) D.lead = lead;
       }
     }
     return D.res === 'win' && G.t >= D.endT;
+  },
+  /** The hero down in the 1:1: the referee's call, the crowd's groan, 패배. */
+  down(W, G) {
+    const D = W.duel;
+    D.res = D.res || 'lose';
+    refSay(W, G, `그만! ${D.name} 승!`);
+    W.mhEvt = { k: 'down', t: G.t };
+    W.mhCheerT = G.t + 0.3;
+    A.banner('패배');
+    A.say(`${duelTitle(D)} ${D.label}: ${D.name}님에게 졌습니다. 잠시 뒤 로비로 돌아갑니다.`, 'warn');
   },
   hud(W, G) {
     const D = W.duel, hn = meName(G.cls.name), T = duelTitle(D);
@@ -573,6 +593,7 @@ export const MhsDuel = {
       : e === 'awake' ? [`${fn} 눈빛이 바뀌었다`, '저거 진심 모드야', '이제부터 진짜다']
       : e === 'low' ? (ev && ev.a === 'me' ? [`${hn} 위험해!`, '버텨!', `${fn} 끝내라!`, '한 대면 끝이다'] : [`${fn} 피 없다!`, `${hn} 마무리해!`, '끝났다 이건', '역전당하지 마'])
       : e === 'swing' ? ['역전이다!', '판이 뒤집혔어!', '와 흐름 봐라']
+      : e === 'down' ? [`${fn} 승!`, '아깝다 진짜', `${hn} 잘 싸웠다`, '다음엔 이길 거야', `역시 ${fn}`]
       : e === 'idle' ? [`${fn} 힘내라!`, `${hn} 이겨라!`, `${D.label}부터 불꽃 튄다`, '누가 올라갈까', '숨도 못 쉬겠네', `${fn}한테 만 전 건다`, `나는 ${hn}에 걸게`, ...(D.cheer || [])]
       : ['끝났다!', `${hn} 올라간다!`, '와 잡았다!'];
     return pickOf(L);

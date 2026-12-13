@@ -57,9 +57,15 @@ WARS = {
     # 무한장 (2026-12-06): 국내성 무한장의 싸움방, 연의 중앙무한장(chip_kow_guknesung_infinite6) — 사신수 넷이 모서리에 선 방, 바닥 가운데
     # 주작 문양, 위아래의 붉은 단과 푸른 단. 북쪽 벽 가운데의 문(@WARP_2025)이 무한장 로비로 나가는 길(war.js MUHAN.out).
     'muhan_mid': ('Maps_1001.unity3d', 'chip_kow_guknesung_infinite6', (7, 6, 40, 39)),
-    # 콜로세움 (2026-12-13 사용자 "콜로세움은 새로운 전장맵"): 연의 고구려 무한장 큰 방(kow_goguryeo_infinite_large_01) — 물 위에 높이 선
-    # 돌 단, 사방으로 다리, 가운데 붉은 십자 문양. 콜로세움·지역 챔피언전의 1:1 (war.js ARENAS.colo).
-    'colo': ('Maps_6501.unity3d', 'kow_goguryeo_infinite_large_01', (0, 0, 63, 54)),
+    # 1:1 대결장 (2026-12-13 사용자 "토너먼트 맵이 그냥 쟁 맵 재활용 같아서"): 연이 1:1 대결로 만든 지도와 문파 도장. 고구려 무한장 큰 방은
+    # 연이 얹는 물건(나무·화로·문파 장식 350여 개, 이 빌드에 그림 없음)을 빼면 맨바닥이라 쓰지 않음. war.js ARENAS.
+    # 비무대: 연의 대결 지도(kow_map_first_attack_battle_always) — 깃발 두른 전각 안 높은 돌 단, 연 데이터에 BattleSpawnLeft/Right(두 대결자),
+    # ObserverSpawn 여덟(단 둘레 관전 자리), 북쪽 기둥 사이 심판 자리. 콜로세움.
+    'bimu': ('Maps_1001.unity3d', 'kow_map_first_attack_battle_always', (6, 6, 27, 24)),
+    # 문파 도장: 연 문파 거처(kow_clanhouse_infinite_small_01) — 무기 걸이 놓인 도장 건물, 그 앞 돌 대련장과 둘레 마당. 지역 챔피언전.
+    'dojo': ('Maps_6501.unity3d', 'kow_clanhouse_infinite_small_01', (6, 0, 57, 33)),
+    # 대연무장: 연 문파 거처(kow_clanhouse_infinite_middle_02) — 연못 넷에 둘러싸인 넓은 돌 연무장, 사방 돌길. 주말 토너먼트.
+    'court': ('Maps_6501.unity3d', 'kow_clanhouse_infinite_middle_02', (6, 0, 51, 33)),
 }
 # The world-boss arenas used before (FLOOR_OPEN's rule is theirs).
 OLD_ARENAS = {
@@ -224,7 +230,11 @@ def floor_open(data, crop):
     return [[(x, y) in shut for x in range(x0, x1)] for y in range(y0, y1)]
 
 
-def blocked32(data, crop, unseen=True):
+# Maps whose upper layer over a walked floor is no roof: 비무대's stone ring is drawn in that layer (the eaves rule shut the whole ring).
+NO_EAVES = {'kow_map_first_attack_battle_always'}
+
+
+def blocked32(data, crop, unseen=True, eaves=True):
     """연's 32-pixel tiles in the crop a body may not stand on: not movable, or under the eaves.
 
     The eaves: 연 draws its roof layer over the walkers, so a movable tile under a roof's edge is
@@ -264,7 +274,7 @@ def blocked32(data, crop, unseen=True):
     out = [row[:] for row in blk]
     for y in range(h):
         for x in range(w):
-            if not under[y][x]:
+            if not eaves or not under[y][x]:
                 continue
             yy = y
             while yy < h and yy - y <= 4 and under[yy][x]:
@@ -274,7 +284,7 @@ def blocked32(data, crop, unseen=True):
     return out
 
 
-def walk_grid(blk, cols, rows):
+def walk_grid(blk, cols, rows, keep=None):
     """The game's 48-pixel walk grid from 연's 32-pixel blocked tiles.
 
     A cell is closed when the 연 tile under its middle or under a body's feet (6 pixels above its
@@ -341,6 +351,8 @@ def walk_grid(blk, cols, rows):
                         st.append((nx, ny))
             if best is None or len(part) > len(best):
                 best = part
+    if keep in comp:
+        best = comp[keep]  # (a field whose fight is a walled ring, 비무대: the ring, not the larger floor round it)
     for (x, y), part in comp.items():
         if part is not best:
             cells[y][x] = False
@@ -349,10 +361,25 @@ def walk_grid(blk, cols, rows):
 
 # Doorways out of a field cut from a room (game tiles x0, y0, x1, y1 inclusive), shut: 백호 난투's hall's north stair and south
 # gate led two tiles out to the crop's edge — dead ends a leap or a shove could land in (wallscan, 2026-11-28).
-SHUT = {'nanjeon': [(15, 3, 16, 3), (15, 32, 16, 34)],
+SHUT = {'bimu': [(0, 0, 13, 3), (0, 9, 13, 11), (0, 4, 2, 8), (10, 4, 13, 8)],  # (비무대: the floor round the ring, the onlookers')
+        'nanjeon': [(15, 3, 16, 3), (15, 32, 16, 34)],
         # 통합 대항전: the castle's own south gate (its passage under the gatehouse, drawn shut) and the strip outside the
         # south wall it led to — the fight is inside the walls; the road up to the gatehouse stays open.
         'grand': [(36, 56, 39, 56), (0, 57, 77, 57)]}
+
+
+# 비무대: the ring's raised stone lip (연 tiles, crop-relative) is open — the two fight on the whole stone ring, not only inside its lip
+# (8x5 연 tiles, three game rows); the floor round it is the onlookers' (SHUT). RING: a cell inside the ring, the walk grid keeps that part.
+OPEN32 = {'bimu': [(5, 6, 14, 12)]}
+RING = {'bimu': (6, 6)}
+
+
+def open32(war, blk):
+    for x0, y0, x1, y1 in OPEN32.get(war, []):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                blk[y][x] = False
+    return blk
 
 
 def shut(war, walk):
@@ -479,7 +506,7 @@ def main():
         data, _ = yeon_maps.load_map(b, name)
         if walk_only:
             v = index[war]
-            v['walk'] = shut(war, walk_grid((floor_open(data, (x0, y0, x1, y1)) if name in FLOOR_OPEN else blocked32(data, (x0, y0, x1, y1), unseen=name not in SEEN_ONLY)), v['cols'], v['rows']))
+            v['walk'] = shut(war, walk_grid(open32(war, (floor_open(data, (x0, y0, x1, y1)) if name in FLOOR_OPEN else blocked32(data, (x0, y0, x1, y1), unseen=name not in SEEN_ONLY, eaves=name not in NO_EAVES))), v['cols'], v['rows'], RING.get(war)))
             print(war, 'walk', sum(r.count('#') for r in v['walk']), 'closed of', v['cols'] * v['rows'])
             continue
         if (b, name) not in full_cache:
@@ -495,7 +522,7 @@ def main():
                 img.crop((cx * CH, cy * CH, min(w, (cx + 1) * CH), min(h, (cy + 1) * CH))).save(
                     os.path.join(d, f'{war}_{cx}_{cy}.png'), optimize=True)
         cols, rows = w // G, h // G
-        walk = walk_grid((floor_open(data, (x0, y0, x1, y1)) if name in FLOOR_OPEN else blocked32(data, (x0, y0, x1, y1), unseen=name not in SEEN_ONLY)), cols, rows)
+        walk = walk_grid(open32(war, (floor_open(data, (x0, y0, x1, y1)) if name in FLOOR_OPEN else blocked32(data, (x0, y0, x1, y1), unseen=name not in SEEN_ONLY, eaves=name not in NO_EAVES))), cols, rows, RING.get(war))
         walk = shut(war, walk)
         index[war] = {'w': w, 'h': h, 'chunk': CH, 'cols': cols, 'rows': rows, 'walk': walk, 'map': name, 'crop': [x0, y0, x1, y1]}
         print(war, name, (w, h), (cols, rows))

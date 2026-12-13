@@ -10785,7 +10785,7 @@ function thinkJaeng(W, b) {
 // (heroCp / fieldCp ≥ PARTY.over) is hunted as a server's 랭커 is: every PARTY.every s one guild sends its strongest PARTY.n (more
 // the further over: +1 a PARTY.step of the gap, at most PARTY.max) across the field after it for PARTY.sec s, called out
 // in the chat and over the screen; felling one of them is worth PARTY.gold. At or under the field: none.
-const PARTY = { over: 1.1, every: 45, first: 35, sec: 26, n: 3, step: 0.2, max: 5, gold: 120 };
+const PARTY = { over: 1.1, every: 40, first: 30, sec: 28, n: 3, step: 0.2, max: 5, gold: 120 };
 function jaengParty(W) {
   const G = A.G(), h = W.hero;
   if (W.aiOnly || G.dead || W.t < (W.partyAt ??= PARTY.first) || !(W.fieldCp > 0)) return;
@@ -14262,16 +14262,24 @@ const MUHAN_SEATS = [];
 for (const c of [4, 5, 6, 7, 8, 12, 13, 14, 15, 16, 17]) MUHAN_SEATS.push([c, 2]);
 for (let r = 6; r <= 15; r += 1.5) MUHAN_SEATS.push([1, Math.round(r)], [20, Math.round(r)]);
 for (const c of [4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17]) MUHAN_SEATS.push([c, 19]);
-// 결투장 (2026-12-13 사용자 "콜로세움은 새로운 전장맵이나 콜로세움 맵"): the 1:1s of the 콜로세움 and the 지역 챔피언전 on 연's own
-// 고구려 무한장 큰 방 (kow_goguryeo_infinite_large_01, tools/yeon_war.py 'colo'): a high stone stage over the water, bridges
-// on its four sides, the red cross and its 문양 in the middle — the ring inside its low walls, the crowd on the walkway round it
-// (seated from the start and kept: no one walks in through the walls), no door to leave by (나가기 only). The 중앙무한장 keeps its own.
-const COLO_SEATS = [];
-for (const r of [11, 12, 13, 14, 15, 19, 20, 21, 22, 23]) COLO_SEATS.push([8, r], [9, r], [31, r], [32, r]);
-for (let c = 10; c <= 32; c++) if (c < 18 || c > 23) COLO_SEATS.push([c, 8], [c, 26]);
+// 대결장 (2026-12-13 사용자 "토너먼트 맵이 그냥 쟁 맵 재활용 같아서", tools/yeon_war.py bimu·dojo·court): the 1:1s of the 대회 on maps
+// made for them — 연's own 1:1 map (비무대) and two 문파 거처 — not a war's room. Each: the fight on its stone floor (its walk grid holds
+// only that), the crowd round it (seated from the start and kept), no door (나가기 only). The 중앙무한장 keeps its own.
+const seatRows = (L, rows, cols) => { for (const r of rows) for (const c of cols) L.push([c, r]); return L; };
+const span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+// 비무대 (kow_map_first_attack_battle_always): the stone ring in a hall hung with banners; 연's BattleSpawnLeft/Right, its 관전 floor round
+// the ring (연's ObserverSpawn eight on it), the 심판 between the pillars at the ring's north lip. 주말 토너먼트.
+const BIMU_SEATS = seatRows(seatRows(seatRows([], [2, 3, 9], span(2, 10)), span(4, 8), [1, 2, 10, 11]), [3], [1, 11]).filter(([c, r]) => !(c === 6 && r === 3)); // ([6,3]: 심판)
+// 문파 도장 (kow_clanhouse_infinite_small_01): the dojo with its weapon racks to the north, the 대련장 below it; the crowd on the yard
+// and the paths round the stone. 지역 챔피언전.
+const DOJO_SEATS = seatRows(seatRows(seatRows([], span(9, 15), [7, 8, 25, 26]), [17], span(10, 23)), [8], [10, 11, 12, 13, 19, 20, 21, 22]);
+// 대연무장 (kow_clanhouse_infinite_middle_02): the wide stone floor among four lotus ponds, stone ways to each side. 콜로세움.
+const COURT_SEATS = seatRows(seatRows(seatRows([], span(9, 14), [4, 5, 23, 24]), [7, 16], [7, 8, 9, 10, 11, 12, 16, 17, 18, 19, 20, 21, 22]), [8, 15], [6, 22]).filter(([c, r]) => !(c === 14 && r === 7));
 const ARENAS = {
   muhan_mid: { map: 'muhan_mid', name: '중앙무한장', out: MUHAN.out, enter: MUHAN.enter, mid: MUHAN.mid, seats: MUHAN_SEATS, inAt: MUHAN_IN, heroAt: [10, 8], foeAt: [10, 14] },
-  colo: { map: 'colo', name: '콜로세움', out: [20, 26], enter: [20, 12], mid: [20, 16], seats: COLO_SEATS, inAt: [[20, 20]], heroAt: [20, 12], foeAt: [20, 21], noDoor: true },
+  bimu: { map: 'bimu', name: '비무대', ref: [6, 3], out: [6, 2], enter: [4, 6], mid: [6, 6], seats: BIMU_SEATS, inAt: [[6, 6]], heroAt: [4, 6], foeAt: [8, 6], noDoor: true },
+  dojo: { map: 'dojo', name: '문파 도장', ref: [16, 8], out: [16, 7], enter: [12, 12], mid: [16, 12], seats: DOJO_SEATS, inAt: [[16, 12]], heroAt: [12, 12], foeAt: [20, 12], noDoor: true },
+  court: { map: 'court', name: '대연무장', ref: [14, 7], out: [14, 6], enter: [10, 11], mid: [14, 11], seats: COURT_SEATS, inAt: [[14, 11]], heroAt: [10, 11], foeAt: [18, 11], noDoor: true },
 };
 let MA = ARENAS.muhan_mid; // (the room now: startMuhan)
 const MUHAN_CHEER = {
@@ -14330,8 +14338,10 @@ async function startMuhan(cls, opts = {}) {
   if (seq !== startSeq) return true;
   await Promise.all(loads);
   if (seq !== startSeq) return true;
-  const stage = { id: 'muhan', name: '중앙무한장', war: def, terrain: 'war', level: 10, monsters: [], pages: [],
-    intro: '무한장의 싸움방. 수행자들이 쉼 없이 겨루고 있다. 지켜보다가 "전투 참여"로 싸움에 낄 수 있다.' };
+  // (대회 1:1: 대결장의 이름과 그곳의 말 — 무한장 싸움방의 「전투 참여」 안내는 대결엔 맞지 않음)
+  const ARENA_INTRO = { bimu: '깃발 두른 전각, 높은 돌 단 둘레로 관중이 빼곡하다.', dojo: '무기 걸이 늘어선 도장 앞 대련장. 이 땅의 챔피언이 기다린다.', court: '연못에 둘러싸인 대연무장. 서른둘 가운데 하나만 남는다.' };
+  const stage = { id: 'muhan', name: opts.duel ? MA.name : '중앙무한장', war: def, terrain: 'war', level: 10, monsters: [], pages: [],
+    intro: opts.duel ? ARENA_INTRO[MA.map] || '대결장. 관중이 숨을 죽이고 있다.' : '무한장의 싸움방. 수행자들이 쉼 없이 겨루고 있다. 지켜보다가 "전투 참여"로 싸움에 낄 수 있다.' };
   pendingWar = { def, role: 'dps', side: 'atk', looks: sessionLooks, muhan: { town: opts.town || null, duel: opts.duel || null } };
   A.startRun(cls, stage);
   return true;
@@ -14395,6 +14405,12 @@ function muhanSetup() {
   muhanLists(W);
   const nw = duel ? duel.watch || A.mhsDuel.watch : Math.round(rnd(MUHAN.watch[0], MUHAN.watch[1] - 1));
   for (let i = 0; i < nw; i++) muhanWatcher(W, false);
+  // (대결장의 심판: 단 머리에 서서 시작과 끝을 외침 — muhanseason.js MhsDuel)
+  if (duel && MA.ref) {
+    const cls = A.CLASSES[0], w = { mhw: true, ref: true, cls, gear: sessionLooks ? sessionLooks[cls.id][0] : aiLook(cls, 0), name: '심판', mhId: 0, seat: MA.ref, x: 0, y: 0, fdx: 0, fdy: 1, walkT: 0, pose: null, poseT: 0, flash: 0, path: [], moving: false, bubble: null };
+    [w.x, w.y] = tilePx(MA.ref);
+    W.mhWatch.push(w);
+  }
   W.mhWatchT = G.t + rnd(MUHAN.watchT[0], MUHAN.watchT[1]);
   W.mhLeaveAt = G.t + rnd(MUHAN.leaveT[0], MUHAN.leaveT[1]);
   W.mhCheerT = G.t + 2;
@@ -14720,7 +14736,8 @@ function muhanWatcher(W, walkIn) {
   const own = W.duel && !walkIn ? (P && A.CLASSES.find(c => c.id === P.cls)) || pick(A.CLASSES) : null;
   const src = own ? null : (P && have.find(b => b.cls.id === P.cls)) || pick(have);
   const cls = own || (src ? src.cls : pick(A.CLASSES));
-  const gear = src ? src.gear : aiLook(cls, own ? Math.floor(Math.random() * 3) : 0);
+  // (대회 관중의 차림: 그 판의 내내 같은 묶음(sessionLooks)에서 — 판마다 새 차림이면 매번 그림을 새로 지어 관중이 하나씩 늦게 나타났음)
+  const gear = src ? src.gear : own && sessionLooks ? pick(sessionLooks[cls.id]) : aiLook(cls, own ? Math.floor(Math.random() * 3) : 0);
   const w = { mhw: true, cls, gear, name: P && (own || (src && src.cls.id === P.cls)) ? P.name : baseName(), mhId: P && (own || (src && src.cls.id === P.cls)) ? P.id : 0, seat, x: 0, y: 0, fdx: 0, fdy: 1, walkT: 0, pose: null, poseT: 0, flash: 0, path: [], moving: false, bubble: null };
   if (walkIn) {
     [w.x, w.y] = tilePx([MA.out[0], MA.out[1]]);
@@ -14764,14 +14781,18 @@ function muhanWatchTick(W, dt) {
   // A word now and then: of what just happened in the room (an 암습, a 독, a fall), or of nothing much.
   if (G.t >= W.mhCheerT) {
     W.mhCheerT = G.t + (W.duel ? rnd(0.7, 1.6) : rnd(1.6, 3.4)); // (대회: 관중이 들끓음)
-    const seated = W.mhWatch.filter(w => !w.path.length && !w.out && !(w.bubble && G.t - w.bubble.t < 2.4));
-    const w = seated.length && pick(seated);
-    if (w) {
-      const ev = W.mhEvt && G.t - W.mhEvt.t < 4 ? W.mhEvt : null, e = ev ? ev.k : 'idle';
-      w.bubble = { text: muhanCheer(W, ev, e), t: G.t };
-      if (e !== 'idle') W.mhEvt = null;
-      if (Math.random() < 0.4) { w.pose = 'cast'; w.poseT = 0.3; }
+    const seated = W.mhWatch.filter(w => !w.ref && !w.path.length && !w.out && !(w.bubble && G.t - w.bubble.t < 2.4));
+    const ev = W.mhEvt && G.t - W.mhEvt.t < 4 ? W.mhEvt : null, e = ev ? ev.k : 'idle';
+    // (대회의 큰 순간 — 종, 물약, 각성, 위기, 역전, 끝 — 엔 관중석 여기저기가 한꺼번에 들썩임; 평소엔 하나씩)
+    const n = W.duel && e !== 'idle' ? Math.min(seated.length, 3 + Math.floor(Math.random() * 2)) : seated.length ? 1 : 0;
+    for (let i = 0; i < n; i++) {
+      const w = seated.splice(Math.floor(Math.random() * seated.length), 1)[0];
+      let text = muhanCheer(W, ev, e);
+      for (let k = 0; k < 4 && n > 1 && W.mhWatch.some(o => o !== w && o.bubble && G.t - o.bubble.t < 2.5 && o.bubble.text === text); k++) text = muhanCheer(W, ev, e); // (한꺼번에 같은 말 둘은 없게)
+      w.bubble = { text, t: G.t };
+      if (n > 1 || Math.random() < 0.4) { w.pose = 'cast'; w.poseT = 0.3; }
     }
+    if (n && e !== 'idle') W.mhEvt = null;
   }
 }
 /** A watcher's word: of what just happened (named: the 접전's two, a ranker come in, a streak), a bet now and then, or nothing much. */
@@ -14971,8 +14992,8 @@ function muhanDown(W) {
   for (const b of W.bodies) if (b.target === W.hero) b.target = null;
   { const k = by && by.mhStyle ? by.mhStyle : '?'; (W.mhStat.heroDownBy = W.mhStat.heroDownBy || {})[k] = (W.mhStat.heroDownBy[k] || 0) + 1; }
   if (A.muhanDown) A.muhanDown(W.run, by);
-  A.say('사망했습니다.. 무한장 로비에서 다시 일어납니다.', 'warn');
-  A.banner('사망했습니다..');
+  if (W.duel) A.mhsDuel.down(W, G); // (대회 1:1: 심판의 판정, 관중의 탄식, 「패배」)
+  else { A.say('사망했습니다. 무한장 로비에서 다시 일어납니다.', 'warn'); A.banner('사망했습니다'); }
   A.audio().play('lose');
   return true;
 }
@@ -15037,7 +15058,7 @@ function muhanHud(G, W) {
   ctx.textAlign = 'center';
   const n = W.bodies.filter(b => !b.dead).length, nw = W.mhWatch.filter(w => !w.out).length;
   const dot = W.heroDot ? (W.heroDot.kind === 'burn' ? '  화상!' : '  중독!') : '';
-  const line = W.duel ? A.mhsDuel.hud(W, G) : W.joined ? `전투 중  처치 ${W.run.ko}  명예 +${W.run.honor}  열쇠 +${W.run.keys || 0}${dot}` : G.dead ? '사망했습니다..' : `관전 중  싸우는 수행자 ${n}명  구경꾼 ${nw}명`;
+  const line = W.duel ? A.mhsDuel.hud(W, G) : W.joined ? `전투 중  처치 ${W.run.ko}  명예 +${W.run.honor}  열쇠 +${W.run.keys || 0}${dot}` : G.dead ? '사망했습니다' : `관전 중  싸우는 수행자 ${n}명  구경꾼 ${nw}명`;
   ctx.font = `bold ${Math.round(11 * u)}px G11`;
   const w = ctx.measureText(line).width + 16 * u, x = cw / 2, y = 6 * u;
   ctx.fillStyle = 'rgba(30,16,8,0.82)';

@@ -20,7 +20,7 @@ import { dayKey, josa, meName } from './util.js';
 
 export const COLO = {
   need: 3, rounds: ['32강', '16강', '8강', '4강', '결승'],
-  floor: [0.85, 0.95, 1.05, 1.15, 1.25], pot: [0, 1, 1, 2, 2], watch: [14, 16, 20, 24, 30],
+  floor: [0.85, 0.95, 1.05, 1.15, 1.25], pot: [0, 1, 1, 2, 2], watch: [22, 26, 30, 36, 44],
   // by finish: keys, title (its look)
   win: { name: '우승', keys: 200, title: '콜로세움 챔피언', look: 'tiger' },
   second: { name: '준우승', keys: 110, title: '콜로세움 준우승', look: 'gold' },
@@ -99,7 +99,7 @@ function champFight(i) {
   A.save();
   A.closeWin();
   A.startDuel(T.cls, {
-    kind: 'champ', arena: 'colo', title: `${land} 챔피언전`, label: `${i + 1}번째 증표`, foe: e.i, name: e.n, floor: 0.75 + i * 0.03, pot: i >= 8 ? 2 : 1, watch: 12 + i,
+    kind: 'champ', arena: 'dojo', title: `${land} 챔피언전`, label: `${i + 1}번째 증표`, foe: e.i, name: e.n, floor: 0.75 + i * 0.03, pot: i >= 8 ? 2 : 1, watch: 18 + i,
     intro: introOf(T.cls.id, e, `${land} 챔피언`), announce: [`${land}의 챔피언 ${e.n}님이 도전을 받습니다!`, `도전자 ${meName(A.clsName(T.cls.id))}님, 증표 ${badgeN()}개.`],
     cheer: [`${land} 챔피언 지켜라!`, '증표 가져가나 보자', `${e.n} 이 땅의 주인이다`],
   });
@@ -151,8 +151,10 @@ function coloEnter(cls) {
   const pool = [], take = new Set();
   const reign = S.reign && !S.reign.me ? mrGet(B, S.reign.i) : null;
   if (reign) { pool.push(reign); take.add(reign.i); }
-  for (const e of mrOnline(B, now).sort((a, b) => b.h - a.h)) if (pool.length < 31 && !take.has(e.i)) { pool.push(e); take.add(e.i); }
-  for (const e of B.L.filter(x => x.a && !take.has(x.i)).sort((a, b) => b.h - a.h)) if (pool.length < 31) { pool.push(e); take.add(e.i); }
+  // (나머지 서른: 내 명예 언저리의 수행자, 접속 중이면 조금 앞 — 명예 순 상위 서른을 데려오면 명예가 낮은 나는 늘 32번 시드로
+  //  첫 판부터 1위를 만났음. 전대 챔피언은 그대로 1번 시드: 끝까지 오르면 결승에서 만남)
+  const on = new Set(mrOnline(B, now).map(e => e.i)), h = A.H(cls);
+  for (const e of B.L.filter(x => x.a && !take.has(x.i)).sort((a, b) => (Math.abs(a.h - h) - (on.has(a.i) ? 150 : 0)) - (Math.abs(b.h - h) - (on.has(b.i) ? 150 : 0)))) if (pool.length < 31) { pool.push(e); take.add(e.i); }
   const P = pool.map(e => ({ i: e.i, n: e.n, c: e.c, h: e.h, champ: reign && e.i === reign.i ? 1 : 0 }))
     .concat([{ me: 1, cls, h: A.H(cls), champ: S.reign && S.reign.me && S.reign.cls === cls ? 1 : 0 }])
     .sort((a, b) => b.champ - a.champ || b.h - a.h);
@@ -186,7 +188,7 @@ function coloPlay() {
   const ann = [`콜로세움 ${label}! ${f.champ ? '전대 챔피언' : `시드 ${t.P.indexOf(f) + 1}번`} ${f.n}님 입장!`, `맞서는 ${meName(A.clsName(t.cls))}님, 시드 ${meIdx(t) + 1}번 입장!`];
   if (r === 4) ann.push('마지막 한 판, 이기는 쪽이 새 챔피언입니다!');
   A.startDuel(T.cls, {
-    kind: 'colo', arena: 'colo', title: '콜로세움', label, foe: f.i, name: f.n, floor: COLO.floor[r], pot: COLO.pot[r], watch: COLO.watch[r],
+    kind: 'colo', arena: 'court', title: '콜로세움', label, foe: f.i, name: f.n, floor: COLO.floor[r], pot: COLO.pot[r], watch: COLO.watch[r],
     intro: introOf(t.cls, e, f.champ ? '전대 챔피언' : ''), announce: ann,
     cheer: r >= 3 ? ['결승 같은 4강이다', '콜로세움 역대급이다', '챔피언 나온다!'] : ['콜로세움 재밌다', `${label}부터 빡세네`],
   });
@@ -240,8 +242,9 @@ export function coloBack(run) {
   const S = st();
   if (!S.live) return false;
   const res = run.duel;
-  if (S.live.kind === 'champ') champBack(res); else coloResolve(res);
-  setTimeout(() => { if (A.T() && A.T().area === A.HALL) A.open('colo', 'colo'); }, 600);
+  const kind = S.live.kind;
+  if (kind === 'champ') champBack(res); else coloResolve(res);
+  setTimeout(() => { if (A.T() && A.T().area === A.HALL) A.open('colo', kind === 'champ' ? 'champ' : 'colo'); }, 600);
   return true;
 }
 /** At the app's start: a match it was shut in is lost by 기권. */

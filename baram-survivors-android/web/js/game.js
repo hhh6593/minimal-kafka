@@ -21887,7 +21887,7 @@ function muhanDied(run, by) {
     mrResult(B, e, d, mrOpts());
     mhBoardV++;
     r.rival = { id: e.i, at: Date.now() };
-    say(`${e.n}(${mhRankOf(B, e.i)}위)에게 쓰러졌습니다. ${e.n} 명예 +${d}. 다음에 중앙무한장에 들어가면 ${josa(e.n, '이', '가')} 다시 찾아옵니다.`, 'party');
+    say(`${e.n}(${mhRankOf(B, e.i)}위)에게 쓰러졌습니다. ${e.n} 명예 +${d}.${G && G.war && G.war.duel ? '' : ` 다음에 중앙무한장에 들어가면 ${josa(e.n, '이', '가')} 다시 찾아옵니다.`}`, 'party');
   }
   saveJson('bs_progress', progress);
 }
@@ -22171,11 +22171,14 @@ function mhRunState() {
 let mhShown = '';
 /** Kept in step each frame (syncUlt): the keys of the fight room and the bar of spells. */
 function mhSync() {
-  const st = mhRunState();
+  const st = mhRunState(), duel = !!(st && G.war.duel);
   mrwTick(st); // (muhanreward.js: 관전 없이 버티기, 1초에 한 번)
-  if (st !== mhShown) {
-    mhShown = st;
+  if (st + duel !== mhShown) {
+    mhShown = st + duel;
     $('#mh-ui').hidden = !st;
+    // (대회 1:1: 종이 울리면 저절로 들어가고 물러날 수 없음 — 관전 단추는 없고, 나가기는 기권)
+    $('#mh-join').hidden = duel;
+    $('#mh-out').textContent = duel ? '기권' : '로비로';
     $('#mh-join').textContent = st === 'in' ? '관전으로' : '전투 참여';
     $('#mh-join').classList.toggle('hot', st === 'watch');
     $('#mh-join').disabled = st === 'dead';
@@ -22395,7 +22398,17 @@ function mhManual(s, sit) {
   return true;
 }
 $('#mh-join').onclick = () => { const W = G && G.war; if (W && W.muhan) War.muhanJoin(!W.joined); };
-$('#mh-out').onclick = () => War.muhanLeave();
+$('#mh-out').onclick = () => {
+  // (대회 1:1의 기권: 잘못 누를 수 있어 두 번 — 처음엔 「정말 기권」, 3초 안에 다시 누르면 나감)
+  const b = $('#mh-out');
+  if (G && G.war && G.war.duel && !b.dataset.armed) {
+    b.dataset.armed = '1'; b.textContent = '정말 기권';
+    setTimeout(() => { delete b.dataset.armed; if (G && G.war && G.war.duel) b.textContent = '기권'; }, 3000);
+    return;
+  }
+  delete b.dataset.armed;
+  War.muhanLeave();
+};
 addEventListener('keydown', e => {
   if (mhRunState() !== 'in' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   // (Shift with the number: its 자동 on or off)
