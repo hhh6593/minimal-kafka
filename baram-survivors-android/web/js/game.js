@@ -11162,6 +11162,18 @@ function flashRoom() {
   return true;
 }
 
+/** 고유 발동 (items.js WEAPON_PROCS) on the hero's own blow: 참수 on the low, 파쇄's stacks on the one struck, 여운's echo. */
+function weaponProcK(e) {
+  const pc = G.player.procs;
+  let k = 1;
+  if (pc.has('execute') && e.hp < e.maxHp * PROCS.execute.at) k *= 1 + PROCS.execute.k;
+  if (pc.has('sunder')) {
+    const S = PROCS.sunder, n = e.sunderT > G.t ? Math.min(S.max, (e.sunderN || 0) + 1) : 1;
+    k *= 1 + S.k * (e.sunderN && e.sunderT > G.t ? e.sunderN : 0);
+    e.sunderN = n; e.sunderT = G.t + S.sec;
+  }
+  return k;
+}
 function hurtEnemy(e, dmg, push = null) {
   const dmg0 = dmg;
   if (e && e.brk) return brkHurt(e, dmg); // 부서지는 소품: struck where it is drawn, its own way
@@ -11186,12 +11198,18 @@ function hurtEnemy(e, dmg, push = null) {
   const lo = own ? Math.min(1.08, 0.9 + GEAR_OPT.floor * opt('floor')) : 0.9;
   // 묵혈독바르기: a striking skill's blows while it is on — not a burst's (직업 점검 2026-11-28: a burst infected the ones it struck,
   // their fall burst again, and the chain ran through the whole field: 도적 9차 best gear 23~33만 a second, five to ten times any other)
+  // 여운 (고유 발동): now and then the same blow once more, a moment after (never an echo of an echo)
+  if (own && p.procs && p.procs.has('echo') && !G.procHitting && G.t >= (G.echoAt || 0) && Math.random() < PROCS.echo.chance) {
+    G.echoAt = G.t + PROCS.echo.cd;
+    later(0.12, () => { if (!G || e.hp <= 0) return; G.procHitting = true; hurtEnemy(e, dmg0); G.procHitting = false; });
+  }
   if (own && G.coat9 && G.t < G.coat9.win && !G.venomBursting && !G.procHitting) coatInfect(e);
   dmg *= (lo + Math.random() * (1.1 - lo)) * might() * (e.curse > 0 ? 1.4 : 1) * (e.weak || 1)
     * (e.venom9 && e.venom9.until > G.t ? 1 + (e.venom9.k || 0) : 1)
     * (own ? 1 + GEAR_OPT.final * opt('final') : 1)
     * (e.st && e.st.mark && e.st.mark.until > G.t ? 1 + e.st.mark.k : 1)
     * (e.kind === 'boss' || e.kind === 'mini' ? 1 + 0.25 * opt('boss') : 1)
+    * (own && p.procs ? weaponProcK(e) : 1)
     * ((p.abyssHunt || p.taecho) && !G.allyHitting ? abyssEdge(e) : 1)
     // 태초's first blow (items.js TAECHO_EDGE.fresh): a foe at its full health, never a war's fighter.
     * (p.taecho && own && !G.procHitting && !e.war && e.hp >= e.maxHp ? 1 + TAECHO_EDGE.fresh : 1)

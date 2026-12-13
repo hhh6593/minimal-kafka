@@ -893,7 +893,12 @@ export const PROCS = {
   // (심연 적혈 무기 2026-12-10: 무기의 첫 특수 — 고대마령의적혈 10성만, region.js)
   blood: { name: '혈기', k: 0.03, max: 5, sec: 6, fx: 'k_ab_darkburst', text: '적을 쓰러뜨릴 때마다 6초 동안 주는 피해 +3%, 5번까지 쌓임' },
   hunter: { name: '추격', cd: 6, k: 0.12, move: 0.2, sec: 3, fx: 'k_rp_walk', text: '적을 쓰러뜨리면 3초 동안 주는 피해 +12%, 이동속도 +20%(6초마다)' },
+  // (2차 개편 #81 고유 발동, 2026-12-13: 후반 레이드(등급 16 이상) 진품 무기에만, 레이드마다 하나 — WEAPON_PROCS)
+  execute: { name: '참수', at: 0.25, k: 0.2, text: '체력 25% 아래 적에게 주는 피해 +20%' },
+  sunder: { name: '파쇄', k: 0.02, max: 5, sec: 6, text: '같은 적을 칠 때마다 그 적이 받는 피해 +2%, 5번까지 (6초)' },
+  echo: { name: '여운', chance: 0.06, cd: 0.3, text: '맞힐 때 6% 확률로 같은 피해가 한 번 더 들어간다' },
 };
+export const WEAPON_PROCS = ['execute', 'sunder', 'echo'];
 /** What 특수 a kind may take by the 기본 옵션 변경권 (the first two are the kind's own draw, PROC_POOL). */
 export const PROC_PICK = { armor: ['barrier', 'killheal', 'thorn', 'mend', 'rage'], shield: ['shock', 'barrier', 'thorn', 'rage'], helmet: ['killheal', 'shock', 'mend', 'rage', 'hunter'], cape: ['swift', 'killheal', 'hunter', 'mend'] };
 const PROC_POOL = { armor: ['barrier', 'killheal'], shield: ['shock', 'barrier'], helmet: ['killheal', 'shock'], cape: ['swift', 'killheal'] };
@@ -927,6 +932,12 @@ export function optIds(sp) {
   return sp.opts || (sp.opt ? [sp.opt.id] : []);
 }
 for (const sp of SPECIALS) {
+  // 고유 발동: a late raid's weapon (rank RAID_LATE.from and over) its raid's own (WEAPON_PROCS, by the raid's id)
+  if (sp.kind === 'weapon' && sp.raid && sp.rank >= RAID_LATE.from && !sp.craft && !sp.rarity) {
+    sp.proc = WEAPON_PROCS[idHash(sp.src) % WEAPON_PROCS.length];
+    sp.opt = { ...sp.opt, text: `${sp.opt.text}, ${PROCS[sp.proc].name}` };
+    continue;
+  }
   const { extra, proc } = gearExtra(sp);
   if (!extra && !proc) continue;
   const first = sp.opt.id;
