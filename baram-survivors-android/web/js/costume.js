@@ -25,7 +25,15 @@ import { EGG_LOOKS } from './egg.js'; // 콜라보 숨은 코디
 const GEAR_LOOKS = CRAFTS.filter(c => c.worn && typeof c.worn === 'object' && !c.myeongpum && !c.only).map(c => ({
   id: 'gl_' + c.id.replace(/^cr_/, ''), kind: c.kind, gear: c.id, cls: '', worn: c.worn,
   name: typeof c.name === 'string' ? c.name : typeof c.picName === 'string' ? c.picName : Object.values(c.name || {})[0] || c.id,
+  // (2026-12-13 무기 모션 검수: 직업마다 이름이 다른 장비(심연 고대마령의적혈 검·선·궁 …)의 모습을 격투가 코디에서 '…적혈검10성'이라 불렀다 —
+  // 보는 직업의 이름으로: lookName)
+  names: c.name && typeof c.name === 'object' ? c.name : null,
 }));
+/** A look's name as the class looking at it calls it (a piece named per class: its own name). */
+function lookName(it) {
+  const c = it.names && A && A.cls && A.cls();
+  return (c && it.names[c.id]) || it.baseName;
+}
 const CLS_NAME = { warrior: '전사', rogue: '도적', mage: '주술사', poet: '도사', archer: '궁사', lancer: '무사', monk: '격투가', magus: '마도사', celestial: '천인', dokkaebi: '도깨비', reaper: '차사' };
 
 export const KINDS = [['armor', '의상'], ['hair', '헤어'], ['head', '얼굴'], ['helmet', '모자'], ['cape', '등'], ['face', '장식'], ['weapon', '무기'], ['shield', '방패'], ['pet', '환수']];
@@ -247,6 +255,55 @@ const SET_RENAME = {
 /** A look's set name as shown. */
 const lookSet = set => (set && SET_RENAME[set]) || (set && set.startsWith('파워레인저') ? '오색 무사' : set);
 
+/** 다른 몸틀의 줄 배치로 그린 무기 레이어를 그 직업의 같은 이름 동작 줄로 읽게 (meta.remap, layerCell; 2026-12-13 무기 모션 검수).
+ *  격투가는 시전 줄과 공격 줄이 전사와 뒤바뀌고 공격·시전이 네 칸, 궁사는 공격이 네 칸이다. 전사 몸틀 그림을 그대로 받은 레이어
+ *  (콜라보 무기의 이전 빌드: tools/collab_restyle.py rig_layout 전)는 격투가의 공격에 칼집 찬 칼, 시전에 휘두르기, 넷째 칸에 빈 칸이 나왔다.
+ *  레이어의 side 줄 길이(칸 수)가 그 직업의 동작 칸 수와 다르면, 칸 수가 맞는 다른 직업의 몸틀로 그린 것으로 보고 옮겨 읽는다.
+ *  불러올 때 한 번만 (그리는 동안은 layerCell의 표 찾기 하나). */
+// 사흉수 무기의 원작 렌더가 몸틀에 안 맞는 직업 (2026-12-13 무기 모션 검수): 격투가는 원작 조·권갑 렌더가 허리에 덩어리로 붙어 주먹을
+// 내밀어도 따라오지 않았고(귀문진산·귀문진혼·환영은성·환영금성뇌·천마천육·천마천사), 도깨비는 서기 칸에 무기가 아예 안 보였다.
+// 그 직업이 끼거나 코디로 볼 때 연의 그 직업 무기 가운데 등급이 비슷한 용무기 줄로 (1단 제칠, 2단 제팔, 3단 제구; 손 그림 아님, 연 원본 레이어).
+const SH_TIER = { gwimun1: 0, hwan1: 0, cheon1: 0, gwimun2: 1, hwan2: 1, cheon2: 2 };
+const SH_YEON = { monk: ['60078', '60081', '60083'], dokkaebi: ['280086', '280089', '280091'] };
+
+/** 사흉수 무기 레이어(s_sh_<갈래>_<직업>)를 SH_YEON의 연 무기 레이어로 바꿔 둔다 (끼는 장비·코디 모두 같은 이름을 읽음). */
+function yeonShWeapons(H2) {
+  for (const [cls, ids] of Object.entries(SH_YEON)) {
+    const H = H2[cls], W = H && H.layers && H.layers.weapon;
+    if (!W) continue;
+    for (const [fam, t] of Object.entries(SH_TIER)) {
+      const v = `s_sh_${fam}_${cls}`, y = ids[t];
+      if (!W[v] || !W[y] || W[v].yeonFor) continue;
+      W[v] = { ...W[y], yeonFor: y };
+      const B = H.layers.wback;
+      if (B && B[y]) B[v] = B[y];
+      else if (B) delete B[v];
+    }
+  }
+}
+
+export function fitRigs(H2) {
+  yeonShWeapons(H2);
+  const fits = (H, side) => Object.values(H.anims || {}).every(a => !side[a.row] || !side[a.row].length || side[a.row].length === a.n);
+  for (const H of Object.values(H2)) {
+    for (const kind of ['weapon', 'wback', 'shield', 'sback']) {
+      const L = H.layers && H.layers[kind];
+      if (!L) continue;
+      for (const [k, m] of Object.entries(L)) {
+        if (!m || m.remap || !Array.isArray(m.side) || !m.side.length || fits(H, m.side)) continue;
+        const R = Object.values(H2).find(r => r !== H && r.anims && fits(r, m.side));
+        if (!R) continue;
+        const remap = {};
+        for (const [n, a] of Object.entries(H.anims)) {
+          const src = R.anims[n.replace(/^cast_/, 'idle_')] || R.anims[n];
+          if (src) remap[a.row] = [src.row, src.n];
+        }
+        L[k] = { ...m, remap };
+      }
+    }
+  }
+}
+
 /** Reads the list of looks and pets (once); the layers join the classes' own. */
 export function loadCostumes() {
   const m = A && A.M() && A.M().ycostume;
@@ -302,6 +359,7 @@ export function loadCostumes() {
       const classes = Object.keys(H2).filter(c => H2[c].layers.hair && H2[c].layers.hair['c' + h.id]);
       if (classes.length) items[h.id] = { id: h.id, kind: 'hair', name: h.name, grade: 4, set: '사신수 무신', whole: false, musin: h, icon: `yhero2/sinsu/${h.id}_icon.png`, classes };
     }
+    fitRigs(H2);
     // 명품의 (myeongpum.js MP_LOOKS): 그 직업의 명품의 장비 레이어(s_mp_*)를 코디 레이어로도("c" + id) — 그 장비를 가진 직업이 다른 장비 위에 입는다.
     // 사거나 뽑거나 떨어지지 않고, 코디 수집에도 세지 않는다(장비를 가지면 그대로 열림: ownsCostume).
     for (const lk of MP_LOOKS) {
@@ -327,9 +385,15 @@ export function loadCostumes() {
         const L = H2[c].layers;
         L[lk.kind]['c' + lk.id] = L[lk.kind][lk.worn[c]];
         if (part && L[part] && L[part][lk.worn[c]]) L[part]['c' + lk.id] = L[part][lk.worn[c]];
+        // (쌍칼 장비의 왼손 칼: 방패 칸에 같은 이름 — costumeVariants가 무기 코디와 함께 입힌다)
+        if (lk.kind === 'weapon' && L.shield && L.shield[lk.worn[c]]) L.shield['c' + lk.id] = L.shield[lk.worn[c]];
       }
       const pic = CRAFTS.find(c => c.id === lk.gear), gi = pic && typeof pic.picName === 'string' && A.M().gicon && A.M().gicon[pic.picName];
       items[lk.id] = { id: lk.id, kind: lk.kind, name: lk.name, grade: 4, set: '얻은 장비', whole: false, mp: lk, gearLook: true, icon: gi ? `gicon/${gi}` : null, classes };
+      if (lk.names) {
+        Object.assign(items[lk.id], { baseName: lk.name, names: lk.names });
+        Object.defineProperty(items[lk.id], 'name', { get() { return lookName(this); }, enumerable: true });
+      }
     }
     for (const id of Object.keys(items)) if (!items[id].classes.length) delete items[id];
     // 콜라보 숨은 코디 (egg.js EGG_LOOKS): 숨은 조건으로만 — 상점·뽑기·드랍·AI 밖
@@ -539,11 +603,16 @@ export function costumeVariants(H, cos, out) {
     }
     const v = 'c' + id;
     if (kind === 'pet' || FREE.has(kind) || !H.layers[kind] || !H.layers[kind][v]) continue;
+    const was = out[kind];
     out[kind] = v;
     // A weapon look brings its own second part (behind the body, the off hand), or none.
     if (kind === 'weapon') {
       if (H.layers.wback && H.layers.wback[v]) out.wback = v;
       else delete out.wback;
+      // (2026-12-13 무기 모션 검수: 쌍칼 장비(입체기동·이노스케, 왼손 칼은 방패 칸 — game.js yGearVariants) 위에 다른 무기 코디를 입으면
+      // 왼손에 장비의 칼이 남았고, 쌍칼 코디는 왼손 칼 없이 한 자루만 보였다 — 무기 코디의 왼손 칼도 그 코디의 것으로)
+      if (H.layers.shield && H.layers.shield[v] && !(cos.shield && cos.shield !== HIDE)) out.shield = v;
+      else if (was && out.shield === was) delete out.shield;
     }
     // An outfit's parts off the body (wings, a cape, a tail: its prefab's Sprite_b), or none.
     if (kind === 'armor') {

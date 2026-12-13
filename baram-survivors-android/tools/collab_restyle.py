@@ -433,6 +433,41 @@ def mirror_hand(a, cell, foot):
     return out
 
 
+def rig_layout(a, cell, side, src_anims, dst_anims, cast_idle=True, back_rest=False):
+    """연 스타일룸 그림(YEON_BASE: 한 직업 몸틀의 줄 배치)을 입을 직업의 줄 배치로 다시 깐다 (2026-12-13 무기 모션 검수).
+    격투가는 시전 줄(6~8)과 공격 줄(9~11)이 전사와 뒤바뀌고 공격·시전이 네 칸, 궁사는 공격이 네 칸이라, 전사 그림을 그대로 주면
+    격투가의 공격 칸에 전사의 시전 칸이(칼집 찬 칼), 시전 칸에 전사의 휘두르기가, 넷째 칸에는 빈 칸이 나왔다(이타치·참월 …);
+    격투가 그림(아카자 권갑)을 받은 다른 직업은 그 반대. 같은 이름의 동작 줄로(시전은 서기 줄: cast_idle), 칸은 그 줄의 칸 수로 돌려
+    (f % n) 옮긴다. side도 같이. back_rest: 서기·걷기(와 서기로 둔 시전) 칸에서 몸 앞('f')에 그리던 손 칸을 몸 뒤('b')로 — BACK_CARRY.
+    → (배열, side)"""
+    cw, ch = cell
+    cols = a.shape[1] // cw
+    nrow = max(x['row'] for x in dst_anims.values()) + 1
+    out = np.zeros((nrow * ch, cols * cw, a.shape[2]), a.dtype)
+    nside = [[] for _ in range(nrow)]
+    for name, d in dst_anims.items():
+        sname = name.replace('cast_', 'idle_') if cast_idle and name.startswith('cast_') else name
+        s = src_anims.get(sname) or src_anims.get(name)
+        if not s:
+            continue
+        srow = side[s['row']] if s['row'] < len(side) else []
+        for f in range(d['n']):
+            sf = f % s['n']
+            if sf >= cols or f >= cols:
+                continue
+            out[d['row'] * ch:(d['row'] + 1) * ch, f * cw:(f + 1) * cw] = a[s['row'] * ch:(s['row'] + 1) * ch, sf * cw:(sf + 1) * cw]
+            code = srow[sf] if sf < len(srow) else ''
+            if back_rest and code == 'f' and name.startswith(('idle_', 'walk_', 'cast_')):
+                code = 'b'
+            nside[d['row']].append(code)
+    return out, nside
+
+
+# 등에 비스듬히 멘 큰 칼 (2026-12-13 사용자 "철쇄아는 뒤로 드는데 왜 손에 무기가 있는 것처럼"): 바탕 「영웅의칼'령」은 옆을 볼 때 손 칸(weapon)에
+# 등의 칼을 몸 앞으로 그리는데('f'), 그 자리에 원작 도트로 넓은 송곳니 칼·참월을 그리니 칼이 몸을 덮어 손에 쥔 것처럼 보였다 — 서기·걷기 칸은 몸 뒤로
+BACK_CARRY = {'tessaiga', 'zangetsu'}
+
+
 def cast_as_idle(a, cell, idle_rows=(3, 4, 5), cast_rows=(9, 10, 11)):
     """시전 칸 줄을 서기 칸 줄로 (무사가 아닌 직업: 시전에 무기를 뽑아 휘두르는 무사 그림 대신 차고 선 그림)."""
     a = a.copy()

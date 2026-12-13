@@ -66,12 +66,17 @@ SETS = {
            'laid': {'lancer': {'size': 1.05, 'hold': 0.35, 'tip': [120, 152]}},
            'halo': ((255, 214, 130), 0.5), 'sheet_glow': ((255, 244, 218), (255, 210, 122), 0.5)},
     # 심연 무기 (2026-12-10): 원작 고대마령의적혈 5성 → 10성 (region.js JH_WEAPON). 10성 아이콘은 옅은 핏빛 테.
-    'jh': {'out': 'yjh_add', 'prefix': 'jh', 'tune': {'reach': 112},
+    # (2026-12-13 사용자 "고대마령의적혈 10성이 격투가 뒤에 큰 붉은 날개처럼": 원작 렌더 그대로 격투가의 적혈선(부채)은 펼친 폭이 영웅 키만 해
+    #  날개처럼, 차사의 적혈명도는 영웅 키의 1.7배로 몸을 덮었다 — 그 무기만 폭 상한(게임 px, maxw), 그림은 원작 렌더를 줄인 것)
+    'jh': {'out': 'yjh_add', 'prefix': 'jh', 'tune': {'reach': 112, **{f'고대마령의적혈선{n}성': {'maxw': 26} for n in (5, 10)},
+                                                      **{f'고대마령의적혈명도{n}성': {'maxw': 44} for n in (5, 10)}},
            'laid': {'lancer': {'size': 1.05, 'hold': 0.35, 'tip': [120, 152]}},
            'halo': ((255, 70, 70), 0.55), 'sheet_glow': ((255, 208, 208), (255, 59, 59), 0.6)},
     # 이스터에그 무기 (2026-12-10, egg.js): 콜라보 여덟과 화려한 단품 열, 무기마다 한 단·모든 직업. 무사도 눕히지 않고 원작 동작 그대로(laid 없음),
     # 금빛 칠·테 없음(원작 그대로).
-    'eg': {'out': 'yeg_add', 'prefix': 'eg', 'tune': {'reach': 118}, 'laid': {}, 'halo': None,
+    # (2026-12-13 사용자 "용주제팔도 공격 분홍 줄기가 너무 큼": 원작 용주제팔도의 휘두른 자국은 짙은 분홍 덩이라 118px 안에서도 영웅 키의
+    #  두 배로 화면을 덮었다 — 그 무기만 가슴에서 72px 안으로)
+    'eg': {'out': 'yeg_add', 'prefix': 'eg', 'tune': {'reach': 118, '용주제팔도': {'reach': 72}}, 'laid': {}, 'halo': None,
            'sheet_glow': ((255, 240, 240), (255, 150, 190), 0.0)},
 }
 S = SETS['sr']
@@ -310,12 +315,11 @@ def worn(gear, src, *argv):
             if ek0 in cr.YEON_BASE:
                 key = v['layers'][step - 1][2:]
                 for kind, a, meta in cr.yeon_sheets(src, ek0):
-                    side = [list(r) for r in meta['side']]
-                    if True:  # (시전 칸은 모든 직업이 서기 칸: 연 원본 시전 칸의 분신·빛 그림이 몸에 붙어 보였음, 2026-12-11)
-                        a = cr.cast_as_idle(a, meta['cell'])
-                        for i, c in zip((3, 4, 5), (9, 10, 11)):
-                            if c < len(side):
-                                side[c] = list(side[i])
+                    # (시전 칸은 모든 직업이 서기 칸: 연 원본 시전 칸의 분신·빛 그림이 몸에 붙어 보였음, 2026-12-11)
+                    # (2026-12-13 무기 모션 검수: 바탕 그림의 몸틀(전사, 아카자 권갑은 격투가) 줄 배치를 그대로 모든 직업에 주어 격투가·궁사에서
+                    #  공격·시전 줄이 뒤바뀌고 넷째 칸이 비었다 — 입는 직업의 줄 배치로 다시 깐다: cr.rig_layout)
+                    a, side = cr.rig_layout(a, meta['cell'], meta['side'], index[cr.YEON_BASE[ek0][1]]['anims'], index[cls]['anims'],
+                                             back_rest=kind == 'weapon' and ek0 in cr.BACK_CARRY)
                     sfx = {'wback': '_wb', 'shield': '_sh'}.get(kind, '')
                     fn = key + sfx + '.webp'
                     Image.fromarray(a).save(os.path.join(dst, fn), 'WEBP', lossless=True, method=6, quality=100)
