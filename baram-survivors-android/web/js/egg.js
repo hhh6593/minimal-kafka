@@ -43,12 +43,12 @@ export const EGG_AURA = {
   kokushibo: { fx: 'k_mk_feint', k: 1.3, tint: 'hue-rotate(80deg) saturate(1.6) brightness(0.9)', style: 'sharp', color: '120,50,170', mote: '210,170,255', core: '255,240,255' },   // 월의 호흡: 보랏빛 초승달 칼바람
   // (2026-12-13 사용자 "콜라보템들도 더 추가": 사스케 쿠사나기, 셋쇼마루 투귀신, 미로쿠 석장)
   sasuke: { fx: 'k_mk_feint', k: 1.25, tint: 'hue-rotate(185deg) saturate(1.6) brightness(1.15)', style: 'bolt', color: '90,170,255', mote: '200,235,255', core: '255,255,255' },   // 치도리의 푸른 번개
-  sesshomaru: { fx: 'o_w_heukaura', k: 0.5, style: 'bolt', color: '40,110,230', mote: '160,210,255', core: '240,250,255', dark: true },   // 투귀신의 사기와 푸른 용의 번개 (蒼龍破)
+  sesshomaru: { fx: 'o_w_heukaura', k: 0.5, tint: 'hue-rotate(200deg) saturate(1.3)', style: 'bolt', color: '40,110,230', mote: '160,210,255', core: '240,250,255', dark: true },   // 투귀신의 사기와 푸른 용의 번개 (蒼龍破)
   miroku: { fx: 'k_l_wind', k: 1.2, tint: 'grayscale(0.7) brightness(0.9)', style: 'wind', color: '120,130,150', mote: '210,220,235', core: '255,255,255' },   // 풍혈로 빨려드는 바람
   // (2026-12-13 사용자 "화산귀환같은 레퍼런스로 썻던 웹툰들 콜라보도 괜찮을듯")
   cheongmyeong: { fx: 'k_l_wind', k: 1.2, tint: 'hue-rotate(110deg) saturate(1.4) brightness(1.2)', style: 'wind', color: '255,150,190', mote: '255,214,230', core: '255,250,252' },   // 화산의 매화 향
-  jinwoo: { fx: 'o_w_heukaura', k: 0.55, style: 'fire', color: '50,20,90', mote: '150,90,240', core: '20,6,40', dark: true },   // 그림자 군주의 검보랏빛 기운
-  dokja: { fx: 'o_w_heukaura', k: 0.5, style: 'sharp', color: '30,30,40', mote: '230,230,240', core: '10,10,14', dark: true },   // 신념의 칼날의 검은 에테르
+  jinwoo: { fx: 'o_w_heukaura', k: 0.55, tint: 'hue-rotate(285deg) saturate(1.5)', style: 'fire', color: '50,20,90', mote: '150,90,240', core: '20,6,40', dark: true },   // 그림자 군주의 검보랏빛 기운
+  dokja: { fx: 'o_w_heukaura', k: 0.5, tint: 'grayscale(1) brightness(0.7)', style: 'sharp', color: '30,30,40', mote: '230,230,240', core: '10,10,14', dark: true },   // 신념의 칼날의 검은 에테르
   megumin: { fx: 'g_china', k: 1.15, tint: 'hue-rotate(-18deg) saturate(1.6)', style: 'fire', color: '230,40,30', mote: '255,150,90', core: '255,236,210' },    // 붉은 폭렬 마력
 };
 
@@ -80,7 +80,7 @@ export const EGG_SIG = {
     wrap: { fx: 'g_china', k: 0.8, tint: 'hue-rotate(-12deg) saturate(1.5)' }, buff: { kind: 'power', k: 0.25, dur: 8, say: '칼이 붉게 달아올랐다.' } },
   // 월의 호흡 십육의 형, 월홍 편할월: 앞 넓은 부채꼴에 큰 반달 셋, 그 사이를 크기도 방향도 제각각인 작은 초승달이 어지럽게 흩어져 벰
   moon: { name: '월의 호흡 십육의 형, 월홍 편할월', shape: 'cone', r: 3.8, k: 2.0, hits: 3, cd: 7, draw: 'moon', fx: [], shout: '월의 호흡.',
-    wrap: { fx: 'k_l_halfmoon', k: 0.35, tint: 'hue-rotate(70deg) saturate(1.5)' } },
+    wrap: { fx: 'cs_getsuga', k: 0.3, tint: 'hue-rotate(60deg) saturate(1.4)' } }, // (칼에 감기는 보랏빛 초승달: 다른 기술 그림 k_l_halfmoon 대신)
   // 치도리: 손에 지지직 모인 푸른 번개를 쥐고 앞으로 꿰뚫듯 달려들어, 끝자리에서 번개가 터짐
   chidori: { name: '치도리', shape: 'line', len: 6, w: 1.6, k: 4.0, cd: 6, dash: 5, endR: 1.8, draw: 'chidori', fx: [], shout: '치도리!' },
   // 창룡파 (투귀신): 칼을 내리치면 보랏빛 번개 구체가 앞 부채꼴로 휘몰아치고, 번개 기둥 속 용이 솟음
