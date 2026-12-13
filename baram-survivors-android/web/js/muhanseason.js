@@ -620,11 +620,11 @@ export const MhsDuel = {
         W.mhCheerT = G.t + 0.3;
         A.say(`${duelTitle(D)} ${D.label}: 시간이 다 되어 남은 체력으로 판정합니다. ${meName(G.cls.name)} ${pct(hk)}, ${D.name} ${pct(k)}. ${won ? '판정승입니다.' : '판정패입니다. 잠시 뒤 로비로 돌아갑니다.'}`, won ? 'party' : 'warn');
         if (!won) A.audio().play('lose');
-        duelEdgeAfter(G.cls.id, won, hk);
+        D.kind !== 'spar' && duelEdgeAfter(G.cls.id, won, hk);
       }
     }
     if (!D.res && D.go) {
-      if (!f || f.dead) { duelEdgeAfter(G.cls.id, true, G.player.hp / Math.max(1, G.player.maxHp)); D.res = 'win'; D.endT = G.t + 2.6; A.banner('승리!'); W.mhEvt = { k: 'ko', t: G.t }; refSay(W, G, `그만! ${G.cls.name} 승!`); }
+      if (!f || f.dead) { D.kind !== 'spar' && duelEdgeAfter(G.cls.id, true, G.player.hp / Math.max(1, G.player.maxHp)); D.res = 'win'; D.endT = G.t + 2.6; A.banner('승리!'); W.mhEvt = { k: 'ko', t: G.t }; refSay(W, G, `그만! ${G.cls.name} 승!`); }
       else {
         const k = f.hp / f.maxHp, hk = G.player.hp / Math.max(1, G.player.maxHp);
         if (k < DUEL_AI.potAt && D.pots > 0 && G.t > (D.potT || 0)) { // (물약: 숨 돌릴 틈에 한 모금)
@@ -655,7 +655,7 @@ export const MhsDuel = {
   /** The hero down in the 1:1: the referee's call, the crowd's groan, 패배. */
   down(W, G) {
     const D = W.duel;
-    if (!D.res) duelEdgeAfter(G.cls.id, false, 0);
+    if (!D.res) D.kind !== 'spar' && duelEdgeAfter(G.cls.id, false, 0);
     D.res = D.res || 'lose';
     refSay(W, G, `그만! ${D.name} 승!`);
     W.mhEvt = { k: 'down', t: G.t };

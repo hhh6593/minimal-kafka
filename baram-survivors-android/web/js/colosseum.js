@@ -6,7 +6,7 @@
 // the weaker, the last the board's strongest), fought one after another in a 1:1 in the 중앙무한장 (muhanseason.js MhsDuel, kind
 // 'champ'). Each win a 증표 (S.badges) and keys; all sixteen, the title 「팔도 제패」. A land's champion is fixed when first met
 // (S.holders) and stays until it leaves the board.
-// 콜로세움 (COLO): once a day per class, with COLO.need 증표: thirty-two — the reigning champion (전대 챔피언, S.reign) at seed 1, the
+// 콜로세움 (COLO): once a day per class (no 증표 needed since 2026-12-13): thirty-two — the reigning champion (전대 챔피언, S.reign) at seed 1, the
 // rest the board's top by 명예 who are online, then the rest by 명예 —, single elimination over five rounds (32강 … 결승). The
 // hero's matches are 1:1s in the 중앙무한장 with a crowd that grows round by round (COLO.watch) and a foe that came to win
 // (COLO.floor: its least strength against the hero's by the round, COLO.pot its 물약); the others drawn by the roster's hidden skill
@@ -21,7 +21,7 @@ import { TITLE_FX } from './titles.js';
 import { dayKey, josa, meName } from './util.js';
 
 export const COLO = {
-  need: 3, rounds: ['32강', '16강', '8강', '4강', '결승'],
+  rounds: ['32강', '16강', '8강', '4강', '결승'],
   floor: [0.9, 1.0, 1.08, 1.16, 1.25], pot: [0, 1, 1, 2, 2], watch: [70, 85, 100, 120, 150],
   // by finish: keys, title (its look)
   win: { name: '우승', keys: 200, title: '콜로세움 챔피언', look: 'tiger' },
@@ -146,7 +146,6 @@ function champBack(res) {
   A.banner(`${land} 증표 획득!`);
   champMarkAdd(CHAMP_MARK.badge);
   A.say(`[무한장] ${land} 챔피언 ${e ? e.n : ''}님을 꺾고 증표를 얻었습니다! (증표 ${badgeN()}/${COLO_REGIONS.length}) 보상: 무한장 열쇠 ${k}개, 챔피언 휘장 ${CHAMP_MARK.badge}개, 칭호 「${land} 챔피언」`, 'party');
-  if (badgeN() === COLO.need) A.say(`[무한장] 증표 ${COLO.need}개: 이제 콜로세움에 나갈 수 있습니다.`, 'party');
   if (badgeN() === COLO_REGIONS.length) {
     H.giveTitle(ALL_TITLE, 'gold', '지역 챔피언 증표 열여섯'); champMarkAdd(CHAMP_MARK.allBadges);
     A.banner(`팔도 제패!`); A.say(`[무한장] 열여섯 지역 챔피언을 모두 꺾었습니다! 칭호 「${ALL_TITLE}」, 챔피언 휘장 ${CHAMP_MARK.allBadges}개`, 'party');
@@ -180,7 +179,7 @@ function playRound(t, B, r, heroWon) {
 }
 function coloEnter(cls) {
   const S = st(), B = A.board(), now = Date.now(), dk = today();
-  if (badgeN() < COLO.need) return `콜로세움은 지역 챔피언 증표 ${COLO.need}개부터 나갈 수 있습니다. (지금 ${badgeN()}개)`;
+  // (증표는 더 이상 문턱이 아님: 2026-12-13 사용자 "콜로세움은 하다못해 하루 한번은 플레이 가능해야할듯". 하루에 직업마다 한 번은 늘 열림)
   if (S.run && !S.run.done) return '진행 중인 콜로세움이 있습니다.';
   if ((S.done[dk] || {})[cls]) return `오늘은 ${josa(A.clsName(cls), '으로')} 이미 나갔습니다. 다른 직업으로는 나갈 수 있습니다.`;
   const pool = [], take = new Set();
@@ -350,8 +349,7 @@ export function coloHtml() {
     const f = t.P[heroFoe(t)];
     head = `<b>${josa(A.clsName(t.cls), '으로')}</b> 출전 중. 다음 경기 <b>${COLO.rounds[t.round]}</b>, 상대 <b>${f ? f.n : '-'}</b>${f && f.champ ? ' (전대 챔피언)' : ''}.`;
     act = inHall ? `<button class="btn hot" data-colo="play">${COLO.rounds[t.round]} 경기 시작</button><button class="btn" data-colo="quit">기권</button>` : '<small>무한장 로비에서 경기를 시작합니다.</small>';
-  } else if (badgeN() < COLO.need) head = `콜로세움은 지역 챔피언 증표 ${COLO.need}개부터 나갈 수 있습니다. 지금 <b>${badgeN()}</b>개. 「지역 챔피언」에서 도전하세요.`;
-  else if (cls && (S.done[dk] || {})[cls]) head = `오늘은 ${josa(A.clsName(cls), '으로')} 나갔습니다 (${S.done[dk][cls]}). 다른 직업으로 한 번 더 나갈 수 있습니다.`;
+  } else if (cls && (S.done[dk] || {})[cls]) head = `오늘은 ${josa(A.clsName(cls), '으로')} 나갔습니다 (${S.done[dk][cls]}). 다른 직업으로 한 번 더 나갈 수 있습니다.`;
   else { head = '오늘의 콜로세움. 서른둘이 겨뤄 하나만 남습니다.'; act = inHall ? '<button class="btn hot" data-colo="enter">출전하기</button>' : '<small>무한장 로비에서 출전합니다.</small>'; }
   const last = t ? `${t.done ? `<p class="mh-note">${t.dk}, ${A.clsName(t.cls)}: <b>${COLO[t.place].name}</b></p>` : ''}${bracketHtml(t)}` : '';
   const rew = ['win', 'second', 'semi'].map(k => `${COLO[k].name} 열쇠 ${COLO[k].keys}개와 칭호 「${COLO[k].title}」`).join(', ');
@@ -368,7 +366,7 @@ export function champHtml() {
   const e = nx >= 0 ? holderOf(nx) : null, info = e ? A.pick('duel', null, null, e.i) : null;
   const head = nx < 0 ? `열여섯 지역 챔피언을 모두 꺾었습니다. 칭호 「${ALL_TITLE}」` : `증표 <b>${badgeN()}</b>/${COLO_REGIONS.length}. 다음 도전: <b>${COLO_REGIONS[nx][1]}</b> 챔피언 ${e ? `${e.n} (${A.clsName(e.c)}, 전투력 ${info ? Math.round(info.cp).toLocaleString() : '-'})` : ''}`;
   return `<p class="mhs-season">${head}</p><div class="colo-reg">${cells}</div>
-    <p class="mh-note">땅마다 그곳을 지키는 챔피언이 있습니다. 앞에서부터 차례로 1:1로 꺾으면 증표와 무한장 열쇠를 줍니다. 뒤로 갈수록 강자이고, 마지막은 무한장 최강자입니다. 증표 ${COLO.need}개면 콜로세움에 나갈 수 있습니다. ${inHall ? '' : '도전은 무한장 로비에서 합니다.'}</p>`;
+    <p class="mh-note">땅마다 그곳을 지키는 챔피언이 있습니다. 앞에서부터 차례로 1:1로 꺾으면 증표와 무한장 열쇠를 줍니다. 뒤로 갈수록 강자이고, 마지막은 무한장 최강자입니다. ${inHall ? '' : '도전은 무한장 로비에서 합니다.'}</p>`;
 }
 export function coloBind(root, reopen) {
   for (const b of root.querySelectorAll('[data-colo]')) b.onclick = () => {
@@ -432,6 +430,6 @@ export function coloDaily() {
 export function coloLine() {
   const S = st(), B = A.board();
   if (S.reign) return S.reign.me ? '오, 현 챔피언이 오셨군. 오늘도 자리를 지키겠나?' : `지금 챔피언은 ${(mrGet(B, S.reign.i) || {}).n || '누군가'}일세. 꺾을 자신 있나?`;
-  return badgeN() < COLO.need ? `지역 챔피언 증표 ${COLO.need}개를 모아 오게. 그래야 콜로세움에 설 수 있지.` : '서른둘이 겨뤄 하나만 남는 곳, 콜로세움일세.';
+  return '서른둘이 겨뤄 하나만 남는 곳, 콜로세움일세. 하루에 직업마다 한 번 설 수 있네.';
 }
 export const coloTest = { daily: () => coloDaily(), mark: n => champMarkAdd(n), enter: c => coloEnter(c), play: () => coloPlay(), resolve: r => coloResolve(r), champ: i => champFight(i), champBack: r => champBack(r), st: () => st(), holder: i => holderOf(i) };

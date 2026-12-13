@@ -33,7 +33,7 @@ import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGo
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
 import { TITLE_FX, TITLE_LOOK, FX_KIND, titleDef, titleLook, titleFxText, titleK, titleHtml, AI_TITLES, HIDDEN_TITLES } from './titles.js';
 import { CODEX_REGIONS, CODEX_NEED, CODEX_STEPS, CODEX_MILES, codexStars, codexStep } from './codex.js'; // 요괴 도감 (docs/9cha_rules.md) // 칭호: 모양, 효과 (docs/9cha_rules.md 칭호)
-import { initCostume, bindCoordi, openCoordi, wornCostume, mpLookHow, mpLookUnlock, KINDS as COS_KINDS, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, giveEggLook, dropDyed, releaseCostume, aiCostume } from './costume.js';
+import { initCostume, bindCoordi, openCoordi, wornCostume, mpLookHow, mpLookUnlock, KINDS as COS_KINDS, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, giveEggLook, dropDyed, releaseCostume, aiCostume, fitRigs } from './costume.js';
 import {
   SPECIALS, SPECIAL, OPTIONS, KIND_NAME, specialBase, specialName, specialPower, tierSources, raidOf,
   MATS, craftRecipe, STAR_MAX, starCost, CRAFTS, starMats, matCount, DRAGON_MAX, dragonName, craftPicture,
@@ -844,6 +844,8 @@ async function boot() {
       sp.worn[c] = ly;
     }
   }
+  // 다른 몸틀의 줄 배치로 그린 무기 레이어 (콜라보 무기의 이전 빌드 등): 그 직업의 같은 이름 동작 줄로 (costume.js fitRigs)
+  if (M.yhero2) fitRigs(M.yhero2);
   // Every getting-up (성황령, the class's own 부활, a companion raised) shows 연's revive.
   if (M.fx.k_revive) FX.revive = 'k_revive';
   // Better still, the spell's own effect out of 연's client, where it has one by that name.
@@ -3522,7 +3524,7 @@ function fireGyeok(g, t) {
     heal(p.maxHp * g.heal, true);
     p.mp = Math.min(p.maxMp, p.mp + p.maxMp * g.heal);
   }
-  if (g.drain && dealt) heal(dealt * g.drain * 0.25, false, true);
+  if (g.drain && dealt) drainHeal(dealt * g.drain * 0.25, DRAIN_CAP.gyeok);
   if (g.self) {
     const [kind, sec, k] = g.self;
     G.buffs['g_' + kind] = G.t + sec;
@@ -3743,7 +3745,7 @@ function gyeokTick() {
       if (z.o.slow) e.slow = Math.max(e.slow || 0, 0.8);
     }
     G.procHitting = false;
-    if (z.o.drain && got > 0) heal(got * z.o.drain, false, true);
+    if (z.o.drain && got > 0) drainHeal(got * z.o.drain, DRAIN_CAP.zone);
     // a flicker of the 격's own picture somewhere in it, now and then
     if (z.dmg > 0 && M.fx[z.g.fx] && fxBudget('gzone', 2)) addFx(z.g.fx, z.x + rand(-z.r, z.r) * TILE * 0.8, z.y + rand(-z.r, z.r) * TILE * 0.5, { scale: 0.32, tint: z.g.tint || null, anchor: 'bottom' });
   }
@@ -7617,6 +7619,7 @@ function update(dt) {
     // Health comes back slowly by itself, as it did in the old game.
     // (무한장: not while watching — 관전 was a free mending, war.js muhanJoin)
     if (!(G.war && G.war.muhan && !G.war.joined)) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.01 * (1 + opt('regen')) * healK() * (1 + (p.style ? p.style.support * STYLE.support.heal : 0)) * dt);
+    healCapTick(dt);
     gearTick(dt);
     traitTick(dt); // 직업 특성 (data.js CLASS_TRAIT)
     p9Tick(); // 9차 패시브: 생명의 샘, 천인합일
@@ -13555,7 +13558,7 @@ function castNow(skill, st) {
             if (def.stun) { e.stun = def.stun; cutBlast(e); }
             bindBlast(e, def);
             if (def.curse) e.curse = def.curse;
-            if (def.drain && dealt) heal(dealt * def.drain, false, true);
+            if (def.drain && dealt) drainHeal(dealt * def.drain, DRAIN_CAP.skill);
           });
       };
       if (pj && pj.bounce && M.fx[shotPic]) {
@@ -21860,6 +21863,14 @@ function muhanBack(cls, town, how, run) {
   const d = muhanDef();
   const at = how === 'down' ? { x: d.hall.folk.mucheon ? d.hall.folk.mucheon.x - 48 : 352, y: d.hall.folk.mucheon ? d.hall.folk.mucheon.y + 40 : 520, fdy: 1 }
     : { x: d.hall.doors.muhan_mid.x, y: d.hall.doors.muhan_mid.y + 48, fdy: 1 };
+  // (마을의 1:1 결투: 신청했던 그 자리로)
+  const sb = sparBack;
+  sparBack = null;
+  if (sb && run && run.spar) {
+    enterTown(cls, sb.town, { area: sb.area, x: sb.x, y: sb.y, fdy: 1 });
+    if (T) say(run.duel === 'win' ? `1:1 결투에서 ${sb.name}님을 이겼습니다.` : run.duel === 'lose' ? `1:1 결투에서 ${sb.name}님에게 졌습니다.` : `${sb.name}님과의 1:1 결투를 그만두었습니다.`, run.duel === 'win' ? 'party' : 'sys');
+    return;
+  }
   mhFromRoom = true;
   enterTown(cls, town, { area: MUHAN_HALL, ...at });
   if (!T) return;
@@ -22008,7 +22019,7 @@ const mhNearW = (cp, heroCp) => { const l = Math.log(Math.max(1, cp) / Math.max(
 function muhanPick(kind, inRoom, cls, id, heroCp = 0) {
   const B = muhanBoard(), r = muhanRec(), now = Date.now();
   const info = (e, o = {}) => ({ id: e.i, name: e.n, cls: e.c, cp: muhanKit(e).cp, kit: muhanKit(e), h: e.h, style: e.y, rank: mhRankOf(B, e.i), tier: muhanTierOf(e.h) ? mhTierName(e.h) : null, ...o });
-  if (kind === 'duel') { const e = mrGet(B, id); return e ? info(e) : null; } // (주말 토너먼트의 상대)
+  if (kind === 'duel') { if (id && typeof id === 'object') return id; const e = mrGet(B, id); return e ? info(e) : null; } // (주말 토너먼트의 상대; 마을의 1:1 결투는 그 사람의 정보 그대로)
   if (kind === 'fight') {
     const rv = r.rival && now - r.rival.at < MH_RIVAL && mrGet(B, r.rival.id);
     if (rv && !inRoom.has(rv.i) && !r.rival.met) { r.rival.met = true; if (Math.random() < MH_RIVAL_P) return info(rv, { rival: true }); }
@@ -26236,11 +26247,34 @@ function updatePickups(dt) {
 // (위험도: the hero's own mending −DANGER.heal a step — the best gear's regen, kill-heals and drain outran any bite)
 const healK = () => (G.war && !G.war.raid ? War.heroHealK() : 1) * (dangerNow() ? 1 - G.danger.heal : 1) * (G.affix && G.affix.heal ? 1 - G.affix.heal : 1);
 const WAR_INV = 0.1;
+// 흡혈의 끝 (2026-12-13 사용자 "사파 도적 ... 피회복이 엄청빨라서 비슷한 스펙 적을 만나도 흠집도 안남"): 준 피해에 비례하는 흡혈
+// (흡성대법 30%, 흡혈격·청린수폭 같은 무기 격, 격의 피 웅덩이)이 한 번에 끝이 없었다: 큰 장비의 한 방 피해가 체력의 몇 배라
+// 한 번 빨면 체력이 거의 다 찼다. 한 번에 체력의 몇 %까지(DRAIN_CAP). 사람과 겨루는 싸움(대항전·쟁·무한장·대회, 레이드 빼고)에서는
+// 그 위에 1초에 돌아오는 체력 전체의 끝(HEAL_CAP, 물약·소리 나는 큰 회복은 빼고)을 둔다.
+const DRAIN_CAP = { gyeok: 0.05, zone: 0.015, skill: 0.04 };
+const HEAL_CAP = { war: 0.06, duel: 0.025 };
+function drainHeal(n, cap) { const p = G.player; heal(Math.min(n, p.maxHp * cap), false, true); }
+function healCapTick(dt) {
+  const p = G.player, W = G.war;
+  if (!W || W.raid || !W.joined || G.dead) { G.healPrev = p.hp; G.healFree = 0; G.healBud = 1; return; }
+  const cap = W.duel ? HEAL_CAP.duel : HEAL_CAP.war;
+  G.healBud = Math.min(1, (G.healBud ?? 1) + dt);
+  const rise = p.hp - (G.healPrev ?? p.hp) - (G.healFree || 0);
+  if (rise > 0) {
+    const ok = Math.min(rise, G.healBud * cap * p.maxHp);
+    p.hp -= rise - ok;
+    G.healBud -= ok / (cap * p.maxHp);
+    if (rise - ok > 0) G.healCut = (G.healCut || 0) + (rise - ok); // (test)
+  }
+  G.healFree = 0;
+  G.healPrev = p.hp;
+}
 function heal(n, sound, quiet = false) {
   if (SH) return; // (an AI's cast mends by its own rule)
   const p = G.player;
   const raw = n * healK() * (1 + (p.style ? p.style.support * STYLE.support.heal : 0));
   n = Math.min(raw, p.maxHp - p.hp);
+  if (sound && n > 0) G.healFree = (G.healFree || 0) + n; // (물약·큰 회복: 1초의 끝 밖)
   if (raw > n) traitOverheal(raw - Math.max(0, n)); // 넘치는 기원 (도사)
   if (n <= 0) return;
   p.hp += n;
@@ -27742,10 +27776,35 @@ function openWho(a) {
   $('#who-win-body').innerHTML = `<div class="pic"><canvas id="who-pic" width="76" height="92"></canvas></div>
     <table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>`;
   $('#who-win-line').hidden = true;
+  $('#who-win-duel').hidden = !(T && !T.mhGoing && !(G && G.war));
   $('#who-win').hidden = false;
   whoPortrait($('#who-pic'), a);
 }
 function closeWho() { $('#who-win').hidden = true; whoShown = null; }
+// 1:1 결투 (2026-12-13 사용자 "마을에 잇는 사람들 상태창 누르면 1대1대결 가능하게 ... 저스펙부터 초고스펙 13만대까지 상대할때 각 스펙별
+// 체감이 정상적으로 동작하는지"): 상태 정보의 그 사람과 대회의 1:1 방(도장)에서. 그 사람의 장비와 전투력 그대로(바닥 세기, 실력 보정 없이,
+// war.js SPAR_RK), 명예·연승·열쇠 없이. 끝나면 신청했던 자리로 돌아온다.
+let sparBack = null;
+function whoSpar(a) {
+  if (!T || T.mhGoing || (G && G.war) || !a || !a.cls) return;
+  const I = whoInfo(a), e = I.e, cls = T.cls, B = muhanBoard();
+  const name = e ? e.n : a.name, heroCp = Math.round(combatPower(cls));
+  const foe = e ? e.i : { id: 0, name, cls: a.cls.id, cp: I.cp, kit: I.kit, h: 0, style: 'brawl', rank: 0, tier: null };
+  sparBack = { town: T.town, area: T.area, x: T.x, y: T.y, name };
+  closeWho();
+  T.mhGoing = true;
+  const duel = {
+    kind: 'spar', arena: 'dojo', title: '1:1 결투', label: '', foe, name, floor: 0, pot: 1, watch: 24, spar: true,
+    intro: {
+      me: { name: meName(cls.name), cls: cls.name, cp: heroCp, tier: '' },
+      foe: { name, cls: a.cls.name, cp: I.cp, tier: I.t.name, tag: e ? `명예 ${mhRankOf(B, e.i)}위` : '' },
+    },
+    announce: [`${name}님과 ${meName(cls.name)}님의 1:1 결투입니다!`, `전투력 ${I.cp.toLocaleString()} 대 ${heroCp.toLocaleString()}, 시작합니다!`],
+    cheer: ['결투다!', `${name} 힘내라`, '누가 이기나 보자'],
+  };
+  War.startMuhan(cls, { town: T.town, duel }).then(ok => { if (!ok) { sparBack = null; if (T) T.mhGoing = false; } });
+}
+$('#who-win-duel').onclick = () => whoSpar(whoShown);
 $('#who-win-close').onclick = $('#who-win-close2').onclick = closeWho;
 $('#who-win').addEventListener('click', e => { if (e.target === $('#who-win')) closeWho(); });
 $('#who-win-say').onclick = () => {

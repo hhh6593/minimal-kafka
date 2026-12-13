@@ -5328,7 +5328,7 @@ function nearKitFx(W) {
  *  (천강진기·천뢰신공 / 흡성대법·혈마강림 가운데 차수가 닿는 가장 높은 것)와, 6차 이상이면 힘 무공 (금강불괴 / 천마해체대법) 을 기술 칸에 더 든다.
  *  그림은 영웅이 쓰는 것과 같은 계열별 그림 (castAs 안에서 G.cls 가 그 AI의 직업이라 game.js mugongFx 가 계열을 고른다). */
 function sideKit(W, b) {
-  const sd = W.sides && b.team >= 0 && !b.troop && !b.hero && (b.promo || 0) >= 4 ? W.sides[b.team] || '' : '';
+  const sd = b.sideWant !== undefined ? b.sideWant : W.sides && b.team >= 0 && !b.troop && !b.hero && (b.promo || 0) >= 4 ? W.sides[b.team] || '' : '';
   b.sideK = sd;
   // (진영 파생·문파 절기는 제 진영 것만: aiKit 는 진영을 모르고 정파·사파 파생을 다 넣었다)
   if (b.skills) b.skills = b.skills.filter(x => !x.d.derive || x.d.derive === sd);
@@ -5370,7 +5370,7 @@ function castSkills(W, b, t, many, big) {
     // A spread spell where it spreads (a crowd, the gate, a boss), else the single blows.
     if (s.kind === 'aoe' && !(many >= 2 || big) && b.skills.some(x => x.kind === 'single' && G.t >= (sk[x.id] || 0))) continue;
     if (movesSelf(s.d) && holdsZone(W, b)) continue; // (돌격 잠금: one holding a point keeps to it — the next one tried)
-    sk[s.id] = G.t + s.cd * rnd(0.9, 1.15) * haste * (b.gearStyle === 'util' ? AI_STYLE.util.cd : 1);
+    sk[s.id] = G.t + s.cd * rnd(0.9, 1.15) * haste * (b.gearStyle === 'util' ? AI_STYLE.util.cd : 1) * (b.cdK || 1);
     b.gcdT = G.t + b.gcd * (b.role === 'healer' ? 1.7 : 1) * (b.play === 'chatter' ? 2 : 1) * rnd(0.85, 1.2) * haste;
     // (nothing in the hero's reach of it — a blink with no foe ahead —: not cast, the next one tried)
     if (castSkill(W, b, t, s)) return true;
@@ -5394,12 +5394,12 @@ function castSkill(W, b, t, s) {
     pose(b, 'cast');
     return true;
   }
-  const n = W.U * b.pw * SK_K * s.k * (t.gate ? (s.kind === 'aoe' ? 1.6 : 1.1) : 1);
+  const n = W.U * b.pw * SK_K * s.k * (t.gate ? (s.kind === 'aoe' ? 1.6 : 1.1) : 1) * (b.skK || 1);
   // 같은 기술은 같은 그림 · 이펙트=판정: the hero's own cast of the skill at the fighter's 단 (aiCast) — its pictures, their
   // size and place, and what it strikes (a spread one: the first three struck in full, more sharing their blow).
   // (On a boss the pictures of a whole raid land on the same few tiles: a few at a time there, the
   // rest struck unseen with the caster's cue; drawn over each other they were most of a phone's frame.)
-  const seen = (onScreen(b) || onScreen(t)) && (t.kind !== 'boss' || A.fxBudget('aiBoss', 8)) && fxOk(s.kind === 'aoe');
+  const seen = W.duel ? true : (onScreen(b) || onScreen(t)) && (t.kind !== 'boss' || A.fxBudget('aiBoss', 8)) && fxOk(s.kind === 'aoe'); // (대회 1:1: 상대의 기술은 늘 보인다)
   const went = aiCast(W, b, s.id, { at: t, n, draw: seen, onHit: (e, k) => { if (k === 3 && !W.raid && Math.random() < 0.5) { scatterFrom(W, t, s.r); burstAt(W, t); } } });
   if (!went) return false;
   tally(b, s.kind);
@@ -5407,7 +5407,7 @@ function castSkill(W, b, t, s) {
   if (onScreen(b) || onScreen(t)) CS.vis++;
   if (seen) { cue(b, s.kind === 'aoe' ? 1 : 0.75); CS.shown++; } else CS.nofx++;
   if (window.__aiProbe) window.__aiProbe({ id: s.id, kind: s.kind, by: b, seen }); // test
-  if (Math.random() < (topTier(b.tier) ? 0.5 : 0.3)) shout(W, b, name);
+  if (Math.random() < (W.duel ? 0.55 : topTier(b.tier) ? 0.5 : 0.3)) shout(W, b, name);
   sound(W, b, 'skill_' + s.id, 'spell');
   pose(b, blowPose(b, true));
   return true;
@@ -14264,6 +14264,10 @@ const MUHAN_DOT = { mage: ['m_poison', 'poison', '중독'], archer: ['a_firewall
 // 설치형's field: its class's own spell (궁사 화염장벽, 도사 지뢰진, 마도사 마령소환)
 const MUHAN_ZONE = { archer: 'a_firewall', poet: 'p_jiroe', magus: 'md_spirit' };
 // 대회 1:1 (W.duel): 섞인 방에서만 뜻이 있는 방식은 정면 승부로 (plain), 근접 직업은 광전사로 (melee)
+const SPAR_RK = [0.12, 5];
+const DUEL_SK = { n: 7, gcd: 0.8, cd: 0.9, k: 0.25, tier: true, side: true, on: true };
+if (typeof window !== 'undefined') window.__DUEL_SK = DUEL_SK; // (test)
+const hashStr = s => { let h = 7; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) >>> 0; return h; };
 const DUEL = { plain: ['vulture', 'survivor', 'hitrun', 'avenger'], melee: ['warrior', 'monk', 'lancer', 'rogue', 'dokkaebi', 'reaper'] };
 const MUHAN_STYLE_ROLE = { tank: 'tank', snipe: 'dps', zoner: 'dps', dot: 'dps', ambush: 'dps', berserk: 'dps', hitrun: 'dps', vulture: 'dps', survivor: 'dps', avenger: 'dps' };
 // The watchers' places: along the room's walls, the north door's way kept clear.
@@ -14492,7 +14496,8 @@ function muhanFighter(W, team, sq, at) {
   const cp = f.cp;
   f.cpAsk = Math.round(cp); // (its match against the hero, for the 명예 without the roster: game.js muhanKo)
   // (대회: 위 라운드로 갈수록 올라온 강자, 그 자리에 맞는 바닥 W.duel.floor — 결승에서 반 토막 상대를 만나지 않게)
-  const ratio = ratioOld || clamp(Math.max(cp / W.heroCp, (W.duel && W.duel.floor) || 0), MUHAN.relK[0], MUHAN.relK[1]);
+  const RK = W.duel && W.duel.kind === 'spar' ? SPAR_RK : MUHAN.relK; // (마을의 1:1 결투: 그 사람의 전투력 그대로, 저스펙부터 초고스펙까지)
+  const ratio = ratioOld || clamp(Math.max(cp / W.heroCp, (W.duel && W.duel.floor) || 0), RK[0], RK[1]);
   f.pw = 1 + (Math.pow(ratio, CP_EXP) - 1) * 0.85;
   setPlay(W, f, style === 'brawl' || style === 'berserk' ? pick(['steady', 'aggro', 'charger', 'greedy']) : 'steady');
   f.style = null; f.timid = false; f.retreatK = style === 'berserk' ? 0.05 : 0; f.hide = null; f.leader = false; f.skill = Math.max(f.skill || 0.8, 0.8);
@@ -14503,6 +14508,18 @@ function muhanFighter(W, team, sq, at) {
     f.duelBuild = bk; f.duelOut = B.out;
     f.maxHp = f.hp = f.maxHp * B.hp / B.in * DUEL_LONG; // (상대를 치는 것은 영웅 하나: 받는 피해 줄임 B.in은 체력으로)
     f.duelT = { bind: 4, burst: 5, guard: 1 }; // (첫 수는 종이 울리고 몇 초 뒤)
+    // (상대의 기술, 2026-12-13 사용자 "상대방 스킬이 안보여서 1대1 대결 하는 느낌이 안 들고": 무한장 패의 서너 개를 드물게 쓰던 것을
+    //  제 직업의 공격 기술을 다 들고 영웅처럼 자주 쓰게. 4차 위는 정파나 사파 하나(그 사람마다 정해짐)의 무공과 오의까지.
+    //  한 번의 몫은 DUEL_SK.k로 덜어 자주 쓰는 만큼 셈이 맞게)
+    // (그 힘에 맞는 기술의 급: 바닥으로 끌어올린 상대가 제 명부의 낮은 승급 기술만 쓰던 것)
+    if (DUEL_SK.on) {
+    const TT = AI_TIERS[tierByCp(W.heroCp * ratio)];
+    if (DUEL_SK.tier) f.promo = Math.max(f.promo || 0, TT.promo[1]); if (DUEL_SK.tier) { f.skl = Math.max(f.skl || 1, TT.sl[1]); f.lv = Math.max(f.lv || 1, TT.lv[1]); }
+    f.skills = aiKit(f.cls, f.promo, f.lv, f.skl, DUEL_SK.n);
+    f.sideWant = DUEL_SK.side && (f.promo || 0) >= 4 ? (hashStr(String(P ? P.id : f.name)) % 2 ? 'sa' : 'jung') : '';
+    f.sideK = undefined;
+    f.gcd = Math.min(f.gcd || DUEL_SK.gcd, DUEL_SK.gcd); f.cdK = DUEL_SK.cd; f.skK = DUEL_SK.k;
+    }
   }
   if (P) {
     Object.assign(f, { name: P.name, mhId: P.id, mhRank: P.rank, mhH: P.h, title: P.tier, mhFoe: P.foe || 0, mhRival: !!P.rival });
@@ -15154,6 +15171,7 @@ function muhanFall(W, f, by) {
     }
   }
   if (!heroIn) return;
+  if (W.duel && W.duel.kind === 'spar') return; // (마을의 1:1 결투: 명예·연승·열쇠 없이)
   if (f.mhId) { f.bubble = { text: pick(['다음엔 안 진다', '크윽, 방심했다', '기억해 두겠다', '운이 좋았군']), t: G.t }; if (f.mhRival) muhanScene(W, 'revenge'); }
   W.run.ko++;
   W.run.streak++;
@@ -15173,7 +15191,7 @@ function muhanOut(W, how) {
   // 무훈 증표 (league.js MARKS): a knockout's worth, so much a run
   if (W.run && W.run.ko && !W.run.marked) { W.run.marked = true; const pr = A.progress(); W.run.marks = Math.min(MARKS.muhanMax, W.run.ko * MARKS.muhanKo); pr.marks = (pr.marks || 0) + W.run.marks; A.say(`무훈 증표 +${W.run.marks} (대장간 무훈 상점)`, "sys"); }
   document.body.classList.remove('war', 'muhan');
-  if (W.duel) W.run.duel = W.duel.res || (how === 'down' ? 'lose' : 'forfeit');
+  if (W.duel) { W.run.duel = W.duel.res || (how === 'down' ? 'lose' : 'forfeit'); if (W.duel.kind === 'spar') W.run.spar = true; }
   const cls = G.cls, town = W.town, run = W.run;
   // (after this frame: game.js's update still runs on the run's G to its end)
   setTimeout(() => {
