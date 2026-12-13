@@ -68,16 +68,18 @@ export const EGG_SIG = {
   onigiri: { name: '삼도류 오니기리', shape: 'cone', r: 2.6, k: 3.6, cd: 6, draw: 'onigiri', fx: [], shout: '삼도류, 오니기리!' },
   purgatory: { name: '염의 호흡 오의, 연옥', shape: 'line', len: 7, w: 2.8, k: 4.8, cd: 9, dash: 4, endR: 2.4, draw: 'purgatory', fx: [], shout: '연옥!', wrap: { fx: 'g_china', k: 0.75 },
     buff: { kind: 'power', k: 0.3, dur: 6, say: '마음을 불태워라!' } }, // (베고 나서 6초 동안 힘 +30%)
-  sting: { name: '충의 호흡, 접무 장난', shape: 'target', r: 2.2, k: 1.4, cd: 3, draw: 'sting', fx: [], wrap: { fx: 'k_cl_brilliant', k: 0.3, tint: 'hue-rotate(40deg) saturate(1.4)' },
+  sting: { name: '충의 호흡, 접무 장난', shape: 'target', r: 2.8, k: 1.4, cd: 3, draw: 'sting', fx: [], wrap: { fx: 'k_cl_brilliant', k: 0.3, tint: 'hue-rotate(40deg) saturate(1.4)' },
     dot: { k: 0.5, n: 6, every: 0.5, fx: 'g_poison_purple', scale: 0.5 } }, // (찌른 자리의 독: 3초 동안 여섯 번)
-  spin: { name: '회전 베기', shape: 'ring', r: 2.2, k: 2.0, hits: 2, cd: 5, draw: 'spin', fx: [],
+  spin: { name: '회전 베기', shape: 'ring', r: 2.8, k: 2.0, hits: 2, cd: 5, draw: 'spin', fx: [],
     buff: { kind: 'speed', k: 0.35, dur: 4 } }, // (입체기동: 4초 동안 발이 빨라짐)
   amaterasu: { name: '만화경 사륜안, 아마테라스', shape: 'target', r: 1.2, k: 1.2, cd: 8, draw: 'amaterasu', fx: [], shout: '아마테라스.',
     dot: { k: 0.8, n: 10, every: 0.5, fx: 'k_u_m_bluefire', scale: 0.5, tint: 'grayscale(1) brightness(0.22) contrast(1.8)', under: 'k_ab_embers', underScale: 0.8, underTint: 'hue-rotate(-25deg) saturate(1.6) brightness(0.55)' } }, // (눈이 번쩍이고, 맞은 적에 검은 불꽃이 5초 동안 붙어 태움)
   // (2026-12-11 사용자 "요리이치 코쿠시보도 진행하고 스킬도 신경 잘써": 둘 다 칼에 호흡이 감긴 뒤 넓게 치는 범위기)
   // 일의 호흡 십삼의 형: 열두 형을 끊임없이 이어 — 몸 둘레를 열두 불꽃 초승달이 차례로 돌며 베고, 마지막에 해처럼 불기둥이 솟음. 베고 나서 혁도(힘 +25%)
-  sun: { name: '일의 호흡, 십삼의 형', shape: 'ring', r: 3.4, k: 1.6, hits: 4, cd: 10, draw: 'sun', fx: [], shout: '일의 호흡, 십삼의 형.',
-    wrap: { fx: 'g_china', k: 0.8, tint: 'hue-rotate(-12deg) saturate(1.5)' }, buff: { kind: 'power', k: 0.25, dur: 8, say: '칼이 붉게 달아올랐다.' } },
+  // (2026-12-13 사용자 "렌고쿠보다 상위호환": 연옥(한 줄 7칸, 4.8배, 힘 +30% 6초)보다 넓은 둘레 3.8칸을 1.7배씩 네 번, 힘 +35% 8초, 맞은 적은 3초 동안 해의 불씨에 탐)
+  sun: { name: '일의 호흡, 십삼의 형', shape: 'ring', r: 3.8, k: 1.7, hits: 4, cd: 9, draw: 'sun', fx: [], shout: '일의 호흡, 십삼의 형.',
+    wrap: { fx: 'g_china', k: 0.8, tint: 'hue-rotate(-12deg) saturate(1.5)' }, buff: { kind: 'power', k: 0.35, dur: 8, say: '칼이 붉게 달아올랐다.' },
+    dot: { k: 0.5, n: 6, every: 0.5, fx: 'cs_fireup', scale: 0.8, tint: 'hue-rotate(-15deg) saturate(1.4)' } },
   // 월의 호흡 십육의 형, 월홍 편할월: 앞 넓은 부채꼴에 큰 반달 셋, 그 사이를 크기도 방향도 제각각인 작은 초승달이 어지럽게 흩어져 벰
   moon: { name: '월의 호흡 십육의 형, 월홍 편할월', shape: 'cone', r: 3.8, k: 2.0, hits: 3, cd: 7, draw: 'moon', fx: [], shout: '월의 호흡.',
     wrap: { fx: 'cs_getsuga', k: 0.3, tint: 'hue-rotate(60deg) saturate(1.4)' } }, // (칼에 감기는 보랏빛 초승달: 다른 기술 그림 k_l_halfmoon 대신)
@@ -94,8 +96,8 @@ export const EGG_SIG = {
     buff: { kind: 'power', k: 0.3, dur: 8, say: '그림자들이 뒤를 따른다.' } },
   // 신념의 칼날 (전지적 독자 시점 김독자의 부러지지 않는 신념): 불, 어둠, 신성 세 칼날이 차례로 앞으로 뻗음
   faith: { name: '신념의 칼날', shape: 'line', len: 6, w: 2.2, k: 1.5, hits: 3, cd: 7, draw: 'faith', fx: [], shout: '이 이야기의 결말은 내가 안다.' },
-  fuuma: { name: '풍마수리검 회전 베기', shape: 'ring', r: 2.6, k: 2.8, cd: 5, draw: 'fuuma', fx: [] },
-  tuna: { name: '참치 내려치기', shape: 'target', r: 1.4, k: 2.2, cd: 4, fx: [['k_mk_quake', 0.9, BLUE]], shout: '참치!' },
+  fuuma: { name: '풍마수리검 회전 베기', shape: 'ring', r: 3.0, k: 2.8, cd: 5, draw: 'fuuma', fx: [] },
+  tuna: { name: '참치 내려치기', shape: 'target', r: 2.0, k: 2.2, cd: 4, draw: 'tuna', fx: [], shout: '참치!' }, // (보이는 얼음 크기만큼 맞음: 1.4 → 2.0칸)
 };
 
 // 숨은 조건 (game.js eggCount의 key, need)와 귀띔(옛 바람 말투, 참인 것만)

@@ -3154,19 +3154,23 @@ function fireSig(S, t) {
       addFx('k_u_l_dragonhead', x0 + ux * (d + TILE * 0.4), y0 + uy * (d + TILE * 0.4) - 28, { ...o, scale: TILE * S.w / 90, rot: rf ? ang : ang + Math.PI, flip: rf, delay: 0.3 });
       for (let i = 0; i < 5; i++) { const f = (i + 0.5) / 5;
         addFx('k_m_quake', x0 + ux * d * f, y0 + uy * d * f - 14, { ...o, scale: 0.8, delay: 0.05 + i * 0.05 }); }
-      addFx('k_cl_acumen', x0 + ux * (d + TILE * 0.5), y0 + uy * (d + TILE * 0.5) - 24, { ...o, scale: TILE * S.w / 80, rot: ang, delay: 0.25 });
+      // (끝의 불꽃 칼질: 해의 호흡(요리이치)이 쓰는 불꽃 초승달 k_cl_acumen과 나눠 쓰지 않게 불길 칼질 cs_flamewave로, 2026-12-13)
+      addFx('cs_flamewave', x0 + ux * (d + TILE * 0.5), y0 + uy * (d + TILE * 0.5) - 24, { ...o, scale: TILE * S.w * 1.3 / 72, rot: ang, delay: 0.25 });
       later(0.25, () => { G.shake = Math.max(G.shake || 0, 0.35); });
     }
     else if (S.draw === 'sting') { // (원작: 나비처럼 날아들어 바늘 같은 칼로 연달아 찌르고 독을 넣음. 가는 분홍 칼빛만 보이던 것을 연 원본 찌르기 터짐 셋과 보랏빛 독으로)
       const T_SHINOBU = 'hue-rotate(100deg) saturate(1.6) brightness(1.1)';
       // (범위기로: 둘레의 적 여럿을 나비처럼 옮겨 다니며 찌름)
       [t, ...hits.filter(e => e !== t).slice(0, 4)].forEach((e, j) => {
-        [0, 1, 2].forEach(i => addFx('h_ml_thrust', e.x + (i - 1) * 9, e.y - 26 + (i % 2) * 6, { ...o, scale: 1.25, rot: ang + Math.PI / 2 + (i - 1) * 0.25, tint: T_SHINOBU, delay: j * 0.12 + i * 0.07 }));
-        addFx('g_poison_purple', e.x, e.y - 18, { ...o, scale: 0.65, delay: j * 0.12 + 0.3 });
+        // (2026-12-13 사용자 "이펙트 키워줘": 작고 금방 사라지던 것 → 찌르기 다섯 번, 찌른 자리마다 나비 날개 같은 반짝임(cs_sting)과 더 큰 독)
+        [0, 1, 2, 3, 4].forEach(i => addFx('h_ml_thrust', e.x + (i - 2) * 10, e.y - 28 + (i % 2) * 8, { ...o, scale: 2.0, rot: ang + Math.PI / 2 + (i - 2) * 0.2, tint: T_SHINOBU, delay: j * 0.12 + i * 0.08 }));
+        [0, 1, 2].forEach(i => addFx('cs_sting', e.x + (i - 1) * 14, e.y - 30 - (i % 2) * 10, { ...o, scale: 1.4, tint: T_SHINOBU, delay: j * 0.12 + 0.1 + i * 0.12 }));
+        addFx('g_poison_purple', e.x, e.y - 18, { ...o, scale: 1.1, delay: j * 0.12 + 0.45 });
       });
     }
-    else if (S.draw === 'spin') { addFx('k_mk_feint', p.x, p.y - 12, { ...o, scale: R * 2 / 80, tint: T_SILVER });
-      [0, 1, 2].forEach(i => addFx('k_r_ult', p.x + Math.cos(ang + i * 2.1) * R * 0.5, p.y + Math.sin(ang + i * 2.1) * R * 0.5 - 20, { ...o, scale: 1.2, rot: ang + i * 2.1, tint: T_SILVER, delay: i * 0.08 })); }
+    else if (S.draw === 'spin') { // (입체기동 회전 베기: 2026-12-13 사용자 "이펙트 키워줘" — 다른 기술과 같이 쓰던 k_mk_feint 대신 흰 회오리(cs_spin)가 둘레 가득 세 바퀴, 칼날 자국 여섯)
+      [0, 1, 2].forEach(i => addFx('cs_spin', p.x, p.y - 16, { ...o, scale: R * 2 / 130, rot: ang + i * 2.1, delay: i * 0.22 }));
+      [0, 1, 2, 3, 4, 5].forEach(i => addFx('k_r_ult', p.x + Math.cos(ang + i * 1.05) * R * 0.6, p.y + Math.sin(ang + i * 1.05) * R * 0.6 - 20, { ...o, scale: 1.7, rot: ang + i * 1.05, tint: T_SILVER, delay: i * 0.09 })); }
     else if (S.draw === 'amaterasu') { // 만화경 사륜안이 머리 위에서 번쩍이고, 맞은 적에 검은 불꽃 (아래 dot)
       addFx('cs_sharingan', p.x, p.y - 74, { ...o, scale: 0.55 });
       // (2026-12-11 사용자 "검은색 불이 잘 나오는지 확인이 불가": 검은 덩어리 대신 연 원본 불꽃 혀(k_u_m_bluefire)를 칠흑으로, 그 밑에 검붉은 불티 빛)
@@ -3198,8 +3202,12 @@ function fireSig(S, t) {
       const T_SUN = 'sepia(1) saturate(5) hue-rotate(-22deg) brightness(1.05)';
       for (let i = 0; i < 12; i++) { const q = ang + i * Math.PI / 6;
         addFx('k_cl_acumen', p.x + Math.cos(q) * R * 0.62, p.y + Math.sin(q) * R * 0.62 - 22, { ...o, scale: R * 0.75 / 110, rot: q + Math.PI / 2, tint: T_SUN, delay: i * 0.055 }); }
-      addFx('k_ab_fireburst', p.x, p.y - 44, { ...o, scale: 0.5, delay: 0.66 });
-      later(0.66, () => { G.shake = Math.max(G.shake || 0, 0.45); });
+      // (2026-12-13 사용자 "해의 호흡이라 불의 호흡이랑 구분, 상위호환": 렌고쿠의 노란 불길·불꽃 용과 달리, 머리 위에 해(cs_explode, 붉은 노을빛)가 떠올라
+      //  열두 형이 도는 동안 빛나다가 마지막에 몸 둘레 가득 해가 터지듯 번짐. 맞은 적에는 해의 불씨(cs_fireup)가 붙어 탐 — 아래 dot)
+      const T_DISC = 'sepia(1) saturate(7) hue-rotate(-38deg) brightness(0.85)'; // (첫 그림: 노란 덩어리가 화면을 덮음 → 붉은 해빛으로, 크기는 둘레의 6할)
+      addFx('cs_explode', p.x, p.y - 70, { ...o, scale: 1.0, tint: T_DISC, delay: 0.05 });
+      addFx('cs_explode', p.x, p.y - 22, { ...o, scale: R * 1.2 / 80, tint: T_DISC, alpha: 0.85, delay: 0.66 });
+      later(0.66, () => { G.shake = Math.max(G.shake || 0, 0.5); });
     }
     else if (S.draw === 'moon') { // (월의 호흡 월홍 편할월: 2026-12-13 사용자 "저 초승달모양 색바꿔서 코쿠시보에 쓰면 좋을거 같은데" — 매끈한 초승달(cs_getsuga)을
       //  보랏빛으로: 앞 부채꼴에 큰 반달 셋, 그 사이를 크기도 기울기도 제각각인 작은 초승달 열여섯이 어지럽게 흩날림 (원작: 큰 칼질 둘레에 작은 달 칼날이 무작위로 생김))
@@ -3259,11 +3267,17 @@ function fireSig(S, t) {
       for (let i = 0; i < 4; i++) addFx('gx_holes', hx, hy, { ...o, scale: 2.4 - (i % 2) * 0.4, delay: i * 0.5 });
       for (let i = 0; i < 4; i++) addFx('ca_wind', p.x, p.y - 20, { ...o, scale: R * 1.8 / 92 * (1 - i * 0.22), tint: 'grayscale(1) brightness(0.7)', alpha: 0.45, delay: i * 0.45 });
     }
+    else if (S.draw === 'tuna') { // (냉동참치: 2026-12-13 사용자 "이펙트 키워줘" — 다른 기술과 같이 쓰던 땅울림 대신, 언 생선이 내리친 자리에 얼음이 크게 솟고 둘레에 얼음 조각)
+      addFx('k_a_freeze', t.x, t.y - 30, { ...o, scale: R * 2.2 / 99, tint: T_ICE });
+      for (let i = 0; i < 6; i++) { const q = i * Math.PI / 3; addFx('k_a_ice', t.x + Math.cos(q) * R * 0.6, t.y + Math.sin(q) * R * 0.45 - 16, { ...o, scale: 1.4, delay: 0.12 + i * 0.05 }); }
+      later(0.15, () => { G.shake = Math.max(G.shake || 0, 0.35); });
+    }
     else if (S.draw === 'blackflash') { addFx('k_cl_blood', t.x, t.y - 22, { ...o, scale: 1.4, tint: T_RED }); addFx('cs_black', t.x, t.y - 20, { ...o, scale: 0.7, delay: 0.1 }); }
     else if (S.draw === 'fuuma' && M.fx.o_r_swaefly) {
-      addFx('cs_fuuma', p.x, p.y - 20, { ...o, scale: TILE * S.r * 2 / 150 });
-      addFx('o_r_swaefly', p.x, p.y - 20, { ...o, scale: 1, tint: T_STEEL, mv: [ux * R, uy * R, 0.3] });
-      addFx('o_r_swaefly', p.x + ux * R, p.y + uy * R - 20, { ...o, scale: 1, tint: T_STEEL, delay: 0.3, mv: [-ux * R, -uy * R, 0.3] });
+      // (2026-12-13 사용자 "이펙트 키워줘": 둘레 회오리를 세 번 이어 돌리고, 큰 수리검이 앞으로 날아갔다 돌아옴)
+      [0, 1, 2].forEach(i => addFx('cs_fuuma', p.x, p.y - 20, { ...o, scale: TILE * S.r * 2.2 / 150, rot: i * 1.2, delay: i * 0.25 }));
+      addFx('o_r_swaefly', p.x, p.y - 20, { ...o, scale: 1.8, tint: T_STEEL, mv: [ux * R, uy * R, 0.35] });
+      addFx('o_r_swaefly', p.x + ux * R, p.y + uy * R - 20, { ...o, scale: 1.8, tint: T_STEEL, delay: 0.35, mv: [-ux * R, -uy * R, 0.35] });
     }
   }
   if (S.shout) G.bubble = { text: S.shout, t: G.t };
