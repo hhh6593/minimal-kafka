@@ -22,7 +22,7 @@ import { dayKey, josa, meName } from './util.js';
 
 export const COLO = {
   need: 3, rounds: ['32강', '16강', '8강', '4강', '결승'],
-  floor: [0.78, 0.83, 0.88, 0.92, 0.95], pot: [0, 1, 1, 2, 2], watch: [70, 85, 100, 120, 150],
+  floor: [0.9, 1.0, 1.08, 1.16, 1.25], pot: [0, 1, 1, 2, 2], watch: [70, 85, 100, 120, 150],
   // by finish: keys, title (its look)
   win: { name: '우승', keys: 200, title: '콜로세움 챔피언', look: 'tiger' },
   second: { name: '준우승', keys: 110, title: '콜로세움 준우승', look: 'gold' },
@@ -129,7 +129,7 @@ function champFight(i) {
   A.save();
   A.closeWin();
   A.startDuel(T.cls, {
-    kind: 'champ', arena: 'dojo', title: `${land} 챔피언전`, label: `${i + 1}번째 증표`, foe: e.i, name: e.n, floor: duelFloor(0.7 + i * 0.025, A.pick('duel', null, null, e.i)), pot: i >= 8 ? 2 : 1, watch: 40 + i * 3,
+    kind: 'champ', arena: 'dojo', title: `${land} 챔피언전`, label: `${i + 1}번째 증표`, foe: e.i, name: e.n, floor: duelFloor(0.8 + i * 0.025, A.pick('duel', null, null, e.i)), pot: i >= 8 ? 2 : 1, watch: 40 + i * 3,
     intro: introOf(T.cls.id, e, `${land} 챔피언`), announce: [`${land}의 챔피언 ${e.n}님이 도전을 받습니다!`, `도전자 ${meName(A.clsName(T.cls.id))}님, 증표 ${badgeN()}개.`],
     cheer: [`${land} 챔피언 지켜라!`, '증표 가져가나 보자', `${e.n} 이 땅의 주인이다`],
   });

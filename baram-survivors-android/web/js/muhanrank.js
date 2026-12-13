@@ -38,7 +38,7 @@ export const MR_STYLES = {
 //   drain 흡혈: mends drain of its life a second while at the hero; the long fight is its.
 //   steady 균형: none of it.
 export const DUEL_BUILD = {
-  iron: { name: '철벽', hp: 1.3, out: 0.75, in: 0.88, guardT: 11 },
+  iron: { name: '철벽', hp: 1.3, out: 0.88, in: 0.88, guardT: 11 },
   bind: { name: '묶고 빠지기', hp: 1.0, out: 0.92, in: 1, bindT: 7, bindSec: 1.3, slowSec: 2.5, runSec: 2.6 },
   burst: { name: '한 방', hp: 0.82, out: 1.15, in: 1.05, burstT: 9, burstK: 1.7, burstSec: 1.6 },
   drain: { name: '흡혈', hp: 1.05, out: 0.9, in: 1, drain: 0.003 },

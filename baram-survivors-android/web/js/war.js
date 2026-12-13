@@ -1395,7 +1395,9 @@ export const War = {
     if (!W || W.raid) return 1;
     // (warrank: one share for every 전투력 — the life it mends is its own, already as its 전투력's (heroWarShare); by 전투력
     // the strong mended at down to 0.55, which flattened the gap between a 3만 hero and a 7.5만 one.)
-    return WAR_FAIR.heal;
+    // (대회 1:1: 받는 피해를 DUEL_LONG로 나눈 만큼 회복·흡혈·물약도 나눈다. 안 그러면 초당 회복과 흡혈이 피해에 비해 세 배가 되어
+    //  회복 옵션을 두른 영웅은 한 번도 위험하지 않았음: 사용자 "혹시 뭐 흡혈 이런거 때문인가")
+    return WAR_FAIR.heal / (W.duel ? DUEL_LONG : 1);
   },
   /** A hero's life at the raid's own level, for the servants' bites on a raider. */
   raidHeroHp: () => heroHpRef(A.G().war),

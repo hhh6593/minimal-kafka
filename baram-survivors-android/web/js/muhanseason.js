@@ -44,8 +44,18 @@ export const MHS_BANDS = [
 export const DUEL_ELITE = { top3: 0.1, top10: 0.05, champ: 0.08 };
 /** A foe's least strength in a 1:1: the round's, more for one high on the board (info: A.pick('duel')). */
 export function duelFloor(base, info, champ = false) {
-  const r = info && info.rank ? info.rank : 999;
-  return base + (r <= 3 ? DUEL_ELITE.top3 : r <= 10 ? DUEL_ELITE.top10 : 0) + (champ ? DUEL_ELITE.champ : 0);
+  const r = info && info.rank ? info.rank : 999, T = A.T && A.T();
+  return base + (r <= 3 ? DUEL_ELITE.top3 : r <= 10 ? DUEL_ELITE.top10 : 0) + (champ ? DUEL_ELITE.champ : 0) + duelEdge(T && T.cls ? T.cls.id : null);
+}
+// 실력 보정 (2026-12-13 사용자 "콜로세움 8만 캐릭으로 너무 쉽게 우승해버림 ... 결승 가는 동안 한 번도 위험이 없었음"): 자동 조작으로
+// 잰 바닥 세기는 사람이 피하며 싸우면 한참 쉽다. 그래서 대결의 결과로 직업마다 보정을 쌓는다: 체력을 많이 남기고 이길수록 다음 상대가
+// 세지고(남은 체력 35%를 기준으로), 지면 내려간다. 한 판 한 판이 체력 바닥 근처에서 갈리도록.
+export const DUEL_EDGE = { mid: 0.35, k: 0.32, up: 0.16, lose: 0.1, min: -0.2, max: 0.7 };
+export function duelEdge(cls) { const e = cls == null ? 0 : (st().edge || {})[cls]; return typeof e === 'number' ? e : 0; }
+function duelEdgeAfter(cls, won, hk) {
+  const S = st(), E = S.edge || (S.edge = {}), was = duelEdge(cls);
+  const d = won ? Math.max(-0.06, Math.min(DUEL_EDGE.up, (hk - DUEL_EDGE.mid) * DUEL_EDGE.k)) : -DUEL_EDGE.lose;
+  E[cls] = Math.round(Math.max(DUEL_EDGE.min, Math.min(DUEL_EDGE.max, was + d)) * 1000) / 1000;
 }
 /** The foe's side of the 선수 소개: its build and its place on the board. */
 export function duelFoeTag(e, info, tag) {
@@ -60,7 +70,7 @@ export const MHS_TOUR = {
   eight: { name: '8강', keys: 0 },
   rounds: ['8강', '4강', '결승'],
   // (대회 1:1: 라운드마다 상대의 바닥 세기, 물약, 관중 수 — MhsDuel)
-  floor: [0.85, 0.9, 0.95], pot: [1, 1, 2], watch: [45, 58, 68],
+  floor: [0.95, 1.05, 1.15], pot: [1, 1, 2], watch: [45, 58, 68],
 };
 const TOUR_TFX = { win: 0.05, second: 0.04, semi: 0.02 }; // (칭호의 몫: 무한장에서 주는 피해)
 for (const k of ['win', 'second', 'semi']) TITLE_FX[MHS_TOUR[k].title] = { look: MHS_TOUR[k].look, from: '무한장 주말 토너먼트', fx: { muhan: TOUR_TFX[k] } };
@@ -319,6 +329,36 @@ function playRound(t, B, r, heroWon) {
   t.R[r + 1] = out;
   return out;
 }
+// 무한장 단상 (2026-12-13 사용자 "무한장 단상은 내 캐릭이 아니더라도 랭킹에 따라 올라가는 거 아니었어? 주말 토너먼트 기준으로"):
+// 가장 최근 주말 토너먼트의 결과대로 우승, 준우승, 4강 둘, 8강 셋(명예 순). 영웅이 그 주말에 나갔으면 그 대진(tourFinish가 남김),
+// 아니면 명예 상위 여덟의 대진을 그 주말의 날짜로 정한 결과로. 아직 지난 주말이 없거나 여덟이 안 되면 null(명예 순위대로).
+export const PODIUM_PLACE = { win: '토너먼트 우승', second: '토너먼트 준우승', semi: '토너먼트 4강', eight: '토너먼트 8강' };
+function lastWeekendKey(now = Date.now()) {
+  const d = new Date(now);
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() - 1);
+  while (d.getDay() !== 0) d.setDate(d.getDate() - 1); // (오늘 전의 가장 가까운 일요일: 끝난 주말)
+  d.setDate(d.getDate() - 1);
+  return dayKey(d);
+}
+function podiumRows(t) {
+  const P = t.P, R = t.R, champ = R[3][0], second = R[2].find(x => x !== champ);
+  const semi = R[1].filter(x => !R[2].includes(x)), eight = R[0].filter(x => !R[1].includes(x)).sort((a, b) => P[b].h - P[a].h).slice(0, 3);
+  const row = (k, place) => ({ ...(P[k].me ? { me: 1, cls: P[k].cls } : { i: P[k].i }), place });
+  return [row(champ, 'win'), row(second, 'second'), ...semi.map(k => row(k, 'semi')), ...eight.map(k => row(k, 'eight'))];
+}
+export function tourPodium(now = Date.now()) {
+  const S = st(), wk = lastWeekendKey(now);
+  if (S.tourPodium && S.tourPodium.wk >= wk) return S.tourPodium.rows;
+  const B = A.board(), L = B.L.filter(x => x.a).sort((a, b) => b.h - a.h).slice(0, 8);
+  if (L.length < 8) return null;
+  let h = 0x7a11;
+  for (const ch of wk) h = Math.imul(h ^ ch.charCodeAt(0), 0x9e3779b1) >>> 0;
+  const t = { seed: h, P: L.map(e => ({ i: e.i, n: e.n, c: e.c, h: e.h })), R: [SEED_POS.slice()] };
+  for (let r = 0; r < 3; r++) playRound(t, B, r, false);
+  S.tourPodium = { wk, rows: podiumRows(t), sim: 1 };
+  return S.tourPodium.rows;
+}
 function tourResolve(res) {
   const S = st(), t = S.tour, B = A.board();
   if (!t || t.done) return;
@@ -353,6 +393,7 @@ function tourFinish(t, place) {
     if (P.keys) { A.banner(`주말 토너먼트 ${P.name}: 무한장 열쇠 ${P.keys}개`); A.say(`[무한장] 주말 토너먼트 ${P.name}. 보상: 무한장 열쇠 ${P.keys}개, 칭호 「${P.title}」, 발밑 빛 「${MHS_COS.foot[P.foot].name}」, 승리 동작 「${MHS_COS.win[P.win].name}」${mk ? `, 챔피언 휘장 ${mk}개` : ''}.`, 'loot'); }
     A.say(`[무한장] 주말 토너먼트 우승: ${champ.me ? `${meName(cn)}` : champ.n}님`, 'party');
   }
+  S.tourPodium = { wk: padKey(t.wk), rows: podiumRows(t) }; // (단상: 이 대진의 결과로)
   mrNews(B, { k: 'tour', i: champ.me ? 0 : champ.i, me: champ.me ? 1 : 0, place });
   A.bump();
   A.save();
@@ -577,10 +618,11 @@ export const MhsDuel = {
         W.mhCheerT = G.t + 0.3;
         A.say(`${duelTitle(D)} ${D.label}: 시간이 다 되어 남은 체력으로 판정합니다. ${meName(G.cls.name)} ${pct(hk)}, ${D.name} ${pct(k)}. ${won ? '판정승입니다.' : '판정패입니다. 잠시 뒤 로비로 돌아갑니다.'}`, won ? 'party' : 'warn');
         if (!won) A.audio().play('lose');
+        duelEdgeAfter(G.cls.id, won, hk);
       }
     }
     if (!D.res && D.go) {
-      if (!f || f.dead) { D.res = 'win'; D.endT = G.t + 2.6; A.banner('승리!'); W.mhEvt = { k: 'ko', t: G.t }; refSay(W, G, `그만! ${G.cls.name} 승!`); }
+      if (!f || f.dead) { duelEdgeAfter(G.cls.id, true, G.player.hp / Math.max(1, G.player.maxHp)); D.res = 'win'; D.endT = G.t + 2.6; A.banner('승리!'); W.mhEvt = { k: 'ko', t: G.t }; refSay(W, G, `그만! ${G.cls.name} 승!`); }
       else {
         const k = f.hp / f.maxHp, hk = G.player.hp / Math.max(1, G.player.maxHp);
         if (k < DUEL_AI.potAt && D.pots > 0 && G.t > (D.potT || 0)) { // (물약: 숨 돌릴 틈에 한 모금)
@@ -611,6 +653,7 @@ export const MhsDuel = {
   /** The hero down in the 1:1: the referee's call, the crowd's groan, 패배. */
   down(W, G) {
     const D = W.duel;
+    if (!D.res) duelEdgeAfter(G.cls.id, false, 0);
     D.res = D.res || 'lose';
     refSay(W, G, `그만! ${D.name} 승!`);
     W.mhEvt = { k: 'down', t: G.t };

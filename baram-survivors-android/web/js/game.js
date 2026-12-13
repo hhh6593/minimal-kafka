@@ -20463,8 +20463,39 @@ function townFolkAll() {
     out.push({ id: 'grd' + i, name: g.name, label: g.name, x: g.x, y: g.y, area: g.area || td.hub, unit: g.unit, line: g.lines[i % g.lines.length], lines: g.lines, k: i, mute: true });
   });
   for (const n of muhanFolk(T.town, td)) out.push(n); // 무한장: 무두 by its door, 무천 and the 열쇠교환상 in the lobby
+  folkClear(out, td);
   return (td.folkList = out);
 }
+/** 문·포탈·들어오는 자리 앞은 비워 둔다 (2026-12-13, 사용자 "콜로세움 npc가 포탈앞에 있어서 거슬림. 왜 항상 이런 문제가 해결이 계속 안되는지"):
+ *  사람을 하나씩 손으로 옮기는 대신, 모든 마을 사람을 놓을 때 문, 포탈, 각 구역의 들어오는 자리(spawn, exits)에서 FOLK_CLEAR px 안이면
+ *  걸을 수 있는 가장 가까운 칸(다른 사람과 40px 넘게, 통로 밖)으로 비켜 세운다. */
+const FOLK_CLEAR = { w: 44, h: 56 }; // (문 앞뒤의 통로: 옆에 일부러 세운 문지기·무두는 그대로)
+function folkClear(out, td) {
+  const yt = M.ui.ytown, keep = {};
+  const add = (area, x, y) => { if (area && x != null) (keep[area] = keep[area] || []).push([x, y]); };
+  for (const d of td.doors || []) add(d.area, d.x, d.y);
+  for (const g of td.gates || []) add(g.area || td.hub, g.x, g.y);
+  for (const [area, e] of Object.entries(td.exits || {})) add(area, e.x, e.y);
+  for (const [id, a] of Object.entries(yt.areas || {})) if (a.spawn) add(id, a.spawn[0], a.spawn[1]);
+  const md = muhanDef();
+  if (md) for (const d of Object.values(md.hall.doors)) add(MUHAN_HALL, d.x, d.y);
+  const near = (pts, x, y) => pts.some(([px, py]) => Math.abs(px - x) < FOLK_CLEAR.w && Math.abs(py - y) < FOLK_CLEAR.h);
+  for (const n of out) {
+    const pts = keep[n.area], a = yt.areas[n.area];
+    if (!pts || !a || !a.walk || !near(pts, n.x, n.y)) continue;
+    const ok = (x, y) => { const tx = Math.floor(x / a.tile), ty = Math.floor((y - 2) / a.tile); return tx >= 0 && ty >= 0 && tx < a.cols && ty < a.rows && a.walk[ty][tx] === '.'; };
+    let best = null;
+    for (let r = 1; r <= 10 && !best; r++) for (let dy = -r; dy <= r && !best; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const x = n.x + dx * a.tile, y = n.y + dy * a.tile;
+      if (!ok(x, y) || near(pts, x, y) || out.some(o => o !== n && o.area === n.area && Math.hypot(o.x - x, o.y - y) < 40)) continue;
+      best = [x, y]; break;
+    }
+    if (best) { n.movedFrom = [n.x, n.y]; [n.x, n.y] = best; }
+  }
+}
+window.__goArea = (a, x, y) => goArea(a, x, y, 1); // test
+window.__folkClear = () => (townFolkAll() || []).filter(n => n.movedFrom).map(n => [n.id, n.area, n.movedFrom, [n.x, n.y]]); // test
 
 /** The area of 연's town the hero stands in (null: the old town). */
 function townArea() {
@@ -21519,14 +21550,18 @@ function muhanCrowd() {
 }
 /** The 단상: the top seven of the board on them (the hero's own place, when it is among them, a plate with its name). */
 function muhanPeds(L) {
-  const B = muhanBoard(), rows = mrRanks(B, mhHeroes()).slice(0, MH_PED.length), old = L.ped || [];
+  const B = muhanBoard(), old = L.ped || [], pod = MhS.tourPodium();
+  // (단상: 지난 주말 토너먼트의 결과대로, MhS.tourPodium; 없으면 명예 순위 위의 일곱)
+  const rank = new Map(mrRanks(B, mhHeroes()).map(r => [r.me ? 'me:' + r.cls : r.e.i, r]));
+  const rows = pod ? pod.map(p => { const r = rank.get(p.me ? 'me:' + p.cls : p.i); return r && { ...r, pedLabel: MhS.PODIUM_PLACE[p.place] }; }).filter(Boolean).slice(0, MH_PED.length)
+    : mrRanks(B, mhHeroes()).slice(0, MH_PED.length);
   L.ped = rows.map((r, k) => {
-    const [x, y] = MH_PED[k], name = `${r.rank}위 ${r.me ? meName(mhClsName(r.cls)) : r.e.n}`, title = mhTierName(r.h);
+    const [x, y] = MH_PED[k], name = `${r.pedLabel || `${r.rank}위`} ${r.me ? meName(mhClsName(r.cls)) : r.e.n}`, title = mhTierName(r.h);
     // (the hero's classes among the top seven: a plate each, the class played now the brighter)
-    if (r.me) return lifeActor('plate', { x, y, name, title, ped: r.rank, mine: true, cur: r.cls === (T.cls && T.cls.id) });
+    if (r.me) return lifeActor('plate', { x, y, name, title, ped: r.rank, pedLabel: r.pedLabel, mine: true, cur: r.cls === (T.cls && T.cls.id) });
     let a = old.find(o => o.mhId === r.e.i);
     if (!a) { const lk = muhanLook(r.e); a = lifeActor('hero', { cls: lk.cls, gear: lk.gear, mhId: r.e.i, guild: null, tierI: 0 }); a.fdx = a.mdx = 0; a.fdy = a.mdy = 1; }
-    Object.assign(a, { x, y, name, title, ped: r.rank });
+    Object.assign(a, { x, y, name, title, ped: r.rank, pedLabel: r.pedLabel });
     return a;
   });
   // (who stands on a 단상 is not also in the crowd)
@@ -21626,6 +21661,7 @@ function muhanPedLine(a) {
   const e = mrGet(muhanBoard(), a.mhId);
   if (!e) return '...';
   const st = MR_STYLES[e.y] ? MR_STYLES[e.y].name : '';
+  if (a.pedLabel) return lifeRnd([`지난 주말 ${a.pedLabel}, ${josa(e.n, '이다', '다')}.`, `이 단상은 다음 주말에도 내 자리다.`, `${st} ${e.n}, 토너먼트에서 보자.`, `명예 ${e.h}점. 덤벼 보겠나?`]);
   return lifeRnd([`나는 명예 순위 ${a.ped}위, ${josa(e.n, "이다", "다")}.`, `${a.ped}위 자리는 쉽게 내주지 않는다.`, `${st} ${e.n}, 중앙무한장에서 보자.`, `명예 ${e.h}점. 덤벼 보겠나?`]);
 }
 // 로비의 이야기 (사용자 2026-12-07 "시나리오도 더 추가해주고"): the board's own news first (a 단상 changing hands, a tier reached,
@@ -22002,7 +22038,9 @@ MhS.initMhSeason({
   say, banner, save: () => saveJson('bs_progress', progress), progress: () => progress, audio: () => audio, G: () => G, T: () => T, pic, emote, addFx,
   fxIds: () => FX, pick: muhanPick, heroCp: c => combatPower(CLASSES.find(x => x.id === c) || CLASSES[0]), eggCount: (k, n, set) => eggCount(k, n, set), HALL: MUHAN_HALL, PED: MH_PED, open: (w, t) => openMuhan(w, t), closeWin: () => { $('#mh-win').hidden = true; },
   grantChamp, champHas, champStar, champStarSet,
-  startDuel: (cls, duel) => { if (!T || T.mhGoing) return; T.mhGoing = true; War.startMuhan(cls, { town: T.town, duel }).then(ok => { if (!ok && T) T.mhGoing = false; }); },
+  startDuel: (cls, duel) => { if (!T || T.mhGoing) return; T.mhGoing = true;
+    // (선수 소개의 전투력: 실제로 맞붙는 세기 — 바닥 세기로 올라간 상대가 3만으로 보이던 것)
+    if (duel.intro && duel.intro.foe && duel.floor) duel.intro.foe.cp = Math.max(duel.intro.foe.cp || 0, Math.round(combatPower(cls) * Math.min(1.8, duel.floor))); War.startMuhan(cls, { town: T.town, duel }).then(ok => { if (!ok && T) T.mhGoing = false; }); },
 });
 window.__mhBoard = () => muhanBoard();
 window.__mhOpen = (w, t) => openMuhan(w || 'mucheon', t); // test: the 무한장 window on a tab
@@ -27696,7 +27734,7 @@ function openWho(a) {
     if (e.w + e.l) rows.push(['전적', `${e.w}승 ${e.l}패${e.k >= 2 ? `, ${e.k}연승 중` : ''}`]);
     rows.push(['접속', !e.a ? '<span class="off">쉬는 중</span>' : on ? '<span class="on">접속 중</span>' : '<span class="off">접속 안 함</span>']);
   }
-  $('#who-win-name').textContent = a.ped && e ? `${a.ped}위 ${e.n}` : e ? e.n : a.name;
+  $('#who-win-name').textContent = a.pedLabel && e ? `${a.pedLabel} ${e.n}` : a.ped && e ? `${a.ped}위 ${e.n}` : e ? e.n : a.name;
   $('#who-win-body').innerHTML = `<div class="pic"><canvas id="who-pic" width="76" height="92"></canvas></div>
     <table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>`;
   $('#who-win-line').hidden = true;
