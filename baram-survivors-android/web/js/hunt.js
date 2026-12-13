@@ -1390,6 +1390,25 @@ function rimGlow(ctx, cv, r0, rgb0, rgb, a) {
   ctx.fillRect(0, 0, w, h);
   ctx.globalAlpha = a0;
 }
+/** (연출 전수 점검 2026-12-13) 띠(#banner)가 위의 그림 줄들 — 토벌도 막대와 '다음:', 목표 줄, 몰이 파도 줄, 보스 그로기 막대 — 위에 겹쳐
+ *  글자끼리 덮였다(우두머리 막대가 뜨면 그 줄들이 화면 22% 아래로 내려옴). 그 줄들의 아래 끝을 CSS --hudb로 알려 띠가 그 밑에 뜨게 한다.
+ *  (값이 바뀔 때만 쓰고, 캔버스의 화면 배율은 0.5초에 한 번만 읽는다) */
+function bannerClear(cv) {
+  const G = A.G(), H = G && G.hunt, s = cv.width / 860;
+  let b = 0;
+  if (H && !G.endless) {
+    const top = hudTop(cv);
+    if (G.bossT === undefined) {
+      b = top + 21 * s;
+      if (H.goal) b = Math.max(b, top + 32 * s);
+      if (H.wv && (H.wv.state === 'warn' || H.wv.state === 'run')) b = Math.max(b, top + 44 * s);
+    } else b = 108 * s;
+  }
+  const t = performance.now();
+  if (!bannerClear.k || t - bannerClear.t > 500) { bannerClear.t = t; bannerClear.k = (cv.clientWidth || cv.width) / cv.width; }
+  const v = Math.round(b * bannerClear.k + 2) + 'px';
+  if (v !== bannerClear.v) { bannerClear.v = v; document.body.style.setProperty('--hudb', v); document.body.classList.toggle('hunthud', b > 0); }
+}
 /** The gauge across the top, and the boss's warning on the screen's edge. */
 function hud(ctx, cv) {
   const G = A.G(), H = G.hunt;
@@ -1473,6 +1492,8 @@ function momentumKill() {
   // after the last: on the deep grounds the streak never breaks and 폭주 came every 12~20 s, 8~14 banners a run over
   // everything else (the boss's own calls among them) — a mark that stood for nothing.
   if (want === 4 && (c.n < (m.nextFrenzy || 0) || G.t < (m.frenzyAgain || 0))) want = 3;
+  // (연출 점검) Not after the conquest: sweepField's kills used to set off 폭주 over the 정복 banner.
+  if (want === 4 && G.cleared) want = 3;
   if (want > m.tier) {
     m.tier = want;
     m.best = Math.max(m.best, want);
@@ -3891,7 +3912,7 @@ export function initHunt(api) {
   A = api;
   const H = {
     start, note, on, clock, tough, xpK, spawn, kill, hurt, takeK, cleared, stops, cardBonus, stepK, clockText,
-    hud(ctx, cv) { drawStorm(ctx, cv); hud(ctx, cv); hud2(ctx, cv); drawGoalHud(ctx, cv); drawWave(ctx, cv); },
+    hud(ctx, cv) { drawStorm(ctx, cv); hud(ctx, cv); hud2(ctx, cv); drawGoalHud(ctx, cv); drawWave(ctx, cv); bannerClear(cv); },
     ground: drawGoal, move, hurtBy, GROUNDS, GROUPS, groundOf: ground,
     open, line, cam, drawMap, minimap, flowDirs, reach, spawnTile, ambient, sweep, sweepKill, MODES, starTotal,
     world, speedK, cdK, tryExecute, react, elemOf, dash, cancel, chainPower, hurtTaken, grade, trainTried, firstPicks, slamFell, SLAM, FORM,

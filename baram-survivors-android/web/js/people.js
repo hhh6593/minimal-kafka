@@ -275,8 +275,10 @@ export function peopleRevenge(W, b, foe, force = false) {
   if (G.t - (W.revengeT || -99) < (force ? 2 : 8)) return;
   W.revengeT = G.t;
   const n = foe.hero ? heroCall(W) : foe.name;
-  if (b.team === 0) post(W, b, fill(pick(REVENGE.ally), { n }));
-  else if (foe.hero) post(W, b, fill(pick(REVENGE.hero), { n }));
+  // (연출 전수 점검 2026-12-13: 잡힌 둘이 3초 사이로 같은 말 "전사 아까 너지"를 했다 — 바로 앞의 말은 다시 고르지 않는다)
+  const one = L => { const l = pick(L.filter(x => x !== W.revengeLine)); W.revengeLine = l; return l; };
+  if (b.team === 0) post(W, b, fill(one(REVENGE.ally), { n }));
+  else if (foe.hero) post(W, b, fill(one(REVENGE.hero), { n }));
 }
 
 // ---------------------------------------------------------------- PK의 기억 (war.js PK 손맛, 2026-12-11)

@@ -1332,6 +1332,9 @@ function showScreen(name) {
   // In a hunt: the old client's screen, a framed view with the carved panel at its side.
   const hunting = name === null;
   document.body.classList.toggle('hunting', hunting);
+  if (!hunting) document.body.classList.remove('hunthud'); // (hunt.js bannerClear: the hunt's own HUD lines over the banner)
+  // (연출 전수 점검 2026-12-13: 대항전·쟁의 결과 창 위에 판의 마지막 띠 「광역기 준비!」가 남아 떠 있었다 — 판을 떠나는 화면에서는 띠와 그 줄을 걷는다)
+  if (!hunting) { $('#banner').hidden = true; clearTimeout(banner.t); clearTimeout(banner.next); banner.next = 0; if (bannerQ) bannerQ.length = 0; }
   $('#side').hidden = $('#play-frame').hidden = !hunting;
   document.body.classList.toggle('panel-off', hunting && settings.panel === false);
   document.body.classList.toggle('yeon', hunting && settings.panel === false);
@@ -4676,7 +4679,7 @@ function pickGear(g) {
       if (now < max) {
         st[id] = now + 1;
         (G.gained = G.gained || []).push(`${name} ★${st[id]}`);
-        say(`가진 ${josa(name, '이', '가')} ★${st[id]}로 올랐습니다!${st[id] >= BAEK_TOP ? ' 흰빛 용무기 제십의 모습이 됩니다.' : ''}`, 'sys');
+        say(`가진 ${josa(name, '이', '가')} ★${st[id]}${particle(String(st[id]), '으로')} 올랐습니다!${st[id] >= BAEK_TOP ? ' 흰빛 용무기 제십의 모습이 됩니다.' : ''}`, 'sys');
         banner(`★ ${name} ★${st[id]}`);
       } else {
         progress.mats = progress.mats || {};
@@ -4697,7 +4700,8 @@ function pickGear(g) {
     autoWearDrop(sp.kind, specialBase(sp, G.cls.id), g.sp);
     (G.gained = G.gained || []).push('★' + name);
     saveJson('bs_progress', progress);
-    const fl = sp.craft && sp.craft.flashy ? '망토' : '진품'; // (화려한 망토: 그 이름으로)
+    const fl = g.egg ? '풍문의 무기' : sp.craft && sp.craft.flashy ? '망토' : '진품'; // (화려한 망토: 그 이름으로; 콜라보 숨은 무기: grantEgg)
+    if (g.egg) audio.play('promote');
     say(`${fl === '진품' ? '진품 장비' : fl} ${josa(name, '을', '를')} 얻었습니다! (${sp.opt.text})`, 'sys');
     banner(`★ ${fl}: ${name}`);
     specialMoment(name, fl);
@@ -5602,7 +5606,9 @@ function closeEquipWindow() {
 }
 
 /** Android back / Esc: the top-most layer closes first. true when one did. */
-const BACK_LAYERS = [['#epop', closePiecePop], ['#coordi', () => $('#coordi-close').click()], ['#party-pick', () => $('#pp-close').click()],
+const BACK_LAYERS = [['#epop', closePiecePop], ['#promo-fx', () => $('#promo-fx').click()], ['#chatlog', () => $('#chatlog').remove()],
+  // (연출 전수 점검 2026-12-13: 무한장 창과 살펴보기 창이 뒤로 가기에 닫히지 않아 마을에서 뒤로 가기가 아무것도 안 했다)
+  ['#mh-win', () => $('#mh-win-close').click()], ['#who-win', () => closeWho()], ['#coordi', () => $('#coordi-close').click()], ['#party-pick', () => $('#pp-close').click()],
   ['#forge', () => $('#forge-close').click()], ['#trade', () => $('#close-trade').click()], ['#codex', () => $('#close-codex').click()], ['#ycodex', () => $('#ycodex-close').click()], ['#town-pick', () => $('#town-pick-close').click()],
   ['#backup', () => $('#backup-close').click()], ['#tree', () => $('#close-tree').click()], ['#equip', closeEquipWindow], ['#sounds', () => $('#close-sounds').click()]];
 function closeTopLayer() {
@@ -5992,7 +5998,7 @@ function openCraft(sink = null) {
     const T1 = '옥새의 주인', T2 = '백호성의 패자';
     // (칭호 개편 2026-12-01: each row says its effect and shows its look; the one worn says so)
     const fx = t => `효과: ${titleFxText(t)}`, wearing = t => (progress.title === t ? ', 사용 중' : ', 관원에서 고르기');
-    if (!t2.includes(T1)) buy(`칭호 ${titleHtml(T1)} (통합 대항전 전용)`, GRAND_SHOP.title, true, () => { t2.push(T1); progress.title = T1; say(`칭호 「${T1}」을 얻었습니다. ${fx(T1)}`, 'sys'); banner(`칭호: ${T1}`); }, '', null, fx(T1));
+    if (!t2.includes(T1)) buy(`칭호 ${titleHtml(T1)} (통합 대항전 전용)`, GRAND_SHOP.title, true, () => { t2.push(T1); progress.title = T1; say(`칭호 「${T1}」${particle(T1, '을')} 얻었습니다. ${fx(T1)}`, 'sys'); banner(`칭호: ${T1}`); }, '', null, fx(T1));
     else { icon = sealIcon; row(`칭호 ${titleHtml(T1)}`, `보유${wearing(T1)}, ${fx(T1)}`, '보유', false, () => {}); }
     const gw = progress.grandWins || 0;
     if (!t2.includes(T2)) {
@@ -6001,7 +6007,7 @@ function openCraft(sink = null) {
     } else { icon = sealIcon; row(`칭호 ${titleHtml(T2)}`, `보유${wearing(T2)}, ${fx(T2)}`, '보유', false, () => {}); }
     // (4차, 사용자 "옥새 조각 사용처"): the third title, the 재련 인장 for 추가 옵션, the 옥새 문양 under the hero's feet.
     const T3 = '사신의 수호자';
-    if (!t2.includes(T3)) buy(`칭호 ${titleHtml(T3)} (통합 대항전 전용, 사신 네 빛 테)`, GRAND_SHOP.title3, true, () => { t2.push(T3); progress.title = T3; say(`칭호 「${T3}」을 얻었습니다. ${fx(T3)}`, 'sys'); banner(`칭호: ${T3}`); }, '', null, fx(T3));
+    if (!t2.includes(T3)) buy(`칭호 ${titleHtml(T3)} (통합 대항전 전용, 사신 네 빛 테)`, GRAND_SHOP.title3, true, () => { t2.push(T3); progress.title = T3; say(`칭호 「${T3}」${particle(T3, '을')} 얻었습니다. ${fx(T3)}`, 'sys'); banner(`칭호: ${T3}`); }, '', null, fx(T3));
     else { icon = sealIcon; row(`칭호 ${titleHtml(T3)}`, `보유${wearing(T3)}, ${fx(T3)}`, '보유', false, () => {}); }
     buy(`재련 인장 1개 (보유 ${progress.rfSeal || 0})`, GRAND_SHOP.rfSeal, true, () => { progress.rfSeal = (progress.rfSeal || 0) + 1; say('재련 인장을 받았습니다. 다음 추가 옵션 재설정의 재료와 전이 절반이 됩니다.', 'sys'); },
       '', null, '추가 옵션 재설정 한 번의 재료와 전 절반');
@@ -6035,7 +6041,7 @@ function openCraft(sink = null) {
     const fx = t => `효과: ${titleFxText(t)}`;
     for (const [T, price, need] of [['무훈의 장수', MARK_SHOP.title, -1], ['천하명장', MARK_SHOP.title2, MARK_SHOP.title2Tier]]) {
       if (t2.includes(T)) { icon = mkIcon; row(`칭호 ${titleHtml(T)}`, `보유${progress.title === T ? ', 사용 중' : ', 관원에서 고르기'}, ${fx(T)}`, '보유', false, () => {}); continue; }
-      buy(`칭호 ${titleHtml(T)}`, price, () => { t2.push(T); progress.title = T; say(`칭호 「${T}」을 얻었습니다. ${fx(T)}`, 'sys'); banner(`칭호: ${T}`); },
+      buy(`칭호 ${titleHtml(T)}`, price, () => { t2.push(T); progress.title = T; say(`칭호 「${T}」${particle(T, '을')} 얻었습니다. ${fx(T)}`, 'sys'); banner(`칭호: ${T}`); },
         peak >= need ? '' : `리그 ${LEAGUE_TIERS[need].name} 경지에 오른 뒤`, null, fx(T));
     }
   }
@@ -6552,7 +6558,7 @@ function reforgeTab(cls) {
     + refund
     + `<div class="rf-h">기본 옵션${sp.baseSet ? ' (변경권으로 바꿈)' : ''}</div>${baseRows}`
     + `<div class="rf-h">기본 옵션이나 특수 바꾸기 (기본 옵션 변경권 ${tickets}장, 무훈 상점)</div><div class="rf-pool rf-base-pool">${baseChips}</div>`
-    + `<div class="rf-cost"><div><b>${reforgeBaseTo && reforgeBaseTo.startsWith('p:') ? `특수를 「${PROCS[reforgeBaseTo.slice(2)].name}」(으)로` : `첫 기본 옵션을 ${reforgeBaseTo ? `「${optText(reforgeBaseTo)}」(으)로` : '고른 것으로'}`} (변경권 1장)</b><button class="btn rf-base-go">${tickets ? (reforgeBaseTo ? '변경' : '먼저 고르세요') : '변경권 없음'}</button></div></div>`
+    + `<div class="rf-cost"><div><b>${reforgeBaseTo && reforgeBaseTo.startsWith('p:') ? `특수를 「${PROCS[reforgeBaseTo.slice(2)].name}」${particle(PROCS[reforgeBaseTo.slice(2)].name, '으로')}` : `첫 기본 옵션을 ${reforgeBaseTo ? `「${optText(reforgeBaseTo)}」${particle(optText(reforgeBaseTo), '으로')}` : '고른 것으로'}`} (변경권 1장)</b><button class="btn rf-base-go">${tickets ? (reforgeBaseTo ? '변경' : '먼저 고르세요') : '변경권 없음'}</button></div></div>`
     + `<div class="rf-h">추가 옵션 (칸을 골라 지정 변경, 잠근 칸은 재설정에서 그대로)</div>${addRows}`
     + `<div class="rf-h">${slot + 1}번째 칸에 새길 수 있는 것</div><div class="rf-pool">${chips}</div>`
     + `<div class="rf-style">${isWorn ? `착용 ${styleText(styleWith(cls, id, null))}` : '가방에 있는 장비: 착용하면 성향에 더해집니다'}${after}</div>`
@@ -6566,7 +6572,7 @@ function reforgeTab(cls) {
     const to = reforgeBaseTo;
     if (!baseChange(cls, id, to)) return;
     reforgeBaseTo = null;
-    say(to.startsWith('p:') ? `${specialName(sp, cls.id)}의 특수가 「${PROCS[to.slice(2)].name}」(으)로 바뀌었습니다.` : `${specialName(sp, cls.id)}의 기본 옵션이 「${optText(to)}」(으)로 바뀌었습니다.`, 'sys');
+    say(to.startsWith('p:') ? `${specialName(sp, cls.id)}의 특수가 「${PROCS[to.slice(2)].name}」${particle(PROCS[to.slice(2)].name, '으로')} 바뀌었습니다.` : `${specialName(sp, cls.id)}의 기본 옵션이 「${optText(to)}」${particle(optText(to), '으로')} 바뀌었습니다.`, 'sys');
     openForge();
   };
   d.querySelectorAll('.rf-slot').forEach(el => { el.onclick = () => { if (forgeBusy) return; reforgeSlot = +el.dataset.slot; reforgeTarget = null; openForge(); }; });
@@ -9812,7 +9818,7 @@ function raidMarks() {
       hurtPlayer(mk.dmg, null, true);
       hurtTag = null;
       if (mk.brand && G.war && G.war.stat) G.war.stat.brandHits = (G.war.stat.brandHits || 0) + 1;
-      say(mk.slam ? '강타에 맞았습니다!' : '붉은 칸에 맞았습니다!', 'warn');
+      if (G.t - (G.markSaidT ?? -99) >= 8) { G.markSaidT = G.t; say(mk.slam ? '강타에 맞았습니다!' : '붉은 칸에 맞았습니다!', 'warn'); } // (맞을 때마다 채팅이 쌓이지 않게)
       if (mk.slam) { G.shake = Math.max(G.shake, 0.3); p.flash = 0.2; }
       if (G.war && G.war.stat) G.war.stat.heroHits = (G.war.stat.heroHits || 0) + 1;
     }
@@ -12177,7 +12183,7 @@ function pickFind(g) {
   } else if ((st[id] || 1) < max) {
     st[id] = (st[id] || 1) + 1;
     (G.gained = G.gained || []).push(`${name} ★${st[id]}`);
-    say(`전리품: 가진 ${josa(name, '이', '가')} ★${st[id]}로 올랐습니다!`, 'sys');
+    say(`전리품: 가진 ${josa(name, '이', '가')} ★${st[id]}${particle(String(st[id]), '으로')} 올랐습니다!`, 'sys');
     banner(`★ ${name} ★${st[id]}`);
   } else {
     progress.mats = progress.mats || {};
@@ -17575,7 +17581,7 @@ function heukWind(w, skill) {
     if (G !== run || G.dead) return;
     for (const e of around(p.tx, p.ty, w.reach)) if (tkFoe(e)) hurtEnemy(e, d);
   });
-  note(`${w.name}이 일어납니다.`);
+  note(`${josa(w.name, '이')} 일어납니다.`);
 }
 /** 전도체 (원작 9차 패시브, 2662 IMG24·IMG25): in 과전류 the current runs from the hero into those 서리파편 strikes — the
  *  forked bolts (o_m_jeondo at the original's own size, from the hero, turned to it) to the nearest two within the bolts'
@@ -20380,7 +20386,7 @@ function townChat(n) {
     case 'palace': {
       const lg = progress.league, tier = lg ? LEAGUE_TIERS[leagueTier(lg.peak || lg.pts || 0)].name : null;
       n.line = !progress.war ? '고구려 왕께서 문파 대항전에 나설 용사를 찾으신답니다. 왕궁 문을 지도에 표시해 드릴게요.'
-        : tier ? `대항전 리그 ${tier}이시군요! 왕께서 기뻐하실 거예요. 왕궁 문은 지도에 표시해 두었어요.` : '대항전 소식은 왕궁에서 들으세요. 왕궁 문을 지도에 표시해 드릴게요.';
+        : tier ? `대항전 리그 ${tier}${particle(tier, '이') === '이' ? '이' : ''}시군요! 왕께서 기뻐하실 거예요. 왕궁 문은 지도에 표시해 두었어요.` : '대항전 소식은 왕궁에서 들으세요. 왕궁 문을 지도에 표시해 드릴게요.';
       const d = townDoors().find(x => x.to === 'gn_palace');
       if (d) townMark(d.x, d.y, '왕궁');
       break;
@@ -21802,7 +21808,6 @@ function muhanRoom() {
   if (!T || T.area !== MUHAN_HALL || T.mhGoing) return;
   T.mhGoing = true;
   const cls = T.cls, town = T.town;
-  say('중앙무한장으로 들어갑니다.', 'sys');
   War.startMuhan(cls, { town }).then(ok => { if (!ok && T) { T.mhGoing = false; say('이 판에는 중앙무한장 그림이 없습니다.', 'sys'); } });
 }
 /** Back from the fight room (war.js muhanOut): in the lobby, by the room's door or (downed) by 무천, whole. */
@@ -21996,9 +22001,11 @@ MhS.initMhSeason({
   keyAdd: n => muhanKeyAdd(n), tierOf: muhanTierOf, TIERS: MUHAN_TIERS, week: muhanWeek, bump: () => { mhBoardV++; muhanHudShown = ''; }, boardV: () => mhBoardV,
   say, banner, save: () => saveJson('bs_progress', progress), progress: () => progress, audio: () => audio, G: () => G, T: () => T, pic, emote, addFx,
   fxIds: () => FX, pick: muhanPick, heroCp: c => combatPower(CLASSES.find(x => x.id === c) || CLASSES[0]), eggCount: (k, n, set) => eggCount(k, n, set), HALL: MUHAN_HALL, PED: MH_PED, open: (w, t) => openMuhan(w, t), closeWin: () => { $('#mh-win').hidden = true; },
+  grantChamp, champHas, champStar, champStarSet,
   startDuel: (cls, duel) => { if (!T || T.mhGoing) return; T.mhGoing = true; War.startMuhan(cls, { town: T.town, duel }).then(ok => { if (!ok && T) T.mhGoing = false; }); },
 });
 window.__mhBoard = () => muhanBoard();
+window.__mhOpen = (w, t) => openMuhan(w || 'mucheon', t); // test: the 무한장 window on a tab
 window.__mhKits = () => muhanBoard().L.map(e => { const k = muhanKit(e); return { i: e.i, n: e.n, c: e.c, h: e.h, want: e.cp, cp: k.cp, lv: k.lv, promo: k.promo, cards: k.cards, stars: k.stars, gear: { ...k.gear } }; }); // test: the roster's kits
 window.__mhBoardAdvance = ms => { const B = muhanBoard(); B.t -= ms; B.wk -= 0; return muhanBoardTick(false); };
 window.__mhRanks = () => mrRanks(muhanBoard(), mhHeroes()).map(r => ({ rank: r.rank, me: !!r.me, name: r.me ? meName(mhClsName(r.cls)) : r.e.n, h: r.h, id: r.id, cls: r.me ? r.cls : r.e.c, style: r.me ? '' : r.e.y }));
@@ -22116,7 +22123,7 @@ function openMhKey() {
         saveJson('bs_progress', progress);
         audio && audio.play('chest');
         banner(`명품의 코디: ${it.name}`);
-        say(`무한장 열쇠 ${price}개로 명품의 코디 [${it.name}]을(를) 받았습니다. 코디 창의 ${kindName[it.kind] || ''} 칸에서 ${it.classes.length >= CLASSES.length ? '모든 직업이' : '입을 수 있는 직업이'} 입습니다. (남은 열쇠 ${muhanRec().keys}개)`, 'sys');
+        say(`무한장 열쇠 ${price}개로 명품의 코디 [${it.name}]${particle(it.name, '을')} 받았습니다. 코디 창의 ${kindName[it.kind] || ''} 칸에서 ${it.classes.length >= CLASSES.length ? '모든 직업이' : '입을 수 있는 직업이'} 입습니다. (남은 열쇠 ${muhanRec().keys}개)`, 'sys');
         if (T && T.area === MUHAN_HALL) muhanHud();
         openMhKey();
       };
@@ -22870,7 +22877,7 @@ function sideHall(k) {
           saveJson('bs_progress', progress);
           $('#trade').hidden = true;
           audio && audio.play('levelup');
-          say(`${S.hall}에서 ${raw}차 승급을 받았습니다. 이제 ${promoName(c, raw) || cls.name}${particle(promoName(c, raw) || cls.name, '이')}라 불립니다.`, 'sys');
+          say(`${S.hall}에서 ${raw}차 승급을 받았습니다. 이제 ${promoName(c, raw) || cls.name}${particle(promoName(c, raw) || cls.name, '이라')} 불립니다.`, 'sys');
           promoCeremony(list);
         }]], 'ready');
     } else {
@@ -24035,7 +24042,7 @@ function eggCount(key, n = 1, set = false) {
   for (const h of HIDDEN_TITLES) {
     if (h.key !== key || e[key] < h.need || t2.includes(h.title)) continue;
     t2.push(h.title);
-    setTimeout(() => { say(`숨은 칭호 「${h.title}」을 얻었습니다! ${titleFxText(h.title)}`, 'warn'); banner(`숨은 칭호: ${h.title}`); audio.play('chest'); }, 1200);
+    setTimeout(() => { say(`숨은 칭호 「${h.title}」${particle(h.title, '을')} 얻었습니다! ${titleFxText(h.title)}`, 'warn'); banner(`숨은 칭호: ${h.title}`); audio.play('chest'); }, 1200);
   }
   // 콜라보 숨은 무기 (egg.js EGG_COLLAB get): 셈은 모든 직업이 함께, 닿으면 한 번 — 모든 직업 가방에 하나씩 (2026-12-10 사용자 "하나가 얻으면 전부 얻어지게")
   const got = (progress.eggGot = progress.eggGot || {});
@@ -24051,7 +24058,7 @@ function eggLooksSync(tell) {
     if (gl[l.key] || (e[l.get.key] || 0) < l.get.need || !giveEggLook(l)) continue;
     gl[l.key] = true;
     saveJson('bs_progress', progress);
-    setTimeout(() => { say(`숨은 코디 「${l.name}」을 얻었습니다! (마을 코디에서 모든 직업이 입을 수 있음)`, 'warn'); banner(`숨은 코디: ${l.name}`); audio.play('promote'); }, tell ? 1500 : 3000);
+    setTimeout(() => { say(`숨은 코디 「${l.name}」${particle(l.name, '을')} 얻었습니다! (마을 코디에서 모든 직업이 입을 수 있음)`, 'warn'); banner(`숨은 코디: ${l.name}`); audio.play('promote'); }, tell ? 1500 : 3000);
   }
 }
 /** A 콜라보 숨은 무기 found: one for every class. In a hunt the hero's falls at their feet in a pink beam; every other class's goes straight into its bag. */
@@ -24059,14 +24066,36 @@ function grantEgg(c) {
   const sp = SPECIAL[c.id];
   if (!sp) return;
   if (G && !G.over && !G.war && G.player) {
-    G.drops.push({ x: G.player.x + 18, y: G.player.y, kind: 'gear', gear: { kind: 'weapon', tier: specialBase(sp, G.cls.id), sp: c.id }, beam: '#ff9ac8' });
-    specialMoment(specialName(sp, G.cls.id), '풍문의 무기');
+    // (연출 전수 점검 2026-12-13: 여기서도 specialMoment를 불러 줍는 순간과 두 번 — 빛기둥 둘, 채팅 넷, 띠는 「★ 진품」 뒤에 「풍문의 무기」 —
+    //  이제 발밑의 것을 주울 때 한 번, 그 이름 「풍문의 무기」로: pickGear가 egg 표시를 읽는다)
+    G.drops.push({ x: G.player.x + 18, y: G.player.y, kind: 'gear', gear: { kind: 'weapon', tier: specialBase(sp, G.cls.id), sp: c.id, egg: true }, beam: '#ff9ac8' });
   }
   // 모든 직업 가방에 하나씩 (사냥 중인 직업은 발밑에 떨어진 것을 줍는다)
   const now = G && !G.over && !G.war && G.player ? G.cls : null;
   for (const cl of CLASSES) { if (cl === now) continue; const b = bag(cl); if (!b.includes('sp:' + c.id)) b.push('sp:' + c.id); }
-  setTimeout(() => { say(`소문으로만 듣던 「${c.name}」을 손에 넣었습니다! 전용 기술: ${EGG_SIG[c.sig].name}`, 'warn'); banner(`풍문의 무기: ${c.name}`); audio.play('promote'); }, 900);
+  setTimeout(() => { say(`소문으로만 듣던 「${c.name}」${particle(c.name, '을')} 손에 넣었습니다! 전용 기술: ${EGG_SIG[c.sig].name}`, 'warn'); if (!now) { banner(`풍문의 무기: ${c.name}`); audio.play('promote'); } }, 900);
 }
+/** 대회 챔피언 보상 한 벌(champgear.js): 처음 얻을 때 한 번, 모든 직업 가방에. 별은 챔피언 증표로 올리고 모든 직업이 같이 오른다. */
+function grantChamp(part) {
+  const sp = SPECIAL['cr_pj_' + part];
+  if (!sp) return false;
+  const got = progress.champGot = progress.champGot || {};
+  if (got[part]) return false;
+  got[part] = Date.now();
+  for (const cl of CLASSES) { const b = bag(cl); if (!b.includes('sp:' + sp.id)) b.push('sp:' + sp.id); }
+  saveJson('bs_progress', progress);
+  const nm = specialName(sp, (G && G.cls ? G.cls : CLASSES[0]).id);
+  setTimeout(() => { say(`대회 챔피언의 보상 「${nm}」${particle(nm, '을')} 받았습니다! (모든 직업의 가방에 들어감, 별은 챔피언 휘장으로 올림)`, 'warn'); banner(`챔피언 보상: ${nm}`); audio && audio.play('promote'); }, 1200);
+  return true;
+}
+function champHas(part) { return !!(progress.champGot || {})[part]; }
+function champStar(part) { return ((progress.stars || {})[(CLASSES[0] || {}).id] || {})['sp:cr_pj_' + part] || 1; }
+function champStarSet(part, n) {
+  const st = progress.stars = progress.stars || {};
+  for (const cl of CLASSES) (st[cl.id] = st[cl.id] || {})['sp:cr_pj_' + part] = n;
+  saveJson('bs_progress', progress);
+}
+window.__champ = part => (part ? grantChamp(part) : 0, { got: progress.champGot || {}, star: ['helm', 'armor', 'cape'].map(champStar) }); // test
 // 콜라보 숨은 무기의 셈 (egg.js의 귀띔과 같게): 도깨비·혈귀의 땅, 멧돼지의 땅, 늑대·들개의 땅에서 쓰러뜨린 수, 저승·지옥 정복, 저주받은 땅의 우두머리
 const EGG_STAGES = {
   oni: new Set(['goblin', 'haunt', 'yogoe', 'japan', 'skull', 'tagye', 'hwatang', 'hanbing', 'geohae', 'cheolsang', 'sh_grave', 'bg_strange', 'bg_bizarre']),
@@ -24123,7 +24152,7 @@ function openTitles() {
     if (G) G.titleWorn = heroTitle();
     saveJson('bs_progress', progress);
     audio.play('chest');
-    say(t ? `칭호 「${t}」을 달았습니다.${titleFxText(t) ? ' ' + titleFxText(t) : ''}` : '정복 칭호를 따라갑니다.', 'sys');
+    say(t ? `칭호 「${t}」${particle(t, '을')} 달았습니다.${titleFxText(t) ? ' ' + titleFxText(t) : ''}` : '정복 칭호를 따라갑니다.', 'sys');
     openTitles();
   };
   const card = (html, desc, label, can, act, cls) => {
@@ -24699,7 +24728,7 @@ function joinParty(cls, fr = null) {
   m.gearStyle = MATE_STYLE.of[cls.id] || 'balance'; // 장비 성향 (MATE_STYLE)
   G.party.push(m);
   say(fr ? `${fr.n}: ${(a => a[(Math.random() * a.length) | 0])(['왔어요~ 같이 가요!', 'ㅎㅇ 늦었죠 ㅋㅋ', '저 왔어요, 앞은 맡길게요', '오늘도 잘 부탁해요!'])}`
-    : own ? `${name}(Lv ${m.cl})${promo ? `(${promo}차 승급)` : ''}이(가) 함께합니다. 이 사냥터를 깨면 ${cls.name}의 기록에도 남습니다.`
+    : own ? `${name}(Lv ${m.cl})${promo ? `(${promo}차 승급)` : ''}${particle(name, '이')} 함께합니다. 이 사냥터를 깨면 ${cls.name}의 기록에도 남습니다.`
     : `${josa(name, '이', '가')} 파티에 들어왔습니다. (${cls.name})`, 'party');
 }
 
@@ -26907,6 +26936,7 @@ function showResults(title) {
   $('#levelup').hidden = true;
   $('#banner').hidden = true;
   clearTimeout(banner.t);
+  clearTimeout(banner.next); banner.next = 0; bannerQ.length = 0;
   G.choosing = false;
   G.pendingLevels = 0;
   // 사냥 기믹: 스타일 등급 — money ×1.0~1.3 by the grade.
@@ -27038,14 +27068,42 @@ function promote() {
   }
 }
 
-function banner(text) {
+// (연출 전수 점검 2026-12-13: 같은 순간에 둘이 오면 뒤엣것이 앞엣것을 0.1초 만에 덮어 앞 소식이 사라졌다 — 보물 도깨비 출현 → 몬스터가 몰려든다,
+//  왕토끼 등장 → 폭주! 등. 이제 띄운 지 BANNER_MIN 초가 안 된 띠는 그대로 두고 새 소식은 줄을 서서 그 뒤에 뜬다. 줄은 둘까지, 오래 기다린 것은 버림)
+const BANNER_MIN = 1200, BANNER_SHOW = 2600, BANNER_QMAX = 3, BANNER_STALE = 5000;
+var bannerQ = []; // (var: showScreen may run before this line at load)
+function banner(text, urgent = false) {
   const b = $('#banner');
   // Nothing over the results window (the field behind it still runs out its last blows).
   if (G && G.over) return;
+  const now = performance.now();
+  // (urgent: a danger to the hero — 점사 경고 — goes up at once; what it covers waits its turn)
+  if (urgent && !b.hidden && b.textContent !== text && now - (banner.at || 0) < 800) { bannerQ.unshift({ text: b.textContent, at: now }); if (bannerQ.length > BANNER_QMAX) bannerQ.pop(); }
+  if (!urgent && !b.hidden && now - (banner.at || 0) < BANNER_MIN) {
+    if (b.textContent === text || bannerQ.some(q => q.text === text)) return;
+    if (bannerQ.length >= BANNER_QMAX) return; // (줄이 차면 새것을 버린다: 먼저 온 큰 소식이 밀려 사라지지 않게)
+    bannerQ.push({ text, at: now });
+    if (!banner.next) banner.next = setTimeout(bannerNext, BANNER_MIN - (now - banner.at));
+    return;
+  }
+  bannerShow(text);
+  if (urgent && bannerQ.length) { clearTimeout(banner.next); banner.next = setTimeout(bannerNext, BANNER_MIN); }
+}
+function bannerShow(text) {
+  const b = $('#banner');
   b.textContent = text;
   b.hidden = false;
+  banner.at = performance.now();
   clearTimeout(banner.t);
-  banner.t = setTimeout(() => { b.hidden = true; }, 2600);
+  banner.t = setTimeout(() => { b.hidden = true; }, BANNER_SHOW);
+}
+function bannerNext() {
+  banner.next = 0;
+  const now = performance.now();
+  while (bannerQ.length && now - bannerQ[0].at > BANNER_STALE) bannerQ.shift();
+  if (!bannerQ.length || (G && G.over)) { bannerQ.length = 0; return; }
+  bannerShow(bannerQ.shift().text);
+  if (bannerQ.length) banner.next = setTimeout(bannerNext, BANNER_MIN);
 }
 
 /** A line in the message window, like the game's system messages. */

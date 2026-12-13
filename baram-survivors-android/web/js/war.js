@@ -1,5 +1,8 @@
-import { hypot, clamp, rand as rnd, pick, shuffle, shuffled, compact, dayKey, meName } from './util.js'; // 공통 도구 (util.js): 거리는 Math.hypot보다 빠름
+import { hypot, clamp, rand as rnd, pick, shuffle, shuffled, compact, dayKey, meName, particle } from './util.js'; // 공통 도구 (util.js): 거리는 Math.hypot보다 빠름
 import { POSE_ANIM } from './pose.js';
+import { DUEL_BUILD, duelBuildOf } from './muhanrank.js'; // 대회 1:1의 세팅
+/** 대회 1:1은 양쪽 다 이만큼 오래 버틴다: 한 판이 15초 안팎에 끝나 세팅도 판정도 드러날 틈이 없었다. */
+const DUEL_LONG = 3;
 // 사신수 문파대항전: two guilds of twenty, a war for each 사신수 (청룡전 거점 점령, 백호전 대장전,
 // 주작전 호위, 현무전 수성/공성), fought on 바람의나라 연's own 사신수 공성전 castles and the 길림 field.
 //
@@ -290,7 +293,7 @@ export function initWar(api) {
   banterInit(api, { bubble: t => bubbleText(t), voiced, fresh, recent, followUp, fieldMid: fieldMidOf });
   peopleInit(api, { bubble: t => bubbleText(t) });
   window.__people = () => peopleState();
-  window.__warFinish = win => { const W = A.G() && A.G().war; if (W && !W.over && !W.raid) (W.jaeng ? finishJaeng(W, win ? 0 : 1, '시험') : finish(W, win ? 0 : 1, '시험')); }; // test: a war ended now
+  window.__warFinish = win => { const W = A.G() && A.G().war; if (W && !W.over && !W.raid) (W.jaeng ? (W.score[win ? 0 : 1] += 1e6, jaengEnd(W, '시험')) : finish(W, win ? 0 : 1, '시험')); }; // test: a war ended now
   SK = api.SKILLS;
   injectUi();
   window.__war = (id, cls, role, opts = {}) => startWar(id, typeof cls === 'number' ? A.CLASSES[cls] : cls, role, opts);
@@ -617,7 +620,7 @@ export function openBoard() {
   const cards = Object.values(WARS).map(x => {
     const pic = img(x.art) ? `assets/hud/${x.art}.png` : '';
     const gate = (A.SINSU_GATE[x.mat] || [])[0], open = !gate || (pr.raids || {})[gate];
-    return `<button class="wb-card${x.id === pickWar ? ' on' : ''}" data-war="${x.id}">${pic ? `<img src="${pic}" alt="">` : ''}<b>${x.name}</b>${x.title}<br><small>보상: ${x.grand ? `사신 옥새 조각 (보유 ${pr.seals || 0})` : open ? `${A.MATS[x.mat].name} (보유 ${mats[x.mat] || 0})` : `겁화의 파편 (${A.raidName(gate)}을 깨면 ${A.MATS[x.mat].name})`}</small></button>`;
+    return `<button class="wb-card${x.id === pickWar ? ' on' : ''}" data-war="${x.id}">${pic ? `<img src="${pic}" alt="">` : ''}<b>${x.name}</b>${x.title}<br><small>보상: ${x.grand ? `사신 옥새 조각 (보유 ${pr.seals || 0})` : open ? `${A.MATS[x.mat].name} (보유 ${mats[x.mat] || 0})` : `겁화의 파편 (${A.raidName(gate)}${particle(A.raidName(gate), '을')} 깨면 ${A.MATS[x.mat].name})`}</small></button>`;
   }).join('') + jaengCardHtml(cls, pr);
   const roleBtns = Object.entries(ROLES).map(([id, r]) => {
     const fit = roles.includes(id);
@@ -892,8 +895,9 @@ function setup() {
   endgameSetup(W);
   A.say(`[${def.name}] ${W.teams[0].name} 문파 대 ${W.teams[1].name} 문파, ${def.title}. 역할: ${ROLES[role].name}`, 'sys');
   if (fit) A.say(`역할에 맞는 격 ${fit}개: ${ROLES[role].name} 효과 +${Math.round((W.roleK - 1) * 100)}%`, 'sys');
-  if (pocket) A.say(`${pocket.name}(${pocket.cls.name})이(가) 당신을 전담 치유합니다`, 'sys');
-  A.banner(`${def.name}: ${def.title}`);
+  if (pocket) A.say(`${pocket.name}(${pocket.cls.name})${particle(pocket.name, '이')} 당신을 전담 치유합니다`, 'sys');
+  // (연출 전수 점검 2026-12-13: 이 띠가 먹물 3, 2, 1 숫자 위에 겹쳐 떴다 — 숫자가 끝나고 「시작」이 걷힌 뒤에. later는 판의 시계라 셈 동안 멈춰 있다)
+  A.later(1.1, () => { if (A.G() && A.G().war === W && !W.over) A.banner(`${def.name}: ${def.title}`); });
   openTalk(W);
   const btn = document.getElementById('war-sb-btn');
   if (btn) btn.hidden = false;
@@ -3161,6 +3165,7 @@ function hit(W, src, t, dmg) {
   if (t.curse > 0) dmg *= 1.25;
   if (t.shield > G.t) dmg *= 0.75;
   if (t.role === 'tank' && !t.hero) dmg *= 0.7;
+  if (W.duel) { if (src.duelOut) dmg *= src.duelOut; if (t.hero) dmg /= DUEL_LONG; } // (대회 1:1의 세팅; 영웅이 받는 몫은 DUEL_LONG만큼 길게)
   if (src.team === 0 && W.scoutBuff && W.scoutBuff[0] > G.t) dmg *= 1.1;
   if (src.team === 1 && W.scoutBuff && W.scoutBuff[1] > G.t) dmg *= 1.1;
   if (t.hero) {
@@ -4002,7 +4007,7 @@ function focusWarn(W) {
   for (const t of teamsOf(W)) if (t !== 0) for (const e of W.alive[t]) if (e.target === h && !e.troop && !e.cmdr && d2(e, h) <= FOCUS_WARN.r) on.push(e);
   if (on.length < FOCUS_WARN.n) return;
   W.focusWarnT = G.t + FOCUS_WARN.every;
-  A.banner(`점사 경고! 적 ${on.length}명이 나를 노린다 (탈출, 후퇴)`);
+  A.banner(`점사 경고! 적 ${on.length}명이 나를 노린다 (탈출, 후퇴)`, true);
   A.floatText(G.player.x, G.player.y - 96, '점사 주의!', '#ff6a5a', true);
   const mine = W.alive[0].filter(b => !b.hero && !b.troop && !b.cmdr && b.cls && d2(b, h) <= FOCUS_WARN.help);
   const tank = mine.filter(b => b.role === 'tank').sort((a, b) => d2(a, h) - d2(b, h))[0];
@@ -5755,7 +5760,7 @@ function warCommands(W, dt) {
   if (C.cur && W.t >= C.cur.until) cmdEnd(W, C);
   // (2026-12-13 2차 점검: "문파 지휘관이 판단합니다" 하고는 아무 지휘도 하지 않아, 고르지 않은 1분 동안 우리 문파만 손을 놓았다 —
   //  현무전 공성에서 우리 쪽 성문 공격이 판 끝까지 32% 남던 까닭 하나. 이제 지휘관이 정말 고른다: autoCmd)
-  if (C.ask && W.t >= C.ask.until) { C.ask = null; cmdPanel(W); const k = autoCmd(W); if (k && warCommand(k)) A.say(`[지휘] 선택이 없어 문파 지휘관이 「${cmdTable(W)[k].name}」을 골랐습니다`, 'sys'); else A.say('[지휘] 선택이 없어 문파 지휘관이 판단합니다', 'sys'); }
+  if (C.ask && W.t >= C.ask.until) { C.ask = null; cmdPanel(W); const k = autoCmd(W); if (k && warCommand(k)) A.say(`[지휘] 선택이 없어 문파 지휘관이 「${cmdTable(W)[k].name}」${particle(cmdTable(W)[k].name, '을')} 골랐습니다`, 'sys'); else A.say('[지휘] 선택이 없어 문파 지휘관이 판단합니다', 'sys'); }
   if (!C.ask && !C.cur && W.t >= C.next && W.left > 25) {
     C.ask = { at: W.t, until: W.t + WAR_COMMAND_PICK };
     C.next = W.t + WAR_COMMAND_EVERY;
@@ -6664,7 +6669,7 @@ function springAmbush(W, q, f) {
   const ld = q.leader && !q.leader.dead ? q.leader : q.members.find(m => !m.dead && !m.hero);
   if (ld) shout(W, ld, '기습');
   if (q.team === 0) { if (ld) chat(W, ld, 'sprung', ['지금이에요! 덮쳐요!', '매복 성공! 쳐요 쳐!', '걸렸다! 다 나와요!'], { every: 8, must: true, emo: 'rage' }); }
-  else if (f && (f.hero || f.team === 0) && d2(f, W.hero) < 10) { A.banner('적 매복!'); A.say(`[${W.teams[q.team].name}] ${q.name}이(가) 숨어 있다 덮칩니다!`, 'warn'); }
+  else if (f && (f.hero || f.team === 0) && d2(f, W.hero) < 10) { A.banner('적 매복!'); A.say(`[${W.teams[q.team].name}] ${q.name}${particle(q.name, '이')} 숨어 있다 덮칩니다!`, 'warn'); }
 }
 
 // ------------------------------------------------ support casts: 기원, buffs, revives
@@ -7017,7 +7022,7 @@ function soloThink(W, b, order) {
       if (best && st === 'diver' && best.role === 'healer') {
         if (b.team === 1 && best.team === 0) {
           const near = W.alive[0].filter(m => !m.hero && !m.troop && !m.cmdr && d2(m, best) < 8);
-          if (near.length) chat(W, pick(near), 'dive', [`${b.name}가 우리 치유사 노리는 중!`, `치유사 쪽에 ${b.cls.name} 붙었어요!`, '치유사 지켜요!!'], { every: 25, p: 0.7, emo: Math.random() < 0.4 ? 'surprise' : null });
+          if (near.length) chat(W, pick(near), 'dive', [`${b.name}${particle(b.name, '가')} 우리 치유사 노리는 중!`, `치유사 쪽에 ${b.cls.name} 붙었어요!`, '치유사 지켜요!!'], { every: 25, p: 0.7, emo: Math.random() < 0.4 ? 'surprise' : null });
         } else if (b.team === 0) chat(W, b, 'diveGo', ['적 치유사 끊으러 갑니다', `${best.name} 치유사 잡으러 감`], { every: 30, p: 0.35 });
       }
       if (best && st === 'hunter' && b.team === 0) chat(W, b, 'hunt', [`${best.name} 혼자 있네 ㅋㅋ 잡으러 감`, '사냥 갑니다', `${best.cls ? best.cls.name : ''} 하나 따러 감`], { every: 30, p: 0.3 });
@@ -8995,7 +9000,7 @@ function groggyBreak(W, e) {
   }
   A.banner(`${W.teams[1].name} 무력화! ${RAID_GRO.sec}초 동안 받는 피해 +${take}%${ritual}`);
   A.floatText(e.x, e.y - 90, '무력화!', '#ffd84a', true);
-  A.say(`${W.teams[1].name}이(가) 무력화되었습니다 (${heroK >= 0.5 ? '내 제어 기술' : '공격대의 제어'}). ${RAID_GRO.sec}초 동안 받는 피해 +${take}%${ritual}`, 'sys');
+  A.say(`${W.teams[1].name}${particle(W.teams[1].name, '이')} 무력화되었습니다 (${heroK >= 0.5 ? '내 제어 기술' : '공격대의 제어'}). ${RAID_GRO.sec}초 동안 받는 피해 +${take}%${ritual}`, 'sys');
   if (heroK >= 0.5) A.floatText(p.x, p.y - 80, '무력화 성공!', '#ffd84a', true);
   if (Math.random() < 0.5 || ritual) call(W, 'groggy', 6, '@raid.groggy');
   G.shake = Math.max(G.shake || 0, 0.4);
@@ -9010,7 +9015,7 @@ function groTick(W, dt) {
     g.max = Math.round(g.max * RAID_GRO.grow);
     g.v = g.max;
     g.last = G.t;
-    A.say(`${W.teams[1].name}이(가) 정신을 차렸습니다. 다음 무력화는 게이지 ${g.max}`, 'sys');
+    A.say(`${W.teams[1].name}${particle(W.teams[1].name, '이')} 정신을 차렸습니다. 다음 무력화는 게이지 ${g.max}`, 'sys');
   }
   if (g.until > G.t) return;
   if (G.t - g.last > RAID_GRO.idle && g.v < g.max) g.v = Math.min(g.max, g.v + g.max * RAID_GRO.regen / 100 * dt);
@@ -9021,8 +9026,8 @@ function groTick(W, dt) {
     R.on = true;
     R.n++;
     R.until = rageAt;
-    A.banner(`${W.teams[1].name}이(가) 광폭화 의식을 시작한다! 무력화로 끊어라`);
-    A.say(`${W.teams[1].name}이(가) 광폭화 의식을 시작합니다. ${RAID_GRO.ritual}초 안에 무력화 막대를 비우면 광폭화가 ${RAID_GRO.delay}초 늦춰집니다 (막대가 ${RAID_GRO.ritualK}배 빨리 깎임)`, 'warn');
+    A.banner(`${W.teams[1].name}${particle(W.teams[1].name, '이')} 광폭화 의식을 시작한다! 무력화로 끊어라`);
+    A.say(`${W.teams[1].name}${particle(W.teams[1].name, '이')} 광폭화 의식을 시작합니다. ${RAID_GRO.ritual}초 안에 무력화 막대를 비우면 광폭화가 ${RAID_GRO.delay}초 늦춰집니다 (막대가 ${RAID_GRO.ritualK}배 빨리 깎임)`, 'warn');
     call(W, 'ritual', 0, ['광폭 의식이에요! 기절, 마비 다 넣어요!', '의식 끊어야 돼요!! 제어기 아끼지 마요!']);
   }
   if (R.on && G.t >= R.until) R.on = false;
@@ -9184,7 +9189,7 @@ function raidCalls(W, dt) {
   if (G.marks.length) call(W, 'floor', 14, '@raid.floor');
   // A blast gathering: someone with a hold (주술사·마도사의 마비, a 책사) may cut it — not always.
   if (G.blast && !W.blastPlan) {
-    call(W, 'blast', 0, ['광역기 온다!! 마비 있는 분 끊어요!', '광역 기 모은다! 마비! 마비!']);
+    call(W, 'blast', 0, ['광역기 온다!! 마비 있는 분 끊어요!', '광역기 모은다! 마비! 마비!']);
     const cutters = W.alive[0].filter(m => !m.hero && (m.role === 'support' || m.cls.id === 'mage' || m.cls.id === 'magus') && d2(m, boss) < 7);
     W.blastPlan = { at: G.t + rnd(0.6, 1.4), by: cutters.length && !G.enraged && Math.random() < RAID.cut ? pick(cutters) : null };
   }
@@ -9620,7 +9625,7 @@ function rageBlast(bl) {
     const q = near(m);
     m.taskGo = { at: snap(W, q[0] + pick([-1, 0, 0, 1]), q[1]), until: bl.at + 0.3 };
   }
-  A.say(`${W.teams[1].name}이(가) 힘을 모읍니다! (광폭 광역기) 바닥의 흰 원 안으로!`, 'warn');
+  A.say(`${W.teams[1].name}${particle(W.teams[1].name, '이')} 힘을 모읍니다! (광폭 광역기) 바닥의 흰 원 안으로!`, 'warn');
   A.banner('광폭 광역기! 흰 원 안으로 피하라');
   call(W, 'rageBlast', 12, ['원 안으로!! 다 원으로 모여요!', '광역 온다 원 들어가요!', '흰 원! 흰 원!']);
 }
@@ -9850,7 +9855,7 @@ async function startJaeng(cls, role, opts = {}) {
   const boss = raid.boss || {}, bossName = wbOn() ? WB_NAME : boss.name || raid.name; // (월드 보스: 그 이름으로 띠와 소개도)
   const stage = {
     ...raid, raid: false, jaeng: true, id: 'jaeng_' + raid.id, raidId: raid.id, name: `쟁: ${bossName}`, war: def, terrain: 'war',
-    music: def.music || 'raid_' + raid.id, intro: `${def.name}에 ${bossName}이(가) 봉인되어 있다. 세 문파가 보스를 두고 다툰다.`, pages: raid.pages || [],
+    music: def.music || 'raid_' + raid.id, intro: `${def.name}에 ${bossName}${particle(bossName, '이')} 봉인되어 있다. 세 문파가 보스를 두고 다툰다.`, pages: raid.pages || [],
   };
   pendingWar = { def, role: ROLES[role] ? role : 'dps', side: 'atk', idle: !!opts.idle, looks: sessionLooks, jaeng: { wk, raid, practice: !!opts.practice, aiOnly: !!opts.aiOnly } };
   A.startRun(cls, stage);
@@ -9953,8 +9958,9 @@ function jaengSetup() {
   A.say(`[쟁] ${W.teams[0].name}, ${W.teams[1].name}, ${W.teams[2].name} 문파, ${G.stage.name}. ${clockWords(JAENG.bossAt)} 뒤 봉인이 풀립니다. 역할: ${ROLES[role].name}`, 'sys');
   if (W.practice) A.say('이번 주 보상 횟수를 모두 썼습니다. 연습전(보상 없음)', 'warn');
   if (fit) A.say(`역할에 맞는 격 ${fit}개: ${ROLES[role].name} 효과 +${Math.round((W.roleK - 1) * 100)}%`, 'sys');
-  if (pocket) A.say(`${pocket.name}(${pocket.cls.name})이(가) 당신을 전담 치유합니다`, 'sys');
-  A.banner(`쟁: ${G.stage.name.replace('쟁: ', '')}`);
+  if (pocket) A.say(`${pocket.name}(${pocket.cls.name})${particle(pocket.name, '이')} 당신을 전담 치유합니다`, 'sys');
+  // (연출 전수 점검 2026-12-13: 이 띠가 먹물 3, 2, 1 숫자 위에 겹쳐 떴다 — 숫자가 끝나고 「시작」이 걷힌 뒤에. later는 판의 시계라 셈 동안 멈춰 있다)
+  A.later(1.1, () => { if (A.G() && A.G().war === W && !W.over) A.banner(`쟁: ${G.stage.name.replace('쟁: ', '')}`); });
   pkStart(W); // (PK 손맛)
   peopleOpen(W); // (사람 명부)
   const btn = document.getElementById('war-sb-btn');
@@ -10085,7 +10091,7 @@ function bossEnter(W) {
   A.audio().play('boss');
   G.shake = 0.6;
   const held = W.teamIds.filter(t => W.sealN[t]).map(t => `${W.teams[t].name} ${W.sealN[t]}`).join(', ');
-  A.say(`봉인이 풀렸습니다! ${G.boss.name}이(가) 깨어났습니다.${held ? ` 봉인석 해제권: ${held} (30초간 보스 피해 +15%씩)` : ''}`, 'warn');
+  A.say(`봉인이 풀렸습니다! ${G.boss.name}${particle(G.boss.name, '이')} 깨어났습니다.${held ? ` 봉인석 해제권: ${held} (30초간 보스 피해 +15%씩)` : ''}`, 'warn');
   A.banner(`${G.boss.name} 각성!`);
   for (const t of W.teamIds) jaengPlan(W, t, true);
 }
@@ -10099,7 +10105,7 @@ function bossFlee(W, b) {
   W.boss = null;
   G.marks.length = 0;
   G.blast = null;
-  A.say(`${G.boss.name}이(가) 달아났습니다… 보스 상자는 없습니다.`, 'warn');
+  A.say(`${G.boss.name}${particle(G.boss.name, '이')} 달아났습니다… 보스 상자는 없습니다.`, 'warn');
   A.banner(`${G.boss.name} 도주`);
   jaengEnd(W, '보스 도주');
 }
@@ -10456,7 +10462,7 @@ function wbEvent(W, e, ev) {
       G.blast = null;
       W.blastPlan = null;
       A.banner(`${WB_PHASES[ev.from].name} 쓰러짐! ${ev.name} 등장`);
-      W.feed.push({ t: G.t, a: WB_PHASES[ev.from].name, at: -1, b: `${ev.name}(으)로`, bt: -1, big: true, gold: true });
+      W.feed.push({ t: G.t, a: WB_PHASES[ev.from].name, at: -1, b: `${ev.name}${particle(ev.name, '으로')}`, bt: -1, big: true, gold: true });
       jaengCall(W, 0, 'wbPhase', ['모습 바뀐다! 무적이에요 잠깐 빠져요', '다음 모습 나온다! 자리 잡아요', '보스 변신! 딜 멈춰요']);
     } else A.banner(ev.banner);
     if (ev.from >= 0) A.later(0.9, () => { if (!W.over) A.banner(ev.banner); });
@@ -10519,7 +10525,7 @@ function jshrineTick(W, dt) {
     s.prog = 0;
     s.capT = -1;
     const K = SHRINE_KINDS[s.kind];
-    A.say(`[쟁 신단] ${JSHRINE.warn}초 뒤 ${K.name}이 깨어납니다. 차지한 문파는 ${JSHRINE.pts}점과 ${JSHRINE.buff}초 동안 ${K.desc} (지도의 ◆)`, 'sys');
+    A.say(`[쟁 신단] ${JSHRINE.warn}초 뒤 ${K.name}${particle(K.name, '이')} 깨어납니다. 차지한 문파는 ${JSHRINE.pts}점과 ${JSHRINE.buff}초 동안 ${K.desc} (지도의 ◆)`, 'sys');
     A.banner(`쟁 신단: ${K.name} (${JSHRINE.warn}초 뒤)`);
   }
   if (s.state === 'soon' && W.t >= s.at) { s.state = 'up'; moment(W, `${SHRINE_KINDS[s.kind].name} 깨어남`, -1, { kind: 'shrineUp' }); }
@@ -10549,7 +10555,7 @@ function jshrineTaken(W, team) {
   const heroThere = team === 0 && heroIn(W, s.x, s.y, JSHRINE.r + 0.5);
   for (const b of W.alive[team]) if (hypot(b.tx - s.x, b.ty - s.y) <= JSHRINE.r + 0.5) credit(b.hero ? W.hero : b, 'obj', 25);
   W.feed.push({ t: G.t, a: W.teams[team].name, at: team, b: `${K.short} 신단 차지`, bt: -1, gold: true });
-  A.say(`${W.teams[team].name} 문파가 ${K.name}을 차지했습니다! (+${JSHRINE.pts}점, ${Math.round(JSHRINE.buff * k)}초 ${K.desc})`, team === 0 ? 'sys' : 'warn');
+  A.say(`${W.teams[team].name} 문파가 ${K.name}${particle(K.name, '을')} 차지했습니다! (+${JSHRINE.pts}점, ${Math.round(JSHRINE.buff * k)}초 ${K.desc})`, team === 0 ? 'sys' : 'warn');
   if (team === 0) A.banner(`${K.name} 획득! +${JSHRINE.pts}점, ${K.desc}`);
   A.audio().play(team === 0 ? 'levelup' : 'click');
   moment(W, `${W.teams[team].name}, ${K.short} 신단 차지${heroThere ? ' (내 참여)' : ''}`, team, { hero: heroThere, kind: 'shrine' });
@@ -10667,12 +10673,12 @@ function jaengPlan(W, team, loud = false) {
     const took = rushOn() && W.seals.find(x => x.owner >= 0 && x.owner !== team && x.takenT !== undefined && W.t - x.takenT <= RUSH.keep);
     if (took && slots.length >= 2) {
       if (W.diag) W.diag.rushes = (W.diag.rushes || 0) + 1;
-      toSeal(slots.shift(), took, `${name(took.owner)}이(가) ${took.name} 먹었어요! 바로 뺏으러 가요!`);
+      toSeal(slots.shift(), took, `${name(took.owner)}${particle(name(took.owner), '이')} ${took.name} 먹었어요! 바로 뺏으러 가요!`);
       toSeal(slots.shift(), took, null);
     }
     if (raid) {
       const by = others.reduce((a, t) => (countNear(W, t, raid.x, raid.y, 4) > countNear(W, a, raid.x, raid.y, 4) ? t : a));
-      toPk(slots.shift(), by, `${name(by)}이(가) ${raid.name} 노려요! 막아요!`);
+      toPk(slots.shift(), by, `${name(by)}${particle(name(by), '이')} ${raid.name} 노려요! 막아요!`);
     }
     const want = nearSeals.filter(s => s.owner !== team).concat(nearSeals.filter(s => s.owner === team));
     for (const s of want.slice(0, Math.max(0, slots.length - 1))) toSeal(slots.shift(), s, s === want[0] ? `${s.name} 봉인석 먹어요!` : null);
@@ -10699,7 +10705,7 @@ function jaengPlan(W, team, loud = false) {
   const feud = (W.pkHeat[o1][o2] || 0) + (W.pkHeat[o2][o1] || 0);
   if (feud > W.refHp * 5) {
     if (W.diag) W.diag.vulture++;
-    for (const q of free) toBoss(q, q === free[0] ? `${name(o1)}와 ${name(o2)}가 싸운다! 그 틈에 보스 몰아요!` : null);
+    for (const q of free) toBoss(q, q === free[0] ? `${name(o1)}${particle(name(o1), '와')} ${name(o2)}${particle(name(o2), '가')} 싸운다! 그 틈에 보스 몰아요!` : null);
     return;
   }
   // 견제: one guild taking the boss (45% of it lately) while we are not first — a squad on it.
@@ -11072,7 +11078,7 @@ function jaengCard(cls, pr) {
   return {
     jaeng: true, id: 'jaeng', name: '쟁', title: `월드 보스: ${wbf ? WB_NAME : boss}`, locked, practice: !left, wk,
     desc: `${wbf ? wbf.name : JAENG_MAPS[wk.map].name}에 봉인된 ${wbf ? WB_NAME : boss}을(를) 세 문파(${bigOn('jaeng') ? 16 : 12}명씩)가 다툰다. ${clockWords(JAENG.bossAt)} 봉인전(봉인석 셋) 뒤 보스가 깨어나고, 보스에 넣은 피해 몫(합 ${JAENG.pts.boss}점), 막타(+${JAENG.pts.last}), 봉인석, 다른 문파 처치( ${JAENG.pts.kill}, 도움 ${JAENG.pts.assist}), 광역기 끊기(+${JAENG.pts.cut})로 순위를 가린다. ${clockWords(JAENG.time)}이면 보스가 달아난다.`,
-    more: `이번 주 보상 ${left}/${JAENG_PAID}회 남음 (월요일 초기화). 보상: 레이드주화, ${open ? A.MATS[wk.sinsu].name : `겁화의 파편 (${A.raidName(gate)}을 깨면 ${A.MATS[wk.sinsu].name})`}, 전, 1위 보스 상자(${boss} 세트 한 부위 50%, 코디 30%), 막타 상자`
+    more: `이번 주 보상 ${left}/${JAENG_PAID}회 남음 (월요일 초기화). 보상: 레이드주화, ${open ? A.MATS[wk.sinsu].name : `겁화의 파편 (${A.raidName(gate)}${particle(A.raidName(gate), '을')} 깨면 ${A.MATS[wk.sinsu].name})`}, 전, 1위 보스 상자(${boss} 세트 한 부위 50%, 코디 30%), 막타 상자`
       + (locked ? '<br><b style="color:#ff9a8a">왕궁 정복 + 문파대항전 1승 시 해금</b>' : ''),
   };
 }
@@ -11408,8 +11414,9 @@ function grandSetup() {
   A.say(`[${def.name}] ${W.teams.map(t => t.name).join(', ')} 네 문파. 남문을 부수고 정전 안으로 들어가 보물을 차지해 단상에 바치고 지켜라. 역할: ${ROLES[role].name}`, 'sys');
   if (gate) A.say(W.gates.length > 1 ? `우리 진영에서 가장 가까운 문은 ${gate.name}입니다 (지도의 주황 문)` : `부술 문은 ${gate.name} 하나입니다 (지도의 주황 문). 나머지 문은 닫혀 있습니다.`, 'sys');
   if (fit) A.say(`역할에 맞는 격 ${fit}개: ${ROLES[role].name} 효과 +${Math.round((W.roleK - 1) * 100)}%`, 'sys');
-  if (pocket) A.say(`${pocket.name}(${pocket.cls.name})이(가) 당신을 전담 치유합니다`, 'sys');
-  A.banner(`${def.name}: ${def.title}`);
+  if (pocket) A.say(`${pocket.name}(${pocket.cls.name})${particle(pocket.name, '이')} 당신을 전담 치유합니다`, 'sys');
+  // (연출 전수 점검 2026-12-13: 이 띠가 먹물 3, 2, 1 숫자 위에 겹쳐 떴다 — 숫자가 끝나고 「시작」이 걷힌 뒤에. later는 판의 시계라 셈 동안 멈춰 있다)
+  A.later(1.1, () => { if (A.G() && A.G().war === W && !W.over) A.banner(`${def.name}: ${def.title}`); });
   openTalk(W);
   const btn = document.getElementById('war-sb-btn');
   if (btn) btn.hidden = false;
@@ -11460,7 +11467,7 @@ function grandGateBreak(W, by, g, quiet = false) {
   const who = team >= 0 ? `${W.teams[team].name} 문파` : '';
   A.banner(`${g.name} 수문 돌파!`);
   moment(W, `${who ? who + ', ' : ''}${g.name} 수문 돌파${by === W.hero ? ' (내 일격)' : ''}`, team, { hero: by === W.hero, big: true, kind: 'gate' });
-  A.say(`${by ? by.name + '의 일격에 ' : ''}${g.name}이 무너졌습니다!${who ? ` ${who}가 정전 안으로 들어갑니다.` : ''}`, team === 0 ? 'sys' : 'warn');
+  A.say(`${by ? by.name + '의 일격에 ' : ''}${g.name}${particle(g.name, '이')} 무너졌습니다!${who ? ` ${who}${particle(who, '가')} 정전 안으로 들어갑니다.` : ''}`, team === 0 ? 'sys' : 'warn');
   if (A.M().fx.h_kill) A.addFx('h_kill', g.x, g.y - 40, { scale: 1.6 });
   A.audio().play('kill');
   if (hypot(G.player.tx - g.tx, G.player.ty - g.ty) < 14) G.shake = 0.35;
@@ -11525,15 +11532,15 @@ function relicTake(W, b, how) {
     for (const t of W.teamIds) W.holdT[t] = 0;
     A.banner(team === 0 ? '단상 탈환! 보물을 되찾았다' : `${name} 문파, 단상 탈환`);
     moment(W, `${name} 문파, 단상 탈환${b.hero ? ' (내 손으로)' : ''}`, team, { hero: !!b.hero, big: true, kind: 'steal' });
-    A.say(`${name} 문파 ${b.name}이(가) ${prevOwner >= 0 ? W.teams[prevOwner].name + ' 문파의 ' : ''}단상에서 보물을 빼앗았습니다!`, team === 0 ? 'sys' : 'warn');
+    A.say(`${name} 문파 ${b.name}${particle(b.name, '이')} ${prevOwner >= 0 ? W.teams[prevOwner].name + ' 문파의 ' : ''}단상에서 보물을 빼앗았습니다!`, team === 0 ? 'sys' : 'warn');
     if (prevOwner === 0 && team !== 0) grandCall(W, 0, 'lost', ['단상 뺏겼어요! 운반자 잡아요!!', '보물 뺏김! 바로 다시 찾아와요!']);
   } else {
     W.stat.picks.push({ t: Math.round(W.t), team, hero: !!b.hero });
     A.banner(team === 0 ? (b.hero ? '보물 획득! 단상으로 가라' : `${name} 문파, 보물 획득`) : `${name} 문파, 보물 획득`);
     moment(W, `${name} 문파, 보물 획득${b.hero ? ' (내가 집음)' : ''}`, team, { hero: !!b.hero, kind: 'pick' });
-    A.say(`${name} 문파 ${b.name}이(가) 보물을 집어 들었습니다${team === 0 ? '. 호위해서 단상으로!' : '. 운반자를 끊으세요!'}`, team === 0 ? 'sys' : 'warn');
+    A.say(`${name} 문파 ${b.name}${particle(b.name, '이')} 보물을 집어 들었습니다${team === 0 ? '. 호위해서 단상으로!' : '. 운반자를 끊으세요!'}`, team === 0 ? 'sys' : 'warn');
     if (team === 0 && !b.hero) grandCall(W, 0, 'gotIt', [`${b.name} 보물 들었어요! 다 붙어서 호위!`, '보물 우리가 먹음! 단상 가요!', '운반자 지켜요! 치유사 붙어요!']);
-    else if (team !== 0) grandCall(W, 0, 'theyGot', [`${name}이 보물 들었다! 운반자 점사!`, '보물 든 놈부터 잡아요!', `${name} 운반자 끊어요!!`]);
+    else if (team !== 0) grandCall(W, 0, 'theyGot', [`${name}${particle(name, '이')} 보물 들었다! 운반자 점사!`, '보물 든 놈부터 잡아요!', `${name} 운반자 끊어요!!`]);
   }
   if (b.hero) A.say('보물을 들었습니다: 걸음이 느려지고 돌격 기술은 쉽니다. 단상의 원 안에서 3초 버티면 봉헌됩니다.', 'sys');
   A.audio().play(team === 0 ? 'levelup' : 'click');
@@ -11554,7 +11561,7 @@ function relicDrop(W, f, by) {
   if (bt >= 0) { W.stat.carrierKills[bt]++; if (by && by.stats) credit(by, 'obj', 30); }
   A.banner(`보물 운반자 쓰러짐`);
   moment(W, `${W.teams[team].name} 보물 운반자 쓰러짐${by && by.hero ? ' (내가 끊음)' : ''}`, bt, { hero: !!(by && by.hero) || !!f.hero, kind: 'drop', big: true });
-  A.say(`${W.teams[team].name} 문파의 보물 운반자 ${f.name}이(가) 쓰러졌습니다${by ? ` (${by.name})` : ''}. 보물이 바닥에 떨어졌습니다!`, team === 0 ? 'warn' : 'sys');
+  A.say(`${W.teams[team].name} 문파의 보물 운반자 ${f.name}${particle(f.name, '이')} 쓰러졌습니다${by ? ` (${by.name})` : ''}. 보물이 바닥에 떨어졌습니다!`, team === 0 ? 'warn' : 'sys');
   if (team === 0) grandCall(W, 0, 'dropped', ['운반자 누웠어요! 보물 다시 주워요!', '보물 떨어졌다! 빨리!']);
   for (const t of W.teamIds) grandPlan(W, t, true);
 }
@@ -11579,7 +11586,7 @@ function relicOffer(W, b) {
   moment(W, `${name} 문파, 단상에 보물 봉헌${b.hero ? ' (내가 바침)' : ''}`, team, { hero: !!b.hero, big: true, kind: 'offer' });
   A.say(`${name} 문파가 중앙 단상에 보물을 바쳤습니다. ${GRAND.hold}초 동안 지키면 승리!`, team === 0 ? 'sys' : 'warn');
   if (team === 0) grandCall(W, 0, 'offered', ['봉헌 완료! 단상 둘러서 지켜요!', '다 단상으로! 원 안에 서요!', '이제 버티기만 하면 돼요!']);
-  else grandCall(W, 0, 'theyOffered', [`${name}이 단상 먹었어요! 원 안으로 밀어요!`, '단상 뺏으러 가요!', '원 안에 적 다 잡아야 뺏어요!']);
+  else grandCall(W, 0, 'theyOffered', [`${name}${particle(name, '이')} 단상 먹었어요! 원 안으로 밀어요!`, '단상 뺏으러 가요!', '원 안에 적 다 잡아야 뺏어요!']);
   if (A.M().fx.k_revive && A.fxBudget('kill', 6)) A.addFx('k_revive', W.altar[0] * TILE + TILE / 2, W.altar[1] * TILE + TILE - 6, { anchor: 'bottom', scale: 1.1 });
   A.audio().play(team === 0 ? 'levelup' : 'lose');
   for (const t of W.teamIds) grandPlan(W, t, true);
@@ -11606,7 +11613,7 @@ function grandTick(W, dt) {
   // 수문 개방: no gate down by GRAND.gateOpen: the weakest gives way of itself.
   if (!gateFallen(W) && W.t >= GRAND.gateOpen) {
     const g = W.gates.reduce((a, b) => (b.hp / b.maxHp < a.hp / a.maxHp ? b : a));
-    A.say(`${g.name}이 오래 버티지 못하고 스스로 무너집니다.`, 'sys');
+    A.say(`${g.name}${particle(g.name, '이')} 오래 버티지 못하고 스스로 무너집니다.`, 'sys');
     grandGateBreak(W, null, g);
   }
   if (W.allOpenAt && W.t >= W.allOpenAt) {
@@ -11846,7 +11853,7 @@ function grandPlanFree(W, team, P, set) {
     const dOurs = ours ? hypot(ours[0] - at[0], ours[1] - at[1]) : far;
     if (busy !== undefined && dOurs > 14) {
       W.stat.vulture++;
-      for (const q of sqs) set(q, A2[0] + (q.id - 1) * 2, A2[1] + 3, 'stage', {}, q === sqs[0] ? `${name(busy)}이 운반자 잡는 중! 우린 단상 앞에서 기다려요` : null);
+      for (const q of sqs) set(q, A2[0] + (q.id - 1) * 2, A2[1] + 3, 'stage', {}, q === sqs[0] ? `${name(busy)}${particle(name(busy), '이')} 운반자 잡는 중! 우린 단상 앞에서 기다려요` : null);
       return;
     }
     set(sqs[0], at[0], at[1], 'hunt', { obj: by }, `${name(ct)} 보물 운반자 점사! 다 잡아요!`);
@@ -11879,7 +11886,7 @@ function grandPlanFree(W, team, P, set) {
   const ownerIn = countNear(W, o, A2[0], A2[1], GRAND.altarR);
   if (brawl !== undefined && ownerIn >= 5 && (!ours || hypot(ours[0] - A2[0], ours[1] - A2[1]) > 7)) {
     W.stat.vulture++;
-    for (const q of sqs) set(q, A2[0] + (q.id - 1) * 3, A2[1] + 7, 'stage', {}, q === sqs[0] ? `${name(brawl)}이 ${name(o)}랑 싸우는 중! 계단 앞에서 기다렸다 들어가요` : null);
+    for (const q of sqs) set(q, A2[0] + (q.id - 1) * 3, A2[1] + 7, 'stage', {}, q === sqs[0] ? `${name(brawl)}${particle(name(brawl), '이')} ${name(o)}${particle(name(o), '이') === '이' ? '이랑' : '랑'} 싸우는 중! 계단 앞에서 기다렸다 들어가요` : null);
     return;
   }
   for (const q of sqs) set(q, A2[0], A2[1], 'altar', {}, q === sqs[0] ? `${name(o)} 단상 뺏어요! 원 안의 적부터!` : null);
@@ -12346,7 +12353,7 @@ function grandPanel(G, W) {
   const gates = W.gates.map(g => `${g.name} ${g.dead ? '돌파' : Math.ceil(g.hp / g.maxHp * 100) + '%'}`).join('  ');
   el.querySelector('#grand-gates').textContent = gates + (gateFallen(W) ? '' : `  (수문 자동 개방 ${Math.max(0, Math.ceil(GRAND.gateOpen - W.t))}초)`);
   let rl = '';
-  if (R.state === 'wait') rl = W.allOpenAt ? `보물: ${Math.max(0, Math.ceil(W.allOpenAt - W.t))}초 뒤 정전 안에서 깨어남` : `보물: ${W.gates.length > 1 ? '첫 수문' : W.gates[0].name}이 무너지고 ${GRAND.allOpen}초 뒤 정전 안에 나타남`;
+  if (R.state === 'wait') rl = W.allOpenAt ? `보물: ${Math.max(0, Math.ceil(W.allOpenAt - W.t))}초 뒤 정전 안에서 깨어남` : `보물: ${W.gates.length > 1 ? '첫 수문이' : W.gates[0].name + particle(W.gates[0].name, '이')} 무너지고 ${GRAND.allOpen}초 뒤 정전 안에 나타남`;
   else if (R.state === 'ground') rl = `보물: 바닥에${R.contest ? ' (다툼!)' : R.progTeam >= 0 && R.prog > 0.02 ? ` (${name(R.progTeam)} 줍는 중 ${Math.round(R.prog * 100)}%)` : ''}, ${Math.max(0, Math.ceil(GRAND.back - (W.t - R.at)))}초 뒤 제자리로`;
   else if (R.state === 'carried') rl = `보물 운반: ${by === W.hero ? '내가 들고 있음! 단상으로' : `${name(R.team)} ${by.name}`}${R.offer > 0.02 ? `, 봉헌 ${Math.round(R.offer * 100)}%${R.contest ? ' (원 안에 적!)' : ''}` : ''}`;
   else if (R.state === 'altar') rl = `단상: ${name(R.owner)}${R.owner === 0 ? ' (우리)' : ''}${R.steal > 0.02 ? `, ${name(R.stealTeam)} 탈환 중 ${Math.round(R.steal * 100)}%` : R.contest ? ', 원 안에서 다툼' : ''}`;
@@ -13818,7 +13825,7 @@ function shrineTick(W, dt) {
     s.state = 'soon';
     s.prog = 0;
     const K = SHRINE_KINDS[s.kind];
-    A.say(`[신단] ${SHRINE.warn}초 뒤 ${K.name}이 깨어납니다. 차지한 문파는 ${Math.round(SHRINE.buff * (W.rule.shrineK || 1))}초 동안 ${K.desc}${W.rule.shrineK ? ' ×1.5' : ''} (지도의 ◆)`, 'sys');
+    A.say(`[신단] ${SHRINE.warn}초 뒤 ${K.name}${particle(K.name, '이')} 깨어납니다. 차지한 문파는 ${Math.round(SHRINE.buff * (W.rule.shrineK || 1))}초 동안 ${K.desc}${W.rule.shrineK ? ' ×1.5' : ''} (지도의 ◆)`, 'sys');
     A.banner(`${K.name}, ${SHRINE.warn}초 뒤`);
   }
   if (s.state === 'soon' && W.t >= s.at) { s.state = 'up'; moment(W, `${SHRINE_KINDS[s.kind].name} 깨어남`, -1, { kind: 'shrineUp' }); }
@@ -13848,7 +13855,7 @@ function shrineTaken(W, team) {
   s.taken[team]++;
   const heroThere = team === 0 && heroIn(W, s.x, s.y, SHRINE.r + 0.5);
   for (const b of W.alive[team]) if (!b.gate && hypot(b.tx - s.x, b.ty - s.y) <= SHRINE.r + 0.5) credit(b, 'obj', 30);
-  A.say(`${W.teams[team].name} 문파가 ${K.name}을 차지했습니다! (${Math.round(SHRINE.buff * k)}초 ${K.desc})`, team === 0 ? 'sys' : 'warn');
+  A.say(`${W.teams[team].name} 문파가 ${K.name}${particle(K.name, '을')} 차지했습니다! (${Math.round(SHRINE.buff * k)}초 ${K.desc})`, team === 0 ? 'sys' : 'warn');
   if (team === 0) A.banner(`${K.name} 획득! ${K.desc}`);
   A.audio().play(team === 0 ? 'levelup' : 'click');
   if (A.M().fx.k_revive && A.fxBudget('kill', 6)) A.addFx('k_revive', s.x * TILE + TILE / 2, s.y * TILE + TILE - 6, { anchor: 'bottom', scale: 1 });
@@ -14265,16 +14272,36 @@ for (const c of [4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17]) MUHAN_SEATS.push
 // 대결장 (2026-12-13 사용자 "토너먼트 맵이 그냥 쟁 맵 재활용 같아서", tools/yeon_war.py bimu·dojo·court): the 1:1s of the 대회 on maps
 // made for them — 연's own 1:1 map (비무대) and two 문파 거처 — not a war's room. Each: the fight on its stone floor (its walk grid holds
 // only that), the crowd round it (seated from the start and kept), no door (나가기 only). The 중앙무한장 keeps its own.
-const seatRows = (L, rows, cols) => { for (const r of rows) for (const c of cols) L.push([c, r]); return L; };
-const span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+// 관중석 (2026-12-13 2차, 사용자 "관중수도 너무 적고"): 줄 맞춘 몇십 자리 대신 관전 바닥을 촘촘한 격자(가로 CROWD.dx칸, 세로 CROWD.dy칸,
+// 줄마다 반 칸 엇갈림)로 채운다. 자리는 대결 한가운데(mid)에 가까운 앞줄부터 — 관중이 적은 판은 앞줄만, 많은 판은 뒷줄까지(muhanWatcher).
+// 그림은 저마다 미리 지은 한 장(warmLooks)이라 백 명을 넘겨도 한 명에 drawImage 한 번, 화면 밖은 그리지 않는다(game.js take).
+const CROWD = { dx: 0.8, dy: 0.7 }; // (0.55×0.5는 어깨가 겹쳐 다닥다닥 붙어 보였음: 사용자 "관중 캐릭터들이 다닥다닥 붙은거 아니야?")
+/** The crowd's places: a staggered lattice over rects [x0, y0, x1, y1] (tiles, inclusive), less the cut rects and the points near keep. */
+function crowdSeats(mid, rects, cut = [], keep = []) {
+  const out = [], inR = (x, y, [x0, y0, x1, y1]) => x >= x0 - 1e-6 && x <= x1 + 1e-6 && y >= y0 - 1e-6 && y <= y1 + 1e-6;
+  for (const R of rects) {
+    let row = 0;
+    for (let y = R[1]; y <= R[3] + 1e-6; y += CROWD.dy, row++) {
+      for (let x = R[0] + (row % 2 ? CROWD.dx / 2 : 0); x <= R[2] + 1e-6; x += CROWD.dx) {
+        const q = [Math.round(x * 100) / 100, Math.round(y * 100) / 100];
+        if (cut.some(C => inR(q[0], q[1], C)) || keep.some(([kx, ky]) => Math.hypot(kx - q[0], ky - q[1]) < 0.8) || out.some(o => o[0] === q[0] && o[1] === q[1])) continue;
+        out.push(q);
+      }
+    }
+  }
+  return out.sort((a, b) => Math.hypot(a[0] - mid[0], (a[1] - mid[1]) * 1.3) - Math.hypot(b[0] - mid[0], (b[1] - mid[1]) * 1.3));
+}
 // 비무대 (kow_map_first_attack_battle_always): the stone ring in a hall hung with banners; 연's BattleSpawnLeft/Right, its 관전 floor round
 // the ring (연's ObserverSpawn eight on it), the 심판 between the pillars at the ring's north lip. 주말 토너먼트.
-const BIMU_SEATS = seatRows(seatRows(seatRows([], [2, 3, 9], span(2, 10)), span(4, 8), [1, 2, 10, 11]), [3], [1, 11]).filter(([c, r]) => !(c === 6 && r === 3)); // ([6,3]: 심판)
+const BIMU_SEATS = crowdSeats([6, 6], [[1, 2, 11, 9.2]], [[2.8, 3.2, 9.7, 8.9]], [[6, 3], [6, 2]]);
 // 문파 도장 (kow_clanhouse_infinite_small_01): the dojo with its weapon racks to the north, the 대련장 below it; the crowd on the yard
-// and the paths round the stone. 지역 챔피언전.
-const DOJO_SEATS = seatRows(seatRows(seatRows([], span(9, 15), [7, 8, 25, 26]), [17], span(10, 23)), [8], [10, 11, 12, 13, 19, 20, 21, 22]);
-// 대연무장 (kow_clanhouse_infinite_middle_02): the wide stone floor among four lotus ponds, stone ways to each side. 콜로세움.
-const COURT_SEATS = seatRows(seatRows(seatRows([], span(9, 14), [4, 5, 23, 24]), [7, 16], [7, 8, 9, 10, 11, 12, 16, 17, 18, 19, 20, 21, 22]), [8, 15], [6, 22]).filter(([c, r]) => !(c === 14 && r === 7));
+// either side, on the ledge under the dojo's steps and on the ground below the stone (the stone planters left clear). 지역 챔피언전.
+const DOJO_SEATS = crowdSeats([16, 12], [[1, 4.5, 8.4, 17], [24.6, 4.5, 32, 17], [1.5, 17, 31.5, 20.4], [10, 7.8, 13.6, 8.3], [18.6, 7.8, 22.4, 8.3]],
+  [[3.6, 6.6, 4.8, 9.6], [3.6, 14.6, 4.8, 17.6], [27.6, 6.6, 28.8, 9.6], [27.6, 14.6, 28.8, 17.6], [12.6, 16.6, 13.8, 19.6], [19.2, 16.6, 20.4, 19.6], [8.6, 8.6, 24.4, 16.6]], [[16, 8], [16, 7]]);
+// 대연무장 (kow_clanhouse_infinite_middle_02): the wide stone floor among four lotus ponds, stone ways to each side. The crowd on the ways
+// left and right, the grass strips over and under the floor, the corners and the way south (the way north, the 심판's, left clear). 콜로세움.
+const COURT_SEATS = crowdSeats([14, 11], [[1, 8.2, 5.4, 15.6], [23.6, 8.2, 28, 15.6], [6.6, 6.7, 12.6, 7.3], [15.6, 6.7, 22.6, 7.3], [6.6, 16.2, 12.6, 16.8], [15.6, 16.2, 22.6, 16.8],
+  [12.4, 16.6, 16.4, 20.4], [3, 6.6, 5.4, 8], [23.6, 6.6, 26, 8], [3, 16, 5.4, 17], [23.6, 16, 26, 17]], [[5.8, 7.6, 23.2, 15.8]], [[14, 7], [14, 6]]);
 const ARENAS = {
   muhan_mid: { map: 'muhan_mid', name: '중앙무한장', out: MUHAN.out, enter: MUHAN.enter, mid: MUHAN.mid, seats: MUHAN_SEATS, inAt: MUHAN_IN, heroAt: [10, 8], foeAt: [10, 14] },
   bimu: { map: 'bimu', name: '비무대', ref: [6, 3], out: [6, 2], enter: [4, 6], mid: [6, 6], seats: BIMU_SEATS, inAt: [[6, 6]], heroAt: [4, 6], foeAt: [8, 6], noDoor: true },
@@ -14468,6 +14495,13 @@ function muhanFighter(W, team, sq, at) {
   setPlay(W, f, style === 'brawl' || style === 'berserk' ? pick(['steady', 'aggro', 'charger', 'greedy']) : 'steady');
   f.style = null; f.timid = false; f.retreatK = style === 'berserk' ? 0.05 : 0; f.hide = null; f.leader = false; f.skill = Math.max(f.skill || 0.8, 0.8);
   f.maxHp = f.hp = W.refHp * fighterHpK(f.role, f.cls) * lifeK(f.pw) * (style === 'tank' ? MUHAN.tankHp : style === 'berserk' ? MUHAN.berserkHp : 1);
+  // (대회 1:1: 그 사람의 세팅 — 철벽·묶고 빠지기·한 방·흡혈·균형, muhanrank.js DUEL_BUILD; duelWays가 부림)
+  if (W.duel) {
+    const bk = W.duel.build || duelBuildOf(P ? P.id : 0, P ? P.style : style), B = DUEL_BUILD[bk] || DUEL_BUILD.steady;
+    f.duelBuild = bk; f.duelOut = B.out;
+    f.maxHp = f.hp = f.maxHp * B.hp / B.in * DUEL_LONG; // (상대를 치는 것은 영웅 하나: 받는 피해 줄임 B.in은 체력으로)
+    f.duelT = { bind: 4, burst: 5, guard: 1 }; // (첫 수는 종이 울리고 몇 초 뒤)
+  }
   if (P) {
     Object.assign(f, { name: P.name, mhId: P.id, mhRank: P.rank, mhH: P.h, title: P.tier, mhFoe: P.foe || 0, mhRival: !!P.rival });
     if (W.mhGrudge && W.mhGrudge[P.id]) f.mhHunt = W.mhGrudge[P.id];
@@ -14529,6 +14563,48 @@ function muhanStyle(W, b) {
 /** The roster's own: a target held (the lobby's 재대결, the hero's 복수 상대, the 복수자's downer), a pair's truce, and the new
  *  ways of fighting (MUHAN: tank … avenger). Each frame after the fighter's thought; its looking round four times a second.
  *  A taunt (the hero's 도발) wins over all of it. True: nothing more for the old ways to do. */
+/** The 1:1 builds at work (muhanrank.js DUEL_BUILD): the hold and the run, the 기세, the mending, the guard. True: it moved itself. */
+function duelWays(W, b) {
+  const G = A.G(), B = DUEL_BUILD[b.duelBuild], T = b.duelT, D = W.duel;
+  if (!B || !D || !D.go || D.res || G.dead || !W.joined) return false;
+  const t = W.hero, d = d2(b, t), dt = Math.min(0.1, G.t - (T.last ?? G.t));
+  T.last = G.t;
+  const near = d <= b.kit.range + 0.6;
+  if (B.drain && near && b.hp < b.maxHp) b.hp = Math.min(b.maxHp, b.hp + b.maxHp * B.drain * dt);
+  if (B.guardT && near && (T.guardAt ?? 0) <= G.t && b.mhStyle !== 'tank') {
+    T.guardAt = G.t + B.guardT;
+    guard(W, b, 4);
+    castFx(W, b, SK.p_barrier ? 'p_barrier' : null, b);
+    pose(b, 'cast');
+    shout(W, b, pick(['버틴다', '시간은 내 편', '못 뚫는다']));
+    W.mhEvt = { k: 'guard', t: G.t };
+  }
+  if (B.burstT) {
+    if (T.burstAt === undefined) T.burstAt = G.t + T.burst;
+    if (G.t >= T.burstAt && d <= b.kit.range + 1.5 && b.stun <= 0) {
+      T.burstAt = G.t + B.burstT;
+      b.powT = G.t + B.burstSec; b.powK = B.burstK;
+      b.cd.b = Math.min(b.cd.b, 0); b.cd.c = Math.min(b.cd.c, 0.2);
+      A.addFx(A.FX.shield, b.x, b.y - 20, { scale: 0.9, must: true });
+      pose(b, 'cast');
+      shout(W, b, pick(['한 방에 끝낸다', '받아라', '이걸로 끝']));
+      W.mhEvt = { k: 'burst', t: G.t, a: b.name };
+    }
+  }
+  if (B.bindT) {
+    if (T.bindAt === undefined) T.bindAt = G.t + T.bind;
+    if (G.t >= T.bindAt && near && b.stun <= 0) {
+      T.bindAt = G.t + B.bindT;
+      const held = afflict(W, b, t, 'root', B.bindSec);
+      afflict(W, b, t, 'slow', B.slowSec);
+      pose(b, 'cast');
+      shout(W, b, held ? pick(['묶었다', '꼼짝 마', '거기 있어']) : pick(['안 걸리네', '빠르군']));
+      if (held) { T.runUntil = G.t + B.runSec; W.mhEvt = { k: 'bind', t: G.t, a: b.name }; }
+    }
+    if (G.t < (T.runUntil || 0)) { const to = awayFrom(W, b, t, 4); if (to) b.dest = to; return true; }
+  }
+  return false;
+}
 function muhanWays(W, b) {
   const G = A.G(), heroOk = W.joined && !G.dead, st = b.mhStyle;
   const ok = o => !!o && (o.hero ? heroOk : alive(o) && !(o.hidden > G.t));
@@ -14536,6 +14612,7 @@ function muhanWays(W, b) {
   if (scan) b.mhScanT = G.t + 0.25;
   if (b.mhAlly && G.t < b.mhAllyT && b.target === b.mhAlly) b.target = ok(b.mhAlly.target) && b.mhAlly.target !== b ? b.mhAlly.target : null;
   if (b.taunt && b.taunt.until > G.t && alive(b.taunt.by)) return false;
+  if (W.duel && b.duelBuild && duelWays(W, b)) return true;
   // the 복수자 marks whoever struck it last, when it has no one yet
   if (st === 'avenger' && !b.mhHunt && b.lastHitBy && G.t - (b.lastHitT || -9) < 0.5) b.mhHunt = b.lastHitBy.hero ? 'hero' : b.lastHitBy.mhId || 0;
   let force = null, why = '';
@@ -14727,9 +14804,19 @@ function muhanGone(W, b) {
 const tilePx = ([c, r]) => [c * TILE + TILE / 2, r * TILE + TILE - 4];
 function muhanWatcher(W, walkIn) {
   const G = A.G();
-  const free = MA.seats.filter(s => !W.mhWatch.some(w => w.seat === s));
-  if (!free.length) return null;
-  const seat = pick(free);
+  // (대결장: 앞줄부터 — 자리는 mid에 가까운 순(crowdSeats), 그 가운데 비어 있는 앞의 몇 자리에서 하나. 자리 수가 수백이라 차지한 자리는 Set으로)
+  const taken = W.mhSeatTaken || (W.mhSeatTaken = new Set());
+  let seat = null;
+  if (W.duel) {
+    const near = [];
+    for (const s of MA.seats) if (!taken.has(s) && near.push(s) >= 5) break;
+    seat = near.length ? pick(near) : null;
+  } else {
+    const free = MA.seats.filter(s => !taken.has(s));
+    seat = free.length ? pick(free) : null;
+  }
+  if (!seat) return null;
+  taken.add(seat);
   // (a player of the roster, of a class among the room's fighters: their looks made already, no warming asked)
   const have = W.bodies.filter(b => b.cls && b.gear), P = A.muhanPick && !(window.__muhanDbg || {}).noRoster ? A.muhanPick('watch', muhanInRoom(W), new Set(have.map(b => b.cls.id))) : null;
   // (대회: 처음 앉는 관중은 저마다의 직업·차림 — 방엔 선수 하나뿐이라 그 차림을 빌리면 관중석이 한 사람으로 채워졌음; warmLooks가 함께 데움)
@@ -14759,6 +14846,7 @@ function muhanWatchTick(W, dt) {
   for (let i = W.mhWatch.length - 1; i >= 0; i--) {
     const w = W.mhWatch[i];
     w.poseT = Math.max(0, w.poseT - dt);
+    if (w.hopAt && !w.hopGo && G.t >= w.hopAt) { w.hopGo = 1; w.pose = 'cast'; w.poseT = CROWD_HOP * w.hopN; if (w.emoKey) { emo(w, w.emoKey); w.emoKey = null; } }
     if (!w.path.length) { if (w.moving) { w.moving = false; if (w.out) { W.mhWatch.splice(i, 1); continue; } watchFace(w); } continue; }
     const [gx, gy] = tilePx(w.path[0]), dx = gx - w.x, dy = gy - w.y, d = hypot(dx, dy), step = 72 * dt;
     w.moving = true;
@@ -14774,10 +14862,12 @@ function muhanWatchTick(W, dt) {
     if (go && seated.length) {
       const w = pick(seated);
       w.out = true;
+      if (W.mhSeatTaken) W.mhSeatTaken.delete(w.seat);
       w.path = [[MA.out[0], w.seat[1]], [MA.out[0], MA.out[1]]];
       W.mhStat.watchOut++;
     } else if (!go) muhanWatcher(W, true); // (a look of the room's own fighters: made already, no warming asked)
   }
+  crowdReact(W, G);
   // A word now and then: of what just happened in the room (an 암습, a 독, a fall), or of nothing much.
   if (G.t >= W.mhCheerT) {
     W.mhCheerT = G.t + (W.duel ? rnd(0.7, 1.6) : rnd(1.6, 3.4)); // (대회: 관중이 들끓음)
@@ -14807,10 +14897,51 @@ function muhanCheer(W, ev, e) {
   }
   return pick(MUHAN_CHEER[e] || MUHAN_CHEER.idle);
 }
+// 관중의 반응 (2026-12-13, 사용자 "관중들이 반응을 해야 또 재미가 있겠지?"): 큰 순간마다 무대 가까운 줄부터 차례로 일어나
+// 들썩이고(CROWD_HOP초에 한 번, 크게는 두 번), 몇은 원작 감정표현을 띄우며, 대회 내내 싸우는 쪽으로 고개를 돌린다.
+const CROWD_HOP = 0.42;
+const CROWD_REACT = {
+  ko: [0.9, 2, ['godgame', 'gains', 'bros', 'hehe']], dec: [0.85, 2, ['godgame', 'what', 'really', 'surprise']],
+  down: [0.75, 2, ['gone', 'what', 'annoyed', 'surprise']], swing: [0.6, 1, ['surprise', 'popcorn', 'really']],
+  bell: [0.6, 1, ['ready', 'popcorn', 'bros']], burst: [0.55, 1, ['surprise', 'really', 'look']], bind: [0.5, 1, ['surprise', 'look', 'really']],
+  awake: [0.45, 1, ['popcorn', 'look', 'ready']], time: [0.5, 1, ['look', 'popcorn']], low: [0.4, 1, ['surprise', 'look']],
+  pot: [0.25, 1, ['popcorn', 'look']], guard: [0.2, 1, ['look']],
+  duel: [0.3, 1, ['popcorn', 'look']], ranker: [0.25, 1, ['look', 'surprise']], streak: [0.35, 1, ['gains', 'surprise']], ambush: [0.3, 1, ['surprise']],
+};
+function crowdReact(W, G) {
+  const ev = W.mhEvt;
+  if (ev && ev.t !== W.crowdEvT && CROWD_REACT[ev.k]) {
+    W.crowdEvT = ev.t;
+    const [share, hops, emos] = CROWD_REACT[ev.k], big = hops > 1;
+    const [mx, my] = MA.mid;
+    for (const w of W.mhWatch) {
+      if (w.ref || w.out || w.path.length || Math.random() >= share) continue;
+      const tx = w.seat ? w.seat[0] : mx, ty = w.seat ? w.seat[1] : my;
+      w.hopAt = G.t + hypot(tx - mx, ty - my) * 0.05 + rnd(0, 0.18); // (무대에서 먼 줄일수록 늦게: 물결)
+      w.hopGo = 0; w.hopN = big && Math.random() < 0.7 ? 2 : 1;
+      w.emoKey = Math.random() < (big ? 0.14 : 0.07) ? pick(emos) : null;
+    }
+  }
+  // (대회: 싸우는 둘의 가운데로 고개를 돌림, 0.4초에 한 번)
+  if (W.duel && G.t >= (W.crowdFaceT || 0)) {
+    W.crowdFaceT = G.t + 0.4;
+    const f = W.bodies[0], h = W.hero;
+    if (f && !f.dead) {
+      const cx = (f.x + h.x) / 2, cy = (f.y + h.y) / 2;
+      for (const w of W.mhWatch) {
+        if (w.moving || w.out) continue;
+        const dx = cx - w.x, dy = cy - w.y;
+        if (Math.abs(dx) > Math.abs(dy) * 1.2) { w.fdx = Math.sign(dx); w.fdy = 0; } else { w.fdx = 0; w.fdy = Math.sign(dy) || 1; }
+      }
+    }
+  }
+}
 function drawMhWatch(G, W, w) {
   const pose = w.poseT > 0 ? w.pose : w.moving ? 'walk' : 'idle';
-  drawFighter(w, w.x, w.y, pose, 1) || A.drawYhero2(w.cls, w.gear, w, w.x, w.y, pose, 1);
+  const age = w.hopGo ? G.t - w.hopAt : -1, up = age >= 0 && age < CROWD_HOP * w.hopN ? Math.round(Math.sin(Math.PI * (age % CROWD_HOP) / CROWD_HOP) * 7) : 0;
+  drawFighter(w, w.x, w.y - up, pose, 1) || A.drawYhero2(w.cls, w.gear, w, w.x, w.y - up, pose, 1);
   if (w.bubble && G.t - w.bubble.t < 2.4) A.drawBubble(w.bubble.text, w.x, w.y - 64, G.t - w.bubble.t);
+  else if (w.emo) drawEmo(w, w.y - 60 - up);
 }
 
 /** Each side's foes this frame: every other fighter standing, the hero only while it fights. */

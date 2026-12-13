@@ -16,6 +16,7 @@
 import { RAIDS } from './data.js';
 import { CLS_IDS as ALL, each } from './itemdefs.js';
 import { MP_SET } from './myeongpum.js';
+import { CHAMP_SET } from './champgear.js';
 
 const SHIELDED = ['warrior', 'rogue', 'mage', 'poet'];
 // 연's per-class helmets of a set (its 투구 / 두건 / 모자 / 머리띠 … one per class's own headgear).
@@ -109,12 +110,15 @@ for (const [s, n] of Object.entries(MUSIN_SETS)) {
 }
 
 // 명품의 한 벌 (myeongpum.js MP_SET, 'mp_<직업>'): 같은 직업의 의상 + 등(궁사는 + 안대, 투구 자리) — 무신 세트와 같은 길로 읽힌다.
-Object.assign(MUSIN_SET, MP_SET);
+Object.assign(MUSIN_SET, MP_SET, CHAMP_SET);
 
 /** The 무신 set worn ({armorSp, capeSp}), or a 명품의 한 벌 (armorSp + capeSp or helmetSp): its MUSIN_SET entry, or null. */
 export function musinSetOf(g) {
   const a = g && /^cr_musin_armor_(\w+)$/.exec(g.armorSp || ''), c = g && /^cr_musin_cape_(\w+)$/.exec(g.capeSp || '');
   if (a && c && a[1] === c[1]) return { id: a[1], ...MUSIN_SET[a[1]] };
+  // (패자의 황금: 투구·신복·망토 가운데 두 부위면 'pj', 셋이면 'pj3')
+  const pj = g ? ['helmetSp', 'armorSp', 'capeSp'].filter(k => /^cr_pj_/.test(g[k] || '')).length : 0;
+  if (pj >= 2) { const k = pj >= 3 ? 'pj3' : 'pj'; return { id: k, ...MUSIN_SET[k] }; }
   const m = g && /^cr_mp_(\w+)_armor$/.exec(g.armorSp || '');
   if (m && (g.capeSp === `cr_mp_${m[1]}_back` || g.helmetSp === `cr_mp_${m[1]}_back`)) {
     const k = (g.weaponSp === `cr_mp_${m[1]}_weapon` ? 'mp3_' : 'mp_') + m[1]; // (무기까지 세 부위: 한 줄 더)

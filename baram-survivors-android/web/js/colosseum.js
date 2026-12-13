@@ -15,12 +15,14 @@
 // (egg.js get2 'colo').
 
 import { mrOnline, mrGet, mulberry } from './muhanrank.js';
+import { duelFloor, duelFoeTag } from './muhanseason.js';
+import { CHAMP_GEAR, CHAMP_STAR_COST } from './champgear.js';
 import { TITLE_FX } from './titles.js';
 import { dayKey, josa, meName } from './util.js';
 
 export const COLO = {
   need: 3, rounds: ['32강', '16강', '8강', '4강', '결승'],
-  floor: [0.85, 0.95, 1.05, 1.15, 1.25], pot: [0, 1, 1, 2, 2], watch: [22, 26, 30, 36, 44],
+  floor: [0.78, 0.83, 0.88, 0.92, 0.95], pot: [0, 1, 1, 2, 2], watch: [70, 85, 100, 120, 150],
   // by finish: keys, title (its look)
   win: { name: '우승', keys: 200, title: '콜로세움 챔피언', look: 'tiger' },
   second: { name: '준우승', keys: 110, title: '콜로세움 준우승', look: 'gold' },
@@ -29,7 +31,30 @@ export const COLO = {
   champsMax: 20,
 };
 const PLACE_BY_ROUND = ['thirtytwo', 'sixteen', 'eight', 'semi', 'second'];
-for (const k of ['win', 'second', 'semi']) TITLE_FX[COLO[k].title] = { look: COLO[k].look, from: '콜로세움', fx: {} };
+// ---- 대회 보상 체계 (2026-12-13, 사용자 "보상체계도 수립해봐 장비를 더 추가해도 좋음 챔피언을 위한 무언가")
+// 세 갈래가 한 사다리: 열쇠(무한장 상점, 늘 쓰는 돈) · 칭호(작은 효과, 한 번) · 챔피언 휘장(대회만의 돈: 패자의 황금 별).
+//  1. 패자의 황금 한 벌 (champgear.js): 그 대회를 처음 이기면 — 콜로세움 우승 투구, 팔도 제패 신복, 주말 토너먼트 우승 망토. 모든 직업에.
+//  2. 챔피언 휘장 (CHAMP_MARK): 대회 성적마다. 패자의 황금 별 올리기(CHAMP_STAR_COST: ★5까지 78개)에. 콜로세움을 매일 8강쯤 가면
+//     하루 2~4개, 우승이면 12개 + 방어마다 3개 — 셋을 다 ★5로 올리려면 꾸준한 우승자도 두세 주.
+//  3. 현 챔피언 특전 (CHAMP_REIGN): 콜로세움 챔피언 자리에 있는 동안 날마다 무한장 로비에 들르면 수당(열쇠, 휘장), 로비에 들어설 때
+//     장내 진행의 소개와 관중의 환호, 대결 소개 카드의 「현 챔피언」.
+export const CHAMP_MARK = {
+  badge: 2, allBadges: 10,
+  colo: { thirtytwo: 0, sixteen: 1, eight: 2, semi: 4, second: 7, win: 12 }, defend: 3,
+  tour: { eight: 0, semi: 3, second: 6, win: 10 },
+};
+export const CHAMP_REIGN = { keys: 30, mark: 2 };
+/** 챔피언 휘장 더하기 (muhanseason.js 주말 토너먼트도). */
+export function champMarkAdd(n) {
+  if (!(n > 0)) return 0;
+  const S = st();
+  S.mark = (S.mark || 0) + n;
+  S.markAll = (S.markAll || 0) + n;
+  return n;
+}
+
+const COLO_TFX = { win: 0.06, second: 0.05, semi: 0.03 }; // (칭호의 몫: 무한장에서 주는 피해)
+for (const k of ['win', 'second', 'semi']) TITLE_FX[COLO[k].title] = { look: COLO[k].look, from: '콜로세움', fx: { muhan: COLO_TFX[k] } };
 // 지역 챔피언: [id, the land, the champion's 칭호]; the board's players by 전투력, land i at share COLO_REGION_AT[i] of it
 export const COLO_REGIONS = [
   ['gungnae', '국내성'], ['buyeo', '부여성'], ['hanji', '한지 마을'], ['gogyun', '고균도'], ['gareung', '가릉도'], ['pokyeom', '폭염도'],
@@ -38,8 +63,8 @@ export const COLO_REGIONS = [
 ];
 const BADGE_KEYS = i => 10 + i * 4;
 const ALL_TITLE = '팔도 제패';
-TITLE_FX[ALL_TITLE] = { look: 'gold', from: '지역 챔피언 증표 열여섯', fx: {} };
-for (const [, land] of COLO_REGIONS) TITLE_FX[`${land} 챔피언`] = { look: 'fine', from: '지역 챔피언', fx: {} };
+TITLE_FX[ALL_TITLE] = { look: 'gold', from: '지역 챔피언 증표 열여섯', fx: { muhan: 0.04, dmg: 0.02 } };
+for (const [, land] of COLO_REGIONS) TITLE_FX[`${land} 챔피언`] = { look: 'fine', from: '지역 챔피언', fx: { muhan: 0.02 } };
 
 let A = null, H = null; // muhanseason.js's api (game.js) and its helpers (giveTitle, eggCount)
 
@@ -55,6 +80,11 @@ export function initColo(api, helpers) {
   #mh-win .colo-reg .btn.lock { opacity: .45; }
   #mh-win .colo-champs { font-size: 10px; color: #c8b898; margin: 4px 0; }
   #mh-win .colo-champs b { color: #ffd860; }
+  #mh-win .colo-pj { display: flex; align-items: center; gap: 6px; margin: 3px 0; padding: 3px 5px; border: 1px solid #5a4630; font-size: 11px; }
+  #mh-win .colo-pj.got { border-color: #c8962c; background: rgba(200,150,44,.12); }
+  #mh-win .colo-pj b { color: #ffd860; }
+  #mh-win .colo-pj span { color: #c8b898; flex: 1; }
+  #mh-win .colo-pj .btn { min-width: 0; padding: 2px 6px; font-size: 10px; }
   #mh-win .mhs-br.c32 .mhs-p { font-size: 9px; line-height: 11px; padding: 0 2px; }`;
   document.head.append(st);
 }
@@ -99,7 +129,7 @@ function champFight(i) {
   A.save();
   A.closeWin();
   A.startDuel(T.cls, {
-    kind: 'champ', arena: 'dojo', title: `${land} 챔피언전`, label: `${i + 1}번째 증표`, foe: e.i, name: e.n, floor: 0.75 + i * 0.03, pot: i >= 8 ? 2 : 1, watch: 18 + i,
+    kind: 'champ', arena: 'dojo', title: `${land} 챔피언전`, label: `${i + 1}번째 증표`, foe: e.i, name: e.n, floor: duelFloor(0.7 + i * 0.025, A.pick('duel', null, null, e.i)), pot: i >= 8 ? 2 : 1, watch: 40 + i * 3,
     intro: introOf(T.cls.id, e, `${land} 챔피언`), announce: [`${land}의 챔피언 ${e.n}님이 도전을 받습니다!`, `도전자 ${meName(A.clsName(T.cls.id))}님, 증표 ${badgeN()}개.`],
     cheer: [`${land} 챔피언 지켜라!`, '증표 가져가나 보자', `${e.n} 이 땅의 주인이다`],
   });
@@ -114,9 +144,14 @@ function champBack(res) {
   A.keyAdd(k);
   H.giveTitle(`${land} 챔피언`, 'fine', '지역 챔피언');
   A.banner(`${land} 증표 획득!`);
-  A.say(`[무한장] ${land} 챔피언 ${e ? e.n : ''}님을 꺾고 증표를 얻었습니다! (증표 ${badgeN()}/${COLO_REGIONS.length}) 보상: 무한장 열쇠 ${k}개, 칭호 「${land} 챔피언」`, 'party');
+  champMarkAdd(CHAMP_MARK.badge);
+  A.say(`[무한장] ${land} 챔피언 ${e ? e.n : ''}님을 꺾고 증표를 얻었습니다! (증표 ${badgeN()}/${COLO_REGIONS.length}) 보상: 무한장 열쇠 ${k}개, 챔피언 휘장 ${CHAMP_MARK.badge}개, 칭호 「${land} 챔피언」`, 'party');
   if (badgeN() === COLO.need) A.say(`[무한장] 증표 ${COLO.need}개: 이제 콜로세움에 나갈 수 있습니다.`, 'party');
-  if (badgeN() === COLO_REGIONS.length) { H.giveTitle(ALL_TITLE, 'gold', '지역 챔피언 증표 열여섯'); A.banner(`팔도 제패!`); A.say(`[무한장] 열여섯 지역 챔피언을 모두 꺾었습니다! 칭호 「${ALL_TITLE}」`, 'party'); }
+  if (badgeN() === COLO_REGIONS.length) {
+    H.giveTitle(ALL_TITLE, 'gold', '지역 챔피언 증표 열여섯'); champMarkAdd(CHAMP_MARK.allBadges);
+    A.banner(`팔도 제패!`); A.say(`[무한장] 열여섯 지역 챔피언을 모두 꺾었습니다! 칭호 「${ALL_TITLE}」, 챔피언 휘장 ${CHAMP_MARK.allBadges}개`, 'party');
+    H.grantChamp('armor');
+  }
   A.save();
 }
 
@@ -172,7 +207,7 @@ function introOf(cls, e, tag) {
   const S = st(), wins = S.champs.filter(c => c.me).length;
   return {
     me: { name: meName(A.clsName(cls)), cls: A.clsName(cls), cp: Math.round(A.heroCp(cls)), tier: `${A.TIERS[ti].name} ${h}`, tag: S.reign && S.reign.me && S.reign.cls === cls ? '전대 챔피언' : '', rec: wins ? `콜로세움 우승 ${wins}회` : `증표 ${badgeN()}개` },
-    foe: { name: e.n, cls: A.clsName(e.c), cp: info ? Math.round(info.cp) : 0, tier: info && info.tier ? `${info.tier} ${e.h}` : `명예 ${e.h}`, tag: tag || '', rec: `${e.w || 0}승 ${e.l || 0}패` },
+    foe: { name: e.n, cls: A.clsName(e.c), cp: info ? Math.round(info.cp) : 0, tier: info && info.tier ? `${info.tier} ${e.h}` : `명예 ${e.h}`, ...duelFoeTag(e, info, tag || ''), rec: `${e.w || 0}승 ${e.l || 0}패` },
   };
 }
 function coloPlay() {
@@ -188,7 +223,7 @@ function coloPlay() {
   const ann = [`콜로세움 ${label}! ${f.champ ? '전대 챔피언' : `시드 ${t.P.indexOf(f) + 1}번`} ${f.n}님 입장!`, `맞서는 ${meName(A.clsName(t.cls))}님, 시드 ${meIdx(t) + 1}번 입장!`];
   if (r === 4) ann.push('마지막 한 판, 이기는 쪽이 새 챔피언입니다!');
   A.startDuel(T.cls, {
-    kind: 'colo', arena: 'court', title: '콜로세움', label, foe: f.i, name: f.n, floor: COLO.floor[r], pot: COLO.pot[r], watch: COLO.watch[r],
+    kind: 'colo', arena: 'court', title: '콜로세움', label, foe: f.i, name: f.n, floor: duelFloor(COLO.floor[r], A.pick('duel', null, null, f.i), !!f.champ), pot: COLO.pot[r], watch: COLO.watch[r],
     intro: introOf(t.cls, e, f.champ ? '전대 챔피언' : ''), announce: ann,
     cheer: r >= 3 ? ['결승 같은 4강이다', '콜로세움 역대급이다', '챔피언 나온다!'] : ['콜로세움 재밌다', `${label}부터 빡세네`],
   });
@@ -217,19 +252,25 @@ function coloFinish(t, place) {
   const champ = t.P[t.R[5][0]], cn = A.clsName(t.cls);
   if (P.keys) A.keyAdd(P.keys);
   if (P.title) H.giveTitle(P.title, P.look, '콜로세움');
+  let mark = CHAMP_MARK.colo[place] || 0;
   // 전대 챔피언: the winner holds it till the next one; a holder winning again defends it
   const was = S.reign;
   const same = was && (champ.me ? was.me && was.cls === t.cls : !was.me && was.i === champ.i);
   S.reign = champ.me ? { me: 1, cls: t.cls, n: same ? (was.n || 1) + 1 : 1, at: Date.now() } : { i: champ.i, n: same ? (was.n || 1) + 1 : 1, at: Date.now() };
   S.champs.unshift({ at: Date.now(), me: champ.me ? 1 : 0, cls: champ.me ? t.cls : champ.c, name: champ.me ? meName(cn) : champ.n, def: same ? S.reign.n - 1 : 0 });
   if (S.champs.length > COLO.champsMax) S.champs.length = COLO.champsMax;
+  if (place === 'win' && same) mark += CHAMP_MARK.defend * Math.min(5, S.reign.n - 1);
+  champMarkAdd(mark);
+  const markText = mark ? `, 챔피언 휘장 ${mark}개` : '';
   if (place === 'win') {
     A.banner(`콜로세움 우승! 새 챔피언`);
-    A.say(`[콜로세움] ${meName(cn)}님이 서른둘을 뚫고 콜로세움 챔피언이 되었습니다!${same ? ` (${S.reign.n - 1}차 방어)` : ''} 보상: 무한장 열쇠 ${P.keys}개, 칭호 「${P.title}」`, 'party');
+    A.say(`[콜로세움] ${meName(cn)}님이 서른둘을 뚫고 콜로세움 챔피언이 되었습니다!${same ? ` (${S.reign.n - 1}차 방어)` : ''} 보상: 무한장 열쇠 ${P.keys}개${markText}, 칭호 「${P.title}」`, 'party');
     H.eggCount('colo'); // (콜라보 무기 get2)
+    H.grantChamp('helm');
+    S.reignPaid = today(); // (오늘의 수당은 우승한 날 받은 셈)
   } else {
     A.banner(`콜로세움 ${P.name}${P.keys ? `: 무한장 열쇠 ${P.keys}개` : ''}`);
-    A.say(`[콜로세움] ${P.name}.${P.keys ? ` 보상: 무한장 열쇠 ${P.keys}개` : ''}${P.title ? `, 칭호 「${P.title}」` : ''}`, 'party');
+    A.say(`[콜로세움] ${P.name}.${P.keys ? ` 보상: 무한장 열쇠 ${P.keys}개` : ''}${markText}${P.title ? `, 칭호 「${P.title}」` : ''}`, 'party');
     A.say(`[콜로세움] 우승: ${champ.n}님${same ? `, 챔피언 자리를 지켰습니다 (${S.reign.n - 1}차 방어)` : ', 새 챔피언'}`, 'party');
   }
   A.bump();
@@ -321,10 +362,55 @@ export function coloBind(root, reopen) {
   };
   for (const b of root.querySelectorAll('[data-champ]')) b.onclick = () => { A.audio() && A.audio().play('click'); champFight(+b.dataset.champ); };
 }
+// ---------------------------------------------------------------- 챔피언 보상 탭: 패자의 황금, 휘장, 현 챔피언 수당
+/** The 「챔피언 보상」 tab. */
+export function rewardHtml() {
+  const S = st(), mark = S.mark || 0;
+  const rows = CHAMP_GEAR.map(c => {
+    const part = c.champ, got = H.champHas(part), star = got ? H.champStar(part) : 0, cost = CHAMP_STAR_COST[star] || 0;
+    const btn = !got ? `<small>얻는 법: ${c.how}</small>` : star >= 5 ? '<small>★5 (최고)</small>'
+      : `<button class="btn${mark >= cost ? ' hot' : ''}" data-pj="${part}" ${mark >= cost ? '' : 'disabled'}>★${star + 1}로 (휘장 ${cost})</button>`;
+    return `<div class="colo-pj${got ? ' got' : ''}"><b>${c.name}</b> <span>${{ helmet: '투구', armor: '갑옷', cape: '망토' }[c.kind]}, ${c.pow}등급${got ? ` ★${star}` : ''}</span>${btn}</div>`;
+  }).join('');
+  const reign = S.reign && S.reign.me ? `지금 콜로세움 챔피언입니다 (${A.clsName(S.reign.cls)}${S.reign.n > 1 ? `, ${S.reign.n - 1}차 방어` : ''}). 자리를 지키는 동안 날마다 로비에 들르면 무한장 열쇠 ${CHAMP_REIGN.keys}개와 휘장 ${CHAMP_REIGN.mark}개.` : `콜로세움 챔피언 자리에 있는 동안 날마다 무한장 열쇠 ${CHAMP_REIGN.keys}개와 휘장 ${CHAMP_REIGN.mark}개를 받습니다.`;
+  const M = CHAMP_MARK;
+  return `<p class="mhs-season">챔피언 휘장 <b>${mark}</b>개 (모은 것 ${S.markAll || 0}개)</p>${rows}
+    <p class="colo-champs">${reign}</p>
+    <p class="mh-note">패자의 황금 한 벌은 대회를 처음 이기면 모든 직업 가방에 하나씩 들어갑니다. 두 부위를 입으면 「패자의 위엄」(방어 +3, 최종 피해 +5%), 세 부위면 치명타 피해 +25% 더.
+    별은 챔피언 휘장으로 올리고 모든 직업이 함께 오릅니다. 휘장: 지역 챔피언 증표 ${M.badge} (열여섯 모두 ${M.allBadges} 더), 콜로세움 16강 ${M.colo.sixteen}, 8강 ${M.colo.eight}, 4강 ${M.colo.semi}, 준우승 ${M.colo.second}, 우승 ${M.colo.win} (방어마다 ${M.defend} 더), 주말 토너먼트 4강 ${M.tour.semi}, 준우승 ${M.tour.second}, 우승 ${M.tour.win}.</p>`;
+}
+export function rewardBind(root, reopen) {
+  for (const b of root.querySelectorAll('[data-pj]')) b.onclick = () => {
+    const S = st(), part = b.dataset.pj, star = H.champStar(part), cost = CHAMP_STAR_COST[star] || 0;
+    if (!H.champHas(part) || star >= 5 || (S.mark || 0) < cost) return;
+    S.mark -= cost;
+    H.champStarSet(part, star + 1);
+    A.audio() && A.audio().play('promote');
+    const c = CHAMP_GEAR.find(x => x.champ === part);
+    A.banner(`${c.name} ★${star + 1}`);
+    A.say(`[무한장] 챔피언 휘장 ${cost}개로 ${c.name}의 별을 올렸습니다. 이제 ★${star + 1}. (모든 직업)`, 'party');
+    A.save();
+    reopen();
+  };
+}
+/** 현 챔피언 수당: a day the hero holds the 콜로세움 and comes to the lobby (muhanseason.js mhsTick, lobby). */
+export function coloDaily() {
+  const S = st(), dk = today();
+  if (!S.reign || !S.reign.me || S.reignPaid === dk) return;
+  S.reignPaid = dk;
+  A.keyAdd(CHAMP_REIGN.keys);
+  champMarkAdd(CHAMP_REIGN.mark);
+  setTimeout(() => {
+    A.say(`[장내 진행] 콜로세움 챔피언 ${meName(A.clsName(S.reign.cls))}님이 무한장에 오셨습니다!`, 'party');
+    A.say(`[무한장] 챔피언 수당: 무한장 열쇠 ${CHAMP_REIGN.keys}개, 챔피언 휘장 ${CHAMP_REIGN.mark}개`, 'party');
+    A.banner('현 챔피언 입장');
+  }, 1200);
+  A.save();
+}
 /** The lobby's word for the 콜로세움 관리인 (game.js speaker line). */
 export function coloLine() {
   const S = st(), B = A.board();
   if (S.reign) return S.reign.me ? '오, 현 챔피언이 오셨군. 오늘도 자리를 지키겠나?' : `지금 챔피언은 ${(mrGet(B, S.reign.i) || {}).n || '누군가'}일세. 꺾을 자신 있나?`;
   return badgeN() < COLO.need ? `지역 챔피언 증표 ${COLO.need}개를 모아 오게. 그래야 콜로세움에 설 수 있지.` : '서른둘이 겨뤄 하나만 남는 곳, 콜로세움일세.';
 }
-export const coloTest = { enter: c => coloEnter(c), play: () => coloPlay(), resolve: r => coloResolve(r), champ: i => champFight(i), champBack: r => champBack(r), st: () => st(), holder: i => holderOf(i) };
+export const coloTest = { daily: () => coloDaily(), mark: n => champMarkAdd(n), enter: c => coloEnter(c), play: () => coloPlay(), resolve: r => coloResolve(r), champ: i => champFight(i), champBack: r => champBack(r), st: () => st(), holder: i => holderOf(i) };

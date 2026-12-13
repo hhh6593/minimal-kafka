@@ -18,6 +18,8 @@ import { ARMORY } from './armory.js';
 import { CAPES, capeNames } from './capes.js';
 import { REGION, REGION_COLOR, regionNames } from './region.js';
 import { EGG, EGG_SIG, EGG_AURA } from './egg.js';
+import { CHAMP_GEAR, champNames } from './champgear.js';
+export { CHAMP_GEAR, CHAMP_TIER, CHAMP_STAR_COST } from './champgear.js';
 export { EGG, EGG_SIG, EGG_COLLAB, EGG_FLASHY } from './egg.js';
 export { REGION, REGION_TIER, INDIA_GROUNDS, SILLA_GROUNDS } from './region.js';
 import { MYEONGPUM, myeongpumNames } from './myeongpum.js';
@@ -802,6 +804,19 @@ for (const c of EGG) {
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
   for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);
+}
+// 패자의 황금 한 벌 (2026-12-13, champgear.js): 대회 챔피언 전용 셋 — 맨 끝, 모든 직업. 조합 없음(special), 떨어지지 않음(dropFrom 없음).
+for (const c of CHAMP_GEAR) {
+  CRAFTS.push(c);
+  const sp = { id: c.id, src: 'craft', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0, gyeok: null, base: c.base, worn: c.worn,
+    srcName: `대회 챔피언 보상: ${c.how}. 별은 챔피언 휘장으로` };
+  SPECIALS.push(sp);
+  SPECIAL[c.id] = sp;
+  for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);
+}
+/** The pictures of the 패자의 황금 (tools/champ_assets.py icons). */
+export function champPictures() {
+  return champNames();
 }
 /** The pictures of the 이름난 투구 (tools/helm_assets.py icons). */
 export function helmPictures() {

@@ -28,6 +28,30 @@ export const MR_STYLES = {
   vulture: { name: '막타형' }, berserk: { name: '광전사형' }, hitrun: { name: '치고 빠지기형' }, avenger: { name: '복수자형' },
   survivor: { name: '생존형' }, zoner: { name: '설치형' },
 };
+// 대회 1:1의 세팅 (2026-12-13 사용자 "현경급이더라도 … 방어 몰빵 세팅이 버텨서 체력이 시간 제한 내 더 높아서 이기거나 상태이상 걸고
+// 도망다녀서 이기거나 … 현경급 최강 스펙이라도 챔피언이 무조건 되는 건 아니어야"): each of the roster comes to a 1:1 in a build of its
+// own, by its 싸움 방식 (war.js duelWays plays them; muhanseason.js MhsDuel's 시간 제한 decides on life left). hp: its life ×, out: its blows ×,
+// in: the blows on it ×.
+//   iron 철벽: life and guard, light blows; it means to be ahead when the time runs out (판정).
+//   bind 묶고 빠지기: every bindT s within reach a hold on the hero (root, then a slow) and away for runSec s, striking from afar.
+//   burst 한 방: frail, and every burstT s a 기세 (blows ×burstK for burstSec s) called out before it lands.
+//   drain 흡혈: mends drain of its life a second while at the hero; the long fight is its.
+//   steady 균형: none of it.
+export const DUEL_BUILD = {
+  iron: { name: '철벽', hp: 1.3, out: 0.75, in: 0.88, guardT: 11 },
+  bind: { name: '묶고 빠지기', hp: 1.0, out: 0.92, in: 1, bindT: 7, bindSec: 1.3, slowSec: 2.5, runSec: 2.6 },
+  burst: { name: '한 방', hp: 0.82, out: 1.15, in: 1.05, burstT: 9, burstK: 1.7, burstSec: 1.6 },
+  drain: { name: '흡혈', hp: 1.05, out: 0.9, in: 1, drain: 0.003 },
+  steady: { name: '균형', hp: 1, out: 1, in: 1 },
+};
+/** A player's 1:1 build: by its way of fighting, the rest by its id (the same each time). */
+export function duelBuildOf(id, style) {
+  if (style === 'tank') return 'iron';
+  if (['dot', 'snipe', 'zoner', 'ambush', 'hitrun'].includes(style)) return 'bind';
+  if (style === 'berserk') return 'burst';
+  const r = hash01(id || 0, 77);
+  return r < 0.3 ? 'steady' : r < 0.55 ? 'drain' : r < 0.78 ? 'iron' : 'burst';
+}
 const FIT = {
   ambush: { rogue: 4, dokkaebi: 3 }, dot: { mage: 3, archer: 2 }, snipe: { archer: 3, mage: 2, poet: 2, magus: 2 },
   tank: { warrior: 3, monk: 3, lancer: 2, dokkaebi: 2, celestial: 2 }, berserk: { warrior: 2, lancer: 2, monk: 2, reaper: 2, dokkaebi: 2 },

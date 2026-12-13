@@ -1061,6 +1061,8 @@
   /* 연's notices: words in the field with a black edge, no box (as its '대상이 너무 멀리 있습니다'). */
   body.yeon #banner { background: none; border: 0; top: 22%; font-size: 15px; color: #ff4a3a;
       text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000; }
+  /* (연출 전수 점검 2026-12-13) a hunt: under its gauge, objective and drive lines (hunt.js bannerClear sets --hudb) */
+  body.yeon.hunthud #banner { top: max(22%, var(--hudb, 0px)); }
   /* 레이드 기믹: with a raid boss's bar up (its cast bar under it), the banners go under the bar and the task box, not over the cast's name. */
   body.yeon.bossraid #banner { top: calc(var(--bbb, 118px) + 2px); font-size: 13px; }
   /* The 필살기's way (사냥 / 보스), switched with a tap beside the button. */

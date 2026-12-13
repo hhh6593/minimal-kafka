@@ -1,4 +1,4 @@
-import { hypot, clamp, rand as rnd, pick, shuffle } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
+import { hypot, clamp, rand as rnd, pick, shuffle, particle } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
 // 레이드 기믹 (2026-12-05, 사용자 "레이드가 여전히 시체 수준으로 행동 패턴이 없고 … 사흉수라는 보스 이름과 개성에 맞는 악랄하고 범위기
 // 스킬을 사용하고 돌진하고 기믹이 있어서 파헤쳐야 하거나 … 파이널 판타지 레이드 같은 데서 여러 가지 참고해봐 … 보스의 난이도를 높여보는 건").
 //
@@ -310,8 +310,8 @@ function tierTimeline(tl) {
     if (rank >= 1 && (i >= 1 || last === 0)) a.push({ t: 'raidwide', name: RW_NAME[tl.theme] || '공대 강타', cast: 3.4, share: 0.16 + 0.04 * rank, bleed: rank >= 2 });
     if (rank >= 2 && i === last) {
       const z = a.find(d => d.t === 'zone' && !d.with), sp = a.find(d => d.t === 'spread'), tw = a.find(d => d.t === 'tower'), kn = a.find(d => d.t === 'knock' || d.t === 'zone' && d !== z);
-      if (z && sp) a.push({ ...z, name: `${z.name}과 ${sp.name}`, with: [{ ...sp, cast: z.cast }] });
-      if (tw && kn && kn.t === 'knock') a.push({ ...kn, name: `${kn.name}과 ${tw.name}`, with: [{ ...tw, cast: kn.cast + 1.2 }] });
+      if (z && sp) a.push({ ...z, name: `${z.name}${particle(z.name, '과')} ${sp.name}`, with: [{ ...sp, cast: z.cast }] });
+      if (tw && kn && kn.t === 'knock') a.push({ ...kn, name: `${kn.name}${particle(kn.name, '과')} ${tw.name}`, with: [{ ...tw, cast: kn.cast + 1.2 }] });
     }
     return a;
   });
@@ -924,7 +924,7 @@ MAKERS.adds = (def, b, s) => {
       m.done = true;
       for (const e of live) { A.kill(e); }
       raidWide(MECH.addsBoom * live.length, 'adds');
-      A.banner(`${def.name}이 폭주했다!`);
+      A.banner(`${def.name}${particle(def.name, '이')} 폭주했다!`);
       A.shake(0.4);
       A.quake('wipe');
       s.stat.fail++;
@@ -1054,7 +1054,7 @@ MAKERS.tether = (def, b, s) => {
     m.held = d >= need ? m.held + dt : 0;
     if (m.held >= 1) {
       m.done = true;
-      A.banner(`${def.name}을 끊었다!`);
+      A.banner(`${def.name}${particle(def.name, '을')} 끊었다!`);
       A.floatText(p.x, p.y - 90, '사슬 끊음!', '#ffe08a', true);
       if (A.fxOk(s.theme.hit)) A.addFx(s.theme.hit, (p.x + anchor.x) / 2, (p.y + anchor.y) / 2 - 20, { scale: 1.6, must: true, mech: true });
       s.stat.ok++;
