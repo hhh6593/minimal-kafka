@@ -3218,11 +3218,12 @@ function fireSig(S, t) {
       later(0.16, () => { G.shake = Math.max(G.shake || 0, 0.35); });
     }
     else if (S.draw === 'soryuha') { // (창룡파: 칼에서 보랏빛 사기의 호(gx_arcs)가 용처럼 앞 부채꼴로 휘몰아치고, 맞은 자리마다 번개(cs_bolthit 보랏빛), 둘레에 검붉은 가시 고리(ca_dark))
-      const T_SOR = 'hue-rotate(250deg) saturate(1.3) brightness(1.15)';
+      // (원작 조사 2026-12-13: 蒼龍破 '푸른 용의 일격', 적에게 번개가 떨어짐 — 보랏빛 호를 푸른빛으로)
+      const T_SOR = 'hue-rotate(-50deg) saturate(1.4) brightness(1.2)';
       [-0.5, -0.17, 0.17, 0.5].forEach((da, i) => { const q = ang + da, f = 0.4 + (i % 2) * 0.25;
-        addFx('gx_arcs', p.x + Math.cos(q) * R * f, p.y + Math.sin(q) * R * f - 22, { ...o, scale: R * 0.75 / 147, rot: q, delay: i * 0.07 }); });
-      addFx('ca_dark', p.x, p.y - 18, { ...o, scale: 1.4, tint: 'hue-rotate(250deg) saturate(1.2)' });
-      for (const e of hits.slice(0, 5)) addFx('cs_bolthit', e.x, e.y - 40, { ...o, scale: 0.9, tint: T_SOR, delay: 0.2 + Math.random() * 0.15 });
+        addFx('gx_arcs', p.x + Math.cos(q) * R * f, p.y + Math.sin(q) * R * f - 22, { ...o, scale: R * 0.75 / 147, rot: q, tint: T_SOR, delay: i * 0.07 }); });
+      addFx('ca_dark', p.x, p.y - 18, { ...o, scale: 1.4, tint: 'hue-rotate(200deg) saturate(1.2)' });
+      for (const e of hits.slice(0, 5)) addFx('cs_bolthit', e.x, e.y - 40, { ...o, scale: 0.9, tint: 'hue-rotate(185deg) saturate(1.8) brightness(1.2)', delay: 0.2 + Math.random() * 0.15 });
       later(0.25, () => { G.shake = Math.max(G.shake || 0, 0.4); });
     }
     else if (S.draw === 'maehwa') { // (이십사수매화검법: 앞 부채꼴 곳곳에 연분홍 매화 송이(cs_sting 분홍빛)가 차례로 피고, 맞은 자리마다 붉은 꽃잎 고리(ca_crimson 분홍빛))
@@ -3236,11 +3237,12 @@ function fireSig(S, t) {
       addFx('ca_moon', p.x, p.y - 8, { ...o, scale: R * 2 / 92, tint: T_SHD, alpha: 0.9 });
       for (const e of hits.slice(0, 8)) addFx('ca_sharp', e.x, e.y - 12, { ...o, scale: 0.75, tint: T_SHD, delay: 0.25 + Math.random() * 0.2 });
     }
-    else if (S.draw === 'faith') { // (부러지지 않는 신념: 흰 초승달 칼바람 둘(cs_getsuga 흰빛)이 앞으로 겹쳐 뻗고, 몸 둘레에 흰 고리(ca_steel))
-      const T_FAITH = 'grayscale(1) brightness(1.6)';
-      addFx('ca_steel', p.x, p.y - 18, { ...o, scale: 0.9, alpha: 0.75 });
-      [0.3, 0.65].forEach((f, i) => addFx('cs_getsuga', p.x + ux * L * f, p.y + uy * L * f - 22, { ...o, scale: TILE * S.w / 120, rot: ang, tint: T_FAITH, delay: 0.08 + i * 0.12 }));
-      later(0.2, () => { G.shake = Math.max(G.shake || 0, 0.3); });
+    else if (S.draw === 'faith') { // (신념의 칼날: 원작 조사 2026-12-13 — 부러지지 않는 신념은 불, 어둠, 신성의 힘이 담긴 신념의 칼날을 만든다.
+      //  불의 칼날(cs_flameslash), 검은 에테르의 칼날(cs_getsuga 검게), 신성의 칼날(cs_getsuga 금빛 흰빛)이 차례로 앞으로 뻗음)
+      const T_DARK = 'grayscale(1) brightness(0.18) contrast(1.6)', T_HOLY = 'grayscale(1) sepia(0.6) saturate(2) brightness(1.7)';
+      [['cs_flameslash', null, 0.25], ['cs_getsuga', T_DARK, 0.5], ['cs_getsuga', T_HOLY, 0.78]].forEach(([id, tint, f], i) =>
+        addFx(id, p.x + ux * L * f, p.y + uy * L * f - 22, { ...o, scale: TILE * S.w / (id === 'cs_flameslash' ? 160 : 120), rot: ang, tint, delay: 0.06 + i * 0.12 }));
+      later(0.3, () => { G.shake = Math.max(G.shake || 0, 0.3); });
     }
     else if (S.draw === 'kazaana') { // (풍혈: 몸 앞에 검은 구멍(gx_holes)이 크게 열리고, 둘레 바람 고리(ca_wind 잿빛)가 안으로 졸아듦)
       const hx = p.x + ux * 14, hy = p.y + uy * 14 - 26;
