@@ -217,14 +217,15 @@ def grounds(src, gear, *argv):
             shown.save(os.path.join(work, zid + '_art_hi.png'))
             px = PX // HX
         if shown is art:
-            art.save(os.path.join(out, f'{zid}_base.webp'), 'WEBP', quality=78 if shown is art else fz.get('q_hi', 72), method=6)
+            # (무손실 2026-12-13: 손실 78은 APK 크기 때문 — 크기 한도 없음)
+            art.save(os.path.join(out, f'{zid}_base.webp'), 'WEBP', lossless=True, method=6, quality=100)
         else:  # (이계·심연 땅 픽셀 결 2026-11-30: 연의 픽셀 결, 무손실 — tools/ground_pixel.py)
             from ground_pixel import save_base
             save_base(shown, os.path.join(out, f'{zid}_base.webp'), zid)
         lm = light_map(raw, zid)
         # (빛의 세기는 알파로: 게임이 destination-out으로 어둠을 그 알파만큼 덜어 냄)
         z0 = Image.new('L', lm.size, 0)
-        Image.merge('RGBA', (z0, z0, z0, lm)).save(os.path.join(out, f'{zid}_light.webp'), 'WEBP', quality=80, alpha_quality=70, method=6)
+        Image.merge('RGBA', (z0, z0, z0, lm)).save(os.path.join(out, f'{zid}_light.webp'), 'WEBP', lossless=True, method=6, quality=100)  # (무손실 2026-12-13; 전엔 80/알파 70)
         lm.save(os.path.join(work, f'{zid}_light.png'))
         meta = {k: fz[k] for k in ('rooms', 'runes', 'gate', 'boss', 'seals', 'camp', 'lair', 'spots') if k in fz}
         for k, v in meta.items():  # 손으로 적은 자리는 열린 칸이어야 (문은 열릴 칸이라 예외)

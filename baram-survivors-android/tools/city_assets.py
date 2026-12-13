@@ -670,7 +670,8 @@ def grounds(src, gear, *argv):
             shown.save(os.path.join(work, zid + '_art_hi.png'))
             px = PX // HX
         if shown is art:
-            art.save(os.path.join(out, f'{zid}_base.webp'), 'WEBP', quality=g.get('q_hi' if shown is not art else 'q', 76), method=6)
+            # (무손실 2026-12-13: 손실 76은 APK 크기 때문 — 크기 한도 없음, 그래픽이 먼저)
+            art.save(os.path.join(out, f'{zid}_base.webp'), 'WEBP', lossless=True, method=6, quality=100)
         else:  # (이계·심연 땅 픽셀 결 2026-11-30: 연의 픽셀 결, 무손실 — tools/ground_pixel.py)
             from ground_pixel import save_base
             save_base(shown, os.path.join(out, f'{zid}_base.webp'), zid)
@@ -678,7 +679,7 @@ def grounds(src, gear, *argv):
         if lamps:
             lm = night_light(art, lamps, glows=neon_glows(g))
             z0 = Image.new('L', lm.size, 0)
-            Image.merge('RGBA', (z0, z0, z0, lm)).save(os.path.join(out, f'{zid}_light.webp'), 'WEBP', quality=80, alpha_quality=70, method=6)
+            Image.merge('RGBA', (z0, z0, z0, lm)).save(os.path.join(out, f'{zid}_light.webp'), 'WEBP', lossless=True, method=6, quality=100)
             lm.save(os.path.join(work, f'{zid}_light.png'))
             meta['light'] = LIGHT_K
             meta['lamps'] = len(lamps)
@@ -1008,7 +1009,7 @@ def overview(gear, tab, out_path=None):
     im = canvas.convert('RGB') if c['n'] is None else canvas.convert('RGB').quantize(c['n'], method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
     out_path = out_path or os.path.join(gear, c['root'], 'ui', tab + '.webp')
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    im.save(out_path, 'WEBP', quality=95, method=6)  # (화질 되살림 2026-12-05: 82는 APK 크기 때문, 섬 테와 빛 점선 둘레 얼룩)
+    im.save(out_path, 'WEBP', lossless=True, method=6, quality=100)  # (화질 되살림 2026-12-05: 82는 APK 크기 때문, 섬 테와 빛 점선 둘레 얼룩; 2026-12-13 95 손실도 그만, 무손실)
     print('map', tab, im.size, [p[0] for p in pins], os.path.getsize(out_path) // 1024, 'KB')
 
 

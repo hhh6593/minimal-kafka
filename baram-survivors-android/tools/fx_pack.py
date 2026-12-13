@@ -24,7 +24,7 @@ manifest; a little over one sheet pixel a drawn pixel); sheets not in the table 
 
 Run before webp_fx.py (it reads and writes the PNGs; webp_fx.py then converts them), and before
 fx_trim.py, which leaves packed sheets alone. Sheets read as WebP (a build already converted) are
-written back as WebP.
+written back as WebP (lossless).
 """
 import json
 import math
@@ -147,7 +147,9 @@ def main():
             at += [x, y, bw, bh]
         tmp = path + '.tmp'
         if is_webp:
-            sheet.save(tmp, 'WEBP', quality=90, alpha_quality=90, method=4)
+            # (무손실 2026-12-13, 사용자 "용량 더 커져도 상관없으니 그래픽 안깨지게": quality 90 손실로 다시 쓰면 이미 webp인
+            #  시트가 다시 묶일 때마다 한 세대씩 더 뭉개졌다 — 세대 손실)
+            sheet.save(tmp, 'WEBP', lossless=True, method=6, quality=100)
         else:
             sheet.save(tmp, 'PNG')
         os.replace(tmp, path)  # (a new file: never written through a link to another tree's copy)

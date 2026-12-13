@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Shrinks the build's effect sheets: each large fx/<id>.png becomes fx/<id>.webp (lossy, quality 90; the original
-바람의나라 captures "o_<id>" lossless).
+"""Shrinks the build's effect sheets: each large fx/<id>.png becomes fx/<id>.webp (lossless, since 2026-12-05 —
+once lossy quality 90; see below).
 
     webp_fx.py ASSETS_DIR
 

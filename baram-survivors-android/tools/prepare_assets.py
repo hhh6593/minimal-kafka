@@ -1073,14 +1073,15 @@ def main():
     # first map, its caves where the city has them.
     if town_src and os.path.isfile(os.path.join(town_src, "gungnae.png")):
         im = Image.open(os.path.join(town_src, "gungnae.png")).convert("RGB")
-        im.save(os.path.join(out, "ui", "gungnae.webp"), quality=90)
+        # (무손실 2026-12-13: quality 90 손실은 APK 크기 때문이었다 — 크기 한도 없음)
+        im.save(os.path.join(out, "ui", "gungnae.webp"), "WEBP", lossless=True, method=6, quality=100)
 
     # The world maps, for the hunting-ground picker.
     for name in ("world_1", "world_4"):
         p = os.path.join(src, "maps", "world", name + ".bmp")
         if os.path.isfile(p):
             im = Image.open(p).convert("RGB")
-            im.save(os.path.join(out, "ui", name + ".webp"), quality=82)
+            im.save(os.path.join(out, "ui", name + ".webp"), "WEBP", lossless=True, method=6, quality=100)  # (무손실 2026-12-13; 전엔 82)
             manifest["ui"][name] = {"w": im.width, "h": im.height}
 
     if avatar_src and os.path.isdir(avatar_src):
