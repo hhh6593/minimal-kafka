@@ -3049,6 +3049,15 @@ const GYEOK_CD_K = 0.6;
 
 /** 콜라보 숨은 무기의 전용 기술 (egg.js EGG_SIG): the shape from the hero toward the struck, its pictures along it, and every
  *  foe inside struck (보이는 것 = 맞는 것). line: len tiles ahead, w wide; cone: r tiles, ±60°; ring: r round the hero; target: r round the struck. */
+/** 풍혈 (미로쿠): 둘레의 졸개를 한 칸씩 영웅 쪽으로 끌어옴 (우두머리·쟁 대장·성문은 버팀). */
+function sigPull(es) {
+  const p = G.player;
+  for (const e of es) {
+    if (e.kind === 'boss' || e.kind === 'mini' || e.cmdr || e.gate || e.war) continue;
+    if (Math.max(Math.abs(e.tx - p.tx), Math.abs(e.ty - p.ty)) < 2) continue;
+    gyShove(e, Math.sign(p.tx - e.tx), Math.sign(p.ty - e.ty));
+  }
+}
 function fireSig(S, t) {
   const p = G.player, ang = Math.atan2(t.ty - p.ty, t.tx - p.tx), ux = Math.cos(ang), uy = Math.sin(ang);
   const inside = e => {
@@ -3197,7 +3206,28 @@ function fireSig(S, t) {
         addFx('k_ab_slash', p.x + Math.cos(q) * d, p.y + Math.sin(q) * d - 24, { ...o, scale: 0.5 + Math.random() * 0.7, rot: Math.random() * Math.PI * 2, tint: T_MOONS, delay: 0.1 + i * 0.04 }); }
       later(0.2, () => { G.shake = Math.max(G.shake || 0, 0.3); });
     }
-    else if (S.draw === 'blackflash') { addFx('k_cl_blood', t.x, t.y - 22, { ...o, scale: 1.4, tint: T_RED }); addFx('cs_black', t.x, t.y - 20, { ...o, scale: 0.7, delay: 0.1 }); }
+    else if (S.draw === 'chidori') { // (치도리: 손에 모인 푸른 번개 구슬(연 k_p_thunderbomb)을 쥐고 꿰뚫듯 달려듦 — 지나간 자리에 번개 가닥(k_l_thunder 푸르게), 끝자리에 번개 구체(k_md_storm))
+      const d = TILE * (S.dash || S.len), T_CHI = 'hue-rotate(185deg) saturate(1.8) brightness(1.2)';
+      addFx('k_p_thunderbomb', x0 + ux * 12, y0 - 24, { ...o, scale: 1.0 });
+      for (let i = 1; i <= 5; i++) addFx('k_l_thunder', x0 + ux * d * i / 6, y0 + uy * d * i / 6 - 22, { ...o, scale: 1.1, rot: ang, tint: T_CHI, delay: 0.03 * i });
+      addFx('k_p_thunderbomb', x0 + ux * d, y0 + uy * d - 24, { ...o, scale: 1.2, delay: 0.12 });
+      addFx('k_md_storm', x0 + ux * d, y0 + uy * d - 20, { ...o, scale: TILE * (S.endR || 1.5) * 2 / 110, delay: 0.16 });
+      later(0.18, () => { G.shake = Math.max(G.shake || 0, 0.35); });
+    }
+    else if (S.draw === 'soryuha') { // (창룡파: 앞 부채꼴에 보랏빛 번개 구체 셋(연 k_md_stormfrenzy)이 차례로 휘몰아치고, 가운데 번개 기둥 속 용(k_cl_thunder를 푸른 보랏빛으로))
+      const T_SOR = 'hue-rotate(200deg) saturate(1.4) brightness(1.1)';
+      [-0.45, 0, 0.45].forEach((da, i) => { const q = ang + da, f = 0.45 + i * 0.12;
+        addFx('k_md_stormfrenzy', p.x + Math.cos(q) * R * f, p.y + Math.sin(q) * R * f - 18, { ...o, scale: R * 0.8 / 150, delay: i * 0.12 }); });
+      addFx('k_cl_thunder', p.x + ux * R * 0.6, p.y + uy * R * 0.6 - 60, { ...o, scale: R * 0.9 / 187, tint: T_SOR, delay: 0.1 });
+      later(0.25, () => { G.shake = Math.max(G.shake || 0, 0.4); });
+    }
+    else if (S.draw === 'kazaana') { // (풍혈: 몸 앞에 검은 구멍(gx_holes)이 크게 열리고, 둘레 바람 고리(ca_wind 잿빛)가 안으로 졸아듦)
+      const hx = p.x + ux * 14, hy = p.y + uy * 14 - 26;
+      addFx('gx_holes', hx, hy, { ...o, scale: 1.4 });
+      addFx('gx_holes', hx, hy, { ...o, scale: 1.1, delay: 0.9 });
+      for (let i = 0; i < 4; i++) addFx('ca_wind', p.x, p.y - 20, { ...o, scale: R * 2 / 92 * (1 - i * 0.2), tint: 'grayscale(1) brightness(0.75)', alpha: 0.8, delay: i * 0.45 });
+    }
+    else if (S.draw === 'blackflash') {    else if (S.draw === 'blackflash') { addFx('k_cl_blood', t.x, t.y - 22, { ...o, scale: 1.4, tint: T_RED }); addFx('cs_black', t.x, t.y - 20, { ...o, scale: 0.7, delay: 0.1 }); }
     else if (S.draw === 'fuuma' && M.fx.o_r_swaefly) {
       addFx('cs_fuuma', p.x, p.y - 20, { ...o, scale: TILE * S.r * 2 / 150 });
       addFx('o_r_swaefly', p.x, p.y - 20, { ...o, scale: 1, tint: T_STEEL, mv: [ux * R, uy * R, 0.3] });
@@ -3210,6 +3240,7 @@ function fireSig(S, t) {
   // (나나미 시간외 노동: 사냥이 overtime초를 넘기면 피해 ×1.5 — 원작의 '시간외 근무로 주력이 오른다')
   const ot = S.overtime && G.t >= S.overtime ? 1.5 : 1;
   if (ot > 1 && !G.otSaid) { G.otSaid = true; G.bubble = { text: '지금부터는 시간외 근무다.', t: G.t }; }
+  if (S.pull) sigPull(hits);
   for (const e of hits) for (let i = 0; i < (S.hits || 1); i++) hurtEnemy(e, gyeokBase() * S.k * ot);
   G.procHitting = false;
   // (쏘는 것만이 아닌 전용기: buff 제 몸 강화, zone 발밑에 남아 따라오며 둘레를 연달아 침, dot 맞은 적에 붙어 타는 불꽃이나 독)
@@ -3226,6 +3257,7 @@ function fireSig(S, t) {
       if (G.dead) return;
       const q = G.player, hs = G.enemies.filter(e => e.m && e.hp > 0 && !e.ally && !(e.war && e.team === SIDE) && hypot(e.tx - q.tx, e.ty - q.ty) <= S.r);
       if (S.draw === 'compass') { if (i === 2) addFx('o_r_venomstar', q.x, q.y - 8, { must: true, anchor: 'mid', scale: TILE * S.r * 2 / 75, tint: 'sepia(1) hue-rotate(170deg) saturate(3.5) brightness(1.15)' }); hs.slice(0, 4).forEach((e, j) => addFx('k_mk_bung', e.x, e.y - 22, { must: true, scale: 0.8, delay: j * 0.05 })); }
+      if (S.pull) sigPull(hs);
       G.procHitting = true;
       for (const e of hs) hurtEnemy(e, gyeokBase() * S.k * 0.5);
       G.procHitting = false;

@@ -41,6 +41,10 @@ export const EGG_AURA = {
   nanami: { fx: 'k_mk_feint', k: 1.25, tint: 'sepia(1) saturate(3.5) hue-rotate(-8deg) brightness(1.1)', style: 'sharp', color: '230,200,120', mote: '255,236,170', core: '255,255,240' },   // 무딘 칼의 누런 칼바람
   yoriichi: { fx: 'g_china', k: 1.2, tint: 'hue-rotate(-12deg) saturate(1.5)', style: 'fire', color: '230,50,20', mote: '255,150,40', core: '255,230,170' },   // 일의 호흡: 붉은 해의 불꽃
   kokushibo: { fx: 'k_mk_feint', k: 1.3, tint: 'hue-rotate(80deg) saturate(1.6) brightness(0.9)', style: 'sharp', color: '120,50,170', mote: '210,170,255', core: '255,240,255' },   // 월의 호흡: 보랏빛 초승달 칼바람
+  // (2026-12-13 사용자 "콜라보템들도 더 추가": 사스케 쿠사나기, 셋쇼마루 투귀신, 미로쿠 석장)
+  sasuke: { fx: 'k_mk_feint', k: 1.25, tint: 'hue-rotate(185deg) saturate(1.6) brightness(1.15)', style: 'bolt', color: '90,170,255', mote: '200,235,255', core: '255,255,255' },   // 치도리의 푸른 번개
+  sesshomaru: { fx: 'o_w_heukaura', k: 0.5, style: 'bolt', color: '120,60,200', mote: '200,160,255', core: '250,240,255', dark: true },   // 투귀신의 사기: 보랏빛 번개
+  miroku: { fx: 'k_l_wind', k: 1.2, tint: 'grayscale(0.7) brightness(0.9)', style: 'wind', color: '120,130,150', mote: '210,220,235', core: '255,255,255' },   // 풍혈로 빨려드는 바람
   megumin: { fx: 'g_china', k: 1.15, tint: 'hue-rotate(-18deg) saturate(1.6)', style: 'fire', color: '230,40,30', mote: '255,150,90', core: '255,236,210' },    // 붉은 폭렬 마력
 };
 
@@ -73,6 +77,12 @@ export const EGG_SIG = {
   // 월의 호흡 십육의 형, 월홍 편할월: 앞 넓은 부채꼴에 큰 반달 셋, 그 사이를 크기도 방향도 제각각인 작은 초승달이 어지럽게 흩어져 벰
   moon: { name: '월의 호흡 십육의 형, 월홍 편할월', shape: 'cone', r: 3.8, k: 2.0, hits: 3, cd: 7, draw: 'moon', fx: [], shout: '월의 호흡.',
     wrap: { fx: 'k_l_halfmoon', k: 0.35, tint: 'hue-rotate(70deg) saturate(1.5)' } },
+  // 치도리: 손에 지지직 모인 푸른 번개를 쥐고 앞으로 꿰뚫듯 달려들어, 끝자리에서 번개가 터짐
+  chidori: { name: '치도리', shape: 'line', len: 6, w: 1.6, k: 4.0, cd: 6, dash: 5, endR: 1.8, draw: 'chidori', fx: [], shout: '치도리!' },
+  // 창룡파 (투귀신): 칼을 내리치면 보랏빛 번개 구체가 앞 부채꼴로 휘몰아치고, 번개 기둥 속 용이 솟음
+  soryuha: { name: '창룡파', shape: 'cone', r: 4.2, k: 2.4, hits: 2, cd: 8, draw: 'soryuha', fx: [], shout: '창룡파.' },
+  // 풍혈: 오른손의 염주를 풀면 손바닥의 검은 구멍이 둘레를 빨아들임 (졸개는 끌려오고, 2초 동안 연달아 침)
+  kazaana: { name: '풍혈', shape: 'ring', r: 4.0, k: 1.2, cd: 10, draw: 'kazaana', fx: [], shout: '풍혈!', pull: true, zone: { dur: 2, every: 0.5 } },
   fuuma: { name: '풍마수리검 회전 베기', shape: 'ring', r: 2.6, k: 2.8, cd: 5, draw: 'fuuma', fx: [] },
   tuna: { name: '참치 내려치기', shape: 'target', r: 1.4, k: 2.2, cd: 4, fx: [['k_mk_quake', 0.9, BLUE]], shout: '참치!' },
 };
@@ -133,6 +143,14 @@ export const EGG_COLLAB = [
     '"혈귀를 만 베면, 귀에 해 그림 패를 단 무사가 검게 물든 칼을 건넨다 하오. 쥐는 힘에 칼이 붉게 달고, 열세 번째 형은 해처럼 돈다지."'),
   collab('kokushibo', '코쿠시보의 허곡신거', '앵화월도9성', 'moon', 'power', { key: 'death', need: 60 },
     '"죽음이 두려워 예순 번 쓰러지고도 다시 일어난 자에게, 눈이 박힌 보랏빛 칼이 들러붙는다 하오. 휘두르면 작은 초승달이 어지럽게 흩날린다더군."'),
+  // 나루토 (사스케, 2026-12-13)
+  collab('sasuke', '쿠사나기의 검', '앵화월도9성', 'chidori', 'speed', { key: 'dash', need: 2000 },
+    '"이천 번 달려 나간 자의 손에는, 날밑 없는 곧은 칼이 거꾸로 쥐어진다지. 칼에 번개를 두르면 새 천 마리가 우는 소리가 난다더군."'),
+  // 이누야샤 (셋쇼마루, 미로쿠)
+  collab('sesshomaru', '투귀신', '앵화월도9성', 'soryuha', 'boss', { key: 'wolf', need: 5000 },
+    '"늑대와 개의 무리를 오천 벤 자에게, 귀신의 이빨로 벼린 칼이 제 발로 찾아온다 하오. 칼에서 보랏빛 사기가 넘쳐 용처럼 휘몰아친다지."'),
+  collab('miroku', '미로쿠의 석장', '앵화월도9성', 'kazaana', 'magnet', { key: 'alms', need: 108 },
+    '"거리의 거지에게 백여덟 번 베푼 자는, 고리 달린 법사의 지팡이를 얻는다지. 손바닥 구멍이 열리면 둘레를 모조리 빨아들인다나."'),
   // 이스터에그 (농담)
   collab('tuna', '냉동참치', '냉동다랑어', 'tuna', 'magnet', { key: 'meal', need: 77 },
     '"주막에서 일흔일곱 상을 비운 단골에게 주모가 꽁꽁 언 생선을 건넨다더군. 그걸로 때리면 아프다오."', { pow: T.tuna }),
