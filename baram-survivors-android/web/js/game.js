@@ -39,7 +39,7 @@ import {
   MATS, craftRecipe, STAR_MAX, starCost, CRAFTS, starMats, matCount, DRAGON_MAX, dragonName, craftPicture,
   RARITY, loadAbyssLoot, rollAbyssItem, taechoChance, CLASSIC_AXIS, TAECHO_EDGE, ABYSS_SWING, MELEE_WEAPON, ABYSS_TRAIL, ABYSS_FX_K,
   DRAGON_STEP, ABYSS_HUNT, JUJAK_AURA, WEAPON_FAMILY, familyOf, familyLine, DRAGON_LOOK, LOOK_FIX,
-  GEAR_OPT, PROCS, PROC_PICK, optIds, specialRank, MUSIN_SET, musinSetOf, JUDGE_EDGE, FINAL_ROLE, roleText, FINAL_SHIELD_ROLE, gyeokTier, NAME_ICONS, TOP_GYEOK_FX,
+  GEAR_OPT, PROCS, PROC_PICK, SPECIAL_PREFIX, optIds, specialRank, MUSIN_SET, musinSetOf, JUDGE_EDGE, FINAL_ROLE, roleText, FINAL_SHIELD_ROLE, gyeokTier, NAME_ICONS, TOP_GYEOK_FX,
   sinsuCount, SINSU_GATE, needsMet, needsName, AKMA_DROP, FAMILY_TINT, SINSU_TINT, HEAVEN_DRESS, HEAVEN_COST,
   BAEK_DRESS, BAEK_OWN_DRESS, BAEK_STEP, BAEK5_DRESS, BAEK5_STEP, BAEK_TOP, VISUAL_TIER, JUDGE_DARK, weaponVisual,
 } from './items.js';
@@ -2537,6 +2537,32 @@ function awakenRank(cls, sp, star) {
 const ARMOR_POWER_K = 0.5;
 /** 장비 다섯 부위 (한 곳에: 글로 여러 번 적던 것). */
 const EQ_KINDS = ['weapon', 'armor', 'shield', 'helmet', 'cape'];
+// ---- 출처 세트 (2차 개편 #81, 2026-12-13): 같은 사냥터나 같은 레이드에서 나온 진품을 둘 이상 입으면 세트 효과.
+// 사냥터 세트는 버티며 사냥하는 쪽(체력, 이동, 추격), 레이드 세트는 보스를 잡는 쪽(보스 피해, 방어, 호신강기).
+// 줄은 그 부위의 옵션 줄과 똑같이 센다 (STYLE 성향에도 들어간다). 사신수 무신 세트, 제작, 심연 장비는 따로.
+const SOURCE_SET = {
+  // (진품은 출처마다 무기, 갑옷, 방패 셋뿐: 방패 없는 직업도 두 부위로 온전한 효과, 방패 직업은 셋째로 한 줄 더)
+  hunt: { name: '사냥터', steps: [[2, ['life', 'speed'], 'hunter'], [3, ['life', 'speed', 'final'], 'hunter']] },
+  raid: { name: '레이드', steps: [[2, ['boss', 'guard'], 'barrier'], [3, ['boss', 'guard', 'final'], 'barrier']] },
+};
+const SET_LINE_TEXT = { life: '체력 +40', speed: '이동 +10%', final: '최종 피해 +5%', boss: '보스 피해 +25%', guard: '방어 +3' };
+/** The best 출처 세트 worn: { src, name, n, lines, proc, text } or null. */
+function sourceSetOf(cls, g) {
+  const by = {};
+  for (const k of EQ_KINDS) {
+    const sp = pieceSp(cls, g[k + 'Sp']);
+    if (!sp || sp.craft || sp.rarity || !sp.src) continue;
+    (by[sp.src] = by[sp.src] || { n: 0, raid: !!sp.raid }).n++;
+  }
+  let best = null;
+  for (const [src, v] of Object.entries(by)) if (v.n >= 2 && (!best || v.n > best.n)) best = { src, ...v };
+  if (!best) return null;
+  const S = SOURCE_SET[best.raid ? 'raid' : 'hunt'];
+  const step = S.steps.filter(x => best.n >= x[0]).pop();
+  const pre = (SPECIAL_PREFIX[best.src] || '').trim();
+  return { src: best.src, n: best.n, name: `${pre ? pre + ' ' : ''}${S.name} 세트 (${best.n}부위)`, lines: step[1], proc: step[2] || null,
+    text: step[1].map(o => SET_LINE_TEXT[o]).join(', ') + (step[2] ? `, ${PROCS[step[2]].name}` : '') };
+}
 /** 입은 장비의 공격력 줄 합 (무기 ×1, 다른 부위 × ARMOR_POWER_K). 전투력(weaponMult)과 실제 피해(applyGear)가 같이 씀
  *  (리팩토링 점검 2026-12-11: 반감이 전투력에만 들어가고 실제 피해엔 온전히 들어가, 전투력과 사냥 속 세기가 어긋났음). */
 function gearPowerLines(cls, g) {
@@ -2604,6 +2630,8 @@ function gearStyle(cls, g) {
   }
   const mset = musinSetOf(g);
   if (mset) for (const o of mset.lines) for (const w of Object.keys(n)) if (STYLE[w].lines.includes(o)) n[w]++;
+  const sset = sourceSetOf(cls, g);
+  if (sset) for (const o of sset.lines) for (const w of Object.keys(n)) if (STYLE[w].lines.includes(o)) n[w]++;
   for (const w of Object.keys(n)) n[w] = Math.min(STYLE.max, n[w]);
   n.balance = n.tank >= 1 && (n.dodge >= 1 || n.util >= 1) && n.strike >= 1 && /* (유틸이 회피의 기술 재사용 줄을 가져가 회피 대신도 셈) */ /* (추가 옵션 반 점 하나로는 아님) */ Math.max(n.tank, n.dodge, n.support) <= STYLE.balance.top;
   return n;
@@ -2861,10 +2889,13 @@ function applyGear() {
   // 사신수 무신 세트 (armory.js): 갑옷 and 기운 of one 신수 add their lines (and 현무's 호신강기).
   const mset = musinSetOf(g);
   if (mset) for (const o of mset.lines) bonus[o] = (bonus[o] || 0) + 1;
+  const sset = sourceSetOf(G.cls, g); // (출처 세트)
+  if (sset) for (const o of sset.lines) bonus[o] = (bonus[o] || 0) + 1;
   // The features of the pieces besides the weapon (items.js PROCS): each once, however many carry it.
   p.procs = new Set(EQ_KINDS.map(k => pieceSp(G.cls, g[k + 'Sp']) && pieceSp(G.cls, g[k + 'Sp']).proc).filter(Boolean));
   p.style = gearStyle(G.cls, g); // 장비 성향 (STYLE)
   if (mset && mset.proc) p.procs.add(mset.proc);
+  if (sset && sset.proc) p.procs.add(sset.proc);
   // 투구 adds health, 망토 guards (both only from today's crafted sets).
   const extra = k => (g[k] >= 0 || g[k + 'Sp'] ? Math.max(0, pow(k)) : 0);
   const cs = cardSet(), promo = promoOf(c), cb = costumeBonus(); // cb: 코디 수집
@@ -4744,6 +4775,7 @@ function showPieceTip(cls, kind, t, id) {
     for (const o of sp.addLines || []) lines.push(`<div class="o2">추가 옵션: ${o}</div>`);
     if (sp.gyeok && GYEOK[sp.gyeok]) lines.push(`<div class="gy">${gyeokText(sp.gyeok, cls.id)}</div>`);
     if (sp.ward) lines.push(`<div class="gy">${STATUS[sp.ward].name} 막기: ${STATUS[sp.ward].name}에 걸리지 않는다</div>`);
+    if (!sp.craft && !sp.rarity && sp.src) { const S = SOURCE_SET[sp.raid ? 'raid' : 'hunt'], st = S.steps[0]; lines.push(`<div class="pr">세트: ${(SPECIAL_PREFIX[sp.src] || '').trim()} 진품 2부위면 ${st[1].map(o => SET_LINE_TEXT[o]).join(', ')}, ${PROCS[st[2]].name} (3부위면 최종 피해 +5% 더)</div>`); }
     if (sp.craft && sp.craft.set && MUSIN_SET[sp.craft.set]) lines.push(`<div class="pr">세트: ${MUSIN_SET[sp.craft.set].name} (${MUSIN_SET[sp.craft.set].when || '같은 신수의 갑옷 + 기운'}): ${MUSIN_SET[sp.craft.set].text}</div>`);
   }
   el.hidden = false;
@@ -4773,6 +4805,8 @@ function wornGyeok(cls, g) {
   }
   const mset = musinSetOf(g);
   if (mset) lines.push(`<b>세트: ${mset.name}</b>: ${mset.text}`);
+  const sset = sourceSetOf(cls, g);
+  if (sset) lines.push(`<b>세트: ${sset.name}</b>: ${sset.text}`);
   if (!g.weaponSp && g.weapon === dragonTier(cls)) {
     const step = starOf(cls, `weapon:${g.weapon}`), dg = dragonGyeok(cls.id, step);
     lines.push(`${dg.name}: 타격 시 ${Math.round(dg.chance * 100)}%, 고정 피해${dg.st ? ', 저주' : ''}${dg.cdCut ? `, 핵심 기술 재사용 -${dg.cdCut * 100}%` : ''}`);

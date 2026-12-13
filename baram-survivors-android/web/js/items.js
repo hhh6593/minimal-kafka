@@ -95,6 +95,7 @@ SOURCES.forEach((src, n) => KINDS.forEach((kind, k) => {
   SPECIALS.push({ id: `${src.id}:${kind}`, src: src.id, srcName: src.raid ? `${src.name} 레이드` : src.name, raid: src.raid,
     kind, opt: OPTIONS[(n * 3 + k) % OPTIONS.length], rank: src.i, gyeok: gy, ward: kind === 'shield' && sg ? sg.st : null });
 }));
+export const SPECIAL_PREFIX = PREFIX; // (game.js 출처 세트 이름)
 export const SPECIAL = Object.fromEntries(SPECIALS.map(s => [s.id, s]));
 // 보스 진품의 제 모습 (splook.js SP_LOOK): 연의 장비 하나를 바탕으로 (base: 그림과 입은 모습, lookName: 이름), 그림이 모자란 칸은
 // 그 장비를 색 바꿔 (tint: SP_TINT의 몇 번째, 이름 앞에 그 색 이름). 한 직업의 도감 안에서 서로 다른 장비가 같은 그림을 쓰지 않게. id는 그대로.
