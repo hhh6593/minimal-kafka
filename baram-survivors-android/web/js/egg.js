@@ -45,6 +45,10 @@ export const EGG_AURA = {
   sasuke: { fx: 'k_mk_feint', k: 1.25, tint: 'hue-rotate(185deg) saturate(1.6) brightness(1.15)', style: 'bolt', color: '90,170,255', mote: '200,235,255', core: '255,255,255' },   // 치도리의 푸른 번개
   sesshomaru: { fx: 'o_w_heukaura', k: 0.5, style: 'bolt', color: '120,60,200', mote: '200,160,255', core: '250,240,255', dark: true },   // 투귀신의 사기: 보랏빛 번개
   miroku: { fx: 'k_l_wind', k: 1.2, tint: 'grayscale(0.7) brightness(0.9)', style: 'wind', color: '120,130,150', mote: '210,220,235', core: '255,255,255' },   // 풍혈로 빨려드는 바람
+  // (2026-12-13 사용자 "화산귀환같은 레퍼런스로 썻던 웹툰들 콜라보도 괜찮을듯")
+  cheongmyeong: { fx: 'k_l_wind', k: 1.2, tint: 'hue-rotate(110deg) saturate(1.4) brightness(1.2)', style: 'wind', color: '255,150,190', mote: '255,214,230', core: '255,250,252' },   // 화산의 매화 향
+  jinwoo: { fx: 'o_w_heukaura', k: 0.55, style: 'fire', color: '50,20,90', mote: '150,90,240', core: '20,6,40', dark: true },   // 그림자 군주의 검보랏빛 기운
+  dokja: { fx: 'k_mk_feint', k: 1.25, tint: 'grayscale(1) brightness(1.3)', style: 'sharp', color: '200,206,220', mote: '245,248,255', core: '255,255,255' },   // 부러지지 않는 칼날의 흰 바람
   megumin: { fx: 'g_china', k: 1.15, tint: 'hue-rotate(-18deg) saturate(1.6)', style: 'fire', color: '230,40,30', mote: '255,150,90', core: '255,236,210' },    // 붉은 폭렬 마력
 };
 
@@ -83,6 +87,13 @@ export const EGG_SIG = {
   soryuha: { name: '창룡파', shape: 'cone', r: 4.2, k: 2.4, hits: 2, cd: 8, draw: 'soryuha', fx: [], shout: '창룡파.' },
   // 풍혈: 오른손의 염주를 풀면 손바닥의 검은 구멍이 둘레를 빨아들임 (졸개는 끌려오고, 2초 동안 연달아 침)
   kazaana: { name: '풍혈', shape: 'ring', r: 4.0, k: 1.2, cd: 10, draw: 'kazaana', fx: [], shout: '풍혈!', pull: true, zone: { dur: 2, every: 0.5 } },
+  // 이십사수매화검법 (화산귀환 청명): 앞 부채꼴 가득 매화가 피어나듯 베어, 맞은 자리마다 붉은 매화 송이
+  maehwa: { name: '이십사수매화검법', shape: 'cone', r: 3.6, k: 1.8, hits: 3, cd: 7, draw: 'maehwa', fx: [], shout: '매화가 핀다.' },
+  // 그림자 추출 (나 혼자만 레벨업 성진우): 발밑 그림자가 둘레로 번지고 적 발밑에서 그림자가 솟음, 뒤로 8초 동안 힘 +30%
+  arise: { name: '그림자 추출', shape: 'ring', r: 3.2, k: 2.0, hits: 2, cd: 9, draw: 'arise', fx: [], shout: '일어나라.',
+    buff: { kind: 'power', k: 0.3, dur: 8, say: '그림자들이 뒤를 따른다.' } },
+  // 부러지지 않는 신념 (전지적 독자 시점 김독자): 곧게 두 번 베어 흰 칼바람이 앞으로 뻗음
+  faith: { name: '부러지지 않는 신념', shape: 'line', len: 6, w: 2.2, k: 2.2, hits: 2, cd: 7, draw: 'faith', fx: [], shout: '이 이야기의 결말은 내가 안다.' },
   fuuma: { name: '풍마수리검 회전 베기', shape: 'ring', r: 2.6, k: 2.8, cd: 5, draw: 'fuuma', fx: [] },
   tuna: { name: '참치 내려치기', shape: 'target', r: 1.4, k: 2.2, cd: 4, fx: [['k_mk_quake', 0.9, BLUE]], shout: '참치!' },
 };
@@ -151,6 +162,13 @@ export const EGG_COLLAB = [
     '"늑대와 개의 무리를 오천 벤 자에게, 귀신의 이빨로 벼린 칼이 제 발로 찾아온다 하오. 칼에서 보랏빛 사기가 넘쳐 용처럼 휘몰아친다지."'),
   collab('miroku', '미로쿠의 석장', '앵화월도9성', 'kazaana', 'magnet', { key: 'alms', need: 108 },
     '"거리의 거지에게 백여덟 번 베푼 자는, 고리 달린 법사의 지팡이를 얻는다지. 손바닥 구멍이 열리면 둘레를 모조리 빨아들인다나."'),
+  // 웹툰 (2026-12-13 사용자 "화산귀환같은 레퍼런스로 썻던 웹툰들 콜라보도")
+  collab('cheongmyeong', '청명의 매화검', '앵화월도9성', 'maehwa', 'power', { key: 'death', need: 100 },
+    '"백 번 쓰러지고도 돌아온 자의 손에, 매화 향이 밴 곧은 칼이 쥐어진다 하오. 백 년 만에 돌아온 검존이 쓰던 칼이라지. 휘두르면 매화가 핀다더군."'),
+  collab('jinwoo', '카사카의 독니', '앵화월도9성', 'arise', 'haste', { key: 'clear', need: 300 },
+    '"사냥터를 삼백 번 홀로 끝까지 마친 사냥꾼에게, 독사의 송곳니로 벼린 단검이 온다지. 쓰러진 것들의 그림자가 그 사냥꾼을 따라 일어선다나."'),
+  collab('dokja', '부러지지 않는 신념', '앵화월도9성', 'faith', 'guard', { key: 'ult', need: 1000 },
+    '"필살기를 천 번 쓴 자는 이야기의 결말을 안다 하오. 그런 자에게만 결코 부러지지 않는 검은 칼이 맡겨진다지."'),
   // 이스터에그 (농담)
   collab('tuna', '냉동참치', '냉동다랑어', 'tuna', 'magnet', { key: 'meal', need: 77 },
     '"주막에서 일흔일곱 상을 비운 단골에게 주모가 꽁꽁 언 생선을 건넨다더군. 그걸로 때리면 아프다오."', { pow: T.tuna }),

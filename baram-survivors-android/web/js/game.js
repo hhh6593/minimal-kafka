@@ -3206,20 +3206,41 @@ function fireSig(S, t) {
         addFx('k_ab_slash', p.x + Math.cos(q) * d, p.y + Math.sin(q) * d - 24, { ...o, scale: 0.5 + Math.random() * 0.7, rot: Math.random() * Math.PI * 2, tint: T_MOONS, delay: 0.1 + i * 0.04 }); }
       later(0.2, () => { G.shake = Math.max(G.shake || 0, 0.3); });
     }
-    else if (S.draw === 'chidori') { // (치도리: 손에 모인 푸른 번개 구슬(연 k_p_thunderbomb)을 쥐고 꿰뚫듯 달려듦 — 지나간 자리에 번개 가닥(k_l_thunder 푸르게), 끝자리에 번개 구체(k_md_storm))
-      const d = TILE * (S.dash || S.len), T_CHI = 'hue-rotate(185deg) saturate(1.8) brightness(1.2)';
-      addFx('k_p_thunderbomb', x0 + ux * 12, y0 - 24, { ...o, scale: 1.0 });
-      for (let i = 1; i <= 5; i++) addFx('k_l_thunder', x0 + ux * d * i / 6, y0 + uy * d * i / 6 - 22, { ...o, scale: 1.1, rot: ang, tint: T_CHI, delay: 0.03 * i });
-      addFx('k_p_thunderbomb', x0 + ux * d, y0 + uy * d - 24, { ...o, scale: 1.2, delay: 0.12 });
-      addFx('k_md_storm', x0 + ux * d, y0 + uy * d - 20, { ...o, scale: TILE * (S.endR || 1.5) * 2 / 110, delay: 0.16 });
-      later(0.18, () => { G.shake = Math.max(G.shake || 0, 0.35); });
+    else if (S.draw === 'chidori') { // (치도리: 손에 푸른 번쩍임(cs_punch)이 모이고, 달려든 길을 따라 번개 줄기(cs_thunder 푸르게), 끝자리에 내리꽂는 번개(cs_bolthit)와 지지직 고리(ca_bluefire))
+      // (다른 기술이 쓰지 않는 그림만: 2026-12-13 기술마다 그림을 나눠 쓰지 않는 원칙)
+      const d = TILE * (S.dash || S.len), T_CHI = 'hue-rotate(185deg) saturate(1.8) brightness(1.2)', ex = x0 + ux * d, ey = y0 + uy * d;
+      addFx('cs_punch', x0 + ux * 12, y0 - 24, { ...o, scale: 1.3 });
+      addFx('cs_thunder', x0 + ux * d / 2, y0 + uy * d / 2 - 22, { ...o, scale: d / 200, rot: ang, tint: T_CHI });
+      addFx('cs_thunder', x0 + ux * d / 2, y0 + uy * d / 2 - 22, { ...o, scale: d / 200 * 0.8, rot: ang, tint: T_CHI, delay: 0.1, flip: true });
+      addFx('cs_bolthit', ex, ey - 40, { ...o, scale: 1.0, tint: T_CHI, delay: 0.1 });
+      addFx('ca_bluefire', ex, ey - 16, { ...o, scale: TILE * (S.endR || 1.5) * 2 / 88, delay: 0.12 });
+      addFx('cs_punch', ex, ey - 24, { ...o, scale: 1.8, delay: 0.12 });
+      later(0.16, () => { G.shake = Math.max(G.shake || 0, 0.35); });
     }
-    else if (S.draw === 'soryuha') { // (창룡파: 앞 부채꼴에 보랏빛 번개 구체 셋(연 k_md_stormfrenzy)이 차례로 휘몰아치고, 가운데 번개 기둥 속 용(k_cl_thunder를 푸른 보랏빛으로))
-      const T_SOR = 'hue-rotate(200deg) saturate(1.4) brightness(1.1)';
-      [-0.45, 0, 0.45].forEach((da, i) => { const q = ang + da, f = 0.45 + i * 0.12;
-        addFx('k_md_stormfrenzy', p.x + Math.cos(q) * R * f, p.y + Math.sin(q) * R * f - 18, { ...o, scale: R * 0.8 / 150, delay: i * 0.12 }); });
-      addFx('k_cl_thunder', p.x + ux * R * 0.6, p.y + uy * R * 0.6 - 60, { ...o, scale: R * 0.9 / 187, tint: T_SOR, delay: 0.1 });
+    else if (S.draw === 'soryuha') { // (창룡파: 칼에서 보랏빛 사기의 호(gx_arcs)가 용처럼 앞 부채꼴로 휘몰아치고, 맞은 자리마다 번개(cs_bolthit 보랏빛), 둘레에 검붉은 가시 고리(ca_dark))
+      const T_SOR = 'hue-rotate(250deg) saturate(1.3) brightness(1.15)';
+      [-0.5, -0.17, 0.17, 0.5].forEach((da, i) => { const q = ang + da, f = 0.4 + (i % 2) * 0.25;
+        addFx('gx_arcs', p.x + Math.cos(q) * R * f, p.y + Math.sin(q) * R * f - 22, { ...o, scale: R * 0.75 / 147, rot: q, delay: i * 0.07 }); });
+      addFx('ca_dark', p.x, p.y - 18, { ...o, scale: 1.4, tint: 'hue-rotate(250deg) saturate(1.2)' });
+      for (const e of hits.slice(0, 5)) addFx('cs_bolthit', e.x, e.y - 40, { ...o, scale: 0.9, tint: T_SOR, delay: 0.2 + Math.random() * 0.15 });
       later(0.25, () => { G.shake = Math.max(G.shake || 0, 0.4); });
+    }
+    else if (S.draw === 'maehwa') { // (이십사수매화검법: 앞 부채꼴 곳곳에 연분홍 매화 송이(cs_sting 분홍빛)가 차례로 피고, 맞은 자리마다 붉은 꽃잎 고리(ca_crimson 분홍빛))
+      const T_PLUM = 'hue-rotate(40deg) saturate(1.6) brightness(1.25)', T_PLUMR = 'hue-rotate(-20deg) saturate(1.3) brightness(1.2)';
+      for (let i = 0; i < 24; i++) { const q = ang + (Math.random() - 0.5) * 2.1, d = R * (0.25 + Math.random() * 0.75);
+        addFx('cs_sting', p.x + Math.cos(q) * d, p.y + Math.sin(q) * d - 22, { ...o, scale: 0.55 + Math.random() * 0.6, tint: T_PLUM, delay: i * 0.03 }); }
+      for (const e of hits.slice(0, 6)) addFx('ca_crimson', e.x, e.y - 18, { ...o, scale: 0.8, tint: T_PLUMR, delay: 0.3 });
+    }
+    else if (S.draw === 'arise') { // (그림자 추출: 발밑에 검보랏빛 소용돌이(ca_moon)가 둘레로 번지고, 맞은 적 발밑마다 그림자 가시(ca_sharp 검보랏빛)가 솟음)
+      const T_SHD = 'grayscale(1) sepia(1) hue-rotate(220deg) saturate(3) brightness(0.55)';
+      addFx('ca_moon', p.x, p.y - 8, { ...o, scale: R * 2 / 92, tint: T_SHD, alpha: 0.9 });
+      for (const e of hits.slice(0, 8)) addFx('ca_sharp', e.x, e.y - 12, { ...o, scale: 0.75, tint: T_SHD, delay: 0.25 + Math.random() * 0.2 });
+    }
+    else if (S.draw === 'faith') { // (부러지지 않는 신념: 흰 초승달 칼바람 둘(cs_getsuga 흰빛)이 앞으로 겹쳐 뻗고, 몸 둘레에 흰 고리(ca_steel))
+      const T_FAITH = 'grayscale(1) brightness(1.6)';
+      addFx('ca_steel', p.x, p.y - 18, { ...o, scale: 0.9, alpha: 0.75 });
+      [0.3, 0.65].forEach((f, i) => addFx('cs_getsuga', p.x + ux * L * f, p.y + uy * L * f - 22, { ...o, scale: TILE * S.w / 120, rot: ang, tint: T_FAITH, delay: 0.08 + i * 0.12 }));
+      later(0.2, () => { G.shake = Math.max(G.shake || 0, 0.3); });
     }
     else if (S.draw === 'kazaana') { // (풍혈: 몸 앞에 검은 구멍(gx_holes)이 크게 열리고, 둘레 바람 고리(ca_wind 잿빛)가 안으로 졸아듦)
       const hx = p.x + ux * 14, hy = p.y + uy * 14 - 26;
