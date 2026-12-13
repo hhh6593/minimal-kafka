@@ -57,6 +57,9 @@ WARS = {
     # 무한장 (2026-12-06): 국내성 무한장의 싸움방, 연의 중앙무한장(chip_kow_guknesung_infinite6) — 사신수 넷이 모서리에 선 방, 바닥 가운데
     # 주작 문양, 위아래의 붉은 단과 푸른 단. 북쪽 벽 가운데의 문(@WARP_2025)이 무한장 로비로 나가는 길(war.js MUHAN.out).
     'muhan_mid': ('Maps_1001.unity3d', 'chip_kow_guknesung_infinite6', (7, 6, 40, 39)),
+    # 콜로세움 (2026-12-13 사용자 "콜로세움은 새로운 전장맵"): 연의 고구려 무한장 큰 방(kow_goguryeo_infinite_large_01) — 물 위에 높이 선
+    # 돌 단, 사방으로 다리, 가운데 붉은 십자 문양. 콜로세움·지역 챔피언전의 1:1 (war.js ARENAS.colo).
+    'colo': ('Maps_6501.unity3d', 'kow_goguryeo_infinite_large_01', (0, 0, 63, 54)),
 }
 # The world-boss arenas used before (FLOOR_OPEN's rule is theirs).
 OLD_ARENAS = {

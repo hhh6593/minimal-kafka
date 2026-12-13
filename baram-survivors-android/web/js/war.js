@@ -327,6 +327,7 @@ export function initWar(api) {
   // 무한장 (tests): into the fight room now (from anywhere), in or out of the fight, how it stands
   window.__muhanRoom = (cls, town) => startMuhan(typeof cls === 'number' ? A.CLASSES[cls] : cls || A.chosenClass() || A.CLASSES[0], { town });
   window.__muhanJoin = (on = true) => muhanJoin(on);
+  window.__muhanDuel = (cls, foe, name = '상대', label = '시험', o = {}) => startMuhan(typeof cls === 'number' ? A.CLASSES[cls] : cls, { duel: { foe, name, label, ...o } }); // test: a 1:1 of the tournament
   window.__muhanFight = () => { const W = A.G() && A.G().war; return W && W.muhan ? { joined: W.joined, run: { ...W.run }, dead: A.G().dead, hp: Math.round(A.G().player.hp), maxHp: Math.round(A.G().player.maxHp),
     hero: [A.G().player.tx, A.G().player.ty], heroCp: W.heroCp, refCp: W.refCp, roomCp: Math.round(W.roomCp), U: W.U, refHp: W.refHp, cutK: W.cutK || 1, watchers: W.mhWatch.filter(w => !w.out).length, stat: JSON.parse(JSON.stringify(W.mhStat)), heroDot: W.heroDot ? W.heroDot.kind : null,
     fighters: W.bodies.map(b => ({ name: b.name, cls: b.cls && b.cls.id, style: b.mhStyle, hidden: b.hidden > A.G().t, leave: !!b.mhLeave, cpAsk: b.cpAsk, pw: +(b.pw || 0).toFixed(2), tier: b.tier, cp: b.cp, hp: Math.round(b.hp), maxHp: Math.round(b.maxHp), dead: b.dead, at: [b.tx, b.ty], target: b.target ? (b.target.hero ? 'hero' : b.target.name) : null })) } : null; };
@@ -1272,7 +1273,7 @@ export const War = {
     return true;
   },
   muhan: () => { const W = A.G() && A.G().war; return W && W.muhan ? W : null; },
-  muhanOut: () => { const W = A.G() && A.G().war; return W && W.muhan ? [(MUHAN.out[0] + 0.5) * TILE, (MUHAN.out[1] + 1) * TILE - 2] : null; },
+  muhanOut: () => { const W = A.G() && A.G().war; return W && W.muhan && !MA.noDoor ? [(MA.out[0] + 0.5) * TILE, (MA.out[1] + 1) * TILE - 2] : null; },
   /**
    * The ground the hero is holding, if it stands on one: a 거점's circle, the cart's ring (pushing
    * or stopping it), a watch post not yet ours. game.js keeps the hero's leaps inside it (warHold).
@@ -3853,6 +3854,8 @@ function pkFall(W, f, by) {
     if (f === D.foe) pkDuelEnd(W, by === h ? 'win' : 'void');
     else if (f.hero) pkDuelEnd(W, by === D.foe ? 'lose' : 'void');
   }
+  // 고수 사냥조 (jaengParty): one of the party felled by the hero
+  if (ok && by.hero && f.hparty && W.t < f.hparty) { f.hparty = 0; pkGold(W, '사냥조 격퇴', PARTY.gold); pkLive(W, `사냥조 ${f.name} 격퇴`, '#ffd860'); }
   // 현상금 회수: a streak of five or more ended
   if (ok && fs >= PK.bounty) {
     k *= PK.shutK;
@@ -10291,6 +10294,7 @@ function jaengCall(W, team, kind, lines) {
 /** Every second: the phases, the seals, the points, the comeback, the boss's threat cooling. */
 function jaengTick(W, dt) {
   const G = A.G();
+  jaengParty(W);
   const old = W.jphase;
   if (W.jphase === 'gather' && W.t >= JAENG.gather) W.jphase = 'seal';
   if (W.jphase === 'boss' && W.t >= JAENG.rage) W.jphase = 'rage';
@@ -10776,6 +10780,31 @@ function thinkJaeng(W, b) {
  * turned a blade near the boss now and then: the hero was struck 0~400 times in a 「쟁」 against the others' 2~3천
  * and fell 0~1 times, hiding among the boss's crowd (balance runs).
  */
+// 고수 사냥조 (2026-12-13 사용자 "8만 캐릭으로 여전히 안죽음"): measured, an 8.8만 hero in a 「쟁」 of 6~6.7만 guilds fell once in three
+// minutes, its life 84~88% on average, 1~3 foes near it (heroHunt asks only those within 10 tiles). Now a hero over the field
+// (heroCp / fieldCp ≥ PARTY.over) is hunted as a server's 랭커 is: every PARTY.every s one guild sends its strongest PARTY.n (more
+// the further over: +1 a PARTY.step of the gap, at most PARTY.max) across the field after it for PARTY.sec s, called out
+// in the chat and over the screen; felling one of them is worth PARTY.gold. At or under the field: none.
+const PARTY = { over: 1.1, every: 45, first: 35, sec: 26, n: 3, step: 0.2, max: 5, gold: 120 };
+function jaengParty(W) {
+  const G = A.G(), h = W.hero;
+  if (W.aiOnly || G.dead || W.t < (W.partyAt ??= PARTY.first) || !(W.fieldCp > 0)) return;
+  W.partyAt = W.t + PARTY.every;
+  const gap = W.heroCp / W.fieldCp;
+  if (gap < PARTY.over) return;
+  const teams = W.teamIds.filter(t => t !== 0 && W.alive[t].length >= 3);
+  if (!teams.length) return;
+  const t = teams[(W.partyN = (W.partyN || 0) + 1) % teams.length];
+  const n = Math.min(PARTY.max, PARTY.n + Math.floor((gap - PARTY.over) / PARTY.step));
+  const pool = W.alive[t].filter(b => b.cls && b.role !== 'healer' && !b.dead).sort((a, c) => (c.cp || 0) - (a.cp || 0)).slice(0, n);
+  if (pool.length < 2) return;
+  for (const b of pool) b.hparty = W.t + PARTY.sec;
+  const lead = pool[0];
+  A.banner(`${gname(W, t)} 사냥조가 나를 노린다!`);
+  A.say(`[쟁] ${gname(W, t)}의 ${lead.name} 외 ${pool.length - 1}명이 사냥조를 꾸려 나를 쫓습니다. 하나 쓰러뜨릴 때마다 ${PARTY.gold}전.`, 'warn');
+  lead.bubble = { text: pick([`${heroCallP(W)} 잡으러 간다`, '랭커 사냥 간다 따라와', `${heroCallP(W)} 어디 있냐`, '오늘은 저놈부터 눕힌다']), t: G.t };
+  if (W.diag) W.diag.party = (W.diag.party || 0) + 1;
+}
 function heroHunt(W, b) {
   const G = A.G(), h = W.hero;
   if (b.team === 0 || b.role === 'healer' || b.state === 'retreat' || G.dead || W.aiOnly || W.t < JAENG.gather || inCamp(W, h) || unseenHid(h)) return false;
@@ -10783,6 +10812,8 @@ function heroHunt(W, b) {
   if (b.pkDuel === h) { b.target = h; b.tWhy = 'duel'; b.retargetT = G.t + 2; return true; }
   if (h.pkDuel) return false;
   if (b.revenge === h && W.t < (b.revengeUntil || 0) && d2(b, h) <= (b.revengeR || PLAY_STYLE.revengeR)) { b.target = h; b.tWhy = 'revenge'; b.retargetT = G.t + 3; return true; }
+  // (고수 사냥조, jaengParty: across the field after it while the party lasts)
+  if (b.hparty && W.t < b.hparty) { b.target = h; b.tWhy = 'hunt'; b.retargetT = G.t + 2; if (d2(b, h) > b.kit.range + 0.5) b.dest = [h.tx, h.ty]; return true; }
   if (b.target === h && b.tWhy === 'hunt' && G.t < (b.retargetT || 0) && d2(b, h) <= 12) return true;
   if (d2(b, h) > 10 || G.t < (b.huntAskT || 0)) return false;
   b.huntAskT = G.t + 1.5;
@@ -14223,12 +14254,26 @@ const MUHAN_STEALTH = { rogue: 'r_stealth', dokkaebi: 'dk_hat' };
 const MUHAN_DOT = { mage: ['m_poison', 'poison', '중독'], archer: ['a_firewall', 'burn', '화상'] };
 // 설치형's field: its class's own spell (궁사 화염장벽, 도사 지뢰진, 마도사 마령소환)
 const MUHAN_ZONE = { archer: 'a_firewall', poet: 'p_jiroe', magus: 'md_spirit' };
+// 대회 1:1 (W.duel): 섞인 방에서만 뜻이 있는 방식은 정면 승부로 (plain), 근접 직업은 광전사로 (melee)
+const DUEL = { plain: ['vulture', 'survivor', 'hitrun', 'avenger'], melee: ['warrior', 'monk', 'lancer', 'rogue', 'dokkaebi', 'reaper'] };
 const MUHAN_STYLE_ROLE = { tank: 'tank', snipe: 'dps', zoner: 'dps', dot: 'dps', ambush: 'dps', berserk: 'dps', hitrun: 'dps', vulture: 'dps', survivor: 'dps', avenger: 'dps' };
 // The watchers' places: along the room's walls, the north door's way kept clear.
 const MUHAN_SEATS = [];
 for (const c of [4, 5, 6, 7, 8, 12, 13, 14, 15, 16, 17]) MUHAN_SEATS.push([c, 2]);
 for (let r = 6; r <= 15; r += 1.5) MUHAN_SEATS.push([1, Math.round(r)], [20, Math.round(r)]);
 for (const c of [4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17]) MUHAN_SEATS.push([c, 19]);
+// 결투장 (2026-12-13 사용자 "콜로세움은 새로운 전장맵이나 콜로세움 맵"): the 1:1s of the 콜로세움 and the 지역 챔피언전 on 연's own
+// 고구려 무한장 큰 방 (kow_goguryeo_infinite_large_01, tools/yeon_war.py 'colo'): a high stone stage over the water, bridges
+// on its four sides, the red cross and its 문양 in the middle — the ring inside its low walls, the crowd on the walkway round it
+// (seated from the start and kept: no one walks in through the walls), no door to leave by (나가기 only). The 중앙무한장 keeps its own.
+const COLO_SEATS = [];
+for (const r of [11, 12, 13, 14, 15, 19, 20, 21, 22, 23]) COLO_SEATS.push([8, r], [9, r], [31, r], [32, r]);
+for (let c = 10; c <= 32; c++) if (c < 18 || c > 23) COLO_SEATS.push([c, 8], [c, 26]);
+const ARENAS = {
+  muhan_mid: { map: 'muhan_mid', name: '중앙무한장', out: MUHAN.out, enter: MUHAN.enter, mid: MUHAN.mid, seats: MUHAN_SEATS, inAt: MUHAN_IN, heroAt: [10, 8], foeAt: [10, 14] },
+  colo: { map: 'colo', name: '콜로세움', out: [20, 26], enter: [20, 12], mid: [20, 16], seats: COLO_SEATS, inAt: [[20, 20]], heroAt: [20, 12], foeAt: [20, 21], noDoor: true },
+};
+let MA = ARENAS.muhan_mid; // (the room now: startMuhan)
 const MUHAN_CHEER = {
   idle: ['누가 이기나 보자', '오 잘 싸운다', '한 방 더!', '와 저걸 피하네', '나도 한판 할까', '구경 왔어요', '저 사람 세다', '오늘 무한장 사람 많네', '명예 등급 올려야 하는데', '저 칭호 멋있다'],
   ambush: ['방금 암습 봤어?', '어디서 나타난 거야', '투명 쓰는 애 조심해', '뒤에서 찔렀네'],
@@ -14270,7 +14315,8 @@ function muhanRatio() {
 }
 
 async function startMuhan(cls, opts = {}) {
-  const def = { id: MUHAN.map, map: MUHAN.map, name: '중앙무한장', title: '난투', mode: 'muhan', time: 1e9 };
+  MA = (opts.duel && ARENAS[opts.duel.arena]) || ARENAS.muhan_mid;
+  const def = { id: MA.map, map: MA.map, name: MA.name, title: '난투', mode: 'muhan', time: 1e9 };
   const map = fieldOf(def), pre = fieldPre(def);
   if (!map) return false;
   A.setChosenClass(cls);
@@ -14337,17 +14383,17 @@ function muhanSetup() {
     stats: blankStats(), hitBy: new Map(), m: { h: 46 }, scale: 1, aliveT: 0,
   };
   W.hero.squad = { id: 0, team: 0, members: [W.hero], order: null, leader: null, target: null };
-  heroTo(...MUHAN.enter);
+  heroTo(...MA.enter);
   for (let t = 1; t < ids.length; t++) {
-    const sq = { id: t, team: t, name: '', members: [], leader: null, order: { kind: 'hold', x: MUHAN.mid[0], y: MUHAN.mid[1], face: [0, 0] }, target: null, said: -9, focusT: 0 };
+    const sq = { id: t, team: t, name: '', members: [], leader: null, order: { kind: 'hold', x: MA.mid[0], y: MA.mid[1], face: [0, 0] }, target: null, said: -9, focusT: 0 };
     W.squads.push(sq);
     W.teams[t].squads.push(sq);
-    muhanFighter(W, t, sq, duel ? A.mhsDuel.foeAt : MUHAN_IN[(t * 2) % MUHAN_IN.length]);
+    muhanFighter(W, t, sq, duel ? MA.foeAt : MUHAN_IN[(t * 2) % MUHAN_IN.length]);
   }
-  if (duel) A.mhsDuel.setup(W, heroTo);
+  if (duel) A.mhsDuel.setup(W, heroTo, MA);
   W.alive = ids.map(t => W.bodies.filter(b => b.team === t));
   muhanLists(W);
-  const nw = duel ? A.mhsDuel.watch : Math.round(rnd(MUHAN.watch[0], MUHAN.watch[1] - 1));
+  const nw = duel ? duel.watch || A.mhsDuel.watch : Math.round(rnd(MUHAN.watch[0], MUHAN.watch[1] - 1));
   for (let i = 0; i < nw; i++) muhanWatcher(W, false);
   W.mhWatchT = G.t + rnd(MUHAN.watchT[0], MUHAN.watchT[1]);
   W.mhLeaveAt = G.t + rnd(MUHAN.leaveT[0], MUHAN.leaveT[1]);
@@ -14355,8 +14401,7 @@ function muhanSetup() {
   W.mhAllyAt = G.t + rnd(MUHAN.allyT[0] * 0.5, MUHAN.allyT[1] * 0.5);
   W.mhSceneT = G.t + 1;
   warmKitFx(W);
-  A.say('중앙무한장에 들어왔습니다. 지금은 구경 중이라 다치지 않습니다. "전투 참여"를 누르면 싸움에 낍니다.', 'sys');
-  A.banner('중앙무한장');
+  if (!duel) { A.say('중앙무한장에 들어왔습니다. 지금은 구경 중이라 다치지 않습니다. "전투 참여"를 누르면 싸움에 낍니다.', 'sys'); A.banner('중앙무한장'); }
   const btn = document.getElementById('war-sb-btn');
   if (btn) btn.hidden = true;
   document.body.classList.remove('grand', 'jaeng');
@@ -14382,6 +14427,8 @@ function muhanFighter(W, team, sq, at) {
   if (style === 'ambush' && !MUHAN_STEALTH[want]) want = dbg.style || !P ? pick(['rogue', 'rogue', 'dokkaebi']) : want;
   if (style === 'dot' && !MUHAN_DOT[want]) want = dbg.style || !P ? pick(Object.keys(MUHAN_DOT)) : want;
   if (style === 'zoner' && !MUHAN_ZONE[want]) style = 'snipe';
+  // (대회 1:1: 셋 이상 섞인 방에서나 뜻이 있는 막타·생존형·치고 빠지기·복수자는 정면 승부로. 2026-12-13 사용자 "8만인데도 너무 쉽게 우승")
+  if (W.duel && DUEL.plain.includes(style)) style = DUEL.melee.includes(want) ? 'berserk' : 'brawl';
   if (style === 'ambush' && !MUHAN_STEALTH[want]) style = 'brawl';
   if (style === 'dot' && !MUHAN_DOT[want]) style = 'snipe';
   const role = MUHAN_STYLE_ROLE[style] || pick(MUHAN_ROLES);
@@ -14399,7 +14446,8 @@ function muhanFighter(W, team, sq, at) {
   setPersona(W, f, { cp: wantCp, kit: !ratioOld && P && P.kit ? P.kit : null });
   const cp = f.cp;
   f.cpAsk = Math.round(cp); // (its match against the hero, for the 명예 without the roster: game.js muhanKo)
-  const ratio = ratioOld || clamp(cp / W.heroCp, MUHAN.relK[0], MUHAN.relK[1]);
+  // (대회: 위 라운드로 갈수록 올라온 강자, 그 자리에 맞는 바닥 W.duel.floor — 결승에서 반 토막 상대를 만나지 않게)
+  const ratio = ratioOld || clamp(Math.max(cp / W.heroCp, (W.duel && W.duel.floor) || 0), MUHAN.relK[0], MUHAN.relK[1]);
   f.pw = 1 + (Math.pow(ratio, CP_EXP) - 1) * 0.85;
   setPlay(W, f, style === 'brawl' || style === 'berserk' ? pick(['steady', 'aggro', 'charger', 'greedy']) : 'steady');
   f.style = null; f.timid = false; f.retreatK = style === 'berserk' ? 0.05 : 0; f.hide = null; f.leader = false; f.skill = Math.max(f.skill || 0.8, 0.8);
@@ -14436,7 +14484,7 @@ function muhanStyle(W, b) {
   const G = A.G(), t = b.target, S = W.mhStat;
   if (b.mhLeave) {
     b.target = null;
-    b.dest = [MUHAN.out[0], MUHAN.out[1] + 1];
+    b.dest = [MA.out[0], MA.out[1] + 1];
     return;
   }
   if (muhanWays(W, b)) return;
@@ -14663,18 +14711,20 @@ function muhanGone(W, b) {
 const tilePx = ([c, r]) => [c * TILE + TILE / 2, r * TILE + TILE - 4];
 function muhanWatcher(W, walkIn) {
   const G = A.G();
-  const free = MUHAN_SEATS.filter(s => !W.mhWatch.some(w => w.seat === s));
+  const free = MA.seats.filter(s => !W.mhWatch.some(w => w.seat === s));
   if (!free.length) return null;
   const seat = pick(free);
   // (a player of the roster, of a class among the room's fighters: their looks made already, no warming asked)
   const have = W.bodies.filter(b => b.cls && b.gear), P = A.muhanPick && !(window.__muhanDbg || {}).noRoster ? A.muhanPick('watch', muhanInRoom(W), new Set(have.map(b => b.cls.id))) : null;
-  const src = (P && have.find(b => b.cls.id === P.cls)) || pick(have);
-  const cls = src ? src.cls : pick(A.CLASSES);
-  const gear = src ? src.gear : aiLook(cls, 0);
-  const w = { mhw: true, cls, gear, name: P && src && src.cls.id === P.cls ? P.name : baseName(), mhId: P && src && src.cls.id === P.cls ? P.id : 0, seat, x: 0, y: 0, fdx: 0, fdy: 1, walkT: 0, pose: null, poseT: 0, flash: 0, path: [], moving: false, bubble: null };
+  // (대회: 처음 앉는 관중은 저마다의 직업·차림 — 방엔 선수 하나뿐이라 그 차림을 빌리면 관중석이 한 사람으로 채워졌음; warmLooks가 함께 데움)
+  const own = W.duel && !walkIn ? (P && A.CLASSES.find(c => c.id === P.cls)) || pick(A.CLASSES) : null;
+  const src = own ? null : (P && have.find(b => b.cls.id === P.cls)) || pick(have);
+  const cls = own || (src ? src.cls : pick(A.CLASSES));
+  const gear = src ? src.gear : aiLook(cls, own ? Math.floor(Math.random() * 3) : 0);
+  const w = { mhw: true, cls, gear, name: P && (own || (src && src.cls.id === P.cls)) ? P.name : baseName(), mhId: P && (own || (src && src.cls.id === P.cls)) ? P.id : 0, seat, x: 0, y: 0, fdx: 0, fdy: 1, walkT: 0, pose: null, poseT: 0, flash: 0, path: [], moving: false, bubble: null };
   if (walkIn) {
-    [w.x, w.y] = tilePx([MUHAN.out[0], MUHAN.out[1]]);
-    w.path = [[MUHAN.out[0], seat[1]], seat];
+    [w.x, w.y] = tilePx([MA.out[0], MA.out[1]]);
+    w.path = [[MA.out[0], seat[1]], seat];
     W.mhStat.watchIn++;
   } else {
     [w.x, w.y] = tilePx(seat);
@@ -14684,7 +14734,7 @@ function muhanWatcher(W, walkIn) {
   return w;
 }
 function watchFace(w) {
-  const dx = MUHAN.mid[0] - w.seat[0], dy = MUHAN.mid[1] - w.seat[1];
+  const dx = MA.mid[0] - w.seat[0], dy = MA.mid[1] - w.seat[1];
   if (Math.abs(dx) > Math.abs(dy)) { w.fdx = Math.sign(dx); w.fdy = 0; } else { w.fdx = 0; w.fdy = Math.sign(dy) || 1; }
 }
 function muhanWatchTick(W, dt) {
@@ -14700,20 +14750,20 @@ function muhanWatchTick(W, dt) {
     if (d <= step) { w.x = gx; w.y = gy; w.path.shift(); } else { w.x += dx / d * step; w.y += dy / d * step; }
   }
   // One in or one out now and then (more of the room's places taken than MUHAN.watch[1]: one goes).
-  if (G.t >= W.mhWatchT) {
+  if (G.t >= W.mhWatchT && !W.duel) { // (대회: 관중은 끝까지 자리를 지킴)
     W.mhWatchT = G.t + rnd(MUHAN.watchT[0], MUHAN.watchT[1]);
     const seated = W.mhWatch.filter(w => !w.path.length && !w.out), n = W.mhWatch.filter(w => !w.out).length;
     const go = n >= MUHAN.watch[1] || (n > MUHAN.watch[0] && Math.random() < 0.5);
     if (go && seated.length) {
       const w = pick(seated);
       w.out = true;
-      w.path = [[MUHAN.out[0], w.seat[1]], [MUHAN.out[0], MUHAN.out[1]]];
+      w.path = [[MA.out[0], w.seat[1]], [MA.out[0], MA.out[1]]];
       W.mhStat.watchOut++;
     } else if (!go) muhanWatcher(W, true); // (a look of the room's own fighters: made already, no warming asked)
   }
   // A word now and then: of what just happened in the room (an 암습, a 독, a fall), or of nothing much.
   if (G.t >= W.mhCheerT) {
-    W.mhCheerT = G.t + rnd(1.6, 3.4);
+    W.mhCheerT = G.t + (W.duel ? rnd(0.7, 1.6) : rnd(1.6, 3.4)); // (대회: 관중이 들끓음)
     const seated = W.mhWatch.filter(w => !w.path.length && !w.out && !(w.bubble && G.t - w.bubble.t < 2.4));
     const w = seated.length && pick(seated);
     if (w) {
@@ -14726,7 +14776,7 @@ function muhanWatchTick(W, dt) {
 }
 /** A watcher's word: of what just happened (named: the 접전's two, a ranker come in, a streak), a bet now and then, or nothing much. */
 function muhanCheer(W, ev, e) {
-  if (W.duel && (e === 'idle' || e === 'ko' || e === 'hero') && Math.random() < 0.7) return A.mhsDuel.cheer(W, e);
+  if (W.duel && (A.mhsDuel.own(e) || ((e === 'idle' || e === 'ko' || e === 'hero') && Math.random() < 0.7))) return A.mhsDuel.cheer(W, e, ev);
   if (e === 'duel') return pick([`${ev.a} 대 ${ev.b}, 접전이다!`, '둘 다 피 없다!', `${ev.b} 버텨라!`, `${ev.a} 이겨라!`]);
   if (e === 'ranker') return pick([`${ev.r}위 ${ev.a} 왔다!`, `${ev.a}다, 다들 조심해`, `오 ${ev.a} 싸우는 거 본다`]);
   if (e === 'streak') return pick([`${ev.a} ${ev.n}연승!`, `${ev.a} 오늘 무섭다`, `누가 ${ev.a} 좀 막아`]);
@@ -14770,7 +14820,7 @@ function updateMuhan(dt) {
   if (W.heroDot && (!W.joined || G.dead || muhanDotTick(W, h, W.heroDot))) W.heroDot = null;
   // The downed carried off; a new challenger in its place a few seconds later (and in the place of one who walked out).
   for (const b of W.bodies.slice()) {
-    if (b.mhLeave && !b.dead && b.ty <= MUHAN.out[1] + 1 && Math.abs(b.tx - MUHAN.out[0]) <= 1) { muhanGone(W, b); continue; }
+    if (b.mhLeave && !b.dead && b.ty <= MA.out[1] + 1 && Math.abs(b.tx - MA.out[0]) <= 1) { muhanGone(W, b); continue; }
     if (!b.dead || W.duel) continue;
     if (!b.mhNext) b.mhNext = G.t + rnd(MUHAN.newT[0], MUHAN.newT[1]);
     if (G.t < b.mhNext) continue;
@@ -14783,8 +14833,8 @@ function updateMuhan(dt) {
     if (G.t < q.at) continue;
     W.mhPend.splice(k, 1);
     // (one in three by the north door, walking in; the rest at the room's edge, away from the hero)
-    const door = Math.random() < 0.35 && Math.abs(p.tx - MUHAN.enter[0]) + Math.abs(p.ty - MUHAN.enter[1]) > 3;
-    const at = door ? MUHAN.enter : pick(MUHAN_IN.filter(s => Math.abs(s[0] - p.tx) + Math.abs(s[1] - p.ty) > 3)) || MUHAN_IN[0];
+    const door = Math.random() < 0.35 && Math.abs(p.tx - MA.enter[0]) + Math.abs(p.ty - MA.enter[1]) > 3;
+    const at = door ? MA.enter : pick(MA.inAt.filter(s => Math.abs(s[0] - p.tx) + Math.abs(s[1] - p.ty) > 3)) || MA.inAt[0];
     const f = muhanFighter(W, q.team, q.sq, at);
     W.mhStat.came++;
     W.feed.push({ t: G.t, a: '', at: -1, b: `새 도전자 ${f.name}`, bt: f.team, enter: true });
@@ -14807,10 +14857,10 @@ function updateMuhan(dt) {
   if (G.dead && W.backT && G.t >= W.backT) { W.backT = 0; return muhanOut(W, 'down'); }
   // (사용자 2026-12-07 "돌격기능으로 인해서 … 로비로 나가지는 현상"): a carry (돌진, 순보, 도약) that ends on the door does not take
   // the hero out; it walks off the door's tiles and back on to leave.
-  const onDoor = p.ty <= MUHAN.out[1] + 1 && Math.abs(p.tx - MUHAN.out[0]) <= 1;
+  const onDoor = p.ty <= MA.out[1] + 1 && Math.abs(p.tx - MA.out[0]) <= 1;
   if (!onDoor) W.doorByLeap = false;
   else if (G.t - (G.leapAt || -9) < 0.5) W.doorByLeap = true;
-  if (!G.dead && W.t > 1 && !W.doorByLeap && p.ty <= MUHAN.out[1] && Math.abs(p.tx - MUHAN.out[0]) <= 1) {
+  if (!G.dead && W.t > 1 && !W.doorByLeap && !MA.noDoor && p.ty <= MA.out[1] && Math.abs(p.tx - MA.out[0]) <= 1) {
     if (W.joined && G.t - (h.lastHitT || -99) < MUHAN.calm) {
       if (G.t - (W.outSaid || -9) > 2) { W.outSaid = G.t; A.say('싸우는 중에는 나갈 수 없습니다. 잠시 물러나 숨을 고르세요.', 'warn'); }
     } else return muhanOut(W, 'door');

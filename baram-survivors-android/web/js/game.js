@@ -21995,7 +21995,7 @@ MhS.initMhSeason({
   rec: muhanRec, board: muhanBoard, heroes: mhHeroes, bestRow: mhBestRow, opts: mrOpts, clsName: mhClsName, H: c => mhH(muhanRec(), c), setH: mhSetH,
   keyAdd: n => muhanKeyAdd(n), tierOf: muhanTierOf, TIERS: MUHAN_TIERS, week: muhanWeek, bump: () => { mhBoardV++; muhanHudShown = ''; }, boardV: () => mhBoardV,
   say, banner, save: () => saveJson('bs_progress', progress), progress: () => progress, audio: () => audio, G: () => G, T: () => T, pic, emote, addFx,
-  HALL: MUHAN_HALL, PED: MH_PED, open: (w, t) => openMuhan(w, t), closeWin: () => { $('#mh-win').hidden = true; },
+  fxIds: () => FX, pick: muhanPick, heroCp: c => combatPower(CLASSES.find(x => x.id === c) || CLASSES[0]), eggCount: (k, n, set) => eggCount(k, n, set), HALL: MUHAN_HALL, PED: MH_PED, open: (w, t) => openMuhan(w, t), closeWin: () => { $('#mh-win').hidden = true; },
   startDuel: (cls, duel) => { if (!T || T.mhGoing) return; T.mhGoing = true; War.startMuhan(cls, { town: T.town, duel }).then(ok => { if (!ok && T) T.mhGoing = false; }); },
 });
 window.__mhBoard = () => muhanBoard();
@@ -24026,7 +24026,7 @@ function eggCount(key, n = 1, set = false) {
   }
   // 콜라보 숨은 무기 (egg.js EGG_COLLAB get): 셈은 모든 직업이 함께, 닿으면 한 번 — 모든 직업 가방에 하나씩 (2026-12-10 사용자 "하나가 얻으면 전부 얻어지게")
   const got = (progress.eggGot = progress.eggGot || {});
-  for (const c of EGG_COLLAB) if (c.get.key === key && e[key] >= c.get.need && !got[c.id]) { got[c.id] = true; grantEgg(c); }
+  for (const c of EGG_COLLAB) if (((c.get.key === key && e[key] >= c.get.need) || (c.get2 && c.get2.key === key && e[key] >= c.get2.need)) && !got[c.id]) { got[c.id] = true; grantEgg(c); }
   eggLooksSync(true);
   saveJson('bs_progress', progress);
 }

@@ -26,6 +26,7 @@
 import { MR, mrAdvance, mrRanks, mrRankMap, mrOnline, mrGet, mrNews, mulberry } from './muhanrank.js';
 import { TITLE_FX, TITLE_LOOK } from './titles.js';
 import { dayKey, josa, particle, meName } from './util.js';
+import { initColo, coloBack, coloBoot, coloHtml, champHtml, coloBind, coloLine, coloTest } from './colosseum.js';
 
 export const MHS = { season: 4 * MR.week, keep: 0.5, maxCatch: 6, hofMax: 24, pedTop: 7 };
 // 시즌 보상 by the hero's best class final rank: [rank up to, keys, title (N: the season), the 칭호's look, 발밑 빛, 승리 동작]
@@ -44,6 +45,8 @@ export const MHS_TOUR = {
   semi: { name: '4강', keys: 40, title: '주말 토너먼트 4강', look: 'silver', foot: 'bless', win: 'ready' },
   eight: { name: '8강', keys: 0 },
   rounds: ['8강', '4강', '결승'],
+  // (대회 1:1: 라운드마다 상대의 바닥 세기, 물약, 관중 수 — MhsDuel)
+  floor: [1.0, 1.1, 1.2], pot: [1, 1, 2], watch: [16, 20, 28],
 };
 for (const k of ['win', 'second', 'semi']) TITLE_FX[MHS_TOUR[k].title] = { look: MHS_TOUR[k].look, from: '무한장 주말 토너먼트', fx: {} };
 // 외형: tier (the account's best 명예 등급, game.js r.bestTier) opens it, else earned (S.own)
@@ -76,6 +79,8 @@ let booted = false;
 
 export function initMhSeason(api) {
   A = api;
+  initColo(api, { giveTitle: (t, l, f) => giveTitle(t, l, f), eggCount: k => A.eggCount(k) });
+  window.__colo = coloTest; // test
   fetch('assets/ymhcos/index.json').then(r => (r.ok ? r.json() : null)).then(j => { foot = j; }).catch(() => {});
   const st = document.createElement('style');
   st.textContent = `
@@ -99,7 +104,20 @@ export function initMhSeason(api) {
   #mh-win .mhs-chips .btn.on { color: #ffd860; border-color: #ffd860; }
   #mh-win .mhs-chips .btn.lock { opacity: .45; }
   #mh-win .mhs-chips i { display: inline-block; background-repeat: no-repeat; image-rendering: pixelated; }
-  #mh-win .mhs-act { display: flex; gap: 6px; justify-content: center; margin: 4px 0; }`;
+  #mh-win .mhs-act { display: flex; gap: 6px; justify-content: center; margin: 4px 0; }
+  #mhs-vs { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); z-index: 60; pointer-events: none; min-width: 320px; max-width: 92vw;
+    background: linear-gradient(180deg, rgba(30,14,6,.94), rgba(14,6,2,.94)); border: 2px solid #c8962c; box-shadow: 0 0 24px rgba(255,160,40,.35); padding: 6px 10px 8px;
+    color: #f0e0c0; font: 400 12px G11, monospace; animation: mhsVsIn .35s ease-out; transition: opacity .45s; }
+  #mhs-vs.out { opacity: 0; }
+  #mhs-vs .mhs-vs-h { text-align: center; color: #ffd860; font-size: 13px; margin-bottom: 4px; letter-spacing: 1px; }
+  #mhs-vs .mhs-vs-b { display: flex; align-items: center; gap: 10px; }
+  #mhs-vs .mhs-vs-b > i { font: 700 22px G11, monospace; color: #ff6a3a; text-shadow: 0 0 8px #ff3a1a; font-style: normal; }
+  #mhs-vs .mhs-vs-s { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
+  #mhs-vs .mhs-vs-s b { font-size: 14px; color: #ffe6a8; white-space: nowrap; }
+  #mhs-vs .mhs-vs-s.me b { color: #ffd860; }
+  #mhs-vs .mhs-vs-s em { font-style: normal; color: #ff9a6a; }
+  #mhs-vs .mhs-vs-s small { color: #b8a888; font-size: 10px; }
+  @keyframes mhsVsIn { from { transform: translate(-50%, -20px) scale(1.15); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }`;
   document.head.append(st);
 }
 
@@ -151,7 +169,7 @@ function giveCos(slot, id, auto = true) {
 /** Called where the board is lived on (game.js muhanBoardTick), before it moves: the seasons ended since, in order. */
 export function mhsTick(B, lobby) {
   const S = st(), now = Date.now();
-  if (!booted) { booted = true; registerTitles(); tourBoot(B); }
+  if (!booted) { booted = true; registerTitles(); tourBoot(B); coloBoot(); }
   if (!(S.ss > 0)) S.ss = B.wk || now; // (the first season starts with the board's week)
   let first = true, guard = 0;
   while (now >= S.ss + MHS.season && guard++ < MHS.maxCatch + 4) {
@@ -341,11 +359,18 @@ function tourPlay() {
   t.live = { r: t.round, at: Date.now() };
   A.save();
   A.closeWin();
-  A.startDuel(T.cls, { foe: f.i, name: f.n, label: MHS_TOUR.rounds[t.round] });
+  const r = t.round, info = A.pick('duel', null, null, f.i), h = A.H(t.cls);
+  A.startDuel(T.cls, {
+    kind: 'tour', title: '주말 토너먼트', foe: f.i, name: f.n, label: MHS_TOUR.rounds[r], floor: MHS_TOUR.floor[r], pot: MHS_TOUR.pot[r], watch: MHS_TOUR.watch[r],
+    intro: { me: { name: meName(A.clsName(t.cls)), cls: A.clsName(t.cls), cp: Math.round(A.heroCp(t.cls)), tier: `${A.TIERS[A.tierOf(h)].name} ${h}`, tag: `시드 ${meIdx(t) + 1}번` },
+      foe: { name: f.n, cls: A.clsName(f.c), cp: info ? Math.round(info.cp) : 0, tier: info && info.tier ? `${info.tier} ${f.h}` : `명예 ${f.h}`, tag: `시드 ${t.P.indexOf(f) + 1}번` } },
+    announce: [`주말 토너먼트 ${MHS_TOUR.rounds[r]}, ${f.n}님 입장!`, `맞서는 ${meName(A.clsName(t.cls))}님 입장!`],
+  });
 }
 /** Back in the lobby from the room (game.js muhanBack): the duel's result into the bracket. */
 export function mhsBack(run) {
   if (!run || !run.duel) return;
+  if (coloBack(run)) return; // (콜로세움·지역 챔피언전)
   const t = st().tour;
   if (!t || t.done || !t.live) return;
   tourResolve(run.duel);
@@ -413,17 +438,19 @@ export function mhsCosHtml() {
 }
 
 // ---------------------------------------------------------------- the window: its tabs and keys
-export const MHS_TABS = [['hof', '명예의 전당'], ['tour', '주말 토너먼트'], ['cos', '꾸미기']];
+export const MHS_TABS = [['hof', '명예의 전당'], ['tour', '주말 토너먼트'], ['colo', '콜로세움'], ['champ', '지역 챔피언'], ['cos', '꾸미기']];
 export function mhsTabHtml(tab) {
-  return tab === 'hof' ? mhsHofHtml() : tab === 'tour' ? mhsTourHtml() : tab === 'cos' ? mhsCosHtml() : '';
+  return tab === 'hof' ? mhsHofHtml() : tab === 'tour' ? mhsTourHtml() : tab === 'colo' ? coloHtml() : tab === 'champ' ? champHtml() : tab === 'cos' ? mhsCosHtml() : '';
 }
 /** The speaker over the window for the lobby's 비석 and 대회 진행관 (else null: 무천, 무두). */
 export function mhsSpeaker(whoId) {
   if (whoId === 'stone') return ['명예의 비석', '지난 시즌의 영광이 새겨진 비석이다.'];
+  if (whoId === 'colo') return ['콜로세움 관리인', coloLine()];
   if (whoId === 'tour') return ['대회 진행관', weekendKey() ? '주말 토너먼트가 열렸네. 여덟이 겨뤄 하나만 남지.' : '토너먼트는 주말에만 열리네. 토요일에 다시 오게.'];
   return null;
 }
 export function mhsBind(root, reopen) {
+  coloBind(root, reopen);
   for (const b of root.querySelectorAll('[data-mhscos]')) b.onclick = () => {
     const [slot, id] = b.dataset.mhscos.split(':');
     st().on[slot] = id || null;
@@ -449,13 +476,16 @@ export function mhsFolk(hall, area) {
   if (!hall) return out;
   hall.folk.mhsstone = hall.folk.mhsstone || { x: 96, y: 600 };
   hall.folk.mhstour = hall.folk.mhstour || { x: 608, y: 600 };
+  hall.folk.mhscolo = hall.folk.mhscolo || { x: 352, y: 640 };
   out.push({ id: 'mhsstone', name: '명예의 비석', label: '명예의 비석', x: hall.folk.mhsstone.x, y: hall.folk.mhsstone.y, area, prop: 'prop/war_sealstone1.png', line: '지난 시즌의 영광이 새겨져 있다.', lines: ['지난 시즌의 영광이 새겨져 있다.'], k: 0 });
   out.push({ id: 'mhstour', name: '대회 진행관', label: '대회 진행관', x: hall.folk.mhstour.x, y: hall.folk.mhstour.y, area, look: 'g_pguard', line: '주말에는 토너먼트가 열린다네.', lines: ['주말에는 토너먼트가 열린다네.', '여덟이 겨뤄 하나만 남지.', '지면 그걸로 끝이야. 신중하게.'], k: 0 });
+  out.push({ id: 'mhscolo', name: '콜로세움 관리인', label: '콜로세움 관리인', x: hall.folk.mhscolo.x, y: hall.folk.mhscolo.y, area, look: 'g_pguard', line: '서른둘이 겨뤄 하나만 남는 곳이지.', lines: ['서른둘이 겨뤄 하나만 남는 곳이지.', '지역 챔피언 증표부터 모아 오게.', '전대 챔피언을 꺾어 보겠나?'], k: 0 });
   return out;
 }
 export function mhsTalk(id) {
   if (id === 'mhsstone') { A.open('stone', 'hof'); return true; }
   if (id === 'mhstour') { A.open('tour', 'tour'); return true; }
+  if (id === 'mhscolo') { A.open('colo', 'colo'); return true; }
   return false;
 }
 /** A board news of the season's or the tournament's: a line for one in the lobby to say (game.js muhanNewsScene). */
@@ -467,31 +497,88 @@ export function mhsNewsLine(B, n) {
 }
 
 // ---------------------------------------------------------------- the duel (war.js W.duel)
+// The duel's kinds share one room: 주말 토너먼트 (tour), 콜로세움 (colo, colosseum.js), 지역 챔피언전 (champ). D.title names it
+// over the banner and the HUD; D.floor the foe's least strength by the round (war.js muhanFighter); D.watch the crowd.
+// (2026-12-13 사용자 "8만인데도 너무 쉽게 우승" + "관전 플레이어들이 있어서 실제로 대결하는 느낌"): the foe fights as one who came to
+// win: a 물약 (DUEL_AI.pot of them, D.pot) when low, its 각성 once under DUEL_AI.awakeAt (blows ×DUEL_AI.awakeK for DUEL_AI.awakeSec s);
+// before the bell the two are shown side by side (선수 소개, D.intro), and the crowd answers what happens (W.mhEvt: swing, pot, awake, low).
+export const DUEL_AI = { potAt: 0.32, potHeal: 0.28, awakeAt: 0.5, awakeK: 1.22, awakeSec: 7, lowAt: 0.25 };
+const DUEL_EVT = new Set(['pot', 'awake', 'low', 'swing', 'bell']);
+const duelTitle = D => D.title || '주말 토너먼트';
+const duelFoe = W => W.bodies.find(b => b.team === 1);
+function vsCard(D, G) {
+  const old = document.getElementById('mhs-vs');
+  if (old) old.remove();
+  const I = D.intro;
+  if (!I) return;
+  const side = (x, me) => `<div class="mhs-vs-s${me ? ' me' : ''}"><b>${x.name}</b><span>${x.cls}</span><span>전투력 ${x.cp.toLocaleString()}</span>${x.tier ? `<span>${x.tier}</span>` : ''}${x.tag ? `<em>${x.tag}</em>` : ''}${x.rec ? `<small>${x.rec}</small>` : ''}</div>`;
+  const el = document.createElement('div');
+  el.id = 'mhs-vs';
+  el.innerHTML = `<div class="mhs-vs-h">${duelTitle(D)} ${D.label}</div><div class="mhs-vs-b">${side(I.me, true)}<i>VS</i>${side(I.foe, false)}</div>`;
+  document.body.append(el);
+  setTimeout(() => el.classList.add('out'), 2100);
+  setTimeout(() => el.remove(), 2600);
+}
 export const MhsDuel = {
-  foeAt: [10, 14], watch: 10,
-  setup(W, heroTo) {
-    heroTo(10, 8);
-    const f = W.bodies.find(b => b.team === 1);
-    if (f) { f.fdy = -1; f.mhLeave = false; }
-    A.banner(`주말 토너먼트 ${W.duel.label}`);
-    A.say(`주말 토너먼트 ${W.duel.label}: ${W.duel.name}님과 1:1. 잠시 뒤 시작합니다. 나가면 기권입니다.`, 'sys');
+  foeAt: [10, 14], watch: 14,
+  own: e => DUEL_EVT.has(e),
+  setup(W, heroTo, at) {
+    const D = W.duel, G = A.G();
+    heroTo(...(at ? at.heroAt : [10, 8]));
+    const f = duelFoe(W);
+    if (f) { f.fdy = -1; f.mhLeave = false; D.pots = D.pot ?? 1; }
+    A.banner(`${duelTitle(D)} ${D.label}`);
+    vsCard(D, G);
+    if (D.announce) for (const [i, l] of D.announce.entries()) setTimeout(() => A.say(`[장내 진행] ${l}`, 'party'), 300 + i * 700);
+    A.say(`${duelTitle(D)} ${D.label}: ${D.name}님과 1:1. 잠시 뒤 시작합니다. 나가면 기권입니다.`, 'sys');
   },
   tick(W, G, join) {
-    const D = W.duel;
-    if (!D.go && !G.dead && W.t >= 2.4) { D.go = 1; join(true); const f = W.bodies.find(b => b.team === 1); if (f) { f.target = W.hero; f.retargetT = G.t + 99; } }
-    if (!D.res && D.go) { const f = W.bodies.find(b => b.team === 1); if (!f || f.dead) { D.res = 'win'; D.endT = G.t + 2.6; A.banner('승리!'); } }
+    const D = W.duel, f = duelFoe(W);
+    if (!D.go && !G.dead && W.t >= 2.6) { D.go = 1; join(true); if (f) { f.target = W.hero; f.retargetT = G.t + 99; } W.mhEvt = { k: 'bell', t: G.t }; A.banner('시작!'); }
+    if (!D.res && D.go) {
+      if (!f || f.dead) { D.res = 'win'; D.endT = G.t + 2.6; A.banner('승리!'); }
+      else {
+        const k = f.hp / f.maxHp, hk = G.player.hp / Math.max(1, G.player.maxHp);
+        if (k < DUEL_AI.potAt && D.pots > 0 && G.t > (D.potT || 0)) { // (물약: 숨 돌릴 틈에 한 모금)
+          D.pots--; D.potT = G.t + 4;
+          f.hp = Math.min(f.maxHp, f.hp + f.maxHp * DUEL_AI.potHeal);
+          A.addFx(A.fxIds().revive, f.x, f.y - 20, { scale: 0.8, must: true });
+          f.bubble = { text: '아직이다!', t: G.t };
+          W.mhEvt = { k: 'pot', t: G.t, a: D.name };
+        }
+        if (k < DUEL_AI.awakeAt && !D.awake) { // (각성: 한 번, 몰리면 거세짐)
+          D.awake = 1;
+          f.powT = G.t + DUEL_AI.awakeSec; f.powK = DUEL_AI.awakeK;
+          A.addFx(A.fxIds().shield, f.x, f.y - 20, { scale: 1.1, must: true });
+          f.bubble = { text: pickOf(['이제부터 진심이다', '재밌어지는군', '여기서 질 순 없지']), t: G.t };
+          W.mhEvt = { k: 'awake', t: G.t, a: D.name };
+        }
+        const low = hk < DUEL_AI.lowAt ? 'me' : k < DUEL_AI.lowAt ? 'foe' : '';
+        if (low && D.low !== low) { D.low = low; W.mhEvt = { k: 'low', t: G.t, a: low }; }
+        const lead = hk - k > 0.3 ? 'me' : k - hk > 0.3 ? 'foe' : '';
+        if (lead && D.lead && lead !== D.lead) W.mhEvt = { k: 'swing', t: G.t, a: lead };
+        if (lead) D.lead = lead;
+      }
+    }
     return D.res === 'win' && G.t >= D.endT;
   },
   hud(W, G) {
-    const D = W.duel, hn = meName(G.cls.name);
-    return !D.go ? `토너먼트 ${D.label}  ${hn} 대 ${D.name}  곧 시작` : D.res === 'win' ? `토너먼트 ${D.label}  승리!` : `토너먼트 ${D.label}  ${hn} 대 ${D.name}`;
+    const D = W.duel, hn = meName(G.cls.name), T = duelTitle(D);
+    return !D.go ? `${T} ${D.label}  ${hn} 대 ${D.name}  곧 시작` : D.res === 'win' ? `${T} ${D.label}  승리!` : `${T} ${D.label}  ${hn} 대 ${D.name}`;
   },
-  cheer(W, e) {
-    const D = W.duel, hn = A.G().cls.name, L = e === 'idle' ? [`${D.name} 힘내라!`, `${hn} 이겨라!`, '토너먼트는 역시 1:1이지', `${D.label}부터 불꽃 튄다`, '누가 올라갈까', '숨도 못 쉬겠네']
+  cheer(W, e, ev) {
+    const D = W.duel, hn = A.G().cls.name, fn = D.name;
+    const L = e === 'bell' ? ['시작한다!', `${fn} 가자!`, `${hn} 믿는다!`, '눈 떼지 마']
+      : e === 'pot' ? [`${fn} 물약 먹었다!`, '아직 안 끝났어', '회복했네 저거']
+      : e === 'awake' ? [`${fn} 눈빛이 바뀌었다`, '저거 진심 모드야', '이제부터 진짜다']
+      : e === 'low' ? (ev && ev.a === 'me' ? [`${hn} 위험해!`, '버텨!', `${fn} 끝내라!`, '한 대면 끝이다'] : [`${fn} 피 없다!`, `${hn} 마무리해!`, '끝났다 이건', '역전당하지 마'])
+      : e === 'swing' ? ['역전이다!', '판이 뒤집혔어!', '와 흐름 봐라']
+      : e === 'idle' ? [`${fn} 힘내라!`, `${hn} 이겨라!`, `${D.label}부터 불꽃 튄다`, '누가 올라갈까', '숨도 못 쉬겠네', `${fn}한테 만 전 건다`, `나는 ${hn}에 걸게`, ...(D.cheer || [])]
       : ['끝났다!', `${hn} 올라간다!`, '와 잡았다!'];
-    return L[Math.floor(Math.random() * L.length)];
+    return pickOf(L);
   },
 };
+const pickOf = L => L[Math.floor(Math.random() * L.length)];
 
 // ---------------------------------------------------------------- KO: the 승리 동작
 export function mhsKo() {
