@@ -75,9 +75,9 @@ export const EGG_SIG = {
   amaterasu: { name: '만화경 사륜안, 아마테라스', shape: 'target', r: 1.2, k: 1.2, cd: 8, draw: 'amaterasu', fx: [], shout: '아마테라스.',
     dot: { k: 0.8, n: 10, every: 0.5, fx: 'k_u_m_bluefire', scale: 0.5, tint: 'grayscale(1) brightness(0.22) contrast(1.8)', under: 'k_ab_embers', underScale: 0.8, underTint: 'hue-rotate(-25deg) saturate(1.6) brightness(0.55)' } }, // (눈이 번쩍이고, 맞은 적에 검은 불꽃이 5초 동안 붙어 태움)
   // (2026-12-11 사용자 "요리이치 코쿠시보도 진행하고 스킬도 신경 잘써": 둘 다 칼에 호흡이 감긴 뒤 넓게 치는 범위기)
-  // 일의 호흡 십삼의 형: 열두 형을 끊임없이 이어 — 몸 둘레를 열두 불꽃 초승달이 차례로 돌며 베고, 마지막에 해처럼 불기둥이 솟음. 베고 나서 혁도(힘 +25%)
+  // 해의 호흡 십삼의 형 (원작 한국어판 이름, 2026-12-13 '일의 호흡'에서 고침): 열두 형을 끊임없이 이어 — 몸 둘레를 열두 불꽃 초승달이 차례로 돌며 베고, 마지막에 해처럼 불기둥이 솟음. 베고 나서 혁도(힘 +25%)
   // (2026-12-13 사용자 "렌고쿠보다 상위호환": 연옥(한 줄 7칸, 4.8배, 힘 +30% 6초)보다 넓은 둘레 3.8칸을 1.7배씩 네 번, 힘 +35% 8초, 맞은 적은 3초 동안 해의 불씨에 탐)
-  sun: { name: '일의 호흡, 십삼의 형', shape: 'ring', r: 3.8, k: 1.7, hits: 4, cd: 9, draw: 'sun', fx: [], shout: '일의 호흡, 십삼의 형.',
+  sun: { name: '해의 호흡, 십삼의 형', shape: 'ring', r: 3.8, k: 1.7, hits: 4, cd: 9, draw: 'sun', fx: [], shout: '해의 호흡, 십삼의 형.',
     wrap: { fx: 'g_china', k: 0.8, tint: 'hue-rotate(-12deg) saturate(1.5)' }, buff: { kind: 'power', k: 0.35, dur: 8, say: '칼이 붉게 달아올랐다.' },
     dot: { k: 0.5, n: 6, every: 0.5, fx: 'cs_fireup', scale: 0.8, tint: 'hue-rotate(-15deg) saturate(1.4)' } },
   // 월의 호흡 십육의 형, 월홍 편할월: 앞 넓은 부채꼴에 큰 반달 셋, 그 사이를 크기도 방향도 제각각인 작은 초승달이 어지럽게 흩어져 벰

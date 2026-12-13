@@ -3197,17 +3197,16 @@ function fireSig(S, t) {
       addFx('k_mk_pointlight', rx, ry, { ...o, scale: 0.6, tint: T_GOLD, delay: 0.3 });
       later(0.3, () => { G.shake = Math.max(G.shake || 0, 0.3); });
     }
-    else if (S.draw === 'sun') { // (일의 호흡 십삼의 형: 열두 형이 몸 둘레를 한 바퀴 이어 돌고 — 연 k_cl_acumen 불꽃 초승달 열둘을 해의 붉은 주황으로 —, 끝에 불기둥)
-      // (첫 그림 2026-12-11: 불기둥이 몸을 덮을 만큼 크고 발밑 고리가 검붉은 원판으로 남았음 → 고리를 빼고 불기둥을 몸 크기로)
+    else if (S.draw === 'sun') { // (해의 호흡 십삼의 형: 2026-12-13 사용자 "렌고쿠가 더 멋있는데 요리이치도 더 찾아봐" — 렌고쿠의 한 줄 불꽃 용과 달리
+      //  둘레 전체: 발밑에 금빛 불꽃 고리(k_v_l_annihil_l, 해무리)가 크게 돌고, 열두 형의 불꽃 초승달(k_cl_acumen)이 그 고리를 따라 차례로 베고,
+      //  마지막에 날개 펼친 금빛 불기둥(k_cl_crowfire)이 해가 솟듯 몸에서 치솟음. 셋 다 다른 기술이 쓰지 않는 그림. 맞은 적엔 해의 불씨(아래 dot))
       const T_SUN = 'sepia(1) saturate(5) hue-rotate(-22deg) brightness(1.05)';
+      addFx('k_v_l_annihil_l', p.x, p.y - 18, { ...o, scale: R * 2 / 241 * 1.05 });
+      addFx('k_v_l_annihil_l', p.x, p.y - 18, { ...o, scale: R * 2 / 241 * 0.7, rot: Math.PI, delay: 0.35 });
       for (let i = 0; i < 12; i++) { const q = ang + i * Math.PI / 6;
-        addFx('k_cl_acumen', p.x + Math.cos(q) * R * 0.62, p.y + Math.sin(q) * R * 0.62 - 22, { ...o, scale: R * 0.75 / 110, rot: q + Math.PI / 2, tint: T_SUN, delay: i * 0.055 }); }
-      // (2026-12-13 사용자 "해의 호흡이라 불의 호흡이랑 구분, 상위호환": 렌고쿠의 노란 불길·불꽃 용과 달리, 머리 위에 해(cs_explode, 붉은 노을빛)가 떠올라
-      //  열두 형이 도는 동안 빛나다가 마지막에 몸 둘레 가득 해가 터지듯 번짐. 맞은 적에는 해의 불씨(cs_fireup)가 붙어 탐 — 아래 dot)
-      const T_DISC = 'sepia(1) saturate(7) hue-rotate(-38deg) brightness(0.85)'; // (첫 그림: 노란 덩어리가 화면을 덮음 → 붉은 해빛으로, 크기는 둘레의 6할)
-      addFx('cs_explode', p.x, p.y - 70, { ...o, scale: 1.0, tint: T_DISC, delay: 0.05 });
-      addFx('cs_explode', p.x, p.y - 22, { ...o, scale: R * 1.2 / 80, tint: T_DISC, alpha: 0.85, delay: 0.66 });
-      later(0.66, () => { G.shake = Math.max(G.shake || 0, 0.5); });
+        addFx('k_cl_acumen', p.x + Math.cos(q) * R * 0.62, p.y + Math.sin(q) * R * 0.62 - 22, { ...o, scale: R * 0.75 / 110, rot: q + Math.PI / 2, tint: T_SUN, delay: 0.1 + i * 0.05 }); }
+      addFx('k_cl_crowfire', p.x, p.y - 20, { ...o, anchor: null, scale: 1.0, delay: 0.7 });
+      later(0.75, () => { G.shake = Math.max(G.shake || 0, 0.5); });
     }
     else if (S.draw === 'moon') { // (월의 호흡 월홍 편할월: 2026-12-13 사용자 "저 초승달모양 색바꿔서 코쿠시보에 쓰면 좋을거 같은데" — 매끈한 초승달(cs_getsuga)을
       //  보랏빛으로: 앞 부채꼴에 큰 반달 셋, 그 사이를 크기도 기울기도 제각각인 작은 초승달 열여섯이 어지럽게 흩날림 (원작: 큰 칼질 둘레에 작은 달 칼날이 무작위로 생김))
