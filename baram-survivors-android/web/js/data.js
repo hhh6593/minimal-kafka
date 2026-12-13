@@ -1256,6 +1256,13 @@ export const SIDE_OUGI = {
   jung: { name: '천강오의', dmg: 1.2, taken: 0.7, leech: 0, max: 40, dur: 7, cool: 6, col: '#ffd040' },
   sa: { name: '혈마오의', dmg: 1.4, taken: 1, leech: 0.02, max: 40, dur: 7, cool: 6, col: '#e02424' },
 };
+// 필살기 정사 (2차 개편 #80, 2026-12-13 사용자 "직업별 필살기 정사 개편"): 진영을 고른 뒤 같은 필살기도 갈래마다 다르게 끝난다.
+// 그림은 그대로(기술끼리 그림을 나누지 않는다), 이름 앞머리와 끝맺음만 다르다. 정파 천강: 몸에 체력 shield 몫의 보호막(sec초)과
+// 상태이상 해제. 사파 혈마: 지금 체력의 hpCost를 더 치르고 피해 ×dmg, 끝난 뒤 화면에 체력 exec 아래로 남은 몬스터(보스 제외)를 거둔다.
+export const ULT_SIDE = {
+  jung: { name: '천강', shield: 0.25, sec: 6, cleanse: true, desc: '필살기 뒤 체력 25% 보호막 6초, 상태이상 해제' },
+  sa: { name: '혈마', hpCost: 0.1, dmg: 1.25, exec: 0.12, desc: '체력 10%를 더 치르고 필살기 피해 +25%, 끝나면 체력 12% 아래 몬스터를 거둔다' },
+};
 // 진영 승급 이름 (귀혼처럼 같은 직업도 갈래마다 이름이 다르다): 4차, 6차, 9차부터
 export const SIDE_PROMO = {
   warrior: { jung: ['검협', '대검협', '검성'], sa: ['혈검', '혈검마', '검마'] },

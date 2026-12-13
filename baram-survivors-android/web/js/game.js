@@ -3,7 +3,7 @@ import { heroAnim } from './pose.js'; // 몸짓 → 연 클립 (game.js·war.js 
 import {
   CLASSES, SKILLS, PASSIVES, STAGES, MAX_SKILLS, MAX_PASSIVES, MAX_SKILL_LEVEL, MAX_PASSIVE_LEVEL, BOSS_AT, MINI_AT,
   CHAMPIONS_AT, FX, ELEMENTS, PROMOS, PROMO_NAMES, RAIDS, YEON_FX, RAID_BOSS_AT, RAID_LIMIT, GWOE_BEASTS, gwoeWeek, BRANCHES, PROMO_BONUS,
-  skillStats, areaCap, skillName, levelText, isMend, movesSelf, MEND_FX, MEND_TUNE, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL, CLASS_TRAIT, PASSIVE9, SIDES, SIDE_AT, SIDE_RANK_DMG, SIDE_BRANCH, SIDE_RIDER, SIDE_OUGI, sidePromoName, DERIVED, DERIVE_K, SIDE_DERIVE, COMBOS,
+  skillStats, areaCap, skillName, levelText, isMend, movesSelf, MEND_FX, MEND_TUNE, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL, CLASS_TRAIT, PASSIVE9, SIDES, SIDE_AT, SIDE_RANK_DMG, SIDE_BRANCH, SIDE_RIDER, SIDE_OUGI, ULT_SIDE, sidePromoName, DERIVED, DERIVE_K, SIDE_DERIVE, COMBOS,
   ROLE_NAMES, ROLE_GATE, MON_ROLE_ID, MON_ROLE_NAME, MON_STYLE_ID, MON_STYLE_NAME,
 } from './data.js';
 import { Audio } from './audio.js';
@@ -18130,6 +18130,32 @@ function ultShown(cls) {
   }
   return { name: ultLook(cls).name, icon: ultIcon(cls) };
 }
+/** 필살기 정사 (data.js ULT_SIDE): the chosen side's ending, or null before a side is chosen. */
+function ultSide(cls) { return ULT_SIDE[sideOf(cls)] || null; }
+/** The side's ending once the 필살기 has struck (castUlt): 천강 a shield and a cleanse, 혈마 the low ones reaped. */
+function ultSideEnd(us) {
+  const p = G.player;
+  if (us.shield) {
+    p.barrier = Math.max(p.barrier || 0, p.maxHp * us.shield);
+    p.barrierUntil = Math.max(p.barrierUntil || 0, G.t + us.sec);
+    if (us.cleanse && p.sts) for (const k of Object.keys(p.sts)) delete p.sts[k];
+    floatText(p.x, p.y - 84, '천강 호신', '#ffd040', true);
+  }
+  if (us.exec) later(1.3, () => {
+    if (!G || G.dead || G.over) return;
+    const v = viewTiles();
+    let n = 0;
+    for (const e of G.enemies) {
+      if (!tkFoe(e) || e.hp <= 0 || e.war || e.gate || e.kind === 'boss' || e.kind === 'mini' || Math.abs(e.tx - p.tx) > v.w || Math.abs(e.ty - p.ty) > v.h) continue;
+      if (e.hp > (e.maxHp || e.hp) * us.exec) continue;
+      G.blowSrc = 'ult';
+      hurtEnemy(e, e.hp + 1);
+      G.blowSrc = null;
+      n++;
+    }
+    if (n) floatText(p.x, p.y - 84, `혈마 수확 ${n}`, '#e02424', true);
+  });
+}
 
 // ---------------------------------------------------------------- 보조 기술
 // One utility technique the player chooses in town (장비 window, utilRow) and throws only by hand:
@@ -18234,7 +18260,9 @@ function castUlt() {
   const def = ultLook(G.cls.id);
   p.mp = 0;
   if (def.hpCost) p.hp = Math.max(1, p.hp * (1 - def.hpCost));
-  const shownName = ultShown(G.cls.id).name;
+  const us = ultSide(G.cls.id);
+  if (us && us.hpCost) p.hp = Math.max(1, p.hp * (1 - us.hpCost));
+  const shownName = (us && ultMode(G.cls.id) !== 'boss' ? us.name + ' ' : '') + ultShown(G.cls.id).name; // (정사 앞머리: 외침에만, 버튼은 짧게)
   G.bubble = { text: `${shownName}!`, t: G.t };
   // A blade's or a bow's strike for the fighters; the 천인 (in MELEE for its leap) casts its 필살기.
   strikePose(MELEE_LOOK[G.cls.id] || WEAPON_POSE.has(G.cls.id) ? 'attack' : 'magic');
@@ -18254,8 +18282,9 @@ function castUlt() {
   const onScreen = () => G.enemies.filter(e => tkFoe(e) && Math.abs(e.tx - p.tx) <= v.w && Math.abs(e.ty - p.ty) <= v.h); // (적 가리기: tkFoe 하나로)
   // The 필살기's two ways, switched by the player at the button: 사냥 strikes everything on the
   // screen, 보스 puts eight times the blow into the strongest foe in sight (and a little around it).
-  const base = (G.cls.id === 'warrior' ? p.maxHp * 0.9 : 60 + lvl * 12) * pw * (def.k || 1);
+  const base = (G.cls.id === 'warrior' ? p.maxHp * 0.9 : 60 + lvl * 12) * pw * (def.k || 1) * (us && us.dmg || 1);
   const seen = onScreen();
+  if (us) ultSideEnd(us);
   // 손맛 개편 4: a 필살기 thrown while a champion gathers its 강타 breaks it — the red goes, the champion reels (제압)
   if (G.hunt && !G.war) {
     for (const mk of G.marks) {
@@ -22763,7 +22792,7 @@ function askSide(cls, after) {
   w.id = 'side-win';
   const card = k => {
     const S = SIDES[k], sk = Object.values(SKILLS).filter(d => d.side === k).map(d => d.sideRank ? `${S.ranks[d.sideRank][0]} ${d.name}` : `${d.promo}차 ${d.name}`).join(', ');
-    return `<button class="sw-card sw-${k}" data-k="${k}"><b>${S.name}</b><i>${S.hall}</i><p>${S.feel}</p><span>주수 계열: ${majorName(cls, k)} (${SIDE_RIDER[k].name})</span><span>${S.desc}</span><span>무공: ${sk}</span></button>`;
+    return `<button class="sw-card sw-${k}" data-k="${k}"><b>${S.name}</b><i>${S.hall}</i><p>${S.feel}</p><span>주수 계열: ${majorName(cls, k)} (${SIDE_RIDER[k].name})</span><span>${S.desc}</span><span>무공: ${sk}</span><span>필살기: ${ULT_SIDE[k].name}, ${ULT_SIDE[k].desc}</span></button>`;
   };
   w.innerHTML = `<div class="sw-box"><div class="caption">정파와 사파</div><p>${c.name}${particle(c.name, '이')} ${SIDE_AT}차 승급을 넘어 무림에 이름이 알려졌습니다. 어느 쪽에 설지 고르세요. `
     + `직업마다 따로 고르며, 고른 쪽 본진에서 4차부터 승급을 받습니다. 쟁과 대항전에서는 반대편 문파와 맞섭니다.</p><div class="sw-row">${card('jung')}${card('sa')}</div>`
