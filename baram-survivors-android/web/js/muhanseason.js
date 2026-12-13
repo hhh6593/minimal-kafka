@@ -27,7 +27,8 @@ import { DUEL_BUILD, duelBuildOf } from './muhanrank.js';
 import { MR, mrAdvance, mrRanks, mrRankMap, mrOnline, mrGet, mrNews, mulberry } from './muhanrank.js';
 import { TITLE_FX, TITLE_LOOK } from './titles.js';
 import { dayKey, josa, particle, meName } from './util.js';
-import { initColo, coloBack, coloBoot, coloHtml, champHtml, coloBind, coloLine, coloTest, rewardHtml, rewardBind, coloDaily, champMarkAdd, CHAMP_MARK } from './colosseum.js';
+import { initColo, coloBack, coloBoot, coloHtml, champHtml, coloBind, coloLine, coloTest, rewardHtml, rewardBind, coloDaily, champMarkAdd, CHAMP_MARK, coloPodium } from './colosseum.js';
+export { coloPodium };
 
 export const MHS = { season: 4 * MR.week, keep: 0.5, maxCatch: 6, hofMax: 24, pedTop: 7 };
 // 시즌 보상 by the hero's best class final rank: [rank up to, keys, title (N: the season), the 칭호's look, 발밑 빛, 승리 동작]
@@ -333,6 +334,7 @@ function playRound(t, B, r, heroWon) {
 // 가장 최근 주말 토너먼트의 결과대로 우승, 준우승, 4강 둘, 8강 셋(명예 순). 영웅이 그 주말에 나갔으면 그 대진(tourFinish가 남김),
 // 아니면 명예 상위 여덟의 대진을 그 주말의 날짜로 정한 결과로. 아직 지난 주말이 없거나 여덟이 안 되면 null(명예 순위대로).
 export const PODIUM_PLACE = { win: '토너먼트 우승', second: '토너먼트 준우승', semi: '토너먼트 4강', eight: '토너먼트 8강' };
+export const COLO_PLACE = { win: '콜로세움 우승', second: '콜로세움 준우승', semi: '콜로세움 4강' };
 function lastWeekendKey(now = Date.now()) {
   const d = new Date(now);
   d.setHours(12, 0, 0, 0);

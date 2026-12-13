@@ -244,10 +244,31 @@ function coloResolve(res) {
   A.say(res === 'forfeit' ? `[콜로세움] ${COLO.rounds[r]} 경기를 기권했습니다.` : `[콜로세움] ${COLO.rounds[r]}에서 ${foe ? foe.n : '상대'}님에게 졌습니다.`, 'warn');
   coloFinish(t, PLACE_BY_ROUND[r]);
 }
+// 무한장 로비의 메달 단상(오른쪽 금·은·동, 2026-12-13 사용자 "이 단상은 그냥 방치야?"): 가장 최근 콜로세움의 우승, 준우승, 4강(명예가 높은 쪽).
+// 영웅이 나간 날은 그 대진(coloFinish가 남김), 아니면 명예 상위 서른둘의 대진을 그날 날짜로 정한 결과.
+function coloPodiumRows(t) {
+  const R = t.R, P = t.P, champ = R[5][0], second = R[4].find(x => x !== champ), semi = R[3].filter(x => !R[4].includes(x)).sort((a, b) => P[b].h - P[a].h)[0];
+  const row = (k, place) => ({ ...(P[k].me ? { me: 1, cls: P[k].cls } : { i: P[k].i }), place });
+  return [row(champ, 'win'), row(second, 'second'), row(semi, 'semi')];
+}
+export function coloPodium() {
+  const S = st(), dk = today();
+  if (S.coloPodium && S.coloPodium.dk === dk) return S.coloPodium.rows;
+  if (S.coloPodium && !S.coloPodium.sim && S.coloPodium.dk > dk) return S.coloPodium.rows;
+  const B = A.board(), L = B.L.filter(x => x.a).sort((a, b) => b.h - a.h).slice(0, 32);
+  if (L.length < 32) return S.coloPodium ? S.coloPodium.rows : null;
+  let h = 0xc0105;
+  for (const ch of dk) h = Math.imul(h ^ ch.charCodeAt(0), 0x9e3779b1) >>> 0;
+  const t = { seed: h, P: L.map(e => ({ i: e.i, n: e.n, c: e.c, h: e.h })), R: [SEED32.slice()] };
+  for (let r = 0; r < 5; r++) playRound(t, B, r, false);
+  S.coloPodium = { dk, rows: coloPodiumRows(t), sim: 1 };
+  return S.coloPodium.rows;
+}
 function coloFinish(t, place) {
   const S = st(), B = A.board(), P = COLO[place];
   for (let k = 0; k < 5; k++) if (!t.R[k + 1]) playRound(t, B, k, false);
   t.done = true; t.place = place;
+  S.coloPodium = { dk: t.dk, rows: coloPodiumRows(t) }; // (메달 단상: 이 대진의 결과로)
   (S.done[t.dk] = S.done[t.dk] || {})[t.cls] = P.name;
   const champ = t.P[t.R[5][0]], cn = A.clsName(t.cls);
   if (P.keys) A.keyAdd(P.keys);

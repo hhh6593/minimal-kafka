@@ -21479,7 +21479,7 @@ function muhanSpots() {
     if (Object.values(d.folk).some(f => hypot(f.x - x, f.y - y) < 60)) continue;
     if (Math.abs(x - d.doors.out.x) < 50 && y > 560) continue; // (the way in and out kept clear)
     if (Math.abs(x - d.doors.muhan_mid.x) < 44 && y < 270) continue; // (and the way up to the 중앙무한장's door)
-    if (MH_PED.some(([px, py]) => Math.abs(px - x) < 52 && Math.abs(py - y) < 44)) continue; // (the 단상: the rankers' own)
+    if (MH_PED.concat(MH_MEDAL.tour, MH_MEDAL.colo).some(([px, py]) => Math.abs(px - x) < 52 && Math.abs(py - y) < 44)) continue; // (the 단상: the rankers' own)
     spots.push([x, y]);
   }
   for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
@@ -21548,20 +21548,24 @@ function muhanCrowd() {
     L.crowd.push(s);
   }
 }
-/** The 단상: the top seven of the board on them (the hero's own place, when it is among them, a plate with its name). */
+/** The 단상: the top seven of the board on the big mats (MH_PED); the two medal stands below them (MH_MEDAL, 2026-12-13 사용자
+ *  "이 단상은 그냥 방치야?"): left the last weekend tournament's 우승·준우승·4강 on gold·silver·bronze, right the last 콜로세움's.
+ *  (the hero's own place: a plate with its name) */
+const MH_MEDAL = { tour: [[128, 498], [64, 498], [192, 498]], colo: [[576, 498], [512, 498], [640, 498]] };
 function muhanPeds(L) {
-  const B = muhanBoard(), old = L.ped || [], pod = MhS.tourPodium();
-  // (단상: 지난 주말 토너먼트의 결과대로, MhS.tourPodium; 없으면 명예 순위 위의 일곱)
-  const rank = new Map(mrRanks(B, mhHeroes()).map(r => [r.me ? 'me:' + r.cls : r.e.i, r]));
-  const rows = pod ? pod.map(p => { const r = rank.get(p.me ? 'me:' + p.cls : p.i); return r && { ...r, pedLabel: MhS.PODIUM_PLACE[p.place] }; }).filter(Boolean).slice(0, MH_PED.length)
-    : mrRanks(B, mhHeroes()).slice(0, MH_PED.length);
-  L.ped = rows.map((r, k) => {
-    const [x, y] = MH_PED[k], name = `${r.pedLabel || `${r.rank}위`} ${r.me ? meName(mhClsName(r.cls)) : r.e.n}`, title = mhTierName(r.h);
-    // (the hero's classes among the top seven: a plate each, the class played now the brighter)
-    if (r.me) return lifeActor('plate', { x, y, name, title, ped: r.rank, pedLabel: r.pedLabel, mine: true, cur: r.cls === (T.cls && T.cls.id) });
-    let a = old.find(o => o.mhId === r.e.i);
+  const B = muhanBoard(), old = L.ped || [], all = mrRanks(B, mhHeroes());
+  const rank = new Map(all.map(r => [r.me ? 'me:' + r.cls : r.e.i, r]));
+  const slots = all.slice(0, MH_PED.length).map((r, k) => ({ r, at: MH_PED[k], slot: 'h' + k }));
+  for (const [kind, rows, names] of [['tour', MhS.tourPodium(), MhS.PODIUM_PLACE], ['colo', MhS.coloPodium(), MhS.COLO_PLACE]]) {
+    (rows || []).slice(0, 3).forEach((p, k) => { const r = rank.get(p.me ? 'me:' + p.cls : p.i); if (r) slots.push({ r, at: MH_MEDAL[kind][k], slot: kind + k, label: names[p.place] }); });
+  }
+  L.ped = slots.map(({ r, at: [x, y], slot, label }) => {
+    const name = `${label || `${r.rank}위`} ${r.me ? meName(mhClsName(r.cls)) : r.e.n}`, title = mhTierName(r.h);
+    // (the hero's classes on a 단상: a plate each, the class played now the brighter)
+    if (r.me) return lifeActor('plate', { x, y, name, title, ped: r.rank, pedLabel: label, pedSlot: slot, mine: true, cur: r.cls === (T.cls && T.cls.id) });
+    let a = old.find(o => o.mhId === r.e.i && o.pedSlot === slot);
     if (!a) { const lk = muhanLook(r.e); a = lifeActor('hero', { cls: lk.cls, gear: lk.gear, mhId: r.e.i, guild: null, tierI: 0 }); a.fdx = a.mdx = 0; a.fdy = a.mdy = 1; }
-    Object.assign(a, { x, y, name, title, ped: r.rank, pedLabel: r.pedLabel });
+    Object.assign(a, { x, y, name, title, ped: r.rank, pedLabel: label, pedSlot: slot });
     return a;
   });
   // (who stands on a 단상 is not also in the crowd)
@@ -21661,7 +21665,7 @@ function muhanPedLine(a) {
   const e = mrGet(muhanBoard(), a.mhId);
   if (!e) return '...';
   const st = MR_STYLES[e.y] ? MR_STYLES[e.y].name : '';
-  if (a.pedLabel) return lifeRnd([`지난 주말 ${a.pedLabel}, ${josa(e.n, '이다', '다')}.`, `이 단상은 다음 주말에도 내 자리다.`, `${st} ${e.n}, 토너먼트에서 보자.`, `명예 ${e.h}점. 덤벼 보겠나?`]);
+  if (a.pedLabel) return lifeRnd([`${a.pedLabel}, ${josa(e.n, '이다', '다')}.`, a.pedLabel.startsWith('콜로세움') ? '서른둘을 꺾고 여기 섰다.' : '이 단상은 다음 주말에도 내 자리다.', `${st} ${e.n}, ${a.pedLabel.startsWith('콜로세움') ? '콜로세움' : '토너먼트'}에서 보자.`, `명예 ${e.h}점. 덤벼 보겠나?`]);
   return lifeRnd([`나는 명예 순위 ${a.ped}위, ${josa(e.n, "이다", "다")}.`, `${a.ped}위 자리는 쉽게 내주지 않는다.`, `${st} ${e.n}, 중앙무한장에서 보자.`, `명예 ${e.h}점. 덤벼 보겠나?`]);
 }
 // 로비의 이야기 (사용자 2026-12-07 "시나리오도 더 추가해주고"): the board's own news first (a 단상 changing hands, a tier reached,
