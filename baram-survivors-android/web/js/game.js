@@ -3228,13 +3228,12 @@ function fireSig(S, t) {
       for (const e of hits.slice(0, 5)) addFx('cs_bolthit', e.x, e.y - 40, { ...o, scale: 0.9, tint: 'hue-rotate(185deg) saturate(1.8) brightness(1.2)', delay: 0.2 + Math.random() * 0.15 });
       later(0.25, () => { G.shake = Math.max(G.shake || 0, 0.4); });
     }
-    else if (S.draw === 'maehwa') { // (이십사수매화검법: 앞 부채꼴 곳곳에 연분홍 매화 송이(cs_sting 분홍빛)가 차례로 피고, 맞은 자리마다 붉은 꽃잎 고리(ca_crimson 분홍빛))
-      const T_PLUM = 'hue-rotate(40deg) saturate(1.6) brightness(1.25)', T_PLUMR = 'hue-rotate(-20deg) saturate(1.3) brightness(1.2)';
-      // (실측: 송이가 작고 성겨 보였음 — 마흔 송이를 크게, 붉은 꽃잎 고리는 부채꼴 곳곳에도)
-      for (let i = 0; i < 40; i++) { const q = ang + (Math.random() - 0.5) * 2.1, d = R * (0.2 + Math.random() * 0.8);
-        addFx('cs_sting', p.x + Math.cos(q) * d, p.y + Math.sin(q) * d - 22, { ...o, scale: 0.9 + Math.random() * 0.9, tint: i % 3 ? T_PLUM : T_PLUMR, delay: i * 0.02 }); }
-      for (let i = 0; i < 6; i++) { const q = ang + (Math.random() - 0.5) * 1.8, d = R * (0.35 + Math.random() * 0.6);
-        addFx('ca_crimson', p.x + Math.cos(q) * d, p.y + Math.sin(q) * d - 18, { ...o, scale: 0.9, tint: T_PLUMR, delay: 0.15 + i * 0.05 }); }
+    else if (S.draw === 'maehwa') { // (이십사수매화검법: 원작(화산귀환) 대조 2026-12-13 — 검끝에서 분홍빛 다섯 잎 매화가 겹겹이 피고 붉은 꽃잎이 흩날림.
+      //  부채꼴 곳곳에 매화 송이가 피어 흩어지는 그림(cs_maehwa, Spring VFX Pack 꽃송이 칸), 맞은 자리마다 붉은 꽃잎 고리(ca_crimson 분홍빛))
+      const T_PLUMR = 'hue-rotate(-20deg) saturate(1.3) brightness(1.2)';
+      addFx('cs_maehwa', p.x + ux * R * 0.5, p.y + uy * R * 0.5 - 22, { ...o, scale: R / 110 });
+      for (let i = 0; i < 9; i++) { const q = ang + (Math.random() - 0.5) * 1.9, d = R * (0.3 + Math.random() * 0.7);
+        addFx('cs_maehwa', p.x + Math.cos(q) * d, p.y + Math.sin(q) * d - 22, { ...o, scale: 0.45 + Math.random() * 0.35, delay: 0.08 + i * 0.06 }); }
       for (const e of hits.slice(0, 6)) addFx('ca_crimson', e.x, e.y - 18, { ...o, scale: 0.8, tint: T_PLUMR, delay: 0.3 });
     }
     else if (S.draw === 'arise') { // (그림자 추출: 발밑에 검보랏빛 소용돌이(ca_moon)가 둘레로 번지고, 맞은 적 발밑마다 그림자 가시(ca_sharp 검보랏빛)가 솟음)

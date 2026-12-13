@@ -249,6 +249,11 @@ def sa_ougi(E_, MO):
     return out
 
 
+def maehwa_cells(MO):
+    sh = grid(os.path.join(MO, 'spring-vfx/x/20250519bloomingSakura-Sheet.png'), 5, 8)
+    return fit(sh[10:28], 150, up=2.0)
+
+
 def build_all(gear):
     E_ = os.path.join(gear, E)
     A = lambda f: os.path.join(E_, 'aura_oga_auras', f)
@@ -723,6 +728,9 @@ def build_all(gear):
     # (사용자 2026-12-12 "벚꽃잎 모션에 바람 이펙트는 쓰지 마", "너무 화려한 벚꽃은 쓰지 마": 꽃송이가 피는 칸과 거품 칸은 뺌)
     sak = grid(os.path.join(MO, 'spring-vfx/x/20250519bloomingSakura-Sheet.png'), 5, 8)[:10]
     out['sx_sakura'] = fit(sak, 150, up=2.0), 80, False, {}
+    # 청명(화산귀환) 이십사수매화검법 전용기: 같은 시트에서 sx_sakura가 쓰지 않는 꽃송이가 피는 칸 (10~27칸, 다섯 잎 매화가 피고 흩어짐)
+    # (원작: 분홍빛 매화 꽃 모양 검기가 피고 붉은 꽃잎이 흩날림. 거품 칸은 뺌)
+    out['cs_maehwa'] = maehwa_cells(MO), 70, False, {}
     # 점창 후예사일의 떨어지는 해 (Explosion21, explosion-effects-and-more, CC0): 둥근 불덩이가 부풀었다 사그라듦
     # (사용자 2026-12-12 "이런 겹치는 상황 안 나오게": 다른 기술이 쓰는 성광 폭발 xt_holylight 대신)
     sun = [black_to_alpha(a, 1.2) for a in grid(os.path.join(MO, 'explosion-effects-and-more/Explosion21.png'), 4, 4)][:15]

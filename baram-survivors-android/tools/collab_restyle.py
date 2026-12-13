@@ -82,7 +82,7 @@ STYLES = {
     'cheongmyeong': [('all', BRIGHT_STEEL)],
     #  카사카의 독니 (나 혼자만 레벨업): 검보랏빛 독사 송곳니 단검 — 별모래 단검의 푸른 날과 자국을 그림자빛으로
     #  (원작 조사 2026-12-13: 작고 검은 칼날에 희푸른 날, 뼈로 깎은 손잡이 — 별모래 단검의 푸른 날은 희푸른 날로, 잿빛 칼몸은 검게, 나머지(손잡이)는 뼛빛)
-    'jinwoo': [('trail', SHADOW), ((150, 280, 0.55, 1.01), EDGE_BLUE), ((150, 280), BLACK_BLADE), ('gray', BLACK_BLADE), ('all', BONE)],
+    'jinwoo': [('trail', AZURE), ((150, 280, 0.55, 1.01), EDGE_BLUE), ((150, 280), BLACK_BLADE), ('gray', BLACK_BLADE), ('all', BONE)],
     #  부러지지 않는 신념 (전지적 독자 시점): 검은 곧은 칼에 흰 날 — 백의 무사의 장검을 검은 칼몸으로, 붉은 데는 짙은 쇠빛
     #  (원작 조사: 신념의 칼날의 에테르가 검은빛 — 휘두른 자국은 검은 에테르)
     'dokja': [('trail', BLACK_BLADE), ('gray', FAITH_BLADE), ('all', DARK_STEEL)],
@@ -962,7 +962,7 @@ def draw_shuriken(a, c, r, P=None):
 
 
 # 바탕 무기보다 길게 (참고 사진의 비율: 철쇄아는 큰 칼)
-LONGER = {'miroku': 1.25, 'tessaiga': 1.3, 'nanami': 0.6, 'itachi': 0.9, 'itachi_sheath': 0.9, 'hakai': 0.3}  # (나나미: 원작은 팔뚝 남짓한 짧은 칼, 2026-12-10 사용자 "저렇게 길지 않을텐데")
+LONGER = {'miroku': 1.25, 'sasuke': 1.3, 'sesshomaru': 1.15, 'jinwoo': 1.3, 'tessaiga': 1.3, 'nanami': 0.6, 'itachi': 0.9, 'itachi_sheath': 0.9, 'hakai': 0.3}  # (나나미: 원작은 팔뚝 남짓한 짧은 칼, 2026-12-10 사용자 "저렇게 길지 않을텐데")
 # (손잡이를 바탕 손잡이보다 조금 길게: 손 아래로 끝이 살짝 보이게. 참월은 천 감은 긴 자루)
 HANDLE = {'zangetsu': 1.4}
 
