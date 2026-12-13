@@ -3250,7 +3250,7 @@ function fireSig(S, t) {
       addFx('gx_holes', hx, hy, { ...o, scale: 1.1, delay: 0.9 });
       for (let i = 0; i < 4; i++) addFx('ca_wind', p.x, p.y - 20, { ...o, scale: R * 2 / 92 * (1 - i * 0.2), tint: 'grayscale(1) brightness(0.75)', alpha: 0.8, delay: i * 0.45 });
     }
-    else if (S.draw === 'blackflash') {    else if (S.draw === 'blackflash') { addFx('k_cl_blood', t.x, t.y - 22, { ...o, scale: 1.4, tint: T_RED }); addFx('cs_black', t.x, t.y - 20, { ...o, scale: 0.7, delay: 0.1 }); }
+    else if (S.draw === 'blackflash') { addFx('k_cl_blood', t.x, t.y - 22, { ...o, scale: 1.4, tint: T_RED }); addFx('cs_black', t.x, t.y - 20, { ...o, scale: 0.7, delay: 0.1 }); }
     else if (S.draw === 'fuuma' && M.fx.o_r_swaefly) {
       addFx('cs_fuuma', p.x, p.y - 20, { ...o, scale: TILE * S.r * 2 / 150 });
       addFx('o_r_swaefly', p.x, p.y - 20, { ...o, scale: 1, tint: T_STEEL, mv: [ux * R, uy * R, 0.3] });
