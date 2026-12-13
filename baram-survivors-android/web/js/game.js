@@ -15307,7 +15307,7 @@ const SECT_KINDS = {
     if (!e) return 0.3;
     for (let i = 0; i < (def.cuts || 3); i++) later(i * 0.16, () => {
       if (G.dead) return;
-      if (e.hp <= 0) e = tkNear(p.tx, p.ty, 3)[0];
+      if (!e || e.hp <= 0) e = tkNear(p.tx, p.ty, 3)[0];
       if (!e) return;
       if (!steering()) {
         const sides = DIRS8.map(([dx, dy]) => [e.tx + dx, e.ty + dy]).filter(([x, y]) => free(x, y) && (x !== p.tx || y !== p.ty));
