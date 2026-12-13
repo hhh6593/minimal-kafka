@@ -333,6 +333,10 @@ for (const [o, n] of [['패션 리더', '장안의 멋쟁이']]) {
   if (progress.title === o) progress.title = n;
   for (const k of ['titles', 'titles2']) if (Array.isArray(progress[k])) progress[k] = progress[k].map(t => (t === o ? n : t));
 }
+// 빼 둔 콜라보 무기 (2026-12-13 투귀신·석장·매화검·신념): 이미 받은 저장에서도 가방·착용·얻은 표시를 지움
+for (const id of Object.keys(progress.eggGot || {})) if (!id.includes(':') && id.startsWith('cr_eg_') && !SPECIAL[id]) delete progress.eggGot[id];
+for (const [c, inv] of Object.entries(progress.inv || {})) if (Array.isArray(inv)) progress.inv[c] = inv.filter(k => !k.startsWith('sp:') || SPECIAL[k.slice(3)]);
+for (const g of Object.values(progress.gear || {})) for (const k of ['weapon', 'armor', 'shield', 'helmet', 'cape']) if (g && g[k + 'Sp'] && !SPECIAL[g[k + 'Sp']]) delete g[k + 'Sp'];
 // 콜라보 숨은 무기: 하나가 얻으면 모든 직업이 (2026-12-10) — 예전에 한 직업만 받은 것도 모든 직업 가방에
 for (const id of Object.keys(progress.eggGot || {})) {
   if (id.includes(':')) continue;
