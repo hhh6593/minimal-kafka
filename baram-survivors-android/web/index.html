@@ -973,7 +973,7 @@
       font: 10px G9, monospace; color: #fff; text-shadow: 1px 1px 0 #000; }
   #mini b { font-weight: normal; }
   /* 큰 소식 (연출 점검 2026-12-14): 연속 처치·현상금·쓰러짐·페이즈처럼 판을 바꾸는 순간만. 작은 소식 줄(#banner)과 모양부터 다르게 */
-  #herald { position: fixed; top: 30%; left: calc((100% - var(--side, 0px)) / 2); transform: translate(-50%, -50%); text-align: center;
+  #herald { position: fixed; top: 68%; left: calc((100% - var(--side, 0px)) / 2); transform: translate(-50%, -50%); text-align: center;
       pointer-events: none; z-index: 5; white-space: nowrap; animation: herald-in .9s ease-out; }
   #herald b { display: block; font-size: 30px; font-weight: 900; letter-spacing: 2px; color: #ffd860;
       text-shadow: 0 0 6px #000, 0 0 14px #b07010, 2px 2px 0 #3a1a00; }
@@ -983,7 +983,7 @@
   #herald.purple b { color: #e0a0ff; text-shadow: 0 0 6px #000, 0 0 14px #7020c0, 2px 2px 0 #200040; }
   @keyframes herald-in { 0% { transform: translate(-50%, -50%) scale(2.2); opacity: 0; } 18% { transform: translate(-50%, -50%) scale(.92); opacity: 1; }
       28% { transform: translate(-50%, -50%) scale(1.04); } 40%, 100% { transform: translate(-50%, -50%) scale(1); } }
-  @media (max-height: 420px) { #herald b { font-size: 24px; } #herald { top: 32%; } }
+  @media (max-height: 420px) { #herald b { font-size: 24px; } #herald { top: 68%; } } /* (띠·목표 줄·보스 체력과 겹치지 않게 영웅 발 아래) */
   body.finalmin::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 3; box-shadow: inset 0 0 36px 6px rgba(255, 190, 40, .55);
       animation: finalmin 1.1s ease-in-out infinite alternate; }
   @keyframes finalmin { from { opacity: .35; } to { opacity: 1; } }

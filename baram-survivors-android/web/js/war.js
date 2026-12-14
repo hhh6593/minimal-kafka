@@ -2530,7 +2530,7 @@ function leaderPick(W, b, order) {
       sq.said = G.t;
       W.chatT = G.t;
       (W.chatK = W.chatK || {}).focus = G.t;
-      const who = best.relic ? '보물 운반자' : best.role === 'healer' ? '적 치유사' : best.carry ? '보급 든 놈' : best.hero ? best.name : best.cls ? `${best.cls.name} ${best.name}` : best.name;
+      const who = best.relic ? '보물 운반자' : best.role === 'healer' ? '적 치유사' : best.carry ? '보급 든 놈' : best.hero ? best.name : best.cls ? `${best.cls.name} ${best.name}` : best.name || (best.m && best.m.name) || '몬스터';
       A.say(`[분대장] ${b.name}: ${who}부터 잡아요!`, 'party');
     }
   }
@@ -2919,14 +2919,14 @@ function act(W, b, t) {
     if ((onScreen(b) || onScreen(t)) && G.shots.length < 14) {
       // (A 궁사's shot was gold, game.js's 신령의기원 ring (131): a 기원 flying at the foe. An arrow now.)
       A.addShot(b, t, { color: b.cls.id === 'poet' ? '#5aa8ff' : b.cls.id === 'archer' ? '#e8c060' : '#ff8a20', fx: b.cls.id === 'archer' ? ARROW() : undefined, size: 3, speed: 460,
-        onHit: () => { if (!W.over) { hit(W, b, t, n); if (fxOk() && onScreen(t)) A.plainLook(b.cls, t, aiAlpha()); } } });
+        onHit: () => { if (!W.over) { hit(W, b, t, n); if (fxOk() && onScreen(t)) A.plainLook(b.cls, t, aiAlpha(b.team)); } } });
     } else A.later(0.25, () => { if (!W.over) hit(W, b, t, n); });
     if (id) sound(W, b, 'skill_' + id, 'spell');
     pose(b, blowPose(b)); // a 궁사's shot is its bow's draw
   } else {
     hit(W, b, t, n);
     // (the hero's own plain blow's look: its class's slash on the struck, or the spark; not a skill's picture)
-    if (onScreen(t) && hitFxOk()) A.plainLook(b.cls, t, aiAlpha(), b);
+    if (onScreen(t) && hitFxOk()) A.plainLook(b.cls, t, aiAlpha(b.team), b);
     sound(W, b, 'hit', null);
     pose(b, 'attack');
   }
@@ -2980,7 +2980,9 @@ const AI_ALPHA = 0.8;
 // 레이드 가독성 (2026-12-05, 사용자 "레이드 보스 스킬이 … 안 보이는"): in a raid the raiders' pictures (only looks to the hero —
 // what strikes the hero is the boss's) a step more see-through than the setting, so the boss and its telegraphs read through them.
 const RAID_AI_ALPHA = 0.65;
-function aiAlpha() { const v = A.settings().aiFxAlpha, a = typeof v === 'number' && v > 0 && v <= 1 ? v : AI_ALPHA; return A.G() && A.G().war && A.G().war.raid ? a * RAID_AI_ALPHA : a; }
+// (연출 점검 2026-12-14: 투명도가 아군과 적을 가르지 않아, 설정 0.35면 나를 노리는 적 필살기도 35%로 유령처럼 보였다. 적의 것은 AI_FOE_ALPHA 아래로 안 흐려진다)
+const AI_FOE_ALPHA = 0.85;
+function aiAlpha(team) { const v = A.settings().aiFxAlpha, a = typeof v === 'number' && v > 0 && v <= 1 ? v : AI_ALPHA; const W = A.G() && A.G().war; if (W && W.raid) return a * RAID_AI_ALPHA; return team !== undefined && team !== 0 ? Math.max(a, AI_FOE_ALPHA) : a; }
 /** An AI picture's options (what is not a skill's: a kill's mark, a stage's): its scale and the see-through. */
 const aiO = (scale, o) => ({ scale, alpha: aiAlpha(), ...o });
 function fxOk(big) { const r = A.G().war && A.G().war.raid ? 1 : 0; return !(window.__dbgWar && window.__dbgWar.nofx) && (big ? A.fxBudget('warBig', AI_FX_BIG[r]) : A.fxBudget('war', AI_FX[r])); }
@@ -3024,7 +3026,7 @@ function aiCast(W, b, id, o = {}) {
   const field = !W.raid, got = new Map();
   let spent = 0, lead = o.at && o.at !== b ? o.at : null;
   const cast = A.castAs(pos, id, o.lv || b.skl || 1, {
-    cls: o.cls || b.cls || pos.cls, foes: foes || undefined, team: b.team || 0, at: o.at, on: o.on || pos, alpha: aiAlpha(), draw: o.draw !== false,
+    cls: o.cls || b.cls || pos.cls, foes: foes || undefined, team: b.team || 0, at: o.at, on: o.on || pos, alpha: aiAlpha(b.team || 0), draw: o.draw !== false,
     hit: n === undefined ? null : (e, share) => {
       if (W.over || !alive(e)) return 0;
       if (field) {
@@ -3059,7 +3061,7 @@ function ultFx(W, b, id, at, r) {
   const fx = id && SK[id] && SK[id].fx, out = { life: 0, r };
   if (!fx || !A.M().fx[fx] || !(onScreen(b) || onScreen(at)) || !fxOk(true)) return out;
   cue(b, 1);
-  out.life = A.fxOnArea(A.fxSquare(fx, r * 2, 'ult'), at, { alpha: aiAlpha() });
+  out.life = A.fxOnArea(A.fxSquare(fx, r * 2, 'ult'), at, { alpha: aiAlpha(b.team) });
   return out;
 }
 /** The caster's cue: a glow of its side's colour under its feet for a moment. */
@@ -3190,7 +3192,8 @@ function hit(W, src, t, dmg) {
       // (a 1:1 is the two alone: no other of either side within 5 tiles of the hero)
       const alone = !n && !W.alive.some((l, team) => l.some(o => o !== src && !o.hero && !o.gate && (team === src.team || team === 0) && Math.abs(o.tx - t.tx) + Math.abs(o.ty - t.ty) <= 5));
       // (묶인 동안은 다굴 감쇠가 0.8 아래로 안 내려간다: "묶었다 집중!"이 한 번에 체력을 크게 깎게)
-      const crowdK = n ? Math.max(W.heroHeldUntil > G.t ? 0.8 : 0, 1 / (1 + WAR_FAIR.crowd * Math.min(WAR_FAIR.crowdN, n))) : 1;
+      // (둘러싸인 총량은 혼자 맞는 것의 WAR_FAIR.crowdTot배까지: 30명 덩어리에 들어가면 20초마다 쓰러지던 것, 사용자 세이브 백호전 15회)
+      const crowdK = n ? Math.max(W.heroHeldUntil > G.t ? 0.8 : 0, Math.min(1 / (1 + WAR_FAIR.crowd * Math.min(WAR_FAIR.crowdN, n)), WAR_FAIR.crowdTot / (n + 1))) : 1;
       d *= n ? crowdK : alone ? (W.duel ? WAR_FAIR.duelT : WAR_FAIR.duel) : 1;
     }
     const d0 = d;
@@ -3415,8 +3418,8 @@ function heroCutTrack(W, asked, took) {
 //  3.5 s → 0.8 / 4, mark 0.5 → 0.2, burst 3 → 1.5, crowd 0.6, duel 2.1, gamma 1.3.)
 // (전쟁 점검 2026-12-14, 사용자 "8만대인데 전장을 휩쓸고 다니고 죽지도 않음": 사용자 세이브(도적 8.6만)로 쟁 3분 반·백호전 4분, 평균 8~15명
 //  최대 34명에게 둘러싸여도 체력이 70% 밑으로 안 떨어졌다. 다굴 감쇠 crowd 0.6이 열 명에게 맞아도 한 명의 세 배로 묶었고, mark 0.2로 적은
-//  영웅을 다른 문파원보다 덜 노렸다. 이제 crowd 0.2(셋까지), mark 0.6, 들판 1:1은 1.3 (대회 1:1의 duelT 2.1은 그대로))
-const WAR_FAIR = { over: 1.0, near: 0.25, share: 0.12, hpK: 1.45, cut: 0.45, cutField: 0.25, heal: 0.45, holdMax: 0.8, holdImm: 4, lvlK: 0.02, lvlMax: 0.12, mark: 0.6, burst: 1.5, crowd: 0.2, crowdN: 3, duel: 1.3, duelT: 2.1, gamma: 1.3 };
+//  영웅을 다른 문파원보다 덜 노렸다. 이제 crowd 0.35(셋까지, 직업 11개 전수 측정 뒤 0.2에서 되돌림), mark 0.6, 들판 1:1은 1.3 (대회 1:1의 duelT 2.1은 그대로))
+const WAR_FAIR = { over: 1.0, near: 0.25, share: 0.12, hpK: 1.45, cut: 0.45, cutField: 0.35, heal: 0.45, holdMax: 0.8, holdImm: 4, lvlK: 0.02, lvlMax: 0.12, mark: 0.6, burst: 1.5, crowd: 0.35, crowdN: 3, crowdTot: 5, duel: 1.3, duelT: 2.1, gamma: 1.3 };
 /** A hold (기절·마비·빙결) newly put on a war fighter this frame (its stun risen — the hero's spells, game.js, set it
  *  in many places; the fighters' own here): WAR_FAIR.holdMax seconds at most, then WAR_FAIR.holdImm seconds in which a
  *  new one does not take. (대항전·「쟁」; the commanders and the guards apart.) */
@@ -3643,10 +3646,14 @@ function kill(W, f, killer) {
   }
   // 연살 (연출 점검 2026-12-14): 4초 안에 둘 이상을 쓰러뜨리면 화면 가운데 크게. 쌍살, 삼연살, 사연살, 그 위는 일기당천
   if (by === W.hero && !W.raid) {
+    W.heroKo = (W.heroKo || 0) + 1;
     const mk = W.heroMk = (W.heroMk || []).filter(t => G.t - t < 4);
     mk.push(G.t);
     const n = mk.length;
-    if (n >= 2) A.herald(n >= 5 ? '일기당천!' : ['', '', '쌍살!', '삼연살!', '사연살!'][n], n >= 3 ? `${n}명을 4초 만에` : '', 'gold', { pri: n, snd: n >= 3 ? 'promote' : 'kill', shake: 0.08 + 0.04 * Math.min(4, n), ms: 1600 });
+    if (n >= 2) A.herald(n >= 5 ? '일기당천!' : ['', '', '쌍살!', '삼연살!', '사연살!'][n], n >= 3 ? `${n}명을 4초 만에` : '', 'gold', { pri: n, vox: n, shake: 0.1 + 0.05 * Math.min(4, n), ms: 1600 });
+    // (연출 점검 2026-12-14: 사람을 잡아도 소리가 없었다. 무한장 KO 소리를 쟁·대항전 처치에도, 그리고 짧은 멈춤)
+    else if (A.audio && G.t - (W.koSnd || -9) > 0.4) { W.koSnd = G.t; A.audio().play('win'); }
+    if (A.hitStop) A.hitStop(n >= 2 ? 0.08 : 0.05, 'warKill');
   }
   if (f.cmdr) {
     A.say(`${f.name}${f.team === 0 ? '이 쓰러졌습니다!' : '을 쓰러뜨렸습니다!'}`, f.team === 0 ? 'warn' : 'sys');
@@ -3945,14 +3952,22 @@ function pkFall(W, f, by) {
   const n = by.pkStreak = (by.pkStreak || 0) + 1;
   if (n >= PK.bounty) by.bounty = true;
   if (by.hero && n >= 3) W.pkHot = Math.min(4, 0.5 * (n - 1));
-  if (n === 3 || n === 5 || n === 8 || (n >= 10 && n % 5 === 0)) pkStreakSay(W, by, n);
+  if (by.hero) W.heroBest = Math.max(W.heroBest || 0, n);
+  if (by.hero && f.nemRival) { const r = rivalBook()[f.nemRival]; if (r) { r.w++; A.saveProgress(); } }
+  if (f.hero && by.nemRival) { const r = rivalBook()[by.nemRival]; if (r) { r.l++; A.saveProgress(); } }
+  if (by.hero && f.rival) {
+    W.rivalKills = (W.rivalKills || 0) + 1;
+    A.herald('맞수 격파!', `${gname(W, f.team)} ${f.name}${particle(f.name, '을')} 쓰러뜨렸다`, 'gold', { pri: 7, snd: 'promote', shake: 0.3 });
+    moment(W, `맞수 ${f.name} 격파`, 0, { hero: true, big: true, kind: 'rival' });
+  } else if (f.hero && by.rival) moment(W, `맞수 ${by.name}에게 쓰러짐`, 0, { hero: true, big: true, kind: 'rival' });
+  if (n === 3 || n === 5 || n === 8 || n === 10 || n === 15 || n === 20 || n === 30 || n === 50) pkStreakSay(W, by, n); // (연출 점검: 75연속까지 5킬마다 떠서 무감각했다)
   return k;
 }
 function pkStreakSay(W, b, n) {
   const h = W.hero, bountyNew = n === PK.bounty;
   if (b.hero) {
     const text = n >= 8 ? `${n}연속 처치! 학살 중입니다` : bountyNew ? `${n}연속 처치! 현상금이 걸렸습니다` : `${n}연속 처치!`;
-    pkBanner(W, text, 3);
+    if (n < 5) pkBanner(W, text, 3); // (큰 알림이 뜨는 것은 띠에 또 띄우지 않는다)
     A.say(text, 'sys');
     if (n >= 5) A.herald(n >= 8 ? `${n}연속 처치, 학살` : `${n}연속 처치`, bountyNew ? '현상금이 걸렸다. 모두가 나를 노린다' : '', n >= 8 ? 'red' : 'gold', { pri: 4, snd: 'kill', shake: 0.12 });
     if (bountyNew) A.say('적들이 나를 노리기 시작합니다', 'warn');
@@ -4038,6 +4053,11 @@ function focusWarn(W) {
   const on = [];
   for (const t of teamsOf(W)) if (t !== 0) for (const e of W.alive[t]) if (e.target === h && !e.troop && !e.cmdr && d2(e, h) <= FOCUS_WARN.r) on.push(e);
   if (on.length < FOCUS_WARN.n) return;
+  // (연출 점검 2026-12-14: 체력이 거의 가득한데도 5초마다 떠서 위험 없는 경보였다. 2초 사이 20% 넘게 깎였거나 절반 아래일 때만)
+  const hr = G.player.hp / G.player.maxHp, hist = W.fwHist || (W.fwHist = []);
+  hist.push([G.t, hr]);
+  while (hist.length && G.t - hist[0][0] > 2) hist.shift();
+  if (!(hr < 0.5 || (hist.length && Math.max(...hist.map(x => x[1])) - hr >= 0.2))) return;
   W.focusWarnT = G.t + FOCUS_WARN.every;
   A.banner(`점사 경고! 적 ${on.length}명이 나를 노린다 (탈출, 후퇴)`, true);
   A.floatText(G.player.x, G.player.y - 96, '점사 주의!', '#ff6a5a', true);
@@ -4989,6 +5009,8 @@ function fieldMidOf(W) {
   return n ? s / n : W.heroCp || 1;
 }
 const RIVAL = { over: 1.3, lo: 1.0, hi: 1.12 };
+/** 숙적의 장부: 문파 이름 → { name, w (내가 쓰러뜨린 수), l (내가 쓰러진 수) } */
+function rivalBook() { const P = A.progress(); return P.rivals || (P.rivals = {}); }
 function fieldPlan(W, sizes) {
   const out = {};
   W.makes = {};
@@ -5038,6 +5060,11 @@ function applyPersonas(W) {
     const own = list.filter(b => !b.alt);
     const plan = plans[team];
     own.forEach((b, i) => { setPersona(W, b, plan[i]); if (plan[i] && plan[i].rival) b.rival = true; });
+    // 숙적 (신규 2026-12-14): 문파마다 맞수 첫째는 판을 넘어 같은 이름으로 돌아오고, 그와의 전적이 남는다 (progress.rivals[문파])
+    if (team !== 0) {
+      const R = rivalBook(), gn = W.teams[team] && W.teams[team].name, first = own.filter(b => b.rival).sort((a, c) => c.cp - a.cp)[0];
+      if (first && gn) { const r = R[gn]; if (r && r.name) first.name = r.name; else R[gn] = { name: first.name, w: 0, l: 0 }; first.nemRival = gn; }
+    }
     for (const b of list) if (b.alt) setPersona(W, b, { alt: true });
     // Strength: each by its 전투력 against its side's middle (to CP_EXP: 1.5만 against 3만 is 0.6×),
     // the side as a whole a little toward the hero's (a weak hero's 문파 carries it, a top hero's
@@ -5067,7 +5094,8 @@ function applyPersonas(W) {
     warmKitFx(W);
     if (team !== 0 && own.some(b => b.rival)) {
       const rv = own.filter(b => b.rival);
-      A.later(4 + team * 2.5, () => { if (!W.over) A.herald(`${W.teams[team].name}의 맞수`, rv.map(r => `${r.name} ${(r.cp / 10000).toFixed(1)}만`).join(', '), 'red', { pri: 5, snd: 'boss', ms: 2600 }); });
+      const R = rivalBook()[W.teams[team].name], rec = R && R.w + R.l ? `, 나와의 전적 ${R.w}승 ${R.l}패` : '';
+      A.later(4 + team * 2.5, () => { if (!W.over) A.herald(rec ? `숙적 ${rv[0].name}` : `${W.teams[team].name}의 맞수`, rv.map(r => `${r.name} ${(r.cp / 10000).toFixed(1)}만`).join(', ') + rec, 'red', { pri: 5, snd: 'boss', ms: 2800 }); });
     }
     for (const b of own) setPlay(W, b, defaultPlay(b));
     // The ones who play badly: not a squad's leader nor the hero's own healer.
@@ -14098,7 +14126,8 @@ function endgameMinimap(W, dot, d) {
 /** The war's best moments for the results: the hero's own first, then the big ones, then ours; five at most, in time. */
 function highlights(W) {
   const ms = (W.moments || []).filter(m => m.kind !== 'shrineUp'); // (a shrine waking is the clock's, not a moment of the war)
-  const ordered = ms.filter(m => m.hero).concat(ms.filter(m => !m.hero && m.big), ms.filter(m => !m.hero && !m.big && m.team === 0), ms.filter(m => !m.hero && !m.big && m.team !== 0));
+  const ordered = ms.filter(m => m.hero && m.big).concat(ms.filter(m => m.hero && !m.big), // (연출 점검: 앞 5개만 남아 75연속 같은 큰 순간이 빠지던 것)
+    ms.filter(m => !m.hero && m.big), ms.filter(m => !m.hero && !m.big && m.team === 0), ms.filter(m => !m.hero && !m.big && m.team !== 0));
   const out = [];
   for (const m of ordered) if (!out.includes(m) && out.length < 5) out.push(m);
   return out.sort((a, b) => a.t - b.t);
@@ -14106,7 +14135,7 @@ function highlights(W) {
 function mvpOf(W, rows, team) {
   const r = rows.filter(x => x.b.team === team)[0];
   if (!r) return null;
-  const s = r.b.stats, why = s.kills >= 6 ? `처치 ${s.kills}` : s.heal > s.dmg ? '치유' : s.obj > 60 ? '목표' : s.taken > s.dmg ? '버팀' : '피해';
+  const s = r.b.stats, why = s.kills >= 6 ? `처치 ${Math.round(s.kills)}` : s.heal > s.dmg ? '치유' : s.obj > 60 ? '목표' : s.taken > s.dmg ? '버팀' : '피해';
   return { name: r.b.name, title: r.b.title, role: ROLES[r.b.role] ? ROLES[r.b.role].name : '', why, hero: r.b === W.hero };
 }
 function payReward(pr, rw, why) {
@@ -14157,7 +14186,10 @@ function momentsHtml(W) {
   const m0 = rows && mvpOf(W, rows, 0), m1 = rows && foe !== undefined && mvpOf(W, rows, foe);
   const mv = [m0 && `우리 으뜸 ${titleHtml(m0.title, true)}<b>${m0.name}</b> (${m0.role}, ${m0.why})${m0.hero ? ' ★' : ''}`, m1 && `상대 으뜸 ${titleHtml(m1.title, true)}${m1.name} (${m1.role}, ${m1.why})`].filter(Boolean).join(', ');
   const ms = hs.map(m => `<span class="${m.hero ? 'mo-hero' : m.team === 0 ? 'mo-ours' : m.team > 0 ? 'mo-foe' : ''}">${clockWords(m.t)} ${m.text.replace(/「([^」]+)」/g, (_, t) => titleHtml(t, true))}</span>`).join(' ');
-  return (mv ? `<div class="wr-sub">${mv}</div>` : '') + (ms ? `<div class="wr-sub mo-list"><b>결정적 순간</b> ${ms}</div>` : '');
+  // (연출 점검 2026-12-14: 결과창이 내 활약을 숫자로 말해 주지 않았다. 내 처치, 쓰러짐, 최고 연속, 맞수 격파를 한 줄로)
+  const myK = W.heroKo || 0, myD = W.hero && W.hero.stats ? W.hero.stats.deaths || 0 : 0;
+  const me = W.raid || W.muhan ? '' : `<div class="wr-sub mo-me"><b>내 활약</b> 처치 <b>${myK}</b>, 쓰러짐 <b>${myD}</b>${W.heroBest >= 3 ? `, 최고 연속 <b style="color:#ffd860">${W.heroBest}</b>` : ''}${W.rivalKills ? `, 맞수 격파 <b style="color:#ff8a3a">${W.rivalKills}</b>` : ''}</div>`;
+  return me + (mv ? `<div class="wr-sub">${mv}</div>` : '') + (ms ? `<div class="wr-sub mo-list"><b>결정적 순간</b> ${ms}</div>` : '');
 }
 /** The war board's league panel (openBoard): the 경지, the season, the week's rule, a season's end to claim. */
 function leagueBoardHtml(pr) {

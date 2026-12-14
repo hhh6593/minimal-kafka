@@ -8709,6 +8709,8 @@ function bossBrain(b, dt, o) {
     // A phase: it speaks, stands untouchable a moment, and calls a big wave (champions too).
     G.phase = phase;
     herald(`${phase + 1}단계`, `${josa(G.boss.name, '이', '가')} 사나워진다`, 'purple', { pri: 4, snd: 'boss', shake: 0.35 });
+    // (연출 점검 2026-12-14: 레이드 음악이 끝까지 한 곡이었다. 마지막 단계에서 연 원본 보스 곡으로 바꿔 끝이 다가옴을 들려준다)
+    if (G.war && G.war.raid && phase === 2 && audio.musicFile) audio.bgm(audio.musicFile.includes('Hell_3rdBoss') ? 'BGM_Raid_UnderSky_1stBoss' : 'BGM_Raid_Hell_3rdBoss');
     bossSay(phase === 1 ? 'p1' : 'p2');
     bossRoar(b, phase);
     b.guardT = t + 2;
@@ -11652,7 +11654,8 @@ function feel() {
   return G.feel || (G.feel = { hs: 0, hsN: 0, why: {}, lvFull: 0, lvQuiet: 0, pulls: 0, sums: 0 });
 }
 function hitStop(sec, why) {
-  if (!G || G.stage.raid || G.war || G.training) return false;
+  // (연출 점검 2026-12-14: 전쟁·레이드에서는 늘 꺼져 있어 사람을 잡아도 손맛이 없었다. 영웅의 처치(warKill)와 보스 막타(bossKill)만 허용)
+  if (!G || G.training || ((G.stage.raid || G.war) && why !== 'warKill' && why !== 'bossKill')) return false;
   const f = feel();
   if (G.t - (G.hitstopAt ?? -9) < HITSTOP.gap) return false;
   if (f.hs + sec > HITSTOP.grace + HITSTOP.share * G.t) return false;
@@ -12631,7 +12634,9 @@ function clearStage() {
     ...STAGES.filter(x => x.open === G.stage.id), ...RAIDS.filter(r => r.open === G.stage.id)];
   say(`${josa(G.stage.name, '을', '를')} 정복했습니다!`, 'sys');
   if (opened.length) say(`이제 ${opened.map(x => x.name).join(', ')}에 들어갈 수 있습니다.`);
-  banner(`${G.stage.name} 정복!`);
+  // (연출 점검 2026-12-14: 보스가 쓰러져도 띠 하나였다. 막타에 멈춤과 흔들림, 연 원본 보스 쓰러짐 소리와 큰 알림)
+  if (G.stage.raid || G.enemies.some(e => e.kind === 'boss')) { hitStop(0.15, 'bossKill'); audio.play('boss_dead'); quakeCd = -99; quake('ult'); }
+  herald(`${G.stage.name} 정복!`, G.stage.raid ? '보스를 쓰러뜨렸다' : '', 'gold', { pri: 9, ms: 3000 });
   sweepField();
   // A moment to pick up what the boss left, then the results.
   const run = G;
@@ -26234,7 +26239,7 @@ function updatePickups(dt) {
         lootFeed(`${MATS[d.mat].name} 획득`, () => matImage(d.mat));
         audio.play('pickup');
       }
-      else if (d.kind === 'heal') heal(30, true);
+      else if (d.kind === 'heal') heal(30, 'free');
       else if (d.kind === 'coin') {
         const n = 5 + Math.floor(Math.random() * 10 * (1 + G.level));
         G.gold += n;
@@ -26270,13 +26275,18 @@ const WAR_INV = 0.05; // (전쟁 점검 2026-12-14: 0.1 → 0.05, 다굴의 타�
 // 한 번 빨면 체력이 거의 다 찼다. 한 번에 체력의 몇 %까지(DRAIN_CAP). 사람과 겨루는 싸움(대항전·쟁·무한장·대회, 레이드 빼고)에서는
 // 그 위에 1초에 돌아오는 체력 전체의 끝(HEAL_CAP, 물약·소리 나는 큰 회복은 빼고)을 둔다.
 const DRAIN_CAP = { gyeok: 0.05, zone: 0.015, skill: 0.04 };
-const HEAL_CAP = { war: 0.06, duel: 0.025 };
+// (전쟁 점검 2026-12-14: 사용자 세이브 도적이 백호전에서 1초에 체력 17%를 되찾았다. 소리 나는 회복(격의 회복, 기술·필살기 회복)은 끝 밖이라
+//  흡혈을 막아도 그쪽으로 다 찼다. 이제 대항전·쟁·무한장에서는 그것도 끝 안에 들고, 대신 3초분을 모아 둘 수 있다(한 번에 큰 회복은 된다).
+//  물약·떨어진 회복 구슬만 끝 밖. war 0.06 그대로: 끝이 걸리기 시작한 것만으로 대항전 4분 15번 쓰러짐)
+const HEAL_CAP = { war: 0.08, duel: 0.025, bank: 3 };
 function drainHeal(n, cap) { const p = G.player; heal(Math.min(n, p.maxHp * cap), false, true); }
 function healCapTick(dt) {
   const p = G.player, W = G.war;
-  if (!W || W.raid || !W.joined || G.dead) { G.healPrev = p.hp; G.healFree = 0; G.healBud = 1; return; }
+  // (전쟁 점검 2026-12-14: 조건이 !W.joined라 무한장 밖(대항전·쟁, joined가 없음)에서는 끝이 한 번도 걸리지 않았다. 사용자 세이브 도적이
+  //  백호전에서 1초에 체력 13~17%를 되찾은 까닭. 무한장의 구경꾼만 뺀다)
+  if (!W || W.raid || (W.muhan && !W.joined) || G.dead) { G.healPrev = p.hp; G.healFree = 0; G.healBud = 1; return; }
   const cap = W.duel ? HEAL_CAP.duel : HEAL_CAP.war;
-  G.healBud = Math.min(1, (G.healBud ?? 1) + dt);
+  G.healBud = Math.min(W.duel ? 1 : HEAL_CAP.bank, (G.healBud ?? 1) + dt);
   const rise = p.hp - (G.healPrev ?? p.hp) - (G.healFree || 0);
   if (rise > 0) {
     const ok = Math.min(rise, G.healBud * cap * p.maxHp);
@@ -26292,7 +26302,16 @@ function heal(n, sound, quiet = false) {
   const p = G.player;
   const raw = n * healK() * (1 + (p.style ? p.style.support * STYLE.support.heal : 0));
   n = Math.min(raw, p.maxHp - p.hp);
-  if (sound && n > 0) G.healFree = (G.healFree || 0) + n; // (물약·큰 회복: 1초의 끝 밖)
+  // (전쟁 점검 2026-12-14: 1초의 끝을 체력의 순증가로만 쟀더니, 맞는 만큼 같은 프레임에 차는 회복은 순증가가 0이라 끝 밖이었다 — 다굴 속
+  //  초당 17%. 이제 회복 하나하나가 끝의 몫을 쓴다. 쓴 만큼은 healFree로 넘겨 healCapTick이 두 번 세지 않는다)
+  const W = G.war, capOn = W && !W.raid && !(W.muhan && !W.joined) && !G.dead && sound !== 'free' && !(W.duel && sound);
+  if (capOn && n > 0) {
+    const cap = (W.duel ? HEAL_CAP.duel : HEAL_CAP.war) * p.maxHp, room = Math.max(0, (G.healBud ?? 1) * cap);
+    n = Math.min(n, room);
+    G.healBud = (G.healBud ?? 1) - n / cap;
+    G.healFree = (G.healFree || 0) + n;
+  }
+  if (!capOn && sound && n > 0 && (sound === 'free' || (G.war && G.war.duel))) G.healFree = (G.healFree || 0) + n; // (물약·회복 구슬만 1초의 끝 밖. 대회 1:1은 맞춰 둔 그대로)
   if (raw > n) traitOverheal(raw - Math.max(0, n)); // 넘치는 기원 (도사)
   if (n <= 0) return;
   p.hp += n;
@@ -26827,7 +26846,7 @@ function die() {
   if (G.extraLives > 0) {
     // 성황령, bought in town: back on one's feet at half health.
     G.extraLives--;
-    p.hp = p.maxHp * 0.5;
+    p.hp = p.maxHp * (G.under && G.under.r < 0.9 ? 0.3 : 0.5); // (사냥터 점검 2026-12-14: 권장의 90% 아래면 체력 30%로)
     G.buffs.guard = G.t + 3;
     say('성황령의 힘으로 다시 일어났습니다.', 'sys');
     addFx(FX.revive, 0, 2, { follow: true, anchor: 'bottom' });
@@ -26846,6 +26865,9 @@ function die() {
   }
   G.dead = true;
   p.hp = 0;
+  // (연출 점검 2026-12-14: 붉은 연기가 화면을 덮어 쓰러지는 순간이 보이지 않았다. 잿빛 화면과 큰 알림)
+  dimFall(1800);
+  herald('유령이 되었다', G.under && G.under.r < 1 ? `권장 전투력의 ${Math.round(G.under.r * 100)}%로 도전했다` : G.stage.name, 'red', { pri: 9, ms: 2400 });
   if (!G.training) eggCount('death');
   audio.play('lose');
   audio.stopBgm();
@@ -27202,7 +27224,9 @@ function herald(title, sub = '', tone = 'gold', o = {}) {
   clearTimeout(herald.t);
   herald.t = setTimeout(() => { h.hidden = true; herald.pri = 0; }, o.ms || 2200);
   if (o.snd && audio) audio.play(o.snd);
-  if (o.shake && G) G.shake = Math.max(G.shake || 0, o.shake);
+  if (o.vox && audio) audio.play('combo', null, Math.min(8, o.vox)); // (연 원본 처치 목소리 KillLog_n)
+  // (화면 흔들림은 멀미 때문에 큰 순간에만 quake로: 설정을 따르고 1.2초에 한 번)
+  if (o.shake >= 0.15 && G) quake(o.shake >= 0.3 ? 'blast' : 'heroBig');
 }
 /** 쓰러지는 순간 화면이 잠깐 잿빛으로 (가볍다: 캔버스 필터 하나) */
 function dimFall(ms = 1300) {
@@ -32172,7 +32196,7 @@ window.__social = { news: Social.socialNews, state: Social.socialState, hero: So
 // The war lives in war.js; these are the hunt's own pieces it builds on (the hero, its spells,
 // the grid, the effects, the screens). Kept together here so the two files merge apart.
 const War = initWar({
-  herald, dimFall, G: () => G, raidDiff: () => raidDiff(), setG: v => { G = v; }, M: () => M, Z: () => Z, VW: () => VW, VH: () => VH, VW0: () => VW0, VH0: () => VH0, worldToScreen, settings: () => settings, saveSettings: () => saveJson('bs_settings', settings),
+  herald, dimFall, hitStop, G: () => G, raidDiff: () => raidDiff(), setG: v => { G = v; }, M: () => M, Z: () => Z, VW: () => VW, VH: () => VH, VW0: () => VW0, VH0: () => VH0, worldToScreen, settings: () => settings, saveSettings: () => saveJson('bs_settings', settings),
   progress: () => progress, best: () => best, audio: () => audio, chosenClass: () => chosenClass, setChosenClass: c => { chosenClass = c; },
   saveProgress: () => saveJson('bs_progress', progress),
   ctx, canvas, images, pic, occ, crowd, CLASSES, SKILLS, FX, SHOT_FX, MATS, GYEOK, SPECIAL, GEAR, plainList,
