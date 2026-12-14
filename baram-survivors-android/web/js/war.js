@@ -4073,31 +4073,6 @@ function focusWarn(W) {
   if (tank) { const e = on[0]; tank.target = e; tank.tWhy = 'peel'; tank.retargetT = G.t + 4; e.taunt = { by: tank, until: G.t + 3 }; chat(W, tank, 'peelHero', ['제가 받을게요! 빠지세요!', '이쪽 봐라!', '영웅님 뒤로!'], { every: 6, must: true }); }
   if (heal) { heal.dest = [h.tx, h.ty]; chat(W, heal, 'healHero', ['힐 갑니다 버티세요!', '피 채워드릴게요!'], { every: 6, p: 0.8 }); }
 }
-/** Our lead, -1..1: 「쟁」 by the score against the best other, 대항전 by the two 진영대장's life. null where there is none to tell. */
-function warLead(W) {
-  if (W.score && W.score.length > 1 && W.score.some(v => v > 0)) { const o = Math.max(...W.score.slice(1)); return (W.score[0] - o) / Math.max(200, W.score[0], o); }
-  const a = W.teams[0] && W.teams[0].cmd, b = W.teams[1] && W.teams[1].cmd;
-  return a && b && W.teams.length === 2 ? hpk(a) - hpk(b) : null;
-}
-/** 역전 (연출 점검 2026-12-14: 크게 밀리다 뒤집어도, 앞서다 뒤집혀도 판은 아무 말이 없었다). 크게 벌어졌다 뒤집히는 순간만, 한 번씩. */
-const SWING = { gap: 0.25, flip: 0.02, after: 45 };
-function pkSwing(W, P) {
-  const l = warLead(W);
-  if (l === null || W.t < SWING.after) return;
-  P.lo = Math.min(P.lo ?? 0, l); P.hi = Math.max(P.hi ?? 0, l);
-  if (P.lo <= -SWING.gap && !P.behindSaid) { P.behindSaid = true; A.herald('밀리고 있다', W.jaeng ? '거점을 되찾고 처치로 따라붙어라' : '지휘로 판을 뒤집어라', 'red', { pri: 3, ms: 2000 }); }
-  if (P.lo <= -SWING.gap && l > SWING.flip) {
-    P.lo = 0; P.hi = l; P.behindSaid = false;
-    A.herald('역전!', `${W.teams[0].name}${particle(W.teams[0].name, '이')} 판을 뒤집었다`, 'blue', { pri: 7, snd: 'promote', shake: 0.3, ms: 2600 });
-    moment(W, '역전', 0, { big: true, kind: 'final' });
-    const b = (W.alive[0] || []).find(x => x.cls && !x.hero && !x.troop && !x.cmdr);
-    if (b) chat(W, b, 'comeback', ['역전이다!!', '뒤집었다 가자!', '이게 되네 ㅋㅋ'], { must: true, every: 30 });
-  } else if (P.hi >= SWING.gap && l < -SWING.flip) {
-    P.hi = 0; P.lo = l;
-    A.herald('역전당했다', '다시 뒤집어라', 'red', { pri: 6, snd: 'boss', ms: 2400 });
-    moment(W, '역전당함', 0, { kind: 'final' });
-  }
-}
 /** Four times a second (and the hero's rise each frame): 최후의 1분, 복수 대상, 결투, the HUD's line. */
 function pkTick(W) {
   const P = W.pk, G = A.G();
@@ -4120,7 +4095,6 @@ function pkTick(W) {
     document.body.classList.add('finalmin');
     if (P.finalPts) for (const t of teamsOf(W)) { const b = W.alive[t].find(x => x.cls && !x.hero && !x.troop && !x.cmdr); if (b) banterPk(W, b, 'finalMin', {}, true); }
   }
-  pkSwing(W, P);
   if (P.rev && (G.t > P.rev.until || !W.bodies.includes(P.rev.b))) P.rev = null;
   pkDuelTick(W, G);
   pkLine(W, G);
