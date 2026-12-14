@@ -199,9 +199,16 @@ const STRIKERS = new Set(['warrior', 'rogue', 'lancer', 'monk', 'dokkaebi', 'rea
 const blowPose = (b, spell) => (STRIKERS.has(b.cls.id) || (!spell && b.cls.id === 'celestial') ? 'attack' : 'cast');
 /** A war 궁사's flying arrow: 연's own, else the old site's (53, 활쏘기). */
 const ARROW = () => (A.M().fx.k_a_shot ? 'k_a_shot' : '53');
+/** A class's spells ([id, def] in SK's order), sorted out of SK once a war (newWar): kitFor, partyKit and aiKit each went
+ *  through every spell there is for each of a war's seventy fighters (some 250 ms of a 통합 대항전's setup at a phone's speed). */
+let skByCls = null;
+function skOfCls(clsId) {
+  if (!skByCls) { skByCls = new Map(); for (const e of Object.entries(SK)) { const c = e[1] && e[1].cls; if (!skByCls.has(c)) skByCls.set(c, []); skByCls.get(c).push(e); } }
+  return skByCls.get(clsId) || [];
+}
 function kitFor(cls) {
   if (KITS[cls.id]) return KITS[cls.id];
-  const mine = Object.entries(SK).filter(([, d]) => d.cls === cls.id && d.fx);
+  const mine = skOfCls(cls.id).filter(([, d]) => d.fx);
   // Its blows: damage spells only (a 기원 is never a blow, whatever numbers it carries).
   const hit = mine.filter(([, d]) => d.dmg && !isMend(d) && d.kind !== 'ult').sort((a, b) => (a[1].req || 1) - (b[1].req || 1));
   const heal = mine.find(([, d]) => d.kind === 'heal');
@@ -751,6 +758,7 @@ let pendingWar = null, sessionLooks = null;
  * `map` in `extra`), and the mode's own fields over it.
  */
 function newWar(mp, extra) {
+  skByCls = null; // (skOfCls: sorted again for the new war)
   return Object.assign({
     t: 0, over: false, side: 'atk', feed: [], ghosts: [], crates: [], zones: [], bodies: [], squads: [], nextId: 1, flow: new Map(),
     sndT: 0, shoutT: 0, fxN: 0, round: 1, gateDown: false, heroDmgK: 1, roleK: 1, thinkIdx: 0, events: [], danger: new Map(), dangerSig: '',
@@ -4837,7 +4845,7 @@ function partyKit(cls, lv) {
   if (!cls || !SK) return { heals: [], buffs: [] };
   // Its class's 기원 that are cast on another (누리의 기원 for anyone who has none: a 운공체식 or
   // 귀체 is the caster's own), the best few it knows by its level.
-  const heals = Object.entries(SK).filter(([, d]) => d.kind === 'heal' && d.cls === cls.id && (d.req || 1) <= lv && !d.evolved && /기원|희원/.test(d.name))
+  const heals = skOfCls(cls.id).filter(([, d]) => d.kind === 'heal' && (d.req || 1) <= lv && !d.evolved && /기원|희원/.test(d.name))
     .sort((a, b) => (b[1].req || 1) - (a[1].req || 1)).slice(0, 2).map(([id]) => id);
   if (!heals.length || cls.id === 'poet') heals.push('c_heal');
   const buffs = (PARTY_BUFFS[cls.id] || []).filter(id => SK[id] && (SK[id].req || 1) <= lv + 6);
@@ -5392,7 +5400,7 @@ const SK_K = 1.75, SK_AOE = 0.62, BASIC_K = 0.6;
 function aiKit(cls, promo, lv, sl, n) {
   const def = id => (A.tierDef ? A.tierDef(id) : SK[id]);
   const mine = [];
-  for (const id of Object.keys(SK)) {
+  for (const [id] of skOfCls(cls.id)) {
     const d = def(id);
     if (!d || d.cls !== cls.id || (d.promo || 0) > promo || (d.req || 1) > lv + 4 || d.hpCost || d.kind === 'ult' || d.kind === 'none') continue;
     if (d.evolved && sl < 8) continue;

@@ -72,6 +72,8 @@
  "sh_gwimun1_rogue": {
   "item": "GM귀문진산도",
   "mode": "weapon",
+  "retouch": true,
+  "size": 0.66,
   "classes": [
    "rogue"
   ]
@@ -79,6 +81,8 @@
  "sh_gwimun2_rogue": {
   "item": "GM귀문진혼도",
   "mode": "weapon",
+  "retouch": true,
+  "size": 0.8,
   "classes": [
    "rogue"
   ]

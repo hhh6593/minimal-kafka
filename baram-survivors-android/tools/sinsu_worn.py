@@ -12,7 +12,8 @@ default SIZE), "scale": "figure" (a glove with no blade: the original's size aga
 game's dress), "src": [cd, mt, frame] (the render its picture is cut from, where the standing front hides part of
 it), "grip" / "tip": [x, y] (in that render's pixels, where found wrong), "mirror": true, "trail": true (the
 original's swing kept under the blade: 청룡신검's water), "hold": 0..1 (a spear: held that far up its
-shaft from the butt, "size" its whole length), "stretch" (drawn out along its line: a longer shaft)}, and
+shaft from the butt, "size" its whole length), "stretch" (drawn out along its line: a longer shaft), "retouch": true | cover (scaled down
+with tools/myeongpum_assets.py pixel_down·despeckle: real colours, no blend)}, and
 "_pose": {cls: corrections of 연's hand and weapon line, class_poses}}. --quick fetches only standing
 and striking (front, back, left): enough for candidate sheets; build then shows the stand where a
 walk or a cast is missing.
@@ -1020,7 +1021,15 @@ def build(gear, *argv):
                 # held as 연 holds the class's own weapons (class_poses)
                 if cls not in hands:
                     hands[cls] = class_poses(h2, H, -top, fixes.get(cls))
-                got = weapon_layers(h2, H, cls, piece, conf, render, *hands[cls], root, rows, cols, -top, k)
+                # (conf "retouch": the pixel-art downscale of the 명품 pieces, tools/myeongpum_assets.py pixel_down·despeckle,
+                # instead of scaled's blend — 2026-12-14 귀문진산도·진혼도: the blend turned the black blade into its outline
+                # with a white streak, the 진혼도's red glyph slab into a thin brown rod)
+                down = None
+                if conf.get('retouch'):
+                    import myeongpum_assets as mpa
+                    cov = conf['retouch'] if isinstance(conf['retouch'], float) else mpa.HELD_COVER
+                    down = lambda a_, k_: mpa.despeckle(mpa.pixel_down(a_, k_, cover=cov))  # noqa: E731
+                got = weapon_layers(h2, H, cls, piece, conf, render, *hands[cls], root, rows, cols, -top, k, down)
                 out.setdefault(cls, {}).update(got)
                 print(cls, piece, {k: v['k'] for k, v in got.items()})
                 continue
