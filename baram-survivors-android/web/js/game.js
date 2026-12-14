@@ -6002,16 +6002,16 @@ function openCraft(sink = null) {
     const T1 = '옥새의 주인', T2 = '백호성의 패자';
     // (칭호 개편 2026-12-01: each row says its effect and shows its look; the one worn says so)
     const fx = t => `효과: ${titleFxText(t)}`, wearing = t => (progress.title === t ? ', 사용 중' : ', 관원에서 고르기');
-    if (!t2.includes(T1)) buy(`칭호 ${titleHtml(T1)} (통합 대항전 전용)`, GRAND_SHOP.title, true, () => { t2.push(T1); progress.title = T1; say(`칭호 「${T1}」${particle(T1, '을')} 얻었습니다. ${fx(T1)}`, 'sys'); banner(`칭호: ${T1}`); }, '', null, fx(T1));
+    if (!t2.includes(T1)) buy(`칭호 ${titleHtml(T1)} (통합 대항전 전용)`, GRAND_SHOP.title, true, () => { t2.push(T1); progress.title = T1; titleGain(T1, '상점에서 얻음'); }, '', null, fx(T1));
     else { icon = sealIcon; row(`칭호 ${titleHtml(T1)}`, `보유${wearing(T1)}, ${fx(T1)}`, '보유', false, () => {}); }
     const gw = progress.grandWins || 0;
     if (!t2.includes(T2)) {
       icon = sealIcon;
-      row(`칭호 ${titleHtml(T2)} (통합 대항전 1위 ${GRAND_SHOP.winsFor}번)`, `1위 ${gw}/${GRAND_SHOP.winsFor}, ${fx(T2)}`, gw >= GRAND_SHOP.winsFor ? '받기' : '진행 중', gw >= GRAND_SHOP.winsFor, () => { t2.push(T2); progress.title = T2; say(`칭호 「${T2}」을 얻었습니다. ${fx(T2)}`, 'sys'); banner(`칭호: ${T2}`); });
+      row(`칭호 ${titleHtml(T2)} (통합 대항전 1위 ${GRAND_SHOP.winsFor}번)`, `1위 ${gw}/${GRAND_SHOP.winsFor}, ${fx(T2)}`, gw >= GRAND_SHOP.winsFor ? '받기' : '진행 중', gw >= GRAND_SHOP.winsFor, () => { t2.push(T2); progress.title = T2; titleGain(T2, '상점에서 얻음'); });
     } else { icon = sealIcon; row(`칭호 ${titleHtml(T2)}`, `보유${wearing(T2)}, ${fx(T2)}`, '보유', false, () => {}); }
     // (4차, 사용자 "옥새 조각 사용처"): the third title, the 재련 인장 for 추가 옵션, the 옥새 문양 under the hero's feet.
     const T3 = '사신의 수호자';
-    if (!t2.includes(T3)) buy(`칭호 ${titleHtml(T3)} (통합 대항전 전용, 사신 네 빛 테)`, GRAND_SHOP.title3, true, () => { t2.push(T3); progress.title = T3; say(`칭호 「${T3}」${particle(T3, '을')} 얻었습니다. ${fx(T3)}`, 'sys'); banner(`칭호: ${T3}`); }, '', null, fx(T3));
+    if (!t2.includes(T3)) buy(`칭호 ${titleHtml(T3)} (통합 대항전 전용, 사신 네 빛 테)`, GRAND_SHOP.title3, true, () => { t2.push(T3); progress.title = T3; titleGain(T3, '상점에서 얻음'); }, '', null, fx(T3));
     else { icon = sealIcon; row(`칭호 ${titleHtml(T3)}`, `보유${wearing(T3)}, ${fx(T3)}`, '보유', false, () => {}); }
     buy(`재련 인장 1개 (보유 ${progress.rfSeal || 0})`, GRAND_SHOP.rfSeal, true, () => { progress.rfSeal = (progress.rfSeal || 0) + 1; say('재련 인장을 받았습니다. 다음 추가 옵션 재설정의 재료와 전이 절반이 됩니다.', 'sys'); },
       '', null, '추가 옵션 재설정 한 번의 재료와 전 절반');
@@ -6045,7 +6045,7 @@ function openCraft(sink = null) {
     const fx = t => `효과: ${titleFxText(t)}`;
     for (const [T, price, need] of [['무훈의 장수', MARK_SHOP.title, -1], ['천하명장', MARK_SHOP.title2, MARK_SHOP.title2Tier]]) {
       if (t2.includes(T)) { icon = mkIcon; row(`칭호 ${titleHtml(T)}`, `보유${progress.title === T ? ', 사용 중' : ', 관원에서 고르기'}, ${fx(T)}`, '보유', false, () => {}); continue; }
-      buy(`칭호 ${titleHtml(T)}`, price, () => { t2.push(T); progress.title = T; say(`칭호 「${T}」${particle(T, '을')} 얻었습니다. ${fx(T)}`, 'sys'); banner(`칭호: ${T}`); },
+      buy(`칭호 ${titleHtml(T)}`, price, () => { t2.push(T); progress.title = T; titleGain(T, '상점에서 얻음'); },
         peak >= need ? '' : `리그 ${LEAGUE_TIERS[need].name} 경지에 오른 뒤`, null, fx(T));
     }
   }
@@ -6923,6 +6923,17 @@ function strikePose(kind) {
 }
 
 /** The music key of the ground being hunted. */
+/** 레이드의 마지막 단계(체력 40% 아래) 곡: 연 원본 보스 곡 가운데 그 땅에 맞는 것. */
+const RAID_LAST_BGM = {
+  raid_boar: 'bgm_boss01_48', raid_tiger: 'bgm_boss01_48', raid_goblin: 'bgm_boss03_48', raid_hydra: 'BGM_Raid_Hell_2ndBoss',
+  raid_sorcerer: 'BGM_Raid_Hell_1stBoss', raid_sea: 'BGM_Raid_YongGung_1stBoss_48', raid_fire: 'BGM_Raid_FantasyIsland_3rdBoss',
+  raid_wukong: 'BGM_Raid_China_1stBoss_48', raid_musin: 'bgm_boss05_48', raid_brit: 'BGM_Raid_Hell_3rdBoss', raid_varuna: 'BGM_Raid_YongGung_1stBoss_48',
+  raid_agni: 'BGM_Raid_FantasyIsland_3rdBoss', raid_airavata: 'BGM_Raid_China_3rdBoss_56', raid_hell: 'BGM_Raid_Hell_3rdBoss',
+  raid_heaven: 'BGM_Raid_UnderSky_1stBoss', raid_igye: 'BGM_Raid_NewJapan_4thBoss', raid_yonggung: 'BGM_Raid_YongGung_1stBoss_48',
+  raid_sahyung: 'BGM_Raid_Hell_2ndBoss', raid_asura: 'BGM_Raid_China_3rdBoss_56', raid_amheuk: 'BGM_Raid_Hell_3rdBoss',
+  raid_abyss: 'BGM_Raid_UnderSky_1stBoss', raid_otake: 'BGM_Raid_NewJapan_4thBoss', raid_choou: 'BGM_Raid_NewJapan_2ndBoss',
+  raid_vasuki: 'BGM_Raid_China_1stBoss_48', raid_gwoe: 'bgm_boss05_48',
+};
 function huntMusic() {
   // Each raid its own grand track, from the start to the end of the fight.
   if (G.stage.raid) return 'raid_' + G.stage.id;
@@ -8712,7 +8723,12 @@ function bossBrain(b, dt, o) {
     G.phase = phase;
     herald(`${phase + 1}단계`, `${josa(G.boss.name, '이', '가')} 사나워진다`, 'purple', { pri: 4, snd: 'boss', shake: 0.35 });
     // (연출 점검 2026-12-14: 레이드 음악이 끝까지 한 곡이었다. 마지막 단계에서 연 원본 보스 곡으로 바꿔 끝이 다가옴을 들려준다)
-    if (G.war && G.war.raid && phase === 2 && audio.musicFile) audio.bgm(audio.musicFile.includes('Hell_3rdBoss') ? 'BGM_Raid_UnderSky_1stBoss' : 'BGM_Raid_Hell_3rdBoss');
+    // (2026-12-14 레이드마다 제 마지막 곡: 땅과 보스의 결에 맞는 연 원본 보스 곡. 지금 곡과 같으면 그대로 둔다)
+    if (G.war && G.war.raid && phase === 2 && audio.musicFile) {
+      const k = RAID_LAST_BGM[G.stage.id] || 'BGM_Raid_Hell_3rdBoss';
+      const alt = k === 'BGM_Raid_Hell_3rdBoss' ? 'BGM_Raid_UnderSky_1stBoss' : 'BGM_Raid_Hell_3rdBoss';
+      audio.bgm(audio.musicFile.includes(k) ? alt : k);
+    }
     bossSay(phase === 1 ? 'p1' : 'p2');
     bossRoar(b, phase);
     b.guardT = t + 2;
@@ -21942,7 +21958,8 @@ function muhanKo(f, run, heroCp) {
   muhanKeyAdd(key + tierKey, run);
   run.keyGot = key + tierKey;
   if (t1 > t0) {
-    banner(`${cn} 명예 등급: ${MUHAN_TIERS[t1].name}`);
+    herald(`명예 등급 「${MUHAN_TIERS[t1].name}」`, `${cn}, 칭호도 함께 얻었다`, 'gold', { pri: 8, ms: 2600, snd: 'quest', end: true });
+    setTimeout(() => audio && audio.play('ext_bell'), 260);
     say(`${cn}의 명예 등급이 ${josa(MUHAN_TIERS[t1].name, '으로')} 올랐습니다. 칭호 「${MUHAN_TIERS[t1].name}」${particle(MUHAN_TIERS[t1].name, '을')} 얻었습니다.${tierKey ? ` 무한장 열쇠 ${tierKey}개를 받았습니다.` : ''}`, 'sys');
     progress.titles2 = progress.titles2 || [];
     for (let i = 1; i <= t1; i++) if (!progress.titles2.includes(MUHAN_TIERS[i].name)) progress.titles2.push(MUHAN_TIERS[i].name);
@@ -22078,7 +22095,7 @@ MhS.initMhSeason({
   keyAdd: n => muhanKeyAdd(n), tierOf: muhanTierOf, TIERS: MUHAN_TIERS, week: muhanWeek, bump: () => { mhBoardV++; muhanHudShown = ''; }, boardV: () => mhBoardV,
   say, banner, herald: (...a) => herald(...a), dimFall: ms => dimFall(ms), save: () => saveJson('bs_progress', progress), progress: () => progress, audio: () => audio, G: () => G, T: () => T, pic, emote, addFx,
   fxIds: () => FX, pick: muhanPick, heroCp: c => combatPower(CLASSES.find(x => x.id === c) || CLASSES[0]), eggCount: (k, n, set) => eggCount(k, n, set), HALL: MUHAN_HALL, PED: MH_PED, open: (w, t) => openMuhan(w, t), closeWin: () => { $('#mh-win').hidden = true; },
-  grantChamp, champHas, champStar, champStarSet,
+  grantChamp, champHas, champStar, champStarSet, winCeremony: o => winCeremony(o), titleGain: (t, h) => titleGain(t, h),
   startDuel: (cls, duel) => { if (!T || T.mhGoing) return; T.mhGoing = true;
     // (선수 소개의 전투력: 실제로 맞붙는 세기 — 바닥 세기로 올라간 상대가 3만으로 보이던 것)
     if (duel.intro && duel.intro.foe && duel.floor) duel.intro.foe.cp = Math.max(duel.intro.foe.cp || 0, Math.round(combatPower(cls) * Math.min(1.8, duel.floor))); War.startMuhan(cls, { town: T.town, duel }).then(ok => { if (!ok && T) T.mhGoing = false; }); },
@@ -23013,7 +23030,7 @@ function sideGain(c, n, why) {
     say(`${S.name}의 공적이 쌓여 「${r.name}」${particle(r.name, '이')} 되었습니다. 주는 피해 +${Math.round(r.i * SIDE_RANK_DMG * 100)}%`, 'sys');
     banner(`${S.name} ${r.name}`);
     if (r.i >= 2) Social.socialHero('side', { side: S.name, srank: r.name });
-    if (r.i >= 2) { progress.titles2 = progress.titles2 || []; if (!progress.titles2.includes(r.name)) { progress.titles2.push(r.name); say(`칭호 「${r.name}」${particle(r.name, '을')} 얻었습니다.`, 'sys'); } }
+    if (r.i >= 2) { progress.titles2 = progress.titles2 || []; if (!progress.titles2.includes(r.name)) { progress.titles2.push(r.name); titleGain(r.name); } }
   } else if (why) say(`${S.name} 공적 +${n} (${why})`, 'sys');
 }
 /** The choice, once a class has passed its 3차 승급. */
@@ -24121,7 +24138,7 @@ function eggCount(key, n = 1, set = false) {
   for (const h of HIDDEN_TITLES) {
     if (h.key !== key || e[key] < h.need || t2.includes(h.title)) continue;
     t2.push(h.title);
-    setTimeout(() => { say(`숨은 칭호 「${h.title}」${particle(h.title, '을')} 얻었습니다! ${titleFxText(h.title)}`, 'warn'); banner(`숨은 칭호: ${h.title}`); audio.play('chest'); }, 1200);
+    setTimeout(() => { titleGain(h.title, '숨은 칭호'); audio.play('chest'); }, 1200);
   }
   // 콜라보 숨은 무기 (egg.js EGG_COLLAB get): 셈은 모든 직업이 함께, 닿으면 한 번 — 모든 직업 가방에 하나씩 (2026-12-10 사용자 "하나가 얻으면 전부 얻어지게")
   const got = (progress.eggGot = progress.eggGot || {});
@@ -27044,6 +27061,50 @@ function promoCeremony(list) {
   setTimeout(() => { if ($('#promo-fx') === fx) end(); }, 6000);
 }
 
+/** 칭호를 얻은 순간 (어디서 얻든 한 모양): 금빛 알림 「칭호」, 의뢰 완료 소리와 종, 채팅 한 줄. */
+function titleGain(t, how = '') {
+  const fx = titleFxText(t);
+  say(`칭호 「${t}」${particle(t, '을')} 얻었습니다.${fx ? ' ' + fx : ''}`, 'sys');
+  herald(`칭호 「${t}」`, how || '새 칭호를 얻었다', 'gold', { pri: 7, ms: 2400, snd: 'quest', end: true });
+  setTimeout(() => { if (audio) audio.play('ext_bell'); }, 260);
+}
+window.__titleGain = titleGain; // test
+
+/** 우승 시상 (콜로세움, 주말 토너먼트, 쟁 1위): 승급 의식과 같은 판에 메달, 등수, 칭호 이름표, 보상 줄.
+ *  o: { place: '우승'|'준우승'|..., medal: 'gold'|'silver'|'bronze', who, title, gifts: [문구], hero: cls } */
+function winCeremony(o) {
+  if ($('#promo-fx')) $('#promo-fx').remove();
+  const medal = o.medal || 'gold'; // (금은 연의 1 새긴 메달, 은·동은 숫자 없는 연 메달에 색만 입힘: 따로 그린 그림 없음)
+  const fx = document.createElement('div');
+  fx.id = 'promo-fx';
+  fx.className = 'ffx ffx-live ok res wc' + (settings.calmFx ? ' calm' : '');
+  const cls = o.hero && CLASSES.find(c => c.id === o.hero);
+  fx.innerHTML = `<div class="ffx-flash"></div><div class="ffx-card pc-card wc-card"><div class="ffx-ico"><img class="wc-medal wc-${medal}" src="assets/hud/${medal === 'gold' ? 'ui_Icon_Medal_Gold_01' : 'ui_icon_medal01'}.png" alt="">${cls ? `<img class="pc-hero wc-hero" src="${heroPicture(cls)}" alt="">` : ''}</div>`
+    + `<b class="pc-n">${o.head}</b><div class="ffx-name">${o.who || ''}</div>`
+    + (o.title ? `<div class="wc-plate">칭호 「${o.title}」</div>` : '')
+    + (o.gifts && o.gifts.length ? `<div class="wc-gifts">${o.gifts.map(g => `<span>${g}</span>`).join('')}</div>` : '')
+    + `<small class="pc-tap">눌러서 닫기</small></div>`;
+  document.body.append(fx);
+  const ico = fx.querySelector('.ffx-ico').getBoundingClientRect(), fr = fx.getBoundingClientRect();
+  for (const c of ['', ' add']) {
+    const cv = document.createElement('canvas');
+    cv.className = 'ffx-cv' + c;
+    cv.width = 300; cv.height = 240;
+    cv.style.left = Math.round(ico.left - fr.left + ico.width / 2 - 150) + 'px';
+    cv.style.top = Math.round(ico.top - fr.top + ico.height / 2 - 120) + 'px';
+    fx.append(cv);
+  }
+  const end = () => { forgeSprites = []; fx.remove(); };
+  fx.onclick = end;
+  const gold = (o.medal || 'gold') === 'gold';
+  forgeSound(gold ? 'ext_fanfare1' : 'ext_fanfare2');
+  setTimeout(() => forgeSound('ext_gong'), gold ? 1500 : 900);
+  forgeSprite('131', { scale: gold ? 2.4 : 1.8 });
+  if (gold) forgeSprite('h_levelup', { scale: 1.6, delay: 200, dy: -10 });
+  setTimeout(() => { if ($('#promo-fx') === fx) end(); }, 7000);
+}
+window.__winCeremony = winCeremony; // test
+
 function showResults(title) {
   if (!G || G.over) return;
   for (const m of G.party || []) if (m.friend && !G.friendBonded) { G.friendBonded = true; m.friend.bond = (m.friend.bond || 0) + 1; }
@@ -27079,6 +27140,7 @@ function showResults(title) {
   if (RW) {
     record();
     audio.play(G.cleared ? 'win' : 'lose');
+    if (G.cleared) setTimeout(() => audio.play('ext_fanfare2'), 500); // (공대 클리어: 외부 CC0 팡파르)
     setTimeout(() => War.raidShow(), 900);
     return;
   }
@@ -27187,7 +27249,7 @@ function promote() {
     say(`${n + 1}차 승급! 이제 ${what}.`, 'sys');
     G.promoted = (G.promoted || []).concat(`${n + 1}차 승급: ${what}`);
     (G.promoCeremony = G.promoCeremony || []).push({ n: n + 1, cls: G.cls, ids: tierSpells.map(d => Object.keys(SKILLS).find(k => SKILLS[k] === d)) });
-    later(1.5, () => herald(`${n + 1}차 승급`, G.cls.name, 'gold', { pri: 9, snd: 'promote', ms: 2600, end: true }));
+    later(1.5, () => { herald(`${n + 1}차 승급`, G.cls.name, 'gold', { pri: 9, snd: 'promote', ms: 2600, end: true }); later(0.5, () => audio.play('ext_gong')); });
   }
 }
 

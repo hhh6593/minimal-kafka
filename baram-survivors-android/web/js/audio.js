@@ -54,7 +54,7 @@ const PITCH = 0.045;
 // How much a sound matters when the voices run out: the 필살기, a boss and the rewards over the spells, the spells
 // over the blows that come many times a second.
 function prioOf(key, kind) {
-  if (kind === 'ult' || /^(boss|levelup|promote|chest|win|lose|revive|enter|quest|combo|click|blast|rez|shatter|skillup)/.test(key)) return 3;
+  if (kind === 'ult' || /^(ext_|boss|levelup|promote|chest|win|lose|revive|enter|quest|combo|click|blast|rez|shatter|skillup)/.test(key)) return 3;
   if (key.startsWith('skill_') || key === 'hurt' || key === 'hurt_big') return 2; // (the hero's own blow taken: over the crowd's hits)
   return 1;
 }

@@ -293,6 +293,10 @@ function coloFinish(t, place) {
     A.say(`[콜로세움] ${P.name}.${P.keys ? ` 보상: 무한장 열쇠 ${P.keys}개` : ''}${markText}${P.title ? `, 칭호 「${P.title}」` : ''}`, 'party');
     A.say(`[콜로세움] 우승: ${champ.n}님${same ? `, 챔피언 자리를 지켰습니다 (${S.reign.n - 1}차 방어)` : ', 새 챔피언'}`, 'party');
   }
+  // 시상 (승급 의식과 같은 판): 금·은·동 메달, 칭호 이름표, 보상
+  const medal = { win: 'gold', second: 'silver', semi: 'bronze' }[place];
+  if (medal && A.winCeremony) setTimeout(() => A.winCeremony({ head: `콜로세움 ${P.name}`, medal, hero: t.cls, who: place === 'win' ? `${meName(cn)}, 서른둘을 뚫은 새 챔피언${same ? ` (${S.reign.n - 1}차 방어)` : ''}` : `${meName(cn)}, 우승은 ${champ.n}`,
+    title: P.title, gifts: [P.keys ? `무한장 열쇠 ${P.keys}` : '', mark ? `챔피언 휘장 ${mark}` : '', place === 'win' ? '챔피언 투구' : ''].filter(Boolean) }), 700);
   A.bump();
   A.save();
 }

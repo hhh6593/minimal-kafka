@@ -154,6 +154,7 @@ def main():
         print(f"replaced {len(wi)} battlefields from ywar_add")
     yzone_add(gear, assets, man)
     ysfx_add(gear, assets, man)
+    ext_sfx(gear, assets, man)
     ysahyung_add(gear, assets, man)
     ybul_add(gear, assets, man)
     ycity_add(gear, assets, man)
@@ -987,6 +988,21 @@ def ysfx_add(gear, assets, man):
         man["audio"]["sfx"][key] = "audio/sfx/" + key + ".ogg"
         n += 1
     print(f"{n} 연 sounds from ysfx_add")
+
+
+def ext_sfx(gear, assets, man):
+    """외부 CC0 효과음 (docs/ext_assets.md '외부 효과음'): GEAR_DIR/ext_sfx/ext_*.ogg, 이미 잘라 맞춘 것을 그대로 넣는다."""
+    sd = os.path.join(gear, "ext_sfx")
+    if not os.path.isdir(sd):
+        return
+    os.makedirs(os.path.join(assets, "audio", "sfx"), exist_ok=True)
+    n = 0
+    for f in sorted(os.listdir(sd)):
+        if f.startswith("ext_") and f.endswith(".ogg"):
+            shutil.copy(os.path.join(sd, f), os.path.join(assets, "audio", "sfx", f))
+            man["audio"]["sfx"][f[:-4]] = "audio/sfx/" + f
+            n += 1
+    print(f"{n} 외부 효과음 from ext_sfx")
 
 
 if __name__ == "__main__":

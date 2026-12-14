@@ -1185,6 +1185,18 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
   #promo-fx .pc-sk { display: flex; flex-direction: column; align-items: center; width: 64px; font-size: 9px; }
   #promo-fx .pc-sk img { width: 32px; height: 32px; }
   #promo-fx .pc-tap { opacity: .7; font-size: 9px; }
+  /* 우승 시상 (winCeremony): 메달이 내려와 박히고, 칭호 이름표, 보상 줄 */
+  #promo-fx.wc .ffx-ico { position: relative; }
+  #promo-fx .wc-medal { width: 56px; height: 56px; animation: wcDrop .55s cubic-bezier(.3,1.6,.5,1) both; }
+  #promo-fx .wc-hero { position: absolute; right: -44px; bottom: -6px; height: 54px; opacity: .95; }
+  #promo-fx .wc-silver { filter: grayscale(1) brightness(1.25) contrast(1.1); }
+  #promo-fx .wc-bronze { filter: sepia(1) hue-rotate(-18deg) saturate(1.6) brightness(.8); }
+  #promo-fx .wc-plate { margin: 4px auto; padding: 2px 14px; display: inline-block; font: 700 12px G11, monospace; color: #fff2c0; background: linear-gradient(#7a1a08, #4a0e04); border: 2px solid #e8b840; border-radius: 3px; animation: wcPlate .5s .5s both; }
+  #promo-fx .wc-gifts { display: flex; flex-wrap: wrap; gap: 3px 6px; justify-content: center; font-size: 10px; }
+  #promo-fx .wc-gifts span { padding: 1px 6px; background: rgba(255,230,160,.5); border: 1px solid #b08030; border-radius: 3px; animation: wcPlate .35s both; }
+  #promo-fx .wc-gifts span:nth-child(2) { animation-delay: .9s; } #promo-fx .wc-gifts span:nth-child(3) { animation-delay: 1.1s; } #promo-fx .wc-gifts span:nth-child(4) { animation-delay: 1.3s; } #promo-fx .wc-gifts span:nth-child(1) { animation-delay: .7s; }
+  @keyframes wcDrop { 0% { transform: translateY(-60px) scale(1.8); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  @keyframes wcPlate { 0% { transform: scale(.6); opacity: 0; } 100% { transform: none; opacity: 1; } }
   #chat p.loot { color: #a06a00; font-weight: 700; }
   body.yeon #chat p.loot { color: #ffd040; }
   #town-quick .btn.hot { border-color: #ffe080 #8a5a00 #8a5a00 #ffe080; background: #e8b860; }

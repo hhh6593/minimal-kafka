@@ -400,6 +400,9 @@ function tourFinish(t, place) {
     A.say(`[무한장] 주말 토너먼트 우승: ${champ.me ? `${meName(cn)}` : champ.n}님`, 'party');
   }
   S.tourPodium = { wk: padKey(t.wk), rows: podiumRows(t) }; // (단상: 이 대진의 결과로)
+  { const medal = { win: 'gold', second: 'silver', semi: 'bronze' }[place];
+    if (medal && A.winCeremony) setTimeout(() => A.winCeremony({ head: `주말 토너먼트 ${P.name}`, medal, hero: t.cls, who: place === 'win' ? `${meName(cn)}, 여덟 중 마지막에 선 자` : `${meName(cn)}, 우승은 ${champ.me ? meName(cn) : champ.n}`,
+      title: P.title, gifts: [P.keys ? `무한장 열쇠 ${P.keys}` : '', mk ? `챔피언 휘장 ${mk}` : '', P.foot ? `발밑 빛 「${MHS_COS.foot[P.foot].name}」` : '', place === 'win' ? '챔피언 망토' : ''].filter(Boolean) }), 700); }
   mrNews(B, { k: 'tour', i: champ.me ? 0 : champ.i, me: champ.me ? 1 : 0, place });
   A.bump();
   A.save();

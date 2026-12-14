@@ -449,6 +449,12 @@ function injectUi() {
   #war-result .wr-medal b { position: absolute; left: 0; right: 0; top: 50px; text-shadow: 0 1px 0 #000; }
   #war-result .wr-medal span { position: absolute; left: 0; right: 0; top: 66px; color: #8cf08a; font-weight: bold; }
   #war-result .wr-tier { font: bold 18px G11, serif; color: #ffd040; }
+  #war-result .wr-medal.mr { opacity: 0; transform: translateY(-26px) scale(1.4); transition: opacity .18s, transform .32s cubic-bezier(.3,1.6,.5,1); }
+  #war-result .wr-medal.mr.on { opacity: 1; transform: none; }
+  #war-result .wr-medal.sgrade::before { content: ''; position: absolute; left: -26px; right: -26px; top: -60px; bottom: 10px; background: url(assets/hud/ui_Light.png) center/contain no-repeat; mix-blend-mode: screen; animation: wrBeam 1.6s ease-out both; pointer-events: none; }
+  @keyframes wrBeam { 0% { opacity: 0; transform: scaleY(.2); } 30% { opacity: 1; transform: none; } 100% { opacity: .75; } }
+  #war-result .wr-title.silver { filter: grayscale(.7) brightness(1.2); }
+  #war-result .wr-title.silver::after { content: ''; display: inline-block; width: 30px; height: 30px; margin-left: 6px; vertical-align: -4px; background: url(assets/hud/ui_icon_medal01.png) center/contain no-repeat; filter: grayscale(1) brightness(1.3); }
   #war-result table, #war-sb table { border-collapse: collapse; margin: 6px auto; font: 11px G9, sans-serif; color: #e8dcc0; }
   #war-result td, #war-result th, #war-sb td, #war-sb th { padding: 1px 6px; border-bottom: 1px solid #3a2c1c; text-align: right; white-space: nowrap; }
   #war-result td:nth-child(2), #war-sb td:nth-child(2) { text-align: left; }
@@ -1315,6 +1321,8 @@ export const War = {
     W.countdown -= dt;
     const now = Math.ceil(W.countdown - 1);
     if (now !== before && now >= 0) A.audio().play(now === 0 ? 'enter' : 'click');
+    // (쟁·대항전의 막: 셋을 셀 때 전고, 0에 뿔나팔. 외부 CC0, docs/ext_assets.md)
+    if (now !== before && !W.raid && !W.muhan) { if (now === 2) A.audio().play('ext_drums'); else if (now === 0) A.audio().play('ext_horn'); }
     if (W.countdown > 1) fidget(W, dt);
     return W.countdown > 1;
   },
@@ -8193,6 +8201,19 @@ function raidExtraHtml(W, r) {
   parts.push(`무력화 <b>${st.groggy || 0}번</b> (내 제어로 ${st.heroGroggy || 0}번, 내 제어 기술 ${st.heroHolds || 0}번)${st.ritualBreaks ? `, 광폭화 의식 끊음 ${st.ritualBreaks}번` : ''}`);
   return `<div class="wr-sub">${parts.join(', ')}</div>`;
 }
+/** 결과창의 메달: 하나씩 떨어져 박히고 하나마다 동전 소리, 등급 S면 그 메달에 연 ui_Light 빛기둥. */
+function medalReveal(box, tier) {
+  const ms = [...box.querySelectorAll('.wr-medal')];
+  ms.forEach(m => m.classList.add('mr'));
+  ms.forEach((m, i) => setTimeout(() => {
+    if (!m.isConnected) return;
+    m.classList.add('on');
+    const last = i === ms.length - 1;
+    if (A.audio) A.audio().play(last && tier === 'S' ? 'quest' : 'pickup');
+    if (last && tier === 'S') m.classList.add('sgrade');
+  }, 450 + i * 280));
+}
+
 function showResult(W) {
   const G = A.G();
   if (!G || G.war !== W) return;
@@ -8226,6 +8247,7 @@ function showResult(W) {
   document.getElementById('wr-town').onclick = () => leaveWar(false);
   document.getElementById('wr-again').onclick = () => leaveWar(true);
   A.showScreen('war-result');
+  medalReveal(box, r.tier);
 }
 
 /**
@@ -11325,7 +11347,7 @@ function showJaengResult(W) {
   const medals = rw.practice ? '<div class="wr-sub">연습전: 이번 주 보상 3회를 모두 받았습니다 (월요일에 초기화)</div>'
     : `<div class="wr-medals">${medal('레이드주화', '+' + rw.coins, '')}${medal(A.MATS[rw.matId] ? A.MATS[rw.matId].name : '성물', '+' + rw.mats, A.matPicture ? A.matPicture(rw.matId) : '')}${medal('전', '+' + (rw.gold || 0).toLocaleString(), '')}${medal('등급', r.tier, '')}</div>
       <div class="wr-sub">${rw.chest ? `보스 상자: ${rw.items.length ? rw.items.join(', ') : '꽝 (다음 기회에)'}, ` : ''}${rw.lastChest ? '막타 상자: 레이드주화 +20, 성물 +1, ' : ''}<small>주화 10×${G.level}×${[1, 0.6, 0.4][r.place]}, 성물 ${[3, 2, 1][r.place]}+등급, 전 ${[2500, 1500, 1000][r.place]}+등급×700</small></div>`;
-  box.innerHTML = `<div class="wr-title" style="${hud('ui_ink_nine') ? `background-image:url(${hud('ui_ink_nine')})` : ''}">${won ? '쟁탈 1위' : `${r.place + 1}위`}</div>
+  box.innerHTML = `<div class="wr-title${r.place === 1 ? ' silver' : ''}" style="${hud('ui_ink_nine') ? `background-image:url(${hud('ui_ink_nine')})` : ''}">${won ? '쟁탈 1위' : `${r.place + 1}위`}</div>
     <div class="wr-stage" style="${hud('ui_light02') ? `background-image:url(${hud('ui_light02')})` : ''}">
       <img class="wr-hero" src="${heroShot(G) || A.heroPicture(G.cls)}" alt="">
       ${hud(won ? 'ui_attack_result_win' : 'ui_attack_result_lose') ? `<img class="wr-flag" src="${hud(won ? 'ui_attack_result_win' : 'ui_attack_result_lose')}" alt="">` : ''}</div>
@@ -11339,6 +11361,7 @@ function showJaengResult(W) {
   document.getElementById('wr-town').onclick = () => leaveWar(false);
   document.getElementById('wr-again').onclick = () => leaveWar(true);
   A.showScreen('war-result');
+  medalReveal(box, r.tier);
 }
 
 // ---------------------------------------------------------------- 통합 대항전: four guilds, two gates, one treasure

@@ -118,3 +118,16 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 | more/kenney-particle (twirl_03, slash_01, slash_04) | Particle Pack, Kenney, CC0 | (위 표) | 사파 파생 혈풍돌격의 칸마다 도는 피바람 (sx_bloodwhirl), 혈월일섬의 붉은 초승달 (sx_bloodmoon), 혈풍일섬의 피 베기 (sx_bloodslash): 기술마다 하나 |
 | ext_df/xoxd (p1355_1·4·5·6·8, p1365_3·4·7) | 사용자가 상호 사용허락을 받아 가져온 효과 GIF (git 밖) | 사용자 전달 | 혈하 창·핏자국, 탈명 혼, 혈도 칼날, 소요 기둥, 벽력 폭발·갈래, 오뢰 법진 |
 | (연 자체) o_w_heukryong, y_suhyo, rx_skyring | 연 원본 중 쓰지 않던 그림 | 원작 | 천마 검은 급류, 사양 붉은 찌르기, 규화침 터짐 |
+
+## 외부 효과음 (2026-12-14, 원본은 GEAR_DIR/ext_cc0/snd/, 잘라서 ogg로 assets/audio/sfx/ext_*.ogg)
+
+연 원본에 없는 순간(개전 뿔나팔, 시상 팡파르, 징)만 채운다. 모두 opengameart 페이지에서 CC0 확인. 자른 구간은 ffmpeg로 끝을 흐리게 하고 소리 크기를 -16 LUFS로 맞춤.
+
+| 키 | 원본 파일, 자른 구간 | 제목, 만든 이 | 출처 | 라이선스 | 쓰는 곳 |
+|---|---|---|---|---|---|
+| ext_horn | war_horns.wav 0~6초 | War Horns, Eldritch Grim | https://opengameart.org/content/war-horns | CC0 | 쟁, 대항전 셈이 0이 될 때 |
+| ext_drums | horde_war_drums_by_william_hector.wav 0~7.4초 | Horde War Drums loop, William Hector | https://opengameart.org/content/horde-war-drums-loop | CC0 | 쟁, 대항전 셈 2에서 전고 |
+| ext_fanfare1 | 10 fanfares.ogg 0~5초 | 10 Fanfares, Spring Spring | https://opengameart.org/content/10-fanfares | CC0 (CC-BY, CC-BY-SA, OGA-BY와 함께 걸린 것 중 CC0로 받음) | 우승 시상 (금메달) |
+| ext_fanfare2 | 같은 파일 20.5~25초 | 같음 | 같음 | 같음 | 준우승, 4강 시상, 레이드 클리어 |
+| ext_gong | gong_01.ogg | 100 CC0 SFX, rubberduck | https://opengameart.org/content/100-cc0-sfx | CC0 | 시상 끝, 승급 알림 |
+| ext_bell | bell_03.ogg | 같음 | 같음 | CC0 | 칭호 획득, 명예 등급 상승 |
