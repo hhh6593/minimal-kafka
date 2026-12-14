@@ -8206,7 +8206,14 @@ function raidExtraHtml(W, r) {
   const parts = [];
   if (a) parts.push(`주간 변주 <b>${a.name}</b>${r.win === 0 ? `: 레이드주화 +${Math.round(a.rew * 100)}%` : ' (이기면 레이드주화 +' + Math.round(a.rew * 100) + '%)'}`);
   parts.push(`무력화 <b>${st.groggy || 0}번</b> (내 제어로 ${st.heroGroggy || 0}번, 내 제어 기술 ${st.heroHolds || 0}번)${st.ritualBreaks ? `, 광폭화 의식 끊음 ${st.ritualBreaks}번` : ''}`);
-  return `<div class="wr-sub">${parts.join(', ')}</div>`;
+  // 술수 리포트 (레이드 감사 E-5): 몇 번 보았고, 몇 번 피했고, 무엇에 맞았나
+  const ms = A.G().mech && A.G().mech.stat;
+  if (ms && ms.n) {
+    const KN = { zone: '장판', spread: '산개', stack: '모이기', tower: '탑', buster: '강타', knock: '밀치기', pull: '끌어당김', devour: '삼키기', tether: '사슬', counter: '카운터', soak: '분담', memory: '기억 순서', pass: '업화 넘기기', weapon: '무기 읽기', cross: '엇갈린 표식' };
+    const hh = Object.entries(ms.heroHit || {}).filter(([k]) => k !== 'pool').sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${KN[k] || k} ${v}`).join(', ');
+    parts.push(`술수 <b>${ms.n}번</b>, 내가 피함 <b>${ms.dodged || 0}</b>, 맞음 <b>${ms.missed || 0}</b>${ms.bestClean >= 3 ? `, 연속 완벽 ${ms.bestClean}` : ''}${ms.counters ? `, 카운터 ${ms.counters}번` : ''}${hh ? ` <small>(맞은 것: ${hh})</small>` : ''}`);
+  }
+  return `<div class="wr-sub">${parts.join('<br>')}</div>`;
 }
 /** 결과창의 메달: 하나씩 떨어져 박히고 하나마다 동전 소리, 등급 S면 그 메달에 연 ui_Light 빛기둥. */
 function medalReveal(box, tier) {

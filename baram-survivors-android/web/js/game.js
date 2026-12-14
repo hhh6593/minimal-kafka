@@ -8722,7 +8722,11 @@ function bossBrain(b, dt, o) {
   if (phase > G.phase) {
     // A phase: it speaks, stands untouchable a moment, and calls a big wave (champions too).
     G.phase = phase;
-    herald(`${phase + 1}단계`, `${josa(G.boss.name, '이', '가')} 사나워진다`, 'purple', { pri: 4, snd: 'boss', shake: 0.35 });
+    // (레이드 감사 E-5: 단계 전환은 그 단계의 첫 기믹 이름을 알려 주고 뿔나팔)
+    const sig = G.mech && G.mech.tl && G.mech.tl.P[Math.min(phase, G.mech.tl.P.length - 1)];
+    const first = sig && sig[0] && G.war && G.war.raid ? sig[0].name : '';
+    herald(`${phase + 1}단계`, first ? `다가오는 술수: ${first}` : `${josa(G.boss.name, '이', '가')} 사나워진다`, 'purple', { pri: 4, snd: 'boss', shake: 0.35 });
+    if (G.war && G.war.raid) later(0.3, () => audio.play('ext_horn'));
     // (연출 점검 2026-12-14: 레이드 음악이 끝까지 한 곡이었다. 마지막 단계에서 연 원본 보스 곡으로 바꿔 끝이 다가옴을 들려준다)
     // (2026-12-14 레이드마다 제 마지막 곡: 땅과 보스의 결에 맞는 연 원본 보스 곡. 지금 곡과 같으면 그대로 둔다)
     if (G.war && G.war.raid && phase === 2 && audio.musicFile) {
@@ -29950,6 +29954,8 @@ function render(now) {
     // No number over the top bar (the ground's name, the boss's life): one up there is not drawn.
     if (t.num && t.y < camY + 56) continue;
     if (t.num && window.__quietText) continue; // test: a skill's frames without its numbers
+    // (레이드 감사 2026-12-14: 장판 위의 숫자가 장판을 가렸다. 곧 맞을 칸 위의 숫자는 흐리게)
+    if (t.num && G.mech && RaidMech.danger(Math.floor(t.x / TILE), Math.floor((t.y + 40) / TILE))) ctx.globalAlpha *= 0.35;
     if (t.box) {
       const w = Math.ceil(ctx.measureText(t.text).width) + 6, x = Math.round(t.x - w / 2), y = Math.round(t.y - 10);
       ctx.fillStyle = 'rgba(34,30,92,0.9)';

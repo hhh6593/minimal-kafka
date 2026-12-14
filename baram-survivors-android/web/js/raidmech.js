@@ -393,6 +393,14 @@ function tick(b, dt) {
   s.list = s.list.filter(m => !m.done);
   raidersFollow(s, t);
   softEnrage(s, b, t);
+  // 전멸 위기 (레이드 감사 E-5): 공대의 절반 넘게 쓰러지면 화면 가장자리가 진홍으로, 한 번 알림
+  if (!b.wb && t - (s.crisisChk || 0) > 1) {
+    s.crisisChk = t;
+    const all = crowd().filter(o => !o.hero), up = all.filter(o => !o.dead && !o.down && o.hp > 0).length;
+    const was = s.crisis;
+    s.crisis = all.length >= 6 && up < all.length * 0.5;
+    if (s.crisis && !was && t - (s.crisisSaid || -99) > 25) { s.crisisSaid = t; A.herald('전멸 위기', `공대원 ${up}/${all.length}, 살리거나 버텨라`, 'red', { pri: 5, ms: 1800, snd: 'ext_drums' }); }
+  }
   if (b.stun > 0 || b.groggyT > t || (b.rg && b.rg.until > t)) return false;
   // a new phase: its first blow at once (after the roar's guard)
   const ph = Math.min(s.tl.P.length - 1, g.phase || 0);
@@ -492,10 +500,12 @@ function mechVerdict(s, m) {
   const p = g.player, hit = heroHitN(s) > m.hh0;
   if (!hit) {
     s.clean = (s.clean || 0) + 1;
+    s.stat.dodged = (s.stat.dodged || 0) + 1; s.stat.bestClean = Math.max(s.stat.bestClean || 0, s.clean);
     A.floatText(p.x, p.y - 96, s.clean >= 3 ? `완벽 ${s.clean}` : '회피', s.clean >= 3 ? '#ffd860' : '#e8f0ff', s.clean >= 3);
     if (s.clean >= 3 && s.clean % 3 === 0) A.audio().play('quest');
   } else {
     s.clean = 0;
+    s.stat.missed = (s.stat.missed || 0) + 1;
     if (g.t - (s.failSayAt || -99) > 8) {
       s.failSayAt = g.t;
       const hk = k === 'zone' ? m.def.shape : k;
@@ -1713,6 +1723,51 @@ function drawOver(ctx) {
     if (m.clones && !m.done) for (const c of m.clones) A.drawShadow(s.b, c.x * TILE + TILE / 2, c.y * TILE + TILE - 6, 0.5 + 0.2 * Math.sin(t * 5));
   }
   if (s.wbfx && s.wbfx.length) s.wbfx = s.wbfx.filter(f => wbFx(ctx, f.ph, f.seg, t - f.t0, f.x, f.y, 1));
+  if (s.list.length) { standMarks(ctx, s, t); offScreen(ctx, s, t); }
+  if (s.crisis) {
+    const v = A.view(), w = 18 + 6 * Math.sin(t * 3);
+    ctx.save(); ctx.strokeStyle = 'rgba(170,10,20,0.32)'; ctx.lineWidth = w; ctx.strokeRect(v[0] + w / 2, v[1] + w / 2, v[2] - w, v[3] - w); ctx.restore();
+  }
+}
+/** 지금 곧 맞을 칸에 선 이: 영웅은 발밑 붉은 고리가 깜박이고, 공대원은 작은 붉은 점 (레이드 감사 E-1 층 규칙) */
+function standMarks(ctx, s, t) {
+  const g = G(), p = g.player;
+  ctx.save();
+  if (!g.dead && danger(p.tx, p.ty)) {
+    ctx.globalAlpha = 0.55 + 0.4 * Math.abs(Math.sin(t * 9));
+    ctx.strokeStyle = '#ff3020'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y + 2, 22, 11, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.globalAlpha = 0.85; ctx.fillStyle = '#ff3a28';
+  let n = 0;
+  for (const o of bodiesFrame()) if (o !== p && n < 30 && danger(o.tx, o.ty)) { n++; ctx.beginPath(); ctx.arc(o.x, o.y + 4, 3, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+}
+/** 화면 밖의 목표(시전 중인 보스, 내 탑, 모일 곳, 분담 원): 화면 가장자리에 그쪽을 가리키는 화살표 */
+function offScreen(ctx, s, t) {
+  const v = A.view(), pad = 18, pts = [];
+  if (s.cast && s.cast.at > t && s.b.hp > 0) pts.push([s.b.x, s.b.y - 40, '255,120,60']);
+  for (const m of s.list) {
+    if (m.kind === 'tower' && m.towers) { const q = m.towers.find(q => q.hero); if (q) pts.push([q.x * TILE + TILE / 2, q.y * TILE + TILE / 2, '255,214,90']); }
+    if (m.kind === 'stack' && m.tgt && m.tgt !== G().player) pts.push([m.tgt.x, m.tgt.y, '255,214,90']);
+    if (m.kind === 'soak') for (const q of m.spots) pts.push([q.x * TILE + TILE / 2, q.y * TILE + TILE / 2, '255,214,90']);
+  }
+  const cx = v[0] + v[2] / 2, cy = v[1] + v[3] / 2;
+  ctx.save();
+  for (const [x, y, col] of pts) {
+    if (x > v[0] + pad && x < v[0] + v[2] - pad && y > v[1] + pad && y < v[1] + v[3] - pad) continue;
+    const a = Math.atan2(y - cy, x - cx), hx = v[2] / 2 - pad, hy = v[3] / 2 - pad;
+    const k = Math.min(Math.abs(hx / (Math.cos(a) || 1e-6)), Math.abs(hy / (Math.sin(a) || 1e-6)));
+    const ex = cx + Math.cos(a) * k, ey = cy + Math.sin(a) * k;
+    ctx.globalAlpha = 0.7 + 0.3 * Math.abs(Math.sin(t * 6));
+    ctx.fillStyle = `rgb(${col})`; ctx.strokeStyle = 'rgba(20,4,2,0.8)'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(ex + Math.cos(a) * 12, ey + Math.sin(a) * 12);
+    ctx.lineTo(ex + Math.cos(a + 2.4) * 10, ey + Math.sin(a + 2.4) * 10);
+    ctx.lineTo(ex + Math.cos(a - 2.4) * 10, ey + Math.sin(a - 2.4) * 10);
+    ctx.closePath(); ctx.stroke(); ctx.fill();
+  }
+  ctx.restore();
 }
 /** The lasting hazards' outline (cached while the hazard map stands). */
 const hazCache = new WeakMap(), hazTileCache = new WeakMap();
