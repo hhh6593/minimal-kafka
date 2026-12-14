@@ -5535,8 +5535,7 @@ function eqBar(cls) {
     b.onclick = fn;
     bar.append(b);
   };
-  const news = newPieces(cls);
-  if (news.length) add(`신규 장비 확인 (${news.length})`, true, () => openPiecePop(...news[0]), 'eq-new', '새로 얻은 장비를 차례로 봅니다');
+  // (2026-12-14 사용자 "신규 장비보기도 굳이 넣을 필요없을듯": 신규 장비 확인 단추를 뺌)
   add(P.sort === 'power' ? '정렬: 전투력순' : '정렬: 기본', false, () => { P.sort = P.sort === 'power' ? 'rank' : 'power'; saveJson('bs_settings', settings); buildEquip(); }, 'eq-sort');
   // (UI 점검 2026-11-28) The four filters as one drop-down: with the 헤어·얼굴 key beside them the bar is one line, and a
   // 360px phone shows more of the list under it (they took a line of their own, the 헤어·얼굴 key another).
@@ -5595,14 +5594,10 @@ function overWearUI() {
 let eqScroll = 0;
 function openEquipWindow() {
   equipTip = null;
-  // On the slot of the first NEW piece, if any.
-  const cls = G ? G.cls : chosenClass, nws = newPieces(cls);
-  if (nws.length) eqSlot = nws[0][0];
+  // (2026-12-14 사용자 "신규 장비보기 편의성도 별로": 새 장비 칸으로 저절로 건너뛰지 않고, 보던 칸과 자리 그대로 연다)
   $('#equip').hidden = false;
   buildEquip();
-  const box = $('#equip-rows'), nw = box.querySelector('.equip.isnew:not([hidden])');
-  if (nw) nw.scrollIntoView({ block: 'center', inline: 'nearest' });
-  else box.scrollTop = eqScroll;
+  $('#equip-rows').scrollTop = eqScroll;
 }
 function closeEquipWindow() {
   eqScroll = $('#equip-rows').scrollTop;
@@ -30860,6 +30855,67 @@ const SLOT_AT = [[117, 160], [35, 164], [35, 208], [80, 234], [156, 234], [203, 
 const BASE_STATS = { warrior: [30, 8, 14], rogue: [18, 10, 26], mage: [8, 30, 12], poet: [10, 26, 12], archer: [14, 12, 28], lancer: [26, 9, 18], monk: [24, 8, 22], magus: [8, 32, 12], celestial: [14, 24, 20], dokkaebi: [32, 6, 12], reaper: [20, 14, 22] };
 const TITLES = ['초보 사냥꾼', '사냥꾼', '숙련된 사냥꾼', '용사', '영웅', '전설'];
 
+/** 보스 체력바 (2026-12-14 개편, 사용자 "보스나 레이드 체력바 인터페이스도 타 게임 형식을 참고해서"): the life drawn in layers as
+ *  로스트아크 does (a raid boss 40 lines, a field boss 10, a 정예 3: the line struck now over the next one's colour, ×N left), a pale chip
+ *  trailing what was struck (it eases down after a beat; snapped when a line breaks), a thin strip of the whole life under it (the phase
+ *  ticks on it), the face (메이플식) drawn once per boss, the rank tag, the phase pips, a pulse while enraged. Written only on change. */
+const BB_COL = ['#d8302a', '#e07818', '#d0b018', '#48a838', '#2a90c8', '#6a50d8', '#c03898'];
+function bossBarLife(big, bar) {
+  const raid = !!G.stage.raid, wb = !!(G.war && G.war.boss && G.war.boss === big && G.war.jaeng);
+  const lines = big.kind === 'mini' ? 3 : raid || wb ? 40 : 10;
+  const per = big.maxHp / lines, hp = Math.max(0, big.hp);
+  const left = hp <= 0 ? 0 : Math.ceil(hp / per - 1e-9);
+  const k = left ? (hp - (left - 1) * per) / per : 0;
+  const w = (k * 100).toFixed(1) + '%';
+  if (shown.bbLeft !== left || shown.bbBig !== big) {
+    const moved = shown.bbBig === big && shown.bbLeft !== undefined;
+    shown.bbLeft = left;
+    const life = hudEl('#bb-life'), col = BB_COL[(left - 1 + 70) % BB_COL.length], next = left > 1 ? BB_COL[(left - 2 + 70) % BB_COL.length] : '#1a0a06';
+    life.style.setProperty('--bbc', col);
+    life.style.background = left > 1 ? next : '';
+    put('#bb-lines', left > 1 ? `×${left}` : '');
+    // (a line broken: the chip starts over from the full new line, no long slide back across)
+    const chip = hudEl('#bb-chip');
+    chip.classList.add('snap'); chip.style.width = moved ? '100%' : w; void chip.offsetWidth; chip.classList.remove('snap');
+    shown.chipW = null;
+  }
+  if (shown.bbW !== w) { shown.bbW = w; hudEl('#bb-fill').style.width = w; }
+  if (shown.chipW !== w) { shown.chipW = w; hudEl('#bb-chip').style.width = w; }
+  const tw = (hp / big.maxHp * 100).toFixed(1) + '%';
+  if (shown.bbT !== tw) { shown.bbT = tw; hudEl('#bb-tfill').style.width = tw; }
+  put('#bb-pct', (hp / big.maxHp * 100).toFixed(1) + '%');
+  put('#bb-num', `${shownNum(hp)} / ${shownNum(big.maxHp)}`);
+  if (shown.bbBig !== big) {
+    shown.bbBig = big; shown.faceOk = false;
+    put('#bb-name', big.kind === 'boss' && G.boss ? G.boss.name : big.name || (big.m && big.m.name) || '');
+  }
+  if (!shown.faceOk) shown.faceOk = bossFace(hudEl('#bb-face'), big);
+  const diff = raid ? raidDiff() : null;
+  const tag = diff ? diff.name : wb ? '세계' : big.kind === 'boss' ? '두목' : '정예';
+  if (shown.bbTag !== tag) { shown.bbTag = tag; const d = hudEl('#bb-diff'); d.textContent = tag; d.style.background = diff ? diff.color : wb ? '#7a4a10' : big.kind === 'boss' ? '#7a1a10' : '#3a4a28'; }
+  const ph = raid && big.kind === 'boss' ? Math.min(2, G.phase || 0) : -1;
+  if (shown.bbPh !== ph) { shown.bbPh = ph; hudEl('#bb-pips').innerHTML = ph < 0 ? '' : [0, 1, 2].map(i => `<p class="${i <= ph ? 'on' : ''}"></p>`).join(''); }
+  const rage = !!(G.enraged || G.mythFury) && big.kind === 'boss';
+  if (shown.bbRage !== rage) { shown.bbRage = rage; bar.classList.toggle('rage', rage); }
+}
+/** The boss's face on the bar: the top of its picture, squared (as bossSay's box draws it). False while its picture still loads. */
+function bossFace(c, e) {
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, c.width, c.height);
+  if (e.beast) {
+    const d = M.beast[e.beast], bi = pic(`beast/${e.beast}.png`);
+    if (!d || !bi || !bi.width) return false;
+    const side = Math.min(d.cell[0], d.cell[1]);
+    g.drawImage(bi, (d.cell[0] - side) / 2, 0, side, side, 0, 0, c.width, c.height);
+    return true;
+  }
+  const im = e.m && e.m.img;
+  if (!im || !im.width) return false;
+  const side = Math.min(im.width, im.height);
+  g.drawImage(im, (im.width - side) / 2, 0, side, side, 0, 0, c.width, c.height);
+  return true;
+}
 /** The side panel and the map tab, kept in step with the hunt. */
 function syncUlt() {
   if (!G) return;
@@ -30878,18 +30934,16 @@ function syncUlt() {
   if (bbar.hidden !== !big) bbar.hidden = !big;
   if (!big && shown.phMarks) { shown.phMarks = false; document.body.classList.remove('bossraid'); bbar.classList.remove('phased'); }
   if (big) {
-    put('#bb-name', big.name + (G.stage.raid ? ['', ' (분노)', ' (광폭)'][G.phase || 0] : ''));
-    const bw = Math.max(0, big.hp / big.maxHp * 100).toFixed(1) + '%';
-    if (shown.bbW !== bw) { shown.bbW = bw; hudEl('#bb-fill').style.width = bw; }
-    put('#bb-num', `${shownNum(Math.max(0, big.hp))} / ${shownNum(big.maxHp)}`);
+    bossBarLife(big, bbar);
     // 레이드 기믹: the cast bar (its name, filling) and a DPS check's shield; the phase marks on the life bar
     const ch = big.kind === 'boss' && G.mech ? RaidMech.castHud() : null, cb = hudEl('#bb-cast');
     if (cb.hidden !== !ch) cb.hidden = !ch;
     if (ch) {
-      put('#bb-cname', ch.shield !== null ? `${ch.name}  보호막 ${Math.ceil(ch.shield * 100)}%  ${ch.left.toFixed(1)}초` : `${ch.name}  ${ch.left.toFixed(1)}초`);
+      const brk = ch.kind === 'counter' && ch.shield === null; // (WoW식: a cast that can be broken shows blue, 끊기 가능)
+      put('#bb-cname', ch.shield !== null ? `${ch.name}  보호막 ${Math.ceil(ch.shield * 100)}%  ${ch.left.toFixed(1)}초` : brk ? `${ch.name}  끊기 가능  ${ch.left.toFixed(1)}초` : `${ch.name}  ${ch.left.toFixed(1)}초`);
       const w = (ch.shield !== null ? ch.shield * 100 : ch.k * 100).toFixed(0) + '%';
       if (shown.castW !== w) { shown.castW = w; hudEl('#bb-cfill').style.width = w; }
-      const st = ch.shield !== null ? 'shield' : 'cast';
+      const st = ch.shield !== null ? 'shield' : brk ? 'counter' : 'cast';
       if (shown.castS !== st) { shown.castS = st; cb.dataset.state = st; }
     }
     const marks = !!(G.stage.raid && big.kind === 'boss');

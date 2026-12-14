@@ -492,10 +492,9 @@ function injectUi() {
   #jaeng-share i { display: block; height: 100%; }
   #jaeng-share span { position: absolute; left: 0; right: 0; top: 5px; text-align: center; font: 9px G9, sans-serif; color: #f4e2c0; text-shadow: 0 1px 0 #000; white-space: nowrap; }
   /* 「쟁」 월드 보스: the boss's bar a row lower — its name and life on one line, the guilds' shares written on their strip (WB, wbFitK) */
-  body.jaeng #bossbar.wbb { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: baseline; padding: 1px 6px 3px; }
-  body.jaeng #bossbar.wbb > * { grid-column: 1 / -1; }
-  body.jaeng #bossbar.wbb #bb-name { grid-column: 1; grid-row: 1; text-align: left; }
-  body.jaeng #bossbar.wbb #bb-num { grid-column: 2; grid-row: 1; text-align: right; margin: 0; }
+  body.jaeng #bossbar.wbb { padding: 1px 6px 3px 4px; }
+  body.jaeng #bossbar.wbb #bb-face { width: 26px; height: 26px; }
+  body.jaeng #bossbar.wbb #bb-total { display: none; }
   body.jaeng #bossbar.wbb #jaeng-share { height: 10px; margin-top: 2px; }
   body.jaeng #bossbar.wbb #jaeng-share span { top: 0; font: 8px/10px G9, sans-serif; }
   #war-result .jr-guilds td:first-child { color: #ffd040; }
@@ -11220,7 +11219,7 @@ function jaengShares(W) {
   if (!el) {
     el = document.createElement('div');
     el.id = 'jaeng-share';
-    bar.append(el);
+    (bar.querySelector('.bb-main') || bar).append(el); // (2026-12-14: under the life, beside the boss's face)
   }
   const wbb = !!(W && W.jaeng && W.wb && W.boss);
   if (bar.classList.contains('wbb') !== wbb) bar.classList.toggle('wbb', wbb);
