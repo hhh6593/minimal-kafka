@@ -14,8 +14,12 @@ import { hypot, josa, shuffle } from './util.js'; // 거리: Math.hypot보다 �
 
 import { abyssStart, abyssDraw, openGate, goalSpots } from './abyss.js';
 import { SKILLS, COMBOS, MAX_SKILL_LEVEL } from './data.js';
+import { initHuntPlus } from './huntplus.js'; // 사냥터 보강: 희귀 출현, 성탄, 떠돌이 네임드, 보물 방, 연전
+import { initHuntMore } from './huntmore.js'; // 사냥터 볼거리: 현상수배 방, 땅의 사건, ★5와 패, 비경, 업적, 난입
 
 let A = null; // game.js internals (initHunt)
+let Plus = null; // huntplus.js (initHunt)
+let More = null; // huntmore.js (initHunt)
 
 // ------------------------------------------------------------------ tuning
 export const PACE = {
@@ -128,6 +132,7 @@ function start(G) {
   arenaStart(G);
   ambientLoad(G);
   modeStart(G);
+  Plus.start(G); // (보물 방, 연전)
   // The old clock's leaders and champions are the gauge's now.
   G.minis = [];
   G.champs = [];
@@ -243,7 +248,7 @@ function spawn(dt) {
   // gathers, half the crowd and a fifth of the hero's life back over the warning
   const lull = !boss && H.warnAt !== null;
   if (lull && !G.dead && G.player.hp > 0) G.player.hp = Math.min(G.player.maxHp, G.player.hp + G.player.maxHp * 0.2 * A.underHealK() / Math.max(1, H.warn || 5) * dt);
-  const floor = Math.round(base * (lull ? 0.5 : 1) * (A.pactOn('horde') ? 1.35 : 1) * (G.arena ? 0.8 : 1));
+  const floor = Math.round(base * (lull ? 0.5 : 1) * (A.pactOn('horde') ? 1.35 : 1) * (G.arena ? 0.8 : 1) * More.thinK()); // (난입·비경: 마당을 덜어 맞대결로)
   H.floor = floor;
   // 영역형: the chasing crowd is the floor less the camps' share; the camps keep their own (campTick)
   const tShare = terrShare(G), swarmFloor = tShare ? Math.round(floor * (1 - tShare)) : floor;
@@ -933,14 +938,16 @@ function fieldTick() {
   const f = H.fieldBoss;
   if (f === true) {
     if (H.mode !== 'conquer' || H.prog < F.at || H.warnAt !== null || H.wv.state !== 'idle') return;
-    const e = A.addEnemy(G.boss.m, 'mini', { name: `떠도는 ${G.boss.name}`, scale: (G.boss.scale || 1.6) * 0.8 });
+    const nm = Plus.named(G); // (떠돌이 네임드: 이웃 땅 우두머리나 연의 안 쓰는 유닛, 제 별호로)
+    const e = A.addEnemy(nm.m, 'mini', { name: nm.name, scale: nm.scale });
     if (!e) return;
     e.field = true;
+    e.namedKey = nm.key;
     e.hp = e.maxHp = bossLifeOld() * F.life;
     e.patT = t + 3;
     H.fieldBoss = e;
-    A.banner(`떠돌이 보스: ${G.boss.name}!`);
-    A.say(`떠도는 ${josa(G.boss.name, '이')} 나타났습니다! 붉은 칸을 피하며 잡으면 레이드주화를 얻습니다.`, 'warn');
+    A.banner(`떠돌이: ${nm.name}`);
+    A.say(`${josa(nm.name, '이')} 나타났습니다! 붉은 칸을 피하며 잡으면 레이드주화를 얻습니다.`, 'warn');
     const au = A.audio();
     if (au) au.play('boss');
     note('mini:field');
@@ -977,8 +984,9 @@ function goblin() {
     const a = Math.random() * Math.PI * 2, tx = p.tx + Math.round(Math.cos(a) * 4), ty = p.ty + Math.round(Math.sin(a) * 3);
     if (A.free(tx, ty) && (!G.arena || reach(tx, ty))) spot = [tx, ty];
   }
-  const e = A.addEnemy(A.pickMonster(true), 'treasure', { name: '보물 도깨비', scale: 1.1 }, 0, spot);
+  const e = A.addEnemy(Plus.goblinMon() || A.pickMonster(true), 'treasure', { name: '보물 도깨비', scale: 1.1 }, 0, spot); // (보물 지도: 연의 도깨비)
   if (!e) return;
+  Plus.markGoblin(e);
   e.flee = G.t + 15;
   e.fleeMax = G.t + 24;
   e.hp = e.maxHp = e.maxHp * 0.6;
@@ -1172,6 +1180,7 @@ function groggy(e, sec = PACE.groggy.stun) {
   G.slowmo = Math.max(G.slowmo || 0, 0.25);
   G.shake = Math.max(G.shake, 0.35);
   A.herald(`${G.boss.name} 그로기`, `${Math.round(sec)}초 동안 몰아쳐라`, 'gold', { pri: 6, snd: 'thud', ms: 1800 });
+  if (G.hunt) G.hunt.groggyN = (G.hunt.groggyN || 0) + 1; // (업적: 보스 그로기)
   if (A.hitStop) A.hitStop(0.1, 'groggy');
   A.floatText(e.x, e.y - e.m.h * e.scale - 20, '그로기!', '#ffd84a', true);
   note('groggy');
@@ -1187,7 +1196,7 @@ function takeK(e) {
 function tick(dt) {
   sample();
   const G = A.G(), H = G.hunt;
-  if (H) { momentumTick(); release(); unstick(); eventsTick(dt); comboTick(); }
+  if (H) { momentumTick(); release(); unstick(); eventsTick(dt); comboTick(); Plus.tick(); More.tick(dt); }
   if (!H || H.act >= 3 || !dt) return;
   const p = G.player;
   let n = 0;
@@ -1199,6 +1208,8 @@ function tick(dt) {
 function kill(e) {
   const G = A.G(), H = G.hunt;
   if (!H) return;
+  Plus.kill(e); // (희귀 출현, 성탄, 보물 도깨비의 지도 조각, 네임드)
+  More.kill(e); // (현상범, 비경의 주인, 난입한 고수, 땅의 사건)
   momentumKill(e);
   if (e.affix) affixDeath(e);
   if (e.wave && H.wv.id === e.wave) H.wv.killed++;
@@ -1257,6 +1268,8 @@ function cleared() {
   if (H.paths.treasure) G.gold = Math.round(G.gold * 1.6);
   if (H.paths.rage) G.gold = Math.round(G.gold * 1.3);
   if (H.paths.elite) { const b = { x: G.player.x, y: G.player.y + 20, kind: 'boss' }; A.dropGear(b, 30); }
+  Plus.cleared(); // (연전: 전 +10%씩)
+  More.cleared(); // (비경의 문)
 }
 
 // ------------------------------------------------------------------ cards
@@ -1361,6 +1374,7 @@ function stepK() {
 function clockText() {
   const G = A.G(), H = G.hunt;
   if (!H) return null;
+  if (G.endless && H.vault) return Plus.clock(G); // (보물 방)
   if (G.endless) return G.endEnd ? `소탕: 남은 시간 ${Math.max(0, Math.ceil(G.endEnd - G.t))}초` : '계속 사냥';
   if (G.bossT !== undefined) return G.cleared ? '' : `${G.boss.name}${G.enraged ? ' (광폭화)' : ''}`;
   return `토벌도 ${Math.floor(H.prog * 100)}%, ${['', '돌입', '목표', '보스'][H.act]}`;
@@ -1371,7 +1385,7 @@ let bossBarEl = null; // (#bossbar, found once: the DOM may not be there when th
 function hudTop(cv) {
   if (!bossBarEl || !bossBarEl.isConnected) bossBarEl = document.querySelector('#bossbar');
   const bb = bossBarEl;
-  return (bb && !bb.hidden ? 82 : 46) * (cv.width / 860); // (boss bar slimmed 2026-12-14)
+  return (bb && !bb.hidden && !document.body.classList.contains('bosstop') ? 82 : 46) * (cv.width / 860); // (in a hunt the bar stands at the very top, game.js bosstop)
 }
 
 let dashEl = null; // (#dash-btn, found once)
@@ -1414,12 +1428,17 @@ function bannerClear(cv) {
       b = top + 21 * s;
       if (H.goal) b = Math.max(b, top + 32 * s);
       if (H.wv && (H.wv.state === 'warn' || H.wv.state === 'run')) b = Math.max(b, top + 44 * s);
-    } else b = 108 * s;
+    } else b = 52 * s; // (the boss bar at the top with its 그로기 gauge in it, 2026-12-14)
   }
   const t = performance.now();
   if (!bannerClear.k || t - bannerClear.t > 500) { bannerClear.t = t; bannerClear.k = (cv.clientWidth || cv.width) / cv.width; }
   const v = Math.round(b * bannerClear.k + 2) + 'px';
   if (v !== bannerClear.v) { bannerClear.v = v; document.body.style.setProperty('--hudb', v); document.body.classList.toggle('hunthud', b > 0); }
+}
+/** The boss's 그로기 for the boss bar's gauge (game.js syncUlt #bb-gro): its share, its state, its words. */
+function groHud(b) {
+  const G = A.G(), down = b.groggyT > G.t;
+  return { k: down ? (b.groggyT - G.t) / PACE.groggy.stun : Math.min(1, b.gro), state: down ? 'down' : 'up', text: down ? '그로기!' : `그로기 ${Math.floor(Math.min(1, b.gro) * 100)}%` };
 }
 /** The gauge across the top, and the boss's warning on the screen's edge. */
 function hud(ctx, cv) {
@@ -1445,8 +1464,8 @@ function hud(ctx, cv) {
     const nx = nc !== undefined && (nm === undefined || nc <= nm) ? ['정예', nc] : nm !== undefined ? ['우두머리', nm] : ['보스', 1];
     A.outline(`다음: ${nx[0]} ${Math.round(nx[1] * 100)}%`, cv.width / 2, y + h + 11 * s, '#f0e0c0');
   } else {
-    // The boss's 그로기 bar, thin, under its life bar.
-    const b = G.enemies.find(e => e.kind === 'boss');
+    // The boss's 그로기: now the boss bar's own gauge (groHud, game.js #bb-gro), not a canvas bar under it.
+    const b = null;
     if (b && b.gro !== undefined) {
       const w = 160 * s, h = 4 * s, x = (cv.width - w) / 2, y = 90 * s;
       ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -1639,6 +1658,7 @@ function dash(dir = null) {
   G.dashFrom = { t: G.t, tx: bx, ty: by };
   G.dashBtnAt = G.t;
   G.dashUsed = true;
+  G.hunt.dashN = (G.hunt.dashN || 0) + 1; // (업적: 질주 없이)
   p.stepping = false;
   p.moving = false;
   p.inv = Math.max(p.inv, DASH.inv);
@@ -1716,14 +1736,11 @@ function hurtTaken(dmg) {
 const GRADE = { S: 67, A: 58, B: 48 };
 
 /** 스타일 등급: time, the best 기세, 처형, 일망타진, the drives, health lost, the objective, the risks. */
-function grade() {
-  const G = A.G(), H = G.hunt, m = mo();
-  if (!H) return null;
-  if (H.grade) return H.grade;
-  const run = G.clearT || G.t, W = H.wv || { ok: 0, clean: 0 };
+function styleParts(G, H, m, run) {
+  const W = H.wv || { ok: 0, clean: 0 };
   // 개편 A (P1-5): the time weighs half what it did; the hunt's own moments the rest — the
   // drives taken whole, 처형, 일망타진.
-  const part = {
+  return {
     quick: Math.max(0, Math.min(15, (260 - run) / 8)),               // quick: up to 15
     best: [0, 4, 8, 12, 16][m.best],                                 // 기세: up to 16
     execs: Math.min(12, m.execs * 2),                                // 처형
@@ -1733,6 +1750,19 @@ function grade() {
     goal: H.goalBonus ? 10 : H.goalDone ? 5 : 0,                     // 목표
     risk: (H.paths.rage ? 5 : 0) + (H.paths.swift ? 3 : 0) + (H.paths.pact ? 3 : 0), // 위험 선택
   };
+}
+/** The style score as it stands (huntmore.js: the 비경's door at the conquest, before the grade is taken). */
+function styleScore() {
+  const G = A.G(), H = G.hunt;
+  if (!H) return 0;
+  return Object.values(styleParts(G, H, mo(), G.clearT || G.t)).reduce((a, b) => a + b, 0);
+}
+function grade() {
+  const G = A.G(), H = G.hunt, m = mo();
+  if (!H) return null;
+  if (H.grade) return H.grade;
+  const run = G.clearT || G.t, W = H.wv || { ok: 0, clean: 0 };
+  const part = styleParts(G, H, m, run);
   const sc = Object.values(part).reduce((a, b) => a + b, 0);
   const g = sc >= GRADE.S ? 'S' : sc >= GRADE.A ? 'A' : sc >= GRADE.B ? 'B' : 'C';
   H.grade = { g, sc: Math.round(sc), k: { S: 1.3, A: 1.2, B: 1.1, C: 1 }[g], best: m.best, execs: m.execs, sweeps: m.sweeps, reactions: m.reactions, waves: W.ok };
@@ -1745,10 +1775,12 @@ function grade() {
   if (H.mode !== 'rush' && G.cleared) {
     const pr = A.progress(), id = G.stage.id;
     pr.mastery = pr.mastery || {};
-    const stars = 1 + (H.goalBonus ? 1 : 0) + (g === 'S' ? 1 : 0);
+    // (★4·★5: huntmore.js stars — 위험도 VII 이상의 S, 그 위에 X 또는 거의 무피해)
+    const stars = More.stars(1 + (H.goalBonus ? 1 : 0) + (g === 'S' ? 1 : 0), g, H);
     H.grade.stars = stars;
     H.grade.newStar = stars > (pr.mastery[id] || 0);
     pr.mastery[id] = Math.max(pr.mastery[id] || 0, stars);
+    More.graded(H.grade, H, m, run); // (땅의 업적, ★5의 패)
   }
   // The ★ of every ground together: a little more money from every hunt (0.5% a ★, to 25%).
   H.grade.starK = 1 + Math.min(0.25, 0.005 * starTotal());
@@ -1761,6 +1793,7 @@ function world(ctx) {
   const G = A.G();
   if (!G.hunt) return;
   if (G.hunt.bounty) drawBounty(ctx);
+  More.world(ctx); // (현상범의 표식)
   const im = A.images['hud/st_debuff_dead_1.png'];
   for (const e of G.enemies) {
     if (!executable(e)) continue;
@@ -2512,7 +2545,7 @@ function affixDeath(e) {
 /** The monster moves of the objective (true: handled). */
 function move(e) {
   const G = A.G();
-  if (e.goal === 'nest') return true; // still
+  if (e.goal === 'nest' || e.root) return true; // still (e.root: huntmore.js 식인화)
   // 정예 사냥: each holds its ground till the hero comes within `wake` tiles (it is hunted, it does not come)
   if (e.goal === 'elite' && Math.abs(e.tx - G.player.tx) + Math.abs(e.ty - G.player.ty) > GOAL_TUNE.elite.wake) return true;
   if (e.hunt && e.hunt.to) {
@@ -2608,6 +2641,8 @@ function drawGoal(ctx) {
     ctx.fillRect((b.x - b.r) * T, (b.y - b.r) * T, (2 * b.r + 1) * T, (2 * b.r + 1) * T);
   }
   if (H) drawEvents(ctx);
+  if (H) Plus.ground(ctx); // (희귀 출현의 고리, 보물 방의 항아리)
+  if (H) More.ground(ctx); // (땅의 사건, 비경의 문)
   if (!g) return;
   const at = (x, y) => [x * T + T / 2, y * T + T - 6];
   const pic = (name, x, y, alpha = 1) => {
@@ -3258,7 +3293,7 @@ const AMB_PIC = { snow: 'weather_snow', rain: 'csg04_rain', dust: 'weather_tachu
 
 function ambientOf(G) {
   const gr = ground(G).group;
-  return { ...(AMBIENT[gr] || { light: 1 }), ...(AMBIENT_GROUND[G.stage.id] || {}) };
+  return Plus.ambient(G, { ...(AMBIENT[gr] || { light: 1 }), ...(AMBIENT_GROUND[G.stage.id] || {}) }); // (성탄: 눈)
 }
 
 let shade = null, shadeN = 0, shadeBig = null;
@@ -3313,7 +3348,7 @@ function ambient(ctx, cv, camX, camY) {
   }
   // The colour, the dark with its holes of light and the edge: drawn together at a fifth of the
   // screen every third frame, one stretched picture a frame (each full-screen fill costs a phone).
-  const dark = 1 - (am.light ?? 1);
+  const dark = Math.max(1 - (am.light ?? 1), G.hunt.dimUntil > t ? 0.55 : 0); // (huntmore.js 원귀의 곡소리: 잠시 어둠)
   if (dark <= 0.02 && !am.tint && !am.edge) return;
   const q = 5, w = Math.ceil(cv.width / q), h = Math.ceil(cv.height / q);
   if (!shade || shade.width !== w || shade.height !== h) { shade = document.createElement('canvas'); shade.width = w; shade.height = h; shadeN = 0; }
@@ -3404,6 +3439,8 @@ const CHARM_ITEM = { pull: 'magnet', smite: 'm_scroll' };
 function eventsStart(H) {
   const J = EV.jitter, sh = (v, k) => Math.max(0.05, Math.min(0.95, v + (Math.random() * 2 - 1) * k));
   H.deck = shuffle(EV.deck.slice());
+  Plus.deck(H); // (성탄 사건 한 장)
+  More.deck(H); // (땅의 사건 한 장)
   H.champsAt = H.champsAt.map(v => sh(v, J.champ)).sort((a, b) => a - b);
   H.minisAt = H.minisAt.map(v => sh(v, J.mini)).sort((a, b) => a - b);
   H.gap = PACE.gap + Math.round((Math.random() * 2 - 1) * J.gap);
@@ -3413,6 +3450,8 @@ function eventsStart(H) {
 
 /** The next gap event off the deck (once through, shuffled again; one altar a run). */
 function deckDraw(H) {
+  const w = More.deckDraw(H); // (현상수배 방: 오늘의 현상범이 이 땅이면 둘째 막의 첫 사건으로)
+  if (w) return w;
   if (!H.deck || !H.deck.length) H.deck = shuffle(EV.deck.filter(k => k !== 'altar' || !H.altarUsed));
   let k = H.deck.shift();
   if (k === 'altar' && (H.altarUsed || H.act < 2)) k = 'champ';
@@ -3425,8 +3464,10 @@ function gapEvent(k) {
   if (k === 'treasure' && H.treasures < 4) { H.treasures++; goblin(); }
   else if (k === 'altar') altar();
   else if (k === 'shrine') shrines();
-  else if (k === 'bounty') bounty();
+  else if (k === 'bounty') { if (!More.wanted()) bounty(); }
+  else if (k === 'local') { if (!More.localEvent()) champs(); }
   else if (k === 'ambush') ambushPack();
+  else if (k === 'xmas') { if (!Plus.xmas()) champs(); }
   else champs();
 }
 
@@ -3922,9 +3963,16 @@ function sweepKill(e) {
 
 export function initHunt(api) {
   A = api;
+  Plus = initHuntPlus(api, { note, gain, spotNear, affix, affixOf, goblin, hazard, groundOf: ground, MODES });
+  More = initHuntMore(api, { note, gain, spotNear, affix, affixOf, hazard, bog, formation, inRing, ringAt, bossLifeOld, propImg, BOSS_PATTERNS, styleScore, GRADE,
+    frenzyOn: () => { const G = A.G(); return !!(G.momentum && G.momentum.frenzy > G.t); } });
   const H = {
     start, note, on, clock, tough, xpK, spawn, kill, hurt, takeK, cleared, stops, cardBonus, stepK, clockText,
-    hud(ctx, cv) { drawStorm(ctx, cv); hud(ctx, cv); hud2(ctx, cv); drawGoalHud(ctx, cv); drawWave(ctx, cv); bannerClear(cv); },
+    groHud, // (the boss bar's 그로기 gauge, game.js syncUlt)
+    hud(ctx, cv) { drawStorm(ctx, cv); hud(ctx, cv); hud2(ctx, cv); drawGoalHud(ctx, cv); drawWave(ctx, cv); Plus.hud(ctx, cv); bannerClear(cv); },
+    results: () => Plus.results(), // (연전: 결과창의 「이어서」)
+    // 사냥터 볼거리 (huntmore.js): 결과창 기다림(비경), 비경에서 밀려남, 사냥터 카드 줄, 결과창 줄, 숙련 ★ 상한, 업적 수
+    holding: () => More.holding(), lairLost: () => More.lairLost(), cardLine: id => More.cardLine(id), resultsMore: st => More.results(st), STAR_MAX: More.STAR_MAX, featCount: () => More.featCount(),
     ground: drawGoal, move, hurtBy, GROUNDS, GROUPS, groundOf: ground,
     open, line, cam, drawMap, minimap, flowDirs, reach, spawnTile, ambient, sweep, sweepKill, MODES, starTotal,
     world, speedK, cdK, tryExecute, react, elemOf, dash, cancel, chainPower, hurtTaken, grade, trainTried, firstPicks, slamFell, SLAM, FORM,

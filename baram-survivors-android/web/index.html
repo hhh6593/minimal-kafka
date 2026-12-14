@@ -176,6 +176,8 @@
       border: 2px solid; border-color: #b0703a #2a1004 #2a1004 #b0703a; box-shadow: 0 0 0 1px #000, 0 2px 6px rgba(0,0,0,0.6);
       pointer-events: none; text-align: center; }
   #bossbar[hidden] { display: none; }
+  body.bosstop #bossbar { top: 3px; } /* (사냥터: 화면 맨 위 가운데, 사냥터 이름과 토벌도는 비켜 줌) */
+  body.bosstop #map-tab { display: none; }
   #bossbar em { font-style: normal; }
   #bossbar.rage { animation: bb-rage 1s ease-in-out infinite; }
   @keyframes bb-rage { 50% { border-color: #ff5a3a #6a1004 #6a1004 #ff5a3a; box-shadow: 0 0 0 1px #000, 0 0 10px rgba(255,60,30,0.75); } }

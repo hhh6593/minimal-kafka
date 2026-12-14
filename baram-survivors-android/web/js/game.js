@@ -905,6 +905,11 @@ async function boot() {
   requestAnimationFrame(frame);
   // The 코디 list (some 1400 looks and 360 pets) after the title is up: its sheets only when worn.
   setTimeout(() => loadCostumes().then(() => eggLooksSync(false)), 50);
+  // (2026-12-14: 숨은 칭호 「지옥 순례자」가 「무간의 순례자」로. 지역 의뢰의 같은 이름은 의뢰 기록으로 따로 남는다)
+  const t2 = progress.titles2 || [];
+  if (t2.includes('지옥 순례자')) { t2.splice(t2.indexOf('지옥 순례자'), 1, '무간의 순례자'); if (progress.title === '지옥 순례자' && !(progress.quests || {}).q_rg_hell) progress.title = '무간의 순례자'; saveJson('bs_progress', progress); }
+  // (숨은 칭호의 셈이 이 판 전에 이미 찬 저장: 천마, 구천의 주인)
+  if (((progress.stats || {}).bosses || {}).kirin >= 100) eggCount('cheonma', progress.stats.bosses.kirin, true);
 }
 
 /** A boss or leader's monster. One that wore an old picture and now wears a 연 unit (was: the old
@@ -1793,7 +1798,7 @@ function stageInfo() {
   else {
     const row = document.createElement('div'), star = (progress.mastery || {})[s.id] || 0;
     row.className = 'modes';
-    row.innerHTML = `<small>숙련 ${'★'.repeat(star)}${'☆'.repeat(3 - star)}</small>` + Object.entries(Hunt.MODES)
+    row.innerHTML = `<small>숙련 ${'★'.repeat(star)}${'☆'.repeat(3 - star)}</small>` + Object.entries(Hunt.MODES).filter(([, m]) => !m.on || m.on()) // (보물 방: 지도 조각 다섯일 때만)
       .map(([k, m]) => `<button class="btn${k === pickedMode ? ' on' : ''}" data-mode="${k}" title="${m.desc}">${m.name}</button>`).join('');
     for (const b of row.querySelectorAll('button')) b.onclick = () => { pickedMode = b.dataset.mode; stageInfo(); };
     $('#stage-info').append(row);
@@ -6039,7 +6044,7 @@ function openCraft(sink = null) {
     buy('코디 상자 (영웅, 가끔 전설)', MARK_SHOP.cosHero, () => { if (!dropCostume([2], '무훈 상점')) { progress.marks += MARK_SHOP.cosHero; say('더 받을 영웅 코디가 없습니다.', 'sys'); } });
     const t2 = progress.titles2 = progress.titles2 || [];
     const fx = t => `효과: ${titleFxText(t)}`;
-    for (const [T, price, need] of [['무훈의 장수', MARK_SHOP.title, -1], ['천하명장', MARK_SHOP.title2, MARK_SHOP.title2Tier]]) {
+    for (const [T, price, need] of [['무훈의 장수', MARK_SHOP.title, -1], ['천하명장', MARK_SHOP.title2, MARK_SHOP.title2Tier], ['강호의 별', MARK_SHOP.title3, MARK_SHOP.title3Tier]]) {
       if (t2.includes(T)) { icon = mkIcon; row(`칭호 ${titleHtml(T)}`, `보유${progress.title === T ? ', 사용 중' : ', 관원에서 고르기'}, ${fx(T)}`, '보유', false, () => {}); continue; }
       buy(`칭호 ${titleHtml(T)}`, price, () => { t2.push(T); progress.title = T; titleGain(T, '상점에서 얻음'); },
         peak >= need ? '' : `리그 ${LEAGUE_TIERS[need].name} 경지에 오른 뒤`, null, fx(T));
@@ -9997,7 +10002,7 @@ function endlessSpawn(dt) {
     sweepField();
     G.endEnd = 0;
     G.sweepOver = true; // (2차 점검: 끝난 뒤 3초 동안도 220마리까지 계속 나왔다)
-    later(3, () => { if (G && !G.over && !G.dead) showResults(`${G.stage.name} 소탕 완료`); });
+    later(3, () => { if (G && !G.over && !G.dead) showResults(G.hunt && G.hunt.vault ? '보물 방을 나왔습니다' : `${G.stage.name} 소탕 완료`); });
     return;
   }
   if (G.sweepOver) return;
@@ -12278,7 +12283,7 @@ function rfSealK(c, pick) {
   return { mats: Object.fromEntries(Object.entries(c.mats).map(([m, n]) => [m, Math.ceil(n / 2)])), gold: Math.round(c.gold / 200) * 100, seal: true };
 }
 /** 무훈 상점 (무훈 증표, league.js MARKS): a league fight pays 2~10, a 무한장 run up to 8. */
-const MARK_SHOP = { optTicket: 60, rfSeal: 30, kalpa: 12, cosRare: 40, cosHero: 120, title: 150, title2: 300, title2Tier: 3 };
+const MARK_SHOP = { optTicket: 60, rfSeal: 30, kalpa: 12, cosRare: 40, cosHero: 120, title: 150, title2: 300, title2Tier: 3, title3: 400, title3Tier: 4 };
 const GRAND_SHOP = { sinsu: 9, kalpa: 6, silver3: 70, title: 40, winsFor: 10, title3: 150, rfSeal: 25, aura: 220 };
 // (4차: 「사신의 수호자」 150 (아홉 판쯤), 재련 인장 25 (재설정 한 번 절반), 옥새 문양 220 (열서너 판: 오래 모으는 꾸미기))
 const SINSU_PRICE = 150; // 레이드 상점: a 사신수 성물 for so many 레이드주화, its raid won (openCraft)
@@ -12454,6 +12459,7 @@ function killEnemy(e) {
     if ((e.kind === 'boss' || e.kind === 'mini') && G.stage.id === 'fox') eggCount('tails'); // (아카츠키 망토·이타치 머리: 여우굴의 구미호·불구미호, 꼬리 달린 짐승 사냥. 사용자 2026-12-11: 새벽 플레이 조건은 어렵다)
   }
   if (e.kind === 'boss' && !e.towerGate) st.bosses[G.stage.id] = (st.bosses[G.stage.id] || 0) + 1;
+  if (e.kind === 'boss' && G.stage.id === 'kirin') eggCount('cheonma', st.bosses.kirin, true); // (숨은 칭호 「천마」: 기린산의 천마 100번)
   G.enemies.splice(at, 1);
   leave(e);
   // The body is thrown a little away from the hero as it falls.
@@ -12637,6 +12643,8 @@ function clearStage() {
     progress.cleared[G.stage.id] = true;
     if (EGG_STAGES.reaper.has(G.stage.id)) eggCount('reaper');
     if (/^abyss[234]?$/.test(G.stage.id)) eggCount('hell', ['abyss', 'abyss2', 'abyss3', 'abyss4'].filter(id => progress.cleared[id]).length, true);
+    // (숨은 칭호 「구천의 주인」: 끝없는 지옥 넷, 사흉의 땅 넷, 없다는 들판)
+    if (/^(abyss[234]?|sh_rift|sh_beach|sh_grave|sh_afterlife|cow)$/.test(G.stage.id) && ['abyss', 'abyss2', 'abyss3', 'abyss4', 'sh_rift', 'sh_beach', 'sh_grave', 'sh_afterlife', 'cow'].every(id => progress.cleared[id])) eggCount('gucheon', 1, true);
     if (G.hunt) Hunt.cleared(); // 사냥 기믹: the slow moment, the 갈림길's spoils
     promote();
     if (G.stage.id === 'cheolsang' && !progress.abyss && st.clears.cheolsang >= 3) {
@@ -23889,6 +23897,26 @@ const QUESTS = [
   { id: 'q_promo9x3', title: '삼재의 지존', text: '세 직업 9차 승급', gold: 30000, coins: 150, mats: { essence: 5 }, need: 3, have: () => CLASSES.filter(c => promoOf(c.id) >= 9).length },
   { id: 'q_weekland', title: '바람을 읽는 자', text: '이번 주의 땅 보물 상자 10번 받기', gold: 8000, coins: 60, need: 10, have: () => progress.wkChests || 0 },
   { id: 'q_friends', title: '사귐의 달인', text: '친구 8명 사귀기', gold: 4000, coins: 30, need: 8, have: () => (progress.friends || []).length },
+  // AI가 달던 칭호 (2026-12-14 사용자 "칭호도 AI가 끼는 게 많은데 막상 플레이어가 얻을 수 있는 건 아닌 게 있어서"): 이미 세는 값으로
+  { id: 'q_ai_ilgeom', title: '천하제일검', text: '「무한장 1위」, 「콜로세움 챔피언」, 「주말 토너먼트 우승」 세 칭호 모두 얻기', gold: 50000, coins: 200, mats: { essence: 6 }, need: 3,
+    have: () => ['무한장 1위', '콜로세움 챔피언', '주말 토너먼트 우승'].filter(t => (progress.titles2 || []).includes(t)).length },
+  { id: 'q_ai_paecheon', title: '패천신군', text: '사도련주에 오르고 쟁에서 문파 1위 30번', gold: 40000, coins: 200, need: 31,
+    have: () => ((progress.titles2 || []).includes('사도련주') ? 1 : 0) + Math.min(30, (progress.bosspk || {}).won || 0) },
+  { id: 'q_ai_geomseong', title: '검성', text: '한 직업으로 무한장 1000명 쓰러뜨리고 최고 30연승', gold: 40000, coins: 160, need: 1000,
+    have: () => Math.max(0, ...Object.values((progress.muhan || {}).statBy || {}).map(b => ((b.best || 0) >= 30 ? Math.min(1000, b.ko || 0) : Math.min(999, b.ko || 0)))) },
+  { id: 'q_ai_jeoldae', title: '절대고수', text: '모든 레이드를 신화 난이도로 이기기', gold: 60000, coins: 300, mats: { essence: 8 }, need: RAIDS.filter(r => !r.gwoe).length,
+    have: () => RAIDS.filter(r => !r.gwoe && raidDiffWon(r.id).myth).length },
+  { id: 'q_ai_hyeolpung', title: '혈풍의 군주', text: '위험도 X로 사냥터 40곳 정복', gold: 50000, coins: 250, need: 40, have: () => perilCount(10) },
+  { id: 'q_ai_mushin', title: '불패의 무신', text: '무한장 최고 100연승, 대항전 여섯 전장 모두 S', gold: 50000, coins: 250, need: 106,
+    have: () => Math.min(100, (progress.muhan || {}).best || 0) + Object.values((progress.war || {}).best || {}).filter(v => v === 'S').length },
+  { id: 'q_ai_maningi', title: '만인지상', text: `리그 ${LEAGUE_TIERS[6].name} 경지에 오르기`, gold: 40000, coins: 200, need: 6,
+    have: () => { const L = progress.league || {}; return Math.max(L.best || 0, leagueTier(L.peak || 0)); } },
+  { id: 'q_ai_ildae', title: '일대종사', text: `모든 직업(${CLASSES.length}) 9차 승급`, gold: 60000, coins: 300, mats: { essence: 10 }, need: CLASSES.length, have: () => CLASSES.filter(c => promoOf(c.id) >= 9).length },
+  { id: 'q_ai_pillar', title: '무림의 기둥', text: '대항전 100판 나가 70번 이기기', gold: 20000, coins: 120, need: 170,
+    have: () => { const w = progress.war || {}; return Math.min(100, w.played || 0) + Math.min(70, w.won || 0); } },
+  { id: 'q_ai_geomgwi', title: '검귀', text: '무한장 누적 3000명 쓰러뜨리기', gold: 25000, coins: 150, need: 3000, have: () => (progress.muhan || {}).ko || 0 },
+  { id: 'q_ai_changryong', title: '창룡', text: '바닷속, 용궁, 해저동굴 숙련 ★3', gold: 15000, coins: 100, need: 9, have: () => ['sea', 'palace', 'deepsea'].reduce((a, id) => a + Math.min(3, (progress.mastery || {})[id] || 0), 0) },
+  { id: 'q_ai_cheolhyeol', title: '철혈의 장수', text: '쟁에서 보스 막타 50번', gold: 25000, coins: 150, need: 50, have: () => (progress.bosspk || {}).last || 0 },
 ];
 function costumeOwned() { return Object.keys(((progress.costume || {}).own) || {}).length; }
 function perilCount(t) { return Object.values(perilSave().best).filter(x => x >= t).length; }
@@ -23967,7 +23995,7 @@ function claimable() {
 
 /** The chosen 칭호, or the one the conquests give. */
 function heroTitle(cleared = Object.keys(progress.cleared || {}).length) {
-  return progress.title || TITLES[Math.min(TITLES.length - 1, Math.floor(cleared / 3))];
+  return progress.title || TITLES[conquestStep(cleared)];
 }
 /** The 칭호 worn in this hunt (taken once at its start: the 관원 is in town) or, out of a hunt, now. */
 function wornTitle() {
@@ -24209,9 +24237,9 @@ const EGG_STAGES = {
 };
 window.__egg = (key, n, set) => (key ? eggCount(key, n, set) : 0, { egg: progress.egg || {}, titles2: progress.titles2 || [] }); // test
 window.__sig = (key, fake) => { const p = G.player, e = !fake && G.enemies.filter(o => o.m && o.hp > 0 && !o.ally).sort((a, b) => hypot(a.tx - p.tx, a.ty - p.ty) - hypot(b.tx - p.tx, b.ty - p.ty))[0], t = e || { tx: p.tx + 2, ty: p.ty, x: p.x + 96, y: p.y }; fireSig(EGG_SIG[key], t); return !!e; }; // test: 콜라보 전용 기술 하나
-/** The conquest titles reached (TITLES: one every three grounds). */
+/** The conquest titles reached (TITLES at TITLE_AT grounds). */
 function conquestTitles(cleared = Object.keys(progress.cleared || {}).length) {
-  return TITLES.slice(0, Math.min(TITLES.length, Math.floor(cleared / 3) + 1));
+  return TITLES.slice(0, conquestStep(cleared) + 1);
 }
 /** Every title a player has: the conquests', the 의뢰's, the 옥새 상점's (without twice the same). */
 function ownedTitles() {
@@ -24282,10 +24310,17 @@ function openTitles() {
     // 숨은 칭호: 이름 대신 「???」와 귀띔만
     const t2 = progress.titles2 || [];
     for (const h of HIDDEN_TITLES) if (!t2.includes(h.title)) card('<span class="ttl ttl-ink">「???」</span>', `숨은 칭호. ${h.hint}`, '-', false, () => {}, 'missing');
+    // (2026-12-14: 정파·사파, 도감, 상점, 무한장, 콜로세움, 정복 칭호도 얻는 곳과 함께. 의뢰와 숨은 칭호는 위에)
+    const own = ownedTitles(), skip = new Set(QUESTS.map(q => q.title).concat(HIDDEN_TITLES.map(h => h.title)));
+    for (const [t, d] of Object.entries(TITLE_FX)) {
+      if (own.includes(t) || skip.has(t)) continue;
+      const fx = titleFxText(t);
+      card(titleHtml(t), `${d.from || '칭호'}${fx ? `, 효과: ${fx}` : ''}`, '-', false, () => {}, 'missing');
+    }
   } else {
     if (titleTab === 'all') {
-      const ct = TITLES[Math.min(TITLES.length - 1, Math.floor(Object.keys(progress.cleared || {}).length / 3))];
-      card(`정복 칭호 따라가기 ${titleHtml(ct)}`, '사냥터를 정복할수록 칭호가 저절로 바뀝니다 (사냥터 3곳마다 한 단계)', auto ? '사용 중' : '사용', !auto, () => wear(null), auto ? 'ready' : '');
+      const ct = TITLES[conquestStep(Object.keys(progress.cleared || {}).length)];
+      card(`정복 칭호 따라가기 ${titleHtml(ct)}`, '사냥터를 정복할수록 칭호가 저절로 바뀝니다 (15곳까지 3곳마다, 그 뒤로 30, 45, 60, 75곳)', auto ? '사용 중' : '사용', !auto, () => wear(null), auto ? 'ready' : '');
     }
     const fxSum = t => Object.values(titleDef(t).fx || {}).reduce((a, v) => a + v, 0);
     const titles = ownedTitles().filter(t => titleTab === 'all' || titleTabOf(t)[titleTab])
@@ -27157,6 +27192,8 @@ function showResults(title) {
   $('#over-stats').innerHTML = resultsHTML(style, huntGold);
   // A conquered ground can be hunted on, harder and harder, for its specials.
   $('#keep').hidden = !(G.cleared && !G.dead && !G.stage.raid);
+  if (G.hunt) Hunt.results(); // 연전 (huntplus.js): 「이어서」 단추
+  else { const cb = document.getElementById('chain-next'); if (cb) cb.hidden = true; }
   showScreen('over');
   overWearUI();
   resultsReveal(style);
@@ -30841,7 +30878,10 @@ function gauge(sel, k, text) {
 // two at its feet, three darker ones down the right.
 const SLOT_AT = [[117, 160], [35, 164], [35, 208], [80, 234], [156, 234], [203, 160, 1], [203, 196, 1], [203, 232, 1]];
 const BASE_STATS = { warrior: [30, 8, 14], rogue: [18, 10, 26], mage: [8, 30, 12], poet: [10, 26, 12], archer: [14, 12, 28], lancer: [26, 9, 18], monk: [24, 8, 22], magus: [8, 32, 12], celestial: [14, 24, 20], dokkaebi: [32, 6, 12], reaper: [20, 14, 22] };
-const TITLES = ['초보 사냥꾼', '사냥꾼', '숙련된 사냥꾼', '용사', '영웅', '전설'];
+const TITLES = ['초보 사냥꾼', '사냥꾼', '숙련된 사냥꾼', '용사', '영웅', '전설', '강호의 사냥꾼', '팔도의 사냥꾼', '천하의 사냥꾼', '바람의 사냥꾼'];
+// (2026-12-14: 3곳마다 한 단계로 15곳에서 멈췄다. 그 뒤로 30, 45, 60, 75곳)
+const TITLE_AT = [0, 3, 6, 9, 12, 15, 30, 45, 60, 75];
+function conquestStep(cleared) { let i = 0; while (i + 1 < TITLE_AT.length && cleared >= TITLE_AT[i + 1]) i++; return i; }
 
 /** 보스 체력바 (2026-12-14 개편, 사용자 "보스나 레이드 체력바 인터페이스도 타 게임 형식을 참고해서"): the life drawn in layers as
  *  로스트아크 does (a raid boss 40 lines, a field boss 10, a 정예 3: the line struck now over the next one's colour, ×N left), a pale chip
@@ -30920,6 +30960,10 @@ function syncUlt() {
   const big = G.training ? null : G.enemies.find(e => e.kind === 'boss') || G.enemies.find(e => e.kind === 'mini');
   const bbar = hudEl('#bossbar');
   if (bbar.hidden !== !big) bbar.hidden = !big;
+  // (2026-12-14 사용자 "토벌도나 진행률 때문에 보스 체력이 아래로 치우치는 게 별로": 디아블로, 패스 오브 엑자일, 로스트아크처럼 보스바는
+  //  화면 맨 위 가운데에 붙이고, 사냥터 이름과 토벌도 줄은 보스가 있는 동안 비켜 준다. 레이드와 쟁은 위 줄(공격대, 시간)이 있어 그 밑)
+  const top = !!(big && G.hunt && !G.war);
+  if (shown.bbTop !== top) { shown.bbTop = top; document.body.classList.toggle('bosstop', top); }
   if (!big && shown.phMarks) { shown.phMarks = false; document.body.classList.remove('bossraid'); bbar.classList.remove('phased'); }
   if (big) {
     bossBarLife(big, bbar);
@@ -30944,7 +30988,8 @@ function syncUlt() {
     }
     if (shown.phMarks !== marks) { shown.phMarks = marks; bbar.classList.toggle('phased', marks); document.body.classList.toggle('bossraid', marks); }
     // 무력화 게이지 (엔드게임 3차): under the boss's life, in a raid
-    const gh = big.kind === 'boss' && G.war && G.war.raid ? War.groHud() : null, gb = hudEl('#bb-gro');
+    const gh = big.kind === 'boss' && G.war && G.war.raid ? War.groHud()
+      : big.kind === 'boss' && G.hunt && big.gro !== undefined ? Hunt.groHud(big) : null, gb = hudEl('#bb-gro');
     if (gb.hidden !== !gh) gb.hidden = !gh;
     if (gh) {
       const w = (Math.max(0, Math.min(1, gh.k)) * 100).toFixed(1) + '%';
@@ -32383,6 +32428,9 @@ const Hunt = initHunt({
   heroStatus, towards, step, leave, relocate: (e, at) => { leave(e); place(e, at[0], at[1]); }, propsNear: () => G.seenProps || [],
   VW: () => VW, VH: () => VH, VW0: () => VW0, VH0: () => VH0, Z: () => Z, worldToScreen, might, loadImage, drawGroundCached, mode: () => pickedMode, best: () => best, raidStart, applyBuild, xpFor, rollSpecial,
   saveProgress: () => saveJson('bs_progress', progress),
+  // 사냥터 보강 (huntplus.js): 유닛 그림, 고리 그림, 숨은 셈, 의뢰 셈, 연전의 다음 땅
+  monster: id => monsterById[id] || null, fxLoop: (id, x, y, sc, tint) => { if (M.fx[id]) drawFx(id, x, y, G.t, sc, 0, 'mid', true, false, tint || null); },
+  eggCount: (k, n, set) => eggCount(k, n, set), qstats: () => qstats(), unlocked: i => unlocked(i), goStage: st => { pickedStage = st; pickedMode = 'conquer'; goHunt(); },
   mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, MM_KEY_H, boxOf,
 });
 
