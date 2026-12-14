@@ -2876,12 +2876,13 @@ function kitWarm(i = 0) {
 setTimeout(() => kitWarm(), 2000);
 /** The piece lists not made yet made now, a few milliseconds a task (war.js startWar, while the field loads: a war started
  *  before kitWarm was through made them in its setup — 400 ms of a 통합 대항전's first frame at a phone's speed). */
-async function kitWarmNow() {
+async function kitWarmNow(stop) {
   if (!M || !M.yhero2) return;
   let t0 = performance.now();
   for (const c of CLASSES) for (const k of EQ_KINDS) {
     if (kitPieceMemo.has(c.id + k)) continue;
     if (performance.now() - t0 > 8) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); }
+    if (stop && stop()) return;
     kitPieces(c.id, k);
   }
 }
@@ -12363,7 +12364,7 @@ function rfSealK(c, pick) {
 }
 /** 무훈 상점 (무훈 증표, league.js MARKS): a league fight pays 2~10, a 무한장 run up to 8. */
 const MARK_SHOP = { optTicket: 60, rfSeal: 30, kalpa: 12, cosRare: 40, cosHero: 120, title: 150, title2: 300, title2Tier: 3, title3: 400, title3Tier: 4 };
-// 레이드 보급 상자·문파 후원 (게임성 분석 4차 #9): 한 주의 횟수, 상자 값 (200부터 ×1.5, 십 단위), 후원 값과 공훈.
+// 레이드 보급 상자와 문파 후원 (게임성 분석 4차 #9): 한 주의 횟수, 상자 값 (200부터 ×1.5, 십 단위), 후원 값과 공훈.
 const RAID_SUPPLY = { box: 6, price: 200, step: 1.5, gh: 10, ghCost: 300, ghN: 5 };
 /** This week's count of the raid shop's 보급 상자 and 문파 후원 (progress.raidSupply, the Monday week). */
 function raidSupplyWeek() {
@@ -25265,11 +25266,14 @@ function strangerJoin(plan) {
   if (!m) return;
   m.voice = per.v;
   m.stranger = { p: per, until: G.t + plan.stay, joined: G.t, buffed: cls.id !== 'poet', sorry: false, boss: false, leave: 0 };
-  // (도사: 지나가는 사람의 보호는 한 번뿐, strangerTick — 보호·공력주입을 거듭 걸지 않는다)
+  // (도사: 지나가는 사람의 보호는 한 번뿐, strangerTick. 보호와 공력주입을 거듭 걸지 않는다)
   if (cls.id === 'poet') { m.cd.b = 1e9; m.cd.e = 1e9; }
   G.strN++;
   G.strMet.push({ p: per, c: cls.id, n: per.n });
-  later(strRnd(0.8, 1.6), () => { if (G && G.party.includes(m)) strangerSay(m, per.met > 0 && Math.random() < 0.7 ? 'stranger.again' : 'stranger.hi', { hero: meName(G.cls.name).replace('(나)', '').trim() }); });
+  const again = per.met > 0;
+  per.met = (per.met || 0) + 1; // (명부: 만난 횟수는 들어올 때 센다. 판을 중간에 나가도 남는다)
+  per.seen = Date.now();
+  later(strRnd(0.8, 1.6), () => { if (G && G.party.includes(m)) strangerSay(m, again && Math.random() < 0.7 ? 'stranger.again' : 'stranger.hi', { hero: meName(G.cls.name).replace('(나)', '').trim() }); });
 }
 function strangerLeave(m) {
   const i = G.party.indexOf(m);
@@ -25277,9 +25281,6 @@ function strangerLeave(m) {
   G.party.splice(i, 1);
   G.strN = Math.max(0, (G.strN || 1) - 1);
   if (G.aggro === m) G.aggro = null;
-  m.stranger.p.met = (m.stranger.p.met || 0) + 1;
-  m.stranger.p.seen = Date.now();
-  m.stranger.counted = true;
 }
 /** Each frame of a hunt with strangers planned or about: who comes, who goes, the 보호, the share of the kills. */
 function strangerTick() {
@@ -25313,8 +25314,8 @@ function strangerTick() {
     }
     if (m.down && !s.down) strangerSay(m, 'stranger.down');
     s.down = !!m.down;
-    if (boss && !s.boss && G.t - s.joined > 3) { s.boss = true; if (G.t - (m.talked || -99) > 3) strangerSay(m, 'stranger.boss'); }
-    if (s.boss && !boss) { // the boss down: a word, and away soon after
+    if (boss) { s.boss = true; if (!s.bossSaid && G.t - s.joined > 3 && G.t - (m.talked || -99) > 3) { s.bossSaid = true; strangerSay(m, 'stranger.boss'); } }
+    else if (s.boss) { // the boss down: a word, and away soon after
       s.boss = false;
       s.until = Math.min(s.until, G.t + strRnd(4, 8));
       later(strRnd(0.6, 1.4), () => { if (G && G.party.includes(m) && !m.down) strangerSay(m, 'stranger.lasthit'); });
@@ -25357,10 +25358,9 @@ function strangerAnchor(m) {
   }
   return arenaNear(at);
 }
-/** The run over: the strangers still about counted as met, and now and then one asks to be friends. */
+/** The run over: now and then one of the strangers met asks to be friends (social.js, a whisper). */
 function strangerEnd() {
   if (!G || !G.strMet || !G.strMet.length) return;
-  for (const m of G.party) if (m.stranger && !m.stranger.counted) { m.stranger.counted = true; m.stranger.p.met = (m.stranger.p.met || 0) + 1; m.stranger.p.seen = Date.now(); }
   const x = G.strMet[(Math.random() * G.strMet.length) | 0];
   if (x && (Math.random() < STRANGER.friendP || (window.__dbgStranger && window.__dbgStranger.friend))) Social.socialStrangerAsk(x.n, x.c);
   G.strMet = [];
@@ -32756,7 +32756,7 @@ const War = initWar({
   // (무기 외형 등급: a fighter's worn top weapon in the hero's own light — items.js weaponVisual, final and up)
   sideAura: (x, y, now, side, risen, k) => sideAura(x, y, now, side, risen, k),
   weaponAura: (b, now) => { const sp = b.gear && b.gear.weaponSp && SPECIAL[b.gear.weaponSp], V = sp && weaponVisual(sp); if (!V || V.tier < 2) return false; drawWeaponAura(V, b.x, b.y, now); return true; },
-  combatPower: c => combatPower(c), cpOfKit: (c, kit) => cpOfKit(c, kit), aiKitFor: (c, cp, rng, o) => aiKitFor(c, cp, rng, o), kitTierOf: cp => kitTierOf(cp), kitWarmNow: () => kitWarmNow(), heroShotPic: (cls, gear) => heroShotPic(cls, gear), heroBusy: () => heroLoading > 0, fxRoom: () => fxRoom(), fxWarmRoom: ids => fxWarmRoom(ids), tierDef: id => tierDef(id), memberFx: (id, sl) => memberFx(id, sl),
+  combatPower: c => combatPower(c), cpOfKit: (c, kit) => cpOfKit(c, kit), aiKitFor: (c, cp, rng, o) => aiKitFor(c, cp, rng, o), kitTierOf: cp => kitTierOf(cp), kitWarmNow: stop => kitWarmNow(stop), heroShotPic: (cls, gear) => heroShotPic(cls, gear), heroBusy: () => heroLoading > 0, fxRoom: () => fxRoom(), fxWarmRoom: ids => fxWarmRoom(ids), tierDef: id => tierDef(id), memberFx: (id, sl) => memberFx(id, sl),
   castAs, skillSheets, plainLook, ougiLook,
   heroTitle: () => wornTitle(), drawTitle, titlesShown, // 칭호 (titles.js): the hero's, drawn over heads
   mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, MM_KEY_H,

@@ -119,7 +119,8 @@ export function peopleStranger(classes, not, name) {
   if (!A || !classes || !classes.length) return null;
   const list = roster('사냥터');
   const known = list.filter(p => classes.includes(p.c) && !not.has(p.id));
-  let p = known.length && Math.random() < 0.5 ? known.sort((x, y) => (y.met || 0) - (x.met || 0) + Math.random() * 3 - 1.5)[0] : null;
+  // (자주 본 사람 셋 가운데 하나: 한 사람만 거듭 오지 않게)
+  let p = known.length && Math.random() < 0.5 ? known.sort((x, y) => (y.met || 0) - (x.met || 0))[(Math.random() * Math.min(3, known.length)) | 0] : null;
   if (!p) {
     const P = store();
     p = { id: ++P.n, n: name(), c: pick(classes), t: 'mid', v: voiceOf(), ch: 0.5, met: 0, w: 0, rez: 0, kh: 0, hk: 0 };

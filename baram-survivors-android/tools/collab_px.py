@@ -15,6 +15,7 @@ PALS = {
     'tanjiro': {'R': (196, 32, 44), 'r': (120, 22, 32), 'k': (50, 52, 64)},
     'zenitsu': {'Y': (240, 196, 40), 'y': (176, 128, 20), 'L': (255, 222, 60), 'W': (246, 244, 236)},
     'inosuke': {'B': (58, 66, 96), 'b': (100, 110, 140), 'c': (196, 202, 216), 'W': (226, 226, 232)},
+    'inosuke_thin': {'B': (62, 72, 112), 'b': (112, 124, 160), 'c': (200, 208, 226), 'W': (226, 226, 232)},
     'zangetsu': {'C': (150, 150, 160), 'c': (104, 104, 114)},
     'frieren': {'M': (128, 40, 44), 'm': (84, 24, 30), 'O': (232, 184, 64), 'W': (240, 242, 248), 'w': (176, 182, 198),
                 'R': (220, 28, 40), 'r': (140, 10, 22), 'h': (255, 190, 190), 'B': (206, 30, 44)},
@@ -66,6 +67,14 @@ INOSUKE = [
     "wWwwWwwWwwWgGcc.Bcc.Bcc.Bcc.Bcc.Bcc.Bcc.Bc..",
     "..............c...c...c...c...c...c...c.....",
     "............................................",
+]
+# 이노스케 옆으로 든 쌍칼 (2026-12-14 사용자 "이노스케 칼은 여전히 이상"): 게임 크기(길이 20 px 남짓, 세로 1배)에서 고른 빗살로 보이던 것을
+# 원작처럼 돌로 쳐서 이가 빠진 칼로 — 날 쪽이 군데군데 크게 빠지고(3~5칸), 남은 날 몇 곳만 이가 삐죽. 쪽빛 잿빛 칼몸, 흰 천 손잡이.
+INOSUKE_THIN = [
+    "wWwWwWwWwWgGbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.",
+    "WwWwWwWwWwgGBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBk",
+    "wWwWwWwWwWgGccc....cccc..ccccc.....ccc..cc..",
+    ".............c.......c.....c........c.......",
 ]
 # 참월(시해): 날밑 없는 큰 식칼 모양. 검은 몸통 아래로 넓은 은빛 날, 비스듬히 잘린 칼끝, 흰 천 손잡이와 끝의 사슬.
 ZANGETSU = [
@@ -284,9 +293,9 @@ DOKJA = [
 
 # 날밑(손잡이가 끝나고 칼날이 시작하는 곳) 가운데 칸: 바탕 무기의 날밑 자리에 이 칸을 맞춤 (collab_restyle.decorate)
 GUARD = {'zoro': 12, 'rengoku': 11, 'shinobu': 10, 'levi': 10, 'nanami': 11, 'itachi': 12, 'itachi_sheath': 12, 'hakai': 10, 'tanjiro': 13, 'zenitsu': 13, 'inosuke': 12, 'zangetsu': 11, 'tessaiga': 12,
-         'sasuke': 14, 'sesshomaru': 15, 'cheongmyeong': 12, 'jinwoo': 10, 'dokja': 11}
+         'sasuke': 14, 'inosuke_thin': 12, 'sesshomaru': 15, 'cheongmyeong': 12, 'jinwoo': 10, 'dokja': 11}
 
-SPRITES = {'tanjiro': TANJIRO, 'zenitsu': ZENITSU, 'inosuke': INOSUKE,
+SPRITES = {'tanjiro': TANJIRO, 'zenitsu': ZENITSU, 'inosuke': INOSUKE, 'inosuke_thin': INOSUKE_THIN,
            'zangetsu': ZANGETSU, 'tessaiga': TESSAIGA, 'frieren': FRIEREN, 'megumin': MEGUMIN, 'nanami': NANAMI, 'zoro': ZORO, 'rengoku': RENGOKU, 'shinobu': SHINOBU, 'levi': LEVI, 'itachi': ITACHI, 'itachi_sheath': ITACHI_SHEATH, 'hakai': HAKAI,
            'sasuke': SASUKE, 'sesshomaru': SESSHOMARU, 'miroku': MIROKU, 'cheongmyeong': CHEONGMYEONG, 'jinwoo': JINWOO, 'dokja': DOKJA}
 
@@ -329,14 +338,16 @@ def sprite(key):
     return a
 
 
-def scaled(key, L):
-    """길이 L에 맞춰 가장 가까운 픽셀로 늘이거나 줄인 도트. 세로도 같은 배율이되 칼날이 한 줄로 뭉개지지 않게 최소 1배."""
+def scaled(key, L, sy=None):
+    """길이 L에 맞춰 가장 가까운 픽셀로 늘이거나 줄인 도트. 세로도 같은 배율이되 칼날이 한 줄로 뭉개지지 않게 최소 1배
+    (sy: 세로 배율을 따로 — 옆으로 든 얇은 쌍칼, collab_restyle.SIDE_THIN)."""
     a = sprite(key)
     if a is None:
         return None
     H, W = a.shape[:2]
     s = L / W
-    sy = max(s, 1.0) if s < 1 else s
+    if sy is None:
+        sy = max(s, 1.0) if s < 1 else s
     nW, nH = max(1, int(round(W * s))), max(1, int(round(H * sy)))
     # (픽셀 가운데에서 뽑음: 왼쪽 끝에서 뽑으면 1배를 조금 넘게 늘일 때 맨 끝 칸(칼끝, 고리 끝)이 빠졌음, 2026-12-13)
     xi = np.minimum(((np.arange(nW) + 0.5) / s).astype(int), W - 1)

@@ -800,7 +800,9 @@ for (const c of EGG) {
   CRAFTS.push(c);
   const sp = { id: c.id, src: 'craft', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0, gyeok: null, base: c.base, worn: c.worn,
     srcName: c.collab ? `풍문으로만 전해지는 무기: ${c.hint}` : `대장장이 조합 (${(RAIDS.find(x => x.id === c.needs) || { name: c.needs }).name}를 이긴 뒤), 그 보스가 드물게 떨어뜨림`,
-    ...(c.sig ? { sig: c.sig } : {}) };
+    ...(c.sig ? { sig: c.sig } : {}),
+    // (콜라보 무기의 휘두름 빛깔·칼의 옷: game.js가 SPECIAL에서 읽는데 craft에만 있어 이타치의 검붉은 휘두름도 안 먹었음, 2026-12-14)
+    ...(c.swingTint ? { swingTint: c.swingTint } : {}), ...(c.dress ? { dress: c.dress } : {}) };
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
   for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);

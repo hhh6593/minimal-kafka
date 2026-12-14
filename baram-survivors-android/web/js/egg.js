@@ -39,7 +39,9 @@ export const EGG_AURA = {
   itachi: { fx: 'o_w_heukaura', k: 0.6, style: 'fire', color: '30,6,12', mote: '200,20,30', core: '12,0,4', dark: true },   // 아마테라스의 검은 불꽃
   hakai: { fx: 'k_mk_endure', k: 0.7, style: 'fire', color: '40,140,255', mote: '140,230,255', core: '230,255,255' },   // 아카자: 푸른 불꽃 투기
   nanami: { fx: 'k_mk_feint', k: 1.25, tint: 'sepia(1) saturate(3.5) hue-rotate(-8deg) brightness(1.1)', style: 'sharp', color: '230,200,120', mote: '255,236,170', core: '255,255,240' },   // 무딘 칼의 누런 칼바람
-  yoriichi: { fx: 'g_china', k: 1.2, tint: 'hue-rotate(-12deg) saturate(1.5)', style: 'fire', color: '230,50,20', mote: '255,150,40', core: '255,230,170' },   // 일의 호흡: 붉은 해의 불꽃
+  // (해의 호흡: 2026-12-14 사용자 "요리이치랑 렌고쿠 무기는 외형적 차이나 모션 색상에 대한 차이가 하나도 없어보임" — 렌고쿠와 같은 불꽃 혀(g_china)였던 것을
+  //  발밑에서 퍼져 나가는 붉은 해무리 고리로 (cs_circle_r: Explosion effects and more Effect95, CC0, docs/ext_assets.md))
+  yoriichi: { fx: 'cs_circle_r', k: 0.5, tint: 'sepia(0.35) saturate(1.5) brightness(1.15)', style: 'fire', color: '230,40,30', mote: '255,170,60', core: '255,240,200' },   // 해의 호흡: 붉은 해무리
   kokushibo: { fx: 'k_mk_feint', k: 1.3, tint: 'hue-rotate(80deg) saturate(1.6) brightness(0.9)', style: 'sharp', color: '120,50,170', mote: '210,170,255', core: '255,240,255' },   // 월의 호흡: 보랏빛 초승달 칼바람
   // (2026-12-13 사용자 "콜라보템들도 더 추가": 사스케 쿠사나기, 셋쇼마루 투귀신, 미로쿠 석장)
   sasuke: { fx: 'k_mk_feint', k: 1.25, tint: 'hue-rotate(185deg) saturate(1.6) brightness(1.15)', style: 'bolt', color: '90,170,255', mote: '200,235,255', core: '255,255,255' },   // 치도리의 푸른 번개
@@ -78,7 +80,7 @@ export const EGG_SIG = {
   // 해의 호흡 십삼의 형 (원작 한국어판 이름, 2026-12-13 '일의 호흡'에서 고침): 열두 형을 끊임없이 이어 — 몸 둘레를 열두 불꽃 초승달이 차례로 돌며 베고, 마지막에 해처럼 불기둥이 솟음. 베고 나서 혁도(힘 +25%)
   // (2026-12-13 사용자 "렌고쿠보다 상위호환": 연옥(한 줄 7칸, 4.8배, 힘 +30% 6초)보다 넓은 둘레 3.8칸을 1.7배씩 네 번, 힘 +35% 8초, 맞은 적은 3초 동안 해의 불씨에 탐)
   sun: { name: '해의 호흡, 십삼의 형', shape: 'ring', r: 3.8, k: 1.7, hits: 4, cd: 9, draw: 'sun', fx: [], shout: '해의 호흡, 십삼의 형.',
-    wrap: { fx: 'g_china', k: 0.8, tint: 'hue-rotate(-12deg) saturate(1.5)' }, buff: { kind: 'power', k: 0.35, dur: 8, say: '칼이 붉게 달아올랐다.' },
+    wrap: { fx: 'k_v_l_annihil_u', k: 0.32 }, buff: { kind: 'power', k: 0.35, dur: 8, say: '칼이 붉게 달아올랐다.' },
     dot: { k: 0.5, n: 6, every: 0.5, fx: 'cs_fireup', scale: 0.8, tint: 'hue-rotate(-15deg) saturate(1.4)' } },
   // 월의 호흡 십육의 형, 월홍 편할월: 앞 넓은 부채꼴에 큰 반달 셋, 그 사이를 크기도 방향도 제각각인 작은 초승달이 어지럽게 흩어져 벰
   moon: { name: '월의 호흡 십육의 형, 월홍 편할월', shape: 'cone', r: 3.8, k: 2.0, hits: 3, cd: 7, draw: 'moon', fx: [], shout: '월의 호흡.',
@@ -141,7 +143,8 @@ export const EGG_COLLAB = [
     '"칼잡이 전사로 오천을 베면, 흰 칼집의 곧은 칼이 손에 닿는다지. 세 자루를 한꺼번에 휘두른다나. 길은 자주 잃는다더군."'),
   // 귀멸의 칼날 (염주)
   collab('rengoku', '렌고쿠의 불꽃 일륜도', '앵화월도9성', 'purgatory', 'boss', { key: 'boss', need: 500 },
-    '"우두머리를 오백 번 쓰러뜨린 자는, 불꽃 날밑의 붉은 칼을 받는다 하오. 마음을 불태우라!"'),
+    '"우두머리를 오백 번 쓰러뜨린 자는, 불꽃 날밑의 붉은 칼을 받는다 하오. 마음을 불태우라!"',
+    { swingTint: 'sepia(1) saturate(5) hue-rotate(-18deg) brightness(1.15)' }), // (휘두름 빛: 주황 불꽃)
   collab('shinobu', '시노부의 찌르는 일륜도', '앵화월도9성', 'sting', 'haste', { key: 'boss', need: 200 },
     '"우두머리를 이백 번 쓰러뜨리면, 나비 날밑을 단 바늘 같은 칼을 얻는다지. 목은 못 베어도 독으로 찌른다나."'),
   // 진격의 거인
@@ -155,7 +158,10 @@ export const EGG_COLLAB = [
     '"사냥터를 일흔세 번 끝까지 마치고 칼같이 돌아간 자는, 땡땡이 천을 감은 무딘 칼을 받는다지. 적을 칠 대 삼으로 갈라 그 자리를 친다더군. 오래 싸울수록 세진다나."'),
   // 귀멸의 칼날 (시작의 호흡 쌍둥이, 2026-12-11 사용자 "요리이치랑 코쿠시보 장비랑 이펙트도")
   collab('yoriichi', '요리이치의 흑도 일륜도', '앵화월도9성', 'sun', 'boss', { key: 'oni', need: 10000 },
-    '"혈귀를 만 베면, 귀에 해 그림 패를 단 무사가 검게 물든 칼을 건넨다 하오. 쥐는 힘에 칼이 붉게 달고, 열세 번째 형은 해처럼 돈다지."'),
+    '"혈귀를 만 베면, 귀에 해 그림 패를 단 무사가 검게 물든 칼을 건넨다 하오. 쥐는 힘에 칼이 붉게 달고, 열세 번째 형은 해처럼 돈다지."',
+    // (렌고쿠보다 윗길이 한눈에: 칼이 혁도처럼 진홍으로 달아 흰 금빛 속빛이 돌고 불티 셋(서라벌 2단과 같은 옷 길, 색만 진홍), 휘두름 빛은 진홍)
+    { swingTint: 'sepia(1) saturate(7) hue-rotate(-45deg) brightness(0.95) contrast(1.25)',
+      dress: { tint: 0, glow: 0.8, glowColor: '#e0141e', core: '#ffe2a0', flames: 3, fsc: 0.5 } }),
   collab('kokushibo', '코쿠시보의 허곡신거', '앵화월도9성', 'moon', 'power', { key: 'death', need: 60 },
     '"죽음이 두려워 예순 번 쓰러지고도 다시 일어난 자에게, 눈이 박힌 보랏빛 칼이 들러붙는다 하오. 휘두르면 작은 초승달이 어지럽게 흩날린다더군."'),
   // 나루토 (사스케, 2026-12-13)

@@ -299,6 +299,7 @@ export function initWar(api) {
   A = api;
   banterInit(api, { bubble: t => bubbleText(t), voiced, fresh, recent, followUp, fieldMid: fieldMidOf });
   peopleInit(api, { bubble: t => bubbleText(t) });
+  setTimeout(idlePrefill, 8000); // (the AI's kits made ahead while idle: prefillLooks)
   window.__people = () => peopleState();
   window.__warFinish = win => { const W = A.G() && A.G().war; if (W && !W.over && !W.raid) (W.jaeng ? (W.score[win ? 0 : 1] += 1e6, jaengEnd(W, '시험')) : finish(W, win ? 0 : 1, '시험')); }; // test: a war ended now
   SK = api.SKILLS;
@@ -737,12 +738,15 @@ async function startWar(id, cls, role, opts = {}) {
   // (loaded too: an effect sheet is loaded as a run needs it, game.js fxWarm)
   loads.push(A.fxWarm(fxIds));
   // (the AI's piece lists, game.js kitPieces, made while the field loads if the title and town had not the time: setup's;
-  //  then the session's kits, prefillLooks)
-  loads.push((async () => { if (A.kitWarmNow) await A.kitWarmNow(); await prefillLooks(looks, seq); })());
+  //  then the session's kits, prefillLooks — as far as they get while the field loads: the start never waits on them)
+  let loaded = false;
+  const stopKits = () => loaded || seq !== startSeq;
+  (async () => { if (A.kitWarmNow) await A.kitWarmNow(stopKits); await prefillLooks(looks, stopKits, cls); })().catch(() => {});
   // 통합 대항전: its gates' doors, the altar, the treasure, the camps' braziers.
   if (def.grand) for (const n of ['war_door', 'war_lock', 'war_bossaltar', 'war_seal', 'war_brazier'])
     if (!A.images[`prop/${n}.png`] && (A.M().prop || {})[n]) loads.push(A.loadImage(`prop/${n}.png`));
   await Promise.all(loads);
+  loaded = true;
   if (seq !== startSeq) return true; // (left, or another started, while it loaded: given up, not failed — game.js's town says a failure)
   const stage = {
     id: 'war_' + id, name: def.name, war: def, terrain: 'war', level: 10, monsters: [], intro: def.desc, pages: [],
@@ -810,19 +814,30 @@ async function aiLooksReady() {
  * frame at a phone's speed). Each is made as setup made it (aiGear, about a 전투력 of its 급's band) and kept for the session, as
  * the first war's were for the wars after it; setup then picks among them and tunes the one it takes (game.js aiKitFor).
  */
-async function prefillLooks(looks, seq) {
-  if (!looks) return;
+/** prefillLooks while the title or the town stands idle (no run: game.js G), one kit a 60 ms; again after each run, to fill
+ *  what a war's start cut short. */
+function idlePrefill() {
+  if (A.G() || !A.M() || !A.M().yhero2) { setTimeout(idlePrefill, 3000); return; }
+  aiLooksReady().then(() => prefillLooks(sessionLooks, () => !!A.G(), null, 60)).then(done => { if (!done) setTimeout(idlePrefill, 3000); }, () => {});
+}
+async function prefillLooks(looks, stop, hero, gap = 0) {
+  if (!looks || stop()) return false;
   const fake = { looks };
   let t0 = nowMs();
-  for (const cls of A.CLASSES) for (const tier of TIER_ORDER) {
+  // (the 급 about the field's middle first — the most of a field's fighters, fieldPlan — the farther ones as time allows)
+  let mid = 0;
+  try { mid = TIER_ORDER.indexOf(tierByCp(fieldMid({ heroCp: A.combatPower && hero ? A.combatPower(hero) : 0 }))); } catch (e) { mid = 0; }
+  const tiers = TIER_ORDER.slice().sort((x, y) => Math.abs(TIER_ORDER.indexOf(x) - mid) - Math.abs(TIER_ORDER.indexOf(y) - mid));
+  for (const tier of tiers) for (const cls of A.CLASSES) {
     const T = AI_TIERS[tier], key = cls.id + ':' + tier, max = topTier(tier) || tier === 'high' || tier === 'upper' ? 3 : 2;
     for (let n = 0; n < 6 && (looks[key] || []).length < max; n++) {
-      if (nowMs() - t0 > 8) { await new Promise(r => setTimeout(r, 0)); t0 = nowMs(); if (seq !== startSeq) return; }
+      if (gap || nowMs() - t0 > 8) { await new Promise(r => setTimeout(r, gap)); t0 = nowMs(); if (stop()) return false; }
       const lo = Math.max(T.cp, T.bot || 0), hi = Math.min(T.top, aiMaxCp(cls));
       if (!(hi > lo)) break;
       try { aiGear(fake, cls, lo + (hi - lo) * Math.random()); } catch (e) { break; }
     }
   }
+  return true;
 }
 function aiLook(cls, step) {
   const gear = randGear(cls, 16 + step * 9 + rnd(0, 6));

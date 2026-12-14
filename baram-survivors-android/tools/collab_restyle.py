@@ -45,6 +45,11 @@ SHINOBU_BLADE = [(0.1, (20, 40, 40)), (0.45, (70, 130, 120)), (0.75, (150, 210, 
 NANAMI_CLOTH = [(0.1, (120, 116, 112)), (0.35, (186, 182, 174)), (0.7, (226, 222, 212)), (1.0, (252, 250, 244))]  # (바탕 칼의 검은 등줄도 흰 천의 그늘로)
 SUN_FLAME = [(0.1, (90, 10, 6)), (0.4, (220, 50, 16)), (0.7, (255, 150, 30)), (1.0, (255, 240, 170))]
 RED_BLADE = [(0.1, (14, 6, 8)), (0.5, (40, 14, 16)), (0.8, (130, 26, 24)), (1.0, (230, 70, 44))]  # (요리이치: 검은 칼이 쥐는 힘에 붉게 — 혁도)
+# (2026-12-14 사용자 "요리이치랑 렌고쿠 무기는 외형적 차이나 모션 색상에 대한 차이가 하나도 없어보임": 렌고쿠의 주황 불꽃(FLAME)과 거의 같던
+#  SUN_FLAME 대신, 요리이치의 칼바람은 혁도의 진홍에 흰 금빛 속 — 붉은 해, 날밑은 화투 패의 붉은 해와 흰 바탕)
+SUN_CRIMSON = [(0.1, (56, 0, 10)), (0.4, (168, 8, 26)), (0.68, (232, 30, 34)), (0.86, (255, 150, 70)), (1.0, (255, 246, 214))]
+HANAFUDA = [(0.1, (30, 8, 10)), (0.45, (196, 24, 30)), (0.75, (246, 224, 200)), (1.0, (255, 255, 255))]
+FLAME_TSUBA = [(0.1, (90, 20, 4)), (0.4, (236, 96, 14)), (0.7, (255, 190, 40)), (1.0, (255, 250, 200))]  # (렌고쿠: 불꽃 모양 날밑의 주황·노랑)
 MOON_PURPLE = [(0.1, (40, 10, 70)), (0.45, (130, 60, 200)), (0.75, (200, 150, 250)), (1.0, (250, 235, 255))]
 KOKU_BLADE = [(0.1, (30, 6, 24)), (0.45, (110, 20, 60)), (0.75, (180, 60, 110)), (1.0, (240, 170, 200))]  # (코쿠시보: 살로 된 검붉은 보랏빛 칼)
 PURPLE_LAC = [(0.1, (14, 6, 20)), (0.5, (36, 16, 48)), (1.0, (80, 50, 100))]
@@ -102,9 +107,9 @@ STYLES = {
 #  'trail' = 검은 외곽선에서 2px 넘게 떨어진 것(외곽선 없는 휘두른 흰 자국), 칼날 = 푸르스름한 무채, 손잡이 끈 = 검붉음, 날밑·손잡이 끝 = 금빛)
     'tanjiro': [('ink', WATER_TRAIL), ('lacquer', BLACK), ('trail', WATER_TRAIL), ((200, 260), BLACK_BLADE), ('gray', BLACK_BLADE), ((330, 20), BLACK_RED), ((20, 70), BLACK)],
     'zenitsu': [('ink', YELLOW_TRAIL), ('lacquer', BLACK), ('trail', YELLOW_TRAIL), ((200, 260), ZEN_BLADE), ('gray', ZEN_BLADE), ((330, 20), WHITE_WRAP), ((20, 70), GOLD)],
-    'rengoku': [('ink', FLAME), ('lacquer', BLACK), ('trail', FLAME), ((200, 260), FLAME_BLADE), ('gray', FLAME_BLADE), ((330, 20), CRIMSON), ((20, 70), FLAME)],
+    'rengoku': [('ink', FLAME), ('lacquer', BLACK), ('trail', FLAME), ((200, 260), FLAME_BLADE), ('gray', FLAME_BLADE), ((330, 20), CRIMSON), ((20, 70), FLAME_TSUBA)],
     'shinobu': [('ink', BUTTERFLY), ('lacquer', BLACK), ('trail', BUTTERFLY), ((200, 260), SHINOBU_BLADE), ('gray', SHINOBU_BLADE), ((330, 20), INDIGO), ((20, 70), BUTTERFLY)],
-    'yoriichi': [('ink', SUN_FLAME), ('lacquer', BLACK), ('trail', SUN_FLAME), ((200, 260), RED_BLADE), ('gray', RED_BLADE), ((330, 20), BLACK_RED), ((20, 70), CRIMSON)],
+    'yoriichi': [('ink', SUN_CRIMSON), ('lacquer', BLACK), ('trail', SUN_CRIMSON), ((200, 260), RED_BLADE), ('gray', RED_BLADE), ((330, 20), BLACK_RED), ((20, 70), HANAFUDA)],
     'kokushibo': [('ink', MOON_PURPLE), ('lacquer', PURPLE_LAC), ('trail', MOON_PURPLE), ((200, 260), KOKU_BLADE), ('gray', KOKU_BLADE), ((330, 20), PURPLE_LAC), ((20, 70), MOON_PURPLE)],
     'zoro': [('ink', GREEN), ('lacquer', WHITE_WRAP), ('trail', GREEN), ((200, 260), BRIGHT_STEEL), ('gray', BRIGHT_STEEL), ((330, 20), WHITE_WRAP), ((20, 70), GOLD)],
     'hakai': [((330, 40), INDIGO)],
@@ -294,7 +299,16 @@ KEEP_SHORT = {'itachi'}
 # 기준 길이를 그 줄에서 가장 긴 칸으로 (서기 칸의 칼이 휘두르는 칸보다 짧아 원작 도트로 안 바뀌던 것: 2026-12-13 사스케 등)
 REST_DROP_HUE = {'miroku': (15, 75)}
 ROW_REF = {'sasuke', 'sesshomaru', 'miroku', 'cheongmyeong', 'jinwoo', 'dokja'}
-SIDEWAYS = {'levi': 0.35, 'inosuke': 0.35}
+SIDEWAYS = {'levi': 0.25, 'inosuke': 0.3}
+# 옆으로 든 칼의 길이 (바탕 현철흑도 칼 길이의 몇 배)
+SIDE_LEN = {'levi': 0.7, 'inosuke': 0.66}
+# 옆으로 들지 않고 바탕 칼의 휘두르는 방향을 따르는 줄 (바탕 몸틀 전사의 공격 줄)
+SIDE_SWING = (6, 7, 8)
+SIDE_SWEEP = (-55, -10, 30, 40)  # (그 줄 칸마다 칼끝의 기울기, 도: 음수는 위)
+# 옆으로 든 칼의 굵기 (도트 세로 배율: 입체기동 칼날은 길고 얇은 날, 이노스케는 톱니가 보일 만큼)
+SIDE_THIN = {'levi': 0.5, 'inosuke': 1.0}
+# 옆으로 든 칼에 쓰는 도트 (collab_px: 이노스케는 게임 크기에서 이 빠진 날이 보이게 따로 찍은 것)
+SIDE_SPRITE = {'inosuke': 'inosuke_thin'}
 # 칼을 뽑아 드는 줄(공격)만 칼, 나머지 줄은 칼집에 꽂은 모습(key + '_sheath')으로; 칼집 줄에서 짧은 조각(손잡이 끝 등)은 뺌
 SHEATHED = {k: (6, 7, 8) for k in ('itachi', 'tanjiro', 'zenitsu', 'rengoku', 'shinobu', 'zoro')}
 # 칼몸이 아닌 연 픽셀(빛 번짐·휘두른 자국)의 색상 범위 (채도 0.3 이상)
@@ -384,9 +398,24 @@ def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56):
         ax = axis(blade[..., 3] > 40, anchor) if key in SIDEWAYS else None
         if ax:
             # 칼끝을 바깥 옆으로 조금 아래 (입체기동: 위로 세워 들지 않고 옆으로, 2026-12-11 사용자)
-            hilt, _, d, L = ax
+            hilt, tip, d, L = ax
+            # (2026-12-14 사용자 "입체기동칼 이노스케 칼은 여전히 이상": axis가 고른 손잡이 끝이 칸마다 달라(머리 위 칼끝을 손잡이로 본 칸은
+            #  칼이 얼굴을 가로지르고, 손 아래 자루 끝에서 옆으로 뻗으니 칼이 발치에 깔림). 현철흑도는 어느 칸이든 손 위로 칼을 세우니
+            #  화면 아래쪽 끝이 자루 끝 — 쥔 손은 거기서 칼 쪽으로 조금, 새 칼은 그 손이 손잡이 가운데를 쥐게)
+            if tip[1] > hilt[1]:
+                hilt, tip, d = tip, hilt, -d
+            grip = hilt + d * min(4.0, 0.2 * L)
             nd = np.array([1.0 if d[0] >= 0 else -1.0, SIDEWAYS[key]])
-            draw_weapon(blade, key, hilt, nd / np.hypot(*nd), L * 0.8)
+            nd = nd / np.hypot(*nd)
+            if r in SIDE_SWING:
+                # (치는 칸: 옆으로 든 채 굳어 있으면 베는 동작이 안 보임 — 쥔 손은 그대로, 칼끝이 바깥 위에서 바깥 아래로 쓸어내림)
+                a_ = np.radians(SIDE_SWEEP[min(c, len(SIDE_SWEEP) - 1)])
+                nd = np.array([np.cos(a_) * (1.0 if d[0] >= 0 else -1.0), np.sin(a_)])
+            Ln = L * SIDE_LEN.get(key, 0.8)
+            import collab_px
+            sk = SIDE_SPRITE.get(key, key)
+            hl = Ln * collab_px.GUARD[sk] / collab_px.sprite(sk).shape[1]
+            draw_weapon(blade, sk, grip - nd * hl * 0.6, nd, Ln, sy=SIDE_THIN.get(key))
         else:
             decorate(blade, key + '_sheath' if sheath else key, anchor, 0.55)
         rest = rst.copy()
@@ -1069,14 +1098,14 @@ def draw_ref(a, sm, hilt, d, n):
     return a
 
 
-def draw_weapon(a, key, hilt, d, L, n=None):
+def draw_weapon(a, key, hilt, d, L, n=None, sy=None):
     """a(RGBA, 제자리)를 비우고 key의 칼을 손잡이 끝 hilt에서 d 방향 길이 L로 새로 그림 (+ 짙은 외곽선 한 겹)."""
     if n is None:
         n = np.array([-d[1], d[0]])
         if n[1] < 0:  # (날 쪽은 아래로)
             n = -n
     import collab_px
-    sm = collab_px.scaled(key, L)
+    sm = collab_px.scaled(key, L, sy)
     if sm is None:
         sm = ref_small(key, L)
     if sm is not None:
