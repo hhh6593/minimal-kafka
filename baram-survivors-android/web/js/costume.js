@@ -965,15 +965,6 @@ function ownedTrial(cls) {
 }
 
 function canWear(cls, it) { return it.classes.includes(cls.id); }
-/** 마을 단추의 붉은 점 (game.js townDots): looks this class can wear that are new, not yet looked at. */
-export function costumeFreshFor(cls) {
-  if (!D || !cls) return 0;
-  const items = costumeItems(), own = state().own;
-  let n = 0;
-  for (const id in own) if (own[id] === 2 && items[id] && canWear(cls, items[id])) n++;
-  return n;
-}
-
 function tabCount(cls, kind) {
   const items = costumeItems(), own = state().own;
   let n = 0, fresh = 0;

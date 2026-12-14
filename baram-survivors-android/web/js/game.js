@@ -24800,37 +24800,19 @@ function nextCraft(cls) {
   }).join(', ');
   return { name: sp ? specialName(sp, cls.id) : bestC.id, need: bestK >= 1 ? `재료가 모였습니다! (${won(bestC.gold)})` : lack };
 }
-// 마을 단추의 붉은 점 (게임성 분석 4차 #8: 쓸 성장이 있어도 마을에서 보이지 않았다): 문파 기술을 배울 공훈이나 받을 리그 목표 (대항전),
-// 옥새 상점의 가장 싼 것을 살 조각이나 이번 주 레이드 보급 상자를 살 주화 (장비), 받을 의뢰 (의뢰), 아직 보지 않은 새 코디 (코디).
-// 마을 목표를 다시 맞출 때만 센다 (syncTownGoal): 프레임마다 읽지 않는다.
+// (마을 단추의 붉은 점은 2026-12-14 사용자 "사라지지 않아서 거슬리기만 해"로 뺐다)
 import { GUILD_SKILLS, guildCan } from './league.js';
-import { costumeFreshFor } from './costume.js';
-const guildLearnable = () => GUILD_SKILLS.some(sk => guildCan(progress, sk.id).ok);
-const TOWN_DOT_GO = ['war', 'smith', 'clerk', 'coordi'];
-function townDots(nClaim) {
-  const q = $('#town-quick');
-  if (!q || !T) return;
-  const w = progress.raidSupply, box = w && w.wk === weekKey() ? w.box : 0;
-  const on = {
-    war: guildLearnable(),
-    smith: (progress.seals || 0) >= Math.min(GRAND_SHOP.kalpa, GRAND_SHOP.sinsu) || (box < RAID_SUPPLY.box && (progress.coins || 0) >= raidSupplyPrice(box)),
-    clerk: (nClaim === undefined ? claimable() : nClaim) > 0,
-    coordi: costumeFreshFor(T.cls) > 0,
-  };
-  for (const go of TOWN_DOT_GO) { const b = q.querySelector(`button[data-go="${go}"]`); if (b) b.classList.toggle('rdot', !!on[go]); }
-}
 let townGoal = null;
 function syncTownGoal() {
   const b = $('#town-goal');
   if (!b || !T) return;
   try { townGoal = nextGoal(T.cls); } catch (e) { console.error(e); townGoal = null; }
   b.hidden = !townGoal;
-  if (!townGoal) { try { townDots(); } catch (e) { console.error(e); } return; }
+  if (!townGoal) return;
   b.innerHTML = `<small>다음 목표</small> ${townGoal.text}`;
   b.classList.toggle('hot', !!townGoal.hot);
   const k = $('#town-quick button[data-go="clerk"]'), n = claimable();
   if (k) { k.textContent = n ? `의뢰 (${n})` : '의뢰'; k.classList.toggle('hot', !!n); }
-  try { townDots(n); } catch (e) { console.error(e); } // 붉은 점 (게임성 분석 4차 #8)
 }
 function goTownGoal() {
   const g = townGoal;
