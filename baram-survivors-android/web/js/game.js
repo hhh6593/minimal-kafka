@@ -25362,7 +25362,6 @@ function drawTrait() {
   const C = traitOf();
   if (!C || !document.body.classList.contains('yeon') || G.dead) return;
   const T = TR(), p = G.player, id = G.cls.id, cr = boxOf(canvas), d = canvas.width / cr.width;
-  const x = 194 * d, y = 8 * d, w = 112 * d, h = 38 * d;
   let k = 0, pips = 0, lit = 0, word = '', col = '#ffd27a';
   if (id === 'warrior') { pips = C.max; lit = T.n; col = '#ff9a4a'; word = `+${Math.round(T.n * C.per * 100)}%`; }
   else if (id === 'rogue') { const n = G.t <= T.until ? T.n : 0; pips = C.max; lit = n; col = '#ff6a6a'; word = n ? `치명 +${Math.round(n * C.per * 100)}%` : ''; }
@@ -25375,29 +25374,28 @@ function drawTrait() {
   else if (id === 'celestial') { const on = G.t - T.dive <= C.win; k = on ? 1 - (G.t - T.dive) / C.win : 0; col = '#a8e8ff'; word = on ? '연계' : ''; }
   else if (id === 'mage') { let n = 0; for (const e of G.enemies) if (e.trMark && e.trMark.until > G.t) n++; k = Math.min(1, n / 20); col = '#c8a0ff'; word = n ? `각인 ${n}` : ''; }
   else if (id === 'dokkaebi') { const on = G.t - TR().saidAt < 0.6; k = on ? 1 : 0; col = '#ffd84a'; word = on ? '뚝딱!' : `${Math.round(C.chance * 100)}%`; }
+  // (HUD 개편 2026-12-14, 사용자 "화면을 차지하는 비중도 고려해봐줘": its own 112×38 box beside the bars is gone; a thin strip under
+  //  the 마력 bar, its name and state on the right of the bars)
+  const sx = 38 * d, sy = 8 * d + 2 * 15 * d + 4 * d, sw = 150 * d, sh = 4 * d;
   ctx.save();
-  ctx.fillStyle = 'rgba(14,10,8,0.55)';
-  ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = 'rgba(200,160,90,0.8)';
-  ctx.lineWidth = d;
-  ctx.strokeRect(x + 0.5 * d, y + 0.5 * d, w - d, h - d);
-  ctx.font = `bold ${Math.round(9.5 * d)}px G9`;
-  ctx.textAlign = 'left';
-  outline(`특성 ${C.name}`, x + 5 * d, y + 11 * d, '#f0e0c0');
-  if (word) { ctx.font = `bold ${Math.round(8.5 * d)}px G9`; outline(word, x + 5 * d, y + 34 * d, col); }
-  const by = y + 15 * d, bw = w - 10 * d, bh = 7 * d;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(sx - d, sy - d, sw + 2 * d, sh + 2 * d);
   if (pips) {
-    const g = 2 * d, pw = (bw - g * (pips - 1)) / pips;
+    const g = d, pw = (sw - g * (pips - 1)) / pips;
     for (let i = 0; i < pips; i++) {
-      ctx.fillStyle = i < lit ? col : 'rgba(255,255,255,0.14)';
-      ctx.fillRect(x + 5 * d + i * (pw + g), by, pw, bh);
+      ctx.fillStyle = i < lit ? col : 'rgba(255,255,255,0.16)';
+      ctx.fillRect(sx + i * (pw + g), sy, pw, sh);
     }
   } else {
-    ctx.fillStyle = 'rgba(255,255,255,0.14)';
-    ctx.fillRect(x + 5 * d, by, bw, bh);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(sx, sy, sw, sh);
     ctx.fillStyle = col;
-    ctx.fillRect(x + 5 * d, by, bw * Math.max(0, Math.min(1, k)), bh);
+    ctx.fillRect(sx, sy, sw * Math.max(0, Math.min(1, k)), sh);
   }
+  ctx.textAlign = 'left';
+  ctx.font = `bold ${Math.round(9 * d)}px G9`;
+  outline(C.name, sx + sw + 5 * d, 8 * d + 10 * d, '#f0e0c0');
+  if (word) { ctx.font = `bold ${Math.round(8.5 * d)}px G9`; outline(word, sx + sw + 5 * d, 8 * d + 22 * d, col); }
   ctx.restore();
 }
 
@@ -25409,7 +25407,8 @@ function drawTrait() {
 function drawRecBadge() {
   const u = G.under;
   if (!u || G.dead || !document.body.classList.contains('yeon')) return;
-  const cr = boxOf(canvas), d = canvas.width / cr.width, x = 194 * d, y = 49 * d, lh = 12 * d;
+  if (u.dealt >= 1 && G.t > 8) return; // (HUD 개편: enough power, shown the first 8 s only; under it, kept)
+  const cr = boxOf(canvas), d = canvas.width / cr.width, x = 252 * d, y = 8 * d, lh = 12 * d;
   if (!u.hud) {
     u.hud = [`권장 ${manText(u.rec)}, 내 ${manText(u.pow)}`, u.dealt < 1 ? `전투력 부족: 피해 −${Math.round((1 - u.dealt) * 100)}%` : ''];
     u.hudD = 0;
@@ -25516,7 +25515,8 @@ function drawBattleInfo() {
   if (!document.body.classList.contains('yeon') || G.war || settings.battleInfo === false) return;
   const p = G.player, cr = boxOf(canvas), d = canvas.width / cr.width;
   // (left edge with the status above it, 8 points in)
-  const x = 8 * d, y = 50 * d, w = 124 * d, th = 14 * d, lh = 10.5 * d, MAXROWS = 4;
+  // (HUD 개편 2026-12-14: no title plate, a thin experience bar with its share, three lines at most; it took some 120 px of the left)
+  const x = 8 * d, y = 54 * d, w = 124 * d, th = 0, lh = 10.5 * d, MAXROWS = 3;
   ctx.save();
   ctx.font = `${Math.round(8.5 * d)}px G9`;
   // The last lines, wrapped at word breaks as 연 wraps them, the newest kept when they are many.
@@ -25539,38 +25539,26 @@ function drawBattleInfo() {
     if (rows.length + out.length > MAXROWS) break;
     rows.unshift(...out.map(text => ({ text, a: Math.min(1, (9 - (G.t - l.t)) * 0.8) })));
   }
-  const h = th + 23 * d + rows.length * lh + 3 * d;
+  const h = 10 * d + rows.length * lh + (rows.length ? 3 * d : 0);
   G.binfoBottom = y + h; // the 기술 연계 window goes under it, not over it
-  ctx.fillStyle = 'rgba(14,10,8,0.5)';
+  ctx.fillStyle = 'rgba(14,10,8,0.42)';
   ctx.fillRect(x, y, w, h);
-  // The title: 연's dark brown plate with a gilt edge.
-  ctx.fillStyle = 'rgba(58,30,16,0.92)';
-  ctx.fillRect(x, y, w, th);
-  ctx.strokeStyle = 'rgba(201,162,74,0.9)';
-  ctx.lineWidth = d;
-  ctx.strokeRect(x + d / 2, y + d / 2, w - d, th - d);
-  ctx.textAlign = 'center';
-  ctx.font = `bold ${Math.round(9.5 * d)}px G11`;
-  outline('전투 정보', x + w / 2, y + th - 3.5 * d, '#f6ead0');
-  // Experience: its numbers over an orange bar with the share in it.
+  // Experience: a thin orange bar, its share on it.
   const k = Math.min(1, p.xp / p.next);
-  ctx.font = `${Math.round(8.5 * d)}px G9`;
-  outline(`${shownNum(Math.floor(p.xp))}/${shownNum(Math.floor(p.next))}`, x + w / 2, y + th + 10 * d, '#ffffff');
-  const bx = x + 8 * d, by = y + th + 13 * d, bw = w - 16 * d, bh = 8 * d;
-  ctx.fillStyle = '#000';
-  ctx.fillRect(bx - d, by - d, bw + 2 * d, bh + 2 * d);
+  const bx = x + 3 * d, by = y + 2 * d, bw = w - 6 * d, bh = 6 * d;
   ctx.fillStyle = '#3a1c0c';
   ctx.fillRect(bx, by, bw, bh);
   ctx.fillStyle = 'rgb(236,112,20)';
   ctx.fillRect(bx, by, bw * k, bh);
   xpShine(bx, by, bw, bh);
-  ctx.font = `${Math.round(7.5 * d)}px G9`;
-  outline(`${(k * 100).toFixed(2)}%`, x + w / 2, by + bh - 1.5 * d, '#ffffff');
+  ctx.textAlign = 'center';
+  ctx.font = `${Math.round(7 * d)}px G9`;
+  outline(`경험 ${(k * 100).toFixed(2)}%`, x + w / 2, by + bh - 0.5 * d, '#ffffff');
   ctx.textAlign = 'left';
   ctx.font = `${Math.round(8.5 * d)}px G9`;
   rows.forEach((r, i) => {
     ctx.globalAlpha = r.a;
-    outline(r.text, x + 4 * d, by + bh + 11 * d + i * lh, '#efe6d6');
+    outline(r.text, x + 4 * d, by + bh + 10 * d + i * lh, '#efe6d6');
   });
   ctx.restore();
 }
@@ -30094,7 +30082,7 @@ function render(now) {
     const pop = Math.max(0, 1 - (G.t - c.pop) / 0.15), mark = Math.max(0, 1 - (G.t - (c.mark || -9)) / 0.6);
     // (it grows a step with each 기세 step, 10/40/100/200, as the kill sound climbs: killRate)
     const tier = c.n >= 200 ? 0.24 : c.n >= 100 ? 0.16 : c.n >= 40 ? 0.08 : 0;
-    const sc = (1 + tier + 0.25 * pop + 0.6 * mark * mark) * (canvas.width / 860);
+    const sc = (1 + tier + 0.25 * pop + 0.6 * mark * mark) * 0.72 * (canvas.width / 860); // (HUD 개편: ×0.72, it stood over a fifth of the right)
     ctx.save();
     ctx.translate(canvas.width - 70 * (canvas.width / 860), Math.max(64 * (canvas.width / 860), (G.mmBottom || 0) + 34 * (canvas.width / 860)));
     ctx.scale(sc, sc);

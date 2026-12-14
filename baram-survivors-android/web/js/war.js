@@ -13741,7 +13741,7 @@ function hud() {
   ctx.textAlign = 'center';
   if (afk()) {
     ctx.font = `${Math.round(12 * u)}px G11`;
-    const t = '자리비움: 움직이지 않는 동안 기여가 거의 쌓이지 않습니다', y = ch / 2 - 56 * u;
+    const t = '자리비움: 움직이지 않는 동안 기여가 거의 쌓이지 않습니다', y = ch * 0.7; // (HUD 개편: under the hero, off the mission banners under the boss bar)
     hudText(t, midX(t, y), y, '#ff9a8a');
   }
   if (G.dead && W.heroBack) {

@@ -1371,7 +1371,7 @@ let bossBarEl = null; // (#bossbar, found once: the DOM may not be there when th
 function hudTop(cv) {
   if (!bossBarEl || !bossBarEl.isConnected) bossBarEl = document.querySelector('#bossbar');
   const bb = bossBarEl;
-  return (bb && !bb.hidden ? 90 : 46) * (cv.width / 860);
+  return (bb && !bb.hidden ? 82 : 46) * (cv.width / 860); // (boss bar slimmed 2026-12-14)
 }
 
 let dashEl = null; // (#dash-btn, found once)

@@ -171,19 +171,19 @@
   /* The boss's bar under the map's name (2026-12-14 개편, 사용자 "보스 체력바를 타 게임처럼"): its face at the left, its rank tag and name and
      phase pips over a thick life bar drawn in layers (로스트아크식 여러 줄: the line struck now over the next one's colour, ×N lines left),
      a chip trailing what was struck, a thin strip of the whole life with the 70%/40% phase ticks, then the 무력화 gauge and the cast bar. */
-  #bossbar { position: absolute; left: 50%; top: 44px; transform: translateX(-50%); width: min(46%, 360px); z-index: 3;
-      display: flex; gap: 5px; align-items: flex-start; padding: 3px 6px 4px 4px; background: linear-gradient(#2e1709, #1c0c04);
+  #bossbar { position: absolute; left: 50%; top: 44px; transform: translateX(-50%); width: min(42%, 330px); z-index: 3;
+      display: flex; gap: 4px; align-items: flex-start; padding: 2px 5px 3px 3px; background: linear-gradient(#2e1709, #1c0c04);
       border: 2px solid; border-color: #b0703a #2a1004 #2a1004 #b0703a; box-shadow: 0 0 0 1px #000, 0 2px 6px rgba(0,0,0,0.6);
       pointer-events: none; text-align: center; }
   #bossbar[hidden] { display: none; }
   #bossbar em { font-style: normal; }
   #bossbar.rage { animation: bb-rage 1s ease-in-out infinite; }
   @keyframes bb-rage { 50% { border-color: #ff5a3a #6a1004 #6a1004 #ff5a3a; box-shadow: 0 0 0 1px #000, 0 0 10px rgba(255,60,30,0.75); } }
-  #bb-face { position: static; inset: auto; flex: none; width: 34px; height: 34px; image-rendering: pixelated; background: radial-gradient(#4a2410, #140802);
+  #bb-face { position: static; inset: auto; flex: none; width: 28px; height: 28px; image-rendering: pixelated; background: radial-gradient(#4a2410, #140802);
       border: 1px solid #c89048; box-shadow: inset 0 0 0 1px #000; }
   #bossbar.rage #bb-face { border-color: #ff6a4a; }
   #bossbar .bb-main { flex: 1; min-width: 0; }
-  #bossbar .bb-top { display: flex; align-items: center; gap: 4px; height: 13px; }
+  #bossbar .bb-top { display: flex; align-items: center; gap: 4px; height: 12px; }
   #bossbar #bb-diff { flex: none; font: 700 8px/11px G9, monospace; font-style: normal; color: #fff; padding: 0 3px; border: 1px solid rgba(255,255,255,0.35); background: #4a3a28; }
   #bossbar #bb-diff:empty { display: none; }
   #bossbar b { display: block; flex: 1; min-width: 0; text-align: left; font: 700 10px/12px G11, monospace; color: #ffb47a; text-shadow: 1px 1px 0 #000;
@@ -196,34 +196,34 @@
   #bossbar #bb-pct { flex: none; font: 9px/12px G9, monospace; color: #f0d8b0; }
   #bossbar i { position: relative; display: block; height: 6px; background: #3a0a06; border: 1px solid #000; }
   #bossbar s { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#e8402a, #a01808); }
-  #bossbar #bb-life { height: 12px; margin-top: 2px; overflow: hidden; background: #1a0a06; box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); }
+  #bossbar #bb-life { height: 10px; margin-top: 1px; overflow: hidden; background: #1a0a06; box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); }
   #bossbar #bb-life q { position: absolute; left: 0; top: 0; bottom: 0; background: #fff4d0; opacity: 0.85; transition: width 0.45s ease-out 0.3s; }
   #bossbar #bb-life q::before, #bossbar #bb-life q::after { content: none; }
   #bossbar #bb-life q.snap { transition: none; }
   #bossbar #bb-life s { background: var(--bbc, #d8302a); box-shadow: inset 0 3px 0 rgba(255,255,255,0.22), inset 0 -3px 0 rgba(0,0,0,0.25); }
-  #bossbar #bb-num { position: absolute; left: 0; right: 0; top: 0; margin: 0; font: 8px/12px G9, monospace; color: #fff; text-shadow: 1px 1px 0 #000, -1px 0 0 #000; }
-  #bossbar #bb-total { height: 3px; margin-top: 2px; background: #2a1408; border: 0; }
+  #bossbar #bb-num { position: absolute; left: 0; right: 0; top: 0; margin: 0; font: 8px/10px G9, monospace; color: #fff; text-shadow: 1px 1px 0 #000, -1px 0 0 #000; }
+  #bossbar #bb-total { height: 2px; margin-top: 1px; background: #2a1408; border: 0; }
   #bossbar #bb-total s { background: #c8a060; }
   #bossbar span { display: block; margin-top: 1px; font: 8px G9, monospace; color: #f0d8b0; }
-  #bossbar #bb-gro { height: 4px; margin-top: 2px; background: #2a2208; }
+  #bossbar #bb-gro { height: 8px; margin-top: 2px; background: #2a2208; }
   #bossbar #bb-gro s { background: linear-gradient(#ffe07a, #c89a10); }
   #bossbar #bb-gro[data-state="down"] s { background: #ffffff; }
   #bossbar #bb-gro[data-state="ritual"] s { background: linear-gradient(#ff9a5a, #d0401a); }
-  #bossbar #bb-gtx { color: #ffe9a0; }
+  #bossbar #bb-gtx { position: relative; height: 8px; margin-top: -8px; font: 7px/8px G9, monospace; color: #fff; text-shadow: 1px 1px 0 #000, -1px 0 0 #000; } /* (on its gauge, not a line under it) */
   #bossbar #bb-gtx:empty, #bossbar #bb-gro[hidden] { display: none; }
   /* 레이드 기믹: the phase ticks at 70% and 40% on the whole-life strip, and the cast bar (the blow's name, filling as it comes; a DPS
      check's shield draining as it is struck; a cast that can be broken in blue, 끊기 가능). */
   #bossbar i u { display: none; position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #ffe9a0; box-shadow: 0 0 2px #000; }
   #bossbar.phased #bb-total u { display: block; }
-  #bossbar #bb-cast { margin-top: 3px; }
+  #bossbar #bb-cast { margin-top: 2px; }
   #bossbar #bb-cast[hidden] { display: none; }
-  #bossbar #bb-cast i { height: 13px; background: #1a1208; border: 1px solid #c8a040; }
+  #bossbar #bb-cast i { height: 12px; background: #1a1208; border: 1px solid #c8a040; }
   #bossbar #bb-cast s { background: linear-gradient(#ffd060, #c07810); }
   #bossbar #bb-cast[data-state="shield"] i { border-color: #7ad0ff; }
   #bossbar #bb-cast[data-state="shield"] s { background: linear-gradient(#bfe8ff, #3a8ad0); }
   #bossbar #bb-cast[data-state="counter"] i { border-color: #8ab8ff; box-shadow: 0 0 6px #4a8aff; }
   #bossbar #bb-cast[data-state="counter"] s { background: linear-gradient(#8ad0ff, #2a5ad0); }
-  #bossbar #bb-cast em { position: absolute; left: 0; right: 0; top: 0; font: 700 10px/13px G11, monospace; font-style: normal; color: #fff; text-align: center; text-shadow: 1px 1px 0 #000, -1px 0 0 #000; white-space: nowrap; }
+  #bossbar #bb-cast em { position: absolute; left: 0; right: 0; top: 0; font: 700 9px/12px G11, monospace; font-style: normal; color: #fff; text-align: center; text-shadow: 1px 1px 0 #000, -1px 0 0 #000; white-space: nowrap; }
   /* The raid list: one carved plate per raid, its boss standing on it. */
   #map.raids { display: flex; flex-direction: column; gap: 6px; padding: 6px; background: #2a1a0c; width: min(56vw, 420px);
       max-height: calc(100vh - 56px); overflow-y: auto; }
