@@ -26947,7 +26947,8 @@ function resultsHTML(style, huntGold) {
   $('#go-goal').hidden = true;
   const chip = (html, cls = '') => `<span class="rchip${cls ? ' ' + cls : ''}">${html}</span>`;
   const out = [];
-  out.push(`<div class="r-head">${style ? `<b class="r-grade g${style.g}">${style.g}</b>` : ''}<div class="r-who"><b>${G.cls.name}, Lv ${G.player.lvl}, ${G.stage.name}</b><br>`
+  // (연출 3차: 연 결과창처럼 조명 아래 영웅, 도장처럼 찍히는 등급, S면 빛기둥. 쓰러졌으면 잿빛)
+  out.push(`<div class="r-head${G.dead ? ' r-dead' : ''}"><div class="r-spot"><img class="r-hero" src="${heroPicture(G.cls)}" alt="">${style ? `<b class="r-grade r-stamp g${style.g}">${style.g}</b>` : ''}</div><div class="r-who"><b>${G.cls.name}, Lv ${G.player.lvl}, ${G.stage.name}</b><br>`
     + `생존 시간 ${clock(G.t)}${G.endless ? ` (계속 사냥 ${clock(G.t - G.clearT)})` : ''}, 처치 ${G.kills.toLocaleString()}마리</div></div>`);
   if (style) {
     const parts = Array.isArray(style.parts) ? style.parts.map(([l, v]) => `${l} ${v}`)
@@ -27085,6 +27086,7 @@ function winCeremony(o) {
     + (o.gifts && o.gifts.length ? `<div class="wc-gifts">${o.gifts.map(g => `<span>${g}</span>`).join('')}</div>` : '')
     + `<small class="pc-tap">눌러서 닫기</small></div>`;
   document.body.append(fx);
+  if (cls) heroPic(fx.querySelector('.wc-hero'), cls);
   const ico = fx.querySelector('.ffx-ico').getBoundingClientRect(), fr = fx.getBoundingClientRect();
   for (const c of ['', ' add']) {
     const cv = document.createElement('canvas');
@@ -27104,6 +27106,18 @@ function winCeremony(o) {
   setTimeout(() => { if ($('#promo-fx') === fx) end(); }, 7000);
 }
 window.__winCeremony = winCeremony; // test
+
+/** 결과창이 뜨면: 등급 도장이 찍히고(쿵), 보상 칩이 하나씩 붙으며 동전 소리. */
+function resultsReveal(style) {
+  const box = $('#over-stats');
+  heroPic(box.querySelector('.r-hero'), G.cls); // (입은 모습 그대로)
+  const chips = [...box.querySelectorAll('.r-gains .rchip, .r-special span')];
+  chips.forEach(c => c.classList.add('rv'));
+  const g = style && style.g;
+  if (g) setTimeout(() => audio.play(g === 'S' || g === 'A' ? 'thud' : 'click'), 380);
+  if (g === 'S') setTimeout(() => audio.play('quest'), 650);
+  chips.forEach((c, i) => setTimeout(() => { if (!c.isConnected) return; c.classList.add('on'); if (i < 6) audio.play(c.closest('.r-special') ? 'chest' : 'pickup'); }, 650 + i * 160));
+}
 
 function showResults(title) {
   if (!G || G.over) return;
@@ -27150,6 +27164,7 @@ function showResults(title) {
   $('#keep').hidden = !(G.cleared && !G.dead && !G.stage.raid);
   showScreen('over');
   overWearUI();
+  resultsReveal(style);
   // 승급 의식: a 승급 won on this ground is its own moment over the results.
   const pc = G.promoCeremony;
   if (pc && pc.length && !G.ceremonyShown) { G.ceremonyShown = true; setTimeout(() => { if (!$('#over').hidden) promoCeremony(pc); }, 500); }

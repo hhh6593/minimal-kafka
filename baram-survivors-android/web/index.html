@@ -1109,6 +1109,14 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
       border: 2px solid #a0602a; text-shadow: 2px 2px 0 #000; }
   #over-stats .r-grade.gS { color: #ff8a20; box-shadow: 0 0 10px 2px #ffb040; } #over-stats .r-grade.gA { color: #ffd040; } #over-stats .r-grade.gB { color: #a0c8ff; } #over-stats .r-grade.gC { color: #c8c8c8; }
   #over-stats .r-who { text-align: left; font-size: 11px; }
+  #over-stats .r-spot { position: relative; width: 96px; height: 70px; flex: none; background: url(assets/hud/ui_light02.png) center 80%/110px 80px no-repeat; }
+  #over-stats .r-hero { position: absolute; left: 6px; bottom: 0; height: 64px; image-rendering: pixelated; }
+  #over-stats .r-dead .r-hero { filter: grayscale(1) brightness(.7); }
+  #over-stats .r-stamp { position: absolute; right: -4px; top: 0; transform: rotate(-8deg); animation: rStamp .35s .3s cubic-bezier(.3,1.5,.5,1) both; }
+  #over-stats .r-stamp.gS::before { content: ''; position: absolute; left: -30px; right: -30px; top: -40px; bottom: -20px; z-index: -1; background: url(assets/hud/ui_Light.png) center/contain no-repeat; mix-blend-mode: screen; }
+  @keyframes rStamp { 0% { transform: scale(2.6) rotate(-8deg); opacity: 0; } 100% { transform: rotate(-8deg); opacity: 1; } }
+  #over-stats .rv { opacity: 0; transform: translateY(-8px); transition: opacity .15s, transform .25s; }
+  #over-stats .rv.on { opacity: 1; transform: none; }
   #over-stats .r-style { font-size: 10px; color: #5a3010; }
   #over-stats .r-star { color: #e09000; letter-spacing: 1px; }
   #over-stats em { font-style: normal; color: #c03000; font-weight: 700; }
