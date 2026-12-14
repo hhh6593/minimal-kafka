@@ -21138,43 +21138,46 @@ function mmLayer(id, x, y, w, h, key, paint, maxAge = 125) {
     for (const p of MM_STATE) { try { if (p in g) g[p] = ctx[p]; } catch (e) { /* (a state this browser has not) */ } }
     g.setTransform(1, 0, 0, 1, -ix, -iy);
     try { paint(g); } finally { g.restore(); }
-    // (drawn as its bitmap once made: the canvas drawn into the frame was uploaded again at every draw. Till then the last
-    //  bitmap of the same key — the same place and size, a moment older — or, the key new, the canvas itself.)
-    if (L.key !== k && L.bm) { L.bm.close(); L.bm = null; }
     L.key = k;
     L.at = now;
-    if (window.createImageBitmap) {
-      const at = now;
-      createImageBitmap(c).then(bm => { if (L.key === k && L.at === at) { if (L.bm) L.bm.close(); L.bm = bm; L.bmAt = at; } else bm.close(); }).catch(() => {});
-    }
   }
-  ctx.drawImage(L.bm || L.c, ix, iy);
+  ctx.drawImage(L.c, ix, iy);
 }
 /** The keys under the minimap (or its folded tab), drawn and kept for a touch. */
 function mmChrome(T, label = '') {
-  const { id, v, r } = T, d = r.d || 1, keys = [];
+  const { id, v, r } = T, d = r.d || 1, keys = [], h = MM_KEY_H * d;
   ctx.save();
   ctx.font = `${Math.round(9 * d)}px G9`;
   ctx.textAlign = 'center';
-  const key = (x, y, w, txt, act) => {
-    const h = MM_KEY_H * d;
-    ctx.fillStyle = 'rgba(16,10,4,0.82)';
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = 'rgb(201,162,74)';
-    ctx.lineWidth = d;
-    ctx.strokeRect(x + 0.5 * d, y + 0.5 * d, w - d, h - d);
-    outline(txt, x + w / 2, y + h - 5.5 * d, '#f4e2b0');
-    keys.push({ x, y, w, h, act });
-  };
+  // The keys (and the small one's name) kept as a picture of their own (mmLayer: painted again as they move, or once a second
+  // for a font come in late): a frame draws it, not each key's box, frame and word.
+  const key = (x, y, w, txt, act) => keys.push({ x, y, w, h, act, txt });
   if (v.mode === 'big') {
     // (zoom shown at the corner while it is nearer than the whole)
     if (v.z > 1.01) { ctx.textAlign = 'right'; outline(`×${v.z.toFixed(1)}`, r.x + r.w - 2 * d, r.y + 10 * d, '#fff'); ctx.textAlign = 'center'; }
     const w = 28 * d, g = 4 * d;
     let x = r.x;
     for (const [t, a] of [['+', 'in'], ['-', 'out'], ['나', 'me'], ['작게', 'small']]) { key(x, r.y + r.h + 4 * d, t === '작게' ? 36 * d : w, t, a); x += (t === '작게' ? 36 * d : w) + g; }
-  } else if (v.mode === 'small') {
-    key(r.x + r.w - 32 * d, r.y + r.h + 4 * d, 32 * d, '접기', 'fold');
-    if (label) { ctx.textAlign = 'left'; outline(label, r.x, r.y + r.h + 16 * d, '#f4e2b0'); }
+  } else if (v.mode === 'small') key(r.x + r.w - 32 * d, r.y + r.h + 4 * d, 32 * d, '접기', 'fold');
+  const name = v.mode === 'small' && label;
+  if (keys.length || name) {
+    let x0 = r.x, x1 = r.x + r.w;
+    for (const k of keys) { x0 = Math.min(x0, k.x); x1 = Math.max(x1, k.x + k.w); }
+    if (name) { ctx.textAlign = 'left'; x1 = Math.max(x1, r.x + ctx.measureText(name).width + 4 * d); ctx.textAlign = 'center'; }
+    const y0 = r.y + r.h + 2 * d, y1 = r.y + r.h + 4 * d + h + 8 * d;
+    mmLayer('mmc:' + id, x0 - 2 * d, y0, x1 - x0 + 4 * d, y1 - y0, `${v.mode}|${name || ''}|${keys.length}|${r.x}|${r.y}|${r.w}|${r.h}|${d}|${ctx.font}`, g => {
+      g.font = ctx.font;
+      g.textAlign = 'center';
+      for (const k of keys) {
+        g.fillStyle = 'rgba(16,10,4,0.82)';
+        g.fillRect(k.x, k.y, k.w, k.h);
+        g.strokeStyle = 'rgb(201,162,74)';
+        g.lineWidth = d;
+        g.strokeRect(k.x + 0.5 * d, k.y + 0.5 * d, k.w - d, k.h - d);
+        outline(k.txt, k.x + k.w / 2, k.y + k.h - 5.5 * d, '#f4e2b0', g);
+      }
+      if (name) { g.textAlign = ctx.textAlign = 'left'; outline(name, r.x, r.y + r.h + 16 * d, '#f4e2b0', g); ctx.textAlign = 'center'; }
+    }, 1000);
   }
   ctx.restore();
   mmDrawn[id] = { T, keys, hit: v.mode === 'fold' ? null : { x: r.x - 4 * d, y: r.y - 4 * d, w: r.w + 8 * d, h: r.h + 8 * d }, at: performance.now() };
