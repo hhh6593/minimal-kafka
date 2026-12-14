@@ -2,8 +2,8 @@
 // titles the AI fighters of the 대항전·쟁·레이드 wear (docs/9cha_rules.md 칭호).
 //  - The look (TITLE_LOOK): by how hard it is to come by. The early 의뢰 titles in plain letters; the conquest titles and the
 //    middle 의뢰 on a dark plate with a blue edge; the 대항전·쟁·레이드 and the hardest 의뢰 in gold; the 옥새 상점's two in a
-//    frame of their own (옥새의 주인 jade, 백호성의 패자 a double gold frame with studs). The AI's 초절정 titles, which no
-//    player wears, in crimson.
+//    frame of their own (옥새의 주인 jade, 백호성의 패자 a double gold frame with studs). The AI's 초절정 titles in crimson:
+//    (2026-12-14 사용자 "AI만 달고 플레이어는 못 얻는 칭호가 있다") every one of them now has a way for the player too (아래 「AI가 달던 칭호」).
 //  - The effect (TITLE_FX): one title works at a time, the one worn (관원's 칭호 고르기; unchosen, the conquest title).
 //    (2026-12-09 사용자 "칭호조정 진행": 효과를 두 배로, 사냥의 넷은 레이드에서도, 무한장 등급 칭호에 무한장 피해 +2~8%.)
 //    The hunting grounds' and raids' +2~6% (경험치, 전, 재료가 하나 더 나올 확률, 이동속도), the 레이드·쟁's +4~6% 피해,
@@ -146,7 +146,29 @@ export const TITLE_FX = {
   '잠수의 달인': { look: 'plain', from: '숨은 칭호', fx: { exp: 0.02 } },
   '칠전팔기': { look: 'ink', from: '숨은 칭호', fx: { huntDmg: 0.04 } },
   '음매': { look: 'frost', from: '숨은 칭호', fx: { bossDmg: 0.04 } },
-  '지옥 순례자': { look: 'blood', from: '숨은 칭호', fx: { dmg: 0.04 } },
+  // (2026-12-14: 이름이 지역 의뢰 「지옥 순례자」와 같아 그 효과를 덮었다 — 숨은 쪽 이름을 바꿈)
+  '무간의 순례자': { look: 'blood', from: '숨은 칭호', fx: { dmg: 0.04 } },
+  '천마': { look: 'myth', from: '숨은 칭호', fx: { bossDmg: 0.06 } },
+  '구천의 주인': { look: 'myth', from: '숨은 칭호', fx: { bossDmg: 0.08 } },
+  // AI가 달던 칭호 (2026-12-14 사용자 "칭호도 AI가 끼는 게 많은데 막상 플레이어가 얻을 수 있는 건 아닌 게 있어서"): 의뢰, 상점, 리그로
+  '천하제일검': { look: 'myth', from: '칭호 의뢰 (무한장 1위, 콜로세움 챔피언, 주말 토너먼트 우승)', fx: { dmg: 0.06, muhan: 0.04 } },
+  '패천신군': { look: 'myth', from: '칭호 의뢰 (사도련주, 쟁 문파 1위 30번)', fx: { jaeng: 0.08 } },
+  '검성': { look: 'myth', from: '칭호 의뢰 (한 직업으로 무한장 1000명, 최고 30연승)', fx: { muhan: 0.06, dmg: 0.03 } },
+  '절대고수': { look: 'myth', from: '칭호 의뢰 (모든 레이드 신화 승리)', fx: { raid: 0.08, bossDmg: 0.04 } },
+  '혈풍의 군주': { look: 'myth', from: '칭호 의뢰 (위험도 X 40곳)', fx: { dmg: 0.1, huntDmg: 0.04 } },
+  '불패의 무신': { look: 'myth', from: '칭호 의뢰 (무한장 100연승, 대항전 여섯 전장 모두 S)', fx: { muhan: 0.06, war: 0.04 } },
+  '만인지상': { look: 'myth', from: '칭호 의뢰 (리그 현경)', fx: { war: 0.06, grandDmg: 0.04 } },
+  '일대종사': { look: 'gold', from: '칭호 의뢰 (모든 직업 9차)', fx: { exp: 0.06, dmg: 0.04 } },
+  '강호의 별': { look: 'gold', from: '무훈 상점 (리그 초절정 이상)', fx: { gold: 0.06, exp: 0.04 } },
+  '무림의 기둥': { look: 'gold', from: '칭호 의뢰 (대항전 100판, 70승)', fx: { war: 0.06 } },
+  '검귀': { look: 'gold', from: '칭호 의뢰 (무한장 3000명)', fx: { muhan: 0.05, dmg: 0.03 } },
+  '창룡': { look: 'gold', from: '칭호 의뢰 (바닷속, 용궁, 해저동굴 숙련 ★3)', fx: { bossDmg: 0.05, move: 0.03 } },
+  '철혈의 장수': { look: 'gold', from: '칭호 의뢰 (쟁 보스 막타 50번)', fx: { jaengBoss: 0.08 } },
+  // 정복 칭호 뒷단 (2026-12-14: 정복 칭호가 사냥터 15곳에서 멈췄다. 30, 45, 60, 75곳)
+  '강호의 사냥꾼': { look: 'jade', from: '정복 칭호 (사냥터 30곳)', fx: { exp: 0.05, gold: 0.02 } },
+  '팔도의 사냥꾼': { look: 'silver', from: '정복 칭호 (사냥터 45곳)', fx: { exp: 0.05, drop: 0.03 } },
+  '천하의 사냥꾼': { look: 'flame', from: '정복 칭호 (사냥터 60곳)', fx: { huntDmg: 0.06, exp: 0.03 } },
+  '바람의 사냥꾼': { look: 'tiger', from: '정복 칭호 (사냥터 75곳)', fx: { huntDmg: 0.08, exp: 0.04 } },
 };
 
 // 숨은 칭호 (2026-12-10 사용자 "이스터에그적 요소도 게임성 확인할것"): 숨은 것이 끝없는 지옥 줄(맨 끝)에만 몰려 있어서, 처음부터 할 수 있는
@@ -159,7 +181,9 @@ export const HIDDEN_TITLES = [
   { title: '잠수의 달인', key: 'idle', need: 1, hint: '"마을 한가운데서 세 각(3분) 동안 꼼짝 않는 자가 있다던데… 무슨 수련인지."' },
   { title: '칠전팔기', key: 'death', need: 77, hint: '"일흔일곱 번 유령이 되고도 일어선 자, 그런 이는 쉬이 쓰러지지 않지."' },
   { title: '음매', key: 'cow', need: 10, hint: '"없다는 들판의 소 왕을 열 번 눕힌 자가 있다지. 음매."' },
-  { title: '지옥 순례자', key: 'hell', need: 4, hint: '"끝없는 지옥 네 층을 모두 정복한 자만이 받는 이름이 있다네."' },
+  { title: '무간의 순례자', key: 'hell', need: 4, hint: '"끝없는 지옥 네 층을 모두 정복한 자만이 받는 이름이 있다네."' },
+  { title: '천마', key: 'cheonma', need: 100, hint: '"기린산의 천마를 백 번 눕힌 자는 스스로 천마라 불린다지."' },
+  { title: '구천의 주인', key: 'gucheon', need: 1, hint: '"끝없는 지옥과 사흉의 땅, 없다는 들판까지 다 밟은 자가 있다면 구천이 그를 섬기리라."' },
 ];
 
 /** A title's definition (one not in the table, as an AI's own: its look given, no effect). */
@@ -193,11 +217,8 @@ export function titleHtml(t, small = false) {
 // In 통합 대항전 the top fighter of a guild, when it is 초절정 or 절정, may wear the 옥새 상점's two, so the player sees them
 // on others first. Drawn over the head only for the notable (war.js drawBody: an ace, a 초절정·절정, the wearer of an 옥새
 // title); every title is on the boards.
-const AI_TITLE_LOOK = {
-  '천하제일검': 'myth', '무림맹주': 'myth', '패천신군': 'myth', '검성': 'myth', '절대고수': 'myth', '혈풍의 군주': 'myth',
-  '구천의 주인': 'myth', '불패의 무신': 'myth', '만인지상': 'myth', '천마': 'myth',
-  '일대종사': 'gold', '강호의 별': 'gold', '무림의 기둥': 'gold', '검귀': 'gold', '창룡': 'gold', '철혈의 장수': 'gold',
-};
+// (2026-12-14: every AI title is now a player's too, its look in TITLE_FX; this is for any left out)
+const AI_TITLE_LOOK = {};
 // (2026-12-05 사용자 "AI도 전부 낄 것, 모두가 끼는 장비 개념": 모든 급이 칭호를 단다, p 1)
 export const AI_TITLES = {
   peak: { p: 1, list: ['천하제일검', '무림맹주', '패천신군', '검성', '절대고수', '혈풍의 군주', '구천의 주인', '불패의 무신', '만인지상', '천마'] },

@@ -46,7 +46,8 @@ const TIER_FX = {
   '도전자': { gold: 0.01 }, '결투자': { exp: 0.01 }, '승부사': { gold: 0.02 }, '결투에 굶주린': { exp: 0.02 },
   '명예로운 승부사': { drop: 0.02 }, '전투의 악귀': { dmg: 0.02 }, '무한장의 패자': { dmg: 0.02, exp: 0.02 },
 };
-for (const [t, fx] of Object.entries(TIER_FX)) if (TITLE_FX[t]) TITLE_FX[t].fx = fx;
+// (2026-12-14: these replaced the 무한장 +2~8% the title window and the docs give (사용자 2026-12-09 칭호조정): now added to it)
+for (const [t, fx] of Object.entries(TIER_FX)) if (TITLE_FX[t]) TITLE_FX[t].fx = { ...TITLE_FX[t].fx, ...fx };
 /** The new titles: look, from, fx, and when it is had (r: progress.muhan, w: its rw, B: the board). */
 export const MH_TITLES = [
   { t: '무한장 1위', look: 'tiger', from: '무한장 주간 명예 순위 1위', fx: { dmg: 0.03, gold: 0.02 }, rank: 1 },

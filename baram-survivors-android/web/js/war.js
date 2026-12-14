@@ -11393,7 +11393,7 @@ const GRAND = {
   time: 360, campR: 3, gateHp: 12, gateSec: 50, gateOpen: 150, pickSec: 1, offerSec: 3, stealSec: 3, ownerSlow: 1.5, altarR: 2.5,
   back: 20, hold: 60, holdFrom: 180, allOpen: 20, finalAt: 60, finalK: 2, carrySlow: 0.8, focusR: 10, diveR: 18, overtime: 20, regroup: 0.35,
 };
-/** The hero's hand on the treasure (줍기, 봉헌, 탈환) quicker by its title (titles.js 옥새의 주인: +10%). */
+/** The hero's hand on the treasure (줍기, 봉헌, 탈환) quicker by its title (titles.js 옥새의 주인: +15%). */
 const heroRelicK = W => titleK(W.hero && W.hero.title, 'relic', 'grand');
 const GRAND_GUILDS = [['청운', '#7cf08a'], ['흑월', '#ff7a6a'], ['백야', '#c88aff'], ['창천', '#6ab8ff']];
 // The field (game tiles of 'grand'): the camps (drawn by lot), the 단상, the gates (their shut tiles, the tile before each

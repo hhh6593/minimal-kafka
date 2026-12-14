@@ -48,8 +48,6 @@ export const TIER_REWARD = [
   { gold: 22000, coins: 80, mats: { kalpa: 8, essence: 5, scroll: 2 }, cos: true },
 ];
 export const SEASON_REWARD = tier => ({ gold: 4000 + 4000 * tier, coins: 15 + 20 * tier, mats: tier >= 3 ? { kalpa: 2 + tier, essence: tier - 1 } : { kalpa: 1 + tier }, cos: tier >= 4 });
-/** The title a 경지 gives on the war's board and the results (the season's best). */
-export const tierTitle = i => `${LEAGUE_TIERS[i].name} 문파장`;
 
 /** The save's 리그 (pr.league), turned over to this season when a new one has begun (its end paid: pending). */
 export function leagueOf(pr, week = gwoeWeek()) {

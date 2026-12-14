@@ -178,11 +178,11 @@ function seasonTitleLook(t) {
   return s === '1위' ? 'tiger' : s === '2위' || s === '3위' ? 'gold' : /위$/.test(s) ? 'flame' : s === '정예' ? 'silver' : s === '용사' ? 'fine' : 'plain';
 }
 function registerTitles() {
-  for (const t of A.progress().titles2 || []) { const l = seasonTitleLook(t); if (l && !TITLE_FX[t]) TITLE_FX[t] = { look: l, from: '무한장 시즌 보상', fx: {} }; }
+  for (const t of A.progress().titles2 || []) { const l = seasonTitleLook(t); if (l && !TITLE_FX[t]) TITLE_FX[t] = { look: l, from: '무한장 시즌 보상', fx: { muhan: 0.02, gold: 0.02 } }; }
 }
 function giveTitle(t, look, from) {
   const pr = A.progress();
-  if (!TITLE_FX[t]) TITLE_FX[t] = { look, from, fx: {} };
+  if (!TITLE_FX[t]) TITLE_FX[t] = { look, from, fx: { muhan: 0.02, gold: 0.02 } }; // (2026-12-14: 시즌 칭호에 효과가 없었다)
   pr.titles2 = pr.titles2 || [];
   if (!pr.titles2.includes(t)) pr.titles2.push(t);
 }
