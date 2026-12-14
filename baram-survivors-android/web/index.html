@@ -975,11 +975,19 @@
   /* 큰 소식 (연출 점검 2026-12-14): 연속 처치·현상금·쓰러짐·페이즈처럼 판을 바꾸는 순간만. 작은 소식 줄(#banner)과 모양부터 다르게 */
   #herald { position: fixed; top: 68%; left: calc((100% - var(--side, 0px)) / 2); transform: translate(-50%, -50%); text-align: center;
       pointer-events: none; z-index: 5; white-space: nowrap; animation: herald-in .9s ease-out; }
+  /* (연출 점검 2차: 바탕이 없어 붉은 장판·불꽃 위에서 안 읽혔다. 연 원본 먹 붓 자국을 깐다) */
+  #herald::before { content: ''; position: absolute; left: 50%; top: 50%; width: calc(100% + 120px); min-width: 300px; height: 150%; transform: translate(-50%, -50%);
+      background: url(assets/hud/ui_ink_ff_04.png) center / 100% 100% no-repeat; opacity: .78; z-index: -1; }
+  #herald { isolation: isolate; padding: 6px 30px; }
   #herald b { display: block; font-size: 30px; font-weight: 900; letter-spacing: 2px; color: #ffd860;
       text-shadow: 0 0 6px #000, 0 0 14px #b07010, 2px 2px 0 #3a1a00; }
   #herald small { display: block; margin-top: 2px; font-size: 13px; font-weight: 700; color: #fff2c8; text-shadow: 0 0 4px #000, 1px 1px 0 #000; }
   #herald.red b { color: #ff5040; text-shadow: 0 0 6px #000, 0 0 14px #900, 2px 2px 0 #300; }
   #herald.blue b { color: #8fd0ff; text-shadow: 0 0 6px #000, 0 0 14px #1060c0, 2px 2px 0 #002040; }
+  #herald.zone { top: 30%; }
+  #herald.zone::before { background-image: url(assets/hud/ui_Muhan_regult_ink_2.png); opacity: .92; }
+  #herald.zone b { color: #1a1208; text-shadow: 0 0 2px #fff8e0; letter-spacing: 6px; }
+  #herald.zone small { color: #3a2a14; text-shadow: none; }
   #herald.purple b { color: #e0a0ff; text-shadow: 0 0 6px #000, 0 0 14px #7020c0, 2px 2px 0 #200040; }
   @keyframes herald-in { 0% { transform: translate(-50%, -50%) scale(2.2); opacity: 0; } 18% { transform: translate(-50%, -50%) scale(.92); opacity: 1; }
       28% { transform: translate(-50%, -50%) scale(1.04); } 40%, 100% { transform: translate(-50%, -50%) scale(1); } }
@@ -987,7 +995,7 @@
   body.finalmin::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 3; box-shadow: inset 0 0 36px 6px rgba(255, 190, 40, .55);
       animation: finalmin 1.1s ease-in-out infinite alternate; }
   @keyframes finalmin { from { opacity: .35; } to { opacity: 1; } }
-  body.heraldbig #banner { visibility: hidden; }
+  body.heraldbig #banner, body.heraldbig #dialog { visibility: hidden; }
 body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter .25s; }
   #banner { position: fixed; top: max(24%, 100px); left: calc((100% - var(--side)) / 2); transform: translateX(-50%); padding: 3px 14px;
       font-weight: 700; color: #ffe070; background: rgba(30, 16, 8, .9); border: 1px solid var(--frame-hi);

@@ -1314,7 +1314,7 @@ export const War = {
     const before = Math.ceil(W.countdown - 1);
     W.countdown -= dt;
     const now = Math.ceil(W.countdown - 1);
-    if (now !== before && now >= 0) A.audio().play(now === 0 ? 'levelup' : 'click');
+    if (now !== before && now >= 0) A.audio().play(now === 0 ? 'enter' : 'click');
     if (W.countdown > 1) fidget(W, dt);
     return W.countdown > 1;
   },
@@ -3653,9 +3653,12 @@ function kill(W, f, killer) {
     const mk = W.heroMk = (W.heroMk || []).filter(t => G.t - t < 4);
     mk.push(G.t);
     const n = mk.length;
-    if (n >= 2) A.herald(n >= 5 ? '일기당천!' : ['', '', '쌍살!', '삼연살!', '사연살!'][n], n >= 3 ? `${n}명을 4초 만에` : '', 'gold', { pri: n, vox: n, shake: 0.1 + 0.05 * Math.min(4, n), ms: 1600 });
-    // (연출 점검 2026-12-14: 사람을 잡아도 소리가 없었다. 무한장 KO 소리를 쟁·대항전 처치에도, 그리고 짧은 멈춤)
-    else if (A.audio && G.t - (W.koSnd || -9) > 0.4) { W.koSnd = G.t; A.audio().play('win'); }
+    // (연출 점검 2차 2026-12-14: 한 판에 큰 알림 60번, 그중 쌍살이 절반이라 값이 떨어졌다. 큰 알림은 삼연살부터, 같은 이름은 8초에 한 번.
+    //  쌍살은 처치 목소리만. 처치 하나는 승리 징글(win) 대신 치명타 소리: 진짜 승리에만 승리 소리가 나게)
+    const mkName = n >= 5 ? '일기당천!' : ['', '', '쌍살!', '삼연살!', '사연살!'][n], hk = W.mkHeraldT || (W.mkHeraldT = {});
+    if (n >= 3 && G.t - (hk[mkName] ?? -99) >= 8) { hk[mkName] = G.t; A.herald(mkName, `${n}명을 4초 만에`, 'gold', { pri: n, vox: n, shake: 0.1 + 0.05 * Math.min(4, n), ms: 1600 }); }
+    else if (n >= 2 && A.audio) A.audio().play('combo', null, Math.min(8, n));
+    else if (A.audio && G.t - (W.koSnd || -9) > 0.4) { W.koSnd = G.t; A.audio().play('crit'); }
     if (A.hitStop) A.hitStop(n >= 2 ? 0.08 : 0.05, 'warKill');
   }
   if (f.cmdr) {
@@ -3973,7 +3976,7 @@ function pkStreakSay(W, b, n) {
   const h = W.hero, bountyNew = n === PK.bounty;
   if (b.hero) {
     const text = n >= 8 ? `${n}연속 처치! 학살 중입니다` : bountyNew ? `${n}연속 처치! 현상금이 걸렸습니다` : `${n}연속 처치!`;
-    if (n < 5) pkBanner(W, text, 3); // (큰 알림이 뜨는 것은 띠에 또 띄우지 않는다)
+    if (n > 3 && n < 5) pkBanner(W, text, 3); // (큰 알림이 뜨는 것은 띠에 또 띄우지 않는다. 3연속은 위젯과 채팅만)
     A.say(text, 'sys');
     if (n >= 5) A.herald(n >= 8 ? `${n}연속 처치, 학살` : `${n}연속 처치`, bountyNew ? '현상금이 걸렸다. 모두가 나를 노린다' : '', n >= 8 ? 'red' : 'gold', { pri: 4, snd: 'kill', shake: 0.12 });
     if (bountyNew) A.say('적들이 나를 노리기 시작합니다', 'warn');
@@ -4677,11 +4680,10 @@ function gateBreak(W, by, g) {
   const pt = G.party.indexOf(W.gate);
   if (pt >= 0) G.party.splice(pt, 1);
   credit(by, 'obj', 80);
-  A.banner('현무 성문이 무너졌다!');
+  A.herald('현무 성문 붕괴', `${W.teams[W.attacker].name} 문파가 성 안으로`, W.attacker === 0 ? 'blue' : 'red', { pri: 8, snd: 'blast', shake: 0.3, ms: 2600 });
   moment(W, `현무 성문 붕괴${by === W.hero ? ' (내 일격)' : !by && W.ram ? ' (충차)' : ''}`, W.attacker, { hero: by === W.hero, big: true, kind: 'gate' });
   A.say(`${by ? by.name + '의 일격' : '충차의 마지막 일격'}에 성문이 무너졌습니다! ${W.teams[W.attacker].name} 문파가 성 안으로 들어갑니다.`, W.attacker === 0 ? 'sys' : 'warn');
   if (A.M().fx.h_kill) A.addFx('h_kill', W.gate.x, W.gate.y - 40, { scale: 2 });
-  A.audio().play('kill');
   G.shake = 0.4;
   orders(W, 0, true);
   orders(W, 1, true);
@@ -8141,7 +8143,10 @@ function finish(W, win, why) {
   G.over = true;
   document.getElementById('levelup').hidden = true;
   G.choosing = false;
-  A.audio().play(won ? 'levelup' : 'lose');
+  A.audio().play(won ? 'win' : 'lose');
+  // (연출 점검 2차: 결과창이 뜨기 전 1.4초가 조용했다. 그 자리에서 결판을 크게)
+  A.herald(won ? '승리' : place === 2 ? '2위' : '패배', why, won ? 'gold' : place === 2 ? 'blue' : 'red', { pri: 10, ms: 1500, end: true });
+  if (!won) A.dimFall(1400);
   A.say(`${W.def.name} ${won ? '승리' : '패배'}! ${why}${place ? `. 우리 문파 ${place}위` : ''}`, won ? 'sys' : 'warn');
   endTalk(W, won ? '@war.win' : '@war.lose');
   setTimeout(() => showResult(W), 1400);
@@ -10214,7 +10219,8 @@ function bossEnter(W) {
   G.shake = 0.6;
   const held = W.teamIds.filter(t => W.sealN[t]).map(t => `${W.teams[t].name} ${W.sealN[t]}`).join(', ');
   A.say(`봉인이 풀렸습니다! ${G.boss.name}${particle(G.boss.name, '이')} 깨어났습니다.${held ? ` 봉인석 해제권: ${held} (30초간 보스 피해 +15%씩)` : ''}`, 'warn');
-  A.banner(`${G.boss.name} 각성!`);
+  A.herald(`${G.boss.name} 각성`, held ? `봉인석 해제권: ${held}` : '봉인이 풀렸다', 'purple', { pri: 8, shake: 0.3, ms: 2600 });
+  if (A.audio) A.audio().bgm(W.wb ? 'bgm_boss03_48' : 'BGM_Raid_Hell_3rdBoss');
   for (const t of W.teamIds) jaengPlan(W, t, true);
 }
 
@@ -10228,7 +10234,7 @@ function bossFlee(W, b) {
   G.marks.length = 0;
   G.blast = null;
   A.say(`${G.boss.name}${particle(G.boss.name, '이')} 달아났습니다… 보스 상자는 없습니다.`, 'warn');
-  A.banner(`${G.boss.name} 도주`);
+  A.herald(`${G.boss.name} 도주`, '아무도 막타를 넣지 못했다', 'purple', { pri: 8, snd: 'boss', ms: 2400 });
   jaengEnd(W, '보스 도주');
 }
 
@@ -10266,10 +10272,11 @@ function bossDown(W, e, team) {
   G.slowmo = 1.2;
   G.shake = 0.8;
   if (W.wb) wbSay(W, e, '크윽… 이 재앙이 끝이 아니다…', true); else A.bossSay('death');
-  A.audio().play('kill');
+  if (A.hitStop) A.hitStop(0.15, 'bossKill');
+  A.audio().play('boss_dead');
   const who = team >= 0 ? W.teams[team].name : '?';
   W.feed.push({ t: G.t, a: who + ' 문파', at: team, b: G.boss.name, bt: -1, big: true, gold: true });
-  A.banner(`${who} 문파 막타! ${G.boss.name} 처치`);
+  A.herald(`${G.boss.name} 처치`, `${who} 문파 막타`, team === 0 ? 'gold' : 'red', { pri: 9, shake: 0.35, ms: 2600 });
   A.say(`${who} 문파가 ${G.boss.name}에게 마지막 일격을 넣었습니다! (+${JAENG.pts.last})`, team === 0 ? 'sys' : 'warn');
   // The rest of the field falls with it.
   for (const o of G.enemies.slice()) if (!o.war && o.hp > 0) { o.hp = 0; mobDown(o); }
@@ -10583,7 +10590,7 @@ function wbEvent(W, e, ev) {
       G.marks.length = 0;
       G.blast = null;
       W.blastPlan = null;
-      A.herald(`${ev.name} 등장`, `${WB_PHASES[ev.from].name} 쓰러짐`, 'purple', { pri: 5, snd: 'boss', shake: 0.3 });
+      A.herald(`${ev.name} 등장`, `${WB_PHASES[ev.from].name} 쓰러짐`, 'purple', { pri: 8, shake: 0.3 });
       W.feed.push({ t: G.t, a: WB_PHASES[ev.from].name, at: -1, b: `${ev.name}${particle(ev.name, '으로')}`, bt: -1, big: true, gold: true });
       jaengCall(W, 0, 'wbPhase', ['모습 바뀐다! 무적이에요 잠깐 빠져요', '다음 모습 나온다! 자리 잡아요', '보스 변신! 딜 멈춰요']);
     } else A.banner(ev.banner);
@@ -11030,7 +11037,9 @@ function finishJaeng(W, win, why) {
   G.over = true;
   document.getElementById('levelup').hidden = true;
   G.choosing = false;
-  A.audio().play(place === 0 ? 'levelup' : 'lose');
+  A.audio().play(place === 0 ? 'win' : place === 1 ? 'quest' : 'lose');
+  A.herald(place === 0 ? '1위' : `${place + 1}위`, `${W.teams[win].name} 문파 1위, ${why}`, place === 0 ? 'gold' : place === 1 ? 'blue' : 'red', { pri: 10, ms: 1500, end: true });
+  if (place === 2) A.dimFall(1400);
   A.say(`쟁 종료! ${W.teams[win].name} 문파 1위 (${why}). 우리 문파 ${place + 1}위`, place === 0 ? 'sys' : 'warn');
   endTalk(W, place === 0 ? '@war.win' : '@war.lose');
   setTimeout(() => showResult(W), 1400);
@@ -11588,11 +11597,10 @@ function grandGateBreak(W, by, g, quiet = false) {
   W.stat.gates.push({ name: g.name, t: Math.round(W.t), team, hero: by === W.hero, open: quiet });
   if (quiet) return;
   const who = team >= 0 ? `${W.teams[team].name} 문파` : '';
-  A.banner(`${g.name} 수문 돌파!`);
+  A.herald(`${g.name} 수문 돌파`, who ? `${who}${particle(who, '가')} 정전 안으로` : '', team === 0 ? 'blue' : 'red', { pri: 8, snd: 'blast', shake: 0.3, ms: 2400 });
   moment(W, `${who ? who + ', ' : ''}${g.name} 수문 돌파${by === W.hero ? ' (내 일격)' : ''}`, team, { hero: by === W.hero, big: true, kind: 'gate' });
   A.say(`${by ? by.name + '의 일격에 ' : ''}${g.name}${particle(g.name, '이')} 무너졌습니다!${who ? ` ${who}${particle(who, '가')} 정전 안으로 들어갑니다.` : ''}`, team === 0 ? 'sys' : 'warn');
   if (A.M().fx.h_kill) A.addFx('h_kill', g.x, g.y - 40, { scale: 1.6 });
-  A.audio().play('kill');
   if (hypot(G.player.tx - g.tx, G.player.ty - g.ty) < 14) G.shake = 0.35;
   if (first) {
     // 수문 연쇄 개방: the others give way GRAND.allOpen s after the first, and the treasure wakes then, at the spot farthest
@@ -14039,10 +14047,10 @@ function ramTick(W, dt) {
   if (r.hp <= 0) {
     r.state = 'wait'; r.at = W.t + Math.round(50 / r.k); r.i = 0; r.downs++; ramPos(W);
     A.say(`${W.teams[def].name} 문파가 충차를 불태웠습니다! (${Math.round(50 / r.k)}초 뒤 다시)`, def === 0 ? 'sys' : 'warn');
-    if (def === 0) A.banner('충차 파괴!');
+    A.herald('충차 파괴', `${W.teams[def].name} 문파가 불태웠다`, def === 0 ? 'blue' : 'red', { pri: 7, ms: 2200 });
     moment(W, `${W.teams[def].name}, 충차 파괴${heroDef ? ' (내가 앞장)' : ''}`, def, { hero: !!heroDef, kind: 'ramDown', big: true });
     if (A.M().fx.h_kill) A.addFx('h_kill', r.x, r.y - 30, { scale: 1.2 });
-    A.audio().play('kill');
+    A.audio().play('blast');
     return;
   }
   r.moving = false;

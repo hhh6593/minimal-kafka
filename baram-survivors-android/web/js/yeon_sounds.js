@@ -131,6 +131,12 @@ export const YEON_SOUNDS = {
  "party_guard": "fx_skill_130301",
  "mon_dead": "sfx_unit_dead_grass1",
  "boss_dead": "SFX_Boss_Bango_Die",
+ "blast": "SFX_Common_Explosion_2",
+ "rez": "sfx_ui_resurrection_normal",
+ "shatter": "SFX_Common_Ice_Break_L_1",
+ "whoosh": "SFX_Common_Ice_Whoosh_1",
+ "flip": "SFX_Common_Cloth_Whoosh_3",
+ "thud": "SFX_Fight_BodyCheck",
  "combo": [
   "SFX_VOX_UI_KillLog_1",
   "SFX_VOX_UI_KillLog_2",

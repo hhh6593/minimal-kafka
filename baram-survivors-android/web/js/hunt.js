@@ -723,6 +723,7 @@ function champs(n = 1, aff = null) {
     for (let i = 0; i < 3; i++) { const e = A.addEnemy(m, 'champ', { name: '정예', scale: 1.15 }, pack); if (e) { affix(e, a); affix(e, a2); named = e.name; } }
   }
   A.say(`${named || '정예'} 무리가 나타났습니다!`, 'warn');
+  if (A.audio()) A.audio().play('thud'); // (정예 등장이 무음이었다)
   if (Math.random() < 0.6) A.emote('surprise');
   note('champ');
   return pack;
@@ -734,6 +735,7 @@ function leader() {
   for (let i = 0; i < 3; i++) A.addEnemy(A.pickMonster(), 'minion');
   A.say(`${josa(G.mini.name, '이')} 나타났습니다!`, 'warn');
   A.banner(`${G.mini.name} 등장`);
+  if (A.audio()) A.audio().play('thud');
   note('mini');
   return true;
 }
@@ -744,7 +746,6 @@ function beats(dt) {
   const G = A.G(), H = G.hunt, t = G.t;
   if (!H.intro && t >= PACE.introAt) {
     H.intro = true;
-    A.banner(`${G.stage.name}: ${G.stage.intro || ''}`.slice(0, 40));
     A.huntEvent(Math.random() < 0.5 ? 'march' : 'ring');
     note('intro');
   }
@@ -1064,8 +1065,9 @@ function callBoss() {
   G.pace.boss = H.boss;
   note('boss');
   const au = A.audio();
-  if (au) { au.play('boss'); au.bgm('boss'); }
-  G.shake = 0.6;
+  if (au) au.bgm('boss');
+  // (연출 점검 2차: 보스 등장이 작은 띠 하나였다. 흔들림을 줄인 자리를 큰 알림과 소리로)
+  A.herald(G.boss.name, '붉은 칸을 피하라', 'purple', { pri: 7, snd: 'boss', shake: 0.3, ms: 2400 });
   A.say(`${josa(G.boss.name, '이')} 나타났습니다! 붉은 칸을 피하세요.`, 'warn');
   A.emote(Math.random() < 0.5 ? 'ready' : 'popcorn');
 }
@@ -1169,7 +1171,8 @@ function groggy(e, sec = PACE.groggy.stun) {
   e.stun = Math.max(e.stun || 0, sec);
   G.slowmo = Math.max(G.slowmo || 0, 0.25);
   G.shake = Math.max(G.shake, 0.35);
-  A.banner(`${G.boss.name} 그로기!`);
+  A.herald(`${G.boss.name} 그로기`, `${Math.round(sec)}초 동안 몰아쳐라`, 'gold', { pri: 6, snd: 'thud', ms: 1800 });
+  if (A.hitStop) A.hitStop(0.1, 'groggy');
   A.floatText(e.x, e.y - e.m.h * e.scale - 20, '그로기!', '#ffd84a', true);
   note('groggy');
 }

@@ -139,7 +139,11 @@ export function initMhSeason(api) {
   #mhs-vs .mhs-vs-b { display: flex; align-items: center; gap: 10px; }
   #mhs-vs .mhs-vs-b > i { font: 700 22px G11, monospace; color: #ff6a3a; text-shadow: 0 0 8px #ff3a1a; font-style: normal; }
   #mhs-vs .mhs-vs-s span.bd { color: #ffb070; }
-  #mhs-vs .mhs-vs-s { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
+  #mhs-vs .mhs-vs-b > i img { width: 44px; height: 44px; display: block; filter: drop-shadow(0 0 6px #ff3a1a); animation: mhsVsHan .5s .15s ease-out backwards; }
+  @keyframes mhsVsHan { from { transform: scale(2.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  #mhs-vs .mhs-vs-s .flag { position: absolute; top: -4px; width: 26px; height: 33px; opacity: .9; }
+  #mhs-vs .mhs-vs-s.me .flag { left: 4px; } #mhs-vs .mhs-vs-s:not(.me) .flag { right: 4px; }
+  #mhs-vs .mhs-vs-s { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
   #mhs-vs .mhs-vs-s b { font-size: 14px; color: #ffe6a8; white-space: nowrap; }
   #mhs-vs .mhs-vs-s.me b { color: #ffd860; }
   #mhs-vs .mhs-vs-s em { font-style: normal; color: #ff9a6a; }
@@ -575,10 +579,10 @@ function vsCard(D, G) {
   if (old) old.remove();
   const I = D.intro;
   if (!I) return;
-  const side = (x, me) => `<div class="mhs-vs-s${me ? ' me' : ''}"><b>${x.name}</b><span>${x.cls}</span><span>전투력 ${x.cp.toLocaleString()}</span>${x.tier ? `<span>${x.tier}</span>` : ''}${x.build ? `<span class="bd">${x.build} 세팅</span>` : ''}${x.tag ? `<em>${x.tag}</em>` : ''}${x.rec ? `<small>${x.rec}</small>` : ''}</div>`;
+  const side = (x, me) => `<div class="mhs-vs-s${me ? ' me' : ''}"><img class="flag" src="assets/hud/ui_tag_${me ? 'blue' : 'red'}_team.png" alt=""><b>${x.name}</b><span>${x.cls}</span><span>전투력 ${x.cp.toLocaleString()}</span>${x.tier ? `<span>${x.tier}</span>` : ''}${x.build ? `<span class="bd">${x.build} 세팅</span>` : ''}${x.tag ? `<em>${x.tag}</em>` : ''}${x.rec ? `<small>${x.rec}</small>` : ''}</div>`;
   const el = document.createElement('div');
   el.id = 'mhs-vs';
-  el.innerHTML = `<div class="mhs-vs-h">${duelTitle(D)} ${D.label}</div><div class="mhs-vs-b">${side(I.me, true)}<i>VS</i>${side(I.foe, false)}</div>`;
+  el.innerHTML = `<div class="mhs-vs-h">${duelTitle(D)} ${D.label}</div><div class="mhs-vs-b">${side(I.me, true)}<i><img src="assets/hud/ui_vs.png" alt="對"></i>${side(I.foe, false)}</div>`;
   document.body.append(el);
   setTimeout(() => el.classList.add('out'), 2100);
   setTimeout(() => el.remove(), 2600);
@@ -606,15 +610,16 @@ export const MhsDuel = {
     const D = W.duel, f = duelFoe(W);
     // (심판: 서로 인사, 종, 판정)
     if (!D.bow && W.t >= 0.9) { D.bow = 1; refSay(W, G, '두 사람 앞으로. 서로 예를 갖추고!'); }
-    if (!D.go && !G.dead && W.t >= 2.6) { D.go = 1; D.goT = W.t; join(true); if (f) { f.target = W.hero; f.retargetT = G.t + 99; } W.mhEvt = { k: 'bell', t: G.t }; A.banner('시작!'); refSay(W, G, '시작!'); }
+    if (!D.go && !G.dead && W.t >= 2.6) { D.go = 1; D.goT = W.t; join(true); if (f) { f.target = W.hero; f.retargetT = G.t + 99; } W.mhEvt = { k: 'bell', t: G.t }; A.herald('시작', `${G.cls.name} 대 ${D.name}`, 'gold', { pri: 6, snd: 'swing', ms: 1200 }); refSay(W, G, '시작!'); }
     if (!D.res && D.go) D.left = Math.max(0, DUEL_AI.time - (W.t - D.goT));
     if (!D.res && D.go && f && !f.dead && !G.dead) {
-      if (D.left <= DUEL_AI.warn && !D.warned) { D.warned = 1; A.banner(`${DUEL_AI.warn}초 남았습니다`); refSay(W, G, `${DUEL_AI.warn}초!`); W.mhEvt = { k: 'time', t: G.t }; }
+      if (D.left <= DUEL_AI.warn && !D.warned) { D.warned = 1; A.herald(`${DUEL_AI.warn}초`, '판정이 다가온다', 'red', { pri: 4, ms: 1300 }); refSay(W, G, `${DUEL_AI.warn}초!`); W.mhEvt = { k: 'time', t: G.t }; }
       if (D.left <= 0) { // (시간: 남은 체력 비율이 높은 쪽이 이긴다. 같으면 도전한 쪽)
         const k = f.hp / f.maxHp, hk = G.player.hp / Math.max(1, G.player.maxHp), won = hk >= k, pct = x => `${Math.round(x * 100)}%`;
         D.res = won ? 'win' : 'lose'; D.dec = 1; D.endT = G.t + 3;
         f.target = null; f.retargetT = G.t + 99; f.dest = null; W.joined = false;
-        A.banner(won ? '판정승!' : '판정패');
+        A.herald(won ? '판정승' : '판정패', `남은 체력 ${pct(hk)} 대 ${pct(k)}`, won ? 'gold' : 'red', { pri: 9, ms: 2200 });
+        if (!won) A.dimFall(1400);
         refSay(W, G, `시간! 판정으로 ${won ? G.cls.name : D.name} 승!`);
         W.mhEvt = { k: 'dec', t: G.t, a: won ? 'me' : 'foe' };
         W.mhCheerT = G.t + 0.3;
@@ -624,7 +629,7 @@ export const MhsDuel = {
       }
     }
     if (!D.res && D.go) {
-      if (!f || f.dead) { D.kind !== 'spar' && duelEdgeAfter(G.cls.id, true, G.player.hp / Math.max(1, G.player.maxHp)); D.res = 'win'; D.endT = G.t + 2.6; A.banner('승리!'); W.mhEvt = { k: 'ko', t: G.t }; refSay(W, G, `그만! ${G.cls.name} 승!`); }
+      if (!f || f.dead) { D.kind !== 'spar' && duelEdgeAfter(G.cls.id, true, G.player.hp / Math.max(1, G.player.maxHp)); D.res = 'win'; D.endT = G.t + 2.6; A.herald('승리', `${D.name} 쓰러짐`, 'gold', { pri: 9, ms: 2200 }); W.mhEvt = { k: 'ko', t: G.t }; refSay(W, G, `그만! ${G.cls.name} 승!`); }
       else {
         const k = f.hp / f.maxHp, hk = G.player.hp / Math.max(1, G.player.maxHp);
         if (k < DUEL_AI.potAt && D.pots > 0 && G.t > (D.potT || 0)) { // (물약: 숨 돌릴 틈에 한 모금)
@@ -660,7 +665,8 @@ export const MhsDuel = {
     refSay(W, G, `그만! ${D.name} 승!`);
     W.mhEvt = { k: 'down', t: G.t };
     W.mhCheerT = G.t + 0.3;
-    A.banner('패배');
+    A.herald('패배', `${D.name} 승`, 'red', { pri: 9, ms: 2200 });
+    A.dimFall(1600);
     A.say(`${duelTitle(D)} ${D.label}: ${D.name}님에게 졌습니다. 잠시 뒤 로비로 돌아갑니다.`, 'warn');
   },
   hud(W, G) {

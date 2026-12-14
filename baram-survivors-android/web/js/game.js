@@ -2287,6 +2287,8 @@ function startRun(cls, stage, training = false) {
   $('#vert').innerHTML = '';
   say(`${stage.name}에 들어왔습니다.`, 'sys');
   say(stage.intro);
+  // 지명 카드 (연출 점검 2차): 어디에 들어왔는지가 6초 뒤 작은 띠로만 나왔다. 연의 지역명처럼 흰 붓 위에 크게
+  if (!G.war && !stage.raid && !stage.war) later(0.5, () => { if (!G.war && !G.training) herald(stage.name, (stage.intro || '').length <= 26 ? stage.intro || '' : '', 'zone', { pri: 6, ms: 2600 }); });
   if (G.meal) say(`주막에서 먹은 ${G.meal.name}: 이번 사냥 ${G.meal.desc}`, 'sys');
   if (G.affix) say(`이번 주의 땅, ${G.affix.name}: ${G.affix.desc}`, 'warn');
   if (G.catchup) say(`선배의 가르침: 다른 직업보다 승급이 뒤처져 주는 피해 +25%, 받는 피해 -15% (두 단계 안으로 따라잡을 때까지)`, 'sys');
@@ -6745,7 +6747,7 @@ function forgeRun(ent, raw) {
         msg.textContent = kind === 'promo' ? `승급 성공: ${out.name}` : `강화 성공: ★${out.from} → ★${out.to}`;
         forgeLast = { t: 'ok', text: kind === 'promo' ? `승급 성공: ${out.name}` : `강화 성공: ${out.name} ★${out.from} → ★${out.to}` };
       }
-      forgeSound(big ? 'promote' : 'chest');
+      forgeSound(big ? 'promote' : 'skillup');
       if (kind === 'promo') forgeLater(120, () => forgeSound('levelup'));
       forgeSprite('h_levelup', { scale: big ? 1.6 : 1.2, dy: -10 });
       forgeSprite('131', { scale: 2.2 });
@@ -6757,7 +6759,7 @@ function forgeRun(ent, raw) {
       msg.textContent = rust ? `부식: ★${out.from} → ★${out.to}` : '손상: 재료만 사라졌습니다';
       forgeLast = { t: out.t, text: msg.textContent + `, ${out.name}` };
       if (rust) forgeLater(300, () => { star.textContent = '★' + out.to; star.classList.add('drop'); });
-      forgeSound('lose');
+      forgeSound('shatter'); // (연출 점검 2차: 강화 실패가 '유령이 됨'과 같은 소리였다. 연 원본 얼음 깨짐)
       forgeSprite(rust ? 'g_poison_purple' : 'k_ab_darkburst', { scale: rust ? 1.3 : 1, dy: rust ? 0 : 30 });
       if (!rust) forgeSprite('k_ab_smoke', { scale: 0.9, delay: 250, dy: 20 });
       forgeLater(1700, () => fx.classList.add('done'));
@@ -11039,6 +11041,7 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   const p = G.player;
   const HT = window.__hurtTrace; // test: where each blow went (난이도 분석)
   if (G.buffs.guard > G.t || p.inv > 0) { if (HT) HT.push(['inv', dmg, G.buffs.guard > G.t ? 'guard' : 'blink']); return; }
+  if (from) G.lastHurtBy = (from.m && from.m.name) || from.name || G.lastHurtBy; // (쓰러짐 알림의 '누구에게')
   // 회피 (data.js CLASSES evade, 도적 손질 2026-11-28): the quick one steps out of a monster's blow now and then — not a
   // red floor's, not a war's fighter
   // (+ 장비 성향 회피 — not on a drawn blow: G.teleHit, a mob's red or green tiles or a shot's drawn way, 재조정 4)
@@ -11657,7 +11660,7 @@ function feel() {
 }
 function hitStop(sec, why) {
   // (연출 점검 2026-12-14: 전쟁·레이드에서는 늘 꺼져 있어 사람을 잡아도 손맛이 없었다. 영웅의 처치(warKill)와 보스 막타(bossKill)만 허용)
-  if (!G || G.training || ((G.stage.raid || G.war) && why !== 'warKill' && why !== 'bossKill')) return false;
+  if (!G || G.training || ((G.stage.raid || G.war) && why !== 'warKill' && why !== 'bossKill' && why !== 'groggy')) return false;
   const f = feel();
   if (G.t - (G.hitstopAt ?? -9) < HITSTOP.gap) return false;
   if (f.hs + sec > HITSTOP.grace + HITSTOP.share * G.t) return false;
@@ -22073,7 +22076,7 @@ function muhanAiKo(wi, li) {
 MhS.initMhSeason({
   rec: muhanRec, board: muhanBoard, heroes: mhHeroes, bestRow: mhBestRow, opts: mrOpts, clsName: mhClsName, H: c => mhH(muhanRec(), c), setH: mhSetH,
   keyAdd: n => muhanKeyAdd(n), tierOf: muhanTierOf, TIERS: MUHAN_TIERS, week: muhanWeek, bump: () => { mhBoardV++; muhanHudShown = ''; }, boardV: () => mhBoardV,
-  say, banner, save: () => saveJson('bs_progress', progress), progress: () => progress, audio: () => audio, G: () => G, T: () => T, pic, emote, addFx,
+  say, banner, herald: (...a) => herald(...a), dimFall: ms => dimFall(ms), save: () => saveJson('bs_progress', progress), progress: () => progress, audio: () => audio, G: () => G, T: () => T, pic, emote, addFx,
   fxIds: () => FX, pick: muhanPick, heroCp: c => combatPower(CLASSES.find(x => x.id === c) || CLASSES[0]), eggCount: (k, n, set) => eggCount(k, n, set), HALL: MUHAN_HALL, PED: MH_PED, open: (w, t) => openMuhan(w, t), closeWin: () => { $('#mh-win').hidden = true; },
   grantChamp, champHas, champStar, champStarSet,
   startDuel: (cls, duel) => { if (!T || T.mhGoing) return; T.mhGoing = true;
@@ -26223,6 +26226,8 @@ function updatePickups(dt) {
   // 흡입 after a big kill (pullLoot): what lies within its reach flies in.
   const near = !pull && G.pullUntil > G.t ? G.pullReach || TILE * 7 : 0;
   for (const d of G.drops) {
+    // (연출 점검 2차: 장비가 떨어지는 순간이 조용했다. 연 원본 떨어짐 소리, 빛기둥 달린 귀한 것은 큰 소리로 한 번 더)
+    if (d.kind === 'gear' && !d.snd) { d.snd = 1; if (G.t - (G.dropSndT || -9) > 0.25) { G.dropSndT = G.t; audio.play('drop'); } if (d.beam) later(0.35, () => audio.play('quest')); }
     if (pull || (near && Math.abs(d.x - p.x) < near && Math.abs(d.y - p.y) < near)) {
       const dx = p.x - d.x, dy = p.y - 8 - d.y, l = hypot(dx, dy) || 1;
       d.v = (d.v || 120) + 1800 * dt;
@@ -26390,7 +26395,7 @@ function evolve() {
     s.lv = 1;
     s.timer = 0.2;
     G.shake = 0.4;
-    audio.play('levelup');
+    audio.play('skillup'); // (연출 점검 2차: 레벨업과 같은 소리였다. 연 원본 기술 강화음)
     shout(into.name);
     say(`${josa(from, '이', '가')} ${josa(into.name, '으로', '로')} 거듭났습니다!`, 'sys');
     banner(`${into.name} 각성!`);
@@ -26852,7 +26857,7 @@ function die() {
     G.buffs.guard = G.t + 3;
     say('성황령의 힘으로 다시 일어났습니다.', 'sys');
     addFx(FX.revive, 0, 2, { follow: true, anchor: 'bottom' });
-    audio.play('revive');
+    audio.play('rez');
     return;
   }
   if (G.cls.revive && !G.revived) {
@@ -26869,7 +26874,7 @@ function die() {
   p.hp = 0;
   // (연출 점검 2026-12-14: 붉은 연기가 화면을 덮어 쓰러지는 순간이 보이지 않았다. 잿빛 화면과 큰 알림)
   dimFall(1800);
-  herald('유령이 되었다', G.under && G.under.r < 1 ? `권장 전투력의 ${Math.round(G.under.r * 100)}%로 도전했다` : G.stage.name, 'red', { pri: 9, ms: 2400 });
+  herald('유령이 되었다', G.under && G.under.r < 0.9 ? `권장 전투력의 ${Math.round(G.under.r * 100)}%로 도전했다` : G.lastHurtBy ? `${G.lastHurtBy}에게 쓰러짐` : G.stage.name, 'red', { pri: 9, ms: 2400 });
   if (!G.training) eggCount('death');
   audio.play('lose');
   audio.stopBgm();
@@ -27073,7 +27078,7 @@ function showResults(title) {
   saveJson('bs_progress', progress);
   if (RW) {
     record();
-    audio.play(G.cleared ? 'levelup' : 'lose');
+    audio.play(G.cleared ? 'win' : 'lose');
     setTimeout(() => War.raidShow(), 900);
     return;
   }
@@ -27182,7 +27187,7 @@ function promote() {
     say(`${n + 1}차 승급! 이제 ${what}.`, 'sys');
     G.promoted = (G.promoted || []).concat(`${n + 1}차 승급: ${what}`);
     (G.promoCeremony = G.promoCeremony || []).push({ n: n + 1, cls: G.cls, ids: tierSpells.map(d => Object.keys(SKILLS).find(k => SKILLS[k] === d)) });
-    later(1.5, () => banner(`${G.cls.name} ${n + 1}차 승급!`));
+    later(1.5, () => herald(`${n + 1}차 승급`, G.cls.name, 'gold', { pri: 9, snd: 'promote', ms: 2600, end: true }));
   }
 }
 
@@ -27210,7 +27215,7 @@ function banner(text, urgent = false) {
 /** 큰 소식 (연출 점검 2026-12-14, 사용자 "개선했다는데 체감이 안 됨"): 모든 소식이 같은 모양의 작은 줄(#banner)이라 연속 처치도 거점 점령도
  *  같아 보였다. 판을 바꾸는 순간만 화면 가운데 크게, 색으로 갈래를 (gold 내 공, red 위험·쓰러짐, blue 아군, purple 보스). 더 큰 소식이 오면 덮는다. */
 function herald(title, sub = '', tone = 'gold', o = {}) {
-  if (SH || (G && G.over)) return;
+  if (SH || (G && G.over && !o.end)) return; // (o.end: 판의 결판, 결과창 직전)
   const h = $('#herald');
   if (!h) return;
   const now = performance.now(), pri = o.pri || 1;
@@ -29996,7 +30001,7 @@ function render(now) {
   }
   // 연속 처치: the count at the top right while a streak runs.
   const c = G.combo;
-  if (c.n >= 10 && G.t - c.t < 3) {
+  if (c.n >= 10 && G.t - c.t < 3 && !G.over) { // (결과창 뒤로 비쳐 보였다)
     const pop = Math.max(0, 1 - (G.t - c.pop) / 0.15), mark = Math.max(0, 1 - (G.t - (c.mark || -9)) / 0.6);
     // (it grows a step with each 기세 step, 10/40/100/200, as the kill sound climbs: killRate)
     const tier = c.n >= 200 ? 0.24 : c.n >= 100 ? 0.16 : c.n >= 40 ? 0.08 : 0;
@@ -32235,7 +32240,7 @@ const War = initWar({
 // 사냥 기믹 (hunt.js): the hunting grounds' own rules (design/hunt_overhaul.md).
 const Hunt = initHunt({
   G: () => G, settings: () => settings, progress: () => progress, saveSettings: () => saveJson('bs_settings', settings), audio: () => audio,
-  say, banner, herald, emote, josa, floatText, outline, lootFeed, addEnemy, pickMonster, floorCount, huntEvent, pactOn, PACTS, underHealK,
+  say, banner, herald, emote, josa, floatText, outline, lootFeed, addEnemy, pickMonster, floorCount, huntEvent, pactOn, PACTS, underHealK, hitStop: (a, b) => hitStop(a, b),
   raidPattern, raidWave, raidMarks, killEnemy, clearStage, promoOf, nextChoice, rollMats, dropGear, levelCap, MAX_PASSIVE_LEVEL, mobBal, bossMove, bossRoar, crowdN: () => (G && G.hunt && !G.endless ? BAL.crowd.n / Math.sqrt(mobBal().thick) : 1),
   M: () => M, images, pic, picDrop, occ, TILE, MELEE, free, bodiesAt, heroTile, dashFrom, stats, hurtEnemy, applyStatus, around, later, addFx, fxBudget,
   walled: (tx, ty) => !!(G.arena && !Hunt.open(tx, ty)),

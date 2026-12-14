@@ -415,7 +415,7 @@ function cast(s, b, def) {
   if (def.line) A.bossLine(def.line);
   b.windup = m.at;
   if (b.wb && def.anim) wbActAt(b, def.anim, def.then, t, m.at); // (「쟁」's world boss: the blow's own action, swung as it lands)
-  A.audio().play('boss');
+  A.audio().play('whoosh'); // (연출 점검 2차: 기믹마다 '보스 등장' 소리가 나서 정작 단계 전환이 묻혔다)
   hint(def);
   const k = def.t === 'zone' ? def.shape : def.t;
   const C = CALLS[k];
