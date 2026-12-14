@@ -328,6 +328,8 @@ let best = loadJson('bs_best', {});
 let cpKit = null; // (a kit being reckoned: cpOfKit)
 let progress = loadJson('bs_progress', { cleared: {} });
 globalThis.__heroNick = () => (progress && progress.heroName) || '';
+/** (4차 분석 #14) 나를 가리키는 시스템 줄의 이름: 지은 이름, 없으면 직업 이름. */
+const myName = cls => (progress && progress.heroName) || cls.name;
 // (말 다듬기 2026-12-05: 칭호 '패션 리더' → '장안의 멋쟁이'; a title is kept by its name.)
 for (const [o, n] of [['패션 리더', '장안의 멋쟁이']]) {
   if (progress.title === o) progress.title = n;
@@ -979,7 +981,7 @@ function stageMonsters(stage) {
   list = list.slice().sort((a, b) => a.area - b.area);
   let boss, mini;
   if (stage.boss) boss = { m: namedMonster(stage.boss), name: stage.boss.name, scale: stage.boss.scale || 1.4,
-    beast: stage.boss.beast && M.beast && M.beast[stage.boss.beast] ? stage.boss.beast : null };
+    beast: stage.boss.beast && M.beast && M.beast[stage.boss.beast] ? stage.boss.beast : null, tint: stage.boss.tint || null }; // (tint: 풍문의 땅 보스의 제 빛깔)
   if (stage.mini) mini = { m: namedMonster(stage.mini), name: stage.mini.name, scale: stage.mini.scale || 1.2 };
   // Grounds known only by their page: the biggest monsters lead.
   if (!boss) boss = { m: list[list.length - 1], name: stage.name + '의 주인', scale: 1.3 };
@@ -1530,8 +1532,21 @@ function abyssFound() {
   return QUERY.has('abyss') || !!progress.abyss;
 }
 function hiddenShown(s) {
+  if (s.collab) return collabFound(s);
   return !s.hidden || (s.cow ? QUERY.has('abyss') || !!progress.cowLevel : abyssFound());
 }
+/** 풍문의 땅·레이드 (data.js collab: {key, need}, 2026-12-14): 숨은 무기의 셈(eggCount)이 차면 보인다 (?collab: 늘). 레이드는 앞 레이드(after)를 이겨도. */
+function collabFound(s) {
+  const c = s.collab;
+  return !c || QUERY.has('collab') || ((progress.egg || {})[c.key] || 0) >= c.need || (!!s.raid && !!s.after && !!(progress.raids || {})[s.after]);
+}
+// 비밀세작의집 도우미의 귀띔에 함께 도는 풍문의 땅 이야기 (참인 것만)
+const COLLAB_HINTS = [
+  '"혈귀를 삼백 벤 자의 눈에는 서라벌 반달 모양 성에 해가 뜨지 않는 밤이 보인다 하오. 등불 곁에서 해 뜰 때까지 버티면 초승달 칼을 든 검귀가 내려온다지."',
+  '"늑대와 개의 무리를 오백 벤 자는 몰락의 숲 깊은 곳 신목 아래로 가는 길을 찾는다 하오. 부서진 구슬 조각을 줍다 보면 은빛 털의 견귀 대장이 나선다더군."',
+  '"저주받은 땅의 우두머리를 백 번 꺾은 자에게는 이계 폐허에 고인 저주가 보인다 하오. 그 땅에서 벤 것은 셈이 갑절이라지."',
+  '"여우굴의 꼬리 달린 것을 세 번 잡았거나 오타케마루를 꺾은 공대라면, 기묘한 숲의 봉인진이 깨진 것을 보게 될 거요. 신화로 이기면 붉은 구름 겉옷을 준다 하더이다."',
+];
 
 function unlocked(i) {
   // The first fourteen open one after another; an added ground when its own is conquered.
@@ -1595,6 +1610,7 @@ function buildStages() {
     if (!pickedStage.raid) pickedStage = RAIDS[0];
     map.innerHTML = '';
     for (const r of RAIDS) {
+      if (!collabFound(r)) continue; // (풍문의 레이드: 셈이 차기 전엔 목록에 없다)
       const b = document.createElement('button');
       b.className = 'raid' + (raidOpen(r) ? '' : ' locked') + (r === pickedStage ? ' on' : '');
       const done = (progress.raids || {})[r.id];
@@ -3256,7 +3272,8 @@ function fireSig(S, t) {
       addFx('k_v_l_annihil_l', p.x, p.y - 18, { ...o, scale: R * 2 / 241 * 0.7, rot: Math.PI, delay: 0.35 });
       for (let i = 0; i < 12; i++) { const q = ang + i * Math.PI / 6;
         addFx('k_cl_acumen', p.x + Math.cos(q) * R * 0.62, p.y + Math.sin(q) * R * 0.62 - 22, { ...o, scale: R * 0.75 / 110, rot: q + Math.PI / 2, tint: T_SUN, delay: 0.1 + i * 0.05 }); }
-      const dr = { ...o, until: 0.3, fadeOut: 0.12 }; // (가운데로 놓음: 연 그림의 꼭짓점은 그림 위쪽 바깥이라 발밑 아래로 처졌음)
+      // (2026-12-14 사용자 "요리이치랑 렌고쿠 ... 색상에 대한 차이가 하나도 없어보임": 용 머리가 렌고쿠 불꽃 용과 같은 주황이었음 — 진홍 쪽으로 물들인 붉은 해의 용)
+      const dr = { ...o, until: 0.3, fadeOut: 0.12, tint: 'hue-rotate(-16deg) saturate(1.45) contrast(1.1)' }; // (가운데로 놓음: 연 그림의 꼭짓점은 그림 위쪽 바깥이라 발밑 아래로 처졌음)
       [0, 1, 2].forEach(i => { const q = ang + i * 2.1;
         addFx('k_l_firedragon', p.x + Math.cos(q) * R * 0.55, p.y + Math.sin(q) * R * 0.45 - 40, { ...dr, scale: 1.35, flip: Math.cos(q) < 0, delay: 0.15 + i * 0.18 }); });
       addFx('k_l_firedragon', p.x, p.y - 60, { ...dr, scale: 2.2, until: 0.4, delay: 0.72 });
@@ -4256,6 +4273,7 @@ function dotHit(e, d, color) {
   e.shown = G.t;
   // (손맛 개편 2: in a hunt a plain one's ticking adds to the one number over the hero; an elite's shows small)
   if (settings.numbers && clearNums() && !e.kind) sumNumber(d);
+  else if (tidyNums()) tidyHit(e, d, false, true, e.y - e.m.h * e.scale - 4);
   else if (settings.numbers && G.texts.length < 70) G.texts.push({ x: e.x + rand(-6, 6), y: e.y - e.m.h * e.scale - 4, text: clearNums() ? shortNum(d) : hitNum(d), t: 0, num: true, dot: true, crit: false, color });
   if (e.hp <= 0) killEnemy(e);
 }
@@ -8738,6 +8756,7 @@ const BOSS_SIGNATURE = {
   raid_otake: { name: '삼명검 난무', seq: ['blades', 'iai', 'thunder'] }, // 백귀야행 (2026-12-09)
   raid_choou: { name: '만개한 정원', seq: ['roots', 'seeds', 'spines'] },
   raid_vasuki: { name: '할라할라', seq: ['venom', 'coil', 'venom'] }, // 천축 깊은 곳 (2026-12-09)
+  raid_gumiho: { name: '아홉 꼬리 난무', seq: ['tails', 'clones', 'tails'] }, // 풍문의 레이드 (2026-12-14)
 };
 function bossSignatureOf() {
   const s = BOSS_SIGNATURE[G.stage.id];
@@ -10354,7 +10373,7 @@ function addEnemy(m, kind = null, named = null, pack = 0, spot = null) {
   const af = G.affix;
   if (af) hp *= (af.hp || 1) * (kind === 'champ' || kind === 'mini' || kind === 'boss' ? af.eliteHp || 1 : 1); // 이번 주의 땅
   const e = {
-    m, hp, maxHp: hp, kind, pack, name: named && named.name, scale: named ? named.scale : 1, weak: 1, beast: named && named.beast,
+    m, hp, maxHp: hp, kind, pack, name: named && named.name, scale: named ? named.scale : 1, weak: 1, beast: named && named.beast, tint: (named && named.tint) || undefined,
     // Seconds per tile: small monsters scurry, big ones lumber.
     stepTime: kind ? 0.7 : 0.75 - 0.35 * (1 - rank) - Math.min(0.15, t / 2000),
     // Deeper grounds bite harder: +15% a step (흉가, the 7th, twice the first).
@@ -11503,7 +11522,8 @@ function hurtEnemy(e, dmg, push = null) {
   // deep in a streak); a companion's or a 격's blow on a plain one shows nothing; an elite's ordinary blow shows small, at most
   // one number every CLEAR_NUM.gap s for each (what landed meanwhile added in); a 치명타 or a heavy blow large, in short units.
   const heavy0 = dmg >= e.maxHp * 0.35;
-  if (clearNums() && !crit && !heavy0 && (!e.kind || G.allyHitting || G.procHitting)) {
+  if (tidyNums()) tidyHit(e, dmg, crit, G.allyHitting || G.procHitting, e.y - e.m.h * e.scale - 8);
+  else if (clearNums() && !crit && !heavy0 && (!e.kind || G.allyHitting || G.procHitting)) {
     if (settings.numbers && !e.kind && !G.allyHitting) sumNumber(dmg);
   } else if ((clearNums() || bossMerge(e)) && !crit && !heavy0 && settings.numbers && G.t - (e.numShownT ?? -9) < (bossMerge(e) ? 0.35 : CLEAR_NUM.gap)) {
     e.numAcc = (e.numAcc || 0) + dmg;
@@ -11590,7 +11610,8 @@ function allyStrike(e, dmg, shown) {
   e.hp -= dmg;
   e.flash = 0.12;
   e.shown = G.t;
-  if (shown && settings.numbers && G.texts.length < 40 && G.t - (e.allyNumT || -9) > (bossMerge(e) ? 0.5 : 0.12)) {
+  if (shown && tidyNums()) tidyHit(e, dmg, false, true, e.y - e.m.h * e.scale - 8);
+  else if (shown && settings.numbers && G.texts.length < 40 && G.t - (e.allyNumT || -9) > (bossMerge(e) ? 0.5 : 0.12)) {
     e.allyNumT = G.t;
     e.numN = G.t - (e.numT || -9) < 0.7 ? ((e.numN || 0) + 1) % 8 : 0;
     e.numT = G.t;
@@ -11809,6 +11830,36 @@ const CLEAR_NUM = { max: 9, gap: 0.3 };
 const DIM_FX = { ally: 0.55, after: 0.7, linger: 0.7 };
 function clearNums() {
   return !!G && !!G.hunt && !G.war && !G.stage.raid && !G.training;
+}
+// (4차 분석 #6: 쟁·대항전·레이드의 피해 숫자가 7자리로 16개씩 떠서 싸움을 덮었다) 거기서는 짧은 단위(1.2만), 같은 대상에
+// TIDY_NUM.win 초 안에 들어간 타격은 한 숫자로 더하고, 한꺼번에 뜨는 피해 숫자는 TIDY_NUM.max 개까지.
+const TIDY_NUM = { win: 0.45, max: 8 };
+function tidyNums() {
+  return !!G && !G.training && !!(G.war || (G.stage && G.stage.raid));
+}
+/** A blow's number in a war or a raid (tidyNums): added into the struck one's number while it is fresh, else a new one if room. */
+function tidyHit(e, dmg, crit, ally, y) {
+  if (!settings.numbers || !(dmg > 0)) return;
+  const n = e.tidyTx;
+  if (n && n.t < 1.1 && G.t - n.born < TIDY_NUM.win) {
+    n.v += dmg;
+    n.text = tidyNum(n.v);
+    if (crit && !n.crit) { n.crit = true; n.small = false; n.ally = false; n.color = '#ff3a2a'; }
+    if (n.t > 0.12) n.t = 0.12; // (더해지는 동안 살아 있게, 다시 튀지는 않게)
+    return;
+  }
+  let cnt = 0, low = null;
+  for (const t of G.texts) if (t.num && !t.heal && !t.mana && !t.sum && t.t < 0.9) { cnt++; if (!low || (t.v || 0) < (low.v || 0)) low = t; }
+  if (cnt >= TIDY_NUM.max) {
+    if (!crit && low && (low.v || 0) >= dmg) return;
+    if (low) { low.t = 9; G.texts.splice(G.texts.indexOf(low), 1); }
+  }
+  e.numN = G.t - (e.numT || -9) < 0.9 ? ((e.numN || 0) + 1) % 3 : 0;
+  e.numT = G.t;
+  const t = { x: e.x + rand(-3, 3), y: y - e.numN * 15, text: tidyNum(dmg), t: 0, born: G.t, num: true, v: dmg, crit: !!crit, small: !crit && !!ally, ally: !crit && !!ally,
+    color: crit ? '#ff3a2a' : '#d8d8d8' };
+  e.tidyTx = t;
+  G.texts.push(t);
 }
 function sumNumber(dmg) {
   const p = G.player, f = feel();
@@ -12182,7 +12233,10 @@ function meleeMark(e, look, crit) {
 }
 
 /** At most n of a kind of small flourish alive at once (each lives about 0.6 s). */
+// (4차 분석 덤: 속도 ×2, ×3이면 같은 1초에 두세 배의 타격 불꽃이 떠서 프레임이 무거웠다. 꾸밈뿐인 것은 속도만큼 덜어 실제 1초당 양을 ×1과 같게)
+const FX_LOW = new Set(['hit', 'slash', 'kill', 'shock', 'streak', 'mob', 'proc', 'gyway', 'pet', 'stword']);
 function fxBudget(kind, n) {
+  if (G.speedPick > 1 && FX_LOW.has(kind)) { const sp = huntSpeed(); if (sp > 1) n = Math.max(1, Math.floor(n / sp)); }
   const b = (G.fxBudget = G.fxBudget || {});
   const live = (b[kind] || []).filter(t => t > G.t);
   if (live.length >= n) { b[kind] = live; return false; }
@@ -12540,11 +12594,12 @@ function killEnemy(e) {
   st.kills++;
   st.stageKills[G.stage.id] = (st.stageKills[G.stage.id] || 0) + 1;
   if (!G.war && !G.training) {
-    for (const k of ['oni', 'boar', 'wolf']) if (EGG_STAGES[k].has(G.stage.id)) eggCount(k);
+    const eK = G.stage.eggK || 1; // (풍문의 땅: 그 셈이 두 배)
+    for (const k of ['oni', 'boar', 'wolf']) if (EGG_STAGES[k].has(G.stage.id)) eggCount(k, eK);
     if (G.cls.id === 'warrior' && (G.swordN = (G.swordN || 0) + 1) >= 25) { eggCount('sword', G.swordN); G.swordN = 0; } // (와도 이치몬지: 전사로 쓰러뜨린 수)
     if (G.cls.id === 'monk' && (G.fistN = (G.fistN || 0) + 1) >= 25) { eggCount('fist', G.fistN); G.fistN = 0; } // (아카자의 옷: 격투가로 쓰러뜨린 수, 25마다 셈)
     if (G.cls.id === 'rogue' && (G.shadowN = (G.shadowN || 0) + 1) >= 25) { eggCount('shadow', G.shadowN); G.shadowN = 0; } // (이타치의 쿠나이: 도적으로 쓰러뜨린 수)
-    if ((e.kind === 'boss' || e.kind === 'mini') && EGG_STAGES.curse.has(G.stage.id)) eggCount('curse');
+    if ((e.kind === 'boss' || e.kind === 'mini') && EGG_STAGES.curse.has(G.stage.id)) eggCount('curse', eK);
     if (e.kind === 'boss') eggCount('boss'); else if (e.kind === 'mini') eggCount('giant'); // (렌고쿠·시노부 / 리바이)
     if ((e.kind === 'boss' || e.kind === 'mini') && G.stage.id === 'fox') eggCount('tails'); // (아카츠키 망토·이타치 머리: 여우굴의 구미호·불구미호, 꼬리 달린 짐승 사냥. 사용자 2026-12-11: 새벽 플레이 조건은 어렵다)
   }
@@ -12729,6 +12784,16 @@ function clearStage() {
     // 사신수 무신의 헤어: the pair of the 신수 whose 성물's raid this is (costume.js MUSIN_HAIR).
     const mh = unlockMusinHair('사신수 레이드 승리');
     if (mh.length) later(3.6, () => banner(`코디 헤어: ${mh.join(', ')}`));
+    // 풍문의 레이드 (2026-12-14): 꼬리 셈(일반 1, 영웅 2, 신화 3)과 우두머리 셈, 신화를 처음 이기면 아카츠키 망토(이미 있으면 건너뜀)
+    if (G.stage.id === 'raid_gumiho') {
+      eggCount('tails', D.id === 'myth' ? 3 : D.id === 'hero' ? 2 : 1);
+      eggCount('boss');
+      const gl = (progress.eggLook = progress.eggLook || {}), ak = EGG_LOOKS.find(l => l.key === 'akatsuki');
+      if (D.id === 'myth' && ak && !gl.akatsuki && giveEggLook(ak)) {
+        gl.akatsuki = true;
+        later(4.2, () => { say(`숨은 코디 「${ak.name}」${particle(ak.name, '을')} 얻었습니다! (마을 코디에서 모든 직업이 입을 수 있음)`, 'warn'); banner(`숨은 코디: ${ak.name}`); });
+      }
+    }
   } else {
     progress.cleared[G.stage.id] = true;
     if (EGG_STAGES.reaper.has(G.stage.id)) eggCount('reaper');
@@ -12757,7 +12822,7 @@ function clearStage() {
   // wait on this one.
   const idx = STAGES.indexOf(G.stage);
   const opened = G.stage.raid ? [] : [...(idx >= 0 && idx < 13 && !STAGES[idx + 1].open ? [STAGES[idx + 1]] : []),
-    ...STAGES.filter(x => x.open === G.stage.id), ...RAIDS.filter(r => r.open === G.stage.id)];
+    ...STAGES.filter(x => x.open === G.stage.id && hiddenShown(x)), ...RAIDS.filter(r => r.open === G.stage.id && collabFound(r))];
   say(`${josa(G.stage.name, '을', '를')} 정복했습니다!`, 'sys');
   if (opened.length) say(`이제 ${opened.map(x => x.name).join(', ')}에 들어갈 수 있습니다.`);
   // (연출 점검 2026-12-14: 보스가 쓰러져도 띠 하나였다. 막타에 멈춤과 흔들림, 연 원본 보스 쓰러짐 소리와 큰 알림)
@@ -18394,7 +18459,7 @@ function toggleUltMode() {
 }
 function syncUltMode() {
   const b = $('#ult-mode');
-  if (b && G) b.textContent = ultMode(G.cls.id) === 'hunt' ? '사냥' : '보스';
+  if (b && G) b.textContent = ultMode(G.cls.id) === 'hunt' ? '필살: 사냥' : '필살: 보스'; // (4차 분석 #15: 쟁의 지휘 「보스」와 헷갈렸다)
 }
 
 /** Seconds until the 필살기 may be thrown again (at least 25 between two, whatever the mana). */
@@ -20550,7 +20615,7 @@ function townChat(n) {
       break;
     }
     case 'hidden': {
-      const hs = Object.values(HIDDEN_HINTS);
+      const hs = [...Object.values(HIDDEN_HINTS), ...COLLAB_HINTS];
       n.hk = ((n.hk ?? Math.floor(L * hs.length)) + 1) % hs.length;
       n.line = '쉿, 아무한테나 하는 얘기가 아니오.';
       say(`비밀세작의집 도우미의 귀띔: ${hs[n.hk]}`, 'sys');
@@ -20856,7 +20921,7 @@ function townWelcome() {
     if (due.length) { const m = due.shift(); saveJson('bs_progress', progress); storyCard(m, next); return; }
     if (T && T.cls && sideDue(T.cls.id)) { // (본진에서 고른다: 국내성 무림맹, 부여성 사도련 — 문을 지도에 표시)
       askSide.later.add(T.cls.id);
-      say(`${T.cls.name}${particle(T.cls.name, '이')} ${SIDE_AT}차 승급을 넘어 무림에 이름이 알려졌습니다. 국내성의 무림맹(정파)이나 부여성의 사도련(사파)을 찾아가 어느 쪽에 설지 고르세요. 4차부터 승급도 그 본진에서 받습니다.`, 'sys');
+      say(`${myName(T.cls)}${particle(myName(T.cls), '이')} ${SIDE_AT}차 승급을 넘어 무림에 이름이 알려졌습니다. 국내성의 무림맹(정파)이나 부여성의 사도련(사파)을 찾아가 어느 쪽에 설지 고르세요. 4차부터 승급도 그 본진에서 받습니다.`, 'sys');
       banner('정파와 사파, 본진을 찾아가세요');
       // (2026-12-12 사용자 "정사를 안 고른 캐릭이 이전 캐릭이 갔던 본진으로 강제 이동": 마을이 앞 캐릭의 본진 마을이면 그 본진 안으로
       //  끌려 들어갔다. 알림과 「본진」 메뉴만 두고 저절로 옮기지 않는다)
@@ -21038,17 +21103,52 @@ function mmFrame(id, r, mw, mh, fx, fy) {
   return { id, v, r, mw, mh, x0, y0, vw, vh, k, X: wx => r.x + (wx - x0) * k, Y: wy => r.y + (wy - y0) * k };
 }
 /** The map's small picture (bg: drawn of the whole map, any scale) in the window, inside a dark frame. */
-function mmBackDraw(T, bg, alpha = 0.9) {
+function mmBackDraw(T, bg, alpha = 0.9, g = ctx) {
   const { r } = T, d = r.d || 1, bs = bg.width / T.mw;
-  ctx.fillStyle = 'rgba(0,0,0,0.6)';
-  ctx.fillRect(r.x - 3 * d, r.y - 3 * d, r.w + 6 * d, r.h + 6 * d);
-  ctx.strokeStyle = 'rgb(201,162,74)';
-  ctx.lineWidth = d;
-  ctx.strokeRect(r.x - 2.5 * d, r.y - 2.5 * d, r.w + 5 * d, r.h + 5 * d);
-  ctx.globalAlpha = alpha;
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(bg, T.x0 * bs, T.y0 * bs, T.vw * bs, T.vh * bs, r.x, r.y, r.w, r.h);
-  ctx.globalAlpha = 1;
+  g.fillStyle = 'rgba(0,0,0,0.6)';
+  g.fillRect(r.x - 3 * d, r.y - 3 * d, r.w + 6 * d, r.h + 6 * d);
+  g.strokeStyle = 'rgb(201,162,74)';
+  g.lineWidth = d;
+  g.strokeRect(r.x - 2.5 * d, r.y - 2.5 * d, r.w + 5 * d, r.h + 5 * d);
+  g.globalAlpha = alpha;
+  g.imageSmoothingEnabled = true;
+  g.drawImage(bg, T.x0 * bs, T.y0 * bs, T.vw * bs, T.vh * bs, r.x, r.y, r.w, r.h);
+  g.globalAlpha = 1;
+}
+/**
+ * A minimap's slow part (its back, its frame, the crowd's dots, the names) kept in a picture of its own and painted again only
+ * when its key changes (the window on the map, the mode, the hero's tile …) or 1/8 s has gone: a frame draws that picture and,
+ * over it, what must move every frame (the screen's frame, the hero, a throbbing mark). The minimaps' dots and names were
+ * drawn every frame (the 사냥터's 161 dots and its clip, the town's thirty dots and their names: 160 ms in 7 s at a phone's speed).
+ * paint(g) draws in the canvas's own pixels (g is moved so), clipping as it likes; the main canvas's text and line state is
+ * carried over first, so it draws as it did on the canvas.
+ */
+const mmLayers = new Map();
+const MM_STATE = ['font', 'textAlign', 'textBaseline', 'direction', 'imageSmoothingEnabled', 'imageSmoothingQuality', 'lineJoin', 'lineCap', 'miterLimit', 'lineWidth', 'fillStyle', 'strokeStyle', 'globalAlpha', 'globalCompositeOperation', 'filter'];
+function mmLayer(id, x, y, w, h, key, paint, maxAge = 125) {
+  const ix = Math.floor(x) - 2, iy = Math.floor(y) - 2, iw = Math.ceil(x + w) + 2 - ix, ih = Math.ceil(y + h) + 2 - iy;
+  if (!(iw > 0 && ih > 0 && iw < 8192 && ih < 8192) || window.__mmDirect) { paint(ctx); return; } // (__mmDirect: the test's old way)
+  let L = mmLayers.get(id);
+  if (!L) { const c = document.createElement('canvas'); L = { c, g: c.getContext('2d'), key: null, at: -1e9 }; mmLayers.set(id, L); }
+  const now = performance.now(), k = key + '|' + ix + '|' + iy + '|' + iw + '|' + ih;
+  if (L.key !== k || now - L.at >= maxAge || now < L.at) {
+    const { c, g } = L;
+    if (c.width !== iw || c.height !== ih) { c.width = iw; c.height = ih; } else { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, iw, ih); }
+    g.save();
+    for (const p of MM_STATE) { try { if (p in g) g[p] = ctx[p]; } catch (e) { /* (a state this browser has not) */ } }
+    g.setTransform(1, 0, 0, 1, -ix, -iy);
+    try { paint(g); } finally { g.restore(); }
+    // (drawn as its bitmap once made: the canvas drawn into the frame was uploaded again at every draw. Till then the last
+    //  bitmap of the same key — the same place and size, a moment older — or, the key new, the canvas itself.)
+    if (L.key !== k && L.bm) { L.bm.close(); L.bm = null; }
+    L.key = k;
+    L.at = now;
+    if (window.createImageBitmap) {
+      const at = now;
+      createImageBitmap(c).then(bm => { if (L.key === k && L.at === at) { if (L.bm) L.bm.close(); L.bm = bm; L.bmAt = at; } else bm.close(); }).catch(() => {});
+    }
+  }
+  ctx.drawImage(L.bm || L.c, ix, iy);
 }
 /** The keys under the minimap (or its folded tab), drawn and kept for a touch. */
 function mmChrome(T, label = '') {
@@ -21258,30 +21358,38 @@ function drawTownMinimap() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (v.mode === 'fold') { mmFoldTab('town', canvas.width - 8 * d, 34 * d, true); ctx.restore(); return; }
   const yt = M.ui.ytown, big = v.mode === 'big', F = mmFrame('town', r, a.w, a.h, T.x, T.y);
-  mmBackDraw(F, im, 0.85);
+  const dot = (px, py, color, size, label, always = false, g = ctx) => {
+    const X = F.X(px), Y = F.Y(py);
+    g.fillStyle = '#000';
+    g.fillRect(X - size / 2 - d, Y - size / 2 - d, size + 2 * d, size + 2 * d);
+    g.fillStyle = color;
+    g.fillRect(X - size / 2, Y - size / 2, size, size);
+    if (label && (big || always)) {
+      // (the main canvas's too: outline's kept words are looked up by its font and alignment)
+      g.font = ctx.font = `${Math.round(8 * d)}px G7`;
+      g.textAlign = ctx.textAlign = 'center';
+      outline(label, X, Y - size, '#fff', g);
+    }
+  };
+  // The back, the places and the people: kept (mmLayer), painted again at 8 a second or as the window on the area moves.
+  mmLayer('town', r.x - 3 * d, r.y - 3 * d, r.w + 6 * d, r.h + 6 * d, `${T.town}|${T.area}|${v.mode}|${F.k}|${F.x0}|${F.y0}|${r.w}|${r.h}|${d}|${im.width}`, g => {
+    mmBackDraw(F, im, 0.85, g);
+    g.beginPath();
+    g.rect(r.x, r.y, r.w, r.h);
+    g.clip();
+    if (T.area === townHub()) {
+      for (const pt of townPortals()) dot(pt.x, pt.y, pt.tab === 'training' ? '#7aff8a' : '#ffb43a', 4 * d, pt.label, false, g);
+      for (const dr of townDoors()) if (dr.area === T.area) dot(dr.x, dr.y, '#7ad0ff', 3 * d, dr.label, false, g);
+    } else if (townExits()[T.area]) dot(townExits()[T.area].x, townExits()[T.area].y, '#7ad0ff', 3 * d, '밖으로', false, g);
+    for (const n of T.folk) if (n.id !== 'clerk') dot(n.x, n.y, '#ffe070', 3 * d, n.label, false, g);
+    // (관원: always marked and named, green; the town's pointed place (townMark) blinking over it)
+    const ck = T.folk.find(n => n.id === 'clerk');
+    if (ck) dot(ck.x, ck.y, '#6aff6a', 5 * d, '관원', true, g);
+  });
+  ctx.imageSmoothingEnabled = true; // (as mmBackDraw left it)
   ctx.beginPath();
   ctx.rect(r.x, r.y, r.w, r.h);
   ctx.clip();
-  const dot = (px, py, color, size, label, always = false) => {
-    const X = F.X(px), Y = F.Y(py);
-    ctx.fillStyle = '#000';
-    ctx.fillRect(X - size / 2 - d, Y - size / 2 - d, size + 2 * d, size + 2 * d);
-    ctx.fillStyle = color;
-    ctx.fillRect(X - size / 2, Y - size / 2, size, size);
-    if (label && (big || always)) {
-      ctx.font = `${Math.round(8 * d)}px G7`;
-      ctx.textAlign = 'center';
-      outline(label, X, Y - size, '#fff');
-    }
-  };
-  if (T.area === townHub()) {
-    for (const pt of townPortals()) dot(pt.x, pt.y, pt.tab === 'training' ? '#7aff8a' : '#ffb43a', 4 * d, pt.label);
-    for (const dr of townDoors()) if (dr.area === T.area) dot(dr.x, dr.y, '#7ad0ff', 3 * d, dr.label);
-  } else if (townExits()[T.area]) dot(townExits()[T.area].x, townExits()[T.area].y, '#7ad0ff', 3 * d, '밖으로');
-  for (const n of T.folk) if (n.id !== 'clerk') dot(n.x, n.y, '#ffe070', 3 * d, n.label);
-  // (관원: always marked and named, green; the town's pointed place (townMark) blinking over it)
-  const ck = T.folk.find(n => n.id === 'clerk');
-  if (ck) dot(ck.x, ck.y, '#6aff6a', 5 * d, '관원', true);
   if (T.mark && T.mark.area === T.area && (Math.floor(performance.now() / 300) % 2 === 0)) dot(T.mark.x, T.mark.y, '#ffffff', 6 * d, T.mark.label, true);
   // (the screen's window on the area, as the hunting ground's minimap shows it)
   if (T.camX !== undefined) {
@@ -23122,7 +23230,7 @@ function joinSide(c, k, after) {
   saveJson('bs_progress', progress);
   audio && audio.play('levelup');
   banner(`${cls.name}, ${S.name}에 들다`);
-  say(`${cls.name}${particle(cls.name, '이')} ${S.name}에 들었습니다. ${majorName(c, k)} 계열을 닦고, ${SIDE_RIDER[k].name}의 수법이 붙습니다. 4차부터 승급은 ${S.hall}에서 받습니다.`, 'sys');
+  say(`${myName(cls)}${particle(myName(cls), '이')} ${S.name}에 들었습니다. ${majorName(c, k)} 계열을 닦고, ${SIDE_RIDER[k].name}의 수법이 붙습니다. 4차부터 승급은 ${S.hall}에서 받습니다.`, 'sys');
   townSideName();
   if (after) after();
 }
@@ -23132,7 +23240,7 @@ function turnSide(c) {
   progress.side[c] = k === 'jung' ? 'sa' : 'jung';
   (progress.sideMerit = progress.sideMerit || {})[c] = Math.floor(sideMerit(c) * SIDE_TURN.keep);
   saveJson('bs_progress', progress);
-  say(`${cls.name}${particle(cls.name, '이')} ${other.name}로 전향했습니다. 공적이 절반으로 줄었습니다.`, 'sys');
+  say(`${myName(cls)}${particle(myName(cls), '이')} ${other.name}로 전향했습니다. 공적이 절반으로 줄었습니다.`, 'sys');
   banner(`${other.name}로 전향`);
   openSides.done = `${cls.name}${particle(cls.name, '이')} ${other.name}로 전향했습니다. 공적이 절반으로 줄었습니다`;
   audio && audio.play('chest');
@@ -24389,11 +24497,11 @@ function champStarSet(part, n) {
 window.__champ = part => (part ? grantChamp(part) : 0, { got: progress.champGot || {}, star: ['helm', 'armor', 'cape'].map(champStar) }); // test
 // 콜라보 숨은 무기의 셈 (egg.js의 귀띔과 같게): 도깨비·혈귀의 땅, 멧돼지의 땅, 늑대·들개의 땅에서 쓰러뜨린 수, 저승·지옥 정복, 저주받은 땅의 우두머리
 const EGG_STAGES = {
-  oni: new Set(['goblin', 'haunt', 'yogoe', 'japan', 'skull', 'tagye', 'hwatang', 'hanbing', 'geohae', 'cheolsang', 'sh_grave', 'bg_strange', 'bg_bizarre']),
+  oni: new Set(['goblin', 'haunt', 'yogoe', 'japan', 'skull', 'tagye', 'hwatang', 'hanbing', 'geohae', 'cheolsang', 'sh_grave', 'bg_strange', 'bg_bizarre', 'cl_moon']),
   boar: new Set(['pig', 'sr_toham', 'raid_boar']),
-  wolf: new Set(['wolf', 'fox', 'pokyeom', 'zud', 'zud2', 'steppe', 'in_sandstorm']),
+  wolf: new Set(['wolf', 'fox', 'pokyeom', 'zud', 'zud2', 'steppe', 'in_sandstorm', 'cl_fang']),
   reaper: new Set(['hwatang', 'hanbing', 'geohae', 'cheolsang', 'sh_afterlife', 'abyss', 'abyss2', 'abyss3', 'abyss4']),
-  curse: new Set(['haunt', 'japan', 'yogoe', 'royal', 'reef', 'wreck', 'gogyun', 'gareung', 'baekdu2', 'baekdu3', 'baekdu4', 'abyss', 'abyss4', 'sr_wolseong', 'bg_bizarre', 'bg_strange', 'raid_gwoe']),
+  curse: new Set(['haunt', 'japan', 'yogoe', 'royal', 'reef', 'wreck', 'gogyun', 'gareung', 'baekdu2', 'baekdu3', 'baekdu4', 'abyss', 'abyss4', 'sr_wolseong', 'bg_bizarre', 'bg_strange', 'raid_gwoe', 'cl_curse']),
 };
 window.__egg = (key, n, set) => (key ? eggCount(key, n, set) : 0, { egg: progress.egg || {}, titles2: progress.titles2 || [] }); // test
 window.__sig = (key, fake) => { const p = G.player, e = !fake && G.enemies.filter(o => o.m && o.hp > 0 && !o.ally).sort((a, b) => hypot(a.tx - p.tx, a.ty - p.ty) - hypot(b.tx - p.tx, b.ty - p.ty))[0], t = e || { tx: p.tx + 2, ty: p.ty, x: p.x + 96, y: p.y }; fireSig(EGG_SIG[key], t); return !!e; }; // test: 콜라보 전용 기술 하나
@@ -24637,9 +24745,13 @@ function nextGoal(cls, noClaim = false) {
   const cp = combatPower(cls), recTxt = rec => `권장 ${manText(rec)} / 내 ${manText(cp)}`;
   const deepNext = STAGES.find((s, i) => recDeep(s) && !s.hidden && unlocked(i) && !progress.cleared[s.id] && huntRec(s, cls) <= cp * 1.05);
   // The next raid: the first not won, open or the gate it waits on.
-  const raid = RAIDS.find(r => !r.gwoe && !(progress.raids || {})[r.id]);
-  const rRec = raid ? raidRec(raid) : 0;
-  if (raid && raidOpen(raid) && (!deepNext || rRec <= huntRec(deepNext, cls))) return { text: `레이드 도전: ${raid.name} (${recTxt(rRec)}), 이기면 세트 장비와 레이드주화`, go: 'raid' };
+  // (4차 분석 #12: 끝물에 다음 목표가 내 전투력의 반도 안 되는 옛 레이드였다. 권장이 내 0.6배 아래인 레이드는 쉬운 레이드로,
+  //  열린 것 가운데 쉽지 않은 레이드가 먼저, 쉬운 것은 사냥터, 이번 주의 땅, 조합, 주간 의뢰 뒤로)
+  const raidsLeft = RAIDS.filter(r => !r.gwoe && !(progress.raids || {})[r.id]);
+  const raidEasy = r => raidRec(r) < cp * 0.6;
+  const raid = raidsLeft.find(r => raidOpen(r) && !raidEasy(r)) || raidsLeft[0];
+  const rRec = raid ? raidRec(raid) : 0, easyRaid = !!raid && raidOpen(raid) && rRec < cp * 0.6;
+  if (raid && raidOpen(raid) && !easyRaid && (!deepNext || rRec <= huntRec(deepNext, cls))) return { text: `레이드 도전: ${raid.name} (${recTxt(rRec)}), 이기면 세트 장비와 레이드주화`, go: 'raid' };
   if (deepNext) return { text: `다음 사냥터: ${josa(deepNext.name, '을', '를')} 정복 (${recTxt(huntRec(deepNext, cls))})`, stage: deepNext };
   // 이번 주의 땅: one not yet conquered this week
   const WL = weekLands(), wl = WL.lands.find(x => !WL.done[x.id]);
@@ -24648,13 +24760,14 @@ function nextGoal(cls, noClaim = false) {
   // The 조합 nearest to done among the pieces this class lacks (its gate open).
   const c = nextCraft(cls);
   if (c) return { text: `다음 조합: ${c.name} (${c.need})`, go: 'smith' };
-  if (raid) {
+  if (raid && !easyRaid) {
     const gate = STAGES.find(x => x.id === raid.open);
     return { text: `다음 레이드 ${raid.name}: ${gate && !progress.cleared[gate.id] ? `${josa(gate.name, '을', '를')} 정복하면 열림` : raidLock(raid)}`, stage: gate && !progress.cleared[gate.id] ? gate : null, go: 'raid' };
   }
   const W = progress.weekly, wk = weeklyQuests();
   const left = wk.filter(q => !W.claimed.includes(q.id)).length;
   if (left) return { text: `이번 주 의뢰 ${wk.length - left}/${wk.length}, 모두 완료하면 주간 상자`, go: 'clerk' };
+  if (easyRaid) return { text: `밀린 레이드: ${raid.name} (${recTxt(rRec)}), 가볍게 꺾고 세트 장비와 레이드주화`, go: 'raid' };
   return { text: '대장장이에게서 용무기와 사신수 장비 강화하기', go: 'smith' };
 }
 /** The 조합 recipe this class lacks that is nearest to done, as { name, need }. */
@@ -25825,6 +25938,31 @@ function lootFeed(text, icon = null) {
   if (G.feed.length > 4) G.feed.shift();
 }
 function coinIcon() { return images['hud/ui_icon_gold2.png']; }
+/** 4차 분석 #7: a feed line's list of names, three of them and the rest as 「외 n」 (a long one ran under the keys). */
+function feedNames(a) {
+  return a.length > 3 ? `${a.slice(0, 3).join(', ')} 외 ${a.length - 3}` : a.join(', ');
+}
+/** The lowest a feed line may reach at the right (canvas px): above the right-side keys (#keys, 전술, 쟁 지휘) it would run under. */
+const FEED_KEYS = ['#keys', '#war-tac', '#jaeng-cmds'];
+function feedFloor(cr, d, xl) {
+  let top = canvas.height, left = canvas.width;
+  for (const sel of FEED_KEYS) {
+    const el = $(sel);
+    if (!el || !shownOf(el)) continue;
+    const kids = sel === '#keys' ? el.children : [el];
+    for (const k of kids) {
+      if (sel === '#keys' && !shownOf(k)) continue;
+      const r = boxOf(k);
+      if (!(r.width > 0) || (r.right - cr.left) * d < xl) continue;
+      top = Math.min(top, (r.top - cr.top) * d);
+      left = Math.min(left, (r.left - cr.left) * d);
+    }
+  }
+  FEED_FLOOR.top = top;
+  FEED_FLOOR.left = left;
+  return FEED_FLOOR;
+}
+const FEED_FLOOR = { top: 0, left: 0 };
 function drawLootFeed() {
   G.feed = G.feed.filter(f => G.t - f.t < 4);
   if (!G.feed.length) return;
@@ -25833,6 +25971,8 @@ function drawLootFeed() {
   // In a war or raid, under its kill feed (which is under the 연속 처치 count), not across it.
   const xr = canvas.width - 26 * d, y0 = Math.max(G.hunt ? Math.max(112 * d, 106 * canvas.width / 860) : 96 * d, G.war && G.war.feedBottom ? G.war.feedBottom + 4 * d : 0,
     G.mmBottom ? G.mmBottom + 60 * d : 0), h = 16 * d, gap = 19 * d;
+  // (4차 분석 #7) 오른쪽 단추 밑으로 들어가지 않게: 단추 위(feedFloor)까지는 그대로, 넘치는 줄은 단추 열 왼쪽에 이어 쌓는다
+  const fl = feedFloor(cr, d, xr - 220 * d), room = Math.floor((fl.top - 3 * d - y0 - h) / gap) + 1, xk = Math.min(xr, fl.left - 6 * d);
   ctx.save();
   ctx.textAlign = 'left';
   ctx.font = `${Math.round(10 * d)}px G9`;
@@ -25843,7 +25983,7 @@ function drawLootFeed() {
     const hasIc = ic && ic.width;
     const tw = ctx.measureText(f.text).width;
     const w = tw + (hasIc ? h + 6 * d : 8 * d) + 8 * d;
-    const x = xr - w + Math.max(0, 1 - age / 0.18) * 8 * d, y = y0 + i * gap;
+    const x = (i >= room ? xk : xr) - w + Math.max(0, 1 - age / 0.18) * 8 * d, y = y0 + i * gap;
     ctx.fillStyle = 'rgba(16,12,8,0.62)';
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(x, y, w, h, h / 2); else ctx.rect(x, y, w, h);
@@ -27047,8 +27187,8 @@ function nextChoice() {
   const full = woke.length > 0 || got.length > 0 || G.lvMark;
   levelFx(full && G.t - (G.lvFullAt ?? -9) > 2);
   G.lvMark = false;
-  if (woke.length) lootFeed(`깨어남: ${woke.map(id => SKILLS[id].name).join(', ')}`);
-  else if (grew.length) lootFeed(`성장: ${grew.join(', ')}`);
+  if (woke.length) lootFeed(`깨어남: ${feedNames(woke.map(id => SKILLS[id].name))}`);
+  else if (grew.length) lootFeed(`성장: ${feedNames(grew)}`);
   if (G.hunt) Hunt.combosCheck && Hunt.combosCheck();
 }
 /** One step of growth by the loadout's way (GROW): a skill a 단, or every third level a 보조 능력. */
@@ -27319,7 +27459,7 @@ function resultsHTML(style, huntGold) {
   const chip = (html, cls = '') => `<span class="rchip${cls ? ' ' + cls : ''}">${html}</span>`;
   const out = [];
   // (연출 3차: 연 결과창처럼 조명 아래 영웅, 도장처럼 찍히는 등급, S면 빛기둥. 쓰러졌으면 잿빛)
-  out.push(`<div class="r-head${G.dead ? ' r-dead' : ''}"><div class="r-spot"><img class="r-hero" src="${heroPicture(G.cls)}" alt="">${style ? `<b class="r-grade r-stamp g${style.g}">${style.g}</b>` : ''}</div><div class="r-who"><b>${G.cls.name}, Lv ${G.player.lvl}, ${G.stage.name}</b><br>`
+  out.push(`<div class="r-head${G.dead ? ' r-dead' : ''}"><div class="r-spot"><img class="r-hero" src="${heroPicture(G.cls)}" alt="">${style ? `<b class="r-grade r-stamp g${style.g}">${style.g}</b>` : ''}</div><div class="r-who"><b>${progress.heroName ? `${progress.heroName} (${G.cls.name})` : G.cls.name}, Lv ${G.player.lvl}, ${G.stage.name}</b><br>`
     + `생존 시간 ${clock(G.t)}${G.endless && !(G.hunt && G.hunt.vault) ? ` (계속 사냥 ${clock(G.t - G.clearT)})` : ''}, 처치 ${G.kills.toLocaleString()}마리</div></div>`);
   if (style) {
     const parts = Array.isArray(style.parts) ? style.parts.map(([l, v]) => `${l} ${v}`)
@@ -27746,6 +27886,10 @@ function tipOnce(id, text) {
 }
 const tipQueue = [];
 function tipShow() {
+  // (4차 분석: 첫 정복의 안내 카드가 결과창 위에 떠 결과를 가렸다. 결과창이 열려 있으면 닫힐 때까지 미룬다)
+  clearTimeout(tipShow.wait);
+  const res = $('#over'), wres = $('#war-result');
+  if ((res && !res.hidden) || (wres && !wres.hidden)) { tipShow.wait = setTimeout(() => { if (tipQueue.length) tipShow(); }, 1000); return; }
   let el = $('#tip-card');
   if (!el) { el = document.createElement('div'); el.id = 'tip-card'; document.body.append(el); }
   // (The card lets every touch through to what lies under it: on the top row it sat over the town's
@@ -28666,6 +28810,15 @@ function shortNum(n) {
   for (const [u, c] of [[1e12, '조'], [1e8, '억'], [1e4, '만']]) if (v >= u) return Math.round(v / u) + c;
   return String(v);
 }
+/** 4차 분석 #6: a war's or a raid's number, its top unit with one place below ten ("1.2만", "35만", "2.4억"). */
+function tidyNum(n) {
+  const v = Math.max(0, Math.round(n * NUM_SCALE));
+  for (const [u, c] of [[1e12, '조'], [1e8, '억'], [1e4, '만']]) if (v >= u) {
+    const x = v / u;
+    return (x < 10 ? Math.round(x * 10) / 10 : Math.round(x)) + c;
+  }
+  return String(v);
+}
 function shownNum(n) {
   return korNum(n * NUM_SCALE);
 }
@@ -28679,12 +28832,23 @@ function drawDigits(text, x, y, color, k, font = 'font_damage') {
   const f = M.hud[font], sheet = font === 'font_gold' ? goldFont() : font.startsWith('font_dmgk') ? images[`hud/${font}.png`] : digitSheet(color);
   // (by index, no arrays: the numbers are digits and signs, one UTF-16 unit each)
   const gl = f.glyphs;
+  // (4차 분석 #6: 연의 숫자 글꼴에는 소수점이 없다. '.'은 숫자 폭 0.4만큼, 작은 네모 점으로)
+  const dotW = gl['0'] ? gl['0'][4] * 0.4 : 3;
   let w = 0;
-  for (let i = 0; i < text.length; i++) { const g = gl[text[i]]; if (g) w += g[4]; }
+  for (let i = 0; i < text.length; i++) { const g = gl[text[i]]; if (g) w += g[4]; else if (text[i] === '.') w += dotW; }
   w *= k;
   let cx = x - w / 2;
   for (let i = 0; i < text.length; i++) {
     const g = gl[text[i]];
+    if (!g && text[i] === '.') {
+      const d = Math.max(2, Math.round(f.height * k * 0.2)), dx = Math.round(cx + (dotW * k - d) / 2), dy = Math.round(y - d - Math.max(1, f.height * k * 0.12));
+      ctx.fillStyle = '#000';
+      ctx.fillRect(dx - 1, dy - 1, d + 2, d + 2);
+      ctx.fillStyle = font === 'font_dmgk_o' ? '#ffb43a' : font === 'font_dmgk_g' ? '#58e868' : font === 'font_dmgk_b' ? '#78b8ff' : color || '#ffffff';
+      ctx.fillRect(dx, dy, d, d);
+      cx += dotW * k;
+      continue;
+    }
     if (!g) continue;
     ctx.drawImage(sheet, g[0], g[1], g[2], g[3], Math.round(cx), Math.round(y - f.height * k), g[2] * k, g[3] * k);
     cx += g[4] * k;
@@ -31065,20 +31229,20 @@ function paintOutline(g, x0, y0, text, color) {
   g.fillText(text, x0, y0);
 }
 /** Text with a one-pixel dark edge, crisp at any whole scale. */
-function outline(text, x, y, color = '#efe3c2') {
+function outline(text, x, y, color = '#efe3c2', g = ctx) {
   x = Math.round(x);
   y = Math.round(y);
   const e = textPic('o', text, color, paintOutline);
   if (e) {
-    ctx.drawImage(e.c, x - e.ox, y - e.oy, e.w, e.h);
+    g.drawImage(e.c, x - e.ox, y - e.oy, e.w, e.h);
     return;
   }
-  ctx.fillStyle = '#000';
-  ctx.fillText(text, x + 1, y);
-  ctx.fillText(text, x, y + 1);
-  ctx.fillText(text, x + 1, y + 1);
-  ctx.fillStyle = color;
-  ctx.fillText(text, x, y);
+  g.fillStyle = '#000';
+  g.fillText(text, x + 1, y);
+  g.fillText(text, x, y + 1);
+  g.fillText(text, x + 1, y + 1);
+  g.fillStyle = color;
+  g.fillText(text, x, y);
 }
 
 // 칭호 over a head (titles.js TITLE_LOOK): 「…」 in its look's letters on its plate and frame, painted once at the canvas's own
@@ -31296,7 +31460,7 @@ function syncUlt() {
   syncUtil();
   mhSync(); // 무한장: 전투 참여 and the spells by hand
   syncDashLock();
-  put('#ult-mode', ultMode(G.cls.id) === 'hunt' ? '사냥' : '보스');
+  put('#ult-mode', ultMode(G.cls.id) === 'hunt' ? '필살: 사냥' : '필살: 보스');
   put('#map-name', G.stage.name + (G.cleared ? ' (정복)' : ''));
   const hc = G.hunt && Hunt.clockText(); // 사냥 기믹: 토벌도 in place of the clock
   put('#boss-clock', hc !== null && hc !== undefined && G.hunt ? hc : G.bossDue ? `${G.boss.name}까지 ${clock((G.stage.raid ? RAID_BOSS_AT : BOSS_AT) - G.t)}`
@@ -32739,7 +32903,7 @@ const War = initWar({
   saveProgress: () => saveJson('bs_progress', progress),
   ctx, canvas, images, pic, occ, crowd, CLASSES, SKILLS, FX, SHOT_FX, MATS, GYEOK, SPECIAL, GEAR, plainList,
   place, step, advance, free, towards, faceTo, tickStatus, addFx, fxOn, fxOnArea, fxSquare, fxBudget, floatText, say, banner, outline, bar, drawBubble, drawGroundCached, boxOf,
-  drawYhero2, drawYhero, yGearVariants, drawYunit, yunit, yunitAnim, tinted, fxWarm, shownNum, addShot, later, hurtPlayer, heroStatus, heal, gainXp, xpFor,
+  drawYhero2, drawYhero, yGearVariants, drawYunit, yunit, yunitAnim, tinted, fxWarm, shownNum, tidyNum, tidyHit, tidyNums, addShot, later, hurtPlayer, heroStatus, heal, gainXp, xpFor,
   heroBuffK, heroWarK, applyBuild, raidStart, startFxIds, startRun, showScreen, enterTown, savedGear, mhsDuel: MhS.MhsDuel, muhanKo, muhanDown: (run, by) => muhanDied(run, by), muhanBack, muhanPick, muhanAiKo, wear, bagPieces, gyeokText, loadImage, promo: id => promoOf(id),
   SINSU_GATE, specialName, raidName: id => (RAIDS.find(r => r.id === id) || { name: id }).name,
   picDrop, picWarm, // (「쟁」 월드 보스: one form's sheets at a time)
@@ -32759,7 +32923,7 @@ const War = initWar({
   combatPower: c => combatPower(c), cpOfKit: (c, kit) => cpOfKit(c, kit), aiKitFor: (c, cp, rng, o) => aiKitFor(c, cp, rng, o), kitTierOf: cp => kitTierOf(cp), kitWarmNow: stop => kitWarmNow(stop), heroShotPic: (cls, gear) => heroShotPic(cls, gear), heroBusy: () => heroLoading > 0, fxRoom: () => fxRoom(), fxWarmRoom: ids => fxWarmRoom(ids), tierDef: id => tierDef(id), memberFx: (id, sl) => memberFx(id, sl),
   castAs, skillSheets, plainLook, ougiLook,
   heroTitle: () => wornTitle(), drawTitle, titlesShown, // 칭호 (titles.js): the hero's, drawn over heads
-  mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, MM_KEY_H,
+  mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, mmLayer, MM_KEY_H,
   // 레이드 기믹 (raidmech.js): the shield adds' guard, whether a mechanic holds the hero's ground, whether the boss is casting
   mechGuard: () => (G && G.mech ? RaidMech.guard() : 1), mechHpK: () => (G ? RaidMech.hpK(G.stage.id) : 1), mechHolds: () => !!(G && G.mech && G.mech.list.length), mechBusy: () => !!(G && G.mech && (G.mech.list.length || RaidMech.busy())),
 });
@@ -32780,7 +32944,7 @@ const Hunt = initHunt({
   // 사냥터 볼거리 (huntmore.js): 땅 위의 유닛 그림, 현상수배 방, 난입한 고수의 모습, 위험도, 보상
   drawUnit: (b, x, y, s, a) => drawMonster(b, x, y, s, a), wantedHere: () => wantedHere(), wantedCaught: w => wantedCaught(w), rivalLook: () => rivalLook(),
   dangerT: () => (G && G.danger && G.danger.t) || 0, payReward: (r, from) => payReward(r, from), stageMat: id => { const s = STAGES.find(x => x.id === id); return stageMat(id, s ? (s.level !== undefined ? s.level : STAGES.indexOf(s)) : 0); },
-  mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, MM_KEY_H, boxOf,
+  mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, mmLayer, MM_KEY_H, boxOf,
 });
 
 // 레이드 기믹 (raidmech.js, 2026-12-05): the raid bosses' FF-style timelines — what it needs of the hunt's pieces.

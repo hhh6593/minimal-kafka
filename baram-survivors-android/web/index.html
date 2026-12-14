@@ -1101,7 +1101,7 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
   /* 2차 피드백 (the bar hid too much): the keys a size smaller — 40×26 keys, a 50px 필살기, a 40px
      보조 기술 — and 「기술 창: 작게」 smaller again (body.hud-small). Over the 대항전's bottom bar
      (진영대장) the keys and the chat stand above it (body.war-bar). */
-  body.yeon #keys { right: 8px; bottom: 8px; display: grid; grid-template-columns: 40px 40px; gap: 4px;
+  body.yeon #keys { right: 8px; bottom: 8px; display: grid; grid-template-columns: 40px minmax(40px, auto); gap: 4px; /* (4차 분석 #15: 둘째 칸은 「필살: 보스」 너비만큼) */
       justify-items: stretch; align-items: end; }
   body.yeon.war-bar #keys, body.yeon.war-bar #chat { bottom: 24px; }
   body.yeon #keys > button { touch-action: manipulation; }
@@ -1581,7 +1581,7 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
 <div id="play-frame" hidden>
   <div id="map-tab"><span id="map-name"></span><small id="boss-clock"></small></div>
   <div id="mini" hidden></div>
-  <div id="keys"><button id="speed-btn" hidden>속도 ×1</button><button id="pause-btn">메뉴</button><button id="ult-mode" title="필살기 방식 바꾸기">사냥</button><button id="dashlock-btn" title="돌격 켬: 돌진, 순보, 도약 기술이 적에게 날아든다. 누르면 제자리">돌격 켬</button><button id="util-btn" title="보조 기술 (Q)" hidden><span></span><small></small></button><button id="dash-btn" title="질주 (Shift)" hidden>질주</button><button id="ult"><span></span><small></small></button></div>
+  <div id="keys"><button id="speed-btn" hidden>속도 ×1</button><button id="pause-btn">메뉴</button><button id="ult-mode" title="필살기 방식 바꾸기">필살: 사냥</button><button id="dashlock-btn" title="돌격 켬: 돌진, 순보, 도약 기술이 적에게 날아든다. 누르면 제자리">돌격 켬</button><button id="util-btn" title="보조 기술 (Q)" hidden><span></span><small></small></button><button id="dash-btn" title="질주 (Shift)" hidden>질주</button><button id="ult"><span></span><small></small></button></div>
   <button id="unfold" hidden>상태창</button>
   <div id="mh-ui" hidden><button class="btn" id="mh-join">전투 참여</button><button class="btn" id="mh-out">로비로</button></div>
   <div id="mh-bar" hidden></div>

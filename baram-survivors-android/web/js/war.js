@@ -528,6 +528,17 @@ function injectUi() {
   body:not(.jaeng) #jaeng-cmds { display: none; }
   #war-tac { position: fixed; right: calc(env(safe-area-inset-right) + 4px); top: 44%; z-index: 30; display: grid; grid-template-columns: repeat(2, auto); gap: 3px; } /* (탈출 넷째 키: 2×2, 세로 넷은 현황에 겹침) */
   body.jaeng #war-tac { top: 34%; right: calc(env(safe-area-inset-right) + 92px); } /* (2026-12-14: 62px이면 쟁 지시 열 왼쪽 절반(보스, 봉인)을 덮었다 → 그 열 너비 40×2+3+4 밖으로) */
+  /* (4차 분석 #15: 쟁 단추 13개 → 지휘 넷은 「지휘 ▸」 하나로 접는다. 접힌 동안 지휘 칸은 자리만 지키고(보이지 않게), 전술 넷이 그 자리에 선다.
+     펼치면 지금처럼 지휘 넷이 오른쪽, 전술이 그 왼쪽. 접기 단추는 어느 쪽이든 같은 자리(둘째 줄 밑)) */
+  #jaeng-fold { grid-column: 1 / -1; box-sizing: border-box; font: 700 11px G11, monospace; padding: 2px 5px; color: #ffe0a0; background: #3a1640; border: 2px solid rgb(176,90,255); }
+  body.jaeng:not(.jcmd-open) #jaeng-cmds .jaeng-cmd { visibility: hidden; pointer-events: none; }
+  body.jaeng:not(.jcmd-open) #war-tac { right: calc(env(safe-area-inset-right) + 4px); }
+  body.jaeng #war-tac { z-index: 31; }
+  /* (4차 분석 #5: 지휘 선택은 처음 한 번만 가운데, 그다음부터 전술 키 왼쪽의 세로 칸 (cmdPanel이 자리를 잰다)) */
+  #war-cmd.side { left: auto; transform: none; padding: 3px 4px; align-items: stretch; }
+  #war-cmd.side .wc-row { flex-direction: column; flex-wrap: nowrap; gap: 3px; }
+  #war-cmd.side button { font-size: 11px; padding: 2px 5px; min-width: 0; }
+  #war-cmd.side button small { max-width: 104px; font-size: 8px; }
   #war-tac[hidden], body:not(.war) #war-tac { display: none; }
   /* (UI 점검 2026-11-28) On a low phone the column stays above 현황·모여 (at 44% of 360px its 후퇴 sat on 모여);
      over the result and the 현황 board the tactics and the 쟁 commands step aside (they stood over the medals). */
@@ -615,6 +626,12 @@ function injectUi() {
       k.onclick = () => heroCommand(kind);
       col.append(k);
     }
+    const fold = document.createElement('button');
+    fold.id = 'jaeng-fold';
+    fold.textContent = '지휘 ▸';
+    fold.title = '문파원 지휘 (보스, 견제, 봉인, 신단) 펼치기';
+    fold.onclick = e => { e.stopPropagation(); const on = document.body.classList.toggle('jcmd-open'); fold.textContent = on ? '지휘 ◂' : '지휘 ▸'; };
+    col.append(fold);
   }
 }
 
@@ -3358,6 +3375,8 @@ function num(W, t, n, healing) {
   const G = A.G(), p = G.player;
   // Numbers for the fight round the hero only: a whole battlefield of them hid it and cost frames.
   if (G.texts.length > 45 || !A.settings().numbers || Math.abs(t.x - p.x) > 200 || Math.abs(t.y - p.y) > 130) return;
+  // (4차 분석 #6) 피해는 짧은 단위로, 같은 대상에 잇단 타격은 한 숫자로, 한꺼번에 8개까지 (game.js tidyHit)
+  if (!healing && A.tidyNums()) { A.tidyHit(t, n, false, true, t.y - (t.m ? t.m.h * (t.scale || 1) : 46) - 6); return; }
   t.numN = G.t - (t.numT || -9) < 0.7 ? ((t.numN || 0) + 1) % 5 : 0;
   t.numT = G.t;
   const y = t.y - (t.m ? t.m.h * (t.scale || 1) : 46) - 6 - t.numN * 12;
@@ -5934,7 +5953,18 @@ function cmdPanel(W) {
   el.innerHTML = `<div class="wc-h">지휘 선택: 다음 1분 (<span id="wc-left">${WAR_COMMAND_PICK}</span>초)</div><div class="wc-row">${cmdChoices(W)
     .map(([k, c]) => `<button data-wcmd="${k}" title="${c.desc}">${c.name}<small>${cmdDesc(W, k)}</small></button>`).join('')}</div>`;
   el.querySelectorAll('[data-wcmd]').forEach(b => { b.onclick = e => { e.stopPropagation(); warCommand(b.dataset.wcmd); }; });
+  // (4차 분석 #5: 1분마다 12초씩 화면 한가운데를 가렸다. 처음 본 한 번만 가운데, 그다음은 전술 키(#war-tac) 왼쪽의 세로 칸)
+  const st = A.settings(), side = !!st.warCmdSeen;
+  el.classList.toggle('side', side);
+  el.style.left = el.style.right = el.style.top = '';
   el.hidden = false;
+  if (!side) { st.warCmdSeen = true; A.saveSettings(); return; }
+  const tac = document.getElementById('war-tac'), r = tac && !tac.hidden ? tac.getBoundingClientRect() : null;
+  const vw = innerWidth, vh = innerHeight, h = el.offsetHeight;
+  const right = r && r.width ? vw - r.left + 6 : 8;
+  const top = Math.max(48, Math.min(r && r.width ? r.top : vh * 0.3, vh - h - 96));
+  el.style.right = right + 'px';
+  el.style.top = top + 'px';
 }
 /** The hero's choice (the panel's keys, or window.__warCmd(kind)). */
 function warCommand(kind) {
@@ -9840,7 +9870,7 @@ function rageBlast(bl) {
 // Now the boss hunts the hero itself (game.js HERO_HUNT: 노림수, 추적 낙인, 그림자 자객) by the raid's rung — none on the
 // raids up to 아이라바타, a little on 신 용궁 탑·지하국·선계, the most on 사흉수 → 아수라 → 암흑왕 → 피의 제단 — and rages
 // HERO_THREAT_RAGE × that sooner (피의 제단: 3:30, not 4:00). 사냥터 위험도 is not touched.
-const HERO_THREAT = { raid_yonggung: 0.25, raid_hell: 0.35, raid_heaven: 0.4, raid_igye: 0.5, raid_sahyung: 0.65, raid_asura: 0.75, raid_amheuk: 0.85, raid_abyss: 1, raid_otake: 1, raid_choou: 1, raid_vasuki: 1 };
+const HERO_THREAT = { raid_yonggung: 0.25, raid_hell: 0.35, raid_heaven: 0.4, raid_igye: 0.5, raid_sahyung: 0.65, raid_asura: 0.75, raid_amheuk: 0.85, raid_abyss: 1, raid_otake: 1, raid_gumiho: 1, raid_choou: 1, raid_vasuki: 1 };
 const HERO_THREAT_RAGE = 30;
 function heroThreat() {
   const G = A.G(), W = G && G.war;
@@ -13785,8 +13815,8 @@ function hud() {
   // (UI 점검 2026-11-28: lines that reach down to the 전술·쟁 지휘 keys at the right edge stand left of them, not under them)
   const cb = A.boxOf(A.canvas), dpx = cw / (cb.width || cw);
   let keyL = Infinity, keyT = Infinity;
-  for (const id of ['war-tac', 'jaeng-cmds']) {
-    const e = document.getElementById(id), r = e && A.boxOf(e);
+  for (const id of ['war-tac', 'jaeng-cmds', 'war-cmd']) {
+    const e = document.getElementById(id), r = e && (id !== 'war-cmd' || e.classList.contains('side')) && A.boxOf(e);
     if (r && r.width > 0) { keyL = Math.min(keyL, (r.left - cb.left) * dpx); keyT = Math.min(keyT, (r.top - cb.top) * dpx); }
   }
   // (PK 손맛: the hero's own kills gold and larger, its falls larger)

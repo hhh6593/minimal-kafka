@@ -2736,6 +2736,23 @@ export const STAGES = [
     level: 41, open: 'in_svarga', monsters: ['y316510', 'y316527', 'y316528', 'df_asura', 'df_sadhu'],
     mini: { id: 'df_asura', name: '아수라 장군', scale: 1.35 }, boss: { id: 'y606002', name: '루드라의 화신', scale: 1.8 },
     intro: '파괴의 신 시바가 춤추던 용암의 성소. 아수라 장군이 불길 사이를 지키고, 루드라의 화신이 불바퀴를 굴린다' },
+  // 풍문의 땅 (2026-12-14, 콜라보 사냥터): 숨은 무기·코디의 셈(game.js eggCount)이 차야 지도에 보인다 (collab: {key, need}). 연의 있는 사냥터 지도를
+  // 빌려 씀(arena: 그 지도, terrain: 그 바닥). eggK: 이 땅에서는 그 셈이 두 배. v11: 모든 옛 진품 뒤에 자리 (items.js era).
+  { id: 'cl_moon', v11: true, hidden: true, collab: { key: 'oni', need: 300 }, eggK: 2, deep: 0.82, recPower: 99000, bgm: 'nx_32_An_ancient_ghost', name: '반달성의 긴 밤', lv: '풍문',
+    arena: 'sr_wolseong', terrain: 'y_sr_wolseong', map: 'seorabeol', at: [0.84, 0.32],
+    level: 29, open: 'sr_wolseong', monsters: ['2017', '2028', '2039', '2041', '2044', '2045', '3061'],
+    mini: { id: '10012', name: '피를 탐하는 파계승', scale: 1.3 }, boss: { id: '9020', name: '초승달 검귀', scale: 1.8, tint: 'sepia(1) saturate(3) hue-rotate(225deg) brightness(0.9) contrast(1.2)' },
+    intro: '해가 뜨지 않는 반달 모양 성. 혈귀들이 등불을 노리고 몰려오고, 초승달 같은 칼을 든 검귀가 성벽 위를 걷는다' },
+  { id: 'cl_fang', v11: true, hidden: true, collab: { key: 'wolf', need: 500 }, eggK: 2, bgm: 'bgm_00000112_48', name: '신목 아래 송곳니 골', lv: '풍문',
+    arena: 'fallforest', terrain: 'y_fallforest', map: 'skybelow', at: [0.84, 0.3],
+    level: 19, open: 'fallforest', big: 9000, monsters: ['y308101', 'y308212', 'y308213', 'y308215'],
+    mini: { id: '12061', name: '뿔 달린 숲의 요왕', scale: 1.2 }, boss: { id: 'y608018', name: '은빛 털의 견귀 대장', scale: 1.6, tint: 'grayscale(1) brightness(1.45) contrast(1.15)' },
+    intro: '몰락의 숲 깊은 곳, 늙은 신목이 선 골짜기. 불과 혼을 두른 늑대인간들이 송곳니를 드러내고, 은빛 털의 견귀 대장이 신목 아래를 지킨다' },
+  { id: 'cl_curse', v11: true, hidden: true, collab: { key: 'curse', need: 100 }, eggK: 2, deep: 0.75, bgm: 'BGM_Raid_Hell_StoryField', name: '폐허에 고인 저주', lv: '풍문',
+    arena: 'ct_ruins', terrain: 'y_ct_ruins', map: 'igye', at: [0.32, 0.46],
+    level: 28, open: 'ct_ruins', monsters: ['3066', '3067', '3068', '3078', '3061'],
+    mini: { id: '3075', name: '저주를 삼킨 거한', scale: 1.1 }, boss: { id: '12062', name: '폐허의 저주왕', scale: 1.5 },
+    intro: '무너진 사거리에 오래 묵은 저주가 고였다. 원한 서린 망령들이 길을 메우고, 특급이라 불리는 저주들 뒤에 폐허의 저주왕이 잠들어 있다' },
 ];
 
 // The clock of a hunting ground, as D2 Survivors' acts: the boss comes at 4:00 (shortened from D2 Survivors' 6:00 for tempo); a named
@@ -2917,6 +2934,18 @@ export const RAIDS = [
     monsters: ['y550225', 'y550226', 'y550227', 'y550228', 'y316005', 'y316008'], boss: { id: 'y550224', name: '오타케마루', scale: 1.8 },
     patterns: ['iai', 'xslash', 'thunder', 'cross'], patterns1: ['clones', 'iai'], patterns2: ['blades', 'thunder'],
     intro: '백귀야행의 우두머리가 머무는 산꼭대기. 날아다니는 명검 셋과 뇌공신을 거느린 오타케마루. 발도 일섬의 줄을 피하고 분신 속 진짜를 쳐라' },
+  // 풍문의 레이드 (2026-12-14, 콜라보): 기묘한 숲에 친 봉인진을 깬 구미호. 꼬리 셈(game.js eggCount 'tails')이 셋이거나 오타케마루를 꺾으면 목록에 보이고,
+  // 기묘한 숲 정복과 오타케마루 승리로 열린다 (collab). 세트는 따로 없이 오타케마루의 것을 나눠 줌 (avatar.js RAID_GEAR 별칭).
+  { id: 'raid_gumiho', v10: true, v11: true, bgm: 'nx_21_Pray_for_family', raid: true, title: '아홉 꼬리의 요호', after: 'raid_otake', arena: 'bg_strange', bossHpK: 0.8,
+    collab: { key: 'tails', need: 3 },
+    portrait: { name: '봉인진 수호대장', line: '꼬리가 셋, 여섯, 아홉으로 늘 때마다 술수가 바뀐다. 인을 맺는 순서를 외우고, 여우 구슬은 흩어져 받고, 봉인 기둥은 나눠 막아라.' },
+    lines: { enter: '천 년을 묶어 둔 봉인이 이제야 풀렸구나. 사람 냄새가 반갑다.', p1: '꼬리 여섯이 돋았다. 어느 것이 나인지 가려 보아라!', p2: '아홉 꼬리가 모두 섰다. 봉인진째로 삼켜 주마!',
+      summon: ['여우불아, 피어올라라!', '굴 속 새끼들아, 사람 간을 물어 오너라!'], kill: ['간이 달구나.', '하나 홀렸다.'], killHealer: '살리는 손부터 홀렸다.', low: '꼬리가 꺾인다!',
+      enrage: '천 년 묵은 요기를 다 풀어 주마!', death: '봉인이, 다시 나를 묶는구나!' },
+    name: '구미호 레이드', lv: '공대', terrain: 'y_bg_strange', level: 37, open: 'bg_strange',
+    monsters: ['1036', '1037', '1038', '1039'], boss: { id: 'y400270', name: '봉인을 깬 구미호', scale: 1.8 },
+    patterns: ['clones', 'hunt', 'tails'], patterns1: ['clones', 'tails'], patterns2: ['tails', 'hunt'],
+    intro: '기묘한 숲 한가운데 천 년 묵은 봉인진. 그 봉인을 깨고 나온 구미호가 꼬리를 셋, 여섯, 아홉으로 늘리며 여우불과 분신을 부린다' },
   { id: 'raid_choou', v10: true, bgm: 'BGM_Raid_NewJapan_4thBoss', raid: true, title: '꽃의 여황', after: 'raid_otake', arena: 'raid_choou', bossHpK: 0.8,
     portrait: { name: '백귀야행 원정대장', line: '초우황의 정원은 발밑부터 가시다. 뿌리가 솟는 자리를 보고, 꽃봉오리는 터지기 전에 꺾어라.' },
     lines: {'enter': '내 정원에 발을 들였구나. 거름이 되어라.', 'p1': '피어라, 나의 꽃들아!', 'p2': '가시가 자라고 독이 퍼진다!', 'summon': ['새론, 유우카, 손님을 맞아라!', '봉오리야, 터져라!'], 'kill': ['예쁜 거름이 되었구나.', '꽃이 피를 마신다.'], 'killHealer': '살리는 꽃부터 꺾었다.', 'low': '꽃잎이 지는구나!', 'enrage': '정원 전체가 피어난다!', 'death': '봄은 다시 온다!'},

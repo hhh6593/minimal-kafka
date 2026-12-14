@@ -52,6 +52,7 @@ const PREFIX = {
   raid_igye: '군주의',
   // (2026-12-05 도감 'undefined': 천축, 서라벌 사냥터의 진품 이름)
   in_oasis: '샘골의', in_naga: '나가의', in_deva: '수미산의', sr_toham: '토함산의', sr_hwangnyong: '황룡의', sr_wolseong: '월성의',
+  cl_moon: '검귀의', cl_fang: '견귀의', cl_curse: '저주왕의', raid_gumiho: '봉인진의', // 풍문의 땅과 레이드 (2026-12-14)
   bg_strange: '오로치의', bg_black: '조로구모의', bg_bizarre: '진오로치의', bg_soulsea: '영혼바다의', raid_otake: '명검의', raid_choou: '여황의', in_sandstorm: '모래폭풍의', in_svarga: '스바르가의', in_shiva: '시바의', raid_vasuki: '바수키의', // 백귀야행, 천축 깊은 곳
 };
 
@@ -84,9 +85,9 @@ export const KIND_NAME = { weapon: '무기', armor: '갑옷', shield: '방패', 
 export const SPECIALS = [];
 // The 대격변 places (v2) come last, so the older specials keep the options they had.
 // 연's own grounds (v3) after those, for the same reason; 하월·사휘도·신 용궁 탑 (v4, 2026-11-28) after every v3 one.
-const era = s => (s.v10 ? 9 : s.v9 ? 8 : s.v8 ? 7 : s.v7 ? 6 : s.v6 ? 5 : s.v5 ? 4 : s.v4 ? 3 : s.v3 ? 2 : s.v2 ? 1 : 0); // (v5: 사흉수 확장, 모든 v4 뒤)
-const SOURCES = [...STAGES.map((s, i) => ({ id: s.id, name: s.name, i: s.level !== undefined ? s.level : i, raid: false, v2: s.v2, v3: s.v3, v4: s.v4, v5: s.v5, v6: s.v6, v7: s.v7, v8: s.v8, v10: s.v10 })),
-  ...RAIDS.map(r => ({ id: r.id, name: r.name.replace(' 레이드', ''), i: r.level, raid: true, v2: r.v2, v3: r.v3, v4: r.v4, v5: r.v5, v7: r.v7, v9: r.v9, v10: r.v10 }))] // (v9: 이계의 문 레이드, 2026-12-05 — last of all, after 천축·서라벌's v8: no older special's option moves)
+const era = s => (s.v11 ? 10 : s.v10 ? 9 : s.v9 ? 8 : s.v8 ? 7 : s.v7 ? 6 : s.v6 ? 5 : s.v5 ? 4 : s.v4 ? 3 : s.v3 ? 2 : s.v2 ? 1 : 0); // (v5: 사흉수 확장, 모든 v4 뒤)
+const SOURCES = [...STAGES.map((s, i) => ({ id: s.id, name: s.name, i: s.level !== undefined ? s.level : i, raid: false, v2: s.v2, v3: s.v3, v4: s.v4, v5: s.v5, v6: s.v6, v7: s.v7, v8: s.v8, v10: s.v10, v11: s.v11 })),
+  ...RAIDS.map(r => ({ id: r.id, name: r.name.replace(' 레이드', ''), i: r.level, raid: true, v2: r.v2, v3: r.v3, v4: r.v4, v5: r.v5, v7: r.v7, v9: r.v9, v10: r.v10, v11: r.v11 }))] // (v9: 이계의 문 레이드, 2026-12-05 — last of all, after 천축·서라벌's v8: no older special's option moves)
   .sort((a, b) => era(a) - era(b));
 SOURCES.forEach((src, n) => KINDS.forEach((kind, k) => {
   // A boss's specials carry its nature (gyeok.js SOURCE_GYEOK): the weapon its 격, the armour
@@ -1576,6 +1577,7 @@ export function cpUnscale(cp) {
 // (게임성 분석 2026-12-09: 이름난 장비 가운데를 내린 뒤 관문마다 ★1 한 벌(전사 11.4만 → 11.9만 → 13.7만)에 맞춰 다시 — 사흉수 10.6만, 아수라 11만,
 //  암흑왕 11.4만, 피의 제단 12.1만 그대로, 그 위 백귀야행의 오타케마루 14.5만·초우황 15.6만)
 export const RAID_REC = { raid_musin: 42000, raid_gwoe: 42000, raid_varuna: 46000, raid_brit: 50000, raid_agni: 55000, raid_airavata: 60000, raid_yonggung: 70000, raid_hell: 86000, raid_heaven: 92000, raid_igye: 96000, raid_sahyung: 106000, raid_asura: 110000, raid_amheuk: 114000, raid_abyss: 121000, raid_otake: 145000, raid_choou: 156000, raid_vasuki: 166000 }; // (성장 로드맵 2026-12-05: 암흑왕 114,000 → 110,000 — 아수라 뒤의 사흉 2단 ★5 10.5만이 6판에 3승, 2단에서 3단으로 가는 문)
+RAID_REC.raid_gumiho = 145000; // 풍문의 레이드 구미호 (2026-12-14): 같은 단의 오타케마루와 같게
 export function raidRec(r) {
   if (r && RAID_REC[r.id]) return RAID_REC[r.id];
   const L = r ? r.level : 0;

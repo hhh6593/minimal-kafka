@@ -128,6 +128,9 @@ RAID_GEAR.raid_otake = { ...RAID_GEAR.raid_asura, pow: 16.3 };
 RAID_GEAR.raid_choou = { ...RAID_GEAR.raid_heaven, pow: 16.6, armor: '선녀의옷', shield: '천성대방패' };
 // 바수키 레이드 (2026-12-09, 천축 깊은 곳): 초우황 위(16.6 → 16.9).
 RAID_GEAR.raid_vasuki = { ...RAID_GEAR.raid_heaven, pow: 16.9 };
+// 풍문의 레이드 구미호 (2026-12-14): 제 세트 없이 오타케마루의 것을 나눠 줌. 줄에 자리를 새로 만들지 않게 셀 수 없는 별칭으로 (Object.keys 밖, raidTier가 따라감)
+const RAID_GEAR_ALIAS = { raid_gumiho: 'raid_otake' };
+for (const [id, to] of Object.entries(RAID_GEAR_ALIAS)) Object.defineProperty(RAID_GEAR, id, { get: () => RAID_GEAR[to], enumerable: false });
 // Raids added after the crafted looks were laid in the lines: their pieces are placed by
 // settleLateRaids (items.js, last of all), each at the end of its line, so no saved place moves.
 const LATE_RAIDS = new Set(['raid_hell', 'raid_heaven']);
@@ -222,6 +225,7 @@ export function settleLateRaids(ids = LATE_RAIDS) {
 }
 /** A raid's own piece of a kind for a class: its place in the line (-1: none, a class with no shield). */
 export function raidTier(id, cls, kind) {
+  id = RAID_GEAR_ALIAS[id] || id;
   const t = ((RAID_TIER[id] || {})[cls] || {})[kind];
   return t === undefined ? -1 : t;
 }

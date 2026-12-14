@@ -107,6 +107,8 @@ const BOSS_PATTERNS = {
   bg_strange: ['coil', 'venom', 'heads'], bg_black: ['tide', 'venom', 'web'], bg_bizarre: ['roots', 'seeds', 'heads3'], bg_soulsea: ['whirl', 'tide', 'tentacles'],
   // 천축 깊은 곳 (2026-12-09): 선혈 지네 모래 꺼짐·집게·가뭄, 아수라 검귀 분신·십자 베기·검무, 루드라의 화신 불바퀴·용암·불기둥
   in_sandstorm: ['sinkhole', 'pincers', 'drought'], in_svarga: ['clones', 'xslash', 'blades'], in_shiva: ['flamewheel', 'lava', 'pillars'],
+  // 풍문의 땅 (2026-12-14, 콜라보): 초승달 검귀 반달 베기·분신·십자 베기, 견귀 대장 덮치기·십자·광란, 저주왕 빛 한 조각·봉인·균열
+  cl_moon: ['crescent', 'clones', 'xslash'], cl_fang: ['pounce', 'cross', 'frenzy'], cl_curse: ['safe', 'seal', 'rift'],
 };
 
 // ------------------------------------------------------------------ state
@@ -129,7 +131,7 @@ function start(G) {
   };
   eventsStart(G.hunt);
   G.phase = 0;
-  arenaStart(G);
+  arenaStart(G, G.stage.arena || G.stage.id); // (풍문의 땅: 있는 사냥터의 지도를 빌려 씀)
   ambientLoad(G);
   modeStart(G);
   Plus.start(G); // (보물 방, 연전)
@@ -587,24 +589,33 @@ function radar(ctx, cv) {
   // (the land round the hero as a map of its own, (tx - p.tx + R) tiles across: mmFrame's zoom and drag work on it)
   const T = A.mmFrame('radar', r, W, W, W / 2, W / 2);
   const X = tx => T.X((tx - p.tx + R + 0.5) * TL), Y = ty => T.Y((ty - p.ty + R + 0.5) * TL);
-  ctx.fillStyle = 'rgba(0,0,0,0.6)';
-  ctx.fillRect(r.x - 3 * d, r.y - 3 * d, r.w + 6 * d, r.h + 6 * d);
-  ctx.strokeStyle = 'rgb(201,162,74)';
-  ctx.lineWidth = d;
-  ctx.strokeRect(r.x - 2.5 * d, r.y - 2.5 * d, r.w + 5 * d, r.h + 5 * d);
-  ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
-  let n = 0;
-  ctx.fillStyle = '#d83a2a';
-  for (const e of G.enemies) { // (161 at most of those in range: counted after the range test, not every one on the map)
-    if (e.kind || e.camp || e.ally || Math.abs(e.tx - p.tx) > R || Math.abs(e.ty - p.ty) > R) continue;
-    if (n++ > 160) break;
-    ctx.fillRect(X(e.tx) - d, Y(e.ty) - d, 2 * d, 2 * d);
-  }
-  drawCamps(ctx, X, Y, d);
-  for (const e of G.enemies) if (e.kind && e.kind !== 'minion' && Math.abs(e.tx - p.tx) <= R && Math.abs(e.ty - p.ty) <= R) {
-    ctx.fillStyle = e.kind === 'boss' ? '#e060ff' : e.flee || e.kind === 'treasure' ? '#ffe070' : '#ff9a2a';
-    ctx.fillRect(X(e.tx) - 2.5 * d, Y(e.ty) - 2.5 * d, 5 * d, 5 * d);
-  }
+  // The back, the crowd, the camps and the strong: kept (game.js mmLayer), painted again at 8 a second or as the hero's tile or
+  // the window moves; the objective, the screen's frame and the hero over it every frame.
+  const paint = ctx => {
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(r.x - 3 * d, r.y - 3 * d, r.w + 6 * d, r.h + 6 * d);
+    ctx.strokeStyle = 'rgb(201,162,74)';
+    ctx.lineWidth = d;
+    ctx.strokeRect(r.x - 2.5 * d, r.y - 2.5 * d, r.w + 5 * d, r.h + 5 * d);
+    ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+    let n = 0;
+    ctx.fillStyle = '#d83a2a';
+    for (const e of G.enemies) { // (161 at most of those in range: counted after the range test, not every one on the map)
+      if (e.kind || e.camp || e.ally || Math.abs(e.tx - p.tx) > R || Math.abs(e.ty - p.ty) > R) continue;
+      if (n++ > 160) break;
+      ctx.fillRect(X(e.tx) - d, Y(e.ty) - d, 2 * d, 2 * d);
+    }
+    drawCamps(ctx, X, Y, d);
+    for (const e of G.enemies) if (e.kind && e.kind !== 'minion' && Math.abs(e.tx - p.tx) <= R && Math.abs(e.ty - p.ty) <= R) {
+      ctx.fillStyle = e.kind === 'boss' ? '#e060ff' : e.flee || e.kind === 'treasure' ? '#ffe070' : '#ff9a2a';
+      ctx.fillRect(X(e.tx) - 2.5 * d, Y(e.ty) - 2.5 * d, 5 * d, 5 * d);
+    }
+  };
+  if (A.mmLayer) {
+    A.mmLayer('radar', r.x - 3.5 * d, r.y - 3.5 * d, r.w + 7 * d, r.h + 7 * d, `${p.tx}|${p.ty}|${v.mode}|${T.k}|${T.x0}|${T.y0}|${r.w}|${d}`, paint);
+    ctx.lineWidth = d; // (as the frame's stroke left it: the screen's frame below)
+    ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+  } else paint(ctx);
   const gs = goalSpot();
   if (gs) {
     // the objective: a gold diamond (held at the edge when it lies past the radar)
@@ -1862,7 +1873,7 @@ export const GROUPS = {
 };
 
 // id: [group, goal, hazards, elites]. goal: [kind, n (steps or seconds), label, prop].
-const G_ = (group, goal, hazard = [], elite = []) => ({ group, goal: goal && { kind: goal[0], n: goal[1], label: goal[2], prop: goal[3], mode: goal[4], limit: goal[5] }, hazard, elite });
+const G_ = (group, goal, hazard = [], elite = []) => ({ group, goal: goal && { kind: goal[0], n: goal[1], label: goal[2], prop: goal[3], mode: goal[4], limit: goal[5], ban: goal[6] }, hazard, elite });
 export const GROUNDS = {
   novice: G_('cave', ['chase', 3, '사슴왕 추격'], [], []),
   rabbit: G_('cave', ['collect', 3, '황금 토끼털 줍기', 'island_shells'], [], ['swift']),
@@ -1961,6 +1972,10 @@ export const GROUNDS = {
   in_sandstorm: G_('newisle', ['survive', 50, '모래폭풍 속 버티기', null, 'storm'], ['rockfall'], ['swift', 'burning']),
   in_svarga: G_('snow', ['elite', 3, '은하 나방 셋 사냥', 'mini'], ['pillars'], ['warding', 'shaman']),
   in_shiva: G_('isle', ['destroy', 3, '시바의 불항아리 부수기', 'jar2'], ['rockfall'], ['burning', 'vampiric']),
+  // 풍문의 땅 (2026-12-14, 콜라보): 긴 밤 버티기(등불 곁: 만월과 같은 규칙, 제 알림), 영험 구슬 조각 줍기, 특급 저주 셋 봉인(정예)
+  cl_moon: G_('house', ['survive', 50, '해 뜰 때까지 등불 곁에서 버티기', 'cave_torch', 'moon', undefined, '긴 밤이 내린다! 등불을 떠나면 혈귀들이 사나워진다'], ['pillars'], ['vampiric', 'cursed']),
+  cl_fang: G_('sky', ['collect', 4, '부서진 영험 구슬 조각 줍기', 'sea_shells'], ['stampede'], ['swift', 'vampiric']),
+  cl_curse: G_('city', ['elite', 3, '특급 저주 셋 봉인', 'mini'], ['pillars'], ['cursed', 'shaman']),
 };
 
 const AFFIX = {
@@ -2033,7 +2048,7 @@ export const GOAL_TUNE = {
 function goalStart() {
   const G = A.G(), H = G.hunt, gd = ground().goal;
   if (!gd) return;
-  const g = H.goal = { kind: gd.kind, n: gd.n, label: gd.label, prop: gd.prop, mode: gd.mode, step: 0, at: G.t, items: [], ok: true };
+  const g = H.goal = { kind: gd.kind, n: gd.n, label: gd.label, prop: gd.prop, mode: gd.mode, ban: gd.ban, step: 0, at: G.t, items: [], ok: true };
   // (the kinds that run on a clock of their own — 지키기·버티기·호위 — keep it; the rest get a limit)
   // (심연 개편: 넓은 땅의 정한 자리 목표는 제 시간 — GOAL_LIMIT)
   const lim = GOAL_LIMIT[G.stage.id] || GOAL_TUNE.limit[gd.kind];
@@ -2191,7 +2206,7 @@ function chaseSpawn(g) {
 function survivePrep(g) {
   const G = A.G();
   if (g.mode === 'warm' || g.mode === 'moon') for (let i = 0; i < 3; i++) g.items.push({ at: spotNear(3 + i * 3, 5 + i * 3), r: 2.5 });
-  if (g.mode === 'moon') { A.banner('만월이 뜬다! 늑대인간들이 날뛴다'); for (const e of G.enemies) e.stepTime *= 0.77; }
+  if (g.mode === 'moon') { A.banner(g.ban || '만월이 뜬다! 늑대인간들이 날뛴다'); for (const e of G.enemies) e.stepTime *= 0.77; }
   if (g.mode === 'storm') A.banner('모래폭풍이 몰려온다! 시야가 좁아진다');
 }
 
@@ -3182,33 +3197,44 @@ function minimap(ctx, cv) {
     for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) if (!R.walk[y * m.cols + x]) g.fillRect(x * ts, y * ts, ts + 0.5, ts + 0.5);
     return ok;
   });
-  A.mmBackDraw(T, bg);
-  ctx.beginPath();
-  ctx.rect(r.x, r.y, r.w, r.h);
-  ctx.clip();
   const TL = A.TILE, X = tx => T.X((tx + 0.5) * TL), Y = ty => T.Y((ty + 0.5) * TL);
-  const dot = (px, py, col, s, diamond) => {
-    ctx.fillStyle = '#000';
+  const dot = (px, py, col, s, diamond, g = ctx) => {
+    g.fillStyle = '#000';
     if (diamond) {
-      ctx.beginPath(); ctx.moveTo(px, py - s - d); ctx.lineTo(px + s + d, py); ctx.lineTo(px, py + s + d); ctx.lineTo(px - s - d, py); ctx.fill();
-      ctx.fillStyle = col;
-      ctx.beginPath(); ctx.moveTo(px, py - s); ctx.lineTo(px + s, py); ctx.lineTo(px, py + s); ctx.lineTo(px - s, py); ctx.fill();
+      g.beginPath(); g.moveTo(px, py - s - d); g.lineTo(px + s + d, py); g.lineTo(px, py + s + d); g.lineTo(px - s - d, py); g.fill();
+      g.fillStyle = col;
+      g.beginPath(); g.moveTo(px, py - s); g.lineTo(px + s, py); g.lineTo(px, py + s); g.lineTo(px - s, py); g.fill();
       return;
     }
-    ctx.fillRect(px - s / 2 - d * 0.5, py - s / 2 - d * 0.5, s + d, s + d);
-    ctx.fillStyle = col;
-    ctx.fillRect(px - s / 2, py - s / 2, s, s);
+    g.fillRect(px - s / 2 - d * 0.5, py - s / 2 - d * 0.5, s + d, s + d);
+    g.fillStyle = col;
+    g.fillRect(px - s / 2, py - s / 2, s, s);
   };
-  // (the crowd as small red points, the nearest 160 at most; the strong over them)
-  ctx.fillStyle = '#d83a2a';
-  for (const e of mmNear(G, p)) {
-    if (e.kind || e.dying || e.ally || e.hp <= 0) continue; // (hp: one fallen since the pick, up to 0.25 s ago)
-    ctx.fillRect(T.X(e.x) - d, T.Y(e.y) - d, 2 * d, 2 * d);
-  }
-  drawCamps(ctx, X, Y, d); // 영역형 무리: gold rings standing, red roused
-  for (const e of G.enemies) if (e.kind && e.kind !== 'boss' && e.kind !== 'minion' && !e.dying) dot(T.X(e.x), T.Y(e.y), e.flee || e.kind === 'treasure' ? '#ffe070' : '#ff9a2a', 3 * d);
-  const boss = G.enemies.find(e => e.kind === 'boss');
-  if (boss) dot(T.X(boss.x), T.Y(boss.y), '#e060ff', 5 * d, true);
+  // The back, the crowd, the camps, the strong and the boss: kept (game.js mmLayer), painted again at 8 a second or as the window
+  // moves; the objective, the screen's frame and the hero over it every frame.
+  const paint = ctx => {
+    A.mmBackDraw(T, bg, 0.9, ctx);
+    ctx.beginPath();
+    ctx.rect(r.x, r.y, r.w, r.h);
+    ctx.clip();
+    // (the crowd as small red points, the nearest 160 at most; the strong over them)
+    ctx.fillStyle = '#d83a2a';
+    for (const e of mmNear(G, p)) {
+      if (e.kind || e.dying || e.ally || e.hp <= 0) continue; // (hp: one fallen since the pick, up to 0.25 s ago)
+      ctx.fillRect(T.X(e.x) - d, T.Y(e.y) - d, 2 * d, 2 * d);
+    }
+    drawCamps(ctx, X, Y, d); // 영역형 무리: gold rings standing, red roused
+    for (const e of G.enemies) if (e.kind && e.kind !== 'boss' && e.kind !== 'minion' && !e.dying) dot(T.X(e.x), T.Y(e.y), e.flee || e.kind === 'treasure' ? '#ffe070' : '#ff9a2a', 3 * d, false, ctx);
+    const boss = G.enemies.find(e => e.kind === 'boss');
+    if (boss) dot(T.X(boss.x), T.Y(boss.y), '#e060ff', 5 * d, true, ctx);
+  };
+  if (A.mmLayer) {
+    A.mmLayer('hunt', r.x - 3.5 * d, r.y - 3.5 * d, r.w + 7 * d, r.h + 7 * d, `${R.mmKey}|${v.mode}|${T.k}|${T.x0}|${T.y0}|${r.w}|${r.h}|${d}|${bg.width}`, paint);
+    ctx.imageSmoothingEnabled = true; // (as mmBackDraw left it)
+    ctx.beginPath();
+    ctx.rect(r.x, r.y, r.w, r.h);
+    ctx.clip();
+  } else paint(ctx);
   // The objective, where the edge arrow points: a gold diamond, throbbing, and a ring round it in 크게.
   const gs = goalSpot();
   if (gs) {

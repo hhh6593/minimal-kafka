@@ -41,7 +41,7 @@ export const EGG_AURA = {
   nanami: { fx: 'k_mk_feint', k: 1.25, tint: 'sepia(1) saturate(3.5) hue-rotate(-8deg) brightness(1.1)', style: 'sharp', color: '230,200,120', mote: '255,236,170', core: '255,255,240' },   // 무딘 칼의 누런 칼바람
   // (해의 호흡: 2026-12-14 사용자 "요리이치랑 렌고쿠 무기는 외형적 차이나 모션 색상에 대한 차이가 하나도 없어보임" — 렌고쿠와 같은 불꽃 혀(g_china)였던 것을
   //  발밑에서 퍼져 나가는 붉은 해무리 고리로 (cs_circle_r: Explosion effects and more Effect95, CC0, docs/ext_assets.md))
-  yoriichi: { fx: 'cs_circle_r', k: 0.5, tint: 'sepia(0.35) saturate(1.5) brightness(1.15)', style: 'fire', color: '230,40,30', mote: '255,170,60', core: '255,240,200' },   // 해의 호흡: 붉은 해무리
+  yoriichi: { fx: 'cs_circle_r', k: 0.6, tint: 'saturate(1.6) contrast(1.15)', style: 'fire', color: '230,40,30', mote: '255,170,60', core: '255,240,200' },   // 해의 호흡: 붉은 해무리
   kokushibo: { fx: 'k_mk_feint', k: 1.3, tint: 'hue-rotate(80deg) saturate(1.6) brightness(0.9)', style: 'sharp', color: '120,50,170', mote: '210,170,255', core: '255,240,255' },   // 월의 호흡: 보랏빛 초승달 칼바람
   // (2026-12-13 사용자 "콜라보템들도 더 추가": 사스케 쿠사나기, 셋쇼마루 투귀신, 미로쿠 석장)
   sasuke: { fx: 'k_mk_feint', k: 1.25, tint: 'hue-rotate(185deg) saturate(1.6) brightness(1.15)', style: 'bolt', color: '90,170,255', mote: '200,235,255', core: '255,255,255' },   // 치도리의 푸른 번개
