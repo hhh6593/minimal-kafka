@@ -163,6 +163,7 @@
   #dialog.show { animation: dlg-in .2s ease-out; }
   @keyframes dlg-in { from { transform: translate(-50%, 6px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
   #dialog[hidden] { display: none; }
+  body.raidfight #dialog { bottom: auto; top: 104px; left: 8px; transform: none; width: min(34%, 300px); animation: none; } /* (레이드: 화면 아래 가운데의 말상자가 영웅과 발밑 장판을 가렸다. 보스 체력바 바로 아래로) */
   #dialog canvas { position: static; inset: auto; width: 26px; height: 26px; image-rendering: pixelated; background: #2a1408;
       border: 1px solid #a0602a; }
   #dialog b { display: inline; font: 700 11px/14px G11, monospace; color: #ff9a6a; margin-right: 6px; }

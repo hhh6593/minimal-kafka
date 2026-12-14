@@ -909,7 +909,7 @@ function setup() {
   const btn = document.getElementById('war-sb-btn');
   if (btn) btn.hidden = false;
   document.body.classList.remove('jaeng', 'grand'); // (QA 2026-12-05: 앞 싸움의 꼬리표가 남지 않게)
-  document.body.classList.add('war');
+  document.body.classList.remove('raidfight'); document.body.classList.add('war');
   W.idle = pendingWar.idle;
   warmLooks(W);
   guideReady(W);
@@ -8209,7 +8209,7 @@ function raidExtraHtml(W, r) {
   // 술수 리포트 (레이드 감사 E-5): 몇 번 보았고, 몇 번 피했고, 무엇에 맞았나
   const ms = A.G().mech && A.G().mech.stat;
   if (ms && ms.n) {
-    const KN = { zone: '장판', spread: '산개', stack: '모이기', tower: '탑', buster: '강타', knock: '밀치기', pull: '끌어당김', devour: '삼키기', tether: '사슬', counter: '카운터', soak: '분담', memory: '기억 순서', pass: '업화 넘기기', weapon: '무기 읽기', cross: '엇갈린 표식' };
+    const KN = { zone: '장판', spread: '산개', stack: '모이기', tower: '탑', buster: '강타', knock: '밀치기', pull: '끌어당김', devour: '삼키기', tether: '사슬', counter: '카운터', soak: '분담', memory: '기억 순서', pass: '낙인 넘기기', weapon: '무기 읽기', cross: '엇갈린 표식', light: '빛 운반', collapse: '바닥 붕괴', burn: '낙인 화상' };
     const hh = Object.entries(ms.heroHit || {}).filter(([k]) => k !== 'pool').sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${KN[k] || k} ${v}`).join(', ');
     parts.push(`술수 <b>${ms.n}번</b>, 내가 피함 <b>${ms.dodged || 0}</b>, 맞음 <b>${ms.missed || 0}</b>${ms.bestClean >= 3 ? `, 연속 완벽 ${ms.bestClean}` : ''}${ms.counters ? `, 카운터 ${ms.counters}번` : ''}${hh ? ` <small>(맞은 것: ${hh})</small>` : ''}`);
   }
@@ -8276,7 +8276,7 @@ function exitUi() {
   for (const id of ['war-guide-open', 'war-sb-btn', 'war-sb', 'war-cmd', 'war-tac', 'jaeng-share', 'grand-hud', 'war-result', 'war-board']) hide(id);
   const bar = document.getElementById('bossbar');
   if (bar) bar.classList.remove('wbb');
-  document.body.classList.remove('war', 'jaeng', 'grand');
+  document.body.classList.remove('war', 'jaeng', 'grand', 'raidfight');
   pendingWar = null;
 }
 /** Android back over the war's layers, the top-most first: the 현황 board, the guide, the result (to the town), the board (as its 마을로). */
@@ -8675,7 +8675,7 @@ function raidSetup() {
   const btn = document.getElementById('war-sb-btn');
   if (btn) btn.hidden = false;
   document.body.classList.remove('jaeng', 'grand'); // (QA 2026-12-05: 앞 싸움의 꼬리표가 남지 않게)
-  document.body.classList.add('war');
+  document.body.classList.add('war', 'raidfight');
   warmLooks(W);
 }
 
@@ -10129,7 +10129,7 @@ function jaengSetup() {
   const btn = document.getElementById('war-sb-btn');
   if (btn) btn.hidden = false;
   document.body.classList.remove('grand');
-  document.body.classList.add('war', 'jaeng');
+  document.body.classList.remove('raidfight'); document.body.classList.add('war', 'jaeng');
   W.idle = pendingWar.idle;
   warmLooks(W);
 }
@@ -11590,7 +11590,7 @@ function grandSetup() {
   const btn = document.getElementById('war-sb-btn');
   if (btn) btn.hidden = false;
   document.body.classList.remove('jaeng');
-  document.body.classList.add('war', 'grand');
+  document.body.classList.remove('raidfight'); document.body.classList.add('war', 'grand');
   W.idle = pendingWar.idle;
   warmLooks(W);
   guideReady(W);
@@ -14626,7 +14626,7 @@ function muhanSetup() {
   const btn = document.getElementById('war-sb-btn');
   if (btn) btn.hidden = true;
   document.body.classList.remove('grand', 'jaeng');
-  document.body.classList.add('war', 'muhan');
+  document.body.classList.remove('raidfight'); document.body.classList.add('war', 'muhan');
   warmLooks(W);
 }
 

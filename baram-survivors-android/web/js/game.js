@@ -27200,7 +27200,7 @@ function leaveHunt() {
   else { const wb = document.getElementById('war-sb-btn'); if (wb) wb.hidden = true; }
   // (QA 2026-12-05: 'war'만 떼어 통합 대항전, 쟁 도중 마을로 가면 body.grand, body.jaeng가 남아 다음 싸움 위에 통합 대항전 단계 글
   //  (1단계 수문, 남문 100%, 보물)이 떠 있고 전술 단추 자리가 쟁 자리였다)
-  document.body.classList.remove('war', 'jaeng', 'grand', 'muhan', 'mh-in');
+  document.body.classList.remove('war', 'jaeng', 'grand', 'muhan', 'mh-in', 'raidfight');
   enterTown(cls);
 }
 
@@ -32347,6 +32347,7 @@ const RaidMech = initRaidMech({
   G: () => G, raidDiff: () => raidDiff(), banner, say, floatText, audio: () => audio, progress: () => progress, saveProgress: () => saveJson('bs_progress', progress), FX,
   bossLine: text => bossSay('line', text),
   fxOk: id => !!(id && M.fx[id]), fxBudget, addFx, fxSquare,
+  fxLoop: (id, x, y, sc, tint) => { if (M.fx[id]) drawFx(id, x, y, G.t, sc, 0, 'mid', true, false, tint || null); }, // (머리 위 표식: 연 그림을 돌려 가며)
   roar: (b, ph, sig) => bossRoar(b, ph, sig),
   raidK: () => raidK(),
   hurtHero: (dmg, from, tag) => { hurtTag = tag; G.teleHit = true; try { hurtPlayer(dmg, null, true); } finally { G.teleHit = false; hurtTag = null; } },
