@@ -4,7 +4,7 @@
 //      그 현상범: 시간 제한 없이, 생명이 깎일 때마다(또는 25초마다) 다른 곳으로 달아나 다시 섬. 잡으면 현상금(game.js wantedCaught).
 //      셈: progress.stats.bounty (잡은 현상범 수)
 //   ③ 땅의 사건: 땅마다 한 장(LOCAL)을 판 중 사건 패에 섞음. 새 규칙이 아니라 있는 부품(정예, 도주, 위협, 지키기, 줍기, 맞대결, 대형)을
-//      그 땅의 이름과 몹으로. 흉가(원귀 8052·3072·12012), 산적굴(노인 2001), 바닷속(해룡 11017), 환상의 섬(식인화 9013)은 연의 안 쓰던 유닛.
+//      그 땅의 이름과 몹으로. 흉가(원귀 8052, 3072, 12012), 산적굴(노인 2001), 바닷속(해룡 11017), 환상의 섬(식인화 9013)은 연의 안 쓰던 유닛.
 //      셈: progress.locals[땅] = 이룬 수
 //   ④ 숙련 ★5와 땅의 패: ★4 = ★3의 조건을 위험도 VII 이상에서, ★5 = 그 위에 위험도 X 또는 받은 피해가 목숨의 1/4 아래.
 //      땅마다 ★5를 처음 달면 「땅이름의 패」(그 땅 재료 5). 셈: progress.plaques[땅] = 1
@@ -15,16 +15,17 @@
 //   ⑪ 난입: 정복한 땅에서 드물게 AI 고수(그 급의 칭호를 단 연의 직업 그림, game.js rivalLook)가 1:1로 들이침. 직업마다 붉은 칸 셋.
 //      이기면 무훈 증표. 셈: progress.stats.rivals[칭호] = 꺾은 수, progress.stats.rivalWins
 //
-// 그림은 연의 유닛·효과만(기술이 안 쓰는 cs_compass, new_raid_hydra, new_raid_sorcerer), 색은 있는 b.tint 길로. 매 프레임 새로 만드는 것 없음.
+// 그림은 연의 유닛과 효과만(기술이 안 쓰는 cs_compass, new_raid_hydra, new_raid_sorcerer), 색은 있는 b.tint 길로. 매 프레임 새로 만드는 것 없음.
 
 import { josa } from './util.js';
 
 let A = null, K = null;
 
 export const MORE = {
-  wanted: { hp: 4, scale: 1.35, hop: 0.25, every: 25 },
-  lair: { wait: 3, gate: 10, ring: 1.1, life: 0.8, dmg: 1.6, every: 3.6, rage: 45, leave: 80 },
-  rival: { chance: 0.06, at: 0.4, life: 0.3, dmg: 1.4, every: 4.2, leave: 70, marks: [3, 6] },
+  // cap: the most of its life one second's blows take (as the boss's PACE.boss.cap), so a strong hero still fights it
+  wanted: { hp: 4, scale: 1.35, hop: 0.25, every: 25, cap: 0.1 },
+  lair: { wait: 3, gate: 10, ring: 1.1, life: 0.8, dmg: 1.6, every: 3.6, rage: 45, leave: 80, cap: 0.03 },
+  rival: { chance: 0.06, at: 0.4, life: 0.3, dmg: 1.4, every: 4.2, leave: 70, marks: [3, 6], cap: 0.04 },
 };
 
 // ------------------------------------------------------------------ ③ 땅의 사건
@@ -164,7 +165,10 @@ function localEvent() {
   } else if (d.kind === 'duel') {
     const m = A.monster(d.mon), e = m && A.addEnemy(m, 'mini', { name: d.who, scale: 1.4 }, 0, K.spotNear(3, 4));
     if (!e) return false;
-    e.hp = e.maxHp = K.bossLifeOld() * 0.16;
+    // a duel lasts: about ten seconds of the hero's blow on one foe (strong saves), never under the old measure
+    const old = K.bossLifeOld() * 0.3, dps = K.dpsEstimate();
+    e.hp = e.maxHp = dps ? Math.max(old, Math.min(dps * 10, old * 6)) : old;
+    e.capPerSec = 0.07;
     e.noticed = true;
     L.foes.push(e);
     L.taken = H.taken || 0;
@@ -381,6 +385,7 @@ function wanted(def = wantedDef()) {
   e.name = def.name;
   e.wanted = def;
   e.hp = e.maxHp = e.maxHp * W.hp;
+  e.capPerSec = W.cap;
   e.hopAt = 1 - W.hop;
   e.hopT = G.t + W.every;
   e.noticed = true;
@@ -504,6 +509,7 @@ function lairSpawn(d) {
   e.lairT = G.t;
   if (d.tint) e.tint = d.tint;
   e.hp = e.maxHp = ((H.boss && H.boss.hp) || K.bossLifeOld()) * L.life;
+  e.capPerSec = L.cap;
   e.dmg *= L.dmg;
   e.patT = G.t + 2.5;
   e.noticed = true;
@@ -594,8 +600,9 @@ function rivalSpawn(force = false) {
   if (!e) { if (!force) H.rival = false; return false; }
   e.cls = look.cls;
   e.gear = look.gear;
-  e.rival = { title: look.title, pats: RIVAL_PATS[look.cls.id] || ['charge', 'cross', 'ring'] };
+  e.rival = { title: look.title, label: `「${look.title}」`, pats: RIVAL_PATS[look.cls.id] || ['charge', 'cross', 'ring'] };
   e.hp = e.maxHp = K.bossLifeOld() * R.life;
+  e.capPerSec = R.cap;
   e.dmg *= R.dmg;
   e.patT = G.t + 3;
   e.rivalT = G.t;

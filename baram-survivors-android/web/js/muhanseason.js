@@ -612,8 +612,17 @@ export const MhsDuel = {
   tick(W, G, join) {
     const D = W.duel, f = duelFoe(W);
     // (심판: 서로 인사, 종, 판정)
-    if (!D.bow && W.t >= 0.9) { D.bow = 1; refSay(W, G, '두 사람 앞으로. 서로 예를 갖추고!'); }
-    if (!D.go && !G.dead && W.t >= 2.6) { D.go = 1; D.goT = W.t; join(true); if (f) { f.target = W.hero; f.retargetT = G.t + 99; } W.mhEvt = { k: 'bell', t: G.t }; A.herald('시작', `${G.cls.name} 대 ${D.name}`, 'gold', { pri: 6, snd: 'swing', ms: 1200 }); refSay(W, G, '시작!'); }
+    // (2026-12-14 사용자 "타이머 없이 바로 움직여서 캐릭터가 나오기 전부터 앞으로 다가온다": 상대는 제자리에 서 있고, 그 모습이 다 그려진 뒤
+    //  심판의 인사, 3, 2, 1, 시작. 그림이 늦어도 6초면 센다)
+    if (!D.go && f) {
+      if (D.fx0 === undefined) { D.fx0 = f.x; D.fy0 = f.y; D.ftx0 = f.tx; D.fty0 = f.ty; }
+      f.x = D.fx0; f.y = D.fy0; f.tx = D.ftx0; f.ty = D.fty0; f.dest = null; f.target = null; f.retargetT = G.t + 1; f.fdy = 1;
+    }
+    if (D.readyT === undefined && (W.t >= 6 || !f || !W.lookReady || W.lookReady(f))) D.readyT = Math.max(W.t, 1.6); // (대진 카드가 걷힌 뒤)
+    const rt = D.readyT === undefined ? -1e9 : W.t - D.readyT;
+    if (!D.bow && rt >= 0.3) { D.bow = 1; refSay(W, G, '두 사람 앞으로. 서로 예를 갖추고!'); }
+    for (const [i, n] of [[1, '3'], [2, '2'], [3, '1']]) if ((D.cnt || 0) < i && rt >= 0.9 + (i - 1) * 0.9) { D.cnt = i; A.herald(n, '', 'gold', { pri: 5, ms: 700 }); A.audio().play('click'); }
+    if (!D.go && !G.dead && rt >= 0.9 + 3 * 0.9) { D.go = 1; D.goT = W.t; join(true); if (f) { f.target = W.hero; f.retargetT = G.t + 99; } W.mhEvt = { k: 'bell', t: G.t }; A.herald('시작', `${G.cls.name} 대 ${D.name}`, 'gold', { pri: 6, snd: 'swing', ms: 1200 }); refSay(W, G, '시작!'); }
     if (!D.res && D.go) D.left = Math.max(0, DUEL_AI.time - (W.t - D.goT));
     if (!D.res && D.go && f && !f.dead && !G.dead) {
       if (D.left <= DUEL_AI.warn && !D.warned) { D.warned = 1; A.herald(`${DUEL_AI.warn}초`, '곧 판정', 'red', { pri: 4, ms: 1300 }); refSay(W, G, `${DUEL_AI.warn}초!`); W.mhEvt = { k: 'time', t: G.t }; }

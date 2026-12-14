@@ -178,7 +178,7 @@ function rare(kind) {
   H.rareDone = true; // (판에 하나까지)
   H.rareKind = kind;
   if (A.M().fx.h_levelup) A.addFx('h_levelup', e.x, e.y, { scale: 0.9 });
-  A.banner(kind === 'gold' ? `${e.name} 출현` : `${e.name} 출현`);
+  A.banner(`${e.name} 출현`);
   A.say(kind === 'gold' ? `${josa(e.name, '이')} 나타났습니다. 달아나지 않으니 잡아서 보물을 챙기세요.` : `붉은 기운에 물든 ${josa(e.name, '이')} 나타났습니다. 진품이 잘 나옵니다.`, 'warn');
   if (A.audio()) A.audio().play('chest');
   K.note('event:rare:' + kind);
@@ -233,7 +233,7 @@ function named(G) {
   const g = K.groundOf(G);
   for (const [id, name] of NAMED_UNUSED[g && g.group] || []) {
     const m = A.monster(id);
-    if (m) list.push({ m, base: name, scale: Math.max(1.4, Math.min(2.8, 84 / m.h)), key: 'u:' + id, epi: false });
+    if (m) list.push({ m, base: name, scale: Math.max(1.4, Math.min(2.2, 72 / m.h)), key: 'u:' + id, epi: false });
   }
   if (!list.length) return { m: G.boss.m, name: `떠도는 ${G.boss.name}`, scale: (G.boss.scale || 1.6) * 0.8, key: 'b:' + G.stage.id };
   const c = list[Math.floor(Math.random() * list.length)];
@@ -270,9 +270,15 @@ function goblinDeath(e) {
   save();
   A.floatText(e.x, e.y - 60, `보물 지도 조각 ${v.maps}/${V.need}`, '#ffe07a', true);
   A.lootFeed(`보물 지도 조각 (${v.maps}/${V.need})`, () => A.pic('gicon/mat_scroll.png'));
+  A.say(`보물 도깨비가 보물 지도 조각을 떨어뜨렸습니다. (${v.maps}/${V.need})`, 'sys');
   if (v.maps === V.need) A.say('보물 지도 조각을 다섯 모았습니다. 정복한 땅 카드에서 「보물 방」으로 들어갈 수 있습니다.', 'sys');
 }
 
+/** The stage card's line: the pieces in hand (nothing until the first). */
+function vaultLine() {
+  const n = vaultData().maps;
+  return n > 0 ? `<div class="vmap" style="font-size:11px;color:#7a1800;margin-top:2px"><img src="assets/gicon/mat_scroll.png" alt="" style="height:14px;vertical-align:middle"> 보물 지도 조각 ${n}/${PLUS.vault.need}${n >= PLUS.vault.need ? ', 보물 방에 들어갈 수 있음' : ''}</div>` : '';
+}
 /** 보물 방 begins (Hunt.start, after the mode): five pieces spent, 60 s of jars, three goblins, traps; the record's build. */
 function vaultStart(G) {
   const H = G.hunt, V = PLUS.vault, v = vaultData();
@@ -293,7 +299,7 @@ function vaultStart(G) {
   G.endEnd = V.sec + 2;
   G.endlessChamp = Infinity;
   G.plainDropAt = Infinity;
-  H.vault = { jars: [], broke: 0, gob: V.gob.slice(), trapT: 6, gold0: 0 };
+  H.vault = { jars: [], broke: 0, gob: V.gob.slice(), trapT: 6 };
 }
 function vaultJars(G) {
   const H = G.hunt, VT = H.vault, p = G.player, T = A.TILE;
@@ -316,6 +322,8 @@ function vaultTick(G, H) {
     else if (r < 0.45) G.drops.push({ x: j.x, y: j.y + 12, kind: 'heal' });
     if (A.M().fx.cs_explode) A.addFx('cs_explode', j.x, j.y - 22, { scale: 0.6 }); // (항아리 한 칸 크기)
     if (A.audio()) A.audio().play('kill');
+    const v = vaultData();
+    if (VT.broke > v.best) { v.best = VT.broke; save(); }
     if (VT.broke === VT.jars.length) { A.banner('항아리를 모두 부쉈다'); G.drops.push({ x: p.x + 20, y: p.y, kind: 'chest' }); }
   }
   if (VT.gob.length && G.t >= VT.gob[0]) { VT.gob.shift(); K.goblin(); }
@@ -431,7 +439,7 @@ function ground(ctx) {
       if (j.done) continue;
       const im = A.pic(`prop/${j.prop}.png`);
       if (!im || !im.width) continue;
-      const s = Math.min(1, 44 / Math.max(im.width, im.height));
+      const s = Math.min(1.2, 56 / Math.max(im.width, im.height));
       ctx.drawImage(im, Math.round(j.x - im.width * s / 2), Math.round(j.y - im.height * s), Math.round(im.width * s), Math.round(im.height * s));
     }
   }
@@ -486,11 +494,11 @@ export function initHuntPlus(api, k) {
   window.__xmasPre = () => { const G = A.G(), X = xmasDay(), d = G && G.hunt && G.hunt.deer; for (const [id] of DEER) if (!d || id !== d.deer) X.got[id] = true; save(); return { ...X.got }; }; // test: the other three reindeer caught today
   window.__plusNear = (k, dx = 3, dy = 0) => { const G = A.G(), H = G && G.hunt, e = H && (k === 'deer' ? H.deer : k === 'named' ? H.fieldBoss : H.rareE); if (!e || !e.m) return false; A.relocate(e, [G.player.tx + dx, G.player.ty + dy]); return true; }; // test: bring the rare one, the reindeer or the roaming one beside the hero
   window.__vaultMaps = n => { const v = vaultData(); if (n !== undefined) { v.maps = n; save(); } return { ...v }; }; // test: 보물 지도 조각
-  window.__named = () => { const G = A.G(), H = G && G.hunt; if (!H) return false; H.fieldBoss = true; H.prog = Math.max(H.prog, 0.61); return true; }; // test: 떠돌이 네임드 on the next tick
+  window.__named = () => { const G = A.G(), H = G && G.hunt; if (!H) return false; H.fieldBoss = true; H.prog = Math.max(H.prog, 0.61); if (H.act < 2) H.act = 2; return true; }; // test: 떠돌이 네임드 on the next tick (2막으로 당김)
   window.__chainNext = () => { const G = A.G(); const s = G && chainNext(G); return s ? s.id : null; }; // test: 연전's next ground
   window.__chainGo = () => { const b = document.getElementById('chain-next'); if (!b || b.hidden) return false; b.click(); return true; };
   return {
-    start, tick, kill, ground, hud, clock, ambient, deck, xmas, named, goblinMon, cleared, results, PLUS,
+    start, tick, kill, ground, hud, clock, ambient, deck, xmas, named, goblinMon, cleared, results, vaultLine, PLUS,
     markGoblin: e => { if (e) e.gob = true; },
   };
 }

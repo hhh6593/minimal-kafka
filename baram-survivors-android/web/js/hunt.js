@@ -3964,13 +3964,14 @@ function sweepKill(e) {
 export function initHunt(api) {
   A = api;
   Plus = initHuntPlus(api, { note, gain, spotNear, affix, affixOf, goblin, hazard, groundOf: ground, MODES });
-  More = initHuntMore(api, { note, gain, spotNear, affix, affixOf, hazard, bog, formation, inRing, ringAt, bossLifeOld, propImg, BOSS_PATTERNS, styleScore, GRADE,
+  More = initHuntMore(api, { note, gain, spotNear, affix, affixOf, hazard, bog, formation, inRing, ringAt, bossLifeOld, dpsEstimate, propImg, BOSS_PATTERNS, styleScore, GRADE,
     frenzyOn: () => { const G = A.G(); return !!(G.momentum && G.momentum.frenzy > G.t); } });
   const H = {
     start, note, on, clock, tough, xpK, spawn, kill, hurt, takeK, cleared, stops, cardBonus, stepK, clockText,
     groHud, // (the boss bar's 그로기 gauge, game.js syncUlt)
     hud(ctx, cv) { drawStorm(ctx, cv); hud(ctx, cv); hud2(ctx, cv); drawGoalHud(ctx, cv); drawWave(ctx, cv); Plus.hud(ctx, cv); bannerClear(cv); },
     results: () => Plus.results(), // (연전: 결과창의 「이어서」)
+    vaultLine: () => Plus.vaultLine(), // (사냥터 카드: 보물 지도 조각)
     // 사냥터 볼거리 (huntmore.js): 결과창 기다림(비경), 비경에서 밀려남, 사냥터 카드 줄, 결과창 줄, 숙련 ★ 상한, 업적 수
     holding: () => More.holding(), lairLost: () => More.lairLost(), cardLine: id => More.cardLine(id), resultsMore: st => More.results(st), STAR_MAX: More.STAR_MAX, featCount: () => More.featCount(),
     ground: drawGoal, move, hurtBy, GROUNDS, GROUPS, groundOf: ground,

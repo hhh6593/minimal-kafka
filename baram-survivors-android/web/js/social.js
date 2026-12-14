@@ -206,6 +206,15 @@ export function socialAfter(how, rows, won, heroRank, boss) {
   }
 }
 
+/** 지나가는 사냥꾼 (game.js STRANGER): one who hunted beside the hero asks to be friends after the run (a whisper, then a friend). */
+const STRANGER_ASK = ['아까 사냥터에서 같이 잡은 사람이에요, 친구 걸었어요', '아까 덕분에 편하게 잡았어요 친구 해요', '사냥 같이 또 해요, 친구 받아 주세요', '아까 그 사냥터요 ㅎㅎ 친구 추가했어요'];
+export function socialStrangerAsk(n, c) {
+  const FL = friendsAll();
+  if (!A || !n || FL.length >= FRIEND.cap || FL.some(f => f.n === n) || S.whispers.some(w => w.friend && w.friend.n === n)) return false;
+  S.whispers.push({ wait: rnd(...SOCIAL.whisperWait), text: `[귓속말] ${n}: ${pick(STRANGER_ASK)}`, friend: { n, c } });
+  return true;
+}
+
 /** Each frame where the chat shows (a hunt, a raid, the town; not a war, which talks for itself). */
 export function socialTick(dt, where) {
   if (!A) return;

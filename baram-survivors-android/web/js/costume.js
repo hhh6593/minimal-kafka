@@ -557,6 +557,17 @@ export function perilCostumes() {
 // its step (0-3): a hair and a face most of the time, an outfit, a hat, a cape or a weapon look
 // now and then, of grades that rise with the step. Lists by class and kind made once.
 const aiLists = new Map();
+// The pieces an AI may wear by kind (all but the 위험도 and 이스터 에그 ones), sorted out of the whole list once: each class's lists
+// were each a pass over every piece there is (160 ms of a 통합 대항전's setup at a phone's speed).
+let aiKindsOf = null, aiKinds = null;
+function aiOfKind(items, kind) {
+  if (aiKindsOf !== items) {
+    aiKindsOf = items;
+    aiKinds = new Map();
+    for (const id of Object.keys(items)) { const it = items[id]; if (it.peril || it.egg) continue; if (!aiKinds.has(it.kind)) aiKinds.set(it.kind, []); aiKinds.get(it.kind).push(id); }
+  }
+  return aiKinds.get(kind) || [];
+}
 const AI_WEAR = { // chance by step, and the grades drawn from at each step
   armor: [[0.12, 0.3, 0.5, 0.7], [[0, 1], [1, 2], [1, 2, 3], [2, 3, 4]]],
   helmet: [[0.06, 0.15, 0.25, 0.35], [[0, 1], [1], [1, 2], [2, 3, 4]]],
@@ -568,7 +579,7 @@ export function aiCostume(clsId, step) {
   const items = costumeItems();
   const list = (kind, grades) => {
     const key = clsId + kind + grades.join();
-    if (!aiLists.has(key)) aiLists.set(key, Object.keys(items).filter(id => items[id].kind === kind && grades.includes(items[id].grade) && items[id].classes.includes(clsId) && !items[id].peril && !items[id].egg));
+    if (!aiLists.has(key)) aiLists.set(key, aiOfKind(items, kind).filter(id => grades.includes(items[id].grade) && items[id].classes.includes(clsId)));
     return aiLists.get(key);
   };
   const any = ids => (ids.length ? ids[Math.floor(Math.random() * ids.length)] : null);
@@ -954,6 +965,14 @@ function ownedTrial(cls) {
 }
 
 function canWear(cls, it) { return it.classes.includes(cls.id); }
+/** 마을 단추의 붉은 점 (game.js townDots): looks this class can wear that are new, not yet looked at. */
+export function costumeFreshFor(cls) {
+  if (!D || !cls) return 0;
+  const items = costumeItems(), own = state().own;
+  let n = 0;
+  for (const id in own) if (own[id] === 2 && items[id] && canWear(cls, items[id])) n++;
+  return n;
+}
 
 function tabCount(cls, kind) {
   const items = costumeItems(), own = state().own;

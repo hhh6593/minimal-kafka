@@ -435,10 +435,24 @@ function loadJson(key, dflt) {
 }
 
 function saveJson(key, v) {
+  // (4차 분석 2026-12-14: 처치마다 진행 기록 109KB를 통째로 쓰고 있었다 — 여우굴 30초에 188번, 속도 ×3에서 CPU 11%. 진행 기록은 1초 모아
+  //  한 번에 쓰고, 화면을 떠날 때(pagehide, 숨김)와 saveNow에서 바로 쓴다. 다른 열쇠는 그대로 바로)
+  if (key === 'bs_progress') { saveLater.v = v; if (!saveLater.t) saveLater.t = setTimeout(saveNow, 1000); return; }
   try {
     localStorage.setItem(key, JSON.stringify(v));
   } catch (e) { /* private mode: records just are not kept */ }
 }
+function saveLater() {}
+/** The progress written now (any wait dropped): leaving the page, a run's end, the town. */
+function saveNow() {
+  clearTimeout(saveLater.t); saveLater.t = 0;
+  const v = saveLater.v;
+  if (!v) return;
+  saveLater.v = null;
+  try { localStorage.setItem('bs_progress', JSON.stringify(v)); } catch (e) { /* private mode */ }
+}
+addEventListener('pagehide', saveNow);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 
 let fxWebp = null;
 // The pictures a screen loads for itself, by folder: let go when the screen is left (picRelease;
@@ -1356,15 +1370,23 @@ function showScreen(name) {
   if (name === 'stages') { buildStages(); syncPartyLine(); }
 }
 
+// 첫 화면 (게임성 분석 4차 #13): 처음 하는 저장에서만 직업 카드에 역할 꼬리표와 「처음이라면」 띠를 달고, 9차, 특성, 필살기 줄은 감춘다
+// (설명은 두 줄까지, 열한 장이 915x412 한 화면에: index.html #classes.fresh).
+const CLASS_ROLE = { warrior: '근접, 튼튼함', rogue: '근접, 빠름', mage: '원거리, 광역', poet: '회복, 보조', archer: '원거리, 연사', lancer: '근접, 돌파',
+  monk: '근접, 연타', magus: '원거리, 제어', celestial: '광역, 돌진', dokkaebi: '근접, 한 방', reaper: '근접, 광역' };
+const FIRST_PICK = new Set(['warrior', 'mage', 'poet']);
+const freshSave = () => !Object.keys(best).length && !Object.keys(progress.cleared || {}).length;
 function buildSelect() {
   const box = $('#classes');
   box.innerHTML = '';
+  const fresh = freshSave();
+  box.classList.toggle('fresh', fresh);
   for (const c of CLASSES) {
     const b = document.createElement('button');
     b.className = 'card';
     const rec = best[c.id];
-    b.innerHTML = `<div class="slot"><img class="hero" src="${heroPicture(c)}" alt=""></div>
-      <b>${c.name}</b><span>${c.desc}</span>
+    b.innerHTML = `<div class="slot"><img class="hero" src="${heroPicture(c)}" alt=""></div>${fresh && FIRST_PICK.has(c.id) ? '<i class="first-pick">처음이라면</i>' : ''}
+      <b>${c.name}</b>${fresh && CLASS_ROLE[c.id] ? `<i class="role">${CLASS_ROLE[c.id]}</i>` : ''}<span>${c.desc}</span>
       <em>필살기 ${ultLook(c.id).name}</em>${CLASS_TRAIT[c.id] ? `<em class="trait" style="color:#8a2a10" title="${CLASS_TRAIT[c.id].desc}">특성 ${CLASS_TRAIT[c.id].name}</em>` : ''}${PASSIVE9[c.id] ? `<em class="trait" style="color:${promoOf(c.id) >= 9 ? '#6a3a9a' : '#8a8078'}" title="9차 패시브${promoOf(c.id) >= 9 ? '' : ' (9차 승급 뒤)'}: ${PASSIVE9[c.id].desc}">9차 ${PASSIVE9[c.id].name}</em>` : ''}
       <small><b class="cp">전투력 ${combatPower(c).toLocaleString()}</b>, ${rec ? `최고 Lv ${rec.lvl}, ${rec.kills}마리` : '기록 없음'}${promoOf(c.id) ? `, ${promoOf(c.id)}차 승급${promoName(c.id, promoOf(c.id)) ? ` (${promoName(c.id, promoOf(c.id))})` : ''}` : ''}</small>`;
     b.onclick = () => {
@@ -1788,7 +1810,7 @@ function stageInfo() {
   const { pool, boss } = stageMonsters(s);
   const show = [pool[0], pool[Math.floor(pool.length / 2)], pool[pool.length - 1]].filter((m, k, a) => m && a.indexOf(m) === k);
   $('#stage-info').innerHTML = `<h3>${s.name}</h3><div class="lv">난이도 ${'★'.repeat(Math.min(5, 1 + Math.floor(i / 3)))}, 적정 Lv ${s.lv}</div>
-    ${recLine(s)}${(a => a ? `<div class="party wk"><b>이번 주의 땅: ${a.name}</b>, ${a.desc}${weekLands().done[s.id] ? ', 보물 상자 받음' : ', 이번 주 첫 정복에 보물 상자'}</div>` : '')(open && weekAffix(s))}<p>${s.intro}</p>
+    ${recLine(s)}${(a => a ? `<div class="party wk"><b>이번 주의 땅: ${a.name}</b>, ${a.desc}${weekLands().done[s.id] ? ', 보물 상자 받음' : ', 이번 주 첫 정복에 보물 상자'}</div>` : '')(open && weekAffix(s))}${open ? wantedLine(s) : ''}${progress.cleared[s.id] ? Hunt.cardLine(s.id) : ''}<p>${s.intro}</p>
     <div class="mons">${show.map(m => `<img src="${monFace(m.id)}" alt="">`).join('')}</div>
     <div class="boss">${boss.m && monsterById[boss.m.id] ? `<img src="${monFace(boss.m.id)}" alt="">` : ''}<span>보스: <b>${boss.name}</b></span></div>${lootLine(s.id)}
     <div class="state${progress.cleared[s.id] ? ' done' : ''}">${progress.cleared[s.id] ? '정복한 사냥터'
@@ -1798,10 +1820,13 @@ function stageInfo() {
   else {
     const row = document.createElement('div'), star = (progress.mastery || {})[s.id] || 0;
     row.className = 'modes';
-    row.innerHTML = `<small>숙련 ${'★'.repeat(star)}${'☆'.repeat(3 - star)}</small>` + Object.entries(Hunt.MODES).filter(([, m]) => !m.on || m.on()) // (보물 방: 지도 조각 다섯일 때만)
+    if (Hunt.MODES[pickedMode] && Hunt.MODES[pickedMode].on && !Hunt.MODES[pickedMode].on()) pickedMode = 'conquer';
+    row.innerHTML = `<small>숙련 ${'★'.repeat(star)}${'☆'.repeat(Math.max(0, Hunt.STAR_MAX - star))}</small>` + Object.entries(Hunt.MODES).filter(([, m]) => !m.on || m.on()) // (보물 방: 지도 조각 다섯일 때만)
       .map(([k, m]) => `<button class="btn${k === pickedMode ? ' on' : ''}" data-mode="${k}" title="${m.desc}">${m.name}</button>`).join('');
     for (const b of row.querySelectorAll('button')) b.onclick = () => { pickedMode = b.dataset.mode; stageInfo(); };
     $('#stage-info').append(row);
+    const vl = Hunt.vaultLine(); // (보물 지도 조각: 모은 수)
+    if (vl) $('#stage-info').insertAdjacentHTML('beforeend', vl);
   }
   dangerRow(s);
   pactRow(buildStages);
@@ -2849,6 +2874,17 @@ function kitWarm(i = 0) {
   setTimeout(() => kitWarm(G || !ready ? i : i + 1), G || !ready ? 1000 : 60);
 }
 setTimeout(() => kitWarm(), 2000);
+/** The piece lists not made yet made now, a few milliseconds a task (war.js startWar, while the field loads: a war started
+ *  before kitWarm was through made them in its setup — 400 ms of a 통합 대항전's first frame at a phone's speed). */
+async function kitWarmNow() {
+  if (!M || !M.yhero2) return;
+  let t0 = performance.now();
+  for (const c of CLASSES) for (const k of EQ_KINDS) {
+    if (kitPieceMemo.has(c.id + k)) continue;
+    if (performance.now() - t0 > 8) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); }
+    kitPieces(c.id, k);
+  }
+}
 /** A kit for an AI of a class about a target 전투력. pool: the gears its system shares for this class and 급 (looks made once);
  *  o.poolMax: how many it may hold; o.wear: the slots worn; o.top: the high grades first; o.cos: a 코디 step (aiCostume).
  *  → { lv, promo, cards, stars, gear, cp, tier } (gear shared with the pool: never changed after). */
@@ -5961,7 +5997,50 @@ function openCraft(sink = null) {
     }
   }
   // 레이드 상점: 레이드주화 for today's makers' goods, as the client's raid shop.
-  head(`레이드 상점 (레이드주화 ${progress.coins || 0}개)`);
+  const RSw = raidSupplyWeek();
+  head(`레이드 상점: 이번 주 보급 상자 ${RAID_SUPPLY.box - RSw.box}번, 문파 후원 ${RAID_SUPPLY.gh - RSw.gh}번 남음 (레이드주화 ${progress.coins || 0}개)`);
+  // 레이드 보급 상자와 문파 후원 (게임성 분석 4차 #9: 레이드주화가 쌓이기만 했다): 한 주에 보급 상자 여섯 번 (200주화부터 한 번마다 ×1.5,
+  // 셋 가운데 하나: 이긴 레이드의 세트 장비 한 벌 몫 / 성물 셋 / 코디 상자), 문파 후원 열 번 (300주화에 문파 공훈 5).
+  {
+    const price = raidSupplyPrice(RSw.box), left = RSw.box < RAID_SUPPLY.box, coins = progress.coins || 0;
+    const wonR = RAIDS.filter(r => (progress.raids || {})[r.id] && raidSet(r.id, cls.id).length);
+    const sinsu = Object.entries(SINSU_GATE).filter(([, g]) => g.some(r => (progress.raids || {})[r])).map(([id]) => id);
+    const why = !left ? '이번 주 보급 상자를 모두 받음 (월요일 갱신)' : '';
+    const pay = () => { progress.coins -= price; RSw.box++; };
+    const note0 = `레이드주화 ${price}개, 이번 주 ${RAID_SUPPLY.box - RSw.box}번 남음`;
+    icon = 'assets/hud/ui_icon_medal01.png';
+    row('레이드 보급 상자: 세트 장비', wonR.length ? `${note0}, 이긴 레이드의 세트 장비 하나 (가진 것이면 강화 재료 사본)` : '레이드를 한 번 이기면 열림', '교환', !why && wonR.length > 0 && coins >= price, () => {
+      pay();
+      const r = wonR[(Math.random() * wonR.length) | 0], set = raidSet(r.id, cls.id), [kind] = set[(Math.random() * set.length) | 0];
+      const tier = raidTier(r.id, cls.id, kind), b = bag(cls), key = `${kind}:${tier}`, name = gearName(cls.id, kind, tier) || '세트 장비';
+      if (b.includes(key)) { addCopy(cls, key); say(`레이드 보급 상자: ${name} 사본 (강화 재료)을 받았습니다.`, 'sys'); }
+      else { b.push(key); say(`레이드 보급 상자: ${r.name}의 ${josa(name, '을', '를')} 받았습니다. (메뉴 → 장비)`, 'sys'); }
+    });
+    icon = sinsu.length ? matIcon(sinsu[0]) || null : null;
+    row('레이드 보급 상자: 성물 3개', sinsu.length ? `${note0}, 이긴 사신수 레이드의 성물 셋 (가장 적게 가진 것)` : '사신수 레이드를 한 번 이기면 열림', '교환', !why && sinsu.length > 0 && coins >= price, () => {
+      pay();
+      const id = sinsu.slice().sort((x, y) => (mats[x] || 0) - (mats[y] || 0))[0];
+      mats[id] = (mats[id] || 0) + 3;
+      progress.mats = mats;
+      say(`레이드 보급 상자: ${MATS[id].name} 3개를 받았습니다.`, 'sys');
+    });
+    icon = 'assets/hud/ui_icon_medal01.png';
+    row('레이드 보급 상자: 코디 상자', `${note0}, 희귀 이상의 코디나 환수 하나`, '교환', !why && coins >= price, () => {
+      pay();
+      if (!dropCostume([1, 2], '레이드 보급 상자')) { progress.coins += Math.round(price / 2); say('레이드 보급 상자: 더 받을 코디가 없어 주화 절반을 돌려받았습니다.', 'sys'); }
+    });
+    if (why) { icon = null; row('레이드 보급 상자', why, '다음 주', false, () => {}); }
+    const g = guildOf(progress), ghLeft = RAID_SUPPLY.gh - RSw.gh;
+    icon = 'assets/hud/ui_icon_medal01.png';
+    row(`문파 후원: 문파 공훈 ${RAID_SUPPLY.ghN} (지금 ${g.gh})`, ghLeft > 0 ? `레이드주화 ${RAID_SUPPLY.ghCost}개, 이번 주 ${ghLeft}번 남음, 공훈은 대항전 게시판의 문파 기술에` : '이번 주 후원을 모두 함 (월요일 갱신)', '후원',
+      ghLeft > 0 && coins >= RAID_SUPPLY.ghCost, () => {
+        progress.coins -= RAID_SUPPLY.ghCost;
+        RSw.gh++;
+        g.gh += RAID_SUPPLY.ghN;
+        g.got = (g.got || 0) + RAID_SUPPLY.ghN;
+        say(`문파에 레이드주화 ${RAID_SUPPLY.ghCost}개를 후원했습니다. 문파 공훈 +${RAID_SUPPLY.ghN} (지금 ${g.gh})`, 'sys');
+      });
+  }
   // (레이드 상점 값 올림 2026-11-30, 사용자 "레이드 상점을 통해 재료 구하기 너무 쉬워서 소모 재화량을 대폭 늘려줘": 값 ×SHOP_PRICE_K)
   // (용의 비늘 5개 30주화: 2026-12-06 사용자 "용비늘은 레이드 상점에서 살 수 있게")
   const SHOP = [['scroll', 1, 5], ['kalpa', 5, 8], ['scale', 5, 10], ['silver1', 5, 6], ['silver2', 2, 15], ['essence', 3, 20], ['silver3', 1, 250], ['pearl', 1, 60]]
@@ -12284,6 +12363,15 @@ function rfSealK(c, pick) {
 }
 /** 무훈 상점 (무훈 증표, league.js MARKS): a league fight pays 2~10, a 무한장 run up to 8. */
 const MARK_SHOP = { optTicket: 60, rfSeal: 30, kalpa: 12, cosRare: 40, cosHero: 120, title: 150, title2: 300, title2Tier: 3, title3: 400, title3Tier: 4 };
+// 레이드 보급 상자·문파 후원 (게임성 분석 4차 #9): 한 주의 횟수, 상자 값 (200부터 ×1.5, 십 단위), 후원 값과 공훈.
+const RAID_SUPPLY = { box: 6, price: 200, step: 1.5, gh: 10, ghCost: 300, ghN: 5 };
+/** This week's count of the raid shop's 보급 상자 and 문파 후원 (progress.raidSupply, the Monday week). */
+function raidSupplyWeek() {
+  const wk = weekKey(), w = progress.raidSupply;
+  if (!w || w.wk !== wk) progress.raidSupply = { wk, box: 0, gh: 0 };
+  return progress.raidSupply;
+}
+const raidSupplyPrice = n => Math.round(RAID_SUPPLY.price * Math.pow(RAID_SUPPLY.step, n) / 10) * 10;
 const GRAND_SHOP = { sinsu: 9, kalpa: 6, silver3: 70, title: 40, winsFor: 10, title3: 150, rfSeal: 25, aura: 220 };
 // (4차: 「사신의 수호자」 150 (아홉 판쯤), 재련 인장 25 (재설정 한 번 절반), 옥새 문양 220 (열서너 판: 오래 모으는 꾸미기))
 const SINSU_PRICE = 150; // 레이드 상점: a 사신수 성물 for so many 레이드주화, its raid won (openCraft)
@@ -12387,6 +12475,7 @@ function killEnemy(e) {
   const at = G.enemies.indexOf(e);
   if (at < 0) return;
   G.kills++;
+  if (G.strHit && G.allyHitting) G.strHit.strK = (G.strHit.strK || 0) + 1; // 지나가는 사냥꾼의 처치 몫 (strangerTick)
   if (G.side && G.side.leech && !G.dead) G.player.hp = Math.min(G.player.maxHp, G.player.hp + G.player.maxHp * G.side.leech * healK()); // 사파
   codexKill(e); // 요괴 도감 (codex.js)
   if (G.hunt) Hunt.kill(e); // 사냥 기믹: 토벌도
@@ -12680,7 +12769,7 @@ function clearStage() {
   const end = () => {
     // 공대: a hero lying down waits for its feet (it gets up at the camp), not for nothing.
     if (G !== run || (G.dead && !G.war) || G.over) return;
-    if (G.choosing || G.pendingLevels || (G.dead && !(G.war && G.war.heroOut))) setTimeout(end, 500);
+    if (G.choosing || G.pendingLevels || (G.dead && !(G.war && G.war.heroOut)) || (G.hunt && Hunt.holding())) setTimeout(end, 500); // (비경: 문이 열려 있거나 그 주인이 서 있는 동안)
     else showResults(`${G.stage.name} 정복!`);
   };
   setTimeout(end, 6000);
@@ -12992,7 +13081,7 @@ function fireSkill(s, k) {
   if (s.timer < 0) s.timer = st.cd;
   if (st.dmg) st.dmg *= k;
   // A 도사 alone has no one to keep alive: its strikes are what it has (+35% without a party).
-  if (G.cls.id === 'poet' && !G.party.length && st.dmg) st.dmg *= 1.35;
+  if (G.cls.id === 'poet' && G.party.length === (G.strN || 0) && st.dmg) st.dmg *= 1.35; // (a stranger passing is no party)
   // In a raid the 전사 is the party's main blade: its strikes cut the boss more than twice as deep
   // (its spells hit one or a few; the others' sweep the room, so a boss fight would drag).
   if (G.cls.id === 'warrior' && G.stage.raid && st.dmg) st.dmg *= 1.8;
@@ -19511,6 +19600,14 @@ function lifeLookNew(ti, clsId) {
   const kit = aiKitFor(cls.id, Math.pow(lo, 0.7) * Math.pow(hi, 0.3), Math.random, { tier: key, top: ti <= 1, grade: ti <= 3 ? 2 : 0, cos: LIFE_STEP_OF_TIER[ti], wear });
   return { cls, gear: kit.gear };
 }
+/** 난입 (huntmore.js ⑪): an AI fighter of the 초절정 or 절정 급, in its 급's gear and wearing one of its 급's titles. */
+function rivalLook() {
+  try {
+    const ti = Math.random() < 0.35 ? 0 : 1, tl = AI_TITLES[LIFE_TITLE_TIER[ti]];
+    const l = lifeLookNew(ti);
+    return { cls: l.cls, gear: l.gear, name: aiName(), title: lifeRnd(tl.list), tier: LIFE_TITLE_TIER[ti] };
+  } catch (e) { return null; }
+}
 function lifeTitle(top = false) {
   const t = top ? lifeRnd([AI_TITLES.peak, AI_TITLES.server, AI_TITLES.high]) : lifeRnd([AI_TITLES.upper, AI_TITLES.mid, AI_TITLES.mid, AI_TITLES.low, AI_TITLES.high]);
   return lifeRnd(t.list);
@@ -20586,7 +20683,13 @@ function goArea(area, x, y, fdy) {
   muhanUi(); // (무한장 로비: the bar names it)
 }
 
+/** The town bar's words: the place, then the hero's own name, side and class (4차 분석: 무한장을 다녀오면 「(전사)」만 남았다). */
+function townTitle(cls, town, place = null) {
+  const S = SIDES[sideOf(cls.id)];
+  return `${place || (TOWN_INFO[town] ? TOWN_INFO[town].name : '')} (${progress.heroName ? progress.heroName + ', ' : ''}${S ? S.name + ' ' : ''}${cls.name})`;
+}
 function enterTown(cls, town, at) {
+  saveNow(); // (진행 기록: 모아 둔 것을 여기서 쓴다)
   chosenClass = cls;
   town = town || settings.town || 'gungnae';
   if (!townOpen(town)) town = 'gungnae';
@@ -20635,8 +20738,8 @@ function enterTown(cls, town, at) {
   syncLastHunt();
   audio.bgm(townBgmKey(town, at && at.area));
   walletShown = '';
-  townWallet();
-  $('#town-name').textContent = `${TOWN_INFO[town].name} (${progress.heroName ? progress.heroName + ', ' : ''}${SIDES[sideOf(cls.id)] ? SIDES[sideOf(cls.id)].name + ' ' : ''}${cls.name})`;
+  requestAnimationFrame(() => townWallet()); // (4차 분석: 다음 목표 셈은 첫 그림 뒤로)
+  $('#town-name').textContent = townTitle(cls, town);
   // (무한장: back from the fight room, into its lobby)
   if (at && at.area && yt && yt.areas[at.area]) { goArea(at.area, at.x, at.y, at.fdy || 1); picWarm(townPics(at.area)); }
   muhanUi();
@@ -22121,7 +22224,7 @@ window.__mhKits = () => muhanBoard().L.map(e => { const k = muhanKit(e); return 
 window.__mhBoardAdvance = ms => { const B = muhanBoard(); B.t -= ms; B.wk -= 0; return muhanBoardTick(false); };
 window.__mhRanks = () => mrRanks(muhanBoard(), mhHeroes()).map(r => ({ rank: r.rank, me: !!r.me, name: r.me ? meName(mhClsName(r.cls)) : r.e.n, h: r.h, id: r.id, cls: r.me ? r.cls : r.e.c, style: r.me ? '' : r.e.y }));
 window.__mhRec = () => JSON.parse(JSON.stringify(muhanRec(), (k, v) => (k === 'board' ? undefined : v))); // test: the record (no board)
-window.__mhLobby = () => (T && T.mh ? { crowd: T.mh.crowd.length, ped: T.mh.ped.map(a => [a.name, a.title, a.kind]), scN: T.mh.scN || {}, flow: T.mh.flowN } : null);
+window.__mhLobby = () => (T && T.mh ? { crowd: T.mh.crowd.length, ready: T.mh.crowd.concat(T.mh.ped).filter(a => a.yvLook && a.yvLook.ready).length, seen: T.mh.crowd.concat(T.mh.ped).filter(a => a.yvLook).length, ped: T.mh.ped.map(a => [a.name, a.title, a.kind]), scN: T.mh.scN || {}, flow: T.mh.flowN } : null);
 // ---- the window (무두, 무천): 명예 등급 (the record, the tiers) and 명예 순위 (the board: the top ten, the rows round the hero, the week's reward)
 let mhTab = 'tier';
 function openMuhan(who, tab) {
@@ -22268,7 +22371,7 @@ function muhanUi() {
   $('#mh-hud').hidden = !on;
   $('#mh-lobby').hidden = !on;
   $('#mh-chat').hidden = !on;
-  if (T && T.cls) $('#town-name').textContent = `${on ? '무한장' : TOWN_INFO[T.town] ? TOWN_INFO[T.town].name : ''} (${T.cls.name})`;
+  if (T && T.cls) $('#town-name').textContent = townTitle(T.cls, T.town, on ? '무한장' : null);
   muhanHudShown = '';
   if (on) muhanHud();
 }
@@ -23085,7 +23188,7 @@ const sideDue = c => c && promoOf(c) >= SIDE_AT && !sideOf(c) && !askSide.later.
 function townSideName() {
   if (!T || !T.cls || !TOWN_INFO[T.town]) return;
   const S = SIDES[sideOf(T.cls.id)];
-  $('#town-name').textContent = `${TOWN_INFO[T.town].name} (${progress.heroName ? progress.heroName + ', ' : ''}${S ? S.name + ' ' : ''}${T.cls.name})`;
+  $('#town-name').textContent = townTitle(T.cls, T.town);
 }
 /** 정사: each class's side, 계급 and 공적, its 무공, and 전향 (gold, and half the merit). */
 const SIDE_TURN = { gold: 30000, keep: 0.5 };
@@ -23774,7 +23877,7 @@ window.__trainRead = () => {
 // Progress counts across classes, from progress.stats.
 
 function qstats() {
-  return progress.stats = Object.assign({ kills: 0, stageKills: {}, bosses: {}, clears: {}, raids: {}, endless: 0, styleA: 0 }, progress.stats);
+  return progress.stats = Object.assign({ kills: 0, stageKills: {}, bosses: {}, clears: {}, raids: {}, endless: 0, styleA: 0, bounty: 0, rivals: {}, rivalWins: 0 }, progress.stats); // (bounty: 잡은 현상범, rivals[칭호]: 꺾은 난입 고수 — huntmore.js)
 }
 
 const sumOf = o => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
@@ -23799,6 +23902,13 @@ function specialsOwned() {
 }
 
 function codexShare() {
+  // (4차 분석: 마을 도착과 사냥 시작마다 11직업 도감을 다 세어 0.2~2초 멈췄다 — 15초 안의 값은 그대로 쓴다. 의뢰 진행 표시용이라 충분)
+  const now = performance.now();
+  if (codexShare.at && now - codexShare.at < 15000) return codexShare.v;
+  codexShare.at = now;
+  return (codexShare.v = codexShareNow());
+}
+function codexShareNow() {
   // Pieces found over all pieces there are, for every class.
   let have = 0, all = 0;
   codexNoIcon = true;
@@ -23954,6 +24064,55 @@ function dailyQuests() {
   return list;
 }
 
+// 현상수배 방 (huntmore.js ②): 하루 셋, 정복한 땅(셋이 못 되면 열린 땅)의 가장 깊은 쪽에서. 그 땅 우두머리 그림에 별호, 현상금.
+// 그 땅에 들면 판 중 사건의 현상수배가 그 현상범으로 나오고, 잡으면 여기서 현상금. progress.wanted = { day, list, done: { id: true } }
+const WANTED_EPI = ['붉은 눈', '외눈박이', '피 묻은 이빨', '흉터 난', '사람 잡는', '밤길의', '독니', '천 근', '늙은', '쇠가죽', '그림자', '피 묻은 도끼'];
+function wantedList() {
+  const day = dayKey(), W = progress.wanted;
+  if (W && W.day === day && Array.isArray(W.list)) return W.list;
+  const rnd = mulberry32(hashStr('wanted|' + day));
+  const lvl = s => (s.level !== undefined ? s.level : STAGES.indexOf(s));
+  const ok = s => !s.hidden && !s.raid && Hunt.GROUNDS[s.id];
+  let pool = STAGES.filter(s => ok(s) && progress.cleared[s.id]);
+  if (pool.length < 3) pool = STAGES.filter((s, i) => ok(s) && unlocked(i));
+  const topL = Math.max(0, ...pool.map(lvl)), near = pool.filter(s => lvl(s) >= topL - 6);
+  if (near.length >= 3) pool = near;
+  const L = metaLevel(), gk = 1 + L / 30, list = [];
+  for (let i = 0; i < 3 && pool.length; i++) {
+    const s = pool.splice(Math.floor(rnd() * pool.length), 1)[0];
+    let mini = null;
+    try { mini = stageMonsters(s).mini; } catch (e) { mini = null; }
+    if (!mini || !mini.m) continue;
+    list.push({ id: 'wt' + i, stage: s.id, where: s.name, name: `${WANTED_EPI[Math.floor(rnd() * WANTED_EPI.length)]} ${mini.name}`, mon: mini.m.id,
+      gold: Math.round((600 + 90 * lvl(s)) * gk), coins: Math.max(3, Math.round(L / 2)), mats: { [stageMat(s.id, lvl(s))]: 2 } });
+  }
+  progress.wanted = { day, list, done: {} };
+  saveJson('bs_progress', progress);
+  return list;
+}
+/** This hunt's ground's 현상범 of the day, not yet caught, or null. */
+function wantedHere() {
+  if (!G || !G.stage || !G.hunt || G.endless) return null;
+  const list = wantedList(), done = progress.wanted.done || {};
+  return list.find(w => w.stage === G.stage.id && !done[w.id]) || null;
+}
+/** A 현상범 caught: its 현상금, once. */
+function wantedCaught(w) {
+  const W = progress.wanted;
+  if (!w || !W || !W.list.some(x => x.id === w.id) || (W.done = W.done || {})[w.id]) return;
+  W.done[w.id] = true;
+  qstats().bounty++;
+  payReward(w, `척살령 「${w.name}」`);
+  saveJson('bs_progress', progress);
+}
+/** The stage card's line: a 현상범 of the day on this ground. */
+function wantedLine(s) {
+  const w = wantedList().find(x => x.stage === s.id);
+  return w ? `<div class="party wk"><b>척살령: ${w.name}</b>, ${(progress.wanted.done || {})[w.id] ? '잡음' : `이 땅에 출몰, 현상금 ${rewardText(w)}`}</div>` : '';
+}
+window.__wanted = () => wantedList(); // test: today's 현상범
+window.__stageCard = id => { pickedStage = STAGES.find(s => s.id === id) || pickedStage; mapTab = 'list'; showScreen('stages'); }; // test: a ground's card
+
 function dailyHave(q) {
   return (q.abs ? statOf(q.key) : statOf(q.key) - (q.base || 0));
 }
@@ -24088,7 +24247,7 @@ function codexRunK() {
 }
 /** A kill counted in the book (a hunting ground's, not a raid's, 쟁's, war's or the training ground's). */
 function codexKill(e) {
-  if (!G || G.training || G.war || !G.stage || G.stage.raid || G.stage.jaeng || !e.m) return;
+  if (!G || G.training || G.war || !G.stage || G.stage.raid || G.stage.jaeng || !e.m || e.rival) return; // (난입한 고수는 요괴가 아님)
   const kind = e.kind === 'boss' ? 'boss' : e.kind === 'mini' ? 'mini' : 'mob';
   const key = kind === 'boss' ? 'b:' + G.stage.id : kind === 'mini' ? 'n:' + G.stage.id : e.m.id;
   const k = codexData().k, n = (k[key] || 0) + 1;
@@ -24368,6 +24527,12 @@ function openQuests() {
       payReward(q, '오늘의 의뢰');
     }, !got && have >= q.need ? 'ready' : '');
   }
+  // 현상수배 방 (huntmore.js): 그 땅에 들면 판 중에 나타나고, 잡으면 그 자리에서 현상금
+  head('현상수배 방 (매일 갱신, 그 땅에서 잡으면 현상금)');
+  for (const w of wantedList()) {
+    const got = !!(progress.wanted.done || {})[w.id];
+    row(`척살령: ${w.name}`, `${w.where}에 출몰, 현상금 ${rewardText(w)}`, got ? '잡음' : '쫓는 중', false, () => {}, got ? 'ready' : '');
+  }
   const weekly = weeklyQuests(), W = progress.weekly;
   const wDone = weekly.filter(q => W.claimed.includes(q.id)).length;
   head(`이번 주 의뢰 ${wDone}/${weekly.length} (월요일 갱신)`);
@@ -24463,6 +24628,10 @@ function nextGoal(cls, noClaim = false) {
     }
     if (st && j >= 0 && unlocked(j)) return { text: `다음 승급 ${pr + 1}차 (${st.name}): 먼저 ${josa(STAGES[j].name, '을', '를')} 정복`, stage: STAGES[j] };
   }
+  // 문파 기술 배우기 (게임성 분석 4차 #8): 공훈이 쌓여 배울 수 있는 기술이 있으면 (대항전 게시판의 문파 기술)
+  { const sk = GUILD_SKILLS.find(x => guildCan(progress, x.id).ok);
+    if (sk) { const g = progress.guild, lv = (g.sk[sk.id] || 0) + 1;
+      return { text: `문파 기술 배우기: 문파 공훈 ${g.gh}로 「${sk.name}」 ${lv}단계 (대항전 게시판)`, go: 'war' }; } }
   // (게임성 분석 2026-12-09: 다음 목표를 전투력으로) 아직 정복 못 한 열린 깊은 땅 가운데 권장이 내 전투력의 1.05배 아래인 첫 곳
   const cp = combatPower(cls), recTxt = rec => `권장 ${manText(rec)} / 내 ${manText(cp)}`;
   const deepNext = STAGES.find((s, i) => recDeep(s) && !s.hidden && unlocked(i) && !progress.cleared[s.id] && huntRec(s, cls) <= cp * 1.05);
@@ -24514,17 +24683,37 @@ function nextCraft(cls) {
   }).join(', ');
   return { name: sp ? specialName(sp, cls.id) : bestC.id, need: bestK >= 1 ? `재료가 모였습니다! (${won(bestC.gold)})` : lack };
 }
+// 마을 단추의 붉은 점 (게임성 분석 4차 #8: 쓸 성장이 있어도 마을에서 보이지 않았다): 문파 기술을 배울 공훈이나 받을 리그 목표 (대항전),
+// 옥새 상점의 가장 싼 것을 살 조각이나 이번 주 레이드 보급 상자를 살 주화 (장비), 받을 의뢰 (의뢰), 아직 보지 않은 새 코디 (코디).
+// 마을 목표를 다시 맞출 때만 센다 (syncTownGoal): 프레임마다 읽지 않는다.
+import { GUILD_SKILLS, guildCan } from './league.js';
+import { costumeFreshFor } from './costume.js';
+const guildLearnable = () => GUILD_SKILLS.some(sk => guildCan(progress, sk.id).ok);
+const TOWN_DOT_GO = ['war', 'smith', 'clerk', 'coordi'];
+function townDots(nClaim) {
+  const q = $('#town-quick');
+  if (!q || !T) return;
+  const w = progress.raidSupply, box = w && w.wk === weekKey() ? w.box : 0;
+  const on = {
+    war: guildLearnable(),
+    smith: (progress.seals || 0) >= Math.min(GRAND_SHOP.kalpa, GRAND_SHOP.sinsu) || (box < RAID_SUPPLY.box && (progress.coins || 0) >= raidSupplyPrice(box)),
+    clerk: (nClaim === undefined ? claimable() : nClaim) > 0,
+    coordi: costumeFreshFor(T.cls) > 0,
+  };
+  for (const go of TOWN_DOT_GO) { const b = q.querySelector(`button[data-go="${go}"]`); if (b) b.classList.toggle('rdot', !!on[go]); }
+}
 let townGoal = null;
 function syncTownGoal() {
   const b = $('#town-goal');
   if (!b || !T) return;
   try { townGoal = nextGoal(T.cls); } catch (e) { console.error(e); townGoal = null; }
   b.hidden = !townGoal;
-  if (!townGoal) return;
+  if (!townGoal) { try { townDots(); } catch (e) { console.error(e); } return; }
   b.innerHTML = `<small>다음 목표</small> ${townGoal.text}`;
   b.classList.toggle('hot', !!townGoal.hot);
   const k = $('#town-quick button[data-go="clerk"]'), n = claimable();
   if (k) { k.textContent = n ? `의뢰 (${n})` : '의뢰'; k.classList.toggle('hot', !!n); }
+  try { townDots(n); } catch (e) { console.error(e); } // 붉은 점 (게임성 분석 4차 #8)
 }
 function goTownGoal() {
   const g = townGoal;
@@ -24831,12 +25020,13 @@ const MATE_STYLE = {
   of: { warrior: 'tank', lancer: 'tank', dokkaebi: 'tank', rogue: 'dodge', archer: 'dodge', reaper: 'dodge', monk: 'balance', poet: 'support', celestial: 'support', mage: 'balance', magus: 'balance' },
   tank: 0.15, dodge: 0.12, support: 0.0025, supportR: 5,
 };
-function joinParty(cls, fr = null) {
+function joinParty(cls, fr = null, st = null) {
   const p = G.player;
   const def = PARTY[cls.id];
   // Mine: a class picked in 동료 설정, or one played before; it shares the conquest (promote). A friend (social.js) is never mine.
-  const own = !fr && ((settings.partyPick || []).includes(cls.id) || ownCompanions().includes(cls.id)), promo = own ? promoOf(cls.id) : 0;
-  const name = fr ? fr.n : own ? `내 ${cls.name}` : def.names[Math.floor(Math.random() * def.names.length)];
+  // st: a stranger passing through (strangerJoin, people.js person): never mine, its own name and voice.
+  const own = !fr && !st && ((settings.partyPick || []).includes(cls.id) || ownCompanions().includes(cls.id)), promo = own ? promoOf(cls.id) : 0;
+  const name = st ? st.n : fr ? fr.n : own ? `내 ${cls.name}` : def.names[Math.floor(Math.random() * def.names.length)];
   if (own) companionWearBest(cls);
   const gear = savedGear(cls);
   const slot = G.party.length;
@@ -24865,6 +25055,7 @@ function joinParty(cls, fr = null) {
   m.hp = m.maxHp;
   m.gearStyle = MATE_STYLE.of[cls.id] || 'balance'; // 장비 성향 (MATE_STYLE)
   G.party.push(m);
+  if (st) return m; // (지나가는 사냥꾼: its own greeting, strangerJoin)
   say(fr ? `${fr.n}: ${(a => a[(Math.random() * a.length) | 0])(['왔어요~ 같이 가요!', 'ㅎㅇ 늦었죠 ㅋㅋ', '저 왔어요, 앞은 맡길게요', '오늘도 잘 부탁해요!'])}`
     : own ? `${name}(Lv ${m.cl})${promo ? `(${promo}차 승급)` : ''}${particle(name, '이')} 함께합니다. 이 사냥터를 깨면 ${cls.name}의 기록에도 남습니다.`
     : `${josa(name, '이', '가')} 파티에 들어왔습니다. (${cls.name})`, 'party');
@@ -25032,6 +25223,151 @@ function arenaNear(at) {
   return [G.player.tx, G.player.ty];
 }
 
+// ---------------------------------------------------------------- 지나가는 사냥꾼 (게임성 분석 4차 #4, 2026-12-14)
+// 정복한 사냥터에서 가끔 (STRANGER.p) 다른 사람 하나둘 (people.js 명부 '사냥터': 전에 만난 사람이 다시 오기도 한다)이 40~120초에
+// 들어와 60~150초 머문다. 동료의 길 (joinParty, partyAct, hurtMember)을 그대로 쓰되 m.stranger: 영웅을 따라다니지 않고 영웅 둘레
+// STRANGER.reach칸 안의 다른 무리를 치며 (strangerAnchor), 붉은 칸은 피하고, 처치 몫이 STRANGER.share를 넘으면 손을 늦춘다.
+// 도사는 한 번 보호를 걸어 주고, 보스가 서 있으면 보스까지 함께한다. 말은 채팅 줄 (lines_talk.js stranger.*)과 말풍선뿐.
+// 판이 끝나면 만난 사람은 명부에 남고 (met), 가끔 (STRANGER.friendP) 친구 신청 귓속말이 온다 (social.js).
+import { peopleStranger, voiced as peopleVoiced } from './people.js';
+const STRANGER = { p: 0.35, max: 2, join: [40, 120], stay: [60, 150], share: 0.15, shareMin: 12, reach: 6, friendP: 0.3, slow: 0.2 };
+const strRnd = (a, b) => a + Math.random() * (b - a);
+/** The plan of a hunt's strangers (once, on its first frame): [{ at, stay }] or none. */
+function strangerPlan() {
+  const H = G.hunt, dbg = window.__dbgStranger;
+  G.strN = 0;
+  G.strMet = [];
+  if (!H || H.mode !== 'conquer' || !G.wasCleared || G.endless || G.training || G.stage.raid || G.war || G.dummy
+    || !(dbg || Math.random() < STRANGER.p)) return (G.strPlan = null);
+  const n = dbg && dbg.n ? Math.min(STRANGER.max, dbg.n) : Math.random() < 0.35 ? 2 : 1, plan = [];
+  for (let i = 0; i < n; i++) {
+    const at = dbg && dbg.at !== undefined ? dbg.at + i * 3 : strRnd(...STRANGER.join) + i * strRnd(15, 40);
+    plan.push({ at, stay: dbg && dbg.stay ? dbg.stay : strRnd(...STRANGER.stay) });
+  }
+  return (G.strPlan = plan);
+}
+/** A stranger's word in the chat (plain chat, its own voice) and its bubble. */
+function strangerSay(m, key, ctx = null) {
+  const t = Ln.line(key, m, ctx);
+  if (!t) return;
+  const v = peopleVoiced(m, t);
+  m.bubble = { text: v.length > 18 ? v.slice(0, 17) + '…' : v, t: G.t };
+  m.talked = G.t;
+  say(`${m.name}: ${v}`, '');
+}
+function strangerJoin(plan) {
+  const not = new Set(G.strMet.map(x => x.p.id)), have = new Set(G.party.map(m => m.cls.id));
+  const classes = CLASSES.filter(c => PARTY[c.id] && c.id !== G.cls.id && !have.has(c.id)).map(c => c.id);
+  const per = peopleStranger(classes, not, aiName);
+  const cls = per && CLASSES.find(c => c.id === per.c);
+  if (!cls) return;
+  const m = joinParty(cls, null, per);
+  if (!m) return;
+  m.voice = per.v;
+  m.stranger = { p: per, until: G.t + plan.stay, joined: G.t, buffed: cls.id !== 'poet', sorry: false, boss: false, leave: 0 };
+  // (도사: 지나가는 사람의 보호는 한 번뿐, strangerTick — 보호·공력주입을 거듭 걸지 않는다)
+  if (cls.id === 'poet') { m.cd.b = 1e9; m.cd.e = 1e9; }
+  G.strN++;
+  G.strMet.push({ p: per, c: cls.id, n: per.n });
+  later(strRnd(0.8, 1.6), () => { if (G && G.party.includes(m)) strangerSay(m, per.met > 0 && Math.random() < 0.7 ? 'stranger.again' : 'stranger.hi', { hero: meName(G.cls.name).replace('(나)', '').trim() }); });
+}
+function strangerLeave(m) {
+  const i = G.party.indexOf(m);
+  if (i < 0) return;
+  G.party.splice(i, 1);
+  G.strN = Math.max(0, (G.strN || 1) - 1);
+  if (G.aggro === m) G.aggro = null;
+  m.stranger.p.met = (m.stranger.p.met || 0) + 1;
+  m.stranger.p.seen = Date.now();
+  m.stranger.counted = true;
+}
+/** Each frame of a hunt with strangers planned or about: who comes, who goes, the 보호, the share of the kills. */
+function strangerTick() {
+  if (G.strPlan === undefined && !strangerPlan()) return;
+  if (G.dead || G.over) return;
+  const plan = G.strPlan;
+  if (plan.length && G.t >= plan[0].at && !G.choosing && !G.paused && (G.strN || 0) < STRANGER.max) strangerJoin(plan.shift());
+  if (!G.strN) { if (!plan.length) G.strPlan = null; return; }
+  // (the ground's boss standing: looked up twice a second, not each frame — G.boss is its record, not the body)
+  if (G.t >= (G.strBossT || 0)) { G.strBossT = G.t + 0.5; G.strBoss = G.enemies.find(e => e.kind === 'boss' && e.hp > 0) || null; }
+  if (G.strBoss && !(G.strBoss.hp > 0)) G.strBoss = null;
+  const p = G.player, boss = G.strBoss;
+  for (let i = G.party.length - 1; i >= 0; i--) {
+    const m = G.party[i], s = m.stranger;
+    if (!s) continue;
+    if (s.leave) {
+      if (G.t >= s.leave) strangerLeave(m);
+      continue;
+    }
+    // 처치 몫: past STRANGER.share of the hunt's kills it holds back (an apology the first time)
+    const kills = m.strK || 0, over = G.kills >= STRANGER.shareMin && kills > G.kills * STRANGER.share;
+    m.power = over ? STRANGER.slow : 1;
+    if (over && !s.sorry && !m.down) { s.sorry = true; strangerSay(m, 'stranger.sorry'); }
+    if (!s.buffed && !m.down && G.t - s.joined > 3 && tdist(m, p) <= 8) {
+      s.buffed = true;
+      G.buffs.shield = Math.max(G.buffs.shield, G.t + 12);
+      addShot(m, p, { color: '#5aa8ff', glow: '#c0e0ff', size: 3, speed: 420, onHit: () => fxOnBody(FX.shield, p, -26, { scale: 0.6 }) });
+      audio.play('party_guard');
+      strangerSay(m, 'stranger.buff');
+      note('보호의 효과를 받습니다.');
+    }
+    if (m.down && !s.down) strangerSay(m, 'stranger.down');
+    s.down = !!m.down;
+    if (boss && !s.boss && G.t - s.joined > 3) { s.boss = true; if (G.t - (m.talked || -99) > 3) strangerSay(m, 'stranger.boss'); }
+    if (s.boss && !boss) { // the boss down: a word, and away soon after
+      s.boss = false;
+      s.until = Math.min(s.until, G.t + strRnd(4, 8));
+      later(strRnd(0.6, 1.4), () => { if (G && G.party.includes(m) && !m.down) strangerSay(m, 'stranger.lasthit'); });
+    }
+    if (G.t >= s.until && !boss && !m.down) {
+      strangerSay(m, 'stranger.bye');
+      s.leave = G.t + 2.4;
+      // (걸어 나간다: 영웅에게서 먼 쪽으로 여덟 칸)
+      const ax = Math.sign(m.tx - p.tx) || 1;
+      s.out = arenaNear([m.tx + ax * 8, m.ty]);
+      m.anchor = s.out;
+    }
+  }
+}
+/** Where a stranger means to stand: by a pack of its own (a foe not on the hero, within reach of it), the boss with all;
+ *  nothing about, where it is (within reach of the hero). Off red tiles. */
+function strangerAnchor(m) {
+  const p = G.player, s = m.stranger, R = STRANGER.reach;
+  if (s.leave && s.out) return s.out;
+  if (G.strBoss && G.strBoss.hp > 0 && tdist(G.strBoss, p) < 10) return memberAnchor(m);
+  let best = null, bd = 1e9;
+  for (const e of G.enemies) {
+    if (!(e.hp > 0) || e.rival || e.kind === 'boss') continue;
+    const dh = Math.abs(e.tx - p.tx) + Math.abs(e.ty - p.ty);
+    if (dh < 3 || dh > R + 2) continue;
+    const d = Math.abs(e.tx - m.tx) + Math.abs(e.ty - m.ty);
+    if (d < bd) { bd = d; best = e; }
+  }
+  let at;
+  if (best) {
+    const ax = Math.sign(m.tx - best.tx), ay = Math.sign(m.ty - best.ty), far = RANGED.has(m.cls.id) ? 3 : 1;
+    at = Math.abs(m.tx - best.tx) >= Math.abs(m.ty - best.ty) ? [best.tx + (ax || 1) * far, best.ty] : [best.tx, best.ty + (ay || 1) * far];
+    if (G.party.some(o => o !== m && o.stranger && o.anchor && o.anchor[0] === at[0] && o.anchor[1] === at[1])) at = [at[0], at[1] + (m.slot % 2 ? 1 : -1)]; // (둘이 한 칸에 겹치지 않게)
+  } else at = [m.tx, m.ty];
+  at = [Math.max(p.tx - R, Math.min(p.tx + R, at[0])), Math.max(p.ty - R, Math.min(p.ty + R, at[1]))];
+  if (Math.abs(at[0] - p.tx) + Math.abs(at[1] - p.ty) < 2) at = [at[0] + (Math.sign(at[0] - p.tx) || 1) * 2, at[1]];
+  if (onRed(at[0], at[1])) {
+    const free2 = [[2, 0], [-2, 0], [0, 2], [0, -2], [3, 1], [-3, -1]].map(([dx, dy]) => [at[0] + dx, at[1] + dy]).find(([x, y]) => !onRed(x, y));
+    if (free2) at = free2;
+  }
+  return arenaNear(at);
+}
+/** The run over: the strangers still about counted as met, and now and then one asks to be friends. */
+function strangerEnd() {
+  if (!G || !G.strMet || !G.strMet.length) return;
+  for (const m of G.party) if (m.stranger && !m.stranger.counted) { m.stranger.counted = true; m.stranger.p.met = (m.stranger.p.met || 0) + 1; m.stranger.p.seen = Date.now(); }
+  const x = G.strMet[(Math.random() * G.strMet.length) | 0];
+  if (x && (Math.random() < STRANGER.friendP || (window.__dbgStranger && window.__dbgStranger.friend))) Social.socialStrangerAsk(x.n, x.c);
+  G.strMet = [];
+}
+/** Test: the strangers about and planned. */
+window.__strangers = () => G ? { plan: G.strPlan, n: G.strN || 0, about: G.party.filter(m => m.stranger).map(m => ({ name: m.name, cls: m.cls.id, tx: m.tx, ty: m.ty, kills: m.strK || 0, power: m.power, leave: !!m.stranger.leave, buffed: m.stranger.buffed })), met: (G.strMet || []).map(x => x.n), kills: G.kills } : null;
+
 function updateParty(dt) {
   if (G.war) return War.update(dt); // 대항전: both guilds are war.js's
   if (G.joining && G.joining.length && !G.choosing && !G.paused) {
@@ -25044,6 +25380,7 @@ function updateParty(dt) {
     }
   }
   mateChatter();
+  if (G.strPlan !== null) strangerTick(); // 지나가는 사냥꾼
   const p = G.player;
   const sup = p.style && p.style.support && !G.dead ? p.style.support * STYLE.support.ally : 0; // 장비 성향 서포트: the companions near mend
   for (const m of G.party) {
@@ -25079,8 +25416,10 @@ function updateParty(dt) {
     // What each companion did, for the results (처치 and its share of the damage).
     const k0 = G.kills, d0 = G.dealt ? G.dealt.ally || 0 : 0;
     G.allyHitting = true;
+    G.strHit = m.stranger ? m : null; // (지나가는 사냥꾼: its kills counted, killEnemy)
     partyAct(m);
     G.allyHitting = false;
+    G.strHit = null;
     if (G.kills > k0 || (G.dealt && (G.dealt.ally || 0) > d0)) {
       const dd = m.deeds = m.deeds || {};
       dd.kills = (dd.kills || 0) + G.kills - k0;
@@ -25100,7 +25439,7 @@ function stepMember(m, dt) {
   m.anchorT = (m.anchorT || 0) - dt;
   if (!m.anchor || m.anchorT <= 0 || red(m.anchor)) {
     m.anchorT = 0.6;
-    const a = memberAnchor(m);
+    const a = m.stranger ? strangerAnchor(m) : memberAnchor(m); // (지나가는 사냥꾼: its own pack)
     if (!m.anchor || red(m.anchor) || Math.abs(a[0] - m.anchor[0]) + Math.abs(a[1] - m.anchor[1]) >= 2) m.anchor = a;
   }
   if (m.stepping) {
@@ -25643,7 +25982,7 @@ function mateChatter() {
 }
 function mateSay(key, ctx) {
   const m = G.party[(Math.random() * G.party.length) | 0];
-  if (!m || m.down || m.war) return;
+  if (!m || m.down || m.war || m.stranger) return;
   m.talked = -99;
   partyTalk(m, '@' + key, ctx);
 }
@@ -25708,7 +26047,7 @@ function memberSkill(m, id, n, t, also) {
     later(0.25, () => { if (t.hp > 0) { memberHit(t, n); if (also) also(t); } });
     return true;
   }
-  return castAs(m, id, partyLv(m), { at: t, hit: (e, sh, d, push) => { memberHit(e, n * sh, push); if (also) also(e); return 0; } });
+  return castAs(m, id, partyLv(m), { at: t, hit: (e, sh, d, push) => { const w = G.strHit; G.strHit = m.stranger ? m : null; memberHit(e, n * sh, push); G.strHit = w; if (also) also(e); return 0; } });
 }
 /** A skill of a companion seen only (its own rule does what it does): the hero's cast of it — on `at` for a 기원, a ward
  *  or a buff (cast as on that one), else at `at` among foes (default the field's). */
@@ -26254,7 +26593,8 @@ function drawParty(m) {
   // Name under the feet, in the party's green, as the client named players.
   ctx.font = '8px G7';
   ctx.textAlign = 'center';
-  outline(m.name, m.x, m.y + 9, '#9ff08a');
+  outline(m.name, m.x, m.y + 9, m.rival ? '#ff8a6a' : m.stranger ? '#f2ead0' : '#9ff08a'); // (지나가는 사냥꾼: not of the party, the plain name's colour)
+  if (m.rival) { ctx.font = 'bold 10px G9'; outline(m.rival.label, m.x, m.y - HERO_TOP - 10, '#ffd84a'); } // 난입한 고수 (huntmore.js): 그의 칭호
 }
 
 // ---------------------------------------------------------------- pickups and levels
@@ -26406,7 +26746,7 @@ function gainXp(v) {
       const c = CLASSES.find(x => x.id === order[joinAt]);
       // Only in 동료 모드 (the menu): a hunting ground is the hero's alone otherwise.
       // They come once the card is picked, announced, so no card seems to have called them.
-      if (c && settings.party && !G.party.some(m => m.cls.id === c.id)) (G.joining = G.joining || []).push(c);
+      if (c && settings.party && !G.party.some(m => m.cls.id === c.id && !m.stranger)) (G.joining = G.joining || []).push(c);
     }
   }
   if (G.pendingLevels && !G.choosing) nextChoice();
@@ -26897,6 +27237,7 @@ function itemIcon(role) {
 function die() {
   const p = G.player;
   if (G.war && War.heroDown()) return; // 대항전: down for a few seconds, up again at the camp
+  if (G.cleared && G.hunt && Hunt.lairLost()) return; // 비경 (huntmore.js): 정복한 뒤의 싸움에서는 밀려날 뿐
   if (G.extraLives > 0) {
     // 성황령, bought in town: back on one's feet at half health.
     G.extraLives--;
@@ -26979,12 +27320,12 @@ function resultsHTML(style, huntGold) {
   const out = [];
   // (연출 3차: 연 결과창처럼 조명 아래 영웅, 도장처럼 찍히는 등급, S면 빛기둥. 쓰러졌으면 잿빛)
   out.push(`<div class="r-head${G.dead ? ' r-dead' : ''}"><div class="r-spot"><img class="r-hero" src="${heroPicture(G.cls)}" alt="">${style ? `<b class="r-grade r-stamp g${style.g}">${style.g}</b>` : ''}</div><div class="r-who"><b>${G.cls.name}, Lv ${G.player.lvl}, ${G.stage.name}</b><br>`
-    + `생존 시간 ${clock(G.t)}${G.endless ? ` (계속 사냥 ${clock(G.t - G.clearT)})` : ''}, 처치 ${G.kills.toLocaleString()}마리</div></div>`);
+    + `생존 시간 ${clock(G.t)}${G.endless && !(G.hunt && G.hunt.vault) ? ` (계속 사냥 ${clock(G.t - G.clearT)})` : ''}, 처치 ${G.kills.toLocaleString()}마리</div></div>`);
   if (style) {
     const parts = Array.isArray(style.parts) ? style.parts.map(([l, v]) => `${l} ${v}`)
       : [`최고 기세 ${style.best}단`, `처형 ${style.execs}`, `일망타진 ${style.sweeps}`, `반응 ${style.reactions}`];
     out.push(`<div class="r-style">스타일 ${style.g}${style.sc !== undefined ? `, ${style.sc}점` : ''}, ${parts.join(', ')}`
-      + (style.stars ? `, 숙련 <span class="r-star">${'★'.repeat(style.stars)}${'☆'.repeat(Math.max(0, 3 - style.stars))}</span>${style.newStar ? ' <em>새 ★</em>' : ''}` : '') + '</div>');
+      + (style.stars ? `, 숙련 <span class="r-star">${'★'.repeat(style.stars)}${'☆'.repeat(Math.max(0, Hunt.STAR_MAX - style.stars))}</span>${style.newStar ? ' <em>새 ★</em>' : ''}` : '') + '</div>');
   }
   // The rare finds first, in gold (스페셜, 고유, 코디).
   // 위험도 VII~X 전용 보상: the record and the first conquests (perilClear)
@@ -27015,6 +27356,7 @@ function resultsHTML(style, huntGold) {
     out.push(`<div class="r-quest">${d.titles.slice(0, 2).map(q => `<span class="${q.done ? 'done' : ''}">칭호 「${q.title}」: ${q.text} ${q.now.toLocaleString()}/${q.need.toLocaleString()}${q.done ? ' ✔ 보상 받기' : ''}</span>`).join('')}</div>`);
   }
   if (G.codexNew) out.push(`<div class="r-quest"><span>요괴 도감에 새로 적힌 것 ${G.codexNew}</span></div>`);
+  if (G.hunt) out.push(Hunt.resultsMore(style)); // 사냥터 볼거리 (huntmore.js): 새 업적, 패, 비경, 척살령, 난입, 땅의 사건
   try {
     const nc = claimable();
     if (nc) out.push(`<div class="r-quest"><span class="done">관원에게 받을 의뢰 보상 ${nc}개</span></div>`);
@@ -27150,7 +27492,9 @@ function resultsReveal(style) {
 }
 
 function showResults(title) {
+  saveNow(); // (진행 기록: 모아 둔 것을 여기서 쓴다)
   if (!G || G.over) return;
+  if (!G.training && !G.war) strangerEnd(); // 지나가는 사냥꾼: 명부 (met), 친구 신청
   for (const m of G.party || []) if (m.friend && !G.friendBonded) { G.friendBonded = true; m.friend.bond = (m.friend.bond || 0) + 1; }
   // 공대 (war.js): the contribution, the tier and its coins, then the war's spotlight result.
   const RW = G.war && G.war.raid;
@@ -28661,7 +29005,8 @@ function drawYhero2(cls, gear, b, x, y, pose, alpha) {
   // look shown before stays on screen meanwhile: an early, bare frame only where there is nothing else to show.
   if (!L.done && (!pic || !L.ready)) {
     // (the passers-by and companions one look at a time: a look's sheets are 40 to 80 MB while its frames are made)
-    if (!L.asked && (L.mine || heroLoading < 1)) { L.asked = true; heroLoading++; }
+    // (무한장 대기실: 서른 명 가까이가 한꺼번에 보이는 곳이라 둘씩. 2026-12-14 사용자 "무한장 들어가면 AI들 나오는 데 오래 걸린다")
+    if (!L.asked && (L.mine || heroLoading < (T && T.area === MUHAN_HALL && !G ? 2 : 1))) { L.asked = true; heroLoading++; }
     const sheets = L.asked ? heroLookSheets(L) : null;
     pic = L.frames.get(fk);
     const prev = b.yvShown && !b.yvShown.gone && b.yvShown !== L && b.yvShown.frames.size;
@@ -32140,6 +32485,7 @@ window.__tierKit = (id, tier) => tierKit(id, tier).map(k => SKILLS[k].promo + "�
 window.__tierIds = (id, tier) => tierKit(id, tier); // test: a 승급 band's kit (ids)
 window.__start = (c, s, m) => { pickedMode = m || 'conquer'; startRun(CLASSES[c], STAGES[s]); if (m === 'sweep' && G.hunt) Hunt.sweep(G); };
 window.__enterTown = c => enterTown(CLASSES[c]);
+window.__spar = () => { const w = (T.walkers || []).find(w => w.cls && !w.critter); if (w) whoSpar(w); return !!w; }; // test
 window.__stageList = () => STAGES.map((s, i) => [i, s.id, s.terrain]);
 window.__draw = () => drawCards();
 window.__raid = (c, r) => startRun(CLASSES[c], RAIDS[r] || RAIDS.find(x => x.id === 'raid_' + r));
@@ -32410,7 +32756,7 @@ const War = initWar({
   // (무기 외형 등급: a fighter's worn top weapon in the hero's own light — items.js weaponVisual, final and up)
   sideAura: (x, y, now, side, risen, k) => sideAura(x, y, now, side, risen, k),
   weaponAura: (b, now) => { const sp = b.gear && b.gear.weaponSp && SPECIAL[b.gear.weaponSp], V = sp && weaponVisual(sp); if (!V || V.tier < 2) return false; drawWeaponAura(V, b.x, b.y, now); return true; },
-  combatPower: c => combatPower(c), cpOfKit: (c, kit) => cpOfKit(c, kit), aiKitFor: (c, cp, rng, o) => aiKitFor(c, cp, rng, o), kitTierOf: cp => kitTierOf(cp), heroShotPic: (cls, gear) => heroShotPic(cls, gear), heroBusy: () => heroLoading > 0, fxRoom: () => fxRoom(), fxWarmRoom: ids => fxWarmRoom(ids), tierDef: id => tierDef(id), memberFx: (id, sl) => memberFx(id, sl),
+  combatPower: c => combatPower(c), cpOfKit: (c, kit) => cpOfKit(c, kit), aiKitFor: (c, cp, rng, o) => aiKitFor(c, cp, rng, o), kitTierOf: cp => kitTierOf(cp), kitWarmNow: () => kitWarmNow(), heroShotPic: (cls, gear) => heroShotPic(cls, gear), heroBusy: () => heroLoading > 0, fxRoom: () => fxRoom(), fxWarmRoom: ids => fxWarmRoom(ids), tierDef: id => tierDef(id), memberFx: (id, sl) => memberFx(id, sl),
   castAs, skillSheets, plainLook, ougiLook,
   heroTitle: () => wornTitle(), drawTitle, titlesShown, // 칭호 (titles.js): the hero's, drawn over heads
   mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, MM_KEY_H,
@@ -32430,7 +32776,10 @@ const Hunt = initHunt({
   saveProgress: () => saveJson('bs_progress', progress),
   // 사냥터 보강 (huntplus.js): 유닛 그림, 고리 그림, 숨은 셈, 의뢰 셈, 연전의 다음 땅
   monster: id => monsterById[id] || null, fxLoop: (id, x, y, sc, tint) => { if (M.fx[id]) drawFx(id, x, y, G.t, sc, 0, 'mid', true, false, tint || null); },
-  eggCount: (k, n, set) => eggCount(k, n, set), qstats: () => qstats(), unlocked: i => unlocked(i), goStage: st => { pickedStage = st; pickedMode = 'conquer'; goHunt(); },
+  eggCount: (k, n, set) => eggCount(k, n, set), qstats: () => qstats(), unlocked: i => unlocked(i), goStage: st => { if (G && G.cls) chosenClass = G.cls; pickedStage = st; pickedMode = 'conquer'; goHunt(); },
+  // 사냥터 볼거리 (huntmore.js): 땅 위의 유닛 그림, 현상수배 방, 난입한 고수의 모습, 위험도, 보상
+  drawUnit: (b, x, y, s, a) => drawMonster(b, x, y, s, a), wantedHere: () => wantedHere(), wantedCaught: w => wantedCaught(w), rivalLook: () => rivalLook(),
+  dangerT: () => (G && G.danger && G.danger.t) || 0, payReward: (r, from) => payReward(r, from), stageMat: id => { const s = STAGES.find(x => x.id === id); return stageMat(id, s ? (s.level !== undefined ? s.level : STAGES.indexOf(s)) : 0); },
   mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, MM_KEY_H, boxOf,
 });
 

@@ -729,6 +729,9 @@ async function startWar(id, cls, role, opts = {}) {
   for (const col of Object.values(A.SHOT_FX || {})) fxIds.add(col);
   // (loaded too: an effect sheet is loaded as a run needs it, game.js fxWarm)
   loads.push(A.fxWarm(fxIds));
+  // (the AI's piece lists, game.js kitPieces, made while the field loads if the title and town had not the time: setup's;
+  //  then the session's kits, prefillLooks)
+  loads.push((async () => { if (A.kitWarmNow) await A.kitWarmNow(); await prefillLooks(looks, seq); })());
   // 통합 대항전: its gates' doors, the altar, the treasure, the camps' braziers.
   if (def.grand) for (const n of ['war_door', 'war_lock', 'war_bossaltar', 'war_seal', 'war_brazier'])
     if (!A.images[`prop/${n}.png`] && (A.M().prop || {})[n]) loads.push(A.loadImage(`prop/${n}.png`));
@@ -792,6 +795,26 @@ async function aiLooksReady() {
   if (sessionLooks) return;
   await Promise.race([loadCostumes(), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
   sessionLooks = Object.fromEntries(A.CLASSES.map(c => [c.id, Array.from({ length: LOOK_STEPS }, (_, i) => aiLook(c, i))]));
+}
+/**
+ * The session's kits by class and 급 (W.looks, aiGear's pools) made while the field loads, a few milliseconds a task: the first
+ * war of a session found every pool empty and made each kit in its setup (applyPersonas: some 70 kits, 250~500 ms of one
+ * frame at a phone's speed). Each is made as setup made it (aiGear, about a 전투력 of its 급's band) and kept for the session, as
+ * the first war's were for the wars after it; setup then picks among them and tunes the one it takes (game.js aiKitFor).
+ */
+async function prefillLooks(looks, seq) {
+  if (!looks) return;
+  const fake = { looks };
+  let t0 = nowMs();
+  for (const cls of A.CLASSES) for (const tier of TIER_ORDER) {
+    const T = AI_TIERS[tier], key = cls.id + ':' + tier, max = topTier(tier) || tier === 'high' || tier === 'upper' ? 3 : 2;
+    for (let n = 0; n < 6 && (looks[key] || []).length < max; n++) {
+      if (nowMs() - t0 > 8) { await new Promise(r => setTimeout(r, 0)); t0 = nowMs(); if (seq !== startSeq) return; }
+      const lo = Math.max(T.cp, T.bot || 0), hi = Math.min(T.top, aiMaxCp(cls));
+      if (!(hi > lo)) break;
+      try { aiGear(fake, cls, lo + (hi - lo) * Math.random()); } catch (e) { break; }
+    }
+  }
 }
 function aiLook(cls, step) {
   const gear = randGear(cls, 16 + step * 9 + rnd(0, 6));
@@ -12680,6 +12703,7 @@ function drawRaidGround(G, W, ctx) {
 function drawBody(b) {
   const G = A.G(), W = G.war, ctx = A.ctx;
   if (b.gate || !onScreen(b) || (window.__dbgWar && window.__dbgWar.nobody)) return;
+  if (W.duel && b.team === 1 && W.duel.readyT === undefined) return; // (1:1의 상대: 모습이 다 그려지기 전엔 이름표·체력바만 떠 있지 않게)
   const dbg = window.__dbgWar || {};
   if (b.wprop === 'mhWatch') return drawMhWatch(G, W, b.w);
   if (b.wprop) return dbg.noprop ? null : drawWarProp(W, b);
@@ -12924,12 +12948,33 @@ function clearPics(map) {
   for (const v of map.values()) { const pic = v && (v.pic || v.c || v); if (pic && pic.close) pic.close(); }
   map.clear();
 }
-/** A body's frame kept cropped to what is drawn (most of a cell is empty): { pic, ox, oy }.
- *  `c` is the one canvas every frame is drawn on (composeCanvas): only the drawn box is copied out,
- *  into a canvas of its own size, then into a bitmap of it (that canvas emptied at once). A war makes
- *  some 3000 frames in its opening count: a canvas of the whole cell each (and the box first drawn
- *  from it) was some 300 MB of canvases left for the collector — a phone's WebView was killed there. */
-function keepFrame(key, c) {
+/**
+ * The box of a composed frame that holds its drawn pixels (all else is empty). Read from the canvas once for each `o.box` (a
+ * key of what decides the pixels' coverage: the class's rig, its row and frame, each layer's sheet — not its dye, which leaves
+ * the alpha as it was), so a look that shares another's sheets, or another war's, reads nothing; a frame's mirror is the
+ * mirror of the box read for its other side (that it is checked, the first frames: a box read for both sides).
+ * (3000 frames each read back whole — getImageData, 264×243 — were most of a 통합 대항전's opening count.)
+ */
+const boxMemo = new Map();
+let mirrorChecks = 0, mirrorOk = true;
+function drawnBox(c, o) {
+  const k = o && o.box;
+  if (!k) return scanBox(c);
+  const mk = o.mirror ? k + 'm' : k;
+  let box = boxMemo.get(mk);
+  if (box) return box;
+  const other = o.mirror && mirrorOk && boxMemo.get(k);
+  const flip = other && (other.empty ? other : { x: c.width - other.x - other.w, y: other.y, w: other.w, h: other.h });
+  if (flip && mirrorChecks >= 24) box = flip;
+  else {
+    box = scanBox(c);
+    if (flip) { mirrorChecks++; if (flip.x !== box.x || flip.y !== box.y || flip.w !== box.w || flip.h !== box.h) mirrorOk = false; }
+  }
+  if (boxMemo.size > 40000) boxMemo.clear();
+  boxMemo.set(mk, box);
+  return box;
+}
+function scanBox(c) {
   const g = c.getContext('2d', { willReadFrequently: true }), W = c.width, H = c.height;
   const d = new Uint32Array(g.getImageData(0, 0, W, H).data.buffer);
   // The drawn box: rows from the top and bottom, then columns only within those rows.
@@ -12945,7 +12990,29 @@ function keepFrame(key, c) {
       for (let x = W - 1; x > x1; x--) if (d[r + x] & AM) { x1 = x; break; }
     }
   }
-  const box = x1 >= x0 ? { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } : { x: 0, y: 0, w: 1, h: 1 };
+  return x1 >= x0 ? { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } : { x: 0, y: 0, w: 1, h: 1, empty: true };
+}
+/** A body's frame kept cropped to what is drawn (most of a cell is empty): { pic, ox, oy }.
+ *  `c` is the one canvas every frame is drawn on (composeCanvas): only the drawn box is copied out,
+ *  into a canvas of its own size, then into a bitmap of it (that canvas emptied at once). A war makes
+ *  some 3000 frames in its opening count: a canvas of the whole cell each (and the box first drawn
+ *  from it) was some 300 MB of canvases left for the collector — a phone's WebView was killed there. */
+function keepFrame(key, c, o) {
+  const box = drawnBox(c, o);
+  // (A frame made ahead, runWarm: its bitmap cut straight from the compose canvas — the canvas is copied as the call is made —
+  //  and the frame kept once the bitmap is in: no canvas of its own, its context and copy, for each of the war's 3000 frames.)
+  if (o && o.defer && window.createImageBitmap) {
+    const e = { pic: null, sx: 0, sy: 0, w: box.w, h: box.h, ox: box.x, oy: box.y }, gen = warmGen;
+    o.defer.push(createImageBitmap(c, box.x, box.y, box.w, box.h).then(bm => {
+      if (gen !== warmGen || frames.has(key)) { bm.close(); return; }
+      e.pic = bm;
+      framesMade++;
+      if (frames.size > FRAMES_MAX) dropFrame(frames.keys().next().value);
+      frames.set(key, e);
+      lookAny.set(key.slice(0, key.indexOf('|')), key);
+    }).catch(() => {}));
+    return e;
+  }
   const crop = document.createElement('canvas');
   crop.width = box.w;
   crop.height = box.h;
@@ -13097,6 +13164,13 @@ const drawFighterKey = (b, pose) => drawFighter(b, 0, 0, pose, 1, true);
  */
 const COMPOSE_MS = 3, WARM_MS = 20, FRAMES_MAX = 3600;
 let composeMs = 0, warmGen = 0;
+// The opening count's making time a frame by how long the rest of a frame takes here (warmOther: the time from the end of one
+// frame's making to the next's start, smoothed): 20 ms where a frame is quick (a desktop), down to 4 ms where it is not (a
+// phone's frame of 30 ms and more): 20 ms on top of a phone's frame made every frame of the count a long one.
+let warmOther = 16;
+const warmBudget = () => Math.max(4, Math.min(WARM_MS, WARM_MS + 12 - warmOther));
+/** The frames made ahead whose bitmaps are still coming (runWarm sets it about its composeFrame calls: keepFrame). */
+let warmDefer = null;
 const warming = new Set();
 const nowMs = () => performance.now();
 /** Called once a drawn frame (drawGround): the budget of frames made in play starts again. */
@@ -13175,14 +13249,23 @@ async function runWarm() {
       const src = {};
       for (const [kind, p] of paths(L)) src[kind] = await bms.get(p);
       if (gen !== warmGen || A.G() !== G) return;
-      const list = lookFrames(L.H);
+      const list = lookFrames(L.H), defer = [];
       for (let j = 0; j < list.length;) {
         // Most of it in the opening count (the field stands still: a slower frame there is not
         // seen), the rest a little a frame.
-        const t0 = nowMs(), budget = G.war && G.war.countdown > 0 ? WARM_MS : COMPOSE_MS * 0.7;
-        while (j < list.length && nowMs() - t0 < budget) { const [a, f, m] = list[j++]; composeFrame(L.H, L, a, f, m, true, src); }
-        if (j < list.length) { await nextFrame(); if (gen !== warmGen || A.G() !== G) return; }
+        const t0 = nowMs(), Wc = G.war, budget = Wc && (Wc.countdown > 0 || (Wc.duel && !Wc.duel.go) || (Wc.muhan && !Wc.joined && Wc.t < 8)) ? warmBudget() : COMPOSE_MS * 0.7; // (2026-12-14 사용자 "무한장 AI가 나오는 데 오래 걸린다": 결투 시작 전과 무한장에 막 들어선 몇 초도 멈춰 선 때)
+        warmDefer = defer;
+        try { while (j < list.length && nowMs() - t0 < budget) { const [a, f, m] = list[j++]; composeFrame(L.H, L, a, f, m, true, src); } } finally { warmDefer = null; }
+        if (j < list.length) {
+          const t1 = nowMs();
+          await nextFrame();
+          warmOther = warmOther * 0.7 + Math.min(200, nowMs() - t1) * 0.3;
+          if (gen !== warmGen || A.G() !== G) return;
+        }
       }
+      // (its frames kept as their bitmaps come in: the look is made once they all have)
+      await Promise.all(defer);
+      if (gen !== warmGen || A.G() !== G) return;
       warming.delete(L.yvKey);
       // The sheets the next look does not draw from: closed now.
       for (const [p, pr] of [...bms]) if (!still(p)) { bms.delete(p); const bm = await pr; if (bm && bm.close) bm.close(); }
@@ -13238,11 +13321,27 @@ function composeFrame(H, b, a, f, mirror, force, src) {
   g.fill();
   if (mirror) { g.translate(cw, 0); g.scale(-1, 1); }
   drawLayers(g, H, sheets, a, f, box);
-  c = keepFrame(k, cv);
+  c = keepFrame(k, cv, { box: coverKey(H, a, f, sheets), mirror, defer: src ? warmDefer : null });
   c.m = mirror;
   c.box = box;
   composeMs += nowMs() - t0;
   return c;
+}
+/** What decides which pixels of a composed frame are drawn: the rig, the clip, the frame and each layer's sheet as cut and
+ *  ordered (meta: file, cell, foot, columns, remap, sides) — not its dye or dress (they change the colours, not the alpha). */
+const coverIds = new WeakMap();
+let coverN = 0;
+const coverId = o => { let v = coverIds.get(o); if (v === undefined) coverIds.set(o, (v = ++coverN)); return v; };
+const metaCover = new WeakMap();
+function coverKey(H, a, f, sheets) {
+  let k = coverId(H) + '|' + coverId(a) + '|' + f;
+  for (const kind of Object.keys(sheets).sort()) {
+    const m = sheets[kind].meta;
+    let mk = metaCover.get(m);
+    if (mk === undefined) metaCover.set(m, (mk = [m.file, m.cell, m.foot, m.cols, m.remap ? coverId(m.remap) : '', m.side ? coverId(m.side) : '', m.z ? coverId(m.z) : ''].join('~')));
+    k += '|' + kind + ':' + mk;
+  }
+  return k;
 }
 /** A pose as the sheets name its clip (game.js drawYhero2's table: 'magic', strikePose's spell, is the cast clip). */
 // (POSE_ANIM: pose.js, game.js와 같은 표 하나)
@@ -14259,8 +14358,11 @@ let guildOpen = false;
 function guildBoardHtml(pr) {
   const g = guildOf(pr), w = leagueGoals(pr), ready = leagueGoalsReady(pr).length;
   const spent = Object.values(g.sk).reduce((a, n) => a + n, 0);
+  let learn = false; // (게임성 분석 4차 #8: 공훈이 배울 만큼 있으면 접힌 창을 연다)
   const rows = GUILD_SKILLS.map(sk => {
-    const lv = g.sk[sk.id] || 0, c = guildCan(pr, sk.id), now = lv ? sk.desc(sk.per * lv) : '아직 배우지 않음', next = lv < GUILD_MAX ? sk.desc(sk.per * (lv + 1)) : '';
+    const lv = g.sk[sk.id] || 0, c = guildCan(pr, sk.id);
+    if (c.ok) learn = true;
+    const now = lv ? sk.desc(sk.per * lv) : '아직 배우지 않음', next = lv < GUILD_MAX ? sk.desc(sk.per * (lv + 1)) : '';
     return `<div class="gt-sk${c.ok || lv ? '' : ' lock'}"><b>${sk.name}</b> <span class="gt-pip">${'●'.repeat(lv)}${'○'.repeat(GUILD_MAX - lv)}</span>${lv < GUILD_MAX ? `<button class="btn" data-gsk="${sk.id}"${c.ok ? '' : ' disabled'} title="${c.ok ? '' : c.why}">배우기 ${GUILD_COST[lv]}</button>` : ''}
       <small>${now}${next ? ` → 다음: ${next}` : ''}${!c.ok && lv < GUILD_MAX ? `, ${c.why}` : ''}</small></div>`;
   }).join('');
@@ -14268,7 +14370,7 @@ function guildBoardHtml(pr) {
     const have = Math.min(q.need, w.c[q.id] || 0), got = w.claimed.includes(q.id), can = !got && have >= q.need;
     return `<div class="gt-goal${got ? ' done' : ''}">${q.text} <span class="lg-bar"><i style="width:${Math.round(have / q.need * 100)}%;background:#ffd040"></i></span> ${have}/${q.need}, ${leagueGoalReward(q)}${got ? ' ✓' : can ? ` <button class="btn" data-lgc="${q.id}">받기</button>` : ''}</div>`;
   }).join('');
-  return `<details class="wb-guild"${guildOpen || ready ? ' open' : ''}><summary><b>문파 기술과 리그 주간 목표</b>: 문파 공훈 ${g.gh}${ready ? `, <span class="lg-plus">받을 목표 ${ready}</span>` : ''}</summary>
+  return `<details class="wb-guild"${guildOpen || ready || learn ? ' open' : ''}><summary><b>문파 기술과 리그 주간 목표</b>: 문파 공훈 ${g.gh}${ready ? `, <span class="lg-plus">받을 목표 ${ready}</span>` : ''}${learn ? ', <span class="lg-plus">배울 수 있는 기술 있음</span>' : ''}</summary>
     <div><b>이번 주 리그 목표</b> (월요일 갱신)</div>${goals}
     <div style="margin-top:4px"><b>문파 기술</b> <small>공훈은 판마다(승 10, 패 4 + 얻은 리그 점수의 1/5, 난투 ×0.7)와 주간 목표로 쌓이고 시즌이 바뀌어도 남습니다. 둘째 줄은 윗줄 3단계, 셋째 줄은 7단계부터.</small>${spent ? ' <button class="btn" id="gt-undo">초기화 (공훈 모두 돌려받기)</button>' : ''}</div>
     <div class="gt-rows">${rows}</div></details>`;
@@ -14480,10 +14582,10 @@ const DOJO_SEATS = crowdSeats([16, 12], [[1, 4.5, 8.4, 17], [24.6, 4.5, 32, 17],
 const COURT_SEATS = crowdSeats([14, 11], [[1, 8.2, 5.4, 15.6], [23.6, 8.2, 28, 15.6], [6.6, 6.7, 12.6, 7.3], [15.6, 6.7, 22.6, 7.3], [6.6, 16.2, 12.6, 16.8], [15.6, 16.2, 22.6, 16.8],
   [12.4, 16.6, 16.4, 20.4], [3, 6.6, 5.4, 8], [23.6, 6.6, 26, 8], [3, 16, 5.4, 17], [23.6, 16, 26, 17]], [[5.8, 7.6, 23.2, 15.8]], [[14, 7], [14, 6]]);
 const ARENAS = {
-  muhan_mid: { map: 'muhan_mid', name: '중앙무한장', out: MUHAN.out, enter: MUHAN.enter, mid: MUHAN.mid, seats: MUHAN_SEATS, inAt: MUHAN_IN, heroAt: [10, 8], foeAt: [10, 14] },
+  muhan_mid: { map: 'muhan_mid', name: '중앙무한장', out: MUHAN.out, enter: MUHAN.enter, mid: MUHAN.mid, seats: MUHAN_SEATS, inAt: MUHAN_IN, heroAt: [10, 8], foeAt: [10, 11] },
   bimu: { map: 'bimu', name: '비무대', ref: [6, 3], out: [6, 2], enter: [4, 6], mid: [6, 6], seats: BIMU_SEATS, inAt: [[6, 6]], heroAt: [4, 6], foeAt: [8, 6], noDoor: true },
-  dojo: { map: 'dojo', name: '문파 도장', ref: [16, 8], out: [16, 7], enter: [12, 12], mid: [16, 12], seats: DOJO_SEATS, inAt: [[16, 12]], heroAt: [12, 12], foeAt: [20, 12], noDoor: true },
-  court: { map: 'court', name: '대연무장', ref: [14, 7], out: [14, 6], enter: [10, 11], mid: [14, 11], seats: COURT_SEATS, inAt: [[14, 11]], heroAt: [10, 11], foeAt: [18, 11], noDoor: true },
+  dojo: { map: 'dojo', name: '문파 도장', ref: [16, 8], out: [16, 7], enter: [12, 12], mid: [16, 12], seats: DOJO_SEATS, inAt: [[16, 12]], heroAt: [12, 12], foeAt: [16, 12], noDoor: true },
+  court: { map: 'court', name: '대연무장', ref: [14, 7], out: [14, 6], enter: [10, 11], mid: [14, 11], seats: COURT_SEATS, inAt: [[14, 11]], heroAt: [10, 11], foeAt: [14, 11], noDoor: true },
 };
 let MA = ARENAS.muhan_mid; // (the room now: startMuhan)
 const MUHAN_CHEER = {
@@ -14604,6 +14706,9 @@ function muhanSetup() {
     W.teams[t].squads.push(sq);
     muhanFighter(W, t, sq, duel ? MA.foeAt : MUHAN_IN[(t * 2) % MUHAN_IN.length]);
   }
+  // (2026-12-14 사용자 "결투 1대1할 때 타이머 없이 바로 움직여서 캐릭터가 나오기 전부터 앞으로 다가온다"): the foe's look made yet?
+  //  (the duel's count starts only once it is: muhanseason.js MhsDuel.tick)
+  if (duel) W.lookReady = b => !!(b && b.yvKey && !warming.has(b.yvKey) && lookAny.has(b.yvKey)); // (그 모습의 모든 장면이 다 만들어졌을 때)
   if (duel) A.mhsDuel.setup(W, heroTo, MA);
   W.alive = ids.map(t => W.bodies.filter(b => b.team === t));
   muhanLists(W);

@@ -111,6 +111,29 @@ export function peopleBind(W) {
   }
 }
 
+// ---------------------------------------------------------------- 지나가는 사냥꾼 (game.js STRANGER, 게임성 분석 4차 #4)
+/** Someone of the hunting grounds' roster ('사냥터') for a stranger passing through a conquered ground: one met before
+ *  (the one met most, give or take) now and then, else a new one added. classes: the class ids that may come; not: ids
+ *  already in this hunt; name(): a new one's name (war.js aiName). Returns the person or null. */
+export function peopleStranger(classes, not, name) {
+  if (!A || !classes || !classes.length) return null;
+  const list = roster('사냥터');
+  const known = list.filter(p => classes.includes(p.c) && !not.has(p.id));
+  let p = known.length && Math.random() < 0.5 ? known.sort((x, y) => (y.met || 0) - (x.met || 0) + Math.random() * 3 - 1.5)[0] : null;
+  if (!p) {
+    const P = store();
+    p = { id: ++P.n, n: name(), c: pick(classes), t: 'mid', v: voiceOf(), ch: 0.5, met: 0, w: 0, rez: 0, kh: 0, hk: 0 };
+    if (list.some(q => q.n === p.n)) p.n = p.n + (10 + ((Math.random() * 89) | 0));
+    list.push(p);
+    if (list.length > PEOPLE.cap) {
+      let lo = 0;
+      for (let i = 1; i < list.length - 1; i++) if ((list[i].met || 0) < (list[lo].met || 0)) lo = i;
+      list.splice(lo, 1);
+    }
+  }
+  return p;
+}
+
 /** The hero as the others call it: its class without 「(나)」 (it has no name of its own); `none` when there is no hero yet.
  *  (한 곳에: banter.js와 war.js가 따로 베껴 쓰던 것 — banter.js 것은 W.hero가 없을 때 넘어졌음) */
 export const heroCall = (W, none = '그쪽') => (W && W.hero && W.hero.name || '').replace('(나)', '').trim() || none;
