@@ -22,7 +22,14 @@ export const TG_COL = {
   danger: { back: [58, 10, 6, 0.32], gage: [235, 48, 16, 0.6], lit: [255, 96, 40, 0.95], edge: [255, 133, 41], wave: [245, 54, 0] },
   gold: { back: [84, 60, 8, 0.3], gage: [255, 204, 84, 0.65], lit: [255, 226, 130, 0.95], edge: [255, 214, 90], wave: [255, 236, 160] },
   poison: { back: [14, 46, 8, 0.32], gage: [110, 230, 60, 0.6], lit: [140, 255, 90, 0.95], edge: [150, 240, 90], wave: [170, 255, 120] },
+  // (레이드 감사 2026-12-14 색 언어: 흩어져라는 보라, 붉은 바닥의 땅에선 피하라를 노랑 주황으로 — 빨강 위의 빨강이 안 보였다)
+  spread: { back: [40, 10, 60, 0.32], gage: [170, 80, 255, 0.6], lit: [200, 120, 255, 0.95], edge: [205, 130, 255], wave: [220, 160, 255] },
+  warm: { back: [60, 44, 6, 0.32], gage: [255, 176, 40, 0.6], lit: [255, 200, 70, 0.95], edge: [255, 214, 80], wave: [255, 230, 120] },
 };
+let warmFloor = false;
+/** 바닥이 붉은 땅(피의 제단, 이계, 지옥): 'danger'를 노랑 주황(warm)으로 그린다. */
+export function tgWarm(on) { warmFloor = !!on; }
+const colK = (kind, dflt) => (kind === 'danger' && warmFloor ? TG_COL.warm : TG_COL[kind] || TG_COL[dflt]);
 
 export function tgInit(M, root = 'assets/') {
   IDX = (M && M.ui && M.ui.ywarn) || null;
@@ -132,7 +139,7 @@ function beamSpr(col) {
  * uniform (no order: every tile lit by k at once), alpha }.
  */
 export function tgTiles(ctx, tiles, k, o = {}) {
-  const kind = o.kind || 'danger', C = TG_COL[kind] || TG_COL.danger, v = o.view, a0 = ctx.globalAlpha, al = o.alpha ?? 1;
+  const kind = o.kind || 'danger', C = colK(kind, 'danger'), v = o.view, a0 = ctx.globalAlpha, al = o.alpha ?? 1;
   // 경고 동안은 옅게 (2026-12-06 피드백: 장판이 보스 이펙트를 덮음): one faint flat fill for the whole area (a single path: as cheap
   // as the old squares), stronger only in the last stretch as the blow comes; the fill's front is 연's wave running over the tiles in
   // their order. The edge (tgEdges) carries the shape; the fill never hides what stands on it. (No per-tile sprite: on a phone a
@@ -142,7 +149,10 @@ export function tgTiles(ctx, tiles, k, o = {}) {
   let n = 0;
   for (const q of tiles) if (!v || !(q[0] < v[0] || q[0] > v[2] || q[1] < v[1] || q[1] > v[3])) { ctx.rect(q[0] * TILE, q[1] * TILE, TILE, TILE); n++; }
   if (n) {
-    ctx.globalAlpha = a0 * al * (o.uniform ? 0.13 + 0.05 * Math.min(1, k) : 0.13 + 0.17 * late * late);
+    // (레이드 감사 2026-12-14: 처음 72%가 알파 0.13이라 바닥과 대비 1.0~1.16, 형태가 선 하나로만 있었다. 0.22에서 0.45까지 고르게 차오르고,
+    //  마지막 10%는 두 번 깜박여 '곧 맞는다')
+    const kk = Math.max(0, Math.min(1, k)), blink = kk > 0.9 && Math.floor((kk - 0.9) * 40) % 2 === 0 ? 0.14 : 0;
+    ctx.globalAlpha = a0 * al * (o.uniform ? 0.2 + 0.08 * kk : 0.22 + 0.23 * kk + blink);
     ctx.fillStyle = css(late > 0 ? C.lit : C.gage);
     ctx.fill();
   }
@@ -184,7 +194,7 @@ export function tgEdges(ctx, e0, o = {}) {
   const e = runsOf(e0);
   // 연's edge piece as a soft glow along the outline, and over it one crisp line (a single path): the edge of what is hit.
   // (dark: a dark line under it first, so it reads on a bright floor or over the bodies)
-  const kind = o.kind || 'danger', col = o.col || (TG_COL[kind] || TG_COL.danger).edge, v = o.view, a0 = ctx.globalAlpha, th = o.th || 8, al = o.alpha ?? 1;
+  const kind = o.kind || 'danger', col = o.col || colK(kind, 'danger').edge, v = o.view, a0 = ctx.globalAlpha, th = o.th || 8, al = o.alpha ?? 1;
   const H = src(edgeSpr(col, false, false)), V = src(edgeSpr(col, true, false));
   ctx.beginPath();
   let n = 0;
@@ -198,20 +208,21 @@ export function tgEdges(ctx, e0, o = {}) {
     n++;
   }
   if (n) {
-    if (o.dark) { ctx.globalAlpha = a0 * al * 0.55; ctx.strokeStyle = 'rgb(20,4,2)'; ctx.lineWidth = 3.4; ctx.stroke(); }
-    ctx.globalAlpha = a0 * al; ctx.strokeStyle = css(col); ctx.lineWidth = th >= 10 ? 2 : 1.6; ctx.stroke();
+    ctx.globalAlpha = a0 * al * (o.dark ? 0.6 : 0.45); ctx.strokeStyle = 'rgb(20,4,2)'; ctx.lineWidth = 4.2; ctx.stroke(); // (밑줄: 밝은 바닥에서도)
+    ctx.globalAlpha = a0 * al; ctx.strokeStyle = css(col); ctx.lineWidth = th >= 10 ? 2.8 : 2.4; ctx.stroke();
   }
   ctx.globalAlpha = a0;
 }
 /** A round warning about (x, y), radius R game px: 연's ring, and its fill growing with k (fill: the inside lit as well). */
 export function tgRing(ctx, x, y, R, k, o = {}) {
-  const kind = o.kind || 'danger', C = TG_COL[kind] || TG_COL.danger, a0 = ctx.globalAlpha, al = o.alpha ?? 1;
+  const kind = o.kind || 'danger', C = colK(kind, 'danger'), a0 = ctx.globalAlpha, al = o.alpha ?? 1;
   const col = o.col || (kind === 'danger' ? C.lit : C.edge), TAU = Math.PI * 2;
   // the inside: a faint flat disc, its filled part (k) a little brighter (path fills: a sprite the ring's size was ten times dearer)
   if (o.fill !== false && !o.top) {
     ctx.beginPath(); ctx.arc(x, y, R, 0, TAU);
-    ctx.globalAlpha = a0 * al * 0.12; ctx.fillStyle = css(C.gage); ctx.fill();
-    if (k > 0.02) { ctx.beginPath(); ctx.arc(x, y, R * Math.min(1, k), 0, TAU); ctx.globalAlpha = a0 * al * 0.1; ctx.fill(); }
+    const kk = Math.max(0, Math.min(1, k)), blink = kk > 0.9 && Math.floor((kk - 0.9) * 40) % 2 === 0 ? 0.12 : 0;
+    ctx.globalAlpha = a0 * al * (0.18 + 0.1 * kk + blink); ctx.fillStyle = css(C.gage); ctx.fill();
+    if (k > 0.02) { ctx.beginPath(); ctx.arc(x, y, R * Math.min(1, k), 0, TAU); ctx.globalAlpha = a0 * al * 0.14; ctx.fill(); }
   }
   // 연's ring (DragonPalace_circle) as the glow on a small one; a big one a soft wide line instead (its band kept a few px)
   if (R <= 72) {
@@ -223,7 +234,7 @@ export function tgRing(ctx, x, y, R, k, o = {}) {
     ctx.globalAlpha = a0 * al * (o.strong ? 0.35 : 0.25) * (o.top ? 0.6 : 1); ctx.strokeStyle = css(col); ctx.lineWidth = 5; ctx.stroke();
   }
   // a crisp line at R: the edge of what is hit (a dark line under it)
-  const lw = o.strong ? 2.2 : 1.6;
+  const lw = o.strong ? 2.8 : 2.4;
   ctx.beginPath(); ctx.arc(x, y, R, 0, TAU);
   ctx.globalAlpha = a0 * al * 0.55; ctx.strokeStyle = 'rgb(20,4,2)'; ctx.lineWidth = lw + 1.6; ctx.stroke();
   ctx.globalAlpha = a0 * al * 0.95; ctx.strokeStyle = css(col); ctx.lineWidth = lw; ctx.stroke();

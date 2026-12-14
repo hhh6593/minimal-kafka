@@ -1341,7 +1341,14 @@ export const War = {
     const G = A.G(), m = G.war.map, VW = A.VW(), VH = A.VH();
     // (test, the raid GIFs: window.__raidCam — the camera between the boss and the hero, the boss's side weighed more)
     if (G.war.raid && window.__raidCam && G.war.boss && G.war.boss.hp > 0) { const b = G.war.boss, p = G.player; return [Math.round(b.x * 0.75 + p.x * 0.25 - VW / 2), Math.round((b.y - 110) * 0.75 + p.y * 0.25 - VH / 2)]; }
-    if (G.war.raid) return [cx, cy];
+    // (레이드 감사 2026-12-14: 영웅이 보스 남쪽에 서면 보스 발이 화면 위 밖이었다. 기믹을 시전하는 동안 카메라가 보스 쪽으로 35% 끌려가
+    //  보스의 손과 장판의 모양이 함께 보이게, 부드럽게 오가며)
+    if (G.war.raid) {
+      const b = G.war.boss, M = G.mech, want = b && b.hp > 0 && M && M.list && M.list.length ? 0.35 : 0;
+      G.camPull = (G.camPull || 0) + (want - (G.camPull || 0)) * 0.06;
+      if (b && G.camPull > 0.005) { const p = G.player, k = G.camPull; cx += Math.round((b.x - p.x) * k); cy += Math.round((b.y - 70 - p.y) * k); }
+      return [cx, cy];
+    }
     // Test (__warCam = [x, y]): the camera on a spot of the field instead of the hero.
     if (window.__warCam) { cx = Math.round(window.__warCam[0] - VW / 2); cy = Math.round(window.__warCam[1] - VH / 2); }
     // 「쟁」 월드 보스: lifted while it is on screen, its head clear of the boss's bar (wbLift)

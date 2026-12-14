@@ -23,13 +23,15 @@ import { hypot, clamp, rand as rnd, pick, shuffle, particle } from './util.js'; 
 // game.js: bossBrain calls tick (true while the boss is casting: no other blow), the ground and over passes draw, syncUlt the bar.
 
 import { wbTimeline, wbFx, WB_PHASES, wbActAt } from './worldboss.js';
-import { tgReady, tgTiles, tgEdges, tgRing, tgBeam, tgFlash } from './telegraph.js';
+import { tgReady, tgTiles, tgEdges, tgRing, tgBeam, tgFlash, tgWarm } from './telegraph.js';
 
 let A = null; // game.js internals (initRaidMech)
 const TILE = 48;
 const dk = (x, y) => (x + 1000) * 10000 + (y + 1000); // (war.js dk: the same key)
 
 // ---- tuning ----
+// (레이드 감사 2026-12-14: 큰 장판 반지름 11칸은 15×7칸 화면에 한 번도 다 들어오지 않았다. 8칸으로: 반쪽, 바깥 고리, 일식)
+const ZR = 8;
 export const MECH = {
   // the hero's share of its life per blow (× raidK, then the raid's own hero scaling in hurtPlayer); a raider takes the same share of its own
   zone: 0.55, spread: 0.32, spreadSelf: 0.12, stack: 1.6, stackNeed: 4, stackMax: 0.7, tower: 0.12, towerFail: 0.22, towerFailMore: 0.08, heroTowerFail: 0.34,
@@ -334,7 +336,9 @@ function start(b) {
     rates: [], enrN: 0, enrAt: 0, stat: keep.stat || { n: 0, ok: 0, fail: 0, log: [] }, flash: [], light: !!tl.light,
   };
   W().mechDanger = g.mech.haz;
+  tgWarm(WARM_THEMES.has(tl.theme)); // (붉은 바닥의 땅: 피하라를 노랑 주황으로)
 }
+const WARM_THEMES = new Set(['blood', 'hell', 'igye', 'chaos', 'fire']);
 function on() { const s = S(); return !!(s && s.b && s.b.hp > 0 && G().war && (G().war.raid || G().war.jaeng)); }
 /** While the boss is casting a mechanic: its other blows wait. */
 function busy() { const s = S(); return !!(s && s.cast && s.cast.at > G().t); }
@@ -350,7 +354,14 @@ function tick(b, dt) {
   const t = g.t;
   sampleRates(s, t);
   hazTick(s, t);
-  for (const m of s.list) if (!m.done) m.tick(dt);
+  for (const m of s.list) {
+    if (m.done) continue;
+    // 판정 0.5초 전: 보스가 한 번 더 번쩍이고 짧은 틱. 판정 순간: 보스가 내려친다(모든 기믹)
+    if (m.warnAt && t >= m.warnAt && !m.warned) { m.warned = 1; if (!b.wb) { b.flash = 0.16; b.castFlashTo = t + 0.16; } A.audio().play('click', null, 1, 1.6); }
+    if (m.at && t >= m.at && !m.swung) { m.swung = 1; if (!b.wb && b.hp > 0) { b.atkAt = t; b.lunge = Math.max(b.lunge || 0, 0.45); } }
+    m.tick(dt);
+    if (m.done && m.hh0 !== undefined) mechVerdict(s, m);
+  }
   s.list = s.list.filter(m => !m.done);
   raidersFollow(s, t);
   softEnrage(s, b, t);
@@ -387,6 +398,16 @@ function tick(b, dt) {
   if (ONCE.has(def.t)) { if (ok) s.once.add(def); else s.i--; }
   return ok;
 }
+/** 기믹 종류마다 할 일 꼬리표(컷인 아래 줄), 그 색(herald tone), 시전 소리. */
+const MECH_TAG = {
+  zone: { say: '피하라', tone: 'red', snd: 'whoosh' }, pull: { say: '피하라', tone: 'red', snd: 'whoosh' }, devour: { say: '피하라', tone: 'red', snd: 'whoosh' },
+  knock: { say: '밀려난다, 떨어질 곳을 보라', tone: 'red', snd: 'whoosh' }, pools: { say: '밟지 마라', tone: 'red', snd: 'whoosh' }, shrink: { say: '가운데로', tone: 'red', snd: 'ext_gong' },
+  spread: { say: '흩어져라', tone: 'purple', snd: 'flip' }, stack: { say: '모여라', tone: 'gold', snd: 'ext_bell' }, tower: { say: '탑을 막아라', tone: 'gold', snd: 'ext_bell' },
+  buster: { say: '표식에서 떨어져라', tone: 'red', snd: 'thud' }, raidwide: { say: '공대 전체, 버텨라', tone: 'purple', snd: 'ext_gong' },
+  dps: { say: '보호막을 깨라', tone: 'gold', snd: 'ext_gong' }, adds: { say: '권속을 먼저', tone: 'gold', snd: 'boss' }, tether: { say: '사슬을 끊어라, 멀어져라', tone: 'purple', snd: 'flip' },
+  counter: { say: '푸른 빛에 끊어라', tone: 'blue', snd: 'ext_gong' }, soak: { say: '금빛 원에 나눠 서라', tone: 'gold', snd: 'ext_gong' },
+};
+
 function cast(s, b, def) {
   const g = G(), t = g.t, M = MAKERS[def.t];
   if (!M) { s.next = t + 2; return false; }
@@ -406,6 +427,7 @@ function cast(s, b, def) {
     s.list.push(m2);
     m.end = Math.max(m.end || m.at, m2.end || m2.at);
   }
+  s.calmTo = (m.end || m.at) + 2; // (game.js: the random red floor rests through the cast and 2 s after)
   s.next = (m.end || m.at) + s.tl.gap[Math.min(s.tl.gap.length - 1, s.ph)] * (g.enraged ? 0.8 : 1) * (A.raidDiff ? A.raidDiff().gap : 1);
   s.stat.n++;
   (s.stat.kinds = s.stat.kinds || {})[def.t] = ((s.stat.kinds || {})[def.t] || 0) + 1;
@@ -415,16 +437,44 @@ function cast(s, b, def) {
   if (def.line) A.bossLine(def.line);
   b.windup = m.at;
   if (b.wb && def.anim) wbActAt(b, def.anim, def.then, t, m.at); // (「쟁」's world boss: the blow's own action, swung as it lands)
-  A.audio().play('whoosh'); // (연출 점검 2차: 기믹마다 '보스 등장' 소리가 나서 정작 단계 전환이 묻혔다)
+  // (레이드 감사 2026-12-14: 모든 기믹이 같은 whoosh였다. 소리로 무엇을 할지: 피하기 바람, 모이기 종, 흩어지기 마법, 공대 전체와 필사는 징)
+  const tag = MECH_TAG[def.t === 'zone' ? 'zone' : def.t] || MECH_TAG.zone;
+  A.audio().play(tag.snd);
+  // 보스 몸이 번쩍이고(그때만 보이는 흰 빛), 체력바 아래 이름 컷인과 할 일 꼬리표
+  if (!b.wb) { b.flash = 0.22; b.castFlashTo = t + 0.22; }
+  if (A.herald && !b.wb) A.herald(def.name, tag.say, tag.tone, { pri: 3, ms: 1500, top: true }); // (체력바 바로 아래: 장판을 가리지 않게)
+  m.warnAt = m.at - 0.5;
+  m.hh0 = heroHitN(s);
   hint(def);
   const k = def.t === 'zone' ? def.shape : def.t;
   const C = CALLS[k];
   if (C) A.mechCall(k, C);
-  if (A.fxOk(s.theme.big) && A.fxBudget('mechcast', 2)) A.addFx(s.theme.big, b.x, b.y - 10, { scale: 0.9, must: true, mech: true, anchor: 'bottom' });
+  // (시전 시작에 테마의 큰 그림을 터뜨리던 것을 뺌: 이미 맞은 것처럼 읽혔다. 큰 그림은 맞는 순간에만)
   // (「쟁」's world boss: its form's own effect, worldboss.js wbFx — fx_burst, fx_swirl — at its feet; it was never played)
   if (def.fx && s.tl.wb !== undefined) (s.wbfx = s.wbfx || []).push({ ph: s.tl.wb, seg: def.fx, t0: t, x: b.x, y: b.y });
   if (k === 'dps' || k === 'shrink') A.roar(b, g.phase || 1, true);
   return true;
+}
+// 판정이 끝난 기믹: 영웅이 피했으면 '회피' (이어지면 '완벽 n'), 맞았으면 무엇을 했어야 했는지 한 줄 (8초에 한 번)
+const DODGE_KINDS = new Set(['zone', 'spread', 'buster', 'pull', 'devour', 'knock', 'tether', 'counter', 'soak']);
+const heroHitN = s => { let n = 0; for (const [k, v] of Object.entries(s.stat.heroHit || {})) if (k !== 'pool') n += v; return n; };
+function mechVerdict(s, m) {
+  const g = G(), k = m.def && m.def.t;
+  if (!DODGE_KINDS.has(k) || g.dead || (m.def && m.def.on && m.def.on !== 'hero' && k !== 'zone')) return;
+  const p = g.player, hit = heroHitN(s) > m.hh0;
+  if (!hit) {
+    s.clean = (s.clean || 0) + 1;
+    A.floatText(p.x, p.y - 96, s.clean >= 3 ? `완벽 ${s.clean}` : '회피', s.clean >= 3 ? '#ffd860' : '#e8f0ff', s.clean >= 3);
+    if (s.clean >= 3 && s.clean % 3 === 0) A.audio().play('quest');
+  } else {
+    s.clean = 0;
+    if (g.t - (s.failSayAt || -99) > 8) {
+      s.failSayAt = g.t;
+      const hk = k === 'zone' ? m.def.shape : k;
+      const tip = (HINTS[hk] || HINTS.zone).split('. ').slice(-1)[0];
+      A.floatText(p.x, p.y - 112, `${m.name}에 맞음: ${tip}`, '#ff9a80', false);
+    }
+  }
 }
 function hint(def) {
   const k = def.t === 'zone' ? def.shape : def.t, pr = A.progress();
@@ -608,9 +658,9 @@ MAKERS.zone = (def, b, s) => {
     // a cleave: the half of the floor toward a way (the hero's side, now and then the other), 10 tiles from it; the rest is safe
     const ways = [[1, 0], [-1, 0], [0, 1], [0, -1]], toward = ways.reduce((a, w) => (w[0] * (p.tx - bx) + w[1] * (p.ty - by) > a[0] * (p.tx - bx) + a[1] * (p.ty - by) ? w : a));
     const w = Math.random() < 0.7 ? toward : pick(ways);
-    m.zones.push(zone(halfT(bx, by, w[0], w[1], 11), at, { arrow: w }));
+    m.zones.push(zone(halfT(bx, by, w[0], w[1], ZR), at, { arrow: w }));
   } else if (def.shape === 'inout' || def.shape === 'outin') {
-    const r = 3 + foot, inner = zone(circleT(bx, by, r), 0), outer = zone(ringT(bx, by, r, 11), 0);
+    const r = 3 + foot, inner = zone(circleT(bx, by, r), 0), outer = zone(ringT(bx, by, r, ZR), 0);
     const [z1, z2] = def.shape === 'inout' ? [inner, outer] : [outer, inner];
     z1.at = at; z2.at = at + Math.max(2.1, (3 + foot) * 0.3 + 0.9); // (2차 개편: 1.7초는 공격대가 큰 보스 발밑을 빠져나오기에 짧아 둘째 판정이 늘 맞았다)
     m.zones.push(z1, z2);
@@ -648,7 +698,7 @@ MAKERS.zone = (def, b, s) => {
     };
   } else if (def.shape === 'lit') {
     // eclipse: dark over all, lit circles (r 1.8) 3~7 tiles off the boss are safe
-    const R = 11, lit = [], LR = MECH.litR;
+    const R = ZR, lit = [], LR = MECH.litR;
     for (let i = 0; i < 80 && lit.length < (def.n || 3) + 1; i++) {
       const a = Math.random() * Math.PI * 2, r = rnd(3 + foot, 8), x = Math.round(bx + Math.cos(a) * r), y = Math.round(by + Math.sin(a) * r);
       if (openT(x, y) && !lit.some(q => hypot(q[0] - x, q[1] - y) < 5)) lit.push([x, y]);
@@ -705,7 +755,7 @@ MAKERS.spread = (def, b, s) => {
     }
     return c;
   };
-  m.draw = ctx => { const k = prog(m); for (const c of on) if (c === g.player ? !g.dead : !c.dead) ringK(ctx, c.x, c.y, r, 'danger', k, { old: '190,90,255', fill: true }); };
+  m.draw = ctx => { const k = prog(m); for (const c of on) if (c === g.player ? !g.dead : !c.dead) ringK(ctx, c.x, c.y, r, 'spread', k, { old: '190,90,255', fill: true }); };
   m.over = ctx => { for (const c of on) if (c === g.player ? !g.dead : !c.dead) iconOver(ctx, c, '#c070ff', 'spread'); };
   return m;
 };
@@ -850,7 +900,9 @@ MAKERS.raidwide = (def, b, s) => {
     if (def.bleed && m.hits && m.hits < 4 && t >= at + m.hits) { m.hits++; raidWide(share * 0.15, 'raidwide'); }
     if (t >= m.end && m.hits) m.done = true;
   };
-  m.draw = ctx => { if (G().t < at) ringK(ctx, b.x, b.y, 12, 'danger', prog(m), { old: s.theme.rgb }); };
+  // (레이드 감사 2026-12-14: 피할 수 없는 것을 바닥 원으로 그리면 피할 수 있어 보였다. 바닥엔 그리지 않고 화면 가장자리가 어두워진다: drawOver)
+  m.draw = () => {};
+  m.edge = true;
   return m;
 };
 
@@ -1515,6 +1567,16 @@ function drawOver(ctx) {
       ctx.fill('evenodd');
       ctx.restore();
     }
+  }
+  // 피할 수 없는 공대 전체기: 바닥 대신 화면 테두리가 테마색으로 조여 온다(버텨라)
+  for (const m of s.list) if (m.edge && t < m.at) {
+    const k = clamp((t - m.t0) / Math.max(0.1, m.at - m.t0), 0, 1), v = A.view(), w = 10 + 26 * k;
+    ctx.save();
+    ctx.strokeStyle = `rgba(${s.theme.rgb},${(0.18 + 0.32 * k).toFixed(3)})`;
+    ctx.lineWidth = w; ctx.strokeRect(v[0] + w / 2, v[1] + w / 2, v[2] - w, v[3] - w);
+    ctx.strokeStyle = `rgba(20,0,30,${(0.25 + 0.25 * k).toFixed(3)})`;
+    ctx.lineWidth = w * 0.45; ctx.strokeRect(v[0] + w * 0.22, v[1] + w * 0.22, v[2] - w * 0.45, v[3] - w * 0.45);
+    ctx.restore();
   }
   // the telegraphs again over the bodies and the pictures (a zone under a big boss or a screen of spells is still seen)
   TOP = true;

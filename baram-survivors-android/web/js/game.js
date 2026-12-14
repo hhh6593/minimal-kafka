@@ -2325,7 +2325,8 @@ function startRun(cls, stage, training = false) {
 /** The 속도 key: x2 anywhere, x3 on a ground (or raid) conquered before. */
 function speedMax() { return !G || (G.war && !G.war.raid) ? 1 : G.wasCleared ? 3 : 2; } // 대항전: as it is
 // The pick holds for this run only: every hunt, raid, 대항전 and 쟁 starts at ×1 (G is new each run).
-function huntSpeed() { return G ? Math.min(G.speedPick || 1, speedMax()) : 1; }
+// (레이드 감사 2026-12-14: ×2면 1.1초 경고가 0.5초였다. 레이드는 기믹 장판이 떠 있는 동안 ×1)
+function huntSpeed() { return G ? (G.war && G.war.raid && G.mech && G.mech.list && G.mech.list.length ? 1 : Math.min(G.speedPick || 1, speedMax())) : 1; }
 function syncSpeed() {
   const b = $('#speed-btn');
   b.hidden = !G || !!G.training || speedMax() < 2;
@@ -8795,7 +8796,8 @@ function bossBrain(b, dt, o) {
     const pool = bodies().filter(x => x !== face && !(x === p && G.buffs.stealth > G.t));
     const tgt = pool.length ? pool[Math.floor(Math.random() * pool.length)] : face;
     b.lunge = 0.2;
-    b.castTo = G.t + 0.45; // (세트옷 몬스터: the bolt cast with its magic motion — setform.js castingOf)
+    // (레이드 감사 2026-12-14: 볼트마다 기 모으는 자세를 해서 보스가 늘 '시전 중'으로 보였다. 기믹 레이드에선 자세 없이 쏘기만)
+    if (!G.mech) b.castTo = G.t + 0.45; // (세트옷 몬스터: the bolt cast with its magic motion — setform.js castingOf)
     addShot(b, tgt, { color: '#c02838', glow: '#ff6a5a', size: 5, speed: 300, onHit: () => {
       const k = 0.12 * raidK() * (G.enraged ? 1.3 : 1);
       if (tgt === p) hurtPlayer(p.maxHp * k, b, true); else if (!tgt.down) hurtMember(tgt, tgt.maxHp * k, b);
@@ -8803,7 +8805,10 @@ function bossBrain(b, dt, o) {
     } });
   }
   G.blastT = (G.blastT === undefined ? 12 : G.blastT) - dt;
-  if (G.blastT <= 0 && !G.blast) {
+  // (레이드 감사 2026-12-14: 이름 없는 광역기가 이름 있는 기믹과 겹쳐 '전체기냐 범위기냐'만 남았다. 기믹 레이드에선 피할 수 없는
+  //  공대 피해는 시전바에 이름이 뜨는 공대 강타(raidmech raidwide)로만 오고, 이것은 광폭 뒤 피할 곳 있는 것만)
+  const mechRaid = G.mech && G.war && G.war.raid;
+  if (G.blastT <= 0 && !G.blast && (!mechRaid || G.enraged)) {
     // 공대: enraged, its blasts come twice as often (and the raiders no longer cut them).
     // (레이드 광폭화: no longer every five seconds with no way out — 17 raiders at a time fell; see War.rageBlast:
     // every eight, three seconds' warning and rings of shelter on the floor.)
@@ -8839,7 +8844,10 @@ function bossBrain(b, dt, o) {
   // One pattern at a time: a pattern of several waves runs out before the next begins.
   if (G.raidT <= 0 && !(G.t < (G.seqTill || 0))) {
     G.raidT = [4, 3.2, 2.4][G.phase] * (G.enraged ? 0.7 : 1) * (G.frenzy ? 0.85 : 1) * pace * (G.mech ? RAID_MECH_PACE : 1); // (레이드 기믹: the timeline's blows come first)
-    if (!b.wb) raidPattern(b, pickPattern()); // (「쟁」's world boss: its form's named blows only, raidmech.js)
+    // (레이드 감사 2026-12-14: 기믹 레이드의 무작위 붉은 바닥이 분당 5~8번 와 기믹을 덮었다. 이제 기믹을 시전하는 동안과 그 직후 2초는
+    //  쉬고, 기믹 사이에 한 번씩만)
+    const quiet = G.mech && (RaidMech.busy() || G.t < (G.mech.calmTo || 0));
+    if (!b.wb && !quiet) raidPattern(b, pickPattern()); // (「쟁」's world boss: its form's named blows only, raidmech.js)
   }
 }
 
@@ -8910,7 +8918,7 @@ function wayTo(a, c) {
 
 function raidPattern(b, kind, follow = false) {
   const base = PATTERN_AS[kind] || kind, ph = G.phase;
-  b.castTo = Math.max(b.castTo || 0, G.t + 0.8); // (세트옷 몬스터: the red tiles laid in its magic motion)
+  if (!G.mech) b.castTo = Math.max(b.castTo || 0, G.t + 0.8); // (세트옷 몬스터: the red tiles laid in its magic motion; 기믹 레이드는 기믹만 자세)
   b.bubble = { text: (PATTERN_NAMES[kind] || '') + '!', t: G.t };
   // A boss's own blow is named on the screen the first time it comes.
   if (!COMMON_PATTERNS.includes(kind)) {
@@ -9726,14 +9734,14 @@ function raidMark(b, raw, nth, onFall, opt = null) {
   b.lunge = 0.3;
   // (모션 맞추기 2026-12-08, 사용자 "몬스터가 아무 모션 없이 걷기만 하는데 공격 스킬이 발동": the boss gathers its blow — its magic
   // row, or its attack row held at the wind-up — from the red's laying till it falls, then swings as it lands: raidMarks)
-  if (b && b.hp > 0) b.markTo = Math.max(b.markTo || 0, G.t + warn);
+  if (b && b.hp > 0 && !G.mech) b.markTo = Math.max(b.markTo || 0, G.t + warn); // (기믹 레이드: 붉은 바닥엔 자세 없이, 기믹만 자세)
 }
 
 // How tall a raid boss stands on screen (px): over the heads of the 25 and their spells.
 // (레이드 기믹 2026-12-05: 170 for every raid → by its rung: the last four 340, 신 용궁 탑·지하국·선계 290, 대격변 230, the rest 200;
 // a tower's floor guardian ×0.85. Its scale snapped so each of its pixels is a whole number of the canvas's: crisp at 화질 높음.)
 const RAID_BOSS_TALL = 170;
-const RAID_MECH_PACE = 1.5; // (the random red floor between the timeline's casts: this much less often)
+const RAID_MECH_PACE = 2.2; // (the random red floor between the timeline's casts: this much less often)
 function raidBossTall(st) {
   return st.v5 || st.v7 || st.v9 || st.v10 ? 340 : st.v3 ? 290 : st.v2 ? 230 : 200;
 }
@@ -27299,7 +27307,7 @@ function herald(title, sub = '', tone = 'gold', o = {}) {
   if (!h.hidden && now - (herald.at || 0) < 1400 && pri < (herald.pri || 0)) return;
   herald.at = now;
   herald.pri = pri;
-  h.className = tone;
+  h.className = tone + (o.top ? ' top' : '');
   h.firstChild.textContent = title;
   h.lastChild.textContent = sub;
   h.hidden = true;
@@ -29298,7 +29306,7 @@ function drawYunit(y, b, x, yy, s, alpha, row, f, mirror) {
 function drawMonster(b, x, y, s, alpha = 1) {
   // A raid boss is struck all the time by twenty-five: with the white flash on it would stay a
   // pale shape. It is drawn without it (the numbers show the blows).
-  if (b.kind === 'boss' && b.flash > 0 && G.war && G.war.raid) {
+  if (b.kind === 'boss' && b.flash > 0 && G.war && G.war.raid && !(b.castFlashTo > G.t)) { // (기믹 시전의 번쩍임만은 보인다)
     const fl = b.flash;
     b.flash = 0;
     drawMonster(b, x, y, s, alpha);
