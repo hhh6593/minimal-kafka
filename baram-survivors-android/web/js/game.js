@@ -1336,7 +1336,7 @@ function showScreen(name) {
   document.body.classList.toggle('hunting', hunting);
   if (!hunting) document.body.classList.remove('hunthud'); // (hunt.js bannerClear: the hunt's own HUD lines over the banner)
   // (연출 전수 점검 2026-12-13: 대항전·쟁의 결과 창 위에 판의 마지막 띠 「광역기 준비!」가 남아 떠 있었다 — 판을 떠나는 화면에서는 띠와 그 줄을 걷는다)
-  if (!hunting) { document.body.classList.remove('finalmin', 'dimfall'); $('#herald').hidden = true; $('#banner').hidden = true; clearTimeout(banner.t); clearTimeout(banner.next); banner.next = 0; if (bannerQ) bannerQ.length = 0; }
+  if (!hunting) { document.body.classList.remove('finalmin', 'dimfall', 'heraldbig'); $('#herald').hidden = true; $('#banner').hidden = true; clearTimeout(banner.t); clearTimeout(banner.next); banner.next = 0; if (bannerQ) bannerQ.length = 0; }
   $('#side').hidden = $('#play-frame').hidden = !hunting;
   document.body.classList.toggle('panel-off', hunting && settings.panel === false);
   document.body.classList.toggle('yeon', hunting && settings.panel === false);
@@ -11394,11 +11394,11 @@ function hurtEnemy(e, dmg, push = null) {
   const heavy0 = dmg >= e.maxHp * 0.35;
   if (clearNums() && !crit && !heavy0 && (!e.kind || G.allyHitting || G.procHitting)) {
     if (settings.numbers && !e.kind && !G.allyHitting) sumNumber(dmg);
-  } else if (clearNums() && !crit && !heavy0 && settings.numbers && G.t - (e.numShownT ?? -9) < CLEAR_NUM.gap) {
+  } else if ((clearNums() || bossMerge(e)) && !crit && !heavy0 && settings.numbers && G.t - (e.numShownT ?? -9) < (bossMerge(e) ? 0.35 : CLEAR_NUM.gap)) {
     e.numAcc = (e.numAcc || 0) + dmg;
   } else if (!crit && settings.numbers && !e.kind && !G.allyHitting && !G.training && G.combo.n >= 10 && G.t - G.combo.t < 3) sumNumber(dmg);
   else if (crit || settings.numbers || G.training) {
-    if (clearNums() && !crit && !heavy0) { dmg += e.numAcc || 0; e.numAcc = 0; e.numShownT = G.t; }
+    if ((clearNums() || bossMerge(e)) && !crit && !heavy0) { dmg += e.numAcc || 0; e.numAcc = 0; e.numShownT = G.t; }
     // 연's way: every blow its own line, the lines of a quick burst stacked in a column over
     // the struck (up to eight), white (a 치명타 orange and larger); a companion's blows smaller.
     e.numN = G.t - (e.numT || -9) < 0.7 ? ((e.numN || 0) + 1) % 8 : 0;
@@ -11465,6 +11465,8 @@ function hurtEnemy(e, dmg, push = null) {
   return dmg;
 }
 
+/** (연출 점검 2026-12-14: 레이드 보스 위에 공격대 스무 명의 숫자가 겹쳐 쌓여 글자 벽이 됐다) 레이드 보스에겐 짧은 사이의 타격을 한 숫자로 합치고, 대원의 숫자는 드물게. */
+const bossMerge = e => !!(e && e.kind === 'boss' && G && G.war && G.war.raid);
 /**
  * 공대 (war.js): an AI raider's blow on a monster — taken as from a companion, without the hero's
  * own might, crits or 격; its number small and grey, over the struck when it is in view.
@@ -11477,7 +11479,7 @@ function allyStrike(e, dmg, shown) {
   e.hp -= dmg;
   e.flash = 0.12;
   e.shown = G.t;
-  if (shown && settings.numbers && G.texts.length < 40 && G.t - (e.allyNumT || -9) > 0.12) {
+  if (shown && settings.numbers && G.texts.length < 40 && G.t - (e.allyNumT || -9) > (bossMerge(e) ? 0.5 : 0.12)) {
     e.allyNumT = G.t;
     e.numN = G.t - (e.numT || -9) < 0.7 ? ((e.numN || 0) + 1) % 8 : 0;
     e.numT = G.t;
@@ -27222,7 +27224,11 @@ function herald(title, sub = '', tone = 'gold', o = {}) {
   void h.offsetWidth; // (같은 것이 이어 와도 처음부터 다시 튀게)
   h.hidden = false;
   clearTimeout(herald.t);
-  herald.t = setTimeout(() => { h.hidden = true; herald.pri = 0; }, o.ms || 2200);
+  // (연출 점검: 단계 전환처럼 큰 알림이 뜨는 동안엔 작은 띠와 레이드 과제판을 숨겨 화면 가운데 한 가지만 읽히게)
+  const big = pri >= 4;
+  document.body.classList.toggle('heraldbig', big);
+  if (G) G.heraldBig = big ? G.t + (o.ms || 2200) / 1000 : 0;
+  herald.t = setTimeout(() => { h.hidden = true; herald.pri = 0; document.body.classList.remove('heraldbig'); }, o.ms || 2200);
   if (o.snd && audio) audio.play(o.snd);
   if (o.vox && audio) audio.play('combo', null, Math.min(8, o.vox)); // (연 원본 처치 목소리 KillLog_n)
   // (화면 흔들림은 멀미 때문에 큰 순간에만 quake로: 설정을 따르고 1.2초에 한 번)

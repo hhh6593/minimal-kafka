@@ -987,7 +987,8 @@
   body.finalmin::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 3; box-shadow: inset 0 0 36px 6px rgba(255, 190, 40, .55);
       animation: finalmin 1.1s ease-in-out infinite alternate; }
   @keyframes finalmin { from { opacity: .35; } to { opacity: 1; } }
-  body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter .25s; }
+  body.heraldbig #banner { visibility: hidden; }
+body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter .25s; }
   #banner { position: fixed; top: max(24%, 100px); left: calc((100% - var(--side)) / 2); transform: translateX(-50%); padding: 3px 14px;
       font-weight: 700; color: #ffe070; background: rgba(30, 16, 8, .9); border: 1px solid var(--frame-hi);
       pointer-events: none; white-space: nowrap; z-index: 4; }

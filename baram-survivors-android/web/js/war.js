@@ -1916,6 +1916,9 @@ function stackOff(W, b, dt) {
 function overAlpha(W, b) {
   const G = A.G(), p = G.player;
   const v = A.settings().overlapAlpha, k = typeof v === 'number' && v > 0 && v <= 1 ? v : 0.5;
+  // (연출 점검 2026-12-14: 레이드 보스에 공격대원이 겹겹이 붙어 보스의 몸짓, 곧 패턴 예고가 가려졌다. 보스 몸 위에 선 대원은 반투명)
+  const bo = W.raid && W.boss;
+  if (bo && bo.hp > 0 && b !== bo && Math.abs(b.x - bo.x) < 60 && b.y < bo.y + 24 && b.y > bo.y - 120) return 0.45;
   if (k >= 1) return 1;
   if (!G.dead && Math.abs(b.x - p.x) < 26 && b.y >= p.y - 4 && b.y - p.y < 44) return k;
   const key = tkey(b);
@@ -3789,6 +3792,7 @@ function heroUp(W) {
   heroTo(sp[0], sp[1]);
   W.hero.upT = W.t;
   A.addFx(A.FX.revive, 0, 2, { follow: true, anchor: 'bottom' });
+  A.audio().play('revive');
   A.say('진영에서 다시 일어났습니다.', 'sys');
 }
 
@@ -3820,6 +3824,8 @@ const otherSide = s => (s === 'jung' ? 'sa' : 'jung');
 function sideTag(W, t) { const s = W.sides && t >= 0 && W.sides[t]; return s ? SIDE_TAG[s] : ''; }
 function sideTagged(W, t, name) { const s = W.sides && t >= 0 && W.sides[t]; return s ? SIDE_TAG[s] + name : name; }
 function sideWord(W, t) { const s = W.sides && W.sides[t]; return s ? ` (${SIDE_NAME[s]})` : ''; }
+/** A kill-feed name without its [정]/[사] tag (the name's colour already says whose side). */
+const feedName = (W, n) => (typeof n === 'string' ? n.replace(/^\[[정사]\]/, '') : n);
 /** A guild as the announcements say it: [사]흑월 */
 const gname = (W, t) => sideTagged(W, t, (W.teams[t] && W.teams[t].name) || '');
 
@@ -4067,6 +4073,31 @@ function focusWarn(W) {
   if (tank) { const e = on[0]; tank.target = e; tank.tWhy = 'peel'; tank.retargetT = G.t + 4; e.taunt = { by: tank, until: G.t + 3 }; chat(W, tank, 'peelHero', ['제가 받을게요! 빠지세요!', '이쪽 봐라!', '영웅님 뒤로!'], { every: 6, must: true }); }
   if (heal) { heal.dest = [h.tx, h.ty]; chat(W, heal, 'healHero', ['힐 갑니다 버티세요!', '피 채워드릴게요!'], { every: 6, p: 0.8 }); }
 }
+/** Our lead, -1..1: 「쟁」 by the score against the best other, 대항전 by the two 진영대장's life. null where there is none to tell. */
+function warLead(W) {
+  if (W.score && W.score.length > 1 && W.score.some(v => v > 0)) { const o = Math.max(...W.score.slice(1)); return (W.score[0] - o) / Math.max(200, W.score[0], o); }
+  const a = W.teams[0] && W.teams[0].cmd, b = W.teams[1] && W.teams[1].cmd;
+  return a && b && W.teams.length === 2 ? hpk(a) - hpk(b) : null;
+}
+/** 역전 (연출 점검 2026-12-14: 크게 밀리다 뒤집어도, 앞서다 뒤집혀도 판은 아무 말이 없었다). 크게 벌어졌다 뒤집히는 순간만, 한 번씩. */
+const SWING = { gap: 0.25, flip: 0.02, after: 45 };
+function pkSwing(W, P) {
+  const l = warLead(W);
+  if (l === null || W.t < SWING.after) return;
+  P.lo = Math.min(P.lo ?? 0, l); P.hi = Math.max(P.hi ?? 0, l);
+  if (P.lo <= -SWING.gap && !P.behindSaid) { P.behindSaid = true; A.herald('밀리고 있다', W.jaeng ? '거점을 되찾고 처치로 따라붙어라' : '지휘로 판을 뒤집어라', 'red', { pri: 3, ms: 2000 }); }
+  if (P.lo <= -SWING.gap && l > SWING.flip) {
+    P.lo = 0; P.hi = l; P.behindSaid = false;
+    A.herald('역전!', `${W.teams[0].name}${particle(W.teams[0].name, '이')} 판을 뒤집었다`, 'blue', { pri: 7, snd: 'promote', shake: 0.3, ms: 2600 });
+    moment(W, '역전', 0, { big: true, kind: 'final' });
+    const b = (W.alive[0] || []).find(x => x.cls && !x.hero && !x.troop && !x.cmdr);
+    if (b) chat(W, b, 'comeback', ['역전이다!!', '뒤집었다 가자!', '이게 되네 ㅋㅋ'], { must: true, every: 30 });
+  } else if (P.hi >= SWING.gap && l < -SWING.flip) {
+    P.hi = 0; P.lo = l;
+    A.herald('역전당했다', '다시 뒤집어라', 'red', { pri: 6, snd: 'boss', ms: 2400 });
+    moment(W, '역전당함', 0, { kind: 'final' });
+  }
+}
 /** Four times a second (and the hero's rise each frame): 최후의 1분, 복수 대상, 결투, the HUD's line. */
 function pkTick(W) {
   const P = W.pk, G = A.G();
@@ -4089,6 +4120,7 @@ function pkTick(W) {
     document.body.classList.add('finalmin');
     if (P.finalPts) for (const t of teamsOf(W)) { const b = W.alive[t].find(x => x.cls && !x.hero && !x.troop && !x.cmdr); if (b) banterPk(W, b, 'finalMin', {}, true); }
   }
+  pkSwing(W, P);
   if (P.rev && (G.t > P.rev.until || !W.bodies.includes(P.rev.b))) P.rev = null;
   pkDuelTick(W, G);
   pkLine(W, G);
@@ -9658,7 +9690,7 @@ function drawTaskMarks(G, W, ctx) {
 /** The task at the top of the screen: role, name, seconds, how, its progress; an arrow to its mark. */
 function drawTaskHud(G, W, ctx, cw, ch, u) {
   const T = W.tasks, c = T && T.cur;
-  if (!c) return;
+  if (!c || G.heraldBig > G.t) return; // (큰 알림이 뜬 동안은 쉰다: 단계 전환 글씨와 겹치지 않게)
   const left = Math.max(0, Math.ceil(c.until - G.t));
   const prog = { hold: `${Math.min(2.5, c.prog).toFixed(1)}/2.5초`, berserk: `${Math.min(2, c.prog).toFixed(1)}/2초`, focus: `${Math.round(c.prog * 100)}%/80%`, cleanse: `${c.prog}/${c.need}`, totem: `${c.prog}/${c.need}`,
     shield: `${Math.round(c.prog * 100)}%`, guard: `${c.prog}/${c.need}명`, soak: `${c.prog}/${c.need}${c.heroIn ? '' : ' (나 밖)'}`, spread: `곁에 ${c.prog}명` }[c.kind];
@@ -13624,10 +13656,12 @@ function hud() {
     ctx.globalAlpha = a;
     if (f.me) { ctx.font = meFont; y += 2 * u; }
     const x = y + 4 * u > keyT ? Math.min(cw - 8 * u, keyL - 6 * dpx) : cw - 8 * u;
-    hudText(f.b, x, y, f.me === 1 || f.gold ? '#ffd040' : f.bt < 0 ? '#ffd27a' : teamCol('name', f.bt));
-    const wb = ctx.measureText(f.b).width;
+    // (연출 점검 2026-12-14: [정]·[사] 머리표가 아군인지 적인지 헷갈렸다. 처치 소식은 색이 편을 말하니 머리표는 뗀다)
+    const fb = feedName(W, f.b, f.bt), fa = feedName(W, f.a, f.at);
+    hudText(fb, x, y, f.me === 1 || f.gold ? '#ffd040' : f.bt < 0 ? '#ffd27a' : teamCol('name', f.bt));
+    const wb = ctx.measureText(fb).width;
     if (icon) ctx.drawImage(icon, x - wb - 16 * u, y - 10 * u, 12 * u, 12 * u);
-    hudText(f.a, x - wb - 20 * u, y, f.me === 1 ? '#ffd040' : f.at < 0 ? '#ffd27a' : teamCol('name', f.at));
+    hudText(fa, x - wb - 20 * u, y, f.me === 1 ? '#ffd040' : f.at < 0 ? '#ffd27a' : teamCol('name', f.at));
     y += 13 * u;
     if (f.me) { ctx.font = feedFont; y += 2 * u; }
   }
