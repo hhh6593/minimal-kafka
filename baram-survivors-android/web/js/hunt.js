@@ -1095,7 +1095,7 @@ function bossFight(dt) {
     G.furyT = since + 15;
     b.dmg *= 1.25;
     G.furyN = (G.furyN || 0) + 1;
-    A.banner(`${G.boss.name}의 분노가 끓어오른다 (${G.furyN})`);
+    A.herald(`${G.boss.name}의 분노 ${G.furyN}단`, '권장보다 약하면 오래 끌수록 불리하다', 'purple', { pri: 4, snd: 'boss', shake: 0.15 });
   }
   if ((!weak && since > B.killAt) || !(b.hp > -Infinity)) {
     b.hp = 0;
@@ -1110,7 +1110,7 @@ function bossFight(dt) {
   if (!G.enraged && since > B.enrageAt) {
     G.enraged = true;
     b.dmg *= 1.3;
-    A.banner(`${G.boss.name} 광폭화!`);
+    A.herald(`${G.boss.name} 광폭화`, '피해가 커진다', 'purple', { pri: 4, snd: 'boss', shake: 0.25 });
     A.emote('rage');
     note('phase:enrage');
   }
@@ -1118,7 +1118,7 @@ function bossFight(dt) {
   if (phase > G.phase) {
     G.phase = phase;
     b.guardT = t + 2;
-    A.banner(`${josa(G.boss.name, '이')} 사나워진다!`);
+    A.herald(`${phase + 1}단계`, `${josa(G.boss.name, '이')} 사나워진다`, 'purple', { pri: 4, snd: 'boss', shake: 0.3 });
     A.bossRoar(b, phase); // (2026-12-04 보스 움직임: 포효)
     A.raidWave(b, 6 + 2 * phase);
     G.raidT = Math.max(G.raidT, 2.5);

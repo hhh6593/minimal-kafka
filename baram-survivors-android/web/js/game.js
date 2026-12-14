@@ -1336,7 +1336,7 @@ function showScreen(name) {
   document.body.classList.toggle('hunting', hunting);
   if (!hunting) document.body.classList.remove('hunthud'); // (hunt.js bannerClear: the hunt's own HUD lines over the banner)
   // (연출 전수 점검 2026-12-13: 대항전·쟁의 결과 창 위에 판의 마지막 띠 「광역기 준비!」가 남아 떠 있었다 — 판을 떠나는 화면에서는 띠와 그 줄을 걷는다)
-  if (!hunting) { $('#banner').hidden = true; clearTimeout(banner.t); clearTimeout(banner.next); banner.next = 0; if (bannerQ) bannerQ.length = 0; }
+  if (!hunting) { document.body.classList.remove('finalmin', 'dimfall'); $('#herald').hidden = true; $('#banner').hidden = true; clearTimeout(banner.t); clearTimeout(banner.next); banner.next = 0; if (bannerQ) bannerQ.length = 0; }
   $('#side').hidden = $('#play-frame').hidden = !hunting;
   document.body.classList.toggle('panel-off', hunting && settings.panel === false);
   document.body.classList.toggle('yeon', hunting && settings.panel === false);
@@ -8708,7 +8708,7 @@ function bossBrain(b, dt, o) {
   if (phase > G.phase) {
     // A phase: it speaks, stands untouchable a moment, and calls a big wave (champions too).
     G.phase = phase;
-    banner(`${josa(G.boss.name, '이', '가')} 사나워진다!`);
+    herald(`${phase + 1}단계`, `${josa(G.boss.name, '이', '가')} 사나워진다`, 'purple', { pri: 4, snd: 'boss', shake: 0.35 });
     bossSay(phase === 1 ? 'p1' : 'p2');
     bossRoar(b, phase);
     b.guardT = t + 2;
@@ -8734,13 +8734,13 @@ function bossBrain(b, dt, o) {
     G.enraged = true;
     bossSay('enrage');
     emote('rage');
-    banner(`${G.boss.name} 광폭화!`);
+    herald(`${G.boss.name} 광폭화`, '남은 1분, 더 세게 더 자주 친다', 'purple', { pri: 5, snd: 'boss', shake: 0.35 });
     b.dmg *= 1.3;
   }
   // 신화 난이도: 4분 30초의 최후의 격노 (모든 레이드 피해 1.5배, raidK) — 그 전에 끝내라
   if (RW && !G.mythFury && raidDiff().fury && G.t > raidDiff().fury) {
     G.mythFury = true;
-    banner(`${G.boss.name}: 최후의 격노! 30초 안에 쓰러뜨려라`);
+    herald('최후의 격노', `30초 안에 ${G.boss.name}${particle(G.boss.name, '을')} 쓰러뜨려라`, 'red', { pri: 7, snd: 'boss' });
     bossSay('enrage');
     G.shake = Math.max(G.shake, 0.5);
   }
@@ -26264,7 +26264,7 @@ function updatePickups(dt) {
 // (사냥터 점검 2026-12-14: 권장 아래에서도 회복은 그대로라 버티기만 하면 됐다. 권장의 r배면 회복 ×r^1.5, 최소 0.35)
 const underHealK = () => (G.under && G.under.r < 1 ? Math.max(0.35, Math.pow(G.under.r, 1.5)) : 1);
 const healK = () => (G.war && !G.war.raid ? War.heroHealK() : 1) * (dangerNow() ? 1 - G.danger.heal : 1) * (G.affix && G.affix.heal ? 1 - G.affix.heal : 1) * underHealK();
-const WAR_INV = 0.1;
+const WAR_INV = 0.05; // (전쟁 점검 2026-12-14: 0.1 → 0.05, 다굴의 타격이 무적 틈에 증발하던 것)
 // 흡혈의 끝 (2026-12-13 사용자 "사파 도적 ... 피회복이 엄청빨라서 비슷한 스펙 적을 만나도 흠집도 안남"): 준 피해에 비례하는 흡혈
 // (흡성대법 30%, 흡혈격·청린수폭 같은 무기 격, 격의 피 웅덩이)이 한 번에 끝이 없었다: 큰 장비의 한 방 피해가 체력의 몇 배라
 // 한 번 빨면 체력이 거의 다 찼다. 한 번에 체력의 몇 %까지(DRAIN_CAP). 사람과 겨루는 싸움(대항전·쟁·무한장·대회, 레이드 빼고)에서는
@@ -27182,6 +27182,34 @@ function banner(text, urgent = false) {
   }
   bannerShow(text);
   if (urgent && bannerQ.length) { clearTimeout(banner.next); banner.next = setTimeout(bannerNext, BANNER_MIN); }
+}
+/** 큰 소식 (연출 점검 2026-12-14, 사용자 "개선했다는데 체감이 안 됨"): 모든 소식이 같은 모양의 작은 줄(#banner)이라 연속 처치도 거점 점령도
+ *  같아 보였다. 판을 바꾸는 순간만 화면 가운데 크게, 색으로 갈래를 (gold 내 공, red 위험·쓰러짐, blue 아군, purple 보스). 더 큰 소식이 오면 덮는다. */
+function herald(title, sub = '', tone = 'gold', o = {}) {
+  if (SH || (G && G.over)) return;
+  const h = $('#herald');
+  if (!h) return;
+  const now = performance.now(), pri = o.pri || 1;
+  if (!h.hidden && now - (herald.at || 0) < 1400 && pri < (herald.pri || 0)) return;
+  herald.at = now;
+  herald.pri = pri;
+  h.className = tone;
+  h.firstChild.textContent = title;
+  h.lastChild.textContent = sub;
+  h.hidden = true;
+  void h.offsetWidth; // (같은 것이 이어 와도 처음부터 다시 튀게)
+  h.hidden = false;
+  clearTimeout(herald.t);
+  herald.t = setTimeout(() => { h.hidden = true; herald.pri = 0; }, o.ms || 2200);
+  if (o.snd && audio) audio.play(o.snd);
+  if (o.shake && G) G.shake = Math.max(G.shake || 0, o.shake);
+}
+/** 쓰러지는 순간 화면이 잠깐 잿빛으로 (가볍다: 캔버스 필터 하나) */
+function dimFall(ms = 1300) {
+  if (SH) return;
+  document.body.classList.add('dimfall');
+  clearTimeout(dimFall.t);
+  dimFall.t = setTimeout(() => document.body.classList.remove('dimfall'), ms);
 }
 function bannerShow(text) {
   const b = $('#banner');
@@ -32144,7 +32172,7 @@ window.__social = { news: Social.socialNews, state: Social.socialState, hero: So
 // The war lives in war.js; these are the hunt's own pieces it builds on (the hero, its spells,
 // the grid, the effects, the screens). Kept together here so the two files merge apart.
 const War = initWar({
-  G: () => G, raidDiff: () => raidDiff(), setG: v => { G = v; }, M: () => M, Z: () => Z, VW: () => VW, VH: () => VH, VW0: () => VW0, VH0: () => VH0, worldToScreen, settings: () => settings, saveSettings: () => saveJson('bs_settings', settings),
+  herald, dimFall, G: () => G, raidDiff: () => raidDiff(), setG: v => { G = v; }, M: () => M, Z: () => Z, VW: () => VW, VH: () => VH, VW0: () => VW0, VH0: () => VH0, worldToScreen, settings: () => settings, saveSettings: () => saveJson('bs_settings', settings),
   progress: () => progress, best: () => best, audio: () => audio, chosenClass: () => chosenClass, setChosenClass: c => { chosenClass = c; },
   saveProgress: () => saveJson('bs_progress', progress),
   ctx, canvas, images, pic, occ, crowd, CLASSES, SKILLS, FX, SHOT_FX, MATS, GYEOK, SPECIAL, GEAR, plainList,
@@ -32177,7 +32205,7 @@ const War = initWar({
 // 사냥 기믹 (hunt.js): the hunting grounds' own rules (design/hunt_overhaul.md).
 const Hunt = initHunt({
   G: () => G, settings: () => settings, progress: () => progress, saveSettings: () => saveJson('bs_settings', settings), audio: () => audio,
-  say, banner, emote, josa, floatText, outline, lootFeed, addEnemy, pickMonster, floorCount, huntEvent, pactOn, PACTS, underHealK,
+  say, banner, herald, emote, josa, floatText, outline, lootFeed, addEnemy, pickMonster, floorCount, huntEvent, pactOn, PACTS, underHealK,
   raidPattern, raidWave, raidMarks, killEnemy, clearStage, promoOf, nextChoice, rollMats, dropGear, levelCap, MAX_PASSIVE_LEVEL, mobBal, bossMove, bossRoar, crowdN: () => (G && G.hunt && !G.endless ? BAL.crowd.n / Math.sqrt(mobBal().thick) : 1),
   M: () => M, images, pic, picDrop, occ, TILE, MELEE, free, bodiesAt, heroTile, dashFrom, stats, hurtEnemy, applyStatus, around, later, addFx, fxBudget,
   walled: (tx, ty) => !!(G.arena && !Hunt.open(tx, ty)),
@@ -32189,6 +32217,7 @@ const Hunt = initHunt({
 
 // 레이드 기믹 (raidmech.js, 2026-12-05): the raid bosses' FF-style timelines — what it needs of the hunt's pieces.
 const RaidMech = initRaidMech({
+  herald,
   G: () => G, raidDiff: () => raidDiff(), banner, say, floatText, audio: () => audio, progress: () => progress, saveProgress: () => saveJson('bs_progress', progress), FX,
   bossLine: text => bossSay('line', text),
   fxOk: id => !!(id && M.fx[id]), fxBudget, addFx, fxSquare,
