@@ -3182,10 +3182,10 @@ function fireSig(S, t) {
     else if (S.draw === 'amaterasu') { // 만화경 사륜안이 머리 위에서 번쩍이고, 맞은 적에 검은 불꽃 (아래 dot)
       addFx('cs_sharingan', p.x, p.y - 74, { ...o, scale: 0.55 });
       // (2026-12-11 사용자 "검은색 불이 잘 나오는지 확인이 불가": 검은 덩어리 대신 연 원본 불꽃 혀(k_u_m_bluefire)를 칠흑으로, 그 밑에 검붉은 불티 빛)
-      const T_AMA = 'grayscale(1) brightness(0.22) contrast(1.8)', T_EMBER = 'hue-rotate(-25deg) saturate(1.6) brightness(0.55)';
+      const T_AMA = 'sepia(1) hue-rotate(-45deg) saturate(4) brightness(0.32) contrast(2.2)', T_EMBER = 'hue-rotate(-25deg) saturate(1.6) brightness(0.55)';
       [t, ...hits.filter(e => e !== t).slice(0, 4)].forEach((e, i) => {
         addFx('k_ab_embers', e.x, e.y - 18, { ...o, scale: i ? 0.9 : 1.1, tint: T_EMBER, delay: 0.25 + i * 0.04 });
-        addFx('k_u_m_bluefire', e.x, e.y - 30, { ...o, scale: i ? 0.55 : 0.7, tint: T_AMA, delay: 0.28 + i * 0.04 });
+        addFx('k_v_l_firedragon_u', e.x, e.y - 30, { ...o, scale: i ? 0.36 : 0.44, tint: T_AMA, delay: 0.28 + i * 0.04 }); // (발밑에서 솟는 검은 불기둥)
       });
     }
     else if (S.draw === 'compass') { // 술식전개 파괴살 나침: 발밑에 펼쳐지는 푸른 나침반, 둘레의 적마다 연달아 푸른 주먹 자국
@@ -3325,7 +3325,7 @@ function fireSig(S, t) {
     for (const e of hits.slice(0, 8)) for (let i = 1; i <= D.n; i++) later(i * D.every, () => {
       if (!(e.hp > 0) || !e.m) return;
       if (D.under && i % 2 === 0) addFx(D.under, e.x, e.y - 16, { must: true, scale: D.underScale || 0.8, tint: D.underTint || null }); // (불 밑의 어스름한 빛: 검은 불이 땅빛에 묻히지 않게)
-      if (D.fx && i % 2 === 0) addFx(D.fx, e.x, e.y - 22, { must: true, scale: D.scale || 0.6, tint: D.tint || null });
+      if (D.fx && i % (D.fxEvery || 2) === 0) addFx(D.fx, e.x, e.y + (D.fy !== undefined ? D.fy : -22), { must: true, scale: D.scale || 0.6, tint: D.tint || null });
       G.procHitting = true; hurtEnemy(e, gyeokBase() * D.k); G.procHitting = false;
     });
   }
@@ -8759,7 +8759,7 @@ function bossBrain(b, dt, o) {
     G.enraged = true;
     bossSay('enrage');
     emote('rage');
-    herald(`${G.boss.name} 광폭화`, '남은 1분, 더 세게 더 자주 친다', 'purple', { pri: 5, snd: 'boss', shake: 0.35 });
+    herald(`${G.boss.name} 광폭화`, '남은 1분, 공세가 거세진다', 'purple', { pri: 5, snd: 'boss', shake: 0.35 });
     b.dmg *= 1.3;
   }
   // 신화 난이도: 4분 30초의 최후의 격노 (모든 레이드 피해 1.5배, raidK) — 그 전에 끝내라
@@ -9941,7 +9941,7 @@ function heroBrand(b, ht) {
   G.brandOn = { by: b, t: G.t };
   b.bubble = { text: '낙인! 너다!', t: G.t };
   banner(`${G.boss.name}: 추적 낙인, 붉은 칸이 너를 쫓는다`);
-  say(`${josa(G.boss.name, '이', '가')} 당신에게 낙인을 새겼습니다. 붉은 칸이 ${n}번 당신을 쫓습니다. 공대원에게서 떨어져 피하세요!`, 'warn');
+  say(`${josa(G.boss.name, '이', '가')} 낙인을 새겼습니다! 붉은 칸이 ${n}번 따라옵니다. 공대원에게서 떨어져 피하세요.`, 'warn');
   if (G.war.stat) G.war.stat.brands = (G.war.stat.brands || 0) + 1;
   const waves = [];
   for (let i = 0; i < n; i++) waves.push(() => {
@@ -9971,7 +9971,7 @@ function heroDive(b, ht, n0 = 0) {
   if (!k) return;
   if (G.war.stat) G.war.stat.dives = (G.war.stat.dives || 0) + k;
   banner(`${G.boss.name}: 그림자 자객 ${k}명이 너를 노린다`);
-  say(`그림자 자객 ${k}명이 당신에게 달려듭니다. 방어를 꿰뚫는 이빨이니 먼저 쓰러뜨리세요!`, 'warn');
+  say(`그림자 자객 ${k}명이 달려듭니다! 방어를 꿰뚫으니 먼저 쓰러뜨리세요.`, 'warn');
 }
 /** The tether of 추적 낙인 (drawn on the ground, under the bodies). */
 function drawBrand() {
@@ -12647,12 +12647,12 @@ function clearStage() {
     if (G.stage.id === 'cheolsang' && !progress.abyss && st.clears.cheolsang >= 3) {
       progress.abyss = true;
       // The Cairn Stones' nod: five stones light, and the way down opens.
-      later(2.2, () => { say('철상지옥 바닥의 돌 다섯 개가 붉게 빛난다… 끝없는 지옥, 지하 묘지로 가는 문이 열렸다.', 'sys'); banner('끝없는 지옥'); });
+      later(2.2, () => { say('철상지옥 바닥의 돌 다섯 개가 붉게 빛납니다. 끝없는 지옥, 지하 묘지로 가는 문이 열렸습니다.', 'sys'); banner('끝없는 지옥'); });
     }
     // Past the 파괴의 군주, now and then, a way to the cows.
     if (G.stage.id === 'abyss4' && !progress.cowLevel && Math.random() < 0.25) {
       progress.cowLevel = true;
-      later(2.6, () => { say('어디선가 소 울음소리가 들린다… 음매. 비밀의 소 레벨로 가는 문이 열렸다.', 'sys'); banner('비밀의 소 레벨'); });
+      later(2.6, () => { say('어디선가 소 울음소리가 들립니다. 음매. 비밀의 소 레벨로 가는 문이 열렸습니다.', 'sys'); banner('비밀의 소 레벨'); });
     }
     // From the grounds past 타계 (Lv 18 and up) the rarer looks, as from the raids.
     if (Math.random() < 0.15) dropCostume(G.level >= 18 ? [1, 2] : [0, 1, 2], '보스의 보물');
@@ -26907,7 +26907,7 @@ function die() {
   if (!G.training) eggCount('death');
   audio.play('lose');
   audio.stopBgm();
-  say('유령이 되었습니다…', 'warn');
+  say('유령이 되었습니다.', 'warn');
   record();
   setTimeout(() => showResults('유령이 되었습니다'), 1800);
 }
@@ -27311,7 +27311,10 @@ function herald(title, sub = '', tone = 'gold', o = {}) {
   if (!h.hidden && now - (herald.at || 0) < 1400 && pri < (herald.pri || 0)) return;
   herald.at = now;
   herald.pri = pri;
-  h.className = tone + (o.top ? ' top' : '');
+  // (2026-12-14 사용자 "보스의 페이즈나 각성을 알려주는 안내 문구는 화면 상단부에"): 보스의 단계, 각성, 광폭, 격노, 등장, 처치 알림은
+  //  영웅 발 아래(68%)가 아니라 보스 체력바 바로 아래로. 보스 소리를 내거나 제목에 보스 이름이 든 알림이 그것
+  const hi = !o.top && !o.low && (o.hi || o.snd === 'boss' || !!(G && G.boss && G.boss.name && String(title).includes(G.boss.name)));
+  h.className = tone + (o.top ? ' top' : hi ? ' hi' : '');
   h.firstChild.textContent = title;
   h.lastChild.textContent = sub;
   h.hidden = true;

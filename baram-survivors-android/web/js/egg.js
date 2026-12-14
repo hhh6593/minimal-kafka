@@ -73,7 +73,7 @@ export const EGG_SIG = {
   spin: { name: '회전 베기', shape: 'ring', r: 2.8, k: 2.0, hits: 2, cd: 5, draw: 'spin', fx: [],
     buff: { kind: 'speed', k: 0.35, dur: 4 } }, // (입체기동: 4초 동안 발이 빨라짐)
   amaterasu: { name: '만화경 사륜안, 아마테라스', shape: 'target', r: 1.2, k: 1.2, cd: 8, draw: 'amaterasu', fx: [], shout: '아마테라스.',
-    dot: { k: 0.8, n: 10, every: 0.5, fx: 'k_u_m_bluefire', scale: 0.5, tint: 'grayscale(1) brightness(0.22) contrast(1.8)', under: 'k_ab_embers', underScale: 0.8, underTint: 'hue-rotate(-25deg) saturate(1.6) brightness(0.55)' } }, // (눈이 번쩍이고, 맞은 적에 검은 불꽃이 5초 동안 붙어 태움)
+    dot: { k: 0.8, n: 10, every: 0.5, fx: 'k_v_l_firedragon_u', fxEvery: 1, fy: -30, scale: 0.36, tint: 'sepia(1) hue-rotate(-45deg) saturate(4) brightness(0.32) contrast(2.2)', under: 'k_ab_embers', underScale: 0.8, underTint: 'hue-rotate(-25deg) saturate(1.6) brightness(0.55)' } }, // (눈이 번쩍이고, 맞은 적에 검은 불꽃이 5초 동안 붙어 태움. 2026-12-14 사용자 "검은불꽃이 아닌 느낌": 먹물 덩어리 같던 k_u_m_bluefire 대신 불꽃 혀가 또렷한 연 불기둥 k_v_l_firedragon_u를 칠흑으로)
   // (2026-12-11 사용자 "요리이치 코쿠시보도 진행하고 스킬도 신경 잘써": 둘 다 칼에 호흡이 감긴 뒤 넓게 치는 범위기)
   // 해의 호흡 십삼의 형 (원작 한국어판 이름, 2026-12-13 '일의 호흡'에서 고침): 열두 형을 끊임없이 이어 — 몸 둘레를 열두 불꽃 초승달이 차례로 돌며 베고, 마지막에 해처럼 불기둥이 솟음. 베고 나서 혁도(힘 +25%)
   // (2026-12-13 사용자 "렌고쿠보다 상위호환": 연옥(한 줄 7칸, 4.8배, 힘 +30% 6초)보다 넓은 둘레 3.8칸을 1.7배씩 네 번, 힘 +35% 8초, 맞은 적은 3초 동안 해의 불씨에 탐)

@@ -147,8 +147,8 @@ export const RAID_MECH = {
   raid_yonggung: {
     floors: [
       { theme: 'water', gap: [7], first: 5, P: [[Z('날치 돌격', 3, 'lines', { n: 2, line: '지느러미로 갈라 주마!' })]] },
-      { theme: 'water', gap: [7], first: 5, P: [[SP('산성 거품', 4, { n: 3, line: '거품이 터진다…' })]] },
-      { theme: 'water', gap: [7], first: 5, P: [[Z('영혼 소용돌이', 3.2, 'inout', { line: '혼들이 돈다…' })]] },
+      { theme: 'water', gap: [7], first: 5, P: [[SP('산성 거품', 4, { n: 3, line: '거품이 터진다!' })]] },
+      { theme: 'water', gap: [7], first: 5, P: [[Z('영혼 소용돌이', 3.2, 'inout', { line: '혼들아, 돌아라!' })]] },
     ],
     lord: {
       theme: 'water', gap: [14, 12, 10], first: 6, enrage: '용궁 침몰',
@@ -234,7 +234,7 @@ const OLD_TL = {
   raid_boar: [[Z('멧돼지 돌진', 3.4, 'lines', { n: 2, line: '꿀꿀! 들이받는다!' }), Z('엄니 휘두르기', 3.4, 'half')], [Z('땅 구르기', 3.4, 'inout', { line: '발을 구른다!' })], [Z('멧돼지 돌진', 3, 'lines', { n: 3 })], '성난 멧돼지'],
   raid_tiger: [[Z('산군의 할퀴기', 3.4, 'half', { line: '어흥!' }), Z('산군의 도약', 3.4, 'lines', { n: 2 })], [Z('산군의 포효', 3.4, 'inout', { line: '산이 운다!' })], [Z('산군의 할퀴기', 3, 'half')], '산의 분노'],
   raid_goblin: [[Z('방망이 내려찍기', 3.4, 'half', { line: '뚝딱!' }), SP('도깨비불', 4.2, { n: 3, line: '불 받아라!' })], [Z('도깨비 분신', 3.6, 'clones', { n: 2, line: '나도 나, 저것도 나!' })], [Z('방망이 회오리', 3.2, 'inout')], '도깨비 난장'],
-  raid_hydra: [[Z('세 갈래 불길', 3.4, 'lines', { n: 3, line: '세 머리가 함께 뿜는다!' }), Z('꼬리 휘두르기', 3.4, 'half')], [PO('독 웅덩이', 3, { n: 2, line: '독이 고인다…' })], [Z('세 머리 회오리', 3.2, 'inout')], '세 머리의 격노'],
+  raid_hydra: [[Z('세 갈래 불길', 3.4, 'lines', { n: 3, line: '세 머리가 함께 뿜는다!' }), Z('꼬리 휘두르기', 3.4, 'half')], [PO('독 웅덩이', 3, { n: 2, line: '독이 고인다!' })], [Z('세 머리 회오리', 3.2, 'inout')], '세 머리의 격노'],
   raid_sorcerer: [[Z('흑마술 일식', 4.6, 'lit', { n: 3, line: '빛을 거둔다!' }), SP('저주 표식', 4.2, { n: 3 })], [Z('그림자 분신', 3.8, 'clones', { n: 3, line: '그림자들아!' })], [Z('어둠의 반쪽', 3.2, 'half')], '흑마술 폭주'],
   raid_sea: [[Z('해일', 3.4, 'half', { line: '바다가 일어선다!' }), Z('소용돌이', 3.4, 'inout')], [PO('물방울 감옥', 3, { n: 2 }), TW('파도 기둥', 4.4, { n: 3 })], [Z('해일', 3, 'half'), SP('물보라', 4, { n: 3 })], '바다의 분노'],
   raid_fire: [[TW('화령의 불기둥', 4.6, { n: 3, line: '불기둥에 몸을 던져라!' }), Z('불의 회오리', 3.4, 'outin')], [PO('불바다', 3, { n: 3, line: '땅이 끓는다!' })], [Z('불의 반쪽', 3, 'half'), SP('불씨', 4, { n: 3 })], '화령 폭발'],
@@ -866,7 +866,7 @@ MAKERS.counter = (def, b, s) => {
     m.done = true;
     b.groggyT = Math.max(b.groggyT || 0, G().t + 3);
     b.stun = Math.max(b.stun || 0, 3);
-    A.herald('카운터!', by === 'hero' ? `${def.name}을 끊었다. 3초 무력화` : `${by}이 끊었다. 3초 무력화`, 'gold', { pri: 6, ms: 1500, snd: 'thud' });
+    A.herald('카운터!', by === 'hero' ? `${def.name} 끊음, 3초 무력화` : `${by}, ${def.name} 끊음`, 'gold', { pri: 6, ms: 1500, snd: 'thud' });
     A.audio().play('ext_gong');
     if (A.hitStop) A.hitStop(0.08, 'groggy');
     s.stat.ok++;
@@ -1020,7 +1020,7 @@ MAKERS.pass = (def, b, s) => {
       if (isHero(h) && n) noteHero(s, 'pass');
       if (A.fxOk(s.theme.big) && A.near(h.tx, h.ty)) A.addFx(A.fxSquare(s.theme.big, 2 * r + 1, 'cv'), h.x, h.y - 4, { must: true, mech: true });
       A.shake(0.3);
-      A.floatText(h.x, h.y - 96, n ? `낙인 폭발, ${n}명 휘말림` : '홀로 받아 냈다', n ? '#ff8a70' : '#ffe08a', true);
+      A.floatText(h.x, h.y - 96, n ? `낙인 폭발, ${n}명 휘말림` : '혼자 받아 냄', n ? '#ff8a70' : '#ffe08a', true);
       if (n) s.stat.fail++; else s.stat.ok++;
       s.stat.log.push(['pass', +now.toFixed(1), m.passes, n]);
       return;
@@ -1138,7 +1138,7 @@ MAKERS.tower = (def, b, s) => {
     s.stat.log.push(['tower', +G().t.toFixed(1), towers.map(q => (q.hero ? 'H' : '') + q.got).join(' ')]);
     if (miss) {
       raidWide(Math.min(0.6, MECH.towerFail + MECH.towerFailMore * (miss - 1) + (heroMiss ? MECH.heroTowerFail - MECH.towerFail : 0)), 'towerFail');
-      A.banner(heroMiss ? '나의 탑이 비었다! 공대 전체가 무너진다' : `빈 탑 ${miss}개! 공대 전체가 다친다`);
+      A.banner(heroMiss ? '내 탑이 비었다! 공대 전체 피해' : `빈 탑 ${miss}개! 공대 전체 피해`);
       A.shake(0.45);
       A.quake('wipe'); // (화면 흔들림: 공대 전체가 무너지는 한 방)
       burstOver(s, bodies().map(o => [o.tx, o.ty]), s.theme.hit, 0.9, 10);
@@ -1437,7 +1437,7 @@ MAKERS.tether = (def, b, s) => {
     noteHero(s, 'tether');
     if (anchor !== b) hurt(anchor, MECH.tether * 1.2, 'tether');
     b.hp = Math.min(b.maxHp, b.hp + b.maxHp * MECH.tetherHeal);
-    A.banner(`${def.name}! 제물이 바쳐져 보스가 피를 마신다`);
+    A.banner(`${def.name}! 제물을 삼킨 보스가 체력을 되찾는다`);
     A.floatText(b.x, b.y - 140, `+${Math.round(MECH.tetherHeal * 100)}%`, '#78ff8c', true);
     if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, p.x, p.y, { scale: 1, must: true, mech: true, anchor: 'bottom' });
     s.stat.fail++; s.stat.heroFail = (s.stat.heroFail || 0) + 1;

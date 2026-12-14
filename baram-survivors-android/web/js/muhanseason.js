@@ -616,7 +616,7 @@ export const MhsDuel = {
     if (!D.go && !G.dead && W.t >= 2.6) { D.go = 1; D.goT = W.t; join(true); if (f) { f.target = W.hero; f.retargetT = G.t + 99; } W.mhEvt = { k: 'bell', t: G.t }; A.herald('시작', `${G.cls.name} 대 ${D.name}`, 'gold', { pri: 6, snd: 'swing', ms: 1200 }); refSay(W, G, '시작!'); }
     if (!D.res && D.go) D.left = Math.max(0, DUEL_AI.time - (W.t - D.goT));
     if (!D.res && D.go && f && !f.dead && !G.dead) {
-      if (D.left <= DUEL_AI.warn && !D.warned) { D.warned = 1; A.herald(`${DUEL_AI.warn}초`, '판정이 다가온다', 'red', { pri: 4, ms: 1300 }); refSay(W, G, `${DUEL_AI.warn}초!`); W.mhEvt = { k: 'time', t: G.t }; }
+      if (D.left <= DUEL_AI.warn && !D.warned) { D.warned = 1; A.herald(`${DUEL_AI.warn}초`, '곧 판정', 'red', { pri: 4, ms: 1300 }); refSay(W, G, `${DUEL_AI.warn}초!`); W.mhEvt = { k: 'time', t: G.t }; }
       if (D.left <= 0) { // (시간: 남은 체력 비율이 높은 쪽이 이긴다. 같으면 도전한 쪽)
         const k = f.hp / f.maxHp, hk = G.player.hp / Math.max(1, G.player.maxHp), won = hk >= k, pct = x => `${Math.round(x * 100)}%`;
         D.res = won ? 'win' : 'lose'; D.dec = 1; D.endT = G.t + 3;
@@ -680,9 +680,9 @@ export const MhsDuel = {
     const D = W.duel, hn = A.G().cls.name, fn = D.name;
     const L = e === 'bell' ? ['시작한다!', `${fn} 가자!`, `${hn} 믿는다!`, '눈 떼지 마']
       : e === 'pot' ? [`${fn} 물약 먹었다!`, '아직 안 끝났어', '회복했네 저거']
-      : e === 'awake' ? [`${fn} 눈빛이 바뀌었다`, '저거 진심 모드야', '이제부터 진짜다']
+      : e === 'awake' ? [`${fn} 각성했다!`, '저거 진심 모드야', '이제부터 진짜다']
       : e === 'low' ? (ev && ev.a === 'me' ? [`${hn} 위험해!`, '버텨!', `${fn} 끝내라!`, '한 대면 끝이다'] : [`${fn} 피 없다!`, `${hn} 마무리해!`, '끝났다 이건', '역전당하지 마'])
-      : e === 'swing' ? ['역전이다!', '판이 뒤집혔어!', '와 흐름 봐라']
+      : e === 'swing' ? ['역전이다!', '뒤집었다!', '와 이걸 뒤집네']
       : e === 'bind' ? [`${fn} 묶었다!`, '못 움직인다', `${hn} 풀어!`, '저 세팅 짜증나네']
       : e === 'burst' ? [`${fn} 한 방 온다!`, '피해!', '저거 맞으면 끝이야']
       : e === 'guard' ? [`${fn} 또 막는다`, '철벽이네', '시간 끄는 거 봐라', '판정까지 가겠는데']

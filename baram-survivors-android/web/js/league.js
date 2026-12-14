@@ -125,7 +125,7 @@ export function leagueApply(pr, o) {
 export const WAR_RULES = [
   { id: 'shrine', name: '신단의 주', desc: '전장 신단이 더 자주(45초마다) 깨어나고, 신단의 힘이 1.5배로 오래 간다.', shrineEvery: 45, shrineK: 1.5 },
   { id: 'blood', name: '혈풍', desc: '적을 쓰러뜨린 자는 체력 15%를 되찾고, 처치 점수(백호전, 쟁)가 1.5배.', killHeal: 0.15, killPts: 1.5 },
-  { id: 'comeback', name: '역전의 기세', desc: '뒤지는 문파는 점수 차만큼 공격이 강해진다(최대 +15%). 끝까지 알 수 없다.', comeback: 0.15 },
+  { id: 'comeback', name: '역전의 기세', desc: '뒤지는 문파는 점수 차만큼 공격이 강해진다(최대 +15%).', comeback: 0.15 },
   { id: 'supply', name: '보급 풍년', desc: '보급 상자가 두 배로 나오고, 운반 효과가 1.5배.', crateK: 2, deliverK: 1.5 },
   { id: 'siege', name: '공성 병기', desc: '현무전 충차가 더 튼튼하고 빨리 다시 만들어지며, 백호전, 청룡전, 주작전엔 진영대장이 25% 단단하다.', ramK: 1.5, cmdHpK: 1.25 },
 ];

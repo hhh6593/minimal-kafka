@@ -1059,7 +1059,7 @@ function callBoss() {
   if (H.paths.rage) {
     G.enraged = true;
     bo.dmg *= 1.3;
-    A.banner(`${G.boss.name} 광폭화! 도전을 받아들였다`);
+    A.banner(`광폭 도전: ${G.boss.name} 광폭화!`);
   }
   H.boss = { old: Math.round(old), dps: Math.round(dps), hp: Math.round(bo.maxHp), k: H.k, str: Math.round(H.str * 100) / 100 };
   G.pace.boss = H.boss;
@@ -1097,7 +1097,7 @@ function bossFight(dt) {
     G.furyT = since + 15;
     b.dmg *= 1.25;
     G.furyN = (G.furyN || 0) + 1;
-    A.herald(`${G.boss.name}의 분노 ${G.furyN}단`, '권장보다 약하면 오래 끌수록 불리하다', 'purple', { pri: 4, snd: 'boss', shake: 0.15 });
+    A.herald(`${G.boss.name}의 분노 ${G.furyN}단`, '오래 끌수록 거세진다', 'purple', { pri: 4, snd: 'boss', shake: 0.15 });
   }
   if ((!weak && since > B.killAt) || !(b.hp > -Infinity)) {
     b.hp = 0;
