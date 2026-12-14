@@ -508,12 +508,12 @@ function injectUi() {
   #war-sb-btn { font: 700 11px G11, monospace; padding: 2px 6px; color: #f4e2c0; background: #2a1606; border: 2px solid rgb(148,48,219); }
   #war-call-btn { font: 700 11px G11, monospace; padding: 2px 6px; color: #f4e2c0; background: #1a2a10; border: 2px solid rgb(88,168,60); }
   body:not(.war) #war-call-btn { display: none; }
-  .jaeng-cmd { font: 700 11px G11, monospace; padding: 2px 5px; color: #f4e2c0; background: #2a1030; border: 2px solid rgb(176,90,255); }
+  .jaeng-cmd { box-sizing: border-box; min-width: 40px; font: 700 11px G11, monospace; padding: 2px 5px; color: #f4e2c0; background: #2a1030; border: 2px solid rgb(176,90,255); }
   .jaeng-cmd.cool { opacity: 0.45; }
   #jaeng-cmds { position: fixed; right: calc(env(safe-area-inset-right) + 4px); top: 34%; z-index: 30; display: grid; grid-template-columns: repeat(2, auto); gap: 3px; } /* (탈출 넷째 키: 2×2, 세로 넷은 현황에 겹침) */
   body:not(.jaeng) #jaeng-cmds { display: none; }
   #war-tac { position: fixed; right: calc(env(safe-area-inset-right) + 4px); top: 44%; z-index: 30; display: grid; grid-template-columns: repeat(2, auto); gap: 3px; } /* (탈출 넷째 키: 2×2, 세로 넷은 현황에 겹침) */
-  body.jaeng #war-tac { top: 34%; right: calc(env(safe-area-inset-right) + 62px); }
+  body.jaeng #war-tac { top: 34%; right: calc(env(safe-area-inset-right) + 92px); } /* (2026-12-14: 62px이면 쟁 지시 열 왼쪽 절반(보스, 봉인)을 덮었다 → 그 열 너비 40×2+3+4 밖으로) */
   #war-tac[hidden], body:not(.war) #war-tac { display: none; }
   /* (UI 점검 2026-11-28) On a low phone the column stays above 현황·모여 (at 44% of 360px its 후퇴 sat on 모여);
      over the result and the 현황 board the tactics and the 쟁 commands step aside (they stood over the medals). */

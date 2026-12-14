@@ -15428,14 +15428,17 @@ const SECT_KINDS = {
   sx_gyuhwa({ st, def, fxid, smite }) {
     const p = G.player, run = G;
     if (!tkNear(p.tx, p.ty, st.range).length) return 0.3;
+    // (사용자 2026-12-14 "규화침은 범위 제한이 없어 크게 왔다갔다 해서 어지러움": 매 순간이동이 지금 자리에서 다시 5칸을 재서
+    // 여섯 번이면 화면 끝까지 지그재그로 흘렀다. 이제 처음 선 자리에서 GYUHWA_LEASH칸 안에서만 돌고, 가까운 셋만 번갈아 노린다)
+    const GYUHWA_LEASH = 2.5, ox = p.tx, oy = p.ty, inLeash = s => Math.hypot(s[0] - ox, s[1] - oy) <= GYUHWA_LEASH;
     const stuck = new Map(), hops = def.hops || 6, gap = 0.12;
     p.inv = Math.max(p.inv || 0, hops * gap + 0.25);
     for (let h = 0; h < hops; h++) later(h * gap, () => {
       if (G !== run || G.dead) return;
-      const foes = tkNear(p.tx, p.ty, st.range);
+      const foes = tkNear(ox, oy, st.range);
       if (!foes.length) return;
-      const foc = focusFoe(st.range + 1), t = foc || foes[(h * 2) % foes.length];
-      if (!steering()) { const s = foc ? circleLand(t, h) : dashLand(t); if (s) tkMoveHero(s[0], s[1]); }
+      const foc = focusFoe(st.range + 1), t = foc || foes[h % Math.min(3, foes.length)];
+      if (!steering()) { const s = foc ? circleLand(t, h) : dashLand(t); if (s && inLeash(s)) tkMoveHero(s[0], s[1]); }
       faceFoe(t);
       G.shake = Math.max(G.shake, 0.08);
       if (!SH && fxBudget('gyuhwaS', 3)) audio.play('hit', 'strike', 1, 0.55 + 0.05 * h);
@@ -17841,6 +17844,8 @@ function ultAfter(t, x, y, delay = 0) {
   later(delay, () => tkLoop(t.after, x, y, t.afterT || 0.9, { scale: t.afterScale || 1.2, alpha: settings.calmFx ? 0.55 : 0.8 }));
 }
 const tileX = e => e.tx * TILE + TILE / 2, tileY = e => e.ty * TILE + TILE - 6;
+// 필살기의 판 (2026-12-14): 휩쓸기는 앞으로 SWEEP_LEN칸, 좌우 SWEEP_SIDE칸 줄. 연쇄는 영웅 CHAIN_R칸 안, 한 번에 CHAIN_HOP칸, CHAIN_MAX명까지.
+const SWEEP_LEN = 9, SWEEP_SIDE = 2.2, CHAIN_R = 7, CHAIN_HOP = 3.5, CHAIN_MAX = 24;
 const ULT_MECH = {
   // 건곤대나이·차사강림: three great cleaves going out ahead, to the sides, then behind.
   cleaveWave(t, seen, strike) {
@@ -17990,19 +17995,23 @@ const ULT_MECH = {
     ultAfter(t, p.x, p.y - 10, 0.7);
   },
   // 파천검무·염화마탄시·월하멸섬·혈마광폭열파: a wall of blows sweeps across the screen the way it faces.
+  // (2026-12-14 사용자 "범위의 제한이 없어서 너무 큰 범위로 왔다갔다 해서 어지러움": it ran from a screen behind the hero to a
+  // screen ahead, three rows a screen apart — now only ahead, SWEEP_LEN tiles, its rows SWEEP_SIDE tiles either side of
+  // the hero's line, and only what that wall passes over is struck: 보이는 범위 = 맞는 범위)
   sweep(t, seen, strike) {
-    const p = G.player, v = viewTiles();
+    const p = G.player;
     const dx = p.fdx || (p.fdy ? 0 : p.face || 1), dy = dx ? 0 : p.fdy;
-    const along = e => (e.tx - p.tx) * dx + (e.ty - p.ty) * dy;
-    const span = (dx ? v.w : v.h) * 2, steps = t.steps || 6, from = -(dx ? v.w : v.h);
+    const along = e => (e.tx - p.tx) * dx + (e.ty - p.ty) * dy, across = e => (e.tx - p.tx) * dy - (e.ty - p.ty) * dx;
+    const steps = t.steps || 6, from = -1, span = SWEEP_LEN + 1;
+    seen = seen.filter(e => along(e) >= from - 0.5 && along(e) <= SWEEP_LEN + 0.5 && Math.abs(across(e)) <= SWEEP_SIDE + 1);
     for (let s = 0; s < steps; s++) {
       const a = from + (span * (s + 0.5)) / steps;
       later(0.1 + s * (t.gap || 0.13), () => {
         for (let k = -1; k <= 1; k++) {
-          const side = k * (dx ? v.h : v.w) * 0.55;
-          ultPic(t.main, p.x + (dx * a + dy * side) * TILE, p.y - 6 + (dy * a + dx * side) * TILE, { want: (t.mainSize || 150) + (k + 1) * 6, anchor: 'bottom', flip: dx < 0 });
+          const side = k * SWEEP_SIDE;
+          ultPic(t.main, p.x + (dx * a + dy * side) * TILE, p.y - 6 + (dy * a + dx * side) * TILE, { want: (t.mainSize || 150) * 0.75 + (k + 1) * 4, anchor: 'bottom', flip: dx < 0 });
         }
-        G.shake = Math.max(G.shake, 0.14);
+        G.shake = Math.max(G.shake, 0.1);
       });
     }
     seen.forEach(e => {
@@ -18030,10 +18039,13 @@ const ULT_MECH = {
     ultAfter(t, p.x, p.y - 10, 0.2 + n * (t.gap || 0.3));
   },
   // 뇌격룡: a bolt leaping from foe to foe through the whole screen.
+  // (2026-12-14: it leapt through every foe on the screen, nearest to the last each time — back and forth across the whole
+  // screen. Now within CHAIN_R tiles of the hero, each leap at most CHAIN_HOP tiles, at most CHAIN_MAX foes; what it does
+  // not reach is not struck)
   chain(t, seen, strike) {
-    const p = G.player, left = seen.slice(), path = [];
+    const p = G.player, left = seen.filter(e => tdist(e, p) <= CHAIN_R), path = [];
     let cur = p;
-    while (left.length) { left.sort((a, b) => tdist(a, cur) - tdist(b, cur)); cur = left.shift(); path.push(cur); }
+    while (left.length && path.length < CHAIN_MAX) { left.sort((a, b) => tdist(a, cur) - tdist(b, cur)); if (path.length && tdist(left[0], cur) > CHAIN_HOP) break; cur = left.shift(); path.push(cur); }
     if (t.cast) later(0.02, () => screenFx(t.cast, t.castStages === false ? '-' : t.id, t.frac || 0.8));
     let prev = { x: p.x, y: p.y - 26 };
     // (이펙트=판정: through the whole screen within a second and a half — at 0.05 s a foe, a full screen's eighty took
