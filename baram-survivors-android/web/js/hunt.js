@@ -611,7 +611,9 @@ function radar(ctx, cv) {
       ctx.fillRect(X(e.tx) - 2.5 * d, Y(e.ty) - 2.5 * d, 5 * d, 5 * d);
     }
   };
-  if (A.mmLayer) {
+  // (5차 성능: 레이더는 바탕 그림 없이 점뿐이라 그림 한 장에 담아 1/8초마다 다시 그리는 길(mmLayer)이 더 비쌌다 — ×4에서 8초에
+  //  155 ms → 바로 그리면 80 ms. 매 프레임 바로 그린다. window.__mmLayerHunt = true 면 그림 한 장 길)
+  if (A.mmLayer && window.__mmLayerHunt) {
     A.mmLayer('radar', r.x - 3.5 * d, r.y - 3.5 * d, r.w + 7 * d, r.h + 7 * d, `${p.tx}|${p.ty}|${v.mode}|${T.k}|${T.x0}|${T.y0}|${r.w}|${d}`, paint);
     ctx.lineWidth = d; // (as the frame's stroke left it: the screen's frame below)
     ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
@@ -3228,7 +3230,7 @@ function minimap(ctx, cv) {
     const boss = G.enemies.find(e => e.kind === 'boss');
     if (boss) dot(T.X(boss.x), T.Y(boss.y), '#e060ff', 5 * d, true, ctx);
   };
-  if (A.mmLayer) {
+  if (A.mmLayer) { // (5차 성능: 지형 지도는 그림 한 장으로 둔다 — 축소 그리기(mmBackDraw)가 매 프레임이면 ×4에서 프레임당 1~2 ms 더)
     A.mmLayer('hunt', r.x - 3.5 * d, r.y - 3.5 * d, r.w + 7 * d, r.h + 7 * d, `${R.mmKey}|${v.mode}|${T.k}|${T.x0}|${T.y0}|${r.w}|${r.h}|${d}|${bg.width}`, paint);
     ctx.imageSmoothingEnabled = true; // (as mmBackDraw left it)
     ctx.beginPath();

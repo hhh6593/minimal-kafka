@@ -2536,10 +2536,25 @@ function cpOfKit(clsId, kit) {
     else if (g[k] >= 0) st[`${k}:${g[k]}`] = (kit.stars || {})[k] || 1;
   }
   cpKit = { stars: st, promo: kit.promo || 0, lv: kit.lv || 1, cards: kit.cards || 0 };
-  try { return cpOfGear(cls, g); } finally { cpKit = null; }
+  try {
+    // (5차 성능: 한 벌의 장비 몫은 조각과 ★만으로 정해진다 — kitGear·kitTune이 레벨·승급·카드만 바꿔 수십 번 다시 셈. 대항전 시작의 절반)
+    if (window.__cpOld) return cpOfGear(cls, g);
+    let key = clsId + (g.baekStar ? '|b' + g.baekStar : '');
+    for (const k of EQ_KINDS) key += g[k + 'Sp'] ? '|s' + g[k + 'Sp'] + ':' + st['sp:' + g[k + 'Sp']] : g[k] >= 0 ? '|' + g[k] + ':' + st[`${k}:${g[k]}`] : '|-';
+    let v = cpGearMemo.get(key);
+    if (v === undefined) { if (cpGearMemo.size > 20000) cpGearMemo.clear(); cpGearMemo.set(key, v = cpGearSum(cls, g)); }
+    return cpOfGear(cls, g, v);
+  } finally { cpKit = null; }
 }
-/** combatPower's rule on a set of gear (the hero's, or a kit's under cpKit). */
-function cpOfGear(cls, g) {
+const cpGearMemo = new Map();
+/** combatPower's rule on a set of gear (the hero's, or a kit's under cpKit). gear: its pieces' part (cpGearSum) when known. */
+function cpOfGear(cls, g, gear = cpGearSum(cls, g)) {
+  const c = cls.id;
+  const set = cardSet(), lvl = cpKit ? cpKit.lv : best[c] ? best[c].lvl : 1, promo = cpKit ? cpKit.promo : promoOf(c);
+  return Math.round((gear * 200 + promo * 800 + lvl * 60) * (1 + set.dmg) * (1 + PROMO_BONUS.dmg * promo) + set.hp * 20);
+}
+/** cpOfGear's pieces: the weapon by its blow, the rest by the life and guard they give, the extra lines. */
+function cpGearSum(cls, g) {
   const c = cls.id, rk = {};
   const pw = k => rk[k] ?? (rk[k] = Math.max(0, pieceRank(cls, g, k))); // (each piece's rank once a reckoning)
   // The weapon as it strikes (weaponEff): its 공격력 options and its family's edge on every foe
@@ -2550,8 +2565,7 @@ function cpOfGear(cls, g) {
   const pe = k => pw(k) * gearPerfHp(pw(k));
   const gear = window.__cpOld ? weaponEff(cls, g) * 3 + pw('armor') * 2 + (hasShield(c) ? pw('shield') : pw('armor') / 2) + pw('helmet') + pw('cape') + extraPow(g, cls)
     : (weaponHit(cls, g) - 1) / 0.12 * 3 + pe('armor') * 2 + (hasShield(c) ? pe('shield') : pe('armor') / 2) + pe('helmet') + pe('cape') + extraPow(g, cls);
-  const set = cardSet(), lvl = cpKit ? cpKit.lv : best[c] ? best[c].lvl : 1, promo = cpKit ? cpKit.promo : promoOf(c);
-  return Math.round((gear * 200 + promo * 800 + lvl * 60) * (1 + set.dmg) * (1 + PROMO_BONUS.dmg * promo) + set.hp * 20);
+  return gear;
 }
 /** A worn piece's rank (-1: none): a special's with its stars (items.js specialRank), else its
  *  place's power with its stars (the 용무기 its step). One rule for the 전투력, the stats, the card. */
@@ -24022,13 +24036,37 @@ function codexShare() {
 }
 function codexShareNow() {
   // Pieces found over all pieces there are, for every class.
+  // (5차 성능: codexItems를 다 만들면 출처 글·아이콘까지 지어 ×4에서 0.4초 — 대항전 시작 metaSnap. 같은 거르기로 세기만: codexCount)
   let have = 0, all = 0;
-  codexNoIcon = true;
-  try {
-    for (const c of CLASSES) { const items = codexItems(c); all += items.length; have += items.filter(x => x.owned).length; }
-  } finally { codexNoIcon = false; }
+  for (const c of CLASSES) { const n = codexCount(c); all += n[1]; have += n[0]; }
   return have / Math.max(1, all);
 }
+/** codexItems(cls)'s rows counted, [owned, all], without making them (the same filters: the plain, raid and crafted pieces, the
+ *  specials the class may have, one row a 끝없는 지옥 unique). window.__codexCountCheck compares it with codexItems. */
+function codexCount(cls) {
+  const b = bag(cls), bs = new Set(b);
+  let have = 0, all = 0;
+  for (const kind of EQ_KINDS) {
+    if (kind === 'shield' && !hasShield(cls.id)) continue;
+    const plain = new Set(plainList(cls.id, kind));
+    GEAR[cls.id][kind].forEach((name, t) => {
+      if (!(kind === 'weapon' && name === CRAFT_GEAR[cls.id]) && !plain.has(t) && !raidOf(cls.id, kind, t)) return;
+      all++; if (bs.has(`${kind}:${t}`)) have++;
+    });
+  }
+  for (const sp of SPECIALS) {
+    if (sp.craft && sp.craft.only && !sp.craft.only.includes(cls.id)) continue;
+    if (sp.kind === 'shield' && !hasShield(cls.id)) continue;
+    all++; if (bs.has('sp:' + sp.id)) have++;
+  }
+  const loot = progress.abyssLoot || {};
+  for (const un of ABYSS_UNIQUES) {
+    all++;
+    if (b.some(k => k.startsWith('sp:') && loot[k.slice(3)] && loot[k.slice(3)].u === un.u && SPECIAL[k.slice(3)])) have++;
+  }
+  return [have, all];
+}
+window.__codexCountCheck = () => CLASSES.map(c => { let it; codexNoIcon = true; try { it = codexItems(c); } finally { codexNoIcon = false; } return [c.id, codexCount(c).join('/'), it.filter(x => x.owned).length + '/' + it.length]; });
 
 /** How far the save has come: the level of the hardest ground or raid won (rewards grow with it). */
 function metaLevel() {
@@ -29021,7 +29059,10 @@ function heroLookSheets(L) {
       if (!(gp && gp.complete && !gp.naturalWidth)) all = false;
       continue;
     }
-    sheets[kind] = { im: dz && (kind === 'weapon' || kind === 'wback') ? dressedSheet(src || im, src ? path + '|' + cl : path, cl ? dz.classicTint : dz.tint, dz.pal, dz.water && waterRows(H, meta)) : dyeImage(spTinted(cls, gear, kind, armorDressed(gear, kind, im, path), path), meta), meta };
+    // (5차 성능: 무기의 칠은 여러 프레임에 나눠 — 다 될 때까지 아직 오는 조각처럼 기다린다, dressedSheetSoon)
+    const dim = dz && (kind === 'weapon' || kind === 'wback') ? dressedSheetSoon(src || im, src ? path + '|' + cl : path, cl ? dz.classicTint : dz.tint, dz.pal, dz.water && waterRows(H, meta)) : null;
+    if (dz && (kind === 'weapon' || kind === 'wback') && !dim) { all = false; continue; }
+    sheets[kind] = { im: dim || dyeImage(spTinted(cls, gear, kind, armorDressed(gear, kind, im, path), path), meta), meta };
   }
   if (all && !L.ready) {
     L.ready = true;
@@ -29370,8 +29411,9 @@ function armorDressed(gear, kind, im, path) {
   if (az && gear.cos && gear.cos.armor && gear.cos.armor !== 'hide') return im;
   return az && az.armor && !path.includes('/sinsu/') ? dressedSheet(im, path, az.tint, az.pal) : im;
 }
+const dressKey = (path, t, pal, swing) => path + '|' + t + '|' + (pal || '') + (swing ? '|w' : '');
 function dressedSheet(im, path, t, pal, swing) {
-  const k = path + '|' + t + '|' + (pal || '') + (swing ? '|w' : '');
+  const k = dressKey(path, t, pal, swing);
   let c = dressSheets.get(k);
   if (c) return c;
   c = document.createElement('canvas');
@@ -29380,63 +29422,95 @@ function dressedSheet(im, path, t, pal, swing) {
   const g = c.getContext('2d');
   g.drawImage(im, 0, 0);
   try {
-    const d = g.getImageData(0, 0, c.width, c.height), p = d.data, rowPx = c.width * 4;
-    // (색 바꾼 진품: pal '#rrggbb', the shading kept, the colour that one; SP_TINT)
-    const tc = pal && pal[0] === '#' ? [1, 3, 5].map(o => parseInt(pal.slice(o, o + 2), 16)) : null;
-    for (let i = 0; i < p.length; i += 4) {
-      if (!p[i + 3]) continue;
-      if (tc) {
-        const l = (0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]) / 255, f = 0.3 + 1.15 * l, hi = Math.max(0, l - 0.78) * 300;
-        for (let ch = 0; ch < 3; ch++) p[i + ch] += (Math.min(255, tc[ch] * f + hi) - p[i + ch]) * t;
-        continue;
-      }
-      // 청룡신검's swing (the strike rows): the blade's sweep a crescent of the blue dragon's water.
-      if (swing && swing.rows.has(Math.floor(i / rowPx / swing.ch))) { if (waterPixel(p, i)) continue; }
-      if (pal === 'cheong' || pal === 'hyeonmu') { sinsuPixel(p, i, t, pal); continue; }
-      const l = (0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]) / 255;
-      // 태초 (pal gold): pale gold, lighter, the shading kept; the abyss: black, blood and embers.
-      // 천상 각성 (pal heaven): a little toward a cool gold-white, the steel's own shading kept.
-      // 용무기 백 (pal pearl): 진주빛 흰색 — 강철의 명암은 남기고, 밝은 곳은 살짝 분홍·하늘빛이 도는 흰빛.
-      // 용무기 백 of a class with no GM 백 (pal pearlblue, items.js BAEK_OWN_DRESS): white with a cool blue cast, the dark lines
-      // kept dark navy so the 제구's own shading and detail still read (not a flat white).
-      // 용무기 백 ★5 (pal white, items.js BAEK5_DRESS): the 제십 in white — the light and middle tones lifted to white with the
-      // faintest cool cast, the darkest lines kept a deep slate so the 제십's carving and edges still read.
-      if (pal === 'white') {
-        const w = Math.pow(l, 0.42);
-        p[i] += (Math.min(255, 78 + w * 182) - p[i]) * t;
-        p[i + 1] += (Math.min(255, 82 + w * 178) - p[i + 1]) * t;
-        p[i + 2] += (Math.min(255, 98 + w * 166) - p[i + 2]) * t;
-        continue;
-      }
-      if (pal === 'pearlblue') {
-        p[i] += (Math.min(255, 38 + l * 225) - p[i]) * t;
-        p[i + 1] += (Math.min(255, 50 + l * 214) - p[i + 1]) * t;
-        p[i + 2] += (Math.min(255, 82 + l * 190) - p[i + 2]) * t;
-        continue;
-      }
-      if (pal === 'pearl') {
-        p[i] += (Math.min(255, 150 + l * 112) - p[i]) * t;
-        p[i + 1] += (Math.min(255, 155 + l * 102) - p[i + 1]) * t;
-        p[i + 2] += (Math.min(255, 172 + l * 92) - p[i + 2]) * t;
-        continue;
-      }
-      if (pal === 'heaven') {
-        p[i] += (Math.min(255, 175 + l * 90) - p[i]) * t;
-        p[i + 1] += (Math.min(250, 165 + l * 95) - p[i + 1]) * t;
-        p[i + 2] += (Math.min(240, 125 + l * 125) - p[i + 2]) * t;
-        continue;
-      }
-      const r = pal === 'gold' ? Math.min(255, 150 + l * 130) : Math.min(235, Math.max(8, Math.pow(l, 1.6) * 330));
-      const gg = pal === 'gold' ? Math.min(248, 115 + l * 140) : Math.min(140, Math.max(0, (l - 0.6) * 260));
-      const b = pal === 'gold' ? Math.min(225, 40 + l * 170) : Math.min(20, l * 12);
-      p[i] += (r - p[i]) * t;
-      p[i + 1] += (gg - p[i + 1]) * t;
-      p[i + 2] += (b - p[i + 2]) * t;
-    }
+    const d = g.getImageData(0, 0, c.width, c.height);
+    dressPixels(d.data, t, pal, swing, c.width * 4, 0);
     g.putImageData(d, 0, 0);
   } catch (e) { /* a tainted sheet keeps its colours */ }
   dressSheets.set(k, c);
   return c;
+}
+/** dressedSheet made a band of rows at a time over the frames (5차 성능: 마을 사람의 용무기·심연 무기 한 장 1200×1800을 한 프레임에
+ *  칠해 ×4에서 0.2~0.26초 멈췄다): the same pixels; null until it is done (heroLookSheets waits on it as on a piece still loading). */
+const dressJobs = new Map();
+function dressedSheetSoon(im, path, t, pal, swing) {
+  const k = dressKey(path, t, pal, swing), c = dressSheets.get(k);
+  if (c) return c;
+  if (!dressJobs.has(k)) dressJobs.set(k, dressSliced(im, k, t, pal, swing).catch(() => {}).then(() => dressJobs.delete(k)));
+  return null;
+}
+async function dressSliced(im, k, t, pal, swing) {
+  const c = document.createElement('canvas');
+  c.width = im.width;
+  c.height = im.height;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  const rowPx = c.width * 4, band = Math.max(1, Math.floor(65536 / Math.max(1, c.width)));
+  let t0 = performance.now();
+  try {
+    for (let y = 0; y < c.height; y += band) {
+      const h = Math.min(band, c.height - y);
+      g.drawImage(im, 0, y, c.width, h, 0, y, c.width, h); // (the sheet a band at a time too: the whole at once was a long frame of its own)
+      const d = g.getImageData(0, y, c.width, h);
+      dressPixels(d.data, t, pal, swing, rowPx, y * rowPx);
+      g.putImageData(d, 0, y);
+      if (performance.now() - t0 > 6) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); }
+    }
+  } catch (e) { /* a tainted sheet keeps its colours */ }
+  if (!dressSheets.has(k)) dressSheets.set(k, c);
+}
+/** dressedSheet's colours on a run of pixels (p: RGBA; base: the run's first byte in the whole sheet, for the rows of a swing). */
+function dressPixels(p, t, pal, swing, rowPx, base) {
+  // (색 바꾼 진품: pal '#rrggbb', the shading kept, the colour that one; SP_TINT)
+  const tc = pal && pal[0] === '#' ? [1, 3, 5].map(o => parseInt(pal.slice(o, o + 2), 16)) : null;
+  for (let i = 0; i < p.length; i += 4) {
+    if (!p[i + 3]) continue;
+    if (tc) {
+      const l = (0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]) / 255, f = 0.3 + 1.15 * l, hi = Math.max(0, l - 0.78) * 300;
+      for (let ch = 0; ch < 3; ch++) p[i + ch] += (Math.min(255, tc[ch] * f + hi) - p[i + ch]) * t;
+      continue;
+    }
+    // 청룡신검's swing (the strike rows): the blade's sweep a crescent of the blue dragon's water.
+    if (swing && swing.rows.has(Math.floor((i + base) / rowPx / swing.ch))) { if (waterPixel(p, i)) continue; }
+    if (pal === 'cheong' || pal === 'hyeonmu') { sinsuPixel(p, i, t, pal); continue; }
+    const l = (0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]) / 255;
+    // 태초 (pal gold): pale gold, lighter, the shading kept; the abyss: black, blood and embers.
+    // 천상 각성 (pal heaven): a little toward a cool gold-white, the steel's own shading kept.
+    // 용무기 백 (pal pearl): 진주빛 흰색 — 강철의 명암은 남기고, 밝은 곳은 살짝 분홍·하늘빛이 도는 흰빛.
+    // 용무기 백 of a class with no GM 백 (pal pearlblue, items.js BAEK_OWN_DRESS): white with a cool blue cast, the dark lines
+    // kept dark navy so the 제구's own shading and detail still read (not a flat white).
+    // 용무기 백 ★5 (pal white, items.js BAEK5_DRESS): the 제십 in white — the light and middle tones lifted to white with the
+    // faintest cool cast, the darkest lines kept a deep slate so the 제십's carving and edges still read.
+    if (pal === 'white') {
+      const w = Math.pow(l, 0.42);
+      p[i] += (Math.min(255, 78 + w * 182) - p[i]) * t;
+      p[i + 1] += (Math.min(255, 82 + w * 178) - p[i + 1]) * t;
+      p[i + 2] += (Math.min(255, 98 + w * 166) - p[i + 2]) * t;
+      continue;
+    }
+    if (pal === 'pearlblue') {
+      p[i] += (Math.min(255, 38 + l * 225) - p[i]) * t;
+      p[i + 1] += (Math.min(255, 50 + l * 214) - p[i + 1]) * t;
+      p[i + 2] += (Math.min(255, 82 + l * 190) - p[i + 2]) * t;
+      continue;
+    }
+    if (pal === 'pearl') {
+      p[i] += (Math.min(255, 150 + l * 112) - p[i]) * t;
+      p[i + 1] += (Math.min(255, 155 + l * 102) - p[i + 1]) * t;
+      p[i + 2] += (Math.min(255, 172 + l * 92) - p[i + 2]) * t;
+      continue;
+    }
+    if (pal === 'heaven') {
+      p[i] += (Math.min(255, 175 + l * 90) - p[i]) * t;
+      p[i + 1] += (Math.min(250, 165 + l * 95) - p[i + 1]) * t;
+      p[i + 2] += (Math.min(240, 125 + l * 125) - p[i + 2]) * t;
+      continue;
+    }
+    const r = pal === 'gold' ? Math.min(255, 150 + l * 130) : Math.min(235, Math.max(8, Math.pow(l, 1.6) * 330));
+    const gg = pal === 'gold' ? Math.min(248, 115 + l * 140) : Math.min(140, Math.max(0, (l - 0.6) * 260));
+    const b = pal === 'gold' ? Math.min(225, 40 + l * 170) : Math.min(20, l * 12);
+    p[i] += (r - p[i]) * t;
+    p[i + 1] += (gg - p[i + 1]) * t;
+    p[i + 2] += (b - p[i + 2]) * t;
+  }
 }
 // (the dress of the 창술사's long spear, by its family's: drawYhero2)
 const spearDress = new Map();

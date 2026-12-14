@@ -765,6 +765,11 @@ async function startWar(id, cls, role, opts = {}) {
   await Promise.all(loads);
   loaded = true;
   if (seq !== startSeq) return true; // (left, or another started, while it loaded: given up, not failed — game.js's town says a failure)
+  // (5차 성능: 세션 첫 판이 일찍 열리면 풀이 비어 setup이 한 프레임에 장비 40벌을 지었다 — ×4에서 0.2~0.4초 멈춤. 아직 빈 풀은 여기서
+  //  잘게 나눠 채운다, 0.7초까지만: 화면은 멈추지 않고, 다 찬 풀이면 바로 지나간다)
+  const tFill = nowMs();
+  await prefillLooks(looks, () => seq !== startSeq || nowMs() - tFill > 700, cls);
+  if (seq !== startSeq) return true;
   const stage = {
     id: 'war_' + id, name: def.name, war: def, terrain: 'war', level: 10, monsters: [], intro: def.desc, pages: [],
   };
