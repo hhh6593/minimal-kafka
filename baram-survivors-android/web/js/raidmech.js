@@ -465,7 +465,9 @@ function hurt(m, share, tag) {
   if (isHero(m)) {
     if (g.dead) return;
     g.player.inv = 0;
-    A.hurtHero(g.player.maxHp * share, b, tag || 'mech');
+    // (레이드 점검 2026-12-14 취약: 기믹을 놓칠 때마다(noteHero) 30초 동안 받는 기믹 피해 +40%씩 쌓인다. 두 번 실수하면 세 번째가 아프다)
+    const v = g.mechVuln && g.mechVuln.until > g.t ? g.mechVuln.n : 0;
+    A.hurtHero(g.player.maxHp * share * (1 + 0.4 * v), b, tag || 'mech');
   } else A.hurtMember(m, m.maxHp * share * MECH.mate, b);
 }
 function raidWide(share, tag) { for (const m of bodies()) hurt(m, share, tag); }
@@ -590,7 +592,13 @@ function burstOver(s, tiles, fx, scale, n) {
     shown++;
   }
 }
-function noteHero(s, k) { (s.stat.heroHit = s.stat.heroHit || {})[k] = (s.stat.heroHit[k] || 0) + 1; }
+function noteHero(s, k) {
+  (s.stat.heroHit = s.stat.heroHit || {})[k] = (s.stat.heroHit[k] || 0) + 1;
+  if (k === 'pool') return;
+  const g = G(), v = g.mechVuln && g.mechVuln.until > g.t ? g.mechVuln.n : 0, n = Math.min(4, v + 1);
+  g.mechVuln = { n, until: g.t + 30 };
+  A.floatText(g.player.x, g.player.y - 90, `취약 ${n}`, n >= 2 ? '#ff4040' : '#ffa040', true);
+}
 
 MAKERS.zone = (def, b, s) => {
   const g = G(), t = g.t, p = g.player, at = t + def.cast, share = MECH.zone, m = { kind: 'zone', zones: [] };

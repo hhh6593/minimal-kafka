@@ -242,7 +242,7 @@ function spawn(dt) {
   // 숨 고르기 (2026-12-11 게임성 점검: 토벌도가 차자마자 우두머리가 무리 한복판에 떨어져 쉴 틈이 없었음): while the boss's air
   // gathers, half the crowd and a fifth of the hero's life back over the warning
   const lull = !boss && H.warnAt !== null;
-  if (lull && !G.dead && G.player.hp > 0) G.player.hp = Math.min(G.player.maxHp, G.player.hp + G.player.maxHp * 0.2 / Math.max(1, H.warn || 5) * dt);
+  if (lull && !G.dead && G.player.hp > 0) G.player.hp = Math.min(G.player.maxHp, G.player.hp + G.player.maxHp * 0.2 * A.underHealK() / Math.max(1, H.warn || 5) * dt);
   const floor = Math.round(base * (lull ? 0.5 : 1) * (A.pactOn('horde') ? 1.35 : 1) * (G.arena ? 0.8 : 1));
   H.floor = floor;
   // 영역형: the chasing crowd is the floor less the camps' share; the camps keep their own (campTick)
@@ -1088,13 +1088,22 @@ function bossFight(dt) {
     if (!G.cleared) A.clearStage();
     return;
   }
-  if (since > B.killAt || !(b.hp > -Infinity)) {
+  // (사냥터 점검 2026-12-14, 사용자 "권장보다 한참 낮은 전투력인데 너무 손쉽게 깨": 살아만 있으면 150초에 보스가 저절로 죽고
+  //  75초부터 스스로 닳았다. 권장의 90% 아래에서는 둘 다 없고, 광폭 뒤 15초마다 보스가 25%씩 더 세진다(못 잡으면 진다))
+  const weak = G.under && G.under.r < 0.9;
+  if (weak && G.enraged && since > (G.furyT || 0)) {
+    G.furyT = since + 15;
+    b.dmg *= 1.25;
+    G.furyN = (G.furyN || 0) + 1;
+    A.banner(`${G.boss.name}의 분노가 끓어오른다 (${G.furyN})`);
+  }
+  if ((!weak && since > B.killAt) || !(b.hp > -Infinity)) {
     b.hp = 0;
     A.killEnemy(b);
     return;
   }
   // From 1:15 it wears down by itself (0.6% a second), never the most of its life.
-  if (since > B.decayAt) {
+  if (!weak && since > B.decayAt) {
     b.hp -= b.maxHp * B.decay * dt;
     if (b.hp <= 0) { A.killEnemy(b); return; }
   }

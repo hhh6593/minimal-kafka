@@ -7896,7 +7896,7 @@ function dangerOf(cls, stage) {
 //   noShield: a class with no shield counts its armour half instead (combatPower): the same gear reads about 6% lower on the deep grounds.
 // A raid is matched to its own 권장 already (war.js raidRecHpK on the boss's life): none here, nor a war, the 수련장.
 const HUNT_REC = {
-  from: 6, k0: 0.62, kL: 0.013, kMax: 0.8, parK: 1, noShield: 0.94, round: 100, parFloor: 1.3, parDeep: 1.1,
+  from: 2, k0: 0.62, kL: 0.013, kMax: 0.8, parK: 1, noShield: 0.94, round: 100, parFloor: 1.3, parDeep: 1.1,
   deep: {
     // (성장 로드맵: each ground asks the gear the grounds and raids before it give — docs 성장 로드맵 표)
     abyss: 70000, abyss2: 72000, abyss3: 74000, abyss4: 76000, cow: 78000, // 끝없는 지옥 (2차 전설 ★5 7.3만으로 들어가 심연 고유·환인방패)
@@ -7905,7 +7905,8 @@ const HUNT_REC = {
     ab_chapel: 108000, ab_dungeon: 114000, ab_cathedral: 120000, // 심연의 땅 (게임성 분석 2026-12-09: 앞 관문 ★1 한 벌의 0.95~1배 — 10.2·11만에서)
   },
   // [전투력 / 권장, 주는 피해 ×, 받는 피해 ×], straight lines between, the last row the floor
-  under: [[1, 1, 1], [0.85, 0.85, 1.15], [0.7, 0.65, 1.35], [0.5, 0.4, 1.6]],
+  // (사냥터 점검 2026-12-14: 50%여도 받는 피해 ×1.6이 바닥이라 낮은 땅은 권장 반으로도 깼다. 더 가파르게, 그리고 L2부터 권장)
+  under: [[1, 1, 1], [0.85, 0.82, 1.25], [0.7, 0.6, 1.6], [0.5, 0.38, 2.2]],
   // 깊은 땅 (deep·recPower의 권장): 더 가파르게 (권장 재조정 2026-12-05, 사용자 "전투력 11만 던전 갔는데 8만7천으로 몹들 그냥 녹네": 지하 감옥 권장의
   // 79%가 주는 피해 −22%, 받는 피해 +22%뿐이라 맞는 한 대가 체력의 6.5%(봇 전사) — 권장 아래는 분명히 위험하게, 권장에서는 그대로)
   underDeep: [[1, 1, 1], [0.95, 0.9, 1.12], [0.9, 0.78, 1.28], [0.8, 0.58, 1.65], [0.7, 0.45, 2], [0.5, 0.3, 2.6]],
@@ -11058,6 +11059,9 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   // 위험도: no blow of a monster past DANGER.blow of the hero's life (a strong one's bite ×20 felled at a stroke, no warning)
   if (from && from.m && dangerNow()) taken = Math.min(taken, p.maxHp * DANGER.blow) * perilMarkK().guard; // (위험의 각인)
   if (G.under) taken *= G.under.taken; // 사냥터 권장 전투력 (HUNT_REC): under it, a harder bite
+  // (사냥터 점검 2026-12-14: 낮은 땅 몬스터의 피해는 땅 레벨만의 고정값이라 체력이 크면 배수를 올려도 아프지 않았다. 권장 아래면
+  //  한 대가 최대 체력의 몫 아래로는 안 떨어진다: 잡몹 5%, 정예 12%, 보스 15% × (받는 배수 − 1))
+  if (G.under && G.under.taken > 1 && from && from.m) taken = Math.max(taken, p.maxHp * (from.kind === 'boss' ? 0.15 : from.kind ? 0.12 : 0.05) * (G.under.taken - 1));
   if (G.affix && G.affix.dmg && from && from.m) taken *= G.affix.dmg; // 이번 주의 땅
   if (G.catchup) taken *= 1 - G.catchup.taken; // 선배의 가르침
   if (G.side && G.side.taken) taken *= 1 + G.side.taken; // 정파
@@ -26257,7 +26261,9 @@ function updatePickups(dt) {
 // 대항전·「쟁」 (PvP): what mends the hero — its own 기원, 흡혈, the healers', its health coming back — less for a hero well
 // over its guild (war.js heroHealK); a war's guilds are the hero's match only once it can fall. (Not a raid.)
 // (위험도: the hero's own mending −DANGER.heal a step — the best gear's regen, kill-heals and drain outran any bite)
-const healK = () => (G.war && !G.war.raid ? War.heroHealK() : 1) * (dangerNow() ? 1 - G.danger.heal : 1) * (G.affix && G.affix.heal ? 1 - G.affix.heal : 1);
+// (사냥터 점검 2026-12-14: 권장 아래에서도 회복은 그대로라 버티기만 하면 됐다. 권장의 r배면 회복 ×r^1.5, 최소 0.35)
+const underHealK = () => (G.under && G.under.r < 1 ? Math.max(0.35, Math.pow(G.under.r, 1.5)) : 1);
+const healK = () => (G.war && !G.war.raid ? War.heroHealK() : 1) * (dangerNow() ? 1 - G.danger.heal : 1) * (G.affix && G.affix.heal ? 1 - G.affix.heal : 1) * underHealK();
 const WAR_INV = 0.1;
 // 흡혈의 끝 (2026-12-13 사용자 "사파 도적 ... 피회복이 엄청빨라서 비슷한 스펙 적을 만나도 흠집도 안남"): 준 피해에 비례하는 흡혈
 // (흡성대법 30%, 흡혈격·청린수폭 같은 무기 격, 격의 피 웅덩이)이 한 번에 끝이 없었다: 큰 장비의 한 방 피해가 체력의 몇 배라
@@ -32171,7 +32177,7 @@ const War = initWar({
 // 사냥 기믹 (hunt.js): the hunting grounds' own rules (design/hunt_overhaul.md).
 const Hunt = initHunt({
   G: () => G, settings: () => settings, progress: () => progress, saveSettings: () => saveJson('bs_settings', settings), audio: () => audio,
-  say, banner, emote, josa, floatText, outline, lootFeed, addEnemy, pickMonster, floorCount, huntEvent, pactOn, PACTS,
+  say, banner, emote, josa, floatText, outline, lootFeed, addEnemy, pickMonster, floorCount, huntEvent, pactOn, PACTS, underHealK,
   raidPattern, raidWave, raidMarks, killEnemy, clearStage, promoOf, nextChoice, rollMats, dropGear, levelCap, MAX_PASSIVE_LEVEL, mobBal, bossMove, bossRoar, crowdN: () => (G && G.hunt && !G.endless ? BAL.crowd.n / Math.sqrt(mobBal().thick) : 1),
   M: () => M, images, pic, picDrop, occ, TILE, MELEE, free, bodiesAt, heroTile, dashFrom, stats, hurtEnemy, applyStatus, around, later, addFx, fxBudget,
   walled: (tx, ty) => !!(G.arena && !Hunt.open(tx, ty)),

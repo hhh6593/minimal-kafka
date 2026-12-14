@@ -3174,7 +3174,8 @@ function hit(W, src, t, dmg) {
     if (G.dead) return;
     // (대항전·「쟁」: as on an AI of its strength, heroWarShare; what its own 방어·blink·보호막 cut kept to WAR_FAIR.cut, cutK.
     // It was heroHurtK · heroGearK by its 전투력 against its guild's: the same for a 1.5만 hero as for a 3만 one within a fifth.)
-    let d = W.raid ? dmg / W.refHp * G.player.maxHp * 0.85 * (W.heroArmorK || 1) : heroWarShare(W, dmg) * G.player.maxHp;
+    // (레이드 점검 2026-12-14: 방어 몫을 곱해서 방어가 높을수록 더 아팠다. 이제 나눈다. 1.47은 방어 23 언저리를 예전 세기로 둔 것)
+    let d = W.raid ? dmg / W.refHp * G.player.maxHp * 0.85 * (1.47 / (W.heroArmorK || 1)) : heroWarShare(W, dmg) * G.player.maxHp;
     if (!W.raid && !W.muhan) d *= topK(W); // (고수 견제: a hero over the field is hunted harder)
     // (warrank: many on it at once — a player steps out of a crowd as an AI falls back at its 20~30%: each blow while
     // n strike it within 2 s at 1 / (1 + WAR_FAIR.crowd × (n − 1)); one on one, the two alone, the fighter before it presses its
@@ -8583,9 +8584,14 @@ function updateRaid(dt) {
   if (window.__dbgWar && window.__dbgWar.notext) G.texts.length = 0;
   if (window.__dbgWar && window.__dbgWar.nofx) G.fxs.length = 0;
   // Everyone down at once while the boss stands: the raid is wiped.
-  if (W.boss && !W.alive[0].length) {
+  // (레이드 점검 2026-12-14: 26명이 한꺼번에 2초 누워야 전멸이라 공대원이 14~22초마다 일어나는 동안 사실상 지지 않았다.
+  //  이제 영웅이 누워 있고 서 있는 공대원이 넷에 하나 아래로 8초 이어지면 전멸)
+  const raidN = W.bodies ? W.bodies.filter(b => b.team === 0).length : 0;
+  const broken = !W.alive[0].length || ((G.dead || W.heroOut) && raidN && W.alive[0].length <= raidN * 0.25);
+  if (W.boss && broken) {
     W.wipeT = (W.wipeT || 0) + dt;
-    if (W.wipeT > 2 && !G.over) { W.wiped = true; A.say('공격대가 전멸했습니다…', 'warn'); A.raidFail(`${W.def.name} 실패: 전멸`); }
+    if (W.wipeT > 1.5 && W.wipeT - dt <= 1.5 && W.alive[0].length) A.say('공격대가 무너지고 있습니다! 버텨야 합니다!', 'warn');
+    if (W.wipeT > (W.alive[0].length ? 8 : 2) && !G.over) { W.wiped = true; A.say('공격대가 전멸했습니다…', 'warn'); A.raidFail(`${W.def.name} 실패: 전멸`); }
   } else W.wipeT = 0;
 }
 
@@ -8810,16 +8816,18 @@ function raidHurt(m, dmg, from) {
   // (A raider under the raid's rung takes its blows harder, one over it less: RAID_CP — the boss's blows came as the
   // same share of every raider's life, so a raid of 선계 was as safe as one of 멧돼지왕.)
   const boss = !from || from.kind === 'boss';
-  hit(W, from || { name: W.teams[1].name }, m, dmg * (boss ? raidHurtK() * clamp(Math.pow(m.pw || 1, -0.8), 0.6, 1.8) : 1) * bondTaken(W, m));
+  hit(W, from || { name: W.teams[1].name }, m, dmg * (boss ? raidHurtK() * clamp(Math.pow(m.pw || 1, -0.8), 0.8, 1.8) : 1) * bondTaken(W, m));
 }
 /** The boss's blows on the hero, as on a raider of its 전투력 (the hero's own life, its 전투력 against the raid's). */
 function raidHeroHurtK() {
   const W = A.G().war;
-  return 0.75 * raidHurtK() * clamp(Math.pow(W.heroPw || 1, -0.8), 0.6, 2.2) * (W.raid ? bondTaken(W, W.hero) : 1);
+  return 0.75 * raidHurtK() * clamp(Math.pow(W.heroPw || 1, -0.8), 0.85, 2.2) * (W.raid ? bondTaken(W, W.hero) : 1);
 }
 function raidHurtK() {
-  const k = A.raidK();
-  return (RAID.hurtLo + (RAID.hurtHi - RAID.hurtLo) * clamp((k - 0.58) / 0.42, 0, 1)) / k;
+  // (레이드 점검 2026-12-14: 난이도(영웅 ×1.3, 신화 ×1.6)와 신화 최후의 격노(×1.5)까지 k에 들어 있어 /k가 그것을 그대로 지웠다.
+  //  난이도를 바꿔도 받는 피해는 같았음. 이제 단계 몫만 나누고, 난이도와 격노는 살린다)
+  const G = A.G(), dk = (A.raidDiff ? A.raidDiff().dmg : 1) * (G.mythFury ? 1.5 : 1), k = A.raidK() / dk;
+  return (RAID.hurtLo + (RAID.hurtHi - RAID.hurtLo) * clamp((k - 0.58) / 0.42, 0, 1)) / k * dk;
 }
 
 /** The hero's blows in a raid: past about two raiders' worth a second they are scaled down. */
@@ -9691,7 +9699,8 @@ function raidBossHp() {
 // (2026-11-30 권장 전투력: the boss's life by the hero's 전투력 against the raid's 권장 (items.js RAID_REC) — ×((권장 × at) / cp)^exp within lo…hi:
 //  at the 권장 ×0.75 (the floor), 10% under ×0.97, 20% under ×1.3, 30% under ×1.8. (exp 1.5·at 0.93 left the bots no gradient: 67% at the 권장
 //  and 67% 10% under.) The raid's 노림수·낙인·자객 as they were.
-const RAID_REC_HP = { exp: 2.5, lo: 0.75, hi: 1.25, at: 0.88 }; // (hi 1.8 → 1.25, 레이드 기믹 2026-12-05 사용자 "−30%도 기믹을 잘하면 가끔": 30% 아래의 벽이 보스 체력이던 것) // (lo: the 권장 and over — at the 권장 the bots won 14/16 at 0.75, 11/16 at 0.8, 10/16 at 0.78: batch to batch more than the knob; 0.75)
+// (레이드 점검 2026-12-14: 권장을 한참 넘으면 보스 체력이 ×0.75까지 줄어 빨리 녹았다 → 하한 0.9)
+const RAID_REC_HP = { exp: 2.5, lo: 0.9, hi: 1.25, at: 0.88 }; // (hi 1.8 → 1.25, 레이드 기믹 2026-12-05 사용자 "−30%도 기믹을 잘하면 가끔": 30% 아래의 벽이 보스 체력이던 것) // (lo: the 권장 and over — at the 권장 the bots won 14/16 at 0.75, 11/16 at 0.8, 10/16 at 0.78: batch to batch more than the knob; 0.75)
 // (태염무신~아이라바타, 권장에 따라 세기를 넣은 1·2차 전설의 레이드: 권장 장비로 2:20~2:26에 8/8, 10% 아래도 8/8 — 보스 체력 ×1.5)
 const RAID_REC_LIFE = { raid_musin: 1.75, raid_gwoe: 1.75, raid_varuna: 1.75, raid_brit: 1.75, raid_agni: 1.75, raid_airavata: 1.75 }; // (×1.5: still 8/8 at the 권장 and 10% under, 3:17~3:35)
 function raidRecHpK(W) {
