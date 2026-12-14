@@ -83,6 +83,10 @@ const KN = (name, cast, o = {}) => ({ t: 'knock', name, cast, n: 4, ring: 8, ...
 const TE = (name, cast, o = {}) => ({ t: 'tether', name, cast, to: 'raider', need: 7, sec: 9, ...o });
 const PO = (name, cast, o = {}) => ({ t: 'pools', name, cast, n: 3, ...o });
 const SH = (name, cast, o = {}) => ({ t: 'shrink', name, cast, R: 10, ...o });
+// (레이드 감사 2026-12-14 새 기믹) 카운터: 보스가 푸르게 빛나는 1초 안에 기절, 마비, 필살기로 끊으면 무력화. 놓치면 공대 전체가 맞는다
+const CO = (name, cast, o = {}) => ({ t: 'counter', name, cast, win: 1.1, ...o });
+// 분담: 피할 수 없는 일격을 금빛 원 n개에 나눠 서서 받는다. 원 밖은 혼자 다 맞고, 원 하나에 몰리면 그 원이 무겁다
+const SO = (name, cast, o = {}) => ({ t: 'soak', name, cast, n: 4, r: 1.6, ...o });
 
 export const RAID_MECH = {
   // 사흉수탑: each floor's 사흉 its own beast's nature, 혼돈 at the top all four and its own chaos.
@@ -270,6 +274,8 @@ const HINTS = {
   tether: '사슬로 묶인 이와 멀리 떨어져 사슬을 끊으세요',
   pools: '핏물이 점점 번집니다. 밟지 마세요',
   shrink: '가장자리가 좁혀 옵니다. 안쪽으로',
+  counter: '보스가 푸르게 빛날 때 기절, 마비, 필살기로 끊으세요. 놓치면 공대 전체가 맞습니다',
+  soak: '금빛 원에 고루 나눠 서세요. 원 밖은 혼자 다 맞습니다',
   raidwide: '피할 수 없는 공대 전체 피해입니다. 체력을 채워 두고, 이어 오는 강타에 대비하세요',
 };
 
@@ -294,10 +300,32 @@ function W() { return G().war; }
 function timelineOf() {
   const g = G(), st = g.stage, d = RAID_MECH[st.id];
   if (d) {
-    if (d.floors) return tierTimeline(g.towerSt ? d.floors[g.floor || 0] || null : d.lord);
-    return tierTimeline(d);
+    if (d.floors) return g.towerSt ? tierTimeline(d.floors[g.floor || 0] || null) : withSig(tierTimeline(d.lord), st.id);
+    return withSig(tierTimeline(d), st.id);
   }
-  return st.raid && OLD_THEME[st.id] ? tierTimeline(oldTimeline(st)) : null;
+  return st.raid && OLD_THEME[st.id] ? withSig(tierTimeline(oldTimeline(st)), st.id) : null;
+}
+// 보스마다 새 기믹 하나씩 (레이드 감사 2026-12-14 E-4: 같은 원형만 돌아 보스끼리 차이가 없었다). [단계, 기믹]: 그 단계 목록의 맨 앞에 끼운다
+const SIG = {
+  raid_otake: [[1, CO('명검 세 자루', 3.6, { line: '세 자루가 한꺼번에 간다. 막아 보아라!' })], [2, SO('삼명검 낙하', 4.2, { n: 4 })]],
+  raid_asura: [[1, CO('아수라 돌진', 3.4, { line: '여섯 팔로 꿰뚫어 주마!' })]],
+  raid_sahyung: [[1, CO('혼돈의 돌격', 3.4, { line: '막을 수 있겠느냐!' })], [2, SO('네 짐승의 포효', 4, { n: 4 })]],
+  raid_hell: [[1, CO('대적의 돌진', 3.4, { line: '지하국의 힘이다!' })], [2, SO('지옥문 붕괴', 4, { n: 4 })]],
+  raid_heaven: [[1, SO('하늘 기둥', 4, { n: 4, line: '하늘을 받쳐 보아라.' })], [2, CO('선인의 장풍', 3.4)]],
+  raid_yonggung: [[0, SO('용궁의 해일', 4.2, { n: 3, line: '물결을 나눠 받아라!' })]],
+  raid_abyss: [[1, SO('피의 제물', 4, { n: 4, line: '피를 바쳐라!' })], [2, CO('제단의 일격', 3.2)]],
+  raid_amheuk: [[1, CO('어둠의 돌진', 3.4)], [2, SO('흑염 분담', 4, { n: 4 })]],
+  raid_igye: [[1, SO('궤도 폭격', 4, { n: 4, line: '좌표 고정. 포격 개시.' })], [2, CO('기계 군주의 돌격', 3.2)]],
+  raid_choou: [[1, SO('꽃잎 폭풍', 4, { n: 4 })], [2, CO('초우황의 돌진', 3.2)]],
+  raid_vasuki: [[1, CO('뱀왕의 돌진', 3.4)], [2, SO('독 분담', 4, { n: 4 })]],
+  raid_wukong: [[1, CO('여의봉 돌진', 3.4, { line: '막아 봐라!' })]], raid_musin: [[2, CO('무신의 돌진', 3.2)]], raid_agni: [[2, SO('불의 비', 4, { n: 3 })]],
+  raid_airavata: [[2, SO('하늘 코끼리의 발', 4, { n: 3 })]], raid_brit: [[1, CO('마왕의 돌격', 3.4)]], raid_varuna: [[2, SO('대해일', 4, { n: 3 })]],
+};
+function withSig(tl, id) {
+  if (!tl || !SIG[id]) return tl;
+  const P = tl.P.map(a => a.slice());
+  for (const [ph, d] of SIG[id]) { const i = Math.min(ph, P.length - 1); P[i].splice(i > 0 ? 1 : 0, 0, d); }
+  return { ...tl, P };
 }
 // 레이드 난이도 (2차 개편, FF/WoW식): 영웅부터 두 번째 단계 뒤로 공대 전체 피해(힐 점검)가 끼고, 신화의 마지막 단계는 장판과 표식이 한꺼번에
 // (with: 두 기믹을 동시에), 그 단계의 탑과 밀치기도 겹친다. tier: 'hero'|'myth'인 항목은 그 난이도부터.
@@ -795,6 +823,101 @@ MAKERS.stack = (def, b, s) => {
     let n = 0;
     for (const o of bodiesFrame()) if (near(o, tgt.tx, tgt.ty, r)) n++;
     A.text(ctx, `${n}/${def.need || MECH.stackNeed}`, tgt.x, tgt.y + 22, n >= (def.need || MECH.stackNeed) ? '#ffe08a' : '#ff9a7a');
+  };
+  return m;
+};
+
+MAKERS.counter = (def, b, s) => {
+  const g = G(), at = g.t + def.cast, w0 = at - (def.win || 1.1);
+  const m = base({ kind: 'counter', at, w0, prevSt: b.stun || 0, ult0: g.ultAt });
+  m.end = at + 0.3;
+  const win = (by) => {
+    m.won = by;
+    m.done = true;
+    b.groggyT = Math.max(b.groggyT || 0, G().t + 3);
+    b.stun = Math.max(b.stun || 0, 3);
+    A.herald('카운터!', by === 'hero' ? `${def.name}을 끊었다. 3초 무력화` : `${by}이 끊었다. 3초 무력화`, 'gold', { pri: 6, ms: 1500, snd: 'thud' });
+    A.audio().play('ext_gong');
+    if (A.hitStop) A.hitStop(0.08, 'groggy');
+    s.stat.ok++;
+    s.stat.log.push(['counter', +G().t.toFixed(1), by === 'hero' ? 'H' : 'R']);
+    if (by === 'hero') s.stat.counters = (s.stat.counters || 0) + 1;
+  };
+  m.tick = () => {
+    const t = G().t;
+    if (t >= w0 && t < at) {
+      // 끊기: 보스의 기절(stun)이 오르거나 영웅이 필살기를 쓰면
+      if ((b.stun || 0) > m.prevSt + 0.05 || (g.ultAt !== undefined && g.ultAt !== m.ult0 && g.ultAt >= w0)) return win('hero');
+      // (기절기가 없는 직업도 있다: 창의 끝 무렵 공대원이 열에 셋은 끊는다)
+      if (!m.aiTry && t >= at - 0.25) { m.aiTry = 1; if (Math.random() < 0.3) { const c = crowd().filter(o => !o.hero && !o.dead && !o.down && o.hp > 0); if (c.length) return win(pick(c).name); } }
+    }
+    m.prevSt = b.stun || 0;
+    if (t >= at && !m.done) {
+      m.done = true;
+      raidWide(0.3, 'counter');
+      if (!g.dead) noteHero(s, 'counter');
+      s.stat.fail++;
+      A.shake(0.4);
+      if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y - 10, { scale: 1.5, must: true, mech: true, anchor: 'bottom' });
+      A.floatText(g.player.x, g.player.y - 90, `${def.name}: 끊지 못했다`, '#ff8a70', true);
+      s.stat.log.push(['counter', +t.toFixed(1), 'X']);
+    }
+  };
+  // 그리기: 창이 열리면 보스 발밑의 푸른 고리가 두 번 번쩍이고 굵어진다(그 전엔 가는 푸른 고리)
+  m.draw = ctx => {
+    const t = G().t, open = t >= w0 && t < at;
+    const pulse = open ? 0.55 + 0.45 * Math.abs(Math.sin((t - w0) * Math.PI * 2.2)) : 0.35;
+    ringK(ctx, b.x, b.y, (b.foot || 0) + 1.2, 'danger', open ? 1 : prog(m), { col: [110, 190, 255], fill: false, strong: open, closing: false, alpha: pulse });
+  };
+  m.over = ctx => { if (G().t >= w0 && G().t < at) A.text(ctx, '지금 끊어라!', b.x, b.y + 34, '#9fd4ff'); };
+  return m;
+};
+MAKERS.soak = (def, b, s) => {
+  const g = G(), at = g.t + def.cast, r = def.r || 1.6, n = def.n || 4, spots = [];
+  const ok = (x, y) => openT(x, y) && !spots.some(q => hypot(q.x - x, q.y - y) < 2 * r + 2) && hypot(x - b.tx, y - b.ty) > (b.foot || 0) + 2;
+  for (let i = 0; i < 120 && spots.length < n; i++) {
+    const a = (spots.length / n) * Math.PI * 2 + rnd(-0.3, 0.3), rr = rnd(3.5, 6), x = Math.round(b.tx + Math.cos(a) * rr), y = Math.round(b.ty + Math.sin(a) * rr);
+    if (ok(x, y)) spots.push({ x, y });
+  }
+  if (spots.length < 2) return null;
+  const all = bodies().length, need = Math.max(2, Math.round(all / spots.length * 0.6));
+  const m = base({ kind: 'soak', at, spots, r });
+  m.tick = () => {
+    if (G().t < at) return;
+    m.done = true;
+    let short = 0;
+    const counts = spots.map(q => bodies().filter(o => near(o, q.x, q.y, r)).length);
+    for (const o of bodies()) {
+      const i = spots.findIndex(q => near(o, q.x, q.y, r));
+      if (i < 0) { hurt(o, 0.5, 'soak'); if (isHero(o)) noteHero(s, 'soak'); continue; }
+      const c = counts[i];
+      hurt(o, 0.14 * Math.max(1, need / Math.max(1, c)) * (c > need * 2 ? 1.3 : 1), 'soak');
+    }
+    for (let i = 0; i < spots.length; i++) {
+      const q = spots[i], x = q.x * TILE + TILE / 2, y = q.y * TILE + TILE / 2;
+      if (counts[i] < need) short++;
+      if (A.fxOk(s.theme.stack) && A.near(q.x, q.y)) A.addFx(A.fxSquare(s.theme.stack, 2 * r + 1, 'cv'), x, y - 4, { must: true, mech: true });
+    }
+    A.shake(0.35);
+    if (short) s.stat.fail++; else s.stat.ok++;
+    A.floatText(g.player.x, g.player.y - 90, short ? `원 ${short}개가 비었다` : '고루 나눠 받았다', short ? '#ff9a7a' : '#ffe08a', true);
+    s.stat.log.push(['soak', +G().t.toFixed(1), counts.join('/')]);
+  };
+  // (공대원: 가까운 원 중 덜 찬 곳으로)
+  m.goal = o => {
+    if (spots.some(q => near(o, q.x, q.y, r))) return null;
+    let best = null, bd = 1e9;
+    for (const q of spots) { const c = bodiesFrame().filter(x => near(x, q.x, q.y, r)).length, d = hypot(o.tx - q.x, o.ty - q.y) + c * 1.5; if (d < bd) { bd = d; best = q; } }
+    return best ? [best.x, best.y] : null;
+  };
+  m.cost = (x, y) => (spots.some(q => inR(q.x, q.y, x, y, r)) ? -6 : 0);
+  m.draw = ctx => { for (const q of spots) ringK(ctx, q.x * TILE + TILE / 2, q.y * TILE + TILE / 2 + 4, r, 'gold', prog(m), { old: '255,210,60', arrows: true }); };
+  m.over = ctx => {
+    for (const q of spots) {
+      let c = 0;
+      for (const o of bodiesFrame()) if (near(o, q.x, q.y, r)) c++;
+      A.text(ctx, `${c}/${need}`, q.x * TILE + TILE / 2, q.y * TILE + TILE / 2 + 26, c >= need ? '#ffe08a' : '#ff9a7a');
+    }
   };
   return m;
 };
@@ -1468,7 +1591,7 @@ function ringAt(ctx, x, y, r, rgb, k, fill, arrows = false) {
 function ringK(ctx, x, y, r, kind, k, o = {}) {
   if (!tgReady()) { ringAt(ctx, x, y, r, o.old || (kind === 'gold' ? '255,210,60' : '255,70,40'), k, !!o.fill, !!o.arrows); return; }
   const R = r * TILE + TILE / 2;
-  tgRing(ctx, x, y - 4, R, k, { kind, fill: o.fill !== false && !TOP, top: TOP, strong: o.strong, col: o.col, closing: o.closing });
+  tgRing(ctx, x, y - 4, R, k, { kind, fill: o.fill !== false && !TOP, top: TOP, strong: o.strong, col: o.col, closing: o.closing, alpha: o.alpha });
   if (o.arrows) {
     const c = kind === 'gold' ? '255,214,90' : '255,133,41';
     ctx.fillStyle = `rgba(${c},0.95)`;

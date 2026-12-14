@@ -32337,7 +32337,7 @@ const Hunt = initHunt({
 
 // 레이드 기믹 (raidmech.js, 2026-12-05): the raid bosses' FF-style timelines — what it needs of the hunt's pieces.
 const RaidMech = initRaidMech({
-  herald,
+  herald, hitStop: (a, b) => hitStop(a, b),
   G: () => G, raidDiff: () => raidDiff(), banner, say, floatText, audio: () => audio, progress: () => progress, saveProgress: () => saveJson('bs_progress', progress), FX,
   bossLine: text => bossSay('line', text),
   fxOk: id => !!(id && M.fx[id]), fxBudget, addFx, fxSquare,
