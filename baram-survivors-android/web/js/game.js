@@ -62,6 +62,31 @@ const canvas = $('#game');
 // 그리기 방식 WebGL (glrender.js): with it the 2D context is a see-through scratch under the WebGL canvas, which draws the
 // pictures; without it (기본, or no WebGL) the context is the opaque canvas as ever.
 const ctx = GLR.attach(canvas);
+// 글자: 픽셀 / 매끈 (화질 3차 2026-12-15, 사용자 "이름과 숫자의 픽셀 글씨가 큰 화면에서 각져 보인다"; settings.textFont). 매끈: the
+// letters the canvas draws in the game's pixel fonts (G7, G9, G11: Galmuri) are drawn in the phone's own smooth Korean font
+// instead, at the canvas's own pixels (textPic paints at its scale), the same size and place, with their dark edge. The app
+// ships only the pixel fonts (web/fonts): the system's sans-serif (Android: Noto Sans CJK) is offline and always there.
+// The menus and the HUD's own pages keep their pixel letters. Done on the context's font itself, so every text of the
+// field — names, numbers, shouts, war.js's — follows without each place knowing.
+const FONT_SMOOTH = '"Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+let textSmooth = false;
+(function fontFollow() {
+  const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font');
+  if (!d || !d.set) return;
+  const memo = new Map(), pixel = /\bG(?:7|9|11)\b(?:\s*,\s*monospace)?/;
+  Object.defineProperty(ctx, 'font', {
+    configurable: true,
+    get() { return d.get.call(this); },
+    set(v) {
+      if (textSmooth && typeof v === 'string') {
+        let m = memo.get(v);
+        if (m === undefined) { m = pixel.test(v) ? v.replace(pixel, FONT_SMOOTH) : v; if (memo.size < 400) memo.set(v, m); }
+        v = m;
+      }
+      d.set.call(this, v);
+    },
+  });
+})();
 
 // A picture drawn straight from an <img> goes through the browser's decode cache on every draw;
 // with a crowd of monster sheets, digits and effects in a frame that cache overflowed and was
@@ -28744,8 +28769,21 @@ function josa(word, withFinal) {
 
 // (the painters are kept functions handed the text and colour: a new closure per call before)
 function paintThick(g, x0, y0, text, color) {
+  if (textSmooth) return paintEdgeSmooth(g, x0, y0, text, color, '#1a1a1a', 2.4, 1);
   g.fillStyle = '#1a1a1a';
   for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 2; dy++) if (dx || dy) g.fillText(text, x0 + dx, y0 + dy);
+  g.fillStyle = color;
+  g.fillText(text, x0, y0);
+}
+/** 글자 매끈 (textSmooth): the dark edge as a smooth stroke `w` game px wide all round, and its fall to the lower right (`sh`)
+ *  as the pixel letters' copies a pixel over: the same edge, without the steps. */
+function paintEdgeSmooth(g, x0, y0, text, color, edge, w, sh) {
+  g.lineJoin = 'round';
+  g.fillStyle = g.strokeStyle = edge;
+  g.lineWidth = w;
+  g.fillText(text, x0 + sh, y0 + sh);
+  g.strokeText(text, x0 + sh * 0.5, y0 + sh * 0.5);
+  g.strokeText(text, x0, y0);
   g.fillStyle = color;
   g.fillText(text, x0, y0);
 }
@@ -32149,6 +32187,7 @@ function keepTextPic(key, e) {
 }
 
 function paintOutline(g, x0, y0, text, color) {
+  if (textSmooth) return paintEdgeSmooth(g, x0, y0, text, color, '#000', 1.3, 0.8);
   g.fillStyle = '#000';
   g.fillText(text, x0 + 1, y0);
   g.fillText(text, x0, y0 + 1);
@@ -32583,6 +32622,8 @@ function syncSettings() {
   $('#opt-gfx').textContent = '화질: ' + GFX_NAMES[gfxHigh() ? 'high' : 'mid'];
   $('#opt-draw').textContent = '그리기 방식: ' + (settings.draw !== 'gl' ? '기본' : GLR.on ? 'WebGL' : 'WebGL (지금은 기본)');
   $('#opt-perf').textContent = '프레임 시간 표시: ' + (settings.perfShow ? '켬' : '끔');
+  $('#opt-font').textContent = '글자: ' + (settings.textFont === 'smooth' ? '매끈' : '픽셀');
+  if (textSmooth !== (settings.textFont === 'smooth')) { textSmooth = settings.textFont === 'smooth'; textPicsClear(); }
   if (!settings.perfShow && perfShow.el) { perfShow.el.remove(); perfShow.el = null; }
   $('#opt-zoom').textContent = '화면 확대: ' + ZOOM_NAMES[settings.zoom || 0];
   $('#opt-zoombig').textContent = '대규모 전투 화면 확대: ' + (settings.zoomBig === undefined || settings.zoomBig === null ? '위와 같이' : ZOOM_NAMES[settings.zoomBig]);
@@ -32938,6 +32979,12 @@ $('#opt-draw').onclick = () => {
   saveJson('bs_settings', settings);
   syncSettings();
   if (!ok) say(GLR.why === 'restart' ? '다음에 게임을 켤 때부터 WebGL로 그립니다' : 'WebGL을 쓸 수 없어 기본으로 그립니다', 'sys');
+};
+// 글자 (fontFollow): 픽셀 ↔ 매끈, the kept text pictures made again in the new letters.
+$('#opt-font').onclick = () => {
+  if (settings.textFont === 'smooth') delete settings.textFont; else settings.textFont = 'smooth';
+  saveJson('bs_settings', settings);
+  syncSettings();
 };
 $('#opt-perf').onclick = () => {
   settings.perfShow = !settings.perfShow;
