@@ -1530,9 +1530,23 @@ function drawPreview() {
   const gear = Object.assign({}, A.savedGear(cls));
   Object.defineProperty(gear, 'cos', { value: trial, enumerable: false });
   const want = A.yGearVariants(cls, gear);
-  const g = cv.getContext('2d');
+  // (화질 4차 2026-12-15, 사용자 "코디 미리보기 화면도 같이 고쳐줘": the canvas was 400×136 blown up by the page about 2 times,
+  //  pixelated at an uneven ratio, the figure itself at ×1.25 nearest: pixels one and two wide. Now the scene is drawn in the old
+  //  400×136 units on a canvas of its own where a picture pixel is a whole number m of its pixels (nearest, every pixel as wide
+  //  as the next), and that is drawn smoothly down onto the page's canvas, which has the screen's own pixels. Same sizes.)
+  const r = cv.getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1);
+  const BW = 400, BH = 136, k = Math.min(1.25, (BH - 8) / 100);
+  const pw = Math.max(BW, Math.round((r.width || BW) * dpr)), ph = Math.round(pw * BH / BW);
+  if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; cv.style.imageRendering = 'auto'; }
+  const S = pw / BW, m = Math.max(1, Math.ceil(k * S - 0.02)), Sx = m / k;
+  const O = drawPreview.o || (drawPreview.o = document.createElement('canvas'));
+  const ow = Math.round(BW * Sx), oh = Math.round(BH * Sx);
+  if (O.width !== ow || O.height !== oh) { O.width = ow; O.height = oh; }
+  const g = O.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
   g.imageSmoothingEnabled = false;
-  g.clearRect(0, 0, cv.width, cv.height);
+  g.clearRect(0, 0, ow, oh);
+  g.setTransform(Sx, 0, 0, Sx, 0, 0);
   const sheets = {};
   for (const [kind, v] of Object.entries(want)) {
     const meta = H.layers[kind] && H.layers[kind][v];
@@ -1544,14 +1558,14 @@ function drawPreview() {
   const name = { walk: 'walk', idle: 'idle', attack: 'atk', cast: 'cast' }[pose];
   const dirs = [['down', false, 0, 1], ['side', true, 1, 0], ['up', false, 0, -1], ['side', false, -1, 0]];
   const pet = trial.pet && costumeItems()[trial.pet];
-  const step = cv.width / 4, k = Math.min(1.25, (cv.height - 8) / 100);
+  const step = BW / 4;
   dirs.forEach(([dir, mirror, fdx, fdy], i) => {
     const a = H.anims[`${name}_${dir}`] || H.anims[`idle_${dir}`];
     const f = Math.floor(t / (pose === 'walk' ? a.ms : pose === 'idle' ? 500 : 160)) % a.n;
-    const cx = Math.round(step * i + step / 2 + (pet ? 10 : 0));
-    if (pet && pet.pet) drawCosPet(g, { it: pet, x: cx - 30 * k, y: cv.height - 10, fdx, fdy, moving: pose === 'walk', t: t / 1000 });
+    const cx = Math.round((step * i + step / 2 + (pet ? 10 : 0)) * Sx) / Sx;
+    if (pet && pet.pet) drawCosPet(g, { it: pet, x: cx - 30 * k, y: BH - 10, fdx, fdy, moving: pose === 'walk', t: t / 1000 });
     g.save();
-    g.translate(cx, cv.height - 6);
+    g.translate(cx, Math.round((BH - 6) * Sx) / Sx);
     g.scale(mirror ? -k : k, k);
     g.fillStyle = 'rgba(0,0,0,0.25)';
     g.beginPath();
@@ -1566,6 +1580,12 @@ function drawPreview() {
     drawMotionFxLoop(g, cls.id, want, name, dir, ft, 1);
     g.restore();
   });
+  const pg = cv.getContext('2d');
+  pg.setTransform(1, 0, 0, 1, 0, 0);
+  pg.clearRect(0, 0, pw, ph);
+  pg.imageSmoothingEnabled = true;
+  pg.imageSmoothingQuality = 'high';
+  pg.drawImage(O, 0, 0, pw, ph);
 }
 
 /** The 장비 window's figure (game.js buildDoll): the hero as worn (its gear and 코디), standing and facing down, breathing
