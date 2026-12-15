@@ -789,8 +789,10 @@ export function drawLayers(g, H, sheets, a, f, box) {
     const mx = m.foot ? m.foot[0] : fx, my = m.foot ? m.foot[1] : fy;
     const [row, fr] = layerCell(m, a, f);
     // (화질 2차 2026-12-15: m.hd — a sheet with m.hd sheet pixels a game pixel, tools/myeongpum_assets.py --hd; drawn into a frame
-    //  of fewer pixels than its own it is smoothed, as a picture shrunk — box.R, the frame's canvas pixels a game pixel)
-    const q = m.hd || 1, R = box.R || 1, sm = (q > R || R % q !== 0) && g.imageSmoothingEnabled === false;
+    //  of fewer pixels than its own it is smoothed, as a picture shrunk — box.R, the frame's canvas pixels a game pixel.
+    //  The 1x meta itself carries the manifest's hd entry, an object {file, cols, cell, foot, n}: only game.js heroLookParts' hdMeta
+    //  has the number — the object read as a number drew the 1x sheet at NaN, nothing: 화질 보통, others, cards lost the piece)
+    const q = typeof m.hd === 'number' ? m.hd : 1, R = box.R || 1, sm = (q > R || R % q !== 0) && g.imageSmoothingEnabled === false;
     if (sm) g.imageSmoothingEnabled = true;
     g.drawImage(sh.im, (fr % cols) * w * q, (row + Math.floor(fr / cols)) * h * q, w * q, h * q, box.fx - mx, box.fy - my, w, h);
     if (sm) g.imageSmoothingEnabled = false;
