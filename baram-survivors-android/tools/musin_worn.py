@@ -2,7 +2,7 @@
 """사신수 무신 방어구 (청룡·백호·주작·현무무신의갑옷, 무신의기운) worn on 연's heroes.
 
     musin_worn.py fetch GEAR_DIR
-    musin_worn.py build GEAR_DIR
+    musin_worn.py build GEAR_DIR [--hd=2]
 
 연 has no 무신 piece. The original's armour is one design in four colours: dark plate, its spiked
 shoulder and arm flares off the body, in the 신수's colour. Here:
@@ -129,59 +129,77 @@ def aura_pixel(s, r, g, b):
     return colorsys.hsv_to_rgb(nh, max(sa, ts * lift + sa * (1 - lift)), max(v, tv * lift + v * (1 - lift)))
 
 
-def fit_aura(path, meta, s, target):
+def fit_aura(path, meta, s, target, hd=1, k=None):
     """The aura drawn target px across, about the chest (behind the shoulders, not round the feet),
-    lifted toward the 신수's colour, fading toward its tips. Returns its scale."""
+    lifted toward the 신수's colour, fading toward its tips. Returns its scale.
+    hd (화질 2차): the hd sheet (meta's cell and foot in its own px, target too), scaled by k (the 1x sheet's)."""
     im = Image.open(path).convert('RGBA')
     cw, ch = meta['cell']
     fx, fy = meta['foot']
-    cy = fy - AURA_CHEST * HERO_H
+    cy = fy - AURA_CHEST * HERO_H * hd
     widths = []
     for y0 in range(0, im.height, ch):
         bb = im.crop((0, y0, cw, y0 + ch)).getbbox()
         if bb:
             widths.append(bb[2] - bb[0])
-    k = min(1.0, target / max(widths)) if widths else 1.0
+    if k is None:
+        k = min(1.0, target / max(widths)) if widths else 1.0
     out = Image.new('RGBA', im.size)
     for y0 in range(0, im.height, ch):
         for x0 in range(0, im.width, cw):
             c = np.asarray(im.crop((x0, y0, x0 + cw, y0 + ch)))
             if not (c[..., 3] > 0).any():
                 continue
-            sc = np.asarray(sinsu_worn.touch_up(sinsu_worn.scaled(c, k), 'wings')).copy()
+            if hd > 1:
+                sc = np.asarray(sinsu_worn.touch_up_hd(sinsu_worn.scaled(c, k), 'wings', hd)).copy()
+            else:
+                sc = np.asarray(sinsu_worn.touch_up(sinsu_worn.scaled(c, k), 'wings')).copy()
             m = sc[..., 3] > 0
             outline = m & (sc[..., :3].astype(int).sum(-1) <= 22 + 18 + 26)
             ys, xs = np.nonzero(m & ~outline)
             for y, x in zip(ys, xs):
                 sc[y, x, :3] = [round(255 * v) for v in aura_pixel(s, *(int(q) for q in sc[y, x, :3]))]
             # scaled about the chest (touch_up added a one-pixel margin)
-            ox, oy = round(fx - fx * k) - 1, round(cy - cy * k) - 1
+            ox, oy = round(fx - fx * k) - hd, round(cy - cy * k) - hd
             d = np.minimum(1, np.abs(np.arange(sc.shape[1]) + ox - fx) / (target / 2))[None, :]
             a = AURA_ALPHA[0] - (AURA_ALPHA[0] - AURA_ALPHA[1]) * d ** 1.5
             sc[..., 3] = np.where(m, np.broadcast_to(a, m.shape), 0).astype(np.uint8)
             out.alpha_composite(Image.fromarray(sc), (x0 + ox, y0 + oy))
-    out.save(path, optimize=True)
+    out.save(path, 'WEBP', lossless=True, method=6, quality=100) if path.endswith('.webp') else out.save(path, optimize=True)
     return k
 
 
-def cut_low(path, meta):
+def cut_low(path, meta, hd=1):
     """The flares above the hips only: the original's forearm spikes swing down past 연's short legs
-    in a walk and would hang by the feet (CUT_LOW of the hero's height above the feet stays clear)."""
+    in a walk and would hang by the feet (CUT_LOW of the hero's height above the feet stays clear).
+    hd (화질 2차): the hd sheet, meta's cell and foot in its own px."""
     im = np.asarray(Image.open(path).convert('RGBA')).copy()
     cw, ch = meta['cell']
     fx, fy = meta['foot']
-    low = round(CUT_LOW * HERO_H)
+    low = round(CUT_LOW * HERO_H) * hd
     for y0 in range(0, im.shape[0], ch):
-        im[y0 + fy - low:y0 + ch, :, 3] = 0
-    Image.fromarray(im).save(path, optimize=True)
+        im[(y0 + max(0, fy - low)) if hd > 1 else (y0 + fy - low):y0 + ch, :, 3] = 0
+    if path.endswith('.webp'):  # (the hd sheets, 화질 2차)
+        Image.fromarray(im).save(path, 'WEBP', lossless=True, method=6, quality=100)
+    else:
+        Image.fromarray(im).save(path, optimize=True)
 
 
-def build(gear):
+def hd_px(m):
+    """A layer's hd sheet (화질 2차) as (path name, its meta with cell and foot in its own px)."""
+    h = m['hd']
+    return os.path.basename(h['file']), {'cell': [v * h['n'] for v in h['cell']], 'foot': [v * h['n'] for v in h['foot']]}
+
+
+def build(gear, *argv):
+    """--hd=2 (화질 2차): the flares and the aura also as hd sheets (sinsu_worn.build --hd, then cut and fitted the same
+    at twice the px; the index entries' 'hd'). The recoloured outfit is 연's own picture: none."""
+    HD = next((int(a.split('=', 1)[1]) for a in argv if a.startswith('--hd=')), 1)
     root = os.path.join(gear, 'musin_worn')
     os.makedirs(root, exist_ok=True)
     cfg = os.path.join(tempfile.mkdtemp(), 'musin.json')
     json.dump(items(), open(cfg, 'w', encoding='utf-8'), ensure_ascii=False)
-    sinsu_worn.build(gear, cfg, root)
+    sinsu_worn.build(gear, cfg, root, *([f'--hd={HD}'] if HD > 1 else []))
     ip = os.path.join(root, 'index.json')
     index = json.load(open(ip, encoding='utf-8'))
     ci = json.load(open(os.path.join(gear, 'ycostume', 'index.json'), encoding='utf-8'))
@@ -212,11 +230,18 @@ def build(gear):
                 fl['kind'] = 'aback'
                 fl['variant'] = f's_musin_armor_{s}'
                 cut_low(os.path.join(root, os.path.basename(fl['file'])), fl)
+                if fl.get('hd'):
+                    fn2, m2 = hd_px(fl)
+                    cut_low(os.path.join(root, fn2), m2, fl['hd']['n'])
             au = ps.get(f'musin_aura_{s}')
             if au:
                 au['kind'] = 'cape'
                 au['side'] = []  # 연's own cape order (the class's z)
-                au['k'] = round(fit_aura(os.path.join(root, os.path.basename(au['file'])), au, s, aura_w(cls)), 3)
+                k1 = fit_aura(os.path.join(root, os.path.basename(au['file'])), au, s, aura_w(cls))
+                au['k'] = round(k1, 3)
+                if au.get('hd'):
+                    fn2, m2 = hd_px(au)
+                    fit_aura(os.path.join(root, fn2), m2, s, aura_w(cls) * au['hd']['n'], au['hd']['n'], k1)
             om = ci['layers'].get(cls, {}).get('armor', {}).get(f'c{OUTFIT}')
             if not om:
                 continue
