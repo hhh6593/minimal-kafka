@@ -13643,9 +13643,12 @@ function mmBack(W) {
         g.drawImage(im, cx * m.chunk * s, cy * m.chunk * s, im.width * s, im.height * s);
       }
     // The closed ground a shade darker: the ways read at a glance.
-    g.fillStyle = 'rgba(0,0,0,0.35)';
-    const ts = TILE * s;
-    for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) if (!m.walk[y * m.cols + x]) g.fillRect(x * ts, y * ts, ts + 0.5, ts + 0.5);
+    if (A.mmShadeClosed) A.mmShadeClosed(g, m.walk, m.cols, m.rows, TILE * s, 0.35);
+    else {
+      g.fillStyle = 'rgba(0,0,0,0.35)';
+      const ts = TILE * s;
+      for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) if (!m.walk[y * m.cols + x]) g.fillRect(x * ts, y * ts, ts + 0.5, ts + 0.5);
+    }
     return ok;
   });
 }
@@ -13658,11 +13661,20 @@ function drawWarMinimap(G, W, ctx) {
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
-  A.mmBackDraw(T, mmBack(W));
-  ctx.beginPath();
-  ctx.rect(r.x, r.y, r.w, r.h);
-  ctx.clip();
-  const dot = (tx, ty, col, s, shape) => {
+  // Who: ours all; theirs where ours can see them (refreshed four times a second).
+  if (!W.mmSeen || G.t - W.mmSeen.t > 0.25) {
+    const seen = [], mine = W.alive[0];
+    for (const t of teamsOf(W)) if (t !== 0) for (const e of W.alive[t]) {
+      if (e.gate || unseenHid(e) || e.lurk > G.t) continue;
+      let ok = W.scoutBuff && W.scoutBuff[0] > G.t;
+      for (let i = 0; !ok && i < mine.length; i++) ok = Math.abs(mine[i].tx - e.tx) + Math.abs(mine[i].ty - e.ty) <= 10;
+      if (ok) seen.push(e);
+    }
+    W.mmSeen = { t: G.t, seen };
+  }
+  // (6차 성능: 바탕, 진영, 목표, 분대 길, 사람 점은 그림 한 장에 담아 1/8초마다 — game.js mmLayer; 화면 틀과 영웅 점만 매 프레임.
+  //  점 60여 개와 바탕의 축소 그리기가 매 프레임 hud의 1/3이었다)
+  const dotOn = ctx => (tx, ty, col, s, shape) => {
     const px = X(tx), py = Y(ty);
     ctx.fillStyle = '#000';
     if (shape === 'diamond') {
@@ -13675,6 +13687,12 @@ function drawWarMinimap(G, W, ctx) {
     ctx.fillStyle = col;
     ctx.fillRect(px - s / 2, py - s / 2, s, s);
   };
+  const paint = ctx => {
+  A.mmBackDraw(T, mmBack(W), 0.9, ctx);
+  ctx.beginPath();
+  ctx.rect(r.x, r.y, r.w, r.h);
+  ctx.clip();
+  const dot = dotOn(ctx);
   const ownCol = o => (o >= 0 ? teamCol('bar', o) : '#d8d8d8');
   // Camps and the objectives.
   for (const t of W.teams) dot(t.spawn[0], t.spawn[1], teamCol('name', t.id), 5 * d);
@@ -13702,17 +13720,6 @@ function drawWarMinimap(G, W, ctx) {
     ctx.stroke();
   }
   ctx.setLineDash([]);
-  // Who: ours all; theirs where ours can see them (refreshed four times a second).
-  if (!W.mmSeen || G.t - W.mmSeen.t > 0.25) {
-    const seen = [], mine = W.alive[0];
-    for (const t of teamsOf(W)) if (t !== 0) for (const e of W.alive[t]) {
-      if (e.gate || unseenHid(e) || e.lurk > G.t) continue;
-      let ok = W.scoutBuff && W.scoutBuff[0] > G.t;
-      for (let i = 0; !ok && i < mine.length; i++) ok = Math.abs(mine[i].tx - e.tx) + Math.abs(mine[i].ty - e.ty) <= 10;
-      if (ok) seen.push(e);
-    }
-    W.mmSeen = { t: G.t, seen };
-  }
   // 방해 떼 (쉼 없는 싸움): ours, and theirs once seen — a ring of the side's colour round the pack, a line to its 지존
   for (const pk of W.packs || []) {
     if (!pk.c || pk.phase === 'gather' || !pk.target) continue;
@@ -13730,6 +13737,17 @@ function drawWarMinimap(G, W, ctx) {
   }
   for (const b of W.alive[0]) if (!b.hero && !b.gate && !b.troop) dot(b.tx, b.ty, b.lurk > G.t ? '#c8ff8a' : '#58e868', 2 * d);
   for (const e of W.mmSeen.seen) if (!e.dead) dot(e.tx, e.ty, teamCol('bar', e.team), 2 * d);
+  };
+
+  if (A.mmLayer) {
+    A.mmLayer('war', r.x - 3.5 * d, r.y - 3.5 * d, r.w + 7 * d, r.h + 7 * d, `${W.def.id}|${T.v.mode}|${T.k}|${T.x0}|${T.y0}|${r.w}|${r.h}|${d}`, paint);
+    ctx.beginPath();
+    ctx.rect(r.x, r.y, r.w, r.h);
+    ctx.clip();
+  } else paint(ctx);
+  ctx.lineWidth = d;
+  ctx.setLineDash([]);
+  const dot = dotOn(ctx);
   // The screen's frame and the hero.
   const VW = A.VW(), VH = A.VH(), p = G.player, [cx0, cy0] = G.camAt || [p.x - VW / 2, p.y - VH / 2];
   ctx.strokeStyle = 'rgba(255,255,255,0.7)';

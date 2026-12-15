@@ -3194,9 +3194,12 @@ function minimap(ctx, cv) {
         pieceDraw(g, im, pc, s);
       }
     } else ok = arenaPaint(g, R, 0, 0, m.w, m.h, path => A.images[path], s);
-    g.fillStyle = 'rgba(0,0,0,0.4)';
-    const ts = A.TILE * s;
-    for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) if (!R.walk[y * m.cols + x]) g.fillRect(x * ts, y * ts, ts + 0.5, ts + 0.5);
+    if (A.mmShadeClosed) A.mmShadeClosed(g, R.walk, m.cols, m.rows, A.TILE * s, 0.4); // (6차 성능: 한 장으로)
+    else {
+      g.fillStyle = 'rgba(0,0,0,0.4)';
+      const ts = A.TILE * s;
+      for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) if (!R.walk[y * m.cols + x]) g.fillRect(x * ts, y * ts, ts + 0.5, ts + 0.5);
+    }
     return ok;
   });
   const TL = A.TILE, X = tx => T.X((tx + 0.5) * TL), Y = ty => T.Y((ty + 0.5) * TL);
@@ -3381,7 +3384,10 @@ function ambient(ctx, cv, camX, camY) {
   const q = 5, w = Math.ceil(cv.width / q), h = Math.ceil(cv.height / q);
   if (!shade || shade.width !== w || shade.height !== h) { shade = document.createElement('canvas'); shade.width = w; shade.height = h; shadeN = 0; }
   const D = window.__dbgHunt || {};
-  if (!shadeBig || shadeBig.width !== cv.width || shadeBig.height !== cv.height) {
+  // (6차 성능: 화면 크기 그림(shadeBig, 2400×1080)에 늘려 두고 매 프레임 통째로 베끼던 것 — GPU 캔버스면 1/3 프레임마다 10 MB를 올리고
+  //  매 프레임 전체 화면 합성. 이제 1/5 크기 그대로를 매 프레임 늘려 그린다: 부드러운 그늘이라 보기엔 같다. __shadeBig: 옛 길)
+  const big = window.__shadeBig;
+  if (big && (!shadeBig || shadeBig.width !== cv.width || shadeBig.height !== cv.height)) {
     shadeBig = document.createElement('canvas');
     shadeBig.width = cv.width;
     shadeBig.height = cv.height;
@@ -3419,14 +3425,22 @@ function ambient(ctx, cv, camX, camY) {
     }
     // Stretched to the screen's size here, once in three frames; each frame copies it as it is
     // (a stretch with smoothing over the whole screen every frame cost as much as the ground).
+    if (big) {
     const b = shadeBig.getContext('2d');
     b.clearRect(0, 0, cv.width, cv.height);
     b.imageSmoothingEnabled = !D.shadeNN;
     b.imageSmoothingQuality = 'low';
     b.drawImage(shade, 0, 0, cv.width, cv.height);
+    }
   }
   if (D.noshade) return;
-  ctx.drawImage(shadeBig, 0, 0);
+  if (big) { ctx.drawImage(shadeBig, 0, 0); return; }
+  const sm = ctx.imageSmoothingEnabled, sq = ctx.imageSmoothingQuality;
+  ctx.imageSmoothingEnabled = !D.shadeNN;
+  ctx.imageSmoothingQuality = 'low';
+  ctx.drawImage(shade, 0, 0, cv.width, cv.height);
+  ctx.imageSmoothingEnabled = sm;
+  ctx.imageSmoothingQuality = sq;
 }
 
 /** The weather's pictures, asked for at the start of a hunt. */

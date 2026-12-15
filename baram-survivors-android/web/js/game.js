@@ -19277,21 +19277,43 @@ function townSpawn() {
 const PORTAL_K = 48, PORTAL_COLS = 8;
 const portalSprites = new Map();
 function portalSprite(tint, size, upright) {
+  // (6차 성능: 무한장 문의 소용돌이가 처음 그려질 때 색 입히기 65 ms + 48칸을 한 번에 그려 읽기 92 ms(×4)의 긴 프레임이었다 —
+  //  색은 일꾼에서(tintedFx), 칸은 몇 개씩 프레임과 틈에 나눠 그린다. 다 될 때까지 null: 소용돌이가 0.2~0.5초 늦게 뜬다)
   const key = (tint || '') + '|' + size + '|' + (upright ? 1 : 0);
   let c = portalSprites.get(key);
-  if (c) return c;
+  if (c) { if (c.left) portalBuild(c); return c.left ? null : c; }
   const f = M.fx[PORTAL_FX], im0 = f && fxPic(PORTAL_FX);
   if (!f || !im0 || !im0.complete || !im0.width) return null;
-  const im = tint ? tinted(im0, tint) : bmSrc(im0);
+  const im = tint ? tintedFx(im0, tint) : bmSrc(im0);
+  if (!im) return null; // (its tint still in the worker)
   const R = 2, top = upright ? size * 0.95 : size * 0.3, W = Math.ceil(size * R), H = Math.ceil((top + size * 0.3) * R);
   c = document.createElement('canvas');
   c.width = W * PORTAL_COLS;
   c.height = H * Math.ceil(PORTAL_K / PORTAL_COLS);
-  const g = c.getContext('2d');
+  c.fw = W;
+  c.fh = H;
+  c.top = top;
+  c.job = { im, im0, tint, f, size, upright, R, top, W, H, k: 0 };
+  c.left = PORTAL_K;
+  portalSprites.set(key, c);
+  portalBuild(c);
+  return c.left ? null : c;
+}
+/** A gate's swirl sheet drawn a few cells at a call (each batch read once, so its drawing is done then and not at the first
+ *  draw), and on between frames until it is whole; then its bitmap begun (cvBm) and the tint let go. */
+let portalBuildAt = 0;
+function portalBuild(c) {
+  const J = c.job;
+  if (!J || !c.left || c.__dead) return;
+  const now = performance.now();
+  if (now - portalBuildAt < 4) return; // (one batch of one sheet a frame or tick, whichever gate asks)
+  portalBuildAt = now;
+  const { im, f, size, upright, R, top, W, H } = J, g = c.getContext('2d');
+  const n = f.n || (f.durs ? f.durs.length : 1), lo = Math.floor(n * 0.4), hi = Math.max(lo + 1, Math.floor(n * 0.72)), cols = f.cols || 1e9;
   g.imageSmoothingEnabled = true;
   g.globalCompositeOperation = 'lighter';
-  const n = f.n || (f.durs ? f.durs.length : 1), lo = Math.floor(n * 0.4), hi = Math.max(lo + 1, Math.floor(n * 0.72)), cols = f.cols || 1e9;
-  for (let k = 0; k < PORTAL_K; k++) {
+  for (let b = 0; b < 3 && J.k < PORTAL_K; b++) {
+    const k = J.k++;
     const i = lo + k % (hi - lo), sx = (i % cols) * f.w, sy = Math.floor(i / cols) * f.h, th = k / PORTAL_K * Math.PI * 2;
     g.save();
     g.translate((k % PORTAL_COLS) * W + W / 2, Math.floor(k / PORTAL_COLS) * H + top * R);
@@ -19312,13 +19334,15 @@ function portalSprite(tint, size, upright) {
     }
     g.restore();
   }
-  c.fw = W;
-  c.fh = H;
-  c.top = top;
+  try { g.getImageData(0, 0, 1, 1); } catch (e) { /* (the batch drawn now) */ }
+  c.left = PORTAL_K - J.k;
+  if (c.left) { if (!J.timer) J.timer = setTimeout(function step() { J.timer = 0; portalBuild(c); if (c.left && !c.__dead && !J.timer) J.timer = setTimeout(step, 30); }, 30); return; }
+  c.job = null;
   // (the sheet's tinted copy, 5 MB a colour, was only for this)
-  if (tint && tintCache.get(im0)) { cvFree(tintCache.get(im0).get(tint)); tintCache.get(im0).delete(tint); }
-  portalSprites.set(key, c);
-  return c;
+  const im0 = J.im0, tint = J.tint;
+  // (not while another size of the same colour is still drawn from it)
+  if (tint && tintCache.get(im0) && ![...portalSprites.values()].some(o => o.job && o.job.im === J.im)) { cvFree(tintCache.get(im0).get(tint)); tintCache.get(im0).delete(tint); }
+  cvBm(c, true);
 }
 function drawPortalFx(x, y, size, tint, now, upright) {
   const c = portalSprite(tint, size, upright);
@@ -21239,6 +21263,23 @@ function mmFoldTab(id, x, y, right = false) {
 const mmBacks = new Map();
 function mmBackFree(o) {
   if (o && o.bm) { o.bm.close(); o.bm = null; }
+}
+/** A map's closed tiles a shade darker on its small picture (mmBackOf's paint): a picture of a pixel a tile, stretched once
+ *  (6차 성능: a fillRect a tile was some 40,000 of them, ~56 ms at ×4 on a war's first frame; their half-pixel overlaps, the
+ *  faint grid they left, are gone). */
+function mmShadeClosed(g, walk, cols, rows, ts, alpha) {
+  const m = document.createElement('canvas');
+  m.width = cols;
+  m.height = rows;
+  const mg = m.getContext('2d'), id = mg.createImageData(cols, rows), px = id.data;
+  for (let i = 0, n = cols * rows; i < n; i++) if (!walk[i]) px[i * 4 + 3] = 255;
+  mg.putImageData(id, 0, 0);
+  g.save();
+  g.globalAlpha = alpha;
+  g.imageSmoothingEnabled = false;
+  g.drawImage(m, 0, 0, cols * ts, rows * ts);
+  g.restore();
+  m.width = m.height = 0;
 }
 function mmBackOf(key, mw, mh, paint) {
   const o = mmBacks.get(key), now = performance.now();
@@ -25714,6 +25755,39 @@ function skillIconImage(id) {
  * stands out only while it counts down). 설정 「기술 창: 보통 / 작게」 (30 / 24 points a slot, a
  * little larger on a tall screen). The carved-panel layout: one row at the bottom left.
  */
+/** A skill slot's ground, icon and purple edge as drawSkillBar lays them (at the slot's alpha, on a clear picture placed on whole
+ *  pixels: the same sub-pixel places, so the same pixels), kept by what decides them. null: draw it as before (__slotDirect). */
+const slotPics = new Map(), slotPicIds = new WeakMap();
+let slotPicN = 0;
+function slotPic(ic, im, cooling, x, y, sz, d, lw) {
+  if (window.__slotDirect || !(xa === 1 && xd === 1 && !xb && !xc && !xe && !xf)) return null;
+  let id = 0;
+  if (ic) { id = slotPicIds.get(ic); if (!id) slotPicIds.set(ic, id = ++slotPicN); }
+  const ox = Math.floor(x - d - lw) - 1, oy = Math.floor(y - d - lw) - 1, fx = x - ox, fy = y - oy;
+  const key = id + '|' + (cooling ? 1 : 0) + '|' + fx + '|' + fy + '|' + sz + '|' + d + '|' + lw + '|' + (ic ? im.width + 'x' + im.height : '');
+  let c = slotPics.get(key);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = Math.ceil(fx + sz + d + lw) + 2;
+    c.height = Math.ceil(fy + sz + d + lw) + 2;
+    const g = c.getContext('2d');
+    g.globalAlpha = cooling ? 0.95 : 0.72;
+    g.imageSmoothingEnabled = ctx.imageSmoothingEnabled;
+    g.imageSmoothingQuality = ctx.imageSmoothingQuality;
+    g.fillStyle = '#000';
+    g.fillRect(fx - d, fy - d, sz + 2 * d, sz + 2 * d);
+    if (ic) {
+      const k = Math.min(sz / im.width, sz / im.height);
+      g.drawImage(ic, fx + (sz - im.width * k) / 2, fy + (sz - im.height * k) / 2, im.width * k, im.height * k);
+    }
+    g.strokeStyle = 'rgba(148,48,219,0.85)';
+    g.lineWidth = lw;
+    g.strokeRect(fx - lw / 2, fy - lw / 2, sz + lw, sz + lw);
+    if (slotPics.size > 80) { for (const o of slotPics.values()) o.width = o.height = 0; slotPics.clear(); }
+    slotPics.set(key, c);
+  }
+  return { c: cvBm(c), ox, oy };
+}
 function drawSkillBar() {
   if (!G.skills.length || G.dead || !$('#over').hidden) return;
   if (G.manual) return; // (무한장: the spells are keys of their own, #mh-bar)
@@ -25750,19 +25824,25 @@ function drawSkillBar() {
     const def = SKILLS[s.id], x = x0 + (i % cols) * (sz + gap), y = y0 + Math.floor(i / cols) * (sz + gap);
     const left = s.cdMax && !s.waiting ? Math.max(0, Math.min(1, s.timer / s.cdMax)) : 0, cooling = left > 0.02;
     ctx.globalAlpha = cooling ? 0.95 : 0.72;
+    const im = skillIconImage(s.id);
+    const ic = im && im.width ? (def.tint && !(M.skillicon && M.skillicon.includes(iconId(s.id))) ? tinted(im, def.tint) : im) : null;
+    const lw = Math.max(1, Math.round(d));
+    // (6차 성능: 칸의 바탕·아이콘·보라 테를 그 투명도째 투명한 그림 한 장에 — source-over는 묶어 그려도 같은 셈이라 화면은 같다;
+    //  칸마다 세 번 그리던 것이 한 번)
+    const pic = slotPic(ic, im, cooling, x, y, sz, d, lw);
+    if (pic) { ctx.globalAlpha = 1; ctx.drawImage(pic.c, pic.ox, pic.oy); ctx.globalAlpha = cooling ? 0.95 : 0.72; }
+    else {
     ctx.fillStyle = '#000';
     ctx.fillRect(x - d, y - d, sz + 2 * d, sz + 2 * d);
-    const im = skillIconImage(s.id);
-    if (im && im.width) {
-      const ic = def.tint && !(M.skillicon && M.skillicon.includes(iconId(s.id))) ? tinted(im, def.tint) : im;
+    if (ic) {
       const k = Math.min(sz / im.width, sz / im.height);
       ctx.drawImage(ic, x + (sz - im.width * k) / 2, y + (sz - im.height * k) / 2, im.width * k, im.height * k);
     }
     // 연's purple slot edge, thin: the frame no longer weighs on the field
-    const lw = Math.max(1, Math.round(d));
     ctx.strokeStyle = 'rgba(148,48,219,0.85)';
     ctx.lineWidth = lw;
     ctx.strokeRect(x - lw / 2, y - lw / 2, sz + lw, sz + lw);
+    }
     // The wait: the part still to come darkened from the top, the whole seconds over it.
     if (cooling) {
       ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -32982,7 +33062,7 @@ const War = initWar({
   combatPower: c => combatPower(c), cpOfKit: (c, kit) => cpOfKit(c, kit), aiKitFor: (c, cp, rng, o) => aiKitFor(c, cp, rng, o), kitTierOf: cp => kitTierOf(cp), kitWarmNow: stop => kitWarmNow(stop), heroShotPic: (cls, gear) => heroShotPic(cls, gear), heroBusy: () => heroLoading > 0, fxRoom: () => fxRoom(), fxWarmRoom: ids => fxWarmRoom(ids), tierDef: id => tierDef(id), memberFx: (id, sl) => memberFx(id, sl),
   castAs, skillSheets, plainLook, ougiLook,
   heroTitle: () => wornTitle(), drawTitle, titlesShown, // 칭호 (titles.js): the hero's, drawn over heads
-  mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, mmLayer, MM_KEY_H,
+  mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmShadeClosed, mmRoom, mmLayer, MM_KEY_H,
   // 레이드 기믹 (raidmech.js): the shield adds' guard, whether a mechanic holds the hero's ground, whether the boss is casting
   mechGuard: () => (G && G.mech ? RaidMech.guard() : 1), mechHpK: () => (G ? RaidMech.hpK(G.stage.id) : 1), mechHolds: () => !!(G && G.mech && G.mech.list.length), mechBusy: () => !!(G && G.mech && (G.mech.list.length || RaidMech.busy())),
 });
@@ -33003,7 +33083,7 @@ const Hunt = initHunt({
   // 사냥터 볼거리 (huntmore.js): 땅 위의 유닛 그림, 현상수배 방, 난입한 고수의 모습, 위험도, 보상
   drawUnit: (b, x, y, s, a) => drawMonster(b, x, y, s, a), wantedHere: () => wantedHere(), wantedCaught: w => wantedCaught(w), rivalLook: () => rivalLook(),
   dangerT: () => (G && G.danger && G.danger.t) || 0, payReward: (r, from) => payReward(r, from), stageMat: id => { const s = STAGES.find(x => x.id === id); return stageMat(id, s ? (s.level !== undefined ? s.level : STAGES.indexOf(s)) : 0); },
-  mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmRoom, mmLayer, MM_KEY_H, boxOf,
+  mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmShadeClosed, mmRoom, mmLayer, MM_KEY_H, boxOf,
 });
 
 // 레이드 기믹 (raidmech.js, 2026-12-05): the raid bosses' FF-style timelines — what it needs of the hunt's pieces.
