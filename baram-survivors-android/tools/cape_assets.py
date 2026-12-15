@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """화려한 망토 (2026-11-29, 사용자 "망토도 화려한 거 좀 추가해봐. 그리고 스타일룸 이용해서")의 그림: 원작 스타일룸의 등 아이템.
 
-    cape_assets.py worn GEAR_DIR YHERO2_SRC      원작 착용 렌더 → 연 영웅 11직업의 망토 레이어 → GEAR_DIR/ycape_add/worn/
+    cape_assets.py worn GEAR_DIR YHERO2_SRC [--pieces=a,b] [--hd=2]  원작 착용 렌더 → 연 영웅 11직업의 망토 레이어 → GEAR_DIR/ycape_add/worn/
     cape_assets.py icons GEAR_DIR [REF_DIR]      아이템 그림(원작 렌더) → GEAR_DIR/ycape_add/gicon/
     cape_assets.py sheet GEAR_DIR OUT.png        모아 보기(망토 × 직업 × 앞·뒤·옆, 어두운 바탕)
 
@@ -111,6 +111,9 @@ def worn(gear, src, *argv):
     raw = fetch(gear)
     h2, index = heroes(gear, src)
     only = next((set(a.split('=', 1)[1].split(',')) for a in argv if a.startswith('--pieces=')), None)
+    # --hd=2 (화질 2차): 망토마다 원작 픽셀을 두 배로 담은 둘째 장(cape_<key>_<직업>_hd2.webp, index의 'hd')도 — game.js heroLookR
+    HD = next((int(a.split('=', 1)[1]) for a in argv if a.startswith('--hd=')), 1)
+    hd_bytes = []
     R = {}
 
     def render(item, cd, mt):
@@ -145,64 +148,92 @@ def worn(gear, src, *argv):
                         for it, ba in zip(render(item, 2, 1), render(None, 2, 1)))
                 kk = min(1.0, conf['maxw'] / max(1, w * k))
             cy_o = sw.FEET[1] - CHEST * pc_h  # 원작의 가슴 높이
-            cells = {}  # (row, f) -> (scaled rgba, x, y) 영웅 발 기준
-            for name, a in H['anims'].items():
-                if name == 'dead':
-                    continue
-                motion, d = name.split('_')
-                cd = sw.DIRS[d]
-                mt = sw.MOTIONS['idle'] if motion == 'cast' else sw.MOTIONS[motion]
-                its, bas = render(item, cd, mt), render(None, cd, mt)
-                for f in range(a['n']):
-                    j = min(len(its) - 1, f * len(its) // a['n'])
-                    if motion == 'atk':
-                        j = min(len(its) - 1, f)
-                    pp, _ = sw.piece_pixels(its[j], bas[min(j, len(bas) - 1)])
-                    bb = sw.bbox(pp[..., 3] > 0)
-                    if not bb:
+
+            def place(hd):
+                """(row, f) -> (scaled rgba, x, y) 영웅 발 기준; hd: 시트 px가 게임 px의 hd배인 장(--hd)."""
+                cells = {}
+                for name, a in H['anims'].items():
+                    if name == 'dead':
                         continue
-                    x0, y0, x1, y1 = bb
-                    sc = sw.scaled(pp[y0:y1 + 1, x0:x1 + 1], k * kk)
-                    if conf.get('lift'):
-                        sc = lift(sc, conf['lift'])
-                    if conf.get('outline', True):
-                        sc = sw.touch_up(sc, 'wings')
-                    else:  # (테두리 없이: 점만 빼고 한 픽셀 여백은 같게)
-                        t = sw.touch_up(sc, 'wings')
-                        t[..., 3] = np.where(np.pad(sc[..., 3] > 0, 1) & (t[..., 3] > 0), 255, 0)
-                        sc = t
-                    # 원작 발 기준 자리 → 연: 가로는 발, 세로는 가슴을 중심으로 kk (연 어깨가 큰 머리 밑이라 2 px 내림 — sinsu_worn과 같음)
-                    px = (x0 - sw.FEET[0]) * k * kk
-                    py = ((y0 - cy_o) * kk + (cy_o - sw.FEET[1])) * k + 2
-                    cells[(a['row'], f)] = (sc, round(px) - 1, round(py) - 1)
+                    motion, d = name.split('_')
+                    cd = sw.DIRS[d]
+                    mt = sw.MOTIONS['idle'] if motion == 'cast' else sw.MOTIONS[motion]
+                    its, bas = render(item, cd, mt), render(None, cd, mt)
+                    for f in range(a['n']):
+                        j = min(len(its) - 1, f * len(its) // a['n'])
+                        if motion == 'atk':
+                            j = min(len(its) - 1, f)
+                        pp, _ = sw.piece_pixels(its[j], bas[min(j, len(bas) - 1)])
+                        bb = sw.bbox(pp[..., 3] > 0)
+                        if not bb:
+                            continue
+                        x0, y0, x1, y1 = bb
+                        sc = sw.scaled(pp[y0:y1 + 1, x0:x1 + 1], k * kk * hd)
+                        if conf.get('lift'):
+                            sc = lift(sc, conf['lift'])
+                        if hd > 1:
+                            sc = sw.touch_up_hd(sc, 'wings', hd, conf.get('outline', True))
+                        elif conf.get('outline', True):
+                            sc = sw.touch_up(sc, 'wings')
+                        else:  # (테두리 없이: 점만 빼고 한 픽셀 여백은 같게)
+                            t = sw.touch_up(sc, 'wings')
+                            t[..., 3] = np.where(np.pad(sc[..., 3] > 0, 1) & (t[..., 3] > 0), 255, 0)
+                            sc = t
+                        # 원작 발 기준 자리 → 연: 가로는 발, 세로는 가슴을 중심으로 kk (연 어깨가 큰 머리 밑이라 2 px 내림 — sinsu_worn과 같음)
+                        px = (x0 - sw.FEET[0]) * k * kk
+                        py = ((y0 - cy_o) * kk + (cy_o - sw.FEET[1])) * k + 2
+                        if hd > 1:
+                            cells[(a['row'], f)] = (sc, round(px * hd) - hd, round(py * hd) - hd)
+                        else:
+                            cells[(a['row'], f)] = (sc, round(px) - 1, round(py) - 1)
+                return cells
+
+            def lay_out(cells, hd):
+                """칸: 모든 프레임이 그린 곳 (+1 여백), 발 자리는 그 안 → (sheet, cw, ch, L, T) 시트 px (hd: 칸·발은 게임 px 정수)."""
+                L = min(v[1] for v in cells.values()) - hd
+                T = min(v[2] for v in cells.values()) - hd
+                Rr = max(v[1] + v[0].shape[1] for v in cells.values()) + hd
+                B = max(v[2] + v[0].shape[0] for v in cells.values()) + hd
+                # 연 영웅 칸보다 작게는 안 자름 (발 자리 계산이 같도록 영웅 칸을 품음)
+                L, T = min(L, -fx * hd), min(T, -fy * hd)
+                Rr, B = max(Rr, (H['cell'][0] - fx) * hd), max(B, (H['cell'][1] - fy) * hd)
+                if hd > 1:
+                    L, T, Rr, B = L // hd * hd, T // hd * hd, -(-Rr // hd) * hd, -(-B // hd) * hd
+                cw, ch = Rr - L, B - T
+                sheet = np.zeros((rows * ch, cols * cw, 4), np.uint8)
+                for (r, f), (sc, x, y) in cells.items():
+                    oy, ox = r * ch + (y - T), f * cw + (x - L)
+                    h, w = sc.shape[:2]
+                    reg = sheet[oy:oy + h, ox:ox + w]
+                    m = sc[..., 3:4] > 0
+                    sheet[oy:oy + h, ox:ox + w] = np.where(m, sc, reg)
+                return sheet, cw, ch, L, T
+
+            cells = place(1)
             if not cells:
                 print('no pixels', cls, key)
                 continue
-            # 칸: 모든 프레임이 그린 곳 (+1 여백), 발 자리는 그 안
-            L = min(v[1] for v in cells.values()) - 1
-            T = min(v[2] for v in cells.values()) - 1
-            Rr = max(v[1] + v[0].shape[1] for v in cells.values()) + 1
-            B = max(v[2] + v[0].shape[0] for v in cells.values()) + 1
-            # 연 영웅 칸보다 작게는 안 자름 (발 자리 계산이 같도록 영웅 칸을 품음)
-            L, T = min(L, -fx), min(T, -fy)
-            Rr, B = max(Rr, H['cell'][0] - fx), max(B, H['cell'][1] - fy)
-            cw, ch = Rr - L, B - T
-            sheet = np.zeros((rows * ch, cols * cw, 4), np.uint8)
-            for (r, f), (sc, x, y) in cells.items():
-                oy, ox = r * ch + (y - T), f * cw + (x - L)
-                h, w = sc.shape[:2]
-                reg = sheet[oy:oy + h, ox:ox + w]
-                m = sc[..., 3:4] > 0
-                sheet[oy:oy + h, ox:ox + w] = np.where(m, sc, reg)
+            sheet, cw, ch, L, T = lay_out(cells, 1)
             fn = f'cape_{key}_{cls}.webp'
             Image.fromarray(sheet).save(os.path.join(dst, fn), 'WEBP', lossless=True, method=4, quality=80)
             out.setdefault(cls, {})[f'cape_{key}'] = {'kind': 'cape', 'file': 'sinsu/' + fn, 'cols': cols, 'cell': [cw, ch],
                                                      'foot': [-L, -T], 'side': [], 'k': round(k * kk, 3)}
+            if HD > 1:
+                # (화질 2차: 원작을 k·HD배로 담은 둘째 장 — tools/myeongpum_assets.py worn --hd와 같은 꼴)
+                s2, cw2, ch2, L2, T2 = lay_out(place(HD), HD)
+                fn2 = f'cape_{key}_{cls}_hd{HD}.webp'
+                Image.fromarray(s2).save(os.path.join(dst, fn2), 'WEBP', lossless=True, method=4, quality=80)
+                out[cls][f'cape_{key}']['hd'] = {'file': 'sinsu/' + fn2, 'cols': cols, 'cell': [cw2 // HD, ch2 // HD],
+                                                 'foot': [-L2 // HD, -T2 // HD], 'n': HD}
+                hd_bytes.append(os.path.getsize(os.path.join(dst, fn2)))
+                print(cls, key, 'hd', HD, 'cell', cw2, ch2, 'bytes', hd_bytes[-1])
             missing = [n for n, a in H['anims'].items() if n != 'dead' for f in range(a['n']) if (a['row'], f) not in cells]
             report.append((cls, key, cw, ch, os.path.getsize(os.path.join(dst, fn)), len(missing)))
             print(cls, key, 'cell', cw, ch, 'k', round(k * kk, 3), 'bytes', os.path.getsize(os.path.join(dst, fn)), 'missing', missing[:6])
     json.dump(out, open(ip, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print('layers', sum(len(v) for v in out.values()), 'bytes', sum(r[4] for r in report), 'frames missing', sum(r[5] for r in report))
+    if HD > 1:
+        print('hd sheets', len(hd_bytes), 'bytes', sum(hd_bytes))
 
 
 def icons(gear, refdir=None):

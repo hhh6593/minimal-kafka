@@ -225,6 +225,25 @@ def touch_up(a, mode):
     return pad
 
 
+def touch_up_hd(sc, mode, hd=1, outline=True):
+    """touch_up for a piece scaled hd times past the game's pixels (화질 2차: the --hd sheets, hd sheet px a game px): specks
+    under 3 game pixels (3·hd² sheet px) dropped, the dark outline hd pixels thick (one game pixel, as at 1x), an hd-pixel
+    margin. outline False: no outline, the margin kept (cape_assets / myeongpum_assets "outline": false). hd 1 is touch_up."""
+    if hd > 1:
+        from scipy.ndimage import label
+        lab, n = label(sc[..., 3] > 0)
+        if n:
+            sizes = np.bincount(lab.ravel())
+            sc = sc.copy()
+            sc[..., 3] = np.where(np.isin(lab, [i for i in range(1, n + 1) if sizes[i] >= 3 * hd * hd]), 255, 0)
+    t = touch_up(sc, mode)
+    for _ in range(hd - 1):
+        t = touch_up(t, mode)
+    if not outline:
+        t[..., 3] = np.where(np.pad(sc[..., 3] > 0, hd) & (t[..., 3] > 0), 255, 0)
+    return t
+
+
 def scaled2(rgba, kx, ky):
     """scaled() with its own factor across and down."""
     if abs(kx - ky) < 1e-6:
