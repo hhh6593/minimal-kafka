@@ -273,7 +273,7 @@
   }
  },
  "rt_kg_cl": {
-  "item": "백만멸화포",
+  "item": "금강진포",
   "cls": "celestial",
   "kind": "weapon",
   "rim": [
@@ -513,7 +513,7 @@
   }
  },
  "rt_cs_a": {
-  "item": "[점핑]영웅도살궁",
+  "item": "할로윈천마암흑궁",
   "cls": "archer",
   "kind": "weapon",
   "rim": [
