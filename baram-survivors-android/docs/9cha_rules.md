@@ -7136,6 +7136,12 @@ web/js/egg.js. 그림은 모두 원작 스타일룸 무기 중 가장 닮은 것
   옷·등·머리 조각마다 원작을 k·2배로 담은 둘째 장(`_hd2.webp`, 칸·발은 게임 px 정수, 외곽선 두께 1 게임 px, 티 지우기 hd²배)을 매니페스트 `hd`로.
   화질 높음·Z 2 이상에서 **제 영웅 모습만** Z배 캔버스로 합쳐 그 장을 쓴다(동료·지나가는 사람·카드는 예전대로 1배: 메모리). 무기의 칠(dz)이 있으면 1배.
   패자황금갑주·황금빛망또로 확인: 선명도 +17%(13213 → 15489), 크기 1배 장의 약 2.7배(갑주 11 → 29 KB). 무기(rim·aura)와 cape_assets·sinsu_worn 등 다른 도구는 아직.
+- **두 배 장 넓히기** (같은 `--hd=2`, 1배 출력은 바이트까지 그대로): cape_assets.py worn(망토 132장), myeongpum_assets.py worn의 무기(rim·aura는
+  1배에서 고른 색 그대로, 번짐 σ·테두리 두께·칼집을 hd배), sinsu_worn.py build(무기·날개, 날개 hd는 무손실 WebP), sahyung_assets.py worn,
+  musin_worn.py build(불꽃·기운; 물들인 갑옷은 연 그림이라 없음), seorabeol_weapon_assets.py worn(sr·in·jh·eg; 손그림 DRAWN·풍마와 YEON_BASE는 없음).
+  costume.js drawLayers: `meta.hd`가 객체(두 배 장 정보)인 1배 레이어를 NaN 배율로 그려 안 보이던 것 고침(`typeof m.hd === 'number'`).
+  칠(dz)이 있는 무기(서라벌·천축·고대마령 전부, 태초·심연, 일부 신수)는 heroLookR가 1배라 두 배 장이 아직 안 쓰인다(dressFrame·불티를 R배로 그려야 함).
+  바람의 방패(baram_shield)는 ycostume 목록형 파일이라 hd 길이 없고, 머리(hair)도 1배만.
 - **보스 가시성** (사냥 보스는 영웅 바로 옆에 서서 영웅의 모든 기술 그림에 덮였고, 레이드 보스는 화면 가장자리나 밖에 자주 있었다):
   - 카메라가 보스 쪽으로 기움(camBoss): 보스가 화면 0.7폭 안이면 거리의 45%, 가로 최대 0.2폭·세로 0.14높이, 0.6초에 걸쳐 부드럽게(흔들림 없음).
     레이드의 기믹 당김(war.js camPull)과 합쳐도 영웅에서 0.2폭·0.16높이 넘게 벗어나지 않게(영웅이 오른쪽 단추 밑으로 가던 것).
