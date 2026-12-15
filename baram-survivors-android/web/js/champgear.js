@@ -27,6 +27,10 @@ export const CHAMP_GEAR = [
   piece('helm', 'helmet', '패자황금투구', '패자황금투구', CHAMP_TIER.helm, 'power', 'critdmg', 'rage', '콜로세움 우승'),
   piece('armor', 'armor', '패자황금신복', '패자황금신복', CHAMP_TIER.armor, 'life', 'final', 'barrier', '지역 챔피언 증표 열여섯 (팔도 제패)'),
   piece('cape', 'cape', '황금빛망또', '패자의 황금빛망또', CHAMP_TIER.cape, 'haste', 'vamp', 'swift', '주말 토너먼트 우승'),
+  // (2026-12-15, 사용자 "신복과 갑주는 동일선상에 두고 무한장에서 얻을 수 있는 유저가 선택 가능하게"): 신복의 짝 패자황금갑주. 신복과 수치·별·한 벌
+  // 효과가 같고 생김새만 다르다(신복은 아래가 퍼진 옷, 갑주는 다리가 갈라진 갑옷). 팔도 제패 때 둘이 함께 가방에 들고 입을 것을 고른다.
+  // 별은 신복과 하나로 오른다(game.js champStarSet). 피의 제단에 있던 같은 이름의 갑옷은 동국비호자흑광갑주가 되었다(helms.js).
+  { ...piece('gapju', 'armor', '패자황금갑주', '패자황금갑주', CHAMP_TIER.armor, 'life', 'final', 'barrier', '지역 챔피언 증표 열여섯 (팔도 제패), 신복과 함께'), alt: 'armor' },
 ];
 /** 한 벌 효과 (armory.js musinSetOf): 두 부위 'pj', 세 부위 'pj3'. */
 export const CHAMP_SET = {

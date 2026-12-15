@@ -104,6 +104,9 @@ export const MP_SET = Object.fromEntries(Object.entries(MP_CLASSES).flatMap(([cl
 /** 코디의 명품의 (costume.js): [id, kind, name, layer, 장비 id] — 장비 수치는 그 직업만이지만, 코디는 모든 직업 공용(레이어 s_mp_<key>가 11직업 몸에 있음,
  *  tools/myeongpum_assets.py worn). 어느 직업이든 그 장비를 한 번 가지면 모든 직업의 코디로 늘 열린다. */
 export const MP_LOOKS = MYEONGPUM.map(c => ({ id: c.id.replace(/^cr_/, ''), cls: c.only[0], kind: c.kind, name: c.name, layer: c.worn[c.only[0]], gear: c.id, pic: c.picName }));
+// 동명성왕신갑 (2026-12-15, 사용자 "후보 1번은 코디로"): 19기 동명성왕의 다른 의상, 장비 없이 모습만, 무한장 열쇠교환상에서 열쇠로(전사의 한 벌 줄).
+// 원작 착용 렌더를 모든 직업 연 영웅에 (tools/champ_assets.py, champ_gear.json dm_singap → 레이어 s_mp_dm_singap).
+MP_LOOKS.push({ id: 'mp_dm_singap', cls: 'warrior', kind: 'armor', name: '동명성왕신갑', layer: 's_mp_dm_singap', gear: '', pic: '동명성왕신갑', lookOnly: true });
 
 /** Every picture these pieces show (tools/myeongpum_assets.py icons). */
 export function myeongpumNames() {

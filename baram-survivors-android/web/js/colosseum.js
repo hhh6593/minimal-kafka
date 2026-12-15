@@ -389,17 +389,19 @@ export function coloBind(root, reopen) {
 /** The 「챔피언 보상」 tab. */
 export function rewardHtml() {
   const S = st(), mark = S.mark || 0;
-  const rows = CHAMP_GEAR.map(c => {
+  // (갑옷 부위의 짝 갑주(alt)는 신복 줄에 함께: 같은 별)
+  const rows = CHAMP_GEAR.filter(c => !c.alt).map(c => {
+    const alt = CHAMP_GEAR.find(x => x.alt === c.champ), cname = alt ? `${c.name} / ${alt.name}` : c.name;
     const part = c.champ, got = H.champHas(part), star = got ? H.champStar(part) : 0, cost = CHAMP_STAR_COST[star] || 0;
     const btn = !got ? `<small>얻는 법: ${c.how}</small>` : star >= 5 ? '<small>★5 (최고)</small>'
       : `<button class="btn${mark >= cost ? ' hot' : ''}" data-pj="${part}" ${mark >= cost ? '' : 'disabled'}>★${star + 1}로 (휘장 ${cost})</button>`;
-    return `<div class="colo-pj${got ? ' got' : ''}"><b>${c.name}</b> <span>${{ helmet: '투구', armor: '갑옷', cape: '망토' }[c.kind]}, ${c.pow}등급${got ? ` ★${star}` : ''}</span>${btn}</div>`;
+    return `<div class="colo-pj${got ? ' got' : ''}"><b>${cname}</b> <span>${{ helmet: '투구', armor: '갑옷', cape: '망토' }[c.kind]}, ${c.pow}등급${got ? ` ★${star}` : ''}</span>${btn}</div>`;
   }).join('');
   const reign = S.reign && S.reign.me ? `지금 콜로세움 챔피언입니다 (${A.clsName(S.reign.cls)}${S.reign.n > 1 ? `, ${S.reign.n - 1}차 방어` : ''}). 자리를 지키는 동안 날마다 로비에 들르면 무한장 열쇠 ${CHAMP_REIGN.keys}개와 휘장 ${CHAMP_REIGN.mark}개.` : `콜로세움 챔피언 자리에 있는 동안 날마다 무한장 열쇠 ${CHAMP_REIGN.keys}개와 휘장 ${CHAMP_REIGN.mark}개를 받습니다.`;
   const M = CHAMP_MARK;
   return `<p class="mhs-season">챔피언 휘장 <b>${mark}</b>개 (모은 것 ${S.markAll || 0}개)</p>${rows}
     <p class="colo-champs">${reign}</p>
-    <p class="mh-note">패자의 황금 한 벌은 대회를 처음 이기면 모든 직업 가방에 하나씩 들어갑니다. 두 부위를 입으면 「패자의 위엄」(방어 +3, 최종 피해 +5%), 세 부위면 치명타 피해 +25% 더.
+    <p class="mh-note">패자의 황금 한 벌은 대회를 처음 이기면 모든 직업 가방에 하나씩 들어갑니다. 팔도 제패의 갑옷은 패자황금신복과 패자황금갑주 두 벌이 함께 들어오며, 능력치와 별이 같으니 생김새로 골라 입으면 됩니다. 두 부위를 입으면 「패자의 위엄」(방어 +3, 최종 피해 +5%), 세 부위면 치명타 피해 +25% 더.
     별은 챔피언 휘장으로 올리고 모든 직업이 함께 오릅니다. 휘장: 지역 챔피언 증표 ${M.badge} (열여섯 모두 ${M.allBadges} 더), 콜로세움 16강 ${M.colo.sixteen}, 8강 ${M.colo.eight}, 4강 ${M.colo.semi}, 준우승 ${M.colo.second}, 우승 ${M.colo.win} (방어마다 ${M.defend} 더), 주말 토너먼트 4강 ${M.tour.semi}, 준우승 ${M.tour.second}, 우승 ${M.tour.win}.</p>`;
 }
 export function rewardBind(root, reopen) {
@@ -409,9 +411,9 @@ export function rewardBind(root, reopen) {
     S.mark -= cost;
     H.champStarSet(part, star + 1);
     A.audio() && A.audio().play('promote');
-    const c = CHAMP_GEAR.find(x => x.champ === part);
-    A.banner(`${c.name} ★${star + 1}`);
-    A.say(`[무한장] 챔피언 휘장 ${cost}개로 ${c.name}의 별을 올렸습니다. 이제 ★${star + 1}. (모든 직업)`, 'party');
+    const c = CHAMP_GEAR.find(x => x.champ === part), alt = CHAMP_GEAR.find(x => x.alt === part), cname = alt ? `${c.name}과 ${alt.name}` : c.name;
+    A.banner(`${alt ? c.name + ' / ' + alt.name : c.name} ★${star + 1}`);
+    A.say(`[무한장] 챔피언 휘장 ${cost}개로 ${cname}의 별을 올렸습니다. 이제 ★${star + 1}. (모든 직업)`, 'party');
     A.save();
     reopen();
   };

@@ -23,8 +23,8 @@ export { CHAMP_GEAR, CHAMP_TIER, CHAMP_STAR_COST } from './champgear.js';
 export { EGG, EGG_SIG, EGG_COLLAB, EGG_FLASHY } from './egg.js';
 export { REGION, REGION_TIER, INDIA_GROUNDS, SILLA_GROUNDS } from './region.js';
 import { MYEONGPUM, myeongpumNames } from './myeongpum.js';
-import { HELMS, helmNames } from './helms.js';
-export { HELMS, HELM_TIER } from './helms.js';
+import { HELMS, HELMS_LATE, helmNames } from './helms.js';
+export { HELMS, HELMS_LATE, HELM_TIER } from './helms.js';
 import { SP_LOOK, RAID_LOOK } from './splook.js';
 export { MUSIN_SET, musinSetOf } from './armory.js';
 
@@ -813,6 +813,15 @@ for (const c of CHAMP_GEAR) {
   CRAFTS.push(c);
   const sp = { id: c.id, src: 'craft', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0, gyeok: null, base: c.base, worn: c.worn,
     srcName: `대회 챔피언 보상: ${c.how}. 별은 챔피언 휘장으로` };
+  SPECIALS.push(sp);
+  SPECIAL[c.id] = sp;
+  for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);
+}
+// 피의 제단의 둘째 갑옷 (2026-12-15, helms.js HELMS_LATE: 동국수호자명광갑주): 이름난 장비와 같은 길, 맨 끝(저장된 자리는 하나도 안 움직임).
+for (const c of HELMS_LATE) {
+  CRAFTS.push(c);
+  const sp = { id: c.id, src: 'craft', srcName: `대장장이 조합, ${c.dropFrom.map(r => (RAIDS.find(x => x.id === r) || { name: r }).name).join(', ')} 보스가 드물게 떨어뜨림`,
+    raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0, gyeok: null, base: c.base, worn: c.worn };
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
   for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);

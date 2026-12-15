@@ -13,7 +13,7 @@ import { initWar, aiName, aiNameR, AI_TIER_INFO } from './war.js';
 import { AI_SPREAD, aiCeil, spreadCp, spreadU } from './aispread.js'; // AI 전투력 분포의 한 곳 (마을 사람, 무한장 명단)
 import { mrFixCp, mrDuelCp, MR, MR_STYLES, mulberry, mrNew, mrAdvance, mrRanks, mrRankMap, mrOnline, mrGet, mrResult, mrNews, mrWeekKeys } from './muhanrank.js'; // 무한장 명예 순위: the roster
 import * as MhS from './muhanseason.js'; // 무한장 시즌제, 주말 토너먼트, 전용 외형
-import { HELMS as HELMS_ALL } from './items.js';
+import { HELMS as HELMS_ALL, HELMS_LATE } from './items.js';
 import { EGG_SIG, EGG_COLLAB } from './items.js';
 import { EGG_LOOKS } from './egg.js'; // 콜라보 숨은 코디 // 이스터에그 무기 (egg.js)
 import { CAPES as CAPES_ALL } from './capes.js';
@@ -24604,23 +24604,38 @@ function grantEgg(c) {
   setTimeout(() => { say(`소문으로만 듣던 「${c.name}」${particle(c.name, '을')} 손에 넣었습니다! 전용 기술: ${EGG_SIG[c.sig].name}`, 'warn'); if (!now) { banner(`풍문의 무기: ${c.name}`); audio.play('promote'); } }, 900);
 }
 /** 대회 챔피언 보상 한 벌(champgear.js): 처음 얻을 때 한 번, 모든 직업 가방에. 별은 챔피언 증표로 올리고 모든 직업이 같이 오른다. */
+// (2026-12-15) 갑옷 부위는 둘(신복, 갑주: champgear.js alt) — 같은 수치, 같은 별, 생김새만 골라 입는다.
+const CHAMP_ALT = { armor: ['armor', 'gapju'] };
+const champIds = part => (CHAMP_ALT[part] || [part]).map(p => 'cr_pj_' + p).filter(id => SPECIAL[id]);
 function grantChamp(part) {
-  const sp = SPECIAL['cr_pj_' + part];
-  if (!sp) return false;
+  const ids = champIds(part);
+  if (!ids.length) return false;
   const got = progress.champGot = progress.champGot || {};
   if (got[part]) return false;
   got[part] = Date.now();
-  for (const cl of CLASSES) { const b = bag(cl); if (!b.includes('sp:' + sp.id)) b.push('sp:' + sp.id); }
+  for (const cl of CLASSES) { const b = bag(cl); for (const id of ids) if (!b.includes('sp:' + id)) b.push('sp:' + id); }
   saveJson('bs_progress', progress);
-  const nm = specialName(sp, (G && G.cls ? G.cls : CLASSES[0]).id);
-  setTimeout(() => { say(`대회 챔피언의 보상 「${nm}」${particle(nm, '을')} 받았습니다! (모든 직업의 가방에 들어감, 별은 챔피언 휘장으로 올림)`, 'warn'); banner(`챔피언 보상: ${nm}`); audio && audio.play('promote'); }, 1200);
+  const c0 = (G && G.cls ? G.cls : CLASSES[0]).id, nm = ids.map(id => specialName(SPECIAL[id], c0)).join('」과 「');
+  setTimeout(() => {
+    say(`대회 챔피언의 보상 「${nm}」${particle(nm, '을')} 받았습니다! (모든 직업의 가방에 들어감, 별은 챔피언 휘장으로 올림)`, 'warn');
+    if (ids.length > 1) say('두 벌은 능력치와 별이 같고 생김새만 다릅니다. 장비 창에서 마음에 드는 쪽을 입으세요.', 'warn');
+    banner(`챔피언 보상: ${nm}`); audio && audio.play('promote');
+  }, 1200);
   return true;
+}
+// 예전 저장 (2026-12-15): 팔도 제패로 신복만 받은 경우 짝 갑주도 가방에, 별은 신복과 같게
+if ((progress.champGot || {}).armor && SPECIAL.cr_pj_gapju) {
+  const st = progress.stars = progress.stars || {};
+  for (const cl of CLASSES) {
+    const b = bag(cl); if (!b.includes('sp:cr_pj_gapju')) b.push('sp:cr_pj_gapju');
+    const s = st[cl.id] = st[cl.id] || {}; if (s['sp:cr_pj_armor'] && s['sp:cr_pj_gapju'] !== s['sp:cr_pj_armor']) s['sp:cr_pj_gapju'] = s['sp:cr_pj_armor'];
+  }
 }
 function champHas(part) { return !!(progress.champGot || {})[part]; }
 function champStar(part) { return ((progress.stars || {})[(CLASSES[0] || {}).id] || {})['sp:cr_pj_' + part] || 1; }
 function champStarSet(part, n) {
   const st = progress.stars = progress.stars || {};
-  for (const cl of CLASSES) (st[cl.id] = st[cl.id] || {})['sp:cr_pj_' + part] = n;
+  for (const cl of CLASSES) for (const id of champIds(part)) (st[cl.id] = st[cl.id] || {})['sp:' + id] = n;
   saveJson('bs_progress', progress);
 }
 window.__champ = part => (part ? grantChamp(part) : 0, { got: progress.champGot || {}, star: ['helm', 'armor', 'cape'].map(champStar) }); // test
@@ -33074,7 +33089,7 @@ Social.socialInit({
     return { cls: cls || { name: '협객' }, tierI: i < 0 ? 6 : i, guild: progress.war ? HERO_GUILD : null };
   },
   raids: () => RAIDS.filter(r => r.boss).map(r => ({ name: r.name.replace(' 레이드', ''), boss: r.boss.name })),
-  items: () => [...HELMS_ALL.map(h => h.name), ...CAPES_ALL.map(c => c.name)],
+  items: () => [...HELMS_ALL.map(h => h.name), ...HELMS_LATE.map(h => h.name), ...CAPES_ALL.map(c => c.name)],
   titles: () => Object.keys(TITLE_FX), guilds: () => [HERO_GUILD, ...RIVAL_GUILDS],
 });
 /** A fight's end (the raid's here, the 대항전·쟁's by war.js finish): its people remembered, a whisper or two later. */

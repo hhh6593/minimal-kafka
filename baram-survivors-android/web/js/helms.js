@@ -48,9 +48,11 @@ export const HELMS = [
   armor('a_maok', 'GM마옥갑(남)', '마옥갑', 307214, 15, 'regen', ['raid_yonggung'], { pearl: 12, jinju: 8, essence: 12, kalpa: 14, scroll: 1 }, 28000),
   armor('a_pureunyong', 'GM푸른빛용갑주', '푸른빛용갑주', 307219, 15.8, 'boss', ['raid_hell', 'raid_heaven'], { hoehan: 10, seongi: 10, essence: 14, kalpa: 18, scroll: 2 }, 36000),
   armor('a_maok2', 'GM진귀한마옥갑(남)', '진귀한마옥갑', 307193, 16.8, 'life', ['raid_igye', 'raid_sahyung', 'raid_asura'], { hyeoljeong: 12, igye: 8, essence: 16, kalpa: 22, scroll: 2 }, 46000),
-  // (2026-12-15, 사용자 "유성이 캐릭은 … 패자황금갑주를 입엇다고 나오는데 실제 캐릭터 외형은 다른 옷"): 입은 모습이 연의 황혼의쾌자(보라 두루마기)였다.
-  // 원작 스타일룸의 패자황금갑주 착용 렌더를 연 영웅에 (tools/champ_assets.py, champ_gear.json pj_gapju → 레이어 s_mp_pj_gapju). 없는 빌드면 base 그대로.
-  { ...armor('a_paeja', '패자황금갑주', '패자황금갑주', 342005, 19, 'guard', ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki'], { amgyeol: 18, hyeoljeong: 16, essence: 22, kalpa: 32, scroll: 3 }, 70000), worn: byClass(() => 's_mp_pj_gapju') },
+  // 피의 제단 갑옷 (2026-12-15, 사용자 "신복과 갑주는 동일선상에 두고 무한장에서 … 선택 가능하게 … 제단 레이드 보상을 다른장비를 신규로"):
+  // 패자황금갑주는 무한장 팔도 제패 보상(champgear.js, 신복과 나란히)으로 옮기고, 이 자리(아이디 그대로: 가진 사람은 그대로 새 이름)는
+  // 원작 스타일룸의 동국비호자흑광갑주(검붉은 갑주와 등의 칼날 날개)가 된다. 짝인 동국수호자명광갑주는 맨 끝(HELMS_LATE).
+  // 입은 모습: 원작 착용 렌더를 연 영웅에 (tools/champ_assets.py, champ_gear.json dg_heuk → 레이어 s_mp_dg_heuk). 없는 빌드면 base.
+  { ...armor('a_paeja', '동국비호자흑광갑주', '동국비호자흑광갑주', 342005, 19, 'guard', ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki'], { amgyeol: 18, hyeoljeong: 16, essence: 22, kalpa: 32, scroll: 3 }, 70000), worn: byClass(() => 's_mp_dg_heuk') },
   // 이름난 방패 (방패를 드는 직업만)
   shield('s_geomsin', '검신의방패', '검신의방패', 307213, 13, 'guard', ['raid_musin'], { ember: 16, jade: 6, essence: 5 }, 9000),
   shield('s_gwimun', '인왕산귀문방패', '인왕산귀문방패', 309356, 14.5, 'boss', ['raid_agni'], { ember: 26, essence: 8, kalpa: 8, scroll: 1 }, 17000),
@@ -59,7 +61,13 @@ export const HELMS = [
   shield('s_brit', '파멸:브리트라방패', '파멸: 브리트라방패', 9991063, 19, 'guard', ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki'], { amgyeol: 16, hyeoljeong: 14, essence: 20, kalpa: 30, scroll: 3 }, 64000),
 ];
 
+/** 피의 제단의 둘째 갑옷 (2026-12-15): 동국수호자명광갑주: 흑광의 짝, 흰빛과 푸른빛 갑주에 등의 칼날 날개. 같은 20등급, 첫 줄은 체력.
+ *  저장된 특수 장비의 자리가 움직이지 않게 items.js가 모든 장비 뒤(패자의 황금 뒤)에 넣는다. */
+export const HELMS_LATE = [
+  { ...armor('a_myeong', '동국수호자명광갑주', '동국수호자명광갑주', 307219, 19, 'life', ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki'], { amgyeol: 18, hyeoljeong: 16, essence: 22, kalpa: 32, scroll: 3 }, 70000), worn: byClass(() => 's_mp_dg_myeong') },
+];
+
 /** Every picture these pieces show (tools/helm_assets.py icons). */
 export function helmNames() {
-  return HELMS.map(c => c.picName);
+  return [...HELMS, ...HELMS_LATE].map(c => c.picName);
 }
