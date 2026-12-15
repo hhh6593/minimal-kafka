@@ -4,7 +4,7 @@
 있으면 — 격투가 [하급]영웅곤 → GM찬란한영웅곤 — 그 그림 그대로).
 
     seorabeol_weapon_assets.py fetch GEAR_DIR                 원작 착용 렌더(모든 방향·동작) → GEAR_DIR/sinsu_worn/raw (sinsu_worn.fetch)
-    seorabeol_weapon_assets.py worn GEAR_DIR YHERO2_SRC       → GEAR_DIR/ysr_add/worn/ (레이어 s_sr_<직업>_<단>, 그 직업에만)
+    seorabeol_weapon_assets.py worn GEAR_DIR YHERO2_SRC [--hd=2]  → GEAR_DIR/ysr_add/worn/ (레이어 s_sr_<직업>_<단>, 그 직업에만; --hd: 두 배 장도)
     seorabeol_weapon_assets.py icons GEAR_DIR [REF_DIR]       아이템 그림(원작 렌더, 2단은 금빛) → GEAR_DIR/ysr_add/gicon/
     seorabeol_weapon_assets.py sheet GEAR_DIR OUT.png         모아 보기(직업 × 1단·2단 아이콘, 든 모습 서기·공격; 2단은 게임의 금빛 번짐 흉내)
     (--set=jh: 심연 무기, 원작 고대마령의적혈<종류>5성 → 10성, region.js JH_WEAPON → GEAR_DIR/yjh_add, 레이어 s_jh_<직업>_<단>)
@@ -137,9 +137,10 @@ def spear_line(h2, H):
     return fix
 
 
-def laid(gear, cls, item, conf):
+def laid(gear, cls, item, conf, hd=1):
     """sinsu_worn.build로 그 직업 하나·무기 하나: {kind: (RGBA 배열, meta)} (weapon, 있으면 wback).
-    연 영웅 레이어는 mp.heroes가 만든 yhero2(worn이 먼저 부름)를, 원작 렌더는 GEAR_DIR/sinsu_worn을 링크로."""
+    연 영웅 레이어는 mp.heroes가 만든 yhero2(worn이 먼저 부름)를, 원작 렌더는 GEAR_DIR/sinsu_worn을 링크로.
+    hd (화질 2차): sinsu_worn.build --hd도 — meta['hd']가 있으면 meta['_hd']에 그 RGBA 배열."""
     work = os.path.join(gear, OUT, 'work')
     os.makedirs(work, exist_ok=True)
     for name, target in (('yhero2', os.path.join(gear, mp.OUT, 'work', 'yhero2')), ('sinsu_worn', os.path.join(gear, 'sinsu_worn'))):
@@ -153,11 +154,13 @@ def laid(gear, cls, item, conf):
     json.dump({piece: {'item': item, 'mode': 'weapon', 'classes': [cls], **conf}, '_pose': {cls: spear_line(h2, H)}},
               open(cfg, 'w', encoding='utf-8'), ensure_ascii=False)
     outd = os.path.join(work, 'laid_' + cls)
-    sw.build(work, cfg, outd)
+    sw.build(work, cfg, outd, *([f'--hd={hd}'] if hd > 1 else []))
     idx = json.load(open(os.path.join(outd, 'index.json'), encoding='utf-8'))[cls]
     got = {}
     for pc, meta in idx.items():
         got[meta['kind']] = (np.asarray(Image.open(os.path.join(outd, os.path.basename(meta['file']))).convert('RGBA')), meta)
+        if meta.get('hd'):
+            meta['_hd'] = np.asarray(Image.open(os.path.join(outd, os.path.basename(meta['hd']['file']))).convert('RGBA'))
     return got
 
 
@@ -263,6 +266,10 @@ def heroes(gear, src):
 
 def worn(gear, src, *argv):
     cr.REF_DIR = os.path.join(gear, 'collab_ref')  # (콜라보 무기의 원작 사진 그림: tools/collab_refs.py build)
+    # --hd=2 (화질 2차): 원작 렌더에서 뗀 무기마다 원작 픽셀을 두 배로 담은 둘째 장(<키>_hd2.webp, index 'hd')도. 금빛판·콜라보 다시 칠하기는
+    # 같은 칠을 그 장에. 다시 그린 콜라보(cr.DRAWN·풍마수리검)와 연 스타일룸 바탕(cr.YEON_BASE: 연의 1배 그림)은 두 배 장 없음.
+    HD = next((int(a.split('=', 1)[1]) for a in argv if a.startswith('--hd=')), 1)
+    hd_bytes = []
     raw = os.path.join(gear, 'sinsu_worn', 'raw')
     h2, index = heroes(gear, src)
     R = {}
@@ -293,7 +300,7 @@ def worn(gear, src, *argv):
             for step in (1, 2):
                 item = v['items'][step - 1]
                 if item not in made:
-                    made[item] = laid(gear, cls, item, LAID[cls])
+                    made[item] = laid(gear, cls, item, LAID[cls], HD)
                 key = v['layers'][step - 1][2:]
                 for kind, (a, meta) in made[item].items():
                     if step == 2 and v['items'][0] == v['items'][1]:
@@ -307,6 +314,12 @@ def worn(gear, src, *argv):
                         **{x: meta[x] for x in ('cols', 'cell', 'foot', 'side')}, 'kind': kind, 'file': 'sinsu/' + fn,
                         'variant': 's_' + key, 'item': item}
                     print(cls, step, item, kind, 'laid cell', meta['cell'], 'bytes', size)
+                    if meta.get('hd'):
+                        a2 = gold(meta['_hd']) if step == 2 and v['items'][0] == v['items'][1] else meta['_hd']
+                        fn2 = key + sfx + f'_hd{HD}.webp'
+                        Image.fromarray(a2).save(os.path.join(dst, fn2), 'WEBP', lossless=True, method=6, quality=100)
+                        hd_bytes.append(os.path.getsize(os.path.join(dst, fn2)))
+                        out[cls][key + sfx]['hd'] = {**{x: meta['hd'][x] for x in ('cols', 'cell', 'foot', 'n')}, 'file': 'sinsu/' + fn2}
             continue
         for step in range(1, len(v['items']) + 1):
             item = v['items'][step - 1]
@@ -337,6 +350,9 @@ def worn(gear, src, *argv):
                     kmaxw = max((lambda bb: bb[2] - bb[0] + 1 if bb else 0)(sw.bbox(sw.piece_pixels(it, ba)[0][..., 3] > 0))
                                 for it, ba in zip(render(item, 2, 1), render(None, 2, 1)))
                 made[item] = mp.group_sheet(conf, index[cls], k, render, pc_h, kmaxw)
+                ek_ = v['layers'][step - 1][5:].rsplit('_', 1)[0] if S.get('name') == 'eg' else None
+                if HD > 1 and ek_ != 'fuuma' and ek_ not in cr.DRAWN:
+                    made[(item, 'hd')] = mp.group_sheet(conf, index[cls], k, render, pc_h, kmaxw, hd=HD)
             got = made[item]
             if not got:
                 print('no pixels', cls, item)
@@ -380,8 +396,22 @@ def worn(gear, src, *argv):
             out.setdefault(cls, {})[key] = {'kind': 'weapon', 'file': 'sinsu/' + fn, 'cols': cols, 'cell': [cw, ch],
                                             'foot': [-L, -T], 'side': side, 'k': round(kk, 3), 'item': item}
             print(cls, step, item, 'cell', cw, ch, 'k', round(kk, 3), 'bytes', size)
+            ek_ = v['layers'][step - 1][5:].rsplit('_', 1)[0] if S.get('name') == 'eg' else None
+            if HD > 1 and made.get((item, 'hd')) and ek_ != 'fuuma' and ek_ not in cr.DRAWN:
+                s2, cols2, (cw2, ch2), (L2, T2), _ = made[(item, 'hd')]
+                if ek_:
+                    s2 = cr.restyle(s2, ek_)
+                if step == 2 and len(v['items']) == 2 and v['items'][0] == v['items'][1]:
+                    s2 = gold(s2)
+                fn2 = f'{key}_hd{HD}.webp'
+                Image.fromarray(s2).save(os.path.join(dst, fn2), 'WEBP', lossless=True, method=6, quality=100)
+                hd_bytes.append(os.path.getsize(os.path.join(dst, fn2)))
+                out[cls][key]['hd'] = {'file': 'sinsu/' + fn2, 'cols': cols2, 'cell': [cw2 // HD, ch2 // HD], 'foot': [-L2 // HD, -T2 // HD], 'n': HD}
+                print(cls, step, item, 'hd', HD, 'cell', cw2, ch2, 'bytes', hd_bytes[-1])
     json.dump(out, open(os.path.join(dst, 'index.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print('total bytes', total)
+    if HD > 1:
+        print('hd sheets', len(hd_bytes), 'bytes', sum(hd_bytes))
 
 
 def icons(gear, refdir=None):
