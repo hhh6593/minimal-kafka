@@ -30700,11 +30700,64 @@ function footShadow(x, y, rx, ry, a) {
   ctx.drawImage(e.c, x - e.mx, y - e.my, e.w, e.h);
 }
 
+// 큰 몬스터 또렷이 (화질 3차 2026-12-15, 사용자 "보스가 1.4배로 그려져 화소 폭이 들쭉날쭉"): a monster drawn larger than its pixels
+// (a boss 1.4 or 1.5, a 우두머리 1.2) at a canvas scale Z made each sheet pixel Z × s canvas pixels — 4.2 at Z 3: every fifth
+// pixel a pixel wider, the picture's lines uneven. Its scale is not touched (its reach, its body of tiles, the numbers over
+// it: 보이는 것 = 맞는 것); only how it is drawn:
+//   - within 5% of a whole number of canvas pixels a sheet pixel, drawn at that (crisp, its size a few % off at most);
+//   - else from a copy of its frame blown up a whole number of times, pixel for pixel (createImageBitmap's pixelated
+//     resize, off the main thread), drawn down to its own size smoothly: every pixel as wide as the next, its size exact,
+//     its edges soft by a canvas pixel at most. The copies are kept to CRISP_BUDGET (the least lately drawn let go; short
+//     of memory, none) and drawn as before while one is still being made.
+const CRISP_BUDGET = 48e6, CRISP_SNAP = 0.05;
+const crispPics = new Map(), crispIds = new WeakMap();
+let crispBytes = 0, crispN = 0;
+/** The sheet's cell (sx, sy, sw, sh) blown up m times pixel for pixel, or null while it is made (or no room for it). */
+function crispPic(im, sx, sy, sw, sh, m) {
+  let id = crispIds.get(im);
+  if (id === undefined) crispIds.set(im, (id = ++crispN));
+  const key = id + '|' + sx + '|' + sy + '|' + sw + '|' + sh + '|' + m;
+  let e = crispPics.get(key);
+  if (e) {
+    crispPics.delete(key); // (to the back: the least lately drawn go first)
+    crispPics.set(key, e);
+    return e.bm;
+  }
+  const bytes = sw * sh * m * m * 4;
+  if (!window.createImageBitmap || memLow() || bytes > 8e6) return null;
+  e = { bm: null, bytes };
+  crispPics.set(key, e);
+  crispBytes += bytes;
+  createImageBitmap(bmSrc(im), sx, sy, sw, sh, { resizeWidth: sw * m, resizeHeight: sh * m, resizeQuality: 'pixelated' }).then(bm => {
+    if (crispPics.get(key) === e) e.bm = bm; else bm.close();
+  }).catch(() => {});
+  for (const [k, o] of crispPics) {
+    if (crispBytes <= CRISP_BUDGET || o === e) break;
+    crispPics.delete(k);
+    crispBytes -= o.bytes;
+    if (o.bm) o.bm.close();
+  }
+  return null;
+}
+/** How a picture `s` times its pixels is drawn crisp here (sheet pixels hd a game pixel): { s } a scale to draw it at instead
+ *  (a whole number of canvas pixels a sheet pixel), { m } blown up m times and drawn down, or null (as it is). */
+function crispHow(s, hd) {
+  if (xb || xc || window.__noCrisp) return null;
+  const q = Math.abs(xa) * s / hd, r = Math.round(q);
+  if (r >= 1 && Math.abs(q - r) < 0.02) return null;
+  if (r >= 1 && Math.abs(r / q - 1) <= CRISP_SNAP) return { s: r * hd / Math.abs(xa) };
+  return q > 1.05 ? { m: Math.ceil(q) } : null;
+}
+window.__crisp = () => ({ n: crispPics.size, mb: Math.round(crispBytes / 1e5) / 10 }); // test
+
 function drawYunit(y, b, x, yy, s, alpha, row, f, mirror) {
   const { u, im } = y, [cw, ch] = u.cell, [fx, fy] = u.foot;
-  const w = cw * s, h = ch * s;
   const a0 = ctx.globalAlpha;
   footShadow(Math.round(x), Math.round(yy - 1), Math.max(6, (u.foot_w || 16) * s * 0.6), 3.5 * s, 0.3 * alpha);
+  // (화질 3차: crispHow — its scale to a whole number of canvas pixels, or its frame blown up and drawn down)
+  const hd0 = u.hd || 1, how = s !== 1 || hd0 > 1 ? crispHow(s, hd0) : null;
+  if (how && how.s) s = how.s;
+  const w = cw * s, h = ch * s;
   // (no save/restore: the alpha is set back and a mirror's move undone by hand)
   ctx.globalAlpha = alpha;
   const X = Math.round(x), Y = Math.round(yy);
@@ -30718,7 +30771,11 @@ function drawYunit(y, b, x, yy, s, alpha, row, f, mirror) {
   const hd = u.hd || 1, cols = u.cols || 1e9, sx = (f % cols) * cw * hd, sy = (row + Math.floor(f / cols)) * ch * hd;
   const sm = ctx.imageSmoothingEnabled;
   if (hd > 1 && s < hd) ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(monsterTint ? tinted(im, monsterTint) : im, sx, sy, cw * hd, ch * hd, ox - fx * s, oy - fy * s, w, h);
+  const src = monsterTint ? tinted(im, monsterTint) : im, big = how && how.m ? crispPic(src, sx, sy, cw * hd, ch * hd, how.m) : null;
+  if (big) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(big, ox - fx * s, oy - fy * s, w, h);
+  } else ctx.drawImage(src, sx, sy, cw * hd, ch * hd, ox - fx * s, oy - fy * s, w, h);
   // The flash fades as it goes and never quite hides the monster: a blink of white, not a white shape.
   if (b.flash > 0) {
     ctx.globalAlpha *= Math.min(1, b.flash / 0.12) * hitWhite(b);
@@ -30795,6 +30852,11 @@ function drawSilOutline(sil, x, y, w, h, o) {
 }
 function drawWalker(img, x, y, face, phase, moving, flash, scale = 1, alpha = 1, lean = 0) {
   if (monsterTint) img = tinted(img, monsterTint);
+  // (화질 3차: a monster drawn larger than its pixels — crispHow: its scale to a whole number of canvas pixels, or its picture
+  //  blown up and drawn down; not while it leans, the lean's slant is no whole scale)
+  const how = scale !== 1 && !lean ? crispHow(scale, 1) : null;
+  if (how && how.s) scale = how.s;
+  const big = how && how.m && img.width ? crispPic(img, 0, 0, img.width, img.height, how.m) : null;
   const w = Math.round(img.width * scale), h = Math.round(img.height * scale);
   const lift = moving && Math.floor(phase / Math.PI) % 2 === 0 ? 1 : 0;
   x = Math.round(x);
@@ -30817,7 +30879,8 @@ function drawWalker(img, x, y, face, phase, moving, flash, scale = 1, alpha = 1,
   ctx.globalAlpha = alpha * 0.85;
   drawSilOutline(sil, -w / 2, -h, w, h, o);
   ctx.globalAlpha = alpha;
-  ctx.drawImage(img, -w / 2, -h, w, h);
+  if (big) { ctx.imageSmoothingEnabled = true; ctx.drawImage(big, -w / 2, -h, w, h); } // (restored with the context: ctx.restore below)
+  else ctx.drawImage(img, -w / 2, -h, w, h);
   if (flash > 0) {
     ctx.globalAlpha = alpha * flash; // (flash: 흰빛의 세기 0..1, 부르는 쪽이 hitWhite로)
     ctx.drawImage(white(img), -w / 2, -h, w, h);
