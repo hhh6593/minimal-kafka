@@ -25470,7 +25470,9 @@ function arenaNear(at) {
 // 도사는 한 번 보호를 걸어 주고, 보스가 서 있으면 보스까지 함께한다. 말은 채팅 줄 (lines_talk.js stranger.*)과 말풍선뿐.
 // 판이 끝나면 만난 사람은 명부에 남고 (met), 가끔 (STRANGER.friendP) 친구 신청 귓속말이 온다 (social.js).
 import { peopleStranger, voiced as peopleVoiced } from './people.js';
-const STRANGER = { p: 0.35, max: 2, join: [40, 120], stay: [60, 150], share: 0.15, shareMin: 12, reach: 6, friendP: 0.3, slow: 0.2 };
+// (2026-12-15 사용자 "사냥터에 진입시 동료모드를 껏음에도 동료가 나오는 기능은 제거해줘"): 지나가는 사냥꾼은 나오지 않는다 (p 0).
+//  길은 남겨 두되 판마다의 계획은 늘 없음 (strangerPlan), 시험용 __dbgStranger만 부른다.
+const STRANGER = { p: 0, max: 2, join: [40, 120], stay: [60, 150], share: 0.15, shareMin: 12, reach: 6, friendP: 0.3, slow: 0.2 };
 const strRnd = (a, b) => a + Math.random() * (b - a);
 /** The plan of a hunt's strangers (once, on its first frame): [{ at, stay }] or none. */
 function strangerPlan() {
