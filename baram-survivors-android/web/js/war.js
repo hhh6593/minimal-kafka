@@ -379,7 +379,11 @@ export function initWar(api) {
       b[4] += e.w * e.h; b[5]++;
     }
     for (const c in box) box[c][4] = Math.round(box[c][4] / box[c][5]);
-    return { kept: frames.size, made: framesMade, looks: new Set([...frames.keys()].map(k => k.split('|')[0])).size, warmLeft: warming.size, box };
+    let hdN = 0, kb = 0;
+    for (const [k, e] of frames) { const r = lookR(k.split('|')[0]); kb += e.w * e.h * 4; if (r > 1) hdN++; }
+    return { kept: frames.size, made: framesMade, looks: new Set([...frames.keys()].map(k => k.split('|')[0])).size, warmLeft: warming.size, box,
+      // (화질 3차: the looks given R > 1 of those asked, their kept frames, all frames' MB, the R > 1 frames' MB)
+      hd: [[...hdGiven.values()].filter(r => r > 1).length, hdGiven.size, hdN, Math.round(kb / 1e5) / 10, Math.round(hdWBytes / 1e5) / 10] };
   };
   // Test: the hero's next step toward a tile along the field's paths (for a bot's input).
   window.__warStep = (x, y) => {
@@ -3399,7 +3403,8 @@ function flashPic(e, color) {
 function blitFlash(ctx, b, e, x, y, alpha) {
   if (!(b.flash > 0) || b.dead) return;
   ctx.globalAlpha = alpha * Math.min(1, b.flash / 0.12) * (A.settings().calmFx ? 0.25 : 0.45);
-  ctx.drawImage(flashPic(e, b.team === 0 ? '#ff3a24' : '#ffffff'), x + e.ox, y + e.oy);
+  const R = e.R || 1;
+  ctx.drawImage(flashPic(e, b.team === 0 ? '#ff3a24' : '#ffffff'), x + e.ox / R, y + e.oy / R, e.w / R, e.h / R);
 }
 
 function num(W, t, n, healing) {
@@ -8443,7 +8448,9 @@ function portraitOf(W, b) {
   if (!body.yvKey) { body.yv2 = aiVariants(body.cls, body.gear || {}); if (!body.yv2) return ''; body.yvKey = body.cls.id + JSON.stringify(body.yv2); }
   if (portraits.has(body.yvKey)) return portraits.get(body.yvKey);
   const a = H.anims.idle_down || H.anims.walk_down;
-  const c = a && composeFrame(H, body, a, 0, false, true);
+  // (화질 3차: the card's picture at the game's own pixels, as before — not the field's look at R, hdSuffix)
+  const pb = lookR(body.yvKey) > 1 ? { cls: body.cls, yv2: body.yv2, yvKey: body.yvKey.slice(0, body.yvKey.lastIndexOf('#R')) } : body;
+  const c = a && composeFrame(H, pb, a, 0, false, true);
   if (!c) return '';
   // (A kept frame may be an ImageBitmap: copied onto a canvas for its picture.)
   // (A kept frame is { pic, sx, sy, w, h }: its drawn box out of a canvas or bitmap.)
@@ -13085,11 +13092,12 @@ function keepFrame(key, c, o) {
   // (A frame made ahead, runWarm: its bitmap cut straight from the compose canvas — the canvas is copied as the call is made —
   //  and the frame kept once the bitmap is in: no canvas of its own, its context and copy, for each of the war's 3000 frames.)
   if (o && o.defer && window.createImageBitmap) {
-    const e = { pic: null, sx: 0, sy: 0, w: box.w, h: box.h, ox: box.x, oy: box.y }, gen = warmGen;
+    const e = { pic: null, sx: 0, sy: 0, w: box.w, h: box.h, ox: box.x, oy: box.y, R: o.R || 1 }, gen = warmGen;
     o.defer.push(createImageBitmap(c, box.x, box.y, box.w, box.h).then(bm => {
       if (gen !== warmGen || frames.has(key)) { bm.close(); return; }
       e.pic = bm;
       framesMade++;
+      if (e.R > 1) hdWBytes += e.w * e.h * 4;
       if (frames.size > FRAMES_MAX) dropFrame(frames.keys().next().value);
       frames.set(key, e);
       lookAny.set(key.slice(0, key.indexOf('|')), key);
@@ -13100,8 +13108,9 @@ function keepFrame(key, c, o) {
   crop.width = box.w;
   crop.height = box.h;
   crop.getContext('2d').drawImage(c, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
-  const e = { pic: crop, sx: 0, sy: 0, w: box.w, h: box.h, ox: box.x, oy: box.y };
+  const e = { pic: crop, sx: 0, sy: 0, w: box.w, h: box.h, ox: box.x, oy: box.y, R: (o && o.R) || 1 };
   framesMade++;
+  if (e.R > 1) hdWBytes += e.w * e.h * 4;
   if (frames.size > FRAMES_MAX) dropFrame(frames.keys().next().value);
   frames.set(key, e);
   lookAny.set(key.slice(0, key.indexOf('|')), key);
@@ -13118,6 +13127,7 @@ function dropFrame(key) {
   const e = frames.get(key);
   frames.delete(key);
   if (e) e.gone = true; // (a body's kept frame, drawFighter's b.fc, is made again)
+  if (e && e.R > 1) hdWBytes -= e.w * e.h * 4;
   freePic(e && e.pic);
 }
 function freePic(pic) {
@@ -13127,7 +13137,9 @@ function freePic(pic) {
 }
 /** A kept frame drawn with its top left at (x, y) of the cell. */
 function blit(ctx, e, x, y) {
-  ctx.drawImage(e.pic, e.sx, e.sy, e.w, e.h, x + e.ox, y + e.oy, e.w, e.h);
+  const R = e.R || 1; // (화질 3차: a frame made at R canvas pixels a game pixel, hdSuffix)
+  if (R > 1) ctx.drawImage(e.pic, e.sx, e.sy, e.w, e.h, x + e.ox / R, y + e.oy / R, e.w / R, e.h / R);
+  else ctx.drawImage(e.pic, e.sx, e.sy, e.w, e.h, x + e.ox, y + e.oy, e.w, e.h);
 }
 const markers = [null, null, null, null];
 // The ▼'s tint for each guild: ours green (hue turned), the first foe as 연 draws it (red), the third
@@ -13261,8 +13273,41 @@ function composeTick() { composeMs = 0; }
 function lookOf(cls, gear) {
   const H = A.M().yhero2 && A.M().yhero2[cls.id];
   const yv2 = H && aiVariants(cls, gear || {});
-  return yv2 ? { cls, yv2, yvKey: cls.id + JSON.stringify(yv2), H } : null;
+  if (!yv2) return null;
+  const base = cls.id + JSON.stringify(yv2);
+  return { cls, yv2, yvKey: base + hdSuffix(H, yv2, base), H };
 }
+// ---- 화질 3차 (2026-12-15): the fighters' looks at R canvas pixels a game pixel, as the hero's own (game.js heroLookR) — a
+// look wearing a piece with a sheet of twice the original's pixels (meta.hd) is made from that sheet at R = Z (2 or 3), so a
+// raid's or a war's crowd is as sharp as the hero. Its frames, cut to what is drawn, are R² as big: the looks given it are
+// held to HD_W of their frames (counted as made: keepFrame, dropFrame), first come first given, kept for the war (a look's
+// key carries its R: '#R3'); none short of memory, at 화질 보통, nor where the hunt was too slow for the larger canvas
+// (A.hdOk). A look not given it is made as before.
+const HD_W = 96e6, HD_W_EST = 9600; // (HD_W_EST: a frame's drawn box at R 1, bytes, before its frames are made)
+const hdGiven = new Map(); // base look key -> R (화질 3차)
+let hdWBytes = 0;
+function hdSuffix(H, yv2, base) {
+  if (hdGiven.has(base)) { const R = hdGiven.get(base); return R > 1 ? '#R' + R : ''; }
+  let R = 1;
+  if (A.hdOk && A.hdOk() && Object.entries(yv2).some(([kind, v]) => H.layers[kind] && H.layers[kind][v] && H.layers[kind][v].hd)) {
+    const r = Math.min(3, Math.round(A.Z()));
+    let est = 0;
+    for (const [b, gr] of hdGiven) if (gr > 1) est += hdLookEst(b, gr);
+    if (r > 1 && Math.max(est, hdWBytes) + lookFrames(H).length * HD_W_EST * r * r <= HD_W) R = r;
+  }
+  hdGiven.set(base, R);
+  return R > 1 ? '#R' + R : '';
+}
+const hdEstOf = new Map();
+function hdLookEst(base, R) {
+  let n = hdEstOf.get(base);
+  if (n === undefined) { const H = A.M().yhero2[base.match(/^[a-z_]+/)[0]]; n = H ? lookFrames(H).length : 80; hdEstOf.set(base, n); }
+  return n * HD_W_EST * R * R;
+}
+/** A look's R by its key ('#R3': heroLookR's for the fighters), 1 without. */
+const lookR = key => { const i = key ? key.lastIndexOf('#R') : -1; return i < 0 ? 1 : +key.slice(i + 2) || 1; };
+/** A layer's meta for a look at R: its twice-the-pixels sheet's where it has one (the same object game.js heroLookParts keeps). */
+const hdMeta = (meta, R) => (R > 1 && meta && meta.hd ? meta.hdMeta || (meta.hdMeta = { ...meta, file: meta.hd.file, cols: meta.hd.cols, cell: meta.hd.cell, foot: meta.hd.foot, hd: meta.hd.n }) : meta);
 function lookFrames(H) {
   const out = [];
   for (const order of ['idle', 'walk', 'atk', 'cast', 'dead'])
@@ -13281,6 +13326,7 @@ function sheetBitmap(path) {
 /** The looks of the war's fighters made ahead (warmLooks), nearest the hero first. */
 function warmLooks(W) {
   const G = A.G(), seen = new Map();
+  hdGiven.clear(); // (화질 3차: given again for this war, at this canvas)
   for (const b of W.mhWatch ? W.bodies.concat(W.mhWatch) : W.bodies) {
     if (!b.cls) continue;
     const L = lookOf(b.cls, b.gear);
@@ -13316,7 +13362,7 @@ function wantLook(L) {
 async function runWarm() {
   warmRunning = true;
   const gen = warmGen, G = A.G();
-  const paths = L => Object.entries(L.yv2).map(([kind, v]) => [kind, L.H.layers[kind] && L.H.layers[kind][v]]).filter(x => x[1]).map(([kind, meta]) => [kind, 'yhero2/' + meta.file]);
+  const paths = L => Object.entries(L.yv2).map(([kind, v]) => [kind, hdMeta(L.H.layers[kind] && L.H.layers[kind][v], lookR(L.yvKey))]).filter(x => x[1]).map(([kind, meta]) => [kind, 'yhero2/' + meta.file]);
   const bms = new Map();
   const want = L => { for (const [, p] of paths(L)) if (!bms.has(p)) bms.set(p, sheetBitmap(p)); };
   // (one look's sheets at a time, and only those the next look draws from kept on: a sheet a later
@@ -13379,9 +13425,9 @@ function composeFrame(H, b, a, f, mirror, force, src) {
   // In play (not a one-off picture: a portrait, the result's hero): its look queued to be made.
   if (!force && !src) { wantLook({ cls: b.cls, yv2: b.yv2, yvKey: b.yvKey, H }); return null; }
   const t0 = nowMs();
-  const sheets = {};
+  const sheets = {}, R = lookR(b.yvKey);
   for (const [kind, v] of Object.entries(b.yv2)) {
-    const meta = H.layers[kind] && H.layers[kind][v];
+    const meta = hdMeta(H.layers[kind] && H.layers[kind][v], R);
     if (!meta) continue;
     let im = src && src[kind];
     if (!im) {
@@ -13395,8 +13441,10 @@ function composeFrame(H, b, a, f, mirror, force, src) {
   }
   // The class's cell, grown where a 코디 reaches past it (costume.js).
   const box = frameBox(H, Object.values(sheets).map(s => s.meta)), { cw, ch, fx, fy } = box;
-  const cv = composeCanvas(cw, ch);
+  const cv = composeCanvas(cw * R, ch * R);
   const g = cv.getContext('2d', { willReadFrequently: true });
+  // (화질 3차: at R canvas pixels a game pixel, every pixel whole — drawLayers smooths only a sheet drawn off its own pixels)
+  if (R > 1) { g.scale(R, R); g.imageSmoothingEnabled = false; box.R = R; }
   // The shadow under the feet, in the same picture.
   g.fillStyle = 'rgba(0,0,0,0.3)';
   g.beginPath();
@@ -13404,7 +13452,8 @@ function composeFrame(H, b, a, f, mirror, force, src) {
   g.fill();
   if (mirror) { g.translate(cw, 0); g.scale(-1, 1); }
   drawLayers(g, H, sheets, a, f, box);
-  c = keepFrame(k, cv, { box: coverKey(H, a, f, sheets), mirror, defer: src ? warmDefer : null });
+  if (R > 1) g.imageSmoothingEnabled = true;
+  c = keepFrame(k, cv, { box: coverKey(H, a, f, sheets) + (R > 1 ? '#R' + R : ''), mirror, defer: src ? warmDefer : null, R });
   c.m = mirror;
   c.box = box;
   composeMs += nowMs() - t0;
@@ -13441,6 +13490,7 @@ function drawFighter(b, x, y, pose, alpha, noDraw = false) {
     b.yv2 = aiVariants(b.cls, b.gear || {});
     if (!b.yv2) return false;
     b.yvKey = b.cls.id + JSON.stringify(b.yv2);
+    b.yvKey += hdSuffix(H, b.yv2, b.yvKey); // (화질 3차)
   }
   const fdx = b.fdx || 0, fdy = b.fdy === undefined ? 1 : b.fdy;
   const dir = fdx ? 'side' : fdy < 0 ? 'up' : 'down';

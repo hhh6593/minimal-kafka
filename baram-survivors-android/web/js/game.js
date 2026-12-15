@@ -29235,7 +29235,7 @@ function whoPortrait(cv, a, tries = 0) {
   const x = cv.width / 2, y = cv.height - 8;
   g.fillStyle = 'rgba(0,0,0,0.3)';
   g.beginPath(); g.ellipse(x, y - 1, 10, 3.5, 0, 0, Math.PI * 2); g.fill();
-  g.drawImage(pic, Math.round(x - L.box.fx), Math.round(y - L.box.fy), L.box.cw, L.box.ch);
+  lookBlit(g, L, pic, Math.round(x - L.box.fx), Math.round(y - L.box.fy));
 }
 let whoShown = null;
 /** A kit's piece's rank without its 단련 (openWho: 영웅 이상만 +n이 셈에 들었음). */
@@ -29859,10 +29859,59 @@ function heroLookParts(H, want, R = 1) {
  *  Z (2 or 3) at 화질 높음 where a piece it wears has a sheet of twice the original's pixels (meta.hd: the style room's renders kept
  *  at twice the detail of 연's scale), else 1. The hero's own only (the passers-by, the party and the cards as before: their
  *  frames, Z² as big, would be many). Not with a weapon's dress (dressFrame reads its cells at 1). */
-function heroLookR(H, want, mine, dz) {
-  if (!mine || dz || !gfxAt || Z < 2 || window.__noHd) return 1;
-  for (const [kind, v] of Object.entries(want)) { const m = H.layers[kind] && H.layers[kind][v]; if (m && m.hd) return Math.min(3, Math.round(Z)); }
-  return 1;
+function heroLookR(H, want, mine, dz, field = false, cur = 1) {
+  if (dz || !gfxAt || Z < 2 || window.__noHd) return 1;
+  // (화질 3차 2026-12-15: the others on the field too — the companions, the town's walkers and actors (drawYhero2: field) —,
+  //  while their frames fit HD_OTHERS: a look given it keeps it (cur); a new one only while the device has room (gfxRoom)
+  //  and the budget is not spent; short of memory, none. The cards and pictures made of a look stay at 1.)
+  if (!mine && (!field || window.__noHdOthers || memLow())) return 1;
+  let hd = false;
+  for (const [kind, v] of Object.entries(want)) { const m = H.layers[kind] && H.layers[kind][v]; if (m && m.hd) { hd = true; break; } }
+  if (!hd) return 1;
+  const R = Math.min(3, Math.round(Z));
+  if (mine || cur === R) return R;
+  return hdOthersRoom(R) ? R : 1;
+}
+// The others' looks at R > 1 (heroLookR) held to this many bytes of frames: a look's frames, cut to what is drawn (lookCrop),
+// are some 2 to 6 MB at R 3 (measured: a look of 40 frames uncut was 28 MB). Reckoned once a frame at most.
+const HD_OTHERS = 96e6, HD_LOOK_EST = 0.5e6; // (HD_LOOK_EST: a look's cut frames at R 1, before they are made)
+let hdOthersAt = -1, hdOthersBytes = 0;
+function hdOthersRoom(R) {
+  if (gfxRoom() <= 1) return false;
+  if (hdOthersAt !== bitmapClock) {
+    hdOthersAt = bitmapClock;
+    hdOthersBytes = 0;
+    for (const L of heroLooks.values()) if ((L.R || 1) > 1 && !L.mine) hdOthersBytes += Math.max(L.bytes || 0, L.done ? 0 : HD_LOOK_EST * L.R * L.R);
+  }
+  if (hdOthersBytes + HD_LOOK_EST * R * R > HD_OTHERS) return false;
+  hdOthersBytes += HD_LOOK_EST * R * R; // (this frame's grant counted at once: a crowd seen at once is not all granted)
+  return true;
+}
+// (화질 3차) A look's frame at R > 1, cut to what is drawn (most of the cell is empty: its frames were nine times a plain one's
+// whole cell): its box in the frame's own pixels, by the picture (heroFrameMake). lookBlit draws it where the whole cell would be.
+const lookCrop = new WeakMap();
+/** A look's frame `pic` (or a copy of it as big: src, a tint) drawn with the cell's top left at (x, y), game px. */
+function lookBlit(g, S, pic, x, y, src = pic) {
+  const R = S.R || 1, cr = R > 1 ? lookCrop.get(pic) : null;
+  if (cr) g.drawImage(src, x + cr.x / R, y + cr.y / R, cr.w / R, cr.h / R);
+  else if (R > 1) g.drawImage(src, x, y, S.box.cw, S.box.ch);
+  else g.drawImage(src, x, y);
+}
+/** The drawn box of a canvas (alpha over 0), or null when nothing is drawn. */
+function alphaBox(c) {
+  const W = c.width, H = c.height;
+  let d;
+  try { d = new Uint32Array(c.getContext('2d').getImageData(0, 0, W, H).data.buffer); } catch (e) { return { x: 0, y: 0, w: W, h: H }; }
+  const AM = 0xff000000, rowEmpty = y => { for (let i = y * W, e = i + W; i < e; i++) if (d[i] & AM) return false; return true; };
+  let y0 = 0, y1 = H - 1, x0 = W, x1 = -1;
+  while (y0 < H && rowEmpty(y0)) y0++;
+  while (y1 > y0 && rowEmpty(y1)) y1--;
+  for (let y = y0; y <= y1; y++) {
+    const r = y * W;
+    for (let x = 0; x < x0; x++) if (d[r + x] & AM) { x0 = x; break; }
+    for (let x = W - 1; x > x1; x--) if (d[r + x] & AM) { x1 = x; break; }
+  }
+  return x1 >= x0 ? { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } : null;
 }
 /** The look's sheets as they are drawn (dressed, dyed), or null while its body or head is not in.
  *  L.ready once every layer is in (or missing for good). */
@@ -29901,6 +29950,7 @@ function heroLookSheets(L) {
     for (const pic of L.frames.values()) if (pic.close) pic.close();
     L.frames.clear();
     L.pts.clear();
+    L.bytes = 0;
   }
   L.box = frameBox(H, Object.values(sheets).map(x => x.meta));
   return sheets;
@@ -29910,13 +29960,21 @@ function heroFrameMake(L, sheets, a, f) {
   c.width = L.box.cw * R;
   c.height = L.box.ch * R;
   if (L.dz && sheets.weapon) L.pts.set(fk, dressFrame(c, L.H, sheets, a, f, L.box, L.dz));
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', R > 1 ? { willReadFrequently: true } : undefined);
   if (R > 1) { g.imageSmoothingEnabled = false; g.scale(R, R); L.box.R = R; } // (화질 2차: heroLookR)
   drawLayers(g, L.H, sheets, a, f, L.box);
   L.frames.set(fk, c);
+  // (화질 3차: at R > 1 its bitmap is cut to what is drawn, lookCrop; the whole cell meanwhile)
+  const cut = R > 1 && window.createImageBitmap ? alphaBox(c) : null;
+  L.bytes = (L.bytes || 0) + (cut ? cut.w * cut.h : c.width * c.height) * 4;
   // (the canvas emptied once its bitmap is made: some two thousand of them left to the collector in
   // the dress room's try-ons were a few hundred MB before it ran)
-  if (window.createImageBitmap) createImageBitmap(c).then(bm => { if (L.frames.get(fk) === c) L.frames.set(fk, bm); else bm.close(); c.width = c.height = 0; }).catch(() => {});
+  if (window.createImageBitmap) {
+    (cut ? createImageBitmap(c, cut.x, cut.y, cut.w, cut.h) : createImageBitmap(c)).then(bm => {
+      if (L.frames.get(fk) === c) { if (cut) lookCrop.set(bm, cut); L.frames.set(fk, bm); } else bm.close();
+      c.width = c.height = 0;
+    }).catch(() => {});
+  }
   return c;
 }
 function heroLookDrop(key) {
@@ -29968,7 +30026,7 @@ function heroLooksRelease(cls, gear) {
   classicSheets.clear();
 }
 /** The look a body wears now (made when first seen). */
-function heroLookOf(cls, H, gear, b, want) {
+function heroLookOf(cls, H, gear, b, want, field = false, cur = 1) {
   // An abyss weapon worn: its layers dressed in black, blood and fire (by its rarity).
   let dz = !window.__noDress && gear && gear.weaponSp && SPECIAL[gear.weaponSp] && SPECIAL[gear.weaponSp].dress;
   // (용무기 백 of a class with no GM 백: its own 제구 in the pearl dress)
@@ -29990,7 +30048,7 @@ function heroLookOf(cls, H, gear, b, want) {
   }
   // (The worn looks' part of the key made once per look, not each frame: the town's walkers too.)
   if (b.yvKeyOf !== want || b.yvKeyCls !== cls.id) { b.yvKeyOf = want; b.yvKeyCls = cls.id; b.yvKey = cls.id + JSON.stringify(want); }
-  const cl = dz ? classicOf(cls, gear) : null, R = heroLookR(H, want, !!(b.hero || b === T), dz);
+  const cl = dz ? classicOf(cls, gear) : null, R = heroLookR(H, want, !!(b.hero || b === T), dz, field, cur);
   const key = b.yvKey + (R > 1 ? '|R' + R : '') + (dz ? '|d' + dz.tint + (dz.pal || '') + (cl ? '|' + cl : '') : '')
     + (gear && gear.armorSp && SPECIAL[gear.armorSp] && SPECIAL[gear.armorSp].dress ? '|a' + gear.armorSp + (gear.cos && gear.cos.armor && gear.cos.armor !== 'hide' ? 'c' : '') : '')
     + spTintKey(cls, gear);
@@ -30008,9 +30066,11 @@ function drawYhero2(cls, gear, b, x, y, pose, alpha) {
   const H = M.yhero2 && M.yhero2[cls.id];
   if (!H) return false;
   let L = b.yvLook;
-  if (!L || L.gone || b.yvGear !== gear || b.yvCos !== costumeVersion() || b.yvCls !== cls.id || (L.R || 1) !== heroLookR(H, L.want, !!(b.hero || b === T), L.dz)) {
+  const mine = !!(b.hero || b === T);
+  if (!L || L.gone || b.yvGear !== gear || b.yvCos !== costumeVersion() || b.yvCls !== cls.id || (L.R || 1) !== heroLookR(H, L.want, mine, L.dz, true, L.R || 1)) {
+    const same = L && !L.gone && b.yvGear === gear && b.yvCos === costumeVersion() && b.yvCls === cls.id;
     const want = (b.yvGear = gear, b.yvCos = costumeVersion(), b.yvCls = cls.id, b.yv = yGearVariants(cls, gear || {}));
-    L = b.yvLook = heroLookOf(cls, H, gear, b, want);
+    L = b.yvLook = heroLookOf(cls, H, gear, b, want, true, same ? L.R || 1 : 1);
   }
   L.used = bitmapClock;
   if (b.hero || b === T) L.mine = true;
@@ -30055,13 +30115,13 @@ function drawYhero2(cls, gear, b, x, y, pose, alpha) {
   ctx.globalAlpha = alpha;
   ctx.translate(Math.round(x), Math.round(y));
   if (mirror) ctx.scale(-1, 1);
-  if ((S.R || 1) > 1) ctx.drawImage(pic, -fx, -fy, S.box.cw, S.box.ch); // (화질 2차: a look made at R pixels a game pixel)
-  else ctx.drawImage(pic, -fx, -fy);
+  lookBlit(ctx, S, pic, -fx, -fy); // (화질 2차·3차: a look made at R pixels a game pixel, cut to what is drawn)
   if (S.dz) drawBladeFlames(S.pts.get(fk), -fx, -fy, S.dz);
   // Struck (피격 연출): the hero and its companions a blink of red, a foe's fighter of white.
   if (b.flash > 0 && name !== 'dead') {
     ctx.globalAlpha = alpha * Math.min(1, b.flash / 0.12) * STRUCK.tint * (settings.calmFx ? 0.5 : 1);
-    ctx.drawImage(struckTint(pic, b.team > 0 ? '#ffffff' : '#ff3a24'), -fx, -fy);
+    // (화질 3차: drawn as its frame is — at R > 1 it was drawn R times too large)
+    lookBlit(ctx, S, pic, -fx, -fy, struckTint(pic, b.team > 0 ? '#ffffff' : '#ff3a24'));
   }
   ctx.restore();
   if (b.spfx || b.atfx) drawMotionFx(ctx, b, cls.id, b.yv, name, dir, mirror, x, y, 1, alpha);
@@ -33676,6 +33736,7 @@ window.__showSelect = () => showScreen('select');
 window.__memOpen = [() => openEquipWindow(), () => $('#open-codex').onclick(), () => openCraft(), () => openForge(), () => openTrade('shop'), () => openTrade('inn'),
   () => openQuests(), () => openPartyPick(), () => openCards(), () => buildTree(chosenClass)];
 window.__images = () => images; // test: the loaded pictures
+window.__M = () => M; // test: the manifest (화질 3차: a piece given a second sheet, to try the looks at R)
 // test: what is held in memory, in MB decoded (pictures by folder, the bitmaps made of them, the heroes' looks and sheets, the made copies, the sounds)
 window.__mem = () => {
   const mb = (w, h) => (w || 0) * (h || 0) * 4 / 1048576, of = v => (v ? mb(v.naturalWidth || v.width, v.naturalHeight || v.height) : 0), r1 = x => Math.round(x * 10) / 10;
@@ -33693,6 +33754,9 @@ window.__mem = () => {
     bitmaps: [bitmapsLive.size, r1(bitmapBytes / 1048576)],
     layers: [layerBms.size, sum(layerBms, e => of(e.bm))],
     looks: [heroLooks.size, frames, r1(frameMb), heroLoading],
+    // (화질 3차: the looks at R > 1 — [count, the others' of them, their frames' MB as cut], the big monsters' copies, crispPic)
+    hdLooks: (() => { let n = 0, o = 0, b = 0; for (const L of heroLooks.values()) if ((L.R || 1) > 1) { n++; if (!L.mine) o++; b += L.bytes || 0; } return [n, o, r1(b / 1048576)]; })(),
+    crisp: [crispPics.size, r1(crispBytes / 1048576)],
     dress: [dressSheets.size, sum(dressSheets)], classic: [classicSheets.size, sum(classicSheets)],
     tint: [tintN, r1(tintMb)], white: [whiteCache.size, sum(whiteCache)], whiteFrames: whiteFrames.size, shadow: shadowCache.size,
     text: textPics.size + textPicsOld.size, icons: Object.keys(iconCache).length, lookPics: lookPics.size,
@@ -33960,7 +34024,7 @@ const War = initWar({
   progress: () => progress, best: () => best, audio: () => audio, chosenClass: () => chosenClass, setChosenClass: c => { chosenClass = c; },
   saveProgress: () => saveJson('bs_progress', progress),
   ctx, canvas, images, pic, occ, crowd, CLASSES, SKILLS, FX, SHOT_FX, MATS, GYEOK, SPECIAL, GEAR, plainList,
-  place, step, advance, free, towards, faceTo, tickStatus, addFx, fxOn, fxOnArea, fxSquare, fxBudget, gfxRoom, floatText, say, banner, outline, bar, drawBubble, drawGroundCached, boxOf,
+  place, step, advance, free, towards, faceTo, tickStatus, addFx, fxOn, fxOnArea, fxSquare, fxBudget, gfxRoom, hdOk: () => gfxAt && Z >= 2 && !memLow() && !gfxWatch.huntLow && !window.__noHd && !window.__noHdOthers, floatText, say, banner, outline, bar, drawBubble, drawGroundCached, boxOf,
   drawYhero2, drawYhero, yGearVariants, drawYunit, yunit, yunitAnim, tinted, fxWarm, shownNum, tidyNum, tidyHit, tidyNums, addShot, later, hurtPlayer, heroStatus, heal, gainXp, xpFor,
   heroBuffK, heroWarK, applyBuild, raidStart, startFxIds, startRun, showScreen, enterTown, savedGear, mhsDuel: MhS.MhsDuel, muhanKo, muhanDown: (run, by) => muhanDied(run, by), muhanBack, muhanPick, muhanAiKo, wear, bagPieces, gyeokText, loadImage, promo: id => promoOf(id),
   SINSU_GATE, specialName, raidName: id => (RAIDS.find(r => r.id === id) || { name: id }).name,
