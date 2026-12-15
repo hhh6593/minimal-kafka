@@ -1604,8 +1604,10 @@ function updateWar(dt) {
   tacTick(W, dt);
   ghostsFeed(W, G.t);
   // Budgets for a field of fifty: numbers (each is several glyph pictures) and effects.
-  if (G.texts.length > 30) G.texts.splice(0, G.texts.length - 30);
-  if (G.fxs.length > 45) G.fxs.splice(0, G.fxs.length - 45);
+  // (화질 3차: roomFx() — as many again and half while the device keeps up)
+  const nT = roomFx(30), nF = roomFx(45);
+  if (G.texts.length > nT) G.texts.splice(0, G.texts.length - nT);
+  if (G.fxs.length > nF) G.fxs.splice(0, G.fxs.length - nF);
   if (window.__dbgWar && window.__dbgWar.notext) G.texts.length = 0;
   if (window.__dbgWar && window.__dbgWar.nofx) G.fxs.length = 0;
   if (window.__wallCheck) wallCheck(W);
@@ -3090,9 +3092,13 @@ const AI_FOE_ALPHA = 0.85;
 function aiAlpha(team) { const v = A.settings().aiFxAlpha, a = typeof v === 'number' && v > 0 && v <= 1 ? v : AI_ALPHA; const W = A.G() && A.G().war; if (W && W.raid) return a * RAID_AI_ALPHA; return team !== undefined && team !== 0 ? Math.max(a, AI_FOE_ALPHA) : a; }
 /** An AI picture's options (what is not a skill's: a kill's mark, a stage's): its scale and the see-through. */
 const aiO = (scale, o) => ({ scale, alpha: aiAlpha(), ...o });
-function fxOk(big) { const r = A.G().war && A.G().war.raid ? 1 : 0; return !(window.__dbgWar && window.__dbgWar.nofx) && (big ? A.fxBudget('warBig', AI_FX_BIG[r]) : A.fxBudget('war', AI_FX[r])); }
+// (화질 3차 2026-12-15, 사용자 폰 측정 "레이드 35명 그리기 2~4ms": the budgets set for a slowed phone, roomFx() times as many while
+// the device keeps up — game.js gfxRoom, measured as it plays, back to these the moment frames are missed. The raid's great
+// ones stay 5: that one is for the boss's telegraphs to read through, not for the frames.)
+const roomFx = n => Math.round(n * A.gfxRoom());
+function fxOk(big) { const r = A.G().war && A.G().war.raid ? 1 : 0; return !(window.__dbgWar && window.__dbgWar.nofx) && (big ? A.fxBudget('warBig', r ? AI_FX_BIG[r] : roomFx(AI_FX_BIG[r])) : A.fxBudget('war', roomFx(AI_FX[r]))); }
 /** A plain blow's spark (a budget of its own, so the skills' pictures show first). */
-function hitFxOk() { return !(window.__dbgWar && window.__dbgWar.nofx) && A.fxBudget('warHit', A.G().war && A.G().war.raid ? 3 : 4); }
+function hitFxOk() { return !(window.__dbgWar && window.__dbgWar.nofx) && A.fxBudget('warHit', roomFx(A.G().war && A.G().war.raid ? 3 : 4)); }
 // (2차 피드백: the skills cast together round the boss — 18 and 10 the 0.6 s before, the sparks among them.)
 // [war, raid]: a raid's thirty-five on one boss, all on the screen at once, fewer (measured at CPU x4).
 // (레이드 가독성: the great ones in a raid 8 → 5 a 0.6 s — measured, a raid's screen was a fifth to a third under the raiders'
@@ -3399,7 +3405,7 @@ function blitFlash(ctx, b, e, x, y, alpha) {
 function num(W, t, n, healing) {
   const G = A.G(), p = G.player;
   // Numbers for the fight round the hero only: a whole battlefield of them hid it and cost frames.
-  if (G.texts.length > 45 || !A.settings().numbers || Math.abs(t.x - p.x) > 200 || Math.abs(t.y - p.y) > 130) return;
+  if (G.texts.length > roomFx(45) || !A.settings().numbers || Math.abs(t.x - p.x) > 200 || Math.abs(t.y - p.y) > 130) return;
   // (4차 분석 #6) 피해는 짧은 단위로, 같은 대상에 잇단 타격은 한 숫자로, 한꺼번에 8개까지 (game.js tidyHit)
   if (!healing && A.tidyNums()) { A.tidyHit(t, n, false, true, t.y - (t.m ? t.m.h * (t.scale || 1) : 46) - 6); return; }
   t.numN = G.t - (t.numT || -9) < 0.7 ? ((t.numN || 0) + 1) % 5 : 0;
@@ -5585,7 +5591,7 @@ function castSkill(W, b, t, s) {
   // size and place, and what it strikes (a spread one: the first three struck in full, more sharing their blow).
   // (On a boss the pictures of a whole raid land on the same few tiles: a few at a time there, the
   // rest struck unseen with the caster's cue; drawn over each other they were most of a phone's frame.)
-  const seen = W.duel ? true : (onScreen(b) || onScreen(t)) && (t.kind !== 'boss' || A.fxBudget('aiBoss', 8)) && fxOk(s.kind === 'aoe'); // (대회 1:1: 상대의 기술은 늘 보인다)
+  const seen = W.duel ? true : (onScreen(b) || onScreen(t)) && (t.kind !== 'boss' || A.fxBudget('aiBoss', roomFx(8))) && fxOk(s.kind === 'aoe'); // (대회 1:1: 상대의 기술은 늘 보인다)
   const went = aiCast(W, b, s.id, { at: t, n, draw: seen, onHit: (e, k) => { if (k === 3 && !W.raid && Math.random() < 0.5) { scatterFrom(W, t, s.r); burstAt(W, t); } } });
   if (!went) return false;
   tally(b, s.kind);
@@ -15412,8 +15418,9 @@ function updateMuhan(dt) {
   ghostsFeed(W, G.t);
   // (eight fighters and the watchers: the numbers and pictures held a little lower than six fighters had them, 30 and 45,
   // so a burst of the hero's spells on a crowd costs a phone's frame no more than before)
-  if (G.texts.length > 22) G.texts.splice(0, G.texts.length - 22);
-  if (G.fxs.length > 36) G.fxs.splice(0, G.fxs.length - 36);
+  const nT = roomFx(22), nF = roomFx(36); // (화질 3차: roomFx())
+  if (G.texts.length > nT) G.texts.splice(0, G.texts.length - nT);
+  if (G.fxs.length > nF) G.fxs.splice(0, G.fxs.length - nF);
 }
 
 /** The room's stories, once a second: a close duel cheered, a pair teaming up for a while and one then turning on the other. */

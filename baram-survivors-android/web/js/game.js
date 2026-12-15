@@ -76,7 +76,10 @@ const ctx = GLR.attach(canvas);
 const bitmapOf = new WeakMap(), bitmapsLive = new Set();
 // (test: ?bm=<MB> sets the budget, ?bmraw draws a picture from its <img> while its bitmap is made, as before)
 const BM_Q = new URLSearchParams(location.search);
-const BITMAP_BUDGET = BM_Q.has('bm') ? +BM_Q.get('bm') * 1e6 : 48e6, BITMAP_MAX = BM_Q.has('bmmax') ? +BM_Q.get('bmmax') * 1e6 : 16e6, BITMAP_RAW = BM_Q.has('bmraw');
+// (화질 3차 2026-12-15: 48 → 96 MB. Measured at the user's screen size the bitmaps here are 4 to 5 MB in a hunt, a raid of 35
+// and a war — most pictures come as bitmaps of their own, loadImage — so the budget was never what held them; doubled so a
+// long session's sheets are not let go and decoded again before it is. Short of memory it is halved as ever: bmBudget.)
+const BITMAP_BUDGET = BM_Q.has('bm') ? +BM_Q.get('bm') * 1e6 : 96e6, BITMAP_MAX = BM_Q.has('bmmax') ? +BM_Q.get('bmmax') * 1e6 : 16e6, BITMAP_RAW = BM_Q.has('bmraw');
 const rawDrawImage = ctx.drawImage;
 let bitmapClock = 0, bitmapBytes = 0;
 // (성능 점검 2 2026-11-28) The phone short of memory (MainActivity.onTrimMemory → window.__appTrim): for two minutes the
@@ -604,7 +607,10 @@ function fxLoad(src) {
 // class's spells at its start (245 MB), keeps what it draws.
 // (성능 점검 2 2026-11-28: 96 → 112 MB — a siege held 91 MB of effects, at the budget, and let go and fetched again some
 // fifteen sheets in fifty seconds. What is loaded ahead stays under the old three fifths of 96 MB: FX_ROOM.)
-const FX_BUDGET = 112e6, FX_ROOM = 96e6 * 0.6;
+// (화질 3차 2026-12-15: 112 → 160 MB. A raid of 35 held 90 MB of effects at the user's screen size, a war's every class more:
+// the budget let sheets go to fetch and decode them again (a stutter each) on a phone with memory to spare. What is loaded
+// ahead stays FX_ROOM; short of memory it is halved as ever, fxBudgetNow.)
+const FX_BUDGET = 160e6, FX_ROOM = 96e6 * 0.6;
 const fxBudgetNow = () => (memLow() ? FX_BUDGET / 2 : FX_BUDGET);
 function fxTrim() {
   const FX_BUDGET = fxBudgetNow();
@@ -8027,10 +8033,19 @@ function frame(now) {
   frame.last = now;
   // (the share of late frames lately, about the last second and a half: the 필살기's grand layers
   // shrink to what the device keeps up with — ultGrand)
-  frame.late = (frame.late || 0) * 0.98 + (dt > 0.02 ? 0.02 : 0);
+  // (화질 3차 2026-12-15, 사용자 폰 측정 "레이드 35명 58fps, 그리기 2ms": a frame over 20 ms was counted late — a 60 Hz screen's
+  // frames come at 16.7 ms give or take, and one in twenty at 33 ms is a frame missed now and then, not a slow device: the
+  // grand layers were halved on a phone with room to spare. Now late is a beat missed: a frame half again as long as the
+  // screen's own beat (frame.beat, the shortest frame of the last two to four seconds: 16.7 ms at 60 Hz, 8.3 at 120, 33 on a
+  // screen held to 30).)
+  if (dt > 0.002) {
+    frame.bMin = Math.min(frame.bMin || 1, dt);
+    if ((frame.bT = (frame.bT || 0) + dt) >= 2) { frame.beat = Math.min(frame.bMin, frame.bPrev || 1); frame.bPrev = frame.bMin; frame.bMin = 1; frame.bT = 0; }
+  }
+  frame.late = (frame.late || 0) * 0.98 + (dt > (frame.beat || 0.0167) * 1.5 + 0.003 ? 0.02 : 0);
   // The 속도 key: x2 on any ground, x3 on one already conquered (farming goes quicker).
   const fast = huntSpeed();
-  const pf = settings.perfShow ? performance.now() : 0;
+  const pf = performance.now();
   for (let i = 0; i < TEST_SPEED * fast; i++) {
     if (!G || G.paused || G.choosing || G.over) continue;
     if (G.hitstop > 0) G.hitstop -= dt;
@@ -8040,15 +8055,48 @@ function frame(now) {
     } else update(dt);
   }
   if (T && !G && !$('#town').hidden) { updateTown(dt); if (T.area !== MUHAN_HALL) Social.socialTick(dt, 'town'); }
-  const pu = pf ? performance.now() : 0;
+  const pu = performance.now();
   GLR.begin();
   render(now / 1000);
   GLR.end();
-  if (pf) perfShow(dt, pu - pf, performance.now() - pu);
+  const pe = performance.now();
+  if (settings.perfShow) perfShow(dt, pu - pf, pe - pu);
+  // (화질 3차: the game's own work a frame — reckoning and drawing —, averaged over about a second: gfxRoom)
+  frame.work = (frame.work || 0) * 0.97 + Math.min(100, pe - pf) * 0.03;
+  gfxRoomTick(dt);
   gfxWatch(now, dt);
   syncUlt();
   requestAnimationFrame(frame);
 }
+
+/**
+ * 화질 3차 (2026-12-15, 사용자 폰 측정: 레이드 35명에 계산 0.5ms, 그리기 2~4ms, 60fps): the limits set "so a phone does not lag" —
+ * how many of the crowd's pictures and numbers are drawn, the 필살기's layers — cost the look on a phone with room to spare.
+ * They are now as large as the device keeps up with, measured as it plays: gfxRoom() is ROOM_HI (the limits half again as
+ * large) while frames come on the beat and the game's own work a frame is light, 1 (the limits as before) once frames are
+ * missed (frame.late, a beat missed in more than one frame in twelve) or the work grows heavy (over 10 ms a frame), and back
+ * up only once it is well clear again (late under one in twenty-five and work under 7 ms, two seconds on end). Short of
+ * memory (memLow) it is 1. (test: window.__gfxRoom fixes it)
+ */
+const ROOM_HI = 1.5;
+let gfxRoomK = 1, gfxRoomOk = 0;
+function gfxRoomTick(dt) {
+  if (!(dt > 0) || document.hidden) return;
+  const late = frame.late || 0, work = frame.work || 0;
+  if (gfxRoomK > 1) {
+    if (late > 0.08 || work > 10) { gfxRoomK = 1; gfxRoomOk = 0; }
+  } else if (late < 0.04 && work < 7) {
+    gfxRoomOk += dt;
+    if (gfxRoomOk >= 2) gfxRoomK = ROOM_HI;
+  } else gfxRoomOk = 0;
+}
+function gfxRoom() {
+  if (window.__gfxRoom !== undefined) return window.__gfxRoom;
+  return memLow() ? 1 : gfxRoomK;
+}
+/** A limit set for a phone's sake (n), as large as the device has room for now (gfxRoom): never under n. */
+const roomy = n => Math.round(n * gfxRoom());
+window.__room = () => ({ room: gfxRoom(), late: +(frame.late || 0).toFixed(3), work: +(frame.work || 0).toFixed(2), beat: +((frame.beat || 0) * 1000).toFixed(1) }); // test
 
 /** 프레임 시간 표시 (settings.perfShow, 2026-12-15, 사용자 "원작은 높은 화질에도 렉이 없는데 뭐가 문제인가"): the phone's own
  *  numbers, a second's average, in the screen's top-left corner: frames a second, a frame's whole time, the game's
@@ -12804,6 +12852,8 @@ function meleeMark(e, look, crit) {
 const FX_LOW = new Set(['hit', 'slash', 'kill', 'shock', 'streak', 'mob', 'proc', 'gyway', 'pet', 'stword']);
 function fxBudget(kind, n) {
   if (G.speedPick > 1 && FX_LOW.has(kind)) { const sp = huntSpeed(); if (sp > 1) n = Math.max(1, Math.floor(n / sp)); }
+  // (화질 3차: the small flourishes' limits were a slowed phone's: as many as the device has room for, gfxRoom)
+  else if (FX_LOW.has(kind)) n = roomy(n);
   const b = (G.fxBudget = G.fxBudget || {});
   const live = (b[kind] || []).filter(t => t > G.t);
   if (live.length >= n) { b[kind] = live; return false; }
@@ -18606,7 +18656,7 @@ function ultPic(id, x, y, o = {}) {
 }
 function ultHitPic(t, e, delay) {
   // (eighteen at most a cast: a full screen of eighty struck each wearing it slowed a phone)
-  if (!t.hit || !M.fx[t.hit] || (G.ultHits = (G.ultHits || 0) + 1) > 18) return;
+  if (!t.hit || !M.fx[t.hit] || (G.ultHits = (G.ultHits || 0) + 1) > roomy(18)) return; // (화질 3차: roomy)
   fxOn(t.hit, e, { delay, scale: t.hitScale || 1.1 });
 }
 function ultAfter(t, x, y, delay = 0) {
@@ -18903,7 +18953,8 @@ function ultLayer(id, want, tag, x, y, o = {}) {
   if (!id || !M.fx[id] || G.fxs.length > 240) return 0;
   // (one to come is laid when its time comes, and left out, more often the later the frames are by then)
   if (o.delay > 0) { later(o.delay, () => ultLayer(id, want, tag, x, y, { ...o, delay: 0, thin: true })); return 1; }
-  if (o.thin && (frame.late || 0) > 0.1 && Math.random() < Math.min(0.85, frame.late * 3)) return 0;
+  // (화질 3차: late is now a beat missed, not any frame over 20 ms — frame(); thinned once one frame in eight misses it)
+  if (o.thin && (frame.late || 0) > 0.12 && Math.random() < Math.min(0.85, frame.late * 2.5)) return 0;
   const f = M.fx[id], now = Math.max(f.w, f.h) * (f.k || 1);
   // (larger than wanted, a screen picture as an echo: drawn smaller under a name of its own — under
   // its own name it counted against the technique's own picture in addFx's few-of-one limit)
@@ -18923,7 +18974,10 @@ function ultGrand(t, bi) {
   const p = G.player, calm = settings.calmFx, light = G.war || G.stage.raid;
   // A device already late on frames (a slowed phone in a thick hunt) gets fewer of the layers: the echoes
   // thinned to a half or a third, the last rings left out — each band still above the one before.
-  const late = frame.late || 0, q = late > 0.2 ? 0.34 : late > 0.06 ? 0.5 : 1;
+  // (화질 3차 2026-12-15: late counted every frame over 20 ms, so a 60 Hz phone at 58 fps — one frame in twenty a beat late —
+  // was halved at 0.06. Now late is a beat missed (frame()): halved when one frame in eight misses it (about 53 fps and
+  // under), a third when more than one in four does.)
+  const late = frame.late || 0, q = late > 0.25 ? 0.34 : late > 0.12 ? 0.5 : 1;
   G.darkUntil = Math.max(G.darkUntil || 0, G.t + (t.dark || g.dark));
   G.shake = Math.max(G.shake, g.shake);
   if (!bi) return;
@@ -33796,7 +33850,7 @@ const War = initWar({
   progress: () => progress, best: () => best, audio: () => audio, chosenClass: () => chosenClass, setChosenClass: c => { chosenClass = c; },
   saveProgress: () => saveJson('bs_progress', progress),
   ctx, canvas, images, pic, occ, crowd, CLASSES, SKILLS, FX, SHOT_FX, MATS, GYEOK, SPECIAL, GEAR, plainList,
-  place, step, advance, free, towards, faceTo, tickStatus, addFx, fxOn, fxOnArea, fxSquare, fxBudget, floatText, say, banner, outline, bar, drawBubble, drawGroundCached, boxOf,
+  place, step, advance, free, towards, faceTo, tickStatus, addFx, fxOn, fxOnArea, fxSquare, fxBudget, gfxRoom, floatText, say, banner, outline, bar, drawBubble, drawGroundCached, boxOf,
   drawYhero2, drawYhero, yGearVariants, drawYunit, yunit, yunitAnim, tinted, fxWarm, shownNum, tidyNum, tidyHit, tidyNums, addShot, later, hurtPlayer, heroStatus, heal, gainXp, xpFor,
   heroBuffK, heroWarK, applyBuild, raidStart, startFxIds, startRun, showScreen, enterTown, savedGear, mhsDuel: MhS.MhsDuel, muhanKo, muhanDown: (run, by) => muhanDied(run, by), muhanBack, muhanPick, muhanAiKo, wear, bagPieces, gyeokText, loadImage, promo: id => promoOf(id),
   SINSU_GATE, specialName, raidName: id => (RAIDS.find(r => r.id === id) || { name: id }).name,
