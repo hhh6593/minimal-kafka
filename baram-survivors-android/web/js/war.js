@@ -1,6 +1,7 @@
 import { hypot, clamp, rand as rnd, pick, shuffle, shuffled, compact, dayKey, meName, particle } from './util.js'; // 공통 도구 (util.js): 거리는 Math.hypot보다 빠름
 import { POSE_ANIM } from './pose.js';
 import { DUEL_BUILD, duelBuildOf } from './muhanrank.js'; // 대회 1:1의 세팅
+import { AI_MAX_CP, CAPE_CP_ALLOW } from './aispread.js'; // AI 전투력 분포의 한 곳: 직업의 꼭대기
 /** 대회 1:1은 양쪽 다 이만큼 오래 버틴다: 한 판이 15초 안팎에 끝나 세팅도 판정도 드러날 틈이 없었다. */
 const DUEL_LONG = 3;
 // 사신수 문파대항전: two guilds of twenty, a war for each 사신수 (청룡전 거점 점령, 백호전 대장전,
@@ -339,6 +340,18 @@ export function initWar(api) {
   // 무한장 (tests): into the fight room now (from anywhere), in or out of the fight, how it stands
   window.__muhanRoom = (cls, town) => startMuhan(typeof cls === 'number' ? A.CLASSES[cls] : cls || A.chosenClass() || A.CLASSES[0], { town });
   window.__muhanJoin = (on = true) => muhanJoin(on);
+  // test (AI 분포): the 전투력 of the fighters a field would draw — fieldPlan's targets, each worn as setPersona wears it (aiGear) —
+  // o: { heroCp, raid: RAID index (its 권장 and rung), jaeng, n: fields, size: a side }
+  window.__warDist = (o = {}) => {
+    const out = [], cl = A.CLASSES.filter(c => !c.hidden), R = o.raid !== undefined ? A.RAIDS && A.RAIDS[o.raid] : null;
+    for (let f = 0; f < (o.n || 10); f++) {
+      const W = { heroCp: o.heroCp || 50000, raid: !!R, jaeng: !!o.jaeng, raidCp: R ? RAID_CP(R.level) : 0, recCp: R && raidRecOn(R) ? raidRec(R) : 0, bodies: [] };
+      const plans = fieldPlan(W, R ? { 0: o.size || 30 } : { 0: o.size || 34, 1: o.size || 34 });
+      for (const t of Object.keys(plans)) for (const q of plans[t]) { const cls = pick(cl), kit = aiGear(W, cls, Math.min(aiMaxCp(cls), q.cp)); out.push({ cp: kit.cp, tier: tierByCp(kit.cp), team: +t, want: Math.round(q.cp) }); }
+      if (R) out.push({ crowdK: W.raidCrowdK });
+    }
+    return out;
+  };
   window.__muhanDuel = (cls, foe, name = '상대', label = '시험', o = {}) => startMuhan(typeof cls === 'number' ? A.CLASSES[cls] : cls, { duel: { foe, name, label, ...o } }); // test: a 1:1 of the tournament
   window.__muhanFight = () => { const W = A.G() && A.G().war; return W && W.muhan ? { joined: W.joined, run: { ...W.run }, dead: A.G().dead, hp: Math.round(A.G().player.hp), maxHp: Math.round(A.G().player.maxHp),
     hero: [A.G().player.tx, A.G().player.ty], heroCp: W.heroCp, refCp: W.refCp, roomCp: Math.round(W.roomCp), U: W.U, refHp: W.refHp, cutK: W.cutK || 1, watchers: W.mhWatch.filter(w => !w.out).length, stat: JSON.parse(JSON.stringify(W.mhStat)), heroDot: W.heroDot ? W.heroDot.kind : null,
@@ -4924,12 +4937,11 @@ function spellFx(id, lv) {
 //  그 옵션이 전투력을 8.14만까지 부풀렸다. 레이드 세트 ★ 0.25(사흉수 이후)·심연 고유 ★ 0.1도. __maxPower Lv60 11직업 측정값)
 // CAPE_CP_ALLOW: 망토 몫의 손잡이 — '화려한 망토' 작업이 망토를 더하면 그 꼭대기 망토의 전투력 몫(game.js __maxPower 전/후 차이)을 여기 넣는다.
 // 초절정의 꼭대기(peak.top)와 AI_MAX_CP가 함께 움직이고, 그 아래 급은 그대로.
-const CAPE_CP_ALLOW = 500; // (화려한 망토 병합 2026-11-29: __maxPower 77,182 → 77,464, +282; 전투력에 성능 곡선이 든 뒤 ×1.6 남짓 → 500)
+// (CAPE_CP_ALLOW and AI_MAX_CP's numbers now in aispread.js, the AI 분포's one place: muhanrank.js and game.js read them too)
 // (전체 난이도 재조정 2, 2026-11-29 — 사용자 "전투력 새 성능 반영": 전투력이 장비 성능 곡선(items.js GEAR_PERF)을 셈. __maxPower Lv60
 //  방패 직업 78,030 → 123,578, 방패 없는 직업 72,394 → 116,260(전사·주술사·무사 측정). 아래 급의 경계는 옛 눈금 그대로 적고 cpScale로 옮김.)
 // (게임성 분석 2026-12-09: 20등급·신화 뒤 __maxPower Lv60 방패 162,429, 방패 없는 직업 150,245 — 엔드 장비에도 맞수가 남게)
 // (10차 승급 2026-12-09에 168,100·155,600으로 올렸다가 2026-12-10 10차를 나중 콘텐츠로 미뤄 되돌림)
-const AI_MAX_CP = { shield: 161900 + CAPE_CP_ALLOW, other: 149700 + CAPE_CP_ALLOW };
 const aiMaxCp = cls => (cls && hasShield(cls.id || cls) ? AI_MAX_CP.shield : AI_MAX_CP.other) * rnd(0.97, 1);
 const AI_TIERS = {
   // (사용자 2026-12-07 "현경 화경 이런 무림의 체계 … 정파 기준 무림 세계관 등급으로"): 일곱 급을 정파 무림의 경지로, 아래부터
@@ -14849,7 +14861,9 @@ function muhanFighter(W, team, sq, at) {
   f.cpAsk = Math.round(cp); // (its match against the hero, for the 명예 without the roster: game.js muhanKo)
   // (대회: 위 라운드로 갈수록 올라온 강자, 그 자리에 맞는 바닥 W.duel.floor — 결승에서 반 토막 상대를 만나지 않게)
   const RK = W.duel && W.duel.kind === 'spar' ? SPAR_RK : MUHAN.relK; // (마을의 1:1 결투: 그 사람의 전투력 그대로, 저스펙부터 초고스펙까지)
-  const ratio = ratioOld || clamp(Math.max(cp / W.heroCp, (W.duel && W.duel.floor) || 0), RK[0], RK[1]);
+  // (대회 1:1: its strength by its measure as the duels were tuned — muhanrank.js mrDuelCp; the 전투력 shown its kit's)
+  const cpR = W.duel && W.duel.kind !== 'spar' && P && P.duelCp ? P.duelCp : cp;
+  const ratio = ratioOld || clamp(Math.max(cpR / W.heroCp, (W.duel && W.duel.floor) || 0), RK[0], RK[1]);
   f.pw = 1 + (Math.pow(ratio, CP_EXP) - 1) * 0.85;
   setPlay(W, f, style === 'brawl' || style === 'berserk' ? pick(['steady', 'aggro', 'charger', 'greedy']) : 'steady');
   f.style = null; f.timid = false; f.retreatK = style === 'berserk' ? 0.05 : 0; f.hide = null; f.leader = false; f.skill = Math.max(f.skill || 0.8, 0.8);

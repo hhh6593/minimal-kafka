@@ -7,15 +7,19 @@
 // fight room, game.js/war.js) move it too. Nothing here runs per frame.
 
 import { mulberry } from './util.js';
+import { AI_MAX_CP, spreadCp } from './aispread.js'; // AI 전투력 분포의 한 곳
 
 export const MR = {
   n: 100, seed: 0x6d75686e, hour: 3600e3, cap: 168, slot: 20 * 60e3,
   // 명예 by share of the roster: [share up to, from, to] (the top few 4200~5500: someone above the hero for a long time)
   spread: [[0.5, 1000, 2200], [0.78, 2200, 3200], [0.93, 3200, 4200], [1, 4200, 5500]],
-  // 전투력 by skill: cp0 at 1000, cp1 at 5500, × 0.92~1.08, never past cpMax (the server's ceiling, war.js AI_MAX_CP).
-  // (사용자 2026-12-07 "분포를 골고루 해서 12만 최대치까지 올리자 그래야 더 진짜 같지": log-linear 4500~8만 → linear 4500~12만:
-  //  the 1위 about 12만 as the war's best, the middle 4~6만, the newcomers still 5천~1만; cpV marks a board made or remade so)
-  cp0: 4500, cp1: 120000, cpMax: 121000, cpV: 2,
+  // 전투력 by skill: its share of the roster by skill (spread) → the server's even spread (aispread.js spreadCp), ± cpJit of a share.
+  // (사용자 2026-12-07 "분포를 골고루 해서 12만 최대치까지 올리자 그래야 더 진짜 같지": log-linear 4500~8만 → linear 4500~12만)
+  // (AI 분포 2026-12-15, 사용자 "장비를 최대치로 도달할 수 있는 수준으로 … 분포를 고르게": linear 4500~12만 by skill put half the roster
+  //  under 3.7만 (the skill's lower half is crowded) and its 1위 at 11.3만 — now even in 전투력 by the share, 5천 up to the full
+  //  endgame gear (the shield classes' 16.2만; the kit holds each class to its own, game.js muhanKit), the top 5% at it. cpV 3: remade so)
+  cpJit: 0.03, cpV: 3,
+  duelTuned: true, // (대회 1:1의 세기는 cpV 2의 눈금 그대로: mrDuelCp)
   rise: 8, quit: 1 / (24 * 45), gone: 7 * 24, drift: 0.35, skillMax: 6400,
   week: 7 * 24 * 3600e3,
   // 주간 순위 보상 (무한장 열쇠): [rank up to, keys]; past the last, MR.weekMin if the hero fought that week
@@ -67,7 +71,22 @@ export function styleFor(cls, rng) {
 
 export { mulberry }; // (util.js's: the same seeds give the same rolls; game.js·muhanreward·muhanseason import it from here)
 const hash01 = (a, b) => mulberry((a * 0x9e3779b1) ^ (b * 0x85ebca6b) ^ 0x1234567)();
-const cpOfSkill = (s, rng) => Math.round(Math.min(MR.cpMax, (MR.cp0 + (MR.cp1 - MR.cp0) * Math.max(0, Math.min(1, (s - 1000) / 4300))) * (0.92 + 0.16 * rng())) / 10) * 10;
+/** A skill's share of the roster (MR.spread read back: the bands' shares by their skill; past the top band, all of it). */
+function skillShare(s) {
+  let u0 = 0;
+  for (const [u, lo, hi] of MR.spread) { if (s <= hi) return u0 + (u - u0) * Math.max(0, (s - lo) / (hi - lo)); u0 = u; }
+  return 1;
+}
+const cpOfSkill = (s, rng) => Math.round(spreadCp(skillShare(s) + (rng() - 0.5) * 2 * MR.cpJit, AI_MAX_CP.shield) / 10) * 10;
+/** A player's measure in the 대회 1:1 (주말 토너먼트, 콜로세움, 지역 챔피언: war.js muhanFighter), its strength against the hero's: its
+ *  전투력 by the rule of cpV 2 (linear 4500~12만 by skill), on which those duels' floors and 실력 보정 were tuned — the 전투력 shown is the
+ *  even spread's now (AI 분포 2026-12-15), a player of high 명예 up to the full gear: against it a 9만 hero of 명예 4천 met 14만~15만 at the
+ *  1.8 ceiling where it met its own 9만 (the user's save), so the duels keep their tuned difficulty. */
+export function mrDuelCp(e) {
+  if (!MR.duelTuned) return 0; // (off: the duels by the 전투력 shown — harder for a hero of high 명예 under it)
+  const rng = mulberry((e.i * 2246822519) ^ 0x5bd1e995);
+  return Math.round(Math.min(121000, (4500 + 115500 * Math.max(0, Math.min(1, (e.s - 1000) / 4300))) * (0.92 + 0.16 * rng())) / 10) * 10;
+}
 /** A board made before MR.cpV: each player's 전투력 again by the rule now (from its own skill and id: the same each time). */
 export function mrFixCp(B) {
   if (!B || B.cpV === MR.cpV) return false;

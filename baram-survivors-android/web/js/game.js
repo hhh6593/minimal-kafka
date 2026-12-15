@@ -10,7 +10,8 @@ import { Audio } from './audio.js';
 import { GYEOK, STATUS, gyeokText, gyeokFor, dragonGyeok, baekGyeok, BAEK_STAR, bulmyeolGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK, ABYSS_TINT as GY_ABYSS_TINT, GYEOK_SIZE, GYEOK_SIZE_MAX } from './gyeok.js';
 import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS, YEON_TICKS } from './yeon_sounds.js';
 import { initWar, aiName, aiNameR, AI_TIER_INFO } from './war.js';
-import { mrFixCp, MR, MR_STYLES, mulberry, mrNew, mrAdvance, mrRanks, mrRankMap, mrOnline, mrGet, mrResult, mrNews, mrWeekKeys } from './muhanrank.js'; // 무한장 명예 순위: the roster
+import { AI_SPREAD, aiCeil, spreadCp, spreadU } from './aispread.js'; // AI 전투력 분포의 한 곳 (마을 사람, 무한장 명단)
+import { mrFixCp, mrDuelCp, MR, MR_STYLES, mulberry, mrNew, mrAdvance, mrRanks, mrRankMap, mrOnline, mrGet, mrResult, mrNews, mrWeekKeys } from './muhanrank.js'; // 무한장 명예 순위: the roster
 import * as MhS from './muhanseason.js'; // 무한장 시즌제, 주말 토너먼트, 전용 외형
 import { HELMS as HELMS_ALL } from './items.js';
 import { EGG_SIG, EGG_COLLAB } from './items.js';
@@ -19281,7 +19282,7 @@ function portalSprite(tint, size, upright) {
   //  색은 일꾼에서(tintedFx), 칸은 몇 개씩 프레임과 틈에 나눠 그린다. 다 될 때까지 null: 소용돌이가 0.2~0.5초 늦게 뜬다)
   const key = (tint || '') + '|' + size + '|' + (upright ? 1 : 0);
   let c = portalSprites.get(key);
-  if (c) { if (c.left) portalBuild(c); return c.left ? null : c; }
+  if (c) { if (c.left) portalBuild(c); return c.left || c.__dead ? null : c; }
   const f = M.fx[PORTAL_FX], im0 = f && fxPic(PORTAL_FX);
   if (!f || !im0 || !im0.complete || !im0.width) return null;
   const im = tint ? tintedFx(im0, tint) : bmSrc(im0);
@@ -19295,9 +19296,10 @@ function portalSprite(tint, size, upright) {
   c.top = top;
   c.job = { im, im0, tint, f, size, upright, R, top, W, H, k: 0 };
   c.left = PORTAL_K;
+  c.key = key;
   portalSprites.set(key, c);
   portalBuild(c);
-  return c.left ? null : c;
+  return c.left || c.__dead ? null : c;
 }
 /** A gate's swirl sheet drawn a few cells at a call (each batch read once, so its drawing is done then and not at the first
  *  draw), and on between frames until it is whole; then its bitmap begun (cvBm) and the tint let go. */
@@ -19312,6 +19314,17 @@ function portalBuild(c) {
   const n = f.n || (f.durs ? f.durs.length : 1), lo = Math.floor(n * 0.4), hi = Math.max(lo + 1, Math.floor(n * 0.72)), cols = f.cols || 1e9;
   g.imageSmoothingEnabled = true;
   g.globalCompositeOperation = 'lighter';
+  // (그 사이 색 그림이 놓였으면 (drawImage: detached) 이 장을 버리고 다음에 새로 만든다)
+  try { portalBatch(J, g, n, lo, hi, cols); } catch (e) {
+    c.__dead = true; c.job = null; c.left = 0; if (J.timer) clearTimeout(J.timer);
+    if (portalSprites.get(c.key) === c) portalSprites.delete(c.key);
+    return;
+  }
+  try { g.getImageData(0, 0, 1, 1); } catch (e) { /* (the batch drawn now) */ }
+  return portalAfter(c, J);
+}
+function portalBatch(J, g, n, lo, hi, cols) {
+  const { im, f, size, upright, R, top, W, H } = J;
   for (let b = 0; b < 3 && J.k < PORTAL_K; b++) {
     const k = J.k++;
     const i = lo + k % (hi - lo), sx = (i % cols) * f.w, sy = Math.floor(i / cols) * f.h, th = k / PORTAL_K * Math.PI * 2;
@@ -19334,7 +19347,8 @@ function portalBuild(c) {
     }
     g.restore();
   }
-  try { g.getImageData(0, 0, 1, 1); } catch (e) { /* (the batch drawn now) */ }
+}
+function portalAfter(c, J) {
   c.left = PORTAL_K - J.k;
   if (c.left) { if (!J.timer) J.timer = setTimeout(function step() { J.timer = 0; portalBuild(c); if (c.left && !c.__dead && !J.timer) J.timer = setTimeout(step, 30); }, 30); return; }
   c.job = null;
@@ -19487,8 +19501,8 @@ const TOWN_CROWD = { gungnae: 8, buyeo: 6, hanji: 4, market: 5 };
 function crowdWalkers() {
   const out = [];
   for (let i = 0; i < (TOWN_CROWD[T.town] ?? 5); i++) {
-    const tierI = lifeTierI(), look = lifeLook(tierI), tl = AI_TITLES[LIFE_TITLE_TIER[tierI]];
-    out.push({ player: true, name: aiName(), look, cls: look.cls.id, speed: 38 + Math.random() * 14, lines: [], tierI,
+    const { tierI, cpU } = lifeDraw(), look = lifeLook(tierI, undefined, cpU), tl = AI_TITLES[LIFE_TITLE_TIER[tierI]];
+    out.push({ player: true, name: aiName(), look, cls: look.cls.id, speed: 38 + Math.random() * 14, lines: [], tierI, cpU,
       guild: Math.random() < 0.4 ? lifeRnd(LIFE_GUILDS) : null, title: Math.random() < 0.6 && tl && tl.list.length ? lifeRnd(tl.list) : null });
   }
   return out;
@@ -19639,9 +19653,17 @@ const LIFE_GUILDS = ['청운', '흑월', '백호', '주작', '현무', '청룡',
 // 문파 (마을 사람의 눈길): the hero's is 청운 once it has fought a 대항전 (war.js GUILDS[0]); 흑월, 백야, 창천 are the guilds it
 // meets in the 대항전, 쟁 and 통합 대항전 (war.js GUILDS, JAENG_GUILDS, GRAND_GUILDS): rivals.
 const HERO_GUILD = '청운', RIVAL_GUILDS = ['흑월', '백야', '창천'];
-// a passer-by's 전투력 급 (war.js AI_TIERS order: 0 초절정 … 6 입문): most of a town in the middle
-const LIFE_TIER_W = [1, 3, 6, 10, 12, 10, 8];
-function lifeTierI() { let r = Math.random() * 50; for (let i = 0; i < 7; i++) if ((r -= LIFE_TIER_W[i]) < 0) return i; return 6; }
+// a passer-by's 전투력 급 (war.js AI_TIERS order: 0 현경 … 6 삼류)
+// (AI 분포 2026-12-15, 사용자 "장비를 최대치로 도달할 수 있는 수준으로 ai 플레이어들을 컨텐츠 전반에 걸쳐 분포를 고르게"): its share of the
+// server (cpU) drawn from the server's even spread a little low (aispread.js AI_SPREAD.town), its 급 by it — was the 급 by fixed weights
+// [1, 3, 6, 10, 12, 10, 8] (현경 2%, none past 11.5만 in a thousand). whoInfo's kit is tuned toward that share's 전투력.
+function lifeDraw() { const u = Math.pow(Math.random(), AI_SPREAD.town); return { cpU: u, tierI: lifeTierOfU(u) }; }
+function lifeTierOfU(u) { const { AI_TIERS: AT, TIER_ORDER: TO } = AI_TIER_INFO, cp = spreadCp(u); return Math.max(0, TO.indexOf(TO.find(k => cp >= AT[k].cp) || 'newbie')); }
+function lifeTierI() { return lifeDraw().tierI; }
+/** A 급's band as shares of the server ([from, to]; the 삼류 from a newcomer's). */
+function lifeBandU(ti) { const t = AI_TIER_INFO.AI_TIERS[LIFE_TITLE_TIER[ti]]; return [ti >= 6 ? 0 : spreadU(t.cp), ti <= 0 ? 1 : spreadU(t.top)]; }
+/** A share within a 급's band, evenly (one whose 급 its title set). */
+function lifeCpU(ti) { const [a, b] = lifeBandU(Math.max(0, Math.min(6, ti))); return a + (b - a) * Math.random(); }
 const LIFE_LOOK_STEP = [0.15, 0.45, 0.8, 1];
 // (사용자 2026-12-07 "장비는 볼품없는데 전투력은 왜 쎈거야? 대충 전투력만 입혀둔거야?"): a passer's gear follows its 급
 // (tierI, TIER_ORDER peak … newbie), so what it wears is what its 상태 정보 shows: the top 급 the best plain gear, the low
@@ -19685,30 +19707,45 @@ function lifeItemName(a, kind) {
  *  four steps — each a kit's gear found for the lower part of its 급's band (aiKitFor; its wearers' ★ climb from there): the 입문자 in the plainest, the 절정 up in the
  *  game's high grades with a 코디; whoInfo tunes each one's own ★, level and 승급 on it.) clsId: a look of that class. */
 const LIFE_POOL = [2, 2, 3, 3, 3, 3, 3];
-function lifeLook(tierI, clsId) {
+// (AI 분포 2026-12-15: cpU, its share of the server — the pool's looks made for slots of the 급's band (lifeLookNew), one looks for
+//  the one of its slot, so a 16만 현경 wears gear its 전투력 can come of: the pool kept as small as before)
+function lifeLook(tierI, clsId, cpU) {
   const ti = tierI === undefined ? 3 + Math.floor(Math.random() * 4) : Math.max(0, Math.min(6, tierI));
   const all = T && (T.lookPools || (T.lookPools = [])), pool = all && (all[ti] || (all[ti] = []));
-  const mine = pool && (clsId ? pool.filter(l => l.cls.id === clsId) : pool);
+  let mine = pool && (clsId ? pool.filter(l => l.cls.id === clsId) : pool);
   const copy = l => { const gear = { ...l.gear }; Object.defineProperty(gear, 'cos', { value: l.gear.cos || null, enumerable: false, writable: true }); return { cls: l.cls, gear }; };
+  let slot;
+  if (cpU !== undefined && mine) {
+    const [a, b] = lifeBandU(ti), N = LIFE_POOL[ti];
+    slot = Math.max(0, Math.min(N - 1, Math.floor((cpU - a) / Math.max(1e-6, b - a) * N)));
+    const same = mine.filter(l => l.slot === slot);
+    if (same.length) return copy(lifeRnd(same));
+    // (no look of its slot: a new one while the pool has room, else the nearest slot's)
+    if (mine.length && (pool.length >= N || clsId)) { const d = Math.min(...mine.map(l => Math.abs((l.slot ?? slot) - slot))); mine = mine.filter(l => Math.abs((l.slot ?? slot) - slot) === d); }
+  }
   if (mine && mine.length && (pool.length >= LIFE_POOL[ti] || clsId)) return copy(lifeRnd(mine));
-  const l = lifeLookNew(ti, clsId);
+  const l = lifeLookNew(ti, clsId, slot);
   if (pool) pool.push(l);
   return copy(l);
 }
-function lifeLookNew(ti, clsId) {
+function lifeLookNew(ti, clsId, slot) {
   const ok = CLASSES.filter(c => M.yhero2 && M.yhero2[c.id] && !c.hidden);
   const cls = (clsId && ok.find(c => c.id === clsId)) || lifeRnd(ok.length ? ok : CLASSES);
   const key = LIFE_TITLE_TIER[ti], t = AI_TIER_INFO.AI_TIERS[key], lo = t.bot || t.cp, hi = t.top;
   // (the 이류 up in a helmet and cape most often; the plainer half the time bare-headed, no cape: as before)
   const wear = ['weapon', 'armor', 'shield', ...(Math.random() < (ti <= 3 ? 0.9 : 0.5) ? ['helmet'] : []), ...(ti <= 3 ? ['cape'] : [])];
-  const kit = aiKitFor(cls.id, Math.pow(lo, 0.7) * Math.pow(hi, 0.3), Math.random, { tier: key, top: ti <= 1, grade: ti <= 3 ? 2 : 0, cos: LIFE_STEP_OF_TIER[ti], wear });
-  return { cls, gear: kit.gear };
+  // (a slot of the band: the gear made at its middle share, on its class's own spread; the 현경's top slot in the full endgame gear —
+  //  made at its middle, the ★ alone could not lift it past 15만 — its wearers' ★, level and cards tuned down from it, whoInfo)
+  const [a, b] = lifeBandU(ti), N = LIFE_POOL[ti], ceil = aiCeil(hasShield(cls.id));
+  const at = slot === undefined ? Math.pow(lo, 0.7) * Math.pow(hi, 0.3) : ti === 0 && slot === N - 1 ? ceil * 1.05 : spreadCp(a + (b - a) * (slot + 0.5) / N, ceil);
+  const kit = aiKitFor(cls.id, at, Math.random, { tier: key, top: ti <= 1, grade: ti <= 3 ? 2 : 0, cos: LIFE_STEP_OF_TIER[ti], wear });
+  return { cls, gear: kit.gear, slot };
 }
 /** 난입 (huntmore.js ⑪): an AI fighter of the 초절정 or 절정 급, in its 급's gear and wearing one of its 급's titles. */
 function rivalLook() {
   try {
     const ti = Math.random() < 0.35 ? 0 : 1, tl = AI_TITLES[LIFE_TITLE_TIER[ti]];
-    const l = lifeLookNew(ti);
+    const l = lifeLookNew(ti, undefined, Math.floor(Math.random() * LIFE_POOL[ti])); // (AI 분포: anywhere in its 급's band, the 현경 up to the full gear)
     return { cls: l.cls, gear: l.gear, name: aiName(), title: lifeRnd(tl.list), tier: LIFE_TITLE_TIER[ti] };
   } catch (e) { return null; }
 }
@@ -19773,8 +19810,9 @@ function lifeExitWay(a, m) {
 function lifeActor(kind, o = {}) {
   const a = { life: true, kind, x: 0, y: 0, fdx: 0, fdy: 1, mdx: 0, mdy: 1, walkT: 0, moving: false, way: null, say: null, sayT: 0, sayLen: 0, poseT: 0,
     seed: Math.floor(Math.random() * 1000), reacted: false, ...o };
-  if (kind === 'hero' && a.tierI === undefined) a.tierI = lifeTitleTier(a.title) ?? lifeTierI();
-  if (kind === 'hero' && !a.cls) Object.assign(a, lifeLook(a.tierI));
+  if (kind === 'hero' && a.tierI === undefined) { const ti = lifeTitleTier(a.title); if (ti !== undefined) a.tierI = ti; else Object.assign(a, lifeDraw()); }
+  if (kind === 'hero' && a.cpU === undefined) a.cpU = lifeCpU(a.tierI); // (AI 분포: its share of the server, whoInfo)
+  if (kind === 'hero' && !a.cls) Object.assign(a, lifeLook(a.tierI, undefined, a.cpU));
   if (kind === 'hero' && !a.name) a.name = aiName();
   if (kind === 'hero') {
     if (a.guild === undefined) a.guild = Math.random() < 0.38 ? lifeRnd(LIFE_GUILDS) : null;
@@ -19937,7 +19975,7 @@ const LIFE_SCENES = {
   },
   show(sc) {
     const t = lifeTitle(true), s = lifeActor('hero', { title: t }), w1 = lifeActor('hero'), w2 = lifeActor('hero');
-    const top = lifeLook(s.tierI); // (its weapon its kit's own: what it holds up is what its 상태 정보 counts)
+    const top = lifeLook(s.tierI, undefined, s.cpU); // (its weapon its kit's own: what it holds up is what its 상태 정보 counts)
     Object.assign(s, top);
     lifeEnter(sc, s, 0); lifeEnter(sc, w1, 1); lifeEnter(sc, w2, 2);
     const ctx = { title: t, item: lifeItemName(s, 'weapon') || undefined };
@@ -21821,13 +21859,19 @@ function muhanSpots() {
  *  strengths). Its 전투력 is the kit's (cpOfKit): what the lobby, the 상태 정보 and the fight room show and fight with. */
 const MH_BUCKETS = [{ upTo: 9500, at: 6000, grade: 0, cos: 0 }, { upTo: 22000, at: 12500, grade: 0, cos: 1 }, { upTo: 52000, at: 28000, grade: 2, cos: 2 }, { upTo: 72000, at: 60000, grade: 3, cos: 3, top: true },
   // (2026-12-07 전투력 12만까지: the top's gear made at its own height, ★ and level alone could not lift a 6.2만 kit past 7만)
-  { upTo: 95000, at: 82000, grade: 3, cos: 3, top: true }, { upTo: Infinity, at: 110000, grade: 3, cos: 3, top: true }];
+  { upTo: 95000, at: 82000, grade: 3, cos: 3, top: true }, { upTo: 118000, at: 106000, grade: 3, cos: 3, top: true },
+  // (AI 분포 2026-12-15: the roster up to the full endgame gear, aispread.js — its top in the full gear itself (made past the ceiling:
+  //  the best piece of every slot), its ★, level and cards tuned down from it; gear made at 14.8만 stopped at 15만 at ★5)
+  { upTo: 138000, at: 128000, grade: 3, cos: 3, top: true }, { upTo: Infinity, at: 175000, grade: 3, cos: 3, top: true }];
 const mhKits = new Map(), mhGears = new Map();
 function muhanKit(e) {
   const key = e.i + ':' + e.cp;
   let k = mhKits.get(key);
   if (k) return k;
-  const bi = MH_BUCKETS.findIndex(b => e.cp < b.upTo), B = MH_BUCKETS[bi], gk = e.c + ':' + bi;
+  // (AI 분포 2026-12-15: the roster's 전투력 is its share of the server on the shield classes' spread — muhanrank.js — each class's on
+  //  its own: a class with no shield the same share of its own, lower ceiling, aispread.js)
+  const want = hasShield(e.c) ? e.cp : spreadCp(spreadU(e.cp, aiCeil(true)), aiCeil(false));
+  const bi = MH_BUCKETS.findIndex(b => want < b.upTo), B = MH_BUCKETS[bi], gk = e.c + ':' + bi;
   let pool = mhGears.get(gk);
   if (!pool) {
     pool = [];
@@ -21835,8 +21879,8 @@ function muhanKit(e) {
     mhGears.set(gk, pool);
   }
   // (its own ★, level and 승급, a little past its 급's ranges when the bucket's gear asks it)
-  const { T, cards } = kitTier(kitTierOf(e.cp));
-  k = aiKitFor(e.c, e.cp, mulberry((e.i * 2654435761 + 97) >>> 0), { pool, poolMax: 1, lv: [Math.max(1, T.lv[0] - 6), Math.min(60, T.lv[1] + 4)], promo: [Math.max(0, T.promo[0] - 1), Math.min(9, T.promo[1] + 1)], cards: [0, Math.min(54, cards[1] + 18)] });
+  const { T, cards } = kitTier(kitTierOf(want));
+  k = aiKitFor(e.c, want, mulberry((e.i * 2654435761 + 97) >>> 0), { pool, poolMax: 1, lv: [Math.max(1, T.lv[0] - 6), Math.min(60, T.lv[1] + 4)], promo: [Math.max(0, T.promo[0] - 1), Math.min(9, T.promo[1] + 1)], cards: [0, Math.min(54, cards[1] + 18)] });
   if (mhKits.size > 400) mhKits.clear();
   mhKits.set(key, k);
   return k;
@@ -22343,10 +22387,13 @@ const MH_RIVAL = 30 * 60e3, MH_RIVAL_P = 0.6; // (the one who downed the hero co
 //  a 9만 hero met ones at half its strength or less. Now each is drawn by its nearness to the hero's 전투력 (MH_NEAR: the
 //  spread of the log of the share), the far ones kept a little (MH_FAR).
 const MH_NEAR = 0.4, MH_FAR = 0.04;
-const mhNearW = (cp, heroCp) => { const l = Math.log(Math.max(1, cp) / Math.max(1, heroCp)); return MH_FAR + Math.exp(-l * l / (2 * MH_NEAR * MH_NEAR)); };
+// (AI 분포 2026-12-15: the roster even in 전투력 now — aispread.js — holds far more above a hero than below it in logs; × hero/cp
+//  (held within MH_DENS) takes the crowding out, the room's mean share of the hero's about 1.0~1.15 for a hero of 2만~9만 as before)
+const MH_DENS = [0.5, 2];
+const mhNearW = (cp, heroCp) => { const l = Math.log(Math.max(1, cp) / Math.max(1, heroCp)); return (MH_FAR + Math.exp(-l * l / (2 * MH_NEAR * MH_NEAR))) * Math.min(MH_DENS[1], Math.max(MH_DENS[0], heroCp / Math.max(1, cp))); };
 function muhanPick(kind, inRoom, cls, id, heroCp = 0) {
   const B = muhanBoard(), r = muhanRec(), now = Date.now();
-  const info = (e, o = {}) => ({ id: e.i, name: e.n, cls: e.c, cp: muhanKit(e).cp, kit: muhanKit(e), h: e.h, style: e.y, rank: mhRankOf(B, e.i), tier: muhanTierOf(e.h) ? mhTierName(e.h) : null, ...o });
+  const info = (e, o = {}) => ({ id: e.i, name: e.n, cls: e.c, cp: muhanKit(e).cp, duelCp: mrDuelCp(e), kit: muhanKit(e), h: e.h, style: e.y, rank: mhRankOf(B, e.i), tier: muhanTierOf(e.h) ? mhTierName(e.h) : null, ...o });
   if (kind === 'duel') { if (id && typeof id === 'object') return id; const e = mrGet(B, id); return e ? info(e) : null; } // (주말 토너먼트의 상대; 마을의 1:1 결투는 그 사람의 정보 그대로)
   if (kind === 'fight') {
     const rv = r.rival && now - r.rival.at < MH_RIVAL && mrGet(B, r.rival.id);
@@ -22387,7 +22434,7 @@ MhS.initMhSeason({
 });
 window.__mhBoard = () => muhanBoard();
 window.__mhOpen = (w, t) => openMuhan(w || 'mucheon', t); // test: the 무한장 window on a tab
-window.__mhKits = () => muhanBoard().L.map(e => { const k = muhanKit(e); return { i: e.i, n: e.n, c: e.c, h: e.h, want: e.cp, cp: k.cp, lv: k.lv, promo: k.promo, cards: k.cards, stars: k.stars, gear: { ...k.gear } }; }); // test: the roster's kits
+window.__mhKits = () => muhanBoard().L.map(e => { const k = muhanKit(e); return { i: e.i, n: e.n, c: e.c, h: e.h, want: k.want, cp: k.cp, lv: k.lv, promo: k.promo, cards: k.cards, stars: k.stars, gear: { ...k.gear } }; }); // test: the roster's kits
 window.__mhBoardAdvance = ms => { const B = muhanBoard(); B.t -= ms; B.wk -= 0; return muhanBoardTick(false); };
 window.__mhRanks = () => mrRanks(muhanBoard(), mhHeroes()).map(r => ({ rank: r.rank, me: !!r.me, name: r.me ? meName(mhClsName(r.cls)) : r.e.n, h: r.h, id: r.id, cls: r.me ? r.cls : r.e.c, style: r.me ? '' : r.e.y }));
 window.__mhRec = () => JSON.parse(JSON.stringify(muhanRec(), (k, v) => (k === 'board' ? undefined : v))); // test: the record (no board)
@@ -28490,7 +28537,9 @@ function whoInfo(a) {
     // (the town's own people with a class's figure, 떠돌이 검객 and the like: plain folk, of the lower 급)
     const ti = a.tierI !== undefined ? a.tierI : 4 + Math.floor(rng() * 3), tk = TO[Math.max(0, Math.min(TO.length - 1, ti))], t = AT[tk];
     const capCp = (hasShield(cls.id) ? MAXCP.shield : MAXCP.other) * (0.97 + 0.03 * rng()), lo = t.bot || t.cp || 1, hi = Math.max(lo, Math.min(t.top, capCp));
-    kit = aiKitFor(cls.id, Math.exp(Math.log(lo) + (Math.log(hi) - Math.log(lo)) * rng()), rng, { pool: [a.gear || {}], poolMax: 1, tier: tk });
+    // (AI 분포 2026-12-15: a passer-by of the crowd at its share of the server, cpU — on its class's own spread, up to the full gear)
+    const want = a.cpU !== undefined ? Math.min(capCp, spreadCp(a.cpU, aiCeil(hasShield(cls.id)))) : Math.exp(Math.log(lo) + (Math.log(hi) - Math.log(lo)) * rng());
+    kit = aiKitFor(cls.id, want, rng, { pool: [a.gear || {}], poolMax: 1, tier: a.cpU !== undefined ? kitTierOf(want) : tk });
   }
   const tier = TO.find(k => kit.cp >= AT[k].cp) || 'newbie';
   return (a.who = { key, tier, t: AT[tier], lv: kit.lv, promo: kit.promo, stars: kit.stars, cards: kit.cards, cp: kit.cp, e, kit });
@@ -28613,6 +28662,16 @@ window.__whoList = () => {
   const out = [];
   if (T.area === townHub()) { for (const w of T.walkers || []) if (w.cls && !w.critter) out.push(w); for (const a of lifeActors()) if (a.kind === 'hero') out.push(a); }
   if (T.area === MUHAN_HALL && T.mh) { out.push(...T.mh.crowd.filter(a => a.kind === 'hero'), ...(T.mh.ped || []).filter(a => a.kind === 'hero')); }
+  return out;
+};
+// (test: n passers-by as the town makes them — 급 by lifeDraw, a look of its pool, whoInfo's kit — their 전투력 and 급; it clears the visit's look pools)
+window.__townWhoSample = (n = 200) => {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    if (i % 40 === 0 && T) T.lookPools = []; // (a visit's looks: a new town's every forty)
+    const { tierI, cpU } = lifeDraw(), look = lifeLook(tierI, undefined, cpU), I = whoInfo({ name: aiName() + i, cls: look.cls, gear: look.gear, tierI, cpU });
+    out.push({ cp: I.cp, tier: I.tier, ti: tierI, c: look.cls.id });
+  }
   return out;
 };
 
