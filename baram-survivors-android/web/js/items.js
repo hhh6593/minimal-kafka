@@ -24,8 +24,8 @@ export { EGG, EGG_SIG, EGG_COLLAB, EGG_FLASHY } from './egg.js';
 export { REGION, REGION_TIER, INDIA_GROUNDS, SILLA_GROUNDS } from './region.js';
 import { MYEONGPUM, myeongpumNames } from './myeongpum.js';
 import { HELMS, HELMS_LATE, helmNames } from './helms.js';
-import { ROUTES } from './routes.js';
-export { ROUTES, ROUTE_TIER, ROUTE_SET } from './routes.js';
+import { ROUTES, ROUTE_WEAPONS, routeWeaponNames } from './routes.js';
+export { ROUTES, ROUTE_WEAPONS, ROUTE_TIER, ROUTE_SET } from './routes.js';
 export { HELMS, HELMS_LATE, HELM_TIER } from './helms.js';
 import { SP_LOOK, RAID_LOOK } from './splook.js';
 export { MUSIN_SET, musinSetOf } from './armory.js';
@@ -830,7 +830,8 @@ for (const c of HELMS_LATE) {
   for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);
 }
 // 끝판 갈래 장비 (2026-12-15, routes.js: 금강불괴, 천살성, 풍운조화 18등급): 이름난 장비와 같은 길, 맨 끝(저장된 자리는 하나도 안 움직임).
-for (const c of ROUTES) {
+// 갈래 무기 셋(직업마다 이름과 그림이 다름)은 그 뒤.
+for (const c of [...ROUTES, ...ROUTE_WEAPONS]) {
   CRAFTS.push(c);
   const sp = { id: c.id, src: 'craft', srcName: `대장장이 조합, ${c.dropFrom.map(r => (RAIDS.find(x => x.id === r) || { name: r }).name).join(', ')} 보스가 드물게 떨어뜨림`,
     raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0, gyeok: null, base: c.base, worn: c.worn };
@@ -841,6 +842,10 @@ for (const c of ROUTES) {
 /** The pictures of the 패자의 황금 (tools/champ_assets.py icons). */
 export function champPictures() {
   return champNames();
+}
+/** The pictures of the 끝판 갈래 무기 (tools/route_weapon_assets.py icons). */
+export function routeWeaponPictures() {
+  return routeWeaponNames();
 }
 /** The pictures of the 이름난 투구 (tools/helm_assets.py icons). */
 export function helmPictures() {
