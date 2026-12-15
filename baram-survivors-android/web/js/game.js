@@ -8065,7 +8065,8 @@ function frame(now) {
   // screen held to 30).)
   if (dt > 0.002) {
     frame.bMin = Math.min(frame.bMin || 1, dt);
-    if ((frame.bT = (frame.bT || 0) + dt) >= 2) { frame.beat = Math.min(frame.bMin, frame.bPrev || 1); frame.bPrev = frame.bMin; frame.bMin = 1; frame.bT = 0; }
+    // (never taken past a 30 Hz screen's: a device slow on every frame is late, not on a slow screen)
+    if ((frame.bT = (frame.bT || 0) + dt) >= 2) { frame.beat = Math.min(0.034, frame.bMin, frame.bPrev || 1); frame.bPrev = frame.bMin; frame.bMin = 1; frame.bT = 0; }
   }
   frame.late = (frame.late || 0) * 0.98 + (dt > (frame.beat || 0.0167) * 1.5 + 0.003 ? 0.02 : 0);
   // The 속도 key: x2 on any ground, x3 on one already conquered (farming goes quicker).
