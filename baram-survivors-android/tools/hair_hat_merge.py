@@ -11,10 +11,20 @@ Without --hat: its hair items (and their hair/back layers) join as they are, tho
 DEST: either GEAR_DIR/ycostume (yeon_costume.py's own index, read by prepare_assets.py), or a built game's assets
 directory (assets/ycostume/index.json with "files", the sheets in assets/yhero2/c/), merged in place.
 """
+import filecmp
 import json
 import os
 import shutil
 import sys
+
+
+def put(src, dst):
+    """Copies src to dst: kept when the same, and never written through a link (a served tree of links to another)."""
+    if os.path.exists(dst) and filecmp.cmp(src, dst, shallow=False):
+        return
+    if os.path.islink(dst):
+        os.unlink(dst)
+    shutil.copyfile(src, dst)
 
 
 def main():
@@ -48,14 +58,14 @@ def main():
                     fn = os.path.basename(m['file'])
                 if built:
                     rel = 'c/' + fn
-                    shutil.copyfile(os.path.join(src, m['file']), os.path.join(dest, 'yhero2', rel))
+                    put(os.path.join(src, m['file']), os.path.join(dest, 'yhero2', rel))
                     if rel not in fidx:
                         fidx[rel] = len(dj['files'])
                         dj['files'].append([rel, m['cols']] + m['cell'] + m['foot'] + ([m['side']] if m.get('side') else []))
                     dj['layers'].setdefault(cls, {}).setdefault(kind, {})[name] = fidx[rel]
                 else:
                     rel = 's/' + fn
-                    shutil.copyfile(os.path.join(src, m['file']), os.path.join(dest, rel))
+                    put(os.path.join(src, m['file']), os.path.join(dest, rel))
                     dj['layers'].setdefault(cls, {}).setdefault(kind, {})[name] = dict(m, file=rel)
                 n_layers += 1
     for iid, e in new_items.items():
@@ -63,9 +73,9 @@ def main():
         if e.get('icon'):
             if built:
                 os.makedirs(os.path.join(dest, 'ycostume', 'i'), exist_ok=True)
-                shutil.copyfile(os.path.join(src, e['icon']), os.path.join(dest, 'ycostume', 'i', f'{iid}.png'))
+                put(os.path.join(src, e['icon']), os.path.join(dest, 'ycostume', 'i', f'{iid}.png'))
             else:
-                shutil.copyfile(os.path.join(src, e['icon']), os.path.join(dest, e['icon']))
+                put(os.path.join(src, e['icon']), os.path.join(dest, e['icon']))
             has_icon = 1
         dj['items'][iid] = [e['kind'], e['name'], e.get('grade', 0), e.get('set') or '', e.get('whole', 0), has_icon] if built else e
     with open(dp + '.tmp', 'w', encoding='utf-8') as f:
