@@ -7148,3 +7148,12 @@ web/js/egg.js. 그림은 모두 원작 스타일룸 무기 중 가장 닮은 것
 `mkdir -p $S/hg_hd && ln -sfn $S/hg/gear/sinsu_worn $S/hg_hd/sinsu_worn`
 `python3 tools/champ_assets.py worn $S/hg_hd $S/newwww/assets --hd=2`, `python3 tools/myeongpum_assets.py worn $S/hg_hd $S/newwww/assets --hd=2`
 → `$S/hg_hd/ychamp_add/worn`, `$S/hg_hd/ymp_add/worn`을 GEAR의 같은 자리로 옮기고 repack_from_apk.py(ycape_add가 `hd`를 매니페스트와 sinsu/로 넘김).
+
+## 화질 4차: 정수가 아닌 배율 (2026-12-15, 사용자 "그래픽 개선이 더 있으면 진행")
+도구와 그림: `$S/q4/`(tools/audit.js, audit2.js 기기 1067x676 DPR 1.85 화면의 img와 캔버스의 고유 크기 대 기기 px, shots.js, fxcmp.js, pair.py, `summary.png`).
+- 원인: 이미 기기 해상도로 그리는 캔버스 안팎에서, 점 그림을 정수가 아닌 배율로 최근접 그리는 곳이 남아 있었다.
+  메뉴 img 모두 pixelated(돈 1.48배, 도감 1.56배, 대장간 2.35배는 px 폭이 1, 2칸; 레이드주화 0.37배, 기술 아이콘 0.87배, 대항전 카드 0.7배, 레이드 목록 0.7~0.85배는 줄과 눈을 빠뜨림),
+  보스 바 얼굴(100 px 그림을 34 px에 최근접, 다시 1.52배 pixelated), 대사 창 얼굴, 상태 정보 초상(2.78배), 피해 숫자(Z 3에서 1.8배 등), 기술 칸 아이콘(1.2배), 투사체 효과(1.35배), 비스듬히 돈 효과.
+- 고친 것: crispimg.js(정수배는 그대로, 줄인 것은 부드럽게, 키운 것은 정수배 사본을 부드럽게 줄여서, 레이아웃 그대로, 사본 24MB 안),
+  paintCrisp(작은 페이지 캔버스를 CSS 크기 x 기기 배율로), drawDigits(crispPic, 좁은 '1'은 칸 가운데), slotPic과 상태창 무기, drawFx(직각 아닌 회전과 2.5 아래 정수 아닌 배율은 부드럽게).
+- 그대로: 몬스터와 보스 시트, 땅은 원작 px 그대로(1차, 2차, 3차에서 확인). 코디 미리보기(2.05배)와 무한장 손 기술 칸은 아직.
