@@ -21,6 +21,7 @@ import * as Social from './social.js'; // 함께 사는 세상 (2026-12-09): 천
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the town's, the companions' words
 import { initHunt } from './hunt.js';
 import { SKILL_WORTH } from './worth.js'; // 기술 값 (실측: tools/skill_worth.py)
+import { bossLine, bossWord, killTitle, killSay } from './bosslines.js'; // 보스 알림 문구: 유형별 각성, 광폭, 처치 (2026-12-15)
 import { initRaidMech } from './raidmech.js'; // 레이드 기믹 (2026-12-05): FF식 보스 타임라인
 import { tgInit, tgReady, tgTiles, tgEdges, tgEdgesOf, tgOrder } from './telegraph.js'; // 보스 장판 (2026-12-06): 연 Warning 번들의 그림
 import { applySetForms, castingOf, castFrame } from './setform.js'; // 세트옷 몬스터 (2026-12-05): 스타일룸 변신 모습의 보스
@@ -8603,7 +8604,7 @@ function raidSpawn(dt) {
     audio.play('boss');
     // The raid's own music plays on: no switch to the hunting grounds' boss track.
     G.shake = 0.6;
-    say(`${josa(G.boss.name, '이', '가')} 나타났습니다! 붉은 칸을 피하세요.`, 'warn');
+    say(`${bossLine(G.boss.name, 'come')} 붉은 칸을 피하세요.`, 'warn');
     // Its name card: the name and what it is called.
     banner(`${G.boss.name}, ${G.towerSt ? G.towerSt.name : G.stage.title || '레이드 보스'}`);
   }
@@ -8653,7 +8654,7 @@ function towerFloor(i, first = false) {
 function towerGateDown(e) {
   G.drops.push({ x: e.x, y: e.y, kind: 'chest' });
   dropGear(e);
-  say(`${josa(e.name, '을', '를')} 쓰러뜨렸습니다! 탑의 다음 층이 열립니다.`, 'sys');
+  say(`${killTitle(e.name)}! 탑의 다음 층이 열립니다.`, 'sys');
   bossSay('death');
   banner(`${G.towerSt.name} 돌파`);
   hitStop(0.08, 'mini');
@@ -8806,7 +8807,7 @@ function bossRoar(b, phase, sig = false) {
   hitStop(0.1, 'phase');
   emote('rage', b);
   if (M.fx[FX.summon]) addFx(FX.summon, b.x, b.y - 20, { scale: 1.6 + 0.3 * phase });
-  if (!sig) b.bubble = { text: phase >= 2 ? '끝을 보자!' : '크아아!', t: G.t };
+  if (!sig) b.bubble = { text: bossLine(G.boss ? G.boss.name : b.name, 'cry'), t: G.t }; // (유형별 외침: 짐승 크아앙, 원귀 원통하다)
   G.phaseAt = G.t;
 }
 /** The floor's edge reddens with the boss's phase (2: more), pulsing a moment after the roar. */
@@ -8831,7 +8832,7 @@ function bossBrain(b, dt, o) {
   const phase = b.wb ? G.phase : b.hp < b.maxHp * 0.4 ? 2 : b.hp < b.maxHp * 0.7 ? 1 : 0;
   if (!G.frenzy && !b.wb && b.hp < b.maxHp * 0.25) {
     G.frenzy = true;
-    banner(`${josa(G.boss.name, '이', '가')} 날뛴다!`);
+    banner(bossLine(G.boss.name, 'cri')); // (위기: 유형별, 짐승은 미쳐 날뛰고 원귀는 비명을)
   }
   if (phase > G.phase) {
     // A phase: it speaks, stands untouchable a moment, and calls a big wave (champions too).
@@ -8839,7 +8840,9 @@ function bossBrain(b, dt, o) {
     // (레이드 감사 E-5: 단계 전환은 그 단계의 첫 기믹 이름을 알려 주고 뿔나팔)
     const sig = G.mech && G.mech.tl && G.mech.tl.P[Math.min(phase, G.mech.tl.P.length - 1)];
     const first = sig && sig[0] && G.war && G.war.raid ? sig[0].name : '';
-    herald(`${phase + 1}단계`, first ? `다가오는 술수: ${first}` : `${josa(G.boss.name, '이', '가')} 사나워진다`, 'purple', { pri: 4, snd: 'boss', shake: 0.35 });
+    // (2026-12-15 사용자 "누가 각성했다 화났다 분노한다 등 유형별로": 제목은 보스와 그 갈래의 말, 아래는 갈래의 문구. 첫 술수는 대화창에)
+    herald(`${G.boss.name} ${bossWord(G.boss.name, phase >= 2 ? 1 : 0)}`, bossLine(G.boss.name, phase >= 2 ? 'p2' : 'p1'), 'purple', { pri: 4, snd: 'boss', shake: 0.35 });
+    if (first) say(`[${phase + 1}단계] 다가오는 술수: ${first}`, 'warn');
     if (G.war && G.war.raid) later(0.3, () => audio.play('ext_horn'));
     // (연출 점검 2026-12-14: 레이드 음악이 끝까지 한 곡이었다. 마지막 단계에서 연 원본 보스 곡으로 바꿔 끝이 다가옴을 들려준다)
     // (2026-12-14 레이드마다 제 마지막 곡: 땅과 보스의 결에 맞는 연 원본 보스 곡. 지금 곡과 같으면 그대로 둔다)
@@ -8873,13 +8876,13 @@ function bossBrain(b, dt, o) {
     G.enraged = true;
     bossSay('enrage');
     emote('rage');
-    herald(`${G.boss.name} 광폭화`, '남은 1분, 공세가 거세진다', 'purple', { pri: 5, snd: 'boss', shake: 0.35 });
+    herald(`${G.boss.name} ${bossWord(G.boss.name, 2)}`, `남은 1분, ${bossLine(G.boss.name, 'rage')}`, 'purple', { pri: 5, snd: 'boss', shake: 0.35 });
     b.dmg *= 1.3;
   }
   // 신화 난이도: 4분 30초의 최후의 격노 (모든 레이드 피해 1.5배, raidK) — 그 전에 끝내라
   if (RW && !G.mythFury && raidDiff().fury && G.t > raidDiff().fury) {
     G.mythFury = true;
-    herald('최후의 격노', `30초 안에 ${G.boss.name}${particle(G.boss.name, '을')} 쓰러뜨려라`, 'red', { pri: 7, snd: 'boss' });
+    herald('최후의 격노', `30초 안에 「${G.boss.name}」${particle(G.boss.name, '을')} 처치하라`, 'red', { pri: 7, snd: 'boss' });
     bossSay('enrage');
     G.shake = Math.max(G.shake, 0.5);
   }
@@ -10148,7 +10151,7 @@ function noticeHero(e, p) {
   e.alertAt = G.t;
   if (G.t - (G.shoutLast || -20) > 12 && Math.random() < 0.3 && !e.bubble) {
     G.shoutLast = G.t;
-    e.bubble = { text: e.kind === 'boss' || e.kind === 'mini' ? '감히 여기까지 오다니!' : SPAWN_SHOUTS[Math.floor(Math.random() * SPAWN_SHOUTS.length)], t: G.t + 0.3 };
+    e.bubble = { text: e.kind === 'boss' || e.kind === 'mini' ? bossLine(e.name, 'cry') : SPAWN_SHOUTS[Math.floor(Math.random() * SPAWN_SHOUTS.length)], t: G.t + 0.3 };
   }
 }
 
@@ -10225,7 +10228,7 @@ function spawn(dt) {
     if (G.minis.length && t >= G.minis[0] && addEnemy(G.mini.m, 'mini', G.mini)) {
       G.minis.shift();
       for (let i = 0; i < 3; i++) addEnemy(pickMonster(), 'minion');
-      say(`${josa(G.mini.name, '이', '가')} 나타났습니다!`, 'warn');
+      say(bossLine(G.mini.name, 'come'), 'warn');
       banner(`${G.mini.name} 등장`);
       Hunt.note('mini');
     }
@@ -12649,14 +12652,14 @@ function killEnemy(e) {
   if (e.kind === 'champ') {
     if (!G.enemies.some(o => o.pack === e.pack)) {
       G.drops.push({ x: e.x, y: e.y, kind: 'chest' });
-      say('정예 무리를 물리쳤습니다!');
+      if (!G.cleared) say('정예 무리를 물리쳤습니다!'); // (보스 뒤 들판이 함께 무너질 때는 조용히: 보스 처치 줄이 밀려나지 않게)
       hitStop(0.06, 'champ');
       pullLoot();
     }
     if (Math.random() < 0.33) dropGear(e);
   } else if (e.kind === 'mini') {
     G.drops.push({ x: e.x, y: e.y, kind: 'chest' });
-    say(`${josa(e.name, '을', '를')} 쓰러뜨렸습니다!`);
+    if (!G.cleared) say(killSay(e.name));
     hitStop(0.08, 'mini');
     pullLoot();
     if (Math.random() < 0.5) dropGear(e);
@@ -12674,7 +12677,8 @@ function killEnemy(e) {
     dropGear(e, -12);
     dropGear(e, 12);
     if (!G.stage.raid) bootsDrop();
-    say(`${josa(e.name, '을', '를')} 쓰러뜨렸습니다!`);
+    say(killSay(e.name), 'sys'); // (보스는 쓰러뜨렸다가 아니라 처치: 「구미호」 처치! 여우불이 꺼진다.)
+    G.bossFell = e.name; // (정복 알림 아래 줄: 「구미호」 처치)
     fieldFalls();
     clearStage();
   } else if (G.t >= G.plainDropAt && roll < 0.02) {
@@ -12841,8 +12845,10 @@ function clearStage() {
   say(`${josa(G.stage.name, '을', '를')} 정복했습니다!`, 'sys');
   if (opened.length) say(`이제 ${opened.map(x => x.name).join(', ')}에 들어갈 수 있습니다.`);
   // (연출 점검 2026-12-14: 보스가 쓰러져도 띠 하나였다. 막타에 멈춤과 흔들림, 연 원본 보스 쓰러짐 소리와 큰 알림)
-  if (G.stage.raid || G.enemies.some(e => e.kind === 'boss')) { hitStop(0.15, 'bossKill'); audio.play('boss_dead'); quakeCd = -99; quake('ult'); }
-  herald(`${G.stage.name} 정복!`, G.stage.raid ? '보스를 쓰러뜨렸다' : '', 'gold', { pri: 9, ms: 3000 });
+  // (사냥터 보스는 killEnemy에서 이미 G.enemies를 떠나 이 검사에 안 걸렸다: 막타 소리와 흔들림이 빠졌음 → G.bossFell로)
+  if (G.stage.raid || G.bossFell || G.enemies.some(e => e.kind === 'boss')) { hitStop(0.15, 'bossKill'); audio.play('boss_dead'); quakeCd = -99; quake('ult'); }
+  const fell = G.bossFell || (G.stage.raid && G.boss && G.boss.name);
+  herald(`${G.stage.name} 정복!`, fell ? killTitle(fell) : '', 'gold', { pri: 9, ms: 3000 });
   sweepField();
   // A moment to pick up what the boss left, then the results.
   const run = G;

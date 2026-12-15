@@ -1,4 +1,5 @@
-import { hypot, josa, shuffle } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
+import { hypot, josa, shuffle } from './util.js';
+import { bossLine, bossWord, killTitle } from './bosslines.js'; // 보스 알림 문구: 유형별 (2026-12-15) // 거리: Math.hypot보다 빠름 (util.js)
 // 사냥 대개편 (design/hunt_overhaul.md): the hunting grounds' own rules, kept apart from game.js
 // as war.js is. game.js calls in where marked "사냥 기믹".
 //
@@ -751,7 +752,7 @@ function leader() {
   const G = A.G();
   if (!A.addEnemy(G.mini.m, 'mini', G.mini)) return false;
   for (let i = 0; i < 3; i++) A.addEnemy(A.pickMonster(), 'minion');
-  A.say(`${josa(G.mini.name, '이')} 나타났습니다!`, 'warn');
+  A.say(bossLine(G.mini.name, 'come'), 'warn');
   A.banner(`${G.mini.name} 등장`);
   if (A.audio()) A.audio().play('thud');
   note('mini');
@@ -960,7 +961,7 @@ function fieldTick() {
     e.patT = t + 3;
     H.fieldBoss = e;
     A.banner(`떠돌이: ${nm.name}`);
-    A.say(`${josa(nm.name, '이')} 나타났습니다! 붉은 칸을 피하며 잡으면 레이드주화를 얻습니다.`, 'warn');
+    A.say(`${bossLine(nm.name, 'come')} 붉은 칸을 피하며 잡으면 레이드주화를 얻습니다.`, 'warn');
     const au = A.audio();
     if (au) au.play('boss');
     note('mini:field');
@@ -977,7 +978,7 @@ function fieldTick() {
 function fieldDeath(e) {
   const G = A.G(), pr = A.progress(), n = 5 + Math.round(G.level / 2);
   pr.coins = (pr.coins || 0) + n;
-  A.say(`떠돌이 보스를 쓰러뜨렸습니다! 레이드주화 ${n}개를 받았습니다.`, 'sys');
+  A.say(`떠돌이 ${killTitle(e.name)}, 레이드주화 ${n}개를 받았습니다.`, 'sys');
   A.lootFeed(`레이드주화 ${n}개`);
   if (Math.random() < 0.5) A.rollSpecial(e);
   A.rollMats(e);
@@ -1089,7 +1090,7 @@ function callBoss() {
   if (au) au.bgm('boss');
   // (연출 점검 2차: 보스 등장이 작은 띠 하나였다. 흔들림을 줄인 자리를 큰 알림과 소리로)
   A.herald(G.boss.name, '붉은 칸을 피하라', 'purple', { pri: 7, snd: 'boss', shake: 0.3, ms: 2400 });
-  A.say(`${josa(G.boss.name, '이')} 나타났습니다! 붉은 칸을 피하세요.`, 'warn');
+  A.say(`${bossLine(G.boss.name, 'come')} 붉은 칸을 피하세요.`, 'warn');
   A.emote(Math.random() < 0.5 ? 'ready' : 'popcorn');
 }
 
@@ -1118,7 +1119,7 @@ function bossFight(dt) {
     G.furyT = since + 15;
     b.dmg *= 1.25;
     G.furyN = (G.furyN || 0) + 1;
-    A.herald(`${G.boss.name}의 분노 ${G.furyN}단`, '오래 끌수록 거세진다', 'purple', { pri: 4, snd: 'boss', shake: 0.15 });
+    A.herald(`${G.boss.name}의 ${bossWord(G.boss.name, 3)} ${G.furyN}단`, '오래 끌수록 거세진다', 'purple', { pri: 4, snd: 'boss', shake: 0.15 });
   }
   if ((!weak && since > B.killAt) || !(b.hp > -Infinity)) {
     b.hp = 0;
@@ -1133,7 +1134,7 @@ function bossFight(dt) {
   if (!G.enraged && since > B.enrageAt) {
     G.enraged = true;
     b.dmg *= 1.3;
-    A.herald(`${G.boss.name} 광폭화`, '피해가 커진다', 'purple', { pri: 4, snd: 'boss', shake: 0.25 });
+    A.herald(`${G.boss.name} ${bossWord(G.boss.name, 2)}`, `${bossLine(G.boss.name, 'rage')}, 피해가 커진다`, 'purple', { pri: 4, snd: 'boss', shake: 0.25 });
     A.emote('rage');
     note('phase:enrage');
   }
@@ -1141,12 +1142,14 @@ function bossFight(dt) {
   if (phase > G.phase) {
     G.phase = phase;
     b.guardT = t + 2;
-    A.herald(`${phase + 1}단계`, `${josa(G.boss.name, '이')} 사나워진다`, 'purple', { pri: 4, snd: 'boss', shake: 0.3 });
+    A.herald(`${G.boss.name} ${bossWord(G.boss.name, phase >= 2 ? 1 : 0)}`, bossLine(G.boss.name, phase >= 2 ? 'p2' : 'p1'), 'purple', { pri: 4, snd: 'boss', shake: 0.3 });
     A.bossRoar(b, phase); // (2026-12-04 보스 움직임: 포효)
     A.raidWave(b, 6 + 2 * phase);
     G.raidT = Math.max(G.raidT, 2.5);
     note('phase' + phase);
   }
+  // 위기 (체력 4분의 1 아래): 갈래의 한 줄을 띠로 (한 번)
+  if (!G.criSaid && b.hp < b.maxHp * 0.25) { G.criSaid = true; A.banner(bossLine(G.boss.name, 'cri')); }
   const groggy = b.groggyT > t;
   if (groggy) return; // 그로기: no blows, no calls
   if (A.bossMove(b, dt)) return; // 보스 움직임 (game.js bossMove): 도약·돌진·순간이동, 허점

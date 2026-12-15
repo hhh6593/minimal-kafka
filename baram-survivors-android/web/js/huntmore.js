@@ -18,6 +18,7 @@
 // 그림은 연의 유닛과 효과만(기술이 안 쓰는 cs_compass, new_raid_hydra, new_raid_sorcerer), 색은 있는 b.tint 길로. 매 프레임 새로 만드는 것 없음.
 
 import { josa } from './util.js';
+import { bossLine, bossWord, killTitle } from './bosslines.js'; // 보스 알림 문구: 유형별 (2026-12-15)
 
 let A = null, K = null;
 
@@ -493,7 +494,7 @@ function lairTick() {
   if (!(e.hp > 0) || !G.enemies.includes(e)) { H.lair = null; return; }
   const since = t - e.lairT;
   if (since > L.leave) { leaveField(e, 'new_raid_hydra'); H.lair = null; A.lootFeed(`${e.name}${josa(e.name, '이').slice(e.name.length)} 안개 속으로 사라졌습니다`); return; }
-  if (!e.raged && since > L.rage) { e.raged = true; e.dmg *= 1.3; A.herald(`${e.name} 광폭화`, '피해가 커진다', 'purple', { pri: 4, snd: 'boss' }); }
+  if (!e.raged && since > L.rage) { e.raged = true; e.dmg *= 1.3; A.herald(`${e.name} ${bossWord(e.name, 2)}`, bossLine(e.name, 'rage'), 'purple', { pri: 4, snd: 'boss' }); }
   if (t >= e.patT && !(e.stun > 0)) {
     e.patT = t + L.every * (e.raged ? 0.7 : 1);
     strike(e, e.lair.pats[Math.floor(Math.random() * e.lair.pats.length)]);
@@ -516,6 +517,7 @@ function lairSpawn(d) {
   H.lair = e;
   if (A.M().fx.new_raid_hydra) A.addFx('new_raid_hydra', e.x, e.y - 30, { scale: 1.6 });
   A.herald(d.name, '비경의 주인이 깨어났다', 'purple', { pri: 8, snd: 'boss', ms: 2400 });
+  A.say(bossLine(d.name, 'come'), 'warn');
   const au = A.audio();
   if (au) au.bgm('boss');
   K.note('boss:lair');
@@ -535,7 +537,7 @@ function lairDeath(e) {
   A.lootFeed(`레이드주화 ${coins}개`);
   H.lairGot = { name: e.name, first: n === 1 };
   A.saveProgress();
-  A.herald(`${e.name} 처치`, n === 1 ? '비경을 처음 열었다' : '비경의 주인을 꺾었다', 'gold', { pri: 9, ms: 2600, end: true });
+  A.herald(killTitle(e.name), n === 1 ? '비경을 처음 열었다' : '비경의 주인을 꺾었다', 'gold', { pri: 9, ms: 2600, end: true });
   K.note('clear:lair');
 }
 
@@ -611,7 +613,7 @@ function rivalSpawn(force = false) {
   H.rival = e;
   if (A.M().fx.new_raid_sorcerer) A.addFx('new_raid_sorcerer', e.x, e.y - 30, { scale: 1.8 });
   A.herald('난입', `「${look.title}」 ${look.name}`, 'red', { pri: 7, snd: 'boss', ms: 2400 });
-  A.say(`「${look.title}」 ${josa(look.name, '이')} 사냥터에 난입했습니다! 쓰러뜨리면 무훈 증표를 얻습니다.`, 'warn');
+  A.say(`「${look.title}」 ${josa(look.name, '이')} 사냥터에 난입했습니다! 꺾으면 무훈 증표를 얻습니다.`, 'warn');
   A.later(1.2, () => { if (A.G() === G && e.hp > 0) A.say(`${look.name}: ${RIVAL_SAY[Math.floor(Math.random() * RIVAL_SAY.length)]}`); });
   K.note('mini:rival');
   return true;

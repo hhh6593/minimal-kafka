@@ -1,5 +1,6 @@
 import { hypot, clamp, rand as rnd, pick, shuffle, shuffled, compact, dayKey, meName, particle } from './util.js'; // 공통 도구 (util.js): 거리는 Math.hypot보다 빠름
 import { POSE_ANIM } from './pose.js';
+import { bossLine, killTitle } from './bosslines.js'; // 보스 알림 문구: 유형별 (2026-12-15)
 import { DUEL_BUILD, duelBuildOf } from './muhanrank.js'; // 대회 1:1의 세팅
 import { AI_MAX_CP, CAPE_CP_ALLOW } from './aispread.js'; // AI 전투력 분포의 한 곳: 직업의 꼭대기
 /** 대회 1:1은 양쪽 다 이만큼 오래 버틴다: 한 판이 15초 안팎에 끝나 세팅도 판정도 드러날 틈이 없었다. */
@@ -10347,7 +10348,7 @@ function bossEnter(W) {
   G.shake = 0.6;
   const held = W.teamIds.filter(t => W.sealN[t]).map(t => `${W.teams[t].name} ${W.sealN[t]}`).join(', ');
   A.say(`봉인이 풀렸습니다! ${G.boss.name}${particle(G.boss.name, '이')} 깨어났습니다.${held ? ` 봉인석 해제권: ${held} (30초간 보스 피해 +15%씩)` : ''}`, 'warn');
-  A.herald(`${G.boss.name} 각성`, held ? `봉인석 해제권: ${held}` : '봉인이 풀렸다', 'purple', { pri: 8, shake: 0.3, ms: 2600 });
+  A.herald(`${G.boss.name} 각성`, held ? `봉인석 해제권: ${held}` : W.wb ? '봉인이 풀렸다' : bossLine(G.boss.name, 'p1'), 'purple', { pri: 8, shake: 0.3, ms: 2600 });
   if (A.audio) A.audio().bgm(W.wb ? 'bgm_boss03_48' : 'BGM_Raid_Hell_3rdBoss');
   for (const t of W.teamIds) jaengPlan(W, t, true);
 }
@@ -10404,7 +10405,7 @@ function bossDown(W, e, team) {
   A.audio().play('boss_dead');
   const who = team >= 0 ? W.teams[team].name : '?';
   W.feed.push({ t: G.t, a: who + ' 문파', at: team, b: G.boss.name, bt: -1, big: true, gold: true });
-  A.herald(`${G.boss.name} 처치`, `${who} 문파 막타`, team === 0 ? 'gold' : 'red', { pri: 9, shake: 0.35, ms: 2600 });
+  A.herald(killTitle(G.boss.name), `${who} 문파 막타`, team === 0 ? 'gold' : 'red', { pri: 9, shake: 0.35, ms: 2600 });
   A.say(`${who} 문파가 ${G.boss.name}에게 마지막 일격을 넣었습니다! (+${JAENG.pts.last})`, team === 0 ? 'sys' : 'warn');
   // The rest of the field falls with it.
   for (const o of G.enemies.slice()) if (!o.war && o.hp > 0) { o.hp = 0; mobDown(o); }
@@ -10718,7 +10719,7 @@ function wbEvent(W, e, ev) {
       G.marks.length = 0;
       G.blast = null;
       W.blastPlan = null;
-      A.herald(`${ev.name} 등장`, `${WB_PHASES[ev.from].name} 쓰러짐`, 'purple', { pri: 8, shake: 0.3 });
+      A.herald(`${ev.name} 등장`, killTitle(WB_PHASES[ev.from].name), 'purple', { pri: 8, shake: 0.3 });
       W.feed.push({ t: G.t, a: WB_PHASES[ev.from].name, at: -1, b: `${ev.name}${particle(ev.name, '으로')}`, bt: -1, big: true, gold: true });
       jaengCall(W, 0, 'wbPhase', ['모습 바뀐다! 무적이에요 잠깐 빠져요', '다음 모습 나온다! 자리 잡아요', '보스 변신! 딜 멈춰요']);
     } else A.banner(ev.banner);
