@@ -339,10 +339,13 @@ OUTLINE = (22, 18, 26)
 
 
 def set_palette(dst, key):
-    """The colours of a set's sheets already made (its costume, back and weapon: mp_<prefix>_*)."""
+    """The colours of a set's sheets already made (its costume, back and weapon: mp_<prefix>_*; not their 화질 2차 _hd<n> sheets)."""
+    import re
     pre = key.split('_')[0]
     cols = []
     for fn in os.listdir(dst):
+        if re.search(r'_hd\d+\.webp$', fn):
+            continue
         if fn.startswith(f'mp_{pre}_') and fn.endswith('.webp'):
             a = np.asarray(Image.open(os.path.join(dst, fn)).convert('RGBA'))
             cols.append(np.unique(a[a[..., 3] > 0][:, :3], axis=0))
@@ -360,10 +363,11 @@ def snap(c, pal, far=48):
 RIM_TRAIL = 1.6
 
 
-def rim_sheet(sheet, cell, hi, lo):
+def rim_sheet(sheet, cell, hi, lo, hd=1):
     """A weapon sheet with its rim (see above), cell by cell. Only round the weapon itself: a part of a cell much bigger
     (RIM_TRAIL times) than the sheet's usual weapon (the median of each cell's biggest part) is a swing's trail (차사의
-    보랏빛 낫 자국, 무사의 검은 소용돌이) and keeps its own edge."""
+    보랏빛 낫 자국, 무사의 검은 소용돌이) and keeps its own edge. hd (화질 2차): a sheet of hd px a game px — the rim one game
+    px (hd px) thick, lit by the inside within hd px."""
     from scipy.ndimage import binary_dilation, label
     out = sheet.copy()
     cw, ch = cell
@@ -392,15 +396,22 @@ def rim_sheet(sheet, cell, hi, lo):
             inner = op_w & ~line
             line = line & op_w
             # the rim: the outline where there is one, else a ring outside what is not glowing
-            ring = line & binary_dilation(inner & ~glow, iterations=1)
+            ring = line & binary_dilation(inner & ~glow, iterations=hd)
             if not line.any():
-                ring = binary_dilation(inner & ~glow, iterations=1) & ~op
+                ring = binary_dilation(inner & ~glow, iterations=hd) & ~op
             # (an outline pixel between two parts of the piece, inside it: left dark)
-            ring &= binary_dilation(~op, iterations=1) | ~line
+            ring &= binary_dilation(~op, iterations=hd) | ~line
             if not ring.any():
                 continue
-            I = np.pad(inner, 1)
-            below, right, above, left = I[2:, 1:-1], I[1:-1, 2:], I[:-2, 1:-1], I[1:-1, :-2]
+            I = np.pad(inner, hd)
+            Hh, Ww = inner.shape
+            below = np.zeros_like(inner)
+            right, above, left = below.copy(), below.copy(), below.copy()
+            for q in range(1, hd + 1):
+                below |= I[hd + q:hd + q + Hh, hd:hd + Ww]
+                right |= I[hd:hd + Hh, hd + q:hd + q + Ww]
+                above |= I[hd - q:hd - q + Hh, hd:hd + Ww]
+                left |= I[hd:hd + Hh, hd - q:hd - q + Ww]
             lit = below.astype(int) + right - above - left
             c = a.copy()
             c[ring & (lit > 0)] = (*hi, 255)
@@ -410,8 +421,9 @@ def rim_sheet(sheet, cell, hi, lo):
     return out
 
 
-def rim_file(dst, meta, key, conf, which=None):
-    """rim_sheet on a made weapon layer's file (meta: its index entry), in place; conf "rim": [hi, lo] or {name: [hi, lo], "pick": name}."""
+def rim_file(dst, meta, key, conf, which=None, hd=1):
+    """rim_sheet on a made weapon layer's file (meta: its index entry), in place; conf "rim": [hi, lo] or {name: [hi, lo], "pick": name}.
+    hd: meta is hd_view of the piece's hd sheet (화질 2차; the set's palette from its 1x sheets)."""
     r = conf.get('rim')
     if not r:
         return
@@ -421,7 +433,7 @@ def rim_file(dst, meta, key, conf, which=None):
     hi, lo = snap(r[0], pal), snap(r[1], pal)
     p = os.path.join(dst, os.path.basename(meta['file']))
     a = np.asarray(Image.open(p).convert('RGBA'))
-    Image.fromarray(rim_sheet(a, meta['cell'], hi, lo)).save(p, 'WEBP', lossless=True, method=6, quality=100)
+    Image.fromarray(rim_sheet(a, meta['cell'], hi, lo, hd)).save(p, 'WEBP', lossless=True, method=6, quality=100)
     print(key, 'rim', hi, lo, os.path.basename(p))
 
 
@@ -504,9 +516,10 @@ def aura_colours(sheet, cell):
     return main, rgb(H1, min(max(S1, 0.55) + 0.15, 0.95), 0.78)
 
 
-def under_masks(dst, h2, H, metas, meta, kind):
+def under_masks(dst, h2, H, metas, meta, kind, hd=1):
     """{(row, f): where the owner's layers drawn before this weapon layer have pixels} in the weapon layer's cell. metas: the
-    owner's other layers {kind: meta} (base body·head·back from the build, the set's own costume·back from this tool's dst)."""
+    owner's other layers {kind: meta} (base body·head·back from the build, the set's own costume·back from this tool's dst).
+    hd (화질 2차): meta in sheet px of an hd sheet (hd_view); the set's own layers' hd sheets, the build's 1x ones grown hd times."""
     cw, ch = meta['cell']
     wx, wy = meta['foot']
     ims = {}
@@ -515,7 +528,13 @@ def under_masks(dst, h2, H, metas, meta, kind):
         p = os.path.join(dst if m.get('_dst') else h2, os.path.basename(m['file']) if m.get('_dst') else m['file'])
         if p not in ims:
             ims[p] = np.asarray(Image.open(p).convert('RGBA'))[..., 3] > 0
+            if hd > 1 and not m.get('_hd'):
+                ims[p] = ims[p].repeat(hd, 0).repeat(hd, 1)
         return ims[p]
+    if hd > 1:
+        metas = {k: (hd_view(m) if m.get('_dst') and m.get('hd') else {**m, 'cell': [v * hd for v in m.get('cell', H['cell'])],
+                                                                       'foot': [v * hd for v in m.get('foot', H['foot'])]})
+                 for k, m in metas.items()}
     out = {}
     for a in H['anims'].values():
         for f in range(a['n']):
@@ -545,14 +564,15 @@ def under_masks(dst, h2, H, metas, meta, kind):
     return out
 
 
-def aura_sheet(sheet, cell, aura, under=None):
-    """A weapon sheet with its aura (see above), cell by cell; aura: {main, accent, inner?, sigma?, edge?, alpha?}."""
+def aura_sheet(sheet, cell, aura, under=None, hd=1):
+    """A weapon sheet with its aura (see above), cell by cell; aura: {main, accent, inner?, sigma?, edge?, alpha?}.
+    hd (화질 2차): a sheet of hd px a game px — the glow as wide in game px (sigma, the grown edge hd times)."""
     from scipy.ndimage import binary_dilation, gaussian_filter
     main = np.array(aura['main'], float)
     acc = np.array(aura['accent'], float)
     inner = np.array(aura.get('inner') or (main * 0.55 + 255 * 0.45), float)
     dark = tuple(int(c * 0.28) for c in aura['main'])
-    sigma = aura.get('sigma', AURA_SIGMA)
+    sigma = aura.get('sigma', AURA_SIGMA) * hd
     alpha = aura.get('alpha', AURA_ALPHA)
     M = weapon_mask(sheet, cell)
     out = sheet.copy()
@@ -563,7 +583,7 @@ def aura_sheet(sheet, cell, aura, under=None):
             a = sheet[y0:y0 + ch, x0:x0 + cw]
             m = M[y0:y0 + ch, x0:x0 + cw]
             src = m & ~glow_px(a)
-            if src.sum() < 4:
+            if src.sum() < 4 * hd * hd:
                 continue
             c = out[y0:y0 + ch, x0:x0 + cw]
             c[m & np.all(a[..., :3] == OUTLINE, -1), :3] = dark
@@ -571,13 +591,14 @@ def aura_sheet(sheet, cell, aura, under=None):
             if under is not None and (r, f) in under:
                 free &= ~under[(r, f)]
             k = AURA_PULSE[f % len(AURA_PULSE)]
-            g = np.clip(gaussian_filter(binary_dilation(src).astype(float), sigma) * 1.5, 0, 1)
+            grown = binary_dilation(src, iterations=hd)
+            g = np.clip(gaussian_filter(grown.astype(float), sigma) * 1.5, 0, 1)
             sel = free & (g > 0.03)
             t = (1 - g[sel])[:, None]
             col = np.where(t < 0.5, inner * (1 - t * 2) + main * (t * 2), main * (1 - (t - 0.5) * 2) + acc * ((t - 0.5) * 2))
             al = g[sel] * alpha * k
             if aura.get('edge'):
-                ring = (binary_dilation(src) & free)[sel]
+                ring = (grown & free)[sel]
                 col[ring] = inner
                 al[ring] = np.maximum(al[ring], 200 * k)
             c[sel, :3] = np.clip(col, 0, 255).astype(np.uint8)
@@ -585,16 +606,24 @@ def aura_sheet(sheet, cell, aura, under=None):
     return out
 
 
-def aura_file(dst, h2, H, meta, key, conf, metas, kind):
-    """aura_sheet on a made weapon layer's file (meta: its index entry), in place; metas: the owner's layers for under_masks."""
+def aura_file(dst, h2, H, meta, key, conf, metas, kind, hd=1):
+    """aura_sheet on a made weapon layer's file (meta: its index entry), in place; metas: the owner's layers for under_masks.
+    Returns the aura (its colours found). hd: meta is hd_view of the piece's hd sheet, conf['aura'] the 1x one's (the same colours)."""
     p = os.path.join(dst, os.path.basename(meta['file']))
     a = np.asarray(Image.open(p).convert('RGBA'))
     au = conf['aura']
     if au == 'auto' or 'main' not in au:
         mn, ac = aura_colours(a, meta['cell'])
         au = {**({} if au == 'auto' else au), 'main': mn, 'accent': ac}
-    Image.fromarray(aura_sheet(a, meta['cell'], au, under_masks(dst, h2, H, metas, meta, kind))).save(p, 'WEBP', lossless=True, method=6, quality=100)
+    Image.fromarray(aura_sheet(a, meta['cell'], au, under_masks(dst, h2, H, metas, meta, kind, hd), hd)).save(p, 'WEBP', lossless=True, method=6, quality=100)
     print(key, 'aura', au['main'], au['accent'], os.path.basename(p), os.path.getsize(p))
+    return au
+
+
+def hd_view(meta):
+    """A layer's hd sheet (meta['hd'], 화질 2차) as a meta in its own sheet px: file, cell, foot (× n), side, _hd."""
+    h = meta['hd']
+    return {**meta, 'file': h['file'], 'cols': h['cols'], 'cell': [v * h['n'] for v in h['cell']], 'foot': [v * h['n'] for v in h['foot']], '_hd': True}
 
 
 def owner_layers(H, mine, pre):
@@ -728,8 +757,9 @@ def held_render(render, item, h):
     return r
 
 
-def held_weapon(dst, h2, H, cls, key, conf, render, pc_h):
-    """A 명품의 weapon held as 연 holds the class's own (conf held): {'mp_<key>': meta, ['mp_<key>_wb': meta]} in dst."""
+def held_weapon(dst, h2, H, cls, key, conf, render, pc_h, hd=1):
+    """A 명품의 weapon held as 연 holds the class's own (conf held): {'mp_<key>': meta, ['mp_<key>_wb': meta]} in dst.
+    hd (화질 2차): the hd sheets' metas instead (sinsu_worn.weapon_layers hd)."""
     height = yeon_height(h2, H)
     # 연 그 직업 제 무기들만 따른다(빌드에 든 사신수·서라벌 같은 덧붙인 무기 레이어 s_…는 줄을 흐림: 뒤 서기에서 칼을 거꾸로 잡았다), conf held
     # "pose"는 sinsu_worn '_pose'의 칸 고침(휘두른 자국이 큰 치기 칸의 칼 방향)
@@ -740,7 +770,7 @@ def held_weapon(dst, h2, H, cls, key, conf, render, pc_h):
     cols = max(a['n'] for a in H['anims'].values())
     hc = {'item': conf['item'], **{k: v for k, v in conf['held'].items() if k not in ('pose', 'band', 'nored')}}
     got = sw.weapon_layers(h2, H, cls, 'mp_' + key, hc, held_render(render, conf['item'], conf['held']), poses, Lc, dst, rows, cols, height, height / pc_h,
-                           down=lambda a, k: despeckle(pixel_down(a, k, cover=HELD_COVER)))
+                           down=lambda a, k: despeckle(pixel_down(a, k, cover=HELD_COVER)), hd=hd)
     return {piece: as_webp(dst, meta, key, cls) for piece, meta in got.items()}
 
 
@@ -807,10 +837,11 @@ def pad1(a):
     return np.pad(a, ((1, 1), (1, 1), (0, 0)))
 
 
-def slung_weapon(dst, h2, H, cls, key, conf, render, pc_h):
+def slung_weapon(dst, h2, H, cls, key, conf, render, pc_h, hd=1):
     """A 명품의 weapon worn as the original wears it (conf slung): its sheath on 연's back in every frame (wback,
     'mp_<key>_wb', variant 's_mp_<key>') and the drawn blade in 연's hand in the strikes only (weapon, 'mp_<key>'), both
-    the original's own pixels at the original's size against its figure."""
+    the original's own pixels at the original's size against its figure. hd (화질 2차): the hd sheets (the original's
+    pixels at hd times that size, cells and feet whole game px) and their metas ({file, cols, cell, foot, n} in game px)."""
     sl, item = conf['slung'], conf['item']
     height = yeon_height(h2, H)
     kfig = height / pc_h
@@ -825,7 +856,7 @@ def slung_weapon(dst, h2, H, cls, key, conf, render, pc_h):
     bp, bg_, bt, _ = sw.canon(item, held_render(render, item, bl), bl)
     hc = {'item': item, 'outline': pad1, 'size': kfig * math.hypot(bt[0] - bg_[0], bt[1] - bg_[1]) / height,
           'picture': (bp, bg_, bt)}
-    got = sw.weapon_layers(h2, H, cls, 'mp_' + key, hc, render, poses, Lc, dst, rows, cols, height, kfig, down=area_down)
+    got = sw.weapon_layers(h2, H, cls, 'mp_' + key, hc, render, poses, Lc, dst, rows, cols, height, kfig, down=area_down, hd=hd)
     out = {'mp_' + key: as_webp(dst, got.pop('mp_' + key), key, cls, colors=0)}
     for meta in got.values():  # (a class whose own swords have a part behind the body: none for the 전사)
         os.remove(os.path.join(dst, os.path.basename(meta['file'])))
@@ -862,8 +893,12 @@ def slung_weapon(dst, h2, H, cls, key, conf, render, pc_h):
         nx, ny = neck_point(sw.opaque(ba))
         x0, y0, x1, y1 = sw.bbox(full[..., 3] > 0)
         # its middle's place from the original's neck: across at the picture's scale, down at the bodies' (neck to sole)
-        place[dname] = [(pad1(area_down(q[y0:y1 + 1, x0:x1 + 1], kfig)), ((x0 + x1) / 2 - nx) * kfig, ((y0 + y1) / 2 - ny) * ky)
-                        for q in (full, empty)]
+        if hd > 1:
+            place[dname] = [(np.pad(area_down(q[y0:y1 + 1, x0:x1 + 1], kfig * hd), ((hd, hd), (hd, hd), (0, 0))),
+                             ((x0 + x1) / 2 - nx) * kfig * hd, ((y0 + y1) / 2 - ny) * ky * hd) for q in (full, empty)]
+        else:
+            place[dname] = [(pad1(area_down(q[y0:y1 + 1, x0:x1 + 1], kfig)), ((x0 + x1) / 2 - nx) * kfig, ((y0 + y1) / 2 - ny) * ky)
+                            for q in (full, empty)]
         print(key, cls, dname, 'sheath shift', (sx, sy), 'mirror', flip)
     cells, side = {}, [[] for _ in range(rows)]
     for name, a in H['anims'].items():
@@ -877,19 +912,30 @@ def slung_weapon(dst, h2, H, cls, key, conf, render, pc_h):
             bm = sw.layer_cell(h2, H, body, a['row'], f)[..., 3] > 100
             nx, ny = neck_point(bm, int(drop))
             sc, ox, oy = place[dname][1 if name.startswith('atk_') else 0]
-            x = round(nx - sw.POX + ox - sc.shape[1] / 2)
-            y = round(ny - sw.POY + oy - sc.shape[0] / 2)
+            x = round((nx - sw.POX) * hd + ox - sc.shape[1] / 2)
+            y = round((ny - sw.POY) * hd + oy - sc.shape[0] / 2)
             cells[(a['row'], f)] = (sc, x, y)
             side[a['row']].append('f' if dname == 'up' else 'b')
     L = min(v[1] for v in cells.values())
     T = min(v[2] for v in cells.values())
     cw = max(v[1] + v[0].shape[1] for v in cells.values()) - L
     ch = max(v[2] + v[0].shape[0] for v in cells.values()) - T
+    if hd > 1:  # (cells and feet whole game px)
+        R_, B_ = L + cw, T + ch
+        L, T = L // hd * hd, T // hd * hd
+        cw, ch = -(-R_ // hd) * hd - L, -(-B_ // hd) * hd - T
     sheet = np.zeros((rows * ch, cols * cw, 4), np.uint8)
     for (r, f), (sc, x, y) in cells.items():
         oy, ox = r * ch + y - T, f * cw + x - L
         reg = sheet[oy:oy + sc.shape[0], ox:ox + sc.shape[1]]
         reg[:] = np.where(sc[..., 3:4] > 0, sc, reg)
+    if hd > 1:
+        fn = f'mp_{key}_wb_{cls}_hd{hd}.webp'
+        Image.fromarray(sheet).save(os.path.join(dst, fn), 'WEBP', lossless=True, method=6, quality=100)
+        print(key, cls, 'sheath hd', hd, 'cell', cw, ch, 'bytes', os.path.getsize(os.path.join(dst, fn)))
+        out[f'mp_{key}_wb'] = {'file': 'sinsu/' + fn, 'cols': cols, 'cell': [cw // hd, ch // hd], 'foot': [-L // hd, -T // hd], 'n': hd}
+        out['mp_' + key] = {x_: out['mp_' + key][x_] for x_ in ('file', 'cols', 'cell', 'foot', 'n')}
+        return out
     fn = f'mp_{key}_wb_{cls}.webp'
     Image.fromarray(sheet).save(os.path.join(dst, fn), 'WEBP', lossless=True, method=6, quality=100)
     print(key, cls, 'sheath', 'k', round(kfig, 3), 'heights', height, pc_h, 'cell', cw, ch, 'bytes', os.path.getsize(os.path.join(dst, fn)))
@@ -903,7 +949,8 @@ def worn(gear, src, *argv):
     h2, index = heroes(gear, src)
     only = next((set(a.split('=', 1)[1].split(',')) for a in argv if a.startswith('--pieces=')), None)
     # --hd=2 (화질 2차 2026-12-15): 옷·등·머리 조각마다 원작 픽셀을 두 배로 담은 두 번째 장(mp_<key>_<무리>_hd2.webp)도 — 게임은 화질 높음에서
-    # 제 영웅의 모습을 캔버스 화소로 합칠 때 그 장을 쓴다(game.js heroLookR). 무기는 테두리 빛(rim·aura)이 1배 장에 맞춰 있어 그대로.
+    # 제 영웅의 모습을 캔버스 화소로 합칠 때 그 장을 쓴다(game.js heroLookR). 무기(든 것·멘 칼집)도: 오라·테두리는 1배 장의 색 그대로 hd 장에
+    # 게임 px 같은 너비로 다시 굽는다(aura_sheet·rim_sheet hd, under_masks는 그 한 벌의 hd 장·연 몸 1배를 hd배로).
     HD = next((int(a.split('=', 1)[1]) for a in argv if a.startswith('--hd=')), 1)
     R = {}
 
@@ -933,6 +980,10 @@ def worn(gear, src, *argv):
                 pcs.pop(f'mp_{key}_wb', None)
             make = slung_weapon if conf.get('slung') else held_weapon
             got = make(dst, h2, index[conf['cls']], conf['cls'], key, conf, render, pc_h)
+            if HD > 1:  # (화질 2차: the same at HD, under each meta's 'hd')
+                for piece_, m in make(dst, h2, index[conf['cls']], conf['cls'], key, conf, render, pc_h, hd=HD).items():
+                    if piece_ in got:
+                        got[piece_]['hd'] = {x_: m[x_] for x_ in ('file', 'cols', 'cell', 'foot', 'n')}
             out.setdefault(conf['cls'], {}).update(got)
             fresh += [(key, conf, m, conf['cls']) for m in got.values()]
             continue
@@ -978,7 +1029,7 @@ def worn(gear, src, *argv):
                                                       'k': round(kk, 3)}
             if kind == 'weapon':
                 fresh.append((key, conf, out[members[0]][f'mp_{key}'], conf['cls'] if conf['cls'] in members else members[0]))
-            if HD > 1 and kind in ('armor', 'cape', 'helmet'):
+            if HD > 1 and kind in ('armor', 'cape', 'helmet', 'weapon'):
                 g2 = group_sheet(gconf, H, k, render, pc_h, kmaxw, hands, motion, hd=HD)
                 if g2:
                     s2, cols2, (cw2, ch2), (L2, T2), _ = g2
@@ -992,9 +1043,14 @@ def worn(gear, src, *argv):
             print(key, gname, kind, 'cell', cw, ch, 'k', round(kk, 3), 'bytes', size)
     for key, conf, meta, cls in fresh:
         if conf.get('aura'):
-            aura_file(dst, h2, index[cls], meta, key, conf, owner_layers(index[cls], out.get(cls, {}), key.split('_')[0]), meta['kind'])
+            au = aura_file(dst, h2, index[cls], meta, key, conf, owner_layers(index[cls], out.get(cls, {}), key.split('_')[0]), meta['kind'])
+            if meta.get('hd'):  # (the hd sheet's aura: the 1x one's colours, as wide in game px)
+                aura_file(dst, h2, index[cls], hd_view(meta), key, {**conf, 'aura': au},
+                          owner_layers(index[cls], out.get(cls, {}), key.split('_')[0]), meta['kind'], meta['hd']['n'])
         else:
             rim_file(dst, meta, key, conf)
+            if meta.get('hd'):
+                rim_file(dst, hd_view(meta), key, conf, hd=meta['hd']['n'])
     json.dump(out, open(ip, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     # 낡은 그림은 다 쓴 뒤에 지운다(처음에 지우면 만드는 동안 index.json의 그림이 비어 있음): index가 가리키지 않는 것만
     used = {os.path.basename(m['file']) for pcs in out.values() for m in pcs.values()}
