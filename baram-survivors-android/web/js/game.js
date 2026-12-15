@@ -5810,58 +5810,269 @@ function codexHidden(cls, b) {
 // (test: every piece of a class with where it drops — 무기 드랍처 점검)
 window.__codexItems = ci => codexItems(CLASSES[ci]).map(o => ({ grade: o.grade, kind: o.kind, name: o.name, pow: o.pow, from: o.from, tag: o.tag || null, shadow: !!o.shadow }));
 
+// 부위별 도감과 장비 계보 (2026-12-15, 사용자 "도감은 부위별로 따로 볼 수 있게, 장비 계보도 글자만 있어서 가독성이 떨어져"):
+// 왼쪽에 부위 칸(부위마다 모은 수와 막대), 목록은 두 줄 칸(누르면 얻는 곳 전체), 계보는 그림 칸과 화살표로 잇는 줄.
+// 계보는 items.js 조합표(craft.from, fromDragon)와 직업의 용무기 줄에서 읽는다: 새 장비가 조합표에 들어오면 저절로 보인다.
+// 창을 열 때와 탭을 누를 때만 그린다 (장비 목록은 열 때 한 번 모아 둠).
+const CODEX_KINDS = ['weapon', 'armor', 'helmet', 'shield', 'cape'];
+let codexKind = 'all', codexView = 'list', codexNow = null, codexPick = -1;
+
 function buildCodex(again) {
   if (!again) tintRedoN = 0;
   const cls = codexCls || (G ? G.cls : chosenClass) || CLASSES[0];
   codexCls = cls;
-  $('#codex-cls').innerHTML = '';
+  codexNow = { cls, all: codexItems(cls), lines: null, flat: [] };
+  codexDraw();
+}
+
+/** 얻는 곳 글: 사냥터 여럿이면 처음 ~ 끝. */
+function codexFrom(from) {
+  return Array.isArray(from) ? (from.length ? (from.length > 2 ? `${from[0]} ~ ${from[from.length - 1]}` : from.join(', ')) : '드롭 없음') : from || '';
+}
+
+function codexDraw() {
+  const D = codexNow, cls = D.cls, all = D.all, line = codexView === 'line';
+  const cb = $('#codex-cls');
+  cb.innerHTML = '';
   for (const c of CLASSES) {
     const btn = document.createElement('button');
     btn.textContent = c.name;
     btn.className = c === cls ? 'on' : '';
-    btn.onclick = () => { codexCls = c; buildCodex(); };
-    $('#codex-cls').append(btn);
+    btn.onclick = () => { codexCls = c; codexPick = -1; buildCodex(); $('#codex-rows').scrollTop = 0; };
+    cb.append(btn);
   }
+  const vw = $('#codex-views');
+  vw.innerHTML = '';
+  for (const [v, label] of [['list', '장비 목록'], ['line', '장비 계보']]) {
+    const btn = document.createElement('button');
+    btn.textContent = label;
+    btn.className = codexView === v ? 'on' : '';
+    btn.onclick = () => { codexView = v; codexPick = -1; codexDraw(); $('#codex-rows').scrollTop = 0; };
+    vw.append(btn);
+  }
+  const kinds = CODEX_KINDS.filter(k => k !== 'shield' || hasShield(cls.id));
+  if (codexKind !== 'all' && !kinds.includes(codexKind)) codexKind = 'all';
+  const lines = line ? (D.lines || (D.lines = codexLineage(cls, all))) : null;
+  const kb = $('#codex-kinds');
+  kb.innerHTML = '';
+  for (const k of ['all', ...kinds]) {
+    const mine = k === 'all' ? all : all.filter(it => it.kind === k), got = mine.filter(it => it.owned).length;
+    const btn = document.createElement('button');
+    btn.className = 'ck' + (codexKind === k ? ' on' : '');
+    const name = k === 'all' ? '전체' : KIND_NAME[k];
+    if (lines) {
+      const n = k === 'all' ? kinds.reduce((s, x) => s + lines[x].length, 0) : lines[k].length;
+      btn.innerHTML = `<b>${name}</b><small>${n ? `${n}줄` : '없음'}</small>`;
+      if (!n) btn.classList.add('none');
+    } else btn.innerHTML = `<b>${name}</b><small>${got}/${mine.length}</small><i><u style="width:${mine.length ? Math.round(got / mine.length * 100) : 0}%"></u></i>`;
+    btn.onclick = () => { codexKind = k; codexPick = -1; codexDraw(); $('#codex-rows').scrollTop = 0; };
+    kb.append(btn);
+  }
+  $('#codex-count').textContent = `${cls.name} 수집 ${all.filter(x => x.owned).length}/${all.length}`;
+  $('#codex-search').placeholder = line ? '장비 이름으로 계보 찾기' : '이름, 사냥터 검색';
+  if (lines) codexLineDraw(cls, lines, kinds);
+  else codexListDraw(cls, all);
+}
+
+/** 목록: 고른 부위의 장비를 두 줄 칸으로. 칸을 누르면 얻는 곳 글을 다 펼친다. */
+function codexListDraw(cls, all) {
   const grades = $('#codex-grades');
   grades.innerHTML = '';
   for (const [g, label] of [['all', '전체'], ['plain', '일반'], ['raid', '레이드'], ['craft', '조합'], ['mp', '명품의'], ['special', '★ 진품']]) {
     const btn = document.createElement('button');
     btn.textContent = label;
     btn.className = codexGrade === g ? 'on' : '';
-    btn.onclick = () => { codexGrade = g; buildCodex(); };
+    btn.onclick = () => { codexGrade = g; codexDraw(); $('#codex-rows').scrollTop = 0; };
     grades.append(btn);
   }
   const own = document.createElement('button');
   own.textContent = '보유 장비만';
   own.className = codexOwned ? 'on' : '';
-  own.onclick = () => { codexOwned = !codexOwned; buildCodex(); };
+  own.onclick = () => { codexOwned = !codexOwned; codexDraw(); $('#codex-rows').scrollTop = 0; };
   grades.append(own);
+  $('#codex-info').hidden = true;
   const q = $('#codex-search').value.trim();
-  const all = codexItems(cls);
-  const list = all.filter(it => (codexGrade === 'all' || it.grade === codexGrade || (codexGrade === 'mp' && it.tag === '명품의')) && (!codexOwned || it.owned)
+  const list = all.filter(it => (codexKind === 'all' || it.kind === codexKind)
+    && (codexGrade === 'all' || it.grade === codexGrade || (codexGrade === 'mp' && it.tag === '명품의')) && (!codexOwned || it.owned)
     && (!q || [it.name, KIND_NAME[it.kind], it.opt || '', ...[].concat(it.from)].some(x => x.includes(q))));
-  $('#codex-count').textContent = `${cls.name} 수집 ${all.filter(x => x.owned).length}/${all.length}`;
   const box = $('#codex-rows');
-  box.innerHTML = '';
+  box.className = 'grid';
+  let html = '', lastKind = null;
   for (const it of list) {
-    const row = document.createElement('div');
-    row.className = 'codex-item ' + it.grade + (it.owned ? '' : ' missing');
-    const from = Array.isArray(it.from) ? (it.from.length ? (it.from.length > 2 ? `${it.from[0]} ~ ${it.from[it.from.length - 1]}` : it.from.join(', ')) : '드롭 없음') : it.from;
+    if (codexKind === 'all' && it.kind !== lastKind) {
+      lastKind = it.kind;
+      const mine = list.filter(x => x.kind === it.kind);
+      html += `<div class="codex-sec">${KIND_NAME[it.kind]} (보유 ${mine.filter(x => x.owned).length}/${mine.length})</div>`;
+    }
     const grade = it.tag || { plain: '일반', raid: '레이드', craft: '조합', special: '진품' }[it.grade];
+    const band = gradeBand(+it.pow || 0);
     // A hidden piece not yet found: its shadow, and the old words of where it falls.
-    row.innerHTML = (it.icon ? `<img src="${it.icon}" alt=""${it.shadow ? ' style="filter:brightness(0);opacity:.45"' : ''}>` : '<span></span>')
-      + `<div><b>${it.grade === 'special' ? '★' : it.grade === 'craft' ? '◆' : ''}${it.name}</b><i>${grade}</i><i>${KIND_NAME[it.kind]} ${it.pow}등급 ${gradeBand(+it.pow || 0)[1]}</i>`
-      + (it.shadow ? `<span>${from}</span>` : `<span>${it.owned ? '✓ 보유, ' : ''}${it.grade === 'special' ? '매우 희귀, ' : ''}${from}${it.opt ? `, ${it.opt}` : ''}</span>`)
-      + (it.hint ? `<span class="codex-hint" style="color:#6a2a08;font-style:italic">${it.hint}</span>` : '') + '</div>';
-    box.append(row);
+    html += `<div class="codex-item ${it.grade}${it.owned ? '' : ' missing'}">`
+      + (it.icon ? `<img src="${it.icon}" alt=""${it.shadow ? ' style="filter:brightness(0);opacity:.45"' : ''}>` : '<span class="noimg"></span>')
+      + `<div><b>${it.grade === 'special' ? '★' : it.grade === 'craft' ? '◆' : ''}${it.name}</b>${it.owned ? '<i class="got">보유</i>' : ''}<i>${grade}</i>`
+      + `<em>${it.pow}등급 <u style="color:${band[2]}">${band[1]}</u></em>`
+      + (it.shadow ? `<span class="ci-f">${codexFrom(it.from)}</span>` : `<span class="ci-f">${it.grade === 'special' ? '매우 희귀, ' : ''}${codexFrom(it.from)}${it.opt ? `, ${it.opt}` : ''}</span>`)
+      + (it.hint ? `<span class="codex-hint">${it.hint}</span>` : '') + '</div></div>';
   }
+  box.innerHTML = html; // (한 번에 넣고, 칸 누르기는 상자 하나가 받음)
+  box.onclick = e => { const el = box.className === 'grid' && e.target.closest('.codex-item'); if (el) el.classList.toggle('open'); };
   if (!list.length) box.innerHTML = '<div class="note">찾는 장비가 없습니다.</div>';
 }
 
-$('#codex-search').oninput = () => buildCodex();
+/**
+ * 장비 계보: 부위마다 이어 올리는 줄. 각 칸은 { name, icon, pow, own, past, worn, next, lock, edge, kids }.
+ * 줄은 items.js 조합표의 craft.from(앞 장비가 재료로 들어감)과 fromDragon(제십이 있어야), 직업의 용무기(사냥터 최고 무기 → 제일 → 제십)에서.
+ */
+function codexLineage(cls, all) {
+  const b = bag(cls), g = savedGear(cls), info = new Map();
+  for (const it of all) if (it.sp) info.set(it.sp.id, it);
+  const usable = sp => !!sp && !(sp.craft && sp.craft.only && !sp.craft.only.includes(cls.id)) && (sp.kind !== 'shield' || hasShield(cls.id));
+  const gate = c => (c && c.needs && !needsMet(c.needs, progress) ? `${needsName(c.needs)} ${c.needs.startsWith('raid_') ? '승리' : '정복'}` : '');
+  const spNode = sp => {
+    const key = 'sp:' + sp.id, own = b.includes(key), it = info.get(sp.id);
+    return { kind: sp.kind, name: specialName(sp, cls.id), icon: pieceIcon(cls, sp.kind, specialBase(sp, cls.id), sp.id) || picture(craftPicture(sp, cls.id, own ? starOf(cls, key) : 1)),
+      pow: specialPower(sp, cls.id), own, star: own ? starOf(cls, key) : 0, starMax: starMaxOf(cls, key), worn: g[sp.kind + 'Sp'] === sp.id,
+      lock: own ? '' : gate(sp.craft), from: it ? codexFrom(it.from) : sp.srcName || '', opt: it ? it.opt || '' : '', group: sp.craft && sp.craft.group, craft: sp.craft, kids: [], edge: null, parent: null };
+  };
+  const nodes = new Map(), node = id => nodes.get(id) || nodes.set(id, spNode(SPECIAL[id])).get(id);
+  for (const sp of SPECIALS) {
+    const c = sp.craft;
+    if (!c || !c.from || !usable(sp) || !usable(SPECIAL[c.from])) continue;
+    const n = node(sp.id), base = node(c.from);
+    n.edge = { top: `★${starMaxOf(cls, 'sp:' + c.from)}`, low: '들어감' };
+    n.parent = base;
+    base.kids.push(n);
+  }
+  // 직업의 용무기: 사냥터 최고 무기 ★1이 들어가 제일, 제이~제십은 같은 무기의 승급, 그 뒤 제십이 있어야 하는 것(불멸 용무기).
+  const rc = craftRecipe(cls.id), dt = dragonTier(cls), dk = `weapon:${dt}`, hasD = b.includes(dk), step = hasD ? starOf(cls, dk) : 0;
+  const dIt = all.find(it => it.dragon), baseName = GEAR[cls.id].weapon[rc.base], bIt = all.find(it => it.kind === 'weapon' && it.grade === 'plain' && it.name === baseName);
+  const bKey = `weapon:${rc.base}`, bOwn = b.includes(bKey);
+  const dragon = { kind: 'weapon', name: baseName, icon: pieceIcon(cls, 'weapon', rc.base), pow: gearPower(cls.id, 'weapon', rc.base), own: bOwn, star: bOwn ? starOf(cls, bKey) : 0, starMax: STAR_MAX,
+    worn: !g.weaponSp && g.weapon === rc.base, lock: '', from: bIt ? codexFrom(bIt.from) : '', opt: '', kids: [], edge: null, parent: null };
+  let at = dragon;
+  for (let s = 1; s <= DRAGON_MAX; s++) {
+    const n = { kind: 'weapon', name: dragonName(cls.id, s), icon: dragonIcon(cls, s) || picture(dragonName(cls.id, s)), pow: Math.round((CRAFT_POWER + (s - 1) * DRAGON_STEP) * 10) / 10,
+      own: hasD && step === s, past: hasD && step > s, step: s, star: 0, starMax: 1, worn: hasD && step === s && !g.weaponSp && g.weapon === dt, lock: '',
+      from: s === 1 ? (dIt ? dIt.from : '대장장이 조합') : '대장장이 용무기 탭에서 승급 (같은 무기가 한 단계 오르고 착용은 그대로)', opt: '',
+      edge: s === 1 ? { top: `★${rc.star}`, low: '들어감' } : { top: '승급', low: '' }, kids: [], parent: at };
+    at.kids.push(n);
+    at = n;
+  }
+  for (const sp of SPECIALS) {
+    if (!sp.craft || !sp.craft.fromDragon || !usable(sp)) continue;
+    const n = node(sp.id);
+    n.edge = { top: '제십', low: '남음' };
+    n.parent = at;
+    at.kids.push(n);
+  }
+  // 지난 단계(뒤의 것을 가졌으니 재료로 들어간 앞 단계)와 다음 목표(앞을 가졌고 길이 열린 것)
+  const mark = n => {
+    let below = false;
+    for (const k of n.kids) below = mark(k) || below;
+    if (!n.own && below) n.past = true;
+    return n.own || n.past;
+  };
+  const next = n => {
+    const p = n.parent;
+    if (p && p.own && !n.own && !n.past && !n.lock) n.next = true; // (앞 단계를 가졌고 길이 열림)
+    n.kids.forEach(next);
+  };
+  const group = n => { for (let x = n; x; x = x.kids[0]) if (x.group) return x.group.replace(/\s*\(.*\)$/, ''); return ''; };
+  const out = Object.fromEntries(CODEX_KINDS.map(k => [k, []]));
+  const top = n => { let m = n.pow; for (const k of n.kids) m = Math.max(m, top(k)); return m; };
+  const roots = [...nodes.values()].filter(n => !n.parent);
+  for (const r of [dragon, ...roots]) { mark(r); next(r); }
+  out.weapon.push({ title: `${cls.name}의 용무기`, sub: '직업 무기', root: dragon, top: Infinity });
+  for (const r of roots) out[r.kind].push({ title: r.craft && r.craft.judge ? '심판의낫' : `${r.name} 계열`, sub: group(r), root: r, top: top(r) });
+  for (const k of CODEX_KINDS) out[k].sort((x, y) => (x.top === Infinity ? -1 : y.top === Infinity ? 1 : x.top - y.top));
+  return out;
+}
+
+/** 계보 그리기: 줄마다 한 장, 칸과 화살표가 줄을 넘기며 이어지고 갈래는 세로로 나뉜다. 칸을 누르면 아래에 자세히. */
+function codexLineDraw(cls, lines, kinds) {
+  const D = codexNow, flat = D.flat = [];
+  $('#codex-grades').innerHTML = '<span class="ln-legend"><em class="ln-badge w">착용</em><em class="ln-badge">보유</em><em class="ln-badge ps">지남</em><em class="ln-badge nx">다음</em>'
+    + '<span>화살표 위 ★5: 앞 장비를 ★5까지 올려 재료로 넣음, 남음: 앞 장비는 그대로</span></span>';
+  const q = $('#codex-search').value.trim();
+  const has = (n, f) => f(n) || n.kids.some(k => has(k, f));
+  const state = n => (n.worn ? 'worn' : n.own ? 'own' : n.past ? 'past' : n.next ? 'next' : n.lock ? 'lock' : 'none');
+  const badge = { worn: '<em class="ln-badge w">착용</em>', own: '<em class="ln-badge">보유</em>', past: '<em class="ln-badge ps">지남</em>', next: '<em class="ln-badge nx">다음</em>' };
+  const nodeHtml = n => {
+    const i = flat.push(n) - 1, s = state(n), band = gradeBand(+n.pow || 0);
+    return `<button class="ln-node ${s}${i === codexPick ? ' pick' : ''}" data-i="${i}">${badge[s] || ''}`
+      + `<span class="ln-pic">${n.icon ? `<img src="${n.icon}" alt="">` : '<span class="noimg"></span>'}</span><b>${n.name}</b>`
+      + `<small style="color:${band[2]}">${n.pow}등급${n.own && n.starMax > 1 ? ` ★${n.star}` : ''}</small>`
+      + (n.lock ? `<small class="lk">🔒 ${n.lock}</small>` : '') + '</button>';
+  };
+  const edgeHtml = n => `<span class="ln-arrow${n.own || n.past ? ' done' : ''}"><small>${n.edge.top}</small><i></i><small>${n.edge.low}</small></span>`;
+  const run = (n, edge) => {
+    let h = '<div class="ln-run">', x = n, first = true;
+    for (;;) {
+      h += `<span class="ln-step">${first && !edge ? '' : edgeHtml(x)}${nodeHtml(x)}</span>`; // (화살표와 그 칸이 함께 줄을 넘김)
+      first = false;
+      if (x.kids.length !== 1) break;
+      x = x.kids[0];
+    }
+    if (x.kids.length > 1) h += `<div class="ln-fork">${x.kids.map(k => `<div class="ln-branch">${run(k, true)}</div>`).join('')}</div>`;
+    return h + '</div>';
+  };
+  const box = $('#codex-rows');
+  box.className = 'lines';
+  let html = '';
+  for (const k of codexKind === 'all' ? kinds : [codexKind]) {
+    const L = lines[k].filter(l => !q || has(l.root, n => n.name.includes(q)));
+    if (codexKind === 'all' && L.length) html += `<div class="codex-sec">${KIND_NAME[k]}</div>`;
+    for (const l of L) {
+      let n = 0, got = 0;
+      const count = x => { n++; if (x.own || x.past) got++; x.kids.forEach(count); };
+      count(l.root);
+      html += `<div class="ln-card"><h5>${l.title}<small>${l.sub ? `${l.sub}, ` : ''}${n}단계 중 ${got} 거침</small></h5>${run(l.root, false)}</div>`;
+    }
+  }
+  box.innerHTML = html || `<div class="note">${q ? '그 이름이 든 계보가 없습니다.' : codexKind === 'all' ? '이어 올리는 계보가 없습니다.'
+    : `${KIND_NAME[codexKind]}${particle(KIND_NAME[codexKind], '은')} 앞 장비를 재료로 이어 올리는 계보가 없습니다. 하나하나 따로 얻습니다.`}</div>`;
+  const inf = $('#codex-info');
+  inf.hidden = false;
+  const show = i => {
+    const n = flat[i];
+    if (!n) { inf.innerHTML = '<span>칸을 누르면 얻는 곳과 조건이 여기에 나옵니다.</span>'; return; }
+    const band = gradeBand(+n.pow || 0), s = state(n);
+    inf.innerHTML = `<b>${n.name}</b> <u style="color:${band[2]}">${KIND_NAME[n.kind]} ${n.pow}등급 ${band[1]}</u>`
+      + ` <i>${{ worn: '착용 중', own: '보유', past: n.step ? '거쳐 온 단계 (같은 무기가 승급함)' : '지난 단계 (다음 장비의 재료로 들어감)', next: '다음 목표', lock: `잠김: ${n.lock}`, none: '아직 없음' }[s]}</i>`
+      + `<span>${n.from}${n.opt ? `, ${n.opt}` : ''}</span>`;
+  };
+  show(codexPick);
+  box.querySelectorAll('.ln-node').forEach(el => {
+    el.onclick = () => {
+      const old = box.querySelector('.ln-node.pick');
+      if (old) old.classList.remove('pick');
+      el.classList.add('pick');
+      codexPick = +el.dataset.i;
+      show(codexPick);
+    };
+  });
+}
+
+$('#codex-search').oninput = () => codexDraw();
+const codexOpen = (view = null, kind = null, over = false) => {
+  codexCls = null;
+  codexPick = -1;
+  if (view) codexView = view;
+  if (kind) codexKind = kind;
+  $('#codex').classList.toggle('over', over);
+  buildCodex();
+  $('#codex').hidden = false;
+  $('#codex-rows').scrollTop = 0;
+  cardsAfterCostumes('#codex', buildCodex);
+};
 // (진품의 그림은 연의 코디 그림: 코디 목록이 아직 읽히지 않았으면 읽힌 뒤 다시 그림)
-$('#open-codex').onclick = () => { codexCls = null; buildCodex(); $('#codex').hidden = false; cardsAfterCostumes('#codex', buildCodex); };
-$('#equip-codex').onclick = () => { codexCls = null; buildCodex(); $('#codex').hidden = false; cardsAfterCostumes('#codex', buildCodex); };
+$('#open-codex').onclick = () => codexOpen();
+$('#equip-codex').onclick = () => codexOpen();
+// 대장간에서: 지금 탭의 부위 계보로 (대장간 위에 뜸)
+$('#forge-line').onclick = () => { if (forgeBusy) return; const k = Object.keys(FORGE_KIND).find(x => FORGE_KIND[x] === forgeTab); codexOpen('line', k || 'all', true); };
+window.__codexOpen = codexOpen; // (test)
+window.__codexLines = ci => { const L = codexLineage(CLASSES[ci], codexItems(CLASSES[ci])), s = n => ({ name: n.name, pow: n.pow, own: !!n.own, past: !!n.past, next: !!n.next, worn: !!n.worn, edge: n.edge, kids: n.kids.map(s) });
+  return Object.fromEntries(Object.entries(L).map(([k, v]) => [k, v.map(l => ({ title: l.title, root: s(l.root) }))])); };
 $('#equip-title').onclick = () => openTitles(); // 칭호 (장비 창에서 달기, 2026-12-05)
 $('#open-titles').onclick = () => openTitles();
 $('#close-codex').onclick = () => { $('#codex').hidden = true; };

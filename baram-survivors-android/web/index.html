@@ -723,30 +723,111 @@
   /* The item book: the class's every piece, where it drops, found or not. */
   #codex { position: fixed; inset: 0; z-index: 23; display: flex; align-items: center; justify-content: center;
       background: rgba(0, 0, 0, .6); }
-  #codex-box { width: min(96vw, 640px); max-height: 94vh; display: flex; flex-direction: column; padding: 0 8px 8px; color: #2a1606;
+  #codex.over { z-index: 26; }
+  /* 부위별 도감과 장비 계보 (2026-12-15): 왼쪽 부위 칸, 오른쪽 목록(두 줄 칸) 또는 계보(그림 칸과 화살표) */
+  #codex-box { width: min(97vw, 900px); height: min(96vh, 420px); display: flex; flex-direction: column; padding: 0 6px 6px; box-sizing: border-box; color: #2a1606;
       background: #d8b070; border: 4px solid; border-color: #a0602a #2a1004 #2a1004 #a0602a;
       box-shadow: inset 0 0 0 2px #6a3a18, inset 0 0 0 3px #f0d49c, 0 0 0 1px #000; }
-  #codex-box .caption small { font: 10px G9, monospace; color: #e8d0a0; margin-left: 6px; }
+  #codex-box .caption { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  #codex-box .caption small { flex: 1; font: 10px G9, monospace; color: #e8d0a0; }
+  #close-codex, #forge-line { min-width: 0; padding: 2px 12px; font-size: 11px; }
+  #forge-line { margin-right: 4px; }
   .codex-bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 4px; }
-  .codex-bar button { padding: 2px 8px; font: 700 11px G11, monospace; color: #2a1606; background: #c89858;
+  .codex-bar button, #codex-views button { padding: 2px 8px; font: 700 11px G11, monospace; color: #2a1606; background: #c89858;
       border: 2px solid; border-color: #f4dca8 #7a4a1e #7a4a1e #f4dca8; }
   .codex-bar button.on { background: #fff0c0; border-color: #7a1800; }
-  #codex-search { flex: 1; min-width: 120px; padding: 3px 6px; font: 11px G9, monospace; color: #2a1606; background: #f4e2c0;
+  .codex-top { flex-wrap: nowrap; }
+  #codex-cls { display: flex; gap: 3px; overflow-x: auto; scrollbar-width: none; flex: 0 1 auto; min-width: 0; }
+  #codex-cls::-webkit-scrollbar { display: none; }
+  #codex-cls button { flex: none; white-space: nowrap; min-height: 24px; }
+  #codex-search { flex: 1 1 150px; min-width: 110px; padding: 3px 6px; font: 11px G9, monospace; color: #2a1606; background: #f4e2c0;
       border: 2px solid; border-color: #7a4a1e #f4dca8 #f4dca8 #7a4a1e; }
-  #codex-rows { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
-  .codex-item { display: grid; grid-template-columns: 34px 1fr; gap: 6px; align-items: center; padding: 2px 4px;
-      background: #e0c088; border: 2px solid; border-color: #f4dca8 #7a4a1e #7a4a1e #f4dca8; }
-  .codex-item.missing { opacity: .55; }
+  #codex-main { flex: 1; min-height: 0; display: flex; gap: 6px; }
+  #codex-side { flex: 0 0 108px; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; scrollbar-width: none; }
+  #codex-side::-webkit-scrollbar { display: none; }
+  #codex-views { display: flex; flex-direction: column; gap: 3px; }
+  #codex-views button { min-height: 30px; font-size: 12px; }
+  #codex-views button.on { background: #7a2a08; color: #ffe8b0; border-color: #a04a18 #3a1004 #3a1004 #a04a18; }
+  #codex-kinds { display: flex; flex-direction: column; gap: 3px; }
+  #codex-kinds .ck { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1px 4px; min-height: 34px; padding: 3px 6px; text-align: left;
+      color: #2a1606; background: #e0c088; border: 2px solid; border-color: #f4dca8 #7a4a1e #7a4a1e #f4dca8; }
+  #codex-kinds .ck b { font: 700 12px G11, monospace; }
+  #codex-kinds .ck small { font: 10px G9, monospace; color: #5a3a1a; }
+  #codex-kinds .ck i { grid-column: 1 / -1; height: 4px; background: #8a6a3a; }
+  #codex-kinds .ck i u { display: block; height: 100%; background: #e0a030; }
+  #codex-kinds .ck.on { background: #fff0c0; border-color: #7a1800; box-shadow: inset 3px 0 0 #7a1800; }
+  #codex-kinds .ck.none { opacity: .55; }
+  #codex-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  #codex-grades { flex: none; }
+  #codex-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  #codex-rows.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); grid-auto-rows: max-content; gap: 3px; align-content: start; }
+  .codex-sec { grid-column: 1 / -1; padding: 3px 2px 1px; font: 700 11px G11, monospace; color: #6a2a08; border-bottom: 1px solid #7a4a1e; }
+  .codex-item { display: grid; grid-template-columns: 38px 1fr; gap: 6px; align-items: center; padding: 3px 4px; min-height: 44px; box-sizing: border-box; cursor: pointer;
+      background: #e0c088; border: 2px solid; border-color: #f4dca8 #7a4a1e #7a4a1e #f4dca8; content-visibility: auto; contain-intrinsic-size: auto 46px; }
+  .codex-item.missing { opacity: .6; }
   .codex-item.special { background: #f0d890; }
   .codex-item.raid { background: #e8c8a8; }
   .codex-item.craft { background: #c8e0b8; }
   .codex-item.craft i { background: #2a6a10; }
-  .codex-item img { max-width: 32px; max-height: 32px; justify-self: center; image-rendering: pixelated; }
+  .codex-item img { max-width: 36px; max-height: 36px; justify-self: center; image-rendering: pixelated; }
+  .codex-item .noimg, .ln-pic .noimg { justify-self: center; width: 22px; height: 22px; background: #b8925a; border: 1px dashed #7a4a1e; }
   .codex-item b { font: 700 11px/14px G11, monospace; }
   .codex-item i { font-style: normal; font: 9px G9, monospace; padding: 0 3px; margin-left: 4px; color: #fff; background: #6a5a42; }
+  .codex-item i.got { background: #2a7a18; }
   .codex-item.special i { background: #a07010; }
   .codex-item.raid i { background: #7a1800; }
+  .codex-item em { display: block; font: 10px/13px G9, monospace; font-style: normal; color: #3a2a12; }
+  .codex-item em u { text-decoration: none; font-weight: 700; }
   .codex-item span { display: block; font: 10px/13px G9, monospace; color: #4a3a22; }
+  .codex-item .ci-f { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .codex-item.open .ci-f { display: block; }
+  .codex-item .codex-hint { color: #6a2a08; font-style: italic; }
+  #codex-info { flex: none; max-height: 54px; overflow-y: auto; margin-top: 4px; padding: 3px 6px; font: 10px/14px G9, monospace; color: #2a1606; background: #f4e2c0;
+      border: 2px solid; border-color: #7a4a1e #f4dca8 #f4dca8 #7a4a1e; }
+  #codex-info b { font: 700 11px G11, monospace; }
+  #codex-info u { text-decoration: none; font-weight: 700; margin-left: 4px; }
+  #codex-info i { font-style: normal; margin-left: 6px; padding: 0 4px; color: #fff; background: #6a4a2a; }
+  #codex-info span { display: block; color: #4a3a22; }
+  /* 장비 계보 */
+  .ln-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font: 10px G9, monospace; color: #4a3a22; }
+  .ln-legend .ln-badge { position: static; }
+  .ln-legend span { margin-left: 4px; }
+  #codex-rows.lines { display: flex; flex-wrap: wrap; gap: 4px; align-content: flex-start; align-items: flex-start; }
+  #codex-rows.lines .codex-sec, #codex-rows.lines .note { flex: 1 0 100%; }
+  .ln-card { flex: 0 1 auto; max-width: 100%; box-sizing: border-box; padding: 3px 6px 6px; background: #e8d0a0; border: 2px solid; border-color: #f4dca8 #7a4a1e #7a4a1e #f4dca8; }
+  .ln-card h5 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font: 700 12px G11, monospace; color: #6a2a08; }
+  .ln-card h5 small { font: 10px G9, monospace; color: #5a3a1a; }
+  .ln-run { display: flex; flex-wrap: wrap; align-items: center; row-gap: 6px; }
+  .ln-fork { display: flex; flex-direction: column; gap: 6px; margin-left: 2px; padding-left: 0; border-left: 2px solid #7a4a1e; }
+  .ln-branch { display: flex; align-items: center; }
+  .ln-step { display: flex; align-items: center; }
+  .ln-node { position: relative; width: 100px; min-height: 86px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px 3px;
+      color: #2a1606; background: #f0dcb0; border: 2px solid; border-color: #f4dca8 #7a4a1e #7a4a1e #f4dca8; cursor: pointer; }
+  .ln-pic { width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center; background: #5a3a1e;
+      border: 2px solid; border-color: #2a1004 #c8a070 #c8a070 #2a1004; }
+  .ln-pic img { max-width: 36px; max-height: 36px; image-rendering: pixelated; }
+  .ln-node b { font: 700 10px/12px G11, monospace; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
+  .ln-node small { font: 9px/11px G9, monospace; text-align: center; }
+  .ln-node small.lk { color: #8a2a08; }
+  .ln-node.none, .ln-node.lock { opacity: .78; }
+  .ln-node.none img, .ln-node.lock img { filter: grayscale(.7); }
+  .ln-node.past { background: #e6d6b6; }
+  .ln-node.own { background: #fff0c0; border-color: #4a9a28 #1a5a10 #1a5a10 #4a9a28; }
+  .ln-node.worn { background: #fff4c8; border-color: #e8b030 #8a5a00 #8a5a00 #e8b030; box-shadow: 0 0 0 1px #8a5a00, 0 0 6px #f0c040; }
+  .ln-node.next { border-color: #3a8ad0 #1a4a7a #1a4a7a #3a8ad0; }
+  .ln-node.pick { outline: 2px solid #7a1800; outline-offset: 1px; }
+  .ln-badge { position: absolute; top: -2px; right: -2px; padding: 0 3px; font: 9px/12px G9, monospace; font-style: normal; color: #fff; background: #2a7a18; }
+  .ln-badge.w { background: #b07800; }
+  .ln-badge.ps { background: #7a6a50; }
+  .ln-badge.nx { background: #2a6aa0; }
+  .ln-arrow { width: 36px; flex: none; display: flex; flex-direction: column; align-items: center; font: 9px/11px G9, monospace; color: #5a2a08; }
+  .ln-arrow small { min-height: 11px; white-space: nowrap; }
+  .ln-arrow i { position: relative; width: 28px; height: 2px; margin: 2px 6px 2px 0; background: #7a4a1e; }
+  .ln-arrow i::after { content: ''; position: absolute; right: -7px; top: -4px; border: 5px solid transparent; border-left: 7px solid #7a4a1e; border-right: 0; }
+  .ln-arrow.done { color: #1a5a10; }
+  .ln-arrow.done i { background: #3a8a20; }
+  .ln-arrow.done i::after { border-left-color: #3a8a20; }
+  @media (pointer: coarse) { #codex-kinds .ck { min-height: 38px; } }
   #backup { position: fixed; inset: 0; z-index: 22; display: flex; align-items: center; justify-content: center;
       background: rgba(0, 0, 0, .6); }
   #backup-box { width: min(94vw, 520px); padding: 0 8px 8px; color: #2a1606; background: #d8b070; border: 4px solid;
@@ -1494,7 +1575,7 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
 
 <div id="forge" hidden>
   <div id="forge-box">
-    <div class="caption"><span id="forge-title"></span> <small id="forge-gold"></small><button id="forge-close" class="btn">닫기</button></div>
+    <div class="caption"><span id="forge-title"></span> <small id="forge-gold"></small><button id="forge-line" class="btn">장비 계보</button><button id="forge-close" class="btn">닫기</button></div>
     <div id="forge-tabs"></div>
     <div id="forge-body"><div id="forge-list"></div><div id="forge-detail"></div></div>
   </div>
@@ -1646,14 +1727,19 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
 
 <div id="codex" hidden>
   <div id="codex-box">
-    <div class="caption">도감 <small id="codex-count"></small></div>
-    <div class="codex-bar">
+    <div class="caption"><span>도감</span><small id="codex-count"></small><button id="close-codex" class="btn">닫기</button></div>
+    <div class="codex-bar codex-top">
       <span id="codex-cls"></span>
       <input id="codex-search" type="search" placeholder="이름, 사냥터 검색" autocomplete="off">
     </div>
-    <div class="codex-bar" id="codex-grades"></div>
-    <div id="codex-rows"></div>
-    <div class="row"><button id="close-codex" class="btn">닫기</button></div>
+    <div id="codex-main">
+      <div id="codex-side"><div id="codex-views"></div><div id="codex-kinds"></div></div>
+      <div id="codex-pane">
+        <div class="codex-bar" id="codex-grades"></div>
+        <div id="codex-rows"></div>
+        <div id="codex-info" hidden></div>
+      </div>
+    </div>
   </div>
 </div>
 
