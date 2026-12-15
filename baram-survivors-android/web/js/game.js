@@ -2913,10 +2913,11 @@ const KIT_NOVICE = { lv: [10, 26], promo: [0, 1], star: 1.4, step: 0, name: '입
 const kitPieceMemo = new Map();
 /** A class's pieces of a kind: { t, sp, max, lock, grade, r[★] } (r: the rank at each ★, 1-based). */
 function kitPieces(clsId, k) {
-  const key = clsId + k;
-  if (kitPieceMemo.has(key)) return kitPieceMemo.get(key);
+  // (2026-12-15: made again once the 코디 list is in — a list made before it lacked every piece worn as a 연 코디 look, the 끝판 갈래 투구·갑옷·방패·망토)
+  const key = clsId + k, hit = kitPieceMemo.get(key);
+  if (hit && hit.v === costumeVersion()) return hit.out;
   const cls = CLASSES.find(c => c.id === clsId), out = [];
-  if (k === 'shield' && !hasShield(clsId)) { kitPieceMemo.set(key, out); return out; }
+  if (k === 'shield' && !hasShield(clsId)) { kitPieceMemo.set(key, { out, v: costumeVersion() }); return out; }
   const rankAt = (t, sp, s) => {
     const g = { [k]: t }, kk = sp ? 'sp:' + sp : `${k}:${t}`;
     if (sp) g[k + 'Sp'] = sp;
@@ -2949,7 +2950,7 @@ function kitPieces(clsId, k) {
     const lock = sp.id === 'cr_baek_special' || !!(sp.lookSteps && sp.base && sp.base[clsId]);
     add(t, sp.id, (sp.craft && sp.craft.stars) || STAR_MAX, lock, top ? 3 : sp.craft || sp.raid ? 2 : 1);
   }
-  kitPieceMemo.set(key, out);
+  kitPieceMemo.set(key, { out, v: costumeVersion() });
   return out;
 }
 const kitStarOf = (e, s) => (e.lock ? e.lock : Math.min(e.max, Math.max(1, s)));
@@ -3014,7 +3015,8 @@ function kitGear(clsId, kit, target, rng, o = {}) {
   let lo = 0, hi = 24;
   for (let i = 0; i < KIT.tries; i++) { const m = (lo + hi) / 2; if (at(m) < target) lo = m; else hi = m; }
   const R = (lo + hi) / 2, hiGrade = o.top ? 3 : o.grade || 0;
-  for (const k of wear) {
+  // (갈래 무기 2026-12-15: the weapon drawn last, so a 갈래 set begun on the other slots weighs its weapon too — kitFit)
+  for (const k of [...wear.filter(x => x !== 'weapon'), ...wear.filter(x => x === 'weapon')]) {
     const c = kitPieces(clsId, k).filter(e => Math.abs(rankE(e, k) - R) <= KIT.near);
     // (끝판 다양성 2026-12-15, 사용자 "ai들도보면 최종 장비 세팅이 다양하지가 않네": past 16 — the 전설 band — the pieces near R are drawn by the
     //  kit's way (kitFit: its 성향's lines, the 갈래 set it has begun), not the highest grade first: the 금강 tank, the 천살 striker, the
@@ -3087,7 +3089,8 @@ async function kitWarmNow(stop) {
   if (!M || !M.yhero2) return;
   let t0 = performance.now();
   for (const c of CLASSES) for (const k of EQ_KINDS) {
-    if (kitPieceMemo.has(c.id + k)) continue;
+    const hit = kitPieceMemo.get(c.id + k);
+    if (hit && hit.v === costumeVersion()) continue;
     if (performance.now() - t0 > 8) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); }
     if (stop && stop()) return;
     kitPieces(c.id, k);
@@ -5937,7 +5940,7 @@ function codexItems(cls) {
     // 화려한 망토 (capes.js): 주된 길은 보스 드랍 — 그 땅·레이드 이름을 앞에
     if (sp.craft && sp.craft.flashy) from = `${sp.craft.dropFrom.map(needsName).join(', ')} 보스 드랍${sp.craft.rare ? ', 드물게' : ''}, 또는 ${from}`;
     // (2차 점검: 이름난 장비·지역 장비는 레이드와 사냥터 보스가 완성품을 드물게 떨어뜨리는데(GEAR_FIND) 도감엔 조합만 적혀 있었음)
-    else if (sp.craft && sp.craft.dropFrom && sp.craft.dropFrom.length && /^cr_(sh|ct|in|sr|hm|jh|rg)_/.test(sp.id)) from = `${from}, 또는 ${sp.craft.dropFrom.map(needsName).join(', ')} 보스가 드물게 완성품`;
+    else if (sp.craft && sp.craft.dropFrom && sp.craft.dropFrom.length && /^cr_(sh|ct|in|sr|hm|jh|rg|rt)_/.test(sp.id)) from = `${from}, 또는 ${sp.craft.dropFrom.map(needsName).join(', ')} 보스가 드물게 완성품`;
     // 현대 총 (craft.egg): 조합이 없는데 '대장장이 조합: + 0전'으로 읽혔다 — 떨어지는 곳으로
     if (sp.craft && sp.craft.egg) from = gunSource(sp.craft);
     // 명품의 (myeongpum.js): 조합이 주된 길, 그 땅·레이드 보스의 드문 스페셜 몫
@@ -12973,7 +12976,8 @@ function rollCityGun(e) {
 // 완성품은 ★`star`로 떨어져(조합은 ★1) 같은 보스를 다시 돌 까닭이 되고, 이미 가진 것이면 그 장비의 별 하나(★5까지; 다 찼으면 겁화 `spare`).
 const GEAR_FIND = { raid: 0.03, boss: 0.015, star: 2, pity: { raid: Infinity, boss: Infinity }, spare: 8 }; // (사용자: 직드랍은 아주 드문 대박 — 천장 없음, 조합이 천장)
 function gearFindPool() {
-  return SPECIALS.filter(s => s.craft && /^cr_(sh|ct|in|sr|hm|jh|eg)_/.test(s.id) && !s.craft.egg && !s.craft.fromDragon && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id)
+  // (끝판 갈래 장비·무기 cr_rt_: rollSpecial에서 빠진 대로 이 길로 — 2026-12-15까지 빠져 있어 레이드에서 나지 않았다)
+  return SPECIALS.filter(s => s.craft && /^cr_(sh|ct|in|sr|hm|jh|eg|rt)_/.test(s.id) && !s.craft.egg && !s.craft.fromDragon && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id)
     && (!s.craft.only || s.craft.only.includes(G.cls.id)) && (s.kind !== 'shield' || hasShield(G.cls.id)));
 }
 function rollGearFind(e, how, force = false) {
