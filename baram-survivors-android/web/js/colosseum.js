@@ -138,7 +138,7 @@ function champBack(res) {
   const S = st(), L = S.live;
   S.live = null;
   const [id, land] = COLO_REGIONS[L.i], e = mrGet(A.board(), S.holders[id]);
-  if (res !== 'win') { A.say(res === 'forfeit' ? `[무한장] ${land} 챔피언전을 기권했습니다.` : `[무한장] ${land} 챔피언 ${e ? e.n : ''}님에게 졌습니다. 언제든 다시 도전할 수 있습니다.`, 'warn'); A.save(); return; }
+  if (res !== 'win') { A.say(res === 'forfeit' ? `[무한장] ${land} 챔피언전을 기권했습니다.` : `[무한장] ${land} 챔피언 ${e ? e.n : ''}님에게 졌습니다.`, 'warn'); A.save(); return; }
   S.badges[id] = { at: Date.now(), cls: A.T() ? A.T().cls.id : null };
   const k = BADGE_KEYS(L.i);
   A.keyAdd(k);

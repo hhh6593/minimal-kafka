@@ -6543,7 +6543,7 @@ function openCraft(sink = null) {
     else { icon = sealIcon; row(`칭호 ${titleHtml(T3)}`, `보유${wearing(T3)}, ${fx(T3)}`, '보유', false, () => {}); }
     buy(`재련 인장 1개 (보유 ${progress.rfSeal || 0})`, GRAND_SHOP.rfSeal, true, () => { progress.rfSeal = (progress.rfSeal || 0) + 1; say('재련 인장을 받았습니다. 다음 추가 옵션 재설정의 재료와 전이 절반이 됩니다.', 'sys'); },
       '', null, '추가 옵션 재설정 한 번의 재료와 전 절반');
-    if (!progress.sealAura) buy('옥새 문양 (발밑 장식, 통합 대항전 전용)', GRAND_SHOP.aura, true, () => { progress.sealAura = true; progress.sealAuraOn = true; say('옥새 문양을 얻었습니다. 영웅의 발밑에 사신의 옥새가 은은히 빛납니다.', 'sys'); banner('옥새 문양'); },
+    if (!progress.sealAura) buy('옥새 문양 (발밑 장식, 통합 대항전 전용)', GRAND_SHOP.aura, true, () => { progress.sealAura = true; progress.sealAuraOn = true; say('옥새 문양을 얻었습니다. 발밑에 사신의 옥새 문양이 깔립니다.', 'sys'); banner('옥새 문양'); },
       '', 'assets/prop/war_seal.png', '오래 모아 얻는 꾸미기, 능력치 없음');
     else {
       icon = 'assets/prop/war_seal.png';
