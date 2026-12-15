@@ -1472,6 +1472,30 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
   #equip-box > .eq-foot #equip-best { background: #e8b84a; }
   #equip-box > #equip-toast { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); z-index: 3; margin: 0; box-shadow: 0 2px 6px rgba(0, 0, 0, .5); white-space: nowrap; }
   #equip-toast .btn { min-height: 36px; }
+  /* 장비 등급 테두리 (2026-12-15, 사용자 "장비 등급별로 아이콘 색상 테두리가 있으면 좋을거 같아. 타게임들처럼"): items.js gradeFrame이
+     장비 그림(또는 그림의 칸)에 .gf .gf0(일반) … .gf5(신화)를 붙인다. 테두리는 GRADE_BANDS의 색, 안은 그 색을 엷게 깐 양피지,
+     영웅부터 바깥 빛, 전설·신화는 더 짙게(안쪽 빛까지). 움직이는 효과는 없음(창이 열린 동안 매 프레임 다시 그리지 않게).
+     코디(치장)와 신발, 재료는 등급이 없어 테두리도 없다. */
+  .gf0 { --gfc: #6a6a6a; --gfb: #e2d8c4; --gfs: none; }
+  .gf1 { --gfc: #2f9a40; --gfb: #cfe4c2; --gfs: none; }
+  .gf2 { --gfc: #2f6fd0; --gfb: #c9d8f0; --gfs: none; }
+  .gf3 { --gfc: #9a40d0; --gfb: #e0caf0; --gfs: 0 0 3px 0 rgba(160, 70, 220, .75); }
+  .gf4 { --gfc: #e07a10; --gfb: #f8d8a4; --gfs: 0 0 4px 1px rgba(250, 150, 30, .85), inset 0 0 4px rgba(255, 170, 40, .65); }
+  .gf5 { --gfc: #e0389a; --gfb: #f8cae4; --gfs: 0 0 0 1px #ffd8ee, 0 0 6px 2px rgba(240, 60, 160, .8), inset 0 0 5px rgba(255, 90, 190, .6); }
+  img.gf { border: 2px solid var(--gfc); padding: 1px; object-fit: contain; box-shadow: var(--gfs);
+      background: radial-gradient(circle at 50% 42%, #fff8e4 0%, var(--gfb) 78%); }
+  .equip { grid-template-rows: 38px 24px auto auto; }
+  .equip img.gf { width: 38px; height: 38px; max-width: none; max-height: none; }
+  .codex-item img.gf { width: 38px; height: 38px; max-width: none; max-height: none; }
+  .forge-item img.gf { width: 36px; height: 36px; }
+  .ep-head img.gf { border-color: var(--gfc); }
+  .ffx-ico img.gf { border-width: 3px; padding: 2px; }
+  /* 그림의 칸이 곧 틀인 곳 (장비 창의 입은 칸, 계보의 칸, 옛 옆 패널의 칸): 칸의 테두리를 등급 색으로 */
+  .eq-slot.gf, .ln-pic.gf, #panel .slot.gf { border-color: var(--gfc); box-shadow: var(--gfs); }
+  .eq-slot.gf { background: radial-gradient(circle at 50% 58%, #fff8e4 0%, var(--gfb) 80%); }
+  .eq-slot.gf.on { background: radial-gradient(circle at 50% 58%, #fffbe8 0%, #fff0c0 55%, var(--gfb) 100%); outline: 2px solid #7a1800; outline-offset: 1px; }
+  .ln-pic.gf { background: radial-gradient(circle at 50% 45%, #7a5a36 0%, #4a2e16 80%); }
+  #panel .slot.gf { background: radial-gradient(circle at 50% 45%, #f0d8a8 0%, var(--gfb) 85%); }
   /* A narrow (upright) screen: one column, the window scrolling. */
   @media (max-width: 600px) {
     #equip-box { height: auto; max-height: 96vh; overflow-y: auto; }

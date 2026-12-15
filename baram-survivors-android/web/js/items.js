@@ -84,6 +84,9 @@ export const GRADE_MAX = 20;
 export const GRADE_BANDS = [[19, '신화', '#e0389a'], [17, '전설', '#e07a10'], [14, '영웅', '#9a40d0'], [10, '희귀', '#2f6fd0'], [5, '고급', '#2f9a40'], [0, '일반', '#6a6a6a']];
 /** A rank's band: [from, name, colour]. */
 export const gradeBand = r => GRADE_BANDS.find(b => r >= b[0] - 1e-6) || GRADE_BANDS[GRADE_BANDS.length - 1];
+/** 장비 그림의 등급 테두리 (2026-12-15, 사용자 "장비 등급별로 아이콘 색상 테두리가 있으면 좋을거 같아. 타게임들처럼"): 그 등급대의 class
+ *  (' gf gf0' 일반 … ' gf gf5' 신화, index.html .gf). 등급이 없으면(r < 0, 숫자 아님) '' — 코디·신발·재료는 테두리 없음. */
+export const gradeFrame = r => (typeof r === 'number' && r >= 0 ? ` gf gf${GRADE_BANDS.length - 1 - GRADE_BANDS.indexOf(gradeBand(r))}` : '');
 export const KIND_NAME = { weapon: '무기', armor: '갑옷', shield: '방패', helmet: '투구', cape: '망토' };
 
 /** Every special: id, where it drops, its kind and option. */

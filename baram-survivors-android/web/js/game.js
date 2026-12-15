@@ -46,7 +46,7 @@ import {
   BAEK_DRESS, BAEK_OWN_DRESS, BAEK_STEP, BAEK5_DRESS, BAEK5_STEP, BAEK_TOP, VISUAL_TIER, JUDGE_DARK, weaponVisual,
 } from './items.js';
 import { REFORGE, reforgeAble, reforgeSlots, reforgePool, reforgeCost, reforgeAdd, reforgeView, optText, addText, optWeights } from './items.js'; // 추가 옵션 (pieceSp, 대장장이 옵션 탭)
-import { SP_TINT, PLACE_TINT, gradeBand } from './items.js'; // 색 바꾼 진품, 레이드 장비 (tintOf)
+import { SP_TINT, PLACE_TINT, gradeBand, gradeFrame } from './items.js'; // 색 바꾼 진품, 레이드 장비 (tintOf)
 import { ENH, enhGain, enhCost, POT, POT_WAYS, potStep, potName, potResonance } from './enhance.js'; // 단련 +1 ~ +15와 잠재능력 (2026-12-15)
 import {
   initAvatars, hasAvatars, gearName, gearIcon, GEAR,
@@ -4568,6 +4568,13 @@ function gradeTag(r) {
   const b = gradeBand(r);
   return `<b style="color:${b[2]}">${b[1]}</b>`;
 }
+/** 가방 장비 하나(key 'sp:<id>' | '<kind>:<t>')의 지금 등급: 별·각성·단련까지 (pieceRank와 같은 셈), 없으면 -1. 등급 테두리(gradeFrame)에. */
+function keyGrade(cls, key) {
+  const r = key ? rankNoEnh(cls, key) : -1;
+  return r < 0 ? -1 : r + enhGain(r, enhOf(cls, key));
+}
+/** A piece's grade frame class (items.js gradeFrame) by kind, tier and special: what it is now, as the 장비 창 reads it. */
+function pieceFrame(cls, kind, t, sp) { return gradeFrame(sp || t >= 0 ? keyGrade(cls, pieceKey(kind, t, sp)) : -1); }
 /** An item icon by the item's name, made to sit with 연's (tools/fetch_icons.py, manifest gicon), or null. */
 function nameIcon(name) {
   const f = name && M && M.gicon && M.gicon[name];
@@ -5293,7 +5300,7 @@ function pieceRow(cls, kind, g, b, now) {
     const icon = pieceIcon(cls, kind, t);
     const star = t < 0 ? 1 : starOf(cls, `${kind}:${t}`), dragon = kind === 'weapon' && t === dragonTier(cls);
     const en = t < 0 ? 0 : enhOf(cls, `${kind}:${t}`);
-    btn.innerHTML = (icon ? `<img src="${icon}" alt="">` : '') + `<span>${t < 0 ? '해제' : pieceName(cls, kind, t)}${star > 1 && !dragon ? ` ★${star}` : ''}${en ? ` +${en}` : ''}</span>`;
+    btn.innerHTML = (icon ? `<img class="${pieceFrame(cls, kind, t, null).trim()}" src="${icon}" alt="">` : '') + `<span>${t < 0 ? '해제' : pieceName(cls, kind, t)}${star > 1 && !dragon ? ` ★${star}` : ''}${en ? ` +${en}` : ''}</span>`;
     if (dragon) {
       const dg = dragonGyeok(cls.id, starOf(cls, `weapon:${t}`));
       const sm = document.createElement('small');
@@ -5317,7 +5324,7 @@ function pieceRow(cls, kind, g, b, now) {
     btn.className = 'equip special' + (g[kind + 'Sp'] === id ? ' on' : '') + (sel(t, id) ? ' sel' : '');
     btn.dataset.k = kind; btn.dataset.t = t; btn.dataset.sp = id;
     const icon = pieceIcon(cls, kind, t, id), st = starOf(cls, 'sp:' + id), en = enhOf(cls, 'sp:' + id);
-    btn.innerHTML = (icon ? `<img src="${icon}" alt="">` : '') + `<span${sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${sp.rarity ? `[${RARITY.unique.name}] ` : sp.craft && !sp.craft.special ? '◆' : '★'}${specialName(sp, cls.id)}${st > 1 ? ` ★${st}` : ''}${en ? ` +${en}` : ''}</span>`;
+    btn.innerHTML = (icon ? `<img class="${pieceFrame(cls, kind, t, id).trim()}" src="${icon}" alt="">` : '') + `<span${sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${sp.rarity ? `[${RARITY.unique.name}] ` : sp.craft && !sp.craft.special ? '◆' : '★'}${specialName(sp, cls.id)}${st > 1 ? ` ★${st}` : ''}${en ? ` +${en}` : ''}</span>`;
     const fam = kind === 'weapon' || sp.craft && (sp.craft.sinsu || sp.craft.final) ? familyOf(sp) : null;
     btn.title = [fam ? familyTitle(fam) : '', sp.opt.text, sp.gyeok ? gyeokText(sp.gyeok, cls.id) : '', sp.ward ? `${STATUS[sp.ward].name}에 걸리지 않는다` : '',
       id === 'cr_sinsu_jujak' ? `주작의 기운: 주변 ${JUJAK_AURA.r}칸 아군 공격력 +${Math.round((JUJAK_AURA.k + JUJAK_AURA.perStar * (st - 1)) * 100)}%` : ''].filter(Boolean).join('\n');
@@ -5354,7 +5361,7 @@ function buildDoll(cls, g, b, now) {
     btn.className = `eq-slot eq-${side}` + (eqSlot === kind ? ' on' : '') + (open ? '' : ' shut');
     btn.dataset.slot = kind;
     btn.style.gridArea = kind;
-    let icon = null, name = '', up = false, nw = false;
+    let icon = null, name = '', up = false, nw = false, gf = '';
     if (kind === 'boots') {
       const bt = st.worn && BOOT[st.worn];
       icon = bt && picture(bt.name); name = bt ? bt.name : '';
@@ -5364,7 +5371,7 @@ function buildDoll(cls, g, b, now) {
       icon = U && `assets/skillicon/${U.icon}.png`; name = U ? U.name : '';
     } else if (open) {
       const sp = g[kind + 'Sp'], t = g[kind];
-      if (sp || t >= 0) { icon = pieceIcon(cls, kind, t, sp); name = pieceLabel(cls, kind, t, sp); }
+      if (sp || t >= 0) { icon = pieceIcon(cls, kind, t, sp); name = pieceLabel(cls, kind, t, sp); gf = pieceFrame(cls, kind, t, sp); }
       const stars = sp ? starOf(cls, 'sp:' + sp) : t >= 0 && !(kind === 'weapon' && t === dragonTier(cls)) ? starOf(cls, `${kind}:${t}`) : 1;
       if (stars > 1) name += ` ★${stars}`;
       const en = (sp || t >= 0) ? enhOf(cls, pieceKey(kind, t, sp)) : 0, pt = en ? potOf(cls, pieceKey(kind, t, sp)) : [null, 0];
@@ -5372,6 +5379,7 @@ function buildDoll(cls, g, b, now) {
       up = bagPieces(cls, kind).some(q => powerWith(cls, kind, q[0], q[1]) > now);
       nw = bagPieces(cls, kind).some(([t2, id]) => (t2 >= 0 || id) && isNewPiece(cls, pieceKey(kind, t2, id)));
     }
+    if (gf && icon) btn.className += gf; // (등급 테두리: 칸이 곧 그림의 틀)
     btn.title = open ? `${label}${name ? `: ${name}` : ' (비어 있음)'}` : `${label}: 이 직업은 들지 않습니다`;
     btn.innerHTML = `<i class="eq-lab">${label}</i>` + (icon ? `<img src="${icon}" alt="">` : `<u class="eq-empty">${open ? '비어 있음' : '없음'}</u>`)
       + (kind === 'util' && name ? `<span class="eq-nm">${name}</span>` : '') + (nw ? '<i class="newtag">NEW</i>' : up ? '<i class="eq-up">▲</i>' : '')
@@ -5653,7 +5661,7 @@ function openPiecePop(kind, t, spId = null) {
       ...diff(A.lines, B.lines).map(x => `<div class="up">+ ${x}</div>`), ...diff(B.lines, A.lines).map(x => `<div class="down">− ${x}</div>`)];
     R.push(dl.length ? `<div class="ep-diff">${dl.join('')}</div>` : '<div class="none">옵션과 격은 그대로입니다.</div>');
   }
-  const head = `<div class="ep-head">${icon ? `<img src="${icon}" alt="">` : '<span class="ep-noimg"></span>'}<div><b class="ep-name${sp && sp.rarity ? ' uniq' : ''}">${name}</b>`
+  const head = `<div class="ep-head">${icon ? `<img class="${gradeFrame(rank).trim()}" src="${icon}" alt="">` : '<span class="ep-noimg"></span>'}<div><b class="ep-name${sp && sp.rarity ? ' uniq' : ''}">${name}</b>`
     + `${isNewPiece(cls, key) && !none ? ' <i class="newtag">NEW</i>' : ''}${worn ? ' <i class="wornflag">착용 중</i>' : ''}</div></div>`;
   const btns = [];
   const canOff = none || (worn && ['shield', 'helmet', 'cape'].includes(kind));
@@ -5926,6 +5934,7 @@ function codexItems(cls) {
       out.push({ dragon: !!craft, grade: craft ? 'craft' : raid ? 'raid' : 'plain', kind, name: craft ? `${dragonName(cls.id, 1)} ~ ${dragonName(cls.id, DRAGON_MAX)}` : name,
         icon: (craft && (dragonIcon(cls, step || 1) || picture(dragonName(cls.id, step || 1)))) || pieceIcon(cls, kind, t),
         pow: craft ? `${step ? `${dragonName(cls.id, step)} ${dpow(CRAFT_POWER + (step - 1) * DRAGON_STEP)}, ` : ''}${CRAFT_POWER}~${dpow(CRAFT_POWER + (DRAGON_MAX - 1) * DRAGON_STEP)}` : gearPower(cls.id, kind, t),
+        gr: craft ? CRAFT_POWER + (Math.max(1, step) - 1) * DRAGON_STEP : undefined, // (용무기: pow가 글이라 등급대가 '일반'으로 읽혔음 — 가진 단계, 없으면 제일)
         owned: b.includes(`${kind}:${t}`),
         from: craft ? `대장장이 조합: ${GEAR[cls.id].weapon[rc.base]} ★${rc.star} + 용의 비늘 ${rc.mats.scale} + 여의주 ${rc.mats.pearl}`
           : raid ? raid.name : tierSources(cls.id, kind, t) });
@@ -6107,10 +6116,10 @@ function codexListDraw(cls, all) {
       html += `<div class="codex-sec">${KIND_NAME[it.kind]} (보유 ${mine.filter(x => x.owned).length}/${mine.length})</div>`;
     }
     const grade = it.tag || { plain: '일반', raid: '레이드', craft: '조합', special: '진품' }[it.grade];
-    const band = gradeBand(+it.pow || 0);
+    const gr = it.gr !== undefined ? it.gr : +it.pow, band = gradeBand(gr); // ('??' 숨은 장비: 테두리 없음)
     // A hidden piece not yet found: its shadow, and the old words of where it falls.
     html += `<div class="codex-item ${it.grade}${it.owned ? '' : ' missing'}">`
-      + (it.icon ? `<img src="${it.icon}" alt=""${it.shadow ? ' style="filter:brightness(0);opacity:.45"' : ''}>` : '<span class="noimg"></span>')
+      + (it.icon ? `<img class="${gradeFrame(gr).trim()}" src="${it.icon}" alt=""${it.shadow ? ' style="filter:brightness(0);opacity:.45"' : ''}>` : '<span class="noimg"></span>')
       + `<div><b>${it.grade === 'special' ? '★' : it.grade === 'craft' ? '◆' : ''}${it.name}</b>${it.owned ? '<i class="got">보유</i>' : ''}<i>${grade}</i>`
       + `<em>${it.pow}등급 <u style="color:${band[2]}">${band[1]}</u></em>`
       + (it.shadow ? `<span class="ci-f">${codexFrom(it.from)}</span>` : `<span class="ci-f">${it.grade === 'special' ? '매우 희귀, ' : ''}${codexFrom(it.from)}${it.opt ? `, ${it.opt}` : ''}</span>`)
@@ -6202,7 +6211,7 @@ function codexLineDraw(cls, lines, kinds) {
   const nodeHtml = n => {
     const i = flat.push(n) - 1, s = state(n), band = gradeBand(+n.pow || 0);
     return `<button class="ln-node ${s}${i === codexPick ? ' pick' : ''}" data-i="${i}">${badge[s] || ''}`
-      + `<span class="ln-pic">${n.icon ? `<img src="${n.icon}" alt="">` : '<span class="noimg"></span>'}</span><b>${n.name}</b>`
+      + `<span class="ln-pic${n.icon ? gradeFrame(+n.pow || 0) : ''}">${n.icon ? `<img src="${n.icon}" alt="">` : '<span class="noimg"></span>'}</span><b>${n.name}</b>`
       + `<small style="color:${band[2]}">${n.pow}등급${n.own && n.starMax > 1 ? ` ★${n.star}` : ''}</small>`
       + (n.lock ? `<small class="lk">🔒 ${n.lock}</small>` : '') + '</button>';
   };
@@ -6299,9 +6308,15 @@ function openCraft(sink = null) {
   $('#trade-gold').textContent = `소지금 ${won(progress.gold || 0)}, `
     + Object.entries(MATS).map(([id, m]) => `${m.name} ${mats[id] || 0}`).join(', ');
   let icon = null, fxs = null;
+  // 등급 테두리 (gradeFrame): gr 그 줄 장비의 등급, gk 가방의 그 장비 key (가졌으면 지금 등급 — 별·단련까지 — 을, 조합·강화 뒤 결과 카드도 그것으로)
+  let gr = null, gk = null;
+  const rowGrade = () => (gk && b.includes(gk) ? keyGrade(cls, gk) : gr);
   const row = (name, desc, label, can, act) => {
+    const grade = rowGrade();
+    gr = null;
     if (sink) {
-      const ent = { sec, name, desc, label, can, icon, meta, star: fxs, lock, kind: kd, id: rid, act: null };
+      const ent = { sec, name, desc, label, can, icon, meta, star: fxs, lock, kind: kd, id: rid, act: null, gr: grade, gk };
+      gk = null;
       kd = null;
       rid = null;
       // The making plays out in the window (forgeRun): suspense, then the result.
@@ -6322,8 +6337,9 @@ function openCraft(sink = null) {
     const r = document.createElement('div');
     r.className = 'trade-row';
     r.innerHTML = `<div><b>${name}</b><span>${desc}</span></div>`;
-    if (icon) r.insertAdjacentHTML('afterbegin', `<img class="trade-pic" src="${icon}" alt="">`);
+    if (icon) r.insertAdjacentHTML('afterbegin', `<img class="trade-pic${gradeFrame(grade)}" src="${icon}" alt="">`);
     icon = null;
+    gk = null;
     lock = null;
     const btn = document.createElement('button');
     btn.className = 'btn';
@@ -6384,6 +6400,7 @@ function openCraft(sink = null) {
   const has = b.includes(`weapon:${dt}`);
   const ok = !has && b.includes(baseKey) && starOf(cls, baseKey) >= rc.star && (progress.gold || 0) >= rc.gold
     && Object.entries(rc.mats).every(([id, n]) => (mats[id] || 0) >= n);
+  gr = CRAFT_POWER;
   icon = dragonIcon(cls, 1) || picture(dragonName(cls.id, 1)); // as it is worn (연's), today's picture without 연's heroes
   meta = { mats: rc.mats, gold: rc.gold, base: `${baseName} ★${rc.star} (조합에 쓰임, 지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'})`, baseIcon: pieceIcon(cls, 'weapon', rc.base, null), gyeok: dragonGyeok(cls.id, 1) };
   if (!has && !(b.includes(baseKey) && starOf(cls, baseKey) >= rc.star)) lock = `${baseName} ★${rc.star} 필요 (지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'})`;
@@ -6412,6 +6429,7 @@ function openCraft(sink = null) {
       const name = dragonName(cls.id, n), prev = dragonName(cls.id, n - 1), pw = dpow(CRAFT_POWER + (n - 1) * DRAGON_STEP);
       const next = cur === n - 1, sc = next ? upCost(null, n - 1) : starMats(null, n - 1), chance = upChance(n - 1);
       icon = dragonIcon(cls, n) || picture(name);
+      gr = pw;
       meta = { mats: sc.mats, gold: sc.gold, base: `${prev} (승급하면 ${josa(name, '이', '가')} 됨, 지금 ${nowName})`, baseIcon: dragonIcon(cls, n - 1) || picture(prev), baseLabel: '이전 단계', gyeok: dragonGyeok(cls.id, n), got: cur >= n };
       if (!next && cur < n) lock = `${prev} 필요 (지금 ${nowName})`;
       if (next) fxs = { n: n - 1, dragon: true };
@@ -6431,6 +6449,7 @@ function openCraft(sink = null) {
       const sc = got && star < top ? upCost(bk, star) : null, chance = upChance(star);
       const dryNow = progress.baekDry || 0;
       icon = pieceIcon(cls, 'weapon', specialBase(bk, cls.id), bk.id) || picture(craftPicture(bk, cls.id, 1));
+      gr = bpow(star); gk = key;
       meta = { gyeok: baekGyeok(cls.id, got && star < top ? star + 1 : star), opt: bk.opt.text, got: got && star >= top, ...(sc ? { mats: sc.mats, gold: sc.gold } : {}) };
       if (!got) lock = `보스 드랍 전용 (${where}), 조합 없음`;
       if (sc) fxs = { n: star };
@@ -6628,6 +6647,7 @@ function openCraft(sink = null) {
       + (c.fromDragon ? `${dragonName(cls.id, DRAGON_MAX)} 필요, 조합 뒤에도 남음 (지금 ${dNow}) + ` : '');
     kd = c.kind;
     icon = pieceIcon(cls, c.kind, specialBase(sp, cls.id), c.id) || picture(craftPicture(sp, cls.id, got ? starOf(cls, key) : 1));
+    gr = c.pow; gk = key;
     meta = { mats: c.mats, gold: c.gold, base: c.from ? `${specialName(base, cls.id)} ★${baseTop} (조합에 쓰임, 지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'})`
         : c.fromDragon ? `${dragonName(cls.id, DRAGON_MAX)} (조합 뒤에도 남음, 지금 ${dNow})` : null,
       baseIcon: c.from ? pieceIcon(cls, base.kind, specialBase(base, cls.id), base.id) : c.fromDragon ? dragonIcon(cls, DRAGON_MAX) || picture(dragonName(cls.id, DRAGON_MAX)) : null, baseLabel: c.fromDragon ? '필요 장비' : null, gyeok: sp.gyeok && gyeokFor(sp.gyeok, cls.id), opt: sp.opt.text + (c.set && MUSIN_SET[c.set] ? `, 세트 ${MUSIN_SET[c.set].name}: ${MUSIN_SET[c.set].text}` : '') + (FINAL_SHIELD_ROLE[c.id] ? `, ${guardRoleText(FINAL_SHIELD_ROLE[c.id])}` : ''), got };
@@ -6663,6 +6683,7 @@ function openCraft(sink = null) {
     for (const c of guns.sort((x, y) => x.pow - y.pow)) {
       const sp = SPECIAL[c.id], got = b.includes('sp:' + c.id);
       icon = pieceIcon(cls, c.kind, specialBase(sp, cls.id), c.id) || picture(craftPicture(sp, cls.id, 1));
+      gr = c.pow; gk = 'sp:' + c.id;
       meta = { gyeok: sp.gyeok && gyeokFor(sp.gyeok, cls.id), opt: sp.opt.text, got };
       if (!got) lock = '보스 드랍 전용 (이계의 도시)';
       row(`${specialName(sp, cls.id)} (무기 ${c.pow}등급, 별 없음)`, `${gunSource(c)}, ${sp.opt.text}`, got ? '보유' : '드랍 전용', false, () => {});
@@ -6674,6 +6695,7 @@ function openCraft(sink = null) {
     for (const c of EGG_COLLAB) {
       const sp = SPECIAL[c.id], got = b.includes('sp:' + c.id) || !!(progress.eggGot || {})[c.id];
       icon = got ? pieceIcon(cls, c.kind, specialBase(sp, cls.id), c.id) || picture(craftPicture(sp, cls.id, 1)) : null;
+      if (got) { gr = c.pow; gk = 'sp:' + c.id; }
       meta = { opt: sp.opt.text, got };
       if (!got) lock = '아직 소문뿐';
       rid = c.id;
@@ -6688,6 +6710,7 @@ function openCraft(sink = null) {
     for (const [sid, sn] of Object.entries(SINSU)) {
       const now = progress.dragonSinsu[cls.id] === sid, need = { [sn.mat]: 4, essence: 5 };
       icon = dragonIcon(cls, DRAGON_MAX) || picture(dragonName(cls.id, DRAGON_MAX));
+      gk = dKey;
       meta = { mats: need, gold: 20000, gyeok: GYEOK[sn.gyeok], got: now };
       row(`${sn.name}의 ${dragonName(cls.id, DRAGON_MAX)}`, `${matText(need)} + 20000전, ${gyeokText(sn.gyeok)}${sid === 'jujak' ? `, 주작의 기운: 주변 ${JUJAK_AURA.r}칸 아군 공격력 +${Math.round(JUJAK_AURA.dragonK * 100)}%` : ''}`,
         now ? '각인 완료' : '각인', !now && have(need) && (progress.gold || 0) >= 20000, () => {
@@ -6703,6 +6726,7 @@ function openCraft(sink = null) {
     head('천상 각성 (제십 용무기에 선계의 빛, 외형만)');
     const hv = heavenOn(cls.id);
     icon = dragonIcon(cls, DRAGON_MAX) || picture(dragonName(cls.id, DRAGON_MAX));
+    gk = dKey;
     meta = { mats: HEAVEN_COST.mats, gold: HEAVEN_COST.gold, got: hv };
     row(`천상의 ${dragonName(cls.id, DRAGON_MAX)}`, `${matText(HEAVEN_COST.mats)} + ${won(HEAVEN_COST.gold)}, 금백 광채와 격 섬광 (등급은 그대로 17.2)`,
       hv ? '각성 완료' : '각성', !hv && have(HEAVEN_COST.mats) && (progress.gold || 0) >= HEAVEN_COST.gold, () => {
@@ -6722,6 +6746,7 @@ function openCraft(sink = null) {
       const st = starOf(cls, 'sp:' + sp.id), n = awakenOf(cls, sp.id), c = AWAKEN.cost[Math.min(n, AWAKEN.steps - 1)];
       const r5 = specialRank(sp, cls.id, 5), next = r5 + Math.max(0, AWAKEN.top - r5) * Math.min(AWAKEN.steps, n + 1) / AWAKEN.steps;
       icon = pieceIcon(cls, sp.kind, specialBase(sp, cls.id), sp.id);
+      gk = 'sp:' + sp.id;
       kd = sp.kind;
       meta = { mats: c.mats, gold: c.gold, got: n >= AWAKEN.steps };
       const role = roleText(familyOf(sp) === 'cheong' || familyOf(sp) === 'jujak' ? FINAL_ROLE.sinsu : sp.rarity ? (sp.taecho ? FINAL_ROLE.taecho : FINAL_ROLE.abyss) : null);
@@ -6774,6 +6799,7 @@ function openCraft(sink = null) {
       any = true;
       const chance = upChance(star), sc = upCost(csp, star);
       icon = pieceIcon(cls, csp ? csp.kind : kind, csp ? specialBase(csp, cls.id) : +t, csp && csp.id);
+      gk = key;
       const next = dragon ? dragonName(cls.id, star + 1) : `★${star + 1}`;
       const isBaek = csp && csp.gyeok === 'dragon_baek'; // (용무기 백: 격이 별마다 자라고 ★5에 흰빛 제십 — 2026-12-06)
       meta = star < top ? { mats: sc.mats, gold: sc.gold, gyeok: dragon ? dragonGyeok(cls.id, star + 1) : isBaek ? baekGyeok(cls.id, star + 1) : null } : null;
@@ -6787,6 +6813,7 @@ function openCraft(sink = null) {
     const cost = starCost(star);
     any = true;
     icon = pieceIcon(cls, sp0 ? sp0.kind : kind, sp0 ? specialBase(sp0, cls.id) : +t, sp0 && sp0.id);
+    gk = key;
     const can = star < STAR_MAX && copies >= cost.copies && (progress.gold || 0) >= cost.gold;
     fxs = { n: star };
     row(`${name} ★${star}`, star >= STAR_MAX ? '최고 별' : `★${star + 1}: 사본 ${copies}/${cost.copies} + ${won(cost.gold)}, 별마다 반 등급`,
@@ -6891,7 +6918,7 @@ function openForge() {
     if (sh !== lastSec) { lastSec = sh; const h = document.createElement('div'); h.className = 'forge-sec'; h.textContent = sh; lb.append(h); }
     const it = document.createElement('button');
     it.className = 'forge-item' + (e === pick ? ' on' : '') + (e.can ? ' ready' : '') + (done(e) ? ' done' : '');
-    it.innerHTML = (e.icon ? `<img src="${e.icon}" alt="">` : '<span class="noimg"></span>')
+    it.innerHTML = (e.icon ? `<img class="${gradeFrame(e.gr).trim()}" src="${e.icon}" alt="">` : '<span class="noimg"></span>')
       + `<b>${e.name.replace(/ \(.*\)$/, '')}</b>${e.can ? '<small>가능</small>' : e.label === '보유' || e.label === '각인 완료' ? '<small>보유</small>' : e.label === '최고' ? '<small>최고 단계</small>'
         : e.lock ? `<small class="lk">🔒 ${e.lock}</small>` : '<small>재료 부족</small>'}`;
     it.onclick = () => { if (forgeBusy) return; forgePick = forgeKey(e); openForge(); };
@@ -6904,7 +6931,7 @@ function openForge() {
       const names = ((MATS[id] && MATS[id].from) || []).map(sid => (STAGES.find(x => x.id === sid) || RAIDS.find(x => x.id === sid) || {}).name).filter(Boolean);
       return names.slice(0, 3).join(', ') + (names.length > 3 ? ` 외 ${names.length - 3}곳` : '');
     };
-    d.innerHTML = `<div class="fd-head">${pick.icon ? `<img src="${pick.icon}" alt="">` : ''}<div><b>${pick.name}</b><span>${pick.sec}</span></div></div>`
+    d.innerHTML = `<div class="fd-head">${pick.icon ? `<img class="${gradeFrame(pick.gr).trim()}" src="${pick.icon}" alt="">` : ''}<div><b>${pick.name}</b><span>${pick.sec}</span></div></div>`
       + (pick.lock && !pick.can ? `<div class="fd-lock">🔒 ${pick.lock}</div>` : '')
       + (m.gyeok ? `<div class="fd-gyeok">${gyeokLine(m.gyeok)}</div>` : '')
       + (m.opt ? `<div class="fd-opt">옵션: ${m.opt}</div>` : '')
@@ -6987,13 +7014,13 @@ function reforgeDo(cls, id, what) {
 }
 /** The reveal: the build-up of 강화's (glow, sparkles, ticks), then each new line one by one with a flash, a top line (REFORGE.top)
  *  brighter and louder. A tap shows the rest at once; a tap on the finished card closes it. */
-function reforgeReveal(icon, name, changes) {
+function reforgeReveal(icon, name, changes, gr = -1) {
   forgeBusy = true;
   const calm = !!settings.calmFx;
   const fx = document.createElement('div');
   fx.id = 'forge-fx';
   fx.className = 'ffx ffx-live wait' + (calm ? ' calm' : '');
-  fx.innerHTML = `<div class="ffx-flash"></div><div class="ffx-card rf-card"><div class="ffx-ico">${icon ? `<img src="${icon}" alt="">` : ''}</div>`
+  fx.innerHTML = `<div class="ffx-flash"></div><div class="ffx-card rf-card"><div class="ffx-ico">${icon ? `<img class="${gradeFrame(gr).trim()}" src="${icon}" alt="">` : ''}</div>`
     + `<b class="ffx-name">${name}</b><div class="rf-lines">${changes.map(() => '<div class="rf-line wait">？</div>').join('')}</div><div class="ffx-msg">추가 옵션을 새기는 중…</div></div>`;
   $('#forge-box').append(fx);
   const ico = fx.querySelector('.ffx-ico').getBoundingClientRect(), fr = fx.getBoundingClientRect();
@@ -7055,7 +7082,7 @@ function reforgeTab(cls) {
     const sp = SPECIAL[id], add = reforgeSlotsOf(cls, id), icon = pieceIcon(cls, sp.kind, specialBase(sp, cls.id), id);
     const it = document.createElement('button');
     it.className = 'forge-item' + (id === reforgePick ? ' on' : '') + (worn.has(id) ? ' ready' : '');
-    it.innerHTML = (icon ? `<img src="${icon}" alt="">` : '<span class="noimg"></span>') + `<b>${specialName(sp, cls.id)}</b><small>${worn.has(id) ? '착용, ' : ''}추가 ${add.filter(Boolean).length}/${add.length}칸</small>`;
+    it.innerHTML = (icon ? `<img class="${gradeFrame(keyGrade(cls, 'sp:' + id)).trim()}" src="${icon}" alt="">` : '<span class="noimg"></span>') + `<b>${specialName(sp, cls.id)}</b><small>${worn.has(id) ? '착용, ' : ''}추가 ${add.filter(Boolean).length}/${add.length}칸</small>`;
     it.onclick = () => { if (forgeBusy) return; reforgePick = id; reforgeSlot = 0; reforgeTarget = null; reforgeLocks = new Set(); forgeLast = null; openForge(); };
     lb.append(it);
   }
@@ -7088,7 +7115,7 @@ function reforgeTab(cls) {
   const refund = progress.reforgeRefund ? `<div class="fd-lock">이제 기본 옵션은 고정입니다. 예전에 바꾼 줄은 추가 옵션으로 옮겼고, 옮기지 못한 ${progress.reforgeRefund}건은 재료와 금화로 돌려드렸습니다.</div>` : '';
   if (progress.reforgeRefund) { delete progress.reforgeRefund; saveJson('bs_progress', progress); }
   const free = add.length - locks;
-  d.innerHTML = `<div class="fd-head">${icon ? `<img src="${icon}" alt="">` : ''}<div><b>${specialName(sp, cls.id)}${star > 1 ? ` ★${star}` : ''}</b><span>${KIND_NAME[sp.kind]} ${Math.round(pow * 10) / 10}등급, ${isWorn ? '착용 중' : '가방'}, 추가 옵션 ${add.length}칸 (기본의 ${Math.round(REFORGE.addK * 100)}% 효과)</span></div></div>`
+  d.innerHTML = `<div class="fd-head">${icon ? `<img class="${gradeFrame(keyGrade(cls, 'sp:' + id)).trim()}" src="${icon}" alt="">` : ''}<div><b>${specialName(sp, cls.id)}${star > 1 ? ` ★${star}` : ''}</b><span>${KIND_NAME[sp.kind]} ${Math.round(pow * 10) / 10}등급, ${isWorn ? '착용 중' : '가방'}, 추가 옵션 ${add.length}칸 (기본의 ${Math.round(REFORGE.addK * 100)}% 효과)</span></div></div>`
     + refund
     + `<div class="rf-h">기본 옵션${sp.baseSet ? ' (변경권으로 바꿈)' : ''}</div>${baseRows}`
     + `<div class="rf-h">기본 옵션이나 특수 바꾸기 (기본 옵션 변경권 ${tickets}장, 무훈 상점)</div><div class="rf-pool rf-base-pool">${baseChips}</div>`
@@ -7121,7 +7148,7 @@ function reforgeTab(cls) {
     if (!out) return;
     reforgeTarget = null;
     openForge();
-    reforgeReveal(icon, specialName(sp, cls.id), out);
+    reforgeReveal(icon, specialName(sp, cls.id), out, keyGrade(cls, 'sp:' + id));
   };
   roll.onclick = () => go({ locks: new Set(reforgeLocks) });
   pk.onclick = () => go({ slot, to: reforgeTarget });
@@ -7208,7 +7235,7 @@ function enhTab(cls) {
     const icon = keyIcon(cls, key), n = enhOf(cls, key), [pw, ps] = potOf(cls, key);
     const it = document.createElement('button');
     it.className = 'forge-item' + (key === enhPick ? ' on' : '') + (worn.has(key) ? ' ready' : '') + (n >= ENH.max ? ' done' : '');
-    it.innerHTML = (icon ? `<img src="${icon}" alt="">` : '<span class="noimg"></span>') + `<b>${keyName(cls, key)}${n ? ` +${n}` : ''}</b><small>${worn.has(key) ? '착용, ' : ''}${pw ? potName(pw, ps) : n >= POT.at[0] ? '잠재 없음' : `+${POT.at[0]}에서 잠재`}</small>`;
+    it.innerHTML = (icon ? `<img class="${gradeFrame(keyGrade(cls, key)).trim()}" src="${icon}" alt="">` : '<span class="noimg"></span>') + `<b>${keyName(cls, key)}${n ? ` +${n}` : ''}</b><small>${worn.has(key) ? '착용, ' : ''}${pw ? potName(pw, ps) : n >= POT.at[0] ? '잠재 없음' : `+${POT.at[0]}에서 잠재`}</small>`;
     it.onclick = () => { if (forgeBusy) return; enhPick = key; enhTo = null; forgeLast = null; openForge(); };
     lb.append(it);
   }
@@ -7227,7 +7254,7 @@ function enhTab(cls) {
   const wornLine = wp.list.length ? Object.entries(sum).map(([w, v]) => `${POT.ways[w].name} ${v}단`).join(', ') + (wp.res ? `, <b>${wp.res.name}</b>: ${wp.res.text}` : `, 같은 잠재 ${POT.res}단이면 공명`) : '착용한 장비에 열린 잠재가 없습니다';
   const pc = POT.cost, potCost = k => ({ mats: Object.fromEntries(Object.entries(pc.mats).map(([m, v]) => [m, v * k])), gold: pc.gold * k });
   const chips = POT_WAYS.map(w => `<button data-way="${w}" class="${w === enhTo ? 'on' : ''}"${w === pw ? ' disabled' : ''}>${styleTag(w)}${POT.ways[w].name}: ${POT.ways[w].text}${w === pw ? ' (지금)' : ''}</button>`).join('');
-  d.innerHTML = `<div class="fd-head">${icon ? `<img src="${icon}" alt="">` : ''}<div><b>${keyName(cls, key)}${n ? ` +${n}` : ''}</b><span>${KIND_NAME[kd]} ${rN(n)}등급 ${gradeBand(rN(n))[1]}, ${worn.has(key) ? '착용 중' : '가방'}, 단련 ${n}/${ENH.max}</span></div></div>`
+  d.innerHTML = `<div class="fd-head">${icon ? `<img class="${gradeFrame(rN(n)).trim()}" src="${icon}" alt="">` : ''}<div><b>${keyName(cls, key)}${n ? ` +${n}` : ''}</b><span>${KIND_NAME[kd]} ${rN(n)}등급 ${gradeBand(rN(n))[1]}, ${worn.has(key) ? '착용 중' : '가방'}, 단련 ${n}/${ENH.max}</span></div></div>`
     + `<div class="rf-h">단련 (강화 수치, 꼭대기에서 멀수록 한 단에 많이 오름)</div>`
     + (top ? `<div class="rf-base"><b>+${ENH.max}, 끝까지 단련했습니다 (${rN(0)}등급 → ${rN(n)}등급)</b></div>`
       : `<div class="rf-base"><b>+${n} → +${n + 1}: ${rN(n)}등급 → ${rN(n + 1)}등급${c.odds < 1 ? `, 성공 ${Math.round(c.odds * 100)}% (실패하면 재료만 사라짐)` : ', 반드시 성공'}</b></div>`
@@ -7242,7 +7269,7 @@ function enhTab(cls) {
   const go = d.querySelector('.en-go');
   if (go) {
     go.disabled = !enough(c);
-    const ent = { sec: '강화', name: keyName(cls, key), icon, star: { n: '+' + n }, plus: true };
+    const ent = { sec: '강화', name: keyName(cls, key), icon, star: { n: '+' + n }, plus: true, gr: rN(n), gk: key };
     go.onclick = () => forgeRun(ent, () => {
       const out = enhDo(cls, key);
       forgeOut = out || { t: 'dmg', from: n, to: n, name: ent.name, plus: true };
@@ -7381,7 +7408,7 @@ function forgeRun(ent, raw) {
   const fx = document.createElement('div');
   fx.id = 'forge-fx';
   fx.className = 'ffx ffx-live wait' + (calm ? ' calm' : '');
-  fx.innerHTML = `<div class="ffx-flash"></div><div class="ffx-card"><div class="ffx-ico">${ent.icon ? `<img src="${ent.icon}" alt="">` : ''}</div>`
+  fx.innerHTML = `<div class="ffx-flash"></div><div class="ffx-card"><div class="ffx-ico">${ent.icon ? `<img class="${gradeFrame(ent.gr).trim()}" src="${ent.icon}" alt="">` : ''}</div>`
     + `<b class="ffx-name">${label}</b><div class="ffx-star">${ent.star && ent.star.n ? (ent.plus ? '' : '★') + ent.star.n : '…'}</div><div class="ffx-msg">${kind === 'craft' ? '조합 중…' : kind === 'promo' ? '승급 중…' : ent.plus ? '단련 중…' : '강화 중…'}</div></div>`;
   $('#forge-box').append(fx);
   // The effect layers sit on the window (not inside the card: a card in motion would cut the
@@ -7408,6 +7435,8 @@ function forgeRun(ent, raw) {
     openForge();
     $('#forge-list').scrollTop = was;
     const star = fx.querySelector('.ffx-star'), msg = fx.querySelector('.ffx-msg'), name = fx.querySelector('.ffx-name');
+    const im = ent.gk && fx.querySelector('.ffx-ico img'), cls1 = G ? G.cls : chosenClass; // (등급 테두리: 강화·단련·조합 뒤의 지금 등급)
+    if (im && bag(cls1).includes(ent.gk)) im.className = gradeFrame(keyGrade(cls1, ent.gk)).trim();
     const mk = v => (out.plus ? '+' : '★') + v, what = out.plus ? '단련' : '강화'; // (단련 2026-12-15: 별 대신 +)
     fx.classList.remove('wait');
     fx.classList.add(out.t, 'res');
@@ -32721,6 +32750,10 @@ function syncUlt() {
   const g = p.gear || {};
   // The top slot is the helmet's; the armor shows on the figure itself.
   const worn = ['helmet', 'weapon', 'shield'].map(k => (g[k] >= 0 || g[k + 'Sp'] ? pieceIcon(G.cls, k, g[k], g[k + 'Sp']) : null));
+  // (등급 테두리: 입은 것이 바뀔 때만 셈 — 판 안에서는 별·단련이 바뀌지 않음)
+  const wk = worn.join('|');
+  if (shown.wornK !== wk || shown.wornG !== G) { shown.wornK = wk; shown.wornG = G; shown.wornGf = ['helmet', 'weapon', 'shield'].map((k, i) => (worn[i] ? pieceFrame(G.cls, k, g[k], g[k + 'Sp']) : '')); }
+  const wornGf = shown.wornGf;
   const trained = Object.entries(G.passives).filter(([, lv]) => lv).sort((a, b) => b[1] - a[1]);
   const slots = SLOT_AT.map(([x, y, dark], i) => {
     let inner = '';
@@ -32730,7 +32763,7 @@ function syncUlt() {
       const [id, lv] = trained[i - 3];
       inner = `<img src="assets/item/${M.items[PASSIVES[id].item].id}.png" alt=""><b>${lv}</b>`;
     }
-    return `<i class="slot${dark ? ' dark' : ''}" style="left:${x}px;top:${y}px">${inner}</i>`;
+    return `<i class="slot${dark ? ' dark' : ''}${i < 3 ? wornGf[i] : ''}" style="left:${x}px;top:${y}px">${inner}</i>`;
   }).join('');
   if (shown.slots !== slots) {
     shown.slots = slots;
