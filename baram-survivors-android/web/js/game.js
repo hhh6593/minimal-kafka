@@ -29680,6 +29680,13 @@ function drawDigits(text, x, y, color, k, font = 'font_damage') {
   const dotW = gl['0'] ? gl['0'][4] * 0.4 : 3;
   let w = 0;
   for (let i = 0; i < text.length; i++) { const g = gl[text[i]]; if (g) w += g[4]; else if (text[i] === '.') w += dotW; }
+  // (화질 4차 2026-12-15: 숫자 글꼴은 점 그림인데 k(0.3~1.6) × 캔버스 배율로 최근접이라 획 굵기가 1·2 px로 들쭉날쭉했다(Z 3에서 0.6 = 1.8배).
+  //  크기는 그대로 두고 그리는 법만: 정수 배율 5% 안이면 그 배율로, 아니면 시트를 정수배로 키운 사본(crispPic)을 부드럽게 줄여서.
+  //  줄여 그리는 것(돈 숫자 0.32 = 0.96배)은 최근접이 줄을 빠뜨려 부드럽게. 너비·자리(w, cx)는 예전 k 그대로)
+  const how = sheet && sheet.width ? crispHow(k, 1) : null, kd = how && how.s ? how.s : k;
+  const big = how && how.m ? crispPic(sheet, 0, 0, sheet.width, sheet.height, how.m) : null, bm = big ? how.m : 1;
+  const sm0 = ctx.imageSmoothingEnabled, soft = !!big || Math.abs(xa) * kd < 0.98;
+  if (soft) ctx.imageSmoothingEnabled = true;
   w *= k;
   let cx = x - w / 2;
   for (let i = 0; i < text.length; i++) {
@@ -29694,9 +29701,14 @@ function drawDigits(text, x, y, color, k, font = 'font_damage') {
       continue;
     }
     if (!g) continue;
-    ctx.drawImage(sheet, g[0], g[1], g[2], g[3], Math.round(cx), Math.round(y - f.height * k), g[2] * k, g[3] * k);
+    // (화질 4차: 고정폭 글꼴에서 폭이 좁은 글자(연 피해 글꼴의 '1': 9 px, 칸 16)는 칸 가운데에. 왼쪽에 붙어 "1 3만"처럼 벌어져 보였다)
+    const lx = g[2] < g[4] - 1 ? (g[4] - g[2]) / 2 * k : 0;
+    const dx = Math.round(cx + lx), dy = Math.round(y - f.height * k + g[3] * (k - kd)); // (맞춘 배율 kd에서도 발이 같은 줄)
+    if (big) ctx.drawImage(big, g[0] * bm, g[1] * bm, g[2] * bm, g[3] * bm, dx, dy, g[2] * kd, g[3] * kd);
+    else ctx.drawImage(sheet, g[0], g[1], g[2], g[3], dx, dy, g[2] * kd, g[3] * kd);
     cx += g[4] * k;
   }
+  ctx.imageSmoothingEnabled = sm0;
 }
 
 // ---------------------------------------------------------------- 연's own heroes
