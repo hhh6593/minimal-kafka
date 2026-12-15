@@ -120,7 +120,8 @@ function texDrop(im, r) {
 }
 /** Let go the textures not drawn for `age` frames, and the least lately drawn past the budget. */
 function sweep(age, budget) {
-  for (const [im, r] of texs) if (frameN - r.used > age) texDrop(im, r);
+  // (a picture let go meanwhile — a closed bitmap, a cache canvas emptied — at once)
+  for (const [im, r] of texs) if (frameN - r.used > age || !im.width) texDrop(im, r);
   if (texBytes > budget) {
     const l = [...texs].filter(([, r]) => r.used < frameN).sort((x, y) => x[1].used - y[1].used);
     for (const [im, r] of l) { if (texBytes <= budget) break; texDrop(im, r); }
@@ -128,13 +129,13 @@ function sweep(age, budget) {
 }
 
 // ---- the batch ----
-// Samplers: 0 nearest, 1 smooth, 2 nearest repeated, 3 smooth repeated (WebGL 1: one filter a texture a batch, no repeat).
+// Samplers: 0 nearest, 1 smooth, 2 nearest repeated, 3 smooth repeated (WebGL 1: the texture's own, one way a batch).
 /** The unit of the batch the texture is bound to with this sampler, binding it (flushing a full batch first). */
 function unitOf(r, s) {
   if (r.bid === batchId) {
     const u = r.u[s];
     if (u >= 0) return u;
-    if (!gl2 && (r.u[0] >= 0 || r.u[1] >= 0)) { flush(); return unitOf(r, s); }
+    if (!gl2 && (r.u[0] >= 0 || r.u[1] >= 0 || r.u[2] >= 0 || r.u[3] >= 0)) { flush(); return unitOf(r, s); }
   } else { r.bid = batchId; r.u[0] = r.u[1] = r.u[2] = r.u[3] = -1; }
   if (units.length >= nUnits * 2) { flush(); r.bid = batchId; r.u[0] = r.u[1] = r.u[2] = r.u[3] = -1; }
   const u = units.length / 2;
@@ -173,11 +174,9 @@ function flush() {
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, r.tex);
     if (gl2) gl.bindSampler(i, smp[s]);
-    else if (r.filt !== (s & 1)) {
-      const f = s & 1 ? gl.LINEAR : gl.NEAREST;
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
-      r.filt = s & 1;
+    else if (r.filt !== s) {
+      texParams(s & 1 ? gl.LINEAR : gl.NEAREST, s & 2 ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      r.filt = s;
     }
   }
   gl.bufferData(gl.ARRAY_BUFFER, verts.subarray(0, nq * 4 * FLOATS), gl.STREAM_DRAW);
@@ -335,9 +334,10 @@ function gradRect(gi, x, y, w, h) {
 }
 /** A rectangle filled with a repeated pattern made here: true when drawn. */
 function patRect(pi, x, y, w, h) {
-  if (!gl2 || pi.xf || pi.rep !== 'repeat') return false;
+  if (pi.xf || pi.rep !== 'repeat') return false;
   const im = pi.im, sz = srcSize(im);
   if (!sz[0] || !sz[1] || (im instanceof HTMLImageElement && !im.complete)) return false;
+  if (!gl2 && ((sz[0] & (sz[0] - 1)) || (sz[1] & (sz[1] - 1)))) return false; // (WebGL 1 repeats a texture only of a power of two)
   const r = texOf(im, sz[0], sz[1]);
   if (!r) return false;
   rectQuad(r, S.sm ? 3 : 2, x, y, w, h, x / sz[0], y / sz[1], (x + w) / sz[0], (y + h) / sz[1], colWord(WHITE, 1));
@@ -805,10 +805,11 @@ void main() {
   gl_Position = vec4(aPos.x / uRes.x * 2.0 - 1.0, 1.0 - aPos.y / uRes.y * 2.0, 0.0, 1.0);
 }`;
 function fsSource(n, high) {
-  let s = `precision ${high ? 'highp' : 'mediump'} float;
-varying highp vec2 vUv; varying mediump vec4 vCol; varying mediump float vKind; varying highp vec4 vExt;
+  const P = high ? 'highp' : 'mediump';
+  let s = `precision ${P} float;
+varying ${P} vec2 vUv; varying mediump vec4 vCol; varying mediump float vKind; varying ${P} vec4 vExt;
 uniform sampler2D uS[${n}];
-vec4 tex(float u, highp vec2 uv) {
+vec4 tex(float u, ${P} vec2 uv) {
 `;
   for (let i = 0; i < n; i++) s += `  ${i ? 'else ' : ''}${i < n - 1 ? `if (u < ${i}.5) ` : ''}return texture2D(uS[${i}], uv);\n`;
   return s + `}
@@ -817,9 +818,9 @@ void main() {
   if (m < 0.5) { gl_FragColor = tex(u, vUv) * vCol; return; }
   if (m < 2.5) {
     // (an ellipse: its edge's distance in device px, from the implicit function over its gradient)
-    highp vec2 r = vExt.xy, p = vUv, q = p / r;
-    highp float f = dot(q, q) - 1.0;
-    highp float d = f / max(length(2.0 * p / (r * r)), 1e-6) * vExt.w;
+    vec2 r = vExt.xy, p = vUv, q = p / r;
+    float f = dot(q, q) - 1.0;
+    float d = f / max(length(2.0 * p / (r * r)), 1e-6) * vExt.w;
     float cov;
     if (m < 1.5) cov = clamp(0.5 - d, 0.0, 1.0);
     else {
@@ -829,13 +830,13 @@ void main() {
     gl_FragColor = vCol * cov;
     return;
   }
-  highp float t = clamp((length(vUv) - vExt.x) / (vExt.y - vExt.x), 0.0, 1.0);
+  float t = clamp((length(vUv) - vExt.x) / (vExt.y - vExt.x), 0.0, 1.0);
   gl_FragColor = tex(u, vec2((t * 255.0 + 0.5) / 256.0, 0.5)) * vCol;
 }`;
 }
 function glInit() {
   const attrs = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'default' };
-  gl = glc.getContext('webgl2', attrs);
+  gl = /[?&]gl1\b/.test(location.search) ? null : glc.getContext('webgl2', attrs); // (test: ?gl1, WebGL 1)
   gl2 = !!gl;
   if (!gl) gl = glc.getContext('webgl', attrs) || glc.getContext('experimental-webgl', attrs);
   if (!gl) { failed = 'no webgl'; return false; }
@@ -1006,7 +1007,7 @@ export function end() {
   if (statsOut) statsOut(Object.assign({}, stats, { tex: texs.size, texMB: +(texBytes / 1e6).toFixed(1) }));
 }
 let lowUntil = 0;
-const budget = () => (performance.now() < lowUntil ? 64e6 : 160e6);
+const budget = () => (performance.now() < lowUntil ? 48e6 : 128e6);
 /** The phone short of memory (game.js __appTrim): what was not drawn in the last second let go now, a smaller budget for two minutes. */
 export function trim() {
   lowUntil = performance.now() + 120000;
