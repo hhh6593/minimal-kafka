@@ -47,6 +47,7 @@ import {
 } from './items.js';
 import { REFORGE, reforgeAble, reforgeSlots, reforgePool, reforgeCost, reforgeAdd, reforgeView, optText, addText, optWeights } from './items.js'; // 추가 옵션 (pieceSp, 대장장이 옵션 탭)
 import { SP_TINT, PLACE_TINT, gradeBand } from './items.js'; // 색 바꾼 진품, 레이드 장비 (tintOf)
+import { ENH, enhGain, enhCost, POT, POT_WAYS, potStep, potName, potResonance } from './enhance.js'; // 단련 +1 ~ +15와 잠재능력 (2026-12-15)
 import {
   initAvatars, hasAvatars, gearName, gearIcon, GEAR,
   RAID_GEAR, plainTiers, plainList, gearPower, raidSet, raidTier, MOVED_TIERS, lookAt, raidStarStep, placeKind, LEGACY_WEAPON_PLACES, legacyPlace, raidOwner, CRAFT_GEAR, CRAFT_POWER, hasShield,
@@ -2537,12 +2538,23 @@ function cpOfKit(clsId, kit) {
     if (g[k + 'Sp']) st['sp:' + g[k + 'Sp']] = (kit.stars || {})[k] || 1;
     else if (g[k] >= 0) st[`${k}:${g[k]}`] = (kit.stars || {})[k] || 1;
   }
-  cpKit = { stars: st, promo: kit.promo || 0, lv: kit.lv || 1, cards: kit.cards || 0 };
+  // (단련과 잠재 2026-12-15: kit.enh·kit.pot은 부위마다 — 별처럼 장비의 열쇠로)
+  const en = {}, po = {};
+  for (const k of EQ_KINDS) {
+    const kk = g[k + 'Sp'] ? 'sp:' + g[k + 'Sp'] : g[k] >= 0 ? `${k}:${g[k]}` : null;
+    if (kk && kit.enh && kit.enh[k]) en[kk] = kit.enh[k];
+    if (kk && kit.pot && kit.pot[k]) po[kk] = kit.pot[k];
+  }
+  cpKit = { stars: st, promo: kit.promo || 0, lv: kit.lv || 1, cards: kit.cards || 0, enh: en, pot: po };
   try {
     // (5차 성능: 한 벌의 장비 몫은 조각과 ★만으로 정해진다 — kitGear·kitTune이 레벨·승급·카드만 바꿔 수십 번 다시 셈. 대항전 시작의 절반)
     if (window.__cpOld) return cpOfGear(cls, g);
     let key = clsId + (g.baekStar ? '|b' + g.baekStar : '');
-    for (const k of EQ_KINDS) key += g[k + 'Sp'] ? '|s' + g[k + 'Sp'] + ':' + st['sp:' + g[k + 'Sp']] : g[k] >= 0 ? '|' + g[k] + ':' + st[`${k}:${g[k]}`] : '|-';
+    for (const k of EQ_KINDS) {
+      const kk = g[k + 'Sp'] ? 'sp:' + g[k + 'Sp'] : `${k}:${g[k]}`;
+      key += g[k + 'Sp'] ? '|s' + g[k + 'Sp'] + ':' + st['sp:' + g[k + 'Sp']] : g[k] >= 0 ? '|' + g[k] + ':' + st[`${k}:${g[k]}`] : '|-';
+      if (en[kk]) key += '+' + en[kk] + (po[kk] || '');
+    }
     let v = cpGearMemo.get(key);
     if (v === undefined) { if (cpGearMemo.size > 20000) cpGearMemo.clear(); cpGearMemo.set(key, v = cpGearSum(cls, g)); }
     return cpOfGear(cls, g, v);
@@ -2573,8 +2585,36 @@ function cpGearSum(cls, g) {
  *  place's power with its stars (the 용무기 its step). One rule for the 전투력, the stats, the card. */
 function pieceRank(cls, g, k) {
   const sp = g[k + 'Sp'] && SPECIAL[g[k + 'Sp']];
-  if (sp) { const st = starOf(cls, 'sp:' + sp.id); return specialRank(sp, cls.id, st) + awakenRank(cls, sp, st); }
-  return g[k] < 0 || g[k] === undefined ? -1 : gearPower(cls.id, k, g[k]) + starPow(cls, `${k}:${g[k]}`);
+  if (sp) { const key = 'sp:' + sp.id, st = starOf(cls, key), r = specialRank(sp, cls.id, st) + awakenRank(cls, sp, st); return r + enhGain(r, enhOf(cls, key)); }
+  if (g[k] < 0 || g[k] === undefined) return -1;
+  const key = `${k}:${g[k]}`, r = gearPower(cls.id, k, g[k]) + starPow(cls, key);
+  return r + enhGain(r, enhOf(cls, key)); // (단련 +n: enhance.js)
+}
+// ---- 단련과 잠재능력 (2026-12-15, 사용자 "강화 수치를 15단정도까지 상한을 높여서 …", "잠재능력이나 이런 설정으로도 이기는게 가능하게"; enhance.js) ----
+// progress.enh[class id][piece key] = { n, pot } (key as the stars': 'sp:<id>' or '<kind>:<t>'): n the 단련 (+0 … +15), pot the 잠재's
+// way once +5 opened it. An old save has none: every piece +0, no 잠재 — nothing else moves. An AI's kit carries its own (cpKit.enh, .pot).
+function enhOf(cls, key) {
+  if (cpKit) return (cpKit.enh && cpKit.enh[key]) || 0;
+  const o = progress.enh && progress.enh[cls.id] && progress.enh[cls.id][key];
+  return o && o.n > 0 ? Math.min(ENH.max, Math.floor(o.n)) : 0;
+}
+/** A piece's 잠재: [way, 단] (단 0: not open). */
+function potOf(cls, key) {
+  const st = potStep(enhOf(cls, key));
+  if (!st) return [null, 0];
+  const w = cpKit ? cpKit.pot && cpKit.pot[key] : progress.enh && progress.enh[cls.id] && progress.enh[cls.id][key] && progress.enh[cls.id][key].pot;
+  return POT.ways[w] ? [w, st] : [null, 0];
+}
+const gearKey = (g, k) => (g[k + 'Sp'] ? 'sp:' + g[k + 'Sp'] : g[k] >= 0 ? `${k}:${g[k]}` : null);
+/** The 잠재 of the pieces worn: [[way, 단], …], and their 공명 (enhance.js potResonance). */
+function wornPots(cls, g) {
+  const list = [];
+  for (const k of EQ_KINDS) {
+    if (k === 'shield' && !hasShield(cls.id)) continue;
+    const kk = gearKey(g, k), p = kk ? potOf(cls, kk) : [null, 0];
+    if (p[0]) list.push(p);
+  }
+  return { list, res: potResonance(list), strike: list.filter(p => p[0] === 'strike').reduce((a, p) => a + p[1], 0) };
 }
 // 계열 각성 (장비 다양성 2026-12-10): a family's top weapon at ★5 — 사신수 청룡·주작, 심연과 태초의 고유, 악마 심판의낫 — climbs in
 // AWAKEN.steps steps to AWAKEN.top, where the 불멸 용무기 alone stood: at the top the weapons differ by their edge (FINAL_ROLE),
@@ -2590,6 +2630,7 @@ function awakenFam(sp) {
   // (부족한 꼭대기: 갑옷·방패·투구·망토는 20등급이 하나씩뿐 — 18등급을 넘는 이름난 진품(늦은 레이드, 마옥천관, 다크 임페리얼 날개 …)도
   //  (갑옷·방패는 꼭대기 셋: 바수키, 여황, 명검 — 아래 레이드의 사다리는 그대로) 각성으로 20까지: 꼭대기에서 특수(호신강기, 흡정, 진각, 질풍)와 옵션으로 고른다)
   const r5 = specialRank(sp, 'warrior', 5);
+  if (sp.craft && sp.craft.route) return ''; // (끝판 갈래 한 벌: 각성 없이 단련으로, routes.js)
   if (r5 >= (AWAKEN.named[sp.kind] || 99) && r5 < AWAKEN.top - 1e-6 && !sp.rarity && !(sp.craft && sp.craft.fromDragon)) return '진품';
   if (sp.kind !== 'weapon') return '';
   if (sp.rarity === 'unique') return specialRank(sp, 'warrior', 5) >= AWAKEN.from ? (sp.taecho ? '태초' : '심연') : ''; // (깊은 층의 고유만)
@@ -2706,7 +2747,10 @@ function gearStyle(cls, g) {
   if (mset) for (const o of mset.lines) for (const w of Object.keys(n)) if (STYLE[w].lines.includes(o)) n[w]++;
   const sset = sourceSetOf(cls, g);
   if (sset) for (const o of sset.lines) for (const w of Object.keys(n)) if (STYLE[w].lines.includes(o)) n[w]++;
+  const wp = wornPots(cls, g); // (잠재 2026-12-15: 공명의 줄은 세트처럼, 잠재의 단은 한계를 POT.over만큼 넘어)
+  if (wp.res) { for (const o of wp.res.lines) for (const w of Object.keys(n)) if (STYLE[w].lines.includes(o)) n[w]++; for (const w of Object.keys(n)) if (STYLE[w].procs.includes(wp.res.proc)) n[w]++; }
   for (const w of Object.keys(n)) n[w] = Math.min(STYLE.max, n[w]);
+  for (const [w, st] of wp.list) if (n[w] !== undefined) n[w] = Math.min(STYLE.max + POT.over, n[w] + st);
   n.balance = n.tank >= 1 && (n.dodge >= 1 || n.util >= 1) && n.strike >= 1 && /* (유틸이 회피의 기술 재사용 줄을 가져가 회피 대신도 셈) */ /* (추가 옵션 반 점 하나로는 아님) */ Math.max(n.tank, n.dodge, n.support) <= STYLE.balance.top;
   return n;
 }
@@ -2742,6 +2786,8 @@ function extraPow(g, cls = null) {
     if (sp) n += (sp.extra ? EXTRA_POW.line : 0) + (sp.proc ? EXTRA_POW.proc : 0);
   }
   if (cls) for (const k of EQ_KINDS) { const sp = pieceSp(cls, g[k + 'Sp']); if (sp && sp.add) n += ADD_POW * sp.add.length; }
+  // 잠재 (enhance.js POT.pow a 단) and its 공명 (as a set's lines and feature)
+  if (cls) { const wp = wornPots(cls, g); n += POT.pow * wp.list.reduce((a, p) => a + p[1], 0); if (wp.res) n += EXTRA_POW.line * wp.res.lines.length + EXTRA_POW.proc; }
   return n;
 }
 // ---- AI의 장비 한 벌 (2026-12-07, 사용자 "모든 AI들 장비 기준으로 전투력을 작업해주고 고등급 장비도 입게 해줘") ----
@@ -2832,25 +2878,55 @@ function kitTierOf(cp) {
   return TO.find(k => cp >= AT[k].cp) || 'newbie';
 }
 const kitDraw = (rng, [a, b]) => a + Math.floor(rng() * (b - a + 1));
-/** A new kit's frame for a 급: level, 승급, cards and ★ drawn (no gear yet). */
+// 단련과 잠재 (2026-12-15, enhance.js): the 급's 단련 range a slot (영웅 이상의 장비에만 듦), and a kit's way (its 잠재 most often, and the
+// pieces it leans to at the top: kitGear). The 고수 wear a lower piece well forged as often as a higher one bare: what is worn at the top
+// differs from one to the next.
+const KIT_ENH = { peak: [6, 15], server: [5, 15], high: [3, 12], upper: [0, 9], mid: [0, 5] };
+/** A new kit's frame for a 급: level, 승급, cards, ★, 단련 and 잠재 drawn (no gear yet). */
 function kitBase(tierKey, rng, slots) {
   const { T, cards } = kitTier(tierKey);
   const star = () => Math.max(1, Math.min(STAR_MAX, Math.round(T.star + (rng() + rng() + rng() - 1.5) * 2.2)));
   const cardSteps = [0, ...CARD_SETS.map(c => c[0])].filter(n => n >= cards[0] && n <= cards[1]);
+  const eR = KIT_ENH[tierKey], way = POT_WAYS[Math.floor(rng() * POT_WAYS.length)];
   return { lv: kitDraw(rng, T.lv), promo: kitDraw(rng, T.promo), cards: cardSteps.length ? cardSteps[Math.floor(rng() * cardSteps.length)] : cards[0],
-    stars: Object.fromEntries(EQ_KINDS.map(k => [k, star()])), gear: { armor: -1, weapon: -1, shield: -1, helmet: -1, cape: -1 }, tier: tierKey, slots };
+    stars: Object.fromEntries(EQ_KINDS.map(k => [k, star()])), gear: { armor: -1, weapon: -1, shield: -1, helmet: -1, cape: -1 }, tier: tierKey, slots,
+    enh: Object.fromEntries(EQ_KINDS.map(k => [k, eR ? kitDraw(rng, eR) : 0])), way,
+    pot: Object.fromEntries(EQ_KINDS.map(k => [k, rng() < 0.7 ? way : POT_WAYS[Math.floor(rng() * POT_WAYS.length)]])) };
+}
+/** How well a piece fits a kit's way: its lines and feature of that 성향, and the 끝판 갈래 or 패자의 황금 one already worn (kitGear). */
+function kitFit(e, way, g) {
+  const sp = e.sp && SPECIAL[e.sp];
+  if (!sp) return 1;
+  let n = 1;
+  for (const o of optIds(sp)) if (STYLE[way] && STYLE[way].lines.includes(o)) n += 1.5;
+  if (sp.proc && STYLE[way] && STYLE[way].procs.includes(sp.proc)) n += 1;
+  const set = sp.craft && sp.craft.set;
+  if (set && (/^rt_/.test(set) || set === 'pj') && EQ_KINDS.some(k => g[k + 'Sp'] && g[k + 'Sp'] !== sp.id && SPECIAL[g[k + 'Sp']] && SPECIAL[g[k + 'Sp']].craft && SPECIAL[g[k + 'Sp']].craft.set === set)) n += 3;
+  return n;
 }
 /** New gear for a kit about a target: one rank R for every slot (bisection), then each slot drawn near R. o.wear: the slots worn. */
 function kitGear(clsId, kit, target, rng, o = {}) {
   const wear = EQ_KINDS.filter(k => kitPieces(clsId, k).length && (!o.wear || o.wear.includes(k)));
-  const s0 = { ...kit.stars };
-  const near = (k, R) => { let best = null, bd = 1e9; for (const e of kitPieces(clsId, k)) { const d = Math.abs(kitRank(e, s0[k]) - R); if (d < bd) { bd = d; best = e; } } return best; };
+  const s0 = { ...kit.stars }, en = kit.enh || {};
+  // (단련 2026-12-15: a slot's rank with the kit's 단련 on it — a lower piece forged high stands where a higher one bare does)
+  const rankE = (e, k) => { const r = kitRank(e, s0[k]); return r + enhGain(r, en[k] || 0); };
+  const near = (k, R) => { let best = null, bd = 1e9; for (const e of kitPieces(clsId, k)) { const d = Math.abs(rankE(e, k) - R); if (d < bd) { bd = d; best = e; } } return best; };
   const at = R => { for (const k of wear) kitPut(kit, k, near(k, R), s0[k]); return cpOfKit(clsId, kit); };
   let lo = 0, hi = 24;
   for (let i = 0; i < KIT.tries; i++) { const m = (lo + hi) / 2; if (at(m) < target) lo = m; else hi = m; }
   const R = (lo + hi) / 2, hiGrade = o.top ? 3 : o.grade || 0;
   for (const k of wear) {
-    const c = kitPieces(clsId, k).filter(e => Math.abs(kitRank(e, s0[k]) - R) <= KIT.near);
+    const c = kitPieces(clsId, k).filter(e => Math.abs(rankE(e, k) - R) <= KIT.near);
+    // (끝판 다양성 2026-12-15, 사용자 "ai들도보면 최종 장비 세팅이 다양하지가 않네": past 16 — the 전설 band — the pieces near R are drawn by the
+    //  kit's way (kitFit: its 성향's lines, the 갈래 set it has begun), not the highest grade first: the 금강 tank, the 천살 striker, the
+    //  패자의 황금, the 피의 제단 all stand at the top)
+    if (hiGrade >= 2 && R >= 16 && c.length) {
+      const w = c.map(e => kitFit(e, kit.way, kit.gear)), sum = w.reduce((a, b) => a + b, 0);
+      let r = rng() * sum, pick = c[c.length - 1];
+      for (let i = 0; i < c.length; i++) if ((r -= w[i]) <= 0) { pick = c[i]; break; }
+      kitPut(kit, k, pick, s0[k]);
+      continue;
+    }
     // the 일류 up: the highest grades among them first (전설·조합, then 사신수·심연·사흉수 …)
     const g = c.length ? Math.max(...c.map(e => Math.min(e.grade, hiGrade))) : 0, pool = c.filter(e => Math.min(e.grade, hiGrade) >= g);
     kitPut(kit, k, pool.length ? pool[Math.floor(rng() * pool.length)] : near(k, R), s0[k]);
@@ -2977,11 +3053,14 @@ function applyGear() {
   if (mset) for (const o of mset.lines) bonus[o] = (bonus[o] || 0) + 1;
   const sset = sourceSetOf(G.cls, g); // (출처 세트)
   if (sset) for (const o of sset.lines) bonus[o] = (bonus[o] || 0) + 1;
+  const wpot = wornPots(G.cls, g); // 잠재 공명 (enhance.js): its lines as a set's
+  if (wpot.res) for (const o of wpot.res.lines) bonus[o] = (bonus[o] || 0) + 1;
   // The features of the pieces besides the weapon (items.js PROCS): each once, however many carry it.
   p.procs = new Set(EQ_KINDS.map(k => pieceSp(G.cls, g[k + 'Sp']) && pieceSp(G.cls, g[k + 'Sp']).proc).filter(Boolean));
   p.style = gearStyle(G.cls, g); // 장비 성향 (STYLE)
   if (mset && mset.proc) p.procs.add(mset.proc);
   if (sset && sset.proc) p.procs.add(sset.proc);
+  if (wpot.res && wpot.res.proc) p.procs.add(wpot.res.proc);
   // 투구 adds health, 망토 guards (both only from today's crafted sets).
   const extra = k => (g[k] >= 0 || g[k + 'Sp'] ? Math.max(0, pow(k)) : 0);
   const cs = cardSet(), promo = promoOf(c), cb = costumeBonus(); // cb: 코디 수집
@@ -2997,6 +3076,7 @@ function applyGear() {
   p.armor = G.cls.armor + gearGuard(G.cls, g) + 3 * (bonus.guard || 0) + cs.armor + cb.armor + (G.side && G.side.armor || 0);
   p.gearPower = (1 + 0.12 * pow('weapon')) * gearPerf(Math.max(0, pow('weapon'))) * (1 + 0.15 * gearPowerLines(G.cls, g)) * (1 + cs.dmg) * (1 + PROMO_BONUS.dmg * promo) * (1 + cb.dmg);
   if (p.style.balance) p.gearPower *= 1 + STYLE.balance.dmg; // 밸런스 (STYLE)
+  if (wpot.strike) p.gearPower *= 1 + POT.strike * wpot.strike; // 잠재 살기: 단마다 주는 피해 +2%
   if (G.meal && G.meal.dmg) p.gearPower *= 1 + G.meal.dmg; // 주막 상차림
   p.bootPct = bootsPct(progress); // 신발 (boots.js): 이동속도, worn by every class
   // 격: what the worn pieces loose by themselves (gyeok.js), and the statuses the shields ward off.
@@ -4932,7 +5012,8 @@ function showPieceTip(cls, kind, t, id) {
   // A weapon: the damage it strikes for alone (its rank, its own 공격력 option, its family's edge on
   // every foe), so two weapons read the same way the ▲/▼ do. (The 용무기's step is in its name, not a ★.)
   const hit = kind === 'weapon' ? `, 공격력 ×${weaponHit(cls, one).toFixed(2)}` : '';
-  const lines = [`<b${sp && sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${name}${st > 1 && !dragon ? ` ★${st}` : ''}${sp && awakenOf(cls, id) ? ` 각성 ${awakenOf(cls, id)}단계` : ''}</b> <span class="sub">${KIND_NAME[kind]}, ${(Math.round(rank * 10) / 10)}등급 ${gradeTag(rank)}${hit}${sp ? sp.craft && !sp.craft.special ? ', 조합' : sp.rarity ? ', 고유' : sp.raid ? ', 레이드 진품' : ', 진품' : dragon ? ', 용무기' : ''}</span>`];
+  const tkey = sp ? 'sp:' + id : `${kind}:${t}`, ten = enhOf(cls, tkey), tpot = potOf(cls, tkey);
+  const lines = [`<b${sp && sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${name}${st > 1 && !dragon ? ` ★${st}` : ''}${ten ? ` +${ten}` : ''}${sp && awakenOf(cls, id) ? ` 각성 ${awakenOf(cls, id)}단계` : ''}</b> <span class="sub">${KIND_NAME[kind]}, ${(Math.round(rank * 10) / 10)}등급 ${gradeTag(rank)}${hit}${sp ? sp.craft && !sp.craft.special ? ', 조합' : sp.rarity ? ', 고유' : sp.raid ? ', 레이드 진품' : ', 진품' : dragon ? ', 용무기' : ''}</span>`];
   if (sp) {
     const [o1, ...more] = sp.optLines || [sp.opt.text];
     lines.push(`<div class="o1">옵션: ${o1}</div>`);
@@ -4944,6 +5025,8 @@ function showPieceTip(cls, kind, t, id) {
     if (!sp.craft && !sp.rarity && sp.src) { const S = SOURCE_SET[sp.raid ? 'raid' : 'hunt'], st = S.steps[0]; lines.push(`<div class="pr">세트: ${(SPECIAL_PREFIX[sp.src] || '').trim()} 진품 2부위면 ${st[1].map(o => SET_LINE_TEXT[o]).join(', ')}, ${PROCS[st[2]].name} (3부위면 최종 피해 +5% 더)</div>`); }
     if (sp.craft && sp.craft.set && MUSIN_SET[sp.craft.set]) lines.push(`<div class="pr">세트: ${MUSIN_SET[sp.craft.set].name} (${MUSIN_SET[sp.craft.set].when || '같은 신수의 갑옷 + 기운'}): ${MUSIN_SET[sp.craft.set].text}</div>`);
   }
+  if (ten) lines.push(`<div class="o2">단련 +${ten}: 등급 +${Math.round(enhGain(rankNoEnh(cls, tkey), ten) * 100) / 100}</div>`);
+  if (tpot[0]) lines.push(`<div class="pr">잠재: ${potName(...tpot)}, ${POT.ways[tpot[0]].text} +${tpot[1]}${tpot[0] === 'strike' ? `, 피해 +${Math.round(POT.strike * tpot[1] * 100)}%` : '점'}</div>`);
   el.hidden = false;
   el.innerHTML = lines.join('');
 }
@@ -4973,6 +5056,13 @@ function wornGyeok(cls, g) {
   if (mset) lines.push(`<b>세트: ${mset.name}</b>: ${mset.text}`);
   const sset = sourceSetOf(cls, g);
   if (sset) lines.push(`<b>세트: ${sset.name}</b>: ${sset.text}`);
+  const wp = wornPots(cls, g); // (잠재 2026-12-15: 갈래마다 단의 합, 공명)
+  if (wp.list.length) {
+    const sum = {};
+    for (const [w, st] of wp.list) sum[w] = (sum[w] || 0) + st;
+    lines.push(`잠재: ${Object.entries(sum).map(([w, v]) => `${POT.ways[w].name} ${v}단`).join(', ')}`);
+  }
+  if (wp.res) lines.push(`<b>${wp.res.name}</b>: ${wp.res.text}`);
   if (!g.weaponSp && g.weapon === dragonTier(cls)) {
     const step = starOf(cls, `weapon:${g.weapon}`), dg = dragonGyeok(cls.id, step);
     lines.push(`${dg.name}: 타격 시 ${Math.round(dg.chance * 100)}%, 고정 피해${dg.st ? ', 저주' : ''}${dg.cdCut ? `, 핵심 기술 재사용 -${dg.cdCut * 100}%` : ''}`);
@@ -5100,7 +5190,8 @@ function pieceRow(cls, kind, g, b, now) {
     btn.dataset.k = kind; btn.dataset.t = t; btn.dataset.sp = '';
     const icon = pieceIcon(cls, kind, t);
     const star = t < 0 ? 1 : starOf(cls, `${kind}:${t}`), dragon = kind === 'weapon' && t === dragonTier(cls);
-    btn.innerHTML = (icon ? `<img src="${icon}" alt="">` : '') + `<span>${t < 0 ? '해제' : pieceName(cls, kind, t)}${star > 1 && !dragon ? ` ★${star}` : ''}</span>`;
+    const en = t < 0 ? 0 : enhOf(cls, `${kind}:${t}`);
+    btn.innerHTML = (icon ? `<img src="${icon}" alt="">` : '') + `<span>${t < 0 ? '해제' : pieceName(cls, kind, t)}${star > 1 && !dragon ? ` ★${star}` : ''}${en ? ` +${en}` : ''}</span>`;
     if (dragon) {
       const dg = dragonGyeok(cls.id, starOf(cls, `weapon:${t}`));
       const sm = document.createElement('small');
@@ -5123,8 +5214,8 @@ function pieceRow(cls, kind, g, b, now) {
     const t = specialBase(sp, cls.id), btn = document.createElement('button');
     btn.className = 'equip special' + (g[kind + 'Sp'] === id ? ' on' : '') + (sel(t, id) ? ' sel' : '');
     btn.dataset.k = kind; btn.dataset.t = t; btn.dataset.sp = id;
-    const icon = pieceIcon(cls, kind, t, id), st = starOf(cls, 'sp:' + id);
-    btn.innerHTML = (icon ? `<img src="${icon}" alt="">` : '') + `<span${sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${sp.rarity ? `[${RARITY.unique.name}] ` : sp.craft && !sp.craft.special ? '◆' : '★'}${specialName(sp, cls.id)}${st > 1 ? ` ★${st}` : ''}</span>`;
+    const icon = pieceIcon(cls, kind, t, id), st = starOf(cls, 'sp:' + id), en = enhOf(cls, 'sp:' + id);
+    btn.innerHTML = (icon ? `<img src="${icon}" alt="">` : '') + `<span${sp.rarity ? ` style="color:${RARITY.unique.ui}"` : ''}>${sp.rarity ? `[${RARITY.unique.name}] ` : sp.craft && !sp.craft.special ? '◆' : '★'}${specialName(sp, cls.id)}${st > 1 ? ` ★${st}` : ''}${en ? ` +${en}` : ''}</span>`;
     const fam = kind === 'weapon' || sp.craft && (sp.craft.sinsu || sp.craft.final) ? familyOf(sp) : null;
     btn.title = [fam ? familyTitle(fam) : '', sp.opt.text, sp.gyeok ? gyeokText(sp.gyeok, cls.id) : '', sp.ward ? `${STATUS[sp.ward].name}에 걸리지 않는다` : '',
       id === 'cr_sinsu_jujak' ? `주작의 기운: 주변 ${JUJAK_AURA.r}칸 아군 공격력 +${Math.round((JUJAK_AURA.k + JUJAK_AURA.perStar * (st - 1)) * 100)}%` : ''].filter(Boolean).join('\n');
@@ -5174,12 +5265,15 @@ function buildDoll(cls, g, b, now) {
       if (sp || t >= 0) { icon = pieceIcon(cls, kind, t, sp); name = pieceLabel(cls, kind, t, sp); }
       const stars = sp ? starOf(cls, 'sp:' + sp) : t >= 0 && !(kind === 'weapon' && t === dragonTier(cls)) ? starOf(cls, `${kind}:${t}`) : 1;
       if (stars > 1) name += ` ★${stars}`;
+      const en = (sp || t >= 0) ? enhOf(cls, pieceKey(kind, t, sp)) : 0, pt = en ? potOf(cls, pieceKey(kind, t, sp)) : [null, 0];
+      if (en) name += ` +${en}${pt[0] ? `, ${potName(...pt)}` : ''}`;
       up = bagPieces(cls, kind).some(q => powerWith(cls, kind, q[0], q[1]) > now);
       nw = bagPieces(cls, kind).some(([t2, id]) => (t2 >= 0 || id) && isNewPiece(cls, pieceKey(kind, t2, id)));
     }
     btn.title = open ? `${label}${name ? `: ${name}` : ' (비어 있음)'}` : `${label}: 이 직업은 들지 않습니다`;
     btn.innerHTML = `<i class="eq-lab">${label}</i>` + (icon ? `<img src="${icon}" alt="">` : `<u class="eq-empty">${open ? '비어 있음' : '없음'}</u>`)
-      + (kind === 'util' && name ? `<span class="eq-nm">${name}</span>` : '') + (nw ? '<i class="newtag">NEW</i>' : up ? '<i class="eq-up">▲</i>' : '');
+      + (kind === 'util' && name ? `<span class="eq-nm">${name}</span>` : '') + (nw ? '<i class="newtag">NEW</i>' : up ? '<i class="eq-up">▲</i>' : '')
+      + (open && EQ_KINDS.includes(kind) && (g[kind + 'Sp'] || g[kind] >= 0) && enhOf(cls, pieceKey(kind, g[kind], g[kind + 'Sp'])) ? `<i class="eq-enh">+${enhOf(cls, pieceKey(kind, g[kind], g[kind + 'Sp']))}</i>` : '');
     btn.disabled = !open;
     btn.onclick = () => { eqSlot = kind; equipTip = null; $('#equip-rows').scrollTop = 0; buildEquip(); };
     doll.append(btn);
@@ -5235,6 +5329,8 @@ function buildSide(cls, g, now) {
     if (!none) {
       add('비교', () => openPiecePop(kind, t, spId), 'eq-act-cmp');
       if (!G) add('강화', () => { forgeTab = '강화'; openForge(); }, 'eq-act-up');
+      const ekey = pieceKey(kind, t, spId);
+      if (!G && bag(cls).includes(ekey) && rankNoEnh(cls, ekey) >= ENH.from - 1e-6) add('단련', () => { forgeTab = '단련'; enhPick = ekey; enhTo = null; openForge(); }, 'eq-act-enh');
       if (sp && !G && reforgeAble(SPECIAL[spId])) add('옵션', () => { forgeTab = '옵션'; reforgePick = spId; reforgeSlot = 0; reforgeTarget = null; reforgeLocks = new Set(); openForge(); }, 'eq-act-opt');
       const key = pieceKey(kind, t, spId);
       add(isFav(cls, key) ? '찜 해제' : '찜', () => { toggleFav(cls, key); buildEquip(); }, 'eq-act-fav');
@@ -5399,7 +5495,10 @@ function openPiecePop(kind, t, spId = null) {
   if (!none) {
     L.push(`<div class="ep-tier"><b>${Math.round(rank * 10) / 10}등급</b> ${gradeTag(rank)}, ${EQ_LABEL[kind]}, ${tag}`
       + `${kind === 'weapon' ? `, 공격력 ×${weaponHit(cls, one).toFixed(2)}` : ''}</div>`);
-    L.push(`<div class="ep-star">${dragon ? `${dragonName(cls.id, st)} (제${st}/${stMax}단)` : '★'.repeat(st) + '<i>' + '★'.repeat(Math.max(0, stMax - st)) + '</i>'}${sp && awakenOf(cls, spId) ? ` <b>각성 ${awakenOf(cls, spId)}/${AWAKEN.steps}</b>` : ''} <small>강화는 대장장이에서</small></div>`);
+    const pen = enhOf(cls, sp ? 'sp:' + spId : key), ppot = potOf(cls, sp ? 'sp:' + spId : key), penOk = rankNoEnh(cls, sp ? 'sp:' + spId : key) >= ENH.from - 1e-6;
+    L.push(`<div class="ep-star">${dragon ? `${dragonName(cls.id, st)} (제${st}/${stMax}단)` : '★'.repeat(st) + '<i>' + '★'.repeat(Math.max(0, stMax - st)) + '</i>'}${pen ? ` <b>+${pen}</b>` : ''}${sp && awakenOf(cls, spId) ? ` <b>각성 ${awakenOf(cls, spId)}/${AWAKEN.steps}</b>` : ''} <small>강화와 단련은 대장장이에서</small></div>`);
+    // (단련과 잠재 2026-12-15: 무엇을 입었는지 그대로)
+    if (penOk) L.push(`<div class="o2">단련 +${pen}/${ENH.max}${pen ? `: 등급 +${Math.round(enhGain(rankNoEnh(cls, sp ? 'sp:' + spId : key), pen) * 100) / 100}` : ''}${ppot[0] ? `, 잠재 ${potName(...ppot)} (${POT.ways[ppot[0]].text} +${ppot[1]}${ppot[0] === 'strike' ? `, 피해 +${Math.round(POT.strike * ppot[1] * 100)}%` : '점'})` : pen >= POT.at[0] ? '' : `, +${POT.at[0]}에서 잠재가 열림`}</div>`);
     if (sp) {
       const [o1, ...more] = sp.optLines || [sp.opt.text];
       L.push(`<div class="o1">옵션: ${o1}</div>`);
@@ -5462,6 +5561,7 @@ function openPiecePop(kind, t, spId = null) {
   if (!none) btns.push([isFav(cls, key) ? '찜 해제' : '찜', '', () => { toggleFav(cls, key); openPiecePop(kind, t, spId); buildEquip(); }, 'ep-fav']);
   // 강화: straight to the forge's 강화 tab (사용자 2026-11-23: 장비를 누르면 장착 외에 강화도 있어야)
   if (!none && !G) btns.push(['강화', '', () => { closePiecePop(); forgeTab = '강화'; openForge(); }, 'ep-go']);
+  if (!none && !G && rankNoEnh(cls, sp ? 'sp:' + spId : key) >= ENH.from - 1e-6) btns.push(['단련', '', () => { closePiecePop(); forgeTab = '단련'; enhPick = sp ? 'sp:' + spId : key; enhTo = null; openForge(); }, 'ep-go']);
   if (sp && !G && reforgeAble(SPECIAL[spId])) btns.push(['옵션', '', () => { closePiecePop(); forgeTab = '옵션'; reforgePick = spId; reforgeSlot = 0; reforgeTarget = null; reforgeLocks = new Set(); openForge(); }, 'ep-go']); // 추가 옵션
   // where to get / make it
   if (!none && !G) {
@@ -6651,6 +6751,7 @@ function openForge() {
   const tabs = FORGE_TABS.map(([n]) => n).filter(n => list.some(e => forgeTabE(e) === n));
   if (list.some(e => forgeTabE(e) === '기타')) tabs.push('기타'); // (어느 칸에도 안 맞는 조합이 창에서 사라지지 않게)
   if (reforgePieces(cls).length) tabs.splice(tabs.includes('강화') ? tabs.indexOf('강화') + 1 : tabs.length, 0, '옵션'); // 추가 옵션 (reforgeTab)
+  if (enhPieces(cls).length) tabs.splice(tabs.includes('강화') ? tabs.indexOf('강화') + 1 : tabs.length, 0, '단련'); // 단련과 잠재 (enhTab)
   if (!tabs.includes(forgeTab)) forgeTab = tabs[0];
   $('#forge-title').textContent = `${cls.name} 장비 조합`;
   $('#forge-gold').innerHTML = walletHTML(progress.gold, progress.coins);
@@ -6664,8 +6765,9 @@ function openForge() {
     bt.onclick = () => { if (forgeBusy) return; forgeTab = t; forgePick = null; forgeFresh = true; forgeLast = null; openForge(); };
     tb.append(bt);
   }
-  $('#forge-body').classList.toggle('rf', forgeTab === '옵션');
+  $('#forge-body').classList.toggle('rf', forgeTab === '옵션' || forgeTab === '단련');
   if (forgeTab === '옵션') { reforgeTab(cls); forgeOptBar(); forgeLastLine(); $('#forge').hidden = false; lbScroll.tab = forgeTab; return; }
+  if (forgeTab === '단련') { enhTab(cls); forgeOptBar(); forgeLastLine(); $('#forge').hidden = false; lbScroll.tab = forgeTab; return; }
   const mine = list.filter(e => forgeTabE(e) === forgeTab);
   { // (a source's pieces together under its one heading, in the order the sources first come)
     const at = new Map(), sh = e => e.sec.replace(/ \(.*\)$/, '');
@@ -6930,6 +7032,149 @@ window.__reforge = (c, id, what) => {
   return reforgeDo(cls, id, what.to !== undefined ? what : { locks: new Set(what.locks || []) });
 };
 
+// ---------------------------------------------------------------- 단련과 잠재능력 (대장장이 "단련" 탭, 2026-12-15; enhance.js)
+// 사용자 "강화 수치를 15단정도까지 상한을 높여서 장비의 등급은 낮지만 그 등급에 따라서 높은 장비를 이길 수 있게", "잠재능력이나 이런 설정으로도
+// 이기는게 가능하게": 영웅(14등급) 이상의 장비 한 점을 +1 ~ +15로 (별과 따로, 별을 올려도 단련은 그대로), +5·+10·+15에서 잠재가 열리고 자람.
+// 단련의 연출은 강화의 것(forgeRun) 그대로, 숫자만 +로.
+let enhPick = null, enhTo = null;
+/** A piece's rank without its 단련 (its ★ and 각성 in): what ENH.from and the gain read. */
+function rankNoEnh(cls, key) {
+  const [k, t] = key.split(':'), sp = key.startsWith('sp:') && SPECIAL[key.slice(3)];
+  if (sp) { const st = starOf(cls, key); return specialRank(sp, cls.id, st) + awakenRank(cls, sp, st); }
+  return +t >= 0 ? gearPower(cls.id, k, +t) + starPow(cls, key) : -1;
+}
+const keyKind = key => (key.startsWith('sp:') ? (SPECIAL[key.slice(3)] || {}).kind : key.split(':')[0]);
+const keyName = (cls, key) => (key.startsWith('sp:') ? specialName(SPECIAL[key.slice(3)], cls.id) : pieceName(cls, key.split(':')[0], +key.split(':')[1]));
+const keyIcon = (cls, key) => { const kd = keyKind(key); return key.startsWith('sp:') ? pieceIcon(cls, kd, specialBase(SPECIAL[key.slice(3)], cls.id), key.slice(3)) : pieceIcon(cls, kd, +key.split(':')[1]); };
+/** The bag's pieces that take 단련 (영웅 이상, 고유 아닌 것): the worn first, then by kind and grade. */
+function enhPieces(cls) {
+  const g = savedGear(cls), worn = new Set(EQ_KINDS.map(k => gearKey(g, k)).filter(Boolean));
+  return [...new Set(bag(cls))].filter(key => {
+    const kd = keyKind(key), sp = key.startsWith('sp:') && SPECIAL[key.slice(3)];
+    if (!kd || !EQ_KINDS.includes(kd) || (kd === 'shield' && !hasShield(cls.id)) || (key.startsWith('sp:') && !sp)) return false;
+    return rankNoEnh(cls, key) >= ENH.from - 1e-6;
+  }).map(key => [key, (worn.has(key) ? 0 : 1e4) + EQ_KINDS.indexOf(keyKind(key)) * 1e3 - rankNoEnh(cls, key)]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+}
+function enhRecOf(cls, key) {
+  const e = progress.enh = progress.enh || {}, c = e[cls.id] = e[cls.id] || {};
+  return (c[key] = c[key] || { n: 0 });
+}
+/** One 단련 step (paid; +11 up may fail: 재료만 사라짐). → { t: 'ok' | 'dmg', from, to, name, pot } or null (not enough). */
+function enhDo(cls, key) {
+  const n0 = enhOf(cls, key), n = n0 + 1;
+  if (n > ENH.max || rankNoEnh(cls, key) < ENH.from - 1e-6) return null;
+  const c = enhCost(n), mats = progress.mats = progress.mats || {};
+  if ((progress.gold || 0) < c.gold || Object.entries(c.mats).some(([m, v]) => (mats[m] || 0) < v)) return null;
+  progress.gold -= c.gold;
+  for (const [m, v] of Object.entries(c.mats)) mats[m] -= v;
+  const name = keyName(cls, key);
+  if (Math.random() >= c.odds) { saveJson('bs_progress', progress); return { t: 'dmg', from: n0, to: n0, name, plus: true }; }
+  const o = enhRecOf(cls, key);
+  o.n = n;
+  let pot = null;
+  // (잠재가 처음 열리면 갈래 하나: 그 장비의 줄이 기우는 성향 쪽이 둘에 하나, 아니면 아무것이나)
+  if (potStep(n) > potStep(n0) && !POT.ways[o.pot]) {
+    const sp = key.startsWith('sp:') && SPECIAL[key.slice(3)], lean = sp ? optIds(sp).map(optStyle).filter(Boolean) : [];
+    o.pot = lean.length && Math.random() < 0.5 ? lean[Math.floor(Math.random() * lean.length)] : POT_WAYS[Math.floor(Math.random() * POT_WAYS.length)];
+    pot = o.pot;
+  }
+  saveJson('bs_progress', progress);
+  if (G) applyGear();
+  return { t: 'ok', from: n0, to: n, name, plus: true, pot };
+}
+/** 잠재 바꾸기: to a way (지정, ×POT.pickK) or at random (재설정, another than now). */
+function potDo(cls, key, to = null) {
+  const o = enhRecOf(cls, key);
+  if (!potStep(enhOf(cls, key)) || (to && (!POT.ways[to] || to === o.pot))) return null;
+  const k = to ? POT.pickK : 1, mats = progress.mats = progress.mats || {};
+  const cost = { mats: Object.fromEntries(Object.entries(POT.cost.mats).map(([m, v]) => [m, v * k])), gold: POT.cost.gold * k };
+  if ((progress.gold || 0) < cost.gold || Object.entries(cost.mats).some(([m, v]) => (mats[m] || 0) < v)) return null;
+  progress.gold -= cost.gold;
+  for (const [m, v] of Object.entries(cost.mats)) mats[m] -= v;
+  const from = o.pot, pool = POT_WAYS.filter(w => w !== from);
+  o.pot = to || pool[Math.floor(Math.random() * pool.length)];
+  saveJson('bs_progress', progress);
+  if (G) applyGear();
+  return { from, to: o.pot };
+}
+function enhTab(cls) {
+  const keys = enhPieces(cls), lb = $('#forge-list'), d = $('#forge-detail'), mats = progress.mats || {};
+  if (!keys.includes(enhPick)) { enhPick = keys[0] || null; enhTo = null; }
+  const g = savedGear(cls), worn = new Set(EQ_KINDS.map(k => gearKey(g, k)).filter(Boolean));
+  lb.innerHTML = '';
+  for (const key of keys) {
+    const icon = keyIcon(cls, key), n = enhOf(cls, key), [pw, ps] = potOf(cls, key);
+    const it = document.createElement('button');
+    it.className = 'forge-item' + (key === enhPick ? ' on' : '') + (worn.has(key) ? ' ready' : '') + (n >= ENH.max ? ' done' : '');
+    it.innerHTML = (icon ? `<img src="${icon}" alt="">` : '<span class="noimg"></span>') + `<b>${keyName(cls, key)}${n ? ` +${n}` : ''}</b><small>${worn.has(key) ? '착용, ' : ''}${pw ? potName(pw, ps) : n >= POT.at[0] ? '잠재 없음' : `+${POT.at[0]}에서 잠재`}</small>`;
+    it.onclick = () => { if (forgeBusy) return; enhPick = key; enhTo = null; forgeLast = null; openForge(); };
+    lb.append(it);
+  }
+  d.innerHTML = '';
+  const key = enhPick;
+  if (!key) { d.innerHTML = '<div class="fd-desc">영웅 등급(14등급) 이상의 장비를 얻으면 여기서 단련할 수 있습니다.</div>'; return; }
+  const kd = keyKind(key), n = enhOf(cls, key), r0 = rankNoEnh(cls, key), icon = keyIcon(cls, key), [pw, ps] = potOf(cls, key);
+  const rN = v => Math.round((r0 + enhGain(r0, v)) * 100) / 100, top = n >= ENH.max;
+  const c = top ? null : enhCost(n + 1);
+  const enough = x => (progress.gold || 0) >= x.gold && Object.entries(x.mats).every(([m, v]) => (mats[m] || 0) >= v);
+  const costHtml = x => Object.entries(x.mats).map(([m, v]) => `<div class="fd-mat ${(mats[m] || 0) >= v ? 'ok' : 'no'}"><span>${matIcon(m) ? `<img src="${matIcon(m)}" alt="">` : ''}${MATS[m].name} ${mats[m] || 0}/${v}</span></div>`).join('')
+    + `<div class="fd-mat ${(progress.gold || 0) >= x.gold ? 'ok' : 'no'}"><span>${won(x.gold)}</span></div>`;
+  const steps = POT.at.map((a, i) => `<span class="${n >= a ? 'ok' : ''}">+${a} ${i + 1}단</span>`).join(', ');
+  const wp = wornPots(cls, g), sum = {};
+  for (const [w, st] of wp.list) sum[w] = (sum[w] || 0) + st;
+  const wornLine = wp.list.length ? Object.entries(sum).map(([w, v]) => `${POT.ways[w].name} ${v}단`).join(', ') + (wp.res ? `, <b>${wp.res.name}</b>: ${wp.res.text}` : `, 같은 잠재 ${POT.res}단이면 공명`) : '착용한 장비에 열린 잠재가 없습니다';
+  const pc = POT.cost, potCost = k => ({ mats: Object.fromEntries(Object.entries(pc.mats).map(([m, v]) => [m, v * k])), gold: pc.gold * k });
+  const chips = POT_WAYS.map(w => `<button data-way="${w}" class="${w === enhTo ? 'on' : ''}"${w === pw ? ' disabled' : ''}>${styleTag(w)}${POT.ways[w].name}: ${POT.ways[w].text}${w === pw ? ' (지금)' : ''}</button>`).join('');
+  d.innerHTML = `<div class="fd-head">${icon ? `<img src="${icon}" alt="">` : ''}<div><b>${keyName(cls, key)}${n ? ` +${n}` : ''}</b><span>${KIND_NAME[kd]} ${rN(n)}등급 ${gradeBand(rN(n))[1]}, ${worn.has(key) ? '착용 중' : '가방'}, 단련 ${n}/${ENH.max}</span></div></div>`
+    + `<div class="rf-h">단련 (강화 수치, 꼭대기에서 멀수록 한 단에 많이 오름)</div>`
+    + (top ? `<div class="rf-base"><b>+${ENH.max}, 끝까지 단련했습니다 (${rN(0)}등급 → ${rN(n)}등급)</b></div>`
+      : `<div class="rf-base"><b>+${n} → +${n + 1}: ${rN(n)}등급 → ${rN(n + 1)}등급${c.odds < 1 ? `, 성공 ${Math.round(c.odds * 100)}% (실패하면 재료만 사라짐)` : ', 반드시 성공'}</b></div>`
+        + `<div class="rf-cost"><div><b>+${n + 1} 단련</b>${costHtml(c)}<button class="btn en-go">단련</button></div></div>`)
+    + `<div class="rf-h">잠재능력 (${steps})</div>`
+    + (pw ? `<div class="rf-base">${styleTag(pw)}<b>${potName(pw, ps)}: ${POT.ways[pw].text} +${ps}${pw === 'strike' ? ` (피해 +${Math.round(POT.strike * ps * 100)}%)` : '점'}</b></div>`
+      + `<div class="rf-pool">${chips}</div>`
+      + `<div class="rf-cost"><div><b>잠재 재설정 (다른 갈래 무작위)</b>${costHtml(potCost(1))}<button class="btn en-roll">재설정</button></div>`
+      + `<div><b>잠재 지정 (고른 갈래로)</b>${costHtml(potCost(POT.pickK))}<button class="btn en-pick">${enhTo ? '지정' : '먼저 고르세요'}</button></div></div>`
+      : `<div class="rf-base"><b>+${POT.at[0]}에 열립니다. 갈래 하나가 정해지고 +${POT.at[1]}, +${POT.at[2]}에서 단이 오릅니다.</b></div>`)
+    + `<div class="rf-style">착용한 잠재: ${wornLine}</div>`;
+  const go = d.querySelector('.en-go');
+  if (go) {
+    go.disabled = !enough(c);
+    const ent = { sec: '강화', name: keyName(cls, key), icon, star: { n: '+' + n }, plus: true };
+    go.onclick = () => forgeRun(ent, () => {
+      const out = enhDo(cls, key);
+      forgeOut = out || { t: 'dmg', from: n, to: n, name: ent.name, plus: true };
+      if (out && out.pot) say(`${ent.name}의 잠재가 열렸습니다: ${potName(out.pot, potStep(out.to))}`, 'sys');
+      if ($('#town-gold')) $('#town-gold').innerHTML = walletHTML(progress.gold, progress.coins);
+      if (!$('#equip').hidden) buildEquip();
+    });
+  }
+  d.querySelectorAll('.rf-pool button').forEach(el => { el.onclick = () => { if (forgeBusy) return; enhTo = el.dataset.way === enhTo ? null : el.dataset.way; openForge(); }; });
+  const roll = d.querySelector('.en-roll'), pk = d.querySelector('.en-pick');
+  const potGo = to => {
+    if (forgeBusy) return;
+    const out = potDo(cls, key, to);
+    if (!out) return;
+    enhTo = null;
+    forgeLast = { t: 'ok', text: `잠재 ${to ? '지정' : '재설정'}: ${keyName(cls, key)}, ${POT.ways[out.from] ? POT.ways[out.from].name : '없음'} → ${POT.ways[out.to].name}` };
+    say(`${keyName(cls, key)}의 잠재가 ${potName(out.to, potStep(enhOf(cls, key)))}${particle(potName(out.to, potStep(enhOf(cls, key))), '으로')} 바뀌었습니다.`, 'sys');
+    forgeSound('skillup');
+    if ($('#town-gold')) $('#town-gold').innerHTML = walletHTML(progress.gold, progress.coins);
+    openForge();
+  };
+  if (roll) { roll.disabled = !enough(potCost(1)); roll.onclick = () => potGo(null); }
+  if (pk) { pk.disabled = !enhTo || !enough(potCost(POT.pickK)); pk.onclick = () => potGo(enhTo); }
+}
+// test: a piece's 단련 and 잠재 (c: class index or id; key: 'sp:<id>' or '<kind>:<t>'); what: 'up' (one step), { n, pot } (set), 'roll', { to }
+window.__enh = (c, key, what) => {
+  const cls = CLASSES.find(x => x.id === c) || CLASSES[c];
+  if (what === 'up') return enhDo(cls, key);
+  if (what === 'roll') return potDo(cls, key, null);
+  if (what && what.to) return potDo(cls, key, what.to);
+  if (what && what.n !== undefined) { const o = enhRecOf(cls, key); o.n = what.n; if (what.pot) o.pot = what.pot; saveJson('bs_progress', progress); if (G) applyGear(); }
+  return { n: enhOf(cls, key), pot: potOf(cls, key), rank: rankNoEnh(cls, key), cp: combatPower(cls), list: enhPieces(cls), style: styleText(gearStyle(cls, savedGear(cls))) };
+};
+
 // ---------------------------------------------------------------- 강화·조합 연출
 // A making (강화, 승급, 조합 ...) plays in the window: a short suspense (the card glows, 연's
 // sparkle, the roulette's ticks), then its result — 성공 (flash, the ★ counting up, 연's level-up
@@ -7035,7 +7280,7 @@ function forgeRun(ent, raw) {
   fx.id = 'forge-fx';
   fx.className = 'ffx ffx-live wait' + (calm ? ' calm' : '');
   fx.innerHTML = `<div class="ffx-flash"></div><div class="ffx-card"><div class="ffx-ico">${ent.icon ? `<img src="${ent.icon}" alt="">` : ''}</div>`
-    + `<b class="ffx-name">${label}</b><div class="ffx-star">${ent.star && ent.star.n ? '★' + ent.star.n : '…'}</div><div class="ffx-msg">${kind === 'craft' ? '조합 중…' : kind === 'promo' ? '승급 중…' : '강화 중…'}</div></div>`;
+    + `<b class="ffx-name">${label}</b><div class="ffx-star">${ent.star && ent.star.n ? (ent.plus ? '' : '★') + ent.star.n : '…'}</div><div class="ffx-msg">${kind === 'craft' ? '조합 중…' : kind === 'promo' ? '승급 중…' : ent.plus ? '단련 중…' : '강화 중…'}</div></div>`;
   $('#forge-box').append(fx);
   // The effect layers sit on the window (not inside the card: a card in motion would cut the
   // 'screen' blend short), centred on the card's picture.
@@ -7061,6 +7306,7 @@ function forgeRun(ent, raw) {
     openForge();
     $('#forge-list').scrollTop = was;
     const star = fx.querySelector('.ffx-star'), msg = fx.querySelector('.ffx-msg'), name = fx.querySelector('.ffx-name');
+    const mk = v => (out.plus ? '+' : '★') + v, what = out.plus ? '단련' : '강화'; // (단련 2026-12-15: 별 대신 +)
     fx.classList.remove('wait');
     fx.classList.add(out.t, 'res');
     if (out.t === 'ok') {
@@ -7068,10 +7314,10 @@ function forgeRun(ent, raw) {
       if (kind === 'craft') { msg.textContent = `조합 성공: ${label}`; forgeLast = { t: 'ok', text: `조합 성공: ${label}` }; star.textContent = '✔'; }
       else {
         name.textContent = out.name;
-        star.textContent = '★' + out.from;
-        forgeLater(260, () => { star.textContent = '★' + out.to; star.classList.add('pop'); });
-        msg.textContent = kind === 'promo' ? `승급 성공: ${out.name}` : `강화 성공: ★${out.from} → ★${out.to}`;
-        forgeLast = { t: 'ok', text: kind === 'promo' ? `승급 성공: ${out.name}` : `강화 성공: ${out.name} ★${out.from} → ★${out.to}` };
+        star.textContent = mk(out.from);
+        forgeLater(260, () => { star.textContent = mk(out.to); star.classList.add('pop'); });
+        msg.textContent = kind === 'promo' ? `승급 성공: ${out.name}` : `${what} 성공: ${mk(out.from)} → ${mk(out.to)}`;
+        forgeLast = { t: 'ok', text: kind === 'promo' ? `승급 성공: ${out.name}` : `${what} 성공: ${out.name} ${mk(out.from)} → ${mk(out.to)}` };
       }
       forgeSound(big ? 'promote' : 'skillup');
       if (kind === 'promo') forgeLater(120, () => forgeSound('levelup'));
@@ -7081,7 +7327,7 @@ function forgeRun(ent, raw) {
       forgeLater(big ? 2000 : 1500, () => fx.classList.add('done'));
     } else {
       const rust = out.t === 'rust';
-      star.textContent = '★' + out.from;
+      star.textContent = mk(out.from);
       msg.textContent = rust ? `부식: ★${out.from} → ★${out.to}` : '손상: 재료만 사라졌습니다';
       forgeLast = { t: out.t, text: msg.textContent + `, ${out.name}` };
       if (rust) forgeLater(300, () => { star.textContent = '★' + out.to; star.classList.add('drop'); });
@@ -12495,7 +12741,7 @@ function rollSpecial(e) {
   // (and a smith's piece this place drops itself now and then: armory.js dropFrom)
   // (사흉수·이계 장비의 완성품은 여기서 빠져 전리품(rollGearFind) 한 길로만 — 드문 대박, 이 땅 보스의 스페셜 몫은 그대로)
   const mine0 = SPECIALS.filter(s => (s.src === G.stage.id || (s.craft && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id) && !s.craft.flashy // (화려한 망토: rollCape 따로)
-    && !(/^cr_(sh|ct|in|sr|hm|jh|eg)_/.test(s.id) && !s.craft.egg) && !(s.craft.special && s.craft.sahyung === 'baek') // (용무기 백: rollBaek)
+    && !(/^cr_(sh|ct|in|sr|hm|jh|eg|rt)_/.test(s.id) && !s.craft.egg) && !(s.craft.special && s.craft.sahyung === 'baek') // (용무기 백: rollBaek)
     && (!s.craft.only || s.craft.only.includes(G.cls.id)))) && (s.kind !== 'shield' || hasShield(G.cls.id)));
   // (사흉수 이스터 에그 총: 그 몫의 egg만큼만; 이계의 도시(home)는 제 몫 그대로. 2026-12-06: 이 직업이 그 땅의 다른 스페셜을 다 가졌으면
   //  egg 없이 늘 후보 — 가진 것만 거듭 뜨지 않게)
@@ -22080,7 +22326,7 @@ const MH_BUCKETS = [{ upTo: 9500, at: 6000, grade: 0, cos: 0 }, { upTo: 22000, a
   // (AI 분포 2026-12-15: the roster up to the full endgame gear, aispread.js — its top in the full gear itself (made past the ceiling:
   //  the best piece of every slot), its ★, level and cards tuned down from it; gear made at 14.8만 stopped at 15만 at ★5)
   { upTo: 138000, at: 128000, grade: 3, cos: 3, top: true }, { upTo: Infinity, at: 175000, grade: 3, cos: 3, top: true }];
-const mhKits = new Map(), mhGears = new Map();
+const mhKits = new Map(), mhGears = new Map(), MH_TOP_LOOKS = 3;
 function muhanKit(e) {
   const key = e.i + ':' + e.cp;
   let k = mhKits.get(key);
@@ -22092,12 +22338,15 @@ function muhanKit(e) {
   let pool = mhGears.get(gk);
   if (!pool) {
     pool = [];
-    aiKitFor(e.c, B.at, mulberry(whoHash(gk) ^ 0x6d756b), { pool, poolMax: 1, grade: B.grade, top: B.top, cos: B.cos });
+    // (끝판 다양성 2026-12-15: the 8만 up — 고수의 칸 — three gears a class, each found on its own way (kitBase), so the roster's top does
+    //  not all wear one set; below, one as before)
+    const n = B.top && bi >= 4 ? MH_TOP_LOOKS : 1;
+    for (let j = 0; j < n; j++) { const one = []; aiKitFor(e.c, B.at, mulberry((whoHash(gk) ^ 0x6d756b ^ Math.imul(j, 0x9e3779b1)) >>> 0), { pool: one, poolMax: 1, grade: B.grade, top: B.top, cos: B.cos }); pool.push(...one); }
     mhGears.set(gk, pool);
   }
   // (its own ★, level and 승급, a little past its 급's ranges when the bucket's gear asks it)
   const { T, cards } = kitTier(kitTierOf(want));
-  k = aiKitFor(e.c, want, mulberry((e.i * 2654435761 + 97) >>> 0), { pool, poolMax: 1, lv: [Math.max(1, T.lv[0] - 6), Math.min(60, T.lv[1] + 4)], promo: [Math.max(0, T.promo[0] - 1), Math.min(9, T.promo[1] + 1)], cards: [0, Math.min(54, cards[1] + 18)] });
+  k = aiKitFor(e.c, want, mulberry((e.i * 2654435761 + 97) >>> 0), { pool: [pool[e.i % pool.length]], poolMax: 1, lv: [Math.max(1, T.lv[0] - 6), Math.min(60, T.lv[1] + 4)], promo: [Math.max(0, T.promo[0] - 1), Math.min(9, T.promo[1] + 1)], cards: [0, Math.min(54, cards[1] + 18)] });
   if (mhKits.size > 400) mhKits.clear();
   mhKits.set(key, k);
   return k;
@@ -28805,6 +29054,14 @@ function whoPortrait(cv, a, tries = 0) {
   g.drawImage(pic, Math.round(x - L.box.fx), Math.round(y - L.box.fy));
 }
 let whoShown = null;
+/** A kit's piece's rank without its 단련 (openWho: 영웅 이상만 +n이 셈에 들었음). */
+function pieceRankOf(cls, g, k, I) {
+  const st = {}, kk = gearKey(g, k);
+  if (!kk) return -1;
+  st[kk] = (I.kit && I.kit.stars && I.kit.stars[k]) || 1;
+  cpKit = { stars: st, promo: 0, lv: 1, cards: 0, enh: {}, pot: {} };
+  try { return pieceRank(cls, g, k); } finally { cpKit = null; }
+}
 /** The 상태 정보 window of a player. */
 function openWho(a) {
   whoShown = a;
@@ -28813,20 +29070,26 @@ function openWho(a) {
   const wN = whoPiece(a, 'weapon'), aN = whoPiece(a, 'armor'), hN = whoPiece(a, 'helmet'), sN = hasShield(cls.id) ? whoPiece(a, 'shield') : null;
   const cos = g.cos ? Object.values(g.cos).map(id => (costumeItems()[id] || {}).name).filter(Boolean) : [];
   const rel = !a.guild ? '' : progress.war && a.guild === HERO_GUILD ? ' <small>(우리 문파)</small>' : progress.war && RIVAL_GUILDS.includes(a.guild) ? ' <small class="foe">(맞수 문파)</small>' : '';
+  // (단련과 잠재 2026-12-15: 그 사람의 kit이 전투력에 센 그대로 — 영웅 이상의 장비에 든 +n, 열린 잠재, 공명)
+  const kitG = I.kit && I.kit.gear || g, en = k => (I.kit && I.kit.enh && I.kit.enh[k] && pieceRankOf(cls, kitG, k, I) >= ENH.from - 1e-6 ? I.kit.enh[k] : 0);
+  const pots = [], potOfK = k => { const n = en(k), st = potStep(n), w = st && I.kit.pot && I.kit.pot[k]; if (w) pots.push([w, st]); return w ? `, ${potName(w, st)}` : ''; };
+  const plus = k => { const n = en(k); return n ? ` <span class="st">+${n}${potOfK(k)}</span>` : ''; };
   const rows = [
     ['칭호', ttl ? titleHtml(ttl) : '없음'],
     ['등급', `<span style="color:${I.t.col}">${I.t.name}</span>`],
     ['직업', cls.name],
     ['레벨', `Lv${I.lv}, ${I.promo}차 승급`],
     ['전투력', `<b>${I.cp.toLocaleString()}</b>`],
-    ['무기', wN ? `${wN}${g.lookSt && g.lookSt.weapon && !g.weaponSp ? '' : ` <span class="st">★${I.stars.weapon}</span>`}` : '맨손'],
-    ['갑옷', aN ? `${aN} <span class="st">★${I.stars.armor}</span>` : '평상복'],
+    ['무기', wN ? `${wN}${g.lookSt && g.lookSt.weapon && !g.weaponSp ? '' : ` <span class="st">★${I.stars.weapon}</span>`}${plus('weapon')}` : '맨손'],
+    ['갑옷', aN ? `${aN} <span class="st">★${I.stars.armor}</span>${plus('armor')}` : '평상복'],
   ];
   // (every piece with its ★, and the 괴력난신 stars: all that its 전투력 counts)
-  if (hN) rows.push(['투구', `${hN} <span class="st">★${I.stars.helmet}</span>`]);
-  if (sN) rows.push(['방패', `${sN} <span class="st">★${I.stars.shield}</span>`]);
+  if (hN) rows.push(['투구', `${hN} <span class="st">★${I.stars.helmet}</span>${plus('helmet')}`]);
+  if (sN) rows.push(['방패', `${sN} <span class="st">★${I.stars.shield}</span>${plus('shield')}`]);
   const cN = whoPiece(a, 'cape');
-  if (cN) rows.push(['망토', `${cN} <span class="st">★${I.stars.cape}</span>`]);
+  if (cN) rows.push(['망토', `${cN} <span class="st">★${I.stars.cape}</span>${plus('cape')}`]);
+  const wset = musinSetOf(kitG), wres = potResonance(pots);
+  if (wset || wres) rows.push(['세트', [wset && wset.name, wres && wres.name].filter(Boolean).join(', ')]);
   if (I.cards) rows.push(['괴력난신', `<span class="st">★${I.cards}</span>`]);
   rows.push(['코디', cos.length ? cos.join(', ') : '없음']);
   rows.push(['문파', a.guild ? `${a.guild} 문파${rel}` : '없음']);

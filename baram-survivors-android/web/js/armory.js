@@ -17,6 +17,7 @@ import { RAIDS } from './data.js';
 import { CLS_IDS as ALL, each } from './itemdefs.js';
 import { MP_SET } from './myeongpum.js';
 import { CHAMP_SET } from './champgear.js';
+import { ROUTE_SET } from './routes.js';
 
 const SHIELDED = ['warrior', 'rogue', 'mage', 'poet'];
 // 연's per-class helmets of a set (its 투구 / 두건 / 모자 / 머리띠 … one per class's own headgear).
@@ -110,7 +111,7 @@ for (const [s, n] of Object.entries(MUSIN_SETS)) {
 }
 
 // 명품의 한 벌 (myeongpum.js MP_SET, 'mp_<직업>'): 같은 직업의 의상 + 등(궁사는 + 안대, 투구 자리) — 무신 세트와 같은 길로 읽힌다.
-Object.assign(MUSIN_SET, MP_SET, CHAMP_SET);
+Object.assign(MUSIN_SET, MP_SET, CHAMP_SET, ROUTE_SET);
 
 /** The 무신 set worn ({armorSp, capeSp}), or a 명품의 한 벌 (armorSp + capeSp or helmetSp): its MUSIN_SET entry, or null. */
 export function musinSetOf(g) {
@@ -118,6 +119,11 @@ export function musinSetOf(g) {
   if (a && c && a[1] === c[1]) return { id: a[1], ...MUSIN_SET[a[1]] };
   // (패자의 황금: 투구·신복·망토 가운데 두 부위면 'pj', 셋이면 'pj3')
   const pj = g ? ['helmetSp', 'armorSp', 'capeSp'].filter(k => /^cr_pj_/.test(g[k] || '')).length : 0;
+  // (끝판 갈래 한 벌 2026-12-15, routes.js: 금강·천살·풍운, 투구·갑옷·방패·망토 가운데 둘이면 'rt_', 셋 이상이면 'rt3_'. 패자의 황금과 겹치면 부위가 많은 쪽)
+  const rt = {};
+  if (g) for (const k of ['helmetSp', 'armorSp', 'shieldSp', 'capeSp']) { const m = /^cr_rt_(\w+?)_/.exec(g[k] || ''); if (m) rt[m[1]] = (rt[m[1]] || 0) + 1; }
+  const rtBest = Object.entries(rt).sort((a, b) => b[1] - a[1])[0];
+  if (rtBest && rtBest[1] >= 2 && rtBest[1] > pj) { const k = (rtBest[1] >= 3 ? 'rt3_' : 'rt_') + rtBest[0]; if (MUSIN_SET[k]) return { id: k, ...MUSIN_SET[k] }; }
   if (pj >= 2) { const k = pj >= 3 ? 'pj3' : 'pj'; return { id: k, ...MUSIN_SET[k] }; }
   const m = g && /^cr_mp_(\w+)_armor$/.exec(g.armorSp || '');
   if (m && (g.capeSp === `cr_mp_${m[1]}_back` || g.helmetSp === `cr_mp_${m[1]}_back`)) {

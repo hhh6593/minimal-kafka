@@ -24,6 +24,8 @@ export { EGG, EGG_SIG, EGG_COLLAB, EGG_FLASHY } from './egg.js';
 export { REGION, REGION_TIER, INDIA_GROUNDS, SILLA_GROUNDS } from './region.js';
 import { MYEONGPUM, myeongpumNames } from './myeongpum.js';
 import { HELMS, HELMS_LATE, helmNames } from './helms.js';
+import { ROUTES } from './routes.js';
+export { ROUTES, ROUTE_TIER, ROUTE_SET } from './routes.js';
 export { HELMS, HELMS_LATE, HELM_TIER } from './helms.js';
 import { SP_LOOK, RAID_LOOK } from './splook.js';
 export { MUSIN_SET, musinSetOf } from './armory.js';
@@ -73,8 +75,9 @@ const KINDS = ['weapon', 'armor', 'shield'];
 // 장비 등급 체계 (2026-12-09, 사용자 "장비를 최대 20등급까지 맞추고 … 장비 등급 체계 정리"): 0 ~ 20등급, 다섯 부위 모두 꼭대기 20
 // (불멸 용무기 ★5, 패자황금갑주·수호신의보관·파멸: 브리트라방패·가릉빈가의날개 ★5). 등급대 이름은 장비 창에 등급 옆으로.
 //   일반 0~4.9 (첫 사냥터·초반 레이드) · 고급 5~9.9 (중반 사냥터·레이드 투구) · 희귀 10~13.9 (용무기 제일·조합·중반 레이드 진품)
-//   · 영웅 14~16.9 (사흉수·이계·천축·서라벌·심연 고유·용무기 제칠~제십) · 전설 17~18.9 (늦은 레이드 진품 ★5·명품의·이름난 장비 위쪽)
-//   · 신화 19~20 (피의 제단의 이름난 장비·가릉빈가의날개·불멸 용무기 ★4~5)
+//   · 영웅 14~16.9 (사흉수·이계·천축·서라벌·심연 고유·용무기 제칠~제십) · 전설 17~18.9 (늦은 레이드 진품 ★5·명품의·이름난 장비 위쪽
+//     ·끝판 갈래 한 벌 18, routes.js) · 신화 19~20 (피의 제단의 이름난 장비·패자의 황금·가릉빈가의날개·불멸 용무기 ★4~5)
+// (2026-12-15) 등급 위에 단련 +1 ~ +15 (enhance.js): 꼭대기까지 남은 만큼 오름 — 18등급 ★5 +15가 20.2, 20등급 +15가 20.6.
 export const GRADE_MAX = 20;
 export const GRADE_BANDS = [[19, '신화', '#e0389a'], [17, '전설', '#e07a10'], [14, '영웅', '#9a40d0'], [10, '희귀', '#2f6fd0'], [5, '고급', '#2f9a40'], [0, '일반', '#6a6a6a']];
 /** A rank's band: [from, name, colour]. */
@@ -825,6 +828,15 @@ for (const c of HELMS_LATE) {
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
   for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);
+}
+// 끝판 갈래 장비 (2026-12-15, routes.js: 금강불괴, 천살성, 풍운조화 18등급): 이름난 장비와 같은 길, 맨 끝(저장된 자리는 하나도 안 움직임).
+for (const c of ROUTES) {
+  CRAFTS.push(c);
+  const sp = { id: c.id, src: 'craft', srcName: `대장장이 조합, ${c.dropFrom.map(r => (RAIDS.find(x => x.id === r) || { name: r }).name).join(', ')} 보스가 드물게 떨어뜨림`,
+    raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0, gyeok: null, base: c.base, worn: c.worn };
+  SPECIALS.push(sp);
+  SPECIAL[c.id] = sp;
+  for (const k of c.only || CLASSES.map(x => x.id)) specialBase(sp, k);
 }
 /** The pictures of the 패자의 황금 (tools/champ_assets.py icons). */
 export function champPictures() {
