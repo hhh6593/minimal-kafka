@@ -513,7 +513,7 @@ export function mhsTabHtml(tab) {
 }
 /** The speaker over the window for the lobby's 비석 and 대회 진행관 (else null: 무천, 무두). */
 export function mhsSpeaker(whoId) {
-  if (whoId === 'stone') return ['명예의 비석', '지난 시즌의 영광이 새겨진 비석이다.'];
+  if (whoId === 'stone') return ['명예의 비석', '지난 시즌 1위부터 3위까지 이름을 새긴 비석이다.'];
   if (whoId === 'colo') return ['콜로세움 관리인', coloLine()];
   if (whoId === 'tour') return ['대회 진행관', weekendKey() ? '주말 토너먼트가 열렸네. 여덟이 겨뤄 하나만 남지.' : '토너먼트는 주말에만 열리네. 토요일에 다시 오게.'];
   return null;
@@ -547,7 +547,7 @@ export function mhsFolk(hall, area) {
   hall.folk.mhsstone = hall.folk.mhsstone || { x: 96, y: 600 };
   hall.folk.mhstour = hall.folk.mhstour || { x: 608, y: 600 };
   hall.folk.mhscolo = hall.folk.mhscolo || { x: 352, y: 640 };
-  out.push({ id: 'mhsstone', name: '명예의 비석', label: '명예의 비석', x: hall.folk.mhsstone.x, y: hall.folk.mhsstone.y, area, prop: 'prop/war_sealstone1.png', line: '지난 시즌의 영광이 새겨져 있다.', lines: ['지난 시즌의 영광이 새겨져 있다.'], k: 0 });
+  out.push({ id: 'mhsstone', name: '명예의 비석', label: '명예의 비석', x: hall.folk.mhsstone.x, y: hall.folk.mhsstone.y, area, prop: 'prop/war_sealstone1.png', line: '지난 시즌 1위부터 3위까지의 이름이 새겨져 있다.', lines: ['지난 시즌 1위부터 3위까지의 이름이 새겨져 있다.'], k: 0 });
   out.push({ id: 'mhstour', name: '대회 진행관', label: '대회 진행관', x: hall.folk.mhstour.x, y: hall.folk.mhstour.y, area, look: 'g_pguard', line: '주말에는 토너먼트가 열린다네.', lines: ['주말에는 토너먼트가 열린다네.', '여덟이 겨뤄 하나만 남지.', '지면 그걸로 끝이야. 신중하게.'], k: 0 });
   out.push({ id: 'mhscolo', name: '콜로세움 관리인', label: '콜로세움 관리인', x: hall.folk.mhscolo.x, y: hall.folk.mhscolo.y, area, look: 'g_pguard', line: '서른둘이 겨뤄 하나만 남는 곳이지.', lines: ['서른둘이 겨뤄 하나만 남는 곳이지.', '지역 챔피언 증표부터 모아 오게.', '전대 챔피언을 꺾어 보겠나?'], k: 0 });
   return out;

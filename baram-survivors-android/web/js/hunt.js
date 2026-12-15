@@ -806,7 +806,7 @@ function beats(dt) {
   if (H.warnAt === null && H.act >= 2 && ((H.prog >= 1 && !goalOn) || t >= (H.maxBoss || PACE.maxBoss))) {
     H.warnAt = t;
     H.warn = PACE.warn;
-    A.banner(`${G.boss.name}의 기운이 다가온다!`);
+    A.banner(`${G.boss.name} 등장`);
     A.say(`토벌도가 가득 찼습니다. ${josa(G.boss.name, '이')} 나타납니다!`, 'warn');
     A.audio() && A.audio().play('boss');
     note('act3');
@@ -862,7 +862,7 @@ function waveTick() {
     const s = G.pace.s, back = s[Math.max(0, s.length - 11)];
     W.rate = back && s.length > 1 ? (s[s.length - 1][1] - back[1]) / Math.max(1, s[s.length - 1][0] - back[0]) : 3;
     const side = SIDE[W.side.join(',')];
-    A.banner(`${side}쪽에서 ${W.elite ? '정예가 이끄는 ' : ''}무리가 몰려온다!`);
+    A.banner(`몰이: ${side}쪽${W.elite ? ', 정예' : ''}`);
     A.say(`몰이 파도: ${side}쪽에서 몬스터 무리가 몰려옵니다! 모아서 쓸어 버리세요.`, 'warn');
     const au = A.audio();
     if (au) au.play('skill_nova');
@@ -1007,7 +1007,7 @@ function goblin() {
   e.stepTime = Math.min(e.stepTime, 0.3);
   e.coinAt = 0.85;
   A.say('보물 도깨비가 나타났습니다! 때릴수록 엽전을 흘립니다. 달아나기 전에 잡으세요.', 'warn');
-  A.banner('보물 도깨비 출현! 쫓아라');
+  A.banner('보물 도깨비 출현');
   note('event:treasure');
 }
 
@@ -1119,7 +1119,7 @@ function bossFight(dt) {
     G.furyT = since + 15;
     b.dmg *= 1.25;
     G.furyN = (G.furyN || 0) + 1;
-    A.herald(`${G.boss.name}의 ${bossWord(G.boss.name, 3)} ${G.furyN}단`, '오래 끌수록 거세진다', 'purple', { pri: 4, snd: 'boss', shake: 0.15 });
+    A.herald(`${G.boss.name}의 ${bossWord(G.boss.name, 3)} ${G.furyN}단`, '오래 끌수록 강해짐', 'purple', { pri: 4, snd: 'boss', shake: 0.15 });
   }
   if ((!weak && since > B.killAt) || !(b.hp > -Infinity)) {
     b.hp = 0;
@@ -1134,7 +1134,7 @@ function bossFight(dt) {
   if (!G.enraged && since > B.enrageAt) {
     G.enraged = true;
     b.dmg *= 1.3;
-    A.herald(`${G.boss.name} ${bossWord(G.boss.name, 2)}`, `${bossLine(G.boss.name, 'rage')}, 피해가 커진다`, 'purple', { pri: 4, snd: 'boss', shake: 0.25 });
+    A.herald(`${G.boss.name} ${bossWord(G.boss.name, 2)}`, `${bossLine(G.boss.name, 'rage')} (피해 증가)`, 'purple', { pri: 4, snd: 'boss', shake: 0.25 });
     A.emote('rage');
     note('phase:enrage');
   }
@@ -1195,7 +1195,7 @@ function groggy(e, sec = PACE.groggy.stun) {
   e.stun = Math.max(e.stun || 0, sec);
   G.slowmo = Math.max(G.slowmo || 0, 0.25);
   G.shake = Math.max(G.shake, 0.35);
-  A.herald(`${G.boss.name} 그로기`, `${Math.round(sec)}초 동안 몰아쳐라`, 'gold', { pri: 6, snd: 'thud', ms: 1800 });
+  A.herald(`${G.boss.name} 그로기`, `${Math.round(sec)}초`, 'gold', { pri: 6, snd: 'thud', ms: 1800 });
   if (G.hunt) G.hunt.groggyN = (G.hunt.groggyN || 0) + 1; // (업적: 보스 그로기)
   if (A.hitStop) A.hitStop(0.1, 'groggy');
   A.floatText(e.x, e.y - e.m.h * e.scale - 20, '그로기!', '#ffd84a', true);
@@ -2180,7 +2180,7 @@ function goalDone(ok) {
   }
   note(ok ? 'goal:done' : 'goal:fail');
   // 심연 개편: 봉인된 보스 방의 결계가 풀린다 (이루었든 못 이루었든 — 보스와는 싸워야 하니; 못 이루면 보물 상자 없이)
-  openGate(G, () => { A.banner(ok ? '결계가 풀렸다! 보스 방이 열렸다' : '결계가 저절로 약해져 보스 방이 열렸다'); A.say('봉인된 보스 방의 결계가 풀렸습니다 (붉은 결계가 있던 길).', 'sys'); });
+  openGate(G, () => { A.banner(ok ? '결계 해제: 보스 방 개방' : '결계 약화: 보스 방 개방'); A.say('봉인된 보스 방의 결계가 풀렸습니다 (붉은 결계가 있던 길).', 'sys'); });
 }
 
 /** A spawning nest (파괴): a still body among the monsters, struck like one. */
@@ -2211,8 +2211,8 @@ function chaseSpawn(g) {
 function survivePrep(g) {
   const G = A.G();
   if (g.mode === 'warm' || g.mode === 'moon') for (let i = 0; i < 3; i++) g.items.push({ at: spotNear(3 + i * 3, 5 + i * 3), r: 2.5 });
-  if (g.mode === 'moon') { A.banner(g.ban || '만월이 뜬다! 늑대인간들이 날뛴다'); for (const e of G.enemies) e.stepTime *= 0.77; }
-  if (g.mode === 'storm') A.banner('모래폭풍이 몰려온다! 시야가 좁아진다');
+  if (g.mode === 'moon') { A.banner(g.ban || '만월: 늑대인간 광폭'); for (const e of G.enemies) e.stepTime *= 0.77; }
+  if (g.mode === 'storm') A.banner('모래폭풍: 시야 감소');
 }
 
 function goalTick(dt) {
@@ -2307,7 +2307,7 @@ function goalTick(dt) {
         A.relocate(e, at);
         e.guardT = t + 1.5;
         g.grace = t + 6;
-        A.floatText(e.x, e.y - 40, '놓쳤다!', '#ffd84a', true);
+        A.floatText(e.x, e.y - 40, '놓침', '#ffd84a', true);
         goalStep(`${josa(e.name, '을')} 붙잡았지만 달아났습니다!`);
       }
     } else if (e && !G.enemies.includes(e)) {
@@ -2351,7 +2351,7 @@ function goalTick(dt) {
       goalStep();
     } else if (t >= it.fuse) {
       const [x, y] = ringAt(it.at);
-      A.floatText(x, y - 60, '꺼졌다!', '#ff9a6a', true);
+      A.floatText(x, y - 60, '꺼짐', '#ff9a6a', true);
       relayRing(g, spotNear(...Q.near));
     }
   } else if (g.kind === 'drive') {
@@ -2366,7 +2366,7 @@ function goalTick(dt) {
       if (killed >= need) { for (const e of G.enemies) if (e.line === g.line) e.march = null; g.line = 0; g.next = t + 4; goalStep(); }
       else if (t - g.lineAt > 18 || g.lineN - gone < need) {
         g.line = 0; g.next = t + 3; g.ok = false;
-        A.floatText(G.player.x, G.player.y - 70, '놓쳤다!', '#ff9a6a', true);
+        A.floatText(G.player.x, G.player.y - 70, '놓침', '#ff9a6a', true);
       }
     }
   }
@@ -3541,7 +3541,7 @@ function altarTick(dt) {
   H.altar = null;
   const [x, y] = ringAt(al.at);
   const id = pactTake();
-  A.banner(id ? `저주를 받아들였다: ${A.PACTS[id].name}` : '저주를 받아들였다');
+  A.banner(id ? `저주 수락: ${A.PACTS[id].name}` : '저주 수락');
   if (!id) A.say('더 걸 규약이 없어 상자만 받습니다.', 'sys');
   for (let i = 0; i < R.chests; i++) G.drops.push({ x: x + (i ? 18 : -18), y: y + 10, kind: 'chest' });
   if (A.M().fx['44']) A.addFx('44', x, y - 20, { scale: 0.9 });
@@ -3566,7 +3566,7 @@ function shrines() {
   H.shrines = shuffle(SHRINES.slice()).map((d, i) => ({ d, at: spots[i] }));
   H.shrineUntil = G.t + EV.shrine.life;
   A.say('사당 셋이 나타났습니다. 하나를 골라 밟으면 30초 동안 축복을 받습니다.', 'sys');
-  A.banner('사당 셋, 하나만 고르세요');
+  A.banner('사당 셋 중 하나');
   note('event:shrine');
   return true;
 }
@@ -3747,8 +3747,8 @@ function comboWake(c) {
   if (H.combo.woke[c.id]) return;
   H.combo.woke[c.id] = true;
   const na = SKILLS[c.a].name, nb = SKILLS[c.b].name;
-  A.banner(`합격기 각성: ${c.name}`);
-  A.say(`${josa(na, '와')} ${josa(nb, '이')} 어우러져 합격기 ${josa(c.name, '이')} 깨어났습니다. 두 기술이 잇달아 나가면 한 번 더 터집니다.`, 'sys');
+  A.banner(`합격기: ${c.name}`);
+  A.say(`${josa(na, '와')} ${nb}의 합격기 ${josa(c.name, '이')} 열렸습니다. 두 기술이 잇달아 나가면 한 번 더 터집니다.`, 'sys');
   const au = A.audio();
   if (au) au.play('levelup');
   note('event:combo:' + c.id);

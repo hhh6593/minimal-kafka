@@ -6710,7 +6710,7 @@ function openCraft(sink = null) {
         for (const [id, n] of Object.entries(HEAVEN_COST.mats)) mats[id] -= n;
         progress.mats = mats;
         (progress.dragonHeaven = progress.dragonHeaven || {})[cls.id] = true;
-        say(`${dragonName(cls.id, DRAGON_MAX)}에 선계의 빛이 깃들었습니다!`, 'sys');
+        say(`${dragonName(cls.id, DRAGON_MAX)}${particle(dragonName(cls.id, DRAGON_MAX), '이')} 천상의 ${dragonName(cls.id, DRAGON_MAX)}${particle(dragonName(cls.id, DRAGON_MAX), '으로')} 각성했습니다.`, 'sys');
         banner(`천상의 ${dragonName(cls.id, DRAGON_MAX)}`);
       });
   }
@@ -9509,7 +9509,7 @@ function bossBrain(b, dt, o) {
   // 신화 난이도: 4분 30초의 최후의 격노 (모든 레이드 피해 1.5배, raidK) — 그 전에 끝내라
   if (RW && !G.mythFury && raidDiff().fury && G.t > raidDiff().fury) {
     G.mythFury = true;
-    herald('최후의 격노', `30초 안에 「${G.boss.name}」${particle(G.boss.name, '을')} 처치하라`, 'red', { pri: 7, snd: 'boss' });
+    herald('최후의 격노', '남은 30초', 'red', { pri: 7, snd: 'boss' });
     bossSay('enrage');
     G.shake = Math.max(G.shake, 0.5);
   }
@@ -9585,7 +9585,7 @@ function bossBrain(b, dt, o) {
     G.groupHeal = G.t;
     { const id = RaidMech.bossFx('big'); if (M.fx[id]) addFx(id, b.x, b.y, { scale: 1.4, must: true, mech: true, anchor: 'bottom' }); }
     quake('blast'); // (보스의 광역기: 큰 한 방)
-    say('광역기가 파티를 덮쳤습니다!', 'warn');
+    say('광역기에 파티가 맞았습니다.', 'warn');
   }
   if (G.war && G.war.raid) heroHunt(b); // 레이드 난이도 상향: 추적 낙인, 그림자 자객
   G.raidT -= dt;
@@ -10684,7 +10684,7 @@ function heroBrand(b, ht) {
   const H = HERO_HUNT.brand, p = G.player, n = Math.round(lerpHt(H.n, ht)), share = lerpHt(H.share, ht) * raidK();
   G.brandOn = { by: b, t: G.t };
   b.bubble = { text: '낙인! 너다!', t: G.t };
-  banner(`${G.boss.name}: 추적 낙인, 붉은 칸이 너를 쫓는다`);
+  banner(`${G.boss.name}: 추적 낙인`);
   say(`${josa(G.boss.name, '이', '가')} 낙인을 새겼습니다! 붉은 칸이 ${n}번 따라옵니다. 공대원에게서 떨어져 피하세요.`, 'warn');
   if (G.war.stat) G.war.stat.brands = (G.war.stat.brands || 0) + 1;
   const waves = [];
@@ -10714,7 +10714,7 @@ function heroDive(b, ht, n0 = 0) {
   }
   if (!k) return;
   if (G.war.stat) G.war.stat.dives = (G.war.stat.dives || 0) + k;
-  banner(`${G.boss.name}: 그림자 자객 ${k}명이 너를 노린다`);
+  banner(`${G.boss.name}: 그림자 자객 ${k}명`);
   say(`그림자 자객 ${k}명이 달려듭니다! 방어를 꿰뚫으니 먼저 쓰러뜨리세요.`, 'warn');
 }
 /** The tether of 추적 낙인 (drawn on the ground, under the bodies). */
@@ -10872,7 +10872,7 @@ function spawn(dt) {
     // Near a wall the ring can be full of rock: try again next frame rather than lose the boss,
     // but not for ever: after half a minute the ground is simply conquered.
     // (심연 개편: 봉인된 보스 방의 결계가 열리고, 보스는 그 방의 자리 — 오각별·성소 — 에서)
-    if (Abyss.openGate(G)) banner('결계가 풀렸다! 보스가 깨어난다');
+    if (Abyss.openGate(G)) banner('결계 해제: 보스 등장');
     const bSpot = Abyss.bossSpot(G);
     const bo = (bSpot && addEnemy(G.boss.m, 'boss', G.boss, 0, bSpot)) || addEnemy(G.boss.m, 'boss', G.boss);
     if (!bo) {
@@ -10952,7 +10952,7 @@ function huntEvent(kind) {
     }
     const from = { '1,0': '서쪽', '-1,0': '동쪽', '0,1': '북쪽', '0,-1': '남쪽' }[dx + ',' + dy];
     say(`${from}에서 몬스터 무리가 몰려옵니다!`, 'warn');
-    banner('몰이: 한 줄로 몰려온다!');
+    banner('몰이: 한 줄로 온다');
     return n ? { id: line, n } : null;
   } else if (kind === 'ring') {
     // A ring five tiles out, all at once: break through it.
@@ -10962,7 +10962,7 @@ function huntEvent(kind) {
       if (free(tx, ty)) addEnemy(m, null, null, 0, [tx, ty]);
     }
     say('몬스터들이 사방을 에워쌌습니다!', 'warn');
-    banner('포위: 뚫고 나가라!');
+    banner('포위: 뚫고 나가라');
   } else {
     // A golden one with treasure, running from the hero; gone in twenty seconds.
     // Four tiles from the hero, in sight, so the chase can start.
@@ -12641,7 +12641,7 @@ function dashHeld(id) {
   H.by[id] = (H.by[id] || 0) + 1;
   if (G.t - H.saidT > 12 && dashLocked() === 'zone') {
     H.saidT = G.t;
-    floatText(G.player.x, G.player.y - 78, '자리를 지키는 중, 돌격 대기', '#ffe08a', true);
+    floatText(G.player.x, G.player.y - 78, '돌격 대기', '#ffe08a', true);
   }
 }
 
@@ -21637,8 +21637,8 @@ function townWelcome() {
     if (due.length) { const m = due.shift(); saveJson('bs_progress', progress); storyCard(m, next); return; }
     if (T && T.cls && sideDue(T.cls.id)) { // (본진에서 고른다: 국내성 무림맹, 부여성 사도련 — 문을 지도에 표시)
       askSide.later.add(T.cls.id);
-      say(`${myName(T.cls)}${particle(myName(T.cls), '이')} ${SIDE_AT}차 승급을 넘어 무림에 이름이 알려졌습니다. 국내성의 무림맹(정파)이나 부여성의 사도련(사파)을 찾아가 어느 쪽에 설지 고르세요. 4차부터 승급도 그 본진에서 받습니다.`, 'sys');
-      banner('정파와 사파, 본진을 찾아가세요');
+      say(`${myName(T.cls)}${particle(myName(T.cls), '이')} ${SIDE_AT}차 승급을 마쳐 정파나 사파를 고를 수 있습니다. 국내성의 무림맹(정파)이나 부여성의 사도련(사파)을 찾아가 어느 쪽에 설지 고르세요. 4차부터 승급도 그 본진에서 받습니다.`, 'sys');
+      banner('정파와 사파 중 선택');
       // (2026-12-12 사용자 "정사를 안 고른 캐릭이 이전 캐릭이 갔던 본진으로 강제 이동": 마을이 앞 캐릭의 본진 마을이면 그 본진 안으로
       //  끌려 들어갔다. 알림과 「본진」 메뉴만 두고 저절로 옮기지 않는다)
     }
@@ -22930,7 +22930,7 @@ function muhanKo(f, run, heroCp) {
   muhanKeyAdd(key + tierKey, run);
   run.keyGot = key + tierKey;
   if (t1 > t0) {
-    herald(`명예 등급 「${MUHAN_TIERS[t1].name}」`, `${cn}, 칭호도 함께 얻었다`, 'gold', { pri: 8, ms: 2600, snd: 'quest', end: true });
+    herald(`명예 등급 「${MUHAN_TIERS[t1].name}」`, `${cn}, 칭호 획득`, 'gold', { pri: 8, ms: 2600, snd: 'quest', end: true });
     setTimeout(() => audio && audio.play('ext_bell'), 260);
     say(`${cn}의 명예 등급이 ${josa(MUHAN_TIERS[t1].name, '으로')} 올랐습니다. 칭호 「${MUHAN_TIERS[t1].name}」${particle(MUHAN_TIERS[t1].name, '을')} 얻었습니다.${tierKey ? ` 무한장 열쇠 ${tierKey}개를 받았습니다.` : ''}`, 'sys');
     progress.titles2 = progress.titles2 || [];
@@ -23977,7 +23977,7 @@ function joinSide(c, k, after) {
   (progress.side = progress.side || {})[c] = k;
   saveJson('bs_progress', progress);
   audio && audio.play('levelup');
-  banner(`${cls.name}, ${S.name}에 들다`);
+  banner(`${cls.name}, ${S.name} 입문`);
   say(`${myName(cls)}${particle(myName(cls), '이')} ${S.name}에 들었습니다. ${majorName(c, k)} 계열을 닦고, ${SIDE_RIDER[k].name}의 수법이 붙습니다. 4차부터 승급은 ${S.hall}에서 받습니다.`, 'sys');
   townSideName();
   if (after) after();
@@ -24018,7 +24018,7 @@ function askSide(cls, after) {
     const S = SIDES[k], sk = Object.values(SKILLS).filter(d => d.side === k).map(d => d.sideRank ? `${S.ranks[d.sideRank][0]} ${d.name}` : `${d.promo}차 ${d.name}`).join(', ');
     return `<button class="sw-card sw-${k}" data-k="${k}"><b>${S.name}</b><i>${S.hall}</i><p>${S.feel}</p><span>주수 계열: ${majorName(cls, k)} (${SIDE_RIDER[k].name})</span><span>${S.desc}</span><span>무공: ${sk}</span><span>필살기: ${ULT_SIDE[k].name}, ${ULT_SIDE[k].desc}</span></button>`;
   };
-  w.innerHTML = `<div class="sw-box"><div class="caption">정파와 사파</div><p>${c.name}${particle(c.name, '이')} ${SIDE_AT}차 승급을 넘어 무림에 이름이 알려졌습니다. 어느 쪽에 설지 고르세요. `
+  w.innerHTML = `<div class="sw-box"><div class="caption">정파와 사파</div><p>${c.name}${particle(c.name, '이')} ${SIDE_AT}차 승급을 마쳤습니다. 어느 쪽에 설지 고르세요. `
     + `직업마다 따로 고르며, 고른 쪽 본진에서 4차부터 승급을 받습니다. 쟁과 대항전에서는 반대편 문파와 맞섭니다.</p><div class="sw-row">${card('jung')}${card('sa')}</div>`
     + `<div class="row"><button class="btn hot" id="sw-ok" disabled>고르기</button><button class="btn" id="sw-later">나중에</button></div></div>`;
   document.body.append(w);
@@ -24109,7 +24109,7 @@ function askHeroName() {
     saveJson('bs_progress', progress);
     w.remove();
     audio && audio.play('chest');
-    say(`이제부터 천하가 그대를 「${v}」${particle(v, '으로')} 부릅니다.`, 'sys');
+    say(`이름을 「${v}」${particle(v, '으로')} 정했습니다.`, 'sys');
     if (T) { townSideName(); Ln.setHero(v); }
   };
 }
@@ -25244,7 +25244,7 @@ function grantEgg(c) {
   // 모든 직업 가방에 하나씩 (사냥 중인 직업은 발밑에 떨어진 것을 줍는다)
   const now = G && !G.over && !G.war && G.player ? G.cls : null;
   for (const cl of CLASSES) { if (cl === now) continue; const b = bag(cl); if (!b.includes('sp:' + c.id)) b.push('sp:' + c.id); }
-  setTimeout(() => { say(`소문으로만 듣던 「${c.name}」${particle(c.name, '을')} 손에 넣었습니다! 전용 기술: ${EGG_SIG[c.sig].name}`, 'warn'); if (!now) { banner(`풍문의 무기: ${c.name}`); audio.play('promote'); } }, 900);
+  setTimeout(() => { say(`풍문의 무기 「${c.name}」${particle(c.name, '을')} 얻었습니다. 전용 기술: ${EGG_SIG[c.sig].name}`, 'warn'); if (!now) { banner(`풍문의 무기: ${c.name}`); audio.play('promote'); } }, 900);
 }
 /** 대회 챔피언 보상 한 벌(champgear.js): 처음 얻을 때 한 번, 모든 직업 가방에. 별은 챔피언 증표로 올리고 모든 직업이 같이 오른다. */
 // (2026-12-15) 갑옷 부위는 둘(신복, 갑주: champgear.js alt) — 같은 수치, 같은 별, 생김새만 골라 입는다.
@@ -25443,7 +25443,7 @@ function openQuests() {
   row('주간 상자', `이번 주 의뢰를 모두 완료하면 ${rewardText(chest)}`, W.chest ? '완료' : '열기', all && !W.chest, () => {
     W.chest = true;
     payReward(chest, '주간 상자');
-    banner('주간 상자를 열었습니다!');
+    banner('주간 상자 개봉');
   }, all && !W.chest ? 'ready chest' : 'chest');
   // 리그 주간 목표 (league.js LEAGUE_GOALS): the 대항전·쟁's own four a week, paid in 문파 공훈 (the war board's 문파 기술).
   if (progress.war) {
@@ -25490,7 +25490,7 @@ function claimAll() {
   for (const q of dailyQuests()) if (!progress.daily.claimed.includes(q.id) && dailyHave(q) >= q.need) { progress.daily.claimed.push(q.id); payReward(q, '오늘의 의뢰'); }
   const weekly = weeklyQuests();
   for (const q of weekly) if (!W.claimed.includes(q.id) && dailyHave(q) >= q.need) { W.claimed.push(q.id); payReward(q, '이번 주 의뢰'); }
-  if (!W.chest && weekly.every(q => W.claimed.includes(q.id))) { W.chest = true; payReward(WEEKLY_CHEST(metaLevel()), '주간 상자'); banner('주간 상자를 열었습니다!'); }
+  if (!W.chest && weekly.every(q => W.claimed.includes(q.id))) { W.chest = true; payReward(WEEKLY_CHEST(metaLevel()), '주간 상자'); banner('주간 상자 개봉'); }
   if (progress.war) for (const g of leagueGoalsReady(progress)) leagueGoalClaim(progress, g.id);
   for (const q of QUESTS) if (!done[q.id] && q.have(s) >= q.need) {
     done[q.id] = true;
@@ -26899,7 +26899,7 @@ function drawBattleInfo() {
 function cutBlast(e) {
   if (SH || e.kind !== 'boss' || !G.blast) return;
   G.blast = null;
-  banner('기술로 광역기를 끊었다!');
+  banner('광역기 끊음');
   emote('gains', G.player);
   if (G.war && (G.war.raid || G.stage.jaeng)) War.raidCut(); // 공대·「쟁」: counted in the hero's contribution
 }
@@ -27179,7 +27179,7 @@ function partyAct(m) {
         audio.play('skill_m_para', 'strike');
         partySay(m, '마비');
         partyTalk(m, '@hunt.para');
-        banner('마비! 광역기를 끊었다');
+        banner('마비: 광역기 끊음');
         emote('gains', p);
         pose('magic');
       } else if (boss && m.cd.d <= 0) {
@@ -28220,7 +28220,7 @@ function die() {
   p.hp = 0;
   // (연출 점검 2026-12-14: 붉은 연기가 화면을 덮어 쓰러지는 순간이 보이지 않았다. 잿빛 화면과 큰 알림)
   dimFall(1800);
-  herald('유령이 되었다', G.under && G.under.r < 0.9 ? `권장 전투력의 ${Math.round(G.under.r * 100)}%로 도전했다` : G.lastHurtBy ? `${G.lastHurtBy}에게 쓰러짐` : G.stage.name, 'red', { pri: 9, ms: 2400 });
+  herald('유령이 되었다', G.under && G.under.r < 0.9 ? `권장 전투력의 ${Math.round(G.under.r * 100)}%` : G.lastHurtBy ? `${G.lastHurtBy}에게 쓰러짐` : G.stage.name, 'red', { pri: 9, ms: 2400 });
   if (!G.training) eggCount('death');
   audio.play('lose');
   audio.stopBgm();
@@ -28396,7 +28396,7 @@ function promoCeremony(list) {
 function titleGain(t, how = '') {
   const fx = titleFxText(t);
   say(`칭호 「${t}」${particle(t, '을')} 얻었습니다.${fx ? ' ' + fx : ''}`, 'sys');
-  herald(`칭호 「${t}」`, how || '새 칭호를 얻었다', 'gold', { pri: 7, ms: 2400, snd: 'quest', end: true });
+  herald(`칭호 「${t}」`, how || '새 칭호', 'gold', { pri: 7, ms: 2400, snd: 'quest', end: true });
   setTimeout(() => { if (audio) audio.play('ext_bell'); }, 260);
 }
 window.__titleGain = titleGain; // test

@@ -136,7 +136,7 @@ function xmasDeath(e) {
     let got = null;
     try { got = dropCostume([1, 2], '성탄 선물 보따리'); } catch (err) { got = null; }
     if (got) (G.gained = G.gained || []).push(`[${got}]`);
-    A.herald('선물 보따리', '루돌프 넷을 모두 잡았다', 'gold', { pri: 5, snd: 'promote' });
+    A.herald('선물 보따리', '루돌프 4/4', 'gold', { pri: 5, snd: 'promote' });
   }
   save();
 }
@@ -216,7 +216,7 @@ function rareDeath(e) {
     if (A.M().fx.ca_redbolt) A.addFx('ca_redbolt', e.x, e.y - e.m.h * e.scale / 2, { scale: 1 });
   }
   (G.gained = G.gained || []).push(`★${e.name.replace(/^(.*?)(황금|변이) /, '$2 ')} 처치`);
-  A.banner(k === 'gold' ? '황금 요괴를 잡았다' : '변이 정예를 잡았다');
+  A.banner(k === 'gold' ? '황금 요괴 처치' : '변이 정예 처치');
   save();
 }
 
@@ -324,7 +324,7 @@ function vaultTick(G, H) {
     if (A.audio()) A.audio().play('kill');
     const v = vaultData();
     if (VT.broke > v.best) { v.best = VT.broke; save(); }
-    if (VT.broke === VT.jars.length) { A.banner('항아리를 모두 부쉈다'); G.drops.push({ x: p.x + 20, y: p.y, kind: 'chest' }); }
+    if (VT.broke === VT.jars.length) { A.banner('항아리 전부 파괴'); G.drops.push({ x: p.x + 20, y: p.y, kind: 'chest' }); }
   }
   if (VT.gob.length && G.t >= VT.gob[0]) { VT.gob.shift(); K.goblin(); }
   if (G.t >= VT.trapT && G.t < G.endEnd - 3) { VT.trapT = G.t + V.trap; K.hazard('sparks', true); A.say('도깨비불 함정이 깔립니다!', 'warn'); }

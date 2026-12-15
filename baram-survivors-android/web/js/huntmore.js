@@ -71,7 +71,7 @@ function localDone(L, ok, text) {
   for (let i = 0; i < n; i++) G.drops.push({ x: p.x + (i - (n - 1) / 2) * 30, y: p.y + 22, kind: 'chest' });
   for (let i = 0; i < 4; i++) G.drops.push({ x: p.x + (i - 1.5) * 16, y: p.y - 14, kind: 'coin' });
   K.gain(0.05);
-  A.herald(L.d.name, text || '사건을 마쳤다', 'gold', { pri: 5, ms: 2000 });
+  A.herald(L.d.name, text || '완료', 'gold', { pri: 5, ms: 2000 });
   const au = A.audio();
   if (au) au.play('chest');
   K.note('event:local:done');
@@ -391,7 +391,7 @@ function wanted(def = wantedDef()) {
   e.hopT = G.t + W.every;
   e.noticed = true;
   H.wanted = e;
-  A.herald(`척살령: ${def.name}`, '맞으면 달아난다, 끝까지 쫓아라', 'red', { pri: 5, snd: 'thud', ms: 2200 });
+  A.herald(`척살령: ${def.name}`, '맞으면 도주, 끝까지 추격', 'red', { pri: 5, snd: 'thud', ms: 2200 });
   A.say(`관아의 척살령에 적힌 ${josa(def.name, '이')} 나타났습니다(${how}). 맞으면 달아나니 끝까지 쫓으세요.`, 'warn');
   K.note('elite:wanted');
   return true;
@@ -408,10 +408,10 @@ function wantedTick() {
   const at = K.spotNear(6, 9);
   if (!at) return;
   if (A.M().fx.h_kill) A.addFx('h_kill', e.x, e.y - 10, { scale: 0.8 });
-  A.floatText(e.x, e.y - 50, '달아났다!', '#ffd84a', true);
+  A.floatText(e.x, e.y - 50, '도주', '#ffd84a', true);
   A.relocate(e, at);
   const p = G.player, dx = at[0] - p.tx, dy = at[1] - p.ty, s = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? SIDE4[0] : SIDE4[1]) : (dy >= 0 ? SIDE4[2] : SIDE4[3]);
-  A.banner(`${josa(e.name, '이')} ${s[2]}쪽으로 달아났다`);
+  A.banner(`${e.name} 도주: ${s[2]}쪽`);
   K.note('elite:wanted:hop');
 }
 
@@ -466,7 +466,7 @@ function cleared() {
   H.gate = { at, d, from: t + L.wait, until: t + L.wait + L.gate };
   A.later(L.wait, () => {
     if (A.G() !== G || !H.gate) return;
-    A.herald('비경의 문', `${L.gate}초 안에 들어서라`, 'purple', { pri: 8, snd: 'boss', ms: 2400 });
+    A.herald('비경의 문', `${L.gate}초 안에 입장`, 'purple', { pri: 8, snd: 'boss', ms: 2400 });
     A.say(`보스가 쓰러진 자리에 비경의 문이 열렸습니다. ${L.gate}초 안에 들어서면 비경의 주인과 겨룹니다.`, 'sys');
   });
   K.note('event:lair:gate');
@@ -516,7 +516,7 @@ function lairSpawn(d) {
   e.noticed = true;
   H.lair = e;
   if (A.M().fx.new_raid_hydra) A.addFx('new_raid_hydra', e.x, e.y - 30, { scale: 1.6 });
-  A.herald(d.name, '비경의 주인이 깨어났다', 'purple', { pri: 8, snd: 'boss', ms: 2400 });
+  A.herald(d.name, '비경의 주인', 'purple', { pri: 8, snd: 'boss', ms: 2400 });
   A.say(bossLine(d.name, 'come'), 'warn');
   const au = A.audio();
   if (au) au.bgm('boss');
@@ -537,7 +537,7 @@ function lairDeath(e) {
   A.lootFeed(`레이드주화 ${coins}개`);
   H.lairGot = { name: e.name, first: n === 1 };
   A.saveProgress();
-  A.herald(killTitle(e.name), n === 1 ? '비경을 처음 열었다' : '비경의 주인을 꺾었다', 'gold', { pri: 9, ms: 2600, end: true });
+  A.herald(killTitle(e.name), n === 1 ? '첫 비경 돌파' : '비경 돌파', 'gold', { pri: 9, ms: 2600, end: true });
   K.note('clear:lair');
 }
 
@@ -550,7 +550,7 @@ function lairLost() {
   H.gate = null;
   const p = G.player;
   p.hp = p.maxHp * 0.3;
-  A.herald('비경에서 밀려났다', '다음에 다시 열린다', 'red', { pri: 8, ms: 2200 });
+  A.herald('비경 실패', '', 'red', { pri: 8, ms: 2200 });
   return true;
 }
 
@@ -665,7 +665,7 @@ function rivalDeath(e) {
   A.lootFeed(`무훈 증표 ${n}개`);
   H.rivalGot = { name: e.name, title: e.rival.title, marks: n };
   if (A.M().fx.new_raid_sorcerer) A.addFx('new_raid_sorcerer', e.x, e.y - 30, { scale: 1.8 });
-  A.herald('난입한 고수를 꺾었다', `「${e.rival.title}」 ${e.name}, 무훈 증표 ${n}`, 'gold', { pri: 7, snd: 'promote', ms: 2400 });
+  A.herald('난입 고수 격파', `「${e.rival.title}」 ${e.name}, 무훈 증표 ${n}`, 'gold', { pri: 7, snd: 'promote', ms: 2400 });
   K.note('mini:rival:down');
 }
 
