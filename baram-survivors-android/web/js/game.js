@@ -26481,6 +26481,9 @@ function slotPic(ic, im, cooling, x, y, sz, d, lw) {
     g.fillRect(fx - d, fy - d, sz + 2 * d, sz + 2 * d);
     if (ic) {
       const k = Math.min(sz / im.width, sz / im.height);
+      // (화질 4차: 연 기술 아이콘은 붓으로 그린 그림. 64 px를 칸(휴대폰 77 px)에 1.2배 최근접으로 키워 줄이 들쭉날쭉했다:
+      //  정수배가 아니면 부드럽게. 한 번 만들어 두는 그림이라 매 프레임 비용 없음)
+      if (Math.abs(k - Math.round(k)) > 0.02) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; }
       g.drawImage(ic, fx + (sz - im.width * k) / 2, fy + (sz - im.height * k) / 2, im.width * k, im.height * k);
     }
     g.strokeStyle = 'rgba(148,48,219,0.85)';
@@ -26619,7 +26622,12 @@ function drawYeonStatus() {
   const wp = gearImage({ kind: 'weapon', tier: p.gear ? p.gear.weapon : 0 });
   if (wp && wp.width) {
     const k = Math.min(26 * d / wp.width, 26 * d / wp.height);
-    ctx.drawImage(wp, x + (26 * d - wp.width * k) / 2, y, wp.width * k, wp.height * k);
+    // (화질 4차: 점 그림 무기를 정수가 아닌 배율로 최근접 → 정수배로 키운 사본을 부드럽게 줄여서, 크기 그대로)
+    const how = crispHow(k, 1), big = how && how.m ? crispPic(wp, 0, 0, wp.width, wp.height, how.m) : null;
+    if (big) ctx.imageSmoothingEnabled = true;
+    else if (how === null && k < 0.98) ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(big || wp, x + (26 * d - wp.width * k) / 2, y, wp.width * k, wp.height * k);
+    ctx.imageSmoothingEnabled = false;
   }
   ctx.font = `bold ${Math.round(12 * d)}px G11`;
   ctx.textAlign = 'center';
@@ -29057,6 +29065,11 @@ function drawFx(id, x, y, t, scale, rot, anchor, loop, flip, tint) {
   // Blown up past its own pixels an effect is drawn smooth, a soft light rather than blocks (and a
   // sheet the build shrank, ds, always: its pixels are no longer the cell's).
   if (scale * (f.k || 1) > 1.5 || (f.src ? M.fx[f.src] : f).ds) ctx.imageSmoothingEnabled = true;
+  // (화질 4차: 비스듬히 돈 그림(날아가는 화살, 빔, 돌아가는 칼)을 최근접으로 돌리면 가장자리가 계단이 된다: 직각이 아니면 부드럽게.
+  //  캔버스 배율이 2.5 아래이고 정수가 아니면(투사체 0.45 x Z 3 = 1.35배: px가 1칸, 2칸) 최근접은 폭이 두 배씩 들쭉날쭉: 부드럽게.
+  //  2.5 위(3.9배 등)는 4칸 사이에 3칸이 섞이는 정도라 점 그림 그대로, 정수배도 그대로 또렷이)
+  else if ((rot && Math.abs(Math.sin(2 * rot)) > 0.02) || (fxCur && fxCur.stretch)) ctx.imageSmoothingEnabled = true;
+  else { const q = Math.abs(xa) * scale * (f.k || 1); if (q < 2.5 && Math.abs(q - Math.round(q)) > 0.04 * q) ctx.imageSmoothingEnabled = true; }
   const turn = rot || flip;
   // (fxCur.stretch [angle, k]: drawn k times as long along that way only — 광폭기사출's beam reaching each foe, as thick near or far)
   const stretch = fxCur && fxCur.stretch;
