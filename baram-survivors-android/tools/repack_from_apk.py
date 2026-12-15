@@ -535,6 +535,10 @@ def ycape_add(gear, assets, man):
                 for piece, meta in pieces.items():
                     shutil.copyfile(os.path.join(wd, os.path.basename(meta["file"])), os.path.join(assets, "yhero2", meta["file"]))
                     layer = {k: meta[k] for k in ("file", "cols", "cell", "foot", "side")}
+                    # (화질 2차 2026-12-15, myeongpum_assets.py --hd=2: the piece's second sheet at twice the original's pixels)
+                    if meta.get("hd"):
+                        shutil.copyfile(os.path.join(wd, os.path.basename(meta["hd"]["file"])), os.path.join(assets, "yhero2", meta["hd"]["file"]))
+                        layer["hd"] = meta["hd"]
                     man["yhero2"][cls_id]["layers"].setdefault(meta["kind"], {})[meta.get("variant") or "s_" + piece] = layer
                     n += 1
         gd = os.path.join(ca, "gicon")

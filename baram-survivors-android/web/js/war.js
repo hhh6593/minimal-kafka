@@ -1427,7 +1427,13 @@ export const War = {
     if (G.war.raid) {
       const b = G.war.boss, M = G.mech, want = b && b.hp > 0 && M && M.list && M.list.length ? 0.35 : 0;
       G.camPull = (G.camPull || 0) + (want - (G.camPull || 0)) * 0.06;
-      if (b && G.camPull > 0.005) { const p = G.player, k = G.camPull; cx += Math.round((b.x - p.x) * k); cy += Math.round((b.y - 70 - p.y) * k); }
+      const p = G.player;
+      if (b && G.camPull > 0.005) { const k = G.camPull; cx += Math.round((b.x - p.x) * k); cy += Math.round((b.y - 70 - p.y) * k); }
+      // (보스 가시성 2026-12-15: game.js camBoss leans toward the boss as well; together never more than a fifth of the view
+      //  off the hero, so the hero is not pushed under the HUD at the screen's edge)
+      const bx = p.x - VW / 2, by = p.y - 30 - VH / 2;
+      cx = Math.round(bx + clamp(cx - bx, -VW * 0.2, VW * 0.2));
+      cy = Math.round(by + clamp(cy - by, -VH * 0.16, VH * 0.16));
       return [cx, cy];
     }
     // Test (__warCam = [x, y]): the camera on a spot of the field instead of the hero.

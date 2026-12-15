@@ -902,6 +902,9 @@ def worn(gear, src, *argv):
     raw = os.path.join(gear, 'sinsu_worn', 'raw')
     h2, index = heroes(gear, src)
     only = next((set(a.split('=', 1)[1].split(',')) for a in argv if a.startswith('--pieces=')), None)
+    # --hd=2 (화질 2차 2026-12-15): 옷·등·머리 조각마다 원작 픽셀을 두 배로 담은 두 번째 장(mp_<key>_<무리>_hd2.webp)도 — 게임은 화질 높음에서
+    # 제 영웅의 모습을 캔버스 화소로 합칠 때 그 장을 쓴다(game.js heroLookR). 무기는 테두리 빛(rim·aura)이 1배 장에 맞춰 있어 그대로.
+    HD = next((int(a.split('=', 1)[1]) for a in argv if a.startswith('--hd=')), 1)
     R = {}
 
     def render(item, cd, mt):
@@ -975,6 +978,17 @@ def worn(gear, src, *argv):
                                                       'k': round(kk, 3)}
             if kind == 'weapon':
                 fresh.append((key, conf, out[members[0]][f'mp_{key}'], conf['cls'] if conf['cls'] in members else members[0]))
+            if HD > 1 and kind in ('armor', 'cape', 'helmet'):
+                g2 = group_sheet(gconf, H, k, render, pc_h, kmaxw, hands, motion, hd=HD)
+                if g2:
+                    s2, cols2, (cw2, ch2), (L2, T2), _ = g2
+                    fn2 = f'mp_{key}_{gname}_hd{HD}.webp'
+                    Image.fromarray(s2).save(os.path.join(dst, fn2), 'WEBP', lossless=True, method=6, quality=100)
+                    total += os.path.getsize(os.path.join(dst, fn2))
+                    for c in members:
+                        out[c][f'mp_{key}']['hd'] = {'file': 'sinsu/' + fn2, 'cols': cols2, 'cell': [cw2 // HD, ch2 // HD],
+                                                     'foot': [-L2 // HD, -T2 // HD], 'n': HD}
+                    print(key, gname, 'hd', HD, 'cell', cw2, ch2, 'bytes', os.path.getsize(os.path.join(dst, fn2)))
             print(key, gname, kind, 'cell', cw, ch, 'k', round(kk, 3), 'bytes', size)
     for key, conf, meta, cls in fresh:
         if conf.get('aura'):
@@ -984,20 +998,24 @@ def worn(gear, src, *argv):
     json.dump(out, open(ip, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     # 낡은 그림은 다 쓴 뒤에 지운다(처음에 지우면 만드는 동안 index.json의 그림이 비어 있음): index가 가리키지 않는 것만
     used = {os.path.basename(m['file']) for pcs in out.values() for m in pcs.values()}
+    used |= {os.path.basename(m['hd']['file']) for pcs in out.values() for m in pcs.values() if m.get('hd')}
     for f in os.listdir(dst):
         if f.endswith('.webp') and f not in used:
             os.remove(os.path.join(dst, f))
     print('total bytes', total)
 
 
-def group_sheet(conf, H, k, render, pc_h, kmaxw=None, hands=None, body=None):
+def group_sheet(conf, H, k, render, pc_h, kmaxw=None, hands=None, body=None, hd=1):
     """One sheet of a piece in a body frame's clips (H: a 연 hero's index entry), its pixels scaled by k (the hero's height
     against the original's): (sheet, cols, (cw, ch), (L, T), k') or None — the cells only as big as what is drawn
     (tight), each layer with its own cell and feet. Also used by tools/seorabeol_weapon_assets.py.
     conf "retouch": pixel_down / despeckle / quantize_sheet instead of sw.scaled's blend. hands (a weapon; yeon_hands of
     the class it is made for): each frame moved so the original's hand (orig_hand) is on 연's fist. body (body_motion; the
     costume, the back piece and the head piece): each frame the original's frame that walks as 연 does, moved with 연's
-    neck — a costume's collar on its neck and its hem on its soles (stretched frame by frame), a back or head piece whole."""
+    neck — a costume's collar on its neck and its hem on its soles (stretched frame by frame), a back or head piece whole.
+    hd (화질 2차 2026-12-15): the same sheet with hd sheet pixels a game pixel (the original's pixels at k·hd: twice the
+    detail at hd 2), placed as the 1x one (every place × hd), its dark outline hd pixels thick (as 연's outline at 1x), its
+    cells and feet whole game pixels (multiples of hd); (sheet, cols, (cw, ch), (L, T), k') in sheet pixels."""
     kind, item = conf['kind'], conf['item']
     rows = max(a['row'] for a in H['anims'].values()) + 1
     cols = max(a['n'] for a in H['anims'].values())
@@ -1123,24 +1141,31 @@ def group_sheet(conf, H, k, render, pc_h, kmaxw=None, hands=None, body=None):
             else:
                 sy = mv['top'] - mv['otop'] * (ky if fit else k) * kk
         if retouch:
-            sc = despeckle(pixel_down(pp[y0:y1 + 1, x0:x1 + 1], k * kk, ky=kyf * kk))
+            sc = despeckle(pixel_down(pp[y0:y1 + 1, x0:x1 + 1], k * kk * hd, ky=kyf * kk * hd))
         else:
-            sc = sw.scaled2(pp[y0:y1 + 1, x0:x1 + 1], k * kk, kyf * kk)
+            sc = sw.scaled2(pp[y0:y1 + 1, x0:x1 + 1], k * kk * hd, kyf * kk * hd)
         if conf.get('lift'):
             sc = ca.lift(sc, conf['lift'])
-        if conf.get('outline', True):
-            sc = sw.touch_up(sc, 'wings')
-        else:
-            t = sw.touch_up(sc, 'wings')
-            t[..., 3] = np.where(np.pad(sc[..., 3] > 0, 1) & (t[..., 3] > 0), 255, 0)
-            sc = t
+        if hd > 1:  # (the specks touch_up drops at 1x — under 3 pixels — are hd² as many pixels here)
+            from scipy.ndimage import label
+            lab, n = label(sc[..., 3] > 0)
+            if n:
+                sizes = np.bincount(lab.ravel())
+                sc = sc.copy()
+                sc[..., 3] = np.where(np.isin(lab, [i for i in range(1, n + 1) if sizes[i] >= 3 * hd * hd]), 255, 0)
+        t = sw.touch_up(sc, 'wings')
+        for _ in range(hd - 1):  # (hd: the outline as thick as one game pixel)
+            t = sw.touch_up(t, 'wings')
+        if not conf.get('outline', True):
+            t[..., 3] = np.where(np.pad(sc[..., 3] > 0, hd) & (t[..., 3] > 0), 255, 0)
+        sc = t
         if not (sc[..., 3] > 0).any():
             return None
         px, py = mapped(x0, y0)
         if kyf != ky:
             # the same feet, the collar on 연's neck of this frame
             py = fit[1] + (cy_o - sw.FEET[1] - fit[3]) * kyf + (y0 - cy_o) * kk * kyf
-        return sc, round(px + sx) - 1, round(py + sy) - 1
+        return sc, round((px + sx) * hd) - hd, round((py + sy) * hd) - hd
 
     def merge(parts):
         """Parts [(picture, x, y)] drawn in order into one (picture, x, y)."""
@@ -1156,7 +1181,7 @@ def group_sheet(conf, H, k, render, pc_h, kmaxw=None, hands=None, body=None):
         return o, L_, T_
 
     def shifted(q, o):
-        return (q[0], q[1] + o[0], q[2] + o[1]) if q else None
+        return (q[0], q[1] + o[0] * hd, q[2] + o[1] * hd) if q else None
 
     cells = {}
     for name, a, motion, d, f, it, ba, pp in frames():
@@ -1198,6 +1223,8 @@ def group_sheet(conf, H, k, render, pc_h, kmaxw=None, hands=None, body=None):
     T = min(v[2] for v in cells.values())
     Rr = max(v[1] + v[0].shape[1] for v in cells.values())
     B = max(v[2] + v[0].shape[0] for v in cells.values())
+    if hd > 1:  # (cells and feet whole game pixels)
+        L, T, Rr, B = L // hd * hd, T // hd * hd, -(-Rr // hd) * hd, -(-B // hd) * hd
     cw, ch = Rr - L, B - T
     sheet = np.zeros((rows * ch, cols * cw, 4), np.uint8)
     for (r, f), (sc, x, y) in cells.items():

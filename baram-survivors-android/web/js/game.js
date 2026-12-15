@@ -327,6 +327,12 @@ const DASH_SAY = {
 // Tile movement (one tile a step, as the client moved) is the default from this version on;
 // the menu switches back to free walking.
 if (settings.tiles === undefined) settings.tiles = true;
+// 화질 2차 (2026-12-15): a 보통 saved before could be gfxWatch's drop, kept even where it made nothing quicker (the old drop
+// was not told from a choice). Once, back to unset: 높음, and gfxWatch drops it again only where 보통 is really quicker.
+if (settings.gfxV !== 2) {
+  if (settings.gfx === 'mid') delete settings.gfx;
+  settings.gfxV = 2;
+}
 let best = loadJson('bs_best', {});
 let cpKit = null; // (a kit being reckoned: cpOfKit)
 let progress = loadJson('bs_progress', { cleared: {} });
@@ -1274,7 +1280,11 @@ function resize() {
   let z;
   if (high) {
     z = Math.max(1, Math.round(zd));
-    while (z > 1 && (z / zd) * (z / zd) > 1.2) z--;
+    // (화질 2차 2026-12-15: 마을과 메뉴는 그릴 것이 적어 한 단계 크게 그려 화면이 줄인다: 휴대폰 마을 zd 2.5가 Z 2 + 1.25배
+    //  부드럽게 키운 흐린 그림이던 것 → Z 3을 0.83배로. 사냥은 그대로: 몸과 효과가 많아 1.44배 화소는 무겁다. 마을이 그렇게 그려
+    //  5초 평균 20ms를 두 번 넘기면 이번 실행 동안은 예전 크기로: gfxWatch.townLow)
+    const room = (G && document.body.classList.contains('hunting')) || gfxWatch.townLow ? 1.2 : 1.5;
+    while (z > 1 && (z / zd) * (z / zd) > room) z--;
   } else z = Math.max(1, Math.floor(zd / full + 0.01));
   canvas.width = Math.round(canvas.clientWidth * full * z / zd);
   canvas.height = Math.round(canvas.clientHeight * full * z / zd);
@@ -1295,22 +1305,62 @@ function gfxHigh() {
   return settings.gfx !== 'mid';
 }
 /** 화질 unset (never chosen): drawn 높음, but a hunt whose frames come slower than about 45 a second over two 5-second
- *  spells in a row is put to 보통 once (the setting saved, said in the chat). A chosen 화질 is never changed. (The hunt's
- *  first 3 seconds, while its pictures load, are not counted; dt is frame()'s, at most 0.1.) */
+ *  spells in a row is put to 보통 (the setting saved, said in the chat). A chosen 화질 is never changed. (The hunt's
+ *  first 3 seconds, while its pictures load, are not counted; dt is frame()'s, at most 0.1.)
+ *  (화질 2차 2026-12-15, 사용자 "여전히 연과 비교해 화질이 너무 안 좋다": the drop was kept whatever it did — a phone slow for
+ *  other reasons (the crowd's thinking, not the pixels) was put to 보통 for good and gained nothing. Now the two 5-second
+ *  spells after a drop are weighed against the two before it: under 15% quicker, 높음 comes back and is kept (settings.gfxKeep,
+ *  never dropped again). settings.gfxAuto marks a 보통 put by this, not chosen.) */
 function gfxWatch(now, dt) {
   const W = gfxWatch;
-  if (settings.gfx || !G || G.t < 3 || G.paused || G.choosing || G.over || document.hidden || !gfxAt || !(dt > 0)) { W.n = W.sum = 0; return; }
+  // (화질 2차: the town drawn a step larger than the screen — resize's room — and too slow for it: back to the screen's size)
+  if (!G && !W.townLow && T && !$('#town').hidden && !document.hidden && dt > 0 && Z > canvas.clientHeight * (window.devicePixelRatio || 1) / VH + 0.01) {
+    W.tn = (W.tn || 0) + 1;
+    W.ts = (W.ts || 0) + dt;
+    if (W.ts >= 5) {
+      W.tslow = W.ts / W.tn > 0.02 ? (W.tslow || 0) + 1 : 0;
+      W.tn = W.ts = 0;
+      if (W.tslow >= 2) { W.townLow = true; resize(); }
+    }
+  }
+  const live = G && G.t >= 3 && !G.paused && !G.choosing && !G.over && !document.hidden && dt > 0;
+  if (W.check && (settings.gfx !== 'mid' || !settings.gfxAuto)) W.check = null; // (chosen in the menu meanwhile)
+  if (W.check) {
+    if (!live) { W.n = W.sum = 0; return; }
+    W.n = (W.n || 0) + 1;
+    W.sum = (W.sum || 0) + dt;
+    if (W.sum < 5) return;
+    W.check.after.push(W.sum / W.n);
+    W.n = W.sum = 0;
+    if (W.check.after.length < 2) return;
+    const after = (W.check.after[0] + W.check.after[1]) / 2, before = W.check.before;
+    W.check = null;
+    if (window.__gfxLog) window.__gfxLog.push({ before, after });
+    if (after < before * 0.85) return; // (보통 helps: kept)
+    delete settings.gfx;
+    delete settings.gfxAuto;
+    settings.gfxKeep = true;
+    saveJson('bs_settings', settings);
+    syncSettings();
+    say('보통으로 낮춰도 빨라지지 않아 화질을 높음으로 되돌렸습니다', 'sys');
+    return;
+  }
+  if (settings.gfx || settings.gfxKeep || !live || !gfxAt) { W.n = W.sum = 0; W.last = 0; return; }
   W.n = (W.n || 0) + 1;
   W.sum = (W.sum || 0) + dt;
   if (W.sum < 5) return;
-  const slow = W.sum / W.n > 0.022;
+  const avg = W.sum / W.n, slow = avg > 0.022;
   W.n = W.sum = 0;
   W.slow = slow ? (W.slow || 0) + 1 : 0;
+  const prev = W.last || avg;
+  W.last = avg;
   if (W.slow < 2) return;
   const cw = canvas.width;
   settings.gfx = 'mid';
   resize();
   if (canvas.width === cw) { delete settings.gfx; resize(); W.slow = -99; return; } // (보통 draws no fewer pixels here: kept)
+  settings.gfxAuto = true;
+  W.check = { before: (prev + avg) / 2, after: [] };
   saveJson('bs_settings', settings);
   syncSettings();
   say('화면이 버벅여 화질을 보통으로 낮췄습니다. 메뉴의 화질에서 다시 높일 수 있습니다', 'sys');
@@ -29051,7 +29101,7 @@ function whoPortrait(cv, a, tries = 0) {
   const x = cv.width / 2, y = cv.height - 8;
   g.fillStyle = 'rgba(0,0,0,0.3)';
   g.beginPath(); g.ellipse(x, y - 1, 10, 3.5, 0, 0, Math.PI * 2); g.fill();
-  g.drawImage(pic, Math.round(x - L.box.fx), Math.round(y - L.box.fy));
+  g.drawImage(pic, Math.round(x - L.box.fx), Math.round(y - L.box.fy), L.box.cw, L.box.ch);
 }
 let whoShown = null;
 /** A kit's piece's rank without its 단련 (openWho: 영웅 이상만 +n이 셈에 들었음). */
@@ -29661,13 +29711,24 @@ function layerDone(paths) {
 const heroLooks = new Map(); // look key -> { cls, H, want, gear, dz, cl, parts, frames, pts, box, ready, done, used, mine }
 const HERO_FRAME_MS = 2;
 let heroLoading = 0;
-function heroLookParts(H, want) {
+function heroLookParts(H, want, R = 1) {
   const parts = [];
   for (const [kind, v] of Object.entries(want)) {
-    const meta = H.layers[kind] && H.layers[kind][v];
+    let meta = H.layers[kind] && H.layers[kind][v];
+    // (화질 2차: a look made at R canvas pixels a game pixel takes a piece's second sheet of twice the original's pixels)
+    if (meta && R > 1 && meta.hd) meta = meta.hdMeta || (meta.hdMeta = { ...meta, file: meta.hd.file, cols: meta.hd.cols, cell: meta.hd.cell, foot: meta.hd.foot, hd: meta.hd.n });
     if (meta) parts.push([kind, meta, 'yhero2/' + meta.file]);
   }
   return parts;
+}
+/** 화질 2차 (2026-12-15, 사용자 "여전히 연과 비교해 화질이 너무 안 좋다"): the canvas pixels a game pixel the hero's own look is made at —
+ *  Z (2 or 3) at 화질 높음 where a piece it wears has a sheet of twice the original's pixels (meta.hd: the style room's renders kept
+ *  at twice the detail of 연's scale), else 1. The hero's own only (the passers-by, the party and the cards as before: their
+ *  frames, Z² as big, would be many). Not with a weapon's dress (dressFrame reads its cells at 1). */
+function heroLookR(H, want, mine, dz) {
+  if (!mine || dz || !gfxAt || Z < 2 || window.__noHd) return 1;
+  for (const [kind, v] of Object.entries(want)) { const m = H.layers[kind] && H.layers[kind][v]; if (m && m.hd) return Math.min(3, Math.round(Z)); }
+  return 1;
 }
 /** The look's sheets as they are drawn (dressed, dyed), or null while its body or head is not in.
  *  L.ready once every layer is in (or missing for good). */
@@ -29711,11 +29772,13 @@ function heroLookSheets(L) {
   return sheets;
 }
 function heroFrameMake(L, sheets, a, f) {
-  const fk = a.row * 64 + f, c = document.createElement('canvas');
-  c.width = L.box.cw;
-  c.height = L.box.ch;
+  const fk = a.row * 64 + f, c = document.createElement('canvas'), R = L.R || 1;
+  c.width = L.box.cw * R;
+  c.height = L.box.ch * R;
   if (L.dz && sheets.weapon) L.pts.set(fk, dressFrame(c, L.H, sheets, a, f, L.box, L.dz));
-  drawLayers(c.getContext('2d'), L.H, sheets, a, f, L.box);
+  const g = c.getContext('2d');
+  if (R > 1) { g.imageSmoothingEnabled = false; g.scale(R, R); L.box.R = R; } // (화질 2차: heroLookR)
+  drawLayers(g, L.H, sheets, a, f, L.box);
   L.frames.set(fk, c);
   // (the canvas emptied once its bitmap is made: some two thousand of them left to the collector in
   // the dress room's try-ons were a few hundred MB before it ran)
@@ -29793,13 +29856,13 @@ function heroLookOf(cls, H, gear, b, want) {
   }
   // (The worn looks' part of the key made once per look, not each frame: the town's walkers too.)
   if (b.yvKeyOf !== want || b.yvKeyCls !== cls.id) { b.yvKeyOf = want; b.yvKeyCls = cls.id; b.yvKey = cls.id + JSON.stringify(want); }
-  const cl = dz ? classicOf(cls, gear) : null;
-  const key = b.yvKey + (dz ? '|d' + dz.tint + (dz.pal || '') + (cl ? '|' + cl : '') : '')
+  const cl = dz ? classicOf(cls, gear) : null, R = heroLookR(H, want, !!(b.hero || b === T), dz);
+  const key = b.yvKey + (R > 1 ? '|R' + R : '') + (dz ? '|d' + dz.tint + (dz.pal || '') + (cl ? '|' + cl : '') : '')
     + (gear && gear.armorSp && SPECIAL[gear.armorSp] && SPECIAL[gear.armorSp].dress ? '|a' + gear.armorSp + (gear.cos && gear.cos.armor && gear.cos.armor !== 'hide' ? 'c' : '') : '')
     + spTintKey(cls, gear);
   let L = heroLooks.get(key);
   if (!L) {
-    L = { key, cls, H, want, gear, dz: dz || null, cl, parts: heroLookParts(H, want), frames: new Map(), pts: new Map(), box: null,
+    L = { key, cls, H, want, gear, dz: dz || null, cl, R, parts: heroLookParts(H, want, R), frames: new Map(), pts: new Map(), box: null,
       anims: Object.values(H.anims), ready: false, done: false, asked: false, used: bitmapClock, mine: false };
     heroLooks.set(key, L);
   }
@@ -29811,7 +29874,7 @@ function drawYhero2(cls, gear, b, x, y, pose, alpha) {
   const H = M.yhero2 && M.yhero2[cls.id];
   if (!H) return false;
   let L = b.yvLook;
-  if (!L || L.gone || b.yvGear !== gear || b.yvCos !== costumeVersion() || b.yvCls !== cls.id) {
+  if (!L || L.gone || b.yvGear !== gear || b.yvCos !== costumeVersion() || b.yvCls !== cls.id || (L.R || 1) !== heroLookR(H, L.want, !!(b.hero || b === T), L.dz)) {
     const want = (b.yvGear = gear, b.yvCos = costumeVersion(), b.yvCls = cls.id, b.yv = yGearVariants(cls, gear || {}));
     L = b.yvLook = heroLookOf(cls, H, gear, b, want);
   }
@@ -29858,7 +29921,8 @@ function drawYhero2(cls, gear, b, x, y, pose, alpha) {
   ctx.globalAlpha = alpha;
   ctx.translate(Math.round(x), Math.round(y));
   if (mirror) ctx.scale(-1, 1);
-  ctx.drawImage(pic, -fx, -fy);
+  if ((S.R || 1) > 1) ctx.drawImage(pic, -fx, -fy, S.box.cw, S.box.ch); // (화질 2차: a look made at R pixels a game pixel)
+  else ctx.drawImage(pic, -fx, -fy);
   if (S.dz) drawBladeFlames(S.pts.get(fk), -fx, -fy, S.dz);
   // Struck (피격 연출): the hero and its companions a blink of red, a foe's fighter of white.
   if (b.flash > 0 && name !== 'dead') {
@@ -30722,6 +30786,69 @@ function camLead(now) {
   return L;
 }
 
+/** 보스 가시성 (2026-12-15, 사용자 "보스가 잘 안 보인다"): the field's live boss (a hunt's or a raid's; not 「쟁」's), looked up
+ *  every few frames rather than every frame (a crowd of 400). Null when none. */
+function liveBoss() {
+  const C = liveBoss;
+  if (C.g !== G) { C.g = G; C.e = null; C.n = 0; }
+  if (C.e && (C.e.hp <= 0 || C.e.dead)) C.e = null;
+  if (!C.e && --C.n <= 0) {
+    C.n = 10;
+    C.e = !G || (G.war && !G.war.raid) ? null : G.enemies.find(e => e.kind === 'boss' && e.hp > 0 && !e.dead && e.m) || null;
+  }
+  return C.e;
+}
+/** 보스 가시성: a thin gold ring on the ground under the boss's feet, dark-edged so it reads on snow and on dark stone alike
+ *  (as wide as the body, flattened). Under the bodies; two strokes a frame. */
+function bossRing() {
+  const b = liveBoss();
+  if (!b || b.wb) return;
+  const w = Math.max(28, Math.min(150, (b.m.w || 40) * (b.scale || 1) * 0.42));
+  const pulse = settings.calmFx ? 0.75 : 0.65 + 0.15 * Math.sin(G.t * 3);
+  ctx.beginPath();
+  ctx.ellipse(b.x, b.y - 2, w, w * 0.42, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(20, 8, 0, 0.45)';
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+  ctx.strokeStyle = `rgba(255, 196, 70, ${pulse})`;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+/** 보스 가시성: the box (world px: x0, x1, y0, y1) of a hunt's boss's body, inside which the hero's spell pictures are drawn
+ *  see-through (FX_ON_BOSS), or null (no boss, a raid — 레이드에서 내 기술 이펙트 has its own setting — or 「쟁」). */
+const FX_ON_BOSS = 0.55;
+const FX_BOX = [0, 0, 0, 0];
+function bossFxBox() {
+  const b = G.war ? null : liveBoss();
+  if (!b) return null;
+  const s = b.scale || 1, hw = Math.max(16, (b.m.w || 40) * s * 0.4), h = (b.m.h || 40) * s;
+  FX_BOX[0] = b.x - hw; FX_BOX[1] = b.x + hw; FX_BOX[2] = b.y - h * 0.95; FX_BOX[3] = b.y + 4;
+  return FX_BOX;
+}
+/** The camera's lean toward the boss (game px, eased over about half a second): where the boss stands within a screen and a
+ *  bit (0.7 of the view across) of the hero, the view slides part of the way to it (at most a fifth of the view across, a seventh up or down), so
+ *  the boss is not left at the edge or just past it while the hero fights or dodges away from it. The hero stays in the
+ *  middle three fifths. None in the training ground, once dead, or with no boss. (No shake: a slow slide.) */
+const LEAD_SUM = { x: 0, y: 0 };
+function camBoss(now) {
+  const B = G.camBoss || (G.camBoss = { x: 0, y: 0, at: now });
+  const dt = Math.min(0.1, Math.max(0, now - B.at));
+  B.at = now;
+  let tx = 0, ty = 0;
+  const b = !G.training && !G.dead && !G.paused ? liveBoss() : null, p = G.player;
+  if (b) {
+    const dx = b.x - p.x, dy = b.y - b.m.h * (b.scale || 1) * 0.5 - p.y;
+    if (Math.abs(dx) < VW * 0.7 && Math.abs(dy) < VH * 0.85) { // (only where the lean brings it in: a boss further off is left to the 목표 arrow)
+      tx = Math.max(-VW * 0.2, Math.min(VW * 0.2, dx * 0.45));
+      ty = Math.max(-VH * 0.14, Math.min(VH * 0.14, dy * 0.45));
+    }
+  }
+  if (G.paused) return B;
+  const k = 1 - Math.exp(-dt / 0.6 * 2.3);
+  B.x += (tx - B.x) * k;
+  B.y += (ty - B.y) * k;
+  return B;
+}
 /** Where the camera looks (world pixels): the hero, or eased toward it after a jump. */
 function camFollow(now, lead) {
   const p = G.player, C = G.camAt || (G.camAt = { x: p.x, y: p.y, at: now });
@@ -30818,7 +30945,10 @@ function render(now) {
   }
   if (zoomWant() !== ZOOM) resize(); // (화면 확대 changed, or a crowd's hunt began: drawn at its zoom from this frame)
   const p = G.player;
-  let [camX, camY] = camFollow(now, camLead(now));
+  const lead = camLead(now), cb = camBoss(now);
+  LEAD_SUM.x = lead.x + cb.x;
+  LEAD_SUM.y = lead.y + cb.y;
+  let [camX, camY] = camFollow(now, LEAD_SUM); // (보스 가시성: camBoss)
   // 대항전 (war.js): the camera stays on the battlefield's map.
   if (G.war) [camX, camY] = War.cam(camX, camY);
   if (G.arena) [camX, camY] = Hunt.cam(camX, camY); // 사냥 기믹: held inside the map
@@ -30958,6 +31088,7 @@ function render(now) {
   }
   const marked = heroMarkOn();
   if (marked) drawHeroRing(p, now); // (내 캐릭터 표시: under every foot)
+  bossRing(); // (보스 가시성: its ring on the ground)
 
   // Bodies, back to front.
   const seenProps = (G.war && !G.war.raid) || G.arena ? [] : G.broken ? propsInView(camX, camY).filter(b => !G.broken.has(b.x + ',' + b.y)) : propsInView(camX, camY); // 사냥 기믹: broken jars
@@ -31051,7 +31182,7 @@ function render(now) {
     }
     if (b.kind && b.kind !== 'minion') {
       bar(b.x - 22, b.y + 3, 44, 3, b.hp / b.maxHp, '#d33');
-      ctx.font = '10px G9';
+      ctx.font = b.kind === 'boss' ? '12px G9' : '10px G9'; // (보스 가시성: the boss's name a size up)
       ctx.textAlign = 'center';
       // A champion's tag only near the hero or once struck: a pack of tags cluttered the crowd.
       const tag = b.kind === 'boss' || b.kind === 'mini' || (b.shown && G.t - b.shown < 3)
@@ -31119,6 +31250,7 @@ function render(now) {
   // (f.mech: 레이드 기믹's pictures — the boss's blows — over every skill picture, the hero's top ones too: 레이드 가독성)
   const raidFxK = G.war && G.war.raid ? RAID_FX_K[raidFxMode()] : 1; // (레이드에서 내 기술 이펙트)
   const dimFx = clearNums();
+  const fxBox = bossFxBox();
   const drawOneFx = f => {
     if (f.t < 0 || f.floor) return;
     let x = f.follow ? p.x + f.x : f.on ? f.on.x + f.x : f.x, y = f.follow ? p.y + f.y : f.on ? f.on.y + f.y : f.y;
@@ -31143,6 +31275,9 @@ function render(now) {
       else if (!f.follow && f.life > DIM_FX.after * 2 && f.t > DIM_FX.after) ctx.globalAlpha *= 1 - (1 - DIM_FX.linger) * Math.min(1, (f.t - DIM_FX.after) / 0.3);
     }
     if (f.heroFx && raidFxK < 1) { if (!raidFxK) return; ctx.globalAlpha *= raidFxK; }
+    // (보스 가시성 2026-12-15: in a hunt every blow of the hero lands on the boss and its pictures covered it whole; those
+    // whose middle is on the boss's body are drawn see-through, the boss's own blows (f.mech) and the big ones as they were)
+    if (fxBox && !f.mech && !f.big && x > fxBox[0] && x < fxBox[1] && y > fxBox[2] && y < fxBox[3]) ctx.globalAlpha *= FX_ON_BOSS;
     fxCur = f;
     drawFx(f.id, x, y, f.loop ? now : f.t, f.scale, rot, f.anchor, f.seenLoop ? fxLife(f.id) : f.loop, f.flip, f.tint);
     ctx.globalAlpha = 1;
@@ -31153,13 +31288,15 @@ function render(now) {
   fxCur = null;
   drawGyeokLines(); // 격 chains' leaps
   // 공대: the spells of twenty-five hid the boss. Its shape again, faint, over them.
-  if (G.war && G.war.raid) {
-    const bo = G.enemies.find(e => e.kind === 'boss' && e.hp > 0);
+  // (보스 가시성 2026-12-15: a hunt's boss too — the hero's own blows all land on it, and it was lost under them; fainter there)
+  {
+    const bo = liveBoss(), raid = !!(G.war && G.war.raid);
     // (A 괴수 boss in its own four-way sheet: drawMonster drew 바루나·아그니·아이라바타 as the old
     // monster's still picture — the brown shape lying over the fight, never moving.)
-    if (bo && G.fxs.length) {
-      if (bo.beast && M.beast[bo.beast]) drawBeast(bo, 0.42, 0, 0, 0.62 * bo.scale);
-      else drawMonster(bo, bo.x, bo.y, bo.scale, 0.42);
+    if (bo && G.fxs.length && (raid || G.hunt || G.stage.boss) && !bo.wb) {
+      const a = raid ? 0.42 : 0.45;
+      if (bo.beast && M.beast[bo.beast]) drawBeast(bo, a, 0, 0, 0.62 * bo.scale);
+      else drawMonster(bo, bo.x, bo.y, bo.scale, a);
     }
   }
   // 레이드 기믹: an eclipse's dark, the telegraphs once more, the marks over heads, the shadow copies — over every skill
@@ -32688,6 +32825,7 @@ $('#opt-raidfx').onclick = () => {
 // 화질 (resize): 높음 ↔ 보통, drawn so from the next frame (render: gfxAt).
 $('#opt-gfx').onclick = () => {
   settings.gfx = gfxHigh() ? 'mid' : 'high';
+  delete settings.gfxAuto;
   saveJson('bs_settings', settings);
   syncSettings();
   if (G) say(`화질: ${GFX_NAMES[settings.gfx]}`, 'sys');
