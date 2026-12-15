@@ -884,12 +884,32 @@ def hair_face(units, table, names, cfg, index, yh2, out, kinds, t0):
         by_tex.setdefault(sp.m_RD.texture.path_id, {})[idx] = sp
     print('hair/face sheets', len(by_tex), round(time.time() - t0), flush=True)
 
+    # HAIR_SHEET=b: 연's B sheet of each hair (the same hair pressed flat, what 연 draws under a hat that is not
+    # WHOLE_HAT), the class's own hair too, into an OUT_DIR of its own (merged as "c<id>_h"/"own_h", tools/hair_hat_merge.py).
+    # HAIR_ALL=1: the women's styles too (Hair_1xxx; the names by hf_drop_names still left out). Unset: as before.
+    sheet_b = os.environ.get('HAIR_SHEET') == 'b'
+    hair_all = os.environ.get('HAIR_ALL') == '1'
+
+    def sheet_of(folder):
+        if sheet_b and folder.endswith('_a/'):
+            folder = folder[:-3] + '_b/'
+        return folder
+
     def hair_tex(it):
         pf = (last(it, 'Prefab') or '').lower()
         if not pf.endswith('.prefab'):
             return None
-        folder = 'assets/patchresources/' + pf[:-len('.prefab')] + '/'
+        folder = sheet_of('assets/patchresources/' + pf[:-len('.prefab')] + '/')
         return next((t for p, t in tex_at.items() if p.startswith(folder)), None)
+
+    def own_tex(tid):
+        if not sheet_b:
+            return tid
+        p = next((p for p, t in tex_at.items() if t == tid), None)
+        if p is None:
+            return tid
+        folder = sheet_of(p.rsplit('/', 1)[0] + '/')
+        return next((t for q, t in tex_at.items() if q.startswith(folder)), tid)
 
     def face_tex(it):
         es = (last(it, 'EquipSprite') or '').lower()
@@ -903,9 +923,9 @@ def hair_face(units, table, names, cfg, index, yh2, out, kinds, t0):
         if kind not in kinds or iid in skip:
             continue
         nm = names.get(iid, '')
-        if not nm or fem.search(nm) or (drop and drop.search(nm)):
+        if not nm or (fem.search(nm) and not (hair_all and kind == 'hair')) or (drop and drop.search(nm)):
             continue
-        if kind == 'hair' and re.search(r'/hair_1\d{3}_a\.prefab$', (last(it, 'Prefab') or '').lower()):
+        if kind == 'hair' and not hair_all and re.search(r'/hair_1\d{3}_a\.prefab$', (last(it, 'Prefab') or '').lower()):
             continue
         want.append((kind, iid))
     want.sort(key=lambda x: (x[0], int(x[1])))
@@ -1046,7 +1066,7 @@ def hair_face(units, table, names, cfg, index, yh2, out, kinds, t0):
     # over the hairless head it gives back the head the class always had.
     if 'hair' in kinds:
         for cls in index:
-            d = render(cls, 'hair', OWN_HAIR[cls], cls if cls in OLD_RIG else None)
+            d = render(cls, 'hair', own_tex(OWN_HAIR[cls]), cls if cls in OLD_RIG else None)
             if d is None or not any(d.values()):
                 print('no own hair', cls)
                 continue
