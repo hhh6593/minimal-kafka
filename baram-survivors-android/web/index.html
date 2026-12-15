@@ -987,7 +987,8 @@
   :root { --side: clamp(176px, 27vw, 250px); --wood: #c18a4e; --wood-hi: #e2b679; --wood-lo: #5a3212;
     --field: #e6c992; --ink: #2a1606; --frame: #8a2c10; --frame-hi: #d8743a; --frame-lo: #2a0802; }
   /* A canvas keeps its drawing size unless told its box size outright. */
-  body.hunting canvas#game { width: calc(100% - var(--side)); }
+  body.hunting canvas#game, body.hunting canvas#game-gl { width: calc(100% - var(--side)); }
+  canvas#game-gl { pointer-events: none; }
   #play-frame { position: fixed; top: 0; left: 0; bottom: 0; right: var(--side); pointer-events: none; z-index: 2;
       border: 5px solid; border-color: var(--frame-hi) var(--frame-lo) var(--frame-lo) var(--frame-hi);
       box-shadow: inset 0 0 0 2px var(--frame), inset 0 0 0 3px #000; }
@@ -1650,6 +1651,7 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
       <button id="opt-warguide" class="btn" title="대항전을 처음 하는 전장과 역할에서 단계별 안내를 띄웁니다 (끄더라도 메뉴의 대항전 안내 보기는 그대로)"></button>
       <button id="opt-big" class="btn" title="대항전, 레이드, 쟁의 인원 (다음 전투부터)"></button>
       <button id="opt-gfx" class="btn" title="높음: 화면의 화소를 다 써서 글자, 기술, 그림이 또렷합니다. 보통: 화소를 덜 그려 가볍습니다 (화면이 버벅이면 보통). 고르지 않으면 높음으로 그리다가 사냥이 버벅이면 보통으로 낮추고, 보통으로도 빨라지지 않으면 높음으로 되돌립니다"></button>
+      <button id="opt-draw" class="btn" title="WebGL: 화면의 그림을 그래픽 칩으로 한꺼번에 그려 높은 화질에서도 가볍습니다. 기본: 예전 방식으로 그립니다 (화면이 이상하게 보이면 기본으로)"></button>
       <button id="opt-perf" class="btn" title="화면 왼쪽 위에 초당 장면 수와 한 장면에 걸린 시간을 띄웁니다 (계산은 게임 셈, 그리기는 화면 그림). 버벅일 때 켜고 찍어 보내 주시면 원인을 찾는 데 씁니다"></button>
       <button id="opt-zoom" class="btn" title="사냥 화면을 내 캐릭터 둘레로 크게 봅니다 (Z 키로도 바꿉니다). 보이는 곳만 좁아지고 몬스터가 나오는 거리와 기술 범위는 그대로입니다"></button>
       <button id="opt-zoombig" class="btn" title="대항전, 레이드, 쟁에서만 쓰는 화면 확대 (위와 같이: 화면 확대를 그대로 씁니다)"></button>

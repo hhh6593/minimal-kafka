@@ -52,13 +52,16 @@ import {
   initAvatars, hasAvatars, gearName, gearIcon, GEAR,
   RAID_GEAR, plainTiers, plainList, gearPower, raidSet, raidTier, MOVED_TIERS, lookAt, raidStarStep, placeKind, LEGACY_WEAPON_PLACES, legacyPlace, raidOwner, CRAFT_GEAR, CRAFT_POWER, hasShield,
 } from './avatar.js';
+import { GLR } from './glrender.js'; // 그리기 방식 WebGL
 
 const $ = s => document.querySelector(s);
 const canvas = $('#game');
 // Opaque: the page under the field is black anyway (body's background) and every frame paints the
 // whole canvas (a ground, or render's black fill off the field), so the compositor need not blend
 // the canvas over the page each frame (on a phone a full-screen blend of its own).
-const ctx = canvas.getContext('2d', { alpha: false });
+// 그리기 방식 WebGL (glrender.js): with it the 2D context is a see-through scratch under the WebGL canvas, which draws the
+// pictures; without it (기본, or no WebGL) the context is the opaque canvas as ever.
+const ctx = GLR.attach(canvas);
 
 // A picture drawn straight from an <img> goes through the browser's decode cache on every draw;
 // with a crowd of monster sheets, digits and effects in a frame that cache overflowed and was
@@ -8025,7 +8028,9 @@ function frame(now) {
   }
   if (T && !G && !$('#town').hidden) { updateTown(dt); if (T.area !== MUHAN_HALL) Social.socialTick(dt, 'town'); }
   const pu = pf ? performance.now() : 0;
+  GLR.begin();
   render(now / 1000);
+  GLR.end();
   if (pf) perfShow(dt, pu - pf, performance.now() - pu);
   gfxWatch(now, dt);
   syncUlt();
@@ -32509,6 +32514,7 @@ function syncSettings() {
   $('#opt-overlap').textContent = `겹친 캐릭터 투명도: ${overlapAlpha() >= 1 ? '끔' : Math.round((1 - overlapAlpha()) * 100) + '%'}`;
   $('#opt-warguide').textContent = '대항전 안내: ' + (settings.warGuide !== false ? '켬' : '끔');
   $('#opt-gfx').textContent = '화질: ' + GFX_NAMES[gfxHigh() ? 'high' : 'mid'];
+  $('#opt-draw').textContent = '그리기 방식: ' + (settings.draw === '2d' ? '기본' : GLR.on ? 'WebGL' : 'WebGL (지금은 기본)');
   $('#opt-perf').textContent = '프레임 시간 표시: ' + (settings.perfShow ? '켬' : '끔');
   if (!settings.perfShow && perfShow.el) { perfShow.el.remove(); perfShow.el = null; }
   $('#opt-zoom').textContent = '화면 확대: ' + ZOOM_NAMES[settings.zoom || 0];
@@ -32855,6 +32861,14 @@ $('#opt-gfx').onclick = () => {
   saveJson('bs_settings', settings);
   syncSettings();
   if (G) say(`화질: ${GFX_NAMES[settings.gfx]}`, 'sys');
+};
+// 그리기 방식 (glrender.js): WebGL ↔ 기본 (the 2D canvas), at once where it can be.
+$('#opt-draw').onclick = () => {
+  if (settings.draw === '2d') delete settings.draw; else settings.draw = '2d';
+  const ok = GLR.setWanted(settings.draw !== '2d');
+  saveJson('bs_settings', settings);
+  syncSettings();
+  if (!ok) say(GLR.why === 'restart' ? '다음에 게임을 켤 때부터 WebGL로 그립니다' : 'WebGL을 쓸 수 없어 기본으로 그립니다', 'sys');
 };
 $('#opt-perf').onclick = () => {
   settings.perfShow = !settings.perfShow;
@@ -33267,6 +33281,7 @@ window.__appTrim = level => {
   for (const rec of [...bitmapsLive]) if (bitmapClock - rec.used > 2) dropBitmap(rec);
   trimBitmaps();
   textPicsClear();
+  GLR.trim(); // (WebGL's textures of pictures not drawn lately)
   if (audio && audio.trim) audio.trim(0.4);
   return { level, ...before, after: Math.round(bitmapBytes / 1e6) };
 };
