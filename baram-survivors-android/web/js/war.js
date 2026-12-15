@@ -1364,7 +1364,7 @@ export const War = {
   muhanLeave: (force = false) => {
     const G = A.G(), W = G && G.war;
     if (!W || !W.muhan || W.over) return false;
-    if (!force && W.joined && !G.dead && G.t - (W.hero.lastHitT || -99) < MUHAN.calm) { A.say('싸우는 중에는 나갈 수 없습니다. 잠시 물러나 숨을 고르세요.', 'warn'); return false; }
+    if (!force && W.joined && !G.dead && G.t - (W.hero.lastHitT || -99) < MUHAN.calm) { A.say('싸우는 중에는 나갈 수 없습니다. 잠시 싸움에서 빠진 뒤에 나가세요.', 'warn'); return false; }
     muhanOut(W, G.dead ? 'down' : 'door');
     return true;
   },
@@ -3892,8 +3892,8 @@ function heroDown() {
   // (연출 점검 2026-12-14: 쓰러져도 채팅 한 줄뿐이었다. 누가 쓰러뜨렸는지 크게, 화면은 잠깐 잿빛으로)
   if (!W.raid) {
     const bcp = by && (by.cp || 0) > 0 ? `, 전투력 ${(by.cp / 10000).toFixed(1)}만` : '';
-    A.herald(by && by.name ? `${by.name}에게 쓰러짐` : '쓰러졌다', `${by && by.team >= 1 ? gname(W, by.team) : ''}${bcp}${bcp || (by && by.team >= 1) ? ', ' : ''}${Math.ceil(W.heroBack - G.t)}초 뒤 다시 일어난다`, 'red', { pri: 9, ms: 2600 });
-  } else A.herald('쓰러졌다', `${Math.ceil(W.heroBack - G.t)}초 뒤 다시 일어난다${W.revivesLeft !== undefined ? `, 남은 부활 ${W.revivesLeft}회` : ''}`, 'red', { pri: 9, ms: 2600 });
+    A.herald(by && by.name ? `${by.name}에게 쓰러짐` : '쓰러짐', `${by && by.team >= 1 ? gname(W, by.team) : ''}${bcp}${bcp || (by && by.team >= 1) ? ', ' : ''}${Math.ceil(W.heroBack - G.t)}초 뒤 부활`, 'red', { pri: 9, ms: 2600 });
+  } else A.herald('쓰러짐', `${Math.ceil(W.heroBack - G.t)}초 뒤 부활${W.revivesLeft !== undefined ? `, 남은 부활 ${W.revivesLeft}회` : ''}`, 'red', { pri: 9, ms: 2600 });
   if (A.dimFall) A.dimFall(1300);
   A.say(`쓰러졌습니다. ${Math.ceil(W.heroBack - G.t)}초 뒤 진영에서 다시 일어납니다.${W.raid && W.revivesLeft !== undefined ? ` (남은 부활 ${W.revivesLeft}회)` : ''}`, 'warn');
   A.audio().play('lose');
@@ -4026,7 +4026,7 @@ function pkFall(W, f, by) {
     credit(by, 'obj', 8);
     if (by.hero) {
       pkBanner(W, `척살 완수! ${f.name} 처단`, 3);
-      A.herald('척살 완수', `${f.name}의 ${fs}연속 처치를 끊었다`, 'gold', { pri: 6, snd: 'promote', shake: 0.2 });
+      A.herald('척살 완수', `${f.name} ${fs}연속 처치 끊음`, 'gold', { pri: 6, snd: 'promote', shake: 0.2 });
       A.say(`${gname(W, f.team)} ${f.name}의 ${fs}연속 처치를 끊었습니다. 척살 보상을 얻었습니다.`, 'sys');
       moment(W, `${f.name}의 ${fs}연속 처치를 끊음`, 0, { hero: true, big: true, kind: 'shutdown' });
       pkGold(W, '척살', PK.gold.bounty);
@@ -4052,7 +4052,7 @@ function pkFall(W, f, by) {
     if (P.rev && P.rev.b === f && G.t < P.rev.until) {
       P.rev = null;
       pkBanner(W, `복수 성공! ${f.name}`, 3);
-      A.herald('복수 성공!', `${f.name}에게 갚아 주었다`, 'gold', { pri: 5, snd: 'promote', shake: 0.15 });
+      A.herald('복수 성공', f.name, 'gold', { pri: 5, snd: 'promote', shake: 0.15 });
       A.say(`복수했습니다! ${gname(W, f.team)} ${f.name}`, 'sys');
       moment(W, `복수 성공: ${f.name}`, 0, { hero: true, big: true, kind: 'revenge' });
       credit(h, 'obj', 6);
@@ -4062,7 +4062,7 @@ function pkFall(W, f, by) {
     if (f.nemesis && !P.nemPaid) {
       P.nemPaid = true;
       pkBanner(W, `빚 청산! ${f.name}`, 4);
-      A.herald('빚 청산!', `원수 ${f.name}${particle(f.name, '을')} 눕혔다`, 'gold', { pri: 6, snd: 'promote', shake: 0.2 });
+      A.herald('빚 청산', `원수 ${f.name}`, 'gold', { pri: 6, snd: 'promote', shake: 0.2 });
       A.say(`원수 ${f.name}에게 진 빚을 갚았습니다. 빚 청산 보상은 판이 끝나면 받습니다`, 'sys');
       moment(W, `빚 청산: 원수 ${f.name}`, 0, { hero: true, big: true, kind: 'nemesis' });
       peopleNote(W, f, 'settle');
@@ -4081,19 +4081,19 @@ function pkFall(W, f, by) {
   if (f.hero && by.nemRival) { const r = rivalBook()[by.nemRival]; if (r) { r.l++; A.saveProgress(); } }
   if (by.hero && f.rival) {
     W.rivalKills = (W.rivalKills || 0) + 1;
-    A.herald('맞수 격파!', `${gname(W, f.team)} ${f.name}${particle(f.name, '을')} 쓰러뜨렸다`, 'gold', { pri: 7, snd: 'promote', shake: 0.3 });
+    A.herald('맞수 격파', `${gname(W, f.team)} ${f.name}`, 'gold', { pri: 7, snd: 'promote', shake: 0.3 });
     moment(W, `맞수 ${f.name} 격파`, 0, { hero: true, big: true, kind: 'rival' });
   } else if (f.hero && by.rival) moment(W, `맞수 ${by.name}에게 쓰러짐`, 0, { hero: true, big: true, kind: 'rival' });
   if (n === 3 || n === 5 || n === 8 || n === 10 || n === 15 || n === 20 || n === 30 || n === 50) pkStreakSay(W, by, n); // (연출 점검: 75연속까지 5킬마다 떠서 무감각했다)
   return k;
 }
 function pkStreakSay(W, b, n) {
-  const h = W.hero, bountyNew = n === PK.bounty;
+  const h = W.hero, bountyNew = n === PK.bounty, tw = n >= 15 ? '전설' : n >= 10 ? '무적' : n >= 8 ? '무인지경' : n >= 5 ? '학살' : '';
   if (b.hero) {
-    const text = n >= 8 ? `${n}연속 처치! 무인지경입니다` : bountyNew ? `${n}연속 처치! 척살령이 내려졌습니다` : `${n}연속 처치!`;
+    const text = `${n}연속 처치${tw ? `, ${tw}` : ''}${bountyNew ? ', 척살령' : ''}`;
     if (n > 3 && n < 5) pkBanner(W, text, 3); // (큰 알림이 뜨는 것은 띠에 또 띄우지 않는다. 3연속은 위젯과 채팅만)
     A.say(text, 'sys');
-    if (n >= 5) A.herald(n >= 8 ? `${n}연속 처치, 무인지경` : `${n}연속 처치`, bountyNew ? '척살령이 내려졌다' : '', n >= 8 ? 'red' : 'gold', { pri: 4, snd: 'kill', shake: 0.12 });
+    if (n >= 5) A.herald(tw, `${n}연속 처치${bountyNew ? ', 척살령' : ''}`, n >= 8 ? 'red' : 'gold', { pri: 4, snd: 'kill', shake: 0.12 });
     if (bountyNew) A.say('적 문파가 내 목을 노립니다', 'warn');
     moment(W, `내 ${n}연속 처치`, 0, { hero: true, big: n >= PK.bounty, kind: 'streak' });
     if (n >= PK.bounty) {
@@ -4106,7 +4106,7 @@ function pkStreakSay(W, b, n) {
   }
   // (a field of forty: a three in the chat only by the hero, a five by it or ours, an eight for all)
   const near = d2(b, h) < 16;
-  const text = n >= 8 ? `${gname(W, b.team)} ${b.name} ${n}연속 처치! 무인지경입니다` : bountyNew ? `${gname(W, b.team)} ${b.name} ${n}연속 처치! 척살령이 내려졌습니다` : `${gname(W, b.team)} ${b.name} ${n}연속 처치`;
+  const text = `${gname(W, b.team)} ${b.name} ${n}연속 처치${tw ? `, ${tw}` : ''}${bountyNew ? ', 척살령' : ''}`;
   if (n >= 8 || near || (n >= PK.bounty && b.team === 0)) A.say(text, b.team === 0 ? 'sys' : 'warn');
   if (n === 8 || (n >= PK.bounty && near)) pkBanner(W, text, n >= 8 ? 2 : 1);
   if (n >= PK.bounty) moment(W, text, b.team, { big: n >= 8, kind: 'streak' });
@@ -4205,10 +4205,10 @@ function pkTick(W) {
     P.final = true;
     P.finalPts = !!(W.jaeng || W.mode === 'commander'); // (where a kill scores)
     pkBanner(W, P.finalPts ? '최후의 1분! 처치 점수 두 배' : '최후의 1분!', 5);
-    A.say(P.finalPts ? '최후의 1분! 지금부터 처치 점수가 두 배입니다' : '최후의 1분! 끝까지 밀어붙이세요', 'warn');
+    A.say(P.finalPts ? '최후의 1분: 지금부터 처치 점수가 두 배입니다' : '최후의 1분', 'warn');
     moment(W, '최후의 1분', 0, { big: true, kind: 'final' });
     // (연출 점검 2026-12-14: 음악이 판 내내 한 곡이라 마지막 1분이 달라 보이지 않았다. 연 원본 지옥 보스 곡으로 바꾸고 화면 테두리가 금빛으로 뛴다)
-    A.herald('최후의 1분', P.finalPts ? '처치 점수 두 배' : '끝까지 밀어붙여라', 'gold', { pri: 6, snd: 'boss', shake: 0.2, ms: 2600 });
+    A.herald('최후의 1분', P.finalPts ? '처치 점수 두 배' : '', 'gold', { pri: 6, snd: 'boss', shake: 0.2, ms: 2600 });
     if (A.audio) A.audio().bgm('BGM_Raid_Hell_3rdBoss');
     document.body.classList.add('finalmin');
     if (P.finalPts) for (const t of teamsOf(W)) { const b = W.alive[t].find(x => x.cls && !x.hero && !x.troop && !x.cmdr); if (b) banterPk(W, b, 'finalMin', {}, true); }
@@ -4536,7 +4536,7 @@ function objectives(W, dt) {
     }
     // Picked up by whoever steps on it (the hero too).
     const p = G.player;
-    if (!G.dead && p.tx === c.x && p.ty === c.y && !W.hero.carry) { c.by = W.hero; W.hero.carry = c; A.banner('보급 상자를 들었다! 목표 지점으로'); continue; }
+    if (!G.dead && p.tx === c.x && p.ty === c.y && !W.hero.carry) { c.by = W.hero; W.hero.carry = c; A.banner('보급 상자 운반: 목표 지점으로'); continue; }
     const b = A.occ.get(k2(c.x, c.y));
     if (b && b.war && !b.troop && !b.cmdr && !b.carry && !b.dead) { c.by = b; b.carry = c; }
   }
@@ -6879,7 +6879,7 @@ function springAmbush(W, q, f) {
   const ld = q.leader && !q.leader.dead ? q.leader : q.members.find(m => !m.dead && !m.hero);
   if (ld) shout(W, ld, '기습');
   if (q.team === 0) { if (ld) chat(W, ld, 'sprung', ['지금이에요! 덮쳐요!', '매복 성공! 쳐요 쳐!', '걸렸다! 다 나와요!'], { every: 8, must: true, emo: 'rage' }); }
-  else if (f && (f.hero || f.team === 0) && d2(f, W.hero) < 10) { A.banner('적 매복!'); A.say(`[${W.teams[q.team].name}] ${q.name}${particle(q.name, '이')} 숨어 있다 덮칩니다!`, 'warn'); }
+  else if (f && (f.hero || f.team === 0) && d2(f, W.hero) < 10) { A.banner('적 매복!'); A.say(`[${W.teams[q.team].name}] ${q.name} 매복`, 'warn'); }
 }
 
 // ------------------------------------------------ support casts: 기원, buffs, revives
@@ -7745,7 +7745,7 @@ function warHuntParty(W) {
   if (pool.length < 2) return;
   for (const b of pool) b.hparty = W.t + PARTY.sec;
   const lead = pool[0];
-  A.herald('암살조 출격', `${W.teams[t].name} ${lead.name} 외 ${pool.length - 1}명이 나를 쫓는다`, 'red', { pri: 5, snd: 'boss', shake: 0.1 });
+  A.herald('암살조 출격', `${W.teams[t].name} ${lead.name} 외 ${pool.length - 1}명`, 'red', { pri: 5, snd: 'boss', shake: 0.1 });
   A.say(`[대항전] ${W.teams[t].name}의 ${lead.name} 외 ${pool.length - 1}명이 암살조를 꾸려 나를 쫓습니다.`, 'warn');
   lead.bubble = { text: pick(['저 녀석부터 눕힌다', '최강자 사냥 간다 따라와', '묶고 다 같이 친다', '오늘은 네 차례다']), t: G.t };
   if (W.diag) W.diag.party = (W.diag.party || 0) + 1;
@@ -8853,7 +8853,7 @@ function updateRaid(dt) {
   const broken = !W.alive[0].length || ((G.dead || W.heroOut) && raidN && W.alive[0].length <= raidN * 0.25);
   if (W.boss && broken) {
     W.wipeT = (W.wipeT || 0) + dt;
-    if (W.wipeT > 1.5 && W.wipeT - dt <= 1.5 && W.alive[0].length) { A.say('공격대가 무너집니다! 버티십시오!', 'warn'); A.herald('공격대 붕괴 직전', '공대원 넷 중 셋 이상 쓰러짐', 'red', { pri: 8 }); }
+    if (W.wipeT > 1.5 && W.wipeT - dt <= 1.5 && W.alive[0].length) { A.say('공격대 전멸 위기입니다. 버티세요.', 'warn'); A.herald('공격대 붕괴 직전', '공대원 넷 중 셋 이상 쓰러짐', 'red', { pri: 8 }); }
     if (W.wipeT > (W.alive[0].length ? 8 : 2) && !G.over) { W.wiped = true; A.say('공격대가 전멸했습니다.', 'warn'); A.raidFail(`${W.def.name} 실패: 전멸`); }
   } else W.wipeT = 0;
 }
@@ -9299,7 +9299,7 @@ function groTick(W, dt) {
     R.on = true;
     R.n++;
     R.until = rageAt;
-    A.banner(`${W.teams[1].name}${particle(W.teams[1].name, '이')} 광폭화 의식을 시작한다! 무력화로 끊어라`);
+    A.banner(`${W.teams[1].name} 광폭화 의식: 무력화로 끊기`);
     A.say(`${W.teams[1].name}${particle(W.teams[1].name, '이')} 광폭화 의식을 시작합니다. ${RAID_GRO.ritual}초 안에 무력화 막대를 비우면 광폭화가 ${RAID_GRO.delay}초 늦춰집니다 (막대가 ${RAID_GRO.ritualK}배 빨리 깎임)`, 'warn');
     call(W, 'ritual', 0, ['광폭 의식이에요! 기절, 마비 다 넣어요!', '의식 끊어야 돼요!! 제어기 아끼지 마요!']);
   }
@@ -9480,7 +9480,7 @@ function raidCalls(W, dt) {
       credit(c, 'obj', 8);
       W.stat.cuts++;
       A.say(`${c.name}: 마비! 광역기 끊었어요!`, 'party');
-      A.banner(`${c.name}의 마비! 광역기를 끊었다`);
+      A.banner(`${c.name} 마비: 광역기 끊음`);
     }
   }
 }
@@ -9709,7 +9709,7 @@ function taskTick(W, T, dt) {
       boss.stun = Math.max(boss.stun || 0, 2);
       boss.aiHold = true;
       groggyHold(boss, 2, 'task');
-      A.banner(`보호막 파괴! ${W.teams[1].name} 휘청인다! 6초간 피해 +30%`);
+      A.banner('보호막 파괴: 6초간 피해 +30%');
       return taskEnd(W, T, true);
     }
     if (left <= 0) { W.shield = null; raidPulse(W, 0.2); return taskEnd(W, T, false); }
@@ -9899,7 +9899,7 @@ function rageBlast(bl) {
     m.taskGo = { at: snap(W, q[0] + pick([-1, 0, 0, 1]), q[1]), until: bl.at + 0.3 };
   }
   A.say(`${W.teams[1].name}${particle(W.teams[1].name, '이')} 힘을 모읍니다! (광폭 광역기) 바닥의 흰 원 안으로!`, 'warn');
-  A.banner('광폭 광역기! 흰 원 안으로 피하라');
+  A.banner('광폭 광역기: 흰 원 안으로');
   call(W, 'rageBlast', 12, ['원 안으로!! 다 원으로 모여요!', '광역 온다 원 들어가요!', '흰 원! 흰 원!']);
 }
 // ------------------------------------------------ 레이드 난이도 상향 (2026-11-29, 사용자 "레이드 난이도 올리고")
@@ -10382,7 +10382,7 @@ function bossFlee(W, b) {
   G.marks.length = 0;
   G.blast = null;
   A.say(`${G.boss.name}${particle(G.boss.name, '이')} 달아났습니다. 보스 상자는 없습니다.`, 'warn');
-  A.herald(`${G.boss.name} 도주`, '아무도 막타를 넣지 못했다', 'purple', { pri: 8, snd: 'boss', ms: 2400 });
+  A.herald(`${G.boss.name} 도주`, '막타 없음', 'purple', { pri: 8, snd: 'boss', ms: 2400 });
   jaengEnd(W, '보스 도주');
 }
 
@@ -10582,8 +10582,8 @@ function jaengTick(W, dt) {
   if (W.jphase === 'gather' && W.t >= JAENG.gather) W.jphase = 'seal';
   if (W.jphase === 'boss' && W.t >= JAENG.rage) W.jphase = 'rage';
   if (old !== W.jphase) {
-    if (W.jphase === 'seal') { A.banner('봉인전! 봉인석을 차지하라'); A.say('[쟁] 봉인전: 봉인석 셋을 차지하면 점수와, 보스가 깨어날 때 피해 +15%(봉인석마다, 30초), 쥐고 있는 동안 보스 피해 +6%(봉인석마다)를 얻습니다. 내 명령(보스, 견제, 봉인)이 서 있는 동안 문파 사기 +8%.', 'sys'); }
-    if (W.jphase === 'rage') { A.banner('광폭화!'); A.say('[쟁] 광폭화: 보스가 더 세게, 더 자주 광역기를 씁니다. 부활이 10초 늦어집니다.', 'warn'); }
+    if (W.jphase === 'seal') { A.banner('봉인전: 봉인석 쟁탈'); A.say('[쟁] 봉인전: 봉인석 셋을 차지하면 점수와, 보스가 깨어날 때 피해 +15%(봉인석마다, 30초), 쥐고 있는 동안 보스 피해 +6%(봉인석마다)를 얻습니다. 내 명령(보스, 견제, 봉인)이 서 있는 동안 문파 사기 +8%.', 'sys'); }
+    if (W.jphase === 'rage') { A.banner('광폭화'); A.say('[쟁] 광폭화: 보스가 더 세게, 더 자주 광역기를 씁니다. 부활이 10초 늦어집니다.', 'warn'); }
     for (const t of W.teamIds) jaengPlan(W, t, true);
   }
   // The seals: one guild alone in the ring turns it (two at once hold it as it is); a supporter
@@ -11083,7 +11083,7 @@ function jaengParty(W) {
   if (pool.length < 2) return;
   for (const b of pool) b.hparty = W.t + PARTY.sec;
   const lead = pool[0];
-  A.herald('사냥조 출격', `${gname(W, t)} ${lead.name} 외 ${pool.length - 1}명이 나를 쫓는다`, 'red', { pri: 5, snd: 'boss', shake: 0.1 });
+  A.herald('사냥조 출격', `${gname(W, t)} ${lead.name} 외 ${pool.length - 1}명`, 'red', { pri: 5, snd: 'boss', shake: 0.1 });
   A.say(`[쟁] ${gname(W, t)}의 ${lead.name} 외 ${pool.length - 1}명이 사냥조를 꾸려 나를 쫓습니다. 하나 쓰러뜨릴 때마다 ${PARTY.gold}전.`, 'warn');
   lead.bubble = { text: pick([`${heroCallP(W)} 잡으러 간다`, '랭커 사냥 간다 따라와', `${heroCallP(W)} 어디 있냐`, '오늘은 저놈부터 눕힌다']), t: G.t };
   if (W.diag) W.diag.party = (W.diag.party || 0) + 1;
@@ -11375,7 +11375,7 @@ function heroCommand(kind) {
   // 신단 (엔드게임 3차): only while the 쟁 신단 is up or waking (it is not used up otherwise).
   const js = W.jshrine;
   if (kind === 'shrine' && !(js && (js.state === 'up' || js.state === 'soon'))) {
-    A.floatText(G.player.x, G.player.y - 80, js && js.state === 'wait' ? `신단 ${Math.max(0, Math.ceil(js.at - JSHRINE.warn - W.t))}초 뒤 예고` : '지금은 신단이 없다', '#ffd27a', true);
+    A.floatText(G.player.x, G.player.y - 80, js && js.state === 'wait' ? `신단 ${Math.max(0, Math.ceil(js.at - JSHRINE.warn - W.t))}초 뒤 예고` : '신단 없음', '#ffd27a', true);
     return;
   }
   W.heroCmdT = G.t;
@@ -11788,10 +11788,10 @@ function relicWake(W, gate) {
   R.by = null; R.team = -1; R.owner = -1; R.prog = 0; R.progTeam = -1; R.at = W.t; R.offer = 0; R.steal = 0; R.stealTeam = -1;
   R.n++;
   if (R.n === 1) {
-    A.banner('보물이 깨어났다! 정전 안에서 차지하라');
+    A.banner('보물 출현: 정전 안');
     moment(W, '보물(사신의 옥새) 출현', -1, { kind: 'relicUp', big: true });
     A.say(`[보물] 사신의 옥새가 정전 건물 안에 나타났습니다 (지도의 금빛 ◆). 열린 문의 금빛 칸을 밟고 들어가 집어 들고, 백호 석상 앞 단상(흰 원)에 바치세요.`, 'sys');
-    if (A.G().player.tx < GRAND_HALL_X) A.banner('보물은 정전 안! 열린 문으로 들어가라');
+    if (A.G().player.tx < GRAND_HALL_X) A.banner('보물은 정전 안, 열린 문으로');
   }
 }
 /** Someone lifts the treasure (from the ground, or off the altar: 탈환). */
@@ -11810,13 +11810,13 @@ function relicTake(W, b, how) {
   if (how === 'steal') {
     W.stat.steals.push({ t: Math.round(W.t), team, from: prevOwner, hero: !!b.hero });
     for (const t of W.teamIds) W.holdT[t] = 0;
-    A.banner(team === 0 ? '단상 탈환! 보물을 되찾았다' : `${name} 문파, 단상 탈환`);
+    A.banner(team === 0 ? '단상 탈환' : `${name} 문파, 단상 탈환`);
     moment(W, `${name} 문파, 단상 탈환${b.hero ? ' (내 손으로)' : ''}`, team, { hero: !!b.hero, big: true, kind: 'steal' });
     A.say(`${name} 문파 ${b.name}${particle(b.name, '이')} ${prevOwner >= 0 ? W.teams[prevOwner].name + ' 문파의 ' : ''}단상에서 보물을 빼앗았습니다!`, team === 0 ? 'sys' : 'warn');
     if (prevOwner === 0 && team !== 0) grandCall(W, 0, 'lost', ['단상 뺏겼어요! 운반자 잡아요!!', '보물 뺏김! 바로 다시 찾아와요!']);
   } else {
     W.stat.picks.push({ t: Math.round(W.t), team, hero: !!b.hero });
-    A.banner(team === 0 ? (b.hero ? '보물 획득! 단상으로 가라' : `${name} 문파, 보물 획득`) : `${name} 문파, 보물 획득`);
+    A.banner(team === 0 ? (b.hero ? '보물 획득: 단상으로' : `${name} 문파, 보물 획득`) : `${name} 문파, 보물 획득`);
     moment(W, `${name} 문파, 보물 획득${b.hero ? ' (내가 집음)' : ''}`, team, { hero: !!b.hero, kind: 'pick' });
     A.say(`${name} 문파 ${b.name}${particle(b.name, '이')} 보물을 집어 들었습니다${team === 0 ? '. 호위해서 단상으로!' : '. 운반자를 끊으세요!'}`, team === 0 ? 'sys' : 'warn');
     if (team === 0 && !b.hero) grandCall(W, 0, 'gotIt', [`${b.name} 보물 들었어요! 다 붙어서 호위!`, '보물 우리가 먹음! 단상 가요!', '운반자 지켜요! 치유사 붙어요!']);
@@ -11862,7 +11862,7 @@ function relicOffer(W, b) {
   credit(b, 'obj', 50);
   for (const m of W.alive[team]) if (!m.gate && inAltar(W, m.tx, m.ty, GRAND.altarR + 1)) credit(m, 'obj', 15);
   const name = W.teams[team].name;
-  A.banner(team === 0 ? '단상에 보물 봉헌! 이제 지켜라' : `${name} 문파, 단상에 보물 봉헌`);
+  A.banner(team === 0 ? '보물 봉헌: 단상 사수' : `${name} 문파, 단상에 보물 봉헌`);
   moment(W, `${name} 문파, 단상에 보물 봉헌${b.hero ? ' (내가 바침)' : ''}`, team, { hero: !!b.hero, big: true, kind: 'offer' });
   A.say(`${name} 문파가 중앙 단상에 보물을 바쳤습니다. ${GRAND.hold}초 동안 지키면 승리!`, team === 0 ? 'sys' : 'warn');
   if (team === 0) grandCall(W, 0, 'offered', ['봉헌 완료! 단상 둘러서 지켜요!', '다 단상으로! 원 안에 서요!', '이제 버티기만 하면 돼요!']);
@@ -11899,7 +11899,7 @@ function grandTick(W, dt) {
   if (W.allOpenAt && W.t >= W.allOpenAt) {
     W.allOpenAt = 0;
     if (W.gates.some(g => !g.dead)) {
-      A.banner('남은 수문이 모두 열렸다!');
+      A.banner('수문 모두 개방');
       moment(W, '남은 수문이 모두 열림', -1, { kind: 'gatesOpen' });
       for (const g of W.gates) if (!g.dead) grandGateBreak(W, null, g, true);
     }
@@ -11984,7 +11984,7 @@ function grandTick(W, dt) {
     // 연장: the treasure being offered or lifted off the altar as time runs out: up to GRAND.overtime more.
     const busy = (R.state === 'carried' && R.offer > 0 && R.offer < 1) || (R.state === 'altar' && R.steal > 0.05);
     if (busy && W.overtime < GRAND.overtime) {
-      if (!W.otSaid) { W.otSaid = true; A.banner('연장! 단상의 다툼이 끝날 때까지'); A.say(`[연장] 단상을 두고 다투는 중이라 최대 ${GRAND.overtime}초 연장됩니다.`, 'sys'); }
+      if (!W.otSaid) { W.otSaid = true; A.banner('연장전'); A.say(`[연장] 단상을 두고 다투는 중이라 최대 ${GRAND.overtime}초 연장됩니다.`, 'sys'); }
       W.overtime += dt;
       return;
     }
@@ -14315,7 +14315,7 @@ function ramTick(W, dt) {
   if (r.state === 'wait' && W.t >= r.at && W.left > 20) {
     r.state = 'up'; r.i = 0; r.hits = 0; r.beat = 0; r.maxHp = r.hp = 100 * (r.k > 1 ? 1.4 : 1) * (1 + gk(W, 'ram', att)); ramPos(W);
     A.say(att === 0 ? '[충차] 우리 충차 출격! 충차 곁(2칸)에 적보다 많이 서면 성문으로 굴러갑니다' : '[충차] 적 충차가 옵니다! 쪽문으로 나가 충차 곁에 서면 불태웁니다', att === 0 ? 'sys' : 'warn');
-    A.banner(att === 0 ? '충차 출격! 성문까지 호위하라!' : '적 충차 접근! 나가서 불태워라!');
+    A.banner(att === 0 ? '충차 출격: 성문까지 호위' : '적 충차 접근: 불태워라');
     moment(W, `${W.teams[att].name} 충차 출격`, att, { kind: 'ram' });
   }
   if (r.state !== 'up') return;
@@ -14333,7 +14333,7 @@ function ramTick(W, dt) {
   if (r.hp <= 0) {
     r.state = 'wait'; r.at = W.t + Math.round(50 / r.k); r.i = 0; r.downs++; ramPos(W);
     A.say(`${W.teams[def].name} 문파가 충차를 불태웠습니다! (${Math.round(50 / r.k)}초 뒤 다시)`, def === 0 ? 'sys' : 'warn');
-    A.herald('충차 파괴', `${W.teams[def].name} 문파가 불태웠다`, def === 0 ? 'blue' : 'red', { pri: 7, ms: 2200 });
+    A.herald('충차 파괴', `${W.teams[def].name} 문파`, def === 0 ? 'blue' : 'red', { pri: 7, ms: 2200 });
     moment(W, `${W.teams[def].name}, 충차 파괴${heroDef ? ' (내가 앞장)' : ''}`, def, { hero: !!heroDef, kind: 'ramDown', big: true });
     if (A.M().fx.h_kill) A.addFx('h_kill', r.x, r.y - 30, { scale: 1.2 });
     A.audio().play('blast');
@@ -14964,7 +14964,7 @@ function muhanFighter(W, team, sq, at) {
   const G = A.G();
   if (f.mhRival) {
     f.bubble = { text: '또 왔나? 다시 붙자', t: G.t + 0.4 };
-    A.say(`[무한장] ${f.name}(${f.mhRank}위) 님이 나를 찾아 중앙무한장에 들어왔습니다. 원수를 갚을 때입니다.`, 'warn');
+    A.say(`[무한장] ${f.name}(${f.mhRank}위) 님이 나를 찾아 중앙무한장에 들어왔습니다.`, 'warn');
     muhanScene(W, 'rival');
   } else if (P && P.rank <= 10 && W.t > 1) {
     W.feed.push({ t: G.t, a: '', at: -1, b: `${P.rank}위 ${f.name} 등장!`, bt: f.team, enter: true });
@@ -15462,7 +15462,7 @@ function updateMuhan(dt) {
   else if (G.t - (G.leapAt || -9) < 0.5) W.doorByLeap = true;
   if (!G.dead && W.t > 1 && !W.doorByLeap && !MA.noDoor && p.ty <= MA.out[1] && Math.abs(p.tx - MA.out[0]) <= 1) {
     if (W.joined && G.t - (h.lastHitT || -99) < MUHAN.calm) {
-      if (G.t - (W.outSaid || -9) > 2) { W.outSaid = G.t; A.say('싸우는 중에는 나갈 수 없습니다. 잠시 물러나 숨을 고르세요.', 'warn'); }
+      if (G.t - (W.outSaid || -9) > 2) { W.outSaid = G.t; A.say('싸우는 중에는 나갈 수 없습니다. 잠시 싸움에서 빠진 뒤에 나가세요.', 'warn'); }
     } else return muhanOut(W, 'door');
   }
   ghostsFeed(W, G.t);
@@ -15573,7 +15573,7 @@ function muhanDown(W) {
   { const k = by && by.mhStyle ? by.mhStyle : '?'; (W.mhStat.heroDownBy = W.mhStat.heroDownBy || {})[k] = (W.mhStat.heroDownBy[k] || 0) + 1; }
   if (A.muhanDown) A.muhanDown(W.run, by);
   if (W.duel) A.mhsDuel.down(W, G); // (대회 1:1: 심판의 판정, 관중의 탄식, 「패배」)
-  else { A.say('사망했습니다. 무한장 로비에서 다시 일어납니다.', 'warn'); A.banner('사망했습니다'); }
+  else { A.say('사망했습니다. 무한장 로비에서 다시 일어납니다.', 'warn'); A.banner('사망'); }
   A.audio().play('lose');
   return true;
 }
@@ -15602,13 +15602,13 @@ function muhanFall(W, f, by) {
   }
   if (!heroIn) return;
   if (W.duel && W.duel.kind === 'spar') return; // (마을의 1:1 결투: 명예·연승·열쇠 없이)
-  if (f.mhId) { f.bubble = { text: pick(['다음엔 안 진다', '크윽, 방심했다', '기억해 두겠다', '운이 좋았군']), t: G.t }; if (f.mhRival) muhanScene(W, 'revenge'); }
+  if (f.mhId) { f.bubble = { text: pick(['다음엔 안 짐', '아 방심했네', '기억해 둠', '운 좋았네']), t: G.t }; if (f.mhRival) muhanScene(W, 'revenge'); }
   W.run.ko++;
   W.run.streak++;
   if (W.run.streak === 3 || W.run.streak === 5 || W.run.streak === 8) {
     const s = W.run.streak;
-    A.herald(`${s}연승`, s >= 8 ? '무한장의 공적이 되었다' : s >= 5 ? '수행자들의 표적이 되었다' : '연승을 잇는다', s >= 5 ? 'red' : 'gold', { pri: 4, snd: 'kill', shake: 0.1 });
-    A.say(`[무한장] ${s >= 5 ? '저자부터 끊어라!' : '저자, 손속이 매섭다'}`, 'warn');
+    A.herald(`${s}연승`, s >= 8 ? '무적' : s >= 5 ? '학살' : '', s >= 5 ? 'red' : 'gold', { pri: 4, snd: 'kill', shake: 0.1 });
+    A.say(`[무한장] ${s}연승${s >= 5 ? ', 모두가 나를 노립니다' : ''}`, 'warn');
   }
   const got = A.muhanKo ? A.muhanKo(f, W.run, W.heroCp) : 0;
   W.run.honor += got;

@@ -430,7 +430,7 @@ function tick(b, dt) {
     const all = crowd().filter(o => !o.hero), up = all.filter(o => !o.dead && !o.down && o.hp > 0).length;
     const was = s.crisis;
     s.crisis = all.length >= 6 && up < all.length * 0.5;
-    if (s.crisis && !was && t - (s.crisisSaid || -99) > 25) { s.crisisSaid = t; A.herald('전멸 위기', `공대원 ${up}/${all.length}, 살리거나 버텨라`, 'red', { pri: 5, ms: 1800, snd: 'ext_drums' }); }
+    if (s.crisis && !was && t - (s.crisisSaid || -99) > 25) { s.crisisSaid = t; A.herald('전멸 위기', `생존 ${up}/${all.length}`, 'red', { pri: 5, ms: 1800, snd: 'ext_drums' }); }
   }
   if (b.stun > 0 || b.groggyT > t || (b.rg && b.rg.until > t)) return false;
   // a new phase: its first blow at once (after the roar's guard)
@@ -766,7 +766,7 @@ MAKERS.zone = (def, b, s) => {
       sp = sp2;
       const nz = zone(circleT(bx, by, R).filter(([x, y]) => Math.max(Math.abs(x - sp[0]), Math.abs(y - sp[1])) > 2), z.at, { safe: [sp], fxN: 9, made: z.made });
       m.zones[0] = nz;
-      A.floatText(sp[0] * TILE + TILE / 2, sp[1] * TILE - 20, '빛이 옮겨 간다!', '#ffe08a', true);
+      A.floatText(sp[0] * TILE + TILE / 2, sp[1] * TILE - 20, '빛 이동', '#ffe08a', true);
     };
   } else if (def.shape === 'lit') {
     // eclipse: dark over all, lit circles (r 1.8) 3~7 tiles off the boss are safe
@@ -903,7 +903,7 @@ MAKERS.counter = (def, b, s) => {
       s.stat.fail++;
       A.shake(0.4);
       if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y - 10, { scale: 1.5, must: true, mech: true, anchor: 'bottom' });
-      A.floatText(g.player.x, g.player.y - 90, `${def.name}: 끊지 못했다`, '#ff8a70', true);
+      A.floatText(g.player.x, g.player.y - 90, `${def.name}: 끊기 실패`, '#ff8a70', true);
       s.stat.log.push(['counter', +t.toFixed(1), 'X']);
     }
   };
@@ -944,7 +944,7 @@ MAKERS.soak = (def, b, s) => {
     }
     A.shake(0.35);
     if (short) s.stat.fail++; else s.stat.ok++;
-    A.floatText(g.player.x, g.player.y - 90, short ? `원 ${short}개가 비었다` : '고루 나눠 받았다', short ? '#ff9a7a' : '#ffe08a', true);
+    A.floatText(g.player.x, g.player.y - 90, short ? `빈 원 ${short}개` : '고루 나눔', short ? '#ff9a7a' : '#ffe08a', true);
     s.stat.log.push(['soak', +G().t.toFixed(1), counts.join('/')]);
   };
   // (공대원: 가까운 원 중 덜 찬 곳으로)
@@ -1020,7 +1020,7 @@ MAKERS.pass = (def, b, s) => {
   const give = to => {
     m.cool.set(m.holder, G().t + 3);
     m.holder = to; m.since = G().t; m.passes++;
-    A.floatText(to.x, to.y - 80, to === g.player ? '낙인이 넘어왔다!' : '낙인 넘김', to === g.player ? '#ff7a50' : '#ffc080', to === g.player);
+    A.floatText(to.x, to.y - 80, to === g.player ? '낙인 받음' : '낙인 넘김', to === g.player ? '#ff7a50' : '#ffc080', to === g.player);
     A.audio().play('flip');
   };
   m.tick = () => {
@@ -1152,13 +1152,13 @@ MAKERS.tower = (def, b, s) => {
     s.stat.log.push(['tower', +G().t.toFixed(1), towers.map(q => (q.hero ? 'H' : '') + q.got).join(' ')]);
     if (miss) {
       raidWide(Math.min(0.6, MECH.towerFail + MECH.towerFailMore * (miss - 1) + (heroMiss ? MECH.heroTowerFail - MECH.towerFail : 0)), 'towerFail');
-      A.banner(heroMiss ? '내 탑이 비었다! 공대 전체 피해' : `빈 탑 ${miss}개! 공대 전체 피해`);
+      A.banner(heroMiss ? '내 탑 비움: 공대 전체 피해' : `빈 탑 ${miss}개: 공대 전체 피해`);
       A.shake(0.45);
       A.quake('wipe'); // (화면 흔들림: 공대 전체가 무너지는 한 방)
       burstOver(s, bodies().map(o => [o.tx, o.ty]), s.theme.hit, 0.9, 10);
       s.stat.fail++;
       if (heroMiss) s.stat.heroFail = (s.stat.heroFail || 0) + 1;
-    } else { s.stat.ok++; A.floatText(p.x, p.y - 96, '탑을 모두 막았다!', '#ffe08a', true); }
+    } else { s.stat.ok++; A.floatText(p.x, p.y - 96, '탑 모두 막음', '#ffe08a', true); }
     m.miss = miss;
   };
   m.cost = (x, y, body) => {
@@ -1195,7 +1195,7 @@ MAKERS.buster = (def, b, s) => {
     hurt(tgt, (isHero(tgt) ? MECH.buster : MECH.busterMate) * (1 + 0.6 * n), 'buster');
     tgt.mVuln = n + 1; tgt.mVulnT = now + 20;
     A.floatText(tgt.x, tgt.y - 64, `약화 ${n + 1}겹`, n ? '#ff5050' : '#ffb060', true);
-    if (isHero(tgt) && n + 1 >= 2) A.banner('약화 두 겹! 다음 강타 전에 다른 탱커에게 보스를 넘겨라');
+    if (isHero(tgt) && n + 1 >= 2) A.banner('약화 2겹: 탱커 교대');
     if (isHero(tgt)) noteHero(s, 'buster');
     for (const o of bodies()) if (o !== tgt && near(o, tgt.tx, tgt.ty, r)) { hurt(o, MECH.busterSplash, 'buster'); if (isHero(o)) noteHero(s, 'busterSplash'); }
     A.shake(0.35);
@@ -1251,7 +1251,7 @@ MAKERS.dps = (def, b, s) => {
       Wr.exposed = t + 6;
       b.stun = Math.max(b.stun || 0, 3);
       S().cast = null;
-      A.banner(`${def.name} 파괴! 보스가 휘청인다. 6초간 피해 +30%`);
+      A.banner(`${def.name} 파괴: 6초간 피해 +30%`);
       A.floatText(b.x, b.y - 140, '보호막 파괴!', '#9ad8ff', true);
       if (A.fxOk(A.FX.shield)) A.addFx(A.FX.shield, b.x, b.y - 60, { scale: 2.4, must: true, mech: true });
       s.stat.ok++; s.stat.dpsOk = (s.stat.dpsOk || 0) + 1;
@@ -1263,7 +1263,7 @@ MAKERS.dps = (def, b, s) => {
     m.done = true;
     if (Wr.shield === sh) Wr.shield = null;
     for (const o of bodies()) hurt(o, isHero(o) ? MECH.dpsFail : MECH.dpsFailMate, 'dps');
-    A.banner(`${def.name}! 보호막을 깨지 못했다`);
+    A.banner(`${def.name}: 보호막 파괴 실패`);
     A.shake(0.8);
     A.quake('wipe');
     A.dark(0.5);
@@ -1309,7 +1309,7 @@ MAKERS.adds = (def, b, s) => {
       m.done = true;
       for (const e of live) { A.kill(e); }
       raidWide(MECH.addsBoom * live.length, 'adds');
-      A.banner(`${def.name}${particle(def.name, '이')} 폭주했다!`);
+      A.banner(`${def.name} 폭주`);
       A.shake(0.4);
       A.quake('wipe');
       s.stat.fail++;
@@ -1354,7 +1354,7 @@ MAKERS.pull = (def, b, s) => {
       pulled = true;
       carryAll(b, def.n || 3, false);
       if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y, { scale: 1.2, must: true, mech: true, anchor: 'bottom' });
-      A.banner(`${def.name}! 원 밖으로 걸어 나가라`);
+      A.banner(`${def.name}: 원 밖으로`);
     }
     tk();
   };
@@ -1388,7 +1388,7 @@ MAKERS.knock = (def, b, s) => {
     if (!thrown && G().t >= at) {
       thrown = true;
       carryAll(b, n, true);
-      for (const o of bodies()) if (o.mechFell) { hurt(o, MECH.knock, 'knock'); o.mechFell = false; if (isHero(o)) { noteHero(s, 'void'); A.floatText(o.x, o.y - 70, G().stage.id === 'raid_abyss' ? '허공에 떨어졌다!' : '벽에 부딪혔다!', '#ff7050', true); } }
+      for (const o of bodies()) if (o.mechFell) { hurt(o, MECH.knock, 'knock'); o.mechFell = false; if (isHero(o)) { noteHero(s, 'void'); A.floatText(o.x, o.y - 70, G().stage.id === 'raid_abyss' ? '추락' : '벽 충돌', '#ff7050', true); } }
       if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y, { scale: 1.3, must: true, mech: true, anchor: 'bottom' });
     }
     tk();
@@ -1439,7 +1439,7 @@ MAKERS.tether = (def, b, s) => {
     m.held = d >= need ? m.held + dt : 0;
     if (m.held >= 1) {
       m.done = true;
-      A.banner(`${def.name}${particle(def.name, '을')} 끊었다!`);
+      A.banner(`${def.name} 끊음`);
       A.floatText(p.x, p.y - 90, '사슬 끊음!', '#ffe08a', true);
       if (A.fxOk(s.theme.hit)) A.addFx(s.theme.hit, (p.x + anchor.x) / 2, (p.y + anchor.y) / 2 - 20, { scale: 1.6, must: true, mech: true });
       s.stat.ok++;
@@ -1451,7 +1451,7 @@ MAKERS.tether = (def, b, s) => {
     noteHero(s, 'tether');
     if (anchor !== b) hurt(anchor, MECH.tether * 1.2, 'tether');
     b.hp = Math.min(b.maxHp, b.hp + b.maxHp * MECH.tetherHeal);
-    A.banner(`${def.name}! 제물을 삼킨 보스가 체력을 되찾는다`);
+    A.banner(`${def.name}: 보스 체력 회복`);
     A.floatText(b.x, b.y - 140, `+${Math.round(MECH.tetherHeal * 100)}%`, '#78ff8c', true);
     if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, p.x, p.y, { scale: 1, must: true, mech: true, anchor: 'bottom' });
     s.stat.fail++; s.stat.heroFail = (s.stat.heroFail || 0) + 1;
