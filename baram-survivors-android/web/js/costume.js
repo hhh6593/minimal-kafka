@@ -19,6 +19,7 @@ import { drawMotionFxLoop } from './spellfx.js'; // 무기와 옷의 마법·공
 import { MP_LOOKS } from './myeongpum.js';
 import { CRAFTS } from './items.js';
 import { EGG_LOOKS } from './egg.js'; // 콜라보 숨은 코디
+import { HAT_WHOLE, HAT_KEEP, HAT_FILE } from './hathair.js'; // 모자 밑 머리카락 (tools/hat_hair.py)
 // 얻은 장비의 모습 (장비 다양성 2026-12-10, 사용자 "멋 세팅별 다양성"): every made piece drawn with a layer of its own (worn:
 // 스타일룸 망토, 사흉 무기, 무신, 서라벌 …) is a look too once owned, by the 명품의 rule (mpOwned: that piece in any class's bag
 // once) — the flashiest pictures were only seen while wearing the piece, so the look went with the grade.
@@ -604,9 +605,8 @@ export function costumeBonus() {
 
 /** The variants a costume puts on a hero (applied over the gear's in game.js yGearVariants). */
 export function costumeVariants(H, cos, out) {
-  if (!cos) return out;
-  const items = costumeItems();
-  let wholeHat = false;
+  // (2026-12-15 사용자 "코디 투구가 머리 삐져나오는 현상": 코디 없이 낀 장비 투구도 모자 밑 머리카락 규칙을 따른다, hatHair)
+  if (!cos) return headParts(H, {}, out, hatHair(H, out.helmet));
   for (const [kind, id] of Object.entries(cos)) {
     // 투명 모자 / 망토: the worn helmet or cape not drawn (its stats stay).
     if (id === HIDE) {
@@ -636,12 +636,23 @@ export function costumeVariants(H, cos, out) {
       if (H.layers.sback && H.layers.sback[v]) out.sback = v;
       else delete out.sback;
     }
-    if (kind === 'helmet' && items[id] && items[id].whole && H.layers.head && H.layers.head.nohair) {
-      out.head = 'nohair';
-      wholeHat = true;
-    }
   }
-  return dyeParts(H, cos, headParts(H, cos, out, wholeHat));
+  return dyeParts(H, cos, headParts(H, cos, out, hatHair(H, out.helmet)));
+}
+
+/** 모자 밑 머리카락 (2026-12-15, 사용자 "코디 투구가 머리 삐져나오는 현상"): what the helmet drawn (layer v) does to the hair, as
+ *  연 does it (tools/hat_hair.py, hathair.js): 'whole' the hat holds the hair (WHOLE_HAT: the face alone), 'keep' the hair as it is
+ *  (NOT_CHANGE_HAIR_EQUIP: a band, a mask, ears), 'flat' the hair pressed flat under it (연's B sheet, layers "c<id>_h" and "own_h").
+ *  The game drew the full hair under every hat but the whole ones: spikes, tails and crowns stuck out of caps and helmets, the
+ *  class's own hair under the gear's helmets too. A picture not 연's (the style room's, a collab's) goes by its sheet, measured:
+ *  over little of the head a keep, else flat. null: no helmet drawn (none, or 투명 모자). */
+function hatHair(H, v) {
+  const m = v && H.layers.helmet && H.layers.helmet[v];
+  if (!m) return null;
+  if (HAT_FILE[m.file]) return HAT_FILE[m.file];
+  const id = v[0] === 'c' ? v.slice(1) : v, it = costumeItems()[id];
+  if ((it && it.whole) || HAT_WHOLE.has(id)) return 'whole';
+  return HAT_KEEP.has(id) ? 'keep' : 'flat';
 }
 
 /** 염색: the hair worn (and what hangs behind it) as a dyed variant "<v>~<dye>": the same layer with
@@ -649,7 +660,8 @@ export function costumeVariants(H, cos, out) {
  *  (dyeImage). Without a hair layer of its own (the class's own hair is in its head) nothing. */
 function dyeParts(H, cos, out) {
   // (A dye not owned is only tried on: what is worn is held to the owned by wornCostume.)
-  if (!cos.dye || !DYE_BY[cos.dye]) return out;
+  // (the class's own hair is dyed only with a face picked, as before: under a hat it is a layer of its own, own_h)
+  if (!cos.dye || !DYE_BY[cos.dye] || !(cos.hair || cos.head)) return out;
   for (const kind of ['hair', 'back']) {
     const v = out[kind], L = H.layers[kind];
     if (!v || !L || !L[v]) continue;
@@ -660,26 +672,44 @@ function dyeParts(H, cos, out) {
   return out;
 }
 
-/** 헤어·얼굴: the head in parts (a face, a hair over it, what hangs behind), the hat that holds the
- *  hair (wholeHat) leaving the face alone. Without either the class's own head stays whole. */
-function headParts(H, cos, out, wholeHat) {
+/** 헤어·얼굴: the head in parts (a face, a hair over it, what hangs behind), as the hat worn has it (hatHair): a whole
+ *  hat leaves the face alone, a flat one the hair pressed flat (연's B sheet "_h"; the class's own hair too, own_h). Without
+ *  hair or face picked and no hat that changes the hair, the class's own head stays whole. */
+function headParts(H, cos, out, hat) {
   const L = H.layers, hair = cos.hair, face = cos.head;
-  if (!hair && !face) return out;
+  // (flat only where the build has 연's B sheets: an older one keeps the hair as it was)
+  const flat = hat === 'flat' && !!(L.hair && L.hair.own_h);
+  if (!hair && !face && hat !== 'whole' && !flat) return out;
   const fv = face && L.head && L.head['c' + face] ? 'c' + face : 'nohair';
   if (!L.head || !L.head[fv]) return out;
-  if (wholeHat) {
+  if (hat === 'whole') {
     out.head = fv;
     return out;
   }
-  const it = hair && costumeItems()[hair];
+  const it = hair && costumeItems()[hair], v = 'c' + hair;
   if (it && it.whole) out.head = fv; // 대머리: the face alone
-  else if (hair && L.hair && L.hair['c' + hair]) {
+  else if (hair && L.hair && L.hair[v]) {
     out.head = fv;
-    out.hair = 'c' + hair;
-    // 사신수 무신의 헤어 under a hat or helmet (one drawn, not 투명): its cut at the top of the
-    // skull, the original's crown and ornament not poking through the hat.
-    if (out.helmet && L.hair['c' + hair + '_h']) out.hair = 'c' + hair + '_h';
-    if (L.back && L.back['c' + hair]) out.back = 'c' + hair;
+    // 사신수 무신의 헤어 under a hat (its cut at the top of the skull, the crown and ornament not through the hat; what hangs
+    // behind stays), 연's hairs pressed flat with what hangs of them (B: often none, a tail under the hat).
+    // (cut above the hat where it is drawn, drawUnderHat)
+    const under = (Lk, k) => (Lk[k + '^hat'] = Lk[k + '^hat'] || Object.assign({}, Lk[k], { hatClip: 1 }), k + '^hat');
+    if (hat && hat !== 'keep' && L.hair[v + '_h']) {
+      // 사신수 무신: its cut, and its mane (wider than the cut skull) cut above the hat; 연's: the B sheet as it is
+      out.hair = it && it.musin ? under(L.hair, v + '_h') : v + '_h';
+      const b = it && it.musin ? v : v + '_h';
+      if (L.back && L.back[b]) out.back = under(L.back, b);
+    } else if (flat && !(it && it.musin)) {
+      // a hair with no B sheet (연's 변발 and 날개 머리, the collab hairs): all of it under the hat cut above it
+      out.hair = under(L.hair, v);
+      if (L.back && L.back[v]) out.back = under(L.back, v);
+    } else {
+      out.hair = v;
+      if (L.back && L.back[v]) out.back = v;
+    }
+  } else if (flat) {
+    out.head = fv;
+    out.hair = 'own_h';
   } else if (fv !== 'nohair' && L.hair && L.hair.own) {
     out.head = fv;
     out.hair = 'own';
@@ -794,9 +824,38 @@ export function drawLayers(g, H, sheets, a, f, box) {
     //  has the number — the object read as a number drew the 1x sheet at NaN, nothing: 화질 보통, others, cards lost the piece)
     const q = typeof m.hd === 'number' ? m.hd : 1, R = box.R || 1, sm = (q > R || R % q !== 0) && g.imageSmoothingEnabled === false;
     if (sm) g.imageSmoothingEnabled = true;
-    g.drawImage(sh.im, (fr % cols) * w * q, (row + Math.floor(fr / cols)) * h * q, w * q, h * q, box.fx - mx, box.fy - my, w, h);
+    if (m.hatClip && sheets.helmet && kind !== 'helmet') drawUnderHat(g, sh, sheets.helmet, H, a, f, box);
+    else g.drawImage(sh.im, (fr % cols) * w * q, (row + Math.floor(fr / cols)) * h * q, w * q, h * q, box.fx - mx, box.fy - my, w, h);
     if (sm) g.imageSmoothingEnabled = false;
   }
+}
+
+/** Where a layer's frame is: its sheet rectangle (sx, sy, w, h in game pixels, q sheet pixels a game pixel) and its top left in
+ *  the frame (dx, dy). */
+function cellAt(H, m, a, f, box) {
+  const cols = m.cols || 1e9, w = m.cell ? m.cell[0] : H.cell[0], h = m.cell ? m.cell[1] : H.cell[1];
+  const mx = m.foot ? m.foot[0] : H.foot[0], my = m.foot ? m.foot[1] : H.foot[1], q = typeof m.hd === 'number' ? m.hd : 1;
+  const [row, fr] = layerCell(m, a, f);
+  return { sx: (fr % cols) * w * q, sy: (row + Math.floor(fr / cols)) * h * q, w, h, q, dx: box.fx - mx, dy: box.fy - my };
+}
+let hatCv = null, hatMask = null;
+/** 모자 밑 머리 (meta.hatClip, headParts): a hair layer drawn under a hat that presses the hair, less all of it above the hat
+ *  (its columns and a few pixels either side, up from its lowest pixel there): what hangs behind the body, and 사신수 무신의
+ *  헤어's mane, rose round helmets. */
+function drawUnderHat(g, sh, hel, H, a, f, box) {
+  const p = cellAt(H, sh.meta, a, f, box), ph = cellAt(H, hel.meta, a, f, box), q = p.q, W = p.w * q, Hh = p.h * q;
+  if (!hatCv) { hatCv = document.createElement('canvas'); hatMask = document.createElement('canvas'); }
+  hatCv.width = hatMask.width = W;
+  hatCv.height = hatMask.height = Hh;
+  const cg = hatCv.getContext('2d'), kg = hatMask.getContext('2d');
+  cg.imageSmoothingEnabled = kg.imageSmoothingEnabled = false;
+  cg.drawImage(sh.im, p.sx, p.sy, W, Hh, 0, 0, W, Hh);
+  kg.drawImage(hel.im, ph.sx, ph.sy, ph.w * ph.q, ph.h * ph.q, (ph.dx - p.dx) * q, (ph.dy - p.dy) * q, ph.w * q, ph.h * q);
+  for (const s of [1, 2, 4]) { kg.drawImage(hatMask, s * q, 0); kg.drawImage(hatMask, -s * q, 0); }
+  for (let s = 1; s < Hh; s *= 2) kg.drawImage(hatMask, 0, -s);
+  cg.globalCompositeOperation = 'destination-out';
+  cg.drawImage(hatMask, 0, 0);
+  g.drawImage(hatCv, 0, 0, W, Hh, p.dx, p.dy, p.w, p.h);
 }
 
 // ---------------------------------------------------------------- the pet at the hero's heel
