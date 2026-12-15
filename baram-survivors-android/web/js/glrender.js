@@ -926,7 +926,7 @@ function show(glOn) {
 }
 
 function wantedAtBoot() {
-  try { const s = JSON.parse(localStorage.getItem('bs_settings') || '{}'); return s.draw !== '2d'; } catch (e) { return true; }
+  try { const s = JSON.parse(localStorage.getItem('bs_settings') || '{}'); return s.draw === 'gl'; } catch (e) { return false; }
 }
 
 /**

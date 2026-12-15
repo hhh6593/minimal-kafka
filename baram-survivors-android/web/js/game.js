@@ -1286,7 +1286,10 @@ function resize() {
     // (화질 2차 2026-12-15: 마을과 메뉴는 그릴 것이 적어 한 단계 크게 그려 화면이 줄인다: 휴대폰 마을 zd 2.5가 Z 2 + 1.25배
     //  부드럽게 키운 흐린 그림이던 것 → Z 3을 0.83배로. 사냥은 그대로: 몸과 효과가 많아 1.44배 화소는 무겁다. 마을이 그렇게 그려
     //  5초 평균 20ms를 두 번 넘기면 이번 실행 동안은 예전 크기로: gfxWatch.townLow)
-    const room = (G && document.body.classList.contains('hunting')) || gfxWatch.townLow ? 1.2 : 1.5;
+    // (2026-12-15 사용자 폰 측정: 레이드 35명에도 그리기 2~4ms, 60fps. 사냥도 Z를 한 단계 올려 화면이 줄이게: 1577x999를 1.25배
+    //  흐리게 키우던 것이 원인. 사냥이 그렇게 그려 5초 평균 20ms를 두 번 넘기면 이번 실행 동안은 예전 크기로: gfxWatch.huntLow)
+    const huntNow = G && document.body.classList.contains('hunting');
+    const room = (huntNow ? gfxWatch.huntLow : gfxWatch.townLow) ? 1.2 : 1.5;
     while (z > 1 && (z / zd) * (z / zd) > room) z--;
   } else z = Math.max(1, Math.floor(zd / full + 0.01));
   canvas.width = Math.round(canvas.clientWidth * full * z / zd);
@@ -1327,6 +1330,16 @@ function gfxWatch(now, dt) {
     }
   }
   const live = G && G.t >= 3 && !G.paused && !G.choosing && !G.over && !document.hidden && dt > 0;
+  // (the same for a hunt drawn a step larger than the screen: too slow for it, back to the screen's size for this run)
+  if (live && !W.huntLow && Z > canvas.clientHeight * (window.devicePixelRatio || 1) / VH + 0.01) {
+    W.hn = (W.hn || 0) + 1;
+    W.hs = (W.hs || 0) + dt;
+    if (W.hs >= 5) {
+      W.hslow = W.hs / W.hn > 0.02 ? (W.hslow || 0) + 1 : 0;
+      W.hn = W.hs = 0;
+      if (W.hslow >= 2) { W.huntLow = true; W.n = W.sum = 0; resize(); return; }
+    }
+  }
   if (W.check && (settings.gfx !== 'mid' || !settings.gfxAuto)) W.check = null; // (chosen in the menu meanwhile)
   if (W.check) {
     if (!live) { W.n = W.sum = 0; return; }
@@ -32514,7 +32527,7 @@ function syncSettings() {
   $('#opt-overlap').textContent = `겹친 캐릭터 투명도: ${overlapAlpha() >= 1 ? '끔' : Math.round((1 - overlapAlpha()) * 100) + '%'}`;
   $('#opt-warguide').textContent = '대항전 안내: ' + (settings.warGuide !== false ? '켬' : '끔');
   $('#opt-gfx').textContent = '화질: ' + GFX_NAMES[gfxHigh() ? 'high' : 'mid'];
-  $('#opt-draw').textContent = '그리기 방식: ' + (settings.draw === '2d' ? '기본' : GLR.on ? 'WebGL' : 'WebGL (지금은 기본)');
+  $('#opt-draw').textContent = '그리기 방식: ' + (settings.draw !== 'gl' ? '기본' : GLR.on ? 'WebGL' : 'WebGL (지금은 기본)');
   $('#opt-perf').textContent = '프레임 시간 표시: ' + (settings.perfShow ? '켬' : '끔');
   if (!settings.perfShow && perfShow.el) { perfShow.el.remove(); perfShow.el = null; }
   $('#opt-zoom').textContent = '화면 확대: ' + ZOOM_NAMES[settings.zoom || 0];
@@ -32864,8 +32877,10 @@ $('#opt-gfx').onclick = () => {
 };
 // 그리기 방식 (glrender.js): WebGL ↔ 기본 (the 2D canvas), at once where it can be.
 $('#opt-draw').onclick = () => {
-  if (settings.draw === '2d') delete settings.draw; else settings.draw = '2d';
-  const ok = GLR.setWanted(settings.draw !== '2d');
+  // (2026-12-15 사용자 폰 측정, 레이드 35명: 기본 그리기 2.1ms, WebGL 4.0ms, 둘 다 60fps. 폰의 2D 캔버스가 이미 그래픽 칩으로
+  //  그려 WebGL이 이득이 없어 기본을 2D로, WebGL은 고르는 사람만)
+  if (settings.draw === 'gl') delete settings.draw; else settings.draw = 'gl';
+  const ok = GLR.setWanted(settings.draw === 'gl');
   saveJson('bs_settings', settings);
   syncSettings();
   if (!ok) say(GLR.why === 'restart' ? '다음에 게임을 켤 때부터 WebGL로 그립니다' : 'WebGL을 쓸 수 없어 기본으로 그립니다', 'sys');
