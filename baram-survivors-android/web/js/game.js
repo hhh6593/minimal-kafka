@@ -52,6 +52,7 @@ import {
   initAvatars, hasAvatars, gearName, gearIcon, GEAR,
   RAID_GEAR, plainTiers, plainList, gearPower, raidSet, raidTier, MOVED_TIERS, lookAt, raidStarStep, placeKind, LEGACY_WEAPON_PLACES, legacyPlace, raidOwner, CRAFT_GEAR, CRAFT_POWER, hasShield,
 } from './avatar.js';
+import { initCrispImg } from './crispimg.js'; // 화질 4차: 창과 메뉴의 <img> 점 그림을 화면 px에 고르게
 import { GLR } from './glrender.js'; // 그리기 방식 WebGL
 
 const $ = s => document.querySelector(s);
@@ -111,6 +112,7 @@ let bitmapClock = 0, bitmapBytes = 0;
 // pictures' and effects' budgets are halved (bmBudget, fxBudget below), and what was not drawn lately is let go at once.
 let memLowUntil = 0;
 const memLow = () => performance.now() < memLowUntil;
+initCrispImg({ memLow });
 const bmBudget = () => (memLow() ? BITMAP_BUDGET / 2 : BITMAP_BUDGET);
 ctx.drawImage = function (im, a, b, c, d, e, f, g, h) {
   // A picture wholly off the canvas is not drawn (about half the draws of a crowded hunt: monsters,
