@@ -8014,6 +8014,7 @@ function frame(now) {
   frame.late = (frame.late || 0) * 0.98 + (dt > 0.02 ? 0.02 : 0);
   // The 속도 key: x2 on any ground, x3 on one already conquered (farming goes quicker).
   const fast = huntSpeed();
+  const pf = settings.perfShow ? performance.now() : 0;
   for (let i = 0; i < TEST_SPEED * fast; i++) {
     if (!G || G.paused || G.choosing || G.over) continue;
     if (G.hitstop > 0) G.hitstop -= dt;
@@ -8023,10 +8024,33 @@ function frame(now) {
     } else update(dt);
   }
   if (T && !G && !$('#town').hidden) { updateTown(dt); if (T.area !== MUHAN_HALL) Social.socialTick(dt, 'town'); }
+  const pu = pf ? performance.now() : 0;
   render(now / 1000);
+  if (pf) perfShow(dt, pu - pf, performance.now() - pu);
   gfxWatch(now, dt);
   syncUlt();
   requestAnimationFrame(frame);
+}
+
+/** 프레임 시간 표시 (settings.perfShow, 2026-12-15, 사용자 "원작은 높은 화질에도 렉이 없는데 뭐가 문제인가"): the phone's own
+ *  numbers, a second's average, in the screen's top-left corner: frames a second, a frame's whole time, the game's
+ *  reckoning (update, updateTown) and the drawing (render), with the canvas's pixels. What is left of the frame
+ *  besides those two is the browser's own (compositing, the GPU) and the wait for the next frame. */
+function perfShow(dt, calc, draw) {
+  const P = perfShow;
+  P.n = (P.n || 0) + 1; P.t = (P.t || 0) + dt; P.c = (P.c || 0) + calc; P.d = (P.d || 0) + draw;
+  P.cm = Math.max(P.cm || 0, calc); P.dm = Math.max(P.dm || 0, draw);
+  if (P.t < 1) return;
+  let el = P.el;
+  if (!el) {
+    el = P.el = document.createElement('div');
+    el.id = 'perf-show';
+    el.style.cssText = 'position:fixed;left:4px;top:4px;z-index:9999;pointer-events:none;font:11px/1.3 monospace;color:#fff;background:rgba(0,0,0,.6);padding:2px 5px;border-radius:3px;white-space:pre';
+    document.body.appendChild(el);
+  }
+  const f = v => v.toFixed(1);
+  el.textContent = `${Math.round(P.n / P.t)}fps 한장 ${f(P.t / P.n * 1000)}ms\n계산 ${f(P.c / P.n)} (최대 ${f(P.cm)})\n그리기 ${f(P.d / P.n)} (최대 ${f(P.dm)})\n${canvas.width}x${canvas.height} ${GFX_NAMES[gfxHigh() ? 'high' : 'mid']}${window.__glOn ? ' GL' : ''}`;
+  P.n = P.t = P.c = P.d = P.cm = P.dm = 0;
 }
 
 /**
@@ -32485,6 +32509,8 @@ function syncSettings() {
   $('#opt-overlap').textContent = `겹친 캐릭터 투명도: ${overlapAlpha() >= 1 ? '끔' : Math.round((1 - overlapAlpha()) * 100) + '%'}`;
   $('#opt-warguide').textContent = '대항전 안내: ' + (settings.warGuide !== false ? '켬' : '끔');
   $('#opt-gfx').textContent = '화질: ' + GFX_NAMES[gfxHigh() ? 'high' : 'mid'];
+  $('#opt-perf').textContent = '프레임 시간 표시: ' + (settings.perfShow ? '켬' : '끔');
+  if (!settings.perfShow && perfShow.el) { perfShow.el.remove(); perfShow.el = null; }
   $('#opt-zoom').textContent = '화면 확대: ' + ZOOM_NAMES[settings.zoom || 0];
   $('#opt-zoombig').textContent = '대규모 전투 화면 확대: ' + (settings.zoomBig === undefined || settings.zoomBig === null ? '위와 같이' : ZOOM_NAMES[settings.zoomBig]);
   $('#opt-mark').textContent = '내 캐릭터 표시: ' + (settings.heroMark === 'all' ? '항상' : settings.heroMark === false ? '끔' : '대규모 전투');
@@ -32829,6 +32855,11 @@ $('#opt-gfx').onclick = () => {
   saveJson('bs_settings', settings);
   syncSettings();
   if (G) say(`화질: ${GFX_NAMES[settings.gfx]}`, 'sys');
+};
+$('#opt-perf').onclick = () => {
+  settings.perfShow = !settings.perfShow;
+  saveJson('bs_settings', settings);
+  syncSettings();
 };
 $('#opt-zoombig').onclick = () => {
   const v = settings.zoomBig;
