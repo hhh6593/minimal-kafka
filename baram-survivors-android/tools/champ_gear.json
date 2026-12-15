@@ -1,6 +1,1 @@
-{
- "_doc": "패자의 황금 한 벌 (대회 챔피언 장비, web/js/champgear.js): 원작 스타일룸의 패자황금 줄과 황금빛망또를 11직업 연 영웅에. tools/champ_assets.py가 읽는다 (tools/myeongpum_assets.py의 길 그대로, 키·꼴은 myeongpum_worn.json과 같다). 레이어 s_mp_<key>.",
- "pj_helm": {"item": "패자황금투구", "cls": "warrior", "kind": "helmet"},
- "pj_armor": {"item": "패자황금신복", "cls": "warrior", "kind": "armor"},
- "pj_cape": {"item": "황금빛망또", "cls": "warrior", "kind": "cape", "maxw": 48}
-}
+{"_doc": "패자의 황금 한 벌 (대회 챔피언 장비, web/js/champgear.js): 원작 스타일룸의 패자황금 줄과 황금빛망또를 11직업 연 영웅에. tools/champ_assets.py가 읽는다 (tools/myeongpum_assets.py의 길 그대로, 키·꼴은 myeongpum_worn.json과 같다). 레이어 s_mp_<key>. pj_gapju: 피의 제단의 이름난 갑옷 패자황금갑주(helms.js a_paeja)의 입은 모습 (챔피언 셋 아님).", "pj_helm": {"item": "패자황금투구", "cls": "warrior", "kind": "helmet"}, "pj_armor": {"item": "패자황금신복", "cls": "warrior", "kind": "armor"}, "pj_cape": {"item": "황금빛망또", "cls": "warrior", "kind": "cape", "maxw": 48}, "pj_gapju": {"item": "패자황금갑주", "cls": "warrior", "kind": "armor"}}

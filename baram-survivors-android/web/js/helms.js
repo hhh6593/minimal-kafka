@@ -13,7 +13,7 @@
 // (게임성 분석 2026-12-09: 가운데가 뒤 레이드의 장비를 건너뛰어 사다리가 납작했다 — 제 레이드 자리로: 용왕의금관 14.6, 마옥갑·무신귀면방 15,
 //  천선의투구 15.2, 푸른빛용갑주 15.8, 진귀한마옥투구 16.2, 천신귀령부 16.5, 진귀한마옥갑 16.8, 마옥천관 17.4. 피의 제단 넷(19)은 그대로)
 
-import { each } from './itemdefs.js'; // (직업 목록·직업별 표: data.js CLASSES에서)
+import { each, byClass } from './itemdefs.js'; // (직업 목록·직업별 표: data.js CLASSES에서)
 const G_OF = { helmet: '이름난 투구', armor: '이름난 갑옷', shield: '이름난 방패' };
 const G_TAIL = ' (레이드 보스가 드물게, 대장장이 조합)';
 
@@ -48,7 +48,9 @@ export const HELMS = [
   armor('a_maok', 'GM마옥갑(남)', '마옥갑', 307214, 15, 'regen', ['raid_yonggung'], { pearl: 12, jinju: 8, essence: 12, kalpa: 14, scroll: 1 }, 28000),
   armor('a_pureunyong', 'GM푸른빛용갑주', '푸른빛용갑주', 307219, 15.8, 'boss', ['raid_hell', 'raid_heaven'], { hoehan: 10, seongi: 10, essence: 14, kalpa: 18, scroll: 2 }, 36000),
   armor('a_maok2', 'GM진귀한마옥갑(남)', '진귀한마옥갑', 307193, 16.8, 'life', ['raid_igye', 'raid_sahyung', 'raid_asura'], { hyeoljeong: 12, igye: 8, essence: 16, kalpa: 22, scroll: 2 }, 46000),
-  armor('a_paeja', '패자황금갑주', '패자황금갑주', 342005, 19, 'guard', ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki'], { amgyeol: 18, hyeoljeong: 16, essence: 22, kalpa: 32, scroll: 3 }, 70000),
+  // (2026-12-15, 사용자 "유성이 캐릭은 … 패자황금갑주를 입엇다고 나오는데 실제 캐릭터 외형은 다른 옷"): 입은 모습이 연의 황혼의쾌자(보라 두루마기)였다.
+  // 원작 스타일룸의 패자황금갑주 착용 렌더를 연 영웅에 (tools/champ_assets.py, champ_gear.json pj_gapju → 레이어 s_mp_pj_gapju). 없는 빌드면 base 그대로.
+  { ...armor('a_paeja', '패자황금갑주', '패자황금갑주', 342005, 19, 'guard', ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki'], { amgyeol: 18, hyeoljeong: 16, essence: 22, kalpa: 32, scroll: 3 }, 70000), worn: byClass(() => 's_mp_pj_gapju') },
   // 이름난 방패 (방패를 드는 직업만)
   shield('s_geomsin', '검신의방패', '검신의방패', 307213, 13, 'guard', ['raid_musin'], { ember: 16, jade: 6, essence: 5 }, 9000),
   shield('s_gwimun', '인왕산귀문방패', '인왕산귀문방패', 309356, 14.5, 'boss', ['raid_agni'], { ember: 26, essence: 8, kalpa: 8, scroll: 1 }, 17000),
