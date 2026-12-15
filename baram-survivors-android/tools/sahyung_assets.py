@@ -2,7 +2,7 @@
 """사흉수 확장 (2026-11-28)의 그림: 바람의나라 공식 사흉수 소개 페이지의 몬스터 움직임 그림, 원작 아이템 그림.
 
     sahyung_assets.py units NX_DIR GEAR_DIR            몬스터 14종 중 13종 → GEAR_DIR/ysahyung_add/yunit/
-    sahyung_assets.py worn GEAR_DIR YHERO2_SRC [--quick] [--pieces=a,b]  원작 GM 무기를 연 영웅 손에 → GEAR_DIR/ysahyung_add/worn/
+    sahyung_assets.py worn GEAR_DIR YHERO2_SRC [--quick] [--pieces=a,b] [--hd=2]  원작 GM 무기를 연 영웅 손에 → GEAR_DIR/ysahyung_add/worn/
     sahyung_assets.py icons GEAR_DIR [REF_DIR]          무기·방어구 아이템 그림(원작 렌더) → GEAR_DIR/ysahyung_add/gicon/
 
 NX_DIR: https://ssl.nexon.com/s2/game/Baram/2019/event/1219_intro_22B7A45937F57F8D/ 의 움직이는 그림
@@ -177,7 +177,8 @@ def worn(gear, src, *argv):
         json.dump({k: v for k, v in allc.items() if k in want or k.startswith('_')}, open(cfg, 'w', encoding='utf-8'), ensure_ascii=False)
     sinsu_worn.fetch(work, cfg, *[a for a in argv if a == '--quick'])
     outd = os.path.join(work, 'built')
-    sinsu_worn.build(work, cfg, outd, *[a for a in argv if a.startswith('--pieces=')])
+    # (--hd=2, 화질 2차: sinsu_worn.build의 두 배 장도 — index 항목의 'hd', 파일은 같은 이름 _hd2)
+    sinsu_worn.build(work, cfg, outd, *[a for a in argv if a.startswith(('--pieces=', '--hd='))])
     dst = os.path.join(gear, 'ysahyung_add', 'worn')
     os.makedirs(dst, exist_ok=True)
     idx = json.load(open(os.path.join(outd, 'index.json'), encoding='utf-8'))
@@ -187,6 +188,11 @@ def worn(gear, src, *argv):
             web = fn[:-4] + '.webp'
             Image.open(os.path.join(outd, fn)).save(os.path.join(dst, web), 'WEBP', lossless=True, method=6)
             meta['file'] = 'sinsu/' + web
+            if meta.get('hd'):
+                fn2 = os.path.basename(meta['hd']['file'])
+                web2 = fn2[:-4] + '.webp'
+                Image.open(os.path.join(outd, fn2)).save(os.path.join(dst, web2), 'WEBP', lossless=True, method=6)
+                meta['hd']['file'] = 'sinsu/' + web2
     json.dump(idx, open(os.path.join(dst, 'index.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     print('worn layers', sum(len(v) for v in idx.values()))
 

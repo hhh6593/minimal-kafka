@@ -780,11 +780,12 @@ def canon(item, render, conf):
     return pp, g, t, gauntlet
 
 
-def held(pp, g, t, ang, length, mirror, stretch=1.0, down=None, outline=True):
+def held(pp, g, t, ang, length, mirror, stretch=1.0, down=None, outline=True, hd=1):
     """The weapon's picture turned and sized: its grip g to its tip t along ang (radians, y down),
     length pixels long; mirrored first where it is held the other way across; drawn out stretch
     times along its own line (a spear's shaft, its width kept); down(rgba, k): the scaling (default scaled's blend;
-    tools/myeongpum_assets.py passes its pixel-art one). Returns the touched-up picture and where its grip is in it."""
+    tools/myeongpum_assets.py passes its pixel-art one). Returns the touched-up picture and where its grip is in it.
+    hd (화질 2차): length is in sheet px of an hd sheet; the outline (or the caller's margin) hd px thick."""
     bb = bbox(pp[..., 3] > 0)
     x0, y0, x1, y1 = bb
     cut = pp[y0:y1 + 1, x0:x1 + 1]
@@ -816,6 +817,13 @@ def held(pp, g, t, ang, length, mirror, stretch=1.0, down=None, outline=True):
     sc = sc[y0:y1 + 1, x0:x1 + 1]
     # (outline: touch_up's ring of 연's, or a function of the caller's that adds the same one-pixel margin —
     # tools/myeongpum_assets.py's ring round the light parts only)
+    if hd > 1:
+        if callable(outline):
+            for _ in range(hd):
+                sc = outline(sc)
+        else:
+            sc = touch_up_hd(sc, 'weapon', hd)
+        return sc, (cx - x0 + hd, cy - y0 + hd)
     return (outline(sc) if callable(outline) else touch_up(sc, 'weapon')), (cx - x0 + 1, cy - y0 + 1)
 
 
@@ -848,12 +856,27 @@ def trail(item, render, cd, f, kfig):
     return sc, round((x0 - FEET[0]) * kfig), round((y0 - FEET[1]) * kfig)
 
 
-def weapon_layers(h2, H, cls, piece, conf, render, poses, Lc, root, rows, cols, height, kfig, down=None):
+def tight(sheet, rows, cols, cell, foot, hd=1):
+    """A sheet of rows x cols cells cut to what any cell draws (화질 2차 hd sheets: phone memory), its edges on whole game px
+    (multiples of hd): (sheet, (cw, ch), (fx, fy)) in sheet px."""
+    cw, ch = cell
+    m = sheet[..., 3].reshape(rows, ch, cols, cw) > 0
+    ys, xs = np.nonzero(m.any(axis=(0, 2, 3)))[0], np.nonzero(m.any(axis=(0, 1, 2)))[0]
+    y0, y1 = ys.min() // hd * hd, -(-(ys.max() + 1) // hd) * hd
+    x0, x1 = xs.min() // hd * hd, -(-(xs.max() + 1) // hd) * hd
+    out = sheet.reshape(rows, ch, cols, cw, 4)[:, y0:y1, :, x0:x1].reshape(rows * (y1 - y0), cols * (x1 - x0), 4)
+    return np.ascontiguousarray(out), (int(x1 - x0), int(y1 - y0)), (int(foot[0] - x0), int(foot[1] - y0))
+
+
+def weapon_layers(h2, H, cls, piece, conf, render, poses, Lc, root, rows, cols, height, kfig, down=None, hd=1):
     """The weapon held in 연's hand frame by frame (class_poses): its sheet, and the part 연 draws
     behind the body (wback) where the class's own weapons have one. 연's fist (the body's skin and
     its outline round the hand) drawn back over the grip of a held weapon; a gauntlet (the 칠지천지환
     line: the blade out of a glove) sits on the fist instead. conf: "size" (SIZE's), "scale": "figure" (a
-    glove with no blade: as big as the original's against its figure), "mirror" (turned over)."""
+    glove with no blade: as big as the original's against its figure), "mirror" (turned over).
+    hd (화질 2차): the sheets at hd px a game px (the original's pixels at hd times 연's scale, 연's fist grown hd times),
+    cropped to what is drawn (cells and feet whole game px), as <piece>_<cls>_hd<hd>.png; their metas are the 1x ones'
+    shape with cell and foot in game px and 'n': hd (the caller puts them under the 1x metas' 'hd')."""
     from scipy.ndimage import binary_dilation
     # (conf "picture": (pixels, grip, tip) drawn by the caller — tools/myeongpum_assets.py's 동명성왕신검 blade)
     pp, g, t, gauntlet = (*conf['picture'], False) if 'picture' in conf else canon(conf['item'], render, conf)
@@ -886,8 +909,16 @@ def weapon_layers(h2, H, cls, piece, conf, render, poses, Lc, root, rows, cols, 
     PAD = 40
     ocw, och = cw + 2 * PAD, ch + 2 * PAD
     ofx, ofy = fx + PAD, fy + PAD
+    if hd > 1:
+        PW_, PH_, POX_, POY_ = PW * hd, PH * hd, POX * hd, POY * hd
+        ocw, och, ofx, ofy = ocw * hd, och * hd, ofx * hd, ofy * hd
+    else:
+        PW_, PH_, POX_, POY_ = PW, PH, POX, POY
     sheets = [np.zeros((rows * och, cols * ocw, 4), np.uint8) for _ in range(2)]
     body = H['layers']['body']['base']
+
+    def up(m):
+        return m.repeat(hd, 0).repeat(hd, 1) if hd > 1 else m
     for name, a in H['anims'].items():
         if name == 'dead':
             continue
@@ -902,26 +933,29 @@ def weapon_layers(h2, H, cls, piece, conf, render, poses, Lc, root, rows, cols, 
             mirror = (math.cos(p['ang']) * math.cos(a0) < 0) and abs(math.cos(p['ang'])) > 0.2
             if conf.get('mirror') is not None:
                 mirror = mirror != bool(conf['mirror'])
-            sc, gp = held(pp, g, t, p['ang'], length, mirror, stretch, down, conf.get('outline', True))
+            if hd > 1:
+                sc, gp = held(pp, g, t, p['ang'], length * hd, mirror, stretch, down, conf.get('outline', True), hd)
+            else:
+                sc, gp = held(pp, g, t, p['ang'], length, mirror, stretch, down, conf.get('outline', True))
             if sc is None:
                 continue
             gcx, gcy = gp
             # on the class's canvas: the grip on 연's hand
-            lay = np.zeros((PH, PW, 4), np.uint8)
+            lay = np.zeros((PH_, PW_, 4), np.uint8)
             if conf.get('trail') and name.startswith('atk_'):
                 # the original's own swing (청룡신검's blue water: its glowing pixels away from the
                 # blade) round 연's body as round the original's, under the blade
-                tr = trail(conf['item'], render, DIRS[name.split('_')[1]], f, tk)
+                tr = trail(conf['item'], render, DIRS[name.split('_')[1]], f, tk * hd)
                 if tr is not None:
                     t_, tx0, ty0 = tr
                     ys, xs = np.nonzero(t_[..., 3] > 0)
-                    X, Y = xs + tx0 + POX, ys + ty0 + POY
-                    ok = (X >= 0) & (X < PW) & (Y >= 0) & (Y < PH)
+                    X, Y = xs + tx0 + POX_, ys + ty0 + POY_
+                    ok = (X >= 0) & (X < PW_) & (Y >= 0) & (Y < PH_)
                     lay[Y[ok], X[ok]] = t_[ys[ok], xs[ok]]
-            px, py = int(round(POX + p['gx'] - gcx)), int(round(POY + p['gy'] - gcy))
+            px, py = int(round(POX_ + p['gx'] * hd - gcx)), int(round(POY_ + p['gy'] * hd - gcy))
             h, w = sc.shape[:2]
             ya, xa = max(0, -py), max(0, -px)
-            yb, xb = min(h, PH - py), min(w, PW - px)
+            yb, xb = min(h, PH_ - py), min(w, PW_ - px)
             if yb <= ya or xb <= xa:
                 continue
             sub = sc[ya:yb, xa:xb]
@@ -929,11 +963,14 @@ def weapon_layers(h2, H, cls, piece, conf, render, poses, Lc, root, rows, cols, 
             lay[py + ya:py + yb, px + xa:px + xb] = np.where(sub[..., 3:4] > 0, sub, dst)
             if not gauntlet:
                 # 연's fist over the grip: the body's skin by the hand, and its outline
-                b = layer_cell(h2, H, body, a['row'], f)
-                yy, xx = np.mgrid[0:PH, 0:PW]
-                near = np.hypot(xx - (POX + p['gx']), yy - (POY + p['gy'])) <= 3.2
+                b = up(layer_cell(h2, H, body, a['row'], f))
+                yy, xx = np.mgrid[0:PH_, 0:PW_]
+                if hd > 1:  # (in game px: a sheet px's middle)
+                    near = np.hypot((xx + 0.5) / hd - 0.5 - (POX + p['gx']), (yy + 0.5) / hd - 0.5 - (POY + p['gy'])) <= 3.2
+                else:
+                    near = np.hypot(xx - (POX + p['gx']), yy - (POY + p['gy'])) <= 3.2
                 sk = skin_yeon(b) & (b[..., 3] > 100) & near
-                ring = binary_dilation(sk, iterations=1) & (b[..., 3] > 100) & (b[..., :3].max(-1) < 70) & near
+                ring = binary_dilation(sk, iterations=hd) & (b[..., 3] > 100) & (b[..., :3].max(-1) < 70) & near
                 m = (sk | ring) & (lay[..., 3] > 0)
                 lay[m] = b[m]
             # split: in front of the body where 연 draws its weapons so, else behind (wback)
@@ -943,14 +980,16 @@ def weapon_layers(h2, H, cls, piece, conf, render, poses, Lc, root, rows, cols, 
                 # a spear: its shaft past the hand (to the butt) and its head each on the side of
                 # the body 연's own spears have that part on in this frame (the shaft behind the
                 # back, over the shoulder; seen from behind, across it)
-                yy, xx = np.mgrid[0:PH, 0:PW]
-                pr = (xx - POX - p['gx']) * math.cos(p['ang']) + (yy - POY - p['gy']) * math.sin(p['ang'])
+                yy, xx = np.mgrid[0:PH_, 0:PW_]
+                pr = (xx - POX_ - p['gx'] * hd) * math.cos(p['ang']) + (yy - POY_ - p['gy'] * hd) * math.sin(p['ang'])
                 # pixel by pixel where 연's spears are drawn (the butt poking out over the shoulder);
                 # where none is (a shaft 연 hides wholly behind the body), the shaft behind and the
                 # head in front
                 from scipy.ndimage import gaussian_filter
-                sf, sb = gaussian_filter(p['cf'], 1.5), gaussian_filter(p['cb'], 1.5)
+                sf, sb = up(gaussian_filter(p['cf'], 1.5)), up(gaussian_filter(p['cb'], 1.5))
                 fr = np.where(sf + sb > 0.05, sf >= sb, pr >= 0)
+            elif hd > 1 and isinstance(fr, np.ndarray):
+                fr = up(fr)
             parts = [solid & fr, solid & ~fr] if p['back'] else [solid, np.zeros_like(solid)]
             if not has_w:
                 parts = [np.zeros_like(solid), solid]
@@ -958,7 +997,7 @@ def weapon_layers(h2, H, cls, piece, conf, render, poses, Lc, root, rows, cols, 
                 if not m.any():
                     continue
                 ys, xs = np.nonzero(m)
-                ty_, tx_ = a['row'] * och + ofy + ys - POY, f * ocw + ofx + xs - POX
+                ty_, tx_ = a['row'] * och + ofy + ys - POY_, f * ocw + ofx + xs - POX_
                 ok = (ty_ >= a['row'] * och) & (ty_ < (a['row'] + 1) * och) & (tx_ >= f * ocw) & (tx_ < (f + 1) * ocw)
                 sheets[i][ty_[ok], tx_[ok]] = lay[ys[ok], xs[ok]]
     got = {}
@@ -966,6 +1005,14 @@ def weapon_layers(h2, H, cls, piece, conf, render, poses, Lc, root, rows, cols, 
         if not sh[..., 3].any():
             continue
         key = piece if i == 0 else piece + '_wb'
+        if hd > 1:
+            sh, (tcw, tch), (tfx, tfy) = tight(sh, rows, cols, (ocw, och), (ofx, ofy), hd)
+            fname = f'{key}_{cls}_hd{hd}.png'
+            Image.fromarray(sh).save(os.path.join(root, fname), optimize=True)
+            got[key] = {'kind': 'weapon' if i == 0 else 'wback', 'file': 'sinsu/' + fname, 'cols': cols, 'cell': [tcw // hd, tch // hd],
+                        'foot': [tfx // hd, tfy // hd], 'n': hd,
+                        'k': round(float(length / max(1.0, stretch * math.hypot(t[0] - g[0], t[1] - g[1]))), 3)}
+            continue
         fname = f'{key}_{cls}.png'
         Image.fromarray(sh).save(os.path.join(root, fname), optimize=True)
         got[key] = {'kind': 'weapon' if i == 0 else 'wback', 'file': 'sinsu/' + fname, 'cols': cols, 'cell': [ocw, och],
@@ -985,6 +1032,9 @@ def build(gear, *argv):
     index = json.load(open(os.path.join(h2, 'index.json'), encoding='utf-8'))
     # --pieces=a,b: only those rebuilt (the index keeps the others' entries)
     want = next((set(a.split('=', 1)[1].split(',')) for a in argv if a.startswith('--pieces=')), None)
+    # --hd=2 (화질 2차): weapons and wings also as a second sheet of the original's pixels at twice 연's scale
+    # (<piece>_<cls>_hd2.png, the index entry's 'hd': {file, cols, cell, foot, n} — game.js heroLookR). Not the hairs (fitted to 연's head).
+    HD = next((int(a.split('=', 1)[1]) for a in argv if a.startswith('--hd=')), 1)
     R = {}
 
     def render(item, cd, mt):
@@ -1049,76 +1099,97 @@ def build(gear, *argv):
                     cov = conf['retouch'] if isinstance(conf['retouch'], float) else mpa.HELD_COVER
                     down = lambda a_, k_: mpa.despeckle(mpa.pixel_down(a_, k_, cover=cov))  # noqa: E731
                 got = weapon_layers(h2, H, cls, piece, conf, render, *hands[cls], root, rows, cols, -top, k, down)
+                if HD > 1:
+                    for key_, m in weapon_layers(h2, H, cls, piece, conf, render, *hands[cls], root, rows, cols, -top, k, down, HD).items():
+                        if key_ in got:
+                            got[key_]['hd'] = {x: m[x] for x in ('file', 'cols', 'cell', 'foot', 'n')}
                 out.setdefault(cls, {}).update(got)
                 print(cls, piece, {k: v['k'] for k, v in got.items()})
                 continue
-            PAD = 70
-            ocw, och = cw + 2 * PAD, ch + 2 * PAD
-            ofx, ofy = fx + PAD, fy + PAD
-            sheet = np.zeros((rows * och, cols * ocw, 4), np.uint8)
-            side = {}
-            for name, a in H['anims'].items():
-                if name == 'dead':
-                    continue
-                motion, d = name.split('_')
-                cd = DIRS[d]
-                # (a cast shows the stand: the original's magic pose puts the weapon away and
-                # draws a spell circle on the ground)
-                mt = MOTIONS['idle'] if motion == 'cast' else MOTIONS[motion]
-                its = render(item, cd, mt)
-                bas = render(None, cd, mt)
-                side[a['row']] = ''
-                for f in range(a['n']):
-                    # the original frame for 연's frame f (the original walks in 4, strikes in its own count)
-                    j = min(len(its) - 1, f * len(its) // a['n'])
-                    if motion == 'atk':
-                        j = min(len(its) - 1, f)  # wind-up, then the blow (held over 연's last frame)
-                    ba = bas[min(j, len(bas) - 1)]
-                    it = its[j]
-                    pp, ob = piece_pixels(it, ba)
-                    if mode == 'wings':
-                        # off the plain figure's body (grown a little): wings and shoulder flares
-                        from scipy.ndimage import binary_dilation, label
-                        far = ~binary_dilation(ob, iterations=2)
-                        m = (pp[..., 3] > 0) & far
-                        lab, n = label(m)
-                        if n:
-                            sizes = np.bincount(lab.ravel())
-                            # kept: the big pieces, and those that start above the waist (stray bits of
-                            # the sleeves and the robe's hem round the hands and feet are dropped)
-                            waist = FEET[1] - 0.5 * pc_h
-                            tops = {i: np.nonzero(lab == i)[0].min() for i in range(1, n + 1)}
-                            keep = np.isin(lab, [i for i in range(1, n + 1) if sizes[i] >= 200 or (sizes[i] >= 25 and tops[i] < waist)])
-                            m = keep
-                        pp[..., 3] = np.where(m, 255, 0)
-                    bb = bbox(pp[..., 3] > 0)
-                    if not bb:
-                        side[a['row']] += '.'
+            def wings_sheet(hd):
+                """The piece's sheet (PAD round 연's cell) at hd sheet px a game px: (sheet, side, ocw, och, ofx, ofy) in sheet px."""
+                PAD = 70
+                ocw, och = (cw + 2 * PAD) * hd, (ch + 2 * PAD) * hd
+                ofx, ofy = (fx + PAD) * hd, (fy + PAD) * hd
+                sheet = np.zeros((rows * och, cols * ocw, 4), np.uint8)
+                side = {}
+                for name, a in H['anims'].items():
+                    if name == 'dead':
                         continue
-                    x0, y0, x1, y1 = bb
-                    cut = pp[y0:y1 + 1, x0:x1 + 1]
-                    sc = touch_up(scaled(cut, k), mode)
-                    # from the original feet, scaled; raised a little (연's shoulders sit lower
-                    # under its bigger head than the scale alone puts them)
-                    px = round(fx + (x0 - FEET[0]) * k)
-                    py = round(fy + (y0 - FEET[1]) * k) + 2
-                    side[a['row']] += 'f' if d == 'up' else 'b'
-                    px, py = px - 1, py - 1  # touch_up's one-pixel margin for the outline
-                    ox, oy = f * ocw + PAD + px, a['row'] * och + PAD + py
-                    h, w = sc.shape[:2]
-                    y_0, x_0 = max(oy, a['row'] * och), max(ox, f * ocw)
-                    y_1, x_1 = min(oy + h, (a['row'] + 1) * och), min(ox + w, (f + 1) * ocw)
-                    if y_1 <= y_0 or x_1 <= x_0:
-                        continue
-                    src = sc[y_0 - oy:y_1 - oy, x_0 - ox:x_1 - ox]
-                    dst = sheet[y_0:y_1, x_0:x_1]
-                    m = src[..., 3:4] > 0
-                    sheet[y_0:y_1, x_0:x_1] = np.where(m, src, dst)
+                    motion, d = name.split('_')
+                    cd = DIRS[d]
+                    # (a cast shows the stand: the original's magic pose puts the weapon away and
+                    # draws a spell circle on the ground)
+                    mt = MOTIONS['idle'] if motion == 'cast' else MOTIONS[motion]
+                    its = render(item, cd, mt)
+                    bas = render(None, cd, mt)
+                    side[a['row']] = ''
+                    for f in range(a['n']):
+                        # the original frame for 연's frame f (the original walks in 4, strikes in its own count)
+                        j = min(len(its) - 1, f * len(its) // a['n'])
+                        if motion == 'atk':
+                            j = min(len(its) - 1, f)  # wind-up, then the blow (held over 연's last frame)
+                        ba = bas[min(j, len(bas) - 1)]
+                        it = its[j]
+                        pp, ob = piece_pixels(it, ba)
+                        if mode == 'wings':
+                            # off the plain figure's body (grown a little): wings and shoulder flares
+                            from scipy.ndimage import binary_dilation, label
+                            far = ~binary_dilation(ob, iterations=2)
+                            m = (pp[..., 3] > 0) & far
+                            lab, n = label(m)
+                            if n:
+                                sizes = np.bincount(lab.ravel())
+                                # kept: the big pieces, and those that start above the waist (stray bits of
+                                # the sleeves and the robe's hem round the hands and feet are dropped)
+                                waist = FEET[1] - 0.5 * pc_h
+                                tops = {i: np.nonzero(lab == i)[0].min() for i in range(1, n + 1)}
+                                keep = np.isin(lab, [i for i in range(1, n + 1) if sizes[i] >= 200 or (sizes[i] >= 25 and tops[i] < waist)])
+                                m = keep
+                            pp[..., 3] = np.where(m, 255, 0)
+                        bb = bbox(pp[..., 3] > 0)
+                        if not bb:
+                            side[a['row']] += '.'
+                            continue
+                        x0, y0, x1, y1 = bb
+                        cut = pp[y0:y1 + 1, x0:x1 + 1]
+                        if hd > 1:
+                            sc = touch_up_hd(scaled(cut, k * hd), mode, hd)
+                            px = round((fx + (x0 - FEET[0]) * k) * hd)
+                            py = round((fy + (y0 - FEET[1]) * k + 2) * hd)
+                        else:
+                            sc = touch_up(scaled(cut, k), mode)
+                            # from the original feet, scaled; raised a little (연's shoulders sit lower
+                            # under its bigger head than the scale alone puts them)
+                            px = round(fx + (x0 - FEET[0]) * k)
+                            py = round(fy + (y0 - FEET[1]) * k) + 2
+                        side[a['row']] += 'f' if d == 'up' else 'b'
+                        px, py = px - hd, py - hd  # touch_up's one-pixel margin for the outline
+                        ox, oy = f * ocw + PAD * hd + px, a['row'] * och + PAD * hd + py
+                        h, w = sc.shape[:2]
+                        y_0, x_0 = max(oy, a['row'] * och), max(ox, f * ocw)
+                        y_1, x_1 = min(oy + h, (a['row'] + 1) * och), min(ox + w, (f + 1) * ocw)
+                        if y_1 <= y_0 or x_1 <= x_0:
+                            continue
+                        src = sc[y_0 - oy:y_1 - oy, x_0 - ox:x_1 - ox]
+                        dst = sheet[y_0:y_1, x_0:x_1]
+                        m = src[..., 3:4] > 0
+                        sheet[y_0:y_1, x_0:x_1] = np.where(m, src, dst)
+                return sheet, side, ocw, och, ofx, ofy
+            sheet, side, ocw, och, ofx, ofy = wings_sheet(1)
             fname = f'{piece}_{cls}.png'
             Image.fromarray(sheet).save(os.path.join(root, fname), optimize=True)
             out.setdefault(cls, {})[piece] = {'kind': 'aback', 'file': 'sinsu/' + fname,
                                                'cols': cols, 'cell': [ocw, och], 'foot': [ofx, ofy],
                                                'side': [side.get(r, '') for r in range(rows)], 'k': round(k, 3)}
+            if HD > 1:
+                s2, _, o2w, o2h, f2x, f2y = wings_sheet(HD)
+                if s2[..., 3].any():
+                    s2, (tcw, tch), (tfx, tfy) = tight(s2, rows, cols, (o2w, o2h), (f2x, f2y), HD)
+                    fn2 = f'{piece}_{cls}_hd{HD}.webp'  # (lossless WebP: a wide aura's hd sheet is a few hundred KB as PNG)
+                    Image.fromarray(s2).save(os.path.join(root, fn2), 'WEBP', lossless=True, method=6, quality=100)
+                    out[cls][piece]['hd'] = {'file': 'sinsu/' + fn2, 'cols': cols, 'cell': [tcw // HD, tch // HD],
+                                             'foot': [tfx // HD, tfy // HD], 'n': HD}
             print(cls, piece, 'k', round(k, 3))
     ip = os.path.join(root, 'index.json')
     if want and os.path.exists(ip):
