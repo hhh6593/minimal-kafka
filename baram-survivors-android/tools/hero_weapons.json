@@ -1,0 +1,457 @@
+{
+ "_doc": "영웅의 무기 줄 (web/js/heroline.js HERO_WEAPONS, docs/9cha_rules.md 「영웅의 무기 줄」): 원작 스타일룸의 일만 → 백인 → 천인 → 백만 → 영웅 무기, 직업마다 제 종류의 남긴 단만. tools/route_weapon_assets.py --set=yw가 읽는다(tools/myeongpum_assets.py의 길, 키·꼴은 myeongpum_worn.json과 같다). 레이어 s_mp_<key>. 백만 단은 옅은 금빛 테두리(rim), 영웅 단은 검은 칠 위로 흰 하늘빛(aura). 이 파일은 heroline.js에서 만든 것: 단이나 종류를 바꾸면 거기서 고치고 다시 만든다.",
+ "yw_w_3": {
+  "item": "천인살태도",
+  "cls": "warrior",
+  "kind": "weapon",
+  "maxw": 44
+ },
+ "yw_w_4": {
+  "item": "백만살태도",
+  "cls": "warrior",
+  "kind": "weapon",
+  "rim": [
+   [
+    255,
+    236,
+    190
+   ],
+   [
+    150,
+    110,
+    60
+   ]
+  ],
+  "maxw": 44
+ },
+ "yw_w_5": {
+  "item": "[점핑]영웅살태도",
+  "cls": "warrior",
+  "kind": "weapon",
+  "aura": {
+   "main": [
+    214,
+    228,
+    255
+   ],
+   "accent": [
+    120,
+    150,
+    210
+   ],
+   "inner": [
+    255,
+    255,
+    255
+   ]
+  },
+  "maxw": 44
+ },
+ "yw_r_1": {
+  "item": "일만절단도",
+  "cls": "rogue",
+  "kind": "weapon"
+ },
+ "yw_r_2": {
+  "item": "백인절단도",
+  "cls": "rogue",
+  "kind": "weapon"
+ },
+ "yw_r_3": {
+  "item": "천인절단도",
+  "cls": "rogue",
+  "kind": "weapon"
+ },
+ "yw_r_5": {
+  "item": "[점핑]영웅절단도",
+  "cls": "rogue",
+  "kind": "weapon",
+  "aura": {
+   "main": [
+    214,
+    228,
+    255
+   ],
+   "accent": [
+    120,
+    150,
+    210
+   ],
+   "inner": [
+    255,
+    255,
+    255
+   ]
+  }
+ },
+ "yw_m_1": {
+  "item": "일만형벌장",
+  "cls": "mage",
+  "kind": "weapon"
+ },
+ "yw_m_2": {
+  "item": "백인형벌장",
+  "cls": "mage",
+  "kind": "weapon"
+ },
+ "yw_m_3": {
+  "item": "천인형벌장",
+  "cls": "mage",
+  "kind": "weapon"
+ },
+ "yw_m_4": {
+  "item": "백만형벌장",
+  "cls": "mage",
+  "kind": "weapon",
+  "rim": [
+   [
+    255,
+    236,
+    190
+   ],
+   [
+    150,
+    110,
+    60
+   ]
+  ]
+ },
+ "yw_m_5": {
+  "item": "[점핑]영웅형벌장",
+  "cls": "mage",
+  "kind": "weapon",
+  "aura": {
+   "main": [
+    214,
+    228,
+    255
+   ],
+   "accent": [
+    120,
+    150,
+    210
+   ],
+   "inner": [
+    255,
+    255,
+    255
+   ]
+  }
+ },
+ "yw_p_3": {
+  "item": "천인신령제",
+  "cls": "poet",
+  "kind": "weapon",
+  "maxw": 38
+ },
+ "yw_p_4": {
+  "item": "백만신령제",
+  "cls": "poet",
+  "kind": "weapon",
+  "rim": [
+   [
+    255,
+    236,
+    190
+   ],
+   [
+    150,
+    110,
+    60
+   ]
+  ],
+  "maxw": 38
+ },
+ "yw_p_5": {
+  "item": "[점핑]영웅신령제",
+  "cls": "poet",
+  "kind": "weapon",
+  "aura": {
+   "main": [
+    214,
+    228,
+    255
+   ],
+   "accent": [
+    120,
+    150,
+    210
+   ],
+   "inner": [
+    255,
+    255,
+    255
+   ]
+  },
+  "maxw": 38
+ },
+ "yw_a_1": {
+  "item": "일만도살궁",
+  "cls": "archer",
+  "kind": "weapon"
+ },
+ "yw_a_2": {
+  "item": "백인도살궁",
+  "cls": "archer",
+  "kind": "weapon"
+ },
+ "yw_a_3": {
+  "item": "천인도살궁",
+  "cls": "archer",
+  "kind": "weapon"
+ },
+ "yw_a_4": {
+  "item": "백만도살궁",
+  "cls": "archer",
+  "kind": "weapon",
+  "rim": [
+   [
+    255,
+    236,
+    190
+   ],
+   [
+    150,
+    110,
+    60
+   ]
+  ]
+ },
+ "yw_a_5": {
+  "item": "[점핑]영웅도살궁",
+  "cls": "archer",
+  "kind": "weapon",
+  "aura": {
+   "main": [
+    214,
+    228,
+    255
+   ],
+   "accent": [
+    120,
+    150,
+    210
+   ],
+   "inner": [
+    255,
+    255,
+    255
+   ]
+  }
+ },
+ "yw_l_1": {
+  "item": "일만베기창",
+  "cls": "lancer",
+  "kind": "weapon"
+ },
+ "yw_l_2": {
+  "item": "백인베기창",
+  "cls": "lancer",
+  "kind": "weapon"
+ },
+ "yw_l_3": {
+  "item": "천인베기창",
+  "cls": "lancer",
+  "kind": "weapon"
+ },
+ "yw_l_5": {
+  "item": "[점핑]영웅베기창",
+  "cls": "lancer",
+  "kind": "weapon",
+  "aura": {
+   "main": [
+    214,
+    228,
+    255
+   ],
+   "accent": [
+    120,
+    150,
+    210
+   ],
+   "inner": [
+    255,
+    255,
+    255
+   ]
+  }
+ },
+ "yw_mk_1": {
+  "item": "일만위령선",
+  "cls": "monk",
+  "kind": "weapon",
+  "maxw": 26
+ },
+ "yw_mk_2": {
+  "item": "백인위령선",
+  "cls": "monk",
+  "kind": "weapon",
+  "maxw": 26
+ },
+ "yw_mk_3": {
+  "item": "천인위령선",
+  "cls": "monk",
+  "kind": "weapon",
+  "maxw": 26
+ },
+ "yw_mk_5": {
+  "item": "[점핑]영웅위령선",
+  "cls": "monk",
+  "kind": "weapon",
+  "aura": {
+   "main": [
+    214,
+    228,
+    255
+   ],
+   "accent": [
+    120,
+    150,
+    210
+   ],
+   "inner": [
+    255,
+    255,
+    255
+   ]
+  },
+  "maxw": 26
+ },
+ "yw_md_1": {
+  "item": "일만천구의",
+  "cls": "magus",
+  "kind": "weapon"
+ },
+ "yw_md_2": {
+  "item": "백인천구의",
+  "cls": "magus",
+  "kind": "weapon"
+ },
+ "yw_md_3": {
+  "item": "천인천구의",
+  "cls": "magus",
+  "kind": "weapon"
+ },
+ "yw_md_4": {
+  "item": "백만천구의",
+  "cls": "magus",
+  "kind": "weapon",
+  "rim": [
+   [
+    255,
+    236,
+    190
+   ],
+   [
+    150,
+    110,
+    60
+   ]
+  ]
+ },
+ "yw_cl_1": {
+  "item": "일만멸화포",
+  "cls": "celestial",
+  "kind": "weapon"
+ },
+ "yw_cl_3": {
+  "item": "천인멸화포",
+  "cls": "celestial",
+  "kind": "weapon"
+ },
+ "yw_cl_4": {
+  "item": "백만멸화포",
+  "cls": "celestial",
+  "kind": "weapon",
+  "rim": [
+   [
+    255,
+    236,
+    190
+   ],
+   [
+    150,
+    110,
+    60
+   ]
+  ]
+ },
+ "yw_cl_5": {
+  "item": "[점핑]영웅멸화포",
+  "cls": "celestial",
+  "kind": "weapon",
+  "aura": {
+   "main": [
+    214,
+    228,
+    255
+   ],
+   "accent": [
+    120,
+    150,
+    210
+   ],
+   "inner": [
+    255,
+    255,
+    255
+   ]
+  }
+ },
+ "yw_dk_1": {
+  "item": "일만매화도",
+  "cls": "dokkaebi",
+  "kind": "weapon"
+ },
+ "yw_dk_2": {
+  "item": "백인매화도",
+  "cls": "dokkaebi",
+  "kind": "weapon"
+ },
+ "yw_dk_3": {
+  "item": "천인매화도",
+  "cls": "dokkaebi",
+  "kind": "weapon"
+ },
+ "yw_dk_4": {
+  "item": "백만매화도",
+  "cls": "dokkaebi",
+  "kind": "weapon",
+  "rim": [
+   [
+    255,
+    236,
+    190
+   ],
+   [
+    150,
+    110,
+    60
+   ]
+  ]
+ },
+ "yw_rp_3": {
+  "item": "천인대구겸",
+  "cls": "reaper",
+  "kind": "weapon",
+  "maxw": 46
+ },
+ "yw_rp_4": {
+  "item": "백만대구겸",
+  "cls": "reaper",
+  "kind": "weapon",
+  "rim": [
+   [
+    255,
+    236,
+    190
+   ],
+   [
+    150,
+    110,
+    60
+   ]
+  ],
+  "maxw": 46
+ }
+}

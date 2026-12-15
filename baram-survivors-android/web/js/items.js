@@ -26,6 +26,8 @@ import { MYEONGPUM, myeongpumNames } from './myeongpum.js';
 import { HELMS, HELMS_LATE, helmNames } from './helms.js';
 import { ROUTES, ROUTE_WEAPONS, routeWeaponNames } from './routes.js';
 export { ROUTES, ROUTE_WEAPONS, ROUTE_TIER, ROUTE_SET } from './routes.js';
+import { HERO_WEAPONS } from './heroline.js';
+export { HERO_LINE, HERO_STEP, HERO_WEAPONS } from './heroline.js';
 export { HELMS, HELMS_LATE, HELM_TIER } from './helms.js';
 import { SP_LOOK, RAID_LOOK } from './splook.js';
 export { MUSIN_SET, musinSetOf } from './armory.js';
@@ -838,6 +840,15 @@ for (const c of [...ROUTES, ...ROUTE_WEAPONS]) {
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
   for (const k of c.only || CLASSES.map(x => x.id)) specialBase(sp, k);
+}
+// 영웅의 무기 줄 (2026-12-15, heroline.js: 스타일룸의 일만 → 영웅 무기, 직업마다 제 단만): 그 뒤에.
+for (const c of HERO_WEAPONS) {
+  CRAFTS.push(c);
+  const sp = { id: c.id, src: 'craft', srcName: `대장장이 조합, ${c.dropFrom.map(r => (STAGES.find(x => x.id === r) || RAIDS.find(x => x.id === r) || { name: r }).name).join(', ')} 보스가 드물게 떨어뜨림`,
+    raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0, gyeok: null, base: c.base, worn: c.worn };
+  SPECIALS.push(sp);
+  SPECIAL[c.id] = sp;
+  for (const k of c.only) specialBase(sp, k);
 }
 /** The pictures of the 패자의 황금 (tools/champ_assets.py icons). */
 export function champPictures() {

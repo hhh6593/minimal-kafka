@@ -5940,7 +5940,7 @@ function codexItems(cls) {
     // 화려한 망토 (capes.js): 주된 길은 보스 드랍 — 그 땅·레이드 이름을 앞에
     if (sp.craft && sp.craft.flashy) from = `${sp.craft.dropFrom.map(needsName).join(', ')} 보스 드랍${sp.craft.rare ? ', 드물게' : ''}, 또는 ${from}`;
     // (2차 점검: 이름난 장비·지역 장비는 레이드와 사냥터 보스가 완성품을 드물게 떨어뜨리는데(GEAR_FIND) 도감엔 조합만 적혀 있었음)
-    else if (sp.craft && sp.craft.dropFrom && sp.craft.dropFrom.length && /^cr_(sh|ct|in|sr|hm|jh|rg|rt)_/.test(sp.id)) from = `${from}, 또는 ${sp.craft.dropFrom.map(needsName).join(', ')} 보스가 드물게 완성품`;
+    else if (sp.craft && sp.craft.dropFrom && sp.craft.dropFrom.length && /^cr_(sh|ct|in|sr|hm|jh|rg|rt|yw)_/.test(sp.id)) from = `${from}, 또는 ${sp.craft.dropFrom.map(needsName).join(', ')} 보스가 드물게 완성품`;
     // 현대 총 (craft.egg): 조합이 없는데 '대장장이 조합: + 0전'으로 읽혔다 — 떨어지는 곳으로
     if (sp.craft && sp.craft.egg) from = gunSource(sp.craft);
     // 명품의 (myeongpum.js): 조합이 주된 길, 그 땅·레이드 보스의 드문 스페셜 몫
@@ -12913,7 +12913,7 @@ function rollSpecial(e) {
   // (and a smith's piece this place drops itself now and then: armory.js dropFrom)
   // (사흉수·이계 장비의 완성품은 여기서 빠져 전리품(rollGearFind) 한 길로만 — 드문 대박, 이 땅 보스의 스페셜 몫은 그대로)
   const mine0 = SPECIALS.filter(s => (s.src === G.stage.id || (s.craft && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id) && !s.craft.flashy // (화려한 망토: rollCape 따로)
-    && !(/^cr_(sh|ct|in|sr|hm|jh|eg|rt)_/.test(s.id) && !s.craft.egg) && !(s.craft.special && s.craft.sahyung === 'baek') // (용무기 백: rollBaek)
+    && !(/^cr_(sh|ct|in|sr|hm|jh|eg|rt|yw)_/.test(s.id) && !s.craft.egg) && !(s.craft.special && s.craft.sahyung === 'baek') // (용무기 백: rollBaek)
     && (!s.craft.only || s.craft.only.includes(G.cls.id)))) && (s.kind !== 'shield' || hasShield(G.cls.id)));
   // (사흉수 이스터 에그 총: 그 몫의 egg만큼만; 이계의 도시(home)는 제 몫 그대로. 2026-12-06: 이 직업이 그 땅의 다른 스페셜을 다 가졌으면
   //  egg 없이 늘 후보 — 가진 것만 거듭 뜨지 않게)
@@ -12976,8 +12976,8 @@ function rollCityGun(e) {
 // 완성품은 ★`star`로 떨어져(조합은 ★1) 같은 보스를 다시 돌 까닭이 되고, 이미 가진 것이면 그 장비의 별 하나(★5까지; 다 찼으면 겁화 `spare`).
 const GEAR_FIND = { raid: 0.03, boss: 0.015, star: 2, pity: { raid: Infinity, boss: Infinity }, spare: 8 }; // (사용자: 직드랍은 아주 드문 대박 — 천장 없음, 조합이 천장)
 function gearFindPool() {
-  // (끝판 갈래 장비·무기 cr_rt_: rollSpecial에서 빠진 대로 이 길로 — 2026-12-15까지 빠져 있어 레이드에서 나지 않았다)
-  return SPECIALS.filter(s => s.craft && /^cr_(sh|ct|in|sr|hm|jh|eg|rt)_/.test(s.id) && !s.craft.egg && !s.craft.fromDragon && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id)
+  // (끝판 갈래 장비·무기 cr_rt_: rollSpecial에서 빠진 대로 이 길로 — 2026-12-15까지 빠져 있어 레이드에서 나지 않았다; 영웅의 무기 줄 cr_yw_도)
+  return SPECIALS.filter(s => s.craft && /^cr_(sh|ct|in|sr|hm|jh|eg|rt|yw)_/.test(s.id) && !s.craft.egg && !s.craft.fromDragon && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id)
     && (!s.craft.only || s.craft.only.includes(G.cls.id)) && (s.kind !== 'shield' || hasShield(G.cls.id)));
 }
 function rollGearFind(e, how, force = false) {
