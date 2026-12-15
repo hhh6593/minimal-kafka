@@ -9133,16 +9133,15 @@ function bossSay(kind, lit = null) {
   $('#dlg-name').textContent = G.boss.name;
   $('#dlg-text').textContent = text;
   // The face: the top of the boss's picture, squared.
-  const c = $('#dlg-face'), g = c.getContext('2d'), im = G.boss.m.img;
-  g.imageSmoothingEnabled = false;
-  g.clearRect(0, 0, c.width, c.height);
+  const c = $('#dlg-face'), im = G.boss.m.img;
+  // (화질 4차: paintCrisp — at the screen's pixels, shrunk smoothly)
   if (G.boss.beast) {
     // A 괴수: the top of its front-facing walk frame.
     const d = M.beast[G.boss.beast], bi = pic(`beast/${G.boss.beast}.png`), side = Math.min(d.cell[0], d.cell[1]);
-    if (bi) g.drawImage(bi, (d.cell[0] - side) / 2, 0, side, side, 0, 0, c.width, c.height);
-  } else {
+    if (bi) paintCrisp(c, bi, (d.cell[0] - side) / 2, 0, side, side);
+  } else if (im && im.width) {
     const side = Math.min(im.width, im.height);
-    g.drawImage(im, (im.width - side) / 2, 0, side, side, 0, 0, c.width, c.height);
+    paintCrisp(c, im, (im.width - side) / 2, 0, side, side);
   }
   box.hidden = false;
   box.classList.remove('show');
@@ -29223,22 +29222,28 @@ function whoPiece(a, kind) {
   return gearName(a.cls.id, kind, g[kind]) || null;
 }
 /** Its figure standing, facing out, on the window's small canvas: the look it wears in town (its frames made once there). */
-function whoPortrait(cv, a, tries = 0) {
+function whoPortrait(cv0, a, tries = 0) {
+  // (화질 4차: drawn on a canvas of its own pixels, 76×92, then onto the page's at the screen's pixels — paintCrisp)
+  const cv = whoPortrait.off || (whoPortrait.off = document.createElement('canvas'));
+  cv.width = 76; // (#who-pic's own size in openWho)
+  cv.height = 92;
+  const done = () => paintCrisp(cv0, cv, 0, 0, cv.width, cv.height);
   const g = cv.getContext('2d'), H = M.yhero2 && M.yhero2[a.cls.id];
   // (one not yet seen on the screen — a 단상 ranker up the hall — has no look made: made now, drawn far off the canvas)
   if (H && (!a.yvLook || a.yvLook.gone)) drawYhero2(a.cls, a.gear, a, -99999, -99999, 'idle', 0);
   const L = a.yvLook;
   g.clearRect(0, 0, cv.width, cv.height);
-  if (!H || !L || L.gone) return;
+  if (!H || !L || L.gone) return done();
   const an = H.anims.idle_down || H.anims.walk_down;
   let pic = an && L.frames.get(an.row * 64);
   if (!pic && L.ready) { const sh = heroLookSheets(L); if (sh && L.box) pic = heroFrameMake(L, sh, an, 0); }
-  if (!pic && tries < 30) { setTimeout(() => { if (!$('#who-win').hidden && whoShown === a) whoPortrait(cv, a, tries + 1); }, 150); return; }
-  if (!pic || !L.box) return;
+  if (!pic && tries < 30) { setTimeout(() => { if (!$('#who-win').hidden && whoShown === a) whoPortrait(cv0, a, tries + 1); }, 150); return done(); }
+  if (!pic || !L.box) return done();
   const x = cv.width / 2, y = cv.height - 8;
   g.fillStyle = 'rgba(0,0,0,0.3)';
   g.beginPath(); g.ellipse(x, y - 1, 10, 3.5, 0, 0, Math.PI * 2); g.fill();
   lookBlit(g, L, pic, Math.round(x - L.box.fx), Math.round(y - L.box.fy));
+  done();
 }
 let whoShown = null;
 /** A kit's piece's rank without its 단련 (openWho: 영웅 이상만 +n이 셈에 들었음). */
@@ -32542,21 +32547,48 @@ function bossBarLife(big, bar) {
 }
 /** The boss's face on the bar: the top of its picture, squared (as bossSay's box draws it). False while its picture still loads. */
 function bossFace(c, e) {
-  const g = c.getContext('2d');
-  g.imageSmoothingEnabled = false;
-  g.clearRect(0, 0, c.width, c.height);
   if (e.beast) {
     const d = M.beast[e.beast], bi = pic(`beast/${e.beast}.png`);
     if (!d || !bi || !bi.width) return false;
     const side = Math.min(d.cell[0], d.cell[1]);
-    g.drawImage(bi, (d.cell[0] - side) / 2, 0, side, side, 0, 0, c.width, c.height);
+    paintCrisp(c, bi, (d.cell[0] - side) / 2, 0, side, side);
     return true;
   }
   const im = e.m && e.m.img;
   if (!im || !im.width) return false;
   const side = Math.min(im.width, im.height);
-  g.drawImage(im, (im.width - side) / 2, 0, side, side, 0, 0, c.width, c.height);
+  paintCrisp(c, im, (im.width - side) / 2, 0, side, side);
   return true;
+}
+/** 화질 4차 (2026-12-15): a small canvas in the page (the boss bar's face, the speaking box's, the 상태 정보 portrait) drawn at
+ *  the screen's own pixels. Before, its few pixels (34, 48, 76×92) took the boss's whole square by nearest — a 100 px picture
+ *  dropping two pixels of every three — and the page blew them up pixelated 1.52 or 2.78 times: lines one and two pixels
+ *  thick. Now the canvas is its CSS box × devicePixelRatio, the picture shrunk smoothly into it, or blown up a whole number
+ *  of times pixel for pixel and drawn down (every pixel as wide as the next). Its box and what it shows are the same. */
+function paintCrisp(c, im, sx, sy, sw, sh) {
+  const cs = getComputedStyle(c), dpr = window.devicePixelRatio || 1;
+  const W = Math.round(parseFloat(cs.width) * dpr) || c.width, H = Math.round(parseFloat(cs.height) * dpr) || c.height;
+  if (c.width !== W) c.width = W;
+  if (c.height !== H) c.height = H;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, W, H);
+  const q = Math.min(W / sw, H / sh), r = Math.round(q);
+  if (r >= 1 && Math.abs(q - r) < 0.02) {
+    g.imageSmoothingEnabled = false;
+    g.drawImage(im, sx, sy, sw, sh, 0, 0, W, H);
+    return;
+  }
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  if (q < 1) { g.drawImage(im, sx, sy, sw, sh, 0, 0, W, H); return; }
+  const m = Math.ceil(q), t = document.createElement('canvas');
+  t.width = Math.ceil(sw * m);
+  t.height = Math.ceil(sh * m);
+  const tg = t.getContext('2d');
+  tg.imageSmoothingEnabled = false;
+  tg.drawImage(im, sx, sy, sw, sh, 0, 0, t.width, t.height);
+  g.drawImage(t, 0, 0, W, H);
+  t.width = t.height = 0;
 }
 /** The side panel and the map tab, kept in step with the hunt. */
 function syncUlt() {
