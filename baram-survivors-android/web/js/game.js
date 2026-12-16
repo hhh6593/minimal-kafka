@@ -6907,7 +6907,7 @@ function openForge() {
   if (reforgePieces(cls).length) tabs.splice(tabs.includes('강화') ? tabs.indexOf('강화') + 1 : tabs.length, 0, '옵션'); // 추가 옵션 (reforgeTab)
   if (enhPieces(cls).length) tabs.splice(tabs.includes('강화') ? tabs.indexOf('강화') + 1 : tabs.length, 0, '단련'); // 단련과 잠재 (enhTab)
   if (!tabs.includes(forgeTab)) forgeTab = tabs[0];
-  $('#forge-title').textContent = `${cls.name} 장비 조합`;
+  $('#forge-title').textContent = `${cls.name} 대장간`; // (강화, 단련, 옵션, 상점 탭도 있어 「장비 조합」은 맞지 않았다)
   $('#forge-gold').innerHTML = walletHTML(progress.gold, progress.coins);
   const tb = $('#forge-tabs');
   tb.innerHTML = '';
@@ -25871,7 +25871,7 @@ function openTrade(who) {
 $('#talk').onclick = talk;
 $('#close-trade').onclick = () => { $('#trade').hidden = true; syncTownGoal(); };
 $('#town-goal').onclick = () => goTownGoal();
-$('#town-back').onclick = () => showScreen('select');
+$('#town-back').onclick = () => { selectFromTown = true; showScreen('select'); };
 addEventListener('keydown', e => {
   if ((e.code === 'Enter' || e.code === 'Space') && T && !G && !$('#town').hidden) talk();
 });
@@ -32954,9 +32954,18 @@ $('#backup-close').onclick = () => { $('#backup').hidden = true; };
 
 $('#start-btn').onclick = () => {
   audio.unlock();
+  selectFromTown = false;
   showScreen('select');
 };
-$('#back-title').onclick = () => showScreen('title');
+// (불편 점검 2026-12-16: 마을의 「직업 선택」에서 「뒤로」나 뒤로 가기를 누르면 첫 화면으로 가 직업을 다시 골라야 마을로 돌아왔다) 마을에서 왔으면 마을로
+let selectFromTown = false;
+function selectBack() {
+  if (selectFromTown && chosenClass) { selectFromTown = false; enterTown(chosenClass); return; }
+  selectFromTown = false;
+  G = null;
+  showScreen('title');
+}
+$('#back-title').onclick = () => selectBack();
 $('#back-select').onclick = () => enterTown(chosenClass);
 $('#go').onclick = () => goHunt();
 /** Into the picked ground (remembered, for 「이전 사냥터」 in the town). */
@@ -33725,8 +33734,7 @@ window.__appBack = () => {
     return true;
   }
   if (!$('#select').hidden) {
-    G = null;
-    showScreen('title');
+    selectBack();
     return true;
   }
   return false;
