@@ -54,6 +54,9 @@ WARS = {
     # 정전 compound in the middle, entered by its four ways (the south gatehouse, the west and east gateways between the
     # pavilions, the north way between the two halls), the stone dais in the compound's middle as the 단상. 78x60 tiles.
     'grand': ('Maps_5200.unity3d', 'kow_zodiac_whitetiger_siege_00_00_castle', (24, 24, 141, 114)),
+    # 장안성 쟁탈전 (2026-12-16, 통합 대항전을 교체): 연의 장안성 — 바깥 성벽의 네 문 밖 길에 네 문파의 진영, 성벽 안 해자 둘레의 외성 마당,
+    # 해자 다리들, 가운데 내궁(빨간 옥좌 단). war.js JANGAN.
+    'jangan': ('Maps_410001.unity3d', 'kow_china_01_jangan_00_00_castle', (0, 0, 234, 234)),
     # 무한장 (2026-12-06): 국내성 무한장의 싸움방, 연의 중앙무한장(chip_kow_guknesung_infinite6) — 사신수 넷이 모서리에 선 방, 바닥 가운데
     # 주작 문양, 위아래의 붉은 단과 푸른 단. 북쪽 벽 가운데의 문(@WARP_2025)이 무한장 로비로 나가는 길(war.js MUHAN.out).
     'muhan_mid': ('Maps_1001.unity3d', 'chip_kow_guknesung_infinite6', (7, 6, 40, 39)),
@@ -365,7 +368,16 @@ SHUT = {'bimu': [(0, 0, 13, 3), (0, 9, 13, 11), (0, 4, 2, 8), (10, 4, 13, 8)],  
         'nanjeon': [(15, 3, 16, 3), (15, 32, 16, 34)],
         # 통합 대항전: the castle's own south gate (its passage under the gatehouse, drawn shut) and the strip outside the
         # south wall it led to — the fight is inside the walls; the road up to the gatehouse stays open.
-        'grand': [(36, 56, 39, 56), (0, 57, 77, 57)]}
+        'grand': [(36, 56, 39, 56), (0, 57, 77, 57)],
+        # 장안성 쟁탈전: the strip outside the outer wall, shut but for the road before each of the four gates (the camps) — a
+        # guild walks into the city by its own gate, not round the wall to another's camp.
+        'jangan': [(0, 0, 57, 11), (91, 0, 155, 11), (0, 139, 57, 155), (91, 139, 155, 155),
+                   (0, 12, 13, 55), (0, 81, 13, 138), (144, 12, 155, 55), (144, 81, 155, 138)]}
+# 장안성 쟁탈전: the west and east gates' passages under their gatehouses (drawn open, 연's blocked layer shuts them), opened.
+OPEN_G = {'jangan': [(13, 67, 16, 69), (141, 67, 143, 69)]}
+# Fields too big to keep whole in memory (war.js streams their pieces): a small picture of the whole for the minimap,
+# <war>_mm.png, MINI px on its longer side.
+MINI = {'jangan': 1536}
 
 
 # 비무대: the ring's raised stone lip (연 tiles, crop-relative) is open — the two fight on the whole stone ring, not only inside its lip
@@ -388,6 +400,10 @@ def shut(war, walk):
         for y in range(y0, y1 + 1):
             for x in range(x0, x1 + 1):
                 rows[y][x] = '#'
+    for x0, y0, x1, y1 in OPEN_G.get(war, []):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                rows[y][x] = '.'
     return [''.join(r) for r in rows]
 
 
@@ -525,6 +541,10 @@ def main():
         walk = walk_grid(open32(war, (floor_open(data, (x0, y0, x1, y1)) if name in FLOOR_OPEN else blocked32(data, (x0, y0, x1, y1), unseen=name not in SEEN_ONLY, eaves=name not in NO_EAVES))), cols, rows, RING.get(war))
         walk = shut(war, walk)
         index[war] = {'w': w, 'h': h, 'chunk': CH, 'cols': cols, 'rows': rows, 'walk': walk, 'map': name, 'crop': [x0, y0, x1, y1]}
+        if war in MINI:
+            k = MINI[war] / max(w, h)
+            img.resize((round(w * k), round(h * k)), Image.LANCZOS).save(os.path.join(d, f'{war}_mm.png'), optimize=True)
+            index[war]['mini'] = f'{war}_mm'
         print(war, name, (w, h), (cols, rows))
         if preview:
             pd = os.path.join(out, 'ywar_preview')

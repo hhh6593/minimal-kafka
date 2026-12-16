@@ -832,9 +832,25 @@ let startSeq = 0; // (a start given up returns true, as one handled: false is a 
  * let it go) — a long frame each time the fight moved across the field. Another field's pieces are let go. A piece that
  * comes in after its start was given up (seq) is closed, not kept. Returns the loads.
  */
-function loadField(prefix, map, seq) {
+function loadField(prefix, map, seq, at = null) {
   const loads = [];
   for (const [path, bm] of mapBms) if (!path.startsWith(prefix)) { if (bm && bm.close) bm.close(); mapBms.delete(path); }
+  streamLoading.clear();
+  if (bigField(map)) {
+    // (장안성 7488px: its 64 pieces whole were some 256 MB decoded. Only those about the start now, and the minimap's small
+    //  picture; the rest as the view comes near them, fieldNeed)
+    const mm = `${prefix}mm.${map.ext || 'png'}`;
+    if (map.mini && !mapBms.has(mm)) loads.push(sheetBitmap(mm).then(bm => { if (bm && seq === startSeq) mapBms.set(mm, bm); else if (bm && bm.close) bm.close(); }));
+    if (at) {
+      const c = map.chunk, cx0 = Math.floor(at[0] * TILE / c), cy0 = Math.floor(at[1] * TILE / c);
+      for (let cy = cy0 - 1; cy <= cy0 + 1; cy++) for (let cx = cx0 - 1; cx <= cx0 + 1; cx++) {
+        if (cx < 0 || cy < 0 || cx * c >= map.w || cy * c >= map.h) continue;
+        const p = `${prefix}${cx}_${cy}.${map.ext || 'png'}`;
+        if (!mapBms.has(p)) loads.push(sheetBitmap(p).then(bm => { if (!bm) return; if (seq !== startSeq || mapBms.has(p)) { if (bm.close) bm.close(); } else mapBms.set(p, bm); }));
+      }
+    }
+    return loads;
+  }
   for (let cy = 0; cy * map.chunk < map.h; cy++)
     for (let cx = 0; cx * map.chunk < map.w; cx++) {
       const p = `${prefix}${cx}_${cy}.${map.ext || 'png'}`; // (ext: webp for the fields cut since, repack_from_apk.py)
@@ -890,6 +906,28 @@ function aiLook(cls, step) {
   return gear;
 }
 const mapBms = new Map();
+/** A field too big to keep whole (장안성): its pieces streamed (loadField, fieldNeed). */
+const bigField = m => !!(m && m.w * m.h > 5000 * 5000);
+const STREAM_MAX = 16; // (pieces of a big field kept decoded at once: 1024 px each, about 4 MB)
+const streamLoading = new Set();
+/** A big field's piece wanted on the screen (drawMap): loaded now, the farthest from (cx, cy) let go past STREAM_MAX. */
+function fieldNeed(path, m, cx, cy) {
+  if (streamLoading.has(path) || mapBms.has(path)) return;
+  streamLoading.add(path);
+  const seq = startSeq;
+  sheetBitmap(path).then(bm => {
+    streamLoading.delete(path);
+    if (!bm) return;
+    if (seq !== startSeq || mapBms.has(path)) { if (bm.close) bm.close(); return; }
+    mapBms.set(path, bm);
+    const pre = path.slice(0, path.lastIndexOf('_', path.lastIndexOf('_') - 1) + 1), keys = [];
+    for (const k of mapBms.keys()) if (k.startsWith(pre) && /_\d+_\d+\.\w+$/.test(k)) keys.push(k);
+    if (keys.length <= STREAM_MAX) return;
+    const far = k => { const [a, b] = k.slice(pre.length).split('.')[0].split('_').map(Number); return Math.hypot((a + 0.5) * m.chunk - cx, (b + 0.5) * m.chunk - cy); };
+    keys.sort((a, b) => far(b) - far(a));
+    for (const k of keys.slice(0, keys.length - STREAM_MAX)) { const o = mapBms.get(k); if (o && o.close) o.close(); mapBms.delete(k); }
+  });
+}
 
 /** Called from startRun when the stage is a war: the field, both guilds, the hero's place. */
 function setup() {
@@ -12665,13 +12703,19 @@ function drawMap(camX, camY) {
   }
   const c = m.chunk;
   // Into the ground's buffer (game.js drawGroundCached): painted again only as the view leaves it.
-  const pre = fieldPre(W.def);
+  const pre = fieldPre(W.def), big = bigField(m);
+  if (big) {
+    // (a big field: the pieces about the view and one beyond, asked ahead of the walk)
+    const mx = camX + VW / 2, my = camY + VH / 2;
+    for (let cy = Math.max(0, Math.floor((camY - c / 2) / c)); cy * c < Math.min(m.h, camY + VH + c / 2); cy++)
+      for (let cx = Math.max(0, Math.floor((camX - c / 2) / c)); cx * c < Math.min(m.w, camX + VW + c / 2); cx++) fieldNeed(`${pre}${cx}_${cy}.${m.ext || 'png'}`, m, mx, my);
+  }
   A.drawGroundCached(`war:${pre}`, camX, camY, (g, x0, y0, w, h) => {
     let ok = true;
     for (let cy = Math.max(0, Math.floor(y0 / c)); cy * c < Math.min(m.h, y0 + h); cy++)
       for (let cx = Math.max(0, Math.floor(x0 / c)); cx * c < Math.min(m.w, x0 + w); cx++) {
         const path = `${pre}${cx}_${cy}.${m.ext || 'png'}`, im = mapBms.get(path) || A.images[path];
-        if (!im || !im.width) { ok = false; continue; }
+        if (!im || !im.width) { ok = false; if (big) fieldNeed(path, m, x0 + w / 2, y0 + h / 2); continue; }
         const sx = Math.max(0, Math.floor(x0 - cx * c)), sy = Math.max(0, Math.floor(y0 - cy * c));
         const sw = Math.min(im.width - sx, Math.ceil(x0 + w - cx * c - sx) + 1), sh = Math.min(im.height - sy, Math.ceil(y0 + h - cy * c - sy) + 1);
         if (sw > 0 && sh > 0) g.drawImage(im, sx, sy, sw, sh, cx * c + sx, cy * c + sy, sw, sh);
@@ -13716,7 +13760,10 @@ function mmBack(W) {
   const pre = fieldPre(W.def);
   return A.mmBackOf('war:' + pre, m.w, m.h, (g, s) => {
     let ok = true;
-    for (let cy = 0; cy * m.chunk < m.h; cy++)
+    // (a big field: its small picture, tools/yeon_war.py MINI)
+    const mm = bigField(m) && mapBms.get(`${pre}mm.${m.ext || 'png'}`);
+    if (bigField(m)) { if (mm && mm.width) g.drawImage(mm, 0, 0, m.w * s, m.h * s); else ok = false; }
+    else for (let cy = 0; cy * m.chunk < m.h; cy++)
       for (let cx = 0; cx * m.chunk < m.w; cx++) {
         const path = `${pre}${cx}_${cy}.${m.ext || 'png'}`, im = mapBms.get(path) || A.images[path];
         if (!im || !im.width) { ok = false; continue; }
