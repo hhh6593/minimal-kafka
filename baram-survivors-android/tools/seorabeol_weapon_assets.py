@@ -333,11 +333,13 @@ def worn(gear, src, *argv):
                 # (2026-12-16 쌍칼 모션: 제 몸틀이 다른 직업(궁사·무사·격투가)은 칸마다 칼을 그 직업의 손으로 옮겨 깐다 — cr.follow_hands)
                 follow = ek0 in cr.YEON_OFF and not yt.same_rig(os.path.join(src, 'yhero2'), index[cls], index[rig])
                 laid = cr.follow_hands(os.path.join(src, 'yhero2'), index, cls, rig, got) if follow else got
-                for kind, a, meta in laid:
+                # (왼손 칼은 직업마다 그 몸 그림의 왼손에서 새로 그림: cr.offhand_sheet, 줄 배치도 그 직업 것)
+                off = [cr.offhand_sheet(src, ek0, cls)] if ek0 in cr.OFFHAND_FIT else []
+                for kind, a, meta in laid + off:
                     # (시전 칸은 모든 직업이 서기 칸: 연 원본 시전 칸의 분신·빛 그림이 몸에 붙어 보였음, 2026-12-11)
                     # (2026-12-13 무기 모션 검수: 바탕 그림의 몸틀(전사, 아카자 권갑은 격투가) 줄 배치를 그대로 모든 직업에 주어 격투가·궁사에서
                     #  공격·시전 줄이 뒤바뀌고 넷째 칸이 비었다 — 입는 직업의 줄 배치로 다시 깐다: cr.rig_layout)
-                    if follow:
+                    if follow or meta.get('hands'):
                         side = meta['side']
                     else:
                         a, side = cr.rig_layout(a, meta['cell'], meta['side'], index[rig]['anims'], index[cls]['anims'],

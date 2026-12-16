@@ -298,8 +298,8 @@ def yeon_sheets(assets, key):
     out = []
     for kind in ('weapon', 'wback', 'shield'):
         if kind == 'shield':
-            if key not in YEON_OFF:
-                continue
+            if key not in YEON_OFF or key in OFFHAND_FIT:
+                continue  # (OFFHAND_FIT: 직업마다 offhand_sheet로)
             iid, src_cls = YEON_OFF[key]
         ent = next((e for e in ix['files'] if e[0] == f'c/{kind}_{iid}_{src_cls}.webp'), None)
         if not ent or (kind == 'wback' and key in NO_WBACK):
@@ -620,6 +620,150 @@ def follow_hands(h2, Y, cls, src_cls, layers, cast_idle=True, reach=10):
                 side[d['row']].append(sr[g] if g < len(sr) else '')
         out.append((kind, b, {**meta, 'cols': ncol, 'cell': [W2, H2], 'foot': [fx + M, fy + M], 'side': side}))
     return out
+
+
+# 쌍칼의 왼손 칼(방패 칸, 현철흑도)을 직업마다 칸마다 그 직업 몸 그림의 왼손에 (2026-12-16 사용자 "여전히 쌍칼은 무기 반대편 손은 위치가 안맞는데"):
+# deco_yeon처럼 연 칼의 아래 끝(현철흑도는 손 밑으로 술 달린 자루가 길게 늘어짐)에서 손잡이를 잡으니 쥔 자리가 손보다 5~6 px 아래
+# (앞모습은 사타구니·무릎 높이)였고, 제 몸틀이 같은 직업은 그 칸을 그대로 받았다. 이제 손은 몸 그림에서 찾는다: 연 몸 그림의 살빛 덩이 중
+# 팔(머리·다리 아닌 것)의 가슴에서 가장 먼 끝, 그중 연 현철흑도의 칼 줄기(가운데 축)에 가장 가까운 것이 왼손. 칼 방향은 연 칸의 칼 방향
+# (옆으로 SIDE_BLEND만큼 눕힘), 손잡이 가운데가 그 손 자리. 손이 안 보이는 칸(몸 뒤)은 연 칼에서 손이 오는 자리(보이는 칸들의 가운데값)에
+# 쥐고 몸 뒤('b')로 그림.
+OFFHAND_FIT = {'levi', 'inosuke'}
+
+
+def blade_line(mask):
+    """칼 덩이의 가운데 축: (아래 끝, 위로 가는 단위 벡터, 길이) 또는 None."""
+    ys, xs = np.nonzero(mask)
+    if len(xs) < 12:
+        return None
+    c = np.array([xs.mean(), ys.mean()])
+    d = np.linalg.eigh(np.cov(np.vstack([xs - c[0], ys - c[1]])))[1][:, 1]
+    if d[1] > 0 or (d[1] == 0 and d[0] < 0):
+        d = -d
+    pr = (xs - c[0]) * d[0] + (ys - c[1]) * d[1]
+    return c + d * pr.min(), d, float(pr.max() - pr.min())
+
+
+def arm_hands(body, height, foot):
+    """연 몸 그림 한 칸(RGBA)의 손 자리들 [(x, y)]: 살빛 덩이 중 머리(위 3/4보다 위에서 시작)와 다리(아래 1/3 안에서 시작)를 뺀 팔마다
+    가슴(발에서 키의 0.55 위)에서 가장 먼 끝 3 px의 가운데."""
+    import sinsu_worn as SW
+    from scipy import ndimage
+    fx, fy = foot
+    lab, n = ndimage.label(SW.skin_yeon(body) & (body[..., 3] > 100))
+    cx, cy = fx, fy - 0.55 * height
+    out = []
+    for i in range(1, n + 1):
+        ys, xs = np.nonzero(lab == i)
+        if len(xs) < 6 or ys.min() > fy - 0.33 * height or ys.min() < fy - 0.75 * height:
+            continue
+        dd = np.hypot(xs - cx, ys - cy)
+        far = dd >= dd.max() - 3
+        out.append((float(xs[far].mean()), float(ys[far].mean())))
+    return out
+
+
+def hand_on_line(cands, line, reach=4.0):
+    """cands 중 칼 축(line)에서 reach px 안, 축의 아래 끝에서 칼 길이 3/4 안에 있는 것 중 축에 가장 가까운 것 (없으면 None)."""
+    hilt, d, L = line
+    best = None
+    for p in cands:
+        q = np.asarray(p) - hilt
+        t, v = q @ d, abs(q @ np.array([-d[1], d[0]]))
+        if -3 < t < 0.75 * L and v <= reach and (best is None or v < best[0]):
+            best = (v, np.asarray(p, float))
+    return None if best is None else best[1]
+
+
+def offhand_sheet(assets, key, cls, reach=8.0):
+    """쌍칼 key의 왼손 칼 칸 묶음을 직업 cls의 줄 배치로 새로: ('shield', 배열, meta(cols, cell, foot, side, hands)).
+    meta['hands'] = {(row, f): (손 x, 손 y, 몸 그림에서 찾았나)} 발에서 (검사용)."""
+    import json, os
+    import sinsu_worn as SW
+    import yeon_look_transplant as T
+    import collab_px
+    Y = json.load(open(os.path.join(assets, 'manifest.json'), encoding='utf-8'))['yhero2']
+    ix = json.load(open(os.path.join(assets, 'ycostume', 'index.json'), encoding='utf-8'))
+    h2 = os.path.join(assets, 'yhero2')
+    iid, rig = YEON_OFF[key]
+    R, H = Y[rig], Y[cls]
+    ent = next(e for e in ix['files'] if e[0] == f'c/shield_{iid}_{rig}.webp')
+    raw = {'file': ent[0], 'cell': [ent[2], ent[3]], 'foot': [ent[4], ent[5]]}
+    rside = ent[6]
+    P = np.array([SW.POX, SW.POY], float)
+    hr, hc = T.figure_height(h2, R), T.figure_height(h2, H)
+    k = hc / hr
+    same = T.same_rig(h2, H, R)
+    src = {}
+    for a in R['anims'].values():
+        for g in range(a['n']):
+            m = _core(SW.layer_cell(h2, R, raw, a['row'], g), key)
+            ln = blade_line(m) if m.sum() >= 12 else None
+            if ln is None:
+                continue
+            body = SW.layer_cell(h2, R, R['layers']['body']['base'], a['row'], g)
+            src[(a['row'], g)] = (ln, hand_on_line(arm_hands(body, hr, P), ln))
+    ts = [(hp - ln[0]) @ ln[1] for ln, hp in src.values() if hp is not None]
+    tmed = float(np.median(ts)) if ts else 9.0
+    rowmax = {}
+    for (r, g), (ln, _) in src.items():
+        rowmax[r] = max(rowmax.get(r, 0.0), ln[2])
+    own = {} if same else class_hands(h2, H)
+    nrow = max(x['row'] for x in H['anims'].values()) + 1
+    ncol = max(x['n'] for x in H['anims'].values())
+    sk = SIDE_SPRITE.get(key, key)
+    frames, side, hands = {}, [[] for _ in range(nrow)], {}
+    for name, d in H['anims'].items():
+        sname = name.replace('cast_', 'idle_') if name.startswith('cast_') else name
+        sa = R['anims'].get(sname) or R['anims'].get(name)
+        for f in range(d['n']):
+            g = min(sa['n'] - 1, f * sa['n'] // d['n']) if sa else None
+            s = src.get((sa['row'], g)) if sa else None
+            if s is None:
+                side[d['row']].append('.')
+                continue
+            (hilt, dv, L), hp = s
+            if hp is None:
+                hp = hilt + dv * tmed
+            body = SW.layer_cell(h2, H, H['layers']['body']['base'], d['row'], f)
+            cands = arm_hands(body, hc, P)
+            hand = hand_on_line(cands, (hilt, dv, L)) if same else None
+            if hand is None:
+                # (제 몸틀이거나 몸이 그 칸과 다른 칸(시전: 서기 칸의 칼, 팔짱 낀 몸): 전사 칸의 손을 키 비례로 옮긴 곳에서 reach px 안의
+                #  가장 가까운 이 직업의 손 — 격투가는 권갑 주먹도(class_hands))
+                hp = P + (hp - P) * k
+                cands = cands + [(P[0] + x, P[1] + y) for x, y in own.get((d['row'], f), [])]
+                near = min(cands, key=lambda c: np.hypot(c[0] - hp[0], c[1] - hp[1]), default=None)
+                # (시전 칸은 팔짱 낀 몸에 서기 칸의 칼: 멀어도 이 칸의 손으로)
+                lim = 1e9 if name.startswith('cast_') else reach
+                hand = np.asarray(near, float) if near is not None and np.hypot(near[0] - hp[0], near[1] - hp[1]) <= lim else None
+            seen = hand is not None
+            if not seen:
+                hand = hp
+            sr = rside[sa['row']] if sa['row'] < len(rside) else ''
+            code = sr[g] if g < len(sr) else 'f'
+            if not seen and code == 'f':
+                code = 'b'  # (손이 몸 뒤: 칼도 몸 뒤로, 손 자리에서)
+            sx = np.sign(dv[0]) if abs(dv[0]) > 0.25 else (np.sign(hand[0] - P[0]) or 1.0)
+            nd = dv + SIDE_BLEND * np.array([sx, SIDEWAYS[key]])
+            nd = nd / np.hypot(*nd)
+            Ln = SIDE_REF * SIDE_LEN.get(key, 0.8) * min(1.0, max(0.7, L / (rowmax.get(sa['row']) or L)))
+            hl = Ln * collab_px.GUARD[sk] / collab_px.sprite(sk).shape[1]
+            cv = np.zeros((SW.PH, SW.PW, 4), np.uint8)
+            draw_weapon(cv, sk, hand - nd * hl * 0.6, nd, Ln, sy=SIDE_THIN.get(key))
+            frames[(d['row'], f)] = cv
+            side[d['row']].append(code)
+            hands[(d['row'], f)] = (float(hand[0] - P[0]), float(hand[1] - P[1]), bool(seen))
+    on = np.zeros((SW.PH, SW.PW), bool)
+    for cv in frames.values():
+        on |= cv[..., 3] > 0
+    ys, xs = np.nonzero(on)
+    x0, y0, x1, y1 = xs.min() - 1, ys.min() - 1, xs.max() + 2, ys.max() + 2
+    cw, ch = int(x1 - x0), int(y1 - y0)
+    out = np.zeros((nrow * ch, ncol * cw, 4), np.uint8)
+    for (r, f), cv in frames.items():
+        out[r * ch:(r + 1) * ch, f * cw:(f + 1) * cw] = cv[y0:y1, x0:x1]
+    return 'shield', out, {'cols': ncol, 'cell': [cw, ch], 'foot': [int(SW.POX - x0), int(SW.POY - y0)], 'side': side, 'hands': hands}
 
 
 # 등에 비스듬히 멘 큰 칼 (2026-12-13 사용자 "철쇄아는 뒤로 드는데 왜 손에 무기가 있는 것처럼"): 바탕 「영웅의칼'령」은 옆을 볼 때 손 칸(weapon)에
