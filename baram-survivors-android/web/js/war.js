@@ -71,7 +71,7 @@ const squadsOf = mode => (bigOn(mode) ? BIG : SMALL)[mode];
 const FIELD_CP = cpScale(34500), FOE_HERO = 0.1, FOE_MIN = 0.98, FOE_MAX = 1.1;
 // (escort 1.35 → 1.2, 2026-11-28: the strong hero now falls — heroHurtK, heroHealK, the shorter blink — and the cart is
 // lost while it lies: 0 of 3 주작전 at 7.7만, balance runs.)
-const FOE_MODE = { capture: 1.1, escort: 1.2, commander: 0.25, siege: 1, bosspk: 1 };
+const FOE_MODE = { capture: 1.1, escort: 1.2, commander: 0.25, siege: 1, bosspk: 1, grand: 1.5 };
 // The hero's 전투력 as the war reads it (test: window.__warHeroCp in its place, for the rank and 1:N runs).
 const heroCpNow = G => Math.max(1500, window.__warHeroCp || (A.combatPower ? A.combatPower(G.cls) : 3000));
 // (전투력 분포 2026-12-05: the field now follows the hero part of the way — FIELD below — so its worth is the hero's 전투력 over
@@ -371,6 +371,9 @@ export function initWar(api) {
   window.__jgCmd = (kind, id) => jgCommand(kind, id); // 장안성: the hero's command (post id, seal index, throne, free)
   window.__jgPloy = kind => jgPloy(kind); // 장안성: the hero's ploy (fire, raid, smash, rally)
   window.__jgDuel = () => jgDuel(); // 장안성: 일기토 on the enemy 문파장 near
+  window.__jgSpots = () => ({ JANGAN, snap: (x, y) => { const W = A.G() && A.G().war; return W ? snap(W, x, y) : null; } }); // test: the QA of 장안성's places
+  window.__jgFlow = (x, y, team, px, py) => { const W = A.G().war, f = flowTo(W, x, y, team), c = W.map.cols; return [f[py * c + px], f[py * c + px + 1], f[py * c + px - 1], f[(py + 1) * c + px], f[(py - 1) * c + px], !!W.map.walk[py * c + px], A.free(px, py)]; }; // test: the QA of a body standing
+  window.__jgTp = (x, y) => heroTo(x, y); // test: the hero set down (the QA's views)
   window.__jgTicket = () => { const W = A.G() && A.G().war; return !!(W && W.jg && A.G().dead && useTicket(W, 0, W.hero)); };
   window.__warTacState = () => tacState();
   // Test: how many composited fighter frames are kept, and how many were made (cache churn).
@@ -1503,7 +1506,9 @@ export const War = {
     // 대항전 가이드: on the step's spot of the field.
     const gc = G.war.guideCam;
     if (gc && guideOpen()) { cx = Math.round(gc[0] - VW / 2); cy = Math.round(gc[1] - VH / 2); }
-    return [m.w > VW ? clamp(cx, 0, m.w - VW) : Math.round((m.w - VW) / 2), m.h > VH ? clamp(cy, 0, m.h - VH) : Math.round((m.h - VH) / 2)];
+    // (장안성: 연 원본 그림 가장자리 네 칸은 검게 바래 있다. 화면이 그 띠를 비추지 않게 안쪽에서 멈춘다)
+    const mg = G.war.grand ? 4 * TILE : 0;
+    return [m.w > VW + 2 * mg ? clamp(cx, mg, m.w - VW - mg) : Math.round((m.w - VW) / 2), m.h > VH + 2 * mg ? clamp(cy, mg, m.h - VH - mg) : Math.round((m.h - VH) / 2)];
   },
   openBoard: () => openBoard(),
   // 레이드 (the raid of twenty-five on this file's fighters; game.js calls in where marked "공대")
@@ -2662,7 +2667,7 @@ function formation(W, b, order) {
     const G = A.G(), farL = Math.abs(ld.tx - order.x) + Math.abs(ld.ty - order.y);
     if (ld !== b && farL > 9 && d2(b, ld) < 14) {
       const sx = Math.sign(b.tx - ld.tx) || Math.sign(b.fjx) || 1, sy = Math.sign(b.ty - ld.ty) || Math.sign(b.fjy);
-      return snap(W, ld.tx + sx * 2 + Math.round(b.fjx / 2), ld.ty + sy * 2 + Math.round(b.fjy / 2));
+      return linkedSnap(W, b, ld.tx + sx * 2 + Math.round(b.fjx / 2), ld.ty + sy * 2 + Math.round(b.fjy / 2), [order.x, order.y]);
     }
     if (ld === b && farL > 9) {
       if (G.t > (b.waitUntil || 0) + 4 && b.squad.members.filter(m => m !== b && !m.hero && !m.dead && d2(m, b) > 7 && d2(m, b) < 30).length >= 2) { b.waitUntil = G.t + 2; beh(W, 'wait'); }
@@ -2673,7 +2678,15 @@ function formation(W, b, order) {
   let ox = 0, oy = 0;
   if (b.role === 'tank') { ox = toward[0] * 2; oy = toward[1] * 2; }
   else if (b.role === 'healer') { ox = -toward[0] * 2; oy = -toward[1] * 2; }
-  return snap(W, order.x + ox + b.fjx, order.y + oy + b.fjy);
+  return linkedSnap(W, b, order.x + ox + b.fjx, order.y + oy + b.fjy, [order.x, order.y]);
+}
+/** snap, but only onto a tile joined to `to` by the walk (장안성 위치 점검: 지붕이나 담 안쪽 외딴 칸에 붙으면 그 몸은 길이 없어
+ *  제자리에 섰다, 한 판 3~9명): else `to` itself. A field the order's spot keeps already (flowTo's cache). */
+function linkedSnap(W, b, x, y, to) {
+  const s = snap(W, x, y);
+  if (!W.grand || !to) return s;
+  const [tx, ty] = snap(W, to[0], to[1]), f = flowTo(W, tx, ty, b.team);
+  return f[s[1] * W.map.cols + s[0]] >= 0 ? s : [tx, ty];
 }
 
 function leaderPick(W, b, order) {
@@ -3368,7 +3381,9 @@ function hit(W, src, t, dmg) {
       // (묶인 동안은 다굴 감쇠가 0.8 아래로 안 내려간다: "묶었다 집중!"이 한 번에 체력을 크게 깎게)
       // (둘러싸인 총량은 혼자 맞는 것의 WAR_FAIR.crowdTot배까지: 30명 덩어리에 들어가면 20초마다 쓰러지던 것, 사용자 세이브 백호전 15회)
       const crowdK = n ? Math.max(W.heroHeldUntil > G.t ? 0.8 : 0, Math.min(1 / (1 + WAR_FAIR.crowd * Math.min(WAR_FAIR.crowdN, n)), WAR_FAIR.crowdTot / (n + 1))) : 1;
-      d *= n ? crowdK : alone ? (W.duel ? WAR_FAIR.duelT : WAR_FAIR.duel) : 1;
+      // (장안성: 영웅만 받던 다굴 감쇠와 1:1 보정을 걷어 AI와 같은 몸으로. 옥좌 난전에서 영웅 혼자 서른 명을 버티던 것)
+      if (W.grand) d *= n ? 1 / (1 + JANGAN.heroCrowd * Math.min(3, n)) : 1;
+      else d *= n ? crowdK : alone ? (W.duel ? WAR_FAIR.duelT : WAR_FAIR.duel) : 1;
     }
     const d0 = d;
     // (무한장: its 방어·보호막·blink keep their part past MUHAN.cutMax — a fighter's 보호막 cuts its blows as ever, hit())
@@ -11575,7 +11590,8 @@ const GRAND = { time: 480, campR: 3, carrySlow: 0.8, gateSec: 28, altarR: 2.8 };
 const GRAND_GUILDS = [['청운', '#7cf08a'], ['흑월', '#ff7a6a'], ['백야', '#c88aff'], ['창천', '#6ab8ff']];
 const JANGAN = {
   // (camps: the road before each of the four outer gates, tools/yeon_war.py SHUT keeps only it outside the wall)
-  camps: [[74, 8], [147, 68], [74, 143], [8, 68]], campName: ['북문', '동문', '남문', '서문'], campDir: ['북쪽', '동쪽', '남쪽', '서쪽'],
+  // (북문 진영은 성문 바로 앞이 아니라 서쪽 해자길로 18칸 비켜: 문 앞이면 옥좌까지 73칸, 남문 98칸과 34% 차이였다. 이제 87 · 94 · 98 · 89칸)
+  camps: [[56, 8], [147, 68], [74, 143], [8, 68]], campName: ['북문', '동문', '남문', '서문'], campDir: ['북쪽', '동쪽', '남쪽', '서쪽'],
   posts: [
     { id: 'nm', name: '북쪽 망루', short: '망루', at: [74, 29], fx: 'watch' },
     { id: 'nw', name: '서북 대장간', short: '대장간', at: [37, 25], fx: 'forge' },
@@ -11599,11 +11615,11 @@ const JANGAN = {
   capR: 2.4, capSec: 6, p1: 150, p1Posts: 4, sealHp: 9, allOpen: 90,
   throneR: 2.8, takeSec: 3, leaveSec: 3, holdNeed: 60, holdMin: 30, shrink: [300, 450], thronePts: 2,
   offerR: 1.6, offerSec: 3, offerPts: 130, pickSec: 1, beastAt: [20, 60], beastWarn: 10, beastHp: 34, beastHit: 0.06,
-  postPts: 0.25, postExp: 1.5, killPts: 2, sealPts: 40, bossPts: 6, bounty: 3, bountyPost: 15,
+  postPts: 0.25, postExp: 1.5, killPts: 1, sealPts: 40, bossPts: 6, bounty: 3, bountyPost: 15,
   morale: { start: 50, atk: 0.15, taken: 0.08, low: 15 },
   rise: { base: 4, per: 0.8, cap: 15, barracks: 0.7, tickets: 3 },
-  mark: { lead: 1.15, gap: 30, from: 90, k: 1.12, off: 10 },
-  heroCapK: 1.45, regroup: 0.35,
+  mark: { lead: 1.1, gap: 20, from: 90, k: 1.2, off: 10 },
+  heroCapK: 1, heroCrowd: 0.1, throneFocus: 4, regroup: 0.35,
 };
 // 보급지의 효과 (이어진 곳만 온전하게, 고립되면 절반): 모든 문파 같다.
 const POST_FX = {
@@ -11664,6 +11680,8 @@ function grandFoeS(W, b, e) {
   if (J.lastLead >= 0 && e.team === J.lastLead && e.team !== b.team) s -= 0.6;
   if (e.hero && W.teams[b.team].persona === 'assault') s -= 1;
   if (e.boss) s -= 0.5;
+  // (옥좌 주인 견제: 옥좌 위의 그 문파를 다른 문파 모두가 먼저 친다. 어느 문파든 같다)
+  if (J.throne.owner === e.team && e.team !== b.team && hypot(e.tx - W.altar[0], e.ty - W.altar[1]) <= JANGAN.throneR + 3) s -= JANGAN.throneFocus;
   return s;
 }
 
@@ -11706,7 +11724,9 @@ function grandSetup() {
   const mine = window.__grandCamp !== undefined ? window.__grandCamp : pendingWar.camp;
   if (mine >= 0) { order.splice(order.indexOf(mine), 1); order.unshift(mine); }
   const pers = shuffled(['assault', 'gain', 'scheme']);
-  W.teams = ids.map(i => ({ id: i, name: GRAND_GUILDS[i][0], color: GRAND_GUILDS[i][1], cmd: null, squads: [], spawn: snap(W, ...JANGAN.camps[order[i]]), camp: order[i], kills: 0, troops: [], persona: i === 0 ? 'plain' : (window.__grandPersonas || pers)[i - 1] }));
+  if (window.__jgTune) for (const k in window.__jgTune) JANGAN[k] = window.__jgTune[k]; // (test: balance runs)
+  if (window.__jgPers) for (const k in window.__jgPers) Object.assign(PERSONAS[k], window.__jgPers[k]);
+  W.teams = ids.map(i => ({ id: i, name: GRAND_GUILDS[i][0], color: GRAND_GUILDS[i][1], cmd: null, squads: [], spawn: snap(W, ...JANGAN.camps[order[i]]), camp: order[i], kills: 0, troops: [], persona: i === 0 ? (window.__grandMine || pick(pers)) : (window.__grandPersonas || pers)[i - 1] }));
   W.altar = snap(W, ...JANGAN.throne);
   const J = W.jg = {
     phase: 1, phaseT: 0, sec: 0, posts: [], throne: { owner: -1, holdT: 0, prog: 0, progTeam: -1, emptyT: 0, contest: false },
@@ -11733,7 +11753,8 @@ function grandSetup() {
       tx: front[0], ty: front[1], m: { h: 60 }, scale: 1, stats: blankStats(), hitBy: new Map(), flash: 0, dead: false, downT: 0, capSecT: [-1, -1, -1, -1], capUsedT: [0, 0, 0, 0], passT: [0, 0, 0, 0],
     };
     // (the hero's spells strike it as any foe: game.js takes from its hp, which is ours)
-    Object.defineProperty(b, 'hp', { get() { return this.hpT[0]; }, set(v) { this.hpT[0] = v; }, enumerable: true });
+    // (영웅의 기술은 game.js가 hp에서 바로 뺀다: 그 몫도 sealHit의 초당 상한을 거치게. 상한 없이 깎여 우리 문파만 다리를 먼저 열던 것)
+    Object.defineProperty(b, 'hp', { get() { return this.hpT[0]; }, set(v) { const d = this.hpT[0] - v; if (d > 0) sealHit(W, W.hero, this, d); else this.hpT[0] = v; }, enumerable: true });
     b.x = (b.x0 + b.x1 + 1) / 2 * TILE; b.y = (b.y0 + b.y1 + 1) / 2 * TILE + TILE / 2 - 6;
     for (const [x, y] of cells) W.gateCell[y * W.map.cols + x] = i + 1;
     return b;
@@ -11783,7 +11804,7 @@ function grandSetup() {
   endgameSetup(W);
   const T0 = W.teams[0];
   A.say(`[${def.name}] ${W.teams.map(t => `${t.name}(${JANGAN.campName[t.camp]})`).join(', ')}. 우리는 ${JANGAN.campName[T0.camp]} 밖 진영. 역할: ${ROLES[role].name}`, 'sys');
-  A.say(`[장안성] 보급지를 잇고, 해자 다리의 봉인석을 깨고, 내궁 옥좌를 지켜라.`, 'sys');
+  A.say(`[장안성] 보급지 잇기, 다리 봉인석 파쇄, 내궁 옥좌 수호.`, 'sys');
   if (fit) A.say(`역할에 맞는 격 ${fit}개: ${ROLES[role].name} 효과 +${Math.round((W.roleK - 1) * 100)}%`, 'sys');
   A.later(1.1, () => { if (A.G() && A.G().war === W && !W.over) A.banner(`${def.name}: ${JANGAN.campName[T0.camp]}에서`); });
   openTalk(W);
@@ -11940,13 +11961,15 @@ function beastWarn(W) {
 function beastSpawn(W) {
   const G = A.G(), J = W.jg, B = J.beast, hp = W.refHp * JANGAN.beastHp;
   const b = {
-    war: true, gate: true, beast: true, team: -1, name: '가루다', tx: B.x, ty: B.y, x: (B.x + 0.5) * TILE, y: (B.y + 1) * TILE - 6, hp, maxHp: hp,
+    war: true, gate: true, beast: true, team: -1, name: '가루다', tx: B.x, ty: B.y, x: (B.x + 0.5) * TILE, y: (B.y + 1) * TILE - 6, _hp: hp, maxHp: hp,
     x0: B.x, x1: B.x, y0: B.y, y1: B.y, m: { h: 110 }, scale: 1, stats: blankStats(), hitBy: new Map(), flash: 0, dead: false, atkT: 2, dmgBy: new Map(), capSec: -1, capUsed: 0,
   };
+  // (영웅의 기술도 beastHit의 초당 상한을 거치게: game.js가 hp에서 바로 빼면 영웅 문파만 영수를 몇 초 만에 잡았다)
+  Object.defineProperty(b, 'hp', { get() { return this._hp; }, set(v) { const d = this._hp - v; if (d > 0) beastHit(W, W.hero, this, d); else this._hp = v; }, enumerable: true });
   B.body = b;
   G.enemies.push(b);
   A.banner('영수 가루다 출현');
-  A.say('[영수] 가루다가 나타났다. 쓰러뜨리면 여의주.', 'sys');
+  A.say('[영수] 가루다 출현. 쓰러뜨리면 여의주.', 'sys');
   for (const t of W.teamIds) grandPlan(W, t, true);
 }
 /** A blow on the beast (hit): kept to about 25 s of one guild's whole blows; the guild that struck it most lately is in it. */
@@ -11956,7 +11979,7 @@ function beastHit(W, src, b, dmg) {
   dmg = Math.min(dmg, b.maxHp / 25 - b.capUsed);
   if (!(dmg > 0)) return;
   b.capUsed += dmg;
-  b.hp -= dmg;
+  b._hp -= dmg;
   b.flash = 0.1;
   b.lastHitBy = src;
   credit(src, 'dmg', dmg);
@@ -12074,6 +12097,8 @@ function throneTick(W, dt) {
   T.contest = here.length > 1;
   if (o >= 0 && n[o] > 0) {
     T.emptyT = 0;
+    // (연속 유지: 다른 문파가 옥좌 위에 서 있으면 쌓인 시간이 깎인다)
+    if (here.length > 1) { T.holdT = Math.max(0, T.holdT - dt); W.holdT[o] = T.holdT; }
     if (here.length === 1) {
       T.holdT += dt;
       W.holdT[o] = T.holdT;
@@ -12099,6 +12124,7 @@ function throneTick(W, dt) {
       W.stat.steals.push({ t: Math.round(W.t), team: t, hero: t === 0 && heroIn(W, x, y, JANGAN.throneR) });
       A.herald('옥좌 차지', `${W.teams[t].name}, ${Math.round(throneNeed(W))}초 버티면 승리`, t === 0 ? 'gold' : 'red', { pri: 8, ms: 2200 });
       moment(W, `${W.teams[t].name}, 옥좌 차지`, t, { kind: 'throne', big: true });
+      A.say(`[옥좌] ${W.teams[t].name} 옥좌 차지. 옥좌 위의 ${W.teams[t].name}${particle(W.teams[t].name, "은")} 다른 문파 모두가 먼저 노린다.`, t === 0 ? 'warn' : 'sys');
       for (const tt of W.teamIds) grandPlan(W, tt, true);
     }
   } else if (!here.length) T.prog = Math.max(0, T.prog - dt);
@@ -12137,6 +12163,15 @@ function grandDmgK(W, src, t) {
 /** Once a second: the posts' points (by how many, not plainly), the herbs, the morale's drift, the mark, the rise tickets. */
 function grandSecond(W) {
   const G = A.G(), J = W.jg;
+  // (큰 지도: 쓰러진 동안 부활할 곳의 조각을 미리 읽는다. 순간이동처럼 옮겨져 검은 칸이 잠깐 보이던 것)
+  if (G.dead && !W.aiOnly && W.heroBack - G.t < 4 && bigField(W.map)) {
+    const m = W.map, c = m.chunk, at = grandRiseAt(W, W.hero, W.heroDiedAt), px = (at[0] + 0.5) * TILE, py = (at[1] + 0.5) * TILE, pre = fieldPre(W.def);
+    const vx = G.player.x, vy = G.player.y;
+    for (const dy of [-0.5, 0.5]) for (const dx of [-0.5, 0.5]) {
+      const cx = Math.floor((px + dx * c) / c), cy = Math.floor((py + dy * c) / c);
+      if (cx >= 0 && cy >= 0 && cx * c < m.w && cy * c < m.h) fieldNeed(`${pre}${cx}_${cy}.${m.ext || 'png'}`, m, vx, vy);
+    }
+  }
   for (const t of W.teamIds) {
     let n = 0;
     for (const q of J.posts) if (q.owner === t) n += q.link ? 1 : 0.5;
@@ -12253,7 +12288,7 @@ function grandTick(W, dt) {
     J.phase = 2; J.phaseT = 0; W.gphase = 'seal';
     J.beastDue = W.t + rnd(...JANGAN.beastAt);
     for (const g of W.gates) G.enemies.push(g);
-    A.herald('2국면: 해자 다리', '봉인석을 깨면 그 다리가 열린다', 'gold', { pri: 8, ms: 2600 });
+    A.herald('2국면: 해자 다리', '봉인석을 깨면 그 다리가 열림', 'gold', { pri: 8, ms: 2600 });
     A.say('[2국면] 해자 다리 넷의 봉인석이 풀렸다. 우리 문파가 깬 다리로만 내궁에 든다.', 'sys');
     moment(W, '2국면: 해자 다리', -1, { kind: 'phase', big: true });
     for (const t of W.teamIds) grandPlan(W, t, true);
@@ -12427,7 +12462,7 @@ function planFree(W, team, P, set, loud) {
   const canIn = W.gates.some(g => sealOpen(W, g, team));
   if (J.phase === 3 && canIn) {
     const o = J.throne.owner;
-    const keep = per === 'gain' ? 1 : 0;
+    const keep = per === 'gain' && (o < 0 || o === team) ? 1 : 0;
     const rest = free.slice(0, free.length - keep), side = free.slice(free.length - keep);
     for (const s of rest) set(s, A2[0], A2[1], 'throne');
     if (side.length && posts[0]) goPost(posts[0][0], side);
@@ -12440,7 +12475,7 @@ function planFree(W, team, P, set, loud) {
     if (!P.gate || sealOpen(W, P.gate, team)) P.gate = grandGateOf(W, team);
     const g = P.gate;
     if (g) {
-      const n = per === 'assault' ? free.length : per === 'gain' ? 1 : Math.max(1, free.length - 1);
+      const n = per === 'assault' ? free.length : per === 'gain' ? Math.max(1, free.length - 2) : Math.max(1, free.length - 1);
       const face = [Math.sign(g.inner[0] - g.front[0]), Math.sign(g.inner[1] - g.front[1])];
       for (const s of take(n)) set(s, g.front[0], g.front[1], 'gate', { obj: g, face });
       call(`${g.name} 집결`, g.front);
@@ -12533,7 +12568,7 @@ function ployStart(W, team, by, kind, o) {
   const where = kind === 'fire' ? '' : kind === 'raid' ? ` ${o.post.short}` : kind === 'smash' ? ` ${o.gate.name}` : '';
   const text = `${W.teams[team].name} ${D.name}${where} 준비`;
   W.stat.ploys.push({ t: Math.round(W.t), team, kind, hero: !!by.hero });
-  A.say(`[책략] ${text} (${Math.round(prep)}초, 시전자 ${by.name}${team === 0 ? '' : ', 쓰러뜨리거나 곁을 눌러 끊어라'})`, team === 0 ? 'sys' : 'warn');
+  A.say(`[책략] ${text} (${Math.round(prep)}초, 시전자 ${by.name}${team === 0 ? '' : ', 시전자를 치면 끊긴다'})`, team === 0 ? 'sys' : 'warn');
   if (team !== 0) A.banner(text);
   moment(W, text, team, { kind: 'ploy', hero: !!by.hero });
   if (!by.hero) shout(W, by, `${D.name} 준비`);
@@ -13048,7 +13083,7 @@ function grandPanel(G, W) {
   if (W.over || G.t - (W.panelT || -9) < 0.25) return;
   W.panelT = G.t;
   const name = t => W.teams[t].name;
-  const ph = J.phase === 1 ? `1국면 보급지 (${Math.max(0, Math.ceil(JANGAN.p1 - W.t))}초, 넷을 쥐면 바로)` : J.phase === 2 ? '2국면 해자 다리: 봉인석을 깨라' : `3국면 옥좌${J.allOpenAt ? ` (봉인 해제 ${Math.max(0, Math.ceil(J.allOpenAt - W.t))}초)` : ''}`;
+  const ph = J.phase === 1 ? `1국면 보급지 (${Math.max(0, Math.ceil(JANGAN.p1 - W.t))}초, 넷이면 즉시)` : J.phase === 2 ? '2국면 해자 다리: 봉인석 파쇄' : `3국면 옥좌${J.allOpenAt ? ` (봉인 해제 ${Math.max(0, Math.ceil(J.allOpenAt - W.t))}초)` : ''}`;
   el.querySelector('#grand-phase').textContent = ph + (J.cmd ? `  명령: ${J.cmd.kind === 'post' ? postOf(W, J.cmd.id).short : J.cmd.kind === 'seal' ? W.gates[J.cmd.id].name : '옥좌'}` : '');
   el.querySelector('#grand-posts').innerHTML = J.posts.map(q => `<b style="color:${q.owner >= 0 ? teamCol('name', q.owner) : '#bbb'}">${q.short}${q.owner >= 0 && !q.link ? '(고립)' : ''}</b>`).join(' ');
   el.querySelector('#grand-gates').textContent = J.phase < 2 ? '봉인석: 2국면부터' : W.gates.map(g => `${g.name.replace(' 다리', '')} ${sealOpen(W, g, 0) ? '열림' : Math.ceil(Math.max(0, g.hpT[0]) / g.maxHp * 100) + '%'}`).join('  ');
@@ -13079,7 +13114,8 @@ function jgActs(G, W) {
   if (!el) {
     el = document.createElement('div');
     el.id = 'jg-act';
-    el.style.cssText = 'position:fixed;right:8px;top:118px;z-index:30;display:flex;flex-direction:column;gap:4px;align-items:flex-end;font:12px G9,sans-serif';
+    // (전술 2×2 열 왼쪽, 같은 높이: top 118px이면 전술 키를 덮었다)
+    el.style.cssText = 'position:fixed;right:calc(env(safe-area-inset-right) + 116px);top:min(44%, calc(100% - 240px));z-index:30;display:flex;flex-direction:row-reverse;gap:4px;align-items:flex-start;font:12px G9,sans-serif';
     document.body.append(el);
     el.addEventListener('click', e => {
       e.stopPropagation();
@@ -13105,20 +13141,21 @@ function jgActs(G, W) {
   if (W.actKey === key) return;
   W.actKey = key;
   const btn = (k, t, dim = false) => `<button class="btn" data-jg="${k}" style="padding:3px 8px;min-width:64px${dim ? ';opacity:0.45' : ''}">${t}</button>`;
-  let h = '';
+  // (펼친 목록은 단추 열 왼쪽에 두 줄 격자로: 아래로 늘어뜨리면 800x360에서 화면 밑으로 잘렸다)
+  let h = '', sub = '';
   h += btn('menu:cmd', J.cmd ? '명령 중' : '명령');
   if (W.jgMenu === 'cmd') {
-    h += J.posts.map(q => btn(`cmd:post:${q.id}`, `${q.short} 점령`)).join('');
-    if (J.phase >= 2) h += W.gates.map((g, i) => (sealOpen(W, g, 0) ? '' : btn(`cmd:seal:${i}`, `${g.name} 공성`))).join('');
-    if (J.phase >= 3) h += btn('cmd:throne', '옥좌');
-    h += btn('cmd:free', '해제');
+    sub += J.posts.map(q => btn(`cmd:post:${q.id}`, `${q.short} 점령`)).join('');
+    if (J.phase >= 2) sub += W.gates.map((g, i) => (sealOpen(W, g, 0) ? '' : btn(`cmd:seal:${i}`, `${g.name} 공성`))).join('');
+    if (J.phase >= 3) sub += btn('cmd:throne', '옥좌');
+    sub += btn('cmd:free', '해제');
   }
   const busy = J.ploys.some(p => p.team === 0 && !p.done);
   h += btn('menu:ploy', `책략 ${J.ployLeft[0]}`, !J.ployLeft[0] || busy);
-  if (W.jgMenu === 'ploy' && J.ployLeft[0] && !busy) for (const k of Object.keys(PLOYS)) if (k !== 'smash' || J.phase >= 2) h += btn(`ploy:${k}`, PLOYS[k].name);
+  if (W.jgMenu === 'ploy' && J.ployLeft[0] && !busy) for (const k of Object.keys(PLOYS)) if (k !== 'smash' || J.phase >= 2) sub += btn(`ploy:${k}`, PLOYS[k].name);
   if (G.dead) h += btn('ticket', `부활권 ${J.tickets[0]}`, !J.tickets[0]);
   if (foe) h += btn('duel', '일기토');
-  el.innerHTML = h;
+  el.innerHTML = `<div style="display:flex;flex-direction:column;gap:4px">${h}</div>${sub ? `<div style="display:grid;grid-template-columns:repeat(2,auto);gap:4px;align-content:start">${sub}</div>` : ''}`;
 }
 
 // ---------------------------------------------------------------- drawing
