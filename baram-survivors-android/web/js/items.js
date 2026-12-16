@@ -15,7 +15,7 @@ import { CITY, CITY_GUN_FIX, CITY_GROUNDS, cityNames } from './city.js';
 export { CITY, CITY_TIER, CITY_GROUNDS, CITY_ROLES } from './city.js';
 import { SOURCE_GYEOK, CRAFT_GYEOK, LATE_SOURCE_GYEOK, NEW_GEAR_GYEOK, NEW_GEAR_TIER } from './gyeok.js';
 import { ARMORY } from './armory.js';
-import { CHEONG_WORN, JUJAK_WORN } from './warperks.js';
+import { CHEONG_WORN } from './warperks.js';
 import { CAPES, capeNames } from './capes.js';
 import { REGION, REGION_COLOR, regionNames } from './region.js';
 import { EGG, EGG_SIG, EGG_AURA } from './egg.js';
@@ -508,9 +508,8 @@ export const CRAFTS = [
   // (공용 무기 2026-11-28: 연의 무기표 Items_Weapon에서 주작선장 503030은 Job 칸이 없는 공용 — 11직업 모두. 손의 그림은 연의
   // 주작선장(치장용) 309203: 전사 몸틀 8직업은 그대로, 격투가·궁사·무사는 같은 그림을 자세 이름별로 옮겨 듦(같은 들기 동작))
   { id: 'cr_sinsu_jujak', kind: 'weapon', name: '주작선장', look: { warrior: '주작의검', rogue: '횃불', mage: '흑단화염장', poet: '흑단화염장', archer: '흑일멸화궁', lancer: '금홍비창', monk: '바람홍옥권갑', magus: '흑단화염장', celestial: '흑단화염장', dokkaebi: '바람홍옥퇴', reaper: '바람홍옥명도' }, /* (연 영웅 없는 빌드의 모양: 이미 줄에 있는 이름 — 저장된 자리가 밀리지 않게) */ base: Object.fromEntries(CLASSES.map(k => [k.id, [309203, '주작선장']])), /* 연's own 주작선장 look (코디 309203): the orb with the bird in it */
-    /* (2026-12-16 "주작은 지팡이처럼 계열 고유의 특징": 손의 그림은 원작 진'주작선장 — 금빛 새 날개에 싸인 붉은 구슬, 연의 것보다 크고 화려 —
-       직업마다 그 무기 동작에 (s_wp_jujak_<직업>, warperks.js JUJAK_WORN), 아이콘도 그 그림. 레이어가 없는 빌드는 위 연 그림) */
-    worn: JUJAK_WORN, picName: "진'주작선장", pow: 13, opt: 'mana', pic: 'name', picTop: "진'주작선장",
+    /* (2026-12-16 사용자 "주작선장은 후가 더 별로": 원작 진'주작선장 그림은 되돌리고 연의 주작선장 그대로) */
+    pow: 13, opt: 'mana', pic: 'name', picTop: "진'주작선장",
     mats: { sinsu_jujak: 8, ember: 20, scroll: 2 }, gold: 30000, sinsu: true },
   // 백호환령부: the original's mount, here a weapon that lives — the white tiger follows and pounces.
   { id: 'cr_sinsu_baekho', kind: 'cape', pet: true, name: '백호환령부', look: '얼음망토', pow: 13, opt: 'speed', pic: 'name',
@@ -727,7 +726,7 @@ export function weaponVisual(sp, dragonStep = 0, sinsu = null) {
   if (c.fromDragon) { const A = SAHYUNG_AURA.bulmyeol; return { tier: 4, color: A.color, mote: A.mote, ring2: st || A.mote }; }
   if (c.special && c.aura && SAHYUNG_AURA[c.aura]) { const A = SAHYUNG_AURA[c.aura]; return { tier: 3, color: A.color, mote: A.mote }; }
   if (c.sahyung && SH_COLOR[c.sahyung]) return { tier: c.sahyung === 'cheon2' ? 3 : 2, color: SH_COLOR[c.sahyung], mote: SH_COLOR[c.sahyung] };
-  // 사신수 공용 무기 넷(청룡신검, 주작선장, 백호무신의창, 현무금봉): 발밑에 연 원본 이펙트 고리를 계열 빛으로 (콜라보 EGG_AURA와 같은 길 —
+  // 사신수 공용 무기(청룡신검, 주작선장): 발밑에 연 원본 이펙트 고리를 계열 빛으로 (콜라보 EGG_AURA와 같은 길 —
   // 이펙트 하나를 발밑에 납작하게, 몸을 덮지 않음). 청룡 푸른 번개, 주작 불꽃, 백호 흰 칼바람, 현무 검푸른 기운.
   if (sp.kind === 'weapon' && (c.sinsu || c.perk)) { const k = c.perk || (sp.id === 'cr_sinsu_cheong' ? 'cheong' : 'jujak'); if (SINSU_WEAPON_AURA[k]) return { tier: 2, ...SINSU_WEAPON_AURA[k] }; }
   // (서라벌 유령구미호: 1단은 여우불의 옅은 푸른빛, 2단 황금구미호는 금빛 — 무기 자체의 빛은 region.js SR_*_DRESS)

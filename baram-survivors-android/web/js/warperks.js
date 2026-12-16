@@ -53,11 +53,11 @@ for (const f of PERK_FAMS) {
 //   청룡 = 검 청룡신검(cr_sinsu_cheong, 이제 모든 직업: 푸른 물보라를 휘두름), 주작 = 지팡이 주작선장(cr_sinsu_jujak: 그림은 원작의
 //   진'주작선장 — 붉은 새 구슬, 연의 주작선장보다 화려), 백호 = 창 백호무신의창(흰 범 넋), 현무 = 둔기 현무금봉(원작 현사금봉: 검은 뱀 금 몽둥이).
 //   무기도 한 부위로 센다(위 SLOTS에 weapon, 세 부위까지): 부위 값은 다른 부위와 같은 PERK_FAMILY[f].piece.
-PERK_PIECE.cr_wp_weapon_baekho = 'baekho';
-PERK_PIECE.cr_wp_weapon_hyeonmu = 'hyeonmu';
+// (2026-12-16 사용자 "백호 현무는 빼줘, 나중에 후보군 다시 찾자": 백호무신의창, 현무금봉 뺌. 그림 도구 표는 남겨 둠)
 /** 새 무기 둘(armory.js가 대장장이 조합으로): 원작 스타일룸 무기(item) 한 자루를 직업마다 그 무기 동작에
  *  (tools/seorabeol_weapon_assets.py --set=wp, 레이어 s_wp_<계열>_<직업>). 연에는 모든 직업이 드는 사신수 무기가 주작선장뿐이다. */
-export const PERK_WEAPONS = {
+export const PERK_WEAPONS = {};
+const PERK_WEAPONS_LATER = {
   baekho: { name: '백호무신의창', item: '백호무신의창', opt: 'power' }, // 창: 흰 범 넋이 서린 창
   hyeonmu: { name: '현무금봉', item: '현사금봉', opt: 'guard' }, // 둔기: 검은 뱀(현사) 금 몽둥이, 묵직하게 내려침
 };
