@@ -576,6 +576,7 @@ function drawCamps(ctx, X, Y, d) {
  * hero (TERR_MM.r tiles each way): the camps, the crowd, the strong, the objective and the boss, as the walled ground's.
  */
 const TERR_MM = { r: 30 };
+let radarSeen = new Uint32Array(0), radarStamp = 0; // (radar: the tiles a dot was put on this frame)
 function radar(ctx, cv) {
   const G = A.G();
   if (!G.hunt || G.arena || G.war || (window.__dbgHunt && window.__dbgHunt.nomm)) return 0;
@@ -599,15 +600,28 @@ function radar(ctx, cv) {
     ctx.lineWidth = d;
     ctx.strokeRect(r.x - 2.5 * d, r.y - 2.5 * d, r.w + 5 * d, r.h + 5 * d);
     ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
-    let n = 0;
+    // (성능 점검 2026-12-16: 무리의 점은 한 길(path)에 모아 한 번에 칠하고, 같은 칸의 점은 한 번만: 불투명한 한 빛깔의 같은
+    //  네모라 그림은 같다. 센 것들은 같은 한 바퀴에서 모아 두었다가 캠프 위에 예전 차례대로)
+    let n = 0, strong = null;
+    const S = 2 * R + 1, seen = radarSeen.length >= S * S ? radarSeen : (radarSeen = new Uint32Array(S * S));
+    if (++radarStamp > 0xfffffff0) { radarSeen.fill(0); radarStamp = 1; }
+    const stamp = radarStamp;
     ctx.fillStyle = '#d83a2a';
+    ctx.beginPath();
     for (const e of G.enemies) { // (161 at most of those in range: counted after the range test, not every one on the map)
-      if (e.kind || e.camp || e.ally || Math.abs(e.tx - p.tx) > R || Math.abs(e.ty - p.ty) > R) continue;
-      if (n++ > 160) break;
-      ctx.fillRect(X(e.tx) - d, Y(e.ty) - d, 2 * d, 2 * d);
+      const dx = e.tx - p.tx, dy = e.ty - p.ty;
+      if (Math.abs(dx) > R || Math.abs(dy) > R) continue;
+      if (e.kind) { if (e.kind !== 'minion') (strong || (strong = [])).push(e); continue; }
+      if (e.camp || e.ally) continue;
+      if (n++ > 160) continue;
+      const i = (dy + R) * S + dx + R;
+      if (seen[i] === stamp) continue;
+      seen[i] = stamp;
+      ctx.rect(X(e.tx) - d, Y(e.ty) - d, 2 * d, 2 * d);
     }
+    ctx.fill();
     drawCamps(ctx, X, Y, d);
-    for (const e of G.enemies) if (e.kind && e.kind !== 'minion' && Math.abs(e.tx - p.tx) <= R && Math.abs(e.ty - p.ty) <= R) {
+    if (strong) for (const e of strong) {
       ctx.fillStyle = e.kind === 'boss' ? '#e060ff' : e.flee || e.kind === 'treasure' ? '#ffe070' : '#ff9a2a';
       ctx.fillRect(X(e.tx) - 2.5 * d, Y(e.ty) - 2.5 * d, 5 * d, 5 * d);
     }
@@ -3167,6 +3181,37 @@ function drawMap(ctx, camX, camY) {
   }
 }
 
+/**
+ * (성능 점검 2026-12-16) The walled ground's minimap dots, taken down at 8 a second (the pace its kept picture had): the
+ * crowd's places (the nearest 160, mmNear), the camps (place, size, colour), the strong and the boss, in the map's own px.
+ */
+const picIds = new WeakMap();
+let picIdN = 0;
+const picId = o => picIds.get(o) || (picIds.set(o, ++picIdN), picIdN);
+const mmDotsAt = { G: null, at: -1e9, R: null, n: 0, xy: new Float64Array(0), camps: [], strong: [], boss: null };
+function mmDots(G, p, R) {
+  const D = mmDotsAt, now = performance.now();
+  if (D.G === G && D.R === R && now - D.at < 125 && now >= D.at) return D;
+  D.G = G; D.R = R; D.at = now;
+  const near = mmNear(G, p);
+  if (D.xy.length < near.length * 2) D.xy = new Float64Array(near.length * 2 + 64);
+  let n = 0;
+  for (const e of near) {
+    if (e.kind || e.dying || e.ally || e.hp <= 0) continue; // (hp: one fallen since the pick, up to 0.25 s ago)
+    D.xy[2 * n] = e.x; D.xy[2 * n + 1] = e.y; n++;
+  }
+  D.n = n;
+  D.camps.length = 0;
+  for (const c of (G.hunt && G.hunt.camps) || []) if (c.members.length) D.camps.push({ x: c.x, y: c.y, r: 2.2 + Math.min(4, c.members.length) * 0.45, col: c.aggro ? '#ff4a3a' : '#ffb040' });
+  D.strong.length = 0;
+  D.boss = null;
+  for (const e of G.enemies) {
+    if (e.kind && e.kind !== 'boss' && e.kind !== 'minion' && !e.dying) D.strong.push({ x: e.x, y: e.y, col: e.flee || e.kind === 'treasure' ? '#ffe070' : '#ff9a2a' });
+    else if (e.kind === 'boss' && !D.boss) D.boss = { x: e.x, y: e.y };
+  }
+  return D;
+}
+
 // The walled ground's minimap (사용자 2026-11-28: 지형이 생긴 사냥터에 접었다 펼 수 있는 미니맵, 목표 위치와 연동). At the top right,
 // as 연's own (its pickup list stands under it): the ground's own picture small, the closed ground a shade darker, the
 // objective (goalSpot: a gold diamond, throbbing — the same place the edge arrow points to), the boss (violet), the
@@ -3218,31 +3263,33 @@ function minimap(ctx, cv) {
     g.fillStyle = col;
     g.fillRect(px - s / 2, py - s / 2, s, s);
   };
-  // The back, the crowd, the camps, the strong and the boss: kept (game.js mmLayer), painted again at 8 a second or as the window
-  // moves; the objective, the screen's frame and the hero over it every frame.
-  const paint = ctx => {
-    A.mmBackDraw(T, bg, 0.9, ctx);
-    ctx.beginPath();
-    ctx.rect(r.x, r.y, r.w, r.h);
-    ctx.clip();
-    // (the crowd as small red points, the nearest 160 at most; the strong over them)
-    ctx.fillStyle = '#d83a2a';
-    for (const e of mmNear(G, p)) {
-      if (e.kind || e.dying || e.ally || e.hp <= 0) continue; // (hp: one fallen since the pick, up to 0.25 s ago)
-      ctx.fillRect(T.X(e.x) - d, T.Y(e.y) - d, 2 * d, 2 * d);
-    }
-    drawCamps(ctx, X, Y, d); // 영역형 무리: gold rings standing, red roused
-    for (const e of G.enemies) if (e.kind && e.kind !== 'boss' && e.kind !== 'minion' && !e.dying) dot(T.X(e.x), T.Y(e.y), e.flee || e.kind === 'treasure' ? '#ffe070' : '#ff9a2a', 3 * d, false, ctx);
-    const boss = G.enemies.find(e => e.kind === 'boss');
-    if (boss) dot(T.X(boss.x), T.Y(boss.y), '#e060ff', 5 * d, true, ctx);
-  };
-  if (A.mmLayer) { // (5차 성능: 지형 지도는 그림 한 장으로 둔다 — 축소 그리기(mmBackDraw)가 매 프레임이면 ×4에서 프레임당 1~2 ms 더)
-    A.mmLayer('hunt', r.x - 3.5 * d, r.y - 3.5 * d, r.w + 7 * d, r.h + 7 * d, `${R.mmKey}|${v.mode}|${T.k}|${T.x0}|${T.y0}|${r.w}|${r.h}|${d}|${bg.width}`, paint);
-    ctx.imageSmoothingEnabled = true; // (as mmBackDraw left it)
-    ctx.beginPath();
-    ctx.rect(r.x, r.y, r.w, r.h);
-    ctx.clip();
-  } else paint(ctx);
+  // (성능 점검 2026-12-16) The back (the ground's picture, its frame): kept (game.js mmLayer), painted again only as the window
+  // moves. The crowd, the camps, the strong and the boss: where they stood taken down at 8 a second (mmDots), as the kept
+  // picture had them, and drawn over the back every frame, the crowd as one path. The whole had been one picture painted
+  // again at 8 a second: its painting and handing over cost more (0.7 to 1 ms a frame at a slow phone's speed) than these
+  // few hundred small squares. The objective, the screen's frame and the hero over it every frame, as before.
+  // (the back's key carries which picture of the ground it drew: mmBackOf gives a new one as its pieces come in, then its bitmap)
+  const paintBack = ctx => A.mmBackDraw(T, bg, 0.9, ctx);
+  A.mmLayer('hunt', r.x - 3.5 * d, r.y - 3.5 * d, r.w + 7 * d, r.h + 7 * d, `${R.mmKey}|${v.mode}|${T.k}|${T.x0}|${T.y0}|${r.w}|${r.h}|${d}|${bg.width}|${picId(bg)}`, paintBack, 1000);
+  ctx.imageSmoothingEnabled = true; // (as mmBackDraw left it)
+  ctx.beginPath();
+  ctx.rect(r.x, r.y, r.w, r.h);
+  ctx.clip();
+  const D = mmDots(G, p, R);
+  // (the crowd as small red points, the nearest 160 at most; the strong over them)
+  ctx.fillStyle = '#d83a2a';
+  ctx.beginPath();
+  for (let i = 0; i < D.n; i++) ctx.rect(T.X(D.xy[2 * i]) - d, T.Y(D.xy[2 * i + 1]) - d, 2 * d, 2 * d);
+  ctx.fill();
+  for (const c of D.camps) {
+    const x = X(c.x), y = Y(c.y), cr = c.r * d;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.beginPath(); ctx.arc(x, y, cr + d, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = c.col;
+    ctx.beginPath(); ctx.arc(x, y, cr, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const e of D.strong) dot(T.X(e.x), T.Y(e.y), e.col, 3 * d, false);
+  if (D.boss) dot(T.X(D.boss.x), T.Y(D.boss.y), '#e060ff', 5 * d, true);
   // The objective, where the edge arrow points: a gold diamond, throbbing, and a ring round it in 크게.
   const gs = goalSpot();
   if (gs) {

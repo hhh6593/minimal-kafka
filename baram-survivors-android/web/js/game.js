@@ -57,6 +57,9 @@ import { initCrispImg } from './crispimg.js'; // 화질 4차: 창과 메뉴의 <
 import { GLR } from './glrender.js'; // 그리기 방식 WebGL
 
 const $ = s => document.querySelector(s);
+/** The same, kept: for what is looked up every frame (drawSkillBar). An element taken out of the page is looked up again. */
+const $kept = new Map();
+const $k = s => { const el = $kept.get(s); if (el && el.isConnected) return el; const e = document.querySelector(s); if (e) $kept.set(s, e); return e; };
 const canvas = $('#game');
 // Opaque: the page under the field is black anyway (body's background) and every frame paints the
 // whole canvas (a ground, or render's black fill off the field), so the compositor need not blend
@@ -1290,8 +1293,10 @@ function shownOf(el) {
   return boxRec(el).shown;
 }
 
+let boxGen = 0; // (resize: the page's boxes read again — drawSkillBar's kept layout too)
 function resize() {
   boxes.clear();
+  boxGen++;
   // The side panel keeps the old client's 272 x 640 layout, scaled to the screen's height.
   // On a short phone screen the whole panel would shrink past reading: keep it at 0.7 or more
   // and let its top (the CLAN / C.T. / TITLE fields) go past the screen's top edge instead,
@@ -1364,7 +1369,7 @@ const GFX_NAMES = { high: '높음', mid: '보통' };
 let gfxAt = true; // (the 화질 the canvas was sized at)
 /** 화질 높음: the setting, or unset (높음 until gfxWatch finds the frames too slow for it). */
 function gfxHigh() {
-  return settings.gfx !== 'mid';
+  return settings.gfx !== 'mid' || !!gfxWatch.trial; // (gfxWatch.trial: 높음 tried again for a while, nothing saved)
 }
 /** 화질 unset (never chosen): drawn 높음, but a hunt whose frames come slower than about 45 a second over two 5-second
  *  spells in a row is put to 보통 (the setting saved, said in the chat). A chosen 화질 is never changed. (The hunt's
@@ -1396,16 +1401,48 @@ function gfxWatch(now, dt) {
       if (W.hslow >= 2) { W.huntLow = true; W.redo = true; W.n = W.sum = 0; return; }
     }
   }
+  // (화질 4차 2026-12-16) 낮춘 뒤 확인을 공정하게, 그리고 보통에 갇히지 않게:
+  //  - 확인(W.check): 낮추기 전 두 구간과 짐(몬스터 + 효과 수)이 비슷한 구간만 센다(0.75~1.33배). 보스가 끝나 한가해진 구간이
+  //    "보통이 빨라졌다"로 읽혀 보통이 계속 남던 것. 90초 동안 비슷한 구간이 없으면 정하지 않고 보통을 둔다(아래 재시도가 맡음).
+  //  - 재시도(W.trial): 자동으로 낮춘 보통(gfxAuto)은 한가할 때(보스 없음, 보통으로 5초 평균 18ms 아래) 높음을 다시 그려 본다.
+  //    저장하지 않고 gfxHigh만 높음. 1초 평균이 30ms를 넘으면 곧바로 보통으로 돌아가고, 5초 두 구간 모두 20ms 아래면 높음을
+  //    저장한다. 다시 무거워지면 위의 낮춤이 그대로 일한다. 재시도 사이는 놀이 시간 2분에서 실패하거나 다시 낮출 때마다 두 배(최대 20분).
+  //  크기 바꿈은 모두 다음 프레임의 첫머리에서(render).
+  const load = G ? G.enemies.length + G.fxs.length : 0;
+  if (W.trial && (settings.gfx !== 'mid' || !settings.gfxAuto || !G)) { W.trial = null; W.redo = true; } // (chosen meanwhile, or left the hunt)
+  if (W.trial) {
+    const R = W.trial;
+    if (!live) return;
+    R.n1++; R.s1 += dt;
+    if (R.s1 >= 1) {
+      const bad = R.s1 / R.n1 > 0.03;
+      R.n1 = R.s1 = 0;
+      if (bad) { gfxTrialEnd(false); return; }
+    }
+    R.n++; R.s += dt;
+    if (R.s < 5) return;
+    R.spells.push(R.s / R.n);
+    R.n = R.s = 0;
+    if (R.spells[R.spells.length - 1] > 0.02) { gfxTrialEnd(false); return; }
+    if (R.spells.length >= 2) gfxTrialEnd(true);
+    return;
+  }
   if (W.check && (settings.gfx !== 'mid' || !settings.gfxAuto)) W.check = null; // (chosen in the menu meanwhile)
   if (W.check) {
-    if (!live) { W.n = W.sum = 0; return; }
+    if (!live) { W.n = W.sum = W.lsum = 0; return; }
     W.n = (W.n || 0) + 1;
     W.sum = (W.sum || 0) + dt;
+    W.lsum = (W.lsum || 0) + load;
     if (W.sum < 5) return;
-    W.check.after.push(W.sum / W.n);
-    W.n = W.sum = 0;
-    if (W.check.after.length < 2) return;
-    const after = (W.check.after[0] + W.check.after[1]) / 2, before = W.check.before;
+    const C = W.check, avg = W.sum / W.n, l = W.lsum / W.n;
+    W.n = W.sum = W.lsum = 0;
+    C.spells++;
+    if (l >= C.load * 0.75 && l <= C.load * 1.33) C.after.push(avg); // (only a spell as busy as those it is weighed against)
+    if (C.after.length < 2) {
+      if (C.spells >= 18) { W.check = null; if (window.__gfxLog) window.__gfxLog.push({ before: C.before, after: null }); } // (none alike: 보통 kept, the retry decides)
+      return;
+    }
+    const after = (C.after[0] + C.after[1]) / 2, before = C.before;
     W.check = null;
     if (window.__gfxLog) window.__gfxLog.push({ before, after });
     if (after < before * 0.85) return; // (보통 helps: kept)
@@ -1417,23 +1454,64 @@ function gfxWatch(now, dt) {
     say('보통으로 낮춰도 빨라지지 않아 화질을 높음으로 되돌렸습니다', 'sys');
     return;
   }
-  if (settings.gfx || settings.gfxKeep || !live || !gfxAt) { W.n = W.sum = 0; W.last = 0; return; }
+  // (보통 put by this: 높음 tried again, once the play has gone on a while and the field is calm)
+  if (settings.gfx === 'mid' && settings.gfxAuto && live) {
+    W.playT = (W.playT || 0) + dt;
+    W.cn = (W.cn || 0) + 1;
+    W.cs = (W.cs || 0) + dt;
+    if (W.cs >= 5) {
+      const calm = W.cs / W.cn < 0.018 && !G.enemies.some(e => e.kind === 'boss' && e.hp > 0);
+      W.cn = W.cs = 0;
+      if (calm && W.playT >= (W.gap || window.__gfxRetry || GFX_RETRY) && canvasFit(true).w > canvas.width) {  // (__gfxRetry: 시험용)
+        W.playT = 0;
+        W.trial = { n: 0, s: 0, n1: 0, s1: 0, spells: [] };
+        W.redo = true;
+        if (window.__gfxLog) window.__gfxLog.push({ trial: 'start' });
+      }
+    }
+    return;
+  }
+  if (settings.gfx || settings.gfxKeep || !live || !gfxAt) { W.n = W.sum = W.lsum = 0; W.last = 0; return; }
   W.n = (W.n || 0) + 1;
   W.sum = (W.sum || 0) + dt;
+  W.lsum = (W.lsum || 0) + load;
   if (W.sum < 5) return;
-  const avg = W.sum / W.n, slow = avg > 0.022;
-  W.n = W.sum = 0;
+  const avg = W.sum / W.n, slow = avg > 0.022, l = W.lsum / W.n;
+  W.n = W.sum = W.lsum = 0;
   W.slow = slow ? (W.slow || 0) + 1 : 0;
-  const prev = W.last || avg;
+  const prev = W.last || avg, prevL = W.lastL || l;
   W.last = avg;
+  W.lastL = l;
   if (W.slow < 2) return;
   if (canvasFit(false).w >= canvas.width) { W.slow = -99; return; } // (보통 draws no fewer pixels here: kept)
   settings.gfx = 'mid'; // (drawn so from the next frame's start: render)
   settings.gfxAuto = true;
-  W.check = { before: (prev + avg) / 2, after: [] };
+  W.slow = 0;
+  W.check = { before: (prev + avg) / 2, load: (prevL + l) / 2, after: [], spells: 0 };
+  // (dropped again after a 높음 kept: the next retry waits twice as long)
+  if (W.kept) { W.gap = Math.min(GFX_RETRY_MAX, (W.gap || GFX_RETRY) * 2); W.kept = false; }
+  W.playT = 0;
   saveJson('bs_settings', settings);
   syncSettings();
   say('화면이 버벅여 화질을 보통으로 낮췄습니다. 메뉴(마을에서는 설정)의 화질에서 다시 높일 수 있습니다', 'sys');
+}
+const GFX_RETRY = 120, GFX_RETRY_MAX = 1200; // (s of play before 높음 is tried again: gfxWatch)
+/** 높음 tried again (gfxWatch.trial) ends: kept (saved, said) or back to 보통 (the next try later). */
+function gfxTrialEnd(keep) {
+  const W = gfxWatch;
+  W.trial = null;
+  W.redo = true;
+  W.n = W.sum = W.lsum = 0;
+  W.slow = 0;
+  W.last = 0;
+  if (window.__gfxLog) window.__gfxLog.push({ trial: keep ? 'kept' : 'back' });
+  if (!keep) { W.gap = Math.min(GFX_RETRY_MAX, (W.gap || GFX_RETRY) * 2); return; }
+  W.kept = true;
+  delete settings.gfx;
+  delete settings.gfxAuto;
+  saveJson('bs_settings', settings);
+  syncSettings();
+  say('화면이 넉넉해 화질을 다시 높음으로 올렸습니다', 'sys');
 }
 /** Whether the hunt is a crowd's (대항전, 레이드, 쟁): its own 화면 확대 and the hero's mark (heroMarkOn). */
 function bigField() {
@@ -21911,9 +21989,17 @@ function mmLayer(id, x, y, w, h, key, paint, maxAge = 125) {
   const ix = Math.floor(x) - 2, iy = Math.floor(y) - 2, iw = Math.ceil(x + w) + 2 - ix, ih = Math.ceil(y + h) + 2 - iy;
   if (!(iw > 0 && ih > 0 && iw < 8192 && ih < 8192) || window.__mmDirect) { paint(ctx); return; } // (__mmDirect: the test's old way)
   let L = mmLayers.get(id);
-  if (!L) { const c = document.createElement('canvas'); L = { c, g: c.getContext('2d'), key: null, at: -1e9 }; mmLayers.set(id, L); }
+  if (!L) {
+    // (성능 점검 2026-12-16) Painted in an OffscreenCanvas and handed over as an ImageBitmap (transferToImageBitmap: no copy)
+    // when it is painted again: a frame then draws a bitmap (some 0.003 ms) not a canvas (0.04 to 0.05 ms, and at a slow
+    // phone's speed up to 0.7 ms a frame for the hunt's map). Where that is wanting, a canvas as before (__mmCanvas: the test's).
+    const off = typeof OffscreenCanvas !== 'undefined' && !!OffscreenCanvas.prototype.transferToImageBitmap && !window.__mmCanvas;
+    const c = off ? new OffscreenCanvas(1, 1) : document.createElement('canvas');
+    L = { c, g: c.getContext('2d'), key: null, at: -1e9, off, bm: null };
+    mmLayers.set(id, L);
+  }
   const now = performance.now(), k = key + '|' + ix + '|' + iy + '|' + iw + '|' + ih;
-  if (L.key !== k || now - L.at >= maxAge || now < L.at) {
+  if (L.key !== k || now - L.at >= maxAge || now < L.at || (L.off && !L.bm)) {
     const { c, g } = L;
     if (c.width !== iw || c.height !== ih) { c.width = iw; c.height = ih; } else { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, iw, ih); }
     g.save();
@@ -21922,8 +22008,9 @@ function mmLayer(id, x, y, w, h, key, paint, maxAge = 125) {
     try { paint(g); } finally { g.restore(); }
     L.key = k;
     L.at = now;
+    if (L.off) { if (L.bm) L.bm.close(); try { L.bm = c.transferToImageBitmap(); } catch (e) { L.bm = null; L.off = false; } }
   }
-  ctx.drawImage(L.c, ix, iy);
+  ctx.drawImage(L.bm || L.c, ix, iy);
 }
 /** The keys under the minimap (or its folded tab), drawn and kept for a touch. */
 function mmChrome(T, label = '') {
@@ -26592,50 +26679,43 @@ function slotPic(ic, im, cooling, x, y, sz, d, lw) {
     if (slotPics.size > 80) { for (const o of slotPics.values()) o.width = o.height = 0; slotPics.clear(); }
     slotPics.set(key, c);
   }
-  return { c: cvBm(c), ox, oy };
+  return { c: cvBm(c), ox, oy, k: key, cv: c };
 }
 function drawSkillBar() {
-  if (!G.skills.length || G.dead || !$('#over').hidden) return;
+  if (!G.skills.length || G.dead || !$k('#over').hidden) return;
   if (G.manual) return; // (무한장: the spells are keys of their own, #mh-bar)
-  const W = canvas.width, cr = boxOf(canvas), d = canvas.width / cr.width;
+  // (프레임 끊김 점검 2026-12-16: 기술 창이 그리기의 10%. 자리(창과 단추들의 상자)는 boxOf가 0.5초씩 들고 있던 값이라 0.25초 들고
+  //  (크기가 바뀌거나 보조 기술 단추가 나타나고 사라지면 곧바로 다시), 칸 그림과 숫자 그림은 칸마다 지난 프레임 것을 그대로 쓴다
+  //  (slotMemo, outlineKept). 보이는 것은 같다)
   const yeon = document.body.classList.contains('yeon');
   const small = settings.barSize === 'small';
-  const tall = Math.max(1, Math.min(1.15, cr.height / 412));
-  const sz = Math.round((small ? 24 : 30) * tall * d), gap = Math.round(3 * d), cols = yeon ? 6 : MAX_SKILLS;
-  const list = G.skills.slice(0, MAX_SKILLS), rows = Math.ceil(list.length / cols);
-  let x0, yBot;
-  if (yeon) {
-    // Left of the keys' grid and the 보조 기술 (it stands outside the grid, at the 필살기's left).
-    const kr = $('#keys') ? boxOf($('#keys')) : null;
-    const ub = $('#util-btn') && !$('#util-btn').hidden ? boxOf($('#util-btn')) : null;
-    const ult = $('#ult') ? boxOf($('#ult')) : null;
-    const keyLeft = Math.min(kr && kr.width ? kr.left : Infinity, ub && ub.width ? ub.left : Infinity, ult && ult.width ? ult.left : Infinity);
-    const right = keyLeft < Infinity ? (keyLeft - cr.left - 8) * d : W - 130 * d;
-    x0 = Math.round(right - cols * sz - (cols - 1) * gap);
-    // level with the foot of the 필살기 (lifted with it over the 대항전's bottom bar)
-    yBot = ult && ult.height ? Math.round((ult.bottom - cr.top) * d) : canvas.height - 8 * d;
-  } else {
-    const dl = $('#chat') && boxOf($('#chat'));
-    const H = dl && dl.top > cr.top ? Math.min(canvas.height, (dl.top - cr.top) * d) : canvas.height;
-    x0 = Math.round(10 * d);
-    yBot = Math.round(H - 6 * d);
-  }
-  const y0 = yBot - rows * sz - (rows - 1) * gap;
+  const list = G.skills.length > MAX_SKILLS ? G.skills.slice(0, MAX_SKILLS) : G.skills;
+  const ubt = yeon && $k('#util-btn'), now = performance.now(), lk = canvas.width + '|' + canvas.height + '|' + yeon + '|' + small + '|' + list.length + '|' + boxGen + '|' + (ubt ? ubt.hidden : '');
+  let Lb = drawSkillBar.L;
+  if (!Lb || Lb.k !== lk || now - Lb.at >= 250 || now < Lb.at) { Lb = drawSkillBar.L = skillBarAt(yeon, small, list.length); Lb.k = lk; Lb.at = now; }
+  const { d, tall, sz, gap, cols, rows, x0, y0 } = Lb;
   ctx.save();
   // a see-through ground under the whole bar
   ctx.fillStyle = 'rgba(0,0,0,0.28)';
   ctx.fillRect(x0 - 2 * d, y0 - 2 * d, Math.min(cols, list.length) * (sz + gap) - gap + 4 * d, rows * (sz + gap) - gap + 4 * d);
   const fs = Math.max(8, Math.round((small ? 8 : 9) * tall * d));
-  list.forEach((s, i) => {
+  const fBig = `bold ${fs + Math.round(2 * d)}px G9`, fSmall = `bold ${fs}px G9`;
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i];
     const def = SKILLS[s.id], x = x0 + (i % cols) * (sz + gap), y = y0 + Math.floor(i / cols) * (sz + gap);
     const left = s.cdMax && !s.waiting ? Math.max(0, Math.min(1, s.timer / s.cdMax)) : 0, cooling = left > 0.02;
     ctx.globalAlpha = cooling ? 0.95 : 0.72;
     const im = skillIconImage(s.id);
     const ic = im && im.width ? (def.tint && !(M.skillicon && M.skillicon.includes(iconId(s.id))) ? tinted(im, def.tint) : im) : null;
     const lw = Math.max(1, Math.round(d));
+    const m = slotMemo.get(s) || (slotMemo.set(s, {}), slotMemo.get(s));
     // (6차 성능: 칸의 바탕·아이콘·보라 테를 그 투명도째 투명한 그림 한 장에 — source-over는 묶어 그려도 같은 셈이라 화면은 같다;
     //  칸마다 세 번 그리던 것이 한 번)
-    const pic = slotPic(ic, im, cooling, x, y, sz, d, lw);
+    let pic = m.pic;
+    if (!(pic && m.ic === ic && m.im === im && m.cool === cooling && m.x === x && m.y === y && m.sz === sz && m.d === d && m.lw === lw && slotPics.get(m.pk) === m.pc && !window.__slotDirect && xa === 1 && xd === 1 && !xb && !xc && !xe && !xf)) {
+      pic = slotPic(ic, im, cooling, x, y, sz, d, lw);
+      Object.assign(m, { pic, ic, im, cool: cooling, x, y, sz, d, lw, pk: pic && pic.k, pc: pic && pic.cv });
+    } else if (pic.c !== pic.cv.__bm && pic.cv.__bm) pic.c = pic.cv.__bm; // (its bitmap in since: cvBm)
     if (pic) { ctx.globalAlpha = 1; ctx.drawImage(pic.c, pic.ox, pic.oy); ctx.globalAlpha = cooling ? 0.95 : 0.72; }
     else {
     ctx.fillStyle = '#000';
@@ -26655,18 +26735,58 @@ function drawSkillBar() {
       ctx.fillRect(x, y, sz, Math.round(sz * left));
       if (s.timer >= 1) {
         ctx.globalAlpha = 1;
-        ctx.font = `bold ${fs + Math.round(2 * d)}px G9`;
+        ctx.font = fBig;
         ctx.textAlign = 'center';
-        outline(String(Math.ceil(s.timer)), x + sz / 2, y + sz / 2 + fs * 0.45, '#ffffff');
+        outlineKept(m.cd || (m.cd = {}), String(Math.ceil(s.timer)), x + sz / 2, y + sz / 2 + fs * 0.45, '#ffffff');
       }
     }
     ctx.globalAlpha = cooling ? 0.95 : 0.8;
-    ctx.font = `bold ${fs}px G9`;
+    ctx.font = fSmall;
     ctx.textAlign = 'right';
-    outline(String(s.lv), x + sz - d, y + sz - d, '#fff');
-  });
+    outlineKept(m.lv || (m.lv = {}), String(s.lv), x + sz - d, y + sz - d, '#fff');
+  }
   ctx.restore();
   ctx.textAlign = 'left';
+}
+/** Per skill (G.skills' own objects): its slot's last picture and numbers, drawn again as they were while nothing changed. */
+const slotMemo = new WeakMap();
+/** outline(), with the word's kept picture remembered in m: while the word, the font, the place's alignment and scale and
+ *  the colour are the same and the picture is still kept (textPic), it is drawn again without building its key. */
+function outlineKept(m, text, x, y, color) {
+  const f = ctx.font, al = ctx.textAlign, bl = ctx.textBaseline;
+  let e = m.e;
+  if (!(e && e.c.width && m.t === text && m.f === f && m.a === al && m.b === bl && m.s === xa && m.c === color && !xb && !xc && xd === xa && textSmooth === m.sm)) {
+    e = textPic('o', text, color, paintOutline);
+    if (!e) { m.e = null; outline(text, x, y, color); return; }
+    m.e = e; m.t = text; m.f = f; m.a = al; m.b = bl; m.s = xa; m.c = color; m.sm = textSmooth;
+  }
+  ctx.drawImage(e.c, Math.round(x) - e.ox, Math.round(y) - e.oy, e.w, e.h);
+}
+/** The skill bar's place (drawSkillBar): from the canvas's box and the keys' (boxOf). */
+function skillBarAt(yeon, small, n) {
+  const W = canvas.width, cr = boxOf(canvas), d = canvas.width / cr.width;
+  const tall = Math.max(1, Math.min(1.15, cr.height / 412));
+  const sz = Math.round((small ? 24 : 30) * tall * d), gap = Math.round(3 * d), cols = yeon ? 6 : MAX_SKILLS;
+  const rows = Math.ceil(n / cols);
+  let x0, yBot;
+  if (yeon) {
+    // Left of the keys' grid and the 보조 기술 (it stands outside the grid, at the 필살기's left).
+    const kr = $k('#keys') ? boxOf($k('#keys')) : null;
+    const ub = $k('#util-btn') && !$k('#util-btn').hidden ? boxOf($k('#util-btn')) : null;
+    const ult = $k('#ult') ? boxOf($k('#ult')) : null;
+    const keyLeft = Math.min(kr && kr.width ? kr.left : Infinity, ub && ub.width ? ub.left : Infinity, ult && ult.width ? ult.left : Infinity);
+    const right = keyLeft < Infinity ? (keyLeft - cr.left - 8) * d : W - 130 * d;
+    x0 = Math.round(right - cols * sz - (cols - 1) * gap);
+    // level with the foot of the 필살기 (lifted with it over the 대항전's bottom bar)
+    yBot = ult && ult.height ? Math.round((ult.bottom - cr.top) * d) : canvas.height - 8 * d;
+  } else {
+    const dl = $k('#chat') && boxOf($k('#chat'));
+    const H = dl && dl.top > cr.top ? Math.min(canvas.height, (dl.top - cr.top) * d) : canvas.height;
+    x0 = Math.round(10 * d);
+    yBot = Math.round(H - 6 * d);
+  }
+  const y0 = yBot - rows * sz - (rows - 1) * gap;
+  return { d, tall, sz, gap, cols, rows, x0, y0 };
 }
 
 
