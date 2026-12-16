@@ -7609,7 +7609,7 @@ function buildTree(cls, hot = new Set()) {
   $('#tree').hidden = false;
 }
 
-$('#open-tree').onclick = () => buildTree(G ? G.cls : CLASSES[0]);
+$('#open-tree').onclick = () => buildTree(G ? G.cls : chosenClass || CLASSES[0]); // (마을의 설정 창에서는 고른 직업의 트리)
 $('#lv-tree').onclick = () => {
   if (!G) return;
   const hot = new Set([...$('#choices').children].map(b => b.dataset.id).filter(Boolean));
@@ -21560,6 +21560,9 @@ function enterTown(cls, town, at) {
     picWarm(townPics(T.area));
   }
   T.folk = townFolk(T.area);
+  // (불편 점검 2026-12-16, 사용자 "본진을 가서 npc를 만나고 마을로 와도 해당 npc랑 대화하기 버튼이 계속 보인다"): the new town's T starts with
+  // no one near, so the last place's 「말 걸기」 key goes with it; the next step names whoever is near here.
+  $('#talk').hidden = true;
   T.walkers = was ? was.walkers : yt ? makeWalkers() : [];
   T.life = was ? was.life : lifeInit(); // 마을 살림: the little scenes
   T.stay = true;
@@ -32832,10 +32835,25 @@ $('#util-btn').addEventListener('pointerdown', e => {
 });
 
 function togglePause(force) {
+  if (!G && !$('#town').hidden) return townOpts(force ?? $('#pause').hidden); // (마을, 본진, 무한장 로비: 같은 창을 설정으로)
   if (!G || G.over || G.choosing || (G.dead && !(G.war && G.war.heroOut))) return false; // (out of revives in a raid: the menu, to go home)
   G.paused = force ?? !G.paused;
   $('#pause').hidden = !G.paused;
+  $('#pause').classList.remove('opts');
+  $('#pause-cap').textContent = '메뉴';
+  $('#resume').textContent = '계속하기';
   if (G.paused) syncSettings();
+  return true;
+}
+/** 설정 (불편 점검 2026-12-16, 사용자 "설정은 마을에서 볼 수 없다"): the hunt's menu window outside a run (마을, 본진, 무한장 로비), its
+ *  settings the same; only the run's own keys (마을로 가기, 대항전 안내) hidden, 계속하기 named 닫기. */
+function townOpts(on) {
+  const w = $('#pause');
+  w.classList.toggle('opts', on);
+  $('#pause-cap').textContent = '설정';
+  $('#resume').textContent = '닫기';
+  w.hidden = !on;
+  if (on) syncSettings();
   return true;
 }
 
@@ -32960,7 +32978,8 @@ function syncLastHunt() {
   if (st) { b.textContent = `다시: ${st.name.replace(' 레이드', '')}`; b.title = `${st.name}에 바로 입장합니다`; }
 }
 $('#pause-btn').onclick = () => togglePause();
-$('#resume').onclick = () => togglePause(false);
+$('#resume').onclick = () => (G ? togglePause(false) : townOpts(false));
+$('#town-opt').onclick = () => { audio && audio.play('click'); townOpts(true); };
 $('#quit').onclick = () => {
   $('#pause').hidden = true;
   leaveHunt();
@@ -33665,6 +33684,7 @@ window.__appPause = on => {
 // nothing left to go back to (the app then exits on a second press).
 window.__appBack = () => {
   if (closeTopLayer()) return true; // the top-most window or popup first
+  if (!G && !$('#pause').hidden) return townOpts(false); // (마을의 설정 창)
   if (War.backLayer && War.backLayer()) return true; // 대항전의 현황·안내·결과·판 고르기 창 (war.js)
   if (!$('#codex').hidden) {
     $('#codex').hidden = true;
