@@ -1,0 +1,46 @@
+{
+ "id": "hyeonmu_pyeong",
+ "mode": "hyeonmu",
+ "map": "kow_goguryeo_01_00_castle_pyeongyang",
+ "title": "평양성 공성",
+ "note": "평양성. 공격은 성 북쪽 바깥 들판에 진을 치고, 수비는 내성(왕궁) 앞마당에서 시작해 외성 네 문 안쪽 초소로 나뉜다. 1막: 외성 문 하나를 부순다(북문은 가깝지만 단단하고 수비 초소가 바로 뒤, 서문과 동문은 성 밖 둘레길로 멀리 돌아가는 대신 약하다, 남문은 가장 멀고 가장 약하다). 2막: 문이 부서지면 공격 부활점이 그 문 안쪽으로 옮겨 오고, 외성 마당의 수호석 둘(서, 동)을 깨면 내성 북문 앞 봉인석이 풀린다. 3막: 봉인석을 깨면 내성 북문이 열리고 내성 안 현무 석상(핵)을 친다. 내성 남쪽 쪽문은 수비만 드나든다. 전반과 후반에 공수를 바꾸고(문, 수호석, 봉인석 다시 세움) 더 깊이, 더 빨리 들어간 쪽이 이긴다.",
+ "roles": {
+  "attack": {"spawn": [77, 9], "cmd": [77, 5], "respawn": [[77, 9], [70, 10], [84, 10]], "rams": [[77, 14]]},
+  "defense": {"spawn": [77, 88], "cmd": [77, 84], "respawn": [[77, 88], [72, 91], [82, 90]],
+              "posts": {"N": [[71, 30], [83, 30]], "W": [[22, 89]], "E": [[135, 88]], "S": [[77, 141]]}}
+ },
+ "gates": [
+  {"id": "N", "name": "외성 북문", "rect": [77, 24, 78, 28], "at": [77, 23], "inner": [77, 29], "hp": 1.6},
+  {"id": "W", "name": "외성 서문", "rect": [15, 87, 16, 90], "at": [13, 88], "inner": [18, 88], "hp": 1.0},
+  {"id": "E", "name": "외성 동문", "rect": [140, 87, 144, 90], "at": [146, 88], "inner": [139, 88], "hp": 1.0},
+  {"id": "S", "name": "외성 남문", "rect": [77, 149, 78, 157], "at": [77, 158], "inner": [77, 147], "hp": 0.7},
+  {"id": "iN", "name": "내성 북문", "rect": [76, 63, 77, 65], "at": [76, 62], "inner": [77, 67], "sealed_by": "seal", "hp": 1.2},
+  {"id": "iS", "name": "내성 남쪽 쪽문", "rect": [75, 94, 79, 97], "at": [77, 99], "inner": [77, 93], "defense_only": true},
+  {"id": "iSE", "name": "내성 동남 쪽문", "rect": [99, 94, 99, 97], "at": [99, 99], "inner": [99, 92], "defense_only": true}
+ ],
+ "guardians": [
+  {"name": "서쪽 수호석", "at": [50, 58]},
+  {"name": "동쪽 수호석", "at": [104, 58]}
+ ],
+ "seals": [{"name": "내성 봉인석", "at": [77, 59], "needs": ["서쪽 수호석", "동쪽 수호석"]}],
+ "core": {"name": "현무 석상", "at": [77, 84]},
+ "neutral": [
+  {"name": "북서 망루", "kind": "scout", "at": [22, 39]},
+  {"name": "북동 망루", "kind": "scout", "at": [130, 40]},
+  {"name": "서쪽 마을 보급", "kind": "crate", "at": [45, 43]},
+  {"name": "동쪽 사당 보급", "kind": "crate", "at": [107, 47]},
+  {"name": "서남 장터 보급", "kind": "crate", "at": [41, 100]},
+  {"name": "동남 마당 보급", "kind": "crate", "at": [115, 96]},
+  {"name": "남쪽 밭 보급", "kind": "crate", "at": [60, 130]},
+  {"name": "남쪽 탑 보급", "kind": "crate", "at": [97, 130]}
+ ],
+ "groups": {"외성": ["N", "W", "E", "S"], "내성": ["iN", "iS", "iSE"]},
+ "group_check": [{"group": "외성", "from": "roles.attack.spawn", "to": "roles.defense.spawn"}, {"group": "내성", "from": "seals[0]", "to": "core"}],
+ "balance": [
+  {"label": "외성 북문(공격 진영 / 수비 북문 초소)", "from": ["roles.attack.spawn", "roles.defense.posts.N"], "to": "gates[0]", "agg": "min"},
+  {"label": "서문과 동문 고르기(공격 진영에서)", "from": ["roles.attack.spawn", "roles.attack.spawn"], "to": ["gates[1]", "gates[2]"]},
+  {"label": "서쪽 수호석", "from": ["roles.attack.spawn", "roles.defense.spawn"], "to": "guardians[0]"},
+  {"label": "동쪽 수호석", "from": ["roles.attack.spawn", "roles.defense.spawn"], "to": "guardians[1]"},
+  {"label": "내성 봉인석", "from": ["roles.attack.spawn", "roles.defense.spawn"], "to": "seals[0]"}
+ ]
+}

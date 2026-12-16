@@ -1,0 +1,55 @@
+{
+ "id": "jujak_road",
+ "mode": "jujak",
+ "map": "kow_zodiac_redbird_siege_03_00_entrance",
+ "title": "주작성 진입로 호위",
+ "note": "주작성 앞 강줄기 들판. 수레는 남쪽 황금 들판에서 출발해 남쪽 다리, 가운데 섬의 서쪽 둘레, 북쪽 다리, 성문 앞 다리를 건너 주작성 문까지 간다. 공수는 전반과 후반에 바꾸고 두 문파가 같은 길을 같은 조건으로 민다(역할 대칭). 강 양쪽의 작은 다리들이 매복과 우회 길목. 체크포인트를 넘을 때마다 공격 부활점이 앞으로, 수비 부활점이 뒤로 물러난다(stages).",
+ "roles": {
+  "attack": {"spawn": [40, 104], "cmd": [42, 105], "respawn": [[40, 104], [36, 102], [44, 102]]},
+  "defense": {"spawn": [36, 52], "cmd": [36, 9], "respawn": [[36, 52], [34, 54], [38, 54]]}
+ },
+ "route": [
+  [40, 105], [40, 92], [37, 85],
+  {"kind": "checkpoint", "name": "남쪽 다리", "at": [36, 80]},
+  [37, 74], [28, 66],
+  {"kind": "checkpoint", "name": "가운데 섬", "at": [28, 55]},
+  [30, 46], [36, 42],
+  {"kind": "checkpoint", "name": "북쪽 다리", "at": [38, 36]},
+  [38, 30], [37, 24],
+  {"kind": "checkpoint", "name": "성문 앞 다리", "at": [37, 17]},
+  [37, 12],
+  {"kind": "checkpoint", "name": "주작성 문", "at": [36, 7]}
+ ],
+ "stages": [
+  {"to": "남쪽 다리", "cp": [36, 80], "att": [40, 104], "def": [36, 52]},
+  {"to": "가운데 섬", "cp": [28, 55], "att": [37, 86], "def": [36, 23]},
+  {"to": "북쪽 다리", "cp": [38, 36], "att": [28, 62], "def": [28, 10]},
+  {"to": "성문 앞 다리", "cp": [37, 17], "att": [36, 42], "def": [21, 7]},
+  {"to": "주작성 문", "cp": [36, 7], "att": [37, 24], "def": [21, 7]}
+ ],
+ "ambush": [
+  {"name": "서쪽 윗다리", "at": [21, 27]},
+  {"name": "서쪽 여울 다리", "at": [14, 44]},
+  {"name": "섬 서쪽 다리", "at": [21, 55]},
+  {"name": "남서 다리", "at": [23, 84]},
+  {"name": "동쪽 굽은 다리", "at": [51, 43]},
+  {"name": "섬 동쪽 다리", "at": [48, 56]},
+  {"name": "북동 다리", "at": [54, 32]}
+ ],
+ "cart": {"speed_tiles_per_sec": 0.9, "ring": 3, "back_after_sec": 6, "half_sec": 150},
+ "neutral": [
+  {"name": "들판 보급", "kind": "crate", "at": [30, 98]},
+  {"name": "들판 보급", "kind": "crate", "at": [52, 92]},
+  {"name": "섬 언덕 보급", "kind": "crate", "at": [37, 62]},
+  {"name": "윗들 보급", "kind": "crate", "at": [30, 40]},
+  {"name": "서쪽 망루", "kind": "scout", "at": [14, 44]},
+  {"name": "동쪽 망루", "kind": "scout", "at": [58, 40]}
+ ],
+ "balance": [
+  {"label": "1구간 남쪽 다리", "from": ["stages[0].att", "stages[0].def"], "to": "stages[0].cp"},
+  {"label": "2구간 가운데 섬", "from": ["stages[1].att", "stages[1].def"], "to": "stages[1].cp"},
+  {"label": "3구간 북쪽 다리", "from": ["stages[2].att", "stages[2].def"], "to": "stages[2].cp"},
+  {"label": "4구간 성문 앞 다리", "from": ["stages[3].att", "stages[3].def"], "to": "stages[3].cp"},
+  {"label": "5구간 주작성 문", "from": ["stages[4].att", "stages[4].def"], "to": "stages[4].cp"}
+ ]
+}

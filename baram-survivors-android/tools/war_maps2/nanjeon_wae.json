@@ -1,0 +1,38 @@
+{
+ "id": "nanjeon_wae",
+ "mode": "nanjeon",
+ "map": "kow_japan_30_01_japan_pk_palace",
+ "title": "왜성 난투",
+ "note": "왜성의 바깥 성벽 안쪽(성 밖과 성문 밖은 막음, 좌우 대칭). 10 대 10, 3분. 두 문파는 서쪽 마당과 동쪽 마당에서 시작한다. 안전지대가 30초부터 네 번 줄어 내성 마당(천수각 자리)으로 모인다. 지대 밖은 초마다 체력이 깎이고 부활점도 지대 안쪽으로 옮겨 간다. 북쪽 두 전각 마당의 신단은 잡은 쪽에 짧은 버프.",
+ "sides": [
+  {"name": "서", "spawn": [8, 30], "cmd": [3, 40], "respawn": [[8, 30], [4, 28], [10, 42]], "late_respawn": [[22, 25], [18, 30]]},
+  {"name": "동", "spawn": [53, 30], "cmd": [58, 40], "respawn": [[53, 30], [57, 28], [51, 42]], "late_respawn": [[39, 25], [43, 30]]}
+ ],
+ "zones": [
+  {"t": 0, "at": [31, 17], "r": 34},
+  {"t": 30, "at": [31, 17], "r": 24},
+  {"t": 70, "at": [31, 17], "r": 16},
+  {"t": 110, "at": [31, 17], "r": 10},
+  {"t": 140, "at": [31, 17], "r": 6}
+ ],
+ "zone_dps": [0, 0.02, 0.03, 0.05, 0.08],
+ "shrines": [
+  {"name": "서북 전각 신단", "at": [8, 6]},
+  {"name": "동북 전각 신단", "at": [53, 6]}
+ ],
+ "neutral": [
+  {"name": "내성 앞 보급", "kind": "crate", "at": [30, 26]},
+  {"name": "남문 마당 보급", "kind": "crate", "at": [31, 43]},
+  {"name": "북문 마당 보급", "kind": "crate", "at": [31, 5]},
+  {"name": "서쪽 해자길 보급", "kind": "crate", "at": [17, 17]},
+  {"name": "동쪽 해자길 보급", "kind": "crate", "at": [44, 17]}
+ ],
+ "balance": [
+  {"label": "지대 중심(내성 마당)", "from": ["sides[0].spawn", "sides[1].spawn"], "to": "zones[4]"},
+  {"label": "상대 진영대장", "from": ["sides[0].spawn", "sides[1].spawn"], "to": ["sides[1].cmd", "sides[0].cmd"]},
+  {"label": "자기 쪽 신단", "from": ["sides[0].spawn", "sides[1].spawn"], "to": ["shrines[0]", "shrines[1]"]},
+  {"label": "상대 쪽 신단", "from": ["sides[0].spawn", "sides[1].spawn"], "to": ["shrines[1]", "shrines[0]"]},
+  {"label": "늦은 부활점에서 지대 중심", "from": ["sides[0].late_respawn", "sides[1].late_respawn"], "to": "zones[4]", "agg": "min"},
+  {"label": "보급(평균)", "from": ["sides[0].spawn", "sides[1].spawn"], "to": "neutral"}
+ ]
+}
