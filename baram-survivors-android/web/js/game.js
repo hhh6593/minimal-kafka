@@ -48,6 +48,8 @@ import {
 } from './items.js';
 import { REFORGE, reforgeAble, reforgeSlots, reforgePool, reforgeCost, reforgeAdd, reforgeView, optText, addText, optWeights } from './items.js'; // 추가 옵션 (pieceSp, 대장장이 옵션 탭)
 import { SP_TINT, PLACE_TINT, gradeBand, gradeFrame } from './items.js'; // 색 바꾼 진품, 레이드 장비 (tintOf)
+import { PERK_FAMILY, PERK_FAMS, PERK_SWAP, CASTLE, perkPieceText, perkSetText, perkFamilyOf, perkWornLines, perkFocus, perkOpen, PERK_MAT, isLord, castleGoldK, chestReady, openChest, swapFrom, swapDo } from './warperks.js';
+import { G_PERK } from './armory.js'; // 전장 각인 (대항전 전용 효과, 성주)
 import { ENH, enhGain, enhCost, POT, POT_WAYS, potStep, potName, potResonance } from './enhance.js'; // 단련 +1 ~ +15와 잠재능력 (2026-12-15)
 import {
   initAvatars, hasAvatars, gearName, gearIcon, GEAR,
@@ -5235,6 +5237,12 @@ function showPieceTip(cls, kind, t, id) {
     if (sp.ward) lines.push(`<div class="gy">${STATUS[sp.ward].name} 막기: ${STATUS[sp.ward].name}에 걸리지 않는다</div>`);
     if (!sp.craft && !sp.rarity && sp.src) { const S = SOURCE_SET[sp.raid ? 'raid' : 'hunt'], st = S.steps[0]; lines.push(`<div class="pr">세트: ${(SPECIAL_PREFIX[sp.src] || '').trim()} 진품 2부위면 ${st[1].map(o => SET_LINE_TEXT[o]).join(', ')}, ${PROCS[st[2]].name} (3부위면 최종 피해 +5% 더)</div>`); }
     if (sp.craft && sp.craft.set && MUSIN_SET[sp.craft.set]) lines.push(`<div class="pr">세트: ${MUSIN_SET[sp.craft.set].name} (${MUSIN_SET[sp.craft.set].when || '같은 신수의 갑옷 + 기운'}): ${MUSIN_SET[sp.craft.set].text}</div>`);
+    // 전장 각인 (warperks.js): 대항전 안에서만 켜지는 것은 따로, 계열 세트와 함께
+    const pf = perkFamilyOf(id);
+    if (pf) {
+      lines.push(`<div class="wp"><b>대항전 전용</b> ${pf.name} 각인 (${pf.role}): ${perkPieceText(id)}</div>`);
+      for (const t of perkSetText(id)) lines.push(`<div class="wp">${t}</div>`);
+    }
   }
   if (ten) lines.push(`<div class="o2">단련 +${ten}: 등급 +${Math.round(enhGain(rankNoEnh(cls, tkey), ten) * 100) / 100}</div>`);
   if (tpot[0]) lines.push(`<div class="pr">잠재: ${potName(...tpot)}, ${POT.ways[tpot[0]].text} +${tpot[1]}${tpot[0] === 'strike' ? `, 피해 +${Math.round(POT.strike * tpot[1] * 100)}%` : '점'}</div>`);
@@ -5252,6 +5260,8 @@ function wearBoots(id) {
 /** The 격 and wards of a set of gear, as lines for the equipment window. */
 function wornGyeok(cls, g) {
   const lines = [];
+  const pw = perkWornLines(g); // 전장 각인 (warperks.js): 계열 세트와 대항전 전용 효과의 합, 맨 위에 (격 줄이 길어 아래면 가려짐)
+  if (pw.length) lines.push(`<span class="wp"><b>전장 각인</b>: ${pw.join(', ')}</span>`);
   const fam = weaponFamilyOf(cls, g.weapon, g.weaponSp);
   if (fam) lines.push(`<b>${familyLine(fam)}</b>`, WEAPON_FAMILY[fam].text);
   const aura = auraOf(cls, g);
@@ -5737,6 +5747,12 @@ function openPiecePop(kind, t, spId = null) {
     if (ms) {
       const on = !!musinSetOf(after);
       L.push(`<div class="pr"><b>세트: ${ms.name}</b> ${on ? '(이 장비로 완성)' : `(${ms.when || '같은 신수의 갑옷 + 기운 착용 시'})`}: ${ms.text}</div>`);
+    }
+    // 전장 각인 (warperks.js): 대항전 안에서만 켜지는 효과는 따로, 이 장비를 입으면 계열 몇 부위인지
+    const pf = sp && perkFamilyOf(spId);
+    if (pf) {
+      const n = perkWornLines(after).find(x => x.startsWith(pf.set)) || '';
+      L.push(`<div class="wp"><b>대항전 전용</b> ${pf.name} 각인 (${pf.role}): ${perkPieceText(spId)}<br>${perkSetText(spId).join('<br>')}${n ? `<br>입으면 ${n}` : ''}</div>`);
     }
     const from = pieceFrom(cls, kind, t, spId);
     if (from) L.push(`<div class="from">획득처: ${from}</div>`);
@@ -6673,6 +6689,51 @@ function openCraft(sink = null) {
       row('옥새 문양 (발밑 장식)', `보유, 지금 ${progress.sealAuraOn !== false ? '켜짐' : '꺼짐'}`, progress.sealAuraOn !== false ? '끄기' : '켜기', true, () => { progress.sealAuraOn = progress.sealAuraOn === false; });
     }
   }
+  // 전장 각인 상점 (대항전 개편 2026-12-16, warperks.js): 쌓인 성물을 다른 계열로 (많이 가진 것 셋에 둘), 장안성 판에서 받을 성물 고르기.
+  // 사용자는 청룡의 비늘을 쓰지 않고 쌓아 두었다: 그 비늘이 백호, 주작, 현무 장비로 가는 길.
+  {
+    head('성물 교환 상점 (성물 바꾸기, 장안성 보상 고르기)'); // (이름에 「각인」을 넣지 않음: 대장간 탭은 이름으로 나뉘어 무기 탭으로 갔다)
+    const focus = perkFocus(progress);
+    for (const f of PERK_FAMS) {
+      const id = PERK_MAT(f), src = swapFrom(progress, f), open = perkOpen(progress, f);
+      icon = matIcon(id) || null;
+      if (!open) lock = `${needsName(SINSU_GATE[id][0])} 레이드를 이긴 뒤`;
+      row(`${MATS[id].name} ${PERK_SWAP.get}개 (${PERK_FAMILY[f].name} 각인)`, open ? (src ? `${MATS[PERK_MAT(src)].name} ${PERK_SWAP.give}개 (가장 많이 가진 성물, 지금 ${mats[PERK_MAT(src)] || 0}개)` : `다른 성물 ${PERK_SWAP.give}개가 모자람`) : `${needsName(SINSU_GATE[id][0])} 레이드를 이긴 뒤`,
+        open ? '바꾸기' : '잠김', open && !!src, () => {
+          const from = swapDo(progress, f);
+          if (from) say(`${MATS[PERK_MAT(from)].name} ${PERK_SWAP.give}개를 ${MATS[id].name} ${PERK_SWAP.get}개로 바꿨습니다.`, 'sys');
+        });
+    }
+    for (const f of PERK_FAMS) {
+      const id = PERK_MAT(f), open = perkOpen(progress, f), on = focus === f;
+      icon = matIcon(id) || null;
+      rid = 'perkFocus_' + f;
+      if (!open) lock = `${needsName(SINSU_GATE[id][0])} 레이드를 이긴 뒤`;
+      row(`장안성 보상: ${MATS[id].name}`, on ? `지금 받는 성물, ${PERK_FAMILY[f].set} 장비의 재료` : `장안성 판의 성물을 ${MATS[id].name}로`, on ? '받는 중' : open ? '고르기' : '잠김', open && !on, () => {
+        progress.perkFocus = f;
+        say(`이제 장안성 판에서 ${josa(MATS[id].name, '을', '를')} 받습니다.`, 'sys');
+      });
+    }
+  }
+  // 장안성 보물고 (성주 전용): 장안성 판 1위 문파. 다음 장안성 판까지 칭호, 사냥 은전, 주마다 상자 한 번.
+  {
+    const lord = isLord(progress), C = CASTLE.chest, f = perkFocus(progress);
+    head(`장안성 보물고 (${lord ? `성주, ${progress.castle.wins || 1}번째` : '성주 아님'})`);
+    icon = 'assets/hud/ui_icon_medal01.png';
+    rid = 'castleLord';
+    if (!lord) lock = '통합 대항전 1위 필요';
+    row(`성주 「${CASTLE.title}」`, lord ? `다음 장안성 판까지 칭호, 사냥 은전 +${Math.round(CASTLE.gold * 100)}%, 보물고 상자 주 1회` : `통합 대항전 1위 문파가 다음 판까지 성주. 칭호, 사냥 은전 +${Math.round(CASTLE.gold * 100)}%, 보물고`,
+      lord ? '보유' : '1위 필요', false, () => {});
+    icon = 'assets/hud/ui_icon_medal01.png';
+    rid = 'castleChest';
+    if (!lord) lock = '성주 전용';
+    const ready = chestReady(progress);
+    row('보물고 상자', `${f ? `${MATS[PERK_MAT(f)].name} ${C.sinsu}, ` : ''}${MATS.kalpa.name} ${C.kalpa}, 사신 옥새 조각 ${C.seals}, ${won(C.gold)}${lord && !ready ? ', 이번 주에 받음 (월요일 갱신)' : ''}`,
+      !lord ? '잠김' : ready ? '열기' : '다음 주', ready, () => {
+        const got = openChest(progress);
+        if (got) { say(`장안성 보물고: ${got.mats.map(([id, n]) => `${MATS[id].name} ${n}`).join(', ')}, 옥새 조각 ${got.seals}, ${won(got.gold)}`, 'sys'); banner('장안성 보물고'); }
+      });
+  }
   // 무훈 상점 (사용자 2026-12-10 "명예 리그 보상도 추가"): 무훈 증표 from every league fight (league.js MARKS: more a win and the higher
   // the 경지) and 무한장's knockouts — the 리그 점수 and 명예 stay standings, never spent.
   {
@@ -6735,7 +6796,7 @@ function openCraft(sink = null) {
     if (c.kind === 'shield' && !hasShield(cls.id)) continue;
     const sp = SPECIAL[c.id], key = 'sp:' + c.id, got = b.includes(key);
     if (c.legend && c === CRAFTS.find(x => x.legend)) head('전설 장비 (금린, 무신, 고대마령, 멸아)');
-    if (c.sinsu && c === CRAFTS.find(x => x.sinsu && (!x.only || x.only.includes(cls.id)))) head('사신수 무기 (신수 레이드의 성물)');
+    if (c.sinsu && c === CRAFTS.find(x => x.sinsu && (!x.only || x.only.includes(cls.id)))) head(G_PERK); // (전장 각인: 사신수 무기, 불괴갑, 환령부도 이 계열)
     if (c.judge && c === CRAFTS.find(x => x.judge)) head('심판의낫 (청룡, 군주, 악마, 청련지옥구겸 순, 모든 직업)');
     if (c.egg) { guns.push(c); continue; } // (현대 총: 조합 없음, 드랍만 — 아래 이계 탭의 '드랍 전용' 줄)
     if (c.special) continue; // (스페셜 용무기 백: 조합 없음, 드랍만 — 용무기 탭의 안내 줄)
@@ -6754,7 +6815,7 @@ function openCraft(sink = null) {
     gr = c.pow; gk = key;
     meta = { mats: c.mats, gold: c.gold, base: c.from ? `${specialName(base, cls.id)} ★${baseTop} (조합에 쓰임, 지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'})`
         : c.fromDragon ? `${dragonName(cls.id, DRAGON_MAX)} (조합 뒤에도 남음, 지금 ${dNow})` : null,
-      baseIcon: c.from ? pieceIcon(cls, base.kind, specialBase(base, cls.id), base.id) : c.fromDragon ? dragonIcon(cls, DRAGON_MAX) || picture(dragonName(cls.id, DRAGON_MAX)) : null, baseLabel: c.fromDragon ? '필요 장비' : null, gyeok: sp.gyeok && gyeokFor(sp.gyeok, cls.id), opt: sp.opt.text + (c.set && MUSIN_SET[c.set] ? `, 세트 ${MUSIN_SET[c.set].name}: ${MUSIN_SET[c.set].text}` : '') + (FINAL_SHIELD_ROLE[c.id] ? `, ${guardRoleText(FINAL_SHIELD_ROLE[c.id])}` : ''), got };
+      baseIcon: c.from ? pieceIcon(cls, base.kind, specialBase(base, cls.id), base.id) : c.fromDragon ? dragonIcon(cls, DRAGON_MAX) || picture(dragonName(cls.id, DRAGON_MAX)) : null, baseLabel: c.fromDragon ? '필요 장비' : null, gyeok: sp.gyeok && gyeokFor(sp.gyeok, cls.id), opt: sp.opt.text + (c.set && MUSIN_SET[c.set] ? `, 세트 ${MUSIN_SET[c.set].name}: ${MUSIN_SET[c.set].text}` : '') + (FINAL_SHIELD_ROLE[c.id] ? `, ${guardRoleText(FINAL_SHIELD_ROLE[c.id])}` : '') + '', perk: perkDetail(c.id), got };
     const fam = familyOf(sp), famText = fam !== 'craft' && WEAPON_FAMILY[fam] ? `, ${WEAPON_FAMILY[fam].role}${c.id === 'cr_sinsu_jujak' ? ` (주변 ${JUJAK_AURA.r}칸 아군 공격력 +${Math.round(JUJAK_AURA.k * 100)}%)` : ''}` : '';
     // A recipe of the story's gate (items.js needs): shut until that ground or raid is won.
     const gateOk = got || needsMet(c.needs, progress);
@@ -6766,7 +6827,7 @@ function openCraft(sink = null) {
       c.from && !(b.includes(baseKey) && starOf(cls, baseKey) >= baseTop) && `${specialName(base, cls.id)} ★${baseTop} 필요 (지금 ${b.includes(baseKey) ? '★' + starOf(cls, baseKey) : '없음'})`,
     ].filter(Boolean);
     if (why.length) lock = why.join(', ');
-    row(`${specialName(sp, cls.id)} (${KIND_NAME[c.kind]} ${c.pow}등급, ${gradeBand(c.pow)[1]}${c.stars === 1 ? ', 별 없음' : ''})`, `${gateText}${baseText}${matText(c.mats)} + ${won(c.gold)}, ${sp.opt.text}${sp.gyeok && GYEOK[sp.gyeok] ? ', ' + gyeokFor(sp.gyeok, cls.id).name : ''}${famText}`,
+    row(`${specialName(sp, cls.id)} (${KIND_NAME[c.kind]} ${c.pow}등급, ${gradeBand(c.pow)[1]}${c.stars === 1 ? ', 별 없음' : ''})`, `${gateText}${baseText}${matText(c.mats)} + ${won(c.gold)}, ${sp.opt.text}${sp.gyeok && GYEOK[sp.gyeok] ? ', ' + gyeokFor(sp.gyeok, cls.id).name : ''}${famText}${perkFamilyOf(c.id) ? `, 대항전 전용: ${perkPieceText(c.id)}` : ''}`,
       got ? '보유' : gateOk ? '조합' : '잠김', !got && gateOk && baseOk && have(c.mats) && (progress.gold || 0) >= c.gold, () => {
         progress.gold -= c.gold;
         for (const [id, n] of Object.entries(c.mats)) mats[id] -= n;
@@ -6957,7 +7018,7 @@ const forgeKey = e => e.id || e.name.replace(/ ★\d+$/, '').replace(/ \(.*\)$/,
 // from (사흉수, 이계, 천축 … 레이드 방어구, 투구 among them) → tabs by the slot it is worn in, each with its sources as headings in
 // the list (forge-sec). A piece's slot is its recipe's kind (kd); a row with none (the 용무기's steps, the 각인, the shops) by its heading.
 const FORGE_TABS = [['무기', /용무기|각인|천상 각성|계열 각성|이계 무기|사신수 무기|심판의낫|심낫류|풍문의 무기|토벌의 보물/], ['갑옷', null], ['투구', null], ['방패', /수호신물/], ['망토', /^망토 /],
-  ['신발', /^신발/], ['강화', /^강화/], ['상점', /상점/]];
+  ['신발', /^신발/], ['강화', /^강화/], ['상점', /상점|보물고/]];
 const FORGE_KIND = { weapon: '무기', armor: '갑옷', helmet: '투구', shield: '방패', cape: '망토' };
 function forgeTabOf(sec, kind = null) {
   if (kind && FORGE_KIND[kind]) return FORGE_KIND[kind];
@@ -6965,6 +7026,11 @@ function forgeTabOf(sec, kind = null) {
   return t ? t[0] : '기타';
 }
 const forgeTabE = e => forgeTabOf(e.sec, e.kind);
+/** 전장 각인 장비의 대항전 전용 줄들 (대장간 설명): 그 장비 하나와 계열 세트, 아니면 null. 수치는 warperks.js 표 그대로. */
+function perkDetail(id) {
+  const pf = perkFamilyOf(id);
+  return pf ? [`대항전 전용 (${pf.name}, ${pf.role}): ${perkPieceText(id)}`, ...perkSetText(id)] : null;
+}
 function openForge() {
   const list = [];
   openCraft(list);
@@ -7023,7 +7089,7 @@ function openForge() {
     const it = document.createElement('button');
     it.className = 'forge-item' + (e === pick ? ' on' : '') + (e.can ? ' ready' : '') + (done(e) ? ' done' : '');
     it.innerHTML = (e.icon ? `<img class="${gradeFrame(e.gr).trim()}" src="${e.icon}" alt="">` : '<span class="noimg"></span>')
-      + `<b>${e.name.replace(/ \(.*\)$/, '')}</b>${e.can ? '<small>가능</small>' : e.label === '보유' || e.label === '각인 완료' ? '<small>보유</small>' : e.label === '최고' ? '<small>최고 단계</small>'
+      + `<b>${e.name.replace(/ \(.*\)$/, '')}</b>${e.can ? '<small>가능</small>' : e.label === '보유' || e.label === '각인 완료' ? '<small>보유</small>' : e.label === '최고' ? '<small>최고 단계</small>' : e.label === '받는 중' || e.label === '다음 주' ? `<small>${e.label}</small>`
         : e.lock ? `<small class="lk">🔒 ${e.lock}</small>` : '<small>재료 부족</small>'}`;
     it.onclick = () => { if (forgeBusy) return; forgePick = forgeKey(e); openForge(); };
     lb.append(it);
@@ -7039,6 +7105,7 @@ function openForge() {
       + (pick.lock && !pick.can ? `<div class="fd-lock">🔒 ${pick.lock}</div>` : '')
       + (m.gyeok ? `<div class="fd-gyeok">${gyeokLine(m.gyeok)}</div>` : '')
       + (m.opt ? `<div class="fd-opt">옵션: ${m.opt}</div>` : '')
+      + (m.perk ? m.perk.map(t => `<div class="fd-opt wp">${t}</div>`).join('') : '')
       + (m.base ? `<div class="fd-mat"><span>${m.baseIcon ? `<img src="${m.baseIcon}" alt="">` : ''}${m.baseLabel || '재료 장비'}: ${m.base}</span></div>` : '')
       + (m.mats ? Object.entries(m.mats).map(([id, n]) => `<div class="fd-mat ${(mats[id] || 0) >= n ? 'ok' : 'no'}"><span>${matIcon(id) ? `<img src="${matIcon(id)}" alt="">` : ''}${MATS[id].name} ${mats[id] || 0}/${n}</span><small>${where(id)}</small></div>`).join('') : '')
       + (m.gold ? `<div class="fd-mat ${(progress.gold || 0) >= m.gold ? 'ok' : 'no'}"><span>${won(m.gold)}</span></div>` : '')
@@ -28749,7 +28816,7 @@ function bankGold() {
   // 쉬고 온 기운 (townWelcome): a hunting ground's 전, the next few hunts after a long time away
   const rest = progress.rested > 0 && G.hunt && !G.training && !G.war && G.gold > 0 ? 1 + LOGIN.rest.k : 1;
   if (rest > 1) { progress.rested--; say(`쉬고 온 기운: 전 +${Math.round(LOGIN.rest.k * 100)}% (남은 판 ${progress.rested})`, 'sys'); }
-  G.gold = Math.round(G.gold * rest * (G.affix && G.affix.gold || 1) * pactReward() * (G.danger && G.danger.t > 0 ? G.danger.rew : 1) * titleNow('gold') * (G.meal && G.meal.gold ? 1 + G.meal.gold : 1)); // 규약, 위험도, 칭호 (사냥터만), 주막 상차림
+  G.gold = Math.round(G.gold * rest * (G.affix && G.affix.gold || 1) * pactReward() * (G.danger && G.danger.t > 0 ? G.danger.rew : 1) * titleNow('gold') * (G.meal && G.meal.gold ? 1 + G.meal.gold : 1) * (G.hunt && !G.training && !G.war ? castleGoldK(progress) : 1)); // 규약, 위험도, 칭호 (사냥터만), 주막 상차림, 성주 (warperks.js)
   progress.gold = (progress.gold || 0) + G.gold;
   saveJson('bs_progress', progress);
 }
@@ -34129,6 +34196,7 @@ window.__promoCeremony = (c, n) => promoCeremony([{ n, cls: CLASSES[c], ids: Obj
 // Test hooks (the career sim: a class played from an empty save, buying and making between hunts):
 // the save, wearing the best, the 전투력, the 필살기 key. Nothing calls these in play.
 window.__progress = () => progress;
+window.__spBase = (id, c) => specialBase(SPECIAL[id], CLASSES[c].id); // test: a special's place in a class's line (전장 각인 시험)
 window.__toScreen = (x, y) => { const v = worldToScreen(x, y), r = canvas.getBoundingClientRect(); return v && [r.left + v[0] * r.width / canvas.width, r.top + v[1] * r.height / canvas.height]; }; // test: world → page (css px)
 // test: a class's 승급 up to n (its grounds marked done in this session's progress, not saved)
 window.__promoTo = (cls, n) => { const d = progress.byClass[cls] || (progress.byClass[cls] = {}); PROMOS[cls].forEach((pr, i) => { if (i < n) d[pr.at] = true; }); return promoOf(cls); };

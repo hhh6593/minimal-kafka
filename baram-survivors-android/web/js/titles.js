@@ -128,6 +128,8 @@ export const TITLE_FX = {
   '옥새의 주인': { look: 'seal', from: '옥새 상점 (통합 대항전)', fx: { relic: 0.15 } },
   '백호성의 패자': { look: 'tiger', from: '옥새 상점 (통합 대항전 1위)', fx: { grandDmg: 0.06 } },
   '사신의 수호자': { look: 'sasin', from: '옥새 상점 (통합 대항전)', fx: { grandDmg: 0.04, relic: 0.075 } },
+  // 성주 (warperks.js CASTLE): 통합 대항전 1위 문파, 다음 판까지만 (지면 내려놓음)
+  '장안성주': { look: 'tiger', from: '통합 대항전 1위 (다음 판까지)', fx: { grandDmg: 0.04, gold: 0.04 } },
   // 무훈 상점 (game.js MARK_SHOP, 2026-12-10): 대항전, 쟁, 무한장의 무훈 증표로
   '무훈의 장수': { look: 'flame', from: '무훈 상점 (리그, 무한장)', fx: { war: 0.05, jaeng: 0.05 } },
   '천하명장': { look: 'myth', from: '무훈 상점 (리그 절정 이상)', fx: { war: 0.05, jaeng: 0.05, muhan: 0.04 } },

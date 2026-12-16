@@ -35,6 +35,7 @@ import { heroCall as heroCallP, peopleInit, peopleBind, peopleOpen, peopleEvent,
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the fighters' words by situation, persona and class
 import { gwoeWeek, isMend, movesSelf, SIDE_OUGI, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
 import { SPECIAL, specialName, dragonName, cpScale, raidRec, raidRecOn } from './items.js';
+import { warResult } from './warperks.js'; // 전장 각인: 판 결과의 성물과 성주
 import { hasShield, gearName } from './avatar.js';
 import { drawMotionFx } from './spellfx.js'; // 무기와 옷의 마법·공격 모션 (2026-12-08)
 import { MARKS, LEAGUE_TIERS, TIER_REWARD, leagueOf, leagueTier, leagueApply, seasonOf, seasonDaysLeft, warRule, GUILD_SKILLS, GUILD_MAX, GUILD_COST, guildOf, guildCan, guildBuy, guildReset, guildEarn, guildK, leagueGoals, leagueGoalDef, leagueGoalBump, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, foeGuildLv, foeGuildK, FOE_GUILD_LV, raidAffix } from './league.js';
@@ -8265,6 +8266,7 @@ function finish(W, win, why) {
   // 주간 규칙으로 이긴 판: 성물 +1 (league.js WAR_RULES).
   if (won && W.rule && !W.grand) { pr.mats[matId] = (pr.mats[matId] || 0) + 1; }
   W.result = { lvK, win, why, tier, tierK, mats: W.grand ? 0 : mats + (won && W.rule ? 1 : 0), matId, gold, rank: rank + 1, rows, place, seals, sealsHave: pr.seals || 0 };
+  W.result.perk = warResult({ rank: place || (won ? 1 : 2), score: (mine[rank] || {}).score || 0, contrib: ((mine[rank] || {}).score || 0) / Math.max(1, mine.reduce((n, x) => n + (x.score || 0), 0)), mode: W.def.id, tier, pr, say: A.say }); // 전장 각인 (warperks.js)
   if (A.socialAfter) A.socialAfter(W); // 함께 사는 세상 (game.js social.js): 귓속말
   A.saveProgress();
   W.result.league = leagueAfter(W, place ? { place, placePts: GRAND_PLACE, label: W.def.name, tier } : { win: won, tier, short: !!W.def.short });

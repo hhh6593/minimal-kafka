@@ -18,6 +18,7 @@ import { CLS_IDS as ALL, each } from './itemdefs.js';
 import { MP_SET } from './myeongpum.js';
 import { CHAMP_SET } from './champgear.js';
 import { ROUTE_SET } from './routes.js';
+import { PERK_HELMS, PERK_HELM_COST } from './warperks.js';
 
 const SHIELDED = ['warrior', 'rogue', 'mage', 'poet'];
 // 연's per-class helmets of a set (its 투구 / 두건 / 모자 / 머리띠 … one per class's own headgear).
@@ -26,13 +27,16 @@ const byClass = m => Object.fromEntries(Object.entries(m).map(([c, id]) => [c, [
 const G_HELM = '레이드 투구 (레이드마다 하나)';
 const G_SHIELD = '레이드 방패';
 const G_CAPE = '레이드 망토';
-const G_MUSIN = '무신 방어구 (같은 신수의 갑옷과 기운을 함께 입으면 세트 효과)';
+// (전장 각인 2026-12-16, warperks.js: 무신 갑옷과 기운은 사신수 계열 장비로 — 대항전 안에서 각인 효과, 평소에는 무신 세트 그대로)
+export const G_PERK = '전장 각인 (사신수 장비, 대항전에서만 켜지는 효과)';
+const G_MUSIN = G_PERK;
 
 export const MUSIN_SETS = { cheong: '청룡', baekho: '백호', jujak: '주작', hyeonmu: '현무' };
 // The 성물 and the raid of each 신수 (items.js SINSU_GATE: the raid where it falls in full).
 const SINSU_RAID = { cheong: 'raid_varuna', baekho: 'raid_airavata', jujak: 'raid_agni', hyeonmu: 'raid_varuna' };
 const ARMOR_OPT = { cheong: 'mana', baekho: 'life', jujak: 'regen', hyeonmu: 'guard' };
-const CAPE_OPT = { cheong: 'haste', baekho: 'speed', jujak: 'boss', hyeonmu: 'life' };
+// (전장 각인: 주작 기운의 '보스 +25%'는 대항전 장비에 맞지 않아 기술 재사용으로)
+const CAPE_OPT = { cheong: 'haste', baekho: 'speed', jujak: 'haste', hyeonmu: 'life' };
 // Their second lines and features (items.js gearExtra), by 신수 too.
 const ARMOR_EXTRA = { cheong: ['final', 'killheal'], baekho: ['crit', 'killheal'], jujak: ['vamp', 'killheal'], hyeonmu: ['regen', 'killheal'] };
 const CAPE_EXTRA = { cheong: ['critdmg', 'swift'], baekho: ['critdmg', 'swift'], jujak: ['final', 'swift'], hyeonmu: ['regen', 'swift'] };
@@ -108,6 +112,14 @@ for (const [s, n] of Object.entries(MUSIN_SETS)) {
   ARMORY.push({ id: `cr_musin_cape_${s}`, group: G_MUSIN, kind: 'cape', set: s, legend: true, musin: true, noCoordi: true,
     name: `${n}무신의기운`, pic: 'name', worn: Object.fromEntries(ALL.map(c => [c, `s_musin_aura_${s}`])),
     look: '몰락자망토', pow: 14, opt: CAPE_OPT[s], extra: CAPE_EXTRA[s][0], proc: CAPE_EXTRA[s][1], mats: { [`sinsu_${s}`]: 4, kalpa: 15, scroll: 1 }, gold: 20000, needs: SINSU_RAID[s] });
+}
+
+// ---------------- 전장 각인 투구 (warperks.js PERK_HELMS): 계열마다 하나, 모든 직업. 연 원본 투구(코디 id)를 그대로 입고 그 그림이 아이콘.
+// look: 모든 투구 줄에 이미 있는 이름이라 저장된 자리가 안 움직인다. 등급 14 (영웅), 성물 10개.
+for (const [s, h] of Object.entries(PERK_HELMS)) {
+  const C = PERK_HELM_COST;
+  ARMORY.push({ id: `cr_wp_helm_${s}`, group: G_PERK, kind: 'helmet', set: null, perk: s, legend: true, name: h.name, base: each(h.coordi), look: '북방의남자투구',
+    pow: C.pow, opt: h.opt, extra: h.extra, proc: h.proc, mats: { [`sinsu_${s}`]: C.sinsu, kalpa: C.kalpa, scroll: C.scroll }, gold: C.gold, needs: SINSU_RAID[s] });
 }
 
 // 명품의 한 벌 (myeongpum.js MP_SET, 'mp_<직업>'): 같은 직업의 의상 + 등(궁사는 + 안대, 투구 자리) — 무신 세트와 같은 길로 읽힌다.

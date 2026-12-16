@@ -39,7 +39,7 @@ const cape = (key, item, o) => ({
 
 export const CAPES = [
   // 사신수: 주작의 날개 (아그니 레이드; 조합은 주작혈안)
-  cape('jujak', '오방지신주작비상', { pow: T.jujak, opt: 'boss', extra: 'final', proc: 'swift', needs: 'raid_agni', dropFrom: ['raid_agni'],
+  cape('jujak', '오방지신주작비상', { pow: T.jujak, opt: 'mana', /* (전장 각인 2026-12-16: 주작 계열 망토, 보스 +25% 대신 마력 회복) */ extra: 'final', proc: 'swift', needs: 'raid_agni', dropFrom: ['raid_agni'],
     mats: { sinsu_jujak: 10, ember: 30, kalpa: 20, scroll: 2 }, gold: 36000 }),
   // 이계: 이계 분대장이 등에 단 그 날개 (도심이 주된 곳, 다른 이계 땅도)
   cape('cyber', '매드사이버날개', { pow: T.cyber, opt: 'haste', extra: 'crit', proc: 'swift', needs: 'ct_downtown', dropFrom: ['ct_downtown', 'ct_front', 'ct_ruins', 'ct_outskirts'],
