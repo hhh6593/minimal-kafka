@@ -6,7 +6,11 @@
 //   풍운조화 (백귀야행의 두 레이드·구미호) — 이동과 기술 재사용, 질풍·추격. 한 벌이면 이동 +10%, 기술 재사용 -8% (세 부위: 기술 재사용 -8% 더, 추격)
 // 등급은 신화보다 하나 아래: 단련(enhance.js, +15에서 ★5 19 → 20.2)과 한 벌 효과, 잠재 공명으로 신화를 이기는 길. 각성은 없다(game.js awakenFam).
 // 데이터만: items.js가 모든 장비 뒤(피의 제단의 둘째 갑옷 뒤)에 특수 장비('sp:' + id)로 넣는다(저장된 자리는 하나도 안 움직인다).
-// 그림: 연의 코디 하나를 입은 모습(base)과 그 아이콘으로 (다른 장비가 쓰지 않는 것만, 손으로 그린 것 없음).
+// 그림 (2026-12-16, 사용자 "끝판 갈래장비는 너무 등급에 비해 조잡한데 외형이 다른 후보군을 찾아보도록해"): 처음엔 연의 코디 하나씩(base)이었는데
+//   작은 머리 장식·어깨 각반·손의 기운이라 18등급인데 맨몸에 가까워 보였다(마옥천관 17.4·패자의 황금 19·피의 제단 갑주 19 곁에서).
+//   이제 원작 스타일룸(넥슨 아바타 서버)의 아이템 가운데 다른 장비·코디가 쓰지 않는 것(같은 그림의 다른 이름까지 살핌)을 11직업 연 영웅에
+//   (tools/route_gear_assets.py, tools/route_gear.json: 레이어 s_mp_rt_<갈래>_<부위>, 방패는 방패 드는 넷에만). 아이콘은 그 아이템의 원작 그림(gicon, item).
+//   갈래마다 한 빛깔: 금강 = 금빛과 흰빛의 수호자, 천살 = 검붉은 마귀, 풍운 = 푸르고 흰 바람. 그 레이어가 없는 빌드는 처음의 연 코디(base) 그대로.
 
 import { each, byClass, WEAPON_LOOK } from './itemdefs.js';
 
@@ -15,8 +19,9 @@ const LOOK = { helmet: '북방의남자투구', armor: '황혼의갑주', shield
 const SHIELDED = ['warrior', 'rogue', 'mage', 'poet'];
 const G_RT = '끝판 갈래 장비 (레이드 보스가 드물게, 대장장이 조합)';
 
-const piece = (set, part, kind, name, base, opt, extra, proc, raids, mats, gold) => ({
+const piece = (set, part, kind, name, item, base, opt, extra, proc, raids, mats, gold) => ({
   id: `cr_rt_${set}_${part}`, group: G_RT, kind, legend: true, set: 'rt_' + set, route: set, name, base: each(base), look: LOOK[kind],
+  pic: 'name', gmIcon: true, noCoordi: true, picName: item, worn: byClass(() => `s_mp_rt_${set}_${part}`),
   starStep: ROUTE_TIER.starStep, pow: ROUTE_TIER.pow, opt, extra, proc, needs: raids[0], dropFrom: raids, mats, gold,
   ...(kind === 'shield' ? { only: SHIELDED } : {}),
 });
@@ -24,21 +29,24 @@ const KG = ['raid_asura', 'raid_sahyung'], CS = ['raid_amheuk', 'raid_abyss'], P
 const M_KG = { hyeoljeong: 16, amgyeol: 8, essence: 18, kalpa: 26, scroll: 3 }, M_CS = { amgyeol: 14, hyeoljeong: 12, essence: 18, kalpa: 26, scroll: 3 }, M_PW = { amgyeol: 12, naga: 8, essence: 18, kalpa: 26, scroll: 3 };
 
 export const ROUTES = [
-  // 금강불괴: 국사무쌍 자금관, 삼도천사자 갑옷, 관우 어깨 각반, 오작교 수호날개
-  piece('kg', 'helm', 'helmet', '금강자금관', 803029, 'guard', 'life', 'mend', KG, M_KG, 56000),
-  piece('kg', 'armor', 'armor', '금강불괴갑', 803369, 'life', 'guard', 'barrier', KG, M_KG, 60000),
-  piece('kg', 'shield', 'shield', '금강호신견', 804031, 'guard', 'floor', 'thorn', KG, M_KG, 56000),
-  piece('kg', 'cape', 'cape', '금강수호익', 803603, 'life', 'regen', 'killheal', KG, M_KG, 56000),
-  // 천살성: 흉조의 집행관의 뿔, 사신 롱 코트, 아지태의 기운이 서린 왼손, 아지태의 검은 날개
-  piece('cs', 'helm', 'helmet', '천살흉각', 803098, 'boss', 'crit', 'hunter', CS, M_CS, 56000),
-  piece('cs', 'armor', 'armor', '천살흑포', 803331, 'boss', 'critdmg', 'rage', CS, M_CS, 60000),
-  piece('cs', 'shield', 'shield', '천살마수', 804024, 'boss', 'critdmg', 'rage', CS, M_CS, 56000),
-  piece('cs', 'cape', 'cape', '천살흑익', 803720, 'boss', 'crit', 'hunter', CS, M_CS, 56000),
-  // 풍운조화: 푸른 용의 뿔, 은익섬광 의상, 백의 무사의 은색 팔찌, 밤의 인도자 날개
-  piece('pw', 'helm', 'helmet', '풍운청룡각', 2803056, 'haste', 'crit', 'hunter', PW, M_PW, 56000),
-  piece('pw', 'armor', 'armor', '풍운은익의', 803429, 'speed', 'haste', 'swift', PW, M_PW, 60000),
-  piece('pw', 'shield', 'shield', '풍운은환', 804061, 'haste', 'final', 'swift', PW, M_PW, 56000),
-  piece('pw', 'cape', 'cape', '풍운비익', 803626, 'speed', 'final', 'swift', PW, M_PW, 56000),
+  // 금강불괴 (흰빛·붉은빛·금빛의 천상 수호자): 인왕산용문투구, 태광천신신복, 고구려상급전투방패(큰 방패), 천사날개(은빛)
+  //   (base: 처음의 연 코디 국사무쌍 자금관, 삼도천사자 갑옷, 관우 어깨 각반, 오작교 수호날개)
+  piece('kg', 'helm', 'helmet', '금강용문투구', '인왕산용문투구', 803029, 'guard', 'life', 'mend', KG, M_KG, 56000),
+  piece('kg', 'armor', 'armor', '금강불괴갑', '태광천신신복10성', 803369, 'life', 'guard', 'barrier', KG, M_KG, 60000),
+  piece('kg', 'shield', 'shield', '금강호신패', '고구려상급전투방패', 804031, 'guard', 'floor', 'thorn', KG, M_KG, 56000),
+  piece('kg', 'cape', 'cape', '금강수호익', '천사날개', 803603, 'life', 'regen', 'killheal', KG, M_KG, 56000),
+  // 천살성 (검은 날개와 핏빛 발톱의 마귀): 암흑룡인의투구, 부여영웅갑옷(검은 깃 날개), 귀룡신부(붉은 발톱), 암흑룡의망토(핏빛 용 날개)
+  //   (base: 흉조의 집행관의 뿔, 사신 롱 코트, 아지태의 기운이 서린 왼손, 아지태의 검은 날개)
+  piece('cs', 'helm', 'helmet', '천살흉각', '암흑룡인의투구', 803098, 'boss', 'crit', 'hunter', CS, M_CS, 56000),
+  piece('cs', 'armor', 'armor', '천살흑포', '[점핑]부여영웅갑옷(여)', 803331, 'boss', 'critdmg', 'rage', CS, M_CS, 60000),
+  piece('cs', 'shield', 'shield', '천살마수', '귀룡신부', 804024, 'boss', 'critdmg', 'rage', CS, M_CS, 56000),
+  piece('cs', 'cape', 'cape', '천살흑익', '암흑룡의망토', 803720, 'boss', 'crit', 'hunter', CS, M_CS, 56000),
+  // 풍운조화 (흰 구름과 바람): 인어전사투구(푸른 깃), 환인신의(구름 자락), 대양의깃발(바람 깃발), 천사의날개(푸르고 흰 큰 날개)
+  //   (base: 푸른 용의 뿔, 은익섬광 의상, 백의 무사의 은색 팔찌, 밤의 인도자 날개)
+  piece('pw', 'helm', 'helmet', '풍운익관', '인어전사투구', 2803056, 'haste', 'crit', 'hunter', PW, M_PW, 56000),
+  piece('pw', 'armor', 'armor', '풍운백운의', "환인신의'1성", 803429, 'speed', 'haste', 'swift', PW, M_PW, 60000),
+  piece('pw', 'shield', 'shield', '풍운기', '대양의깃발', 804061, 'haste', 'final', 'swift', PW, M_PW, 56000),
+  piece('pw', 'cape', 'cape', '풍운비익', '천사의날개', 803626, 'speed', 'final', 'swift', PW, M_PW, 56000),
 ];
 // ---- 끝판 갈래 무기 (2026-12-15, 사용자 "무기류는 넣은게 없나보네 저게 다야..?"): 갈래마다 11직업의 무기 하나씩, 33점. 같은 18등급(★5 19).
 // 그림: 원작 스타일룸(넥슨 아바타 서버)의 무기 가운데 다른 장비가 쓰지 않는 것(같은 그림의 다른 이름까지 살핌)을 그 직업 연 영웅의 손에
