@@ -21803,7 +21803,7 @@ function updateTown(dt) {
   if ((near && near.id) !== (T.near && T.near.id)) {
     T.near = near;
     $('#talk').hidden = !near || !!near.mute; // (the guards and the beasts: a word as the hero passes, nothing to talk of)
-    if (near) $('#talk').textContent = near.id === 'board' || (near.id === 'clerk' && !townDef() && M.ui.ytown) ? '알림판 보기' : `${near.label}에게 말 걸기`;
+    if (near) $('#talk').textContent = near.id === 'board' || (near.id === 'clerk' && !townDef() && M.ui.ytown) ? '알림판 보기' : near.id === 'mhsstone' ? `${near.label} 보기` : `${near.label}에게 말 걸기`; // (비석에게 말 걸기는 어색: 보기)
     if (near && near.lines) { near.k = (near.k + 1) % near.lines.length; near.line = near.id.startsWith('grd') && Math.random() < 0.6 ? Ln.line('guard.idle', near) : near.lines[near.k]; }
     if (near && near.id === 'clerk' && townDef()) near.line = clerkLine();
   }
@@ -22147,6 +22147,9 @@ function townMinimapRect() {
   let k = (big ? 1.3 : 0.55) * d;
   const cap = canvas.width * (big ? 0.42 : 0.17);
   if (a.mm[0] * k > cap) k = cap / a.mm[0];
+  // (불편 점검 2026-12-16: 800x360에서 크게 지도의 아래 끝과 + - 나 작게 줄이 「말 걸기」 단추 밑에 깔렸다) 지도와 그 줄은 말 걸기 자리(아래에서 110px) 위까지
+  const room = canvas.height - 170 * d;
+  if (room > 60 * d && a.mm[1] * k > room) k = room / a.mm[1];
   const w = a.mm[0] * k, h = a.mm[1] * k;
   return { x: canvas.width - w - 10 * d, y: 34 * d, w, h, d };
 }

@@ -352,6 +352,8 @@
   .vgroup { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
   #title-sound { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 4px 10px; }
   #town-sound { flex-direction: column; align-items: flex-end; gap: 2px; }
+  /* 설정 (불편 점검 2026-12-16): 소리 두 줄의 왼쪽에 두 줄 높이로. 줄 사이에 끼우면 소리 묶음이 높아져 「말 걸기」 단추와 겹쳤다 */
+  #town-sound #town-opt { position: absolute; right: calc(100% + 4px); top: 0; bottom: 0; padding: 0 8px; font-size: 12px; }
   .vstep { display: inline-flex; align-items: center; gap: 2px; }
   body .vstep .btn, body #title #title-sound .vstep .btn { min-width: 0; width: 22px; padding: 2px 0; font-size: 12px; line-height: 14px; }
   .vstep b { min-width: 34px; text-align: center; font: bold 11px G9, monospace; color: #f4dca8; }
