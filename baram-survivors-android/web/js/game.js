@@ -1433,7 +1433,7 @@ function gfxWatch(now, dt) {
   W.check = { before: (prev + avg) / 2, after: [] };
   saveJson('bs_settings', settings);
   syncSettings();
-  say('화면이 버벅여 화질을 보통으로 낮췄습니다. 메뉴의 화질에서 다시 높일 수 있습니다', 'sys');
+  say('화면이 버벅여 화질을 보통으로 낮췄습니다. 메뉴(마을에서는 설정)의 화질에서 다시 높일 수 있습니다', 'sys');
 }
 /** Whether the hunt is a crowd's (대항전, 레이드, 쟁): its own 화면 확대 and the hero's mark (heroMarkOn). */
 function bigField() {
@@ -25551,7 +25551,7 @@ function openQuests() {
   }
   // 칭호 고르기: 그 창 하나로 (2026-12-05 사용자 "칭호 장착 방법도 변경": 장비 창, 마을 메뉴에서도 열린다)
   head(`칭호 (지금 「${heroTitle()}」)`);
-  row(`칭호 고르기 ${titleHtml(heroTitle())}`, `가진 칭호 ${ownedTitles().length}개, 장비 창과 마을 메뉴의 「칭호」에서도 고를 수 있습니다`, '열기', true, () => { setTimeout(() => openTitles(), 0); });
+  row(`칭호 고르기 ${titleHtml(heroTitle())}`, `가진 칭호 ${ownedTitles().length}개, 장비 창과 설정 창의 「칭호」에서도 고를 수 있습니다`, '열기', true, () => { setTimeout(() => openTitles(), 0); });
   $('#trade').hidden = false;
   box.scrollTop = keep;
 }
@@ -29190,7 +29190,9 @@ function drawFx(id, x, y, t, scale, rot, anchor, loop, flip, tint) {
 const keys = new Set();
 addEventListener('keydown', e => {
   keys.add(e.code);
-  if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
+  // (마을: Esc는 뒤로 가기처럼 맨 위 창부터 닫고, 없으면 설정을 여닫는다. 글을 쓰는 칸의 P는 글자로)
+  if (!G && e.code === 'Escape') { if (!closeTopLayer()) togglePause(); }
+  else if ((e.code === 'Escape' || e.code === 'KeyP') && !(!G && e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) togglePause();
   if (e.code === 'Space') castUlt();
   if (e.code === 'KeyQ') castUtil();
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { if (Hunt.dash() !== false) eggCount('dash'); } // 사냥 기믹: 질주
