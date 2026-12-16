@@ -318,7 +318,8 @@ def yeon_sheets(assets, key):
                         a[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw] = 0
         if kind in YEON_DECO.get(key, {}):
             # 모양까지 원작으로: 연 칸(동작)마다 칼몸 축 위에 collab_px의 원작 도트 (2026-12-11 사용자 "디자인이 하나도 안바뀜")
-            a, (cw, ch), (fx, fy) = deco_yeon(a, key, (cw, ch), (fx, fy), YEON_DECO[key][kind])
+            meta['grips'] = {}
+            a, (cw, ch), (fx, fy) = deco_yeon(a, key, (cw, ch), (fx, fy), YEON_DECO[key][kind], grips=meta['grips'])
             meta.update(cell=[cw, ch], foot=[fx, fy])
         else:
             a = restyle(a, key)
@@ -412,7 +413,7 @@ def flat_sheath(t, col=(36, 34, 42)):
     return out
 
 
-def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56):
+def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56, grips=None):
     """연 무기 칸 묶음의 칸마다: 칼몸이 그 묶음에서 가장 긴 것의 55% 이상이면 그 축 위에 key의 원작 도트를 새로 그리고
     (빛·휘두른 자국 중 큰 덩이는 다시 칠해 밑에 남기고, 칼 둘레 작은 빛 조각은 뺌), 아니면 색만 다시 칠함.
     칸 둘레에 pad px 여백 (원작 도트가 바탕보다 길 때). 돌려줌: (배열, (칸 너비, 높이), (발 x, y))."""
@@ -466,6 +467,8 @@ def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56):
             sk = SIDE_SPRITE.get(key, key)
             hl = Ln * collab_px.GUARD[sk] / collab_px.sprite(sk).shape[1]
             draw_weapon(blade, sk, grip - nd * hl * 0.6, nd, Ln, sy=SIDE_THIN.get(key))
+            if grips is not None:
+                grips[(r, c)] = (float(grip[0]), float(grip[1]))  # (쥔 손 자리, 이 칸 안 px: follow_hands)
         else:
             decorate(blade, key + '_sheath' if sheath else key, anchor, 0.55)
         rest = rst.copy()
@@ -519,6 +522,104 @@ def rig_layout(a, cell, side, src_anims, dst_anims, cast_idle=True, back_rest=Fa
                 code = 'b'
             nside[d['row']].append(code)
     return out, nside
+
+
+def class_hands(h2, H):
+    """{(row, f): [(x, y) 발에서]} 직업 몸틀의 칸마다 손이 될 만한 곳: 연 맨팔 끝 양쪽(yeon_look_transplant.arm_ends: 몸 그림의 살빛)과
+    그 직업 제 무기 그림들(yhero2/<직업>/weapon_*: 격투가의 권갑은 두 주먹에 감겨 있음)이 몸 둘레에서 이루는 덩이마다의 가운데."""
+    import os
+    import yeon_look_transplant as T
+    from PIL import Image
+    from scipy import ndimage
+    out = {}
+    for sd in (-1, 1):
+        ends = T.arm_ends(h2, H, {(n, f): sd for n, a in H['anims'].items() for f in range(a['n'])})
+        for k, v in ends.items():
+            out.setdefault(k, []).append(v)
+    cw, ch = H['cell']
+    fx, fy = H['foot']
+    own = [m for v, m in H['layers'].get('weapon', {}).items() if not v.startswith(('c', 's_')) and 'cell' not in m]
+    acc = None
+    for m in own:
+        im = np.asarray(Image.open(os.path.join(h2, m['file'])).convert('RGBA'))[..., 3] > 100
+        if im.shape[0] < ch or im.shape[1] < cw:
+            continue
+        acc = im.astype(int) if acc is None else acc[:im.shape[0], :im.shape[1]] + im[:acc.shape[0], :acc.shape[1]]
+    body = np.asarray(Image.open(os.path.join(h2, H['layers']['body']['base']['file'])).convert('RGBA'))[..., 3] > 100
+    if acc is not None:
+        for n, a in H['anims'].items():
+            for f in range(a['n']):
+                r0, c0 = a['row'] * ch, f * cw
+                if r0 + ch > acc.shape[0] or c0 + cw > acc.shape[1]:
+                    continue
+                t = acc[r0:r0 + ch, c0:c0 + cw] >= max(2, len(own) // 3)  # (여러 무기가 함께 그리는 곳: 손)
+                near = ndimage.binary_dilation(body[r0:r0 + ch, c0:c0 + cw], iterations=3)
+                lab, k = ndimage.label(t & near)
+                for i in range(1, k + 1):
+                    ys, xs = np.nonzero(lab == i)
+                    if len(xs) >= 4:
+                        out.setdefault((a['row'], f), []).append((float(xs.mean()) - fx, float(ys.mean()) - fy))
+    return out
+
+
+def follow_hands(h2, Y, cls, src_cls, layers, cast_idle=True, reach=10):
+    """연 스타일룸 그림(src_cls 몸틀, yeon_sheets의 [(kind, 배열, meta)])을 제 몸틀이 다른 직업(궁사·무사·격투가:
+    yeon_look_transplant.same_rig가 아닌 것)의 줄 배치로 깔면서, 칸마다 레이어마다 칼을 그 직업의 손으로 옮긴다 (2026-12-16 쌍칼 모션:
+    전사 칸을 그대로 옮기면 격투가는 주먹 자리가 달라 칼이 손에서 떨어져 떠 있었다). 바탕 칸에서 칼을 쥔 자리(meta['grips']:
+    deco_yeon이 칼을 그린 손 자리)를 키 비례로 옮긴 곳에서 가장 가까운 이 직업의 손(class_hands, reach px 안)으로 칸째 옮김 —
+    오른손 칼(무기 칸)과 왼손 칼(방패 칸)이 따로 제 손을 따라감. 손을 못 찾은 칸은 같은 동작의 가까운 칸의 옮김.
+    칸 수가 다른 동작은 길이의 같은 몫의 칸(격투가·궁사의 네 칸 치기 ← 전사의 세 칸), 시전은 서기 칸 그림(cast_idle).
+    → [(kind, 배열, meta(cell, foot, cols, side 새로))]"""
+    import yeon_look_transplant as T
+    R, H = Y[src_cls], Y[cls]
+    k = T.figure_height(h2, H) / T.figure_height(h2, R)
+    hands = class_hands(h2, H)
+    nrow = max(x['row'] for x in H['anims'].values()) + 1
+    ncol = max(x['n'] for x in H['anims'].values())
+    pick = {}
+    for name, d in H['anims'].items():
+        sname = name.replace('cast_', 'idle_') if cast_idle and name.startswith('cast_') else name
+        sa = R['anims'].get(sname) or R['anims'].get(name)
+        if sa:
+            for f in range(d['n']):
+                pick[(name, f)] = (sa, min(sa['n'] - 1, f * sa['n'] // d['n']))
+    out = []
+    for kind, a, meta in layers:
+        cw, ch = meta['cell']
+        fx, fy = meta['foot']
+        gr = meta.get('grips', {})
+        moves = {}
+        for (name, f), (sa, g) in pick.items():
+            p = gr.get((sa['row'], g))
+            if p is None:
+                continue
+            px, py = (p[0] - fx) * k, (p[1] - fy) * k
+            cand = hands.get((H['anims'][name]['row'], f), [])
+            q = min(cand, key=lambda c: np.hypot(c[0] - px, c[1] - py), default=None)
+            if q is not None and np.hypot(q[0] - px, q[1] - py) <= reach:
+                px, py = q
+            moves[(name, f)] = (round(px - (p[0] - fx)), round(py - (p[1] - fy)))
+        for (name, f) in pick:
+            if (name, f) not in moves:
+                near = sorted((abs(g - f), g) for g in range(H['anims'][name]['n']) if (name, g) in moves)
+                moves[(name, f)] = moves[(name, near[0][1])] if near else (0, 0)
+        M = max([1] + [max(abs(dx), abs(dy)) for dx, dy in moves.values()])
+        W2, H2 = cw + 2 * M, ch + 2 * M
+        b = np.zeros((nrow * H2, ncol * W2, 4), np.uint8)
+        side = [[] for _ in range(nrow)]
+        for name, d in H['anims'].items():
+            for f in range(d['n']):
+                if (name, f) not in pick:
+                    side[d['row']].append('.')
+                    continue
+                sa, g = pick[(name, f)]
+                dx, dy = moves[(name, f)]
+                y0, x0 = d['row'] * H2 + M + dy, f * W2 + M + dx
+                b[y0:y0 + ch, x0:x0 + cw] = a[sa['row'] * ch:(sa['row'] + 1) * ch, g * cw:(g + 1) * cw]
+                sr = meta['side'][sa['row']] if sa['row'] < len(meta['side']) else []
+                side[d['row']].append(sr[g] if g < len(sr) else '')
+        out.append((kind, b, {**meta, 'cols': ncol, 'cell': [W2, H2], 'foot': [fx + M, fy + M], 'side': side}))
+    return out
 
 
 # 등에 비스듬히 멘 큰 칼 (2026-12-13 사용자 "철쇄아는 뒤로 드는데 왜 손에 무기가 있는 것처럼"): 바탕 「영웅의칼'령」은 옆을 볼 때 손 칸(weapon)에

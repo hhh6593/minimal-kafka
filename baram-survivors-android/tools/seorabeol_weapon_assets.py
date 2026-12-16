@@ -45,6 +45,7 @@ import cape_assets as ca  # noqa: E402
 import myeongpum_assets as mp  # noqa: E402
 import sinsu_worn as sw  # noqa: E402
 import collab_restyle as cr  # noqa: E402
+import yeon_look_transplant as yt  # noqa: E402
 
 # 무기마다 다듬기 (tools/myeongpum_worn.json과 같은 뜻; reach: 공격 동작의 휘두른 자국을 가슴에서 그 원작 px 안으로 — 명도·포의 원작 자국은
 # 영웅 키의 서너 배로 화면을 덮었다). SETS[set]['tune'], 'reach'는 그 세트 모든 무기의 기본.
@@ -327,12 +328,20 @@ def worn(gear, src, *argv):
             ek0 = v['layers'][step - 1][5:].rsplit('_', 1)[0] if S.get('name') == 'eg' else None
             if ek0 in cr.YEON_BASE:
                 key = v['layers'][step - 1][2:]
-                for kind, a, meta in cr.yeon_sheets(src, ek0):
+                got = cr.yeon_sheets(src, ek0)
+                rig = cr.YEON_BASE[ek0][1]
+                # (2026-12-16 쌍칼 모션: 제 몸틀이 다른 직업(궁사·무사·격투가)은 칸마다 칼을 그 직업의 손으로 옮겨 깐다 — cr.follow_hands)
+                follow = ek0 in cr.YEON_OFF and not yt.same_rig(os.path.join(src, 'yhero2'), index[cls], index[rig])
+                laid = cr.follow_hands(os.path.join(src, 'yhero2'), index, cls, rig, got) if follow else got
+                for kind, a, meta in laid:
                     # (시전 칸은 모든 직업이 서기 칸: 연 원본 시전 칸의 분신·빛 그림이 몸에 붙어 보였음, 2026-12-11)
                     # (2026-12-13 무기 모션 검수: 바탕 그림의 몸틀(전사, 아카자 권갑은 격투가) 줄 배치를 그대로 모든 직업에 주어 격투가·궁사에서
                     #  공격·시전 줄이 뒤바뀌고 넷째 칸이 비었다 — 입는 직업의 줄 배치로 다시 깐다: cr.rig_layout)
-                    a, side = cr.rig_layout(a, meta['cell'], meta['side'], index[cr.YEON_BASE[ek0][1]]['anims'], index[cls]['anims'],
-                                             back_rest=kind == 'weapon' and ek0 in cr.BACK_CARRY)
+                    if follow:
+                        side = meta['side']
+                    else:
+                        a, side = cr.rig_layout(a, meta['cell'], meta['side'], index[rig]['anims'], index[cls]['anims'],
+                                                 back_rest=kind == 'weapon' and ek0 in cr.BACK_CARRY)
                     sfx = {'wback': '_wb', 'shield': '_sh'}.get(kind, '')
                     fn = key + sfx + '.webp'
                     Image.fromarray(a).save(os.path.join(dst, fn), 'WEBP', lossless=True, method=6, quality=100)
