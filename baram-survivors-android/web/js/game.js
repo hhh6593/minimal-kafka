@@ -6648,7 +6648,7 @@ function openCraft(sink = null) {
   // choosing (once its 신수's raid has fallen, as the war's own), 은나무 가지, 겁화의 파편 and two 칭호 of its own.
   {
     const seals = progress.seals || 0;
-    head(`옥새 상점 (사신 옥새 조각 ${seals}개, 통합 대항전에서만)`);
+    head(`옥새 상점 (사신 옥새 조각 ${seals}개, 장안성 쟁탈전에서만)`);
     // (칭호의 그림: 원작 HUD 메달. 맵 소품인 옥새 그림은 빛나는 반투명 소품이라 창에서는 흐릿하게 보였다, 사용자 2026-12-01 "아이콘이 왜 이럼")
     const sealIcon = 'assets/hud/ui_icon_medal01.png';
     const buy = (name, price, can, act, lockWhy = '', ic = null, note = '') => {
@@ -6669,20 +6669,20 @@ function openCraft(sink = null) {
     const T1 = '옥새의 주인', T2 = '백호성의 패자';
     // (칭호 개편 2026-12-01: each row says its effect and shows its look; the one worn says so)
     const fx = t => `효과: ${titleFxText(t)}`, wearing = t => (progress.title === t ? ', 사용 중' : ', 관원에서 고르기');
-    if (!t2.includes(T1)) buy(`칭호 ${titleHtml(T1)} (통합 대항전 전용)`, GRAND_SHOP.title, true, () => { t2.push(T1); progress.title = T1; titleGain(T1, '상점에서 얻음'); }, '', null, fx(T1));
+    if (!t2.includes(T1)) buy(`칭호 ${titleHtml(T1)} (장안성 쟁탈전 전용)`, GRAND_SHOP.title, true, () => { t2.push(T1); progress.title = T1; titleGain(T1, '상점에서 얻음'); }, '', null, fx(T1));
     else { icon = sealIcon; row(`칭호 ${titleHtml(T1)}`, `보유${wearing(T1)}, ${fx(T1)}`, '보유', false, () => {}); }
     const gw = progress.grandWins || 0;
     if (!t2.includes(T2)) {
       icon = sealIcon;
-      row(`칭호 ${titleHtml(T2)} (통합 대항전 1위 ${GRAND_SHOP.winsFor}번)`, `1위 ${gw}/${GRAND_SHOP.winsFor}, ${fx(T2)}`, gw >= GRAND_SHOP.winsFor ? '받기' : '진행 중', gw >= GRAND_SHOP.winsFor, () => { t2.push(T2); progress.title = T2; titleGain(T2, '상점에서 얻음'); });
+      row(`칭호 ${titleHtml(T2)} (장안성 쟁탈전 1위 ${GRAND_SHOP.winsFor}번)`, `1위 ${gw}/${GRAND_SHOP.winsFor}, ${fx(T2)}`, gw >= GRAND_SHOP.winsFor ? '받기' : '진행 중', gw >= GRAND_SHOP.winsFor, () => { t2.push(T2); progress.title = T2; titleGain(T2, '상점에서 얻음'); });
     } else { icon = sealIcon; row(`칭호 ${titleHtml(T2)}`, `보유${wearing(T2)}, ${fx(T2)}`, '보유', false, () => {}); }
     // (4차, 사용자 "옥새 조각 사용처"): the third title, the 재련 인장 for 추가 옵션, the 옥새 문양 under the hero's feet.
     const T3 = '사신의 수호자';
-    if (!t2.includes(T3)) buy(`칭호 ${titleHtml(T3)} (통합 대항전 전용, 사신 네 빛 테)`, GRAND_SHOP.title3, true, () => { t2.push(T3); progress.title = T3; titleGain(T3, '상점에서 얻음'); }, '', null, fx(T3));
+    if (!t2.includes(T3)) buy(`칭호 ${titleHtml(T3)} (장안성 쟁탈전 전용, 사신 네 빛 테)`, GRAND_SHOP.title3, true, () => { t2.push(T3); progress.title = T3; titleGain(T3, '상점에서 얻음'); }, '', null, fx(T3));
     else { icon = sealIcon; row(`칭호 ${titleHtml(T3)}`, `보유${wearing(T3)}, ${fx(T3)}`, '보유', false, () => {}); }
     buy(`재련 인장 1개 (보유 ${progress.rfSeal || 0})`, GRAND_SHOP.rfSeal, true, () => { progress.rfSeal = (progress.rfSeal || 0) + 1; say('재련 인장을 받았습니다. 다음 추가 옵션 재설정의 재료와 전이 절반이 됩니다.', 'sys'); },
       '', null, '추가 옵션 재설정 한 번의 재료와 전 절반');
-    if (!progress.sealAura) buy('옥새 문양 (발밑 장식, 통합 대항전 전용)', GRAND_SHOP.aura, true, () => { progress.sealAura = true; progress.sealAuraOn = true; say('옥새 문양을 얻었습니다. 발밑에 사신의 옥새 문양이 깔립니다.', 'sys'); banner('옥새 문양'); },
+    if (!progress.sealAura) buy('옥새 문양 (발밑 장식, 장안성 쟁탈전 전용)', GRAND_SHOP.aura, true, () => { progress.sealAura = true; progress.sealAuraOn = true; say('옥새 문양을 얻었습니다. 발밑에 사신의 옥새 문양이 깔립니다.', 'sys'); banner('옥새 문양'); },
       '', 'assets/prop/war_seal.png', '오래 모아 얻는 꾸미기, 능력치 없음');
     else {
       icon = 'assets/prop/war_seal.png';
@@ -6721,7 +6721,7 @@ function openCraft(sink = null) {
     head(`장안성 보물고 (${lord ? `성주, ${progress.castle.wins || 1}번째` : '성주 아님'})`);
     icon = 'assets/hud/ui_icon_medal01.png';
     rid = 'castleLord';
-    if (!lord) lock = '통합 대항전 1위 필요';
+    if (!lord) lock = '장안성 쟁탈전 1위 필요';
     row(`성주 「${CASTLE.title}」`, lord ? `다음 장안성 판까지 칭호, 사냥 은전 +${Math.round(CASTLE.gold * 100)}%, 보물고 상자 주 1회` : `통합 대항전 1위 문파가 다음 판까지 성주. 칭호, 사냥 은전 +${Math.round(CASTLE.gold * 100)}%, 보물고`,
       lord ? '보유' : '1위 필요', false, () => {});
     icon = 'assets/hud/ui_icon_medal01.png';
