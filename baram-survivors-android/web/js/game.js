@@ -30104,7 +30104,8 @@ function yGearVariants(cls, gear) {
   // What of an outfit worn as 연's own look is not on the body (the 용 파천·멸아 wings).
   if (out.armor && H.layers.aback && H.layers.aback[out.armor]) out.aback = out.armor;
   // 현무불괴갑's wings, the original's own (items.js wornBack).
-  const wb = gear.armorSp && SPECIAL[gear.armorSp] && SPECIAL[gear.armorSp].wornBack;
+  // (2026-12-16: 원작 진'현무불괴갑 한 벌(날개까지 몸 레이어에 든 s_mp_pk_hyeonmu_armor)을 입었으면 따로 붙이는 날개는 없음 — 겹침)
+  const wsp = gear.armorSp && SPECIAL[gear.armorSp], wb = wsp && wsp.wornBack && !(wsp.worn && out.armor === wsp.worn[cls.id]) && wsp.wornBack;
   if (wb && out.armor && H.layers.aback && H.layers.aback[wb]) out.aback = wb;
   // The 코디 worn over the gear (costume.js): its looks replace the slots' own.
   return costumeVariants(H, gear.cos, out);

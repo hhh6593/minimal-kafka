@@ -200,6 +200,27 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 | 풍운조화 | 방패 | 풍운기 | 대양의깃발 | s_mp_rt_pw_shield |
 | 풍운조화 | 망토 | 풍운비익 | 천사의날개 | s_mp_rt_pw_cape |
 
+## 전장 각인 장비와 사신수 공용 무기 (2026-12-16, tools/perk_look_assets.py → GEAR_DIR/yperk_look_add/, 설정 tools/perk_look.json; tools/seorabeol_weapon_assets.py --set=wp → GEAR_DIR/yperk_wpn_add/, 표 web/js/warperks.js PERK_WEAPON_ART)
+
+끝판 갈래 장비와 같은 원작 스타일룸(넥슨 아바타 서버)의 사신수 아이템과 연 원본 코디·이펙트. 새 바깥 출처는 없다. 그림은 저장소에 넣지 않는다.
+사용자 "전장 각인 장비가 또 조잡해 보인다", "사신수 무기는 전 직업 공용", "청룡은 검, 주작은 지팡이처럼 계열 고유의 특징"에 바꿨다.
+투구와 현무불괴갑은 명품의와 같은 길(--hd=2), 무기는 한 자루를 열한 직업의 무기 동작에 (칸마다 원작 손을 연의 주먹에: mp.yeon_hands, 치기 칸도 claw).
+발밑 오라는 연 원본 이펙트(k_a_thunder, g_china, k_l_wind, o_w_heukaura)를 css 칠로 물들임(items.js SINSU_WEAPON_AURA). 손으로 그린 픽셀은 없다.
+후보와 고른 까닭: S/warplan/look/cand_*.png, cand_weapon_type.png (계열마다 2~3개, 실제 게임 렌더).
+
+| 계열 | 부위 | 게임 이름 | 그림 | 레이어 |
+|---|---|---|---|---|
+| 청룡 | 투구 | 청룡비운투구 | 원작 바람청옥투구 | s_mp_pk_cheong_helm |
+| 백호 | 투구 | 백호맹아투구 | 원작 백호모자 | s_mp_pk_baekho_helm |
+| 주작 | 투구 | 주작염익투구 | 원작 주작투구(남) | s_mp_pk_jujak_helm |
+| 현무 | 투구 | 현무철벽투구 | 원작 흑선투구 | s_mp_pk_hyeonmu_helm |
+| 현무 | 갑옷 | 현무불괴갑 | 원작 진'현무불괴갑 | s_mp_pk_hyeonmu_armor |
+| 주작 | 망토 | 주작무신의날개 | 연 코디 검붉은 주작 날개(9988244) | (연 코디) |
+| 청룡 | 무기(검) | 청룡신검 | 원작 청룡신검 (전사는 원래의 s_cheong) | s_wp_cheong_<직업> |
+| 주작 | 무기(지팡이) | 주작선장 | 원작 진'주작선장 | s_wp_jujak_<직업> |
+| 백호 | 무기(창) | 백호무신의창 | 원작 백호무신의창 | s_wp_baekho_<직업> |
+| 현무 | 무기(둔기) | 현무금봉 | 원작 현사금봉 | s_wp_hyeonmu_<직업> |
+
 ## 영웅의 무기 줄 (2026-12-15, tools/route_weapon_assets.py --set=yw → GEAR_DIR/yhero_wpn_add/; 설정 tools/hero_weapons.json)
 
 원작 스타일룸의 일만X, 백인X, 천인X, 백만X, [점핑]영웅X 무기(끝판 갈래 무기와 같은 서버, 같은 길). 그림은 저장소에 넣지 않는다.

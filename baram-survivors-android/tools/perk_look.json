@@ -1,0 +1,8 @@
+{
+ "_doc": "전장 각인 사신수 장비 (web/js/warperks.js PERK_HELMS, items.js 현무불괴갑)의 입은 모습: 원작 스타일룸(넥슨 아바타 서버)의 사신수 아이템을 11직업 연 영웅에. tools/perk_look_assets.py가 읽는다(tools/route_gear_assets.py의 길, 키·꼴은 tools/route_gear.json과 같다). 레이어 s_mp_<key>. 다른 장비와 코디가 쓰지 않는 그림만(같은 그림의 색만 바꾼 것까지 살핌: 바람청옥투구는 바람홍옥투구·환영의투구·바람제영식투구와 같은 그림이라 그것들은 안 씀). 청룡 = 푸른 비늘에 금빛 뿔, 백호 = 흰 범 머리와 갈기, 주작 = 불꽃 날개 깃 관, 현무 = 검은 쇠 뿔 투구, 현무불괴갑 = 원작 현무불괴갑의 착용 그림(흰 갑주와 금빛 날개).",
+ "pk_cheong_helm": {"item": "바람청옥투구", "cls": "warrior", "kind": "helmet"},
+ "pk_baekho_helm": {"item": "백호모자", "cls": "warrior", "kind": "helmet"},
+ "pk_jujak_helm": {"item": "주작투구(남)", "cls": "warrior", "kind": "helmet"},
+ "pk_hyeonmu_helm": {"item": "흑선투구", "cls": "warrior", "kind": "helmet"},
+ "pk_hyeonmu_armor": {"item": "진'현무불괴갑", "cls": "warrior", "kind": "armor"}
+}

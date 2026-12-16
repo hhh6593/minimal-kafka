@@ -79,6 +79,21 @@ SETS = {
     #  두 배로 화면을 덮었다 — 그 무기만 가슴에서 72px 안으로)
     'eg': {'out': 'yeg_add', 'prefix': 'eg', 'tune': {'reach': 118, '용주제팔도': {'reach': 72}}, 'laid': {}, 'halo': None,
            'sheet_glow': ((255, 240, 240), (255, 150, 190), 0.0)},
+    # 전장 각인 사신수 무기 (2026-12-16, warperks.js PERK_WEAPON_ART): 계열마다 무기 하나를 모든 직업이 (이스터에그 단품과 같은 길 — 원작
+    # 스타일룸 무기 한 자루를 직업마다 그 몸틀 무리의 원작 동작으로, 무사도 원작 동작 그대로). 칠 없음, 두 배 장(--hd=2)도.
+    # 후보 모아 보기: WP_TABLE=<json>(table()과 같은 꼴)로 표를 바꿔 끼움.
+    # (백호무신의창의 서리 빛과 진'주작선장의 새 구슬은 원작 렌더가 영웅 키만 해서 폭 상한 maxw(게임 px)로 줄이고, 휘두른 자국은 가슴에서 원작 90px 안.
+    #  claw: 치기 칸도 무기를 그 직업 연의 주먹에(서기의 무기 그림), 원작의 휘두른 자국만 몸 둘레 제자리 — 원작 치기 칸의 무기는 원작 팔 끝이라
+    #  연의 주먹에서 6~30px 떴다, 손 검수 S/warplan/look/qa.txt. cell: 그 검수에서 손에서 뜬 칸만 직업마다 고침(cell_fix) — 격투가·마도사·천인이
+    #  두 손을 모으는 시전 칸에 청룡신검이 서기 자리에 떠서 비움(연의 다른 직업 무기처럼 시전에 안 듦), 천인·도깨비 옆 걷기 끝 칸의 지팡이는
+    #  손을 떠나 앞 칸 그림으로)
+    'wp': {'out': 'yperk_wpn_add', 'prefix': 'wp', 'tune': {'reach': 90,
+                                                      '청룡신검': {'claw': True, 'despeck': 14, 'cell': {c: {'cast_*': None} for c in ('monk', 'magus', 'celestial')}},
+                                                      '백호무신의창': {'maxw': 34, 'claw': True},
+                                                      "진'주작선장": {'maxw': 26, 'claw': True, 'cell': {c: {'walk_side:5': 'walk_side:4'} for c in ('celestial', 'dokkaebi')}},
+                                                      '현사금봉': {'claw': True, 'recolor': 'hyeonmu'}},
+           'laid': {}, 'halo': None,
+           'sheet_glow': ((255, 240, 240), (200, 220, 255), 0.0)},
 }
 S = SETS['sr']
 OUT = S['out']
@@ -204,6 +219,13 @@ def table():
               "{ items: n.map(i => a.item(c, i)), names: n.map(i => a.name(c, i)), layers: n.map(i => a.layer(c, i)), "
               "icons: n.map(i => a.icon(c, i)) }])))) })")
         return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', js], cwd=ROOT))
+    if S.get('name') == 'wp':
+        if os.environ.get('WP_TABLE'):
+            return json.load(open(os.environ['WP_TABLE'], encoding='utf-8'))
+        js = ("import('./web/js/warperks.js').then(m => { const a = m.PERK_WEAPON_ART; "
+              "console.log(JSON.stringify(Object.fromEntries(a.classes.map(c => { const l = a.list(c); return [c, "
+              "{ items: l.map(x => x.item), names: l.map(x => x.name), layers: l.map(x => x.layer), icons: l.map(x => x.icon) }]; })))) })")
+        return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', js], cwd=ROOT))
     js = ("import('./web/js/region.js').then(m => { const a = m.REGION_WEAPON_ART['" + S.get('name', 'sr') + "']; "
           "console.log(JSON.stringify(Object.fromEntries(a.classes.map(c => [c, "
           "{ items: [a.item(c, 1), a.item(c, 2)], names: [a.name(c, 1), a.name(c, 2)], layers: [a.layer(c, 1), a.layer(c, 2)], "
@@ -220,6 +242,69 @@ def fetch(gear):
 
 # 금 그러데이션 (밝기 → 색): 짙은 호박, 금, 밝은 금, 흰 금
 GOLD_RAMP = [(0.16, (112, 60, 12)), (0.42, (190, 122, 26)), (0.66, (238, 184, 62)), (0.86, (255, 230, 140)), (1.0, (255, 250, 222))]
+
+
+def cell_fix(sheet, H, cols, cw, ch, fixes, hd=1):
+    """tune 'cell' (직업별 {'<동작>:<칸>' 또는 '<동작 앞머리>_*': None(비움) | '<동작>:<칸>'(그 칸 그림으로)}): 손 검수로 고른 칸만.
+    시트 칸 자리는 게임의 layerEntry와 같음 (칸 f: 열 f % cols, 줄 row + f // cols), hd 시트는 칸이 hd배."""
+    a = sheet.copy()
+    w, h = cw * hd, ch * hd
+
+    def at(name, f):
+        r = H['anims'][name]['row'] + f // cols
+        return (f % cols) * w, r * h
+
+    for key, src in fixes.items():
+        if key.endswith('_*'):
+            cells = [(n, f) for n, an in H['anims'].items() if n.startswith(key[:-1]) for f in range(an['n'])]
+        else:
+            n, f = key.split(':')
+            cells = [(n, int(f))] if n in H['anims'] else []
+        for n, f in cells:
+            x, y = at(n, f)
+            if src is None:
+                a[y:y + h, x:x + w] = 0
+            else:
+                sn, sf = src.split(':')
+                sx, sy = at(sn, int(sf))
+                a[y:y + h, x:x + w] = sheet[sy:sy + h, sx:sx + w]
+    return a
+
+
+def despeck(a, n, hd=1):
+    """tune 'despeck': 무기와 떨어진 n 픽셀(hd 시트는 n·hd²) 아래 알갱이를 지움 — 원작 청룡신검 렌더의 물방울이 손 맞춤 뒤 머리 곁에 따로 떠
+    점처럼 보였다(손 검수 S/warplan/look/qa_*.png)."""
+    from scipy.ndimage import label
+    lab, k = label(a[..., 3] > 0)
+    if not k:
+        return a
+    sizes = np.bincount(lab.ravel())
+    out = a.copy()
+    out[np.isin(lab, [i for i in range(1, k + 1) if sizes[i] < n * hd * hd])] = 0
+    return out
+
+
+def recolor(a, how):
+    """tune 'recolor' (손으로 그리지 않고 원작 그림의 색조만): 'hyeonmu' — 금빛(색상 15~75도)을 현무의 검푸른 쇠로(색상 170도, 채도 0.55배,
+    밝기 0.62배), 파란 보석과 윤곽은 그대로. 현사금봉의 금 몽둥이가 주작선장과 같은 금빛이라 현무로 안 읽혔다(2026-12-16)."""
+    if how != 'hyeonmu':
+        return a
+    b = a.astype(np.float32) / 255
+    r, g, bl = b[..., 0], b[..., 1], b[..., 2]
+    mx, mn = b[..., :3].max(-1), b[..., :3].min(-1)
+    d = np.where(mx - mn == 0, 1e-6, mx - mn)
+    h = np.where(mx == r, ((g - bl) / d) % 6, np.where(mx == g, (bl - r) / d + 2, (r - g) / d + 4)) * 60
+    sat = np.where(mx == 0, 0, (mx - mn) / np.maximum(mx, 1e-6))
+    m = (a[..., 3] > 0) & (h >= 15) & (h <= 75) & (sat > 0.18)
+    nh, ns, nv = np.full_like(h, 170.0), sat * 0.55, mx * 0.62
+    c = nv * ns
+    x = c * (1 - np.abs((nh / 60) % 2 - 1))
+    z = np.zeros_like(c)
+    rgb = np.stack([z, c, x], -1)  # 160~180도 구간(170): (0, c, x)
+    rgb = rgb + (nv - c)[..., None]
+    out = a.copy()
+    out[..., :3] = np.where(m[..., None], np.clip(rgb * 255, 0, 255).astype(np.uint8), a[..., :3])
+    return out
 
 
 def gold(a, k=0.92):
@@ -259,7 +344,7 @@ def heroes(gear, src):
     h2, index = mp.heroes(gear, src)
     for H in index.values():
         for kind in ('weapon', 'wback'):
-            for v in [v for v in H['layers'].get(kind, {}) if v.startswith(('s_sr_', 's_in_', 's_jh_', 's_eg_'))]:
+            for v in [v for v in H['layers'].get(kind, {}) if v.startswith(('s_sr_', 's_in_', 's_jh_', 's_eg_', 's_wp_'))]:
                 del H['layers'][kind][v]
     json.dump(index, open(os.path.join(h2, 'index.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     return h2, index
@@ -364,15 +449,24 @@ def worn(gear, src, *argv):
                 if conf.get('maxw'):
                     kmaxw = max((lambda bb: bb[2] - bb[0] + 1 if bb else 0)(sw.bbox(sw.piece_pixels(it, ba)[0][..., 3] > 0))
                                 for it, ba in zip(render(item, 2, 1), render(None, 2, 1)))
-                made[item] = mp.group_sheet(conf, index[cls], k, render, pc_h, kmaxw)
+                # (사신수 공용 무기 wp 2026-12-16 손 검수: 한 자루를 열한 직업이 들어 원작 손 자리 그대로면 연의 주먹에서 4~29px 떴다 —
+                #  칸마다 원작 손을 그 직업 연의 주먹에 옮긴다: 명품의 무기와 같은 mp.yeon_hands)
+                hands = mp.yeon_hands(h2, index[cls]) if S.get('name') == 'wp' and conf.get('hand', True) else None
+                made[item] = mp.group_sheet(conf, index[cls], k, render, pc_h, kmaxw, hands)
                 ek_ = v['layers'][step - 1][5:].rsplit('_', 1)[0] if S.get('name') == 'eg' else None
                 if HD > 1 and ek_ != 'fuuma' and ek_ not in cr.DRAWN:
-                    made[(item, 'hd')] = mp.group_sheet(conf, index[cls], k, render, pc_h, kmaxw, hd=HD)
+                    made[(item, 'hd')] = mp.group_sheet(conf, index[cls], k, render, pc_h, kmaxw, hands, hd=HD)
             got = made[item]
             if not got:
                 print('no pixels', cls, item)
                 continue
             sheet, cols, (cw, ch), (L, T), kk = got
+            if conf.get('cell', {}).get(cls):
+                sheet = cell_fix(sheet, index[cls], cols, cw, ch, conf['cell'][cls])
+            if conf.get('recolor'):
+                sheet = recolor(sheet, conf['recolor'])
+            if conf.get('despeck'):
+                sheet = despeck(sheet, conf['despeck'])
             # 콜라보 무기: 바탕 무기를 그 원작 색 배치대로 다시 칠함 (tools/collab_restyle.py; 레이어 s_eg_<key>_<직업>)
             if S.get('name') == 'eg':
                 ek = v['layers'][step - 1][5:].rsplit('_', 1)[0]
@@ -414,6 +508,12 @@ def worn(gear, src, *argv):
             ek_ = v['layers'][step - 1][5:].rsplit('_', 1)[0] if S.get('name') == 'eg' else None
             if HD > 1 and made.get((item, 'hd')) and ek_ != 'fuuma' and ek_ not in cr.DRAWN:
                 s2, cols2, (cw2, ch2), (L2, T2), _ = made[(item, 'hd')]
+                if conf.get('cell', {}).get(cls):
+                    s2 = cell_fix(s2, index[cls], cols2, cw2 // HD, ch2 // HD, conf['cell'][cls], HD)
+                if conf.get('recolor'):
+                    s2 = recolor(s2, conf['recolor'])
+                if conf.get('despeck'):
+                    s2 = despeck(s2, conf['despeck'], HD)
                 if ek_:
                     s2 = cr.restyle(s2, ek_)
                 if step == 2 and len(v['items']) == 2 and v['items'][0] == v['items'][1]:
@@ -463,6 +563,8 @@ def icons(gear, refdir=None):
                     im = fetch_icons.normalise(yi, ref)
                 else:
                     im = Image.fromarray(cr.icon(ek, max(im.size)) if ek in cr.DRAWN or ek == 'fuuma' else cr.restyle(np.asarray(im), ek))
+            if tune(item).get('recolor'):
+                im = Image.fromarray(recolor(np.asarray(im.convert('RGBA')), tune(item)['recolor']))
             if step == 2 and len(v['items']) == 2:
                 if v['items'][0] == v['items'][1]:
                     im = Image.fromarray(gold(np.asarray(im)))

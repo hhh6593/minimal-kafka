@@ -15,6 +15,7 @@ import { CITY, CITY_GUN_FIX, CITY_GROUNDS, cityNames } from './city.js';
 export { CITY, CITY_TIER, CITY_GROUNDS, CITY_ROLES } from './city.js';
 import { SOURCE_GYEOK, CRAFT_GYEOK, LATE_SOURCE_GYEOK, NEW_GEAR_GYEOK, NEW_GEAR_TIER } from './gyeok.js';
 import { ARMORY } from './armory.js';
+import { CHEONG_WORN, JUJAK_WORN } from './warperks.js';
 import { CAPES, capeNames } from './capes.js';
 import { REGION, REGION_COLOR, regionNames } from './region.js';
 import { EGG, EGG_SIG, EGG_AURA } from './egg.js';
@@ -499,11 +500,17 @@ export const CRAFTS = [
   // The icon stays the original's picture. Without those layers (a build without the renders):
   // 연's nearest piece recoloured to the original (SINSU_DRESS, game.js dressedSheet) —
   // 청룡신검 the 백사월도(치장용) (코디 309106, the same hooked blade), blued.
-  { id: 'cr_sinsu_cheong', kind: 'weapon', only: ['warrior'], name: '청룡신검', look: '청룡의검', base: { warrior: [309106, '백사월도'] }, dress: SINSU_DRESS.cheong, worn: { warrior: 's_cheong' }, pow: 13, opt: 'life', pic: 'name', picTop: "진'청룡신검",
+  // (전 직업 공용 2026-12-16, 사용자 "사신수 무기는 전 직업 공용이 맞다": 원작 청룡신검 그림을 직업마다 그 무기 동작에 — 전사는 원래의
+  //  s_cheong, 다른 열 직업은 s_wp_cheong_<직업>(tools/seorabeol_weapon_assets.py --set=wp, warperks.js CHEONG_WORN). 레이어가 없는
+  //  빌드는 연의 백사월도(코디 309106, 전사 몸틀에 그려진 그림)를 푸르게. look: 전사는 그대로, 다른 직업은 주작선장과 같은 이미 줄에 있는 이름)
+  { id: 'cr_sinsu_cheong', kind: 'weapon', name: '청룡신검', look: { warrior: '청룡의검', rogue: '횃불', mage: '흑단화염장', poet: '흑단화염장', archer: '흑일멸화궁', lancer: '금홍비창', monk: '바람홍옥권갑', magus: '흑단화염장', celestial: '흑단화염장', dokkaebi: '바람홍옥퇴', reaper: '바람홍옥명도' }, base: Object.fromEntries(CLASSES.map(k => [k.id, [309106, '백사월도']])), dress: SINSU_DRESS.cheong, worn: CHEONG_WORN, pow: 13, opt: 'life', pic: 'name', picTop: "진'청룡신검",
     mats: { sinsu_cheong: 8, essence: 10, scroll: 2 }, gold: 30000, sinsu: true },
   // (공용 무기 2026-11-28: 연의 무기표 Items_Weapon에서 주작선장 503030은 Job 칸이 없는 공용 — 11직업 모두. 손의 그림은 연의
   // 주작선장(치장용) 309203: 전사 몸틀 8직업은 그대로, 격투가·궁사·무사는 같은 그림을 자세 이름별로 옮겨 듦(같은 들기 동작))
-  { id: 'cr_sinsu_jujak', kind: 'weapon', name: '주작선장', look: { warrior: '주작의검', rogue: '횃불', mage: '흑단화염장', poet: '흑단화염장', archer: '흑일멸화궁', lancer: '금홍비창', monk: '바람홍옥권갑', magus: '흑단화염장', celestial: '흑단화염장', dokkaebi: '바람홍옥퇴', reaper: '바람홍옥명도' }, /* (연 영웅 없는 빌드의 모양: 이미 줄에 있는 이름 — 저장된 자리가 밀리지 않게) */ base: Object.fromEntries(CLASSES.map(k => [k.id, [309203, '주작선장']])), /* 연's own 주작선장 look (코디 309203): the orb with the bird in it */ pow: 13, opt: 'mana', pic: 'name', picTop: "진'주작선장",
+  { id: 'cr_sinsu_jujak', kind: 'weapon', name: '주작선장', look: { warrior: '주작의검', rogue: '횃불', mage: '흑단화염장', poet: '흑단화염장', archer: '흑일멸화궁', lancer: '금홍비창', monk: '바람홍옥권갑', magus: '흑단화염장', celestial: '흑단화염장', dokkaebi: '바람홍옥퇴', reaper: '바람홍옥명도' }, /* (연 영웅 없는 빌드의 모양: 이미 줄에 있는 이름 — 저장된 자리가 밀리지 않게) */ base: Object.fromEntries(CLASSES.map(k => [k.id, [309203, '주작선장']])), /* 연's own 주작선장 look (코디 309203): the orb with the bird in it */
+    /* (2026-12-16 "주작은 지팡이처럼 계열 고유의 특징": 손의 그림은 원작 진'주작선장 — 금빛 새 날개에 싸인 붉은 구슬, 연의 것보다 크고 화려 —
+       직업마다 그 무기 동작에 (s_wp_jujak_<직업>, warperks.js JUJAK_WORN), 아이콘도 그 그림. 레이어가 없는 빌드는 위 연 그림) */
+    worn: JUJAK_WORN, picName: "진'주작선장", pow: 13, opt: 'mana', pic: 'name', picTop: "진'주작선장",
     mats: { sinsu_jujak: 8, ember: 20, scroll: 2 }, gold: 30000, sinsu: true },
   // 백호환령부: the original's mount, here a weapon that lives — the white tiger follows and pounces.
   { id: 'cr_sinsu_baekho', kind: 'cape', pet: true, name: '백호환령부', look: '얼음망토', pow: 13, opt: 'speed', pic: 'name',
@@ -513,8 +520,10 @@ export const CRAFTS = [
   // and the original's own wings on its back (wornBack, every class; the user's pick of the sheet).
   // (SINSU_DRESS.hyeonmu, the silver recolour of 얼음의경갑 7100492, stays for another look.)
   // (The look names: a build without 연's heroes.)
+  // (2026-12-16 "전장 각인 장비가 또 조잡해 보인다": 원작 진'현무불괴갑 한 벌 — 흰 갑주, 금 날개 — 을 연 영웅에(s_mp_pk_hyeonmu_armor,
+  //  tools/perk_look_assets.py, 모든 직업). 그 레이어가 없는 빌드는 아래 연 빛의 전사 의복과 날개(wornBack) 그대로)
   { id: 'cr_sinsu_hyeonmu', kind: 'armor', name: '현무불괴갑', pic: 'name', picTop: "진'현무불괴갑",
-    base: Object.fromEntries(CLASSES.map(k => [k.id, [803336, '빛의 전사 의복']])), wornBack: 's_hyeonmu',
+    base: Object.fromEntries(CLASSES.map(k => [k.id, [803336, '빛의 전사 의복']])), wornBack: 's_hyeonmu', worn: Object.fromEntries(CLASSES.map(k => [k.id, 's_mp_pk_hyeonmu_armor'])),
     look: { warrior: '비늘남자갑주', rogue: '황혼의갑주', mage: '용왕의용포', poet: '여명의치마', archer: '황혼의갑주', lancer: '감시자남자경갑', monk: '혈귀혼남자대련복', magus: '금고급현복', celestial: '파수꾼천의', dokkaebi: '혈귀혼귀의', reaper: '해태 흑의' }, pow: 14, opt: 'life',
     mats: { sinsu_hyeonmu: 8, scale: 20, scroll: 2 }, gold: 30000, sinsu: true },
 ];
@@ -718,7 +727,9 @@ export function weaponVisual(sp, dragonStep = 0, sinsu = null) {
   if (c.fromDragon) { const A = SAHYUNG_AURA.bulmyeol; return { tier: 4, color: A.color, mote: A.mote, ring2: st || A.mote }; }
   if (c.special && c.aura && SAHYUNG_AURA[c.aura]) { const A = SAHYUNG_AURA[c.aura]; return { tier: 3, color: A.color, mote: A.mote }; }
   if (c.sahyung && SH_COLOR[c.sahyung]) return { tier: c.sahyung === 'cheon2' ? 3 : 2, color: SH_COLOR[c.sahyung], mote: SH_COLOR[c.sahyung] };
-  if (c.sinsu && sp.kind === 'weapon') { const k = sp.id === 'cr_sinsu_cheong' ? 'cheong' : 'jujak'; return { tier: 2, color: hexRgb(SINSU_TINT[k]), mote: hexRgb(SINSU_TINT[k]) }; }
+  // 사신수 공용 무기 넷(청룡신검, 주작선장, 백호무신의창, 현무금봉): 발밑에 연 원본 이펙트 고리를 계열 빛으로 (콜라보 EGG_AURA와 같은 길 —
+  // 이펙트 하나를 발밑에 납작하게, 몸을 덮지 않음). 청룡 푸른 번개, 주작 불꽃, 백호 흰 칼바람, 현무 검푸른 기운.
+  if (sp.kind === 'weapon' && (c.sinsu || c.perk)) { const k = c.perk || (sp.id === 'cr_sinsu_cheong' ? 'cheong' : 'jujak'); if (SINSU_WEAPON_AURA[k]) return { tier: 2, ...SINSU_WEAPON_AURA[k] }; }
   // (서라벌 유령구미호: 1단은 여우불의 옅은 푸른빛, 2단 황금구미호는 금빛 — 무기 자체의 빛은 region.js SR_*_DRESS)
   if (sp.kind === 'weapon' && c.region === 'silla') return c.regionStep >= 2 ? { tier: 2, color: REGION_COLOR.silla, mote: '255,240,190' } : { tier: 1, color: '150,205,255' };
   if (sp.kind === 'weapon' && c.region) return { tier: c.regionStep >= 2 ? 2 : 1, color: REGION_COLOR[c.region], mote: REGION_COLOR[c.region] };
@@ -1418,6 +1429,13 @@ export const GYEOK_TIER = [{ at: 16.75, fxK: 1.7, area: 1, flash: true, lv: 3 },
   { at: 10, fxK: 1, area: 0 }, { at: 6, fxK: 0.85, area: 0 }, { at: -99, fxK: 0.7, area: 0 }];
 // The flash's colour by the family (the 용무기 its 사신수's when it took one, else gold-white).
 export const FAMILY_TINT = { dragon: '#fff2c0', taecho: '#ffcf5a', judge: '#c0201a', abyss: '#c0201a', cheong: '#3f9dff', jujak: '#ff6a2a', baekho: '#f4f4ff', hyeonmu: '#2ad0a0', heaven: '#fff6dc' };
+/** 사신수 공용 무기의 발밑 오라 (weaponVisual): fx 연 원본 이펙트, k 크기, tint css 칠 (egg.js EGG_AURA와 같은 꼴). */
+export const SINSU_WEAPON_AURA = {
+  cheong: { fx: 'k_a_thunder', k: 0.42, tint: 'hue-rotate(185deg) saturate(1.6) brightness(1.15)', color: '63,157,255', mote: '190,225,255' },
+  jujak: { fx: 'g_china', k: 1.05, tint: 'hue-rotate(-12deg) saturate(1.5)', color: '255,106,42', mote: '255,170,60' },
+  baekho: { fx: 'k_l_wind', k: 1.15, tint: 'grayscale(1) brightness(1.8)', color: '244,244,255', mote: '255,255,255' },
+  hyeonmu: { fx: 'o_w_heukaura', k: 0.5, tint: 'hue-rotate(150deg) saturate(1.4)', color: '42,208,160', mote: '120,240,200' },
+};
 export const SINSU_TINT = { cheong: '#3f9dff', jujak: '#ff6a2a', baekho: '#f4f4ff', hyeonmu: '#2ad0a0' };
 // 천상 각성 (선계 레이드's 선계의 기운): the 용무기 제십 in a light of 선계 — gold-white, as 태초's but cooler,
 // its strikes lit. A look only (no rank: the 제십 stays the top), HEAVEN_COST at the smith.

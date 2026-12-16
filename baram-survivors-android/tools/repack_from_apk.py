@@ -524,8 +524,10 @@ def ycape_add(gear, assets, man):
     끝판 갈래 무기 (2026-12-15, GEAR_DIR/yroute_add/: tools/route_weapon_assets.py): 같은 꼴 — layers.weapon["s_mp_rt_<갈래>_<직업 키>"]와 아이콘.
     영웅의 무기 줄 (2026-12-15, GEAR_DIR/yhero_wpn_add/: tools/route_weapon_assets.py --set=yw): 같은 꼴 — layers.weapon["s_mp_yw_<직업 키>_<단>"]와 아이콘.
     끝판 갈래 장비 (2026-12-16, GEAR_DIR/yroute_gear_add/: tools/route_gear_assets.py): 같은 꼴 — 투구·의상·망토 layers.helmet·armor·cape
-    ["s_mp_rt_<갈래>_<부위>"](hd 장도), 방패 layers.shield["s_mp_rt_<갈래>_shield"](방패 드는 넷)와 아이콘."""
-    for sub, what in (("ycape_add", "화려한 망토"), ("ymp_add", "명품의"), ("ysr_add", "서라벌 무기"), ("yin_add", "천축 무기"), ("yjh_add", "심연 무기"), ("yeg_add", "이스터에그 무기"), ("ychamp_add", "패자의 황금 한 벌"), ("yroute_add", "끝판 갈래 무기"), ("yhero_wpn_add", "영웅의 무기 줄"), ("yroute_gear_add", "끝판 갈래 장비")):
+    ["s_mp_rt_<갈래>_<부위>"](hd 장도), 방패 layers.shield["s_mp_rt_<갈래>_shield"](방패 드는 넷)와 아이콘.
+    전장 각인 장비·사신수 공용 무기 (2026-12-16, GEAR_DIR/yperk_look_add/: tools/perk_look_assets.py, GEAR_DIR/yperk_wpn_add/:
+    tools/seorabeol_weapon_assets.py --set=wp): 같은 꼴 — 투구·현무불괴갑 layers.helmet·armor, 무기 layers.weapon(s_wp_<계열>_<직업>)."""
+    for sub, what in (("ycape_add", "화려한 망토"), ("ymp_add", "명품의"), ("ysr_add", "서라벌 무기"), ("yin_add", "천축 무기"), ("yjh_add", "심연 무기"), ("yeg_add", "이스터에그 무기"), ("ychamp_add", "패자의 황금 한 벌"), ("yroute_add", "끝판 갈래 무기"), ("yhero_wpn_add", "영웅의 무기 줄"), ("yroute_gear_add", "끝판 갈래 장비"), ("yperk_look_add", "전장 각인 장비"), ("yperk_wpn_add", "사신수 공용 무기")):
         ca = os.path.join(gear, sub)
         if not os.path.isdir(ca):
             continue

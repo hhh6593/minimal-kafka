@@ -14,11 +14,11 @@
 //   set       the 사신수 of a 무신 piece (MUSIN_SET: 갑옷 and 기운 of one 신수 worn together)
 
 import { RAIDS } from './data.js';
-import { CLS_IDS as ALL, each } from './itemdefs.js';
+import { CLS_IDS as ALL, each, WEAPON_LOOK } from './itemdefs.js';
 import { MP_SET } from './myeongpum.js';
 import { CHAMP_SET } from './champgear.js';
 import { ROUTE_SET } from './routes.js';
-import { PERK_HELMS, PERK_HELM_COST } from './warperks.js';
+import { PERK_HELMS, PERK_HELM_COST, PERK_WEAPONS, PERK_WEAPON_COST } from './warperks.js';
 
 const SHIELDED = ['warrior', 'rogue', 'mage', 'poet'];
 // 연's per-class helmets of a set (its 투구 / 두건 / 모자 / 머리띠 … one per class's own headgear).
@@ -109,17 +109,31 @@ for (const [s, n] of Object.entries(MUSIN_SETS)) {
   ARMORY.push({ id: `cr_musin_armor_${s}`, group: G_MUSIN, kind: 'armor', set: s, legend: true, musin: true, noCoordi: true,
     name: `${n}무신의갑옷`, pic: 'name', picName: `${n}무신의갑옷(남)`, worn: Object.fromEntries(ALL.map(c => [c, `s_musin_armor_${s}`])),
     look: '황혼의갑주', pow: 14, opt: ARMOR_OPT[s], extra: ARMOR_EXTRA[s][0], proc: ARMOR_EXTRA[s][1], mats: { [`sinsu_${s}`]: 6, essence: 12, kalpa: 10, scroll: 2 }, gold: 25000, needs: SINSU_RAID[s] });
-  ARMORY.push({ id: `cr_musin_cape_${s}`, group: G_MUSIN, kind: 'cape', set: s, legend: true, musin: true, noCoordi: true,
-    name: `${n}무신의기운`, pic: 'name', worn: Object.fromEntries(ALL.map(c => [c, `s_musin_aura_${s}`])),
+  // (전장 각인 외형 2026-12-16: 주작의 기운은 연 코디 검붉은 주작 날개(9988244: 검붉은 불꽃 큰 날개)로 — 원작 주작무신의기운의 붉은 실타래가
+  //  흐릿해 주작 날개답지 않았다. 다른 장비가 쓰지 않는 그림, 아이콘도 그 연 그림. 연이 그 날개를 안 그린 무사·격투가 몸틀은 원래의 기운)
+  const wing = s === 'jujak';
+  ARMORY.push({ id: `cr_musin_cape_${s}`, group: G_MUSIN, kind: 'cape', set: s, legend: true, musin: true, noCoordi: !wing,
+    name: wing ? '주작무신의날개' : `${n}무신의기운`, ...(wing ? { base: each(9988244), worn: { lancer: 's_musin_aura_jujak', monk: 's_musin_aura_jujak' } } : { pic: 'name', worn: Object.fromEntries(ALL.map(c => [c, `s_musin_aura_${s}`])) }),
     look: '몰락자망토', pow: 14, opt: CAPE_OPT[s], extra: CAPE_EXTRA[s][0], proc: CAPE_EXTRA[s][1], mats: { [`sinsu_${s}`]: 4, kalpa: 15, scroll: 1 }, gold: 20000, needs: SINSU_RAID[s] });
 }
 
-// ---------------- 전장 각인 투구 (warperks.js PERK_HELMS): 계열마다 하나, 모든 직업. 연 원본 투구(코디 id)를 그대로 입고 그 그림이 아이콘.
+// ---------------- 전장 각인 투구 (warperks.js PERK_HELMS): 계열마다 하나, 모든 직업. 원작 스타일룸의 사신수 투구(item)를 연 영웅에
+// (레이어 s_mp_pk_<계열>_helm, tools/perk_look_assets.py), 아이콘은 그 아이템 그림. 레이어가 없는 빌드는 연 원본 투구(코디 id, base).
 // look: 모든 투구 줄에 이미 있는 이름이라 저장된 자리가 안 움직인다. 등급 14 (영웅), 성물 10개.
 for (const [s, h] of Object.entries(PERK_HELMS)) {
   const C = PERK_HELM_COST;
   ARMORY.push({ id: `cr_wp_helm_${s}`, group: G_PERK, kind: 'helmet', set: null, perk: s, legend: true, name: h.name, base: each(h.coordi), look: '북방의남자투구',
+    pic: 'name', gmIcon: true, noCoordi: true, picName: h.item, worn: Object.fromEntries(ALL.map(c => [c, `s_mp_pk_${s}_helm`])),
     pow: C.pow, opt: h.opt, extra: h.extra, proc: h.proc, mats: { [`sinsu_${s}`]: C.sinsu, kalpa: C.kalpa, scroll: C.scroll }, gold: C.gold, needs: SINSU_RAID[s] });
+}
+// ---------------- 전장 각인 무기 (warperks.js PERK_WEAPONS): 백호와 현무, 모든 직업이 같은 한 자루 (청룡신검·주작선장과 같은 공용 무기).
+// 원작 스타일룸 무기를 직업마다 그 무기 동작에 (레이어 s_wp_<계열>_<직업>, tools/seorabeol_weapon_assets.py --set=wp). 그 레이어가 없는
+// 빌드는 직업마다 이미 줄에 있는 무기 모양(WEAPON_LOOK). 등급 15.5 (현무불괴갑 15와 사신수 지존 15.9 사이), 성물 13개.
+for (const [s, w] of Object.entries(PERK_WEAPONS)) {
+  const C = PERK_WEAPON_COST;
+  ARMORY.push({ id: `cr_wp_weapon_${s}`, group: G_PERK, kind: 'weapon', set: null, perk: s, legend: true, name: w.name, look: WEAPON_LOOK,
+    pic: 'name', gmIcon: true, noCoordi: true, picName: w.item, worn: Object.fromEntries(ALL.map(c => [c, `s_wp_${s}_${c}`])),
+    pow: C.pow, opt: w.opt, mats: { [`sinsu_${s}`]: C.sinsu, kalpa: C.kalpa, scroll: C.scroll }, gold: C.gold, needs: SINSU_RAID[s] });
 }
 
 // 명품의 한 벌 (myeongpum.js MP_SET, 'mp_<직업>'): 같은 직업의 의상 + 등(궁사는 + 안대, 투구 자리) — 무신 세트와 같은 길로 읽힌다.

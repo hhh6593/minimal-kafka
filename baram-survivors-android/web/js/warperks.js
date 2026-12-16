@@ -48,12 +48,42 @@ for (const f of PERK_FAMS) {
   PERK_PIECE[`cr_musin_cape_${f}`] = f;
   PERK_PIECE[`cr_wp_helm_${f}`] = f;
 }
+// 계열 무기 (2026-12-16, 사용자 "무기는 없음?", "사신수 무기는 전 직업 공용이 맞다", "청룡은 검, 주작은 지팡이처럼 계열 고유의 특징"):
+//   계열마다 한 자루를 모든 직업이 들고, 계열마다 무기 종류가 다르다 (S/warplan/look/cand_weapon_type.png에서 고름):
+//   청룡 = 검 청룡신검(cr_sinsu_cheong, 이제 모든 직업: 푸른 물보라를 휘두름), 주작 = 지팡이 주작선장(cr_sinsu_jujak: 그림은 원작의
+//   진'주작선장 — 붉은 새 구슬, 연의 주작선장보다 화려), 백호 = 창 백호무신의창(흰 범 넋), 현무 = 둔기 현무금봉(원작 현사금봉: 검은 뱀 금 몽둥이).
+//   무기도 한 부위로 센다(위 SLOTS에 weapon, 세 부위까지): 부위 값은 다른 부위와 같은 PERK_FAMILY[f].piece.
+PERK_PIECE.cr_wp_weapon_baekho = 'baekho';
+PERK_PIECE.cr_wp_weapon_hyeonmu = 'hyeonmu';
+/** 새 무기 둘(armory.js가 대장장이 조합으로): 원작 스타일룸 무기(item) 한 자루를 직업마다 그 무기 동작에
+ *  (tools/seorabeol_weapon_assets.py --set=wp, 레이어 s_wp_<계열>_<직업>). 연에는 모든 직업이 드는 사신수 무기가 주작선장뿐이다. */
+export const PERK_WEAPONS = {
+  baekho: { name: '백호무신의창', item: '백호무신의창', opt: 'power' }, // 창: 흰 범 넋이 서린 창
+  hyeonmu: { name: '현무금봉', item: '현사금봉', opt: 'guard' }, // 둔기: 검은 뱀(현사) 금 몽둥이, 묵직하게 내려침
+};
+// (대장간 등급 14 이상 ×1.6·×1.5 전: 실제 성물 13, 겁화 19, 고문서 3, 45000전 — 청룡신검, 주작선장과 같은 성물 8)
+export const PERK_WEAPON_COST = { sinsu: 8, kalpa: 12, scroll: 2, gold: 30000, pow: 15.5 };
+const PERK_CLASSES = ['warrior', 'rogue', 'mage', 'poet', 'archer', 'lancer', 'monk', 'magus', 'celestial', 'dokkaebi', 'reaper'];
+/** 그림 만드는 도구(tools/seorabeol_weapon_assets.py --set=wp)가 읽는 표: 직업마다 [계열, 원작 무기, 레이어]. 청룡신검은 전사는 원래의
+ *  s_cheong(tools/sinsu_worn.py) 그대로라 빼고 다른 열 직업만. */
+const ART = { cheong: "청룡신검", jujak: "진'주작선장", ...Object.fromEntries(Object.entries(PERK_WEAPONS).map(([f, w]) => [f, w.item])) };
+export const PERK_WEAPON_ART = {
+  classes: PERK_CLASSES,
+  list: c => Object.entries(ART).filter(([f]) => !(f === 'cheong' && c === 'warrior'))
+    .map(([fam, item]) => ({ fam, item, name: item, icon: item, layer: `s_wp_${fam}_${c}` })),
+};
+/** 청룡신검·주작선장의 직업별 착용 레이어 (items.js cr_sinsu_cheong / cr_sinsu_jujak worn). */
+export const CHEONG_WORN = Object.fromEntries(PERK_CLASSES.map(c => [c, c === 'warrior' ? 's_cheong' : `s_wp_cheong_${c}`]));
+export const JUJAK_WORN = Object.fromEntries(PERK_CLASSES.map(c => [c, `s_wp_jujak_${c}`]));
 /** 새 투구 넷 (armory.js가 대장장이 조합으로): 연 원본 투구 그림(코디 id). 다른 장비가 쓰지 않는 그림만. */
+// (2026-12-16 사용자 "전장 각인 장비가 또 조잡해 보인다": 처음의 연 치장 투구(coordi)는 작고 평범해 14등급 곁에서 맨머리 같았다 — 이제 원작
+//  스타일룸의 사신수 투구(item)를 연 영웅에 (tools/perk_look_assets.py, tools/perk_look.json: 레이어 s_mp_pk_<계열>_helm). 아이콘도 그 그림.
+//  그 레이어가 없는 빌드는 처음의 연 투구(coordi) 그대로)
 export const PERK_HELMS = {
-  cheong: { name: '청룡비운투구', coordi: 309263, opt: 'speed', extra: 'crit', proc: 'killheal' }, // 파천투구(치장용): 푸른 비늘 투구
-  baekho: { name: '백호맹아투구', coordi: 309246, opt: 'life', extra: 'critdmg', proc: 'shock' }, // 늑대투구(치장용): 짐승 얼굴 투구
-  jujak: { name: '주작염익투구', coordi: 309267, opt: 'haste', extra: 'mana', proc: 'killheal' }, // 신장투구(치장용): 붉은 깃 투구
-  hyeonmu: { name: '현무철벽투구', coordi: 7101992, opt: 'guard', extra: 'floor', proc: 'shock' }, // 파수꾼투구(치장용): 검푸른 수문 투구
+  cheong: { name: '청룡비운투구', item: '바람청옥투구', coordi: 309263, opt: 'speed', extra: 'crit', proc: 'killheal' }, // 푸른 비늘에 금빛 뿔
+  baekho: { name: '백호맹아투구', item: '백호모자', coordi: 309246, opt: 'life', extra: 'critdmg', proc: 'shock' }, // 흰 범 머리와 흰 갈기
+  jujak: { name: '주작염익투구', item: '주작투구(남)', coordi: 309267, opt: 'haste', extra: 'mana', proc: 'killheal' }, // 불꽃 날개 깃 관
+  hyeonmu: { name: '현무철벽투구', item: '흑선투구', coordi: 7101992, opt: 'guard', extra: 'floor', proc: 'shock' }, // 검은 쇠 뿔 투구
 };
 // (대장간은 등급 14 이상 조합 재료를 ×1.6, 전을 ×1.5로 올린다: items.js CRAFT_COST.top. 그래서 실제로 성물 10, 겁화 16, 고문서 2, 27000전)
 export const PERK_HELM_COST = { sinsu: 6, kalpa: 10, scroll: 1, gold: 18000, pow: 14 };
