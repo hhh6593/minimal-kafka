@@ -949,8 +949,12 @@ export function attach(cv) {
   ctx = cv.getContext('2d', ok ? { alpha: true, willReadFrequently: true } : { alpha: false });
   ctx.__glAlpha = ok;
   resetState();
-  install();
-  bumpPrototypes();
+  // (프레임 끊김 점검 2026-12-16: 기본 그리기에서도 모든 그리기 호출과 fillStyle 등 상태 대입이 여기 감싼 함수를 거쳐 갔다 — 보스전
+  //  그리기 시간의 4분의 1. 불투명 2D 캔버스로 시작하면 이번 실행 동안 WebGL이 켜질 수 없으니(setWanted 'restart') 감싸지 않는다)
+  if (ok) {
+    install();
+    bumpPrototypes();
+  }
   glc.addEventListener('webglcontextlost', e => {
     e.preventDefault();
     lost = true;
@@ -959,6 +963,7 @@ export function attach(cv) {
   });
   glc.addEventListener('webglcontextrestored', () => {
     lost = false;
+    if (!ctx.__glAlpha) return; // (opaque 2D canvas: WebGL from the next start only, as setWanted)
     try { if (glInit() && want) show(true); } catch (e) { failed = 'restore ' + e.message; }
   });
   if (ok) show(true);

@@ -71,14 +71,23 @@ const ctx = GLR.attach(canvas);
 // field — names, numbers, shouts, war.js's — follows without each place knowing.
 const FONT_SMOOTH = '"Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 let textSmooth = false;
+// (프레임 끊김 점검 2026-12-16: 글자 그림(textPic)마다 ctx.font를 읽고, 이름·숫자마다 같은 글꼴을 다시 대입했다 — 캔버스는 대입마다
+//  글꼴을 새로 풀고, 읽을 때마다 글자열을 새로 만든다(보스전 그리기의 6%). 마지막에 대입한 값과 읽은 값을 기억해 같은 대입은
+//  건너뛰고 읽기는 기억한 값으로. save/restore는 캔버스처럼 쌓아 두고(xfFollow), 크기 바꿈에는 잊는다: fontLost)
+let fontSet = null, fontGot = null;
+const fontStack = [];
+const fontLost = () => { fontSet = fontGot = null; fontStack.length = 0; };
 (function fontFollow() {
   const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font');
   if (!d || !d.set) return;
   const memo = new Map(), pixel = /\bG(?:7|9|11)\b(?:\s*,\s*monospace)?/;
   Object.defineProperty(ctx, 'font', {
     configurable: true,
-    get() { return d.get.call(this); },
+    get() { return fontGot !== null ? fontGot : (fontGot = d.get.call(this)); },
     set(v) {
+      if (v === fontSet) return;
+      fontSet = v;
+      fontGot = null;
       if (textSmooth && typeof v === 'string') {
         let m = memo.get(v);
         if (m === undefined) { m = pixel.test(v) ? v.replace(pixel, FONT_SMOOTH) : v; if (memo.size < 400) memo.set(v, m); }
@@ -169,6 +178,7 @@ ctx.drawImage = function (im, a, b, c, d, e, f, g, h) {
 let xa = 1, xb = 0, xc = 0, xd = 1, xe = 0, xf = 0, cvW = 0, cvH = 0;
 const xfStack = [];
 function xfReset() {
+  fontLost(); // (a canvas given a size starts again: its font too)
   xa = xd = 1;
   xb = xc = xe = xf = 0;
   xfStack.length = 0;
@@ -191,6 +201,7 @@ function xfCheck(culled) {
   for (const k of ['save', 'restore', 'translate', 'scale', 'rotate', 'transform', 'setTransform', 'resetTransform']) raw[k] = ctx[k];
   ctx.save = function () {
     xfStack.push(xa, xb, xc, xd, xe, xf);
+    fontStack.push(fontSet, fontGot); // (the font as known, back with the restore: fontFollow)
     raw.save.call(this);
   };
   ctx.restore = function () {
@@ -199,6 +210,7 @@ function xfCheck(culled) {
       xf = xfStack.pop(); xe = xfStack.pop(); xd = xfStack.pop();
       xc = xfStack.pop(); xb = xfStack.pop(); xa = xfStack.pop();
     }
+    if (fontStack.length) { fontGot = fontStack.pop(); fontSet = fontStack.pop(); }
     raw.restore.call(this);
   };
   // (a call with a value not finite is let be by the canvas: so here too)
@@ -1309,10 +1321,30 @@ function resize() {
   //     before 2026-11-30: a phone fills a quarter of the pixels; the game crawled on a phone drawn at all of them, in 2026-11).
   // Before, 화면 확대 and a screen whose zd fell on a half step made Z uneven (1.25: every fourth pixel twice as wide, then
   // doubled by the screen's pixelated scaling).
+  ZOOM = zoomWant();
+  const high = gfxHigh(), fit = canvasFit(high);
+  // (검은 번쩍임 2026-12-16: 캔버스에 크기를 대입하면 같은 크기여도 그림이 지워진다. 크기가 그대로면 대입하지 않고, 바뀔 때는
+  //  render 첫머리에서만 바꿔 그 프레임이 곧바로 다시 그린다 — gfxWatch가 다 그린 프레임 끝에서 바꿔 빈(검은) 화면이 한 장 나갔다)
+  if (canvas.width !== fit.w || canvas.height !== fit.h) {
+    if (canvas.width !== fit.w) canvas.width = fit.w;
+    if (canvas.height !== fit.h) canvas.height = fit.h;
+    xfReset(); // (a canvas given a size starts again: its transform too)
+  } else ctx.setTransform(1, 0, 0, 1, 0, 0); // (the same size: its drawing kept, its transform back to none as a new one's)
+  const z = fit.z, q = fit.q; // (q: the screen's pixels per canvas pixel)
+  const ir = q >= 1 && (Math.abs(q - Math.round(q)) < 0.02 || !high) ? 'pixelated' : 'auto';
+  if (canvas.style.imageRendering !== ir) canvas.style.imageRendering = ir;
+  Z = z;
+  VW = canvas.width / Z;
+  VH = canvas.height / Z;
+  VW0 = VW * ZOOM;
+  VH0 = VH * ZOOM;
+  gfxAt = high;
+}
+/** The canvas's size and its Z for a 화질 (high), at the 화면 확대 now (ZOOM): what resize gives it. */
+function canvasFit(high) {
   const full = window.devicePixelRatio || 1;
   const zFull = Math.max(1, Math.round(canvas.clientHeight * full / (document.body.classList.contains('yeon') ? 600 : 470) * 2) / 2);
-  ZOOM = zoomWant();
-  const zd = zFull * ZOOM, high = gfxHigh();
+  const zd = zFull * ZOOM;
   let z;
   if (high) {
     z = Math.max(1, Math.round(zd));
@@ -1325,17 +1357,7 @@ function resize() {
     const room = (huntNow ? gfxWatch.huntLow : gfxWatch.townLow) ? 1.2 : 1.5;
     while (z > 1 && (z / zd) * (z / zd) > room) z--;
   } else z = Math.max(1, Math.floor(zd / full + 0.01));
-  canvas.width = Math.round(canvas.clientWidth * full * z / zd);
-  canvas.height = Math.round(canvas.clientHeight * full * z / zd);
-  const q = zd / z; // (the screen's pixels per canvas pixel)
-  canvas.style.imageRendering = q >= 1 && (Math.abs(q - Math.round(q)) < 0.02 || !high) ? 'pixelated' : 'auto';
-  xfReset(); // (a canvas given a size starts again: its transform too)
-  Z = z;
-  VW = canvas.width / Z;
-  VH = canvas.height / Z;
-  VW0 = VW * ZOOM;
-  VH0 = VH * ZOOM;
-  gfxAt = high;
+  return { z, q: zd / z, w: Math.round(canvas.clientWidth * full * z / zd), h: Math.round(canvas.clientHeight * full * z / zd) };
 }
 const GFX_NAMES = { high: '높음', mid: '보통' };
 let gfxAt = true; // (the 화질 the canvas was sized at)
@@ -1359,7 +1381,7 @@ function gfxWatch(now, dt) {
     if (W.ts >= 5) {
       W.tslow = W.ts / W.tn > 0.02 ? (W.tslow || 0) + 1 : 0;
       W.tn = W.ts = 0;
-      if (W.tslow >= 2) { W.townLow = true; resize(); }
+      if (W.tslow >= 2) { W.townLow = true; W.redo = true; } // (resized at the next frame's start: render)
     }
   }
   const live = G && G.t >= 3 && !G.paused && !G.choosing && !G.over && !document.hidden && dt > 0;
@@ -1370,7 +1392,7 @@ function gfxWatch(now, dt) {
     if (W.hs >= 5) {
       W.hslow = W.hs / W.hn > 0.02 ? (W.hslow || 0) + 1 : 0;
       W.hn = W.hs = 0;
-      if (W.hslow >= 2) { W.huntLow = true; W.n = W.sum = 0; resize(); return; }
+      if (W.hslow >= 2) { W.huntLow = true; W.redo = true; W.n = W.sum = 0; return; }
     }
   }
   if (W.check && (settings.gfx !== 'mid' || !settings.gfxAuto)) W.check = null; // (chosen in the menu meanwhile)
@@ -1404,10 +1426,8 @@ function gfxWatch(now, dt) {
   const prev = W.last || avg;
   W.last = avg;
   if (W.slow < 2) return;
-  const cw = canvas.width;
-  settings.gfx = 'mid';
-  resize();
-  if (canvas.width === cw) { delete settings.gfx; resize(); W.slow = -99; return; } // (보통 draws no fewer pixels here: kept)
+  if (canvasFit(false).w >= canvas.width) { W.slow = -99; return; } // (보통 draws no fewer pixels here: kept)
+  settings.gfx = 'mid'; // (drawn so from the next frame's start: render)
   settings.gfxAuto = true;
   W.check = { before: (prev + avg) / 2, after: [] };
   saveJson('bs_settings', settings);
@@ -31255,7 +31275,9 @@ function quakeNow() {
 }
 window.__quake = k => { quakeCd = -99; quake(k || 'ult'); return QUAKE; }; // test
 function render(now) {
-  if (gfxHigh() !== gfxAt) resize(); // (화질 changed: drawn so from this frame)
+  // (화질 changed, or gfxWatch's town or hunt back to the screen's size: drawn so from this frame — a canvas's size is set only
+  //  here, at a frame's start, never after its drawing: that showed the cleared canvas, a black frame)
+  if (gfxHigh() !== gfxAt || gfxWatch.redo) { gfxWatch.redo = false; resize(); }
   sweepBitmaps(now);
   heroLooksTick();
   ctx.imageSmoothingEnabled = false;
@@ -32844,7 +32866,7 @@ function syncSettings() {
   $('#opt-draw').textContent = '그리기 방식: ' + (settings.draw !== 'gl' ? '기본' : GLR.on ? 'WebGL' : 'WebGL (지금은 기본)');
   $('#opt-perf').textContent = '프레임 시간 표시: ' + (settings.perfShow ? '켬' : '끔');
   $('#opt-font').textContent = '글자: ' + (settings.textFont === 'smooth' ? '매끈' : '픽셀');
-  if (textSmooth !== (settings.textFont === 'smooth')) { textSmooth = settings.textFont === 'smooth'; textPicsClear(); }
+  if (textSmooth !== (settings.textFont === 'smooth')) { textSmooth = settings.textFont === 'smooth'; textPicsClear(); fontLost(); }
   if (!settings.perfShow && perfShow.el) { perfShow.el.remove(); perfShow.el = null; }
   $('#opt-zoom').textContent = '화면 확대: ' + ZOOM_NAMES[settings.zoom || 0];
   $('#opt-zoombig').textContent = '대규모 전투 화면 확대: ' + (settings.zoomBig === undefined || settings.zoomBig === null ? '위와 같이' : ZOOM_NAMES[settings.zoomBig]);
