@@ -1718,7 +1718,7 @@ function buildStages() {
       const face = boss.m && monsterById[boss.m.id] ? boss.m.id : (pool[pool.length - 1] || {}).id;
       const rec = chosenClass ? huntRec(s, chosenClass) : 0, ru = rec && huntUnder(pow, rec);
       const recTag = rec ? ` <small class="rec" style="color:${REC_TONE[ru.r >= 1 ? 'ok' : ru.r >= HUNT_REC.under[1][0] ? 'near' : 'low']}">권장 ${manText(rec)}</small>` : '';
-      b.innerHTML = `<img src="${monFace(face)}" alt=""><div><b>${s.name} <small>Lv ${s.lv}</small>${recTag}${open ? weekTag(s) : ''}</b>`
+      b.innerHTML = `<img src="${monFace(face)}" alt=""><div><b>${s.name} <small>${lvTag(s)}</small>${recTag}${open ? weekTag(s) : ''}</b>`
         + `<span class="st ${done ? 'done' : open ? 'open' : 'shut'}">${done ? '정복' : open ? '도전 가능' : '잠김'}${(perilSave().best[s.id] || 0) ? `, 위험도 ${ROMAN[perilSave().best[s.id]]}` : ''}</span>`
         + `<span>${open ? s.intro : lockReason(i)}</span></div>`;
       b.onclick = () => { pickedStage = s; buildStages(); };
@@ -1943,12 +1943,14 @@ function lootLine(id) {
   return parts.length ? `<div class="party loot" style="color:#5a3a10;font-size:11px">${parts.join(', ')}</div>` : '';
 }
 
+/** 사냥터의 레벨 꼬리표 (불편 점검 2026-12-16: 「Lv 백귀야행」, 「적정 Lv 사흉」처럼 레벨 자리에 땅 이름이 붙어 나왔다): 숫자면 Lv, 아니면 그 이름만. */
+const lvTag = (s, pre = '') => (typeof s.lv === 'number' || /^\d+$/.test(s.lv) ? `${pre}Lv ${s.lv}` : pre ? '' : s.lv);
 /** The picked ground's card beside the map or list, and the way in. */
 function stageInfo() {
   const s = pickedStage, i = STAGES.indexOf(s), open = unlocked(i);
   const { pool, boss } = stageMonsters(s);
   const show = [pool[0], pool[Math.floor(pool.length / 2)], pool[pool.length - 1]].filter((m, k, a) => m && a.indexOf(m) === k);
-  $('#stage-info').innerHTML = `<h3>${s.name}</h3><div class="lv">난이도 ${'★'.repeat(Math.min(5, 1 + Math.floor(i / 3)))}, 적정 Lv ${s.lv}</div>
+  $('#stage-info').innerHTML = `<h3>${s.name}</h3><div class="lv">난이도 ${'★'.repeat(Math.min(5, 1 + Math.floor(i / 3)))}${lvTag(s, ', 적정 ')}</div>
     ${recLine(s)}${(a => a ? `<div class="party wk"><b>이번 주의 땅: ${a.name}</b>, ${a.desc}${weekLands().done[s.id] ? ', 보물 상자 받음' : ', 이번 주 첫 정복에 보물 상자'}</div>` : '')(open && weekAffix(s))}${open ? wantedLine(s) : ''}${progress.cleared[s.id] ? Hunt.cardLine(s.id) : ''}<p>${s.intro}</p>
     <div class="mons">${show.map(m => `<img src="${monFace(m.id)}" alt="">`).join('')}</div>
     <div class="boss">${boss.m && monsterById[boss.m.id] ? `<img src="${monFace(boss.m.id)}" alt="">` : ''}<span>보스: <b>${boss.name}</b></span></div>${lootLine(s.id)}
@@ -5914,6 +5916,8 @@ function closeEquipWindow() {
 
 /** Android back / Esc: the top-most layer closes first. true when one did. */
 const BACK_LAYERS = [['#epop', closePiecePop], ['#promo-fx', () => $('#promo-fx').click()], ['#chatlog', () => $('#chatlog').remove()],
+  // (불편 점검 2026-12-16: 이름 짓기, 정파와 사파 고르기, 이야기 그림은 뒤로 가기에 닫히지 않아 앱이 꺼졌다) 「나중에」와 같게
+  ['#name-win', () => $('#nw-no').click()], ['#side-win', () => $('#sw-later').click()], ['#story-card', () => $('#story-card').click()],
   // (연출 전수 점검 2026-12-13: 무한장 창과 살펴보기 창이 뒤로 가기에 닫히지 않아 마을에서 뒤로 가기가 아무것도 안 했다)
   ['#mh-win', () => $('#mh-win-close').click()], ['#who-win', () => closeWho()], ['#coordi', () => $('#coordi-close').click()], ['#party-pick', () => $('#pp-close').click()],
   ['#forge', () => $('#forge-close').click()], ['#trade', () => $('#close-trade').click()], ['#codex', () => $('#close-codex').click()], ['#ycodex', () => $('#ycodex-close').click()], ['#town-pick', () => $('#town-pick-close').click()],
@@ -21648,12 +21652,14 @@ function openRoadmap() {
 }
 
 function openStory() {
-  const S = progress.story || {};
+  const S = progress.story || (progress.story = {});
+  // (불편 점검 2026-12-16: 이야기가 생기기 전에 정복한 땅의 장이 「???, 처음 정복하면 열립니다」로 잠겨 보였다) 이미 정복한 땅의 장은 열어 둔다
+  for (const c of STORY) if (!S[c.map] && STAGES.some(x => x.map === c.map && progress.cleared[x.id])) S[c.map] = 1;
   const { row, show } = listWin('바람의 이야기', `${STORY.filter(c => S[c.map]).length}/${STORY.length}장`);
   STORY.forEach((c, i) => {
     const region = (STAGES.find(x => x.map === c.map && !x.hidden) || {}).name || '';
     if (S[c.map]) row(`<b>${i + 1}장. ${c.title}</b><span>${c.text.join(' ')}</span>`, [['다시 보기', () => storyCard(c.map)]]);
-    else row(`<b>${i + 1}장. ???</b><span>${region ? `${region} 쪽 땅을 처음 정복하면 열립니다` : '아직 닿지 않은 땅'}</span>`, [], 'locked');
+    else row(`<b>${i + 1}장. ???</b><span>${REGION_NAME[c.map] || region ? `${REGION_NAME[c.map] || region}의 사냥터를 처음 정복하면 열립니다` : '아직 닿지 않은 땅'}</span>`, [], 'locked');
   });
   show();
 }
@@ -25788,7 +25794,7 @@ function openTrade(who) {
   const cls = chosenClass, box = $('#trade-rows');
   box.innerHTML = '';
   const only = INN_MEALS.find(m => m.id === who); // (푸줏간·국밥집: one meal of the inn's)
-  $('#trade-title').textContent = only ? `${(T && T.near && T.near.label) || '장터'} (${only.name})` : who === 'inn' ? '주막 (상차림, 패, 단련)' : '상인 (장비)';
+  $('#trade-title').textContent = only ? `${(T && T.near && T.near.label) || '장터'} (${only.name})` : who === 'inn' ? '주막 (상차림, 패, 단련)' : '상인 (장비, 재료)';
   $('#trade-gold').textContent = `소지금 ${won(progress.gold || 0)}`;
   const row = (name, desc, cost, done, buy) => {
     const r = document.createElement('div');
@@ -32842,6 +32848,7 @@ function togglePause(force) {
   $('#pause').classList.remove('opts');
   $('#pause-cap').textContent = '메뉴';
   $('#resume').textContent = '계속하기';
+  $('#quit').textContent = G.war && G.war.muhan && !G.war.over ? '로비로' : '마을로 가기'; // (무한장 싸움방: 나가면 로비)
   if (G.paused) syncSettings();
   return true;
 }
@@ -33703,10 +33710,16 @@ window.__appBack = () => {
     return true;
   }
   if (!$('#stages').hidden) {
-    showScreen('select');
+    // (불편 점검 2026-12-16: 마을에서 연 사냥터 목록이 뒤로 가기에 직업 선택으로 갔다) 그 화면의 「마을로」와 같게
+    $('#back-select').click();
     return true;
   }
-  if (!$('#select').hidden || !$('#over').hidden) {
+  // (불편 점검 2026-12-16: 사냥 결과 창에서 뒤로 가기를 누르면 마을을 건너뛰고 첫 화면으로 갔다) 결과 창은 그 「마을로」와 같게
+  if (!$('#over').hidden) {
+    $('#to-select').click();
+    return true;
+  }
+  if (!$('#select').hidden) {
     G = null;
     showScreen('title');
     return true;

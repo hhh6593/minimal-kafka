@@ -467,6 +467,8 @@ function injectUi() {
   #war-result .wr-hero { height: 96px; image-rendering: pixelated; flex: none; }
   #war-result .wr-flag { height: 84px; flex: none; }
   #war-result > * { flex: none; }
+  /* (불편 점검 2026-12-16: 결과 창이 화면 네다섯 장 길이라 「다시 출전」, 「마을로」가 맨 아래까지 내려야 보였다) 단추 줄은 창 아래에 붙여 둔다 */
+  #war-result > .row:last-child { position: sticky; bottom: -10px; margin: 6px -12px -10px; padding: 6px 0 10px; background: rgba(8,6,4,0.96); border-top: 1px solid #3a2c1c; z-index: 2; }
   #war-result .wr-sub { text-align: center; color: #efe3c2; font: 12px G11, sans-serif; margin: 2px 0; }
   #war-result .wr-medals { display: flex; justify-content: center; gap: 14px; margin: 4px 0; }
   #war-result .wr-medal { position: relative; width: 74px; height: 86px; text-align: center; color: #fff; font: 11px G11, sans-serif; }
@@ -540,6 +542,7 @@ function injectUi() {
   #war-sb-btn { font: 700 11px G11, monospace; padding: 2px 6px; color: #f4e2c0; background: #2a1606; border: 2px solid rgb(148,48,219); }
   #war-call-btn { font: 700 11px G11, monospace; padding: 2px 6px; color: #f4e2c0; background: #1a2a10; border: 2px solid rgb(88,168,60); }
   body:not(.war) #war-call-btn { display: none; }
+  body.muhan #war-call-btn { display: none; } /* (불편 점검 2026-12-16: 무한장 싸움방은 모두가 적이라 부를 아군이 없다) */
   .jaeng-cmd { box-sizing: border-box; min-width: 40px; font: 700 11px G11, monospace; padding: 2px 5px; color: #f4e2c0; background: #2a1030; border: 2px solid rgb(176,90,255); }
   .jaeng-cmd.cool { opacity: 0.45; }
   #jaeng-cmds { position: fixed; right: calc(env(safe-area-inset-right) + 4px); top: 34%; z-index: 30; display: grid; grid-template-columns: repeat(2, auto); gap: 3px; } /* (탈출 넷째 키: 2×2, 세로 넷은 현황에 겹침) */
@@ -686,7 +689,7 @@ export function openBoard() {
     <div class="wb-row">${roleBtns}</div>
     <div class="wb-info"><b>${ROLES[pickRole].name}</b>: ${ROLES[pickRole].desc}<br>역할 효과: ${ROLES[pickRole].bonus}</div>
     ${loadoutHtml(cls, pickRole)}
-    <div class="wb-row wb-actions"><button class="btn" id="wb-back">마을로</button><button class="btn" id="wb-guide" title="처음 하는 전장과 역할에서 단계별 안내를 띄웁니다. 전투 중 메뉴의 대항전 가이드 보기는 늘 쓸 수 있습니다">가이드: ${A.settings().warGuide !== false ? '켬' : '끔'}</button><button class="btn" id="wb-go"${w.locked ? ' disabled' : ''}>${w.jaeng && w.practice ? '연습 출전' : '출전'}</button></div>`;
+    <div class="wb-row wb-actions"><button class="btn" id="wb-back">마을로</button><button class="btn" id="wb-guide" title="처음 하는 전장과 역할에서 단계별 안내를 띄웁니다. 전투 중 메뉴의 대항전 안내 보기는 늘 쓸 수 있습니다">안내: ${A.settings().warGuide !== false ? '켬' : '끔'}</button><button class="btn" id="wb-go"${w.locked ? ' disabled' : ''}>${w.jaeng && w.practice ? '연습 출전' : '출전'}</button></div>`;
   box.querySelectorAll('[data-war]').forEach(b => { b.onclick = () => { pickWar = b.dataset.war; openBoard(); }; });
   box.querySelectorAll('[data-role]').forEach(b => { b.onclick = () => { pickRole = b.dataset.role; openBoard(); }; });
   box.querySelectorAll('[data-side]').forEach(b => { b.onclick = () => { pickSide = b.dataset.side; openBoard(); }; });

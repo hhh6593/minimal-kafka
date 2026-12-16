@@ -907,6 +907,9 @@
   #equip-toast .btn { min-width: 0; padding: 2px 10px; min-height: 28px; }
   #over-wear { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
   #over-wear:empty { display: none; }
+  /* (불편 점검 2026-12-16: 915x412에서 결과 창 단추가 두 줄로 넘쳐 「마을로」, 「다음 목표로」가 창을 내려야 보였다) 단추 줄은 한 줄로 창 아래에 붙여 둔다 */
+  #over-box > .row { position: sticky; bottom: -8px; margin: 0 -8px -8px; padding: 6px 6px 8px; gap: 4px; flex-wrap: nowrap; background: #d8b070; border-top: 2px solid #a0602a; }
+  #over-box > .row .btn { min-width: 0; flex: 0 1 auto; padding: 5px 9px; white-space: nowrap; }
   #over-wear .ow { min-width: 0; min-height: 34px; background: #e8b84a; text-align: left; } #over-wear .ow em { font-style: normal; color: #1a7a10; margin-left: 4px; }
   #party-line { display: flex; align-items: center; gap: 6px; justify-content: space-between; font: 11px G9, monospace; color: #f4e2b0; text-shadow: 1px 1px 0 #000; }
   #party-line .btn { min-width: 0; padding: 3px 8px; font-size: 11px; min-height: 30px; }
