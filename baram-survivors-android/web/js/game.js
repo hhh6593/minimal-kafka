@@ -18,6 +18,7 @@ import { EGG_SIG, EGG_COLLAB } from './items.js';
 import { EGG_LOOKS } from './egg.js'; // 콜라보 숨은 코디 // 이스터에그 무기 (egg.js)
 import { CAPES as CAPES_ALL } from './capes.js';
 import * as Social from './social.js'; // 함께 사는 세상 (2026-12-09): 천하 소식, 내 소식, 귓속말
+import * as GH from './guildhall.js'; // 문파관 (2026-12-16): 청운 문파의 터
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the town's, the companions' words
 import { initHunt } from './hunt.js';
 import { SKILL_WORTH } from './worth.js'; // 기술 값 (실측: tools/skill_worth.py)
@@ -19870,6 +19871,7 @@ function townWaysFix() {
     for (const [c, r] of f.shut || []) setTile(m, c, r, '#');
   }
   muhanWays(yt, setTile); // 무한장: its building in the hub's walk grid, its door and the lobby's way out
+  GH.ghWays(yt); // 문파관: 국내성의 문과 나가는 길
 }
 /** A town is open: 국내성 always; the others once so many hunting grounds are conquered (and the build has them). */
 function townOpen(id) {
@@ -21451,6 +21453,7 @@ function townFolkAll() {
     out.push({ id: 'grd' + i, name: g.name, label: g.name, x: g.x, y: g.y, area: g.area || td.hub, unit: g.unit, line: g.lines[i % g.lines.length], lines: g.lines, k: i, mute: true });
   });
   for (const n of muhanFolk(T.town, td)) out.push(n); // 무한장: 무두 by its door, 무천 and the 열쇠교환상 in the lobby
+  for (const n of GH.ghFolk(T.town, td)) out.push(n); // 문파관: 문주, 장로, 사범, 창고지기, 게시판
   folkClear(out, td);
   return (td.folkList = out);
 }
@@ -21512,6 +21515,7 @@ function goArea(area, x, y, fdy) {
   audio && audio.play('enter');
   if (area === MUHAN_HALL) { picWarm(townPics(area)); muhanArrive(); }
   muhanUi(); // (무한장 로비: the bar names it)
+  GH.ghArrive(area); // (문파관: 이름줄, 그림 미리)
 }
 
 /** The town bar's words: the place, then the hero's own name, side and class (4차 분석: 무한장을 다녀오면 「(전사)」만 남았다). */
@@ -21552,7 +21556,7 @@ function enterTown(cls, town, at) {
   T = { cls, town, x: sp[0], y: sp[1], fdx: 0, fdy: yt ? -1 : 1, moving: false,
     walkT: 0, near: null, area: hub };
   if (was) {
-    Object.assign(T, { area: was.area, x: was.x, y: was.y, fdx: was.fdx, fdy: was.fdy, warpLock: true, lookPool: was.lookPool, lookPools: was.lookPools, reactUsed: was.reactUsed });
+    Object.assign(T, { area: was.area, x: was.x, y: was.y, fdx: was.fdx, fdy: was.fdy, warpLock: true, lookPool: was.lookPool, lookPools: was.lookPools, reactUsed: was.reactUsed, gh: was.gh });
     picWarm(townPics(T.area));
   }
   T.folk = townFolk(T.area);
@@ -21702,6 +21706,7 @@ function townBlocked(x, y) {
     const tx = Math.floor(x / m.tile), ty = Math.floor((y - 2) / m.tile);
     if (tx < 0 || ty < 0 || tx >= m.cols || ty >= m.rows || m.walk[ty][tx] !== '.') return true;
     // 무한장 로비: its players stand in the way as the folk do
+    if (GH.ghBlocks(x, y)) return true; // (문파관의 문파원)
     if (T.area === MUHAN_HALL && T.mh && (T.mh.crowd.some(n => !n.moving && !n.fadeOut && Math.abs(n.x - x) < 14 && y > n.y - 14 && y < n.y + 6) || T.mh.ped.some(n => n.kind === 'hero' && Math.abs(n.x - x) < 14 && y > n.y - 14 && y < n.y + 6))) return true;
     // The guardian statue stands on its base: the hero walks up to it, not through it.
     if (T.area === townHub() && townPortals().some(pt => pt.art === 'statue' && Math.abs(pt.x - x) < 16 && y < pt.y - 12 && y > pt.y - 40)) return true;
@@ -21778,6 +21783,7 @@ function updateTown(dt) {
   updateWalkers(dt);
   lifeTick(dt);
   if (T.area === MUHAN_HALL) muhanLobbyTick(dt);
+  if (T.area === GH.GH_AREA) GH.ghTick(dt); // 문파관의 문파원
   updateCosPet(T, T, T.cls.id, dt, (TILE / 0.24) * (T.cls.speed / 70));
   townTiger(dt);
   townWallet();
@@ -22269,12 +22275,14 @@ function drawTown(now) {
   }
   if (yt) muhanBodies(bodies);
   if (T.area === MUHAN_HALL && T.mh) { for (const a of T.mh.crowd) bodies.push(a); for (const a of T.mh.ped) bodies.push(a); }
+  if (T.area === GH.GH_AREA) GH.ghBodies(bodies, camX, camY, VW, VH); // (문파관: 문파원과 키 큰 물체)
   bodies.sort((a, b) => a.y - b.y);
   // (국내성 다시: a big town's people off the screen are not drawn)
   const offX0 = camX - 90, offX1 = camX + VW + 90, offY0 = camY - 30, offY1 = camY + VH + 140;
   for (const b of bodies) {
     const bx = b.n ? b.n.x : b.x, by = b.n ? b.n.y : b.y;
     if (!b.hero && bx !== undefined && (bx < offX0 || bx > offX1 || by < offY0 || by > offY1)) continue;
+    if (b.ghDraw) { b.ghDraw(); continue; } // (문파관의 나무, 대문, 전각)
     if (b.walker) {
       drawTownWalker(b, now);
       continue;
@@ -24229,6 +24237,7 @@ function townErrand(id) {
   if (id === 'codex') return openCodex();
   if (id === 'towns') return openTownPick();
   if (id === 'side_hall') return sideHallWay();
+  if (id === 'guild') return GH.ghGo(); // 문파관
   if (id === 'raid') {
     mapTab = 'raid';
     // A raid picked, or the list would open on the map of the hardest hunting ground instead.
@@ -24270,6 +24279,7 @@ function talk() {
   else if (n.id === 'mudu' || n.id === 'mucheon') openMuhan(n.id); // 무한장
   else if (n.id === 'mhkey') openMhKey();
   else if (TOWN_SIDE_HALL[n.id]) sideHallTalk(n);
+  else if (GH.ghTalk(n)) return; // 문파관
   else if (MhS.mhsTalk(n.id)) return;
   else if (n.mute || n.id.startsWith('grd')) return; // (the guards, the palace guards, the beasts: no 말 걸기)
   else if (n.id.startsWith('amb')) townChat(n);
@@ -25577,7 +25587,7 @@ function nextGoal(cls, noClaim = false) {
   // 문파 기술 배우기 (게임성 분석 4차 #8): 공훈이 쌓여 배울 수 있는 기술이 있으면 (대항전 게시판의 문파 기술)
   { const sk = GUILD_SKILLS.find(x => guildCan(progress, x.id).ok);
     if (sk) { const g = progress.guild, lv = (g.sk[sk.id] || 0) + 1;
-      return { text: `문파 기술 배우기: 문파 공훈 ${g.gh}로 「${sk.name}」 ${lv}단계 (대항전 게시판)`, go: 'war' }; } }
+      return { text: `문파 기술 배우기: 문파 공훈 ${g.gh}로 「${sk.name}」 ${lv}단계 (문파관 장로)`, go: 'guild' }; } }
   // (게임성 분석 2026-12-09: 다음 목표를 전투력으로) 아직 정복 못 한 열린 깊은 땅 가운데 권장이 내 전투력의 1.05배 아래인 첫 곳
   const cp = combatPower(cls), recTxt = rec => `권장 ${manText(rec)} / 내 ${manText(cp)}`;
   const deepNext = STAGES.find((s, i) => recDeep(s) && !s.hidden && unlocked(i) && !progress.cleared[s.id] && huntRec(s, cls) <= cp * 1.05);
@@ -29246,6 +29256,7 @@ function whoAt(wx, wy) {
     for (const a of T.mh.crowd) if (a.kind === 'hero' && !a.gone) out.push(a);
     for (const a of T.mh.ped || []) if (a.kind === 'hero') out.push(a);
   }
+  out.push(...GH.ghPeople()); // (문파관의 문파원)
   let best = null, bd = 1e9;
   for (const a of out) {
     const dx = Math.abs(a.x - wx);
@@ -29418,6 +29429,7 @@ window.__whoList = () => {
   const out = [];
   if (T.area === townHub()) { for (const w of T.walkers || []) if (w.cls && !w.critter) out.push(w); for (const a of lifeActors()) if (a.kind === 'hero') out.push(a); }
   if (T.area === MUHAN_HALL && T.mh) { out.push(...T.mh.crowd.filter(a => a.kind === 'hero'), ...(T.mh.ped || []).filter(a => a.kind === 'hero')); }
+  out.push(...GH.ghPeople());
   return out;
 };
 // (test: n passers-by as the town makes them — 급 by lifeDraw, a look of its pool, whoInfo's kit — their 전투력 and 급; it clears the visit's look pools)
@@ -34135,6 +34147,12 @@ function socialAfterWar(W) {
     if (R && R.rows && !W.muhan) Social.socialAfter(W.raid ? 'raid' : W.grand ? 'grand' : W.jaeng ? 'jaeng' : 'war', R.rows, W.raid ? !!(G && G.cleared) : W.jaeng || W.grand ? R.place === 0 : R.win === 0, R.rank, W.teams && W.teams[1] && W.teams[1].name);
   } catch (e) { console.error(e); }
 }
+// 문파관 (guildhall.js): the town's pieces it builds on
+GH.ghInit({
+  M: () => M, T: () => T, progress: () => progress, say, audio: () => audio, pic, ctx, listWin, payReward, MATS, CLASSES, TIERS: AI_TIER_INFO.AI_TIERS,
+  lifeActor, lifeLook, lifeSay, lifeFace, lifeMove, lifeFlow, lifeWay, heroReactLine, errand: id => townErrand(id),
+  goTown, goArea, townExits, townOpenNear, townPics, picWarm, setBar: place => { if (T && T.cls) $('#town-name').textContent = townTitle(T.cls, T.town, place); },
+});
 window.__social = { news: Social.socialNews, state: Social.socialState, hero: Social.socialHero, after: Social.socialAfter, befriend: Social.befriend }; // (test)
 // ---------------------------------------------------------------- 사신수 문파대항전 (war.js)
 // The war lives in war.js; these are the hunt's own pieces it builds on (the hero, its spells,
