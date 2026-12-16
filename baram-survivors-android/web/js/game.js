@@ -1489,6 +1489,7 @@ function showScreen(name) {
   if (name === 'title') audio.bgm('title');
   if (name !== 'town' && name !== null && !['equip', 'trade'].includes(name)) $('#talk').hidden = true;
   if (name !== 'town') $('#who-win').hidden = true; // (살펴보기 goes with the town)
+  if (name !== 'town' && $('#tq-more')) { $('#tq-more').hidden = true; $('#tq-more-btn').classList.remove('on'); } // (더 보기도 마을을 떠나면 접는다)
   if (name !== null) $('#train').hidden = true; // 수련장's panel goes with the hunt view
   if (name === 'select' || name === 'stages') audio.bgm(audio.pickBgm('select') ? 'select' : 'title');
   if (name === 'select') buildSelect();
@@ -1745,7 +1746,7 @@ function buildStages() {
     // 대항전 (war.js): the guild wars from the raid list too.
     const wb = document.createElement('button');
     wb.className = 'raid';
-    wb.innerHTML = `${M.hud && M.hud.ui && M.hud.ui.includes('ui_img_sinsu_4') ? '<img src="assets/hud/ui_img_sinsu_4.png" alt="">' : ''}<div><b>사신수 문파대항전</b><span>청룡, 백호, 주작, 현무 진영의 25 대 25 문파전</span><span>역할을 골라 출전</span></div>`;
+    wb.innerHTML = `${M.hud && M.hud.ui && M.hud.ui.includes('ui_img_sinsu_4') ? '<img src="assets/hud/ui_img_sinsu_4.png" alt="">' : ''}<div><b>대항전 게시판</b><span>청룡, 백호, 주작, 현무 진영의 25 대 25 문파전과 쟁</span><span>역할을 골라 출전</span></div>`;
     wb.onclick = () => War.openBoard();
     map.append(wb);
     raidInfo(pickedStage);
@@ -21528,6 +21529,7 @@ function townTitle(cls, town, place = null) {
   return `${place || (TOWN_INFO[town] ? TOWN_INFO[town].name : '')} (${progress.heroName ? progress.heroName + ', ' : ''}${S ? S.name + ' ' : ''}${cls.name})`;
 }
 function enterTown(cls, town, at) {
+  sideMeritFix(); // (옛 저장: 승급 차수만큼의 공적, 한 번)
   saveNow(); // (진행 기록: 모아 둔 것을 여기서 쓴다)
   chosenClass = cls;
   town = town || settings.town || 'gungnae';
@@ -21803,7 +21805,7 @@ function updateTown(dt) {
   if ((near && near.id) !== (T.near && T.near.id)) {
     T.near = near;
     $('#talk').hidden = !near || !!near.mute; // (the guards and the beasts: a word as the hero passes, nothing to talk of)
-    if (near) $('#talk').textContent = near.id === 'board' || (near.id === 'clerk' && !townDef() && M.ui.ytown) ? '알림판 보기' : near.id === 'mhsstone' ? `${near.label} 보기` : `${near.label}에게 말 걸기`; // (비석에게 말 걸기는 어색: 보기)
+    if (near) $('#talk').textContent = near.id === 'board' || (near.id === 'clerk' && !townDef() && M.ui.ytown) ? '알림판 보기' : near.id === 'mhsstone' || near.id === 'gh_board' ? `${near.label} 보기` : `${near.label}에게 말 걸기`; // (비석에게 말 걸기는 어색: 보기)
     if (near && near.lines) { near.k = (near.k + 1) % near.lines.length; near.line = near.id.startsWith('grd') && Math.random() < 0.6 ? Ln.line('guard.idle', near) : near.lines[near.k]; }
     if (near && near.id === 'clerk' && townDef()) near.line = clerkLine();
   }
@@ -22148,7 +22150,8 @@ function townMinimapRect() {
   const cap = canvas.width * (big ? 0.42 : 0.17);
   if (a.mm[0] * k > cap) k = cap / a.mm[0];
   // (불편 점검 2026-12-16: 800x360에서 크게 지도의 아래 끝과 + - 나 작게 줄이 「말 걸기」 단추 밑에 깔렸다) 지도와 그 줄은 말 걸기 자리(아래에서 110px) 위까지
-  const room = canvas.height - 170 * d;
+  // (무한장 로비: 그 위의 명예 등급 단추와 의뢰 줄까지 비킨다, 아래에서 174px)
+  const room = canvas.height - (T && T.area === MUHAN_HALL && !$('#mh-lobby').hidden ? 234 : 170) * d;
   if (room > 60 * d && a.mm[1] * k > room) k = room / a.mm[1];
   const w = a.mm[0] * k, h = a.mm[1] * k;
   return { x: canvas.width - w - 10 * d, y: 34 * d, w, h, d };
@@ -24045,6 +24048,7 @@ globalThis.__sideHall = sideHall;
 function joinSide(c, k, after) {
   const cls = CLASSES.find(x => x.id === c), S = SIDES[k];
   (progress.side = progress.side || {})[c] = k;
+  sideMeritFloor(c);
   saveJson('bs_progress', progress);
   audio && audio.play('levelup');
   banner(`${cls.name}, ${S.name} 입문`);
@@ -24063,6 +24067,26 @@ function turnSide(c) {
   openSides.done = `${cls.name}${particle(cls.name, '이')} ${other.name}로 전향했습니다. 공적이 절반으로 줄었습니다`;
   audio && audio.play('chest');
   townSideName();
+}
+/** 승급 공적 (불편 점검 2026-12-16: 공적 제도 전에 9차까지 오른 직업이 본진에서 「무명소졸, 공적 0」으로 나왔다): 차수만큼의 공적을 바닥으로
+ *  (4차 20, 5차 40, 6차 60, 7차 100, 8차와 9차 150, 대협과 사도 고수까지. 장로와 맹주, 련주는 싸워서). 이미 그보다 많으면 그대로, 몇 번을 불러도 같다.
+ *  오른 계급의 칭호도 조용히 붙인다. */
+const SIDE_MERIT_FLOOR = [0, 0, 0, 0, 20, 40, 60, 100, 150, 150];
+function sideMeritFloor(c) {
+  if (!sideOf(c)) return false;
+  const f = SIDE_MERIT_FLOOR[Math.min(9, promoOf(c))] || 0;
+  if (sideMerit(c) >= f) return false;
+  (progress.sideMerit = progress.sideMerit || {})[c] = f;
+  const S = SIDES[sideOf(c)], r = sideRank(c);
+  progress.titles2 = progress.titles2 || [];
+  for (let i = 2; i <= r.i; i++) if (!progress.titles2.includes(S.ranks[i][0])) progress.titles2.push(S.ranks[i][0]);
+  return true;
+}
+function sideMeritFix() {
+  if (progress.sideMeritV) return;
+  progress.sideMeritV = 1;
+  for (const c of Object.keys(progress.side || {})) sideMeritFloor(c);
+  saveJson('bs_progress', progress);
 }
 /** 공적: the class's merit in its 정파 or 사파, and a 계급 when it climbs. */
 function sideGain(c, n, why) {
@@ -32853,7 +32877,9 @@ function togglePause(force) {
   $('#pause').classList.remove('opts');
   $('#pause-cap').textContent = '메뉴';
   $('#resume').textContent = '계속하기';
-  $('#quit').textContent = G.war && G.war.muhan && !G.war.over ? '로비로' : '마을로 가기'; // (무한장 싸움방: 나가면 로비)
+  delete $('#quit').dataset.armed;
+  // (무한장 싸움방: 나가면 로비. 콜로세움, 토너먼트, 챔피언전의 1:1은 나가면 기권이라 아래 줄의 기권 단추와 같은 이름, 같은 두 번 누르기)
+  $('#quit').textContent = G.war && G.war.muhan && !G.war.over ? (G.war.duel ? '기권' : '로비로') : '마을로 가기';
   if (G.paused) syncSettings();
   return true;
 }
@@ -33001,7 +33027,17 @@ function syncLastHunt() {
 $('#pause-btn').onclick = () => togglePause();
 $('#resume').onclick = () => (G ? togglePause(false) : townOpts(false));
 $('#town-opt').onclick = () => { audio && audio.play('click'); townOpts(true); };
+// 게임 끝내기 (앱에서만: MainActivity BaramApp.exit). 기록을 쓰고 닫는다.
+if (window.BaramApp) document.body.classList.add('app');
+$('#opt-exit').onclick = () => { saveNow(); try { window.BaramApp.exit(); } catch (e) { /* 브라우저 */ } };
 $('#quit').onclick = () => {
+  const q = $('#quit');
+  if (G && G.war && G.war.duel && !G.war.over && !q.dataset.armed) {
+    q.dataset.armed = '1'; q.textContent = '정말 기권';
+    setTimeout(() => { if (q.dataset.armed) { delete q.dataset.armed; q.textContent = '기권'; } }, 3000);
+    return;
+  }
+  delete q.dataset.armed;
   $('#pause').hidden = true;
   leaveHunt();
 };
@@ -33603,10 +33639,12 @@ function buildSounds() {
     const val = document.createElement('b');
     const show = () => {
       const v = audio.map[key];
-      val.textContent = Array.isArray(v) ? `${v[0]}~${v[v.length - 1]}` : v || '-';
+      // (불편 점검 2026-12-16: sfx_bat_hit_normal 같은 파일 이름이 그대로 보였다) 고른 적 없는 칸은 게임이 정해 둔 소리라 「기본」, 목록에서 고른 것은 그 이름이나 「소리 N」. 파일 이름은 풀이로
+      const no = x => options.indexOf(String(x).split('@')[0]), unit = music ? '곡' : '소리';
       const nm = !Array.isArray(v) && v && (M.audio.names || {})[String(v).split('@')[0]];
-      val.title = nm || '';
-      name.textContent = nm ? `${label}, ${nm}` : label;
+      val.textContent = !v || v === '-' ? '없음' : Array.isArray(v) || no(v) <= 0 ? '기본' : nm || `${unit} ${no(v)}`;
+      val.title = Array.isArray(v) ? v.join(', ') : v || '';
+      name.textContent = label;
     };
     const move = d => {
       const cur = audio.map[key];
@@ -33737,6 +33775,8 @@ window.__appBack = () => {
     selectBack();
     return true;
   }
+  // (불편 점검 2026-12-16: 마을에서 창이 없을 때 뒤로 가기는 곧장 「한 번 더 누르면 종료」였다) 설정을 열고, 끝내기는 그 창의 「게임 끝내기」로
+  if (!G && !$('#town').hidden) return townOpts(true);
   return false;
 };
 // For testing in a browser console.

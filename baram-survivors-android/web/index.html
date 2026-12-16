@@ -273,7 +273,7 @@
   .choice i u { text-decoration: none; margin-left: 4px; padding: 0 4px; color: #fff; }
   .choice span { display: block; font: 10px/1.4 G9, monospace; }
   #pause-box .row { margin-top: 6px; }
-  #pause.opts #quit, #pause.opts #war-guide-open { display: none; } /* 마을의 설정: 사냥 판의 단추는 빼고 */
+  #pause.opts #quit, #pause.opts #war-guide-open, #pause:not(.opts) #opt-exit, body:not(.app) #opt-exit { display: none; } /* 마을의 설정: 사냥 판의 단추는 빼고 */
   #sounds { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
       background: rgba(0, 0, 0, .6); }
   #sounds-box { width: min(96vw, 560px); max-height: 94vh; display: flex; flex-direction: column; padding: 0 8px 8px; }
@@ -1656,7 +1656,7 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
 <div id="pause" hidden>
   <div id="pause-box">
     <div class="caption" id="pause-cap">메뉴</div>
-    <div class="row"><button id="resume" class="btn">계속하기</button><button id="quit" class="btn">마을로 가기</button><button id="war-guide-open" class="btn" hidden>대항전 안내 보기</button></div>
+    <div class="row"><button id="resume" class="btn">계속하기</button><button id="quit" class="btn">마을로 가기</button><button id="war-guide-open" class="btn" hidden>대항전 안내 보기</button><button id="opt-exit" class="btn">게임 끝내기</button></div>
     <div class="row"><button id="open-equip" class="btn">장비</button><button id="open-sounds" class="btn">소리 설정</button><button id="open-tree" class="btn">기술 트리</button><button id="open-codex" class="btn">장비 도감</button><button id="open-titles" class="btn">칭호</button><button id="open-chatlog" class="btn">대화 기록</button></div>
     <div class="row">
       <button id="opt-bgm" class="btn"></button>

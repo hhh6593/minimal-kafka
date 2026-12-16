@@ -679,7 +679,7 @@ export function openBoard() {
     return `<button class="btn wb-role${id === pickRole ? ' on' : ''}" data-role="${id}" title="${r.desc}">${r.name}${fit ? '' : ' (비주력)'}</button>`;
   }).join('');
   const side = w.mode === 'siege' ? `<div class="wb-row"><button class="btn wb-side${pickSide === 'atk' ? ' on' : ''}" data-side="atk">공성 (성문을 부순다)</button><button class="btn wb-side${pickSide === 'def' ? ' on' : ''}" data-side="def">수성 (성문을 지킨다)</button></div>` : '';
-  box.innerHTML = `<h2>사신수 문파대항전과 쟁</h2>
+  box.innerHTML = `<h2>대항전 게시판</h2>
     ${leagueBoardHtml(pr)}
     ${guildBoardHtml(pr)}
     <div class="wb-cards">${cards}</div>

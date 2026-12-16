@@ -16,6 +16,7 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -259,6 +260,8 @@ public class MainActivity extends Activity {
         // Music outside the WebView, so it never takes the audio focus (see NativeMusic).
         if (music == null) music = new NativeMusic(START_URL);
         web.addJavascriptInterface(music, "BaramMusic");
+        // 「게임 끝내기」 in the town's 설정 (game.js #opt-exit): back in the town opens 설정 rather than leaving.
+        web.addJavascriptInterface(new AppBridge(), "BaramApp");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -369,8 +372,8 @@ public class MainActivity extends Activity {
             super.onBackPressed();
             return;
         }
-        // Back opens the game's menu or steps back through its screens; on the title, a
-        // second press within 1.5 seconds leaves the app.
+        // Back opens the game's menu or steps back through its screens (in the town, 설정 with its
+        // 게임 끝내기); on the title, a second press within 1.5 seconds leaves the app.
         web.evaluateJavascript("window.__appBack?__appBack():false", value -> {
             if ("true".equals(value)) return;
             long now = SystemClock.uptimeMillis();
@@ -381,6 +384,14 @@ public class MainActivity extends Activity {
             lastBack = now;
             Toast.makeText(this, "한 번 더 누르면 종료합니다", Toast.LENGTH_SHORT).show();
         });
+    }
+
+    /** The page's way out: 설정's 「게임 끝내기」 (the progress is saved by the page first). */
+    private final class AppBridge {
+        @JavascriptInterface
+        public void exit() {
+            runOnUiThread(MainActivity.this::finish);
+        }
     }
 
     /**
