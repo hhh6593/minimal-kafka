@@ -132,7 +132,10 @@ YEON_BASE = {
     'nanami': (802500, 'warrior'),    # 만두 치파오 중식도: 짧고 네모난 끝이 무딘 칼 (원작 둔도: 칼날 26cm 남짓, 끝이 평평한 직사각형, 흰 천에 검은 점)
     # (2026-12-11 사용자 "나나미 무기 아직도 너무길고 사각형 느낌이어야 하는데 너무 날카로워": 307123 안시도는 끝이 뾰족함;
     #  "짧고 가벼운 단검같은 포지션": 307128 현랑작두는 너무 넓고 무거움: 넓고 곧은 무딘 칼 (2026-12-11 사용자 "나나미것도": 환두대검은 끝이 뾰족하고 가늚; 흰 천에 땡땡이, 검은 손잡이)
-    'levi': (307188, 'warrior'),      # 현철흑도: 옆으로 쥔 곧은 칼, 오른손은 왼손 그림을 좌우로 뒤집어 (YEON_OFF, yeon_sheets)
+    # 쌍칼 (입체기동·이노스케): 오른손은 연의 짝 칼 현철백검, 왼손(방패 칸, YEON_OFF)은 현철흑도 — 연이 두 손에 따로 그린 그림이라
+    # 칸마다 두 칼이 제 손을 따라감 (2026-12-16 사용자 "외형이 여전히 쌍칼을 쓰는 이노스케 칼등은 모션이 이상하다": 오른손 칼을
+    # 왼손 그림을 발 x로 뒤집어 만들어서, 옆을 보면 칼 하나가 등 뒤로, 뒤를 보면 칼이 하나만, 치는 칸은 오른손과 따로 놀았음)
+    'levi': (307186, 'warrior'),      # 현철백검
     # 일본도 콜라보: 여귀검사의 도처럼 허리에 칼집을 차고 벨 때 뽑음 (2026-12-11 사용자 "착용모션이 이상한게 많아": 칼을 머리 위로 세워 듦)
     # (2026-12-11 사용자 "여귀검사 도는 귀칼이랑 하나도 안어울려": 신월태도 — 곧고 가는 일본도, 서기·걷기는 허리 칼집(wback))
     # (2026-12-11 사용자 "신월태도 검집이 싱크로율이 너무 낮는데": 그림자 검객의 영검 — 가는 검은 옻칠 칼집을 모든 방향에서 허리에 차고,
@@ -140,7 +143,7 @@ YEON_BASE = {
     'tanjiro': (802501, 'warrior'), 'zenitsu': (802501, 'warrior'), 'rengoku': (802501, 'warrior'),
     'shinobu': (802501, 'warrior'), 'zoro': (802501, 'warrior'),
     'yoriichi': (802501, 'warrior'), 'kokushibo': (802501, 'warrior'),  # (요리이치·코쿠시보도 같은 칼집과 먹물 소용돌이: 해의 불꽃 / 보랏빛 달)
-    'inosuke': (307188, 'warrior'),   # 쌍칼: 입체기동처럼 양손에 옆으로
+    'inosuke': (307186, 'warrior'),   # 쌍칼: 입체기동처럼 현철백검·현철흑도 짝
     'tessaiga': (309171, 'warrior'),  # 큰 송곳니 칼: 참월처럼 등에 비스듬히
     'sasuke': (7100061, 'warrior'),  # 이가닌자의 진검: 길고 곧은 닌자 칼 (쿠사나기; 손으로 찍은 도트는 게임 크기에서 막대처럼 뭉개져 연 그림에 원작 색으로, 2026-12-13 사용자 "이건 좀 너무하지")
     'sesshomaru': (309001, 'warrior'),  # 운의제일검: 가늘고 곧은 양날검에 십자 날밑 (투귀신: 희뿌연 칼날, 적갈색 손잡이; 원작 45화 장면 대조)
@@ -228,15 +231,60 @@ def shrink_at_hilt(a, cell, k):
 # '.'(안 그림) 칸을 비우는 바탕 무기
 HIDE_DOT = {802501}
 # 바탕 무기의 몸 뒤 칸을 쓰지 않는 것 (호박별단봉의 등에 멘 책)
-NO_WBACK = {'megumin'}
+NO_WBACK = {'megumin', 'levi', 'inosuke'}  # (쌍칼: 현철백검의 몸 뒤 칸은 휘두른 자국뿐 — HAND_ATK)
 # 왼손에 쥐는 짝 (방패 칸): 입체기동 쌍칼 ← 연의 짝 칼 현철백검·현철흑도 (2026-12-11 사용자 "쌍칼을 들려면 방패도 필요", "옆으로 들기")
 YEON_OFF = {
     'levi': (307188, 'warrior'),      # 현철흑도: 왼손에 옆으로 쥔 칼
     'inosuke': (307188, 'warrior'),
 }
-# 오른손 칼을 왼손 칼(YEON_OFF)을 좌우로 뒤집어 만드는 쌍칼 (옆을 보는 줄은 그대로: 한 손만 보임)
-YEON_MIRROR = {'levi', 'inosuke'}
-SIDE_ROWS = (1, 4, 7, 10)
+# 오른손 칼의 치는 줄(6~8)을 연 무사 몸틀의 제 검 그림(yhero2/warrior/weapon_<id>.png, 용마제일검)에서 (쌍칼):
+# 현철백검의 치는 칸은 칼이 영웅 키의 세 배 되는 휘두른 자국 속에 묻혀(칼 모양은 원본 곡도) 콜라보 칼을 그릴 자리가 없다 —
+# 무사의 검 칸에서 검은 테두리 안(칼과 손잡이, 자국은 빼고)만 떼어 발 자리를 맞춰 넣으면, 그 칸의 오른손 자리와 칼 방향이 연 그대로
+HAND_ATK = {'levi': '1110', 'inosuke': '1110'}
+HAND_ATK_ROWS = (6, 7, 8)
+
+
+def _outlined(t):
+    """연 칸 하나에서 검은 테두리로 둘린 덩이 (칼·손잡이; 테두리 없는 휘두른 자국은 빠짐) 중 가장 큰 것."""
+    from scipy import ndimage
+    al = t[..., 3] > 100
+    dark = al & (t[..., :3].astype(float).mean(-1) < 50)
+    reg = ndimage.binary_fill_holes(ndimage.binary_closing(dark, np.ones((2, 2)))) & al
+    lab, n = ndimage.label(reg, np.ones((3, 3)))
+    if not n:
+        return reg
+    return lab == 1 + int(np.argmax(ndimage.sum(reg, lab, range(1, n + 1))))
+
+
+def hand_atk(assets, key, a, cell, foot, side):
+    """a(현철백검 칸 묶음)의 HAND_ATK_ROWS 칸을 무사 검 그림의 같은 칸(테두리 안만, 발 자리 맞춤)으로 바꾸고, 그 줄의 side도
+    무사 몸틀의 칸 순서대로(몸보다 먼저 그리면 'b', 아니면 'f')."""
+    import json, os
+    from PIL import Image
+    H = json.load(open(os.path.join(assets, 'manifest.json'), encoding='utf-8'))['yhero2']['warrior']
+    src = np.array(Image.open(os.path.join(assets, 'yhero2', H['layers']['weapon'][HAND_ATK[key]]['file'])).convert('RGBA'))
+    (scw, sch), (sfx, sfy) = H['cell'], H['foot']
+    cw, ch = cell
+    dx, dy = foot[0] - sfx, foot[1] - sfy
+    a = a.copy()
+    side = [list(r) for r in side]
+    for an in H['anims'].values():
+        r = an['row']
+        if r not in HAND_ATK_ROWS:
+            continue
+        for c in range(an['n']):
+            t = src[r * sch:(r + 1) * sch, c * scw:(c + 1) * scw]
+            m = _outlined(t)
+            cellv = np.zeros((ch, cw, 4), np.uint8)
+            ys, xs = np.nonzero(m)
+            ny, nx = ys + dy, xs + dx
+            ok = (nx >= 0) & (ny >= 0) & (nx < cw) & (ny < ch)
+            cellv[ny[ok], nx[ok]] = t[ys[ok], xs[ok]]
+            a[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw] = cellv
+            z = an['z'][c]
+            if c < len(side[r]):
+                side[r][c] = 'b' if 'weapon' in z and 'body' in z and z.index('weapon') < z.index('body') else 'f'
+    return a, side
 
 
 def yeon_sheets(assets, key):
@@ -259,6 +307,8 @@ def yeon_sheets(assets, key):
         _, cols, cw, ch, fx, fy, side = ent
         a = np.array(Image.open(os.path.join(assets, 'yhero2', ent[0])).convert('RGBA'))
         meta = {'cols': cols, 'cell': [cw, ch], 'foot': [fx, fy], 'side': [list(r) for r in side]}
+        if kind == 'weapon' and key in HAND_ATK:
+            a, meta['side'] = hand_atk(assets, key, a, (cw, ch), (fx, fy), side)
         if iid in HIDE_DOT:
             # (연에서 '.' 칸은 그 층을 그리지 않음: 그림자 검객의 영검은 손 칸에도 칼집 그림이 남아 있어 칼집이 둘로 보였음)
             a = a.copy()
@@ -276,9 +326,6 @@ def yeon_sheets(assets, key):
             a = extend_hilt(a, (cw, ch), HILT_EXT[key])
         if key in YEON_SCALE and kind == 'weapon':
             a = shrink_at_hilt(a, (cw, ch), YEON_SCALE[key])
-        if kind == 'shield' and key in YEON_MIRROR:
-            out = [o for o in out if o[0] not in ('weapon', 'wback')]
-            out.append(('weapon', mirror_hand(a, (cw, ch), (fx, fy)), meta))
         out.append((kind, a, meta))
     return out
 
@@ -287,8 +334,8 @@ def yeon_sheets(assets, key):
 YEON_DECO = {
     'itachi': {'weapon': None, 'wback': None},
     'zangetsu': {'weapon': None, 'wback': None},
-    'levi': {'shield': None},
-    'inosuke': {'shield': None},
+    'levi': {'weapon': None, 'shield': None},  # (쌍칼: 오른손 현철백검(치는 줄은 HAND_ATK), 왼손 현철흑도 — 모든 칸에 원작 도트)
+    'inosuke': {'weapon': None, 'shield': None},
     'tessaiga': {'weapon': None, 'wback': None},
     'miroku': {'weapon': None, 'wback': None},  # (연에 고리 머리 석장이 없어 석장만 도트)
 }
@@ -300,11 +347,12 @@ KEEP_SHORT = {'itachi'}
 REST_DROP_HUE = {'miroku': (15, 75)}
 ROW_REF = {'sasuke', 'sesshomaru', 'miroku', 'cheongmyeong', 'jinwoo', 'dokja'}
 SIDEWAYS = {'levi': 0.25, 'inosuke': 0.3}
-# 옆으로 든 칼의 길이 (바탕 현철흑도 칼 길이의 몇 배)
+# 옆으로 든 칼의 길이 (SIDE_REF px의 몇 배; 칸의 바탕 칼이 그 줄에서 가장 긴 것보다 짧으면(손목을 돌려 짧아 보이는 칸) 0.7배까지 같이 줄임)
 SIDE_LEN = {'levi': 0.7, 'inosuke': 0.66}
-# 옆으로 들지 않고 바탕 칼의 휘두르는 방향을 따르는 줄 (바탕 몸틀 전사의 공격 줄)
-SIDE_SWING = (6, 7, 8)
-SIDE_SWEEP = (-55, -10, 30, 40)  # (그 줄 칸마다 칼끝의 기울기, 도: 음수는 위)
+SIDE_REF = 35.0
+# 바탕 칼의 방향(연 칸마다의 손목 각도)과 바깥 옆 방향을 섞는 비: 0이면 연 그대로, 클수록 옆으로 눕힘.
+# (2026-12-16: 예전엔 칸마다 옆으로 고정해 두 칼이 허리에 일자로 굳고, 치는 칸만 따로 쓸어내려 손과 따로 놀았음)
+SIDE_BLEND = 0.8
 # 옆으로 든 칼의 굵기 (도트 세로 배율: 입체기동 칼날은 길고 얇은 날, 이노스케는 톱니가 보일 만큼)
 SIDE_THIN = {'levi': 0.5, 'inosuke': 1.0}
 # 옆으로 든 칼에 쓰는 도트 (collab_px: 이노스케는 게임 크기에서 이 빠진 날이 보이게 따로 찍은 것)
@@ -386,7 +434,7 @@ def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56):
         # (걷기·서기 줄은 예전대로 모두 칼집 — 색으로 가르니 귀칼 칼집이 칼로 바뀌어 짧아짐, 2026-12-11 사용자)
         # (기준 길이: 칼집 줄은 묶음 전체에서 가장 긴 것 — 손잡이 끝 조각은 뺌; 칼 줄은 그 줄에서 가장 긴 것 — 휘두르는 동안 짧아 보이는 칸도 칼로)
         ref = Lmax if sheath or (key not in SHEATHED and key not in ROW_REF) else max(lens[r, cc] for cc in range(cols)) or 1.0
-        if (rows_on is not None and r not in rows_on) or lens[r, c] < (0.3 if key in ROW_REF else 0.55) * ref:
+        if (rows_on is not None and r not in rows_on) or lens[r, c] < (0.3 if key in ROW_REF or key in SIDEWAYS else 0.55) * ref:
             if key in KEEP_SHORT and sheath:
                 sub[pad:pad + ch, pad:pad + cw] = flat_sheath(rst)
             elif not sheath:
@@ -404,14 +452,16 @@ def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56):
             #  화면 아래쪽 끝이 자루 끝 — 쥔 손은 거기서 칼 쪽으로 조금, 새 칼은 그 손이 손잡이 가운데를 쥐게)
             if tip[1] > hilt[1]:
                 hilt, tip, d = tip, hilt, -d
+            # (눕힌 칼(치는 칸에서 앞으로 뻗은 칼 등)은 아래·위로 못 가름: 몸 가운데(발 x)에 가까운 끝이 쥔 손)
+            if abs(d[1]) < 0.6 and abs(tip[0] - anchor[0]) < abs(hilt[0] - anchor[0]):
+                hilt, tip, d = tip, hilt, -d
             grip = hilt + d * min(4.0, 0.2 * L)
-            nd = np.array([1.0 if d[0] >= 0 else -1.0, SIDEWAYS[key]])
+            # (2026-12-16 쌍칼 모션: 칼끝 방향은 연 칸의 칼 방향을 바깥 옆으로 SIDE_BLEND만큼 눕힌 것 — 손목이 도는 대로 칼도 돎.
+            #  칼이 거의 곧게 서 있으면 몸 가운데에서 쥔 손 쪽이 바깥)
+            sx = np.sign(d[0]) if abs(d[0]) > 0.25 else (np.sign(grip[0] - anchor[0]) or 1.0)
+            nd = d + SIDE_BLEND * np.array([sx, SIDEWAYS[key]])
             nd = nd / np.hypot(*nd)
-            if r in SIDE_SWING:
-                # (치는 칸: 옆으로 든 채 굳어 있으면 베는 동작이 안 보임 — 쥔 손은 그대로, 칼끝이 바깥 위에서 바깥 아래로 쓸어내림)
-                a_ = np.radians(SIDE_SWEEP[min(c, len(SIDE_SWEEP) - 1)])
-                nd = np.array([np.cos(a_) * (1.0 if d[0] >= 0 else -1.0), np.sin(a_)])
-            Ln = L * SIDE_LEN.get(key, 0.8)
+            Ln = SIDE_REF * SIDE_LEN.get(key, 0.8) * min(1.0, max(0.7, L / max(lens[r, cc] for cc in range(cols))))
             import collab_px
             sk = SIDE_SPRITE.get(key, key)
             hl = Ln * collab_px.GUARD[sk] / collab_px.sprite(sk).shape[1]
@@ -439,27 +489,6 @@ def deco_yeon(raw, key, cell, foot, rows_on=None, pad=10, hero_h=56):
         on = blade[..., 3] > 0
         sub[on] = blade[on]
     return out, (W2, H2), (foot[0] + pad, foot[1] + pad)
-
-
-def mirror_hand(a, cell, foot):
-    """왼손 그림을 발 x를 축으로 좌우로 뒤집어 오른손 그림으로 (앞·뒤를 보는 줄만; 옆을 보는 줄은 그대로).
-    칸 너비가 발 둘레로 고르지 않으면 넘치는 쪽은 잘림."""
-    cw, ch = cell
-    fx = foot[0]
-    out = a.copy()
-    rows = a.shape[0] // ch
-    for r in range(rows):
-        if r in SIDE_ROWS:
-            continue
-        for c in range(a.shape[1] // cw):
-            fr = a[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw]
-            m = np.zeros_like(fr)
-            for x in range(cw):
-                nx = 2 * fx - x
-                if 0 <= nx < cw:
-                    m[:, nx] = fr[:, x]
-            out[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw] = m
-    return out
 
 
 def rig_layout(a, cell, side, src_anims, dst_anims, cast_idle=True, back_rest=False):
