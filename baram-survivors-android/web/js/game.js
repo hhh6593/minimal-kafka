@@ -22039,9 +22039,22 @@ function mmBackDraw(T, bg, alpha = 0.9, g = ctx) {
   g.strokeRect(r.x - 2.5 * d, r.y - 2.5 * d, r.w + 5 * d, r.h + 5 * d);
   g.globalAlpha = alpha;
   g.imageSmoothingEnabled = true;
-  g.drawImage(bg, T.x0 * bs, T.y0 * bs, T.vw * bs, T.vh * bs, r.x, r.y, r.w, r.h);
+  // (렉 2026-12-16: 큰 맵의 작은 그림(1500 px)을 매번 창 크기로 줄여 그리던 것: 창 크기로 한 번 줄여 두고 그대로 찍는다. 같은 그림)
+  const w = Math.max(1, Math.round(r.w)), h = Math.max(1, Math.round(r.h)), key = `${T.x0}|${T.y0}|${T.vw}|${T.vh}|${w}|${h}`;
+  let f = mmFit.get(bg);
+  if (!f || f.key !== key) {
+    const c = f ? f.c : document.createElement('canvas');
+    c.width = w; c.height = h;
+    const cg = c.getContext('2d');
+    cg.imageSmoothingEnabled = true;
+    cg.drawImage(bg, T.x0 * bs, T.y0 * bs, T.vw * bs, T.vh * bs, 0, 0, w, h);
+    f = { c, key };
+    mmFit.set(bg, f);
+  }
+  g.drawImage(f.c, r.x, r.y, r.w, r.h);
   g.globalAlpha = 1;
 }
+const mmFit = new WeakMap();
 /**
  * A minimap's slow part (its back, its frame, the crowd's dots, the names) kept in a picture of its own and painted again only
  * when its key changes (the window on the map, the mode, the hero's tile …) or 1/8 s has gone: a frame draws that picture and,
@@ -29171,6 +29184,47 @@ function fxDrawnArea(id) {
   fxAreas.set(id, a);
   return a;
 }
+/**
+ * 대규모 전투 그리기 예산 (렉 2026-12-16, 청룡·백호·주작·현무 새 맵: 난전에 화면 안 인원이 옛 맵의 두 배, 프레임의 절반이 남의 효과 fxBlit):
+ * 영웅 자신의 것(f.mine: 영웅의 시전과 그 뒷단계가 낸 것, 몸에 붙은 follow), 보스 기믹(mech)은 그대로. 나머지(AI 기술, 전장 효과)는 이 프레임에
+ * 화면 밖이면 그리지 않고, 같은 칸의 같은 효과는 하나만, 영웅에서 먼 것부터 덜어 모두 WAR_FX.all개, 큰 것 WAR_FX.big개까지,
+ * 영웅에서 WAR_FX.far 넘게 먼 큰 AI 효과는 생략. 그 타격은 전처럼 그대로 맞는다(보이지 않을 뿐: AI 예산과 같은 원칙).
+ * 기기에 여유가 있으면(gfxRoom) 그만큼 더.
+ */
+const WAR_FX = { all: 16, big: 5, bigArea: 12000, far: 13 * TILE, heavy: 10, heavyK: 0.6, farHeavy: 9 * TILE };
+const warFxSet = new Set(), warFxSeen = new Set(), warFxCand = [], warFxNear = (a, b) => a._wd - b._wd;
+function warFxSkip(p, camX, camY) {
+  const skip = warFxSet, seen = warFxSeen, cand = warFxCand;
+  skip.clear(); seen.clear(); cand.length = 0;
+  const room = gfxRoom(), heavy = (frame.work || 0) > WAR_FX.heavy; // (프레임이 무거우면 더 줄인다: 먼 AI 것은 작은 것도)
+  for (const f of G.fxs) {
+    if (f.t < 0 || f.floor || f.mech || f.mine || f.heroFx || f.follow) continue;
+    const area = fxDrawnArea(f.id) * f.scale * f.scale, big = area > WAR_FX.bigArea;
+    let x = f.on ? f.on.x + f.x : f.x, y = f.on ? f.on.y + f.y : f.y;
+    if (!f.mv) {
+      const r = Math.sqrt(area) * 0.75 + TILE;
+      if (x + r < camX || x - r > camX + VW || y + r < camY || y - r > camY + VH) { skip.add(f); continue; }
+      const key = f.id + (Math.floor(x / TILE) * 4096 + Math.floor(y / TILE));
+      if (seen.has(key)) { skip.add(f); continue; }
+      seen.add(key);
+    }
+    const d = Math.hypot(x - p.x, y - p.y);
+    if (f.by && (big || heavy) && d > (heavy ? WAR_FX.farHeavy : WAR_FX.far)) { skip.add(f); continue; }
+    f._wd = f.by ? d : d * 0.5; f._wb = big;
+    cand.push(f);
+  }
+  const hk = heavy ? WAR_FX.heavyK : 1, all = Math.round(WAR_FX.all * room * hk), bigN = Math.round(WAR_FX.big * room * hk);
+  if (cand.length > Math.min(all, bigN)) {
+    cand.sort(warFxNear);
+    let n = 0, nb = 0;
+    for (const f of cand) {
+      if (n >= all || (f._wb && nb >= bigN)) { skip.add(f); continue; }
+      n++; if (f._wb) nb++;
+    }
+  }
+  return skip;
+}
+window.__warFxSkip = () => (G ? { fx: G.fxs.length, skip: warFxSet.size } : null); // test
 /** Starts an effect; returns how long it plays. */
 const FX_LEAD = { g_zodiac_turtle: 0.28, g_zodiac_dragon: 0.28, g_zodiac_phoenix: 0.28 };
 function addFx(id, x, y, o = {}) {
@@ -29229,7 +29283,7 @@ function addFx(id, x, y, o = {}) {
   // (o.until: only the first seconds of a picture, faded out over o.fadeOut — 해의 호흡의 용 머리: 연 k_l_firedragon은 뒤가 검은 연기라 앞의 불꽃 용 머리만)
   G.fxs.push({ uid: ++fxUid, id, x, y, t: skip - (o.delay || 0), life: o.until ? Math.min(life, skip + o.until) : life, fadeOut: o.fadeOut, scale: o.scale || 1, rot: o.rot || 0,
     follow: o.follow, anchor: o.anchor || 'center', big: area > 120000, mv: o.mv, flip: o.flip, tint: o.tint, skip, fadeIn: skip ? 0.2 : 0,
-    alpha: o.alpha, on: o.on, path: o.mv && o.path, mech: o.mech, solid: o.solid }); // (o.solid: 진하게 — drawFx; o.alpha: an AI fighter's picture, see-through: war.js aiAlpha)
+    alpha: o.alpha, on: o.on, path: o.mv && o.path, mech: o.mech, solid: o.solid, mine: !!(heroBusy && !SH && G.war && !G.war.raid) }); // (o.solid: 진하게 — drawFx; o.alpha: an AI fighter's picture, see-through: war.js aiAlpha)
   // (o.path: 투사체 성격 — the way a flying picture goes, flyAt)
   return life;
 }
@@ -31835,8 +31889,10 @@ function render(now) {
   const raidFxK = G.war && G.war.raid ? RAID_FX_K[raidFxMode()] : 1; // (레이드에서 내 기술 이펙트)
   const dimFx = clearNums();
   const fxBox = bossFxBox();
+  const fxSkip = G.war && !G.war.raid && !G.war.duel ? warFxSkip(p, camX, camY) : null;
   const drawOneFx = f => {
     if (f.t < 0 || f.floor) return;
+    if (fxSkip && fxSkip.has(f)) return;
     let x = f.follow ? p.x + f.x : f.on ? f.on.x + f.x : f.x, y = f.follow ? p.y + f.y : f.on ? f.on.y + f.y : f.y;
     let rot = f.rot;
     if (f.mv) {

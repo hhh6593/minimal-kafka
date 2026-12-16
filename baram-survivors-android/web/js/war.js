@@ -71,7 +71,7 @@ const squadsOf = mode => (bigOn(mode) ? BIG : SMALL)[mode];
 const FIELD_CP = cpScale(34500), FOE_HERO = 0.1, FOE_MIN = 0.98, FOE_MAX = 1.1;
 // (escort 1.35 → 1.2, 2026-11-28: the strong hero now falls — heroHurtK, heroHealK, the shorter blink — and the cart is
 // lost while it lies: 0 of 3 주작전 at 7.7만, balance runs.)
-const FOE_MODE = { capture: 10, escort: 8, commander: 5, nanjeon: 16, siege: 1, siege2: 16, bosspk: 1, grand: 8 }; // (maps2b: the five on 연's big fields, 13.4만 자동 won 4 of 4 at the old 1.1, 1.2, 0.25, balance runs; 난투 by its id; the board and the start's line say it: 상대 문파 전력 ×) // (장안성 4: 영웅이 판 가운데를 넘는 만큼 적 문파가 따라 세진다. 1.5에서 13.4만 자동이 6판 중 5판 1위)
+const FOE_MODE = { capture: 5, escort: 3, commander: 4, baekho: 7, nanjeon: 16, siege: 1, siege2: 22, bosspk: 1, grand: 12 }; // (maps2b: the five on 연's big fields, 13.4만 자동 won 4 of 4 at the old 1.1, 1.2, 0.25, balance runs; 난투 by its id; the board and the start's line say it: 상대 문파 전력 ×) // (장안성 4: 영웅이 판 가운데를 넘는 만큼 적 문파가 따라 세진다. 1.5에서 13.4만 자동이 6판 중 5판 1위)
 // The hero's 전투력 as the war reads it (test: window.__warHeroCp in its place, for the rank and 1:N runs).
 const heroCpNow = G => Math.max(1500, window.__warHeroCp || (A.combatPower ? A.combatPower(G.cls) : 3000));
 // (전투력 분포 2026-12-05: the field now follows the hero part of the way — FIELD below — so its worth is the hero's 전투력 over
@@ -132,7 +132,7 @@ export const WARS = {
     id: 'cheong', name: '청룡전', mode: 'capture', title: '거점 연결', mat: 'sinsu_cheong', sinsu: '청룡', art: 'ui_sinsu_castlebattle_04', pic: 'ui_img_sinsu_4',
     map: 'cheong_baekdu', m2: true,
     desc: '백두산 설원의 일곱 거점. 진영과 이어진 거점만 온전히 점수를 내고, 거점이 많을수록 초당 점수가 크게 뛴다. 먼저 900점이면 승리.',
-    more: '거점 하나 1점, 둘 2.5점, 셋 4.5점, 넷 7점 (초당). 진영과 끊긴 거점은 점수 절반에 더 쉽게 뺏긴다. 강둑에 설원 영수가 번갈아 나오고, 잡은 문파는 다음 점령이 두 배 빠르다. 막판에 크게 뒤지면 영수는 뒤진 쪽 둑에.',
+    more: '거점 하나 1점, 둘 2.5점, 셋 4.5점, 넷 7점 (초당). 진영과 끊긴 거점은 점수 절반에 더 쉽게 뺏긴다. 망루를 잡으면 30초 동안 끊긴 적 거점이 지도에 깜빡이고 2.6배 빨리 넘어온다. 강둑에 설원 영수가 번갈아 나오고, 잡은 문파는 다음 점령이 두 배 빠르다. 막판에 크게 뒤지면 영수는 뒤진 쪽 둑에.',
     time: 300, target: 900, spawns: MAPS2.cheong_baekdu.sides.map(x => x.spawn), cmds: MAPS2.cheong_baekdu.sides.map(x => x.cmd),
     flags: MAPS2.cheong_baekdu.flags.map(f => f.at), crates: m2At('cheong_baekdu', 'crate'), scouts: m2At('cheong_baekdu', 'scout'), mid: [48, 62],
   },
@@ -140,7 +140,7 @@ export const WARS = {
     id: 'baekho', name: '백호전', mode: 'commander', title: '대장 추적', mat: 'sinsu_baekho', sinsu: '백호', art: 'ui_sinsu_castlebattle_02', pic: 'ui_img_sinsu_1',
     map: 'baekho_castle', m2: true,
     desc: '백호성. 진영대장이 호위 넷을 데리고 은신처 세 곳을 돈다. 적 대장을 찾아 쓰러뜨리면 그 자리에서 승리.',
-    more: '대장은 평소 지도에 없다. 2분 30초부터 45초마다 8초, 체력 30% 아래면 늘 드러난다. 석상 단 봉화대를 잡으면 적 대장이 20초 드러난다. 호위가 둘 쓰러지면 대장이 다음 은신처로 옮긴다. 시간이 끝나면 처치 점수와 대장 체력으로 가른다.',
+    more: '대장은 평소 지도에 없다. 2분 30초부터 45초마다 8초, 체력 30% 아래면 늘 드러난다. 석상 단 봉화대를 잡으면 적 대장이 20초 드러난다. 호위가 둘 쓰러지면 대장이 다음 은신처로 옮긴다. 대장은 1초에 체력의 2.5%까지만 깎인다. 시간이 끝나면 처치 점수와 대장 체력으로 가른다.',
     time: 300, spawns: MAPS2.baekho_castle.sides.map(x => x.spawn), cmds: MAPS2.baekho_castle.sides.map(x => x.cmd), mid: [54, 55],
     crates: m2At('baekho_castle', 'crate'), scouts: m2At('baekho_castle', 'scout'),
   },
@@ -148,7 +148,7 @@ export const WARS = {
     id: 'jujak', name: '주작전', mode: 'escort', title: '수레 호위', mat: 'sinsu_jujak', sinsu: '주작', art: 'ui_sinsu_castlebattle_01', pic: 'ui_img_sinsu_3',
     map: 'jujak_road', m2: true,
     desc: '주작성 진입로. 불씨 수레를 다리 넷 너머 주작성 문까지 민다. 2분 30초씩 공수를 바꿔, 더 멀리 민 쪽이 이기고 같으면 더 빨리 민 쪽이 이긴다.',
-    more: '수레 둘레 3칸에 공격 측만 있으면 나아간다. 6초 동안 아무도 밀지 않으면 지난 관문까지 천천히 물러난다. 관문을 넘을 때마다 양쪽 부활 자리가 앞으로 옮겨진다. 옆 다리 일곱 곳은 수성의 매복 자리.',
+    more: '수레 둘레 3칸에 공격 측만 있으면 나아간다. 6초 동안 아무도 밀지 않으면 지난 관문까지 천천히 물러난다. 먼저 미는 쪽은 제비로 정한다. 관문을 넘을 때마다 양쪽 부활 자리가 앞으로 옮겨진다. 옆 다리 일곱 곳은 수성의 매복 자리.',
     time: 300, half: 150, path: m2Route('jujak_road'),
     spawnStart: MAPS2.jujak_road.roles.attack.spawn, spawnEnd: MAPS2.jujak_road.roles.defense.spawn, cmdStart: MAPS2.jujak_road.roles.attack.cmd, cmdEnd: MAPS2.jujak_road.roles.defense.cmd,
     crates: m2At('jujak_road', 'crate'), scouts: m2At('jujak_road', 'scout'),
@@ -167,7 +167,7 @@ export const WARS = {
     id: 'nanjeon', name: '백호 난투', mode: 'commander', title: '3분 난투', mat: 'sinsu_baekho', sinsu: '백호', art: 'ui_sinsu_castlebattle_02', pic: 'ui_img_sinsu_1', short: true,
     map: 'nanjeon_wae', m2: true,
     desc: '왜성 마당에서 10 대 10으로 3분. 처치 점수 70점을 먼저 따거나 적 진영대장을 쓰러뜨리면 승리. 싸울 곳이 점점 좁아진다.',
-    more: '30초부터 붉은 테 밖에 서 있으면 체력이 깎이고, 테는 갈수록 좁아지고 아파진다. 1분 50초부터 부활 자리가 마당 안쪽으로 옮겨진다. 양쪽 전각에 신단. 보상은 대항전의 0.6배, 리그 점수는 0.7배.',
+    more: '30초부터 붉은 테 밖에 서 있으면 체력이 깎이고, 테는 갈수록 좁아지고 아파진다. 1분 50초부터 부활 자리가 마당 안쪽으로 옮겨진다. 패왕의 표식은 30초부터. 진영대장은 1초에 체력의 2%까지만 깎인다. 양쪽 전각에 신단. 보상은 대항전의 0.6배, 리그 점수는 0.7배.',
     time: 180, squads: 2, kills: 70, spawns: MAPS2.nanjeon_wae.sides.map(x => x.spawn), cmds: MAPS2.nanjeon_wae.sides.map(x => x.cmd), mid: [31, 22],
     crates: m2At('nanjeon_wae', 'crate'), scouts: [],
   },
@@ -714,7 +714,7 @@ export function openBoard() {
     ${guildBoardHtml(pr)}
     <div class="wb-cards">${cards}</div>
     <div class="wb-info"><b>${w.name}: ${w.title}</b><br>${w.desc}<br>
-    ${w.more ? w.more + (w.m2 ? ' 혼자 들어가도 인원이 채워지고, 상대 문파 전력은 내 전투력에 맞춰진다.' : '') : `양 문파 ${w.short ? '10명씩, 3분, 보상은 대항전의 0.6배, 리그 점수는 0.7배' : '25명씩'}. 혼자 들어가도 인원이 채워지고, 양 진영 전력은 맞춰집니다.`}</div>
+    ${w.more ? w.more + (w.m2 ? ' 혼자 들어가도 인원이 채워지고, 상대 문파 전력은 내 전투력에 맞춰진다. 상대 문파도 집중, 총공격, 후퇴를 쓴다.' : '') : `양 문파 ${w.short ? '10명씩, 3분, 보상은 대항전의 0.6배, 리그 점수는 0.7배' : '25명씩'}. 혼자 들어가도 인원이 채워지고, 양 진영 전력은 맞춰집니다.`}</div>
     ${side}
     <div class="wb-row">${roleBtns}</div>
     <div class="wb-info"><b>${ROLES[pickRole].name}</b>: ${ROLES[pickRole].desc}<br>역할 효과: ${ROLES[pickRole].bonus}</div>
@@ -790,6 +790,8 @@ async function startWar(id, cls, role, opts = {}) {
   // The battlefield's pieces, before the field is shown (장안성: ours drawn now, its pieces about our camp first).
   const camp = def.grand ? (window.__grandCamp !== undefined ? window.__grandCamp : Math.floor(Math.random() * 4)) : -1;
   // (maps2b: the sides drawn by lot, W.flip; the field's pieces about our own camp first)
+  // (주작: 먼저 미는 쪽도 제비로. 늘 우리가 먼저 밀어, 거의 같은 거리면 뒤에 미는 쪽이 넘기며 이겼다)
+  if (def.m2 && def.mode === 'escort' && opts.side !== 'atk' && opts.side !== 'def') opts = { ...opts, side: Math.random() < 0.5 ? 'atk' : 'def' };
   const flip = def.m2 && MAPS2[def.map].sides ? (window.__warFlip !== undefined ? window.__warFlip : Math.random() < 0.5 ? 1 : 0) : 0;
   const loads = loadField(`ywar/${id}_`, map, seq, camp >= 0 ? JANGAN.camps[camp] : def.m2 ? m2StartAt(def, flip, opts.side) : null);
   // The fighters' looks (aiLooks), kept for the session: a later war's frames are made already (see warmLooks).
@@ -1084,15 +1086,17 @@ function setup() {
 // seen only at its times, by the 봉화대 or near; 주작 the cart over five 관문 that move the camps up; 현무 평양성's four gates, the
 // 수호석, the 봉인석 and the 현무 석상, the halves swapped; 난투 the ring closing on 왜성's court. What is shown is what counts.
 const M2 = {
+  cmdCap: { baekho: 0.025, nanjeon: 0.02 }, // (백호·난투 대장: 초당 최대 체력의 이만큼까지)
+  capIsoWatch: 2.6, // (청룡: 망루를 쥔 쪽이 끊긴 적 거점을 뺏는 빠르기)
   capIso: 1.6, capBoost: 2, beastFirst: 70, beastEvery: 80, beastWarn: 8, beastHp: 14, beastSec: 22, comebackGap: 150,
-  sight: 9, hideHpK: 3, exposeFrom: 150, exposeEvery: 45, exposeSec: 8, lowShow: 0.3, beaconSec: 4, beaconShow: 20, beaconCd: 40, dwell: [35, 55], escortsDown: 2,
+  sight: 9, hideHpK: 2, exposeFrom: 150, exposeEvery: 45, exposeSec: 8, lowShow: 0.3, beaconSec: 4, beaconShow: 20, beaconCd: 40, dwell: [35, 55], escortsDown: 2,
   cartBack: 6, cartBackV: 0.35,
   sgGate: 9, sgGateSec: 40, sgStone: 7, sgStoneSec: 20, sgSeal: 9, sgSealSec: 24, sgCore: 12, sgCoreSec: 30, gatePick: { N: 0.4, W: 0.2, E: 0.2, S: 0.2 },
 };
 function m2StartAt(def, flip, side) {
   const L = MAPS2[def.map];
   if (L.sides) return L.sides[flip].spawn;
-  return L.roles[def.mode === 'siege2' && side === 'def' ? 'defense' : 'attack'].spawn;
+  return L.roles[(def.mode === 'siege2' || def.mode === 'escort') && side === 'def' ? 'defense' : 'attack'].spawn;
 }
 /** layout for a maps2b field: the sides (by lot, W.flip), the mode's points from MAPS2. */
 function m2Layout(W) {
@@ -1125,7 +1129,7 @@ function m2Layout(W) {
     W.ring = { x: L.zones[0].at[0], y: L.zones[0].at[1], r: L.zones[0].r, dps: 0, i: 0, hurt: 0 };
     W.lateDone = false;
   } else if (W.mode === 'escort') {
-    W.attacker = 0;
+    W.attacker = W.side === 'def' ? 1 : 0;
     const pts = d.path.map(p => snap(W, p[0], p[1]));
     W.path = [pts[0].slice()];
     W.cps = [];
@@ -1143,7 +1147,6 @@ function m2CmdAt(W) {
   const L = W.L;
   if (L.sides) return [0, 1].map(t => L.sides[t ^ W.flip].cmd);
   const R = L.roles;
-  if (W.mode === 'escort') return [R.attack.cmd, R.defense.cmd];
   return W.attacker === 0 ? [R.attack.cmd, R.defense.cmd] : [R.defense.cmd, R.attack.cmd];
 }
 
@@ -1170,11 +1173,13 @@ function m2CapScore(W) {
   }
 }
 /** The turn's speed on a 거점 for the side pushing it: a cut off 거점 of the other's goes faster, and the 영수's gift doubles it. */
+/** 청룡: 망루(정찰 자리)를 쥐고 있는 동안 (scoutBuff). */
+const m2Watch = (W, t) => !!(W.scoutBuff && W.scoutBuff[t] > A.G().t);
 function m2CapK(W, f, push) {
   if (!W.links) return 1;
   const t = push > 0 ? 0 : 1;
   let k = 1;
-  if (f.owner === 1 - t && f.iso) k *= M2.capIso;
+  if (f.owner === 1 - t && f.iso) k *= m2Watch(W, t) ? M2.capIsoWatch : M2.capIso; // (망루를 쥔 쪽은 끊긴 적 거점을 더 빨리)
   if (W.capBoost[t]) k *= M2.capBoost;
   return k;
 }
@@ -1564,10 +1569,10 @@ function m2SiegePlan(W, team, set, squads) {
 // ------------------------------------------------ 패왕의 표식 (one): the field's best, the other side's blades on it
 // (maps2b 자동 균형: a 13.4만 hero left to follow its 대열 topped every board and carried its guild. Now whoever leads the whole
 //  field's board — kills and objective, the hero or an AI — wears the mark over its head from 1:00; every foe near goes for it.)
-const KING = { from: 60, every: 5, pull: 3, min: 40 };
+const KING = { from: 60, fromShort: 30, every: 5, pull: 3, min: 40 }; // (3분 난투는 30초부터)
 const kingVal = b => (b.stats ? b.stats.kills * 12 + b.stats.obj : 0);
 function kingTick(W) {
-  if (W.t < KING.from || W.t < (W.kingT || 0)) return;
+  if (W.t < (W.def.short ? KING.fromShort : KING.from) || W.t < (W.kingT || 0)) return;
   W.kingT = W.t + KING.every;
   let best = null, bv = KING.min;
   for (const b of W.bodies) if (b.cls && !b.cmdr && !b.troop && !b.dead && kingVal(b) > bv) { bv = kingVal(b); best = b; }
@@ -1686,6 +1691,7 @@ function drawM2Ground(G, W, ctx, ring) {
 }
 /** Minimap marks (drawWarMinimap): the 영수, the 봉화대, the objectives, the ring. */
 function m2Mini(W, ctx, dot, X, Y, ts, d) {
+  if (W.links && m2Watch(W, 0) && Math.floor(A.G().t * 3) % 2) for (const f of W.flags) if (f.owner === 1 && f.iso) dot(f.x, f.y, '#ffffff', 5);
   if (W.ring) {
     ctx.save(); ctx.strokeStyle = '#ff3a2a'; ctx.lineWidth = 1.5 * d;
     ctx.beginPath(); ctx.arc(X(W.ring.x), Y(W.ring.y), W.ring.r * ts, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
@@ -1697,7 +1703,7 @@ function m2Mini(W, ctx, dot, X, Y, ts, d) {
 }
 /** The HUD's objective line on a maps2b field. */
 function m2HudLine(W) {
-  if (W.links) return `, 초당 ${W.flagRate[0].toFixed(1)} : ${W.flagRate[1].toFixed(1)}${W.capBoost[0] ? ', 영수 기운' : ''} (목표 ${W.def.target}점)`;
+  if (W.links) return `, 초당 ${W.flagRate[0].toFixed(1)} : ${W.flagRate[1].toFixed(1)}${W.capBoost[0] ? ', 영수 기운' : ''}${m2Watch(W, 0) ? ', 망루' : ''} (목표 ${W.def.target}점)`;
   if (W.hide) return `, 처치 ${Math.floor(W.score[0])} : ${Math.floor(W.score[1])}, 적 대장 ${W.shown[1] ? '드러남' : '숨음'}`;
   if (W.ring) return `, 처치 ${Math.floor(W.score[0])} : ${Math.floor(W.score[1])} (목표 ${W.def.kills})${W.ring.dps > 0 ? `, 테 밖 초당 ${Math.round(W.ring.dps * 100)}%` : ''}`;
   if (W.sg) { const r = W.sg.res; return `, ${W.attacker === 0 ? '공성' : '수성'} ${W.round}국면, ${W.sg.stage}단계${r[1 - W.attacker] ? ` (상대 ${r[1 - W.attacker].stage}단계)` : ''}`; }
@@ -1915,7 +1921,7 @@ function flowTo(W, x, y, team) {
   const { cols, rows } = W.map, n = cols * rows;
   // (the field let go for room is filled again for this one: a new map-sized array a field was most of a march's garbage)
   let old = null;
-  if (W.flow.size > 96) { const k0 = W.flow.keys().next().value; old = W.flow.get(k0); W.flow.delete(k0); }
+  if (W.flow.size > 160) { const k0 = W.flow.keys().next().value; old = W.flow.get(k0); W.flow.delete(k0); }
   f = old && old.length === n ? old.fill(-1) : new Int16Array(n).fill(-1);
   // (성능 점검 2026-11-28: open() inlined and the four ways unrolled, in DIR4's order, the queue kept — the same field;
   // a siege's fields were a twentieth of its frame)
@@ -1946,6 +1952,47 @@ function flowTo(W, x, y, team) {
   W.flow.set(key, f);
   return f;
 }
+/**
+ * 렉 2026-12-16 (새 맵은 칸 수가 옛 맵의 두세 배라 길 한 장이 그만큼 비쌌다: 쫓는 상대가 한 칸 움직일 때마다 온 맵을 다시 훑었다):
+ * 가까운 목적지(FLOW_NEAR.r칸 안)까지의 길은 그 둘레 네모 안에서만 훑는다. 같은 규칙(성문, 쪽문, 봉인)으로, 네모 안에서
+ * 닿지 않으면 null (온 맵 길 flowTo로). { x0, y0, w, h, f }: f[(y - y0) * w + (x - x0)], 밖은 -1.
+ */
+const FLOW_NEAR = { r: 12 };
+let flowQL = new Int32Array(0);
+function flowNear(W, x, y, team) {
+  if (W.portalRev) return null;
+  const key = 'L' + x + ',' + y + ',' + (W.gate && (!W.gateDown || W.postern) ? (team === W.gate.team ? 'g' : 'n') + (W.gateDown ? 'd' : '') : '') + (W.gateCell ? W.gateKey + 't' + team : '');
+  let L = W.flow.get(key);
+  if (L) { W.flow.delete(key); W.flow.set(key, L); return L; }
+  const { cols, rows } = W.map, R = FLOW_NEAR.r;
+  const x0 = Math.max(0, x - R), y0 = Math.max(0, y - R), x1 = Math.min(cols - 1, x + R), y1 = Math.min(rows - 1, y + R), w = x1 - x0 + 1, h = y1 - y0 + 1, n = w * h;
+  if (W.flow.size > 160) W.flow.delete(W.flow.keys().next().value);
+  const f = new Int16Array(n).fill(-1);
+  if (flowQL.length < n) flowQL = new Int32Array(n);
+  const q = flowQL, walk = W.map.walk, post = W.postern, g = W.gate, shut = !!(g && !W.gateDown), mine = !!(g && team === g.team), gc = W.gateCell, sp = W.sealPass, tb = team >= 0 ? 1 << team : 0;
+  const pass = (nx, ny) => {
+    const ni = ny * cols + nx;
+    if (post && post.has(ni)) return mine;
+    if (!walk[ni]) return false;
+    if (gc && gc[ni] && !(sp && sp[gc[ni] - 1] & tb)) return false;
+    return !(shut && nx >= g.x0 && nx <= g.x1 && ny >= g.y0 && ny <= g.y1);
+  };
+  if (!open(W, x, y, team)) return null;
+  let hd = 0, t = 0;
+  f[(y - y0) * w + (x - x0)] = 0;
+  q[t++] = (y - y0) * w + (x - x0);
+  while (hd < t) {
+    const c = q[hd++], lx = c % w, ly = (c - lx) / w, dv = f[c] + 1, cx = lx + x0, cy = ly + y0;
+    if (ly + 1 < h && f[c + w] < 0 && pass(cx, cy + 1)) { f[c + w] = dv; q[t++] = c + w; }
+    if (lx > 0 && f[c - 1] < 0 && pass(cx - 1, cy)) { f[c - 1] = dv; q[t++] = c - 1; }
+    if (lx + 1 < w && f[c + 1] < 0 && pass(cx + 1, cy)) { f[c + 1] = dv; q[t++] = c + 1; }
+    if (ly > 0 && f[c - w] < 0 && pass(cx, cy - 1)) { f[c - w] = dv; q[t++] = c - w; }
+  }
+  L = { x0, y0, w, h, f };
+  W.flow.set(key, L);
+  return L;
+}
+const flowAt = (L, x, y) => (x < L.x0 || y < L.y0 || x >= L.x0 + L.w || y >= L.y0 + L.h ? -1 : L.f[(y - L.y0) * L.w + (x - L.x0)]);
 
 function pathCells(W, a, b) {
   const f = flowTo(W, b[0], b[1], -1), cols = W.map.cols, out = [a.slice()];
@@ -2443,6 +2490,14 @@ function walk(W, b) {
     // (a far destination by a shared point on a 3-tile grid: a crowd marching to forty spots made forty fields a second;
     // within 9 tiles on a 2-tile grid — a chase's target moves a tile and its chasers' fields were all made again; the last
     // 4 tiles to the very tile, and to it too where the shared point is not reached from here or reached already)
+    // (렉: within FLOW_NEAR.r - 2 tiles, to the very tile by a field of the square round it, flowNear; else as before)
+    const L = near <= FLOW_NEAR.r - 2 ? flowNear(W, dx0, dy0, b.team) : null;
+    const lh = L ? flowAt(L, b.tx, b.ty) : -1;
+    if (lh > 0) {
+      opts = [];
+      for (const [dx, dy] of DIR4) { const v = flowAt(L, b.tx + dx, b.ty + dy); if (v >= 0 && v < lh) opts.push([dx, dy, v]); }
+      opts.sort((a, c) => a[2] - c[2]);
+    } else {
     const g = near > 9 ? 3 : near > 4 ? 2 : 0;
     const [fx0, fy0] = g ? snap(W, Math.round(dx0 / g) * g, Math.round(dy0 / g) * g) : [dx0, dy0];
     let f = flowTo(W, fx0, fy0, b.team);
@@ -2465,6 +2520,7 @@ function walk(W, b) {
       if (v >= 0 && (here < 0 || v < here)) opts.push([dx, dy, v]);
     }
     opts.sort((a, c) => a[2] - c[2]);
+    }
   }
   const dur = 0.25 * 70 / b.speed * (b.slow > 0 ? 1.6 : 1) * (surging(W, b) ? 1 / TACTICS.surge.speed : 1) * (b.carry && b.role !== 'support' ? 1.25 : 1) * (b.relic ? 1 / GRAND.carrySlow : 1) * (W.grand && W.jg ? 1 / fxK(W, b.team, 'stable', 'move') : 1) * (b.cmdr ? 1.3 : 1) / (1 + (W.sbuff ? shrineOn(W, b.team, 'speed') : 0));
   const safe = (W.raid || W.jaeng) && W.danger.size && !W.danger.has(dk(b.tx, b.ty));
@@ -2512,7 +2568,8 @@ let rnF = new Int16Array(0), rnQ = new Int32Array(0);
 function reachNear(W, b, x, y) {
   // (kept for the body while its destination and the gate stand as they were: no new field a step)
   x = clamp(Math.round(x), 0, W.map.cols - 1); y = clamp(Math.round(y), 0, W.map.rows - 1);
-  const key = x + ',' + y + ',' + (W.gateDown ? 1 : 0);
+  // (렉: by a 3-tile cell of the destination — a chased foe behind a wall moved a tile and the whole field was searched again)
+  const key = Math.floor(x / 3) + ',' + Math.floor(y / 3) + ',' + (W.gateDown ? 1 : 0) + (W.gateCell ? W.gateKey : '');
   if (b.rnKey === key) return b.rnAt;
   // (성능 점검 2026-11-28: the field and the queue kept between calls — two new arrays of the map's size for every body
   // whose destination moved were most of a siege's garbage — the field filled afresh each time, the same search)
@@ -3089,7 +3146,7 @@ function think(W, b) {
   // Taunted: the taunter is the target for a while.
   if (b.taunt && b.taunt.until > G.t && alive(b.taunt.by)) b.target = b.taunt.by;
   // 전술 후퇴: falling back with the hero's call.
-  if (b.team === 0 && tacThink(W, b)) return;
+  if ((b.team === 0 || (b.team === 1 && W.ftac)) && tacThink(W, b)) return;
   // The timid: tucked behind a wall or in a corner while the odds are bad (hideThink).
   if (hideThink(W, b, order)) return;
   // Low: back to a healer or the camp; back in once mended.
@@ -3996,7 +4053,7 @@ function hit(W, src, t, dmg) {
   // (주작의 기운: the hero's aura on its side's AI; not in 장안성, where no guild has a hidden lift)
   else if (src.team === 0 && !src.hero && A.auraK) dmg *= A.auraK(src); // 주작의 기운 (game.js auraK): the hero's aura on its side
   if (W.cmds && W.cmds.cur && !W.raid && !W.jaeng) dmg *= commandK(W, src, t);
-  if (W.tac && !W.raid) dmg *= tacK(W, src, t); // (전술: 집중 · 총공격 · 후퇴)
+  if ((W.tac || W.ftac) && !W.raid) dmg *= tacK(W, src, t); // (전술: 집중 · 총공격 · 후퇴; 상대 문파 지휘 W.ftac)
   if (W.sbuff && !W.raid) dmg *= shrineK(W, src, t); // (신단 · 역전의 기세)
   if (src.starLean) dmg *= 1 + src.starLean;
   if (src.sideK) { ougiFillAI(W, src); if (src.ougiT > G.t) dmg *= SIDE_OUGI[src.sideK].dmg; } // (진영 오의: AI)
@@ -4080,6 +4137,14 @@ function hit(W, src, t, dmg) {
     num(W, t, dmg, false);
     if (t.hp <= 0) gateBreak(W, src, t);
     return;
+  }
+  // (maps2b 백호·난투: 진영대장은 1초에 최대 체력의 M2.cmdCap까지만 깎인다. 한 번 들키면 몇 초 만에 끝나 판이 운으로 갈렸다)
+  if (t.cmdr && W.L && (W.hide || W.ring)) {
+    const sec = Math.floor(G.t);
+    if (t.capSec !== sec) { t.capSec = sec; t.capUsed = 0; }
+    dmg = Math.min(dmg, t.maxHp * (M2.cmdCap[W.def.id] || 0.025) - t.capUsed);
+    if (!(dmg > 0)) return;
+    t.capUsed += dmg;
   }
   t.hp -= dmg;
   struck(G, W, t, src);
@@ -6696,6 +6761,7 @@ function cmdDesc(W, kind) {
   const m = {
     capture: { charge: '내 곁(12칸)의 적 거점에 전원', hold: '우리 거점 지키기, 한 분대 길목 매복', flank: '두 분대가 옆길로 돌아 다른 거점', rally: '나를 따라' },
     commander: { charge: '적 진영대장 돌격', hold: '우리 대장 곁 수비, 한 분대 매복', flank: '옆길로 돌아 대장 기습', rally: '나를 따라' },
+    siege2: { charge: '공격 +10%, 받는 피해 +10%', hold: '받는 피해 −15%', flank: '기습 분대 공격 +20%', rally: '나를 따라' }, // (현무 2차: 짧게, 분대는 공성 계획대로)
     escort: att ? { charge: '수레 앞으로 밀기', hold: '수레 곁 지키기', flank: '앞길 미리 정리', rally: '나를 따라' } : { charge: '수레로 요격', hold: '길목에서 막기', flank: '앞길 매복', rally: '나를 따라' },
     siege: att ? { charge: '성문 총공격', hold: '물러나 정비', flank: '성문 양옆 공격', rally: '나를 따라' } : { charge: '쪽문으로 전원 출격', hold: '전원 성문 안 수비', flank: '근접만 쪽문 출격, 양옆 막기', rally: '나를 따라' },
   }[W.mode] || {};
@@ -6881,8 +6947,41 @@ function warTactic(kind) {
   tacKeys(W, true);
   return true;
 }
+/**
+ * 상대 문파 지휘 (maps2b 두 문파 전장, 2026-12-16): 우리 편만 집중·총공격·후퇴를 쓸 수 있어 판이 기울었다. 상대 문파도 같은 값,
+ * 같은 재사용 대기로 쓴다. 지휘하는 이는 상대의 가장 센 무사(대장 빼고), 쓸 때마다 대화창에 [상대 지휘]로 알린다.
+ */
+function foeTacTick(W, dt) {
+  const G = A.G(), F = W.ftac || (W.ftac = { at: {}, focus: null, surge: null, regroup: null, thinkT: 0 }), now = G.t;
+  if (F.regroup) for (const b of F.regroup.who) if (!b.dead && b.hp > 0) b.hp = Math.min(b.maxHp, b.hp + b.maxHp * TACTICS.regroup.mend * dt);
+  for (const k of ['focus', 'surge', 'regroup']) if (F[k] && (now >= F[k].until || (k === 'focus' && !alive(F[k].e)))) F[k] = null;
+  if ((F.thinkT -= dt) > 0 || W.over || (W.countdown || 0) > 0) return;
+  F.thinkT = 1;
+  let lead = null;
+  for (const b of W.alive[1]) if (!b.cmdr && !b.troop && !b.gate && !b.dead && b.hp > 0 && (!lead || b.cp > lead.cp)) lead = b;
+  if (!lead) return;
+  const ready = k => F.at[k] === undefined || now - F.at[k] >= TACTICS[k].cd;
+  const near = (team, r) => W.alive[team].filter(b => !b.troop && !b.gate && !b.dead && b.hp > 0 && hypot(b.tx - lead.tx, b.ty - lead.ty) <= r);
+  const mine = near(1, 12).filter(b => !b.cmdr), foes = near(0, 10);
+  const say = (k, what) => { F.at[k] = now; A.say(`[${W.teams[1].name} 지휘] ${TACTICS[k].name}${what ? `: ${what}` : '!'}`, 'warn'); };
+  if (ready('regroup') && hpk(lead) < 0.35 && mine.length >= 2 && foes.length > mine.length) {
+    const sp = W.teams[1].spawn, dx = sp[0] - lead.tx, dy = sp[1] - lead.ty, n = hypot(dx, dy) || 1;
+    F.regroup = { who: new Set(near(1, TACTICS.regroup.r).filter(b => !b.cmdr)), at: snap(W, lead.tx + dx / n * Math.min(7, n), lead.ty + dy / n * Math.min(7, n)), until: now + TACTICS.regroup.sec };
+    return say('regroup');
+  }
+  if (ready('surge') && mine.length >= 5 && foes.length >= 3) { F.surge = { who: new Set(mine), until: now + TACTICS.surge.sec }; return say('surge'); }
+  if (ready('focus') && foes.length) {
+    let best = null, bs = 1e9;
+    for (const e of foes) { const d = hypot(e.tx - lead.tx, e.ty - lead.ty); if (d > 7) continue; const sc = d - (e.role === 'healer' ? 2.5 : 0) - (1 - hpk(e)) * 4 - (e.cmdr ? 4 : 0) - (e.carry ? 2 : 0); if (sc < bs) { bs = sc; best = e; } }
+    if (!best) return;
+    F.focus = { e: best, until: now + TACTICS.focus.sec };
+    for (const b of W.alive[1]) if (!b.troop && !b.gate && b.role !== 'healer' && d2(b, best) <= TACTICS.focus.r) { b.target = best; b.tWhy = 'focus'; b.retargetT = now + TACTICS.focus.sec; }
+    say('focus', best.hero ? '나를 노린다' : best.name);
+  }
+}
 /** Per frame: the ends (what each brought, told and logged), the mending of a 후퇴, the keys' seconds. */
 function tacTick(W, dt) {
+  if (W.L && !W.grand && !W.raid) foeTacTick(W, dt);
   const T = tacOf(W), G = A.G();
   for (const kind of ['focus', 'surge', 'regroup']) {
     const c = T[kind];
@@ -6914,7 +7013,7 @@ function tacKeys(W, now = false) {
 }
 /** In a 후퇴: back to the spot, striking only what is in reach on the way. True when it took the fighter's thought. */
 function tacThink(W, b) {
-  const c = W.tac && W.tac.regroup;
+  const c = b.team === 1 && W.ftac ? W.ftac.regroup : W.tac && W.tac.regroup;
   if (!c || !c.who.has(b) || A.G().t >= c.until) return false;
   b.dest = snap(W, c.at[0] + (b.id % 5) - 2, c.at[1] + ((b.id >> 2) % 3) - 1);
   const t = nearest(W, b, b.kit.range + 0.5);
@@ -6923,14 +7022,25 @@ function tacThink(W, b) {
 }
 /** The foe a 집중 has this fighter on (alive, near enough), else null. */
 function tacFocus(W, b) {
-  const c = W.tac && W.tac.focus;
-  if (!c || b.team !== 0 || A.G().t >= c.until || !alive(c.e) || unseenHid(c.e) || d2(b, c.e) > TACTICS.focus.r) return null;
+  const c = b.team === 1 && W.ftac ? W.ftac.focus : W.tac && W.tac.focus;
+  if (!c || b.team > 1 || A.G().t >= c.until || !alive(c.e) || unseenHid(c.e) || d2(b, c.e) > TACTICS.focus.r) return null;
   return c.e;
 }
 /** The tactics' weight on a blow (hit). */
 function tacK(W, src, t) {
   const T = W.tac, now = A.G().t;
   let k = 1;
+  const F = W.ftac; // (상대 문파 지휘: 같은 값)
+  if (F) {
+    if (src.team === 1) {
+      if (F.focus && F.focus.e === t && now < F.focus.until) k *= TACTICS.focus.k;
+      if (F.surge && now < F.surge.until && F.surge.who.has(src)) k *= TACTICS.surge.k;
+    }
+    if (t.team === 1) {
+      if (F.surge && now < F.surge.until && F.surge.who.has(t)) k *= TACTICS.surge.taken;
+      if (F.regroup && now < F.regroup.until && F.regroup.who.has(t)) k *= TACTICS.regroup.taken;
+    }
+  }
   if (src.team === 0) {
     if (T.focus && T.focus.e === t && now < T.focus.until) k *= TACTICS.focus.k + 0.5 * gk(W, 'tactic');
     if (T.surge && now < T.surge.until && T.surge.who.has(src)) k *= TACTICS.surge.k;
@@ -6941,7 +7051,7 @@ function tacK(W, src, t) {
   }
   return k;
 }
-function surging(W, b) { const c = W.tac && W.tac.surge; return !!(c && A.G().t < c.until && c.who.has(b)); }
+function surging(W, b) { const c = b.team === 1 && W.ftac ? W.ftac.surge : W.tac && W.tac.surge; return !!(c && A.G().t < c.until && c.who.has(b)); }
 /** The HUD's line for a tactic under way. */
 function drawTacHud(G, W, ctx, cw, ch, u, y) {
   const T = W.tac;
@@ -13790,7 +13900,7 @@ function grandPanel(G, W) {
   W.panelT = G.t;
   const name = t => W.teams[t].name;
   const ph = J.phase === 1 ? `1국면 보급지 (${Math.max(0, Math.ceil(JANGAN.p1 - W.t))}초, 넷이면 즉시)` : J.phase === 2 ? '2국면 해자 다리: 봉인석 파쇄' : `3국면 옥좌${J.allOpenAt ? ` (봉인 해제 ${Math.max(0, Math.ceil(J.allOpenAt - W.t))}초)` : ''}`;
-  el.querySelector('#grand-phase').textContent = ph + (J.cmd ? `  명령: ${J.cmd.kind === 'post' ? postOf(W, J.cmd.id).short : J.cmd.kind === 'seal' ? W.gates[J.cmd.id].name : '옥좌'}` : '');
+  el.querySelector('#grand-phase').textContent = ph + (J.cmd ? `  명령: ${J.cmd.kind === 'post' ? postOf(W, J.cmd.id).short : J.cmd.kind === 'seal' ? W.gates[J.cmd.id].name : '옥좌'}` : '  자동: 대열'); // (명령이 없으면 다른 문파와 같은 판단, 같은 규칙)
   el.querySelector('#grand-posts').innerHTML = J.posts.map(q => `<b style="color:${q.owner >= 0 ? teamCol('name', q.owner) : '#bbb'}">${q.short}${q.owner >= 0 && !q.link ? '(고립)' : ''}</b>`).join(' ');
   el.querySelector('#grand-gates').textContent = J.phase < 2 ? '봉인석: 2국면부터' : W.gates.map(g => `${g.name.replace(' 다리', '')} ${sealOpen(W, g, 0) ? '열림' : Math.ceil(Math.max(0, g.hpT[0]) / g.maxHp * 100) + '%'}`).join('  ');
   const B = J.beast, P = J.pearl, by = relicBy(W);
@@ -15046,7 +15156,7 @@ function drawWarMinimap(G, W, ctx) {
   };
 
   if (A.mmLayer) {
-    A.mmLayer('war', r.x - 3.5 * d, r.y - 3.5 * d, r.w + 7 * d, r.h + 7 * d, `${W.def.id}|${T.v.mode}|${T.k}|${T.x0}|${T.y0}|${r.w}|${r.h}|${d}`, paint);
+    A.mmLayer('war', r.x - 3.5 * d, r.y - 3.5 * d, r.w + 7 * d, r.h + 7 * d, `${W.def.id}|${T.v.mode}|${T.k}|${T.x0}|${T.y0}|${r.w}|${r.h}|${d}`, paint, W.raid ? 125 : 250); // (렉: 대항전 미니맵 점은 1/4초마다)
     ctx.beginPath();
     ctx.rect(r.x, r.y, r.w, r.h);
     ctx.clip();
