@@ -71,7 +71,7 @@ const squadsOf = mode => (bigOn(mode) ? BIG : SMALL)[mode];
 const FIELD_CP = cpScale(34500), FOE_HERO = 0.1, FOE_MIN = 0.98, FOE_MAX = 1.1;
 // (escort 1.35 → 1.2, 2026-11-28: the strong hero now falls — heroHurtK, heroHealK, the shorter blink — and the cart is
 // lost while it lies: 0 of 3 주작전 at 7.7만, balance runs.)
-const FOE_MODE = { capture: 1.1, escort: 1.2, commander: 0.25, siege: 1, bosspk: 1, grand: 1.5 };
+const FOE_MODE = { capture: 1.1, escort: 1.2, commander: 0.25, siege: 1, bosspk: 1, grand: 4 }; // (장안성 4: 영웅이 판 가운데를 넘는 만큼 적 문파가 따라 세진다. 1.5에서 13.4만 자동이 6판 중 5판 1위)
 // The hero's 전투력 as the war reads it (test: window.__warHeroCp in its place, for the rank and 1:N runs).
 const heroCpNow = G => Math.max(1500, window.__warHeroCp || (A.combatPower ? A.combatPower(G.cls) : 3000));
 // (전투력 분포 2026-12-05: the field now follows the hero part of the way — FIELD below — so its worth is the hero's 전투력 over
@@ -3583,7 +3583,8 @@ function heroCutTrack(W, asked, took) {
   const r = q.took / q.asked, st = p.style || {};
   // (전쟁 점검 2026-12-14: 사용자 세이브 도적이 쟁·백호전에서 요구 피해의 11~13%만 받았다 — 기본 0.45에 성향 0.15까지 지켜 AI가 받는 피해의 40%.
   //  들판에서는 cutField 0.25, 성향은 STYLE_CUT.max까지. 대회 1:1(W.duel)은 맞춰 둔 그대로 0.45)
-  const base = W.duel ? WAR_FAIR.cut : WAR_FAIR.cutField;
+  // (장안성: 영웅이 지키는 방어 몫을 0.2까지. 옥좌 위에서 다른 문파 모두의 집중을 맞고도 서 있던 것)
+  const base = W.duel ? WAR_FAIR.cut : W.grand ? JANGAN.heroCut : WAR_FAIR.cutField;
   const keep = base + Math.min(STYLE_CUT.max, (st.tank || 0) * STYLE_CUT.tank + (st.dodge || 0) * STYLE_CUT.dodge);
   // (2026-12-13: both an even and a 방어 kit hit CUT_MAX and died alike at ~40 s in 무한장; the ceiling now shrinks with the
   //  build's lean too, so a 방어 kit keeps its edge: 방어 5 → ×5.1)
@@ -5229,7 +5230,8 @@ function fieldPlan(W, sizes) {
     // 넘으면 영웅이 언제나 가장 센 몸이었다(사용자 세이브 8.6만: 판 가운데 약 5만). 그때는 적 문파마다 영웅과 맞먹는 맞수를 (쟁·통합 대항전 하나,
     // 대항전 둘) 세운다. 그들이 암살조를 이끌고(warHuntParty는 센 순), 에이스 맞대결에 나선다.
     if (t !== 0 && !W.raid && !W.muhan && (W.grand || W.heroCp > W.fieldMid * RIVAL.over) && out[t].length >= 4) {
-      const n = W.jaeng || W.grand ? 1 : 2, by = out[t].slice().sort((a, c) => c.cp - a.cp);
+      // (장안성: 문파장과 정예 하나, 둘. 하나였을 때 영웅 문파가 옥좌 난전을 거의 늘 이겼다)
+      const n = W.jaeng ? 1 : 2, by = out[t].slice().sort((a, c) => c.cp - a.cp);
       for (let i = 0; i < n; i++) { by[i].cp = Math.max(by[i].cp, W.heroCp * rnd(RIVAL.lo, W.grand ? 1.15 : RIVAL.hi) * (i ? 0.92 : 1)); by[i].rival = true; } // (장안성: 문파장은 늘 영웅과 맞먹거나 위)
     }
   }
@@ -11619,7 +11621,7 @@ const JANGAN = {
   morale: { start: 50, atk: 0.15, taken: 0.08, low: 15 },
   rise: { base: 4, per: 0.8, cap: 15, barracks: 0.7, tickets: 3 },
   mark: { lead: 1.1, gap: 20, from: 90, k: 1.2, off: 10 },
-  heroCapK: 1, heroCrowd: 0.1, throneFocus: 4, regroup: 0.35,
+  heroCapK: 1, heroCrowd: 0, heroCut: 0.2, throneFocus: 4, bossFocus: 2.5, regroup: 0.35,
 };
 // 보급지의 효과 (이어진 곳만 온전하게, 고립되면 절반): 모든 문파 같다.
 const POST_FX = {
@@ -11644,7 +11646,7 @@ const PLOYS = {
   smash: { name: '성문 파쇄', prep: 18, cut: 0.35 },
   rally: { name: '결집', prep: 15, sec: 20, atk: 1.15, taken: 0.9 },
 };
-const PLOY = { r: 3, press: 2, heroMove: 4, heroN: 2, cd: 25, breakPts: 10, donePts: 8 };
+const PLOY = { r: 3, press: 3, heroMove: 4, heroN: 2, cd: 25, breakPts: 10, donePts: 8 };
 const GRAND_MATS = ['sinsu_cheong', 'sinsu_baekho', 'sinsu_jujak', 'sinsu_hyeonmu'];
 /** 사신 옥새 조각 (장안성 쟁탈전의 보상): 순위, 등급, 내 손(봉헌, 봉인석, 책략 끊기 3까지), 성주(1위)면 규칙 보너스. */
 const GRAND_SEALS = { place: [0, 12, 7, 4, 2], tier: { S: 3, A: 2, B: 1, C: 0 }, handMax: 3, rule: 2 };
@@ -11679,7 +11681,8 @@ function grandFoeS(W, b, e) {
   if (J.mark >= 0 && e.team === J.mark && J.union.includes(b.team)) s -= 2.5;
   if (J.lastLead >= 0 && e.team === J.lastLead && e.team !== b.team) s -= 0.6;
   if (e.hero && W.teams[b.team].persona === 'assault') s -= 1;
-  if (e.boss) s -= 0.5;
+  // (문파장 견제: 어느 문파든 문파장은 다른 문파가 먼저 노린다. 영웅은 우리 문파의 문파장. 하나였던 0.5로는 영웅 문파가 자동으로도 열에 일곱 1위)
+  if (e.boss || (e.hero && !W.aiOnly)) s -= JANGAN.bossFocus;
   // (옥좌 주인 견제: 옥좌 위의 그 문파를 다른 문파 모두가 먼저 친다. 어느 문파든 같다)
   if (J.throne.owner === e.team && e.team !== b.team && hypot(e.tx - W.altar[0], e.ty - W.altar[1]) <= JANGAN.throneR + 3) s -= JANGAN.throneFocus;
   return s;
@@ -11804,7 +11807,7 @@ function grandSetup() {
   endgameSetup(W);
   const T0 = W.teams[0];
   A.say(`[${def.name}] ${W.teams.map(t => `${t.name}(${JANGAN.campName[t.camp]})`).join(', ')}. 우리는 ${JANGAN.campName[T0.camp]} 밖 진영. 역할: ${ROLES[role].name}`, 'sys');
-  A.say(`[장안성] 보급지 잇기, 다리 봉인석 파쇄, 내궁 옥좌 수호.`, 'sys');
+  A.say(`[장안성] 보급지 잇기, 다리 봉인석 파쇄, 내궁 옥좌 수호. 문파장은 모두의 표적, 쓰러뜨리면 +${JANGAN.bossPts}점.`, 'sys');
   if (fit) A.say(`역할에 맞는 격 ${fit}개: ${ROLES[role].name} 효과 +${Math.round((W.roleK - 1) * 100)}%`, 'sys');
   A.later(1.1, () => { if (A.G() && A.G().war === W && !W.over) A.banner(`${def.name}: ${JANGAN.campName[T0.camp]}에서`); });
   openTalk(W);
@@ -12445,6 +12448,9 @@ function planFree(W, team, P, set, loud) {
   const pearlC = relicBy(W), pearlG = J.pearl.state === 'ground';
   const free = sqs.slice();
   const take = n => free.splice(0, n);
+  // ---- 책략 준비 중: 시전자의 분대는 그 곁을 지킨다 (홀로 서 있다 끊기고 문파장까지 잃던 것)
+  const cast = J.ploys.find(x => x.team === team && !x.done && x.by && !x.hero && !x.by.dead);
+  if (cast && cast.by.squad && free.includes(cast.by.squad)) { free.splice(free.indexOf(cast.by.squad), 1); set(cast.by.squad, cast.by.tx, cast.by.ty, 'guard'); }
   // ---- the pearl: ours escorted to the altar, another's hunted, one on the ground lifted
   if (pearlC && pearlC.team === team) { const at = relicAt(W); set(free.shift(), at[0], at[1], 'escort'); if (per !== 'assault') set(free.shift(), at[0], at[1], 'escort'); call('여의주 호위, 제단으로', J.altar); }
   else if (pearlC || pearlG) {
@@ -12564,7 +12570,7 @@ function ployStart(W, team, by, kind, o) {
   J.ployLeft[team]--;
   J.ployCd[team] = W.t + PLOY.cd + prep;
   if (by.hero) J.ployHero = P;
-  else { by.ployCast = P; by.dest = null; }
+  else { by.ployCast = P; by.dest = null; if (W.gplans && W.gplans[team]) W.gplans[team].t = 0; }
   const where = kind === 'fire' ? '' : kind === 'raid' ? ` ${o.post.short}` : kind === 'smash' ? ` ${o.gate.name}` : '';
   const text = `${W.teams[team].name} ${D.name}${where} 준비`;
   W.stat.ploys.push({ t: Math.round(W.t), team, kind, hero: !!by.hero });
