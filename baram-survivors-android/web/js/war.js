@@ -463,7 +463,9 @@ function injectUi() {
   #war-board .gt-goal { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } #war-board .gt-goal .lg-bar { flex: 0 0 80px; } #war-board .gt-goal.done { color: #9ff08a; }
   .lg-plus { color: #9ff08a; } .lg-minus { color: #ff9a8a; } .lg-pend { color: #ffd27a; } .lg-pend button { font-size: 11px; padding: 1px 8px; }
   #war-result .lg-line { max-width: 520px; margin: 3px auto; } #war-result .lg-up { color: #ffd040; }
-  #war-result .mo-list span { display: inline-block; margin: 0 5px; } #war-result .mo-hero { color: #ffd040; } #war-result .mo-ours { color: #9ff08a; } #war-result .mo-foe { color: #ff9a8a; }
+  #war-result .mo-list span { display: inline-block; margin: 0 5px; }
+  body.grand #war-result .mo-list { max-width: min(720px, 100%); margin: 2px auto; line-height: 1.6; max-height: 3.2em; overflow: hidden; }
+  body.grand #war-result .wr-score { max-width: min(640px, 100%); margin: 2px auto; line-height: 1.5; } #war-result .mo-hero { color: #ffd040; } #war-result .mo-ours { color: #9ff08a; } #war-result .mo-foe { color: #ff9a8a; }
   #war-board .wb-load button { font-size: 11px; padding: 1px 6px; margin-left: 6px; }
   #war-board h2, #war-result h2 { color: #ffd27a; text-align: center; margin: 4px 0; }
   #war-result .wr-head { display: flex; align-items: center; justify-content: center; gap: 14px; color: #efe3c2; font: 13px G11, sans-serif; }
@@ -476,7 +478,8 @@ function injectUi() {
   #war-result .wr-flag { height: 84px; flex: none; }
   #war-result > * { flex: none; }
   /* (불편 점검 2026-12-16: 결과 창이 화면 네다섯 장 길이라 「다시 출전」, 「마을로」가 맨 아래까지 내려야 보였다) 단추 줄은 창 아래에 붙여 둔다 */
-  #war-result > .row:last-child { position: sticky; bottom: -10px; margin: 6px -12px -10px; padding: 6px 0 10px; background: rgba(8,6,4,0.96); border-top: 1px solid #3a2c1c; z-index: 2; }
+  /* (장안성 결과창 점검: 단추 줄이 단추 폭으로 줄어 옆으로 장면 글이 비쳤다) 줄을 창 폭 전체로 */
+  #war-result > .row:last-child, #war-result > .wr-acts { position: sticky; bottom: -10px; align-self: stretch; margin: 6px -12px -10px; padding: 6px 0 10px; background: rgba(8,6,4,0.96); border-top: 1px solid #3a2c1c; z-index: 2; }
   #war-result .wr-sub { text-align: center; color: #efe3c2; font: 12px G11, sans-serif; margin: 2px 0; }
   #war-result .wr-medals { display: flex; justify-content: center; gap: 14px; margin: 4px 0; }
   #war-result .wr-medal { position: relative; width: 74px; height: 86px; text-align: center; color: #fff; font: 11px G11, sans-serif; }
@@ -8357,9 +8360,9 @@ function finish(W, win, why) {
   G.choosing = false;
   A.audio().play(won ? 'win' : 'lose');
   // (연출 점검 2차: 결과창이 뜨기 전 1.4초가 조용했다. 그 자리에서 결판을 크게)
-  A.herald(won ? '승리' : place === 2 ? '2위' : '패배', why, won ? 'gold' : place === 2 ? 'blue' : 'red', { pri: 10, ms: 1500, end: true });
+  A.herald(won ? '승리' : place === 2 ? '석패' : '패배', why, won ? 'gold' : place === 2 ? 'blue' : 'red', { pri: 10, ms: 1500, end: true });
   if (!won) A.dimFall(1400);
-  A.say(`${W.def.name} ${won ? '승리' : '패배'}! ${why}${place ? `. 우리 문파 ${place}위` : ''}`, won ? 'sys' : 'warn');
+  A.say(`${W.def.name} ${won ? '승리' : second ? '석패' : '패배'}! ${why}${place ? `. 우리 문파 ${place}위` : ''}`, won ? 'sys' : 'warn');
   endTalk(W, won ? '@war.win' : '@war.lose');
   setTimeout(() => showResult(W), 1400);
 }
@@ -8374,7 +8377,7 @@ function rowHtml(W, x, i) {
 }
 function tables(W, rows) {
   const head = '<tr><th>#</th><th>이름</th><th>급</th><th>전투력</th><th>승급</th><th>직업</th><th>역할</th><th>기여</th><th>피해</th><th>회복</th><th>받은</th><th>목표</th><th>K/D/A</th><th>부활</th></tr>';
-  return `<div class="wr-cols">${(W.raid ? [0] : teamsOf(W)).map(t => `<table><caption style="color:${W.teams[t].color}">${W.teams[t].name}${W.raid ? '' : ' 문파' + sideWord(W, t)}${W.over ? (W.win === t ? ' (승리)' : ' (패배)') : ''}</caption>${head}${rows.filter(x => x.b.team === t).map((x, i) => rowHtml(W, x, i)).join('')}</table>`).join('')}</div>`;
+  return `<div class="wr-cols">${(W.raid ? [0] : teamsOf(W)).map(t => `<table><caption style="color:${W.teams[t].color}">${W.teams[t].name}${W.raid ? '' : ' 문파' + sideWord(W, t)}${W.over ? (W.grand && W.rank ? ` (${W.rank.indexOf(t) + 1}위)` : W.win === t ? ' (승리)' : ' (패배)') : ''}</caption>${head}${rows.filter(x => x.b.team === t).map((x, i) => rowHtml(W, x, i)).join('')}</table>`).join('')}</div>`;
 }
 
 /** The hero as it stood in the war, in 연's layers and its own gear, for the result's spotlight. */
@@ -8441,11 +8444,11 @@ function showResult(W) {
     ? `레이드주화 ${10 * G.level + (G.stage.gwoe ? 30 : 0)} × 등급 (S 1.5, A 1.25, B 1, C 0.7)${won ? '' : ' × 실패 0.3'}${r.affK > 1 ? ` × 주간 변주 ${r.affK.toFixed(2)}` : ''}, 전 ${won ? 60 : 30}×${G.level}×등급`
     : W.grand ? `사신 옥새 조각: ${r.place}위 ${GRAND_SEALS.place[r.place]} + 등급 ${GRAND_SEALS.tier[r.tier] || 0} + 내 손 (최대 ${GRAND_SEALS.handMax})${r.win === 0 && W.rule ? ` + 주간 규칙 ${GRAND_SEALS.rule}` : ''}, 보유 ${r.sealsHave}개`
       : `참여 2 + ${won ? '승리 3 + 주간 규칙 1 + ' : r.place === 2 ? '2위 1 + ' : ''}등급 덤 ${WAR_PAY.tierMat[r.tier]}${W.def.payK ? ` (6분 판 ×${W.def.payK})` : ''}, 전 등급 덤 ${WAR_PAY.tierGold[r.tier]} × 레벨 ${(r.lvK || 1).toFixed(2)}`;
-  box.innerHTML = `<div class="wr-title" style="${hud('ui_ink_nine') ? `background-image:url(${hud('ui_ink_nine')})` : ''}">${W.raid ? (won ? '레이드 성공' : '레이드 실패') : won ? '승리' : '패배'}</div>
+  box.innerHTML = `<div class="wr-title${!won && r.place === 2 ? ' silver' : ''}" style="${hud('ui_ink_nine') ? `background-image:url(${hud('ui_ink_nine')})` : ''}">${W.raid ? (won ? '레이드 성공' : '레이드 실패') : won ? '승리' : r.place === 2 ? '석패' : '패배'}</div>
     <div class="wr-stage" style="${hud('ui_light02') ? `background-image:url(${hud('ui_light02')})` : ''}">
       <img class="wr-hero" src="${heroShot(G) || A.heroPicture(G.cls)}" alt="">
       ${art ? `<img class="wr-flag" src="${hud(won ? 'ui_attack_result_win' : 'ui_attack_result_lose')}" alt="">` : ''}</div>
-    <div class="wr-sub">${W.def.name}: ${W.def.title}<br>${r.why}<br>${r.place ? `우리 문파 <b>${r.place}위</b> (${W.rank.map((t, i) => `${i + 1}위 ${W.teams[t].name}`).join(', ')})<br>${grandResultLine(W)}<br>` : ''}${W.hero.title ? `${titleHtml(W.hero.title, true)} ` : ''}내 기여: ${W.raid ? '공격대' : '문파'} ${r.rank}위, ${ROLES[W.role].name}, 등급 <b class="wr-tier">${r.tier}</b> <small>(${W.raid ? '같은 역할' : '문파'} 중간의 ×${r.tierK.toFixed(2)}${W.afkT > 1 ? `, 자리비움 ${Math.round(W.afkT)}초` : ''})</small></div>
+    <div class="wr-sub">${W.def.name}: ${W.def.title}<br>${r.why}<br>${r.place ? `우리 문파 <b>${r.place}위</b> (${W.rank.map((t, i) => `${i + 1}위 ${W.teams[t].name}`).join(', ')})</div><div class="wr-sub wr-score">${grandResultLine(W)}</div><div class="wr-sub">` : ''}${W.hero.title ? `${titleHtml(W.hero.title, true)} ` : ''}내 기여: ${W.raid ? '공격대' : '문파'} ${r.rank}위, ${ROLES[W.role].name}, 등급 <b class="wr-tier">${r.tier}</b> <small>(${W.raid ? '같은 역할' : '문파'} 중간의 ×${r.tierK.toFixed(2)}${W.afkT > 1 ? `, 자리비움 ${Math.round(W.afkT)}초` : ''})</small></div>
     ${W.raid ? raidExtraHtml(W, r) : ''}
     ${W.raid && r.tasks && r.tasks.n ? `<div class="wr-sub">역할 임무 <b>${r.tasks.ok}/${r.tasks.n}</b> 성공${(W.tasks.log || []).length ? ` <small>(${W.tasks.log.map(([k, ok]) => `${RAID_TASK_DEF[k].name} ${ok ? '○' : '×'}`).join(', ')})</small>` : ''}</div>` : ''}
     ${!W.raid && W.cmds && W.cmds.log.length ? `<div class="wr-sub">지휘 선택 <b>${W.cmds.log.length}번</b> <small>(${W.cmds.log.map(c => `${cmdTable(W)[c.kind].name} ${c.gain >= 0 ? '+' : ''}${c.gain}`).join(', ')})</small></div>` : ''}
@@ -8453,7 +8456,7 @@ function showResult(W) {
     <div class="wr-medals">${W.grand ? medal('옥새 조각', `+${r.seals}`, 'assets/prop/war_seal.png') + (r.perk && r.perk.sinsu ? medal(A.MATS[r.perk.matId] ? A.MATS[r.perk.matId].name : '성물', `+${r.perk.sinsu}`, A.matPicture ? A.matPicture(r.perk.matId) : '') : '') + (r.perk && r.perk.castle ? medal('성주', { gain: '획득', keep: '수성', lost: '잃음' }[r.perk.castle], '') : '') : medal(mat.name, '+' + (W.raid ? r.coins : r.mats), matIcon)}${medal('전', '+' + r.gold.toLocaleString(), '')}${medal('등급', r.tier, '')}</div>
     <div class="wr-sub"><small>${tierLine}, 기여는 역할별로, 쓰러져 있던 시간은 절반만 뺍니다 (치유사, 방패도 1위가 될 수 있습니다)</small></div>
     ${tables(W, r.rows)}
-    <div class="row" style="justify-content:center;display:flex;gap:8px"><button class="btn" id="wr-again">${W.raid ? '다시 도전' : '다시 출전'}</button><button class="btn" id="wr-town">마을로</button></div>`;
+    <div class="row wr-acts" style="justify-content:center;display:flex;gap:8px"><button class="btn" id="wr-again">${W.raid ? '다시 도전' : '다시 출전'}</button><button class="btn" id="wr-town">마을로</button></div>`;
   heroLookShot(G, box);
   document.getElementById('wr-town').onclick = () => leaveWar(false);
   document.getElementById('wr-again').onclick = () => leaveWar(true);
@@ -11569,7 +11572,7 @@ function showJaengResult(W) {
     ${momentsHtml(W)}${leagueHtml(r.league)}
     ${medals}
     ${tables(W, r.rows)}
-    <div class="row" style="justify-content:center;display:flex;gap:8px"><button class="btn" id="wr-again">다시 출전</button><button class="btn" id="wr-town">마을로</button></div>`;
+    <div class="row wr-acts" style="justify-content:center;display:flex;gap:8px"><button class="btn" id="wr-again">다시 출전</button><button class="btn" id="wr-town">마을로</button></div>`;
   heroLookShot(G, box);
   document.getElementById('wr-town').onclick = () => leaveWar(false);
   document.getElementById('wr-again').onclick = () => leaveWar(true);
@@ -12806,10 +12809,14 @@ function grandCmdDesc() { return ''; }
 function grandCmdStart() {}
 function grandCmdK() { return 1; }
 function grandResultLine(W) {
+  // (결과창 점검: 한 줄이 화면 폭을 넘었다) 문파 점수, 내 몫, 최장 옥좌를 세 줄로. 0인 점수 항목은 뺀다
   const J = W.jg, S = W.stat, sc = J.sc[0];
-  return `점수 내역(우리): 보급지 ${Math.round(sc.post)}, 처치 ${Math.round(sc.kill)}, 봉인석 ${Math.round(sc.seal)}, 봉헌 ${Math.round(sc.offer)}, 옥좌 ${Math.round(sc.throne)}, 현상금 ${Math.round(sc.bounty)}, 책략 ${Math.round(sc.ploy)}.`
-    + ` 내 보급지 점령 ${S.posts.filter(x => x.hero).length}, 봉인석 ${S.gates.filter(x => x.hero).length}, 책략 끊기 ${S.ployBreaks.filter(x => x.hero).length}, 봉헌 ${S.heroOffers}. 최장 옥좌 ${W.teams.map(t => `${t.name} ${Math.round(W.holdBest[t.id])}초`).join(', ')}`;
+  const pts = [['보급지', sc.post], ['처치', sc.kill], ['봉인석', sc.seal], ['봉헌', sc.offer], ['옥좌', sc.throne], ['현상금', sc.bounty], ['책략', sc.ploy]]
+    .map(([k, n]) => [k, Math.round(n)]).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(', ') || '없음';
+  const mine = `보급지 ${S.posts.filter(x => x.hero).length}, 봉인석 ${S.gates.filter(x => x.hero).length}, 끊기 ${S.ployBreaks.filter(x => x.hero).length}, 봉헌 ${S.heroOffers}`;
+  return `<b>문파 점수</b> ${pts}<br><b>내 몫</b> ${mine}<br><b>최장 옥좌</b> ${W.teams.map(t => `${t.name} ${Math.round(W.holdBest[t.id])}초`).join(', ')}`;
 }
+
 function grandStateOf(W) {
   const J = W.jg;
   return {
