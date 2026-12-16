@@ -33928,13 +33928,18 @@ window.__heroPose = async poses => {
   if (!H) return null;
   const L = heroLookOf(cls, H, gear, {}, yGearVariants(cls, gear || {}));
   let sheets = null;
-  for (let i = 0; i < 200 && !L.done; i++) {
+  // (L.done is also set once every frame is made, and its layers' bitmaps may since have been let go (layerSweep) while L.ready
+  //  stays: a look already drawn in play must still give its sheets, with every piece in again — not null, not a bare body)
+  const inAll = () => L.parts.every(x => { const e = layerEntry(x[2]); return e.bm || e.failed; });
+  for (let i = 0; i < 200; i++) {
     sheets = heroLookSheets(L);
-    if (sheets && L.ready) break;
-    await Promise.all(L.parts.map(x => layerEntry(x[2]).p));
+    if (sheets && L.ready && inAll()) break;
+    if (!sheets && L.done) return null; // (its body or head is not in the build)
+    // (the wait first, the pieces' decoding last: nothing sweeps them between their coming in and the check above)
     await new Promise(r => setTimeout(r, 40));
+    await Promise.all(L.parts.map(x => layerEntry(x[2]).p));
   }
-  if (!sheets) return null;
+  if (!sheets || !L.ready) return null;
   return poses.map(([n, f]) => { const a = H.anims[n]; return a ? heroFrameMake(L, sheets, a, Math.min(f, a.n - 1)).toDataURL() : null; });
 };
 // test: the added armour (armory.js) and the worn layers a class's saved gear picks
