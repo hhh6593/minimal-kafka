@@ -23,7 +23,7 @@ import { HAT_WHOLE, HAT_KEEP, HAT_FILE } from './hathair.js'; // 모자 밑 머�
 // 얻은 장비의 모습 (장비 다양성 2026-12-10, 사용자 "멋 세팅별 다양성"): every made piece drawn with a layer of its own (worn:
 // 스타일룸 망토, 사흉 무기, 무신, 서라벌 …) is a look too once owned, by the 명품의 rule (mpOwned: that piece in any class's bag
 // once) — the flashiest pictures were only seen while wearing the piece, so the look went with the grade.
-const GEAR_LOOKS = CRAFTS.filter(c => c.worn && typeof c.worn === 'object' && !c.myeongpum && !c.only).map(c => ({
+const GEAR_LOOKS = CRAFTS.filter(c => c.worn && typeof c.worn === 'object' && !c.myeongpum && !c.only && !c.mpLook).map(c => ({
   id: 'gl_' + c.id.replace(/^cr_/, ''), kind: c.kind, gear: c.id, cls: '', worn: c.worn,
   name: typeof c.name === 'string' ? c.name : typeof c.picName === 'string' ? c.picName : Object.values(c.name || {})[0] || c.id,
   // (2026-12-13 무기 모션 검수: 직업마다 이름이 다른 장비(심연 고대마령의적혈 검·선·궁 …)의 모습을 격투가 코디에서 '…적혈검10성'이라 불렀다 —
@@ -405,6 +405,13 @@ export function loadCostumes() {
     for (const l of EGG_LOOKS) for (const id of l.ids) if (items[id]) items[id].egg = l;
     for (const ps of PERIL_SETS) for (const it of Object.values(items)) if ((it.set === ps.set && it.kind !== 'pet') || ps.pets.includes(it.id)) it.peril = ps.from;
     D = { items };
+    // (2026-12-15) 동명성왕신갑이 의상에서 등(망토) 코디로: 의상 칸에 입혀 둔 저장은 등 칸으로 옮긴다(등 칸이 비었으면), 의상 칸은 비움
+    for (const w of Object.values(state().wear)) {
+      if (!w || w.armor !== 'mp_dm_singap') continue;
+      delete w.armor;
+      if (!w.cape) w.cape = 'mp_dm_singap';
+      A.save();
+    }
     // A save whose raids were won before these hairs came gets them now.
     unlockMusinHair('사신수 레이드 승리');
     version++;
@@ -1207,6 +1214,7 @@ function howToGet(it, inShop) {
   if (it.musin) return `${it.musin.gate} 승리 시 획득(남녀, 모든 직업 공용)`;
   if (it.egg) return `상점에도 뽑기에도 나오지 않는 옷, 모든 직업이 함께 입는다. ${it.egg.hint}`;
   if (it.gearLook) return '같은 이름의 장비를 어느 직업이든 한 번 가지면 그 모습을 코디로 늘 입을 수 있음 (장비를 팔거나 재료로 써도 남음)';
+  if (it.mp && it.mp.keyGear) return '무한장 로비의 열쇠교환상에서 무한장 열쇠로 모습만 바꾸거나, 같은 이름의 망토 장비(열쇠교환상 성장 갈래, 모든 직업 공용)를 한 번 가지면 모든 직업이 코디로 입을 수 있음. 코디 상점과 뽑기에는 없음';
   if (it.mp && it.mp.lookOnly) return '장비 없이 모습만 있는 명품의 코디. 무한장 로비의 열쇠교환상에서 무한장 열쇠로 바꾸면 모든 직업이 입을 수 있음. 코디 상점과 뽑기에는 없음';
   if (it.mp) return `같은 이름의 명품의 장비(${CLS_NAME[it.mp.cls] || ''} 장비, 대장장이 조합이나 드물게 보스)를 어느 직업이든 한 번 가지면 모든 직업이 코디로 늘 입을 수 있음. 무한장 로비의 열쇠교환상에서 무한장 열쇠로 모습만 바꿀 수도 있음(장비 능력치는 없음). 코디 상점과 뽑기에는 없음`;
   if (it.peril) return `위험도 ${ROMAN_C[it.peril]} 이상으로 사냥터를 정복할 때만 획득(그 위험도의 첫 정복은 확정). 상점과 뽑기에는 없음`;

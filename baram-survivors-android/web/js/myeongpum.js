@@ -10,6 +10,8 @@
 // 혼돈의 명부도·지하국대적·선계 레이드의 보스가 그 직업의 것을 떨어뜨린다(game.js rollSpecial의 스페셜 몫).
 // 입은 모습은 코디에도 나온다(costume.js MP_LOOKS: 가진 명품의는 코디 목록의 의상·등·모자에서 다른 장비 위에 입을 수 있음).
 
+import { byClass } from './itemdefs.js';
+
 const G_MP = '명품의 (직업마다 한 벌, 같은 직업의 두 부위를 함께 입으면 한 벌 효과)';
 // (2026-12-05 사용자 "명품의 장비 밸류 등급 좀 더 높게"): 갑옷 14 → 15.5, 등 13.5 → 15, 무기 14.8 → 16.8 (용무기 제구 16.4와 제십 17.2 사이, 사용자 "무기는 제구와 제십 사이로").
 // 방어구는 사흉수(14.5~)와 사신수 지존(15~) 위로.
@@ -104,9 +106,24 @@ export const MP_SET = Object.fromEntries(Object.entries(MP_CLASSES).flatMap(([cl
 /** 코디의 명품의 (costume.js): [id, kind, name, layer, 장비 id] — 장비 수치는 그 직업만이지만, 코디는 모든 직업 공용(레이어 s_mp_<key>가 11직업 몸에 있음,
  *  tools/myeongpum_assets.py worn). 어느 직업이든 그 장비를 한 번 가지면 모든 직업의 코디로 늘 열린다. */
 export const MP_LOOKS = MYEONGPUM.map(c => ({ id: c.id.replace(/^cr_/, ''), cls: c.only[0], kind: c.kind, name: c.name, layer: c.worn[c.only[0]], gear: c.id, pic: c.picName }));
-// 동명성왕신갑 (2026-12-15, 사용자 "후보 1번은 코디로"): 19기 동명성왕의 다른 의상, 장비 없이 모습만, 무한장 열쇠교환상에서 열쇠로(전사의 한 벌 줄).
+// 동명성왕신갑 (2026-12-15, 사용자 "후보 1번은 코디로"): 19기 동명성왕의 등 망토(스타일룸 등 칸), 무한장 열쇠교환상에서 열쇠로(전사의 한 벌 줄).
 // 원작 착용 렌더를 모든 직업 연 영웅에 (tools/champ_assets.py, champ_gear.json dm_singap → 레이어 s_mp_dm_singap).
-MP_LOOKS.push({ id: 'mp_dm_singap', cls: 'warrior', kind: 'armor', name: '동명성왕신갑', layer: 's_mp_dm_singap', gear: '', pic: '동명성왕신갑', lookOnly: true });
+// (2026-12-15 2차, 사용자 "동명성왕신갑은 장비로도 만들어주고 상의가 아니라 망토여야"): 의상 자리에 입혀 연 갑옷이 빠지고 원작 렌더의 맨몸에
+// 걸친 망토만 남았다 — 원작에서도 등 아이템이라 망토 레이어로(앞·옆은 몸 뒤, 뒤에서는 몸 위: 연 갑옷은 그대로). 코디는 등 칸, 그리고
+// 같은 그림의 망토 장비(DM_SINGAP)도. 장비를 한 번 가지면 코디도 열린다(costume.js mpOwned, gear).
+MP_LOOKS.push({ id: 'mp_dm_singap', cls: 'warrior', kind: 'cape', name: '동명성왕신갑', layer: 's_mp_dm_singap', gear: 'cr_dm_singap', pic: '동명성왕신갑', keyGear: true });
+
+// 동명성왕신갑 망토 장비: 무한장 열쇠교환상(성장 갈래)에서 무한장 열쇠로 한 번, 모든 직업 가방에 하나씩(대회 챔피언 장비와 같은 길).
+// 등급 17 (★1, 별 하나 0.25 → ★5 18): 전설의 첫 줄. 화려한 망토의 꼭대기 백룡의기운 16.8 위, 패자의 황금빛망또·가릉빈가의날개 19 아래.
+// 무한장은 13만대 고수와 겨루는 곳이지만 열쇠는 시간이 쌓으면 누구나 모으므로 대회 우승(19)보다 한 줄 아래. 별은 대장장이 강화(전설 장비 길).
+// 옵션은 앞에서 버티는 왕: 방어 +3, 체력 +40, 특수 회생. 한 벌 효과는 없다(19기 전사 한 벌의 등은 동명성왕신왕의기운).
+export const DM_SINGAP_PRICE = 1500;
+export const DM_SINGAP = {
+  id: 'cr_dm_singap', group: '무한장 (열쇠교환상)', kind: 'cape', legend: true, special: true, muhan: true, mpLook: 'mp_dm_singap', pic: 'name', noCoordi: true,
+  name: '동명성왕신갑', picName: '동명성왕신갑', worn: byClass(() => 's_mp_dm_singap'), look: '몰락자망토', starStep: MP_TIER.starStep,
+  pow: 17, opt: 'guard', extra: 'life', proc: 'mend', mats: {}, gold: 0, gen: '명품의19기 동명성왕',
+  how: `무한장 열쇠교환상(성장): 무한장 열쇠 ${DM_SINGAP_PRICE}개, 모든 직업 가방에 하나씩. 별은 대장장이 강화`,
+};
 
 /** Every picture these pieces show (tools/myeongpum_assets.py icons). */
 export function myeongpumNames() {

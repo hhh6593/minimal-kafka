@@ -23240,6 +23240,7 @@ initMuhanReward({
   rec: muhanRec, keyAdd: muhanKeyAdd, board: muhanBoard, classes: () => CLASSES, clsName: mhClsName, MATS, matIcon, innMat, metaLevel, innPrice,
   meals: () => INN_MEALS, meal: () => innMeal(), won, openShop: () => openMhKey(), openQuests: () => { if (T && !G) openMuhan('mucheon', 'quest'); },
   chestIcon: () => (M.items && M.items.chest ? `assets/item/${M.items.chest.id}.png` : ''),
+  gearIcon: name => picture(name) || '', // (동명성왕신갑 망토 줄의 그림)
   hud: () => { muhanHudShown = ''; if (T && T.area === MUHAN_HALL) muhanHud(); },
   wallet: () => { const el = $('#town-gold'); if (el) el.innerHTML = walletHTML(progress.gold, progress.coins); },
 });

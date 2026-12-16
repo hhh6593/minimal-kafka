@@ -38,6 +38,7 @@ import { TITLE_FX, titleFxText, titleHtml } from './titles.js';
 import { dayKey, weekKey as weekKeyOf, josa, particle } from './util.js';
 import { MR_STYLES, mulberry } from './muhanrank.js';
 import { dropCostume, randomCostume } from './costume.js';
+import { DM_SINGAP, DM_SINGAP_PRICE } from './myeongpum.js';
 
 let A = null;
 
@@ -243,7 +244,14 @@ function goods(tab) {
   const M = A.MATS, mat = (id, n, price, wk) => ({ id, icon: A.matIcon(id), name: `${M[id].name} ${n}개`, desc: `재료, 보유 ${(A.progress().mats || {})[id] || 0}`, price, wk, give: () => give({ mats: { [id]: n } }) });
   if (tab === 'grow') {
     const sm = A.innMat(), L = A.metaLevel(), sn = 2 + Math.floor(L / 8);
+    // 동명성왕신갑 망토 장비 (2026-12-15, myeongpum.js DM_SINGAP): 한 번, 모든 직업 가방에 하나씩. 열쇠 1500 = 손으로 약 5~12시간의 무한장
+    // (위 열쇠 수입), 성장 갈래의 주간 한도 한 주치(약 670)의 두 배 남짓 — 무한장만으로 얻는 전설 망토.
+    const dmHave = dmSingapHave();
+    const dm = { id: 'dmSingap', icon: A.gearIcon ? A.gearIcon(DM_SINGAP.picName) : '', name: `${DM_SINGAP.name} (망토 장비, ${DM_SINGAP.pow}등급)`,
+      desc: dmHave ? '보유: 모든 직업의 가방에 있음. 별은 대장장이 강화에서' : '방어 +3, 체력 +40, 특수 회생. 모든 직업 가방에 하나씩, 코디 모습도 함께 열림',
+      price: DM_SINGAP_PRICE, wk: 1, once: true, have: dmHave, ok: () => !dmSingapHave(), give: () => dmSingapGive() };
     return [
+      dm,
       { ...mat(sm, sn, 6, 10), id: 'stage', name: `${M[sm].name} ${sn}개 (지금 단계 재료)`, give: () => give({ mats: { [sm]: sn } }) },
       mat('kalpa', 5, 6, 8), mat('silver1', 5, 5, 8), mat('scale', 5, 8, 4), mat('scroll', 1, 4, 5), mat('silver2', 2, 12, 4), mat('essence', 3, 15, 4),
       mat('pearl', 1, 45, 1), mat('silver3', 1, 190, 1),
@@ -264,6 +272,21 @@ function goods(tab) {
     { id: 'box2', icon: A.chestIcon(), name: '희귀 코디 상자', desc: '아직 없는 희귀 코디 하나', price: 35, wk: 2, ok: () => !!randomCostume(COS_GRADES[1]), give: () => dropCostume([1], '희귀 코디 상자') },
   ];
 }
+/** 동명성왕신갑 망토 장비가 어느 직업 가방에든 있는지. */
+function dmSingapHave() {
+  const inv = A.progress().inv || {};
+  return Object.values(inv).some(b => Array.isArray(b) && b.includes('sp:' + DM_SINGAP.id));
+}
+/** 모든 직업 가방에 하나씩 (game.js grantChamp와 같은 꼴: 가방이 아직 없는 직업은 처음 장비 둘과 함께). */
+function dmSingapGive() {
+  const p = A.progress();
+  p.inv = p.inv || {};
+  for (const c of A.classes()) {
+    const b = p.inv[c.id] = p.inv[c.id] || ['armor:0', 'weapon:0'];
+    if (!b.includes('sp:' + DM_SINGAP.id)) b.push('sp:' + DM_SINGAP.id);
+  }
+  A.banner(`무한장: ${DM_SINGAP.name}`);
+}
 /** Into the save, without a word (the window says what came). */
 function give(r) {
   const p = A.progress();
@@ -276,15 +299,15 @@ const COS_GRADES = { 0: [0, 1], 1: [2] }; // (costume.js dropCostume's tiers)
 const arm = { id: '', t: 0 };
 function rowOf(it, box) {
   const w = rw(), keys = A.rec().keys, used = w.buy[WEEK_ID[it.id] || it.id] || 0, left = it.wk - used;
-  const none = it.ok && !it.ok(), can = !it.lock && !none && left > 0 && keys >= it.price;
+  const none = it.ok && !it.ok(), can = !it.have && !it.lock && !none && left > 0 && keys >= it.price;
   const row = document.createElement('div');
   row.className = 'trade-row' + (can ? ' ready' : '');
   row.innerHTML = (it.icon ? `<img class="trade-pic" loading="lazy" src="${it.icon}" alt="">` : '<span class="trade-pic"></span>')
-    + `<div><b>${it.name}</b><span>${it.desc}</span><span>무한장 열쇠 ${it.price}개, 이번 주 ${Math.max(0, left)}/${it.wk}번 남음</span></div>`;
+    + `<div><b>${it.name}</b><span>${it.desc}</span><span>무한장 열쇠 ${it.price}개, ${it.once ? '한 번만' : `이번 주 ${Math.max(0, left)}/${it.wk}번 남음`}</span></div>`;
   const b = document.createElement('button');
   b.className = 'btn';
   const armed = arm.id === it.id && performance.now() - arm.t < 3000;
-  b.textContent = left <= 0 ? '이번 주 끝' : it.lock ? '한 상만' : none ? '남은 코디 없음' : armed ? '정말 교환' : '교환';
+  b.textContent = it.have ? '보유' : left <= 0 ? '이번 주 끝' : it.lock ? '한 상만' : none ? '남은 코디 없음' : armed ? '정말 교환' : '교환';
   b.disabled = !can;
   b.onclick = () => {
     // (값이 큰 것은 한 번 더 눌러야: 명품의 코디와 같게)
@@ -309,7 +332,7 @@ export function mrwBuy(id, tab = tabOf(id)) {
   A.save();
   A.hud();
   A.audio() && A.audio().play('chest');
-  const tail = `(남은 열쇠 ${r.keys}개, 이번 주 ${it.wk - w.buy[wid]}번 남음)`;
+  const tail = it.once ? `(남은 열쇠 ${r.keys}개, 모든 직업 가방에 들어감)` : `(남은 열쇠 ${r.keys}개, 이번 주 ${it.wk - w.buy[wid]}번 남음)`;
   A.say(tab === 'cos' ? `무한장 열쇠 ${it.price}개로 ${josa(it.name, '을')} 열었습니다. ${tail}` : `무한장 열쇠 ${it.price}개로 ${josa(it.name, '을')} 받았습니다. ${tail}`, 'sys');
   if (tab === 'cos' && got) A.banner(`코디: ${got}`);
   return true;

@@ -22,7 +22,7 @@ import { CHAMP_GEAR, champNames } from './champgear.js';
 export { CHAMP_GEAR, CHAMP_TIER, CHAMP_STAR_COST } from './champgear.js';
 export { EGG, EGG_SIG, EGG_COLLAB, EGG_FLASHY } from './egg.js';
 export { REGION, REGION_TIER, INDIA_GROUNDS, SILLA_GROUNDS } from './region.js';
-import { MYEONGPUM, myeongpumNames } from './myeongpum.js';
+import { MYEONGPUM, myeongpumNames, DM_SINGAP } from './myeongpum.js';
 import { HELMS, HELMS_LATE, helmNames } from './helms.js';
 import { ROUTES, ROUTE_WEAPONS, routeWeaponNames } from './routes.js';
 export { ROUTES, ROUTE_WEAPONS, ROUTE_TIER, ROUTE_SET } from './routes.js';
@@ -852,6 +852,14 @@ for (const c of HERO_WEAPONS) {
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
   for (const k of c.only) specialBase(sp, k);
+}
+// 동명성왕신갑 망토 (2026-12-15, myeongpum.js DM_SINGAP): 무한장 열쇠교환상에서 열쇠로, 모든 직업 — 맨 끝(저장된 자리는 하나도 안 움직임).
+for (const c of [DM_SINGAP]) {
+  CRAFTS.push(c);
+  const sp = { id: c.id, src: 'craft', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0, gyeok: null, base: c.base, worn: c.worn, srcName: c.how };
+  SPECIALS.push(sp);
+  SPECIAL[c.id] = sp;
+  for (const k of CLASSES.map(x => x.id)) specialBase(sp, k);
 }
 /** The pictures of the 패자의 황금 (tools/champ_assets.py icons). */
 export function champPictures() {
