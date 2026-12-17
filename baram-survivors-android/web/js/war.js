@@ -12139,6 +12139,19 @@ function jaengProps(W, out) {
   for (const s of W.seals) out.push({ war: true, wprop: 'jp', name: s.stone, x: s.x * TILE + TILE / 2, y: s.y * TILE + TILE - 6, label: `봉인석 ${s.name}`, s });
   for (const t of W.teams) out.push({ war: true, wprop: 'jp', name: 'war_brazier', x: t.spawn[0] * TILE + TILE / 2 + TILE * 1.5, y: t.spawn[1] * TILE + TILE - 10, k: 0.7, label: `${t.name} 진영`, team: t.id });
 }
+// 성 밖 둘레길의 막이 (2026-12-17 사용자 "길이 있는데 투명벽으로 막혀서 못가는 구간"): 진영 앞길 밖의 둘레길은 막혀 있다(문파는 제 문으로만
+// 들어간다: tools/yeon_war.py SHUT 'jangan'). 그 경계의 막힌 칸마다 연의 돌무더기(war_rocks 한 덩이)를 세워 막힌 것이 보이게.
+const JANGAN_SHUT = [[0, 0, 57, 11], [91, 0, 155, 11], [0, 139, 57, 155], [91, 139, 155, 155], [0, 12, 13, 55], [0, 81, 13, 138], [143, 12, 155, 55], [143, 81, 155, 138]];
+/** 장안성: the shut strip's tiles that touch an open tile outside it (once a war, on W.jgBar). */
+function jgBarCells(W) {
+  if (W.jgBar) return W.jgBar;
+  if (W.def.map !== 'jangan') return (W.jgBar = []);
+  const m = W.map, inS = (x, y) => JANGAN_SHUT.some(r => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]), out = [];
+  const op = (x, y) => x >= 0 && y >= 0 && x < m.cols && y < m.rows && !!m.walk[y * m.cols + x] && !inS(x, y);
+  for (const r of JANGAN_SHUT) for (let y = r[1]; y <= r[3]; y++) for (let x = r[0]; x <= r[2]; x++)
+    if (x < m.cols && y < m.rows && !m.walk[y * m.cols + x] && (op(x + 1, y) || op(x - 1, y) || op(x, y + 1) || op(x, y - 1))) out.push([x, y]);
+  return (W.jgBar = out);
+}
 function drawJaengProp(W, b) {
   const ctx = A.ctx, im = A.pic(`prop/${b.name}.png`);
   if (im && im.width) {
@@ -13697,6 +13710,7 @@ function grandProps(W, out) {
   if (B && B.body && !B.body.dead) out.push({ war: true, wprop: 'beast', b: B.body, x: B.body.x, y: B.body.y });
   for (const Pl of J.ploys) if (!Pl.done) { const c = Pl.hero ? null : Pl.by; out.push({ war: true, wprop: 'ploy', P: Pl, x: c ? c.x : G.player.x, y: (c ? c.y : G.player.y) + 1 }); }
   for (const t of W.teams) out.push({ war: true, wprop: 'jp', name: 'war_brazier', x: t.spawn[0] * TILE + TILE / 2 + TILE * 1.5, y: t.spawn[1] * TILE + TILE - 10, k: 0.7, label: `${t.name} 진영`, team: t.id });
+  for (const c of jgBarCells(W)) out.push({ war: true, wprop: 'jbar', x: c[0] * TILE + TILE / 2, y: (c[1] + 1) * TILE - 2 });
 }
 function drawGrandProp(W, b) {
   const G = A.G(), ctx = A.ctx, J = W.jg;
@@ -14953,6 +14967,7 @@ function drawWarProp(W, b) {
     return true;
   };
   if (b.wprop === 'jp') return drawJaengProp(W, b);
+  if (b.wprop === 'jbar') { const im = A.pic('prop/war_rocks.png'); if (im && im.width) A.ctx.drawImage(im, 0, 0, 32, im.height, Math.round(b.x - 24), Math.round(b.y - im.height * 1.5), 48, Math.round(im.height * 1.5)); return; }
   if (b.wprop === 'm2') return drawM2Prop(W, b);
   if (W.grand && (b.wprop === 'gdoor' || b.wprop === 'relic' || b.wprop === 'post' || b.wprop === 'throne' || b.wprop === 'beast' || b.wprop === 'ploy')) return drawGrandProp(W, b);
   if (b.wprop === 'shrine') return drawShrine(W, b);

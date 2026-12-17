@@ -235,9 +235,36 @@ def floor_open(data, crop):
 
 # Maps whose upper layer over a walked floor is no roof: 비무대's stone ring is drawn in that layer (the eaves rule shut the whole ring).
 NO_EAVES = {'kow_map_first_attack_battle_always'}
+# Fields whose eaves rule looks at the roof tile's picture (ROOF_SEEN): those made since (장안성, the 「쟁」's three).
+SEE_ROOF = {'jangan', 'bosspk_jp', 'bosspk_sea', 'bosspk_sky'}
 
 
-def blocked32(data, crop, unseen=True, eaves=True):
+# The eaves rule shut 연's movable tiles under its roof layer even where that layer holds only empty or nearly empty tiles over
+# plain ground (평양성's walls: two rows of empty roof tiles over the grass before every wall shut a band two or three game rows
+# deep, 2026-12-17 사용자 "길이 있는데 투명벽으로 막혀서 못가는 구간"). With the atlas, such a tile opens again when nothing over it is
+# drawn to ROOF_SEEN and its ground tile is plain floor (of its movable tiles, FLOOR_K or more stay open, 8 or more):
+# the 왜성 moat's rim, also under empty roof tiles but of its own rim tiles that are never open floor, stays shut.
+FLOOR_K = 0.7
+BIT_SEEN = 0.3
+ROOF_SEEN = 0.25
+
+
+def roof_cover(atlas):
+    """tid -> the share of a tile's pixels drawn (alpha > 128) in the map's atlas."""
+    import numpy as np
+    a = np.asarray(atlas.convert('RGBA'))[..., 3] > 128
+    cols = atlas.width // T
+    memo = {}
+
+    def cov(tid):
+        if tid not in memo:
+            x, y = (tid % cols) * T, (tid // cols) * T
+            memo[tid] = float(a[y:y + T, x:x + T].mean()) if y + T <= a.shape[0] else 0.0
+        return memo[tid]
+    return cov
+
+
+def blocked32(data, crop, unseen=True, eaves=True, atlas=None):
     """연's 32-pixel tiles in the crop a body may not stand on: not movable, or under the eaves.
 
     The eaves: 연 draws its roof layer over the walkers, so a movable tile under a roof's edge is
@@ -269,10 +296,14 @@ def blocked32(data, crop, unseen=True, eaves=True):
         for x in range(w):
             if not blk[y][x]:
                 on_floor[gid(x, y)] = on_floor.get(gid(x, y), 0) + 1
+    # (atlas given: "nothing drawn" is nothing drawn to BIT_SEEN: a tuft of grass or a pebble on the meadow, 연's decoration over
+    # the floor round an object it stands there, is no wall — 평양성's camp meadow was dotted with single shut cells)
+    cov = roof_cover(atlas) if atlas is not None else None
+    drawn = (lambda t: t >= 0 and cov(t) >= BIT_SEEN) if cov else (lambda t: t >= 0)
     for y in range(h):
         for x in range(w):
             if unseen and blk[y][x] and on_floor.get(gid(x, y), 0) >= 8 and not any(
-                    L['tiles'][(y0 + y) * W + x0 + x]['aioTileID'] >= 0 for L in data['tileLayers'][1:]):
+                    drawn(L['tiles'][(y0 + y) * W + x0 + x]['aioTileID']) for L in data['tileLayers'][1:]):
                 blk[y][x] = False
     out = [row[:] for row in blk]
     for y in range(h):
@@ -284,6 +315,30 @@ def blocked32(data, crop, unseen=True, eaves=True):
                 yy += 1
             if yy - y <= 4 and (yy >= h or blk[yy][x]):
                 out[y][x] = True
+    if eaves and atlas is not None:
+        def seen_at(x, y):
+            if y >= h or blk[y][x]:
+                return True
+            return any(t >= 0 and cov(t) >= ROOF_SEEN for t in (L['tiles'][(y0 + y) * W + x0 + x]['aioTileID'] for L in data['tileLayers'][1:]))
+        tot, ok = {}, {}
+        for y in range(h):
+            for x in range(w):
+                if blk[y][x]:
+                    continue
+                g = gid(x, y)
+                tot[g] = tot.get(g, 0) + 1
+                ok[g] = ok.get(g, 0) + (not out[y][x])
+        for y in range(h):
+            for x in range(w):
+                if not out[y][x] or blk[y][x]:
+                    continue
+                g = gid(x, y)
+                if g < 0 or tot[g] < 8 or ok[g] < FLOOR_K * tot[g]:
+                    continue
+                # (and the tile under it too: the row right over a drawn roof or wall stays shut, a body there stood on its edge)
+                if any(seen_at(x, yy) for yy in (y, y + 1)):
+                    continue
+                out[y][x] = False
     return out
 
 
@@ -370,9 +425,10 @@ SHUT = {'bimu': [(0, 0, 13, 3), (0, 9, 13, 11), (0, 4, 2, 8), (10, 4, 13, 8)],  
         # south wall it led to — the fight is inside the walls; the road up to the gatehouse stays open.
         'grand': [(36, 56, 39, 56), (0, 57, 77, 57)],
         # 장안성 쟁탈전: the strip outside the outer wall, shut but for the road before each of the four gates (the camps) — a
-        # guild walks into the city by its own gate, not round the wall to another's camp.
+        # guild walks into the city by its own gate, not round the wall to another's camp. (동쪽은 143부터: 144였을 때 성벽 바로 밖
+        # 한 칸 줄이 열려 막다른 길이었다. 경계의 막힌 칸에는 war.js 가 연의 돌무더기를 세워 막힌 것이 보이게 한다, JANGAN_SHUT)
         'jangan': [(0, 0, 57, 11), (91, 0, 155, 11), (0, 139, 57, 155), (91, 139, 155, 155),
-                   (0, 12, 13, 55), (0, 81, 13, 138), (144, 12, 155, 55), (144, 81, 155, 138)]}
+                   (0, 12, 13, 55), (0, 81, 13, 138), (143, 12, 155, 55), (143, 81, 155, 138)]}
 # 장안성 쟁탈전: the west and east gates' passages under their gatehouses (drawn open, 연's blocked layer shuts them), opened.
 OPEN_G = {'jangan': [(13, 67, 16, 69), (141, 67, 143, 69)]}
 # Fields too big to keep whole in memory (war.js streams their pieces): a small picture of the whole for the minimap,
@@ -519,10 +575,10 @@ def main():
             index.pop('grand', None)
             continue
         b = os.path.join(dec, bundle)
-        data, _ = yeon_maps.load_map(b, name)
+        data, atlas = yeon_maps.load_map(b, name)
         if walk_only:
             v = index[war]
-            v['walk'] = shut(war, walk_grid(open32(war, (floor_open(data, (x0, y0, x1, y1)) if name in FLOOR_OPEN else blocked32(data, (x0, y0, x1, y1), unseen=name not in SEEN_ONLY, eaves=name not in NO_EAVES))), v['cols'], v['rows'], RING.get(war)))
+            v['walk'] = shut(war, walk_grid(open32(war, (floor_open(data, (x0, y0, x1, y1)) if name in FLOOR_OPEN else blocked32(data, (x0, y0, x1, y1), unseen=name not in SEEN_ONLY, eaves=name not in NO_EAVES, atlas=atlas if war in SEE_ROOF else None))), v['cols'], v['rows'], RING.get(war)))
             print(war, 'walk', sum(r.count('#') for r in v['walk']), 'closed of', v['cols'] * v['rows'])
             continue
         if (b, name) not in full_cache:
@@ -538,7 +594,7 @@ def main():
                 img.crop((cx * CH, cy * CH, min(w, (cx + 1) * CH), min(h, (cy + 1) * CH))).save(
                     os.path.join(d, f'{war}_{cx}_{cy}.png'), optimize=True)
         cols, rows = w // G, h // G
-        walk = walk_grid(open32(war, (floor_open(data, (x0, y0, x1, y1)) if name in FLOOR_OPEN else blocked32(data, (x0, y0, x1, y1), unseen=name not in SEEN_ONLY, eaves=name not in NO_EAVES))), cols, rows, RING.get(war))
+        walk = walk_grid(open32(war, (floor_open(data, (x0, y0, x1, y1)) if name in FLOOR_OPEN else blocked32(data, (x0, y0, x1, y1), unseen=name not in SEEN_ONLY, eaves=name not in NO_EAVES, atlas=atlas if war in SEE_ROOF else None))), cols, rows, RING.get(war))
         walk = shut(war, walk)
         index[war] = {'w': w, 'h': h, 'chunk': CH, 'cols': cols, 'rows': rows, 'walk': walk, 'map': name, 'crop': [x0, y0, x1, y1]}
         if war in MINI:

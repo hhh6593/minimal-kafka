@@ -72,7 +72,9 @@ SHUT = {
 OPEN = {
     # 평양성 외성 네 문의 문길 (연은 문루 지붕 밑을 막아 두어 성 밖 둘레길이 성 안과 끊겨 있었다, 2443칸).
     # 2단계에서 war.js 가 이 칸에 성문을 세워 부서질 때까지 막는다 (배치 JSON gates.rect 와 같은 칸).
-    'hyeonmu_pyeong': [(77, 24, 78, 28), (77, 149, 78, 157), (15, 87, 16, 90), (140, 87, 144, 90)],
+    'hyeonmu_pyeong': [(77, 24, 78, 28), (77, 149, 78, 157), (15, 87, 16, 90), (140, 87, 144, 90),
+                       # (동쪽 높은 정원: 연은 동서 계단 한 타일 폭으로 이어 두었는데 48px 칸에서 끊겨 정원 전체가 막혔다)
+                       (118, 104, 118, 104), (109, 101, 109, 101)],
 }
 OPEN32 = {}  # 연 타일 (크롭 기준) 단위로 여는 칸: 다리 위처럼 연이 막아 둔 길
 
@@ -151,6 +153,42 @@ def open_small(data, crop, blk):
     return n
 
 
+BARE_K = 0.7     # open_bare: a ground tile walked on at least this share of the times it is laid
+
+
+def open_bare(data, crop, blk, atlas):
+    """연이 물건(나무, 천막, 울타리, 석등)을 세워 막아 둔 맨땅을 연다. 이 게임은 그 물건을 그리지 않아 보이는 것은 땅뿐이고,
+    그 칸은 보이지 않는 벽이었다(2026-12-17 사용자 "길이 있는데 투명벽"; 평양성 남동 정원과 성 밖 둘레길 끝).
+    여는 칸: 막혔고, 위 층에 보이는 그림이 없고(ROOF_SEEN 의 덮인 비율 5% 미만: 빈 타일만 놓인 칸 포함), 그 바닥 타일이 지도에서
+    BARE_K 이상 걷는 칸에 깔린 것(8번 이상). 물과 덤불 타일은 대부분 막힌 칸에 깔려 있어 열리지 않는다."""
+    from collections import Counter
+    W = data['width']
+    x0, y0 = crop[0], crop[1]
+    L = data['tileLayers']
+    mv = data['movables']
+    cov = yeon_war.roof_cover(atlas)
+    tot, walk = Counter(), Counter()
+    for i, c in enumerate(L[0]['tiles']):
+        tot[c['aioTileID']] += 1
+        walk[c['aioTileID']] += bool(mv[i])
+    n = 0
+    for y in range(len(blk)):
+        for x in range(len(blk[0])):
+            if not blk[y][x]:
+                continue
+            i = (y0 + y) * W + x0 + x
+            if mv[i]:
+                continue  # (막힌 까닭이 처마: 그대로)
+            g = L[0]['tiles'][i]['aioTileID']
+            if g < 0 or tot[g] < 8 or walk[g] < BARE_K * tot[g]:
+                continue
+            if any(L[k]['tiles'][i]['aioTileID'] >= 0 and cov(L[k]['tiles'][i]['aioTileID']) >= 0.05 for k in range(1, len(L))):
+                continue
+            blk[y][x] = False
+            n += 1
+    return n
+
+
 def components(walk):
     rows, cols = len(walk), len(walk[0])
     seen, parts = set(), []
@@ -172,21 +210,23 @@ def components(walk):
     return parts
 
 
-def build_walk(mid, data, img):
+def build_walk(mid, data, img, atlas=None):
     cfg = MAPS[mid]
     crop = cfg['crop']
     un = cfg.get('unseen', False)
-    blk = yeon_war.blocked32(data, crop, unseen=un is True)
+    blk = yeon_war.blocked32(data, crop, unseen=un is True, atlas=atlas)
     small = 0
     if un is not True:
         small = open_small(data, crop, blk)
         if un:
             # 보이지 않는 막이 규칙을 이 칸들 안에서만 (게임 칸 → 연 타일)
-            bu = yeon_war.blocked32(data, crop, unseen=True)
+            bu = yeon_war.blocked32(data, crop, unseen=True, atlas=atlas)
             for gx0, gy0, gx1, gy1 in un:
                 for y in range(gy0 * G // T, min(len(blk), ((gy1 + 1) * G + T - 1) // T)):
                     for x in range(gx0 * G // T, min(len(blk[0]), ((gx1 + 1) * G + T - 1) // T)):
-                        blk[y][x] = bu[y][x]
+                        blk[y][x] = blk[y][x] and bu[y][x]  # (open_bare 가 연 칸은 그대로)
+    if atlas is not None and un is not True:
+        small += open_bare(data, crop, blk, atlas)
     for x0, y0, x1, y1 in OPEN32.get(mid, []):
         for y in range(y0, y1 + 1):
             for x in range(x0, x1 + 1):
@@ -511,13 +551,13 @@ def main():
         need_img = not check or prev or mid not in index
         img = None
         if need_img:
-            data, _ = yeon_maps.load_map(b, cfg['map'])
+            data, atlas = yeon_maps.load_map(b, cfg['map'])
             full = yeon_maps.render(b, cfg['map'])
             crop = full.crop((x0 * T, y0 * T, x1 * T, y1 * T))
             img = Image.new('RGBA', crop.size, (0, 0, 0, 255))
             img.alpha_composite(crop)
             img = img.convert('RGB')
-            walk, rep = build_walk(mid, data, img)
+            walk, rep = build_walk(mid, data, img, atlas)
             w, h = img.size
             ent = {'w': w, 'h': h, 'chunk': CH, 'cols': w // G, 'rows': h // G, 'walk': walk, 'map': cfg['map'], 'crop': [x0, y0, x1, y1], 'mini': f'{mid}_mm'}
             print(mid, cfg['map'], (w, h), (ent['cols'], ent['rows']), json.dumps(rep, ensure_ascii=False))
