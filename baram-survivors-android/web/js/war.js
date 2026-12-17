@@ -6551,9 +6551,11 @@ function sideKit(W, b) {
  *  "직업별 특성도 부족해 … 사파는 조금 딜이 더 강하다던가"). 주는 쪽: 천성의 피해·치명타(1.8배라 기대값 1 + 0.8 × 확률), 사파의 피해·치명타와
  *  우두머리·정예·무사에게 더. 받는 쪽: 천성과 정사의 받는 피해, 정사의 체력 (전장의 일격은 체력의 몫이라 받는 피해로 나눔).
  *  대회 1:1(W.duel)은 맞춰 둔 그대로 두려고 천성만 (정사는 영웅도 예전처럼 game.js 몫만). */
+// (사용자 2026-12-17 "PK 더 아파진거 조사": AI 사파의 '우두머리, 정예, 무사에게 +20%'가 영웅과 AI 무사에게도 걸려, 사파 AI의 일격이
+//  예전의 1.31배였다 (피해 +5%, 치명 +5%, 무사 +20%). 사파 영웅이면 체력 -8%까지 더해 1.42배. AI의 +20%는 우두머리와 정예에만.)
 function aiNatOut(W, src, t) {
   const S = src.sideK && !W.duel ? SIDES[src.sideK] : null;
-  return natK(src.cls.id).aiOut * (S ? (1 + (S.dmg || 0)) * (1 + 0.8 * (S.crit || 0)) * (S.big && (t.war || t.hero || t.kind === 'boss' || t.kind === 'mini') ? 1 + S.big : 1) : 1);
+  return natK(src.cls.id).aiOut * (S ? (1 + (S.dmg || 0)) * (1 + 0.8 * (S.crit || 0)) * (S.big && (t.kind === 'boss' || t.kind === 'mini') ? 1 + S.big : 1) : 1);
 }
 function aiNatIn(W, t) {
   const S = t.sideK && !W.duel ? SIDES[t.sideK] : null;
