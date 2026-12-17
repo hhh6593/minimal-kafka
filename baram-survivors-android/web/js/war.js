@@ -4735,7 +4735,8 @@ function raiseBody(W, b, at, hpK, guard) {
   listOf(b.team).push(b);
 }
 function respawn(W, b) {
-  raiseBody(W, b, W.grand ? grandRiseAt(W, b, b.diedAt) : b.home || W.teams[b.team].spawn, 1, RISE.guard); // (쉼 없는 싸움: a moment untouchable at its camp)
+  const tk = b.ticket && b.diedAt; b.ticket = false;
+  raiseBody(W, b, tk ? b.diedAt : W.grand ? grandRiseAt(W, b, b.diedAt) : b.home || W.teams[b.team].spawn, 1, RISE.guard); // (쉼 없는 싸움: a moment untouchable at its camp)
   if (b.nemesis) { b.revenge = W.hero; b.revengeR = PK.nemesisR; b.revengeUntil = 1e9; }
   else if (b.revenge && alive(b.revenge) && !b.revenge.troop) { const foe = b.revenge; b.revengeUntil = W.t + PLAY_STYLE.revengeSec; A.later(rnd(0.5, 1.5), () => { if (!W.over && !b.dead) peopleRevenge(W, b, foe, !!foe.hero); }); }
   else b.revenge = null;
@@ -4822,7 +4823,8 @@ function heroUp(W) {
   p.hp = p.maxHp;
   p.mp = Math.max(p.mp, p.maxMp * 0.5);
   G.buffs.guard = G.t + 3;
-  const sp = W.grand ? grandRiseAt(W, W.hero, W.heroDiedAt) : W.teams[0].spawn;
+  const sp = W.heroTicket && W.heroDiedAt ? snap(W, W.heroDiedAt[0], W.heroDiedAt[1]) : W.grand ? grandRiseAt(W, W.hero, W.heroDiedAt) : W.teams[0].spawn;
+  W.heroTicket = false;
   heroTo(sp[0], sp[1]);
   W.hero.upT = W.t;
   A.addFx(A.FX.revive, 0, 2, { follow: true, anchor: 'bottom' });
@@ -8471,8 +8473,10 @@ function reviveHero(W, healer, g) {
   W.heroBack = 0;
   W.hero.dead = false;
   W.hero.upT = W.t; // (as heroUp: the time it stands counts from here)
-  p.hp = Math.max(1, p.maxHp * 0.4);
-  G.buffs.guard = Math.max(G.buffs.guard, G.t + 1.5);
+  // (사용자 2026-12-17 "죽었다 살아나면 피가 풀피가 아니네": 치유사가 살려 주면 40%로 일어나 곧 다시 쓰러졌다. 진영에서 일어날 때처럼 가득)
+  p.hp = p.maxHp;
+  p.mp = Math.max(p.mp, p.maxMp * 0.5);
+  G.buffs.guard = Math.max(G.buffs.guard, G.t + 3);
   W.ghosts = W.ghosts.filter(x => x !== g);
   credit(healer, 'revives', 1);
   if (W.raid && W.stat) W.stat.revives++;
@@ -13713,8 +13717,9 @@ function useTicket(W, t, b) {
   if (!(J.tickets[t] > 0)) return false;
   J.tickets[t]--;
   W.stat.tickets.push({ t: Math.round(W.t), team: t, hero: !!b.hero });
-  if (b.hero) { W.heroBack = G.t; A.say(`[부활권] 남은 ${J.tickets[0]}장`, 'sys'); }
-  else { b.respawnAt = G.t; if (t !== 0) A.say(`[부활권] ${W.teams[t].name} 문파장 ${b.name} 즉시 부활 (남은 ${J.tickets[t]})`, 'sys'); }
+  // (사용자 2026-12-17 "부활권 부활위치가 이상하고": 진영이나 가까운 거점에서 일어났다. 부활권은 쓰러진 그 자리에서)
+  if (b.hero) { W.heroBack = G.t; W.heroTicket = true; A.say(`[부활권] 남은 ${J.tickets[0]}장`, 'sys'); }
+  else { b.respawnAt = G.t; b.ticket = true; if (t !== 0) A.say(`[부활권] ${W.teams[t].name} 문파장 ${b.name} 즉시 부활 (남은 ${J.tickets[t]})`, 'sys'); }
   return true;
 }
 
