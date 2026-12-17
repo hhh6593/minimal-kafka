@@ -24134,8 +24134,8 @@ function ougiLook(x, y, now, side, cid, el, left, front, k = 1) {
   ctx.globalAlpha = a0;
 }
 /** 예전 그림(외부 CC0 sd_ougi_*)을 그대로 쓰는 계열 (2026-12-17 사용자 전후 비교 뒤 "전사 오의 도적 오의 궁사 오의 마도사 오의 주술사 오의 도깨비 오의는
- *  기존걸로 유지해줘"): 검, 술, 궁은 정사 모두, 권은 사파만. 정파 권(격투가)만 연 원본 (OUGI_FX). 도깨비(사파 권)는 새 후보를 고르는 중이라 예전 그대로. */
-const OUGI_OLD = new Set(['jung_sword', 'sa_sword', 'jung_magic', 'sa_magic', 'jung_bow', 'sa_bow', 'sa_fist']);
+ *  기존걸로 유지해줘"): 검, 술, 궁은 정사 모두 예전 그림. 권은 정사 모두 연 원본 (OUGI_FX). 도깨비(사파 권)는 새 후보 중 사용자가 고른 징벌 도깨비 불탈 (OUGI_FX.sa_fist). */
+const OUGI_OLD = new Set(['jung_sword', 'sa_sword', 'jung_magic', 'sa_magic', 'jung_bow', 'sa_bow']);
 const OUGI_LOOK = {
   sword: { dy: 0.45, a: 0.95, k0: 0.6 },
   fist: { dy: 0.42, a: 0.85, k0: 0.7 },
@@ -24150,6 +24150,8 @@ const OUGI_LOOK = {
  *  정파 권: 공명의 금빛 날개 불꽃 (k_mk_resonance). 칸 고르기와 값의 뜻은 SIDE_AURA와 같다 (k0: 펼칠 때 처음 크기). */
 const OUGI_FX = {
   jung_fist: { fx: 'k_mk_resonance', i0: 2, i1: 5, ms: 80, pp: true, w: 62, oy: 8, a: 0.9, up: true, k0: 0.7 },
+  // 사파 권 (도깨비): 일격필살'징벌의 불탈 쓴 도깨비 얼굴과 불길 (2026-12-17 사용자 "도깨비불탈로 하자", 후보 1)
+  sa_fist: { fx: 'k_dk_punish', i0: 5, i1: 11, ms: 80, pp: true, w: 92, oy: -22, a: 0.95, k0: 0.7 },
 };
 /** 오의가 열릴 때 한 번 (once: 처음 칸부터 끝 칸까지 한 번만): 정파 바닥에 퍼지는 기의 고리 (k_w_howl), 사파 솟는 불기둥 (k_a_inferno). */
 const OUGI_RISE = {

@@ -94,7 +94,7 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 ### 계열별 오의 (sd_ougi_<진영>_<계열>, 2026-12-12)
 
 **2026-12-17 바뀜**: 전후 비교 뒤 사용자 "전사, 도적, 궁사, 마도사, 주술사, 도깨비 오의는 기존걸로 유지"로 **아래 그림을 계속 씀**:
-sd_ougi_jung_sword_b/_f, sd_ougi_sa_sword, sd_ougi_jung_magic, sd_ougi_sa_magic, sd_ougi_jung_bow, sd_ougi_sa_bow, sd_ougi_sa_fist (game.js OUGI_OLD).
+sd_ougi_jung_sword_b/_f, sd_ougi_sa_sword, sd_ougi_jung_magic, sd_ougi_sa_magic, sd_ougi_jung_bow, sd_ougi_sa_bow (game.js OUGI_OLD). sd_ougi_sa_fist는 2026-12-17부터 쓰지 않음 (연 k_dk_punish로 바꿈).
 정파 권(격투가 등) sd_ougi_jung_fist만 쓰지 않고 연 원본 k_mk_resonance (OUGI_FX). 오의가 열리는 순간은 연 원본 (OUGI_RISE: 정파 k_w_howl, 사파 k_a_inferno).
 
 정파 금빛 (보통 섞기): 검 어검술 (fx_oga_ninja Katana_Pixel, 뒤쪽 반 _b 와 앞쪽 반 _f), 권 호신강기 (fire-fx-mikodrak), 술 금빛 후광 (cosmic-time 2), 궁 금빛 날개 (hires-slashes 날개).
