@@ -24097,8 +24097,8 @@ function ougiFill() {
     audio.play(k === 'jung' ? 'promote' : 'skill_rp_drain', 'buff', 1, k === 'jung' ? 1.1 : 0.85);
   }
 }
-/** 오의 상태의 그림. 직업 계열과 진영마다 다르다 (MUGONG_FAM, OUGI_FX): 검, 권, 술, 궁 넷에 정파와 사파. 모두 영웅 뒤 한 겹.
- *  front: 영웅을 그린 뒤 한 번 더 부르는 자리 (지금 그림은 앞 겹이 없어 그냥 돌아간다). */
+/** 오의 상태의 그림. 직업 계열과 진영마다 다르다 (MUGONG_FAM): 정파 권은 연 원본 (OUGI_FX), 나머지는 예전 그림 (OUGI_OLD, sd_ougi_*).
+ *  front: 영웅을 그린 뒤 한 번 더 불러 앞쪽 겹만 (정파 검 어검술의 앞쪽 칼). */
 function sideOugiDraw(x, y, now, front) {
   if (!(G.ougiT > G.t)) return;
   const tf = window.__ougiFx; // (시험: 후보 그림 바꿔 보기 {id, dy, anchor, k})
@@ -24109,31 +24109,47 @@ function sideOugiDraw(x, y, now, front) {
  *  k 투명도, now 초. 오의가 열리는 순간 솟는 기운 (OUGI_RISE) 이 1.2초 한 번, 영웅 뒤에. 그림은 진영 오라와 같은 미리 줄인 띠(auraStrip)에서
  *  칸 하나를 옮겨 그리기만 한다: 처음 0.3초 동안 k0에서 제 크기로 펼쳐지고 끝 0.4초에 사라진다. */
 function ougiLook(x, y, now, side, cid, el, left, front, k = 1) {
-  if (front) return;
-  const a0 = ctx.globalAlpha, sm0 = ctx.imageSmoothingEnabled, R = OUGI_RISE[side];
-  ctx.imageSmoothingEnabled = true;
-  if (R && el < 1.2) auraLayer(R, x, y, el, a0 * k * Math.min(1, (1.2 - el) / 0.3));
-  const fam = MUGONG_FAM[cid] || 'sword', L = OUGI_FX[side + '_' + fam];
-  if (L) {
-    const open = Math.min(1, el / 0.3), end = Math.min(1, left / 0.4);
-    auraLayer(L, x, y, now, a0 * k * Math.min(open, end), ctx, L.k0 + (1 - L.k0) * open);
+  const a0 = ctx.globalAlpha, fam = MUGONG_FAM[cid] || 'sword', key = side + '_' + fam;
+  if (!front) {
+    const sm0 = ctx.imageSmoothingEnabled, R = OUGI_RISE[side], L = !OUGI_OLD.has(key) && OUGI_FX[key];
+    ctx.imageSmoothingEnabled = true;
+    if (R && el < 1.2) auraLayer(R, x, y, el, a0 * k * Math.min(1, (1.2 - el) / 0.3));
+    if (L) {
+      const open = Math.min(1, el / 0.3), end = Math.min(1, left / 0.4);
+      auraLayer(L, x, y, now, a0 * k * Math.min(open, end), ctx, L.k0 + (1 - L.k0) * open);
+    }
+    ctx.globalAlpha = a0;
+    ctx.imageSmoothingEnabled = sm0;
   }
+  if (!OUGI_OLD.has(key)) return;
+  // (예전 그림 그대로: sd_ougi_<진영>_<계열>, 정파 검 어검술만 앞뒤 두 장)
+  const L = OUGI_LOOK[key] || OUGI_LOOK[fam];
+  let id = 'sd_ougi_' + key;
+  if (key === 'jung_sword') id += front ? '_f' : '_b';
+  else if (front) return;
+  if (!M.fx[id]) return;
+  const open = Math.min(1, el / 0.3), end = Math.min(1, left / 0.4);
+  ctx.globalAlpha = a0 * k * Math.min(open, end) * L.a;
+  drawFx(id, x, y - 44 * L.dy, now, L.k0 + (1 - L.k0) * open, 0, 'mid', true);
   ctx.globalAlpha = a0;
-  ctx.imageSmoothingEnabled = sm0;
 }
-/** 진영 오의의 그림 (2026-12-17 사용자 "그래픽 개선이 안된 항목": 외부 CC0 그림을 물들인 sd_ougi_*, sd_rise_*를 연 원본 기술 그림으로).
- *  정파: 검 아수라 칼바람이 몸을 감아 돈다 (k_v_rp_asura_u), 권 공명의 금빛 날개 불꽃 (k_mk_resonance), 술 등 뒤 팔괘진 (k_cl_bagua),
- *  궁 등에서 펼친 봉황 날개 (k_p_bonghwang). 사파: 검 발밑에서 타오르는 무간업화 (k_rp_inferno), 권 몸을 감는 보랏빛 마기 (k_rp_counter),
- *  술 등 뒤 핏빛 마기 문양 (k_cl_blood2), 궁 검붉은 매 날개 (g_zodiac_phoenix). 칸 고르기와 값의 뜻은 SIDE_AURA와 같다 (k0: 펼칠 때 처음 크기). */
+/** 예전 그림(외부 CC0 sd_ougi_*)을 그대로 쓰는 계열 (2026-12-17 사용자 전후 비교 뒤 "전사 오의 도적 오의 궁사 오의 마도사 오의 주술사 오의 도깨비 오의는
+ *  기존걸로 유지해줘"): 검, 술, 궁은 정사 모두, 권은 사파만. 정파 권(격투가)만 연 원본 (OUGI_FX). 도깨비(사파 권)는 새 후보를 고르는 중이라 예전 그대로. */
+const OUGI_OLD = new Set(['jung_sword', 'sa_sword', 'jung_magic', 'sa_magic', 'jung_bow', 'sa_bow', 'sa_fist']);
+const OUGI_LOOK = {
+  sword: { dy: 0.45, a: 0.95, k0: 0.6 },
+  fist: { dy: 0.42, a: 0.85, k0: 0.7 },
+  magic: { dy: 0.62, a: 0.9, k0: 0.5 },
+  bow: { dy: 0.58, a: 0.95, k0: 0.6 },
+  // (사파: 그림 한가운데가 아닌 곳이 발에 오도록. 혈마검륜 바퀴와 마기 연기 뿌리는 그림 아래쪽에 있어 발 높이에 맞춘다)
+  sa_sword: { dy: 0.89, a: 1, k0: 0.6 },
+  sa_fist: { dy: 1.48, a: 1, k0: 0.8 },
+  sa_magic: { dy: 0.6, a: 0.95, k0: 0.5 },
+  sa_bow: { dy: 0.58, a: 1, k0: 0.6 } };
+/** 진영 오의의 연 원본 그림 (2026-12-17 사용자 "그래픽 개선이 안된 항목"; 전후 비교 뒤 정파 권만 남김, 나머지는 OUGI_OLD).
+ *  정파 권: 공명의 금빛 날개 불꽃 (k_mk_resonance). 칸 고르기와 값의 뜻은 SIDE_AURA와 같다 (k0: 펼칠 때 처음 크기). */
 const OUGI_FX = {
-  jung_sword: { fx: 'k_v_rp_asura_u', i0: 3, i1: 13, ms: 60, pp: true, w: 112, ky: 0.7, oy: -20, a: 1, k0: 0.6 },
   jung_fist: { fx: 'k_mk_resonance', i0: 2, i1: 5, ms: 80, pp: true, w: 62, oy: 8, a: 0.9, up: true, k0: 0.7 },
-  jung_magic: { fx: 'k_cl_bagua', i0: 10, i1: 18, ms: 70, pp: true, w: 86, oy: -34, a: 1, k0: 0.5 },
-  jung_bow: { fx: 'k_p_bonghwang', i0: 0, i1: 3, ms: 90, pp: true, w: 96, oy: -26, a: 0.95, k0: 0.6 },
-  sa_sword: { fx: 'k_rp_inferno', i0: 0, i1: 13, ms: 70, w: 96, ky: 0.75, oy: 8, a: 0.85, up: true, k0: 0.6 },
-  sa_fist: { fx: 'k_rp_counter', i0: 0, i1: 6, ms: 70, pp: true, w: 72, oy: -18, a: 0.9, k0: 0.8 },
-  sa_magic: { fx: 'k_cl_blood2', i0: 15, i1: 18, ms: 90, pp: true, w: 88, oy: -32, a: 0.95, k0: 0.5 },
-  sa_bow: { fx: 'g_zodiac_phoenix', i0: 10, i1: 22, ms: 80, pp: true, w: 100, oy: -26, a: 0.95, k0: 0.6 },
 };
 /** 오의가 열릴 때 한 번 (once: 처음 칸부터 끝 칸까지 한 번만): 정파 바닥에 퍼지는 기의 고리 (k_w_howl), 사파 솟는 불기둥 (k_a_inferno). */
 const OUGI_RISE = {
@@ -32489,17 +32505,15 @@ function weaponVisualOf(cls, gear) {
 }
 /** 진영 오라 (2026-12-12 정파 금빛 문양진, 사파 핏빛 고리; 2026-12-17 사용자 "정사 선택시 나오는 오라는 그래픽 개선이 안된 항목같은데":
  *  외부 CC0 그림을 색만 바꿔 흐릿하던 sd_aura_*, sd_rise_*를 연 원본 기술 그림으로). 진영에 든 영웅의 발밑에 늘 깔린다.
- *  정파: 정파 무공 천강진기의 금빛 태극 팔괘진(k_p_cheonseon), 사파: 격투가 연옥만월의 핏빛 달 고리(o_mk_yeonok)를 바닥에 눕혀.
- *  9차 승급부터 한 겹 더: 정파는 압도적진격의 금빛 기운(o_w_apdo)이 몸 뒤로 오르고, 사파는 흑룡검풍의 검붉은 기운(o_w_heukaura)이 몸을 감는다.
+ *  사파: 격투가 연옥만월의 핏빛 달 고리(o_mk_yeonok)를 바닥에 눕혀, 9차부터 흑룡검풍의 검붉은 기운(o_w_heukaura)이 몸을 감는다.
+ *  정파는 전후 비교 뒤 예전 그림(sd_aura_jung, sd_rise_jung)으로 되돌림 (sideAura 안).
  *  각 그림의 한결같은 칸만 골라(시전의 나타나고 사라지는 칸은 뺌) 돌리거나 왕복해 끊김 없게, 보이는 폭(w)으로 크기를 맞춘다.
  *  영웅 뒤에 옅게(a), 겹마다 fxBlit 한 번. (fx: 그림, i0~i1: 도는 칸, ms: 칸 시간, pp: 왕복, w: 보이는 폭 px,
  *  ky: 세로 눌림(위에서 본 원을 바닥에 눕힘), oy: 발에서 위아래, up: 발에 세움(아니면 가운데), a: 알파) */
 const SIDE_AURA = {
-  jung: [{ fx: 'k_p_cheonseon', i0: 4, i1: 17, ms: 70, pp: true, w: 88, oy: 2, a: 0.7 }],
   sa: [{ fx: 'o_mk_yeonok', i0: 0, i1: 8, ms: 90, w: 80, ky: 0.42, oy: 2, a: 0.55 }],
 };
 const SIDE_RISE = {
-  jung: [{ fx: 'o_w_apdo', i0: 0, i1: 3, ms: 90, w: 64, oy: 8, a: 0.5, up: true }],
   sa: [{ fx: 'o_w_heukaura', i0: 0, i1: 7, ms: 80, pp: true, w: 62, ky: 0.9, oy: -20, a: 0.5 }],
 };
 const fxSpans = new Map();
@@ -32578,7 +32592,17 @@ function auraIcon(key, Ls, h) {
 const sideRiseBought = () => !!(progress.sideRise && progress.sideRiseOn !== false);
 function sideAura(x, y, now, side, risen, k = 1) {
   if (side === undefined) { const c = G && G.cls; side = c ? sideOf(c.id) : ''; risen = c && (promoOf(c.id) >= 9 || sideRiseBought()); }
-  const L = side && settings.sideAura !== false && SIDE_AURA[side];
+  if (!side || settings.sideAura === false) return;
+  if (side === 'jung') {
+    // (정파는 예전 그림 그대로, 2026-12-17 사용자 전후 비교 뒤 "정파 오라는 기존걸로 유지": 금빛 나침 문양진 sd_aura_jung, 9차 솟는 기운 sd_rise_jung)
+    const a0 = ctx.globalAlpha;
+    ctx.globalAlpha = a0 * 0.92 * k;
+    if (M.fx.sd_aura_jung) drawFx('sd_aura_jung', x, y - 2, now, 0.8, 0, 'mid', true);
+    if (risen && M.fx.sd_rise_jung) { ctx.globalAlpha = a0 * 0.8 * k; drawFx('sd_rise_jung', x, y + 4, now, 1.05, 0, 'bottom', true); }
+    ctx.globalAlpha = a0;
+    return;
+  }
+  const L = SIDE_AURA[side];
   if (!L) return;
   auraFx(L, x, y, now, k);
   if (risen && SIDE_RISE[side]) auraFx(SIDE_RISE[side], x, y, now, k);
