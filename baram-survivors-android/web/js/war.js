@@ -2192,6 +2192,7 @@ export const War = {
   /** The player moved the hero (game.js input): not away. */
   moved: () => { const G = A.G(); if (G.war) G.war.movedT = G.t; },
   neediest: () => neediest(),
+  heroUtil: u => heroUtil(u), // 보조 기술 (data.js UTIL): the hero's on the war's fighters
   heroHeal: (n, fx, poet, skip) => heroHeal(n, fx, false, skip), // (skip: the one game.js mended, its picture on it already)
   healed: (m, n) => credit(A.G().war.hero, 'heal', n),
   drawBody: b => drawBody(b),
@@ -3880,6 +3881,8 @@ function thinkCmdr(W, b) {
 /** A fighter's blow or spell at its target, by its class's kit. */
 function act(W, b, t) {
   const G = A.G(), kit = b.kit || KITS.warrior;
+  // (투명: whatever path brought it here, no blow of its own picks the hero out while hidden; a spread one still catches it)
+  if (t.hero && unseenHid(t)) { if (b.target === t) { b.target = null; b.retargetT = 0; } return; }
   if (b.troop) {
     if (b.cd.a > 0) return;
     b.cd.a = 1.3;
@@ -3973,8 +3976,8 @@ function act(W, b, t) {
     if ((onScreen(b) || onScreen(t)) && G.shots.length < 14) {
       // (A 궁사's shot was gold, game.js's 신령의기원 ring (131): a 기원 flying at the foe. An arrow now.)
       A.addShot(b, t, { color: b.cls.id === 'poet' ? '#5aa8ff' : b.cls.id === 'archer' ? '#e8c060' : '#ff8a20', fx: b.cls.id === 'archer' ? ARROW() : undefined, size: 3, speed: 460,
-        onHit: () => { if (!W.over) { hit(W, b, t, n); if (fxOk() && onScreen(t)) A.plainLook(b.cls, t, aiAlpha(b.team)); } } });
-    } else A.later(0.25, () => { if (!W.over) hit(W, b, t, n); });
+        onHit: () => { if (!W.over && !(t.hero && unseenHid(t))) { hit(W, b, t, n); if (fxOk() && onScreen(t)) A.plainLook(b.cls, t, aiAlpha(b.team)); } } });
+    } else A.later(0.25, () => { if (!W.over && !(t.hero && unseenHid(t))) hit(W, b, t, n); }); // (투명: a shot at the hero loses it)
     if (id) sound(W, b, 'skill_' + id, 'spell');
     pose(b, blowPose(b)); // a 궁사's shot is its bow's draw
   } else {
@@ -4012,6 +4015,69 @@ function guard(W, m, sec) {
   if (m.hero) supCount(W, 'buff');
   if (m.hero) G.buffs.shield = Math.max(G.buffs.shield, G.t + sec);
   else m.shield = G.t + sec;
+}
+// 보조 기술 (data.js UTIL; 2026-12-17 사용자 "직업 특색에 맞게 보조스킬"): a class's buff brings a turn of the fight besides, the
+// hero's (heroUtil, from game.js heroUtil) and its fighters' (aiUtil) alike. A fighter's holds and slows pass the hero by (사용자
+// "PK가 더 아파졌다": no new chain on it); its 보호 does reach the hero when they are of one side.
+/** Those who were on the hero lose it (투명): their target, prey and taunt, a grey "?" over them (drawBody). */
+function loseHero(W) {
+  const G = A.G(), h = W.hero;
+  let n = 0;
+  for (const l of W.alive) for (const b of l) {
+    if (b.hero || b.gate) continue;
+    if (b.target === h || b.prey === h || (b.taunt && b.taunt.by === h)) {
+      if (b.target === h) { b.target = null; b.retargetT = 0; }
+      if (b.prey === h) b.prey = null;
+      if (b.taunt && b.taunt.by === h) b.taunt = null;
+      b.lostAt = G.t;
+      n++;
+    }
+  }
+  if (W.diag) W.diag.lost = (W.diag.lost || 0) + n;
+  return n;
+}
+function heroUtil(u) {
+  const G = A.G(), W = G.war;
+  if (!W || W.over || G.dead) return 0;
+  if (u.lose) return loseHero(W);
+  const at = { tx: G.player.tx, ty: G.player.ty, team: 0, hero: true };
+  let n = 0;
+  if (u.taunt || u.hold || u.slow) for (const [e] of enemiesNear(W, at, u.r)) {
+    if (e.hero || e.cmdr || e.gate || e.kind === 'boss') continue;
+    if (u.taunt) { e.taunt = { by: W.hero, until: G.t + u.taunt }; e.target = W.hero; e.tWhy = 'taunt'; }
+    else afflict(W, W.hero, e, u.hold ? 'stun' : 'slow', u.hold || u.slow);
+    e.utilMark = { k: u.taunt ? '도발' : u.hold ? '결박' : '둔화', until: G.t + (u.taunt || u.hold || u.slow) };
+    n++;
+  }
+  if (u.ally) for (const m of W.alive[0]) if (!m.hero && !m.gate && !m.cmdr && !m.dead && d2(m, at) <= u.r) { guard(W, m, u.ally); m.utilMark = { k: '보호', until: G.t + u.ally }; n++; }
+  if (u.taunt && n) credit(W.hero, 'obj', 2 + Math.min(2, n)); // (as an AI tank's taunt counts)
+  if (W.diag) { const D = W.diag.util = W.diag.util || {}; D.hero = (D.hero || 0) + n; }
+  return n;
+}
+/** A fighter's 보조 기술: whether it would do something now (aiUtilWant), and what it does (aiUtil). */
+function aiUtilWant(W, b, u, t) {
+  const G = A.G();
+  if (u.cleanse && (b.slow > 0 || b.curse > 0 || b.despairT > G.t || b.rootT > G.t)) return true;
+  if (u.ally) return W.alive[b.team].some(m => m !== b && !m.gate && !m.cmdr && (m.hero ? !G.dead && G.player.hp < G.player.maxHp * 0.7 : !m.dead && hpk(m) < 0.7) && d2(m, b) <= u.r);
+  if (u.taunt) return enemiesNear(W, b, u.r).filter(([e]) => !e.hero).length >= 2;
+  if (u.hold || u.slow) { const near = enemiesNear(W, b, u.r).filter(([e]) => !e.hero); return near.length >= 2 || (near.length && hpk(b) < 0.6); }
+  return false;
+}
+function aiUtil(W, b, u) {
+  const G = A.G();
+  let n = 0;
+  if (u.cleanse) { b.slow = 0; b.curse = 0; b.despairT = 0; b.rootT = 0; }
+  if (u.taunt || u.hold || u.slow) for (const [e] of enemiesNear(W, b, u.r)) {
+    if (e.hero || e.cmdr || e.gate || e.kind === 'boss') continue;
+    if (u.taunt) e.taunt = { by: b, until: G.t + u.taunt };
+    else afflict(W, b, e, u.hold ? 'stun' : 'slow', u.hold || u.slow);
+    n++;
+  }
+  if (u.ally) for (const m of W.alive[b.team]) if (m !== b && !m.gate && !m.cmdr && !m.dead && d2(m, b) <= u.r) { guard(W, m, u.ally); n++; }
+  if (u.taunt && n) credit(b, 'obj', 2);
+  if (n && onScreen(b) && A.fxBudget('utilWord', 3)) A.floatText(b.x, b.y - 80, u.taunt ? '도발!' : u.hold ? '결박!' : u.slow ? '둔화!' : '보호', u.ally ? '#9ad8ff' : u.taunt ? '#ffd27a' : '#c8a8ff');
+  if (W.diag) { const D = W.diag.util = W.diag.util || {}; D.ai = (D.ai || 0) + 1; D.aiHit = (D.aiHit || 0) + n; }
+  return n;
 }
 
 function onScreen(b) {
@@ -6499,6 +6565,15 @@ function aiKit(cls, promo, lv, sl, n) {
   if (buff && out.length < n) out.push({ id: buff[0], kind: 'buff', cd: Math.max(10, (buff[1].cd || 12) * AI_CD), d: buff[1] });
   const shield = mine.filter(([, d]) => d.kind === 'buff' && (d.buff === 'shield' || d.buff === 'guard'))[0];
   if (shield && out.length < n + 1) out.push({ id: shield[0], kind: 'shield', cd: Math.max(12, (shield[1].cd || 14) * AI_CD), d: shield[1] });
+  // (보조 기술 data.js UTIL: the kit's own buff or guard brings it as it is cast; else one more of its own, its turn only (no 보호
+  //  or 강화 besides: the fighter no harder to strike for it), tried first where it does something (aiUtilWant). 투명 is the 도적's
+  //  act() and 무한장's way.)
+  const util = mine.find(([, d]) => d.util && !d.util.lose);
+  if (util) {
+    const has = out.find(x => x.id === util[0]);
+    if (has) has.util = true;
+    else out.unshift({ id: util[0], kind: 'util', cd: Math.max(12, (util[1].cd || 14) * AI_CD), d: util[1] });
+  }
   return out;
 }
 /** The sheets a fighter's skill draws from (the hero's cast of it at the fighter's 단: game.js skillSheets). */
@@ -6590,6 +6665,7 @@ function castSkills(W, b, t, many, big) {
     if (G.t < (sk[s.id] || 0)) continue;
     if (s.kind === 'shield' && hpk(b) > 0.6) continue;
     if (s.kind === 'buff' && (b.powT > G.t || b.hasteT > G.t)) continue;
+    if (s.kind === 'util' && (W.duel || !aiUtilWant(W, b, s.d.util, t))) continue; // (대회 1:1은 그대로)
     // A spread spell where it spreads (a crowd, the gate, a boss), else the single blows.
     if (s.kind === 'aoe' && !(many >= 2 || big) && b.skills.some(x => x.kind === 'single' && G.t >= (sk[x.id] || 0))) continue;
     if (movesSelf(s.d) && holdsZone(W, b)) continue; // (돌격 잠금: one holding a point keeps to it — the next one tried)
@@ -6605,8 +6681,9 @@ function castSkills(W, b, t, many, big) {
 function castSkill(W, b, t, s) {
   const G = A.G(), d = s.d, name = spellName(s.id, b.lv);
   const CS = W.castStat || (W.castStat = { cast: 0, vis: 0, shown: 0, nofx: 0 });
-  if (s.kind === 'buff' || s.kind === 'shield') {
-    if (s.kind === 'shield') b.shield = Math.max(b.shield || 0, G.t + 3);
+  if (s.kind === 'buff' || s.kind === 'shield' || s.kind === 'util') {
+    if ((s.kind === 'util' || s.util) && !W.duel) aiUtil(W, b, d.util);
+    if (s.kind === 'util') { /* its turn only */ } else if (s.kind === 'shield') b.shield = Math.max(b.shield || 0, G.t + 3);
     else if (d.buff === 'haste') b.hasteT = G.t + Math.min(5, d.duration || 4);
     else { b.powT = G.t + Math.min(5, d.duration || 4); b.powK = 1 + Math.min(0.3, (d.power || 0.4) * 0.4); }
     if (onScreen(b) && fxOk() && aiCast(W, b, s.id, { at: t })) { cue(b, 0.75); CS.shown++; }
@@ -9051,7 +9128,7 @@ function hexCast(W, b, t, kind) {
   const ok = afflict(W, b, t, kind, kind === 'stun' ? ROLE_ST.stun : kind === 'despair' ? ROLE_ST.despairSec : ROLE_ST[kind]);
   if (!ok) return false;
   // its look: its holding skill, or its first spell, on the struck (a few at a time)
-  const sk = kind === 'stun' && b.ccKit ? b.ccKit : (b.skills || [])[0];
+  const sk = kind === 'stun' && b.ccKit ? b.ccKit : (b.skills || []).find(x => x.kind !== 'util');
   if (sk && (onScreen(b) || onScreen(tt)) && fxOk()) aiCast(W, b, sk.id, { at: tt, foes: [tt] });
   if (onScreen(tt)) shout(W, b, { slow: '둔화', curse: '저주', despair: '절망', stun: '기절' }[kind]);
   pose(b, 'cast');
@@ -10108,7 +10185,7 @@ function statusHtml(W, b) {
   ];
   const kit = (b.hero ? [] : b.skills || []).map(k => {
     const d = k.d || SKILLS[k.id] || {};
-    const kind = { aoe: '광역', single: '단일', buff: '강화', shield: '보호' }[k.kind] || '';
+    const kind = { aoe: '광역', single: '단일', buff: '강화', shield: '보호', util: '보조' }[k.kind] || '';
     return `<span class="sk">${d.name || k.id}<small>${kind}</small></span>`;
   }).join('');
   const rec = `피해 ${A.shownNum(s.dmg || 0)}, 회복 ${A.shownNum(s.heal || 0)}, 받은 피해 ${A.shownNum(s.taken || 0)}, 처치/사망/도움 ${Math.round(s.kills || 0)}/${s.deaths || 0}/${Math.round(s.assists || 0)}`;
@@ -14849,6 +14926,10 @@ function drawBody(b) {
   if (b.wprop) return dbg.noprop ? null : drawWarProp(W, b);
   if (W.tac && !W.raid) drawTacMark(W, b);
   if (W.mhLock === b) drawLockMark(G, b);
+  // (투명: one that lost the hero looks about, a grey "?" over it, loseHero)
+  // (보조 기술: what the hero put on it, over it while it lasts: 도발, 결박, 둔화)
+  if (b.utilMark && b.utilMark.until > G.t && !b.dead) { A.ctx.font = 'bold 11px G9'; A.ctx.textAlign = 'center'; A.outline(b.utilMark.k, b.x, b.y - 76, b.utilMark.k === '도발' ? '#ffd27a' : b.utilMark.k === '보호' ? '#9ad8ff' : '#c8a8ff'); }
+  else if (b.lostAt !== undefined && G.t - b.lostAt < 1.5 && !b.dead) { A.ctx.font = 'bold 14px G9'; A.ctx.textAlign = 'center'; A.outline('?', b.x, b.y - 76 - 3 * Math.sin((G.t - b.lostAt) * 9), '#e8e8f4'); }
   // (무한장's 잠행: a shimmer only, no bar nor name over it)
   const mhHid = W.muhan && b.hidden > G.t;
   const alpha = (mhHid ? 0.16 + 0.06 * Math.sin(G.t * 9) : b.hidden > G.t ? 0.4 : b.lurk > G.t ? (b.team === 0 ? 0.6 : 0.45) : 1) * overAlpha(W, b);

@@ -8285,6 +8285,37 @@ function traitAfter(skill, def) {
 // One fade and one strike a 투명 (no flicker on and off): the hero stays hidden through the 잠행.
 const AMBUSH = { stalk: 1.2, grace: 1.2, k: 3.5, kLv: 0.25, follow: 3, followLong: 4, followK: 1.5, show: 0.6 };
 
+// 보조 기술 (data.js UTIL): what a class's buff does besides, on the hunting ground's monsters here and on a war's fighters in
+// war.js (War.heroUtil, the same as its AI casts: aiUtil). Holds on a boss are shorter (applyStatus).
+const UTIL_CLEANSE = ['slow', 'poison', 'venom', 'bleed', 'burn', 'curse', 'despair', 'mark', 'silence', 'stun', 'para', 'freeze'];
+function heroUtil(u) {
+  const p = G.player;
+  if (u.cleanse && p.sts) {
+    let n = 0;
+    for (const k of UTIL_CLEANSE) if (p.sts[k] && p.sts[k].until > G.t) { delete p.sts[k]; n++; }
+    if (n) floatText(p.x, p.y - 78, '해독', '#9ad8ff', true);
+  }
+  if (u.taunt || u.hold || u.slow) {
+    let n = 0;
+    for (const e of G.enemies) {
+      if (e.war || !(e.hp > 0) || e.ally || tdist(e, p) > u.r) continue;
+      if (u.hold) applyStatus(e, 'stun', u.hold);
+      else if (u.slow) applyStatus(e, 'slow', u.slow);
+      else { if (e.kind !== 'boss') e.tauntT = G.t + u.taunt; e.provoked = true; } // (도발: 동료를 노리던 몬스터도 영웅에게, moveEnemies)
+      n++;
+    }
+    if (n) floatText(p.x, p.y - 80, u.taunt ? '도발!' : u.hold ? '결박!' : '둔화!', u.taunt ? '#ffd27a' : '#c8a8ff', true);
+  }
+  if (G.war) War.heroUtil(u);
+}
+/** 보조 기술 auto: thrown when it would do something (a foe within its reach, a status to lift, an ally hurt near). */
+function utilWant(u) {
+  const p = G.player;
+  if (u.cleanse && p.sts && UTIL_CLEANSE.some(k => p.sts[k] && p.sts[k].until > G.t)) return true;
+  const r = u.r || 6;
+  return G.enemies.some(e => tkFoe(e) && tdist(e, p) <= r);
+}
+
 /** The strike the 암습 opens with: the hardest single throw among the hero's ready (or soon) blows. */
 function ambushOpener() {
   const left = G.buffs.stealth - G.t;
@@ -8724,7 +8755,7 @@ function update(dt) {
         // A buff is for a fight too (사용자 피드백: 빈 들판에 기술이 계속 나감): not thrown with no foe within six tiles —
         // a guard or a shield also when the hero is hurt. (A 기원 still goes out: it mends.)
         const d0 = SKILLS[s.id];
-        if (d0.kind === 'buff' && d0.buff !== 'stealth' && !(['shield', 'guard'].includes(d0.buff) && p.hp < p.maxHp * 0.9) && !G.enemies.some(e => tkFoe(e) && tdist(e, p) <= 6)) {
+        if (d0.kind === 'buff' && d0.buff !== 'stealth' && !(['shield', 'guard'].includes(d0.buff) && p.hp < p.maxHp * 0.9) && (d0.util ? !utilWant(d0.util) : !G.enemies.some(e => tkFoe(e) && tdist(e, p) <= 6))) {
           s.timer = 0;
           continue;
         }
@@ -11992,7 +12023,7 @@ function moveEnemies(dt) {
         faceTo(e, by.tx, by.ty);
         hurtMember(by, e.dmg * 0.8);
       }
-    } else if (G.party.length) {
+    } else if (G.party.length && !(e.tauntT > G.t)) { // (도발 heroUtil: the hero for its seconds)
       if (e.kind === 'boss' && G.aggro && !G.aggro.down) tgt = G.aggro;
       else {
         let bd = hidden ? 1e9 : Math.abs(e.tx - p.tx) + Math.abs(e.ty - p.ty) - 0.5;
@@ -13841,18 +13872,20 @@ function skillReach(d, st) {
 }
 /** 가까운 적 n까지 (range 칸 안, 가까운 순). 적 가리기는 tkFoe 하나로 (리팩토링 점검 2026-12-11: 여기와 onScreen엔 거르기가
  *  없거나 hp만 봐, 주문·강타·화면기·격·펫이 우리 편 쟁 무사나 무한장에서 잠행한 몸을 노렸음). n=1은 정렬 없이 한 번 훑기. */
+// (투명 2026-12-17: a war's fighter in its 잠행 is not picked out by the hero's aimed blows anywhere, as in 무한장; a spread one still catches it)
+const tkSeen = e => !(e.war && e.hidden > G.t);
 function nearestEnemies(n, range, from = G.player) {
   if (n === 1) {
     let best = null, bd = range;
     for (const e of G.enemies) {
-      if (!tkFoe(e)) continue;
+      if (!tkFoe(e) || !tkSeen(e)) continue;
       const d = tdist(e, from);
       if (d < bd || (best === null && d <= bd)) { best = e; bd = d; }
     }
     return best ? [best] : [];
   }
   const near = [];
-  for (const e of G.enemies) { if (!tkFoe(e)) continue; const d = tdist(e, from); if (d <= range) near.push([e, d]); }
+  for (const e of G.enemies) { if (!tkFoe(e) || !tkSeen(e)) continue; const d = tdist(e, from); if (d <= range) near.push([e, d]); }
   near.sort((a, b) => a[1] - b[1]);
   const out = [];
   for (let i = 0; i < near.length && i < n; i++) out.push(near[i][0]);
@@ -15185,6 +15218,7 @@ function castNow(skill, st) {
         G.ambush = { at: G.t, k: AMBUSH.k + AMBUSH.kLv * (skill.lv - 1) };
         if (!SH) for (const e of G.enemies) if (!e.kind && tdist(e, p) <= 8) e.lostAt = G.t;
       }
+      if (def.util && !SH) heroUtil(def.util); // 보조 기술 (data.js UTIL)
       if (def.buff === 'power') G.buffs.powerK = live ? Math.max(G.buffs.powerK || 0, def.power) : def.power;
       if (def.hpCost) p.hp = Math.max(1, p.hp * (1 - def.hpCost)); // (천마해체대법)
       // 스킬 2차 개편: what each class's buff brings besides (no two alike): 흡혈 (drain: a share of the
@@ -18871,7 +18905,7 @@ function plainTarget(reach) {
   const p = G.player;
   let best = priorityIn(reach), bd = best ? -1 : 1e9;
   for (const e of G.enemies) {
-    if (e.hp <= 0 || e.ally || (e.war && e.team === SIDE) || (e.hidden > G.t && G.war && G.war.muhan)) continue;
+    if (e.hp <= 0 || e.ally || (e.war && e.team === SIDE) || (e.hidden > G.t && e.war)) continue;
     const d = tdist(e, p);
     if (d < bd && d <= reach) { bd = d; best = e; }
   }
