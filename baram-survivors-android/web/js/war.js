@@ -33,7 +33,7 @@ import { wbInit, wbReady, wbStart, wbTick, wbInvuln, wbClampHp, wbDraw, wbBody, 
 import { banterInit, banterTick, banterKill, banterHeroDown, banterPk, banterPkAs } from './banter.js'; // 판 채팅 (도발·응원·얕봄·우러름)
 import { heroCall as heroCallP, peopleInit, peopleBind, peopleOpen, peopleEvent, peopleHeroKill, peopleEnd, peopleRevenge, followUp, voiced, fresh, recent, peopleState, peopleSay, peopleNemesis, peopleNote } from './people.js'; // 사람 명부, 말투, 주고받기 (2026-12-10)
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the fighters' words by situation, persona and class
-import { gwoeWeek, isMend, movesSelf, SIDE_OUGI, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
+import { gwoeWeek, isMend, movesSelf, SIDE_OUGI, SIDES, natK, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
 import { SPECIAL, specialName, dragonName, cpScale, raidRec, raidRecOn } from './items.js';
 import { warResult, warPerk } from './warperks.js'; // 전장 각인: 판 결과의 성물과 성주
 import { hasShield, gearName } from './avatar.js';
@@ -2562,7 +2562,7 @@ function walk(W, b) {
     opts.sort((a, c) => a[2] - c[2]);
     }
   }
-  const dur = 0.25 * 70 / b.speed * (b.slow > 0 ? 1.6 : 1) * (surging(W, b) ? 1 / TACTICS.surge.speed : 1) * (b.carry && b.role !== 'support' ? 1.25 : 1) * (b.relic ? 1 / GRAND.carrySlow : 1) * (W.grand && W.jg ? 1 / fxK(W, b.team, 'stable', 'move') : 1) * (b.cmdr ? 1.3 : 1) / (1 + (W.sbuff ? shrineOn(W, b.team, 'speed') : 0));
+  const dur = 0.25 * 70 / b.speed * (b.slow > 0 ? 1.6 : 1) * (surging(W, b) ? 1 / TACTICS.surge.speed : 1) * (b.carry && b.role !== 'support' ? 1.25 : 1) * (b.relic ? 1 / GRAND.carrySlow : 1) * (W.grand && W.jg ? 1 / fxK(W, b.team, 'stable', 'move') : 1) * (b.cmdr ? 1.3 : 1) / (1 + (W.sbuff ? shrineOn(W, b.team, 'speed') : 0)) / (b.cls ? natK(b.cls.id).speed : 1); // (천성: 이동 속도)
   const safe = (W.raid || W.jaeng) && W.danger.size && !W.danger.has(dk(b.tx, b.ty));
   // A free tile first; else through one of its own side (연's players pass through each other and
   // stand on one another: the crowd at a gate or round a boss no longer jams). A foe's tile stays shut.
@@ -4216,6 +4216,8 @@ function hit(W, src, t, dmg) {
   if (src.starLean) dmg *= 1 + src.starLean;
   if (src.sideK) { ougiFillAI(W, src); if (src.ougiT > G.t) dmg *= SIDE_OUGI[src.sideK].dmg; } // (진영 오의: AI)
   if (t.sideK && t.ougiT > G.t) dmg *= SIDE_OUGI[t.sideK].taken;
+  if (src.cls && !src.hero) dmg *= aiNatOut(W, src, t); // (천성·정사의 바탕 수치: AI, data.js CLASS_NATURE·SIDES)
+  if (t.cls && !t.hero) dmg *= aiNatIn(W, t);
   if (src.ambushT > G.t) dmg *= AMBUSH_K; // (기습: a sprung 매복's first seconds) // (강화: the weapon's ★ over the armour's, aiStars)
   if ((W.raid || W.mobs) && !t.war && !t.hero) return raidHit(W, src, t, dmg);
   if (t.spawnG > G.t) return; // (쉼 없는 싸움: just up at its camp or raised)
@@ -4258,6 +4260,7 @@ function hit(W, src, t, dmg) {
       if (W.grand) d *= n ? 1 / (1 + JANGAN.heroCrowd * Math.min(3, n)) : 1;
       else d *= n ? crowdK : alone ? (W.duel ? WAR_FAIR.duelT : WAR_FAIR.duel) : 1;
     }
+    d *= heroNatIn(W); // (천성·정사: 영웅이 받는 몫은 체력의 몫이라 여기서, hurtPlayer는 G.natDone으로 건너뜀)
     const d0 = d;
     // (무한장: its 방어·보호막·blink keep their part past MUHAN.cutMax — a fighter's 보호막 cuts its blows as ever, hit())
     if (!W.raid) d *= W.cutK || 1;
@@ -4268,7 +4271,8 @@ function hit(W, src, t, dmg) {
     W.hero.lastHitT = G.t;
     t.hitBy.set(src, G.t);
     const before = G.player.hp, unhit = G.player.inv > 0 || G.buffs.guard > G.t; // (무적 틈·돌진 무적: 솜씨로 피한 것, 보정 셈 밖)
-    A.hurtPlayer(d, src);
+    G.natDone = W.duel ? 1 : 2; // (1: 천성만 셈, 2: 정사의 받는 피해까지)
+    try { A.hurtPlayer(d, src); } finally { G.natDone = false; }
     const took = Math.max(0, before - Math.max(0, G.player.hp));
     if (!W.raid && before > 0 && !unhit) heroCutTrack(W, d0, took);
     // (in the blow's own measure: the share of its life taken, back in the life of an AI of its strength — heroWarShare)
@@ -4382,6 +4386,7 @@ function num(W, t, n, healing) {
 function healBody(W, src, m, n) {
   const G = A.G();
   if (!alive(m)) return;
+  if (src && src.cls && !src.hero) n *= natK(src.cls.id).heal; // (천성: 회복 기술, 도사)
   if (m.hero) {
     // A healer's mend is a share of the mended one's life (m.maxHp, the hero's own life for the
     // hero): in a war it is the hero's share as it is. (It was turned from the field's units as
@@ -6542,6 +6547,22 @@ function sideKit(W, b) {
   const pw = mine.find(([, d]) => d.kind === 'buff' && d.buff === 'power');
   if (pw && !b.skills.some(x => x.kind === 'buff')) b.skills.push({ id: pw[0], kind: 'buff', cd: Math.max(10, (pw[1].cd || 12) * AI_CD), d: pw[1] });
 }
+/** 천성 (data.js CLASS_NATURE)과 정사 (SIDES)의 바탕 수치를 AI의 일격에, 영웅이 game.js에서 받는 것과 같은 값으로 (2026-12-17 사용자
+ *  "직업별 특성도 부족해 … 사파는 조금 딜이 더 강하다던가"). 주는 쪽: 천성의 피해·치명타(1.8배라 기대값 1 + 0.8 × 확률), 사파의 피해·치명타와
+ *  우두머리·정예·무사에게 더. 받는 쪽: 천성과 정사의 받는 피해, 정사의 체력 (전장의 일격은 체력의 몫이라 받는 피해로 나눔).
+ *  대회 1:1(W.duel)은 맞춰 둔 그대로 두려고 천성만 (정사는 영웅도 예전처럼 game.js 몫만). */
+function aiNatOut(W, src, t) {
+  const S = src.sideK && !W.duel ? SIDES[src.sideK] : null;
+  return natK(src.cls.id).aiOut * (S ? (1 + (S.dmg || 0)) * (1 + 0.8 * (S.crit || 0)) * (S.big && (t.war || t.hero || t.kind === 'boss' || t.kind === 'mini') ? 1 + S.big : 1) : 1);
+}
+function aiNatIn(W, t) {
+  const S = t.sideK && !W.duel ? SIDES[t.sideK] : null;
+  return natK(t.cls.id).taken * (S ? (1 + (S.taken || 0)) / (1 + (S.hp || 0)) : 1);
+}
+function heroNatIn(W) {
+  const G = A.G(), S = W.duel ? null : G.side;
+  return natK(G.cls.id).taken * (S ? (1 + (S.taken || 0)) / (1 + (S.hp || 0)) : 1);
+}
 /** 진영 오의 (game.js ougiFill 과 같은 셈): 때릴 때마다 0.25초에 한 칸, SIDE_OUGI.max 칸이 차면 dur 초 동안 오의 (주는 피해 ×dmg, 받는 피해 ×taken),
  *  끝나고 cool 초는 차지 않는다. 그림은 원수에게만 (drawBody: 모두에게 그리면 눈이 아프다). */
 function ougiFillAI(W, b) {
@@ -6570,7 +6591,7 @@ function castSkills(W, b, t, many, big) {
     // A spread spell where it spreads (a crowd, the gate, a boss), else the single blows.
     if (s.kind === 'aoe' && !(many >= 2 || big) && b.skills.some(x => x.kind === 'single' && G.t >= (sk[x.id] || 0))) continue;
     if (movesSelf(s.d) && holdsZone(W, b)) continue; // (돌격 잠금: one holding a point keeps to it — the next one tried)
-    sk[s.id] = G.t + s.cd * rnd(0.9, 1.15) * haste * (b.gearStyle === 'util' ? AI_STYLE.util.cd : 1) * (b.cdK || 1);
+    sk[s.id] = G.t + s.cd * rnd(0.9, 1.15) * haste * (b.gearStyle === 'util' ? AI_STYLE.util.cd : 1) * (b.cdK || 1) * (b.cls ? natK(b.cls.id).cdMul : 1); // (천성: 재사용 대기)
     b.gcdT = G.t + b.gcd * (b.role === 'healer' ? 1.7 : 1) * (b.play === 'chatter' ? 2 : 1) * rnd(0.85, 1.2) * haste;
     // (nothing in the hero's reach of it — a blink with no foe ahead —: not cast, the next one tried)
     if (castSkill(W, b, t, s)) return true;
