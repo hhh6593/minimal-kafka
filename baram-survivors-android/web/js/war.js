@@ -572,31 +572,29 @@ function injectUi() {
   #war-call-btn { font: 700 11px G11, monospace; padding: 2px 6px; color: #f4e2c0; background: #1a2a10; border: 2px solid rgb(88,168,60); }
   body:not(.war) #war-call-btn { display: none; }
   body.muhan #war-call-btn { display: none; } /* (불편 점검 2026-12-16: 무한장 싸움방은 모두가 적이라 부를 아군이 없다) */
-  .jaeng-cmd { box-sizing: border-box; min-width: 40px; font: 700 11px G11, monospace; padding: 2px 5px; color: #f4e2c0; background: #2a1030; border: 2px solid rgb(176,90,255); }
+  /* (지휘판 정리 2026-12-17: 전술 넷과 쟁 지휘 넷이 같은 칸 크기로 오른쪽 한 줄에, 쟁 지휘가 전술 바로 위. 접기 없음. 높이는 padLayout이 #keys 위에 맞춘다) */
+  .jaeng-cmd, #war-tac button { box-sizing: border-box; width: 50px; height: 22px; padding: 0 1px; font: 700 10px/18px G11, monospace; white-space: nowrap; overflow: hidden; text-align: center; }
+  .jaeng-cmd { color: #f4e2c0; background: #2a1030; border: 2px solid rgb(176,90,255); }
   .jaeng-cmd.cool { opacity: 0.45; }
-  #jaeng-cmds { position: fixed; right: calc(env(safe-area-inset-right) + 4px); top: 34%; z-index: 30; display: grid; grid-template-columns: repeat(2, auto); gap: 3px; } /* (탈출 넷째 키: 2×2, 세로 넷은 현황에 겹침) */
+  #jaeng-cmds { position: fixed; right: calc(env(safe-area-inset-right) + 8px); top: 30%; z-index: 30; display: grid; grid-template-columns: repeat(2, 50px); gap: 3px; }
   body:not(.jaeng) #jaeng-cmds { display: none; }
-  #war-tac { position: fixed; right: calc(env(safe-area-inset-right) + 4px); top: 44%; z-index: 30; display: grid; grid-template-columns: repeat(2, auto); gap: 3px; } /* (탈출 넷째 키: 2×2, 세로 넷은 현황에 겹침) */
-  body.jaeng #war-tac { top: 34%; right: calc(env(safe-area-inset-right) + 92px); } /* (2026-12-14: 62px이면 쟁 지시 열 왼쪽 절반(보스, 봉인)을 덮었다 → 그 열 너비 40×2+3+4 밖으로) */
+  #war-tac { position: fixed; right: calc(env(safe-area-inset-right) + 8px); top: 44%; z-index: 30; display: grid; grid-template-columns: repeat(2, 50px); gap: 3px; }
   /* (4차 분석 #15: 쟁 단추 13개 → 지휘 넷은 「지휘 ▸」 하나로 접는다. 접힌 동안 지휘 칸은 자리만 지키고(보이지 않게), 전술 넷이 그 자리에 선다.
      펼치면 지금처럼 지휘 넷이 오른쪽, 전술이 그 왼쪽. 접기 단추는 어느 쪽이든 같은 자리(둘째 줄 밑)) */
-  #jaeng-fold { grid-column: 1 / -1; box-sizing: border-box; font: 700 11px G11, monospace; padding: 2px 5px; color: #ffe0a0; background: #3a1640; border: 2px solid rgb(176,90,255); }
-  body.jaeng:not(.jcmd-open) #jaeng-cmds .jaeng-cmd { visibility: hidden; pointer-events: none; }
-  body.jaeng:not(.jcmd-open) #war-tac { right: calc(env(safe-area-inset-right) + 4px); }
-  body.jaeng #war-tac { z-index: 31; }
+  #jaeng-fold { display: none; }
   /* (4차 분석 #5: 지휘 선택은 처음 한 번만 가운데, 그다음부터 전술 키 왼쪽의 세로 칸 (cmdPanel이 자리를 잰다)) */
-  #war-cmd.side { left: auto; transform: none; padding: 3px 4px; align-items: stretch; }
-  #war-cmd.side .wc-row { flex-direction: column; flex-wrap: nowrap; gap: 3px; }
-  #war-cmd.side button { font-size: 11px; padding: 2px 5px; min-width: 0; }
-  #war-cmd.side button small { max-width: 104px; font-size: 8px; }
+  #war-cmd.side { left: auto; transform: none; padding: 2px 3px 3px; align-items: stretch; gap: 2px; }
+  #war-cmd.side .wc-h { font-size: 10px; line-height: 12px; text-align: center; white-space: nowrap; }
+  #war-cmd.side .wc-row { display: grid; grid-template-columns: repeat(2, 68px); gap: 3px; }
+  #war-cmd.side button { box-sizing: border-box; width: 68px; height: 32px; font: 700 11px/13px G11, monospace; padding: 1px 2px; min-width: 0; white-space: nowrap; overflow: hidden; }
+  #war-cmd.side button small { max-width: none; font: 8.5px/11px G9, sans-serif; white-space: nowrap; }
   #war-tac[hidden], body:not(.war) #war-tac { display: none; }
   /* (UI 점검 2026-11-28) On a low phone the column stays above 현황·모여 (at 44% of 360px its 후퇴 sat on 모여);
      over the result and the 현황 board the tactics and the 쟁 commands step aside (they stood over the medals). */
   body:not(.jaeng) #war-tac { top: min(44%, calc(100% - 240px)); }
-  body.jaeng #war-tac, #jaeng-cmds { top: min(34%, calc(100% - 256px)); } /* (QA 2026-12-05: 780×360에서 신단이 현황에 11px 겹침) */
   body:has(#war-result:not([hidden])) #war-tac, body:has(#war-result:not([hidden])) #jaeng-cmds,
   body:has(#war-result:not([hidden])) #war-cmd { display: none; }
-  #war-tac button { font: 700 11px G11, monospace; padding: 2px 5px; color: #f4e2c0; background: #301a0a; border: 2px solid rgb(230,120,60); min-width: 52px; }
+  #war-tac button { color: #f4e2c0; background: #301a0a; border: 2px solid rgb(230,120,60); }
   #war-tac button.cool { opacity: 0.45; }
   #war-tac button.on { background: #6a2a10; color: #ffe0a0; }
   #war-cmd { position: fixed; left: 50%; top: 21%; transform: translateX(-50%); z-index: 31; display: flex; flex-direction: column; align-items: center; gap: 3px;
@@ -638,7 +636,7 @@ function injectUi() {
     const c = document.createElement('button');
     c.id = 'war-call-btn';
     c.textContent = '모여';
-    c.title = '주변 아군을 불러 따라오게 한다';
+    c.title = '내 분대와 가장 가까운 쉬는 분대를 어디서든 불러 22초 동안 따라오게 한다';
     c.onclick = () => heroCall();
     b.after(c);
     // 「쟁」: the hero's command to its squad and the first (20 s, every 10 s), a small column of
@@ -2367,6 +2365,7 @@ function updateWar(dt) {
       if (W.L) { m2Orders(W, 0); m2Orders(W, 1); }
     }
     for (const t of teamsOf(W)) squadTactics(W, t);
+    for (const t of teamsOf(W)) squadJobs(W, t);
     heroLead(W);
   }
   if (!W.jaeng && !W.grand) warCommands(W, dt);
@@ -3291,10 +3290,35 @@ function think(W, b) {
     gateHold(W, b, order);
     return;
   }
-  // Nothing to fight: to the order's spot, in a loose formation by role.
-  b.dest = formation(W, b, order);
+  // Nothing to fight: to the order's spot, in a loose formation by role (one stood idle a while: idleHelp first).
+  b.dest = idleHelp(W, b, order) || formation(W, b, order);
   gateHold(W, b, order);
 }
+/**
+ * 멍하니 선 이 (팀 기여, 2026-12-17): 측정에서 서 있는 시간의 절반 남짓은 명령 자리가 아닌 곳이었다 (분대장 곁에 붙어 분대장이
+ * 기다리거나 다른 데 싸우는 동안, 도착한 대열 자리가 명령에서 먼 곳). 같은 칸에 3초 넘게 적도 없이 섰으면:
+ *  - 우리 편 싸움(teamFights)이 16칸 안이면 (지키는 분대는 지킬 자리 12칸 안의 싸움만) 그리로 합류;
+ *  - 아니고 명령 자리에서 5칸 넘게 떨어졌으면 분대장을 기다리지 않고 명령 자리로.
+ * 명령 자리에 도착해 할 일이 없는 분대는 squadJobs가 맡는다.
+ */
+function idleHelp(W, b, order) {
+  const G = A.G();
+  if (b.lastTile !== b.ty * 4096 + b.tx) { b.lastTile = b.ty * 4096 + b.tx; b.stillAt = G.t; return null; }
+  if (G.t - (b.stillAt || G.t) < 3 || b.troop || b.cmdr || order.kind === 'ambush' || order.kind === 'follow' || (W.mode === 'siege' && !W.gateDown)) return null;
+  if (TROLL_IDLE.has(b.play) && W.t >= (b.afkAt || 0) && W.t < (b.afkUntil || 0)) return null;
+  const keep = b.squad && (b.squad.keep || order.kind === 'hold' || order.kind === 'defend');
+  const F = W.fights && W.fights[b.team];
+  let best = null, bd = 1e9;
+  if (F) for (const f of F) {
+    const d = hypot(f.x - b.tx, f.y - b.ty);
+    if (d < 3 || d > 16 || (keep && hypot(f.x - order.x, f.y - order.y) > 12)) continue;
+    if (d < bd) { bd = d; best = f; }
+  }
+  if (best) { b.stillAt = G.t; beh(W, 'idleHelp'); return snap(W, best.x + (b.id % 3) - 1, best.y + ((b.id >> 1) % 3) - 1); }
+  if (hypot(order.x - b.tx, order.y - b.ty) > 5) { b.stillAt = G.t; beh(W, 'idleGo'); return snap(W, order.x + (b.fjx || 0), order.y + (b.fjy || 0)); }
+  return null;
+}
+const TROLL_IDLE = new Set(['afk', 'late']);
 /**
  * 현무전, the defence while its gate stands. Out on the field it came one by one from its camp far behind into the whole
  * attack (1 kill to 300 in a war); in the gate's own passage one side or the other was cut down in the crowd there
@@ -3385,7 +3409,8 @@ function formation(W, b, order) {
       return linkedSnap(W, b, ld.tx + sx * 2 + Math.round(b.fjx / 2), ld.ty + sy * 2 + Math.round(b.fjy / 2), [order.x, order.y]);
     }
     if (ld === b && farL > 9) {
-      if (G.t > (b.waitUntil || 0) + 4 && b.squad.members.filter(m => m !== b && !m.hero && !m.dead && d2(m, b) > 7 && d2(m, b) < 30).length >= 2) { b.waitUntil = G.t + 2; beh(W, 'wait'); }
+      // (팀 기여 2026-12-17: 6초에 2초씩 서서 기다려, 큰 맵에서 분대가 서 있는 시간의 3할이 이것이었다 → 12초에 1.2초, 뒤처진 이가 14칸 안일 때만)
+      if (G.t > (b.waitUntil || 0) + 12 && b.squad.members.filter(m => m !== b && !m.hero && !m.dead && d2(m, b) > 7 && d2(m, b) < 14).length >= 2) { b.waitUntil = G.t + 1.2; beh(W, 'wait'); }
       if (G.t < (b.waitUntil || 0)) return [b.tx, b.ty];
     }
   }
@@ -3515,7 +3540,15 @@ function thinkHealer(W, b, order) {
   if (!close) {
     const anchor = healerAnchor(W, b, sq, order);
     let at;
-    if (low && d2(low, b) > 7) at = [low.tx, low.ty];
+    // (팀 기여: 9칸 안에 고칠 이가 없으면 싸우는 아군 쪽으로 (16칸, 곁을 맡은 이에게서 12칸 안), 그 뒤 두 칸에 선다)
+    const need = !low && !(W.mode === 'siege' && !W.gateDown) ? healNeed(W, b, anchor) : null;
+    if (need) {
+      const foe = need.lastHitBy && alive(need.lastHitBy) && need.lastHitBy.team !== b.team ? need.lastHitBy : null;
+      const dx = foe ? need.tx - foe.tx : 0, dy = foe ? need.ty - foe.ty : 0, n = hypot(dx, dy) || 1;
+      at = foe ? [Math.round(need.tx + dx / n * 2.5), Math.round(need.ty + dy / n * 2.5)] : [need.tx, need.ty];
+      b.healGo = G.t;
+    }
+    else if (low && d2(low, b) > 7) at = [low.tx, low.ty];
     else if (anchor) {
       const foe = nearest(W, anchor, 8);
       if (foe) {
@@ -3530,6 +3563,22 @@ function thinkHealer(W, b, order) {
   }
 }
 
+/** A healer with nobody to mend near: the nearest of its side struck lately or hurt, 7~16 tiles off (within 12 of the one it keeps). */
+function healNeed(W, b, anchor) {
+  const G = A.G(), ax = anchor ? (anchor.hero ? G.player.tx : anchor.tx) : b.tx, ay = anchor ? (anchor.hero ? G.player.ty : anchor.ty) : b.ty;
+  // (전담 치유사: 영웅이 싸우거나 다쳤으면 곁에)
+  if (b.pocket && !G.dead && (G.player.hp < G.player.maxHp * 0.9 || G.t - (W.hero.fightT || -9) < 3)) return null;
+  let best = null, bd = 1e9;
+  for (const m of W.alive[b.team]) {
+    if (m === b || m.gate || m.cmdr || m.troop || (m.hero && G.dead)) continue;
+    const d = d2(m, b);
+    if (d <= 7 || d > 16 || Math.abs(m.tx - ax) + Math.abs(m.ty - ay) > 12) continue;
+    if (!(G.t - (m.lastHitT || -9) < 3 || hpk(m) < 0.8)) continue;
+    const s = d - (G.t - (m.lastHitT || -9) < 3 ? 3 : 0) - (m.role === 'tank' ? 1 : 0);
+    if (s < bd) { bd = s; best = m; }
+  }
+  return best;
+}
 /** The fighter a healer keeps: its squad's tank (the hero, when the hero is that tank), else the
  * guild's tank nearest its squad's order, else a mate of its squad. */
 function healerAnchor(W, b, sq, order) {
@@ -6647,6 +6696,7 @@ function answers(W, who, lines, n) {
 function myOrder(W, b) {
   const G = A.G(), sq = b.squad;
   let o = sq.order || { x: W.teams[b.team].spawn[0], y: W.teams[b.team].spawn[1], kind: 'hold' };
+  if (sq.job && sq.job.until > G.t) o = sq.job.order; // (분대 일감: squadJobs)
   if (b.team === 0 && following(W, b)) o = W.lead.order;
   if (!b.ord) { b.ord = o; return o; }
   // (Once it follows the hero, it keeps up with it.)
@@ -6664,6 +6714,8 @@ function myOrder(W, b) {
 function following(W, b) {
   const G = A.G(), L = W.lead;
   if (!L || !L.on || !L.order) return false;
+  // (팀 기여: 영웅이 적도 목표도 없이 서 있으면 곁을 지키는 이(전담 치유사, 분대 탱·치유사)만 남고, 나머지는 제 분대의 일로 간다)
+  if (L.calm && !b.pocket && !(b.squad === W.hero.squad && (b.role === 'tank' || b.role === 'healer'))) return false;
   if (b.squad === W.hero.squad) return b.heed > 0.12 || W.callUntil > G.t;
   return b.followT > G.t;
 }
@@ -6720,6 +6772,10 @@ function heroLead(W) {
   const obj = heroObjective(W);
   if (moved > 0) L.stillT = G.t;
   const lazy = G.t - L.stillT > 25 && !obj;     // stood about long, nowhere in particular
+  // 조용히 선 영웅 (팀 기여): 6초 남짓 서 있고 10칸 안에 적도, 목표도, 부름도 없으면 (following이 따르는 이를 놓아준다)
+  let foeBy = false;
+  for (const t of teamsOf(W)) { if (t === 0 || foeBy) continue; for (const e of W.alive[t]) if (!e.gate && Math.abs(e.tx - p.tx) + Math.abs(e.ty - p.ty) <= 10) { foeBy = true; break; } }
+  L.calm = !called && !obj && !foeBy && G.t - L.stillT > 2;
   const want = called || (!W.raid && dHome > 7 && !homeward && !lazy && (obj ? dBase > 3 : dBase > 7 && (moved >= 4 || (L.on && dBase > 5))))
     || (W.raid && !homeward && !lazy && dBase > 6 && (moved >= 4 || (L.on && dBase > 4)) && (!W.boss || d2(h, W.boss) > 5));
   if (want) { L.lastWant = G.t; if (!L.pend) L.pend = G.t; } else L.pend = 0;
@@ -6773,6 +6829,16 @@ function heroCall() {
   W.chatT = G.t;
   heroLead(W);
   const near = W.alive[0].filter(b => !b.hero && !b.troop && !b.cmdr && !b.gate && Math.abs(b.tx - p.tx) + Math.abs(b.ty - p.ty) <= 14);
+  // (호출, 2026-12-17: 14칸 밖은 들리지 않아 떨어진 뒤엔 소용없었다. 이제 내 분대와, 싸우지 않는 분대 중 가장 가까운 하나가
+  //  어디에 있든 22초 동안 나를 따라온다 (수비 분대는 다른 분대가 없을 때만). 몇 명 오는지 띠에 쓴다)
+  const calledSq = W.raid || W.muhan || !W.hero.squad ? [] : [W.hero.squad];
+  const free = (calledSq.length ? W.teams[0].squads || [] : []).filter(q => q !== W.hero.squad && !q.tac && livingOf(q).length && !livingOf(q).some(m => G.t - (m.fightT || -9) < 2));
+  free.sort((a, b) => (a.keep ? 1 : 0) - (b.keep ? 1 : 0) || hypot(squadCentre(W, a)[0] - p.tx, squadCentre(W, a)[1] - p.ty) - hypot(squadCentre(W, b)[0] - p.tx, squadCentre(W, b)[1] - p.ty));
+  if (free[0]) { calledSq.push(free[0]); free[0].job = null; }
+  let pulled = 0;
+  for (const q of calledSq) for (const b of livingOf(q)) if (!b.hero && !b.carry && !b.relic) { b.followT = G.t + 22; pulled++; }
+  for (const b of near) if (following(W, b) && !calledSq.includes(b.squad)) pulled++;
+  if (calledSq.length) A.banner(`모여: ${pulled}명 호출${free[0] ? ` (${free[0].name} 포함)` : ''}`);
   answers(W, near.filter(b => following(W, b)), '@war.follow', 2);
   if (W.diag) W.diag.calls = (W.diag.calls || 0) + 1;
 }
@@ -6836,21 +6902,32 @@ function cmdPanel(W) {
   const el = document.getElementById('war-cmd'), C = W.cmds;
   if (!el) return;
   if (!C || !C.ask || W.over) { el.hidden = true; el.innerHTML = ''; return; }
-  el.innerHTML = `<div class="wc-h">지휘 선택: 다음 1분 (<span id="wc-left">${WAR_COMMAND_PICK}</span>초)</div><div class="wc-row">${cmdChoices(W)
-    .map(([k, c]) => `<button data-wcmd="${k}" title="${c.desc}">${c.name}<small>${cmdDesc(W, k)}</small></button>`).join('')}</div>`;
-  el.querySelectorAll('[data-wcmd]').forEach(b => { b.onclick = e => { e.stopPropagation(); warCommand(b.dataset.wcmd); }; });
-  // (4차 분석 #5: 1분마다 12초씩 화면 한가운데를 가렸다. 처음 본 한 번만 가운데, 그다음은 전술 키(#war-tac) 왼쪽의 세로 칸)
+  // (4차 분석 #5: 1분마다 12초씩 화면 한가운데를 가렸다. 처음 본 한 번만 가운데, 그다음은 전술 키(#war-tac) 왼쪽의 2×2 칸, padLayout)
   const st = A.settings(), side = !!st.warCmdSeen;
+  el.innerHTML = side
+    ? `<div class="wc-h">지휘 선택 <span id="wc-left">${WAR_COMMAND_PICK}</span>초</div><div class="wc-row">${cmdChoices(W)
+      .map(([k, c]) => `<button data-wcmd="${k}" title="${c.name}: ${cmdDesc(W, k)}. ${c.desc}">${c.name}<small>${cmdShort(W, k)}</small></button>`).join('')}</div>`
+    : `<div class="wc-h">지휘 선택: 다음 1분 (<span id="wc-left">${WAR_COMMAND_PICK}</span>초)</div><div class="wc-row">${cmdChoices(W)
+      .map(([k, c]) => `<button data-wcmd="${k}" title="${c.desc}">${c.name}<small>${cmdDesc(W, k)}</small></button>`).join('')}</div>`;
+  el.querySelectorAll('[data-wcmd]').forEach(b => { b.onclick = e => { e.stopPropagation(); warCommand(b.dataset.wcmd); }; });
   el.classList.toggle('side', side);
   el.style.left = el.style.right = el.style.top = '';
   el.hidden = false;
   if (!side) { st.warCmdSeen = true; A.saveSettings(); return; }
-  const tac = document.getElementById('war-tac'), r = tac && !tac.hidden ? tac.getBoundingClientRect() : null;
-  const vw = innerWidth, vh = innerHeight, h = el.offsetHeight;
-  const right = r && r.width ? vw - r.left + 6 : 8;
-  const top = Math.max(48, Math.min(r && r.width ? r.top : vh * 0.3, vh - h - 96));
-  el.style.right = right + 'px';
-  el.style.top = top + 'px';
+  padLayout(true);
+}
+/** The side panel's one short line for a command (at most six letters: the long one is its title). */
+function cmdShort(W, kind) {
+  if (W.grand) return '';
+  const att = W.mode === 'siege' || W.mode === 'escort' ? W.attacker === 0 : true;
+  const m = {
+    capture: { charge: '적 거점 돌격', hold: '우리 거점', flank: '옆길 기습' },
+    commander: { charge: '대장 돌격', hold: '대장 수비', flank: '옆길 기습' },
+    siege2: { charge: '공격 +10%', hold: '피해 −15%', flank: '기습 +20%' },
+    escort: att ? { charge: '수레 밀기', hold: '수레 곁', flank: '앞길 정리' } : { charge: '수레 요격', hold: '길목 막기', flank: '앞길 매복' },
+    siege: att ? { charge: '성문 공격', hold: '물러나 정비', flank: '성문 양옆' } : { charge: '전원 출격', hold: '문 안 수비', flank: '근접 출격' },
+  }[W.mode] || {};
+  return kind === 'rally' ? '나를 따라' : m[kind] || '';
 }
 /** The hero's choice (the panel's keys, or window.__warCmd(kind)). */
 function warCommand(kind) {
@@ -6908,9 +6985,9 @@ function warCommand(kind) {
 // Shown: the keys' seconds, the focus ring over the foe, a ring under each ally in a 총공격 or 후퇴, the HUD's line;
 // and the results (what each brought: kills for and against while it lasted).
 const TACTICS = {
-  focus: { name: '집중', cd: 8, sec: 8, k: 1.5, r: 12, tip: '내 곁의 적 하나(치유사, 약한 적, 대장 우선)를 주변 12칸 아군 모두가 8초 동안 노린다 (그 적에게 피해 +50%)' },
-  surge: { name: '총공격', cd: 30, sec: 12, k: 1.35, taken: 0.75, speed: 1.2, r: 12, tip: '내 주변 12칸 아군: 12초 동안 공격 +35%, 받는 피해 −25%, 이동 +20%' },
-  regroup: { name: '후퇴', cd: 40, sec: 8, taken: 0.65, mend: 0.04, r: 14, tip: '내 주변 14칸 아군이 우리 쪽으로 물러나 8초 동안 받는 피해 −35%, 초당 체력 4% 회복' },
+  focus: { name: '집중', cd: 8, sec: 8, k: 1.5, r: 12, call: 24, tip: '내 곁의 적 하나(치유사, 약한 적, 대장 우선)를 12칸 아군이 8초 동안 노린다 (피해 +50%). 24칸 안의 쉬는 아군도 달려온다' },
+  surge: { name: '총공격', cd: 30, sec: 12, k: 1.35, taken: 0.75, speed: 1.2, r: 12, tip: '내 곁 12칸 아군과 맵 어디든 싸우는 분대: 12초 동안 공격 +35%, 받는 피해 −25%, 이동 +20%' },
+  regroup: { name: '후퇴', cd: 40, sec: 8, taken: 0.65, mend: 0.04, r: 14, tip: '내 곁 14칸 아군과 맵 어디든 밀리는 분대가 진영 쪽으로 물러나 8초 동안 받는 피해 −35%, 초당 체력 4% 회복' },
   // (2차 개편 PK, 2026-12-13: a hold chained on the hero was waited out; PK games give one key that breaks it)
   escape: { name: '탈출', cd: 40, sec: 2, r: 0, tip: '기절, 마비, 빙결, 둔화를 바로 풀고 2초 동안 상태이상에 걸리지 않는다' },
 };
@@ -6933,6 +7010,31 @@ function tacPick(W) {
   }
   return best;
 }
+/**
+ * 전술의 대상 (2026-12-17 사용자 "명령 기술도 떨어지면 결국 쓰질 못해서 의미가 없다"): 측정한 큰 맵에서 영웅 12칸 안의 아군은 평균
+ * 3~8명, 판의 10~30% 동안 0명이라 총공격·후퇴는 "주변에 아군이 없습니다"로 막혔다. 이제 곁(r칸)의 아군에 더해, 맵 어디든
+ * 총공격: 지금 싸우는 분대 전원 (전령), 후퇴: 밀리는 분대 전원 (분대 가운데 6칸 적 수 > 남은 수 + 1, 또는 평균 체력 45% 아래).
+ * 먼 분대의 후퇴 자리는 제 자리에서 진영 쪽 7칸. 상대 문파 지휘(foeTacTick)도 같은 규칙.
+ */
+function tacWho(W, team, kind, lead, at0) {
+  const G = A.G(), r = TACTICS[kind].r, who = new Set(), atOf = new Map();
+  const lx = lead.hero ? G.player.tx : lead.tx, ly = lead.hero ? G.player.ty : lead.ty;
+  const ok = b => !b.troop && !b.gate && !b.cmdr && !b.dead && !(b.hero && G.dead) && b.hp > 0;
+  for (const b of W.alive[team]) if (ok(b) && hypot(b.tx - lx, b.ty - ly) <= r) { who.add(b); if (at0) atOf.set(b, at0); }
+  const near = who.size, sp = W.teams[team].spawn, foeTeams = teamsOf(W).filter(t => t !== team);
+  for (const q of W.teams[team].squads || []) {
+    const c = squadCentre(W, q);
+    if (!c) continue;
+    const live = livingOf(q).filter(ok);
+    const foes = foeTeams.reduce((a, t) => a + countNear(W, t, Math.round(c[0]), Math.round(c[1]), 6), 0);
+    if (!foes) continue;
+    if (kind === 'regroup' && !(foes > live.length + 1 || live.reduce((a, m) => a + hpk(m), 0) / Math.max(1, live.length) < 0.45)) continue;
+    let at = null;
+    if (kind === 'regroup') { const dx = sp[0] - c[0], dy = sp[1] - c[1], n = hypot(dx, dy) || 1; at = snap(W, c[0] + dx / n * Math.min(7, n), c[1] + dy / n * Math.min(7, n)); }
+    for (const m of live) if (!who.has(m)) { who.add(m); if (at) atOf.set(m, at); }
+  }
+  return { who, near, far: who.size - near, atOf };
+}
 /** The hero's tactic (the keys, or window.__warTac(kind)); false when it cannot be used now. */
 function warTactic(kind) {
   const G = A.G(), W = G && G.war;
@@ -6953,30 +7055,36 @@ function warTactic(kind) {
     tacKeys(W, true);
     return true;
   }
-  const who = new Set(W.alive[0].filter(b => !b.troop && !b.gate && !b.cmdr && !b.dead && hypot(b.tx - p.tx, b.ty - p.ty) <= def.r));
+  let who = new Set(W.alive[0].filter(b => !b.troop && !b.gate && !b.cmdr && !b.dead && hypot(b.tx - p.tx, b.ty - p.ty) <= def.r)), far = 0;
   let text, what;
   if (kind === 'focus') {
     const e = tacPick(W);
     if (!e) { A.say('[전술] 집중: 7칸 안에 노릴 적이 없습니다', 'warn'); return false; }
     T.focus = { e, until: now + def.sec, k0: W.teams[0].kills, k1: foeKills(W) };
     for (const b of W.alive[0]) if (!b.hero && !b.troop && !b.gate && b.role !== 'healer' && d2(b, e) <= def.r) { b.target = e; b.tWhy = 'focus'; b.retargetT = now + def.sec; }
+    // (먼 아군 호출: 싸우지 않는 이는 24칸까지 그 적에게 온다, tacFocus의 call)
+    for (const b of W.alive[0]) if (!b.hero && !b.troop && !b.gate && !b.cmdr && b.role !== 'healer' && d2(b, e) > def.r && d2(b, e) <= TACTICS.focus.call && now - (b.fightT || -9) > 2) { b.focusCall = now + def.sec; far++; }
     what = e.cmdr ? e.name : e.cls ? `${e.cls.name} ${e.name}` : e.name;
     text = pick([`${what} 집중!`, `${what}부터 잡아요!`, `${what} 다 같이 쳐요!`]);
   } else if (kind === 'surge') {
-    if (who.size < 3) { A.say('[전술] 총공격: 주변에 아군이 너무 적습니다', 'warn'); return false; }
+    const S = tacWho(W, 0, 'surge', W.hero);
+    if (S.who.size < 3) { A.say('[전술] 총공격: 싸우는 아군이 없습니다', 'warn'); return false; }
+    who = S.who; far = S.far;
     T.surge = { who, until: now + def.sec, k0: W.teams[0].kills, k1: foeKills(W) };
-    text = pick(['총공격! 지금 밀어요!', '전원 돌격!! 지금이에요!', '다 같이 들어가요!']);
+    text = far ? pick(['전원 총공격! 다 들어가요!', '모든 분대 총공격!', '지금이에요! 전 분대 밀어요!']) : pick(['총공격! 지금 밀어요!', '전원 돌격!! 지금이에요!', '다 같이 들어가요!']);
   } else {
-    if (who.size < 2) { A.say('[전술] 후퇴: 주변에 아군이 없습니다', 'warn'); return false; }
     const sp = W.teams[0].spawn, dx = sp[0] - p.tx, dy = sp[1] - p.ty, n = hypot(dx, dy) || 1;
     const at = snap(W, p.tx + dx / n * Math.min(7, n), p.ty + dy / n * Math.min(7, n));
-    T.regroup = { who, at, until: now + def.sec, k0: W.teams[0].kills, k1: foeKills(W) };
+    const S = tacWho(W, 0, 'regroup', W.hero, at);
+    if (S.who.size < 2) { A.say('[전술] 후퇴: 물릴 아군이 없습니다', 'warn'); return false; }
+    who = S.who; far = S.far;
+    T.regroup = { who, at, atOf: S.atOf, until: now + def.sec, k0: W.teams[0].kills, k1: foeKills(W) };
     text = pick(['다들 빠져요! 뒤에서 정비!', '후퇴! 모여서 다시 가요!', '빠져요 빠져! 정비하고 다시!']);
   }
   T.at[kind] = now;
   G.bubble = { text, t: now };
   A.say(`[전술] ${def.name}: ${text}`, 'party');
-  A.banner(`전술: ${def.name}${kind === 'focus' ? ` → ${what}` : ` (${who.size}명)`}`);
+  A.banner(`전술: ${def.name}${kind === 'focus' ? ` → ${what}${far ? ` (+${far}명 호출)` : ''}` : far ? ` (곁 ${who.size - far}, 먼 분대 ${far}명)` : ` (${who.size}명)`}`);
   W.chatT = now;
   if (kind !== 'focus') answers(W, [...who].filter(b => !b.hero), kind === 'surge' ? '@war.charge' : '@war.retreat', 2);
   if (W.diag) (W.diag.tac = W.diag.tac || {})[kind] = (W.diag.tac[kind] || 0) + 1;
@@ -7002,10 +7110,11 @@ function foeTacTick(W, dt) {
   const say = (k, what) => { F.at[k] = now; A.say(`[${W.teams[1].name} 지휘] ${TACTICS[k].name}${what ? `: ${what}` : '!'}`, 'warn'); };
   if (ready('regroup') && hpk(lead) < 0.35 && mine.length >= 2 && foes.length > mine.length) {
     const sp = W.teams[1].spawn, dx = sp[0] - lead.tx, dy = sp[1] - lead.ty, n = hypot(dx, dy) || 1;
-    F.regroup = { who: new Set(near(1, TACTICS.regroup.r).filter(b => !b.cmdr)), at: snap(W, lead.tx + dx / n * Math.min(7, n), lead.ty + dy / n * Math.min(7, n)), until: now + TACTICS.regroup.sec };
+    const at = snap(W, lead.tx + dx / n * Math.min(7, n), lead.ty + dy / n * Math.min(7, n)), S = tacWho(W, 1, 'regroup', lead, at);
+    F.regroup = { who: S.who, at, atOf: S.atOf, until: now + TACTICS.regroup.sec };
     return say('regroup');
   }
-  if (ready('surge') && mine.length >= 5 && foes.length >= 3) { F.surge = { who: new Set(mine), until: now + TACTICS.surge.sec }; return say('surge'); }
+  if (ready('surge') && mine.length >= 5 && foes.length >= 3) { F.surge = { who: tacWho(W, 1, 'surge', lead).who, until: now + TACTICS.surge.sec }; return say('surge'); }
   if (ready('focus') && foes.length) {
     let best = null, bs = 1e9;
     for (const e of foes) { const d = hypot(e.tx - lead.tx, e.ty - lead.ty); if (d > 7) continue; const sc = d - (e.role === 'healer' ? 2.5 : 0) - (1 - hpk(e)) * 4 - (e.cmdr ? 4 : 0) - (e.carry ? 2 : 0); if (sc < bs) { bs = sc; best = e; } }
@@ -7037,10 +7146,48 @@ function tacTick(W, dt) {
   T.uiT -= dt;
   if (T.uiT <= 0) { T.uiT = 0.25; tacKeys(W); }
 }
+/**
+ * 지휘판 자리 (2026-12-17 사용자 "버튼 레이아웃도 이상해"): 전술 2×2는 오른쪽 끝, #keys(현황, 모여) 바로 위에 밑을 맞춘다. 쟁 지휘
+ * 2×2는 그 바로 위 (같은 칸 너비), 상태창 탭 밑을 넘지 않게. 지휘 선택(옆 칸)은 전술 왼쪽, 밑을 전술 밑에 맞춘다.
+ * 퍼센트 자리는 화면 높이마다 현황·상태창 탭에 겹치거나 떨어져 떠 있었다.
+ */
+let padAt = -9, padKey = '';
+function padLayout(force = false) {
+  const now = performance.now();
+  if (!force && now - padAt < 3000) return;
+  padAt = now;
+  const tac = document.getElementById('war-tac'), jc = document.getElementById('jaeng-cmds'), wc = document.getElementById('war-cmd');
+  if (!tac || tac.hidden || !document.body.classList.contains('war')) return;
+  const keys = document.getElementById('keys'), kr = keys ? keys.getBoundingClientRect() : null;
+  const uf = document.getElementById('unfold'), ur = uf && !uf.hidden ? uf.getBoundingClientRect() : null;
+  const ceil = Math.max(40, ur && ur.height ? ur.bottom + 4 : 40);
+  const floor = kr && kr.height ? kr.top - 6 : innerHeight * 0.62;
+  const jaeng = document.body.classList.contains('jaeng') && jc;
+  const th = tac.offsetHeight || 47, jh = jaeng ? jc.offsetHeight || 47 : 0;
+  // (높이가 모자라면 쟁 지휘는 전술 왼쪽으로: 아주 낮은 화면)
+  const stack = !jaeng || floor - th - 4 - jh >= ceil;
+  const top = Math.round(Math.max(ceil + (jaeng && stack ? jh + 4 : 0), floor - th));
+  const wcSide = wc && !wc.hidden && wc.classList.contains('side');
+  const key = [innerWidth, innerHeight, top, jaeng, stack, wcSide && wc.offsetHeight].join();
+  if (key === padKey && !force) return;
+  padKey = key;
+  tac.style.top = top + 'px';
+  if (jaeng) {
+    jc.style.top = (stack ? top - 4 - jh : top) + 'px';
+    jc.style.right = stack ? '' : `calc(env(safe-area-inset-right) + ${8 + tac.offsetWidth + 6}px)`;
+  }
+  if (wcSide) {
+    const r = tac.getBoundingClientRect(), h = wc.offsetHeight;
+    wc.style.right = Math.round(innerWidth - r.left + 6) + 'px';
+    wc.style.top = Math.round(Math.max(ceil, Math.min(r.bottom - h, floor - h))) + 'px';
+  }
+}
+addEventListener('resize', () => padLayout(true));
 function tacKeys(W, now = false) {
   const col = document.getElementById('war-tac');
   if (!col) return;
-  if (col.hidden) col.hidden = false;
+  if (col.hidden) { col.hidden = false; padLayout(true); }
+  padLayout();
   for (const k of col.querySelectorAll('[data-tac]')) {
     const kind = k.dataset.tac, w = Math.ceil(tacWait(W, kind)), on = !!tacOf(W)[kind];
     const label = TACTICS[kind].name + (on ? ' ●' : w > 0 ? ` ${w}` : '');
@@ -7051,7 +7198,8 @@ function tacKeys(W, now = false) {
 function tacThink(W, b) {
   const c = b.team === 1 && W.ftac ? W.ftac.regroup : W.tac && W.tac.regroup;
   if (!c || !c.who.has(b) || A.G().t >= c.until) return false;
-  b.dest = snap(W, c.at[0] + (b.id % 5) - 2, c.at[1] + ((b.id >> 2) % 3) - 1);
+  const at = (c.atOf && c.atOf.get(b)) || c.at;
+  b.dest = snap(W, at[0] + (b.id % 5) - 2, at[1] + ((b.id >> 2) % 3) - 1);
   const t = nearest(W, b, b.kit.range + 0.5);
   if (t) act(W, b, t);
   return true;
@@ -7059,7 +7207,7 @@ function tacThink(W, b) {
 /** The foe a 집중 has this fighter on (alive, near enough), else null. */
 function tacFocus(W, b) {
   const c = b.team === 1 && W.ftac ? W.ftac.focus : W.tac && W.tac.focus;
-  if (!c || b.team > 1 || A.G().t >= c.until || !alive(c.e) || unseenHid(c.e) || d2(b, c.e) > TACTICS.focus.r) return null;
+  if (!c || b.team > 1 || A.G().t >= c.until || !alive(c.e) || unseenHid(c.e) || d2(b, c.e) > (b.focusCall > A.G().t ? TACTICS.focus.call : TACTICS.focus.r)) return null;
   return c.e;
 }
 /** The tactics' weight on a blow (hit). */
@@ -7596,6 +7744,7 @@ function squadCentre(W, q) {
 }
 /** The tag over a squad (its 전술), or null. */
 function sqTag(q) {
+  if (q && q.job && !q.tac) return JOB_TAG[q.job.kind] || null;
   const T = q && q.tac;
   if (!T) return q && q.route && !q.route.done ? SQ_TAC.flank : null;
   return T.kind === 'ambush' ? (T.sprung ? SQ_TAC.sprung : SQ_TAC.ambush) : SQ_TAC[T.kind] || null;
@@ -7749,6 +7898,112 @@ function squadTactics(W, team) {
         beh(W, 'ambush');
         if (team === 0 && q.leader && !q.leader.dead) chat(W, q.leader, 'ambush', [`${q.name} 길목에 숨어 있을게요`, '여기서 매복합니다, 오면 덮쳐요', '숨어서 기다려요 쉿'], { every: 20, must: true, emo: 'look' });
       }
+    }
+  }
+}
+
+// ------------------------------------------------ 분대 일감 (AI 팀 기여, 2026-12-17 사용자 "따라다니다 멍하니 서있다")
+// 측정 (warai/sampler): 큰 맵에서 우리 AI의 싸움 시간 10~18%, 명령 자리에 도착한 분대는 적이 없으면 그 자리에 섰고 (hold·capture·
+// defend 분대가 서 있는 시간의 대부분), 치유사는 30~60% 동안 9칸 안에 다친 이가 없었다. 실제 쟁 게임(GW2 WvW의 해벅·로머, Albion의
+// 콜러·백라인, MOBA의 로테이션)처럼, 할 일이 없는 분대는 스스로 일을 찾는다:
+//  - 지원: 가까운 아군의 싸움(우리 수 ≤ 적 수 + 1)으로 합류. 수비 분대는 지키는 자리 14칸 안의 싸움만.
+//  - 점령: 비었거나 적의 것인 거점(청룡 거점, 쟁 봉인석, 장안성 보급지) 중 적이 거의 없는 곳으로.
+//  - 수비: 우리 거점에 적이 붙었는데 우리가 적으면 그리로 돌아간다.
+// 일감은 분대 단위 (분대가 흩어지지 않게), myOrder가 계획의 명령 대신 돌려준다 (계획은 그대로, 대화도 그대로). 양쪽 다 같은 머리.
+const JOB = { calm: 4, sec: 14, cd: 6, help: 26, keepHelp: 14, take: 30, defend: 34, foeR: 10 };
+const JOB_TAG = { help: { name: '지원', col: '#ffd27a' }, take: { name: '점령', col: '#9ff08a' }, defend: { name: '수비', col: '#7fd0ff' }, scout: { name: '정찰', col: '#e8c8ff' } };
+/** The points a guild can take on this field: [{x, y, owner}] (청룡 거점, 쟁 봉인석, 장안성 보급지), or null. */
+function jobPoints(W) { return W.flags || W.seals || (W.jg && W.jg.posts) || null; }
+/** Once a second, per team: its fights (clusters of its fighters with a foe within 6) for the jobs and the tactics. */
+function teamFights(W, team) {
+  const out = [], foes = teamsOf(W).filter(t => t !== team), G = A.G();
+  for (const m of W.alive[team]) {
+    if (m.gate || m.troop || m.cmdr || (m.hero && G.dead)) continue;
+    let f = 0;
+    for (const t of foes) for (const e of W.alive[t]) if (!e.gate && !e.troop && Math.abs(e.tx - m.tx) + Math.abs(e.ty - m.ty) <= 6) f++;
+    if (!f) continue;
+    m.fightT = G.t;
+    let c = out.find(c => Math.abs(c.x - m.tx) + Math.abs(c.y - m.ty) <= 7);
+    if (!c) out.push(c = { x: m.tx, y: m.ty, n: 0, f: 0, hurt: 0, sx: 0, sy: 0, hero: false });
+    c.n++; c.f = Math.max(c.f, f); c.sx += m.tx; c.sy += m.ty; c.x = Math.round(c.sx / c.n); c.y = Math.round(c.sy / c.n);
+    if (hpk(m) < 0.7) c.hurt++;
+    if (m.hero) c.hero = true;
+  }
+  return out;
+}
+function squadJobs(W, team) {
+  const G = A.G(), T = W.teams[team], squads = T.squads;
+  if (!squads || W.raid || W.muhan || (W.countdown || 0) > 0 || W.over) return;
+  const F = (W.fights = W.fights || [])[team] = teamFights(W, team);
+  if (W.mode === 'siege' && !W.gateDown) return; // (현무 옛 성문전: 수성은 gateHold, 공성은 문 앞이 일)
+  const pts = jobPoints(W), foeTeams = teamsOf(W).filter(t => t !== team);
+  const foesNear = (x, y, r) => foeTeams.reduce((a, t) => a + countNear(W, t, Math.round(x), Math.round(y), r), 0);
+  const heroSq = team === 0 ? W.hero.squad : null;
+  for (const q of squads) {
+    const o = q.order, c = squadCentre(W, q), J = q.job;
+    // ---- the job's end: its time, the point taken, the fight over, the squad cut down, a tactic of the squad's own
+    if (J) {
+      const live = c ? c[2] : 0, at = J.order;
+      const done = G.t > J.until || !c || live < 2 || q.tac || (o && (o.kind === 'rally' || o.kind === 'regroup'))
+        || (J.kind === 'take' && J.pt && J.pt.owner === team) || (J.kind === 'scout' && W.shown && W.shown[1 - team])
+        || (J.kind !== 'take' && hypot(c[0] - at.x, c[1] - at.y) <= 5 && foesNear(at.x, at.y, 8) === 0)
+        || (J.kind === 'help' && J.keep && o && hypot(at.x - o.x, at.y - o.y) > JOB.keepHelp + 4);
+      if (done) { q.job = null; q.jobCd = G.t + JOB.cd; beh(W, 'jobEnd'); }
+      else continue;
+    }
+    // (the hero's own call holds its squads: 장안성 명령, 쟁 지휘 20초)
+    const held = team === 0 && ((W.jg && W.jg.cmd) || (W.heroCmd && W.heroCmd.until > G.t && (q === squads[0] || q === squads[1])));
+    if (q === heroSq || held || !o || !c || q.tac || G.t < (q.jobCd || 0)) { q.calmT = 0; continue; }
+    if (['rally', 'regroup', 'ambush', 'escort', 'boss', 'pk', 'follow', 'gate', 'assault', 'jshrine', 'altar', 'beast', 'pearl', 'throne'].includes(o.kind)) { q.calmT = 0; continue; }
+    // Arrived and nothing about it for a few seconds.
+    if (hypot(c[0] - o.x, c[1] - o.y) > 5 || foesNear(c[0], c[1], JOB.foeR) > 0) { q.calmT = 0; continue; }
+    if (!q.calmT) { q.calmT = G.t; continue; }
+    if (G.t - q.calmT < JOB.calm) continue;
+    const keep = q.keep || o.kind === 'hold' || o.kind === 'defend' || o.kind === 'intercept';
+    let best = null, bs = -1e9;
+    // 수비: a point of ours with foes on it and too few of us.
+    if (pts) for (const p of pts) {
+      if (p.owner !== team) continue;
+      const d = hypot(p.x - c[0], p.y - c[1]), f = foesNear(p.x, p.y, 5), m = countNear(W, team, p.x, p.y, 5);
+      if (f >= 1 && f >= m && d <= JOB.defend) { const s = 12 + f * 2 - d * 0.25; if (s > bs) { bs = s; best = { kind: 'defend', x: p.x, y: p.y, pt: p }; } }
+    }
+    // 지원: an ally fight that needs hands.
+    for (const f of F) {
+      const d = hypot(f.x - c[0], f.y - c[1]), dk = keep ? hypot(f.x - o.x, f.y - o.y) : d;
+      if (d > JOB.help || dk > (keep ? JOB.keepHelp : JOB.help) || f.n > f.f + 1) continue;
+      const s = 8 + (f.f - f.n) * 1.5 + f.hurt + (f.hero ? 2 : 0) - d * 0.3;
+      if (s > bs) { bs = s; best = { kind: 'help', x: f.x, y: f.y, keep }; }
+    }
+    // 점령: an open point (not ours, few foes about it, not another squad's of ours already).
+    if (!keep && pts) for (const p of pts) {
+      if (p.owner === team) continue;
+      const d = hypot(p.x - c[0], p.y - c[1]);
+      if (d > JOB.take || foesNear(p.x, p.y, 6) > 2) continue;
+      if (squads.some(x => x !== q && ((x.job && x.job.pt === p) || (x.order && hypot(x.order.x - p.x, x.order.y - p.y) <= 3)))) continue;
+      const s = 6 + (p.owner < 0 ? 2 : 0) - d * 0.25;
+      if (s > bs) { bs = s; best = { kind: 'take', x: p.x, y: p.y, pt: p }; }
+    }
+    // 정찰 (백호: 숨은 적 대장): 우리 편이 오래 들르지 않은 적 은신처로 (그 곁에 서면 대장이 드러난다, m2HideTick).
+    if (!best && !keep && W.hide && !W.shown[1 - team]) {
+      const seen = (W.scouted = W.scouted || [[], []])[team], sp = W.hide[1 - team].spots;
+      let bi = -1, bv = 1e9;
+      sp.forEach((at, i) => {
+        if (squads.some(x => x !== q && x.job && x.job.kind === 'scout' && x.job.i === i)) return;
+        const d = hypot(at[0] - c[0], at[1] - c[1]), v = (seen[i] || -99) * 2 + d * 0.5;
+        if (d <= 70 && v < bv) { bv = v; bi = i; }
+      });
+      if (bi >= 0 && W.t - (seen[bi] || -99) > 30) { seen[bi] = W.t; best = { kind: 'scout', x: sp[bi][0], y: sp[bi][1], i: bi }; }
+    }
+    if (!best) { q.calmT = G.t - JOB.calm + 2; continue; } // (nothing: looked at again in two seconds)
+    const [sx, sy] = snap(W, best.x, best.y);
+    q.job = { kind: best.kind, pt: best.pt || null, keep: !!best.keep, i: best.i, until: G.t + JOB.sec + (best.kind === 'take' || best.kind === 'scout' ? 10 : 0),
+      order: { x: sx, y: sy, kind: best.kind === 'take' ? (W.jaeng ? 'seal' : W.grand ? 'post' : 'capture') : 'help', obj: null, seal: best.pt && best.pt.i, id: best.pt && best.pt.id, face: o.face || [0, 0], job: best.kind } };
+    q.calmT = 0;
+    beh(W, 'job_' + best.kind);
+    if (team === 0 && q.leader && !q.leader.dead && Math.random() < 0.6) {
+      const ptName = best.pt && best.pt.name ? best.pt.name : '거점';
+      const lines = best.kind === 'scout' ? [`${q.name} 적 대장 찾으러 갑니다`, '은신처 보고 올게요', `${q.name} 정찰 갑니다`] : best.kind === 'help' ? [`${q.name} 싸움 도우러 갑니다!`, `${q.name} 지원 갑니다`, '저쪽 싸움 붙어요!'] : best.kind === 'take' ? [`${q.name} ${ptName} 먹으러 갑니다`, `${ptName} 비었어요, 먹고 올게요`] : [`${ptName} 적 붙었어요! ${q.name} 막으러 감`, `${q.name} ${ptName} 지키러 돌아갑니다`];
+      chat(W, q.leader, 'job', lines, { every: 16, p: 0.8 });
     }
   }
 }
@@ -14279,7 +14534,7 @@ function drawBody(b) {
   // 분대 전술 over its leader (ours always; another's 매복 only once it springs).
   if (b.leader && b.squad && !W.raid && !b.carry) {
     const tg = sqTag(b.squad);
-    if (tg && (b.team === 0 || tg !== SQ_TAC.ambush)) {
+    if (tg && (b.team === 0 || (tg !== SQ_TAC.ambush && !b.squad.job))) {
       const q = b.squad;
       if (q.tagFor !== tg || q.tagName !== q.name) { q.tagFor = tg; q.tagName = q.name; q.tagText = `${q.name}: ${tg.name}`; }
       drawLabel(q.tagText, b.x, b.y - top - 18 - lift, tg.col);
@@ -15176,7 +15431,7 @@ function drawWarMinimap(G, W, ctx) {
   // Our squads' ways: a line from the squad to its order, in its tag's colour.
   ctx.lineWidth = d;
   for (const q of W.teams[0].squads || []) {
-    const c = squadCentre(W, q), o = q.order;
+    const c = squadCentre(W, q), o = q.job ? q.job.order : q.order;
     if (!c || !o || q === W.hero.squad) continue;
     const tg = sqTag(q);
     ctx.strokeStyle = tg ? tg.col : 'rgba(255,255,255,0.45)';
