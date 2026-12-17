@@ -34,8 +34,8 @@ import { drawMotionFx } from './spellfx.js'; // 무기와 옷의 마법·공격 
 import { CAPE_DROP, CAPE_GLOW } from './capes.js'; // 화려한 망토 (2026-11-29): 보스 드랍·위 단계의 빛
 import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, guildOf, raidAffixLine } from './league.js';
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
-import { TITLE_FX, TITLE_LOOK, FX_KIND, titleDef, titleLook, titleFxText, titleK, titleHtml, AI_TITLES, HIDDEN_TITLES } from './titles.js';
-import { CODEX_REGIONS, CODEX_NEED, CODEX_STEPS, CODEX_MILES, codexStars, codexStep } from './codex.js'; // 요괴 도감 (docs/9cha_rules.md) // 칭호: 모양, 효과 (docs/9cha_rules.md 칭호)
+import { TITLE_FX, TITLE_LOOK, FX_KIND, titleDef, titleLook, titleFxText, titleK, titleHtml, AI_TITLES, HIDDEN_TITLES, setTitleHoneSrc, titleHoneOf } from './titles.js';
+import { CODEX_REGIONS, CODEX_NEED, CODEX_STEPS, CODEX_MILES, codexStars, codexStep, codexBonus } from './codex.js'; // 요괴 도감 (docs/9cha_rules.md) // 칭호: 모양, 효과 (docs/9cha_rules.md 칭호)
 import { initCostume, bindCoordi, openCoordi, wornCostume, mpLookHow, mpLookUnlock, KINDS as COS_KINDS, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, giveEggLook, dropDyed, releaseCostume, aiCostume, fitRigs } from './costume.js';
 import {
   SPECIALS, SPECIAL, OPTIONS, KIND_NAME, specialBase, specialName, specialPower, tierSources, raidOf,
@@ -48,7 +48,7 @@ import {
 } from './items.js';
 import { REFORGE, reforgeAble, reforgeSlots, reforgePool, reforgeCost, reforgeAdd, reforgeView, optText, addText, optWeights } from './items.js'; // 추가 옵션 (pieceSp, 대장장이 옵션 탭)
 import { SP_TINT, PLACE_TINT, gradeBand, gradeFrame } from './items.js'; // 색 바꾼 진품, 레이드 장비 (tintOf)
-import { PERK_FAMILY, PERK_FAMS, PERK_SWAP, CASTLE, perkPieceText, perkSetText, perkFamilyOf, perkWornLines, perkFocus, perkOpen, PERK_MAT, isLord, castleGoldK, chestReady, openChest, swapFrom, swapDo } from './warperks.js';
+import { PERK_PIECE, PERK_FAMILY, PERK_FAMS, PERK_SWAP, CASTLE, perkPieceText, perkSetText, perkFamilyOf, perkWornLines, perkFocus, perkOpen, PERK_MAT, isLord, castleGoldK, chestReady, openChest, swapFrom, swapDo } from './warperks.js';
 import { G_PERK } from './armory.js'; // 전장 각인 (대항전 전용 효과, 성주)
 import { ENH, enhGain, enhCost, POT, POT_WAYS, potStep, potName, potResonance } from './enhance.js'; // 단련 +1 ~ +15와 잠재능력 (2026-12-15)
 import {
@@ -387,6 +387,7 @@ if (settings.gfxV !== 2) {
 let best = loadJson('bs_best', {});
 let cpKit = null; // (a kit being reckoned: cpOfKit)
 let progress = loadJson('bs_progress', { cleared: {} });
+setTitleHoneSrc(() => progress && progress.titleHone); // (칭호 연마: 무한장 열쇠, muhanreward.js)
 globalThis.__heroNick = () => (progress && progress.heroName) || '';
 /** (4차 분석 #14) 나를 가리키는 시스템 줄의 이름: 지은 이름, 없으면 직업 이름. */
 const myName = cls => (progress && progress.heroName) || cls.name;
@@ -6601,16 +6602,17 @@ function openCraft(sink = null) {
   }
   // 레이드 상점: 레이드주화 for today's makers' goods, as the client's raid shop.
   const RSw = raidSupplyWeek();
-  head(`레이드 상점: 이번 주 보급 상자 ${RAID_SUPPLY.box - RSw.box}번, 문파 후원 ${RAID_SUPPLY.gh - RSw.gh}번 남음 (레이드주화 ${progress.coins || 0}개)`);
+  const boxN = raidBoxN();
+  head(`레이드 상점: 이번 주 보급 상자 ${boxN - RSw.box}번, 문파 후원 ${RAID_SUPPLY.gh - RSw.gh}번 남음 (레이드주화 ${progress.coins || 0}개)`);
   // 레이드 보급 상자와 문파 후원 (게임성 분석 4차 #9: 레이드주화가 쌓이기만 했다): 한 주에 보급 상자 여섯 번 (200주화부터 한 번마다 ×1.5,
   // 셋 가운데 하나: 이긴 레이드의 세트 장비 한 벌 몫 / 성물 셋 / 코디 상자), 문파 후원 열 번 (300주화에 문파 공훈 5).
   {
-    const price = raidSupplyPrice(RSw.box), left = RSw.box < RAID_SUPPLY.box, coins = progress.coins || 0;
+    const price = raidSupplyPrice(RSw.box), left = RSw.box < boxN, coins = progress.coins || 0;
     const wonR = RAIDS.filter(r => (progress.raids || {})[r.id] && raidSet(r.id, cls.id).length);
     const sinsu = Object.entries(SINSU_GATE).filter(([, g]) => g.some(r => (progress.raids || {})[r])).map(([id]) => id);
     const why = !left ? '이번 주 보급 상자를 모두 받음 (월요일 갱신)' : '';
     const pay = () => { progress.coins -= price; RSw.box++; };
-    const note0 = `레이드주화 ${price}개, 이번 주 ${RAID_SUPPLY.box - RSw.box}번 남음`;
+    const note0 = `레이드주화 ${price}개, 이번 주 ${boxN - RSw.box}번 남음`;
     icon = 'assets/hud/ui_icon_medal01.png';
     row('레이드 보급 상자: 세트 장비', wonR.length ? `${note0}, 이긴 레이드의 세트 장비 하나 (가진 것이면 강화 재료 사본)` : '레이드를 한 번 이기면 열림', '교환', !why && wonR.length > 0 && coins >= price, () => {
       pay();
@@ -6670,6 +6672,7 @@ function openCraft(sink = null) {
     const buy = (name, price, can, act, lockWhy = '', ic = null, note = '') => {
       icon = ic || sealIcon;
       row(name, (lockWhy || `사신 옥새 조각 ${price}개`) + (note ? `, ${note}` : ''), lockWhy ? '잠김' : '교환', !lockWhy && can && seals >= price, () => {
+        if ((progress.seals || 0) < price) return; // (창이 다시 그려지기 전에 두 번 눌러도 조각이 모자라게 빠지지 않게)
         progress.seals = (progress.seals || 0) - price;
         act();
       });
@@ -6703,6 +6706,13 @@ function openCraft(sink = null) {
     else {
       icon = 'assets/prop/war_seal.png';
       row('옥새 문양 (발밑 장식)', `보유, 지금 ${progress.sealAuraOn !== false ? '켜짐' : '꺼짐'}`, progress.sealAuraOn !== false ? '끄기' : '켜기', true, () => { progress.sealAuraOn = progress.sealAuraOn === false; });
+    }
+    // (2026-12-17 사용자 "재화 활용 방안 다 진행해줘": 진영 오라 둘째 겹(9차 승급의 솟는 기운)을 9차 전에 먼저. 정파나 사파에 든 직업만 보인다)
+    if (!progress.sideRise) buy('진영 오라 둘째 겹 (9차 전에 솟는 기운)', GRAND_SHOP.rise, true, () => { progress.sideRise = true; progress.sideRiseOn = true; say('진영 오라 둘째 겹을 얻었습니다. 정파와 사파에 든 직업은 9차 승급 전에도 기운이 솟습니다.', 'sys'); banner('진영 오라 둘째 겹'); },
+      '', null, '정파 금빛 기운, 사파 검붉은 기운, 능력치 없음');
+    else {
+      icon = sealIcon;
+      row('진영 오라 둘째 겹', `보유, 지금 ${progress.sideRiseOn !== false ? '켜짐' : '꺼짐'}`, progress.sideRiseOn !== false ? '끄기' : '켜기', true, () => { progress.sideRiseOn = progress.sideRiseOn === false; });
     }
   }
   // 전장 각인 상점 (대항전 개편 2026-12-16, warperks.js): 쌓인 성물을 다른 계열로 (많이 가진 것 셋에 둘), 장안성 판에서 받을 성물 고르기.
@@ -7375,11 +7385,15 @@ function enhRecOf(cls, key) {
   const e = progress.enh = progress.enh || {}, c = e[cls.id] = e[cls.id] || {};
   return (c[key] = c[key] || { n: 0 });
 }
-/** One 단련 step (paid; +11 up may fail: 재료만 사라짐). → { t: 'ok' | 'dmg', from, to, name, pot } or null (not enough). */
-function enhDo(cls, key) {
+/** The 성물 a 사신수 piece's +11 up may be paid in (enhance.js ENH_SINSU), else null. */
+const enhSinsu = key => (key.startsWith('sp:') && PERK_PIECE[key.slice(3)] ? PERK_MAT(PERK_PIECE[key.slice(3)]) : null);
+/** One 단련 step (paid; +11 up may fail: 재료만 사라짐; sinsu: paid in the piece's 성물). → { t: 'ok' | 'dmg', from, to, name, pot } or null (not enough). */
+function enhDo(cls, key, sinsu = false) {
   const n0 = enhOf(cls, key), n = n0 + 1;
   if (n > ENH.max || rankNoEnh(cls, key) < ENH.from - 1e-6) return null;
-  const c = enhCost(n), mats = progress.mats = progress.mats || {};
+  const sid = sinsu && n > ENH.safe ? enhSinsu(key) : null;
+  if (sinsu && !sid) return null;
+  const c = enhCost(n, sid), mats = progress.mats = progress.mats || {};
   if ((progress.gold || 0) < c.gold || Object.entries(c.mats).some(([m, v]) => (mats[m] || 0) < v)) return null;
   progress.gold -= c.gold;
   for (const [m, v] of Object.entries(c.mats)) mats[m] -= v;
@@ -7431,7 +7445,7 @@ function enhTab(cls) {
   if (!key) { d.innerHTML = '<div class="fd-desc">영웅 등급(14등급) 이상의 장비를 얻으면 여기서 단련할 수 있습니다.</div>'; return; }
   const kd = keyKind(key), n = enhOf(cls, key), r0 = rankNoEnh(cls, key), icon = keyIcon(cls, key), [pw, ps] = potOf(cls, key);
   const rN = v => Math.round((r0 + enhGain(r0, v)) * 100) / 100, top = n >= ENH.max;
-  const c = top ? null : enhCost(n + 1);
+  const c = top ? null : enhCost(n + 1), sid = !top && n + 1 > ENH.safe ? enhSinsu(key) : null, c2 = sid ? enhCost(n + 1, sid) : null;
   const enough = x => (progress.gold || 0) >= x.gold && Object.entries(x.mats).every(([m, v]) => (mats[m] || 0) >= v);
   const costHtml = x => Object.entries(x.mats).map(([m, v]) => `<div class="fd-mat ${(mats[m] || 0) >= v ? 'ok' : 'no'}"><span>${matIcon(m) ? `<img src="${matIcon(m)}" alt="">` : ''}${MATS[m].name} ${mats[m] || 0}/${v}</span></div>`).join('')
     + `<div class="fd-mat ${(progress.gold || 0) >= x.gold ? 'ok' : 'no'}"><span>${won(x.gold)}</span></div>`;
@@ -7445,7 +7459,8 @@ function enhTab(cls) {
     + `<div class="rf-h">단련 (강화 수치, 꼭대기에서 멀수록 한 단에 많이 오름)</div>`
     + (top ? `<div class="rf-base"><b>+${ENH.max}, 끝까지 단련했습니다 (${rN(0)}등급 → ${rN(n)}등급)</b></div>`
       : `<div class="rf-base"><b>+${n} → +${n + 1}: ${rN(n)}등급 → ${rN(n + 1)}등급${c.odds < 1 ? `, 성공 ${Math.round(c.odds * 100)}% (실패하면 재료만 사라짐)` : ', 반드시 성공'}</b></div>`
-        + `<div class="rf-cost"><div><b>+${n + 1} 단련</b>${costHtml(c)}<button class="btn en-go">단련</button></div></div>`)
+        + `<div class="rf-cost"><div><b>+${n + 1} 단련</b>${costHtml(c)}<button class="btn en-go">단련</button></div>`
+        + (c2 ? `<div><b>+${n + 1} 성물 단련</b>${costHtml(c2)}<button class="btn en-go2">성물로</button></div>` : '') + '</div>')
     + `<div class="rf-h">잠재능력 (${steps})</div>`
     + (pw ? `<div class="rf-base">${styleTag(pw)}<b>${potName(pw, ps)}: ${POT.ways[pw].text} +${ps}${pw === 'strike' ? ` (피해 +${Math.round(POT.strike * ps * 100)}%)` : '점'}</b></div>`
       + `<div class="rf-pool">${chips}</div>`
@@ -7453,12 +7468,13 @@ function enhTab(cls) {
       + `<div><b>잠재 지정 (고른 갈래로)</b>${costHtml(potCost(POT.pickK))}<button class="btn en-pick">${enhTo ? '지정' : '먼저 고르세요'}</button></div></div>`
       : `<div class="rf-base"><b>+${POT.at[0]}에 열립니다. 갈래 하나가 정해지고 +${POT.at[1]}, +${POT.at[2]}에서 단이 오릅니다.</b></div>`)
     + `<div class="rf-style">착용한 잠재: ${wornLine}</div>`;
-  const go = d.querySelector('.en-go');
-  if (go) {
-    go.disabled = !enough(c);
+  for (const [sel, cc, way] of [['.en-go', c, false], ['.en-go2', c2, true]]) {
+    const go = d.querySelector(sel);
+    if (!go) continue;
+    go.disabled = !enough(cc);
     const ent = { sec: '강화', name: keyName(cls, key), icon, star: { n: '+' + n }, plus: true, gr: rN(n), gk: key };
     go.onclick = () => forgeRun(ent, () => {
-      const out = enhDo(cls, key);
+      const out = enhDo(cls, key, way);
       forgeOut = out || { t: 'dmg', from: n, to: n, name: ent.name, plus: true };
       if (out && out.pot) say(`${ent.name}의 잠재가 열렸습니다: ${potName(out.pot, potStep(out.to))}`, 'sys');
       if ($('#town-gold')) $('#town-gold').innerHTML = walletHTML(progress.gold, progress.coins);
@@ -7485,6 +7501,7 @@ function enhTab(cls) {
 window.__enh = (c, key, what) => {
   const cls = CLASSES.find(x => x.id === c) || CLASSES[c];
   if (what === 'up') return enhDo(cls, key);
+  if (what === 'upSinsu') return enhDo(cls, key, true);
   if (what === 'roll') return potDo(cls, key, null);
   if (what && what.to) return potDo(cls, key, what.to);
   if (what && what.n !== undefined) { const o = enhRecOf(cls, key); o.n = what.n; if (what.pot) o.pot = what.pot; saveJson('bs_progress', progress); if (G) applyGear(); }
@@ -13284,6 +13301,10 @@ function rfSealK(c, pick) {
 const MARK_SHOP = { optTicket: 60, rfSeal: 30, kalpa: 12, cosRare: 40, cosHero: 120, title: 150, title2: 300, title2Tier: 3, title3: 400, title3Tier: 4 };
 // 레이드 보급 상자와 문파 후원 (게임성 분석 4차 #9): 한 주의 횟수, 상자 값 (200부터 ×1.5, 십 단위), 후원 값과 공훈.
 const RAID_SUPPLY = { box: 6, price: 200, step: 1.5, gh: 10, ghCost: 300, ghN: 5 };
+/** 한 주의 보급 상자 횟수: RAID_SUPPLY.box와 요괴 도감 보상(codex.js boxWk). */
+const raidBoxN = () => RAID_SUPPLY.box + codexBonus(codexData().got, 'boxWk');
+/** 열쇠교환상 줄마다 한 주 한도에 더하는 것 (요괴 도감 보상 keyWk). */
+const codexKeyWk = () => codexBonus(codexData().got, 'keyWk');
 /** This week's count of the raid shop's 보급 상자 and 문파 후원 (progress.raidSupply, the Monday week). */
 function raidSupplyWeek() {
   const wk = weekKey(), w = progress.raidSupply;
@@ -13291,7 +13312,7 @@ function raidSupplyWeek() {
   return progress.raidSupply;
 }
 const raidSupplyPrice = n => Math.round(RAID_SUPPLY.price * Math.pow(RAID_SUPPLY.step, n) / 10) * 10;
-const GRAND_SHOP = { sinsu: 9, kalpa: 6, silver3: 70, title: 40, winsFor: 10, title3: 150, rfSeal: 25, aura: 220 };
+const GRAND_SHOP = { sinsu: 9, kalpa: 6, silver3: 70, title: 40, winsFor: 10, title3: 150, rfSeal: 25, aura: 220, rise: 150 };
 // (4차: 「사신의 수호자」 150 (아홉 판쯤), 재련 인장 25 (재설정 한 번 절반), 옥새 문양 220 (열서너 판: 오래 모으는 꾸미기))
 const SINSU_PRICE = 150; // 레이드 상점: a 사신수 성물 for so many 레이드주화, its raid won (openCraft)
 const SP_PITY = 0.04; // a hunting ground's boss: +4% to drop a special for each boss since the last (rollSpecial)
@@ -22513,7 +22534,7 @@ function drawTown(now) {
       // In town too, the hero in 연's own figure, in the gear it has on.
       if (progress.sealAura && progress.sealAuraOn !== false) sealAura(T.x, T.y, now); // (옥새 문양, 마을에서도)
       MhS.mhsUnder(ctx, T.x, T.y, now); // (무한장 꾸미기: 발밑 빛)
-      if (T.cls) sideAura(T.x, T.y, now, sideOf(T.cls.id), promoOf(T.cls.id) >= 9); // (진영 오라, 마을에서도)
+      if (T.cls) sideAura(T.x, T.y, now, sideOf(T.cls.id), promoOf(T.cls.id) >= 9 || sideRiseBought()); // (진영 오라, 마을에서도)
       drawYhero2(T.cls, savedGear(T.cls), T, T.x, T.y, T.mhWake > 0 ? 'dead' : T.poseT > 0 ? (T.cast ? 'cast' : 'attack') : T.moving ? 'walk' : 'idle', 1);
       continue;
     }
@@ -23463,7 +23484,7 @@ function openMhKey() {
 }
 initMuhanReward({
   progress: () => progress, save: () => saveJson('bs_progress', progress), say, banner, audio: () => audio, G: () => G,
-  rec: muhanRec, keyAdd: muhanKeyAdd, board: muhanBoard, classes: () => CLASSES, clsName: mhClsName, MATS, matIcon, innMat, metaLevel, innPrice,
+  rec: muhanRec, keyAdd: muhanKeyAdd, board: muhanBoard, codexWk: () => codexKeyWk(), classes: () => CLASSES, clsName: mhClsName, MATS, matIcon, innMat, metaLevel, innPrice,
   meals: () => INN_MEALS, meal: () => innMeal(), won, openShop: () => openMhKey(), openQuests: () => { if (T && !G) openMuhan('mucheon', 'quest'); },
   chestIcon: () => (M.items && M.items.chest ? `assets/item/${M.items.chest.id}.png` : ''),
   gearIcon: name => picture(name) || '', // (동명성왕신갑 망토 줄의 그림)
@@ -24076,44 +24097,49 @@ function ougiFill() {
     audio.play(k === 'jung' ? 'promote' : 'skill_rp_drain', 'buff', 1, k === 'jung' ? 1.1 : 0.85);
   }
 }
-/** 오의 상태의 그림. 직업 계열마다 다르다 (MUGONG_FAM, 그림 sd_ougi_<진영>_<계열>): 검 어검술/혈검 (칼 여섯 자루가 몸을 감싸 돈다, 뒤쪽 반은 영웅 뒤 앞쪽 반은 앞),
- *  권 호신강기/혈마강기 (몸을 감싸 타오르는 기운), 술 후광 (등 뒤 문양 원판), 궁 등에서 돋은 날개. 정파 금빛, 사파 핏빛.
- *  처음 0.3초 동안 펼쳐지고 끝 0.4초에 사라진다. front: 영웅을 그린 뒤 한 번 더 불러 앞쪽 칼만 그린다. */
+/** 오의 상태의 그림. 직업 계열과 진영마다 다르다 (MUGONG_FAM, OUGI_FX): 검, 권, 술, 궁 넷에 정파와 사파. 모두 영웅 뒤 한 겹.
+ *  front: 영웅을 그린 뒤 한 번 더 부르는 자리 (지금 그림은 앞 겹이 없어 그냥 돌아간다). */
 function sideOugiDraw(x, y, now, front) {
   if (!(G.ougiT > G.t)) return;
   const tf = window.__ougiFx; // (시험: 후보 그림 바꿔 보기 {id, dy, anchor, k})
   if (tf && M.fx[tf.id]) { if (front) return; const a1 = ctx.globalAlpha; ctx.globalAlpha = a1 * 0.95; drawFx(tf.id, x, y - heroHeight() * tf.dy, now, tf.k || 1, 0, tf.anchor || 'mid', true); ctx.globalAlpha = a1; return; }
   ougiLook(x, y, now, G.ougiSide, G.cls.id, G.t - G.ougiT0, G.ougiT - G.t, front);
 }
-/** 오의 그림 한 겹 (영웅도 쟁의 AI 원수도 이것으로): side 진영, cid 직업, el 연 지 몇 초, left 남은 초, front 영웅 앞 겹 (어검술 앞쪽 칼),
- *  k 투명도. 오의가 열리는 순간 솟는 기운 (sd_rise_*) 이 1.2초 발끝에서 위로, 영웅 뒤에. */
+/** 오의 그림 한 겹 (영웅도 쟁의 AI 원수도 이것으로): side 진영, cid 직업, el 연 지 몇 초, left 남은 초, front 영웅 앞 겹 (지금은 쓰지 않음),
+ *  k 투명도, now 초. 오의가 열리는 순간 솟는 기운 (OUGI_RISE) 이 1.2초 한 번, 영웅 뒤에. 그림은 진영 오라와 같은 미리 줄인 띠(auraStrip)에서
+ *  칸 하나를 옮겨 그리기만 한다: 처음 0.3초 동안 k0에서 제 크기로 펼쳐지고 끝 0.4초에 사라진다. */
 function ougiLook(x, y, now, side, cid, el, left, front, k = 1) {
-  const a0 = ctx.globalAlpha, rid = 'sd_rise_' + side;
-  if (!front && el < 1.2 && M.fx[rid]) {
-    ctx.globalAlpha = a0 * k * Math.min(1, (1.2 - el) / 0.3);
-    drawFx(rid, x, y + 4, el * 1000, 1.3, 0, 'bottom', true);
-    ctx.globalAlpha = a0;
+  if (front) return;
+  const a0 = ctx.globalAlpha, sm0 = ctx.imageSmoothingEnabled, R = OUGI_RISE[side];
+  ctx.imageSmoothingEnabled = true;
+  if (R && el < 1.2) auraLayer(R, x, y, el, a0 * k * Math.min(1, (1.2 - el) / 0.3));
+  const fam = MUGONG_FAM[cid] || 'sword', L = OUGI_FX[side + '_' + fam];
+  if (L) {
+    const open = Math.min(1, el / 0.3), end = Math.min(1, left / 0.4);
+    auraLayer(L, x, y, now, a0 * k * Math.min(open, end), ctx, L.k0 + (1 - L.k0) * open);
   }
-  const fam = MUGONG_FAM[cid] || 'sword', L = OUGI_LOOK[side + '_' + fam] || OUGI_LOOK[fam];
-  let id = 'sd_ougi_' + side + '_' + fam;
-  if (fam === 'sword' && side === 'jung') id += front ? '_f' : '_b'; // (어검술만 앞뒤 두 장; 혈마검륜은 땅에 눕힌 바퀴라 영웅 뒤 한 장)
-  else if (front) return;
-  if (!M.fx[id]) return;
-  const open = Math.min(1, el / 0.3), end = Math.min(1, left / 0.4);
-  ctx.globalAlpha = a0 * k * Math.min(open, end) * L.a;
-  drawFx(id, x, y - 44 * L.dy, now, L.k0 + (1 - L.k0) * open, 0, 'mid', true);
   ctx.globalAlpha = a0;
+  ctx.imageSmoothingEnabled = sm0;
 }
-const OUGI_LOOK = {
-  sword: { dy: 0.45, a: 0.95, k0: 0.6 },
-  fist: { dy: 0.42, a: 0.85, k0: 0.7 },
-  magic: { dy: 0.62, a: 0.9, k0: 0.5 },
-  bow: { dy: 0.58, a: 0.95, k0: 0.6 },
-  // (사파: 그림 한가운데가 아닌 곳이 발에 오도록. 혈마검륜 바퀴와 마기 연기 뿌리는 그림 아래쪽에 있어 발 높이에 맞춘다)
-  sa_sword: { dy: 0.89, a: 1, k0: 0.6 },
-  sa_fist: { dy: 1.48, a: 1, k0: 0.8 },
-  sa_magic: { dy: 0.6, a: 0.95, k0: 0.5 },
-  sa_bow: { dy: 0.58, a: 1, k0: 0.6 } };
+/** 진영 오의의 그림 (2026-12-17 사용자 "그래픽 개선이 안된 항목": 외부 CC0 그림을 물들인 sd_ougi_*, sd_rise_*를 연 원본 기술 그림으로).
+ *  정파: 검 아수라 칼바람이 몸을 감아 돈다 (k_v_rp_asura_u), 권 공명의 금빛 날개 불꽃 (k_mk_resonance), 술 등 뒤 팔괘진 (k_cl_bagua),
+ *  궁 등에서 펼친 봉황 날개 (k_p_bonghwang). 사파: 검 발밑에서 타오르는 무간업화 (k_rp_inferno), 권 몸을 감는 보랏빛 마기 (k_rp_counter),
+ *  술 등 뒤 핏빛 마기 문양 (k_cl_blood2), 궁 검붉은 매 날개 (g_zodiac_phoenix). 칸 고르기와 값의 뜻은 SIDE_AURA와 같다 (k0: 펼칠 때 처음 크기). */
+const OUGI_FX = {
+  jung_sword: { fx: 'k_v_rp_asura_u', i0: 3, i1: 13, ms: 60, pp: true, w: 112, ky: 0.7, oy: -20, a: 1, k0: 0.6 },
+  jung_fist: { fx: 'k_mk_resonance', i0: 2, i1: 5, ms: 80, pp: true, w: 62, oy: 8, a: 0.9, up: true, k0: 0.7 },
+  jung_magic: { fx: 'k_cl_bagua', i0: 10, i1: 18, ms: 70, pp: true, w: 86, oy: -34, a: 1, k0: 0.5 },
+  jung_bow: { fx: 'k_p_bonghwang', i0: 0, i1: 3, ms: 90, pp: true, w: 96, oy: -26, a: 0.95, k0: 0.6 },
+  sa_sword: { fx: 'k_rp_inferno', i0: 0, i1: 13, ms: 70, w: 96, ky: 0.75, oy: 8, a: 0.85, up: true, k0: 0.6 },
+  sa_fist: { fx: 'k_rp_counter', i0: 0, i1: 6, ms: 70, pp: true, w: 72, oy: -18, a: 0.9, k0: 0.8 },
+  sa_magic: { fx: 'k_cl_blood2', i0: 15, i1: 18, ms: 90, pp: true, w: 88, oy: -32, a: 0.95, k0: 0.5 },
+  sa_bow: { fx: 'g_zodiac_phoenix', i0: 10, i1: 22, ms: 80, pp: true, w: 100, oy: -26, a: 0.95, k0: 0.6 },
+};
+/** 오의가 열릴 때 한 번 (once: 처음 칸부터 끝 칸까지 한 번만): 정파 바닥에 퍼지는 기의 고리 (k_w_howl), 사파 솟는 불기둥 (k_a_inferno). */
+const OUGI_RISE = {
+  jung: { fx: 'k_w_howl', i0: 3, i1: 16, ms: 80, once: true, w: 110, ky: 0.45, oy: 2, a: 0.9 },
+  sa: { fx: 'k_a_inferno', i0: 4, i1: 17, ms: 85, once: true, w: 70, oy: 8, a: 0.85, up: true },
+};
 function sideRider(e, dmg) {
   const R = SIDE_RIDER[sideOf(G.cls.id)];
   if (!R) return;
@@ -25339,9 +25365,9 @@ const HIT_NUMS = [];
 const BRAND_COL = [255, 60, 110]; // (낙인 장판 테두리 색: 한 배열을 계속 넘겨 telegraph의 색별 캐시가 맞게)
 const titleDmgMemo = { t: undefined, m: undefined, k: 1, boss: 1 };
 function titleDmg(e) {
-  const t = wornTitle(), m = titleMode(), c = titleDmgMemo;
-  if (c.t !== t || c.m !== m) {
-    c.t = t; c.m = m;
+  const t = wornTitle(), m = titleMode(), c = titleDmgMemo, hn = titleHoneOf(t);
+  if (c.t !== t || c.m !== m || c.hn !== hn) {
+    c.t = t; c.m = m; c.hn = hn;
     c.k = titleNow('raid') * titleNow('jaeng') * titleNow('war') * titleNow('grandDmg') * titleNow('dmg') * titleNow('huntDmg') * titleNow('muhan');
     c.boss = titleNow('jaengBoss') * titleNow('bossDmg');
   }
@@ -25459,7 +25485,7 @@ function drawCodex() {
   const box = $('#ycodex-miles');
   box.innerHTML = CODEX_MILES.map((m, i) => {
     const at = m.at === 'all' ? t.all : m.at, ok = t.have >= at && t.all > 0;
-    const what = [m.gold ? won(m.gold) : '', m.title ? `칭호 「${m.title}」` : ''].filter(Boolean).join(', ');
+    const what = [m.gold ? won(m.gold) : '', m.title ? `칭호 「${m.title}」` : '', m.keyWk ? `열쇠교환상 한 주 한도 +${m.keyWk}` : '', m.boxWk ? `레이드 보급 상자 한 주 +${m.boxWk}` : ''].filter(Boolean).join(', ');
     return `<button class="btn" data-i="${i}"${got[i] || !ok ? ' disabled' : ''}>별 ${m.at === 'all' ? '모두' : at}: ${what}${got[i] ? ' (받음)' : ''}</button>`;
   }).join('');
   for (const b of box.querySelectorAll('button[data-i]')) b.onclick = () => {
@@ -32515,12 +32541,14 @@ function auraStrip(L, q) {
   auraStrips.set(key, s);
   return s;
 }
-/** One aura layer (SIDE_AURA, muhanseason.js FOOT_FX): its cell for now, the visible box w wide, centred on x and (up: standing on) y. */
-function auraLayer(L, x, y, now, a, c = ctx) {
+/** One aura layer (SIDE_AURA, OUGI_FX, muhanseason.js FOOT_FX): its cell for now (seconds), the visible box w wide (×sc), centred on x and (up: standing on) y. */
+function auraLayer(L, x, y, now, a, c = ctx, sc = 1) {
   const s = auraStrip(L, c === ctx ? Math.max(1, Math.round(Math.abs(xa) * 2) / 2) : 1);
   if (!s) return;
-  const n = s.n, j = Math.floor(now * 1000 / L.ms) % (L.pp ? 2 * n - 2 : n), i = j < n ? j : 2 * n - 2 - j;
-  const w = s.cw / s.q, h = s.ch / s.q, oy = L.oy || 0;
+  const n = s.n, f = Math.floor(now * 1000 / L.ms);
+  // (once: 처음부터 끝 칸까지 한 번, 끝 칸에 머문다; pp: 왕복; 아니면 돈다)
+  const j = L.once ? Math.min(n - 1, Math.max(0, f)) : f % (L.pp ? 2 * n - 2 : n), i = j < n ? j : 2 * n - 2 - j;
+  const w = s.cw / s.q * sc, h = s.ch / s.q * sc, oy = (L.oy || 0) * sc;
   c.globalAlpha = a * L.a;
   c.drawImage(s.cv, i * s.cw, 0, s.cw, s.ch, x - w / 2, L.up ? y + oy - h : y + oy - h / 2, w, h);
 }
@@ -32546,8 +32574,10 @@ function auraIcon(key, Ls, h) {
   auraIcons.set(key, r);
   return r;
 }
+/** 옥새 상점의 진영 오라 둘째 겹: 산 뒤 켜 둔 동안 내 영웅은 9차 전에도 솟는 기운. */
+const sideRiseBought = () => !!(progress.sideRise && progress.sideRiseOn !== false);
 function sideAura(x, y, now, side, risen, k = 1) {
-  if (side === undefined) { const c = G && G.cls; side = c ? sideOf(c.id) : ''; risen = c && promoOf(c.id) >= 9; }
+  if (side === undefined) { const c = G && G.cls; side = c ? sideOf(c.id) : ''; risen = c && (promoOf(c.id) >= 9 || sideRiseBought()); }
   const L = side && settings.sideAura !== false && SIDE_AURA[side];
   if (!L) return;
   auraFx(L, x, y, now, k);

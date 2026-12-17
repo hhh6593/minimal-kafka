@@ -27,7 +27,7 @@ import { DUEL_BUILD, duelBuildOf } from './muhanrank.js';
 import { MR, mrAdvance, mrRanks, mrRankMap, mrOnline, mrGet, mrNews, mulberry } from './muhanrank.js';
 import { TITLE_FX, TITLE_LOOK } from './titles.js';
 import { dayKey, josa, particle, meName } from './util.js';
-import { initColo, coloBack, coloBoot, coloHtml, champHtml, coloBind, coloLine, coloTest, rewardHtml, rewardBind, coloDaily, champMarkAdd, CHAMP_MARK, coloPodium } from './colosseum.js';
+import { initColo, coloBack, coloBoot, coloHtml, champHtml, coloBind, coloLine, coloTest, rewardHtml, rewardBind, coloDaily, champMarkAdd, champMarkOf, champMarkSpend, CHAMP_MARK, coloPodium } from './colosseum.js';
 export { coloPodium };
 
 export const MHS = { season: 4 * MR.week, keep: 0.5, maxCatch: 6, hofMax: 24, pedTop: 7 };
@@ -103,6 +103,10 @@ const FOOT_FX = {
   wave: [{ fx: 'k_a_spiral', i0: 9, i1: 17, ms: 70, pp: true, w: 50, oy: 2, a: 0.85 }], // (궁사 청명파살의 소용돌이 물살)
   gold: [{ fx: 'o_cl_sunbo', i0: 1, i1: 12, ms: 110, w: 44, ky: 0.42, oy: 1, a: 0.7 }, { fx: 'k_u_mk_energy', i0: 3, i1: 14, ms: 60, w: 40, oy: 4, a: 0.6, up: true }], // (고리에 푸른 불길)
 };
+// 휘장으로 열기 (2026-12-17 사용자 "재화 활용 방안 다 진행해줘": 패자의 황금 별을 다 올리면 쓸 곳이 없던 챔피언 휘장): 주말 토너먼트로만
+// 열리던 발밑 빛과 승리 동작을 챔피언 휘장으로도. 시즌 순위의 것과 이름표는 그대로 순위로만.
+export const MHS_MARK = { foot: 40, win: 25 };
+const markable = (slot, id) => !!(MHS_MARK[slot] && MHS_COS[slot][id] && /주말 토너먼트/.test(MHS_COS[slot][id].how || ''));
 const SLOT_NAME = { plate: '이름표', win: '승리 동작', foot: '발밑 빛' };
 const PLATE_LOOK = ['plain', 'fine', 'silver', 'flame', 'gold', 'tiger'];
 
@@ -508,11 +512,12 @@ export function mhsCosHtml() {
       if (ic) pv = `<i style="width:${ic.w}px;height:${ic.h}px;background-image:url(${ic.url});background-size:100% 100%"></i>`;
       else if (slot === 'foot' && foot && foot[id]) { const f = foot[id], k = Math.min(1, 22 / f.h); pv = `<i style="width:${Math.round(f.w * k)}px;height:${Math.round(f.h * k)}px;background-image:url(assets/ymhcos/${f.file});background-size:${Math.round(f.w * f.n * k)}px ${Math.round(f.h * k)}px"></i>`; }
       if (slot === 'plate') { const L = TITLE_LOOK[c.look] || TITLE_LOOK.plain; pv = `<i style="width:10px;height:10px;background:${L.plate || '#000'};border:1px solid ${L.edge || L.col}"></i>`; }
-      return `<button class="btn${have ? '' : ' lock'}${on === id ? ' on' : ''}" ${have ? `data-mhscos="${slot}:${id}"` : 'disabled'} title="${how}">${pv}${c.name}${have ? '' : ` <small>(${how})</small>`}</button>`;
+      const buy = !have && markable(slot, id) ? `<button class="btn mhs-mark${champMarkOf() >= MHS_MARK[slot] ? ' hot' : ''}" data-mhsmark="${slot}:${id}" ${champMarkOf() >= MHS_MARK[slot] ? '' : 'disabled'}>휘장 ${MHS_MARK[slot]}</button>` : '';
+      return `<button class="btn${have ? '' : ' lock'}${on === id ? ' on' : ''}" ${have ? `data-mhscos="${slot}:${id}"` : 'disabled'} title="${how}">${pv}${c.name}${have ? '' : ` <small>(${how})</small>`}</button>${buy}`;
     };
     parts.push(`<h5>${SLOT_NAME[slot]}</h5><div class="mhs-chips"><button class="btn${on ? '' : ' on'}" data-mhscos="${slot}:">쓰지 않음</button>${ids.map(chip).join('')}</div>`);
   }
-  return `<div class="mhs-cos">${parts.join('')}</div><p class="mh-note">무한장 꾸미기는 보여 주기 위한 것이라 능력치는 없습니다. 이름표는 무한장과 마을에서 이름 아래에, 승리 동작은 중앙무한장에서 상대를 쓰러뜨릴 때, 발밑 빛은 단상 위에 서거나 명예 순위 ${MHS.pedTop}위 안에 들었을 때 발밑에 보입니다. 명예 등급, 시즌 순위, 주말 토너먼트로 얻습니다.</p>`;
+  return `<div class="mhs-cos"><p class="mhs-season">챔피언 휘장 <b>${champMarkOf()}</b>개: 토너먼트 전용 발밑 빛은 ${MHS_MARK.foot}개, 승리 동작은 ${MHS_MARK.win}개로도 엽니다</p>${parts.join('')}</div><p class="mh-note">무한장 꾸미기는 보여 주기 위한 것이라 능력치는 없습니다. 이름표는 무한장과 마을에서 이름 아래에, 승리 동작은 중앙무한장에서 상대를 쓰러뜨릴 때, 발밑 빛은 단상 위에 서거나 명예 순위 ${MHS.pedTop}위 안에 들었을 때 발밑에 보입니다. 명예 등급, 시즌 순위, 주말 토너먼트로 얻습니다.</p>`;
 }
 
 // ---------------------------------------------------------------- the window: its tabs and keys
@@ -536,6 +541,16 @@ export function mhsBind(root, reopen) {
     cosV++;
     A.save();
     A.audio() && A.audio().play('click');
+    reopen();
+  };
+  for (const b of root.querySelectorAll('[data-mhsmark]')) b.onclick = () => {
+    const [slot, id] = b.dataset.mhsmark.split(':'), S = st();
+    if (!markable(slot, id) || owned(slot).has(id) || !champMarkSpend(MHS_MARK[slot])) return;
+    if (!S.own[slot].includes(id)) S.own[slot].push(id);
+    cosV++;
+    A.save();
+    A.audio() && A.audio().play('chest');
+    A.say(`[무한장] 챔피언 휘장 ${MHS_MARK[slot]}개로 ${SLOT_NAME[slot]} 「${MHS_COS[slot][id].name}」${particle(MHS_COS[slot][id].name, '을')} 열었습니다.`, 'party');
     reopen();
   };
   for (const b of root.querySelectorAll('[data-mhs]')) b.onclick = () => {

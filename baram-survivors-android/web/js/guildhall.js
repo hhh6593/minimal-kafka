@@ -12,7 +12,7 @@
 //    기억해 말한다. 누르면 상태 정보. 새로 그리는 그림은 없다(마을 사람의 그림 lifeActor, 말풍선).
 // game.js에는 작은 고리만 있다(ghInit, 문과 나가는 길, 사람 목록, 틱, 그리기, 말 걸기, 메뉴).
 
-import { pick, dayKey, hashStr } from './util.js';
+import { pick, dayKey, weekKey, hashStr } from './util.js';
 import { GUILD_SKILLS, GUILD_MAX, GUILD_ROW_NEED, guildOf, guildCan, guildBuy, guildReset, leagueOf, leagueTier, LEAGUE_TIERS,
   leagueGoals, leagueGoalDef, leagueGoalClaim, leagueGoalReward, warRule, raidAffix } from './league.js';
 import { voiced } from './people.js';
@@ -42,6 +42,10 @@ const TIER_ORDER = ['peak', 'server', 'high', 'upper', 'mid', 'low', 'newbie'];
 const TIER_ACT = { peak: 9, server: 7, high: 5.5, upper: 4.2, mid: 3.2, low: 2.4, newbie: 1.6 };
 // 창고 하루 몫: 경지마다 전, 배운 문파 기술 단계마다 조금 더; 일류부터 겁화의 파편, 초절정부터 조화의 정수
 const STORE = { gold: 1200, perTier: 600, perLv: 80, kalpaAt: 2, essenceAt: 4, coins: 3 };
+// 창고 넓히기와 큰 시주 (2026-12-17 사용자 "재화 활용 방안 다 진행해줘": 쓸 곳 없이 쌓이던 레이드주화): 창고를 1~5단 넓히면(레이드주화
+// up[단], 합 4만) 하루 지급의 전이 단마다 +gold, 겁화의 파편이 단마다 +1. 큰 시주는 한 주에 한 번 주화 bigCost에 공훈 bigGh
+// (레이드 상점 문파 후원 300주화에 5보다 조금 싸게: 후원을 다 한 뒤에 쓰는 몫).
+export const GH_STORE_UP = { up: [2000, 4000, 7000, 11000, 16000], gold: 0.2, kalpa: 1, bigCost: 3000, bigGh: 60 };
 const CROWD = { n: 18, chat: [3, 6], pair: [13, 21], walk: [6, 11], log: 0.3 };
 
 const IDLE = ['오늘도 출석', '대항전 언제 열려요?', '공훈 조금만 더 모으면 된다', '다들 수고 많아요', '레이드 파티 구해요', '{rival} 문파 또 시비 걸던데',
@@ -217,19 +221,42 @@ function storeShare(pr) {
   const mats = {};
   if (ti >= STORE.kalpaAt) mats.kalpa = 1 + (ti >= 5 ? 1 : 0);
   if (ti >= STORE.essenceAt) mats.essence = 1;
-  return { gold: STORE.gold + STORE.perTier * ti + STORE.perLv * lv, coins: STORE.coins, mats };
+  const up = storeLv(pr);
+  if (up) mats.kalpa = (mats.kalpa || 0) + GH_STORE_UP.kalpa * up;
+  return { gold: Math.round((STORE.gold + STORE.perTier * ti + STORE.perLv * lv) * (1 + GH_STORE_UP.gold * up)), coins: STORE.coins, mats };
 }
+/** 창고 단 (0~5). */
+const storeLv = pr => Math.max(0, Math.min(GH_STORE_UP.up.length, (pr.ghStore && pr.ghStore.lv) || 0));
 function store(W, pr) {
   const st = pr.ghStore || {}, today = dayKey(), got = st.day === today, r = storeShare(pr);
   const what = [`전 ${r.gold.toLocaleString()}`, `레이드주화 ${r.coins}`, ...Object.entries(r.mats).map(([k, n]) => `${(A.MATS[k] || { name: k }).name} ${n}`)].join(', ');
   W.head('문파 창고');
   W.row(`<b>오늘의 문파 지급</b> <small>${got ? '오늘 받음' : member() ? '받을 수 있음' : '대항전에 나서면 문파원'}</small><span>${what}. 하루 한 번, 리그 경지가 높고 문파 기술을 많이 배울수록 늘어납니다.</span>`,
     [[got ? '내일 다시' : !member() ? '문파원만' : '받기', !got && member() ? () => {
-      pr.ghStore = { day: today, n: (st.n || 0) + 1 };
+      pr.ghStore = { ...st, day: today, n: (st.n || 0) + 1 };
       A.payReward(r, '문파 창고');
       A.audio() && A.audio().play('chest');
     } : null]]);
   W.row(`<span>지금까지 ${st.n || 0}번 받았습니다. 레이드주화를 공훈으로 바꾸는 문파 후원은 레이드 상점에 있습니다.</span>`, []);
+  const U = GH_STORE_UP, lv = storeLv(pr), coins = pr.coins || 0, cost = U.up[lv];
+  W.head(`창고 넓히기 (${lv}/${U.up.length}단, 레이드주화 ${coins.toLocaleString()}개)`);
+  W.row(`<b>${lv < U.up.length ? `${lv + 1}단으로` : '끝까지 넓힘'}</b> <small>지금 전 +${Math.round(U.gold * lv * 100)}%, ${(A.MATS.kalpa || { name: '겁화의 파편' }).name} +${U.kalpa * lv}</small><span>${lv < U.up.length ? `레이드주화 ${cost.toLocaleString()}개. 하루 지급의 전 +${Math.round(U.gold * (lv + 1) * 100)}%, ${(A.MATS.kalpa || { name: '겁화의 파편' }).name} +${U.kalpa * (lv + 1)}` : `하루 지급의 전 +${Math.round(U.gold * lv * 100)}%, ${(A.MATS.kalpa || { name: '겁화의 파편' }).name} +${U.kalpa * lv}`}</span>`,
+    [[lv >= U.up.length ? '최고 단' : !member() ? '문파원만' : coins >= cost ? '넓히기' : '주화 모자람', lv < U.up.length && member() && coins >= cost ? () => {
+      pr.coins -= cost;
+      pr.ghStore = { ...(pr.ghStore || {}), lv: lv + 1 };
+      A.audio() && A.audio().play('levelup');
+      A.say(`[문파 창고] ${lv + 1}단으로 넓혔습니다. 레이드주화 ${cost.toLocaleString()}개를 썼습니다.`, 'sys');
+    } : null]]);
+  const wk = weekKey(), bigDone = pr.ghStore && pr.ghStore.bigWk === wk, g = guildOf(pr);
+  W.row(`<b>큰 시주</b> <small>${bigDone ? '이번 주에 함' : '한 주에 한 번'}</small><span>레이드주화 ${U.bigCost.toLocaleString()}개로 문파 공훈 ${U.bigGh} (지금 ${g.gh})</span>`,
+    [[bigDone ? '다음 주' : !member() ? '문파원만' : coins >= U.bigCost ? '시주' : '주화 모자람', !bigDone && member() && coins >= U.bigCost ? () => {
+      pr.coins -= U.bigCost;
+      pr.ghStore = { ...(pr.ghStore || {}), bigWk: wk };
+      g.gh += U.bigGh;
+      g.got = (g.got || 0) + U.bigGh;
+      A.audio() && A.audio().play('chest');
+      A.say(`[문파 창고] 큰 시주를 했습니다. 문파 공훈 +${U.bigGh} (지금 ${g.gh})`, 'sys');
+    } : null]]);
 }
 const later = f => setTimeout(() => { const t = document.querySelector('#trade'); if (t) t.hidden = true; f(); }, 0);
 

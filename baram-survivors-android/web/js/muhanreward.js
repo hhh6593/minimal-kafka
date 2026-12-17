@@ -34,7 +34,7 @@
 // 명예 등급 칭호(이미 있던 일곱, 효과가 없던 것)와 새 칭호. 주간 순위 칭호는 그 주의 보상을 받을 때(싸운 주의 최종 순위로) 얻고,
 // 한 번 얻으면 계속 가진다 (주마다 빼앗으면 단 칭호가 말없이 바뀌어 헷갈리고, 1위는 한 번이라도 오르기 어렵다).
 
-import { TITLE_FX, titleFxText, titleHtml } from './titles.js';
+import { TITLE_FX, titleFxText, titleHtml, HONE, titleHoneOf, titleHoneable } from './titles.js';
 import { dayKey, weekKey as weekKeyOf, josa, particle } from './util.js';
 import { MR_STYLES, mulberry } from './muhanrank.js';
 import { dropCostume, randomCostume } from './costume.js';
@@ -297,13 +297,15 @@ function give(r) {
 }
 const COS_GRADES = { 0: [0, 1], 1: [2] }; // (costume.js dropCostume's tiers)
 const arm = { id: '', t: 0 };
+/** 한 주 한도: 줄의 wk에 요괴 도감 보상(codex.js keyWk)을 더한다 (한 번만 파는 줄은 그대로). */
+const wkOf = it => (it.once ? it.wk : it.wk + ((A.codexWk && A.codexWk()) || 0));
 function rowOf(it, box) {
-  const w = rw(), keys = A.rec().keys, used = w.buy[WEEK_ID[it.id] || it.id] || 0, left = it.wk - used;
+  const w = rw(), keys = A.rec().keys, used = w.buy[WEEK_ID[it.id] || it.id] || 0, wk = wkOf(it), left = wk - used;
   const none = it.ok && !it.ok(), can = !it.have && !it.lock && !none && left > 0 && keys >= it.price;
   const row = document.createElement('div');
   row.className = 'trade-row' + (can ? ' ready' : '');
   row.innerHTML = (it.icon ? `<img class="trade-pic" loading="lazy" src="${it.icon}" alt="">` : '<span class="trade-pic"></span>')
-    + `<div><b>${it.name}</b><span>${it.desc}</span><span>무한장 열쇠 ${it.price}개, ${it.once ? '한 번만' : `이번 주 ${Math.max(0, left)}/${it.wk}번 남음`}</span></div>`;
+    + `<div><b>${it.name}</b><span>${it.desc}</span><span>무한장 열쇠 ${it.price}개, ${it.once ? '한 번만' : `이번 주 ${Math.max(0, left)}/${wk}번 남음`}</span></div>`;
   const b = document.createElement('button');
   b.className = 'btn';
   const armed = arm.id === it.id && performance.now() - arm.t < 3000;
@@ -324,24 +326,78 @@ const tabOf = id => (['box1', 'box2'].includes(id) ? 'cos' : goods('grow').some(
 export function mrwBuy(id, tab = tabOf(id)) {
   const it = goods(tab).find(x => x.id === id);
   if (!it) return false;
-  const w = rw(), r = A.rec(), wid = WEEK_ID[it.id] || it.id, used = w.buy[wid] || 0;
-  if (it.lock || used >= it.wk || r.keys < it.price || (it.ok && !it.ok())) return false;
+  const w = rw(), r = A.rec(), wid = WEEK_ID[it.id] || it.id, used = w.buy[wid] || 0, wk = wkOf(it);
+  if (it.lock || used >= wk || r.keys < it.price || (it.ok && !it.ok())) return false;
   r.keys -= it.price;
   w.buy[wid] = used + 1;
   const got = it.give();
   A.save();
   A.hud();
   A.audio() && A.audio().play('chest');
-  const tail = it.once ? `(남은 열쇠 ${r.keys}개, 모든 직업 가방에 들어감)` : `(남은 열쇠 ${r.keys}개, 이번 주 ${it.wk - w.buy[wid]}번 남음)`;
+  const tail = it.once ? `(남은 열쇠 ${r.keys}개, 모든 직업 가방에 들어감)` : `(남은 열쇠 ${r.keys}개, 이번 주 ${wk - w.buy[wid]}번 남음)`;
   A.say(tab === 'cos' ? `무한장 열쇠 ${it.price}개로 ${josa(it.name, '을')} 열었습니다. ${tail}` : `무한장 열쇠 ${it.price}개로 ${josa(it.name, '을')} 받았습니다. ${tail}`, 'sys');
   if (tab === 'cos' && got) A.banner(`코디: ${got}`);
   return true;
 }
-/** The tabs over the window's rows (코디 / 성장 / 소모품). */
+// ------------------------------------------------ 칭호 연마 (titles.js HONE): 가진 무한장 칭호마다 1~3단, 주간 한도 없음
+/** The titles that take 연마 and are had: the 무한장's own first (MH_TITLES order), then the others from the 무한장. */
+function honeList() {
+  const t2 = A.progress().titles2 || [];
+  return t2.filter(titleHoneable);
+}
+/** One 연마 step of a title; false when it may not. Exported for the tests. */
+export function mrwHone(t) {
+  const p = A.progress(), r = A.rec(), n = titleHoneOf(t);
+  if (!titleHoneable(t) || !(p.titles2 || []).includes(t) || n >= HONE.max || r.keys < HONE.cost[n]) return false;
+  r.keys -= HONE.cost[n];
+  p.titleHone = p.titleHone || {};
+  p.titleHone[t] = n + 1;
+  A.save();
+  A.hud();
+  A.audio() && A.audio().play('levelup');
+  A.say(`칭호 「${t}」${particle(t, '을')} ${n + 1}단으로 연마했습니다. ${titleFxText(t)} (남은 열쇠 ${r.keys}개)`, 'sys');
+  return true;
+}
+function honeRows(box) {
+  const list = honeList(), keys = A.rec().keys;
+  if (!list.length) {
+    const row = document.createElement('div');
+    row.className = 'trade-row';
+    row.innerHTML = '<div><b>연마할 칭호가 없습니다</b><span>무한장 명예 등급, 순위, 처치, 토너먼트로 얻은 칭호를 연마합니다.</span></div>';
+    box.append(row);
+    return;
+  }
+  for (const t of list) {
+    const n = titleHoneOf(t), top = n >= HONE.max, cost = HONE.cost[n], fx = TITLE_FX[t].fx;
+    const next = Object.entries(fx).map(([k, v]) => `+${Math.round((v + HONE.step * (n + 1)) * 100)}%`).join(', ');
+    const can = !top && keys >= cost;
+    const row = document.createElement('div');
+    row.className = 'trade-row' + (can ? ' ready' : '');
+    row.innerHTML = `<img class="trade-pic" loading="lazy" src="assets/hud/ui_icon_medal01.png" alt=""><div><b>${titleHtml(t, true)} ${n}/${HONE.max}단</b><span>지금 ${titleFxText(t)}${top ? '' : `, ${n + 1}단이면 ${next}`}</span><span>${top ? '끝까지 연마함' : `무한장 열쇠 ${cost}개`}</span></div>`;
+    const b = document.createElement('button');
+    b.className = 'btn';
+    const id = 'hone:' + t, armed = arm.id === id && performance.now() - arm.t < 3000;
+    b.textContent = top ? '최고 단' : armed ? '정말 연마' : '연마';
+    b.disabled = !can;
+    b.onclick = () => {
+      if (!(arm.id === id && performance.now() - arm.t < 3000)) { arm.id = id; arm.t = performance.now(); A.audio() && A.audio().play('click'); A.openShop(); return; }
+      arm.id = '';
+      mrwHone(t);
+      A.openShop();
+    };
+    row.append(b);
+    box.append(row);
+  }
+  const note = document.createElement('div');
+  note.className = 'note';
+  note.textContent = `단마다 칭호의 모든 효과 +${Math.round(HONE.step * 100)}%, ${HONE.max}단까지. 한 주 한도 없음.`;
+  box.append(note);
+}
+/** The tabs over the window's rows (코디 / 성장 / 소모품 / 칭호 연마). */
 export function mrwTabs() {
   const el = document.createElement('div');
   el.className = 'ttl-tabs mrw-tabs';
-  for (const [k, label] of [['cos', '코디'], ['grow', '성장'], ['use', '소모품']]) {
+  for (const [k, label] of [['cos', '코디'], ['grow', '성장'], ['use', '소모품'], ['hone', '칭호 연마']]) {
     const b = document.createElement('button');
     b.className = 'btn' + (shopTab === k ? ' on' : '');
     b.textContent = label;
@@ -362,15 +418,18 @@ export function mrwCosRows(box) {
 export function mrwOpenShop() {
   const box = document.getElementById('trade-rows'), r = A.rec(), sc = box.scrollTop;
   box.innerHTML = '';
-  document.getElementById('trade-title').textContent = shopTab === 'grow' ? '열쇠교환상 (성장 재료)' : '열쇠교환상 (소모품)';
+  document.getElementById('trade-title').textContent = shopTab === 'grow' ? '열쇠교환상 (성장 재료)' : shopTab === 'hone' ? '열쇠교환상 (칭호 연마)' : '열쇠교환상 (소모품)';
   document.getElementById('trade-gold').textContent = `무한장 열쇠 ${r.keys}개`;
   const say0 = document.createElement('div');
   say0.className = 'trade-row';
-  say0.innerHTML = `<img class="trade-pic" src="assets/ytown/g_keyman.png" alt=""><div><b>열쇠교환상</b><span>${shopTab === 'grow'
+  say0.innerHTML = `<img class="trade-pic" src="assets/ytown/g_keyman.png" alt=""><div><b>열쇠교환상</b><span>${shopTab === 'hone'
+    ? '무한장에서 얻은 칭호는 열쇠로 갈고닦을 수 있지. 한 단마다 효과가 조금씩 깊어진다네.'
+    : shopTab === 'grow'
     ? '사냥터에서 쓰는 재료도 조금 내어 주지. 다만 한 주에 내줄 수 있는 양이 정해져 있네. 재료는 역시 사냥터와 레이드에서 모으는 게 빠르지.'
     : '주막 상차림, 레이드주화, 전도 바꿔 주지. 한 주에 몇 번씩만이네.'}</span></div>`;
   box.append(say0);
   box.append(mrwTabs());
+  if (shopTab === 'hone') { honeRows(box); box.scrollTop = sc; return; }
   for (const it of goods(shopTab)) rowOf(it, box);
   const w = rw(), d = now(), mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7 - ((d.getDay() + 6) % 7)) - d;
   const note = document.createElement('div');

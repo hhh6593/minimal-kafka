@@ -29,8 +29,18 @@ export function enhGain(r, n) {
   const room = Math.max(ENH.room[0], Math.min(ENH.room[1], ENH.ceil - r));
   return Math.min(ENH.max, n) * ENH.k * room;
 }
-/** What the step to +n costs: { mats, gold, odds }. */
-export function enhCost(n) {
+/** 성물 단련 (2026-12-17 사용자 "재화 활용 방안 다 진행해줘": 쓸 곳 없이 쌓이던 성물): 사신수 계열 장비(warperks.js PERK_PIECE)의
+ *  +11 ~ +15는 사흉의 혈정과 암흑의 결정 대신 그 계열 성물로도 단련한다. 단마다 성물 [+11, +12, +13, +14, +15]. 확률과 나머지 값은 같다. */
+export const ENH_SINSU = [8, 10, 12, 15, 20];
+/** What the step to +n costs: { mats, gold, odds }; sinsu (a 성물 id) for the 성물 way from +11 (else the usual). */
+export function enhCost(n, sinsu = null) {
+  if (sinsu && n > ENH.safe) {
+    const c = enhCost(n);
+    delete c.mats.hyeoljeong;
+    delete c.mats.amgyeol;
+    c.mats[sinsu] = ENH_SINSU[Math.min(ENH_SINSU.length - 1, n - ENH.safe - 1)];
+    return c;
+  }
   let row = ENH.cost[0];
   for (const r of ENH.cost) if (n >= r[0]) row = r;
   const mats = {};

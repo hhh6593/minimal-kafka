@@ -16,15 +16,20 @@ export const CODEX_STEPS = [
   { at: 2 / 3, dmg: 0.02, guard: 0.02 },
   { at: 1, dmg: 0.04, guard: 0.03 },
 ];
-/** The whole book: stars (or every star: 'all') → gold, a title (titles.js TITLE_FX). */
+/** The whole book: stars (or every star: 'all') → gold, a title (titles.js TITLE_FX); keyWk: 열쇠교환상의 한 주 한도 +n (줄마다),
+ *  boxWk: 레이드 보급 상자 한 주 +n (2026-12-17 사용자 "재화 활용 방안 다 진행해줘": 쌓인 열쇠와 레이드주화를 쓸 길을 넓힌다. 받은 뒤 계속). */
 export const CODEX_MILES = [
   { at: 20, gold: 2000 },
   { at: 60, gold: 5000, title: '요괴 사냥꾼' },
-  { at: 150, gold: 12000 },
-  { at: 300, gold: 25000, title: '요괴 박사' },
-  { at: 500, gold: 40000 },
-  { at: 'all', gold: 80000, title: '백귀야행 기록자' },
+  { at: 150, gold: 12000, keyWk: 1 },
+  { at: 300, gold: 25000, title: '요괴 박사', boxWk: 1 },
+  { at: 500, gold: 40000, keyWk: 1 },
+  { at: 'all', gold: 80000, title: '백귀야행 기록자', boxWk: 1 },
 ];
+/** The sum of a kind (keyWk, boxWk) over the milestones taken (got: progress.codex.got). */
+export function codexBonus(got, kind) {
+  return CODEX_MILES.reduce((a, m, i) => a + (got && got[i] ? m[kind] || 0 : 0), 0);
+}
 
 /** Stars for kills of an entry of a kind (0~3). */
 export function codexStars(kind, n) {

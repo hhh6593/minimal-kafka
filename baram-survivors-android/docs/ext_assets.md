@@ -48,6 +48,9 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 
 ## 진영 오라 (tools/collab_fx.py → GEAR_DIR/yfx_ext/sd_*; 2026-12-12 사용자 후보 중 정파 2, 사파 3, 9차 솟는 기운)
 
+**2026-12-17부터 게임에서 쓰지 않음** (사용자 "정사 선택시 나오는 오라는 그래픽 개선이 안된 항목같은데"). 진영 오라는 연 원본 기술 그림으로 바뀜
+(game.js SIDE_AURA, SIDE_RISE): 정파 k_p_cheonseon, 사파 o_mk_yeonok, 9차 솟는 기운 정파 o_w_apdo, 사파 o_w_heukaura. 아래 표는 옛 기록.
+
 | 팩 (GEAR_DIR/ext_cc0/) | 제목, 만든 이 | 출처 | 쓰는 곳 |
 |---|---|---|---|
 | more/cosmic-time (2번 묶음 마지막 칸) | Cosmic Time Magic Effect, Cethiel (CC0) | https://opengameart.org/content/cosmic-time-magic-effect | 정파 오라 sd_aura_jung: 금빛 나침 문양진을 바닥에 눕혀 돌림 |
@@ -73,7 +76,7 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 | aura_oga_auras (002_fire) | Auras, Kutejnikov, CC0 | (위 표) | 혈마강림 권 |
 | fx_oga_plasma (Plasma Giga Shockwave) | RC Art Plasma Electric Animations, CC0 | https://opengameart.org/content/plasma-electric-effect-animations | 혈마강림 술 (핏빛 충격파) |
 
-### 강화 무공 (금강불괴, 천마신공) 와 진영 오의 (sd_ougi_jung, sd_ougi_sa)
+### 강화 무공 (금강불괴, 천마신공) 와 진영 오의 (sd_ougi_jung, sd_ougi_sa; 진영 오의 쪽은 2026-12-17부터 쓰지 않음, 아래 계열별 오의 참고)
 
 2026-12-12 opengameart 페이지에서 라이선스 확인.
 
@@ -89,6 +92,10 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 | more/hires-slashes (Fumiko mockup wings) | High resolution slash effects, metashinryu, CC0 | https://opengameart.org/content/high-resolution-slash-effects | 천강오의 날개 (후보 1) |
 
 ### 계열별 오의 (sd_ougi_<진영>_<계열>, 2026-12-12)
+
+**2026-12-17부터 게임에서 쓰지 않음.** 진영 오의는 연 원본 기술 그림으로 바뀜 (game.js OUGI_FX, OUGI_RISE):
+정파 검 k_v_rp_asura_u, 권 k_mk_resonance, 술 k_cl_bagua, 궁 k_p_bonghwang; 사파 검 k_rp_inferno, 권 k_rp_counter, 술 k_cl_blood2, 궁 g_zodiac_phoenix;
+오의가 열릴 때 정파 k_w_howl, 사파 k_a_inferno. 그림은 모두 원작 그대로 (물들이지 않음). 아래 글과 표는 옛 기록.
 
 정파 금빛 (보통 섞기): 검 어검술 (fx_oga_ninja Katana_Pixel, 뒤쪽 반 _b 와 앞쪽 반 _f), 권 호신강기 (fire-fx-mikodrak), 술 금빛 후광 (cosmic-time 2), 궁 금빛 날개 (hires-slashes 날개).
 사파 검은 마기 (tools/collab_fx.py sa_ougi): 검 혈마검륜 (카타나를 땅에 눕혀 칼끝 바깥으로 돌림), 권 마기, 술 혈월 (cosmic-time 2 원판을 검붉게), 궁 마익 (날개를 검게, 테만 붉게).

@@ -188,9 +188,36 @@ export const HIDDEN_TITLES = [
   { title: '구천의 주인', key: 'gucheon', need: 1, hint: '"끝없는 지옥과 사흉의 땅, 없다는 들판까지 다 밟은 자가 있다면 구천이 그를 섬기리라."' },
 ];
 
-/** A title's definition (one not in the table, as an AI's own: its look given, no effect). */
+// 칭호 연마 (2026-12-17 사용자 "재화 활용 방안 다 진행해줘": 쌓이던 무한장 열쇠): 무한장에서 얻은 칭호(from에 「무한장」)의 효과를
+// 단마다 모든 갈래 +step, max단까지. 값은 무한장 열쇠 cost[단]. 단은 progress.titleHone = { 칭호: 단 } (game.js가 setTitleHoneSrc로 읽게 함).
+export const HONE = { max: 3, step: 0.01, cost: [300, 600, 1000] };
+let honeSrc = () => null;
+const honed = new Map();
+/** Where the 연마 levels are read from (game.js: () => progress.titleHone). */
+export function setTitleHoneSrc(f) { honeSrc = f; honed.clear(); }
+/** A title's 연마 단 (0~HONE.max). */
+export function titleHoneOf(t) {
+  const m = honeSrc();
+  return Math.max(0, Math.min(HONE.max, (m && m[t]) | 0));
+}
+/** Whether a title takes 연마: won in the 무한장 and with an effect. */
+export function titleHoneable(t) {
+  const d = TITLE_FX[t];
+  return !!(d && /무한장/.test(d.from || '') && Object.keys(d.fx || {}).length);
+}
+/** A title's definition (one not in the table, as an AI's own: its look given, no effect); its 연마 added to every effect. */
 export function titleDef(t) {
-  return TITLE_FX[t] || AI_TITLE_LOOK[t] && { look: AI_TITLE_LOOK[t], from: '', fx: {} } || { look: 'plain', from: '', fx: {} };
+  const d = TITLE_FX[t];
+  if (!d) return AI_TITLE_LOOK[t] && { look: AI_TITLE_LOOK[t], from: '', fx: {} } || { look: 'plain', from: '', fx: {} };
+  const n = titleHoneable(t) ? titleHoneOf(t) : 0;
+  if (!n) return d;
+  const key = t + '|' + n; // (TITLE_FX의 fx는 모듈을 읽을 때만 바뀐다: muhanreward.js TIER_FX)
+  let h = honed.get(key);
+  if (!h) {
+    h = { ...d, hone: n, fx: Object.fromEntries(Object.entries(d.fx).map(([k, v]) => [k, Math.round((v + HONE.step * n) * 1000) / 1000])) };
+    honed.set(key, h);
+  }
+  return h;
 }
 export function titleLook(t) {
   return TITLE_LOOK[titleDef(t).look] || TITLE_LOOK.plain;

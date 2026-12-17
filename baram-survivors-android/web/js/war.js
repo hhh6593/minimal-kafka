@@ -14784,10 +14784,10 @@ function drawBody(b) {
     //  원수의 발밑 불고리·문양은 '저놈이다' 표시도 겸한다)
     if (b.nemesis && !b.dead && W.sides && W.sides[b.team] && A.sideAura) A.sideAura(b.x, b.y, performance.now(), W.sides[b.team], b.promo >= 9, alpha * 0.8);
     const ou = b.nemesis && !b.dead && b.ougiT > G.t && A.ougiLook; // (진영 오의 그림: 원수만, 영웅 것과 같은 계열별 그림)
-    if (ou) A.ougiLook(b.x, b.y, performance.now(), b.sideK, b.cls.id, G.t - b.ougiT0, b.ougiT - G.t, false, alpha);
+    if (ou) A.ougiLook(b.x, b.y, performance.now() / 1000, b.sideK, b.cls.id, G.t - b.ougiT0, b.ougiT - G.t, false, alpha);
     if (b.gear && !b.dead && !dbg.noglow && !(A.weaponAura && A.weaponAura(b, G.t)) && b.gear.glow) drawGlow(ctx, b, b.gear.glow);
     drawFighter(b, b.x, b.y, pose, alpha) || A.drawYhero2(b.cls, b.gear, b, b.x, b.y, pose, alpha) || A.drawYhero(b.cls.id, b.gear ? b.gear.armor : 0, b, b.x, b.y, pose, alpha);
-    if (ou) A.ougiLook(b.x, b.y, performance.now(), b.sideK, b.cls.id, G.t - b.ougiT0, b.ougiT - G.t, true, alpha);
+    if (ou) A.ougiLook(b.x, b.y, performance.now() / 1000, b.sideK, b.cls.id, G.t - b.ougiT0, b.ougiT - G.t, true, alpha);
     top = 50;
   } else {
     const yu = b.unit && A.yunit({ id: b.unit });

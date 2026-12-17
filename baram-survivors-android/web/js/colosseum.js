@@ -44,6 +44,15 @@ export const CHAMP_MARK = {
   tour: { eight: 0, semi: 3, second: 6, win: 10 },
 };
 export const CHAMP_REIGN = { keys: 30, mark: 2 };
+/** 챔피언 휘장 지금 몇 개. */
+export const champMarkOf = () => st().mark || 0;
+/** 챔피언 휘장 쓰기 (muhanseason.js 꾸미기 열기): 모자라면 false. */
+export function champMarkSpend(n) {
+  const S = st();
+  if (!(n > 0) || (S.mark || 0) < n) return false;
+  S.mark -= n;
+  return true;
+}
 /** 챔피언 휘장 더하기 (muhanseason.js 주말 토너먼트도). */
 export function champMarkAdd(n) {
   if (!(n > 0)) return 0;
