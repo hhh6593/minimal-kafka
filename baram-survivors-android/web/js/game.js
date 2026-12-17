@@ -7827,7 +7827,7 @@ function shout(name, plain = false) {
  * 9차·사냥터 80, 30초) 도적은 짧은 쿨의 표창(r_bolt_sa, 줄 밖)이 박자를 맡아 1초에 3.5번 움직였는데, 전사는 2.3번이라 싸우는 동안 35%를
  * 한 장 그대로 선 그림(서기 첫 칸)으로 서 있었고(한 그림 최장 1.0초), 주술사·마도사는 1초에 5~6번의 시전이 시전 클립을 첫 칸으로 되돌려
  * (43~58%) 손 든 칸에 굳어 있었으며(굳은 칸 17~23%), 궁사는 활 당기기 클립의 69%가 끝나기 전에 처음으로 돌아갔다. 그래서:
- *  - 클립이 반도 안 간 사이에 온 다음 동작은 그 클립을 끊지 않고 이어서(poseNext) 바로 다음 클립으로: 휘두름·시전이 이어 붙는다.
+ *  - 클립이 마지막 칸(내려치는 칸)에 닿기 전에 온 다음 동작은 그 클립을 끊지 않고 이어서(poseNext) 바로 다음 클립으로: 휘두름·시전이 이어 붙는다.
  *  - 몸짓 길이는 직업마다(POSE_FLOW atk·cast 초, 연 원본 클립 길이 쪽으로): 전사·도깨비는 무겁게 길게, 격투가는 잽처럼 짧게.
  *  - 근접 기본 공격의 피해는 휘두름의 둘째 칸(내려치는 칸)에 맞춰.
  *  - 서기는 연의 숨 쉬는 두 칸을 돌려 그린다(pose.js idleMs).
@@ -7852,10 +7852,15 @@ function poseLen(kind) {
   const f = !window.__flowOff && POSE_FLOW[G.cls.id]; // (test: window.__flowOff — the poses and beat as before, to compare)
   return kind === 'attack' ? (f && f.atk) || 0.22 : (f && f.cast) || 0.3;
 }
+/** The share of a pose's clip before its last frame (the stroke): 2/3 of a three-frame swing, half of a two-frame cast. */
+function poseStroke(kind) {
+  const H = M.yhero2 && M.yhero2[G.cls.id], a = H && H.anims[(kind === 'attack' ? 'atk' : 'cast') + '_side'];
+  return a && a.n > 1 ? (a.n - 1) / a.n : 0.5;
+}
 /** Shows an attack or casting pose for a moment (몸짓 흐름: one coming before the last has reached its stroke follows on from it). */
 function strikePose(kind) {
   const p = G.player;
-  if (p.poseT > 0 && p.poseD && p.poseT > p.poseD * 0.5 && !window.__flowOff) { p.poseNext = kind; return; }
+  if (p.poseT > 0 && p.poseD && 1 - p.poseT / p.poseD < poseStroke(p.pose) && !window.__flowOff) { p.poseNext = kind; return; }
   p.pose = kind;
   p.poseT = p.poseD = poseLen(kind);
   p.poseNext = null;
@@ -18861,7 +18866,6 @@ function plainAttack(dt) {
   const start = plainSpell(cls);
   const dmg = plainDmg();
   p.atkT = pr.cd;
-  if (window.__plainLog) window.__plainLog.push(dmg); // (test: the plain blows thrown and their power)
   const dx = t.tx - p.tx, dy = t.ty - p.ty;
   const dist = hypot(t.x - p.x, t.y - p.y) || 1;
   // Walking a tile at a time, the facing is the player's: a blow does not turn the hero.
@@ -18876,7 +18880,8 @@ function plainAttack(dt) {
   const hit = (b, push) => {
     G.plainHit = true;
     G.spark = far && start ? sparkOf(start.id, start) : null;
-    hurtEnemy(b, dmg, push);
+    const d = hurtEnemy(b, dmg, push);
+    if (window.__plainLog) window.__plainLog.push(d || 0); // (test: what the plain blows dealt)
     G.spark = null;
     G.plainHit = false;
   };
