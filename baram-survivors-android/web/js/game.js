@@ -26260,7 +26260,7 @@ function healMember(m, n, fx = null) {
   m.hp += n;
   if (G.war) War.healed(m, n);
   healText(m, n, 58);
-  if (fx) fxOnBody(fx, m, -26, { scale: 0.8 });
+  if (fx) fxOnBody(fx, m, -26, { scale: 1 }); // (the 기원's picture at its own size, as over the hero)
   return n;
 }
 
@@ -26290,7 +26290,7 @@ function healAllies(caster, amount, radius = HEAL_ALLY_R, fx = null, o = {}) {
       const h0 = p.hp;
       heal(n, false, true);
       if (p.hp <= h0) continue;
-      if (fx && o.heroFx !== false) fxOnBody(fx, p, -26, { scale: 0.8 });
+      if (fx && o.heroFx !== false) fxOnBody(fx, p, -26, { scale: 1 });
     } else if (!healMember(b, n, out.length < HEAL_ALLY_SHOWN ? fx : null)) continue;
     out.push(b);
   }
@@ -27404,11 +27404,12 @@ function partyAct(m) {
       } else if (G.groupHeal && G.t - G.groupHeal < 3 && m.cd.g <= 0) {
         // After a blast over everyone: the 희원 to the whole party.
         m.cd.g = 10 * MEND_TUNE.cd;
-        for (const x of partyBodies()) addShot(m, x, { color: '#58e868', glow: '#b8ffb0', size: 4, speed: 420, onHit: () => {
+        // (사용자 2026-12-17: 기원은 날아가지 않음 — no green drop to each, the 희원 falls on each at once, its picture there)
+        for (const x of partyBodies()) {
           const n = x.maxHp * 0.25 * MEND_TUNE.heal;
           if (x === p) heal(n, false); else healMember(x, n);
           memberShow(m, 'p_sky', x);
-        } });
+        }
         audio.play('skill_p_sky', 'heal');
         partySay(m, '천공의희원');
         partyTalk(m, '@hunt.heal');
@@ -27428,14 +27429,15 @@ function partyAct(m) {
         m.cd.a = (G.stage.raid ? 3.2 : 5) * MEND_TUNE.cd;
         const tier = Math.min(7, m.lv + 1), fx = SKILLS.c_heal.fxs ? SKILLS.c_heal.fxs[tier] : SKILLS.c_heal.fx;
         const n = low.maxHp * (0.14 + 0.04 * m.lv) * MEND_TUNE.heal;
-        addShot(m, low, { color: '#58e868', glow: '#b8ffb0', size: 4, speed: 420, onHit: () => {
+        // (사용자 2026-12-17: no green drop flying to it — 원작·연's 기원 falls on the one it is for at once, its picture there)
+        {
           const dd = m.deeds = m.deeds || {};
           dd.heal = (dd.heal || 0) + Math.min(n, low.maxHp - low.hp);
           if (low === p) heal(n, false); else healMember(low, n);
           memberShow(m, 'c_heal', low, null, tier + 1);
           // (도사의 기원은 동료에게 — 사용자 2026-11-29: the others hurt beside the one it was for, half as much, its picture on each)
           for (const x of healAllies(low, n * 0.5, 1.5, null, { k: 1, skip: [low] })) memberShow(m, 'c_heal', x, null, tier + 1);
-        } });
+        }
         audio.play('skill_c_heal', 'heal', tier + 1);
         partySay(m, KIWON[tier]);
         pose('magic');

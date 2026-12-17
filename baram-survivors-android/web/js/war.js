@@ -2154,7 +2154,7 @@ export const War = {
   /** The player moved the hero (game.js input): not away. */
   moved: () => { const G = A.G(); if (G.war) G.war.movedT = G.t; },
   neediest: () => neediest(),
-  heroHeal: (n, fx) => heroHeal(n, fx),
+  heroHeal: (n, fx, poet, skip) => heroHeal(n, fx, false, skip), // (skip: the one game.js mended, its picture on it already)
   healed: (m, n) => credit(A.G().war.hero, 'heal', n),
   drawBody: b => drawBody(b),
   drawMap: (cx, cy) => drawMap(cx, cy),
@@ -3467,15 +3467,21 @@ function thinkHealer(W, b, order) {
   // A spread spell just fell on the crowd near (W.burst): the group's mend comes at two hurt, and
   // sooner again (a crowd that stands closer is struck together, so it is mended together).
   const bu = W.burst && W.burst[b.team], burst = bu && G.t - bu.t < 1.8 && hypot(bu.x - b.tx, bu.y - b.ty) < 6;
-  if ((hurt >= 3 || (burst && hurt >= 2)) && b.cd.d <= 0 && b.mp >= 0.1) {
+  const run = b.mendRun && G.t >= b.mendRun.t ? mendRunNext(W, b) : null;
+  if (run) {
+    // 연달아 기원: the crowd's mend, one 기원 at a time on the most hurt near (see mendRunNext).
+    mendOne(W, b, run, run.maxHp * MEND_RUN.k * MEND_TUNE.heal, b.mendRun.hid);
+    if (--b.mendRun.n <= 0) b.mendRun = null; else b.mendRun.t = G.t + MEND_RUN.gap;
+    pose(b, 'cast');
+  } else if ((hurt >= 3 || (burst && hurt >= 2)) && b.cd.d <= 0 && b.mp >= 0.1) {
     b.cd.d = (burst ? 8 : 12) * MEND_TUNE.cd;
     tally(b, 'heal');
     b.mp -= 0.12;
-    const gid = b.kit.group || b.kit.heal;
-    // A field of light on the ground under the squad (연's 선인의영역), the heal falling on all in it.
-    castFx(W, b, SK.p_realm ? 'p_realm' : gid, b);
-    shout(W, b, gid ? SK[gid].name : '천공의희원');
-    for (const m of W.alive[b.team]) if (!m.gate && !m.cmdr && d2(m, b) < 5) healBody(W, b, m, m.maxHp * 0.12 * MEND_TUNE.heal);
+    // (사용자 2026-12-17 "기원은 1명씩": it was a field of light, p_realm, mending all within 5 tiles at once. Now as many
+    // 기원 one after another, each its own picture on the one it mends — the same mending in all.)
+    const hid = b.party && b.party.heals.length ? pick(b.party.heals) : b.kit.heal || 'c_heal';
+    b.mendRun = { n: mendRunCount(W, b), t: G.t, hid };
+    shout(W, b, SK[hid] ? spellName(hid, b.lv) : '기원');
     pose(b, 'cast');
   } else if (low && b.cd.a <= 0 && d2(low, b) <= 7) {
     const hcd = healWait(b);
@@ -3485,12 +3491,10 @@ function thinkHealer(W, b, order) {
     // Its class's own 기원 (누리의 기원's grade by its level, a poet's 천공·생명의 기원 …).
     const hid = b.party && b.party.heals.length ? pick(b.party.heals) : b.kit.heal || 'c_heal';
     const n = low.maxHp * (0.08 + 0.02 * b.pw) * hcd / MEND_TUNE.cd / 3.2 * MEND_TUNE.heal;
-    if (low === b) healBody(W, b, b, n);
-    else A.addShot(b, low, { color: '#58e868', glow: '#b8ffb0', size: 4, speed: 420, onHit: () => { healBody(W, b, low, n); if (low.hero && b.team === 0 && !A.G().dead) heroMended(W, b, hid); } });
+    // (사용자 2026-12-17: no green drop flying to it — 원작·연's 기원 falls on the one it is for at once, its picture there)
+    mendOne(W, b, low, n, hid);
     if (onScreen(b)) {
       const d = SK[hid];
-      const fx = d && d.fxs ? d.fxs[Math.min(7, Math.floor(b.lv / 6))] : d && d.fx;
-      if (fx && !low.hero && healFxOk() && aiCast(W, b, SK[hid] ? hid : 'c_heal', { by: low, on: low, lv: Math.min(8, 1 + Math.floor(b.lv / 6)) })) cue(b, 0.6);
       if (Math.random() < 0.25) shout(W, b, d ? (d.names ? d.names[Math.min(7, Math.floor(b.lv / 6))] : d.name) : '기원');
       sound(W, b, 'skill_c_heal', 'heal');
     }
@@ -3576,15 +3580,21 @@ function thinkHealerRaid(W, b, order) {
   // A spread spell just fell on the crowd near (W.burst): the group's mend comes at two hurt, and
   // sooner again (a crowd that stands closer is struck together, so it is mended together).
   const bu = W.burst && W.burst[b.team], burst = bu && G.t - bu.t < 1.8 && hypot(bu.x - b.tx, bu.y - b.ty) < 6;
-  if ((hurt >= 3 || (burst && hurt >= 2)) && b.cd.d <= 0 && b.mp >= 0.1) {
+  const run = b.mendRun && G.t >= b.mendRun.t ? mendRunNext(W, b) : null;
+  if (run) {
+    // 연달아 기원: the crowd's mend, one 기원 at a time on the most hurt near (see mendRunNext).
+    mendOne(W, b, run, run.maxHp * MEND_RUN.k * MEND_TUNE.heal, b.mendRun.hid);
+    if (--b.mendRun.n <= 0) b.mendRun = null; else b.mendRun.t = G.t + MEND_RUN.gap;
+    pose(b, 'cast');
+  } else if ((hurt >= 3 || (burst && hurt >= 2)) && b.cd.d <= 0 && b.mp >= 0.1) {
     b.cd.d = (burst ? 8 : 12) * MEND_TUNE.cd;
     tally(b, 'heal');
     b.mp -= 0.12;
-    const gid = b.kit.group || b.kit.heal;
-    // A field of light on the ground under the squad (연's 선인의영역), the heal falling on all in it.
-    castFx(W, b, SK.p_realm ? 'p_realm' : gid, b);
-    shout(W, b, gid ? SK[gid].name : '천공의희원');
-    for (const m of W.alive[b.team]) if (!m.gate && !m.cmdr && d2(m, b) < 5) healBody(W, b, m, m.maxHp * 0.12 * MEND_TUNE.heal);
+    // (사용자 2026-12-17 "기원은 1명씩": it was a field of light, p_realm, mending all within 5 tiles at once. Now as many
+    // 기원 one after another, each its own picture on the one it mends — the same mending in all.)
+    const hid = b.party && b.party.heals.length ? pick(b.party.heals) : b.kit.heal || 'c_heal';
+    b.mendRun = { n: mendRunCount(W, b), t: G.t, hid };
+    shout(W, b, SK[hid] ? spellName(hid, b.lv) : '기원');
     pose(b, 'cast');
   } else if (low && b.cd.a <= 0) {
     const hcd = healWait(b);
@@ -3594,12 +3604,10 @@ function thinkHealerRaid(W, b, order) {
     // Its class's own 기원 (누리의 기원's grade by its level, a poet's 천공·생명의 기원 …).
     const hid = b.party && b.party.heals.length ? pick(b.party.heals) : b.kit.heal || 'c_heal';
     const n = low.maxHp * (0.08 + 0.02 * b.pw) * hcd / MEND_TUNE.cd / 3.2 * MEND_TUNE.heal;
-    if (low === b) healBody(W, b, b, n);
-    else A.addShot(b, low, { color: '#58e868', glow: '#b8ffb0', size: 4, speed: 420, onHit: () => { healBody(W, b, low, n); if (low.hero && b.team === 0 && !A.G().dead) heroMended(W, b, hid); } });
+    // (사용자 2026-12-17: no green drop flying to it — 원작·연's 기원 falls on the one it is for at once, its picture there)
+    mendOne(W, b, low, n, hid);
     if (onScreen(b)) {
       const d = SK[hid];
-      const fx = d && d.fxs ? d.fxs[Math.min(7, Math.floor(b.lv / 6))] : d && d.fx;
-      if (fx && !low.hero && healFxOk() && aiCast(W, b, SK[hid] ? hid : 'c_heal', { by: low, on: low, lv: Math.min(8, 1 + Math.floor(b.lv / 6)) })) cue(b, 0.6);
       if (Math.random() < 0.25) shout(W, b, d ? (d.names ? d.names[Math.min(7, Math.floor(b.lv / 6))] : d.name) : '기원');
       sound(W, b, 'skill_c_heal', 'heal');
     }
@@ -5265,7 +5273,7 @@ function heroRole(W, dt) {
     else for (const m of W.alive[0]) if (!m.hero && !m.gate && d2(m, h) < 5 && hpk(m) < lk) { lk = hpk(m); low = m; }
     if (low) {
       const fx = SK.c_heal.fxs ? SK.c_heal.fxs[Math.min(7, Math.floor(p.lvl / 5))] : SK.c_heal.fx;
-      if (fx) A.addFx(fx, 0, -26, { scale: 0.9, self: true, on: low });
+      if (fx) A.addFx(fx, 0, -26, { scale: 1, self: true, on: low });
       healBody(W, h, low, low.maxHp * 0.08 * W.roleK);
       A.floatText(low.x, low.y - 70, '기원', '#fff', true);
       if (lk < 0.45) chat(W, low, 'thxHeal', '@war.thanks', { every: 25, p: 0.5, emo: Math.random() < 0.4 ? 'cute' : null });
@@ -5310,7 +5318,7 @@ function heroHeal(n, fx, poet = false, skip = null) {
     if (m.dead || m === skip || d2(m, W.hero) > (healer ? 5 : 4)) continue;
     const hurt = m.hp < m.maxHp;
     healBody(W, W.hero, m, m.maxHp * k);
-    if (fx && hurt && shown < 8 && onScreen(m)) { shown++; A.addFx(fx, 0, -26, { scale: 1.1, self: true, on: m }); }
+    if (fx && hurt && shown < 8 && onScreen(m)) { shown++; A.addFx(fx, 0, -26, { scale: 1, self: true, on: m }); }
   }
 }
 
@@ -6215,6 +6223,34 @@ function setPlay(W, b, play) {
 /** The share of its life at which a fighter backs off (its way's, else its role's as before). */
 function retreatAt(b, tank, other) { return b.retreatK !== undefined ? b.retreatK : b.role === 'tank' ? tank : other; }
 /** A healer's 기원 wait: its 급's (3.2 s before), a 힐 집착 sooner. Each mends as much less, so the mending a minute holds. */
+/** 연달아 기원 (사용자 2026-12-17 "기원은 1명씩"): a 도사's mend of a hurt crowd, cast one at a time. k: each one's share of
+ *  the mended one's life (the old field's), gap: s between them, max: how many at most. */
+const MEND_RUN = { k: 0.12, gap: 0.25, max: 8 };
+/** How many 기원 the crowd's mend holds: one for each near it (5 tiles) short of its life, as the old field mended each. */
+function mendRunCount(W, b) {
+  let n = 0;
+  for (const m of W.alive[b.team]) if (!m.gate && !m.cmdr && d2(m, b) < 5 && hpk(m) < 0.99) n++;
+  return Math.max(1, Math.min(MEND_RUN.max, n));
+}
+/** The next of a crowd's 기원: the most hurt near (5 tiles), or none (the run is over). */
+function mendRunNext(W, b) {
+  let best = null, bk = 0.99;
+  for (const m of W.alive[b.team]) {
+    if (m.gate || m.cmdr || d2(m, b) >= 5) continue;
+    const k = hpk(m);
+    if (k < bk) { bk = k; best = m; }
+  }
+  if (!best) b.mendRun = null;
+  return best;
+}
+/** One 기원 on one body, at once: its mending, and the 기원's own 연 picture (castAs, the hero's cast of it at its size)
+ *  over that one and no other (보이는 범위 = 맞는 범위). The hero: heroMended (its picture, its name). */
+function mendOne(W, b, low, n, hid) {
+  healBody(W, b, low, n);
+  if (low.hero) { if (b.team === 0 && !A.G().dead) heroMended(W, b, hid); return; }
+  const d = SK[hid], fx = d && d.fxs ? d.fxs[Math.min(7, Math.floor(b.lv / 6))] : d && d.fx;
+  if (fx && (onScreen(low) || onScreen(b)) && healFxOk() && aiCast(W, b, d ? hid : 'c_heal', { by: low, on: low, lv: Math.min(8, 1 + Math.floor(b.lv / 6)) })) cue(b, 0.6);
+}
 function healWait(b) { return (b.healCd || 3.2) * (b.play === 'healbot' ? 0.85 : 1) * MEND_TUNE.cd; }
 // 기원 (사용자 "도사 외에는 본인만, 도사 치유만 범위적", healfx 2026-11-29 · warrank): a 도사's 기원 mends its allies (one, or the
 // crowd near), any other class's its caster alone — the hero's (game.js) and the war's fighters' alike. The AI's healers are
