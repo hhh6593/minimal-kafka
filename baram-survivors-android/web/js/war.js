@@ -3234,7 +3234,8 @@ function think(W, b) {
     if (c && !nearest(W, b, 4)) { b.dest = [c.x, c.y]; return; }
   }
   // Its own play over the field: a hunter's prey, a diver's healer, the cautious one's retreat.
-  if (soloThink(W, b, order)) { gateHold(W, b, order); return; }
+  const smt = b.role === 'support' ? mateOf(W, b) : null; // (짝: 서포터는 제 사냥을 나서지 않고 짝 곁에서)
+  if (!smt && soloThink(W, b, order)) { gateHold(W, b, order); return; }
   // A target: a peel for the healers first (tanks), the squad's focus, else the nearest.
   let t = null;
   if (b.role === 'tank') {
@@ -3318,10 +3319,12 @@ function think(W, b) {
     // A fighter does not chase far from its order.
     // (One that chases a kill goes further, and lags behind its squad.)
     if (Math.abs(b.tx - order.x) + Math.abs(b.ty - order.y) > (b.greedy && hpk(t) < 0.4 ? 20 : 14) && !t.gate && !t.cmdr) b.dest = [order.x, order.y];
+    if (smt && !t.gate && !t.cmdr && d2(b, smt) > MATE.leash) b.dest = mateSpot(W, b, smt);
     gateHold(W, b, order);
     return;
   }
   // Nothing to fight: to the order's spot, in a loose formation by role (one stood idle a while: idleHelp first).
+  if (smt) { b.dest = d2(b, smt) > 2.5 ? mateSpot(W, b, smt) : null; gateHold(W, b, order); return; }
   b.dest = idleHelp(W, b, order) || formation(W, b, order);
   gateHold(W, b, order);
 }
@@ -3563,8 +3566,9 @@ function thinkHealer(W, b, order) {
     shout(W, b, '보호');
     pose(b, 'cast');
   } else {
+    // (짝: 혼자 적을 붙잡고 싸우지 않는다. 아군이 붙은 적만, 곁에서 거든다)
     const t = nearest(W, b, 5);
-    if (t && b.cd.e <= 0) act(W, b, t);
+    if (t && b.cd.e <= 0 && (d2(t, b) < 2 || W.alive[b.team].some(m => m !== b && m.role !== 'healer' && !m.gate && d2(m, t) < 3))) act(W, b, t);
   }
   // Stand two tiles behind the tank it keeps (its squad's, the hero when the hero is that tank),
   // on the far side from the tank's nearest foe; walk up to one it must mend but cannot reach.
@@ -3604,7 +3608,7 @@ function healNeed(W, b, anchor) {
   if (b.pocket && !G.dead && (G.player.hp < G.player.maxHp * 0.9 || G.t - (W.hero.fightT || -9) < 3)) return null;
   const busy = b.squad && b.squad.members.some(m => m !== b && !(m.hero ? G.dead : m.dead) && G.t - Math.max(m.fightT || -9, m.lastHitT || -9) < 3);
   if (busy && b.squad) b.squad.calmAt = 0;
-  const R = busy || b.pocket ? 16 : 26, RA = busy || b.pocket ? 12 : 24;
+  const mt = mateOf(W, b), R = busy || b.pocket || mt ? 16 : 26, RA = b.pocket || mt ? 10 : busy ? 12 : 24;
   let best = null, bd = 1e9;
   for (const m of W.alive[b.team]) {
     if (m === b || m.gate || m.cmdr || m.troop || (m.hero && G.dead)) continue;
@@ -3614,7 +3618,7 @@ function healNeed(W, b, anchor) {
     const s = d - (G.t - (m.lastHitT || -9) < 3 ? 3 : 0) - (m.role === 'tank' ? 1 : 0);
     if (s < bd) { bd = s; best = m; }
   }
-  if (best || busy || b.pocket) return best;
+  if (best || busy || b.pocket || mateOf(W, b)) return best;
   // (제 분대가 쉬면: 우리 싸움의 뒤로, 다칠 이가 나오기 전에. 분대가 4초 넘게 쉬면 40칸까지 (떠도는 치유사), 수비조는 24칸)
   const F = W.fights && W.fights[b.team], q = b.squad;
   if (q && !q.calmAt) q.calmAt = G.t;
@@ -3624,14 +3628,47 @@ function healNeed(W, b, anchor) {
 }
 /** The fighter a healer keeps: its squad's tank (the hero, when the hero is that tank), else the
  * guild's tank nearest its squad's order, else a mate of its squad. */
+// ------------------------------------------------ 짝 (사용자 2026-12-17 "서포터들은 딜러들 따라다니면서 서포트하고 힐하고 부활해주고, 걍 각개전투만 하네")
+// 치유사와 서포터가 분대 곁만 지켰다: 분대가 쉬면 40칸 밖 남의 싸움으로 혼자 가고, 서포터는 제 사냥감을 쫓아다녔다.
+// 이제 저마다 분대의 딜러 하나를 짝으로 두고 그 곁에 붙는다 (영웅 분대의 전담 치유사는 영웅이 짝). 짝이 쓰러지면 다른 딜러로.
+const MATE = { leash: 5, back: 2, heroRevR: 14 };
+function mateOf(W, b) {
+  const G = A.G();
+  if (W.raid || b.cmdr || b.troop || !b.squad) return null;
+  if (b.pocket && b.team === 0) return G.dead || W.heroOut ? null : (b.mate = W.hero);
+  const ok = m => m && m.team === b.team && !m.gate && !(m.hero ? G.dead || W.heroOut : m.dead);
+  if (ok(b.mate)) return b.mate;
+  b.mate = null;
+  if (G.t < (b.mateT || 0)) return null;
+  b.mateT = G.t + 2;
+  const taken = new Set();
+  for (const m of b.squad.members) if (m !== b && m.mate) taken.add(m.mate);
+  let best = null, bs = 1e9;
+  for (const m of b.squad.members) {
+    if (m === b || !ok(m) || m.role === 'healer' || m.role === 'support') continue;
+    const s = d2(m, b) + (taken.has(m) ? 20 : 0) + (m.role === 'tank' ? 4 : 0);
+    if (s < bs) { bs = s; best = m; }
+  }
+  return (b.mate = best);
+}
+/** Two tiles behind its mate, on the far side from the mate's nearest foe. */
+function mateSpot(W, b, mt) {
+  const foe = nearest(W, mt, 8);
+  if (!foe) return snap(W, mt.tx + (b.fjx || 1), mt.ty + 1);
+  const dx = mt.tx - foe.tx, dy = mt.ty - foe.ty, n = hypot(dx, dy) || 1;
+  return snap(W, Math.round(mt.tx + dx / n * MATE.back), Math.round(mt.ty + dy / n * MATE.back));
+}
 function healerAnchor(W, b, sq, order) {
   const G = A.G();
   // (통합 대항전: our carrier, when it is near — the healers keep to it)
   if (W.grand) { const c = carrierOf(W, b.team); if (c && (c.hero ? !G.dead : !c.dead) && d2(b, c.hero ? W.hero : c) < 12) return c.hero ? W.hero : c; }
+  if ((b.pocket || order.kind === 'follow') && !G.dead) return W.hero;
+  // (짝: 짝이 싸우면 짝 곁. 짝은 쉬는데 곁의 지존이나 분대의 다른 이가 싸우면 그쪽, 아니면 다시 짝 곁)
+  const mt = mateOf(W, b), mtF = mt && G.t - Math.max(mt.fightT || -9, mt.lastHitT || -9) < 3;
+  if (mtF) return mt;
   // (쉼 없는 싸움: a 치유 keeps to a 지존 of its side)
   const ward = medicWard(W, b);
-  if (ward) return ward;
-  if ((b.pocket || order.kind === 'follow') && !G.dead) return W.hero;
+  if (ward && (!mt || G.t - Math.max(ward.fightT || -9, ward.lastHitT || -9) < 3)) return ward;
   // (팀 기여 2차: 분대에서 지금 싸우는 이를 맡는다. 가장 최근에 맞거나 친 이, 탱 먼저. 싸우는 이가 없으면 아래처럼 분대의 탱)
   let fb = null, fs = -1e9;
   for (const m of sq.members) {
@@ -3642,6 +3679,7 @@ function healerAnchor(W, b, sq, order) {
     if (s > fs) { fs = s; fb = mm; }
   }
   if (fb) return fb;
+  if (mt) return mt;
   let best = null, bd = 1e9;
   for (const m of W.alive[b.team]) {
     if (m.role !== 'tank' || m.cmdr || m.troop || m.gate || m === b) continue;
@@ -8388,7 +8426,7 @@ function partyCasts(W, b) {
   // (Not a raid hero whose revives are spent: it lies till the raid is over.)
   if (b.team === 0 && b.role === 'healer' && G.dead && b.cd.r <= 0 && !W.heroOut) {
     const g = W.ghosts.find(x => x.b === W.hero);
-    if (g && hypot(g.tx - b.tx, g.ty - b.ty) < (W.raid ? 7 : 6) && G.t - g.t > 1 + (b.lagK || 1) * 0.6 && (!W.raid || !G.over)) {
+    if (g && hypot(g.tx - b.tx, g.ty - b.ty) < (W.raid ? 7 : b.pocket ? MATE.heroRevR : 6) && G.t - g.t > 1 + (b.lagK || 1) * 0.6 && (!W.raid || !G.over)) {
       if (hypot(g.tx - b.tx, g.ty - b.ty) > 3) { b.dest = snap(W, g.tx, g.ty); return true; }
       reviveHero(W, b, g);
       return true;
@@ -13234,6 +13272,8 @@ function grandSetup() {
   if (aiOnly) { G.dead = true; W.heroOut = true; W.heroBack = 0; W.aiOnly = true; p.tx = p.ty = -20; p.x = p.y = -20 * TILE; }
   W.squads[1].members.push(W.hero);
   W.hero.squad = W.squads[1];
+  // (짝 2026-12-17: 장안성만 전담 치유사가 없어 영웅 곁에 붙는 치유사가 없었다)
+  { const pk = role !== 'healer' && !aiOnly && W.squads[1].members.find(m => m.role === 'healer'); if (pk) pk.pocket = true; }
   applyPersonas(W);
   // 문파장: each guild's strongest (its 맞수, fieldPlan: about the hero's 전투력 or over); ours is the hero (or its strongest, aiOnly).
   for (const t of ids) {
