@@ -1454,6 +1454,9 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
   #eq-barbox { margin-left: auto; flex-wrap: nowrap; justify-content: flex-end; gap: 4px; min-width: 0; overflow-x: auto; }
   #eq-barbox .eqb { min-height: 36px; flex: none; text-shadow: none; }
   #eq-main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(200px, 0.9fr); gap: 6px; }
+  /* (화면 점검 2026-12-17: 360px 높이 폰에서 인형 칸(슬롯, 보조 기술, 능력치)이 266px이라 가운데 줄이 13px 길어져 가방 아래줄과 「찜」이 맨 아래 단추 줄을 덮었다)
+     줄 높이는 창에 맞추고, 넘치는 인형 칸은 제 안에서 내려 본다 */
+  @media (min-width: 601px) { #eq-main { grid-template-rows: minmax(0, 1fr); } #eq-doll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; } }
   #eq-doll { display: grid; grid-template-columns: var(--slot) var(--fig) var(--slot); grid-template-rows: repeat(3, var(--slot)) auto auto; gap: 4px;
       grid-template-areas: "helmet fig armor" "weapon fig cape" "shield fig boots" "util util util" "stat stat stat"; align-content: start; }
   #eq-figbox { grid-area: fig; position: relative; min-height: 0; overflow: hidden; }
