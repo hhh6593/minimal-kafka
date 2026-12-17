@@ -22,6 +22,10 @@
   button { font: inherit; color: inherit; touch-action: manipulation; cursor: pointer; }
   img { image-rendering: pixelated; }
   [hidden] { display: none !important; }
+  /* (화면 점검 2026-12-17: 앱은 카메라 구멍 쪽 짧은 가장자리까지 그린다(LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES). 창은 vw로 폭을 잡아
+     구멍 쪽 글자와 단추가 그 밑에 깔렸다) 가운데 놓이는 창은 양쪽 안전 여백만큼 좁힌다. 여백이 없는 폰에서는 100vw라 그대로 */
+  :root { --safe-x: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); }
+  [id$="-box"] { max-width: calc(100vw - 2 * var(--safe-x)); }
 
   /* Windows share the side panel's materials: a carved wooden frame around parchment, dark ink,
      raised tan keys. Text that sits straight on the game view stays light with a dark edge. */
@@ -66,7 +70,7 @@
   #classes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: min(100%, 820px); }
   /* 동료 설정: the classes as cards, like 직업 선택; the picked ones marked with their order. */
   #party-pick { position: fixed; inset: 0; z-index: 26; background: rgba(10, 12, 20, 0.92); display: flex; flex-direction: column;
-    align-items: center; gap: 4px; padding: 6px 8px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    align-items: center; gap: 4px; padding: 6px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left)); overflow-y: auto; -webkit-overflow-scrolling: touch; }
   #party-pick[hidden] { display: none; }
   #party-pick h2 { margin: 0; color: #ffd27a; font-size: 16px; }
   #party-pick p { margin: 0; font: 11px G9, monospace; color: #e8d8b0; text-align: center; }
@@ -310,7 +314,9 @@
   @keyframes tip-out { 0%, 80% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
   #town:not([hidden]) .town-tip { animation-name: tip-out; }
   /* Shortcuts: every errand of the town without the walk. */
-  #town-quick { position: absolute; left: max(8px, env(safe-area-inset-left)); top: 34px; display: flex; flex-direction: column; gap: 4px; }
+  /* (화면 점검 2026-12-17: 위 34px이라 「다시:」 단추가 없을 때 첫 줄(사냥터 레이드 대항전 기술)이 가운데 이름 띠의 「다음 목표」 줄(35~57px)을
+     덮었다. 667~844 폭, 또는 다음 목표 글이 길 때) 이름 띠 아래에서 시작 */
+  #town-quick { position: absolute; left: max(8px, env(safe-area-inset-left)); top: 60px; display: flex; flex-direction: column; gap: 4px; }
   #town-quick .btn { min-width: 0; padding: 4px 10px; font-size: 11px; }
   /* 마을 메뉴 정리 (2026-12-05): a row a group, its name in small letters before its keys; the 더 보기 row opens under them */
   #town-quick .tq-row { display: flex; align-items: center; gap: 3px; }
@@ -393,8 +399,12 @@
   #train .row { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
   #train .row .btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 3px; }
   #train .row .btn[hidden] { display: none; }
+  /* (화면 점검 2026-12-17: 기술 칸이 58px이라 둘째 줄 그림의 윗부분만 「1단 2단」 줄 바로 위에 걸쳐 보였다) 줄 단위로 멈추게: 칸 높이 38px, 두 줄(낮은 화면은 한 줄)이 꼭 맞게 */
+  .tsk { scroll-snap-align: start; height: 38px; box-sizing: border-box; }
+  #train-skills { scroll-snap-type: y mandatory; }
+  @media (max-height: 400px) { #train-skills { max-height: 38px !important; } }
   @media (max-height: 430px) {
-    #train-skills { max-height: 58px; }
+    #train-skills { max-height: 78px; }
     #train-info { min-height: 30px; }
     #train-meter { line-height: 11px; }
   }
@@ -914,8 +924,11 @@
   #over-wear { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
   #over-wear:empty { display: none; }
   /* (불편 점검 2026-12-16: 915x412에서 결과 창 단추가 두 줄로 넘쳐 「마을로」, 「다음 목표로」가 창을 내려야 보였다) 단추 줄은 한 줄로 창 아래에 붙여 둔다 */
-  #over-box > .row { position: sticky; bottom: -8px; margin: 0 -8px -8px; padding: 6px 6px 8px; gap: 4px; flex-wrap: nowrap; background: #d8b070; border-top: 2px solid #a0602a; }
-  #over-box > .row .btn { min-width: 0; flex: 0 1 auto; padding: 5px 9px; white-space: nowrap; }
+  /* (화면 점검 2026-12-17: 「이어서」가 붙으면 다섯 단추가 한 줄을 넘어 글자가 잘리고 끝 단추가 창 밖으로 밀렸다) 단추는 줄을 나눠 채우고, 모자라면 둘째 줄로 */
+  #over-box > .row { position: sticky; bottom: -8px; margin: 0 -8px -8px; padding: 6px 6px 8px; gap: 4px; flex-wrap: wrap; background: #d8b070; border-top: 2px solid #a0602a; }
+  #over-box > .row .btn { min-width: 0; flex: 1 1 auto; padding: 5px 8px; white-space: nowrap; }
+  #chain-next { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px 8px !important; line-height: 14px; max-width: 100%; }
+  #chain-next small { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font: 10px/12px G9, monospace; }
   #over-wear .ow { min-width: 0; min-height: 34px; background: #e8b84a; text-align: left; } #over-wear .ow em { font-style: normal; color: #1a7a10; margin-left: 4px; }
   #party-line { display: flex; align-items: center; gap: 6px; justify-content: space-between; font: 11px G9, monospace; color: #f4e2b0; text-shadow: 1px 1px 0 #000; }
   #party-line .btn { min-width: 0; padding: 3px 8px; font-size: 11px; min-height: 30px; }
@@ -1092,7 +1105,7 @@
   #keys #util-btn small { font: 8px G7, monospace; font-weight: normal; }
   #keys #util-btn.ready { border-color: #9ad8ff; }
   /* Folded away: a tab on the frame brings it back; health and mana stay in sight under the map tab. */
-  #unfold { position: absolute; right: 0; top: 30%; transform: translateY(-50%); pointer-events: auto; padding: 8px 2px;
+  #unfold { position: absolute; right: env(safe-area-inset-right, 0px); top: 30%; transform: translateY(-50%); pointer-events: auto; padding: 8px 2px;
       writing-mode: vertical-rl; font: 700 10px G9, monospace; color: #f4e6c4; background: #6a3a18;
       border: 2px solid; border-color: #a0602a #2a1004 #2a1004 #a0602a; border-right: 0; }
   #mini { position: absolute; left: 50%; top: 36px; transform: translateX(-50%); display: flex; gap: 6px;
@@ -1141,7 +1154,7 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
      the name, the 필살기 and the record large enough to read; the description cut to one line
      (it filled the cards with 9px text and left the heroes tiny). The back button in the corner. */
   @media (max-height: 520px) and (min-width: 561px) {
-    #select { gap: 2px; padding: 2px 6px 4px; justify-content: flex-start; }
+    #select { gap: 2px; padding: 2px max(6px, env(safe-area-inset-right)) 4px max(6px, env(safe-area-inset-left)); justify-content: flex-start; }
     #select h2 { margin: 0; font-size: 15px; line-height: 22px; }
     #classes { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; width: min(100%, 1100px); }
     #classes .card { padding: 4px 4px 5px; gap: 2px; }
@@ -1153,7 +1166,8 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
         -webkit-box-orient: vertical; overflow: hidden; }
     #classes .card em { font-size: 12px; }
     #classes .card small { font-size: 11px; }
-    #select #back-title { position: absolute; left: 8px; top: 4px; padding: 3px 12px; }
+    /* (화면 점검 2026-12-17: 위 4px, 높이 26px로 첫 카드 머리를 4px 덮었다) 제목 줄(24px) 안에 */
+    #select #back-title { position: absolute; left: max(8px, env(safe-area-inset-left)); top: 1px; padding: 1px 12px; }
   }
   /* 첫 화면 (게임성 분석 4차 #13, game.js buildSelect): 처음 하는 저장에서만. 9차, 특성, 필살기 줄은 감추고 역할 꼬리표, 설명 두 줄, 「처음이라면」 띠 */
   #classes.fresh .card { position: relative; overflow: hidden; }
@@ -1173,7 +1187,7 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
      strip at the bottom left. The carved panel comes back with 상태창. ---- */
   body.yeon #play-frame { border: 0; box-shadow: none; }
   body.yeon #mini { display: none !important; }
-  body.yeon #chat { left: 8px; right: auto; bottom: 8px; width: min(44%, 380px); height: 50px; padding: 0 2px;
+  body.yeon #chat { left: max(8px, env(safe-area-inset-left)); right: auto; bottom: 8px; width: min(44%, 380px); height: 50px; padding: 0 2px;
       color: #ffffff; background: none; border: 0; font: 10px/12.5px G9, monospace; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }
   body.yeon #chat::after { display: none; }
   /* Over the field, a line fades after a few seconds so the fight stays clear. */
@@ -1191,7 +1205,7 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
   /* 2차 피드백 (the bar hid too much): the keys a size smaller — 40×26 keys, a 50px 필살기, a 40px
      보조 기술 — and 「기술 창: 작게」 smaller again (body.hud-small). Over the 대항전's bottom bar
      (진영대장) the keys and the chat stand above it (body.war-bar). */
-  body.yeon #keys { right: 8px; bottom: 8px; display: grid; grid-template-columns: 40px minmax(40px, auto); gap: 4px; /* (4차 분석 #15: 둘째 칸은 「필살: 보스」 너비만큼) */
+  body.yeon #keys { right: max(8px, env(safe-area-inset-right)); bottom: 8px; display: grid; grid-template-columns: 40px minmax(40px, auto); gap: 4px; /* (4차 분석 #15: 둘째 칸은 「필살: 보스」 너비만큼) */
       justify-items: stretch; align-items: end; }
   body.yeon.war-bar #keys, body.yeon.war-bar #chat { bottom: 24px; }
   body.yeon #keys > button { touch-action: manipulation; }
@@ -1213,6 +1227,8 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
   body.yeon #ult small { font-size: 8px; }
   /* (one line inside the smaller button: a long name such as 건곤대나이 no longer breaks in two) */
   body.yeon #ult span, body.yeon #util-btn span { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; font-size: 8px; letter-spacing: -0.5px; }
+  /* (화면 점검 2026-12-17: 일곱 자 이름(십자소상파환겁)은 44px 안에서 끝 글자가 반쯤 잘렸다) 이름 줄만 테두리 위까지 6px씩 넓힘, 검은 테두리 글씨라 보라 테 위에서도 읽힌다 */
+  body.yeon #ult span { max-width: none; margin: 0 -6px; text-align: center; }
   body.yeon #ult.ready { border-color: #ffd040; }
   /* 보조 기술 left of the 필살기, a little smaller, at its foot. */
   body.yeon #keys > button#util-btn:not(#ult) { position: absolute; right: 56px; bottom: 0; width: 40px !important; height: 40px; padding: 0 !important;

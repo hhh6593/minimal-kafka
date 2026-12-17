@@ -1921,6 +1921,22 @@ function mapApply() {
   inner.style.transform = `translate(${v.x.toFixed(1)}px, ${v.y.toFixed(1)}px) scale(${v.z.toFixed(3)})`;
   map.style.setProperty('--iz', (1 / v.z).toFixed(3));
   map.classList.toggle('zoomed', v.z > 1.01);
+  mapPinsKeepIn(map);
+}
+/** (화면 점검 2026-12-17: 지도 가장자리의 땅 이름(혼돈의 명부도, 궁기의 붉은 해변)이 지도 틀에 반쯤 잘렸다) 핀은 제자리, 이름과 꼬리표만 틀 안으로 민다.
+ *  다 지우고, 다 재고, 다 쓴다(한 번의 배치 계산). 핀 자체가 틀 밖이면 건드리지 않는다. */
+function mapPinsKeepIn(map) {
+  const els = [...map.querySelectorAll('#map-in .pin span, #map-in .pin b')];
+  if (!els.length) return;
+  for (const el of els) el.style.translate = '';
+  const mr = map.getBoundingClientRect(), L = mr.left + 2, R = mr.right - 2;
+  const dxs = els.map(el => {
+    const pr = el.parentElement.getBoundingClientRect(), cx = (pr.left + pr.right) / 2;
+    if (cx < mr.left || cx > mr.right) return 0;
+    const r = el.getBoundingClientRect();
+    return r.left < L ? L - r.left : r.right > R ? R - r.right : 0;
+  });
+  els.forEach((el, i) => { if (dxs[i]) el.style.translate = `${dxs[i].toFixed(1)}px 0`; });
 }
 /** Zoom by k about (cx, cy), in the map's own CSS px. */
 function mapZoomAt(k, cx, cy) {

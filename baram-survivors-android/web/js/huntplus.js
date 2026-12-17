@@ -380,7 +380,8 @@ function results() {
   }
   if (!nx) return;
   const n = (G.chainN || 0) + 1;
-  b.textContent = `이어서 ${nx.name} (전 +${Math.round(chainBonus(n) * 100)}%)`;
+  // (화면 점검 2026-12-17: 「이어서 땅이름 (전 +N%)」 한 줄이 결과 창 단추 줄을 밀어 창 밖으로 삐져나갔다) 두 줄로: 위에 「이어서」, 아래 땅 이름과 덤
+  b.innerHTML = `이어서<small>${nx.name} 전 +${Math.round(chainBonus(n) * 100)}%</small>`;
   b.title = '마을에 들르지 않고 같은 지역의 다음 땅으로. 체력은 이어받습니다.';
   b.onclick = () => {
     const P = G.player;
