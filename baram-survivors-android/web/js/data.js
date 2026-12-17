@@ -115,7 +115,52 @@ export const CLASS_TRAIT = {
   reaper: { name: '연환', desc: '진섬\'연과 살극을 쓰면 50% 확률로 재사용 대기가 곧바로 끝난다. 세 번까지 잇달아 터진다', chance: 0.5, max: 3, ids: ['rp_flash', 'rp_phantom'], wait: 0.22, sig: ['rp_flash', 'rp_phantom'] },
 };
 
-// 9차 패시브 (2026-12-10, 사용자 "10차는 … 패시브 형식으로 넣는 방향도 검토", "패시브도 뭔가 이펙트가 있으면 좋을거 같은데",
+// 천성 (2026-12-17, 사용자 "직업별 특성도 부족해 전사는 방어력이 높다거나 사파는 조금 딜이 더 강하다던가 … 타게임 레퍼런스"): 직업마다
+// 늘 켜진 몸의 바탕 한두 줄. 리니지 기사(높은 AC)·요정(원거리), 메이플 1차 패시브(아이언 바디·님블 바디·크리티컬 샷), 로스트아크 직업 각인,
+// WoW 직업 기본기처럼 "그 직업다운" 수치 하나. 직업 특성(CLASS_TRAIT, 손맛 기믹)과 9차 패시브와 겹치지 않게 수치만, 몇 %씩
+// ($S/classtrait/design.md). 영웅은 game.js(might·hurtPlayer·치명타·재사용·이동·stats의 회복), 대항전·쟁·레이드·대회의 AI는
+// war.js(hit·castSkills·step·healBody)가 같은 값을 쓴다 (NAT_K).
+//   dmg: 주는 피해, taken: 받는 피해, crit: 치명타 확률, heal: 회복 기술의 회복량(주는 쪽), cd: 재사용 대기가 짧아지는 몫,
+//   speed: 이동 속도. evade는 CLASSES의 도적 회피(몬스터의 공격)를 보여 주기만 한다.
+export const CLASS_NATURE = {
+  warrior: { name: '강골', feel: '타고난 철골. 정면에서 버티는 데 으뜸', taken: -0.1 },
+  rogue: { name: '날랜 몸', feel: '그림자처럼 빠르고, 급소를 놓치지 않는다', crit: 0.05, evade: true },
+  mage: { name: '주력', feel: '몸은 약해도 주술의 힘이 세다', dmg: 0.07 },
+  poet: { name: '선도', feel: '기원의 힘이 깊어 곁을 살린다', heal: 0.15, taken: -0.05 },
+  archer: { name: '명궁', feel: '발이 가볍고 눈이 매섭다', speed: 0.06, crit: 0.03 },
+  lancer: { name: '창의 기세', feel: '창끝에 실린 무게로 밀고 버틴다', dmg: 0.05, taken: -0.04 },
+  monk: { name: '금강체', feel: '단련된 몸으로 맞으며 파고든다', taken: -0.05, speed: 0.05 },
+  magus: { name: '금기의 마력', feel: '금기된 마력이 기술을 빨리 돌린다', cd: 0.07 },
+  celestial: { name: '천기', feel: '하늘의 기운이 몸을 감싸고 기술을 돌린다', cd: 0.05, taken: -0.03 },
+  dokkaebi: { name: '장사', feel: '타고난 괴력. 한 대가 무겁다', dmg: 0.06 },
+  reaper: { name: '명부의 칼', feel: '저승의 칼끝은 급소를 찾는다', crit: 0.05 },
+};
+const natPct = v => `${v > 0 ? '+' : '-'}${Math.round(Math.abs(v) * 100)}%`;
+/** 천성의 줄들 (보여 주는 수치는 아래 NAT_K가 쓰는 값 그대로). */
+export function natureLines(id) {
+  const n = CLASS_NATURE[id], c = CLASSES.find(x => x.id === id), out = [];
+  if (!n) return out;
+  if (n.taken) out.push(`받는 피해 ${natPct(n.taken)}`);
+  if (n.dmg) out.push(`주는 피해 ${natPct(n.dmg)}`);
+  if (n.crit) out.push(`치명타 확률 ${natPct(n.crit)}`);
+  if (n.heal) out.push(`회복 기술 ${natPct(n.heal)}`);
+  if (n.cd) out.push(`재사용 대기 ${natPct(-n.cd)}`);
+  if (n.speed) out.push(`이동 속도 ${natPct(n.speed)}`);
+  if (n.evade && c && c.evade) out.push(`몬스터의 공격 ${Math.round(c.evade * 100)}% 회피`);
+  return out;
+}
+export const natureText = id => (CLASS_NATURE[id] ? natureLines(id).join(', ') : '');
+// 곱하는 값으로 (치명타는 1.8배라 AI에겐 기대값 1 + crit × 0.8로). cdRate: 영웅의 기술 시계가 도는 빠르기, cdMul: AI의 대기 길이.
+export const NAT_K = {};
+for (const c of CLASSES) {
+  const n = CLASS_NATURE[c.id] || {};
+  NAT_K[c.id] = { dmg: 1 + (n.dmg || 0), taken: 1 + (n.taken || 0), crit: n.crit || 0, heal: 1 + (n.heal || 0), cdRate: 1 / (1 - (n.cd || 0)), cdMul: 1 - (n.cd || 0), speed: 1 + (n.speed || 0),
+    aiOut: (1 + (n.dmg || 0)) * (1 + 0.8 * (n.crit || 0)) };
+}
+const NAT_NONE = { dmg: 1, taken: 1, crit: 0, heal: 1, cdRate: 1, cdMul: 1, speed: 1, aiOut: 1 };
+export const natK = id => NAT_K[id] || NAT_NONE;
+
+// 9차 패시브 (2026-12-10, 사용자 "10차는… 패시브 형식으로 넣는 방향도 검토", "패시브도 뭔가 이펙트가 있으면 좋을거 같은데",
 // "오러시안이라기 보다는 10차 패시브에도 이펙트가 있으면 좋겟어", "그냥 10차말고 9차 패시브로 넣자"): 9차 승급부터 직업마다 하나, 늘 켜져
 // 있다(기술 칸을 차지하지 않는다; 수련장에서는 승급 없이도). 터질 때마다 그 직업의 연 그림 중 게임에서 쓰지 않던 것(fx k_p9_<직업>,
 // tools/passive9_fx.json; 격투가만 맞는 연 그림이 없어 CC0, docs/ext_assets.md)이 몸이나 맞은 몬스터 위에 뜬다. 직업 특성(CLASS_TRAIT)과
@@ -1230,8 +1275,8 @@ export const SIDES = {
     desc: '체력 +15%, 방어 +2, 받는 피해 -6%, 여럿을 치는 기술 피해 +25%. 주수 계열에 정공 여파(곁의 셋에게 30%, 가끔 기절)',
     feel: '정도를 걷는 무림의 협객들. 몸이 단단하고 여럿을 상대하는 데 강하다',
     ranks: [['무명소졸', 0], ['정파 문도', 20], ['협객', 60], ['대협', 150], ['무림맹 장로', 350], ['무림맹주', 800]] },
-  sa: { name: '사파', short: '사', color: '#c03030', hall: '사도련', hp: -0.08, dmg: 0, crit: 0.05, leech: 0.004, aoe: 0, single: 0.15, big: 0.2,
-    desc: '치명타 확률 +5%, 처치마다 체력 0.4% 회복, 하나를 노리는 기술 피해 +15%, 우두머리, 정예, 쟁의 무사에게 피해 +20%, 체력 -8%. 주수 계열에 혈흔(출혈, 빈사의 몬스터 처결)',
+  sa: { name: '사파', short: '사', color: '#c03030', hall: '사도련', hp: -0.08, dmg: 0.05, crit: 0.05, leech: 0.004, aoe: 0, single: 0.15, big: 0.2,
+    desc: '주는 피해 +5%, 치명타 확률 +5%, 처치마다 체력 0.4% 회복, 하나를 노리는 기술 피해 +15%, 우두머리, 정예, 쟁의 무사에게 피해 +20%, 체력 -8%. 주수 계열에 혈흔(출혈, 빈사의 몬스터 처결)',
     feel: '힘이 곧 법인 흑도의 고수들. 몸은 덜 단단하지만 하나를 노려 끝내는 데, 우두머리와 사람을 상대하는 데 강하다',
     ranks: [['무명소졸', 0], ['흑도 졸개', 20], ['흑도 무사', 60], ['사도 고수', 150], ['사도련 장로', 350], ['사도련주', 800]] },
 };

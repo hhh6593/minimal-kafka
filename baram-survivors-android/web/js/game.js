@@ -3,7 +3,7 @@ import { heroAnim } from './pose.js'; // 몸짓 → 연 클립 (game.js·war.js 
 import {
   CLASSES, SKILLS, PASSIVES, STAGES, MAX_SKILLS, MAX_PASSIVES, MAX_SKILL_LEVEL, MAX_PASSIVE_LEVEL, BOSS_AT, MINI_AT,
   CHAMPIONS_AT, FX, ELEMENTS, PROMOS, PROMO_NAMES, RAIDS, YEON_FX, RAID_BOSS_AT, RAID_LIMIT, GWOE_BEASTS, gwoeWeek, BRANCHES, PROMO_BONUS,
-  skillStats, areaCap, skillName, levelText, isMend, movesSelf, MEND_FX, MEND_TUNE, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL, CLASS_TRAIT, PASSIVE9, SIDES, SIDE_AT, SIDE_RANK_DMG, SIDE_BRANCH, SIDE_RIDER, SIDE_OUGI, ULT_SIDE, sidePromoName, DERIVED, DERIVE_K, SIDE_DERIVE, COMBOS,
+  skillStats, areaCap, skillName, levelText, isMend, movesSelf, MEND_FX, MEND_TUNE, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL, CLASS_TRAIT, CLASS_NATURE, natK, natureLines, natureText, PASSIVE9, SIDES, SIDE_AT, SIDE_RANK_DMG, SIDE_BRANCH, SIDE_RIDER, SIDE_OUGI, ULT_SIDE, sidePromoName, DERIVED, DERIVE_K, SIDE_DERIVE, COMBOS,
   ROLE_NAMES, ROLE_GATE, MON_ROLE_ID, MON_ROLE_NAME, MON_STYLE_ID, MON_STYLE_NAME,
 } from './data.js';
 import { Audio } from './audio.js';
@@ -1594,7 +1594,7 @@ function buildSelect() {
     const rec = best[c.id];
     b.innerHTML = `<div class="slot"><img class="hero" src="${heroPicture(c)}" alt=""></div>${fresh && FIRST_PICK.has(c.id) ? '<i class="first-pick">처음이라면</i>' : ''}
       <b>${c.name}</b>${fresh && CLASS_ROLE[c.id] ? `<i class="role">${CLASS_ROLE[c.id]}</i>` : ''}<span>${c.desc}</span>
-      <em>필살기 ${ultLook(c.id).name}</em>${CLASS_TRAIT[c.id] ? `<em class="trait" style="color:#8a2a10" title="${CLASS_TRAIT[c.id].desc}">특성 ${CLASS_TRAIT[c.id].name}</em>` : ''}${PASSIVE9[c.id] ? `<em class="trait" style="color:${promoOf(c.id) >= 9 ? '#6a3a9a' : '#8a8078'}" title="9차 패시브${promoOf(c.id) >= 9 ? '' : ' (9차 승급 뒤)'}: ${PASSIVE9[c.id].desc}">9차 ${PASSIVE9[c.id].name}</em>` : ''}
+      <em>필살기 ${ultLook(c.id).name}</em>${CLASS_NATURE[c.id] ? `<em class="trait nat" style="color:#1d5a3a" title="천성 ${CLASS_NATURE[c.id].name}: ${CLASS_NATURE[c.id].feel}">천성 ${CLASS_NATURE[c.id].name}: ${natureLines(c.id).map(x => x.replace(/ /g, '\u00a0')).join(', ')}</em>` : ''}${CLASS_TRAIT[c.id] ? `<em class="trait" style="color:#8a2a10" title="${CLASS_TRAIT[c.id].desc}">특성 ${CLASS_TRAIT[c.id].name}</em>` : ''}${PASSIVE9[c.id] ? `<em class="trait" style="color:${promoOf(c.id) >= 9 ? '#6a3a9a' : '#8a8078'}" title="9차 패시브${promoOf(c.id) >= 9 ? '' : ' (9차 승급 뒤)'}: ${PASSIVE9[c.id].desc}">9차 ${PASSIVE9[c.id].name}</em>` : ''}
       <small><b class="cp">전투력 ${combatPower(c).toLocaleString()}</b>, ${rec ? `최고 Lv ${rec.lvl}, ${rec.kills}마리` : '기록 없음'}${promoOf(c.id) ? `, ${promoOf(c.id)}차 승급${promoName(c.id, promoOf(c.id)) ? ` (${promoName(c.id, promoOf(c.id))})` : ''}` : ''}</small>`;
     b.onclick = () => {
       chosenClass = c;
@@ -7876,7 +7876,8 @@ function mastered(cls) {
 }
 
 function stats(skill) {
-  return skillStats(skill.id, skill.lv, G.passives);
+  const st = skillStats(skill.id, skill.lv, G.passives), h = SH ? 1 : natK(G.cls.id).heal;
+  return h !== 1 && st.heal ? { ...st, heal: st.heal * h } : st; // (천성: 회복 기술)
 }
 
 /** The hero's damage multiplier right now. */
@@ -7905,6 +7906,7 @@ function might() {
   if (G.danger && G.danger.t > 0) k *= perilMarkK().dmg; // 위험의 각인 (PERIL.mark): a 위험도 hunt only
   if (G.catchup) k *= 1 + G.catchup.dmg; // 선배의 가르침
   k *= sideMight(); // 정파·사파 (data.js SIDES): 사파의 피해, 계급
+  if (!SH) k *= natK(G.cls.id).dmg; // 천성 (data.js CLASS_NATURE): 주는 피해
   if (G.under) k *= G.under.dealt; // 사냥터 권장 전투력 (HUNT_REC): under it, weaker blows
   if (G.ougiT > G.t) k *= SIDE_OUGI[G.ougiSide].dmg; // 진영 오의
   return k;
@@ -8529,7 +8531,7 @@ function heroSlide(p, dx, dy) {
 function heroSpeed() {
   const p = G.player;
   const held = p.sts && (heroStatusOn('stun') || heroStatusOn('para') || heroStatusOn('freeze')) ? 0.3 : p.sts && heroStatusOn('slow') ? 0.65 : 1;
-  return (TILE / 0.24) * (p.speed / 70) * (1 + 0.08 * G.passives.speed) * (1 + 0.1 * opt('speed')) * (1 + (p.style ? p.style.dodge * STYLE.dodge.move : 0)) * heroMove().k
+  return (TILE / 0.24) * (p.speed / 70) * natK(G.cls.id).speed * (1 + 0.08 * G.passives.speed) * (1 + 0.1 * opt('speed')) * (1 + (p.style ? p.style.dodge * STYLE.dodge.move : 0)) * heroMove().k
     * (G.buffs.g_speed > G.t ? 1 + (G.buffs.g_speedK || 0) : 1) * held
     * (G.buffs.swift > G.t ? 1 + PROCS.swift.k : 1) * (G.buffs.hunter > G.t ? 1 + PROCS.hunter.move : 1) * (G.buffs.chosang > G.t ? 1 + UTIL.chosang.speed : 1)
     * (G.hunt ? Hunt.speedK() : 1) // 사냥 기믹: 기세 1단
@@ -8630,7 +8632,7 @@ function update(dt) {
     const sit = castSituation();
     if (G.war && G.war.mhLock) mhLockCheck(G.war); // (무한장's 표적: gone, down or out of sight, it is let go)
     const rc = !G.war && clsFeel().runCd, runCdK = rc && G.player.stepping ? 1 + rc : 1;
-    const utilCdK = 1 + (G.player.style ? G.player.style.util * STYLE.util.cd : 0);
+    const utilCdK = (1 + (G.player.style ? G.player.style.util * STYLE.util.cd : 0)) * natK(G.cls.id).cdRate; // (천성: 재사용 대기)
     for (const s of G.skills) {
       // 마기지체: every spell turns 1.6 times as fast for a while.
       s.timer -= dt * (G.buffs.haste > G.t ? 1.6 : 1) * (1 + 0.08 * opt('haste')) * (G.hunt ? Hunt.cdK() : 1) // 사냥 기믹: 기세 2단
@@ -12074,7 +12076,9 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   if (G.under && G.under.taken > 1 && from && from.m) taken = Math.max(taken, p.maxHp * (from.kind === 'boss' ? 0.15 : from.kind ? 0.12 : 0.05) * (G.under.taken - 1));
   if (G.affix && G.affix.dmg && from && from.m) taken *= G.affix.dmg; // 이번 주의 땅
   if (G.catchup) taken *= 1 - G.catchup.taken; // 선배의 가르침
-  if (G.side && G.side.taken) taken *= 1 + G.side.taken; // 정파
+  // (대항전·쟁·대회에서 무사의 일격은 war.js hit가 정사와 천성의 몫을 먼저 셈: G.natDone)
+  if (G.side && G.side.taken && !G.natDone) taken *= 1 + G.side.taken; // 정파
+  if (!G.natDone) taken *= natK(G.cls.id).taken; // 천성 (data.js CLASS_NATURE): 받는 피해
   if (G.ougiT > G.t) taken *= SIDE_OUGI[G.ougiSide].taken; // 천강오의
   if (G.buffs.shield > G.t) taken = Math.max(1, taken / 2);
   // 장비 성향: 방어 a point, 밸런스 (a blow of a monster or a fighter, not a red floor)
@@ -12343,7 +12347,7 @@ function hurtEnemy(e, dmg, push = null) {
   }
   if (!(dmg > 0)) return 0; // never NaN: a monster with NaN life could not die
   // 치명타: one blow in ten lands at 1.8 times, its number large and golden.
-  const lucky = Math.random() < 0.1 + (own ? GEAR_OPT.crit * opt('crit') + (G.buffs.crit > G.t ? G.buffs.critK || 0 : 0) + traitCrit() + (G.side && G.side.crit || 0) : 0);
+  const lucky = Math.random() < 0.1 + (own ? GEAR_OPT.crit * opt('crit') + (G.buffs.crit > G.t ? G.buffs.critK || 0 : 0) + traitCrit() + (G.side && G.side.crit || 0) + (SH ? 0 : natK(G.cls.id).crit) : 0); // (천성: 치명타 확률)
   if (lucky) dmg *= 1.8 + (own ? GEAR_OPT.critdmg * opt('critdmg') : 0);
   if (G.critProbe) { G.critProbe.n++; if (lucky) G.critProbe.c++; }
   // The 암습's hits (AMBUSH) all show as 치명타 (their weight is already in the blow).
@@ -33211,7 +33215,8 @@ function syncUlt() {
     .filter(([k]) => G.buffs[k] > G.t).map(([k, n]) => `<span>${n} <b>${Math.ceil(G.buffs[k] - G.t)}초</b></span>`);
   // (직업 특성 first: its name, what it does on a long press or hover)
   const trait = traitOf(), traitLine = trait ? `<span title="${trait.desc}">특성 ${trait.name} <b>직업</b></span>` : '';
-  const magic = traitLine + effects.join('') + G.skills.map(s => `<span>${skillName(s.id, s.lv)} <b>${s.lv}단</b></span>`).join('');
+  const nat = CLASS_NATURE[G.cls.id], natLine = nat ? `<span title="${nat.feel}: ${natureText(G.cls.id)}">천성 ${nat.name} <b>${natureLines(G.cls.id)[0]}</b></span>` : ''; // (천성 data.js CLASS_NATURE)
+  const magic = traitLine + natLine + effects.join('') + G.skills.map(s => `<span>${skillName(s.id, s.lv)} <b>${s.lv}단</b></span>`).join('');
   if (shown.magic !== magic) {
     shown.magic = magic;
     $('#magic').innerHTML = magic;
@@ -34744,4 +34749,5 @@ window.__growTo = lvl => { const p = G.player; p.lvl = lvl; learnUpTo(G.cls.id, 
 window.__promoAll = () => { for (const c of CLASSES) { const b = progress.byClass[c.id] = progress.byClass[c.id] || {}; for (const pr of PROMOS[c.id]) b[pr.at] = true; } delete progress.promoGate; return CLASSES.map(c => promoOf(c.id)).join(''); }; // test
 window.__tip = () => tipOnce('t' + Math.random(), '정복했습니다! 마을 대장간의 조합에서 모은 재료로 진품 장비를 만들 수 있습니다. 정복한 땅은 위험도를 올려 더 큰 보상을 노릴 수 있습니다.'); // test
 window.__atkList = c => Object.keys(SKILLS).filter(id => canLearn(c, id) && SKILLS[id].dmg > 0 && !isMend(SKILLS[id])); // test (기술 값 측정)
+window.__askSide = c => askSide(c, () => {}); // test: 정파·사파 고르는 창
 window.__sideCmp = c => openSideCompare(CLASSES.find(x => x.id === c)); window.__loadoutWin = c => openLoadout(CLASSES.find(x => x.id === c)); // test (스크린샷)
