@@ -4072,6 +4072,12 @@ export function initHunt(api) {
     TERR, terrShare, campIdle, rewardK, comboGap, radar, camps, holdRing, wanted, cardTag, cardPlus,
     bossPatternsOf: id => BOSS_PATTERNS[id] || null, // (game.js BOSS_SIGNATURE: a hunting boss's own blow for its signature)
     arenaAt: (G, id) => arenaStart(G, id), // (심연 개편: 레이드 '피의 제단'이 그 땅의 걷는 칸 위에서)
+    /** The walled ground's pieces (game.js runPics): decoded with the run's other pictures, before it starts. */
+    arenaPaths(id) {
+      const map = A.M().yhunt && A.M().yhunt[id];
+      if (!map || A.settings().arena === false || (window.__dbgHunt && window.__dbgHunt.noarena)) return [];
+      return [...new Set(arenaPieces(id, map).map(pc => pc.path))];
+    },
     tick(dt) { tick(dt); },
     PACE, PATHS,
     /** The hunt is left (game.js enterTown): its walled ground's pieces are closed. */

@@ -18,9 +18,10 @@ const SETS = {
 // (pictures: one <img> per effect of the index, kept on its entry — as many as the index has, no more)
 
 function boot(S) {
-  if (S.asked) return;
+  if (S.asked) return S.p;
   S.asked = true;
-  fetch(`assets/${S.dir}/index.json`).then(r => (r.ok ? r.json() : null)).then(j => { S.idx = j; }).catch(() => {});
+  S.p = fetch(`assets/${S.dir}/index.json`).then(r => (r.ok ? r.json() : null)).then(j => { S.idx = j; }).catch(() => {});
+  return S.p;
 }
 
 function picOf(S, fx) {
@@ -97,6 +98,22 @@ export function drawMotionFx(g, b, clsId, want, pose, dir, mirror, x, y, side, a
     const S = SETS[n], on = pose === n;
     if (!on && !b[S.key]) continue;
     play(g, S, b, fxOf(S, clsId, want), on, dir, mirror, x, y, side, alpha);
+  }
+}
+
+/** A run about to start (game.js startRun): both lists asked for and the hero's look's effect pictures decoded ahead. The
+ *  first cast and the first swing had fetched the list, then drawn a picture not yet decoded (decoded there and then, in
+ *  the frame: 사냥터 진입 초반 끊김 2026-12-17). Draws nothing. */
+export function motionWarm(clsId, want) {
+  if (!want) return;
+  for (const n in SETS) {
+    const S = SETS[n];
+    Promise.resolve(boot(S)).then(() => {
+      for (const fx of fxOf(S, clsId, want) || []) {
+        if (!fx.im) { fx.im = new Image(); fx.im.src = 'assets/' + S.dir + '/' + fx.file; }
+        if (fx.im.decode) fx.im.decode().catch(() => {});
+      }
+    });
   }
 }
 

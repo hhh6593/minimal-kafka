@@ -30,7 +30,7 @@ import * as Abyss from './abyss.js'; // 심연 개편 (2026-11-28): 빛 지도·
 import { CITY_ROLES, CITY_GROUNDS } from './city.js';
 import { MP_CLASSES } from './myeongpum.js'; // 무한장 열쇠교환상: 명품의 한 벌의 이름
 import { initMuhanReward, mrwKo, mrwTick, mrwArrive, mrwQuestHtml, mrwShopTab, mrwOpenShop, mrwTabs, mrwCosRows } from './muhanreward.js'; // 무한장 보상: 교환 갈래, 칭호, 오늘의 의뢰
-import { drawMotionFx } from './spellfx.js'; // 무기와 옷의 마법·공격 모션 (2026-12-08)
+import { drawMotionFx, motionWarm } from './spellfx.js'; // 무기와 옷의 마법·공격 모션 (2026-12-08)
 import { CAPE_DROP, CAPE_GLOW } from './capes.js'; // 화려한 망토 (2026-11-29): 보스 드랍·위 단계의 빛
 import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, guildOf, raidAffixLine } from './league.js';
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
@@ -796,6 +796,20 @@ function runPics(cls, stage) {
   for (const d of Object.values(SKILLS)) if (d.beasts && d.cls === cls.id) for (const bk of d.beasts) if (bk && M.beast && M.beast[bk]) out.add(`beast/${bk}.png`);
   if (M.yunit && M.yunit[TRAIN_MOB]) out.add(`yunit/${TRAIN_MOB}.png`);
   if (stage.raid) for (const id of RaidMech.units(stage.id)) if (M.yunit && M.yunit[id]) out.add(yunitPath(id)); // (레이드 기믹's own adds)
+  // (사냥터 진입 끊김 2026-12-17, 사용자 "사냥터 진입 초반 프레임드랍"): the walled ground's own map pieces (yhunt) with them. They were
+  // asked for only once the run had begun (hunt.js arenaStart): the first second or two the ground's buffer was painted again
+  // every sixth frame while they came in (drawGroundCached) and the minimap's whole picture once more a second later (mmBackOf),
+  // each a long frame on a phone, while their decoding ran beside the fight. Now goHunt's wait decodes them too.
+  for (const p of Hunt.arenaPaths(stage.id)) out.add(p);
+  return [...out];
+}
+/** (the same) A hunt's kit's slot icons, the level-up cards' and the skill row's: each was fetched and decoded as its spell
+ *  first came to hand, a few at every card in the first minute. Loaded as the run starts (startRun), not waited for. */
+function runIcons(cls, stage) {
+  const out = new Set();
+  if (stage.war || stage.jaeng) return [];
+  const promo = promoOf(cls.id);
+  for (const [id, d] of Object.entries(SKILLS)) if ((!d.cls || forCls(d, cls.id)) && promo >= (d.promo || 0)) { const p = skillIconPath(id); if (p && p !== 'weapon') out.add(p); }
   return [...out];
 }
 /** The town's pictures for an area: its map and little map, its people, the statue. */
@@ -2493,12 +2507,13 @@ function startRun(cls, stage, training = false) {
   occ.clear();
   crowd.clear();
   // The screen before (the town, another run) is let go; this run's own pictures loaded.
-  const pics = runPics(cls, stage);
-  leaveScreen(cls, gear, [...pics, `yhunt/${stage.id}_`, 'prop/war_']);
+  const pics = runPics(cls, stage), icons = training ? [] : runIcons(cls, stage);
+  leaveScreen(cls, gear, [...pics, ...icons, `yhunt/${stage.id}_`, 'prop/war_']);
   for (const c of portalSprites.values()) cvFree(c);
   portalSprites.clear(); // (the town's gate swirls, 30 MB: made again when the town opens)
   if (!stage.war) War.release(true);
   picWarm(pics);
+  picWarm(icons);
   heroWarm(cls, gear);
   // The run's own effects, loaded and decoded now (goHunt waits for them; a war's kits are warmed by war.js).
   // (수련장: each spell's as it is picked, trainPick — the whole kit at once was 50 MB)
@@ -2531,6 +2546,15 @@ function startRun(cls, stage, training = false) {
   G.player.y = TILE - 6;
   heroTile();
   applyGear();
+  // (사냥터 진입 끊김 2026-12-17) What the hero's own gear draws, decoded with the run's start, not at its first use some
+  // seconds in (a fetch and a decode in the fight, and that first 격 or swing shown without its picture): the worn pieces'
+  // 격 (their effect ids, applyGear's p.gyeoks) and the look's cast and swing effects (spellfx.js).
+  if (!training) {
+    const ids = new Set(), take = (o, d) => { for (const v of Object.values(o)) { if (typeof v === 'string') { if (M.fx[v]) ids.add(v); } else if (v && typeof v === 'object' && d < 2) take(v, d + 1); } };
+    for (const gy of G.player.gyeoks || []) take(gy, 0);
+    if (ids.size) fxWarm([...ids]);
+    if (M.yhero2 && M.yhero2[cls.id]) motionWarm(cls.id, yGearVariants(cls, gear || {}));
+  }
   Hunt.start(G); // 사냥 기믹 (hunt.js)
   G.affix = !training && G.hunt ? weekAffix(stage) : null; // 이번 주의 땅 (Hunt.start gives G.hunt)
   // 선배의 가르침 (2026-12-11 게임성 점검: 새 직업은 맨바닥부터라 다른 직업을 해 볼 엄두가 안 남): a class two or more 승급 behind the
@@ -2544,6 +2568,7 @@ function startRun(cls, stage, training = false) {
   G.danger = G.hunt && !training ? (d0 => Object.assign(d0, dangerK(d0.t, d0)))(dangerOf(cls, stage)) : null;
   // 사냥터 권장 전투력 (HUNT_REC): the toll under it, once for the run (might, hurtPlayer, drawRecBadge)
   G.under = G.hunt && !training ? huntRecOf(cls, stage) : null;
+  if (G.hunt) codexEntries(); // (요괴 도감의 책: 첫 타격에서 처음 엮던 것을, 들어가는 순간에. 한 번 엮으면 그대로)
   $('#dash-btn').hidden = !G.hunt;
   // A run starts with the weapon's plain attack only; the first card comes at once.
   // (사냥 기믹 보스 직행: the build comes made, as a raid's.)
@@ -26763,7 +26788,8 @@ const iconCache = {};
 function iconId(id) {
   return (SKILLS[id] && SKILLS[id].icon) || id;
 }
-function skillIconImage(id) {
+/** The picture a skill's slot shows: its 연 icon's path, 'weapon' (the weapon itself), or null. */
+function skillIconPath(id) {
   let path = iconCache[id];
   if (path === undefined) {
     const def = SKILLS[id], fx = def.fxs ? def.fxs[def.fxs.length - 1] : def.fx;
@@ -26774,6 +26800,10 @@ function skillIconImage(id) {
     else path = !fx || !M.fx[fx] || /^(new_|h_|g_)/.test(fx) ? null : `icon/${fx}.png`;
     iconCache[id] = path;
   }
+  return path;
+}
+function skillIconImage(id) {
+  const path = skillIconPath(id);
   if (path === 'weapon') return G ? gearImage({ kind: 'weapon', tier: 1 }) || null : null;
   // (each loaded when its spell is first in hand, and let go with the run: leaveScreen)
   return path ? pic(path) : null;
@@ -34433,6 +34463,7 @@ window.__clear = () => clearStage();
 window.__bossPattern = kind => { const b = G && G.enemies.find(e => e.kind === 'boss'); if (b) raidPattern(b, kind); return !!b; };
 window.__tierKit = (id, tier) => tierKit(id, tier).map(k => SKILLS[k].promo + "차 " + SKILLS[k].name);
 window.__tierIds = (id, tier) => tierKit(id, tier); // test: a 승급 band's kit (ids)
+window.__goHunt = (c, s, m) => { chosenClass = CLASSES[c]; pickedStage = STAGES[s]; pickedMode = m || 'conquer'; return goHunt(); }; // test: a hunt entered as the 입장 key does (its pictures decoded first)
 window.__start = (c, s, m) => { pickedMode = m || 'conquer'; startRun(CLASSES[c], STAGES[s]); if (m === 'sweep' && G.hunt) Hunt.sweep(G); };
 window.__enterTown = c => enterTown(CLASSES[c]);
 window.__spar = () => { const w = (T.walkers || []).find(w => w.cls && !w.critter); if (w) whoSpar(w); return !!w; }; // test
