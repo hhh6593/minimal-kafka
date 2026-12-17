@@ -23324,7 +23324,7 @@ MhS.initMhSeason({
   rec: muhanRec, board: muhanBoard, heroes: mhHeroes, bestRow: mhBestRow, opts: mrOpts, clsName: mhClsName, H: c => mhH(muhanRec(), c), setH: mhSetH,
   keyAdd: n => muhanKeyAdd(n), tierOf: muhanTierOf, TIERS: MUHAN_TIERS, week: muhanWeek, bump: () => { mhBoardV++; muhanHudShown = ''; }, boardV: () => mhBoardV,
   say, banner, herald: (...a) => herald(...a), dimFall: ms => dimFall(ms), save: () => saveJson('bs_progress', progress), progress: () => progress, audio: () => audio, G: () => G, T: () => T, pic, emote, addFx,
-  fxIds: () => FX, pick: muhanPick, heroCp: c => combatPower(CLASSES.find(x => x.id === c) || CLASSES[0]), eggCount: (k, n, set) => eggCount(k, n, set), HALL: MUHAN_HALL, PED: MH_PED, open: (w, t) => openMuhan(w, t), closeWin: () => { $('#mh-win').hidden = true; },
+  fxIds: () => FX, auraFx, auraIcon, pick: muhanPick, heroCp: c => combatPower(CLASSES.find(x => x.id === c) || CLASSES[0]), eggCount: (k, n, set) => eggCount(k, n, set), HALL: MUHAN_HALL, PED: MH_PED, open: (w, t) => openMuhan(w, t), closeWin: () => { $('#mh-win').hidden = true; },
   grantChamp, champHas, champStar, champStarSet, winCeremony: o => winCeremony(o), titleGain: (t, h) => titleGain(t, h),
   startDuel: (cls, duel) => { if (!T || T.mhGoing) return; T.mhGoing = true;
     // (선수 소개의 전투력: 실제로 맞붙는 세기 — 바닥 세기로 올라간 상대가 3만으로 보이던 것)
@@ -32461,17 +32461,97 @@ function weaponVisualOf(cls, gear) {
   if (gear.weapon >= 0 && gear.weapon === dragonTier(cls)) return weaponVisual(null, starOf(cls, `weapon:${gear.weapon}`), starOf(cls, `weapon:${gear.weapon}`) >= DRAGON_MAX ? sinsu : null);
   return null;
 }
-/** 진영 오라 (2026-12-12 사용자 "오라부터 후보 보여줘" → 정파 2, 사파 3): 진영에 든 영웅의 발밑에 늘 깔린다. 정파는 금빛 나침 문양진,
- *  사파는 핏빛 불고리 (외부 그림 tools/collab_fx.py sd_aura_*, 바닥에 눕혀 천천히 돈다). 9차 승급부터는 몸을 감싸는 솟는 기운
- *  (sd_rise_*)이 한 겹 더. 영웅 뒤에, 조금 옅게 (몸을 가리지 않게). 그림 한두 장이라 프레임 부담은 거의 없다. */
+/** 진영 오라 (2026-12-12 정파 금빛 문양진, 사파 핏빛 고리; 2026-12-17 사용자 "정사 선택시 나오는 오라는 그래픽 개선이 안된 항목같은데":
+ *  외부 CC0 그림을 색만 바꿔 흐릿하던 sd_aura_*, sd_rise_*를 연 원본 기술 그림으로). 진영에 든 영웅의 발밑에 늘 깔린다.
+ *  정파: 정파 무공 천강진기의 금빛 태극 팔괘진(k_p_cheonseon), 사파: 격투가 연옥만월의 핏빛 달 고리(o_mk_yeonok)를 바닥에 눕혀.
+ *  9차 승급부터 한 겹 더: 정파는 압도적진격의 금빛 기운(o_w_apdo)이 몸 뒤로 오르고, 사파는 흑룡검풍의 검붉은 기운(o_w_heukaura)이 몸을 감는다.
+ *  각 그림의 한결같은 칸만 골라(시전의 나타나고 사라지는 칸은 뺌) 돌리거나 왕복해 끊김 없게, 보이는 폭(w)으로 크기를 맞춘다.
+ *  영웅 뒤에 옅게(a), 겹마다 fxBlit 한 번. (fx: 그림, i0~i1: 도는 칸, ms: 칸 시간, pp: 왕복, w: 보이는 폭 px,
+ *  ky: 세로 눌림(위에서 본 원을 바닥에 눕힘), oy: 발에서 위아래, up: 발에 세움(아니면 가운데), a: 알파) */
+const SIDE_AURA = {
+  jung: [{ fx: 'k_p_cheonseon', i0: 4, i1: 17, ms: 70, pp: true, w: 88, oy: 2, a: 0.7 }],
+  sa: [{ fx: 'o_mk_yeonok', i0: 0, i1: 8, ms: 90, w: 80, ky: 0.42, oy: 2, a: 0.55 }],
+};
+const SIDE_RISE = {
+  jung: [{ fx: 'o_w_apdo', i0: 0, i1: 3, ms: 90, w: 64, oy: 8, a: 0.5, up: true }],
+  sa: [{ fx: 'o_w_heukaura', i0: 0, i1: 7, ms: 80, pp: true, w: 62, ky: 0.9, oy: -20, a: 0.5 }],
+};
+const fxSpans = new Map();
+/** The part of an effect's cells i0..i1 that shows (its bb, the cells' trimmed boxes, put together once). */
+function fxSpan(id, i0, i1) {
+  const key = id + i0 + ':' + i1;
+  let u = fxSpans.get(key);
+  if (u) return u;
+  const f = M.fx[id], sh = f.src ? M.fx[f.src] : f, bb = sh.bb;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let i = i0; i <= i1; i++) {
+    const b = i * 4;
+    if (!bb || b + 3 >= bb.length || !bb[b + 2]) continue;
+    x0 = Math.min(x0, bb[b]); y0 = Math.min(y0, bb[b + 1]); x1 = Math.max(x1, bb[b] + bb[b + 2]); y1 = Math.max(y1, bb[b + 1] + bb[b + 3]);
+  }
+  u = x1 > x0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : { x: 0, y: 0, w: f.w, h: f.h };
+  fxSpans.set(key, u);
+  return u;
+}
+/** A layer's cells i0..i1 drawn once, smooth, at the size they show on screen (q: the canvas's scale, by halves), one row:
+ *  each frame is then a plain copy of one small cell, not a big sheet shrunk every frame. Made again only when the zoom changes. */
+const auraStrips = new Map();
+function auraStrip(L, q) {
+  const key = L.fx + L.i0 + ':' + L.i1 + ':' + L.w + ':' + (L.ky || 1) + '@' + q;
+  let s = auraStrips.get(key);
+  if (s) return s;
+  const f = M.fx[L.fx], pic = f && fxPic(L.fx);
+  if (!pic) return null;
+  const u = fxSpan(L.fx, L.i0, L.i1), k = (L.w / u.w) * q, kv = k * (L.ky || 1), n = L.i1 - L.i0 + 1;
+  const cw = Math.ceil(u.w * k) + 2, ch = Math.ceil(u.h * kv) + 2, cv = document.createElement('canvas');
+  cv.width = cw * n;
+  cv.height = ch;
+  const g = cv.getContext('2d');
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  for (let i = 0; i < n; i++) fxBlit(g, pic, f, L.i0 + i, i * cw + 1 - u.x * k, 1 - u.y * kv, k, null, kv);
+  s = { cv, cw, ch, n, q };
+  if (auraStrips.size > 40) auraStrips.clear();
+  auraStrips.set(key, s);
+  return s;
+}
+/** One aura layer (SIDE_AURA, muhanseason.js FOOT_FX): its cell for now, the visible box w wide, centred on x and (up: standing on) y. */
+function auraLayer(L, x, y, now, a, c = ctx) {
+  const s = auraStrip(L, c === ctx ? Math.max(1, Math.round(Math.abs(xa) * 2) / 2) : 1);
+  if (!s) return;
+  const n = s.n, j = Math.floor(now * 1000 / L.ms) % (L.pp ? 2 * n - 2 : n), i = j < n ? j : 2 * n - 2 - j;
+  const w = s.cw / s.q, h = s.ch / s.q, oy = L.oy || 0;
+  c.globalAlpha = a * L.a;
+  c.drawImage(s.cv, i * s.cw, 0, s.cw, s.ch, x - w / 2, L.up ? y + oy - h : y + oy - h / 2, w, h);
+}
+/** Aura layers (a list) at the feet x, y, a times as strong; the canvas's alpha and smoothing put back. */
+function auraFx(Ls, x, y, now, a = 1, c = ctx) {
+  const a0 = c.globalAlpha, sm0 = c.imageSmoothingEnabled;
+  c.imageSmoothingEnabled = true; // (큰 그림을 줄여 그린다: 최근접이면 점이 들쭉날쭉 반짝인다)
+  for (const L of Ls) auraLayer(L, x, y, now, a0 * a, c);
+  c.globalAlpha = a0;
+  c.imageSmoothingEnabled = sm0;
+}
+/** A still of aura layers h px high for a window's chip (data URL and its size), or null while a picture is loading. */
+const auraIcons = new Map();
+function auraIcon(key, Ls, h) {
+  let r = auraIcons.get(key);
+  if (r) return r;
+  if (Ls.some(L => !fxPic(L.fx))) return null;
+  const W = Math.max(...Ls.map(L => L.w)) + 4, H = Math.max(...Ls.map(L => (L.up ? fxSpan(L.fx, L.i0, L.i1).h * (L.w / fxSpan(L.fx, L.i0, L.i1).w) * (L.ky || 1) : 0))) + 30;
+  const cv = document.createElement('canvas'), k = Math.min(1, h / H);
+  cv.width = Math.ceil(W); cv.height = Math.ceil(H);
+  auraFx(Ls, W / 2, H - 15, (Ls[0].i0 + Ls[0].i1) / 2 * Ls[0].ms / 1000, 1.3, cv.getContext('2d'));
+  r = { url: cv.toDataURL(), w: Math.round(W * k), h: Math.round(H * k) };
+  auraIcons.set(key, r);
+  return r;
+}
 function sideAura(x, y, now, side, risen, k = 1) {
   if (side === undefined) { const c = G && G.cls; side = c ? sideOf(c.id) : ''; risen = c && promoOf(c.id) >= 9; }
-  if (!side || settings.sideAura === false) return;
-  const a0 = ctx.globalAlpha;
-  ctx.globalAlpha = a0 * 0.92 * k;
-  if (M.fx['sd_aura_' + side]) drawFx('sd_aura_' + side, x, y - 2, now, 0.8, 0, 'mid', true);
-  if (risen && M.fx['sd_rise_' + side]) { ctx.globalAlpha = a0 * 0.8 * k; drawFx('sd_rise_' + side, x, y + 4, now, 1.05, 0, 'bottom', true); }
-  ctx.globalAlpha = a0;
+  const L = side && settings.sideAura !== false && SIDE_AURA[side];
+  if (!L) return;
+  auraFx(L, x, y, now, k);
+  if (risen && SIDE_RISE[side]) auraFx(SIDE_RISE[side], x, y, now, k);
 }
 function heroAura(p, x, y, now) {
   const V = weaponVisualOf(G.cls, p.gear);
