@@ -1159,9 +1159,10 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
     #classes { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; width: min(100%, 1100px); }
     #classes .card { padding: 4px 4px 5px; gap: 2px; }
     /* (QA 2026-12-05: 특성 줄이 붙은 뒤 780×360, 844×390, 915×412 모두 아래 줄이 20px 넘쳐(한 줄에 10px) 전투력 줄이 잘리던 것: 그림 칸을 그만큼 줄임) */
-    /* (천성 줄 2026-12-17: 두 줄 25px만큼 더 줄임) */
-    #classes .card .slot { height: calc((100vh - 64px) / 2 - 119px); min-height: 40px; }
-    #classes .card .hero { height: calc((100vh - 64px) / 2 - 125px); min-height: 36px; margin-bottom: 1px; image-rendering: pixelated; }
+    /* (천성 줄 2026-12-17: 세 줄까지. 한 줄로 잘리던 직업 설명은 감추고(카드의 title로) 남는 22px만큼 더 줄임) */
+    #classes:not(.fresh) .card > span { display: none; }
+    #classes .card .slot { height: calc((100vh - 64px) / 2 - 116px); min-height: 40px; }
+    #classes .card .hero { height: calc((100vh - 64px) / 2 - 122px); min-height: 36px; margin-bottom: 1px; image-rendering: pixelated; }
     #classes .card b { font-size: 17px; line-height: 20px; }
     #classes .card span { font-size: 11px; line-height: 1.3; min-height: 0; display: -webkit-box; -webkit-line-clamp: 1;
         -webkit-box-orient: vertical; overflow: hidden; }
@@ -1179,8 +1180,8 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
   #classes.fresh .card span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 0; }
   @media (max-height: 520px) and (min-width: 561px) {
     #classes.fresh .card span { -webkit-line-clamp: 2; font-size: 10px; line-height: 1.3; }
-    #classes.fresh .card .slot { height: calc((100vh - 64px) / 2 - 109px); }
-    #classes.fresh .card .hero { height: calc((100vh - 64px) / 2 - 115px); }
+    #classes.fresh .card .slot { height: calc((100vh - 64px) / 2 - 121px); }
+    #classes.fresh .card .hero { height: calc((100vh - 64px) / 2 - 127px); }
   }
 
   /* ---- 바람의나라 연 layout in a hunt: the whole screen for the field; health and mana at the
@@ -1399,8 +1400,8 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
   @media (max-height: 520px) and (min-width: 561px) {
     /* the class cards: 필살기 and the record on one line each (기록 없/음, 금나와라,/뚝딱 made the cards uneven and cut the last row) */
     #classes .card em, #classes .card small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-    /* 천성 (data.js CLASS_NATURE): 수치까지 보이게 두 줄까지 */
-    #classes .card em.nat { white-space: normal; font-size: 10px; line-height: 12px; max-height: 24px; word-break: keep-all; }
+    /* 천성 (data.js CLASS_NATURE): 수치까지 보이게 세 줄까지 */
+    #classes .card em.nat { white-space: normal; font-size: 10px; line-height: 12px; max-height: 36px; word-break: keep-all; }
     #classes .card small { letter-spacing: -0.5px; }
     /* the title: the keys on one row and the two notes on one line, under 연's name in the picture rather than over it */
     body.ytitle #title { gap: 4px 8px; padding-bottom: 2vh; }

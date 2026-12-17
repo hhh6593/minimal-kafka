@@ -136,17 +136,17 @@ export const CLASS_NATURE = {
   reaper: { name: '명부의 칼', feel: '저승의 칼끝은 급소를 찾는다', crit: 0.05 },
 };
 const natPct = v => `${v > 0 ? '+' : '-'}${Math.round(Math.abs(v) * 100)}%`;
-/** 천성의 줄들 (보여 주는 수치는 아래 NAT_K가 쓰는 값 그대로). */
-export function natureLines(id) {
+/** 천성의 줄들 (보여 주는 수치는 아래 NAT_K가 쓰는 값 그대로). short: 직업 카드처럼 좁은 곳의 짧은 이름. */
+export function natureLines(id, short = false) {
   const n = CLASS_NATURE[id], c = CLASSES.find(x => x.id === id), out = [];
   if (!n) return out;
   if (n.taken) out.push(`받는 피해 ${natPct(n.taken)}`);
   if (n.dmg) out.push(`주는 피해 ${natPct(n.dmg)}`);
-  if (n.crit) out.push(`치명타 확률 ${natPct(n.crit)}`);
+  if (n.crit) out.push(`${short ? '치명타' : '치명타 확률'} ${natPct(n.crit)}`);
   if (n.heal) out.push(`회복 기술 ${natPct(n.heal)}`);
-  if (n.cd) out.push(`재사용 대기 ${natPct(-n.cd)}`);
-  if (n.speed) out.push(`이동 속도 ${natPct(n.speed)}`);
-  if (n.evade && c && c.evade) out.push(`몬스터의 공격 ${Math.round(c.evade * 100)}% 회피`);
+  if (n.cd) out.push(`${short ? '재사용' : '재사용 대기'} ${natPct(-n.cd)}`);
+  if (n.speed) out.push(`${short ? '이동' : '이동 속도'} ${natPct(n.speed)}`);
+  if (n.evade && c && c.evade) out.push(short ? `회피 ${Math.round(c.evade * 100)}%` : `몬스터의 공격 ${Math.round(c.evade * 100)}% 회피`);
   return out;
 }
 export const natureText = id => (CLASS_NATURE[id] ? natureLines(id).join(', ') : '');

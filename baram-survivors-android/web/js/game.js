@@ -1591,10 +1591,11 @@ function buildSelect() {
   for (const c of CLASSES) {
     const b = document.createElement('button');
     b.className = 'card';
+    b.title = c.desc;
     const rec = best[c.id];
     b.innerHTML = `<div class="slot"><img class="hero" src="${heroPicture(c)}" alt=""></div>${fresh && FIRST_PICK.has(c.id) ? '<i class="first-pick">처음이라면</i>' : ''}
       <b>${c.name}</b>${fresh && CLASS_ROLE[c.id] ? `<i class="role">${CLASS_ROLE[c.id]}</i>` : ''}<span>${c.desc}</span>
-      <em>필살기 ${ultLook(c.id).name}</em>${CLASS_NATURE[c.id] ? `<em class="trait nat" style="color:#1d5a3a" title="천성 ${CLASS_NATURE[c.id].name}: ${CLASS_NATURE[c.id].feel}">천성 ${CLASS_NATURE[c.id].name}: ${natureLines(c.id).map(x => x.replace(/ /g, '\u00a0')).join(', ')}</em>` : ''}${CLASS_TRAIT[c.id] ? `<em class="trait" style="color:#8a2a10" title="${CLASS_TRAIT[c.id].desc}">특성 ${CLASS_TRAIT[c.id].name}</em>` : ''}${PASSIVE9[c.id] ? `<em class="trait" style="color:${promoOf(c.id) >= 9 ? '#6a3a9a' : '#8a8078'}" title="9차 패시브${promoOf(c.id) >= 9 ? '' : ' (9차 승급 뒤)'}: ${PASSIVE9[c.id].desc}">9차 ${PASSIVE9[c.id].name}</em>` : ''}
+      <em>필살기 ${ultLook(c.id).name}</em>${CLASS_NATURE[c.id] ? `<em class="trait nat" style="color:#1d5a3a" title="천성 ${CLASS_NATURE[c.id].name}: ${CLASS_NATURE[c.id].feel}. ${natureText(c.id)}">천성 ${CLASS_NATURE[c.id].name}: ${natureLines(c.id, true).map(x => x.replace(/ /g, '\u00a0')).join(', ')}</em>` : ''}${CLASS_TRAIT[c.id] ? `<em class="trait" style="color:#8a2a10" title="${CLASS_TRAIT[c.id].desc}">특성 ${CLASS_TRAIT[c.id].name}</em>` : ''}${PASSIVE9[c.id] ? `<em class="trait" style="color:${promoOf(c.id) >= 9 ? '#6a3a9a' : '#8a8078'}" title="9차 패시브${promoOf(c.id) >= 9 ? '' : ' (9차 승급 뒤)'}: ${PASSIVE9[c.id].desc}">9차 ${PASSIVE9[c.id].name}</em>` : ''}
       <small><b class="cp">전투력 ${combatPower(c).toLocaleString()}</b>, ${rec ? `최고 Lv ${rec.lvl}, ${rec.kills}마리` : '기록 없음'}${promoOf(c.id) ? `, ${promoOf(c.id)}차 승급${promoName(c.id, promoOf(c.id)) ? ` (${promoName(c.id, promoOf(c.id))})` : ''}` : ''}</small>`;
     b.onclick = () => {
       chosenClass = c;
@@ -33215,7 +33216,7 @@ function syncUlt() {
     .filter(([k]) => G.buffs[k] > G.t).map(([k, n]) => `<span>${n} <b>${Math.ceil(G.buffs[k] - G.t)}초</b></span>`);
   // (직업 특성 first: its name, what it does on a long press or hover)
   const trait = traitOf(), traitLine = trait ? `<span title="${trait.desc}">특성 ${trait.name} <b>직업</b></span>` : '';
-  const nat = CLASS_NATURE[G.cls.id], natLine = nat ? `<span title="${nat.feel}: ${natureText(G.cls.id)}">천성 ${nat.name} <b>${natureLines(G.cls.id)[0]}</b></span>` : ''; // (천성 data.js CLASS_NATURE)
+  const nat = CLASS_NATURE[G.cls.id], natLine = nat ? natureLines(G.cls.id, true).map((x, i) => `<span title="${nat.feel}: ${natureText(G.cls.id)}">${i ? '' : `천성 ${nat.name}`} <b>${x}</b></span>`).join('') : ''; // (천성 data.js CLASS_NATURE)
   const magic = traitLine + natLine + effects.join('') + G.skills.map(s => `<span>${skillName(s.id, s.lv)} <b>${s.lv}단</b></span>`).join('');
   if (shown.magic !== magic) {
     shown.magic = magic;
