@@ -4168,8 +4168,8 @@ function hit(W, src, t, dmg) {
   if (src.starLean) dmg *= 1 + src.starLean;
   if (src.sideK) { ougiFillAI(W, src); if (src.ougiT > G.t) dmg *= SIDE_OUGI[src.sideK].dmg; } // (진영 오의: AI)
   if (t.sideK && t.ougiT > G.t) dmg *= SIDE_OUGI[t.sideK].taken;
-  if (src.cls && !src.hero) dmg *= aiNatOut(src, t); // (천성·정사의 바탕 수치: AI, data.js CLASS_NATURE·SIDES)
-  if (t.cls && !t.hero) dmg *= aiNatIn(t);
+  if (src.cls && !src.hero) dmg *= aiNatOut(W, src, t); // (천성·정사의 바탕 수치: AI, data.js CLASS_NATURE·SIDES)
+  if (t.cls && !t.hero) dmg *= aiNatIn(W, t);
   if (src.ambushT > G.t) dmg *= AMBUSH_K; // (기습: a sprung 매복's first seconds) // (강화: the weapon's ★ over the armour's, aiStars)
   if ((W.raid || W.mobs) && !t.war && !t.hero) return raidHit(W, src, t, dmg);
   if (t.spawnG > G.t) return; // (쉼 없는 싸움: just up at its camp or raised)
@@ -4212,7 +4212,7 @@ function hit(W, src, t, dmg) {
       if (W.grand) d *= n ? 1 / (1 + JANGAN.heroCrowd * Math.min(3, n)) : 1;
       else d *= n ? crowdK : alone ? (W.duel ? WAR_FAIR.duelT : WAR_FAIR.duel) : 1;
     }
-    d *= heroNatIn(); // (천성·정사: 영웅이 받는 몫은 체력의 몫이라 여기서, hurtPlayer는 G.natDone으로 건너뜀)
+    d *= heroNatIn(W); // (천성·정사: 영웅이 받는 몫은 체력의 몫이라 여기서, hurtPlayer는 G.natDone으로 건너뜀)
     const d0 = d;
     // (무한장: its 방어·보호막·blink keep their part past MUHAN.cutMax — a fighter's 보호막 cuts its blows as ever, hit())
     if (!W.raid) d *= W.cutK || 1;
@@ -4223,7 +4223,7 @@ function hit(W, src, t, dmg) {
     W.hero.lastHitT = G.t;
     t.hitBy.set(src, G.t);
     const before = G.player.hp, unhit = G.player.inv > 0 || G.buffs.guard > G.t; // (무적 틈·돌진 무적: 솜씨로 피한 것, 보정 셈 밖)
-    G.natDone = true;
+    G.natDone = W.duel ? 1 : 2; // (1: 천성만 셈, 2: 정사의 받는 피해까지)
     try { A.hurtPlayer(d, src); } finally { G.natDone = false; }
     const took = Math.max(0, before - Math.max(0, G.player.hp));
     if (!W.raid && before > 0 && !unhit) heroCutTrack(W, d0, took);
@@ -6501,17 +6501,18 @@ function sideKit(W, b) {
 }
 /** 천성 (data.js CLASS_NATURE)과 정사 (SIDES)의 바탕 수치를 AI의 일격에, 영웅이 game.js에서 받는 것과 같은 값으로 (2026-12-17 사용자
  *  "직업별 특성도 부족해 … 사파는 조금 딜이 더 강하다던가"). 주는 쪽: 천성의 피해·치명타(1.8배라 기대값 1 + 0.8 × 확률), 사파의 피해·치명타와
- *  우두머리·정예·무사에게 더. 받는 쪽: 천성과 정사의 받는 피해, 정사의 체력 (전장의 일격은 체력의 몫이라 받는 피해로 나눔). */
-function aiNatOut(src, t) {
-  const S = src.sideK ? SIDES[src.sideK] : null;
+ *  우두머리·정예·무사에게 더. 받는 쪽: 천성과 정사의 받는 피해, 정사의 체력 (전장의 일격은 체력의 몫이라 받는 피해로 나눔).
+ *  대회 1:1(W.duel)은 맞춰 둔 그대로 두려고 천성만 (정사는 영웅도 예전처럼 game.js 몫만). */
+function aiNatOut(W, src, t) {
+  const S = src.sideK && !W.duel ? SIDES[src.sideK] : null;
   return natK(src.cls.id).aiOut * (S ? (1 + (S.dmg || 0)) * (1 + 0.8 * (S.crit || 0)) * (S.big && (t.war || t.hero || t.kind === 'boss' || t.kind === 'mini') ? 1 + S.big : 1) : 1);
 }
-function aiNatIn(t) {
-  const S = t.sideK ? SIDES[t.sideK] : null;
+function aiNatIn(W, t) {
+  const S = t.sideK && !W.duel ? SIDES[t.sideK] : null;
   return natK(t.cls.id).taken * (S ? (1 + (S.taken || 0)) / (1 + (S.hp || 0)) : 1);
 }
-function heroNatIn() {
-  const G = A.G(), S = G.side;
+function heroNatIn(W) {
+  const G = A.G(), S = W.duel ? null : G.side;
   return natK(G.cls.id).taken * (S ? (1 + (S.taken || 0)) / (1 + (S.hp || 0)) : 1);
 }
 /** 진영 오의 (game.js ougiFill 과 같은 셈): 때릴 때마다 0.25초에 한 칸, SIDE_OUGI.max 칸이 차면 dur 초 동안 오의 (주는 피해 ×dmg, 받는 피해 ×taken),

@@ -12077,7 +12077,7 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   if (G.affix && G.affix.dmg && from && from.m) taken *= G.affix.dmg; // 이번 주의 땅
   if (G.catchup) taken *= 1 - G.catchup.taken; // 선배의 가르침
   // (대항전·쟁·대회에서 무사의 일격은 war.js hit가 정사와 천성의 몫을 먼저 셈: G.natDone)
-  if (G.side && G.side.taken && !G.natDone) taken *= 1 + G.side.taken; // 정파
+  if (G.side && G.side.taken && G.natDone !== 2) taken *= 1 + G.side.taken; // 정파
   if (!G.natDone) taken *= natK(G.cls.id).taken; // 천성 (data.js CLASS_NATURE): 받는 피해
   if (G.ougiT > G.t) taken *= SIDE_OUGI[G.ougiSide].taken; // 천강오의
   if (G.buffs.shield > G.t) taken = Math.max(1, taken / 2);
