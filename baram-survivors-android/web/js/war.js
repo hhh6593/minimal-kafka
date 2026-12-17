@@ -395,6 +395,7 @@ export function initWar(api) {
     fighters: W.bodies.map(b => ({ name: b.name, cls: b.cls && b.cls.id, style: b.mhStyle, hidden: b.hidden > A.G().t, leave: !!b.mhLeave, cpAsk: b.cpAsk, pw: +(b.pw || 0).toFixed(2), tier: b.tier, cp: b.cp, hp: Math.round(b.hp), maxHp: Math.round(b.maxHp), dead: b.dead, at: [b.tx, b.ty], target: b.target ? (b.target.hero ? 'hero' : b.target.name) : null })) } : null; };
   // 「쟁」: window.__jaeng(classIndex | class, role, { map, raid, week, idle, practice })
   window.__pkState = pkState; // (PK 손맛: test)
+  window.__pkDuelGo = () => { const G = A.G(), W = G && G.war; if (!W || !W.pk || W.pk.duel) return false; const h = W.hero, f = W.bodies.find(b => b.team !== 0 && !b.dead && b.cls && !b.troop && !b.cmdr && !b.gate); if (!f) return false; for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2], [3, 1], [-3, 1]]) if (A.free(h.tx + dx, h.ty + dy)) { A.leave(f); A.place(f, h.tx + dx, h.ty + dy); moved(f, 'place'); break; } W.pk.duel = { foe: f, state: 'offer', until: G.t + 9 }; pkDuelAccept(W); return W.pk.duel && W.pk.duel.state === 'on'; }; // test: a PK 결투 taken at once
   window.__jaeng = (cls, role, opts = {}) => startJaeng(typeof cls === 'number' ? A.CLASSES[cls] : cls, role, opts);
   window.__jaengCmd = kind => heroCommand(kind);
   window.__warCmd = kind => warCommand(kind);
@@ -2075,6 +2076,15 @@ export const War = {
   exitUi: () => exitUi(),
   /** Android back over the war's own layers (game.js __appBack): true when one was closed. */
   backLayer: () => backLayer(),
+  /** 1:1의 상대 (game.js drawFoeStatus): 대회·콜로세움·챔피언전·마을 결투(W.duel, 대진 카드가 걷힌 뒤)와 PK 결투·일기토(받은 뒤), 아니면 null. */
+  duelFoe: () => {
+    const G = A.G(), W = G && G.war;
+    if (!W) return null;
+    const D = W.duel;
+    if (D) return D.readyT === undefined ? null : (D.foeB && W.bodies.includes(D.foeB) ? D.foeB : (D.foeB = W.bodies.find(b => b.team === 1) || null));
+    const P = W.pk && W.pk.duel;
+    return P && P.state === 'on' && P.foe && !W.over ? P.foe : null;
+  },
   update: dt => update(dt),
   open: (x, y) => { const G = A.G(); return open(G.war, x, y, 0); },
   /** May body b stand on (x, y) (its own side's 쪽문, never the other's)? */
