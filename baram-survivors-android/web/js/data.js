@@ -454,7 +454,7 @@ export const SKILLS = {
   // beside the ones already here as another skill's 단 (신검합일, 검신검귀, 대력검신, 후면·측면).
   c_kick: { cls: 'all', req: 3, name: '금강퇴', kind: 'cleave', fx: '137', dmg: 11, cd: 1.6, radius: 0,
     desc: '누구나 배우는 발차기. 정면 한 칸을 걷어찬다' },
-  w_bless: { cls: 'warrior', req: 5, name: '신의축복', kind: 'buff', buff: 'shield', fx: '6', cd: 14, duration: 3,
+  w_bless: { cls: 'warrior', req: 5, name: '신의축복', kind: 'buff', buff: 'shield', fx: 'k_w_bless', cd: 14, duration: 3,
     desc: '신의 축복으로 잠시 받는 피해가 절반이 된다' },
   w_lion: { cls: 'warrior', req: 16, name: '사자후', kind: 'screen', fx: '25', dmg: 7, cd: 9, stun: 1.2, falloff: 0.05,
     desc: '사자처럼 울부짖어 화면의 몬스터를 잠시 얼어붙게 한다' },
@@ -1029,7 +1029,7 @@ const TIER_SKILLS = {
   // 전사
   w_lure: { cls: 'warrior', req: 4, name: '유인', kind: 'taunt', fx: 'k_w_roar', hit: 8, cd: 10, range: 4, duration: 3,
     desc: '네 칸 안의 몬스터를 곁으로 끌어모아 치고, 잠시 받는 피해가 절반이 된다' },
-  w_will: { cls: 'warrior', req: 9, name: '의지의외침', kind: 'cleanse', fx: 'k_w_bless', hit: 10, cd: 12, duration: 3, stun: 0.8, radius: 1,
+  w_will: { cls: 'warrior', req: 9, name: '의지의외침', kind: 'cleanse', fx: 'k_w_will', hit: 10, cd: 12, duration: 3, stun: 0.8, radius: 1,
     desc: '외침으로 몸에 걸린 해로운 상태를 모두 떨치고, 곁의 몬스터를 기절시키며 잠시 모든 기술이 빨리 돈다' },
   w_gale: { promo: 1, cls: 'warrior', req: 6, name: '영풍진격', kind: 'charge', fx: 'k_w_rush', fx2: 'k_w_tiger', dmg: 22, cd: 3, range: 5, radius: 1, stun: 0.8, ck: 'nova',
     desc: '무적이 되어 몬스터가 가장 많이 모인 곳으로 돌진해 내리찍고 둘레를 기절시킨다' },
@@ -1427,6 +1427,33 @@ for (const [id, to] of Object.entries(RETIRE)) {
 }
 // No spell grows into one merged away.
 for (const s of Object.values(SKILLS)) if (s.up && SKILLS[s.up].retired) delete s.up;
+
+// 보조 기술 (2026-12-17 사용자 "보조스킬도 직업 특색에 맞게 더 늘려줘"): one buff of each class brings a turn of the fight besides
+// its own (game.js heroUtil, war.js aiUtil: the hero's and the fighters' alike). taunt: foes within r go for the caster for sec s
+// (사냥터의 몬스터는 기세에 눌려 0.6초 멈칫). hold: foes within r held sec s. slow: foes within r slowed sec s. ally: allies
+// within r under 보호 sec s. cleanse: the caster's 둔화, 중독, 저주 and the like lifted. lose (투명): those on the caster lose it (광역은 맞는다).
+// The words are made from the numbers, so what is shown is what is done.
+const UTIL = {
+  w_bless: { ally: 3, r: 3, cleanse: true }, // (신의축복: 곁의 아군까지 축복, 사용자 2026-12-17 "이름과 기술이 안 맞는다")
+  w_lion: { taunt: 3, r: 3 }, // (난공불락: 버티며 곁의 적을 제게로)
+  cl_wall: { taunt: 3, r: 3 },
+  mk_endure: { taunt: 2, r: 2 },
+  r_stealth: { lose: true }, dk_hat: { lose: true }, mk_feint: { lose: true },
+  m_hoche: { hold: 1.2, r: 2 },
+  md_amulet: { hold: 1, r: 2 },
+  a_ice: { slow: 2, r: 3 },
+  rp_walk: { slow: 2, r: 2 },
+  p_protect: { ally: 3, r: 4, cleanse: true },
+  l_wind: { cleanse: true },
+};
+const utilWords = u => [
+  u.taunt && `곁 ${u.r}칸의 적을 ${u.taunt}초 도발한다`,
+  u.hold && `곁 ${u.r}칸의 적을 ${u.hold}초 묶는다`,
+  u.slow && `곁 ${u.r}칸의 적을 ${u.slow}초 둔화시킨다`,
+  u.ally && `곁 ${u.r}칸 아군에게도 ${u.ally}초 보호막을 씌운다`,
+  u.cleanse && '둔화, 중독, 저주 같은 상태이상을 푼다',
+  u.lose && '나를 노리던 적이 나를 놓친다(광역 공격은 맞는다)',
+].filter(Boolean).join('. ');
 
 // Each card's own look and way, where it changes. fx: its class's own 연 strip (k_<id>, or a layer k_u_<name>,
 // tools/yeon_skill2_skills.json). fxCast · fxHit · fxAfter: the stages of a high-tier spell (game.js cast()).
@@ -3630,4 +3657,11 @@ for (const [id, k] of Object.entries(TIER_BAL)) {
   const s = SKILLS[id];
   if (!s) continue;
   for (const f of ['dmg', 'hit']) if (typeof s[f] === 'number') s[f] = +(s[f] * k).toFixed(1); // (9차의 지속형은 hit 가 한 번의 피해)
+}
+// 보조 기술 (UTIL above): put on last, after every later word on the skills (the 2차 개편's 난공불락 among them)
+for (const [id, u] of Object.entries(UTIL)) {
+  const s = SKILLS[id];
+  if (!s) continue;
+  s.util = u;
+  s.desc = `${s.desc.replace(/\.?$/, '')}. 보조: ${utilWords(u)}`;
 }
