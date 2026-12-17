@@ -18217,8 +18217,11 @@ const TIER_KINDS = {
       if (G !== run || G.dead) return;
       G.quietHit = true;
       let drawn = 0;
+      // (2026-12-17 사용자 "이 스킬은 뭐임?": 대항전·쟁에서 대열마다 선 얼음기둥이 맞은 이를 통째로 가렸다 → 작고 옅게)
+      const pvp = bigField() && !(G.stage && G.stage.raid) && !(G.war && G.war.raid);
+      const ho = pvp ? { on: null, anchor: 'bottom', scale: 0.6, alpha: 0.55 } : { on: null, anchor: 'bottom' };
       for (const e of G.enemies.filter(inWave)) {
-        if (def.fxHit && M.fx[def.fxHit] && drawn++ < 12) addFx(def.fxHit, 0, 2, { on: e, anchor: 'bottom' });
+        if (def.fxHit && M.fx[def.fxHit] && drawn++ < 12) addFx(def.fxHit, 0, 2, { ...ho, on: e });
         smite(e, st.dmg);
         tkAfflict(e, def);
         e.mark9 = G.t + (def.mark || 8);

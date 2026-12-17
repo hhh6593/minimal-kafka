@@ -121,9 +121,9 @@ const REC_GYEOK = {
  * 점령 (capture 들), speedK, unitTick (안내, 알림, 기여, 드러냄).
  */
 const UNITS = {
-  main: { name: '본대', short: '문파 본대와 정면으로', bonus: '주는 피해 +10%, 집중과 총공격 피해 +10%, 전술 재사용 −20%', score: '처치, 피해, 전술' },
+  main: { name: '본대', short: '문파 본대와 정면으로', bonus: '주는 피해 +10%, 받는 피해 −10%, 집중과 총공격 피해 +10%, 전술 재사용 −20%', score: '처치, 피해, 전술' },
   take: { name: '점령조', short: '거점 돌며 뺏기, 점령 빠름', bonus: '점령에 둘 몫, 거점 위에서 주는 피해 +10%, 다음 거점 안내', score: '점령, 거점 위 싸움', pts: true },
-  guard: { name: '수비조', short: '우리 거점 지키기, 기습 알림', bonus: '우리 거점, 대장, 수레 곁 6칸: 주는 피해 +20%, 받는 피해 −20%. 공격받으면 알림', score: '거점 곁 싸움, 처치, 버팀' },
+  guard: { name: '수비조', short: '우리 거점 지키기, 기습 알림', bonus: '받는 피해 −15%. 우리 거점, 대장, 수레 곁 6칸: 주는 피해 +20%, 받는 피해 −30%. 공격받으면 알림', score: '거점 곁 싸움, 처치, 버팀' },
   raid: { name: '유격조', short: '외톨이, 운반자, 치유사 끊기', bonus: '이동 +15%, 외톨이와 운반자와 치유사에 피해 +30%, 곁 7칸의 숨은 적 드러냄', score: '외톨이와 치유사 처치' },
 };
 // (옛 포지션 id도 받는다: 시험 훅과 예전 설정. 방패는 수비조, 책사는 점령조, 공격수와 치유사는 본대)
@@ -8208,11 +8208,14 @@ function unitDmgK(W, e) {
   if (u === 'take') { const pts = jobPoints(W); return k * (pts && pts.some(q => hypot(q.x - p.tx, q.y - p.ty) <= 3) ? 1.1 : 1); }
   return k;
 }
-/** 영웅이 받는 피해 배율: 수비조 우리 자리 곁 −20%, 방패 결의 격 하나당 −5%. 레이드는 옛 그대로. */
+/** 영웅이 받는 피해 배율: 본대 −10%, 수비조 −15% (우리 자리 곁 −30%), 방패 결의 격 하나당 −5%. 레이드는 옛 그대로.
+ *  (2026-12-17 사용자: 포지션의 방패(체력 +35%, 받는 피해 감소)가 소속으로 바뀌며 빠져 PK가 아파졌다 → 앞에 서는 두 소속에 되돌림) */
 function unitTakenK(W) {
   if (W.raid || W.muhan) return W.role === 'tank' ? 0.8 / W.roleK : 1;
-  const p = A.G().player;
-  return (W.role === 'tank' ? 2 - W.roleK : 1) * (heroUnitJob(W) === 'guard' && guardNear(W, p.tx, p.ty) ? 0.8 : 1);
+  const p = A.G().player, u = heroUnitJob(W);
+  // (대회 1:1은 duelTuned 그대로: 소속의 받는 피해는 쟁과 대항전에서만)
+  const uk = W.duel ? 1 : u === 'main' ? 0.9 : u === 'guard' ? (guardNear(W, p.tx, p.ty) ? 0.7 : 0.85) : 1;
+  return (W.role === 'tank' ? 2 - W.roleK : 1) * uk;
 }
 function fitLine(W, fit) {
   const n = Math.round((W.roleK - 1) * 100);
