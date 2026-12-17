@@ -15308,6 +15308,16 @@ function castNow(skill, st) {
   if ((used || def.kind === 'heal') && window.__castLog) window.__castLog.push([skill.id, def.kind, +G.t.toFixed(2), Math.min(99, ...G.enemies.filter(e => e.hp > 0 && !e.ally && !(e.war && e.team === SIDE)).map(e => tdist(e, p)))]); // test: casts with no foe about
   if (used && (def.dmg || def.kind === 'nova')) G.lastHit = G.t;
   if (used && def.derive === 'sa' && !SH) p.hp = Math.max(1, p.hp - p.maxHp * DERIVE_K.sa.hpCost * Math.min(1, (st.cd || 3) / 3)); // 사파 파생 (2차 점검: 짧은 쿨 기술이 초당 3.5%씩 깎였다, 쿨에 비례): 피로 값을 치른다
+  // 정사의 결 (data.js SIDE_STYLE): 정파 수호기는 시전 뒤 몸을 지키고(받는 피해 반, 몸에 백호 방패), 사파 광폭기는 몸이 달아 기술이 빨리 돈다.
+  // (대회 1:1은 맞춰 둔 그대로: 더하지 않음)
+  if (used && !SH && (def.selfShield || def.rage) && !(G.war && G.war.duel) && !(G.styleT && G.styleT[skill.id] > G.t)) {
+    (G.styleT = G.styleT || {})[skill.id] = G.t + (def.every || 0);
+    if (def.selfShield) {
+      G.buffs.shield = Math.max(G.buffs.shield, G.t + def.selfShield);
+      if (def.guardFx && M.fx[def.guardFx]) fxOnBody(def.guardFx, p, -24, { scale: 0.6, alpha: 0.9 });
+    }
+    if (def.rage) G.buffs.haste = Math.max(G.buffs.haste, G.t + def.rage);
+  }
   if (used) {
     // (The field goes dark only under a 필살기 (castUlt): a plain skill comes round every few seconds,
     // and a dark sheet each time — 마도사's 광폭멸천강·광폭파장 did — read as the screen flickering.)
@@ -23990,7 +24000,7 @@ function openLoadout(cls0, sit0) {
   const tags = id => {
     const d = SKILLS[id], t = [];
     if (d.sect) t.push(`<u style="background:${SIDES[d.derive].color}">${SIDES[d.derive].name} ${d.sect} 절기</u>`);
-    else if (d.derive) t.push(`<u style="background:${SIDES[d.derive].color}">${SIDES[d.derive].name} 파생</u>`);
+    else if (d.derive) t.push(`<u style="background:${SIDES[d.derive].color}">${SIDES[d.derive].name} ${d.styleType ? d.styleType + '기' : '파생'}</u>`); // (data.js SIDE_STYLE: 유형)
     else if (d.side) t.push(`<u style="background:${SIDES[d.side].color}">${SIDES[d.side].name} 무공</u>`);
     else if (isMajor(c, id)) t.push(`<u style="background:${S.color}">주수 계열</u>`);
     for (const k of combos) if (k.a === (d.base || id) || k.b === (d.base || id)) t.push(`<u style="background:#7a5a1a">합격 ${k.name}</u>`);
@@ -24073,9 +24083,9 @@ function openSideCompare(cls0) {
       major: major.map(b => `<b>${b.name}</b>: ${b.ids.filter(id => SKILLS[id] && !SKILLS[id].evolved).map(id => SKILLS[id].name).join(', ')}`).join('<br>'),
       rider: k === 'jung' ? `${R.name}: 곁 ${R.n}에게 피해 ${Math.round(R.splash * 100)}% 번짐, ${Math.round(R.stun * 100)}% 기절` : `${R.name}: 출혈 ${R.bleed}초, 피해 +${Math.round(R.dmg * 100)}%, 체력 ${Math.round(R.exec * 100)}% 아래 졸개 처결`,
       derive: der.map(([b, n], i) => { const id = `${b}_${k}`, d = SKILLS[id], bd = SKILLS[b]; if (!d) return '';
-        const ch = k === 'jung' ? (d.radius > (bd.radius || 0) ? `범위 ${bd.radius}→${d.radius}` : d.count > (bd.count || 1) ? `대상 ${bd.count || 1}→${d.count}` : `피해 ×${(d.dmg / bd.dmg).toFixed(2)}`) + `, 기절 ${Math.round(K.stun * 100)}%, 여파 두 배`
+        const ch = d.styleType ? `${d.styleType}기, ${d.desc.replace(/^[^.]*\. /, '').replace(/\. .*$/, '')}` : k === 'jung' ? (d.radius > (bd.radius || 0) ? `범위 ${bd.radius}→${d.radius}` : d.count > (bd.count || 1) ? `대상 ${bd.count || 1}→${d.count}` : `피해 ×${(d.dmg / bd.dmg).toFixed(2)}`) + `, 기절 ${Math.round(K.stun * 100)}%, 여파 두 배`
           : `피해 ×${K.dmg}, 강한 몬스터 우선${d.radius < (bd.radius || 0) ? `, 범위 ${bd.radius}→${d.radius}` : ''}, 시전마다 체력 ${K.hpCost * 100}%, 흡혈`;
-        return `${[4, 6, 9][i]}차 <b>${n}</b> ← ${bd.name} (${ch})`; }).join('<br>')
+        return `${[4, 6, 9][i]}차 <b>${d.name || n}</b> ← ${bd.name} (${ch})`; }).join('<br>')
         + Object.entries(SKILLS).filter(([, d]) => d.sect && d.cls === c && d.derive === k).map(([, d]) => `<br>9차 <b>${d.name}</b> (${d.sect} 절기): ${d.desc.replace(/^[^.]*\. /, '')}`).join(''),
       arts: Object.values(SKILLS).filter(d => d.side === k).map(d => d.sideRank ? `${S.ranks[d.sideRank][0]} ${d.name}` : `${d.promo}차 ${d.name}`).join(', '),
       promo: [4, 6, 9].map(n => `${n}차 ${sidePromoName(c, k, n)}`).join(', '),
@@ -24301,8 +24311,9 @@ function sideRider(e, dmg) {
         fxOn('rx_hellcut', e, { scale: 1.2 }); // (몸 크기까지: 보이는 범위 = 맞는 범위)
         if (fxBudget('saMarkS', 1)) audio.play('hit', 'strike', 1, 0.85);
       }
-      if (K && K.leech && G.player.hp > 0) {
-        const p = G.player; p.hp = Math.min(p.maxHp, p.hp + Math.min(p.maxHp * 0.02, dmg * might() * K.leech) * healK());
+      const LK = K && (SKILLS[G.blowSrc].leech || K.leech); // (흡혈기 data.js SIDE_STYLE leech: 그 기술의 몫)
+      if (LK && G.player.hp > 0) {
+        const p = G.player; p.hp = Math.min(p.maxHp, p.hp + Math.min(p.maxHp * 0.02, dmg * might() * LK) * healK());
         // 흡혈: 붉은 기운이 몸을 휘감아 든다 (연 k_a_bloodsuck), 1.2초에 한 번
         if (!SH && M.fx.k_a_bloodsuck && !(G.leechFxT > G.t)) { G.leechFxT = G.t + 1.2; fxOnBody('k_a_bloodsuck', p, -22, { scale: 0.75, alpha: 0.85 }); if (!(G.leechST > G.t)) { G.leechST = G.t + 3.5; audio.play('heal', 'heal', 1, 1.25); } }
       }

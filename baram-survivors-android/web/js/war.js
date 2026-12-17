@@ -6702,6 +6702,12 @@ function castSkill(W, b, t, s) {
   const seen = W.duel ? true : (onScreen(b) || onScreen(t)) && (t.kind !== 'boss' || A.fxBudget('aiBoss', roomFx(8))) && fxOk(s.kind === 'aoe'); // (대회 1:1: 상대의 기술은 늘 보인다)
   const went = aiCast(W, b, s.id, { at: t, n, draw: seen, onHit: (e, k) => { if (k === 3 && !W.raid && Math.random() < 0.5) { scatterFrom(W, t, s.r); burstAt(W, t); } } });
   if (!went) return false;
+  // 정사의 결 (data.js SIDE_STYLE): 정파 수호기는 몸을 지키고, 사파 광폭기는 몸이 단다 (영웅의 castNow 와 같은 정의, 대회 1:1은 그대로)
+  if (!W.duel && (d.selfShield || d.rage) && !(b.styleT && b.styleT[s.id] > G.t)) {
+    (b.styleT = b.styleT || {})[s.id] = G.t + (d.every || 0);
+    if (d.selfShield) b.shield = Math.max(b.shield || 0, G.t + d.selfShield);
+    if (d.rage) b.hasteT = Math.max(b.hasteT || 0, G.t + d.rage);
+  }
   tally(b, s.kind);
   CS.cast++;
   if (onScreen(b) || onScreen(t)) CS.vis++;

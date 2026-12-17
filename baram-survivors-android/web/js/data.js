@@ -3530,6 +3530,15 @@ export const DERIVE_K = {
   jung: { dmg: 1.3, cd: 1, stun: 0.25, stunSec: 0.6, rider: 2 },
   sa: { dmg: 1.45, cd: 0.9, hpCost: 0.015, rider: 2, leech: 0.03, minion: 0.7 }, // (2026-12-12 실측: ×1.5, ×1.3에도 떼에서 정파와 같거나 앞섬 → ×1.2, 진영 피해 +10%도 뺌. 광역기 바탕의 사파 파생(혈룡사멸, 사혈)이 떼 피해의 절반을 넘어 minion: 졸개에겐 70%)
 };
+// 직업별 진영 빛깔 (2026-12-17 사용자 "정사 스킬 구분이 안 돼, 색도 귀혼처럼 명확히"): 위 DERIVE_TINT 는 둘 다 세피아에서 돌린 따뜻한 빛이라
+// 더하기로 그리는 연 그림(검기, 섬광)에선 정파 금빛과 사파 핏빛이 모두 누런 흰빛으로 보였다. 밝기를 낮춘 뒤 물들여 다시 밝히면 더해져도
+// 색이 남는다: 정파 청백, 사파 진홍. 여기 든 직업만 (전사 먼저)
+export const DERIVE_TINT_CLS = {
+  warrior: {
+    jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
+    sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)',
+  },
+};
 const DERIVE_TIERS = [4, 6, 9], JUNG_AREA_K = 0.6;
 export const DERIVED = {}; // 파생 id → { base, side, tier }
 for (const [cls, sides] of Object.entries(SIDE_DERIVE)) {
@@ -3538,7 +3547,7 @@ for (const [cls, sides] of Object.entries(SIDE_DERIVE)) {
       const b = SKILLS[base];
       if (!b) return;
       const id = `${base}_${side}`, K = DERIVE_K[side], tier = DERIVE_TIERS[i];
-      const d = { ...b, cls, name, promo: Math.max(tier, b.promo || 0), pre: [base], derive: side, base, tint: DERIVE_TINT[side], fxk: (b.fxk || 1) * (side === 'sa' ? 1.35 : 1.1) };
+      const d = { ...b, cls, name, promo: Math.max(tier, b.promo || 0), pre: [base], derive: side, base, tint: (DERIVE_TINT_CLS[cls] || DERIVE_TINT)[side], fxk: (b.fxk || 1) * (side === 'sa' ? 1.35 : 1.1) };
       delete d.names; delete d.up; delete d.evolved; delete d.fxs; delete d.modern; delete d.yeon;
       d.fx = b.fxs ? b.fxs[b.fxs.length - 1] : b.fx;
       // 그림 배치 (2026-12-12 사용자: 색만이 아니라 배치도 바꿔 파생답게): 정파는 펼침(좌우로 비스듬히 한 번 더)·여운(같은 자리에 크고 옅게 한 박자 늦게),
@@ -3563,6 +3572,33 @@ for (const [cls, sides] of Object.entries(SIDE_DERIVE)) {
       DERIVED[id] = { base, side, tier };
     });
   }
+}
+// 정사의 결 (2026-12-17 사용자 "전사 기준으로 정사 스킬이 구분이 안 돼. 돌진에서 방어기 이런 식으로"): 짝이 되는 파생은 유형부터 다르게.
+// 정파는 버티고 누른다(수호, 제압): 베고 나서 몸을 지키고(selfShield 초 동안 받는 피해 반), 화면을 눌러 묶는다.
+// 사파는 파고들어 빼앗는다(돌진, 흡혈, 광폭): 뛰어들어 베고, 피를 빨고(leech: 준 피해의 몫, 한 번에 체력 2%까지), 끝나면 몸이 달아오른다(rage 초 동안 가속).
+// every: 몸을 지키거나 다는 것은 그 초에 한 번 (재사용이 짧은 기술이면 늘 걸려 있어서)
+// type 은 기술 창 꼬리표, line 은 설명의 앞말. 피해는 바뀐 유형에서 전체 기여가 비슷하게. 영웅과 AI(war.js castSkill) 같은 정의.
+export const SIDE_STYLE = {
+  w_tiger_jung: { name: '백호수호참', type: '수호', selfShield: 2, every: 8, guardFx: 'k_w_lion', line: '정면을 크게 벤 뒤 백호의 방패로 몸을 감싸 2초 동안 받는 피해가 반으로 준다(8초에 한 번)' },
+  w_howl_jung: { name: '천호진악', type: '제압', stun: 0.5, dmgK: 0.9, line: '포효가 몸에서 물결처럼 퍼져 화면의 몬스터를 치고 0.5초 동안 얼어붙게 한다. 멀어질수록 약하다' },
+  w_tarok_jung: { name: '천강호신풍', type: '수호', selfShield: 2.4, every: 6, guardFx: 'k_w_lion', line: '몸을 돌려 둘레 두 칸을 여덟 번 휩쓸고, 도는 동안 받는 피해가 반으로 준다' },
+  w_fly_sa: { name: '혈랑돌격', type: '돌진', kind: 'charge', ck: 'nova', range: 5, radius: 1, cdK: 1.25, fx: 'k_w_rush', fx2: 'k_w_talm', strongest: false, line: '앞의 몬스터에게 피를 끓여 뛰어들고, 내려선 곳 둘레 한 칸을 벤다. 뛰어들며 0.4초 동안 피해를 입지 않는다' },
+  w_sword_sa: { name: '쇄혼흡혈무', type: '흡혈', leech: 0.12, line: '파고들며 한 몬스터를 거듭 베고, 준 피해의 12%를 빨아들인다' },
+  w_rush_sa: { type: '광폭', rage: 1.5, every: 10, dmgK: 0.9, line: '피바람을 두르고 한 줄을 꿰뚫은 뒤 광폭해져 1.5초 동안 모든 기술이 빨리 돈다(10초에 한 번)' },
+};
+for (const [id, o] of Object.entries(SIDE_STYLE)) {
+  const d = SKILLS[id];
+  if (!d) continue;
+  const { line, dmgK, cdK, type, ...rest } = o;
+  d.styleType = type;
+  Object.assign(d, rest);
+  if (o.strongest === false) delete d.strongest;
+  if (dmgK && d.dmg) d.dmg = +(d.dmg * dmgK).toFixed(1);
+  if (cdK && d.cd) d.cd = +(d.cd * cdK).toFixed(2);
+  const K = DERIVE_K[d.derive], b = SKILLS[d.base];
+  d.desc = `${d.derive === 'jung' ? '정파' : '사파'} ${type}기 (${b.name} 파생). ${line}. `
+    + (d.derive === 'jung' ? `맞은 몬스터를 ${Math.round(K.stun * 100)}%로 기절시키고 정공 여파가 두 배다`
+      : `${d.strongest ? '가장 강한 몬스터부터 노리고, ' : ''}졸개에겐 ${Math.round(K.minion * 100)}%만 들며, 시전마다 체력을 조금 치르고 혈흔이 두 배${d.leech ? '다' : `에 준 피해의 ${Math.round(K.leech * 100)}%를 빨아들인다`}`);
 }
 // 파생 기술 하나하나의 덧그림 (2026-12-12 사용자 "혈풍돌격 너무 짜침"): 바탕(회선돌격)의 작은 회오리를 물들인 것만으로는 한 줄을 꿰뚫는 돌격으로
 // 보이지 않았다. 지나는 칸마다 제 그림의 피바람이 돈다 (game.js line 의 rowFx, 외부 sx_bloodwhirl: 이 기술만 씀)
@@ -3631,6 +3667,10 @@ export const SECT9 = {};
   });
 }
 
+// 9차 문파 절기도 진영 빛깔로 (2026-12-17 사용자 "정사간 스킬의 색상도 귀혼처럼"): 화산 매화검법의 분홍 꽃잎과 금빛 검기가 혈도대법의 핏빛과
+// 붙어 보였다 → 매화는 눈 속의 흰 매화(청백), 혈도는 진홍. 물들인 빛은 그 절기가 놓는 그림 모두에 (game.js addFx)
+if (SKILLS.w_s9_jung) SKILLS.w_s9_jung.tint = 'grayscale(1) brightness(0.6) sepia(1) saturate(6) hue-rotate(195deg) brightness(1.8)';
+if (SKILLS.w_s9_sa) SKILLS.w_s9_sa.tint = DERIVE_TINT_CLS.warrior.sa;
 // 차수별 피해 정렬 (2026-12-12 사용자 "저차수 스킬이 이상하게 고차수보다 압도적으로 세진 않은지"): 직업마다 기술 하나만 쥐고 8초,
 // 허수아비 보스 + 떼에 준 피해(보스 9배 셈)를 그 직업 9차 공격기의 가운데값과 견줘 쟀다. 차수 p 의 기술은 그 값의 0.8 + 0.08p
 // 배를 크게 넘지 않게 (넘은 만큼 깎되 0.5배까지), 9차라도 가운데값의 2.5배를 넘으면 2배로, 9차인데 45% 아래인 공격기는 1.6배까지
