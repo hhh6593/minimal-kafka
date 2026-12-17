@@ -96,6 +96,13 @@ export const MHS_COS = {
     abyss: { name: '심연의 보랏빛 불길', how: '시즌 10위 이내' }, gold: { name: '푸른 기염', how: '시즌 3위 이내' }, halo: { name: '황금 법륜', how: '시즌 1위' },
   },
 };
+// (2026-12-17 사용자 "무한장에서 얻는 오라 그래픽 개선이 안된 항목같은데": 여섯 칸뿐이라 성기고 끊기던 스타일룸 둘(바다 빛무리, 너울 파도)과
+//  외부 CC0 그림이라 흐릿하던 푸른 기염을 연 원본 기술 그림으로. game.js auraFx로 그린다: 칸 범위만 돌리고 보이는 폭 w에 맞춤)
+const FOOT_FX = {
+  sea: [{ fx: 'o_cl_sunbo', i0: 1, i1: 12, ms: 140, w: 56, ky: 0.42, oy: 1, a: 0.9 }], // (천인 순보선풍의 푸른 물결 고리)
+  wave: [{ fx: 'k_a_spiral', i0: 9, i1: 17, ms: 70, pp: true, w: 50, oy: 2, a: 0.85 }], // (궁사 청명파살의 소용돌이 물살)
+  gold: [{ fx: 'o_cl_sunbo', i0: 1, i1: 12, ms: 110, w: 44, ky: 0.42, oy: 1, a: 0.7 }, { fx: 'k_u_mk_energy', i0: 3, i1: 14, ms: 60, w: 40, oy: 4, a: 0.6, up: true }], // (고리에 푸른 불길)
+};
 const SLOT_NAME = { plate: '이름표', win: '승리 동작', foot: '발밑 빛' };
 const PLATE_LOOK = ['plain', 'fine', 'silver', 'flame', 'gold', 'tiger'];
 
@@ -497,7 +504,9 @@ export function mhsCosHtml() {
     const chip = id => {
       const c = cosDef(slot, id), have = own.has(id), how = c.tier ? `명예 등급 ${A.TIERS[c.tier].name}` : c.how || `${c.season}시즌 보상`;
       let pv = '';
-      if (slot === 'foot' && foot && foot[id]) { const f = foot[id], k = Math.min(1, 22 / f.h); pv = `<i style="width:${Math.round(f.w * k)}px;height:${Math.round(f.h * k)}px;background-image:url(assets/ymhcos/${f.file});background-size:${Math.round(f.w * f.n * k)}px ${Math.round(f.h * k)}px"></i>`; }
+      const ic = slot === 'foot' && FOOT_FX[id] && A.auraIcon('mh_' + id, FOOT_FX[id], 22);
+      if (ic) pv = `<i style="width:${ic.w}px;height:${ic.h}px;background-image:url(${ic.url});background-size:100% 100%"></i>`;
+      else if (slot === 'foot' && foot && foot[id]) { const f = foot[id], k = Math.min(1, 22 / f.h); pv = `<i style="width:${Math.round(f.w * k)}px;height:${Math.round(f.h * k)}px;background-image:url(assets/ymhcos/${f.file});background-size:${Math.round(f.w * f.n * k)}px ${Math.round(f.h * k)}px"></i>`; }
       if (slot === 'plate') { const L = TITLE_LOOK[c.look] || TITLE_LOOK.plain; pv = `<i style="width:10px;height:10px;background:${L.plate || '#000'};border:1px solid ${L.edge || L.col}"></i>`; }
       return `<button class="btn${have ? '' : ' lock'}${on === id ? ' on' : ''}" ${have ? `data-mhscos="${slot}:${id}"` : 'disabled'} title="${how}">${pv}${c.name}${have ? '' : ` <small>(${how})</small>`}</button>`;
     };
@@ -738,6 +747,7 @@ export function mhsUnder(ctx, x, y, now) {
   const id = st().on.foot;
   if (!id || !foot || !foot[id] || !owned('foot').has(id)) return;
   if (!onPed(x, y) && !topRanked()) return;
+  if (FOOT_FX[id]) { A.auraFx(FOOT_FX[id], x, y, now, 1, ctx); return; }
   const f = foot[id], im = A.pic('ymhcos/' + f.file);
   if (!im) return;
   const k = Math.floor(now * 1000 / f.ms) % f.n;
