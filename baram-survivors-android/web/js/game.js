@@ -3317,10 +3317,10 @@ function applyGear() {
   hp += up('life') * Math.max(INN_LIFE.base * G.cls.hp, INN_LIFE.pct * hp); // 주막 체력 단련
   if (G.meal && G.meal.hp) hp *= 1 + G.meal.hp; // 주막 상차림
   G.side = SIDES[sideOf(c)] || null; // 정파·사파
-  G.lone = !G.side && loneOf(c) ? LONE : null; // 낭인: 고른 힘
-  G.sideK = G.side ? (1 + (G.side.dmg || 0)) * (1 + SIDE_RANK_DMG * sideRank(c).i) : G.lone ? 1 + LONE.dmg : 1;
+  G.lone = !G.side && loneOf(c) ? loneK(c) : null; // 낭인: 고른 힘 (그 직업의 값)
+  G.sideK = G.side ? (1 + (G.side.dmg || 0)) * (1 + SIDE_RANK_DMG * sideRank(c).i) : G.lone ? 1 + G.lone.dmg : 1;
   if (G.side) hp = Math.round(hp * (1 + G.side.hp));
-  else if (G.lone) hp = Math.round(hp * (1 + LONE.hp));
+  else if (G.lone) hp = Math.round(hp * (1 + G.lone.hp));
   p.hp += hp - (p.gearHp || G.cls.hp);
   p.maxHp += hp - (p.gearHp || G.cls.hp);
   p.gearHp = hp;
@@ -8731,7 +8731,7 @@ function update(dt) {
     const sit = castSituation();
     if (G.war && G.war.mhLock) mhLockCheck(G.war); // (무한장's 표적: gone, down or out of sight, it is let go)
     const rc = !G.war && clsFeel().runCd, runCdK = rc && G.player.stepping ? 1 + rc : 1;
-    const utilCdK = (1 + (G.player.style ? G.player.style.util * STYLE.util.cd : 0)) * natK(G.cls.id).cdRate * (G.lone ? 1 + LONE.cd : 1); // (천성: 재사용 대기, 낭인)
+    const utilCdK = (1 + (G.player.style ? G.player.style.util * STYLE.util.cd : 0)) * natK(G.cls.id).cdRate * (G.lone ? 1 + G.lone.cd : 1); // (천성: 재사용 대기, 낭인)
     for (const s of G.skills) {
       // 마기지체: every spell turns 1.6 times as fast for a while.
       s.timer -= dt * (G.buffs.haste > G.t ? 1.6 : 1) * (1 + 0.08 * opt('haste')) * (G.hunt ? Hunt.cdK() : 1) // 사냥 기믹: 기세 2단
@@ -12427,6 +12427,7 @@ function hurtEnemy(e, dmg, push = null) {
     * (own && !e.war ? 1 + codexRunK().dmg : 1) // 요괴 도감 (codex.js: 그 지역 사냥터에서만)
     * (own && !G.procHitting ? traitHit(e) : 1) // 직업 특성 (data.js CLASS_TRAIT: 투지·연타·저주 각인·뚝딱)
     * (own && G.side ? sideSkillK(G.blowSrc) : 1) // 정파는 여럿을 치는 기술, 사파는 하나를 노리는 기술
+    * (own && G.lone && G.lone.boss && (e.kind === 'boss' || e.kind === 'mini') ? 1 + G.lone.boss : 1) // 낭인: 직업마다 우두머리·정예에게 (LONE.byCls)
     * (own && G.side && G.side.big && (e.kind === 'boss' || e.kind === 'mini' || e.war) ? 1 + G.side.big : 1) // 사파: 우두머리, 정예, 쟁의 무사에게 더 (2026-12-12 점검: 보스에서도 정파가 앞서 사파를 고를 까닭이 없었음)
     * (own && !(e.kind === 'boss' || e.kind === 'mini' || e.war) && SKILLS[G.blowSrc] && SKILLS[G.blowSrc].derive === 'sa' ? DERIVE_K.sa.minion : 1) // 사파 파생: 졸개에겐 덜 (강한 놈을 노리는 수)
   // 몬스터 역할 '방패': a blow from the side it guards (the hero there) is half stopped — from beside, behind, or while it reels, whole
@@ -24155,12 +24156,26 @@ function sideOf(c) { return (progress && progress.side && progress.side[c]) || '
 // progress.lone[c] = 1 (진영을 들면 지운다). 파생·진영 무공·문파 절기·오의·진영 필살기 없이 기본 기술 그대로, 대신 고른 힘 (dmg, hp).
 // 승급은 1~3차처럼 정복한 그 자리에서 (본진이 없다). 쟁과 대항전은 진영 없는 영웅 그대로 (war.js pkStart: 우리 문파의 편).
 // leave: 정파·사파에서 낭인으로 떠나는 값 (전, 공적은 그대로 두었다가 같은 편에 다시 들면 돌려받고, 다른 편에 들면 전향처럼 절반과 남은 전).
-const LONE = { name: '낭인', color: '#3e5a6e', dmg: 0.35, cd: 0.15, hp: 0.1, leave: 10000,
+// byCls: 직업마다 다른 보상 (2026-12-17 사용자 "밸런스패치도 진행해"). 하나의 값(피해 +35%)이면 전사는 보스에서 정사의 1.5배,
+// 도적은 절반이었다. 그래서 직업마다 낭인이 정파와 사파의 가운데쯤 오도록 (레벨 30, 자동 추천 배치, 허수아비 떼와 보스 초당 피해).
+// dmg 주는 피해, cd 기술 시계 (+cd 배), hp 체력, boss 우두머리·정예에게 더(덜) 주는 피해. 없는 값은 위의 바탕 값.
+const LONE = { name: '낭인', color: '#3e5a6e', dmg: 0.35, cd: 0.15, hp: 0.1, boss: 0, leave: 10000,
   feel: '어느 편에도 매이지 않은 떠돌이 무인. 직업 기술을 고르게 닦는다',
-  desc: '' };
-// (보여 주는 수치는 위 값 그대로: 재사용은 기술 시계가 1 + cd 배로 돌아 대기가 1 - 1/(1 + cd)만큼 짧다)
-const loneGains = () => `주는 피해 +${Math.round(LONE.dmg * 100)}%, 재사용 대기 -${Math.round((1 - 1 / (1 + LONE.cd)) * 100)}%, 체력 +${Math.round(LONE.hp * 100)}%`;
-LONE.desc = `파생 기술과 진영 무공 없이 직업 기술 그대로. ${loneGains()}. 승급은 정복한 자리에서 바로`;
+  byCls: {
+  } };
+/** 그 직업 낭인의 보상 (LONE.byCls[c], 없는 값은 LONE의 바탕 값). */
+function loneK(c) {
+  const o = LONE.byCls[c] || {};
+  return { dmg: o.dmg ?? LONE.dmg, cd: o.cd ?? LONE.cd, hp: o.hp ?? LONE.hp, boss: o.boss ?? LONE.boss };
+}
+// (보여 주는 수치는 그 직업의 값 그대로: 재사용은 기술 시계가 1 + cd 배로 돌아 대기가 1 - 1/(1 + cd)만큼 짧다)
+const pctTxt = (lbl, v) => `${lbl} ${v >= 0 ? '+' : '-'}${Math.round(Math.abs(v) * 100)}%`;
+function loneGains(c) {
+  const L = loneK(c), cd = Math.round((1 - 1 / (1 + L.cd)) * 100);
+  return [pctTxt('주는 피해', L.dmg), cd ? `재사용 대기 ${cd > 0 ? '-' : '+'}${Math.abs(cd)}%` : '', L.hp ? pctTxt('체력', L.hp) : '',
+    Math.round(L.boss * 100) ? pctTxt('우두머리와 정예에게', L.boss) : ''].filter(Boolean).join(', ');
+}
+const loneDesc = c => `파생 기술과 진영 무공 없이 직업 기술 그대로. ${loneGains(c)}. 승급은 정복한 자리에서 바로`;
 const loneStay = () => `${LONE.name}의 길을 걷는다`, loneBack = () => `${utilJosa(LONE.name, '으로')} 돌아가기`;
 function loneOf(c) { return !!(progress && progress.lone && progress.lone[c]) && !sideOf(c); }
 /** 낭인 되기: 진영을 떠나고 (공적은 간직), 그 진영의 기술이 있던 칸은 직업 기술로 (loneLoadout). */
@@ -24175,7 +24190,7 @@ function goLone(c, paid) {
   saveJson('bs_progress', progress);
   audio && audio.play(k ? 'chest' : 'levelup');
   banner(`${cls.name}, ${LONE.name}`);
-  say(`${myName(cls)}${particle(myName(cls), '이')} ${k ? `${SIDES[k].name}를 떠나 ` : ''}${LONE.name}${particle(LONE.name, '이')} 되었습니다. 직업 기술 그대로, ${loneGains()}. 승급은 정복한 자리에서 받습니다.${promoOf(c) > pr0 ? ` 미뤄 둔 ${promoOf(c)}차 승급도 받았습니다.` : ''}`, 'sys');
+  say(`${myName(cls)}${particle(myName(cls), '이')} ${k ? `${SIDES[k].name}를 떠나 ` : ''}${LONE.name}${particle(LONE.name, '이')} 되었습니다. 직업 기술 그대로, ${loneGains(c)}. 승급은 정복한 자리에서 받습니다.${promoOf(c) > pr0 ? ` 미뤄 둔 ${promoOf(c)}차 승급도 받았습니다.` : ''}`, 'sys');
   openSides.done = `${cls.name}${particle(cls.name, '이')} ${LONE.name}${particle(LONE.name, '이')} 되었습니다${k ? `. ${SIDES[k].name} 공적 ${sideMerit(c)}점은 간직합니다` : ''}`;
   townSideName();
 }
@@ -24450,7 +24465,7 @@ function sideHall(k) {
     head(loneBack());
     const ask = sideHall.askLone === c;
     sideHall.askLone = null;
-    row(`<b>${S.name}를 떠나 ${utilJosa(LONE.name, '으로')}</b><span>${ask ? `<span style="color:#a02020">정말 떠날까요? 전 ${LONE.leave.toLocaleString()}이 들고 파생 기술과 ${S.name} 무공이 빠집니다</span>` : `전 ${LONE.leave.toLocaleString()}. ${LONE.name}${particle(LONE.name, '은')} 직업 기술 그대로 ${loneGains()}. 공적은 간직하고 다시 들면 그대로입니다`}</span>`,
+    row(`<b>${S.name}를 떠나 ${utilJosa(LONE.name, '으로')}</b><span>${ask ? `<span style="color:#a02020">정말 떠날까요? 전 ${LONE.leave.toLocaleString()}이 들고 파생 기술과 ${S.name} 무공이 빠집니다</span>` : `전 ${LONE.leave.toLocaleString()}. ${LONE.name}${particle(LONE.name, '은')} 직업 기술 그대로 ${loneGains(c)}. 공적은 간직하고 다시 들면 그대로입니다`}</span>`,
       ask ? [['떠난다', () => { goLone(c, true); sideHall(k); }], ['그만두기', () => {}]]
         : [[loneBack(), progress.gold >= LONE.leave ? () => { sideHall.askLone = c; audio && audio.play('click'); } : null]]);
   }
@@ -24541,7 +24556,7 @@ function askSide(cls, after) {
       + `${tn ? `<em>${SIDES[progress.loneFrom[cls]].name}를 떠나왔으니 전향 셈: 전 ${tn.gold.toLocaleString()}, 공적 절반${poor ? ' (전이 모자람)' : ''}</em>` : ''}</button>`;
   };
   // 낭인: 이미 낭인이면 두 편만 보인다
-  const lone = loneOf(cls) ? '' : `<button class="sw-card sw-lone" data-k="lone"><b>${LONE.name}</b><i>어느 편에도 들지 않음</i><p>${LONE.feel}</p><span>${LONE.desc}</span><span>쟁과 대항전은 우리 문파의 편에서</span></button>`;
+  const lone = loneOf(cls) ? '' : `<button class="sw-card sw-lone" data-k="lone"><b>${LONE.name}</b><i>어느 편에도 들지 않음</i><p>${LONE.feel}</p><span>${loneDesc(cls)}</span><span>쟁과 대항전은 우리 문파의 편에서</span></button>`;
   w.innerHTML = `<div class="sw-box"><div class="caption">갈 길</div><p>${loneOf(cls) ? `${c.name}${particle(c.name, '은')} 지금 ${LONE.name}입니다. 어느 편에 들지 고르세요. ` : `${c.name}${particle(c.name, '이')} ${SIDE_AT}차 승급을 마쳤습니다. 어느 쪽에 설지 고르세요. `}`
     + `직업마다 따로 고르며, 정파와 사파는 그 본진에서 4차부터 승급을 받고 쟁과 대항전에서 반대편 문파와 맞섭니다.</p><div class="sw-row">${card('jung')}${card('sa')}${lone}</div>`
     + `<div class="row"><button class="btn hot" id="sw-ok" disabled>고르기</button><button class="btn" id="sw-later">나중에</button></div></div>`;
@@ -24587,7 +24602,7 @@ function openSides() {
     const k = sideOf(c.id), S = SIDES[k], r = sideRank(c.id), pr = promoOf(c.id);
     if (!S && loneOf(c.id)) {
       const from = (progress.loneFrom || {})[c.id];
-      row(`<b><span style="color:${LONE.color}">${LONE.name}</span> ${c.name}</b> <small>${pr}차 승급${from ? `, ${SIDES[from].name} 공적 ${sideMerit(c.id)}점 간직` : ''}</small><span>${LONE.desc}</span>`,
+      row(`<b><span style="color:${LONE.color}">${LONE.name}</span> ${c.name}</b> <small>${pr}차 승급${from ? `, ${SIDES[from].name} 공적 ${sideMerit(c.id)}점 간직` : ''}</small><span>${loneDesc(c.id)}</span>`,
         mine ? [['정파나 사파에 들기', () => { askSide.later.delete(c.id); askSide(c.id, openSides); }]] : []);
       continue;
     }
@@ -24614,7 +24629,7 @@ function openSides() {
     }
     row(info, [[S.hall, T && T.cls.id === c.id ? () => setTimeout(() => sideHall(k)) : null],
       [can ? `${other.name}로 전향 (전 ${SIDE_TURN.gold.toLocaleString()})` : `전향에 전 ${SIDE_TURN.gold.toLocaleString()} 필요`, can ? () => { openSides.ask = c.id; audio && audio.play('click'); } : null]]);
-    row(`<b style="color:${LONE.color}">${LONE.name}</b><span>전 ${LONE.leave.toLocaleString()}. ${S.name}를 떠나 ${LONE.name}${particle(LONE.name, '으로')}, 직업 기술 그대로 ${loneGains()}. 공적은 간직합니다</span>`,
+    row(`<b style="color:${LONE.color}">${LONE.name}</b><span>전 ${LONE.leave.toLocaleString()}. ${S.name}를 떠나 ${LONE.name}${particle(LONE.name, '으로')}, 직업 기술 그대로 ${loneGains(c.id)}. 공적은 간직합니다</span>`,
       [[canLone ? loneBack() : `전 ${LONE.leave.toLocaleString()} 필요`, canLone ? () => { openSides.askLone = c.id; audio && audio.play('click'); } : null]]);
   }
   head('기술 구조');
