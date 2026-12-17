@@ -114,6 +114,24 @@ const REC_GYEOK = {
   support: ['jeoju', 'jeolmang', 'cheongrin', 'jujakbul', 'mabi', 'honma'],
 };
 
+/**
+ * 소속 (대항전, 쟁, 장안성. 2026-12-17 사용자 "포지션을 골라도 플레이가 달라지는 게 없다"): 포지션(ROLES) 대신 영웅이 들어가
+ * 이끄는 분대의 일. 싸움의 결(방패, 치유사, 공격수)은 직업에서 온다 (classRole). 레이드는 그대로 ROLES.
+ * 영웅 분대가 그 소속의 일을 하고 (assignRoles, heroSquadJob), 나머지 분대는 제 일을 한다. 효과는 unitDmgK, unitTakenK,
+ * 점령 (capture 들), speedK, unitTick (안내, 알림, 기여, 드러냄).
+ */
+const UNITS = {
+  main: { name: '본대', short: '문파 본대와 정면으로', bonus: '주는 피해 +10%, 집중과 총공격 피해 +10%, 전술 재사용 −20%', score: '처치, 피해, 전술' },
+  take: { name: '점령조', short: '거점 돌며 뺏기, 점령 빠름', bonus: '점령에 둘 몫, 거점 위에서 주는 피해 +10%, 다음 거점 안내', score: '점령, 거점 위 싸움', pts: true },
+  guard: { name: '수비조', short: '우리 거점 지키기, 기습 알림', bonus: '우리 거점, 대장, 수레 곁 6칸: 주는 피해 +20%, 받는 피해 −20%. 공격받으면 알림', score: '거점 곁 싸움, 처치, 버팀' },
+  raid: { name: '유격조', short: '외톨이, 운반자, 치유사 끊기', bonus: '이동 +15%, 외톨이와 운반자와 치유사에 피해 +30%, 곁 7칸의 숨은 적 드러냄', score: '외톨이와 치유사 처치' },
+};
+// (옛 포지션 id도 받는다: 시험 훅과 예전 설정. 방패는 수비조, 책사는 점령조, 공격수와 치유사는 본대)
+const ROLE_UNIT = { dps: 'main', healer: 'main', tank: 'guard', support: 'take' };
+function toUnit(id) { return UNITS[id] ? id : ROLE_UNIT[id] || 'main'; }
+/** 영웅의 싸움 결: 직업에서 (도사는 치유사, 전사는 방패, 그 밖은 공격수). 영웅이 비운 분대 자리는 이 결로 빠진다. */
+function classRole(cls) { return cls && cls.id === 'poet' ? 'healer' : cls && cls.id === 'warrior' ? 'tank' : 'dps'; }
+
 // 사신수 2차 맵 (maps2b, 2026-12-16): the four wars and the 난투 on 연's big fields (tools/yeon_war_maps.py), their points from
 // tools/war_maps2/<id>.json (the layouts, kept here as data: sides or roles, points, links, stages, gates). Tiles of 48 px.
 const MAPS2 = {
@@ -382,6 +400,7 @@ export function initWar(api) {
   window.__warCmd = kind => warCommand(kind);
   window.__warPlace = (b, x, y) => { A.leave(b); A.place(b, x, y); moved(b, 'place'); }; // test: a body set down on a tile
   window.__warTac = kind => warTactic(kind);
+  window.__warTacReach = kind => { const W = A.G().war; return W && !A.G().dead && W.hero && W.teams && !W.raid ? tacWho(W, 0, kind, W.hero).who.size : -1; };
   // 통합 대항전 (the guide's hook): the phase, the gates' life, the treasure and the altar, the HUD panel's ids.
   window.__grandPhase = () => grandPhase();
   window.__grandBreak = (i, team = 0) => { const W = A.G() && A.G().war; if (W && W.grand) grandGateBreak(W, null, W.gates[i], false, team); }; // test: a 봉인석 broken for a guild
@@ -452,7 +471,9 @@ function releaseWar(all) {
 
 // ---------------------------------------------------------------- the war board (town)
 
-let pickWar = 'cheong', pickRole = 'dps', pickSide = 'atk';
+let pickWar = 'cheong', pickSide = 'atk';
+// (소속: 마지막 고른 것을 설정에 (warUnit))
+function pickedUnit() { const u = A.settings().warUnit; return UNITS[u] ? u : 'main'; }
 function injectUi() {
   const st = document.createElement('style');
   st.textContent = `
@@ -463,7 +484,8 @@ function injectUi() {
   #war-board .wb-card img { height: 62px; max-width: 120px; object-fit: contain; display: block; margin: 0 auto 4px; }
   #war-board .wb-card b { display: block; font-size: 14px; color: #ffd27a; }
   #war-board .wb-row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 8px 0 4px; }
-  #war-board .wb-role { min-width: 110px; }
+  #war-board .wb-role { min-width: 84px; } #war-board .wb-role:disabled { opacity: 0.4; }
+  #war-board .wb-lab { align-self: center; color: #ffd27a; font: 13px G11, sans-serif; margin-right: 2px; }
   #war-board .wb-actions { align-self: stretch; z-index: 2; position: sticky; bottom: -10px; margin: 6px -12px -10px; padding: 6px 0 8px; background: rgba(8,6,4,0.96); border-top: 1px solid #5a4630; } /* 출전 always on screen */
   #war-board .wb-role.on, #war-board .wb-side.on { border-color: #ffd040; color: #ffd040; }
   #war-board .wb-info { max-width: 820px; margin: 0 auto; color: #e8dcc0; font: 12px G11, sans-serif; line-height: 1.5; }
@@ -692,7 +714,6 @@ export function openBoard() {
   const cls = A.chosenClass();
   if (!cls) return;
   const box = document.getElementById('war-board');
-  const roles = rolesFor(cls);
   const pr = A.progress();
   const w = WARS[pickWar] || jaengCard(cls, pr);
   const mats = pr.mats || {};
@@ -701,9 +722,14 @@ export function openBoard() {
     const gate = (A.SINSU_GATE[x.mat] || [])[0], open = !gate || (pr.raids || {})[gate];
     return `<button class="wb-card${x.id === pickWar ? ' on' : ''}" data-war="${x.id}">${pic ? `<img src="${pic}" alt="">` : ''}<b>${x.name}</b>${x.title}<br><small>보상: ${x.grand ? `사신 옥새 조각 (보유 ${pr.seals || 0})` : open ? `${A.MATS[x.mat].name} (보유 ${mats[x.mat] || 0})` : `겁화의 파편 (${A.raidName(gate)}${particle(A.raidName(gate), '을')} 깨면 ${A.MATS[x.mat].name})`}</small></button>`;
   }).join('') + jaengCardHtml(cls, pr);
-  const roleBtns = Object.entries(ROLES).map(([id, r]) => {
-    const fit = roles.includes(id);
-    return `<button class="btn wb-role${id === pickRole ? ' on' : ''}" data-role="${id}" title="${r.desc}">${r.name}${fit ? '' : ' (비주력)'}</button>`;
+  // 소속: 영웅이 들어가 이끄는 분대 (점령조는 거점이 있는 판만)
+  const hasPts = w.jaeng || w.grand || w.mode === 'capture';
+  let unit = pickedUnit();
+  if (unit === 'take' && !hasPts) unit = 'main';
+  const U = UNITS[unit];
+  const unitBtns = Object.entries(UNITS).map(([id, x]) => {
+    const off = x.pts && !hasPts;
+    return `<button class="btn wb-role${id === unit ? ' on' : ''}" data-unit="${id}" title="${x.short}"${off ? ' disabled' : ''}>${x.name}</button>`;
   }).join('');
   const side = w.mode === 'siege2' ? `<div class="wb-row"><button class="btn wb-side${pickSide === 'atk' ? ' on' : ''}" data-side="atk">전반 공성</button><button class="btn wb-side${pickSide === 'def' ? ' on' : ''}" data-side="def">전반 수성</button></div>`
     : w.mode === 'siege' ? `<div class="wb-row"><button class="btn wb-side${pickSide === 'atk' ? ' on' : ''}" data-side="atk">공성 (성문을 부순다)</button><button class="btn wb-side${pickSide === 'def' ? ' on' : ''}" data-side="def">수성 (성문을 지킨다)</button></div>` : '';
@@ -714,12 +740,12 @@ export function openBoard() {
     <div class="wb-info"><b>${w.name}: ${w.title}</b><br>${w.desc}<br>
     ${w.more ? w.more + (w.m2 ? ' 혼자 들어가도 인원이 채워지고, 상대 문파 전력은 내 전투력에 맞춰진다. 상대 문파도 집중, 총공격, 후퇴를 쓴다.' : '') : `양 문파 ${w.short ? '10명씩, 3분, 보상은 대항전의 0.6배, 리그 점수는 0.7배' : '25명씩'}. 혼자 들어가도 인원이 채워지고, 양 진영 전력은 맞춰집니다.`}</div>
     ${side}
-    <div class="wb-row">${roleBtns}</div>
-    <div class="wb-info"><b>${ROLES[pickRole].name}</b>: ${ROLES[pickRole].desc}<br>역할 효과: ${ROLES[pickRole].bonus}</div>
-    ${loadoutHtml(cls, pickRole)}
-    <div class="wb-row wb-actions"><button class="btn" id="wb-back">마을로</button><button class="btn" id="wb-guide" title="처음 하는 전장과 역할에서 단계별 안내를 띄웁니다. 전투 중 메뉴의 대항전 안내 보기는 늘 쓸 수 있습니다">안내: ${A.settings().warGuide !== false ? '켬' : '끔'}</button><button class="btn" id="wb-go"${w.locked ? ' disabled' : ''}>${w.jaeng && w.practice ? '연습 출전' : '출전'}</button></div>`;
+    <div class="wb-row"><b class="wb-lab">소속</b>${unitBtns}</div>
+    <div class="wb-info"><b>${U.name}</b>: ${U.short}<br>효과: ${U.bonus}<br>기여: ${U.score}</div>
+    ${loadoutHtml(cls, classRole(cls))}
+    <div class="wb-row wb-actions"><button class="btn" id="wb-back">마을로</button><button class="btn" id="wb-guide" title="처음 하는 전장과 소속에서 단계별 안내를 띄웁니다. 전투 중 메뉴의 대항전 안내 보기는 늘 쓸 수 있습니다">안내: ${A.settings().warGuide !== false ? '켬' : '끔'}</button><button class="btn" id="wb-go"${w.locked ? ' disabled' : ''}>${w.jaeng && w.practice ? '연습 출전' : '출전'}</button></div>`;
   box.querySelectorAll('[data-war]').forEach(b => { b.onclick = () => { pickWar = b.dataset.war; openBoard(); }; });
-  box.querySelectorAll('[data-role]').forEach(b => { b.onclick = () => { pickRole = b.dataset.role; openBoard(); }; });
+  box.querySelectorAll('[data-unit]').forEach(b => { b.onclick = () => { if (b.disabled) return; A.settings().warUnit = b.dataset.unit; A.saveSettings(); openBoard(); }; });
   box.querySelectorAll('[data-side]').forEach(b => { b.onclick = () => { pickSide = b.dataset.side; openBoard(); }; });
   box.querySelectorAll('[data-wear]').forEach(b => {
     b.onclick = () => { const [kind, tier, sp] = b.dataset.wear.split('|'); A.wear(kind, +tier, sp || null); openBoard(); };
@@ -739,13 +765,14 @@ export function openBoard() {
   go.onclick = () => {
     if (go.disabled || (w.jaeng && w.locked)) return;
     go.disabled = true;
-    const started = w.jaeng ? startJaeng(cls, pickRole, {}) : startWar(pickWar, cls, pickRole, { side: pickSide });
+    const started = w.jaeng ? startJaeng(cls, unit, {}) : startWar(pickWar, cls, unit, { side: pickSide });
     Promise.resolve(started).then(ok => { if (!ok && go.isConnected) go.disabled = false; });
   };
   A.showScreen('war-board');
 }
 
-/** The 격 worn and in the bag, marked by how they suit the role; a bag piece can be put on here. */
+/** The 격 worn and in the bag, marked by how they suit the role; a bag piece can be put on here.
+ *  (소속 뒤: 대항전의 role은 직업의 싸움 결 (classRole). 소속과 따로, 결에 맞는 격이 그 결을 키운다) */
 function loadoutHtml(cls, role) {
   const g = A.savedGear(cls);
   const worn = wornGyeoks(cls, g);
@@ -763,7 +790,8 @@ function loadoutHtml(cls, role) {
       bag.push(`<div class="fit">✓ ${def ? A.specialName(def, cls.id) : sp} (${gy.name})<button class="btn" data-wear="${kind}|${tier}|${sp}">착용</button></div>`);
     }
   }
-  return `<div class="wb-load"><b>장비 격</b>: 역할에 맞는 격 ${fitN}개 (격 하나당 역할 효과 +8%, 최대 +24%)<br>
+  const what = role === 'tank' ? '받는 피해 −5%' : role === 'healer' ? '회복 +5%' : '주는 피해 +5%';
+  return `<div class="wb-load"><b>장비 격</b>: ${cls.name}의 결은 ${ROLES[role].name}. 결에 맞는 격 ${fitN}개 (하나당 ${what}, 셋까지)<br>
     <small>추천 격: ${rec}</small>${lines}${bag.length ? '<b>가방에서 교체</b>' + bag.slice(0, 6).join('') : ''}</div>`;
 }
 
@@ -828,7 +856,7 @@ async function startWar(id, cls, role, opts = {}) {
   const stage = {
     id: 'war_' + id, name: def.name, war: def, terrain: 'war', level: 10, monsters: [], intro: def.desc, pages: [],
   };
-  pendingWar = { def, role: ROLES[role] ? role : 'dps', side: opts.side === 'def' ? 'def' : 'atk', idle: !!opts.idle, looks, grand: !!def.grand, camp, flip };
+  pendingWar = { def, role: classRole(cls), unit: toUnit(role), side: opts.side === 'def' ? 'def' : 'atk', idle: !!opts.idle, looks, grand: !!def.grand, camp, flip };
   A.startRun(cls, stage);
   return true;
 }
@@ -972,7 +1000,7 @@ function setup() {
   const { def, role, side } = pendingWar;
   const M = A.M(), mp = M.ywar[def.map || def.id];
   const W = G.war = newWar(mp, {
-    def, mode: def.mode, role, side, left: def.time, score: [0, 0], lastCmd: [0, 0], cmdSaid: 0,
+    def, mode: def.mode, role, unit: pendingWar.unit || 'main', side, left: def.time, score: [0, 0], lastCmd: [0, 0], cmdSaid: 0,
     diag: warDiag(),
     looks: pendingWar.looks || {},
   });
@@ -991,10 +1019,10 @@ function setup() {
   A.applyBuild(start);
   // 격 that suit the role strengthen it (+8% each, three at most).
   const fit = (p.gyeoks || []).filter(g => gyeokRoles(g).has(role)).length;
-  W.roleK = 1 + 0.08 * Math.min(3, fit);
+  // (소속: 포지션의 체력 +35%와 피해 +15% 대신 소속의 효과. 격은 직업의 결에 맞는 것 하나당 +5%, 셋까지: 공격수는 주는 피해,
+  //  방패는 받는 피해 감소, 치유사는 회복 (unitDmgK, unitTakenK, heroRole))
+  W.roleK = 1 + 0.05 * Math.min(3, fit);
   W.fit = fit;
-  if (role === 'tank') { p.maxHp = Math.round(p.maxHp * 1.35 * W.roleK); p.hp = p.maxHp; }
-  if (role === 'dps') W.heroDmgK = 1.15 * W.roleK;
   // The field's unit: the hero's own blow at its level, its gear counting at the square root.
   W.U = (6 + 1.2 * p.lvl) * Math.sqrt(Math.max(1, p.gearPower || 1));
   W.refHp = W.U * 22;
@@ -1043,7 +1071,7 @@ function setup() {
   W.hero.squad = W.squads[1];
   // A 공격수 or 책사 hero has its squad's healer to itself (전담 치유사): it follows the hero, not the
   // tank, and mends the hero first. Without one the hero roamed out of every healer's reach.
-  const pocket = (role === 'dps' || role === 'support') && W.squads[1].members.find(m => m.role === 'healer');
+  const pocket = role !== 'healer' && W.squads[1].members.find(m => m.role === 'healer');
   if (pocket) pocket.pocket = true;
   applyPersonas(W);
   mkCommanders(W);
@@ -1062,9 +1090,9 @@ function setup() {
   orders(W, 0, true);
   orders(W, 1, true);
   endgameSetup(W);
-  A.say(`[${def.name}] ${W.teams[0].name} 문파 대 ${W.teams[1].name} 문파, ${def.title}. 역할: ${ROLES[role].name}`, 'sys');
+  A.say(`[${def.name}] ${W.teams[0].name} 문파 대 ${W.teams[1].name} 문파, ${def.title}. 소속: ${UNITS[W.unit].name}`, 'sys');
   if (def.m2 && Math.abs(W.foeK - 1) > 0.005) A.say(`[전장 보정] 상대 문파 전력 ×${W.foeK.toFixed(2)} (내 전투력에 맞춤)`, 'sys');
-  if (fit) A.say(`역할에 맞는 격 ${fit}개: ${ROLES[role].name} 효과 +${Math.round((W.roleK - 1) * 100)}%`, 'sys');
+  if (fit) A.say(fitLine(W, fit), 'sys');
   if (pocket) A.say(`${pocket.name}(${pocket.cls.name})${particle(pocket.name, '이')} 나를 맡아 치유합니다`, 'sys');
   // (연출 전수 점검 2026-12-13: 이 띠가 먹물 3, 2, 1 숫자 위에 겹쳐 떴다 — 숫자가 끝나고 「시작」이 걷힌 뒤에. later는 판의 시계라 셈 동안 멈춰 있다)
   A.later(1.1, () => { if (A.G() && A.G().war === W && !W.over) A.banner(`${def.name}: ${def.title}`); });
@@ -1281,7 +1309,7 @@ function m2HideTick(W, dt) {
     const c = W.teams[t].cmd;
     if (!c || c.dead) { W.shown[t] = false; continue; }
     let s = timed || hpk(c) < M2.lowShow || Bc.until[1 - t] > W.t;
-    if (!s) s = W.alive[1 - t].some(e => !e.troop && !e.cmdr && hypot(e.tx - c.tx, e.ty - c.ty) <= M2.sight) || (t === 1 && !G.dead && heroIn(W, c.tx, c.ty, M2.sight));
+    if (!s) s = W.alive[1 - t].some(e => !e.troop && !e.cmdr && hypot(e.tx - c.tx, e.ty - c.ty) <= M2.sight) || (t === 1 && !G.dead && heroIn(W, c.tx, c.ty, M2.sight * (heroUnitJob(W) === 'raid' ? 1.6 : 1)));
     W.shown[t] = s;
     if (s) W.known[t] = { x: c.tx, y: c.ty, t: W.t };
   }
@@ -2086,7 +2114,7 @@ export const War = {
     // (By its 전투력 as one of its guild (W.heroPw, applyPersonas): it was a fighter's worth whatever its 전투력 — a hero
     // of 1.5만 struck as hard as one of 7.5만 against the same guilds.)
     // (무한장: × the hero's 공격 buffs as they stand now, muhanBuffK — the same rule as a fighter's powK on its blows)
-    const target = (W.muhan ? muhanBuffK() : W.raid ? 1 : warBuffK()) * W.U * 2.6 * clamp(W.heroPw || 1, 0.4, 2.4) * (1 + Math.min(WAR_FAIR.lvlMax, WAR_FAIR.lvlK * Math.max(0, G.player.lvl - W.startLvl))) * (W.role === 'dps' ? W.heroDmgK : 1) * (W.jaeng ? JAENG.heroK : 1);
+    const target = (W.muhan ? muhanBuffK() : W.raid ? 1 : warBuffK()) * W.U * 2.6 * clamp(W.heroPw || 1, 0.4, 2.4) * (1 + Math.min(WAR_FAIR.lvlMax, WAR_FAIR.lvlK * Math.max(0, G.player.lvl - W.startLvl))) * unitDmgK(W, e) * (W.jaeng ? JAENG.heroK : 1);
     // (지존의 무게 2026-12-06: × WEAK_HIT on a fighter weaker than the hero, heroWeakK)
     const out = (rate > target * (W.grand ? JANGAN.heroCapK : 1) ? dmg * target * (W.grand ? JANGAN.heroCapK : 1) / rate : dmg) * (W.sbuff ? shrineK(W, W.hero, e) : 1) * heroWeakK(W, e) * (e && e.cmdr && W.mode === 'commander' ? (W.L ? 1 + perk('leaderDmg') : CMD_HERO_K) : 1); // (maps2b: no hidden ×2.5 on the 대장; the 백호 각인's own lift, shown on the gear)
     // (장안성: the cap a little higher, then every guild's weights and the hero's 전장 각인 after it)
@@ -2141,12 +2169,14 @@ export const War = {
     return W && !G.dead ? holdsZone(W, { tx: G.player.tx, ty: G.player.ty, team: 0, hero: true }) : null;
   },
   /** The hero's pace in 통합 대항전 (game.js heroSpeed): slower while it carries the treasure. */
+  // (소속 유격조: 이동 +15%, 대항전과 쟁과 장안성 어디서나)
   speedK: () => {
     const W = A.G() && A.G().war;
-    if (W && W.links && !A.G().dead) { const p = A.G().player; return W.flags.some(f => hypot(p.tx - f.x, p.ty - f.y) <= 3.2) ? 1 + perk('capMove') : 1; } // (청룡 2차: the 청룡 각인 on a 거점)
-    if (!W || !W.grand || !W.jg) return 1;
+    const k = W && W.unit === 'raid' && !W.raid && !W.muhan && !A.G().dead ? 1.15 : 1;
+    if (W && W.links && !A.G().dead) { const p = A.G().player; return k * (W.flags.some(f => hypot(p.tx - f.x, p.ty - f.y) <= 3.2) ? 1 + perk('capMove') : 1); } // (청룡 2차: the 청룡 각인 on a 거점)
+    if (!W || !W.grand || !W.jg) return k;
     const p = A.G().player, onPost = W.jg.posts.some(q => hypot(p.tx - q.x, p.ty - q.y) <= JANGAN.capR + 1);
-    return (W.hero && W.hero.relic ? GRAND.carrySlow : 1) * fxK(W, 0, 'stable', 'move') * (onPost ? 1 + perk('capMove') : 1);
+    return k * (W.hero && W.hero.relic ? GRAND.carrySlow : 1) * fxK(W, 0, 'stable', 'move') * (onPost ? 1 + perk('capMove') : 1);
   },
   grandPhase: () => grandPhase(),
   /** The player moved the hero (game.js input): not away. */
@@ -2275,7 +2305,7 @@ export const War = {
   // (Struck, as a fighter struck in hit() is: the healers' "being struck" — the tank first while
   // it is, the 보호 at the brink — saw the hero struck only by the guilds, never by the boss or its
   // servants, whose blows come here; a hero holding the 「쟁」 boss stood last in their eyes.)
-  heroTaken: n => { const G = A.G(), W = G.war; if (n > 0) W.hero.lastHitT = G.t; credit(W.hero, 'taken', n / G.player.maxHp * W.refHp * (W.role === 'tank' ? 1.7 : 1)); },
+  heroTaken: n => { const G = A.G(), W = G.war; if (n > 0) W.hero.lastHitT = G.t; credit(W.hero, 'taken', n / G.player.maxHp * W.refHp * ((W.raid ? W.role === 'tank' : W.unit === 'guard' && guardNear(W, G.player.tx, G.player.ty)) ? 1.7 : 1)); },
   raidEnd: (win, title) => raidEnd(win, title),
   raidShow: () => showResult(A.G().war),
   raidRoles: cls => rolesFor(cls),
@@ -2366,6 +2396,7 @@ function updateWar(dt) {
     }
     for (const t of teamsOf(W)) squadTactics(W, t);
     for (const t of teamsOf(W)) squadJobs(W, t);
+    unitTick(W);
     heroLead(W);
   }
   if (!W.jaeng && !W.grand) warCommands(W, dt);
@@ -3563,20 +3594,32 @@ function thinkHealer(W, b, order) {
   }
 }
 
-/** A healer with nobody to mend near: the nearest of its side struck lately or hurt, 7~16 tiles off (within 12 of the one it keeps). */
+/**
+ * A healer with nobody to mend near: the nearest of its side struck lately or hurt, 7~16 tiles off (within 12 of the one it keeps).
+ * (2차: 제 분대가 싸우지 않으면 22칸까지, 맡은 이에게서 18칸 안: 쉬는 분대의 치유사가 곁의 싸움을 고치러 간다)
+ */
 function healNeed(W, b, anchor) {
   const G = A.G(), ax = anchor ? (anchor.hero ? G.player.tx : anchor.tx) : b.tx, ay = anchor ? (anchor.hero ? G.player.ty : anchor.ty) : b.ty;
   // (전담 치유사: 영웅이 싸우거나 다쳤으면 곁에)
   if (b.pocket && !G.dead && (G.player.hp < G.player.maxHp * 0.9 || G.t - (W.hero.fightT || -9) < 3)) return null;
+  const busy = b.squad && b.squad.members.some(m => m !== b && !(m.hero ? G.dead : m.dead) && G.t - Math.max(m.fightT || -9, m.lastHitT || -9) < 3);
+  if (busy && b.squad) b.squad.calmAt = 0;
+  const R = busy || b.pocket ? 16 : 26, RA = busy || b.pocket ? 12 : 24;
   let best = null, bd = 1e9;
   for (const m of W.alive[b.team]) {
     if (m === b || m.gate || m.cmdr || m.troop || (m.hero && G.dead)) continue;
     const d = d2(m, b);
-    if (d <= 7 || d > 16 || Math.abs(m.tx - ax) + Math.abs(m.ty - ay) > 12) continue;
-    if (!(G.t - (m.lastHitT || -9) < 3 || hpk(m) < 0.8)) continue;
+    if (d <= 7 || d > R || Math.abs(m.tx - ax) + Math.abs(m.ty - ay) > RA) continue;
+    if (!(G.t - (m.lastHitT || -9) < 3 || hpk(m) < (busy ? 0.8 : 0.9))) continue;
     const s = d - (G.t - (m.lastHitT || -9) < 3 ? 3 : 0) - (m.role === 'tank' ? 1 : 0);
     if (s < bd) { bd = s; best = m; }
   }
+  if (best || busy || b.pocket) return best;
+  // (제 분대가 쉬면: 우리 싸움의 뒤로, 다칠 이가 나오기 전에. 분대가 4초 넘게 쉬면 40칸까지 (떠도는 치유사), 수비조는 24칸)
+  const F = W.fights && W.fights[b.team], q = b.squad;
+  if (q && !q.calmAt) q.calmAt = G.t;
+  const far = q && q.role !== 'guard' && G.t - q.calmAt > 4 ? 40 : 24;
+  if (F) for (const f of F) { const d = hypot(f.x - b.tx, f.y - b.ty); if (d > 7 && d <= far && d < bd) { bd = d; best = { tx: Math.round(f.x + (b.tx - f.x) / d * 3), ty: Math.round(f.y + (b.ty - f.y) / d * 3), lastHitBy: null }; } }
   return best;
 }
 /** The fighter a healer keeps: its squad's tank (the hero, when the hero is that tank), else the
@@ -3589,6 +3632,16 @@ function healerAnchor(W, b, sq, order) {
   const ward = medicWard(W, b);
   if (ward) return ward;
   if ((b.pocket || order.kind === 'follow') && !G.dead) return W.hero;
+  // (팀 기여 2차: 분대에서 지금 싸우는 이를 맡는다. 가장 최근에 맞거나 친 이, 탱 먼저. 싸우는 이가 없으면 아래처럼 분대의 탱)
+  let fb = null, fs = -1e9;
+  for (const m of sq.members) {
+    if (m === b || m.role === 'healer' || (m.hero ? G.dead : m.dead)) continue;
+    const ft = Math.max(m.fightT || -9, m.lastHitT || -9);
+    if (G.t - ft > 3) continue;
+    const mm = m.hero ? W.hero : m, s = ft + (m.role === 'tank' ? 1 : 0) - d2(mm, b) * 0.05;
+    if (s > fs) { fs = s; fb = mm; }
+  }
+  if (fb) return fb;
   let best = null, bd = 1e9;
   for (const m of W.alive[b.team]) {
     if (m.role !== 'tank' || m.cmdr || m.troop || m.gate || m === b) continue;
@@ -4160,7 +4213,7 @@ function hit(W, src, t, dmg) {
     const d0 = d;
     // (무한장: its 방어·보호막·blink keep their part past MUHAN.cutMax — a fighter's 보호막 cuts its blows as ever, hit())
     if (!W.raid) d *= W.cutK || 1;
-    if (W.role === 'tank') d *= 0.8 / W.roleK;
+    d *= unitTakenK(W);
     // (장안성 현무 각인: 옥좌 위에서 받는 피해)
     if (W.grand && W.jg && W.jg.phase >= 3 && heroIn(W, W.altar[0], W.altar[1], JANGAN.throneR)) d *= 1 - perk('throneDef');
     W.hero.lastHitBy = src;
@@ -4579,6 +4632,7 @@ function kill(W, f, killer) {
   if (by && by.beast) by = null; // (영수에게 쓰러진 것: 누구의 처치도 아니다)
   const kv = killValue(W, f, by);
   if (by && by.stats) { credit(by, 'kills', kv); W.teams[by.team].kills++; }
+  if (by && by.hero) unitKill(W, f);
   // (PK 손맛: 연속 처치, 현상금, 복수, 원수, 결투, 최후의 1분 — the score's share of this fall)
   const pkK = pkFall(W, f, by);
   if (W.diag && by) { const k = by.style === 'hunter' ? 'hunterKills' : by.style === 'diver' && f.role === 'healer' ? 'diverKills' : null; if (k) W.diag[k] = (W.diag[k] || 0) + 1; if (f.duel && f.duel.with === by && f.duel.until > G.t) W.diag.duelKills = (W.diag.duelKills || 0) + 1; }
@@ -4608,7 +4662,7 @@ function kill(W, f, killer) {
   else if (f.carry) credit(by, 'obj', 10);
   // The hero gains as from a kill.
   const heroIn = by === W.hero || (f.lastHitBy === W.hero);
-  if (!W.muhan && (heroIn || (W.hero.stats && heroTook))) A.gainXp(Math.max(3, A.xpFor(G.player.lvl) / (W.role === 'dps' ? 6 : 9)));
+  if (!W.muhan && (heroIn || (W.hero.stats && heroTook))) A.gainXp(Math.max(3, A.xpFor(G.player.lvl) / (W.raid && W.role !== 'dps' ? 9 : 6)));
   if (onScreen(f) && A.M().fx.h_kill && A.fxBudget('kill', 6)) A.fxOn('h_kill', f, { scale: f.cmdr ? 1.2 : 0.7 });
   if (!f.troop) W.feed.push({ t: G.t, a: by ? sideTagged(W, by.team, by.name || (by.m && by.m.name) || '몬스터') : '?', at: by && by.team !== undefined ? by.team : W.teamIds ? -1 : 1 - f.team, b: sideTagged(W, f.team, f.name), bt: f.team, big: !!f.cmdr, me: by === W.hero ? 1 : 0 });
   if (W.mode === 'commander' && !f.troop && by) W.score[by.team] += f.cmdr ? 0 : ((W.rule && W.rule.killPts) || 1) * kv * pkK * RISE.killPts;
@@ -5410,7 +5464,7 @@ function objectives(W, dt) {
     const who = n0 && !n1 ? 0 : n1 && !n0 ? 1 : -1;
     if (who < 0) { z.prog = Math.max(0, z.prog - dt); continue; }
     if (z.owner === who && G.t < z.until) continue;
-    z.prog += dt * (1 + (who === 0 && W.role === 'support' && heroIn(W, z.x, z.y, 1.5) ? 1 : 0));
+    z.prog += dt * (1 + (who === 0 && W.unit === 'take' && heroIn(W, z.x, z.y, 1.5) ? 1 : 0));
     if (z.prog >= 3) {
       z.prog = 0;
       z.owner = who;
@@ -5529,7 +5583,7 @@ function capture(W, dt) {
     let n0 = 0, n1 = 0, sup0 = 0, sup1 = 0;
     for (const b of W.alive[0]) { if (!(hypot(b.tx - f.x, b.ty - f.y) <= 2.2)) continue; if (b.role === 'support') sup0++; if (!b.gate && !b.troop) n0++; }
     for (const b of W.alive[1]) { if (!(hypot(b.tx - f.x, b.ty - f.y) <= 2.2)) continue; if (b.role === 'support') sup1++; if (!b.gate && !b.troop) n1++; }
-    const heroSup = (W.role === 'support' && heroIn(W, f.x, f.y, 2.2) ? W.roleK : 0) + (W.links && heroIn(W, f.x, f.y, 2.2) ? perk('capSpeed') * 2 : 0); // (청룡 각인: the hero's hand on a 거점 as more of it)
+    const heroSup = (W.unit === 'take' && heroIn(W, f.x, f.y, 2.2) ? 1 : 0) + (W.links && heroIn(W, f.x, f.y, 2.2) ? perk('capSpeed') * 2 : 0); // (청룡 각인: the hero's hand on a 거점 as more of it)
     let push = (n0 + sup0 + heroSup) - (n1 + sup1);
     // Both guilds in the circle: it holds while they are about even; one two or more ahead turns it, slowly (by its
     // lead past one). (Any one body held it against a crowd: a hero that seldom falls kept a 거점 alone against
@@ -6696,7 +6750,8 @@ function answers(W, who, lines, n) {
 function myOrder(W, b) {
   const G = A.G(), sq = b.squad;
   let o = sq.order || { x: W.teams[b.team].spawn[0], y: W.teams[b.team].spawn[1], kind: 'hold' };
-  if (sq.job && sq.job.until > G.t) o = sq.job.order; // (분대 일감: squadJobs)
+  // (분대의 일: squadJobs. 영웅 분대의 일은 곁 지킴이(전담 치유사, 분대 탱) 빼고)
+  if (sq.job && sq.job.until > G.t && !(sq === W.hero.squad && heroGuard(W, b))) o = sq.job.order;
   if (b.team === 0 && following(W, b)) o = W.lead.order;
   if (!b.ord) { b.ord = o; return o; }
   // (Once it follows the hero, it keeps up with it.)
@@ -6715,13 +6770,16 @@ function following(W, b) {
   const G = A.G(), L = W.lead;
   if (!L || !L.on || !L.order) return false;
   // (팀 기여: 영웅이 적도 목표도 없이 서 있으면 곁을 지키는 이(전담 치유사, 분대 탱·치유사)만 남고, 나머지는 제 분대의 일로 간다)
-  if (L.calm && !b.pocket && !(b.squad === W.hero.squad && (b.role === 'tank' || b.role === 'healer'))) return false;
-  if (b.squad === W.hero.squad) return b.heed > 0.12 || W.callUntil > G.t;
+  if (L.calm && !heroGuard(W, b)) return false;
+  // (소속: 점령조, 수비조, 유격조의 영웅 분대는 영웅이 이끄는 무리. 영웅이 움직이면 늘 따른다, 멈추면 제 일로 (squadJobs))
+  if (b.squad === W.hero.squad) return b.heed > 0.12 || W.callUntil > G.t || heroBand(W);
   return b.followT > G.t;
 }
 
 // ------------------------------------------------ the hero leads
 
+/** 영웅이 소속 분대를 이끄는 판 (본대 말고): 영웅 분대는 영웅을 따른다. */
+function heroBand(W) { const u = heroUnitJob(W); return !!u && u !== 'main' && W.phase !== 'final'; }
 /** Where the hero is heading with purpose: a point not ours, the cart, the enemy's 진영대장 or gate, the boss. */
 function heroObjective(W) {
   const G = A.G(), p = G.player;
@@ -6776,10 +6834,11 @@ function heroLead(W) {
   let foeBy = false;
   for (const t of teamsOf(W)) { if (t === 0 || foeBy) continue; for (const e of W.alive[t]) if (!e.gate && Math.abs(e.tx - p.tx) + Math.abs(e.ty - p.ty) <= 10) { foeBy = true; break; } }
   L.calm = !called && !obj && !foeBy && G.t - L.stillT > 2;
-  const want = called || (!W.raid && dHome > 7 && !homeward && !lazy && (obj ? dBase > 3 : dBase > 7 && (moved >= 4 || (L.on && dBase > 5))))
+  const band = heroBand(W) && !L.calm;
+  const want = called || band || (!W.raid && dHome > 7 && !homeward && !lazy && (obj ? dBase > 3 : dBase > 7 && (moved >= 4 || (L.on && dBase > 5))))
     || (W.raid && !homeward && !lazy && dBase > 6 && (moved >= 4 || (L.on && dBase > 4)) && (!W.boss || d2(h, W.boss) > 5));
   if (want) { L.lastWant = G.t; if (!L.pend) L.pend = G.t; } else L.pend = 0;
-  const go = want && (called || obj || G.t - L.pend >= 1);
+  const go = want && (called || band || obj || G.t - L.pend >= 1);
   const face = [Math.sign(W.teams[1].spawn[0] - p.tx), Math.sign(W.teams[1].spawn[1] - p.ty)];
   if (L.on && !go && (homeward || dBase <= 3 || lazy || G.t - L.lastWant > 4)) { L.on = false; L.off = homeward ? 'home' : dBase <= 3 ? 'base' : lazy ? 'lazy' : 'want'; }
   if (go || L.on) {
@@ -6807,7 +6866,8 @@ function heroLead(W) {
       const ask = L.n * 1000 + Math.floor(G.t / 10) + (called ? 0.5 : 0);
       if (b.hero || b.troop || b.cmdr || b.gate || b.squad === sq || b.leadAsk === ask || b.followT > G.t) continue;
       if (Math.abs(b.tx - p.tx) + Math.abs(b.ty - p.ty) > r) continue;
-      if (b.squad.keep && !called) continue;
+      // (일이 있는 분대(점령조, 수비조, 지원조 들)는 부를 때만. 영웅을 따라가는 것은 본대)
+      if ((b.squad.keep || (b.squad.role && b.squad.role !== 'main')) && !called) continue;
       b.leadAsk = ask;
       if (Math.random() < b.heed * (called ? 1.2 : obj ? 0.8 : 0.5)) b.followT = G.t + rnd(14, 26);
     }
@@ -6831,10 +6891,12 @@ function heroCall() {
   const near = W.alive[0].filter(b => !b.hero && !b.troop && !b.cmdr && !b.gate && Math.abs(b.tx - p.tx) + Math.abs(b.ty - p.ty) <= 14);
   // (호출, 2026-12-17: 14칸 밖은 들리지 않아 떨어진 뒤엔 소용없었다. 이제 내 분대와, 싸우지 않는 분대 중 가장 가까운 하나가
   //  어디에 있든 22초 동안 나를 따라온다 (수비 분대는 다른 분대가 없을 때만). 몇 명 오는지 띠에 쓴다)
-  const calledSq = W.raid || W.muhan || !W.hero.squad ? [] : [W.hero.squad];
-  const free = (calledSq.length ? W.teams[0].squads || [] : []).filter(q => q !== W.hero.squad && !q.tac && livingOf(q).length && !livingOf(q).some(m => G.t - (m.fightT || -9) < 2));
-  free.sort((a, b) => (a.keep ? 1 : 0) - (b.keep ? 1 : 0) || hypot(squadCentre(W, a)[0] - p.tx, squadCentre(W, a)[1] - p.ty) - hypot(squadCentre(W, b)[0] - p.tx, squadCentre(W, b)[1] - p.ty));
-  if (free[0]) { calledSq.push(free[0]); free[0].job = null; }
+  // (2차: 본대 전부와, 그 밖에 싸우지 않는 가장 가까운 분대 하나 (수비조는 마지막))
+  const calledSq = W.raid || W.muhan || !W.hero.squad ? [] : [W.hero.squad, ...(W.teams[0].squads || []).filter(q => q !== W.hero.squad && q.role === 'main' && !q.tac && livingOf(q).length)];
+  const free = (calledSq.length ? W.teams[0].squads || [] : []).filter(q => !calledSq.includes(q) && !q.tac && livingOf(q).length && !livingOf(q).some(m => G.t - (m.fightT || -9) < 2));
+  free.sort((a, b) => (a.keep || a.role === 'guard' ? 1 : 0) - (b.keep || b.role === 'guard' ? 1 : 0) || hypot(squadCentre(W, a)[0] - p.tx, squadCentre(W, a)[1] - p.ty) - hypot(squadCentre(W, b)[0] - p.tx, squadCentre(W, b)[1] - p.ty));
+  if (free[0]) calledSq.push(free[0]);
+  for (const q of calledSq) q.job = null;
   let pulled = 0;
   for (const q of calledSq) for (const b of livingOf(q)) if (!b.hero && !b.carry && !b.relic) { b.followT = G.t + 22; pulled++; }
   for (const b of near) if (following(W, b) && !calledSq.includes(b.squad)) pulled++;
@@ -6986,14 +7048,14 @@ function warCommand(kind) {
 // and the results (what each brought: kills for and against while it lasted).
 const TACTICS = {
   focus: { name: '집중', cd: 8, sec: 8, k: 1.5, r: 12, call: 24, tip: '내 곁의 적 하나(치유사, 약한 적, 대장 우선)를 12칸 아군이 8초 동안 노린다 (피해 +50%). 24칸 안의 쉬는 아군도 달려온다' },
-  surge: { name: '총공격', cd: 30, sec: 12, k: 1.35, taken: 0.75, speed: 1.2, r: 12, tip: '내 곁 12칸 아군과 맵 어디든 싸우는 분대: 12초 동안 공격 +35%, 받는 피해 −25%, 이동 +20%' },
-  regroup: { name: '후퇴', cd: 40, sec: 8, taken: 0.65, mend: 0.04, r: 14, tip: '내 곁 14칸 아군과 맵 어디든 밀리는 분대가 진영 쪽으로 물러나 8초 동안 받는 피해 −35%, 초당 체력 4% 회복' },
+  surge: { name: '총공격', cd: 30, sec: 12, k: 1.35, taken: 0.75, speed: 1.2, r: 12, tip: '내 곁 12칸 아군, 맵 어디든 싸우는 분대, 40칸 안의 본대와 지원조(달려온다): 12초 동안 공격 +35%, 받는 피해 −25%, 이동 +20%' },
+  regroup: { name: '후퇴', cd: 40, sec: 8, taken: 0.65, mend: 0.04, r: 14, tip: '내 곁 14칸 아군, 맵 어디든 밀리는 분대, 25칸 안의 본대가 진영 쪽으로 물러나 8초 동안 받는 피해 −35%, 초당 체력 4% 회복' },
   // (2차 개편 PK, 2026-12-13: a hold chained on the hero was waited out; PK games give one key that breaks it)
   escape: { name: '탈출', cd: 40, sec: 2, r: 0, tip: '기절, 마비, 빙결, 둔화를 바로 풀고 2초 동안 상태이상에 걸리지 않는다' },
 };
 const ESCAPE_STS = ['stun', 'para', 'freeze', 'slow', 'silence'];
 function tacOf(W) { return W.tac || (W.tac = { at: {}, focus: null, surge: null, regroup: null, log: [], uiT: 0 }); }
-function tacWait(W, kind) { const T = tacOf(W), at = T.at[kind]; return at === undefined ? 0 : Math.max(0, TACTICS[kind].cd * (1 - gk(W, 'tactic')) - (A.G().t - at)); }
+function tacWait(W, kind) { const T = tacOf(W), at = T.at[kind]; return at === undefined ? 0 : Math.max(0, TACTICS[kind].cd * (1 - gk(W, 'tactic')) * (heroUnitJob(W) === 'main' ? 0.8 : 1) - (A.G().t - at)); }
 /** A guild's 문파 기술 (ours: league.js guildK, read at the war's start: W.gk; the others': foeGuildK by our 경지, W.gkT). */
 function gk(W, id, team = 0) { const t = team === 0 ? W.gk : W.gkT && W.gkT[team]; return (t && t[id]) || 0; }
 function foeKills(W) { return W.teams.reduce((a, t, i) => a + (i === 0 ? 0 : t.kills), 0); }
@@ -7027,8 +7089,11 @@ function tacWho(W, team, kind, lead, at0) {
     if (!c) continue;
     const live = livingOf(q).filter(ok);
     const foes = foeTeams.reduce((a, t) => a + countNear(W, t, Math.round(c[0]), Math.round(c[1]), 6), 0);
-    if (!foes) continue;
-    if (kind === 'regroup' && !(foes > live.length + 1 || live.reduce((a, m) => a + hpk(m), 0) / Math.max(1, live.length) < 0.45)) continue;
+    // (2차: 제 일로 흩어진 분대도. 총공격은 40칸 안의 본대와 지원조, 후퇴는 25칸 안의 본대)
+    const dl = hypot(c[0] - lx, c[1] - ly);
+    const role = kind === 'surge' ? (q.role === 'main' || q.role === 'help') && dl <= 40 : kind === 'regroup' && q.role === 'main' && dl <= 25;
+    if (!foes && !role) continue;
+    if (kind === 'regroup' && !role && !(foes > live.length + 1 || live.reduce((a, m) => a + hpk(m), 0) / Math.max(1, live.length) < 0.45)) continue;
     let at = null;
     if (kind === 'regroup') { const dx = sp[0] - c[0], dy = sp[1] - c[1], n = hypot(dx, dy) || 1; at = snap(W, c[0] + dx / n * Math.min(7, n), c[1] + dy / n * Math.min(7, n)); }
     for (const m of live) if (!who.has(m)) { who.add(m); if (at) atOf.set(m, at); }
@@ -7071,6 +7136,8 @@ function warTactic(kind) {
     if (S.who.size < 3) { A.say('[전술] 총공격: 싸우는 아군이 없습니다', 'warn'); return false; }
     who = S.who; far = S.far;
     T.surge = { who, until: now + def.sec, k0: W.teams[0].kills, k1: foeKills(W) };
+    // (먼 본대와 지원조 중 싸우지 않는 이는 총공격 동안 나에게 달려온다)
+    for (const q of W.teams[0].squads || []) if ((q.role === 'main' || q.role === 'help') && q !== W.hero.squad && livingOf(q).some(m => who.has(m) && hypot(m.tx - p.tx, m.ty - p.ty) > def.r && now - (m.fightT || -9) > 2)) q.surgeTo = { x: p.tx, y: p.ty, until: now + def.sec };
     text = far ? pick(['전원 총공격! 다 들어가요!', '모든 분대 총공격!', '지금이에요! 전 분대 밀어요!']) : pick(['총공격! 지금 밀어요!', '전원 돌격!! 지금이에요!', '다 같이 들어가요!']);
   } else {
     const sp = W.teams[0].spawn, dx = sp[0] - p.tx, dy = sp[1] - p.ty, n = hypot(dx, dy) || 1;
@@ -7226,8 +7293,10 @@ function tacK(W, src, t) {
     }
   }
   if (src.team === 0) {
-    if (T.focus && T.focus.e === t && now < T.focus.until) k *= TACTICS.focus.k + 0.5 * gk(W, 'tactic');
-    if (T.surge && now < T.surge.until && T.surge.who.has(src)) k *= TACTICS.surge.k;
+    // (소속 본대: 집중과 총공격 피해 +10%)
+    const mk = heroUnitJob(W) === 'main' ? 1.1 : 1;
+    if (T.focus && T.focus.e === t && now < T.focus.until) k *= (TACTICS.focus.k + 0.5 * gk(W, 'tactic')) * mk;
+    if (T.surge && now < T.surge.until && T.surge.who.has(src)) k *= TACTICS.surge.k * mk;
   }
   if (t.team === 0) {
     if (T.surge && now < T.surge.until && T.surge.who.has(t)) k *= TACTICS.surge.taken;
@@ -7744,10 +7813,12 @@ function squadCentre(W, q) {
 }
 /** The tag over a squad (its 전술), or null. */
 function sqTag(q) {
-  if (q && q.job && !q.tac) return JOB_TAG[q.job.kind] || null;
   const T = q && q.tac;
-  if (!T) return q && q.route && !q.route.done ? SQ_TAC.flank : null;
-  return T.kind === 'ambush' ? (T.sprung ? SQ_TAC.sprung : SQ_TAC.ambush) : SQ_TAC[T.kind] || null;
+  if (T) return T.kind === 'ambush' ? (T.sprung ? SQ_TAC.sprung : SQ_TAC.ambush) : SQ_TAC[T.kind] || null;
+  // (분대의 일: 본대, 점령조, 수비조 들. squadJobs)
+  const r = q && q.role && A.G().war ? roleTag(A.G().war, q) : null;
+  if (r) return r;
+  return q && q.route && !q.route.done ? SQ_TAC.flank : null;
 }
 
 /** A way round from a to b: a point off the straight line, on the field's paths no more than 1.7 times the straight way. */
@@ -7902,18 +7973,34 @@ function squadTactics(W, team) {
   }
 }
 
-// ------------------------------------------------ 분대 일감 (AI 팀 기여, 2026-12-17 사용자 "따라다니다 멍하니 서있다")
-// 측정 (warai/sampler): 큰 맵에서 우리 AI의 싸움 시간 10~18%, 명령 자리에 도착한 분대는 적이 없으면 그 자리에 섰고 (hold·capture·
-// defend 분대가 서 있는 시간의 대부분), 치유사는 30~60% 동안 9칸 안에 다친 이가 없었다. 실제 쟁 게임(GW2 WvW의 해벅·로머, Albion의
-// 콜러·백라인, MOBA의 로테이션)처럼, 할 일이 없는 분대는 스스로 일을 찾는다:
-//  - 지원: 가까운 아군의 싸움(우리 수 ≤ 적 수 + 1)으로 합류. 수비 분대는 지키는 자리 14칸 안의 싸움만.
-//  - 점령: 비었거나 적의 것인 거점(청룡 거점, 쟁 봉인석, 장안성 보급지) 중 적이 거의 없는 곳으로.
-//  - 수비: 우리 거점에 적이 붙었는데 우리가 적으면 그리로 돌아간다.
-// 일감은 분대 단위 (분대가 흩어지지 않게), myOrder가 계획의 명령 대신 돌려준다 (계획은 그대로, 대화도 그대로). 양쪽 다 같은 머리.
-const JOB = { calm: 4, sec: 14, cd: 6, help: 26, keepHelp: 14, take: 30, defend: 34, foeR: 10 };
-const JOB_TAG = { help: { name: '지원', col: '#ffd27a' }, take: { name: '점령', col: '#9ff08a' }, defend: { name: '수비', col: '#7fd0ff' }, scout: { name: '정찰', col: '#e8c8ff' } };
+// ------------------------------------------------ 분대의 일 (AI 팀 기여 2차, 2026-12-17 사용자 "따라다니다 멍하니 서있다")
+// 1차(빈틈 메우기 일감)는 분대 시간의 0~3%에만 켜졌다: 계획이 거의 모든 분대를 한 덩어리로 같은 곳에 보내고, 영웅 곁은 그대로였다.
+// 실제 쟁 게임(GW2 WvW의 본대·해벅·로머·스카우트, Albion의 콜러와 백라인, MOBA의 로테이션)처럼 이제 분대마다 판 내내 제 일이 있다:
+//  - 본대: 영웅의 분대와 하나 더 (상대는 둘). 계획의 명령(거점 압박, 대장 돌격, 보스)을 따른다. 영웅을 따라가는 것은 본대뿐 (부르면 다른 분대도).
+//  - 점령조 / 유격조: 거점이 있는 맵은 비었거나 적이 적은 거점을 돌며 먹는다. 없는 맵은 떨어진 적을 끊는다.
+//  - 수비조: 우리 거점(대장전은 우리 대장)을 지키고, 공격받으면 그리로 돌아간다.
+//  - 지원조: 맵에서 우리가 밀리는 가장 큰 싸움으로 간다. 싸움이 없으면 본대와 함께.
+//  - 정찰조 (백호): 숨은 적 대장의 은신처를 돈다.
+// 일은 판이 바뀔 때만 다시 나눈다 (결전, 장안성 단계, 쟁 단계, 주작 회차). 일은 분대 단위이고, myOrder가 계획의 명령 대신 돌려준다.
+// 상대 문파도 같은 머리.
+const ROLE = { help: 45, take: 55, defend: 45, hunt: 30, calm: 40, leash: 18, sec: 2.5 };
+const ROLE_TAG = {
+  main: { name: '본대', col: '#f4e6c0', role: true }, take: { name: '점령조', col: '#9ff08a', role: true }, raid: { name: '유격조', col: '#ffb07a', role: true },
+  guard: { name: '수비조', col: '#7fd0ff', role: true }, help: { name: '지원조', col: '#ffd27a', role: true }, scout: { name: '정찰조', col: '#e8c8ff', role: true },
+};
+// (계획이 이 명령을 주면 분대의 일보다 계획이 먼저: 재집결, 매복, 성문, 보스, 장안성의 여의주와 영수와 옥좌 들)
+const ROLE_KEEP = new Set(['rally', 'regroup', 'ambush', 'escort', 'gate', 'assault', 'boss', 'jshrine', 'altar', 'beast', 'pearl', 'throne', 'hunt', 'guard', 'follow']);
 /** The points a guild can take on this field: [{x, y, owner}] (청룡 거점, 쟁 봉인석, 장안성 보급지), or null. */
 function jobPoints(W) { return W.flags || W.seals || (W.jg && W.jg.posts) || null; }
+function ptLabel(W, p) { return W.flags ? `${p.name} 거점` : W.seals ? `${p.name} 봉인석` : p.name || '거점'; }
+function dirWord(W, x, y) {
+  const dx = x - W.map.cols / 2, dy = y - W.map.rows / 2;
+  if (Math.abs(dx) > Math.abs(dy) * 1.6) return dx > 0 ? '동쪽' : '서쪽';
+  if (Math.abs(dy) > Math.abs(dx) * 1.6) return dy > 0 ? '남쪽' : '북쪽';
+  return (dy > 0 ? '남' : '북') + (dx > 0 ? '동쪽' : '서쪽');
+}
+/** The tag of a squad's standing job (null without one). */
+function roleTag(W, q) { return q && q.role ? ROLE_TAG[q.role] || null : null; }
 /** Once a second, per team: its fights (clusters of its fighters with a foe within 6) for the jobs and the tactics. */
 function teamFights(W, team) {
   const out = [], foes = teamsOf(W).filter(t => t !== team), G = A.G();
@@ -7931,81 +8018,327 @@ function teamFights(W, team) {
   }
   return out;
 }
+/** When the jobs are dealt again: the war's phase (결전), 장안성's and 쟁's stage, 주작's round, a gate down, a 대장 shown. */
+function roleKey(W) { return [W.phase, W.jphase, W.jg && W.jg.phase, W.round, W.gateDown ? 1 : 0, W.shown ? W.shown.join() : ''].join(':'); }
+/**
+ * 영웅이 있는 분대와 그 분대의 일: 한 곳. 영웅의 소속 (W.unit, 보드의 본대/점령조/수비조/유격조)이 그 분대의 일이다:
+ * assignRoles가 영웅 분대에 그 일을 주고 본대를 따로 세우며, 곁 지킴이(heroGuard)와 따라가기(following)는 이것만 본다.
+ */
+function heroSquadJob(W) { return { q: W.hero && W.hero.squad, role: heroUnitJob(W) }; }
+/** 곁 지킴이: 영웅이 멈춰도 곁에 남는 이 (전담 치유사, 영웅 분대의 탱). */
+function heroGuard(W, b) { return !!(b.pocket || (W.hero && b.squad === W.hero.squad && b.role === 'tank')); }
+/** 영웅 소속의 분대 일: 거점 없는 맵의 점령조는 본대로 (보드에서는 막혀 있고, 옛 id 'support'로 들어온 시험 판). */
+function heroUnitJob(W) { if (W.raid || W.muhan) return null; const u = W.unit || 'main'; return u === 'take' && !jobPoints(W) ? 'main' : u; }
+/** 수비조의 자리: 우리 거점(봉인석, 보급지), 우리 대장, 우리 수레 중 (x, y)에서 r 안의 것 (없으면 null). */
+function guardSpot(W, x, y, r = 6) {
+  const pts = jobPoints(W);
+  if (pts) for (const p of pts) if (p.owner === 0 && hypot(p.x - x, p.y - y) <= r) return p;
+  const c = W.teams[0].cmd;
+  if (c && !c.dead && hypot(c.tx - x, c.ty - y) <= r) return { x: c.tx, y: c.ty, cmdr: true };
+  if (W.cart && W.mode === 'escort' && W.attacker === 0 && hypot(W.cart.tx - x, W.cart.ty - y) <= r) return { x: W.cart.tx, y: W.cart.ty, cart: true };
+  return null;
+}
+function guardNear(W, x, y) { return !!guardSpot(W, x, y); }
+/** 유격조의 먹잇감: 치유사, 운반자(보급, 보물), 곁 6칸에 같은 편이 둘 이하인 외톨이 (반 초씩 기억). */
+function softOne(W, e) {
+  if (!e || e.gate || e.troop || e.team === undefined) return false;
+  if (e.role === 'healer' || e.carry || e.relic) return true;
+  const G = A.G();
+  if (!(e.softT > G.t)) { e.softT = G.t + 0.5; e.soft = !e.cmdr && countNear(W, e.team, e.tx, e.ty, 6) <= 2; }
+  return e.soft;
+}
+/** 영웅의 피해 배율: 소속 (본대 +10%, 수비조 우리 자리 곁 +20%, 유격조 먹잇감에 +30%, 점령조 거점 위 +10%) × 직업 결의 격 (공격수). 레이드는 옛 그대로. */
+function unitDmgK(W, e) {
+  if (W.raid || W.muhan) return W.role === 'dps' ? W.heroDmgK : 1;
+  const G = A.G(), p = G.player, u = heroUnitJob(W);
+  const k = W.role === 'dps' ? W.roleK : 1;
+  if (u === 'main') return k * 1.1;
+  if (u === 'guard') return k * (guardNear(W, p.tx, p.ty) ? 1.2 : 1);
+  if (u === 'raid') return k * (softOne(W, e) ? 1.3 : 1);
+  if (u === 'take') { const pts = jobPoints(W); return k * (pts && pts.some(q => hypot(q.x - p.tx, q.y - p.ty) <= 3) ? 1.1 : 1); }
+  return k;
+}
+/** 영웅이 받는 피해 배율: 수비조 우리 자리 곁 −20%, 방패 결의 격 하나당 −5%. 레이드는 옛 그대로. */
+function unitTakenK(W) {
+  if (W.raid || W.muhan) return W.role === 'tank' ? 0.8 / W.roleK : 1;
+  const p = A.G().player;
+  return (W.role === 'tank' ? 2 - W.roleK : 1) * (heroUnitJob(W) === 'guard' && guardNear(W, p.tx, p.ty) ? 0.8 : 1);
+}
+function fitLine(W, fit) {
+  const n = Math.round((W.roleK - 1) * 100);
+  return `직업에 맞는 격 ${fit}개: ${W.role === 'tank' ? `받는 피해 −${n}%` : W.role === 'healer' ? `회복 +${n}%` : `주는 피해 +${n}%`}`;
+}
+/** Deal the squads' jobs: the main body (the hero's squad and one more; the foe's two), a keeper, the takers, the helpers. */
+function assignRoles(W, team) {
+  const T = W.teams[team], sqs = T.squads, n = sqs.length, pts = jobPoints(W);
+  const H = team === 0 ? heroSquadJob(W) : null;
+  const main = H ? H.q : sqs[Math.min(1, n - 1)];
+  const rest = sqs.filter(q => q !== main);
+  const guardable = pts || (W.mode === 'commander' && !W.def.short) || (W.mode === 'escort' && team !== W.attacker) || W.mode === 'siege2';
+  const final = W.phase === 'final';
+  main.role = 'main';
+  for (const q of rest) q.role = null;
+  // (두 분대뿐인 판 (난투): 나누지 않고, squadJobs도 계획대로 둔다. 나눴을 때 16판 13승이 8승, 나누지 않고 일만 줬을 때 7승, 계획대로 12승)
+  if (n <= 2) { for (const q of rest) q.role = 'main'; if (H && H.role !== 'main') main.role = H.role; T.roleAt = W.t; return; }
+  if (n >= 3 && guardable) rest[0].role = 'guard';
+  const free = () => rest.filter(q => !q.role);
+  // (거점이 있으면 점령조가 먼저, 일곱 분대면 유격조 하나 더. 거점이 없으면 유격조)
+  const nRaid = n >= 7 ? 2 : 1;
+  for (let i = 0; i < nRaid; i++) { const f = free(); if (f.length) f[f.length - 1].role = pts && i === 0 ? 'take' : 'raid'; }
+  if (W.hide && n >= 5) { const f = free(); if (f.length) f[f.length - 1].role = 'scout'; }
+  if (n >= 5) { const f = free(); if (f.length) f[0].role = 'main'; }
+  for (const q of free()) q.role = 'help';
+  // (영웅이 본대 말고 다른 일을 이끌면: 영웅 분대가 그 일, 남은 분대 하나가 본대)
+  if (H && H.role !== 'main') { const sw = rest.find(q => q.role === H.role) || rest.find(q => q.role === 'help') || rest[rest.length - 1]; if (sw) sw.role = 'main'; main.role = H.role; }
+  // 결전: everyone on the decisive point but the keeper (the plan's finalOrders)
+  if (final) for (const q of sqs) if (q.role !== 'guard') q.role = 'main';
+  T.roleAt = W.t;
+}
+/** 유격: the softest foe of team's foes within r of c (alone, a carrier, a healer), not by its camp; {kind:'hunt', x, y, key, e} or null. */
+function softFoe(W, team, c, r, ok = null) {
+  let best = null, bs = 1e9;
+  for (const t of teamsOf(W)) {
+    if (t === team) continue;
+    const es = W.teams[t].spawn;
+    for (const e of W.alive[t]) {
+      if (e.gate || e.troop || e.cmdr || e.hero || unseenHid(e)) continue;
+      const d = hypot(e.tx - c[0], e.ty - c[1]), soft = e.carry || e.relic ? 12 : e.role === 'healer' ? 6 : 0;
+      if (d > r || d - soft >= bs || hypot(e.tx - es[0], e.ty - es[1]) < 12 || (ok && !ok(e.tx, e.ty))) continue;
+      if (countNear(W, t, e.tx, e.ty, 6) > (soft ? 3 : 2)) continue;
+      bs = d - soft; best = e;
+    }
+  }
+  return best && { kind: 'hunt', x: best.tx, y: best.ty, key: 'h' + best.id, e: best };
+}
+/** Once a second after the plans, both sides: each squad's standing job, as an order myOrder gives in place of the plan's. */
 function squadJobs(W, team) {
   const G = A.G(), T = W.teams[team], squads = T.squads;
   if (!squads || W.raid || W.muhan || (W.countdown || 0) > 0 || W.over) return;
   const F = (W.fights = W.fights || [])[team] = teamFights(W, team);
-  if (W.mode === 'siege' && !W.gateDown) return; // (현무 옛 성문전: 수성은 gateHold, 공성은 문 앞이 일)
-  const pts = jobPoints(W), foeTeams = teamsOf(W).filter(t => t !== team);
+  const key = roleKey(W);
+  if (T.roleKey !== key) { T.roleKey = key; assignRoles(W, team); }
+  if (W.mode === 'siege' && !W.gateDown) { for (const q of squads) q.job = null; return; } // (현무 옛 성문전: 수성은 gateHold, 공성은 문 앞이 일)
+  const pts = jobPoints(W), foeTeams = teamsOf(W).filter(t => t !== team), sp = T.spawn;
   const foesNear = (x, y, r) => foeTeams.reduce((a, t) => a + countNear(W, t, Math.round(x), Math.round(y), r), 0);
-  const heroSq = team === 0 ? W.hero.squad : null;
-  for (const q of squads) {
-    const o = q.order, c = squadCentre(W, q), J = q.job;
-    // ---- the job's end: its time, the point taken, the fight over, the squad cut down, a tactic of the squad's own
-    if (J) {
-      const live = c ? c[2] : 0, at = J.order;
-      const done = G.t > J.until || !c || live < 2 || q.tac || (o && (o.kind === 'rally' || o.kind === 'regroup'))
-        || (J.kind === 'take' && J.pt && J.pt.owner === team) || (J.kind === 'scout' && W.shown && W.shown[1 - team])
-        || (J.kind !== 'take' && hypot(c[0] - at.x, c[1] - at.y) <= 5 && foesNear(at.x, at.y, 8) === 0)
-        || (J.kind === 'help' && J.keep && o && hypot(at.x - o.x, at.y - o.y) > JOB.keepHelp + 4);
-      if (done) { q.job = null; q.jobCd = G.t + JOB.cd; beh(W, 'jobEnd'); }
-      else continue;
-    }
-    // (the hero's own call holds its squads: 장안성 명령, 쟁 지휘 20초)
-    const held = team === 0 && ((W.jg && W.jg.cmd) || (W.heroCmd && W.heroCmd.until > G.t && (q === squads[0] || q === squads[1])));
-    if (q === heroSq || held || !o || !c || q.tac || G.t < (q.jobCd || 0)) { q.calmT = 0; continue; }
-    if (['rally', 'regroup', 'ambush', 'escort', 'boss', 'pk', 'follow', 'gate', 'assault', 'jshrine', 'altar', 'beast', 'pearl', 'throne'].includes(o.kind)) { q.calmT = 0; continue; }
-    // Arrived and nothing about it for a few seconds.
-    if (hypot(c[0] - o.x, c[1] - o.y) > 5 || foesNear(c[0], c[1], JOB.foeR) > 0) { q.calmT = 0; continue; }
-    if (!q.calmT) { q.calmT = G.t; continue; }
-    if (G.t - q.calmT < JOB.calm) continue;
-    const keep = q.keep || o.kind === 'hold' || o.kind === 'defend' || o.kind === 'intercept';
+  const heroSq = team === 0 ? heroSquadJob(W).q : null, L = team === 0 ? W.lead : null;
+  const calm = !!(L && L.calm && !G.dead && !(W.callUntil > G.t));
+  const cmd = team === 0 && W.cmds && W.cmds.cur && !W.cmds.cur.auto ? W.cmds.cur.kind : null;
+  const leash = W.mode === 'escort' && W.cart ? [W.cart.tx, W.cart.ty] : null;
+  const inLeash = (x, y) => !leash || hypot(x - leash[0], y - leash[1]) <= ROLE.leash;
+  const taken = new Set();
+  for (const q of squads) if (q.job && q.job.pt) taken.add(q.job.pt);
+  // (본대가 가는 거점은 본대의 것: 점령조는 다른 거점으로)
+  if (pts) for (const q of squads) if (q.role === 'main' && q.order) for (const p of pts) if (hypot(p.x - q.order.x, p.y - q.order.y) <= 4) taken.add(p);
+  // The best fight of ours to join from c within r: ours outnumbered (or nearly), the hero's first.
+  const fightFor = (c, r, slack) => {
     let best = null, bs = -1e9;
-    // 수비: a point of ours with foes on it and too few of us.
-    if (pts) for (const p of pts) {
-      if (p.owner !== team) continue;
-      const d = hypot(p.x - c[0], p.y - c[1]), f = foesNear(p.x, p.y, 5), m = countNear(W, team, p.x, p.y, 5);
-      if (f >= 1 && f >= m && d <= JOB.defend) { const s = 12 + f * 2 - d * 0.25; if (s > bs) { bs = s; best = { kind: 'defend', x: p.x, y: p.y, pt: p }; } }
-    }
-    // 지원: an ally fight that needs hands.
     for (const f of F) {
-      const d = hypot(f.x - c[0], f.y - c[1]), dk = keep ? hypot(f.x - o.x, f.y - o.y) : d;
-      if (d > JOB.help || dk > (keep ? JOB.keepHelp : JOB.help) || f.n > f.f + 1) continue;
-      const s = 8 + (f.f - f.n) * 1.5 + f.hurt + (f.hero ? 2 : 0) - d * 0.3;
-      if (s > bs) { bs = s; best = { kind: 'help', x: f.x, y: f.y, keep }; }
+      const d = hypot(f.x - c[0], f.y - c[1]);
+      if (d > r || f.n > f.f + slack || !inLeash(f.x, f.y)) continue;
+      const s = (f.f - f.n) * 1.5 + f.hurt + (f.hero ? 2 : 0) - d * 0.15;
+      if (s > bs) { bs = s; best = f; }
     }
-    // 점령: an open point (not ours, few foes about it, not another squad's of ours already).
-    if (!keep && pts) for (const p of pts) {
-      if (p.owner === team) continue;
-      const d = hypot(p.x - c[0], p.y - c[1]);
-      if (d > JOB.take || foesNear(p.x, p.y, 6) > 2) continue;
-      if (squads.some(x => x !== q && ((x.job && x.job.pt === p) || (x.order && hypot(x.order.x - p.x, x.order.y - p.y) <= 3)))) continue;
-      const s = 6 + (p.owner < 0 ? 2 : 0) - d * 0.25;
-      if (s > bs) { bs = s; best = { kind: 'take', x: p.x, y: p.y, pt: p }; }
+    return best && { kind: 'help', x: best.x, y: best.y, key: 'f' + Math.round(best.x / 6) + ',' + Math.round(best.y / 6) };
+  };
+  // A point to take from c: not ours, few foes on it (no more than ours and one), not another squad's of ours.
+  const takeFor = (q, c, r) => {
+    if (!pts) return null;
+    let best = null, bs = -1e9;
+    for (const p of pts) {
+      if (p.owner === team || (taken.has(p) && !(q.job && q.job.pt === p))) continue;
+      const d = hypot(p.x - c[0], p.y - c[1]), f = foesNear(p.x, p.y, 6);
+      if (d > r || f > c[2] + 1) continue;
+      const s = 10 - d * 0.15 - f * 2 + (p.owner < 0 ? 3 : 0) + (q.job && q.job.pt === p ? 4 : 0);
+      if (s > bs) { bs = s; best = p; }
     }
-    // 정찰 (백호: 숨은 적 대장): 우리 편이 오래 들르지 않은 적 은신처로 (그 곁에 서면 대장이 드러난다, m2HideTick).
-    if (!best && !keep && W.hide && !W.shown[1 - team]) {
-      const seen = (W.scouted = W.scouted || [[], []])[team], sp = W.hide[1 - team].spots;
-      let bi = -1, bv = 1e9;
-      sp.forEach((at, i) => {
-        if (squads.some(x => x !== q && x.job && x.job.kind === 'scout' && x.job.i === i)) return;
-        const d = hypot(at[0] - c[0], at[1] - c[1]), v = (seen[i] || -99) * 2 + d * 0.5;
-        if (d <= 70 && v < bv) { bv = v; bi = i; }
-      });
-      if (bi >= 0 && W.t - (seen[bi] || -99) > 30) { seen[bi] = W.t; best = { kind: 'scout', x: sp[bi][0], y: sp[bi][1], i: bi }; }
+    return best && { kind: 'take', x: best.x, y: best.y, pt: best, key: 'p' + pts.indexOf(best) };
+  };
+  // A point of ours under attack within r of c (the most foes on it).
+  const defendFor = (c, r) => {
+    if (!pts) return null;
+    let best = null, bs = -1e9;
+    for (const p of pts) {
+      if (p.owner !== team) continue;
+      const f = foesNear(p.x, p.y, 6), d = hypot(p.x - c[0], p.y - c[1]);
+      if (!f || d > r) continue;
+      const s = f * 2 - d * 0.1;
+      if (s > bs) { bs = s; best = p; }
     }
-    if (!best) { q.calmT = G.t - JOB.calm + 2; continue; } // (nothing: looked at again in two seconds)
-    const [sx, sy] = snap(W, best.x, best.y);
-    q.job = { kind: best.kind, pt: best.pt || null, keep: !!best.keep, i: best.i, until: G.t + JOB.sec + (best.kind === 'take' || best.kind === 'scout' ? 10 : 0),
-      order: { x: sx, y: sy, kind: best.kind === 'take' ? (W.jaeng ? 'seal' : W.grand ? 'post' : 'capture') : 'help', obj: null, seal: best.pt && best.pt.i, id: best.pt && best.pt.id, face: o.face || [0, 0], job: best.kind } };
-    q.calmT = 0;
-    beh(W, 'job_' + best.kind);
-    if (team === 0 && q.leader && !q.leader.dead && Math.random() < 0.6) {
-      const ptName = best.pt && best.pt.name ? best.pt.name : '거점';
-      const lines = best.kind === 'scout' ? [`${q.name} 적 대장 찾으러 갑니다`, '은신처 보고 올게요', `${q.name} 정찰 갑니다`] : best.kind === 'help' ? [`${q.name} 싸움 도우러 갑니다!`, `${q.name} 지원 갑니다`, '저쪽 싸움 붙어요!'] : best.kind === 'take' ? [`${q.name} ${ptName} 먹으러 갑니다`, `${ptName} 비었어요, 먹고 올게요`] : [`${ptName} 적 붙었어요! ${q.name} 막으러 감`, `${q.name} ${ptName} 지키러 돌아갑니다`];
-      chat(W, q.leader, 'job', lines, { every: 16, p: 0.8 });
+    return best && { kind: 'defend', x: best.x, y: best.y, pt: best, key: 'd' + pts.indexOf(best) };
+  };
+  // A soft foe within r, not by its own camp: one alone (two or fewer about it), a carrier, a healer (three or fewer about it).
+  const huntFor = (c, r) => softFoe(W, team, c, r, inLeash);
+  // 순찰: 할 일이 없는 점령조, 유격조, 지원조는 본대에서 떨어진 들판의 자리를 돈다 (본대 곁에 서 있지 않게). 다다르면 4초 뒤 다음 자리.
+  const mains = squads.filter(q => q.role === 'main' && q.order).map(q => [q.order.x, q.order.y]);
+  if (team === 0 && !G.dead) mains.push([G.player.tx, G.player.ty]);
+  const roamFor = (q, c, r, near) => {
+    if (leash || W.mode === 'siege2' || W.mode === 'siege') return null;
+    const R0 = q.roam;
+    if (R0 && G.t < R0.until && !(R0.at && G.t - R0.at > 4)) {
+      if (!R0.at && hypot(c[0] - R0.x, c[1] - R0.y) <= 4) R0.at = G.t;
+      return { kind: 'roam', x: R0.x, y: R0.y, key: R0.key };
+    }
+    const spots = roamSpots(W), es = foeTeams.map(t => W.teams[t].spawn), cols = W.map.cols;
+    let best = null, bs = -1e9;
+    for (const s of spots) {
+      const d = hypot(s[0] - c[0], s[1] - c[1]);
+      if (d < 6 || d > r || mains.some(m => hypot(m[0] - s[0], m[1] - s[1]) < 12) || (near && hypot(near[0] - s[0], near[1] - s[1]) > 25)) continue;
+      if (squads.some(x => x !== q && x.roam && G.t < x.roam.until && hypot(x.roam.x - s[0], x.roam.y - s[1]) < 10)) continue;
+      if (R0 && hypot(R0.x - s[0], R0.y - s[1]) < 6) continue;
+      const fwd = Math.min(...es.map(e => hypot(e[0] - s[0], e[1] - s[1]))) < Math.min(...es.map(e => hypot(e[0] - sp[0], e[1] - sp[1]))) * 0.6 ? 2 : 0;
+      const sc = fwd - d * 0.08 + Math.random() * 3;
+      if (sc > bs) { bs = sc; best = s; }
+    }
+    if (!best) { q.roam = null; return null; }
+    const f = flowTo(W, best[0], best[1], team), at = f[Math.round(c[1]) * cols + Math.round(c[0])];
+    if (!(at > 0)) { q.roam = { x: best[0], y: best[1], until: G.t + 3, at: G.t - 9, key: 'r' }; return null; }
+    q.roam = { x: best[0], y: best[1], until: G.t + 25, at: 0, key: 'r' + best[0] + ',' + best[1] };
+    return { kind: 'roam', x: best[0], y: best[1], key: q.roam.key };
+  };
+  for (const q of squads) {
+    const o = q.order, c = squadCentre(W, q);
+    // (the hero's own call holds its squads: 장안성 명령, 쟁 지휘 20초; 집결 (나를 따라), 돌격: everyone as the hero chose)
+    const held = team === 0 && ((W.jg && W.jg.cmd) || (W.heroCmd && W.heroCmd.until > G.t && (q === squads[0] || q === squads[1])));
+    let want = null;
+    if (q.surgeTo && q.surgeTo.until > G.t && c && !q.tac) want = { kind: 'help', x: q.surgeTo.x, y: q.surgeTo.y, key: 'surge' };
+    else if (squads.length <= 2 && !(q === heroSq && q.role !== 'main' && calm)) want = null; // (두 분대뿐 (난투): 계획대로. 영웅이 이끄는 소속 분대만 제 일)
+    else if (!c || c[2] < 2 || !o || q.tac || held || cmd === 'rally' || cmd === 'charge' || (ROLE_KEEP.has(o.kind) && !(leash && o.kind !== 'follow')) || (W.mode === 'commander' && o.kind === 'defend' && q.role !== 'guard') || (leash && team === W.attacker && q.role !== 'raid') || o.kind === 'rally' || o.kind === 'regroup') want = null;
+    // (주작 공격 차례: 수레를 미는 분대는 계획대로 수레 곁에, 유격조만 떨어진 적을. 모두 일을 찾아 흩어지면 수레가 섰다: 16판 15승 → 10승)
+    else if (q === heroSq && q.role !== 'main' && !calm) want = null; // (영웅이 이끄는 다른 일: 영웅을 따른다)
+    else if (q.role === 'main') {
+      // 본대: the plan's. The hero's own (and the other main squad) when the hero stands about with nothing to do: to a fight, a point.
+      const hp = [G.player.tx, G.player.ty];
+      if (q === heroSq && calm) want = fightFor(c, ROLE.calm, 3) || takeFor(q, c, ROLE.calm) || defendFor(c, ROLE.calm) || roamFor(q, c, 30, hp);
+      else if (team === 0 && calm && q !== heroSq && o && hypot(o.x - hp[0], o.y - hp[1]) < 9) want = fightFor(c, ROLE.calm, 3) || takeFor(q, c, ROLE.calm) || roamFor(q, c, 30, hp);
+    } else if (q.role === 'take' && cmd !== 'hold') {
+      want = takeFor(q, c, ROLE.take) || huntFor(c, ROLE.hunt) || fightFor(c, ROLE.hunt, 1) || roamFor(q, c, 50);
+    } else if (q.role === 'raid' && cmd !== 'hold') {
+      want = huntFor(c, ROLE.hunt + 10) || fightFor(c, ROLE.hunt, 1) || takeFor(q, c, ROLE.take) || roamFor(q, c, 50);
+    } else if (q.role === 'guard' && cmd !== 'flank') {
+      if (pts) {
+        const own = pts.filter(p => p.owner === team);
+        want = defendFor(c, ROLE.defend);
+        if (!want && own.length) {
+          // keep the point of ours nearest the foe (the one it kept while it stays ours), another guard's aside
+          // (우리 거점이 여럿이면 8초씩 돌며 지킨다: 수비조가 한 자리에 서 있지 않게. 공격받는 곳은 위의 defendFor가 먼저)
+          let p = q.guardPt && q.guardPt.owner === team ? q.guardPt : null;
+          if (p && hypot(c[0] - p.x, c[1] - p.y) <= 4) { if (!q.guardAt) q.guardAt = G.t; } else if (p) q.guardAt = 0;
+          if (!p || (q.guardAt && G.t - q.guardAt > 8 && own.length > 1)) {
+            const foeAt = x => Math.min(...foeTeams.map(t => hypot(W.teams[t].spawn[0] - x.x, W.teams[t].spawn[1] - x.y)));
+            const was = p;
+            p = own.filter(x => x !== was && !squads.some(s => s !== q && s.guardPt === x)).sort((a, b) => foeAt(a) - foeAt(b) + Math.random() * 20 - 10)[0] || was || own[0];
+            q.guardAt = 0;
+          }
+          q.guardPt = p;
+          want = { kind: 'guard', x: p.x, y: p.y, pt: p, key: 'g' + pts.indexOf(p) };
+        }
+        if (!want) want = takeFor(q, c, ROLE.take);
+      } else if (W.mode === 'commander' && T.cmd && !T.cmd.dead) {
+        const k = T.cmd, f = foesNear(k.tx, k.ty, 8);
+        if (f) want = { kind: 'defend', x: k.tx, y: k.ty, key: 'k' };
+        else want = o.kind === 'defend' ? { kind: 'guard', x: o.x, y: o.y, key: 'kd' } : { kind: 'guard', x: k.home[0] + Math.sign(W.def.mid[0] - k.home[0]) * 3, y: k.home[1], key: 'kh' };
+      } else want = fightFor([o.x, o.y], 20, 1);
+    } else if (q.role === 'help' && cmd !== 'hold') {
+      want = fightFor(c, ROLE.help, 2) || takeFor(q, c, 40) || roamFor(q, c, 40, mains[0]);
+    } else if (q.role === 'scout') {
+      if (W.hide && !W.shown[1 - team]) {
+        const seen = (W.scouted = W.scouted || [[], []])[team], spots = W.hide[1 - team].spots, J = q.job;
+        if (J && J.kind === 'scout' && hypot(c[0] - J.order.x, c[1] - J.order.y) > 4) want = { kind: 'scout', x: J.order.x, y: J.order.y, i: J.i, key: J.key };
+        else {
+          let bi = -1, bv = 1e9;
+          spots.forEach((at, i) => { const d = hypot(at[0] - c[0], at[1] - c[1]), v = (seen[i] || -99) * 2 + d * 0.5; if (v < bv && !(J && J.i === i)) { bv = v; bi = i; } });
+          if (bi >= 0) { seen[bi] = W.t; want = { kind: 'scout', x: spots[bi][0], y: spots[bi][1], i: bi, key: 's' + bi }; }
+        }
+      } else want = fightFor(c, ROLE.help, 2);
+    }
+    if (!want) { q.job = null; continue; }
+    const prev = q.job && q.job.key;
+    const [sx, sy] = snap(W, want.x, want.y);
+    const pk = want.pt ? (W.jaeng ? 'seal' : W.grand ? 'post' : 'capture') : want.kind === 'defend' || want.kind === 'guard' ? 'defend' : want.kind === 'roam' ? 'patrol' : 'help';
+    q.job = { kind: want.kind, role: q.role, pt: want.pt || null, i: want.i, key: want.key, until: G.t + ROLE.sec,
+      order: { x: sx, y: sy, kind: pk, obj: null, seal: want.pt && want.pt.i, id: want.pt && want.pt.id, face: (o && o.face) || [0, 0], job: want.kind } };
+    if (want.pt) taken.add(want.pt);
+    if (prev === want.key) continue;
+    beh(W, 'job_' + want.kind);
+    // (같은 일의 다음 자리(수비조가 도는 거점, 순찰의 다음 자리)는 말하지 않는다)
+    if (team === 0 && q !== heroSq && q.leader && !q.leader.dead && !(prev && prev[0] === want.key[0] && (want.kind === 'guard' || want.kind === 'roam'))) {
+      const where = want.pt ? ptLabel(W, want.pt) : dirWord(W, sx, sy);
+      const lines = want.kind === 'take' ? [`${q.name} ${where} 먹으러 갑니다`, `${where} 비었어요, ${q.name}가 먹을게요`]
+        : want.kind === 'defend' ? [`${where} 적 붙었어요! ${q.name} 막으러 감`, `${q.name} ${where} 지키러 돌아갑니다`]
+        : want.kind === 'guard' ? [`${q.name} ${where} 지킬게요`, `${where}는 ${q.name}가 지켜요`]
+        : want.kind === 'hunt' ? [`${q.name} ${where} 떨어진 놈 끊으러 감`, `${where}에 혼자 있는 적, ${q.name}가 잡아요`]
+        : want.kind === 'roam' ? [`${q.name} ${where} 돌아보고 올게요`, `${q.name} ${where} 쪽 살펴요`]
+        : want.kind === 'scout' ? [`${q.name} ${where} 은신처 보고 올게요`, `${q.name} 적 대장 찾으러 갑니다`]
+        : [`${q.name} ${where} 싸움 도우러 갑니다`, `${where} 밀려요, ${q.name} 지원 감`];
+      chat(W, q.leader, 'job', lines, { every: 10, p: 0.7 });
     }
   }
+}
+
+/**
+ * 소속의 1초: 영웅의 안내 (W.guide: 점령조는 다음 거점, 수비조는 공격받는 우리 자리나 가장 앞선 자리, 유격조는 가장 가까운 먹잇감),
+ * 수비조의 알림 (띠와 미니맵 신호, W.ping), 소속의 기여, 유격조 곁의 숨은 적.
+ */
+function unitTick(W) {
+  const G = A.G(), u = heroUnitJob(W);
+  W.guide = null;
+  if (!u || u === 'main' || W.over || (W.countdown || 0) > 0) return;
+  const p = G.player, foes = teamsOf(W).filter(t => t !== 0), pts = jobPoints(W);
+  const foesNear = (x, y, r) => foes.reduce((a, t) => a + countNear(W, t, Math.round(x), Math.round(y), r), 0);
+  const d = (x, y) => hypot(x - p.tx, y - p.ty);
+  if (u === 'take' && pts) {
+    let best = null, bs = 1e9;
+    for (const q of pts) {
+      if (q.owner === 0) continue;
+      const s = d(q.x, q.y) * 0.15 + foesNear(q.x, q.y, 6) * 2 - (q.owner < 0 ? 3 : 0);
+      if (s < bs) { bs = s; best = q; }
+    }
+    if (best) {
+      const on = d(best.x, best.y) <= 2.2;
+      W.guide = { unit: u, x: best.x, y: best.y, text: `${ptLabel(W, best)} ${on ? '점령 중' : '점령'}` };
+      if (on && !G.dead) credit(W.hero, 'obj', 1);
+    }
+  } else if (u === 'guard') {
+    const spots = pts ? pts.filter(q => q.owner === 0).map(q => ({ x: q.x, y: q.y, name: ptLabel(W, q) })) : [];
+    const c = W.teams[0].cmd;
+    if (c && !c.dead) spots.push({ x: c.tx, y: c.ty, name: '우리 대장' });
+    if (W.cart && W.mode === 'escort' && W.attacker === 0) spots.push({ x: W.cart.tx, y: W.cart.ty, name: '우리 수레' });
+    let hot = null, hs = 0;
+    for (const s of spots) { const f = foesNear(s.x, s.y, 6); if (f > hs) { hs = f; hot = s; } }
+    const alerts = W.alerts || (W.alerts = {});
+    if (hot && hs >= 2 && !G.dead && !(alerts[hot.name] > G.t)) {
+      alerts[hot.name] = G.t + 15;
+      W.ping = { x: hot.x, y: hot.y, t: G.t };
+      if (d(hot.x, hot.y) > 8) A.banner(`${hot.name} 공격받음! 적 ${hs}명`);
+    }
+    const foeAt = s => Math.min(...foes.map(t => hypot(W.teams[t].spawn[0] - s.x, W.teams[t].spawn[1] - s.y)));
+    // (공격받는 곳이 없으면 적이 가장 많이 다가온 우리 자리 (14칸 안의 적), 그것도 없으면 적 진영에 가장 가까운 자리.
+    //  늘 적 진영 쪽 자리에만 세우면 싸움이 없는 곳에 서 있었다)
+    const here = spots.find(s => d(s.x, s.y) <= 6);
+    let front = null, fs = 0;
+    for (const s of spots) { const f = foesNear(s.x, s.y, 14); if (f > fs) { fs = f; front = s; } }
+    const tgt = hot || front || here || spots.slice().sort((a, b) => foeAt(a) - foeAt(b))[0];
+    if (tgt) W.guide = { unit: u, x: tgt.x, y: tgt.y, text: hot ? `${hot.name} 공격받음 (적 ${hs})` : `${tgt.name} 지키기` };
+    if (here && !G.dead) credit(W.hero, 'obj', foesNear(here.x, here.y, 6) ? 1.5 : 0.3);
+  } else if (u === 'raid') {
+    const h = softFoe(W, 0, [p.tx, p.ty], 40);
+    if (h) W.guide = { unit: u, x: h.x, y: h.y, e: h.e, text: `${h.e.role === 'healer' ? '치유사' : h.e.carry || h.e.relic ? '운반자' : '외톨이'} ${h.e.name}` };
+    // 곁 7칸의 숨은 적 (잠행)
+    if (!G.dead) for (const t of foes) for (const e of W.alive[t]) if (e.hidden > G.t && d(e.tx, e.ty) <= 7) { e.hidden = 0; A.floatText(e.x, e.y - 80, '발각!', '#ffb07a', true); }
+  }
+}
+/** 지금의 안내: 유격조의 먹잇감은 지금 선 자리로 (쓰러지면 없음). */
+function guideAt(W) {
+  const g = W.guide;
+  if (!g) return null;
+  if (g.e) { if (!alive(g.e) || unseenHid(g.e)) return null; g.x = g.e.tx; g.y = g.e.ty; }
+  return g;
+}
+/** 영웅의 처치가 소속의 기여로: 유격조의 먹잇감, 수비조의 우리 자리 곁. */
+function unitKill(W, f) {
+  const u = heroUnitJob(W), p = A.G().player;
+  if (u === 'raid' && softOne(W, f)) credit(W.hero, 'obj', 6);
+  else if (u === 'guard' && guardNear(W, p.tx, p.ty)) credit(W.hero, 'obj', 4);
 }
 
 /** A squad lying in wait: still, half seen; sprung on the first foe that comes within reach or a blow that finds it. */
@@ -9344,7 +9677,9 @@ function checkEnd(W) {
  */
 function scoreOf(W, b) {
   const U = W.refHp / 22, s = b.stats;
-  const w = { tank: [0.5, 0.3, 1.0], healer: [0.4, 1.2, 0.3], dps: [1.0, 0.4, 0.3], support: [0.6, 0.8, 0.5] }[b.role] || [1, 1, 0.5];
+  let w = { tank: [0.5, 0.3, 1.0], healer: [0.4, 1.2, 0.3], dps: [1.0, 0.4, 0.3], support: [0.6, 0.8, 0.5] }[b.role] || [1, 1, 0.5];
+  // (소속: 영웅의 피해, 회복, 버팀의 무게는 소속으로 (치유사 결의 회복은 그대로). 점령, 지킴, 끊기는 obj로 (unitTick, unitKill))
+  if (b.hero && !W.raid) { const u = { main: [1.0, 0.4, 0.4], take: [0.8, 0.4, 0.5], guard: [0.6, 0.4, 1.0], raid: [1.0, 0.4, 0.3] }[heroUnitJob(W) || 'main']; w = [u[0], b.role === 'healer' ? 1.2 : u[1], u[2]]; }
   const dmg = W.raid || W.jaeng ? s.boss + 0.6 * (s.dmg - s.boss) : s.dmg;
   const raw = (dmg / U) * w[0] + (s.heal / U) * w[1] + (s.taken / U) * w[2] + s.obj * 1.2 + (W.raid ? 0 : s.kills * 8 + s.assists * 3) + s.revives * 12;
   const up = clamp((b.aliveT || 0) / Math.max(1, W.t), 0, 1);
@@ -9456,7 +9791,7 @@ function rowHtml(W, x, i) {
   // Its 급 as a badge; the spec on hover (전투력, level, 승급, 단, way, gear).
   const tip = sp ? `${T.name}, 전투력 ${sp.cp.toLocaleString()}, Lv${sp.lv}, ${sp.promo}차 승급${sp.sl ? `, 기술 ${sp.sl}단` : ''}${sp.play ? `, ${sp.play}` : ''}${sp.gear ? `, ${sp.gear}` : ''}` : '';
   const badge = sp ? `<span class="ai-tier" style="color:${T.col};font-weight:bold" title="${tip}">${T.short}</span>` : '';
-  return `<tr class="t${x.b.team}${me ? ' me' : ''}"><td>${i + 1}</td><td title="${tip}" data-who="${me ? -1 : x.b.id}" style="cursor:pointer">${x.b.title ? titleHtml(x.b.title, true) : ''}${x.b.name}${x.b.rank ? `<b style="color:${RANK_COL[x.b.rank - 1]};text-shadow:0 0 2px #000" title="${W.raid ? '공격대' : '문파'} 전투력 ${x.b.rank}위">★${x.b.rank}</b>` : ''}${x.b.leader ? ' <small>(분대장)</small>' : ''}${x.b.alt ? ' <small>(분신)</small>' : ''}</td><td>${badge}</td><td>${sp ? sp.cp.toLocaleString() : ''}</td><td>${sp ? sp.promo + '차' : ''}</td><td>${x.b.cls ? x.b.cls.name : ''}</td><td>${ROLES[x.b.role].name}</td>
+  return `<tr class="t${x.b.team}${me ? ' me' : ''}"><td>${i + 1}</td><td title="${tip}" data-who="${me ? -1 : x.b.id}" style="cursor:pointer">${x.b.title ? titleHtml(x.b.title, true) : ''}${x.b.name}${x.b.rank ? `<b style="color:${RANK_COL[x.b.rank - 1]};text-shadow:0 0 2px #000" title="${W.raid ? '공격대' : '문파'} 전투력 ${x.b.rank}위">★${x.b.rank}</b>` : ''}${x.b.leader ? ' <small>(분대장)</small>' : ''}${x.b.alt ? ' <small>(분신)</small>' : ''}</td><td>${badge}</td><td>${sp ? sp.cp.toLocaleString() : ''}</td><td>${sp ? sp.promo + '차' : ''}</td><td>${x.b.cls ? x.b.cls.name : ''}</td><td>${ROLES[x.b.role].name}${me && !W.raid ? `, ${UNITS[W.unit || 'main'].name}` : ''}</td>
     <td>${x.score}</td><td>${A.shownNum(s.dmg)}</td><td>${A.shownNum(s.heal)}</td><td>${A.shownNum(s.taken)}</td><td>${Math.round(s.obj)}</td><td>${Math.round(s.kills)}/${s.deaths}/${Math.round(s.assists)}</td><td>${s.revives}</td></tr>`;
 }
 function tables(W, rows) {
@@ -9541,7 +9876,7 @@ function showResult(W) {
     <div class="wr-stage" style="${hud('ui_light02') ? `background-image:url(${hud('ui_light02')})` : ''}">
       <img class="wr-hero" src="${heroShot(G) || A.heroPicture(G.cls)}" alt="">
       ${art ? `<img class="wr-flag${artName.startsWith('ui_img_rank') ? ' rank' : ''}" src="${hud(artName)}" alt="">` : ''}</div>
-    <div class="wr-sub">${W.def.name}: ${W.def.title}<br>${r.why}<br>${r.place ? `우리 문파 <b>${r.place}위</b> (${W.rank.map((t, i) => `${i + 1}위 ${W.teams[t].name}`).join(', ')})</div><div class="wr-sub wr-score">${grandResultLine(W)}</div><div class="wr-sub">` : ''}${W.hero.title ? `${titleHtml(W.hero.title, true)} ` : ''}내 기여: ${W.raid ? '공격대' : '문파'} ${r.rank}위, ${ROLES[W.role].name}, 등급 <b class="wr-tier">${r.tier}</b> <small>(${W.raid ? '같은 역할' : '문파'} 중간의 ×${r.tierK.toFixed(2)}${W.afkT > 1 ? `, 자리비움 ${Math.round(W.afkT)}초` : ''})</small></div>
+    <div class="wr-sub">${W.def.name}: ${W.def.title}<br>${r.why}<br>${r.place ? `우리 문파 <b>${r.place}위</b> (${W.rank.map((t, i) => `${i + 1}위 ${W.teams[t].name}`).join(', ')})</div><div class="wr-sub wr-score">${grandResultLine(W)}</div><div class="wr-sub">` : ''}${W.hero.title ? `${titleHtml(W.hero.title, true)} ` : ''}내 기여: ${W.raid ? '공격대' : '문파'} ${r.rank}위, ${W.raid ? ROLES[W.role].name : UNITS[W.unit || 'main'].name}, 등급 <b class="wr-tier">${r.tier}</b> <small>(${W.raid ? '같은 역할' : '문파'} 중간의 ×${r.tierK.toFixed(2)}${W.afkT > 1 ? `, 자리비움 ${Math.round(W.afkT)}초` : ''})</small></div>
     ${W.raid ? raidExtraHtml(W, r) : ''}
     ${W.raid && r.tasks && r.tasks.n ? `<div class="wr-sub">역할 임무 <b>${r.tasks.ok}/${r.tasks.n}</b> 성공${(W.tasks.log || []).length ? ` <small>(${W.tasks.log.map(([k, ok]) => `${RAID_TASK_DEF[k].name} ${ok ? '○' : '×'}`).join(', ')})</small>` : ''}</div>` : ''}
     ${!W.raid && W.cmds && W.cmds.log.length ? `<div class="wr-sub">지휘 선택 <b>${W.cmds.log.length}번</b> <small>(${W.cmds.log.map(c => `${cmdTable(W)[c.kind].name} ${c.gain >= 0 ? '+' : ''}${c.gain}`).join(', ')})</small></div>` : ''}
@@ -9771,7 +10106,7 @@ function warState() {
       share: W.bossDmg.map(x => Math.round(x / all * 1000) / 10), boss: b ? { hp: Math.round(hpk(b) * 1000) / 10, phase: G.phase, enraged: !!G.enraged } : null,
       bossDead: !!W.bossDead, fled: !!W.bossFled, killT: W.killT, last: W.lastTeam, seals: W.seals.map(s => s.owner), rank: W.rank, comeback: W.comeback.slice(),
       alive: W.alive ? W.alive.map(a => a.length) : null, mobs: W.mobs ? W.mobs.length : 0, kills: W.teams.map(t => t.kills), dead: W.bodies.filter(x => x.dead).length,
-      hero: { ...W.hero.stats, role: W.role, dead: G.dead, afk: W.afkT || 0 }, aggro: G.aggro ? (G.aggro === G.player ? 'hero' : G.aggro.team + ':' + G.aggro.role) : null,
+      hero: { ...W.hero.stats, role: W.role, unit: W.unit, dead: G.dead, afk: W.afkT || 0 }, aggro: G.aggro ? (G.aggro === G.player ? 'hero' : G.aggro.team + ':' + G.aggro.role) : null,
       orders: W.teams.map(t => t.squads.map(q => q.order && (q.order.kind + (q.order.team !== undefined ? q.order.team : '')))),
       result: W.result && { tier: W.result.tier, k: W.result.tierK, rank: W.result.rank, place: W.result.place, rewards: W.result.rewards },
       bodies: W.bodies.length, diag: W.diag, stat: W.stat, sup: W.sup, week: W.week, rush: rushState(W),
@@ -9796,7 +10131,7 @@ function warState() {
     return {
       id: W.def.id, mode: 'grand', t: W.t, gt: G.t, left: W.left, over: W.over, win: W.win, why: W.why, role: W.role, grand: grandStateOf(W),
       alive: W.alive ? W.alive.map(a => a.length) : null, kills: W.teams.map(t => t.kills), dead: W.bodies.filter(x => x.dead).length, rush: rushState(W),
-      hero: { ...W.hero.stats, role: W.role, dead: G.dead, afk: W.afkT || 0 }, orders: W.teams.map(t => t.squads.map(q => q.order && q.order.kind)),
+      hero: { ...W.hero.stats, role: W.role, unit: W.unit, dead: G.dead, afk: W.afkT || 0 }, orders: W.teams.map(t => t.squads.map(q => q.order && q.order.kind)),
       result: W.result && { tier: W.result.tier, k: W.result.tierK, rank: W.result.rank, place: W.result.place, mats: W.result.mats, gold: W.result.gold, seals: W.result.seals, league: W.result.league && W.result.league.delta },
       bodies: W.bodies.length, diag: W.diag, sup: W.sup, foeK: W.foeK, hlvl: G.player.lvl,
     };
@@ -9806,7 +10141,7 @@ function warState() {
     flags: W.flags && W.flags.map(f => f.owner), cart: W.cart && { i: W.cart.i, best: W.cart.best.slice(), len: W.path.length, attacker: W.attacker },
     gate: W.gate && { hp: Math.round(W.gate.hp / W.gate.maxHp * 100), down: W.gateDown },
     cmd: W.teams.map(t => Math.round(hpk(t.cmd) * 100)), alive: W.alive ? W.alive.map(a => a.length) : null,
-    kills: W.teams.map(t => t.kills), hero: { ...W.hero.stats, role: W.role, dead: G.dead, afk: W.afkT || 0 }, result: W.result && { tier: W.result.tier, mats: W.result.mats, gold: W.result.gold, rank: W.result.rank },
+    kills: W.teams.map(t => t.kills), hero: { ...W.hero.stats, role: W.role, unit: W.unit, dead: G.dead, afk: W.afkT || 0 }, result: W.result && { tier: W.result.tier, mats: W.result.mats, gold: W.result.gold, rank: W.result.rank },
     bodies: W.bodies.length, dead: W.bodies.filter(b => b.dead).length, diag: W.diag, sup: W.sup, hlvl: G.player.lvl, startLvl: W.startLvl, tier: W.tier, foeK: W.foeK,
     cmds: W.cmds ? { log: W.cmds.log, cur: W.cmds.cur && W.cmds.cur.kind, ask: !!W.cmds.ask } : null, rush: rushState(W),
   };
@@ -11315,7 +11650,7 @@ async function startJaeng(cls, role, opts = {}) {
     ...raid, raid: false, jaeng: true, id: 'jaeng_' + raid.id, raidId: raid.id, name: `쟁: ${bossName}`, war: def, terrain: 'war',
     music: def.music || 'raid_' + raid.id, intro: `${def.name}에 ${bossName}${particle(bossName, '이')} 봉인되어 있다. 세 문파가 보스를 두고 다툰다.`, pages: raid.pages || [],
   };
-  pendingWar = { def, role: ROLES[role] ? role : 'dps', side: 'atk', idle: !!opts.idle, looks: sessionLooks, jaeng: { wk, raid, practice: !!opts.practice, aiOnly: !!opts.aiOnly } };
+  pendingWar = { def, role: classRole(cls), unit: toUnit(role), side: 'atk', idle: !!opts.idle, looks: sessionLooks, jaeng: { wk, raid, practice: !!opts.practice, aiOnly: !!opts.aiOnly } };
   A.startRun(cls, stage);
   return true;
 }
@@ -11327,7 +11662,7 @@ function jaengSetup() {
   const mp = fieldOf(def);
   const W = G.war = newWar(mp, {
     def: { ...def, name: '쟁', title: G.stage.name.replace('쟁: ', '') + ' 쟁탈전', time: JAENG.time },
-    mode: 'bosspk', jaeng: true, teamIds: [0, 1, 2], role, side: 'atk', left: JAENG.time,
+    mode: 'bosspk', jaeng: true, teamIds: [0, 1, 2], role, unit: pendingWar.unit || 'main', side: 'atk', left: JAENG.time,
     score: [0, 0, 0], pts: [0, 1, 2].map(() => ({ boss: 0, last: 0, cut: 0, seal: 0, pk: 0, mob: 0, shrine: 0 })), mobKills: [0, 0, 0],
     bossDmg: [0, 0, 0], bossWin: [[], [], []], pkHeat: [[0, 0, 0], [0, 0, 0], [0, 0, 0]], comeback: [1, 1, 1], sealN: [0, 0, 0], sealUntil: 0,
     lastCmd: [0, 0, 0], cmdSaid: 0, calls: {},
@@ -11353,10 +11688,10 @@ function jaengSetup() {
   G.firstCard = false;
   A.applyBuild(start);
   const fit = (p.gyeoks || []).filter(g => gyeokRoles(g).has(role)).length;
-  W.roleK = 1 + 0.08 * Math.min(3, fit);
+  // (소속: 포지션의 체력 +35%와 피해 +15% 대신 소속의 효과. 격은 직업의 결에 맞는 것 하나당 +5%, 셋까지: 공격수는 주는 피해,
+  //  방패는 받는 피해 감소, 치유사는 회복 (unitDmgK, unitTakenK, heroRole))
+  W.roleK = 1 + 0.05 * Math.min(3, fit);
   W.fit = fit;
-  if (role === 'tank') { p.maxHp = Math.round(p.maxHp * 1.35 * W.roleK); p.hp = p.maxHp; }
-  if (role === 'dps') W.heroDmgK = 1.15 * W.roleK;
   // 전장 보정 as in a war: the field's unit is the hero's own blow; all three guilds alike.
   W.U = (6 + 1.2 * p.lvl) * Math.sqrt(Math.max(1, p.gearPower || 1));
   W.Uh = W.U;
@@ -11401,7 +11736,7 @@ function jaengSetup() {
   W.hero.squad = W.squads[1];
   // The boss's life and a kill's points by the crowd's size (35 fighters and the hero at the design's).
   W.crowdK = (W.bodies.length + 1) / 36;
-  const pocket = (role === 'dps' || role === 'support') && W.squads[1].members.find(m => m.role === 'healer');
+  const pocket = role !== 'healer' && W.squads[1].members.find(m => m.role === 'healer');
   if (pocket) pocket.pocket = true;
   applyPersonas(W);
   for (const b of W.bodies) {
@@ -11413,9 +11748,9 @@ function jaengSetup() {
   jaengLists(W);
   for (const t of [0, 1, 2]) jaengPlan(W, t, true);
   endgameSetup(W);
-  A.say(`[쟁] ${W.teams[0].name}, ${W.teams[1].name}, ${W.teams[2].name} 문파, ${G.stage.name}. ${clockWords(JAENG.bossAt)} 뒤 봉인이 풀립니다. 역할: ${ROLES[role].name}`, 'sys');
+  A.say(`[쟁] ${W.teams[0].name}, ${W.teams[1].name}, ${W.teams[2].name} 문파, ${G.stage.name}. ${clockWords(JAENG.bossAt)} 뒤 봉인이 풀립니다. 소속: ${UNITS[W.unit].name}`, 'sys');
   if (W.practice) A.say('이번 주 보상 횟수를 모두 썼습니다. 연습전(보상 없음)', 'warn');
-  if (fit) A.say(`역할에 맞는 격 ${fit}개: ${ROLES[role].name} 효과 +${Math.round((W.roleK - 1) * 100)}%`, 'sys');
+  if (fit) A.say(fitLine(W, fit), 'sys');
   if (pocket) A.say(`${pocket.name}(${pocket.cls.name})${particle(pocket.name, '이')} 나를 맡아 치유합니다`, 'sys');
   // (연출 전수 점검 2026-12-13: 이 띠가 먹물 3, 2, 1 숫자 위에 겹쳐 떴다 — 숫자가 끝나고 「시작」이 걷힌 뒤에. later는 판의 시계라 셈 동안 멈춰 있다)
   A.later(1.1, () => { if (A.G() && A.G().war === W && !W.over) A.banner(`쟁: ${G.stage.name.replace('쟁: ', '')}`); });
@@ -11773,7 +12108,7 @@ function jaengTick(W, dt) {
   // turns it twice as fast.
   if (W.jphase !== 'gather') for (const s of W.seals) {
     const n = W.teamIds.map(() => 0);
-    for (const t of W.teamIds) for (const b of W.alive[t]) if (hypot(b.tx - s.x, b.ty - s.y) <= 2.2) n[t] += (b.hero ? W.role : b.role) === 'support' ? 2 : 1;
+    for (const t of W.teamIds) for (const b of W.alive[t]) if (hypot(b.tx - s.x, b.ty - s.y) <= 2.2) n[t] += (b.hero ? W.unit === 'take' : b.role === 'support') ? 2 : 1;
     const here = W.teamIds.filter(t => n[t] > 0);
     s.contest = here.length > 1;
     if (here.length !== 1) continue;
@@ -11999,7 +12334,7 @@ function jshrineTick(W, dt) {
   if (!here.length) { s.prog *= Math.max(0, 1 - dt * 0.5); return; }
   const t = here[0];
   if (s.capT !== t) { s.prog -= dt * 0.5; if (s.prog <= 0) { s.prog = 0; s.capT = t; } return; }
-  const heroK = t === 0 && heroIn(W, s.x, s.y, JSHRINE.r) ? (W.role === 'support' ? 1.8 : 1.4) : 1;
+  const heroK = t === 0 && heroIn(W, s.x, s.y, JSHRINE.r) ? (W.unit === 'take' ? 1.8 : 1.4) : 1;
   s.prog += dt / JSHRINE.take * (1 + 0.15 * Math.min(4, n[t] - 1)) * heroK * (1 + gk(W, 'banner', t));
   if (s.prog >= 1) jshrineTaken(W, t);
 }
@@ -12673,7 +13008,7 @@ function showJaengResult(W) {
     <div class="wr-stage" style="${hud('ui_light02') ? `background-image:url(${hud('ui_light02')})` : ''}">
       <img class="wr-hero" src="${heroShot(G) || A.heroPicture(G.cls)}" alt="">
       ${(jArt => (jArt && hud(jArt) ? `<img class="wr-flag${jArt.startsWith('ui_img_rank') ? ' rank' : ''}" src="${hud(jArt)}" alt="">` : ''))(resultArt(won, r.place + 1))}</div>
-    <div class="wr-sub">${W.def.title}<br>${r.why}<br>${W.hero.title ? `${titleHtml(W.hero.title, true)} ` : ''}내 기여: 문파 ${r.rank}위, ${ROLES[W.role].name}, 등급 <b class="wr-tier">${r.tier}</b> <small>(문파 중간의 ×${r.tierK.toFixed(2)}${W.afkT > 1 ? `, 자리비움 ${Math.round(W.afkT)}초` : ''})</small></div>
+    <div class="wr-sub">${W.def.title}<br>${r.why}<br>${W.hero.title ? `${titleHtml(W.hero.title, true)} ` : ''}내 기여: 문파 ${r.rank}위, ${UNITS[W.unit || 'main'].name}, 등급 <b class="wr-tier">${r.tier}</b> <small>(문파 중간의 ×${r.tierK.toFixed(2)}${W.afkT > 1 ? `, 자리비움 ${Math.round(W.afkT)}초` : ''})</small></div>
     <table class="jr-guilds"><tr><th>순위</th><th>문파</th><th>점수</th><th>보스 몫</th><th>보스</th><th>막타</th><th>봉인</th><th>대인</th><th>끊기</th><th>부하</th></tr>${rows}</table>
     ${momentsHtml(W)}${leagueHtml(r.league)}
     ${medals}
@@ -12803,7 +13138,7 @@ function grandSetup() {
   const M = A.M(), mp = M.ywar[def.map || def.id];
   const ids = [0, 1, 2, 3];
   const W = G.war = newWar(mp, {
-    def, mode: 'grand', grand: true, teamIds: ids, role, side: 'atk', left: def.time, score: [0, 0, 0, 0],
+    def, mode: 'grand', grand: true, teamIds: ids, role, unit: pendingWar.unit || 'main', side: 'atk', left: def.time, score: [0, 0, 0, 0],
     gphase: 'post', holdT: [0, 0, 0, 0], holdBest: [0, 0, 0, 0], overtime: 0, portal: null,
     stat: { gates: [], picks: [], drops: [], offers: [], steals: [], posts: [], ploys: [], ployBreaks: [], duels: [], tickets: [], returns: 0, carrierKills: [0, 0, 0, 0], heroCarry: 0, heroPicks: 0, heroOffers: 0, focus: 0, peel: 0, dives: 0, vulture: 0 },
     diag: warDiag({ friendly: 0, orders: {} }),
@@ -12822,10 +13157,10 @@ function grandSetup() {
   G.firstCard = false;
   A.applyBuild(start);
   const fit = (p.gyeoks || []).filter(g => gyeokRoles(g).has(role)).length;
-  W.roleK = 1 + 0.08 * Math.min(3, fit);
+  // (소속: 포지션의 체력 +35%와 피해 +15% 대신 소속의 효과. 격은 직업의 결에 맞는 것 하나당 +5%, 셋까지: 공격수는 주는 피해,
+  //  방패는 받는 피해 감소, 치유사는 회복 (unitDmgK, unitTakenK, heroRole))
+  W.roleK = 1 + 0.05 * Math.min(3, fit);
   W.fit = fit;
-  if (role === 'tank') { p.maxHp = Math.round(p.maxHp * 1.35 * W.roleK); p.hp = p.maxHp; }
-  if (role === 'dps') W.heroDmgK = 1.15 * W.roleK;
   W.U = (6 + 1.2 * p.lvl) * Math.sqrt(Math.max(1, p.gearPower || 1));
   W.refHp = W.U * 22;
   W.tier = A.promo ? A.promo(G.cls.id) : 0;
@@ -12915,9 +13250,9 @@ function grandSetup() {
   for (const t of ids) grandPlan(W, t, true);
   endgameSetup(W);
   const T0 = W.teams[0];
-  A.say(`[${def.name}] ${W.teams.map(t => `${t.name}(${JANGAN.campName[t.camp]})`).join(', ')}. 우리는 ${JANGAN.campName[T0.camp]} 밖 진영. 역할: ${ROLES[role].name}`, 'sys');
+  A.say(`[${def.name}] ${W.teams.map(t => `${t.name}(${JANGAN.campName[t.camp]})`).join(', ')}. 우리는 ${JANGAN.campName[T0.camp]} 밖 진영. 소속: ${UNITS[W.unit].name}`, 'sys');
   A.say(`[장안성] 보급지 잇기, 다리 봉인석 파쇄, 내궁 옥좌 수호. 문파장은 모두의 표적, 쓰러뜨리면 +${JANGAN.bossPts}점.`, 'sys');
-  if (fit) A.say(`역할에 맞는 격 ${fit}개: ${ROLES[role].name} 효과 +${Math.round((W.roleK - 1) * 100)}%`, 'sys');
+  if (fit) A.say(fitLine(W, fit), 'sys');
   A.later(1.1, () => { if (A.G() && A.G().war === W && !W.over) A.banner(`${def.name}: ${JANGAN.campName[T0.camp]}에서`); });
   openTalk(W);
   const btn = document.getElementById('war-sb-btn');
@@ -12966,7 +13301,7 @@ function postTick(W, dt) {
     if (q.progTeam !== t) { q.progTeam = t; q.prog = 0; }
     // (more of the guild in the ring, quicker, twice at most; a cut-off post falls quicker; the hero's 청룡 각인)
     const heroOn = t === 0 && heroIn(W, q.x, q.y, JANGAN.capR);
-    q.prog += dt / JANGAN.capSec * Math.min(2, 1 + 0.25 * (n[t] - 1)) * (q.owner >= 0 && !q.link ? 1.5 : 1) * (q.owner >= 0 ? 0.6 : 1) * (heroOn ? 1 + perk('capSpeed') : 1);
+    q.prog += dt / JANGAN.capSec * Math.min(2, 1 + 0.25 * (n[t] - 1 + (heroOn && W.unit === 'take' ? 1 : 0))) * (q.owner >= 0 && !q.link ? 1.5 : 1) * (q.owner >= 0 ? 0.6 : 1) * (heroOn ? 1 + perk('capSpeed') : 1);
     if (q.prog >= 1) postTake(W, q, t, heroOn);
   }
 }
@@ -14534,7 +14869,7 @@ function drawBody(b) {
   // 분대 전술 over its leader (ours always; another's 매복 only once it springs).
   if (b.leader && b.squad && !W.raid && !b.carry) {
     const tg = sqTag(b.squad);
-    if (tg && (b.team === 0 || (tg !== SQ_TAC.ambush && !b.squad.job))) {
+    if (tg && (b.team === 0 || (tg !== SQ_TAC.ambush && !tg.role))) {
       const q = b.squad;
       if (q.tagFor !== tg || q.tagName !== q.name) { q.tagFor = tg; q.tagName = q.name; q.tagText = `${q.name}: ${tg.name}`; }
       drawLabel(q.tagText, b.x, b.y - top - 18 - lift, tg.col);
@@ -15475,6 +15810,19 @@ function drawWarMinimap(G, W, ctx) {
   ctx.strokeStyle = 'rgba(255,255,255,0.7)';
   ctx.strokeRect(T.X(cx0), T.Y(cy0), VW * T.k, VH * T.k);
   if (!G.dead && (Math.floor(performance.now() / 400) % 2 === 0 || T.v.mode === 'big')) dot(p.tx, p.ty, '#fff', 4 * d);
+  // (소속의 안내: 그 색의 고리. 수비조 알림: 퍼지는 고리 3초)
+  const gd = guideAt(W);
+  if (gd && !G.dead) {
+    ctx.strokeStyle = ROLE_TAG[gd.unit].col;
+    ctx.lineWidth = 1.5 * d;
+    ctx.beginPath(); ctx.arc(X(gd.x), Y(gd.y), (4 + Math.sin(performance.now() / 200)) * d, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (W.ping && G.t - W.ping.t < 3) {
+    const k = (G.t - W.ping.t) % 1;
+    ctx.strokeStyle = `rgba(255,90,70,${1 - k})`;
+    ctx.lineWidth = 2 * d;
+    ctx.beginPath(); ctx.arc(X(W.ping.x), Y(W.ping.y), (3 + 9 * k) * d, 0, Math.PI * 2); ctx.stroke();
+  }
   ctx.restore();
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -15608,7 +15956,20 @@ function hud() {
   if (W.hudBox) W.hudBox.cmdbar = [0, by - 2 * u, cw, bh + 4 * u];
   }
   // The squad's order: an arrow at the screen's edge toward it when off screen.
-  const sq = W.hero.squad, o0 = sq && sq.order, o = o0 && W.portal ? portalWay(W, o0) : o0;
+  // (소속: 본대가 아니면 소속의 안내 (unitTick, W.guide)로, 그 색과 이름으로. 아래에 한 줄)
+  const gd = guideAt(W), sq = W.hero.squad, o0 = gd || (sq && sq.order), o = o0 && W.portal ? portalWay(W, o0) : o0;
+  const gcol = gd ? ROLE_TAG[gd.unit].col : '#ffd040';
+  if (gd && !G.dead) {
+    const t = `${UNITS[gd.unit].name}: ${gd.text}, ${Math.round(hypot(gd.x - G.player.tx, gd.y - G.player.ty))}칸`, y = ch - 16 * u; // (진영대장 띠 바로 위: 가운데의 처치 띠와 겹치지 않게)
+    ctx.font = `bold ${Math.round(10 * u)}px G11`;
+    ctx.textAlign = 'center';
+    const tw = ctx.measureText(t).width;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(cw / 2 - tw / 2 - 6 * u, y - 11 * u, tw + 12 * u, 15 * u);
+    ctx.fillStyle = gcol;
+    ctx.fillRect(cw / 2 - tw / 2 - 6 * u, y - 11 * u, 2 * u, 15 * u);
+    hudText(t, cw / 2, y, gcol);
+  }
   if (o && !G.dead) {
     const p = G.player, ox = o.x * TILE + TILE / 2 - p.x, oy = o.y * TILE + TILE / 2 - p.y;
     const Z = A.Z();
@@ -15617,7 +15978,7 @@ function hud() {
       const ax = cw / 2 + Math.cos(ang) * r, ay = ch / 2 + Math.sin(ang) * r * 0.8;
       ctx.translate(ax, ay);
       ctx.rotate(ang);
-      ctx.fillStyle = 'rgba(255,208,64,0.85)';
+      ctx.fillStyle = gd ? gcol : 'rgba(255,208,64,0.85)';
       ctx.beginPath();
       ctx.moveTo(10 * u, 0);
       ctx.lineTo(-6 * u, -7 * u);
@@ -15625,7 +15986,7 @@ function hud() {
       ctx.fill();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.font = `${Math.round(9 * u)}px G9`;
-      hudText(o.via ? o.via : `목표`, ax, ay - 10 * u, '#ffd040');
+      hudText(o.via ? o.via : gd ? UNITS[gd.unit].name : `목표`, ax, ay - 10 * u, gcol);
     }
   }
   // (UI 점검 2026-11-28: a middle line that would run under the minimap at the left moves right of it — the minimap is
@@ -15910,7 +16271,7 @@ function shrineTick(W, dt) {
   if (who < 0) { s.prog *= Math.max(0, 1 - dt * 0.5); return; }
   const n = who === 0 ? n0 : n1;
   // The hero's own hand on it counts most (its 책사 more): the gift is the hero's to go and take.
-  const heroK = who === 0 && heroIn(W, s.x, s.y, SHRINE.r) ? (W.role === 'support' ? 1.8 : 1.4) : 1;
+  const heroK = who === 0 && heroIn(W, s.x, s.y, SHRINE.r) ? (W.unit === 'take' ? 1.8 : 1.4) : 1;
   const sgn = who === 0 ? -1 : 1;
   if (Math.sign(s.prog) === -sgn) s.prog = 0;
   const was = Math.abs(s.prog);
@@ -16198,7 +16559,7 @@ function leagueClaim() {
 /** What the guide reads of this war. */
 function guideInfo(W) {
   const atk = W.mode === 'siege' || W.mode === 'siege2' ? W.attacker === 0 : W.mode === 'escort' ? W.attacker === 0 : true;
-  return { id: W.grand ? 'jangan' : W.def.id, mode: W.mode, role: W.role, atk };
+  return { id: W.grand ? 'jangan' : W.def.id, mode: W.mode, role: heroUnitJob(W) || 'main', atk };
 }
 /** On a war's start: what this hero has not seen yet, to be opened over the first HUD drawn. */
 function guideReady(W) {

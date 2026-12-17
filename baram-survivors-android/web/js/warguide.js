@@ -2,12 +2,12 @@
 // through a war. The screen goes dark but for what the step is about (a HUD gauge, the minimap, a key, the objective on the
 // field, the hero), a short box beside it; a tap goes on, 건너뛰기 ends it. The war waits while it is open (war.js War.hold).
 //
-// It is all tables: what each war is (GUIDE_MODES, by the war's id in war.js WARS), what each role does (GUIDE_ROLES, by
-// war.js ROLES) and what a role does in that war (GUIDE_MODE_ROLE), and the steps every war shares (GUIDE_COMMON). war.js
+// It is all tables: what each war is (GUIDE_MODES, by the war's id in war.js WARS), what each 소속 does (GUIDE_ROLES, by
+// war.js UNITS) and what a 소속 does in that war (GUIDE_MODE_ROLE), and the steps every war shares (GUIDE_COMMON). war.js
 // says where each target is on the screen (guideTargets): this file only draws and steps.
 //
 // A step: { t: title, x: text or (info) => text, at: target or [targets] or (info) => target, when: (info) => bool }.
-// info: { id, mode, role, atk }; atk: our side attacks (현무전 공성, 주작전's first half), else defends.
+// info: { id, mode, role (the 소속: main, take, guard, raid), atk }; atk: our side attacks (현무전 공성, 주작전's first half), else defends.
 // Targets (war.js guideTargets): 'hud:bars' 'hud:ours' 'hud:theirs' 'hud:timer' 'hud:line' 'hud:cmdbar' 'hud:minimap',
 // a DOM key '#war-tac' …, '#a||#b' (the first shown now), 'hero', and the field's own { obj: 'flag' | 'cmd' | 'cart' | 'road' |
 // 'gate' | 'postern' | 'scout' | 'shrine' | 'spawn' | 'ggate' | 'relicSpot' | 'carrier' | 'altar', i, team, near } (the camera
@@ -62,51 +62,48 @@ export const GUIDE_BASIC = [
 // (kept for the 가이드 보기 key: every step of a war at once, GUIDE_BASIC with them)
 export const GUIDE_COMMON = GUIDE_BASIC;
 
-/** Each role, wherever it fights: one line (shown only with 가이드 보기; a war's start shows the role in that war). */
+/** Each 소속, wherever it fights: one line (shown only with 가이드 보기; a war's start shows the 소속 in that war).
+ *  (2026-12-17 소속: 포지션 대신 영웅이 이끄는 분대. 싸움의 결은 직업에서) */
 export const GUIDE_ROLES = {
-  tank: [{ t: '역할: 방패', x: '체력과 방어가 높고 6초마다 곁의 적을 도발합니다. 앞줄에서 막으세요.', at: 'hero' }],
-  healer: [{ t: '역할: 치유사', x: '가장 위태로운 아군을 살리고, 쓰러진 아군 위에 서면 일으킵니다.', at: 'hero' }],
-  dps: [{ t: '역할: 공격수', x: '적 치유사와 책사부터. 집중으로 찍으면 주변 아군이 함께 칩니다.', at: 'hero' }],
-  support: [{ t: '역할: 책사', x: '점령이 두 배 빠릅니다. 목표 위에 서 있는 시간이 기여입니다.', at: 'hero' }],
+  main: [{ t: '소속: 본대', x: '문파 본대와 정면으로 밉니다. 집중과 총공격이 가장 셉니다.', at: 'hero' }],
+  take: [{ t: '소속: 점령조', x: '내 분대를 이끌고 빈 거점을 돕니다. 화면 아래 안내가 다음 거점입니다.', at: 'hero' }],
+  guard: [{ t: '소속: 수비조', x: '우리 거점과 대장 곁에서 강합니다. 공격받으면 띠와 미니맵 고리로 알립니다.', at: 'hero' }],
+  raid: [{ t: '소속: 유격조', x: '발이 빠릅니다. 안내를 따라 외톨이, 운반자, 치유사를 끊으세요.', at: 'hero' }],
 };
 
-/** A role in a war: one short step, the first time that role fights that war. */
+/** A 소속 in a war: one short step, the first time that 소속 fights that war. */
 export const GUIDE_MODE_ROLE = {
   cheong: {
-    tank: { t: '청룡전의 방패', x: '거점 원 안에서 쓰러지지 않고 버티세요.', at: { obj: 'flag', i: 4 } },
-    healer: { t: '청룡전의 치유사', x: '원 안의 방패 뒤, 원 가장자리에 서세요.', at: { obj: 'flag', i: 4 } },
-    dps: { t: '청룡전의 공격수', x: '원 안의 적부터 지우세요.', at: { obj: 'flag', i: 4 } },
-    support: { t: '청룡전의 책사', x: '원 안의 책사는 둘 몫입니다. 끊긴 적 거점부터 노리세요.', at: { obj: 'flag', i: 4 } },
+    main: { t: '청룡전의 본대', x: '계획한 거점으로 함께 밀고, 원 안의 적부터 지우세요.', at: { obj: 'flag', i: 4 } },
+    take: { t: '청룡전의 점령조', x: '원 안의 점령조는 둘 몫입니다. 비었거나 끊긴 거점부터.', at: { obj: 'flag', i: 4 } },
+    guard: { t: '청룡전의 수비조', x: '우리 거점을 돌며 지키다, 알림이 뜨면 그리로.', at: { obj: 'flag', i: 4 } },
+    raid: { t: '청룡전의 유격조', x: '거점 사이를 오가는 외톨이를 끊어 수를 줄이세요.', at: 'hud:bars' },
   },
   baekho: {
-    tank: { t: '백호전의 방패', x: '드러난 적 대장에게 가는 길을 앞장서 여세요.', at: { obj: 'beacon' } },
-    healer: { t: '백호전의 치유사', x: '처치 하나가 1점입니다. 덜 쓰러지게, 빨리 일으키세요.', at: 'hud:bars' },
-    dps: { t: '백호전의 공격수', x: '호위 둘을 쓰러뜨리면 적 대장이 자리를 옮긴다. 옮길 때를 노리세요.', at: { obj: 'beacon' } },
-    support: { t: '백호전의 책사', x: '봉화대를 먼저 잡아 적 대장을 드러내세요.', at: { obj: 'beacon' } },
+    main: { t: '백호전의 본대', x: '드러난 적 대장에게 가는 길을 앞장서 여세요.', at: { obj: 'beacon' } },
+    guard: { t: '백호전의 수비조', x: '우리 대장 곁에서 강합니다. 대장이 쓰러지면 점수가 날아갑니다.', at: 'hud:bars' },
+    raid: { t: '백호전의 유격조', x: '숨은 적 대장을 더 멀리서 찾고, 곁의 은신을 드러냅니다.', at: { obj: 'beacon' } },
   },
   nanjeon: {
-    tank: { t: '난투의 방패', x: '신단의 계단 입구를 막고 버티세요.', at: { obj: 'shrine', i: 0 } },
-    healer: { t: '난투의 치유사', x: '쓰러진 아군을 빨리 일으키는 것이 점수입니다.', at: 'hud:bars' },
-    dps: { t: '난투의 공격수', x: '적 치유사를 먼저 끊으세요.', at: 'hud:bars' },
-    support: { t: '난투의 책사', x: '신단 원 안에 서 있는 시간이 기여입니다.', at: { obj: 'shrine', i: 0 } },
+    main: { t: '난투의 본대', x: '신단으로 함께 몰려가 적 치유사부터.', at: { obj: 'shrine', i: 0 } },
+    guard: { t: '난투의 수비조', x: '우리 대장 곁을 지키고, 신단 계단 입구를 막으세요.', at: { obj: 'shrine', i: 0 } },
+    raid: { t: '난투의 유격조', x: '좁아지는 원 밖의 외톨이를 끊으세요.', at: 'hud:bars' },
   },
   jujak: {
-    tank: { t: '주작전의 방패', x: '수레 원 안에서 쓰러지지 마세요.', at: { obj: 'cart' } },
-    healer: { t: '주작전의 치유사', x: '원 안의 우리 수가 곧 수레의 속도입니다.', at: { obj: 'cart' } },
-    dps: { t: '주작전의 공격수', x: '수레 원 안의 상대부터 지우세요.', at: { obj: 'cart' } },
-    support: { t: '주작전의 책사', x: '보급을 수레까지 나르세요. 들어도 느려지지 않습니다.', at: { obj: 'cart' } },
+    main: { t: '주작전의 본대', x: '수레 원 안의 상대부터 지우세요.', at: { obj: 'cart' } },
+    guard: { t: '주작전의 수비조', x: '우리 수레 곁에서 강합니다. 수레를 미는 차례에 붙어 있으세요.', at: { obj: 'cart' } },
+    raid: { t: '주작전의 유격조', x: '보급 나르는 적과 뒤처진 적을 끊으세요.', at: { obj: 'cart' } },
   },
   hyeonmu: {
-    tank: { t: '현무전의 방패', at: { obj: 'm2obj' }, x: i => (i.atk ? '목표 앞에서 나온 적을 붙잡으세요.' : '문 안에서 맨 앞에 서세요.') },
-    healer: { t: '현무전의 치유사', at: { obj: 'm2obj' }, x: i => (i.atk ? '목표를 치는 아군 뒤에 서세요.' : '막는 아군 뒤에 서세요.') },
-    dps: { t: '현무전의 공격수', at: { obj: 'm2obj' }, x: i => (i.atk ? '목표를 먼저 치고, 막는 적을 지우세요.' : '목표에 붙은 적부터 지우세요.') },
-    support: { t: '현무전의 책사', at: { obj: 'm2obj' }, x: i => (i.atk ? '보급을 목표 앞까지 나르세요.' : '목표 곁에 서서 수를 채우세요.') },
+    main: { t: '현무전의 본대', at: { obj: 'm2obj' }, x: i => (i.atk ? '목표를 먼저 치고, 막는 적을 지우세요.' : '목표에 붙은 적부터 지우세요.') },
+    guard: { t: '현무전의 수비조', at: { obj: 'm2obj' }, x: i => (i.atk ? '우리 대장 곁을 지키세요.' : '문 안, 우리 대장 곁에서 버티세요.') },
+    raid: { t: '현무전의 유격조', at: { obj: 'm2obj' }, x: () => '빠른 발로 돌아가 떨어진 적과 치유사를 끊으세요.' },
   },
   jangan: {
-    tank: { t: '장안성의 방패', x: '보급지 원 안에서 버티고, 옥좌에서는 맨 앞에.', at: { obj: 'relicSpot' } },
-    healer: { t: '장안성의 치유사', x: '문파장과 여의주 든 사람 곁에서.', at: { obj: 'relicSpot' } },
-    dps: { t: '장안성의 공격수', x: '봉인석과 적 책략 시전자를 먼저.', at: { obj: 'relicSpot' } },
-    support: { t: '장안성의 책사', x: '원 안에 오래 서서 수를 채운다.', at: { obj: 'relicSpot' } },
+    main: { t: '장안성의 본대', x: '문파 본대와 보급지, 옥좌로. 봉인석과 적 책략 시전자를 먼저.', at: { obj: 'relicSpot' } },
+    take: { t: '장안성의 점령조', x: '원 안의 점령조는 둘 몫입니다. 빈 보급지를 도세요.', at: { obj: 'relicSpot' } },
+    guard: { t: '장안성의 수비조', x: '우리 보급지 곁에서 강합니다. 알림이 뜨면 그리로.', at: { obj: 'relicSpot' } },
+    raid: { t: '장안성의 유격조', x: '여의주 든 적과 떨어진 적을 끊으세요.', at: { obj: 'relicSpot' } },
   },
 };
 
