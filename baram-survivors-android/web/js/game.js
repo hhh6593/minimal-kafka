@@ -14546,7 +14546,7 @@ function castNow(skill, st) {
     const dx = end.x - q.x, dy = end.y - q.y;
     // (직업별 손맛: a 궁사's arrow crisper in flight than a 도사's charm — data.js CLASS_FEEL fly)
     const fl = (projFly(pj, hypot(dx, dy)) || Math.min(0.22, 0.08 + hypot(dx, dy) / 1600)) * (SH ? 1 : clsFeel().fly || 1);
-    const rot = Math.atan2(dy, dx) + Math.PI / 2, path = projPath(pj, to ? null : e);
+    const rot = Math.atan2(dy, dx) + (def.shotRot ?? Math.PI / 2), path = projPath(pj, to ? null : e); // (shotRot: 옆을 향한 그림, 비수 sx_kunai 는 0)
     // (def.shotTiles: a thrown thing longer than a body — 무형투창's spear, 사용자 2026-11-23: 표창 같다 — drawn that
     // many tiles long, its own length, not the 1.4 of a shot)
     if (def.shotTiles) addFx(fxTiles(shotPic, def.shotTiles, 'sh'), q.x, q.y, { mv: [dx, dy, fl], rot, area: true, cap: def.shotTiles, path });
@@ -14677,11 +14677,14 @@ function castNow(skill, st) {
       // somewhere the player did not mean to go.
       // (돌진 겨냥 2026-12-04: the nearest foe in front, not too far — dashFoe —, landing on its near side — dashLand; it used
       // to land at the back of the first foe of a lane, and the hero turned round to the crowd it had passed)
-      const ahead = [dashFoe(st.range)].filter(Boolean);
+      // (암살 data.js SIDE_STYLE assassin: 바라보는 쪽이 아니라 닿는 곳의 가장 강한 몬스터, 영웅에서 본 그 등 뒤 칸으로)
+      const ahead = [def.assassin ? focusFoe(st.range) || tkNear(p.tx, p.ty, st.range).sort((a, b) => b.maxHp - a.maxHp)[0] : dashFoe(st.range)].filter(Boolean);
       // Nothing ahead: strike one beside the hero where it stands, without moving.
       const e = ahead[0] || DIRS.map(([dx, dy]) => occ.get(key(p.tx + dx, p.ty + dy))).find(b => b && b.m && !b.ally && !(b.war && b.team === SIDE) && b.hp > 0);
       if (!e) return retry(0.25);
-      const land = ahead[0] && tdist(e, p) > 1.5 ? dashLand(e) : null;
+      const behind = def.assassin && ahead[0] && [e.tx + Math.sign(e.tx - p.tx), e.ty + Math.sign(e.ty - p.ty)];
+      const land = ahead[0] && (tdist(e, p) > 1.5 || def.assassin) ? (behind && free(behind[0], behind[1]) && !holdGround(behind[0], behind[1]) && !(G.arena && !Hunt.line(p.tx, p.ty, behind[0], behind[1])) ? behind : dashLand(e)) : null;
+      const home = def.back && land ? [p.tx, p.ty] : null; // (견제 back: 벤 뒤 처음 선 칸으로)
       const bx = land ? land[0] : p.tx, by = land ? land[1] : p.ty;
       const fx0 = Math.abs(e.tx - bx) >= Math.abs(e.ty - by) ? Math.sign(e.tx - bx) || 1 : 0, fy0 = fx0 ? 0 : Math.sign(e.ty - by) || 1;
       const bx0 = p.x, by0 = p.y;
@@ -14712,6 +14715,8 @@ function castNow(skill, st) {
           if (e.hp <= 0) return;
           if (G.t >= bEnd - 0.05) bEnd = G.t + fxOn(bf, e, { flip: bflip });
           if (def.curse) e.curse = def.curse;
+          if (def.slow) e.slow = Math.max(e.slow || 0, def.slow);
+          if (def.dot) applyStatus(e, def.dot, def.dotSec || 3, def.dotK || 1);
           // Those pressed onto the same tile are cut with it.
           for (const b of bodiesAt(e.tx, e.ty) || [e]) if (b.m && !b.ally && b.hp > 0) smite(b, st.dmg * k, [fx0, fy0]);
           meleeSlash(e.tx, e.ty, fx0, fy0, i);
@@ -14722,8 +14727,11 @@ function castNow(skill, st) {
       others.forEach((o, i) => later(0.1 + i * 0.1, () => {
         if (o.hp <= 0) return;
         fxOn(bf, o, { flip: bflip });
+        if (def.slow) o.slow = Math.max(o.slow || 0, def.slow);
         for (const [dt, k] of beatsUnder(fxLife(bf) - 0.1)) later(dt, () => { if (o.hp > 0) smite(o, st.dmg * k); });
       }));
+      // 견제 (치고 빠지기): 다 벤 뒤 처음 선 칸으로 물러난다 (그 칸이 막혔으면 그 자리에)
+      if (home) later(Math.max(0.12, blows.length ? blows[blows.length - 1][0] + 0.08 : 0.2, others.length * 0.1 + 0.1), () => { if (!G.dead) tkMoveHero(home[0], home[1]); });
       break;
     }
     case 'spell': {
@@ -14752,6 +14760,10 @@ function castNow(skill, st) {
             if (def.stun) { e.stun = def.stun; cutBlast(e); }
             bindBlast(e, def);
             if (def.curse) e.curse = def.curse;
+            if (def.dot) { // (독기 data.js SIDE_STYLE: 짙은 독, 그 몸에 진영 빛의 독기가 남는다)
+              applyStatus(e, def.dot, def.dotSec || 3, def.dotK || 1);
+              if (def.fxAfter && M.fx[def.fxAfter] && fxBudget('dotFx', 3)) fxOn(def.fxAfter, e, { scale: def.afterScale || 1, tint: def.tint || null });
+            }
             if (def.drain && dealt) drainHeal(dealt * def.drain, DRAIN_CAP.skill);
           });
       };
@@ -16373,12 +16385,91 @@ function sxStepIn(p, range) {
   if (s) tkMoveHero(s[0], s[1]);
   return e;
 }
-// 만천화우의 암기 (사용자 2026-12-12 "묵마수리검의 수리검이나 표창 같은 이펙트로 여러 암기가 날아가는 느낌"): 돌며 나는 네 날 표창 (sx_phantom)과
-// 곧게 꽂히는 은빛 비수 (sx_kunai, 오른쪽을 향한 그림). (같은 날 "겹치는 상황 안 나오게": 맹독표창·묵마수리검의 그림은 그 기술들에게 돌려줌)
-const SX_ANGI = [
-  { id: 'sx_phantom', k: 0.75, o: { path: { k: 'line', h: 0, n: 1, spinV: 22, turn: false } } },
-  { id: 'sx_kunai', k: 0.9, o: { rotOff: 0 } },
-];
+// 만천화우의 암기비 (2026-12-17): 하나하나 addFx 로 올리면 수백의 그림이 G.fxs 를 채워(한도 260) 다른 기술이 그려지지 않고 폰이 무거웠다.
+// 그래서 암기는 제 목록(MANCHUN)에 숫자로만 두고, 한 장면에 한 번 훑어 그린다(drawManchun: 암기마다 변환 하나와 한 칸, WebGL 에선 한 묶음).
+// 은빛 비수(sx_kunai), 독 먹인 비수(같은 그림을 독빛으로), 돌며 나는 네 날 표창(sx_phantom). 진영 빛으로 덮지 않는다: 당가 암기의 은빛과 독빛이 제 빛깔.
+const MANCHUN_POISON = 'sepia(1) saturate(5) hue-rotate(55deg) brightness(1.05)';
+const MANCHUN_KIND = [['sx_kunai', 0.55, null], ['sx_kunai', 0.55, MANCHUN_POISON], ['sx_phantom', 0.36, null]];
+const MANCHUN_F = 11; // 한 암기의 칸: 종류, 나는 때, 나는 길이, 출발 x y, 닿는 x y, 꽂혀 있는 길이, 돌기, 오르는 것인가, 꽂힌 각
+function manchunStorm(p, cx, cy, R, waves, rise, gap, foc) {
+  const real = SH ? SH.real : G;
+  if (SH && !SH.draw) return;
+  const list = real.manchun || (real.manchun = []);
+  if (list.length >= (real.war ? 3 : 4)) return; // (대항전에서 여럿이 한꺼번에: 그림은 몇 개만, 맞는 것은 그대로. 화면이 붐비거나 차분한 효과면 암기 수도 반쯤)
+  const few = real.war ? 0.4 : real.fxs.length > 150 || settings.calmFx ? 0.55 : 1, nUp = Math.round(16 * few), nWave = Math.round(30 * few), n = nUp + nWave * waves;
+  const d = new Float32Array(n * MANCHUN_F), hx = p.x, hy = p.y - 30, ax = cx * TILE + TILE / 2, ay = cy * TILE + TILE / 2 + 4, half = (R + 0.45) * TILE;
+  const side = Math.sign(ax - hx) || 1; // (손이 있는 쪽 하늘에서 비스듬히)
+  for (let i = 0; i < n; i++) {
+    const o = i * MANCHUN_F, k = Math.random() < 0.22 ? 2 : Math.random() < 0.4 ? 1 : 0;
+    d[o] = k;
+    if (i < nUp) {
+      // 손에서 위로, 부채꼴로 하늘 사방에 흩어져 오른다 (곧추선 데서 좌우 60도 안: 옆으로 누우면 하늘로 오르는 것이 아니라 옆으로 던지는 것처럼 보였다)
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 0.65, L = 140 + Math.random() * 90;
+      d[o + 1] = Math.random() * 0.16; d[o + 2] = 0.22 + Math.random() * 0.1;
+      d[o + 3] = hx + (Math.random() - 0.5) * 10; d[o + 4] = hy; d[o + 5] = hx + Math.cos(a) * L * 0.8; d[o + 6] = hy + Math.sin(a) * L;
+      d[o + 7] = 0; d[o + 9] = 1;
+    } else {
+      // 물결마다 네모 하늘에서 비처럼 쏟아져 꽂힌다 (가운데 보스가 있으면 셋에 하나는 그 몸에)
+      const w = Math.floor((i - nUp) / nWave), land = rise + 0.1 + w * gap, fl = 0.2 + Math.random() * 0.08;
+      let x1 = ax + (Math.random() * 2 - 1) * half, y1 = ay + (Math.random() * 2 - 1) * half;
+      if (foc && Math.random() < 0.33) { x1 = foc.x + (Math.random() - 0.5) * TILE * 0.8; y1 = foc.y - 10 - Math.random() * TILE * 0.5; }
+      const H = 170 + Math.random() * 70, drift = side * H * (0.12 + Math.random() * 0.14);
+      d[o + 1] = land - fl + (Math.random() - 0.5) * 0.16; d[o + 2] = fl;
+      d[o + 3] = x1 - drift; d[o + 4] = y1 - H; d[o + 5] = x1; d[o + 6] = y1;
+      d[o + 7] = k === 2 ? 0 : 0.22 + Math.random() * 0.16; d[o + 9] = 0; d[o + 10] = Math.atan2(H, drift) + (Math.random() - 0.5) * 0.25; // (꽂혀 남는 것은 비수만)
+    }
+    d[o + 8] = k === 2 ? 14 + Math.random() * 8 : 0;
+  }
+  for (const [id, , tint] of MANCHUN_KIND) if (tint) tintAhead(id, tint);
+  list.push({ t0: real.t, d, n, alpha: SH ? 0.8 : 1, end: rise + 0.1 + waves * gap + 0.9 });
+}
+function drawManchun() {
+  const list = G.manchun;
+  if (!list || !list.length) return;
+  for (let s = list.length - 1; s >= 0; s--) if (G.t - list[s].t0 > list[s].end) list.splice(s, 1);
+  if (!list.length) return;
+  // (낱장마다 drawFx 를 부르면 물들임 찾기, 상태 바꾸기, 옮기고 돌리고 되돌리기가 암기마다 붙어 한 번에 셋이 겹치면 프레임이 눈에 띄게 줄었다:
+  //  종류마다 그림을 한 번 꺼내 두고, 암기마다 변환 하나를 바로 놓고 한 칸만 그린다)
+  const kinds = MANCHUN_KIND.map(([id, sc, tint]) => {
+    const f = M.fx[id], im = f && fxPic(id), pic = im && (tint ? tintedFx(im, tint) : im);
+    return pic ? { pic, f, k: sc * (f.k || 1), ds: durs(id) } : null;
+  });
+  const T0 = ctx.getTransform(), A = T0.a, B = T0.b, C = T0.c, D = T0.d, E = T0.e, F = T0.f, sm0 = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = true;
+  for (const S of list) {
+    const T = G.t - S.t0, d = S.d;
+    for (let i = 0; i < S.n; i++) {
+      const o = i * MANCHUN_F, t = T - d[o + 1];
+      if (t < 0) continue;
+      const K = kinds[d[o]];
+      if (!K) continue;
+      const fl = d[o + 2], up = d[o + 9] === 1;
+      let x, y, rot, a = S.alpha, kx = 1;
+      if (t < fl) {
+        kx = up ? 1.3 : 1.7; // (나는 동안은 길게 늘여 빗줄기처럼)
+        const u = t / fl, e = up ? 1 - (1 - u) * (1 - u) : u * u; // (오를 땐 늦춰지며, 떨어질 땐 빨라지며)
+        x = d[o + 3] + (d[o + 5] - d[o + 3]) * e;
+        y = d[o + 4] + (d[o + 6] - d[o + 4]) * e;
+        rot = Math.atan2(d[o + 6] - d[o + 4], d[o + 5] - d[o + 3]);
+        if (up && u > 0.7) a *= (1 - u) / 0.3; // (하늘로 사라진다)
+      } else {
+        if (up || t > fl + d[o + 7]) continue;
+        x = d[o + 5]; y = d[o + 6]; rot = d[o + 10];
+        const left = fl + d[o + 7] - t;
+        if (left < 0.18) a *= left / 0.18;
+      }
+      if (d[o + 8]) rot = t * d[o + 8]; // (표창은 돌며 난다)
+      if (d[o] === 2) kx = 1; // (돌며 나는 표창은 늘이지 않음)
+      const cs = Math.cos(rot), sn = Math.sin(rot), f = K.f, k = K.k, kw = k * kx;
+      ctx.globalAlpha = a;
+      ctx.setTransform(A * cs + C * sn, B * cs + D * sn, C * cs - A * sn, D * cs - B * sn, A * x + C * y + E, B * x + D * y + F);
+      fxBlit(ctx, K.pic, f, K.ds.length > 1 ? fxFrame(K.ds, t, true) : 0, -f.w * kw / 2, -f.h * k / 2, kw, null, k);
+    }
+  }
+  ctx.setTransform(A, B, C, D, E, F);
+  ctx.imageSmoothingEnabled = sm0;
+  ctx.globalAlpha = 1;
+}
 // 강시진의 강시 색 (사용자 2026-12-12 "강시는 색상이라도 좀 변경해줘 구분이 안돼"): 푸른 바다 산송장을 창백한 녹색 시체빛으로, 혈강시는 핏빛으로
 const GANGSI_TINT = 'sepia(1) saturate(3) hue-rotate(70deg) brightness(1.05)', GANGSI_BLOOD = 'sepia(1) saturate(7) hue-rotate(-50deg) brightness(0.8)';
 const SECT_KINDS = {
@@ -16411,25 +16502,40 @@ const SECT_KINDS = {
       for (const [t, k] of petals) if (t.hp > 0) smite(t, st.dmg * (0.5 + 0.06 * k));
     });
   },
-  // 사천당가 만천화우: 세 차례 시간차로 쏟아지는 암기, 셋 넘게 박힌 몬스터에게서 독이 터진다
-  sx_manchun({ st, def, fxid, smite }) {
-    const p = G.player;
-    if (!tkNear(p.tx, p.ty, st.range).length) return 0.3;
-    const got = new Map(), waves = def.waves || 3, per = def.per || 8;
-    for (let w = 0; w < waves; w++) later(w * 0.4, () => {
-      if (G.dead) return;
-      const foes = tkNear(p.tx, p.ty, st.range).slice(0, 12);
-      for (let i = 0; i < per && foes.length; i++) {
-        // (두 손에서 부채꼴로 흩뿌려 하늘을 덮는다: 몸 둘레 반원에서 출발해 천천히 날아가 박힌다)
-        const foc = i % 2 === 0 && focusFoe(st.range);
-        const e = foc || foes[(i + w * 3) % foes.length], fly = 0.24 + 0.04 * tdist(e, p), wp = SX_ANGI[(i + w) % SX_ANGI.length];
-        const fa = -Math.PI * (0.1 + 0.8 * ((i + 0.5 * w) % per) / per), ox = Math.cos(fa) * 34, oy = Math.sin(fa) * 26;
-        later(i * 0.03, () => sxShoot(M.fx[wp.id] ? wp.id : fxid, p, e, fly, wp.k, { ...wp.o, ox, oy, path: wp.o.path && { ...wp.o.path } }));
-        later(i * 0.03 + fly, () => { if (e.hp <= 0) return; smite(e, st.dmg * def.k); got.set(e, (got.get(e) || 0) + 1); applyStatus(e, 'poison', 3); });
+  // 사천당가 만천화우 (2026-12-17 다시 짬, 사용자 "무협지에서 표현하는 만천화우와 다르다"): 무협지의 만천화우는 당가 암기술의 극의로,
+  // 한 번 손을 떨치면 수백의 비수, 표창, 독침이 하늘로 흩어져 올라갔다가 꽃비처럼 넓게 쏟아져 내려 피할 곳이 없다. 전에는 몸 둘레에서
+  // 몬스터마다 곧게 날아가는 표창 스물넷과 독방울이라 여느 던지기와 다르지 않았다.
+  // 이제: 손에서 암기가 위로 흩어져 오르고(manchunStorm), 몬스터가 가장 많이 몰린 곳(보스가 닿으면 보스)의 다섯 칸 네모 하늘에서
+  // 세 물결로 비처럼 쏟아져 꽂힌다. 쏟아지는 네모가 맞는 네모(보이는 범위 = 맞는 범위). 물결마다 네모 안 모두가 맞고 (열둘 넘으면 나눠 맞음),
+  // 가운데 보스에겐 암기가 몰려 더 맞는다. 세 물결을 다 맞은 몬스터에게서 독이 터진다.
+  sx_manchun({ st, def, smite }) {
+    const p = G.player, R = def.radius || 2, foes = tkNear(p.tx, p.ty, st.range);
+    if (!foes.length) return 0.3;
+    const foc = focusFoe(st.range);
+    let c = foc;
+    if (!c) {
+      let bn = -1;
+      for (const e of foes.slice(0, 16)) {
+        let n = 0;
+        for (const o of foes) if (Math.abs(o.tx - e.tx) <= R && Math.abs(o.ty - e.ty) <= R) n++;
+        if (n > bn) { bn = n; c = e; }
       }
+    }
+    const cx = c.tx, cy = c.ty, waves = def.waves || 3, rise = 0.34, gap = def.gap || 0.3, got = new Map();
+    manchunStorm(p, cx, cy, R, waves, rise, gap, foc);
+    if (!SH) floatText(p.x, p.y - 70, '만천화우', '#dff3e6');
+    for (let w = 0; w < waves; w++) later(rise + 0.1 + w * gap, () => {
+      if (G.dead) return;
+      const hit = around(cx, cy, R);
+      if (!hit.length) return;
+      const sh = Math.min(1, (def.cap || 12) / hit.length);
+      for (const e of hit) { smite(e, st.dmg * def.k * sh); got.set(e, (got.get(e) || 0) + 1); applyStatus(e, 'poison', 3); }
+      if (foc && foc.hp > 0 && hit.includes(foc)) smite(foc, st.dmg * def.kf);
     });
-    later(waves * 0.4 + 0.6, () => {
-      for (const [e, n] of got) if (e.hp > 0 && n >= 3) { if (def.fx2) fxOn(def.fx2, e, { scale: 0.6 }); smite(e, st.dmg * 0.2 * n); }
+    later(rise + 0.1 + (waves - 1) * gap + 0.35, () => {
+      if (G.dead) return;
+      const ripe = [...got].filter(([e, n]) => e.hp > 0 && n >= waves), sh = Math.min(1, (def.cap || 12) / Math.max(1, ripe.length));
+      ripe.forEach(([e], i) => { if (def.fx2 && i < 6) fxOn(def.fx2, e, { scale: 0.6 }); smite(e, st.dmg * def.kb * sh); });
     });
   },
   // 무당 태극창: 원을 그리며 받아내고(잠시 피해 없음) 둘레를 끌어당긴 뒤, 끌어온 만큼 세게 되찌른다
@@ -32267,6 +32373,7 @@ function render(now) {
   for (const f of G.fxs) if (!f.top && !f.mech) drawOneFx(f);
   for (const f of G.fxs) if (f.top && !f.mech) drawOneFx(f);
   fxCur = null;
+  drawManchun(); // 만천화우의 암기비 (한 목록을 한 번에)
   drawGyeokLines(); // 격 chains' leaps
   // 공대: the spells of twenty-five hid the boss. Its shape again, faint, over them.
   // (보스 가시성 2026-12-15: a hunt's boss too — the hero's own blows all land on it, and it was lost under them; fainter there)

@@ -6708,6 +6708,8 @@ function castSkill(W, b, t, s) {
     if (d.selfShield) b.shield = Math.max(b.shield || 0, G.t + d.selfShield);
     if (d.rage) b.hasteT = Math.max(b.hasteT || 0, G.t + d.rage);
   }
+  // (흡혈기 data.js SIDE_STYLE leech: 영웅은 한 방에 체력 2%까지 준 피해의 몫을 빤다. AI 는 맞힌 시전마다 2%까지 한 번)
+  if (!W.duel && d.leech && !b.hero && b.hp > 0 && went) b.hp = Math.min(b.maxHp, b.hp + b.maxHp * Math.min(0.02, d.leech / 6));
   tally(b, s.kind);
   CS.cast++;
   if (onScreen(b) || onScreen(t)) CS.vis++;

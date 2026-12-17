@@ -117,7 +117,7 @@ sd_ougi_jung_sword_b/_f, sd_ougi_sa_sword, sd_ougi_jung_magic, sd_ougi_sa_magic,
 | more/free-pixel-fx-codemanu (01·03·04·07·08·10·12·13·14·16·17·18·20) | Free Pixel FX, CodeManu, 퍼블릭 도메인 (팩 안 README.txt) | itch.io CodeManu | 운룡 구름, 영사장 독기, 백보 기 모음, 항룡 장풍, 태극 원, 백보 고리, 구음 내상, 혈하 소용돌이, 만천 표창, 사양 지는 해, 합마공 독기, 탈명 넋불, 만천 독 |
 | more/explosion-effects-and-more (Explosion21) | Explosion effects and more, Soluna Software (CC0) | (위 표) | 후예사일 떨어지는 해 |
 | more/earth-impact (x/1, x/5) | Earth Impact, Cethiel, CC0 | (위 표) | 구음백골조 내리찍은 금, 석병팔진 돌 |
-| more/elemental-weapons (Nature·Fire·Blood·Ice) | Elemental Weapons, Cethiel, CC0 | (위 표) | 만고 독시, 후예 해살, 규화침 바늘, 만천 비수, 태극 창 |
+| more/elemental-weapons (Nature·Fire·Blood·Ice) | Elemental Weapons, Cethiel, CC0 | (위 표) | 만고 독시, 후예 해살, 규화침 바늘, 만천 비수 (2026-12-17부터 은빛 그대로와 독빛으로 물들인 것을 섞어 암기비로, 사천당가 네 날 표창 sx_phantom 과 함께), 태극 창; 도적 정파 6차 정심어검의 날아가는 검 (같은 비수를 정파 청백으로 물들여) |
 | more/arcane (01·03·04·05) | Arcane Magic Effect, Cethiel, CC0 | (위 표) | 천마 마기·군림보, 강시 넋, 만고 고독 터짐 |
 | more/cosmic-time (4) | Cosmic Time Magic Effect, Cethiel, CC0 | (위 표) | 항룡 금빛 충격 고리 |
 | more/pixel-art-sword-slash | Pixel art sword slash effect, tbbk, CC0 (출처 페이지 라이선스 그림 cc0) | https://opengameart.org/content/pixel-art-sword-slash-effect | 구음백골조 할큄 |
