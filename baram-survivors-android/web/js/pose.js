@@ -22,7 +22,9 @@ export function heroAnim(anims, pose, b, deadWhole = false) {
   const a = (name === 'dead' && deadWhole && anims.dead) || anims[KEY[name][dir]] || anims[KEY.idle[dir]] || anims.walk_down;
   let f = 0;
   if (name === 'walk') f = Math.floor((b.walkT || 0) / a.ms) % a.n;
-  else if (name === 'atk' || name === 'cast') f = Math.min(a.n - 1, Math.floor((1 - Math.max(0, b.poseT) / POSE_DUR[name]) * a.n));
+  // (몸짓 흐름 2026-12-17: the hero's pose its own length, b.poseD; its standing the 연 clip's breathing frames by b.idleMs)
+  else if (name === 'atk' || name === 'cast') f = Math.min(a.n - 1, Math.floor((1 - Math.max(0, b.poseT) / (b.poseD || POSE_DUR[name])) * a.n));
+  else if (name === 'idle' && b.idleMs !== undefined && a.n > 1) f = Math.floor(b.idleMs / a.ms) % a.n;
   out.a = a; out.f = f; out.name = name; out.dir = dir; out.mirror = dir === 'side' && fdx > 0;
   return out;
 }

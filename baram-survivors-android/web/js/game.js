@@ -7822,11 +7822,43 @@ function shout(name, plain = false) {
   G.bubble = { text: `${name}!`, t: G.t };
 }
 
-/** Shows an attack or casting pose for a moment. */
+/**
+ * 몸짓 흐름 (2026-12-17, 사용자 "도적은 그나마 나은데 다른 직업들은 스타일리쉬함이 적고 뚝뚝 끊기는 느낌"): 재 보니(flow 측정, 사용자 저장
+ * 9차·사냥터 80, 30초) 도적은 짧은 쿨의 표창(r_bolt_sa, 줄 밖)이 박자를 맡아 1초에 3.5번 움직였는데, 전사는 2.3번이라 싸우는 동안 35%를
+ * 한 장 그대로 선 그림(서기 첫 칸)으로 서 있었고(한 그림 최장 1.0초), 주술사·마도사는 1초에 5~6번의 시전이 시전 클립을 첫 칸으로 되돌려
+ * (43~58%) 손 든 칸에 굳어 있었으며(굳은 칸 17~23%), 궁사는 활 당기기 클립의 69%가 끝나기 전에 처음으로 돌아갔다. 그래서:
+ *  - 클립이 반도 안 간 사이에 온 다음 동작은 그 클립을 끊지 않고 이어서(poseNext) 바로 다음 클립으로: 휘두름·시전이 이어 붙는다.
+ *  - 몸짓 길이는 직업마다(POSE_FLOW atk·cast 초, 연 원본 클립 길이 쪽으로): 전사·도깨비는 무겁게 길게, 격투가는 잽처럼 짧게.
+ *  - 근접 기본 공격의 피해는 휘두름의 둘째 칸(내려치는 칸)에 맞춰.
+ *  - 서기는 연의 숨 쉬는 두 칸을 돌려 그린다(pose.js idleMs).
+ * 남은 "선 채"는 거의 다 근접 직업의 손이 닿는 곳에 몬스터가 없을 때(측정 이유 'far')라 걸음으로 메울 몫. 기본 공격 박자를 앞당기고
+ * 한 대를 줄이는 것도 재 봤으나, 시전 뒤 0.3초 잠금(castUntil)에 막혀 대수는 거의 그대로 한 대만 약해져 차사 피해가 20% 줄어 뺐다.
+ */
+const POSE_FLOW = {
+  warrior: { atk: 0.3 },
+  lancer: { atk: 0.28 },
+  dokkaebi: { atk: 0.32 },
+  monk: { atk: 0.24, cast: 0.24 },
+  reaper: { atk: 0.26 },
+  rogue: { atk: 0.22 },
+  archer: { atk: 0.28 },
+  mage: { cast: 0.24 },
+  poet: { cast: 0.24 },
+  magus: { cast: 0.24 },
+  celestial: { atk: 0.26, cast: 0.24 },
+};
+/** This class's pose length (s) for a swing ('attack') or a cast. */
+function poseLen(kind) {
+  const f = !window.__flowOff && POSE_FLOW[G.cls.id]; // (test: window.__flowOff — the poses and beat as before, to compare)
+  return kind === 'attack' ? (f && f.atk) || 0.22 : (f && f.cast) || 0.3;
+}
+/** Shows an attack or casting pose for a moment (몸짓 흐름: one coming before the last has reached its stroke follows on from it). */
 function strikePose(kind) {
   const p = G.player;
+  if (p.poseT > 0 && p.poseD && p.poseT > p.poseD * 0.5 && !window.__flowOff) { p.poseNext = kind; return; }
   p.pose = kind;
-  p.poseT = kind === 'attack' ? 0.22 : 0.3;
+  p.poseT = p.poseD = poseLen(kind);
+  p.poseNext = null;
 }
 
 /** The music key of the ground being hunted. */
@@ -8604,6 +8636,9 @@ function update(dt) {
     p.inv = Math.max(0, p.inv - dt);
     p.flash = Math.max(0, (p.flash || 0) - dt);
     p.poseT = Math.max(0, p.poseT - dt);
+    if (p.poseT <= 0 && p.poseNext) strikePose(p.poseNext); // (몸짓 흐름: the swing that waited its turn, at once)
+    // (몸짓 흐름: 서기의 숨 쉬는 칸, pose.js — 싸우는 동안(기술이 2초 안에 나갔으면) 연 원본 두 칸을 두 배 빠르게: 겨누고 선 자세)
+    p.idleMs = window.__flowOff ? undefined : (p.idleMs || 0) + dt * 1000 * (G.t - (G.lastHit ?? -9) < 2 ? 2 : 1);
     p.mp = Math.min(p.maxMp, p.mp + (p.maxMp / 45) * (1 + 0.25 * G.passives.mana) * (1 + 0.3 * opt('mana')) * dt);
     // Health comes back slowly by itself, as it did in the old game.
     // (무한장: not while watching — 관전 was a free mending, war.js muhanJoin)
@@ -18826,6 +18861,7 @@ function plainAttack(dt) {
   const start = plainSpell(cls);
   const dmg = plainDmg();
   p.atkT = pr.cd;
+  if (window.__plainLog) window.__plainLog.push(dmg); // (test: the plain blows thrown and their power)
   const dx = t.tx - p.tx, dy = t.ty - p.ty;
   const dist = hypot(t.x - p.x, t.y - p.y) || 1;
   // Walking a tile at a time, the facing is the player's: a blow does not turn the hero.
@@ -18851,7 +18887,8 @@ function plainAttack(dt) {
     p.ldy = (t.y - p.y) / dist;
     p.lungeK = Math.min(2.4, 0.6 + hypot(dx, dy) * 0.6);
     const sx = Math.sign(dx), sy = Math.sign(dy);
-    later(0.07, () => {
+    // (몸짓 흐름: on the swing's stroke — its second frame, a third of the way — not before it: a heavier swing lands a blink later)
+    later(Math.max(0.07, poseLen('attack') * 0.34), () => {
       if (G.dead) return;
       // Everyone pressed onto that tile takes the blow.
       for (const b of bodiesAt(t.tx, t.ty) || [t]) if (b.m && !b.ally && b.hp > 0) hit(b, dx || dy ? [sx, sy] : null);
