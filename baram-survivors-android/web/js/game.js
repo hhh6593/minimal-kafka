@@ -27014,6 +27014,48 @@ function drawYeonStatus() {
   ctx.restore();
 }
 
+/** 1:1 상대의 체력 (2026-12-17 사용자 "1대1 전투류 컨텐츠는 상대피가 스킬에 가려서 안보여서 결투하는 동안은 내 체력 반대편에
+ *  표시되어야 할거같아"): 대회·콜로세움·챔피언전·마을 결투·PK 결투·일기토 동안, drawYeonStatus의 체력 줄을 오른쪽 위에 거울로.
+ *  같은 크기와 색, 오른쪽 끝에서 안쪽으로 차고, 숫자는 안쪽 끝(내 것과 같은 shownNum), 이름은 바깥 끝, 바깥 칸에 상대의 무기와 레벨.
+ *  캔버스에만 그리니 끝나면 저절로 사라진다. 글자는 값이 바뀔 때만 다시 만든다. */
+const foeHud = { b: null, hp: NaN, num: '', nm: '', lv: '', wk: undefined };
+window.__foeHud = () => ({ on: !!foeHud.b, name: foeHud.nm, num: foeHud.num, lv: foeHud.lv, wk: foeHud.wk, hp: foeHud.hp, max: foeHud.b && foeHud.b.maxHp }); // test
+function drawFoeStatus() {
+  if (!G.war || !document.body.classList.contains('yeon')) return;
+  const f = War.duelFoe();
+  if (!f) { foeHud.b = null; return; }
+  const F = foeHud, hp = Math.max(0, f.hp);
+  if (F.b !== f) { F.b = f; F.hp = NaN; F.wk = undefined; F.nm = String(f.name || '상대').slice(0, 6); F.lv = f.lv ? String(f.lv) : ''; }
+  if (F.hp !== hp) { F.hp = hp; F.num = shownNum(hp); }
+  // (무기 그림: 길은 한 번만 찾고 그림은 매 프레임 images에서 꺼낸다. 비트맵은 예산에 밀려 닫힐 수 있어 붙들어 두지 않는다)
+  if (F.wk === undefined && f.gear && f.cls) { const y = yItemIcon(f.cls, 'weapon', f.gear.weapon || 0, f.gear.weaponSp); F.wk = y ? y.slice('assets/'.length) : null; }
+  let wp = null;
+  if (F.wk) { wp = images[F.wk]; if (!wp) loadImage(F.wk); else if (!(wp.complete && wp.width)) wp = null; else if (wp.used !== undefined) wp.used = bitmapClock; }
+  const cr = boxOf(canvas), d = canvas.width / cr.width;
+  const w = 150 * d, h = 15 * d, y = 8 * d, sx = canvas.width - 8 * d - 26 * d, bx = canvas.width - 8 * d - 30 * d - w;
+  ctx.save();
+  if (wp) {
+    const k = Math.min(26 * d / wp.width, 26 * d / wp.height);
+    ctx.imageSmoothingEnabled = k < 0.98;
+    ctx.drawImage(wp, sx + (26 * d - wp.width * k) / 2, y, wp.width * k, wp.height * k);
+    ctx.imageSmoothingEnabled = false;
+  }
+  if (F.lv) { ctx.font = `bold ${Math.round(12 * d)}px G11`; ctx.textAlign = 'center'; outline(F.lv, sx + 13 * d, y + 2 * h + 2 * d, '#ffffff'); }
+  const k = Math.max(0, Math.min(1, hp / Math.max(1, f.maxHp)));
+  ctx.fillStyle = '#000';
+  ctx.fillRect(bx - d, y - d, w + 2 * d, h + 2 * d);
+  ctx.fillStyle = '#2a1410';
+  ctx.fillRect(bx, y, w, h);
+  ctx.fillStyle = 'rgb(180,43,0)';
+  ctx.fillRect(bx + w * (1 - k), y, w * k, h);
+  ctx.font = `bold ${Math.round(10 * d)}px G9`;
+  ctx.textAlign = 'left';
+  outline(F.num, bx + 3 * d, y + h - 3 * d, '#ffffff');
+  ctx.textAlign = 'right';
+  outline(F.nm, bx + w - 3 * d, y + h - 3 * d, '#ffe9a0');
+  ctx.restore();
+}
+
 /**
  * 직업 특성 (data.js CLASS_TRAIT) on the HUD, right of the health and 마력 bars: its name and what it holds now — pips for
  * stacks (투지, 급소, 돌파, 연환), a bar for a gauge (조준, 광폭, 연타, the 도사's 보호막), a lit word for a window (천기 연계,
@@ -32189,6 +32231,7 @@ function render(now) {
   if (shown.warBar !== warBar) { shown.warBar = warBar; document.body.classList.toggle('war-bar', warBar); boxes.clear(); }
   drawSkillBar();
   drawYeonStatus();
+  drawFoeStatus(); // 1:1 상대의 체력
   drawTrait(); // 직업 특성
   drawRecBadge(); // 사냥터 권장 전투력
   drawChain();
