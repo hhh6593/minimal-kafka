@@ -3538,6 +3538,11 @@ export const DERIVE_TINT_CLS = {
     jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
     sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)',
   },
+  // (도적 2026-12-17: 전사와 같이 정파 청백, 사파 진홍. 보랏빛 쪽으로 돌린 자홍도 해 봤으나 더하기 그림에서 분홍으로 떠 화산 매화의 빛과 붙었다)
+  rogue: {
+    jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
+    sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)',
+  },
 };
 const DERIVE_TIERS = [4, 6, 9], JUNG_AREA_K = 0.6;
 export const DERIVED = {}; // 파생 id → { base, side, tier }
@@ -3585,6 +3590,16 @@ export const SIDE_STYLE = {
   w_fly_sa: { name: '혈랑돌격', type: '돌진', kind: 'charge', ck: 'nova', range: 5, radius: 1, cdK: 1.25, fx: 'k_w_rush', fx2: 'k_w_talm', strongest: false, line: '앞의 몬스터에게 피를 끓여 뛰어들고, 내려선 곳 둘레 한 칸을 벤다. 뛰어들며 0.4초 동안 피해를 입지 않는다' },
   w_sword_sa: { name: '쇄혼흡혈무', type: '흡혈', leech: 0.12, line: '파고들며 한 몬스터를 거듭 베고, 준 피해의 12%를 빨아들인다' },
   w_rush_sa: { type: '광폭', rage: 1.5, every: 10, dmgK: 0.9, line: '피바람을 두르고 한 줄을 꿰뚫은 뒤 광폭해져 1.5초 동안 모든 기술이 빨리 돈다(10초에 한 번)' },
+  // 도적 (2026-12-17 사용자 "도적도 같은 방식으로"): 바탕이 정파는 셋 다 날아드는 검무(blink), 사파는 던지는 암기라 짝끼리도, 같은 진영 안에서도 결이 같았다.
+  // 정파 도적은 거리를 두고 누른다(견제, 비검, 제압): 치고 빠지고, 선 자리에서 검을 날려 묶고, 둘레를 끊어 묶는다.
+  // 사파 도적은 숨어 들어가 빼앗는다(독, 암살, 흡혈): 독을 심고, 가장 강한 몬스터 등 뒤로 숨어 들어 목을 긋고, 피를 빤다.
+  // back: 벤 뒤 처음 선 칸으로 물러남, assassin: 가장 강한 몬스터의 등 뒤로, dot/dotSec/dotK: 맞은 몬스터에 상태이상 (game.js blink, spell)
+  r_dance_jung: { type: '견제', back: true, slow: 1.5, line: '바람처럼 날아들어 네 번 베고 곧장 처음 선 자리로 물러난다. 베인 몬스터는 1.5초 동안 느려진다' },
+  r_flysword_jung: { type: '비검', kind: 'spell', range: 6, stun: 0.6, fxShot: 'sx_kunai', shotRot: 0, fxHit: 'k_r_flysword', line: '선 자리에서 검 셋을 날려 몬스터 셋에 꽂고, 꽂힌 몬스터를 0.6초 동안 그 자리에 묶는다' },
+  r_hidden_jung: { type: '제압', kind: 'nova', radius: 2, stun: 0.5, dmgK: 1.6, cdK: 1.6, fxHit: 'k_r_dance', line: '보이지 않는 칼이 몸 둘레 두 칸을 한꺼번에 끊고 0.5초 동안 묶는다' },
+  r_bolt_sa: { type: '독', dot: 'poison', dotSec: 4, dotK: 1.6, dmgK: 0.85, fxAfter: 'g_poison_green', afterScale: 0.6, line: '독 묻은 구슬을 가장 강한 몬스터에 박아 4초 동안 짙은 독이 돈다' },
+  r_formless_sa: { type: '암살', kind: 'blink', assassin: true, range: 5, count: 1, dot: 'bleed', dotSec: 4, dmgK: 2.2, fx: 'k_u_r_backhit', fxCast: 'k_r_stealth', line: '모습을 감추고 다섯 칸 안 가장 강한 몬스터의 등 뒤로 숨어 들어 목을 긋는다. 보스가 아니면 4초 동안 피를 흘린다' },
+  r_shuriken_sa: { type: '흡혈', leech: 0.12, line: '피를 빨아들이는 십자 수리검이 가장 강한 몬스터 둘과 그 상하좌우를 치고, 준 피해의 12%를 빨아들인다' },
 };
 for (const [id, o] of Object.entries(SIDE_STYLE)) {
   const d = SKILLS[id];
@@ -3621,8 +3636,11 @@ export const SECT9 = {};
       '스물네 번 찌르며 맞은 몬스터마다 꽃잎을 남기고, 마지막 초식 매화만리향에 꽃잎 수만큼 매화가 터진다'],
     ['w_s9_sa', 'warrior', 'sa', '혈도문', '혈도대법', { kind: 'sx_hyeoldo', ck: 'blink', dmg: 70, cd: 4, range: 4, cuts: 3, k: 0.6, stacks: 5, fx: 'xs_bloodcut', fx2: 'xs_bloodcut' },
       '괴이한 각도로 옆과 뒤로 돌아 들어가 세 번 벤다. 한 몬스터에 다섯 번 쌓이면 붉은 칼이 목을 친다'],
-    ['r_s9_jung', 'rogue', 'jung', '사천당가', '만천화우', { kind: 'sx_manchun', ck: 'spell', dmg: 40, cd: 5, range: 6, waves: 3, per: 8, k: 0.3, fx: 'sx_phantom', fx2: 'sx_dokbubble', fxMore: ['sx_kunai'] },
-      '피할 곳과 때를 모두 막는 암기가 세 차례 쏟아지고, 셋 넘게 박힌 몬스터에게서 독이 터진다'],
+    // (2026-12-17 사용자 "무협지의 만천화우와 다르다": 곧게 날아가는 표창 스물넷 → 하늘로 흩어 올린 암기가 다섯 칸 네모에 세 물결로 쏟아짐.
+    //  k: 물결마다 네모 안 하나에, kf: 가운데 보스에 몰리는 몫, kb: 세 물결을 다 맞으면 터지는 독, cap: 열둘 넘게 맞으면 나눠 맞음.
+    //  보스 하나와 떼에 준 피해(보스 9배 셈)를 전과 비슷하게 맞춤: TIER_BAL 은 그대로)
+    ['r_s9_jung', 'rogue', 'jung', '사천당가', '만천화우', { kind: 'sx_manchun', ck: 'spell', dmg: 40, cd: 5, range: 6, radius: 2, waves: 3, gap: 0.3, k: 0.11, kf: 1.6, kb: 0.2, cap: 12, fx: 'sx_phantom', fx2: 'sx_dokbubble', fxMore: ['sx_kunai'] },
+      '손을 떨치면 무수한 비수와 표창이 하늘로 흩어져 올랐다가, 몬스터가 몰린 다섯 칸 네모에 세 물결로 비처럼 쏟아진다. 가운데 보스에겐 암기가 몰리고, 세 물결을 다 맞은 몬스터에게서 독이 터진다'],
     ['r_s9_sa', 'rogue', 'sa', '일월신교', '규화침', { kind: 'sx_gyuhwa', ck: 'blink', dmg: 50, cd: 5, range: 5, hops: 6, fx: 'sx_needle', fx2: 'rx_skyring', tints: { fx2: PINK } },
       '눈에 보이지 않는 빠르기로 여섯 번 자리를 옮기며 바늘을 박고, 박힌 수만큼 터진 뒤 가장 많이 박힌 하나의 혈을 마지막 일침이 찌른다. 보스가 곁에 있으면 그 둘레만 돈다'],
     ['l_s9_jung', 'lancer', 'jung', '무당파', '태극창', { kind: 'sx_taeguk', ck: 'line', dmg: 56, cd: 6, radius: 3, depth: 4, hold: 0.8, stun: 0.8, fx: 'sx_taespear', fx2: 'sx_taegeuk' },
