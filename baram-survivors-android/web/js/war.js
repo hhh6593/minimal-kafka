@@ -6613,7 +6613,7 @@ function aiKit(cls, promo, lv, sl, n) {
 }
 /** The sheets a fighter's skill draws from (the hero's cast of it at the fighter's 단: game.js skillSheets). */
 function aiSkillFx(b, id) {
-  return SK[id] ? A.skillSheets(id, b.skl || 1) : [];
+  return SK[id] ? A.skillSheets(id, b.skl || 1, b.cls && b.cls.id) : [];
 }
 /** How many sheets the field's kits draw from (a test's count: they load as fighters come near, nearKitFx). */
 function warmKitFx(W) {

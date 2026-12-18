@@ -589,7 +589,7 @@ export const YEON_SOUNDS = {
  "skill_a_s9_jung": "SFX_Archer_6th_1@0.92",
  "skill_a_s9_sa": "SFX_Archer_5th_2@1.1",
  "skill_x_cheongang": "SFX_Warrior_5th_3@0.9",
- "skill_x_cheonroe": "SFX_Archer_ThunderCharge",
+ "skill_x_cheonroe": "SFX_Celestial_Boom@0.92",
  "skill_x_heupseong": "SFX_Celestial_BloodRobbery@0.9",
  "skill_x_hyeolma": "SFX_Warlock_BoundaryBreak@0.9",
  "skill_x_geumgang": "SFX_Warrior_Impregnability",

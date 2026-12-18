@@ -51,6 +51,15 @@ const VOICES = 10, SAME_VOICES = 2, SKILL_GAP = 0.14, LONG_GAP = 0.4;
 const LOUD = 0.12, NORM_MIN = 0.55, NORM_MAX = 1.3;
 const REPEAT_WIN = 3, REPEAT_K = 0.1, REPEAT_MIN = 0.6;
 const PITCH = 0.045;
+// 효과음 검수 (2026-12-18 사용자 "효과음도 엄청 거슬려"): RMS 만 맞추던 것에 셋을 더한다.
+// 날카로움: 고음이 센 소리(쇳소리, 지지직)는 같은 RMS 라도 더 크게, 거슬리게 들린다. 소리마다 한 번(디코드 때) 이웃 표본의 차이로 잰
+// 날카로움(BRIGHT: 그 세기의 사인파 주파수로 셈, Hz)이 ref 를 넘으면 (ref / 날카로움)^k 만큼 (min 까지) 낮춘다. 연 기술음 320개에서 가운데 1960 Hz,
+// 상위 4분의 1이 2940 Hz, 가장 날카로운 것(시즉무성, 폭풍류) 5500~6500 Hz.
+// 길이: 쿨이 짧은 기술의 3~5초 꼬리가 다음 시전에 겹쳐 웅웅거렸다. 기술음(필살기 빼고)은 SKILL_LEN 초에서 SKILL_FADE 초 동안 잦아든다.
+// 횟수: 같은 기술음은 SAME_WIN.win 초에 SAME_WIN.n 번까지, 기술음 전체는 1초에 SKILL_PER_SEC 번까지 (싸움 첫머리에 열 몇 개가 한꺼번에 터졌다).
+const BRIGHT = { ref: 2600, k: 0.8, min: 0.55 };
+const SKILL_LEN = 1.6, SKILL_FADE = 0.3;
+const SAME_WIN = { n: 3, win: 2.5 }, SKILL_PER_SEC = 6;
 // How much a sound matters when the voices run out: the 필살기, a boss and the rewards over the spells, the spells
 // over the blows that come many times a second.
 function prioOf(key, kind) {
@@ -144,7 +153,7 @@ export class Audio {
     if (!p) {
       p = this.pending[key] = fetch('assets/' + this.files[key]).then(r => r.arrayBuffer()).then(d => this.ctx.decodeAudioData(d)).then(buf => {
         const on = onsetOf(buf);
-        this.buffers[key] = { buf, used: ++this.clock, bytes: buf.length * buf.numberOfChannels * 4, rms: rmsOf(buf), on, trms: rmsOf(buf, on, BLOW.len) };
+        this.buffers[key] = { buf, used: ++this.clock, bytes: buf.length * buf.numberOfChannels * 4, rms: rmsOf(buf), on, trms: rmsOf(buf, on, BLOW.len), bk: brightK(buf) };
         this.bytes += this.buffers[key].bytes;
         if (this.bytes > SFX_BUDGET) this.trim();
         return buf;
@@ -163,7 +172,7 @@ export class Audio {
     }
   }
 
-  start(buffer, gain = 1, rate = 1, key = '', prio = 3) {
+  start(buffer, gain = 1, rate = 1, key = '', prio = 3, len = 0) {
     const now = this.ctx.currentTime;
     // (the voices still sounding; past VOICES the oldest less important one gives way, else this one is let go)
     this.voices = this.voices.filter(v => v.end > now);
@@ -181,7 +190,15 @@ export class Audio {
     g.gain.value = gain;
     src.connect(g).connect(this.master);
     src.start();
-    this.voices.push({ end: now + buffer.duration / rate, key, prio, src, g });
+    // (len: a long clip faded out from `len` s — SKILL_LEN)
+    let end = now + buffer.duration / rate;
+    if (len && end > now + len + SKILL_FADE) {
+      g.gain.setValueAtTime(gain, now + len);
+      g.gain.linearRampToValueAtTime(0.0001, now + len + SKILL_FADE);
+      end = now + len + SKILL_FADE;
+      src.stop(end + 0.02);
+    }
+    this.voices.push({ end, key, prio, src, g });
     this.note(key, 'play', gain, rate);
   }
 
@@ -298,6 +315,14 @@ export class Audio {
     // (a spell's clip: not again within SKILL_GAP, nor within LONG_GAP of its own length while it still rings)
     const gap = Math.max(MIN_GAP[key] ?? MIN_GAP[kind] ?? 0.03, skill ? SKILL_GAP : 0, skill && this.lastLen && this.lastLen[key] ? Math.min(1.2, this.lastLen[key] * LONG_GAP) : 0);
     if (now - (this.last[key] || -1) < gap) return this.note(key, 'drop:gap');
+    // (횟수: 같은 기술음은 SAME_WIN 안에 n 번까지, 필살기 아닌 기술음 전체는 1초에 SKILL_PER_SEC 번까지)
+    if (skill && kind !== 'ult') {
+      const same = (this.recent[key] || []).filter(t => now - t < SAME_WIN.win).length;
+      if (same >= SAME_WIN.n) return this.note(key, 'drop:win');
+      this.skillAt = (this.skillAt || []).filter(t => now - t < 1);
+      if (this.skillAt.length >= SKILL_PER_SEC) return this.note(key, 'drop:rate');
+      this.skillAt.push(now);
+    }
     this.last[key] = now;
     const chain = key.startsWith('skill_') ? [key, 'skill_' + kind, 'skill'] : [key];
     for (const k of chain) {
@@ -320,9 +345,9 @@ export class Audio {
         const go = x => {
           const e = this.buffers[pick];
           // (each spell's clip towards one loudness: a roaring one softer, a faint one up)
-          const norm = skill && e && e.rms ? Math.max(NORM_MIN, Math.min(NORM_MAX, LOUD / e.rms)) : 1;
-          (this.lastLen || (this.lastLen = {}))[key] = x.duration;
-          this.start(x, g0 * norm, rt, pick, prio);
+          const norm = skill && e && e.rms ? Math.max(NORM_MIN, Math.min(NORM_MAX, LOUD / e.rms)) * (e.bk || 1) : 1;
+          (this.lastLen || (this.lastLen = {}))[key] = Math.min(x.duration, skill && prio < 3 ? SKILL_LEN + SKILL_FADE : 99);
+          this.start(x, g0 * norm, rt, pick, prio, skill && prio < 3 && kind !== 'ult' ? SKILL_LEN : 0);
         };
         const b = this.buffer(pick);
         if (b) go(b);
@@ -469,6 +494,16 @@ function rmsOf(buf, from = 0, len = 2) {
   let s = 0, c = 0;
   for (let i = i0; i < n; i += 8) { s += d[i] * d[i]; c++; }
   return c ? Math.sqrt(s / c) : 0;
+}
+
+/** 날카로움 (BRIGHT): 처음 2초, 8번째 표본마다 이웃 표본의 차이 RMS / 소리 RMS → 같은 세기의 사인파 주파수(Hz), 그 소리에 곱할 몫 (≤ 1). */
+function brightK(buf) {
+  const d = buf.getChannelData(0), n = Math.min(d.length - 1, Math.round(buf.sampleRate * 2));
+  let s = 0, t = 0;
+  for (let i = 0; i < n; i += 8) { s += d[i] * d[i]; const q = d[i + 1] - d[i]; t += q * q; }
+  if (!(s > 0)) return 1;
+  const fe = Math.asin(Math.min(1, Math.sqrt(t / s) / 2)) * buf.sampleRate / Math.PI;
+  return fe > BRIGHT.ref ? Math.max(BRIGHT.min, Math.pow(BRIGHT.ref / fe, BRIGHT.k)) : 1;
 }
 
 /** Where a clip's sound starts (s): its first sample past a tenth of its loudest (연's hit takes start a little late). */

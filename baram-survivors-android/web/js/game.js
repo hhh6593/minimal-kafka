@@ -753,10 +753,12 @@ function fxRefs(o, out, depth = 0) {
 }
 let fxByPrefix = null;
 /** A skill's effects: what its data names, and 연's pieces by its name (k_<id>, k_x_<id>_*, k_v_<id>_*, new_, s_). */
-function skillFxIds(id, out = new Set()) {
+function skillFxIds(id, out = new Set(), cls) {
   const d = SKILLS[id];
   if (!d) return out;
   fxRefs(d, out);
+  // (진영 무공: 그 직업의 계열 그림 — mugongFx, cheonroeSheets — 도 시작에 함께)
+  if (cls && d.cls === 'all' && d.side) for (const f of skillSheets(id, 1, cls)) out.add(f);
   for (const k of ['k_' + id, 'new_' + id, 's_' + id]) if (M.fx[k]) out.add(k);
   if (!fxByPrefix) {
     fxByPrefix = new Map();
@@ -769,7 +771,7 @@ function skillFxIds(id, out = new Set()) {
  *  승급 (as the level-up cards offer it), its 필살기 band, its close-in look, the ground's own effect. */
 function runFxIds(cls, stage) {
   const out = new Set(), promo = promoOf(cls.id);
-  for (const [id, d] of Object.entries(SKILLS)) if ((!d.cls || forCls(d, cls.id)) && promo >= (d.promo || 0)) skillFxIds(id, out);
+  for (const [id, d] of Object.entries(SKILLS)) if ((!d.cls || forCls(d, cls.id)) && promo >= (d.promo || 0)) skillFxIds(id, out, cls.id);
   try { fxRefs(ultTier(cls.id, promoOf(cls.id)), out); fxRefs(ultLook(cls.id), out); } catch (e) { /* no tier */ }
   fxRefs(MELEE_LOOK[cls.id], out);
   if (stage) { fxRefs([stage.fx, 'new_' + stage.id], out); if (stage.boss) fxRefs(stage.boss, out); }
@@ -2522,7 +2524,7 @@ function startRun(cls, stage, training = false) {
   heroWarm(cls, gear);
   // The run's own effects, loaded and decoded now (goHunt waits for them; a war's kits are warmed by war.js).
   // (수련장: each spell's as it is picked, trainPick — the whole kit at once was 50 MB)
-  if (!training) fxWarm(startFxIds(cls, stage)); // (a fight: the hero's own build, startFxIds)
+  if (!training) fxWarm(startFxIds(cls, stage)).then(() => cheonroeTint(cls.id)); // (a fight: the hero's own build, startFxIds)
   G = {
     cls, stage, ...mons, level: stage.level !== undefined ? stage.level : STAGES.indexOf(stage), ground: makeGround(stage.terrain), marks: [],
     t: 0, kills: 0, gold: 0, over: false, dead: false, paused: false, choosing: false, cleared: false, revived: false,
@@ -9436,7 +9438,7 @@ function recommendPassives(cls) { return PASSIVE_PICK[sideOf(cls)] || PASSIVE_PI
  */
 function kitFxIds(cls, stage, start) {
   const out = new Set();
-  for (const id of buildIds(cls.id, start, stageSit(stage))) skillFxIds(id, out);
+  for (const id of buildIds(cls.id, start, stageSit(stage))) skillFxIds(id, out, cls.id);
   try { fxRefs(ultTier(cls.id, promoOf(cls.id)), out); fxRefs(ultLook(cls.id), out); } catch (e) { /* no tier */ }
   fxRefs(MELEE_LOOK[cls.id], out);
   if (stage) { fxRefs([stage.fx, 'new_' + stage.id], out); if (stage.boss) fxRefs(stage.boss, out); }
@@ -14554,16 +14556,67 @@ window.__fxExt = () => G.fxs.filter(f => f.t >= 0 && M.fx[f.id]).map(f => {
  *  (tools/collab_fx.py sm_<무공>_<계열>). 없으면 null (천뢰신공 술처럼 원래 그림 그대로). */
 const MUGONG_FAM = { warrior: 'sword', rogue: 'sword', lancer: 'sword', reaper: 'sword', monk: 'fist', dokkaebi: 'fist',
   mage: 'magic', poet: 'magic', magus: 'magic', celestial: 'magic', archer: 'bow' };
-function mugongFx(id) {
-  const d = SKILLS[id], c = G && G.cls ? G.cls.id : T && T.cls ? T.cls.id : '';
+function mugongFx(id, cls) {
+  const d = SKILLS[id], c = cls || (G && G.cls ? G.cls.id : T && T.cls ? T.cls.id : '');
   if (!d || !d.side || d.cls !== 'all' || !c) return null;
   const f = 'sm_' + id.replace(/^x_/, '') + '_' + (MUGONG_FAM[c] || 'sword');
   return M.fx[f] ? f : null;
 }
-function skillSheets(id, lv) {
+/** 천뢰신공 (x_cheonroe) 직업별 연출 (2026-12-18 사용자 "전사의 천뢰신공은 전사랑 무슨 상관인지도 모르겠고 공격 스킬 같지도 않고"):
+ *  가는 빛의 검(sm_cheonroe_sword)이 떨어지던 것을, 무기로 벼락을 부르는 한 방으로. 맞는 자리(가장 강한 몬스터의 십자 다섯 칸)는 그대로.
+ *  근접·궁 계열: 연의 금빛 낙뢰(h_hit_light, 몸 너비)가 가운데 칸에 내리꽂히는 바로 그 순간 직업의 무기 자국이 같은 자리에 금빛으로 남는다
+ *  (전사 내리베기, 도적 엇베기, 무사 내리찌르기, 차사 칼바람, 격투가 장력, 도깨비 방망이 폭발). 궁사는 금빛 뇌전시가 먼저 날아가 꽂히고 벼락이 따른다.
+ *  술 계열(주술사, 도사, 마도사, 천인)은 갈래 벼락(xt_cheonroe, 십자 세 칸 너비) 그대로. 십자의 네 팔에는 작은 금빛 불꽃(k_l_thunder): 맞는 칸이 보이게.
+ *  [그림, 칸, 금빛으로 물들임] */
+const CHEONROE_TOUCH = { warrior: ['h_ml_slash', 2.4, true], rogue: ['h_ml_cross', 2.2, true], lancer: ['h_ml_thrust', 2.2, true],
+  reaper: ['h_ml_wind', 2.4, true], monk: ['h_ml_upper', 1.8, true], dokkaebi: ['h_ml_burst', 2.2, false] };
+const CHEONROE = { bolt: 'h_hit_light', magic: 'xt_cheonroe', arrow: 'o_l_javelinshot', arrowTiles: 1.7, spark: 'k_l_thunder', hit: 0.09 };
+function cheonroeSheets(c) {
+  const t = CHEONROE_TOUCH[c];
+  return t ? [CHEONROE.bolt, t[0], CHEONROE.spark] : c === 'archer' ? [CHEONROE.bolt, CHEONROE.arrow, CHEONROE.spark] : [CHEONROE.magic, CHEONROE.spark];
+}
+/** 금빛으로 물들일 그림들을 일꾼에서 미리 (사냥 시작에 그림이 들어온 뒤, 또 시전마다: 이미 있으면 그냥 지나감) */
+function cheonroeTint(c) {
+  const tc = CHEONROE_TOUCH[c];
+  for (const f of [tc && tc[2] ? tc[0] : null, c === 'archer' ? CHEONROE.arrow : null, CHEONROE.spark]) if (f && M.fx[f]) tintAhead(f, GOLD_TINT);
+}
+function cheonroeStrike(targets, st, def, smite) {
+  const c = G.cls.id, p = G.player, tc = CHEONROE_TOUCH[c], bow = c === 'archer', magic = !tc && !bow;
+  const sr = Math.max(1, st.radius || 1), gold = GOLD_TINT;
+  targets.forEach((e, i) => {
+    const tx = e.tx, ty = e.ty;
+    let t0 = i * 0.12;
+    if (bow && M.fx[CHEONROE.arrow]) {
+      // (뇌전시: 영웅의 손에서 과녁의 몸 한가운데로, 1.7칸 길이)
+      const q = { x: p.x, y: p.y - 26 }, end = { x: e.x, y: e.y - 20 }, dx = end.x - q.x, dy = end.y - q.y;
+      const fl = Math.min(0.22, 0.08 + hypot(dx, dy) / 1600);
+      addFx(fxTiles(CHEONROE.arrow, CHEONROE.arrowTiles, 'cr'), q.x, q.y, { mv: [dx, dy, fl], rot: Math.atan2(dy, dx) + Math.PI / 2, area: true, cap: CHEONROE.arrowTiles, delay: t0, tint: gold });
+      t0 += fl;
+    }
+    let at = CHEONROE.hit;
+    if (magic) {
+      const sf = M.fx[CHEONROE.magic] ? CHEONROE.magic : def.fx;
+      at = fxOnArea(fxFit(sf, sr * 2 + 1, 'st'), e, { delay: t0, tile: true, maxUp: STRIKE_MAX_UP }) * (def.hitAt || 0.3);
+    } else {
+      fxOnArea(fxFitFall(CHEONROE.bolt, ONE_TILES, 'cr'), e, { delay: t0, tile: true });
+      if (tc && M.fx[tc[0]]) fxAt(fxTiles(tc[0], tc[1], 'cr'), tx * TILE + TILE / 2, ty * TILE + TILE - 30, { delay: t0 + at * 0.5, tint: tc[2] ? gold : undefined, flip: p.tx > tx });
+    }
+    later(t0 + at, () => {
+      for (const o of onTiles(plusTiles(tx, ty, sr))) {
+        smite(o, st.dmg);
+        if (o !== e) fling(o, tx, ty);
+      }
+      // (십자의 네 팔: 맞는 칸마다 작은 불꽃, 영웅의 것만 — 전장 AI 는 벼락과 무기 자국만)
+      if (!SH && M.fx[CHEONROE.spark]) for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) fxAt(fxTiles(CHEONROE.spark, 0.9, 'cr'), (tx + ax * sr) * TILE + TILE / 2, (ty + ay * sr) * TILE + TILE - 30, { tint: gold, alpha: 0.85, until: 0.45, fadeOut: 0.15 });
+    });
+  });
+}
+function skillSheets(id, lv, cls) {
   const d = SKILLS[id];
   if (!d) return [];
-  const base = mugongFx(id) || (d.yeon ? d.fx : d.modern && M.fx[d.modern] ? d.modern : d.promo === 4 && M.fx['new_' + id] ? 'new_' + id
+  // (cls: whose cast — a war's fighter's own class, war.js aiSkillFx; else the hero's)
+  if (id === 'x_cheonroe') return [...new Set(cheonroeSheets(cls || (G && G.cls ? G.cls.id : T && T.cls ? T.cls.id : '')).filter(f => M.fx[f]))];
+  const base = mugongFx(id, cls) || (d.yeon ? d.fx : d.modern && M.fx[d.modern] ? d.modern : d.promo === 4 && M.fx['new_' + id] ? 'new_' + id
     : d.fxs ? d.fxs[Math.min(lv || 1, d.fxs.length) - 1] : M.fx['s_' + id] ? 's_' + id : d.fx);
   const ids = [base, d.fx, d.fx2, d.fx3, ...(d.fxMore || []), d.fxCast, d.fxShot, d.fxHit, d.fxAfter, d.landFire, ...(d.serpent ? [SERPENT.dot] : []), 'k_' + id, 'k_x_' + id + '_cast', 'k_x_' + id + '_hit', 'k_x_' + id + '_shot'];
   return [...new Set(ids.filter(f => f && M.fx[f]))];
@@ -14623,6 +14676,7 @@ function castNow(skill, st) {
   const def = SKILLS[skill.id];
   // (진영 빛 2026-12-18: 파생과 절기는 그림마다 다른 빛일 수 있다 (data.js SIDE_STYLE tint, tints). 처음 쓸 때 그 기술의 그림을 모두 제 빛으로
   //  일꾼에서 미리 물들여 둔다: 타격, 여파 그림이 처음 나올 때 물들이기를 기다리지 않게)
+  if (skill.id === 'x_cheonroe' && !SH) cheonroeTint(G.cls.id);
   if (def.derive && !SH && !(G.tintWarm || (G.tintWarm = new Set())).has(skill.id)) {
     G.tintWarm.add(skill.id);
     for (const f of skillSheets(skill.id, skill.lv)) { const t = M.fx[f].tint || (!/^(xt_|rx_|cs_|ca_|sx_blood|k_rp_deadly|k_a_bloodsuck|g_nura)/.test(f) && def.tint); if (t) tintAhead(f, t); } // (addFx 와 같은 물들이기)
@@ -14962,6 +15016,7 @@ function castNow(skill, st) {
         .sort(def.strongest ? (a, b) => b.maxHp - a.maxHp : () => Math.random() - 0.5)].slice(0, st.count);
       if (!targets.length) return retry(0.3);
       focusNote('strike', targets[0]);
+      if (skill.id === 'x_cheonroe') { cheonroeStrike(targets, st, def, smite); break; } // (직업별 연출: cheonroeStrike)
       // 이펙트=판정: the picture exactly as wide as what it strikes (2r+1 tiles; one foe: a body across), and
       // a picture that stays strikes while it stays (beatsUnder: the same blow, spread)
       const sr = def.shape === 'plus' ? Math.max(1, st.radius) : st.radius;
