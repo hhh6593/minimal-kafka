@@ -4,7 +4,7 @@ import {
   CLASSES, SKILLS, PASSIVES, STAGES, MAX_SKILLS, MAX_PASSIVES, MAX_SKILL_LEVEL, MAX_PASSIVE_LEVEL, BOSS_AT, MINI_AT,
   CHAMPIONS_AT, FX, ELEMENTS, PROMOS, PROMO_NAMES, RAIDS, YEON_FX, RAID_BOSS_AT, RAID_LIMIT, RAID_RAGE_AT, GWOE_BEASTS, gwoeWeek, BRANCHES, PROMO_BONUS,
   skillStats, areaCap, skillName, levelText, isMend, movesSelf, MEND_FX, MEND_TUNE, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL, CLASS_TRAIT, CLASS_NATURE, natK, natureLines, natureText, PASSIVE9, SIDES, SIDE_AT, SIDE_RANK_DMG, SIDE_BRANCH, SIDE_RIDER, SIDE_OUGI, ULT_SIDE, sidePromoName, DERIVED, DERIVE_K, SIDE_DERIVE, COMBOS,
-  ROLE_NAMES, ROLE_GATE, MON_ROLE_ID, MON_ROLE_NAME, MON_STYLE_ID, MON_STYLE_NAME,
+  utilWords, ROLE_NAMES, ROLE_GATE, MON_ROLE_ID, MON_ROLE_NAME, MON_STYLE_ID, MON_STYLE_NAME,
 } from './data.js';
 import { Audio } from './audio.js';
 import { GYEOK, STATUS, gyeokText, gyeokFor, dragonGyeok, baekGyeok, BAEK_STAR, bulmyeolGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK, ABYSS_TINT as GY_ABYSS_TINT, GYEOK_SIZE, GYEOK_SIZE_MAX } from './gyeok.js';
@@ -4641,6 +4641,7 @@ function dotHit(e, d, color) {
 /** A boss's nature on the hero: its blows may put its status on them, unless a shield wards it. */
 function heroStatus(kind, from) {
   const p = G.player;
+  if (kind === 'slow' && G.buffs.chosangW > G.t) return; // (초상비, 대항전·쟁·무한장의 몫: castUtil)
   if (p.wards && p.wards.has(kind)) {
     if (G.t - (G.wardSaid || -9) > 3) { G.wardSaid = G.t; floatText(p.x, p.y - 78, `${STATUS[kind].name} 막음`, '#9ad8ff'); }
     return;
@@ -5273,11 +5274,11 @@ function utilRow(box, cls) {
   const row = document.createElement('div');
   row.className = 'equip-row';
   const now = utilOf(cls);
-  for (const id of UTIL_ORDER) {
-    const U = UTIL[id], btn = document.createElement('button');
-    btn.className = 'equip util' + (now === id ? ' on' : '');
+  for (const id of utilIds(cls)) {
+    const U = utilDef(cls, id), btn = document.createElement('button');
+    btn.className = 'equip util' + (now === id ? ' on' : '') + (U.own ? ' own' : '');
     btn.dataset.util = id;
-    btn.innerHTML = `<img src="assets/skillicon/${U.icon}.png" alt=""><span>${U.name}</span><small>${U.cd}초</small>`;
+    btn.innerHTML = `<img src="assets/skillicon/${U.icon}.png" alt=""><span>${U.name}</span><small>${U.own ? `${cls.name} ` : ''}${U.cd}초</small>`;
     btn.title = U.text;
     btn.onclick = () => {
       progress.util = progress.util || {};
@@ -5291,14 +5292,15 @@ function utilRow(box, cls) {
   box.append(row);
 }
 let equipTip = null; // the piece (or 보조 기술) the window's card shows
-function showUtilTip(id) {
-  const U = UTIL[id], el = $('#equip-tip');
+function showUtilTip(cls, id) {
+  const U = utilDef(cls, id), el = $('#equip-tip');
   el.hidden = false;
-  el.innerHTML = `<b>${U.name}</b> <span class="sub">보조 기술 (Q로 사용), 재사용 ${U.cd}초</span><div class="o1">${U.text}</div>`;
+  el.innerHTML = `<b>${U.name}</b> <span class="sub">${U.own ? `${cls.name} 보조 기술` : '보조 기술'} (Q로 사용), 재사용 ${U.cd}초</span><div class="o1">${U.text}</div>`
+    + '<div class="sub">사냥터, 레이드, 대항전, 쟁, 무한장에서 쓴다 (수련장, 대회 1:1 빼고)</div>';
 }
 /** The window's card for a piece: its rank, its option lines, its feature and 격. */
 function showPieceTip(cls, kind, t, id) {
-  if (kind === 'util') return showUtilTip(t);
+  if (kind === 'util') return showUtilTip(cls, t);
   const el = $('#equip-tip'), sp = id && pieceSp(cls, id);
   if (!sp && (t === undefined || t < 0)) { el.hidden = true; return; }
   const st = starOf(cls, sp ? 'sp:' + id : `${kind}:${t}`), dragon = !sp && kind === 'weapon' && t === dragonTier(cls);
@@ -5563,7 +5565,7 @@ function buildDoll(cls, g, b, now) {
       icon = bt && bootPic(bt); name = bt ? bt.name : ''; gf = bt ? gradeFrame(bt.grade) : ''; // (신발도 등급 테두리)
       up = st.have.some(id => moveInfo(cls, id).pct > moveInfo(cls).pct);
     } else if (kind === 'util') {
-      const U = UTIL[utilOf(cls)];
+      const U = utilDef(cls, utilOf(cls));
       icon = U && `assets/skillicon/${U.icon}.png`; name = U ? U.name : '';
     } else if (open) {
       const sp = g[kind + 'Sp'], t = g[kind];
@@ -5607,7 +5609,7 @@ function buildSide(cls, g, now) {
   const [kind, t, spId] = tip;
   $('#eq-dl').textContent = '';
   if (kind === 'util') {
-    showUtilTip(t);
+    showUtilTip(cls, t);
     add(utilOf(cls) === t ? '가지고 있음' : '가지기', utilOf(cls) === t ? null : () => { progress.util = progress.util || {}; progress.util[cls.id] = t; saveJson('bs_progress', progress); buildEquip(); }, 'eq-act-wear', true);
   } else if (kind === 'boots') {
     showBootsTip(t);
@@ -8374,7 +8376,10 @@ function heroUtil(u) {
     }
     if (n) floatText(p.x, p.y - 80, u.taunt ? '도발!' : u.hold ? '결박!' : '둔화!', u.taunt ? '#ffd27a' : '#c8a8ff', true);
   }
-  if (G.war) War.heroUtil(u);
+  // (사냥터의 동료: 곁의 보호, 대항전의 guard와 같은 몫 (hurtMember utilGuard))
+  if (u.ally && !G.war) for (const m of G.party || []) if (!m.down && tdist(m, p) <= u.r) m.utilGuard = G.t + u.ally;
+  if (u.lose && !G.war) for (const e of G.enemies) if (!e.kind && tdist(e, p) <= 8) e.lostAt = G.t;
+  return G.war ? War.heroUtil(u) : 0;
 }
 /** 보조 기술 auto: thrown when it would do something (a foe within its reach, a status to lift, an ally hurt near). */
 function utilWant(u) {
@@ -8617,7 +8622,7 @@ function stepHero(dx, dy, dt) {
     p.moving = false;
     p.pushT = (p.pushT || 0) + dt;
     // 초상비 (보조 기술): through the crowd at once, not after half a second's shove.
-    const through = G.buffs.chosang > G.t && there.kind !== 'boss' && !there.cmdr;
+    const through = (G.buffs.chosang > G.t || G.buffs.chosangW > G.t) && there.kind !== 'boss' && !there.cmdr;
     if (!through && (p.pushT < 0.5 || there.moving || there.kind === 'boss' || there.cmdr)) return;
     // (A war: not while fighters of its own side share the hero's tile — the heap would land on them.)
     if (G.war && crowd.has(key(p.tx, p.ty))) return;
@@ -19804,42 +19809,107 @@ function ultSideEnd(us) {
 // One utility technique the player chooses in town (장비 window, utilRow) and throws only by hand:
 // the button left of the 필살기 (or Q). It never goes off by itself, nor by the auto play. Each
 // wears 연's own icon (assets/skillicon) and effect (fx k_*) of the technique it stands for.
+// (2026-12-18 사용자 "왜 사냥터나 레이드만 가능한거야": 대항전, 쟁, 무한장(참가 중)에서도 쓴다. 사람과 겨루는 곳(utilPvp)의 몫은
+//  pvp*: 회복은 회복 끝(HEAL_CAP) 밖의 정해진 몫, 초상비는 걸음 대신(걸음은 장비로만) 둔화를 떨치고 적 사이를 뚫는다,
+//  순간이동은 성벽과 닫힌 성문을 못 넘는다(War.clear). 대회 1:1(W.duel)과 수련장은 그대로 없음.)
 // ---- utility skill tuning (retune here) ----
 const UTIL = {
-  chosang: { name: '초상비', icon: 'rp_walk', fx: 'k_rp_walk', cd: 25, sec: 5, speed: 0.7,
-    text: '5초 동안 이동속도 +70%, 몬스터를 밀치고 지나간다 (재사용 25초)' },
-  heal: { name: '회복', icon: 'c_heal', fx: 'k_c_heal', cd: 35, k: 0.3, text: '체력 30% 즉시 회복 (재사용 35초)' },
-  protect: { name: '보호', icon: 'p_protect', fx: 'k_p_protect', cd: 40, sec: 8, k: 0.25,
-    text: '8초 동안 최대 체력 25%만큼 피해를 막는 보호막 (재사용 40초)' },
-  blink: { name: '순간이동', icon: 'r_blink', fx: 'k_r_blink', cd: 20, range: 4,
-    text: '바라보는 쪽으로 최대 4칸 순간이동, 몬스터 너머로 (재사용 20초)' },
+  chosang: { name: '초상비', icon: 'rp_walk', fx: 'k_rp_walk', cd: 25, sec: 5, speed: 0.7 },
+  heal: { name: '회복', icon: 'c_heal', fx: 'k_c_heal', cd: 35, k: 0.3, pvp: 0.15 },
+  protect: { name: '보호', icon: 'p_protect', fx: 'k_p_protect', cd: 40, sec: 8, k: 0.25 },
+  blink: { name: '순간이동', icon: 'r_blink', fx: 'k_r_blink', cd: 20, range: 4 },
 };
+const UTIL_PVP_AT = '대항전, 쟁, 무한장에서는';
+{
+  const U = UTIL, pc = k => Math.round(k * 100);
+  U.chosang.text = `${U.chosang.sec}초 동안 이동속도 +${pc(U.chosang.speed)}%, 몬스터를 밀치고 지나간다. ${UTIL_PVP_AT} 걸음 대신 ${U.chosang.sec}초 동안 둔화를 떨치고 적 사이를 바로 뚫고 간다 (재사용 ${U.chosang.cd}초)`;
+  U.heal.text = `체력 ${pc(U.heal.k)}% 즉시 회복. ${UTIL_PVP_AT} ${pc(U.heal.pvp)}% (재사용 ${U.heal.cd}초)`;
+  U.protect.text = `${U.protect.sec}초 동안 최대 체력 ${pc(U.protect.k)}%만큼 피해를 막는 보호막 (재사용 ${U.protect.cd}초)`;
+  U.blink.text = `바라보는 쪽으로 최대 ${U.blink.range}칸 순간이동, 몬스터 너머로. 성벽과 닫힌 성문은 못 넘는다 (재사용 ${U.blink.cd}초)`;
+}
 const UTIL_ORDER = ['chosang', 'heal', 'protect', 'blink'];
+// 직업 보조 (2026-12-18 사용자 "보호랑 순간이동 있는 곳에 보조스킬이 있는게 아니고?"): besides the four, one of the class's own in
+// the same slot ('own'), its turn in data.js UTIL's shapes (u: taunt, hold, slow, ally, cleanse, lose; heroUtil and War.heroUtil
+// run it), hide: s seconds unseen (G.buffs.stealth, no 암습 of its own), and shield: a share of the hero's max life as 보호막 for sec s. Its look is the class skill's own (skillicon, fx k_*),
+// its words made from the numbers (utilWords), so what is shown is what is done.
+const UTIL_OWN = {
+  warrior: { name: '호통', icon: 'w_lion', fx: 'k_w_lion', cd: 25, u: { taunt: 4, r: 3 } },
+  rogue: { name: '은신', icon: 'r_stealth', fx: 'k_r_stealth', cd: 20, u: { lose: true }, hide: 2 },
+  mage: { name: '결박', icon: 'm_para', fx: 'k_m_para', cd: 30, u: { hold: 1.5, r: 2 } },
+  poet: { name: '수호진', icon: 'p_spirit', fx: 'k_p_spirit', cd: 35, u: { ally: 4, r: 4, cleanse: true }, shield: 0.15, sec: 4 },
+  archer: { name: '빙결시', icon: 'a_freeze', fx: 'k_a_freeze', cd: 25, u: { slow: 3, r: 4 } },
+  lancer: { name: '패기', icon: 'l_spirit', fx: 'k_l_spirit', cd: 30, u: { hold: 1, r: 2, cleanse: true } },
+  monk: { name: '인고', icon: 'mk_endure', fx: 'k_mk_endure', cd: 25, u: { taunt: 3, r: 3, cleanse: true } },
+  magus: { name: '금제부', icon: 'md_amulet', fx: 'k_md_amulet', cd: 30, u: { hold: 1.2, r: 3 } },
+  celestial: { name: '철옹', icon: 'cl_wall', fx: 'k_cl_wall', cd: 30, u: { taunt: 3, r: 3 }, shield: 0.15, sec: 4 },
+  dokkaebi: { name: '감투', icon: 'dk_hat', fx: 'k_dk_hat', cd: 25, u: { lose: true }, hide: 2 },
+  reaper: { name: '족쇄', icon: 'rp_chain', fx: 'k_rp_chain', cd: 25, u: { slow: 3, r: 3 } },
+};
+for (const U of Object.values(UTIL_OWN)) {
+  U.own = true;
+  U.text = [utilWords(U.u), U.hide && `${U.hide}초 동안 모습을 감춘다`, U.shield && `나는 ${U.sec}초 동안 최대 체력 ${Math.round(U.shield * 100)}%만큼 보호막`].filter(Boolean).join('. ') + ` (재사용 ${U.cd}초)`;
+}
+/** The 보조 기술 a class may carry: its own first, then the four everyone has. */
+function utilIds(cls) {
+  return UTIL_OWN[cls.id] ? ['own', ...UTIL_ORDER] : UTIL_ORDER;
+}
+function utilDef(cls, id) {
+  return id === 'own' ? UTIL_OWN[cls.id] : UTIL[id];
+}
 function utilOf(cls) {
   const id = ((progress.util || {})[cls.id]);
-  return UTIL[id] ? id : 'chosang';
+  return utilDef(cls, id) ? id : 'chosang';
 }
-/** Not in a 문파대항전 (its own keys), nor in the 수련장. */
+/** Against people (대항전, 쟁, 무한장): not a raid. */
+function utilPvp() {
+  return !!(G && G.war && !G.war.raid);
+}
+/** Not in the 수련장, nor a 대회 1:1 (its balance as it is), nor while only watching (무한장, AI만의 판). */
 function utilHere() {
-  return !!G && !G.training && !(G.war && !G.war.raid);
+  if (!G || G.training) return false;
+  const W = G.war;
+  return !W || W.raid || !(W.duel || W.aiOnly || (W.muhan && !W.joined));
 }
 function utilWait() {
   if (!G || G.utilAt === undefined) return 0;
-  return Math.max(0, UTIL[utilOf(G.cls)].cd - (G.t - G.utilAt));
+  return Math.max(0, utilDef(G.cls, utilOf(G.cls)).cd - (G.t - G.utilAt));
 }
 function castUtil() {
   if (!G || G.over || G.dead || G.paused || G.choosing || !utilHere() || utilWait() > 0) return false;
-  if (G.war && G.war.muhan && !G.war.joined) return false; // (무한장: a watcher)
-  const p = G.player, id = utilOf(G.cls), U = UTIL[id];
+  if (G.war && (G.war.countdown || 0) > 0) return false; // (대항전: the opening count)
+  const p = G.player, id = utilOf(G.cls), U = utilDef(G.cls, id), pvp = utilPvp();
   if (G.war) War.moved();
-  switch (id) {
+  if (id === 'own') {
+    if (M.fx[U.fx]) addFx(U.fx, 0, -26, { follow: true, scale: 1.1 });
+    const u = U.u, n = heroUtil(u) || 0;
+    if (U.hide) G.buffs.stealth = Math.max(G.buffs.stealth || 0, G.t + U.hide);
+    if (U.shield) {
+      p.barrier = Math.max(p.barrier || 0, p.maxHp * U.shield);
+      p.barrierUntil = Math.max(p.barrierUntil || 0, G.t + U.sec);
+    }
+    // (on a war's fighters War.heroUtil shows no word of its own: here, with how many it reached)
+    if (G.war && !G.war.raid) {
+      const w = u.taunt ? '도발' : u.hold ? '결박' : u.slow ? '둔화' : u.lose ? '은신' : u.ally ? '보호' : '해독';
+      floatText(p.x, p.y - 112, n > 0 ? `${w} ${n}명` : `${w}!`, u.ally ? '#9ad8ff' : u.taunt ? '#ffd27a' : '#c8a8ff', true);
+    } else if (u.lose) floatText(p.x, p.y - 84, '은신!', '#c8a8ff', true);
+  } else switch (id) {
     case 'chosang':
-      G.buffs.chosang = G.t + U.sec;
+      // (사람과 겨루는 곳: 걸음은 장비로만, 어디서나 같게 (2026-12-18 사용자). 걸음 대신 둔화를 떨치고 막힘 없이 뚫는다)
+      if (pvp) {
+        G.buffs.chosangW = G.t + U.sec;
+        if (p.sts && p.sts.slow) delete p.sts.slow;
+      } else G.buffs.chosang = G.t + U.sec;
       if (M.fx[U.fx]) addFx(U.fx, 0, -26, { follow: true });
       break;
     case 'heal':
       if (p.hp >= p.maxHp) { say('체력이 가득합니다.', 'warn'); return false; }
-      heal(p.maxHp * U.k, false, true);
+      if (pvp) {
+        // (정해진 몫, 물약처럼 1초의 회복 끝 밖: 보인 15%가 그대로)
+        const n = Math.min(p.maxHp * U.pvp, p.maxHp - p.hp);
+        p.hp += n;
+        G.healFree = (G.healFree || 0) + n;
+        healText(p, n);
+      } else heal(p.maxHp * U.k, false, true);
       if (M.fx[U.fx]) addFx(U.fx, 0, -26, { follow: true, scale: 1.3 });
       break;
     case 'protect':
@@ -19852,7 +19922,7 @@ function castUtil() {
       let to = null;
       for (let k = U.range; k >= 1 && !to; k--) {
         const x = p.tx + dx * k, y = p.ty + dy * k;
-        if (!occ.has(key(x, y)) && !holdGround(x, y) && (!G.war || War.pass(x, y)) && (!G.arena || (Hunt.open(x, y) && Hunt.line(p.tx, p.ty, x, y)))) to = [x, y];
+        if (!occ.has(key(x, y)) && !holdGround(x, y) && (!G.war || (War.pass(x, y) && War.clear(p.tx, p.ty, x, y))) && (!G.arena || (Hunt.open(x, y) && Hunt.line(p.tx, p.ty, x, y)))) to = [x, y];
       }
       if (!to) { say('갈 곳이 없습니다.', 'warn'); return false; }
       if (M.fx[U.fx]) addFx(U.fx, p.x, p.y - 26, { scale: 0.9 });
@@ -19882,11 +19952,11 @@ function syncUtil() {
   const on = utilHere();
   if (b.hidden === on) b.hidden = !on;
   if (!on) return;
-  const U = UTIL[utilOf(G.cls)], w = utilWait();
+  const U = utilDef(G.cls, utilOf(G.cls)), w = utilWait();
   put('#util-btn span', U.name);
   put('#util-btn small', w > 0 ? `${Math.ceil(w)}초` : 'Q');
   const ic = `url(assets/skillicon/${U.icon}.png)`;
-  if (shown.utilIcon !== ic) { shown.utilIcon = ic; b.style.backgroundImage = ic; }
+  if (shown.utilIcon !== ic) { shown.utilIcon = ic; b.style.backgroundImage = ic; b.title = `${U.name} (Q): ${U.text}`; }
   b.classList.toggle('ready', w <= 0);
   const k = w > 0 ? w / U.cd : 0, sh = `${(k * 100).toFixed(0)}%`;
   if (shown.utilShade !== sh) { shown.utilShade = sh; b.style.setProperty('--wait', sh); }
@@ -27162,6 +27232,7 @@ function hurtMember(m, dmg, from = null) {
   if (m.gearStyle === 'tank') dmg *= 1 - MATE_STYLE.tank;
   if (G.buffs.shield > G.t) dmg /= 2;
   if (G.buffs.guard > G.t) return;
+  if (m.utilGuard > G.t) dmg *= 0.75; // (보조 기술의 아군 보호, heroUtil)
   dmg *= 1 - shellWard(m); // inside the hero's 현무 shell
   m.hp -= dmg;
   // 피격 연출: a blink of red (no more than three a second, as a big one's white) and 연's blow sound, softer than the hero's.
@@ -35307,7 +35378,9 @@ window.__strike = (n, dmg) => {
 };
 window.__util = () => castUtil();
 window.__move = () => ({ px: heroSpeed(), tps: heroSpeed() / TILE, info: moveInfo(G.cls), core: heroMove().px, opt: opt('speed'), dodge: G.player.style ? G.player.style.dodge : 0, boot: G.player.bootPct || 0, nat: natK(G.cls.id).speed, base: G.player.speed, tx: G.player.tx, ty: G.player.ty, x: G.player.x, y: G.player.y, t: G.t }); // test: 이동속도
-window.__utilState = () => ({ id: utilOf(G.cls), wait: utilWait(), used: G.utilUsed || {}, chosang: G.buffs.chosang > G.t, barrier: G.player.barrier || 0,
+// (tests: the 보조 기술 carried now, for this run only, its wait cleared)
+window.__utilPick = id => { (progress.util = progress.util || {})[G.cls.id] = id; G.utilAt = undefined; return utilOf(G.cls); };
+window.__utilState = () => ({ id: utilOf(G.cls), wait: utilWait(), used: G.utilUsed || {}, chosang: G.buffs.chosang > G.t, chosangW: G.buffs.chosangW > G.t, stealth: G.buffs.stealth > G.t, here: utilHere(), barrier: G.player.barrier || 0,
   speed: heroSpeed(), hidden: $('#util-btn').hidden, procs: [...(G.player.procs || [])] });
 window.__benchRead = () => ({ dealt: G.dealt, gyeok: G.gyeokCount, burst: G.burstN || 0, hp: G.player.hp / G.player.maxHp, t: G.t });
 // For measuring: the hero grown to a level with its build (as a raid starts it), now.

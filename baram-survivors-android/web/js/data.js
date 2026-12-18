@@ -1446,7 +1446,7 @@ const UTIL = {
   p_protect: { ally: 3, r: 4, cleanse: true },
   l_wind: { cleanse: true },
 };
-const utilWords = u => [
+export const utilWords = u => [
   u.taunt && `곁 ${u.r}칸의 적을 ${u.taunt}초 도발한다`,
   u.hold && `곁 ${u.r}칸의 적을 ${u.hold}초 묶는다`,
   u.slow && `곁 ${u.r}칸의 적을 ${u.slow}초 둔화시킨다`,
