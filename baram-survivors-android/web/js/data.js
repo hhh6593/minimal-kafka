@@ -3543,6 +3543,11 @@ export const DERIVE_TINT_CLS = {
     jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
     sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)',
   },
+  // (주술사 2026-12-18: 정파 얼음과 벼락은 청백, 사파 마염은 진홍. 직업 빛이 따로 없어 전사와 같은 짝이 바로 갈린다)
+  mage: {
+    jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
+    sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)',
+  },
 };
 const DERIVE_TIERS = [4, 6, 9], JUNG_AREA_K = 0.6;
 export const DERIVED = {}; // 파생 id → { base, side, tier }
@@ -3600,6 +3605,14 @@ export const SIDE_STYLE = {
   r_bolt_sa: { type: '독', dot: 'poison', dotSec: 4, dotK: 1.6, dmgK: 0.85, fxAfter: 'g_poison_green', afterScale: 0.6, line: '독 묻은 구슬을 가장 강한 몬스터에 박아 4초 동안 짙은 독이 돈다' },
   r_formless_sa: { type: '암살', kind: 'blink', assassin: true, range: 5, count: 1, dot: 'bleed', dotSec: 4, dmgK: 2.2, fx: 'k_u_r_backhit', fxCast: 'k_r_stealth', line: '모습을 감추고 다섯 칸 안 가장 강한 몬스터의 등 뒤로 숨어 들어 목을 긋는다. 보스가 아니면 4초 동안 피를 흘린다' },
   r_shuriken_sa: { type: '흡혈', leech: 0.12, line: '피를 빨아들이는 십자 수리검이 가장 강한 몬스터 둘과 그 상하좌우를 치고, 준 피해의 12%를 빨아들인다' },
+  // 주술사 (2026-12-18): 정파는 얼음과 벼락으로 묶고 지킨다(빙결, 수호, 제압), 사파는 마염으로 태우고 빼앗고 저주한다(작열, 흡혈, 저주).
+  // 정파 얼음이 금빛으로 물들어 불처럼 보이던 것을 청백으로. hex: 몰린 곳이 아니라 가장 강한 몬스터에서 터지고 저주가 그 초만큼 남는다 (game.js detonate)
+  m_ice_jung: { type: '빙결', radius: 1, stun: 0.7, dmgK: 0.3, line: '맑은 얼음덩이가 떨어져 몬스터와 둘레 한 칸을 함께 치고 0.7초 동안 얼린다' },
+  m_frost_jung: { type: '수호', selfShield: 2.5, guardFx: 'k_rp_barrier', dmgK: 0.85, line: '하늘의 한기가 화면의 몬스터마다 얼음을 떨구고, 몸에 얼음 갑옷이 둘러 2.5초 동안 받는 피해가 반으로 준다' },
+  m_chain_jung: { type: '제압', stun: 1, line: '벼락이 몬스터 여섯을 건너뛰며 치고, 맞은 몬스터마다 1초 동안 저리게 묶는다' },
+  m_fire_sa: { type: '작열', dot: 'burn', dotSec: 4, dotK: 1.5, dmgK: 0.8, fxAfter: 'h_hit_fire', afterScale: 0.5, line: '피로 지핀 불덩이가 가장 강한 몬스터에 박혀 4초 동안 몸을 태운다' },
+  m_sammae_sa: { type: '흡혈', leech: 0.12, line: '마공의 삼매진화가 상하좌우 네 줄을 태우며 지나고, 준 피해의 12%를 빨아들인다' },
+  m_seonsim_sa: { type: '저주', hex: 6, dmgK: 0.55, line: '가장 강한 몬스터에 검은 저주를 심어 그 몸과 둘레 한 칸에서 터뜨리고, 저주는 6초 동안 남아 받는 피해를 늘린다. 몸에 걸린 상태이상이 많을수록 세다' },
 };
 for (const [id, o] of Object.entries(SIDE_STYLE)) {
   const d = SKILLS[id];
@@ -3661,8 +3674,9 @@ export const SECT9 = {};
       '두꺼비처럼 웅크려 받아내는 동안 피해를 입지 않고, 터뜨려 둘레를 밀어낸다. 영사장, 뱀처럼 휘는 장풍 셋이 쫓아가 독을 남긴다'],
     ['m_s9_jung', 'mage', 'jung', '종남파', '오뢰정법', { kind: 'sx_oroe', ck: 'spell', dmg: 58, cd: 5, range: 7, stun: 0.4, fx: 'xs_thundercircle', fx2: 'xs_thundercircle' },
       '다섯 갈래 벼락이 가장 강한 몬스터들에게 차례로 떨어지고, 벼락마다 곁의 하나로 튄다'],
-    ['m_s9_sa', 'mage', 'sa', '벽력당', '벽력뇌공', { kind: 'sx_byeok', ck: 'spell', dmg: 62, cd: 4, range: 7, stun: 0.4, fx: 'xs_thunderblast', fx2: 'xs_thundercrack', fx3: 'xs_thundercrack' },
-      '쓸 때마다 단이 오른다. 일단 낙뢰, 이단 연쇄 번개, 삼단 번개처럼 줄을 꿰뚫고 달려간다'],
+    // (2026-12-18 무협지의 벽력당은 화약의 문파: 벼락 셋 → 던져 터뜨리는 벽력탄. game.js sx_byeok)
+    ['m_s9_sa', 'mage', 'sa', '벽력당', '벽력탄', { kind: 'sx_byeok', ck: 'spell', dmg: 62, cd: 4, range: 7, stun: 0.4, fx: 'k_cl_boom', fx2: 'k_x_md_orbfire_shot' },
+      '쓸 때마다 단이 오른다. 일단 벽력탄 한 알이 가장 강한 몬스터와 둘레 한 칸을, 이단 세 알이 몬스터가 몰린 세 곳을 날리고, 삼단 뇌화탄이 가장 몰린 곳 다섯 칸 네모를 날려 0.4초 동안 묶는다'],
     ['p_s9_jung', 'poet', 'jung', '아미파', '불광보조', { kind: 'sx_bulgwang', ck: 'nova', dmg: 40, cd: 9, radius: 2, duration: 5, heal: 0.015, shieldT: 3, fx: 'sx_glow' },
       '발밑에 연꽃이 피어 그 위에 선 동안 체력을 채우고 둘레를 치며, 3초 동안 받는 피해가 반이 된다'],
     ['p_s9_sa', 'poet', 'sa', '성수파', '소요삼소산', { kind: 'sx_samso', ck: 'spell', dmg: 56, cd: 6, radius: 2, range: 6, fx: 'xs_pinkpillar' },
@@ -3689,6 +3703,8 @@ export const SECT9 = {};
 // 붙어 보였다 → 혈도는 진홍. 물들인 빛은 그 절기가 놓는 그림 모두에 (game.js addFx)
 // (2026-12-17 사용자: 매화검법은 분홍이 제 빛깔이고 정파답다 → 물들이지 않고 원래 분홍 꽃잎 그대로)
 if (SKILLS.w_s9_sa) SKILLS.w_s9_sa.tint = DERIVE_TINT_CLS.warrior.sa;
+// (주술사 2026-12-18: 종남 오뢰정법은 제 빛 그대로 청백 벼락, 벽력당 벽력탄의 불길은 진홍으로 물들여 한눈에 갈리게)
+if (SKILLS.m_s9_sa) SKILLS.m_s9_sa.tint = DERIVE_TINT_CLS.mage.sa;
 // 차수별 피해 정렬 (2026-12-12 사용자 "저차수 스킬이 이상하게 고차수보다 압도적으로 세진 않은지"): 직업마다 기술 하나만 쥐고 8초,
 // 허수아비 보스 + 떼에 준 피해(보스 9배 셈)를 그 직업 9차 공격기의 가운데값과 견줘 쟀다. 차수 p 의 기술은 그 값의 0.8 + 0.08p
 // 배를 크게 넘지 않게 (넘은 만큼 깎되 0.5배까지), 9차라도 가운데값의 2.5배를 넘으면 2배로, 9차인데 45% 아래인 공격기는 1.6배까지
