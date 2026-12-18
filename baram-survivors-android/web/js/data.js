@@ -3543,6 +3543,11 @@ export const DERIVE_TINT_CLS = {
     jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
     sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)',
   },
+  // (궁사 2026-12-18: 같은 짝. 점창 후예사일의 해와 오독문 만고독시의 독빛은 제 빛이라 그대로)
+  archer: {
+    jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
+    sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)',
+  },
   // (도사 2026-12-18: 같은 짝. 아미 불광보조의 금빛 연꽃은 불광이라는 제 빛이라 물들이지 않음)
   poet: {
     jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
@@ -3593,6 +3598,22 @@ for (const [cls, sides] of Object.entries(SIDE_DERIVE)) {
 // 사파는 파고들어 빼앗는다(돌진, 흡혈, 광폭): 뛰어들어 베고, 피를 빨고(leech: 준 피해의 몫, 한 번에 체력 2%까지), 끝나면 몸이 달아오른다(rage 초 동안 가속).
 // every: 몸을 지키거나 다는 것은 그 초에 한 번 (재사용이 짧은 기술이면 늘 걸려 있어서)
 // type 은 기술 창 꼬리표, line 은 설명의 앞말. 피해는 바뀐 유형에서 전체 기여가 비슷하게. 영웅과 AI(war.js castSkill) 같은 정의.
+// 유형별 진영 빛 (2026-12-18 사용자 "정사가 청백 진홍 둘뿐이라 단조롭다, 금빛도 좋고 같은 계열 안에서 다채롭게"): 정파는 밝고 맑은 빛, 사파는 어둡고 탁한 빛.
+// SIDE_STYLE 의 tint 로 기술마다 덮는다 (없으면 직업 바탕 DERIVE_TINT_CLS). 정파: 청백 제압 빙결, 금빛 수호 천벌, 옥빛 정화 치유, 하늘빛 견제 바람, 은백 비검 검기.
+// 사파: 진홍 흡혈 출혈, 자흑 저주 마공, 독록 독, 주황 광폭 작열, 흑적 암살
+export const SIDE_PALETTE = {
+  청백: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
+  금빛: 'grayscale(1) brightness(0.6) sepia(1) saturate(6) hue-rotate(5deg) brightness(1.75)',
+  옥빛: 'grayscale(1) brightness(0.6) sepia(1) saturate(5) hue-rotate(105deg) brightness(1.8)',
+  하늘빛: 'grayscale(1) brightness(0.6) sepia(1) saturate(4) hue-rotate(150deg) brightness(2.1)',
+  은백: 'grayscale(1) brightness(0.7) sepia(0.4) saturate(2) hue-rotate(180deg) brightness(1.9)',
+  진홍: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)',
+  자흑: 'grayscale(1) brightness(0.45) sepia(1) saturate(12) hue-rotate(235deg) brightness(1.05) contrast(1.2)',
+  독록: 'grayscale(1) brightness(0.45) sepia(1) saturate(10) hue-rotate(55deg) brightness(1.05) contrast(1.2)',
+  주황: 'grayscale(1) brightness(0.5) sepia(1) saturate(14) hue-rotate(-12deg) brightness(1.2) contrast(1.15)',
+  흑적: 'grayscale(1) brightness(0.3) sepia(1) saturate(18) hue-rotate(-35deg) brightness(0.9) contrast(1.4)',
+};
+const SP = SIDE_PALETTE;
 export const SIDE_STYLE = {
   w_tiger_jung: { name: '백호수호참', type: '수호', selfShield: 2, every: 8, guardFx: 'k_w_lion', line: '정면을 크게 벤 뒤 백호의 방패로 몸을 감싸 2초 동안 받는 피해가 반으로 준다(8초에 한 번)' },
   w_howl_jung: { name: '천호진악', type: '제압', stun: 0.5, dmgK: 0.9, line: '포효가 몸에서 물결처럼 퍼져 화면의 몬스터를 치고 0.5초 동안 얼어붙게 한다. 멀어질수록 약하다' },
@@ -3625,6 +3646,14 @@ export const SIDE_STYLE = {
   p_orb_sa: { type: '흡혈', leech: 0.12, line: '피로 물든 구슬이 가장 강한 몬스터를 치고, 준 피해의 12%를 빨아들인다' },
   p_judge_sa: { type: '저주', curse: 5, dmgK: 0.6, line: '하늘의 벌을 비틀어 몬스터 셋과 그 둘레 한 칸에 떨어뜨리고, 맞은 몬스터에 5초 동안 저주를 남겨 받는 피해를 늘린다' },
   p_flash_sa: { type: '독', dot: 'poison', dotSec: 4, dotK: 1.6, line: '검은 섬광이 가장 강한 몬스터 둘을 꿰뚫고 4초 동안 짙은 독을 심는다' },
+  // 궁사 (2026-12-18): 바탕이 정파는 셋 다 둘레를 치는 폭발과 화살비, 사파는 셋 다 한 줄 꿰뚫기라 같은 진영 안에서 결이 같았다.
+  // 정파 궁사는 멀리서 누르고 버틴다(제압, 견제, 수호), 사파 궁사는 꿰고 몰아치고 빼앗는다(출혈, 광폭, 흡혈)
+  a_bomb_jung: { type: '제압', stun: 0.5, line: '터지는 화살이 몬스터 곁에 떨어져 다섯 칸 네모를 날리고 0.5초 동안 묶는다' },
+  a_storm_jung: { type: '견제', slow: 2.5, tint: SP.하늘빛, line: '화살비가 몬스터가 몰린 아홉 칸 네모에 쏟아지고, 맞은 몬스터는 2.5초 동안 느려진다' },
+  a_whirl_jung: { type: '수호', tint: SP.금빛, selfShield: 2, every: 6, guardFx: 'k_l_guard', line: '바른 바람의 화살비가 일곱 칸 네모를 휩쓸고, 바람이 몸을 둘러 2초 동안 받는 피해가 반으로 준다(6초에 한 번)' },
+  a_spiral_sa: { type: '출혈', dot: 'bleed', dotSec: 5, dmgK: 0.85, line: '피 먹은 나선 화살이 한 줄을 꿰뚫고, 꿰인 몬스터마다 5초 동안 피를 흘린다(보스 제외)' },
+  a_rapid_sa: { type: '광폭', tint: SP.주황, rage: 1.5, every: 8, dmgK: 0.95, line: '가장 강한 몬스터에 피 먹은 화살을 몰아친 뒤 몸이 달아 1.5초 동안 모든 기술이 빨리 돈다(8초에 한 번)' },
+  a_inferno_sa: { type: '흡혈', leech: 0.12, line: '핏빛 불화살이 여덟 칸을 꿰뚫고, 준 피해의 12%를 빨아들인다' },
   m_seonsim_sa: { type: '저주', hex: 6, dmgK: 0.55, line: '가장 강한 몬스터에 검은 저주를 심어 그 몸과 둘레 한 칸에서 터뜨리고, 저주는 6초 동안 남아 받는 피해를 늘린다. 몸에 걸린 상태이상이 많을수록 세다' },
 };
 for (const [id, o] of Object.entries(SIDE_STYLE)) {

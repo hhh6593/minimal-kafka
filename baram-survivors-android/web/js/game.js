@@ -15004,6 +15004,7 @@ function castNow(skill, st) {
         later(rowFx ? rowAt(d) + (def.rowHit || 0) : 0.04 + (beam ? 0.06 : lpj && lpj.sp ? dur * Math.max(0, d - 0.5) / (def.depth - 0.5) : dur * Math.min(1, d / def.depth)), () => {
           hitOn(e);
           smite(e, st.dmg * lk, [dx, dy]);
+          if (def.dot && e.hp > 0) applyStatus(e, def.dot, def.dotSec || 3, def.dotK || 1); // (출혈기 data.js SIDE_STYLE: 꿰인 몸마다)
           // A thrust drives them on along it; one that went through throws them aside.
           if (def.dash) fling(e, e.tx - dy, e.ty - dx); else fling(e, lx, ly);
         });
