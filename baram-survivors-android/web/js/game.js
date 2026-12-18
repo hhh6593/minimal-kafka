@@ -12449,7 +12449,7 @@ function hurtEnemy(e, dmg, push = null) {
     * (own && !G.procHitting ? traitHit(e) : 1) // 직업 특성 (data.js CLASS_TRAIT: 투지·연타·저주 각인·뚝딱)
     * (own && G.side ? sideSkillK(G.blowSrc) : 1) // 정파는 여럿을 치는 기술, 사파는 하나를 노리는 기술
     * (own && G.lone && G.lone.boss && (e.kind === 'boss' || e.kind === 'mini') ? 1 + G.lone.boss : 1) // 낭인: 직업마다 우두머리·정예에게 (LONE.byCls)
-    * (own && G.sideBoss && (e.kind === 'boss' || e.kind === 'mini') ? 1 + G.sideBoss : 1) // 진영의 직업별 우두머리 보정 (SIDE_BOSS: 격투가, 무사)
+    * (own && G.sideBoss && (e.kind === 'boss' || e.kind === 'mini') ? 1 + G.sideBoss : 1) // 진영의 직업별 우두머리 보정 (SIDE_BOSS)
     * (own && G.side && G.side.big && (e.kind === 'boss' || e.kind === 'mini' || e.war) ? 1 + G.side.big : 1) // 사파: 우두머리, 정예, 쟁의 무사에게 더 (2026-12-12 점검: 보스에서도 정파가 앞서 사파를 고를 까닭이 없었음)
     * (own && !(e.kind === 'boss' || e.kind === 'mini' || e.war) && SKILLS[G.blowSrc] && SKILLS[G.blowSrc].derive === 'sa' ? DERIVE_K.sa.minion : 1) // 사파 파생: 졸개에겐 덜 (강한 놈을 노리는 수)
   // 몬스터 역할 '방패': a blow from the side it guards (the hero there) is half stopped — from beside, behind, or while it reels, whole
@@ -24334,7 +24334,15 @@ const LONE = { name: '낭인', color: '#3e5a6e', dmg: 0.35, cd: 0.15, hp: 0.1, b
 // 중앙값 5회: 격투가 정파 2.35만 대 사파 6.57만, 무사 1.54만 대 3.22만). 사파는 사혈:기의 저주(받는 피해 +40%)가 보스에 늘 걸려 있고
 // 구음백골조, 혈하창, 혈룡사멸이 한 몸을 거듭 친다. 정파의 기절과 밀쳐내기는 보스에 듣지 않는다. 정파는 떼를 누르는 편이라 차이는 두되,
 // 약한 쪽이 센 쪽의 70%쯤 오도록 정파는 더, 사파는 덜 (두 편 평균은 그대로라 낭인 보정 LONE.byCls 는 맞춰 둔 그대로). 우두머리와 정예에게만
-const SIDE_BOSS = { monk: { jung: 0.6, sa: -0.28 }, lancer: { jung: 0.38, sa: -0.18 } };
+// 2026-12-18 나머지 직업도 (사용자 "나머지 정사 격차도 맞추고"): 같은 재기로 정파:사파가 전사 0.66, 도적 0.45, 주술사 0.72, 도사 0.38,
+// 궁사 0.54, 천인 0.50, 도깨비 0.59. 사파의 저주와 출혈, 우두머리 피해가 두 편이 같이 쓰는 기술(도사 벽력탄 등)을 두세 배로 키운다.
+// 약한 쪽이 80%쯤 (재어 보니 0.77~0.89), 격투가도 0.73이라 조금 더. 차사는 정파가 조금 앞서고 차이가 작아(0.78~0.92) 그대로.
+// 재는 법: 게임 밖 쪽에서 저장을 써야 한다 (게임 쪽에서 새로 읽으면 pagehide 저장이 앞의 진영으로 덮어써 측정이 섞임).
+const SIDE_BOSS = {
+  monk: { jung: 0.68, sa: -0.31 }, lancer: { jung: 0.38, sa: -0.18 },
+  warrior: { jung: 0.12, sa: -0.08 }, rogue: { jung: 0.42, sa: -0.19 }, mage: { jung: 0.07, sa: -0.05 }, poet: { jung: 0.72, sa: -0.27 },
+  archer: { jung: 0.27, sa: -0.14 }, celestial: { jung: 0.34, sa: -0.17 }, dokkaebi: { jung: 0.2, sa: -0.12 },
+};
 function sideBoss(c, k) { return (SIDE_BOSS[c] && SIDE_BOSS[c][k]) || 0; }
 /** 진영 설명 뒤에 붙는 그 직업의 우두머리 보정 (없으면 빈 글). 보여 주는 수치 = SIDE_BOSS 그대로 */
 function sideBossTxt(c, k) { const v = sideBoss(c, k); return v ? `. ${josa((CLASSES.find(x => x.id === c) || {}).name || '', '은')} 우두머리와 정예에게 ${v > 0 ? '+' : '-'}${Math.round(Math.abs(v) * 100)}%` : ''; }
