@@ -19,9 +19,11 @@ import { CHEONG_WORN } from './warperks.js';
 import { CAPES, capeNames } from './capes.js';
 import { REGION, REGION_COLOR, regionNames } from './region.js';
 import { EGG, EGG_SIG, EGG_AURA } from './egg.js';
+import { OLDB, OLDB_HINT, OLDB_COLOR } from './oldbaram.js';
 import { CHAMP_GEAR, champNames } from './champgear.js';
 export { CHAMP_GEAR, CHAMP_TIER, CHAMP_STAR_COST } from './champgear.js';
 export { EGG, EGG_SIG, EGG_COLLAB, EGG_FLASHY } from './egg.js';
+export { OLDB, OLDB_OF, OLDB_DENS, OLDB_TIER, OLDB_HINT, OLDB_COLOR, OLDB_ICONS, oldbCount } from './oldbaram.js';
 export { REGION, REGION_TIER, INDIA_GROUNDS, SILLA_GROUNDS } from './region.js';
 import { MYEONGPUM, myeongpumNames, DM_SINGAP } from './myeongpum.js';
 import { HELMS, HELMS_LATE, helmNames } from './helms.js';
@@ -31,6 +33,7 @@ import { HERO_WEAPONS } from './heroline.js';
 export { HERO_LINE, HERO_STEP, HERO_WEAPONS } from './heroline.js';
 export { HELMS, HELMS_LATE, HELM_TIER } from './helms.js';
 import { SP_LOOK, RAID_LOOK } from './splook.js';
+import { CRAFT_TINT_ADD, PLAIN_LOOK_ADD } from './splook_add.js'; // (등급별 외형 사다리: 같은 그림을 쓰던 조합 장비와 진품의 색)
 export { MUSIN_SET, musinSetOf } from './armory.js';
 
 // The name each source gives its specials.
@@ -699,8 +702,13 @@ export const BAEK_DRESS = { pal: 'pearl', tint: 0.9, glow: 0.95, glowColor: '#9f
 //   3 꼭대기(사흉 3단 천마천사, 청련지옥구겸, 스페셜 용무기 백 ★1~★5 — ★5는 무기 그림도 흰빛 제십) — 숨쉬는 큰 빛 + 도는 고리 + 알갱이 더 많이 (격의 꽃: GYEOK_TIER 신화 빛)
 //   4 맨 꼭대기(불멸 용무기, 2026-11-29) — 가장 화려하게: 더 큰 빛 + 엇갈려 도는 고리 둘(핏빛·금빛) + 알갱이 열 + 발밑에서 오르는 불티
 // 심낫류는 빛 대신 검은 기운(dark 0..3: 청룡 옅게 → 군주 → 악마 짙게 → 구겸 가장 짙고 검은 연기 올라감).
+//   (2026-12-18 등급별 외형 사다리, 사용자 "진품 등의 무기나 등급별 외형적 차이": 일반 → 진품 사이에 한 칸 —
+//   0.5 사냥터 보스 진품: 옅은 금빛 + 도는 알갱이 둘, 0.7 레이드 진품과 깊은 사냥터의 진품: 조금 더 + 알갱이 셋. 1 전설도 알갱이 셋을 얹어
+//   진품보다 한 칸 위로 읽히게. 무기 단련 +5부터는 따로 칼끝 반짝임(game.js enhGlint): +5 둘, +10 셋, +15 넷)
 export const VISUAL_TIER = {
-  1: { r: 22, a: 0.3, pulse: 0.05, motes: 0, ring: false },
+  0.5: { r: 18, a: 0.13, pulse: 0.05, motes: 2, ring: false, mk: 0.75 },
+  0.7: { r: 20, a: 0.19, pulse: 0.06, motes: 3, ring: false, mk: 0.85 },
+  1: { r: 22, a: 0.3, pulse: 0.05, motes: 3, ring: false },
   2: { r: 28, a: 0.48, pulse: 0.08, motes: 4, ring: false },
   3: { r: 36, a: 0.62, pulse: 0.14, motes: 7, ring: true },
   4: { r: 42, a: 0.7, pulse: 0.16, motes: 10, ring: true, ring2: true, embers: 6 },
@@ -718,6 +726,9 @@ export function weaponVisual(sp, dragonStep = 0, sinsu = null) {
     return null;
   }
   const c = sp.craft;
+  // 보스 진품 (조합·고유 아닌 것): 사냥터 진품은 옅은 금빛, 레이드 진품과 깊은 사냥터(LATE_SPECIAL.deep)의 진품은 그 위 한 칸 (레이드는 은빛 푸른 알갱이)
+  if (!c && !sp.rarity && sp.src) return sp.raid ? { tier: 0.7, color: '190,215,255', mote: '225,238,255' }
+    : sp.rank >= LATE_SPECIAL.deep ? { tier: 0.7, color: '255,214,120', mote: '255,240,190' } : { tier: 0.5, color: '255,214,120', mote: '255,240,190' };
   if (sp.rarity) return sp.taecho ? { tier: 2, color: '255,207,90', mote: '255,246,220' } : { tier: 2, color: '255,50,20', mote: '255,150,60' };
   if (!c) return null;
   if (c.judge) return { tier: [1, 1, 2, 3][c.dark || 0], dark: c.dark || 0 };
@@ -732,6 +743,7 @@ export function weaponVisual(sp, dragonStep = 0, sinsu = null) {
   // (서라벌 유령구미호: 1단은 여우불의 옅은 푸른빛, 2단 황금구미호는 금빛 — 무기 자체의 빛은 region.js SR_*_DRESS)
   if (sp.kind === 'weapon' && c.region === 'silla') return c.regionStep >= 2 ? { tier: 2, color: REGION_COLOR.silla, mote: '255,240,190' } : { tier: 1, color: '150,205,255' };
   if (sp.kind === 'weapon' && c.region) return { tier: c.regionStep >= 2 ? 2 : 1, color: REGION_COLOR[c.region], mote: REGION_COLOR[c.region] };
+  if (c.oldb) return { tier: 1, color: OLDB_COLOR.glow, mote: OLDB_COLOR.mote }; // (구바람 무기: 옛 종이빛)
   if (sp.kind === 'weapon' && (c.city || c.egg)) return { tier: 1, color: '120,230,255' };
   if (sp.kind === 'weapon' && c.collab && EGG_AURA[c.eggAura]) { const A = EGG_AURA[c.eggAura]; return { tier: 2, ...A }; }
   if (sp.kind === 'weapon' && (c.collab || c.flashy)) return { tier: c.flashy ? 2 : 1, color: c.flashy ? '255,214,120' : '255,150,190', mote: c.flashy ? '255,240,190' : '255,190,220' };
@@ -1653,7 +1665,7 @@ export const raidRecOn = r => !!(r && RAID_REC[r.id]);
 
 // 같은 그림을 쓰던 조합 장비 둘 (격투가): 용비멸아갑은 용비파천갑과 같은 연의 대련복(연의 용비 멸아는 걷는 틀의 그림이 없음), 다크
 // 임페리얼 날개는 그 날개 그림이 없어 몰락자망토. 뒤의 것을 색 바꿔 (이름은 이미 다름).
-for (const [id, per] of Object.entries({ cr_dragon_armor2: { monk: 3 }, cr_cape_imperial: { monk: 4 } }))
+for (const [id, per] of Object.entries({ cr_dragon_armor2: { monk: 3 }, cr_cape_imperial: { monk: 4 }, ...CRAFT_TINT_ADD }))
   if (SPECIAL[id]) for (const [c, k] of Object.entries(per)) (SPECIAL[id].tint = SPECIAL[id].tint || {})[c] = k;
 // 이름이 앞의 줄과 겹치는 레이드 세트 장비 (splook.js RAID_LOOK: 바루나, 선계, 신 용궁 탑, 이계의 문의 청룡의검, 다섯 레이드의
 // 천성대방패 …): 그 자리에 제 이름과 연의 장비 하나의 모습 (LOOK_FIX, 이름으로), 모자란 칸은 색 (PLACE_TINT). 가방의 자리는 그대로.
@@ -1674,3 +1686,17 @@ for (const [who, kinds] of Object.entries(RAID_LOOK)) {
   }
 }
 raidPlacesNamed();
+// 일반 장비 줄에서 앞의 것과 같은 그림이던 것 (등급별 외형 사다리, splook_add.js PLAIN_LOOK_ADD): 이름은 그대로, 입은 모습은 연의 다른 장비.
+for (const [cls, kinds] of Object.entries(PLAIN_LOOK_ADD))
+  for (const [kind, names] of Object.entries(kinds)) Object.assign((((LOOK_FIX[cls] = LOOK_FIX[cls] || {})[kind] = LOOK_FIX[cls][kind] || {})), names);
+
+// 구바람 무기 (2026-12-18, oldbaram.js): 직업마다 한 자루, 숨은 순례(옛 일곱 굴)로만. items.js 맨 끝(저장된 자리는 안 움직임). 조합 없음(special),
+// 떨어지지 않음(dropFrom 없음). 입은 모습은 그 직업 연 무기 레이어를 옛 그림 빛깔로 (base, tint), 아이콘은 옛 그림 (oldIcon).
+for (const c of OLDB) {
+  CRAFTS.push(c);
+  const sp = { id: c.id, src: 'craft', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0, gyeok: null, base: c.base, tint: c.tint,
+    oldIcon: c.oldIcon, srcName: `구바람 순례: ${OLDB_HINT}` };
+  SPECIALS.push(sp);
+  SPECIAL[c.id] = sp;
+  for (const k of c.only) specialBase(sp, k);
+}
