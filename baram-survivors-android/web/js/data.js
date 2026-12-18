@@ -3623,7 +3623,7 @@ for (const [cls, sides] of Object.entries(SIDE_DERIVE)) {
 // 사파: 진홍 흡혈 출혈, 자흑 저주 마공, 독록 독, 주황 광폭 작열, 흑적 암살
 export const SIDE_PALETTE = {
   청백: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
-  금빛: 'grayscale(1) brightness(0.6) sepia(1) saturate(6) hue-rotate(5deg) brightness(1.75)',
+  금빛: 'grayscale(1) brightness(0.4) sepia(1) saturate(5) hue-rotate(-5deg) brightness(1.85)', // (밝은 곳이 레몬빛으로 바래던 것을 짙은 금빛으로: 붉은빛이 먼저 차고 초록이 덜 차게)
   옥빛: 'grayscale(1) brightness(0.6) sepia(1) saturate(5) hue-rotate(105deg) brightness(1.8)',
   하늘빛: 'grayscale(1) brightness(0.6) sepia(1) saturate(4) hue-rotate(150deg) brightness(2.1)',
   은백: 'grayscale(1) brightness(0.7) sepia(0.4) saturate(2) hue-rotate(180deg) brightness(1.9)',
@@ -3634,60 +3634,62 @@ export const SIDE_PALETTE = {
   흑적: 'grayscale(1) brightness(0.3) sepia(1) saturate(18) hue-rotate(-35deg) brightness(0.9) contrast(1.4)',
 };
 const SP = SIDE_PALETTE;
+// (전사, 도적, 무사, 격투가, 마도사, 주술사, 도사 2026-12-18 사용자 "정사가 파랑 적색뿐, 금빛도 좋고 같은 계열 안에서 여러 빛으로, 단색일 필요도 없다"):
+// (천인, 도깨비도 같이.) 한 직업의 정파 셋, 사파 셋이 서로 다른 빛이 되게 유형대로 나눴다. 수호 방패, 타격 그림은 tints 로 같은 진영의 다른 빛. 흑적은 더하기 그림에서 분홍으로 떠 보통 그림에만
 export const SIDE_STYLE = {
-  w_tiger_jung: { name: '백호수호참', type: '수호', selfShield: 2, every: 8, guardFx: 'k_w_lion', line: '정면을 크게 벤 뒤 백호의 방패로 몸을 감싸 2초 동안 받는 피해가 반으로 준다(8초에 한 번)' },
-  w_howl_jung: { name: '천호진악', type: '제압', stun: 0.5, dmgK: 0.9, line: '포효가 몸에서 물결처럼 퍼져 화면의 몬스터를 치고 0.5초 동안 얼어붙게 한다. 멀어질수록 약하다' },
-  w_tarok_jung: { name: '천강호신풍', type: '수호', selfShield: 2.4, every: 6, guardFx: 'k_w_lion', line: '몸을 돌려 둘레 두 칸을 여덟 번 휩쓸고, 도는 동안 받는 피해가 반으로 준다' },
-  w_fly_sa: { name: '혈랑돌격', type: '돌진', kind: 'charge', ck: 'nova', range: 5, radius: 1, cdK: 1.25, fx: 'k_w_rush', fx2: 'k_w_talm', strongest: false, line: '앞의 몬스터에게 피를 끓여 뛰어들고, 내려선 곳 둘레 한 칸을 벤다. 뛰어들며 0.4초 동안 피해를 입지 않는다' },
-  w_sword_sa: { name: '쇄혼흡혈무', type: '흡혈', leech: 0.12, line: '파고들며 한 몬스터를 거듭 베고, 준 피해의 12%를 빨아들인다' },
-  w_rush_sa: { type: '광폭', rage: 1.5, every: 10, dmgK: 0.9, line: '피바람을 두르고 한 줄을 꿰뚫은 뒤 광폭해져 1.5초 동안 모든 기술이 빨리 돈다(10초에 한 번)' },
+  w_tiger_jung: { tint: SP.은백, tints: { guardFx: SP.금빛 }, name: '백호수호참', type: '수호', selfShield: 2, every: 8, guardFx: 'k_w_lion', line: '정면을 크게 벤 뒤 백호의 방패로 몸을 감싸 2초 동안 받는 피해가 반으로 준다(8초에 한 번)' },
+  w_howl_jung: { tint: SP.청백, tints: { fxHit: SP.하늘빛 }, name: '천호진악', type: '제압', stun: 0.5, dmgK: 0.9, line: '포효가 몸에서 물결처럼 퍼져 화면의 몬스터를 치고 0.5초 동안 얼어붙게 한다. 멀어질수록 약하다' },
+  w_tarok_jung: { tint: SP.금빛, tints: { fxHit: SP.하늘빛, fxCast: SP.은백 }, name: '천강호신풍', type: '수호', selfShield: 2.4, every: 6, guardFx: 'k_w_lion', line: '몸을 돌려 둘레 두 칸을 여덟 번 휩쓸고, 도는 동안 받는 피해가 반으로 준다' },
+  w_fly_sa: { tint: SP.흑적, tints: { fx2: SP.진홍 }, name: '혈랑돌격', type: '돌진', kind: 'charge', ck: 'nova', range: 5, radius: 1, cdK: 1.25, fx: 'k_w_rush', fx2: 'k_w_talm', strongest: false, line: '앞의 몬스터에게 피를 끓여 뛰어들고, 내려선 곳 둘레 한 칸을 벤다. 뛰어들며 0.4초 동안 피해를 입지 않는다' },
+  w_sword_sa: { tint: SP.진홍, name: '쇄혼흡혈무', type: '흡혈', leech: 0.12, line: '파고들며 한 몬스터를 거듭 베고, 준 피해의 12%를 빨아들인다' },
+  w_rush_sa: { tint: SP.주황, tints: { fxAfter: SP.진홍 }, type: '광폭', rage: 1.5, every: 10, dmgK: 0.9, line: '피바람을 두르고 한 줄을 꿰뚫은 뒤 광폭해져 1.5초 동안 모든 기술이 빨리 돈다(10초에 한 번)' },
   // 도적 (2026-12-17 사용자 "도적도 같은 방식으로"): 바탕이 정파는 셋 다 날아드는 검무(blink), 사파는 던지는 암기라 짝끼리도, 같은 진영 안에서도 결이 같았다.
   // 정파 도적은 거리를 두고 누른다(견제, 비검, 제압): 치고 빠지고, 선 자리에서 검을 날려 묶고, 둘레를 끊어 묶는다.
   // 사파 도적은 숨어 들어가 빼앗는다(독, 암살, 흡혈): 독을 심고, 가장 강한 몬스터 등 뒤로 숨어 들어 목을 긋고, 피를 빤다.
   // back: 벤 뒤 처음 선 칸으로 물러남, assassin: 가장 강한 몬스터의 등 뒤로, dot/dotSec/dotK: 맞은 몬스터에 상태이상 (game.js blink, spell)
-  r_dance_jung: { type: '견제', back: true, slow: 1.5, line: '바람처럼 날아들어 네 번 베고 곧장 처음 선 자리로 물러난다. 베인 몬스터는 1.5초 동안 느려진다' },
-  r_flysword_jung: { type: '비검', kind: 'spell', range: 6, stun: 0.6, fxShot: 'sx_kunai', shotRot: 0, fxHit: 'k_r_flysword', line: '선 자리에서 검 셋을 날려 몬스터 셋에 꽂고, 꽂힌 몬스터를 0.6초 동안 그 자리에 묶는다' },
-  r_hidden_jung: { type: '제압', kind: 'nova', radius: 2, stun: 0.5, dmgK: 1.6, cdK: 1.6, fxHit: 'k_r_dance', line: '보이지 않는 칼이 몸 둘레 두 칸을 한꺼번에 끊고 0.5초 동안 묶는다' },
-  r_bolt_sa: { type: '독', dot: 'poison', dotSec: 4, dotK: 1.6, dmgK: 0.85, fxAfter: 'g_poison_green', afterScale: 0.6, line: '독 묻은 구슬을 가장 강한 몬스터에 박아 4초 동안 짙은 독이 돈다' },
-  r_formless_sa: { type: '암살', kind: 'blink', assassin: true, range: 5, count: 1, dot: 'bleed', dotSec: 4, dmgK: 2.2, fx: 'k_u_r_backhit', fxCast: 'k_r_stealth', line: '모습을 감추고 다섯 칸 안 가장 강한 몬스터의 등 뒤로 숨어 들어 목을 긋는다. 보스가 아니면 4초 동안 피를 흘린다' },
-  r_shuriken_sa: { type: '흡혈', leech: 0.12, line: '피를 빨아들이는 십자 수리검이 가장 강한 몬스터 둘과 그 상하좌우를 치고, 준 피해의 12%를 빨아들인다' },
+  r_dance_jung: { tint: SP.하늘빛, type: '견제', back: true, slow: 1.5, line: '바람처럼 날아들어 네 번 베고 곧장 처음 선 자리로 물러난다. 베인 몬스터는 1.5초 동안 느려진다' },
+  r_flysword_jung: { tint: SP.은백, tints: { fxHit: SP.청백 }, type: '비검', kind: 'spell', range: 6, stun: 0.6, fxShot: 'sx_kunai', shotRot: 0, fxHit: 'k_r_flysword', line: '선 자리에서 검 셋을 날려 몬스터 셋에 꽂고, 꽂힌 몬스터를 0.6초 동안 그 자리에 묶는다' },
+  r_hidden_jung: { tint: SP.청백, tints: { fxCast: SP.은백 }, type: '제압', kind: 'nova', radius: 2, stun: 0.5, dmgK: 1.6, cdK: 1.6, fxHit: 'k_r_dance', line: '보이지 않는 칼이 몸 둘레 두 칸을 한꺼번에 끊고 0.5초 동안 묶는다' },
+  r_bolt_sa: { tint: SP.독록, type: '독', dot: 'poison', dotSec: 4, dotK: 1.6, dmgK: 0.85, fxAfter: 'g_poison_green', afterScale: 0.6, line: '독 묻은 구슬을 가장 강한 몬스터에 박아 4초 동안 짙은 독이 돈다' },
+  r_formless_sa: { tint: SP.흑적, tints: { fxCast: SP.자흑 }, type: '암살', kind: 'blink', assassin: true, range: 5, count: 1, dot: 'bleed', dotSec: 4, dmgK: 2.2, fx: 'k_u_r_backhit', fxCast: 'k_r_stealth', line: '모습을 감추고 다섯 칸 안 가장 강한 몬스터의 등 뒤로 숨어 들어 목을 긋는다. 보스가 아니면 4초 동안 피를 흘린다' },
+  r_shuriken_sa: { tint: SP.진홍, tints: { fxAfter: SP.자흑 }, type: '흡혈', leech: 0.12, line: '피를 빨아들이는 십자 수리검이 가장 강한 몬스터 둘과 그 상하좌우를 치고, 준 피해의 12%를 빨아들인다' },
   // 무사 (2026-12-18): 정파는 창으로 막고 누른다(제압, 격퇴, 수호), 사파는 찔러 피를 내고 빼앗는다(출혈, 광폭, 흡혈).
   // 4차 유성창 대 월하일섬, 6차 만경창파 대 환영쇄도, 9차 무형지창 대 화룡사멸: 짝끼리 유형이 다르다
-  l_meteor_jung: { type: '제압', stun: 0.6, line: '유성처럼 창을 내리꽂아 대상 둘레 두 칸을 치고 0.6초 동안 묶는다' },
-  l_waves_jung: { type: '격퇴', slow: 2, line: '창의 물결로 앞쪽 몬스터 아홉을 밀쳐 내고 2초 동안 느리게 한다' },
-  l_formless_jung: { type: '수호', selfShield: 2.4, every: 6, guardFx: 'k_l_guard', guardScale: 2.2, line: '형체 없는 창을 대상 둘레 세 칸에 박아 3초 동안 느리게 하고, 창벽을 둘러 2.4초 동안 받는 피해가 반으로 준다(6초에 한 번)' },
-  l_moon_sa: { type: '출혈', dot: 'bleed', dotSec: 4, line: '핏빛 창끝이 한 줄 세 칸을 꿰찌르고, 찔린 몬스터는 4초 동안 피를 흘린다(보스 제외)' },
-  l_rush_sa: { type: '광폭', rage: 1.5, every: 10, dmgK: 0.9, line: '그림자 창과 함께 앞 다섯 칸을 꿰뚫고 나간 뒤 광폭해져 1.5초 동안 모든 기술이 빨리 돈다(10초에 한 번)' },
-  l_annihil_sa: { type: '흡혈', leech: 0.12, line: '피의 용 셋이 가장 강한 몬스터들과 그 둘레를 삼키고, 준 피해의 12%를 빨아들인다' },
+  l_meteor_jung: { tint: SP.청백, type: '제압', stun: 0.6, line: '유성처럼 창을 내리꽂아 대상 둘레 두 칸을 치고 0.6초 동안 묶는다' },
+  l_waves_jung: { tint: SP.하늘빛, type: '격퇴', slow: 2, line: '창의 물결로 앞쪽 몬스터 아홉을 밀쳐 내고 2초 동안 느리게 한다' },
+  l_formless_jung: { tint: SP.금빛, tints: { fxHit: SP.청백 }, type: '수호', selfShield: 2.4, every: 6, guardFx: 'k_l_guard', guardScale: 2.2, line: '형체 없는 창을 대상 둘레 세 칸에 박아 3초 동안 느리게 하고, 창벽을 둘러 2.4초 동안 받는 피해가 반으로 준다(6초에 한 번)' },
+  l_moon_sa: { tint: SP.흑적, type: '출혈', dot: 'bleed', dotSec: 4, line: '핏빛 창끝이 한 줄 세 칸을 꿰찌르고, 찔린 몬스터는 4초 동안 피를 흘린다(보스 제외)' },
+  l_rush_sa: { tint: SP.주황, type: '광폭', rage: 1.5, every: 10, dmgK: 0.9, line: '그림자 창과 함께 앞 다섯 칸을 꿰뚫고 나간 뒤 광폭해져 1.5초 동안 모든 기술이 빨리 돈다(10초에 한 번)' },
+  l_annihil_sa: { tint: SP.진홍, tints: { fxHit: SP.주황 }, type: '흡혈', leech: 0.12, line: '피의 용 셋이 가장 강한 몬스터들과 그 둘레를 삼키고, 준 피해의 12%를 빨아들인다' },
   // 격투가: 정파는 바른 주먹으로 버티고 누른다(수호, 제압, 격퇴), 사파는 죽는 혈을 찔러 빼앗는다(파혈, 흡혈, 광폭)
-  mk_bung_jung: { type: '수호', selfShield: 1.5, every: 8, guardFx: 'k_mk_diamond', guardScale: 1.7, line: '바른 주먹으로 곁의 몬스터를 치고, 금강의 기로 몸을 감싸 1.5초 동안 받는 피해가 반으로 준다(8초에 한 번)' },
-  mk_wolf_jung: { type: '제압', stun: 0.5, line: '이리의 이빨 같은 연타로 앞쪽 몬스터 여섯을 치고 0.5초 동안 묶는다' },
-  mk_kyokushin_jung: { type: '격퇴', slow: 2, line: '극에 이른 주먹으로 앞 여섯 칸을 뚫고 나가며 몬스터를 옆으로 밀쳐 내고 2초 동안 느리게 한다' },
-  mk_pointblue_sa: { type: '파혈', stun: 0, curse: 4, dmgK: 0.85, line: '몬스터 둘의 죽는 혈을 찔러 4초 동안 받는 피해가 40% 는다' },
-  mk_pointlight_sa: { type: '흡혈', leech: 0.12, line: '가장 강한 몬스터의 혈을 찔러 둘레에 기를 터뜨리고, 준 피해의 12%를 빨아들인다' },
-  mk_pointburst_sa: { type: '광폭', rage: 1.5, every: 10, line: '가장 강한 몬스터 둘의 혈을 터뜨려 그 둘레를 기절시킨 뒤 광폭해져 1.5초 동안 모든 기술이 빨리 돈다(10초에 한 번)' },
+  mk_bung_jung: { tint: SP.금빛, type: '수호', selfShield: 1.5, every: 8, guardFx: 'k_mk_diamond', guardScale: 1.7, line: '바른 주먹으로 곁의 몬스터를 치고, 금강의 기로 몸을 감싸 1.5초 동안 받는 피해가 반으로 준다(8초에 한 번)' },
+  mk_wolf_jung: { tint: SP.청백, type: '제압', stun: 0.5, line: '이리의 이빨 같은 연타로 앞쪽 몬스터 여섯을 치고 0.5초 동안 묶는다' },
+  mk_kyokushin_jung: { tint: SP.하늘빛, tints: { fxHit: SP.은백 }, type: '격퇴', slow: 2, line: '극에 이른 주먹으로 앞 여섯 칸을 뚫고 나가며 몬스터를 옆으로 밀쳐 내고 2초 동안 느리게 한다' },
+  mk_pointblue_sa: { tint: SP.자흑, type: '파혈', stun: 0, curse: 4, dmgK: 0.85, line: '몬스터 둘의 죽는 혈을 찔러 4초 동안 받는 피해가 40% 는다' },
+  mk_pointlight_sa: { tint: SP.진홍, type: '흡혈', leech: 0.12, line: '가장 강한 몬스터의 혈을 찔러 둘레에 기를 터뜨리고, 준 피해의 12%를 빨아들인다' },
+  mk_pointburst_sa: { tint: SP.주황, type: '광폭', rage: 1.5, every: 10, line: '가장 강한 몬스터 둘의 혈을 터뜨려 그 둘레를 기절시킨 뒤 광폭해져 1.5초 동안 모든 기술이 빨리 돈다(10초에 한 번)' },
   // 마도사: 정파는 맑은 기운으로 묶고 지킨다(제압, 속박, 수호), 사파는 피와 광폭기로 빼앗는다(흡혈, 광폭, 저주)
-  md_cross_jung: { type: '제압', stun: 0.5, line: '십자로 뻗는 맑은 빛이 대상과 그 상하좌우를 꿰뚫고 0.5초 동안 묶는다' },
-  md_ray_jung: { type: '속박', slow: 2.5, line: '맑은 기운이 대상 둘레 세 칸에 쏟아져 2.5초 동안 느리게 한다' },
-  md_stormfrenzy_jung: { type: '수호', selfShield: 2.4, every: 6, guardFx: 'k_md_amulet', guardScale: 1.7, line: '하늘의 신장이 몬스터 셋과 그 둘레를 내리치고, 보호부가 몸을 감싸 2.4초 동안 받는 피해가 반으로 준다(6초에 한 번)' },
-  md_frenzyexp_sa: { type: '흡혈', leech: 0.12, line: '피를 태운 광폭기를 터뜨려 둘레 한 칸을 밀쳐 내고, 준 피해의 12%를 빨아들인다' },
-  md_wave_sa: { type: '광폭', rage: 1.5, every: 10, dmgK: 0.9, line: '피의 파장이 둘레 한 칸을 친 뒤 광폭해져 1.5초 동안 모든 기술이 빨리 돈다(10초에 한 번)' },
-  md_bust_sa: { type: '저주', curse: 4, dmgK: 0.65, line: '광폭기를 가장 강한 몬스터 둘에게 한꺼번에 쏟아붓고, 4초 동안 받는 피해가 40% 는다' },
+  md_cross_jung: { tint: SP.청백, type: '제압', stun: 0.5, line: '십자로 뻗는 맑은 빛이 대상과 그 상하좌우를 꿰뚫고 0.5초 동안 묶는다' },
+  md_ray_jung: { tint: SP.옥빛, tints: { fxHit: SP.하늘빛 }, type: '속박', slow: 2.5, line: '맑은 기운이 대상 둘레 세 칸에 쏟아져 2.5초 동안 느리게 한다' },
+  md_stormfrenzy_jung: { tint: SP.금빛, tints: { fxHit: SP.하늘빛 }, type: '수호', selfShield: 2.4, every: 6, guardFx: 'k_md_amulet', guardScale: 1.7, line: '하늘의 신장이 몬스터 셋과 그 둘레를 내리치고, 보호부가 몸을 감싸 2.4초 동안 받는 피해가 반으로 준다(6초에 한 번)' },
+  md_frenzyexp_sa: { tint: SP.진홍, type: '흡혈', leech: 0.12, line: '피를 태운 광폭기를 터뜨려 둘레 한 칸을 밀쳐 내고, 준 피해의 12%를 빨아들인다' },
+  md_wave_sa: { tint: SP.주황, type: '광폭', rage: 1.5, every: 10, dmgK: 0.9, line: '피의 파장이 둘레 한 칸을 친 뒤 광폭해져 1.5초 동안 모든 기술이 빨리 돈다(10초에 한 번)' },
+  md_bust_sa: { tint: SP.자흑, type: '저주', curse: 4, dmgK: 0.65, line: '광폭기를 가장 강한 몬스터 둘에게 한꺼번에 쏟아붓고, 4초 동안 받는 피해가 40% 는다' },
   // 주술사 (2026-12-18): 정파는 얼음과 벼락으로 묶고 지킨다(빙결, 수호, 제압), 사파는 마염으로 태우고 빼앗고 저주한다(작열, 흡혈, 저주).
   // 정파 얼음이 금빛으로 물들어 불처럼 보이던 것을 청백으로. hex: 몰린 곳이 아니라 가장 강한 몬스터에서 터지고 저주가 그 초만큼 남는다 (game.js detonate)
-  m_ice_jung: { type: '빙결', radius: 1, stun: 0.7, dmgK: 0.3, line: '맑은 얼음덩이가 떨어져 몬스터와 둘레 한 칸을 함께 치고 0.7초 동안 얼린다' },
-  m_frost_jung: { type: '수호', selfShield: 2.5, guardFx: 'k_rp_barrier', dmgK: 0.85, line: '하늘의 한기가 화면의 몬스터마다 얼음을 떨구고, 몸에 얼음 갑옷이 둘러 2.5초 동안 받는 피해가 반으로 준다' },
-  m_chain_jung: { type: '제압', stun: 1, line: '벼락이 몬스터 여섯을 건너뛰며 치고, 맞은 몬스터마다 1초 동안 저리게 묶는다' },
-  m_fire_sa: { type: '작열', dot: 'burn', dotSec: 4, dotK: 1.5, dmgK: 0.8, fxAfter: 'h_hit_fire', afterScale: 0.5, line: '피로 지핀 불덩이가 가장 강한 몬스터에 박혀 4초 동안 몸을 태운다' },
-  m_sammae_sa: { type: '흡혈', leech: 0.12, line: '마공의 삼매진화가 상하좌우 네 줄을 태우며 지나고, 준 피해의 12%를 빨아들인다' },
+  m_ice_jung: { tint: SP.청백, type: '빙결', radius: 1, stun: 0.7, dmgK: 0.3, line: '맑은 얼음덩이가 떨어져 몬스터와 둘레 한 칸을 함께 치고 0.7초 동안 얼린다' },
+  m_frost_jung: { tint: SP.은백, tints: { fxHit: SP.청백, guardFx: SP.금빛 }, type: '수호', selfShield: 2.5, guardFx: 'k_rp_barrier', dmgK: 0.85, line: '하늘의 한기가 화면의 몬스터마다 얼음을 떨구고, 몸에 얼음 갑옷이 둘러 2.5초 동안 받는 피해가 반으로 준다' },
+  m_chain_jung: { tint: SP.금빛, tints: { fxCast: SP.청백 }, type: '제압', stun: 1, line: '벼락이 몬스터 여섯을 건너뛰며 치고, 맞은 몬스터마다 1초 동안 저리게 묶는다' },
+  m_fire_sa: { tint: SP.주황, type: '작열', dot: 'burn', dotSec: 4, dotK: 1.5, dmgK: 0.8, fxAfter: 'h_hit_fire', afterScale: 0.5, line: '피로 지핀 불덩이가 가장 강한 몬스터에 박혀 4초 동안 몸을 태운다' },
+  m_sammae_sa: { tint: SP.진홍, type: '흡혈', leech: 0.12, line: '마공의 삼매진화가 상하좌우 네 줄을 태우며 지나고, 준 피해의 12%를 빨아들인다' },
   // 도사 (2026-12-18): 치유사답게 정파는 묶고 지키고 씻는다(제압, 수호, 정화), 사파는 빨고 저주하고 독을 심는다(흡혈, 저주, 독).
   // shieldT: 기원이 몸을 지키는 초 (game.js heal), selfShield 는 같은 것을 AI 몸에 (war.js castSkill). mend: 물결에 맞은 몬스터 하나마다 채우는 체력 몫 (game.js wave)
-  p_wave_jung: { type: '제압', stun: 0.6, dmgK: 0.85, line: '바른 기운의 진이 몸 둘레 두 칸에 펼쳐져 몬스터를 치고 0.6초 동안 묶는다' },
-  p_spirit_jung: { type: '수호', shieldT: 3, selfShield: 3, line: '하늘의 기원이 체력을 채우고 몸을 감싸 3초 동안 받는 피해가 반으로 준다' },
-  p_seongi_jung: { type: '정화', push: 2, mend: 0.005, dmgK: 0.85, line: '맑은 선기의 물결이 여섯 칸까지 퍼지며 몬스터를 두 칸 밀어내고, 맞은 몬스터 하나마다 체력을 0.5%씩 채운다(열까지)' },
-  p_orb_sa: { type: '흡혈', leech: 0.12, line: '피로 물든 구슬이 가장 강한 몬스터를 치고, 준 피해의 12%를 빨아들인다' },
-  p_judge_sa: { type: '저주', curse: 5, dmgK: 0.6, line: '하늘의 벌을 비틀어 몬스터 셋과 그 둘레 한 칸에 떨어뜨리고, 맞은 몬스터에 5초 동안 저주를 남겨 받는 피해를 늘린다' },
-  p_flash_sa: { type: '독', dot: 'poison', dotSec: 4, dotK: 1.6, line: '검은 섬광이 가장 강한 몬스터 둘을 꿰뚫고 4초 동안 짙은 독을 심는다' },
+  p_wave_jung: { tint: SP.청백, tints: { fxHit: SP.하늘빛 }, type: '제압', stun: 0.6, dmgK: 0.85, line: '바른 기운의 진이 몸 둘레 두 칸에 펼쳐져 몬스터를 치고 0.6초 동안 묶는다' },
+  p_spirit_jung: { tint: SP.금빛, type: '수호', shieldT: 3, selfShield: 3, line: '하늘의 기원이 체력을 채우고 몸을 감싸 3초 동안 받는 피해가 반으로 준다' },
+  p_seongi_jung: { tint: SP.옥빛, type: '정화', push: 2, mend: 0.005, dmgK: 0.85, line: '맑은 선기의 물결이 여섯 칸까지 퍼지며 몬스터를 두 칸 밀어내고, 맞은 몬스터 하나마다 체력을 0.5%씩 채운다(열까지)' },
+  p_orb_sa: { tint: SP.진홍, type: '흡혈', leech: 0.12, line: '피로 물든 구슬이 가장 강한 몬스터를 치고, 준 피해의 12%를 빨아들인다' },
+  p_judge_sa: { tint: SP.자흑, tints: { fxHit: SP.진홍 }, type: '저주', curse: 5, dmgK: 0.6, line: '하늘의 벌을 비틀어 몬스터 셋과 그 둘레 한 칸에 떨어뜨리고, 맞은 몬스터에 5초 동안 저주를 남겨 받는 피해를 늘린다' },
+  p_flash_sa: { tint: SP.독록, tints: { fxCast: SP.자흑, fxHit: SP.자흑 }, type: '독', dot: 'poison', dotSec: 4, dotK: 1.6, line: '검은 섬광이 가장 강한 몬스터 둘을 꿰뚫고 4초 동안 짙은 독을 심는다' },
   // 궁사 (2026-12-18): 바탕이 정파는 셋 다 둘레를 치는 폭발과 화살비, 사파는 셋 다 한 줄 꿰뚫기라 같은 진영 안에서 결이 같았다.
   // 정파 궁사는 멀리서 누르고 버틴다(제압, 견제, 수호), 사파 궁사는 꿰고 몰아치고 빼앗는다(출혈, 광폭, 흡혈)
   a_bomb_jung: { type: '제압', stun: 0.5, line: '터지는 화살이 몬스터 곁에 떨어져 다섯 칸 네모를 날리고 0.5초 동안 묶는다' },
@@ -3696,26 +3698,26 @@ export const SIDE_STYLE = {
   a_spiral_sa: { type: '출혈', tints: { fxHit: SP.흑적 }, dot: 'bleed', dotSec: 5, dmgK: 0.85, line: '피 먹은 나선 화살이 한 줄을 꿰뚫고, 꿰인 몬스터마다 5초 동안 피를 흘린다(보스 제외)' },
   a_rapid_sa: { type: '광폭', tint: SP.주황, rage: 1.5, every: 8, dmgK: 0.95, line: '가장 강한 몬스터에 피 먹은 화살을 몰아친 뒤 몸이 달아 1.5초 동안 모든 기술이 빨리 돈다(8초에 한 번)' },
   a_inferno_sa: { type: '흡혈', leech: 0.12, line: '핏빛 불화살이 여덟 칸을 꿰뚫고, 준 피해의 12%를 빨아들인다' },
-  m_seonsim_sa: { type: '저주', hex: 6, dmgK: 0.55, line: '가장 강한 몬스터에 검은 저주를 심어 그 몸과 둘레 한 칸에서 터뜨리고, 저주는 6초 동안 남아 받는 피해를 늘린다. 몸에 걸린 상태이상이 많을수록 세다' },
+  m_seonsim_sa: { tint: SP.자흑, type: '저주', hex: 6, dmgK: 0.55, line: '가장 강한 몬스터에 검은 저주를 심어 그 몸과 둘레 한 칸에서 터뜨리고, 저주는 6초 동안 남아 받는 피해를 늘린다. 몸에 걸린 상태이상이 많을수록 세다' },
   // 천인 (2026-12-18 사용자 "나머지 직업도 정사 스킬 구분"): 정파 셋이 모두 떨어뜨리는 술법(strike)이고 4차 천강선풍과 6차 천장폭풍은
   // 같은 불가살이 소용돌이라 한 기술로 보였다. 정파 천인은 하늘의 질서(결계, 수호, 천벌): 바람을 그 자리에 묶어 두고, 폭풍을 몸에 두르고,
   // 하늘의 불기둥으로 누른다. 사파 천인은 피(출혈, 흡혈, 저주): 뛰어들어 할퀴어 피를 흘리게 하고, 피를 빨고, 붉은 뱀의 저주를 건다.
   // (dotSec/dotK: game.js tkAfflict 도 그 기술의 몫으로)
-  cl_storm_jung: { type: '결계', slow: 2, line: '하늘 바람이 몬스터 자리에 머물러 둘레 세 칸을 거듭 휩쓸고, 안의 몬스터를 2초 동안 느리게 한다' },
-  cl_storm2_jung: { type: '수호', kind: 'nova', radius: 2, dmgK: 4, selfShield: 2.5, every: 6, guardFx: 'k_cl_defense', line: '천장군의 폭풍을 몸에 둘러 둘레 두 칸을 휩쓸고, 2.5초 동안 받는 피해가 반으로 준다(6초에 한 번)' },
-  cl_crowfire_jung: { type: '천벌', stun: 0.5, line: '하늘의 흰 불기둥이 몬스터 셋에 내리꽂혀 둘레 두 칸을 태우고 0.5초 동안 묶는다' },
-  cl_claw_sa: { type: '출혈', stun: 0, dot: 'bleed', dotSec: 4, dotK: 1.5, line: '피의 용 발톱으로 몬스터에서 몬스터로 뛰어들며 셋을 할퀴고, 보스가 아니면 4초 동안 피를 흘린다' },
-  cl_blood2_sa: { type: '흡혈', leech: 0.12, line: '몬스터 셋의 피를 한꺼번에 빼앗고, 준 피해의 12%를 더 빨아들인다' },
-  cl_snake_sa: { type: '저주', curse: 3, dmgK: 0.75, dot: 'poison', dotSec: 4, fxAfter: 'g_poison_green', afterScale: 0.6, line: '붉은 뱀이 몬스터 셋을 물어 3초 동안 저주를 걸고(받는 피해 1.4배) 4초 동안 독을 퍼뜨리며 느리게 한다' },
+  cl_storm_jung: { tint: SP.하늘빛, type: '결계', slow: 2, line: '하늘 바람이 몬스터 자리에 머물러 둘레 세 칸을 거듭 휩쓸고, 안의 몬스터를 2초 동안 느리게 한다' },
+  cl_storm2_jung: { tint: SP.은백, tints: { guardFx: SP.금빛 }, guardScale: 1.5, type: '수호', kind: 'nova', radius: 2, dmgK: 4, selfShield: 2.5, every: 6, guardFx: 'k_cl_defense', line: '천장군의 폭풍을 몸에 둘러 둘레 두 칸을 휩쓸고, 2.5초 동안 받는 피해가 반으로 준다(6초에 한 번)' },
+  cl_crowfire_jung: { tint: SP.금빛, tints: { fxAfter: SP.은백 }, type: '천벌', stun: 0.5, line: '하늘의 흰 불기둥이 몬스터 셋에 내리꽂혀 둘레 두 칸을 태우고 0.5초 동안 묶는다' },
+  cl_claw_sa: { tint: SP.흑적, type: '출혈', stun: 0, dot: 'bleed', dotSec: 4, dotK: 1.5, line: '피의 용 발톱으로 몬스터에서 몬스터로 뛰어들며 셋을 할퀴고, 보스가 아니면 4초 동안 피를 흘린다' },
+  cl_blood2_sa: { tint: SP.진홍, type: '흡혈', leech: 0.12, line: '몬스터 셋의 피를 한꺼번에 빼앗고, 준 피해의 12%를 더 빨아들인다' },
+  cl_snake_sa: { tint: SP.자흑, tints: { fxCast: SP.진홍, fxAfter: SP.독록 }, type: '저주', curse: 3, dmgK: 0.75, dot: 'poison', dotSec: 4, fxAfter: 'g_poison_green', afterScale: 0.6, line: '붉은 뱀이 몬스터 셋을 물어 3초 동안 저주를 걸고(받는 피해 1.4배) 4초 동안 독을 퍼뜨리며 느리게 한다' },
   // 도깨비 (2026-12-18): 사파 셋이 모두 한 몬스터를 내리찍는 일격(strike)이라 같은 기술로 보였고, 정파도 셋이 금빛 덩어리였다.
   // 정파 도깨비는 호걸의 힘(제압, 견제, 수호): 땅을 울려 묶고, 도깨비불로 막아 세우고, 도깨비불 고리로 몸을 지킨다.
   // 사파 도깨비는 괴력의 폭주(광폭, 돌진, 출혈): 내리친 뒤 달아오르고, 뛰어들어 짓찧고, 힘줄을 끊어 피를 흘리게 한다.
-  dk_flatten_jung: { type: '제압', line: '방망이로 땅을 내리쳐 몸에서 퍼지는 울림이 화면의 몬스터를 치고 0.5초 동안 묶는다' },
-  dk_wispexp_jung: { type: '견제', slow: 2, dmgK: 1.5, line: '바른 기운의 도깨비불이 몬스터 둘의 자리에서 터져 둘레 두 칸을 태우고, 2초 동안 느리게 한다' },
-  dk_goldhit_jung: { type: '수호', selfShield: 2.5, every: 8, guardFx: 'k_dk_body', line: '금은보화가 몬스터 셋과 둘레 두 칸에 쏟아지고, 도깨비불 고리가 몸을 감싸 2.5초 동안 받는 피해가 반으로 준다(8초에 한 번)' },
-  dk_punish_sa: { type: '광폭', rage: 1.5, every: 10, dmgK: 0.9, line: '가장 강한 몬스터에 피의 벌을 내리친 뒤 광폭해져 1.5초 동안 모든 기술이 빨리 돈다(10초에 한 번)' },
-  dk_judgment_sa: { type: '돌진', kind: 'charge', ck: 'nova', range: 5, radius: 1, dmgK: 2.2, fx2: 'k_dk_judgment', strongest: false, line: '앞의 몬스터에게 뛰어들어 방망이로 짓찧고, 내려선 곳 둘레 한 칸을 친다. 뛰어들며 0.4초 동안 피해를 입지 않는다' },
-  dk_hamstring_sa: { type: '출혈', slow: 2, dot: 'bleed', dotSec: 4, dotK: 1.5, line: '몬스터 둘의 힘줄을 끊어 둘레 한 칸과 함께 2초 동안 느리게 하고, 보스가 아니면 4초 동안 피를 흘리게 한다' },
+  dk_flatten_jung: { tint: SP.청백, type: '제압', line: '방망이로 땅을 내리쳐 몸에서 퍼지는 울림이 화면의 몬스터를 치고 0.5초 동안 묶는다' },
+  dk_wispexp_jung: { tint: SP.옥빛, type: '견제', slow: 2, dmgK: 1.5, line: '바른 기운의 도깨비불이 몬스터 둘의 자리에서 터져 둘레 두 칸을 태우고, 2초 동안 느리게 한다' },
+  dk_goldhit_jung: { tint: SP.금빛, tints: { fxCast: SP.은백, guardFx: SP.하늘빛 }, guardScale: 1.6, type: '수호', selfShield: 2.5, every: 8, guardFx: 'k_dk_body', line: '금은보화가 몬스터 셋과 둘레 두 칸에 쏟아지고, 도깨비불 고리가 몸을 감싸 2.5초 동안 받는 피해가 반으로 준다(8초에 한 번)' },
+  dk_punish_sa: { tint: SP.주황, type: '광폭', rage: 1.5, every: 10, dmgK: 0.9, line: '가장 강한 몬스터에 피의 벌을 내리친 뒤 광폭해져 1.5초 동안 모든 기술이 빨리 돈다(10초에 한 번)' },
+  dk_judgment_sa: { tint: SP.흑적, tints: { fx2: SP.진홍 }, type: '돌진', kind: 'charge', ck: 'nova', range: 5, radius: 1, dmgK: 2.2, fx2: 'k_dk_judgment', strongest: false, line: '앞의 몬스터에게 뛰어들어 방망이로 짓찧고, 내려선 곳 둘레 한 칸을 친다. 뛰어들며 0.4초 동안 피해를 입지 않는다' },
+  dk_hamstring_sa: { tint: SP.진홍, tints: { fxHit: SP.자흑 }, type: '출혈', slow: 2, dot: 'bleed', dotSec: 4, dotK: 1.5, line: '몬스터 둘의 힘줄을 끊어 둘레 한 칸과 함께 2초 동안 느리게 하고, 보스가 아니면 4초 동안 피를 흘리게 한다' },
   // 차사 (2026-12-18): 정파 셋이 모두 금빛으로 떨어지는 넋 술법이고, 사파는 베기, 일섬, 살극이 모두 붉은 칼이라 결이 흐렸다.
   // 정파 차사는 넋을 인도하는 저승의 법(속박, 수호, 제압): 넋의 족쇄로 붙잡고, 영기의 벽으로 지키고, 넋을 터뜨려 묶는다.
   // 사파 차사는 넋을 빼앗는 마도(흡혼, 돌진, 광폭): 베어 넋과 피를 빨고, 핏빛 일섬으로 뛰어들고, 살극 뒤 살기가 달아오른다.

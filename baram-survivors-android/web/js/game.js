@@ -15343,7 +15343,7 @@ function castNow(skill, st) {
     (G.styleT = G.styleT || {})[skill.id] = G.t + (def.every || 0);
     if (def.selfShield) {
       G.buffs.shield = Math.max(G.buffs.shield, G.t + def.selfShield);
-      if (def.guardFx && M.fx[def.guardFx]) fxOnBody(def.guardFx, p, -24, { scale: def.guardScale || 0.6, alpha: 0.9, ...(def.guardScale ? { tint: def.tint } : {}) }); // (guardScale: 몸 크기의 연 방패 그림, 진영 빛으로)
+      if (def.guardFx && M.fx[def.guardFx]) fxOnBody(def.guardFx, p, -24, { scale: def.guardScale || 0.6, alpha: 0.9, ...(def.guardScale && !M.fx[def.guardFx].tint ? { tint: def.tint } : {}) }); // (guardScale: 몸 크기의 연 방패 그림, 진영 빛으로. tints.guardFx 가 있으면 그 빛)
     }
     if (def.rage) G.buffs.haste = Math.max(G.buffs.haste, G.t + def.rage);
   }
