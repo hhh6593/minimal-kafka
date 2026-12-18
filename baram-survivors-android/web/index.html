@@ -1571,6 +1571,10 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
      장비 그림(또는 그림의 칸)에 .gf .gf0(일반) … .gf5(신화)를 붙인다. 테두리는 GRADE_BANDS의 색, 안은 그 색을 엷게 깐 양피지,
      영웅부터 바깥 빛, 전설·신화는 더 짙게(안쪽 빛까지). 움직이는 효과는 없음(창이 열린 동안 매 프레임 다시 그리지 않게).
      코디(치장)와 신발, 재료는 등급이 없어 테두리도 없다. */
+  /* 신발의 진' 켤레와 선계의신발 (boots.js tint): 바탕 켤레의 그림을 물들임 (src 끝의 #bt-…). 등급 테두리(.gf)가 있는 그림은
+     물들이지 않는다 (filter가 테두리 색까지 바꿔 등급대 색이 틀리게 보임) */
+  img[src$="#bt-jin"]:not(.gf) { filter: hue-rotate(200deg) saturate(1.35) brightness(1.05); }
+  img[src$="#bt-sun"]:not(.gf) { filter: sepia(0.55) saturate(2.2) hue-rotate(-12deg) brightness(1.18); }
   .gf0 { --gfc: #6a6a6a; --gfb: #e2d8c4; --gfs: none; }
   .gf1 { --gfc: #2f9a40; --gfb: #cfe4c2; --gfs: none; }
   .gf2 { --gfc: #2f6fd0; --gfb: #c9d8f0; --gfs: none; }

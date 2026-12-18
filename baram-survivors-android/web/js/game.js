@@ -33,7 +33,7 @@ import { initMuhanReward, mrwKo, mrwTick, mrwArrive, mrwQuestHtml, mrwShopTab, m
 import { drawMotionFx, motionWarm } from './spellfx.js'; // 무기와 옷의 마법·공격 모션 (2026-12-08)
 import { CAPE_DROP, CAPE_GLOW } from './capes.js'; // 화려한 망토 (2026-11-29): 보스 드랍·위 단계의 빛
 import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, guildOf, raidAffixLine } from './league.js';
-import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, speedCapOf, bootsForRank } from './boots.js';
+import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, speedCapOf, bootsForRank, bestBoot } from './boots.js';
 import { TITLE_FX, TITLE_LOOK, FX_KIND, titleDef, titleLook, titleFxText, titleK, titleHtml, AI_TITLES, HIDDEN_TITLES, setTitleHoneSrc, titleHoneOf } from './titles.js';
 import { CODEX_REGIONS, CODEX_NEED, CODEX_STEPS, CODEX_MILES, codexStars, codexStep, codexBonus } from './codex.js'; // 요괴 도감 (docs/9cha_rules.md) // 칭호: 모양, 효과 (docs/9cha_rules.md 칭호)
 import { initCostume, bindCoordi, openCoordi, wornCostume, mpLookHow, mpLookUnlock, KINDS as COS_KINDS, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, giveEggLook, dropDyed, releaseCostume, aiCostume, fitRigs } from './costume.js';
@@ -2828,7 +2828,15 @@ function cpGearSum(cls, g) {
   const pe = k => pw(k) * gearPerfHp(pw(k));
   const gear = window.__cpOld ? weaponEff(cls, g) * 3 + pw('armor') * 2 + (hasShield(c) ? pw('shield') : pw('armor') / 2) + pw('helmet') + pw('cape') + extraPow(g, cls)
     : (weaponHit(cls, g) - 1) / 0.12 * 3 + pe('armor') * 2 + (hasShield(c) ? pe('shield') : pe('armor') / 2) + pe('helmet') + pe('cape') + extraPow(g, cls);
-  return gear;
+  return gear + bootCp(g);
+}
+/** 신발의 전투력 몫 (2026-12-18 신발도 장비로): 그 등급 × BOOT_CP. 영웅의 것은 신은 켤레 (g.bootId: 자동 장착의 비교),
+ *  AI의 한 벌(cpKit)은 kit.boots 등급이 있을 때만 (없으면 0: AI 전투력은 그대로). */
+const BOOT_CP = 0.5;
+function bootCp(g) {
+  if (cpKit) return (cpKit.boots || 0) * BOOT_CP;
+  const id = g && g.bootId !== undefined ? g.bootId : bootsState(progress).worn;
+  return id && BOOT[id] ? BOOT[id].grade * BOOT_CP : 0;
 }
 /** A worn piece's rank (-1: none): a special's with its stars (items.js specialRank), else its
  *  place's power with its stars (the 용무기 its step). One rule for the 전투력, the stats, the card. */
@@ -5210,6 +5218,11 @@ function moveInfo(cls, bootId) {
   const g = savedGear(cls), st = bootsState(progress), id = bootId === undefined ? st.worn : bootId;
   return walkCore(cls, gearSpeedLines(cls, g), gearStyle(cls, g).dodge, id ? BOOT[id].pct : 0);
 }
+/** A pair's picture: its own, or (a 진' pair, boots.js pic·tint) its base pair's, dyed by index.html img[src$="#bt-…"]. */
+function bootPic(b) {
+  const p = picture(b.pic || b.name);
+  return p && b.tint ? `${p}#bt-${b.tint}` : p;
+}
 function moveText(cls) {
   const m = moveInfo(cls);
   return `이동속도 ${m.walk} (+${m.pct}%)${m.lvl ? ` ${KYEONGGONG[m.lvl - 1].name}` : ''}`;
@@ -5220,13 +5233,13 @@ function bootsRow(box) {
   const cls = G ? G.cls : chosenClass, st = bootsState(progress), now = moveInfo(cls);
   const row = document.createElement('div');
   row.className = 'equip-row';
-  const top = st.have.reduce((a, id) => (!a || BOOT[id].pct > BOOT[a].pct ? id : a), null);
+  const top = bestBoot(progress);
   for (const id of [null, ...BOOTS.map(b => b.id).filter(x => st.have.includes(x))]) {
     const b = id && BOOT[id], btn = document.createElement('button');
     btn.className = 'equip' + (st.worn === id ? ' on' : '') + (equipTip && equipTip[0] === 'boots' && equipTip[1] === id ? ' sel' : '');
     btn.dataset.boot = id || '';
-    const icon = b && picture(b.name);
-    btn.innerHTML = (icon ? `<img src="${icon}" alt="">` : '') + `<span>${b ? b.name : '해제'}</span>` + (b ? `<small>이동 +${b.pct}%</small>` : '');
+    const icon = b && bootPic(b);
+    btn.innerHTML = (icon ? `<img class="${gradeFrame(b.grade).trim()}" src="${icon}" alt="">` : '') + `<span>${b ? b.name : '해제'}</span>` + (b ? `<small>이동 +${b.pct}%</small>` : '');
     const d = moveInfo(cls, id).pct - now.pct, em = document.createElement('em');
     em.className = 'cmp ' + (st.worn === id ? 'worn' : d > 0 ? 'up' : d < 0 ? 'down' : 'same');
     em.textContent = st.worn === id ? (b ? '착용 중' : '비어 있음') : d > 0 ? `▲이동 ${d}%` : d < 0 ? `▼이동 ${-d}%` : '같음';
@@ -5247,7 +5260,7 @@ function showBootsTip(id) {
   const cls = G ? G.cls : chosenClass, st = bootsState(progress), now = moveInfo(cls), b = id && BOOT[id];
   const el = $('#equip-tip');
   el.hidden = false;
-  el.innerHTML = `<b>${b ? b.name : '신발 없음'}</b> <span class="sub">신발, 이동속도 ${b ? `+${b.pct}%` : '기본'}</span>`
+  el.innerHTML = `<b>${b ? b.name : '신발 없음'}</b> <span class="sub">신발, ${b ? `${b.grade}등급 ${gradeTag(b.grade)}, 이동속도 +${b.pct}%` : '이동속도 기본'}</span>`
     + KYEONGGONG.map((k, i) => `<div style="opacity:${now.lvl > i ? 1 : 0.55}">${now.lvl > i ? '●' : '○'} +${k.at}% ${k.name}: ${k.text}</div>`).join('')
     + `<div class="sub">신발은 모든 직업 공용입니다${st.have.length < BOOTS.length ? '. 얻는 곳: 사냥터 보스, 대장장이 조합, 레이드 상점' : ''}</div>`;
 }
@@ -5424,6 +5437,8 @@ function wearBest(cls) {
     const top = bestPiece(cls, kind, ps);
     wear(kind, top[0], top[1]);
   }
+  const bb = bestBoot(progress); // (신발: 가장 빠른 켤레, 모든 직업 공용)
+  if (bb && bb !== bootsState(progress).worn) { bootsState(progress).worn = bb; saveJson('bs_progress', progress); if (G) applyGear(); }
 }
 
 /** 동료 모드: one of the player's own characters puts on the strongest of its own bag (saved to its
@@ -5433,7 +5448,7 @@ function companionWearBest(cls) {
   if (!out.length) return [];
   progress.gear = progress.gear || {};
   const g = savedGear(cls);
-  for (const s of out) Object.assign(g, { [s.kind]: s.q[0], [s.kind + 'Sp']: s.q[1] || null });
+  for (const s of out) if (s.kind !== 'boots') Object.assign(g, { [s.kind]: s.q[0], [s.kind + 'Sp']: s.q[1] || null });
   progress.gear[cls.id] = g;
   saveJson('bs_progress', progress);
   for (const m of (G && G.party) || []) {
@@ -5542,7 +5557,7 @@ function buildDoll(cls, g, b, now) {
     let icon = null, name = '', up = false, nw = false, gf = '';
     if (kind === 'boots') {
       const bt = st.worn && BOOT[st.worn];
-      icon = bt && picture(bt.name); name = bt ? bt.name : '';
+      icon = bt && bootPic(bt); name = bt ? bt.name : ''; gf = bt ? gradeFrame(bt.grade) : ''; // (신발도 등급 테두리)
       up = st.have.some(id => moveInfo(cls, id).pct > moveInfo(cls).pct);
     } else if (kind === 'util') {
       const U = UTIL[utilOf(cls)];
@@ -5662,7 +5677,7 @@ function buildEquip() {
 // Around it: NEW marks, 찜, sorting and filters kept in settings.eq, a toast with 되돌리기,
 // 자동 착용 of better drops, and 「바로 착용」 on the results screen.
 
-const EQ_LABEL = { weapon: '무기', armor: '갑옷', shield: '방패', helmet: '투구', cape: '망토' };
+const EQ_LABEL = { weapon: '무기', armor: '갑옷', shield: '방패', helmet: '투구', cape: '망토', boots: '신발' };
 /** The window's remembered choices: sort (rank | power), filter (all | up | new | fav), 자동 착용. */
 function eqPrefs() {
   if (!settings.eq) settings.eq = { sort: 'rank', filter: 'all', auto: false };
@@ -5915,6 +5930,12 @@ function bestSwaps(cls) {
     out.push({ kind, from: pieceLabel(cls, kind, g[kind], g[kind + 'Sp']), to: pieceLabel(cls, kind, top[0], top[1]), q: top });
     Object.assign(after, { [kind]: top[0], [kind + 'Sp']: top[1] || null });
   }
+  // 신발 (모든 직업 공용): 가장 빠른 켤레로. after.bootId: 전투력 비교에 (cpGearSum)
+  const bb = bestBoot(progress), bw = bootsState(progress).worn || null;
+  if (bb && bb !== bw) {
+    out.push({ kind: 'boots', from: bw ? BOOT[bw].name : '없음', to: BOOT[bb].name, boot: bb, prev: bw });
+    after.bootId = bb;
+  }
   return { out, after };
 }
 function openBestPop() {
@@ -5925,28 +5946,31 @@ function openBestPop() {
   epopShow('자동 장착', `<div class="ep-cur">다음과 같이 바뀝니다.</div><table class="ep-cmp ep-swaps">${rows}</table>`
     + `<table class="ep-cmp"><tr><th>전투력</th><td>${epDelta(A.power, B.power)}</td></tr><tr><th>공격력</th><td>${epDelta(A.atk, B.atk, '%')}</td></tr>`
     + `<tr><th>체력</th><td>${epDelta(A.hp, B.hp)}</td></tr><tr><th>방어</th><td>${epDelta(A.def, B.def)}</td></tr>`
+    + (after.bootId ? `<tr><th>이동</th><td>${epDelta(moveInfo(cls).pct, moveInfo(cls, after.bootId).pct, '%')}</td></tr>` : '')
     + `<tr><th>성향</th><td>${styleText(gearStyle(cls, savedGear(cls)))} <span class="arrow">→</span> <b>${styleText(gearStyle(cls, after))}</b></td></tr></table>`,
   [['적용', 'primary', () => {
-    const snap = savedGear(cls), prev = out.map(s => [s.kind, snap[s.kind], snap[s.kind + 'Sp'] || null]);
-    for (const s of out) { wear(s.kind, s.q[0], s.q[1]); if (s.q[0] >= 0 || s.q[1]) markSeen(cls, pieceKey(s.kind, s.q[0], s.q[1])); }
+    const snap = savedGear(cls), pcs = out.filter(s => s.kind !== 'boots'), bs = out.find(s => s.kind === 'boots');
+    const prev = pcs.map(s => [s.kind, snap[s.kind], snap[s.kind + 'Sp'] || null]);
+    for (const s of pcs) { wear(s.kind, s.q[0], s.q[1]); if (s.q[0] >= 0 || s.q[1]) markSeen(cls, pieceKey(s.kind, s.q[0], s.q[1])); }
+    if (bs) wearBoots(bs.boot);
     closePiecePop();
     buildEquip();
-    eqToast(`${out.length}부위를 교체했습니다`, () => { for (const p of prev) wear(...p); buildEquip(); });
+    eqToast(`${out.length}부위를 교체했습니다`, () => { for (const p of prev) wear(...p); if (bs) wearBoots(bs.prev); buildEquip(); });
   }, 'ep-apply'], ['취소', '', closePiecePop, 'ep-cancel']], { type: 'best' });
 }
 
 /** The popup for a pair of boots (shared by every class). */
 function openBootsPop(id) {
   const cls = G ? G.cls : chosenClass, st = bootsState(progress), b = id && BOOT[id], cur = st.worn && BOOT[st.worn];
-  const now = moveInfo(cls), nxt = moveInfo(cls, id), worn = st.worn === id, icon = b && picture(b.name);
+  const now = moveInfo(cls), nxt = moveInfo(cls, id), worn = st.worn === id, icon = b && bootPic(b);
   const lv = nxt.lvl ? KYEONGGONG[nxt.lvl - 1] : null;
-  const L = [`<div class="ep-tier"><b>신발</b>: 이동속도 ${b ? `+${b.pct}%` : '기본'}</div>`,
+  const L = [`<div class="ep-tier"><b>신발</b>${b ? ` ${b.grade}등급 ${gradeTag(b.grade)}` : ''}: 이동속도 ${b ? `+${b.pct}%` : '기본'}</div>`,
     lv ? `<div class="gy"><b>경공</b>: ${lv.name}: ${lv.text}</div>` : '<div class="none">경공 없음</div>',
     `<div class="from">모든 직업 공용<br>얻는 곳: 사냥터 보스, 대장장이 조합, 레이드 상점</div>`];
   const R = worn ? ['<div class="ep-now">현재 착용 중인 신발입니다.</div>']
     : [`<div class="ep-cur">현재 신발: <b>${cur ? cur.name : '없음'}</b></div>`, `<table class="ep-cmp"><tr><th>이동속도</th><td>${epDelta(now.pct, nxt.pct, '%')}</td></tr></table>`,
       `<div class="${nxt.lvl > now.lvl ? 'up' : nxt.lvl < now.lvl ? 'down' : 'none'}">${nxt.lvl !== now.lvl ? `경공: ${now.lvl ? KYEONGGONG[now.lvl - 1].name : '없음'} → ${nxt.lvl ? KYEONGGONG[nxt.lvl - 1].name : '없음'}` : '경공은 그대로입니다.'}</div>`];
-  const head = `<div class="ep-head">${icon ? `<img src="${icon}" alt="">` : '<span class="ep-noimg"></span>'}<div><b class="ep-name">${b ? b.name : '신발 벗기'}</b>${worn ? ' <i class="wornflag">착용 중</i>' : ''}</div></div>`;
+  const head = `<div class="ep-head">${icon ? `<img class="${gradeFrame(b.grade).trim()}" src="${icon}" alt="">` : '<span class="ep-noimg"></span>'}<div><b class="ep-name">${b ? b.name : '신발 벗기'}</b>${worn ? ' <i class="wornflag">착용 중</i>' : ''}</div></div>`;
   const go = () => { const prev = st.worn; wearBoots(id); closePiecePop(); buildEquip(); eqToast(b ? `${b.name} 착용` : '신발을 해제했습니다', () => { wearBoots(prev); }); };
   epopShow(b ? '신발 장착 확인' : '신발 해제', `${head}<div class="ep-cols"><div class="ep-l">${L.join('')}</div><div class="ep-r">${R.join('')}</div></div>`,
     [[worn ? '착용 중' : b ? '장착' : '해제', 'primary', worn ? closePiecePop : go, 'ep-wear'], ['취소', '', closePiecePop, 'ep-cancel']], { type: 'boots', id });
@@ -6843,9 +6867,10 @@ function openCraft(sink = null) {
     const got = bst.have.includes(bt.id), baseOk = !bt.from || bst.have.includes(bt.from);
     const ok = !got && baseOk && (bt.coins ? (progress.coins || 0) >= bt.coins
       : Object.entries(bt.mats).every(([id, n]) => (mats[id] || 0) >= n) && (progress.gold || 0) >= bt.gold);
-    icon = picture(bt.name);
-    meta = bt.coins ? { opt: `이동속도 +${bt.pct}%`, got } : { mats: bt.mats, gold: bt.gold, base: bt.from ? BOOT[bt.from].name : null, baseIcon: bt.from ? picture(BOOT[bt.from].name) : null, opt: `이동속도 +${bt.pct}%`, got };
-    row(`${bt.name} (이동속도 +${bt.pct}%)`, bt.coins ? `레이드주화 ${bt.coins}개` : `${bt.from ? BOOT[bt.from].name + ' + ' : ''}`
+    icon = bootPic(bt);
+    gr = bt.grade; // (등급 테두리)
+    meta = bt.coins ? { opt: `${bt.grade}등급, 이동속도 +${bt.pct}%`, got } : { mats: bt.mats, gold: bt.gold, base: bt.from ? BOOT[bt.from].name : null, baseIcon: bt.from ? bootPic(BOOT[bt.from]) : null, opt: `${bt.grade}등급, 이동속도 +${bt.pct}%`, got };
+    row(`${bt.name} (${bt.grade}등급, 이동 +${bt.pct}%)`, bt.coins ? `레이드주화 ${bt.coins}개` : `${bt.from ? BOOT[bt.from].name + ' + ' : ''}`
       + Object.entries(bt.mats).map(([id, n]) => `${MATS[id].name} ${mats[id] || 0}/${n}`).join(' + ') + ` + ${won(bt.gold)}`,
     got ? '보유' : bt.coins ? '교환' : '조합', ok, () => {
       if (bt.coins) progress.coins -= bt.coins;
