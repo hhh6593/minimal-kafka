@@ -33,7 +33,7 @@ import { initMuhanReward, mrwKo, mrwTick, mrwArrive, mrwQuestHtml, mrwShopTab, m
 import { drawMotionFx, motionWarm } from './spellfx.js'; // 무기와 옷의 마법·공격 모션 (2026-12-08)
 import { CAPE_DROP, CAPE_GLOW } from './capes.js'; // 화려한 망토 (2026-11-29): 보스 드랍·위 단계의 빛
 import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, guildOf, raidAffixLine } from './league.js';
-import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, bootsForRank } from './boots.js';
+import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, speedCapOf, bootsForRank } from './boots.js';
 import { TITLE_FX, TITLE_LOOK, FX_KIND, titleDef, titleLook, titleFxText, titleK, titleHtml, AI_TITLES, HIDDEN_TITLES, setTitleHoneSrc, titleHoneOf } from './titles.js';
 import { CODEX_REGIONS, CODEX_NEED, CODEX_STEPS, CODEX_MILES, codexStars, codexStep, codexBonus } from './codex.js'; // 요괴 도감 (docs/9cha_rules.md) // 칭호: 모양, 효과 (docs/9cha_rules.md 칭호)
 import { initCostume, bindCoordi, openCoordi, wornCostume, mpLookHow, mpLookUnlock, KINDS as COS_KINDS, costumeVariants, costumeVersion, costumeBonus, dropCostume, perilCostume, perilCostumes, frameBox, drawLayers, dyeImage, loadCostumes, updateCosPet, drawCosPet, costumeItems, unlockMusinHair, giveEggLook, dropDyed, releaseCostume, aiCostume, fitRigs } from './costume.js';
@@ -5185,16 +5185,27 @@ function wear(kind, tier, sp = null) {
   }
 }
 
-/** 이동속도 of a class as the equipment window shows it (in a hunt with its 민첩 too), and its 경공. */
+/** 이동속도 of a class as the equipment window shows it (in a hunt with its 민첩 too), and its 경공.
+ *  (이동속도 점검 2026-12-18: the 이동 속도 lines counted as applyGear counts them — the 무신·출처 세트 and 잠재 공명 lines with the
+ *  pieces' own, which the window left out — and the class's own cap, speedCapOf.) walk: the 걸음 it comes to (CLASSES speed ×
+ *  천성 × all this, in a hunt × the title's), the number a 전사 and a 도적 can be set side by side by; heroSpeed walks it. */
+function gearSpeedLines(cls, g) {
+  let n = 0;
+  for (const k of EQ_KINDS) { const sp = pieceSp(cls, g[k + 'Sp']); if (sp) for (const [o, w] of optWeights(sp)) if (o === 'speed') n += w; }
+  for (const set of [musinSetOf(g), sourceSetOf(cls, g), wornPots(cls, g).res]) if (set) n += set.lines.filter(o => o === 'speed').length;
+  return n;
+}
+function classWalk(cls) { return cls.speed * natK(cls.id).speed; }
 function moveInfo(cls, bootId) {
-  const g = savedGear(cls), spd = EQ_KINDS.reduce((n, k) => n + (pieceSp(cls, g[k + 'Sp']) ? optWeights(pieceSp(cls, g[k + 'Sp'])).reduce((m, [o, w]) => m + (o === 'speed' ? w : 0), 0) : 0), 0);
-  const base = (1 + 0.08 * (G && G.cls === cls ? G.passives.speed : 0)) * (1 + 0.1 * spd) * (1 + gearStyle(cls, g).dodge * STYLE.dodge.move);
+  const g = savedGear(cls), spd = gearSpeedLines(cls, g), here = !!(G && G.cls === cls);
+  const base = (1 + 0.08 * (here ? G.passives.speed : 0)) * (1 + 0.1 * spd) * (1 + gearStyle(cls, g).dodge * STYLE.dodge.move);
   const st = bootsState(progress), id = bootId === undefined ? st.worn : bootId;
-  return moveBonus(base, id ? BOOT[id].pct : 0);
+  const m = moveBonus(base, id ? BOOT[id].pct : 0, speedCapOf(classWalk(cls)));
+  return { ...m, walk: Math.round(classWalk(cls) * base * m.k * (here ? titleNow('move') : 1)), own: Math.round(classWalk(cls)) };
 }
 function moveText(cls) {
   const m = moveInfo(cls);
-  return `이동속도 +${m.pct}%${m.lvl ? ` (${KYEONGGONG[m.lvl - 1].name})` : ''}`;
+  return `이동속도 ${m.walk} (+${m.pct}%)${m.lvl ? ` ${KYEONGGONG[m.lvl - 1].name}` : ''}`;
 }
 
 /** The equipment window's 신발 list (boots.js): the pairs found, each with its 이동속도 against the worn. */
@@ -5550,7 +5561,7 @@ function buildDoll(cls, g, b, now) {
   }
   const s = gearStats(cls, g);
   $('#eq-dstat').innerHTML = `<span>공격력 <b>+${s.atk}%</b></span><span>체력 <b>+${s.hp.toLocaleString()}</b></span>`
-    + `<span>방어 <b>+${s.def}</b></span><span>이동 <b>+${s.spd}%</b></span><span class="eq-style" title="${s.styleFx}">${s.style}</span>`;
+    + `<span>방어 <b>+${s.def}</b></span><span title="직업 기본 걸음 ${s.ownWalk}, 장비 +${s.spd}%">이동 <b>${s.walk}</b> (+${s.spd}%)</span><span class="eq-style" title="${s.styleFx}">${s.style}</span>`;
   drawFigure($('#eq-fig'), cls);
 }
 
@@ -5696,7 +5707,7 @@ function gearStats(cls, g) {
       def: gearGuard(cls, g),
       style: styleText(gearStyle(cls, g)),
       styleFx: styleEffect(gearStyle(cls, g)),
-      spd: moveInfo(cls).pct,
+      spd: moveInfo(cls).pct, walk: moveInfo(cls).walk, ownWalk: moveInfo(cls).own,
       lines: wornGyeok(cls, g).lines,
       opts: EQ_KINDS.map(k => pieceSp(cls, g[k + 'Sp'])).filter(Boolean).flatMap(sp => [...(sp.optLines || [sp.opt.text]), ...(sp.addLines || []).map(x => '추가 ' + x)]),
     };
@@ -8647,7 +8658,7 @@ function heroMove() {
   const p = G.player, base = (1 + 0.08 * G.passives.speed) * (1 + 0.1 * opt('speed')) * (1 + (p.style ? p.style.dodge * STYLE.dodge.move : 0)), bp = p.bootPct || 0; // (+ 장비 성향 회피)
   const c = p.moveC;
   if (c && c.base === base && c.bp === bp) return c.v;
-  p.moveC = { base, bp, v: moveBonus(base, bp) };
+  p.moveC = { base, bp, v: moveBonus(base, bp, speedCapOf(classWalk(G.cls))) }; // (직업마다의 상한: boots.js speedCapOf)
   return p.moveC.v;
 }
 
@@ -34781,6 +34792,7 @@ window.__strike = (n, dmg) => {
   return { avg: sum / n, min: lo, critRate: G.critProbe.c / G.critProbe.n, might: might() };
 };
 window.__util = () => castUtil();
+window.__move = () => ({ px: heroSpeed(), tps: heroSpeed() / TILE, info: moveInfo(G.cls), opt: opt('speed'), dodge: G.player.style ? G.player.style.dodge : 0, boot: G.player.bootPct || 0, nat: natK(G.cls.id).speed, base: G.player.speed, title: titleNow('move'), tx: G.player.tx, ty: G.player.ty, x: G.player.x, y: G.player.y, t: G.t }); // test: 이동속도
 window.__utilState = () => ({ id: utilOf(G.cls), wait: utilWait(), used: G.utilUsed || {}, chosang: G.buffs.chosang > G.t, barrier: G.player.barrier || 0,
   speed: heroSpeed(), hidden: $('#util-btn').hidden, procs: [...(G.player.procs || [])] });
 window.__benchRead = () => ({ dealt: G.dealt, gyeok: G.gyeokCount, burst: G.burstN || 0, hp: G.player.hp / G.player.maxHp, t: G.t });

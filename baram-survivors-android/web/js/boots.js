@@ -34,7 +34,17 @@ export const KYEONGGONG = [
 
 // 이동속도 past +60% gets nothing more from boots (the 민첩 passive and the specials' option, as
 // before, are not cut: a hunt that ran that fast still does).
+// (이동속도 점검 2026-12-18, 사용자 "직업 차이인지, 장비로 채울 수 있는지"): the cap was one percent for every class, so a
+// 전사 (66) at the cap walked 0.83 of a 도적 (80) at the cap: gear never closed any of the gap. Now a slower class's cap is
+// higher by SPEED_CATCH a point of 걸음 under SPEED_REF (전사·도깨비 +77%, 주술사·도사·마도사 +74%, 무사 +72%, 천인 +70%,
+// 차사 +67%, 궁사 +62%, 격투가·도적 +60%): at the cap a 전사 walks 0.91 of a 도적, so half the gap is gear's to close and
+// the class's own feel stays. Below the cap nothing changes.
 export const SPEED_CAP = 60;
+export const SPEED_REF = 80, SPEED_CATCH = 1.2;
+/** The cap (percent) for a class whose own 걸음 (CLASSES speed × 천성) is v. */
+export function speedCapOf(v) {
+  return SPEED_CAP + Math.max(0, Math.round((SPEED_REF - (v || SPEED_REF)) * SPEED_CATCH));
+}
 
 /** The boots kept (an old save has none). */
 export function bootsState(progress) {
@@ -52,11 +62,11 @@ export function bootsPct(progress) {
 
 /**
  * The hero's 이동속도: base (the 민첩 passive and the option, multiplied as heroSpeed always did)
- * and the boots on top up to the cap. k: the multiplier boots add; pct: the whole bonus shown;
+ * and the boots on top up to the cap (the class's: speedCapOf). k: the multiplier boots add; pct: the whole bonus shown;
  * lvl: the 경공 step (0-3).
  */
-export function moveBonus(base, bootPct) {
-  const room = Math.max(1, (1 + SPEED_CAP / 100) / base);
+export function moveBonus(base, bootPct, cap = SPEED_CAP) {
+  const room = Math.max(1, (1 + cap / 100) / base);
   const k = Math.min(1 + bootPct / 100, room);
   const pct = Math.round((base * k - 1) * 100);
   let lvl = 0;
