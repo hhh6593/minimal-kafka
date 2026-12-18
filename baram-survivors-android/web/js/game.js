@@ -14854,6 +14854,7 @@ function castNow(skill, st) {
             if (def.slow) o.slow = def.slow;
             if (def.stun) { o.stun = def.stun; cutBlast(o); }
             if (def.curse) o.curse = def.curse;
+            if (def.dot) applyStatus(o, def.dot, def.dotSec || 3, def.dotK || 1); // (정사 SIDE_STYLE 출혈기: 떨어지는 술법에도 상태이상)
             smite(o, st.dmg * k0);
             hitOn(o);
             if (o !== e) fling(o, tx, ty);
@@ -16191,7 +16192,7 @@ function tkAfflict(e, def, scale = 1) {
   if (def.slow) e.slow = Math.max(e.slow || 0, def.slow);
   if (def.curse) e.curse = Math.max(e.curse || 0, def.curse);
   if (def.stun && scale >= 1) { e.stun = Math.max(e.stun || 0, e.kind === 'boss' ? Math.min(def.stun, 0.5) : def.stun); cutBlast(e); }
-  if (def.dot) applyStatus(e, def.dot, 3, 1);
+  if (def.dot) applyStatus(e, def.dot, def.dotSec || 3, def.dotK || 1); // (정사 SIDE_STYLE 의 dotSec/dotK, 없으면 전과 같이 3초)
 }
 /** The row (of `depth` tiles) out from the hero with the most foes (the boss's first: aimWorth): [dx, dy, foes]. */
 function tkBestRow(depth, ways = DIRS) {
