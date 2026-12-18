@@ -1795,9 +1795,10 @@ function buildStages() {
   }
   for (const b of document.querySelectorAll('#map-tabs button')) b.classList.toggle('on', b.dataset.map === mapTab);
   // (QA 2026-12-05: 탭 줄이 지도 폭으로 가로 밀림이 되어, 고른 탭이 줄 밖에 있으면 보이게 민다)
-  { const on = document.querySelector('#map-tabs button.on'), row = $('#map-tabs');
-    if (on && row && row.clientWidth) { const l = on.offsetLeft - row.offsetLeft, r = l + on.offsetWidth;
-      if (l < row.scrollLeft || r > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, l - (row.clientWidth - on.offsetWidth) / 2); } }
+  // (5차 점검: 창이 막 열린 틈에 줄 폭이 몇 px로 재어져 고른 「목록」이 왼쪽으로 21px 밀려 잘렸다. 자리가 잡힌 다음 프레임에 재고, 고른 탭의 왼쪽 끝은 늘 보이게)
+  requestAnimationFrame(() => { const on = document.querySelector('#map-tabs button.on'), row = $('#map-tabs');
+    if (on && row && row.clientWidth > on.offsetWidth) { const l = on.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft, r = l + on.offsetWidth;
+      if (l < row.scrollLeft || r > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.min(l, Math.max(0, l - (row.clientWidth - on.offsetWidth) / 2)); } });
   const map = $('#map');
   map.classList.toggle('gungnae', mapTab === 'gungnae');
   map.classList.toggle('raids', mapTab === 'raid');
@@ -4653,7 +4654,7 @@ function dotHit(e, d, color) {
 /** A boss's nature on the hero: its blows may put its status on them, unless a shield wards it. */
 function heroStatus(kind, from) {
   const p = G.player;
-  if (kind === 'slow' && G.buffs.chosangW > G.t) return; // (초상비, 대항전·쟁·무한장의 몫: castUtil)
+  if (kind === 'slow' && G.buffs.chosangW > G.t) return; // (초상비: 어디서나 둔화를 떨친다, castUtil)
   if (p.wards && p.wards.has(kind)) {
     if (G.t - (G.wardSaid || -9) > 3) { G.wardSaid = G.t; floatText(p.x, p.y - 78, `${STATUS[kind].name} 막음`, '#9ad8ff'); }
     return;
@@ -5286,7 +5287,7 @@ function showBootsTip(id) {
 /** The equipment window's 보조 기술 list: one is carried (Q). */
 function utilRow(box, cls) {
   const row = document.createElement('div');
-  row.className = 'equip-row';
+  row.className = 'equip-row utilrow';
   const now = utilOf(cls);
   for (const id of utilIds(cls)) {
     const U = utilDef(cls, id), btn = document.createElement('button');
@@ -5309,7 +5310,7 @@ let equipTip = null; // the piece (or 보조 기술) the window's card shows
 function showUtilTip(cls, id) {
   const U = utilDef(cls, id), el = $('#equip-tip');
   el.hidden = false;
-  el.innerHTML = `<b>${U.name}</b> <span class="sub">${U.own ? `${cls.name} 보조 기술` : '보조 기술'} (Q로 사용), 재사용 ${U.cd}초</span><div class="o1">${U.text}</div>`
+  el.innerHTML = `<b>${U.name}</b> <span class="sub">${U.own ? `${cls.name} 보조 기술` : '보조 기술'} (Q로 사용), 재사용 ${U.cd}초</span><div class="o1">${U.text.replace(/ \(재사용 \d+초\)$/, '')}</div>`
     + '<div class="sub">사냥터, 레이드, 대항전, 쟁, 무한장에서 쓴다 (수련장, 대회 1:1 빼고)</div>';
 }
 /** The window's card for a piece: its rank, its option lines, its feature and 격. */
@@ -8666,7 +8667,7 @@ function stepHero(dx, dy, dt) {
     p.moving = false;
     p.pushT = (p.pushT || 0) + dt;
     // 초상비 (보조 기술): through the crowd at once, not after half a second's shove.
-    const through = (G.buffs.chosang > G.t || G.buffs.chosangW > G.t) && there.kind !== 'boss' && !there.cmdr;
+    const through = G.buffs.chosangW > G.t && there.kind !== 'boss' && !there.cmdr;
     if (!through && (p.pushT < 0.5 || there.moving || there.kind === 'boss' || there.cmdr)) return;
     // (A war: not while fighters of its own side share the hero's tile — the heap would land on them.)
     if (G.war && crowd.has(key(p.tx, p.ty))) return;
@@ -8746,7 +8747,7 @@ function heroSpeed() {
   const held = p.sts && (heroStatusOn('stun') || heroStatusOn('para') || heroStatusOn('freeze')) ? 0.3 : p.sts && heroStatusOn('slow') ? 0.65 : 1;
   return heroMove().px
     * (G.buffs.g_speed > G.t ? 1 + (G.buffs.g_speedK || 0) : 1) * held
-    * (G.buffs.swift > G.t ? 1 + PROCS.swift.k : 1) * (G.buffs.hunter > G.t ? 1 + PROCS.hunter.move : 1) * (G.buffs.chosang > G.t ? 1 + UTIL.chosang.speed : 1)
+    * (G.buffs.swift > G.t ? 1 + PROCS.swift.k : 1) * (G.buffs.hunter > G.t ? 1 + PROCS.hunter.move : 1)
     * (G.war && War.speedK ? War.speedK() : 1); // 통합 대항전: 보물 운반 중 (느려짐)
 }
 
@@ -14236,6 +14237,19 @@ function bigCast(s, st) {
   const d = SKILLS[s.id];
   return !!d && !!st.dmg && (d.kind === 'screen' || st.cd >= CAST_Q.bigCd);
 }
+// (5차 점검) 고유 기술 몇 가지가 제 손이 닿는 거리 (TIER_KINDS의 대상 찾기와 같은 셈). skillReach는 이들을 0(늘 닿음)으로 보아, 대열에서
+// 꺼내 쏘면 「대상 없음」으로 되돌아오며 차례와 간격만 썼다. 대열은 닿는 적이 생길 때까지 세워 두고(근접 직업은 앞쪽 적에게 돌진), 닿으면 먼저 보낸다.
+const TIER_REACH = {
+  ring10: (d, st) => (d.at === 'dense' ? (d.range || 5) : 0) + (d.radius || 1) + 0.5,
+  spot10: d => d.range || 4,
+  execute: d => (d.depth || 3) + 0.5,
+  sx_maehwa: (d, st) => st.range || d.range || 4,
+  spin: (d, st) => (st.radius || 1) + 1.5,
+  zan9: d => (d.range || 4) + 0.5,
+  bisa9: (d, st) => st.range || d.range || 3,
+  hwang9: (d, st) => (st.radius || d.radius || 3) + 1,
+  magung9: (d, st) => st.range || d.range || 5,
+};
 /** A ready skill takes its place in the queue (its wait runs on below zero while it stands there: what it owes). */
 function queueCast(s) {
   const Q = G.castQ || (G.castQ = []);
@@ -14262,13 +14276,16 @@ function serveCast() {
     // (돌격 잠금: one that carries the hero leaves the queue while it holds a ground, as one out of reach — nothing owed kept)
     if (movesSelf(d) && dashLocked()) { s.queued = false; s.timer = 0; Q.splice(i--, 1); dashHeld(s.id); continue; }
     if (movesSelf(d) && autoDashWait() > 0) { s.queued = false; s.timer = autoDashWait(); Q.splice(i--, 1); continue; } // (돌격 간격: out of the queue, its key counting the wait)
+    const tr = TIER_REACH[d.kind] && TIER_REACH[d.kind](d, st);
+    if (tr && !tkNear(p.tx, p.ty, tr).length) { s.timer = Math.max(s.timer, -st.cd); s.wantFoe = true; meleeLeap(); continue; } // (닿는 적 없음: 서서 기다림, 밀린 몫은 한 번의 쿨까지만)
     if (bigCast(s, st) && (G.windup || G.t < (G.bigUntil || 0))) continue; // one big at a time
-    const r = -s.timer / Math.max(0.2, st.cd);
+    const r = -s.timer / Math.max(0.2, st.cd) + (s.wantFoe ? 5 : 0); // (기다리던 적이 닿았으면 먼저)
     if (r > bestR) { bestR = r; best = i; }
   }
   if (best < 0) return;
   const s = Q.splice(best, 1)[0], st = stats(s);
   s.queued = false;
+  s.wantFoe = false;
   const k = 1 + Math.min(CAST_Q.kMax, Math.max(0, -s.timer) / Math.max(0.2, st.cd));
   s.timer = 0;
   G.castQn = (G.castQn || 0) + 1; // (measuring: casts out of the queue and what they carried)
@@ -15522,6 +15539,10 @@ function castNow(skill, st) {
       // (its hit picture, def.fxHit, on the first few each blow of it strikes)
       const smiteHit = def.fxHit ? (e, d, push) => { const r = smite(e, d, push); hitOn(e); return r; } : smite;
       const again = run({ skill, st, def, fxid, smite: smiteHit, hitOn, afterAt, p });
+      // (5차 점검, 사용자 세이브 전사: 청월참(몸 둘레 한 칸), 파천일섬(네 칸), 광야건곤(앞 세 칸), 매화검법이 시전 대기열에 서서 「대상 없음」만
+      //  되풀이하고 나가지 않았다(25초에 0~1번). 돌진(classFlourish)은 cleave, nova, 짧은 strike에만 붙어, 7차 이후의 고유 기술은 적이 제 곁까지
+      //  오기만 기다렸다. 근접 직업의 고유 기술이 닿을 적이 없으면 앞쪽 적에게 돌진하고 곧 다시 (돌격 끔, 거점 지킴, 직접 조작 중이면 그대로 기다림))
+      if (again && !SH && meleeLeap()) return retry(Math.min(again, 0.25));
       if (again) return retry(again);
       break;
     }
@@ -19926,11 +19947,12 @@ function ultSideEnd(us) {
 // the button left of the 필살기 (or Q). It never goes off by itself, nor by the auto play. Each
 // wears 연's own icon (assets/skillicon) and effect (fx k_*) of the technique it stands for.
 // (2026-12-18 사용자 "왜 사냥터나 레이드만 가능한거야": 대항전, 쟁, 무한장(참가 중)에서도 쓴다. 사람과 겨루는 곳(utilPvp)의 몫은
-//  pvp*: 회복은 회복 끝(HEAL_CAP) 밖의 정해진 몫, 초상비는 걸음 대신(걸음은 장비로만) 둔화를 떨치고 적 사이를 뚫는다,
+//  pvp*: 회복은 회복 끝(HEAL_CAP) 밖의 정해진 몫. 초상비는 어디서나 걸음 대신(걸음은 장비로만) 둔화를 떨치고 적 사이를 뚫는다,
 //  순간이동은 성벽과 닫힌 성문을 못 넘는다(War.clear). 대회 1:1(W.duel)과 수련장은 그대로 없음.)
 // ---- utility skill tuning (retune here) ----
 const UTIL = {
-  chosang: { name: '초상비', icon: 'rp_walk', fx: 'k_rp_walk', cd: 25, sec: 5, speed: 0.7 },
+  // (5차 점검: 사냥터, 레이드의 +70%는 걸음 끝(speedCapOf)을 넘었다. 사용자 규칙 "걸음은 장비로만, 어디서나 같게": 어디서나 둔화를 떨치고 뚫는 몫 하나)
+  chosang: { name: '초상비', icon: 'rp_walk', fx: 'k_rp_walk', cd: 25, sec: 5 },
   heal: { name: '회복', icon: 'c_heal', fx: 'k_c_heal', cd: 35, k: 0.3, pvp: 0.15 },
   protect: { name: '보호', icon: 'p_protect', fx: 'k_p_protect', cd: 40, sec: 8, k: 0.25 },
   blink: { name: '순간이동', icon: 'r_blink', fx: 'k_r_blink', cd: 20, range: 4 },
@@ -19938,8 +19960,8 @@ const UTIL = {
 const UTIL_PVP_AT = '대항전, 쟁, 무한장에서는';
 {
   const U = UTIL, pc = k => Math.round(k * 100);
-  U.chosang.text = `${U.chosang.sec}초 동안 이동속도 +${pc(U.chosang.speed)}%, 몬스터를 밀치고 지나간다. ${UTIL_PVP_AT} 걸음 대신 ${U.chosang.sec}초 동안 둔화를 떨치고 적 사이를 바로 뚫고 간다 (재사용 ${U.chosang.cd}초)`;
-  U.heal.text = `체력 ${pc(U.heal.k)}% 즉시 회복. ${UTIL_PVP_AT} ${pc(U.heal.pvp)}% (재사용 ${U.heal.cd}초)`;
+  U.chosang.text = `${U.chosang.sec}초 동안 둔화를 떨치고 다시 걸리지 않으며, 몬스터와 적 사이를 바로 뚫고 간다. 걸음은 그대로 (재사용 ${U.chosang.cd}초)`;
+  U.heal.text = `체력 ${pc(U.heal.k)}% 즉시 회복, 위험도나 권장 미달에도 줄지 않는다. ${UTIL_PVP_AT} ${pc(U.heal.pvp)}% (재사용 ${U.heal.cd}초)`;
   U.protect.text = `${U.protect.sec}초 동안 최대 체력 ${pc(U.protect.k)}%만큼 피해를 막는 보호막 (재사용 ${U.protect.cd}초)`;
   U.blink.text = `바라보는 쪽으로 최대 ${U.blink.range}칸 순간이동, 몬스터 너머로. 성벽과 닫힌 성문은 못 넘는다 (재사용 ${U.blink.cd}초)`;
 }
@@ -20010,22 +20032,21 @@ function castUtil() {
     } else if (u.lose) floatText(p.x, p.y - 84, '은신!', '#c8a8ff', true);
   } else switch (id) {
     case 'chosang':
-      // (사람과 겨루는 곳: 걸음은 장비로만, 어디서나 같게 (2026-12-18 사용자). 걸음 대신 둔화를 떨치고 막힘 없이 뚫는다)
-      if (pvp) {
-        G.buffs.chosangW = G.t + U.sec;
-        if (p.sts && p.sts.slow) delete p.sts.slow;
-      } else G.buffs.chosang = G.t + U.sec;
+      // (걸음은 장비로만, 어디서나 같게 (2026-12-18 사용자): 사냥터, 레이드도 대항전과 같이 둔화를 떨치고 막힘 없이 뚫는다)
+      G.buffs.chosangW = G.t + U.sec;
+      if (p.sts && p.sts.slow) delete p.sts.slow;
       if (M.fx[U.fx]) addFx(U.fx, 0, -26, { follow: true });
       break;
     case 'heal':
       if (p.hp >= p.maxHp) { say('체력이 가득합니다.', 'warn'); return false; }
-      if (pvp) {
-        // (정해진 몫, 물약처럼 1초의 회복 끝 밖: 보인 15%가 그대로)
-        const n = Math.min(p.maxHp * U.pvp, p.maxHp - p.hp);
+      {
+        // (정해진 몫: 보인 30%(사람과 겨루는 곳 15%)가 그대로. 5차 점검: 사냥터 20단계에서 위험도, 권장 미달(healK)에 깎여 13%였다.
+        //  35초에 한 번 손으로 쓰는 것이라 회복 줄이기(재생, 흡혈을 누르는 몫)의 대상이 아니고, 1초의 회복 끝 밖)
+        const n = Math.min(p.maxHp * (pvp ? U.pvp : U.k), p.maxHp - p.hp);
         p.hp += n;
-        G.healFree = (G.healFree || 0) + n;
+        if (G.war) G.healFree = (G.healFree || 0) + n;
         healText(p, n);
-      } else heal(p.maxHp * U.k, false, true);
+      }
       if (M.fx[U.fx]) addFx(U.fx, 0, -26, { follow: true, scale: 1.3 });
       break;
     case 'protect':
@@ -28059,27 +28080,30 @@ function closeIn(def) {
   if (def.kind === 'cleave' || def.kind === 'nova') return true;
   return def.kind === 'strike' && (def.range || 6) <= 2;
 }
+/** 근접 직업의 돌진: 앞쪽 5칸 안의 적 곁으로 (돌격 켬일 때, 1.5초(돌진기를 쓴 뒤는 3초)에 한 번, 곁에 적이 없을 때). 뛰었으면 true. */
+function meleeLeap() {
+  const p = G.player;
+  if (!MELEE.has(G.cls.id) || p.stepping || G.t - (G.dashAt || -9) <= (G.dashUsed ? 3 : 1.5) || steering() || dashLocked()) return false;
+  const beside = DIRS.some(([dx, dy]) => { const b = occ.get(key(p.tx + dx, p.ty + dy)); return b && b.m && !b.ally && !(b.war && b.team === SIDE); });
+  // (돌진 겨냥 2026-12-04: only to one in front — dashFoe; the nearest anywhere round sent the hero back and forth)
+  const ahead = !beside && dashFoe(5);
+  if (!ahead || tdist(ahead, p) > 5) return false;
+  const spot = dashLand(ahead, true);
+  if (!spot) return false;
+  G.dashAt = G.t;
+  eggCount('dash');
+  // Landing in the crowd, the hero is untouchable for a moment (it chose the fight, not the blows).
+  p.inv = Math.max(p.inv, 0.5);
+  leapTo(spot[0], spot[1]);
+  faceFoe(ahead);
+  return true;
+}
 function classFlourish(def, skill, st) {
   if (SH) return; // (the hero's own dash and flourish)
-  const p = G.player, cls = G.cls.id;
   if (!def || def.kind === 'ult' || def.kind === 'buff' || def.kind === 'aura') return;
-  const near = nearestEnemies(1, 6)[0];
-  if (MELEE.has(cls)) {
-    // 돌진: to the nearest foe out of reach, once a second and a half, when no blow lands by the hero.
-    const beside = DIRS.some(([dx, dy]) => { const b = occ.get(key(p.tx + dx, p.ty + dy)); return b && b.m && !b.ally && !(b.war && b.team === SIDE); });
-    // (돌진 겨냥 2026-12-04: only to one in front — dashFoe; the nearest anywhere round sent the hero back and forth)
-    const ahead = near && dashFoe(5);
-    if (ahead && !beside && !p.stepping && !steering() && !dashLocked() && G.t - (G.dashAt || -9) > (G.dashUsed ? 3 : 1.5) && tdist(ahead, p) <= 5 && closeIn(def)) {
-      const spot = dashLand(ahead, true);
-      if (spot) {
-        G.dashAt = G.t;
-        eggCount('dash');
-        // Landing in the crowd, the hero is untouchable for a moment (it chose the fight, not the blows).
-        p.inv = Math.max(p.inv, 0.5);
-        leapTo(spot[0], spot[1]);
-        faceFoe(ahead);
-      }
-    }
+  // 돌진 (근접 직업): to the foe in front out of reach, once a second and a half, when no blow lands by the hero (meleeLeap)
+  if (MELEE.has(G.cls.id)) {
+    if (closeIn(def) && nearestEnemies(1, 6)[0]) meleeLeap();
     return;
   }
   // Casters show only their own spell's effect: an extra meteor or bolt dropped on every cast
@@ -28305,6 +28329,9 @@ function drawLootFeed() {
     G.mmBottom ? G.mmBottom + 60 * d : 0), h = 16 * d, gap = 19 * d;
   // (4차 분석 #7) 오른쪽 단추 밑으로 들어가지 않게: 단추 위(feedFloor)까지는 그대로, 넘치는 줄은 단추 열 왼쪽에 이어 쌓는다
   const fl = feedFloor(cr, d, xr - 220 * d), room = Math.floor((fl.top - 3 * d - y0 - h) / gap) + 1, xk = Math.min(xr, fl.left - 6 * d);
+  // (5차 점검: 단추 열 왼쪽에 이어 쌓은 줄이 기술 창 위 칸에 걸렸다. 넘친 줄들은 기술 창 위에서 끝나게 올린다)
+  const SB = drawSkillBar.L, barTop = SB && G.skills.length ? SB.y0 - 4 * d : canvas.height;
+  const lift = Math.max(0, y0 + (G.feed.length - 1) * gap + h - barTop);
   ctx.save();
   ctx.textAlign = 'left';
   ctx.font = `${Math.round(10 * d)}px G9`;
@@ -28315,7 +28342,7 @@ function drawLootFeed() {
     const hasIc = ic && ic.width;
     const tw = ctx.measureText(f.text).width;
     const w = tw + (hasIc ? h + 6 * d : 8 * d) + 8 * d;
-    const x = (i >= room ? xk : xr) - w + Math.max(0, 1 - age / 0.18) * 8 * d, y = y0 + i * gap;
+    const x = (i >= room ? xk : xr) - w + Math.max(0, 1 - age / 0.18) * 8 * d, y = y0 + i * gap - (i >= room ? lift : 0);
     ctx.fillStyle = 'rgba(16,12,8,0.62)';
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(x, y, w, h, h / 2); else ctx.rect(x, y, w, h);
@@ -29838,7 +29865,7 @@ function resultsHTML(style, huntGold) {
     if (g) out.push(`<div class="r-next"><small>다음 목표</small> ${g.text}</div>`);
     $('#go-goal').hidden = !g && !nc;
   } catch (e) { /* the goal is a hint only */ }
-  out.push(`<div class="r-skills">${G.skills.map(s => skillName(s.id, s.lv)).join(', ')}</div>`);
+  out.push(`<div class="r-skills"><small>이번 판 기술</small> ${G.skills.map(s => skillName(s.id, s.lv)).join(', ')}</div>`); // (5차 점검: 이름만 늘어서 무엇인지 몰랐다)
   if (G.sideGot && G.side) { const r = sideRank(G.cls.id); out.push(`<div class="r-side" style="color:${G.side.color}"><b>${G.side.name}</b> 공적 +${G.sideGot}${G.sideUp ? `, 「${G.sideUp}」${particle(G.sideUp, "으로")} 오름!` : r ? `, ${r.name} (${r.m}${r.next ? '/' + r.next[1] : ''})` : ''}</div>`); }
   return out.join('');
 }
@@ -33455,7 +33482,9 @@ function render(now) {
     const tier = c.n >= 200 ? 0.24 : c.n >= 100 ? 0.16 : c.n >= 40 ? 0.08 : 0;
     const sc = (1 + tier + 0.25 * pop + 0.6 * mark * mark) * 0.72 * (canvas.width / 860); // (HUD 개편: ×0.72, it stood over a fifth of the right)
     ctx.save();
-    ctx.translate(canvas.width - 70 * (canvas.width / 860), Math.max(64 * (canvas.width / 860), (G.mmBottom || 0) + 34 * (canvas.width / 860)));
+    // (5차 점검: 지도를 크게 열면 그 아래가 질주 단추 자리라, 지도의 왼쪽 위에)
+    if (G.mmBig && G.mmBottom) ctx.translate(G.mmBig - 40 * (canvas.width / 860), 40 * (canvas.width / 860));
+    else ctx.translate(canvas.width - 70 * (canvas.width / 860), Math.max(64 * (canvas.width / 860), (G.mmBottom || 0) + 34 * (canvas.width / 860)));
     ctx.scale(sc, sc);
     ctx.textAlign = 'center';
     ctx.globalAlpha = Math.min(1, (3 - (G.t - c.t)) * 2);
@@ -35582,7 +35611,7 @@ window.__util = () => castUtil();
 window.__move = () => ({ px: heroSpeed(), tps: heroSpeed() / TILE, info: moveInfo(G.cls), core: heroMove().px, opt: opt('speed'), dodge: G.player.style ? G.player.style.dodge : 0, boot: G.player.bootPct || 0, nat: natK(G.cls.id).speed, base: G.player.speed, tx: G.player.tx, ty: G.player.ty, x: G.player.x, y: G.player.y, t: G.t }); // test: 이동속도
 // (tests: the 보조 기술 carried now, for this run only, its wait cleared)
 window.__utilPick = id => { (progress.util = progress.util || {})[G.cls.id] = id; G.utilAt = undefined; return utilOf(G.cls); };
-window.__utilState = () => ({ id: utilOf(G.cls), wait: utilWait(), used: G.utilUsed || {}, chosang: G.buffs.chosang > G.t, chosangW: G.buffs.chosangW > G.t, stealth: G.buffs.stealth > G.t, here: utilHere(), barrier: G.player.barrier || 0,
+window.__utilState = () => ({ id: utilOf(G.cls), wait: utilWait(), used: G.utilUsed || {}, chosang: G.buffs.chosangW > G.t, stealth: G.buffs.stealth > G.t, here: utilHere(), barrier: G.player.barrier || 0,
   speed: heroSpeed(), hidden: $('#util-btn').hidden, procs: [...(G.player.procs || [])] });
 window.__benchRead = () => ({ dealt: G.dealt, gyeok: G.gyeokCount, burst: G.burstN || 0, hp: G.player.hp / G.player.maxHp, t: G.t });
 // For measuring: the hero grown to a level with its build (as a raid starts it), now.

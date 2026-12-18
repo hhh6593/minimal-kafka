@@ -1446,13 +1446,16 @@ const UTIL = {
   p_protect: { ally: 3, r: 4, cleanse: true },
   l_wind: { cleanse: true },
 };
+// 사람과 겨루는 곳(대항전, 쟁, 무한장)에서 도발, 묶기, 둔화가 닿는 수: 가까운 UTIL_PVP_N명까지 (5차 점검: 큰 싸움에서 한 번에 15~20명이 걸렸다. war.js heroUtil, aiUtil)
+export const UTIL_PVP_N = 5;
 export const utilWords = u => [
   u.taunt && `곁 ${u.r}칸의 적을 ${u.taunt}초 도발한다`,
-  u.hold && `곁 ${u.r}칸의 적을 ${u.hold}초 묶는다`,
+  u.hold && `곁 ${u.r}칸의 적을 ${u.hold}초 묶는다(보스는 40%)`,
   u.slow && `곁 ${u.r}칸의 적을 ${u.slow}초 둔화시킨다`,
   u.ally && `곁 ${u.r}칸 아군에게도 ${u.ally}초 보호막을 씌운다`,
   u.cleanse && '둔화, 중독, 저주 같은 상태이상을 푼다',
   u.lose && '나를 노리던 적이 나를 놓친다(광역 공격은 맞는다)',
+  (u.taunt || u.hold || u.slow) && `대항전, 쟁, 무한장에서는 가까운 ${UTIL_PVP_N}명까지`,
 ].filter(Boolean).join('. ');
 
 // Each card's own look and way, where it changes. fx: its class's own 연 strip (k_<id>, or a layer k_u_<name>,
