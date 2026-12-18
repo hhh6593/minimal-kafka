@@ -10051,11 +10051,12 @@ function raidLootHtml(W, r) {
   // (진 판: 얼마나 가까웠는지. 보스의 남은 체력과 단계)
   if (r.win !== 0 && W.boss && W.boss.hp > 0) parts.push(`${W.teams[1].name} 체력 <b>${Math.max(1, Math.round(hpk(W.boss) * 100))}%</b> 남음, ${(G.phase || 0) + 1}/3단계${G.enraged ? ', 광폭' : ''}`);
   if (b) parts.push(`${b.diff.name} 처치 기록 <b>${clock(b.secs)}</b>${b.isNew ? (b.prev ? ` <em class="wr-new">새 기록</em> <small>(이전 ${clock(b.prev)})</small>` : ' <em class="wr-new">첫 기록</em>') : ` <small>(최고 ${clock(b.prev)})</small>`}`);
+  if (b && b.diff.loot > 1) parts.push(`${b.diff.name} 난이도: 재료와 레이드주화 ×${b.diff.loot}`);
   if (wk && wk.extra) parts.push(`이번 주 ${b ? b.diff.name : ''} 첫 승리: 덤 장비 한 점, 전 ×${wk.pay}`);
   const DS = A.raidDiffs && A.raidDiffs(), next = b && DS && (b.diff.id === 'normal' ? DS.hero : b.diff.id === 'hero' ? DS.myth : null);
   if (next) {
     const L = A.progress().raidLock, first = !(L && L.wk === gwoeWeek() && L.done && L.done[G.stage.id + ':' + next.id]);
-    parts.push(`<span style="color:${next.id === 'myth' ? '#ff9ad8' : '#9cc8ff'}">${next.name} 난이도 도전 가능</span> <small>(피해 ×${next.dmg}, 보스 체력 ×${next.hp}${first ? `, 이번 주 첫 승리 덤 장비, 보상 ×${next.pay}` : ''})</small>`);
+    parts.push(`<span style="color:${next.id === 'myth' ? '#ff9ad8' : '#9cc8ff'}">${next.name} 난이도 도전 가능</span> <small>(피해 ×${next.dmg}, 보스 체력 ×${next.hp}, 재료와 주화 ×${next.loot}${first ? `, 이번 주 첫 승리 덤 장비, 보상 ×${next.pay}` : ''})</small>`);
   }
   if (parts.length) rows.push(`<div class="wr-sub">${parts.join('<br>')}</div>`);
   return rows.join('');
@@ -11784,7 +11785,8 @@ function raidEnd(win, title) {
   const tierN = { S: 4, A: 3, B: 2, C: 1 }[tier], tierK = { S: 1.5, A: 1.25, B: 1, C: 0.7 }[tier];
   const base = 10 * G.level + (G.stage.gwoe ? 30 : 0);
   const affK = win && W.affix ? 1 + W.affix.rew : 1; // (레이드 주간 변주: a win under it pays more)
-  const coins = Math.max(1, Math.round(base * tierK * (win ? 1 : 0.3) * affK));
+  const lootK = win && A.raidDiff ? A.raidDiff().loot || 1 : 1; // (레이드 보상: 영웅 ×1.5, 신화 ×2, game.js RAID_DIFF.loot)
+  const coins = Math.max(1, Math.round(base * tierK * (win ? 1 : 0.3) * affK * lootK));
   const gold = (win ? 60 : 30) * G.level * tierN;
   const pr = A.progress();
   pr.coins = (pr.coins || 0) + coins;

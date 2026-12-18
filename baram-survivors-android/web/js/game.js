@@ -2272,7 +2272,7 @@ function raidInfo(r) {
     <div class="party">${meName(chosenClass.name)} Lv ${start}부터, 공격대 ${War.raidSize()}명${party.length ? `, 내 다른 직업: ${party.slice(0, 4).join(', ')}` : ''}</div>
     <div class="party raid-roles">역할 ${Object.entries(War.ROLES).map(([id, x]) => `<button data-rrole="${id}" title="${x.desc}" style="font:11px G9,sans-serif;padding:0 5px;margin:0 1px;border:1px solid ${id === role ? '#c08a10' : '#8a7050'};background:${id === role ? '#ffe9a8' : '#f4e6c4'};color:${id === role ? '#7a3a00' : '#4a3a28'}${roles.includes(id) ? '' : ';opacity:0.7'}">${x.name}</button>`).join('')} <small>, 보상 등급은 역할별 기여로</small></div>
     <div class="party raid-diff">난이도 ${Object.values(RAID_DIFF).map(D => { const on = raidDiffPick(r.id) === D.id, ok = raidDiffOpen(r.id, D.id); return `<button data-rdiff="${D.id}" ${ok ? '' : 'disabled'} style="font:11px G9,sans-serif;padding:0 6px;margin:0 1px;border:1px solid ${on ? D.color : '#8a7050'};background:${on ? '#ffe9a8' : '#f4e6c4'};color:${D.color};${ok ? '' : 'opacity:0.45'}">${D.name}${raidWeekFirst(r.id, D.id) && D.id !== 'normal' && ok ? ' ★' : ''}</button>`; }).join('')}
-      <small>${{ normal: '기본 세기', hero: '피해 1.3배, 기믹이 빨라지고 보스 체력 1.35배. 이번 주 첫 승리는 장비 한 점 더, 보상 1.6배', myth: '피해 1.6배, 기믹이 더 빨라지고 보스 체력 1.75배, 4분 15초에 최후의 격노. 이번 주 첫 승리는 장비 한 점 더, 보상 2.4배' }[raidDiffPick(r.id)]}${raidDiffOpen(r.id, 'hero') ? '' : ', 일반을 이기면 영웅이 열림'}${raidDiffOpen(r.id, 'hero') && !raidDiffOpen(r.id, 'myth') ? ', 영웅을 이기면 신화가 열림' : ''}</small></div>
+      <small>${{ normal: '기본 세기', hero: '피해 1.3배, 기믹이 빨라지고 보스 체력 1.35배. 재료와 레이드주화 1.5배, 이번 주 첫 승리는 장비 한 점 더, 전 1.6배', myth: '피해 1.6배, 기믹이 더 빨라지고 보스 체력 1.75배, 4분 15초에 최후의 격노. 재료와 레이드주화 2배, 이번 주 첫 승리는 장비 한 점 더, 전 2.4배' }[raidDiffPick(r.id)]}${raidDiffOpen(r.id, 'hero') ? '' : ', 일반을 이기면 영웅이 열림'}${raidDiffOpen(r.id, 'hero') && !raidDiffOpen(r.id, 'myth') ? ', 영웅을 이기면 신화가 열림' : ''}</small></div>
     <div class="boss">별 ${raidStars(r)}, 보상 ${RAID_GEAR[r.id].pow}등급 세트, ${won(120 * r.level)}, 레이드주화 ${10 * r.level + (r.gwoe ? 30 : 0)}</div>
     <div class="party raid-affix" style="color:#7a3a00">${raidAffixLine()}</div>${lootLine(r.id)}
     <div class="party" style="color:${combatPower(chosenClass) >= raidPower(r) ? '#1e6a10' : '#9a1800'}">권장 전투력 ${raidPower(r).toLocaleString()}, 내 전투력 ${combatPower(chosenClass).toLocaleString()}</div>
@@ -9472,10 +9472,11 @@ function raidK() {
 }
 /** 레이드 난이도 (2차 개편 2026-12-12, FF/WoW식): 일반, 영웅(일반을 이기면), 신화(영웅을 이기면). 피해, 기믹 간격, 보스 체력, 보상.
  *  난이도마다 주에 한 번 첫 승리는 덤 장비 한 점과 보상 배율 (그 뒤로는 일반 보상: 막지 않는다). 신화는 4:15에 최후의 격노. */
+// (레이드 보상 2026-12-18 사용자 "난이도가 높아지면 재료 보상도 더 줘야"): loot는 매번 붙는 배율. 보스가 떨군 재료(사신수 성물 포함)와 레이드주화. pay는 그 주 첫 승리의 전
 const RAID_DIFF = {
-  normal: { id: 'normal', name: '일반', dmg: 1, gap: 1, hp: 1, pay: 1, color: '#4a3a28' },
-  hero: { id: 'hero', name: '영웅', dmg: 1.3, gap: 0.85, hp: 1.35, pay: 1.6, color: '#2a5aa8' },
-  myth: { id: 'myth', name: '신화', dmg: 1.6, gap: 0.72, hp: 1.75, pay: 2.4, color: '#9a1a6a', fury: 255 }, // (보스 등장 2026-12-18: 보스가 15초 일찍 나오니 격노도 15초 일찍, 보스를 만난 뒤로는 그대로)
+  normal: { id: 'normal', name: '일반', dmg: 1, gap: 1, hp: 1, pay: 1, loot: 1, color: '#4a3a28' },
+  hero: { id: 'hero', name: '영웅', dmg: 1.3, gap: 0.85, hp: 1.35, pay: 1.6, loot: 1.5, color: '#2a5aa8' },
+  myth: { id: 'myth', name: '신화', dmg: 1.6, gap: 0.72, hp: 1.75, pay: 2.4, loot: 2, color: '#9a1a6a', fury: 255 }, // (보스 등장 2026-12-18: 보스가 15초 일찍 나오니 격노도 15초 일찍, 보스를 만난 뒤로는 그대로)
 };
 function raidDiff() { return RAID_DIFF[(G && G.raidDiff) || 'normal'] || RAID_DIFF.normal; }
 function raidDiffWon(id) { return ((progress.raidDiffWon || {})[id]) || {}; }
@@ -13632,6 +13633,7 @@ function rollMats(e) {
     const dz = dangerNow();
     if (n && dz && Math.random() < dz.rew - 1) n++; // 위험도: richer spoils
     if (n && G.affix && G.affix.mats) n = Math.floor(n * G.affix.mats + Math.random()); // 이번 주의 땅 (기대값 n×배수)
+    if (n && G.stage.raid && raidDiff().loot > 1) n = Math.floor(n * raidDiff().loot + Math.random()); // 레이드 난이도 (기대값 n×loot)
     for (let i = 0; i < n; i++) G.drops.push({ x: e.x + (i - n / 2) * 14, y: e.y + 6, kind: 'mat', mat: id });
   }
 }
@@ -13895,7 +13897,7 @@ function clearStage() {
     if (extra) rollGearFind(null, 'raid'); // (영웅·신화의 주 첫 승리: 완성품 한 번 더)
     // 레이드주화 for the raid shop (in the smith's window).
     // 공대: paid at the end by the hero's tier (war.js raidEnd).
-    const coins = 10 * G.level + (G.stage.gwoe ? 30 : 0);
+    const coins = Math.round((10 * G.level + (G.stage.gwoe ? 30 : 0)) * D.loot);
     if (!G.war) {
       progress.coins = (progress.coins || 0) + coins;
       say(`레이드주화 ${coins}개를 받았습니다.`, 'sys');
