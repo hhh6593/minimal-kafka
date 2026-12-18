@@ -3069,7 +3069,9 @@ RAIDS.push({ id: 'raid_gwoe', arena: 'greatwall', /* (레이드 기믹 2026-12-0
 RAIDS.sort((a, b) => a.level - b.level);
 
 // A raid is meant for three to four minutes (it was five to seven): five at most, its rage at four.
-export const RAID_BOSS_AT = 15, RAID_LIMIT = 5 * 60;
+// (보스 등장 2026-12-18: 보스는 판이 열리자마자 제 자리에 내려앉는다 — 공대가 15초를 걸어가 만나던 것. 광폭화는 예전처럼 보스를 만난 뒤
+//  3분 45초에: RAID_RAGE_AT. 시간 제한 5분은 그대로)
+export const RAID_BOSS_AT = 0, RAID_LIMIT = 5 * 60, RAID_RAGE_AT = RAID_LIMIT - 75;
 
 /**
  * 레이드 역할 임무 (war.js raidTasks): in each of the boss's three phases (100~70%, 70~40%, 40~0%)
