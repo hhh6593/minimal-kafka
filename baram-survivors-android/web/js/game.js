@@ -14847,6 +14847,7 @@ function castNow(skill, st) {
             if (def.slow) o.slow = def.slow;
             if (def.stun) { o.stun = def.stun; cutBlast(o); }
             if (def.curse) o.curse = def.curse;
+            if (def.dot) applyStatus(o, def.dot, def.dotSec || 3, def.dotK || 1); // (정사 SIDE_STYLE 출혈기: 떨어지는 술법에도 상태이상)
             smite(o, st.dmg * k0);
             hitOn(o);
             if (o !== e) fling(o, tx, ty);
