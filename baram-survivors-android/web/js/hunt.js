@@ -1486,13 +1486,14 @@ function hud(ctx, cv) {
     ctx.fillStyle = g;
     ctx.fillRect(x, y, w * H.prog, h);
     ctx.fillStyle = 'rgba(255,240,200,0.7)';
-    for (const k of PACE.minisAt.concat(PACE.champsAt)) ctx.fillRect(x + w * k, y, Math.max(1, s), h);
+    for (const k of H.ticks || PACE.minisAt.concat(PACE.champsAt)) ctx.fillRect(x + w * k, y, Math.max(1, s), h);
     ctx.font = `${Math.round(10 * s)}px G9`;
     ctx.textAlign = 'center';
     // (UI 점검 2026-11-28: the line above already says 토벌도 N% — under the bar, what comes next and at what share instead)
     const nc = H.champsAt[0], nm = G.mini ? H.minisAt[0] : undefined;
     const nx = nc !== undefined && (nm === undefined || nc <= nm) ? ['정예', nc] : nm !== undefined ? ['우두머리', nm] : ['보스', 1];
-    A.outline(`다음: ${nx[0]} ${Math.round(nx[1] * 100)}%`, cv.width / 2, y + h + 11 * s, '#f0e0c0');
+    // (2026-12-18 점검: 정예·우두머리는 2막(0:50)부터라 1막에 토벌도가 문턱을 넘으면 「토벌도 13%」 밑에 「다음: 정예 9%」가 남았다 → 「곧」)
+    A.outline(`다음: ${nx[0]} ${nx[1] <= H.prog && nx[0] !== '보스' ? '곧' : Math.round(nx[1] * 100) + '%'}`, cv.width / 2, y + h + 11 * s, '#f0e0c0');
   } else {
     // The boss's 그로기: now the boss bar's own gauge (groHud, game.js #bb-gro), not a canvas bar under it.
     const b = null;
@@ -1574,9 +1575,17 @@ function momentumKill() {
   // 오연살 · 십연살 · 이십연살: kills within 0.4 s.
   m.multi.push(G.t);
   while (m.multi.length && G.t - m.multi[0] > 0.4) m.multi.shift();
-  const n = m.multi.length;
-  const call = n === 20 ? '이십연살!' : n === 10 ? '십연살!' : n === 5 ? '오연살!' : null;
-  if (call) A.floatText(G.player.x, G.player.y - 86, call, n >= 20 ? '#ff7a3a' : '#ffe070', true);
+  // (2026-12-18 점검: 꼭 5·10·20마리일 때 불러, 떼 속에서 0.4초 창이 4와 5를 오가면 같은 「오연살!」이 0.1초 사이로 서넛 겹쳐 떴다.
+  // 이제 한 번 부른 단은 창이 비거나 1.5초가 지나기 전엔 다시 부르지 않고, 더 높은 단만)
+  const n = m.multi.length, tier = n >= 20 ? 3 : n >= 10 ? 2 : n >= 5 ? 1 : 0;
+  if (n <= 1 || G.t - (m.multiAt ?? -9) > 1.5) m.multiTier = 0;
+  if (tier > (m.multiTier || 0)) {
+    // (한 틈에 오른 단: 앞의 낮은 단 글자를 걷고 그 자리에 높은 단 하나)
+    if (m.multiTier && G.t - m.multiAt < 0.3) { const i = G.texts.findIndex(t => t.box && /연살!$/.test(t.text) && t.t < 0.35); if (i >= 0) G.texts.splice(i, 1); }
+    m.multiTier = tier;
+    m.multiAt = G.t;
+    A.floatText(G.player.x, G.player.y - 86, ['', '오연살!', '십연살!', '이십연살!'][tier], tier >= 3 ? '#ff7a3a' : '#ffe070', true);
+  }
 }
 
 function momentumTick() {
@@ -3553,6 +3562,7 @@ function eventsStart(H) {
   More.deck(H); // (땅의 사건 한 장)
   H.champsAt = H.champsAt.map(v => sh(v, J.champ)).sort((a, b) => a - b);
   H.minisAt = H.minisAt.map(v => sh(v, J.mini)).sort((a, b) => a - b);
+  H.ticks = H.champsAt.concat(H.minisAt); // (토벌도 띠의 눈금: 이 판의 흔든 자리 — 전에는 흔들기 전 값을 그려 눈금과 실제 출현이 어긋남)
   H.gap = PACE.gap + Math.round((Math.random() * 2 - 1) * J.gap);
   H.charms = [];
   H.combo = { woke: {}, last: {}, cd: 0, chk: 0, fired: 0 };
