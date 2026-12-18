@@ -33,7 +33,7 @@ import { wbInit, wbReady, wbStart, wbTick, wbInvuln, wbClampHp, wbDraw, wbBody, 
 import { banterInit, banterTick, banterKill, banterHeroDown, banterPk, banterPkAs } from './banter.js'; // 판 채팅 (도발·응원·얕봄·우러름)
 import { heroCall as heroCallP, peopleInit, peopleBind, peopleOpen, peopleEvent, peopleHeroKill, peopleEnd, peopleRevenge, followUp, voiced, fresh, recent, peopleState, peopleSay, peopleNemesis, peopleNote } from './people.js'; // 사람 명부, 말투, 주고받기 (2026-12-10)
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the fighters' words by situation, persona and class
-import { gwoeWeek, isMend, movesSelf, SIDE_OUGI, SIDES, natK, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK } from './data.js';
+import { gwoeWeek, isMend, movesSelf, SIDE_OUGI, SIDES, natK, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK, UTIL_PVP_N } from './data.js';
 import { SPECIAL, specialName, dragonName, cpScale, raidRec, raidRecOn } from './items.js';
 import { warResult, warPerk } from './warperks.js'; // 전장 각인: 판 결과의 성물과 성주
 import { hasShield, gearName } from './avatar.js';
@@ -4071,14 +4071,24 @@ function loseHero(W) {
   if (W.diag) W.diag.lost = (W.diag.lost || 0) + n;
   return n;
 }
+/** Who a 보조 기술's 도발, 묶기, 둔화 reaches: those within r (no boss, 진영대장, 성문); against people (not a raid) only the
+ *  UTIL_PVP_N nearest (data.js utilWords says so). Never the hero (an AI's pass it by: 사용자 "PK가 더 아파졌다"). */
+function utilTargets(W, at, r) {
+  const out = [];
+  for (const [e, d] of enemiesNear(W, at, r)) {
+    if (e.hero || e.cmdr || e.gate || e.kind === 'boss') continue;
+    out.push([e, d]);
+  }
+  if (!W.raid && out.length > UTIL_PVP_N) { out.sort((a, b) => a[1] - b[1]); out.length = UTIL_PVP_N; }
+  return out.map(x => x[0]);
+}
 function heroUtil(u) {
   const G = A.G(), W = G.war;
   if (!W || W.over || G.dead) return 0;
   if (u.lose) return loseHero(W);
   const at = { tx: G.player.tx, ty: G.player.ty, team: 0, hero: true };
   let n = 0;
-  if (u.taunt || u.hold || u.slow) for (const [e] of enemiesNear(W, at, u.r)) {
-    if (e.hero || e.cmdr || e.gate || e.kind === 'boss') continue;
+  if (u.taunt || u.hold || u.slow) for (const e of utilTargets(W, at, u.r)) {
     if (u.taunt) { e.taunt = { by: W.hero, until: G.t + u.taunt }; e.target = W.hero; e.tWhy = 'taunt'; }
     else afflict(W, W.hero, e, u.hold ? 'stun' : 'slow', u.hold || u.slow);
     e.utilMark = { k: u.taunt ? '도발' : u.hold ? '결박' : '둔화', until: G.t + (u.taunt || u.hold || u.slow) };
@@ -4102,8 +4112,7 @@ function aiUtil(W, b, u) {
   const G = A.G();
   let n = 0;
   if (u.cleanse) { b.slow = 0; b.curse = 0; b.despairT = 0; b.rootT = 0; }
-  if (u.taunt || u.hold || u.slow) for (const [e] of enemiesNear(W, b, u.r)) {
-    if (e.hero || e.cmdr || e.gate || e.kind === 'boss') continue;
+  if (u.taunt || u.hold || u.slow) for (const e of utilTargets(W, b, u.r)) {
     if (u.taunt) e.taunt = { by: b, until: G.t + u.taunt };
     else afflict(W, b, e, u.hold ? 'stun' : 'slow', u.hold || u.slow);
     n++;

@@ -1009,6 +1009,9 @@
   #equip-tip .sub { color: #6a5030; }
   .equip.util img { max-width: 30px; max-height: 30px; }
   .equip.util.own small { color: #8a3a08; } /* 직업 보조 */
+  /* (5차 점검: 직업 보조가 더해져 다섯이 되자 두 줄로 넘쳤다) 보조 기술은 한 줄 다섯 칸 */
+  #equip-rows .equip-row.utilrow { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+  #equip-rows .equip-row.utilrow .equip { min-height: 72px; padding-left: 1px; padding-right: 1px; }
   #sort { padding: 4px 0 8px; }
   .sort-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
   .sort-head b { font-size: 20px; color: #7a1800; min-width: 80px; }
@@ -1279,7 +1282,7 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
   /* The 필살기's way (사냥 / 보스), switched with a tap beside the button. */
   #keys #dash-btn { width: 92px; height: 28px; }
   body.yeon #keys > button#dash-btn:not(#ult):not(#util-btn) { position: absolute; right: 0; bottom: calc(100% + 6px); width: 84px !important; height: 28px; padding: 0 !important; color: #fff; background: #000; border: 3px solid rgb(148,48,219); font: 700 11px G11, monospace; }
-  body.yeon.hud-small #keys { grid-template-columns: 36px 36px; gap: 3px; }
+  body.yeon.hud-small #keys { grid-template-columns: 36px minmax(36px, auto); gap: 3px; } /* (5차 점검: 둘째 칸이 36px로 묶여 「필살: 보스」가 오른쪽 끝에서 잘렸다) */
   body.yeon.hud-small #keys > button:not(#ult):not(#util-btn) { height: 22px; font-size: 10px !important; line-height: 18px; }
   body.yeon.hud-small #ult { width: 44px; height: 44px; background-size: 28px 28px; font-size: 8px; }
   body.yeon.hud-small #keys > button#util-btn:not(#ult) { right: 50px; width: 34px !important; height: 34px; background-size: 22px 22px; font-size: 8px !important; }

@@ -4643,7 +4643,7 @@ function dotHit(e, d, color) {
 /** A boss's nature on the hero: its blows may put its status on them, unless a shield wards it. */
 function heroStatus(kind, from) {
   const p = G.player;
-  if (kind === 'slow' && G.buffs.chosangW > G.t) return; // (초상비, 대항전·쟁·무한장의 몫: castUtil)
+  if (kind === 'slow' && G.buffs.chosangW > G.t) return; // (초상비: 어디서나 둔화를 떨친다, castUtil)
   if (p.wards && p.wards.has(kind)) {
     if (G.t - (G.wardSaid || -9) > 3) { G.wardSaid = G.t; floatText(p.x, p.y - 78, `${STATUS[kind].name} 막음`, '#9ad8ff'); }
     return;
@@ -5274,7 +5274,7 @@ function showBootsTip(id) {
 /** The equipment window's 보조 기술 list: one is carried (Q). */
 function utilRow(box, cls) {
   const row = document.createElement('div');
-  row.className = 'equip-row';
+  row.className = 'equip-row utilrow';
   const now = utilOf(cls);
   for (const id of utilIds(cls)) {
     const U = utilDef(cls, id), btn = document.createElement('button');
@@ -5297,7 +5297,7 @@ let equipTip = null; // the piece (or 보조 기술) the window's card shows
 function showUtilTip(cls, id) {
   const U = utilDef(cls, id), el = $('#equip-tip');
   el.hidden = false;
-  el.innerHTML = `<b>${U.name}</b> <span class="sub">${U.own ? `${cls.name} 보조 기술` : '보조 기술'} (Q로 사용), 재사용 ${U.cd}초</span><div class="o1">${U.text}</div>`
+  el.innerHTML = `<b>${U.name}</b> <span class="sub">${U.own ? `${cls.name} 보조 기술` : '보조 기술'} (Q로 사용), 재사용 ${U.cd}초</span><div class="o1">${U.text.replace(/ \(재사용 \d+초\)$/, '')}</div>`
     + '<div class="sub">사냥터, 레이드, 대항전, 쟁, 무한장에서 쓴다 (수련장, 대회 1:1 빼고)</div>';
 }
 /** The window's card for a piece: its rank, its option lines, its feature and 격. */
@@ -8624,7 +8624,7 @@ function stepHero(dx, dy, dt) {
     p.moving = false;
     p.pushT = (p.pushT || 0) + dt;
     // 초상비 (보조 기술): through the crowd at once, not after half a second's shove.
-    const through = (G.buffs.chosang > G.t || G.buffs.chosangW > G.t) && there.kind !== 'boss' && !there.cmdr;
+    const through = G.buffs.chosangW > G.t && there.kind !== 'boss' && !there.cmdr;
     if (!through && (p.pushT < 0.5 || there.moving || there.kind === 'boss' || there.cmdr)) return;
     // (A war: not while fighters of its own side share the hero's tile — the heap would land on them.)
     if (G.war && crowd.has(key(p.tx, p.ty))) return;
@@ -8704,7 +8704,7 @@ function heroSpeed() {
   const held = p.sts && (heroStatusOn('stun') || heroStatusOn('para') || heroStatusOn('freeze')) ? 0.3 : p.sts && heroStatusOn('slow') ? 0.65 : 1;
   return heroMove().px
     * (G.buffs.g_speed > G.t ? 1 + (G.buffs.g_speedK || 0) : 1) * held
-    * (G.buffs.swift > G.t ? 1 + PROCS.swift.k : 1) * (G.buffs.hunter > G.t ? 1 + PROCS.hunter.move : 1) * (G.buffs.chosang > G.t ? 1 + UTIL.chosang.speed : 1)
+    * (G.buffs.swift > G.t ? 1 + PROCS.swift.k : 1) * (G.buffs.hunter > G.t ? 1 + PROCS.hunter.move : 1)
     * (G.war && War.speedK ? War.speedK() : 1); // 통합 대항전: 보물 운반 중 (느려짐)
 }
 
@@ -19873,11 +19873,12 @@ function ultSideEnd(us) {
 // the button left of the 필살기 (or Q). It never goes off by itself, nor by the auto play. Each
 // wears 연's own icon (assets/skillicon) and effect (fx k_*) of the technique it stands for.
 // (2026-12-18 사용자 "왜 사냥터나 레이드만 가능한거야": 대항전, 쟁, 무한장(참가 중)에서도 쓴다. 사람과 겨루는 곳(utilPvp)의 몫은
-//  pvp*: 회복은 회복 끝(HEAL_CAP) 밖의 정해진 몫, 초상비는 걸음 대신(걸음은 장비로만) 둔화를 떨치고 적 사이를 뚫는다,
+//  pvp*: 회복은 회복 끝(HEAL_CAP) 밖의 정해진 몫. 초상비는 어디서나 걸음 대신(걸음은 장비로만) 둔화를 떨치고 적 사이를 뚫는다,
 //  순간이동은 성벽과 닫힌 성문을 못 넘는다(War.clear). 대회 1:1(W.duel)과 수련장은 그대로 없음.)
 // ---- utility skill tuning (retune here) ----
 const UTIL = {
-  chosang: { name: '초상비', icon: 'rp_walk', fx: 'k_rp_walk', cd: 25, sec: 5, speed: 0.7 },
+  // (5차 점검: 사냥터, 레이드의 +70%는 걸음 끝(speedCapOf)을 넘었다. 사용자 규칙 "걸음은 장비로만, 어디서나 같게": 어디서나 둔화를 떨치고 뚫는 몫 하나)
+  chosang: { name: '초상비', icon: 'rp_walk', fx: 'k_rp_walk', cd: 25, sec: 5 },
   heal: { name: '회복', icon: 'c_heal', fx: 'k_c_heal', cd: 35, k: 0.3, pvp: 0.15 },
   protect: { name: '보호', icon: 'p_protect', fx: 'k_p_protect', cd: 40, sec: 8, k: 0.25 },
   blink: { name: '순간이동', icon: 'r_blink', fx: 'k_r_blink', cd: 20, range: 4 },
@@ -19885,8 +19886,8 @@ const UTIL = {
 const UTIL_PVP_AT = '대항전, 쟁, 무한장에서는';
 {
   const U = UTIL, pc = k => Math.round(k * 100);
-  U.chosang.text = `${U.chosang.sec}초 동안 이동속도 +${pc(U.chosang.speed)}%, 몬스터를 밀치고 지나간다. ${UTIL_PVP_AT} 걸음 대신 ${U.chosang.sec}초 동안 둔화를 떨치고 적 사이를 바로 뚫고 간다 (재사용 ${U.chosang.cd}초)`;
-  U.heal.text = `체력 ${pc(U.heal.k)}% 즉시 회복. ${UTIL_PVP_AT} ${pc(U.heal.pvp)}% (재사용 ${U.heal.cd}초)`;
+  U.chosang.text = `${U.chosang.sec}초 동안 둔화를 떨치고 다시 걸리지 않으며, 몬스터와 적 사이를 바로 뚫고 간다. 걸음은 그대로 (재사용 ${U.chosang.cd}초)`;
+  U.heal.text = `체력 ${pc(U.heal.k)}% 즉시 회복, 위험도나 권장 미달에도 줄지 않는다. ${UTIL_PVP_AT} ${pc(U.heal.pvp)}% (재사용 ${U.heal.cd}초)`;
   U.protect.text = `${U.protect.sec}초 동안 최대 체력 ${pc(U.protect.k)}%만큼 피해를 막는 보호막 (재사용 ${U.protect.cd}초)`;
   U.blink.text = `바라보는 쪽으로 최대 ${U.blink.range}칸 순간이동, 몬스터 너머로. 성벽과 닫힌 성문은 못 넘는다 (재사용 ${U.blink.cd}초)`;
 }
@@ -19957,22 +19958,21 @@ function castUtil() {
     } else if (u.lose) floatText(p.x, p.y - 84, '은신!', '#c8a8ff', true);
   } else switch (id) {
     case 'chosang':
-      // (사람과 겨루는 곳: 걸음은 장비로만, 어디서나 같게 (2026-12-18 사용자). 걸음 대신 둔화를 떨치고 막힘 없이 뚫는다)
-      if (pvp) {
-        G.buffs.chosangW = G.t + U.sec;
-        if (p.sts && p.sts.slow) delete p.sts.slow;
-      } else G.buffs.chosang = G.t + U.sec;
+      // (걸음은 장비로만, 어디서나 같게 (2026-12-18 사용자): 사냥터, 레이드도 대항전과 같이 둔화를 떨치고 막힘 없이 뚫는다)
+      G.buffs.chosangW = G.t + U.sec;
+      if (p.sts && p.sts.slow) delete p.sts.slow;
       if (M.fx[U.fx]) addFx(U.fx, 0, -26, { follow: true });
       break;
     case 'heal':
       if (p.hp >= p.maxHp) { say('체력이 가득합니다.', 'warn'); return false; }
-      if (pvp) {
-        // (정해진 몫, 물약처럼 1초의 회복 끝 밖: 보인 15%가 그대로)
-        const n = Math.min(p.maxHp * U.pvp, p.maxHp - p.hp);
+      {
+        // (정해진 몫: 보인 30%(사람과 겨루는 곳 15%)가 그대로. 5차 점검: 사냥터 20단계에서 위험도, 권장 미달(healK)에 깎여 13%였다.
+        //  35초에 한 번 손으로 쓰는 것이라 회복 줄이기(재생, 흡혈을 누르는 몫)의 대상이 아니고, 1초의 회복 끝 밖)
+        const n = Math.min(p.maxHp * (pvp ? U.pvp : U.k), p.maxHp - p.hp);
         p.hp += n;
-        G.healFree = (G.healFree || 0) + n;
+        if (G.war) G.healFree = (G.healFree || 0) + n;
         healText(p, n);
-      } else heal(p.maxHp * U.k, false, true);
+      }
       if (M.fx[U.fx]) addFx(U.fx, 0, -26, { follow: true, scale: 1.3 });
       break;
     case 'protect':
@@ -35443,7 +35443,7 @@ window.__util = () => castUtil();
 window.__move = () => ({ px: heroSpeed(), tps: heroSpeed() / TILE, info: moveInfo(G.cls), core: heroMove().px, opt: opt('speed'), dodge: G.player.style ? G.player.style.dodge : 0, boot: G.player.bootPct || 0, nat: natK(G.cls.id).speed, base: G.player.speed, tx: G.player.tx, ty: G.player.ty, x: G.player.x, y: G.player.y, t: G.t }); // test: 이동속도
 // (tests: the 보조 기술 carried now, for this run only, its wait cleared)
 window.__utilPick = id => { (progress.util = progress.util || {})[G.cls.id] = id; G.utilAt = undefined; return utilOf(G.cls); };
-window.__utilState = () => ({ id: utilOf(G.cls), wait: utilWait(), used: G.utilUsed || {}, chosang: G.buffs.chosang > G.t, chosangW: G.buffs.chosangW > G.t, stealth: G.buffs.stealth > G.t, here: utilHere(), barrier: G.player.barrier || 0,
+window.__utilState = () => ({ id: utilOf(G.cls), wait: utilWait(), used: G.utilUsed || {}, chosang: G.buffs.chosangW > G.t, stealth: G.buffs.stealth > G.t, here: utilHere(), barrier: G.player.barrier || 0,
   speed: heroSpeed(), hidden: $('#util-btn').hidden, procs: [...(G.player.procs || [])] });
 window.__benchRead = () => ({ dealt: G.dealt, gyeok: G.gyeokCount, burst: G.burstN || 0, hp: G.player.hp / G.player.maxHp, t: G.t });
 // For measuring: the hero grown to a level with its build (as a raid starts it), now.
