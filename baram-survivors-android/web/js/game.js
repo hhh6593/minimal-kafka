@@ -17169,6 +17169,8 @@ const TIER_KINDS = {
         for (let k = def.push || 1; k >= 1; k--) if (tkShove(e, e.tx + dx * k, e.ty + dy * k)) break;
       }
     });
+    // (정화 data.js SIDE_STYLE mend: 물결이 다 퍼진 뒤 맞은 몬스터 하나마다 체력의 그 몫을 채운다, 열까지)
+    if (def.mend && !SH) later(st.radius * 0.09 + 0.05, () => { if (!G.dead && seen.size) heal(Math.round(p.maxHp * def.mend * Math.min(10, seen.size) * healK()), false, true); });
   },
   // 청명파살: one bolt down the row of most foes, harder with every one it goes through.
   lance({ st, def, fxid, smite }) {

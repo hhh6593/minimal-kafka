@@ -3543,6 +3543,11 @@ export const DERIVE_TINT_CLS = {
     jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
     sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)',
   },
+  // (도사 2026-12-18: 같은 짝. 아미 불광보조의 금빛 연꽃은 불광이라는 제 빛이라 물들이지 않음)
+  poet: {
+    jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
+    sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)',
+  },
   // (주술사 2026-12-18: 정파 얼음과 벼락은 청백, 사파 마염은 진홍. 직업 빛이 따로 없어 전사와 같은 짝이 바로 갈린다)
   mage: {
     jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
@@ -3612,6 +3617,14 @@ export const SIDE_STYLE = {
   m_chain_jung: { type: '제압', stun: 1, line: '벼락이 몬스터 여섯을 건너뛰며 치고, 맞은 몬스터마다 1초 동안 저리게 묶는다' },
   m_fire_sa: { type: '작열', dot: 'burn', dotSec: 4, dotK: 1.5, dmgK: 0.8, fxAfter: 'h_hit_fire', afterScale: 0.5, line: '피로 지핀 불덩이가 가장 강한 몬스터에 박혀 4초 동안 몸을 태운다' },
   m_sammae_sa: { type: '흡혈', leech: 0.12, line: '마공의 삼매진화가 상하좌우 네 줄을 태우며 지나고, 준 피해의 12%를 빨아들인다' },
+  // 도사 (2026-12-18): 치유사답게 정파는 묶고 지키고 씻는다(제압, 수호, 정화), 사파는 빨고 저주하고 독을 심는다(흡혈, 저주, 독).
+  // shieldT: 기원이 몸을 지키는 초 (game.js heal), selfShield 는 같은 것을 AI 몸에 (war.js castSkill). mend: 물결에 맞은 몬스터 하나마다 채우는 체력 몫 (game.js wave)
+  p_wave_jung: { type: '제압', stun: 0.6, dmgK: 0.85, line: '바른 기운의 진이 몸 둘레 두 칸에 펼쳐져 몬스터를 치고 0.6초 동안 묶는다' },
+  p_spirit_jung: { type: '수호', shieldT: 3, selfShield: 3, line: '하늘의 기원이 체력을 채우고 몸을 감싸 3초 동안 받는 피해가 반으로 준다' },
+  p_seongi_jung: { type: '정화', push: 2, mend: 0.005, dmgK: 0.85, line: '맑은 선기의 물결이 여섯 칸까지 퍼지며 몬스터를 두 칸 밀어내고, 맞은 몬스터 하나마다 체력을 0.5%씩 채운다(열까지)' },
+  p_orb_sa: { type: '흡혈', leech: 0.12, line: '피로 물든 구슬이 가장 강한 몬스터를 치고, 준 피해의 12%를 빨아들인다' },
+  p_judge_sa: { type: '저주', curse: 5, dmgK: 0.6, line: '하늘의 벌을 비틀어 몬스터 셋과 그 둘레 한 칸에 떨어뜨리고, 맞은 몬스터에 5초 동안 저주를 남겨 받는 피해를 늘린다' },
+  p_flash_sa: { type: '독', dot: 'poison', dotSec: 4, dotK: 1.6, line: '검은 섬광이 가장 강한 몬스터 둘을 꿰뚫고 4초 동안 짙은 독을 심는다' },
   m_seonsim_sa: { type: '저주', hex: 6, dmgK: 0.55, line: '가장 강한 몬스터에 검은 저주를 심어 그 몸과 둘레 한 칸에서 터뜨리고, 저주는 6초 동안 남아 받는 피해를 늘린다. 몸에 걸린 상태이상이 많을수록 세다' },
 };
 for (const [id, o] of Object.entries(SIDE_STYLE)) {
@@ -3705,6 +3718,8 @@ export const SECT9 = {};
 if (SKILLS.w_s9_sa) SKILLS.w_s9_sa.tint = DERIVE_TINT_CLS.warrior.sa;
 // (주술사 2026-12-18: 종남 오뢰정법은 제 빛 그대로 청백 벼락, 벽력당 벽력탄의 불길은 진홍으로 물들여 한눈에 갈리게)
 if (SKILLS.m_s9_sa) SKILLS.m_s9_sa.tint = DERIVE_TINT_CLS.mage.sa;
+// (도사 2026-12-18: 성수파 소요삼소산의 독가루는 흰 기둥처럼 보여 불광보조의 빛과 붙었다 → 진홍 독안개)
+if (SKILLS.p_s9_sa) SKILLS.p_s9_sa.tint = DERIVE_TINT_CLS.poet.sa;
 // 차수별 피해 정렬 (2026-12-12 사용자 "저차수 스킬이 이상하게 고차수보다 압도적으로 세진 않은지"): 직업마다 기술 하나만 쥐고 8초,
 // 허수아비 보스 + 떼에 준 피해(보스 9배 셈)를 그 직업 9차 공격기의 가운데값과 견줘 쟀다. 차수 p 의 기술은 그 값의 0.8 + 0.08p
 // 배를 크게 넘지 않게 (넘은 만큼 깎되 0.5배까지), 9차라도 가운데값의 2.5배를 넘으면 2배로, 9차인데 45% 아래인 공격기는 1.6배까지
