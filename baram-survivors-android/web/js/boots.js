@@ -25,19 +25,24 @@ export const BOOTS = [
   { id: 'boot3j', grade: 6, name: "진'경원신발", pic: '경원신발', tint: 'jin', pct: 9, from: 'boot3', mats: { bone: 8, horn: 6 }, gold: 1500 },
   { id: 'boot4', grade: 7, name: '파천신발', pct: 10, drop: [12, 99] },
   { id: 'boot4j', grade: 8, name: "진'파천신발", pic: '파천신발', tint: 'jin', pct: 12, from: 'boot4', mats: { bone: 10, ember: 6 }, gold: 2500 },
-  { id: 'boot5', grade: 9, name: '금강신발', pct: 13, mats: { fur: 10, horn: 6 }, gold: 1500 },
-  { id: 'boot5j', grade: 10, name: "진'금강신발", pic: '금강신발', tint: 'jin', pct: 15, from: 'boot5', mats: { ember: 10, jade: 6 }, gold: 3500 },
-  { id: 'boot6', grade: 11, name: '바람제일식신발', pct: 16, mats: { bone: 10, ember: 6 }, gold: 3000 },
-  { id: 'boot6j', grade: 12, name: "진'바람제일식신발", pic: '바람제일식신발', tint: 'jin', pct: 18, from: 'boot6', mats: { jade: 10, scale: 8 }, gold: 5000 },
-  { id: 'boot7', grade: 13, name: '바람태사신발', pct: 20, mats: { jade: 10, scale: 8 }, gold: 5000 },
-  { id: 'boot7j', grade: 14, name: "진'바람태사신발", pic: '바람태사신발', tint: 'jin', pct: 21, from: 'boot7', mats: { scale: 10, pearl: 4, kalpa: 8 }, gold: 8000 },
-  { id: 'boot8', grade: 15, name: '바람홍옥신발', pct: 23, coins: 120 },
-  { id: 'boot8j', grade: 16, name: "진'바람홍옥신발", pic: '바람홍옥신발', tint: 'jin', pct: 25, from: 'boot8', mats: { kalpa: 12, essence: 6 }, gold: 12000 },
-  { id: 'boot9', grade: 17, name: '열반의신발', pct: 26, coins: 250 },
-  { id: 'boot9j', grade: 18, name: "진'열반의신발", pic: '열반의신발', tint: 'jin', pct: 28, from: 'boot9', mats: { kalpa: 16, essence: 8, silver2: 6 }, gold: 16000 },
-  { id: 'boot10', grade: 19, name: "극'열반의신발", pct: 30, from: 'boot9', mats: { kalpa: 20, essence: 10 }, gold: 20000 },
-  { id: 'boot11', grade: 20, name: '선계의신발', pic: "극'열반의신발", tint: 'sun', pct: 33, from: 'boot10', mats: { kalpa: 30, essence: 16, silver3: 4, seongi: 6 }, gold: 40000 },
+  { id: 'boot5', grade: 9, name: '금강신발', pct: 13, needs: 'raid_sea', mats: { fur: 10, horn: 6 }, gold: 1500 },
+  { id: 'boot5j', grade: 10, name: "진'금강신발", pic: '금강신발', tint: 'jin', pct: 15, from: 'boot5', needs: 'raid_wukong', mats: { ember: 10, jade: 6 }, gold: 3500 },
+  { id: 'boot6', grade: 11, name: '바람제일식신발', pct: 16, needs: 'raid_musin', mats: { bone: 10, ember: 6 }, gold: 3000 },
+  { id: 'boot6j', grade: 12, name: "진'바람제일식신발", pic: '바람제일식신발', tint: 'jin', pct: 18, from: 'boot6', needs: 'raid_varuna', mats: { jade: 10, scale: 8 }, gold: 5000 },
+  { id: 'boot7', grade: 13, name: '바람태사신발', pct: 20, needs: 'raid_brit', mats: { jade: 10, scale: 8 }, gold: 5000 },
+  { id: 'boot7j', grade: 14, name: "진'바람태사신발", pic: '바람태사신발', tint: 'jin', pct: 21, from: 'boot7', needs: 'raid_agni', mats: { scale: 10, pearl: 4, kalpa: 8 }, gold: 8000 },
+  { id: 'boot8', grade: 15, name: '바람홍옥신발', pct: 23, coins: 600, needs: 'raid_yonggung' },
+  { id: 'boot8j', grade: 16, name: "진'바람홍옥신발", pic: '바람홍옥신발', tint: 'jin', pct: 25, from: 'boot8', needs: 'raid_hell', mats: { kalpa: 12, essence: 6 }, gold: 12000 },
+  { id: 'boot9', grade: 17, name: '열반의신발', pct: 26, coins: 1500, needs: 'raid_sahyung' },
+  { id: 'boot9j', grade: 18, name: "진'열반의신발", pic: '열반의신발', tint: 'jin', pct: 28, from: 'boot9', needs: 'raid_amheuk', mats: { kalpa: 16, essence: 8, silver2: 6 }, gold: 16000 },
+  { id: 'boot10', grade: 19, name: "극'열반의신발", pct: 30, from: 'boot9j', needs: 'raid_abyss', mats: { kalpa: 24, essence: 12, amgyeol: 6 }, gold: 24000 },
+  { id: 'boot11', grade: 20, name: '선계의신발', pic: "극'열반의신발", tint: 'sun', pct: 33, from: 'boot10', needs: 'raid_choou', mats: { kalpa: 30, essence: 16, silver3: 4, seongi: 6, amgyeol: 10 }, gold: 40000 },
 ];
+// (장비 획득 곡선·체계 정렬 2026-12-18, 사용자 "장비를 얻는 수준", "체계 정렬"): 조합 켤레에 문이 없고 레이드주화 켤레가 120·250개라, 멧돼지왕(L2)을
+//  여섯 판 돌면 15등급, 열 판 남짓에 17등급을 신었다(같은 때 무기는 4~5등급). 이제 켤레마다 그 등급의 무기·투구가 나오는 레이드를 이긴 뒤에(needs:
+//  needsMet, 대장장이에 「… 승리 뒤」): 9 해왕 L11 · 10 제천대성 · 11 태염무신 · 12 바루나 · 13 브리트라 · 14 아그니 · 15 신 용궁 탑 L22(주화 600)
+//  · 16 지하국대적 · 17 사흉수탑 L30(주화 1500) · 18 암흑왕 · 19 피의 제단 L34 · 20 초우황 L39. 위 셋은 암흑의 결정도 든다.
+//  극'열반의신발은 진'열반의신발(18)에서 (전엔 열반(17)에서라, 진'열반을 만들면 그 켤레를 바쳐 극'열반으로 갈 길이 끊겼다). 이미 가진 켤레는 그대로.
 export const BOOT = Object.fromEntries(BOOTS.map(b => [b.id, b]));
 
 // 경공: what each step of 이동속도 opens (shown in the equipment window).

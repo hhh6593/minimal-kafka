@@ -7,9 +7,11 @@
 //
 // 등급 (투구 pow, ★1; 별 하나 starStep 0.25 → ★5 +1). 20등급 체계(items.js GRADE_TOP)의 투구 꼭대기는 수호신의보관 ★5 = 20.
 //   바이킹투구 11.5 (제천대성) · 검신의투구 12.3 (태염무신) · 악마혼령투구 12.6 (괴력난신) · 대모달전투투구 13.3 (바루나)
-//   · 마히샤의뿔투구 13.8 (브리트라) · 바람도깨비장군투구 14.5 (아그니) · 수르파니카의투구 15.2 (아이라바타)
+//   · 마히샤의뿔투구 13.8 (브리트라) · 바람도깨비장군투구 14.2 (아그니) · 수르파니카의투구 14.5 (아이라바타)
 //   · 용왕의금관 15.8 (신 용궁 탑) · 천선의투구 16.6 (지하국대적·선계) · 진귀한마옥투구 17.5 (이계의 문·사흉수·아수라)
 //   · 마옥천관 18.2 (암흑왕) · 수호신의보관 19 (피의 제단, ★5 20)
+// (체계 정렬 2026-12-18: 수르파니카(L18) 15.2가 신 용궁 탑(L22)의 용왕의금관 14.6보다 높고 지하국대적·선계(L27)의 천선의투구 15.2와 같아, 아래 레이드가
+//  위 레이드보다 좋은 투구를 줬다. 레이드 차례대로: 바람도깨비 14.2 · 수르파니카 14.5 · 용왕의금관 14.9 · 천선 15.4 · 진귀한마옥 16.2)
 // (게임성 분석 2026-12-09: 가운데가 뒤 레이드의 장비를 건너뛰어 사다리가 납작했다 — 제 레이드 자리로: 용왕의금관 14.6, 마옥갑·무신귀면방 15,
 //  천선의투구 15.2, 푸른빛용갑주 15.8, 진귀한마옥투구 16.2, 천신귀령부 16.5, 진귀한마옥갑 16.8, 마옥천관 17.4. 피의 제단 넷(19)은 그대로)
 
@@ -35,10 +37,10 @@ export const HELMS = [
   helm('honryeong', '악마혼령투구', '악마혼령투구', 9988145, 12.6, 'boss', ['raid_gwoe'], { bone: 18, soul: 4, essence: 5 }, 8500),
   helm('daemodal', 'GM대모달전투투구', '대모달전투투구', 7100481, 13.3, 'guard', ['raid_varuna'], { scale: 16, pearl: 4, essence: 6, kalpa: 4 }, 11000),
   helm('mahisha', "마히샤의뿔투구'5강", '마히샤의뿔투구', 9988143, 13.8, 'power', ['raid_brit'], { naga: 6, essence: 7, kalpa: 6 }, 13000),
-  helm('dokkaebi', '바람도깨비장군투구', '바람도깨비장군투구', 9990003, 14.5, 'speed', ['raid_agni'], { ember: 24, essence: 8, kalpa: 8, scroll: 1 }, 16000),
-  helm('surpa', "수르파니카의투구'5현", '수르파니카의투구', 7100484, 15.2, 'regen', ['raid_airavata'], { naga: 10, essence: 9, kalpa: 10, scroll: 1 }, 20000),
-  helm('yongwang', '[도감]용왕의금관(남)', '용왕의금관', 2803019, 14.6, 'mana', ['raid_yonggung'], { pearl: 10, jinju: 6, essence: 10, kalpa: 12, scroll: 1 }, 24000),
-  helm('cheonseon', "GM천선의투구'천", '천선의투구', 803101, 15.2, 'boss', ['raid_hell', 'raid_heaven'], { hoehan: 8, seongi: 8, essence: 12, kalpa: 15, scroll: 2 }, 30000),
+  helm('dokkaebi', '바람도깨비장군투구', '바람도깨비장군투구', 9990003, 14.2, 'speed', ['raid_agni'], { ember: 24, essence: 8, kalpa: 8, scroll: 1 }, 16000),
+  helm('surpa', "수르파니카의투구'5현", '수르파니카의투구', 7100484, 14.5, 'regen', ['raid_airavata'], { naga: 10, essence: 9, kalpa: 10, scroll: 1 }, 20000),
+  helm('yongwang', '[도감]용왕의금관(남)', '용왕의금관', 2803019, 14.9, 'mana', ['raid_yonggung'], { pearl: 10, jinju: 6, essence: 10, kalpa: 12, scroll: 1 }, 24000),
+  helm('cheonseon', "GM천선의투구'천", '천선의투구', 803101, 15.4, 'boss', ['raid_hell', 'raid_heaven'], { hoehan: 8, seongi: 8, essence: 12, kalpa: 15, scroll: 2 }, 30000),
   helm('maok', 'GM진귀한마옥투구', '진귀한마옥투구', 803078, 16.2, 'haste', ['raid_igye', 'raid_sahyung', 'raid_asura'], { hyeoljeong: 10, igye: 6, essence: 14, kalpa: 18, scroll: 2 }, 38000),
   helm('maokcheon', 'GM마옥천관', '마옥천관', 7100482, 17.4, 'power', ['raid_amheuk'], { amgyeol: 10, hyeoljeong: 10, essence: 16, kalpa: 22, scroll: 3 }, 48000),
   helm('suhosin', '수호신의보관', '수호신의보관', 803083, 19, 'life', ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki'], { amgyeol: 16, hyeoljeong: 14, essence: 20, kalpa: 30, scroll: 3 }, 64000),
