@@ -14488,6 +14488,12 @@ function deriveLay(lay, n0) {
 }
 function castNow(skill, st) {
   const def = SKILLS[skill.id];
+  // (진영 빛 2026-12-18: 파생과 절기는 그림마다 다른 빛일 수 있다 (data.js SIDE_STYLE tint, tints). 처음 쓸 때 그 기술의 그림을 모두 제 빛으로
+  //  일꾼에서 미리 물들여 둔다: 타격, 여파 그림이 처음 나올 때 물들이기를 기다리지 않게)
+  if (def.derive && !SH && !(G.tintWarm || (G.tintWarm = new Set())).has(skill.id)) {
+    G.tintWarm.add(skill.id);
+    for (const f of skillSheets(skill.id, skill.lv)) { const t = M.fx[f].tint || (!/^(xt_|rx_|cs_|ca_|sx_blood|k_rp_deadly|k_a_bloodsuck|g_nura)/.test(f) && def.tint); if (t) tintAhead(f, t); } // (addFx 와 같은 물들이기)
+  }
   // The spell's picture at this level (the site draws each grade of 신수마법 and 기원 differently).
   // 4차 승급 spells, the last of the tree, show today's client effect when the build has it.
   // 5차+ spells draw their effect in their own colour (s_<id>, made at boot from def.tint).

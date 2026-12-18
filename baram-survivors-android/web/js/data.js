@@ -3599,7 +3599,8 @@ for (const [cls, sides] of Object.entries(SIDE_DERIVE)) {
 // every: 몸을 지키거나 다는 것은 그 초에 한 번 (재사용이 짧은 기술이면 늘 걸려 있어서)
 // type 은 기술 창 꼬리표, line 은 설명의 앞말. 피해는 바뀐 유형에서 전체 기여가 비슷하게. 영웅과 AI(war.js castSkill) 같은 정의.
 // 유형별 진영 빛 (2026-12-18 사용자 "정사가 청백 진홍 둘뿐이라 단조롭다, 금빛도 좋고 같은 계열 안에서 다채롭게"): 정파는 밝고 맑은 빛, 사파는 어둡고 탁한 빛.
-// SIDE_STYLE 의 tint 로 기술마다 덮는다 (없으면 직업 바탕 DERIVE_TINT_CLS). 정파: 청백 제압 빙결, 금빛 수호 천벌, 옥빛 정화 치유, 하늘빛 견제 바람, 은백 비검 검기.
+// SIDE_STYLE 의 tint 로 기술마다 덮는다 (없으면 직업 바탕 DERIVE_TINT_CLS). 한 기술 안에서도 그림마다 다른 빛: tints: { fx2, fxHit, fxCast, fxAfter … : 빛 }
+// (game.js 부팅 때 그 그림의 물들인 별칭을 만들고, 처음 쓸 때 castNow 가 모두 일꾼에서 미리 물들인다). 정파: 청백 제압 빙결, 금빛 수호 천벌, 옥빛 정화 치유, 하늘빛 견제 바람, 은백 비검 검기.
 // 사파: 진홍 흡혈 출혈, 자흑 저주 마공, 독록 독, 주황 광폭 작열, 흑적 암살
 export const SIDE_PALETTE = {
   청백: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
@@ -3649,9 +3650,9 @@ export const SIDE_STYLE = {
   // 궁사 (2026-12-18): 바탕이 정파는 셋 다 둘레를 치는 폭발과 화살비, 사파는 셋 다 한 줄 꿰뚫기라 같은 진영 안에서 결이 같았다.
   // 정파 궁사는 멀리서 누르고 버틴다(제압, 견제, 수호), 사파 궁사는 꿰고 몰아치고 빼앗는다(출혈, 광폭, 흡혈)
   a_bomb_jung: { type: '제압', stun: 0.5, line: '터지는 화살이 몬스터 곁에 떨어져 다섯 칸 네모를 날리고 0.5초 동안 묶는다' },
-  a_storm_jung: { type: '견제', slow: 2.5, tint: SP.하늘빛, line: '화살비가 몬스터가 몰린 아홉 칸 네모에 쏟아지고, 맞은 몬스터는 2.5초 동안 느려진다' },
-  a_whirl_jung: { type: '수호', tint: SP.금빛, selfShield: 2, every: 6, guardFx: 'k_l_guard', line: '바른 바람의 화살비가 일곱 칸 네모를 휩쓸고, 바람이 몸을 둘러 2초 동안 받는 피해가 반으로 준다(6초에 한 번)' },
-  a_spiral_sa: { type: '출혈', dot: 'bleed', dotSec: 5, dmgK: 0.85, line: '피 먹은 나선 화살이 한 줄을 꿰뚫고, 꿰인 몬스터마다 5초 동안 피를 흘린다(보스 제외)' },
+  a_storm_jung: { type: '견제', slow: 2.5, tint: SP.하늘빛, tints: { fx2: SP.청백 }, line: '화살비가 몬스터가 몰린 아홉 칸 네모에 쏟아지고, 맞은 몬스터는 2.5초 동안 느려진다' },
+  a_whirl_jung: { type: '수호', tint: SP.금빛, tints: { fxHit: SP.하늘빛 }, selfShield: 2, every: 6, guardFx: 'k_l_guard', line: '바른 바람의 화살비가 일곱 칸 네모를 휩쓸고, 바람이 몸을 둘러 2초 동안 받는 피해가 반으로 준다(6초에 한 번)' },
+  a_spiral_sa: { type: '출혈', tints: { fxHit: SP.흑적 }, dot: 'bleed', dotSec: 5, dmgK: 0.85, line: '피 먹은 나선 화살이 한 줄을 꿰뚫고, 꿰인 몬스터마다 5초 동안 피를 흘린다(보스 제외)' },
   a_rapid_sa: { type: '광폭', tint: SP.주황, rage: 1.5, every: 8, dmgK: 0.95, line: '가장 강한 몬스터에 피 먹은 화살을 몰아친 뒤 몸이 달아 1.5초 동안 모든 기술이 빨리 돈다(8초에 한 번)' },
   a_inferno_sa: { type: '흡혈', leech: 0.12, line: '핏빛 불화살이 여덟 칸을 꿰뚫고, 준 피해의 12%를 빨아들인다' },
   m_seonsim_sa: { type: '저주', hex: 6, dmgK: 0.55, line: '가장 강한 몬스터에 검은 저주를 심어 그 몸과 둘레 한 칸에서 터뜨리고, 저주는 6초 동안 남아 받는 피해를 늘린다. 몸에 걸린 상태이상이 많을수록 세다' },
