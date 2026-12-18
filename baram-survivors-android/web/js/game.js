@@ -24301,7 +24301,7 @@ const LONE = { name: '낭인', color: '#3e5a6e', dmg: 0.35, cd: 0.15, hp: 0.1, b
   byCls: {
     warrior: { dmg: 0.4, boss: 0.08 }, rogue: { dmg: 0.25, boss: 0.75 }, mage: { dmg: 0.2, boss: 0.63 }, poet: { dmg: 0.35, boss: 0.38 },
     archer: { dmg: 0.6 }, lancer: { dmg: 1.0, cd: 0.3, boss: -0.25 }, monk: { dmg: 0.65, boss: 0.25 }, magus: { dmg: 0.35, boss: -0.08 },
-    celestial: { dmg: 0.2, boss: 0.42 }, dokkaebi: { dmg: 0.28, boss: 0.15 }, reaper: { dmg: 0.8, cd: 0.3, boss: -0.2 },
+    celestial: { dmg: 0.2, boss: 0.42 }, dokkaebi: { dmg: 0.28, boss: 0.15 }, reaper: { dmg: 0.8, cd: 0.3, boss: -0.25 },
   } };
 /** 그 직업 낭인의 보상 (LONE.byCls[c], 없는 값은 LONE의 바탕 값). */
 function loneK(c) {
