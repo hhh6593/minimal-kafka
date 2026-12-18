@@ -1838,7 +1838,7 @@ function buildStages() {
       b.className = 'raid' + (raidOpen(r) ? '' : ' locked') + (r === pickedStage ? ' on' : '');
       const done = (progress.raids || {})[r.id];
       b.innerHTML = `<img src="${monFace((namedMonster(r.boss) || r.boss).id)}" alt=""><div><b>${r.name} <small>${raidStars(r)}</small></b><span>${r.intro}</span>`
-        + `<span>${raidOpen(r) ? (done ? `${done}번 처치` : '미처치') : raidLock(r)}</span></div>`;
+        + `<span>${raidOpen(r) ? (done ? raidDoneLine(r, done) : '미처치') : raidLock(r)}</span></div>`;
       b.onclick = () => { pickedStage = r; buildStages(); };
       map.append(b);
     }
@@ -2268,7 +2268,7 @@ function raidInfo(r) {
     <p>${r.intro}. 바닥이 붉게 깜빡이는 칸은 곧 내리친다: 한 칸씩 걸어 피하라.</p>
     ${r.portrait ? `<div class="party" style="display:flex;gap:6px;align-items:center">${r.portrait.pic ? `<img src="assets/${r.portrait.pic}" alt="" style="width:58px;height:65px;object-fit:cover;border:1px solid #8a7050">` : ''}<span><b>${r.portrait.name}</b>: “${r.portrait.line}”</span></div>` : ''}
     <div class="mons"><img src="${monFace((namedMonster(r.boss) || r.boss).id)}" alt=""></div>
-    <div class="party">${meName(chosenClass.name)} Lv ${start}부터, 공격대 25명${party.length ? `, 내 다른 직업: ${party.slice(0, 4).join(', ')}` : ''}</div>
+    <div class="party">${meName(chosenClass.name)} Lv ${start}부터, 공격대 ${War.raidSize()}명${party.length ? `, 내 다른 직업: ${party.slice(0, 4).join(', ')}` : ''}</div>
     <div class="party raid-roles">역할 ${Object.entries(War.ROLES).map(([id, x]) => `<button data-rrole="${id}" title="${x.desc}" style="font:11px G9,sans-serif;padding:0 5px;margin:0 1px;border:1px solid ${id === role ? '#c08a10' : '#8a7050'};background:${id === role ? '#ffe9a8' : '#f4e6c4'};color:${id === role ? '#7a3a00' : '#4a3a28'}${roles.includes(id) ? '' : ';opacity:0.7'}">${x.name}</button>`).join('')} <small>, 보상 등급은 역할별 기여로</small></div>
     <div class="party raid-diff">난이도 ${Object.values(RAID_DIFF).map(D => { const on = raidDiffPick(r.id) === D.id, ok = raidDiffOpen(r.id, D.id); return `<button data-rdiff="${D.id}" ${ok ? '' : 'disabled'} style="font:11px G9,sans-serif;padding:0 6px;margin:0 1px;border:1px solid ${on ? D.color : '#8a7050'};background:${on ? '#ffe9a8' : '#f4e6c4'};color:${D.color};${ok ? '' : 'opacity:0.45'}">${D.name}${raidWeekFirst(r.id, D.id) && D.id !== 'normal' && ok ? ' ★' : ''}</button>`; }).join('')}
       <small>${{ normal: '기본 세기', hero: '피해 1.3배, 기믹이 빨라지고 보스 체력 1.35배. 이번 주 첫 승리는 장비 한 점 더, 보상 1.6배', myth: '피해 1.6배, 기믹이 더 빨라지고 보스 체력 1.75배, 4분 30초에 최후의 격노. 이번 주 첫 승리는 장비 한 점 더, 보상 2.4배' }[raidDiffPick(r.id)]}${raidDiffOpen(r.id, 'hero') ? '' : ', 일반을 이기면 영웅이 열림'}${raidDiffOpen(r.id, 'hero') && !raidDiffOpen(r.id, 'myth') ? ', 영웅을 이기면 신화가 열림' : ''}</small></div>
@@ -2279,7 +2279,7 @@ function raidInfo(r) {
       const owned = bag(chosenClass).includes(`${k}:${GEAR[chosenClass.id][k].indexOf(n)}`);
       return `${{ weapon: '무기', armor: '갑옷', shield: '방패' }[k]} ${n}${owned ? '(보유)' : ''}`;
     }).join(', ')}</div>
-    <div class="state">${raidOpen(r) ? '25인 공격대 레이드' : raidLock(r)}</div>`;
+    <div class="state">${raidOpen(r) ? `${War.raidSize()}인 공격대 레이드` : raidLock(r)}</div>`;
   $('#stage-info').querySelectorAll('[data-rdiff]').forEach(b => {
     b.onclick = () => { (settings.raidDiff = settings.raidDiff || {})[r.id] = b.dataset.rdiff; saveJson('bs_settings', settings); audio && audio.play('click'); raidInfo(r); };
   });
@@ -5123,6 +5123,7 @@ function pickGear(g) {
     }
     if (b.includes(id)) {
       addCopy(G.cls, id);
+      (G.copies = G.copies || []).push(name); // (레이드 결과창의 전리품 줄: war.js raidLootHtml)
       saveJson('bs_progress', progress);
       note(`${name}: 강화 재료(사본) +1`);
       return;
@@ -5144,6 +5145,7 @@ function pickGear(g) {
   if (b.includes(id)) {
     // A second one is no longer sold: it is a copy for raising the piece's star at the smith.
     addCopy(G.cls, id);
+    (G.copies = G.copies || []).push(name);
     saveJson('bs_progress', progress);
     note(`${name}: 강화 재료(사본) +1`);
     return;
@@ -9315,6 +9317,10 @@ function recommendIds(cls, sit = 'hunt') {
   if (sit === 'hunt' && CLASS_TRAIT[cls] && CLASS_TRAIT[cls].sig) [].concat(CLASS_TRAIT[cls].sig).forEach(add);
   // 진영 기술 먼저 (2026-12-12 사용자 "정사 스킬 비중이 너무 적고"): the side's 파생 three and its 무공 that strike are set before
   // the rest by worth, so a side chosen shows in the fight (they were set only when their base made the ten by worth: 1~4 of 12)
+  // (레이드 점검 2026-12-18: 보스·레이드 칸은 한 몸 피해값만으로 골라 정파 전사·주술사·도사·무사 칸에 파생이 하나도 없었다 — 레이드에서
+  //  정사가 보이지 않았다. 수호의 몸 방패, 제압의 기절(무력화 게이지), 흡혈이 레이드의 쓸모라 보스 칸에도 파생 둘을 먼저: 보스 값이 높은 둘
+  //  (셋 다 넣으면 정파 전사는 보스 값 60인 천호진악이 들어가 한 몸 피해가 한 몫 넘게 줄었다: worth.js 실측)
+  if (side && sit === 'boss') open.filter(id => SKILLS[id].derive === side).sort((a, b) => sitVal(cls, b, sit) - sitVal(cls, a, sit)).slice(0, 2).forEach(add);
   if (side && sit === 'hunt') {
     top(open.filter(id => SKILLS[id].derive === side)).forEach(add);
     top(open.filter(id => SKILLS[id].side === side && SKILLS[id].cls === 'all' && SKILLS[id].dmg > 0)).forEach(add);
@@ -9458,6 +9464,12 @@ function raidDiffPick(id) { const k = (settings.raidDiff || {})[id] || 'normal';
 function raidWeekFirst(id, k) { const L = progress.raidLock; return !(L && L.wk === gwoeWeek() && L.done && L.done[id + ':' + k]); }
 function raidWeekMark(id, k) { const wk = gwoeWeek(); if (!progress.raidLock || progress.raidLock.wk !== wk) progress.raidLock = { wk, done: {} }; progress.raidLock.done[id + ':' + k] = 1; }
 
+/** 레이드 목록의 한 줄 (레이드 점검 2026-12-18: 처치 수만 있었다): 처치 수, 최고 등급, 이긴 가장 높은 난이도와 그 가장 빠른 기록 (war.js raidEnd). */
+function raidDoneLine(r, done) {
+  const won = raidDiffWon(r.id), top = won.myth ? 'myth' : won.hero ? 'hero' : 'normal', t = (progress.raidBest || {})[`${r.id}:${top}`];
+  const tier = (progress.raidTier || {})[r.id];
+  return `${done}번 처치${tier ? `, 최고 ${tier}` : ''}${top !== 'normal' ? `, <b style="display:inline;font:inherit;color:${RAID_DIFF[top].color}">${RAID_DIFF[top].name} 격파</b>` : ''}${t ? `, 기록 ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : ''}`;
+}
 /** Difficulty as stars, for the raid list. */
 function raidStars(r) {
   const n = Math.max(1, Math.min(5, Math.round(r.level / 8.5))); // (2차 개편: 레벨 42까지라 /2.4는 25개 중 19개가 별 다섯)
@@ -9886,7 +9898,9 @@ function bossBrain(b, dt, o) {
     G.enraged = true;
     bossSay('enrage');
     emote('rage');
-    herald(`${G.boss.name} ${bossWord(G.boss.name, 2)}`, `남은 1분, ${bossLine(G.boss.name, 'rage')}`, 'purple', { pri: 5, snd: 'boss', shake: 0.35 });
+    // (레이드 점검 2026-12-18: 레이드의 광폭은 위협(heroThreat)에 앞당겨지고 의식을 끊으면 늦춰져 3:35~4:30에 왔는데 늘 '남은 1분'이라 했다. 실제 남은 시간으로)
+    const left = G.war && G.war.raid ? Math.max(0, Math.round(RAID_LIMIT - t)) : 60, lw = left >= 60 ? `${Math.floor(left / 60)}분${left % 60 ? ` ${left % 60}초` : ''}` : `${left}초`;
+    herald(`${G.boss.name} ${bossWord(G.boss.name, 2)}`, `남은 ${lw}, ${bossLine(G.boss.name, 'rage')}`, 'purple', { pri: 5, snd: 'boss', shake: 0.35 });
     b.dmg *= 1.3;
   }
   // 신화 난이도: 4분 30초의 최후의 격노 (모든 레이드 피해 1.5배, raidK) — 그 전에 끝내라
@@ -13794,6 +13808,7 @@ function clearStage() {
     const pool = missing.length ? missing : set.slice().sort(() => Math.random() - 0.5);
     const D = raidDiff(), wkFirst = raidWeekFirst(G.stage.id, D.id), extra = D.id !== 'normal' && wkFirst ? 1 : 0;
     raidWeekMark(G.stage.id, D.id);
+    G.raidWk = { first: wkFirst, extra, pay: wkFirst ? D.pay : 1 }; // (레이드 결과창: 이번 주 첫 승리의 덤을 적는다, war.js raidLootHtml)
     (progress.raidDiffWon = progress.raidDiffWon || {})[G.stage.id] = { ...raidDiffWon(G.stage.id), [D.id]: 1 };
     if (D.id !== 'normal') later(1.8, () => banner(`${D.name} 난이도 승리!${extra ? ' 이번 주 첫 승리 덤' : ''}`));
     const got = pool.slice(0, (G.level >= 7 ? 2 : 1) + extra);
@@ -35280,7 +35295,7 @@ window.__social = { news: Social.socialNews, state: Social.socialState, hero: So
 // The war lives in war.js; these are the hunt's own pieces it builds on (the hero, its spells,
 // the grid, the effects, the screens). Kept together here so the two files merge apart.
 const War = initWar({
-  herald, dimFall, hitStop, G: () => G, raidDiff: () => raidDiff(), setG: v => { G = v; }, M: () => M, Z: () => Z, VW: () => VW, VH: () => VH, VW0: () => VW0, VH0: () => VH0, worldToScreen, settings: () => settings, saveSettings: () => saveJson('bs_settings', settings),
+  herald, dimFall, hitStop, G: () => G, raidDiff: () => raidDiff(), raidDiffs: () => RAID_DIFF, setG: v => { G = v; }, M: () => M, Z: () => Z, VW: () => VW, VH: () => VH, VW0: () => VW0, VH0: () => VH0, worldToScreen, settings: () => settings, saveSettings: () => saveJson('bs_settings', settings),
   progress: () => progress, best: () => best, audio: () => audio, chosenClass: () => chosenClass, setChosenClass: c => { chosenClass = c; },
   saveProgress: () => saveJson('bs_progress', progress),
   ctx, canvas, images, pic, occ, crowd, CLASSES, SKILLS, FX, SHOT_FX, MATS, GYEOK, SPECIAL, GEAR, plainList,

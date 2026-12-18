@@ -523,6 +523,12 @@ function injectUi() {
   #war-result > .row:last-child, #war-result > .wr-acts { position: sticky; bottom: -10px; align-self: stretch; margin: 6px -12px -10px; padding: 6px 0 10px; background: rgba(8,6,4,0.96); border-top: 1px solid #3a2c1c; z-index: 2; }
   #war-result .wr-sub { text-align: center; color: #efe3c2; font: 12px G11, sans-serif; margin: 2px 0; }
   #war-result .wr-medals { display: flex; justify-content: center; gap: 14px; margin: 4px 0; }
+  #war-result .wr-loot { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 3px auto; max-width: 640px; }
+  #war-result .wr-loot span { padding: 1px 8px; font: 12px G11, sans-serif; color: #e8f0ff; background: linear-gradient(#2a3a58, #18223a); border: 1px solid #6a8ac8; }
+  #war-result .wr-loot span.rare { font-weight: 700; color: #fff2a0; background: linear-gradient(#7a4a00, #4a2800); border-color: #ffd040; }
+  #war-result .wr-loot span.copy { color: #cfe0c8; background: linear-gradient(#2a4030, #1a2a1e); border-color: #6a9a70; }
+  #war-result .wr-loot span.mat { color: #d8ccb0; background: #2a2218; border-color: #6a5a40; }
+  #war-result .wr-new { font-style: normal; font-weight: bold; color: #ffd040; }
   #war-result .wr-medal { position: relative; width: 74px; height: 86px; text-align: center; color: #fff; font: 11px G11, sans-serif; }
   #war-result .wr-mbg { position: absolute; left: 4px; top: 0; width: 66px; height: 66px; }
   #war-result .wr-mic { position: absolute; left: 25px; top: 20px; width: 24px; height: 24px; image-rendering: pixelated; }
@@ -2317,6 +2323,7 @@ export const War = {
   raidShow: () => showResult(A.G().war),
   raidRoles: cls => rolesFor(cls),
   raidRoleOf: cls => raidRoleOf(cls),
+  raidSize: () => squadsOf('raid') * 5, // (대규모 전투면 7파티 35명, 끄면 5파티 25명: 안내 글이 늘 25명이라 했다)
   ROLES,
 };
 
@@ -9992,11 +9999,35 @@ function raidExtraHtml(W, r) {
   // 술수 리포트 (레이드 감사 E-5): 몇 번 보았고, 몇 번 피했고, 무엇에 맞았나
   const ms = A.G().mech && A.G().mech.stat;
   if (ms && ms.n) {
-    const KN = { zone: '장판', spread: '산개', stack: '모이기', tower: '탑', buster: '강타', knock: '밀치기', pull: '끌어당김', devour: '삼키기', tether: '사슬', counter: '카운터', soak: '분담', memory: '기억 순서', pass: '낙인 넘기기', weapon: '무기 읽기', cross: '엇갈린 표식', light: '빛 운반', collapse: '바닥 붕괴', burn: '낙인 화상' };
+    const KN = { zone: '장판', spread: '산개', stack: '모이기', tower: '탑', buster: '강타', knock: '밀치기', pull: '끌어당김', devour: '삼키기', tether: '사슬', counter: '카운터', soak: '분담', memory: '기억 순서', pass: '낙인 넘기기', weapon: '무기 읽기', cross: '엇갈린 표식', light: '빛 운반', collapse: '바닥 붕괴', burn: '낙인 화상', busterSplash: '강타 여파', void: '허공', mech: '장판', pool: '웅덩이' }; // (레이드 점검 2026-12-18: 강타 여파가 'busterSplash'로 적혔다)
     const hh = Object.entries(ms.heroHit || {}).filter(([k]) => k !== 'pool').sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${KN[k] || k} ${v}`).join(', ');
     parts.push(`술수 <b>${ms.n}번</b>, 내가 피함 <b>${ms.dodged || 0}</b>, 맞음 <b>${ms.missed || 0}</b>${ms.bestClean >= 3 ? `, 연속 완벽 ${ms.bestClean}` : ''}${ms.counters ? `, 카운터 ${ms.counters}번` : ''}${hh ? ` <small>(맞은 것: ${hh})</small>` : ''}`);
   }
   return `<div class="wr-sub">${parts.join('<br>')}</div>`;
+}
+/**
+ * 레이드 결과창의 전리품과 기록 (레이드 점검 2026-12-18): 레이드 전용 장비, 전리품, 코디는 띠와 대화창에만 스치고 결과창엔 없었다.
+ * 얻은 것을 먼저(재료는 개수로), 이번 주 첫 승리의 덤, 난이도별 가장 빠른 처치 기록, 이긴 뒤 열린 다음 난이도를 한 줄씩.
+ */
+function raidLootHtml(W, r) {
+  const G = A.G(), mats = new Set(Object.values(A.MATS || {}).map(m => m.name)), all = G.gained || [];
+  const gear = [...new Set(all.filter(x => !mats.has(x)))], nMat = all.length - all.filter(x => !mats.has(x)).length;
+  const rows = [];
+  const cp = G.copies || [], cps = [...new Set(cp)].map(x => `${x} 사본${cp.filter(y => y === x).length > 1 ? ` ×${cp.filter(y => y === x).length}` : ''}`);
+  const chips = gear.map(x => `<span class="${x.startsWith('★') || x.startsWith('[') ? 'rare' : ''}">${x}</span>`).concat(cps.map(x => `<span class="copy">${x}</span>`));
+  if (chips.length || nMat) rows.push(`<div class="wr-loot">${chips.slice(0, 6).join('')}${chips.length > 6 ? `<span>외 ${chips.length - 6}점</span>` : ''}${nMat ? `<span class="mat">재료 ${nMat}개</span>` : ''}</div>`);
+  const b = r.best, wk = G.raidWk, parts = [];
+  // (진 판: 얼마나 가까웠는지. 보스의 남은 체력과 단계)
+  if (r.win !== 0 && W.boss && W.boss.hp > 0) parts.push(`${W.teams[1].name} 체력 <b>${Math.max(1, Math.round(hpk(W.boss) * 100))}%</b> 남음, ${(G.phase || 0) + 1}/3단계${G.enraged ? ', 광폭' : ''}`);
+  if (b) parts.push(`${b.diff.name} 처치 기록 <b>${clock(b.secs)}</b>${b.isNew ? (b.prev ? ` <em class="wr-new">새 기록</em> <small>(이전 ${clock(b.prev)})</small>` : ' <em class="wr-new">첫 기록</em>') : ` <small>(최고 ${clock(b.prev)})</small>`}`);
+  if (wk && wk.extra) parts.push(`이번 주 ${b ? b.diff.name : ''} 첫 승리: 덤 장비 한 점, 전 ×${wk.pay}`);
+  const DS = A.raidDiffs && A.raidDiffs(), next = b && DS && (b.diff.id === 'normal' ? DS.hero : b.diff.id === 'hero' ? DS.myth : null);
+  if (next) {
+    const L = A.progress().raidLock, first = !(L && L.wk === gwoeWeek() && L.done && L.done[G.stage.id + ':' + next.id]);
+    parts.push(`<span style="color:${next.id === 'myth' ? '#ff9ad8' : '#9cc8ff'}">${next.name} 난이도 도전 가능</span> <small>(피해 ×${next.dmg}, 보스 체력 ×${next.hp}${first ? `, 이번 주 첫 승리 덤 장비, 보상 ×${next.pay}` : ''})</small>`);
+  }
+  if (parts.length) rows.push(`<div class="wr-sub">${parts.join('<br>')}</div>`);
+  return rows.join('');
 }
 /** 결과창의 메달: 하나씩 떨어져 박히고 하나마다 동전 소리, 등급 S면 그 메달에 연 ui_Light 빛기둥. */
 function medalReveal(box, tier) {
@@ -10041,7 +10072,7 @@ function showResult(W) {
       <img class="wr-hero" src="${heroShot(G) || A.heroPicture(G.cls)}" alt="">
       ${art ? `<img class="wr-flag${artName.startsWith('ui_img_rank') ? ' rank' : ''}" src="${hud(artName)}" alt="">` : ''}</div>
     <div class="wr-sub">${W.def.name}: ${W.def.title}<br>${r.why}<br>${r.place ? `우리 문파 <b>${r.place}위</b> (${W.rank.map((t, i) => `${i + 1}위 ${W.teams[t].name}`).join(', ')})</div><div class="wr-sub wr-score">${grandResultLine(W)}</div><div class="wr-sub">` : ''}${W.hero.title ? `${titleHtml(W.hero.title, true)} ` : ''}내 기여: ${W.raid ? '공격대' : '문파'} ${r.rank}위, ${W.raid ? ROLES[W.role].name : UNITS[W.unit || 'main'].name}, 등급 <b class="wr-tier">${r.tier}</b> <small>(${W.raid ? '같은 역할' : '문파'} 중간의 ×${r.tierK.toFixed(2)}${W.afkT > 1 ? `, 자리비움 ${Math.round(W.afkT)}초` : ''})</small></div>
-    ${W.raid ? raidExtraHtml(W, r) : ''}
+    ${W.raid ? raidLootHtml(W, r) + raidExtraHtml(W, r) : ''}
     ${W.raid && r.tasks && r.tasks.n ? `<div class="wr-sub">역할 임무 <b>${r.tasks.ok}/${r.tasks.n}</b> 성공${(W.tasks.log || []).length ? ` <small>(${W.tasks.log.map(([k, ok]) => `${RAID_TASK_DEF[k].name} ${ok ? '○' : '×'}`).join(', ')})</small>` : ''}</div>` : ''}
     ${!W.raid && W.cmds && W.cmds.log.length ? `<div class="wr-sub">지휘 선택 <b>${W.cmds.log.length}번</b> <small>(${W.cmds.log.map(c => `${cmdTable(W)[c.kind].name} ${c.gain >= 0 ? '+' : ''}${c.gain}`).join(', ')})</small></div>` : ''}
     ${W.raid ? '' : momentsHtml(W) + leagueHtml(r.league)}
@@ -10456,7 +10487,7 @@ function raidSetup() {
   }
   W.alive = [W.bodies.slice(), []];
   raidOrders(W, true);
-  A.say(`[${st.name}] 공격대 25명이 모였습니다. 역할: ${ROLES[role].name}`, 'sys');
+  A.say(`[${st.name}] 공격대 ${W.bodies.length + 1}명이 모였습니다. 역할: ${ROLES[role].name}`, 'sys');
   peopleOpen(W); // (사람 명부: ㅎㅇ, and the raid's old acquaintances)
   // 레이드 주간 변주 (league.js RAID_AFFIXES): this week's, on every raid of the week.
   W.affix = raidAffix();
@@ -10481,11 +10512,15 @@ function updateRaid(dt) {
   h.tx = p.tx; h.ty = p.ty; h.x = p.x; h.y = p.y; h.hp = p.hp; h.maxHp = p.maxHp; h.dead = G.dead;
   W.boss = null;
   W.alive = [[], []];
+  let gone = null;
   for (const e of G.enemies) {
-    if (!(e.hp > 0)) continue;
+    if (!(e.hp > 0)) { if (e.kind === 'boss') gone = e; continue; }
     W.alive[1].push(e);
     if (e.kind === 'boss') W.boss = e;
   }
+  // (레이드 점검 2026-12-18: 체력이 0 아래로 내려갔는데 쓰러짐을 거치지 않은 보스는 목록에 남아 판이 끝나지 않고 시간 초과로 졌다.
+  // 사냥터에는 있던 안전망을 레이드에도: 그런 보스는 여기서 쓰러뜨린다. killEnemy는 두 번 불려도 한 번만 센다)
+  if (gone && !G.cleared) A.killEnemy(gone);
   if (W.boss) W.teams[1].spawn = [W.boss.tx, W.boss.ty];
   if (G.cleared && !W.killT) W.killT = G.t;
   for (const b of W.bodies) if (!b.dead) W.alive[0].push(b);
@@ -11686,7 +11721,15 @@ function raidEnd(win, title) {
   const bt = pr.raidTier[G.stage.id];
   if (win && (!bt || 'SABC'.indexOf(tier) < 'SABC'.indexOf(bt))) pr.raidTier[G.stage.id] = tier;
   const T = W.tasks || { ok: 0, fail: 0, n: 0, log: [] };
-  W.result = { win: W.win, why: W.why, title, tier, tierK: k, coins, gold, rank: rank + 1, rows, tasks: { ok: T.ok, n: T.ok + T.fail }, affK };
+  // (레이드 점검 2026-12-18: 다시 돌 까닭) 난이도마다 가장 빠른 처치 기록
+  let best = null;
+  if (win) {
+    const D = A.raidDiff ? A.raidDiff() : { id: 'normal', name: '일반' }, key = G.stage.id + ':' + D.id, secs = Math.floor(W.killT || G.t);
+    const rb = pr.raidBest = pr.raidBest || {}, prev = rb[key];
+    best = { secs, prev: prev || 0, isNew: !prev || secs < prev, diff: D };
+    if (best.isNew) rb[key] = secs;
+  }
+  W.result = { win: W.win, why: W.why, title, tier, tierK: k, coins, gold, rank: rank + 1, rows, tasks: { ok: T.ok, n: T.ok + T.fail }, affK, best };
   A.say(`${W.def.name} ${win ? '성공' : '실패'}! 기여 ${rank + 1}위, 등급 ${tier}, 레이드주화 ${coins}개`, win ? 'sys' : 'warn');
   endTalk(W, win ? '@raid.clear' : '@raid.wipe', { boss: W.teams[1] && W.teams[1].name });
   return W.result;
