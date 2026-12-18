@@ -3543,6 +3543,8 @@ export const DERIVE_TINT_CLS = {
     jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
     sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)',
   },
+  // (무사 2026-12-18: 바탕 그림이 금빛이라 정파 금빛 물들임이 바탕과 같아 보였다 → 전사와 같이 정파 청백, 사파 진홍)
+  lancer: { jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)', sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)' },
 };
 const DERIVE_TIERS = [4, 6, 9], JUNG_AREA_K = 0.6;
 export const DERIVED = {}; // 파생 id → { base, side, tier }
@@ -3600,6 +3602,14 @@ export const SIDE_STYLE = {
   r_bolt_sa: { type: '독', dot: 'poison', dotSec: 4, dotK: 1.6, dmgK: 0.85, fxAfter: 'g_poison_green', afterScale: 0.6, line: '독 묻은 구슬을 가장 강한 몬스터에 박아 4초 동안 짙은 독이 돈다' },
   r_formless_sa: { type: '암살', kind: 'blink', assassin: true, range: 5, count: 1, dot: 'bleed', dotSec: 4, dmgK: 2.2, fx: 'k_u_r_backhit', fxCast: 'k_r_stealth', line: '모습을 감추고 다섯 칸 안 가장 강한 몬스터의 등 뒤로 숨어 들어 목을 긋는다. 보스가 아니면 4초 동안 피를 흘린다' },
   r_shuriken_sa: { type: '흡혈', leech: 0.12, line: '피를 빨아들이는 십자 수리검이 가장 강한 몬스터 둘과 그 상하좌우를 치고, 준 피해의 12%를 빨아들인다' },
+  // 무사 (2026-12-18): 정파는 창으로 막고 누른다(제압, 격퇴, 수호), 사파는 찔러 피를 내고 빼앗는다(출혈, 광폭, 흡혈).
+  // 4차 유성창 대 월하일섬, 6차 만경창파 대 환영쇄도, 9차 무형지창 대 화룡사멸: 짝끼리 유형이 다르다
+  l_meteor_jung: { type: '제압', stun: 0.6, line: '유성처럼 창을 내리꽂아 대상 둘레 두 칸을 치고 0.6초 동안 묶는다' },
+  l_waves_jung: { type: '격퇴', slow: 2, line: '창의 물결로 앞쪽 몬스터 아홉을 밀쳐 내고 2초 동안 느리게 한다' },
+  l_formless_jung: { type: '수호', selfShield: 2.4, every: 6, guardFx: 'k_l_guard', guardScale: 2.2, line: '형체 없는 창을 대상 둘레 세 칸에 박아 3초 동안 느리게 하고, 창벽을 둘러 2.4초 동안 받는 피해가 반으로 준다(6초에 한 번)' },
+  l_moon_sa: { type: '출혈', dot: 'bleed', dotSec: 4, line: '핏빛 창끝이 한 줄 세 칸을 꿰찌르고, 찔린 몬스터는 4초 동안 피를 흘린다(보스 제외)' },
+  l_rush_sa: { type: '광폭', rage: 1.5, every: 10, dmgK: 0.9, line: '그림자 창과 함께 앞 다섯 칸을 꿰뚫고 나간 뒤 광폭해져 1.5초 동안 모든 기술이 빨리 돈다(10초에 한 번)' },
+  l_annihil_sa: { type: '흡혈', leech: 0.12, line: '피의 용 셋이 가장 강한 몬스터들과 그 둘레를 삼키고, 준 피해의 12%를 빨아들인다' },
 };
 for (const [id, o] of Object.entries(SIDE_STYLE)) {
   const d = SKILLS[id];
