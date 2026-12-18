@@ -3543,8 +3543,9 @@ export const DERIVE_TINT_CLS = {
     jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
     sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)',
   },
-  // (무사 2026-12-18: 바탕 그림이 금빛이라 정파 금빛 물들임이 바탕과 같아 보였다 → 전사와 같이 정파 청백, 사파 진홍)
+  // (무사, 격투가 2026-12-18: 바탕 그림이 금빛이라 정파 금빛 물들임이 바탕과 같아 보였다 → 전사와 같이 정파 청백, 사파 진홍)
   lancer: { jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)', sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)' },
+  monk: { jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)', sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)' },
 };
 const DERIVE_TIERS = [4, 6, 9], JUNG_AREA_K = 0.6;
 export const DERIVED = {}; // 파생 id → { base, side, tier }
@@ -3610,6 +3611,13 @@ export const SIDE_STYLE = {
   l_moon_sa: { type: '출혈', dot: 'bleed', dotSec: 4, line: '핏빛 창끝이 한 줄 세 칸을 꿰찌르고, 찔린 몬스터는 4초 동안 피를 흘린다(보스 제외)' },
   l_rush_sa: { type: '광폭', rage: 1.5, every: 10, dmgK: 0.9, line: '그림자 창과 함께 앞 다섯 칸을 꿰뚫고 나간 뒤 광폭해져 1.5초 동안 모든 기술이 빨리 돈다(10초에 한 번)' },
   l_annihil_sa: { type: '흡혈', leech: 0.12, line: '피의 용 셋이 가장 강한 몬스터들과 그 둘레를 삼키고, 준 피해의 12%를 빨아들인다' },
+  // 격투가: 정파는 바른 주먹으로 버티고 누른다(수호, 제압, 격퇴), 사파는 죽는 혈을 찔러 빼앗는다(파혈, 흡혈, 광폭)
+  mk_bung_jung: { type: '수호', selfShield: 1.5, every: 8, guardFx: 'k_mk_diamond', guardScale: 1.7, line: '바른 주먹으로 곁의 몬스터를 치고, 금강의 기로 몸을 감싸 1.5초 동안 받는 피해가 반으로 준다(8초에 한 번)' },
+  mk_wolf_jung: { type: '제압', stun: 0.5, line: '이리의 이빨 같은 연타로 앞쪽 몬스터 여섯을 치고 0.5초 동안 묶는다' },
+  mk_kyokushin_jung: { type: '격퇴', slow: 2, line: '극에 이른 주먹으로 앞 여섯 칸을 뚫고 나가며 몬스터를 옆으로 밀쳐 내고 2초 동안 느리게 한다' },
+  mk_pointblue_sa: { type: '파혈', stun: 0, curse: 4, dmgK: 0.85, line: '몬스터 둘의 죽는 혈을 찔러 4초 동안 받는 피해가 40% 는다' },
+  mk_pointlight_sa: { type: '흡혈', leech: 0.12, line: '가장 강한 몬스터의 혈을 찔러 둘레에 기를 터뜨리고, 준 피해의 12%를 빨아들인다' },
+  mk_pointburst_sa: { type: '광폭', rage: 1.5, every: 10, line: '가장 강한 몬스터 둘의 혈을 터뜨려 그 둘레를 기절시킨 뒤 광폭해져 1.5초 동안 모든 기술이 빨리 돈다(10초에 한 번)' },
 };
 for (const [id, o] of Object.entries(SIDE_STYLE)) {
   const d = SKILLS[id];
