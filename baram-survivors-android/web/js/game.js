@@ -24752,7 +24752,7 @@ function sideGain(c, n, why) {
   if (G) { G.sideGot = (G.sideGot || 0) + n; if (r.i > before) G.sideUp = r.name; }
   if (r.i > before) {
     say(`${S.name}의 공적이 쌓여 「${r.name}」${particle(r.name, '이')} 되었습니다. 주는 피해 +${Math.round(r.i * SIDE_RANK_DMG * 100)}%`, 'sys');
-    banner(`${S.name} ${r.name}`);
+    banner(r.name.startsWith(S.name) ? `계급 상승: ${r.name}` : `${S.name} ${r.name}`); // (PvP 점검 2026-12-18: 「정파 정파 문도」로 겹쳐 떴다)
     if (r.i >= 2) Social.socialHero('side', { side: S.name, srank: r.name });
     if (r.i >= 2) { progress.titles2 = progress.titles2 || []; if (!progress.titles2.includes(r.name)) { progress.titles2.push(r.name); titleGain(r.name); } }
   } else if (why) say(`${S.name} 공적 +${n} (${why})`, 'sys');
