@@ -2,7 +2,7 @@ import { hypot, josa as utilJosa, particle, dayKey, weekKey, mulberry as mulberr
 import { heroAnim } from './pose.js'; // 몸짓 → 연 클립 (game.js·war.js 같은 표) // 거리: Math.hypot보다 빠름 (util.js)
 import {
   CLASSES, SKILLS, PASSIVES, STAGES, MAX_SKILLS, MAX_PASSIVES, MAX_SKILL_LEVEL, MAX_PASSIVE_LEVEL, BOSS_AT, MINI_AT,
-  CHAMPIONS_AT, FX, ELEMENTS, PROMOS, PROMO_NAMES, RAIDS, YEON_FX, RAID_BOSS_AT, RAID_LIMIT, GWOE_BEASTS, gwoeWeek, BRANCHES, PROMO_BONUS,
+  CHAMPIONS_AT, FX, ELEMENTS, PROMOS, PROMO_NAMES, RAIDS, YEON_FX, RAID_BOSS_AT, RAID_LIMIT, RAID_RAGE_AT, GWOE_BEASTS, gwoeWeek, BRANCHES, PROMO_BONUS,
   skillStats, areaCap, skillName, levelText, isMend, movesSelf, MEND_FX, MEND_TUNE, ULT_TIERS, ULT_BANDS, SKILL_ALIAS, CLASS_FEEL, CLASS_TRAIT, CLASS_NATURE, natK, natureLines, natureText, PASSIVE9, SIDES, SIDE_AT, SIDE_RANK_DMG, SIDE_BRANCH, SIDE_RIDER, SIDE_OUGI, ULT_SIDE, sidePromoName, DERIVED, DERIVE_K, SIDE_DERIVE, COMBOS,
   ROLE_NAMES, ROLE_GATE, MON_ROLE_ID, MON_ROLE_NAME, MON_STYLE_ID, MON_STYLE_NAME,
 } from './data.js';
@@ -2265,14 +2265,14 @@ function raidInfo(r) {
   const roles = War.raidRoles(chosenClass);
   const role = War.raidRoleOf(chosenClass);
   const tower = r.floors ? `${r.floors.length}층 탑, 문지기 ${r.floors.filter(f => f.boss).map(f => f.boss.name).join(', ')} → ` : ''; // 신 용궁 탑
-  $('#stage-info').innerHTML = `<h3>${r.name}</h3><div class="lv">${tower}보스 ${r.boss.name}, ${RAID_BOSS_AT}초에${r.floors ? ' 1층 문지기' : ''} 등장, ${RAID_LIMIT / 60}분 안에</div>
+  $('#stage-info').innerHTML = `<h3>${r.name}</h3><div class="lv">${tower}보스 ${r.boss.name}${r.floors ? ', 1층 문지기부터' : ''}, ${RAID_LIMIT / 60}분 안에</div>
     <p>${r.intro}. 바닥이 붉게 깜빡이는 칸은 곧 내리친다: 한 칸씩 걸어 피하라.</p>
     ${r.portrait ? `<div class="party" style="display:flex;gap:6px;align-items:center">${r.portrait.pic ? `<img src="assets/${r.portrait.pic}" alt="" style="width:58px;height:65px;object-fit:cover;border:1px solid #8a7050">` : ''}<span><b>${r.portrait.name}</b>: “${r.portrait.line}”</span></div>` : ''}
     <div class="mons"><img src="${monFace((namedMonster(r.boss) || r.boss).id)}" alt=""></div>
     <div class="party">${meName(chosenClass.name)} Lv ${start}부터, 공격대 ${War.raidSize()}명${party.length ? `, 내 다른 직업: ${party.slice(0, 4).join(', ')}` : ''}</div>
     <div class="party raid-roles">역할 ${Object.entries(War.ROLES).map(([id, x]) => `<button data-rrole="${id}" title="${x.desc}" style="font:11px G9,sans-serif;padding:0 5px;margin:0 1px;border:1px solid ${id === role ? '#c08a10' : '#8a7050'};background:${id === role ? '#ffe9a8' : '#f4e6c4'};color:${id === role ? '#7a3a00' : '#4a3a28'}${roles.includes(id) ? '' : ';opacity:0.7'}">${x.name}</button>`).join('')} <small>, 보상 등급은 역할별 기여로</small></div>
     <div class="party raid-diff">난이도 ${Object.values(RAID_DIFF).map(D => { const on = raidDiffPick(r.id) === D.id, ok = raidDiffOpen(r.id, D.id); return `<button data-rdiff="${D.id}" ${ok ? '' : 'disabled'} style="font:11px G9,sans-serif;padding:0 6px;margin:0 1px;border:1px solid ${on ? D.color : '#8a7050'};background:${on ? '#ffe9a8' : '#f4e6c4'};color:${D.color};${ok ? '' : 'opacity:0.45'}">${D.name}${raidWeekFirst(r.id, D.id) && D.id !== 'normal' && ok ? ' ★' : ''}</button>`; }).join('')}
-      <small>${{ normal: '기본 세기', hero: '피해 1.3배, 기믹이 빨라지고 보스 체력 1.35배. 이번 주 첫 승리는 장비 한 점 더, 보상 1.6배', myth: '피해 1.6배, 기믹이 더 빨라지고 보스 체력 1.75배, 4분 30초에 최후의 격노. 이번 주 첫 승리는 장비 한 점 더, 보상 2.4배' }[raidDiffPick(r.id)]}${raidDiffOpen(r.id, 'hero') ? '' : ', 일반을 이기면 영웅이 열림'}${raidDiffOpen(r.id, 'hero') && !raidDiffOpen(r.id, 'myth') ? ', 영웅을 이기면 신화가 열림' : ''}</small></div>
+      <small>${{ normal: '기본 세기', hero: '피해 1.3배, 기믹이 빨라지고 보스 체력 1.35배. 이번 주 첫 승리는 장비 한 점 더, 보상 1.6배', myth: '피해 1.6배, 기믹이 더 빨라지고 보스 체력 1.75배, 4분 15초에 최후의 격노. 이번 주 첫 승리는 장비 한 점 더, 보상 2.4배' }[raidDiffPick(r.id)]}${raidDiffOpen(r.id, 'hero') ? '' : ', 일반을 이기면 영웅이 열림'}${raidDiffOpen(r.id, 'hero') && !raidDiffOpen(r.id, 'myth') ? ', 영웅을 이기면 신화가 열림' : ''}</small></div>
     <div class="boss">별 ${raidStars(r)}, 보상 ${RAID_GEAR[r.id].pow}등급 세트, ${won(120 * r.level)}, 레이드주화 ${10 * r.level + (r.gwoe ? 30 : 0)}</div>
     <div class="party raid-affix" style="color:#7a3a00">${raidAffixLine()}</div>${lootLine(r.id)}
     <div class="party" style="color:${combatPower(chosenClass) >= raidPower(r) ? '#1e6a10' : '#9a1800'}">권장 전투력 ${raidPower(r).toLocaleString()}, 내 전투력 ${combatPower(chosenClass).toLocaleString()}</div>
@@ -8727,6 +8727,7 @@ function update(dt) {
     if (G.mhChase) [dx, dy] = mhChaseStep(dx, dy); // (무한장: a key pressed out of reach walks the hero to its foe)
     if (dx || dy) { G.steerAt = G.t; p.head = [dx, dy]; p.headAt = G.t; } // (돌진 겨냥: the way the hero goes)
     if (G.war && (dx || dy)) War.moved(); // 대항전·공대: the player is at the keys (not 자리비움)
+    if ((dx || dy) && G.camFocus && !G.camFocus.skip && G.t - G.camFocus.t0 > 1.1) G.camFocus.skip = G.t - G.camFocus.t0; // (보스 등장: moving, once the boss has landed and its name is up, brings the camera back)
     if (settings.tiles || G.war) stepHero(dx, dy, dt);
     else {
     p.moving = !!(dx || dy);
@@ -9470,11 +9471,11 @@ function raidK() {
   return Math.min(1, 0.5 + G.level / 24) * (1 + Math.max(0, G.level - 12) * 0.008) * raidDiff().dmg * (G.mythFury ? 1.5 : 1);
 }
 /** 레이드 난이도 (2차 개편 2026-12-12, FF/WoW식): 일반, 영웅(일반을 이기면), 신화(영웅을 이기면). 피해, 기믹 간격, 보스 체력, 보상.
- *  난이도마다 주에 한 번 첫 승리는 덤 장비 한 점과 보상 배율 (그 뒤로는 일반 보상: 막지 않는다). 신화는 4:30에 최후의 격노. */
+ *  난이도마다 주에 한 번 첫 승리는 덤 장비 한 점과 보상 배율 (그 뒤로는 일반 보상: 막지 않는다). 신화는 4:15에 최후의 격노. */
 const RAID_DIFF = {
   normal: { id: 'normal', name: '일반', dmg: 1, gap: 1, hp: 1, pay: 1, color: '#4a3a28' },
   hero: { id: 'hero', name: '영웅', dmg: 1.3, gap: 0.85, hp: 1.35, pay: 1.6, color: '#2a5aa8' },
-  myth: { id: 'myth', name: '신화', dmg: 1.6, gap: 0.72, hp: 1.75, pay: 2.4, color: '#9a1a6a', fury: 270 },
+  myth: { id: 'myth', name: '신화', dmg: 1.6, gap: 0.72, hp: 1.75, pay: 2.4, color: '#9a1a6a', fury: 255 }, // (보스 등장 2026-12-18: 보스가 15초 일찍 나오니 격노도 15초 일찍, 보스를 만난 뒤로는 그대로)
 };
 function raidDiff() { return RAID_DIFF[(G && G.raidDiff) || 'normal'] || RAID_DIFF.normal; }
 function raidDiffWon(id) { return ((progress.raidDiffWon || {})[id]) || {}; }
@@ -9601,7 +9602,7 @@ function raidSpawn(dt) {
   const RW = G.war && G.war.raid;
   const floor = G.bossT === undefined ? (RW ? 24 : 30) : (RW ? 10 + 6 * G.phase : 12 + 6 * G.phase);
   G.spawnT -= dt;
-  if (G.spawnT <= 0) {
+  if (G.spawnT <= 0 && !(RW && (G.camFocus || t < 0.2))) { // (보스 등장 동안은 졸개를 들이지 않는다: 카메라가 비추는 보스 앞을 가렸다)
     G.spawnT = 1;
     for (let i = 0; i < 2 && G.enemies.length < floor; i++) {
       const at = RW ? War.raidSpot() : null;
@@ -9641,18 +9642,64 @@ function raidSpawn(dt) {
     e.guardT = t + 2.5;
     G.raidT = 4;
     G.waveT = t + 30;
-    bossSay('enter');
     if (RW) RaidMech.start(e);
-    audio.play('boss');
     // The raid's own music plays on: no switch to the hunting grounds' boss track.
     G.shake = 0.6;
     say(`${bossLine(G.boss.name, 'come')} 붉은 칸을 피하세요.`, 'warn');
-    // Its name card: the name and what it is called.
-    banner(`${G.boss.name}, ${G.towerSt ? G.towerSt.name : G.stage.title || '레이드 보스'}`);
+    if (RW) bossEntrance(e);
+    else {
+      bossSay('enter');
+      audio.play('boss');
+      // Its name card: the name and what it is called.
+      banner(`${G.boss.name}, ${G.towerSt ? G.towerSt.name : G.stage.title || '레이드 보스'}`);
+    }
   }
   if (!b) return;
   if (RW && War.groggyOn(b)) return; // 무력화 (엔드게임 3차): it stands, no blows, no calls
-  bossBrain(b, dt, { rageAt: RAID_LIMIT - 60 + (RW ? War.rageDelay() - War.rageEarly() : 0) });
+  bossBrain(b, dt, { rageAt: RAID_RAGE_AT + (RW ? War.rageDelay() - War.rageEarly() : 0) });
+}
+
+/**
+ * 보스 등장 (2026-12-18, 사용자 "레이드 진입 시 보스 등장 연출, 바로 안 나올 이유도 없어 보인다"): 공대가 15초를 걸어간 뒤에야 보스가
+ * 화면 밖에서 띠 한 줄로 나왔다. 이제 판이 열리자마자 보스가 제 자리에 내려앉는다: 위에서 떨어져(ENTR.drop) 땅을 울리고(quake, 연기와
+ * 어둠 한 숨), 카메라가 잠깐 보스를 비춘 뒤(ENTR.cam) 영웅에게 돌아오고, 이름패(별호와 이름)가 뜨고 체력바가 들어온다. 판은 멈추지 않는다:
+ * 그동안 보스는 맞지도 치지도 않으며(guardT) 공대는 다가가 자리를 잡는다. 보스가 내려앉고 이름패가 뜬 뒤 영웅이 움직이면 카메라는 곧바로 돌아온다(camFocus.skip).
+ */
+const ENTR = { drop: 0.45, cam: [0.3, 1.55, 0.45], guard: 2.4, card: 1900 };
+function bossEntrance(e) {
+  const t = G.t;
+  e.guardT = t + ENTR.guard;
+  e.dropT = t; // drawn falling from above till t + ENTR.drop (the draw: entDrop)
+  G.camFocus = { b: e, t0: t, skip: 0 };
+  const D = raidDiff(), sub = (G.towerSt ? G.towerSt.name : G.stage.title || '레이드 보스') + (D && D.id !== 'normal' ? `, ${D.name}` : '');
+  later(ENTR.drop, () => {
+    if (!G || G.over || !(e.hp > 0)) return;
+    audio.play('boss');
+    quake('blast');
+    G.darkUntil = Math.max(G.darkUntil || 0, G.t + 0.25);
+    e.lunge = 0.3;
+    // (땅을 치는 불티: 보스 도약이 내려앉을 때의 연 그림. 기믹 테마의 큰 그림과 소환 불꽃 고리는 보스를 오래 덮었다)
+    if (M.fx.h_hit_fire) addFx('h_hit_fire', e.x, e.y - 6, { scale: 2, mech: true });
+    else if (M.fx[FX.summon]) addFx(FX.summon, e.x, e.y - 20, { scale: 1.2 });
+    herald(G.boss.name, sub, 'bossin', { pri: 9, ms: ENTR.card, low: true }); // (보스 허리께: 카메라가 보스 발을 화면 아래 8할에 둔다)
+  });
+  later(ENTR.drop + 0.5, () => { if (G && !G.over && e.hp > 0) bossSay('enter'); });
+}
+/** The boss's fall at its entrance: px above its spot now (0 once landed). */
+function entDrop(b) {
+  if (b.dropT === undefined) return 0;
+  const u = (G.t - b.dropT) / ENTR.drop;
+  if (u >= 1 || u < 0) { if (u >= 1) b.dropT = undefined; return 0; }
+  return VH * 0.75 * (1 - u * u);
+}
+/** The camera's look at the boss at its entrance (0..1: how much of the frame is on it), or 0. */
+function camFocusK() {
+  const F = G.camFocus;
+  if (!F) return 0;
+  const [a, h, o] = ENTR.cam, el = G.t - F.t0, end = F.skip ? Math.min(a + h + o, F.skip + o) : a + h + o;
+  if (el >= end || !F.b || !(F.b.hp > 0) || G.dead) { G.camFocus = null; return 0; }
+  const k = el < a ? el / a : el > end - o ? (end - el) / o : 1;
+  return k * k * (3 - 2 * k);
 }
 
 /**
@@ -9923,10 +9970,10 @@ function bossBrain(b, dt, o) {
     herald(`${G.boss.name} ${bossWord(G.boss.name, 2)}`, `남은 ${lw}, ${bossLine(G.boss.name, 'rage')}`, 'purple', { pri: 5, snd: 'boss', shake: 0.35 });
     b.dmg *= 1.3;
   }
-  // 신화 난이도: 4분 30초의 최후의 격노 (모든 레이드 피해 1.5배, raidK) — 그 전에 끝내라
+  // 신화 난이도: 4분 15초의 최후의 격노 (모든 레이드 피해 1.5배, raidK) — 그 전에 끝내라
   if (RW && !G.mythFury && raidDiff().fury && G.t > raidDiff().fury) {
     G.mythFury = true;
-    herald('최후의 격노', '남은 30초', 'red', { pri: 7, snd: 'boss' });
+    herald('최후의 격노', `남은 ${Math.max(0, Math.round(RAID_LIMIT - G.t))}초`, 'red', { pri: 7, snd: 'boss' });
     bossSay('enrage');
     G.shake = Math.max(G.shake, 0.5);
   }
@@ -32641,6 +32688,8 @@ function render(now) {
   let [camX, camY] = camFollow(now, LEAD_SUM); // (보스 가시성: camBoss)
   // 대항전 (war.js): the camera stays on the battlefield's map.
   if (G.war) [camX, camY] = War.cam(camX, camY);
+  // 보스 등장: the camera on the boss a moment (camFocusK; after the raid's own lean, which keeps within a fifth of the view)
+  if (G.camFocus) { const fk = camFocusK(), fb = G.camFocus && G.camFocus.b; if (fk > 0 && fb) { camX = Math.round(camX + (fb.x - VW / 2 - camX) * fk); camY = Math.round(camY + (fb.y - VH * 0.8 - camY) * fk); } }
   if (G.arena) [camX, camY] = Hunt.cam(camX, camY); // 사냥 기믹: held inside the map
   G.camAt = [camX, camY]; // (the screen's frame on the minimaps)
   // 수련장: the hero and the dummy in the middle of what the panel leaves free.
@@ -32862,7 +32911,7 @@ function render(now) {
     monsterTint = b.tint ? b.tint : b.flee ? GOLD_TINT : G.stage.abyss ? (b.kind && b.kind !== 'minion' ? ABYSS_LEAD_TINT : ABYSS_TINT) : null;
     if (b.wb && War.drawWb(b, lx, ly)) { /* 「쟁」's world boss: its form's own sheet (war.js, worldboss.js) */ }
     else if (b.beast) drawBeast(b, 1, lx, ly, 0.62 * s);
-    else drawMonster(b, b.x + lx, b.y + ly, s);
+    else drawMonster(b, b.x + lx, b.y + ly - (b.dropT !== undefined ? entDrop(b) : 0), s);
     monsterTint = null;
     if (!b.kind && b.shown && G.t - b.shown < 3) {
       // A struck monster shows its health over its head for a while.
@@ -34115,7 +34164,7 @@ function syncUlt() {
   put('#ult-mode', ultMode(G.cls.id) === 'hunt' ? '필살: 사냥' : '필살: 보스');
   put('#map-name', G.stage.name + (G.cleared ? ' (정복)' : ''));
   const hc = G.hunt && Hunt.clockText(); // 사냥 기믹: 토벌도 in place of the clock
-  put('#boss-clock', hc !== null && hc !== undefined && G.hunt ? hc : G.bossDue ? `${G.boss.name}까지 ${clock((G.stage.raid ? RAID_BOSS_AT : BOSS_AT) - G.t)}`
+  put('#boss-clock', hc !== null && hc !== undefined && G.hunt ? hc : G.bossDue ? `${G.boss.name}까지 ${clock(Math.max(0, (G.stage.raid ? Math.max(RAID_BOSS_AT, G.bossAt || 0) : BOSS_AT) - G.t))}`
     : G.stage.raid && !G.cleared ? `남은 시간 ${clock(Math.max(0, RAID_LIMIT - G.t))}` : '');
   // The boss's bar across the top, as a raid shows it: also for leaders on any ground.
   const big = G.training ? null : G.enemies.find(e => e.kind === 'boss') || G.enemies.find(e => e.kind === 'mini');
@@ -35673,7 +35722,7 @@ const War = initWar({
   baekDress: (cls, gear) => { const bl = gear && gear.weaponSp && baekLook(cls, gear, gear.weaponSp); return bl ? bl.dz : null; }, dressedSheet, // (용무기 백의 칠: war.js aiVariants)
   heroPicture, matPicture: id => { const im = matImage(id); return im ? im.src : ''; },
   // 공대 (the raid on the war's fighters)
-  strike: allyStrike, auraK, bossSay, raidK: () => raidK(), RAID_LIMIT, RAID_BOSS_AT, raidPow: id => (RAID_GEAR[id] || { pow: 3 }).pow,
+  strike: allyStrike, auraK, bossSay, raidK: () => raidK(), RAID_LIMIT, RAID_RAGE_AT, RAID_BOSS_AT, raidPow: id => (RAID_GEAR[id] || { pow: 3 }).pow,
   altName: c => (PARTY[c.id] ? PARTY[c.id].names[0] : c.name), raidFail: title => showResults(title), socialAfter: W => socialAfterWar(W),
   // 「쟁」 (the world boss fought over by three guilds)
   RAIDS, bossBrain, raidMarks, addEnemy, pickMonster: champ => pickMonster(champ), leave, josa, emote,

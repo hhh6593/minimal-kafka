@@ -3916,6 +3916,8 @@ function act(W, b, t) {
   const G = A.G(), kit = b.kit || KITS.warrior;
   // (투명: whatever path brought it here, no blow of its own picks the hero out while hidden; a spread one still catches it)
   if (t.hero && unseenHid(t)) { if (b.target === t) { b.target = null; b.retargetT = 0; } return; }
+  // (보스 등장 2026-12-18: 맞지 않는 동안(등장, 포효) 공대는 다가가 자리만 잡고 기술을 아낀다. 헛 기술 이펙트가 등장을 덮었다)
+  if (W.raid && t.kind === 'boss' && t.guardT > G.t) return;
   if (b.troop) {
     if (b.cd.a > 0) return;
     b.cd.a = 1.3;
@@ -10410,6 +10412,42 @@ export function raidRevives(level) {
 // Red-floor tiles by a number key (tiles of a raid can lie a little outside the arena).
 const dk = (x, y) => (x + 1000) * 10000 + (y + 1000);
 
+/**
+ * 보스 등장 (2026-12-18): 공대가 서는 곳. 진영(camp)은 보스 자리에서 14~22걸음이라 보스를 만나려면 15초를 걸었다. 이제 공대는 진영에서
+ * 보스 자리로 가는 길 위, 보스에게서 FRONT_STEPS 걸음 떨어진 곳에 대열을 지어 선다 (진영은 되살아나는 자리로 그대로).
+ */
+const FRONT_STEPS = 9;
+function raidFront(W) {
+  const { cols, rows } = W.map, L = W.lair, C = W.camp;
+  if (!L || !C) return C ? C.slice() : [0, 0];
+  const dist = new Int16Array(cols * rows).fill(-1), q = [L[1] * cols + L[0]];
+  if (!open(W, L[0], L[1])) return C.slice();
+  dist[q[0]] = 0;
+  for (let i = 0; i < q.length; i++) {
+    const k = q[i], x = k % cols, y = (k / cols) | 0, d = dist[k];
+    if (d > 40) break;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (open(W, nx, ny) && dist[ny * cols + nx] < 0) { dist[ny * cols + nx] = d + 1; q.push(ny * cols + nx); } }
+  }
+  let x = C[0], y = C[1];
+  if (dist[y * cols + x] < 0) return C.slice();
+  // down the steps from the camp toward the lair, to FRONT_STEPS of it
+  for (let n = 0; n < 60 && dist[y * cols + x] > FRONT_STEPS; n++) {
+    const d = dist[y * cols + x];
+    let nx = x, ny = y;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (y + dy) * cols + x + dx; if (x + dx >= 0 && x + dx < cols && y + dy >= 0 && y + dy < rows && dist[k] >= 0 && dist[k] < d) { nx = x + dx; ny = y + dy; break; } }
+    if (nx === x && ny === y) break;
+    x = nx; y = ny;
+  }
+  return [x, y];
+}
+/** A raider's place in the opening line: the shields a step or two toward the boss, the healers and helpers behind. */
+function frontSpot(W, b) {
+  if (b.play === 'late') return W.camp; // (늦게 오는 이: 진영에서 뒤늦게 온다, trollThink)
+  const F = W.front || W.camp, L = W.lair || F, dx = L[0] - F[0], dy = L[1] - F[1], n = Math.max(1, hypot(dx, dy));
+  const ux = dx / n, uy = dy / n, fw = b.role === 'tank' ? 2 : b.role === 'healer' || b.role === 'support' ? -2 : 0, side = rint([-3, 3]);
+  return [Math.round(F[0] + ux * fw - uy * side), Math.round(F[1] + uy * fw + ux * side)];
+}
+
 function raidRefield() {
   const G = A.G(), W = G.war, fld = W && raidField(G);
   if (!fld) return;
@@ -10423,8 +10461,9 @@ function raidRefield() {
   W.dangerSig = '';
   W.mechDanger = null;
   if (W.pools) W.pools.length = 0;
-  for (const b of W.alive[0]) if (!b.hero && !b.dead) { placeBody(W, b, [W.camp[0] + rint([-3, 3]), W.camp[1] + rint([-2, 2])]); b.dest = null; b.taskGo = null; }
-  if (!G.dead) heroTo(...W.camp);
+  W.front = raidFront(W);
+  for (const b of W.alive[0]) if (!b.hero && !b.dead) { placeBody(W, b, frontSpot(W, b)); b.dest = null; b.taskGo = null; }
+  if (!G.dead) heroTo(...W.front);
   G.camAt = null;
 }
 function raidSetup() {
@@ -10441,7 +10480,8 @@ function raidSetup() {
     calls: {}, stat: { markHits: 0, dodges: 0, cuts: 0, heroCuts: 0, deaths: 0, revives: 0 }, fit: 0,
     map: { cols, rows, w: cols * TILE, h: rows * TILE, chunk: 1024, walk: fld ? fld.walk : new Uint8Array(cols * rows).fill(1) },
   });
-  W.countdown = 4;
+  // (보스 등장 2026-12-18: 셋을 세며 판을 세워 두지 않는다. 보스가 곧바로 내려앉는 연출(game.js bossEntrance)이 막을 연다)
+  W.countdown = 0;
   // The hero's revives: five in the first raids, four in the middle ones, three in the hardest
   // (아그니, 아이라바타 …). Before, it got up as often as it fell.
   W.revivesLeft = W.reviveMax = raidRevives(G.level);
@@ -10474,7 +10514,8 @@ function raidSetup() {
     id: 0, hero: true, team: 0, name: meName(G.cls.name), role, cls: G.cls, tx: 0, ty: 0, x: 0, y: 0, hp: 1, maxHp: 1, dead: false,
     stats: blankStats(), hitBy: new Map(), m: { h: 46 }, scale: 1, aliveT: 0,
   };
-  heroTo(...W.camp);
+  W.front = raidFront(W);
+  heroTo(...W.front);
   // Five parties of five, as a 연 raid is gathered (the hero's party has four besides it).
   for (let s = 0; s < squadsOf('raid'); s++) {
     const sq = { id: s, team: 0, name: `${s + 1}파티`, members: [], leader: null, order: null, target: null, said: -9, focusT: 0 };
@@ -10511,7 +10552,7 @@ function raidSetup() {
   // (사람 명부: the 공대장 is the raid's strongest, not whoever led the 1st party — a 삼류 「꼬마」 called the raid and asked 「이거 어떻게 해요?」)
   W.leaderBody = W.bodies.filter(b => b.cls && !b.alt && !b.hero && b.role !== 'healer').sort((a, b) => (b.cp || 0) - (a.cp || 0))[0] || W.squads[1].leader;
   for (const b of W.bodies) {
-    placeBody(W, b, W.camp);
+    placeBody(W, b, frontSpot(W, b));
     G.party.push(b);
   }
   W.alive = [W.bodies.slice(), []];
@@ -11039,7 +11080,7 @@ function groTick(W, dt) {
   if (g.until > G.t) return;
   if (G.t - g.last > RAID_GRO.idle && g.v < g.max) g.v = Math.min(g.max, g.v + g.max * RAID_GRO.regen / 100 * dt);
   // 광폭화 의식: the last seconds before its rage.
-  const rageAt = A.RAID_LIMIT - 60 + (W.rageDelay || 0) - heroThreat() * HERO_THREAT_RAGE;
+  const rageAt = A.RAID_RAGE_AT + (W.rageDelay || 0) - heroThreat() * HERO_THREAT_RAGE;
   const R = W.ritual || (W.ritual = { on: false, n: 0 });
   if (!G.enraged && !R.on && G.t >= rageAt - RAID_GRO.ritual && G.t < rageAt && R.n < 1 + Math.min(1, R.broken || 0)) {
     R.on = true;
@@ -11182,7 +11223,9 @@ function raidOrders(W, loud = false) {
   if (!boss) {
     const [x, y] = adds.length ? heart() : [(W.camp[0] + W.lair[0]) / 2, (W.camp[1] + W.lair[1]) / 2 + 3];
     sqs.forEach((sq, i) => set(sq, x + (i % 3 - 1) * 2, y + (i > 2 ? 1 : -1), adds.length ? 'adds' : 'hold'));
-    if (loud || adds.length > 6) call(W, 'open', 60, ['쫄 먼저 정리해요! 보스 곧 나옵니다', '보스 나오기 전에 잡몹 정리!']);
+    // (보스 등장 2026-12-18: 첫 판엔 보스가 곧바로 내려앉는다. '보스 곧 나옵니다'는 탑의 층 사이에만)
+    if (G.bossDue && !G.floor && G.t < 1) call(W, 'open', 60, ['보스 내려온다! 탱 앞, 힐 뒤!', '대열 맞춰요! 보스 나옵니다']);
+    else if (loud || adds.length > 6) call(W, 'open', 60, ['쫄 먼저 정리해요! 보스 곧 나옵니다', '보스 나오기 전에 잡몹 정리!']);
     return;
   }
   const many = adds.length >= 6, lots = adds.length >= 14;
@@ -14855,7 +14898,9 @@ function jgActs(G, W) {
 
 // ---------------------------------------------------------------- drawing
 
+const TITLE_RAID_MAX = 3;
 function drawMap(camX, camY) {
+  { const Wd = A.G().war; if (Wd) Wd.ttlN = 0; } // (레이드 칭호 띠: 이 그림의 몇 개째)
   const G = A.G(), W = G.war, m = W.map, ctx = A.ctx, VW = A.VW(), VH = A.VH();
   if (window.__dbgWar && window.__dbgWar.nomap) {
     ctx.fillStyle = '#000';
@@ -15056,7 +15101,9 @@ function drawBody(b) {
   if (b.shield > G.t) { ctx.fillStyle = '#9ad8ff'; ctx.fillRect(bx, by + 3, bw, 1); }
   // 칭호 (titlesOf): the notable's over the ▼ — near the hero, or an ace anywhere in view (메뉴 「칭호 표시」)
   let lift = 0;
-  if (b.cls && !b.dead && aceTitle(b) && A.drawTitle && (!A.titlesShown || A.titlesShown(false)) && (b.ace || d2(b, W.hero) < 10)) {
+  // (레이드 시작 정리 2026-12-18: 35명이 한데 모여 선 공대는 칭호 띠가 화면을 덮었다. 레이드에선 보스 등장 동안 띄우지 않고, 그 뒤로도
+  //  영웅 곁(4칸) 몇만 한 화면에 TITLE_RAID_MAX개까지)
+  if (b.cls && !b.dead && aceTitle(b) && A.drawTitle && (!A.titlesShown || A.titlesShown(false)) && (W.raid ? G.t > 3 && d2(b, W.hero) < 4 && (W.ttlN = (W.ttlN || 0) + 1) <= TITLE_RAID_MAX : b.ace || d2(b, W.hero) < 10)) {
     lift = A.drawTitle(b.title, b.x, by - mkH - 1, true) + 1;
     ctx.font = '8px G7';
     ctx.textAlign = 'center';
@@ -16242,12 +16289,13 @@ function hud() {
     return Math.max(cw / 2, Math.min(cw - 8 * u - wt / 2, r.x + r.w + 10 * r.d + wt / 2));
   };
   ctx.textAlign = 'center';
-  if (afk()) {
+  // (레이드 점검 2026-12-18: 결과창이 뜬 뒤에도 그려져 결과창 너머로 비쳤다)
+  if (afk() && !W.over) {
     ctx.font = `${Math.round(12 * u)}px G11`;
     const t = '자리비움: 움직이지 않는 동안 기여가 거의 쌓이지 않습니다', y = ch * 0.7; // (HUD 개편: under the hero, off the mission banners under the boss bar)
     hudText(t, midX(t, y), y, '#ff9a8a');
   }
-  if (G.dead && W.heroBack) {
+  if (G.dead && W.heroBack && !W.over) {
     // (쉼 없는 싸움: the count to its rise — a ring that fills, the seconds in it; a mate raising it named under)
     const left = Math.max(0, W.heroBack - G.t), all = Math.max(0.5, W.heroBack - (W.heroDownT || W.heroBack - RISE.sec));
     const g = W.ghosts.find(x => x.b === W.hero), by = g && g.raiser && !g.raiser.dead ? g.raiser : null;
@@ -16307,7 +16355,7 @@ function sideProgress(W) {
     const rv = W.revivesLeft === undefined ? '' : W.heroOut ? '부활 소진' : `남은 부활 ${W.revivesLeft}회`;
     if (b) return [{ k: n / all, text: `공격대 ${n}/${all}` }, { k: 0, text: rv, plain: true }];
     return [{ k: n / all, text: `공격대 ${n}/${all}` },
-      { k: bk, text: b ? `${name(1)} ${Math.ceil(bk * 100)}%, ${(G.phase || 0) + 1}/3단계${G.enraged ? ' (광폭화)' : ''}${W.shield ? ' (보호막)' : ''}` : G.cleared ? `${name(1)} 처치!` : `${name(1)} 등장 ${Math.max(0, Math.ceil(A.RAID_BOSS_AT - G.t))}초` }];
+      { k: bk, text: b ? `${name(1)} ${Math.ceil(bk * 100)}%, ${(G.phase || 0) + 1}/3단계${G.enraged ? ' (광폭화)' : ''}${W.shield ? ' (보호막)' : ''}` : G.cleared ? `${name(1)} 처치!` : `${name(1)} 등장 ${Math.max(0, Math.ceil(Math.max(A.RAID_BOSS_AT, G.bossAt || 0) - G.t))}초` }];
   }
   if (W.mode === 'capture') return [0, 1].map(t => ({ k: W.score[t] / W.def.target, text: `${name(t)} ${Math.floor(W.score[t])}점` }));
   if (W.mode === 'siege2') return [0, 1].map(t => { const r = W.sg.res[t], dep = t === W.attacker ? m2SiegeDepth(W) : r ? r.depth : 0; return { k: dep / 4, text: `${name(t)} ${t === W.attacker ? '공성' : '수성'}${r || t === W.attacker ? `, ${Math.floor(dep)}단계` : ''}` }; });

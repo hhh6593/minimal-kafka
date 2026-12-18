@@ -183,6 +183,11 @@
       border: 2px solid; border-color: #b0703a #2a1004 #2a1004 #b0703a; box-shadow: 0 0 0 1px #000, 0 2px 6px rgba(0,0,0,0.6);
       pointer-events: none; text-align: center; }
   #bossbar[hidden] { display: none; }
+  /* (보스 등장 2026-12-18: 보스가 나서면 체력바가 위에서 내려오고 줄이 차오른다. 사냥터 두목도 같게) */
+  #bossbar:not(.rage) { animation: bb-in .45s ease-out .35s both; }
+  #bossbar #bb-fill { animation: bb-fillin .7s ease-out .55s both; transform-origin: left center; }
+  @keyframes bb-in { from { transform: translate(-50%, -24px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+  @keyframes bb-fillin { from { transform: scaleX(0); } to { transform: scaleX(1); } }
   body.bosstop #bossbar { top: 3px; } /* (사냥터: 화면 맨 위 가운데, 사냥터 이름과 토벌도는 비켜 줌) */
   body.bosstop #map-tab { display: none; }
   #bossbar em { font-style: normal; }
@@ -1144,6 +1149,14 @@
   #herald.hi { top: 31% !important; padding: 3px 24px; } #herald.hi b { font-size: 24px; } #herald.hi small { font-size: 12px; } /* (보스 단계와 각성 알림: 체력바 바로 아래, 싸움판을 가리지 않게) */
   @media (max-height: 420px) { #herald.hi { top: 30% !important; } #herald.hi b { font-size: 21px; } }
   #herald.purple b { color: #e0a0ff; text-shadow: 0 0 6px #000, 0 0 14px #7020c0, 2px 2px 0 #200040; }
+  /* 보스 등장 이름패 (2026-12-18): 먹 붓 자국 위에 별호와 이름, 붓을 긋듯 왼쪽부터 드러난다 */
+  #herald.bossin { animation: bossin-in .55s ease-out both; padding: 4px 40px 6px; top: 72%; }
+  #herald.bossin::before { background-image: url(assets/hud/ui_ink_ff_04.png); opacity: .9; width: calc(100% + 90px); height: 170%; }
+  #herald.bossin b { font-size: 32px; letter-spacing: 9px; color: #f4e2b0; text-shadow: 0 0 2px #000, 0 0 10px #a01808, 2px 2px 0 #3a0a00; }
+  #herald.bossin small { margin-top: 1px; font-size: 12px; letter-spacing: 4px; color: #e0b060; }
+  #herald.bossin.hi b { font-size: 30px; }
+  @media (max-height: 420px) { #herald.bossin.hi b { font-size: 26px; letter-spacing: 7px; } }
+  @keyframes bossin-in { 0% { clip-path: inset(0 100% 0 0); transform: translate(-50%, -50%) scale(1.06); } 70% { clip-path: inset(0 0 0 0); } 100% { clip-path: inset(0 0 0 0); transform: translate(-50%, -50%) scale(1); } }
   @keyframes herald-in { 0% { transform: translate(-50%, -50%) scale(2.2); opacity: 0; } 18% { transform: translate(-50%, -50%) scale(.92); opacity: 1; }
       28% { transform: translate(-50%, -50%) scale(1.04); } 40%, 100% { transform: translate(-50%, -50%) scale(1); } }
   @media (max-height: 420px) { #herald b { font-size: 24px; } #herald { top: 68%; } } /* (띠·목표 줄·보스 체력과 겹치지 않게 영웅 발 아래) */
