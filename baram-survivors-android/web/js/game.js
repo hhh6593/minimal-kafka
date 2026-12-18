@@ -14572,7 +14572,7 @@ function skillSheets(id, lv) {
   if (!d) return [];
   const base = mugongFx(id) || (d.yeon ? d.fx : d.modern && M.fx[d.modern] ? d.modern : d.promo === 4 && M.fx['new_' + id] ? 'new_' + id
     : d.fxs ? d.fxs[Math.min(lv || 1, d.fxs.length) - 1] : M.fx['s_' + id] ? 's_' + id : d.fx);
-  const ids = [base, d.fx, d.fx2, d.fx3, ...(d.fxMore || []), d.fxCast, d.fxShot, d.fxHit, d.fxAfter, d.landFire, ...(d.serpent ? [SERPENT.dot] : []), 'k_' + id, 'k_x_' + id + '_cast', 'k_x_' + id + '_hit', 'k_x_' + id + '_shot'];
+  const ids = [base, d.fx, d.fx2, d.fx3, ...(d.fxMore || []), d.fxCast, d.fxShot, typeof d.shot === 'string' ? d.shot : null, d.fxHit, d.fxAfter, d.landFire, ...(d.serpent ? [SERPENT.dot] : []), 'k_' + id, 'k_x_' + id + '_cast', 'k_x_' + id + '_hit', 'k_x_' + id + '_shot'];
   return [...new Set(ids.filter(f => f && M.fx[f]))];
 }
 /** A fighter's plain blow seen as the hero's own is (plainAttack): a close-in class's slash on the struck, a far one's
@@ -16220,7 +16220,8 @@ function tkLoop(id, x, y, life, o = {}) {
 //   bounce 맞은 몬스터에서 가장 가까운 다음 몬스터로 튀어(hop칸 안) 대상 수만큼 차례로 · pierce 겨눈 몬스터를 지나 사거리 끝까지,
 //          길 위의 몬스터에게 그 몫
 // 그림 크기 규칙은 그대로(addFx: 날아가는 것 1.4칸, shotTiles·flyTiles). 맞는 몫은 data.js에서 기술마다 초당 피해가 비슷하게.
-const PROJ_TRAIL = { fire: 'k_a_firewall', ice: 'y_seori', water: 'y_seori', poison: 'g_poison_purple', wind: 'k_w_tiger' };
+// (직업 검수 2026-12-18: y_seori 시트는 연 화면 캡처가 잘못 들어간 것이라 서리 자국 자리에 작은 화면 조각이 깔렸다 → 얼음 결정)
+const PROJ_TRAIL = { fire: 'k_a_firewall', ice: 'k_u_m_ice', water: 'k_u_m_ice', poison: 'g_poison_purple', wind: 'k_w_tiger' };
 /** How long a shot of that character takes over px pixels (0: no character — the old way). */
 function projFly(pj, px) {
   return pj && pj.sp ? Math.max(0.06, px / TILE / pj.sp) : 0;
@@ -16754,13 +16755,16 @@ const SECT_KINDS = {
       const d = tdist(e, p), k = 1 + (def.far || 0.1) * d, dx = Math.sign(e.tx - p.tx), dy = Math.sign(e.ty - p.ty);
       streak(p.x, p.y - 22, dx, dy, Math.max(1, Math.round(d)));
       // (보이지 않는 권경: 날아가는 그림 없이 바람 줄기만 스치고, 닿은 자리에서 흰 고리가 터진다)
-      later(0.12, () => fxOnArea(fxFit(fxid, 3, 'bb'), e));
-      G.shake = Math.max(G.shake, 0.2);
-      meleeImpact(3);
-      smite(e, st.dmg * k, [dx, dy]);
-      for (let s = 2; s >= 1; s--) if (tkShove(e, e.tx + dx * s, e.ty + dy * s)) break;
-      tkAfflict(e, def);
-      for (const o of around(e.tx, e.ty, 1)) if (o !== e) smite(o, st.dmg * 0.35 * k);
+      // (직업 검수 2026-12-18: 피해가 고리보다 0.17초 먼저 뜨고 타격 불꽃이 영웅과 몬스터 사이에 떴다 → 바람 줄기가 닿는 때 고리와 함께 친다)
+      later(0.12, () => {
+        if (G.dead || !tkFoe(e)) return;
+        fxOnArea(fxFit(fxid, 3, 'bb'), e);
+        meleeImpact(3);
+        smite(e, st.dmg * k, [dx, dy]);
+        for (let s = 2; s >= 1; s--) if (tkShove(e, e.tx + dx * s, e.ty + dy * s)) break;
+        tkAfflict(e, def);
+        for (const o of around(e.tx, e.ty, 1)) if (o !== e) smite(o, st.dmg * 0.35 * k);
+      });
     });
   },
   // 개방 항룡십팔장 항룡유회: 곧게 뻗어 밀어내고 끝에서 되돌아와 한 번 더. 6초 안에 세 번째부터는 반동(체력 4%)에 30% 더 세다
@@ -18726,11 +18730,15 @@ const TIER_KINDS = {
     const alpha = settings.calmFx ? 0.85 : 1;
     for (let k = 0; k < (def.shots || 2); k++) later(k * (def.gap || 0.3), () => {
       if (G !== run || G.dead) return;
-      const f = { id: def.fx, x: p.x, y: p.y - 24, t: 0, life: fxLife(def.fx) + 0.05, scale: 1, rot: 0, anchor: 'bottom', alpha, must: true };
+      // (직업 검수 2026-12-18: 격투가에 화살 원뿔은 어울리지 않아, def.shot이면 격투가의 권기 혜성(공명권의 그림)이 앞 칸들을 날아가며 친다)
+      const sh = def.shot && M.fx[def.shot], f = sh
+        ? { id: def.shot, x: p.x, y: p.y - 24, t: def.shotT0 || 0, life: 0.32, scale: def.shotScale || 1, rot: 0, anchor: 'bottom', alpha, must: true,
+          mv: [dx * TILE * (def.shotMove || 0.7), dy * TILE * (def.shotMove || 0.7), 0.2], fadeOut: 0.08 }
+        : { id: def.fx, x: p.x, y: p.y - 24, t: 0, life: fxLife(def.fx) + 0.05, scale: 1, rot: 0, anchor: 'bottom', alpha, must: true };
       if (dx > 0) f.flip = true;
       if (dy) f.rot = dy < 0 ? Math.PI / 2 : -Math.PI / 2;
       G.fxs.push(f);
-      later(0.07, () => {
+      later(sh ? def.hitAt || 0.1 : 0.07, () => {
         if (G !== run || G.dead) return;
         const hit = G.enemies.filter(inCone);
         G.quietHit = true;
@@ -18743,7 +18751,7 @@ const TIER_KINDS = {
           const near = tkNear(src.tx, src.ty, def.chainR || 2).filter(o => o !== src && !used.has(o)).slice(0, def.chain || 3);
           for (const o of near.length ? near : [src]) {
             used.add(o);
-            if (def.fxHit && M.fx[def.fxHit]) G.fxs.push({ id: def.fxHit, x: o.x, y: o.y - 24, t: 0, life: fxLife(def.fxHit), scale: 1, rot: 0, anchor: 'bottom', alpha, must: true });
+            if (def.fxHit && M.fx[def.fxHit]) G.fxs.push({ id: def.fxHit, x: o.x, y: o.y - 24, t: 0, life: fxLife(def.fxHit), scale: def.hitScale || 1, rot: 0, anchor: 'bottom', alpha, must: true });
             later(0.05, () => {
               if (G !== run || !tkFoe(o)) return;
               G.quietHit = true;
@@ -18766,8 +18774,8 @@ const TIER_KINDS = {
     const run = G, alpha = settings.calmFx ? 0.85 : 1, n = def.volleys || 8, span = n * def.every;
     // (보이는 범위 = 맞는 범위: the disc round the hero strikes nothing — the hero's size; each bolt a body long, as it
     // strikes one)
-    tkLoop(def.fxCast, 0, -26, span + 0.2, { follow: true, anchor: 'mid', alpha, scale: selfCapK(def.fxCast) });
-    const bsc = capK(def.fx, 1, ONE_TILES), len = (M.fx[def.fx] ? M.fx[def.fx].w * (M.fx[def.fx].k || 1) * bsc : 80) * 0.9;
+    tkLoop(def.fxCast, 0, -26, span + 0.2, { follow: true, anchor: 'mid', alpha: alpha * (def.castAlpha || 1), scale: selfCapK(def.fxCast) });
+    const bsc = capK(def.fx, 1, def.shotSize || ONE_TILES), len = (M.fx[def.fx] ? M.fx[def.fx].w * (M.fx[def.fx].k || 1) * bsc : 80) * 0.9;
     for (let v = 0; v < n; v++) later(0.1 + v * def.every, () => {
       if (G !== run || G.dead) return;
       const pool = tkNear(p.tx, p.ty, R).slice(0, def.per || 3);
@@ -18775,7 +18783,7 @@ const TIER_KINDS = {
         // (the arrow's head starts at the hero, the spikes trailing it; it goes until its far end is on the foe)
         const ux = t.x - p.x, uy = t.y - p.y, d = hypot(ux, uy) || 1;
         const go = Math.max(0, d - len);
-        G.fxs.push({ id: def.fx, x: p.x, y: p.y - 24, t: 0, life: 0.2, scale: bsc, rot: Math.atan2(-uy, -ux), anchor: 'bottom', alpha, must: true,
+        G.fxs.push({ id: def.fx, x: p.x, y: p.y - 24, t: def.shotT0 || 0, life: 0.2, scale: bsc, rot: Math.atan2(-uy, -ux), anchor: 'bottom', alpha, must: true,
           mv: [(ux / d) * go, (uy / d) * go, 0.16], fadeOut: 0.06 });
         later(0.12 + j * 0.02, () => {
           if (G !== run || !tkFoe(t)) return;

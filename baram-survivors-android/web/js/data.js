@@ -1100,7 +1100,7 @@ const TIER_SKILLS = {
   mk_yuk: { promo: 9, cls: 'monk', req: 33, name: '약육강식', kind: 'execute', fx: 'k_mk_kyokushin', dmg: 42, cd: 3, depth: 2, below: 0.35, ck: 'cleave', max: 6,
     desc: '약한 자는 강한 자의 먹이. 앞쪽을 쳐서 체력이 35% 아래인 몬스터는 단숨에 쓰러뜨린다' },
   // 마도사
-  md_fice: { promo: 6, cls: 'magus', req: 24, name: '광폭구슬\'수', kind: 'zone', fx: 'y_seori', fx2: 'k_md_orbice', dmg: 26, cd: 5, range: 7, radius: 2, duration: 4, tick: 0.5, k: 0.3, slow: 2, ck: 'strike',
+  md_fice: { promo: 6, cls: 'magus', req: 24, name: '광폭구슬\'수', kind: 'zone', fx: 'k_md_orbice', fx2: 'k_x_md_orbice_shot', dmg: 26, cd: 5, range: 7, radius: 2, duration: 4, tick: 0.5, k: 0.3, slow: 2, ck: 'strike',
     desc: '물의 광폭구슬을 던져 대상 둘레를 4초 동안 얼음 땅으로 만든다. 그 위의 몬스터는 거듭 피해를 입고 느려진다' },
   md_flight: { promo: 7, cls: 'magus', req: 27, name: '광폭구슬\'뇌', kind: 'chain', fx: 'k_md_orblight', dmg: 30, cd: 2.4, range: 7, count: 5, jump: 3, decay: 0.85, stun: 0.4, ck: 'spell',
     desc: '전기의 광폭구슬이 맞은 몬스터에서 곁의 몬스터로 다섯 번 전파된다' },
@@ -1813,17 +1813,20 @@ const S9 = {
   //     가까운 몬스터 셋에게 붉은 화살(o_mk_magungshot)이 0.225초마다 3발씩 여덟 번 (원작 장면 2.0초),
   //   부조리 = 패시브, 그림 없음 (설명창 IMG101 [지속효과 마법]: 상태이상 공격을 받으면 잠시 보호막 — bujori9).
   // Pictures at the original's own size (o_mk_*: 0.62 game pixels a capture pixel).
-  mk_magung: { promo: 9, cls: 'monk', req: 33, name: '마궁폭사', kind: 'magung9', echo: undefined, fx: 'o_mk_magungshot', fx2: undefined, fxCast: 'o_mk_magung', shotSize: undefined,
+  // 직업 검수 (2026-12-18, 사용자 "직업이랑 무슨 상관인지 모르겠다"): 흑화랑의 활·화살 그림은 권각의 격투가와 맞지 않아, 마궁폭사는
+  // 권기폭사(공명권의 푸른 권기 혜성, 몸에는 권기가 피어오름), 진'투귀살의 화살 원뿔은 권기 혜성과 권기 폭발로, 연옥'만월의 검무 설명은
+  // 권각으로 바꿨다. 효과와 수치는 그대로. 소리도 궁사의 것에서 격투가의 것으로 (yeon_sounds.js).
+  mk_magung: { promo: 9, cls: 'monk', req: 33, name: '권기폭사', icon: 'mk_resonance', kind: 'magung9', echo: undefined, fx: 'k_v_mk_resonance_l', shotT0: 0.15, fx2: undefined, fxCast: 'k_u_mk_energy', castAlpha: 0.6, shotSize: 2.2,
     fxHit: undefined, dmg: 70, cd: 9, every: 0.225, volleys: 8, per: 3, range: 5, hit: undefined, duration: undefined, shots: undefined, power: undefined, buff: undefined,
     ck: 'spell', pre: 'mk_origin', branch: 2,
-    desc: '마력의 화살 스물넷을 한꺼번에 장전한다. 몸 둘레의 붉은 원반에서 0.2초 남짓마다 다섯 칸 안의 가장 가까운 몬스터 셋에게 화살이 한 발씩, 여덟 번 날아간다' },
+    desc: '권기 스물넷을 한꺼번에 끌어올린다. 0.2초 남짓마다 다섯 칸 안의 가장 가까운 몬스터 셋에게 푸른 권기탄을 한 발씩, 여덟 번 내지른다' },
   mk_yeonok: { promo: 9, cls: 'monk', req: 33, name: "연옥'만월", kind: 'aura9', fx: 'o_mk_yeonok', fxCast: undefined, fxHit: undefined, hit: 9, cd: 12, duration: 2, radius: 2, tick: 0.2,
     ward: 0.5, bossK: 2, half: [94, 94], auraSize: 0.8, auraAlpha: 1, ck: 'nova', pre: 'mk_stack', branch: 1,
-    desc: '둘레를 장악하는 화려한 검무를 펼친다. 붉은 달이 2초 동안 그 둥근 자리 안의 몬스터를 쉴 새 없이 베고(우두머리에게는 두 배), 그동안 몸을 피해 받는 피해가 절반이 된다' },
-  mk_tugwi: { promo: 9, cls: 'monk', req: 33, name: "진'투귀살", kind: 'tugwi9', fx: 'o_mk_tugwi', fxShot: undefined, fxHit: 'o_mk_tugwihit', dmg: 110, cd: 5,
-    from: 2, depth: 4, half: 1, shots: 2, gap: 0.3, homeFrom: 3, chain: 3, chainR: 2, chainK: 0.45, range: undefined, radius: undefined, shot: undefined,
+    desc: '붉은 달 같은 권풍을 두르고 둘레에 권각을 퍼붓는다. 2초 동안 그 둥근 자리 안의 몬스터를 쉴 새 없이 치고(우두머리에게는 두 배), 그동안 받는 피해가 절반이 된다' },
+  mk_tugwi: { promo: 9, cls: 'monk', req: 33, name: "진'투귀살", kind: 'tugwi9', fx: 'k_v_mk_resonance_l', shot: 'k_v_mk_resonance_l', shotT0: 0.1, shotScale: 1.5, hitAt: 0.1, fxShot: undefined, fxHit: 'k_x_mk_rupture_hit', hitScale: 0.7, dmg: 110, cd: 5,
+    from: 2, depth: 4, half: 1, shots: 2, gap: 0.3, homeFrom: 3, chain: 3, chainR: 2, chainK: 0.45, range: undefined, radius: undefined,
     ck: 'line', pre: 'mk_kyokushin', branch: 0,
-    desc: '바라보는 쪽으로 마력의 거대한 화살을 두 발 잇달아 쏘아 화살 원뿔이 덮는 앞 둘째~넷째 칸, 폭 세 칸의 몬스터를 친다. 맞은 몬스터에게서 유도 화살이 튀어나가 둘레의 몬스터를 더 친다' },
+    desc: '바라보는 쪽으로 거대한 권기를 두 번 잇달아 내질러 앞 둘째~넷째 칸, 폭 세 칸의 몬스터를 친다. 맞은 몬스터에게서 권기가 터져 둘레의 몬스터를 더 친다' },
   // 도깨비 ← 영술사 9차 (원작 2662 장면 그대로 — scratchpad plan9/spec/dokkaebi.md). 시전 3 + 패시브 1 + 필살기:
   //   화혼돌파 (IMG68, 이동공격: 바라보는 쪽으로만 여섯 칸 돌진, 지나온 길과 앞 두 칸 폭 세 칸을 친다; 푸른 혼불 휘두름 + 뒤로 흐르는 불꼬리 — hwahon9),
   //   천신의심판 (IMG71, 위치지정: 몬스터가 가장 많은 곳 둘레를 붉은 소용돌이로 끌어모은 뒤 천신의 주먹 = 분홍 빛기둥이 내리꽂힘 — smite own),
@@ -1988,7 +1991,7 @@ SKILLS.rp_hwangcheon.desc += '. 9차 패시브 영혼갈무리: 몬스터를 쓰
 // 부조리: a passive in the original ([지속효과 마법], 설명창 IMG101; no scene of it in 2662): a status attack (마비·절대마비·수면·
 // 기절·무장해제·회복불가·변이) on the 흑화랑 raises a barrier for a moment (보호막 20,000,000 for 5 s; again in 20 s). Here: a hard
 // status (기절·마비·빙결·침묵·저주) or a blow of a boss, a lieutenant or a champion (the monsters that strike in their nature) raises a
-// barrier of a quarter of the 격투가's life for 5 s, once in 20 s. No picture of its own. A saved slot of it is 마궁폭사.
+// barrier of a quarter of the 격투가's life for 5 s, once in 20 s. No picture of its own. A saved slot of it is 권기폭사 (mk_magung).
 SKILLS.mk_bujori = { name: '부조리', kind: 'passive', retired: true, was: 'monk', cls: '-', promo: 9, req: 33,
   desc: '9차 패시브. 기절, 마비, 빙결, 침묵, 저주에 걸리거나 우두머리나 정예의 공격을 받으면 5초 동안 최대 체력의 25%만큼 피해를 막는 보호막이 씌워진다 (20초에 한 번)',
   bujori9: { kinds: ['stun', 'para', 'freeze', 'silence', 'curse'], share: 0.25, dur: 5, cd: 20 } };
@@ -2266,7 +2269,7 @@ export const PROJ = {
   p_bonghwang: { sp: 7, path: 'line', trail: { k: 0.1, t: 1.5 }, dmgK: 0.75 }, // 천천히 날갯짓하며 나아가고 지난 자리를 태운다 (2026-12-05 사용자: 물결 대신 일직선)
   // 마도사
   md_arrow: { sp: 28 }, // 빠른 마력 화살
-  md_orbice: { sp: 6, path: 'wave', h: 0.3, n: 1, trail: { k: 0.06, t: 2, slow: 1, pic: 'y_seori' }, dmgK: 0.9 }, // 느리게 흔들리며 서리를 남긴다
+  md_orbice: { sp: 6, path: 'wave', h: 0.3, n: 1, trail: { k: 0.06, t: 2, slow: 1, pic: 'k_u_m_ice' }, dmgK: 0.9 }, // 느리게 흔들리며 서리를 남긴다
   md_orbfire: { sp: 9, path: 'arc', h: 1.6 }, // 높이 던져 떨어진 자리에서 터진다
   md_orblight: { sp: 22, path: 'wave', h: 0.2, n: 2, bounce: true, hop: 4 }, // 번개처럼 튀어 셋을 이어 친다
   // 도깨비

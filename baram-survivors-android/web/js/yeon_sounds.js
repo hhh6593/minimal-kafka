@@ -416,8 +416,8 @@ export const YEON_SOUNDS = {
  "skill_mk_origin": "fx_skill_fightspirit",
  "skill_mk_aventhit": "SFX_Fighter_6th_1",
  "skill_mk_ult": "SFX_Fighter_5th_1",
- "skill_md_sphere": "SFX_Warlock_MagicSphere",
- "skill_md_arrow": "SFX_Warlock_MagicArrow",
+ "skill_md_sphere": "SFX_Warlock_FrenzyAbsorb@1.15",
+ "skill_md_arrow": "SFX_Warlock_FrenzyRay@1.2",
  "skill_md_orbice": "SFX_Warlock_OrbIce",
  "skill_md_orblight": "SFX_Warlock_OrbLight",
  "skill_md_orbfire": "SFX_Warlock_OrbFire",
@@ -436,8 +436,8 @@ export const YEON_SOUNDS = {
  "skill_md_absorb": "SFX_Warlock_FrenzyAbsorb",
  "skill_md_exfrenzy": "SFX_Warlock_ExFrenzy",
  "skill_md_bloodbat": "SFX_Warlock_BloodBat",
- "skill_md_crossfrenzy": "SFX_Warlock_FrenzyCrossBeam",
- "skill_md_stormfrenzy": "SFX_Warlock_FrenzyStorm",
+ "skill_md_crossfrenzy": "SFX_Warlock_FrenzyCrossBeam@1.2",
+ "skill_md_stormfrenzy": "SFX_Warlock_SilenceFlame@1.1",
  "skill_md_storm": "SFX_Warlock_Storm",
  "skill_md_boundary": "SFX_Warlock_BoundaryBreak",
  "skill_md_yinyang": "SFX_Warlock_OrbYinyang",
@@ -540,9 +540,9 @@ export const YEON_SOUNDS = {
  "skill_dk_hwahon": "SFX_Common_Fire_Whoosh_1",
  "skill_dk_simpan": "SFX_Dokkaebi_3rd_Judgment@0.85",
  "skill_dk_jangseung": "SFX_Dokkaebi_5th_Weight_Attack@0.85",
- "skill_mk_magung": "SFX_Archer_RainArrow",
+ "skill_mk_magung": "SFX_Fighter_5th_2@1.08",
  "skill_mk_yeonok": "SFX_Fighter_5th_3",
- "skill_mk_tugwi": "SFX_Archer_WhipShot@0.85",
+ "skill_mk_tugwi": "SFX_Fighter_4th_02@0.95",
  "skill_l_dimension": "SFX_Lancer_4th_03_3",
  "skill_l_erosion": "SFX_Lancer_F_06",
  "skill_l_cheongryong": "SFX_Lancer_F_03@0.85",
@@ -550,9 +550,9 @@ export const YEON_SOUNDS = {
  "skill_cl_cheonsin": "SFX_Celestial_4th_ThunderDragon",
  "skill_cl_sunbo": "SFX_Celestial_5th_TigerMaw_Alt",
  "skill_cl_haeil": "SFX_Common_Water_Whoosh_2@0.85",
- "skill_md_crossq": "SFX_Warlock_CrossBeam@1.15",
- "skill_md_frenzyshot": "SFX_Warlock_ExFrenzy",
- "skill_md_gongjeon": "SFX_Warlock_Storm",
+ "skill_md_crossq": "SFX_Warlock_CrossBeam@1.3",
+ "skill_md_frenzyshot": "SFX_Warlock_ExFrenzy@1.15",
+ "skill_md_gongjeon": "SFX_Warlock_Frenetic@0.9",
  "skill_rp_bisa": "SFX_Reaper_6th_DeadlySlash",
  "skill_rp_hwangcheon": "SFX_Reaper_3rd_InfernoBlaze",
  "skill_rp_phantom": "SFX_Reaper_Flash@1.15",
@@ -718,9 +718,9 @@ export const YEON_TICKS = {
   dk_hwahon: ["SFX_Archer_FlameArrow", "SFX_Common_Explosion_1"],
   dk_simpan: ["SFX_Dokkaebi_5th_Weight_Attack@0.8", "SFX_Common_Explosion_2@0.85"],
   dk_jangseung: ["SFX_Dokkaebi_4th_Supernatural_Cast@0.9", "SFX_Dokkaebi_5th_Weight_Attack@0.95"],
-  // 격투가 ← 흑화랑의 활 기술: 화살이 박히는 소리
-  mk_magung: ["SFX_Archer_BloodStrikeR5_Hit@1.1", "SFX_Archer_BreakAir@1.1"],
-  mk_tugwi: ["SFX_Archer_BloodStrikeR5_Hit@0.9", "fx_skill_deathfist"]
+  // 격투가 9차 권기 기술 (직업 검수 2026-12-18: 활 소리였던 것을 권각 타격음으로)
+  mk_magung: ["fx_skill_deathfist@1.15", "SFX_Fight_BodyCheck@1.2"],
+  mk_tugwi: ["SFX_Fight_BodyCheck@0.9", "fx_skill_deathfist"]
  }
 };
 for (const id of ["dk_wisp1", "dk_wisp2", "dk_wisp3", "dk_wispexp", "dk_firebat", "dk_gwihwa"]) YEON_TICKS.skill[id] = YEON_TICKS.skill.dk_wisp;
