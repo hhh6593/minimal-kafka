@@ -9290,6 +9290,12 @@ function recommendIds(cls, sit = 'hunt') {
   for (const f of sup) top(open.filter(id => f(SKILLS[id]))).slice(0, 1).forEach(add);
   for (const id of atk) add(id);
   add('c_heal');
+  // 빈 칸 없이 (2026-12-18: 낭인 차사는 기술 줄이 겹쳐 11칸만 찼다): 남은 칸은 아직 안 넣은 기술로, 치는 것 먼저
+  if (ids.length < MAX_SKILLS) {
+    const rest = top(open.filter(id => !ids.includes(id)));
+    for (const id of rest) if ((SKILLS[id].dmg || 0) > 0 || (SKILLS[id].hit || 0) > 0) add(id);
+    for (const id of rest) add(id);
+  }
   return ids;
 }
 /** 기술의 값 (자동 추천과 임시 칸). 실측표(worth.js SKILL_WORTH: 같은 레벨 32, 8단, 같은 장비로 몬스터 떼 24와 허수아비 보스에 20초씩
@@ -24288,13 +24294,14 @@ function sideOf(c) { return (progress && progress.side && progress.side[c]) || '
 // leave: 정파·사파에서 낭인으로 떠나는 값 (전, 공적은 그대로 두었다가 같은 편에 다시 들면 돌려받고, 다른 편에 들면 전향처럼 절반과 남은 전).
 // byCls: 직업마다 다른 보상 (2026-12-17 사용자 "밸런스패치도 진행해"). 하나의 값(피해 +35%)이면 전사는 보스에서 정사의 1.5배,
 // 도적은 절반이었다. 그래서 직업마다 낭인이 정파와 사파의 가운데쯤 오도록 (레벨 30, 자동 추천 배치, 허수아비 떼와 보스 초당 피해).
+// 2026-12-18: 정파·사파 파생 기술을 모두 다시 짠 뒤 다시 맞춤 (중앙값 5회, 낭인 떼·보스가 그 직업 정사 평균의 0.9~1.1쯤).
 // dmg 주는 피해, cd 기술 시계 (+cd 배), hp 체력, boss 우두머리·정예에게 더(덜) 주는 피해. 없는 값은 위의 바탕 값.
 const LONE = { name: '낭인', color: '#3e5a6e', dmg: 0.35, cd: 0.15, hp: 0.1, boss: 0, leave: 10000,
   feel: '어느 편에도 매이지 않은 떠돌이 무인. 직업 기술을 고르게 닦는다',
   byCls: {
-    warrior: { dmg: 0.25, boss: 0.15 }, rogue: { dmg: 0.4, boss: 0.55 }, mage: { dmg: 0.3, boss: 0.5 }, poet: { dmg: 0.15, boss: 0.33 },
-    archer: { dmg: 0.6 }, lancer: { dmg: 1.25, cd: 0.3, boss: -0.36 }, monk: { dmg: 0.65 }, magus: { dmg: 0.35, boss: -0.08 },
-    celestial: { dmg: 0.05, boss: 0.65 }, dokkaebi: { dmg: 0.45 }, reaper: { dmg: 0.8, cd: 0.3, boss: -0.12 },
+    warrior: { dmg: 0.4, boss: 0.08 }, rogue: { dmg: 0.25, boss: 0.75 }, mage: { dmg: 0.2, boss: 0.63 }, poet: { dmg: 0.35, boss: 0.38 },
+    archer: { dmg: 0.6 }, lancer: { dmg: 1.0, cd: 0.3, boss: -0.25 }, monk: { dmg: 0.65, boss: 0.25 }, magus: { dmg: 0.35, boss: -0.08 },
+    celestial: { dmg: 0.2, boss: 0.42 }, dokkaebi: { dmg: 0.28, boss: 0.15 }, reaper: { dmg: 0.8, cd: 0.3, boss: -0.2 },
   } };
 /** 그 직업 낭인의 보상 (LONE.byCls[c], 없는 값은 LONE의 바탕 값). */
 function loneK(c) {
