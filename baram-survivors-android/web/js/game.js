@@ -20742,8 +20742,10 @@ function updateWalkers(dt) {
       if (w.talk <= 0 && townSaying < 2) {
         const ls = w.def.lines, gp = TOWN_GOSSIP_OF[T.town] || TOWN_GOSSIP, gossip = !w.critter && Math.random() < 0.3, r = Math.random();
         // (대사 은행: a rumour from the bank most times, a passer-by of a class its own mutter half the time; the town's own lines else)
-        w.say = gossip ? (r < 0.7 ? Ln.line('town.gossip', w) : gp[Math.floor(r * 10) % gp.length])
-          : w.cls && (r < 0.5 || !ls.length) ? Ln.line('town.idle', w) : ls[Math.floor(Math.random() * ls.length)];
+        // (마을 소식 2026-12-18: 소문의 반쯤은 주인공이 실제로 해낸 일 (townNewsPick), 국내성 사람 이름은 그 마을 사람으로 (townLine))
+        const nw = gossip && !w.critter && r < 0.5 ? townNewsPick() : null;
+        w.say = nw ? townLine('news.' + nw.k, w, nw.c) : gossip ? (r < 0.7 ? townLine('town.gossip', w) : gp[Math.floor(r * 10) % gp.length])
+          : w.cls && (r < 0.5 || !ls.length) ? townLine('town.idle', w) : ls[Math.floor(Math.random() * ls.length)];
         w.sayT = 0;
         w.talk = 9 + Math.random() * 12;
         townSaying++;
@@ -20870,7 +20872,7 @@ const lifeRnd = a => a[Math.floor(Math.random() * a.length)];
 Ln.initLines({ name: aiName });
 const LIFE_WARES = ['ware.potion', 'ware.food', 'ware.arrow', 'ware.charm', 'ware.cloth', 'ware.ore'];
 const LIFE_TOPICS = Ln.PAIR_TOPICS;
-const lifeLine = (cat, who, ctx) => Ln.line(cat, who, ctx);
+const lifeLine = (cat, who, ctx) => townLine(cat, who, ctx); // (마을마다 그 마을 사람 이름으로: townLocal)
 /** A topic not among the last few talked of in the town. */
 function lifeTopic() {
   const L = T.life, ok = LIFE_TOPICS.filter(k => !L.topics.includes(k)), k = lifeRnd(ok.length ? ok : LIFE_TOPICS);
@@ -20879,9 +20881,10 @@ function lifeTopic() {
   return k;
 }
 /** The steps of an exchange: i says the first half of a pair of the topic, j answers. */
-function lifePair(sc, topic, i, j, out) {
-  const p = Ln.pair(topic, sc.actors[i], sc.actors[j]);
+function lifePair(sc, topic, i, j, out, ctx = null) {
+  const p = Ln.pair(topic, sc.actors[i], sc.actors[j], ctx);
   if (!p) return out;
+  p[0] = townLocal(p[0]); p[1] = townLocal(p[1]);
   out.push([i, 'say', p[0]]);
   if (p[1]) out.push([j, 'say', p[1]]);
   return out;
@@ -21099,7 +21102,9 @@ const LIFE_SCENES = {
     lifeEnter(sc, a, 0); lifeEnter(sc, b, 1);
     sc.react = true;
     // two exchanges of one topic (the second the other way round, now and then a second topic), then one of them goes
-    const topic = lifeTopic(), talk = lifePair(sc, topic, 0, 1, []);
+    // (마을 소식: 둘이 주인공이 해낸 일을 주고받기도 한다. 주인공이 곁에 있으면 그쪽을 본다)
+    const nw = Math.random() < 0.5 ? townNewsPick() : null;
+    const topic = lifeTopic(), talk = nw && Ln.has('npair.' + nw.k) ? lifePair(sc, 'npair.' + nw.k, 0, 1, [], nw.c) : lifePair(sc, topic, 0, 1, []);
     const flip = Math.random() < 0.5;
     if (Math.random() < 0.75) lifePair(sc, Math.random() < 0.7 ? topic : lifeTopic(), flip ? 1 : 0, flip ? 0 : 1, talk);
     const last = talk.length && talk[talk.length - 1][0] === 0 ? 1 : 0;
@@ -21587,6 +21592,70 @@ window.__lifeStart = k => { if (!T || !T.life) return false; const L = T.life; L
 import { leagueTier, LEAGUE_TIERS } from './league.js';
 const FAME_TIERS = [['현경', 69500], ['화경', 56000], ['초절정', 43000], ['절정', 34500], ['일류', 27000], ['이류', 19500], ['삼류', 0]]; // (정파 무림의 경지, war.js AI_TIERS)
 const FAME_GOLD = new Set(['gold', 'seal', 'tiger', 'myth', 'sasin', 'flame', 'blood']);
+
+// ---- 마을 소식 (2026-12-18 게임성 검토 "마을": 마을 사람의 소문이 아무 레이드, 아무 이름이었다. 주인공이 레이드를 처음 깨고
+// 돌아와도 마을은 몰랐다). 마을에 들어올 때마다 지난번 마을에서 본 기록(progress.townSeen)과 지금을 견주어, 그 사이에 주인공이
+// 해낸 일을 소식(progress.townNews)으로 둔다: 깬 레이드(처음이면 따로), 정복한 사냥터, 대항전과 쟁의 승패(리그 기록), 콜로세움 우승,
+// 무한장 최고 연승, 정사 선택이나 낭인, 승급, 더 빠른 신발. 소식 하나는 몇 번(uses) 이야깃거리가 되고 하루 반이 지나면 잊힌다.
+// 지나가는 사람의 소문(news.*), 둘이 주고받는 말(npair.*), 주인공을 보고 하는 말(react.news.*), 가게 사람의 인사(folk.news.*)가
+// 이것을 읽는다 (lines_news.js). 처음 한 번은 기록만 하고 소식은 없다 (옛 저장의 모든 업적이 한꺼번에 소식이 되지 않게).
+const TOWN_NEWS = { keep: 6, uses: 6, ttl: 36 * 3600e3 };
+function townNewsScan(cls) {
+  const P = progress, seen = P.townSeen;
+  const lg = (P.league && P.league.log) || [], colo = (((P.muhan || {}).colo || {}).champs || []).filter(c => c.me).length;
+  const snap = { raids: { ...(P.raids || {}) }, cleared: Object.keys(P.cleared || {}), lt: (lg[0] && lg[0].t) || 0, colo, mh: (P.muhan || {}).best || 0,
+    side: { ...(P.side || {}) }, lone: { ...(P.lone || {}) }, promo: { ...((seen && seen.promo) || {}), [cls.id]: promoOf(cls.id) }, boot: bootsPct(P) };
+  P.townSeen = snap;
+  if (!seen) return;
+  const add = townNewsAdd;
+  // (오래된 것부터 넣어 가장 큰 일이 맨 앞에: 승급·정사 < 사냥터 < 대항전 < 레이드 < 콜로세움)
+  if (snap.boot > (seen.boot || 0)) { const b = BOOT[bootsState(P).worn]; if (b) add('boots', { item: b.name }); }
+  if ((seen.promo || {})[cls.id] !== undefined && snap.promo[cls.id] > seen.promo[cls.id]) add('promo', { n: snap.promo[cls.id] });
+  const sd = snap.side[cls.id];
+  if (sd && SIDES[sd] && sd !== (seen.side || {})[cls.id]) add('side', { side: SIDES[sd].name });
+  else if (!sd && snap.lone[cls.id] && !(seen.lone || {})[cls.id]) add('lone', {});
+  const was = new Set(seen.cleared || []), fresh = snap.cleared.filter(id => !was.has(id)).map(id => STAGES.find(s => s.id === id)).filter(s => s && !s.hidden && !s.raid);
+  if (fresh.length) add('stage', { map: fresh[fresh.length - 1].name });
+  if (snap.mh > (seen.mh || 0) && snap.mh >= 5) add('muhan', { n: snap.mh });
+  const wars = lg.filter(e => (e.t || 0) > (seen.lt || 0));
+  if (wars.length && wars[0].what) add(wars[0].won ? 'warWin' : 'warLose', { war: wars[0].what });
+  let rFirst = null, rAgain = null;
+  for (const r of RAIDS) {
+    const a = (seen.raids || {})[r.id] || 0, b = snap.raids[r.id] || 0;
+    if (b > a) { if (!a) rFirst = r; else rAgain = r; }
+  }
+  if (rAgain) add('raid', { raid: rAgain.name });
+  if (rFirst) add('raidFirst', { raid: rFirst.name });
+  if (snap.colo > (seen.colo || 0)) add('colo', {});
+}
+/** A piece of news for the town (an older one of the same kind is replaced). */
+function townNewsAdd(k, c) {
+  const now = Date.now(), news = (progress.townNews || []).filter(n => now - n.at < TOWN_NEWS.ttl && n.n > 0 && n.k !== k);
+  news.unshift({ k, c, at: now, n: TOWN_NEWS.uses });
+  progress.townNews = news.slice(0, TOWN_NEWS.keep);
+}
+/** The freshest piece of news still worth telling (take: it is told once more). */
+function townNewsPick(take = true) {
+  const now = Date.now(), ns = (progress.townNews || []).filter(n => n.n > 0 && now - n.at < TOWN_NEWS.ttl);
+  if (!ns.length) return null;
+  const n = Math.random() < 0.6 ? ns[0] : ns[Math.floor(Math.random() * ns.length)];
+  if (take) n.n--;
+  return n;
+}
+// 마을마다 가게 사람 이름이 다르다: 국내성 사람 이름이 박힌 혼잣말이 부여성, 한지 마을에서 나오면 그 마을 사람으로, 국내성에만 있는
+// 영웅의 석상 앞 모임은 그 마을 어귀로 바꾼다 (부여성 장터에서 「석상 앞에 사람 많다」가 나왔다).
+const TOWN_LOCAL = {
+  gungnae: [[/예쁜이/g, '이쁜이']],
+  buyeo: [[/털보( 영감)?/g, '떡쇠 영감'], [/떼보/g, '뭉치'], [/왈숙 (언니|이모)/g, '연실이'], [/이쁜이/g, '예쁜이'], [/(영웅의 |광장 )?석상/g, '장터 어귀'], [/국내성(?=에 온| 최저가| 맞죠)/g, '부여성']],
+  hanji: [[/털보( 영감)?/g, '천금장인'], [/떼보네 갑옷점/g, '무르지야네 가게'], [/떼보/g, '무르지야'], [/왈숙 (언니|이모)/g, '연실이'], [/(영웅의 |광장 )?석상/g, '마을 어귀'], [/국내성(?=에 온| 최저가| 맞죠)/g, '한지 마을']],
+};
+function townLocal(s) {
+  if (!s || !T || !TOWN_LOCAL[T.town]) return s;
+  for (const [a, b] of TOWN_LOCAL[T.town]) s = s.replace(a, b);
+  return s;
+}
+const townLine = (cat, who, ctx) => townLocal(Ln.line(cat, who, ctx));
+
 let fameAt = 0, fame = null;
 function heroFame() {
   const now = performance.now();
@@ -21624,7 +21693,18 @@ function heroFame() {
   return fame;
 }
 // the situations the town's own people (persona 'npc') speak in: those with townsfolk rows, and the plain greeting
-const REACT_NPC = new Set(['react.gear', 'react.gearLow', 'react.cos', 'react.titleTop', 'react.awe', 'react.newbie', 'react.raid', 'town.greet']);
+const REACT_NPC = new Set(['react.gear', 'react.gearLow', 'react.cos', 'react.titleTop', 'react.awe', 'react.newbie', 'react.raid', 'town.greet',
+  // (마을 검토 2026-12-18: 정사, 마을 소식, 신발, 콜로세움도 마을 사람 말투로)
+  'react.side.jung', 'react.side.sa', 'react.side.jungAway', 'react.side.saAway', 'react.side.lone', 'react.boots', 'react.colo',
+  ...['raidFirst', 'raid', 'stage', 'warWin', 'warLose', 'colo', 'muhan', 'side', 'lone', 'promo', 'boots', 'duelWin', 'duelLose'].map(k => 'react.news.' + k)]);
+// 정사의 본진 마을: 국내성은 무림맹, 부여성은 사도련 (남의 본진 마을에서는 눈길이 다르다)
+const TOWN_SIDE_HOME = { gungnae: 'jung', buyeo: 'sa' };
+/** The hero's 정사 for the town's words: side key, its name, the hero's rank there (and the next, with the 공적 still wanting). */
+function heroSideCtx(cls) {
+  const k = sideOf(cls.id), S = SIDES[k], rk = S ? sideRank(cls.id) : null;
+  return { k, lone: !k && loneOf(cls.id), side: S ? S.name : undefined, rank: rk ? rk.name : undefined,
+    next: rk && rk.next ? rk.next[0] : undefined, left: rk && rk.next ? Math.max(0, rk.next[1] - rk.m) : undefined, top: !!rk && !rk.next };
+}
 /** The situations open to `a` now, weighted: [weight, situation, slots]. */
 function heroReactChoices(a) {
   const F = heroFame(), out = [], npc = a.pz === 'npc';
@@ -21652,6 +21732,19 @@ function heroReactChoices(a) {
   if (F.leagueI >= 3) add(3, 'react.league', { tier: F.leagueName });
   if (F.guild && F.lastWon !== null && !RIVAL_GUILDS.includes(a.guild)) add(2, F.lastWon ? 'react.warWin' : 'react.warLose');
   if ((T.idleT || 0) > 7) add(6, 'react.idle');
+  // (마을 검토 2026-12-18) 정사: 같은 정사의 본진 마을에선 반가움, 남의 본진 마을에선 경계와 비웃음, 낭인은 낭인대로
+  const sd = heroSideCtx(F.cls), home = TOWN_SIDE_HOME[T.town];
+  if (sd.k) {
+    const c2 = { side: sd.side, rank: sd.rank };
+    if (home && home !== sd.k) add(5, 'react.side.' + sd.k + 'Away', c2); else add(3.5, 'react.side.' + sd.k, c2);
+  } else if (sd.lone) add(3.5, 'react.side.lone');
+  // 마을 소식: 지난번 마을에 다녀간 뒤 해낸 일
+  const nw = townNewsPick(false);
+  if (nw) add(5, 'react.news.' + nw.k, nw.c);
+  const bt = bootsState(progress).worn, bp = bt ? BOOT[bt].pct : 0;
+  if (bp >= 23) add(2, 'react.boots', { item: BOOT[bt].name }); else if (!bp && !F.newbie && F.cleared >= 6) add(1.5, 'react.bootsNone');
+  const reign = ((progress.muhan || {}).colo || {}).reign;
+  if (reign && reign.me && reign.cls === F.cls.id) add(4, 'react.colo');
   add(2, Ln.has('react.hcls.' + F.cls.id) ? 'react.hcls.' + F.cls.id : 'react.hcls');
   add(1.5, 'react.party');
   add(1, 'react.help');
@@ -21668,7 +21761,11 @@ function heroReactLine(a) {
   for (const c of ch) if ((r -= c[3]) < 0) { pick = c; break; }
   used[pick[1]] = (used[pick[1]] || 0) + 1;
   T.reactLast = pick[1];
-  return lifeLine(pick[1], a, pick[2]) || lifeLine('town.greet', a);
+  // (마을 검토: 처음 온 이에게 「오늘 대항전 나가시오?」는 어색하다. 아직 대항전, 레이드를 모르는 이에게 그 말이면 한 번 다시 고른다)
+  const raw = () => townLine(pick[1], a, pick[2]) || townLine('town.greet', a);
+  let t = raw();
+  if (!progress.war && /대항전|레이드|공대|쟁/.test(t) && !/^react\.(raid|news|league|war)/.test(pick[1])) t = raw();
+  return t;
 }
 window.__heroFame = () => (T ? heroFame() : null);
 window.__heroReact = (o = {}) => { if (!T) return null; const a = lifeActor('hero', o); return { line: heroReactLine(a), cat: T.reactLast, choices: heroReactChoices(a).map(c => c[1] + ':' + c[0]) }; };
@@ -21859,6 +21956,63 @@ function clerkLine() {
   const n = claimable();
   return n ? `의뢰 ${n}개를 해냈구려! 보상을 받아 가시오.` : lifeRnd(['나라에서 내린 의뢰가 있소. 해내면 칭호를 내리리다.', '오늘의 의뢰는 날마다 바뀌오. 알림판을 보시오.', '칭호를 바꾸려거든 내게 말하시오.']);
 }
+// 가게 사람의 인사 (2026-12-18 게임성 검토 "마을": 대장장이, 주모, 길잡이 …가 몇 달이 지나도 같은 한 마디였다). 다가가면 주인공의 형편을
+// 보고 말한다: 대장장이는 목검이면 재료 얘기를, 최종 무기면 감탄을, 신발이 처지면 신발 얘기를. 길잡이는 아직 정복 못 한 다음 사냥터를
+// 짚어 주고, 맹주와 련주는 같은 편이면 계급과 다음 자리까지 남은 공적을, 남의 편이면 날 선 말을, 낭인이면 낭인에게 하는 말을.
+// 성문 병사는 그 마을이 제 본진인지 남의 본진인지 보고. 마을 소식이 있으면 그것부터 아는 체한다. 원래 한 마디도 섞여 나온다.
+function folkLine(n) {
+  if (!T || !n || !n.id) return null;
+  const F = heroFame(), cls = T.cls, sd = heroSideCtx(cls), id = n.id;
+  const ctx = { item: F.item || undefined, class: cls.name, side: sd.side, rank: sd.rank, next: sd.next, left: sd.left, n: SIDE_AT, cos: F.cos || undefined };
+  const ch = [], add = (w, k, more) => { if (k === '' || Ln.has(k)) ch.push([w, k, more]); };
+  let nw = null;
+  if (id === 'side_jung' || id === 'side_sa') {
+    const hall = id === 'side_jung' ? 'jung' : 'sa';
+    const rel = sd.k === hall ? (sd.top ? 'top' : 'mine') : sd.k ? 'foe' : sd.lone ? 'lone' : promoOf(cls.id) >= SIDE_AT ? 'due' : 'none';
+    add(6, `folk.${id}.${rel}`);
+    add(2, ''); // (맹주·련주의 원래 말)
+  } else if (id.startsWith('grd')) {
+    const home = TOWN_SIDE_HOME[T.town];
+    if (!home || (!sd.k && !sd.lone) || Math.random() < 0.5) return null;
+    add(1, sd.k === home ? 'guard.home' : sd.k ? 'guard.foe' : 'guard.lone');
+  } else {
+    const bp = bootsPct(progress);
+    if (id === 'smith') {
+      if (F.newbie || F.itemLow) add(5, 'folk.smith.newbie');
+      if (F.wgrade === 'final' || F.wgrade === 'myeongpum' || F.wgrade === 'dragon') add(4, 'folk.smith.top');
+      if (F.cleared >= 8 && bp < 10) add(4, 'folk.smith.boots');
+      if (F.item) add(2, 'folk.smith.any');
+    } else if (id === 'merchant') {
+      if (F.newbie) add(4, 'folk.merchant.newbie'); else add(2, 'folk.merchant.any');
+    } else if (id === 'inn') {
+      if (progress.rested) add(5, 'folk.inn.rested');
+      add(2, 'folk.inn.any');
+    } else if (id === 'guide') {
+      // (다음 목표가 짚는 사냥터를: 승급 땅, 권장이 맞는 깊은 땅, 이번 주의 땅. 모두 정복했으면 그 말을)
+      let g = null;
+      try { g = nextGoal(cls, true); } catch (e) { g = null; }
+      if (g && g.stage && !progress.cleared[g.stage.id]) add(8, 'folk.guide.next', { map: g.stage.name });
+      else if (STAGES.every(v => v.hidden || v.raid || progress.cleared[v.id])) add(4, 'folk.guide.done');
+    } else if (id === 'coordi') {
+      add(4, F.cos ? 'folk.coordi.cos' : 'folk.coordi.none');
+    } else if (id === 'war') {
+      const last = progress.league && progress.league.log && progress.league.log[0];
+      if (!progress.war) add(4, 'folk.war.none'); else if (last && last.what) add(4, last.won ? 'folk.war.win' : 'folk.war.lose', { war: last.what });
+    } else return null;
+    nw = townNewsPick(false);
+    if (nw) add(4, 'folk.news.' + nw.k, nw.c);
+    add(3, '');
+  }
+  let sum = 0;
+  for (const c of ch) sum += c[0];
+  let r = Math.random() * sum, pick = ch[ch.length - 1];
+  for (const c of ch) if ((r -= c[0]) < 0) { pick = c; break; }
+  if (!pick || !pick[1]) return null;
+  if (pick[1].startsWith('folk.news.') && nw) nw.n--; // (told)
+  return Ln.line(pick[1], { ...n, pz: 'npc' }, pick[2] ? { ...ctx, ...pick[2] } : ctx) || null;
+}
+window.__folkSay = id => { const n = T && townFolkAll().find(x => x.id === id || x.label === id); return n ? folkLine(n) : undefined; }; // test
+window.__townNews = () => progress.townNews || []; // test
 /** A word with one of the stall folk: what each stands for (TOWN_TALK). */
 function townChat(n) {
   const L = Math.random();
@@ -22035,6 +22189,7 @@ function enterTown(cls, town, at) {
   // 길잡이's list of grounds, the 대항전 board, the raid list, the class list) with no run between, the hero stands where it left,
   // by the one it talked to, and the town's people go on where they were. A run (startRun) ends it: after one, the 남문.
   const was = T && T.stay && T.cls === cls && T.town === town && M.ui.ytown && M.ui.ytown.areas[T.area] && T.area !== 'arena' ? T : null;
+  if (!was) { try { townNewsScan(cls); } catch (e) { console.warn('town news', e); } } // (마을 소식: 지난번 마을 뒤로 해낸 일)
   // Out of a run: its effect sheets are let go (the next run loads its own), and its pictures
   // (the ground, its monsters, the war's field and fighters); the town's own are loaded.
   fxRunPin.clear(); // (리팩토링 점검: 레이드 보스의 고정 이펙트가 마을·수련장에서도 남아 메모리 예산을 먹었음)
@@ -22347,6 +22502,13 @@ function updateTown(dt) {
     if (near) $('#talk').textContent = near.id === 'board' || (near.id === 'clerk' && !townDef() && M.ui.ytown) ? '알림판 보기' : near.id === 'mhsstone' || near.id === 'gh_board' ? `${near.label} 보기` : `${near.label}에게 말 걸기`; // (비석에게 말 걸기는 어색: 보기)
     if (near && near.lines) { near.k = (near.k + 1) % near.lines.length; near.line = near.id.startsWith('grd') && Math.random() < 0.6 ? Ln.line('guard.idle', near) : near.lines[near.k]; }
     if (near && near.id === 'clerk' && townDef()) near.line = clerkLine();
+    // (가게 사람의 인사: 형편을 보고. 아니면 그 사람의 원래 말)
+    if (near && near.id !== 'clerk') {
+      if (near.line0 === undefined && !near.lines) near.line0 = near.line;
+      let fl = null;
+      try { fl = folkLine(near); } catch (e) { fl = null; }
+      if (fl) near.line = fl; else if (near.line0 !== undefined) near.line = near.line0;
+    }
   }
   if (T.mark && T.mark.area === T.area && hypot(T.mark.x - T.x, T.mark.y - T.y) < 70) T.mark = null; // (there)
 }
@@ -23515,6 +23677,7 @@ function muhanBack(cls, town, how, run) {
   sparBack = null;
   if (sb && run && run.spar) {
     enterTown(cls, sb.town, { area: sb.area, x: sb.x, y: sb.y, fdy: 1 });
+    if (T && (run.duel === 'win' || run.duel === 'lose')) townNewsAdd(run.duel === 'win' ? 'duelWin' : 'duelLose', { foe: sb.name }); // (구경꾼이 퍼뜨린다)
     if (T) say(run.duel === 'win' ? `1:1 결투에서 ${sb.name}님을 이겼습니다.` : run.duel === 'lose' ? `1:1 결투에서 ${sb.name}님에게 졌습니다.` : `${sb.name}님과의 1:1 결투를 그만두었습니다.`, run.duel === 'win' ? 'party' : 'sys');
     return;
   }
