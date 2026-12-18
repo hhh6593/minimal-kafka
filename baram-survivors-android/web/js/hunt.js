@@ -3213,6 +3213,39 @@ function mmDots(G, p, R) {
   return D;
 }
 
+/** The minimap's back: the ground's own picture small, its closed tiles a shade darker. */
+function mmBackPaint(g, s, R) {
+  const m = R.map;
+  let ok = true;
+  if (m.base) {
+    for (const pc of arenaPieces(R.id, m)) {
+      const im = A.images[pc.path];
+      if (!im || !im.width) { ok = false; continue; }
+      pieceDraw(g, im, pc, s);
+    }
+  } else ok = arenaPaint(g, R, 0, 0, m.w, m.h, path => A.images[path], s);
+  if (A.mmShadeClosed) A.mmShadeClosed(g, R.walk, m.cols, m.rows, A.TILE * s, 0.4); // (6차 성능: 한 장으로)
+  else {
+    g.fillStyle = 'rgba(0,0,0,0.4)';
+    const ts = A.TILE * s;
+    for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) if (!R.walk[y * m.cols + x]) g.fillRect(x * ts, y * ts, ts + 0.5, ts + 0.5);
+  }
+  return ok;
+}
+/** (사냥터 진입 끊김 2차 2026-12-18) The minimap's back painted in the entry's wait (game.js goHunt), its pieces in: it was the
+ *  first frame's largest single piece (×4: 50~70 ms of a 270~620 ms frame). The ground as arenaStart lays it out; not a ground
+ *  with a gate (심연: its key carries the gate's state, set as the run starts). */
+function mmWarm(stage) {
+  const M = A.M(), id = stage.arena || stage.id, map = M.yhunt && M.yhunt[id];
+  if (!map || map.gate || A.settings().arena === false || (window.__dbgHunt && window.__dbgHunt.noarena)) return;
+  let walk = new Uint8Array(map.cols * map.rows);
+  map.walk.forEach((row, y) => { for (let x = 0; x < map.cols; x++) walk[y * map.cols + x] = row[x] === '.' ? 1 : 0; });
+  const mir = arenaMirror(map, walk);
+  if (mir.x || mir.y) walk = mir.walk;
+  const vm = mir.x || mir.y ? { ...map, cols: mir.cols, rows: mir.rows, w: mir.cols * A.TILE, h: mir.rows * A.TILE } : map;
+  const R = { id, map: vm, src: map, mir, walk };
+  A.mmBackOf(`hunt:${id}:0`, vm.w, vm.h, (g, s) => mmBackPaint(g, s, R));
+}
 // The walled ground's minimap (사용자 2026-11-28: 지형이 생긴 사냥터에 접었다 펼 수 있는 미니맵, 목표 위치와 연동). At the top right,
 // as 연's own (its pickup list stands under it): the ground's own picture small, the closed ground a shade darker, the
 // objective (goalSpot: a gold diamond, throbbing — the same place the edge arrow points to), the boss (violet), the
@@ -3234,23 +3267,7 @@ function minimap(ctx, cv) {
   // (the key carries the gate's state: the back is painted again when the 심연 gate opens, its tiles no longer drawn as wall)
   const gk = R.gate ? (R.gate.open ? 2 : 1) : 0;
   if (R.mmKeyG !== gk || !R.mmKey) { R.mmKeyG = gk; R.mmKey = `hunt:${R.id}:${gk}`; }
-  const bg = A.mmBackOf(R.mmKey, m.w, m.h, (g, s) => {
-    let ok = true;
-    if (m.base) {
-      for (const pc of arenaPieces(R.id, m)) {
-        const im = A.images[pc.path];
-        if (!im || !im.width) { ok = false; continue; }
-        pieceDraw(g, im, pc, s);
-      }
-    } else ok = arenaPaint(g, R, 0, 0, m.w, m.h, path => A.images[path], s);
-    if (A.mmShadeClosed) A.mmShadeClosed(g, R.walk, m.cols, m.rows, A.TILE * s, 0.4); // (6차 성능: 한 장으로)
-    else {
-      g.fillStyle = 'rgba(0,0,0,0.4)';
-      const ts = A.TILE * s;
-      for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) if (!R.walk[y * m.cols + x]) g.fillRect(x * ts, y * ts, ts + 0.5, ts + 0.5);
-    }
-    return ok;
-  });
+  const bg = A.mmBackOf(R.mmKey, m.w, m.h, (g, s) => mmBackPaint(g, s, R));
   const TL = A.TILE, X = tx => T.X((tx + 0.5) * TL), Y = ty => T.Y((ty + 0.5) * TL);
   const dot = (px, py, col, s, diamond, g = ctx) => {
     g.fillStyle = '#000';
@@ -4072,6 +4089,7 @@ export function initHunt(api) {
     world, reachAdd, cdK, tryExecute, react, elemOf, dash, cancel, chainPower, hurtTaken, grade, trainTried, firstPicks, slamFell, SLAM, FORM,
     TERR, terrShare, campIdle, rewardK, comboGap, radar, camps, holdRing, wanted, cardTag, cardPlus,
     bossPatternsOf: id => BOSS_PATTERNS[id] || null, // (game.js BOSS_SIGNATURE: a hunting boss's own blow for its signature)
+    mmWarm, // (사냥터 진입 끊김 2차: game.js goHunt)
     arenaAt: (G, id) => arenaStart(G, id), // (심연 개편: 레이드 '피의 제단'이 그 땅의 걷는 칸 위에서)
     /** The walled ground's pieces (game.js runPics): decoded with the run's other pictures, before it starts. */
     arenaPaths(id) {
