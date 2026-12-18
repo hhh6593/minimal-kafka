@@ -2083,6 +2083,13 @@ function freeNear(W, x, y, team) {
   return snap(W, x, y);
 }
 
+/** 1:1의 카메라 가로 몫: 상대 쪽으로 반(두 사람의 가운데), 서서히. 상대가 화면 반 너비보다 멀면 0으로. */
+function duelCamX(G, VW) {
+  const W = G.war, p = G.player, f = W.bodies.find(b => b.team === 1 && !b.dead);
+  const dx = f && !W.duel.res && W.duel.readyT !== undefined ? f.x - p.x : 0, want = Math.abs(dx) < VW * 0.5 ? clamp(dx * 0.5, -VW * 0.25, VW * 0.25) : 0;
+  W.duelCam = (W.duelCam || 0) + (want - (W.duelCam || 0)) * 0.08;
+  return Math.round(W.duelCam);
+}
 function heroTo(x, y) {
   const G = A.G(), p = G.player, W = G.war;
   const [nx, ny] = freeNear(W, x, y, 0);
@@ -2268,6 +2275,8 @@ export const War = {
     if (window.__warCam) { cx = Math.round(window.__warCam[0] - VW / 2); cy = Math.round(window.__warCam[1] - VH / 2); }
     // 「쟁」 월드 보스: lifted while it is on screen, its head clear of the boss's bar (wbLift)
     else if (G.war.jaeng && G.war.wbBd) cy += wbLift(G, G.war, cx, cy, VW, VH);
+    // (1:1: 두 사람 사이를 비춤, 격투 게임처럼. 멀어지면 영웅 쪽으로 돌아오고, 영웅에서 화면 너비 1/4 넘게는 벗어나지 않게)
+    else if (G.war.duel) cx += duelCamX(G, VW);
     // 대항전 가이드: on the step's spot of the field.
     const gc = G.war.guideCam;
     if (gc && guideOpen()) { cx = Math.round(gc[0] - VW / 2); cy = Math.round(gc[1] - VH / 2); }
@@ -16987,10 +16996,12 @@ const DOJO_SEATS = crowdSeats([16, 12], [[1, 4.5, 8.4, 17], [24.6, 4.5, 32, 17],
 const COURT_SEATS = crowdSeats([14, 11], [[1, 8.2, 5.4, 15.6], [23.6, 8.2, 28, 15.6], [6.6, 6.7, 12.6, 7.3], [15.6, 6.7, 22.6, 7.3], [6.6, 16.2, 12.6, 16.8], [15.6, 16.2, 22.6, 16.8],
   [12.4, 16.6, 16.4, 20.4], [3, 6.6, 5.4, 8], [23.6, 6.6, 26, 8], [3, 16, 5.4, 17], [23.6, 16, 26, 17]], [[5.8, 7.6, 23.2, 15.8]], [[14, 7], [14, 6]]);
 const ARENAS = {
-  muhan_mid: { map: 'muhan_mid', name: '중앙무한장', out: MUHAN.out, enter: MUHAN.enter, mid: MUHAN.mid, seats: MUHAN_SEATS, inAt: MUHAN_IN, heroAt: [10, 8], foeAt: [10, 11] },
+  // (1:1의 두 자리 heroAt·foeAt, 2026-12-18 사용자 "1대1 대결 시 상대가 맵 중앙에서 시작하는 게 이상해": 상대가 한가운데(mid), 나는 왼쪽 위
+  //  비껴 선 자리였다. 격투 게임처럼 mid를 사이에 두고 같은 줄 좌우 대칭, 넓은 곳은 여섯 칸(활·술사의 사거리 다섯 밖), 좁은 비무대는 네 칸)
+  muhan_mid: { map: 'muhan_mid', name: '중앙무한장', out: MUHAN.out, enter: MUHAN.enter, mid: MUHAN.mid, seats: MUHAN_SEATS, inAt: MUHAN_IN, heroAt: [7, 11], foeAt: [13, 11] },
   bimu: { map: 'bimu', name: '비무대', ref: [6, 3], out: [6, 2], enter: [4, 6], mid: [6, 6], seats: BIMU_SEATS, inAt: [[6, 6]], heroAt: [4, 6], foeAt: [8, 6], noDoor: true },
-  dojo: { map: 'dojo', name: '문파 도장', ref: [16, 8], out: [16, 7], enter: [12, 12], mid: [16, 12], seats: DOJO_SEATS, inAt: [[16, 12]], heroAt: [12, 12], foeAt: [16, 12], noDoor: true },
-  court: { map: 'court', name: '대연무장', ref: [14, 7], out: [14, 6], enter: [10, 11], mid: [14, 11], seats: COURT_SEATS, inAt: [[14, 11]], heroAt: [10, 11], foeAt: [14, 11], noDoor: true },
+  dojo: { map: 'dojo', name: '문파 도장', ref: [16, 8], out: [16, 7], enter: [13, 12], mid: [16, 12], seats: DOJO_SEATS, inAt: [[16, 12]], heroAt: [13, 12], foeAt: [19, 12], noDoor: true },
+  court: { map: 'court', name: '대연무장', ref: [14, 7], out: [14, 6], enter: [11, 11], mid: [14, 11], seats: COURT_SEATS, inAt: [[14, 11]], heroAt: [11, 11], foeAt: [17, 11], noDoor: true },
 };
 let MA = ARENAS.muhan_mid; // (the room now: startMuhan)
 const MUHAN_CHEER = {
@@ -17106,7 +17117,8 @@ function muhanSetup() {
   W.hero.squad = { id: 0, team: 0, members: [W.hero], order: null, leader: null, target: null };
   heroTo(...MA.enter);
   for (let t = 1; t < ids.length; t++) {
-    const sq = { id: t, team: t, name: '', members: [], leader: null, order: { kind: 'hold', x: MA.mid[0], y: MA.mid[1], face: [0, 0] }, target: null, said: -9, focusT: 0 };
+    // (1:1: 지킬 자리는 상대 제 자리 foeAt. mid였을 때 종 전에 mid로 걸어가려다 붙잡혀(MhsDuel.tick) 제 칸을 스스로 막고 서 있었음)
+    const ho = duel ? MA.foeAt : MA.mid, sq = { id: t, team: t, name: '', members: [], leader: null, order: { kind: 'hold', x: ho[0], y: ho[1], face: [0, 0] }, target: null, said: -9, focusT: 0 };
     W.squads.push(sq);
     W.teams[t].squads.push(sq);
     muhanFighter(W, t, sq, duel ? MA.foeAt : MUHAN_IN[(t * 2) % MUHAN_IN.length]);
