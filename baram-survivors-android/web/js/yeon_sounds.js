@@ -593,7 +593,28 @@ export const YEON_SOUNDS = {
  "skill_x_heupseong": "SFX_Celestial_BloodRobbery@0.9",
  "skill_x_hyeolma": "SFX_Warlock_BoundaryBreak@0.9",
  "skill_x_geumgang": "SFX_Warrior_Impregnability",
- "skill_x_cheonma": "SFX_Warlock_ExFrenzy"
+ "skill_x_cheonma": "SFX_Warlock_ExFrenzy",
+ // 격 (gyeok.js GYEOK_EL, 2026-12-18 격 검수): 모든 격이 같은 치명타 소리(crit)였던 것을 계열마다 제 소리로 — 그림의 결과 같게.
+ // 다른 기술과 같은 클립은 빠르기를 달리해 격으로 들리게 (기술음 규칙: 날카로움 감쇠, 1.6초에 잦아듦, 횟수 상한).
+ "skill_gy_fire": "SFX_Archer_FlameArrow@0.9",
+ "skill_gy_jujak": "SFX_Celestial_5th_CrowFire@1.08",
+ "skill_gy_thunder": "SFX_Dokkaebi_3rd_WispElectricShock@1.1",
+ "skill_gy_poison": "SFX_Warlock_Decay@1.1",
+ "skill_gy_wind": "SFX_Dokkaebi_2nd_WhirlWind@1.15",
+ "skill_gy_wood": "SFX_Celestial_Snake@0.9",
+ "skill_gy_ice": "SFX_Common_Ice_Break_L_2@1.08",
+ "skill_gy_impact": "SFX_Common_WhitePalm_Hit@0.9",
+ "skill_gy_soul": "SFX_Reaper_3rd_SoulBuff_Hit",
+ "skill_gy_hell": "SFX_Reaper_4th_HellGate@1.15",
+ "skill_gy_blade": "sfx_bat_critical@0.92",
+ "skill_gy_blood": "SFX_Archer_BloodStrikeR5_Hit",
+ "skill_gy_curse": "SFX_Warlock_OrbYinyang@1.1",
+ "skill_gy_light": "SFX_Warlock_OrbLight@0.95",
+ "skill_gy_cheong": "SFX_Celestial_4th_ThunderDragon@1.05",
+ "skill_gy_baekho": "SFX_Celestial_5th_TigerMaw_Alt@1.05",
+ "skill_gy_hyeonmu": "SFX_Celestial_CompleteDefense_Hit@0.9",
+ "skill_gy_yong": "SFX_Celestial_4th_DragonClaw_Alt@0.95",
+ "skill_gy_gun": "SFX_Archer_ChainBlast_Shot@1.2"
 };
 
 // 연's music for the moments the old soundtrack has nothing for.

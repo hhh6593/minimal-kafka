@@ -7,7 +7,7 @@ import {
   utilWords, ROLE_NAMES, ROLE_GATE, MON_ROLE_ID, MON_ROLE_NAME, MON_STYLE_ID, MON_STYLE_NAME,
 } from './data.js';
 import { Audio } from './audio.js';
-import { GYEOK, STATUS, gyeokText, gyeokFor, dragonGyeok, baekGyeok, BAEK_STAR, bulmyeolGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK, ABYSS_TINT as GY_ABYSS_TINT, GYEOK_SIZE, GYEOK_SIZE_MAX } from './gyeok.js';
+import { GYEOK, STATUS, gyeokText, gyeokFor, dragonGyeok, baekGyeok, BAEK_STAR, bulmyeolGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK, ABYSS_TINT as GY_ABYSS_TINT, GYEOK_SIZE, GYEOK_SIZE_MAX, GYEOK_CD_K, PLAIN_GYEOK_K, gyeokEl } from './gyeok.js';
 import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS, YEON_TICKS } from './yeon_sounds.js';
 import { initWar, aiName, aiNameR, AI_TIER_INFO } from './war.js';
 import { AI_SPREAD, aiCeil, spreadCp, spreadU } from './aispread.js'; // AI 전투력 분포의 한 곳 (마을 사람, 무한장 명단)
@@ -3477,8 +3477,7 @@ function gyeokBase() {
   return 6 + 1.2 * G.player.lvl;
 }
 
-// 격 cooldowns are 연's, a little shorter (×0.6) for a hunt of minutes.
-const GYEOK_CD_K = 0.6;
+// (격 cooldowns ×GYEOK_CD_K and a plain blow's chance ×PLAIN_GYEOK_K: gyeok.js, where the equipment line says them)
 
 /** 콜라보 숨은 무기의 전용 기술 (egg.js EGG_SIG): the shape from the hero toward the struck, its pictures along it, and every
  *  foe inside struck (보이는 것 = 맞는 것). line: len tiles ahead, w wide; cone: r tiles, ±60°; ring: r round the hero; target: r round the struck. */
@@ -3876,6 +3875,7 @@ function gearTick(dt) {
   }
 }
 
+const GY_BIG_GAP = 4;
 function fireGyeok(g, t) {
   const p = G.player, base = gyeokBase(), m = g.mech || null, lv = g.lv || 0;
   // 끌어모음 (귀문진상·귀문진산): the foes round the struck dragged a tile toward it first, so the blow finds them.
@@ -3885,7 +3885,13 @@ function fireGyeok(g, t) {
   const fxId = M.fx[g.fx] ? g.fx : g.fxAlt && M.fx[g.fxAlt] ? g.fxAlt : null;
   const fxK = (g.area ? 0.9 : 0.7) * (g.fxK || 1) * (fxId === g.fx ? 1 : g.altK || 1);
   // 격 크기 공통 (GYEOK_SIZE): the 격's own picture — or, sizeOn 'self', the one over the wearer — its tier's tiles
-  const size = gyeokSize(g);
+  // (자주 나는 격: 재사용이 GY_BIG_GAP초 밑인 전설·최종 격(용무기 제구·제십·불멸·백은 1.8초)이 늘 큰 그림이면 화면을 덮었다 — 큰 그림은
+  //  GY_BIG_GAP초에 한 번, 그 사이엔 맞는 범위만큼(한 몸 1.4칸, 3x3은 3.3칸): 2026-12-18 격 검수. 피해·확률은 그대로)
+  const quick = g.tier && g.tier !== 'normal' && g.draw !== 'cr' && (g.cd || 0) * GYEOK_CD_K < GY_BIG_GAP;
+  const big = (G.gyBigAt || (G.gyBigAt = {}));
+  const small = quick && G.t - (big[g.id] ?? -99) < GY_BIG_GAP;
+  if (quick && !small) big[g.id] = G.t;
+  const size = small ? gyeokSize({ ...g, tier: 'normal', sizeK: 1 }) : gyeokSize(g);
   if (fxId && fxBudget('gyeok', 3)) {
     // On the wearer (현무 standing over the one it guards, 주작 over the one it strengthens).
     const self = M.fx[g.fxSelf] ? g.fxSelf : g.selfAlt && M.fx[g.selfAlt] ? g.selfAlt : null;
@@ -3958,7 +3964,10 @@ function fireGyeok(g, t) {
   G.gyeokShown = { name: g.name, t: G.t };
   floatText(p.x, p.y - 78, g.name, '#ffd27a', true);
   (G.gyeokCount = G.gyeokCount || {})[g.id] = (G.gyeokCount[g.id] || 0) + 1;
-  audio.play('crit');
+  // (계열마다 제 소리: gyeok.js gyeokEl → yeon_sounds.js skill_gy_*; 없는 빌드는 예전의 치명타 소리)
+  const snd = 'skill_gy_' + gyeokEl(g.id);
+  if (audio.fileOf && audio.fileOf(snd)) audio.play(snd, 'gy');
+  else audio.play('crit');
 }
 
 // ---------------------------------------------------------------- 격's ways (gyeok.js mech)
@@ -5356,7 +5365,8 @@ function wornGyeok(cls, g) {
   for (const k of EQ_KINDS) {
     const sp = pieceSp(cls, g[k + 'Sp']);
     if (!sp) continue;
-    if (sp.gyeok && GYEOK[sp.gyeok]) lines.push(gyeokText(sp.gyeok, cls.id));
+    // (무기의 격은 무기 순위만큼 자란 그대로: 범위·연쇄·장판 시간 — tierGyeok)
+    if (sp.gyeok && GYEOK[sp.gyeok]) lines.push(gyeokText(k === 'weapon' ? tierGyeok({ ...gyeokFor(sp.gyeok, cls.id) }, weaponEff(cls, g)) : sp.gyeok, cls.id));
     if (sp.ward) lines.push(`${STATUS[sp.ward].name} 막기: ${STATUS[sp.ward].name}에 걸리지 않는다`);
     if (sp.proc && !lines.some(l => l.startsWith(PROCS[sp.proc].name + ':'))) lines.push(`${PROCS[sp.proc].name}: ${PROCS[sp.proc].text}`);
   }
@@ -5373,7 +5383,7 @@ function wornGyeok(cls, g) {
   if (wp.res) lines.push(`<b>${wp.res.name}</b>: ${wp.res.text}`);
   if (!g.weaponSp && g.weapon === dragonTier(cls)) {
     const step = starOf(cls, `weapon:${g.weapon}`), dg = dragonGyeok(cls.id, step);
-    lines.push(`${dg.name}: 타격 시 ${Math.round(dg.chance * 100)}%, 고정 피해${dg.st ? ', 저주' : ''}${dg.cdCut ? `, 핵심 기술 재사용 -${dg.cdCut * 100}%` : ''}`);
+    lines.push(gyeokText(dg));
     const ss = (progress.dragonSinsu || {})[cls.id];
     if (ss && SINSU[ss] && step >= 10) lines.push(gyeokText(SINSU[ss].gyeok));
   }
@@ -5823,7 +5833,7 @@ function openPiecePop(kind, t, spId = null) {
     // 격: the rule and what it does
     const gys = [];
     if (sp && sp.gyeok && GYEOK[sp.gyeok]) gys.push(gyeokText(sp.gyeok, cls.id));
-    if (dragon) { const dg = dragonGyeok(cls.id, st); gys.push(`${dg.name}: 타격 시 ${Math.round(dg.chance * 100)}%, 고정 피해${dg.st ? ', 저주' : ''}${dg.cdCut ? `, 핵심 기술 재사용 -${dg.cdCut * 100}%` : ''}`); }
+    if (dragon) gys.push(gyeokText(dragonGyeok(cls.id, st)));
     if (gys.length) L.push(`<div class="gy"><b>격</b>: ${gys.join('<br>')}</div>`);
     else L.push('<div class="none">격 없음</div>');
     // 용무기 백 (2026-12-06): 5성까지 강화, ★5는 흰빛 제십 외형
@@ -7787,7 +7797,7 @@ function forgeRun(ent, raw) {
 function gyeokLine(g) {
   const id = Object.keys(GYEOK).find(k => GYEOK[k] === g);
   if (id) return gyeokText(id);
-  return `${g.name}: 타격 시 ${Math.round(g.chance * 100)}%, 고정 피해${g.st ? ', 저주' : ''}${g.cdCut ? `, 핵심 기술 재사용 -${g.cdCut * 100}%` : ''}`;
+  return gyeokText(g);
 }
 $('#forge-close').onclick = () => { forgeEnd(); forgeOptAsk = false; $('#forge').hidden = true; if (!$('#equip').hidden) buildEquip(); else if (T && !G) syncTownGoal(); };
 $('#equip-cards').onclick = () => openCards();
@@ -15056,8 +15066,12 @@ function castNow(skill, st) {
         const tx = e.tx, ty = e.ty, fl = shoot(e);
         const [sf, sflip] = dirFx(fxid, skill.id, tx - p.tx, ty - p.ty);
         // (화질, 사용자 2026-11-28 전수조사: 주술사의 저주·마비·중독·절망처럼 작은 그림이 넓은 칸에 맞춰 뭉개지던 것 — STRIKE_MAX_UP)
-        const so = { delay: i * 0.12 + fl, flip: sflip, maxUp: STRIKE_MAX_UP };
-        const life = sr && def.shape !== 'plus' ? fxAtSquare(sf, sr * 2 + 1, tx * TILE + TILE / 2, ty * TILE + TILE - 30, so, 'st') : fxOnArea(sr ? fxFit(sf, sr * 2 + 1, 'st') : fxFitFall(sf, ONE_TILES, 'st'), e, { ...so, tile: !!sr }), at = def.hitAt || 0.3;
+        const so = { delay: i * 0.12 + fl, flip: sflip, maxUp: STRIKE_MAX_UP, ...(def.fxAlpha ? { alpha: def.fxAlpha } : {}) };
+        // (fitTiles: 가운데 그림을 그만큼만 — 묵마십자수리검의 연기가 십자 다섯 칸 네모를 다 덮어 수리검 별빛과 몬스터를 가렸다, 2026-12-18.
+        //  십자의 네 끝에는 armFx: 맞는 칸이 십자로 보이게)
+        const fitN = def.fitTiles || sr * 2 + 1;
+        const life = sr && def.shape !== 'plus' ? fxAtSquare(sf, fitN, tx * TILE + TILE / 2, ty * TILE + TILE - 30, so, 'st') : fxOnArea(sr ? fxFit(sf, fitN, 'st') : fxFitFall(sf, ONE_TILES, 'st'), e, { ...so, tile: !!sr }), at = def.hitAt || 0.3;
+        if (def.armFx && def.shape === 'plus' && M.fx[def.armFx]) for (const [ax, ay] of DIRS) fxAt(fxTiles(def.armFx, 1.1, 'arm'), (tx + ax * sr) * TILE + TILE / 2, (ty + ay * sr) * TILE + TILE - 30, { delay: i * 0.12 + fl + life * at * 0.6 });
         const inArea = () => (def.shape === 'plus' ? onTiles(plusTiles(tx, ty, sr)) : sr ? around(tx, ty, sr) : onTiles([[tx, ty]]));
         for (const [dt, k] of beatsUnder(life * (1 - at)).slice(1)) later(i * 0.12 + fl + life * at + dt, () => { for (const o of inArea()) smite(o, st.dmg * k); });
         const k0 = beatsUnder(life * (1 - at))[0][1];
@@ -16045,11 +16059,13 @@ function fxTiles(id, tiles, tag = 't') {
  *  blob. Grown more than FX_UPMAX, it is laid as a grid of n × n copies each at most FX_UPMAX (drawFx, f.tile), so the area
  *  seen is still the area struck and its pixels stay the original's. (at most FX_TILE_MAX a side: 25 blits) */
 const FX_UPMAX = 1.5, FX_TILE_MAX = 5;
+// (부드러운 빛 둥근 판: 크게 늘려도 뭉개지지 않으니 여러 장 깔지 않음 — 아미 불광보조의 연꽃 빛 sx_glow가 2x2 넷으로 깔려 화면에 원이 여럿 떴다)
+const FX_SOFT = new Set(['sx_glow']);
 function fxGrow(f, id, m) {
   const base = { ...f, src: f.src || id };
   // (a pillar or a beam — far taller or wider than the other way — is one thing, not a field: grown whole)
   const u = fxUnion(id), uw = u ? u.x1 - u.x0 : f.w, uh = (u ? u.y1 - u.y0 : f.h) * (f.ky || 1);
-  if (m <= FX_UPMAX || f.noTile || uh > uw * 1.8 || uw > uh * 1.8 || f.tile) return { ...base, k: (f.k || 1) * m };
+  if (m <= FX_UPMAX || f.noTile || FX_SOFT.has(f.src || id) || uh > uw * 1.8 || uw > uh * 1.8 || f.tile) return { ...base, k: (f.k || 1) * m };
   const n = Math.min(FX_TILE_MAX, Math.ceil(m / FX_UPMAX));
   return { ...base, k: (f.k || 1) * m / n, tile: n };
 }
@@ -16226,7 +16242,7 @@ function fxSquare(id, tiles, tag = 'q') {
   const k = (want / uw) * Math.min(1, uw / (uh * ky));
   const key = `${id}#${tag}s${Math.round(want)}`;
   // (도트 지킴, fxGrow: grown past FX_UPMAX, laid as copies)
-  const n = k > FX_UPMAX && !f.tile && !f.noTile ? Math.min(FX_TILE_MAX, Math.ceil(k / FX_UPMAX)) : 1;
+  const n = k > FX_UPMAX && !f.tile && !f.noTile && !FX_SOFT.has(f.src || id) ? Math.min(FX_TILE_MAX, Math.ceil(k / FX_UPMAX)) : 1;
   if (!M.fx[key]) M.fx[key] = { ...f, src: f.src || id, k: k / n, ky: (f.ky || 1) * ky, ...(n > 1 ? { tile: n } : {}) };
   return key;
 }
@@ -16897,9 +16913,12 @@ const SECT_KINDS = {
       tx * TILE + TILE / 2, ty * TILE + TILE - 30, life, { alpha: 0.5 });
     G.buffs.shield = Math.max(G.buffs.shield || 0, G.t + (def.shieldT || 3));
     if (def.fx2) addFx(def.fx2, 0, -26, { follow: true, self: true });
+    // (불광은 치는 빛: 연꽃만 피어 버프처럼 보이던 것 — 1초마다 맞는 몬스터 셋까지 금빛 낙뢰(fxHit, 몸 크기), 2026-12-18)
     for (let k = 1; k <= Math.round(life / 0.5); k++) later(k * 0.5, () => {
       if (G !== run || G.dead) return;
-      for (const e of around(tx, ty, R)) smite(e, st.dmg * 0.22);
+      const hs = around(tx, ty, R);
+      for (const e of hs) smite(e, st.dmg * 0.22);
+      if (def.fxHit && M.fx[def.fxHit] && k % 2 === 1) for (const e of hs.slice(0, 3)) fxOnArea(fxFitFall(def.fxHit, ONE_TILES, 'bgh'), e, { alpha: 0.9 });
       if (Math.abs(p.tx - tx) <= R && Math.abs(p.ty - ty) <= R) heal(p.maxHp * (def.heal || 0.015), false, true);
     });
   },
@@ -18862,8 +18881,9 @@ const TIER_KINDS = {
       pool.forEach((t, j) => {
         // (the arrow's head starts at the hero, the spikes trailing it; it goes until its far end is on the foe)
         const ux = t.x - p.x, uy = t.y - p.y, d = hypot(ux, uy) || 1;
-        const go = Math.max(0, d - len);
-        G.fxs.push({ id: def.fx, x: p.x, y: p.y - 24, t: def.shotT0 || 0, life: 0.2, scale: bsc, rot: Math.atan2(-uy, -ux), anchor: 'bottom', alpha, must: true,
+        // (가까운 몬스터: 갈 길이 0이라 혜성이 영웅 몸에서 0.2초 깜빡이고 말았다 — 어디서 맞든 1.2칸은 날아오게, 영웅 뒤에서 출발. 끝자리는 그대로, 2026-12-18)
+        const go0 = Math.max(0, d - len), back = Math.max(0, TILE * 1.2 - go0), go = go0 + back;
+        G.fxs.push({ id: def.fx, x: p.x - (ux / d) * back, y: p.y - 24 - (uy / d) * back, t: def.shotT0 || 0, life: 0.24, scale: bsc, rot: Math.atan2(-uy, -ux), anchor: 'bottom', alpha, must: true,
           mv: [(ux / d) * go, (uy / d) * go, 0.16], fadeOut: 0.06 });
         later(0.12 + j * 0.02, () => {
           if (G !== run || !tkFoe(t)) return;
@@ -19245,7 +19265,7 @@ function tierDef(id) {
  * (weapon, stats, crits) and looses 격 at half the spells' chance (G.plainHit).
  */
 const PLAIN_K = 0.25;
-const PLAIN_GYEOK_K = 0.5;
+
 const PLAIN = {
   warrior: { reach: 2, cd: 0.8 },
   rogue: { reach: 2, cd: 0.7 },
@@ -35572,6 +35592,9 @@ window.__fx = (id, x, y, o) => addFx(id, x, y, o || {});
 window.__fireWorn = (i = 0, e) => fireGyeok(G.player.gyeoks[i], e || G.enemies.find(x => x.kind === 'boss') || G.enemies[0]); // test: a worn 격 as it is grown (GYEOK_TIER)
 window.__fireGyeok = (id, e) => fireGyeok({ id, ...GYEOK[id] }, e || G.enemies[0]); // test: a 격 goesoff
 window.__gy = id => GYEOK[id]; // test: a 격's entry
+// test (격 검수): a 격 at a size tier (normal/legend/final), the class's own (불멸·백·'dragon:N' 용X제N격)
+window.__fireGyT = (id, tier, e) => { const m = /^dragon:(\d+)$/.exec(id), own = m ? dragonGyeok(G.cls.id, +m[1]) : gyeokFor(id, G.cls.id);
+  return fireGyeok({ id: m ? 'dragon' : id, ...own, tier: tier || 'normal' }, e || G.enemies[0]); };
 // For trying the abyss loot out: a unique (by name, else any) dropped beside the hero.
 window.__abyssDrop = u => {
   progress.abyssLoot = progress.abyssLoot || {};

@@ -23,6 +23,12 @@ export const ABYSS_GY_TINT = 'grayscale(1) sepia(1) saturate(9) hue-rotate(-42de
 // 검흰빛 (심낫류 군주·구겸의 청룡): 색을 빼고 대비를 세워 검은 몸·흰 빛만 — 구겸은 더 짙게.
 export const JUDGE_BW = 'grayscale(1) contrast(1.8) brightness(0.95)';
 export const JUDGE_BW_DEEP = 'grayscale(1) contrast(2.6) brightness(0.8)';
+// 격 검수 (2026-12-18): 같은 그림을 다른 결의 격이 나눠 쓰던 것을 결의 색으로 가름.
+const GY_STUN = 'grayscale(1) sepia(1) saturate(4) hue-rotate(-8deg) brightness(1.3)'; // 기절: 금빛 충격파 (연 g_mountain, 천부연은 푸른 그대로)
+const GY_PARA = 'grayscale(0.4) sepia(1) saturate(5) hue-rotate(8deg) brightness(1.25)'; // 마비: 노란 전기 (연 g_astra, 뇌령은 푸른 흰빛 그대로)
+const GY_HONMA = 'hue-rotate(52deg) saturate(1.5) brightness(0.85)'; // 혼마: 귀문진산의 푸른 넋불을 검보랏빛 저주로
+const GY_WOOD = 'hue-rotate(-75deg) saturate(1.4)'; // 기령: 푸른 잎 반짝임을 속박 장판과 같은 풀빛으로
+const GY_METAL = 'grayscale(1) brightness(1.35) contrast(1.15)'; // 백호(서방 금): 금빛 발톱을 흰 쇳빛으로
 export const AKMA_GY_TINT = 'grayscale(1) sepia(1) saturate(9) hue-rotate(-46deg) brightness(0.56) contrast(1.7)';
 
 // 격 크기 공통 (사용자 2026-11-28): a 격's own picture is drawn by the tier of the piece that carries it, from this one
@@ -42,7 +48,7 @@ export const STATUS = {
   burn: { name: '화상', icon: null, color: '#ff8a2a', text: '초당 피해' },
   stun: { name: '기절', icon: 'icon_stun', text: '행동 불가' },
   para: { name: '마비', icon: 'icon_paralysis', text: '행동 불가' },
-  freeze: { name: '빙결', icon: 'icon_freezen', text: '이동 불가' },
+  freeze: { name: '빙결', icon: 'icon_freezen', text: '얼어붙어 행동 불가' },
   curse: { name: '저주', icon: 'debuff_gumiho_01', text: '받는 피해 증가' },
   despair: { name: '절망', icon: 'debuff_dead_1', text: '주는 피해 감소' },
   silence: { name: '침묵', icon: 'icon_silence', text: '기술 봉인' },
@@ -59,7 +65,7 @@ export const GYEOK = {
   noeryeong: { name: '뇌령의 분노', on: 'hit', chance: 0.15, cd: 20, dmg: 3, fx: 'g_astra', mech: { chain: { n: 2, fall: 0.6 } } },
   jiryeong: { name: '지령의 분노', on: 'hit', chance: 0.15, cd: 20, dmg: 3, fx: 'g_sola', st: ['poison', 5, 1], mech: { first: 0.6, zone: { r: 1, sec: 3, k: 0.07, slow: true, st: ['poison', 2, 1], color: 'poison' } } },
   turyeong: { name: '투령의 분노', on: 'hit', chance: 0.15, cd: 20, dmg: 3, fx: 'g_wind', mech: { line: { len: 5, k: 0.5, push: true } } },
-  giryeong: { name: '기령의 분노', on: 'hit', chance: 0.15, cd: 20, dmg: 3, fx: 'g_forest', mech: { first: 0.7, zone: { r: 1, sec: 3, k: 0.05, slow: true, color: 'wood' } } },
+  giryeong: { name: '기령의 분노', on: 'hit', chance: 0.15, cd: 20, dmg: 3, fx: 'g_forest', tint: GY_WOOD, mech: { first: 0.7, zone: { r: 1, sec: 3, k: 0.05, slow: true, color: 'wood' } } },
   bingryeong: { name: '빙령의 분노', on: 'hit', chance: 0.15, cd: 20, dmg: 3, fx: 'g_island_lancer', st: ['freeze', 1.5], mech: { first: 0.6, zone: { r: 1, sec: 3, k: 0.07, slow: true, color: 'ice' } } },
   cheonbuyeon: { name: '천부연 격', on: 'hit', chance: 0.15, cd: 5, dmg: 1.5, fx: 'g_mountain', mech: { first: 0.65, det: { delay: 0.5, r: 1, k: 0.35 } } },
   gwimunsan: { name: '귀문진산격', on: 'hit', chance: 0.15, cd: 20, dmg: 3.5, fx: 'g_jinsan', mech: { first: 0.6, pull: { r: 3, max: 8 }, det: { delay: 0.8, r: 1, k: 0.4, st: ['stun', 0.5] } } },
@@ -69,7 +75,8 @@ export const GYEOK = {
   // 상태이상 격 (연 Buff 5015-5025, 8000-8070).
   hwaryun: { name: '화륜옥쇄 격', on: 'hit', chance: 0.15, cd: 20, dmg: 5, area: 1, fx: 'g_china', st: ['para', 1.5], mech: { first: 0.65, zone: { r: 2, sec: 3, k: 0.06, slow: true, st: ['burn', 2, 1], color: 'fire' } } },
   saseong: { name: '사성격', on: 'hit', chance: 0.1, cd: 25, dmg: 2.5, fx: 'g_grade4', st: ['bleed', 5, 1], mech: { first: 0.55, det: { delay: 1, r: 1, k: 0.45, bleedK: 0.05 } } },
-  hwasin: { name: '화신축융 격', on: 'hit', chance: 0.2, cd: 20, dmg: 4, area: 1, fx: 'g_god_of_fire', st: ['stun', 1.5], mech: { push: true } },
+  // (화신축융: 불의 신인데 기절만 걸던 것 — 화상 3초를 더하고 피해 4 → 3.6, 2026-12-18 격 검수)
+  hwasin: { name: '화신축융 격', on: 'hit', chance: 0.2, cd: 20, dmg: 3.6, area: 1, fx: 'g_god_of_fire', st: ['stun', 1.5], st2: ['burn', 3, 1], mech: { push: true } },
   ilwol: { name: '일월남매 격', on: 'hit', chance: 0.2, cd: 20, dmg: 3.5, area: 1, fx: 'g_sunmoon', st: ['curse', 5], mech: { first: 0.6, det: { delay: 1.2, r: 2, k: 0.3, cursed: true } } },
   gwimunsang: { name: '귀문진상격', on: 'hit', chance: 0.2, cd: 20, dmg: 3.5, area: 1, fx: 'g_grab_ghost', st: ['despair', 6], mech: { pull: { r: 3, max: 8 } } },
   cheonja: { name: '천자의분노 격', on: 'hit', chance: 0.2, cd: 20, dmg: 3.5, area: 1, fx: 'g_anger_son', self: ['pierce', 5, 0.2], mech: { rally: { k: 0.12, sec: 5 } } },
@@ -101,10 +108,11 @@ export const GYEOK = {
   jeoju: { name: '저주격', on: 'hit', chance: 0.15, cd: 12, dmg: 1.5, fx: 'g_curse_zod', st: ['curse', 6] },
   jungdok: { name: '중독격', on: 'hit', chance: 0.2, cd: 8, dmg: 1, fx: 'g_poison_green', st: ['poison', 6, 1] },
   maengdok: { name: '맹독격', on: 'hit', chance: 0.2, cd: 10, dmg: 1.5, fx: 'g_poison_purple', st: ['venom', 6, 1] },
-  mabi: { name: '마비격', on: 'hit', chance: 0.12, cd: 14, dmg: 1.5, fx: 'g_china', st: ['para', 1.5] },
-  gijeol: { name: '기절격', on: 'hit', chance: 0.12, cd: 14, dmg: 2, fx: 'g_god_of_fire', st: ['stun', 1.2] },
+  // (마비격·기절격: 화륜옥쇄의 불 고리·화신축융의 불기둥을 빌려 쓰던 것 → 노란 전기, 금빛 충격파)
+  mabi: { name: '마비격', on: 'hit', chance: 0.12, cd: 14, dmg: 1.5, fx: 'g_astra', tint: GY_PARA, st: ['para', 1.5] },
+  gijeol: { name: '기절격', on: 'hit', chance: 0.12, cd: 14, dmg: 2, fx: 'g_mountain', tint: GY_STUN, st: ['stun', 1.2] },
   jeolmang: { name: '절망격', on: 'hit', chance: 0.15, cd: 14, dmg: 1.5, fx: 'g_grab_ghost', st: ['despair', 6] },
-  honma: { name: '혼마격', on: 'hit', chance: 0.15, cd: 14, dmg: 2, fx: 'g_jinsan', st: ['curse', 5], st2: ['slow', 3] },
+  honma: { name: '혼마격', on: 'hit', chance: 0.15, cd: 14, dmg: 2, fx: 'g_jinsan', tint: GY_HONMA, st: ['curse', 5], st2: ['slow', 3] },
   hwasang: { name: '화상격', on: 'hit', chance: 0.18, cd: 10, dmg: 1.5, fx: 'g_flame', st: ['burn', 5, 1] },
   binggyeol: { name: '빙결격', on: 'hit', chance: 0.12, cd: 12, dmg: 1.5, fx: 'g_freeze_hit', st: ['freeze', 2] },
   heupyeol: { name: '흡혈격', on: 'hit', chance: 0.25, cd: 4, dmg: 1.5, fx: 'g_nura_bleed', drain: 0.6 },
@@ -113,9 +121,10 @@ export const GYEOK = {
 
   // 사신수 (연 5007-5014, and 진'청룡신검's 청린수폭).
   jujakbul: { name: '주작의 불꽃', on: 'hit', chance: 0.12, cd: 8, dmg: 2, fx: 'g_sinsu_jujak', fx2: 'g_sinsu_jujak_fire', fxK: 1.6, sizeK: 0.4, /* (64px: no larger) */ st: ['mark', 8, 0.3], st2: ['burn', 4, 1] },
-  cheongsinsok: { name: '청룡의 신속', on: 'hit', chance: 0.12, cd: 10, dmg: 1.5, fx: 'g_tf_chungryong', sizeK: 0.8, self: ['speed', 5, 0.35] },
+  // (청룡의 신속: 제 몸이 빨라지는 격인데 청룡 변신의 폭풍(6칸)이 맞은 적 하나 위에 섰던 것 → 폭풍은 영웅 위에(3.2칸), 맞은 적엔 청룡의 푸른 구슬)
+  cheongsinsok: { name: '청룡의 신속', on: 'hit', chance: 0.12, cd: 10, dmg: 1.5, fxSelf: 'g_tf_chungryong', selfDy: 8, sizeOn: 'self', sizeK: 0.4, fx: 'g_sinsu_cheong_orb', fxK: 1.6, self: ['speed', 5, 0.35] },
   // 백호's own: 연's 백호 신수 weapon effect (Sinsu_Weapon_Backho: the ground torn, white flames) and its claws.
-  baekmaeng: { name: '백호의 맹렬', on: 'hit', chance: 0.12, cd: 10, dmg: 4, area: 1, fx: 'g_tf_backho_claw', fxK: 0.55, sizeK: 0.6, self: ['power', 6, 0.2], mech: { strikes: { n: 3, gap: 0.2 } } }, // the 백호 strike's own claw marks only (tools/yeon_claws.py): its tiger and roaring head hid the hero
+  baekmaeng: { name: '백호의 맹렬', on: 'hit', chance: 0.12, cd: 10, dmg: 4, area: 1, fx: 'g_tf_backho_claw', tint: GY_METAL, fxK: 0.55, sizeK: 0.6, self: ['power', 6, 0.2], mech: { strikes: { n: 3, gap: 0.2 } } }, // the 백호 strike's own claw marks only (tools/yeon_claws.py): its tiger and roaring head hid the hero
   // 현무불괴갑's (불괴: struck, it does not break): the tank's 격, out of 연's 현무 effects together (no
   // summoned 신수 각인 turtle, whose white silhouette popped): 연's 현무 기술 (y_hyeonmu: blue crystals
   // rising into the 현무, before its white shatter) over the wearer, the 현무 weapon effect's crystal
@@ -127,7 +136,7 @@ export const GYEOK = {
   // lost under the hero and the crowd: 사용자 2026-11-28 "현무불괴갑 격이 안 보임")
   // The 용무기 제십's 백호·현무 각인: weaker kin of the 지존's own (its cape and armour keep 백호의 맹렬
   // and 현무의 철옹 to themselves; worn together they no longer go off twice).
-  baekgak: { name: '백호의 발톱', on: 'hit', chance: 0.12, cd: 10, dmg: 3, area: 1, fx: 'g_tf_backho_claw', fxK: 0.5, sizeK: 0.5, mech: { strikes: { n: 2, gap: 0.2 } } },
+  baekgak: { name: '백호의 발톱', on: 'hit', chance: 0.12, cd: 10, dmg: 3, area: 1, fx: 'g_tf_backho_claw', tint: GY_METAL, fxK: 0.5, sizeK: 0.5, mech: { strikes: { n: 2, gap: 0.2 } } },
   hyeongak: { name: '현무의 껍질', on: 'hurt', chance: 0.2, cd: 12, dmg: 0.5, area: 1, fxSelf: 'gy_hm_rise', selfDy: 8, sizeOn: 'self', sizeK: 0.45, fx: 'g_sw_hyunmu', self: ['ward', 4, 0.25], mech: { zone: { r: 1, sec: 3, k: 0, follow: true, slow: true, shell: true, color: 'jade' } } },
   hyeoncheorong: { name: '현무의 철옹', on: 'hurt', chance: 0.25, cd: 10, dmg: 1, area: 1, fxSelf: 'gy_hm_rise', selfDy: 8, sizeOn: 'self', sizeK: 0.6, fx: 'g_sw_hyunmu', fx2: 'gy_hm_shard', fxK: 1.5, fx2K: 1.1, st: ['stun', 2], self: ['ward', 4, 0.4], mech: { zone: { r: 2, sec: 4, k: 0, follow: true, slow: true, shell: true, allyWard: 0.25, thorns: 0.6, color: 'jade' }, taunt: 4 } },
   // 진'청룡신검's 격 (the original: 20%, a 3x3 burst of the blue dragon's water, 청린쇠약 on the struck),
@@ -275,11 +284,10 @@ for (const id of ABYSS_KIN) {
 // Armour of a boss: when struck, 20% to put its status on the attacker (and those beside).
 for (const [st, sec] of [['poison', 5], ['venom', 5], ['bleed', 5], ['burn', 5], ['stun', 1.5], ['para', 1.2], ['freeze', 2], ['curse', 6], ['despair', 6]]) {
   GYEOK['ban_' + st] = { name: `${STATUS[st].name} 반격`, on: 'hurt', chance: 0.2, cd: 6, dmg: 1, area: 1,
-    fx: GYEOK[{ poison: 'jungdok', venom: 'maengdok', bleed: 'saseong', burn: 'hwasang', stun: 'gijeol', para: 'mabi', freeze: 'binggyeol', curse: 'jeoju', despair: 'jeolmang' }[st]].fx,
+    ...(g => ({ fx: g.fx, tint: g.tint || null }))(GYEOK[{ poison: 'jungdok', venom: 'maengdok', bleed: 'saseong', burn: 'hwasang', stun: 'gijeol', para: 'mabi', freeze: 'binggyeol', curse: 'jeoju', despair: 'jeolmang' }[st]]),
     st: [st, sec, 1], mech: { push: true } }; // 반격 파동: those round the hero thrown back a tile
 }
 
-/** One line for a 격, for the equipment window. */
 /** A 격 as a class has it: the 불멸 용무기's and the 용무기 백's carry the class's 용무기 head (불멸용마격, 용마제구격'백 …);
  *  every other one is GYEOK's own. cls: a class id, or none for the head-less name. */
 export function gyeokFor(id, cls) {
@@ -287,35 +295,50 @@ export function gyeokFor(id, cls) {
   if (cls && id === 'dragon_baek') return baekGyeok(cls);
   return GYEOK[id];
 }
+// 격 cooldowns are 연's, a little shorter (×0.6) for a hunt of minutes (game.js gyeokProc); a plain blow looses a 격 at half
+// its chance (game.js PLAIN_GYEOK_K). The equipment window's line says both as they are.
+export const GYEOK_CD_K = 0.6;
+export const PLAIN_GYEOK_K = 0.5;
+const n1 = x => String(Math.round(x * 10) / 10);
+const sq = a => `${2 * a + 1}x${2 * a + 1}`;
+/** One line for a 격, every number as the game runs it: id (or the entry itself, grown as worn: game.js tierGyeok). */
 export function gyeokText(id, cls = null) {
-  const g = gyeokFor(id, cls);
+  const g = typeof id === 'object' ? id : gyeokFor(id, cls);
   if (!g) return '';
   const when = g.on === 'hurt' ? '맞을 때' : '타격 시';
+  const lv = g.lv || 0, m = g.mech;
   const bits = [];
-  if (g.dmg) bits.push(g.area ? '주변 피해' : g.targets ? `${g.targets}명 피해` : '추가 피해');
-  if (g.st) bits.push(STATUS[g.st[0]].name);
-  if (g.st2) bits.push(STATUS[g.st2[0]].name);
-  if (g.heal) bits.push(`체력과 마력 ${g.heal * 100}% 회복`);
+  const stBit = s => s && STATUS[s[0]] ? `${STATUS[s[0]].name} ${n1(s[1])}초` : null;
+  if (g.dmg) bits.push(g.area ? `주변 ${sq(g.area)} 피해` : g.targets ? `${g.targets}명 피해` : g.dragon ? '고정 피해' : '추가 피해');
+  for (const s of [g.st, g.st2]) if (stBit(s)) bits.push(stBit(s));
+  if (g.heal) bits.push(`체력과 마력 ${Math.round(g.heal * 100)}% 회복`);
   if (g.drain) bits.push('흡혈');
-  if (g.self) bits.push({ power: '공격 강화', speed: '이동 속도', pierce: '관통', ward: '받는 피해 감소' }[g.self[0]]);
-  const m = g.mech;
+  if (g.self) {
+    const [k, sec, v] = g.self;
+    bits.push(`${{ power: '공격', speed: '이동 속도', pierce: '주는 피해', ward: '받는 피해' }[k]} ${k === 'ward' ? '-' : '+'}${Math.round(v * 100)}% ${n1(sec)}초`);
+  }
   if (m) {
-    if (m.chain) bits.push(`연쇄 ${m.chain.n}회`);
-    if (m.zone) bits.push(m.zone.follow ? '보호 껍질' : { fire: '불 장판', poison: '독 늪', wood: '속박 장판', ice: '서리 장판', blood: '흡혈 웅덩이' }[m.zone.color] || '장판');
-    if (m.det) bits.push(m.det.cursed ? '지연 추가타' : '지연 폭발');
+    if (m.chain) bits.push(`연쇄 ${m.chain.n + lv}회${stBit(m.chain.st) ? `(${stBit(m.chain.st)})` : ''}`);
+    if (m.zone) {
+      const z = m.zone, sec = n1(z.sec + 0.5 * lv);
+      bits.push(z.follow ? `보호 껍질 ${sec}초` : `${{ fire: '불 장판', poison: '독 늪', wood: '속박 장판', ice: '서리 장판', blood: '흡혈 웅덩이', soul: '넋의 늪' }[z.color] || '장판'} ${sec}초`);
+      if (z.allyWard) bits.push(`껍질 안 아군 받는 피해 -${Math.round(z.allyWard * 100)}%`);
+    }
+    if (m.det) bits.push(`${m.det.cursed ? '저주받은 적에 지연 추가타' : '지연 폭발'} ${n1(m.det.delay)}초 뒤${stBit(m.det.st) ? `(${stBit(m.det.st)})` : ''}`);
     if (m.line) bits.push(m.line.beam ? '관통 광선' : '관통 돌풍');
     if (m.volley) bits.push(m.volley.focus ? '저격 두 발' : `연사 ${m.volley.n + 1}발`);
     if (m.pull) bits.push('끌어모음');
     if (m.push) bits.push('밀쳐냄');
-    if (m.exec) bits.push('처형');
-    if (m.strikes) bits.push(`${m.strikes.n}연타`);
-    if (m.rays) bits.push('빛기둥');
-    if (m.rally) bits.push('아군 공격 강화');
+    if (m.exec) bits.push(`처형(체력 ${Math.round(m.exec.hp * 100)}% 이하 잡몹)`);
+    if (m.strikes) bits.push(`${m.strikes.n}연타${m.strikes.focus ? '(한 적)' : ''}`);
+    if (m.rays) bits.push(`빛기둥 ${m.rays.n + (lv >= 3 ? 1 : 0)}개`);
+    if (m.rally) bits.push(`주변 아군 공격 +${Math.round(m.rally.k * 100)}% ${n1(m.rally.sec)}초`);
     if (m.cleanse) bits.push('상태 해제');
     if (m.taunt) bits.push('도발, 가시');
   }
   if (g.cdCut) bits.push(`핵심 기술 재사용 -${Math.round(g.cdCut * 100)}%`);
-  return `${g.name}: ${when} ${Math.round(g.chance * 100)}%${g.cd ? ` (재사용 ${g.cd}초)` : ''}, ${bits.join(', ')}`;
+  const pc = Math.round(g.chance * 100), cd = g.cd ? n1(g.cd * GYEOK_CD_K) : 0;
+  return `${g.name}: ${when} ${pc}%${g.on === 'hurt' ? '' : `(평타 ${n1(pc * PLAIN_GYEOK_K)}%)`}${cd !== 0 && cd !== '0' ? `, 재사용 ${cd}초` : ''}, ${bits.join(', ')}`;
 }
 
 // Each boss's status (research: S/gyeok/research.md §5) — what its specials carry and what its
@@ -445,8 +468,9 @@ export const DRAGON_CORE = { warrior: ['w_frenzy'], rogue: ['r_heaven'], mage: [
 export function dragonGyeok(cls, step) {
   const head = { warrior: '용마', rogue: '용천', mage: '용랑', poet: '용겸', archer: '용섬', lancer: '용무', monk: '용비', magus: '용화', celestial: '용주', dokkaebi: '용린', reaper: '용라' }[cls] || '용';
   const num = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구', '십'][step];
-  return { name: `${head}제${num}격`, on: 'hit', chance: 0.04 + 0.02 * step, cd: 3, dmg: 1 + 0.6 * step,
-    fx: step >= 7 ? 'g_pet_dragon' : 'g_hell_weapon', sizeK: step >= 7 ? 0.65 : 1, /* (102px: 제구·제십 ≈ 5칸) */ st: cls === 'mage' || cls === 'poet' ? ['curse', 4] : null,
+  return { name: `${head}제${num}격`, dragon: true, on: 'hit', chance: 0.04 + 0.02 * step, cd: 3, dmg: 1 + 0.6 * step,
+    // (제일~제육은 극'지옥격의 보랏빛 소용돌이(g_hell_weapon)를 빌려 쓰던 것 → 모든 단계가 용의 발톱(g_pet_dragon), 2026-12-18)
+    fx: 'g_pet_dragon', sizeK: step >= 7 ? 0.65 : 1, /* (102px: 제구·제십 ≈ 5칸) */ st: cls === 'mage' || cls === 'poet' ? ['curse', 4] : null,
     cdCut: step >= 10 ? 0.5 : step >= 9 ? 0.35 : 0,
     // 제칠 on, the dragon strikes the same foe again (제십 three times), the blow shared out:
     // the 용무기 is the single foe's weapon and spreads to no one.
@@ -488,3 +512,29 @@ export const SINSU = {
   baekho: { name: '백호', gyeok: 'baekgak', mat: 'sinsu_baekho' },
   hyeonmu: { name: '현무', gyeok: 'hyeongak', mat: 'sinsu_hyeonmu' },
 };
+
+// 격 계열 (2026-12-18 격 검수): 격마다 제 소리 — 그림과 같은 결(불은 불 소리, 사신수는 그 신수의 소리). game.js fireGyeok가
+// 'skill_gy_<계열>'(yeon_sounds.js)을 울림. 심연판(ab_)은 본디 격의 계열, 반격(ban_)은 그 상태이상의 계열.
+export const GYEOK_EL = {
+  yeomryeong: 'fire', hwaryun: 'fire', hwasin: 'fire', hwasang: 'fire', fs_jujak: 'jujak', jujakbul: 'jujak', jujakbisang: 'jujak',
+  noeryeong: 'thunder', nakroe: 'thunder', mabi: 'thunder', sh_eunseong: 'thunder', sh_geumseong: 'thunder', ct_cyber: 'thunder', ct_cyberh: 'thunder',
+  jiryeong: 'poison', jungdok: 'poison', maengdok: 'poison',
+  turyeong: 'wind', ct_rider: 'wind', ct_riderh: 'wind', giryeong: 'wood',
+  bingryeong: 'ice', binggyeol: 'ice', naenggi: 'ice', ct_space: 'ice', ct_spaceh: 'ice',
+  cheonbuyeon: 'impact', gijeol: 'impact', sh_hwanung6: 'impact', sh_hwanung9: 'impact', sh_hwanung6h: 'impact', sh_hwanung9h: 'impact',
+  gwimunsan: 'soul', gwimunhon: 'soul', gwimunsang: 'soul', jeolmang: 'soul', honma: 'soul', sh_jinsan: 'soul', sh_jinhon: 'soul', sh_heukwol: 'soul', sh_heukwolh: 'soul',
+  jiok: 'hell', saseong: 'blade', heupyeol: 'blood', sh_cheonyuk: 'blood', sh_cheonsa: 'blood', fs_hyeolgwi: 'blood',
+  jeoju: 'curse', ilwol: 'curse', cheonja: 'light', taechogwang: 'light', fs_hwanin: 'light', fs_haetae: 'light',
+  cheongryongcham: 'cheong', maryeongcham: 'cheong', akmasimpan: 'cheong', cheongryeon: 'cheong', cheongrin: 'cheong', cheongsinsok: 'cheong',
+  baekmaeng: 'baekho', baekgak: 'baekho', hyeongak: 'hyeonmu', hyeoncheorong: 'hyeonmu', fs_yongmi: 'yong',
+};
+const BAN_EL = { poison: 'poison', venom: 'poison', bleed: 'blade', burn: 'fire', stun: 'impact', para: 'thunder', freeze: 'ice', curse: 'curse', despair: 'soul' };
+export function gyeokEl(id) {
+  if (!id) return 'blade';
+  if (id.startsWith('ab_')) id = id.slice(3);
+  if (GYEOK_EL[id]) return GYEOK_EL[id];
+  if (id.startsWith('ban_')) return BAN_EL[id.slice(4)] || 'blade';
+  if (id.startsWith('gun_')) return 'gun';
+  if (id.startsWith('dragon')) return 'yong';
+  return 'blade';
+}

@@ -1493,7 +1493,7 @@ const REWORK = {
   r_jiok: { kind: 'orbit', fx: 'k_r_jiok', fx2: 'k_u_r_backhit', hit: 14, cd: 13, duration: 6, n: 3, k: 0.45, radius: 1, ck: 'nova', dmg: 0, falloff: 0,
     desc: '지옥의 그림자 분신 셋을 불러 6초 동안 몸 둘레를 돌며 닿는 몬스터를 베게 한다' },
   r_hidden: { fx: 'k_u_r_backhit', fxCast: 'k_r_muyoung', desc: '모습을 감춘 채 바라보는 쪽 몬스터의 등 뒤로 날아들어 네 번 벤다' },
-  r_shuriken: { fx: 'k_r_shadowstar', fxHit: 'k_r_formless', desc: '묵마의 십자 수리검이 몬스터 둘과 그 상하좌우 두 칸에서 터진다' },
+  r_shuriken: { fx: 'k_r_shadowstar', fitTiles: 3, fxAlpha: 0.6, armFx: 'k_r_formless', fxHit: 'k_r_formless', desc: '묵마의 십자 수리검이 몬스터 둘과 그 상하좌우 두 칸에서 터진다' },
   r_amsal: { fxCast: 'k_r_stealth', fxHit: 'k_u_r_backhit' },
   r_suhyo: { fxHit: 'k_r_dance' },
   r_pilgeom: { fxHit: 'k_u_r_backhit', fxAfter: 'k_r_formless' },
@@ -3827,7 +3827,7 @@ export const SECT9 = {};
     // (2026-12-18 무협지의 벽력당은 화약의 문파: 벼락 셋 → 던져 터뜨리는 벽력탄. game.js sx_byeok)
     ['m_s9_sa', 'mage', 'sa', '벽력당', '벽력탄', { kind: 'sx_byeok', ck: 'spell', dmg: 62, cd: 4, range: 7, stun: 0.4, fx: 'k_cl_boom', fx2: 'k_x_md_orbfire_shot' },
       '쓸 때마다 단이 오른다. 일단 벽력탄 한 알이 가장 강한 몬스터와 둘레 한 칸을, 이단 세 알이 몬스터가 몰린 세 곳을 날리고, 삼단 뇌화탄이 가장 몰린 곳 다섯 칸 네모를 날려 0.4초 동안 묶는다'],
-    ['p_s9_jung', 'poet', 'jung', '아미파', '불광보조', { kind: 'sx_bulgwang', ck: 'nova', dmg: 40, cd: 9, radius: 2, duration: 5, heal: 0.015, shieldT: 3, fx: 'sx_glow' },
+    ['p_s9_jung', 'poet', 'jung', '아미파', '불광보조', { kind: 'sx_bulgwang', ck: 'nova', dmg: 40, cd: 9, radius: 2, duration: 5, heal: 0.015, shieldT: 3, fx: 'sx_glow', fxHit: 'h_hit_light' },
       '발밑에 연꽃이 피어 그 위에 선 동안 체력을 채우고 둘레를 치며, 3초 동안 받는 피해가 반이 된다'],
     ['p_s9_sa', 'poet', 'sa', '성수파', '소요삼소산', { kind: 'sx_samso', ck: 'spell', dmg: 56, cd: 6, radius: 2, range: 6, fx: 'xs_pinkpillar' },
       '독가루에 맞은 몬스터는 기술이 막히고 중독되어 1초마다 웃다가, 세 번째 웃음에 쓰러진다'],
