@@ -3543,6 +3543,11 @@ export const DERIVE_TINT_CLS = {
     jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
     sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)',
   },
+  // (천인 2026-12-18: 바탕 그림이 불꽃과 번개의 금빛이라 옛 정파 금빛이 바탕과 붙고, 사파 핏빛과도 둘 다 누렇게 떴다. 전사와 같이 청백, 진홍)
+  celestial: {
+    jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
+    sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)',
+  },
 };
 const DERIVE_TIERS = [4, 6, 9], JUNG_AREA_K = 0.6;
 export const DERIVED = {}; // 파생 id → { base, side, tier }
@@ -3600,6 +3605,16 @@ export const SIDE_STYLE = {
   r_bolt_sa: { type: '독', dot: 'poison', dotSec: 4, dotK: 1.6, dmgK: 0.85, fxAfter: 'g_poison_green', afterScale: 0.6, line: '독 묻은 구슬을 가장 강한 몬스터에 박아 4초 동안 짙은 독이 돈다' },
   r_formless_sa: { type: '암살', kind: 'blink', assassin: true, range: 5, count: 1, dot: 'bleed', dotSec: 4, dmgK: 2.2, fx: 'k_u_r_backhit', fxCast: 'k_r_stealth', line: '모습을 감추고 다섯 칸 안 가장 강한 몬스터의 등 뒤로 숨어 들어 목을 긋는다. 보스가 아니면 4초 동안 피를 흘린다' },
   r_shuriken_sa: { type: '흡혈', leech: 0.12, line: '피를 빨아들이는 십자 수리검이 가장 강한 몬스터 둘과 그 상하좌우를 치고, 준 피해의 12%를 빨아들인다' },
+  // 천인 (2026-12-18 사용자 "나머지 직업도 정사 스킬 구분"): 정파 셋이 모두 떨어뜨리는 술법(strike)이고 4차 천강선풍과 6차 천장폭풍은
+  // 같은 불가살이 소용돌이라 한 기술로 보였다. 정파 천인은 하늘의 질서(결계, 수호, 천벌): 바람을 그 자리에 묶어 두고, 폭풍을 몸에 두르고,
+  // 하늘의 불기둥으로 누른다. 사파 천인은 피(출혈, 흡혈, 저주): 뛰어들어 할퀴어 피를 흘리게 하고, 피를 빨고, 붉은 뱀의 저주를 건다.
+  // (dotSec/dotK: game.js tkAfflict 도 그 기술의 몫으로)
+  cl_storm_jung: { type: '결계', slow: 2, line: '하늘 바람이 몬스터 자리에 머물러 둘레 세 칸을 거듭 휩쓸고, 안의 몬스터를 2초 동안 느리게 한다' },
+  cl_storm2_jung: { type: '수호', kind: 'nova', radius: 2, dmgK: 4, selfShield: 2.5, every: 6, guardFx: 'k_cl_defense', line: '천장군의 폭풍을 몸에 둘러 둘레 두 칸을 휩쓸고, 2.5초 동안 받는 피해가 반으로 준다(6초에 한 번)' },
+  cl_crowfire_jung: { type: '천벌', stun: 0.5, line: '하늘의 흰 불기둥이 몬스터 셋에 내리꽂혀 둘레 두 칸을 태우고 0.5초 동안 묶는다' },
+  cl_claw_sa: { type: '출혈', stun: 0, dot: 'bleed', dotSec: 4, dotK: 1.5, line: '피의 용 발톱으로 몬스터에서 몬스터로 뛰어들며 셋을 할퀴고, 보스가 아니면 4초 동안 피를 흘린다' },
+  cl_blood2_sa: { type: '흡혈', leech: 0.12, line: '몬스터 셋의 피를 한꺼번에 빼앗고, 준 피해의 12%를 더 빨아들인다' },
+  cl_snake_sa: { type: '저주', curse: 3, dmgK: 0.75, dot: 'poison', dotSec: 4, fxAfter: 'g_poison_green', afterScale: 0.6, line: '붉은 뱀이 몬스터 셋을 물어 3초 동안 저주를 걸고(받는 피해 1.4배) 4초 동안 독을 퍼뜨리며 느리게 한다' },
 };
 for (const [id, o] of Object.entries(SIDE_STYLE)) {
   const d = SKILLS[id];

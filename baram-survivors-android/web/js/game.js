@@ -16177,7 +16177,7 @@ function tkAfflict(e, def, scale = 1) {
   if (def.slow) e.slow = Math.max(e.slow || 0, def.slow);
   if (def.curse) e.curse = Math.max(e.curse || 0, def.curse);
   if (def.stun && scale >= 1) { e.stun = Math.max(e.stun || 0, e.kind === 'boss' ? Math.min(def.stun, 0.5) : def.stun); cutBlast(e); }
-  if (def.dot) applyStatus(e, def.dot, 3, 1);
+  if (def.dot) applyStatus(e, def.dot, def.dotSec || 3, def.dotK || 1); // (정사 SIDE_STYLE 의 dotSec/dotK, 없으면 전과 같이 3초)
 }
 /** The row (of `depth` tiles) out from the hero with the most foes (the boss's first: aimWorth): [dx, dy, foes]. */
 function tkBestRow(depth, ways = DIRS) {
