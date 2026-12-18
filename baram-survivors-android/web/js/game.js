@@ -8582,6 +8582,8 @@ function stepHero(dx, dy, dt) {
     p.turnT -= dt;
     return;
   }
+  // (1:1, 종이 울리기 전: 제자리에서 돌아설 수만 있고 걷지는 못함 — 상대도 제 자리에 붙잡혀 있다. muhanseason.js MhsDuel.tick)
+  if (G.war && G.war.duel && !G.war.duel.go && !G.war.duel.res) { p.moving = false; return; }
   let mx = dx, my = dy;
   // 대항전 (war.js): the castle's walls and the enemy's gate stop the hero; its own guild does not.
   // (걷는 칸 점검 2026-11-29: a wall ahead with a free way beside it — the stick leaning that way, or a corner to round —

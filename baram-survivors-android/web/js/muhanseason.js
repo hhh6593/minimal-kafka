@@ -625,9 +625,18 @@ export const MhsDuel = {
   own: e => DUEL_EVT.has(e),
   setup(W, heroTo, at) {
     const D = W.duel, G = A.G();
-    heroTo(...(at ? at.heroAt : [10, 8]));
+    // (2026-12-18 사용자 "상대가 맵 중앙에서 시작하는 게 이상해": 두 사람은 mid를 사이에 둔 좌우 대칭 자리(war.js ARENAS)에서 마주 본다.
+    //  들어선 칸(enter)이 곧 그 자리: 다시 놓으면 제 몸이 그 칸을 막아 한 칸 비껴 섰음. 상대의 자리도 여기서 정해 둠(tick이 종까지 붙잡음))
+    const p = G.player, h0 = at ? at.heroAt : [10, 8];
+    if (p.tx !== h0[0] || p.ty !== h0[1]) heroTo(...h0);
     const f = duelFoe(W);
-    if (f) { f.fdy = -1; f.mhLeave = false; D.pots = D.pot ?? 1; }
+    if (f) {
+      f.mhLeave = false; D.pots = D.pot ?? 1;
+      D.fx0 = f.x; D.fy0 = f.y; D.ftx0 = f.tx; D.fty0 = f.ty;
+      D.side = Math.sign(f.tx - p.tx) || 1; // (상대가 선 쪽: 1 오른쪽)
+      p.fdx = D.side; p.fdy = 0; p.face = D.side;
+      f.fdx = -D.side; f.fdy = 0;
+    }
     A.banner(`${duelTitle(D)} ${D.label}`);
     vsCard(D, G);
     if (D.announce) for (const [i, l] of D.announce.entries()) setTimeout(() => A.say(`[장내 진행] ${l}`, 'party'), 300 + i * 700);
@@ -640,7 +649,8 @@ export const MhsDuel = {
     //  심판의 인사, 3, 2, 1, 시작. 그림이 늦어도 6초면 센다)
     if (!D.go && f) {
       if (D.fx0 === undefined) { D.fx0 = f.x; D.fy0 = f.y; D.ftx0 = f.tx; D.fty0 = f.ty; }
-      f.x = D.fx0; f.y = D.fy0; f.tx = D.ftx0; f.ty = D.fty0; f.dest = null; f.target = null; f.retargetT = G.t + 1; f.fdy = 1;
+      f.x = D.fx0; f.y = D.fy0; f.tx = D.ftx0; f.ty = D.fty0; f.dest = null; f.target = null; f.retargetT = G.t + 1;
+      f.fdx = -(D.side || 1); f.fdy = 0; // (종이 울릴 때까지 영웅을 마주 봄)
     }
     if (D.readyT === undefined && (W.t >= 6 || !f || !W.lookReady || W.lookReady(f))) D.readyT = Math.max(W.t, 1.6); // (대진 카드가 걷힌 뒤)
     const rt = D.readyT === undefined ? -1e9 : W.t - D.readyT;
