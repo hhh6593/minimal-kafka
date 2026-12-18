@@ -14,7 +14,7 @@ import { AI_SPREAD, aiCeil, spreadCp, spreadU } from './aispread.js'; // AI 전�
 import { mrFixCp, mrDuelCp, MR, MR_STYLES, mulberry, mrNew, mrAdvance, mrRanks, mrRankMap, mrOnline, mrGet, mrResult, mrNews, mrWeekKeys } from './muhanrank.js'; // 무한장 명예 순위: the roster
 import * as MhS from './muhanseason.js'; // 무한장 시즌제, 주말 토너먼트, 전용 외형
 import { HELMS as HELMS_ALL, HELMS_LATE } from './items.js';
-import { EGG_SIG, EGG_COLLAB } from './items.js';
+import { EGG_SIG, EGG_COLLAB, OLDB_OF, OLDB_COLOR, OLDB_HINT, OLDB_TIER, OLDB_DENS, oldbCount } from './items.js';
 import { EGG_LOOKS } from './egg.js'; // 콜라보 숨은 코디 // 이스터에그 무기 (egg.js)
 import { CAPES as CAPES_ALL } from './capes.js';
 import * as Social from './social.js'; // 함께 사는 세상 (2026-12-09): 천하 소식, 내 소식, 귓속말
@@ -4915,7 +4915,7 @@ function dragonIcon(cls, step) {
 const SP_TINT_T = 0.78;
 function spTintOf(cls, spId) {
   const sp = spId && SPECIAL[spId], k = sp && sp.tint && sp.tint[cls.id];
-  return k === undefined || k === null ? null : SP_TINT[k % SP_TINT.length];
+  return k === undefined || k === null ? null : typeof k === 'string' ? k : SP_TINT[k % SP_TINT.length]; // (구바람 무기: 옛 그림의 빛깔 '#rrggbb')
 }
 /** A piece's colour: a special's (by id), else its place's (a raid piece, PLACE_TINT), or null. */
 function tintOf(cls, kind, t, spId) {
@@ -4958,7 +4958,7 @@ let tintPending = false;
 function pieceIcon(cls, kind, t, spId) {
   tintPending = false;
   const raw = pieceIconOf(cls, kind, t, spId), pal = tintOf(cls, kind, t, spId);
-  if (!pal || !raw) return raw;
+  if (!pal || !raw || (spId && SPECIAL[spId] && SPECIAL[spId].oldIcon)) return raw; // (구바람 무기: 옛 그림은 제 빛깔 그대로)
   const ic = tintIcon(raw, pal);
   if (!ic) tintPending = true;
   return ic || raw;
@@ -4976,6 +4976,8 @@ function baekLook(cls, gear, spId) {
   return null;
 }
 function pieceIconOf(cls, kind, t, spId, gear = null) {
+  // 구바람 무기 (oldbaram.js): 옛 바람의 아이템 그림 그대로 (입은 모습만 연 무기를 옛 빛깔로)
+  if (spId && SPECIAL[spId] && SPECIAL[spId].oldIcon) return `assets/item/${SPECIAL[spId].oldIcon}.png`;
   // 용무기 백 of a class the original has no GM 백 for (sahyung.js BAEK_OWN): its own 용무기 제구's icon in the pearl light;
   // at ★5 every class's 용무기 제십 in white (baekLook).
   const bl = baekLook(cls, gear, spId);
@@ -5146,8 +5148,8 @@ function pickGear(g) {
     autoWearDrop(sp.kind, specialBase(sp, G.cls.id), g.sp);
     (G.gained = G.gained || []).push('★' + name);
     saveJson('bs_progress', progress);
-    const fl = g.egg ? '풍문의 무기' : sp.craft && sp.craft.flashy ? '망토' : '진품'; // (화려한 망토: 그 이름으로; 콜라보 숨은 무기: grantEgg)
-    if (g.egg) audio.play('promote');
+    const fl = g.egg ? '풍문의 무기' : g.oldb || (sp.craft && sp.craft.oldb) ? '구바람 무기' : sp.craft && sp.craft.flashy ? '망토' : '진품'; // (화려한 망토: 그 이름으로; 콜라보 숨은 무기: grantEgg)
+    if (g.egg || g.oldb) audio.play('promote');
     say(`${fl === '진품' ? '진품 장비' : fl} ${josa(name, '을', '를')} 얻었습니다! (${sp.opt.text})`, 'sys');
     banner(`★ ${fl}: ${name}`);
     specialMoment(name, fl);
@@ -6160,7 +6162,7 @@ function codexItems(cls) {
       // The 용무기: its rank at the step owned, and the whole climb (it read a flat 10등급, under
       // pieces it outranks from 제사 on).
       const dpow = r => Math.round(r * 10) / 10;
-      out.push({ dragon: !!craft, grade: craft ? 'craft' : raid ? 'raid' : 'plain', kind, name: craft ? `${dragonName(cls.id, 1)} ~ ${dragonName(cls.id, DRAGON_MAX)}` : name,
+      out.push({ t, dragon: !!craft, grade: craft ? 'craft' : raid ? 'raid' : 'plain', kind, name: craft ? `${dragonName(cls.id, 1)} ~ ${dragonName(cls.id, DRAGON_MAX)}` : name,
         icon: (craft && (dragonIcon(cls, step || 1) || picture(dragonName(cls.id, step || 1)))) || pieceIcon(cls, kind, t),
         pow: craft ? `${step ? `${dragonName(cls.id, step)} ${dpow(CRAFT_POWER + (step - 1) * DRAGON_STEP)}, ` : ''}${CRAFT_POWER}~${dpow(CRAFT_POWER + (DRAGON_MAX - 1) * DRAGON_STEP)}` : gearPower(cls.id, kind, t),
         gr: craft ? CRAFT_POWER + (Math.max(1, step) - 1) * DRAGON_STEP : undefined, // (용무기: pow가 글이라 등급대가 '일반'으로 읽혔음 — 가진 단계, 없으면 제일)
@@ -6186,7 +6188,12 @@ function codexItems(cls) {
     if (sp.craft && sp.craft.egg) from = gunSource(sp.craft);
     // 명품의 (myeongpum.js): 조합이 주된 길, 그 땅·레이드 보스의 드문 스페셜 몫
     if (sp.craft && sp.craft.myeongpum) from = `명품의 한 벌 (장비와 코디 둘 다), ${from}, 또는 ${sp.craft.dropFrom.map(needsName).join(', ')} 보스가 드물게 (코디 모습만은 무한장 열쇠교환상에서도)`;
-    out.push({ sp, grade: sp.craft && !sp.craft.special && !sp.craft.egg ? 'craft' : 'special', tag: sp.craft && sp.craft.egg ? '드랍 전용' : sp.craft && sp.craft.myeongpum ? '명품의' : undefined, kind: sp.kind, name: specialName(sp, cls.id),
+    // 구바람 무기 (oldbaram.js): 얻기 전에는 그림자와 귀띔만 (숨은 순례)
+    if (sp.craft && sp.craft.oldb && !b.includes('sp:' + sp.id)) {
+      out.push({ sp, grade: 'special', tag: '구바람', kind: sp.kind, name: '구바람의 ???', icon: pieceIcon(cls, sp.kind, t, sp.id), pow: '??', owned: false, shadow: true, from: '???', hint: OLDB_HINT });
+      continue;
+    }
+    out.push({ sp, grade: sp.craft && !sp.craft.special && !sp.craft.egg ? 'craft' : 'special', tag: sp.craft && sp.craft.oldb ? '구바람' : sp.craft && sp.craft.egg ? '드랍 전용' : sp.craft && sp.craft.myeongpum ? '명품의' : undefined, kind: sp.kind, name: specialName(sp, cls.id),
       icon: pieceIcon(cls, sp.kind, t, sp.id) || picture(craftPicture(sp, cls.id, b.includes('sp:' + sp.id) ? starOf(cls, 'sp:' + sp.id) : 1)),
       pow: specialPower(sp, cls.id), owned: b.includes('sp:' + sp.id), from,
       opt: [sp.opt.text, sp.gyeok && GYEOK[sp.gyeok] ? gyeokFor(sp.gyeok, cls.id).name : '', sp.ward ? `${STATUS[sp.ward].name} 막기` : ''].filter(Boolean).join(', '),
@@ -6217,7 +6224,7 @@ function weaponLadderKey(it) {
   if (c && c.special && c.sahyung === 'baek') return [10, 0, 0];
   if (c && c.fromDragon) return [11, 0, 0];
   if (c && c.sahyung && SAHYUNG_LINE[c.sahyung]) return [8, ...SAHYUNG_LINE[c.sahyung]];
-  if (c && (c.city || c.egg)) return [7, pw, 0];
+  if (c && (c.city || c.egg || c.oldb)) return [7, pw, c.oldb ? 1 : 0];
   if (it.abyss) return [6, it.abyss === 'taecho' ? 1 : 0, 0];
   if (c && c.sinsu) return [5, pw, 0];
   if (c && c.judge) return [4, craftDepth(c), 0];
@@ -13765,6 +13772,7 @@ function killEnemy(e) {
     if (G.cls.id === 'rogue' && (G.shadowN = (G.shadowN || 0) + 1) >= 25) { eggCount('shadow', G.shadowN); G.shadowN = 0; } // (이타치의 쿠나이: 도적으로 쓰러뜨린 수)
     if ((e.kind === 'boss' || e.kind === 'mini') && EGG_STAGES.curse.has(G.stage.id)) eggCount('curse', eK);
     if (e.kind === 'boss') eggCount('boss'); else if (e.kind === 'mini') eggCount('giant'); // (렌고쿠·시노부 / 리바이)
+    if (e.kind === 'boss' && !e.towerGate) oldbStep(); // (구바람 순례: 9차 넘은 직업이 옛 일곱 굴의 우두머리를)
     if ((e.kind === 'boss' || e.kind === 'mini') && G.stage.id === 'fox') eggCount('tails'); // (아카츠키 망토·이타치 머리: 여우굴의 구미호·불구미호, 꼬리 달린 짐승 사냥. 사용자 2026-12-11: 새벽 플레이 조건은 어렵다)
   }
   if (e.kind === 'boss' && !e.towerGate) st.bosses[G.stage.id] = (st.bosses[G.stage.id] || 0) + 1;
@@ -26491,6 +26499,23 @@ function grantEgg(c) {
   for (const cl of CLASSES) { if (cl === now) continue; const b = bag(cl); if (!b.includes('sp:' + c.id)) b.push('sp:' + c.id); }
   setTimeout(() => { say(`풍문의 무기 「${c.name}」${particle(c.name, '을')} 얻었습니다. 전용 기술: ${EGG_SIG[c.sig].name}`, 'warn'); if (!now) { banner(`풍문의 무기: ${c.name}`); audio.play('promote'); } }, 900);
 }
+/** 구바람 순례 (oldbaram.js): 9차 넘은 직업이 옛 일곱 굴의 우두머리를 쓰러뜨릴 때마다 그 굴 하나, 일곱째에 그 직업의 구바람 무기가 발밑에
+ *  옛 종이빛 빛기둥으로 떨어진다 (주우면 「구바람 무기」). 처음 센 굴부터 채팅에 옛 말투 한 줄과 몇째인지. */
+const OLDB_DEN_LINE = ['옛 굴에 바람이 분다. 처음 칼을 쥐던 날이 떠오른다.', '낡은 굴 벽에 옛 칼자국이 남아 있다.', '어디선가 옛 장터의 소리가 들린다.',
+  '흙바닥에 녹슨 칼끝이 비친다.', '굴 깊은 곳에서 옛 무기가 울린다.', '바람이 옛 이름 하나를 속삭인다.', '옛 바람이 손에 감긴다.'];
+function oldbStep() {
+  if (!G || G.war || G.training || !G.stage || !G.player) return;
+  const id = OLDB_OF[G.cls.id], sp = id && SPECIAL[id];
+  if (!sp || bag(G.cls).includes('sp:' + id) || G.drops.some(d => d.gear && d.gear.sp === id)) return;
+  const r = oldbCount(progress, G.cls.id, G.stage.id, promoOf(G.cls.id));
+  if (!r) return;
+  saveJson('bs_progress', progress);
+  const [n, all] = r;
+  say(`${OLDB_DEN_LINE[(n - 1) % OLDB_DEN_LINE.length]} (옛 굴 ${n}/${all})`, 'warn');
+  if (n < all) return;
+  G.drops.push({ x: G.player.x + 18, y: G.player.y, kind: 'gear', gear: { kind: 'weapon', tier: specialBase(sp, G.cls.id), sp: id, oldb: true }, beam: OLDB_COLOR.beam });
+  later(0.8, () => { banner(`구바람 무기: ${specialName(sp, G.cls.id)}`); audio.play('promote'); });
+}
 /** 대회 챔피언 보상 한 벌(champgear.js): 처음 얻을 때 한 번, 모든 직업 가방에. 별은 챔피언 증표로 올리고 모든 직업이 같이 오른다. */
 // (2026-12-15) 갑옷 부위는 둘(신복, 갑주: champgear.js alt) — 같은 수치, 같은 별, 생김새만 골라 입는다.
 const CHAMP_ALT = { armor: ['armor', 'gapju'] };
@@ -31450,7 +31475,7 @@ function yGearVariants(cls, gear) {
     } else if (t !== undefined && t >= 0) v = map['t' + lookAt(cls.id, kind, t)];
     // A look the build drew wrong or lacks, by its variant or the piece's name (items.js LOOK_FIX).
     const fx = LOOK_FIX[cls.id] && LOOK_FIX[cls.id][kind];
-    const fid = fx && !(v && v[0] === 'c') && ((v && fx[v]) || (t >= 0 && fx[GEAR[cls.id][kind][t]]));
+    const fid = fx && !(v && /^c\d/.test(v)) && ((v && fx[v]) || (t >= 0 && fx[GEAR[cls.id][kind][t]])); // (연의 맨 갑옷 'c'는 코디가 아님: 'c'로 시작해 코디로 읽혀 LOOK_FIX를 건너뛰었다)
     if (fid && H.layers[kind] && H.layers[kind]['c' + fid]) v = 'c' + fid;
     // (심판의낫 공용, 사용자 2026-11-24: 낫 그림이 없는 직업 — 격투가 등 — 에서 끼면 아무것도 안 보였다: 그 직업에서
     // 그림이 있는 가장 높은 무기 모양으로)
@@ -33743,11 +33768,24 @@ function auraSprite(kind, rgb) {
   const key = kind + rgb;
   let c = auraSprites.get(key);
   if (c) return c;
-  const S = kind === 'mote' ? 12 : 96;
+  const S = kind === 'mote' ? 12 : kind === 'star' ? 24 : 96;
   c = document.createElement('canvas');
   c.width = c.height = S;
   const g = c.getContext('2d'), h = S / 2;
-  if (kind === 'ring') {
+  if (kind === 'star') {
+    // 네 갈래 빛: 가운데 흰 점과 가로세로로 가늘게 빠지는 빛살 (단련 반짝임)
+    const gr = g.createRadialGradient(h, h, 0, h, h, h * 0.35);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    for (const [w, ln] of [[S * 0.09, h], [S * 0.05, h * 0.62]]) {
+      for (const rot of ln === h ? [0, Math.PI / 2] : [Math.PI / 4, -Math.PI / 4]) {
+        g.save(); g.translate(h, h); g.rotate(rot);
+        const lg = g.createLinearGradient(-ln, 0, ln, 0);
+        lg.addColorStop(0, `rgba(${rgb},0)`); lg.addColorStop(0.5, `rgba(${rgb},0.95)`); lg.addColorStop(1, `rgba(${rgb},0)`);
+        g.fillStyle = lg; g.fillRect(-ln, -w / 2, ln * 2, w); g.restore();
+      }
+    }
+  } else if (kind === 'ring') {
     // a thin bright ring with a dark edge outside and in (readable on light ground: QA 2026-11-28)
     for (const [w, col] of [[5, 'rgba(0,0,0,0.35)'], [2, `rgba(${rgb},0.95)`]]) { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); g.arc(h, h, h - 4, 0, Math.PI * 2); g.stroke(); }
     // two brighter arcs: the ring is seen to turn
@@ -33879,6 +33917,23 @@ function sideAura(x, y, now, side, risen, k = 1) {
 function heroAura(p, x, y, now) {
   const V = weaponVisualOf(G.cls, p.gear);
   if (V) drawWeaponAura(V, x, y, now);
+  if (p.gear) { const key = gearKey(p.gear, 'weapon'), n = key ? enhOf(G.cls, key) : 0; if (n >= 5) enhGlint(n, x, y, now); }
+}
+/** 단련 반짝임 (2026-12-18 등급별 외형 사다리): 무기 단련 +5부터 손 높이 둘레에 별빛 같은 반짝임이 잠깐씩 돋는다 — +5 둘, +10 셋, +15 넷
+ *  (+15는 금빛). 반짝임 하나는 미리 그린 네 갈래 빛(auraSprite 'star') 한 장, 자리는 칸마다 정해진 수로 (매 프레임 무작위 없음). */
+function enhGlint(n, x, y, now, k = 1) {
+  const cnt = n >= 15 ? 4 : n >= 10 ? 3 : 2, rgb = n >= 15 ? '255,226,140' : '220,236,255', pic = auraSprite('star', rgb);
+  const a0 = ctx.globalAlpha, op = ctx.globalCompositeOperation;
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < cnt; i++) {
+    const u = now * 1.15 + i / cnt, cyc = Math.floor(u), ph = u - cyc, h = Math.sin((cyc * 7.13 + i * 3.7) * 12.9898) * 43758.5453;
+    const r1 = h - Math.floor(h), r2 = (h * 1.7) - Math.floor(h * 1.7);
+    const sx = x + (r1 - 0.5) * 30 * k, sy = y - (14 + r2 * 26) * k, s = (5 + 3 * Math.sin(ph * Math.PI)) * k;
+    ctx.globalAlpha = a0 * 0.95 * Math.sin(ph * Math.PI);
+    ctx.drawImage(pic, sx - s, sy - s, s * 2, s * 2);
+  }
+  ctx.globalAlpha = a0;
+  ctx.globalCompositeOperation = op;
 }
 function drawWeaponAura(V, x, y, now, k = 1) {
   const T = VISUAL_TIER[V.tier];
@@ -33938,7 +33993,7 @@ function drawWeaponAura(V, x, y, now, k = 1) {
   for (let i = 0; i < T.motes; i++) {
     // motes going round the body, rising and falling a little (in front half brighter)
     const ang = now * 1.6 + (i * Math.PI * 2) / T.motes, mx = x + Math.cos(ang) * r * 0.62, my = cy + Math.sin(ang) * r * 0.25 + Math.sin(now * 2 + i) * 4 * k;
-    const s = (Math.sin(ang) > 0 ? 3.2 : 2.4) * k;
+    const s = (Math.sin(ang) > 0 ? 3.2 : 2.4) * k * (T.mk || 1);
     ctx.globalAlpha = Math.sin(ang) > 0 ? 0.95 : 0.55;
     ctx.drawImage(auraSprite('mote', V.mote || V.color), mx - s, my - s, s * 2, s * 2);
   }
@@ -35629,6 +35684,10 @@ window.__armory = () => SPECIALS.filter(s => s.craft && s.craft.group).map(s => 
   classes: CLASSES.map(c => c.id).filter(c => (!s.craft.only || s.craft.only.includes(c)) && (s.kind !== 'shield' || hasShield(c))) }));
 window.__variants = c => { const cls = CLASSES.find(x => x.id === c); return yGearVariants(cls, savedGear(cls)); };
 window.__pieceIcon = (k, t, sp) => pieceIcon(G.cls, k, t, sp); // test: its icon
+window.__oldb = () => ({ promo: promoOf(G.cls.id), dens: ((progress.oldb || {})[G.cls.id] || []).slice(), has: bag(G.cls).includes('sp:' + OLDB_OF[G.cls.id]) }); // test: 구바람 순례
+window.__oldbSet = l => { (progress.oldb = progress.oldb || {})[G.cls.id] = l.slice(); }; // test
+window.__killBoss = () => { const e = G.enemies.find(x => x.kind === 'boss'); if (e) killEnemy(e); return !!e; }; // test
+window.__ladderItems = (ci, kind) => codexItems(CLASSES[ci]).filter(o => o.kind === kind).map(o => ({ name: o.name, grade: o.grade, pow: o.pow, sp: o.sp ? o.sp.id : null, dragon: !!o.dragon, abyss: o.abyss || null, t: o.sp ? specialBase(o.sp, CLASSES[ci].id) : o.t !== undefined ? o.t : -1, key: kind === 'weapon' ? weaponLadderKey(o) : null, raid: o.grade === 'raid' && !o.sp ? (raidOf(CLASSES[ci].id, kind, o.t) || {}).id || null : null, craft: !!(o.sp && o.sp.craft), rarity: !!(o.sp && o.sp.rarity), dress: !!(o.sp && (o.sp.dress || (o.sp.craft && o.sp.craft.dress))), icon: o.icon, vis: o.sp && kind === 'weapon' ? weaponVisual(o.sp) : null, tint: (() => { try { return tintOf(CLASSES[ci], kind, o.sp ? specialBase(o.sp, CLASSES[ci].id) : o.t !== undefined ? o.t : -1, o.sp ? o.sp.id : null); } catch (e) { return 'ERR'; } })() })); // test: the 도감 ladder of a slot
 window.__silentSkills = () => {
   const has = n => (Array.isArray(n) ? n : [n]).some(x => x && x !== '-' && audio.has(String(x).split('@')[0]));
   return Object.entries(SKILLS).filter(([id, d]) => d.kind !== 'passive' && !has(audio.map['skill_' + id]))

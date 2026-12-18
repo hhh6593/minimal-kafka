@@ -48,6 +48,9 @@ ITEMS = {
     # Today's client's materials, in old pictures of the like.
     "m_gold": "1149", "m_steel": "1155", "m_essence": "1161", "m_soul": "1040", "m_scroll": "1163",
     "m_kalpa": "1016", "m_silver1": "1148", "m_silver2": "1145", "m_silver3": "1146",
+    # 구바람 무기 (web/js/oldbaram.js OLDB_ICONS): 옛 아이템 그림 그대로, 도감·가방의 아이콘
+    "ob_649": "649", "ob_2000": "2000", "ob_1473": "1473", "ob_211": "211", "ob_49": "49", "ob_628": "628",
+    "ob_4006": "4006", "ob_2004": "2004", "ob_52": "52", "ob_913": "913", "ob_629": "629",
 }
 HEROES = ["1001", "1002", "1003", "1004"]
 HERO_HEIGHT = 56

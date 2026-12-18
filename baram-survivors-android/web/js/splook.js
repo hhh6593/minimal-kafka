@@ -5,6 +5,8 @@
 // 다른 줄이 쓰지 않는 그림만 골랐고, 센 곳일수록 등급 높은 그림. id('sp:' + id)와 가방의 자리는 그대로.
 // 값: [연 장비 id, 이름]. 연의 그림이 모자란 칸(방패, 몇 직업의 무기)은 [연 장비 id, 이름, 색]: 그 장비를 색 바꿔
 // (items.js SP_TINT의 몇 번째 색, 이름 앞에 그 색 이름). 연 코디 목록(manifest ycostume)과 도감의 줄에서 한 번 뽑아 둔 표.
+import { SP_LOOK_ADD, RAID_LOOK_ADD } from './splook_add.js';
+import { CLS_IDS } from './itemdefs.js';
 /** 보스 진품: {진품 id: 값} (갑옷, 방패는 모든 직업 같은 것) 또는 {진품 id: {직업: 값}} (무기). */
 export const SP_LOOK = {
   'novice:weapon': { warrior: [307112, "뢰진도"], rogue: [9990039, "목도"], mage: [307112, "뢰진도", 0], poet: [307112, "뢰진도", 0], archer: [307112, "뢰진도", 0], lancer: [250007, "호박별창"], monk: [307112, "뢰진도", 0], magus: [307112, "뢰진도", 0], celestial: [307112, "뢰진도", 0], dokkaebi: [307112, "뢰진도", 0], reaper: [307112, "뢰진도", 0] },
@@ -354,3 +356,15 @@ export const RAID_LOOK = {
     weapon: { raid_hell: [7100273, "팔각금강퇴"], raid_yonggung: [7100274, "용광검"], raid_heaven: [7100337, "귀문진혼부"], raid_igye: [7100441, "비파형동검"], raid_sahyung: [7100442, "세형동검"], raid_asura: [320001, "일지매 백도"], raid_amheuk: [9990203, "신기루의 저주의 단검"], raid_abyss: [320002, "빙하 백도"] },
   },
 };
+
+// 등급별 외형 사다리 (2026-12-18, 사용자 "진품 등의 무기나 등급별 외형적 차이"): 도감에서 같은 모습을 쓰던 뒤의 진품과 레이드 세트에 연의
+// 다른 장비 하나 (splook_add.js, tools/look_ladder.py가 만든 표). 원래 표의 줄은 그대로, 겹치던 직업의 칸만 덮는다.
+for (const [id, per] of Object.entries(SP_LOOK_ADD)) {
+  const l = SP_LOOK[id];
+  const base = !l ? {} : Array.isArray(l) ? Object.fromEntries(CLS_IDS.map(c => [c, l])) : { ...l };
+  SP_LOOK[id] = Object.assign(base, per);
+}
+for (const [cls, kinds] of Object.entries(RAID_LOOK_ADD)) {
+  const o = (RAID_LOOK[cls] = RAID_LOOK[cls] || {});
+  for (const [kind, raids] of Object.entries(kinds)) o[kind] = Object.assign(o[kind] || {}, raids);
+}
