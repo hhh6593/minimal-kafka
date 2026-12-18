@@ -1486,13 +1486,14 @@ function hud(ctx, cv) {
     ctx.fillStyle = g;
     ctx.fillRect(x, y, w * H.prog, h);
     ctx.fillStyle = 'rgba(255,240,200,0.7)';
-    for (const k of PACE.minisAt.concat(PACE.champsAt)) ctx.fillRect(x + w * k, y, Math.max(1, s), h);
+    for (const k of H.ticks || PACE.minisAt.concat(PACE.champsAt)) ctx.fillRect(x + w * k, y, Math.max(1, s), h);
     ctx.font = `${Math.round(10 * s)}px G9`;
     ctx.textAlign = 'center';
     // (UI 점검 2026-11-28: the line above already says 토벌도 N% — under the bar, what comes next and at what share instead)
     const nc = H.champsAt[0], nm = G.mini ? H.minisAt[0] : undefined;
     const nx = nc !== undefined && (nm === undefined || nc <= nm) ? ['정예', nc] : nm !== undefined ? ['우두머리', nm] : ['보스', 1];
-    A.outline(`다음: ${nx[0]} ${Math.round(nx[1] * 100)}%`, cv.width / 2, y + h + 11 * s, '#f0e0c0');
+    // (2026-12-18 점검: 정예·우두머리는 2막(0:50)부터라 1막에 토벌도가 문턱을 넘으면 「토벌도 13%」 밑에 「다음: 정예 9%」가 남았다 → 「곧」)
+    A.outline(`다음: ${nx[0]} ${nx[1] <= H.prog && nx[0] !== '보스' ? '곧' : Math.round(nx[1] * 100) + '%'}`, cv.width / 2, y + h + 11 * s, '#f0e0c0');
   } else {
     // The boss's 그로기: now the boss bar's own gauge (groHud, game.js #bb-gro), not a canvas bar under it.
     const b = null;
@@ -1574,9 +1575,17 @@ function momentumKill() {
   // 오연살 · 십연살 · 이십연살: kills within 0.4 s.
   m.multi.push(G.t);
   while (m.multi.length && G.t - m.multi[0] > 0.4) m.multi.shift();
-  const n = m.multi.length;
-  const call = n === 20 ? '이십연살!' : n === 10 ? '십연살!' : n === 5 ? '오연살!' : null;
-  if (call) A.floatText(G.player.x, G.player.y - 86, call, n >= 20 ? '#ff7a3a' : '#ffe070', true);
+  // (2026-12-18 점검: 꼭 5·10·20마리일 때 불러, 떼 속에서 0.4초 창이 4와 5를 오가면 같은 「오연살!」이 0.1초 사이로 서넛 겹쳐 떴다.
+  // 이제 한 번 부른 단은 창이 비거나 1.5초가 지나기 전엔 다시 부르지 않고, 더 높은 단만)
+  const n = m.multi.length, tier = n >= 20 ? 3 : n >= 10 ? 2 : n >= 5 ? 1 : 0;
+  if (n <= 1 || G.t - (m.multiAt ?? -9) > 1.5) m.multiTier = 0;
+  if (tier > (m.multiTier || 0)) {
+    // (한 틈에 오른 단: 앞의 낮은 단 글자를 걷고 그 자리에 높은 단 하나)
+    if (m.multiTier && G.t - m.multiAt < 0.3) { const i = G.texts.findIndex(t => t.box && /연살!$/.test(t.text) && t.t < 0.35); if (i >= 0) G.texts.splice(i, 1); }
+    m.multiTier = tier;
+    m.multiAt = G.t;
+    A.floatText(G.player.x, G.player.y - 86, ['', '오연살!', '십연살!', '이십연살!'][tier], tier >= 3 ? '#ff7a3a' : '#ffe070', true);
+  }
 }
 
 function momentumTick() {
@@ -3213,6 +3222,39 @@ function mmDots(G, p, R) {
   return D;
 }
 
+/** The minimap's back: the ground's own picture small, its closed tiles a shade darker. */
+function mmBackPaint(g, s, R) {
+  const m = R.map;
+  let ok = true;
+  if (m.base) {
+    for (const pc of arenaPieces(R.id, m)) {
+      const im = A.images[pc.path];
+      if (!im || !im.width) { ok = false; continue; }
+      pieceDraw(g, im, pc, s);
+    }
+  } else ok = arenaPaint(g, R, 0, 0, m.w, m.h, path => A.images[path], s);
+  if (A.mmShadeClosed) A.mmShadeClosed(g, R.walk, m.cols, m.rows, A.TILE * s, 0.4); // (6차 성능: 한 장으로)
+  else {
+    g.fillStyle = 'rgba(0,0,0,0.4)';
+    const ts = A.TILE * s;
+    for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) if (!R.walk[y * m.cols + x]) g.fillRect(x * ts, y * ts, ts + 0.5, ts + 0.5);
+  }
+  return ok;
+}
+/** (사냥터 진입 끊김 2차 2026-12-18) The minimap's back painted in the entry's wait (game.js goHunt), its pieces in: it was the
+ *  first frame's largest single piece (×4: 50~70 ms of a 270~620 ms frame). The ground as arenaStart lays it out; not a ground
+ *  with a gate (심연: its key carries the gate's state, set as the run starts). */
+function mmWarm(stage) {
+  const M = A.M(), id = stage.arena || stage.id, map = M.yhunt && M.yhunt[id];
+  if (!map || map.gate || A.settings().arena === false || (window.__dbgHunt && window.__dbgHunt.noarena)) return;
+  let walk = new Uint8Array(map.cols * map.rows);
+  map.walk.forEach((row, y) => { for (let x = 0; x < map.cols; x++) walk[y * map.cols + x] = row[x] === '.' ? 1 : 0; });
+  const mir = arenaMirror(map, walk);
+  if (mir.x || mir.y) walk = mir.walk;
+  const vm = mir.x || mir.y ? { ...map, cols: mir.cols, rows: mir.rows, w: mir.cols * A.TILE, h: mir.rows * A.TILE } : map;
+  const R = { id, map: vm, src: map, mir, walk };
+  A.mmBackOf(`hunt:${id}:0`, vm.w, vm.h, (g, s) => mmBackPaint(g, s, R));
+}
 // The walled ground's minimap (사용자 2026-11-28: 지형이 생긴 사냥터에 접었다 펼 수 있는 미니맵, 목표 위치와 연동). At the top right,
 // as 연's own (its pickup list stands under it): the ground's own picture small, the closed ground a shade darker, the
 // objective (goalSpot: a gold diamond, throbbing — the same place the edge arrow points to), the boss (violet), the
@@ -3234,23 +3276,7 @@ function minimap(ctx, cv) {
   // (the key carries the gate's state: the back is painted again when the 심연 gate opens, its tiles no longer drawn as wall)
   const gk = R.gate ? (R.gate.open ? 2 : 1) : 0;
   if (R.mmKeyG !== gk || !R.mmKey) { R.mmKeyG = gk; R.mmKey = `hunt:${R.id}:${gk}`; }
-  const bg = A.mmBackOf(R.mmKey, m.w, m.h, (g, s) => {
-    let ok = true;
-    if (m.base) {
-      for (const pc of arenaPieces(R.id, m)) {
-        const im = A.images[pc.path];
-        if (!im || !im.width) { ok = false; continue; }
-        pieceDraw(g, im, pc, s);
-      }
-    } else ok = arenaPaint(g, R, 0, 0, m.w, m.h, path => A.images[path], s);
-    if (A.mmShadeClosed) A.mmShadeClosed(g, R.walk, m.cols, m.rows, A.TILE * s, 0.4); // (6차 성능: 한 장으로)
-    else {
-      g.fillStyle = 'rgba(0,0,0,0.4)';
-      const ts = A.TILE * s;
-      for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) if (!R.walk[y * m.cols + x]) g.fillRect(x * ts, y * ts, ts + 0.5, ts + 0.5);
-    }
-    return ok;
-  });
+  const bg = A.mmBackOf(R.mmKey, m.w, m.h, (g, s) => mmBackPaint(g, s, R));
   const TL = A.TILE, X = tx => T.X((tx + 0.5) * TL), Y = ty => T.Y((ty + 0.5) * TL);
   const dot = (px, py, col, s, diamond, g = ctx) => {
     g.fillStyle = '#000';
@@ -3536,6 +3562,7 @@ function eventsStart(H) {
   More.deck(H); // (땅의 사건 한 장)
   H.champsAt = H.champsAt.map(v => sh(v, J.champ)).sort((a, b) => a - b);
   H.minisAt = H.minisAt.map(v => sh(v, J.mini)).sort((a, b) => a - b);
+  H.ticks = H.champsAt.concat(H.minisAt); // (토벌도 띠의 눈금: 이 판의 흔든 자리 — 전에는 흔들기 전 값을 그려 눈금과 실제 출현이 어긋남)
   H.gap = PACE.gap + Math.round((Math.random() * 2 - 1) * J.gap);
   H.charms = [];
   H.combo = { woke: {}, last: {}, cd: 0, chk: 0, fired: 0 };
@@ -4072,6 +4099,7 @@ export function initHunt(api) {
     world, reachAdd, cdK, tryExecute, react, elemOf, dash, cancel, chainPower, hurtTaken, grade, trainTried, firstPicks, slamFell, SLAM, FORM,
     TERR, terrShare, campIdle, rewardK, comboGap, radar, camps, holdRing, wanted, cardTag, cardPlus,
     bossPatternsOf: id => BOSS_PATTERNS[id] || null, // (game.js BOSS_SIGNATURE: a hunting boss's own blow for its signature)
+    mmWarm, // (사냥터 진입 끊김 2차: game.js goHunt)
     arenaAt: (G, id) => arenaStart(G, id), // (심연 개편: 레이드 '피의 제단'이 그 땅의 걷는 칸 위에서)
     /** The walled ground's pieces (game.js runPics): decoded with the run's other pictures, before it starts. */
     arenaPaths(id) {

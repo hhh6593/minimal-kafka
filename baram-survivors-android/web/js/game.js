@@ -801,7 +801,7 @@ function runPics(cls, stage) {
   // asked for only once the run had begun (hunt.js arenaStart): the first second or two the ground's buffer was painted again
   // every sixth frame while they came in (drawGroundCached) and the minimap's whole picture once more a second later (mmBackOf),
   // each a long frame on a phone, while their decoding ran beside the fight. Now goHunt's wait decodes them too.
-  for (const p of Hunt.arenaPaths(stage.id)) out.add(p);
+  for (const p of Hunt.arenaPaths(stage.arena || stage.id)) out.add(p); // (풍문의 땅·레이드: 빌려 쓰는 땅의 조각, arenaStart)
   return [...out];
 }
 /** (the same) A hunt's kit's slot icons, the level-up cards' and the skill row's: each was fetched and decoded as its spell
@@ -2543,7 +2543,7 @@ function startRun(cls, stage, training = false) {
     rerolls: 2 + up('reroll'), skips: 2 + up('skip'), banishes: 2 + up('banish'), banished: new Set(),
     banishing: false, extraLives: up('revive'),
   };
-  G.meta0 = training ? null : metaSnap(); // the results say what this hunt moved (pkg C)
+  G.meta0 = training ? null : takeMeta(); // the results say what this hunt moved (pkg C)
   // 주막 상차림: eaten now, on a hunting ground or a raid (applyGear, bankGold)
   G.meal = !training && !stage.war ? innMeal() : null;
   if (G.meal) { delete progress.meal; saveJson('bs_progress', progress); eggCount('meal'); }
@@ -7942,6 +7942,22 @@ function strikePose(kind) {
   p.pose = kind;
   p.poseT = p.poseD = poseLen(kind);
   p.poseNext = null;
+  // (걸으며 치기: 걷는 동안 몸짓 하나 뒤엔 걸음 한 박자를 두고 다음 몸짓, heroPose)
+  const mv = p.moving || p.stepping;
+  p.poseMv = !mv || G.t >= (p.mvPoseAt || 0);
+  if (mv && p.poseMv) p.mvPoseAt = G.t + p.poseD + WALK_POSE.gap;
+}
+/**
+ * 걸으며 치기 (2026-12-18 게임성 점검, 사용자 "도적 말고는 뚝뚝 끊기는 느낌"): 영웅만 걸음이 몸짓을 늘 덮어, 걸으며 싸우는 동안(서바이버는
+ * 거의 늘 걷는다) 휘두름·시전이 한 칸도 안 보이고 기술만 걷는 몸에서 튀어나왔다(쫓는 봇 30초: 전사 걷기 98%, 휘두름 2%). 동료·대항전 무사는
+ * 몸짓이 먼저였다. 이제 걷는 중에도 몸짓을 보이되, 하나 보인 뒤엔 걸음 gap초를 두어 걸음과 휘두름이 번갈아(걷고 베고 걷고) 미끄러져 보이지 않게.
+ */
+const WALK_POSE = { gap: 0.18 };
+/** The hero's drawn pose: a swing or a cast over the walk unless it came too soon after the last one shown walking. */
+function heroPose(p) {
+  const mv = p.moving || p.stepping;
+  if (p.poseT > 0 && (!mv || (p.poseMv && !window.__walkPoseOff))) return p.pose;
+  return mv ? 'walk' : 'idle';
 }
 
 /** The music key of the ground being hunted. */
@@ -19095,7 +19111,7 @@ const PLAIN = {
   reaper: { reach: 2.5, cd: 0.8 },
   archer: { reach: 6, cd: 0.8 },
   mage: { reach: 5, cd: 0.95, orb: ['k_x_md_orbfire_shot', '96'] },
-  poet: { reach: 5, cd: 0.95, orb: ['k_x_md_orbice_shot', '31'] },
+  poet: { reach: 5, cd: 0.75, orb: ['k_x_md_orbice_shot', '31'] }, // (2026-12-18 흐름: 도사는 피해 기술이 적어 쫓는 봇 30초에 선 채 18%, 그 절반이 이 대기. 기본 공격은 피해의 0.1%라 박자만)
   magus: { reach: 5, cd: 0.95, orb: ['k_x_md_orblight_shot', '31'] },
   celestial: { reach: 5, cd: 0.95, orb: ['148'] },
 };
@@ -26732,6 +26748,13 @@ function goTownGoal() {
 // A hunt's start keeps a snapshot of the purse, the materials, the 코디 and every 의뢰's count; the
 // results compare against it to say what the hunt gave and which 의뢰 it moved.
 
+/** (사냥터 진입 끊김 2차) The snapshot goHunt took in its wait, if it is this moment's (a few seconds old, the purse the same), else one now. */
+let preMeta = null;
+function takeMeta() {
+  const p = preMeta;
+  preMeta = null;
+  return p && performance.now() - p.at < 8000 && p.gold === (progress.gold || 0) ? p.v : metaSnap();
+}
 function metaSnap() {
   const q = {};
   try {
@@ -33337,7 +33360,7 @@ function drawHero(now, hidden, xray = false) {
     // (내 캐릭터 표시: once more over who covers it, at half strength — its figure only, where it is drawn)
     let hx = p.x, hy = p.y;
     if (p.glide && G.t - p.glide.t < p.glide.d) ({ x: hx, y: hy } = glideAt(p));
-    const yPose = p.moving || p.stepping ? 'walk' : p.poseT > 0 ? p.pose : 'idle', a = HERO_MARK.xray * (hidden ? 0.6 : 1);
+    const yPose = heroPose(p), a = HERO_MARK.xray * (hidden ? 0.6 : 1);
     if (!drawYhero2(G.cls, p.gear, p, hx, hy, yPose, a)) drawYhero(G.cls.id, p.gear ? p.gear.armor : 0, p, hx, hy, yPose, a);
     return;
   }
@@ -33355,7 +33378,7 @@ function drawHero(now, hidden, xray = false) {
     drawFx('k_x_hero_foot', g.x, g.y + 2, d.slice(0, k).reduce((a, b) => a + b, 0) + d[k] / 2, 1.3, 0, 'bottom', false);
   }
   // 연's own figure for the class, in the outfit of the armour worn.
-  const yPose = p.moving || p.stepping ? 'walk' : p.poseT > 0 ? p.pose : 'idle';
+  const yPose = heroPose(p);
   // After a dash: fading copies along the way, and the last of the way slid, not popped.
   // A swing leans the hero into the one it strikes.
   let hx = p.x, hy = p.y;
@@ -34376,7 +34399,16 @@ async function goHunt() {
   const go = $('#go');
   if (go) go.disabled = true;
   goingHunt = true;
-  try { await Promise.race([Promise.all([fxWarm(runFxIds(chosenClass, pickedStage)), picWarm(runPics(chosenClass, pickedStage)), heroWarm(chosenClass, savedGear(chosenClass))]), new Promise(r => setTimeout(r, 3000))]); } finally { goingHunt = false; if (go) go.disabled = false; }
+  // (사냥터 진입 끊김 2차 2026-12-18: 시작 프레임이 ×4에서 270~620 ms. 그 안의 startRun 200 ms 가운데 metaSnap 50, 기술 아이콘 요청 30,
+  // 첫 그리기의 작은 지도 바탕 50~70을 기다리는 동안 따로: 아이콘은 기다림과 함께 받고, metaSnap은 기다림 중 한 틈에, 지도 바탕은 기다림
+  // 뒤 한 프레임을 두고. startRun은 방금 잰 것을 쓴다 — takeMeta)
+  const cls = chosenClass, st = pickedStage;
+  picWarm(runIcons(cls, st));
+  setTimeout(() => { if (goingHunt) preMeta = { v: metaSnap(), at: performance.now(), gold: progress.gold || 0 }; }, 0);
+  try {
+    await Promise.race([Promise.all([fxWarm(runFxIds(cls, st)), picWarm(runPics(cls, st)), heroWarm(cls, savedGear(cls))]), new Promise(r => setTimeout(r, 3000))]);
+    if (!st.raid && !st.war) { Hunt.mmWarm(st); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); }
+  } finally { goingHunt = false; if (go) go.disabled = false; }
   startRun(chosenClass, pickedStage);
   if (G && G.hunt && G.hunt.mode === 'sweep') Hunt.sweep(G); // 사냥 기믹: 소탕
 }
