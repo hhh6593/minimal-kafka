@@ -102,12 +102,13 @@ export const RAID_GEAR = {
   // The raids under the 끝없는 지옥 and over everything (LATE_RAIDS: placed after the crafted looks).
   // Their sets are not what they are for (회한옥'심, 선계의 기운): a little over 아이라바타's, under the
   // 사신수 and the 용무기 제팔.
-  raid_hell: { pow: 14, armor: '황혼의갑주', shield: '주술방패',
+  // (체계 정렬 2026-12-18: 아이라바타 L18·신 용궁 탑 L22·지하국대적 L27의 세트가 모두 14라, 열 레벨 동안 레이드 세트가 한 칸도 오르지 않았다 → 14 · 14.2 · 14.35)
+  raid_hell: { pow: 14.35, armor: '황혼의갑주', shield: '주술방패',
     weapon: { warrior: '참마도', rogue: '저주의단검', mage: '원혼의낫', poet: '자월초롱', archer: '대붕지옥궁', lancer: '극독지옥창', monk: '적풍권갑', magus: '독각귀단봉', celestial: '이매망량포', dokkaebi: '극염인화퇴', reaper: '귀면진산명도' } },
   raid_heaven: { pow: 14.5, armor: '선녀의옷', shield: '천성대방패',
     weapon: { warrior: '청룡의검', rogue: '진아광검', mage: '해룡의지팡이', poet: '백운장', archer: "극'흑일신궁", lancer: '천부연극', monk: '백운권갑', magus: '금홍비단봉', celestial: '금홍비포', dokkaebi: '금홍퇴', reaper: '바람홍옥명도' } },
   // 신 용궁 탑 (L22, V4_RAIDS): the sea's set (용왕의용포, 바루나's weapons), between 아이라바타 and the 지하국대적.
-  raid_yonggung: { pow: 14, armor: '용왕의용포', shield: '거문고',
+  raid_yonggung: { pow: 14.2, armor: '용왕의용포', shield: '거문고',
     weapon: { warrior: '청룡의검', rogue: '도룡보도', mage: '해룡의지팡이', poet: '하늘개비', archer: '천부연궁', lancer: '금강비창', monk: '권제철갑', magus: '금홍비단봉', celestial: '금홍비포', dokkaebi: '금홍퇴', reaper: '바람홍옥명도' } },
   // 사흉수 확장 (2026-11-28, V5_RAIDS): 사흉수·아수라·암흑왕 레이드의 세트 — 지하국대적·선계보다 조금 위, 사흉수 무기(items.js
   // SAHYUNG 15~16.8)보다 아래. 이 레이드들의 목적은 세트가 아니라 사흉의 혈정·암흑의 결정이다.
