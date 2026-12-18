@@ -3690,7 +3690,10 @@ export const SIDE_STYLE = {
   // shieldT: 기원이 몸을 지키는 초 (game.js heal), selfShield 는 같은 것을 AI 몸에 (war.js castSkill). mend: 물결에 맞은 몬스터 하나마다 채우는 체력 몫 (game.js wave)
   p_wave_jung: { tint: SP.청백, tints: { fxHit: SP.하늘빛 }, type: '제압', stun: 0.6, dmgK: 0.85, line: '바른 기운의 진이 몸 둘레 두 칸에 펼쳐져 몬스터를 치고 0.6초 동안 묶는다' },
   p_spirit_jung: { tint: SP.금빛, type: '수호', shieldT: 3, selfShield: 3, line: '하늘의 기원이 체력을 채우고 몸을 감싸 3초 동안 받는 피해가 반으로 준다' },
-  p_seongi_jung: { tint: SP.옥빛, type: '정화', push: 2, mend: 0.005, dmgK: 0.85, line: '맑은 선기의 물결이 여섯 칸까지 퍼지며 몬스터를 두 칸 밀어내고, 맞은 몬스터 하나마다 체력을 0.5%씩 채운다(열까지)' },
+  // (천선전도 2026-12-18 사용자 "물방울 그림이 화면을 덮고 끈적해 보인다": 작은 물방울(62px)을 열세 칸에 맞추려 5×5로 깔아 화면이 초록 방울 판이 됐다.
+  //  고리 그림(마도사 파장, sx_ring)을 열세 칸으로 키워 보니 첫 칸들이 꽉 찬 원이라 다시 화면을 덮었다. 큰 그림 한 장 대신 물방울은 몸에 작게 한 번,
+  //  여덟 갈래로 물결과 함께 범위 끝(네 모서리까지)으로 퍼지고, 물결 앞머리는 옥빛 고리 셋이 둘, 넷, 여섯 칸에. 방울 끝, 고리 끝 = 맞는 끝)
+  p_seongi_jung: { tint: SP.옥빛, type: '정화', waveDrop: 'k_u_p_bubble', waveRing: '170,255,215', push: 2, mend: 0.005, dmgK: 0.85, line: '맑은 선기의 물결이 여섯 칸까지 퍼지며 몬스터를 두 칸 밀어내고, 맞은 몬스터 하나마다 체력을 0.5%씩 채운다(열까지)' },
   p_orb_sa: { tint: SP.진홍, type: '흡혈', leech: 0.12, line: '피로 물든 구슬이 가장 강한 몬스터를 치고, 준 피해의 12%를 빨아들인다' },
   p_judge_sa: { tint: SP.자흑, tints: { fxHit: SP.진홍 }, type: '저주', curse: 5, dmgK: 0.6, line: '하늘의 벌을 비틀어 몬스터 셋과 그 둘레 한 칸에 떨어뜨리고, 맞은 몬스터에 5초 동안 저주를 남겨 받는 피해를 늘린다' },
   p_flash_sa: { tint: SP.독록, tints: { fxCast: SP.자흑, fxHit: SP.자흑 }, type: '독', dot: 'poison', dotSec: 4, dotK: 1.6, line: '검은 섬광이 가장 강한 몬스터 둘을 꿰뚫고 4초 동안 짙은 독을 심는다' },

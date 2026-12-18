@@ -2357,6 +2357,7 @@ function updateWar(dt) {
   }
   const p = G.player, h = W.hero;
   h.tx = p.tx; h.ty = p.ty; h.x = p.x; h.y = p.y; h.hp = p.hp; h.maxHp = p.maxHp; h.dead = G.dead;
+  if (h.curse > 0) h.curse = G.dead ? 0 : Math.max(0, h.curse - dt); // (AI 기술의 저주가 대신 서는 몸에 걸린다: 초가 줄지 않아 받는 피해 1.25배가 끝없이 남았다)
   if (W.portal && !G.dead && portalStep(W, h)) { h.tx = p.tx; h.ty = p.ty; h.x = p.x; h.y = p.y; }
   // Lists of the living, by team, for every look-around this frame.
   const teams = teamsOf(W);
@@ -6705,7 +6706,11 @@ function castSkill(W, b, t, s) {
   // 정사의 결 (data.js SIDE_STYLE): 정파 수호기는 몸을 지키고, 사파 광폭기는 몸이 단다 (영웅의 castNow 와 같은 정의, 대회 1:1은 그대로)
   if (!W.duel && (d.selfShield || d.rage) && !(b.styleT && b.styleT[s.id] > G.t)) {
     (b.styleT = b.styleT || {})[s.id] = G.t + (d.every || 0);
-    if (d.selfShield) b.shield = Math.max(b.shield || 0, G.t + d.selfShield);
+    if (d.selfShield) {
+      b.shield = Math.max(b.shield || 0, G.t + d.selfShield);
+      // (2026-12-18: 영웅만 몸 방패 그림이 돌았다. 화면 안의 AI도 같은 그림, 한꺼번에 몇 장까지만: game.js guardOn)
+      if (d.guardFx && onScreen(b)) A.guardOn(d, b, aiAlpha(b.team || 0));
+    }
     if (d.rage) b.hasteT = Math.max(b.hasteT || 0, G.t + d.rage);
   }
   // (흡혈기 data.js SIDE_STYLE leech: 영웅은 한 방에 체력 2%까지 준 피해의 몫을 빤다. AI 는 맞힌 시전마다 2%까지 한 번)
@@ -15061,9 +15066,10 @@ function stIcons(G, ctx, b, y) {
   on.length = 0;
   if (b.stun > 0.3) on.push('stun');
   if (b.rootT > G.t) on.push('root');
-  if (b.curse > 0) on.push('curse');
   if (b.despairT > G.t) on.push('despair');
   const slow = b.slow > 0;
+  // 저주: 몬스터와 같은 머리 위 자줏빛 해골 (game.js curseMark, 한 화면 열여섯까지). 넘치면 줄의 아이콘으로
+  if (b.curse > 0 && !b.dead && !A.curseMark(b.x, y - (on.length || slow ? 8 : -6), b.id)) on.push('curse');
   if (!on.length && !slow) return;
   const n = on.length + (slow ? 1 : 0), w = 14; // (고수 견제: 10 → 14, a pinned 지존 seen at a glance)
   let x = Math.round(b.x - (n * w + (n - 1)) / 2);
@@ -17588,6 +17594,7 @@ function updateMuhan(dt) {
   const G = A.G(), W = G.war, p = G.player, h = W.hero;
   W.t += dt;
   h.tx = p.tx; h.ty = p.ty; h.x = p.x; h.y = p.y; h.hp = p.hp; h.maxHp = p.maxHp; h.dead = G.dead;
+  if (h.curse > 0) h.curse = G.dead ? 0 : Math.max(0, h.curse - dt); // (updateWar 와 같이: 대신 서는 몸의 저주도 초가 준다)
   aliveLists(W, W.teamIds.length);
   for (const b of W.bodies) if (!b.dead) W.alive[b.team].push(b);
   if (!h.dead && W.joined) W.alive[0].push(h);

@@ -3321,6 +3321,7 @@ function applyGear() {
   if (G.meal && G.meal.hp) hp *= 1 + G.meal.hp; // 주막 상차림
   G.side = SIDES[sideOf(c)] || null; // 정파·사파
   G.lone = !G.side && loneOf(c) ? loneK(c) : null; // 낭인: 고른 힘 (그 직업의 값)
+  G.sideBoss = G.side ? sideBoss(c, sideOf(c)) : 0; // 진영의 직업별 우두머리 보정 (SIDE_BOSS)
   G.sideK = G.side ? (1 + (G.side.dmg || 0)) * (1 + SIDE_RANK_DMG * sideRank(c).i) : G.lone ? 1 + G.lone.dmg : 1;
   if (G.side) hp = Math.round(hp * (1 + G.side.hp));
   else if (G.lone) hp = Math.round(hp * (1 + G.lone.hp));
@@ -12448,6 +12449,7 @@ function hurtEnemy(e, dmg, push = null) {
     * (own && !G.procHitting ? traitHit(e) : 1) // 직업 특성 (data.js CLASS_TRAIT: 투지·연타·저주 각인·뚝딱)
     * (own && G.side ? sideSkillK(G.blowSrc) : 1) // 정파는 여럿을 치는 기술, 사파는 하나를 노리는 기술
     * (own && G.lone && G.lone.boss && (e.kind === 'boss' || e.kind === 'mini') ? 1 + G.lone.boss : 1) // 낭인: 직업마다 우두머리·정예에게 (LONE.byCls)
+    * (own && G.sideBoss && (e.kind === 'boss' || e.kind === 'mini') ? 1 + G.sideBoss : 1) // 진영의 직업별 우두머리 보정 (SIDE_BOSS: 격투가, 무사)
     * (own && G.side && G.side.big && (e.kind === 'boss' || e.kind === 'mini' || e.war) ? 1 + G.side.big : 1) // 사파: 우두머리, 정예, 쟁의 무사에게 더 (2026-12-12 점검: 보스에서도 정파가 앞서 사파를 고를 까닭이 없었음)
     * (own && !(e.kind === 'boss' || e.kind === 'mini' || e.war) && SKILLS[G.blowSrc] && SKILLS[G.blowSrc].derive === 'sa' ? DERIVE_K.sa.minion : 1) // 사파 파생: 졸개에겐 덜 (강한 놈을 노리는 수)
   // 몬스터 역할 '방패': a blow from the side it guards (the hero there) is half stopped — from beside, behind, or while it reels, whole
@@ -15363,14 +15365,7 @@ function castNow(skill, st) {
     (G.styleT = G.styleT || {})[skill.id] = G.t + (def.every || 0);
     if (def.selfShield) {
       G.buffs.shield = Math.max(G.buffs.shield, G.t + def.selfShield);
-      if (def.guardFx && M.fx[def.guardFx]) {
-        const n0 = G.fxs.length;
-        fxOnBody(def.guardFx, p, -24, { scale: def.guardScale || 0.6, alpha: 0.9, ...(def.guardScale && !M.fx[def.guardFx].tint ? { tint: def.tint } : {}) }); // (guardScale: 몸 크기의 연 방패 그림, 진영 빛으로. tints.guardFx 가 있으면 그 빛)
-        // (2026-12-18 사용자 "천금보화의 몸 방패가 금빛 구름에 묻힌다": 0.6초 한 번 돌고 사라져, 늦게 터지는 큰 그림에 덮였다. 지키는 동안 내내 돌고
-        //  (끝 0.4초에 스러짐), 기술 그림 위 칸(top)에 그린다. 몸 하나에 그림 한 장이라 드는 값은 그대로)
-        const gf = G.fxs.length > n0 ? G.fxs[G.fxs.length - 1] : null;
-        if (gf && gf.id === def.guardFx) Object.assign(gf, { top: true, loop: true, life: Math.max(gf.life, def.selfShield), fadeOut: 0.4 });
-      }
+      guardOn(def, p);
     }
     if (def.rage) G.buffs.haste = Math.max(G.buffs.haste, G.t + def.rage);
   }
@@ -17201,10 +17196,19 @@ const TIER_KINDS = {
     const p = G.player;
     if (!tkNear(p.tx, p.ty, st.radius).length) return 0.3;
     const cx = p.tx, cy = p.ty, seen = new Set();
-    addFx(fxTiles(fxid, (st.radius * 2 + 1) * (def.fxK || 1), 'wv'), 0, -26, { follow: true, area: true }); // (def.fxK: 선기전도, 사용자: 너무 큼)
+    // (def.waveDrop, 천선전도: 큰 그림 한 장 대신 몸에 물방울 한 번, 여덟 갈래 방울이 물결과 함께 맞는 범위 끝(네 모서리 포함)까지. 물결 앞머리는 고리 셋)
+    const drop = def.waveDrop && M.fx[def.waveDrop];
+    if (drop) {
+      addFx(def.waveDrop, 0, -26, { follow: true, scale: 1.2, alpha: 0.7 });
+      for (let i = 0; i < 8; i++) {
+        const dx = [1, 1, 0, -1, -1, -1, 0, 1][i], dy = [0, 1, 1, 1, 0, -1, -1, -1][i], R = st.radius * TILE;
+        addFx(def.waveDrop, p.x, p.y - 22, { mv: [dx * R, dy * R, st.radius * 0.09], scale: 0.55, alpha: 0.75 });
+      }
+    } else addFx(fxTiles(fxid, (st.radius * 2 + 1) * (def.fxK || 1), 'wv'), 0, -26, { follow: true, area: true }); // (def.fxK: 선기전도, 사용자: 너무 큼)
     if (def.shieldT) G.buffs.shield = Math.max(G.buffs.shield, G.t + def.shieldT);
     for (let r = 1; r <= st.radius; r++) later(r * 0.09, () => {
-      shock(cx * TILE + TILE / 2, cy * TILE + TILE - 6, r + 0.3, '200,240,255');
+      if (!drop) shock(cx * TILE + TILE / 2, cy * TILE + TILE - 6, r + 0.3, '200,240,255');
+      else if (r % 2 === 0 || r === st.radius) shock(cx * TILE + TILE / 2, cy * TILE + TILE - 6, r + 0.5, def.waveRing); // (고리는 한 번에 넷까지라 짝수 칸과 끝 칸만: 끝 고리가 빠지지 않게)
       for (const e of around(cx, cy, r)) {
         if (seen.has(e)) continue;
         seen.add(e);
@@ -24241,7 +24245,7 @@ function openSideCompare(cls0) {
     const K = DERIVE_K[k];
     return { S,
       feel: `${S.feel}`,
-      stat: S.desc,
+      stat: S.desc + sideBossTxt(c, k),
       major: major.map(b => `<b>${b.name}</b>: ${b.ids.filter(id => SKILLS[id] && !SKILLS[id].evolved).map(id => SKILLS[id].name).join(', ')}`).join('<br>'),
       rider: k === 'jung' ? `${R.name}: 곁 ${R.n}에게 피해 ${Math.round(R.splash * 100)}% 번짐, ${Math.round(R.stun * 100)}% 기절` : `${R.name}: 출혈 ${R.bleed}초, 피해 +${Math.round(R.dmg * 100)}%, 체력 ${Math.round(R.exec * 100)}% 아래 졸개 처결`,
       derive: der.map(([b, n], i) => { const id = `${b}_${k}`, d = SKILLS[id], bd = SKILLS[b]; if (!d) return '';
@@ -24326,6 +24330,14 @@ const LONE = { name: '낭인', color: '#3e5a6e', dmg: 0.35, cd: 0.15, hp: 0.1, b
     archer: { dmg: 0.6 }, lancer: { dmg: 1.0, cd: 0.3, boss: -0.25 }, monk: { dmg: 0.65, boss: 0.25 }, magus: { dmg: 0.35, boss: -0.08 },
     celestial: { dmg: 0.2, boss: 0.42 }, dokkaebi: { dmg: 0.28, boss: 0.15 }, reaper: { dmg: 0.8, cd: 0.3, boss: -0.25 },
   } };
+// 진영의 직업별 우두머리 보정 (2026-12-18 사용자 "남은 개선사항"): 격투가와 무사는 보스에서 사파가 정파의 2~3배였다 (레벨 30, 자동 추천, 허수아비 보스,
+// 중앙값 5회: 격투가 정파 2.35만 대 사파 6.57만, 무사 1.54만 대 3.22만). 사파는 사혈:기의 저주(받는 피해 +40%)가 보스에 늘 걸려 있고
+// 구음백골조, 혈하창, 혈룡사멸이 한 몸을 거듭 친다. 정파의 기절과 밀쳐내기는 보스에 듣지 않는다. 정파는 떼를 누르는 편이라 차이는 두되,
+// 약한 쪽이 센 쪽의 70%쯤 오도록 정파는 더, 사파는 덜 (두 편 평균은 그대로라 낭인 보정 LONE.byCls 는 맞춰 둔 그대로). 우두머리와 정예에게만
+const SIDE_BOSS = { monk: { jung: 0.6, sa: -0.28 }, lancer: { jung: 0.38, sa: -0.18 } };
+function sideBoss(c, k) { return (SIDE_BOSS[c] && SIDE_BOSS[c][k]) || 0; }
+/** 진영 설명 뒤에 붙는 그 직업의 우두머리 보정 (없으면 빈 글). 보여 주는 수치 = SIDE_BOSS 그대로 */
+function sideBossTxt(c, k) { const v = sideBoss(c, k); return v ? `. ${josa((CLASSES.find(x => x.id === c) || {}).name || '', '은')} 우두머리와 정예에게 ${v > 0 ? '+' : '-'}${Math.round(Math.abs(v) * 100)}%` : ''; }
 /** 그 직업 낭인의 보상 (LONE.byCls[c], 없는 값은 LONE의 바탕 값). */
 function loneK(c) {
   const o = LONE.byCls[c] || {};
@@ -24616,7 +24628,7 @@ function sideHall(k) {
   head('주수 계열과 수법');
   row(`<b>정파와 사파의 기술 구조를 나란히 보기</b><span>주수 계열, 수법, 파생 기술, 무공, 승급 이름</span>`, [['비교', () => setTimeout(() => openSideCompare(cls))], ['기술 배치', () => setTimeout(() => openLoadout(cls))]]);
   row(`<b>${cls.name}: ${majorName(c, k)} 계열</b><span>${S.name}${particle(S.name, '은')} 이 계열을 닦습니다. 자동 추천과 성장에서 앞서고, ${riderTxt}</span>`, []);
-  row(`<b>${S.name}의 성향</b><span>${S.desc}</span>`, []);
+  row(`<b>${S.name}의 성향</b><span>${S.desc}${sideBossTxt(c, k)}</span>`, []);
   const sk = Object.values(SKILLS).filter(d => d.side === k).map(d => d.sideRank ? `${S.ranks[d.sideRank][0]} 계급 ${d.name}` : `${d.promo}차 ${d.name}`).join(', ');
   row(`<b>${S.name}의 무공</b><span>${sk}</span>`, []);
   head('승급 이름');
@@ -24714,7 +24726,7 @@ function askSide(cls, after) {
     // (무공: 진영 무공만. 9차 문파 절기까지 다 늘어놓으면 창이 화면 아래로 넘쳤다)
     const S = SIDES[k], sk = Object.values(SKILLS).filter(d => d.side === k && d.cls === 'all').map(d => d.sideRank ? `${S.ranks[d.sideRank][0]} ${d.name}` : `${d.promo}차 ${d.name}`).join(', ');
     const tn = loneTurn(cls, k), poor = tn && progress.gold < tn.gold;
-    return `<button class="sw-card sw-${k}" data-k="${k}"${poor ? ' disabled' : ''}><b>${S.name}</b><i>${S.hall}</i><p>${S.feel}</p><span>주수 계열: ${majorName(cls, k)} (${SIDE_RIDER[k].name})</span><span>${S.desc}</span><span>무공: ${sk}</span><span>필살기: ${ULT_SIDE[k].name}, ${ULT_SIDE[k].desc}</span>`
+    return `<button class="sw-card sw-${k}" data-k="${k}"${poor ? ' disabled' : ''}><b>${S.name}</b><i>${S.hall}</i><p>${S.feel}</p><span>주수 계열: ${majorName(cls, k)} (${SIDE_RIDER[k].name})</span><span>${S.desc}${sideBossTxt(cls, k)}</span><span>무공: ${sk}</span><span>필살기: ${ULT_SIDE[k].name}, ${ULT_SIDE[k].desc}</span>`
       + `${tn ? `<em>${SIDES[progress.loneFrom[cls]].name}를 떠나왔으니 전향 셈: 전 ${tn.gold.toLocaleString()}, 공적 절반${poor ? ' (전이 모자람)' : ''}</em>` : ''}</button>`;
   };
   // 낭인: 이미 낭인이면 두 편만 보인다
@@ -29735,6 +29747,27 @@ function durs(id) {
   const k = fxSnapK(id);
   return (fxDurs[id] = M.fx[id].durs.map(d => (M.fx[id].hold ? d : Math.max(Math.min(d, FX_SNAP.min), Math.min(d, 110) * k)) / 1000));
 }
+/**
+ * 정파 수호기의 몸 방패 (data.js SIDE_STYLE selfShield, guardFx): 영웅(castNow)과 대항전·쟁의 AI(war.js castSkill)가 같은 그림.
+ * (2026-12-18 사용자 "천금보화의 몸 방패가 금빛 구름에 묻힌다": 0.6초 한 번 돌고 사라져, 늦게 터지는 큰 그림에 덮였다. 지키는 동안 내내 돌고
+ *  (끝 0.4초에 스러짐), 기술 그림 위 칸(top)에 그린다. 몸 하나에 그림 한 장이라 드는 값은 그대로)
+ * AI는 화면 안의 몸만, 한꺼번에 GUARD_AI 장까지 (큰 싸움에 수호기 쓰는 문파원이 많다). alpha: AI 그림의 옅기 (war.js aiAlpha)
+ */
+const GUARD_AI = 4;
+function guardOn(def, b, alpha = 1) {
+  if (!def.guardFx || !M.fx[def.guardFx] || !b) return false;
+  const ai = b !== G.player && !b.hero;
+  if (ai) {
+    let n = 0;
+    for (const f of G.fxs) if (f.guard && f.on && f.t < f.life) n++;
+    if (n >= GUARD_AI) return false;
+  }
+  const n0 = G.fxs.length;
+  fxOnBody(def.guardFx, b, -24, { scale: def.guardScale || 0.6, alpha: 0.9 * alpha, ...(def.guardScale && !M.fx[def.guardFx].tint ? { tint: def.tint } : {}) }); // (guardScale: 몸 크기의 연 방패 그림, 진영 빛으로. tints.guardFx 가 있으면 그 빛)
+  const gf = G.fxs.length > n0 ? G.fxs[G.fxs.length - 1] : null;
+  if (gf && gf.id === def.guardFx) { Object.assign(gf, { top: true, loop: true, life: Math.max(gf.life, def.selfShield), fadeOut: 0.4, guard: true }); return true; }
+  return false;
+}
 /** 기술 이펙트 박자 (FX_SNAP): the skills' own pictures (their fx fields, set at boot: fxSnapInit) whose mean frame is over `ms` are
  *  played `ms` a frame on average (never under `min`); hit sparks (h_), 격 (g_), the 9차 필살기 (hold) and the sheets already cut
  *  to a pace (xe_) keep theirs. A skill whose blow waits on its picture (def.delay, def.hitAt) waits as much less. */
@@ -32110,6 +32143,15 @@ function camFollow(now, lead) {
 /** 그릴 몸 목록 (render가 매 프레임 비우고 다시 채움). */
 const DRAW_LIST = [];
 let curseT = -1; // 저주 해골 그림의 칸 시각 (처음 그릴 때 한 번 셈)
+let curseMarks = 0; // (저주 해골: 한 화면 열여섯까지, 몬스터·대항전 문파원·영웅을 함께 셈. render가 매 프레임 0으로)
+/** 저주 해골 한 칸 (x, 머리 위 y): 한 화면 열여섯을 넘으면 그리지 않고 false. 몬스터, 대항전·쟁의 문파원(war.js), 영웅이 같은 그림을 쓴다 */
+function curseMark(x, y, ph) {
+  if (curseMarks >= 16 || !M.fx.st_curse) return false;
+  curseMarks++;
+  if (curseT < 0) { const dd = durs('st_curse'); curseT = dd.slice(0, 15).reduce((a, b) => a + b, 0) + dd[15] / 2; } // (열여섯째 칸: 제 크기의 작은 해골, 17×14)
+  drawFx('st_curse', Math.round(x), Math.round(y + Math.sin(G.t * 4 + (ph || 0)) * 1.5), curseT, 1, 0, undefined, false);
+  return true;
+}
 function sortByFeet(list) {
   for (let i = 1; i < list.length; i++) {
     const b = list[i], y = b.y;
@@ -32345,7 +32387,7 @@ function render(now) {
   sortByFeet(bodies);
   const hidden = G.buffs.stealth > G.t;
   const heroAt = marked ? bodies.indexOf(p) : -1, xray = heroAt >= 0 && heroCovered(bodies, heroAt);
-  let curseMarks = 0; // (저주 해골: 한 화면 열여섯까지)
+  curseMarks = 0; // (저주 해골: 한 화면 열여섯까지)
   for (const b of bodies) {
     if (b.war) {
       War.drawBody(b);
@@ -32355,6 +32397,8 @@ function render(now) {
       if (!G.dead) drawAmbush(p);
       drawHero(now, hidden);
       if (p.sts) drawHeroStatus(p);
+      // (대항전·쟁: AI의 저주 기술에 맞은 영웅도 머리 위 해골. 기술은 대신 서는 몸 W.hero에, 역할 저주는 영웅 상태에 건다)
+      if (!G.dead && ((G.war && G.war.hero && G.war.hero.curse > 0) || (p.sts && p.sts.curse && p.sts.curse.until > G.t))) curseMark(p.x, p.y - (p.sts ? 100 : 88), 0);
       continue;
     }
     if (b.pet) {
@@ -32431,11 +32475,9 @@ function render(now) {
     if (b.stIcon && b.st && b.st[b.stIcon]) {
       const im = images[`hud/st_${STATUS[b.stIcon].icon}.png`];
       if (im && im.width) ctx.drawImage(im, Math.round(b.x - 6), Math.round(b.y - b.m.h * s - (b.kind ? 26 : 16)), 12, 12);
-    } else if (b.curse > 0 && b.hp > 0 && curseMarks < 16 && M.fx.st_curse) {
+    } else if (b.curse > 0 && b.hp > 0) {
       // 저주 (b.curse: 기술이 건 받는 피해 증가, 상태 아이콘 없이 초만 셌다): 머리 위에 연 저주의 해골 한 칸, 천천히 떠오르내림
-      curseMarks++;
-      if (curseT < 0) { const dd = durs('st_curse'); curseT = dd.slice(0, 15).reduce((x, y) => x + y, 0) + dd[15] / 2; } // (열여섯째 칸: 제 크기의 작은 해골, 17×14)
-      drawFx('st_curse', Math.round(b.x), Math.round(b.y - b.m.h * s - (b.kind ? 32 : 16) + Math.sin(G.t * 4 + (b.phase || 0)) * 1.5), curseT, 1, 0, undefined, false);
+      curseMark(b.x, b.y - b.m.h * s - (b.kind ? 32 : 16), b.phase);
     }
   }
   if (xray) drawHero(now, hidden, true); // (내 캐릭터 표시: seen through who stands in front of it)
@@ -34848,6 +34890,7 @@ window.__grow = n => { const p = G.player; p.lvl = n; p.next = xpFor(n); G.pendi
 window.__Z = () => Z;
 window.__gfx = () => ({ gfx: settings.gfx, at: gfxAt, Z, canvas: [canvas.width, canvas.height], ir: canvas.style.imageRendering, slow: gfxWatch.slow || 0, n: gfxWatch.n || 0, sum: gfxWatch.sum || 0 }); // test: 화질
 window.__zoom = () => ({ zoom: ZOOM, Z, VW, VH, VW0, VH0, big: bigField(), cam: G && G.camView }); // test: 화면 확대
+window.__guardOn = (id, b) => guardOn(SKILLS[id], b || G.player); // test: 정파 수호기의 몸 방패 그림 (AI 몸이면 화면 안 몇 장까지)
 window.__w2s = (x, y) => worldToScreen(x, y); // test (and the guide overlay): world to canvas pixels at the zoom
 window.__hurtPlayer = d => hurtPlayer(d, null);
 window.__hurtPlayerFrom = (d, e) => hurtPlayer(d, e);
@@ -35199,7 +35242,7 @@ const War = initWar({
   progress: () => progress, best: () => best, audio: () => audio, chosenClass: () => chosenClass, setChosenClass: c => { chosenClass = c; },
   saveProgress: () => saveJson('bs_progress', progress),
   ctx, canvas, images, pic, occ, crowd, CLASSES, SKILLS, FX, SHOT_FX, MATS, GYEOK, SPECIAL, GEAR, plainList,
-  place, step, advance, free, towards, faceTo, tickStatus, addFx, fxOn, fxOnArea, fxSquare, fxBudget, gfxRoom, hdOk: () => gfxAt && Z >= 2 && !memLow() && !gfxWatch.huntLow && !window.__noHd && !window.__noHdOthers, floatText, say, banner, outline, bar, drawBubble, drawGroundCached, boxOf,
+  place, step, advance, free, towards, faceTo, tickStatus, addFx, guardOn, curseMark, fxOn, fxOnArea, fxSquare, fxBudget, gfxRoom, hdOk: () => gfxAt && Z >= 2 && !memLow() && !gfxWatch.huntLow && !window.__noHd && !window.__noHdOthers, floatText, say, banner, outline, bar, drawBubble, drawGroundCached, boxOf,
   drawYhero2, drawYhero, yGearVariants, drawYunit, yunit, yunitAnim, tinted, fxWarm, shownNum, tidyNum, tidyHit, tidyNums, addShot, later, hurtPlayer, heroStatus, heal, gainXp, xpFor,
   heroBuffK, heroWarK, applyBuild, raidStart, startFxIds, startRun, showScreen, enterTown, savedGear, mhsDuel: MhS.MhsDuel, muhanKo, muhanDown: (run, by) => muhanDied(run, by), muhanBack, muhanPick, muhanAiKo, wear, bagPieces, gyeokText, loadImage, promo: id => promoOf(id),
   SINSU_GATE, specialName, raidName: id => (RAIDS.find(r => r.id === id) || { name: id }).name,
