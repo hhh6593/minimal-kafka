@@ -14922,6 +14922,7 @@ function castNow(skill, st) {
         if (def.cls !== 'all') meleeImpact(2);
         for (const e of hit.slice(0, def.max || 99)) {
           if (def.stun) { e.stun = def.stun; cutBlast(e); }
+          if (def.styleType && def.slow) e.slow = Math.max(e.slow || 0, def.slow); // (격퇴 data.js SIDE_STYLE)
           smite(e, (st.dmg + (def.scaleHp ? p.maxHp * def.scaleHp : 0)) * cbeats[0][1], [dx, dy]);
           hitOn(e);
           fling(e, p.tx, p.ty);
@@ -15005,6 +15006,12 @@ function castNow(skill, st) {
         later(rowFx ? rowAt(d) + (def.rowHit || 0) : 0.04 + (beam ? 0.06 : lpj && lpj.sp ? dur * Math.max(0, d - 0.5) / (def.depth - 0.5) : dur * Math.min(1, d / def.depth)), () => {
           hitOn(e);
           smite(e, st.dmg * lk, [dx, dy]);
+          // (정사의 결 data.js SIDE_STYLE: 줄을 꿰는 기술에도 묶기, 느리게, 출혈)
+          if (def.styleType) {
+            if (def.stun && e.hp > 0) { e.stun = Math.max(e.stun || 0, def.stun); cutBlast(e); }
+            if (def.slow) e.slow = Math.max(e.slow || 0, def.slow);
+            if (def.dot) applyStatus(e, def.dot, def.dotSec || 3, def.dotK || 1);
+          }
           // A thrust drives them on along it; one that went through throws them aside.
           if (def.dash) fling(e, e.tx - dy, e.ty - dx); else fling(e, lx, ly);
         });
@@ -15329,7 +15336,7 @@ function castNow(skill, st) {
     (G.styleT = G.styleT || {})[skill.id] = G.t + (def.every || 0);
     if (def.selfShield) {
       G.buffs.shield = Math.max(G.buffs.shield, G.t + def.selfShield);
-      if (def.guardFx && M.fx[def.guardFx]) fxOnBody(def.guardFx, p, -24, { scale: 0.6, alpha: 0.9 });
+      if (def.guardFx && M.fx[def.guardFx]) fxOnBody(def.guardFx, p, -24, { scale: def.guardScale || 0.6, alpha: 0.9, ...(def.guardScale ? { tint: def.tint } : {}) }); // (guardScale: 몸 크기의 연 방패 그림, 진영 빛으로)
     }
     if (def.rage) G.buffs.haste = Math.max(G.buffs.haste, G.t + def.rage);
   }
