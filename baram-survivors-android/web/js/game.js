@@ -14194,6 +14194,19 @@ function bigCast(s, st) {
   const d = SKILLS[s.id];
   return !!d && !!st.dmg && (d.kind === 'screen' || st.cd >= CAST_Q.bigCd);
 }
+// (5차 점검) 고유 기술 몇 가지가 제 손이 닿는 거리 (TIER_KINDS의 대상 찾기와 같은 셈). skillReach는 이들을 0(늘 닿음)으로 보아, 대열에서
+// 꺼내 쏘면 「대상 없음」으로 되돌아오며 차례와 간격만 썼다. 대열은 닿는 적이 생길 때까지 세워 두고(근접 직업은 앞쪽 적에게 돌진), 닿으면 먼저 보낸다.
+const TIER_REACH = {
+  ring10: (d, st) => (d.at === 'dense' ? (d.range || 5) : 0) + (d.radius || 1) + 0.5,
+  spot10: d => d.range || 4,
+  execute: d => (d.depth || 3) + 0.5,
+  sx_maehwa: (d, st) => st.range || d.range || 4,
+  spin: (d, st) => (st.radius || 1) + 1.5,
+  zan9: d => (d.range || 4) + 0.5,
+  bisa9: (d, st) => st.range || d.range || 3,
+  hwang9: (d, st) => (st.radius || d.radius || 3) + 1,
+  magung9: (d, st) => st.range || d.range || 5,
+};
 /** A ready skill takes its place in the queue (its wait runs on below zero while it stands there: what it owes). */
 function queueCast(s) {
   const Q = G.castQ || (G.castQ = []);
@@ -14220,13 +14233,16 @@ function serveCast() {
     // (돌격 잠금: one that carries the hero leaves the queue while it holds a ground, as one out of reach — nothing owed kept)
     if (movesSelf(d) && dashLocked()) { s.queued = false; s.timer = 0; Q.splice(i--, 1); dashHeld(s.id); continue; }
     if (movesSelf(d) && autoDashWait() > 0) { s.queued = false; s.timer = autoDashWait(); Q.splice(i--, 1); continue; } // (돌격 간격: out of the queue, its key counting the wait)
+    const tr = TIER_REACH[d.kind] && TIER_REACH[d.kind](d, st);
+    if (tr && !tkNear(p.tx, p.ty, tr).length) { s.timer = Math.max(s.timer, -st.cd); s.wantFoe = true; meleeLeap(); continue; } // (닿는 적 없음: 서서 기다림, 밀린 몫은 한 번의 쿨까지만)
     if (bigCast(s, st) && (G.windup || G.t < (G.bigUntil || 0))) continue; // one big at a time
-    const r = -s.timer / Math.max(0.2, st.cd);
+    const r = -s.timer / Math.max(0.2, st.cd) + (s.wantFoe ? 5 : 0); // (기다리던 적이 닿았으면 먼저)
     if (r > bestR) { bestR = r; best = i; }
   }
   if (best < 0) return;
   const s = Q.splice(best, 1)[0], st = stats(s);
   s.queued = false;
+  s.wantFoe = false;
   const k = 1 + Math.min(CAST_Q.kMax, Math.max(0, -s.timer) / Math.max(0.2, st.cd));
   s.timer = 0;
   G.castQn = (G.castQn || 0) + 1; // (measuring: casts out of the queue and what they carried)
@@ -15476,6 +15492,10 @@ function castNow(skill, st) {
       // (its hit picture, def.fxHit, on the first few each blow of it strikes)
       const smiteHit = def.fxHit ? (e, d, push) => { const r = smite(e, d, push); hitOn(e); return r; } : smite;
       const again = run({ skill, st, def, fxid, smite: smiteHit, hitOn, afterAt, p });
+      // (5차 점검, 사용자 세이브 전사: 청월참(몸 둘레 한 칸), 파천일섬(네 칸), 광야건곤(앞 세 칸), 매화검법이 시전 대기열에 서서 「대상 없음」만
+      //  되풀이하고 나가지 않았다(25초에 0~1번). 돌진(classFlourish)은 cleave, nova, 짧은 strike에만 붙어, 7차 이후의 고유 기술은 적이 제 곁까지
+      //  오기만 기다렸다. 근접 직업의 고유 기술이 닿을 적이 없으면 앞쪽 적에게 돌진하고 곧 다시 (돌격 끔, 거점 지킴, 직접 조작 중이면 그대로 기다림))
+      if (again && !SH && meleeLeap()) return retry(Math.min(again, 0.25));
       if (again) return retry(again);
       break;
     }
@@ -27951,27 +27971,30 @@ function closeIn(def) {
   if (def.kind === 'cleave' || def.kind === 'nova') return true;
   return def.kind === 'strike' && (def.range || 6) <= 2;
 }
+/** 근접 직업의 돌진: 앞쪽 5칸 안의 적 곁으로 (돌격 켬일 때, 1.5초(돌진기를 쓴 뒤는 3초)에 한 번, 곁에 적이 없을 때). 뛰었으면 true. */
+function meleeLeap() {
+  const p = G.player;
+  if (!MELEE.has(G.cls.id) || p.stepping || G.t - (G.dashAt || -9) <= (G.dashUsed ? 3 : 1.5) || steering() || dashLocked()) return false;
+  const beside = DIRS.some(([dx, dy]) => { const b = occ.get(key(p.tx + dx, p.ty + dy)); return b && b.m && !b.ally && !(b.war && b.team === SIDE); });
+  // (돌진 겨냥 2026-12-04: only to one in front — dashFoe; the nearest anywhere round sent the hero back and forth)
+  const ahead = !beside && dashFoe(5);
+  if (!ahead || tdist(ahead, p) > 5) return false;
+  const spot = dashLand(ahead, true);
+  if (!spot) return false;
+  G.dashAt = G.t;
+  eggCount('dash');
+  // Landing in the crowd, the hero is untouchable for a moment (it chose the fight, not the blows).
+  p.inv = Math.max(p.inv, 0.5);
+  leapTo(spot[0], spot[1]);
+  faceFoe(ahead);
+  return true;
+}
 function classFlourish(def, skill, st) {
   if (SH) return; // (the hero's own dash and flourish)
-  const p = G.player, cls = G.cls.id;
   if (!def || def.kind === 'ult' || def.kind === 'buff' || def.kind === 'aura') return;
-  const near = nearestEnemies(1, 6)[0];
-  if (MELEE.has(cls)) {
-    // 돌진: to the nearest foe out of reach, once a second and a half, when no blow lands by the hero.
-    const beside = DIRS.some(([dx, dy]) => { const b = occ.get(key(p.tx + dx, p.ty + dy)); return b && b.m && !b.ally && !(b.war && b.team === SIDE); });
-    // (돌진 겨냥 2026-12-04: only to one in front — dashFoe; the nearest anywhere round sent the hero back and forth)
-    const ahead = near && dashFoe(5);
-    if (ahead && !beside && !p.stepping && !steering() && !dashLocked() && G.t - (G.dashAt || -9) > (G.dashUsed ? 3 : 1.5) && tdist(ahead, p) <= 5 && closeIn(def)) {
-      const spot = dashLand(ahead, true);
-      if (spot) {
-        G.dashAt = G.t;
-        eggCount('dash');
-        // Landing in the crowd, the hero is untouchable for a moment (it chose the fight, not the blows).
-        p.inv = Math.max(p.inv, 0.5);
-        leapTo(spot[0], spot[1]);
-        faceFoe(ahead);
-      }
-    }
+  // 돌진 (근접 직업): to the foe in front out of reach, once a second and a half, when no blow lands by the hero (meleeLeap)
+  if (MELEE.has(G.cls.id)) {
+    if (closeIn(def) && nearestEnemies(1, 6)[0]) meleeLeap();
     return;
   }
   // Casters show only their own spell's effect: an extra meteor or bolt dropped on every cast
