@@ -5401,7 +5401,7 @@ function powerWith(cls, kind, tier, sp = null) {
 function bagPieces(cls, kind) {
   if (kind === 'shield' && !hasShield(cls.id)) return [];
   const b = bag(cls);
-  const out = b.filter(x => x.startsWith(kind + ':')).map(x => [+x.split(':')[1], null]);
+  const out = b.filter(x => x.startsWith(kind + ':')).map(x => [+x.split(':')[1], null]).filter(q => Number.isFinite(q[0]));
   if (kind === 'shield' || kind === 'helmet' || kind === 'cape') out.unshift([-1, null]);
   for (const id of b.filter(x => x.startsWith('sp:')).map(x => x.slice(3))) {
     const sp = SPECIAL[id];
@@ -6097,6 +6097,7 @@ function closeEquipWindow() {
   eqScroll = $('#equip-rows').scrollTop;
   $('#equip').hidden = true;
   stopFigure();
+  if (T && !G) syncTownGoal(); // (갈아입은 장비: 전투력과 다음 목표)
 }
 
 /** Android back / Esc: the top-most layer closes first. true when one did. */
@@ -7756,7 +7757,7 @@ function gyeokLine(g) {
   if (id) return gyeokText(id);
   return `${g.name}: 타격 시 ${Math.round(g.chance * 100)}%, 고정 피해${g.st ? ', 저주' : ''}${g.cdCut ? `, 핵심 기술 재사용 -${g.cdCut * 100}%` : ''}`;
 }
-$('#forge-close').onclick = () => { forgeEnd(); forgeOptAsk = false; $('#forge').hidden = true; if (!$('#equip').hidden) buildEquip(); };
+$('#forge-close').onclick = () => { forgeEnd(); forgeOptAsk = false; $('#forge').hidden = true; if (!$('#equip').hidden) buildEquip(); else if (T && !G) syncTownGoal(); };
 $('#equip-cards').onclick = () => openCards();
 
 $('#open-equip').onclick = () => openEquipWindow();
@@ -22120,30 +22121,65 @@ function storyCard(map, then) {
   document.body.append(w);
 }
 /** 성장 길: the class's road at a glance — its 승급 and their grounds, the regions conquered, the raids won. */
+// (성장 검토 2026-12-18) 끝물 저장은 창을 열면 「완료」 아홉 줄부터 나왔고 장비, 신발, 정사 계급은 아예 없었다. 맨 위에 지금 할 일
+// (다음 목표와 같은 것), 장비 부위마다 등급과 가장 약한 곳, 신발의 다음 켤레, 정사 공적과 다음 계급. 끝난 승급, 지역, 레이드는 한 줄로.
 function openRoadmap() {
   const cls = T ? T.cls : chosenClass, pr = promoOf(cls.id), raw = promoRaw(cls.id), names = (PROMOS[cls.id] || []).map((x, i) => promoName(cls.id, i + 1));
-  const W = listWin(`성장 길 (${cls.name})`, `${pr}차 승급, 전투력 ${manText(combatPower(cls))}`), head = W.head;
-  const row = (html, state, go) => W.row(html, [[state === 'done' ? '완료' : state === 'next' ? '이동' : '잠김', state === 'next' && go ? () => { $('#trade').hidden = true; go(); } : null]],
+  const cp = combatPower(cls);
+  const W = listWin(`성장 길 (${cls.name})`, `${pr}차 승급, 전투력 ${cp.toLocaleString()}`), head = W.head;
+  const close = () => { $('#trade').hidden = true; };
+  const row = (html, state, go) => W.row(html, [[state === 'done' ? '완료' : state === 'next' ? '이동' : '잠김', state === 'next' && go ? () => { close(); go(); } : null]],
     state === 'done' ? '' : state === 'next' ? 'ready' : 'locked');
+  const toStage = st => () => { pickedStage = st; mapTab = st.map || mapTab; showScreen('stages'); };
+  head('지금 할 일');
+  { let g = null;
+    try { g = nextGoal(cls); } catch (e) { g = null; }
+    if (g) W.row(`<b>다음 목표</b><span>${g.text}</span>`, [['이동', T ? () => { close(); townGoal = g; goTownGoal(); } : null]], 'ready'); }
   head('승급');
-  (PROMOS[cls.id] || []).forEach((x, i) => {
-    const st = STAGES.find(v => v.id === x.at), n = i + 1, done = pr >= n, next = n === pr + 1, hall = next && raw >= n;
+  const promos = PROMOS[cls.id] || [];
+  if (pr > 0) row(`<b>${pr >= promos.length ? '모든 승급 완료' : `1~${pr}차 완료`}</b><span>지금 ${pr}차${names[pr - 1] ? ` ${names[pr - 1]}` : ''}${sideOf(cls.id) ? `, ${SIDES[sideOf(cls.id)].name}` : loneOf(cls.id) ? `, ${LONE.name}` : ''}</span>`, 'done');
+  promos.forEach((x, i) => {
+    const n = i + 1;
+    if (pr >= n) return;
+    const st = STAGES.find(v => v.id === x.at), next = n === pr + 1, hall = next && raw >= n;
     const sk = Object.values(SKILLS).filter(d => forCls(d, cls.id) && d.cls === cls.id && d.promo === n && !d.evolved).map(d => d.name).slice(0, 3).join(', ');
-    row(`<b>${n}차${names[i] ? ` ${names[i]}` : ''}</b><span>${hall ? `정복 끝, ${hallName(cls.id)}에서 승급` : st ? josa(st.name, '을', '를') + ' 정복' : ''}${n > SIDE_AT && !hall && !loneOf(cls.id) ? `, ${hallName(cls.id)}에서 승급` : ''}${sk ? `, 새 기술: ${sk}` : ''}</span>`, done ? 'done' : next ? 'next' : 'lock',
-      hall ? () => (T ? sideHallWay() : sideHall(sideOf(cls.id) || 'jung')) : next && st ? () => { pickedStage = st; mapTab = st.map || mapTab; showScreen('stages'); } : null);
+    row(`<b>${n}차${names[i] ? ` ${names[i]}` : ''}</b><span>${hall ? `정복 끝, ${hallName(cls.id)}에서 승급` : st ? josa(st.name, '을', '를') + ' 정복' : ''}${n > SIDE_AT && !hall && !loneOf(cls.id) ? `, ${hallName(cls.id)}에서 승급` : ''}${sk ? `, 새 기술: ${sk}` : ''}</span>`, next ? 'next' : 'lock',
+      hall ? () => (T ? sideHallWay() : sideHall(sideOf(cls.id) || 'jung')) : next && st ? toStage(st) : null);
   });
+  // 정사 공적과 계급
+  { const k = sideOf(cls.id), r = k && sideRank(cls.id);
+    if (r) row(`<b>${SIDES[k].name} ${r.name}</b><span>공적 ${r.m}${r.next ? `, 다음 「${r.next[0]}」 ${r.next[1]} (정복, 레이드, 대항전에서)` : ', 가장 높은 계급'}, 주는 피해 +${Math.round(r.i * SIDE_RANK_DMG * 100)}%</span>`, r.next ? 'next' : 'done', r.next ? () => townErrand('side') : null);
+    else if (pr >= SIDE_AT && !loneOf(cls.id)) row('<b>정사 고르기</b><span>정파나 사파에 들면 정사 기술과 계급이 열림</span>', 'next', () => townErrand('side')); }
+  head('장비');
+  { const g = savedGear(cls), w = weakSlot(cls);
+    for (const k of EQ_KINDS) {
+      if (k === 'shield' && !hasShield(cls.id)) continue;
+      const r = Math.max(0, pieceRank(cls, g, k)), weak = w && w.k === k;
+      const key = gearKey(g, k), en = key ? enhOf(cls, key) : 0, enOk = key && rankNoEnh(cls, key) >= ENH.from - 1e-6;
+      W.row(`<b>${EQ_LABEL[k]} ${dpowG(r)}등급${weak ? ' <i style="color:#b03000">가장 약함</i>' : ''}</b><span>${pieceLabel(cls, k, g[k], g[k + 'Sp']) || '없음'}${enOk ? `, 단련 +${en}/${ENH.max}` : ''}</span>`,
+        [['대장간', T ? () => { close(); forgeTab = FORGE_KIND[k]; forgePick = null; forgeFresh = true; forgeLast = null; openForge(); } : null]], weak ? 'ready' : '');
+    }
+    const st = bootsState(progress), wb = st.worn && BOOT[st.worn], nb = bootNext();
+    row(`<b>신발 ${wb ? `${wb.grade}등급` : '없음'}</b><span>${wb ? `${wb.name}, 이동 +${wb.pct}%` : '맨발'}${nb ? `. 다음 ${nb.bt.name} (${nb.bt.grade}등급, 이동 +${nb.bt.pct}%): ${nb.lack}` : ', 가장 높은 등급'}</span>`, nb ? 'next' : 'done',
+      nb && !nb.bt.drop && T ? () => { forgeTab = '신발'; forgePick = nb.bt.name; forgeFresh = true; forgeLast = null; openForge(); } : null);
+  }
   head('지역');
+  const doneMaps = [];
   for (const [map] of REGION_QUESTS) {
     const all = STAGES.filter(v => v.map === map && !v.hidden), got = all.filter(v => progress.cleared[v.id]).length;
-    const first = all.find((v, i) => !progress.cleared[v.id] && unlocked(STAGES.indexOf(v)));
-    row(`<b>${REGION_NAME[map]}</b><span>사냥터 ${got}/${all.length}${(progress.story || {})[map] ? ', 이야기 열림' : ''}</span>`, got >= all.length ? 'done' : first ? 'next' : 'lock',
-      first ? () => { pickedStage = first; mapTab = first.map || mapTab; showScreen('stages'); } : null);
+    if (got >= all.length) { doneMaps.push(REGION_NAME[map]); continue; }
+    const first = all.find(v => !progress.cleared[v.id] && unlocked(STAGES.indexOf(v)));
+    row(`<b>${REGION_NAME[map]}</b><span>사냥터 ${got}/${all.length}${(progress.story || {})[map] ? ', 이야기 열림' : ''}</span>`, first ? 'next' : 'lock', first ? toStage(first) : null);
   }
+  if (doneMaps.length) row(`<b>모두 정복한 지역 ${doneMaps.length}곳</b><span>${doneMaps.join(', ')}</span>`, 'done');
   head('레이드');
-  for (const r of RAIDS.filter(x => !x.gwoe)) {
-    const won = (progress.raids || {})[r.id], open = raidOpen(r);
-    row(`<b>${r.name}</b><span>${won ? `${won}번 처치` : open ? `권장 ${manText(raidRec(r))}` : raidLock(r)}</span>`, won ? 'done' : open ? 'next' : 'lock',
-      open && !won ? () => townErrand('raid') : null);
+  const rs = RAIDS.filter(x => !x.gwoe), wonN = rs.filter(r => (progress.raids || {})[r.id]).length;
+  if (wonN) row(`<b>이긴 레이드 ${wonN}/${rs.length}곳</b><span>${rs.filter(r => (progress.raids || {})[r.id]).map(r => r.name.replace(/ 레이드$/, '')).join(', ')}</span>`, 'done');
+  for (const r of rs) {
+    if ((progress.raids || {})[r.id]) continue;
+    const open = raidOpen(r), rec = raidRec(r);
+    row(`<b>${r.name}</b><span>${open ? `권장 ${manText(rec)} / 내 ${manText(cp)}${rec > cp * GOAL_OVER ? ', 전투력 부족' : ''}` : raidLock(r)}</span>`, open ? 'next' : 'lock',
+      open ? () => { pickedStage = r; mapTab = 'raid'; showScreen('stages'); } : null);
   }
   W.show();
 }
@@ -22292,6 +22328,7 @@ function updateTown(dt) {
   }
   townWarps();
   if (!T) return; // a gate taken (the training ground) leaves the town
+  if ((T.cpT = (T.cpT || 0) - dt) <= 0) { T.cpT = 1; townPower(); } // (승급, 정사 의식 뒤의 전투력: 1초에 한 번)
   updateWalkers(dt);
   lifeTick(dt);
   if (T.area === MUHAN_HALL) muhanLobbyTick(dt);
@@ -24625,6 +24662,13 @@ if (progress && !progress.promoGate) {
   progress.promoGot = progress.promoGot || {};
   for (const c of CLASSES) progress.promoGot[c.id] = Math.max(progress.promoGot[c.id] || 0, promoRaw(c.id));
 }
+// (성장 검토 2026-12-18) 사용자 저장의 주술사 가방에 「shield:undefined」가 있었다(옛 길이 등급 없이 넣음). 그 하나로 자동 장착의 전투력이
+// NaN이 되어 「가장 강한 장비」가 멈췄다. 부위:숫자가 아닌 열쇠는 불러올 때 버린다 (몇 번을 불러도 같다).
+if (progress && progress.inv) for (const [c, b] of Object.entries(progress.inv)) {
+  if (!Array.isArray(b)) continue;
+  const ok = b.filter(x => typeof x === 'string' && (x.startsWith('sp:') || !/^(weapon|armor|shield|helmet|cape):/.test(x) || /^[a-z]+:-?\d+$/.test(x)));
+  if (ok.length !== b.length) progress.inv[c] = ok;
+}
 function hallName(c) { const S = SIDES[sideOf(c)]; return S ? S.hall : loneOf(c) ? '정복한 자리' : '정파나 사파 본진'; }
 function promoName(c, n) { return sidePromoName(c, sideOf(c), n) || (PROMO_NAMES[c] || [])[n - 1] || ''; }
 function majorName(c, k) { const L = BRANCHES[c] || []; return [].concat(majorBranch(c, k)).map(b => L[b] && L[b].name).filter(Boolean).join('·'); }
@@ -26276,12 +26320,23 @@ function claimAll() {
 // One line at the top of the town: the nearest thing that makes the hero stronger — a 의뢰 to claim,
 // the next 승급's ground, the next raid's gate, the next 조합 — and a tap goes there.
 
-/** The next goal for a class: { text, go } (go: an errand for townErrand, or a stage to open). */
+/** The next goal for a class: { text, go } (go: an errand for townErrand, or a stage to open; raid: the raid to open;
+ *  forge: { tab, pick } the 대장간 on that tab and row). */
+// (성장 검토 2026-12-18) 빠졌던 길: 3차를 마치고 정사를 안 고른 직업(정사 기술이 잠김), 정복을 마치고 본진에서 받을 승급이
+// 남은 직업(「정복」이라고만 나왔다), 가방에 더 강한 장비가 있는데 안 입은 때, 다 모은 신발. 권장이 내 전투력보다 15% 넘게 높은
+// 레이드는 「레이드 도전」 대신 가장 약한 부위를 올리라고. 목표를 누르면 그 레이드, 그 조합 줄이 바로 열린다(예전엔 첫 레이드, 장비 창).
+const GOAL_OVER = 1.15;
 function nextGoal(cls, noClaim = false) {
   const n = noClaim ? 0 : claimable();
   if (n) return { text: `의뢰 보상 ${n}개를 받을 수 있습니다. 눌러서 받기 (관원은 지도에 표시)`, go: 'clerk', hot: true };
-  // The next 승급: its ground, or the ground that opens it.
   const pr = promoOf(cls.id), promos = PROMOS[cls.id] || [];
+  // 정사: 3차를 마쳤는데 정파도 사파도 낭인도 아님 (정사 기술과 4차부터의 승급이 그 본진에)
+  if (pr >= SIDE_AT && !sideOf(cls.id) && !loneOf(cls.id))
+    return { text: `정사 고르기: 국내성 무림맹(정파)이나 부여성 사도련(사파)에서 정사 기술${pr <= SIDE_AT ? '과 4차 승급' : ''}이 열림`, go: 'side', hot: true };
+  // 정복을 마친 승급: 본진에서 받기
+  if (pr < promos.length && promoRaw(cls.id) > pr && sideOf(cls.id))
+    return { text: `${pr + 1}차 승급 받기: 정복을 마쳤으니 ${hallName(cls.id)}에서`, go: 'side_hall', hot: true };
+  // The next 승급: its ground, or the ground that opens it.
   if (pr < promos.length) {
     const at = promos[pr].at, i = STAGES.findIndex(s => s.id === at), st = STAGES[i];
     const spells = Object.values(SKILLS).filter(d => d.cls === cls.id && !d.derive && d.promo === pr + 1 && !d.evolved).map(d => d.name).slice(0, 2);
@@ -26296,38 +26351,113 @@ function nextGoal(cls, noClaim = false) {
     }
     if (st && j >= 0 && unlocked(j)) return { text: `다음 승급 ${pr + 1}차 (${st.name}): 먼저 ${josa(STAGES[j].name, '을', '를')} 정복`, stage: STAGES[j] };
   }
+  const cp = combatPower(cls), recTxt = rec => `권장 ${manText(rec)} / 내 ${manText(cp)}`;
+  // 가방의 더 강한 장비 (자동 장착과 같은 셈): 가장 값싼 성장
+  { let sw = null;
+    try { sw = bestSwaps(cls); } catch (e) { sw = null; }
+    const up = sw && sw.out.length ? cpOfGear(cls, sw.after) - cp : 0;
+    // (한 번 눌러 장비 창을 보고도 안 바꾼 같은 조합은 다시 조르지 않는다: 일부러 고른 장비일 수 있음)
+    const key = sw ? sw.out.map(o => o.kind + ':' + o.to).join('|') : '';
+    if (up > Math.max(50, cp * 0.01) && (progress.goalSkip || {})[cls.id] !== key)
+      return { text: `더 강한 장비 착용: ${sw.out.map(s => EQ_LABEL[s.kind]).join(', ')}, 전투력 +${up.toLocaleString()} (장비 창의 자동 장착)`, go: 'smith', hot: true, skip: [cls.id, key] }; }
   // 문파 기술 배우기 (게임성 분석 4차 #8): 공훈이 쌓여 배울 수 있는 기술이 있으면 (대항전 게시판의 문파 기술)
   { const sk = GUILD_SKILLS.find(x => guildCan(progress, x.id).ok);
     if (sk) { const g = progress.guild, lv = (g.sk[sk.id] || 0) + 1;
       return { text: `문파 기술 배우기: 문파 공훈 ${g.gh}로 「${sk.name}」 ${lv}단계 (문파관 장로)`, go: 'guild' }; } }
   // (게임성 분석 2026-12-09: 다음 목표를 전투력으로) 아직 정복 못 한 열린 깊은 땅 가운데 권장이 내 전투력의 1.05배 아래인 첫 곳
-  const cp = combatPower(cls), recTxt = rec => `권장 ${manText(rec)} / 내 ${manText(cp)}`;
   const deepNext = STAGES.find((s, i) => recDeep(s) && !s.hidden && unlocked(i) && !progress.cleared[s.id] && huntRec(s, cls) <= cp * 1.05);
   // The next raid: the first not won, open or the gate it waits on.
   // (4차 분석 #12: 끝물에 다음 목표가 내 전투력의 반도 안 되는 옛 레이드였다. 권장이 내 0.6배 아래인 레이드는 쉬운 레이드로,
   //  열린 것 가운데 쉽지 않은 레이드가 먼저, 쉬운 것은 사냥터, 이번 주의 땅, 조합, 주간 의뢰 뒤로)
   const raidsLeft = RAIDS.filter(r => !r.gwoe && !(progress.raids || {})[r.id]);
   const raidEasy = r => raidRec(r) < cp * 0.6;
-  const raid = raidsLeft.find(r => raidOpen(r) && !raidEasy(r)) || raidsLeft[0];
-  const rRec = raid ? raidRec(raid) : 0, easyRaid = !!raid && raidOpen(raid) && rRec < cp * 0.6;
-  if (raid && raidOpen(raid) && !easyRaid && (!deepNext || rRec <= huntRec(deepNext, cls))) return { text: `레이드 도전: ${raid.name} (${recTxt(rRec)}), 이기면 세트 장비와 레이드주화`, go: 'raid' };
+  // (권장이 내 전투력의 GOAL_OVER배 안쪽인 것 먼저: 열린 레이드 가운데 가장 쉬운 「쉽지 않은」 것)
+  const openHard = raidsLeft.filter(r => raidOpen(r) && !raidEasy(r)).sort((x, y) => raidRec(x) - raidRec(y));
+  const raid = openHard[0] || raidsLeft[0];
+  const rRec = raid ? raidRec(raid) : 0, easyRaid = !!raid && raidOpen(raid) && rRec < cp * 0.6, overRaid = !!raid && raidOpen(raid) && rRec > cp * GOAL_OVER;
+  if (raid && raidOpen(raid) && !easyRaid && !overRaid && (!deepNext || rRec <= huntRec(deepNext, cls))) return { text: `레이드 도전: ${raid.name} (${recTxt(rRec)}), 이기면 세트 장비와 레이드주화`, go: 'raid', raid };
   if (deepNext) return { text: `다음 사냥터: ${josa(deepNext.name, '을', '를')} 정복 (${recTxt(huntRec(deepNext, cls))})`, stage: deepNext };
+  // 다 모은 신발 (모든 직업 공용): 지금 신은 것보다 높은 등급 가운데 가장 높은 것
+  { const bt = bootReady();
+    if (bt) return { text: `신발 장만: ${bt.name} (${bt.grade}등급, 이동 +${bt.pct}%), 재료가 모였습니다`, go: 'smith', forge: { tab: '신발', pick: bt.name }, hot: true }; }
+  // 단련 (+1 ~ +10, 늘 됨): 입은 장비 가운데 재료와 전이 되는 것 (쌓인 겁화의 파편, 은나무 파편이 등급이 된다)
+  { const e = enhGoal(cls);
+    if (e) return { text: `단련: ${EQ_LABEL[e.kind]} ${e.name} +${e.n} → +${e.n + 1} (등급 ${dpowG(e.a)} → ${dpowG(e.b)}), 재료가 있습니다`, go: 'smith', forge: { tab: '단련', enh: e.key } }; }
   // 이번 주의 땅: one not yet conquered this week
   const WL = weekLands(), wl = WL.lands.find(x => !WL.done[x.id]);
   const wst = wl && STAGES.find(x => x.id === wl.id), wa = wl && WEEK_AFFIX.find(a => a.id === wl.a);
   if (wst && wa) return { text: `이번 주의 땅: ${josa(wst.name, '을')} 정복하면 보물 상자 (${wa.name})`, stage: wst };
   // The 조합 nearest to done among the pieces this class lacks (its gate open).
   const c = nextCraft(cls);
-  if (c) return { text: `다음 조합: ${c.name} (${c.need})`, go: 'smith' };
+  if (c && c.ready) return { text: `다음 조합: ${c.name} (${c.need})`, go: 'smith', forge: c.forge, hot: true };
+  // 권장보다 약한 레이드: 가장 약한 부위부터
+  if (overRaid) {
+    const w = weakSlot(cls);
+    return { text: `전투력 올리기: ${raid.name} ${recTxt(rRec)}. 가장 약한 ${EQ_LABEL[w.k]} ${dpowG(w.r)}등급부터 (대장간)`, go: 'smith', forge: { tab: FORGE_KIND[w.k] } };
+  }
+  if (c) return { text: `다음 조합: ${c.name} (${c.need})`, go: 'smith', forge: c.forge };
   if (raid && !easyRaid) {
     const gate = STAGES.find(x => x.id === raid.open);
-    return { text: `다음 레이드 ${raid.name}: ${gate && !progress.cleared[gate.id] ? `${josa(gate.name, '을', '를')} 정복하면 열림` : raidLock(raid)}`, stage: gate && !progress.cleared[gate.id] ? gate : null, go: 'raid' };
+    return { text: `다음 레이드 ${raid.name}: ${gate && !progress.cleared[gate.id] ? `${josa(gate.name, '을', '를')} 정복하면 열림` : raidLock(raid)}`, stage: gate && !progress.cleared[gate.id] ? gate : null, go: 'raid', raid };
   }
   const W = progress.weekly, wk = weeklyQuests();
   const left = wk.filter(q => !W.claimed.includes(q.id)).length;
   if (left) return { text: `이번 주 의뢰 ${wk.length - left}/${wk.length}, 모두 완료하면 주간 상자`, go: 'clerk' };
-  if (easyRaid) return { text: `밀린 레이드: ${raid.name} (${recTxt(rRec)}), 가볍게 꺾고 세트 장비와 레이드주화`, go: 'raid' };
-  return { text: '대장장이에게서 용무기와 사신수 장비 강화하기', go: 'smith' };
+  if (easyRaid) return { text: `밀린 레이드: ${raid.name} (${recTxt(rRec)}), 가볍게 꺾고 세트 장비와 레이드주화`, go: 'raid', raid };
+  // 쌓인 레이드주화: 이번 주 보급 상자가 남았으면
+  { const RSw = raidSupplyWeek(), price = raidSupplyPrice(RSw.box), lft = raidBoxN() - RSw.box;
+    if (lft > 0 && (progress.coins || 0) >= price * 3) return { text: `레이드주화 ${(progress.coins || 0).toLocaleString()}개: 레이드 상점 보급 상자 이번 주 ${lft}번 남음 (세트 장비, 성물, 코디)`, go: 'smith', forge: { tab: '상점' } }; }
+  return { text: '대장장이에게서 용무기와 사신수 장비 강화하기', go: 'smith', forge: { tab: '강화' } };
+}
+/** 입은 장비 가운데 지금 단련할 수 있는 것 (+10까지, 늘 되는 단): 단이 가장 낮은 것, 같으면 등급이 높은 것. 없으면 null. */
+function enhGoal(cls) {
+  const g = savedGear(cls), mats = progress.mats || {};
+  let best = null;
+  for (const kind of EQ_KINDS) {
+    if (kind === 'shield' && !hasShield(cls.id)) continue;
+    const key = gearKey(g, kind);
+    if (!key) continue;
+    const r = rankNoEnh(cls, key);
+    if (!(r >= ENH.from - 1e-6)) continue;
+    const n = enhOf(cls, key);
+    if (n >= ENH.safe) continue;
+    const c = enhCost(n + 1);
+    if ((progress.gold || 0) < c.gold || !Object.entries(c.mats).every(([id, v]) => (mats[id] || 0) >= v)) continue;
+    if (!best || n < best.n || (n === best.n && r > best.r)) best = { kind, key, n, r, name: keyName(cls, key), a: r + enhGain(r, n), b: r + enhGain(r, n + 1) };
+  }
+  return best;
+}
+/** 가장 약한 입은 부위 (방패는 드는 직업만): { k, r } (r: 별과 단련까지 든 등급). */
+function weakSlot(cls) {
+  const g = savedGear(cls);
+  let w = null;
+  for (const k of EQ_KINDS) {
+    if (k === 'shield' && !hasShield(cls.id)) continue;
+    const r = Math.max(0, pieceRank(cls, g, k));
+    if (!w || r < w.r) w = { k, r };
+  }
+  return w;
+}
+const dpowG = r => Math.round(r * 10) / 10;
+/** 지금 만들 수 있는 신발 가운데 신은 것보다 등급이 높은 가장 높은 켤레 (없으면 null). */
+function bootReady() {
+  const st = bootsState(progress), mats = progress.mats || {}, worn = st.worn ? BOOT[st.worn].grade : 0;
+  let best = null;
+  for (const bt of BOOTS) {
+    if (bt.drop || bt.grade <= worn || st.have.includes(bt.id) || (bt.from && !st.have.includes(bt.from))) continue;
+    const ok = bt.coins ? (progress.coins || 0) >= bt.coins : Object.entries(bt.mats).every(([id, n]) => (mats[id] || 0) >= n) && (progress.gold || 0) >= bt.gold;
+    if (ok && (!best || bt.grade > best.grade)) best = bt;
+  }
+  return best;
+}
+/** 다음에 노릴 신발 (신은 것보다 한 등급 위부터, 바탕 켤레를 가진 것): { bt, lack } 또는 null (20등급이면). */
+function bootNext() {
+  const st = bootsState(progress), mats = progress.mats || {}, worn = st.worn ? BOOT[st.worn].grade : 0;
+  const bt = BOOTS.find(x => x.grade > worn && !st.have.includes(x.id) && (!x.from || st.have.includes(x.from) || x.from === st.worn));
+  if (!bt) return null;
+  const lack = bt.drop ? `사냥터 보스가 떨굼` : bt.coins ? `레이드주화 ${(progress.coins || 0).toLocaleString()}/${bt.coins}`
+    : Object.entries(bt.mats).map(([id, n]) => `${MATS[id].name} ${Math.min(n, mats[id] || 0)}/${n}`).join(', ') + `, ${won(bt.gold)}`;
+  return { bt, lack };
 }
 /** The 조합 recipe this class lacks that is nearest to done, as { name, need }. */
 function nextCraft(cls) {
@@ -26354,7 +26484,8 @@ function nextCraft(cls) {
     const at = f && (STAGES.find(v => v.id === f) || RAIDS.find(v => v.id === f));
     return `${MATS[id].name} ${have}/${n}${at ? ` (${at.name})` : ''}`;
   }).join(', ');
-  return { name: sp ? specialName(sp, cls.id) : bestC.id, need: bestK >= 1 ? `재료가 모였습니다! (${won(bestC.gold)})` : lack };
+  const name = sp ? specialName(sp, cls.id) : bestC.id;
+  return { name, need: bestK >= 1 ? `재료가 모였습니다! (${won(bestC.gold)})` : lack, ready: bestK >= 1 && (progress.gold || 0) >= bestC.gold, forge: { tab: FORGE_KIND[bestC.kind] || null, pick: name } };
 }
 // (마을 단추의 붉은 점은 2026-12-14 사용자 "사라지지 않아서 거슬리기만 해"로 뺐다)
 import { GUILD_SKILLS, guildCan } from './league.js';
@@ -26362,6 +26493,7 @@ let townGoal = null;
 function syncTownGoal() {
   const b = $('#town-goal');
   if (!b || !T) return;
+  townPower();
   try { townGoal = nextGoal(T.cls); } catch (e) { console.error(e); townGoal = null; }
   b.hidden = !townGoal;
   if (!townGoal) return;
@@ -26370,9 +26502,40 @@ function syncTownGoal() {
   const k = $('#town-quick button[data-go="clerk"]'), n = claimable();
   if (k) { k.textContent = n ? `의뢰 (${n})` : '의뢰'; k.classList.toggle('hot', !!n); }
 }
+/** 마을 이름 띠의 전투력 (성장 검토 2026-12-18: 강해진 것이 마을 어디에도 안 보였다). 직업마다 마지막으로 본 값(progress.cpSeen)보다
+ *  오르면 ▲ 오른 만큼이 떠오르고 숫자가 금빛으로 번쩍인다 (사냥에서 자동 장착, 강화, 승급, 단련 뒤에 마을에 오면). */
+function townPower() {
+  const el = $('#town-cp');
+  if (!el || !T || !T.cls) return;
+  // (창이 열려 있는 동안은 그대로: 닫고 마을이 보일 때 오른 만큼을 보여 준다)
+  if (['#forge', '#equip', '#trade', '#promo-fx', '#side-win'].some(q => { const w = $(q); return w && !w.hidden; })) return;
+  const id = T.cls.id, cp = combatPower(T.cls), seen = progress.cpSeen = progress.cpSeen || {}, was = seen[id];
+  if (el.dataset.v !== String(cp)) { el.dataset.v = cp; el.innerHTML = `<small>전투력</small> ${cp.toLocaleString()}`; }
+  if (was === cp) return;
+  seen[id] = cp;
+  saveJson('bs_progress', progress);
+  if (!(was > 0) || cp <= was) return;
+  // (마을에 막 들어온 때는 화면이 밝아진 뒤에)
+  setTimeout(() => {
+    if (!T || !el.isConnected) return;
+    el.classList.remove('up');
+    void el.offsetWidth; // (번쩍임을 다시)
+    el.classList.add('up');
+    const f = document.createElement('i');
+    f.className = 'cp-rise';
+    f.textContent = `▲${(cp - was).toLocaleString()}`;
+    el.append(f);
+    setTimeout(() => f.remove(), 2800);
+    audio && audio.play('levelup');
+  }, 600);
+}
 function goTownGoal() {
   const g = townGoal;
   if (!g) return;
+  if (g.skip) { (progress.goalSkip = progress.goalSkip || {})[g.skip[0]] = g.skip[1]; saveJson('bs_progress', progress); }
+  // (성장 검토 2026-12-18) 목표가 말한 그 레이드, 그 대장간 줄로 (예전엔 열린 첫 레이드, 장비 창)
+  if (g.raid && raidOpen(g.raid)) { pickedStage = g.raid; mapTab = 'raid'; showScreen('stages'); return; }
+  if (g.forge && g.forge.tab) { forgeTab = g.forge.tab; forgePick = g.forge.pick || null; if (g.forge.enh) { enhPick = g.forge.enh; enhTo = null; } forgeFresh = true; forgeLast = null; openForge(); return; }
   if (g.stage) {
     pickedStage = g.stage;
     mapTab = g.stage.map || mapTab;
@@ -35032,7 +35195,9 @@ window.__quests = () => openQuests();
 // Test (pkg C): the 의뢰 board as data, the next goal of a class, a piece picked up, the 승급 의식.
 window.__meta = () => ({ daily: dailyQuests(), weekly: weeklyQuests(), claimable: claimable(), level: metaLevel(),
   quests: QUESTS.map(q => ({ id: q.id, text: q.text, need: q.need, have: q.have(qstats()) })) });
-window.__nextGoal = c => nextGoal(CLASSES[c]);
+window.__nextGoal = (c, noClaim = false) => nextGoal(CLASSES[c], noClaim);
+window.__swaps = c => { const s = bestSwaps(CLASSES[c]); return s.out.map(o => [o.kind, o.from, o.to]); }; // test: 자동 장착이 바꿀 부위
+window.__pw = (c, kind) => { const cls = CLASSES[c]; return bagPieces(cls, kind).map(q => [q[0], q[1], powerWith(cls, kind, q[0], q[1])]).filter(x => !Number.isFinite(x[2])); }; // test: 값이 수가 아닌 장비
 window.__pickGear = g => pickGear(g);
 window.__gearFind = (how = 'boss') => { rollGearFind(G.enemies[0] || null, how, true); return G.drops.filter(d => d.gear && d.gear.find).map(d => d.gear.sp); }; // test: a 전리품 now
 window.__promoCeremony = (c, n) => promoCeremony([{ n, cls: CLASSES[c], ids: Object.keys(SKILLS).filter(k => SKILLS[k].cls === CLASSES[c].id && forCls(SKILLS[k], CLASSES[c].id) && SKILLS[k].promo === n) }]);

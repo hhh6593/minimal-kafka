@@ -292,6 +292,14 @@
   .town-head { align-self: center; display: flex; flex-direction: column; align-items: stretch; max-width: min(94vw, 640px); }
   .town-top { display: flex; justify-content: space-between; align-items: center; padding: 2px 8px; font-weight: 700; color: #f6e6c0;
       background: rgba(30, 16, 8, .85); border: 1px solid #a0602a; gap: 24px; }
+  /* 전투력 (성장 검토 2026-12-18): 오르면 금빛으로 번쩍이고 ▲ 오른 만큼이 떠오른다 */
+  #town-cp { position: relative; white-space: nowrap; font: 700 13px/18px G11, monospace; color: #ffb0a0; text-shadow: 1px 1px 0 #000; }
+  #town-cp small { font: 10px G9, monospace; color: #ffc860; margin-right: 2px; }
+  #town-cp.up { animation: cp-up 1.6s ease-out; }
+  @keyframes cp-up { 0% { color: #fff6c0; text-shadow: 0 0 8px #ffd040, 1px 1px 0 #000; transform: scale(1.18); } 100% { color: #ffb0a0; transform: scale(1); } }
+  #town-cp .cp-rise { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); font: 700 12px G11, monospace; font-style: normal; color: #ffe060;
+    text-shadow: 1px 1px 0 #000, 0 0 4px #a06000; pointer-events: none; animation: cp-rise 2.8s ease-out forwards; }
+  @keyframes cp-rise { 0% { opacity: 0; transform: translate(-50%, 6px); } 15% { opacity: 1; } 70% { opacity: 1; transform: translate(-50%, 22px); } 100% { opacity: 0; transform: translate(-50%, 26px); } }
   /* The purse: two chips, a coin picture before each number, light on dark (it was a faint line). */
   .wallet { display: inline-flex; gap: 6px; align-items: center; vertical-align: middle; }
   .wchip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px 1px 3px; border-radius: 9px;
@@ -1643,7 +1651,7 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
 
 <div id="town" class="screen" hidden>
   <div class="town-head">
-    <div class="town-top"><span id="town-name"></span><span id="town-gold"></span></div>
+    <div class="town-top"><span id="town-name"></span><span id="town-cp"></span><span id="town-gold"></span></div>
     <button id="town-goal" class="btn" hidden></button>
     <div id="mh-hud" hidden></div>
   </div>
