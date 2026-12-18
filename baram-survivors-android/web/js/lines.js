@@ -18,6 +18,7 @@ import { RAID_LINES } from './lines_raid.js';
 import { EXTRA_LINES } from './lines_extra.js';
 import { MORE_LINES, MORE_LINES_B } from './lines_more.js';
 import { REACT_LINES } from './lines_react.js'; // (마을 사람의 눈길, 북적이는 무리, 무한장)
+import { NEWS_LINES } from './lines_news.js'; // (마을 소식, 정사의 눈길, 가게 사람의 말)
 
 export const PERSONAS = { vet: '고인물', newb: '뉴비', brag: '허세꾼', healer: '친절한 치유사', trader: '장사꾼', grump: '투덜이', quiet: '과묵한', prank: '장난꾸러기' };
 const PKEYS = Object.keys(PERSONAS);
@@ -30,7 +31,7 @@ export const JOSA_FORMS = Object.keys(JOSA);
 export const GUILD_NAMES = ['청운', '흑월', '백호', '주작', '현무', '청룡', '천하', '무림', '은하', '적월', '설화', '비천'];
 // (the files add to one another: a key in two of them has the rows of both)
 const BANK = new Map();
-for (const src of [TOWN_LINES, TALK_LINES, FIGHT_LINES, RAID_LINES, EXTRA_LINES, MORE_LINES, MORE_LINES_B, REACT_LINES]) {
+for (const src of [TOWN_LINES, TALK_LINES, FIGHT_LINES, RAID_LINES, EXTRA_LINES, MORE_LINES, MORE_LINES_B, REACT_LINES, NEWS_LINES]) {
   for (const k of Object.keys(src)) {
     const rows = src[k].split('\n').map(s => s.trim()).filter(Boolean);
     BANK.set(k, BANK.has(k) ? BANK.get(k).concat(rows) : rows);
