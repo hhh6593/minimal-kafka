@@ -3547,6 +3547,21 @@ export const DERIVE_TINT_CLS = {
   lancer: { jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)', sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)' },
   monk: { jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)', sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)' },
   magus: { jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)', sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)' },
+  // (궁사 2026-12-18: 같은 짝. 점창 후예사일의 해와 오독문 만고독시의 독빛은 제 빛이라 그대로)
+  archer: {
+    jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
+    sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)',
+  },
+  // (도사 2026-12-18: 같은 짝. 아미 불광보조의 금빛 연꽃은 불광이라는 제 빛이라 물들이지 않음)
+  poet: {
+    jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
+    sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)',
+  },
+  // (주술사 2026-12-18: 정파 얼음과 벼락은 청백, 사파 마염은 진홍. 직업 빛이 따로 없어 전사와 같은 짝이 바로 갈린다)
+  mage: {
+    jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
+    sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)',
+  },
 };
 const DERIVE_TIERS = [4, 6, 9], JUNG_AREA_K = 0.6;
 export const DERIVED = {}; // 파생 id → { base, side, tier }
@@ -3587,6 +3602,23 @@ for (const [cls, sides] of Object.entries(SIDE_DERIVE)) {
 // 사파는 파고들어 빼앗는다(돌진, 흡혈, 광폭): 뛰어들어 베고, 피를 빨고(leech: 준 피해의 몫, 한 번에 체력 2%까지), 끝나면 몸이 달아오른다(rage 초 동안 가속).
 // every: 몸을 지키거나 다는 것은 그 초에 한 번 (재사용이 짧은 기술이면 늘 걸려 있어서)
 // type 은 기술 창 꼬리표, line 은 설명의 앞말. 피해는 바뀐 유형에서 전체 기여가 비슷하게. 영웅과 AI(war.js castSkill) 같은 정의.
+// 유형별 진영 빛 (2026-12-18 사용자 "정사가 청백 진홍 둘뿐이라 단조롭다, 금빛도 좋고 같은 계열 안에서 다채롭게"): 정파는 밝고 맑은 빛, 사파는 어둡고 탁한 빛.
+// SIDE_STYLE 의 tint 로 기술마다 덮는다 (없으면 직업 바탕 DERIVE_TINT_CLS). 한 기술 안에서도 그림마다 다른 빛: tints: { fx2, fxHit, fxCast, fxAfter … : 빛 }
+// (game.js 부팅 때 그 그림의 물들인 별칭을 만들고, 처음 쓸 때 castNow 가 모두 일꾼에서 미리 물들인다). 정파: 청백 제압 빙결, 금빛 수호 천벌, 옥빛 정화 치유, 하늘빛 견제 바람, 은백 비검 검기.
+// 사파: 진홍 흡혈 출혈, 자흑 저주 마공, 독록 독, 주황 광폭 작열, 흑적 암살
+export const SIDE_PALETTE = {
+  청백: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
+  금빛: 'grayscale(1) brightness(0.6) sepia(1) saturate(6) hue-rotate(5deg) brightness(1.75)',
+  옥빛: 'grayscale(1) brightness(0.6) sepia(1) saturate(5) hue-rotate(105deg) brightness(1.8)',
+  하늘빛: 'grayscale(1) brightness(0.6) sepia(1) saturate(4) hue-rotate(150deg) brightness(2.1)',
+  은백: 'grayscale(1) brightness(0.7) sepia(0.4) saturate(2) hue-rotate(180deg) brightness(1.9)',
+  진홍: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)',
+  자흑: 'grayscale(1) brightness(0.45) sepia(1) saturate(12) hue-rotate(235deg) brightness(1.05) contrast(1.2)',
+  독록: 'grayscale(1) brightness(0.45) sepia(1) saturate(10) hue-rotate(55deg) brightness(1.05) contrast(1.2)',
+  주황: 'grayscale(1) brightness(0.5) sepia(1) saturate(14) hue-rotate(-12deg) brightness(1.2) contrast(1.15)',
+  흑적: 'grayscale(1) brightness(0.3) sepia(1) saturate(18) hue-rotate(-35deg) brightness(0.9) contrast(1.4)',
+};
+const SP = SIDE_PALETTE;
 export const SIDE_STYLE = {
   w_tiger_jung: { name: '백호수호참', type: '수호', selfShield: 2, every: 8, guardFx: 'k_w_lion', line: '정면을 크게 벤 뒤 백호의 방패로 몸을 감싸 2초 동안 받는 피해가 반으로 준다(8초에 한 번)' },
   w_howl_jung: { name: '천호진악', type: '제압', stun: 0.5, dmgK: 0.9, line: '포효가 몸에서 물결처럼 퍼져 화면의 몬스터를 치고 0.5초 동안 얼어붙게 한다. 멀어질수록 약하다' },
@@ -3626,6 +3658,30 @@ export const SIDE_STYLE = {
   md_frenzyexp_sa: { type: '흡혈', leech: 0.12, line: '피를 태운 광폭기를 터뜨려 둘레 한 칸을 밀쳐 내고, 준 피해의 12%를 빨아들인다' },
   md_wave_sa: { type: '광폭', rage: 1.5, every: 10, dmgK: 0.9, line: '피의 파장이 둘레 한 칸을 친 뒤 광폭해져 1.5초 동안 모든 기술이 빨리 돈다(10초에 한 번)' },
   md_bust_sa: { type: '저주', curse: 4, dmgK: 0.65, line: '광폭기를 가장 강한 몬스터 둘에게 한꺼번에 쏟아붓고, 4초 동안 받는 피해가 40% 는다' },
+  // 주술사 (2026-12-18): 정파는 얼음과 벼락으로 묶고 지킨다(빙결, 수호, 제압), 사파는 마염으로 태우고 빼앗고 저주한다(작열, 흡혈, 저주).
+  // 정파 얼음이 금빛으로 물들어 불처럼 보이던 것을 청백으로. hex: 몰린 곳이 아니라 가장 강한 몬스터에서 터지고 저주가 그 초만큼 남는다 (game.js detonate)
+  m_ice_jung: { type: '빙결', radius: 1, stun: 0.7, dmgK: 0.3, line: '맑은 얼음덩이가 떨어져 몬스터와 둘레 한 칸을 함께 치고 0.7초 동안 얼린다' },
+  m_frost_jung: { type: '수호', selfShield: 2.5, guardFx: 'k_rp_barrier', dmgK: 0.85, line: '하늘의 한기가 화면의 몬스터마다 얼음을 떨구고, 몸에 얼음 갑옷이 둘러 2.5초 동안 받는 피해가 반으로 준다' },
+  m_chain_jung: { type: '제압', stun: 1, line: '벼락이 몬스터 여섯을 건너뛰며 치고, 맞은 몬스터마다 1초 동안 저리게 묶는다' },
+  m_fire_sa: { type: '작열', dot: 'burn', dotSec: 4, dotK: 1.5, dmgK: 0.8, fxAfter: 'h_hit_fire', afterScale: 0.5, line: '피로 지핀 불덩이가 가장 강한 몬스터에 박혀 4초 동안 몸을 태운다' },
+  m_sammae_sa: { type: '흡혈', leech: 0.12, line: '마공의 삼매진화가 상하좌우 네 줄을 태우며 지나고, 준 피해의 12%를 빨아들인다' },
+  // 도사 (2026-12-18): 치유사답게 정파는 묶고 지키고 씻는다(제압, 수호, 정화), 사파는 빨고 저주하고 독을 심는다(흡혈, 저주, 독).
+  // shieldT: 기원이 몸을 지키는 초 (game.js heal), selfShield 는 같은 것을 AI 몸에 (war.js castSkill). mend: 물결에 맞은 몬스터 하나마다 채우는 체력 몫 (game.js wave)
+  p_wave_jung: { type: '제압', stun: 0.6, dmgK: 0.85, line: '바른 기운의 진이 몸 둘레 두 칸에 펼쳐져 몬스터를 치고 0.6초 동안 묶는다' },
+  p_spirit_jung: { type: '수호', shieldT: 3, selfShield: 3, line: '하늘의 기원이 체력을 채우고 몸을 감싸 3초 동안 받는 피해가 반으로 준다' },
+  p_seongi_jung: { type: '정화', push: 2, mend: 0.005, dmgK: 0.85, line: '맑은 선기의 물결이 여섯 칸까지 퍼지며 몬스터를 두 칸 밀어내고, 맞은 몬스터 하나마다 체력을 0.5%씩 채운다(열까지)' },
+  p_orb_sa: { type: '흡혈', leech: 0.12, line: '피로 물든 구슬이 가장 강한 몬스터를 치고, 준 피해의 12%를 빨아들인다' },
+  p_judge_sa: { type: '저주', curse: 5, dmgK: 0.6, line: '하늘의 벌을 비틀어 몬스터 셋과 그 둘레 한 칸에 떨어뜨리고, 맞은 몬스터에 5초 동안 저주를 남겨 받는 피해를 늘린다' },
+  p_flash_sa: { type: '독', dot: 'poison', dotSec: 4, dotK: 1.6, line: '검은 섬광이 가장 강한 몬스터 둘을 꿰뚫고 4초 동안 짙은 독을 심는다' },
+  // 궁사 (2026-12-18): 바탕이 정파는 셋 다 둘레를 치는 폭발과 화살비, 사파는 셋 다 한 줄 꿰뚫기라 같은 진영 안에서 결이 같았다.
+  // 정파 궁사는 멀리서 누르고 버틴다(제압, 견제, 수호), 사파 궁사는 꿰고 몰아치고 빼앗는다(출혈, 광폭, 흡혈)
+  a_bomb_jung: { type: '제압', stun: 0.5, line: '터지는 화살이 몬스터 곁에 떨어져 다섯 칸 네모를 날리고 0.5초 동안 묶는다' },
+  a_storm_jung: { type: '견제', slow: 2.5, tint: SP.하늘빛, tints: { fx2: SP.청백 }, line: '화살비가 몬스터가 몰린 아홉 칸 네모에 쏟아지고, 맞은 몬스터는 2.5초 동안 느려진다' },
+  a_whirl_jung: { type: '수호', tint: SP.금빛, tints: { fxHit: SP.하늘빛 }, selfShield: 2, every: 6, guardFx: 'k_l_guard', line: '바른 바람의 화살비가 일곱 칸 네모를 휩쓸고, 바람이 몸을 둘러 2초 동안 받는 피해가 반으로 준다(6초에 한 번)' },
+  a_spiral_sa: { type: '출혈', tints: { fxHit: SP.흑적 }, dot: 'bleed', dotSec: 5, dmgK: 0.85, line: '피 먹은 나선 화살이 한 줄을 꿰뚫고, 꿰인 몬스터마다 5초 동안 피를 흘린다(보스 제외)' },
+  a_rapid_sa: { type: '광폭', tint: SP.주황, rage: 1.5, every: 8, dmgK: 0.95, line: '가장 강한 몬스터에 피 먹은 화살을 몰아친 뒤 몸이 달아 1.5초 동안 모든 기술이 빨리 돈다(8초에 한 번)' },
+  a_inferno_sa: { type: '흡혈', leech: 0.12, line: '핏빛 불화살이 여덟 칸을 꿰뚫고, 준 피해의 12%를 빨아들인다' },
+  m_seonsim_sa: { type: '저주', hex: 6, dmgK: 0.55, line: '가장 강한 몬스터에 검은 저주를 심어 그 몸과 둘레 한 칸에서 터뜨리고, 저주는 6초 동안 남아 받는 피해를 늘린다. 몸에 걸린 상태이상이 많을수록 세다' },
 };
 for (const [id, o] of Object.entries(SIDE_STYLE)) {
   const d = SKILLS[id];
@@ -3687,8 +3743,9 @@ export const SECT9 = {};
       '두꺼비처럼 웅크려 받아내는 동안 피해를 입지 않고, 터뜨려 둘레를 밀어낸다. 영사장, 뱀처럼 휘는 장풍 셋이 쫓아가 독을 남긴다'],
     ['m_s9_jung', 'mage', 'jung', '종남파', '오뢰정법', { kind: 'sx_oroe', ck: 'spell', dmg: 58, cd: 5, range: 7, stun: 0.4, fx: 'xs_thundercircle', fx2: 'xs_thundercircle' },
       '다섯 갈래 벼락이 가장 강한 몬스터들에게 차례로 떨어지고, 벼락마다 곁의 하나로 튄다'],
-    ['m_s9_sa', 'mage', 'sa', '벽력당', '벽력뇌공', { kind: 'sx_byeok', ck: 'spell', dmg: 62, cd: 4, range: 7, stun: 0.4, fx: 'xs_thunderblast', fx2: 'xs_thundercrack', fx3: 'xs_thundercrack' },
-      '쓸 때마다 단이 오른다. 일단 낙뢰, 이단 연쇄 번개, 삼단 번개처럼 줄을 꿰뚫고 달려간다'],
+    // (2026-12-18 무협지의 벽력당은 화약의 문파: 벼락 셋 → 던져 터뜨리는 벽력탄. game.js sx_byeok)
+    ['m_s9_sa', 'mage', 'sa', '벽력당', '벽력탄', { kind: 'sx_byeok', ck: 'spell', dmg: 62, cd: 4, range: 7, stun: 0.4, fx: 'k_cl_boom', fx2: 'k_x_md_orbfire_shot' },
+      '쓸 때마다 단이 오른다. 일단 벽력탄 한 알이 가장 강한 몬스터와 둘레 한 칸을, 이단 세 알이 몬스터가 몰린 세 곳을 날리고, 삼단 뇌화탄이 가장 몰린 곳 다섯 칸 네모를 날려 0.4초 동안 묶는다'],
     ['p_s9_jung', 'poet', 'jung', '아미파', '불광보조', { kind: 'sx_bulgwang', ck: 'nova', dmg: 40, cd: 9, radius: 2, duration: 5, heal: 0.015, shieldT: 3, fx: 'sx_glow' },
       '발밑에 연꽃이 피어 그 위에 선 동안 체력을 채우고 둘레를 치며, 3초 동안 받는 피해가 반이 된다'],
     ['p_s9_sa', 'poet', 'sa', '성수파', '소요삼소산', { kind: 'sx_samso', ck: 'spell', dmg: 56, cd: 6, radius: 2, range: 6, fx: 'xs_pinkpillar' },
@@ -3715,6 +3772,10 @@ export const SECT9 = {};
 // 붙어 보였다 → 혈도는 진홍. 물들인 빛은 그 절기가 놓는 그림 모두에 (game.js addFx)
 // (2026-12-17 사용자: 매화검법은 분홍이 제 빛깔이고 정파답다 → 물들이지 않고 원래 분홍 꽃잎 그대로)
 if (SKILLS.w_s9_sa) SKILLS.w_s9_sa.tint = DERIVE_TINT_CLS.warrior.sa;
+// (주술사 2026-12-18: 종남 오뢰정법은 제 빛 그대로 청백 벼락, 벽력당 벽력탄의 불길은 진홍으로 물들여 한눈에 갈리게)
+if (SKILLS.m_s9_sa) SKILLS.m_s9_sa.tint = DERIVE_TINT_CLS.mage.sa;
+// (도사 2026-12-18: 성수파 소요삼소산의 독가루는 흰 기둥처럼 보여 불광보조의 빛과 붙었다 → 진홍 독안개)
+if (SKILLS.p_s9_sa) SKILLS.p_s9_sa.tint = DERIVE_TINT_CLS.poet.sa;
 // 차수별 피해 정렬 (2026-12-12 사용자 "저차수 스킬이 이상하게 고차수보다 압도적으로 세진 않은지"): 직업마다 기술 하나만 쥐고 8초,
 // 허수아비 보스 + 떼에 준 피해(보스 9배 셈)를 그 직업 9차 공격기의 가운데값과 견줘 쟀다. 차수 p 의 기술은 그 값의 0.8 + 0.08p
 // 배를 크게 넘지 않게 (넘은 만큼 깎되 0.5배까지), 9차라도 가운데값의 2.5배를 넘으면 2배로, 9차인데 45% 아래인 공격기는 1.6배까지

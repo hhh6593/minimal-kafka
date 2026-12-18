@@ -14489,6 +14489,12 @@ function deriveLay(lay, n0) {
 }
 function castNow(skill, st) {
   const def = SKILLS[skill.id];
+  // (진영 빛 2026-12-18: 파생과 절기는 그림마다 다른 빛일 수 있다 (data.js SIDE_STYLE tint, tints). 처음 쓸 때 그 기술의 그림을 모두 제 빛으로
+  //  일꾼에서 미리 물들여 둔다: 타격, 여파 그림이 처음 나올 때 물들이기를 기다리지 않게)
+  if (def.derive && !SH && !(G.tintWarm || (G.tintWarm = new Set())).has(skill.id)) {
+    G.tintWarm.add(skill.id);
+    for (const f of skillSheets(skill.id, skill.lv)) { const t = M.fx[f].tint || (!/^(xt_|rx_|cs_|ca_|sx_blood|k_rp_deadly|k_a_bloodsuck|g_nura)/.test(f) && def.tint); if (t) tintAhead(f, t); } // (addFx 와 같은 물들이기)
+  }
   // The spell's picture at this level (the site draws each grade of 신수마법 and 기원 differently).
   // 4차 승급 spells, the last of the tree, show today's client effect when the build has it.
   // 5차+ spells draw their effect in their own colour (s_<id>, made at boot from def.tint).
@@ -15010,7 +15016,7 @@ function castNow(skill, st) {
           if (def.styleType) {
             if (def.stun && e.hp > 0) { e.stun = Math.max(e.stun || 0, def.stun); cutBlast(e); }
             if (def.slow) e.slow = Math.max(e.slow || 0, def.slow);
-            if (def.dot) applyStatus(e, def.dot, def.dotSec || 3, def.dotK || 1);
+            if (def.dot && e.hp > 0) applyStatus(e, def.dot, def.dotSec || 3, def.dotK || 1);
           }
           // A thrust drives them on along it; one that went through throws them aside.
           if (def.dash) fling(e, e.tx - dy, e.ty - dx); else fling(e, lx, ly);
@@ -16892,30 +16898,37 @@ const SECT_KINDS = {
       });
     });
   },
-  // 벽력당 벽력뇌공: 쓸 때마다 단이 오른다. 일단 낙뢰(가장 강한 하나와 곁), 이단 연쇄 번개, 삼단 번개처럼 줄을 꿰뚫고 달려간다
+  // 벽력당 벽력탄 (2026-12-18 다시 짬, 무협지의 벽력당은 화약을 다루는 문파로 그 이름이 벽력탄이다: 터지는 소리가 벼락 같고 불과 쇳조각이
+  // 둘레를 쓴다. 전에는 낙뢰, 연쇄 번개, 번개 돌진이라 종남 오뢰정법과 같은 푸른 벼락으로 보였다). 쓸 때마다 단이 오른다:
+  // 일단 벽력탄 한 알을 가장 강한 몬스터에, 이단 세 알을 몬스터가 몰린 세 곳에, 삼단 큰 뇌화탄을 가장 몰린 곳에 던져 다섯 칸 네모를 날린다.
+  // 던진 알은 포물선으로 날아가 닿는 자리에서 터지고, 터지는 네모가 맞는 네모 (보이는 범위 = 맞는 범위)
   sx_byeok({ skill, st, def, fxid, smite }) {
     const p = G.player, foes = tkNear(p.tx, p.ty, st.range);
     if (!foes.length) return 0.3;
-    let n = (skill.byeok || 0) % 3 + 1;
-    const best = n === 3 ? tkBestRow(5) : null;
-    if (n === 3 && (!best || steering())) n = 1;
-    skill.byeok = n === 1 && (skill.byeok || 0) % 3 === 2 ? 0 : n;
-    floatText(p.x, p.y - 70, ['', '벽력 일단', '벽력 이단', '벽력 삼단'][n], '#bcd8ff');
-    if (n === 1) {
-      const e = foes.slice().sort((a, b) => b.maxHp - a.maxHp)[0];
-      fxOnArea(fxFit(fxid, 3, 'bk1'), e);
-      G.shake = Math.max(G.shake, 0.12);
-      for (const o of around(e.tx, e.ty, 1)) { smite(o, st.dmg * (o === e ? 1.4 : 0.6)); tkAfflict(o, def); }
-    } else if (n === 2) {
-      return TIER_KINDS.chain({ st: { ...st, count: 6 }, def: { ...def, jump: 3, decay: 0.9 }, fxid: def.fx2 || fxid, smite });
-    } else {
-      const [dx, dy, hit] = best, sx = p.tx, sy = p.ty;
-      let k = 5;
-      while (k > 1 && !tkMoveHero(sx + dx * k, sy + dy * k)) k--;
-      p.inv = Math.max(p.inv || 0, 0.3);
-      streak(sx * TILE + TILE / 2, sy * TILE + TILE - 22, dx, dy, k);
-      hit.forEach((e, i) => later(0.03 * i, () => { if (e.hp > 0) { if (def.fx3) fxOn(def.fx3, e, { scale: 0.7 }); smite(e, st.dmg * 1.2, [dx, dy]); tkAfflict(e, def); } }));
-    }
+    const n = (skill.byeok || 0) % 3 + 1;
+    skill.byeok = n === 3 ? 0 : n;
+    floatText(p.x, p.y - 70, ['', '벽력탄', '벽력탄 셋', '뇌화탄'][n], '#ffb08a');
+    const boom = (e, R, k, kc, i) => {
+      const tx = e.tx, ty = e.ty, fly = 0.32 + 0.03 * tdist(e, p) + i * 0.07;
+      later(i * 0.07, () => { if (def.fx2 && M.fx[def.fx2]) sxShoot(def.fx2, p, e, fly - i * 0.07, R > 1 ? 1.1 : 0.8, { path: { k: 'arc', h: TILE * 1.8, n: 1, spinV: 0, turn: false } }); });
+      later(fly, () => {
+        if (G.dead) return;
+        fxAtTile(fxSquare(fxid, R * 2 + 1, 'bk' + R), tx, ty, { must: true });
+        if (def.fx3 && M.fx[def.fx3]) fxAtTile(fxSquare(def.fx3, R * 2 + 1, 'bc' + R), tx, ty);
+        G.shake = Math.max(G.shake, R > 1 ? 0.2 : 0.1);
+        for (const o of around(tx, ty, R)) { smite(o, st.dmg * (o === e ? kc : k)); tkAfflict(o, def, R > 1 ? 1 : 0); }
+      });
+    };
+    if (n === 1) boom(focusFoe(st.range) || foes.slice().sort((a, b) => b.maxHp - a.maxHp)[0], 1, 0.6, 1.4, 0);
+    else if (n === 2) {
+      // (세 알은 서로 겹치지 않는 세 곳에: 가장 몰린 곳부터, 앞서 고른 곳에서 두 칸 넘게 떨어진 곳)
+      const spots = [];
+      for (const e of foes.slice(0, 24).map(e => [e, around(e.tx, e.ty, 1).length + (e.kind === 'boss' ? 4 : 0)]).sort((a, b) => b[1] - a[1]).map(x => x[0])) {
+        if (spots.length >= 3) break;
+        if (spots.every(o => Math.max(Math.abs(o.tx - e.tx), Math.abs(o.ty - e.ty)) > 2)) spots.push(e);
+      }
+      spots.forEach((e, i) => boom(e, 1, 0.6, 1, i));
+    } else boom(tkDensest(st.range, 2) || foes[0], 2, 0.75, 1.3, 0);
   },
   // 성수파 소요삼소산: 몬스터가 몰린 곳에 독가루. 맞은 몬스터는 기술이 막히고 중독되며, 1초마다 웃다가 세 번째 웃음에 쓰러진다
   // (체력 반 아래 졸개는 그대로 죽고, 나머지와 보스는 크게 다친다)
@@ -17110,7 +17123,8 @@ const TIER_KINDS = {
   },
   // 선심단멸: a curse on the foes round one, then it bursts: more for every hindrance each carries.
   detonate({ st, def, fxid, smite }) {
-    const e = tkDensest(st.range, st.radius);
+    // (저주 data.js SIDE_STYLE hex: 몰린 곳이 아니라 닿는 곳의 가장 강한 몬스터, 저주는 hex 초)
+    const e = def.hex ? focusFoe(st.range) || tkNear(G.player.tx, G.player.ty, st.range).sort((a, b) => b.maxHp - a.maxHp)[0] : tkDensest(st.range, st.radius);
     if (!e) return 0.3;
     const tx = e.tx, ty = e.ty;
     if (def.fx2) fxOn(def.fx2, e, { scale: 0.9 });
@@ -17127,7 +17141,7 @@ const TIER_KINDS = {
       for (const o of around(tx, ty, st.radius)) {
         const n = Math.min(3, tkStatusN(o));
         smite(o, st.dmg * (1 + (def.per || 0.35) * n) * beats[0][1]);
-        o.curse = Math.max(o.curse || 0, def.curse || 3);
+        o.curse = Math.max(o.curse || 0, def.hex || def.curse || 3);
         tkBurstMark(o);
       }
     });
@@ -17169,6 +17183,8 @@ const TIER_KINDS = {
         for (let k = def.push || 1; k >= 1; k--) if (tkShove(e, e.tx + dx * k, e.ty + dy * k)) break;
       }
     });
+    // (정화 data.js SIDE_STYLE mend: 물결이 다 퍼진 뒤 맞은 몬스터 하나마다 체력의 그 몫을 채운다, 열까지)
+    if (def.mend && !SH) later(st.radius * 0.09 + 0.05, () => { if (!G.dead && seen.size) heal(Math.round(p.maxHp * def.mend * Math.min(10, seen.size) * healK()), false, true); });
   },
   // 청명파살: one bolt down the row of most foes, harder with every one it goes through.
   lance({ st, def, fxid, smite }) {
