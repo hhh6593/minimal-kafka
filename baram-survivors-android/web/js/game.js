@@ -24268,6 +24268,9 @@ function sideOf(c) { return (progress && progress.side && progress.side[c]) || '
 const LONE = { name: '낭인', color: '#3e5a6e', dmg: 0.35, cd: 0.15, hp: 0.1, boss: 0, leave: 10000,
   feel: '어느 편에도 매이지 않은 떠돌이 무인. 직업 기술을 고르게 닦는다',
   byCls: {
+    warrior: { dmg: 0.25, boss: 0.15 }, rogue: { dmg: 0.4, boss: 0.55 }, mage: { dmg: 0.3, boss: 0.5 }, poet: { dmg: 0.15, boss: 0.33 },
+    archer: { dmg: 0.6 }, lancer: { dmg: 1.25, cd: 0.3, boss: -0.36 }, monk: { dmg: 0.65 }, magus: { dmg: 0.35, boss: -0.08 },
+    celestial: { dmg: 0.05, boss: 0.65 }, dokkaebi: { dmg: 0.45 }, reaper: { dmg: 0.8, cd: 0.3, boss: -0.12 },
   } };
 /** 그 직업 낭인의 보상 (LONE.byCls[c], 없는 값은 LONE의 바탕 값). */
 function loneK(c) {
