@@ -22,7 +22,7 @@ const fill = (t, o) => t.replace(/\{(\w+)(?::(\S)(\S))?\}/g, (m, k, x, y) => {
 const NEWS = [
   { k: 'star', t: '{name}님이 {item} ★{star} 강화에 성공했습니다!' },
   { k: 'star', t: '{name}님이 {item} ★{star} 강화에 성공했습니다!' },
-  { k: 'fail', t: '{name}님의 {item:이가} 강화 중 부식되었습니다...' },
+  { k: 'fail', t: '{name}님의 {item:이가} 강화 중 부식되었습니다.' },
   { k: 'raid', t: '{guild} 문파 {name}님의 공격대가 {raid:을를} 쓰러뜨렸습니다!' },
   { k: 'raidFirst', t: '{name}님이 처음으로 {raid:을를} 쓰러뜨렸습니다!' },
   { k: 'title', t: '{name}님이 칭호 「{title}」 획득!' },

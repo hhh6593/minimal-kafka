@@ -1013,7 +1013,7 @@ export function openCoordi(at) {
   };
   if (D) go();
   else {
-    $('#coordi-list').innerHTML = '<div class="coordi-note">코디 목록을 불러오는 중…</div>';
+    $('#coordi-list').innerHTML = '<div class="coordi-note">코디 목록을 펼치는 중</div>';
     loadCostumes().then(() => { if (!$('#coordi').hidden) go(); });
   }
 }
@@ -1699,7 +1699,7 @@ function figDraw() {
   // step where it is twice or more, its feet on the canvas's floor.
   const oc = figOff || (figOff = document.createElement('canvas'));
   if (oc.width !== box.cw || oc.height !== box.ch) { oc.width = box.cw; oc.height = box.ch; }
-  const og = oc.getContext('2d');
+  const og = oc.getContext('2d', { willReadFrequently: true }); // (매번 읽어 그린 자리를 잰다)
   og.imageSmoothingEnabled = false;
   og.clearRect(0, 0, box.cw, box.ch);
   drawLayers(og, H, sheets, a, f, box);

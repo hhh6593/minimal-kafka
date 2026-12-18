@@ -89,7 +89,10 @@
     #pp-cards .card .slot { height: calc((100vh - 120px) / 2 - 70px); min-height: 40px; }
     #pp-cards .card .hero { height: calc((100vh - 120px) / 2 - 76px); min-height: 36px; }
     #pp-cards .card b { font-size: 15px; line-height: 18px; }
+    #pp-cards .card em, #pp-cards .card small { font-size: 9px; line-height: 11px; }
   }
+  /* (카드 글이 늘어 닫기 줄이 화면 밖으로 밀렸다: 단추 줄은 아래에 붙여 둔다) */
+  #party-pick > .row { position: sticky; bottom: -6px; padding: 4px 0 6px; background: rgba(10, 12, 20, 0.97); width: 100%; justify-content: center; }
   .card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; text-align: center; }
   .card .slot { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 78px;
       background: url(assets/ui/wback.png) center 70% / cover; border: 1px solid; border-color: #7a4a1e #f4dca8 #f4dca8 #7a4a1e; }
@@ -1005,6 +1008,7 @@
   #sound-rows .pick button { width: 30px; height: 26px; padding: 0; color: #2a1606; background: #c89858;
       border: 2px solid; border-color: #e8c48c #5a3212 #5a3212 #e8c48c; }
   #over-stats { margin: 6px 0; text-align: center; line-height: 1.7; max-height: calc(100dvh - 120px); overflow-y: auto; }
+  #over-stats .r-side { filter: brightness(0.62); } /* (정파 금빛 #d8b040이 양피지 위에서 거의 안 보였다) */
 
   /* ---- The old client's screen: a framed play area, a carved side panel, a parchment chat. ---- */
   :root { --side: clamp(176px, 27vw, 250px); --wood: #c18a4e; --wood-hi: #e2b679; --wood-lo: #5a3212;
@@ -1345,7 +1349,8 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
   #side-win .sw-lone b { color: #4a5a66; }
   #side-win .sw-card em { font-style: normal; font-size: 10px; font-weight: bold; text-decoration: underline; }
   #side-win .sw-card[disabled] { opacity: .5; cursor: default; }
-  #side-win .row { display: flex; gap: 6px; justify-content: center; }
+  #side-win .row { display: flex; gap: 6px; justify-content: center; position: sticky; bottom: -6px; background: #e8d2a0; padding: 4px 0 2px; margin-bottom: -2px; } /* (도사 사파 카드처럼 긴 글이면 고르기 단추가 창 아래로 밀렸다: 단추 줄은 창 아래에 붙여 둔다) */
+  @media (max-height: 430px) { #side-win .sw-box > p { font-size: 10px; margin: 2px 0; } #side-win .sw-card p { font-size: 10px; } #side-win .sw-card b { font-size: 15px; } }
   #name-win { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; }
   #name-win .nw-box { background: #e8d2a0; border: 3px solid #5a3410; border-radius: 4px; padding: 8px 14px; max-width: 340px; color: #3a2008; text-align: center; font-size: 11px; }
   #name-win .nw-row { display: flex; gap: 6px; justify-content: center; margin: 6px 0 2px; }

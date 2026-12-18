@@ -224,7 +224,7 @@ export function titleLook(t) {
 /** Its effect in words ("경험치 +2%, 얻는 전 +3%"), or '' for none. */
 export function titleFxText(t) {
   const fx = titleDef(t).fx || {};
-  return Object.entries(fx).map(([k, v]) => `${FX_KIND[k].text} +${Math.round(v * 100)}%`).join(', ');
+  return Object.entries(fx).filter(([k]) => FX_KIND[k]).map(([k, v]) => `${FX_KIND[k].text} +${Math.round(v * 100)}%`).join(', ');
 }
 /** The share a kind of effect adds where it works: (title, kind, mode) → 1 + share, or 1. */
 export function titleK(t, kind, mode) {

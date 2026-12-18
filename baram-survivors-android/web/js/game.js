@@ -387,6 +387,7 @@ if (settings.gfxV !== 2) {
 let best = loadJson('bs_best', {});
 let cpKit = null; // (a kit being reckoned: cpOfKit)
 let progress = loadJson('bs_progress', { cleared: {} });
+if (!progress.cleared || typeof progress.cleared !== 'object') progress.cleared = {}; // (깨진 저장: cleared가 null이면 마을 메뉴가 멈췄다)
 setTitleHoneSrc(() => progress && progress.titleHone); // (칭호 연마: 무한장 열쇠, muhanreward.js)
 globalThis.__heroNick = () => (progress && progress.heroName) || '';
 /** (4차 분석 #14) 나를 가리키는 시스템 줄의 이름: 지은 이름, 없으면 직업 이름. */
@@ -6676,7 +6677,7 @@ function openCraft(sink = null) {
   // 레이드 상점: 레이드주화 for today's makers' goods, as the client's raid shop.
   const RSw = raidSupplyWeek();
   const boxN = raidBoxN();
-  head(`레이드 상점: 이번 주 보급 상자 ${boxN - RSw.box}번, 문파 후원 ${RAID_SUPPLY.gh - RSw.gh}번 남음 (레이드주화 ${progress.coins || 0}개)`);
+  head(`레이드 상점: 이번 주 보급 상자 ${boxN - RSw.box}번, 문파 후원 ${RAID_SUPPLY.gh - RSw.gh}번 남음 (레이드주화 ${(progress.coins || 0).toLocaleString()}개)`);
   // 레이드 보급 상자와 문파 후원 (게임성 분석 4차 #9: 레이드주화가 쌓이기만 했다): 한 주에 보급 상자 여섯 번 (200주화부터 한 번마다 ×1.5,
   // 셋 가운데 하나: 이긴 레이드의 세트 장비 한 벌 몫 / 성물 셋 / 코디 상자), 문파 후원 열 번 (300주화에 문파 공훈 5).
   {
@@ -7292,7 +7293,7 @@ function reforgeReveal(icon, name, changes, gr = -1) {
   fx.id = 'forge-fx';
   fx.className = 'ffx ffx-live wait' + (calm ? ' calm' : '');
   fx.innerHTML = `<div class="ffx-flash"></div><div class="ffx-card rf-card"><div class="ffx-ico">${icon ? `<img class="${gradeFrame(gr).trim()}" src="${icon}" alt="">` : ''}</div>`
-    + `<b class="ffx-name">${name}</b><div class="rf-lines">${changes.map(() => '<div class="rf-line wait">？</div>').join('')}</div><div class="ffx-msg">추가 옵션을 새기는 중…</div></div>`;
+    + `<b class="ffx-name">${name}</b><div class="rf-lines">${changes.map(() => '<div class="rf-line wait">？</div>').join('')}</div><div class="ffx-msg">추가 옵션을 새기는 중</div></div>`;
   $('#forge-box').append(fx);
   const ico = fx.querySelector('.ffx-ico').getBoundingClientRect(), fr = fx.getBoundingClientRect();
   for (const c of ['', ' add']) {
@@ -7687,7 +7688,7 @@ function forgeRun(ent, raw) {
   fx.id = 'forge-fx';
   fx.className = 'ffx ffx-live wait' + (calm ? ' calm' : '');
   fx.innerHTML = `<div class="ffx-flash"></div><div class="ffx-card"><div class="ffx-ico">${ent.icon ? `<img class="${gradeFrame(ent.gr).trim()}" src="${ent.icon}" alt="">` : ''}</div>`
-    + `<b class="ffx-name">${label}</b><div class="ffx-star">${ent.star && ent.star.n ? (ent.plus ? '' : '★') + ent.star.n : '…'}</div><div class="ffx-msg">${kind === 'craft' ? '조합 중…' : kind === 'promo' ? '승급 중…' : ent.plus ? '단련 중…' : '강화 중…'}</div></div>`;
+    + `<b class="ffx-name">${label}</b><div class="ffx-star">${ent.star && ent.star.n ? (ent.plus ? '' : '★') + ent.star.n : '…'}</div><div class="ffx-msg">${kind === 'craft' ? '조합 중' : kind === 'promo' ? '승급 중' : ent.plus ? '단련 중' : '강화 중'}</div></div>`;
   $('#forge-box').append(fx);
   // The effect layers sit on the window (not inside the card: a card in motion would cut the
   // 'screen' blend short), centred on the card's picture.
@@ -8776,8 +8777,8 @@ function update(dt) {
     const rc = !G.war && clsFeel().runCd, runCdK = rc && G.player.stepping ? 1 + rc : 1;
     const utilCdK = (1 + (G.player.style ? G.player.style.util * STYLE.util.cd : 0)) * natK(G.cls.id).cdRate * (G.lone ? 1 + G.lone.cd : 1); // (천성: 재사용 대기, 낭인)
     for (const s of G.skills) {
-      // 마기지체: every spell turns 1.6 times as fast for a while.
-      s.timer -= dt * (G.buffs.haste > G.t ? 1.6 : 1) * (1 + 0.08 * opt('haste')) * (G.hunt ? Hunt.cdK() : 1) // 사냥 기믹: 기세 2단
+      // 마기지체: every spell turns 1.6 times as fast for a while. (장비 '기술 재사용 -8%' 한 줄 = 대기 ×0.92 그대로: 1 + 0.08이면 -7.4%로 글과 달랐다)
+      s.timer -= dt * (G.buffs.haste > G.t ? 1.6 : 1) * 0.92 ** -opt('haste') * (G.hunt ? Hunt.cdK() : 1) // 사냥 기믹: 기세 2단
         * (runCdK || 1) // (직업별 손맛 이동 사격: data.js CLASS_FEEL runCd)
         * traitHaste() // 광폭화 (마도사 직업 특성)
         * utilCdK; // (유틸 성향 STYLE.util)
@@ -21862,7 +21863,7 @@ function townChat(n) {
   const L = Math.random();
   switch (n.talk) {
     case 'alms': {
-      if ((progress.gold || 0) < TOWN_ALMS) { n.line = '...가진 게 없으면 됐소. 마음만 받으리다.'; break; }
+      if ((progress.gold || 0) < TOWN_ALMS) { n.line = '가진 게 없으면 됐소. 마음만 받으리다.'; break; }
       progress.gold -= TOWN_ALMS;
       saveJson('bs_progress', progress);
       townWallet();
@@ -22122,7 +22123,7 @@ function storyCard(map, then) {
 /** 성장 길: the class's road at a glance — its 승급 and their grounds, the regions conquered, the raids won. */
 function openRoadmap() {
   const cls = T ? T.cls : chosenClass, pr = promoOf(cls.id), raw = promoRaw(cls.id), names = (PROMOS[cls.id] || []).map((x, i) => promoName(cls.id, i + 1));
-  const W = listWin(`성장 길 (${cls.name})`, `${pr}차 승급, 전투력 ${manText(combatPower(cls))}`), head = W.head;
+  const W = listWin(`성장 길 (${cls.name})`, `${pr ? `${pr}차 승급` : '승급 전'}, 전투력 ${manText(combatPower(cls))}`), head = W.head;
   const row = (html, state, go) => W.row(html, [[state === 'done' ? '완료' : state === 'next' ? '이동' : '잠김', state === 'next' && go ? () => { $('#trade').hidden = true; go(); } : null]],
     state === 'done' ? '' : state === 'next' ? 'ready' : 'locked');
   head('승급');
@@ -23736,7 +23737,7 @@ function openMhKey() {
   if (!Object.keys(items).length) {
     // (코디 목록이 아직: 읽힌 뒤 다시)
     $('#trade-title').textContent = '열쇠교환상';
-    $('#trade-rows').innerHTML = '<div class="note">물건을 꺼내는 중입니다...</div>';
+    $('#trade-rows').innerHTML = '<div class="note">물건을 꺼내는 중</div>';
     $('#trade').hidden = false;
     loadCostumes().then(() => { if (!$('#trade').hidden && Object.keys(costumeItems()).length) openMhKey(); });
     return;
@@ -24627,7 +24628,7 @@ if (progress && !progress.promoGate) {
 }
 function hallName(c) { const S = SIDES[sideOf(c)]; return S ? S.hall : loneOf(c) ? '정복한 자리' : '정파나 사파 본진'; }
 function promoName(c, n) { return sidePromoName(c, sideOf(c), n) || (PROMO_NAMES[c] || [])[n - 1] || ''; }
-function majorName(c, k) { const L = BRANCHES[c] || []; return [].concat(majorBranch(c, k)).map(b => L[b] && L[b].name).filter(Boolean).join('·'); }
+function majorName(c, k) { const L = BRANCHES[c] || []; return [].concat(majorBranch(c, k)).map(b => L[b] && L[b].name).filter(Boolean).join(', '); }
 /** 본진: 무림맹(정파)과 사도련(사파). 들기, 계급, 주수 계열과 그 수법, 승급 받기, 전향. town.js의 본진 장로가 부른다. */
 function sideHall(k) {
   const S = SIDES[k];
@@ -24805,7 +24806,7 @@ function townSideName() {
 /** 정사: each class's side, 계급 and 공적, its 무공, and 전향 (gold, and half the merit). */
 const SIDE_TURN = { gold: 30000, keep: 0.5 };
 function openSides() {
-  const { head, row, show } = listWin('정파와 사파', `전 ${progress.gold.toLocaleString()}`, openSides);
+  const { head, row, show } = listWin('정파와 사파', `전 ${(progress.gold || 0).toLocaleString()}`, openSides);
   riteWarm();
   // (사용자 2026-12-12 "정사를 고를때 본인 캐릭터만 변경 가능하게, 누르면 아무 반응도 없지만 변경은 됨"): 고르기와 전향은 지금 쓰는
   // 직업만 (맨 위에), 다른 직업은 보기만. 전향은 한 번 더 눌러 확인하고, 바뀌면 알림 글과 소리.
@@ -24824,7 +24825,7 @@ function openSides() {
       continue;
     }
     if (!S) {
-      row(`<b>${c.name}</b> <small>${pr}차 승급</small><span>${pr >= SIDE_AT ? '아직 고르지 않았습니다' : `${SIDE_AT}차 승급 뒤에 고릅니다`}</span>`,
+      row(`<b>${c.name}</b> <small>${pr ? `${pr}차 승급` : '승급 전'}</small><span>${pr >= SIDE_AT ? '아직 고르지 않았습니다' : `${SIDE_AT}차 승급 뒤에 고릅니다`}</span>`,
         mine && pr >= SIDE_AT ? [['고르기', () => { askSide.later.delete(c.id); askSide(c.id, openSides); }]] : []);
       continue;
     }
@@ -25369,7 +25370,10 @@ function syncTrainPanel() {
   if (d.evolved) tags.push('완성 기술');
   const nums = [];
   if (st.dmg) nums.push(`위력 ${st.dmg.toFixed(1)}`);
-  nums.push(`재사용 ${st.cd.toFixed(1)}초`);
+  // (보이는 재사용 = 실제: 기술 시계의 늘 붙는 배율(옵션 재사용, 유틸 성향, 천성, 낭인)과 용무기 핵심 기술 단축을 넣어서. 잠깐 붙는 가속은 빼고)
+  const cdRate = 0.92 ** -opt('haste') * (1 + (G.player.style ? G.player.style.util * STYLE.util.cd : 0)) * natK(G.cls.id).cdRate * (G.lone ? 1 + G.lone.cd : 1);
+  const cdReal = st.cd * (G.player.dragonCut && (DRAGON_CORE[G.cls.id] || []).includes(id) ? 1 - G.player.dragonCut : 1) / cdRate;
+  nums.push(`재사용 ${cdReal.toFixed(1)}초`);
   if (st.range) nums.push(`사거리 ${st.range}칸`);
   if (st.radius) nums.push(`범위 ${st.radius}칸`);
   if (st.count > 1 && st.dmg) nums.push(`대상 ${st.count}`);
@@ -33997,7 +34001,7 @@ $('#backup-load').onclick = () => {
     if (!text.startsWith('BARAM1:')) throw new Error();
     const data = JSON.parse(decodeURIComponent(escape(atob(text.slice(7)))));
     for (const k of SAVE_KEYS) if (typeof data[k] === 'string') localStorage.setItem(k, data[k]);
-    $('#backup-note').textContent = '불러왔습니다. 다시 시작합니다…';
+    $('#backup-note').textContent = '불러왔습니다. 다시 시작합니다';
     setTimeout(() => location.reload(), 800);
   } catch (e) {
     $('#backup-note').textContent = '올바른 백업 코드가 아닙니다. 처음부터 끝까지 그대로 붙여 넣으세요.';
