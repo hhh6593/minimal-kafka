@@ -1472,7 +1472,7 @@ MAKERS.tether = (def, b, s) => {
   m.over = ctx => {
     if (g.dead) return;
     const d = hypot(p.tx - anchor.tx, p.ty - anchor.ty);
-    A.text(ctx, d >= need ? '끊는 중…' : `${Math.max(0, Math.ceil(m.at - G().t))}초 ${Math.floor(d)}/${need}칸`, (p.x + anchor.x) / 2, (p.y + anchor.y) / 2 - 30, d >= need ? '#ffe08a' : '#ff9a7a');
+    A.text(ctx, d >= need ? '끊는 중' : `${Math.max(0, Math.ceil(m.at - G().t))}초 ${Math.floor(d)}/${need}칸`, (p.x + anchor.x) / 2, (p.y + anchor.y) / 2 - 30, d >= need ? '#ffe08a' : '#ff9a7a');
     iconOver(ctx, p, '#ff4060', 'tether');
   };
   m.end = at;

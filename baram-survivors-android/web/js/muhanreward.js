@@ -60,8 +60,8 @@ export const MH_TITLES = [
   { t: '천인참수', look: 'blood', from: '무한장 처치 1000', fx: { dmg: 0.03 }, need: 1000, have: r => r.ko || 0, what: '처치' },
   { t: '은원을 갚는 자', look: 'rose', from: '무한장 복수 성공 5번', fx: { drop: 0.02 }, need: 5, have: (r, w) => w.rev || 0, what: '복수 성공' },
   { t: '복수귀', look: 'violet', from: '무한장 복수 성공 20번', fx: { bossDmg: 0.02, drop: 0.01 }, need: 20, have: (r, w) => w.rev || 0, what: '복수 성공' },
-  { t: '십연승', look: 'frost', from: '무한장 최고 연승 10', fx: { move: 0.02 }, need: 10, have: r => r.best || 0, what: '최고 연승' },
-  { t: '불패의 기세', look: 'flame', from: '무한장 최고 연승 20', fx: { dmg: 0.02, move: 0.01 }, need: 20, have: r => r.best || 0, what: '최고 연승' },
+  { t: '십연승', look: 'frost', from: '무한장 최고 연승 10', fx: { gold: 0.03 }, need: 10, have: r => r.best || 0, what: '최고 연승' },
+  { t: '불패의 기세', look: 'flame', from: '무한장 최고 연승 20', fx: { dmg: 0.02, gold: 0.02 }, need: 20, have: r => r.best || 0, what: '최고 연승' },
   { t: '무한장 해결사', look: 'jade', from: '무한장 오늘의 의뢰 30번', fx: { gold: 0.02 }, need: 30, have: (r, w) => w.qDone || 0, what: '의뢰' },
 ];
 for (const d of MH_TITLES) if (!TITLE_FX[d.t]) TITLE_FX[d.t] = { look: d.look, from: d.from, fx: d.fx };

@@ -3242,7 +3242,9 @@ export function levelText(id, level) {
   if (s.buff === 'stealth') return '암습 피해 +0.25배, 재사용 -7%';
   if (s.kind === 'buff') return '지속 시간 +10%, 재사용 -7%';
   const parts = ['피해 +15%', s.aoe ? '재사용 -3%' : '재사용 -7%'];
-  if ((level === 4 || level === 7) && s.kind !== 'cleave' && s.kind !== 'nova')
+  // (s.oneCast: 대상은 늘지 않고 그 몫이 한 방으로 (skillStats count, dmg): 4단 ×1.25, 7단 ×1.5/1.25)
+  if ((level === 4 || level === 7) && s.oneCast) parts.push(level === 4 ? '한 방 피해 +25%' : '한 방 피해 +20%');
+  else if ((level === 4 || level === 7) && s.kind !== 'cleave' && s.kind !== 'nova')
     parts.push(s.kind === 'summon' ? '소환 +1' : '대상 +1');
   if (s.range && (level - 1) % 3 === 0) parts.push('거리 +1칸');
   if (s.kind === 'cleave' && !s.depth && level % 4 === 0) parts.push('앞쪽 역삼각형이 한 줄 깊어진다');
