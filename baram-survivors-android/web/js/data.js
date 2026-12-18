@@ -3543,9 +3543,10 @@ export const DERIVE_TINT_CLS = {
     jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)',
     sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)',
   },
-  // (무사, 격투가 2026-12-18: 바탕 그림이 금빛이라 정파 금빛 물들임이 바탕과 같아 보였다 → 전사와 같이 정파 청백, 사파 진홍)
+  // (무사, 격투가, 마도사 2026-12-18: 셋 다 바탕 그림이 금빛이라 정파 금빛 물들임이 바탕과 같아 보였다 → 전사와 같이 정파 청백, 사파 진홍)
   lancer: { jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)', sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)' },
   monk: { jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)', sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)' },
+  magus: { jung: 'grayscale(1) brightness(0.55) sepia(1) saturate(10) hue-rotate(185deg) brightness(1.9)', sa: 'grayscale(1) brightness(0.45) sepia(1) saturate(22) hue-rotate(-28deg) brightness(1.15) contrast(1.2)' },
 };
 const DERIVE_TIERS = [4, 6, 9], JUNG_AREA_K = 0.6;
 export const DERIVED = {}; // 파생 id → { base, side, tier }
@@ -3618,6 +3619,13 @@ export const SIDE_STYLE = {
   mk_pointblue_sa: { type: '파혈', stun: 0, curse: 4, dmgK: 0.85, line: '몬스터 둘의 죽는 혈을 찔러 4초 동안 받는 피해가 40% 는다' },
   mk_pointlight_sa: { type: '흡혈', leech: 0.12, line: '가장 강한 몬스터의 혈을 찔러 둘레에 기를 터뜨리고, 준 피해의 12%를 빨아들인다' },
   mk_pointburst_sa: { type: '광폭', rage: 1.5, every: 10, line: '가장 강한 몬스터 둘의 혈을 터뜨려 그 둘레를 기절시킨 뒤 광폭해져 1.5초 동안 모든 기술이 빨리 돈다(10초에 한 번)' },
+  // 마도사: 정파는 맑은 기운으로 묶고 지킨다(제압, 속박, 수호), 사파는 피와 광폭기로 빼앗는다(흡혈, 광폭, 저주)
+  md_cross_jung: { type: '제압', stun: 0.5, line: '십자로 뻗는 맑은 빛이 대상과 그 상하좌우를 꿰뚫고 0.5초 동안 묶는다' },
+  md_ray_jung: { type: '속박', slow: 2.5, line: '맑은 기운이 대상 둘레 세 칸에 쏟아져 2.5초 동안 느리게 한다' },
+  md_stormfrenzy_jung: { type: '수호', selfShield: 2.4, every: 6, guardFx: 'k_md_amulet', guardScale: 1.7, line: '하늘의 신장이 몬스터 셋과 그 둘레를 내리치고, 보호부가 몸을 감싸 2.4초 동안 받는 피해가 반으로 준다(6초에 한 번)' },
+  md_frenzyexp_sa: { type: '흡혈', leech: 0.12, line: '피를 태운 광폭기를 터뜨려 둘레 한 칸을 밀쳐 내고, 준 피해의 12%를 빨아들인다' },
+  md_wave_sa: { type: '광폭', rage: 1.5, every: 10, dmgK: 0.9, line: '피의 파장이 둘레 한 칸을 친 뒤 광폭해져 1.5초 동안 모든 기술이 빨리 돈다(10초에 한 번)' },
+  md_bust_sa: { type: '저주', curse: 4, dmgK: 0.65, line: '광폭기를 가장 강한 몬스터 둘에게 한꺼번에 쏟아붓고, 4초 동안 받는 피해가 40% 는다' },
 };
 for (const [id, o] of Object.entries(SIDE_STYLE)) {
   const d = SKILLS[id];
