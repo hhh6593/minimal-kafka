@@ -22804,7 +22804,7 @@ function drawTown(now) {
       // In town too, the hero in 연's own figure, in the gear it has on.
       if (progress.sealAura && progress.sealAuraOn !== false) sealAura(T.x, T.y, now); // (옥새 문양, 마을에서도)
       MhS.mhsUnder(ctx, T.x, T.y, now); // (무한장 꾸미기: 발밑 빛)
-      if (T.cls) sideAura(T.x, T.y, now, sideOf(T.cls.id), promoOf(T.cls.id) >= 9 || sideRiseBought()); // (진영 오라, 마을에서도)
+      if (T.cls) sideAura(T.x, T.y, now, sideOf(T.cls.id), promoOf(T.cls.id) >= 9 || sideRiseBought() || now < sideRite.rise); // (진영 오라, 마을에서도)
       drawYhero2(T.cls, savedGear(T.cls), T, T.x, T.y, T.mhWake > 0 ? 'dead' : T.poseT > 0 ? (T.cast ? 'cast' : 'attack') : T.moving ? 'walk' : 'idle', 1);
       continue;
     }
@@ -24340,8 +24340,7 @@ function goLone(c, paid) {
   (progress.promoGot = progress.promoGot || {})[c] = Math.max(progress.promoGot[c] || 0, promoRaw(c));
   loneLoadout(c);
   saveJson('bs_progress', progress);
-  audio && audio.play(k ? 'chest' : 'levelup');
-  banner(`${cls.name}, ${LONE.name}`);
+  sideRiteOf('lone', c, k);
   say(`${myName(cls)}${particle(myName(cls), '이')} ${k ? `${SIDES[k].name}를 떠나 ` : ''}${LONE.name}${particle(LONE.name, '이')} 되었습니다. 직업 기술 그대로, ${loneGains(c)}. 승급은 정복한 자리에서 받습니다.${promoOf(c) > pr0 ? ` 미뤄 둔 ${promoOf(c)}차 승급도 받았습니다.` : ''}`, 'sys');
   openSides.done = `${cls.name}${particle(cls.name, '이')} ${LONE.name}${particle(LONE.name, '이')} 되었습니다${k ? `. ${SIDES[k].name} 공적 ${sideMerit(c)}점은 간직합니다` : ''}`;
   townSideName();
@@ -24571,6 +24570,7 @@ function sideHall(k) {
   const cls = T ? T.cls : chosenClass, c = cls.id, mine = sideOf(c), pr = promoOf(c), raw = promoRaw(c);
   const R = SIDE_RIDER[k], other = SIDES[k === 'jung' ? 'sa' : 'jung'];
   const { head, row, show } = listWin(S.hall, `${S.name}의 본진, 전 ${progress.gold.toLocaleString()}`, () => sideHall(k));
+  riteWarm(k);
   const riderTxt = k === 'jung'
     ? `${R.name}: 그 계열 기술이 맞힌 몬스터 곁 셋에게 피해의 ${Math.round(R.splash * 100)}%가 번지고, ${Math.round(R.stun * 100)}%로 잠시 기절`
     : `${R.name}: 그 계열 기술에 맞으면 ${R.bleed}초 출혈, 피해 +${Math.round(R.dmg * 100)}%, 체력 ${Math.round(R.exec * 100)}% 아래 졸개는 처결`;
@@ -24641,8 +24641,7 @@ function joinSide(c, k, after) {
   if (wasLone) sideLoadout(c, k);
   sideMeritFloor(c);
   saveJson('bs_progress', progress);
-  audio && audio.play('levelup');
-  banner(`${cls.name}, ${S.name} 입문`);
+  sideRiteOf('join', c, k);
   openSides.done = `${cls.name}${particle(cls.name, '이')} ${S.name}에 들었습니다${tn ? '. 공적이 절반으로 줄었습니다' : ''}`;
   say(`${myName(cls)}${particle(myName(cls), '이')} ${S.name}에 들었습니다. ${majorName(c, k)} 계열을 닦고, ${SIDE_RIDER[k].name}의 수법이 붙습니다. 4차부터 승급은 ${S.hall}에서 받습니다.`, 'sys');
   townSideName();
@@ -24655,9 +24654,8 @@ function turnSide(c) {
   (progress.sideMerit = progress.sideMerit || {})[c] = Math.floor(sideMerit(c) * SIDE_TURN.keep);
   saveJson('bs_progress', progress);
   say(`${myName(cls)}${particle(myName(cls), '이')} ${other.name}로 전향했습니다. 공적이 절반으로 줄었습니다.`, 'sys');
-  banner(`${other.name}로 전향`);
+  sideRiteOf('turn', c, progress.side[c]);
   openSides.done = `${cls.name}${particle(cls.name, '이')} ${other.name}로 전향했습니다. 공적이 절반으로 줄었습니다`;
-  audio && audio.play('chest');
   townSideName();
 }
 /** 승급 공적 (불편 점검 2026-12-16: 공적 제도 전에 9차까지 오른 직업이 본진에서 「무명소졸, 공적 0」으로 나왔다): 차수만큼의 공적을 바닥으로
@@ -24700,6 +24698,7 @@ function askSide(cls, after) {
   const c = CLASSES.find(x => x.id === cls);
   const w = document.createElement('div');
   w.id = 'side-win';
+  riteWarm();
   const card = k => {
     // (무공: 진영 무공만. 9차 문파 절기까지 다 늘어놓으면 창이 화면 아래로 넘쳤다)
     const S = SIDES[k], sk = Object.values(SKILLS).filter(d => d.side === k && d.cls === 'all').map(d => d.sideRank ? `${S.ranks[d.sideRank][0]} ${d.name}` : `${d.promo}차 ${d.name}`).join(', ');
@@ -24742,6 +24741,7 @@ function townSideName() {
 const SIDE_TURN = { gold: 30000, keep: 0.5 };
 function openSides() {
   const { head, row, show } = listWin('정파와 사파', `전 ${progress.gold.toLocaleString()}`, openSides);
+  riteWarm();
   // (사용자 2026-12-12 "정사를 고를때 본인 캐릭터만 변경 가능하게, 누르면 아무 반응도 없지만 변경은 됨"): 고르기와 전향은 지금 쓰는
   // 직업만 (맨 위에), 다른 직업은 보기만. 전향은 한 번 더 눌러 확인하고, 바뀌면 알림 글과 소리.
   const me = (T ? T.cls : chosenClass) || CLASSES[0], ask = openSides.ask, askLone = openSides.askLone;
@@ -29149,6 +29149,13 @@ function promoCeremony(list) {
   const calm = !!settings.calmFx;
   const title = promoName(cls.id, top.n) ? `, ${promoName(cls.id, top.n)}` : '';
   const spells = list.flatMap(x => x.ids).slice(0, 6);
+  // (정파, 사파, 낭인의 4차부터: 진영 색의 정사 의식으로. 3차까지와 진영 없는 승급은 아래 금빛 카드 그대로)
+  const rk = sideOf(cls.id) || (loneOf(cls.id) ? 'lone' : '');
+  if (rk && top.n > SIDE_AT) {
+    const nm = promoName(cls.id, top.n);
+    return sideRite({ k: rk, kind: 'promo', cls, n: top.n, sub: nm ? `${top.n}차 승급` : cls.name, title: nm || `${top.n}차 승급`,
+      line: `피해 +${Math.round(PROMO_BONUS.dmg * 100 * top.n)}%, 체력 +${PROMO_BONUS.hp * top.n}, 필살기 ${ultLook(cls.id).name}`, ids: spells });
+  }
   const icons = spells.map(id => {
     const im = skillIcon(id, SKILLS[id].fx);
     return `<span class="pc-sk">${im.outerHTML}<small>${SKILLS[id].name}</small></span>`;
@@ -29180,6 +29187,90 @@ function promoCeremony(list) {
   forgeSprite('129', { scale: 1.4, delay: 500 });
   setTimeout(() => { if ($('#promo-fx') === fx) end(); }, 6000);
 }
+
+/** 정사 의식 (2026-12-18 사용자 "정사를 오고갈 때 게임성 연출도, 스타일리쉬적인 부분도"): 정파·사파에 들 때, 전향할 때, 낭인이 될 때,
+ *  진영의 4·6·9차 승급. 던파 전직 컷인과 메이플 전직처럼 짧게 (3초, 누르면 넘김): 화면이 가라앉고 붓 자국 같은 띠가 가로질러 칠해지고,
+ *  영웅이 번쩍이며 진영의 오라(정파 금빛 문양진, 사파 핏빛 달 고리)가 터지고, 새 이름이 한 글자씩 낙관처럼 찍히고, 열린 기술이 밀려 들어온다.
+ *  색: 정파 청백에 금, 사파 진홍에 자흑, 낭인 은회 (문양진을 잿빛으로). 마을과 결과 창, 본진 창에서만 (싸우는 중에는 오지 않는다). 그림은 연 원본(오라, 승급 빛),
+ *  소리는 있던 징, 북, 각적, 옷깃 바람. 띠와 빛살은 CSS 변형 애니메이션뿐이라 한 장 그리기 말고는 매 프레임 할 일이 없다.
+ *  o: { k: 'jung'|'sa'|'lone', from: 떠난 진영, cls, kind: 'join'|'turn'|'lone'|'promo', n: 승급 차수, sub, title, line, ids: 기술 } */
+const RITE = {
+  jung: { seal: '정', snd: ['SFX_Common_Cloth_Whoosh_3', 'ext_gong'], fx: [['sd_aura_jung', 1.5, 30], ['131', 2.2, 0]], rise: ['sd_rise_jung', 1.6, 18] },
+  sa: { seal: '사', snd: ['SFX_Common_Fire_Whoosh_1', 'ext_drums'], fx: [['o_mk_yeonok', 0.75, 20], ['129', 1.6, 0]], rise: ['o_w_heukaura', 1.3, -6] },
+  lone: { seal: '낭', snd: ['SFX_Common_Cloth_Whoosh_3', 'ext_bell'], fx: [['sd_aura_jung', 1.5, 30], ['131', 2, 0]] }, // (정파 문양진을 은회로 물들여)
+};
+function sideRite(o) {
+  const R = RITE[o.k];
+  if (!R || !o.cls) return;
+  const old = $('#side-rite');
+  if (old) old.remove();
+  const calm = !!settings.calmFx;
+  const w = document.createElement('div');
+  w.id = 'side-rite';
+  w.className = `sr sr-${o.k}${o.from ? ' sr-from-' + o.from : ''}${o.n >= 9 ? ' sr-9' : ''}${calm ? ' calm' : ''} ffx-live`;
+  const chars = [...(o.title || '')].map((ch, i) => `<span style="animation-delay:${0.45 + i * 0.13}s">${ch}</span>`).join('');
+  const ids = (o.ids || []).filter(id => SKILLS[id]).slice(0, 5);
+  const sks = ids.map((id, i) => `<span class="sr-sk" style="animation-delay:${1.05 + i * 0.09}s">${skillIcon(id, SKILLS[id].fx).outerHTML}<small>${SKILLS[id].name}</small></span>`).join('');
+  w.innerHTML = '<div class="sr-dim"></div>' + (o.from ? '<div class="sr-band sr-old"></div>' : '') + '<div class="sr-band"></div><div class="sr-lines"></div>'
+    + `<div class="sr-stage"><div class="sr-hero"><div class="sr-rays"></div><canvas class="ffx-cv"></canvas><canvas class="ffx-cv add"></canvas><img class="sr-pic" alt=""><div class="sr-flash"></div></div>`
+    + `<div class="sr-txt"><small class="sr-sub">${o.sub || ''}</small><div class="sr-head"><b class="sr-title">${chars}</b><span class="sr-seal">${R.seal}</span></div><i class="sr-line">${o.line || ''}</i>${sks ? `<div class="sr-sks">${sks}</div>` : ''}</div>`
+    + `</div><small class="sr-tap">눌러서 넘기기</small>`;
+  document.body.append(w);
+  heroPic(w.querySelector('.sr-pic'), o.cls);
+  const hero = w.querySelector('.sr-hero').getBoundingClientRect(), fr = w.getBoundingClientRect();
+  for (const cv of w.querySelectorAll('.ffx-cv')) {
+    cv.width = 300; cv.height = 240;
+    cv.style.left = Math.round(hero.left - fr.left + hero.width / 2 - 150) + 'px';
+    cv.style.top = Math.round(hero.top - fr.top + hero.height / 2 - 120) + 'px';
+    w.append(cv); // (forgeSprite가 그리는 판: 영웅 한가운데에 맞춘다)
+  }
+  const t0 = performance.now();
+  let gone = false;
+  const end = fast => {
+    if (gone) return;
+    gone = true;
+    sideRite.hold = false;
+    if (o.k !== 'lone') sideRite.rise = performance.now() / 1000 + 4;
+    w.classList.add('out');
+    setTimeout(() => { if (w.isConnected) w.remove(); if (!$('.ffx-live')) forgeSprites = []; }, fast ? 160 : 320);
+  };
+  w.onclick = () => { if (performance.now() - t0 > 250) end(true); };
+  forgeSound(R.snd[0]);
+  setTimeout(() => { if (!gone) forgeSound(o.kind === 'promo' ? 'promote' : o.kind === 'turn' ? 'ext_horn' : R.snd[1]); }, 280);
+  if (o.kind === 'promo') setTimeout(() => { if (!gone) forgeSound(R.snd[1]); }, 620);
+  if (!calm) {
+    R.fx.forEach(([id, sc, dy], i) => forgeSprite(id, { scale: sc, dy, delay: 260 + i * 220 }));
+    if (R.rise && (o.n >= 9 || o.kind !== 'promo')) forgeSprite(R.rise[0], { scale: R.rise[1], dy: R.rise[2], delay: 420 });
+  }
+  // (덮인 뒤에는 마을을 쉬게 하고, 끝나면 마을에서 4초 동안 진영 오라가 솟는다: 9차의 솟는 기운을 미리 맛보기, end 안)
+  setTimeout(() => { if (!gone) sideRite.hold = true; }, 220);
+  setTimeout(() => end(false), o.kind === 'promo' && ids.length ? 3400 : 3000);
+}
+sideRite.rise = 0;
+sideRite.hold = false;
+/** 의식의 그림을 미리 (본진 창, 정사 창, 승급이 걸린 결과 창을 열 때): 처음 터질 때 그림을 푸느라 한 번 끊기지 않게. */
+function riteWarm(k) {
+  for (const kk of k ? [k, 'lone'] : ['jung', 'sa', 'lone']) {
+    const R = RITE[kk];
+    if (R) for (const [id] of R.fx.concat(R.rise ? [R.rise] : [])) { const f = M.fx && M.fx[id]; if (f && !fxPic(id)) fxLoad(f.src || id); }
+  }
+}
+/** 지금 진영에서 그 승급 차수까지 열린 진영 기술 (파생, 문파 절기, 진영 무공): 의식에 밀려 들어올 그림들. */
+function riteIds(c, k) {
+  const pr = promoOf(c);
+  return Object.keys(SKILLS).filter(id => { const d = SKILLS[id]; return (d.derive === k && d.cls === c || d.side === k && d.cls === 'all' && !d.sideRank) && (d.promo || 0) <= pr && !d.evolved; })
+    .sort((a, b) => (SKILLS[b].promo || 0) - (SKILLS[a].promo || 0));
+}
+/** 정사 의식을 여는 세 순간: kind 'join' (k에 듦), 'turn' (k로 전향), 'lone' (k를 떠나거나 처음부터 낭인). */
+function sideRiteOf(kind, c, k) {
+  const cls = CLASSES.find(x => x.id === c);
+  if (!cls) return;
+  if (kind === 'lone') return sideRite({ k: 'lone', kind, cls, from: k || '', sub: k ? `${SIDES[k].name}를 떠나다` : '어느 편에도 들지 않다', title: LONE.name, line: loneGains(c) });
+  const S = SIDES[k], from = kind === 'turn' ? (k === 'jung' ? 'sa' : 'jung') : '';
+  sideRite({ k, kind, cls, from, sub: from ? `${SIDES[from].name}를 등지다` : `${S.hall}에 들다`, title: S.name, line: `${majorName(c, k)} 계열, ${SIDE_RIDER[k].name}`, ids: riteIds(c, k) });
+}
+globalThis.__sideRite = (kind, c, k, n) => kind === 'promo'
+  ? window.__promoCeremony(CLASSES.findIndex(x => x.id === c), n) : sideRiteOf(kind, c, k);
 
 /** 칭호를 얻은 순간 (어디서 얻든 한 모양): 금빛 알림 「칭호」, 의뢰 완료 소리와 종, 채팅 한 줄. */
 function titleGain(t, how = '') {
@@ -29290,7 +29381,7 @@ function showResults(title) {
   resultsReveal(style);
   // 승급 의식: a 승급 won on this ground is its own moment over the results.
   const pc = G.promoCeremony;
-  if (pc && pc.length && !G.ceremonyShown) { G.ceremonyShown = true; setTimeout(() => { if (!$('#over').hidden) promoCeremony(pc); }, 500); }
+  if (pc && pc.length && !G.ceremonyShown) { G.ceremonyShown = true; riteWarm(sideOf(G.cls.id) || 'lone'); setTimeout(() => { if (!$('#over').hidden) promoCeremony(pc); }, 500); }
 }
 
 function leaveHunt() {
@@ -29298,6 +29389,7 @@ function leaveHunt() {
   // (리팩토링 점검 2026-12-11: 멈춤 창 「마을로 가기」가 무한장에서도 여기로 와, 싸우는 중 나가기 막기·무훈 증표 정산·
   //  토너먼트 결과(mhsBack)를 건너뜀 — 지는 판을 나갔다 다시 「경기 시작」으로 거저 재도전이 됐음. 무한장은 제 나가기로)
   if (G && G.war && G.war.muhan && !G.war.over) { War.muhanLeave(); return; }
+  if ($('#side-rite')) { $('#side-rite').remove(); sideRite.hold = false; }
   if ($('#promo-fx')) { forgeSprites = []; $('#promo-fx').remove(); } // the 승급 의식 goes with the results
   if (G) {
     if (!G.over && !G.war && !G.dead && !G.cleared && G.t > 20) eggCount('flee'); // (젠이츠의 숨은 무기: 도망친 판)
@@ -32069,6 +32161,7 @@ function render(now) {
   ctx.imageSmoothingEnabled = false;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (!G) {
+    if (sideRite.hold && document.getElementById('side-rite')) return; // (정사 의식이 화면을 덮은 동안 마을은 그린 그대로 둔다: 폰에서 의식만 돌게)
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     if (T && !$('#town').hidden) drawTown(now);
@@ -34845,7 +34938,7 @@ window.__meta = () => ({ daily: dailyQuests(), weekly: weeklyQuests(), claimable
 window.__nextGoal = c => nextGoal(CLASSES[c]);
 window.__pickGear = g => pickGear(g);
 window.__gearFind = (how = 'boss') => { rollGearFind(G.enemies[0] || null, how, true); return G.drops.filter(d => d.gear && d.gear.find).map(d => d.gear.sp); }; // test: a 전리품 now
-window.__promoCeremony = (c, n) => promoCeremony([{ n, cls: CLASSES[c], ids: Object.keys(SKILLS).filter(k => SKILLS[k].cls === CLASSES[c].id && SKILLS[k].promo === n) }]);
+window.__promoCeremony = (c, n) => promoCeremony([{ n, cls: CLASSES[c], ids: Object.keys(SKILLS).filter(k => SKILLS[k].cls === CLASSES[c].id && forCls(SKILLS[k], CLASSES[c].id) && SKILLS[k].promo === n) }]);
 // Test hooks (the career sim: a class played from an empty save, buying and making between hunts):
 // the save, wearing the best, the 전투력, the 필살기 key. Nothing calls these in play.
 window.__progress = () => progress;

@@ -1353,6 +1353,61 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
   #name-win small { display: block; color: #7a4a18; margin-bottom: 6px; }
   #over-stats .r-skills { font-size: 9px; color: #6a4a2a; }
   /* 승급 의식 (over the results), and the gold line of a special found. */
+  /* 정사 의식 (game.js sideRite): 진영 색 띠, 영웅 번쩍, 한 글자씩 찍히는 이름, 낙관, 밀려드는 기술. 변형과 투명도만 움직인다 */
+  #side-rite { position: fixed; inset: 0; z-index: 70; overflow: hidden; cursor: pointer; font-family: G11, monospace;
+    --c1: #f6fbff; --c2: #ffe9a0; --c3: #d8a830; --glow: #ffd860; --b1: #0c1830; --b2: #24467a; --edge: #ffd860; --ink: #1a1204; --seal: #b81c10; }
+  #side-rite.sr-sa { --c1: #ffe2dc; --c2: #ff5a4a; --c3: #8a0a1c; --glow: #ff2a2a; --b1: #12040e; --b2: #6a0a22; --edge: #d02838; --ink: #0e0208; --seal: #160208; --sealtx: #ff5a4a; }
+  #side-rite.sr-lone { --c1: #ffffff; --c2: #d4dce4; --c3: #7e8a96; --glow: #dfe8f0; --b1: #121418; --b2: #3a4450; --edge: #aab6c2; --ink: #0a0c10; --seal: #4e5a66; }
+  #side-rite .sr-dim { position: absolute; inset: 0; background: radial-gradient(ellipse at 40% 50%, rgba(0,0,0,.6), rgba(0,0,0,.9)); animation: srFade .18s ease-out both; }
+  #side-rite .sr-band { position: absolute; left: -4%; right: -4%; top: 50%; height: 176px; margin-top: -88px; transform: skewY(-3deg);
+    background: linear-gradient(180deg, transparent 0, var(--edge) 0 2px, transparent 2px 6px, var(--b1) 6px, var(--b2) 50%, var(--b1) calc(100% - 6px), transparent calc(100% - 6px) calc(100% - 2px), var(--edge) calc(100% - 2px));
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 10%, #000 86%, transparent);
+    transform-origin: left center; animation: srBrush .36s .08s cubic-bezier(.2,.9,.3,1) both; }
+  #side-rite .sr-band.sr-old { animation: srOld .5s both; }
+  #side-rite.sr-from-jung .sr-band.sr-old { --b1: #0c1830; --b2: #24467a; --edge: #ffd860; }
+  #side-rite.sr-from-sa .sr-band.sr-old { --b1: #12040e; --b2: #6a0a22; --edge: #d02838; }
+  #side-rite.sr-from-jung .sr-band:not(.sr-old), #side-rite.sr-from-sa .sr-band:not(.sr-old) { animation-delay: .34s; }
+  #side-rite .sr-lines { position: absolute; left: 0; width: 200%; top: 50%; height: 150px; margin-top: -75px; transform: skewY(-3deg); opacity: .22;
+    background: repeating-linear-gradient(180deg, transparent 0 11px, var(--c2) 11px 12px, transparent 12px 29px, var(--c1) 29px 30px); animation: srLines 1.6s .2s linear both; }
+  #side-rite .sr-stage { position: absolute; left: 50%; top: 50%; width: min(560px, 94vw); height: 176px; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 18px; z-index: 2; }
+  #side-rite .sr-hero { position: relative; flex: 0 0 150px; height: 170px; display: flex; align-items: flex-end; justify-content: center; }
+  #side-rite .sr-pic { position: relative; z-index: 5; height: 168px; max-width: 170px; object-fit: contain; image-rendering: pixelated; animation: srHero .5s .22s cubic-bezier(.2,1.4,.4,1) both; }
+  #side-rite .sr-rays { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%; opacity: 0;
+    background: repeating-conic-gradient(from 0deg, var(--glow) 0 4deg, transparent 4deg 18deg);
+    -webkit-mask-image: radial-gradient(circle, #000 8%, transparent 62%); mask-image: radial-gradient(circle, #000 8%, transparent 62%); animation: srRays 3s .25s linear both; }
+  #side-rite .sr-flash { position: absolute; inset: -20px; z-index: 6; border-radius: 50%; background: radial-gradient(circle, #fff 0, var(--glow) 30%, transparent 66%); opacity: 0; animation: srFlash .5s .24s ease-out both; }
+  #side-rite > .ffx-cv { z-index: 1; }
+  #side-rite.sr-lone > .ffx-cv { filter: grayscale(1) brightness(1.25); }
+  #side-rite .sr-txt { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  #side-rite .sr-sub { font: 12px G11, monospace; letter-spacing: 3px; color: var(--c2); text-shadow: 0 1px 0 var(--ink), 0 0 6px var(--ink); animation: srSlide .32s .3s ease-out both; }
+  #side-rite .sr-title { display: flex; font: 700 56px/1 G11, monospace; letter-spacing: 6px; white-space: nowrap; }
+  #side-rite.sr-9 .sr-title { font-size: 62px; }
+  #side-rite .sr-title span { display: inline-block; background: linear-gradient(180deg, var(--c1) 18%, var(--c2) 55%, var(--c3) 92%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    -webkit-text-stroke: 1px var(--ink); filter: drop-shadow(0 2px 0 var(--ink)) drop-shadow(0 0 8px var(--glow)); animation: srStamp .3s cubic-bezier(.3,1.5,.5,1) both; }
+  #side-rite .sr-line { font: 11px G9, monospace; font-style: normal; color: #f2ead6; max-width: 100%; text-shadow: 0 1px 0 var(--ink); animation: srSlide .3s .9s ease-out both; }
+  #side-rite .sr-sks { display: flex; gap: 6px; margin-top: 2px; }
+  #side-rite .sr-sk { display: flex; flex-direction: column; align-items: center; width: 52px; font: 9px G9, monospace; color: #f2ead6; text-align: center; animation: srSk .3s ease-out both; }
+  #side-rite .sr-sk img { width: 30px; height: 30px; border: 1px solid var(--edge); background: rgba(0,0,0,.45); box-shadow: 0 0 6px var(--glow); }
+  #side-rite .sr-sk small { white-space: nowrap; overflow: hidden; max-width: 52px; text-shadow: 0 1px 0 #000; }
+  #side-rite .sr-head { display: flex; align-items: center; gap: 10px; }
+  #side-rite .sr-seal { flex: 0 0 auto; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; font: 700 18px G11, monospace; color: var(--sealtx, #fff3e0);
+    background: var(--seal); border: 2px solid var(--sealtx, #fff3e0); outline: 2px solid var(--seal); transform: rotate(-8deg); animation: srSeal .28s 1.1s cubic-bezier(.3,1.6,.5,1) both; }
+  #side-rite .sr-tap { position: absolute; right: 14px; bottom: 10px; font: 9px G9, monospace; color: #cfc6b0; opacity: .7; }
+  #side-rite.out { animation: srFade .3s reverse both; }
+  #side-rite.calm .sr-lines, #side-rite.calm .sr-rays, #side-rite.calm .sr-flash { display: none; }
+  #side-rite.calm .sr-band, #side-rite.calm .sr-pic, #side-rite.calm .sr-title span, #side-rite.calm .sr-seal { animation-name: srFade; }
+  @media (max-height: 360px) { #side-rite .sr-stage { transform: translate(-50%, -50%) scale(.86); } }
+  @keyframes srFade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes srBrush { from { transform: skewY(-3deg) scaleX(0); opacity: .4; } to { transform: skewY(-3deg) scaleX(1); opacity: 1; } }
+  @keyframes srOld { 0% { transform: skewY(-3deg) scaleX(0); } 45% { transform: skewY(-3deg) scaleX(1); opacity: 1; } 100% { transform: skewY(-3deg) scaleX(1) scaleY(0); opacity: 0; } }
+  @keyframes srLines { from { transform: skewY(-3deg) translateX(0); } to { transform: skewY(-3deg) translateX(-50%); } }
+  @keyframes srHero { from { transform: scale(1.5); filter: brightness(4) saturate(0); opacity: 0; } 40% { opacity: 1; } to { transform: none; filter: none; opacity: 1; } }
+  @keyframes srRays { 0% { opacity: 0; transform: rotate(0); } 15% { opacity: .55; } 80% { opacity: .35; } 100% { opacity: .25; transform: rotate(40deg); } }
+  @keyframes srFlash { 0% { opacity: 0; transform: scale(.4); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.5); } }
+  @keyframes srStamp { from { transform: scale(2.4) translateY(-6px); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
+  @keyframes srSlide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes srSk { from { transform: translateX(60px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes srSeal { from { transform: rotate(-8deg) scale(2.6); opacity: 0; } to { transform: rotate(-8deg) scale(1); opacity: 1; } }
   #promo-fx { position: fixed; z-index: 60; cursor: pointer; }
   #promo-fx .pc-card { width: min(320px, 88vw); }
   #promo-fx .pc-n { font: 700 18px G11, monospace; color: #a01800; text-shadow: 0 0 6px #ffd860; }
