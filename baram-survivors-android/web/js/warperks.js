@@ -7,10 +7,9 @@
 //   warResult({ rank, … })   판 결과 한 번: 성물, 성주. war.js finish에서 한 줄.
 // 보이는 수치와 실제 수치가 같도록 모든 글은 아래 표에서 만든다(perkText). 값은 모두 1% 단위.
 
-/** 효과 열둘: 이름, 표시 부호(-: 줄어드는 쪽이 좋은 것). */
+/** 효과 열하나: 이름, 표시 부호(-: 줄어드는 쪽이 좋은 것). */
 export const PERK_KEYS = {
   capSpeed: { name: '보급지 점령 속도', sign: '+' },
-  capMove: { name: '점령 중 이동 속도', sign: '+' },
   isoDmg: { name: '고립 거점에 주는 피해', sign: '+' },
   leaderDmg: { name: '문파장과 장수에게 주는 피해', sign: '+' },
   duelMorale: { name: '일기토 승리 사기', sign: '+' },
@@ -25,11 +24,11 @@ export const PERK_KEYS = {
 
 // ---- 전장 각인 수치 (retune here) ----
 // piece: 계열 장비 한 부위마다 (세 부위까지 셈). set2, set3: 같은 계열 두 부위, 세 부위째에 더하는 것.
-// 세 부위를 다 갖추면: 청룡 점령 +52% 이속 +32% 고립 +50%, 백호 장수 +40% 연속 +30% 일기토 +60%,
+// 세 부위를 다 갖추면: 청룡 점령 +52% 고립 +82%, 백호 장수 +40% 연속 +30% 일기토 +60%,
 // 주작 준비 -30% 화공 +50% 끊기 +70%, 현무 성문 +50% 부활 -35% 옥좌 -30%.
 export const PERK_FAMILY = {
   cheong: { name: '청룡', role: '유격', set: '청룡의 질풍',
-    piece: { capSpeed: 0.12, capMove: 0.06 }, set2: { capSpeed: 0.16, isoDmg: 0.25 }, set3: { capMove: 0.14, isoDmg: 0.25 } },
+    piece: { capSpeed: 0.12, isoDmg: 0.06 }, set2: { capSpeed: 0.16, isoDmg: 0.25 }, set3: { isoDmg: 0.39 } }, // (2026-12-18: 점령 중 이동 → 고립 피해, 걸음은 장비만)
   baekho: { name: '백호', role: '결투', set: '백호의 일기',
     piece: { leaderDmg: 0.1, streak: 0.05 }, set2: { duelMorale: 0.3, leaderDmg: 0.1 }, set3: { streak: 0.15, duelMorale: 0.3 } },
   jujak: { name: '주작', role: '책략', set: '주작의 화계',

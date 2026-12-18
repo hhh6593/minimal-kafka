@@ -5186,10 +5186,10 @@ function wear(kind, tier, sp = null) {
   }
 }
 
-/** 이동속도 of a class as the equipment window shows it (in a hunt with its 민첩 too), and its 경공.
+/** 이동속도 of a class as the equipment window shows it, and its 경공 (walkCore: 어디서나 이 걸음).
  *  (이동속도 점검 2026-12-18: the 이동 속도 lines counted as applyGear counts them — the 무신·출처 세트 and 잠재 공명 lines with the
  *  pieces' own, which the window left out — and the class's own cap, speedCapOf.) walk: the 걸음 it comes to (CLASSES speed ×
- *  천성 × all this, in a hunt × the title's), the number a 전사 and a 도적 can be set side by side by; heroSpeed walks it. */
+ *  천성 × all this), the number a 전사 and a 도적 can be set side by side by; heroSpeed and townWalk walk it. */
 function gearSpeedLines(cls, g) {
   let n = 0;
   for (const k of EQ_KINDS) { const sp = pieceSp(cls, g[k + 'Sp']); if (sp) for (const [o, w] of optWeights(sp)) if (o === 'speed') n += w; }
@@ -5197,12 +5197,18 @@ function gearSpeedLines(cls, g) {
   return n;
 }
 function classWalk(cls) { return cls.speed * natK(cls.id).speed; }
+/** 걸음 하나 (2026-12-18 사용자 "오직 장비로만, 마을 던전 대항전 관계없이 동일"): 직업의 걸음 × 장비 (이동 줄, 회피 성향, 신발,
+ *  직업마다의 상한 speedCapOf). 마을, 사냥터, 레이드, 대항전, 쟁, 무한장이 모두 이것으로 걷고 장비 창도 이것을 보인다.
+ *  spd: 이동 속도 줄 수, dodge: 회피 성향 점수, bp: 신발의 %. px: 초당 픽셀 (잠깐의 기술 효과와 상태 이상은 heroSpeed가 곱함). */
+function walkCore(cls, spd, dodge, bp) {
+  const base = (1 + 0.1 * spd) * (1 + dodge * STYLE.dodge.move);
+  const m = moveBonus(base, bp, speedCapOf(classWalk(cls)));
+  const k = base * m.k;
+  return { ...m, mul: k, walk: Math.round(classWalk(cls) * k), own: Math.round(classWalk(cls)), px: (TILE / 0.24) * (cls.speed / 70) * natK(cls.id).speed * k };
+}
 function moveInfo(cls, bootId) {
-  const g = savedGear(cls), spd = gearSpeedLines(cls, g), here = !!(G && G.cls === cls);
-  const base = (1 + 0.08 * (here ? G.passives.speed : 0)) * (1 + 0.1 * spd) * (1 + gearStyle(cls, g).dodge * STYLE.dodge.move);
-  const st = bootsState(progress), id = bootId === undefined ? st.worn : bootId;
-  const m = moveBonus(base, id ? BOOT[id].pct : 0, speedCapOf(classWalk(cls)));
-  return { ...m, walk: Math.round(classWalk(cls) * base * m.k * (here ? titleNow('move') : 1)), own: Math.round(classWalk(cls)) };
+  const g = savedGear(cls), st = bootsState(progress), id = bootId === undefined ? st.worn : bootId;
+  return walkCore(cls, gearSpeedLines(cls, g), gearStyle(cls, g).dodge, id ? BOOT[id].pct : 0);
 }
 function moveText(cls) {
   const m = moveInfo(cls);
@@ -8638,28 +8644,25 @@ function heroSlide(p, dx, dy) {
   return null;
 }
 
-/** Pixels a second the hero walks. */
+/** Pixels a second the hero walks: walkCore (장비만) × 잠깐의 효과 (기술, 장비의 발동, 상태 이상, 보물 운반). */
 function heroSpeed() {
   const p = G.player;
   const held = p.sts && (heroStatusOn('stun') || heroStatusOn('para') || heroStatusOn('freeze')) ? 0.3 : p.sts && heroStatusOn('slow') ? 0.65 : 1;
-  return (TILE / 0.24) * (p.speed / 70) * natK(G.cls.id).speed * (1 + 0.08 * G.passives.speed) * (1 + 0.1 * opt('speed')) * (1 + (p.style ? p.style.dodge * STYLE.dodge.move : 0)) * heroMove().k
+  return heroMove().px
     * (G.buffs.g_speed > G.t ? 1 + (G.buffs.g_speedK || 0) : 1) * held
     * (G.buffs.swift > G.t ? 1 + PROCS.swift.k : 1) * (G.buffs.hunter > G.t ? 1 + PROCS.hunter.move : 1) * (G.buffs.chosang > G.t ? 1 + UTIL.chosang.speed : 1)
-    * (G.hunt ? Hunt.speedK() : 1) // 사냥 기믹: 기세 1단
-    * (G.war && War.speedK ? War.speedK() : 1) // 통합 대항전: 보물 운반 중
-    * titleNow('move') // 칭호 (titles.js, 사냥터만)
-    * (!G.war && clsFeel().runSpeed && G.t - (G.lastCastT ?? -9) < 0.6 ? 1 + clsFeel().runSpeed : 1); // (이동 사격: data.js CLASS_FEEL runSpeed)
+    * (G.war && War.speedK ? War.speedK() : 1); // 통합 대항전: 보물 운반 중 (느려짐)
 }
 
 /**
- * The hero's 이동속도 (boots.js): the 민첩 passive and the option as before, the worn boots on
- * top (up to the cap), and the 경공 step it opens.
+ * The hero's 이동속도 (walkCore): 장비의 이동 줄, 회피 성향, 신발 (상한까지), and the 경공 step it opens.
+ * (민첩, 칭호, 기세, 궁사의 이동 사격, 유격조의 이동은 2026-12-18에 다른 효과로 바뀜: 걸음은 장비만)
  */
 function heroMove() {
-  const p = G.player, base = (1 + 0.08 * G.passives.speed) * (1 + 0.1 * opt('speed')) * (1 + (p.style ? p.style.dodge * STYLE.dodge.move : 0)), bp = p.bootPct || 0; // (+ 장비 성향 회피)
+  const p = G.player, spd = opt('speed'), dodge = p.style ? p.style.dodge : 0, bp = p.bootPct || 0;
   const c = p.moveC;
-  if (c && c.base === base && c.bp === bp) return c.v;
-  p.moveC = { base, bp, v: moveBonus(base, bp, speedCapOf(classWalk(G.cls))) }; // (직업마다의 상한: boots.js speedCapOf)
+  if (c && c.spd === spd && c.dodge === dodge && c.bp === bp && c.cls === G.cls) return c.v;
+  p.moveC = { spd, dodge, bp, cls: G.cls, v: walkCore(G.cls, spd, dodge, bp) };
   return p.moveC.v;
 }
 
@@ -12172,7 +12175,7 @@ function hurtPlayer(dmg, from = null, pierce = false) {
   // 회피 (data.js CLASSES evade, 도적 손질 2026-11-28): the quick one steps out of a monster's blow now and then — not a
   // red floor's, not a war's fighter
   // (+ 장비 성향 회피 — not on a drawn blow: G.teleHit, a mob's red or green tiles or a shot's drawn way, 재조정 4)
-  const evade = (G.cls.evade || 0) + (p.style && !G.teleHit ? p.style.dodge * STYLE.dodge.evade : 0);
+  const evade = (G.cls.evade || 0) + (p.style && !G.teleHit ? p.style.dodge * STYLE.dodge.evade : 0) + (!G.teleHit ? PASSIVES.speed.evade * (G.passives.speed || 0) : 0); // (민첩: 피함, 2026-12-18 걸음은 장비만)
   if (evade > 0 && from && from.m && !from.war && !pierce && Math.random() < evade) {
     p.inv = 0.12;
     if (HT) HT.push(['evade', dmg]);
@@ -20066,7 +20069,7 @@ function townTiger(dt) {
   if (savedGear(T.cls).capeSp !== 'cr_sinsu_baekho' || !M.fx.g_pet_baekho) { T.tiger = null; return; }
   const pet = T.tiger = T.tiger || { pet: true, x: T.x - 66, y: T.y, face: 1, t: 0, f: 0 };
   pet.t += dt;
-  tigerFollow(pet, T.x, T.y, T.moving ? T.fdx : 0, !!T.cpet, (TILE / 0.24) * (T.cls.speed / 70), dt);
+  tigerFollow(pet, T.x, T.y, T.moving ? T.fdx : 0, !!T.cpet, townWalk(), dt);
 }
 /** The tiger at the hero's heel, smoothly: it keeps one side of the hero and changes it only when
  *  the hero walks the other way (not each time a blow turns the hero, which made it dart across
@@ -22239,6 +22242,12 @@ function townWarps() {
   hit();
 }
 
+/** The hero's walk in town (px a second): walkCore on the worn gear, as in a hunt (looked up again each second: the 장비 창 may change it). */
+function townWalk() {
+  if (!(T.walkAt > performance.now() - 1000) || T.walkCls !== T.cls) { T.walkAt = performance.now(); T.walkCls = T.cls; T.walkPx = moveInfo(T.cls).px; }
+  return T.walkPx;
+}
+
 function updateTown(dt) {
   // (무한장: downed in the fight room, the hero wakes in the lobby lying a moment)
   if (T.mhWake > 0) T.mhWake -= dt;
@@ -22247,7 +22256,7 @@ function updateTown(dt) {
   if (T.moving) {
     T.fdx = dx;
     T.fdy = dy;
-    const sp = (TILE / 0.24) * (T.cls.speed / 70) * dt;
+    const sp = townWalk() * dt; // (walkCore: 사냥터와 같은 걸음)
     const nx = T.x + dx * sp, ny = T.y + dy * sp;
     // Test a little ahead of the feet, so the hero does not clip into walls.
     if (!townBlocked(nx + dx * 10, ny + dy * 4)) {
@@ -22262,7 +22271,7 @@ function updateTown(dt) {
   lifeTick(dt);
   if (T.area === MUHAN_HALL) muhanLobbyTick(dt);
   if (T.area === GH.GH_AREA) GH.ghTick(dt); // 문파관의 문파원
-  updateCosPet(T, T, T.cls.id, dt, (TILE / 0.24) * (T.cls.speed / 70));
+  updateCosPet(T, T, T.cls.id, dt, townWalk());
   townTiger(dt);
   townWallet();
   // Who is close enough to talk to: the nearest within reach (across a shop's counter in a house).
@@ -28373,7 +28382,7 @@ function updatePickups(dt) {
   const p = G.player;
   // 노획 reaches for dropped things from further away. (1.2 tiles to begin, was 0.7: a coin a
   // step aside was a detour; 기획 P0-7.)
-  const reach = TILE * (1.2 + 0.5 * G.passives.magnet + opt('magnet'));
+  const reach = TILE * (1.2 + 0.5 * G.passives.magnet + opt('magnet') + (G.hunt ? Hunt.reachAdd() : 0)); // (기세 1단: 반 칸 더)
   // The closing vacuum: every drop on the field speeds toward the hero.
   const pull = G.vacuumAt !== undefined && G.t >= G.vacuumAt && G.t < G.vacuumEnd;
   if (pull && !G.vacuumSaid) {
@@ -34834,7 +34843,7 @@ window.__strike = (n, dmg) => {
   return { avg: sum / n, min: lo, critRate: G.critProbe.c / G.critProbe.n, might: might() };
 };
 window.__util = () => castUtil();
-window.__move = () => ({ px: heroSpeed(), tps: heroSpeed() / TILE, info: moveInfo(G.cls), opt: opt('speed'), dodge: G.player.style ? G.player.style.dodge : 0, boot: G.player.bootPct || 0, nat: natK(G.cls.id).speed, base: G.player.speed, title: titleNow('move'), tx: G.player.tx, ty: G.player.ty, x: G.player.x, y: G.player.y, t: G.t }); // test: 이동속도
+window.__move = () => ({ px: heroSpeed(), tps: heroSpeed() / TILE, info: moveInfo(G.cls), core: heroMove().px, opt: opt('speed'), dodge: G.player.style ? G.player.style.dodge : 0, boot: G.player.bootPct || 0, nat: natK(G.cls.id).speed, base: G.player.speed, tx: G.player.tx, ty: G.player.ty, x: G.player.x, y: G.player.y, t: G.t }); // test: 이동속도
 window.__utilState = () => ({ id: utilOf(G.cls), wait: utilWait(), used: G.utilUsed || {}, chosang: G.buffs.chosang > G.t, barrier: G.player.barrier || 0,
   speed: heroSpeed(), hidden: $('#util-btn').hidden, procs: [...(G.player.procs || [])] });
 window.__benchRead = () => ({ dealt: G.dealt, gyeok: G.gyeokCount, burst: G.burstN || 0, hp: G.player.hp / G.player.maxHp, t: G.t });

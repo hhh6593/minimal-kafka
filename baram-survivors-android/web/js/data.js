@@ -66,7 +66,7 @@ export const CLASSES = [
 // thud; above 1 a quick tick); crit: the screen's shake on a 치명타; stop: a 치명타 on a champion, lieutenant or boss
 // close in stops the world that long (hunts only, inside the 손맛 예산 HITSTOP); fly: a flung shot's flight time
 // (below 1 quicker — a crisp arrow). 이동 사격 (2026-11-28): runCd — while the hero walks, its skills come round that much sooner;
-// runSpeed — for 0.6 s after a cast, it walks that much quicker (shooting on the run, not stopping to shoot).
+// (runSpeed, 쏜 뒤 0.6초 걸음 +6%, 는 2026-12-18에 뺌: 걸음은 장비만. 그 몫은 runCd 0.12 → 0.15로)
 export const CLASS_FEEL = {
   warrior: { kick: 10, kickT: 0.18, fling: 26, rate: 0.86, crit: 0.14, stop: 0.04 },
   lancer: { kick: 11, kickT: 0.18, fling: 28, rate: 0.9, crit: 0.12, stop: 0.035 },
@@ -75,7 +75,7 @@ export const CLASS_FEEL = {
   rogue: { kick: 5, kickT: 0.1, fling: 16, rate: 1.14, crit: 0.06, stop: 0 },
   reaper: { kick: 7, kickT: 0.13, fling: 20, rate: 1.05, crit: 0.09, stop: 0.025 },
   celestial: { kick: 6, kickT: 0.12, fling: 18, rate: 1, crit: 0.08, stop: 0 },
-  archer: { kick: 3, kickT: 0.08, rate: 1.2, crit: 0.05, stop: 0, fly: 0.7, runCd: 0.12, runSpeed: 0.06 },
+  archer: { kick: 3, kickT: 0.08, rate: 1.2, crit: 0.05, stop: 0, fly: 0.7, runCd: 0.15 },
   mage: { kick: 4, kickT: 0.1, rate: 1.1, crit: 0.07, stop: 0, fly: 0.9 },
   magus: { kick: 4, kickT: 0.1, rate: 1.12, crit: 0.06, stop: 0, fly: 0.85 },
   poet: { kick: 3, kickT: 0.1, rate: 1.16, crit: 0.05, stop: 0, fly: 0.9 },
@@ -2403,7 +2403,7 @@ export const PASSIVES = {
   life: { name: '체력 단련', item: 'p_life', max: 5, desc: '최대 체력 +20' },
   power: { name: '힘', item: 'p_power', max: 5, desc: '모든 피해 +10%' },
   haste: { name: '지력', item: 'p_haste', max: 5, desc: '기술 재사용 대기 -8%' },
-  speed: { name: '민첩', item: 'p_speed', max: 5, desc: '이동 속도 +8%' },
+  speed: { name: '민첩', item: 'p_speed', max: 5, evade: 0.02, desc: '몬스터의 공격을 피할 확률 +2%' }, // (2026-12-18: 걸음은 장비만, 이동 +8% → 피함)
   area: { name: '공력', item: 'p_area', max: 5, desc: '마법이 닿는 거리와 범위가 늘어난다 (범위 상한을 넘는 만큼은 피해로)' },
   magnet: { name: '노획', item: 'magnet', max: 5, desc: '떨어진 돈과 물건을 더 멀리서 줍는다' },
   armor: { name: '무장', item: 'p_armor', max: 5, desc: '방어 +2 (받는 피해가 줄어듭니다)' },

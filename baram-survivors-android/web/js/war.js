@@ -124,7 +124,7 @@ const UNITS = {
   main: { name: '본대', short: '문파 본대와 정면으로', bonus: '주는 피해 +10%, 받는 피해 −10%, 집중과 총공격 피해 +10%, 전술 재사용 −20%', score: '처치, 피해, 전술' },
   take: { name: '점령조', short: '거점 돌며 뺏기, 점령 빠름', bonus: '점령에 둘 몫, 거점 위에서 주는 피해 +10%, 다음 거점 안내', score: '점령, 거점 위 싸움', pts: true },
   guard: { name: '수비조', short: '우리 거점 지키기, 기습 알림', bonus: '받는 피해 −15%. 우리 거점, 대장, 수레 곁 6칸: 주는 피해 +20%, 받는 피해 −30%. 공격받으면 알림', score: '거점 곁 싸움, 처치, 버팀' },
-  raid: { name: '유격조', short: '외톨이, 운반자, 치유사 끊기', bonus: '이동 +15%, 외톨이와 운반자와 치유사에 피해 +30%, 곁 7칸의 숨은 적 드러냄', score: '외톨이와 치유사 처치' },
+  raid: { name: '유격조', short: '외톨이, 운반자, 치유사 끊기', bonus: '외톨이와 운반자와 치유사에 피해 +40%, 곁 7칸의 숨은 적 드러냄', score: '외톨이와 치유사 처치' },
 };
 // (옛 포지션 id도 받는다: 시험 훅과 예전 설정. 방패는 수비조, 책사는 점령조, 공격수와 치유사는 본대)
 const ROLE_UNIT = { dps: 'main', healer: 'main', tank: 'guard', support: 'take' };
@@ -2178,15 +2178,11 @@ export const War = {
     const G = A.G(), W = G.war;
     return W && !G.dead ? holdsZone(W, { tx: G.player.tx, ty: G.player.ty, team: 0, hero: true }) : null;
   },
-  /** The hero's pace in 통합 대항전 (game.js heroSpeed): slower while it carries the treasure. */
-  // (소속 유격조: 이동 +15%, 대항전과 쟁과 장안성 어디서나)
+  /** The hero's pace in 통합 대항전 (game.js heroSpeed): slower while it carries the treasure.
+   *  (2026-12-18 사용자 "걸음은 장비로만, 어디서나 같게": 유격조 이동 +15%, 청룡 각인의 점령 중 이동, 마구간의 이동은 다른 효과로 바뀜) */
   speedK: () => {
-    const W = A.G() && A.G().war;
-    const k = W && W.unit === 'raid' && !W.raid && !W.muhan && !A.G().dead ? 1.15 : 1;
-    if (W && W.links && !A.G().dead) { const p = A.G().player; return k * (W.flags.some(f => hypot(p.tx - f.x, p.ty - f.y) <= 3.2) ? 1 + perk('capMove') : 1); } // (청룡 2차: the 청룡 각인 on a 거점)
-    if (!W || !W.grand || !W.jg) return k;
-    const p = A.G().player, onPost = W.jg.posts.some(q => hypot(p.tx - q.x, p.ty - q.y) <= JANGAN.capR + 1);
-    return k * (W.hero && W.hero.relic ? GRAND.carrySlow : 1) * fxK(W, 0, 'stable', 'move') * (onPost ? 1 + perk('capMove') : 1);
+    const G = A.G(), W = G && G.war;
+    return W && W.grand && W.jg && !G.dead && W.hero && W.hero.relic ? GRAND.carrySlow : 1;
   },
   grandPhase: () => grandPhase(),
   /** The player moved the hero (game.js input): not away. */
@@ -2564,7 +2560,7 @@ function walk(W, b) {
     opts.sort((a, c) => a[2] - c[2]);
     }
   }
-  const dur = 0.25 * 70 / b.speed * (b.slow > 0 ? 1.6 : 1) * (surging(W, b) ? 1 / TACTICS.surge.speed : 1) * (b.carry && b.role !== 'support' ? 1.25 : 1) * (b.relic ? 1 / GRAND.carrySlow : 1) * (W.grand && W.jg ? 1 / fxK(W, b.team, 'stable', 'move') : 1) * (b.cmdr ? 1.3 : 1) / (1 + (W.sbuff ? shrineOn(W, b.team, 'speed') : 0)) / (b.cls ? natK(b.cls.id).speed : 1); // (천성: 이동 속도)
+  const dur = 0.25 * 70 / b.speed * (b.slow > 0 ? 1.6 : 1) * (surging(W, b) ? 1 / TACTICS.surge.speed : 1) * (b.carry && b.role !== 'support' ? 1.25 : 1) * (b.relic ? 1 / GRAND.carrySlow : 1) * (b.cmdr ? 1.3 : 1) / (1 + (W.sbuff ? shrineOn(W, b.team, 'speed') : 0)) / (b.cls ? natK(b.cls.id).speed : 1); // (천성: 이동 속도)
   const safe = (W.raid || W.jaeng) && W.danger.size && !W.danger.has(dk(b.tx, b.ty));
   // A free tile first; else through one of its own side (연's players pass through each other and
   // stand on one another: the crowd at a gate or round a boss no longer jams). A foe's tile stays shut.
@@ -8210,14 +8206,14 @@ function softOne(W, e) {
   if (!(e.softT > G.t)) { e.softT = G.t + 0.5; e.soft = !e.cmdr && countNear(W, e.team, e.tx, e.ty, 6) <= 2; }
   return e.soft;
 }
-/** 영웅의 피해 배율: 소속 (본대 +10%, 수비조 우리 자리 곁 +20%, 유격조 먹잇감에 +30%, 점령조 거점 위 +10%) × 직업 결의 격 (공격수). 레이드는 옛 그대로. */
+/** 영웅의 피해 배율: 소속 (본대 +10%, 수비조 우리 자리 곁 +20%, 유격조 먹잇감에 +40%, 점령조 거점 위 +10%) × 직업 결의 격 (공격수). 레이드는 옛 그대로. */
 function unitDmgK(W, e) {
   if (W.raid || W.muhan) return W.role === 'dps' ? W.heroDmgK : 1;
   const G = A.G(), p = G.player, u = heroUnitJob(W);
   const k = W.role === 'dps' ? W.roleK : 1;
   if (u === 'main') return k * 1.1;
   if (u === 'guard') return k * (guardNear(W, p.tx, p.ty) ? 1.2 : 1);
-  if (u === 'raid') return k * (softOne(W, e) ? 1.3 : 1);
+  if (u === 'raid') return k * (softOne(W, e) ? 1.4 : 1); // (2026-12-18: 이동 +15%를 빼고 피해 +30% → +40%)
   if (u === 'take') { const pts = jobPoints(W); return k * (pts && pts.some(q => hypot(q.x - p.tx, q.y - p.ty) <= 3) ? 1.1 : 1); }
   return k;
 }
@@ -13242,7 +13238,7 @@ const POST_FX = {
   barracks: { name: '병영', desc: '부활 시간 -30%', rise: 0.7 },
   store: { name: '창고', desc: '봉인석 피해 +25%', seal: 1.25 },
   herb: { name: '약방', desc: '초마다 체력 1% 회복', heal: 0.01 },
-  stable: { name: '마구간', desc: '이동 +8%', move: 1.08 },
+  stable: { name: '마구간', desc: '부활 시간 -15%', rise: 0.85 }, // (2026-12-18: 이동 +8% → 부활, 걸음은 장비만)
 };
 // 성격 (AI 문파마다 하나; 우리 문파의 자동 지휘는 plain: 책략을 쓰지 않는 평범한 지휘관).
 const PERSONAS = {
@@ -13860,7 +13856,7 @@ function grandFall(W, f, by) {
 /** How long one lies (every guild alike): 4 s, 0.8 more for each fall, 15 at most; the 병영 cuts it; the hero's 현무 각인 too. */
 function grandRise(W, f) {
   const J = W.jg, R = JANGAN.rise, n = J.deaths.get(f) || 0;
-  let s = Math.min(R.cap, R.base + R.per * Math.max(0, n - 1)) * fxK(W, f.team, 'barracks', 'rise');
+  let s = Math.min(R.cap, R.base + R.per * Math.max(0, n - 1)) * fxK(W, f.team, 'barracks', 'rise') * fxK(W, f.team, 'stable', 'rise');
   if (f.hero) s *= 1 - perk('respawnCut');
   return Math.max(RISE_MIN, s - gk(W, 'rise', f.team));
 }

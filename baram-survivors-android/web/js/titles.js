@@ -37,7 +37,6 @@ export const FX_KIND = {
   exp: { text: '경험치', where: 'hunt+raid' },
   gold: { text: '얻는 전', where: 'hunt+raid' },
   drop: { text: '재료가 하나 더 나올 확률', where: 'hunt+raid' },
-  move: { text: '이동속도', where: 'hunt+raid' },
   raid: { text: '레이드에서 주는 피해', where: 'raid' },
   jaeng: { text: '쟁에서 주는 피해', where: 'jaeng' },
   jaengBoss: { text: '쟁에서 보스에게 주는 피해', where: 'jaeng' },
@@ -59,32 +58,32 @@ export const TITLE_FX = {
   '초보 사냥꾼': { look: 'plain', from: '정복 칭호, 왕초보사냥터 의뢰', fx: { exp: 0.02 } },
   '사냥꾼': { look: 'fine', from: '정복 칭호 (사냥터 3곳)', fx: { exp: 0.04 } },
   '숙련된 사냥꾼': { look: 'fine', from: '정복 칭호 (사냥터 6곳)', fx: { gold: 0.04 } },
-  '용사': { look: 'fine', from: '정복 칭호 (사냥터 9곳)', fx: { move: 0.04 } },
+  '용사': { look: 'fine', from: '정복 칭호 (사냥터 9곳)', fx: { gold: 0.06 } },
   '영웅': { look: 'fine', from: '정복 칭호 (사냥터 12곳)', fx: { exp: 0.06 } },
   '전설': { look: 'fine', from: '정복 칭호 (사냥터 15곳)', fx: { drop: 0.06 } },
   // 칭호 의뢰 (game.js QUESTS)
   '쥐잡이': { look: 'plain', from: '칭호 의뢰', fx: { gold: 0.04 } },
   '땅꾼': { look: 'jade', from: '칭호 의뢰', fx: { exp: 0.04 } },
-  '사슴 사냥꾼': { look: 'jade', from: '칭호 의뢰', fx: { move: 0.04 } },
+  '사슴 사냥꾼': { look: 'jade', from: '칭호 의뢰', fx: { gold: 0.06 } },
   '퇴마사': { look: 'ink', from: '칭호 의뢰', fx: { drop: 0.04 } },
   '도깨비 잡이': { look: 'violet', from: '칭호 의뢰', fx: { gold: 0.04 } },
   '승급자': { look: 'plain', from: '칭호 의뢰', fx: { exp: 0.04 } },
   '탈명의 경지': { look: 'violet', from: '칭호 의뢰', fx: { exp: 0.06 } },
   '현세의 고수': { look: 'silver', from: '칭호 의뢰', fx: { gold: 0.06 } },
-  '천하의 지존': { look: 'gold', from: '칭호 의뢰', fx: { exp: 0.06, move: 0.04 } },
+  '천하의 지존': { look: 'gold', from: '칭호 의뢰', fx: { exp: 0.06, gold: 0.06 } },
   '레이드 대원': { look: 'frost', from: '칭호 의뢰', fx: { raid: 0.04 } },
   '전설의 용사': { look: 'gold', from: '칭호 의뢰', fx: { raid: 0.06 } },
   '빛을 본 자': { look: 'silver', from: '칭호 의뢰', fx: { drop: 0.04 } },
   '수집가': { look: 'silver', from: '칭호 의뢰', fx: { drop: 0.06 } },
   '백전노장': { look: 'ink', from: '칭호 의뢰', fx: { exp: 0.04 } },
-  '불굴': { look: 'ink', from: '칭호 의뢰', fx: { move: 0.04 } },
+  '불굴': { look: 'ink', from: '칭호 의뢰', fx: { gold: 0.06 } },
   '팔방미인': { look: 'rose', from: '칭호 의뢰', fx: { gold: 0.04 } },
   '만능의 협객': { look: 'gold', from: '칭호 의뢰', fx: { exp: 0.06 } },
   '장비 수집가': { look: 'silver', from: '칭호 의뢰', fx: { drop: 0.06 } },
   '숙련자': { look: 'jade', from: '칭호 의뢰', fx: { exp: 0.04 } },
   '사냥의 달인': { look: 'gold', from: '칭호 의뢰', fx: { drop: 0.06 } },
-  '멋쟁이': { look: 'rose', from: '칭호 의뢰', fx: { move: 0.04 } },
-  '장안의 멋쟁이': { look: 'rose', from: '칭호 의뢰', fx: { move: 0.06 } },
+  '멋쟁이': { look: 'rose', from: '칭호 의뢰', fx: { gold: 0.06 } },
+  '장안의 멋쟁이': { look: 'rose', from: '칭호 의뢰', fx: { gold: 0.09 } },
   '패왕': { look: 'gold', from: '칭호 의뢰 (쟁)', fx: { jaeng: 0.04 } },
   '막타 장인': { look: 'gold', from: '칭호 의뢰 (쟁)', fx: { jaengBoss: 0.06 } },
   '위험을 즐기는 자': { look: 'flame', from: '칭호 의뢰 (위험도)', fx: { gold: 0.06 } },
@@ -100,7 +99,7 @@ export const TITLE_FX = {
   '국내성의 수호자': { look: 'fine', from: '칭호 의뢰 (국내성 모두 정복)', fx: { exp: 0.04 } },
   '대륙을 누빈 자': { look: 'jade', from: '칭호 의뢰 (대륙 모두 정복)', fx: { gold: 0.05 } },
   '섬의 개척자': { look: 'jade', from: '칭호 의뢰 (환상의 섬 모두 정복)', fx: { drop: 0.05 } },
-  '하늘 아래 길잡이': { look: 'silver', from: '칭호 의뢰 (하늘 아래 모두 정복)', fx: { move: 0.05 } },
+  '하늘 아래 길잡이': { look: 'silver', from: '칭호 의뢰 (하늘 아래 모두 정복)', fx: { gold: 0.08 } },
   '지옥 순례자': { look: 'flame', from: '칭호 의뢰 (지옥 모두 정복)', fx: { huntDmg: 0.05 } },
   '천축 구법승': { look: 'gold', from: '칭호 의뢰 (천축 모두 정복)', fx: { exp: 0.05 } },
   '서라벌의 문지기': { look: 'gold', from: '칭호 의뢰 (서라벌 모두 정복)', fx: { bossDmg: 0.05 } },
@@ -115,7 +114,7 @@ export const TITLE_FX = {
   '협객': { look: 'silver', from: '정파 공적 60', fx: { exp: 0.04 } },
   '대협': { look: 'gold', from: '정파 공적 150', fx: { raid: 0.04 } },
   '무림맹 장로': { look: 'gold', from: '정파 공적 350', fx: { raid: 0.06 } },
-  '무림맹주': { look: 'tiger', from: '정파 공적 800', fx: { raid: 0.06, move: 0.04 } },
+  '무림맹주': { look: 'tiger', from: '정파 공적 800', fx: { raid: 0.06, gold: 0.06 } },
   '흑도 무사': { look: 'ink', from: '사파 공적 60', fx: { gold: 0.04 } },
   '사도 고수': { look: 'flame', from: '사파 공적 150', fx: { jaeng: 0.04 } },
   '사도련 장로': { look: 'flame', from: '사파 공적 350', fx: { raid: 0.06 } },
@@ -164,7 +163,7 @@ export const TITLE_FX = {
   '강호의 별': { look: 'gold', from: '무훈 상점 (리그 초절정 이상)', fx: { gold: 0.06, exp: 0.04 } },
   '무림의 기둥': { look: 'gold', from: '칭호 의뢰 (대항전 100판, 70승)', fx: { war: 0.06 } },
   '검귀': { look: 'gold', from: '칭호 의뢰 (무한장 3000명)', fx: { muhan: 0.05, dmg: 0.03 } },
-  '창룡': { look: 'gold', from: '칭호 의뢰 (바닷속, 용궁, 해저동굴 숙련 ★3)', fx: { bossDmg: 0.05, move: 0.03 } },
+  '창룡': { look: 'gold', from: '칭호 의뢰 (바닷속, 용궁, 해저동굴 숙련 ★3)', fx: { bossDmg: 0.05, gold: 0.05 } },
   '철혈의 장수': { look: 'gold', from: '칭호 의뢰 (쟁 보스 막타 50번)', fx: { jaengBoss: 0.08 } },
   // 정복 칭호 뒷단 (2026-12-14: 정복 칭호가 사냥터 15곳에서 멈췄다. 30, 45, 60, 75곳)
   '강호의 사냥꾼': { look: 'jade', from: '정복 칭호 (사냥터 30곳)', fx: { exp: 0.05, gold: 0.02 } },
@@ -222,7 +221,7 @@ export function titleDef(t) {
 export function titleLook(t) {
   return TITLE_LOOK[titleDef(t).look] || TITLE_LOOK.plain;
 }
-/** Its effect in words ("경험치 +2%, 이동속도 +2%"), or '' for none. */
+/** Its effect in words ("경험치 +2%, 얻는 전 +3%"), or '' for none. */
 export function titleFxText(t) {
   const fx = titleDef(t).fx || {};
   return Object.entries(fx).map(([k, v]) => `${FX_KIND[k].text} +${Math.round(v * 100)}%`).join(', ');

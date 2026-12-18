@@ -1532,10 +1532,11 @@ function mo() {
   return G.momentum || (G.momentum = { tier: 0, best: 0, frenzy: 0, dropAt: 0, execs: 0, sweeps: 0, reactions: 0, multi: [] });
 }
 
-function speedK() {
+/** 기세 1단부터: 떨어진 것을 반 칸 더 멀리서 줍는다 (2026-12-18: 이동 +8%였던 것, 걸음은 장비만). */
+function reachAdd() {
   const G = A.G();
-  if (!G.hunt) return 1;
-  return mo().tier >= 1 ? 1.08 : 1;
+  if (!G.hunt) return 0;
+  return mo().tier >= 1 ? 0.5 : 0;
 }
 
 function cdK() {
@@ -4068,7 +4069,7 @@ export function initHunt(api) {
     holding: () => More.holding(), lairLost: () => More.lairLost(), cardLine: id => More.cardLine(id), resultsMore: st => More.results(st), STAR_MAX: More.STAR_MAX, featCount: () => More.featCount(),
     ground: drawGoal, move, hurtBy, GROUNDS, GROUPS, groundOf: ground,
     open, line, cam, drawMap, minimap, flowDirs, reach, spawnTile, ambient, sweep, sweepKill, MODES, starTotal,
-    world, speedK, cdK, tryExecute, react, elemOf, dash, cancel, chainPower, hurtTaken, grade, trainTried, firstPicks, slamFell, SLAM, FORM,
+    world, reachAdd, cdK, tryExecute, react, elemOf, dash, cancel, chainPower, hurtTaken, grade, trainTried, firstPicks, slamFell, SLAM, FORM,
     TERR, terrShare, campIdle, rewardK, comboGap, radar, camps, holdRing, wanted, cardTag, cardPlus,
     bossPatternsOf: id => BOSS_PATTERNS[id] || null, // (game.js BOSS_SIGNATURE: a hunting boss's own blow for its signature)
     arenaAt: (G, id) => arenaStart(G, id), // (심연 개편: 레이드 '피의 제단'이 그 땅의 걷는 칸 위에서)

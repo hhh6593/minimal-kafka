@@ -2,7 +2,7 @@
 //
 // Boots are their own slot, kept apart from the gear lines (avatar.js GEAR) and the bag: one pair
 // worn, shared by every class (as the 괴력난신 cards are), saved as progress.boots = { have: [id],
-// worn: id }. Each pair adds 이동속도; the hero's whole 이동속도 (boots, the 민첩 passive, the
+// worn: id }. Each pair adds 이동속도; the hero's whole 이동속도 (boots, the 회피 성향, the
 // specials' 이동 속도 option) opens 경공 at +10%, +20% and +30%, which make the boss's red tiles
 // easier to step off. The names and icons are today's client's 신발 (Items bundle, Item_206xxx),
 // pictures in GEAR_DIR/<name>.png like the legendary gear (tools/yeon_boots.py).
@@ -32,7 +32,7 @@ export const KYEONGGONG = [
   { at: 30, name: '경공 3단계', text: '붉은 칸 위에서 4초마다 한 번 두 칸을 한 걸음에 (질풍보)' },
 ];
 
-// 이동속도 past +60% gets nothing more from boots (the 민첩 passive and the specials' option, as
+// 이동속도 past the cap gets nothing more from boots (the specials' option and 회피 성향, as
 // before, are not cut: a hunt that ran that fast still does).
 // (이동속도 점검 2026-12-18, 사용자 "직업 차이인지, 장비로 채울 수 있는지"): the cap was one percent for every class, so a
 // 전사 (66) at the cap walked 0.83 of a 도적 (80) at the cap: gear never closed any of the gap. Now a slower class's cap is
@@ -61,7 +61,7 @@ export function bootsPct(progress) {
 }
 
 /**
- * The hero's 이동속도: base (the 민첩 passive and the option, multiplied as heroSpeed always did)
+ * The hero's 이동속도: base (the gear's 이동 lines and 회피 성향; 2026-12-18 민첩 and the title no longer walk)
  * and the boots on top up to the cap (the class's: speedCapOf). k: the multiplier boots add; pct: the whole bonus shown;
  * lvl: the 경공 step (0-3).
  */
