@@ -1115,6 +1115,9 @@ function setup() {
 const M2 = {
   cmdCap: { baekho: 0.025, nanjeon: 0.02 }, // (백호·난투 대장: 초당 최대 체력의 이만큼까지)
   capIsoWatch: 2.6, // (청룡: 망루를 쥔 쪽이 끊긴 적 거점을 뺏는 빠르기)
+  // rally·rallyMax (PvP 점검 2026-12-18): 청룡에서 뒤진 문파의 점령 빠르기 +(점수 차 / rally), 많아야 +rallyMax. 거점 다섯이 둘의 네 배를
+  // 벌어 판의 절반에 900 : 312로 끝나고 (사용자 저장), 새 캐릭터 판은 70초에 190 : 409로 기울어 다시 뒤집을 길이 없었다
+  rally: 600, rallyMax: 0.5,
   capIso: 1.6, capBoost: 2, beastFirst: 70, beastEvery: 80, beastWarn: 8, beastHp: 14, beastSec: 22, comebackGap: 150,
   sight: 9, hideHpK: 2, exposeFrom: 150, exposeEvery: 45, exposeSec: 8, lowShow: 0.3, beaconSec: 4, beaconShow: 20, beaconCd: 40, dwell: [35, 55], escortsDown: 2,
   cartBack: 6, cartBackV: 0.35,
@@ -1208,7 +1211,12 @@ function m2CapK(W, f, push) {
   let k = 1;
   if (f.owner === 1 - t && f.iso) k *= m2Watch(W, t) ? M2.capIsoWatch : M2.capIso; // (망루를 쥔 쪽은 끊긴 적 거점을 더 빨리)
   if (W.capBoost[t]) k *= M2.capBoost;
-  return k;
+  return k * m2Rally(W, t);
+}
+/** 청룡 반격: 뒤진 문파의 점령 빠르기 배율 (1이면 없음). */
+function m2Rally(W, t) {
+  const gap = W.score[1 - t] - W.score[t];
+  return gap > 0 ? 1 + Math.min(M2.rallyMax, gap / M2.rally) : 1;
 }
 function m2Captured(W, f) {
   if (!W.links) return;
@@ -1234,7 +1242,8 @@ function m2BeastTick(W, dt) {
   if (!B.warned && W.t >= B.next - M2.beastWarn) {
     // (막판 역전: the last minute with a gap of 150 or more, the beast on the trailing side's bank)
     const gap = W.score[0] - W.score[1];
-    if (W.left <= 60 && Math.abs(gap) >= M2.comebackGap) { B.bank = (gap > 0 ? 1 : 0) ^ W.flip; B.comeback = true; }
+    // (PvP 점검 2026-12-18: 앞선 쪽이 목표의 60%를 넘겨도. 900점이 판 절반에 나와 막판 1분이 오지 않았다)
+    if ((W.left <= 60 || Math.max(W.score[0], W.score[1]) >= W.def.target * 0.6) && Math.abs(gap) >= M2.comebackGap) { B.bank = (gap > 0 ? 1 : 0) ^ W.flip; B.comeback = true; }
     else { B.bank ^= 1; B.comeback = false; }
     B.warned = true;
     const spots = W.L.neutral.filter(n => n.kind === 'beast');
@@ -1579,10 +1588,21 @@ function m2SiegePlan(W, team, set, squads) {
   // The defence: posts over the gates until the attack shows where it goes; then the most of it there, one squad on the 석상.
   const posts = W.L.roles.defense.posts;
   if (S.stage === 0) {
-    const hot = W.sgGates.filter(g => g.outer).map(g => [g, near(g.front, 1 - team, 9)]).sort((a, b) => b[1] - a[1])[0];
+    // (PvP 점검 2026-12-18: 공성이 북문 앞에 모였다가 서문을 치러 가도 수비는 북문에 남았다 (북문 앞에 넷이 어슬렁거리면 그곳이 '급한 문').
+    //  6초 안에 깎인 성문이 먼저: 수비 다섯 분대가 40칸 밖에서 서문이 무너지는 동안 서 있었다)
+    const outer = W.sgGates.filter(g => g.outer);
+    for (const g of outer) { if (g._hp < (g.sgLast ?? g.maxHp) - 1e-6) g.sgHurt = W.t; g.sgLast = g._hp; }
+    const hurt = outer.filter(g => W.t - (g.sgHurt ?? -99) < 6).sort((a, b) => a._hp / a.maxHp - b._hp / b.maxHp)[0];
+    const hot = hurt ? [hurt, 99] : outer.map(g => [g, near(g.front, 1 - team, 9)]).sort((a, b) => b[1] - a[1])[0];
     if (hot && hot[1] >= 4) {
       const g = hot[0], rest = ['W', 'E', 'S', 'N'].filter(k => k !== g.id);
-      squads.forEach((q, i) => { if (i < 3) set(q, g.inner[0] + ((i % 3) - 1) * 1.5, g.inner[1], 'hold', null, i === 0 ? `${g.name} 막아요!` : null); else { const p = posts[rest[(i - 3) % rest.length]][0]; set(q, p[0], p[1], 'hold'); } });
+      // (PvP 점검 2026-12-18: 셋 다 성문 안쪽에 서서, 성문을 두드리는 공성을 1분 넘게 아무도 치지 않았다 (처치 79:81 그대로 60초).
+      //  맨 앞 분대는 성문 앞으로 나가 맞붙고 (수성 측은 제 성문을 지나다닌다), 둘은 안쪽에서 받친다)
+      squads.forEach((q, i) => {
+        if (i === 0) set(q, g.front[0], g.front[1], 'hold', null, `${g.name} 앞으로 나가요!`);
+        else if (i < 3) set(q, g.inner[0] + ((i % 2) ? -1.5 : 1.5), g.inner[1], 'hold', null);
+        else { const p = posts[rest[(i - 3) % rest.length]][0]; set(q, p[0], p[1], 'hold'); }
+      });
     } else squads.forEach((q, i) => { const p = [posts.N[0], posts.N[1], posts.W[0], posts.E[0], posts.S[0]][i % 5]; set(q, p[0], p[1], 'hold', null, i === 0 ? '성문마다 지켜요' : null); });
     return;
   }
@@ -1730,7 +1750,7 @@ function m2Mini(W, ctx, dot, X, Y, ts, d) {
 }
 /** The HUD's objective line on a maps2b field. */
 function m2HudLine(W) {
-  if (W.links) return `, 초당 ${W.flagRate[0].toFixed(1)} : ${W.flagRate[1].toFixed(1)}${W.capBoost[0] ? ', 영수 기운' : ''}${m2Watch(W, 0) ? ', 망루' : ''} (목표 ${W.def.target}점)`;
+  if (W.links) return `, 초당 ${W.flagRate[0].toFixed(1)} : ${W.flagRate[1].toFixed(1)}${W.capBoost[0] ? ', 영수 기운' : ''}${m2Watch(W, 0) ? ', 망루' : ''}${m2Rally(W, 0) > 1.01 ? `, 반격 +${Math.round((m2Rally(W, 0) - 1) * 100)}%` : m2Rally(W, 1) > 1.01 ? `, 적 반격 +${Math.round((m2Rally(W, 1) - 1) * 100)}%` : ''} (목표 ${W.def.target}점)`;
   if (W.hide) return `, 처치 ${Math.floor(W.score[0])} : ${Math.floor(W.score[1])}, 적 대장 ${W.shown[1] ? '드러남' : '숨음'}`;
   if (W.ring) return `, 처치 ${Math.floor(W.score[0])} : ${Math.floor(W.score[1])} (목표 ${W.def.kills})${W.ring.dps > 0 ? `, 테 밖 초당 ${Math.round(W.ring.dps * 100)}%` : ''}`;
   if (W.sg) { const r = W.sg.res; return `, ${W.attacker === 0 ? '공성' : '수성'} ${W.round}국면, ${W.sg.stage}단계${r[1 - W.attacker] ? ` (상대 ${r[1 - W.attacker].stage}단계)` : ''}`; }
