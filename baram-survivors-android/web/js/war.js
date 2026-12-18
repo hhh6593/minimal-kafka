@@ -10060,7 +10060,7 @@ function raidLootHtml(W, r) {
   // (진 판: 얼마나 가까웠는지. 보스의 남은 체력과 단계)
   if (r.win !== 0 && W.boss && W.boss.hp > 0) parts.push(`${W.teams[1].name} 체력 <b>${Math.max(1, Math.round(hpk(W.boss) * 100))}%</b> 남음, ${(G.phase || 0) + 1}/3단계${G.enraged ? ', 광폭' : ''}`);
   if (b) parts.push(`${b.diff.name} 처치 기록 <b>${clock(b.secs)}</b>${b.isNew ? (b.prev ? ` <em class="wr-new">새 기록</em> <small>(이전 ${clock(b.prev)})</small>` : ' <em class="wr-new">첫 기록</em>') : ` <small>(최고 ${clock(b.prev)})</small>`}`);
-  if (b && b.diff.loot > 1) parts.push(`${b.diff.name} 난이도: 재료와 레이드주화 ×${b.diff.loot}`);
+  if (b && b.diff.loot > 1) parts.push(`${b.diff.name} 난이도: 재료와 레이드주화 ×${b.diff.loot} <small>(이번 판 레이드주화 <b>+${r.coins}</b>)</small>`); // (5차 점검: 배수만 적히고 받은 수는 아래 메달까지 내려야 보였다)
   if (wk && wk.extra) parts.push(`이번 주 ${b ? b.diff.name : ''} 첫 승리: 덤 장비 한 점, 전 ×${wk.pay}`);
   const DS = A.raidDiffs && A.raidDiffs(), next = b && DS && (b.diff.id === 'normal' ? DS.hero : b.diff.id === 'hero' ? DS.myth : null);
   if (next) {
@@ -10105,7 +10105,7 @@ function showResult(W) {
     ${icon ? `<img class="wr-mic" src="${icon}" alt="">` : ''}<b>${label}</b><span>${value}</span></div>`;
   const matIcon = W.raid ? '' : A.matPicture ? A.matPicture(r.matId || W.def.mat) : '';
   const tierLine = W.raid
-    ? `레이드주화 ${10 * G.level + (G.stage.gwoe ? 30 : 0)} × 등급 (S 1.5, A 1.25, B 1, C 0.7)${won ? '' : ' × 실패 0.3'}${r.affK > 1 ? ` × 주간 변주 ${r.affK.toFixed(2)}` : ''}, 전 ${won ? 60 : 30}×${G.level}×등급`
+    ? `레이드주화 ${10 * G.level + (G.stage.gwoe ? 30 : 0)} × 등급 (S 1.5, A 1.25, B 1, C 0.7)${won ? '' : ' × 실패 0.3'}${r.affK > 1 ? ` × 주간 변주 ${r.affK.toFixed(2)}` : ''}${r.lootK > 1 ? ` × 난이도 ${r.lootK}` : ''}, 전 ${won ? 60 : 30}×${G.level}×등급`
     : W.grand ? `사신 옥새 조각: ${r.place}위 ${GRAND_SEALS.place[r.place]} + 등급 ${GRAND_SEALS.tier[r.tier] || 0} + 내 손 (최대 ${GRAND_SEALS.handMax})${r.win === 0 && W.rule ? ` + 주간 규칙 ${GRAND_SEALS.rule}` : ''}, 보유 ${r.sealsHave}개`
       : `참여 2 + ${won ? '승리 3 + 주간 규칙 1 + ' : r.place === 2 ? '2위 1 + ' : ''}등급 덤 ${WAR_PAY.tierMat[r.tier]}${W.def.payK ? ` (6분 판 ×${W.def.payK})` : ''}, 전 등급 덤 ${WAR_PAY.tierGold[r.tier]} × 레벨 ${(r.lvK || 1).toFixed(2)}`;
   box.innerHTML = `<div class="wr-title${!won && r.place === 2 ? ' silver' : ''}" style="${hud('ui_ink_nine') ? `background-image:url(${hud('ui_ink_nine')})` : ''}">${W.raid ? (won ? '레이드 성공' : '레이드 실패') : won ? '승리' : r.place === 2 ? '석패' : '패배'}</div>
@@ -11812,7 +11812,7 @@ function raidEnd(win, title) {
     best = { secs, prev: prev || 0, isNew: !prev || secs < prev, diff: D };
     if (best.isNew) rb[key] = secs;
   }
-  W.result = { win: W.win, why: W.why, title, tier, tierK: k, coins, gold, rank: rank + 1, rows, tasks: { ok: T.ok, n: T.ok + T.fail }, affK, best };
+  W.result = { win: W.win, why: W.why, title, tier, tierK: k, coins, gold, rank: rank + 1, rows, tasks: { ok: T.ok, n: T.ok + T.fail }, affK, lootK, best };
   A.say(`${W.def.name} ${win ? '성공' : '실패'}! 기여 ${rank + 1}위, 등급 ${tier}, 레이드주화 ${coins}개`, win ? 'sys' : 'warn');
   endTalk(W, win ? '@raid.clear' : '@raid.wipe', { boss: W.teams[1] && W.teams[1].name });
   return W.result;

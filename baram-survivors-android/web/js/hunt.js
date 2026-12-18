@@ -584,7 +584,7 @@ function radar(ctx, cv) {
   const d = cv.width / (A.boxOf(cv).width || cv.width), room = A.mmRoom('right');
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (v.mode === 'fold') { const b = A.mmFoldTab('radar', cv.width - 8 * d - room.pad, 4 * d, true); ctx.restore(); return b; }
+  if (v.mode === 'fold') { G.mmBig = 0; const b = A.mmFoldTab('radar', cv.width - 8 * d - room.pad, 4 * d, true); ctx.restore(); return b; }
   const size = v.mode === 'big' ? Math.max(80 * d, Math.min(190 * d, room.floor - 6 * d - (A.MM_KEY_H + 10) * d)) : 92 * d;
   const r = { x: cv.width - size - 10 * d - room.pad, y: 6 * d, w: size, h: size, d };
   const p = G.player, R = TERR_MM.r, TL = A.TILE, W = (2 * R + 1) * TL;
@@ -652,7 +652,8 @@ function radar(ctx, cv) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   A.mmChrome(T, gs ? '◆ 목표 ● 무리' : '● 무리');
   ctx.restore();
-  return r.y + 92 * d + (A.MM_KEY_H + 7) * d;
+  G.mmBig = v.mode === 'big' ? r.x : 0; // (연속 처치는 크게 연 지도의 왼쪽으로: game.js)
+  return r.y + size + (A.MM_KEY_H + 7) * d; // (5차 점검: 크게 연 지도 위에 연속 처치와 획득 줄이 겹쳤다. 크게면 그 아래로)
 }
 
 // ---------------- 손맛 개편 3: 정예의 강타 (위험)
@@ -3268,7 +3269,7 @@ function minimap(ctx, cv) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // (크게: no lower than the keys at the right — 질주·속도 — leave room for its own keys under it; clear of the 상태창 tab)
   const room = A.mmRoom('right');
-  if (v.mode === 'fold') { const b = A.mmFoldTab('hunt', cv.width - 8 * d - room.pad, 4 * d, true); ctx.restore(); return b; }
+  if (v.mode === 'fold') { G.mmBig = 0; const b = A.mmFoldTab('hunt', cv.width - 8 * d - room.pad, 4 * d, true); ctx.restore(); return b; }
   const bigH = Math.max(80 * d, Math.min(230 * d, room.floor - 6 * d - (A.MM_KEY_H + 10) * d));
   const maxW = (v.mode === 'big' ? 300 : 116) * d, maxH = v.mode === 'big' ? bigH : 92 * d, k = Math.min(maxW / m.w, maxH / m.h);
   const w = m.w * k, h = m.h * k, r = { x: cv.width - w - 10 * d - room.pad, y: 6 * d, w, h, d };
@@ -3334,8 +3335,9 @@ function minimap(ctx, cv) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   A.mmChrome(T, gs ? '◆ 목표' : '');
   ctx.restore();
-  // (what stands under it keeps its place under the small one: the big one is laid over them while it is open)
-  return r.y + m.h * Math.min(116 * d / m.w, 92 * d / m.h) + (A.MM_KEY_H + 7) * d;
+  // (5차 점검: 크게 연 지도 위에 연속 처치와 획득 줄이 겹쳐 그려지고, 지도 단추 줄과 같은 높이에 글이 걸렸다. 이제 그 아래로)
+  G.mmBig = v.mode === 'big' ? r.x : 0;
+  return r.y + h + (A.MM_KEY_H + 7) * d;
 }
 
 /** Monsters stuck in place five seconds (walled off): moved to an open tile near the hero. */

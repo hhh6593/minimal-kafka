@@ -1794,9 +1794,10 @@ function buildStages() {
   }
   for (const b of document.querySelectorAll('#map-tabs button')) b.classList.toggle('on', b.dataset.map === mapTab);
   // (QA 2026-12-05: 탭 줄이 지도 폭으로 가로 밀림이 되어, 고른 탭이 줄 밖에 있으면 보이게 민다)
-  { const on = document.querySelector('#map-tabs button.on'), row = $('#map-tabs');
-    if (on && row && row.clientWidth) { const l = on.offsetLeft - row.offsetLeft, r = l + on.offsetWidth;
-      if (l < row.scrollLeft || r > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, l - (row.clientWidth - on.offsetWidth) / 2); } }
+  // (5차 점검: 창이 막 열린 틈에 줄 폭이 몇 px로 재어져 고른 「목록」이 왼쪽으로 21px 밀려 잘렸다. 자리가 잡힌 다음 프레임에 재고, 고른 탭의 왼쪽 끝은 늘 보이게)
+  requestAnimationFrame(() => { const on = document.querySelector('#map-tabs button.on'), row = $('#map-tabs');
+    if (on && row && row.clientWidth > on.offsetWidth) { const l = on.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft, r = l + on.offsetWidth;
+      if (l < row.scrollLeft || r > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.min(l, Math.max(0, l - (row.clientWidth - on.offsetWidth) / 2)); } });
   const map = $('#map');
   map.classList.toggle('gungnae', mapTab === 'gungnae');
   map.classList.toggle('raids', mapTab === 'raid');
@@ -28196,6 +28197,9 @@ function drawLootFeed() {
     G.mmBottom ? G.mmBottom + 60 * d : 0), h = 16 * d, gap = 19 * d;
   // (4차 분석 #7) 오른쪽 단추 밑으로 들어가지 않게: 단추 위(feedFloor)까지는 그대로, 넘치는 줄은 단추 열 왼쪽에 이어 쌓는다
   const fl = feedFloor(cr, d, xr - 220 * d), room = Math.floor((fl.top - 3 * d - y0 - h) / gap) + 1, xk = Math.min(xr, fl.left - 6 * d);
+  // (5차 점검: 단추 열 왼쪽에 이어 쌓은 줄이 기술 창 위 칸에 걸렸다. 넘친 줄들은 기술 창 위에서 끝나게 올린다)
+  const SB = drawSkillBar.L, barTop = SB && G.skills.length ? SB.y0 - 4 * d : canvas.height;
+  const lift = Math.max(0, y0 + (G.feed.length - 1) * gap + h - barTop);
   ctx.save();
   ctx.textAlign = 'left';
   ctx.font = `${Math.round(10 * d)}px G9`;
@@ -28206,7 +28210,7 @@ function drawLootFeed() {
     const hasIc = ic && ic.width;
     const tw = ctx.measureText(f.text).width;
     const w = tw + (hasIc ? h + 6 * d : 8 * d) + 8 * d;
-    const x = (i >= room ? xk : xr) - w + Math.max(0, 1 - age / 0.18) * 8 * d, y = y0 + i * gap;
+    const x = (i >= room ? xk : xr) - w + Math.max(0, 1 - age / 0.18) * 8 * d, y = y0 + i * gap - (i >= room ? lift : 0);
     ctx.fillStyle = 'rgba(16,12,8,0.62)';
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(x, y, w, h, h / 2); else ctx.rect(x, y, w, h);
@@ -29729,7 +29733,7 @@ function resultsHTML(style, huntGold) {
     if (g) out.push(`<div class="r-next"><small>다음 목표</small> ${g.text}</div>`);
     $('#go-goal').hidden = !g && !nc;
   } catch (e) { /* the goal is a hint only */ }
-  out.push(`<div class="r-skills">${G.skills.map(s => skillName(s.id, s.lv)).join(', ')}</div>`);
+  out.push(`<div class="r-skills"><small>이번 판 기술</small> ${G.skills.map(s => skillName(s.id, s.lv)).join(', ')}</div>`); // (5차 점검: 이름만 늘어서 무엇인지 몰랐다)
   if (G.sideGot && G.side) { const r = sideRank(G.cls.id); out.push(`<div class="r-side" style="color:${G.side.color}"><b>${G.side.name}</b> 공적 +${G.sideGot}${G.sideUp ? `, 「${G.sideUp}」${particle(G.sideUp, "으로")} 오름!` : r ? `, ${r.name} (${r.m}${r.next ? '/' + r.next[1] : ''})` : ''}</div>`); }
   return out.join('');
 }
@@ -33346,7 +33350,9 @@ function render(now) {
     const tier = c.n >= 200 ? 0.24 : c.n >= 100 ? 0.16 : c.n >= 40 ? 0.08 : 0;
     const sc = (1 + tier + 0.25 * pop + 0.6 * mark * mark) * 0.72 * (canvas.width / 860); // (HUD 개편: ×0.72, it stood over a fifth of the right)
     ctx.save();
-    ctx.translate(canvas.width - 70 * (canvas.width / 860), Math.max(64 * (canvas.width / 860), (G.mmBottom || 0) + 34 * (canvas.width / 860)));
+    // (5차 점검: 지도를 크게 열면 그 아래가 질주 단추 자리라, 지도의 왼쪽 위에)
+    if (G.mmBig && G.mmBottom) ctx.translate(G.mmBig - 40 * (canvas.width / 860), 40 * (canvas.width / 860));
+    else ctx.translate(canvas.width - 70 * (canvas.width / 860), Math.max(64 * (canvas.width / 860), (G.mmBottom || 0) + 34 * (canvas.width / 860)));
     ctx.scale(sc, sc);
     ctx.textAlign = 'center';
     ctx.globalAlpha = Math.min(1, (3 - (G.t - c.t)) * 2);
