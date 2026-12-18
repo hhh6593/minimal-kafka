@@ -979,6 +979,9 @@ async function boot() {
   for (const [id, def] of Object.entries(SKILLS)) {
     if (def.tint && M.fx[def.fx]) M.fx['s_' + id] = { ...M.fx[def.fx], src: def.fx, tint: def.tint, k: def.fxk };
   }
+  // 저주 받은 몬스터 머리 위의 작은 해골 (2026-12-18 사용자 "사혈:기, 저주 기술이 걸린 몬스터에 표시가 없다"): 연 주술사 저주의 검은 해골(k_m_curse) 한 칸을
+  // 자줏빛으로. 그리는 것은 몬스터 그리는 자리에서 한 장씩 (drawCurseMark), 새 효과를 만들지 않는다
+  if (M.fx.k_m_curse) M.fx.st_curse = { ...M.fx.k_m_curse, src: 'k_m_curse', tint: 'invert(1) sepia(1) saturate(9) hue-rotate(215deg) brightness(0.85) contrast(1.3)' };
   for (const m of M.monsters) {
     const img = images[`mon/${m.id}.png`];
     if (img && img.width) monsterById[m.id] = { ...m, area: m.w * m.h, img };
@@ -15349,7 +15352,14 @@ function castNow(skill, st) {
     (G.styleT = G.styleT || {})[skill.id] = G.t + (def.every || 0);
     if (def.selfShield) {
       G.buffs.shield = Math.max(G.buffs.shield, G.t + def.selfShield);
-      if (def.guardFx && M.fx[def.guardFx]) fxOnBody(def.guardFx, p, -24, { scale: def.guardScale || 0.6, alpha: 0.9, ...(def.guardScale && !M.fx[def.guardFx].tint ? { tint: def.tint } : {}) }); // (guardScale: 몸 크기의 연 방패 그림, 진영 빛으로. tints.guardFx 가 있으면 그 빛)
+      if (def.guardFx && M.fx[def.guardFx]) {
+        const n0 = G.fxs.length;
+        fxOnBody(def.guardFx, p, -24, { scale: def.guardScale || 0.6, alpha: 0.9, ...(def.guardScale && !M.fx[def.guardFx].tint ? { tint: def.tint } : {}) }); // (guardScale: 몸 크기의 연 방패 그림, 진영 빛으로. tints.guardFx 가 있으면 그 빛)
+        // (2026-12-18 사용자 "천금보화의 몸 방패가 금빛 구름에 묻힌다": 0.6초 한 번 돌고 사라져, 늦게 터지는 큰 그림에 덮였다. 지키는 동안 내내 돌고
+        //  (끝 0.4초에 스러짐), 기술 그림 위 칸(top)에 그린다. 몸 하나에 그림 한 장이라 드는 값은 그대로)
+        const gf = G.fxs.length > n0 ? G.fxs[G.fxs.length - 1] : null;
+        if (gf && gf.id === def.guardFx) Object.assign(gf, { top: true, loop: true, life: Math.max(gf.life, def.selfShield), fadeOut: 0.4 });
+      }
     }
     if (def.rage) G.buffs.haste = Math.max(G.buffs.haste, G.t + def.rage);
   }
@@ -16377,7 +16387,8 @@ function sxShoot(id, p, e, fly, scale, o = {}) {
   // (o.rot: 위를 향한 그림을 날아가는 쪽으로; o.rotOff: 옆을 향한 그림 — 오른쪽 0, 왼쪽 π)
   const fx = p.x + (o.ox || 0), fy = p.y - 24 + (o.oy || 0);
   const a = Math.atan2(e.y - 28 - fy, e.x - fx), rot = o.rotOff !== undefined ? a + o.rotOff : o.rot ? a + Math.PI / 2 : 0;
-  addFx(id, fx, fy, { mv: [e.x - fx, e.y - 28 - fy, fly], scale, rot, path: o.path });
+  // (o.cap: 날아가는 그림을 몸 하나 크기에 묶지 않고 그 칸 수까지: 벽력탄처럼 던지는 것 자체가 보여야 할 때)
+  addFx(id, fx, fy, { mv: [e.x - fx, e.y - 28 - fy, fly], scale, rot, path: o.path, ...(o.cap ? { area: true, cap: o.cap } : {}) });
 }
 /** 집중 대상 (2차 점검 2026-12-12, 사용자 "규화참같이 여러 번 이동하며 치는 기술이 보스를 집중해야 할 때 포커싱이 풀려 잡몹을
  *  계속 때림"): 보스·표적·레이드 우선 몬스터가 닿는 곳에 있으면 그것 (여러 번 뛰는 기술이 매 번 이것을 다시 고른다). */
@@ -16917,7 +16928,8 @@ const SECT_KINDS = {
     floatText(p.x, p.y - 70, ['', '벽력탄', '벽력탄 셋', '뇌화탄'][n], '#ffb08a');
     const boom = (e, R, k, kc, i) => {
       const tx = e.tx, ty = e.ty, fly = 0.32 + 0.03 * tdist(e, p) + i * 0.07;
-      later(i * 0.07, () => { if (def.fx2 && M.fx[def.fx2]) sxShoot(def.fx2, p, e, fly - i * 0.07, R > 1 ? 1.1 : 0.8, { path: { k: 'arc', h: TILE * 1.8, n: 1, spinV: 0, turn: false } }); });
+      // (던지는 알 2026-12-18 사용자 "벽력탄 던지는 그림이 너무 작다": 몸 반만 하던 것을 몸만 하게, 뇌화탄은 더 크게)
+      later(i * 0.07, () => { if (def.fx2 && M.fx[def.fx2]) sxShoot(def.fx2, p, e, fly - i * 0.07, R > 1 ? 2.7 : 2, { cap: R > 1 ? 4 : 3, path: { k: 'arc', h: TILE * 1.8, n: 1, spinV: 0, turn: false } }); });
       later(fly, () => {
         if (G.dead) return;
         fxAtTile(fxSquare(fxid, R * 2 + 1, 'bk' + R), tx, ty, { must: true });
@@ -31994,6 +32006,7 @@ function camFollow(now, lead) {
 // thousand calls of a crowd made new numbers (the feet read out, the difference handed back).
 /** 그릴 몸 목록 (render가 매 프레임 비우고 다시 채움). */
 const DRAW_LIST = [];
+let curseT = -1; // 저주 해골 그림의 칸 시각 (처음 그릴 때 한 번 셈)
 function sortByFeet(list) {
   for (let i = 1; i < list.length; i++) {
     const b = list[i], y = b.y;
@@ -32228,6 +32241,7 @@ function render(now) {
   sortByFeet(bodies);
   const hidden = G.buffs.stealth > G.t;
   const heroAt = marked ? bodies.indexOf(p) : -1, xray = heroAt >= 0 && heroCovered(bodies, heroAt);
+  let curseMarks = 0; // (저주 해골: 한 화면 열여섯까지)
   for (const b of bodies) {
     if (b.war) {
       War.drawBody(b);
@@ -32313,6 +32327,11 @@ function render(now) {
     if (b.stIcon && b.st && b.st[b.stIcon]) {
       const im = images[`hud/st_${STATUS[b.stIcon].icon}.png`];
       if (im && im.width) ctx.drawImage(im, Math.round(b.x - 6), Math.round(b.y - b.m.h * s - (b.kind ? 26 : 16)), 12, 12);
+    } else if (b.curse > 0 && b.hp > 0 && curseMarks < 16 && M.fx.st_curse) {
+      // 저주 (b.curse: 기술이 건 받는 피해 증가, 상태 아이콘 없이 초만 셌다): 머리 위에 연 저주의 해골 한 칸, 천천히 떠오르내림
+      curseMarks++;
+      if (curseT < 0) { const dd = durs('st_curse'); curseT = dd.slice(0, 15).reduce((x, y) => x + y, 0) + dd[15] / 2; } // (열여섯째 칸: 제 크기의 작은 해골, 17×14)
+      drawFx('st_curse', Math.round(b.x), Math.round(b.y - b.m.h * s - (b.kind ? 32 : 16) + Math.sin(G.t * 4 + (b.phase || 0)) * 1.5), curseT, 1, 0, undefined, false);
     }
   }
   if (xray) drawHero(now, hidden, true); // (내 캐릭터 표시: seen through who stands in front of it)
