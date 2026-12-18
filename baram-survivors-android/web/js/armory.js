@@ -139,6 +139,32 @@ for (const [s, w] of Object.entries(PERK_WEAPONS)) {
 // 명품의 한 벌 (myeongpum.js MP_SET, 'mp_<직업>'): 같은 직업의 의상 + 등(궁사는 + 안대, 투구 자리) — 무신 세트와 같은 길로 읽힌다.
 Object.assign(MUSIN_SET, MP_SET, CHAMP_SET, ROUTE_SET);
 
+// ---------------- 이름 한 벌 (체계 정렬 2026-12-18, 사용자 "장비류 추가 및 체계 정렬"): 원작의 한 벌(같은 이름의 투구·갑옷·방패·무기)을 나눠 넣고도
+// 함께 입은 효과가 없던 줄들. 같은 줄 두 부위면 'nm_<줄>', 세 부위 이상이면 'nm3_<줄>' (musinSetOf, 무신·갈래·패자·명품의 한 벌이 없을 때).
+// 줄의 글은 그 옵션 줄의 글 그대로(items.js OPT_TEXT, game.js가 줄로 센다). 낮은 줄은 버티기, 높은 줄일수록 화력 쪽.
+const L = { power: '공격력 +15%', life: '체력 +40', speed: '이동 속도 +10%', haste: '기술 재사용 -8%', regen: '체력 회복 +0.5%/초', mana: '마력 회복 +30%',
+  guard: '방어 +3', boss: '보스와 우두머리에게 피해 +25%', crit: '치명타 확률 +4%', critdmg: '치명타 피해 +25%', final: '최종 피해 +5%', vamp: '흡혈 0.5%' };
+const NAMED = {
+  //   줄 키      이름             부위 장비 id                                                                  두 부위 줄           세 부위에 더
+  geomsin: ['검신의 한 벌', ['cr_hm_geomsin', 'cr_hm_a_geomsin', 'cr_hm_s_geomsin'], ['guard', 'life'], 'haste', '태염무신'],
+  daemodal: ['대모달 한 벌', ['cr_hm_daemodal', 'cr_hm_a_daemodal'], ['guard', 'boss'], null, '바루나'],
+  in: ['브리트라한 한 벌', ['cr_in_w1', 'cr_in_w2', 'cr_in_a1', 'cr_in_a2', 'cr_in_h1', 'cr_in_h2'], ['boss', 'haste'], 'final', '천축'],
+  ct: ['이계 한 벌', ['cr_ct_armor1', 'cr_ct_armor2', 'cr_ct_armor3', 'cr_ct_helm1', 'cr_ct_helm2', 'cr_ct_helm3'], ['speed', 'crit'], null, '이계의 도시'],
+  sr: ['신라 한 벌', ['cr_sr_w1', 'cr_sr_w2', 'cr_sr_a1', 'cr_sr_a2', 'cr_sr_h1', 'cr_sr_h2'], ['mana', 'haste'], 'final', '서라벌'],
+  hwanung: ['환웅의 한 벌', ['cr_sh_helm1', 'cr_sh_helm2', 'cr_sh_armor1', 'cr_sh_armor2', 'cr_fshield_haetae'], ['life', 'regen'], 'guard', '사흉수'],
+  maryeong: ['마령흑월 한 벌', ['cr_sh_helm3', 'cr_sh_armor3'], ['crit', 'critdmg'], null, '암흑왕'],
+  maok: ['마옥 한 벌', ['cr_hm_maok', 'cr_hm_maokcheon', 'cr_hm_a_maok', 'cr_hm_a_maok2'], ['life', 'haste'], null, '신 용궁 탑, 이계의 문, 암흑왕'],
+  dongguk: ['동국 수호의 한 벌', ['cr_hm_suhosin', 'cr_hm_a_paeja', 'cr_hm_a_myeong', 'cr_hm_s_brit'], ['life', 'final'], 'guard', '피의 제단'],
+};
+/** 이름 한 벌의 장비 id → 줄 키 (items.js가 craft.set을 'nm_<줄>'로 단다). */
+export const NAMED_OF = {};
+for (const [k, [name, ids, two, three, where]] of Object.entries(NAMED)) {
+  for (const id of ids) NAMED_OF[id] = k;
+  const t2 = two.map(o => L[o]).join(', ');
+  MUSIN_SET['nm_' + k] = { name, lines: two, text: t2, when: `${where}의 같은 줄 두 부위 착용 시${three ? `, 세 부위면 ${L[three]} 더` : ''}` };
+  if (three) MUSIN_SET['nm3_' + k] = { name: `${name} (세 부위)`, lines: [...two, three], text: `${t2}, ${L[three]}`, when: `같은 줄 세 부위 이상 착용 시` };
+}
+
 /** The 무신 set worn ({armorSp, capeSp}), or a 명품의 한 벌 (armorSp + capeSp or helmetSp): its MUSIN_SET entry, or null. */
 export function musinSetOf(g) {
   const a = g && /^cr_musin_armor_(\w+)$/.exec(g.armorSp || ''), c = g && /^cr_musin_cape_(\w+)$/.exec(g.capeSp || '');
@@ -157,5 +183,10 @@ export function musinSetOf(g) {
     const k = (g.weaponSp === `cr_mp_${m[1]}_weapon` ? 'mp3_' : 'mp_') + m[1]; // (무기까지 세 부위: 한 줄 더)
     return { id: k, ...MUSIN_SET[k] };
   }
+  // (이름 한 벌: 같은 줄 두 부위 'nm_', 세 부위 이상 'nm3_' — 다른 한 벌이 없을 때)
+  const nm = {};
+  if (g) for (const k of ['weaponSp', 'helmetSp', 'armorSp', 'shieldSp', 'capeSp']) { const f = NAMED_OF[g[k]]; if (f) nm[f] = (nm[f] || 0) + 1; }
+  const nmBest = Object.entries(nm).sort((a, b) => b[1] - a[1])[0];
+  if (nmBest && nmBest[1] >= 2) { const k = (nmBest[1] >= 3 && MUSIN_SET['nm3_' + nmBest[0]] ? 'nm3_' : 'nm_') + nmBest[0]; return { id: k, ...MUSIN_SET[k] }; }
   return null;
 }

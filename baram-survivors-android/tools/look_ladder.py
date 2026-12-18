@@ -29,7 +29,7 @@ AUDIT, YC, JS = sys.argv[1:4]
 A = json.load(open(AUDIT, encoding="utf-8"))
 IDX = json.load(open(os.path.join(YC, "index.json"), encoding="utf-8"))
 ITEMS, LAYERS = IDX["items"], IDX["layers"]
-SP_TINT = ["#d8402e", "#3f7fe6", "#3fb85c", "#e8b030", "#a050e0", "#2fbcb4"]  # items.js SP_TINT
+SP_TINT = ["#d8402e", "#3f7fe6", "#3fb85c", "#e8b030", "#a050e0", "#2fbcb4", "#dfe6ee", "#e8762a", "#e070a8", "#3c3448"]  # items.js SP_TINT
 
 WEAPON_RE = {  # (이름 끝으로: '검붉은 주작 화염'이 검으로 읽히지 않게)
     "warrior": r"(검|도|대도|작두|장도|태도)('.)?$", "rogue": r"(검|도|단도|비수|태도)('.)?$",
@@ -180,7 +180,7 @@ for cls, R in A.items():
                 elif x["craft"] and not x["dress"] and not x["rarity"] and (x["sp"] or "").find("cr_eg_") < 0:
                     retint.append(x)
         for it in L:
-            if it["sp"] and (it["sp"], cls) in WOODEN and kind == "weapon":
+            if it["sp"] and (it["sp"], cls) in WOODEN and kind == "weapon" and cls not in SP_ADD.get(it["sp"], {}):
                 repick.append(("sp", it))
         if kind in ("weapon", "armor", "shield") and repick:
             cand = candidates(cls, kind, taken)
@@ -200,7 +200,7 @@ for cls, R in A.items():
                     if not pick:
                         # 그 직업 꼴의 연 무기가 다 쓰였으면: 같은 그림을 그 묶음에 없는 색으로 (이름 앞에 색 이름 — items.js lookEntryName)
                         v = x["var"]
-                        k = next((k for k in range(6) if k not in vtints[v]), None)
+                        k = next((k for k in range(len(SP_TINT)) if k not in vtints[v]), None)
                         if k is None:
                             stats[(kind, how + "/left")] += 1
                             continue
@@ -237,7 +237,7 @@ for cls, R in A.items():
                     stats[(kind, how)] += 1
         for x in retint:
             have = vtints[x["var"]]
-            k = next((k for k in range(6) if k not in have), None)
+            k = next((k for k in range(len(SP_TINT)) if k not in have), None)
             if k is None:
                 continue
             have.add(k)

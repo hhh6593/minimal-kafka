@@ -14,7 +14,7 @@ export { SAHYUNG, SAHYUNG_AURA, SAHYUNG_TIER, SAHYUNG_BAEK, BAEK_TOP } from './s
 import { CITY, CITY_GUN_FIX, CITY_GROUNDS, cityNames } from './city.js';
 export { CITY, CITY_TIER, CITY_GROUNDS, CITY_ROLES } from './city.js';
 import { SOURCE_GYEOK, CRAFT_GYEOK, LATE_SOURCE_GYEOK, NEW_GEAR_GYEOK, NEW_GEAR_TIER } from './gyeok.js';
-import { ARMORY } from './armory.js';
+import { ARMORY, NAMED_OF } from './armory.js';
 import { CHEONG_WORN } from './warperks.js';
 import { CAPES, capeNames } from './capes.js';
 import { REGION, REGION_COLOR, regionNames } from './region.js';
@@ -91,7 +91,7 @@ export const gradeBand = r => GRADE_BANDS.find(b => r >= b[0] - 1e-6) || GRADE_B
 /** 장비 그림의 등급 테두리 (2026-12-15, 사용자 "장비 등급별로 아이콘 색상 테두리가 있으면 좋을거 같아. 타게임들처럼"): 그 등급대의 class
  *  (' gf gf0' 일반 … ' gf gf5' 신화, index.html .gf). 등급이 없으면(r < 0, 숫자 아님) '' — 코디·신발·재료는 테두리 없음. */
 export const gradeFrame = r => (typeof r === 'number' && r >= 0 ? ` gf gf${GRADE_BANDS.length - 1 - GRADE_BANDS.indexOf(gradeBand(r))}` : '');
-export const KIND_NAME = { weapon: '무기', armor: '갑옷', shield: '방패', helmet: '투구', cape: '망토' };
+export const KIND_NAME = { weapon: '무기', armor: '갑옷', shield: '방패', helmet: '투구', cape: '망토', boots: '신발' }; // (신발: 도감의 신발 칸, 2026-12-18)
 
 /** Every special: id, where it drops, its kind and option. */
 export const SPECIALS = [];
@@ -115,8 +115,9 @@ export const SPECIAL = Object.fromEntries(SPECIALS.map(s => [s.id, s]));
 // 보스 진품의 제 모습 (splook.js SP_LOOK): 연의 장비 하나를 바탕으로 (base: 그림과 입은 모습, lookName: 이름), 그림이 모자란 칸은
 // 그 장비를 색 바꿔 (tint: SP_TINT의 몇 번째, 이름 앞에 그 색 이름). 한 직업의 도감 안에서 서로 다른 장비가 같은 그림을 쓰지 않게. id는 그대로.
 /** 색 바꾼 진품, 레이드 장비의 색 (game.js dressedSheet, pal '#rrggbb')과 그 이름. */
-export const SP_TINT = ['#d8402e', '#3f7fe6', '#3fb85c', '#e8b030', '#a050e0', '#2fbcb4'];
-export const SP_TINT_NAME = ['붉은', '푸른', '초록', '금빛', '보랏빛', '청록'];
+// (2026-12-18: 뒤 넷은 늦은 진품이 여섯 색을 다 쓴 파천 무기 줄에)
+export const SP_TINT = ['#d8402e', '#3f7fe6', '#3fb85c', '#e8b030', '#a050e0', '#2fbcb4', '#dfe6ee', '#e8762a', '#e070a8', '#3c3448'];
+export const SP_TINT_NAME = ['붉은', '푸른', '초록', '금빛', '보랏빛', '청록', '은빛', '주홍', '분홍', '먹빛'];
 const lookEntryName = e => (e[2] !== undefined ? `${SP_TINT_NAME[e[2] % SP_TINT_NAME.length]} ${e[1]}` : e[1]);
 for (const sp of SPECIALS) {
   const l = SP_LOOK[sp.id];
@@ -211,10 +212,20 @@ export function specialPower(sp, cls) {
   // 무기 드랍처 점검 (2026-11-28): past the grounds' own line (L16 up: 지옥 앞, 지옥·하늘 아래, 심연) every ground's special
   // counted the line's last piece (파천비창 6 → 7.5), under the raids of its level by 5~7 ranks: twenty-two grounds whose
   // finds nobody wore. There a ground's special counts LATE_SPECIAL under the strongest raid of its level (L19~26: 12 → 13~13.5).
-  if (!sp.raid && sp.rank >= LATE_SPECIAL.from) base = Math.max(base, raidPowAt(sp.rank) - (sp.rank >= LATE_SPECIAL.deep ? LATE_SPECIAL.deepUnder : LATE_SPECIAL.under));
+  // (체계 정렬 2026-12-18: 그 레벨 이하 가장 센 레이드로 재니 L18~L28 사냥터 열여섯 곳의 진품이 모두 13.5 — 열 레벨 동안 새 사냥터의 진품이 앞 사냥터의 것과
+  //  같았다. 이제 앞뒤 레이드 사이를 레벨로 나눠(raidPowLerp) 깊은 땅일수록 조금씩 높게)
+  if (!sp.raid && sp.rank >= LATE_SPECIAL.from) base = Math.max(base, raidPowLerp(sp.rank) - (sp.rank >= LATE_SPECIAL.deep ? LATE_SPECIAL.deepUnder : LATE_SPECIAL.under));
   // (레이드 장비 재정렬: a late raid's 진품 at its raised cap — its base piece no longer holds it under: RAID_LATE)
   if (sp.raid && sp.rank > RAID_LATE.from) base = Math.max(base, specialCaps(sp).cap);
   return Math.min(specialCaps(sp).cap, base + 1 + (sp.gyeok || sp.ward ? 0.5 : 0));
+}
+/** raidPowAt between raids: from the strongest raid at or below the level toward the next stronger one above, by level (사냥터 진품의 사다리). */
+function raidPowLerp(level) {
+  const lo = raidPowAt(level);
+  const up = RAIDS.filter(r => r.level > level && RAID_GEAR[r.id] && RAID_GEAR[r.id].pow > lo).sort((a, b) => a.level - b.level)[0];
+  if (!up) return lo;
+  const from = Math.max(...RAIDS.filter(r => r.level <= level && RAID_GEAR[r.id] && RAID_GEAR[r.id].pow >= lo).map(r => r.level), 0);
+  return lo + (RAID_GEAR[up.id].pow - lo) * Math.max(0, level - from) / Math.max(1, up.level - from);
 }
 /** The set power of the strongest raid of a level or below (0 below the first). */
 function raidPowAt(level) {
@@ -932,7 +943,13 @@ export const SINSU_STAR = 0.15;
 export const ABYSS_STAR = 0.1;
 for (const c of CRAFTS) if (TIER_POW[c.id] !== undefined) c.pow = TIER_POW[c.id];
 // The 사신수's gates: its 성물's raid won (SINSU_GATE). A piece already made is kept whatever.
-const CRAFT_NEEDS = { cr_sinsu_cheong: 'raid_varuna', cr_sinsu_hyeonmu: 'raid_varuna', cr_sinsu_jujak: 'raid_agni', cr_sinsu_baekho: 'raid_airavata' };
+// (장비 획득 곡선 2026-12-18, 사용자 "장비를 얻는 수준"): 사신수 지존은 지하국대적·선계의 권장 전투력이 셈한 무기(용무기 제구와 같은 16.4)인데 바루나(L15)를
+//  이기고 성물 열셋(바루나 서너 판)이면 만들어져, L15~L31의 무기 진품·조합을 모두 건너뛰었다. 등급은 그대로, 문을 그 등급의 레이드로: 청룡신검·주작선장은
+//  지하국대적(L27), 현무불괴갑(15.5)·백호환령부(15)는 신 용궁 탑(L22). 성물은 전처럼 제 레이드에서 모은다.
+//  용의 비늘 한 벌(용마파천갑·용린방패 10, 용마멸아갑·용아투구 13)은 문이 없어 삼두룡(L7)의 비늘과 여의주로 13등급 갑옷과 투구가 나왔다:
+//  10은 고대마령과 같은 흑술사(L9), 13은 비늘의 레이드 바루나(L15).
+const CRAFT_NEEDS = { cr_sinsu_cheong: 'raid_hell', cr_sinsu_hyeonmu: 'raid_yonggung', cr_sinsu_jujak: 'raid_hell', cr_sinsu_baekho: 'raid_yonggung',
+  cr_dragon_armor: 'raid_sorcerer', cr_dragon_shield: 'raid_sorcerer', cr_dragon_armor2: 'raid_varuna', cr_dragon_helm: 'raid_varuna' };
 for (const c of CRAFTS) if (CRAFT_NEEDS[c.id]) c.needs = CRAFT_NEEDS[c.id];
 
 // ---------------------------------------------------------------- 방어구 보조 옵션
@@ -1066,6 +1083,8 @@ export const LOOK_FIX = {
  * Legendary pieces: 겁화의 파편, as in today's client. The 용무기 (sp null) climbs 제일 to 제십
  * like the client's: 은나무 파편 to 제오, 은나무 조각 (and 여의주) to 제구, and a 은나무 가지 for 제십.
  */
+/** 별에 드는 귀한 재료의 차례 (starMatsBase): 조합 재료 가운데 앞의 것 하나. */
+export const STAR_SIG = ['amgyeol', 'igyecore', 'hoehan', 'seongi', 'jinju', 'hyeoljeong', 'igye', 'naga', 'geumgwan', 'essence'];
 function starMatsBase(sp, star) {
   if (!sp) {
     if (star <= 4) return { mats: Object.assign({ silver1: 2 * star + 2 }, star === 4 ? { pearl: 1 } : {}), gold: 500 * star };
@@ -1085,6 +1104,10 @@ function starMatsBase(sp, star) {
   if (sp.craft.legend) {
     const need = { kalpa: (sp.craft.from ? 3 : 2) * star + 2 };
     if (star === 4) need.scroll = 1;
+    // (장비 획득 곡선 2026-12-18): 별이 겁화(사냥 한 판에 스무 개 남짓, 사용자 저장 1,794개)뿐이라 19등급 ★1 → ★5(20등급)가 사냥 세 판이었다.
+    // 14등급부터는 그 장비 조합의 가장 귀한 재료(STAR_SIG 차례)도 든다: 14~16.9는 ★2~★5에 1, 1, 2, 2, 17부터는 1, 2, 3, 4 (CRAFT_COST.star 배: 2, 3, 5, 6).
+    const sig = (sp.craft.pow || 0) >= 14 ? STAR_SIG.find(m => (sp.craft.mats || {})[m]) : null;
+    if (sig) need[sig] = (sp.craft.pow >= 17 ? star : Math.ceil(star / 2));
     return { mats: need, gold: 1000 * star * (sp.craft.from ? 2 : 1) };
   }
   const first = Object.keys(sp.craft.mats)[0];
@@ -1399,6 +1422,11 @@ function abyssName(sp, cls) {
 // ---- weapon family tuning (retune here) ----
 // 용무기: each step 제일→제십 adds DRAGON_STEP of a rank (other pieces' stars add half a rank).
 export const DRAGON_STEP = 0.8;
+// 용무기 단계의 문 (장비 획득 곡선 2026-12-18, 사용자 "장비를 얻는 수준"): 제이~제구의 재료가 은나무 파편·조각과 비늘뿐이라 삼두룡(L7)만 돌아도
+// 열다섯 판 남짓에 제구(16.4)가 되어, L7에 지하국대적(L27)의 무기를 들고 L8~L27 무기 사다리가 통째로 비었다. 단계마다 그 등급의 레이드 승리를 문으로
+// (그 레이드의 무기 진품·조합과 같은 자리): 제이 흑술사 L9 · 제삼 해왕 L11 · 제사 화령 L12 · 제오 제천대성 L13 · 제육 바루나 L15 · 제칠 아그니 L17
+// · 제팔 신 용궁 탑 L22 · 제구 지하국대적 L27 · 제십 선계 L28 (천상 각성의 선계). 이미 오른 단계는 그대로.
+export const DRAGON_GATE = { 2: 'raid_sorcerer', 3: 'raid_sea', 4: 'raid_fire', 5: 'raid_wukong', 6: 'raid_varuna', 7: 'raid_agni', 8: 'raid_yonggung', 9: 'raid_hell', 10: 'raid_heaven' };
 // The 끝없는 지옥's uniques: a rank by the depth they fell at (지하 묘지 23 … 세계석 요새 26),
 // RARITY's +2 on top, the same for every class.
 export const ABYSS_POW = { base: 8, perRank: 0.5 };
@@ -1700,3 +1728,6 @@ for (const c of OLDB) {
   SPECIAL[c.id] = sp;
   for (const k of c.only) specialBase(sp, k);
 }
+
+// 이름 한 벌 (armory.js NAMED_OF, 2026-12-18): 원작의 한 벌을 나눠 넣은 줄에 한 벌 효과의 키(craft.set 'nm_<줄>') — 장비 창의 「세트」 줄과 AI 장비 고르기.
+for (const [id, k] of Object.entries(NAMED_OF)) if (SPECIAL[id] && SPECIAL[id].craft && !SPECIAL[id].craft.set) SPECIAL[id].craft.set = 'nm_' + k;

@@ -48,6 +48,7 @@ import {
 } from './items.js';
 import { REFORGE, reforgeAble, reforgeSlots, reforgePool, reforgeCost, reforgeAdd, reforgeView, optText, addText, optWeights } from './items.js'; // 추가 옵션 (pieceSp, 대장장이 옵션 탭)
 import { SP_TINT, PLACE_TINT, gradeBand, gradeFrame } from './items.js'; // 색 바꾼 진품, 레이드 장비 (tintOf)
+import { DRAGON_GATE } from './items.js'; // 용무기 단계의 문 (장비 획득 곡선 2026-12-18)
 import { PERK_PIECE, PERK_FAMILY, PERK_FAMS, PERK_SWAP, CASTLE, perkPieceText, perkSetText, perkFamilyOf, perkWornLines, perkFocus, perkOpen, PERK_MAT, isLord, castleGoldK, chestReady, openChest, swapFrom, swapDo } from './warperks.js';
 import { G_PERK } from './armory.js'; // 전장 각인 (대항전 전용 효과, 성주)
 import { ENH, enhGain, enhCost, POT, POT_WAYS, potStep, potName, potResonance } from './enhance.js'; // 단련 +1 ~ +15와 잠재능력 (2026-12-15)
@@ -3162,7 +3163,7 @@ function kitFit(e, way, g) {
   for (const o of optIds(sp)) if (STYLE[way] && STYLE[way].lines.includes(o)) n += 1.5;
   if (sp.proc && STYLE[way] && STYLE[way].procs.includes(sp.proc)) n += 1;
   const set = sp.craft && sp.craft.set;
-  if (set && (/^rt_/.test(set) || set === 'pj') && EQ_KINDS.some(k => g[k + 'Sp'] && g[k + 'Sp'] !== sp.id && SPECIAL[g[k + 'Sp']] && SPECIAL[g[k + 'Sp']].craft && SPECIAL[g[k + 'Sp']].craft.set === set)) n += 3;
+  if (set && (/^rt_/.test(set) || /^nm_/.test(set) || set === 'pj') && EQ_KINDS.some(k => g[k + 'Sp'] && g[k + 'Sp'] !== sp.id && SPECIAL[g[k + 'Sp']] && SPECIAL[g[k + 'Sp']].craft && SPECIAL[g[k + 'Sp']].craft.set === set)) n += 3;
   return n;
 }
 /** New gear for a kit about a target: one rank R for every slot (bisection), then each slot drawn near R. o.wear: the slots worn. */
@@ -6156,7 +6157,8 @@ function codexItems(cls) {
         pow: craft ? `${step ? `${dragonName(cls.id, step)} ${dpow(CRAFT_POWER + (step - 1) * DRAGON_STEP)}, ` : ''}${CRAFT_POWER}~${dpow(CRAFT_POWER + (DRAGON_MAX - 1) * DRAGON_STEP)}` : gearPower(cls.id, kind, t),
         gr: craft ? CRAFT_POWER + (Math.max(1, step) - 1) * DRAGON_STEP : undefined, // (용무기: pow가 글이라 등급대가 '일반'으로 읽혔음 — 가진 단계, 없으면 제일)
         owned: b.includes(`${kind}:${t}`),
-        from: craft ? `대장장이 조합: ${GEAR[cls.id].weapon[rc.base]} ★${rc.star} + 용의 비늘 ${rc.mats.scale} + 여의주 ${rc.mats.pearl}`
+        from: craft ? `대장장이 조합: ${GEAR[cls.id].weapon[rc.base]} ★${rc.star} + 용의 비늘 ${rc.mats.scale} + 여의주 ${rc.mats.pearl}, 승급 문: `
+          + Object.entries(DRAGON_GATE).map(([n, id]) => `제${'일이삼사오육칠팔구십'[n - 1]} ${needsName(id).replace(/ 레이드$/, '')}`).join(', ')
           : raid ? raid.name : tierSources(cls.id, kind, t) });
     });
   }
@@ -6166,6 +6168,8 @@ function codexItems(cls) {
     const t = specialBase(sp, cls.id);
     let from = sp.craft && !sp.craft.special ? `대장장이 조합: ${sp.craft.from ? specialName(SPECIAL[sp.craft.from], cls.id) + ` ★${starMaxOf(cls, 'sp:' + sp.craft.from)} + ` : ''}${Object.entries(sp.craft.mats).map(([id, n]) => `${MATS[id].name} ${n}`).join(' + ')} + ${won(sp.craft.gold)}`
       : sp.srcName;
+    // (체계 정렬 2026-12-18: 조합의 문(craft.needs)이 도감에 없어 언제 만들 수 있는지 몰랐다 — 「… 승리 뒤」를 앞에)
+    if (sp.craft && !sp.craft.special && sp.craft.needs && !sp.craft.egg) from = `${needsName(sp.craft.needs)} ${sp.craft.needs.startsWith('raid_') ? '승리' : '정복'} 뒤 ${from}`;
     // 화려한 망토 (capes.js): 주된 길은 보스 드랍 — 그 땅·레이드 이름을 앞에
     if (sp.craft && sp.craft.flashy) from = `${sp.craft.dropFrom.map(needsName).join(', ')} 보스 드랍${sp.craft.rare ? ', 드물게' : ''}, 또는 ${from}`;
     // (2차 점검: 이름난 장비·지역 장비는 레이드와 사냥터 보스가 완성품을 드물게 떨어뜨리는데(GEAR_FIND) 도감엔 조합만 적혀 있었음)
@@ -6185,6 +6189,15 @@ function codexItems(cls) {
       opt: [sp.opt.text, sp.gyeok && GYEOK[sp.gyeok] ? gyeokFor(sp.gyeok, cls.id).name : '', sp.ward ? `${STATUS[sp.ward].name} 막기` : ''].filter(Boolean).join(', '),
       // 악마 심판의낫 not yet had: the 지하국대적's own drop, as a hint (items.js HIDDEN_HINTS)
       hint: !b.includes('sp:' + sp.id) && HIDDEN_HINTS[sp.id] || null });
+  }
+  // 신발 (boots.js, 모든 직업 공용): 떨어지는 땅, 조합·교환과 그 문
+  const bst = bootsState(progress);
+  for (const bt of BOOTS) {
+    const gate = bt.needs ? `${needsName(bt.needs)} 승리 뒤 ` : '';
+    const from = bt.drop ? STAGES.filter((s, i) => { const lv = s.level !== undefined ? s.level : i; return !s.raid && lv >= bt.drop[0] && lv <= bt.drop[1]; }).map(s => s.name)
+      : bt.coins ? `${gate}레이드 상점: 레이드주화 ${bt.coins}`
+      : `${gate}대장장이 조합: ${bt.from ? BOOT[bt.from].name + ' + ' : ''}${Object.entries(bt.mats).map(([id, n]) => `${MATS[id].name} ${n}`).join(' + ')} + ${won(bt.gold)}`;
+    out.push({ grade: bt.drop ? 'plain' : 'craft', kind: 'boots', name: bt.name, icon: bootPic(bt), pow: bt.grade, owned: bst.have.includes(bt.id), from, opt: `이동속도 +${bt.pct}%` });
   }
   return codexSort(cls, out.concat(codexHidden(cls, b)));
 }
@@ -6243,6 +6256,8 @@ function codexHidden(cls, b) {
   return out;
 }
 
+// (test: each slot's next piece — nextUpgrade, 2026-12-18)
+window.__nextUp = ci => Object.fromEntries(EQ_KINDS.map(k => [k, [Math.round(Math.max(0, pieceRank(CLASSES[ci], savedGear(CLASSES[ci]), k)) * 100) / 100, nextUpgrade(CLASSES[ci], k)]]));
 // (test: every piece of a class with where it drops — 무기 드랍처 점검)
 window.__codexItems = ci => codexItems(CLASSES[ci]).map(o => ({ grade: o.grade, kind: o.kind, name: o.name, pow: o.pow, from: o.from, tag: o.tag || null, shadow: !!o.shadow }));
 
@@ -6250,7 +6265,7 @@ window.__codexItems = ci => codexItems(CLASSES[ci]).map(o => ({ grade: o.grade, 
 // 왼쪽에 부위 칸(부위마다 모은 수와 막대), 목록은 두 줄 칸(누르면 얻는 곳 전체), 계보는 그림 칸과 화살표로 잇는 줄.
 // 계보는 items.js 조합표(craft.from, fromDragon)와 직업의 용무기 줄에서 읽는다: 새 장비가 조합표에 들어오면 저절로 보인다.
 // 창을 열 때와 탭을 누를 때만 그린다 (장비 목록은 열 때 한 번 모아 둠).
-const CODEX_KINDS = ['weapon', 'armor', 'helmet', 'shield', 'cape'];
+const CODEX_KINDS = ['weapon', 'armor', 'helmet', 'shield', 'cape', 'boots']; // (신발 2026-12-18: 「신발도 장비로」인데 도감에 칸이 없었음)
 let codexKind = 'all', codexView = 'list', codexNow = null, codexPick = -1;
 
 function buildCodex(again) {
@@ -6656,11 +6671,13 @@ function openCraft(sink = null) {
       icon = dragonIcon(cls, n) || picture(name);
       gr = pw;
       meta = { mats: sc.mats, gold: sc.gold, base: `${prev} (승급하면 ${josa(name, '이', '가')} 됨, 지금 ${nowName})`, baseIcon: dragonIcon(cls, n - 1) || picture(prev), baseLabel: '이전 단계', gyeok: dragonGyeok(cls.id, n), got: cur >= n };
+      const dg = DRAGON_GATE[n], dgOk = cur >= n || !dg || needsMet(dg, progress), dgText = dg ? `${needsName(dg)} 승리` : '';
       if (!next && cur < n) lock = `${prev} 필요 (지금 ${nowName})`;
+      else if (next && !dgOk) lock = `${dgText} 뒤에 승급`;
       if (next) fxs = { n: n - 1, dragon: true };
       row(`${name} (${pw}등급)`, cur >= n ? `보유, 지금 ${nowName}`
-        : `${next ? '' : `🔒 ${prev} 필요 (지금 ${nowName}), `}${prev} → ${name}: ${matText(sc.mats)} + ${won(sc.gold)}${next && settings.chanceUp ? `, 성공 ${Math.round(chance * 100)}%` : ''}`,
-      cur >= n ? '보유' : next ? '승급' : '잠김', next && have(sc.mats) && (progress.gold || 0) >= sc.gold, upAct(dk, n - 1, sc, chance, prev, true, null));
+        : `${next ? '' : `🔒 ${prev} 필요 (지금 ${nowName}), `}${!dgOk ? `🔒 ${dgText} 뒤, ` : ''}${prev} → ${name}: ${matText(sc.mats)} + ${won(sc.gold)}${next && settings.chanceUp ? `, 성공 ${Math.round(chance * 100)}%` : ''}`,
+      cur >= n ? '보유' : next && dgOk ? '승급' : '잠김', next && dgOk && have(sc.mats) && (progress.gold || 0) >= sc.gold, upAct(dk, n - 1, sc, chance, prev, true, null));
     }
   }
   // 용무기 백 (스페셜, cr_baek_special): no recipe — dropped only — but shown in the 용무기 tab so the line reads whole (불멸 goes in before it: openForge).
@@ -6879,15 +6896,17 @@ function openCraft(sink = null) {
   head('신발 (이동속도, 모든 직업)');
   const bst = bootsState(progress);
   for (const bt of BOOTS.filter(x => !x.drop)) {
-    const got = bst.have.includes(bt.id), baseOk = !bt.from || bst.have.includes(bt.from);
-    const ok = !got && baseOk && (bt.coins ? (progress.coins || 0) >= bt.coins
+    const got = bst.have.includes(bt.id), baseOk = !bt.from || bst.have.includes(bt.from), gateOk = got || needsMet(bt.needs, progress); // (켤레의 문: boots.js needs)
+    if (!gateOk) lock = `${needsName(bt.needs)} 승리 뒤`;
+    else if (!got && !baseOk) lock = `${BOOT[bt.from].name} 필요`;
+    const ok = !got && baseOk && gateOk && (bt.coins ? (progress.coins || 0) >= bt.coins
       : Object.entries(bt.mats).every(([id, n]) => (mats[id] || 0) >= n) && (progress.gold || 0) >= bt.gold);
     icon = bootPic(bt);
     gr = bt.grade; // (등급 테두리)
     meta = bt.coins ? { opt: `${bt.grade}등급, 이동속도 +${bt.pct}%`, got } : { mats: bt.mats, gold: bt.gold, base: bt.from ? BOOT[bt.from].name : null, baseIcon: bt.from ? bootPic(BOOT[bt.from]) : null, opt: `${bt.grade}등급, 이동속도 +${bt.pct}%`, got };
-    row(`${bt.name} (${bt.grade}등급, 이동 +${bt.pct}%)`, bt.coins ? `레이드주화 ${bt.coins}개` : `${bt.from ? BOOT[bt.from].name + ' + ' : ''}`
-      + Object.entries(bt.mats).map(([id, n]) => `${MATS[id].name} ${mats[id] || 0}/${n}`).join(' + ') + ` + ${won(bt.gold)}`,
-    got ? '보유' : bt.coins ? '교환' : '조합', ok, () => {
+    row(`${bt.name} (${bt.grade}등급, 이동 +${bt.pct}%)`, (gateOk ? '' : `🔒 ${needsName(bt.needs)} 승리 뒤, `) + (bt.coins ? `레이드주화 ${(progress.coins || 0).toLocaleString()}/${bt.coins}` : `${bt.from ? BOOT[bt.from].name + ' + ' : ''}`
+      + Object.entries(bt.mats).map(([id, n]) => `${MATS[id].name} ${mats[id] || 0}/${n}`).join(' + ') + ` + ${won(bt.gold)}`),
+    got ? '보유' : !gateOk ? '잠김' : bt.coins ? '교환' : '조합', ok, () => {
       if (bt.coins) progress.coins -= bt.coins;
       else {
         progress.gold -= bt.gold;
@@ -7084,10 +7103,15 @@ function openCraft(sink = null) {
       const isBaek = csp && csp.gyeok === 'dragon_baek'; // (용무기 백: 격이 별마다 자라고 ★5에 흰빛 제십 — 2026-12-06)
       meta = star < top ? { mats: sc.mats, gold: sc.gold, gyeok: dragon ? dragonGyeok(cls.id, star + 1) : isBaek ? baekGyeok(cls.id, star + 1) : null } : null;
       fxs = { n: star, dragon };
-      row(dragon ? name : `${name} ★${star}`, star >= top ? (dragon ? '최고 단계 (제십)' : '최고 별') : `${next}: ${matText(sc.mats)} + ${won(sc.gold)}`
-        + (settings.chanceUp ? `, 성공 ${Math.round(chance * 100)}%` : isBaek ? `, 등급 +${csp.craft.starStep}` : ', 반 등급 상승')
+      // (용무기 단계의 문: DRAGON_GATE; 오르는 등급은 그 장비의 실제 별 값으로 — 별 0.25짜리 이름난·사흉·갈래 장비도 '반 등급'이라 적혀 있었음)
+      const dg = dragon && star < top ? DRAGON_GATE[star + 1] : null, dgOk = !dg || needsMet(dg, progress);
+      const stepUp = dragon ? DRAGON_STEP : csp ? specialRank(csp, cls.id, star + 1) - specialRank(csp, cls.id, star) : 0.5;
+      const upText = stepUp >= 0.5 - 1e-6 && stepUp <= 0.5 + 1e-6 ? ', 반 등급 상승' : `, 등급 +${Math.round(stepUp * 100) / 100}`;
+      if (!dgOk) lock = `${needsName(dg)} 승리 뒤에 승급`;
+      row(dragon ? name : `${name} ★${star}`, star >= top ? (dragon ? '최고 단계 (제십)' : '최고 별') : `${!dgOk ? `🔒 ${needsName(dg)} 승리 뒤, ` : ''}${next}: ${matText(sc.mats)} + ${won(sc.gold)}`
+        + (settings.chanceUp ? `, 성공 ${Math.round(chance * 100)}%` : upText)
         + (isBaek && star + 1 >= top ? `, 5성은 흰빛 ${dragonName(cls.id, DRAGON_MAX)} 외형` : ''),
-        star >= top ? '최고' : (dragon ? '승급' : '강화'), star < top && have(sc.mats) && (progress.gold || 0) >= sc.gold, upAct(key, star, sc, chance, name, dragon, csp));
+        star >= top ? '최고' : !dgOk ? '잠김' : (dragon ? '승급' : '강화'), star < top && dgOk && have(sc.mats) && (progress.gold || 0) >= sc.gold, upAct(key, star, sc, chance, name, dragon, csp));
       continue;
     }
     const cost = starCost(star);
@@ -7125,6 +7149,7 @@ window.__forgeKeys = c => { const cls = CLASSES[c]; return EQ_KINDS.flatMap(k =>
 // and the chosen recipe in full — its picture, what it gives (격 included), each material
 // with what is held and where it drops, and the button.
 let forgeTab = null, forgePick = null, forgeFresh = true, forgeBusy = false, forgeOut = null, forgeLast = null;
+window.__roadmap = () => openRoadmap(); window.__codexOpen = (kind = null, ci = null) => { codexOpen('list', kind); if (ci !== null) { codexCls = CLASSES[ci]; buildCodex(); } }; // test: 성장 길, 도감 (2026-12-18)
 window.__forgeTab = (tab, pick = null) => { forgeTab = tab; if (pick !== null) forgePick = pick; openForge(); }; // test: the 대장간 on a tab (and a row)
 const lbScroll = { tab: null };
 // (2026-12-11 사용자 "숨은무기 섹션이 클릭이 안됨": 얻기 전의 것은 이름이 모두 「???」라 무엇을 눌러도 첫째가 골라졌음 → 제 키(id)가 있으면 그것으로)
@@ -22535,7 +22560,9 @@ function openRoadmap() {
       if (k === 'shield' && !hasShield(cls.id)) continue;
       const r = Math.max(0, pieceRank(cls, g, k)), weak = w && w.k === k;
       const key = gearKey(g, k), en = key ? enhOf(cls, key) : 0, enOk = key && rankNoEnh(cls, key) >= ENH.from - 1e-6;
-      W.row(`<b>${EQ_LABEL[k]} ${dpowG(r)}등급${weak ? ' <i style="color:#b03000">가장 약함</i>' : ''}</b><span>${pieceLabel(cls, k, g[k], g[k + 'Sp']) || '없음'}${enOk ? `, 단련 +${en}/${ENH.max}` : ''}</span>`,
+      const nu = nextUpgrade(cls, k); // (다음 장비: 반 등급 이상 위, 열린 것 먼저)
+      W.row(`<b>${EQ_LABEL[k]} ${dpowG(r)}등급${weak ? ' <i style="color:#b03000">가장 약함</i>' : ''}</b><span>${pieceLabel(cls, k, g[k], g[k + 'Sp']) || '없음'}${enOk ? `, 단련 +${en}/${ENH.max}` : ''}`
+        + `${nu ? `. 다음 ${nu.name} (${dpowG(nu.r)}등급, ${nu.how})` : '. 위로는 별, 단련, 각성'}</span>`,
         [['대장간', T ? () => { close(); forgeTab = FORGE_KIND[k]; forgePick = null; forgeFresh = true; forgeLast = null; openForge(); } : null]], weak ? 'ready' : '');
     }
     const st = bootsState(progress), wb = st.worn && BOOT[st.worn], nb = bootNext();
@@ -26851,7 +26878,7 @@ function bootReady() {
   const st = bootsState(progress), mats = progress.mats || {}, worn = st.worn ? BOOT[st.worn].grade : 0;
   let best = null;
   for (const bt of BOOTS) {
-    if (bt.drop || bt.grade <= worn || st.have.includes(bt.id) || (bt.from && !st.have.includes(bt.from))) continue;
+    if (bt.drop || bt.grade <= worn || st.have.includes(bt.id) || (bt.from && !st.have.includes(bt.from)) || !needsMet(bt.needs, progress)) continue;
     const ok = bt.coins ? (progress.coins || 0) >= bt.coins : Object.entries(bt.mats).every(([id, n]) => (mats[id] || 0) >= n) && (progress.gold || 0) >= bt.gold;
     if (ok && (!best || bt.grade > best.grade)) best = bt;
   }
@@ -26862,9 +26889,46 @@ function bootNext() {
   const st = bootsState(progress), mats = progress.mats || {}, worn = st.worn ? BOOT[st.worn].grade : 0;
   const bt = BOOTS.find(x => x.grade > worn && !st.have.includes(x.id) && (!x.from || st.have.includes(x.from) || x.from === st.worn));
   if (!bt) return null;
-  const lack = bt.drop ? `사냥터 보스가 떨굼` : bt.coins ? `레이드주화 ${(progress.coins || 0).toLocaleString()}/${bt.coins}`
+  const lack = bt.drop ? `사냥터 보스가 떨굼` : !needsMet(bt.needs, progress) ? `${needsName(bt.needs)} 승리 뒤` : bt.coins ? `레이드주화 ${(progress.coins || 0).toLocaleString()}/${bt.coins}`
     : Object.entries(bt.mats).map(([id, n]) => `${MATS[id].name} ${Math.min(n, mats[id] || 0)}/${n}`).join(', ') + `, ${won(bt.gold)}`;
   return { bt, lack };
+}
+/**
+ * 한 부위의 다음 장비 (체계 정렬 2026-12-18, 사용자 "체계 정렬", 장비 창에서 무엇이 다음인지): 지금 등급보다 반 등급 이상 높은 것 가운데
+ * 길이 열린 것(조합의 문과 앞 장비, 진품은 그 땅·레이드를 이긴 적이 있음) 중 가장 가까운 등급, 없으면 문이 가장 가까운 잠긴 것.
+ * { name, r, how, open } 또는 null. 콜라보·이스터에그·대회 장비, 드랍 전용 총은 넣지 않는다.
+ */
+function nextUpgrade(cls, k) {
+  const g = savedGear(cls), cur = Math.max(0, pieceRank(cls, g, k)), b = bag(cls), beat = id => !!((progress.raids || {})[id] || (progress.cleared || {})[id]);
+  const lvOf = id => { const r = RAIDS.find(x => x.id === id); if (r) return r.level; const i = STAGES.findIndex(x => x.id === id); return i < 0 ? 99 : STAGES[i].level !== undefined ? STAGES[i].level : i; };
+  const list = [];
+  for (const sp of SPECIALS) {
+    if (sp.kind !== k || b.includes('sp:' + sp.id) || sp.rarity) continue;
+    const c = sp.craft;
+    if (c && ((c.only && !c.only.includes(cls.id)) || c.egg || c.collab || c.champ || /^cr_(eg|pj)_/.test(sp.id) || sp.id === 'cr_dm_singap' || c.special || c.fromDragon)) continue;
+    if (k === 'shield' && !hasShield(cls.id)) continue;
+    const r = specialRank(sp, cls.id, 1);
+    if (r < cur + 0.5 - 1e-6) continue;
+    if (c) {
+      const gateOk = needsMet(c.needs, progress), baseOk = !c.from || b.includes('sp:' + c.from);
+      const how = !gateOk ? `${needsName(c.needs)} ${c.needs.startsWith('raid_') ? '승리' : '정복'} 뒤 조합` : !baseOk ? `${specialName(SPECIAL[c.from], cls.id)}에서 조합` : '대장장이 조합';
+      list.push({ name: specialName(sp, cls.id), r, how, open: gateOk && baseOk, lv: c.needs ? lvOf(c.needs) : 0 });
+    } else list.push({ name: specialName(sp, cls.id), r, how: `${sp.srcName} 진품 (드물게)`, open: beat(sp.src), lv: lvOf(sp.src) });
+  }
+  // 용무기 다음 단계 (그 문)
+  if (k === 'weapon' && !g.weaponSp && g.weapon === dragonTier(cls)) {
+    const step = starOf(cls, `weapon:${g.weapon}`);
+    if (step < DRAGON_MAX) { const gid = DRAGON_GATE[step + 1], ok = !gid || needsMet(gid, progress); list.push({ name: dragonName(cls.id, step + 1), r: CRAFT_POWER + step * DRAGON_STEP, how: ok ? '대장장이 승급' : `${needsName(gid)} 승리 뒤 승급`, open: ok, lv: gid ? lvOf(gid) : 0, first: true }); }
+  }
+  // 레이드 세트 (이긴 레이드의 것)
+  for (const r of RAIDS) {
+    const t = raidTier(r.id, cls.id, k);
+    if (t < 0 || b.includes(`${k}:${t}`)) continue;
+    const pw = gearPower(cls.id, k, t);
+    if (pw >= cur + 0.5 - 1e-6) list.push({ name: GEAR[cls.id][k][t], r: pw, how: `${r.name} 세트`, open: beat(r.id), lv: r.level });
+  }
+  const open = list.filter(x => x.open).sort((x, y) => (y.first ? 1 : 0) - (x.first ? 1 : 0) || x.r - y.r)[0];
+  return open || list.filter(x => !x.open).sort((x, y) => x.lv - y.lv || x.r - y.r)[0] || null;
 }
 /** The 조합 recipe this class lacks that is nearest to done, as { name, need }. */
 function nextCraft(cls) {
