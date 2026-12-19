@@ -24,7 +24,8 @@ export const TG_COL = {
   poison: { back: [14, 46, 8, 0.32], gage: [110, 230, 60, 0.6], lit: [140, 255, 90, 0.95], edge: [150, 240, 90], wave: [170, 255, 120] },
   // (레이드 감사 2026-12-14 색 언어: 흩어져라는 보라, 붉은 바닥의 땅에선 피하라를 노랑 주황으로 — 빨강 위의 빨강이 안 보였다)
   spread: { back: [40, 10, 60, 0.32], gage: [170, 80, 255, 0.6], lit: [200, 120, 255, 0.95], edge: [205, 130, 255], wave: [220, 160, 255] },
-  warm: { back: [60, 44, 6, 0.32], gage: [255, 176, 40, 0.6], lit: [255, 200, 70, 0.95], edge: [255, 214, 80], wave: [255, 230, 120] },
+  // (가독성 2026-12-19: 노랑 주황이던 것은 금빛 안전 칸과 같아 보였다 — 붉은 바닥 위에서도 튀고 금빛과 갈리는 선홍)
+  warm: { back: [60, 6, 24, 0.32], gage: [255, 60, 120, 0.6], lit: [255, 110, 150, 0.95], edge: [255, 105, 150], wave: [255, 160, 190] },
 };
 let warmFloor = false;
 /** 바닥이 붉은 땅(피의 제단, 이계, 지옥): 'danger'를 노랑 주황(warm)으로 그린다. */
@@ -146,7 +147,8 @@ export function tgTiles(ctx, tiles, k, o = {}) {
   //  바닥은 0.12에서 맞는 순간 0.34까지 고르게 차오르고 깜박임은 없앴다(마지막 10% 두 번 깜박임이 장판 수만큼 겹쳐 번쩍였다).
   //  tgBatch 사이에서는 칠하지 않고 모아 두었다가 tgFlush가 같은 색끼리 한 번에 칠한다: 장판 여럿이 겹친 칸도 가장 진한 하나만큼만)
   const kk = Math.max(0, Math.min(1, k)), late = kk > 0.72;
-  const fa = a0 * al * (o.uniform ? 0.16 + 0.06 * kk : 0.12 + 0.22 * kk);
+  const OLD = window.__rcOld, blink = OLD && kk > 0.9 && Math.floor((kk - 0.9) * 40) % 2 === 0 ? 0.14 : 0; // (시험: 예전 모양과 같은 장면 비교)
+  const fa = a0 * al * (OLD ? (o.uniform ? 0.2 + 0.08 * kk : 0.22 + 0.23 * kk + blink) : o.uniform ? 0.16 + 0.06 * kk : 0.12 + 0.22 * kk);
   if (BATCH) {
     let g = BATCH.g.get(C);
     if (!g) BATCH.g.set(C, (g = new Map()));
@@ -179,7 +181,7 @@ function waveRun(ctx, W, tiles, k, front, v) {
 // 그다음 물결, 그다음 테두리 (테두리가 늘 채움 위). 겹친 장판 셋이 0.34 × 3 ≈ 0.7로 불투명해지던 것이 0.34에서 멈춘다.
 let BATCH = null;
 const AQ = 0.03; // (알파를 이만큼 단위로 묶어 path 수를 줄임)
-export function tgBatch() { BATCH = BATCH || { g: new Map(), w: [], e: [] }; }
+export function tgBatch() { if (window.__rcOld) return; BATCH = BATCH || { g: new Map(), w: [], e: [] }; }
 export function tgFlush(ctx) {
   const B = BATCH;
   if (!B) return;
@@ -243,11 +245,11 @@ function edgesNow(ctx, e0, o) {
   const e = runsOf(e0);
   // 연's edge piece as a soft glow along the outline, and over it one crisp line (a single path): the edge of what is hit.
   // (dark: a dark line under it first, so it reads on a bright floor or over the bodies)
-  const kind = o.kind || 'danger', col = o.col || colK(kind, 'danger').edge, v = o.view, a0 = ctx.globalAlpha, th = (o.th || 8) * 0.75, al = o.alpha ?? 1;
+  const kind = o.kind || 'danger', col = o.col || colK(kind, 'danger').edge, v = o.view, a0 = ctx.globalAlpha, OLD = window.__rcOld, th = (o.th || 8) * (OLD ? 1 : 0.75), al = o.alpha ?? 1;
   const H = src(edgeSpr(col, false, false)), V = src(edgeSpr(col, true, false));
   ctx.beginPath();
   let n = 0;
-  ctx.globalAlpha = a0 * al * 0.55; // (가독성 2026-12-19: 빛 띠는 옅고 좁게, 선 하나가 모양을 말한다)
+  ctx.globalAlpha = a0 * al * (OLD ? 0.8 : 0.55); // (가독성 2026-12-19: 빛 띠는 옅고 좁게, 선 하나가 모양을 말한다)
   for (let i = 0; i < e.length; i += 4) {
     const x0 = e[i], y0 = e[i + 1], x1 = e[i + 2], y1 = e[i + 3];
     if (v && (Math.max(x0, x1) < v[0] || Math.min(x0, x1) > v[2] + 1 || Math.max(y0, y1) < v[1] || Math.min(y0, y1) > v[3] + 1)) continue;
@@ -257,8 +259,8 @@ function edgesNow(ctx, e0, o) {
     n++;
   }
   if (n) {
-    ctx.globalAlpha = a0 * al * (o.dark ? 0.6 : 0.45); ctx.strokeStyle = 'rgb(20,4,2)'; ctx.lineWidth = 3.6; ctx.stroke(); // (밑줄: 밝은 바닥에서도)
-    ctx.globalAlpha = a0 * al; ctx.strokeStyle = css(col); ctx.lineWidth = th >= 7.5 ? 2.4 : 2; ctx.stroke();
+    ctx.globalAlpha = a0 * al * (o.dark ? 0.6 : 0.45); ctx.strokeStyle = 'rgb(20,4,2)'; ctx.lineWidth = OLD ? 4.2 : 3.6; ctx.stroke(); // (밑줄: 밝은 바닥에서도)
+    ctx.globalAlpha = a0 * al; ctx.strokeStyle = css(col); ctx.lineWidth = OLD ? (th >= 10 ? 2.8 : 2.4) : th >= 7.5 ? 2.4 : 2; ctx.stroke();
   }
   ctx.globalAlpha = a0;
 }
@@ -270,7 +272,8 @@ export function tgRing(ctx, x, y, R, k, o = {}) {
   if (o.fill !== false && !o.top) {
     ctx.beginPath(); ctx.arc(x, y, R, 0, TAU);
     const kk = Math.max(0, Math.min(1, k)); // (가독성 2026-12-19: 깜박임 없이 차오름만)
-    ctx.globalAlpha = a0 * al * (0.12 + 0.12 * kk); ctx.fillStyle = css(C.gage); ctx.fill();
+    const blink = window.__rcOld && kk > 0.9 && Math.floor((kk - 0.9) * 40) % 2 === 0 ? 0.12 : 0;
+    ctx.globalAlpha = a0 * al * (window.__rcOld ? 0.18 + 0.1 * kk + blink : 0.12 + 0.12 * kk); ctx.fillStyle = css(C.gage); ctx.fill();
     if (k > 0.02) { ctx.beginPath(); ctx.arc(x, y, R * Math.min(1, k), 0, TAU); ctx.globalAlpha = a0 * al * 0.14; ctx.fill(); }
   }
   // 연's ring (DragonPalace_circle) as the glow on a small one; a big one a soft wide line instead (its band kept a few px)

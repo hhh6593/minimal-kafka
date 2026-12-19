@@ -397,7 +397,9 @@ function start(b) {
   W().mechDanger = g.mech.haz;
   tgWarm(WARM_THEMES.has(tl.theme)); // (붉은 바닥의 땅: 피하라를 노랑 주황으로)
 }
-const WARM_THEMES = new Set(['blood', 'hell', 'igye', 'chaos', 'fire']);
+// (가독성 2026-12-19: 불 테마라도 바닥은 초록 풀밭(화령), 잿빛 동굴(삼두룡), 도시(이계)였다 — 거기서 노랑 주황 '피하라'가 금빛 '여기 서라'와
+//  같은 색이 되어 위험과 안전이 갈리지 않았다. 바닥이 정말 붉은 피의 제단만, 그것도 금빛과 다른 선홍으로: telegraph.js TG_COL.warm)
+const WARM_THEMES = new Set(['blood']);
 function on() { const s = S(); return !!(s && s.b && s.b.hp > 0 && G().war && (G().war.raid || G().war.jaeng)); }
 /** While the boss is casting a mechanic: its other blows wait. */
 function busy() { const s = S(); return !!(s && s.cast && s.cast.at > G().t); }
@@ -1938,7 +1940,7 @@ function drawOver(ctx) {
   //  보스 몸 상자를 뺀 곳에만. 다른 게임의 바닥 장판이 늘 캐릭터 밑에 깔리는 것과 같다)
   const bb = A.bossBox && A.bossBox();
   ctx.save();
-  if (bb) { const v = A.view(); ctx.beginPath(); ctx.rect(v[0], v[1], v[2], v[3]); ctx.rect(bb[0], bb[2], bb[1] - bb[0], bb[3] - bb[2]); ctx.clip('evenodd'); }
+  if (bb && !window.__rcOld) { const v = A.view(); ctx.beginPath(); ctx.rect(v[0], v[1], v[2], v[3]); ctx.rect(bb[0], bb[2], bb[1] - bb[0], bb[3] - bb[2]); ctx.clip('evenodd'); }
   TOP = true;
   try {
     for (const m of s.list) m.draw(ctx);

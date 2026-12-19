@@ -32849,6 +32849,16 @@ function covMark(tag, b) {
   for (let i = 0; i < n; i++) if (P.mask[i]) { const v = df(P.post, i * 4); if (v > 40) c++; if (v > 100) hv++; }
   P.res[tag] = P.n ? +(c / P.n).toFixed(3) : 0;
   P.res[tag + 'H'] = P.n ? +(hv / P.n).toFixed(3) : 0;
+  if (tag === 'end') {
+    // 윤곽 대비: 보스 화소와 바로 옆 바깥 화소의 밝기 차 평균 (보스를 처음 그린 직후, 그리고 프레임 끝)
+    const w = P.box[2], L = (a, i) => 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2];
+    let e0 = 0, e1 = 0, ne = 0;
+    for (let y = 0; y < P.box[3] - 1; y++) for (let x = 0; x < w - 1; x++) {
+      const i = y * w + x;
+      for (const j of [i + 1, i + w]) if (P.mask[i] !== P.mask[j]) { e0 += Math.abs(L(P.post, i * 4) - L(P.post, j * 4)); e1 += Math.abs(L(d, i * 4) - L(d, j * 4)); ne++; }
+    }
+    P.res.edge0 = ne ? +(e0 / ne).toFixed(1) : 0; P.res.edge1 = ne ? +(e1 / ne).toFixed(1) : 0;
+  }
   if (tag === 'end') { P.out.push({ t: +G.t.toFixed(1), px: P.n, ...P.res }); P.last = [P.box, canvas.width, canvas.height]; P.arm = false; P.box = null; }
   return true;
 }
@@ -32916,7 +32926,7 @@ const othersDim = () => settings.othersDim !== false;
 const FX_ON_BOSS = 0.55;
 const FX_BOX = [0, 0, 0, 0];
 function bossFxBox() {
-  const b = G.war && !G.war.raid ? null : liveBoss(); // (레이드도: RAID_ON_BOSS)
+  const b = G.war && (!G.war.raid || window.__rcOld) ? null : liveBoss(); // (레이드도: RAID_ON_BOSS)
   if (!b) return null;
   const s = b.scale || 1, hw = Math.max(16, (b.m.w || 40) * s * 0.4), h = (b.m.h || 40) * s;
   FX_BOX[0] = b.x - hw; FX_BOX[1] = b.x + hw; FX_BOX[2] = b.y - h * 0.95; FX_BOX[3] = b.y + 4;
@@ -33195,7 +33205,7 @@ function render(now) {
   if (G.windup) drawWindup();
   // (f.floor: a picture laid on the ground — 아공간전개's domain — drawn under the bodies, not over them)
   const rfk = G.war && G.war.raid ? RAID_FX_K[raidFxMode()] : 1; // (레이드에서 내 기술 이펙트)
-  const othDim = !!(G.war && G.war.raid) && othersDim(); // (다른 사람 기술 흐리게)
+  const othDim = !!(G.war && G.war.raid) && othersDim() && !window.__rcOld; // (__rcOld: 시험용, 예전 그리기와 같은 장면 비교) // (다른 사람 기술 흐리게)
   rimRec.on = false; rimB = G.war && G.war.raid ? liveBoss() : null; bossFxN = 0; // (윤곽 빛: drawBossRim)
   for (const f of G.fxs) if (f.floor && f.t >= 0 && !(f.heroFx && !rfk)) {
     if (f.heroFx && rfk < 1) ctx.globalAlpha = rfk;
@@ -33449,8 +33459,8 @@ function render(now) {
   if (G.mech) RaidMech.drawOver(ctx);
   // 암흑왕 가독성 (2026-12-19): 일식·빛 운반의 어둠은 공대와 바닥을 덮되 보스는 어둠 위에 다시 — 어디서 무엇을 하는지는 보인다
   const darkK = G.mech && raidOn ? RaidMech.darkK() : 0, rb = darkK > 0 ? liveBoss() : null;
-  if (rb && !rb.wb) {
-    const a = Math.min(0.9, darkK * 1.25);
+  if (rb && !rb.wb && !window.__rcOld) {
+    const a = Math.min(0.92, 0.45 + darkK); // (어둠 0.3에서 0.75: 보스는 0.75에서 0.92로 — 어둠 속에서도 제 모습)
     if (rb.beast && M.beast[rb.beast]) drawBeast(rb, a, 0, 0, 0.62 * rb.scale);
     else drawMonster(rb, rb.x, rb.y, rb.scale, a);
   }
@@ -33460,7 +33470,7 @@ function render(now) {
   for (const f of G.fxs) if (f.mech) drawOneFx(f);
   fxCur = null;
   if (window.__covProbe) covMark('mech');
-  if (rimB) {
+  if (rimB && !window.__rcOld) {
     // 윤곽 빛: 가려질수록(보스 위 그림 수, 앞에 선 몸) 또렷이, 어둠 속에선 가장 또렷이; 0.3초에 걸쳐 바뀐다(깜박이지 않게)
     let front = 0;
     const bi = bodies.indexOf(rimB), bx = rimB.x, hw = Math.max(16, (rimB.m.w || 40) * (rimB.scale || 1) * 0.4);
