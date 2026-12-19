@@ -2284,7 +2284,7 @@ function bossGearLine(r) {
   if (!sp) return '';
   const cls = chosenClass, diff = raidDiffPick(r.id), D = BOSS_DROP[diff], ic = pieceIcon(cls, 'weapon', specialBase(sp, cls.id), id), own = bag(cls).includes('sp:' + id);
   const pct = Math.round(bossGearChance(r.id, diff) * 100);
-  return `<div class="party bossgear" style="display:flex;gap:4px;align-items:center;color:#5a2a6a">${ic ? `<img src="${ic}" alt="" style="width:22px;height:22px;object-fit:contain">` : ''}<span>이 보스의 장비: <b style="display:inline;font:inherit">${specialName(sp, cls.id)}</b>${own ? '(보유)' : ''}, ${RAID_DIFF[diff].name} ${pct}%, 천장 ${bossGearPity(r.id)}/${BOSS_DROP.pity} (승리마다 +${D.w})</span></div>`;
+  return `<div class="party bossgear" style="display:flex;gap:4px;align-items:center;color:#5a2a6a">${ic ? `<img src="${ic}" alt="" style="width:22px;height:22px;object-fit:contain">` : ''}<span>이 보스의 장비: <b style="display:inline;font:inherit">${specialName(sp, cls.id)}</b>${own ? '(보유)' : ''}, ${RAID_DIFF[diff].name} ${pct}%, 확정까지 ${RAID_DIFF[diff].name} ${bossGearLeft(r.id, diff)}판</span></div>`;
 }
 function raidInfo(r) {
   // 공대: twenty-four raiders gather; the player's other grown classes (Lv 8 and up) among them.
@@ -6302,8 +6302,8 @@ function codexItems(cls) {
       continue;
     }
     // 레이드 보스 장비 (bossgear.js): 그 레이드에서만, 지금 확률과 천장
-    if (sp.craft && sp.craft.boss) { const r = RAIDS.find(x => x.id === sp.craft.bossGear), pt = bossGearPity(sp.craft.bossGear);
-      from = `${r ? r.name : ''} 승리 때 드물게 (일반 ${Math.round(BOSS_DROP.normal.p * 100)}%, 영웅 ${Math.round(BOSS_DROP.hero.p * 100)}%, 신화 ${Math.round(BOSS_DROP.myth.p * 100)}%, 천장 ${pt}/${BOSS_DROP.pity})`; }
+    if (sp.craft && sp.craft.boss) { const r = RAIDS.find(x => x.id === sp.craft.bossGear);
+      from = `${r ? r.name : ''} 승리 때 드물게 (일반 ${Math.round(BOSS_DROP.normal.p * 100)}%, 영웅 ${Math.round(BOSS_DROP.hero.p * 100)}%, 신화 ${Math.round(BOSS_DROP.myth.p * 100)}%, 확정까지 일반 ${bossGearLeft(sp.craft.bossGear, 'normal')}판)`; }
     out.push({ sp, grade: sp.craft && !sp.craft.special && !sp.craft.egg ? 'craft' : 'special', tag: sp.craft && sp.craft.boss ? '보스 장비' : sp.craft && sp.craft.oldb ? '구바람' : sp.craft && sp.craft.egg ? '드랍 전용' : sp.craft && sp.craft.myeongpum ? '명품의' : undefined, kind: sp.kind, name: specialName(sp, cls.id),
       icon: pieceIcon(cls, sp.kind, t, sp.id) || picture(craftPicture(sp, cls.id, b.includes('sp:' + sp.id) ? starOf(cls, 'sp:' + sp.id) : 1)),
       pow: specialPower(sp, cls.id), owned: b.includes('sp:' + sp.id), from,
@@ -13788,6 +13788,7 @@ function pityLine(r, cls) {
   const bk = SPECIAL.cr_baek_special;
   if (bk && (bk.craft.dropFrom || []).includes(r.id)) parts.push(`용무기 백 ${left(progress.baekDry, BAEK_DROP.pity)}판 뒤`);
   if (r.id === 'raid_hell') parts.push(`악마 심판의낫 ${left(progress.akDry, PITY.akma)}판 뒤`);
+  if (BOSS_ITEM_OF[r.id] && SPECIAL[BOSS_ITEM_OF[r.id]]) parts.push(`보스 장비 ${bossGearLeft(r.id, 'normal')}판 뒤`); // (bossgear.js: 일반으로 셈, 영웅과 신화는 더 빨리)
   if (raidDiffOpen(r.id, 'myth')) parts.push(`신화 전리품 신화 ${left(progress.mythDry, MYTH_LOOT.pity)}판 뒤`);
   return parts.length ? `확정: ${parts.join(', ')}` : '';
 }
@@ -26807,6 +26808,8 @@ function oldbStep() {
 /** 레이드 보스 장비 (bossgear.js): 레이드를 이길 때 그 보스의 장비가 난이도의 확률로 (BOSS_DROP), 못 받은 승리마다 천장 점수가 쌓여
  *  BOSS_DROP.pity점이면 반드시. 셈은 레이드마다 (progress.bossGearDry[레이드], 직업 공통). 떨어질 때 보스 빛의 빛기둥, 보스 이름과 외침.
  *  (레이드 보상 개편이 들어오면 이 셈을 그쪽 천장으로 옮길 수 있게 bossGearPity·bossGearChance로만 읽는다) */
+/** 확정까지 남은 승리 (이 난이도로): 이번 판이 확정이면 1. */
+function bossGearLeft(raid, diff) { const D = BOSS_DROP[diff] || BOSS_DROP.normal; return Math.max(1, Math.ceil((BOSS_DROP.pity - bossGearPity(raid)) / D.w - 1e-9)); }
 function bossGearPity(raid) { return ((progress.bossGearDry || {})[raid]) || 0; }
 function bossGearChance(raid, diff) {
   const D = BOSS_DROP[diff] || BOSS_DROP.normal;
@@ -36015,7 +36018,6 @@ window.__pieceIcon = (k, t, sp) => pieceIcon(G.cls, k, t, sp); // test: its icon
 window.__bossSig = (raid, fake) => { const B = BOSS_GEAR[raid], p = G.player, e = !fake && G.enemies.filter(o => o.m && o.hp > 0 && !o.ally).sort((a, b) => hypot(a.tx - p.tx, a.ty - p.ty) - hypot(b.tx - p.tx, b.ty - p.ty))[0], t = e || { tx: p.tx + 3, ty: p.ty, x: p.x + 144, y: p.y, m: 1 }; if (B) fireBossSig(B.sig, t); return !!e; }; // test: 보스 기술 하나
 window.__bossRoll = (n = 1, diff = 'normal', force = false, dx = 0) => { const k = G.drops.length; let got = 0; const d0 = G.raidDiff; G.raidDiff = diff; for (let i = 0; i < n; i++) if (rollBossGear(dx ? { x: G.player.x + dx, y: G.player.y } : G.player, force)) got++; G.raidDiff = d0; return { got, pity: bossGearPity(G.stage.id), drops: G.drops.length - k }; }; // test: 보스 장비 승리 n번
 window.__bossGive = raid => { const id = BOSS_ITEM_OF[raid]; if (!id) return false; const b = bag(G.cls); if (!b.includes('sp:' + id)) b.push('sp:' + id); wear('weapon', specialBase(SPECIAL[id], G.cls.id), id); return specialName(SPECIAL[id], G.cls.id); }; // test: 끼우기
-window.__raidCard = (raid, ci = 0) => { chosenClass = CLASSES[ci]; pickedStage = RAIDS.find(x => x.id === raid) || RAIDS[0]; mapTab = 'raid'; showScreen('stages'); }; // test: 레이드 카드 (이 보스의 장비 줄)
 window.__bossTint = (raid, off) => { const sp = SPECIAL[BOSS_ITEM_OF[raid]]; if (!sp) return; if (off) { sp.tint0 = sp.tint0 || sp.tint; sp.tint = {}; } else if (sp.tint0) sp.tint = sp.tint0; tintIcons && tintIcons.clear && tintIcons.clear(); }; // test: 물들이기 전 바탕 (비교 그림)
 window.__oldb = () => ({ promo: promoOf(G.cls.id), dens: ((progress.oldb || {})[G.cls.id] || []).slice(), has: bag(G.cls).includes('sp:' + OLDB_OF[G.cls.id]) }); // test: 구바람 순례
 window.__oldbSet = l => { (progress.oldb = progress.oldb || {})[G.cls.id] = l.slice(); }; // test
