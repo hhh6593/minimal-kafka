@@ -37,6 +37,12 @@ export function hashStr(s) {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
   return h >>> 0;
 }
+/** 문자열의 32비트 해시 (h·31 + c, 씨앗 7): 이름마다 늘 같은 갈래를 고를 때 (war.js, lines.js가 따로 쓰던 것). */
+export function hash31(s) {
+  let h = 7;
+  for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) >>> 0;
+  return h;
+}
 
 /** 배열에서 keep이 참인 것만 남김 (제자리, 새 배열을 만들지 않음 — 매 프레임 filter 대신). */
 export function compact(arr, keep) {
@@ -90,5 +96,7 @@ export function fmtMan(n, fixed = false) {
   const v = Math.round(n / 1e3) / 10;
   return (fixed ? v.toFixed(1) : String(v)) + '만';
 }
+/** 「{낱말}」 자리를 c의 값으로 (없으면 빈칸): fillWords('{who}님', { who: '갑' }) -> '갑님'. */
+export const fillWords = (s, c) => s.replace(/\{(\w+)\}/g, (_, k) => (c && c[k] !== undefined ? c[k] : ''));
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const escHtml = s => String(s).replace(/[&<>"']/g, c => ESC[c]);

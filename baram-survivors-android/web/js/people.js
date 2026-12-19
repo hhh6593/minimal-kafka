@@ -12,7 +12,7 @@
 //  4. 주고받기: 물음에는 누가 답하고, 칭찬받은 사람은 받아치고, 자책에는 누가 다독이고, 인사에는 인사가 온다.
 // 화면에 새로 그리는 것은 없고 채팅 줄과 말풍선만 쓴다 (렉 없음). 고르는 일은 누가 말할 때만 (몇 초에 한 번).
 
-import { pick, rand as rnd, shuffle } from './util.js';
+import { pick, rand as rnd, shuffle, fillWords as fill } from './util.js';
 import { persTone, relNote } from './persona.js'; // (인간군상: 말버릇, 순하게, 주인공과의 관계)
 import { persLine } from './lines.js';
 
@@ -21,7 +21,6 @@ export function peopleInit(api, helpers) { A = api; H = helpers; }
 
 export const PEOPLE = { cap: 80, reuse: 0.8, raidOwn: 0.45, recent: 45, threadGap: 6, replyP: 0.55 };
 const TIERS = ['peak', 'server', 'high', 'upper', 'mid', 'low', 'newbie'];
-const fill = (s, c) => s.replace(/\{(\w+)\}/g, (_, k) => (c && c[k] !== undefined ? c[k] : ''));
 
 // ---------------------------------------------------------------- 말투
 // polite: 그대로 · plain: 끝의 ! ~ . 를 떼고 · laugh: ㅋㅋ를 붙이고 · short: 줄임말(ㄳ ㅈㅅ ㅅㄱ ㄱㄱ ㅇㅇ) ·

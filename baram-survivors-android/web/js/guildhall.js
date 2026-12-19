@@ -12,7 +12,7 @@
 //    기억해 말한다. 누르면 상태 정보. 새로 그리는 그림은 없다(마을 사람의 그림 lifeActor, 말풍선).
 // game.js에는 작은 고리만 있다(ghInit, 문과 나가는 길, 사람 목록, 틱, 그리기, 말 걸기, 메뉴).
 
-import { pick, dayKey, weekKey, hashStr } from './util.js';
+import { pick, dayKey, weekKey, hashStr, escHtml as esc, fillWords as fill } from './util.js';
 import { GUILD_SKILLS, GUILD_MAX, GUILD_ROW_NEED, guildOf, guildCan, guildBuy, guildReset, leagueOf, leagueTier, LEAGUE_TIERS,
   leagueGoals, leagueGoalDef, leagueGoalClaim, leagueGoalReward, warRule, raidAffix } from './league.js';
 import { voiced } from './people.js';
@@ -72,7 +72,6 @@ const yt = () => { const M = A.M(); return M && M.ui && M.ui.ytown; };
 export const ghReady = () => !!(yt() && yt().areas && yt().areas[GH_AREA] && yt().towns && yt().towns[GH_TOWN]);
 const member = () => !!A.progress().war; // (청운으로 싸운 적이 있다: game.js HERO_GUILD의 기준 그대로)
 const heroCall = () => A.progress().heroName || (A.T() && A.T().cls ? A.T().cls.name : '협객');
-const fill = (s, c) => s.replace(/\{(\w+)\}/g, (_, k) => (c[k] !== undefined ? c[k] : ''));
 
 /** The door in 국내성 and the hall's way out, into the town's lists once (game.js townWaysFix). */
 export function ghWays(Y) {
@@ -157,7 +156,6 @@ function openHall(tab = 'news') {
   W.show();
   A.audio() && A.audio().play('click');
 }
-const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 function news(W, pr, g) {
   const L = leagueOf(pr), ti = leagueTier(L.pts), Tn = LEAGUE_TIERS[ti], war = pr.war || {};
   W.head('청운 문파');

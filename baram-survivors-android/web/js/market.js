@@ -16,7 +16,7 @@
 // 바로 팔기와 내 좌판 판매는 하루 돈줄(innPrice의 3배, 5배)까지, 사고팔면 시세가 움직인다. 사본은 지금 가방에 있는 사냥터
 // 장비의 것만 산다 (장비의 문, 등급 단계를 넘지 않음).
 
-import { pick, rand, josa, dayKey } from './util.js';
+import { pick, rand, josa, dayKey, escHtml as esc } from './util.js';
 import { relNote } from './persona.js'; // (인간군상: 경매에서 내가 값을 넘어 이긴 사람은 기억한다)
 
 let A = null;
@@ -623,7 +623,6 @@ export function marketArrive() { try { const m = st(); sim(now(), false); aiRefr
 // ---------------------------------------------------------------- 창
 const W = { tab: 'ai', el: null, raf: 0, hag: null, pick: null, msg: '' };
 const TABS = [['ai', '좌판'], ['mine', '내 좌판'], ['quick', '바로 팔기'], ['auc', '경매'], ['ped', '떠돌이'], ['req', '의뢰']];
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function el() {
   if (W.el) return W.el;
   const d = document.createElement('div');

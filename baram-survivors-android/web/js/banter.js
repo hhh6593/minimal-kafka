@@ -9,7 +9,7 @@
 //
 // war.js calls: banterInit(A, helpers) once; banterTick(W, dt) every frame; banterKill(W, f, by) at a fall; banterHeroDown(W, by).
 
-import { pick, rand as rnd } from './util.js';
+import { pick, rand as rnd, fillWords as fill } from './util.js';
 import { heroCall as heroCallP } from './people.js';
 import { persLine } from './lines.js'; // (인간군상: 성격마다의 도발, 응원, 눕고 나서 한마디)
 // banter's moments as the archetypes' kinds (lines_pers.js): the speaker's own row about half the time
@@ -384,7 +384,6 @@ const L = {
 };
 const BANK = Object.fromEntries(Object.entries(L).map(([k, v]) => [k, v.split('\n').map(s => s.trim()).filter(Boolean)]));
 const man = cp => (cp >= 10000 ? `${Math.round(cp / 1000) / 10}만` : `${Math.round(cp)}`);
-const fill = (s, c) => s.replace(/\{(\w+)\}/g, (_, k) => (c[k] !== undefined ? c[k] : ''));
 
 /** The hero as the others call it (people.js heroCall). */
 const heroCall = W => heroCallP(W, '저 사람');

@@ -8,6 +8,8 @@
 // Cheap: a hash of a name when one first speaks (cached on the object), a regex or two when a line is said, never a frame.
 // (장터 market.js 쪽에서 쓸 수 있게: archOf, traitsOf, relNote(name, 'outbid'), relMood, persTone, soften, roughLevel 내보냄)
 
+import { hashStr } from './util.js'; // (이름의 해시: FNV-1a)
+
 // fb: the old lines.js persona whose rows it shares when it has none of its own · rude: 2 swears, 1 needles · t: patience, greed, courage, mouth
 export const ARCH = {
   rude: { n: '성격 나쁜 놈', w: 6, fb: 'grump', rude: 2, t: [1, 5, 6, 9] },
@@ -34,14 +36,13 @@ export const ARCH_KEYS = Object.keys(ARCH);
 const FOLK_MAP = { newb: 'rustic', coach: 'grump', jeong: 'loyal', sapa: 'rude', jealous: 'grump' };
 const WSUM = ARCH_KEYS.reduce((s, k) => s + ARCH[k].w, 0);
 
-function hashOf(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
 /** A name's archetype (the same name, the same one). who: { name, arch?, pz? }; a townsperson (pz 'npc') one of FOLK's. */
 export function archOf(who) {
   if (!who) return null;
   if (who.arch && (who.archN === undefined || who.archN === who.name)) return who.arch;
   const nm = String(who.name || '').replace(/^\[[^\]]*\]\s*/, '');
   if (!nm) return null;
-  let r = hashOf(nm) % WSUM, k = ARCH_KEYS[0];
+  let r = hashStr(nm) % WSUM, k = ARCH_KEYS[0];
   for (const x of ARCH_KEYS) { if ((r -= ARCH[x].w) < 0) { k = x; break; } }
   if (who.pz === 'npc' && FOLK_MAP[k]) k = FOLK_MAP[k];
   try { who.arch = k; who.archN = who.name; } catch (e) { /* frozen */ }
@@ -51,7 +52,7 @@ export function archOf(who) {
 export function traitsOf(who) {
   const k = archOf(who);
   if (!k) return null;
-  const h = hashOf('t' + (who.name || '')), b = ARCH[k].t, j = i => (((h >>> (i * 4)) & 15) % 5) - 2;
+  const h = hashStr('t' + (who.name || '')), b = ARCH[k].t, j = i => (((h >>> (i * 4)) & 15) % 5) - 2;
   const c = v => Math.max(0, Math.min(9, v));
   return { patience: c(b[0] + j(0)), greed: c(b[1] + j(1)), courage: c(b[2] + j(2)), mouth: c(b[3] + j(3)) };
 }

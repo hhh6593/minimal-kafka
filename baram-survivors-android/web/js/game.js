@@ -1,4 +1,4 @@
-import { hypot, josa as utilJosa, particle, dayKey, weekKey, mulberry as mulberry32, hashStr, compact, meName } from './util.js';
+import { hypot, josa as utilJosa, particle, dayKey, weekKey, mulberry as mulberry32, hashStr, compact, meName, escHtml } from './util.js';
 import { heroAnim } from './pose.js'; // 몸짓 → 연 클립 (game.js·war.js 같은 표) // 거리: Math.hypot보다 빠름 (util.js)
 import {
   CLASSES, SKILLS, PASSIVES, STAGES, MAX_SKILLS, MAX_PASSIVES, MAX_SKILL_LEVEL, MAX_PASSIVE_LEVEL, BOSS_AT, MINI_AT,
@@ -24064,7 +24064,7 @@ function muhanKit(e) {
     // (끝판 다양성 2026-12-15: the 8만 up — 고수의 칸 — three gears a class, each found on its own way (kitBase), so the roster's top does
     //  not all wear one set; below, one as before)
     const n = B.top && bi >= 4 ? MH_TOP_LOOKS : 1;
-    for (let j = 0; j < n; j++) { const one = []; aiKitFor(e.c, B.at, mulberry((whoHash(gk) ^ 0x6d756b ^ Math.imul(j, 0x9e3779b1)) >>> 0), { pool: one, poolMax: 1, grade: B.grade, top: B.top, cos: B.cos }); pool.push(...one); }
+    for (let j = 0; j < n; j++) { const one = []; aiKitFor(e.c, B.at, mulberry((hashStr(gk) ^ 0x6d756b ^ Math.imul(j, 0x9e3779b1)) >>> 0), { pool: one, poolMax: 1, grade: B.grade, top: B.top, cos: B.cos }); pool.push(...one); }
     mhGears.set(gk, pool);
   }
   // (its own ★, level and 승급, a little past its 급's ranges when the bucket's gear asks it)
@@ -26420,9 +26420,8 @@ function syncTrainPanel() {
   if (st.count > 1 && st.dmg) nums.push(`대상 ${st.count}`);
   if (st.duration) nums.push(`지속 ${st.duration.toFixed(1)}초`);
   if (st.heal) nums.push(`회복 ${Math.round(st.heal)}`);
-  const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-  $('#train-info').innerHTML = `<b>${esc(skillName(id, s.lv))}</b> <small>${d.evolved ? '' : s.lv + '단'}</small>`
-    + `<em>${tags.map(esc).join(', ')}</em><p>${esc(d.desc || '')}</p><i>${nums.join(', ')}</i>`
+  $('#train-info').innerHTML = `<b>${escHtml(skillName(id, s.lv))}</b> <small>${d.evolved ? '' : s.lv + '단'}</small>`
+    + `<em>${tags.map(escHtml).join(', ')}</em><p>${escHtml(d.desc || '')}</p><i>${nums.join(', ')}</i>`
     + (st.dmg ? '' : '<p class="note">피해를 주지 않는 기술: 효과만 볼 수 있습니다.</p>');
 }
 
@@ -31483,7 +31482,6 @@ function whoAt(wx, wy) {
   return best ? { a: best, d: bd } : null;
 }
 /** A seed from a string (a passer-by's name and class: the same person, the same numbers). */
-const whoHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 /** What a player has: its kit (장비 기준 전투력 2026-12-07) — the gear it wears with its own ★, 레벨, 승급 and cards — and the 전투력
  *  of that kit by the hero's rule (cpOfKit), its 급 by that 전투력. A 무한장 player's kit is its roster's (muhanKit); a passer-by's
  *  ★, level and 승급 are tuned on the gear it wears toward a 전투력 drawn in its 급's band, from its seed (its name, class and look:
@@ -31496,7 +31494,7 @@ function whoInfo(a) {
   let kit;
   if (e) kit = muhanKit(e);
   else {
-    const rng = mulberry(whoHash(`${a.name}|${cls.id}|${a.gear ? a.gear.weapon + ':' + a.gear.armor : ''}`));
+    const rng = mulberry(hashStr(`${a.name}|${cls.id}|${a.gear ? a.gear.weapon + ':' + a.gear.armor : ''}`));
     // (the town's own people with a class's figure, 떠돌이 검객 and the like: plain folk, of the lower 급)
     const ti = a.tierI !== undefined ? a.tierI : 4 + Math.floor(rng() * 3), tk = TO[Math.max(0, Math.min(TO.length - 1, ti))], t = AT[tk];
     const capCp = (hasShield(cls.id) ? MAXCP.shield : MAXCP.other) * (0.97 + 0.03 * rng()), lo = t.bot || t.cp || 1, hi = Math.max(lo, Math.min(t.top, capCp));
@@ -31628,10 +31626,9 @@ $('#who-win-say').onclick = () => {
   if (!a) return;
   const ln = (T && heroReactLine(a)) || lifeLine('town.greet', a) || '...';
   const el = $('#who-win-line');
-  el.innerHTML = `<b>${e2h(a.mhId && a.who && a.who.e ? a.who.e.n : a.name)}</b> ${e2h(ln)}`;
+  el.innerHTML = `<b>${escHtml(a.mhId && a.who && a.who.e ? a.who.e.n : a.name)}</b> ${escHtml(ln)}`;
   el.hidden = false;
 };
-const e2h = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // (test: the window of the one nearest a world point, or of a given person)
 window.__who = (o = {}) => {
   if (!T) return null;

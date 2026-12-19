@@ -8,7 +8,7 @@
 //  - Pairs ("A|B"): one says, the other answers; the town's chats and groups are made of them.
 // Cheap: a line is picked when someone speaks (seconds apart), never a frame; the lists are split once, when first asked.
 import { CLASSES, STAGES, RAIDS } from './data.js';
-import { pick, batchim, particle as utilParticle } from './util.js';
+import { pick, batchim, particle as utilParticle, hash31 } from './util.js';
 import { GEAR } from './avatar.js';
 import { AI_TITLES } from './titles.js';
 import { TOWN_LINES } from './lines_town.js';
@@ -122,9 +122,7 @@ export function personaOf(who) {
   const ak = who.name && archOf(who);
   if (ak && ARCH[ak].fb) return (who.pz = ARCH[ak].fb);
   const s = String(who.name || '');
-  let h = 7;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  return (who.pz = PKEYS[h % PKEYS.length]);
+  return (who.pz = PKEYS[hash31(s) % PKEYS.length]);
 }
 export function setPersona(who, key) { if (who && PERSONAS[key]) who.pz = key; return who; }
 
