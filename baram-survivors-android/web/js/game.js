@@ -34748,7 +34748,7 @@ function sideAura(x, y, now, side, risen, k = 1) {
 }
 function heroAura(p, x, y, now) {
   const V = weaponVisualOf(G.cls, p.gear);
-  if (V) drawWeaponAura(V, x, y, now);
+  if (V) drawWeaponAura(V, x, y, now, 1, p);
   if (p.gear) { const key = gearKey(p.gear, 'weapon'), n = key ? enhOf(G.cls, key) : 0; if (n >= 5) enhGlint(n, x, y, now); }
 }
 /** 단련 반짝임 (2026-12-18 등급별 외형 사다리): 무기 단련 +5부터 손 높이 둘레에 별빛 같은 반짝임이 잠깐씩 돋는다 — +5 둘, +10 셋, +15 넷
@@ -34768,21 +34768,38 @@ function enhGlint(n, x, y, now, k = 1) {
   ctx.globalCompositeOperation = op;
 }
 /** 떠 있는 명검 (bossgear.js aura.blades — 오타케마루의 세 명검의 대통련과 켄묘렌): 연 유닛 그림의 첫 칸(칼날이 아래)을 뒤집어 칼끝이 위로,
- *  영웅 어깨 뒤 양옆에 부채꼴로 벌려 띄운다 (몸 뒤: heroAura가 몸보다 먼저). 칼마다 천천히 오르내리고 살짝 흔들리며, 제 빛깔의 옅은 빛 한 겹과
- *  가끔 칼끝 번쩍임. 그림은 화면 배율로 한 번 줄여 구워 두고(bladePic) 프레임마다 한 장 옮겨 그리기만. */
-const BLADE = { k: 0.55, dx: 16, dy: 31, tilt: 0.3, bob: 2, a: 0.95 };
+ *  영웅 어깨 뒤 양옆에 부채꼴로 벌려 띄운다 (몸 뒤: heroAura가 몸보다 먼저). 그림은 칼끝을 살린 것(wholeSwordPic, 없으면 유닛 시트)을
+ *  화면 배율로 한 번 줄여 구워 두고(bladePic) 프레임마다 한 장 옮겨 그리기만.
+ *  (2026-12-19 다시, 사용자 "무기 모션이 이상한데": 예전엔 발에서 제 사인으로만 오르내려 걸어도 몸에 박힌 듯 따라오고 쳐도 가만히 있었다.
+ *   이제 임자 몸에 용수철로 매달려 움직이면 한 박자 늦게 끌려오며 칼끝이 뒤로 눕고(lag), 옆을 보면 등 뒤로 비키고,
+ *   치는 동안 바라보는 쪽으로 6~8px 찌르듯 나갔다 돌아오며 칼끝이 번쩍인다. 오르내림은 작게.) */
+const BLADE = { k: 0.55, dx: 16, dy: 31, tilt: 0.3, bob: 0.8, a: 0.95, w: 11, lagMax: 12, lean: 0.035, thrust: 7, back: 3 };
 const bladePics = new Map();
+/** 칼끝을 살린 명검 그림 (tools/boss_gear_assets.py whole_sword, gicon '보스장비칼:<유닛 id>'): 유닛 첫 칸과 같은 칸 크기. 없거나 아직이면 null. */
+function wholeSwordPic(uid) {
+  const f = M.gicon && M.gicon['보스장비칼:' + uid];
+  if (!f) return null;
+  const path = 'gicon/' + f;
+  if (!(path in images)) loadImage(path);
+  const im = images[path];
+  return im && im.complete && im.width ? im : null;
+}
 function bladePic(uid, q) {
   const key = uid + '@' + q;
   let c = bladePics.get(key);
-  if (c) return c;
+  const whole = wholeSwordPic(uid);
+  if (c && (c.whole || !whole)) return c;
   const u = M.yunit && M.yunit[uid];
   if (!u) return null;
-  const path = yunitPath(uid);
-  if (!(path in images)) loadImage(path);
-  const im = images[path];
-  if (!(im && im.complete && im.width)) return null;
-  const sc = im.width / (u.cell[0] * u.cols), cw = Math.round(u.cell[0] * sc), ch = Math.round(u.cell[1] * sc);
+  let im = whole, sc = 1;
+  if (!im) {
+    const path = yunitPath(uid);
+    if (!(path in images)) loadImage(path);
+    im = images[path];
+    if (!(im && im.complete && im.width)) return null;
+    sc = im.width / (u.cell[0] * u.cols);
+  }
+  const cw = Math.round(u.cell[0] * sc), ch = Math.round(u.cell[1] * sc);
   const t = document.createElement('canvas');
   t.width = cw; t.height = ch;
   const tg = t.getContext('2d');
@@ -34793,42 +34810,75 @@ function bladePic(uid, q) {
   for (let yy = 0; yy < ch; yy++) for (let xx = 0; xx < cw; xx++) if (d[(yy * cw + xx) * 4 + 3] > 40) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
   if (x1 < 0) return null;
   const k = BLADE.k / sc * q, w = Math.ceil((x1 - x0 + 1) * k) + 2, h = Math.ceil((y1 - y0 + 1) * k) + 2;
-  c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  const g = c.getContext('2d');
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  const g = cv.getContext('2d');
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'high';
   g.translate(w / 2, h / 2); g.rotate(Math.PI); // (칼끝이 위로)
   g.drawImage(t, x0, y0, x1 - x0 + 1, y1 - y0 + 1, -(x1 - x0 + 1) * k / 2, -(y1 - y0 + 1) * k / 2, (x1 - x0 + 1) * k, (y1 - y0 + 1) * k);
-  c = { cv: c, w: w / q, h: h / q };
+  c = { cv, w: w / q, h: h / q, whole: !!whole };
   if (bladePics.size > 24) bladePics.clear();
   bladePics.set(key, c);
   return c;
 }
-function drawBlades(Bs, x, y, now, k = 1) {
+/** 떠 있는 칼의 용수철 (임자 o마다 하나): 몸 자리를 한 박자 늦게 따라가는 점. 돌려줌: 몸에서 뒤처진 만큼 (lx, ly). */
+function bladeLag(o, x, y, now) {
+  let S = o._blade;
+  if (!S || !(now - S.t < 0.5) || now < S.t) S = o._blade = { x, y, vx: 0, vy: 0, t: now };
+  const dt = Math.min(0.05, now - S.t), w = BLADE.w;
+  S.t = now;
+  if (dt > 0) {
+    S.vx += (w * w * (x - S.x) - 2 * w * S.vx) * dt; S.vy += (w * w * (y - S.y) - 2 * w * S.vy) * dt;
+    S.x += S.vx * dt; S.y += S.vy * dt;
+  }
+  let lx = S.x - x, ly = S.y - y;
+  const m = Math.hypot(lx, ly);
+  if (m > BLADE.lagMax) { lx *= BLADE.lagMax / m; ly *= BLADE.lagMax / m; S.x = x + lx; S.y = y + ly; }
+  return { lx, ly };
+}
+function drawBlades(Bs, x, y, now, k = 1, o = null) {
   const q = Math.max(1, Math.round(Math.abs(xa) * 2) / 2), a0 = ctx.globalAlpha, sm0 = ctx.imageSmoothingEnabled, op = ctx.globalCompositeOperation;
   ctx.imageSmoothingEnabled = true;
+  const L = o ? bladeLag(o, x, y, now) : { lx: 0, ly: 0 };
+  // 바라보는 쪽 (pose.js heroAnim과 같은 셈)과 치는 동안의 나아감 (0 → 1 → 0)
+  const fdx = (o && o.fdx) || 0, fdy = o && o.fdy !== undefined ? o.fdy : 1, fm = Math.hypot(fdx, fdy) || 1;
+  const atkU = o && o.pose === 'attack' && o.poseT > 0 ? 1 - o.poseT / (o.poseD || 0.22) : -1;
   for (let i = 0; i < Bs.length; i++) {
     const B = Bs[i], P = bladePic(B.unit, q);
     if (!P) continue;
-    const ph = i * 2.1, s = B.side || 0;
-    const bx = x + s * BLADE.dx * k, by = y - (BLADE.dy + BLADE.bob * Math.sin(now * 2.2 + ph)) * k, rot = s * (BLADE.tilt + 0.06 * Math.sin(now * 1.3 + ph));
+    const ph = i * 2.1, s = B.side || 0, lk = 1 + 0.35 * i;
+    // (옆을 보면 둘 다 등 뒤로 조금)
+    const back = fdx ? -Math.sign(fdx) * BLADE.back : 0;
+    let bx = x + s * BLADE.dx * k + (back + L.lx * lk) * k, by = y - (BLADE.dy + BLADE.bob * Math.sin(now * 2.2 + ph)) * k + L.ly * lk * k;
+    let rot = s * (BLADE.tilt + 0.03 * Math.sin(now * 1.3 + ph)) + Math.max(-0.5, Math.min(0.5, L.lx * lk * BLADE.lean));
+    // 치기: 칼마다 조금씩 어긋나게 바라보는 쪽으로 찌르듯 나갔다 돌아옴, 칼끝도 그쪽으로 눕는다
+    let e = 0;
+    if (atkU >= 0) {
+      const u = Math.max(0, Math.min(1, atkU * 1.25 - i * 0.15));
+      e = Math.sin(u * Math.PI);
+      bx += fdx / fm * BLADE.thrust * e * k; by += fdy / fm * BLADE.thrust * e * k * 0.8;
+      const ta = Math.atan2(fdx / fm, -fdy / fm); // (칼끝이 위일 때 0)
+      let da = ta - rot; da = Math.atan2(Math.sin(da), Math.cos(da));
+      rot += da * 0.45 * e;
+    }
     ctx.save();
     ctx.translate(bx, by);
     ctx.rotate(rot);
     // 칼 뒤 옅은 빛 (칼의 속성 빛깔)
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = a0 * (0.32 + 0.1 * Math.sin(now * 3 + ph));
+    ctx.globalAlpha = a0 * (0.32 + 0.1 * Math.sin(now * 3 + ph) + 0.3 * e);
     ctx.drawImage(auraSprite('glow', B.rgb), -P.w * 0.55 * k, -P.h * 0.6 * k, P.w * 1.1 * k, P.h * 1.2 * k);
     ctx.globalCompositeOperation = op;
     ctx.globalAlpha = a0 * BLADE.a;
     ctx.drawImage(P.cv, -P.w / 2 * k, -P.h / 2 * k, P.w * k, P.h * k);
-    // 칼끝 번쩍임 (2.6초에 한 번, 칼마다 어긋나게)
-    const u = (now / 2.6 + i * 0.5) % 1;
-    if (u < 0.14) {
-      const gs = (4 + 6 * Math.sin(u / 0.14 * Math.PI)) * k;
+    // 칼끝 번쩍임: 치는 동안 가장 나간 때 (제 빛깔 + 흰 별), 쉴 때는 2.6초에 한 번 칼마다 어긋나게
+    const u = (now / 2.6 + i * 0.5) % 1, fl = e > 0.55 ? (e - 0.55) / 0.45 : u < 0.14 ? Math.sin(u / 0.14 * Math.PI) : 0;
+    if (fl > 0) {
+      const gs = (4 + 6 * fl + (e > 0.55 ? 3 : 0)) * k;
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = a0 * Math.sin(u / 0.14 * Math.PI);
+      ctx.globalAlpha = a0 * fl;
+      if (e > 0.55) ctx.drawImage(auraSprite('glow', B.rgb), -gs * 1.3, -P.h / 2 * k - gs * 1.3 + 1, gs * 2.6, gs * 2.6);
       ctx.drawImage(auraSprite('star', '255,255,255'), -gs, -P.h / 2 * k - gs + 1, gs * 2, gs * 2);
       ctx.globalCompositeOperation = op;
     }
@@ -34837,7 +34887,7 @@ function drawBlades(Bs, x, y, now, k = 1) {
   ctx.globalAlpha = a0;
   ctx.imageSmoothingEnabled = sm0;
 }
-function drawWeaponAura(V, x, y, now, k = 1) {
+function drawWeaponAura(V, x, y, now, k = 1, o = null) {
   const T = VISUAL_TIER[V.tier];
   if (!T) return;
   const cy = y - 22;
@@ -34848,7 +34898,7 @@ function drawWeaponAura(V, x, y, now, k = 1) {
     if (V.fx2 && M.fx[V.fx2]) drawFx(V.fx2, x, y - 26 * k, now, 0.8 * k, 0, 'mid', true); // (몸을 감싸는 두 번째 겹: 젠이츠 전기)
     return;
   }
-  if (V.bossBlades) drawBlades(V.bossBlades, x, y, now, k);
+  if (V.bossBlades) drawBlades(V.bossBlades, x, y, now, k, o); // (o: 임자 — 떠 있는 칼이 그 움직임과 치기를 따름)
   // 레이드 보스 장비 (bossgear.js aura): 발밑에 그 보스의 이펙트 한 장을 옅게 (도는 빛과 알갱이는 아래 그대로)
   if (V.bossFx && M.fx[V.bossFx]) {
     const a0 = ctx.globalAlpha;
@@ -36954,7 +37004,7 @@ const War = initWar({
   // definition and its picture at a 단 (the fighters' rotations, as the companions').
   // (무기 외형 등급: a fighter's worn top weapon in the hero's own light — items.js weaponVisual, final and up)
   sideAura: (x, y, now, side, risen, k) => sideAura(x, y, now, side, risen, k),
-  weaponAura: (b, now) => { const sp = b.gear && b.gear.weaponSp && SPECIAL[b.gear.weaponSp], V = sp && weaponVisual(sp); if (!V || (V.tier < 2 && !V.bossBlades)) return false; drawWeaponAura(V, b.x, b.y, now); return true; },
+  weaponAura: (b, now) => { const sp = b.gear && b.gear.weaponSp && SPECIAL[b.gear.weaponSp], V = sp && weaponVisual(sp); if (!V || (V.tier < 2 && !V.bossBlades)) return false; drawWeaponAura(V, b.x, b.y, now, 1, b); return true; },
   combatPower: c => combatPower(c), cpOfKit: (c, kit) => cpOfKit(c, kit), aiKitFor: (c, cp, rng, o) => aiKitFor(c, cp, rng, o), kitTierOf: cp => kitTierOf(cp), kitWarmNow: stop => kitWarmNow(stop), heroShotPic: (cls, gear) => heroShotPic(cls, gear), heroBusy: () => heroLoading > 0, fxRoom: () => fxRoom(), fxWarmRoom: ids => fxWarmRoom(ids), tierDef: id => tierDef(id), memberFx: (id, sl) => memberFx(id, sl),
   castAs, skillSheets, plainLook, ougiLook,
   heroTitle: () => wornTitle(), drawTitle, titlesShown, // 칭호 (titles.js): the hero's, drawn over heads
@@ -37017,7 +37067,7 @@ function ghostFrame(b, x, y, s, row, f, mirror, alpha, col) {
 const BossBlade = initBossBlade({
   G: () => G, TILE, addFx, quake,
   drawFx: (id, x, y, t, sc, rot, anchor, loop, flip, tint) => { if (M.fx[id]) drawFx(id, x, y, t, sc, rot, anchor, loop, flip, tint); },
-  unitPic: id => yunit({ id }),
+  unitPic: id => yunit({ id }), wholeSwordPic, // (bossblade.js: 칼끝을 살린 명검 그림)
   near: (x, y) => Math.abs(x - G.player.tx) <= 13 && Math.abs(y - G.player.ty) <= 9,
   calm: () => !!settings.calmFx,
   ghostFrame,
