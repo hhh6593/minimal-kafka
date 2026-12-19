@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """레이드 보스 장비의 그림 (2026-12-19, 사용자 "지금 레이드 보스 무기는 그냥 색칠놀이 아니야? 그리고 아이템 실제 외형이랑 아이콘도 다른데"):
 바탕 무기(web/js/bossgear_base.js, 직업마다 연 코디 무기 레이어 — 손에 쥔 자리와 휘두름은 연 그대로) 위에 그 보스 그림에서 오려 낸 조각
-(멧돼지왕의 엄니 낀 머리, 도깨비대장의 가시 방망이, 삼두룡의 세 머리, 구미호의 꼬리 ...)을 칸마다 무기 끝에 붙이고, 바탕은 보스 빛깔로 옅게 물들인다.
+(수호천장의 금빛 날개, 화령의 불 정령, 지옥의 뼈낫 날: PARTS)을 칸마다 무기 끝에 붙이고, 바탕은 보스 빛깔로 옅게 물들인다.
+조각이 없는 레이드는 바탕을 보스 빛깔로 구워 두기만 한다.
 아이콘은 그 레이어의 한 칸(무기가 가장 크게 보이는 서기·걷기 칸)을 그대로 오려 키운 것 — 입은 모습과 같은 픽셀.
 그림을 손으로 그리지 않는다: 연 무기 레이어 + 연 보스 그림 조각을 줄이고 돌려 붙일 뿐.
 
@@ -33,38 +34,12 @@ MID_CLASSES = {"monk", "archer", "celestial"}
 
 # 레이드: 보스 그림(yunit id, 또는 beast:<키>), 동작, 칸, 오릴 네모(그 칸 좌표, 시트 배율 그대로), up(조각의 바깥 방향), k(무기 길이에 대한 조각 크기),
 # tint(바탕 물들일 색 — 없으면 bossgear.js의 tint), ts(물들임 세기)
+# (2026-12-19 다시 봄: 게임 크기에서 덩어리로 읽히던 조각(20px 안팎의 머리, 어두운 덩이)은 모두 뺐다. 화면에서 또렷한 셋만 남김.
+#  나머지 레이드는 조각 없이 바탕을 보스 빛깔로 구운 것: 그래도 아이콘은 같은 레이어에서 오리므로 입은 모습과 같다.)
 PARTS = {
-    "raid_boar": dict(src="y308009", anim="idle_down", f=0, box=(30, 82, 96, 118), oval=1, k=0.55, what="엄니 낀 멧돼지 주둥이"),
-    "raid_tiger": dict(src="1027", anim="walk_side", f=0, box=(3, 31, 29, 59), oval=1, up=(-0.6, -0.8), k=0.5, what="보랏빛 범 머리"),
-    "raid_goblin": dict(src="y303208", anim="atk_side", f=2, box=(0, 92, 34, 116), up=(-1, 0.25), k=0.7, max=26, what="가시 방망이"),
-    "raid_hydra": dict(src="y606011", anim="idle_down", f=0, box=(18, 12, 132, 82), k=0.6, what="세 머리"),
-    "raid_sorcerer": dict(src="10003", anim="idle_down", f=0, box=(40, 24, 60, 86), k=0.75, max=26, what="혼부림 삼지창"),
-    "raid_sea": dict(src="3076", anim="walk_side", f=0, box=(14, 34, 60, 86), oval=1, up=(-0.7, -0.7), k=0.5, what="해룡 머리"),
     "raid_fire": dict(src="y511013", anim="idle_down", f=0, box=(24, 38, 96, 136), what="불의 정령"),
-    "raid_wukong": dict(src="y617201", anim="idle_down", f=0, box=(50, 0, 96, 42), oval=1, k=0.5, what="원숭이 머리"),
-    "raid_musin": dict(src="y600020", anim="idle_down", f=0, box=(104, 72, 130, 104), k=0.5, what="태염무신의 도끼날"),
-    "raid_gwoe": dict(src="beast:saryeong", anim=0, f=0, box=(80, 50, 130, 120), what="해골 얼굴"),
-    "raid_varuna": dict(src="beast:varuna", anim=0, f=0, box=(0, 44, 62, 106), up=(-0.6, -0.8), what="물고리 촉수"),
-    "raid_brit": dict(src="10013", anim="idle_down", f=0, box=(46, 22, 74, 54), oval=1, what="마왕 머리"),
-    "raid_agni": dict(src="beast:agni", anim=0, f=0, box=(80, 0, 134, 50), what="해 바퀴"),
-    "raid_airavata": dict(src="beast:airavata", anim=0, f=0, box=(60, 0, 120, 42), what="금빛 연꽃 관"),
-    "raid_jiju": dict(src="y611007", anim="idle_down", f=0, box=(52, 40, 140, 114), k=0.55, what="거미"),
-    "raid_yonggung": dict(src="y617104", anim="idle_down", f=0, box=(4, 12, 72, 66), what="산호 가시"),
-    "raid_yongma": dict(src="y304624", anim="idle_down", f=0, box=(36, 30, 80, 84), oval=1, k=0.5, what="용마 머리"),
     "raid_hell": dict(src="y92240", anim="idle_down", f=0, box=(0, 54, 44, 94), up=(-0.8, -0.6), k=0.55, what="뼈낫 날"),
-    "raid_heaven": dict(src="y912014", anim="idle_down", f=0, box=(28, 36, 56, 68), oval=1, what="백두선인 얼굴"),
-    "raid_igye": dict(src="rx_ig_lord", anim="idle_down", f=0, box=(84, 28, 138, 148), k=0.55, what="기계 팔"),
-    "raid_sahyung": dict(src="sh_hondon", anim="idle_down", f=0, box=(146, 92, 204, 174), what="불타는 해골 주먹"),
-    "raid_asura": dict(src="sh_asura", anim="idle_down", f=0, box=(20, 60, 210, 140), k=0.7, max=26, what="여섯 팔"),
-    "raid_amheuk": dict(src="sh_amheuk", anim="idle_down", f=0, box=(46, 24, 92, 72), oval=1, what="암흑왕 머리"),
-    "raid_abyss": dict(src="y615013", anim="walk_side", f=0, box=(74, 12, 114, 46), up=(0.7, -0.7), k=0.5, what="피칼 날"),
-    "raid_suhwa": dict(src="y308102", anim="idle_down", f=0, box=(66, 46, 104, 90), oval=1, k=0.5, what="늑대 머리"),
-    "raid_otake": dict(src="y550224", anim="idle_down", f=0, box=(36, 56, 70, 100), oval=1, what="뿔 난 오니 머리"),
-    "raid_gumiho": dict(src="y400270", anim="walk_up", f=0, box=(4, 8, 138, 118), k=0.6, what="아홉 꼬리"),
-    "raid_cheongrin": dict(src="12061", anim="idle_down", f=0, box=(36, 18, 96, 72), oval=1, k=0.55, what="뿔 난 청룡 머리"),
-    "raid_choou": dict(src="y550211", anim="idle_down", f=0, box=(16, 2, 62, 44), oval=1, what="사슴뿔 관"),
     "raid_svarga": dict(src="rx_angel", anim="walk_down", f=0, box=(72, 2, 160, 96), k=0.6, max=26, what="금빛 날개"),
-    "raid_vasuki": dict(src="rx_vasuki", anim="idle_down", f=0, box=(38, 148, 146, 264), up=(-0.7, -0.7), tint="#8a7a30", what="금뿔 뱀왕 머리"),
 }
 
 
@@ -229,6 +204,13 @@ def compose(A, cls, base_key, spec, part, col, ts):
     bm = A.layer(cls, "wback", base_key)
     if not wm:
         return None
+    if part is None:
+        # (조각 없음: 바탕을 보스 빛깔로 구워 두기만)
+        out = {}
+        for kind, m in (("weapon", wm), ("wback", bm)):
+            if m:
+                out[kind] = (m, Image.fromarray(tint_arr(np.array(A.img("yhero2/" + m["file"])), col, ts)))
+        return out, {}, 0
     poses, Lc = poses_of(A, cls)
     H = A.man["yhero2"][cls]
     hfx, hfy = H["foot"]
@@ -390,10 +372,11 @@ def build(assets, gear, *argv):
     windex = json.load(open(wi_p, encoding="utf-8")) if os.path.isfile(wi_p) and only else {}
     gindex = json.load(open(gi_p, encoding="utf-8")) if os.path.isfile(gi_p) and only else {}
     n = 0
-    for raid, spec in PARTS.items():
+    for raid in base:
         if only and raid not in only:
             continue
-        part = cut_part(A, spec)
+        spec = PARTS.get(raid, {})
+        part = cut_part(A, spec) if "src" in spec else None
         col = hex_rgb(spec.get("tint") or tints.get(raid, "#888888"))
         for cls in CLASSES:
             b = base.get(raid, {}).get(cls)
@@ -458,7 +441,7 @@ def sheet(assets, gear, outdir, *argv):
     except Exception:
         font = None
     os.makedirs(outdir, exist_ok=True)
-    for raid, spec in PARTS.items():
+    for raid in base:
         if only and raid not in only:
             continue
         tiles = []
@@ -497,8 +480,9 @@ def sheet(assets, gear, outdir, *argv):
         ch = max(t.height for _, r, _ in tiles for t in r)
         icw = max((ic.width for _, _, ic in tiles if ic), default=40)
         W = 70 + (cw + 4) * 5 + icw + 10
-        part = cut_part(A, spec)
-        ph = min(90, part.height * 2)
+        spec = PARTS.get(raid, {})
+        part = cut_part(A, spec) if "src" in spec else Image.new("RGBA", (1, 1))
+        ph = min(90, part.height * 2) if "src" in spec else 8
         Hh = ph + 24 + (ch + 4) * len(tiles)
         sh = Image.new("RGBA", (W, Hh), (58, 54, 52, 255))
         d = ImageDraw.Draw(sh)
