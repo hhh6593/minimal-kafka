@@ -75,7 +75,10 @@ OLD = {
     "raid_asura": dict(img=929, ts=0.3, what="여러 날 묶음"),
     "raid_amheuk": dict(img=773, ts=0.2, what="검은 휜 칼"),
     "raid_abyss": dict(img=2352, ts=0.0, what="피 묻은 칼"),
-    "raid_otake": dict(img=1966, ts=0.0, what="곧은 흰 칼"),
+    # (오타케마루의 세 명검, 2026-12-19 사용자 "세명검인데 검 한자루인 것도 이상하네": 옛 그림 1966 한 자루 대신 연 원본 '날아다니는 명검'
+    #  유닛 그림 셋 ($S/raid2/three_swords.md, 보스 bossblade.js와 같은 그림). 손에는 소통련(y550225), 나머지 둘(대통련 y550226, 켄묘렌 y550227)은
+    #  bossgear.js aura.blades로 몸 뒤에 떠 있고, 아이콘은 세 자루를 부채꼴로 (hover). unit: 옛 그림 대신 yunit 첫 칸, 칼날이 아래라 flip)
+    "raid_otake": dict(unit="y550225", flip=True, ts=0.0, hover=("y550226", "y550227"), what="소통련 (보라 코등이 일본도), 대통련과 켄묘렌은 떠 있음"),
     "raid_gumiho": dict(img=1604, ts=0.3, what="꼬리 같은 휜 날"),
     "raid_choou": dict(img=2100, ts=0.0, sat=0.6, what="초록 가시 가지"),
     "raid_vasuki": dict(img=2344, ts=0.0, hold=0.2, what="뱀 머리 지팡이"),
@@ -89,9 +92,20 @@ OLD = {
 OLD_TAKEN = {649, 2000, 1473, 211, 49, 628, 4006, 2004, 52, 913, 629, 1145, 1146, 1116, 1141, 1161, 1155, 1149, 1148, 1163, 1125}
 
 
-def old_picture(old_dir, spec):
-    """옛 그림 한 장: (픽셀, 쥐는 곳, 끝). 쥐는 곳은 긴 축의 두 끝 가운데 아래쪽 (가로로 누우면 왼쪽)."""
-    a = np.array(Image.open(os.path.join(old_dir, "%d.png" % spec["img"])).convert("RGBA"))
+def unit_picture(A, uid):
+    """연 유닛 그림의 첫 칸 (날아다니는 명검처럼 유닛 자체가 무기 한 자루인 것), 빈 데를 오려서."""
+    im = A.boss_frame(uid, "idle_down", 0)
+    bb = im.getbbox()
+    return im.crop(bb) if bb else im
+
+
+def old_picture(old_dir, spec, A=None):
+    """옛 그림 한 장: (픽셀, 쥐는 곳, 끝). 쥐는 곳은 긴 축의 두 끝 가운데 아래쪽 (가로로 누우면 왼쪽).
+    spec unit: 옛 그림 대신 연 유닛 그림 (A 필요)."""
+    if spec.get("unit"):
+        a = np.array(unit_picture(A, spec["unit"]).convert("RGBA"))
+    else:
+        a = np.array(Image.open(os.path.join(old_dir, "%d.png" % spec["img"])).convert("RGBA"))
     a[..., 3] = np.where(a[..., 3] > 100, 255, 0)
     ys, xs = np.nonzero(a[..., 3])
     P = np.stack([xs, ys], 1).astype(float)
@@ -147,7 +161,7 @@ def transplant(A, cls, spec, col, old_dir, how=None, hd=None, outline=None):
     how = how or spec.get("up") or UP_HOW
     hd = UP_HD if hd is None else hd
     outline = UP_OUTLINE if outline is None else outline
-    pp, g, t = old_picture(old_dir, spec)
+    pp, g, t = old_picture(old_dir, spec, A)
     if spec.get("ts"):
         pp = tint_arr(pp, col, spec["ts"])
     pp = tone(pp, spec.get("sat", 1.0), spec.get("val", 1.0))
@@ -764,6 +778,43 @@ def icon_of(A, cls, res):
     return o
 
 
+def rot_pix(a, ang, k):
+    """픽셀 그림을 ang도 돌리고 k배로 (RotSprite 길: xBRZ 4배로 키워 돌린 뒤 원작 빛깔 하나씩 고르며 줄임, 섞인 빛깔 없음)."""
+    sys.path.insert(0, HERE)
+    import pixel_upscale as U
+    import myeongpum_assets as mp
+    pal = U.palette(a)
+    big = Image.fromarray(U.up(np.ascontiguousarray(a), UP_HOW)).rotate(ang, resample=Image.NEAREST, expand=True)
+    out = mp.despeckle(U.palette_snap(mp.pixel_down(np.array(big), k / 4, cover=UP_COVER), pal))
+    im = Image.fromarray(out)
+    bb = im.getbbox()
+    return im.crop(bb) if bb else im
+
+
+def icon_hover(A, spec):
+    """세 자루 아이콘 (spec hover): 손의 칼(spec unit)을 가운데 곧게, 떠 있는 둘을 양옆으로 22도 벌려 부채꼴로 — 모두 칼끝이 위.
+    그림은 연 유닛 그림을 돌리고 줄이기만. 직업과 상관없이 같은 그림 (세 칼의 꼴이 아이템의 얼굴)."""
+    mid = np.array(unit_picture(A, spec["unit"]).rotate(180))
+    sides = [np.array(unit_picture(A, u).rotate(180)) for u in spec["hover"]]
+    L = 60.0
+    k = L / max(mid.shape[0], *(s.shape[0] for s in sides))
+    pics = [(rot_pix(sides[0], 22, k), -1), (rot_pix(sides[1], -22, k), 1), (rot_pix(mid, 0, k * 1.05), 0)]
+    W = int(max(p.width for p, _ in pics) + 2 * 22 + 8)
+    Hh = int(max(p.height for p, _ in pics) + 8)
+    o = Image.new("RGBA", (W, Hh), (0, 0, 0, 0))
+    for p, side in pics:
+        # (자루 끝이 아래 가운데로 모이게: 양옆은 아래를 안으로, 위를 바깥으로)
+        x = W // 2 - p.width // 2 + side * 16
+        y = Hh - 4 - p.height + (0 if side == 0 else -2)
+        o.alpha_composite(p, (x, y))
+    bb = o.getbbox()
+    o = o.crop(bb)
+    pad = 4
+    out = Image.new("RGBA", (o.width + pad * 2, o.height + pad * 2), (0, 0, 0, 0))
+    out.alpha_composite(o, (pad, pad))
+    return out
+
+
 def frame_of(A, cls, res, row, i):
     """새 시트들에서 한 칸을 영웅 칸 좌표로 (wback 아래, weapon 위). 두 배 그림(meta hd)이 있으면 그것으로 (화질 높음에서 입은 픽셀 그대로)."""
     H = A.man["yhero2"][cls]
@@ -843,7 +894,7 @@ def build(assets, gear, *argv):
                 if kind == "wback":
                     meta["variant"] = "s_" + piece
                 windex.setdefault(cls, {})[piece + ("_wb" if kind == "wback" else "")] = meta
-            ic = icon_of(A, cls, res)
+            ic = icon_hover(A, OLD[raid]) if raid in OLD and OLD[raid].get("hover") else icon_of(A, cls, res)
             if ic:
                 ic.save(os.path.join(gd, piece + ".png"), optimize=True)
                 gindex[f"보스장비:{raid}:{cls}"] = piece + ".png"
@@ -852,7 +903,7 @@ def build(assets, gear, *argv):
     json.dump(gindex, open(gi_p, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(f"{n} boss weapons -> {od}")
     if "into" in opt:
-        install(od, opt["into"])
+        install(od, opt["into"], only)
 
 
 _JOB = None
@@ -864,8 +915,11 @@ def _transplant_job(k):
     return transplant(A, cls, OLD[raid], hex_rgb(tints.get(raid, "#888888")), old_dir)
 
 
-def install(od, assets):
-    """GEAR_DIR/ybossgear_add를 지어 둔 www/assets에 (repack_from_apk.py ycape_add와 같은 꼴)."""
+def install(od, assets, only=None):
+    """GEAR_DIR/ybossgear_add를 지어 둔 www/assets에 (repack_from_apk.py ycape_add와 같은 꼴).
+    only: 그 레이드들의 레이어와 아이콘만 걷고 다시 넣음 (나머지 보스 장비는 그대로 — 한 레이드만 다시 구울 때)."""
+    pre = tuple("s_bg_%s_" % r[5:] for r in only) if only else ("s_bg_",)
+    mine = (lambda piece: piece.startswith(tuple(p[2:] for p in pre))) if only else (lambda piece: True)
     import shutil
     mp = os.path.join(assets, "manifest.json")
     man = json.load(open(mp, encoding="utf-8"))
@@ -875,16 +929,20 @@ def install(od, assets):
     for cls, H in man["yhero2"].items():
         for kind in ("weapon", "wback"):
             L = H["layers"].get(kind, {})
-            for k in [k for k in L if k.startswith("s_bg_")]:
+            for k in [k for k in L if k.startswith(pre)]:
                 del L[k]
     for cls, pieces in json.load(open(os.path.join(wd, "index.json"), encoding="utf-8")).items():
         for piece, meta in pieces.items():
+            if not mine(piece):
+                continue
             shutil.copyfile(os.path.join(wd, os.path.basename(meta["file"])), os.path.join(assets, "yhero2", meta["file"]))
             if meta.get("hd"):
                 shutil.copyfile(os.path.join(wd, os.path.basename(meta["hd"]["file"])), os.path.join(assets, "yhero2", meta["hd"]["file"]))
             man["yhero2"][cls]["layers"].setdefault(meta["kind"], {})[meta.get("variant") or "s_" + piece] = {k: meta[k] for k in ("file", "cols", "cell", "foot", "side", "hd") if k in meta}
     os.makedirs(os.path.join(assets, "gicon"), exist_ok=True)
     for key, fn in json.load(open(os.path.join(gd, "index.json"), encoding="utf-8")).items():
+        if not mine(fn):
+            continue
         shutil.copyfile(os.path.join(gd, fn), os.path.join(assets, "gicon", fn))
         man.setdefault("gicon", {})[key] = fn
     json.dump(man, open(mp, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
