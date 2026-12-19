@@ -30,6 +30,7 @@ import { initHunt } from './hunt.js';
 import { SKILL_WORTH } from './worth.js'; // 기술 값 (실측: tools/skill_worth.py)
 import { bossLine, bossWord, killTitle, killSay } from './bosslines.js'; // 보스 알림 문구: 유형별 각성, 광폭, 처치 (2026-12-15)
 import { initRaidMech } from './raidmech.js'; // 레이드 기믹 (2026-12-05): FF식 보스 타임라인
+import { initBossBlade } from './bossblade.js'; // 보스 무기 (2026-12-19): 상위 레이드 보스가 제 무기로 싸우는 모습
 import { tgInit, tgReady, tgTiles, tgEdges, tgEdgesOf, tgOrder, tgBatch, tgFlush } from './telegraph.js'; // 보스 장판 (2026-12-06): 연 Warning 번들의 그림
 import { applySetForms, castingOf, castFrame } from './setform.js'; // 세트옷 몬스터 (2026-12-05): 스타일룸 변신 모습의 보스
 import * as Abyss from './abyss.js'; // 심연 개편 (2026-11-28): 빛 지도·봉인된 보스 방·피의 제단
@@ -33040,6 +33041,11 @@ function yunitAnim(u, b) {
   const R = yunitRowsOf(u, dir), atk = R.atk, o = yunitOut;
   o.dir = dir;
   o.dx = dx;
+  // (보스 무기 2026-12-19: 오타케마루는 칼을 들어 올리고 휘두르는 동안 공격 줄의 세 장을 제 박자로 — bossblade.js pose)
+  if (b.kind === 'boss' && b.bb !== undefined && u.anims.atk_down) {
+    const bf = BossBlade.pose(b);
+    if (bf !== null) { o.a = u.anims.atk_down; o.f = bf; o.dir = 'down'; o.dx = 0; return o; }
+  }
   // A set-form boss gathering a cast (a mechanic, a pattern's warning, a bolt, a blast): its magic motion until the blow falls
   // (a blow struck at once in the middle of it still swings: the attack row first).
   const cast = R.cast;
@@ -33203,6 +33209,7 @@ function drawYunit(y, b, x, yy, s, alpha, row, f, mirror) {
     ctx.translate(-X, -Y);
   }
   ctx.globalAlpha = a0;
+  return s; // (보스 무기: 실제로 그린 배율 — 손의 자리)
 }
 
 function drawMonster(b, x, y, s, alpha = 1) {
@@ -33221,7 +33228,12 @@ function drawMonster(b, x, y, s, alpha = 1) {
     // (its tint — an abyss ground's, a treasure-bearer's gold — still being made in the worker: drawn as while its sheet loads,
     // the old picture below, a frame or a few; tintedFx)
     if (r && (!monsterTint || tintedFx(yu.im, monsterTint))) {
-      drawYunit(yu, b, x, y, s, alpha, r.a.row, r.f, r.dir === 'side' && (r.dx > 0 || (!r.dx && b.face > 0)));
+      const mir = r.dir === 'side' && (r.dx > 0 || (!r.dx && b.face > 0));
+      // (보스 무기: 쉬는 칼은 몸 뒤, 쥔 칼과 잔상은 몸 앞 — bossblade.js. s는 drawYunit이 실제로 그린 배율)
+      const bw = b.kind === 'boss' && BossBlade.on(b);
+      if (bw) { const hd = yu.u.hd || 1, how = s !== 1 || hd > 1 ? crispHow(s, hd) : null; BossBlade.drawBack(ctx, b, x, y, how && how.s ? how.s : s, yu.u, r.a.row, r.f, mir, alpha, !!monsterTint); }
+      const row = r.a.row, f = r.f, sE = drawYunit(yu, b, x, y, s, alpha, row, f, mir);
+      if (bw) { if (!monsterTint) { b.bbRow = row; b.bbF = f; b.bbMir = mir; } BossBlade.drawFront(ctx, b, x, y, sE, yu.u, row, f, mir, alpha, !!monsterTint); }
       return;
     }
   }
@@ -34092,6 +34104,7 @@ function render(now) {
   // picture (레이드 가독성 2026-12-05: a screen of the hero's or the raiders' spells hid the boss's blows)
   if (window.__covProbe) covMark('bossre');
   if (G.mech) RaidMech.drawOver(ctx);
+  if (G.war && G.war.raid) BossBlade.over(ctx); // 보스 무기: 휘두름의 궤적(맞는 칸 안), 날아가는 명검, 돌진의 잔상
   // 암흑왕 가독성 (2026-12-19): 일식·빛 운반의 어둠은 공대와 바닥을 덮되 보스는 어둠 위에 다시 — 어디서 무엇을 하는지는 보인다
   const darkK = G.mech && raidOn ? RaidMech.darkK() : 0, rb = darkK > 0 ? liveBoss() : null;
   if (rb && !rb.wb) {
@@ -34758,6 +34771,76 @@ function enhGlint(n, x, y, now, k = 1) {
   ctx.globalAlpha = a0;
   ctx.globalCompositeOperation = op;
 }
+/** 떠 있는 명검 (bossgear.js aura.blades — 오타케마루의 세 명검의 대통련과 켄묘렌): 연 유닛 그림의 첫 칸(칼날이 아래)을 뒤집어 칼끝이 위로,
+ *  영웅 어깨 뒤 양옆에 부채꼴로 벌려 띄운다 (몸 뒤: heroAura가 몸보다 먼저). 칼마다 천천히 오르내리고 살짝 흔들리며, 제 빛깔의 옅은 빛 한 겹과
+ *  가끔 칼끝 번쩍임. 그림은 화면 배율로 한 번 줄여 구워 두고(bladePic) 프레임마다 한 장 옮겨 그리기만. */
+const BLADE = { k: 0.55, dx: 16, dy: 31, tilt: 0.3, bob: 2, a: 0.95 };
+const bladePics = new Map();
+function bladePic(uid, q) {
+  const key = uid + '@' + q;
+  let c = bladePics.get(key);
+  if (c) return c;
+  const u = M.yunit && M.yunit[uid];
+  if (!u) return null;
+  const path = yunitPath(uid);
+  if (!(path in images)) loadImage(path);
+  const im = images[path];
+  if (!(im && im.complete && im.width)) return null;
+  const sc = im.width / (u.cell[0] * u.cols), cw = Math.round(u.cell[0] * sc), ch = Math.round(u.cell[1] * sc);
+  const t = document.createElement('canvas');
+  t.width = cw; t.height = ch;
+  const tg = t.getContext('2d');
+  tg.drawImage(im, 0, 0, cw, ch, 0, 0, cw, ch);
+  // (칼이 든 네모: 칸의 빈 데를 빼고)
+  const d = tg.getImageData(0, 0, cw, ch).data;
+  let x0 = cw, y0 = ch, x1 = -1, y1 = -1;
+  for (let yy = 0; yy < ch; yy++) for (let xx = 0; xx < cw; xx++) if (d[(yy * cw + xx) * 4 + 3] > 40) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+  if (x1 < 0) return null;
+  const k = BLADE.k / sc * q, w = Math.ceil((x1 - x0 + 1) * k) + 2, h = Math.ceil((y1 - y0 + 1) * k) + 2;
+  c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  g.translate(w / 2, h / 2); g.rotate(Math.PI); // (칼끝이 위로)
+  g.drawImage(t, x0, y0, x1 - x0 + 1, y1 - y0 + 1, -(x1 - x0 + 1) * k / 2, -(y1 - y0 + 1) * k / 2, (x1 - x0 + 1) * k, (y1 - y0 + 1) * k);
+  c = { cv: c, w: w / q, h: h / q };
+  if (bladePics.size > 24) bladePics.clear();
+  bladePics.set(key, c);
+  return c;
+}
+function drawBlades(Bs, x, y, now, k = 1) {
+  const q = Math.max(1, Math.round(Math.abs(xa) * 2) / 2), a0 = ctx.globalAlpha, sm0 = ctx.imageSmoothingEnabled, op = ctx.globalCompositeOperation;
+  ctx.imageSmoothingEnabled = true;
+  for (let i = 0; i < Bs.length; i++) {
+    const B = Bs[i], P = bladePic(B.unit, q);
+    if (!P) continue;
+    const ph = i * 2.1, s = B.side || 0;
+    const bx = x + s * BLADE.dx * k, by = y - (BLADE.dy + BLADE.bob * Math.sin(now * 2.2 + ph)) * k, rot = s * (BLADE.tilt + 0.06 * Math.sin(now * 1.3 + ph));
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.rotate(rot);
+    // 칼 뒤 옅은 빛 (칼의 속성 빛깔)
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = a0 * (0.32 + 0.1 * Math.sin(now * 3 + ph));
+    ctx.drawImage(auraSprite('glow', B.rgb), -P.w * 0.55 * k, -P.h * 0.6 * k, P.w * 1.1 * k, P.h * 1.2 * k);
+    ctx.globalCompositeOperation = op;
+    ctx.globalAlpha = a0 * BLADE.a;
+    ctx.drawImage(P.cv, -P.w / 2 * k, -P.h / 2 * k, P.w * k, P.h * k);
+    // 칼끝 번쩍임 (2.6초에 한 번, 칼마다 어긋나게)
+    const u = (now / 2.6 + i * 0.5) % 1;
+    if (u < 0.14) {
+      const gs = (4 + 6 * Math.sin(u / 0.14 * Math.PI)) * k;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = a0 * Math.sin(u / 0.14 * Math.PI);
+      ctx.drawImage(auraSprite('star', '255,255,255'), -gs, -P.h / 2 * k - gs + 1, gs * 2, gs * 2);
+      ctx.globalCompositeOperation = op;
+    }
+    ctx.restore();
+  }
+  ctx.globalAlpha = a0;
+  ctx.imageSmoothingEnabled = sm0;
+}
 function drawWeaponAura(V, x, y, now, k = 1) {
   const T = VISUAL_TIER[V.tier];
   if (!T) return;
@@ -34769,6 +34852,7 @@ function drawWeaponAura(V, x, y, now, k = 1) {
     if (V.fx2 && M.fx[V.fx2]) drawFx(V.fx2, x, y - 26 * k, now, 0.8 * k, 0, 'mid', true); // (몸을 감싸는 두 번째 겹: 젠이츠 전기)
     return;
   }
+  if (V.bossBlades) drawBlades(V.bossBlades, x, y, now, k);
   // 레이드 보스 장비 (bossgear.js aura): 발밑에 그 보스의 이펙트 한 장을 옅게 (도는 빛과 알갱이는 아래 그대로)
   if (V.bossFx && M.fx[V.bossFx]) {
     const a0 = ctx.globalAlpha;
@@ -35287,6 +35371,8 @@ function syncUlt() {
     if (cb.hidden !== !ch) cb.hidden = !ch;
     if (ch) {
       const brk = ch.kind === 'counter' && ch.shield === null; // (WoW식: a cast that can be broken shows blue, 끊기 가능)
+      const cap = ch.cap ? ch.cap[0] : '', ct = hudEl('#bb-ctag'); // (가독성 2차: 할 일 꼬리표, 그 표식의 색 테두리)
+      if (shown.castCap !== cap) { shown.castCap = cap; ct.textContent = cap; ct.hidden = !cap; if (cap) ct.style.setProperty('--ck', RaidMech.capCol(ch.cap[1])); }
       put('#bb-cname', ch.shield !== null ? `${ch.name}  ${ch.label || '보호막'} ${Math.ceil(ch.shield * 100)}%  ${ch.left.toFixed(1)}초` : brk ? `${ch.name}  끊기 가능  ${ch.left.toFixed(1)}초` : `${ch.name}  ${ch.left.toFixed(1)}초`);
       const w = (ch.shield !== null ? ch.shield * 100 : ch.k * 100).toFixed(0) + '%';
       if (shown.castW !== w) { shown.castW = w; hudEl('#bb-cfill').style.width = w; }
@@ -36872,7 +36958,7 @@ const War = initWar({
   // definition and its picture at a 단 (the fighters' rotations, as the companions').
   // (무기 외형 등급: a fighter's worn top weapon in the hero's own light — items.js weaponVisual, final and up)
   sideAura: (x, y, now, side, risen, k) => sideAura(x, y, now, side, risen, k),
-  weaponAura: (b, now) => { const sp = b.gear && b.gear.weaponSp && SPECIAL[b.gear.weaponSp], V = sp && weaponVisual(sp); if (!V || V.tier < 2) return false; drawWeaponAura(V, b.x, b.y, now); return true; },
+  weaponAura: (b, now) => { const sp = b.gear && b.gear.weaponSp && SPECIAL[b.gear.weaponSp], V = sp && weaponVisual(sp); if (!V || (V.tier < 2 && !V.bossBlades)) return false; drawWeaponAura(V, b.x, b.y, now); return true; },
   combatPower: c => combatPower(c), cpOfKit: (c, kit) => cpOfKit(c, kit), aiKitFor: (c, cp, rng, o) => aiKitFor(c, cp, rng, o), kitTierOf: cp => kitTierOf(cp), kitWarmNow: stop => kitWarmNow(stop), heroShotPic: (cls, gear) => heroShotPic(cls, gear), heroBusy: () => heroLoading > 0, fxRoom: () => fxRoom(), fxWarmRoom: ids => fxWarmRoom(ids), tierDef: id => tierDef(id), memberFx: (id, sl) => memberFx(id, sl),
   castAs, skillSheets, plainLook, ougiLook,
   heroTitle: () => wornTitle(), drawTitle, titlesShown, // 칭호 (titles.js): the hero's, drawn over heads
@@ -36901,6 +36987,49 @@ const Hunt = initHunt({
 });
 
 // 레이드 기믹 (raidmech.js, 2026-12-05): the raid bosses' FF-style timelines — what it needs of the hunt's pieces.
+// 보스 무기 (2026-12-19, bossblade.js): 상위 레이드 보스의 칼(오타케마루의 세 명검), 휘두름의 궤적과 잔상
+const ghostPics = new Map();
+/** 보스의 한 장을 원소색 실루엣으로 빛을 더해(잔상): row가 null이면 방금 그린 장. */
+function ghostFrame(b, x, y, s, row, f, mirror, alpha, col) {
+  const yu = b && b.m ? yunit(b.m) : null;
+  if (!yu || !(alpha > 0.01)) return;
+  if (row === null) { row = b.bbRow; f = b.bbF; mirror = b.bbMir; }
+  if (row === undefined) return;
+  const { u, im } = yu, [cw, ch] = u.cell, [fx, fy] = u.foot, hd = u.hd || 1, cols = u.cols || 1e9;
+  const sx = (f % cols) * cw * hd, sy = (row + Math.floor(f / cols)) * ch * hd, k = im.src + '|' + sx + '|' + sy + '|' + col;
+  let c = ghostPics.get(k);
+  if (!c) {
+    if (ghostPics.size > 60) ghostPics.clear();
+    c = document.createElement('canvas');
+    c.width = cw * hd; c.height = ch * hd;
+    const g = c.getContext('2d');
+    g.drawImage(bmSrc(im), sx, sy, cw * hd, ch * hd, 0, 0, cw * hd, ch * hd);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = `rgb(${col})`;
+    g.fillRect(0, 0, c.width, c.height);
+    ghostPics.set(k, c);
+  }
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.translate(Math.round(x), Math.round(y));
+  if (mirror) ctx.scale(-1, 1);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(c, -fx * s, -fy * s, cw * s, ch * s);
+  ctx.restore();
+}
+const BossBlade = initBossBlade({
+  G: () => G, TILE, addFx, quake,
+  drawFx: (id, x, y, t, sc, rot, anchor, loop, flip, tint) => { if (M.fx[id]) drawFx(id, x, y, t, sc, rot, anchor, loop, flip, tint); },
+  unitPic: id => yunit({ id }),
+  near: (x, y) => Math.abs(x - G.player.tx) <= 13 && Math.abs(y - G.player.ty) <= 9,
+  calm: () => !!settings.calmFx,
+  ghostFrame,
+});
+window.__bbApi = BossBlade; // test (그리기 시간 재기)
+window.__bossBlade = () => { const b = G && G.enemies.find(e => e.kind === 'boss'); return b && b.bb ? { ph: b.bb.ph, sig: b.bb.sig, side: b.bb.side, fly: b.bb.fly.length, streaks: b.bb.streaks.map(o => o.segs.length) } : null; }; // test
+window.__bbPose = (ph, side = 1, aim = Math.PI / 2, f) => { const b = G && G.enemies.find(e => e.kind === 'boss'); if (!b || !b.bb) return null; const s = b.bb; s.ph = ph; s.side = side; s.aim = aim; s.a1 = aim + side * 0.55; s.swT0 = G.t - 1; s.recTo = ph === 'recover' ? G.t + (f === 0 ? 0.1 : 99) : 0; s.castAt = ph === 'raise' ? G.t + 99 : 0; s.castT0 = G.t; return s.ph; }; // test (손 자리 확인)
+window.__view = () => ({ cam: G && G.camView, VW, VH, Z, cw: canvas.clientWidth }); // test (스크린샷의 화면 자리)
 const RaidMech = initRaidMech({
   herald, bossBox: () => raidBossBox(), hitStop: (a, b) => hitStop(a, b),
   G: () => G, raidDiff: () => raidDiff(), banner, say, floatText, audio: () => audio, progress: () => progress, saveProgress: () => saveJson('bs_progress', progress), FX,
@@ -36923,6 +37052,7 @@ const RaidMech = initRaidMech({
   view: () => [(G.camView || [0, 0])[0], (G.camView || [0, 0])[1], VW, VH],
   text: (c, str, x, y, col, k = 1) => { c.font = `bold ${Math.round(12 * k)}px G11`; c.textAlign = 'center'; outline(str, x, y, col); },
   drawShadow: (b, x, y, a) => { monsterTint = SHADOW_TINT; drawMonster(b, x, y, b.scale, a); monsterTint = null; },
+  bossCast: (b, def, m) => BossBlade.onCast(b, def, m), bossSwing: (b, m) => BossBlade.onSwing(b, m), bossStrike: (b, z) => BossBlade.onStrike(b, z), // 보스 무기
 });
 const SHADOW_TINT = 'brightness(0.22) sepia(1) hue-rotate(220deg) saturate(3)';
 window.__mech = () => RaidMech.botView(); // test (raid bots): where the solver puts the hero, the mechanics now
