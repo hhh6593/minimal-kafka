@@ -29,7 +29,8 @@ const T = CAPE_TIER;
 // 기댓값: 사냥 한 판(보스 하나) 6% + 천장 → 약 열두 판에 하나, 레이드 한 판 15% → 대여섯 판에 하나.
 // (단계별 장비 검토 2 2026-11-29, 사용자 "무기들의 드랍률은 매우 낮게, 조합은 재료 수급량 난이도 상향": 망토도 사흉·이계 전리품(game.js GEAR_FIND)과
 // 같은 결로 — 사냥터 보스 1.5%·레이드 보스 3%, 천장 없음(조합이 천장). 재료(혈정·결정)는 items.js matCount에서 함께 줄었다. 전: 사냥 보스 약 10%·레이드 15~17%.)
-export const CAPE_DROP = { boss: 0.015, raid: 0.03, pity: Infinity };
+// (끝판 노가다 점검 2026-12-19: 천장 없음은 운 나쁜 사람에게 끝이 없었다 → 망토 땅 보스 60번째에는 반드시. 평균은 거의 그대로)
+export const CAPE_DROP = { boss: 0.015, raid: 0.03, pity: 60 };
 
 const cape = (key, item, o) => ({
   id: 'cr_cape_x_' + key, group: G_CAPE, kind: 'cape', legend: true, flashy: key, pic: 'name', noCoordi: true,
