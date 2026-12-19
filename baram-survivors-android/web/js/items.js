@@ -8,7 +8,7 @@
 
 import { STAGES, RAIDS, CLASSES } from './data.js';
 import { byClass } from './itemdefs.js';
-import { GEAR, plainTiers, plainList, gearPower, lookTier, raidTier, raidOwner, settleRaidPieces, settleLateRaids, raidPlacesNamed, RAID_GEAR, V4_RAIDS, V5_RAIDS, V7_RAIDS, V8_RAIDS, V9_RAIDS } from './avatar.js';
+import { GEAR, plainTiers, plainList, gearPower, lookTier, raidTier, raidOwner, settleRaidPieces, settleLateRaids, raidPlacesNamed, RAID_GEAR, V4_RAIDS, V5_RAIDS, V7_RAIDS, V8_RAIDS, V9_RAIDS, V10_RAIDS } from './avatar.js';
 import { SAHYUNG, SAHYUNG_BAEK, SAHYUNG_AURA, sahyungNames } from './sahyung.js';
 export { SAHYUNG, SAHYUNG_AURA, SAHYUNG_TIER, SAHYUNG_BAEK, BAEK_TOP } from './sahyung.js';
 import { CITY, CITY_GUN_FIX, CITY_GROUNDS, cityNames } from './city.js';
@@ -20,9 +20,11 @@ import { CAPES, capeNames } from './capes.js';
 import { REGION, REGION_COLOR, regionNames } from './region.js';
 import { EGG, EGG_SIG, EGG_AURA } from './egg.js';
 import { OLDB, OLDB_HINT, OLDB_COLOR } from './oldbaram.js';
+import { BOSS_ITEMS, BOSS_GEAR, BOSS_BASE, BOSS_GEAR_TIER } from './bossgear.js';
 import { CHAMP_GEAR, champNames } from './champgear.js';
 export { CHAMP_GEAR, CHAMP_TIER, CHAMP_STAR_COST } from './champgear.js';
 export { EGG, EGG_SIG, EGG_COLLAB, EGG_FLASHY } from './egg.js';
+export { BOSS_GEAR, BOSS_ITEMS, BOSS_ITEM_OF, BOSS_DROP, BOSS_GEAR_TIER, bossSigText } from './bossgear.js';
 export { OLDB, OLDB_OF, OLDB_DENS, OLDB_TIER, OLDB_HINT, OLDB_COLOR, OLDB_ICONS, oldbCount } from './oldbaram.js';
 export { REGION, REGION_TIER, INDIA_GROUNDS, SILLA_GROUNDS } from './region.js';
 import { MYEONGPUM, myeongpumNames, DM_SINGAP } from './myeongpum.js';
@@ -61,7 +63,8 @@ const PREFIX = {
   // (2026-12-05 도감 'undefined': 천축, 서라벌 사냥터의 진품 이름)
   in_oasis: '샘골의', in_naga: '나가의', in_deva: '수미산의', sr_toham: '토함산의', sr_hwangnyong: '황룡의', sr_wolseong: '월성의',
   cl_moon: '검귀의', cl_fang: '견귀의', cl_curse: '저주왕의', raid_gumiho: '봉인진의', // 풍문의 땅과 레이드 (2026-12-14)
-  bg_strange: '오로치의', bg_black: '조로구모의', bg_bizarre: '진오로치의', bg_soulsea: '영혼바다의', raid_otake: '명검의', raid_choou: '여황의', in_sandstorm: '모래폭풍의', in_svarga: '스바르가의', in_shiva: '시바의', raid_vasuki: '바수키의', // 백귀야행, 천축 깊은 곳
+  bg_strange: '오로치의', bg_black: '조로구모의', bg_bizarre: '진오로치의', bg_soulsea: '영혼바다의', raid_otake: '명검의', raid_choou: '여황의', in_sandstorm: '모래폭풍의', in_svarga: '스바르가의', in_shiva: '시바의', raid_vasuki: '바수키의', raid_jiju: '여왕지주의', raid_yongma: '용마의', raid_suhwa: '늑대왕의', raid_cheongrin: '청린의', raid_svarga: '수호천의', // 새 레이드 (2026-12-19)
+  // 백귀야행, 천축 깊은 곳
 };
 
 // The extra options, in turn. Each special has one.
@@ -97,9 +100,9 @@ export const KIND_NAME = { weapon: '무기', armor: '갑옷', shield: '방패', 
 export const SPECIALS = [];
 // The 대격변 places (v2) come last, so the older specials keep the options they had.
 // 연's own grounds (v3) after those, for the same reason; 하월·사휘도·신 용궁 탑 (v4, 2026-11-28) after every v3 one.
-const era = s => (s.v11 ? 10 : s.v10 ? 9 : s.v9 ? 8 : s.v8 ? 7 : s.v7 ? 6 : s.v6 ? 5 : s.v5 ? 4 : s.v4 ? 3 : s.v3 ? 2 : s.v2 ? 1 : 0); // (v5: 사흉수 확장, 모든 v4 뒤)
-const SOURCES = [...STAGES.map((s, i) => ({ id: s.id, name: s.name, i: s.level !== undefined ? s.level : i, raid: false, v2: s.v2, v3: s.v3, v4: s.v4, v5: s.v5, v6: s.v6, v7: s.v7, v8: s.v8, v10: s.v10, v11: s.v11 })),
-  ...RAIDS.map(r => ({ id: r.id, name: r.name.replace(' 레이드', ''), i: r.level, raid: true, v2: r.v2, v3: r.v3, v4: r.v4, v5: r.v5, v7: r.v7, v9: r.v9, v10: r.v10, v11: r.v11 }))] // (v9: 이계의 문 레이드, 2026-12-05 — last of all, after 천축·서라벌's v8: no older special's option moves)
+const era = s => (s.v12 ? 11 : s.v11 ? 10 : s.v10 ? 9 : s.v9 ? 8 : s.v8 ? 7 : s.v7 ? 6 : s.v6 ? 5 : s.v5 ? 4 : s.v4 ? 3 : s.v3 ? 2 : s.v2 ? 1 : 0); // (v5: 사흉수 확장, 모든 v4 뒤)
+const SOURCES = [...STAGES.map((s, i) => ({ id: s.id, name: s.name, i: s.level !== undefined ? s.level : i, raid: false, v2: s.v2, v3: s.v3, v4: s.v4, v5: s.v5, v6: s.v6, v7: s.v7, v8: s.v8, v10: s.v10, v11: s.v11, v12: s.v12 })),
+  ...RAIDS.map(r => ({ id: r.id, name: r.name.replace(' 레이드', ''), i: r.level, raid: true, v2: r.v2, v3: r.v3, v4: r.v4, v5: r.v5, v7: r.v7, v9: r.v9, v10: r.v10, v11: r.v11, v12: r.v12 }))] // (v9: 이계의 문 레이드, 2026-12-05 — last of all, after 천축·서라벌's v8: no older special's option moves)
   .sort((a, b) => era(a) - era(b));
 SOURCES.forEach((src, n) => KINDS.forEach((kind, k) => {
   // A boss's specials carry its nature (gyeok.js SOURCE_GYEOK): the weapon its 격, the armour
@@ -347,6 +350,12 @@ export const MATS = {
   const BG = ['bg_strange', 'bg_black', 'bg_bizarre', 'bg_soulsea', 'in_sandstorm', 'in_svarga', 'in_shiva'], BGR = ['raid_otake', 'raid_choou', 'raid_vasuki'];
   for (const id of ['kalpa', 'silver1', 'silver2', 'essence', 'scroll', 'silver3', 'hyeoljeong', 'amgyeol']) MATS[id].from.push(...BG, ...BGR);
   MATS.pearl.from.push(...BGR);
+  // 새 레이드 (2026-12-19): 끝자리 셋은 백귀야행·바수키와 같은 몫(맨 위 장비의 재료를 여러 레이드에서), 중반 둘은 이웃 레이드(아이라바타, 신 용궁 탑)의 몫
+  const NR = ['raid_suhwa', 'raid_cheongrin', 'raid_svarga'];
+  for (const id of ['kalpa', 'silver1', 'silver2', 'essence', 'scroll', 'silver3', 'hyeoljeong', 'amgyeol', 'pearl']) MATS[id].from.push(...NR);
+  for (const id of ['kalpa', 'silver1', 'silver2', 'essence', 'scroll', 'silver3', 'soul']) MATS[id].from.push('raid_jiju', 'raid_yongma');
+  MATS.jade.from.push('raid_jiju');
+  MATS.gold.from.push('raid_yongma');
 }
 // The 사신수 성물's own raids (above); elsewhere a taste only (SINSU_TASTE a boss). 현무's 해왕 gives
 // its full share only once 바루나 has fallen. A 사신수 recipe's gate (needs) is its 성물's raid.
@@ -755,6 +764,7 @@ export function weaponVisual(sp, dragonStep = 0, sinsu = null) {
   if (sp.kind === 'weapon' && c.region === 'silla') return c.regionStep >= 2 ? { tier: 2, color: REGION_COLOR.silla, mote: '255,240,190' } : { tier: 1, color: '150,205,255' };
   if (sp.kind === 'weapon' && c.region) return { tier: c.regionStep >= 2 ? 2 : 1, color: REGION_COLOR[c.region], mote: REGION_COLOR[c.region] };
   if (c.oldb) return { tier: 1, color: OLDB_COLOR.glow, mote: OLDB_COLOR.mote }; // (구바람 무기: 옛 종이빛)
+  if (c.boss && BOSS_GEAR[c.bossGear]) { const A = BOSS_GEAR[c.bossGear].aura; return { tier: 1, color: A.color, mote: A.mote, bossFx: A.fx, bossK: A.k, bossTint: A.tint || null }; } // (레이드 보스 장비: 보스 빛과 보스 그림 한 장)
   if (sp.kind === 'weapon' && (c.city || c.egg)) return { tier: 1, color: '120,230,255' };
   if (sp.kind === 'weapon' && c.collab && EGG_AURA[c.eggAura]) { const A = EGG_AURA[c.eggAura]; return { tier: 2, ...A }; }
   if (sp.kind === 'weapon' && (c.collab || c.flashy)) return { tier: c.flashy ? 2 : 1, color: c.flashy ? '255,214,120' : '255,150,190', mote: c.flashy ? '255,240,190' : '255,190,220' };
@@ -1489,6 +1499,7 @@ export const WEAPON_FAMILY = {
   plain: { name: '일반 장비', role: '기본', best: '초반 사냥', text: '사냥터에서 얻는 기본 무기. 별 하나에 반 등급씩 오릅니다.' },
   raid: { name: '레이드 장비', role: '레이드 보상', best: '그 레이드 단계', text: '레이드 보상 상자에서 나오는 무기. 격과 옵션 없이 등급만 있습니다.' },
   special: { name: '진품', role: '보스의 격', best: '격에 따라', text: '보스가 아주 드물게 떨어뜨리는 장비. 격 하나와 옵션 하나가 붙고, 한 등급 반 높습니다.' },
+  boss: { name: '보스 장비', role: '보스 기술', best: '그 레이드 단계', text: '레이드 보스가 드물게 떨어뜨리는 그 보스의 무기. 그 레이드 진품보다 조금 높고, 때리면 보스의 기술이 나갑니다. 이길 때마다 천장이 찹니다.' },
   craft: { name: '조합 장비', role: '재료 조합', best: '중반', text: '재료를 모아 대장장이에게 맡기는 장비. 옵션과 격이 정해져 있습니다.' },
   dragon: { name: '용무기', role: '키워 가는 단일 화력', best: '보스, 레이드',
     text: '같은 단계에서 기본 공격력이 가장 높습니다. 제일 10등급에서 제십 17.2등급까지 승급하며, 격은 고정 피해를 줍니다. 제구는 핵심 기술 재사용 대기 -35%, 제십은 -50%. 제십에는 사신수 각인과 천상 각성(외형만)을 할 수 있고, 암흑왕을 쓰러뜨리면 불멸 용무기(18.2등급)로 벼릴 수 있습니다. 광역, 보조 효과는 없습니다.' },
@@ -1530,6 +1541,7 @@ export function familyOf(sp, dragon = false, raid = false) {
   if (dragon) return 'dragon';
   if (!sp) return raid ? 'raid' : 'plain';
   if (sp.rarity) return sp.taecho ? 'taecho' : 'abyss';
+  if (sp.craft && sp.craft.boss) return 'boss'; // (보스 장비: bossgear.js)
   if (sp.craft) return FAMILY_OF_CRAFT[sp.id] || (sp.craft.fromDragon ? 'dragon' : sp.craft.special ? 'special' : 'craft'); // (불멸 용무기: 용무기의 다음 단계; 스페셜 용무기 백: 조합 없음)
   return 'special';
 }
@@ -1682,6 +1694,10 @@ export function cpUnscale(cp) {
 // (게임성 분석 2026-12-09: 이름난 장비 가운데를 내린 뒤 관문마다 ★1 한 벌(전사 11.4만 → 11.9만 → 13.7만)에 맞춰 다시 — 사흉수 10.6만, 아수라 11만,
 //  암흑왕 11.4만, 피의 제단 12.1만 그대로, 그 위 백귀야행의 오타케마루 14.5만·초우황 15.6만)
 export const RAID_REC = { raid_musin: 42000, raid_gwoe: 42000, raid_varuna: 46000, raid_brit: 50000, raid_agni: 55000, raid_airavata: 60000, raid_yonggung: 70000, raid_hell: 86000, raid_heaven: 92000, raid_igye: 96000, raid_sahyung: 106000, raid_asura: 110000, raid_amheuk: 114000, raid_abyss: 121000, raid_otake: 145000, raid_choou: 156000, raid_vasuki: 166000 }; // (성장 로드맵 2026-12-05: 암흑왕 114,000 → 110,000 — 아수라 뒤의 사흉 2단 ★5 10.5만이 6판에 3승, 2단에서 3단으로 가는 문)
+// 새 레이드 (2026-12-19): 이웃 레이드의 권장 사이를 레벨로 고르게 — 진여왕지주 L20 6.5만 (아이라바타 L18 6만, 신 용궁 탑 L22 7만), 용마 L24 7.6만
+// (신 용궁 탑, 지하국대적 L27 8.6만), 수화 늑대왕 L35 12.9만 (피의 제단 L34 12.1만, 오타케마루 L37 14.5만), 청린 용장 L38 15만 (오타케마루, 초우황 L39 15.6만),
+// 수호천장 L40 15.9만 (초우황, 바수키 L42 16.6만)
+Object.assign(RAID_REC, { raid_jiju: 65000, raid_yongma: 76000, raid_suhwa: 129000, raid_cheongrin: 150000, raid_svarga: 159000 });
 RAID_REC.raid_gumiho = 145000; // 풍문의 레이드 구미호 (2026-12-14): 같은 단의 오타케마루와 같게
 export function raidRec(r) {
   if (r && RAID_REC[r.id]) return RAID_REC[r.id];
@@ -1731,3 +1747,51 @@ for (const c of OLDB) {
 
 // 이름 한 벌 (armory.js NAMED_OF, 2026-12-18): 원작의 한 벌을 나눠 넣은 줄에 한 벌 효과의 키(craft.set 'nm_<줄>') — 장비 창의 「세트」 줄과 AI 장비 고르기.
 for (const [id, k] of Object.entries(NAMED_OF)) if (SPECIAL[id] && SPECIAL[id].craft && !SPECIAL[id].craft.set) SPECIAL[id].craft.set = 'nm_' + k;
+
+// 새 레이드 다섯의 세트 (2026-12-19, avatar.js V10_RAIDS): 모든 것 뒤에 자리 (저장된 자리는 하나도 안 움직임), 그 자리에 제 이름과 모습 —
+// 앞 레이드의 연 장비 그림(RAID_LOOK)을 그 레이드의 색으로 (이름 앞에 색 이름). 본뜰 그림이 없는 칸(도적·주술사·도사의 방패 등)은 같은 이름에 색만.
+settleLateRaids(V10_RAIDS);
+const NEW_RAID_LOOK = { raid_jiju: [['raid_igye', 'raid_hell'], 4], raid_yongma: [['raid_yonggung', 'raid_heaven'], 3], raid_suhwa: [['raid_otake'], 6],
+  raid_cheongrin: [['raid_choou'], 9], raid_svarga: [['raid_vasuki'], 3] };
+for (const [rid, [tpl, tint]] of Object.entries(NEW_RAID_LOOK)) {
+  for (const cls of CLASSES.map(c => c.id)) {
+    for (const kind of ['weapon', 'armor', 'shield']) {
+      const t = raidTier(rid, cls, kind);
+      if (t < 0) continue;
+      const own = RAID_LOOK[cls] && RAID_LOOK[cls][kind], all = RAID_LOOK['*'] && RAID_LOOK['*'][kind];
+      const from = tpl.map(r => (own && own[r]) || (all && all[r])).find(Boolean);
+      if (from) {
+        const name = lookEntryName([from[0], from[1], tint]);
+        GEAR[cls][kind][t] = name;
+        (((LOOK_FIX[cls] = LOOK_FIX[cls] || {})[kind] = LOOK_FIX[cls][kind] || {}))[name] = from[0];
+      }
+      ((PLACE_TINT[cls] = PLACE_TINT[cls] || {})[kind] = PLACE_TINT[cls][kind] || {})[t] = tint;
+    }
+  }
+}
+
+// 레이드 보스 장비 (2026-12-19, bossgear.js): 레이드마다 한 자루, 모든 직업이 제 무기 꼴로. items.js 맨 끝(저장된 자리는 안 움직임). 조합 없음(special),
+// 그 레이드를 이길 때만 (game.js rollBossGear, dropFrom 없음: 스페셜 몫과 전리품에 섞이지 않음). 값: 그 레이드 진품 무기 ★1(공격력 옵션의 깎임 없이) + up.
+// 바탕: 직업마다 보스를 닮은 연 코디 무기(BOSS_BASE), 없으면 그 레이드 세트 무기 모양. 가방 자리는 그 레이드 세트 무기 (이름이 바뀌어도 일반 줄 이름으로).
+for (const c of BOSS_ITEMS) {
+  const raid = c.bossGear, rs = SPECIAL[raid + ':weapon'];
+  if (!RAIDS.some(r => r.id === raid)) continue; // (표에만 있고 아직 없는 레이드)
+  // (★1은 그 진품 ★1 + up, ★5는 그 진품 ★5와 같게: 별 한 칸의 값은 그 사이를 넷으로. 진품의 공격력 옵션 깎임은 빼고 잼 — 보스 장비의 옵션은 공격력이 아님)
+  const rq = rs && { ...rs, opt: { id: c.opt }, opts: null }, lo = rq ? specialPower(rq, 'warrior') : 10, hi = rq ? specialRank(rq, 'warrior', 5) : lo + 1.5;
+  c.pow = +(lo + BOSS_GEAR_TIER.up).toFixed(2);
+  c.starStep = +Math.max(BOSS_GEAR_TIER.starStep, (hi - c.pow) / 4).toFixed(3);
+  const per = BOSS_BASE[raid] || {};
+  for (const cl of CLASSES) {
+    const k = cl.id, rt = raidTier(raid, k, 'weapon'), line = GEAR[k] && GEAR[k].weapon;
+    if (!line || !line.length) continue;
+    c.look[k] = line[rt >= 0 ? rt : line.length - 1];
+    if (per[k]) c.base[k] = [per[k][0]];
+    c.tint[k] = BOSS_GEAR[raid].tint;
+  }
+  CRAFTS.push(c);
+  const sp = { id: c.id, src: 'craft', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0, gyeok: null, base: c.base, tint: c.tint,
+    srcName: `${RAIDS.find(r => r.id === raid).name} 보스가 드물게 (그 레이드를 이길 때만, 영웅과 신화는 더 잘, 천장)` };
+  SPECIALS.push(sp);
+  SPECIAL[c.id] = sp;
+  for (const cl of CLASSES) if (c.look[cl.id]) specialBase(sp, cl.id);
+}

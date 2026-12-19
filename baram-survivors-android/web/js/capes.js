@@ -62,7 +62,7 @@ export const CAPES = [
   cape('heukyeom', '흑염룡의기운', { pow: T.t3, opt: 'boss', extra: 'final', proc: 'swift', glow: 'heukyeom', needs: 'raid_amheuk', dropFrom: ['raid_amheuk'],
     mats: { amgyeol: 16, hyeoljeong: 14, essence: 20, kalpa: 30, scroll: 3 }, gold: 64000 }),
   // 심연 끝: 피의 제단 → 보랏빛 뱀과 눈의 광륜
-  cape('britra', '파멸:브리트라광륜', { pow: T.altar, opt: 'life', extra: 'critdmg', proc: 'swift', glow: 'britra', needs: 'raid_abyss', dropFrom: ['raid_abyss', 'raid_otake'],
+  cape('britra', '파멸:브리트라광륜', { pow: T.altar, opt: 'life', extra: 'critdmg', proc: 'swift', glow: 'britra', needs: 'raid_abyss', dropFrom: ['raid_abyss', 'raid_otake', 'raid_suhwa'],
     mats: { amgyeol: 18, hyeoljeong: 18, essence: 20, kalpa: 30, scroll: 3 }, gold: 70000 }),
   // 용무기 백: 흰 용의 기운 (암흑왕·피의 제단에서 아주 드물게; 조합은 피의 제단을 이긴 뒤, 용무기 재료(은나무 가지·여의주))
   cape('baekryong', '백룡의기운', { pow: T.baek, opt: 'speed', extra: 'final', proc: 'swift', glow: 'baekryong', rare: 0.25, needs: 'raid_abyss',
@@ -70,7 +70,7 @@ export const CAPES = [
   // (20등급 체계 2026-12-09) 지하국대적·선계 → 붉은 깃 날개, 피의 제단 → 가릉빈가의 날개 (망토의 꼭대기: ★5 20등급)
   cape('jwapyeong', '좌평대장군날개', { pow: T.jwapyeong, opt: 'power', extra: 'crit', proc: 'swift', needs: 'raid_hell', dropFrom: ['raid_hell', 'raid_heaven'],
     mats: { hoehan: 12, seongi: 12, essence: 18, kalpa: 26, scroll: 3 }, gold: 60000 }),
-  cape('garyeong', '가릉빈가의날개', { pow: T.garyeong, opt: 'life', extra: 'final', proc: 'swift', glow: 'garyeong', needs: 'raid_abyss', dropFrom: ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki'],
+  cape('garyeong', '가릉빈가의날개', { pow: T.garyeong, opt: 'life', extra: 'final', proc: 'swift', glow: 'garyeong', needs: 'raid_abyss', dropFrom: ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki', 'raid_suhwa', 'raid_cheongrin', 'raid_svarga'],
     mats: { amgyeol: 22, hyeoljeong: 20, essence: 24, kalpa: 34, scroll: 4 }, gold: 96000 }),
 ];
 

@@ -167,7 +167,7 @@ const PERS_SLOT = {
   'war.win': 'win', 'raid.clear': 'win', 'hunt.clear': 'win', 'war.lose': 'wipe', 'raid.wipe': 'wipe',
   'war.died': 'down', 'hunt.down': 'down', 'war.back': 'revenge', 'war.comeback': 'revenge', 'war.thanks': 'thx', 'hunt.thanks': 'thx', 'raid.loot': 'loot',
   'war.idle': 'widle', 'hunt.idle': 'widle', 'muhan.idle': 'widle',
-  'duel.ask': 'duel', 'duel.ok': 'duelOk', 'duel.no': 'duelNo', 'guild.lead': 'guild', 'guild.reply': 'guild',
+  'duel.ask': 'duel', 'duel.ok': 'duelOk', 'duel.no': 'duelNo', 'guild.reply': 'guild',
   'fight.bump': 'bump', 'fight.back': 'bump', 'fight.heat': 'bump', 'beg.no': 'beg', 'beg.give': 'beg', 'show.wow': 'wow',
   'trade.price': 'sell', 'trade.haggle': 'deal', 'shout.deal': 'sell', 'react.fan': 'seeStrong', 'react.fan.open': 'seeStrong', 'busk.wow': 'wow', 'react.whisper': 'seeStrong',
 };
