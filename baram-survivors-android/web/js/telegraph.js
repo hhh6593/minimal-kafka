@@ -1,4 +1,18 @@
 import { hypot } from './util.js'; // 거리: Math.hypot보다 빠름 (util.js)
+// ======== 표식 사용법 (가독성 2차 2026-12-19) — 새 기믹은 이것만 부르면 된다 ========
+// 원칙: 뜻 하나에 모양 하나 (FF14 표식 말). 색은 둘째 단서. 보이는 칸 = 맞는 칸 (칸 장판은 맞는 칸 그대로 그린다).
+// kind 문자열 (TG_KIND): avoid 피하라 | haz 밟지 마라(남는 장판) | safe 안전 지대 | stack 모여라 | spread 흩어져라 | tower 탑 밟기 |
+//   knock 밀려남 | pull 당겨짐 | buster 대상 지정 | tether 줄 끊기 | break 파훼 대상 | counter 끊어라 | order 순서 숫자 | brand 낙인 | light 빛
+// 그리는 곳 (raidmech.js): 기믹의 draw(ctx)는 두 번 불린다 — 몸 아래(TOP=false: 옅은 바닥만)와 몸 위(TOP=true: 선, 꺾쇠, 패).
+//   over(ctx)는 몸 위에서 한 번 (머리 위 패).
+// - 칸 장판: raidmech zone(tiles, at, o) 를 m.zones에 넣고 zoneRun → drawZone이 알아서 (곧 맞을 것만 꽉 차게, 늦은 것은 가는 테두리,
+//     곧 맞을 피하라엔 ⚠ 패, z.num 순서 패, z.safe 안전 네모, z.lit 빛 원). 직접: tgTiles + tgEdges (tgBatch/tgFlush 사이).
+// - 원 표식: tgMark(ctx, kind, x, y, R, k, { top, under, col, alpha, inside, strong, r0, len })
+//     몸 아래에선 { under: true }(옅은 원판), 몸 위에선 { top: true }(선과 모양). raidmech ringK(..., { mark: kind })가 둘을 갈라 부른다.
+// - 머리 위 패: tgHead(ctx, kind, x, y, { n, col, scale, alpha }) — raidmech iconOver(ctx, body, col, kind)가 몸 머리 위에 띄운다.
+// - 줄: tgChain(ctx, x0, y0, x1, y1, { ok })   안전 네모: tgSafeBox(ctx, x0, y0, x1, y1)   남는 장판: tgHatch(ctx, tiles, { view })
+// - 시전 막대 꼬리표: 기믹 정의에 cap: '말', capKind: 'kind' (없으면 raidmech CAP 표의 기본값). 2~6자, 할 일만.
+// 값싸게: 패와 물들인 그림은 한 번 만든 비트맵, 바닥 표식은 경로 몇 개. 프레임마다 새 배열(색)을 만들지 말고 상수로 둘 것.
 // 보스 장판 (2026-12-06, 사용자 "해당 장판들은 직접 만든거 같은데 좀 짜치기도"): the floor telegraphs drawn with 연's own warning art
 // (tools/yeon_warning.py: the Warning bundle's Mob_Gage_Emblem edge, Mob_Gage_Wave front, DragonPalace_circle ring, Aurora_Mix
 // streak → assets/ywarn/, manifest ui.ywarn): the area a faint red, its edge 연's orange glow with one crisp line on it, a bright
@@ -334,3 +348,203 @@ export function tgOrder(tiles) {
 }
 /** The sprites made so far (test). */
 export function tgStat() { return { ready: tgReady(), sprites: cache.size }; }
+
+// ================================================================ 표식 어휘 (가독성 2차 2026-12-19)
+// 사용자 "장판 구분이 색으로 되어있어서 이게 뭔지도 모르겠고 난잡해 보여": FF14의 표식 말(모여라 = 안으로 모이는 화살,
+// 흩어져라 = 사람마다 원과 밖으로 뻗는 화살, 탱버 = 머리 위 아래 꺾쇠, 탑 = 선 원과 필요한 사람 수, 넉백 = 근원에서 뻗는 화살,
+// 리밋컷 = 머리 위 숫자)을 따라, 뜻 하나에 모양 하나. 색은 거들 뿐이다. 그림은 모두 단순한 도형(원, 꺾쇠, 화살)을 캔버스로
+// 한 번 그려 비트맵으로 두고 매 프레임 drawImage 한 번 (머리 표식), 바닥 표식은 경로 몇 개.
+// TG_KIND의 키가 곧 kind 문자열이다 (파일 맨 위 설명 참고).
+export const TG_KIND = {
+  avoid: { cap: '피하라', col: [255, 110, 60] }, // 맞는 칸: 옅은 바닥 + 또렷한 테두리, 곧 맞을 것엔 ⚠ 삼각
+  haz: { cap: '밟지 마라', col: [255, 110, 60] }, // 남는 장판(웅덩이, 허공): 빗금
+  safe: { cap: '안전 지대', col: [255, 240, 170] }, // 꺾쇠 네 귀 + ✓
+  stack: { cap: '모여라', col: [255, 214, 90] }, // 겹 원 + 안으로 모이는 꺾쇠 넷, 머리 위 같은 꺾쇠
+  spread: { cap: '흩어져라', col: [205, 130, 255] }, // 끊긴 원 + 밖으로 뻗는 화살, 머리 위 X로 뻗는 화살
+  tower: { cap: '탑 밟기', col: [255, 214, 90] }, // 원 + 빛기둥 + 칸 수 점(●○)
+  knock: { cap: '밀려남', col: [255, 150, 70] }, // 근원에서 밖으로 흐르는 꺾쇠 줄
+  pull: { cap: '당겨짐', col: [255, 150, 70] }, // 근원으로 흐르는 꺾쇠 줄
+  buster: { cap: '대상 지정', col: [255, 70, 50] }, // 굵은 원 + 안쪽 눈금, 머리 위 아래 꺾쇠 셋
+  tether: { cap: '줄 끊기', col: [255, 96, 140] }, // 사슬 줄, 머리 위 사슬 고리
+  break: { cap: '파훼 대상', col: [255, 236, 160] }, // 조준 꺾쇠(돌아감), 머리 위 조준경
+  counter: { cap: '끊어라', col: [110, 190, 255] }, // 푸른 원 + 조준 꺾쇠, 머리 위 번개
+  order: { cap: '순서', col: [255, 226, 190] }, // 숫자 패
+  brand: { cap: '낙인', col: [255, 110, 60] },
+  light: { cap: '빛에 모여라', col: [255, 232, 150] },
+};
+const kcol = (kind, o) => (o && o.col) || (TG_KIND[kind] || TG_KIND.avoid).col;
+const badgeCache = new Map();
+const BADGE = 19; // (머리 표식 반지름, 게임 px)
+/** 머리 위 표식 하나 (kind, 그 색, 숫자): 한 번 그려 둔 비트맵. */
+function badgeSpr(kind, col, n) {
+  const co = colOf(col), bm = co.h || (co.h = new Map()), hk = n === undefined ? kind : kind + n;
+  let e = bm.get(hk);
+  if (e) return e;
+  const key = `${kind}|${co.key}|${n ?? ''}`;
+  e = badgeCache.get(key);
+  if (e) { bm.set(hk, e); return e; }
+  const R = BADGE * SC, P = 4, c = mk(R * 2 + P * 2, R * 2 + P * 2), g = c.getContext('2d'), cx = R + P, cy = R + P, u = R; // (u: 1 = 반지름)
+  const C = rgba(col, 1);
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  // 바탕: 어두운 패 + 색 테두리 (경고는 세모 패)
+  g.beginPath();
+  if (kind === 'avoid') { g.moveTo(cx, cy - u * 0.98); g.lineTo(cx + u * 0.98, cy + u * 0.78); g.lineTo(cx - u * 0.98, cy + u * 0.78); g.closePath(); }
+  else g.arc(cx, cy, u * 0.94, 0, Math.PI * 2);
+  g.fillStyle = 'rgba(12,8,6,0.82)'; g.fill();
+  g.lineWidth = u * 0.13; g.strokeStyle = C; g.stroke();
+  const L = (pts, close) => { g.beginPath(); g.moveTo(cx + pts[0] * u, cy + pts[1] * u); for (let i = 2; i < pts.length; i += 2) g.lineTo(cx + pts[i] * u, cy + pts[i + 1] * u); if (close) g.closePath(); };
+  const chev = (x, y, a, s) => { const ca = Math.cos(a), sa = Math.sin(a), w = s * 0.85; L([x - ca * s - sa * w, y - sa * s + ca * w, x, y, x - ca * s + sa * w, y - sa * s - ca * w]); g.stroke(); }; // (a 쪽을 가리키는 꺾쇠)
+  g.strokeStyle = C; g.fillStyle = C; g.lineWidth = u * 0.16;
+  if (kind === 'stack') { for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; chev(Math.cos(a) * 0.36, Math.sin(a) * 0.36, a + Math.PI, 0.24); } g.beginPath(); g.arc(cx, cy, u * 0.1, 0, Math.PI * 2); g.fill(); }
+  else if (kind === 'spread') { g.beginPath(); g.arc(cx, cy, u * 0.12, 0, Math.PI * 2); g.fill(); for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 3, ca = Math.cos(a), sa = Math.sin(a); L([ca * 0.2, sa * 0.2, ca * 0.66, sa * 0.66]); g.stroke(); chev(ca * 0.68, sa * 0.68, a, 0.24); } } // (FF14 플레어처럼 밖으로 뻗는 화살 셋)
+  else if (kind === 'buster') { for (let i = 0; i < 3; i++) chev(0, -0.22 + i * 0.3, Math.PI / 2, 0.32); }
+  else if (kind === 'tether') { g.save(); g.translate(cx, cy); g.rotate(-Math.PI / 4); for (const d of [-0.22, 0.22]) { g.beginPath(); const w = u * 0.5, h = u * 0.28, x = d * u - w / 2, y = -h / 2, r = h / 2; g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); g.stroke(); } g.restore(); }
+  else if (kind === 'break') { g.beginPath(); g.arc(cx, cy, u * 0.42, 0, Math.PI * 2); g.lineWidth = u * 0.12; g.stroke(); g.lineWidth = u * 0.15; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; L([Math.cos(a) * 0.2, Math.sin(a) * 0.2, Math.cos(a) * 0.72, Math.sin(a) * 0.72]); g.stroke(); } }
+  else if (kind === 'counter') { L([0.12, -0.7, -0.34, 0.08, -0.02, 0.08, -0.14, 0.7, 0.34, -0.1, 0.02, -0.1], true); g.fill(); }
+  else if (kind === 'safe') { g.lineWidth = u * 0.2; L([-0.4, 0.02, -0.1, 0.34, 0.42, -0.3]); g.stroke(); }
+  else if (kind === 'avoid') { g.lineWidth = u * 0.18; L([0, -0.38, 0, 0.18]); g.stroke(); g.beginPath(); g.arc(cx, cy + u * 0.44, u * 0.1, 0, Math.PI * 2); g.fill(); }
+  else if (kind === 'order') { g.font = `bold ${Math.round(u * 1.15)}px G11, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = u * 0.18; g.strokeStyle = 'rgba(0,0,0,0.9)'; g.strokeText(String(n), cx, cy + u * 0.06); g.fillText(String(n), cx, cy + u * 0.06); }
+  e = done(key, c);
+  bm.set(hk, e);
+  return e;
+}
+/** 머리 위(또는 바닥 위 한 점) 표식: kind의 모양 패를 (x, y) 가운데에. o: { col, n (order의 숫자, '?'도), scale, alpha }. */
+export function tgHead(ctx, kind, x, y, o = {}) {
+  const e = badgeSpr(kind, kcol(kind, o), o.n), s = (o.scale || 1) * (BADGE + 4 / SC), a0 = ctx.globalAlpha;
+  if (o.alpha !== undefined) ctx.globalAlpha = a0 * o.alpha;
+  ctx.drawImage(src(e), x - s, y - s, s * 2, s * 2);
+  ctx.globalAlpha = a0;
+}
+/** 바닥 표식: (x, y) 둘레 R px의 원과 그 뜻의 모양. k: 0..1 다가옴. kind: stack | spread | buster | tower | counter | break | knock | pull | safe.
+ *  o: { col, alpha, len (knock/pull: 화살 줄의 길이 px), r0 (knock/pull: 시작 반지름 px), n, need (tower: 든 사람/필요), top (몸 위 다시 긋기: 선만) } */
+export function tgMark(ctx, kind, x, y, R, k, o = {}) {
+  const col = kcol(kind, o), C = css(col), a0 = ctx.globalAlpha, al = a0 * (o.alpha ?? 1), TAU = Math.PI * 2, t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const disc = a => { if (o.top) return; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.globalAlpha = al * a; ctx.fillStyle = C; ctx.fill(); };
+  const chevs = (list, s, w) => { // [cx, cy, angle]...: 꺾쇠들을 한 경로로
+    ctx.beginPath();
+    for (let i = 0; i < list.length; i += 3) { const px = list[i], py = list[i + 1], a = list[i + 2], ca = Math.cos(a), sa = Math.sin(a); const b = s * 1.1, w = s * 0.62; ctx.moveTo(px - ca * b - sa * w, py - sa * b + ca * w); ctx.lineTo(px, py); ctx.lineTo(px - ca * b + sa * w, py - sa * b - ca * w); } // (뾰족한 화살촉: 네모 귀처럼 보이지 않게)
+    ctx.globalAlpha = al * 0.6; ctx.strokeStyle = 'rgb(16,6,4)'; ctx.lineWidth = w + 2; ctx.stroke();
+    ctx.globalAlpha = al; ctx.strokeStyle = C; ctx.lineWidth = w; ctx.stroke();
+  };
+  const kk = Math.max(0, Math.min(1, k));
+  if (o.under) { // (몸 아래: 옅은 원판만. 선과 모양은 몸 위에서 o.top으로)
+    const fa = kind === 'tower' ? (o.inside ? 0.22 : 0.1) : kind === 'counter' || kind === 'break' || kind === 'knock' || kind === 'pull' || kind === 'safe' ? 0 : 0.08 + 0.14 * kk;
+    if (fa) { ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.globalAlpha = al * fa; ctx.fillStyle = C; ctx.fill(); }
+    ctx.globalAlpha = a0;
+    return;
+  }
+  // (값싸게: 원과 눈금은 kind, 크기, 색마다 한 번 그린 비트맵 — 끊긴 원 stroke가 폰 CPU 그리기에서 비쌌다. 움직이는 꺾쇠만 매번)
+  const bake = () => { const e = ringBake(kind, R, col, !!o.strong); ctx.globalAlpha = al; ctx.drawImage(src(e), x - e.h, y - e.h, e.h * 2, e.h * 2); };
+  if (kind === 'stack') {
+    disc(0.1 + 0.1 * kk);
+    bake();
+    const l = [], ph = (t * 0.9) % 1;
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, r = R + 18 - ph * 12; l.push(x + Math.cos(a) * r, y + Math.sin(a) * r, a + Math.PI); }
+    chevs(l, 10, 3.2);
+  } else if (kind === 'spread') {
+    disc(0.08 + 0.12 * kk);
+    bake();
+    const l = [], ph = (t * 0.9) % 1;
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4, r = R + 8 + ph * 10; l.push(x + Math.cos(a) * r, y + Math.sin(a) * r, a); }
+    chevs(l, 8, 2.6);
+  } else if (kind === 'buster') {
+    disc(0.1 + 0.14 * kk);
+    bake();
+  } else if (kind === 'tower') {
+    disc(o.inside ? 0.22 : 0.1);
+    bake();
+  } else if (kind === 'counter' || kind === 'break') {
+    if (kind === 'counter') { disc(0.06); bake(); }
+    // 조준 꺾쇠 넷 (돌아간다)
+    const rot = t * (kind === 'break' ? 0.8 : 1.6);
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) { const a = rot + i * Math.PI / 2, a1 = a - 0.32, a2 = a + 0.32, r = R + 4; ctx.moveTo(x + Math.cos(a1) * r, y + Math.sin(a1) * r); ctx.arc(x, y, r, a1, a2); }
+    ctx.globalAlpha = al * 0.6; ctx.strokeStyle = 'rgb(16,6,4)'; ctx.lineWidth = 6; ctx.stroke();
+    ctx.globalAlpha = al; ctx.strokeStyle = C; ctx.lineWidth = 3.4; ctx.stroke();
+  } else if (kind === 'knock' || kind === 'pull') {
+    // 근원에서 8줄: 꺾쇠 둘씩, 흐름 방향(밀려남 밖, 당겨짐 안)으로 흘러간다
+    const r0 = o.r0 || R, len = o.len || 120, out = kind === 'knock', ph = (t * 1.2) % 1, l = [];
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a);
+      for (let j = 0; j < 2; j++) { const f = ((j + (out ? ph : 1 - ph)) / 2), r = r0 + f * len; l.push(x + ca * r, y + sa * r * 0.8, out ? Math.atan2(sa * 0.8, ca) : Math.atan2(-sa * 0.8, -ca)); }
+    }
+    chevs(l, 9, 3);
+  } else if (kind === 'safe') {
+    bake();
+  }
+  ctx.globalAlpha = a0;
+}
+const RB = 1.5; // (구운 원의 배율: 폰 Z 2~3에서 흐리지 않게, 메모리는 적게)
+/** tgMark의 멈춰 있는 선(원, 겹 원, 끊긴 원, 눈금)을 한 번 그린 비트맵. e.h: 그릴 때의 반 너비(게임 px). */
+function ringBake(kind, R, col, strong) {
+  const co = colOf(col), mm = co.m || (co.m = new Map()), Rr = Math.round(R), hk = kind + Rr + (strong ? 's' : '');
+  let e = mm.get(hk);
+  if (e) return e;
+  const key = `m|${hk}|${co.key}`;
+  e = cache.get(key);
+  if (e) { mm.set(hk, e); return e; }
+  const h = Rr + 6, c = mk(h * 2 * RB, h * 2 * RB), g = c.getContext('2d'), C = css(col), TAU = Math.PI * 2;
+  g.scale(RB, RB); g.lineCap = 'round'; g.lineJoin = 'round';
+  const x = h, y = h;
+  const ring = (r, w, dash) => {
+    g.beginPath(); g.arc(x, y, r, 0, TAU);
+    g.globalAlpha = 0.55; g.strokeStyle = 'rgb(16,6,4)'; g.lineWidth = w + 1.8; if (dash) g.setLineDash(dash); g.stroke();
+    g.globalAlpha = 0.95; g.strokeStyle = C; g.lineWidth = w; g.stroke(); if (dash) g.setLineDash([]);
+  };
+  if (kind === 'stack') { ring(Rr, 2.6); ring(Rr - 6, 1.2); }
+  else if (kind === 'spread') ring(Rr, 2.4, [10, 6]);
+  else if (kind === 'buster') {
+    ring(Rr, 3.4);
+    g.beginPath(); for (let i = 0; i < 12; i++) { const a = i * TAU / 12; g.moveTo(x + Math.cos(a) * Rr, y + Math.sin(a) * Rr); g.lineTo(x + Math.cos(a) * (Rr - 8), y + Math.sin(a) * (Rr - 8)); }
+    g.globalAlpha = 0.9; g.strokeStyle = C; g.lineWidth = 2; g.stroke();
+  } else if (kind === 'tower') { ring(Rr, 2.6); ring(Rr * 0.55, 1.4, [4, 5]); }
+  else if (kind === 'counter') ring(Rr, strong ? 3.2 : 2);
+  else ring(Rr, 2.4);
+  e = done(key, c);
+  e.h = h;
+  mm.set(hk, e);
+  return e;
+}
+/** 안전 지대 네모 (x0, y0)–(x1, y1) px: 네 귀의 꺾쇠 (안쪽을 감싸 쥔다). */
+export function tgSafeBox(ctx, x0, y0, x1, y1, o = {}) {
+  const C = css(kcol('safe', o)), a0 = ctx.globalAlpha, s = Math.min(18, (x1 - x0) / 3);
+  ctx.beginPath();
+  for (const [x, y, dx, dy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) { ctx.moveTo(x + dx * s, y + dy * 3); ctx.lineTo(x + dx * 3, y + dy * 3); ctx.lineTo(x + dx * 3, y + dy * s); }
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.globalAlpha = a0 * 0.6; ctx.strokeStyle = 'rgb(16,6,4)'; ctx.lineWidth = 7; ctx.stroke();
+  ctx.globalAlpha = a0 * (o.alpha ?? 1); ctx.strokeStyle = C; ctx.lineWidth = 4; ctx.stroke();
+  ctx.globalAlpha = a0;
+}
+/** 줄 연결 (x0, y0)–(x1, y1): 사슬 고리처럼 끊긴 굵은 선이 흐른다. o: { col, ok (끊기는 중: 금빛, 가늘게), alpha } */
+export function tgChain(ctx, x0, y0, x1, y1, o = {}) {
+  const C = css(o.ok ? TG_KIND.stack.col : kcol('tether', o)), a0 = ctx.globalAlpha, t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+  ctx.lineCap = 'round';
+  ctx.globalAlpha = a0 * 0.6; ctx.strokeStyle = 'rgb(16,6,4)'; ctx.lineWidth = o.ok ? 4 : 7; ctx.stroke();
+  ctx.setLineDash([10, 7]); ctx.lineDashOffset = -t * 40;
+  ctx.globalAlpha = a0 * (o.alpha ?? 1); ctx.strokeStyle = C; ctx.lineWidth = o.ok ? 2 : 4; ctx.stroke();
+  ctx.setLineDash([]); ctx.lineDashOffset = 0;
+  ctx.globalAlpha = a0;
+}
+/** 남는 장판의 빗금 (한 번 만든 무늬): tgTiles의 o.hatch. */
+let hatchPat = null, hatchFor = null;
+function hatchOf(ctx, col) {
+  if (hatchPat && hatchFor === col) return hatchPat;
+  const n = 16, c = mk(n, n), g = c.getContext('2d');
+  g.strokeStyle = rgba(col, 1); g.lineWidth = 3;
+  g.beginPath(); g.moveTo(-4, n + 4); g.lineTo(n + 4, -4); g.moveTo(-4, 4); g.lineTo(4, -4); g.moveTo(n - 4, n + 4); g.lineTo(n + 4, n - 4); g.stroke();
+  hatchPat = ctx.createPattern(c, 'repeat'); hatchFor = col;
+  return hatchPat;
+}
+/** 남는 장판(웅덩이, 허공): 옅은 바닥 위 빗금. 묶음(tgBatch)과 상관없이 바로 그린다. */
+export function tgHatch(ctx, tiles, o = {}) {
+  const v = o.view, C = colK(o.kind || 'danger', 'danger'), a0 = ctx.globalAlpha;
+  ctx.beginPath();
+  let n = 0;
+  for (const q of tiles) if (!v || !(q[0] < v[0] || q[0] > v[2] || q[1] < v[1] || q[1] > v[3])) { ctx.rect(q[0] * TILE, q[1] * TILE, TILE, TILE); n++; }
+  if (!n) return;
+  ctx.globalAlpha = a0 * 0.14 * (o.alpha ?? 1); ctx.fillStyle = css(C.gage); ctx.fill();
+  ctx.globalAlpha = a0 * 0.42 * (o.alpha ?? 1); ctx.fillStyle = hatchOf(ctx, C.edge); ctx.fill();
+  ctx.globalAlpha = a0;
+}
