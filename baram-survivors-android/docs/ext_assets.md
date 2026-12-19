@@ -42,6 +42,8 @@ GEAR_DIR/ext_cc0/<팩>/ 에 둔다. 출처 페이지의 라이선스 문구를 �
 | more/kenney-particle (trace_07, light_01) | Particle Pack, Kenney | https://opengameart.org/content/particle-pack-80-sprites (팩 안 License.txt: CC0) | 졸트라크 흰 빛줄기(눕혀 늘임), 프리렌 발밑 흰 푸른 마법진(돌림) |
 | more/kenney-particle (magic_03, star_06·07·08, scratch_01, twirl_01·02, circle_05, flame_01~06) | Particle Pack, Kenney | 위와 같음 (CC0) | 아카자 파괴살 나침(눈꽃 나침반)·주먹 자국, 시노부 독침, 조로 삼도류 세 줄, 리바이 회전, 이타치 만화경 사륜안(붉은 눈동자에 소용돌이 셋을 곡옥처럼), 아마테라스 검은 불꽃(검게 칠하고 검붉은 테) |
 | more/pvfx-reticle (telegraphs/lock-on-reticle) | PVFX Foundry 1.3.0, nerijs (https://nerijs.itch.io, 팩 안 LICENSE.txt: CC0 1.0) | itch.io nerijs PVFX Foundry | 나나미 칠 대 삼: 몸의 칠 대 삼 자리를 겨누는 금빛 조준선 (cs_reticle, 금빛으로 칠하고 도트 두 배). 2026-12-11 사용자 "금빛 균열이랑 조준선 합치면" — 균열은 xe_crack |
+| holy/holy-sword-fall, holy/sanctuary, holy/holy-nova, status/power-up-aura → fz_cheongang, fz_cheongblade(떨어지는 칼 한 칸, 도트 세 배), fz_jungring, fz_jungnova, fz_jungaura | PVFX Foundry 1.3.0, nerijs (팩 안 LICENSE.txt: CC0 1.0) | https://nerijs.itch.io/pvfx-foundry | 정파 진영 무공 (web/js/faction.js): 떨어지는 금빛 천강검, 발밑 정기진, 금빛 기의 고리, 정기 충만의 기. tools/faction_fx.py 가 lit/grid 시트를 잘라 도트 두 배로 (2026-12-19) |
+| shadow/blood-nova, shadow/blood-slash, status/berserk, shadow/crimson-mist → fz_hyeolpok, fz_saslash, fz_saaura, fz_crimson | 같음 (CC0 1.0) | 같음 | 사파 진영 무공: 혈폭, 혈흔 베기, 붉은 마기, 핏빛 안개. 갈색 땅에 묻히지 않게 빛만 1.6~1.9배 (tools/faction_fx.py) |
 | ext_anime/kny/Tanjiro_using_Tenth_Form.gif (216~236번 칸) | 귀멸의 칼날 애니 10형 생생유전 장면 (원작사 허락: 개인 로컬 게임, 사용자 전언 2026-12-11; **git 밖, 로컬 빌드에만**) | https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/5/5f/Tanjiro_using_Tenth_Form.gif | 탄지로 생생유전: 사람 손이 안 찍힌 휘감는 물줄기 → 용 머리 (cs_seisei, 밝기로 바탕 빼고 채도·알파 올림) |
 | more/explosion-effects-and-more (Effect95, Explosion03) | Explosion effects and more, Soluna Software (CC0로 받음) | https://opengameart.org/content/explosion-effects-and-more | 익스플로전 붉은 마법진과 큰 불덩이; 붉은 마법진 고리(cs_circle_r, Effect95)는 2026-12-14부터 요리이치 해의 호흡 오라(발밑에서 퍼지는 붉은 해무리, 금빛 쪽으로 조금 물들임, 렌고쿠의 불꽃 혀 g_china와 나눠 쓰지 않게) |
 | (연 자체) o_r_swaefly | 연 도적 묵마수리검'쇄 | 원작 | 풍마수리검이 날아갔다 돌아옴 |
@@ -138,6 +140,10 @@ sd_ougi_jung_sword_b/_f, sd_ougi_sa_sword, sd_ougi_jung_magic, sd_ougi_sa_magic,
 | ext_fanfare2 | 같은 파일 20.5~25초 | 같음 | 같음 | 같음 | 준우승, 4강 시상, 레이드 클리어 |
 | ext_gong | gong_01.ogg | 100 CC0 SFX, rubberduck | https://opengameart.org/content/100-cc0-sfx | CC0 | 시상 끝, 승급 알림 |
 | ext_bell | bell_03.ogg | 같음 | 같음 | CC0 | 칭호 획득, 명예 등급 상승 |
+| ext_fz_jung | bell_02.ogg(0.78배 느리게) + metal_04.ogg | 100 CC0 SFX, rubberduck | https://opengameart.org/content/100-cc0-sfx | CC0 | 정파 진영 기술의 정기진 (ffmpeg로 섞음, 2026-12-19) |
+| ext_fz_cheongang | gong_02.ogg + slam_02.ogg + bell_01.ogg 꼬리 | 같음 | 같음 | CC0 | 천강검이 땅에 박힐 때 |
+| ext_fz_sa | metal_02.ogg + splash_02.ogg | 같음 | 같음 | CC0 | 사파 진영 기술의 마기 |
+| ext_fz_hyeolpok | splash_01.ogg + slam_03.ogg + weird_05.ogg | 같음 | 같음 | CC0 | 혈폭 |
 
 ## 무사·격투가 타격음 (2026-12-19, 직업 매력 개편; 원본 $S/classes/melee/dl, ffmpeg로 앞 무음을 자르고 끝을 흐리게, 소리 크기 맞춤 → assets/audio/sfx/ext_l_*, ext_mk_*.ogg, 표 web/js/melee.js)
 

@@ -30,6 +30,7 @@ import { initHunt } from './hunt.js';
 import { SKILL_WORTH } from './worth.js'; // 기술 값 (실측: tools/skill_worth.py)
 import { bossLine, bossWord, killTitle, killSay } from './bosslines.js'; // 보스 알림 문구: 유형별 각성, 광폭, 처치 (2026-12-15)
 import { initRaidMech } from './raidmech.js'; // 레이드 기믹 (2026-12-05): FF식 보스 타임라인
+import { facInit, facCast, facHit } from './faction.js'; // 정사 진영 무공의 연출과 수법 (2026-12-19): 정파 정기와 천강검, 사파 혈흔과 혈폭
 import { initBossBlade } from './bossblade.js'; // 보스 무기 (2026-12-19): 상위 레이드 보스가 제 무기로 싸우는 모습
 import { tgInit, tgReady, tgTiles, tgEdges, tgEdgesOf, tgOrder, tgBatch, tgFlush } from './telegraph.js'; // 보스 장판 (2026-12-06): 연 Warning 번들의 그림
 import { applySetForms, castingOf, castFrame } from './setform.js'; // 세트옷 몬스터 (2026-12-05): 스타일룸 변신 모습의 보스
@@ -870,6 +871,7 @@ async function boot() {
   await Promise.all(['12px G11', 'bold 12px G11', '10px G9', '8px G7'].map(f => document.fonts.load(f).catch(() => {})));
   audio = new Audio(M.audio);
   audio.variants = YEON_VARIANTS; // (several takes of one sound: one picked each time)
+  facInit(facApi()); // 정사 진영 무공 (faction.js): 그 그림과 소리를 적고, 쓸 도구를 넘긴다
   window.__audio = () => audio; // test: the mix (audio.log)
   applySounds();
   audio.setBgm(settings.bgm);
@@ -12875,6 +12877,7 @@ function hurtEnemy(e, dmg, push = null) {
   if (lucky && own && !G.procHitting && e.hp <= 0) traitCritKill(); // 급소 (도적)
   if (own) p9Hit(e, dmg, lucky); // 9차 패시브 (data.js PASSIVE9)
   if (own && G.side && !G.procHitting && sideMajor(G.blowSrc)) sideRider(e, dmg0); // 정파 정공 여파, 사파 혈흔
+  if (own && !G.procHitting && G.blowSrc && SKILLS[G.blowSrc] && !(G.war && G.war.duel)) facHit(e, G.blowSrc, dmg); // 진영 기술의 한 방: 정파는 정기에, 사파는 혈흔에 쌓임 (faction.js)
   if (G.hunt) Hunt.hurt(e, dmg); // 사냥 기믹: 그로기, the boss's measure
   if (e.groggyT > G.t && e.groggyShown !== e.groggyT) { e.groggyShown = e.groggyT; hitStop(0.08, 'groggy'); } // 그로기의 순간
   // 흡혈 (an armour's line): a share of the hero's own blows back, at most vampCap a second (update).
@@ -12898,7 +12901,8 @@ function hurtEnemy(e, dmg, push = null) {
   // deep in a streak); a companion's or a 격's blow on a plain one shows nothing; an elite's ordinary blow shows small, at most
   // one number every CLEAR_NUM.gap s for each (what landed meanwhile added in); a 치명타 or a heavy blow large, in short units.
   const heavy0 = dmg >= e.maxHp * 0.35;
-  if (tidyNums()) tidyHit(e, dmg, crit, G.allyHitting || G.procHitting, e.y - e.m.h * e.scale - 8);
+  if (G.bigNumT > G.t && !G.allyHitting) { if (settings.numbers) bigNumber(dmg); } // (큰 한 방의 순간: 숫자 하나로, bigMoment)
+  else if (tidyNums()) tidyHit(e, dmg, crit, G.allyHitting || G.procHitting, e.y - e.m.h * e.scale - 8);
   else if (clearNums() && !crit && !heavy0 && (!e.kind || G.allyHitting || G.procHitting)) {
     if (settings.numbers && !e.kind && !G.allyHitting) sumNumber(dmg);
   } else if ((clearNums() || bossMerge(e)) && !crit && !heavy0 && settings.numbers && G.t - (e.numShownT ?? -9) < (bossMerge(e) ? 0.35 : CLEAR_NUM.gap)) {
@@ -13245,6 +13249,24 @@ function tidyHit(e, dmg, crit, ally, y) {
     color: crit ? '#ff3a2a' : '#d8d8d8' };
   e.tidyTx = t;
   G.texts.push(t);
+}
+/** 큰 한 방의 숫자 (faction.js 천강검): dur 초 동안 영웅의 피해를 (x, y) 의 큰 금빛 숫자 하나로 모으고, 화면의 작은 숫자는 서둘러 지운다.
+ *  (2026-12-19 "피해 숫자가 겹쳐 난잡": 거검이 박히는 순간 다섯 칸 안의 숫자가 한꺼번에 떠 칼을 덮었다) 보이는 숫자 = 실제로 넣은 피해의 합 */
+function bigMoment(x, y, dur) {
+  G.bigNumT = G.t + dur;
+  G.bigText = null;
+  G.bigXY = [x, y];
+  for (const t of G.texts) if (t.num && !t.sum && !t.crit && !t.heal && !t.mana) t.t = Math.max(t.t, 0.8);
+}
+function bigNumber(dmg) {
+  let s = G.bigText;
+  if (!s || !G.texts.includes(s)) {
+    s = G.bigText = { x: G.bigXY[0], y: G.bigXY[1], text: '', t: 0, num: true, sum: true, heavy: true, v: 0, crit: false, color: '#ffd040' };
+    G.texts.push(s);
+  }
+  s.v += dmg;
+  s.text = clearNums() ? shortNum(s.v) : hitNum(s.v);
+  if (s.t > 0.2) s.t = 0.2;
 }
 function sumNumber(dmg) {
   const p = G.player, f = feel();
@@ -15177,17 +15199,55 @@ function cast(skill, st) {
   const n0 = G.fxs.length;
   try { return inCastFx(() => castNow(skill, st)); } finally { G.castId = c0; if (SKILLS[skill.id] && SKILLS[skill.id].lay) deriveLay(SKILLS[skill.id].lay, n0); }
 }
+/** faction.js 가 쓰는 도구 (정사 진영 무공). 그림은 모두 보이는 범위 = 맞는 범위로 놓는다. */
+function facApi() {
+  const last = () => G.fxs[G.fxs.length - 1];
+  return {
+    M, SKILLS, TILE, G: () => G, SH: () => SH, audio: () => audio, calm: () => !!settings.calmFx,
+    later, floatText, heroHeight, healK, around, quake, hitStop: s => hitStop(s, 'fac'), status: applyStatus, budget: fxBudget,
+    hurt: (e, d) => hurtEnemy(e, d), warm: ids => { fxWarm(ids).catch(() => {}); },
+    proc: fn => { const p0 = G.procHitting; G.procHitting = true; try { fn(); } finally { G.procHitting = p0; } },
+    densest: (r, rr) => tkDensest(r, rr), nearest: r => nearestEnemies(1, r)[0],
+    // 영웅 발밑에 눕힌 그림 (몸 아래에 그림, 몸을 따라감): tiles 칸 너비
+    floorAt: (id, b, tiles, alpha) => { if (!M.fx[id]) return; const n = G.fxs.length; fxAt(fxTiles(id, tiles, 'fz'), 0, -4, { follow: true, alpha }); if (G.fxs.length > n) last().floor = true; },
+    // 영웅 몸에 도는 그림 (tiles 칸, life 초)
+    heroLoop: (id, tiles, life, alpha) => (M.fx[id] ? tkLoopAt(fxTiles(id, tiles, 'fza'), 0, -26, life, { follow: true, alpha }) : null),
+    // 하늘에서 떨어지는 그림: 너비 w칸, 발(아래 끝)을 그 칸에. 그 그림이 보이는 초
+    fallAt: (id, tx, ty, w) => { if (!M.fx[id]) return 0; const k = fxIn(id, w, 99, 'fzf'); const [, , , h] = fxMid(k); return fxAt(k, tx * TILE + TILE / 2, ty * TILE + TILE - 8 - h / 2, {}); },
+    squareAt: (id, tx, ty, w) => (M.fx[id] ? fxAtTile(fxSquare(id, w, 'fzq'), tx, ty, {}) : 0),
+    onBody: (id, e, tiles, flip) => (M.fx[id] ? fxOn(fxTiles(id, tiles, 'fzb'), e, { area: true, flip }) : 0),
+    // 하늘에서 내리꽂히는 칼 한 장 (발끝이 그 칸 바닥에): 높이 hTiles 칸으로 그려 drop 초에 떨어지고, 박힌 채 life 초. 더하기 빛 한 겹과 잔상 둘
+    blade: (id, glow, tx, ty, hTiles, drop, life) => {
+      const d = M.fx[id];
+      if (!d) return;
+      const x = tx * TILE + TILE / 2, y = ty * TILE + TILE - 8, k = (hTiles * TILE) / d.h, fall = TILE * 7;
+      const one = (fid, o) => G.fxs.push({ id: fid, x, y: y - fall, t: 0, life, scale: k, rot: 0, anchor: 'bottom', alpha: 1, must: true, top: true, mv: [0, fall, drop], fadeOut: 0.3, ...o });
+      for (const [lag, a] of [[0.05, 0.3], [0.025, 0.5]]) one(id, { t: -lag, life: drop + lag, alpha: a, fadeOut: 0 }); // (잔상: 늦게 떨어지는 옅은 칼)
+      if (M.fx[glow]) one(glow, { scale: k * 1.18, alpha: 0.55 });
+      one(id, {});
+    },
+    // 진영의 시전 자세: 정파는 몸을 당겼다 단숨에 내지르는 찌르기(무겁게), 사파는 잔상을 끌며 파고드는 돌진
+    pose: (kind, e, k = 1) => {
+      const p = G.player;
+      let dx = e ? e.x - p.x : (p.head ? p.head[0] : 1), dy = e ? e.y - p.y : (p.head ? p.head[1] : 0);
+      const l = Math.hypot(dx, dy) || 1;
+      dx /= l; dy /= l;
+      p.lungeAt = G.t; p.ldx = dx; p.ldy = dy;
+      if (kind === 'jung') { p.thrustAt = G.t; p.lungeK = 1.9 * k; return; }
+      p.thrustAt = undefined; p.lungeK = 2.4 * k;
+      G.ghosts = (G.ghosts || []).filter(g => G.t - g.t < 0.3);
+      for (let i = 0; i < 3; i++) G.ghosts.push({ x: p.x - dx * TILE * 0.4 * (i + 1), y: p.y - dy * TILE * 0.3 * (i + 1), t: G.t - i * 0.03 });
+    },
+    // 큰 한 방의 순간: 그동안 화면의 작은 숫자는 빨리 지우고, 이 dur 초 동안 영웅이 넣는 피해는 그 자리의 큰 숫자 하나로 모은다
+    bigMoment: (x, y, dur) => bigMoment(x, y, dur),
+  };
+}
 /** 파생 기술의 그림 배치 (data.js d.lay): 바탕 기술의 연 그림을 그대로 쓰되, 시전 때 놓인 그림 둘까지를 진영의 수법대로 한 번 더 놓는다.
  *  펼침과 여운은 맞는 범위 안에서 넓게, 엇베기와 연격은 한 자리에 거듭 (보이는 것 = 맞는 것: 자리는 그대로, 돌리고 뒤집고 겹칠 뿐). */
 function deriveLay(lay, n0) {
   if (SH || G.fxs.length > 180 || (settings.calmFx && G.fxs.length > 90)) return;
   const made = G.fxs.slice(n0).filter(f => !f.mv && !f.big && !f.follow).slice(0, 2);
-  // 진영의 표: 정파는 발밑에 금빛 고리, 사파는 체력을 치르는 핏기둥 (외부 그림 xt_goldring, rx_bloodbeam), 0.8초에 한 번
-  if (made.length && !(G.layT > G.t)) {
-    G.layT = G.t + 0.8;
-    const jung = lay.includes('fan') || lay.includes('echo'), id = jung ? 'xt_goldring' : 'rx_bloodbeam';
-    if (M.fx[id]) fxOnBody(id, G.player, jung ? 4 : 0, { scale: jung ? 0.55 : 0.55, alpha: 0.85, anchor: jung ? undefined : 'bottom' });
-  }
+  // (진영의 표: 발밑의 작은 금빛 고리, 핏기둥은 2026-12-19 faction.js facCast 의 정기진과 마기로 바뀜. 사용자 "초라해 보이고")
   const put = (f, o) => G.fxs.push({ ...f, uid: ++fxUid, ...o });
   for (const f of made) {
     const a = f.alpha || 1;
@@ -16085,6 +16145,7 @@ function castNow(skill, st) {
   if (used) battleInfo('cast', null, () => `[${skillName(skill.id, skill.lv)}]을(를) 외웠습니다.`);
   if ((used || def.kind === 'heal') && window.__castLog) window.__castLog.push([skill.id, def.kind, +G.t.toFixed(2), Math.min(99, ...G.enemies.filter(e => e.hp > 0 && !e.ally && !(e.war && e.team === SIDE)).map(e => tdist(e, p)))]); // test: casts with no foe about
   if (used && (def.dmg || def.kind === 'nova')) G.lastHit = G.t;
+  if (used && !SH && !(G.war && G.war.duel)) facCast(skill.id, def, st); // 정사 진영 무공 (faction.js): 정파 정기진과 천강검, 사파 마기
   if (used && def.derive === 'sa' && !SH) p.hp = Math.max(1, p.hp - p.maxHp * DERIVE_K.sa.hpCost * Math.min(1, (st.cd || 3) / 3)); // 사파 파생 (2차 점검: 짧은 쿨 기술이 초당 3.5%씩 깎였다, 쿨에 비례): 피로 값을 치른다
   // 정사의 결 (data.js SIDE_STYLE): 정파 수호기는 시전 뒤 몸을 지키고(받는 피해 반, 몸에 백호 방패), 사파 광폭기는 몸이 달아 기술이 빨리 돈다.
   // (대회 1:1은 맞춰 둔 그대로: 더하지 않음)
@@ -31472,7 +31533,7 @@ function addFx(id, x, y, o = {}) {
   // second pictures kept the base's blue or white: every picture its blows put down, at the cast or later (G.castId: later keeps it),
   // takes the side's colour)
   const cd = G.castId && SKILLS[G.castId];
-  if (cd && cd.derive && cd.tint && !o.tint && !M.fx[id].tint && !/^(xt_|rx_|cs_|ca_|sx_blood|k_rp_deadly|k_a_bloodsuck|g_nura)/.test(id)) o = { ...o, tint: cd.tint };
+  if (cd && cd.derive && cd.tint && !o.tint && !M.fx[id].tint && !/^(fz_|xt_|rx_|cs_|ca_|sx_blood|k_rp_deadly|k_a_bloodsuck|g_nura)/.test(id)) o = { ...o, tint: cd.tint };
   if (o.tint || M.fx[id].tint) tintAhead(id, o.tint || M.fx[id].tint); // (its tint begun now, ahead of its first draw: tintedFx)
   // a picture that strikes nothing, on a body (o.self: a 기원, a buff, a shield on the hero, a companion, a raid or war
   // fighter): no larger than the body and a little round it (selfCapK)
