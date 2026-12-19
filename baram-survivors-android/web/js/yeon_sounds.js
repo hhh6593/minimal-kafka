@@ -72,7 +72,7 @@ export const YEON_SOUNDS = {
  "skill_p_seongi": "SFX_Shaman_5th_3",
  "skill_a_cheong": "SFX_Archer_WindArrow_Base",
  "skill_a_cloud": "SFX_Archer_WeeBo",
- "skill_a_rapid": "SFX_Archer_Attack_Bow_1_1",
+ "skill_a_rapid": "ext_bow_b",
  "skill_a_rod": "SFX_Archer_ThunderCharge",
  "skill_a_tuhyeol4": "SFX_Archer_BloodStrikeR5_Hit",
  "skill_a_unhwa": "SFX_Archer_RainArrow",
@@ -329,8 +329,8 @@ export const YEON_SOUNDS = {
  "skill_p_flash": "fx_skill_420101",
  "skill_p_warmth": "fx_skill_heal_10",
  "skill_p_taiji": "SFX_Shaman_4th_03_1",
- "skill_a_shot": "SFX_Archer_Attack_Bow_1_1",
- "skill_a_aim": "SFX_Archer_Attack_Bow_3_1",
+ "skill_a_shot": "ext_bow_a",
+ "skill_a_aim": "SFX_Archer_Attack_Bow_3_1@0.9",
  "skill_a_firewall": "SFX_Archer_FireWall_1",
  "skill_a_flame": "SFX_Archer_FlameArrow",
  "skill_a_spiral": "SFX_Archer_WindArrow_Base",
@@ -711,6 +711,7 @@ const TAKES = [
  ["SFX_Common_Explosion_1", "SFX_Common_Explosion_2"],
  ["SFX_Common_Fire_Whoosh_1", "SFX_Common_Fire_Whoosh_2", "SFX_Common_Fire_Whoosh_3"],
  ["SFX_Dokkaebi_WispGet_1", "SFX_Dokkaebi_WispGet_2"],
+ ["ext_bow_a", "ext_bow_b"], // 궁사 시위 소리 두 가지 (2026-12-19)
 ];
 export const YEON_VARIANTS = Object.fromEntries(TAKES.flatMap(t => t.map(k => [k, t])));
 
@@ -725,12 +726,15 @@ export const YEON_TICKS = {
   rogue: ["SFX_Thief_5th_3_1", "fx_skill_210101"],
   mage: ["SFX_Magician_5th_3", "SFX_Archer_FlameArrow"],
   poet: ["fx_skill_420101", "SFX_Shaman_4th_03_2"],
-  archer: ["SFX_Archer_BloodStrikeR5_Hit", "SFX_Archer_BreakAir"],
+  // (궁사 2026-12-19: 피 터지는 소리 대신 화살이 박히는 짧고 단단한 소리, ext_arrow_hit 세 높이)
+  archer: ["ext_arrow_hit", "ext_arrow_hit@1.12", "ext_arrow_hit@0.9"],
   lancer: ["SFX_Lancer_T_06", "SFX_Lancer_T_01"],
   monk: ["fx_skill_deathfist", "fx_skill_deathfist@1.14", "fx_skill_deathfist@0.9"],
   magus: ["SFX_Warlock_Decay", "SFX_Warlock_OrbIce"],
-  celestial: ["SFX_Celestial_LossFormer", "SFX_Celestial_4th_DragonClaw_Alt"],
-  dokkaebi: ["SFX_Dokkaebi_5th_Weight_Attack", "SFX_Dokkaebi_4th_Supernatural_Cast"],
+  // (천인 2026-12-19: 필살기 전의상실의 소리를 타격마다 쓰던 것을 염화의 터짐과 용조수의 할큄으로)
+  celestial: ["SFX_Celestial_Boom@1.12", "SFX_Celestial_4th_DragonClaw_Alt"],
+  // (도깨비 2026-12-19: 나무 방망이가 둔탁하게 부딪는 소리를 섞어)
+  dokkaebi: ["ext_club_hit", "SFX_Dokkaebi_5th_Weight_Attack", "ext_club_hit@0.86"],
   reaper: ["SFX_Reaper_Redemption_Hit", "SFX_Reaper_Redemption_Hit@1.12"]
  },
  skill: {

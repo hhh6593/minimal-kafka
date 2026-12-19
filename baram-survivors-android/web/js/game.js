@@ -65,6 +65,7 @@ import {
 } from './avatar.js';
 import { initCrispImg } from './crispimg.js'; // 화질 4차: 창과 메뉴의 <img> 점 그림을 화면 px에 고르게
 import { GLR } from './glrender.js'; // 그리기 방식 WebGL
+import { rangedFx, ARROW_SP, BOW_SND } from './ranged.js'; // 궁사·천인·도깨비 손질 (2026-12-19): 화살, 하늘 불, 방망이
 
 const $ = s => document.querySelector(s);
 /** The same, kept: for what is looked up every frame (drawSkillBar). An element taken out of the page is looked up again. */
@@ -993,6 +994,7 @@ async function boot() {
   }
   // 보스 그림 (raidmech.js BOSS_PICS): 직업 기술에 없는 연 그림을 보스 빛깔로 물들인 둘째 이름
   RaidMech.bossPics(M.fx);
+  rangedFx(M); // (궁사의 강철 화살 그림: ranged.js)
   // Each 5차+ spell's effect in its own colour and size: a second name for the same picture.
   for (const [id, def] of Object.entries(SKILLS)) {
     if (def.tint && M.fx[def.fx]) M.fx['s_' + id] = { ...M.fx[def.fx], src: def.fx, tint: def.tint, k: def.fxk };
@@ -13030,7 +13032,9 @@ const MELEE_LOOK = {
   rogue: { slash: 'h_ml_cross', ss: 0.42, hit: 'h_ml_spark', hs: 0.8 },
   lancer: { slash: 'h_ml_thrust', ss: 0.7, hit: 'h_ml_spark', hs: 0.8, turn: true },
   monk: { slash: 'h_ml_punch', ss: 0.6, hit: 'h_ml_upper', hs: 0.75 },
-  dokkaebi: { slash: 'h_ml_burst', ss: 0.42, hit: 'h_ml_spark', hs: 0.8 },
+  // (도깨비 2026-12-19: 전사의 금빛 폭발, 도적의 푸른 불꽃을 빌려 쓰던 것을 제 것으로 — 방망이를 휘두른 불 자국(금은보화로구나의 휘두름)과
+  //  맞은 자리에 튀는 푸른 도깨비불(도깨비불'염류의 첫 칸들))
+  dokkaebi: { slash: 'k_u_dk_gold', ss: 0.5, hit: 'k_dk_wisp', hs: 0.5, turn: true },
   reaper: { slash: 'h_ml_wind', ss: 0.3, hit: 'h_ml_slash', hs: 0.6, turn: true },
 };
 
@@ -15015,7 +15019,7 @@ function skillSheets(id, lv, cls) {
   if (id === 'x_cheonroe') return [...new Set(cheonroeSheets(cls || (G && G.cls ? G.cls.id : T && T.cls ? T.cls.id : '')).filter(f => M.fx[f]))];
   const base = mugongFx(id, cls) || (d.yeon ? d.fx : d.modern && M.fx[d.modern] ? d.modern : d.promo === 4 && M.fx['new_' + id] ? 'new_' + id
     : d.fxs ? d.fxs[Math.min(lv || 1, d.fxs.length) - 1] : M.fx['s_' + id] ? 's_' + id : d.fx);
-  const ids = [base, d.fx, d.fx2, d.fx3, ...(d.fxMore || []), d.fxCast, d.fxShot, typeof d.shot === 'string' ? d.shot : null, d.fxHit, d.fxAfter, d.landFire, ...(d.serpent ? [SERPENT.dot] : []), 'k_' + id, 'k_x_' + id + '_cast', 'k_x_' + id + '_hit', 'k_x_' + id + '_shot'];
+  const ids = [base, d.fx, d.fx2, d.fx3, ...(d.fxMore || []), d.fxCast, d.fxShot, d.aimShot, d.dropArrow, d.skyPic, typeof d.shot === 'string' ? d.shot : null, d.fxHit, d.fxAfter, d.landFire, ...(d.serpent ? [SERPENT.dot] : []), 'k_' + id, 'k_x_' + id + '_cast', 'k_x_' + id + '_hit', 'k_x_' + id + '_shot'];
   return [...new Set(ids.filter(f => f && M.fx[f]))];
 }
 /** A fighter's plain blow seen as the hero's own is (plainAttack): a close-in class's slash on the struck, a far one's
@@ -15074,6 +15078,7 @@ function castNow(skill, st) {
   // (진영 빛 2026-12-18: 파생과 절기는 그림마다 다른 빛일 수 있다 (data.js SIDE_STYLE tint, tints). 처음 쓸 때 그 기술의 그림을 모두 제 빛으로
   //  일꾼에서 미리 물들여 둔다: 타격, 여파 그림이 처음 나올 때 물들이기를 기다리지 않게)
   if (skill.id === 'x_cheonroe' && !SH) cheonroeTint(G.cls.id);
+  if (!SH && (def.fxShot || def.aimShot || def.dropArrow)) for (const f of [def.fxShot, def.aimShot, def.dropArrow]) if (f && M.fx[f] && M.fx[f].tint) tintAhead(f, M.fx[f].tint); // (궁사의 강철 화살: ranged.js)
   if (def.derive && !SH && !(G.tintWarm || (G.tintWarm = new Set())).has(skill.id)) {
     G.tintWarm.add(skill.id);
     for (const f of skillSheets(skill.id, skill.lv)) { const t = M.fx[f].tint || (!/^(xt_|rx_|cs_|ca_|sx_blood|k_rp_deadly|k_a_bloodsuck|g_nura)/.test(f) && def.tint); if (t) tintAhead(f, t); } // (addFx 와 같은 물들이기)
@@ -15140,6 +15145,8 @@ function castNow(skill, st) {
     // many tiles long, its own length, not the 1.4 of a shot)
     if (def.shotTiles) addFx(fxTiles(shotPic, def.shotTiles, 'sh'), q.x, q.y, { mv: [dx, dy, fl], rot, area: true, cap: def.shotTiles, path });
     else addFx(shotPic, q.x, q.y, { mv: [dx, dy, fl], rot, scale: 1.3, cap: ONE_TILES, path });
+    // (def.shotLife, ranged.js: 화살 한 칸 그림이 0.08초에 사라지던 것, 하늘 불기둥이 닿은 뒤 3초 서 있던 것 — 날아가는 동안만, 닿으면 사라진다)
+    if (def.shotLife) { const sf = G.fxs[G.fxs.length - 1]; if (sf && sf.mv) { sf.life = fl + 0.03; sf.loop = sf.loop || fxLife(shotPic) < fl; } }
     if (pj && pj.trail) projTrail(def, pj.trail, projTiles(q, end, fl), st.dmg, smite);
     if (!to) return fl;
     // what stands on its way to the far end struck as it passes (pierce: that share of the blow), the one aimed at as before
@@ -15380,7 +15387,8 @@ function castNow(skill, st) {
           const q = G.player, dx = e.x - q.x, dy = e.y - 20 - (q.y - 26), L = hypot(dx, dy) || 1, R = st.range * TILE;
           return { x: q.x + dx / L * R, y: q.y - 26 + dy / L * R };
         })() : null;
-        later(shoot(e, null, far), () => land(e));
+        // (def.skyPic, ranged.js: 천인 염화 — 하늘의 불기둥이 그 몸에 먼저 내리꽂히고, 땅을 치는 때에 터진다)
+        later(def.skyPic && !SH && M.fx[def.skyPic] ? (fxOnArea(fxFitFall(def.skyPic, ONE_TILES * 1.1, 'sky'), e), def.skyAt || 0.15) : shoot(e, null, far), () => land(e));
       }));
       break;
     }
@@ -16397,6 +16405,27 @@ function fxUnion(id) {
   }
   fxUnions.set(id, u);
   return u;
+}
+/** 궁사의 화살 (ranged.js): 영웅에게서 e까지 고른 빠르기로 날아가 닿으면 사라지는 화살 하나, 그 시위 소리. 날아가는 시간을 준다. */
+function flyArrow(pic, e, i = 0, snd = null) {
+  const p = G.player, q = { x: p.x + rand(-4, 4), y: p.y - 26 + rand(-3, 3) }, dx = e.x - q.x, dy = e.y - 20 - q.y;
+  const fl = Math.max(0.05, hypot(dx, dy) / TILE / ARROW_SP);
+  addFx(pic, q.x, q.y, { mv: [dx, dy, fl], rot: Math.atan2(dy, dx), area: true, cap: 1.8, path: { k: 'line', h: 0, n: 1, spinV: 0, turn: false } });
+  const f = G.fxs[G.fxs.length - 1];
+  if (f && f.mv) { f.life = fl + 0.02; f.loop = true; }
+  if (snd && !(G.bowAt > G.t - BOW_SND.gap)) { G.bowAt = G.t; audio.play(snd, 'spell'); }
+  return fl;
+}
+/** 화살비 (ranged.js dropArrow): 화살 셋이 하늘에서 (tx, ty) 칸으로 비스듬히 내리꽂혀 `at`초에 닿는다. */
+function rainArrows(id, tx, ty, at) {
+  if (!fxBudget('rainArrow', 18)) return;
+  const pic = fxTiles(id, 1.1, 'ra'), H = TILE * 3.2;
+  for (let k = 0; k < 3; k++) {
+    const x = tx * TILE + TILE / 2 + rand(-10, 10), y = ty * TILE + TILE - 14 + rand(-6, 6), sx = rand(-0.35, 0.35) * H, dl = Math.max(0, at - 0.12 - k * 0.03);
+    addFx(pic, x - sx, y - H, { delay: dl, mv: [sx, H, 0.12], rot: Math.atan2(H, sx), area: true, cap: 1.4, path: { k: 'line', h: 0, n: 1, spinV: 0, turn: false } });
+    const f = G.fxs[G.fxs.length - 1];
+    if (f && f.mv) { f.life = 0.13; f.loop = true; }
+  }
 }
 /** 이펙트=판정: a picture drawn exactly `tiles` tiles across (larger or smaller than its own size), so what
  *  is seen is what is struck. */
@@ -17754,6 +17783,11 @@ const TIER_KINDS = {
         for (const o of around(lx, ly, st.radius)) { smite(o, st.dmg * k); tkAfflict(o, def, 0); }
       };
       e.tkMark = mark;
+      // (조준 활쏘기 ranged.js aimShot: 힘을 모은 화살이 터지는 바로 그때 꽂히게 날아간다)
+      if (def.aimShot && !SH && M.fx[def.aimShot]) {
+        const fl = Math.max(0.05, hypot(e.x - p.x, e.y - p.y) / TILE / ARROW_SP);
+        later(Math.max(0, def.delay - fl), () => { if (!mark.done && e.hp > 0) flyArrow(fxTiles(def.aimShot, 1.7, 'fa'), e, 0, BOW_SND.heavy); });
+      }
       later(def.delay, () => { if (!mark.done) { mark.done = true; if (e.tkMark === mark) e.tkMark = null; mark.burst(1); } });
     }
   },
@@ -17887,11 +17921,16 @@ const TIER_KINDS = {
       const dx = e.tx - p.tx, dy = e.ty - p.ty;
       if (Math.abs(dx) >= Math.abs(dy)) { p.fdx = Math.sign(dx) || 1; p.fdy = 0; p.face = p.fdx; } else { p.fdx = 0; p.fdy = Math.sign(dy); }
     }
+    // (연사 ranged.js fxShot: 화살마다 영웅에게서 날아가 닿는 때에 맞는다 — 보이는 것 = 맞는 것)
+    const arrow = !SH && def.fxShot && M.fx[def.fxShot] ? fxTiles(def.fxShot, def.arrowTiles || 1.1, 'fa') : null;
     for (let i = 0; i < n; i++) later(i * 0.07, () => {
       if (e.hp <= 0) return;
-      if (i % 2 === 0 || i === n - 1) fxOn(i === n - 1 && def.fx2 ? def.fx2 : fxid, e, { scale: i === n - 1 ? 1 : 0.7 });
-      smite(e, st.dmg * def.k * (i === n - 1 ? 1.6 : 1));
-      if (i === n - 1) { tkAfflict(e, def); if (def.melee) meleeImpact(2); }
+      later(arrow ? flyArrow(arrow, e, i % 2 ? null : BOW_SND.light) : 0, () => {
+        if (e.hp <= 0) return;
+        if (i % 2 === 0 || i === n - 1) fxOn(i === n - 1 && def.fx2 ? def.fx2 : fxid, e, { scale: i === n - 1 ? 1 : 0.7 });
+        smite(e, st.dmg * def.k * (i === n - 1 ? 1.6 : 1));
+        if (i === n - 1) { tkAfflict(e, def); if (def.melee) meleeImpact(2); }
+      });
     });
   },
   // 낙뢰충전, 도깨비불 2성, 원혼소환: a totem where the hero stands, striking the nearest (or two) in reach.
@@ -17929,6 +17968,8 @@ const TIER_KINDS = {
       const t = pool.length && Math.random() < 0.75 ? pool[Math.floor(Math.random() * pool.length)] : null;
       const tx = t ? t.tx : ox + Math.round(rand(-st.radius, st.radius)), ty = t ? t.ty : oy + Math.round(rand(-st.radius, st.radius));
       if (def.fx2) addFx(def.dropScale ? fxTiles(def.fx2, 3, 'rd') : def.fx2, tx * TILE + TILE / 2, ty * TILE + TILE - 10, { scale: def.dropScale ? 1 : 0.55 });
+      // (화살비 ranged.js dropArrow: 화살 셋이 하늘에서 그 칸으로 내리꽂혀, 꽂히는 때에 맞는다)
+      if (def.dropArrow && !SH && M.fx[def.dropArrow]) rainArrows(def.dropArrow, tx, ty, def.fxBurst ? 0.45 : 0.12);
       later(def.fxBurst ? 0.45 : 0.12, () => {
         if (G !== run) return;
         if (def.fxBurst && fxBudget('rainBurst', 3)) addFx(fxTiles(def.fxBurst, 3, 'rb'), tx * TILE + TILE / 2, ty * TILE + TILE - 20);

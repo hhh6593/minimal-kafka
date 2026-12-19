@@ -321,3 +321,19 @@ bossgear_base.js의 연 코디 바탕은 구운 그림이 없는 빌드에서만
 | 수화 늑대왕의 만월발톱 | raid_suhwa | itemImage/2009.png | 초승달 지팡이 |
 | 청린 용장의 수옥창 | raid_cheongrin | itemImage/1160.png | 푸른 창 |
 | 수호천장의 천창 | raid_svarga | itemImage/2357.png | 금빛 수정 창 |
+
+## 궁사 시위·화살, 도깨비 방망이 효과음 (2026-12-19, 원본은 $S/dl_ranged, 잘라서 ogg로 assets/audio/sfx/ext_*.ogg)
+
+연 원본에 날카로운 시위 소리, 화살이 박히는 소리, 나무 방망이 소리가 없어 채운다. 자른 구간은 ffmpeg로 앞 4ms·끝 120ms를 흐리고 60Hz 아래를 자른 뒤
+최고 -1dB로 맞춤(시위 소리와 화살 박힘은 압축기 5:1로 짧은 소리를 키움). 매니페스트 audio.sfx에 키를 더해야 들린다(assets는 git 밖).
+
+| 키 | 원본 파일, 자른 구간 | 제목, 만든 이 | 출처 | 라이선스 | 쓰는 곳 |
+|---|---|---|---|---|---|
+| ext_bow_a | Scythian Recurve Shoot.wav 0.19~0.55초 | Medieval sound effects - Weapon Textures, Ben Jaszczak & Brian Nelson | https://opengameart.org/content/medieval-sound-effects-weapon-textures | CC0 | 궁사 활쏘기, 연사 화살마다 |
+| ext_bow_b | 같은 파일 3.39~3.75초 | 같음 | 같음 | CC0 | 연사, 활쏘기의 둘째 소리 |
+| ext_bow_heavy | English Longbow Shoot.wav 1.23~1.73초 | 같음 | 같음 | CC0 | 조준 활쏘기의 강화 화살 |
+| ext_arrow_whiz | Crossbow Bolt Pass.wav 0.48~0.93초 | 같음 | 같음 | CC0 | (예비) |
+| ext_arrow_hit | hit_03.ogg | 100 CC0 SFX, rubberduck | https://opengameart.org/content/100-cc0-sfx | CC0 | 궁사 타격음 (YEON_TICKS) |
+| ext_club_hit | wooden_01.ogg | 같음 | 같음 | CC0 | 도깨비 타격음 (YEON_TICKS) |
+
+그림: 궁사의 강철 화살 ar_arrow, 조준 화살 ar_arrow_aim은 sx_sunarrow(Elemental Weapons, Cethiel, CC0, 위 표)를 CSS 필터로 물들인 둘째 이름(web/js/ranged.js). 새 그림 파일 없음.
