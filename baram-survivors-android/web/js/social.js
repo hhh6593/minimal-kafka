@@ -6,6 +6,8 @@
 // 화면에 그리는 것은 없고 채팅 줄만 쓴다 (렉 없음).
 
 import { pick, rand as rnd, josa, meName } from './util.js';
+import { persLine, relLine } from './lines.js'; // (인간군상: 소식에 대꾸하는 말도 그 사람 성격대로, 귓속말은 관계대로)
+import { persTone } from './persona.js';
 
 let A = null;
 export function socialInit(api) { A = api; }
@@ -149,7 +151,8 @@ function queueReplies(pool, ctx, k) {
     at += rnd(...SOCIAL.reply);
     let who = A.aiName();
     while (who === ctx.name) who = A.aiName();
-    S.replies.push({ at, text: `${who}: ${fill(pick(pool), ctx)}` });
+    const w = { name: who }, own = persLine('news', w, { hero: ctx.hero || ctx.name, item: ctx.item, raid: ctx.raid, guild: ctx.guild });
+    S.replies.push({ at, text: `${who}: ${persTone(w, own || fill(pick(pool), ctx))}` });
   }
 }
 
@@ -194,7 +197,11 @@ export function socialAfter(how, rows, won, heroRank, boss) {
   if (how === 'raid') { if (allies.length) out.push([pick(allies), pick(WHISPER.raid)]); }
   else {
     if (allies.length) out.push([pick(allies), pick(!won ? WHISPER.allyLose : heroRank === 1 ? WHISPER.allyMvp : WHISPER.ally)]);
-    if (foes.length && Math.random() < 0.75) out.push([pick(foes), pick(won ? (Math.random() < 0.35 ? WHISPER.foeRespect : WHISPER.foeWin) : WHISPER.foeLose)]);
+    if (foes.length && Math.random() < 0.75) {
+      // (인간군상: 이번 판에 내가 잡은 사람이면 그 사람 성격대로 원한, 존경, 두려움을 귓속말로)
+      const f = pick(foes), rl = Math.random() < 0.6 ? relLine({ name: f }, { hero: A.heroName ? A.heroName() : F.cls.name }) : null;
+      out.push([f, rl || pick(won ? (Math.random() < 0.35 ? WHISPER.foeRespect : WHISPER.foeWin) : WHISPER.foeLose)]);
+    }
   }
   let at = 0;
   for (const [who, line] of out) { at += rnd(...SOCIAL.whisperWait); S.whispers.push({ wait: at, text: `[귓속말] ${who}: ${fill(line, c)}` }); }

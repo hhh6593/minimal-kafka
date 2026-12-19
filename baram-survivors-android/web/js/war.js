@@ -33,6 +33,7 @@ import { wbInit, wbReady, wbStart, wbTick, wbInvuln, wbClampHp, wbDraw, wbBody, 
 import { banterInit, banterTick, banterKill, banterHeroDown, banterPk, banterPkAs } from './banter.js'; // 판 채팅 (도발·응원·얕봄·우러름)
 import { heroCall as heroCallP, peopleInit, peopleBind, peopleOpen, peopleEvent, peopleHeroKill, peopleEnd, peopleRevenge, followUp, voiced, fresh, recent, peopleState, peopleSay, peopleNemesis, peopleNote } from './people.js'; // 사람 명부, 말투, 주고받기 (2026-12-10)
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the fighters' words by situation, persona and class
+import { relNote } from './persona.js'; // (인간군상: 내가 일으켜 준 사람은 고마움을 기억한다)
 import { gwoeWeek, isMend, movesSelf, SIDE_OUGI, SIDES, natK, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK, UTIL_PVP_N } from './data.js';
 import { SPECIAL, specialName, dragonName, cpScale, raidRec, raidRecOn } from './items.js';
 import { HUNT } from './grind.js'; // 토벌 증표 (2026-12-19): 대항전·쟁·무한장에서도
@@ -8700,6 +8701,7 @@ function reviveHero(W, healer, g) {
 /** A fighter raised by an ally: thanks, now and then. */
 function thanks(W, b, by) {
   if (b.team !== 0 || !by) return;
+  if (by.hero && b.name) relNote(b.name, 'help');
   const G = A.G();
   A.later(rnd(0.6, 1.4), () => {
     if (W.over || b.dead) return;

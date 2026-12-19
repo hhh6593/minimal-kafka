@@ -11,6 +11,12 @@
 
 import { pick, rand as rnd } from './util.js';
 import { heroCall as heroCallP } from './people.js';
+import { persLine } from './lines.js'; // (인간군상: 성격마다의 도발, 응원, 눕고 나서 한마디)
+// banter's moments as the archetypes' kinds (lines_pers.js): the speaker's own row about half the time
+const PERS_OF = { tauntLead: 'taunt', tauntAny: 'taunt', killTaunt: 'taunt', killWeak: 'taunt', killStrong: 'taunt', heroKilled: 'taunt', heroKilledWeak: 'taunt',
+  mhKill: 'taunt', shutdown: 'taunt', nemesisDown: 'taunt', nemesisWin: 'taunt', sideKillJung: 'taunt', sideKillSa: 'taunt',
+  tauntBehind: 'cheer', cheer: 'cheer', cheerBehind: 'cheer', raidCheer: 'cheer', fallBack: 'down', fallWeak: 'down', raidDown: 'down',
+  heroStrong: 'seeStrong', raidHeroTop: 'seeStrong', heroWeak: 'seeWeak', revengeHit: 'revenge', shutBack: 'revenge', duelAsk: 'duel', duelNo: 'duelNo', awe: 'mvp', aweAlly: 'mvp', mhWatch: 'mvp', raidTop: 'mvp' };
 
 let A = null, H = null;
 export function banterInit(api, helpers) { A = api; H = helpers; }
@@ -402,7 +408,7 @@ function speak(W, who, key, ctx, force = false) {
   // (사람 명부 2026-12-10: the speaker's voice, and no line said again within 45 s — people.js)
   // (#: a word to its own guild — another guild's comes over its head only, below)
   let inner = false;
-  const gen = () => { let r = pick(BANK[key]); inner = r[0] === '#'; if (inner) r = r.slice(1); r = fill(r, ctx || {}); return H.voiced ? H.voiced(who, r) : r; };
+  const gen = () => { const own = PERS_OF[key] && persLine(PERS_OF[key], who, ctx); let r = own || pick(BANK[key]); inner = r[0] === '#'; if (inner) r = r.slice(1); r = fill(r, ctx || {}); return H.voiced ? H.voiced(who, r) : r; };
   const text = H.fresh && !W.muhan ? H.fresh(W, gen) : gen();
   if (!text) return false;
   W.banT = G.t + BANTER.gap * rnd(0.9, 1.4);
