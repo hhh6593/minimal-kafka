@@ -13241,6 +13241,8 @@ function faceFoe(e) {
  * leap did so, mid-step, in a war where every walk is a tile's step).
  */
 function leapTo(tx, ty) {
+  // (2026-12-19 1:1 관중석 버그 점검: 격 돌진(sigHit dash·closeIn)은 빈 칸(free)만 보고 벽을 몰랐다. 대항전, 쟁, 1:1에서는 닫힌 칸(성벽, 링 밖)에 내려서지 않는다)
+  if (G.war && !G.war.raid && !War.open(tx, ty)) return false;
   const p = G.player, x0 = p.x, y0 = p.y;
   p.x = tx * TILE + TILE / 2;
   p.y = ty * TILE + TILE - 6;
