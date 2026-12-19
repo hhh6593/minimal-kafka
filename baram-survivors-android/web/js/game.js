@@ -23,6 +23,8 @@ import * as GH from './guildhall.js'; // 문파관 (2026-12-16): 청운 문파�
 import * as Mk from './market.js'; // 장터 (2026-12-19): AI 좌판, 내 좌판, 거간꾼, 경매, 떠돌이 상인, 장터 의뢰
 import { randomCostume as mkRandomCos, giveCostume as mkGiveCos, ownsCostume as mkOwnsCos, GRADES as COS_GRADES } from './costume.js';
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the town's, the companions' words
+import * as Pers from './persona.js'; // 인간군상 (2026-12-19): 성격, 말버릇, 관계, 거친 말 설정
+import { SPATS } from './lines_pers.js'; // (인간군상: 마을의 말다툼, 시비, 뒷담화, 화해)
 import { initHunt } from './hunt.js';
 import { SKILL_WORTH } from './worth.js'; // 기술 값 (실측: tools/skill_worth.py)
 import { bossLine, bossWord, killTitle, killSay } from './bosslines.js'; // 보스 알림 문구: 유형별 각성, 광폭, 처치 (2026-12-15)
@@ -21342,7 +21344,7 @@ function updateWalkers(dt) {
       // (마을 사람의 눈길: a passer-by close to the hero stops, turns to it, says what it sees; once in a while each)
       w.reactAt = walkClock;
       if (w.def.rider) continue;
-      w.say = heroReactLine(w);
+      w.say = Pers.persTone(w, heroReactLine(w));
       w.sayT = 0;
       townSaying++;
       if (!w.moving) { lifeFace(w, T); w.wait = Math.max(w.wait, 2.6); }
@@ -21353,8 +21355,10 @@ function updateWalkers(dt) {
         // (대사 은행: a rumour from the bank most times, a passer-by of a class its own mutter half the time; the town's own lines else)
         // (마을 소식 2026-12-18: 소문의 반쯤은 주인공이 실제로 해낸 일 (townNewsPick), 국내성 사람 이름은 그 마을 사람으로 (townLine))
         const nw = gossip && !w.critter && r < 0.5 ? townNewsPick() : null;
-        w.say = nw ? townLine('news.' + nw.k, w, nw.c) : gossip ? (r < 0.7 ? townLine('town.gossip', w) : gp[Math.floor(r * 10) % gp.length])
+        // (인간군상: 마을의 정해진 소문 세 줄이 10분에 열 번씩 돌았다 — 은행의 소문을 더 자주)
+        w.say = nw ? townLine('news.' + nw.k, w, nw.c) : gossip ? (r < 0.92 ? townLine('town.gossip', w) : gp[Math.floor(r * 10) % gp.length])
           : w.cls && (r < 0.5 || !ls.length) ? townLine('town.idle', w) : ls[Math.floor(Math.random() * ls.length)];
+        w.say = Pers.persTone(w, w.say);
         w.sayT = 0;
         w.talk = 9 + Math.random() * 12;
         townSaying++;
@@ -21453,6 +21457,8 @@ function drawTownWalker(w, now) {
 // and nine; sixteen: eighteen cost a phone frame too many), a new one every 2.5 to 6 s (was 5 to 10), the crowd scenes below (a 재주꾼's ring, 삽니다·팝니다, 문파 모집, a
 // newcomer's welcome, a 결투 신청) and more passers-by (TOWN_CROWD): measured on a 4x slowed CPU, see the commit.
 const LIFE = { maxScenes: 4, maxActors: 16, gap: [2.5, 6], far: 760, react: 58, reach: 18, fade: 0.35 };
+const LIFE_PZ_ARCH = { newb: 'newb', trader: 'miser', healer: 'kind', vet: 'coach', prank: 'troll', brag: 'brag', grump: 'grump', quiet: 'cold' };
+const LIFE_KNOWN = 0.12; // (인간군상: a passer-by is someone the hero has a history with, this often)
 const LIFE_GUILDS = ['청운', '흑월', '백호', '주작', '현무', '청룡', '천하', '무림', '백야', '창천'];
 // 문파 (마을 사람의 눈길): the hero's is 청운 once it has fought a 대항전 (war.js GUILDS[0]); 흑월, 백야, 창천 are the guilds it
 // meets in the 대항전, 쟁 and 통합 대항전 (war.js GUILDS, JAENG_GUILDS, GRAND_GUILDS): rivals.
@@ -21479,6 +21485,8 @@ const lifeRnd = a => a[Math.floor(Math.random() * a.length)];
 // (대사 은행 2026-12-05: the scenes' words come from lines.js, by situation and by each one's persona and class; a chat is two
 // or three exchanges of one topic, "A|B" rows. The lists that were here are in the bank, with many more.)
 Ln.initLines({ name: aiName });
+Pers.persInit({ progress: () => progress });
+Pers.setRough(settings.rough);
 const LIFE_WARES = ['ware.potion', 'ware.food', 'ware.arrow', 'ware.charm', 'ware.cloth', 'ware.ore'];
 const LIFE_TOPICS = Ln.PAIR_TOPICS;
 const lifeLine = (cat, who, ctx) => townLine(cat, who, ctx); // (마을마다 그 마을 사람 이름으로: townLocal)
@@ -21618,13 +21626,16 @@ function lifeActor(kind, o = {}) {
   if (kind === 'hero' && a.tierI === undefined) { const ti = lifeTitleTier(a.title); if (ti !== undefined) a.tierI = ti; else Object.assign(a, lifeDraw()); }
   if (kind === 'hero' && a.cpU === undefined) a.cpU = lifeCpU(a.tierI); // (AI 분포: its share of the server, whoInfo)
   if (kind === 'hero' && !a.cls) Object.assign(a, lifeLook(a.tierI, undefined, a.cpU));
-  if (kind === 'hero' && !a.name) a.name = aiName();
+  // (인간군상: 지난번에 겨뤘거나 도운 사람이 가끔 마을을 지나간다 — 그 사람의 말은 관계를 탄다)
+  // (a part a scene gives — the newcomer, the seller, the joker — goes to one whose name is of that 성격, so its talk elsewhere agrees)
+  if (kind === 'hero' && !a.name && LIFE_PZ_ARCH[a.pz]) a.name = Pers.nameOfArch(LIFE_PZ_ARCH[a.pz], aiName) || aiName();
+  if (kind === 'hero' && !a.name) a.name = (Math.random() < LIFE_KNOWN && Pers.relName()) || aiName();
   if (kind === 'hero') {
     if (a.guild === undefined) a.guild = Math.random() < 0.38 ? lifeRnd(LIFE_GUILDS) : null;
   }
   return a;
 }
-function lifeSay(a, text, t = 2.6) { a.say = text; a.sayT = 0; a.sayLen = t; }
+function lifeSay(a, text, t = 2.6) { a.say = Pers.persTone(a, text); a.sayT = 0; a.sayLen = t; }
 function lifeFace(a, b) {
   const dx = b.x - a.x, dy = b.y - a.y;
   if (Math.abs(dx) >= Math.abs(dy)) { a.fdx = Math.sign(dx) || 1; a.fdy = 0; } else { a.fdx = 0; a.fdy = Math.sign(dy) || 1; }
@@ -21767,7 +21778,7 @@ const LIFE_SCENES = {
       [[1, 2], 'go'], [0, 'wait', 1.2], [-1, 'fn', () => { sc.actors = sc.actors.filter(x => x !== bg); bg.fdx = 0; bg.fdy = 1; }]];
   },
   seller(sc) {
-    const ware = lifeRnd(LIFE_WARES), s = lifeActor('hero', { name: lifeRnd(['장사꾼 ', '떠돌이 장수 ', '보부상 ']) + aiName(), pz: 'trader' }), c = lifeActor('hero');
+    const ware = lifeRnd(LIFE_WARES), s = lifeActor('hero', { name: lifeRnd(['장사꾼 ', '떠돌이 장수 ', '보부상 ']) + aiName(), pz: 'trader', arch: Math.random() < 0.25 ? 'swind' : 'miser' }), c = lifeActor('hero');
     lifeEnter(sc, s, 0);
     sc.react = true;
     return [[[0], 'walk'], [0, 'face', -2], ...[0, 1, 2].map(() => [0, 'say', lifeLine(ware, s), 2.8]), [-1, 'fn', () => { lifeEnter(sc, c, 1); }],
@@ -21944,7 +21955,7 @@ function townSidestep(a) {
 function lifeStart(want = null) {
   const L = T.life, have = lifeActors().length;
   const kinds = Object.keys(LIFE_SCENES).filter(k => !L.recent.includes(k) && !LIFE_CALLED.includes(k));
-  const k = want || lifeRnd(kinds), need = { group: 5, guild: 4, beggar: 3, show: 3, party: 3, dogs: 3, patrol: 3, fight: 3, busk: 6, shout: 4, mkhawk: 3, mkbuzz: 5, recruit: 3, newbie: 3, duel: 3, fans: 3, follow: 1 }[k] || 2;
+  const k = want || lifeRnd(kinds), need = { group: 5, guild: 4, beggar: 3, show: 3, party: 3, dogs: 3, patrol: 3, fight: 3, spat: 3, spat2: 3, busk: 6, shout: 4, mkhawk: 3, mkbuzz: 5, recruit: 3, newbie: 3, duel: 3, fans: 3, follow: 1 }[k] || 2;
   if (have + need > LIFE.maxActors) return;
   const pl = lifePlace(need, k === 'mkbuzz' ? mkBuzzAt() : null) || (k === 'mkbuzz' ? lifePlace(need) : null);
   if (!pl) return;
@@ -21957,6 +21968,32 @@ function lifeStart(want = null) {
   if (L.recent.length > 5) L.recent.shift();
   return sc;
 }
+function lifeSpat(sc) {
+  const L = T.life, want = L.spatWant && SPATS.find(x => x.id === L.spatWant), S = want || lifeRnd(SPATS.filter(x => !(L.spats || []).includes(x.id)));
+  L.spatWant = null;
+  L.spats = (L.spats || []).concat(S.id).slice(-4);
+  const ctx = { hero: heroCall() };
+  const A = S.who.map(k => {
+    const nm = Pers.nameOfArch(k, aiName);
+    return lifeActor('hero', { name: nm || aiName(), ...(nm ? {} : { arch: k }), ...(k === 'newb' ? { tierI: 6, title: '초보 사냥꾼' } : {}) });
+  });
+  lifeEnter(sc, A[0], 0); lifeEnter(sc, A[1], 1);
+  sc.react = true;
+  const out = [[[0, 1], 'walk'], [0, 'face', 1], [1, 'face', 0]], gone = new Set(), inn = new Set([0, 1]);
+  for (const st of S.steps) {
+    const [r, what, x] = st;
+    if (!inn.has(r)) { inn.add(r); out.push([-1, 'fn', () => lifeEnter(sc, A[r], r)], [[r], 'walk'], [r, 'face', 0], [0, 'face', r]); }
+    if (what === 'hit') { out.push([r, 'hit', x]); continue; }
+    const t = townLocal(Ln.fill(lifeRnd(what), A[r], ctx));
+    out.push([r, 'say', t, Math.min(3.2, 1.8 + t.length * 0.06)]);
+    if (x === 'go') { out.push([[r], 'go']); gone.add(r); }
+  }
+  const rest = [...inn].filter(i => !gone.has(i));
+  out.push([0, 'wait', 0.6], [rest, 'go']);
+  return out;
+}
+/** The hero as the town calls it (its class's name). */
+function heroCall() { return (T && T.cls && T.cls.name) || '나그네'; }
 /** Where `who` of a step points: an actor, or (-2) the open street (no one). */
 function lifeWho(sc, i) { return i >= 0 ? sc.actors[i] : null; }
 function lifeStep(sc, dt) {
@@ -22190,6 +22227,7 @@ function drawLifeMarks() {
   }
 }
 window.__life = () => (T && T.life ? T.life.scenes.map(s => ({ kind: s.kind, step: s.i, of: s.steps.length, actors: s.actors.map(a => a.name) })) : null);
+window.__spat = id => { if (!T || !T.life) return false; T.life.spatWant = id; return window.__lifeStart('spat'); }; // test
 window.__lifeStart = k => { if (!T || !T.life) return false; const L = T.life; L.recent = []; lifeStart(k); return L.scenes.map(s => s.kind); };
 
 // ---- 마을 사람의 눈길 (2026-12-05, 사용자 "내 캐릭터를 보고 사람들이 반응하는 시나리오 더", "문파 관계, 전투력과 순위, 장비 이름,
@@ -22513,6 +22551,10 @@ Object.assign(LIFE_SCENES, {
       [0, 'say', lifeLine('duel.ask', a), 2], [-1, 'fn', () => lifeEnter(sc, w, 2)], [1, 'say', lifeLine(yes ? 'duel.ok' : 'duel.no', b), 2],
       ...(yes ? [[[2], 'walk'], [2, 'face', 0], [2, 'say', lifeLine('duel.watch', w), 1.8], [[0, 1, 2], 'go']] : [[0, 'say', lifeRnd(['쫄았냐 ㅋ', '에이', '다음엔 도망 못 감']), 1.6], [[0, 1], 'go']])];
   },
+  // 인간군상 (2026-12-19, 사용자 "욕설을 하는 npc도 있고 착한애도 있고"): 성격이 다른 둘셋이 시비 붙고, 말리고, 뒷담화하고, 화해한다
+  // (lines_pers.js SPATS). 저마다 그 성격의 이름을 받아 (persona.js nameOfArch) 다른 데서 만나도 같은 말투다. 셋째는 제 차례에 걸어온다.
+  spat(sc) { return lifeSpat(sc); },
+  spat2(sc) { return lifeSpat(sc); },
   // 유명한 사람 앞에 몰려듦 (불려서만): three to five come round the hero standing about, one calls the others, each a word, then off.
   fans(sc) {
     const m = sc.m, t = m.tile, hx = Math.floor(T.x / t), hy = Math.floor((T.y - 2) / t), F = lifeFlow(m, hx, hy, 12);
@@ -22557,7 +22599,7 @@ Object.assign(LIFE_SCENES, {
     return [[[0], 'walk'], [0, 'face', -2], ...(h.kind ? [[0, 'icon', h.kind]] : []), [0, 'say', h.call(), 2.6], [0, 'say', h.call(), 2.4],
       [w, 'walk'], ...w.map(i => [i, 'face', 0]), [2, 'say', by ? Mk.buzzLine('show', { item: by.item }) : h.ask(), 1.8], [1, 'say', h.ask(), 1.8], [0, 'face', 1],
       ...(deal ? [[0, 'say', h.deal(), 1.8], [[0, 1], 'shake'], [1, 'coin', 0], [-1, 'fn', h.sold]]
-        : [[0, 'say', h.nodeal(), 1.6], [1, 'say', lifeRnd(['에이 비싸다', '다음에 오겠소', '좀 더 둘러보고 오리다']), 1.4]]),
+        : [[0, 'say', h.nodeal(), 1.6], [1, 'say', Ln.persLine('deal', sc.actors[1], null, 0.6) || lifeRnd(['에이 비싸다', '다음에 오겠소', '좀 더 둘러보고 오리다']), 1.4]]),
       [0, 'icon', null], [w, 'go'], [0, 'say', h.call(), 2], [[0], 'go']];
   },
   // 시끌시끌 (불려서만, market.js buzz → A.crowd): 귀한 물건을 내놓은 장꾼 둘레로 구경꾼이 몰려 한 마디씩, 하나가 사 가기도.
@@ -22571,7 +22613,8 @@ Object.assign(LIFE_SCENES, {
     const n = Math.min(ring.length, 3 + c.level), w = [];
     for (let i = 1; i <= n; i++) { w.push(i); const a = lifeActor('hero'); lifeEnterRing(sc, a, sc.slots[i]); a.delay = 0.4 + (i - 1) * 0.35; a.speed = 80; }
     const ctx = { item: c.item, seller: s.name }, talk = [];
-    for (let i = 1; i <= n; i++) talk.push([i, 'say', Mk.buzzLine(i === 1 ? 'buzz' : lifeRnd(['buzz', 'buzz', 'buzzAuc']), ctx), 1.5]);
+    // (인간군상: 구경꾼도 저마다 성격대로 — 질투쟁이는 흥, 훈수꾼은 옵션 타령)
+    for (let i = 1; i <= n; i++) talk.push([i, 'say', Ln.persLine('wow', sc.actors[i], ctx, 0.4) || Mk.buzzLine(i === 1 ? 'buzz' : lifeRnd(['buzz', 'buzz', 'buzzAuc']), ctx), 1.5]);
     const sold = Math.random() < 0.4;
     return [[[0], 'walk'], [0, 'face', -2], [0, 'say', `귀한 물건이오! ${c.item}!`, 2.2], [w, 'walk'], ...w.map(i => [i, 'face', 0]), ...talk,
       ...(sold ? [[1, 'say', Mk.buzzLine('got', ctx), 1.8], [[0, 1], 'shake'], [1, 'coin', 0]] : [[0, 'say', '밀지 마시오, 밀지 마!', 1.8]]),
@@ -28131,6 +28174,7 @@ function strangerTick() {
       addShot(m, p, { color: '#5aa8ff', glow: '#c0e0ff', size: 3, speed: 420, onHit: () => fxOnBody(FX.shield, p, -26, { scale: 0.6 }) });
       audio.play('party_guard');
       strangerSay(m, 'stranger.buff');
+      Pers.relNote(m.name, 'saved'); // (인간군상: 지나가며 보호막을 걸어 준 사람)
       note('보호의 효과를 받습니다.');
     }
     if (m.down && !s.down) strangerSay(m, 'stranger.down');
@@ -30849,6 +30893,7 @@ function tipNext() {
 const CHATLOG = [], CHATLOG_MAX = 200;
 const CHAT_TABS = [['', '전체'], ['party', '파티'], ['shout', '천하'], ['whisper', '귓속말'], ['sys', '알림']];
 function say(text, kind = '') {
+  text = Pers.soften(text); // (거친 말 순하게: 채팅에 오는 모든 말을 한 번 거른다)
   CHATLOG.push({ text, kind, at: Date.now() });
   if (CHATLOG.length > CHATLOG_MAX) CHATLOG.splice(0, CHATLOG.length - CHATLOG_MAX);
   if ($('#chatlog')) chatLogFill();
@@ -35314,6 +35359,7 @@ function syncSettings() {
   }
   $('#opt-num').textContent = '피해 숫자: ' + (settings.numbers ? '켬' : '끔');
   $('#opt-bubble').textContent = '말풍선: ' + (settings.bubbles ? '켬' : '끔');
+  if ($('#opt-rough')) $('#opt-rough').textContent = '거친 말: ' + Pers.ROUGH_NAMES[settings.rough === 0 || settings.rough === 2 ? settings.rough : 1];
   $('#opt-titles').textContent = '칭호 표시: ' + (settings.titles === false ? '끔' : settings.titles === 'me' ? '내 칭호만' : '모두');
   $('#opt-tiles').textContent = '이동: ' + (settings.tiles ? '한 칸씩' : '자유');
   $('#opt-party').textContent = '동료 동행: ' + (settings.party ? '켬' : '끔');
@@ -35764,6 +35810,14 @@ $('#opt-titles').onclick = () => {
 };
 $('#opt-bubble').onclick = () => {
   settings.bubbles = !settings.bubbles;
+  saveJson('bs_settings', settings);
+  syncSettings();
+};
+// 거친 말 (인간군상): 보통 → 거칠게 → 순하게. 순하게면 욕과 막말을 걸러 내고, 거칠게면 성질 나쁜 사람들이 더 자주 입을 연다.
+if ($('#opt-rough')) $('#opt-rough').onclick = () => {
+  const r = settings.rough === 0 || settings.rough === 2 ? settings.rough : 1;
+  settings.rough = r === 1 ? 2 : r === 2 ? 0 : 1;
+  Pers.setRough(settings.rough);
   saveJson('bs_settings', settings);
   syncSettings();
 };

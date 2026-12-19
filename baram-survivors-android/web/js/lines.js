@@ -19,6 +19,8 @@ import { EXTRA_LINES } from './lines_extra.js';
 import { MORE_LINES, MORE_LINES_B } from './lines_more.js';
 import { REACT_LINES } from './lines_react.js'; // (마을 사람의 눈길, 북적이는 무리, 무한장)
 import { NEWS_LINES } from './lines_news.js'; // (마을 소식, 정사의 눈길, 가게 사람의 말)
+import { PERS_LINES, REL_LINES } from './lines_pers.js'; // (인간군상: 성격마다의 말, 관계에 따른 말)
+import { ARCH, archOf, relMood, roughLevel, soften } from './persona.js';
 
 export const PERSONAS = { vet: '고인물', newb: '뉴비', brag: '허세꾼', healer: '친절한 치유사', trader: '장사꾼', grump: '투덜이', quiet: '과묵한', prank: '장난꾸러기' };
 const PKEYS = Object.keys(PERSONAS);
@@ -37,6 +39,12 @@ for (const src of [TOWN_LINES, TALK_LINES, FIGHT_LINES, RAID_LINES, EXTRA_LINES,
     BANK.set(k, BANK.has(k) ? BANK.get(k).concat(rows) : rows);
   }
 }
+// 인간군상 (persona.js): an archetype's rows as 'p.<kind>@<archetype>', the relations' as 'rel.<mood>' and 'rel.<mood>@<archetype>'
+const rowsOf = t => t.split('\n').map(s => s.trim()).filter(Boolean);
+for (const [a, kinds] of Object.entries(PERS_LINES)) for (const [k, t] of Object.entries(kinds)) {
+  if (k in REL_LINES) BANK.set('rel.' + k + '@' + a, rowsOf(t)); else BANK.set('p.' + k + '@' + a, rowsOf(t));
+}
+for (const [k, t] of Object.entries(REL_LINES)) BANK.set('rel.' + k, rowsOf(t));
 
 // ---------------------------------------------------------------- the game's names for the slots
 const plain = s => typeof s === 'string' && s && !/[A-Za-z]/.test(s);
@@ -110,6 +118,9 @@ export function fill(t, who, ctx) {
 export function personaOf(who) {
   if (!who) return null;
   if (who.pz) return who.pz;
+  // (인간군상: a named one talks in its archetype's old persona — the rude one a 투덜이's rows, the 사기꾼 a 장사꾼's)
+  const ak = who.name && archOf(who);
+  if (ak && ARCH[ak].fb) return (who.pz = ARCH[ak].fb);
   const s = String(who.name || '');
   let h = 7;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
@@ -144,10 +155,86 @@ function keyFor(cat, who) {
   if (BANK.has(cat)) return cat;
   return pk && BANK.has(pk) ? pk : ck && BANK.has(ck) ? ck : cat;
 }
+// ---------------------------------------------------------------- 인간군상: a situation's kind for the archetypes' rows
+const PERS_SLOT = {
+  'town.idle': 'idle', 'town.gossip': 'idle', 'town.greet': 'see', 'town.eyeHero': 'see', 'stranger.hi': 'see', 'stranger.again': 'see',
+  'react.peer': 'see', 'react.idle': 'see', 'react.hcls': 'see', 'react.party': 'see', 'react.help': 'see', 'react.vet': 'see', 'react.title': 'see', 'react.ally': 'see',
+  'react.awe': 'seeStrong', 'react.cpHigh': 'seeStrong', 'react.titleTop': 'seeStrong', 'react.myeongpum': 'seeStrong', 'react.jinpum': 'seeStrong',
+  'react.dragon': 'seeStrong', 'react.final': 'seeStrong', 'react.gear': 'seeStrong', 'react.raid': 'seeStrong', 'react.league': 'seeStrong', 'react.cos': 'seeStrong',
+  'react.cpLow': 'seeWeak', 'react.gearLow': 'seeWeak', 'react.newbie': 'seeWeak', 'react.titleNew': 'seeWeak',
+  'react.grudge': 'seeRival', 'react.rival': 'seeRival', 'react.rivalWon': 'seeRival', 'react.rivalLost': 'seeRival',
+  'war.taunt': 'taunt', 'war.kill': 'taunt', 'war.charge': 'cheer', 'war.start': 'cheer', 'war.rally': 'cheer', 'hunt.start': 'cheer', 'hunt.boss': 'cheer', 'raid.pull': 'cheer',
+  'war.win': 'win', 'raid.clear': 'win', 'hunt.clear': 'win', 'war.lose': 'wipe', 'raid.wipe': 'wipe',
+  'war.died': 'down', 'hunt.down': 'down', 'war.back': 'revenge', 'war.comeback': 'revenge', 'war.thanks': 'thx', 'hunt.thanks': 'thx', 'raid.loot': 'loot',
+  'war.idle': 'widle', 'hunt.idle': 'widle', 'muhan.idle': 'widle',
+  'duel.ask': 'duel', 'duel.ok': 'duelOk', 'duel.no': 'duelNo', 'guild.reply': 'guild',
+  'fight.bump': 'bump', 'fight.back': 'bump', 'fight.heat': 'bump', 'beg.no': 'beg', 'beg.give': 'beg', 'show.wow': 'wow',
+  'trade.price': 'sell', 'trade.haggle': 'deal', 'shout.deal': 'sell', 'react.fan': 'seeStrong', 'react.fan.open': 'seeStrong', 'busk.wow': 'wow', 'react.whisper': 'seeStrong',
+};
+// where the plain row is praise (or pity), a sour one (or a soft one) keeps to its own row most times: a 성격 나쁜 놈 in a ring of fans
+// does not say 「와 실물 영접」
+const SOUR = new Set(['rude', 'sapa', 'jealous', 'troll', 'grump', 'coach', 'cold', 'drunk']), SOFT_A = new Set(['kind', 'flatter', 'loyal', 'rustic']);
+const PRAISE_SLOT = new Set(['seeStrong', 'wow', 'news']), PITY_SLOT = new Set(['seeWeak', 'taunt']);
+// the town's own people (persona 'npc') only in these: they are townsfolk, not players at war
+const FOLK_SLOTS = new Set(['idle', 'see', 'seeStrong', 'seeWeak', 'beg', 'bump', 'news', 'deal', 'sell']);
+export function persSlot(cat) {
+  const s = PERS_SLOT[cat];
+  if (s) return s;
+  if (cat.startsWith('news.') || cat.startsWith('react.news.') || cat.startsWith('folk.news.')) return 'news';
+  if (cat.startsWith('react.side.jung')) return 'seeJung';
+  if (cat.startsWith('react.side.sa')) return 'seeSa';
+  if (cat.startsWith('react.hcls')) return 'see';
+  return null;
+}
+// the situations where one speaks to the hero (its relation to the hero colours them)
+const REL_CAT = /^(react\.|town\.greet|town\.eyeHero|stranger\.(hi|again)|duel\.ask)/;
+/** How often an archetype says its own row (the rude ones less under 순하게, more under 거칠게). */
+function archP(a, npc) {
+  const r = roughLevel(), rude = ARCH[a] && ARCH[a].rude;
+  const p = npc ? 0.38 : 0.5;
+  // (보통: a rude one's own row a little more than the others', so a sour word is heard; 순하게 seldom; 거칠게 most times)
+  return rude ? (r === 0 ? p * 0.5 : r === 2 ? Math.min(0.85, p * 1.6) : Math.min(0.7, p * 1.2)) : p;
+}
+/** The archetype's (or its relation's) row for a situation, or null. */
+function persPick(cat, who) {
+  if (!who || who.hero || !who.name) return null;
+  const a = archOf(who);
+  if (!a) return null;
+  const npc = who.pz === 'npc';
+  if (REL_CAT.test(cat)) {
+    const m = relMood(who);
+    if (m && Math.random() < 0.6) { const k = 'rel.' + m + '@' + a; return pickIn(BANK.has(k) && Math.random() < 0.75 ? k : 'rel.' + m); }
+  }
+  const s = persSlot(cat);
+  if (!s || (npc && !FOLK_SLOTS.has(s))) return null;
+  const k = 'p.' + s + '@' + a;
+  const p = (PRAISE_SLOT.has(s) && SOUR.has(a)) || (PITY_SLOT.has(s) && SOFT_A.has(a)) ? 0.8 : archP(a, npc);
+  return BANK.has(k) && Math.random() < p ? pickIn(k) : null;
+}
+/** An archetype's row of a kind (persSlot's kinds: 'taunt', 'cheer', 'sell' …) for `who`, about half the time; else null.
+ *  (banter.js's war talk, and market.js's hawkers may use it: persLine('sell', who) / persLine('news', who)) */
+export function persLine(slot, who, ctx = null, p = null) {
+  if (!who || who.hero || !who.name) return null;
+  const a = archOf(who), k = a && 'p.' + slot + '@' + a;
+  if (!k || !BANK.has(k) || Math.random() >= (p ?? archP(a, who.pz === 'npc'))) return null;
+  return soften(fill(pickIn(k), who, ctx));
+}
+/** `who`'s word to the hero by what passed between them (persona.js relMood), or null when nothing did. */
+export function relLine(who, ctx = null) {
+  if (!who || who.hero || !who.name) return null;
+  const m = relMood(who);
+  if (!m) return null;
+  const k = 'rel.' + m + '@' + archOf(who);
+  return soften(fill(pickIn(BANK.has(k) && Math.random() < 0.75 ? k : 'rel.' + m), who, ctx));
+}
 /** A line for a situation, said by `who` (an actor, a fighter, a companion: its name, cls, pz), slots from ctx. '' if none. */
 export function line(cat, who = null, ctx = null) {
-  const t = pickIn(keyFor(cat, who));
-  return t == null ? '' : fill(t, who, ctx);
+  let t = persPick(cat, who);
+  if (t == null) t = pickIn(keyFor(cat, who));
+  if (t == null) return '';
+  const out = soften(fill(t, who, ctx));
+  if (globalThis.__lineTap && globalThis.__lineTap.length < 20000) globalThis.__lineTap.push([cat, who && who.name || '', who ? archOf(who) || '' : '', out]);
+  return out;
 }
 /** A pair: a says the first half, b answers. ({name} in each is the other's name.) */
 export function pair(cat, a = null, b = null, ctx = null) {
@@ -155,7 +242,9 @@ export function pair(cat, a = null, b = null, ctx = null) {
   if (t == null) return null;
   const i = t.indexOf('|');
   const ca = { ...(ctx || {}), name: b && b.name ? b.name : undefined }, cb = { ...(ctx || {}), name: a && a.name ? a.name : undefined };
-  return [fill(i < 0 ? t : t.slice(0, i), a, ca), i < 0 ? '' : fill(t.slice(i + 1), b, cb)];
+  const out = [soften(fill(i < 0 ? t : t.slice(0, i), a, ca)), i < 0 ? '' : soften(fill(t.slice(i + 1), b, cb))];
+  if (globalThis.__lineTap && globalThis.__lineTap.length < 20000) globalThis.__lineTap.push([cat, a && a.name || '', a ? archOf(a) || '' : '', out[0]], [cat, b && b.name || '', b ? archOf(b) || '' : '', out[1]]);
+  return out;
 }
 export const PAIR_TOPICS = [...BANK.keys()].filter(k => k.startsWith('pair.'));
 export function has(cat) { return BANK.has(cat); }

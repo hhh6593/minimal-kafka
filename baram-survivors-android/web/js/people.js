@@ -13,6 +13,8 @@
 // 화면에 새로 그리는 것은 없고 채팅 줄과 말풍선만 쓴다 (렉 없음). 고르는 일은 누가 말할 때만 (몇 초에 한 번).
 
 import { pick, rand as rnd, shuffle } from './util.js';
+import { persTone, relNote } from './persona.js'; // (인간군상: 말버릇, 순하게, 주인공과의 관계)
+import { persLine } from './lines.js';
 
 let A = null, H = null;
 export function peopleInit(api, helpers) { A = api; H = helpers; }
@@ -39,7 +41,7 @@ export function voiced(b, text) {
   else if (v === 'nospace') { if (t.length <= 16 && r < 0.75) t = t.replace(/ +/g, ''); }
   else if (v === 'tilde') { if (/요[!.]?$/.test(t)) t = t.replace(/요[!.]?$/, '요~'); else if (r < 0.3 && !urgent && !sad) t = t.replace(/[.]+$/, '') + ' ^^'; }
   else if (v === 'loud' && !sad && r < 0.5) { t = /!$/.test(t) ? t.replace(/!+$/, '!!') : t + '!!'; }
-  return t;
+  return persTone(b, t);
 }
 
 // ---------------------------------------------------------------- 반복 막기
@@ -200,6 +202,8 @@ export function peopleOpen(W) {
 // ---------------------------------------------------------------- 판 중: 기억할 일
 /** kind: 'killedHero' (b took the hero down) · 'heroKilled' (the hero took b down) · 'revive' (b raised the hero) · 'heroKill' (b fell to the hero). */
 export function peopleEvent(W, kind, b) {
+  // (인간군상: 이름이 있는 사람이면 명부 밖이어도 관계로 남는다. 무한장, 결투장에서 이긴 건 'beat')
+  if (A && W && b && !b.hero && b.cls && b.name && !b.troop && !b.cmdr) relNote(b.name, kind === 'heroKilled' ? (W.muhan || W.arena ? 'beat' : 'kill') : kind === 'killedHero' ? 'lost' : kind === 'revive' ? 'saved' : null);
   if (!A || !W || W.muhan || !b || !b.person) return;
   const p = b.person;
   if (kind === 'killedHero') p.kh = (p.kh || 0) + 1;
@@ -239,10 +243,10 @@ export function peopleEnd(W, won) {
   const ours = shuffle(speakersOf(W, 0)).slice(0, 2 + (Math.random() < 0.5 ? 1 : 0));
   let at = 0.15;
   // (real time: the fight's clock stops once it is over, and A.later with it; all before the result shows, 1.4 s)
-  for (const b of ours) { const text = fill(pick(won ? END.win : END.lose), { h }); setTimeout(() => post(W, b, text, true), at * 1000); at += rnd(0.2, 0.4); }
+  for (const b of ours) { const text = persLine(won ? 'win' : 'wipe', b, null, 0.4) || fill(pick(won ? END.win : END.lose), { h }); setTimeout(() => post(W, b, text, true), at * 1000); at += rnd(0.2, 0.4); }
   if (!W.raid) {
     const foe = pick(W.bodies.filter(b => b.team !== 0 && b.cls && !b.troop && !b.cmdr && !b.hero));
-    if (foe) setTimeout(() => post(W, foe, fill(pick(won ? END.foeLose : END.foeWin), { g: guildOf(W, 0) }), true), (at + 0.1) * 1000);
+    if (foe) setTimeout(() => post(W, foe, persLine(won ? 'wipe' : 'win', foe, null, 0.4) || fill(pick(won ? END.foeLose : END.foeWin), { g: guildOf(W, 0) }), true), (at + 0.1) * 1000);
   }
 }
 
@@ -322,6 +326,7 @@ export function peopleNemesis(W, min = 2) {
 /** What the PK left in a person's memory. kind: 'settle' (the hero paid back its 원수: one fall forgiven) ·
  *  'duelWon' (b beat the hero 1:1) · 'duelLost' (the hero beat b 1:1). */
 export function peopleNote(W, b, kind) {
+  if (A && b && b.name && !b.hero) relNote(b.name, kind === 'duelWon' ? 'lost' : kind === 'duelLost' ? 'beat' : null);
   if (!A || !W || W.muhan || !b || !b.person) return;
   const p = b.person;
   if (kind === 'settle') { p.paid = (p.paid || 0) + 1; p.kh = Math.max(0, (p.kh || 0) - 1); }

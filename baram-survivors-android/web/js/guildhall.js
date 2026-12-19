@@ -16,6 +16,7 @@ import { pick, dayKey, weekKey, hashStr } from './util.js';
 import { GUILD_SKILLS, GUILD_MAX, GUILD_ROW_NEED, guildOf, guildCan, guildBuy, guildReset, leagueOf, leagueTier, LEAGUE_TIERS,
   leagueGoals, leagueGoalDef, leagueGoalClaim, leagueGoalReward, warRule, raidAffix } from './league.js';
 import { voiced } from './people.js';
+import { persLine } from './lines.js'; // (인간군상: 문파원도 저마다의 성격대로 떠든다)
 
 export const GH_AREA = 'clan_gn';
 export const GH_TOWN = 'gungnae';
@@ -370,7 +371,7 @@ export function ghTick(dt) {
   if ((L.chatT -= dt) <= 0) {
     L.chatT = CROWD.chat[0] + Math.random() * (CROWD.chat[1] - CROWD.chat[0]);
     const a = pick(idle());
-    if (a) { sayOf(a, fill(pick(IDLE), ctxWords()), 2.4); if (Math.random() < 0.3) { a.poseT = 0.3; a.cast = true; } }
+    if (a) { sayOf(a, persLine('guild', a, null, 0.35) || fill(pick(IDLE), ctxWords()), 2.4); if (Math.random() < 0.3) { a.poseT = 0.3; a.cast = true; } }
   }
   if ((L.pairT -= dt) <= 0) {
     L.pairT = CROWD.pair[0] + Math.random() * (CROWD.pair[1] - CROWD.pair[0]);
