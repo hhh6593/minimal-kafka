@@ -933,10 +933,12 @@ def weapon_layers(h2, H, cls, piece, conf, render, poses, Lc, root, rows, cols, 
             mirror = (math.cos(p['ang']) * math.cos(a0) < 0) and abs(math.cos(p['ang'])) > 0.2
             if conf.get('mirror') is not None:
                 mirror = mirror != bool(conf['mirror'])
+            # (p 'len': that frame's own length, the caller's — tools/boss_gear_assets.py ref_poses follows one 연 layer frame by frame)
+            ln_ = p.get('len', length)
             if hd > 1:
-                sc, gp = held(pp, g, t, p['ang'], length * hd, mirror, stretch, down, conf.get('outline', True), hd)
+                sc, gp = held(pp, g, t, p['ang'], ln_ * hd, mirror, stretch, down, conf.get('outline', True), hd)
             else:
-                sc, gp = held(pp, g, t, p['ang'], length, mirror, stretch, down, conf.get('outline', True))
+                sc, gp = held(pp, g, t, p['ang'], ln_, mirror, stretch, down, conf.get('outline', True))
             if sc is None:
                 continue
             gcx, gcy = gp
@@ -965,10 +967,12 @@ def weapon_layers(h2, H, cls, piece, conf, render, poses, Lc, root, rows, cols, 
                 # 연's fist over the grip: the body's skin by the hand, and its outline
                 b = up(layer_cell(h2, H, body, a['row'], f))
                 yy, xx = np.mgrid[0:PH_, 0:PW_]
+                # (p 'hx', 'hy': the fist where it is not the grip's end — a spear's butt past the hand)
+                hx_, hy_ = p.get('hx', p['gx']), p.get('hy', p['gy'])
                 if hd > 1:  # (in game px: a sheet px's middle)
-                    near = np.hypot((xx + 0.5) / hd - 0.5 - (POX + p['gx']), (yy + 0.5) / hd - 0.5 - (POY + p['gy'])) <= 3.2
+                    near = np.hypot((xx + 0.5) / hd - 0.5 - (POX + hx_), (yy + 0.5) / hd - 0.5 - (POY + hy_)) <= 3.2
                 else:
-                    near = np.hypot(xx - (POX + p['gx']), yy - (POY + p['gy'])) <= 3.2
+                    near = np.hypot(xx - (POX + hx_), yy - (POY + hy_)) <= 3.2
                 sk = skin_yeon(b) & (b[..., 3] > 100) & near
                 ring = binary_dilation(sk, iterations=hd) & (b[..., 3] > 100) & (b[..., :3].max(-1) < 70) & near
                 m = (sk | ring) & (lay[..., 3] > 0)

@@ -51,10 +51,11 @@ PARTS = {
 # 그림은 줄이고 돌리기만 (손으로 그린 픽셀 없음). 궁사·격투가·천인도 보스의 그 한 자루를 든다 (연 활·권갑·호리병 바탕은 남은 것이 없음).
 # img: 옛 아이템 번호. flip: 쥐는 끝을 반대로. grip/tip: 그 그림에서 쥐는 곳과 끝 (없으면 긴 축의 아래쪽 끝이 쥐는 곳). hold: 긴 자루를 쥐는 자리(아래에서 몇 분의).
 # size: 손에서 끝까지 영웅 키의 몇 배 (기본 0.5, 창술사는 1.05와 hold 0.35). ts: 보스 빛깔로 물들일 세기 (0이면 옛 그림 빛깔 그대로).
+# up: 키우는 길을 그 무기만 바꿈 (기본 UP_HOW). sat, val: 그림 전체의 빛깔 진하기와 밝기 (tone: 너무 쨍한 형광빛만 고르게 누그러뜨림, 손댄 픽셀 없음).
 OLD = {
     "raid_boar": dict(img=1142, ts=0.0, what="휘어진 엄니"),
     "raid_tiger": dict(img=2349, ts=0.0, what="흰 바탕 금빛 톱날 칼"),
-    "raid_goblin": dict(img=1309, ts=0.25, what="굵은 방망이"),
+    "raid_goblin": dict(img=645, ts=0.0, up="scale2x", what="쇠가시 박힌 방망이"),
     "raid_hydra": dict(img=1181, ts=0.35, what="세 갈래 머리 갈고리"),
     "raid_sorcerer": dict(img=1174, ts=0.0, what="눈알 박힌 검은 지팡이"),
     "raid_sea": dict(img=1103, ts=0.0, hold=0.2, what="푸른 삼지창"),
@@ -76,7 +77,7 @@ OLD = {
     "raid_abyss": dict(img=2352, ts=0.0, what="피 묻은 칼"),
     "raid_otake": dict(img=1966, ts=0.0, what="곧은 흰 칼"),
     "raid_gumiho": dict(img=1604, ts=0.3, what="꼬리 같은 휜 날"),
-    "raid_choou": dict(img=2100, ts=0.0, what="초록 가시 가지"),
+    "raid_choou": dict(img=2100, ts=0.0, sat=0.6, what="초록 가시 가지"),
     "raid_vasuki": dict(img=2344, ts=0.0, hold=0.2, what="뱀 머리 지팡이"),
     "raid_jiju": dict(img=1998, ts=0.35, what="가는 독침"),
     "raid_yongma": dict(img=1969, ts=0.0, hold=0.2, what="붉은 술 단 극"),
@@ -98,7 +99,8 @@ def old_picture(old_dir, spec):
     w, v = np.linalg.eigh(np.cov((P - c).T))
     u = v[:, 1]
     pr = (P - c) @ u
-    e1, e2 = P[pr <= np.quantile(pr, 0.02)].mean(0), P[pr >= np.quantile(pr, 0.98)].mean(0)
+    # (끝은 긴 축의 맨 끝 픽셀들 (끝에서 1px 안): 2% 분위로 잡으면 굵은 자루 끝이 안쪽으로 들어와, 연 본보기의 자루 끝과 큰 직업에서 4px까지 어긋났다)
+    e1, e2 = P[pr <= pr.min() + 1].mean(0), P[pr >= pr.max() - 1].mean(0)
     lo, hi = (e1, e2) if (e1[1] > e2[1] + 1 or (abs(e1[1] - e2[1]) <= 1 and e1[0] < e2[0])) else (e2, e1)
     if spec.get("flip"):
         lo, hi = hi, lo
@@ -107,43 +109,93 @@ def old_picture(old_dir, spec):
     return a, g, t
 
 
-def transplant(A, cls, spec, col, old_dir):
-    """보스의 옛 그림 한 자루를 그 직업 연 영웅의 손에 칸마다 (sinsu_worn.weapon_layers, picture 길): 새 시트(weapon, 있으면 wback)와 메타."""
+# 키우고 줄이는 길 (2026-12-19 넷째, 사용자 "레이드 보스무기도 너무 이미지가 깨진다 이거 업스케일링 필요할거같은데"):
+# 예전에는 옛 그림(20~45px)을 그 크기 그대로 최근접으로 돌리고(1px 자루가 계단처럼 끊기거나 두 겹이 됨) 0.4~1.1배로 고르게 줄여
+# (빛깔이 섞여 덩이가 되고, 알파 110 아래로 옅어진 가는 자루가 끊김) 깨져 보였다. 이제 tools/pixel_upscale.py로 먼저 4배로 키워
+# (UP_HOW: xBRZ) 큰 그림을 돌린 뒤, 칸마다 원작 빛깔 하나만 고르는 줄임(myeongpum_assets.pixel_down, 섞인 빛깔 없음)으로 줄이고
+# 원작 빛깔 표로 되돌림(palette_snap) — RotSprite와 같은 생각. 화질 높음에서 쓰는 두 배 그림(meta.hd, n=UP_HD)도 같이 구워
+# 휴대폰 화면(Z 3)에서 옛 그림의 픽셀이 거의 줄지 않은 채 보이게 한다.
+# 연처럼 어두운 테두리 한 겹을 두름 (touch_up: 연 영웅과 연 무기는 테두리가 있어 작아도 꼴이 읽힘; 없으면 땅빛에 묻혔다 — $S/bossgear5/compare.png).
+# BOSS_GEAR_UP=current: 예전 길 그대로 (비교용). BOSS_GEAR_HD=0: 두 배 그림 없이. BOSS_GEAR_OUTLINE=0: 테두리 없이.
+# (UP_HD 3: 휴대폰 화질 높음은 Z 3(캔버스 3px가 게임 1px)이라, 2배 그림은 1.5배로 흐리게 늘고 3배 그림은 그대로 찍힌다. Z 2 기기는 3배를 부드럽게 줄여 씀.)
+UP_HOW = os.environ.get("BOSS_GEAR_UP", "xbrz")
+UP_HD = int(os.environ.get("BOSS_GEAR_HD", "3"))
+UP_OUTLINE = os.environ.get("BOSS_GEAR_OUTLINE", "1") == "1"
+UP_COVER = 0.3
+
+
+def tone(a, sat=1.0, val=1.0):
+    """그림 전체의 빛깔 진하기(sat)와 밝기(val)만 고르게 (손댄 픽셀 없음: 초우황의 형광 초록을 누그러뜨림)."""
+    if sat == 1.0 and val == 1.0:
+        return a
+    rgb = a[..., :3].astype(np.float32)
+    lum = (0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2])[..., None]
+    out = (lum + (rgb - lum) * sat) * val
+    a = a.copy()
+    a[..., :3] = np.clip(out, 0, 255).astype(np.uint8)
+    return a
+
+
+def transplant(A, cls, spec, col, old_dir, how=None, hd=None, outline=None):
+    """보스의 옛 그림 한 자루를 그 직업 연 영웅의 손에 칸마다 (sinsu_worn.weapon_layers, picture 길): 새 시트(weapon, 있으면 wback)와 메타.
+    how: 키우는 길 (UP_HOW), hd: 두 배 그림의 배율 (0이면 없음; 있으면 메타에 'hd'와 그 그림 '_hdim')."""
     import tempfile
     sys.path.insert(0, HERE)
     import sinsu_worn as sw
+    import pixel_upscale as U
+    # (spec "up": 그 무기만 다른 키움 — 도깨비 방망이의 쇠가시는 xBRZ가 둥글게 녹여 Scale2x로 모서리를 지킴)
+    how = how or spec.get("up") or UP_HOW
+    hd = UP_HD if hd is None else hd
+    outline = UP_OUTLINE if outline is None else outline
     pp, g, t = old_picture(old_dir, spec)
     if spec.get("ts"):
         pp = tint_arr(pp, col, spec["ts"])
-    poses, Lc = poses_of(A, cls)
+    pp = tone(pp, spec.get("sat", 1.0), spec.get("val", 1.0))
     H = A.man["yhero2"][cls]
-    # (선이 손에서 아래로 내려가는 직업 — 주술사: sinsu_worn.json _pose가 연의 지팡이 선을 자루 쪽으로 돌려 둠 — 은 서기 앞 칸에서 끝이 위로 가게 모두 뒤집음:
-    #  옛 그림은 머리 한쪽만 있어, 머리가 발 쪽으로 가면 거꾸로 든 것처럼 보였다)
-    p0 = poses.get((H["anims"]["idle_down"]["row"], 0))
-    if p0 and math.sin(p0["ang"]) > 0.3:
-        poses = {k: {**v, "ang": v["ang"] + math.pi} for k, v in poses.items()}
     h2 = os.path.join(A.root, "yhero2")
     rows = max(a["row"] for a in H["anims"].values()) + 1
     cols = max(a["n"] for a in H["anims"].values())
     height = hero_tall(A, cls)
-    conf = {"picture": (pp, g, t), "outline": lambda x: np.pad(x, ((1, 1), (1, 1), (0, 0))), "size": spec.get("size", 0.5)}
-    if cls == "lancer":
-        conf.update(size=1.05, hold=0.35)
-    elif spec.get("hold"):
-        conf["hold"] = spec["hold"]
-        conf["size"] = spec.get("size", 0.5) / (1 - spec["hold"])
+    # (손 자리: 연 본보기 레이어를 칸마다 그대로 — ref_poses. 자루 끝이 그 레이어의 손 쪽 끝, 길이는 그 칸의 길이에 비례)
+    poses, Lmed, _ = ref_poses_cached(A, cls)
+    Lt = target_len(A, cls, spec, Lmed, height)
+    poses = {k: {**v, "len": Lt * min(1.25, max(0.5, v["len"] / max(1.0, Lmed)))} for k, v in poses.items()}
+    Lc = Lt
+    if how == "current":
+        def down(a, k):
+            return sw.scaled(np.ascontiguousarray(a), k, 110)
+    else:
+        import myeongpum_assets as mp
+        pal = U.palette(pp)
+        f = 4
+        big = U.up(pp, how)
+        g = ((g[0] + 0.5) * f - 0.5, (g[1] + 0.5) * f - 0.5)
+        t = ((t[0] + 0.5) * f - 0.5, (t[1] + 0.5) * f - 0.5)
+        pp = big
 
-    def down(a, k):
-        return sw.scaled(np.ascontiguousarray(a), k, 110)
+        def down(a, k):
+            return mp.despeckle(U.palette_snap(mp.pixel_down(np.ascontiguousarray(a), k, cover=UP_COVER), pal))
+    conf = {"picture": (pp, g, t), "size": spec.get("size", 0.5)}
+    if not outline:
+        conf["outline"] = lambda x: np.pad(x, ((1, 1), (1, 1), (0, 0)))
     out = {}
     with tempfile.TemporaryDirectory() as td:
         got = sw.weapon_layers(h2, H, cls, "bgold", conf, None, poses, Lc, td, rows, cols, height, 1.0, down=down)
         for key, meta in got.items():
             sh = np.array(Image.open(os.path.join(td, os.path.basename(meta["file"]))).convert("RGBA"))
             sh, cell, foot = sw.tight(sh, rows, cols, meta["cell"], meta["foot"])
-            kind = meta["kind"]
-            out[kind] = ({"cols": cols, "cell": list(cell), "foot": list(foot), "side": []}, Image.fromarray(sh))
+            out[meta["kind"]] = ({"cols": cols, "cell": list(cell), "foot": list(foot), "side": []}, Image.fromarray(sh))
+        if hd > 1 and how != "current":
+            got2 = sw.weapon_layers(h2, H, cls, "bgold", conf, None, poses, Lc, td, rows, cols, height, 1.0, down=down, hd=hd)
+            for key, meta in got2.items():
+                if meta["kind"] not in out:
+                    continue
+                im = Image.open(os.path.join(td, os.path.basename(meta["file"]))).convert("RGBA")
+                m1 = out[meta["kind"]][0]
+                m1["hd"] = {"cols": meta["cols"], "cell": meta["cell"], "foot": meta["foot"], "n": meta["n"]}
+                m1["_hdim"] = im
     return out
+
 
 def js_table():
     """bossgear_base.js의 바탕 표와 bossgear.js의 tint."""
@@ -255,6 +307,253 @@ def fit_part(part, size, ang_deg):
     ring = (np.array(m) > 0) & ~k2
     pad[ring] = (28, 18, 16, 255)
     return Image.fromarray(pad)
+
+
+# 손 자리 (2026-12-19 다섯째, 사용자 "손위치 또 다 안맞네 새로 추가하는애들"): 예전에는 그 직업의 모든 무기 레이어(진품, 명품, 콜라보까지)를
+# 겹친 무리의 가운데를 손으로 셈했고(sinsu_worn.class_poses), 휘두르는 칸에서는 팔 끝 살빛 추정과 이웃 칸 빌림, 머리 피하기 돌림이 끼어
+# 옆 공격 칸에 무기가 발 높이로 비어져 나오거나 자루가 주먹에서 떴다. 이제 직업마다 연이 그 직업 손에 그린 실제 무기 레이어 하나(REF:
+# 원작 기본 무기, 어느 칸에나 그려진 곧은 것)를 칸마다 그대로 따른다: 그 칸 알파의 긴 축(각), 손 쪽 끝(몸의 주먹 살빛에 가까운 끝;
+# 창처럼 가운데를 쥐면 가벼운 쪽 끝이 자루), 길이. 새 무기는 자루 끝을 그 끝에, 그 축을 따라, 그 길이에 맞춰 놓고, 몸 앞뒤도 그 레이어의
+# 앞(weapon)과 뒤(wback) 그대로. 손으로 맞춘 선은 없다. 검사: ref_check (손 끝 2px, 각 10도).
+# (ref_pick이 고른 것을 박아 둠: 칸을 가장 많이 덮고 서기·걷기에서 곧은 원작 기본 무기. 목도, 철도, 영혼마령봉, 대모홍접선, 바람홍옥단봉,
+#  용주제사도, 뼈방망이, 나무백도, 용섬제일궁, 나무창, 가람권갑)
+REF = {"warrior": "1000", "rogue": "1008", "mage": "1302", "poet": "70022", "magus": "330026", "celestial": "260051",
+       "dokkaebi": "280007", "reaper": "310001", "archer": "220022", "lancer": "240000", "monk": "60000"}
+
+
+def ref_cell(A, cls, meta, row, f):
+    """연 레이어 한 칸을 sinsu_worn 캔버스(PW x PH, 발이 POX, POY)에."""
+    sys.path.insert(0, HERE)
+    import sinsu_worn as sw
+    return sw.layer_cell(os.path.join(A.root, "yhero2"), A.man["yhero2"][cls], meta, row, f)
+
+
+def no_trail(c):
+    """연 무기 칸의 무기 픽셀만: 휘두름 자국(테두리 없는 넓은 한 빛깔 띠)은 뺌. 연 무기는 검은 테두리를 둘러 모든 픽셀이 어두운 픽셀에서
+    2px 안이다 — 그보다 먼 픽셀과 작은 부스러기를 버림 (남는 것이 6px 아래면 그대로)."""
+    from scipy.ndimage import distance_transform_edt, label
+    op = c[..., 3] > 100
+    lum = 0.299 * c[..., 0] + 0.587 * c[..., 1] + 0.114 * c[..., 2]
+    dark = op & (lum < 60)
+    if not dark.any():
+        return op
+    keep = op & (distance_transform_edt(~dark) <= 2)
+    lab, n = label(keep)
+    if n:
+        sz = np.bincount(lab.ravel())
+        keep = np.isin(lab, [i for i in range(1, n + 1) if sz[i] >= 4])
+    return keep if keep.sum() >= 6 else op
+
+
+def ref_frame(A, cls, var, row, f):
+    """그 레이어의 한 칸: (앞 마스크, 뒤 마스크) 또는 None."""
+    H = A.man["yhero2"][cls]
+    out = []
+    for kind in ("weapon", "wback"):
+        m = H["layers"].get(kind, {}).get(var)
+        if not m:
+            out.append(None)
+            continue
+        out.append(no_trail(ref_cell(A, cls, m, row, f)))
+    if out[0] is None and out[1] is None:
+        return None
+    z = [o for o in out if o is not None][0]
+    cf = out[0] if out[0] is not None else np.zeros_like(z)
+    cb = out[1] if out[1] is not None else np.zeros_like(z)
+    return cf, cb
+
+
+def line_of(mask, body, height):
+    """무기 마스크의 선: 손 쪽 끝(hx, hy: 캔버스), 끝(tx, ty), 길이, 길쭉함, 손(주먹 살빛) 자리. 없으면 None."""
+    sys.path.insert(0, HERE)
+    import sinsu_worn as sw
+    from scipy.ndimage import binary_dilation
+    ys, xs = np.nonzero(mask)
+    if len(xs) < 4:
+        return None
+    P = np.stack([xs, ys], 1).astype(float)
+    c = P.mean(0)
+    ev, V = np.linalg.eigh(np.cov((P - c).T) + np.eye(2) * 1e-6)
+    u = V[:, 1]
+    pr = (P - c) @ u
+    lo_q, hi_q = np.quantile(pr, 0.03), np.quantile(pr, 0.97)
+    e1, e2 = P[pr <= lo_q].mean(0), P[pr >= hi_q].mean(0)
+    L = float(np.hypot(*(e2 - e1)))
+    sk = sw.skin_yeon(body) & (body[..., 3] > 100) & binary_dilation(mask, iterations=2)
+    if sk.sum() >= 2:
+        hy, hx = np.nonzero(sk)
+        hand = np.array([hx.mean(), hy.mean()])
+    else:
+        # (주먹이 안 보이는 칸: 무기 픽셀 가운데 몸에 가장 가까운 곳)
+        bm = body[..., 3] > 100
+        from scipy.ndimage import distance_transform_edt
+        d = distance_transform_edt(~bm)
+        k = int(np.argmin(d[ys, xs]))
+        hand = np.array([xs[k], ys[k]], float)
+    fr = float((hand - e1) @ u / max(1e-6, hi_q - lo_q)) if L > 0 else 0.0
+    el = float(ev[1] / max(ev[0], 1e-6))
+    if el < 3:
+        # 앞뒤로 누운 칸 (화면 쪽을 겨눠 짧게 보임, 긴 축이 없다): 주먹에 가장 가까운 무기 픽셀이 자루 끝, 주먹에서 가장 먼 픽셀들이 끝
+        d = np.hypot(P[:, 0] - hand[0], P[:, 1] - hand[1])
+        hnd = P[d <= d.min() + 1].mean(0)
+        tip = P[d >= np.quantile(d, 0.95)].mean(0)
+        return dict(hx=float(hnd[0]), hy=float(hnd[1]), tx=float(tip[0]), ty=float(tip[1]), L=float(np.hypot(*(tip - hnd))),
+                    elong=el, hand=(float(hand[0]), float(hand[1])))
+    if fr <= 0.3:
+        hnd, tip = e1, e2
+    elif fr >= 0.7:
+        hnd, tip = e2, e1
+    else:
+        # 가운데를 쥠 (창, 지팡이): 끝 30%에 픽셀이 적은 쪽이 자루
+        n1 = int((pr <= lo_q + 0.3 * (hi_q - lo_q)).sum())
+        n2 = int((pr >= hi_q - 0.3 * (hi_q - lo_q)).sum())
+        hnd, tip = (e1, e2) if n1 <= n2 else (e2, e1)
+    return dict(hx=float(hnd[0]), hy=float(hnd[1]), tx=float(tip[0]), ty=float(tip[1]), L=L,
+                elong=float(ev[1] / max(ev[0], 1e-6)), hand=(float(hand[0]), float(hand[1])))
+
+
+def ref_pick(A, cls):
+    """그 직업의 본보기 레이어: REF에 있으면 그것, 없으면 원작 번호 레이어 가운데 칸을 가장 많이 덮고 서기·걷기에서 곧은(길쭉한) 것."""
+    if REF.get(cls):
+        return REF[cls]
+    H = A.man["yhero2"][cls]
+    height = hero_tall(A, cls)
+    body = H["layers"]["body"]["base"]
+    keys = [(a["row"], f) for n, a in H["anims"].items() if n.split("_")[0] in ("idle", "walk", "atk") for f in range(a["n"])]
+    calm = [(H["anims"][n]["row"], f) for n in ("idle_down", "idle_side", "walk_side") for f in range(H["anims"][n]["n"])]
+    best = None
+    for var in H["layers"].get("weapon", {}):
+        if not var.isdigit():
+            continue
+        try:
+            cov = 0
+            el = []
+            for k in keys:
+                rf = ref_frame(A, cls, var, *k)
+                if rf and (rf[0] | rf[1]).sum() >= 6:
+                    cov += 1
+            if cov < len(keys) * 0.9:
+                continue
+            for k in calm:
+                rf = ref_frame(A, cls, var, *k)
+                if rf:
+                    ln = line_of(rf[0] | rf[1], ref_cell(A, cls, body, *k), height)
+                    if ln:
+                        el.append(min(ln["elong"], 40))
+            sc = cov + float(np.median(el)) if el else cov
+        except Exception:
+            continue
+        if best is None or sc > best[0]:
+            best = (sc, var)
+    return best[1] if best else None
+
+
+REF_POSES = {}
+
+
+def ref_poses_cached(A, cls):
+    if cls not in REF_POSES:
+        cp = os.environ.get("BOSS_GEAR_POSE_CACHE")
+        f = os.path.join(cp, "ref_%s.pkl" % cls) if cp else None
+        import pickle
+        if f and os.path.isfile(f):
+            REF_POSES[cls] = pickle.load(open(f, "rb"))
+        else:
+            REF_POSES[cls] = ref_poses(A, cls)
+            if f:
+                os.makedirs(cp, exist_ok=True)
+                pickle.dump(REF_POSES[cls], open(f, "wb"))
+    return REF_POSES[cls]
+
+
+def res_mask(res, row, f, PW, PH, POX, POY):
+    """새 시트들(weapon, wback)의 한 칸 마스크를 sinsu_worn 캔버스에."""
+    m = np.zeros((PH, PW), bool)
+    for kind, (meta, im) in res.items():
+        a = np.asarray(im)
+        cw, ch = meta["cell"]
+        fx, fy = meta["foot"]
+        c = a[row * ch:(row + 1) * ch, f * cw:(f + 1) * cw, 3] > 100
+        if c.shape != (ch, cw):
+            continue
+        ys, xs = np.nonzero(c)
+        X, Y = xs - fx + POX, ys - fy + POY
+        ok = (X >= 0) & (X < PW) & (Y >= 0) & (Y < PH)
+        m[Y[ok], X[ok]] = True
+    return m
+
+
+def ref_check(A, cls, res):
+    """칸마다 새 무기의 자루 끝이 본보기의 자루 끝에서 몇 px, 각이 몇 도 어긋났나: [(칸 이름, 거리, 각 차), ...] (나쁜 차례)."""
+    sys.path.insert(0, HERE)
+    import sinsu_worn as sw
+    poses = ref_poses_cached(A, cls)[0]
+    rows = []
+    for (r, f), p in poses.items():
+        m = res_mask(res, r, f, sw.PW, sw.PH, sw.POX, sw.POY)
+        ys, xs = np.nonzero(m)
+        if len(xs) < 4:
+            rows.append((p["name"], 99.0, 180.0))
+            continue
+        h = np.array([p["gx"] + sw.POX, p["gy"] + sw.POY])
+        u = np.array([math.cos(p["ang"]), math.sin(p["ang"])])
+        P = np.stack([xs, ys], 1).astype(float)
+        pr = (P - h) @ u
+        e = P[pr <= pr.min() + 1.5].mean(0)
+        d = np.hypot(P[:, 0] - e[0], P[:, 1] - e[1])
+        tp = P[d >= np.quantile(d, 0.95)].mean(0)
+        a = math.degrees(math.atan2(tp[1] - e[1], tp[0] - e[0]) - p["ang"])
+        a = (a + 180) % 360 - 180
+        rows.append((p["name"], float(np.hypot(*(e - h))), abs(a)))
+    return sorted(rows, key=lambda x: -(x[1] / 2 + x[2] / 10))
+
+
+def target_len(A, cls, spec, Lmed, height):
+    """새 무기의 서기·걷기 길이 (자루 끝에서 끝까지): 본보기 길이와 비슷하게 — 긴 무기 직업은 그 길이의 1.15배(창꼴 옛 그림은 1.35배,
+    키의 0.8배까지), 창술사는 그 창 길이 그대로. 본보기가 짧은 것(부채, 활, 권갑: 키의 0.3배 아래)이면 키의 0.45배."""
+    if cls == "lancer":
+        return Lmed
+    if Lmed < 0.3 * height:
+        base = 0.45 * height
+    else:
+        base = Lmed * 1.15
+    if spec.get("hold"):
+        base = min(0.8 * height, base * 1.35)
+    return base
+
+
+def ref_poses(A, cls, var=None):
+    """연 본보기 레이어 var를 칸마다 따른 손 자리: {(row, f): {gx, gy (자루 끝, 발에서), ang, len, hx, hy (주먹), front, back, cf, cb}}와
+    서기·걷기 길이의 가운데값. weapon_layers의 poses 꼴 그대로 (len, hx, hy는 칸마다 길이와 주먹 자리)."""
+    sys.path.insert(0, HERE)
+    import sinsu_worn as sw
+    from scipy.ndimage import gaussian_filter
+    var = var or ref_pick(A, cls)
+    H = A.man["yhero2"][cls]
+    height = hero_tall(A, cls)
+    body = H["layers"]["body"]["base"]
+    out, calm = {}, []
+    for n, a in H["anims"].items():
+        if n == "dead":
+            continue
+        for f in range(a["n"]):
+            rf = ref_frame(A, cls, var, a["row"], f)
+            if not rf:
+                continue
+            cf, cb = rf
+            m = cf | cb
+            if m.sum() < 6:
+                continue
+            ln = line_of(m, ref_cell(A, cls, body, a["row"], f), height)
+            if not ln:
+                continue
+            front = gaussian_filter(cf.astype(float), 1.5) >= gaussian_filter(cb.astype(float), 1.5)
+            out[(a["row"], f)] = dict(gx=ln["hx"] - sw.POX, gy=ln["hy"] - sw.POY, ang=math.atan2(ln["ty"] - ln["hy"], ln["tx"] - ln["hx"]),
+                                      len=ln["L"], hx=ln["hand"][0] - sw.POX, hy=ln["hand"][1] - sw.POY, elong=ln["elong"],
+                                      front=front, back=bool(cb.any()), cf=cf.astype(float), cb=cb.astype(float), name=f"{n}:{f}")
+            if n.split("_")[0] in ("idle", "walk"):
+                calm.append(ln["L"])
+    return out, (float(np.median(calm)) if calm else 0.35 * height), var
 
 
 POSES = {}
@@ -443,21 +742,24 @@ def icon_of(A, cls, res):
 
 
 def frame_of(A, cls, res, row, i):
-    """새 시트들에서 한 칸을 영웅 칸 좌표로 (wback 아래, weapon 위)."""
+    """새 시트들에서 한 칸을 영웅 칸 좌표로 (wback 아래, weapon 위). 두 배 그림(meta hd)이 있으면 그것으로 (화질 높음에서 입은 픽셀 그대로)."""
     H = A.man["yhero2"][cls]
     cw0, ch0 = H["cell"]
     hfx, hfy = H["foot"]
-    out = Image.new("RGBA", (cw0 * 2, ch0 * 2), (0, 0, 0, 0))
+    n = min((res[k][0]["hd"]["n"] if res[k][0].get("hd") else 1) for k in res)
+    out = Image.new("RGBA", (cw0 * 2 * n, ch0 * 2 * n), (0, 0, 0, 0))
     for kind in ("wback", "weapon"):
         if kind not in res:
             continue
         m, im = res[kind]
+        if n > 1:
+            m, im = m["hd"], m["_hdim"]
         cw, ch = m["cell"]
         fx, fy = m["foot"]
-        if (i + 1) * cw > im.width or (row + 1) * ch > im.height:
+        if (i + 1) * cw * n > im.width or (row + 1) * ch * n > im.height:
             continue
-        t = im.crop((i * cw, row * ch, (i + 1) * cw, (row + 1) * ch))
-        out.alpha_composite(t, (int(hfx + cw0 / 2 - fx), int(hfy + ch0 / 2 - fy)))
+        t = im.crop((i * cw * n, row * ch * n, (i + 1) * cw * n, (row + 1) * ch * n))
+        out.alpha_composite(t, (int(hfx + cw0 / 2 - fx) * n, int(hfy + ch0 / 2 - fy) * n))
     return out
 
 
@@ -474,6 +776,18 @@ def build(assets, gear, *argv):
     windex = json.load(open(wi_p, encoding="utf-8")) if os.path.isfile(wi_p) and only else {}
     gindex = json.load(open(gi_p, encoding="utf-8")) if os.path.isfile(gi_p) and only else {}
     n = 0
+    # (옛 그림 길은 칸마다 키우고 돌리고 줄여 느림 — 한 자루 10초 남짓: 일꾼 BOSS_GEAR_JOBS(기본 4)개로 나눠 미리 셈)
+    todo = [(raid, cls) for raid in base if raid in OLD and (not only or raid in only) for cls in CLASSES]
+    pre = {}
+    if todo:
+        global _JOB
+        _JOB = (A, tints, opt["old"])
+        for c in CLASSES:
+            ref_poses_cached(A, c)
+        from multiprocessing import Pool
+        with Pool(int(os.environ.get("BOSS_GEAR_JOBS", "4"))) as P:
+            for k, r in zip(todo, P.map(_transplant_job, todo)):
+                pre[k] = r
     for raid in base:
         if only and raid not in only:
             continue
@@ -483,7 +797,7 @@ def build(assets, gear, *argv):
         for cls in CLASSES:
             b = base.get(raid, {}).get(cls)
             if raid in OLD:
-                r = transplant(A, cls, OLD[raid], col, opt["old"])
+                r = pre[(raid, cls)]
                 got = (r, {}, 0) if r else None
             elif not b:
                 continue
@@ -498,6 +812,11 @@ def build(assets, gear, *argv):
                 fn = piece + ("_wb" if kind == "wback" else "") + ".webp"
                 im.save(os.path.join(wd, fn), lossless=True, method=6)
                 meta = {"kind": kind, "file": "sinsu/" + fn, "cols": m["cols"], "cell": m["cell"], "foot": m["foot"], "side": m["side"]}
+                if m.get("hd"):
+                    # (화질 높음의 두 배 그림: game.js heroLookParts가 R > 1에서 고름)
+                    fn2 = fn[:-5] + "_hd%d.webp" % m["hd"]["n"]
+                    m["_hdim"].save(os.path.join(wd, fn2), lossless=True, method=6)
+                    meta["hd"] = {"file": "sinsu/" + fn2, **m["hd"]}
                 if kind == "wback":
                     meta["variant"] = "s_" + piece
                 windex.setdefault(cls, {})[piece + ("_wb" if kind == "wback" else "")] = meta
@@ -511,6 +830,15 @@ def build(assets, gear, *argv):
     print(f"{n} boss weapons -> {od}")
     if "into" in opt:
         install(od, opt["into"])
+
+
+_JOB = None
+
+
+def _transplant_job(k):
+    A, tints, old_dir = _JOB
+    raid, cls = k
+    return transplant(A, cls, OLD[raid], hex_rgb(tints.get(raid, "#888888")), old_dir)
 
 
 def install(od, assets):
@@ -529,7 +857,9 @@ def install(od, assets):
     for cls, pieces in json.load(open(os.path.join(wd, "index.json"), encoding="utf-8")).items():
         for piece, meta in pieces.items():
             shutil.copyfile(os.path.join(wd, os.path.basename(meta["file"])), os.path.join(assets, "yhero2", meta["file"]))
-            man["yhero2"][cls]["layers"].setdefault(meta["kind"], {})[meta.get("variant") or "s_" + piece] = {k: meta[k] for k in ("file", "cols", "cell", "foot", "side")}
+            if meta.get("hd"):
+                shutil.copyfile(os.path.join(wd, os.path.basename(meta["hd"]["file"])), os.path.join(assets, "yhero2", meta["hd"]["file"]))
+            man["yhero2"][cls]["layers"].setdefault(meta["kind"], {})[meta.get("variant") or "s_" + piece] = {k: meta[k] for k in ("file", "cols", "cell", "foot", "side", "hd") if k in meta}
     os.makedirs(os.path.join(assets, "gicon"), exist_ok=True)
     for key, fn in json.load(open(os.path.join(gd, "index.json"), encoding="utf-8")).items():
         shutil.copyfile(os.path.join(gd, fn), os.path.join(assets, "gicon", fn))

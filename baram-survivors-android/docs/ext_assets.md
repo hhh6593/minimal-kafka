@@ -257,6 +257,24 @@ sd_ougi_jung_sword_b/_f, sd_ougi_sa_sword, sd_ougi_jung_magic, sd_ougi_sa_magic,
 아이콘(gicon "보스장비:<레이드>:<직업>")은 그 레이어의 서기, 걷기 칸 하나를 그대로 오려 키운 것이라 입은 모습과 같은 픽셀이다.
 스타일룸 그림도 살폈지만(GEAR_DIR/sinsu_worn/raw) 직업마다 보스와 이어지는 꼴을 고르기 어려워 이번에는 쓰지 않았다.
 
+넷째 판 (사용자 "레이드 보스무기도 너무 이미지가 깨진다 이거 업스케일링 필요할거같은데"): 옛 그림(20~45px)을 그 크기에서 최근접으로 돌리고
+0.4~1.1배로 섞어 줄이던 것이 깨짐의 원인이었다 (1px 자루가 계단으로 끊기고, 빛깔이 섞여 덩이가 됨). 이제 tools/pixel_upscale.py로 먼저 xBRZ 4배로
+키우고, 큰 그림을 돌린 뒤 칸마다 원작 빛깔 하나를 고르는 줄임(myeongpum_assets.pixel_down)과 원작 빛깔 표로 되돌림(palette_snap)을 거쳐,
+연처럼 어두운 테두리 한 겹을 두른다. 화질 높음용 3배 그림(meta.hd, n 3: 휴대폰 Z 3에서 그대로 찍힘)도 같이 굽는다.
+초우황의 형광 초록은 그림 전체의 빛깔 진하기만 0.6배로 (표 sat). 키우고 줄이는 셈만 썼고 손으로 그린 픽셀은 없다.
+도깨비 방망이만 옛 그림을 쇠가시 박힌 645로 바꾸고 Scale2x로 키움 (1309는 가시 없는 민 방망이라 어느 길로 키워도 갈색 덩이였다).
+손 자리 (사용자 "손위치 또 다 안맞네 새로 추가하는애들"): 직업마다 연 원작 기본 무기 레이어 하나(boss_gear_assets.py REF: 목도, 철도, 영혼마령봉, 대모홍접선,
+바람홍옥단봉, 용주제사도, 뼈방망이, 나무백도, 용섬제일궁, 나무창, 가람권갑)를 칸마다 따라, 그 칸 알파의 긴 축, 손 쪽 끝, 길이, 앞뒤에 새 무기의 자루 끝을 맞춘다
+(휘두름 자국은 테두리 없는 띠라 빼고 셈). ref_check가 칸마다 자루 끝 거리와 각을 잰다.
+비교한 길: 예전 길, Scale2x 두 번, xBRZ, Real-ESRGAN anime(테두리 있음/없음). 결과 그림에 들어가는 것은 셈의 결과 픽셀뿐이고 도구와 모델은 앱에 들어가지 않는다.
+
+| 도구 / 모델 | 만든 이 | 받은 곳 | 라이선스 | 쓴 곳 |
+|---|---|---|---|---|
+| xBRZ (xbrz.py 판 C 소스, libxbrz.so로 빌드) | Zenju; Python 판 io mintz | https://github.com/ioistired/xbrz.py | xBRZ 본체 GPL-3.0, xbrz.py AGPL-3.0 (빌드 도구로만 씀, 저장소와 앱에 넣지 않음) | 보스 무기 그림 4배 키움 (채택) |
+| Real-ESRGAN x4plus anime 6B (ONNX 변환본) | Xintao Wang 외; ONNX 변환 RekluzLabs | https://huggingface.co/RekluzLabs/realesrgan_anime6b.onnx | BSD-3-Clause | 비교만 (채택 안 함: 줄인 뒤 xBRZ와 거의 같고 느림) |
+| onnxruntime 1.29 (pip) | Microsoft | PyPI | MIT | 위 모델 돌림 (비교만) |
+| Scale2x / Scale3x (EPX, AdvMAME) | Andrea Mazzoleni의 공개 알고리즘, tools/pixel_upscale.py에 직접 구현 | - | 알고리즘 (코드는 저장소 것) | 비교만 |
+
 ## 글꼴 (web/fonts/, 앱에 그대로 들어간다; 인터넷에서 받지 않는다)
 
 | 파일 | 글꼴, 만든 이 | 출처 | 라이선스 | 쓰는 곳 |
@@ -274,7 +292,7 @@ bossgear_base.js의 연 코디 바탕은 구운 그림이 없는 빌드에서만
 |---|---|---|---|
 | 멧돼지왕의 엄니 | raid_boar | itemImage/1142.png | 휘어진 엄니 |
 | 산군의 발톱 | raid_tiger | itemImage/2349.png | 흰 바탕 금빛 톱날 칼 |
-| 도깨비대장의 방망이 | raid_goblin | itemImage/1309.png | 굵은 방망이 |
+| 도깨비대장의 방망이 | raid_goblin | itemImage/645.png | 쇠가시 박힌 방망이 (넷째 판에서 1309 민 방망이를 바꿈, Scale2x로 키움) |
 | 삼두룡의 세 머리 | raid_hydra | itemImage/1181.png | 세 갈래 머리 갈고리 |
 | 흑술사의 혼부림 | raid_sorcerer | itemImage/1174.png | 눈알 박힌 검은 지팡이 |
 | 해왕의 물결창 | raid_sea | itemImage/1103.png | 푸른 삼지창 |
