@@ -85,13 +85,19 @@ def pixel_down(rgba, k, cover=RETOUCH_COVER, n=4, ky=None):
         smp = rgba[sy[r0 * n:r1 * n]][:, sx]  # ((r1-r0)*n, W*n, 4)
         smp = smp.reshape(r1 - r0, n, W, n, 4).transpose(0, 2, 1, 3, 4).reshape(r1 - r0, W, n * n, 4)
         on = smp[..., 3] > 0
+        # (빈 칸은 건너뜀: 돌린 그림의 네모 캔버스는 거의 비어 있다 — 결과는 같고 몇 배 빠름, tools/weapon_motion.py)
+        live = on.any(-1)
+        if not live.any():
+            continue
+        yy, xx = np.nonzero(live)
+        smp, on = smp[yy, xx], on[yy, xx]
         rgb = smp[..., :3].astype(np.int16)
-        d = np.abs(rgb[:, :, :, None, :] - rgb[:, :, None, :, :]).sum(-1, dtype=np.int32)
-        cost = np.where(on[:, :, None, :], d, 0).sum(-1) + np.where(on, 0, 1 << 28)
+        d = np.abs(rgb[:, :, None, :] - rgb[:, None, :, :]).sum(-1, dtype=np.int32)
+        cost = np.where(on[:, None, :], d, 0).sum(-1) + np.where(on, 0, 1 << 28)
         pick = cost.argmin(-1)
-        o = np.take_along_axis(smp, pick[..., None, None], 2)[:, :, 0].copy()
+        o = np.take_along_axis(smp, pick[..., None, None], 1)[:, 0].copy()
         o[..., 3] = np.where(on.mean(-1) >= cover, 255, 0)
-        out[r0:r1] = o
+        out[r0 + yy, xx] = o
     return out
 
 

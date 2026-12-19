@@ -314,7 +314,8 @@ export function loadCostumes() {
   const m = A && A.M() && A.M().ycostume;
   if (loading || !m || !m.index) return loading || Promise.resolve(null);
   loading = fetch('assets/' + m.index).then(r => r.json()).then(j => {
-    const metas = j.files.map(([file, cols, cw, ch, fx, fy, side]) => ({ file, cols, cell: [cw, ch], foot: [fx, fy], side }));
+    // (여덟째 칸 hd: 화질 높음 장 {file, cols, cell, foot, n} — 매니페스트 레이어의 hd와 같은 꼴, tools/weapon_motion.py가 다시 쥐인 빌림 무기)
+    const metas = j.files.map(([file, cols, cw, ch, fx, fy, side, hd]) => ({ file, cols, cell: [cw, ch], foot: [fx, fy], side, ...(hd ? { hd } : {}) }));
     const items = {};
     for (const [id, [kind, name, grade, set, whole, icon]] of Object.entries(j.items)) {
       if (/\[사용안함\]|사용안함/.test(name)) continue; // 연's retired entries ("[사용안함]용마제일검")
