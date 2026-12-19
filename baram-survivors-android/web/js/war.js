@@ -2228,6 +2228,9 @@ export const War = {
   healed: (m, n) => credit(A.G().war.hero, 'heal', n),
   drawBody: b => drawBody(b),
   drawMap: (cx, cy) => drawMap(cx, cy),
+  /** 지붕 앞그림 (game.js, overroof.js): this field's key in tools/over_roofs.json, and its ground for a box. */
+  overKey: () => { const d = A.G().war.def; return `${d.dir === 'yhunt' ? 'hunt' : 'war'}:${d.map || d.id}`; },
+  fieldPaint: (g, x, y, w, h) => fieldPaint(g, x, y, w, h),
   drawGround: () => drawGround(),
   hud: () => hud(),
   /** True while the opening count runs: the field waits. */
@@ -14930,6 +14933,22 @@ function jgActs(G, W) {
 // ---------------------------------------------------------------- drawing
 
 const TITLE_RAID_MAX = 3;
+/** The field's ground for the world box (x0, y0, w, h) into g (its transform set): the ground's buffer (drawMap), the roofs'
+ *  pictures (game.js 지붕 앞그림). False while a piece is still loading. */
+function fieldPaint(g, x0, y0, w, h) {
+  const W = A.G().war, m = W.map, c = m.chunk, pre = fieldPre(W.def), big = bigField(m);
+  let ok = true;
+  for (let cy = Math.max(0, Math.floor(y0 / c)); cy * c < Math.min(m.h, y0 + h); cy++)
+    for (let cx = Math.max(0, Math.floor(x0 / c)); cx * c < Math.min(m.w, x0 + w); cx++) {
+      const path = `${pre}${cx}_${cy}.${m.ext || 'png'}`, im = mapBms.get(path) || A.images[path];
+      if (!im || !im.width) { ok = false; if (big) fieldNeed(path, m, x0 + w / 2, y0 + h / 2); continue; }
+      const sx = Math.max(0, Math.floor(x0 - cx * c)), sy = Math.max(0, Math.floor(y0 - cy * c));
+      const sw = Math.min(im.width - sx, Math.ceil(x0 + w - cx * c - sx) + 1), sh = Math.min(im.height - sy, Math.ceil(y0 + h - cy * c - sy) + 1);
+      if (sw > 0 && sh > 0) g.drawImage(im, sx, sy, sw, sh, cx * c + sx, cy * c + sy, sw, sh);
+    }
+  if (W.def.dim) { g.fillStyle = W.def.dim; g.fillRect(x0, y0, w, h); }
+  return ok;
+}
 function drawMap(camX, camY) {
   { const Wd = A.G().war; if (Wd) Wd.ttlN = 0; } // (레이드 칭호 띠: 이 그림의 몇 개째)
   const G = A.G(), W = G.war, m = W.map, ctx = A.ctx, VW = A.VW(), VH = A.VH();
@@ -14947,19 +14966,7 @@ function drawMap(camX, camY) {
     for (let cy = Math.max(0, Math.floor((camY - c / 2) / c)); cy * c < Math.min(m.h, camY + VH + c / 2); cy++)
       for (let cx = Math.max(0, Math.floor((camX - c / 2) / c)); cx * c < Math.min(m.w, camX + VW + c / 2); cx++) fieldNeed(`${pre}${cx}_${cy}.${m.ext || 'png'}`, m, mx, my);
   }
-  A.drawGroundCached(`war:${pre}`, camX, camY, (g, x0, y0, w, h) => {
-    let ok = true;
-    for (let cy = Math.max(0, Math.floor(y0 / c)); cy * c < Math.min(m.h, y0 + h); cy++)
-      for (let cx = Math.max(0, Math.floor(x0 / c)); cx * c < Math.min(m.w, x0 + w); cx++) {
-        const path = `${pre}${cx}_${cy}.${m.ext || 'png'}`, im = mapBms.get(path) || A.images[path];
-        if (!im || !im.width) { ok = false; if (big) fieldNeed(path, m, x0 + w / 2, y0 + h / 2); continue; }
-        const sx = Math.max(0, Math.floor(x0 - cx * c)), sy = Math.max(0, Math.floor(y0 - cy * c));
-        const sw = Math.min(im.width - sx, Math.ceil(x0 + w - cx * c - sx) + 1), sh = Math.min(im.height - sy, Math.ceil(y0 + h - cy * c - sy) + 1);
-        if (sw > 0 && sh > 0) g.drawImage(im, sx, sy, sw, sh, cx * c + sx, cy * c + sy, sw, sh);
-      }
-    if (W.def.dim) { g.fillStyle = W.def.dim; g.fillRect(x0, y0, w, h); }
-    return ok;
-  });
+  A.drawGroundCached(`war:${pre}`, camX, camY, fieldPaint);
   // Test (__dbgWar.walls): the walk grid's closed tiles over the map, to hold against its walls.
   if (window.__dbgWar && window.__dbgWar.walls) {
     ctx.save();

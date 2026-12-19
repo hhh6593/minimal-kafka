@@ -3166,6 +3166,30 @@ function quickselect(a, n, k) {
   }
 }
 
+/** 지붕 앞그림 (game.js overBodies): the 연 map's own box (x0, y0, w, h, its px before any mirror) into g; and where the map's
+ *  parts lie in the world (넓은 사냥터: the halves joined to their mirrors) — the halves turned upside down are left out. */
+function arenaSrcPaint(g, x0, y0, w, h) {
+  const R = A.G().arena, m = R.src, c = m.chunk;
+  let ok = true;
+  for (let cy = Math.max(0, Math.floor(y0 / c)); cy * c < Math.min(m.h, y0 + h); cy++)
+    for (let cx = Math.max(0, Math.floor(x0 / c)); cx * c < Math.min(m.w, x0 + w); cx++) {
+      const path = `yhunt/${R.id}_${cx}_${cy}.${m.ext || 'png'}`, im = arenaBms.get(path) || A.images[path];
+      if (!im || !im.width) { ok = false; continue; }
+      const sx = Math.max(0, x0 - cx * c), sy = Math.max(0, y0 - cy * c);
+      const sw = Math.min(im.width, x0 + w - cx * c) - sx, sh = Math.min(im.height, y0 + h - cy * c) - sy;
+      if (sw > 0 && sh > 0) g.drawImage(im, sx, sy, sw, sh, cx * c + sx, cy * c + sy, sw, sh);
+    }
+  return ok;
+}
+function arenaViews() {
+  const R = A.G().arena, m = R.src, T = A.TILE, mir = R.mir;
+  if (R.views) return R.views;
+  const halves = (ax, full) => (ax ? [[0, ax.a * T, ax.b * T, ax.mirFirst], [(ax.b - ax.a) * T, ax.a * T, ax.b * T, !ax.mirFirst]] : [[0, 0, full, false]]);
+  const v = [];
+  for (const [oy, sy0, sy1, fy] of halves(mir.y, m.h)) if (!fy) for (const [ox, sx0, sx1, fx] of halves(mir.x, m.w)) v.push({ ox, oy, sx0, sx1, sy0, sy1, fx });
+  R.views = v;
+  return v;
+}
 function drawMap(ctx, camX, camY) {
   const G = A.G(), R = G.arena, m = R.map, c = m.chunk;
   // Into the ground's buffer (game.js drawGroundCached): painted again only as the view leaves it.
@@ -4097,7 +4121,7 @@ export function initHunt(api) {
     // 사냥터 볼거리 (huntmore.js): 결과창 기다림(비경), 비경에서 밀려남, 사냥터 카드 줄, 결과창 줄, 숙련 ★ 상한, 업적 수
     holding: () => More.holding(), lairLost: () => More.lairLost(), cardLine: id => More.cardLine(id), resultsMore: st => More.results(st), STAR_MAX: More.STAR_MAX, featCount: () => More.featCount(),
     ground: drawGoal, move, hurtBy, GROUNDS, GROUPS, groundOf: ground,
-    open, line, cam, drawMap, minimap, flowDirs, reach, spawnTile, ambient, sweep, sweepKill, MODES, starTotal,
+    open, line, cam, drawMap, arenaSrcPaint, arenaViews, minimap, flowDirs, reach, spawnTile, ambient, sweep, sweepKill, MODES, starTotal,
     world, reachAdd, cdK, tryExecute, react, elemOf, dash, cancel, chainPower, hurtTaken, grade, trainTried, firstPicks, slamFell, SLAM, FORM,
     TERR, terrShare, campIdle, rewardK, comboGap, radar, camps, holdRing, wanted, cardTag, cardPlus,
     bossPatternsOf: id => BOSS_PATTERNS[id] || null, // (game.js BOSS_SIGNATURE: a hunting boss's own blow for its signature)

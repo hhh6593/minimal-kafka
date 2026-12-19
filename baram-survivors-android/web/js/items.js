@@ -20,11 +20,11 @@ import { CAPES, capeNames } from './capes.js';
 import { REGION, REGION_COLOR, regionNames } from './region.js';
 import { EGG, EGG_SIG, EGG_AURA } from './egg.js';
 import { OLDB, OLDB_HINT, OLDB_COLOR } from './oldbaram.js';
-import { BOSS_ITEMS, BOSS_GEAR, BOSS_BASE, BOSS_GEAR_TIER } from './bossgear.js';
+import { BOSS_ITEMS, BOSS_GEAR, BOSS_BASE, BOSS_GEAR_TIER, bossLayer } from './bossgear.js';
 import { CHAMP_GEAR, champNames } from './champgear.js';
 export { CHAMP_GEAR, CHAMP_TIER, CHAMP_STAR_COST } from './champgear.js';
 export { EGG, EGG_SIG, EGG_COLLAB, EGG_FLASHY } from './egg.js';
-export { BOSS_GEAR, BOSS_ITEMS, BOSS_ITEM_OF, BOSS_DROP, BOSS_GEAR_TIER, bossSigText } from './bossgear.js';
+export { BOSS_GEAR, BOSS_ITEMS, BOSS_ITEM_OF, BOSS_DROP, BOSS_GEAR_TIER, bossSigText, bossLayer, bossIconKey } from './bossgear.js';
 export { OLDB, OLDB_OF, OLDB_DENS, OLDB_TIER, OLDB_HINT, OLDB_COLOR, OLDB_ICONS, oldbCount } from './oldbaram.js';
 export { REGION, REGION_TIER, INDIA_GROUNDS, SILLA_GROUNDS } from './region.js';
 import { MYEONGPUM, myeongpumNames, DM_SINGAP } from './myeongpum.js';
@@ -1787,9 +1787,12 @@ for (const c of BOSS_ITEMS) {
     c.look[k] = line[rt >= 0 ? rt : line.length - 1];
     if (per[k]) c.base[k] = [per[k][0]];
     c.tint[k] = BOSS_GEAR[raid].tint;
+    // (2026-12-19 사용자 "레이드 보스 무기는 그냥 색칠놀이 아니야? 아이템 실제 외형이랑 아이콘도 다른데"): 빌드에 구운 그림이 있으면 그 레이어
+    // (tools/boss_gear_assets.py: 바탕 위에 보스 그림 조각, 빛깔도 구워 넣음)와 같은 픽셀의 아이콘 — 물들임(tint)은 구운 그림이 없을 때만 (game.js bossBaked)
+    (c.worn = c.worn || {})[k] = bossLayer(raid, k);
   }
   CRAFTS.push(c);
-  const sp = { id: c.id, src: 'craft', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0, gyeok: null, base: c.base, tint: c.tint,
+  const sp = { id: c.id, src: 'craft', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0, gyeok: null, base: c.base, tint: c.tint, worn: c.worn,
     srcName: `${RAIDS.find(r => r.id === raid).name} 보스가 드물게 (그 레이드를 이길 때만, 영웅과 신화는 더 잘, 천장)` };
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;
