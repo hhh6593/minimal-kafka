@@ -179,12 +179,28 @@ def transplant(A, cls, spec, col, old_dir, how=None, hd=None, outline=None):
     if not outline:
         conf["outline"] = lambda x: np.pad(x, ((1, 1), (1, 1), (0, 0)))
     out = {}
+    def render1(ps):
+        res = {}
+        with tempfile.TemporaryDirectory() as td:
+            got = sw.weapon_layers(h2, H, cls, "bgold", conf, None, ps, Lc, td, rows, cols, height, 1.0, down=down)
+            for key, meta in got.items():
+                sh = np.array(Image.open(os.path.join(td, os.path.basename(meta["file"]))).convert("RGBA"))
+                sh, cell, foot = sw.tight(sh, rows, cols, meta["cell"], meta["foot"])
+                res[meta["kind"]] = ({"cols": cols, "cell": list(cell), "foot": list(foot), "side": []}, Image.fromarray(sh))
+        return res
+    out = render1(poses)
+    if how != "current":
+        # (한 번 그려 칸마다 자루 끝을 재고, 어긋난 만큼 손 자리를 되밀어 다시 그림: 테두리, 줄임의 반올림, 자루 끝 부스러기 빼기로
+        #  큰 직업에서 2~4px 어긋나던 것. 몸 앞뒤와 주먹 자리는 그대로)
+        err = grip_err(out, poses)
+        fixd = {}
+        for k, v in poses.items():
+            e = err.get(k)
+            fixd[k] = {**v, "gx": v["gx"] - e[0], "gy": v["gy"] - e[1]} if e and math.hypot(e[0], e[1]) > 0.8 else v
+        if any(fixd[k] is not poses[k] for k in poses):
+            poses = fixd
+            out = render1(poses)
     with tempfile.TemporaryDirectory() as td:
-        got = sw.weapon_layers(h2, H, cls, "bgold", conf, None, poses, Lc, td, rows, cols, height, 1.0, down=down)
-        for key, meta in got.items():
-            sh = np.array(Image.open(os.path.join(td, os.path.basename(meta["file"]))).convert("RGBA"))
-            sh, cell, foot = sw.tight(sh, rows, cols, meta["cell"], meta["foot"])
-            out[meta["kind"]] = ({"cols": cols, "cell": list(cell), "foot": list(foot), "side": []}, Image.fromarray(sh))
         if hd > 1 and how != "current":
             got2 = sw.weapon_layers(h2, H, cls, "bgold", conf, None, poses, Lc, td, rows, cols, height, 1.0, down=down, hd=hd)
             for key, meta in got2.items():
@@ -483,17 +499,16 @@ def res_mask(res, row, f, PW, PH, POX, POY):
     return m
 
 
-def ref_check(A, cls, res):
-    """칸마다 새 무기의 자루 끝이 본보기의 자루 끝에서 몇 px, 각이 몇 도 어긋났나: [(칸 이름, 거리, 각 차), ...] (나쁜 차례)."""
+def grip_err(res, poses):
+    """칸마다 새 무기의 자루 끝이 본보기 자루 끝에서 어긋난 만큼: {(row, f): (dx, dy, 각 차 도)} (마스크가 없으면 None)."""
     sys.path.insert(0, HERE)
     import sinsu_worn as sw
-    poses = ref_poses_cached(A, cls)[0]
-    rows = []
+    out = {}
     for (r, f), p in poses.items():
         m = res_mask(res, r, f, sw.PW, sw.PH, sw.POX, sw.POY)
         ys, xs = np.nonzero(m)
         if len(xs) < 4:
-            rows.append((p["name"], 99.0, 180.0))
+            out[(r, f)] = None
             continue
         h = np.array([p["gx"] + sw.POX, p["gy"] + sw.POY])
         u = np.array([math.cos(p["ang"]), math.sin(p["ang"])])
@@ -503,8 +518,16 @@ def ref_check(A, cls, res):
         d = np.hypot(P[:, 0] - e[0], P[:, 1] - e[1])
         tp = P[d >= np.quantile(d, 0.95)].mean(0)
         a = math.degrees(math.atan2(tp[1] - e[1], tp[0] - e[0]) - p["ang"])
-        a = (a + 180) % 360 - 180
-        rows.append((p["name"], float(np.hypot(*(e - h))), abs(a)))
+        out[(r, f)] = (float(e[0] - h[0]), float(e[1] - h[1]), abs((a + 180) % 360 - 180))
+    return out
+
+
+def ref_check(A, cls, res):
+    """칸마다 새 무기의 자루 끝이 본보기의 자루 끝에서 몇 px, 각이 몇 도 어긋났나: [(칸 이름, 거리, 각 차), ...] (나쁜 차례)."""
+    poses = ref_poses_cached(A, cls)[0]
+    rows = []
+    for k, e in grip_err(res, poses).items():
+        rows.append((poses[k]["name"], 99.0, 180.0) if e is None else (poses[k]["name"], math.hypot(e[0], e[1]), e[2]))
     return sorted(rows, key=lambda x: -(x[1] / 2 + x[2] / 10))
 
 
