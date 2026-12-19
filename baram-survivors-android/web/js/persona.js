@@ -35,12 +35,14 @@ export const ARCH_KEYS = Object.keys(ARCH);
 // the town's own people (주모, 순라꾼, 떠돌이 검객 …) are of these: no 뉴비, 훈수꾼, 정사 광신자 among them
 const FOLK_MAP = { newb: 'rustic', coach: 'grump', jeong: 'loyal', sapa: 'rude', jealous: 'grump' };
 const WSUM = ARCH_KEYS.reduce((s, k) => s + ARCH[k].w, 0);
+/** 이름에서 앞의 [칭호]를 뗀 것 (같은 사람이면 칭호가 바뀌어도 같은 성격, 같은 관계). */
+const bareName = n => String(n).replace(/^\[[^\]]*\]\s*/, '');
 
 /** A name's archetype (the same name, the same one). who: { name, arch?, pz? }; a townsperson (pz 'npc') one of FOLK's. */
 export function archOf(who) {
   if (!who) return null;
   if (who.arch && (who.archN === undefined || who.archN === who.name)) return who.arch;
-  const nm = String(who.name || '').replace(/^\[[^\]]*\]\s*/, '');
+  const nm = bareName(who.name || '');
   if (!nm) return null;
   let r = hashStr(nm) % WSUM, k = ARCH_KEYS[0];
   for (const x of ARCH_KEYS) { if ((r -= ARCH[x].w) < 0) { k = x; break; } }
@@ -141,14 +143,14 @@ const REL_KEY = { beat: 'b', kill: 'k', lost: 'l', help: 'h', saved: 's', outbid
 export function relNote(name, kind) {
   const R = relStore(), f = REL_KEY[kind];
   if (!R || !name || !f) return;
-  const n = String(name).replace(/^\[[^\]]*\]\s*/, '');
+  const n = bareName(name);
   const r = R[n] || (R[n] = {});
   r[f] = Math.min(99, (r[f] || 0) + 1);
   r.t = Math.floor(Date.now() / 864e5);
   const ks = Object.keys(R);
   if (ks.length > REL.cap) { ks.sort((a, b) => (R[a].t || 0) - (R[b].t || 0)); for (const x of ks.slice(0, ks.length - REL.cap)) delete R[x]; }
 }
-export function relOf(name) { const R = relStore(); return R && name ? R[String(name).replace(/^\[[^\]]*\]\s*/, '')] || null : null; }
+export function relOf(name) { const R = relStore(); return R && name ? R[bareName(name)] || null : null; }
 /** How `who` feels toward the hero by what passed between them, by its archetype: grudge · respect · fear · thanks · smug · null. */
 export function relMood(who) {
   const r = who && relOf(who.name);
