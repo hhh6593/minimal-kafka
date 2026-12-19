@@ -35084,13 +35084,12 @@ function weaponVisualOf(cls, gear) {
  *  각 그림의 한결같은 칸만 골라(시전의 나타나고 사라지는 칸은 뺌) 돌리거나 왕복해 끊김 없게, 보이는 폭(w)으로 크기를 맞춘다.
  *  영웅 뒤에 옅게(a), 겹마다 fxBlit 한 번. (fx: 그림, i0~i1: 도는 칸, ms: 칸 시간, pp: 왕복, w: 보이는 폭 px,
  *  ky: 세로 눌림(위에서 본 원을 바닥에 눕힘), oy: 발에서 위아래, up: 발에 세움(아니면 가운데), a: 알파) */
-// (2026-12-19 사용자 "빨간 바닥 장판 이펙트 다 안 빠졌어": 사파의 바닥 핏빛 달 고리 o_mk_yeonok 은 뺐다. 치는 것 없는 장식이 발밑에 늘
-// 깔려 붉은 장판처럼 보였다. 9차, 옥새 상점의 솟는 기운(몸 둘레, 바닥 아님)만 옅게 남긴다)
+// (2026-12-19 사용자: 사파 진영 오라(발밑 핏빛 달 고리)는 남긴다. 거슬린다던 것은 가로로 긴 바닥 띠 fz_crimson(faction.js, 뺐음)이었다)
 const SIDE_AURA = {
-  sa: [],
+  sa: [{ fx: 'o_mk_yeonok', i0: 0, i1: 8, ms: 90, w: 80, ky: 0.42, oy: 2, a: 0.55 }],
 };
 const SIDE_RISE = {
-  sa: [{ fx: 'o_w_heukaura', i0: 0, i1: 7, ms: 80, pp: true, w: 62, ky: 0.9, oy: -20, a: 0.35 }],
+  sa: [{ fx: 'o_w_heukaura', i0: 0, i1: 7, ms: 80, pp: true, w: 62, ky: 0.9, oy: -20, a: 0.5 }],
 };
 const fxSpans = new Map();
 /** The part of an effect's cells i0..i1 that shows (its bb, the cells' trimmed boxes, put together once). */
