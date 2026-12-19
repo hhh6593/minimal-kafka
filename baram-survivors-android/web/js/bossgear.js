@@ -31,6 +31,7 @@ const F = {
   pink: 'hue-rotate(110deg) saturate(1.4) brightness(1.2)', dark: 'saturate(0.4) brightness(0.55) contrast(1.3)', steel: 'grayscale(1) brightness(1.3)',
   orange: 'hue-rotate(-20deg) saturate(1.6)', toxic: 'hue-rotate(-60deg) saturate(2)',
   violet: 'hue-rotate(165deg) saturate(1.3)', // (초록 그림을 보랏빛으로: 진여왕지주의 거미독)
+  moon: 'hue-rotate(190deg) saturate(0.6) brightness(1.25)', // (주황 달을 옅은 달빛으로: 수화 늑대왕)
 };
 
 // 레이드 id: name 이름, tint 물들일 색, aura {color 빛, mote 알갱이, fx 발밑 보스 그림, k 크기, tint}, sig {name, cd, line 쏠 때 한마디, parts}
@@ -165,17 +166,17 @@ export const BOSS_GEAR = {
   // 수화 늑대왕: 만월이 떠오르고 앞을 발톱으로 할퀴어 감
   raid_suhwa: { name: '수화 늑대왕의 만월발톱', tint: '#b8c8f0', aura: { color: '190,210,255', mote: '240,245,255', fx: 'k_l_halfmoon', k: 0.45 },
     sig: { name: '만월 할퀴기', cd: 7, line: '달이 찼다!', parts: [
-      { shape: 'circle', at: 'self', r: 2.6, k: 1.2, fx: [['k_l_moonfull', 'fit']] },
+      { shape: 'circle', at: 'self', r: 2.6, k: 1.2, fx: [['k_l_moonfull', 'fit', F.moon]] },
       { shape: 'cone', r: 3, k: 1.6, delay: 0.3, fx: [['k_cl_claw', 'fit']] }] } },
   // 청린 용장: 창끝의 물살이 뻗고 끝에서 물감옥이 적을 끌어 가둠
   raid_cheongrin: { name: '청린 용장의 수옥창', tint: '#3a8ae0', aura: { color: '70,170,255', mote: '200,235,255', fx: 'k_u_p_bubble', k: 0.5 },
     sig: { name: '물감옥', cd: 7, line: '물속에 가둔다!', parts: [
-      { shape: 'line', len: 5, w: 1.2, k: 1.6, fx: [['k_cl_haeil', 'stretch']] },
+      { shape: 'line', len: 5, w: 1.2, k: 1.6, fx: [['k_cl_haeil', 'stamp']] },
       { shape: 'circle', at: 'end', r: 1.6, k: 1.2, delay: 0.3, pull: true, fx: [['k_u_p_bubble', 'fit']] }] } },
   // 스바르가의 수호천장: 둘레의 적마다 하늘 창이 꽂히고 발밑에 해가 뜸
   raid_svarga: { name: '수호천장의 천창', tint: '#e8b040', aura: { color: '255,205,90', mote: '255,240,180', fx: 'k_u_dk_gold', k: 0.5 },
     sig: { name: '천창무', cd: 7, line: '하늘 문을 지킨다!', parts: [
-      { shape: 'foes', range: 6, n: 6, r: 0.9, k: 1.6, fx: [['rx_skypillar2', 'pillar', F.gold], ['k_dk_goldhit', 'fit']] },
+      { shape: 'foes', range: 6, n: 6, r: 0.9, k: 1.6, fx: [['rx_skypillar2', 'pillar'], ['k_dk_goldhit', 'fit']] },
       { shape: 'circle', at: 'self', r: 2, k: 0.9, delay: 0.35, fx: [['k_m_sun', 'fit']] }] } },
 };
 
