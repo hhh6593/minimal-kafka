@@ -120,7 +120,7 @@ const F = {
   moon: 'hue-rotate(190deg) saturate(0.6) brightness(1.25)', // (주황 달을 옅은 달빛으로: 수화 늑대왕)
 };
 
-// 레이드 id: name 이름, tint 물들일 색, aura {color 빛, mote 알갱이, fx 발밑 보스 그림, k 크기, tint}, sig {name, cd, line 쏠 때 한마디, parts}
+// 레이드 id: name 이름, tint 물들일 색, aura {color 빛, mote 알갱이, fx 발밑 보스 그림, k 크기, tint, blades 몸 뒤에 떠 있는 칼(연 유닛 그림)}, sig {name, cd, line 쏠 때 한마디, parts}
 export const BOSS_GEAR = {
   // 멧돼지왕: 들이받는 돌진 — 앞으로 흙먼지 길
   raid_boar: { name: '멧돼지왕의 엄니', tint: '#9a6a3c', aura: { color: '210,150,80', mote: '240,200,140', fx: 'k_m_quake', k: 0.5 },
@@ -220,7 +220,10 @@ export const BOSS_GEAR = {
       { shape: 'circle', at: 'target', r: 1.8, k: 0.8, fx: [['rx_bloodink', 'fit']] },
       { shape: 'circle', at: 'target', r: 1.2, k: 1.8, delay: 0.3, fx: [['rx_bloodbeam', 'pillar'], ['rx_hellcut', 'fit']] }] } },
   // 오타케마루: 세 명검이 맞은 적의 줄을 가로지름 (평행한 세 줄)
-  raid_otake: { name: '오타케마루의 세 명검', tint: '#c8d0e0', aura: { color: '210,220,240', mote: '255,255,255', fx: 'k_mk_feint', k: 0.7, tint: F.steel },
+  // (2026-12-19 사용자 "세명검인데 검 한자루인 것도 이상하네": 손에는 소통련(구운 레이어), 대통련과 켄묘렌은 어깨 뒤에 떠 있음 — blades,
+  //  game.js drawBlades. 그림은 보스 곁의 세 칼과 같은 연 유닛 그림: $S/raid2/three_swords.md)
+  raid_otake: { name: '오타케마루의 세 명검', tint: '#c8d0e0', aura: { color: '210,220,240', mote: '255,255,255', fx: 'k_mk_feint', k: 0.7, tint: F.steel,
+    blades: [{ unit: 'y550226', side: -1, rgb: '255,120,40' }, { unit: 'y550227', side: 1, rgb: '120,200,255' }] },
     sig: { name: '삼명검 발도', cd: 7, line: '세 칼이 하나 된다!', parts: [-1, 0, 1].map((o, i) => ({ shape: 'line', at: 'target', cross: true, side: o, off: Math.PI / 2, len: 6, w: 0.9, k: 0.9,
       delay: i * 0.1, fx: [['k_ab_slash', 'stretch', F.steel]] })) } },
   // 봉인을 깬 구미호: 여우불 아홉이 맞은 자리 둘레에

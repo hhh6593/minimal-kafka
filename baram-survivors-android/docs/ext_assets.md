@@ -139,6 +139,20 @@ sd_ougi_jung_sword_b/_f, sd_ougi_sa_sword, sd_ougi_jung_magic, sd_ougi_sa_magic,
 | ext_gong | gong_01.ogg | 100 CC0 SFX, rubberduck | https://opengameart.org/content/100-cc0-sfx | CC0 | 시상 끝, 승급 알림 |
 | ext_bell | bell_03.ogg | 같음 | 같음 | CC0 | 칭호 획득, 명예 등급 상승 |
 
+## 무사·격투가 타격음 (2026-12-19, 직업 매력 개편; 원본 $S/classes/melee/dl, ffmpeg로 앞 무음을 자르고 끝을 흐리게, 소리 크기 맞춤 → assets/audio/sfx/ext_l_*, ext_mk_*.ogg, 표 web/js/melee.js)
+
+두 팩 모두 opengameart 페이지에서 CC0 확인. 원본 둘을 섞은 것은 섞은 원본을 함께 적는다.
+
+| 키 | 원본 | 팩, 만든 이 | 출처 | 라이선스 | 쓰는 곳 |
+|---|---|---|---|---|---|
+| ext_l_stab1 | hit15 + swish-13 (고역만) | 37 hits/punches, Independent.nu / Swishes Sound Pack, artisticdude | https://opengameart.org/content/37-hitspunches , https://opengameart.org/content/swishes-sound-pack | CC0 | 무사 타격 틱 |
+| ext_l_stab2 | hit23 + swish-12 (고역만) | 같음 | 같음 | CC0 | 무사 타격 틱 |
+| ext_l_thrust | swish-11 (1.12배 높게) | Swishes Sound Pack | 같음 | CC0 | 무사 찌르기 |
+| ext_l_sweep | swish-7 + swish-9 | Swishes Sound Pack | 같음 | CC0 | 무사 휘두르기, 돌진 |
+| ext_mk_jab1, 2, 3 | hit10, hit28, hit31 | 37 hits/punches | 같음 | CC0 | 격투가 타격 틱 |
+| ext_mk_heavy | hit37 + swish-3 (0.8배 낮게) | 두 팩 | 같음 | CC0 | 격투가 마지막 한 방 |
+| ext_mk_palm | hit22 (0.9배) + swish-7 (0.85배) | 두 팩 | 같음 | CC0 | 격투가 장풍, 땅 치기 |
+
 ## 끝판 갈래 무기 (2026-12-15, tools/route_weapon_assets.py → GEAR_DIR/yroute_add/; 설정 tools/route_weapons.json)
 
 원작 바람의나라 스타일룸(넥슨 아바타 서버 https://avatar.baram.nexon.com 의 Coordi/RenderAvatar 착용 렌더와 Item/Render 아이템 그림)의 무기.
@@ -339,3 +353,19 @@ bossgear_base.js의 연 코디 바탕은 구운 그림이 없는 빌드에서만
 받은 팩 원본: 20 Sword Sound Effects(sword_-_starninjas_1.zip), Tinysized SFX(tinysized.zip, CC0, https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx: 후보로만 받음),
 weapons-apparel.zip. GEAR_DIR/ext_cc0/snd/reaper/ 에 두고 `tools/reaper_sfx.sh GEAR_DIR/ext_cc0/snd/reaper GEAR_DIR/ext_sfx` → repack(ext_sfx)이 assets/audio/sfx 로.
 그림은 `tools/reaper_fx.py <PVFX effects> GEAR_DIR` → GEAR_DIR/yfx_ext/rpx_*.png.
+
+## 궁사 시위·화살, 도깨비 방망이 효과음 (2026-12-19, 원본은 $S/dl_ranged, 잘라서 ogg로 assets/audio/sfx/ext_*.ogg)
+
+연 원본에 날카로운 시위 소리, 화살이 박히는 소리, 나무 방망이 소리가 없어 채운다. 자른 구간은 ffmpeg로 앞 4ms·끝 120ms를 흐리고 60Hz 아래를 자른 뒤
+최고 -1dB로 맞춤(시위 소리와 화살 박힘은 압축기 5:1로 짧은 소리를 키움). 매니페스트 audio.sfx에 키를 더해야 들린다(assets는 git 밖).
+
+| 키 | 원본 파일, 자른 구간 | 제목, 만든 이 | 출처 | 라이선스 | 쓰는 곳 |
+|---|---|---|---|---|---|
+| ext_bow_a | Scythian Recurve Shoot.wav 0.19~0.55초 | Medieval sound effects - Weapon Textures, Ben Jaszczak & Brian Nelson | https://opengameart.org/content/medieval-sound-effects-weapon-textures | CC0 | 궁사 활쏘기, 연사 화살마다 |
+| ext_bow_b | 같은 파일 3.39~3.75초 | 같음 | 같음 | CC0 | 연사, 활쏘기의 둘째 소리 |
+| ext_bow_heavy | English Longbow Shoot.wav 1.23~1.73초 | 같음 | 같음 | CC0 | 조준 활쏘기의 강화 화살 |
+| ext_arrow_whiz | Crossbow Bolt Pass.wav 0.48~0.93초 | 같음 | 같음 | CC0 | (예비) |
+| ext_arrow_hit | hit_03.ogg | 100 CC0 SFX, rubberduck | https://opengameart.org/content/100-cc0-sfx | CC0 | 궁사 타격음 (YEON_TICKS) |
+| ext_club_hit | wooden_01.ogg | 같음 | 같음 | CC0 | 도깨비 타격음 (YEON_TICKS) |
+
+그림: 궁사의 강철 화살 ar_arrow, 조준 화살 ar_arrow_aim은 sx_sunarrow(Elemental Weapons, Cethiel, CC0, 위 표)를 CSS 필터로 물들인 둘째 이름(web/js/ranged.js). 새 그림 파일 없음.
