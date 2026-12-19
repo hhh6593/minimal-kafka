@@ -73,6 +73,19 @@ KW = {
     "raid_svarga": ["천장", "천", "금", "별", "성", "황금", "빛"],
 }
 
+# 보스를 닮은 꼴 (2026-12-19, 사용자 "레이드 보스 무기는 그냥 색칠놀이 아니야?"): 꼴이 보스와 바로 이어지는 연의 공용 코디 무기(11직업 모두 그 직업
+# 손에 그려 둔 것)가 있으면 근접·지팡이 직업(SHAPE_CLASSES)은 그것 — 해왕의 삼지창, 도깨비대장의 가시 방망이, 화령의 횃불, 지옥의 작두, 수호천장의 빛의창
+# 궁사(활)·격투가(권갑)·천인은 제 무기 꼴 그대로. 그 위에 보스 그림 조각을 붙이는 것은 tools/boss_gear_assets.py.
+SHAPE_CLASSES = ["warrior", "rogue", "mage", "poet", "magus", "dokkaebi", "reaper", "lancer"]
+SHAPE = {
+    # (2026-12-19 다시 봄: 멧돼지, 오공, 무신, 바루나, 수화는 예전 바탕이 더 나아 뺌)
+    "raid_goblin": (7100076, None),   # 구왕도깨비봉: 가시 박힌 도깨비 방망이
+    "raid_sea": (307156, None),       # 파도 삼지창
+    "raid_fire": (7100010, None),     # 횃불: 타오르는 불
+    "raid_hell": (7100068, None),     # 참마작두: 지하국대적의 큰 날
+    "raid_svarga": (307187, None),    # 빛의창: 천창
+}
+
 code = "".join(open(os.path.join(JS, f), encoding="utf-8").read() for f in os.listdir(JS) if f.endswith(".js") and not f.startswith("bossgear"))
 used_ids = set(re.findall(r"\b(\d{4,7})\b", code))
 
@@ -83,7 +96,7 @@ def flash(iid):
         im = Image.open(p).convert("RGBA")
     except Exception:
         return 0
-    px = [q for q in im.getdata() if q[3] > 40]
+    px = [q for q in (im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata()) if q[3] > 40]
     if not px:
         return 0
     sat = sum(max(r, g, b) - min(r, g, b) for r, g, b, a in px) / len(px)
@@ -134,6 +147,10 @@ for cls, L in LAYERS.items():
         if best:
             taken.add(best[0])
             out.setdefault(raid, {})[cls] = [int(best[0]), best[1]]
+        # (보스를 닮은 꼴이 있으면 그것: 이름으로 고른 것은 자리만 차지 — 뒤 레이드의 고름이 흔들리지 않게)
+        sh = SHAPE.get(raid)
+        if sh and cls in (sh[1] or SHAPE_CLASSES) and ("c%d" % sh[0]) in L.get("weapon", {}):
+            out.setdefault(raid, {})[cls] = [sh[0], clean(ITEMS[str(sh[0])][1])]
 
 print("// 레이드 보스 장비의 바탕 (2026-12-19, tools/boss_gear_pick.py가 만든 표 — 손으로 고치지 말고 도구를 다시 돌릴 것).")
 print("// 레이드마다 직업마다 연 코디 무기 하나: 그 보스를 닮은 이름의 것. bossgear.js가 이 위에 보스 빛깔과 오라를 얹는다.")

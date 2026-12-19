@@ -15,7 +15,7 @@ import { mrFixCp, mrDuelCp, MR, MR_STYLES, mulberry, mrNew, mrAdvance, mrRanks, 
 import * as MhS from './muhanseason.js'; // 무한장 시즌제, 주말 토너먼트, 전용 외형
 import { HELMS as HELMS_ALL, HELMS_LATE } from './items.js';
 import { EGG_SIG, EGG_COLLAB, OLDB_OF, OLDB_COLOR, OLDB_HINT, OLDB_TIER, OLDB_DENS, oldbCount } from './items.js';
-import { BOSS_GEAR, BOSS_ITEM_OF, BOSS_DROP, bossSigText } from './items.js'; // 레이드 보스 장비 (bossgear.js)
+import { BOSS_GEAR, BOSS_ITEM_OF, BOSS_DROP, bossSigText, bossIconKey } from './items.js'; // 레이드 보스 장비 (bossgear.js)
 import { EGG_LOOKS } from './egg.js'; // 콜라보 숨은 코디 // 이스터에그 무기 (egg.js)
 import { CAPES as CAPES_ALL } from './capes.js';
 import * as Social from './social.js'; // 함께 사는 세상 (2026-12-09): 천하 소식, 내 소식, 귓속말
@@ -5021,8 +5021,14 @@ function dragonIcon(cls, step) {
 // 색 바꾼 진품, 레이드 장비 (items.js SP_LOOK, RAID_LOOK의 색): 연의 그림이 모자라 같은 장비 그림을 다시 쓰는 것은 그 그림과 입은
 // 모습을 그 색으로 물들인다 (dressedSheet, pal '#rrggbb'; items.js SP_TINT).
 const SP_TINT_T = 0.78;
+/** 레이드 보스 장비의 구운 그림이 이 빌드에 있는지 (tools/boss_gear_assets.py): 있으면 그 레이어와 같은 픽셀의 아이콘, 물들임 없음. */
+function bossBaked(cls, sp) {
+  const H = M.yhero2 && M.yhero2[cls.id];
+  return !!(sp && sp.craft && sp.craft.boss && sp.worn && H && H.layers.weapon && H.layers.weapon[sp.worn[cls.id]] && M.gicon && M.gicon[bossIconKey(sp.craft.bossGear, cls.id)]);
+}
 function spTintOf(cls, spId) {
   const sp = spId && SPECIAL[spId], k = sp && sp.tint && sp.tint[cls.id];
+  if (bossBaked(cls, sp)) return null;
   return k === undefined || k === null ? null : typeof k === 'string' ? k : SP_TINT[k % SP_TINT.length]; // (구바람 무기: 옛 그림의 빛깔 '#rrggbb')
 }
 /** A piece's colour: a special's (by id), else its place's (a raid piece, PLACE_TINT), or null. */
@@ -5061,6 +5067,15 @@ function tintLater() {
     if (cd && !cd.hidden) { const box = $('#codex-rows'), y = box.scrollTop; buildCodex(true); box.scrollTop = y; }
   }, 300);
 }
+// 장비 창의 아이콘 (2026-12-19): 물들인 그림이 아직이면 바탕 빛깔 그대로 보이던 것을, 그림이 들어오는 대로 바꾼다 (전에는 창을 다시 열 때까지 남음)
+// (그 img에 data-tint-wait: crispimg.js가 src를 사본으로 바꾸므로 주소로 찾지 않는다)
+function tintSwapLater(raw, pal, n = 0) {
+  setTimeout(() => {
+    const ic = tintIcon(raw, pal);
+    if (!ic) { if (n < 20) tintSwapLater(raw, pal, n + 1); return; }
+    for (const im of document.querySelectorAll('img[data-tint-wait]')) { im.removeAttribute('data-tint-wait'); im.src = ic; }
+  }, 150);
+}
 let tintPending = false;
 /** A piece's icon: pieceIconOf's, in its colour where it has one (tintOf). tintPending: the coloured one is not made yet. */
 function pieceIcon(cls, kind, t, spId) {
@@ -5084,6 +5099,9 @@ function baekLook(cls, gear, spId) {
   return null;
 }
 function pieceIconOf(cls, kind, t, spId, gear = null) {
+  // 레이드 보스 장비 (bossgear.js): 입은 레이어의 한 칸을 그대로 오린 아이콘 (tools/boss_gear_assets.py) — 바탕 무기의 아이콘을 물들이던 것은
+  // 물들임이 늦게 들어오는 동안 바탕 그대로(붉은 칼)가 보였고, 꼴도 입은 것과 달랐다
+  if (spId && bossBaked(cls, SPECIAL[spId])) return nameIcon(bossIconKey(SPECIAL[spId].craft.bossGear, cls.id));
   // 구바람 무기 (oldbaram.js): 옛 바람의 아이템 그림 그대로 (입은 모습만 연 무기를 옛 빛깔로)
   if (spId && SPECIAL[spId] && SPECIAL[spId].oldIcon) return `assets/item/${SPECIAL[spId].oldIcon}.png`;
   // 용무기 백 of a class the original has no GM 백 for (sahyung.js BAEK_OWN): its own 용무기 제구's icon in the pearl light;
@@ -5922,6 +5940,8 @@ function openPiecePop(kind, t, spId = null) {
   const st = none ? 1 : starOf(cls, sp ? 'sp:' + spId : key), stMax = none ? 1 : starMaxOf(cls, sp ? 'sp:' + spId : key);
   const dragon = !sp && kind === 'weapon' && t === dragonTier(cls);
   const name = pieceLabel(cls, kind, t, spId), icon = none ? null : pieceIcon(cls, kind, t, spId);
+  const iconWait = !!(icon && tintPending);
+  if (iconWait) tintSwapLater(icon, tintOf(cls, kind, t, spId));
   const tag = sp ? (sp.craft && !sp.craft.special ? '조합' : sp.rarity ? '고유' : sp.raid ? '레이드 진품' : '진품') : dragon ? '용무기' : (!none && t > 0 && raidOf(cls.id, kind, t) ? '레이드' : '일반');
   const after = withPiece(cls, kind, t, spId);
   const A = gearStats(cls, g0), B = gearStats(cls, after);
@@ -5993,7 +6013,7 @@ function openPiecePop(kind, t, spId = null) {
       ...diff(A.lines, B.lines).map(x => `<div class="up">+ ${x}</div>`), ...diff(B.lines, A.lines).map(x => `<div class="down">− ${x}</div>`)];
     R.push(dl.length ? `<div class="ep-diff">${dl.join('')}</div>` : '<div class="none">옵션과 격은 그대로입니다.</div>');
   }
-  const head = `<div class="ep-head">${icon ? `<img class="${gradeFrame(rank).trim()}" src="${icon}" alt="">` : '<span class="ep-noimg"></span>'}<div><b class="ep-name${sp && sp.rarity ? ' uniq' : ''}">${name}</b>`
+  const head = `<div class="ep-head">${icon ? `<img class="${gradeFrame(rank).trim()}" src="${icon}"${iconWait ? ' data-tint-wait="1"' : ''} alt="">` : '<span class="ep-noimg"></span>'}<div><b class="ep-name${sp && sp.rarity ? ' uniq' : ''}">${name}</b>`
     + `${isNewPiece(cls, key) && !none ? ' <i class="newtag">NEW</i>' : ''}${worn ? ' <i class="wornflag">착용 중</i>' : ''}</div></div>`;
   const btns = [];
   const canOff = none || (worn && ['shield', 'helmet', 'cape'].includes(kind));

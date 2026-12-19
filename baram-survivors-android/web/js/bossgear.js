@@ -3,7 +3,10 @@
 //
 // 모든 직업이 든다: 한 자루를 직업마다 제 무기 꼴로 (궁사는 활, 무사는 창 ...). 바탕은 보스를 닮은 이름의 연 코디 무기
 // (bossgear_base.js, tools/boss_gear_pick.py가 고름) — 손에 든 자리와 휘두름은 연 레이어 그대로라 어긋나지 않는다.
-// 꾸밈: 보스 빛깔로 물들임(tint: game.js dressedSheet, 아이콘도 같은 색), 몸 둘레에 보스 빛과 보스의 이펙트 한 장(aura), 도는 알갱이.
+// 꾸밈 (2026-12-19 다시): 보스 그림에서 오린 조각(멧돼지왕의 엄니 낀 주둥이, 해왕의 해룡 머리, 구미호의 꼬리 ...)을 무기 끝에 붙이고 보스 빛깔을 옅게 구운
+//   그림 (tools/boss_gear_assets.py, bossLayer). 꼴이 보스와 바로 이어지는 연 공용 무기가 있으면 그 꼴 (해왕 삼지창, 도깨비대장 가시 방망이, 화령 횃불 ...:
+//   tools/boss_gear_pick.py SHAPE). 아이콘은 그 레이어의 한 칸 (bossIconKey). 구운 그림이 없는 빌드는 예전처럼 바탕을 보스 빛깔로 물들임(tint).
+//   몸 둘레에 보스 빛과 보스의 이펙트 한 장(aura), 도는 알갱이.
 // 특수 효과(sig): 때릴 때 cd초마다 한 번, 보스의 대표 기믹을 보스 자신의 이펙트로. 판정 모양 = 그림 크기 (game.js fireBossSig).
 //   parts: 차례로 터지는 판정 몇 개. shape circle(at 중심, r칸) / band(r0~r칸 고리) / line(영웅에서 겨눈 쪽 + off 라디안, len칸, 폭 w칸) /
 //   foes(range칸 안의 가까운 적 n에게 반지름 r칸). at: self(영웅) / target(맞은 적) / end(겨눈 쪽 len칸 끝).
@@ -197,6 +200,10 @@ const one = (raid, d) => ({
   id: 'cr_bg_' + raid.replace(/^raid_/, ''), bossGear: raid, boss: true, group: '보스 장비', kind: 'weapon', special: true, noCoordi: true,
   name: d.name, picName: d.name, look: {}, base: {}, tint: {}, opt: d.opt || 'boss', mats: {}, gold: 0, starStep: BOSS_GEAR_TIER.starStep, aura: null,
 });
+/** 구운 그림 (tools/boss_gear_assets.py → GEAR_DIR/ybossgear_add, tools/repack_from_apk.py가 합침): 바탕 무기 레이어에 보스 그림 조각을 칸마다
+ *  무기 끝에 붙이고 보스 빛깔을 구워 넣은 레이어와, 그 레이어의 한 칸을 그대로 오린 아이콘 (입은 모습 = 아이콘). */
+export const bossLayer = (raid, cls) => `s_bg_${raid.replace(/^raid_/, '')}_${cls}`;
+export const bossIconKey = (raid, cls) => `보스장비:${raid}:${cls}`;
 /** 보스 장비 (items.js가 맨 끝에 넣고 값과 바탕을 채움). */
 export const BOSS_ITEMS = Object.entries(BOSS_GEAR).map(([raid, d]) => one(raid, d));
 export const BOSS_ITEM_OF = Object.fromEntries(BOSS_ITEMS.map(c => [c.bossGear, c.id]));
