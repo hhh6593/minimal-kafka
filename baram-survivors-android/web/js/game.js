@@ -1561,11 +1561,6 @@ function worldToScreen(x, y) {
   if (!G || !G.camView) return null;
   return [(x - G.camView[0]) * Z, (y - G.camView[1]) * Z];
 }
-/** The other way: canvas pixels to world (game pixels), for a tap on the field. */
-function screenToWorld(sx, sy) {
-  if (!G || !G.camView) return null;
-  return [G.camView[0] + sx / Z, G.camView[1] + sy / Z];
-}
 /** 화면 확대 one step on (in a crowd's hunt its own setting, else the common one); from the menu or the Z key. */
 function cycleZoom() {
   const k = bigField() && settings.zoomBig !== undefined && settings.zoomBig !== null ? 'zoomBig' : 'zoom';
@@ -8020,17 +8015,6 @@ function treeSpell(id, opts = {}) {
   return el;
 }
 
-function treePassive(id) {
-  const ps = PASSIVES[id], have = G ? G.passives[id] || 0 : 0;
-  const el = document.createElement('div');
-  el.className = 'spell' + (have ? ' have' : '');
-  el.append(itemIcon(ps.item));
-  const t = document.createElement('div');
-  t.innerHTML = `<b>${ps.name}</b><span>${have ? `${have}/${MAX_PASSIVE_LEVEL}` : '보조 능력'}</span>`;
-  el.append(t);
-  return el;
-}
-
 function buildTree(cls, hot = new Set()) {
   // Where the class stands: its 승급, and what the next one needs.
   const tier = promoOf(cls.id), nextP = PROMOS[cls.id][tier];
@@ -11216,7 +11200,6 @@ function raidMark(b, raw, nth, onFall, opt = null) {
 // How tall a raid boss stands on screen (px): over the heads of the 25 and their spells.
 // (레이드 기믹 2026-12-05: 170 for every raid → by its rung: the last four 340, 신 용궁 탑·지하국·선계 290, 대격변 230, the rest 200;
 // a tower's floor guardian ×0.85. Its scale snapped so each of its pixels is a whole number of the canvas's: crisp at 화질 높음.)
-const RAID_BOSS_TALL = 170;
 const RAID_MECH_PACE = 2.2; // (the random red floor between the timeline's casts: this much less often)
 function raidBossTall(st) {
   return st.v5 || st.v7 || st.v9 || st.v10 || st.v12 ? 340 : st.v3 ? 290 : st.v2 ? 230 : 200;
@@ -21495,7 +21478,6 @@ function lifeTierI() { return lifeDraw().tierI; }
 function lifeBandU(ti) { const t = AI_TIER_INFO.AI_TIERS[LIFE_TITLE_TIER[ti]]; return [ti >= 6 ? 0 : spreadU(t.cp), ti <= 0 ? 1 : spreadU(t.top)]; }
 /** A share within a 급's band, evenly (one whose 급 its title set). */
 function lifeCpU(ti) { const [a, b] = lifeBandU(Math.max(0, Math.min(6, ti))); return a + (b - a) * Math.random(); }
-const LIFE_LOOK_STEP = [0.15, 0.45, 0.8, 1];
 // (사용자 2026-12-07 "장비는 볼품없는데 전투력은 왜 쎈거야? 대충 전투력만 입혀둔거야?"): a passer's gear follows its 급
 // (tierI, TIER_ORDER peak … newbie), so what it wears is what its 상태 정보 shows: the top 급 the best plain gear, the low
 // the plainest. And one with a 급's title (AI_TITLES) is of that 급.
@@ -24511,7 +24493,6 @@ function muhanDied(run, by) {
 }
 
 // ---- 명예 순위 (muhanrank.js): the roster of the 무한장's players, lived on by the real time gone
-const MH_PED_N = 7;
 let mhBoardV = 0; // (bumped as the board changes: the 단상's figures are set again)
 const mrOpts = () => ({ tierOf: muhanTierOf, tierK: h => MUHAN_TIERS[muhanTierOf(h)].k, name: aiNameR, classes: CLASSES.filter(c => !c.hidden).map(c => c.id), heroes: mhHeroes() });
 function muhanBoard() {
@@ -28441,8 +28422,6 @@ function drawShots() {
 // boss: letterbox bars and a name plate, souls streaming to the hero, motes in the air of each
 // ground, light when a spell is cast.
 
-/** The glow of a class's flying spells: [halo, core]. */
-const CLASS_GLOW = { warrior: ['#6fb8ff', '#e8f4ff'], rogue: ['#c9b2ff', '#f4eeff'], mage: ['#ff8a3a', '#fff0c0'], poet: ['#ffd84a', '#fffbe0'], archer: ['#9adf6a', '#f0ffe0'], lancer: ['#7fd0ff', '#eaf8ff'], monk: ['#ffb35a', '#fff1d8'], magus: ['#c27bff', '#f6e8ff'], celestial: ['#ffe06a', '#fffbe8'], dokkaebi: ['#ff6a4a', '#ffe8d8'], reaper: ['#8fb4ff', '#eef3ff'] };
 
 /** The effect picture of a spell at its 단: a second name for the same frames, 6% larger a step. */
 function grownFx(id, lv) {
@@ -28645,7 +28624,6 @@ function skillBarAt(yeon, small, n) {
 // From 연's hunts: the 전사 and 도적 close in (a dash to the foe, afterimages behind), and the
 // 주술사 and 도사 fill the field from afar with the game's own spell pictures on many foes.
 
-const THUNDER = /뢰|뇌|천둥|번개|섬광/;
 /** A close-in technique the hero leaps in for (연: only what strikes round the body or the tile before it). A thrown
  *  or shot one (무형투창, 표창, 암기 — spell, line, a strike from afar, the whole screen) is cast from where the hero stands:
  *  사용자 2026-11-23, 무형투창이 돌진기처럼 뛰어들고 도적의 원거리 기술도 돌진했다. */

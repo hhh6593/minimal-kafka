@@ -4,12 +4,9 @@
 /** 두 점 사이 거리: Math.hypot 대신 (V8에서 네 배쯤 빠름; 값은 같음, 넘침 걱정이 없는 작은 수만 씀). */
 export const hypot = (x, y) => Math.sqrt(x * x + y * y);
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-export const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 /** [a, b) 사이 실수. */
 export const rand = (a, b) => a + Math.random() * (b - a);
-/** [a, b] 사이 정수. */
-export const randInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 export const pick = (arr, rng = Math.random) => arr[Math.floor(rng() * arr.length)];
 /** 제자리에서 고르게 섞음 (Fisher-Yates; sort(() => Math.random() - 0.5)는 치우침). 돌려줌: arr. */
 export function shuffle(arr, rng = Math.random) {
@@ -89,13 +86,6 @@ export function weekKey(d = new Date()) {
 // ------------------------------------------------ 글
 /** m:ss */
 export const mmss = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}:${pad2(s % 60)}`; };
-/** 만 단위: 123456 -> '12.3만', 9500 -> '9,500'. fixed: 소수 한 자리를 늘 붙임. */
-export function fmtMan(n, fixed = false) {
-  n = Math.round(n);
-  if (Math.abs(n) < 1e4) return n.toLocaleString('en-US');
-  const v = Math.round(n / 1e3) / 10;
-  return (fixed ? v.toFixed(1) : String(v)) + '만';
-}
 /** 「{낱말}」 자리를 c의 값으로 (없으면 빈칸): fillWords('{who}님', { who: '갑' }) -> '갑님'. */
 export const fillWords = (s, c) => s.replace(/\{(\w+)\}/g, (_, k) => (c && c[k] !== undefined ? c[k] : ''));
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };

@@ -298,7 +298,6 @@ function spawn(dt) {
 // 사냥터 등급 2부터(그 밑은 고르게만), 모양은 등급에 따라 늘어남(FORM.kinds). 몰이 파도·보스 동안엔 쉼.
 export const FORM = { share: [[2, 0.45], [10, 0.55]], min: 8, max: 18, gap: [7, 11], flush: 30,
   kinds: [[2, 'column'], [2, 'encircle'], [5, 'sweep'], [8, 'ambush']], sweep: 7, hold: 0.7 };
-const FORM_NAME = { column: '종대', encircle: '포위망', sweep: '횡대', ambush: '매복' };
 function formShare(G) {
   if (A.settings().noForm || G.arena || G.endless) return 0;
   return FORM.share.reduce((v, [l, x]) => (G.level >= l ? x : v), 0);
@@ -415,10 +414,6 @@ function rewardK() {
 /** Kills this far apart still chain (연속 처치). */
 function comboGap() {
   return 3 + TERR.combo * terrShare();
-}
-/** The share of the field's floor that is not in camps (spawn: the chasing crowd). */
-function swarmK() {
-  return 1 - terrShare();
 }
 function campN(G) {
   let n = 0;

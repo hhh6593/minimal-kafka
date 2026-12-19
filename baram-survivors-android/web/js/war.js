@@ -4152,8 +4152,6 @@ const RAID_AI_ALPHA = 0.65;
 // (연출 점검 2026-12-14: 투명도가 아군과 적을 가르지 않아, 설정 0.35면 나를 노리는 적 필살기도 35%로 유령처럼 보였다. 적의 것은 AI_FOE_ALPHA 아래로 안 흐려진다)
 const AI_FOE_ALPHA = 0.85;
 function aiAlpha(team) { const v = A.settings().aiFxAlpha, a = typeof v === 'number' && v > 0 && v <= 1 ? v : AI_ALPHA; const W = A.G() && A.G().war; if (W && W.raid) return a * RAID_AI_ALPHA; return team !== undefined && team !== 0 ? Math.max(a, AI_FOE_ALPHA) : a; }
-/** An AI picture's options (what is not a skill's: a kill's mark, a stage's): its scale and the see-through. */
-const aiO = (scale, o) => ({ scale, alpha: aiAlpha(), ...o });
 // (화질 3차 2026-12-15, 사용자 폰 측정 "레이드 35명 그리기 2~4ms": the budgets set for a slowed phone, roomFx() times as many while
 // the device keeps up — game.js gfxRoom, measured as it plays, back to these the moment frames are missed. The raid's great
 // ones stay 5: that one is for the boss's telegraphs to read through, not for the frames.)
@@ -6084,8 +6082,6 @@ const TIER_ORDER = ['peak', 'server', 'high', 'upper', 'mid', 'low', 'newbie'];
 // (살펴보기 2026-12-07: the town's passers-by and the 무한장's players get their 레벨, 승급, ★ and 전투력 from the same 급, game.js whoInfo)
 export const AI_TIER_INFO = { AI_TIERS, TIER_ORDER, AI_MAX_CP };
 const topTier = t => t === 'server' || t === 'peak'; // (초절정도 절정처럼: 이름·말·꾸밈)
-// The 전투력 of the best gear and 승급 there is (about a hero's at 9차 in the 용무기 제십 and the 사신수).
-const CP_TOP = cpScale(60000);
 // Its 전투력 as the game reckons a hero's (combatPower: the gear's ranks, the 승급, the level).
 const cpOf = (g, promo, lv) => cpScale(Math.round((g * 1440 + promo * 800 + lv * 60) * (1 + 0.04 * promo))); // (on the new scale: cpScale)
 const tierByCp = cp => TIER_ORDER.find(k => cp >= AI_TIERS[k].cp) || 'newbie';
@@ -7973,11 +7969,6 @@ function rushNote(W, kind, x, y, team) {
   R.log.push(e);
   if (R.log.length > 60) R.log.shift();
   R.last[kind] = e;
-}
-/** The last point of this kind taken by another guild than `team` within RUSH.keep s, or null. */
-function rushFor(W, kind, team) {
-  const e = W.rush && W.rush.last[kind];
-  return e && e.team !== team && W.t - e.t <= RUSH.keep && rushOn() ? e : null;
 }
 function rushTick(W) {
   const R = W.rush;
@@ -13413,7 +13404,6 @@ function grandSeals(W, place, tier, lord = null) {
 }
 /** 리그 점수, 순위대로. */
 const GRAND_PLACE = [0, 40, 12, -8, -20];
-const GRAND_MAP = JANGAN; // (가이드가 읽는 이름)
 /** The hero's 전장 각인 value (warperks.js; 0 when the gear has none). */
 const perk = key => { const G = A.G(); return clamp(warPerk(G && G.player && G.player.gear, key) || 0, 0, 1); };
 
@@ -13421,7 +13411,6 @@ function portalStep() { return false; }
 function portalWay(W, o) { return o; }
 /** 「쟁」 and 장안성: no blow into or out of a camp. */
 function campSafe(W) { return !!(W && (W.jaeng || W.grand)); }
-function grandCmdOn() { return 1; }
 /** The hero's 전장 각인 on a blow (War.scale, after the cap): a cut-off post's guard, a 문파장 or 맞수, a 봉인석. */
 function grandPerkK(W, e) {
   if (!e) return 1;
@@ -13712,7 +13701,6 @@ function relicAt(W) {
   return [P.x, P.y];
 }
 function carrierOf(W, team) { const b = relicBy(W); return b && b.team === team ? b : null; }
-function inAltar(W, x, y, r = GRAND.altarR) { return hypot(x - W.altar[0], y - W.altar[1]) <= r; }
 function beastWarn(W) {
   const J = W.jg, spots = JANGAN.beastSpots.map(s => snap(W, ...s)), at = pick(spots);
   J.beast = { warn: W.t + JANGAN.beastWarn, x: at[0], y: at[1], body: null };
@@ -15476,26 +15464,6 @@ function drawLabel(text, x, y, color, font = '8px G7') {
   A.ctx.drawImage(lab, Math.round(x - lab.width / 2), Math.round(y - lab.height + 3));
 }
 const plates = new Map();
-function plateFor(team, step, shield, big) {
-  const key = team + '|' + step + '|' + shield + '|' + big;
-  let c = plates.get(key);
-  if (c) return c;
-  const im = img('ui_event_red_arrow');
-  const k = big ? 1.8 : 1.3, mw = Math.round(7 * k), mh = Math.round(10 * k), bw = big ? 44 : 24;
-  c = document.createElement('canvas');
-  c.width = bw + 2;
-  c.height = mh + 6;
-  const g = c.getContext('2d');
-  const tint = MARK_TINT[teamIx(team)];
-  if (im) g.drawImage(tint ? A.tinted(im, tint) : im, Math.round((bw + 2 - mw) / 2), 0, mw, mh);
-  g.fillStyle = '#000';
-  g.fillRect(0, mh + 1, bw + 2, 4);
-  g.fillStyle = teamCol('bar', team);
-  g.fillRect(1, mh + 2, Math.round(bw * step / 12), 2);
-  if (shield) { g.fillStyle = '#9ad8ff'; g.fillRect(1, mh + 4, bw, 1); }
-  keep(plates, key, c);
-  return c;
-}
 
 /** A 연 unit's frame (guards, the 진영대장), with its shadow, kept the same way. */
 function drawUnit(yu, b, row, f, mirror, alpha) {

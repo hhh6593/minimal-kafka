@@ -286,7 +286,6 @@ function ellipseQuad(mode, c, hw) {
 // ---- gradients and patterns ----
 // The game's gradients and patterns made on this context are marked with what they are; a gradient's colours are drawn
 // once along a 256 px strip (by the canvas, so the same blend of its stops) and that strip is the texture.
-function gradInfo(gr) { return gr && gr.__gi; }
 function rampOf(gi) {
   let c = gi.ramp;
   if (!c) { c = gi.ramp = document.createElement('canvas'); c.width = 256; c.height = 1; gi.rv = -1; }
