@@ -174,7 +174,7 @@ MAP = {
         'dk_body': 'SFX_Dokkaebi_WispGet_2', 'dk_nemesis': 'SFX_Dokkaebi_Nemesis', 'dk_rage': 'SFX_Dokkaebi_3rd_Judgment_Alt', 'dk_ult': 'SFX_Dokkaebi_ComeOutGold',
         # 차사 (Job_10): each skill's own SFX_Reaper_* clip (영혼걸음 and 흡기공 have none: its 영혼공명 and 영혼족쇄 hit).
         'rp_cut': 'SFX_Reaper_Cutoff', 'rp_flash': 'SFX_Reaper_Flash', 'rp_shot': 'SFX_Reaper_SoulShot', 'rp_walk': 'SFX_Reaper_Resonate',
-        'rp_spiral': 'SFX_Reaper_Spiral', 'rp_drain': 'SFX_Reaper_Redemption_Hit', 'rp_asura': 'SFX_Reaper_1st_AsuraBalde', 'rp_counter': 'SFX_Reaper_1st_Counter',
+        'rp_spiral': 'SFX_Reaper_Spiral', 'rp_drain': 'SFX_Reaper_MindEye', 'rp_asura': 'SFX_Reaper_1st_AsuraBalde', 'rp_counter': 'SFX_Reaper_1st_Counter',
         'rp_wind': 'SFX_Reaper_2nd_WindSlash', 'rp_inferno': 'SFX_Reaper_3rd_InfernoBlaze', 'rp_arrow': 'SFX_Reaper_3rd_SoulArrow', 'rp_soulbuff': 'SFX_Reaper_3rd_SoulBuff',
         'rp_crush': 'SFX_Reaper_4th_Crush', 'rp_madness': 'SFX_Reaper_4th_Madness', 'rp_burst': 'SFX_Reaper_5th_SoulBurst', 'rp_resurrect': 'SFX_Reaper_5th_Resurrect',
         'rp_deadly': 'SFX_Reaper_6th_DeadlySlash', 'rp_chain': 'SFX_Reaper_Redemption', 'rp_barrier': 'SFX_Reaper_Barrier', 'rp_eye': 'SFX_Reaper_MindEye',
@@ -184,7 +184,7 @@ MAP = {
         # 없는 그림은 그 직업의 가까운 소리: 이혈대법 → 혈격(BloodStrike), 연화좌 → 완전방어, 격투가(CC0 그림) → 투지.
         'p9_warrior': 'SFX_Warrior_ChargeOrder', 'p9_rogue': 'SFX_Thief_3rd_02', 'p9_mage': 'SFX_Magician_3rd_03', 'p9_poet': 'SFX_Shaman_3rd_03',
         'p9_archer': 'SFX_Archer_BloodStrikeR5_Hit', 'p9_lancer': 'SFX_Lancer_T_04_Super', 'p9_monk': 'fx_skill_fightspirit', 'p9_magus': 'SFX_Warlock_OrbYinyang',
-        'p9_celestial': 'SFX_Celestial_CompleteDefense_Cast', 'p9_dokkaebi': 'SFX_Dokkaebi_Punishment', 'p9_reaper': 'SFX_Reaper_Redemption_Hit',
+        'p9_celestial': 'SFX_Celestial_CompleteDefense_Cast', 'p9_dokkaebi': 'SFX_Dokkaebi_Punishment', 'p9_reaper': 'ext_rp_draw',
     },
     # Audit (each spell's icon, effect and sound out of the same 연 skill record): the record's own
     # sound field first, then the PlaySound event in its effect's animation (the 3차 sounds are

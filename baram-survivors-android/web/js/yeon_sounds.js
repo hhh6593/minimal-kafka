@@ -505,7 +505,7 @@ export const YEON_SOUNDS = {
  "skill_rp_shot": "SFX_Reaper_SoulShot",
  "skill_rp_walk": "SFX_Reaper_Resonate",
  "skill_rp_spiral": "SFX_Reaper_Spiral",
- "skill_rp_drain": "SFX_Reaper_Redemption_Hit",
+ "skill_rp_drain": "SFX_Reaper_MindEye",
  "skill_rp_asura": "SFX_Reaper_1st_AsuraBalde",
  "skill_rp_counter": "SFX_Reaper_1st_Counter",
  "skill_rp_wind": "SFX_Reaper_2nd_WindSlash",
@@ -533,7 +533,7 @@ export const YEON_SOUNDS = {
  "skill_p9_magus": "SFX_Warlock_OrbYinyang",
  "skill_p9_celestial": "SFX_Celestial_CompleteDefense_Cast",
  "skill_p9_dokkaebi": "SFX_Dokkaebi_Punishment",
- "skill_p9_reaper": "SFX_Reaper_Redemption_Hit",
+ "skill_p9_reaper": "ext_rp_draw",
  // 소리 없던 기술 (사용자 2026-12-05: 도깨비 9차 "효과음이 기본 공격 타격음과 같음" — 시전음이 없어 들리는 것은 기본 타격음뿐이었다):
  // 원작 9차·필살기 등 연에 같은 기록이 없는 기술에, 연이 비슷한 기술에 쓰는 연 자신의 소리 (파형·길이·스펙트럼으로 고름).
  // 같은 직업 9차끼리 겹치지 않게 (귀화폭염은 8차 권선징악과 같던 Nemesis → 폭발음).
@@ -765,8 +765,9 @@ Object.assign(YEON_TICKS.skill, {
   rp_convert: rpT(["ext_rp_cut2@1.42", "ext_l_stab1@1.08"], 0.55, 0.11),
   // 대영살·천혼대영살: 큰 넋 화살이 터지는 소리 (연의 영검 타격음, 다른 데선 격 '혼'만 쓰는 것)
   rp_arrow: rpT(["SFX_Reaper_3rd_SoulBuff_Hit", "SFX_Reaper_3rd_SoulBuff_Hit@1.1"], 0.85),
-  // 영혼족쇄: 연의 넋 거두는 타격음은 여기와 명부(p9)에만 남긴다
-  rp_chain: ["SFX_Reaper_Redemption_Hit", "SFX_Reaper_Redemption_Hit@1.12"],
+  // 영혼족쇄: 쇠사슬이 감겨 조이는 짧은 쇳소리 (2026-12-19 사용자 "그 공통으로 쓰이던 효과음 다른 걸로 대체해줘": 넋 거두는 타격음
+  // SFX_Reaper_Redemption_Hit 는 이제 어디에도 쓰지 않는다)
+  rp_chain: rpT(["ext_rp_cut3@0.92", "ext_l_stab2@1.1"], 0.7, 0.14),
   // 영기방출·천혼방출: 영기가 둔하게 터지는 낮은 울림
   rp_burst: rpT(["SFX_Reaper_Barrier@0.86", "SFX_Reaper_Barrier@0.95"], 0.8),
   // 영혼공명: 도는 넋이 스치는 맑은 '칭', 작고 짧게 (납도의 ext_rp_iai 보다 높게). 넋 셋이 6초 내내 스쳐 틱이 가장 잦던 기술이라
