@@ -8131,7 +8131,7 @@ const POSE_FLOW = {
   lancer: { atk: 0.28 },
   dokkaebi: { atk: 0.32 },
   monk: { atk: 0.24, cast: 0.24 },
-  reaper: { atk: 0.26 },
+  reaper: { atk: 0.19 }, // (차사 개편 2026-12-19: 0.26 → 0.19, 휘두름이 짧고 날카롭게)
   rogue: { atk: 0.22 },
   archer: { atk: 0.28 },
   mage: { cast: 0.24 },
@@ -8553,6 +8553,79 @@ function traitAfter(skill, def) {
     traitSay(`연환 ${T.chain}`, '#ff5a4a', 0.15);
     G.resetN = (G.resetN || 0) + 1; // (tests: how many 연환)
   } else T.chain = 0;
+}
+
+// ---------------------------------------------------------------- 차사 발도·납도 (2026-12-19 차사 개편)
+// 사용자 "차사는 전사랑 스킬 겹치는게 많고 모션도 경직되어있고 효과음도 다 거기서 거기고 날카로운 느낌은 하나도 없네".
+// 칼 기술(RP_IAI.ids)의 한 대는 그 자리에서 (1 - k)만 들어가고, 남은 k는 납도의 순간(delay초 뒤) 벤 자리마다 가는 흰 칼선(rpx_iai)이
+// 그어지며 한꺼번에 터진다: 베고 칼을 거두면 늦게 갈라지는 발도술. 합은 같다(보이는 것 = 맞는 것: 칼선은 맞은 몸 위에만, 몸 크기).
+// 소리는 칼집에 꽂히는 '착'과 쇠가 우는 '칭'(ext_rp_iai). 발도(대시·큰 베기)에는 칼 뽑는 '스릉'(ext_rp_draw), 쓰러뜨린 몬스터는
+// 넋이 한 점으로 빨려 드는 그림(rpx_soul). 휘두름의 칼바람·칼자국은 전사의 것(h_ml_slash)이 아니라 저승 낫(rpx_reap)·발도 일섬(rpx_iai).
+const RP_IAI = {
+  k: 0.3, delay: 0.3, max: 8,
+  ids: new Set(['rp_cut', 'rp_flash', 'rp_spiral', 'rp_asura', 'rp_asura_sa', 'rp_counter', 'rp_wind', 'rp_wind_sa', 'rp_crush', 'rp_madness',
+    'rp_phantom', 'rp_phantom_sa', 'rp_bisa', 'rp_hyeolok']),
+  draw: new Set(['rp_flash', 'rp_phantom', 'rp_phantom_sa', 'rp_crush', 'rp_wind', 'rp_wind_sa', 'rp_asura', 'rp_asura_sa']),
+  // 발도의 내딛음: 큰 베기에서 영웅이 그 쪽으로 반 칸 뛰어들었다 돌아옴 (그림만, 서 있는 칸은 그대로) + 몸의 잔상
+  lunge: { rp_cut: 1.3, rp_asura: 1.8, rp_asura_sa: 1.8, rp_crush: 2.2, rp_wind: 2, rp_wind_sa: 2, rp_spiral: 1.2, rp_madness: 1.2, rp_counter: 1.2 },
+};
+/** 칼 기술의 한 대(모든 배수, 치명타, 전장 보정까지 셈한 뒤)에서 납도에 터질 몫을 떼어 둔다: 그 몫. (hurtEnemy, 영웅의 제 손 한 대만;
+ *  셈(tally)과 격·여운·흡혈 따위는 한 대 그대로 이미 셈했으니, 납도는 몸의 체력만 깎고 숫자를 띄운다) */
+function rpIaiKeep(e, dmg, crit) {
+  // (쓰러뜨리는 한 대는 다 들어간다: 처치가 늦어 몬스터가 0.3초 더 때리거나 처치에 붙은 회복이 밀리지 않게 — 남는 몸만 납도에 갈라진다)
+  if (G.procHitting || !RP_IAI.ids.has(G.blowSrc) || e.brk || !(dmg > 0) || dmg >= e.hp) return 0;
+  const q = G.rpIai || (G.rpIai = { foes: new Map() });
+  if (!q.foes.size) {
+    const run = G;
+    later(RP_IAI.delay, () => { if (G === run) rpIaiFlush(); });
+  }
+  const o = q.foes.get(e) || { d: 0, crit: false };
+  o.d += dmg * RP_IAI.k;
+  o.crit = o.crit || crit;
+  q.foes.set(e, o);
+  return dmg * RP_IAI.k;
+}
+/** 납도: 벤 몸마다 흰 칼선이 그어지며 남은 몫이 한꺼번에 들어간다. */
+function rpIaiFlush() {
+  const q = G.rpIai;
+  if (!q || !q.foes.size) return;
+  const foes = [...q.foes];
+  q.foes.clear();
+  let n = 0, felled = 0;
+  for (const [e, o] of foes) {
+    if (!(e.hp > 0)) continue;
+    if (n++ < RP_IAI.max && fxBudget('slash', 10)) fxOn('rpx_iai', e, { scale: 0.5, body: ONE_TILES, rot: rand(-0.7, 0.7), flip: Math.random() < 0.5 }); // (칼선은 그 몸을 가로지를 만큼: 한 칸 반)
+    e.hp -= o.d;
+    e.shown = G.t;
+    if (e.war) War.credit(e, o.d);
+    if (G.war && G.war.raid || (G.stage.jaeng && !e.war)) War.raidCredit(e, o.d, e.hp <= 0);
+    if (settings.numbers && G.texts.length < 90 && (o.crit || e.kind || G.training || !clearNums())) {
+      G.texts.push({ x: e.x + rand(-4, 4), y: e.y - e.m.h * e.scale - 22, text: clearNums() ? shortNum(o.d) : hitNum(o.d), t: 0, num: true, v: o.d,
+        crit: o.crit, small: !o.crit, color: o.crit ? '#ff3a2a' : '#f2f2ff' });
+    } else if (settings.numbers && !e.kind) sumNumber(o.d);
+    if (e.hp <= 0) { killEnemy(e); felled++; }
+  }
+  if (n) audio.play('ext_rp_iai');
+  if (felled >= 3) hitStop(0.035, 'iai');
+}
+/** 차사의 칼 기술 하나가 나간 뒤 (castNow): 발도의 '스릉', 내딛음과 잔상. */
+function rpAfter(skill, def) {
+  if (G.cls.id !== 'reaper' || SH) return;
+  const id = def.base || skill.id, p = G.player;
+  if (RP_IAI.draw.has(id) || RP_IAI.draw.has(skill.id)) audio.play('ext_rp_draw');
+  const lk = RP_IAI.lunge[id] || RP_IAI.lunge[skill.id];
+  if (lk && !p.glide && !(p.slide && G.t - p.slide.t < 0.2)) {
+    p.lungeAt = G.t;
+    p.lungeK = lk;
+    if (p.ldx === undefined || (!p.ldx && !p.ldy)) { p.ldx = p.fdx || 0; p.ldy = p.fdx ? 0 : p.fdy || 1; }
+    G.ghosts = (G.ghosts || []).filter(g => G.t - g.t < 0.3);
+    if (G.ghosts.length < 6) for (let i = 1; i <= 2; i++) G.ghosts.push({ x: p.x - (p.ldx || 0) * 9 * i, y: p.y - (p.ldy || 0) * 6 * i, t: G.t - i * 0.05 });
+  }
+}
+/** 차사가 쓰러뜨린 몬스터: 넋이 한 점으로 빨려 든다 (꾸밈, 한 번에 넷까지). */
+function rpReap(e) {
+  if (G.cls.id !== 'reaper' || G.allyHitting || !M.fx.rpx_soul || !fxBudget('kill', 4)) return;
+  fxOn('rpx_soul', e, { scale: 0.55, alpha: settings.calmFx ? 0.55 : 0.85 });
 }
 
 // ---------------------------------------------------------------- 도적의 은신·암습 (바람의나라 연)
@@ -12863,6 +12936,7 @@ function hurtEnemy(e, dmg, push = null) {
   // 공대: the hero's blows past about two raiders' worth a second are scaled down (war.js).
   const RW = G.war && G.war.raid;
   if (RW) dmg = War.raidScale(dmg, e);
+  if (own && G.cls.id === 'reaper') dmg -= rpIaiKeep(e, dmg, crit); // 차사 발도·납도: 다 셈한 한 대의 몫 일부는 납도에 (합은 같다)
   e.hp -= dmg;
   // 손맛 (2026-12-04 사냥 개편: 적은 수, 두꺼운 몸): a plain one's big blow (a share of its life) staggers it a moment — its drawn blow,
   // if any, goes with it (mobMark: a reeling maker's tiles fall away) — and the blow that fells it stops the world a breath
@@ -13031,7 +13105,7 @@ const MELEE_LOOK = {
   lancer: { slash: 'h_ml_thrust', ss: 0.7, hit: 'h_ml_spark', hs: 0.8, turn: true },
   monk: { slash: 'h_ml_punch', ss: 0.6, hit: 'h_ml_upper', hs: 0.75 },
   dokkaebi: { slash: 'h_ml_burst', ss: 0.42, hit: 'h_ml_spark', hs: 0.8 },
-  reaper: { slash: 'h_ml_wind', ss: 0.3, hit: 'h_ml_slash', hs: 0.6, turn: true },
+  reaper: { slash: 'rpx_reap', ss: 0.42, hit: 'rpx_iai', hs: 0.42, turn: true }, // (차사 개편 2026-12-19: 전사의 h_ml_slash 대신 저승 낫·발도 일섬)
 };
 
 /**
@@ -14046,6 +14120,7 @@ function killEnemy(e) {
       note('죽음의희열: 수리검의 재사용 대기가 끝났습니다.');
     }
   }
+  rpReap(e); // 차사: 넋 거두기 그림
   // 영혼갈무리 (원작 9차 패시브, 설명창 IMG82; no picture): every foe the 차사 fells gives back a little 마력 (혼력) and brings
   // 분쇄섬 (멸살's place) nearer (9차 승급부터, 수련장에서는 늘)
   const gm9 = SKILLS.rp_galmuri && SKILLS.rp_galmuri.galmuri9;
@@ -15886,6 +15961,7 @@ function castNow(skill, st) {
   }
   if (SH) return; // (an AI's cast: what follows is the hero's own — its passives, words, sounds, pose)
   if (used) traitAfter(skill, def); // 연환 (차사 직업 특성)
+  if (used) rpAfter(skill, def); // 차사 발도: 스릉, 내딛음과 잔상
   if (used) p9After(skill, def, st); // 9차 패시브: 마나 역류, 연사, 마력 과부하
   // 9차 절섬 (data.js S9: nine): from the 9차 승급, a second cut follows the first
   if (used && def.nine && !st.nine && (promoOf(G.cls.id) >= 9 || (def.jeol9 && G.training))) later(def.nine.at || 0.3, () => { if (!G.dead) cast(skill, { ...st, dmg: st.dmg * def.nine.k, nine: true }); });

@@ -2086,11 +2086,11 @@ const S9X = {
   dk_gwihwa: { promo: 9, cls: 'dokkaebi', req: 33, name: '귀화폭염', kind: 'spot10', pifxCast: 'k_x_dk_firebat_cast', fxHit: 'h_hit_fire', heavy: true, ck: 'dense', fx: 'xe_fire', ringF: 6, range: 5, tiles: 3, splash: 0.7, hitAt: 0.36,
     dmg: 70, cd: 5, dot: 'burn', ck: 'strike', pre: 'dk_wisp3', branch: 2,
     desc: '도깨비불 구슬을 몬스터가 가장 많은 곳에 떨어뜨려 터뜨린다. 불꽃이 덮는 둘레 한 칸의 몬스터를 태운다(화상)' },
-  rp_myeongbu: { promo: 9, cls: 'reaper', req: 33, name: '명부귀화', kind: 'spot10', pifxCast: 'k_x_rp_burst_cast', fxHit: 'h_ml_slash', fxAfter: 'k_u_rp_redeem', heavy: true, ck: 'strong', fx: 'xe_skull', range: 4, tiles: 2.2, splash: 0.6, hitAt: 0.26,
+  rp_myeongbu: { promo: 9, cls: 'reaper', req: 33, name: '명부귀화', kind: 'spot10', pifxCast: 'k_x_rp_burst_cast', fxHit: 'rpx_iai', fxAfter: 'k_u_rp_redeem', heavy: true, ck: 'strong', fx: 'xe_skull', range: 4, tiles: 2.2, splash: 0.6, hitAt: 0.26,
     dmg: 88, cd: 6, curse: 3, ck: 'strike', pre: 'rp_burst', branch: 1,
     desc: '네 칸 안의 가장 강한 몬스터(보스 먼저) 위로 명부의 푸른 해골 혼령을 불러낸다. 혼령이 덮는 둘레의 몬스터도 베이고 저주에 걸려 받는 피해가 는다' },
   rp_hyeolok: { promo: 9, cls: 'reaper', req: 33, name: '혈옥윤회', kind: 'ring10', at: 'dense', fx: 'xe_vortex', range: 4, radius: 2, flat: 0.75, pull: true, hitAt: 0.72,
-    dmg: 66, cd: 8, fxCast: 'k_x_rp_counter_cast', fxHit: 'h_ml_slash', heavy: true, ck: 'nova', pre: 'rp_phantom', branch: 0,
+    dmg: 66, cd: 8, fxCast: 'k_x_rp_counter_cast', fxHit: 'rpx_iai', heavy: true, ck: 'nova', pre: 'rp_phantom', branch: 0,
     desc: '네 칸 안 몬스터가 가장 많은 곳에 검붉은 돌 소용돌이(5×5)를 연다. 고리 안의 몬스터를 가운데로 끌어당긴 뒤 소용돌이가 터지며 벤다' },
 };
 for (const [id, o] of Object.entries(S9X)) {
@@ -2179,7 +2179,7 @@ const S10 = {
     fxHit: 'h_ml_slash', ck: 'line', pre: 'rp_bisa', branch: 0,
     desc: '백도를 휘둘러 저승의 푸른 칼바람을 날려 보내 바라보는 쪽 여섯 칸을 벤다. 베인 몬스터는 피를 흘린다(출혈)' },
   rp_gaemun: { name: '저승개문', kind: 'ring10', at: 'dense', fx: 'xt_wraith', range: 4, radius: 2, flat: 0.75, pull: true, hitAt: 0.4, dmg: 76, cd: 8, curse: 3,
-    fxCast: 'k_x_rp_counter_cast', fxHit: 'h_ml_slash', heavy: true, ck: 'nova', pre: 'rp_hwangcheon', branch: 1,
+    fxCast: 'k_x_rp_counter_cast', fxHit: 'rpx_iai', heavy: true, ck: 'nova', pre: 'rp_hwangcheon', branch: 1,
     desc: '네 칸 안 몬스터가 가장 많은 곳(5×5)에 저승 문을 열어 원혼을 풀어낸다. 솟아오른 원혼이 몬스터를 끌어당겨 물어뜯고 저주에 건다' },
 };
 const S10_CLS = { w: 'warrior', r: 'rogue', m: 'mage', p: 'poet', a: 'archer', l: 'lancer', mk: 'monk', md: 'magus', cl: 'celestial', dk: 'dokkaebi', rp: 'reaper' };
@@ -2388,7 +2388,7 @@ export const ULT_TIERS = {
   ],
   reaper: [
     ult('reaper', 'rp_ult', '차사강림', { mech: 'cleaveWave', main: 'k_rp_ult', mainSize: 260, hit: 'k_rp_cut', hitScale: 0.6, after: 'k_u_rp_ring', boss: 'rp_flash', k: 1 }),
-    ult('reaper', 'rp_madness', '나선광륜', { echo2: 'k_rp_spiral', auraW: 320, echoCap: 2, aura: 'k_rp_asura', mech: 'rings', main: 'k_rp_madness', mainSize: 260, hit: 'h_ml_slash', boss: 'rp_asura', k: 1.15 }),
+    ult('reaper', 'rp_madness', '나선광륜', { echo2: 'k_rp_spiral', auraW: 320, echoCap: 2, aura: 'k_rp_asura', mech: 'rings', main: 'k_rp_madness', mainSize: 260, hit: 'rpx_iai', boss: 'rp_asura', k: 1.15 }),
     ult('reaper', 'rp_deadly', '참살극', { echo2: 'k_rp_wind', aura: 'k_rp_crush', auraW: 220, open: 'k_rp_arrow', openW: 0.5, echoW: 220, mech: 'mark', main: 'k_rp_deadly', markScale: 1.4, hit: 'h_ml_wind', hitScale: 0.4, delay: 1.2, boss: 'rp_arrow', k: 1.3 }),
     ult('reaper', 'rp_myeonggye', '명계의회랑', { cine9: 0.75, cutin: 'o_rp_ult9', desc: '생과 사를 오가는 순간과 마주한 공포로 화면의 모든 몬스터에게 매우 큰 피해를 주고, 잠시 어떤 공격도 받지 않는다', aura: 'k_x_rp_burst_cast', auraW: 260, echoN: 28, echoCap: 2.5, echoW: 200, fin: 'k_rp_gate', mech: 'vortex', main: 'k_rp_gate', cast: 'k_u_rp_redeem', burst: 'k_rp_gate', burstSize: 340, hit: 'h_ml_wind', hitScale: 0.4, hold: 1.3, boss: 'rp_burst', k: 1.5 }),
   ],
