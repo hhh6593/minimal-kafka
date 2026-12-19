@@ -35283,6 +35283,8 @@ function syncUlt() {
     if (cb.hidden !== !ch) cb.hidden = !ch;
     if (ch) {
       const brk = ch.kind === 'counter' && ch.shield === null; // (WoW식: a cast that can be broken shows blue, 끊기 가능)
+      const cap = ch.cap ? ch.cap[0] : '', ct = hudEl('#bb-ctag'); // (가독성 2차: 할 일 꼬리표, 그 표식의 색 테두리)
+      if (shown.castCap !== cap) { shown.castCap = cap; ct.textContent = cap; ct.hidden = !cap; if (cap) ct.style.setProperty('--ck', RaidMech.capCol(ch.cap[1])); }
       put('#bb-cname', ch.shield !== null ? `${ch.name}  보호막 ${Math.ceil(ch.shield * 100)}%  ${ch.left.toFixed(1)}초` : brk ? `${ch.name}  끊기 가능  ${ch.left.toFixed(1)}초` : `${ch.name}  ${ch.left.toFixed(1)}초`);
       const w = (ch.shield !== null ? ch.shield * 100 : ch.k * 100).toFixed(0) + '%';
       if (shown.castW !== w) { shown.castW = w; hudEl('#bb-cfill').style.width = w; }

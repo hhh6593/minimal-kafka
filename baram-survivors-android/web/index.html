@@ -239,6 +239,12 @@
   #bossbar #bb-cast[data-state="shield"] s { background: linear-gradient(#bfe8ff, #3a8ad0); }
   #bossbar #bb-cast[data-state="counter"] i { border-color: #8ab8ff; box-shadow: 0 0 6px #4a8aff; }
   #bossbar #bb-cast[data-state="counter"] s { background: linear-gradient(#8ad0ff, #2a5ad0); }
+  /* (가독성 2차 2026-12-19: 시전 막대 앞 할 일 꼬리표 — 모여라, 흩어져라, 탑 밟기. 테두리 색은 그 표식의 색) */
+  #bossbar #bb-cast:not([hidden]) { display: flex; gap: 3px; align-items: center; }
+  #bossbar #bb-cast i { flex: 1; min-width: 0; }
+  #bossbar #bb-ctag { flex: none; font: 700 9px/12px G11, monospace; color: #fff; padding: 0 3px; background: #140a04; border: 1px solid var(--ck, #ff8a50);
+      text-shadow: 1px 1px 0 #000; white-space: nowrap; }
+  #bossbar #bb-ctag[hidden] { display: none; }
   #bossbar #bb-cast em { position: absolute; left: 0; right: 0; top: 0; font: 700 9px/12px G11, monospace; font-style: normal; color: #fff; text-align: center; text-shadow: 1px 1px 0 #000, -1px 0 0 #000; white-space: nowrap; }
   /* The raid list: one carved plate per raid, its boss standing on it. */
   #map.raids { display: flex; flex-direction: column; gap: 6px; padding: 6px; background: #2a1a0c; width: min(56vw, 420px);
@@ -1878,7 +1884,7 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
   <div id="mh-bar" hidden></div>
   <div id="chat"></div>
   <div id="dialog" hidden><canvas id="dlg-face" width="48" height="48"></canvas><div><b id="dlg-name"></b><span id="dlg-text"></span></div></div>
-  <div id="bossbar" hidden><canvas id="bb-face" width="34" height="34"></canvas><div class="bb-main"><div class="bb-top"><em id="bb-diff"></em><b id="bb-name"></b><div id="bb-pips"></div><em id="bb-pct"></em><em id="bb-lines"></em></div><i id="bb-life"><q id="bb-chip"></q><s id="bb-fill"></s><span id="bb-num"></span></i><i id="bb-total"><s id="bb-tfill"></s><u style="left:70%"></u><u style="left:40%"></u></i><i id="bb-gro" hidden><s></s></i><span id="bb-gtx"></span><div id="bb-cast" hidden><i><s id="bb-cfill"></s><em id="bb-cname"></em></i></div></div></div>
+  <div id="bossbar" hidden><canvas id="bb-face" width="34" height="34"></canvas><div class="bb-main"><div class="bb-top"><em id="bb-diff"></em><b id="bb-name"></b><div id="bb-pips"></div><em id="bb-pct"></em><em id="bb-lines"></em></div><i id="bb-life"><q id="bb-chip"></q><s id="bb-fill"></s><span id="bb-num"></span></i><i id="bb-total"><s id="bb-tfill"></s><u style="left:70%"></u><u style="left:40%"></u></i><i id="bb-gro" hidden><s></s></i><span id="bb-gtx"></span><div id="bb-cast" hidden><strong id="bb-ctag" hidden></strong><i><s id="bb-cfill"></s><em id="bb-cname"></em></i></div></div></div>
 </div>
 <div id="train" hidden>
   <div class="caption">수련장 <small id="train-cls"></small><button id="train-close" class="btn">마을로</button></div>

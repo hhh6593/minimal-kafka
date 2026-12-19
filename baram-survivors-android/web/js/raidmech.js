@@ -23,7 +23,7 @@ import { hypot, clamp, rand as rnd, pick, shuffle, particle } from './util.js'; 
 // game.js: bossBrain calls tick (true while the boss is casting: no other blow), the ground and over passes draw, syncUlt the bar.
 
 import { wbTimeline, wbFx, WB_PHASES, wbActAt, Z, SP, ST, TW, BU, DPS, PULL, KN, SH } from './worldboss.js'; // (기술 짓개: worldboss.js와 한 벌)
-import { tgReady, tgTiles, tgEdges, tgRing, tgBeam, tgFlash, tgWarm, tgBatch, tgFlush } from './telegraph.js';
+import { tgReady, tgTiles, tgEdges, tgRing, tgBeam, tgFlash, tgWarm, tgBatch, tgFlush, tgHead, tgMark, tgSafeBox, tgChain, tgHatch, TG_KIND } from './telegraph.js';
 
 let A = null; // game.js internals (initRaidMech)
 const TILE = 48;
@@ -528,7 +528,7 @@ function start(b) {
     rates: [], enrN: 0, enrAt: 0, stat: keep.stat || { n: 0, ok: 0, fail: 0, log: [] }, flash: [], light: !!tl.light,
   };
   W().mechDanger = g.mech.haz;
-  tgWarm(WARM_THEMES.has(tl.theme)); // (붉은 바닥의 땅: 피하라를 노랑 주황으로)
+  tgWarm((warmNow = WARM_THEMES.has(tl.theme))); // (붉은 바닥의 땅: 피하라를 노랑 주황으로)
 }
 // (가독성 2026-12-19: 불 테마라도 바닥은 초록 풀밭(화령), 잿빛 동굴(삼두룡), 도시(이계)였다 — 거기서 노랑 주황 '피하라'가 금빛 '여기 서라'와
 //  같은 색이 되어 위험과 안전이 갈리지 않았다. 바닥이 정말 붉은 피의 제단만, 그것도 금빛과 다른 선홍으로: telegraph.js TG_COL.warm)
@@ -621,7 +621,7 @@ function cast(s, b, def) {
   m.def = def; m.name = def.name; m.t0 = t;
   m.at = m.at || t + def.cast;
   // (the boss stands casting until its blow is cast: a run of zones until the last, a DPS check its whole length, a tether or adds their cast)
-  s.cast = { name: def.name, t0: t, at: m.busyTo || t + def.cast, kind: def.t, shield: m.shield || null };
+  s.cast = { name: def.name, t0: t, at: m.busyTo || t + def.cast, kind: def.t, shield: m.shield || null, cap: capOf(def) };
   s.castN++;
   s.list.push(m);
   // (with: 함께 오는 기믹 — 신화의 장판과 표식, 밀치기와 탑. 따로 그려지고 따로 맞는다)
@@ -1060,9 +1060,14 @@ MAKERS.counter = (def, b, s) => {
   m.draw = ctx => {
     const t = G().t, open = t >= w0 && t < at;
     const pulse = open ? 0.55 + 0.45 * Math.abs(Math.sin((t - w0) * Math.PI * 2.2)) : 0.35;
-    ringK(ctx, b.x, b.y, (b.foot || 0) + 1.2, 'danger', open ? 1 : prog(m), { col: [110, 190, 255], fill: false, strong: open, closing: false, alpha: pulse });
+    // (가독성 2차: 끊을 수 있는 기술 — 푸른 원과 도는 조준 꺾쇠, 보스 머리 위 번개 패. 창이 열리면 굵고 밝게)
+    if (TOP) { ctx.save(); tgMark(ctx, 'counter', b.x, b.y - 4, ((b.foot || 0) + 1.2) * TILE + TILE / 2, open ? 1 : prog(m), { strong: open, alpha: pulse }); ctx.restore(); }
   };
-  m.over = ctx => { if (G().t >= w0 && G().t < at) A.text(ctx, '지금 끊어라!', b.x, b.y + 34, '#9fd4ff'); };
+  m.over = ctx => {
+    const open = G().t >= w0 && G().t < at;
+    if (b.hp > 0 && G().t < at) tgHead(ctx, 'counter', b.x, headY(b) - 6, { scale: open ? 1.25 : 1, alpha: open ? 1 : 0.75 });
+    if (open) A.text(ctx, '지금 끊어라!', b.x, b.y + 34, '#9fd4ff');
+  };
   return m;
 };
 MAKERS.soak = (def, b, s) => {
@@ -1214,8 +1219,8 @@ MAKERS.pass = (def, b, s) => {
     const h = m.holder, left = m.end - G().t;
     if (!alive(h)) return;
     // (든 이의 발밑에 터질 범위 2칸이 늘 보이고, 끝나기 3.5초 전부터 붉게 차오른다: 보이는 것 = 맞는 것)
-    if (left < 3.5) ringK(ctx, h.x, h.y, r, 'danger', clamp(1 - left / 3.5, 0, 1), { old: s.theme.rgb, fill: true, strong: true });
-    else ringK(ctx, h.x, h.y, r, 'danger', 0, { old: s.theme.rgb, fill: false, closing: false, alpha: 0.55 });
+    if (left < 3.5) ringK(ctx, h.x, h.y, r, 'danger', clamp(1 - left / 3.5, 0, 1), { old: s.theme.rgb, fill: true, strong: true, mark: 'spread', col: TG_KIND.brand.col });
+    else ringK(ctx, h.x, h.y, r, 'danger', 0, { old: s.theme.rgb, fill: false, closing: false, alpha: 0.55, mark: 'spread', col: TG_KIND.brand.col });
   };
   m.over = ctx => {
     const h = m.holder;
@@ -1247,7 +1252,7 @@ MAKERS.light = (def, b, s) => {
   };
   m.goal = o => { const h = m.holder; return o !== h && alive(h) && hypot(o.tx - h.tx, o.ty - h.ty) > R - 0.5 && hypot(o.tx - h.tx, o.ty - h.ty) < 14 ? [h.tx + Math.sign(o.tx - h.tx), h.ty + Math.sign(o.ty - h.ty)] : null; };
   m.cost = (x, y, body) => { const h = m.holder; return body === h ? 0 : inR(h.tx, h.ty, x, y, R) ? -6 : G().t > at - 1.5 ? 6 : 0; };
-  m.draw = ctx => { const h = m.holder; if (alive(h)) ringK(ctx, h.x, h.y, R, 'gold', 1, { old: '255,220,120', strong: true, closing: false }); };
+  m.draw = ctx => { const h = m.holder; if (alive(h)) ringK(ctx, h.x, h.y, R, 'gold', 1, { old: '255,220,120', strong: true, closing: false, mark: 'stack', col: TG_KIND.light.col }); };
   m.over = ctx => {
     const h = m.holder;
     if (!alive(h)) return;
@@ -1352,7 +1357,7 @@ MAKERS.buster = (def, b, s) => {
     if (A.fxOk(s.theme.hit)) A.addFx(s.theme.hit, tgt.x, tgt.y - 24, { scale: 2.2, must: true, mech: true });
   };
   m.cost = (x, y, body, all) => (body !== tgt && inR(tgt.tx, tgt.ty, x, y, r) ? 8 : body === tgt ? countIn(all || bodies(), body, x, y, r) * 2 : 0);
-  m.draw = ctx => { if (tgt === g.player ? !g.dead : !tgt.dead) ringK(ctx, tgt.x, tgt.y, r, 'danger', prog(m), { old: s.theme.rgb, fill: true, strong: true, accent: s.theme.rgb }); };
+  m.draw = ctx => { if (tgt === g.player ? !g.dead : !tgt.dead) ringK(ctx, tgt.x, tgt.y, r, 'danger', prog(m), { old: s.theme.rgb, fill: true, strong: true, accent: s.theme.rgb, mark: 'buster' }); };
   m.over = ctx => { if (tgt === g.player ? !g.dead : !tgt.dead) iconOver(ctx, tgt, '#ff4030', 'buster'); };
   return m;
 };
@@ -1421,7 +1426,9 @@ MAKERS.dps = (def, b, s) => {
     s.stat.fail++; s.stat.dpsFail = (s.stat.dpsFail || 0) + 1;
     s.stat.log.push(['dpsFail', +t.toFixed(1), +(sh.hp / sh.max).toFixed(2)]);
   };
-  m.draw = ctx => ringAt(ctx, b.x, b.y, (b.foot || 0) + 1.6, '122,208,255', 1 - sh.hp / sh.max, false, true);
+  // (가독성 2차: 깨야 할 대상 — 보스 둘레 조준 꺾쇠와 머리 위 조준경 패)
+  m.draw = ctx => { if (TOP) { ctx.save(); tgMark(ctx, 'break', b.x, b.y - 4, ((b.foot || 0) + 1.6) * TILE + TILE / 2, 1 - sh.hp / sh.max, { col: COL_SHIELD }); ctx.restore(); } };
+  m.over = ctx => { if (b.hp > 0 && W().shield === sh) tgHead(ctx, 'break', b.x, headY(b) - 6, { col: COL_SHIELD }); };
   return m;
 };
 
@@ -1465,7 +1472,7 @@ MAKERS.adds = (def, b, s) => {
     }
   };
   m.cost = () => 0;
-  m.draw = ctx => { for (const e of list) if (e.hp > 0) ringAt(ctx, e.x, e.y, 1, def.kind === 'heal' ? '120,255,140' : '120,200,255', 1, false); };
+  m.draw = ctx => { if (TOP) { ctx.save(); for (const e of list) if (e.hp > 0) tgMark(ctx, 'break', e.x, e.y - 4, TILE * 1.2, 1, { col: def.kind === 'heal' ? COL_HEAL : COL_ADDS }); ctx.restore(); } };
   m.over = ctx => { for (const e of list) if (e.hp > 0) iconOver(ctx, e, def.kind === 'heal' ? '#78ff8c' : '#78c8ff', 'add'); };
   m.guard = () => (def.kind === 'shield' && list.some(e => e.hp > 0) ? 0.35 : 1);
   return m;
@@ -1508,6 +1515,9 @@ MAKERS.pull = (def, b, s) => {
     tk();
   };
   run.cost = (x, y) => { const t = G().t; return bite.set.has(dk(x, y)) && pulled ? 10 : !pulled && hypot(x - b.tx, y - b.ty) < r + (def.n || 3) + 0.5 ? 3 : 0; };
+  // (가독성 2차: 당겨질 길 — 보스 쪽으로 흘러드는 꺾쇠 줄)
+  const dr = run.draw;
+  run.draw = ctx => { dr(ctx); if (!pulled && TOP) { ctx.save(); tgMark(ctx, 'pull', b.x, b.y, 0, prog(run), { r0: (r + 0.5) * TILE, len: (def.n || 3) * TILE + TILE }); ctx.restore(); } };
   run.at = at; run.end = bite.at;
   return run;
 };
@@ -1551,21 +1561,8 @@ MAKERS.knock = (def, b, s) => {
   };
   run.draw = ctx => {
     drawZone(ctx, s, ring);
-    if (!thrown) {
-      // arrows out from the boss: the way they will be thrown
-      const k = prog(run);
-      ctx.save();
-      ctx.strokeStyle = `rgba(${s.theme.rgb},${0.5 + 0.4 * k})`;
-      ctx.lineWidth = 3;
-      for (let i = 0; i < 8; i++) {
-        const a = i * Math.PI / 4, r0 = ((b.foot || 0) + 1.5) * TILE, r1 = r0 + n * TILE * (0.4 + 0.6 * k);
-        const x0 = b.x + Math.cos(a) * r0, y0 = b.y + Math.sin(a) * r0 * 0.7, x1 = b.x + Math.cos(a) * r1, y1 = b.y + Math.sin(a) * r1 * 0.7;
-        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-        const ha = Math.atan2(y1 - y0, x1 - x0);
-        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - Math.cos(ha - 0.5) * 12, y1 - Math.sin(ha - 0.5) * 12); ctx.moveTo(x1, y1); ctx.lineTo(x1 - Math.cos(ha + 0.5) * 12, y1 - Math.sin(ha + 0.5) * 12); ctx.stroke();
-      }
-      ctx.restore();
-    }
+    // (가독성 2차: 밀려날 길 — 보스에게서 밖으로 흘러가는 꺾쇠 줄 여덟, 밀리는 칸 수만큼 길게. 몸 위에서 한 번)
+    if (!thrown && TOP) { ctx.save(); tgMark(ctx, 'knock', b.x, b.y, 0, prog(run), { r0: ((b.foot || 0) + 1.5) * TILE, len: n * TILE }); ctx.restore(); }
   };
   run.at = at; run.end = ring.at;
   return run;
@@ -1608,14 +1605,11 @@ MAKERS.tether = (def, b, s) => {
   m.cost = (x, y, body) => (isHero(body) ? (hypot(x - anchor.tx, y - anchor.ty) < need ? 7 : 0) : body === anchor ? (hypot(x - p.tx, y - p.ty) < need ? 6 : 0) : 0);
   m.draw = ctx => {
     if (g.dead) return;
-    const d = hypot(p.tx - anchor.tx, p.ty - anchor.ty), k = clamp(d / need, 0, 1);
+    // (가독성 2차: 사슬 줄 — 끊긴 굵은 선이 흐르고, 거리가 차면 금빛으로 가늘게. 몸 위에서 한 번만)
+    if (!TOP) return;
+    const d = hypot(p.tx - anchor.tx, p.ty - anchor.ty);
     ctx.save();
-    ctx.strokeStyle = `rgba(${s.theme.rgb},${0.55 + 0.35 * Math.sin(G().t * 10)})`;
-    ctx.lineWidth = 4 - 2 * k;
-    ctx.setLineDash([12, 6]);
-    ctx.lineDashOffset = -G().t * 50;
-    ctx.beginPath(); ctx.moveTo(p.x, p.y - 26); ctx.lineTo(anchor.x, anchor.y - (anchor === b ? 60 : 26)); ctx.stroke();
-    ctx.setLineDash([]);
+    tgChain(ctx, p.x, p.y - 26, anchor.x, anchor.y - (anchor === b ? 60 : 26), { ok: d >= need });
     ctx.restore();
   };
   m.over = ctx => {
@@ -1623,6 +1617,7 @@ MAKERS.tether = (def, b, s) => {
     const d = hypot(p.tx - anchor.tx, p.ty - anchor.ty);
     A.text(ctx, d >= need ? '끊는 중' : `${Math.max(0, Math.ceil(m.at - G().t))}초 ${Math.floor(d)}/${need}칸`, (p.x + anchor.x) / 2, (p.y + anchor.y) / 2 - 30, d >= need ? '#ffe08a' : '#ff9a7a');
     iconOver(ctx, p, '#ff4060', 'tether');
+    if (anchor !== b) iconOver(ctx, anchor, '#ff4060', 'tether');
   };
   m.end = at;
   return m;
@@ -1833,6 +1828,29 @@ function safeArea(z) {
   }
   return (z.safeT = { tiles, e });
 }
+// 한 프레임의 장판 우선순위 (drawGround/drawOver가 정함): 가장 먼저 맞을 장판의 시각, 꽉 찬 채움의 수
+let FIRST = 1e9, FULLN = 0;
+const FULL_MAX = 3;
+function firstAt(s) {
+  const t = G().t;
+  let f = 1e9;
+  for (const m of s.list) for (const z of m.zones) if (!z.fell && !zoneHidden(z, t) && z.at < f) f = z.at;
+  return f;
+}
+/** 장판 한가운데에 가장 가까운 그 장판의 칸 (⚠ 패 자리): 칸이 그대로인 동안 두고 쓴다. */
+function zoneMid(z) {
+  if (z.midOf === z.tiles) return z.mid;
+  let sx = 0, sy = 0;
+  for (const q of z.tiles) { sx += q[0]; sy += q[1]; }
+  sx /= z.tiles.length; sy /= z.tiles.length;
+  let best = null, bd = 1e9;
+  for (const q of z.tiles) { const d = (q[0] - sx) ** 2 + (q[1] - sy) ** 2; if (d < bd) { bd = d; best = q; } }
+  z.midOf = z.tiles; z.mid = best;
+  return best;
+}
+const WARN_RED = [255, 96, 48], WARN_PINK = [255, 105, 150];
+let warmNow = false;
+const TG_WARN = () => (warmNow ? WARN_PINK : WARN_RED);
 /** The zone's tile farthest out on its way (where its number stands): kept on the zone while its tiles stay. */
 function farTile(z) {
   if (z.farOf !== z.tiles) { z.farOf = z.tiles; z.far = z.tiles.reduce((a, q) => (q[2] > a[2] ? q : a), z.tiles[0]); }
@@ -1850,19 +1868,23 @@ function drawZone(ctx, s, z, dim = false) {
     const t = G().t;
     if (t >= z.showTo && z.at - t >= 0.7) {
       if (tgReady()) { if (!TOP) tgTiles(ctx, z.tiles, 0.35, { view: tView(), uniform: true, alpha: 0.55 }); tgEdges(ctx, edges(z), { view: tView(), alpha: 0.8, dark: true }); }
-      if (TOP) A.text(ctx, '?', z.cx * TILE + TILE / 2, z.cy * TILE + TILE / 2 + 6, 'rgba(255,220,190,0.85)', 2.2);
+      if (TOP) tgHead(ctx, 'order', z.cx * TILE + TILE / 2, z.cy * TILE + TILE / 2, { n: '?', alpha: 0.85 });
       return;
     }
     dim = false; // (보여 주는 동안과 터지기 직전: 넷 다 또렷이)
   }
   if (!tgReady()) { drawZoneOld(ctx, s, z, dim); return; }
   const g = G(), t = g.t, v = tView();
+  // (가독성 2차 2026-12-19, 사용자 "난잡해 보인다": 한 화면에 꽉 찬 장판은 곧 맞을 것 몇 개만. 그보다 0.6초 넘게 늦은 장판(다른 기믹의 것까지)과
+  //  FULL_MAX를 넘는 것은 가는 테두리와 순서 패만 — 무엇이 먼저인지가 한눈에)
+  if (!dim && (z.at > FIRST + 0.6 || FULLN >= FULL_MAX)) dim = true;
   if (dim) {
     // a later blow of the run: its outline and number only
-    tgEdges(ctx, edges(z), { view: v, alpha: TOP ? 0.5 : 0.45, dark: TOP });
-    if (z.num) { const far = z.memo ? [z.cx, z.cy] : farTile(z); if (far) A.text(ctx, String(z.num), far[0] * TILE + TILE / 2, far[1] * TILE + TILE / 2 + 6, 'rgba(255,220,190,0.8)', 1.4); }
+    tgEdges(ctx, edges(z), { view: v, alpha: TOP ? 0.5 : 0.4, dark: TOP, th: 5 });
+    if (z.num && TOP) { const far = z.memo ? [z.cx, z.cy] : farTile(z); if (far) tgHead(ctx, 'order', far[0] * TILE + TILE / 2, far[1] * TILE + TILE / 2, { n: z.num, alpha: 0.6, scale: 0.8 }); }
     return;
   }
+  FULLN++;
   const k = clamp((t - (z.made || t)) / Math.max(0.1, z.at - (z.made || t)), 0, 1);
   const soon = z.at - t < 1.8;
   if (!TOP) tgTiles(ctx, z.tiles, k, { view: v, accent: accentOf(s) });
@@ -1871,12 +1893,21 @@ function drawZone(ctx, s, z, dim = false) {
     const sa = safeArea(z); // (가독성 2026-12-19: 초당 1.3번 숨쉬던 금빛을 고정 — 안전한 곳은 가만히 있다)
     if (!TOP) tgTiles(ctx, sa.tiles, 1, { kind: 'gold', view: v, uniform: true, alpha: 1 });
     tgEdges(ctx, sa.e, { kind: 'gold', view: v, dark: TOP, th: 10 });
+    // (가독성 2차: 안전 지대 = 네 귀를 감싸 쥔 꺾쇠 + ✓ 패. 금빛 모여라/탑과 모양으로 갈린다)
+    if (TOP) for (const [x, y] of z.safe) { tgSafeBox(ctx, (x - 2) * TILE, (y - 2) * TILE, (x + 3) * TILE, (y + 3) * TILE); tgHead(ctx, 'safe', x * TILE + TILE / 2, y * TILE + TILE / 2); }
   }
-  if (z.lit) for (const [x, y] of z.lit) tgRing(ctx, x * TILE + TILE / 2, y * TILE + TILE / 2, MECH.litR * TILE + TILE / 2, 1, { kind: 'gold', fill: !TOP, top: TOP, closing: false, strong: true });
+  if (z.lit) for (const [x, y] of z.lit) {
+    tgRing(ctx, x * TILE + TILE / 2, y * TILE + TILE / 2, MECH.litR * TILE + TILE / 2, 1, { kind: 'gold', fill: !TOP, top: TOP, closing: false, strong: true });
+    if (TOP) tgHead(ctx, 'safe', x * TILE + TILE / 2, y * TILE + TILE / 2);
+  }
   if (z.num) {
-    // its turn's number, at the tile of the zone farthest out on its way
+    // its turn's number (FF14 리밋컷처럼 숫자 패), at the tile of the zone farthest out on its way
     const far = z.memo ? [z.cx, z.cy] : farTile(z);
-    if (far && (!z.memo || t < z.showTo)) A.text(ctx, String(z.num), far[0] * TILE + TILE / 2, far[1] * TILE + TILE / 2 + 6, soon ? '#fff' : '#ffd0a0', z.memo ? 2.6 : 2);
+    if (TOP && far && (!z.memo || t < z.showTo)) tgHead(ctx, 'order', far[0] * TILE + TILE / 2, far[1] * TILE + TILE / 2, { n: z.num, scale: z.memo ? 1.3 : 1.05 });
+  } else if (TOP && soon && !z.safe && !z.lit && z.tiles.length >= 4) {
+    // (가독성 2차: 곧 맞을 '피하라' 장판엔 그 한가운데 ⚠ 세모 패 하나 — 금빛 '서라' 표식과 모양으로 갈린다)
+    const c = zoneMid(z);
+    if (c && c[0] >= v[0] && c[0] <= v[2] && c[1] >= v[1] && c[1] <= v[3]) tgHead(ctx, 'avoid', c[0] * TILE + TILE / 2, c[1] * TILE + TILE / 2, { col: TG_WARN() });
   }
   if (z.arrow) {
     const [dx, dy] = z.arrow, b = S().b, cx = b.x + dx * 3 * TILE, cy = b.y + dy * 3 * TILE;
@@ -1956,6 +1987,10 @@ function ringAt(ctx, x, y, r, rgb, k, fill, arrows = false) {
  *  fill. o: { fill (the inside tinted), strong (the ring doubled), arrows (four arrows in: come here), col (the ring's own colour:
  *  the boss's cast ring in its theme), old (the colour drawn without the art) }. Over the pictures (TOP): the ring only. */
 function ringK(ctx, x, y, r, kind, k, o = {}) {
+  // (가독성 2차: 뜻이 있는 원은 그 모양으로 — 모여라 안으로 모이는 꺾쇠, 흩어져라 끊긴 원과 밖으로 뻗는 꺾쇠, 대상 지정 굵은 원과 눈금.
+  //  바닥(몸 아래)엔 옅은 원판만, 선과 꺾쇠는 몸 위(TOP)에 한 번)
+  const mk = o.mark || (kind === 'spread' ? 'spread' : o.arrows ? 'stack' : null);
+  if (mk) { tgMark(ctx, mk, x, y - 4, r * TILE + TILE / 2, k, { top: TOP, under: !TOP, col: o.col, alpha: o.alpha, inside: o.inside, strong: o.strong }); return; }
   if (!tgReady()) { ringAt(ctx, x, y, r, o.old || (kind === 'gold' ? '255,210,60' : '255,70,40'), k, !!o.fill, !!o.arrows); return; }
   const R = r * TILE + TILE / 2;
   tgRing(ctx, x, y - 4, R, k, { kind, fill: o.fill !== false && !TOP, top: TOP, strong: o.strong, col: o.col, closing: o.closing, alpha: o.alpha });
@@ -1975,7 +2010,7 @@ function towerAt(ctx, s, q, r, k, m) {
   let inside = false;
   if (q.hero) inside = !G().dead && m.inT(G().player, q);
   else for (const o of bodiesFrame()) if (m.inT(o, q)) { inside = true; break; }
-  ringK(ctx, x, y + 4, r, 'gold', k, { old: q.hero ? '255,215,80' : s.theme.rgb, fill: inside || !tgReady() ? true : undefined, strong: q.hero }); // (y + 4: drawn at y − 4, the tile's middle)
+  ringK(ctx, x, y + 4, r, 'gold', k, { old: q.hero ? '255,215,80' : s.theme.rgb, fill: inside || !tgReady() ? true : undefined, strong: q.hero, mark: 'tower', inside }); // (y + 4: drawn at y − 4, the tile's middle)
 }
 function towerTop(ctx, s, q, k, m) {
   const g = G(), x = q.x * TILE + TILE / 2, y = q.y * TILE + TILE / 2 + 4, rgb = q.hero ? '255,215,80' : s.theme.rgb;
@@ -1994,41 +2029,45 @@ function towerTop(ctx, s, q, k, m) {
   let n = 0;
   if (q.hero) n = !g.dead && m.inT(g.player, q) ? 1 : 0;
   else for (const o of bodiesFrame()) if (m.inT(o, q)) n++;
-  A.text(ctx, q.hero ? (n ? '나의 탑 ✔' : '나의 탑') : `${n}/${q.need}`, x, y - H + 18, q.hero ? '#ffe08a' : n >= q.need ? '#fff' : '#ff9a7a', 1.1);
-}
-/** An icon over a body's head: the mechanic it bears. */
-// (레이드 감사 E-3: 손으로 그린 도형 대신 연 그림을 표식 색으로 물들여 — 산개는 보라 번개, 모이기는 금빛 소용돌이, 강타는 붉은 칼비)
-// (직업 그림 빼기 2026-12-19: 주술사 번개, 차사 사슬, 전사 칼비 대신 격의 번개, 해달 고리, 피의 칼)
-const ICON_FX = { spread: ['bx_icon_spread', 0.62, 'hue-rotate(60deg) saturate(1.6)'], stack: ['bx_icon_stack', 0.62, 'hue-rotate(125deg) saturate(1.8) brightness(1.15)'], buster: ['bx_icon_buster', 0.5, null] };
-function iconOver(ctx, o, col, kind) {
-  const h = o.m ? o.m.h * (o.scale || 1) : 58, x = o.x, y = o.y - h - 30 + Math.sin(G().t * 6) * 3;
-  const f = ICON_FX[kind];
-  if (f && A.fxLoop && A.fxOk(f[0])) { A.fxLoop(f[0], x, y - 4, f[1], f[2]); return; }
+  // (가독성 2차: 탑에 든 사람 수를 FF14처럼 점으로 — 찬 점 ●, 빈 점 ○)
+  if (q.hero) A.text(ctx, n ? '나의 탑 ✔' : '나의 탑', x, y - H + 18, '#ffe08a', 1.1);
+  const need = q.need || 1, gap = 12, px0 = x - (need - 1) * gap / 2, py = y - H + (q.hero ? 32 : 18);
   ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,0.6)';
-  ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  if (kind === 'spread') { ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill(); }
-  else if (kind === 'stack') { for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) { ctx.moveTo(x + Math.cos(a) * 9, y + Math.sin(a) * 9); ctx.lineTo(x + Math.cos(a) * 3, y + Math.sin(a) * 3); } ctx.stroke(); }
-  else if (kind === 'buster') { ctx.moveTo(x - 7, y - 7); ctx.lineTo(x + 7, y + 7); ctx.moveTo(x + 7, y - 7); ctx.lineTo(x - 7, y + 7); ctx.stroke(); }
-  else if (kind === 'add') { ctx.moveTo(x, y - 9); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 9); ctx.lineTo(x - 8, y); ctx.closePath(); ctx.fill(); }
-  else { ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.stroke(); }
+  for (let i = 0; i < need; i++) {
+    ctx.beginPath(); ctx.arc(px0 + i * gap, py, 5, 0, Math.PI * 2);
+    ctx.fillStyle = i < n ? '#ffe08a' : 'rgba(20,10,4,0.75)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(20,10,4,0.9)'; ctx.lineWidth = 3; ctx.stroke(); ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 1.6; ctx.stroke();
+  }
   ctx.restore();
 }
+/** An icon over a body's head: the mechanic it bears. */
+// (가독성 2차 2026-12-19, 사용자 "색으로만 구분돼서 뭔지 모르겠다": 연 기술 그림을 물들인 머리 표식은 셋 다 비슷한 빛 덩이였다.
+//  FF14처럼 뜻마다 모양이 다른 패 — 모여라 안으로 모이는 꺾쇠, 흩어져라 밖으로 뻗는 화살, 대상 지정 아래 꺾쇠 셋, 줄 사슬 고리,
+//  파훼 대상 조준경. telegraph.js tgHead)
+const COL_SHIELD = [122, 208, 255], COL_HEAL = [120, 255, 140], COL_ADDS = [120, 200, 255];
+const HEAD_KIND = { spread: 'spread', stack: 'stack', buster: 'buster', tether: 'tether', add: 'break' };
+function iconOver(ctx, o, col, kind) {
+  const h = o.m ? o.m.h * (o.scale || 1) : 58, x = o.x, y = o.y - h - (o === G().player ? 62 : 26) + Math.sin(G().t * 4) * 2; // (영웅: 칭호 위)
+  const k = HEAD_KIND[kind] || kind;
+  tgHead(ctx, k, x, y, k === 'break' ? { col: hexArr(col) } : undefined);
+}
+const hexCache = new Map();
+function hexArr(h) { let a = hexCache.get(h); if (!a) hexCache.set(h, (a = h.replace('#', '').match(/../g).map(v => parseInt(v, 16)))); return a; }
 /** Under the bodies: the zones, rings, towers, tethers, the lasting hazards, a moment's flash where a zone fell. */
 function drawGround(ctx) {
   const s = S();
   if (!s) return;
   const g = G(), t = g.t;
   // (가독성 2026-12-19: 바닥 장판은 한 묶음으로 — 같은 색이 겹친 칸은 가장 진한 하나만큼, 테두리는 채움 위. tgFlush 아래)
-  if (tgReady()) tgBatch();
-  if (s.haz.size && tgReady()) tgTiles(ctx, hazTiles(s), 1, { view: tView(), uniform: true, alpha: 0.92 + 0.05 * Math.sin(t * 2), accent: accentOf(s) });
+  // (가독성 2차: 남는 장판(웅덩이, 허공)은 빗금 — 곧 맞을 장판(옅은 바닥 + 차오르는 물결)과 모양으로 갈린다)
+  if (s.haz.size && tgReady()) tgHatch(ctx, hazTiles(s), { view: tView() });
   else if (s.haz.size) {
     const v = A.view(), x0 = v[0] / TILE - 1, y0 = v[1] / TILE - 1, x1 = (v[0] + v[2]) / TILE + 1, y1 = (v[1] + v[3]) / TILE + 1;
     ctx.fillStyle = `rgba(${s.theme.rgb},${0.3 + 0.08 * Math.sin(t * 3)})`;
     for (const k of s.haz.keys()) { const x = Math.floor(k / 10000) - 1000, y = (k % 10000) - 1000; if (x >= x0 && x <= x1 && y >= y0 && y <= y1) ctx.fillRect(x * TILE, y * TILE, TILE, TILE); }
   }
+  if (tgReady()) tgBatch();
+  FIRST = firstAt(s); FULLN = 0;
   for (const m of s.list) m.draw(ctx);
   // (a struck zone: its edge flashes for FLASH_T and is gone; the boss's 연 picture is what shows where it lands)
   const fl = tgReady() ? FLASH_T : 0.45, F = s.flash; // (in place: no new array a frame)
@@ -2042,9 +2081,10 @@ function drawGround(ctx) {
     for (const [x, y] of f.z.tiles) ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
   }
   // the boss casting: a ring of its colour under it
+  // (가독성 2차: 시전 고리는 장판이 아니다 — 옅게, 몸 위에서는 긋지 않는다(바닥 표식과 겹쳐 무엇이 맞는 곳인지 흐렸다))
   if (s.cast && s.cast.at > t && s.b.hp > 0) {
     const k = clamp((t - s.cast.t0) / Math.max(0.1, s.cast.at - s.cast.t0), 0, 1);
-    ringK(ctx, s.b.x, s.b.y, (s.b.foot || 0) + 0.8, 'danger', k, { old: s.theme.rgb, col: rgbOf(s.theme.rgb), fill: false });
+    ringK(ctx, s.b.x, s.b.y, (s.b.foot || 0) + 0.8, 'danger', k, { old: s.theme.rgb, col: rgbOf(s.theme.rgb), fill: false, alpha: 0.55 });
   }
 }
 /** Over the bodies and every skill picture (game.js render, after them): the dark of an eclipse with its lit holes, the
@@ -2090,10 +2130,10 @@ function drawOver(ctx) {
   ctx.save();
   if (bb) { const v = A.view(); ctx.beginPath(); ctx.rect(v[0], v[1], v[2], v[3]); ctx.rect(bb[0], bb[2], bb[1] - bb[0], bb[3] - bb[2]); ctx.clip('evenodd'); }
   TOP = true;
+  FIRST = firstAt(s); FULLN = 0;
   try {
     for (const m of s.list) m.draw(ctx);
-    if (s.haz.size) { if (tgReady()) tgEdges(ctx, hazEdges(s), { view: tView(), dark: true, alpha: 0.85 }); else strokeEdges(ctx, hazEdges(s), `rgba(${s.theme.rgb},0.85)`, 2); }
-    if (s.cast && s.cast.at > t && s.b.hp > 0) ringK(ctx, s.b.x, s.b.y, (s.b.foot || 0) + 0.8, 'danger', clamp((t - s.cast.t0) / Math.max(0.1, s.cast.at - s.cast.t0), 0, 1), { old: s.theme.rgb, col: rgbOf(s.theme.rgb), fill: false });
+    if (s.haz.size) { if (tgReady()) tgEdges(ctx, hazEdges(s), { view: tView(), dark: true, alpha: 0.6, th: 5 }); else strokeEdges(ctx, hazEdges(s), `rgba(${s.theme.rgb},0.85)`, 2); }
   } finally { TOP = false; ctx.restore(); }
   for (const m of s.list) {
     m.over(ctx);
@@ -2176,13 +2216,29 @@ function darkK() {
   }
   return k;
 }
-/** The cast bar's state for the boss bar (game.js syncUlt): name, 0..1, the shield's share left. */
+// 시전 막대 앞의 짧은 꼬리표 (가독성 2차 2026-12-19: FF14/WoW처럼 기술 이름 곁에 할 일 한 마디). 기믹 정의의 cap이 있으면 그것.
+// 장판(zone)은 모양마다. kind 문자열은 telegraph.js TG_KIND와 같은 말 (색: 꼬리표 테두리)
+const CAP = {
+  zone: ['피하라', 'avoid'], half: ['반대편으로', 'avoid'], inout: ['안 다음 밖', 'avoid'], outin: ['밖 다음 안', 'avoid'], lines: ['줄 피하라', 'avoid'],
+  arms: ['차례로 피하라', 'order'], safe1: ['안전 지대로', 'safe'], lit: ['빛 속으로', 'safe'], clones: ['분신 줄 피하라', 'avoid'],
+  pull: ['당겨짐', 'pull'], devour: ['당겨짐, 모여라', 'pull'], knock: ['밀려남', 'knock'], pools: ['밟지 마라', 'haz'], shrink: ['가운데로', 'safe'],
+  spread: ['흩어져라', 'spread'], stack: ['모여라', 'stack'], tower: ['탑 밟기', 'tower'], buster: ['표식 피하라', 'buster'], raidwide: ['전체 공격', 'buster'],
+  dps: ['보호막 깨기', 'break'], adds: ['권속 먼저', 'break'], tether: ['줄 끊기', 'tether'], counter: ['끊어라', 'counter'], soak: ['나눠 서라', 'stack'],
+  weapon: ['무기 보고 피하라', 'avoid'], cross: ['흩어지고 모여라', 'spread'], memory: ['순서 외워라', 'order'], pass: ['낙인 넘기기', 'brand'],
+  light: ['빛에 모여라', 'light'], collapse: ['바닥 붕괴', 'haz'],
+};
+function capOf(def) {
+  if (!def) return null;
+  if (def.cap) return [def.cap, def.capKind || 'avoid'];
+  return CAP[def.t === 'zone' ? def.shape : def.t] || CAP[def.t] || null;
+}
+/** The cast bar's state for the boss bar (game.js syncUlt): name, 0..1, the shield's share left, its kind, its caption [말, kind]. */
 function castHud() {
   const s = S(), g = G();
   if (!s || !s.cast) return null;
   const c = s.cast, t = g.t;
   if (t > c.at + 0.6 && !(c.shield && W().shield === c.shield)) { if (t > c.at + 0.6) s.cast = null; return null; }
-  return { name: c.name, k: clamp((t - c.t0) / Math.max(0.1, c.at - c.t0), 0, 1), left: Math.max(0, c.at - t), shield: c.shield && W().shield === c.shield ? Math.max(0, c.shield.hp / c.shield.max) : null };
+  return { name: c.name, kind: c.kind, cap: c.cap, k: clamp((t - c.t0) / Math.max(0.1, c.at - c.t0), 0, 1), left: Math.max(0, c.at - t), shield: c.shield && W().shield === c.shield ? Math.max(0, c.shield.hp / c.shield.max) : null };
 }
 
 // ---------------------------------------------------------------- for others
@@ -2257,7 +2313,9 @@ function units(id) {
   return [...out];
 }
 
-const RM = { bossPics, coverFx, hpK, units, start, on, busy, tick, drawGround, drawOver, darkK, castHud, guard, holds, danger, bestTile, botView, fxIds, bossFx, bossFxIds, stat, MECH, RAID_MECH };
+/** 꼬리표 테두리 색 (telegraph.js TG_KIND의 색) */
+function capCol(kind) { const c = (TG_KIND[kind] || TG_KIND.avoid).col; return `rgb(${c[0]},${c[1]},${c[2]})`; }
+const RM = { capCol, bossPics, coverFx, hpK, units, start, on, busy, tick, drawGround, drawOver, darkK, castHud, guard, holds, danger, bestTile, botView, fxIds, bossFx, bossFxIds, stat, MECH, RAID_MECH };
 export function initRaidMech(api) {
   A = api;
   return RM;
