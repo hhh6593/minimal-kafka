@@ -186,12 +186,23 @@ export function persSlot(cat) {
 }
 // the situations where one speaks to the hero (its relation to the hero colours them)
 const REL_CAT = /^(react\.|town\.greet|town\.eyeHero|stranger\.(hi|again)|duel\.ask)/;
+const ROUGH_P = { rude: [0.5, 1.6, 2], cap: [0, 0.8, 0.95], sour: [1, 1.3, 1.6], borrow: [0, 0.2, 0.45] };
+// (성질 있는 성격(투덜이, 질투쟁이, 훈수꾼, 깐족이, 술꾼)은 보통부터 가끔 성격 나쁜 놈의 말을 빌려 쓴다: 욱하는 한마디)
+const BORROW = new Set(['grump', 'jealous', 'coach', 'troll', 'drunk']);
+function roughBorrow(s, a) {
+  const r = roughLevel();
+  if (!r || !BORROW.has(a) || Math.random() >= ROUGH_P.borrow[r]) return null;
+  const k = 'p.' + s + '@rude';
+  return BANK.has(k) ? k : null;
+}
 /** How often an archetype says its own row (the rude ones less under 순하게, more under 거칠게). */
 function archP(a, npc) {
   const r = roughLevel(), rude = ARCH[a] && ARCH[a].rude;
   const p = npc ? 0.38 : 0.5;
   // (보통: a rude one's own row a little more than the others', so a sour word is heard; 순하게 seldom; 거칠게 most times)
-  return rude ? (r === 0 ? p * 0.5 : r === 2 ? Math.min(0.85, p * 1.6) : Math.min(0.7, p * 1.2)) : p;
+  // (2026-12-19 사용자 동의: 보통의 거친 말 약 6%에서 12~15%로. 거친 성격은 제 말을 더 자주, 비꼬는 성격(SOUR)도 조금 더. 순하게는 그대로)
+  if (rude) return r === 0 ? p * 0.5 : Math.min(ROUGH_P.cap[r], p * ROUGH_P.rude[r]);
+  return r > 0 && SOUR.has(a) ? Math.min(0.85, p * ROUGH_P.sour[r]) : p;
 }
 /** The archetype's (or its relation's) row for a situation, or null. */
 function persPick(cat, who) {
@@ -205,7 +216,8 @@ function persPick(cat, who) {
   }
   const s = persSlot(cat);
   if (!s || (npc && !FOLK_SLOTS.has(s))) return null;
-  const k = 'p.' + s + '@' + a;
+  const k = 'p.' + s + '@' + a, b = roughBorrow(s, a);
+  if (b) return pickIn(b);
   const p = (PRAISE_SLOT.has(s) && SOUR.has(a)) || (PITY_SLOT.has(s) && SOFT_A.has(a)) ? 0.8 : archP(a, npc);
   return BANK.has(k) && Math.random() < p ? pickIn(k) : null;
 }
@@ -213,7 +225,9 @@ function persPick(cat, who) {
  *  (banter.js's war talk, and market.js's hawkers may use it: persLine('sell', who) / persLine('news', who)) */
 export function persLine(slot, who, ctx = null, p = null) {
   if (!who || who.hero || !who.name) return null;
-  const a = archOf(who), k = a && 'p.' + slot + '@' + a;
+  const a = archOf(who), b = a && roughBorrow(slot, a);
+  if (b) return soften(fill(pickIn(b), who, ctx));
+  const k = a && 'p.' + slot + '@' + a;
   if (!k || !BANK.has(k) || Math.random() >= (p ?? archP(a, who.pz === 'npc'))) return null;
   return soften(fill(pickIn(k), who, ctx));
 }

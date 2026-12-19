@@ -21309,8 +21309,11 @@ const TOWN_CROWD = { gungnae: 8, buyeo: 6, hanji: 4, market: 5 };
 function crowdWalkers() {
   const out = [];
   for (let i = 0; i < (TOWN_CROWD[T.town] ?? 5); i++) {
-    const { tierI, cpU } = lifeDraw(), look = lifeLook(tierI, undefined, cpU), tl = AI_TITLES[LIFE_TITLE_TIER[tierI]];
-    out.push({ player: true, name: aiName(), look, cls: look.cls.id, speed: 38 + Math.random() * 14, lines: [], tierI, cpU,
+    // (산 코디 입기: 첫 사람은 가끔 장터에서 코디를 산 그 사람, 산 것을 입고)
+    const { tierI, cpU } = lifeDraw(), by = i === 0 && Math.random() < 0.6 ? Mk.wornBuyer() : null, tl = AI_TITLES[LIFE_TITLE_TIER[tierI]];
+    const look = lifeLook(tierI, by ? by.c : undefined, cpU), name = by ? by.n : aiName();
+    look.gear = wornGear(look.gear, name, look.cls.id);
+    out.push({ player: true, name, look, cls: look.cls.id, worn: by && Mk.aiWorn(name, look.cls.id) ? by.item : null, speed: 38 + Math.random() * 14, lines: [], tierI, cpU,
       guild: Math.random() < 0.4 ? lifeRnd(LIFE_GUILDS) : null, title: Math.random() < 0.6 && tl && tl.list.length ? lifeRnd(tl.list) : null });
   }
   return out;
@@ -21360,7 +21363,10 @@ function updateWalkers(dt) {
         // (마을 소식 2026-12-18: 소문의 반쯤은 주인공이 실제로 해낸 일 (townNewsPick), 국내성 사람 이름은 그 마을 사람으로 (townLine))
         const nw = gossip && !w.critter && r < 0.5 ? townNewsPick() : null;
         // (인간군상: 마을의 정해진 소문 세 줄이 10분에 열 번씩 돌았다 — 은행의 소문을 더 자주)
-        w.say = nw ? townLine('news.' + nw.k, w, nw.c) : gossip ? (r < 0.92 ? townLine('town.gossip', w) : gp[Math.floor(r * 10) % gp.length])
+        // (산 코디 입기: 장터에서 산 코디를 입은 사람은 주인공 곁에서 한 번 자랑)
+        const show = w.def.worn && !w.shown && hypot(w.x - T.x, w.y - T.y) < 120;
+        if (show) w.shown = true;
+        w.say = show ? Mk.buzzLine('show', { item: w.def.worn }) : nw ? townLine('news.' + nw.k, w, nw.c) : gossip ? (r < 0.92 ? townLine('town.gossip', w) : gp[Math.floor(r * 10) % gp.length])
           : w.cls && (r < 0.5 || !ls.length) ? townLine('town.idle', w) : ls[Math.floor(Math.random() * ls.length)];
         w.say = Pers.persTone(w, w.say);
         w.sayT = 0;
@@ -21628,6 +21634,8 @@ function lifeActor(kind, o = {}) {
     seed: Math.floor(Math.random() * 1000), reacted: false, ...o };
   if (kind === 'hero' && a.tierI === undefined) { const ti = lifeTitleTier(a.title); if (ti !== undefined) a.tierI = ti; else Object.assign(a, lifeDraw()); }
   if (kind === 'hero' && a.cpU === undefined) a.cpU = lifeCpU(a.tierI); // (AI 분포: its share of the server, whoInfo)
+  // (산 코디 입기: 지나가는 사람 가운데 가끔 장터에서 코디를 산 그 사람이, 산 것을 입고)
+  if (kind === 'hero' && !a.cls && !a.name && !a.pz && Math.random() < LIFE_WORN_P) { const by = Mk.wornBuyer(); if (by) { Object.assign(a, lifeLook(a.tierI, by.c, a.cpU)); a.name = by.n; } }
   if (kind === 'hero' && !a.cls) Object.assign(a, lifeLook(a.tierI, undefined, a.cpU));
   // (인간군상: 지난번에 겨뤘거나 도운 사람이 가끔 마을을 지나간다 — 그 사람의 말은 관계를 탄다)
   // (a part a scene gives — the newcomer, the seller, the joker — goes to one whose name is of that 성격, so its talk elsewhere agrees)
@@ -21635,8 +21643,20 @@ function lifeActor(kind, o = {}) {
   if (kind === 'hero' && !a.name) a.name = (Math.random() < LIFE_KNOWN && Pers.relName()) || aiName();
   if (kind === 'hero') {
     if (a.guild === undefined) a.guild = Math.random() < 0.38 ? lifeRnd(LIFE_GUILDS) : null;
+    lifeWear(a);
   }
   return a;
+}
+const LIFE_WORN_P = 0.12;
+/** 산 코디 입기 (market.js aiWorn): 장터에서 코디를 산 이름이면 그 코디를 입힌다 (gear는 한 사람의 사본, 코디만 새로). */
+function lifeWear(a) { if (a.cls && a.gear) a.gear = wornGear(a.gear, a.name, a.cls.id); }
+/** gear 그대로, 또는 그 이름이 장터에서 산 코디를 덧입힌 사본 (무한장 사람의 gear처럼 여럿이 함께 쓰는 것은 건드리지 않는다). */
+function wornGear(gear, name, clsId) {
+  const w = Mk.aiWorn(name, clsId);
+  if (!w) return gear;
+  const g = { ...gear };
+  Object.defineProperty(g, 'cos', { value: { ...(gear.cos || {}), ...w }, enumerable: false, writable: true });
+  return g;
 }
 function lifeSay(a, text, t = 2.6) { a.say = Pers.persTone(a, text); a.sayT = 0; a.sayLen = t; }
 function lifeFace(a, b) {
@@ -22890,6 +22910,7 @@ function enterTown(cls, town, at) {
   // 길잡이's list of grounds, the 대항전 board, the raid list, the class list) with no run between, the hero stands where it left,
   // by the one it talked to, and the town's people go on where they were. A run (startRun) ends it: after one, the 남문.
   const was = T && T.stay && T.cls === cls && T.town === town && M.ui.ytown && M.ui.ytown.areas[T.area] && T.area !== 'arena' ? T : null;
+  if (!was) $('#mh-chat').innerHTML = ''; // (지난 마을 나들이의 흐린 줄은 걷고)
   if (!was) { try { townNewsScan(cls); } catch (e) { console.warn('town news', e); } } // (마을 소식: 지난번 마을 뒤로 해낸 일)
   if (!was) Mk.marketArrive(); // (장터: 자리를 비운 사이 내 좌판에서 팔린 것)
   // Out of a run: its effect sheets are let go (the next run loads its own), and its pictures
@@ -24833,7 +24854,7 @@ function muhanUi() {
   $('#town').classList.toggle('in-muhan', on);
   $('#mh-hud').hidden = !on;
   $('#mh-lobby').hidden = !on;
-  $('#mh-chat').hidden = !on;
+  $('#mh-chat').hidden = !T; // (마을 어디서나: say)
   if (T && T.cls) $('#town-name').textContent = townTitle(T.cls, T.town, on ? '무한장' : null);
   muhanHudShown = '';
   if (on) muhanHud();
@@ -30929,8 +30950,9 @@ function say(text, kind = '') {
   if (kind) p.className = kind;
   chat.append(p);
   while (chat.children.length > 4) chat.firstChild.remove();
-  // (무한장 로비: the town shows no chat; its news and rewards in the lobby's own line)
-  if (T && T.area === MUHAN_HALL && !G) {
+  // (마을 대화 2026-12-19, 사용자: 마을에서는 대화 줄이 안 보여 장터 소식과 마을 사람 말이 묻혔다. 사냥의 대화 줄(#chat)은 사냥 화면 안에
+  //  있어 마을에서 숨으므로, 무한장 로비에만 쓰던 같은 모양의 줄(#mh-chat)을 마을 어디서나 띄운다: 직업 선택 단추 위, 왼쪽 단추줄 아래)
+  if (T && !G) {
     const mc = $('#mh-chat');
     mc.append(p.cloneNode(true));
     while (mc.children.length > 4) mc.firstChild.remove();
@@ -36526,6 +36548,8 @@ window.__tierIds = (id, tier) => tierKit(id, tier); // test: a 승급 band's kit
 window.__goHunt = (c, s, m) => { chosenClass = CLASSES[c]; pickedStage = STAGES[s]; pickedMode = m || 'conquer'; return goHunt(); }; // test: a hunt entered as the 입장 key does (its pictures decoded first)
 window.__start = (c, s, m) => { pickedMode = m || 'conquer'; startRun(CLASSES[c], STAGES[s]); if (m === 'sweep' && G.hunt) Hunt.sweep(G); };
 window.__enterTown = c => enterTown(CLASSES[c]);
+window.__say = (t, k) => say(t, k); // test: a chat line
+window.__cos = () => costumeItems(); // test: the looks list
 window.__spar = () => { const w = (T.walkers || []).find(w => w.cls && !w.critter); if (w) whoSpar(w); return !!w; }; // test
 window.__stageList = () => STAGES.map((s, i) => [i, s.id, s.terrain]);
 window.__draw = () => drawCards();

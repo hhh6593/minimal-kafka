@@ -15,11 +15,12 @@
 import { pick, rand as rnd, shuffle, fillWords as fill } from './util.js';
 import { persTone, relNote } from './persona.js'; // (인간군상: 말버릇, 순하게, 주인공과의 관계)
 import { persLine } from './lines.js';
+import { aiWorn, wornBuyer } from './market.js'; // (산 코디 입기: 장터에서 코디를 산 사람은 그것을 입고 온다)
 
 let A = null, H = null;
 export function peopleInit(api, helpers) { A = api; H = helpers; }
 
-export const PEOPLE = { cap: 80, reuse: 0.8, raidOwn: 0.45, recent: 45, threadGap: 6, replyP: 0.55 };
+export const PEOPLE = { cap: 80, reuse: 0.8, raidOwn: 0.45, recent: 45, threadGap: 6, replyP: 0.55, wornP: 0.3 };
 const TIERS = ['peak', 'server', 'high', 'upper', 'mid', 'low', 'newbie'];
 
 // ---------------------------------------------------------------- 말투
@@ -91,7 +92,9 @@ export function peopleBind(W) {
     let p = near.length && Math.random() < PEOPLE.reuse ? near.sort((x, y) => (y.met || 0) - (x.met || 0) + Math.random() * 2 - 1)[0] : null;
     if (!p) {
       const P = store();
-      p = { id: ++P.n, n: b.name, c: b.cls.id, t: b.tier, v: voiceOf(), ch: Math.round(b.chatty * 100) / 100, met: 0, w: 0, rez: 0, kh: 0, hk: 0 };
+      // (장터에서 그 직업 코디를 산 사람이 가끔 새 얼굴로: 산 것을 입고)
+      const by = Math.random() < PEOPLE.wornP ? wornBuyer(b.cls.id) : null;
+      p = { id: ++P.n, n: by && !list.some(q => q.n === by.n) ? by.n : b.name, c: b.cls.id, t: b.tier, v: voiceOf(), ch: Math.round(b.chatty * 100) / 100, met: 0, w: 0, rez: 0, kh: 0, hk: 0 };
       // (a name already in the roster: a number after it, as a server's would)
       if (list.some(q => q.n === p.n)) p.n = p.n + (10 + ((Math.random() * 89) | 0));
       list.push(p);
@@ -109,6 +112,8 @@ export function peopleBind(W) {
     b.chatty = p.ch;
     b.person = p;
     b.pkey = key;
+    const w = b.gear && aiWorn(p.n, b.cls.id);
+    if (w) { const was = b.gear.cos; b.gear = { ...b.gear }; Object.defineProperty(b.gear, 'cos', { value: { ...(was || {}), ...w }, enumerable: false, writable: true }); }
   }
 }
 

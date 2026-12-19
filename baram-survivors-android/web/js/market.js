@@ -69,7 +69,7 @@ const L = {
   buzzAuc: ['이번 경매 불 붙겠네', '{item} 경매라니', '오늘 경매는 꼭 간다', '경매꾼 목 쉬겠소', '전 다 털릴 각'],
   buzzMine: ['{seller} 좌판에 {item}이 올라왔다던데', '저 사람 물건 좋네', '{item} 저 값이면 살 만한데'],
   got: ['{item} 내가 샀소! 하하', '{item} 손에 넣었소', '늦었소, 내가 먼저 샀다오', '이건 이제 내 거요'],
-  show: ['어제 장터에서 산 {item}이오. 어떻소?', '이 {item}, 경매에서 이겨 왔소', '장터에서 건진 {item}이지'],
+  show: ['어제 장터에서 산 {item}, 어떻소?', '이 {item}, 경매에서 이겨 왔소', '장터에서 건진 {item}이지'],
   peddler: ['떠돌이 방물장수 꽃분이', '서역 상인 아발', '남만 행상 우바', '왜관 상인 겐지', '북방 모피상 테무', '보부상 덕배', '약초꾼 심마니'],
   pedLine: ['먼 길 왔소. 귀한 물건 좀 보시오.', '이번 장만 머물다 가오.', '여기 아니면 못 사는 물건이오.'],
 };
@@ -129,7 +129,35 @@ function bought(m, b, it, k, v, t = now(), where = '', verb = '샀소') {
   m.news.unshift({ t, s: `${bl(b)}님이 ${where ? where + ' ' : ''}${josa(itName(it) + (k > 1 ? ` ${k}개` : ''), '을')} ${A.won(v)}에 ${verb}` });
   if (m.news.length > 20) m.news.length = 20;
   if (it.t === 'cos' || v >= A.innPrice()) { m.buyers = m.buyers || []; m.buyers.unshift({ n: b.n, c: b.c, item: itName(it), t }); if (m.buyers.length > 12) m.buyers.length = 12; }
+  if (it.t === 'cos') wornAdd(m, b, it.id, t);
   try { A.met && A.met([b.n]); } catch (e) { /* 기억 못 함 */ }
+}
+// 산 코디 입기 (2026-12-19, 사용자 "산 코디입기는 진행"): 장터에서 코디를 산 AI는 그 코디를 입고 다닌다 (마을 장면, 대항전과 레이드의 명부 사람).
+// 진행 기록 market.worn { 이름: { c: 직업, cos: { 칸: 코디 id }, t } }, 최근 WORN_MAX명. 그림은 그 사람이 나올 때 한 번 입힐 뿐 (매 프레임 셈 없음).
+const WORN_MAX = 30, WORN_KINDS = new Set(['armor', 'hair', 'head', 'helmet', 'cape', 'face', 'weapon', 'shield']);
+function wornAdd(m, b, id, t) {
+  const ci = A.cosItems()[id];
+  if (!ci || !WORN_KINDS.has(ci.kind) || !(ci.classes || []).includes(b.c)) return;
+  const W = m.worn && typeof m.worn === 'object' ? m.worn : (m.worn = {}), was = W[b.n];
+  W[b.n] = { c: b.c, cos: { ...(was && was.c === b.c ? was.cos : {}), [ci.kind]: id }, item: ci.name, t };
+  const ks = Object.keys(W);
+  if (ks.length > WORN_MAX) { ks.sort((x, y) => (W[x].t || 0) - (W[y].t || 0)); for (const k of ks.slice(0, ks.length - WORN_MAX)) delete W[k]; }
+}
+/** 장터에서 산 코디를 입은 AI의 코디 { 칸: id } (그 직업일 때만), 없으면 null. */
+export function aiWorn(name, clsId) {
+  if (!A || !name) return null;
+  const w = (A.progress().market || {}).worn, e = w && w[name];
+  return e && e.c === clsId && e.cos ? e.cos : null;
+}
+/** 산 코디를 입은 AI 하나 { n, c, item } (clsId가 있으면 그 직업에서), 없으면 null. */
+export function wornBuyer(clsId) {
+  if (!A) return null;
+  const w = (A.progress().market || {}).worn;
+  if (!w) return null;
+  const ks = Object.keys(w).filter(k => w[k] && w[k].cos && (!clsId || w[k].c === clsId));
+  if (!ks.length) return null;
+  const k = pick(ks);
+  return { n: k, c: w[k].c, item: w[k].item };
 }
 /** AI 손님 b가 AI 좌판 l에서 k개를 사 감: 좌판에서 빼고(다 팔리면 내림) 소식에 남김. */
 function stallSold(m, l, k, b, t = now()) {
