@@ -52,6 +52,7 @@ import { DRAGON_GATE } from './items.js'; // 용무기 단계의 문 (장비 획
 import { PERK_PIECE, PERK_FAMILY, PERK_FAMS, PERK_SWAP, CASTLE, perkPieceText, perkSetText, perkFamilyOf, perkWornLines, perkFocus, perkOpen, PERK_MAT, isLord, castleGoldK, chestReady, openChest, swapFrom, swapDo } from './warperks.js';
 import { G_PERK } from './armory.js'; // 전장 각인 (대항전 전용 효과, 성주)
 import { ENH, enhGain, enhCost, POT, POT_WAYS, potStep, potName, potResonance } from './enhance.js'; // 단련 +1 ~ +15와 잠재능력 (2026-12-15)
+import { HUNT, MAT_BAND, RUNG_CAP, MYTH_LOOT, PITY, huntSave, raidBase, huntRaidMarks, matOpen, convWeek, meltWeek, catchUpTake } from './grind.js'; // 토벌 증표와 끝판 천장 (2026-12-19)
 import {
   initAvatars, hasAvatars, gearName, gearIcon, GEAR,
   RAID_GEAR, plainTiers, plainList, gearPower, raidSet, raidTier, MOVED_TIERS, lookAt, raidStarStep, placeKind, LEGACY_WEAPON_PLACES, legacyPlace, raidOwner, CRAFT_GEAR, CRAFT_POWER, hasShield,
@@ -2261,6 +2262,20 @@ function raidLock(r) {
   return `${RAIDS.find(x => x.id === r.after).name} 승리 시 해금`;
 }
 
+/** 레이드 카드의 토벌 증표 줄 (grind.js): 이번 판에 받을 수, 천장, 신화 전리품과 단계 띠. 보이는 것 = 나오는 것. */
+function raidHuntHtml(r) {
+  const D = RAID_DIFF[raidDiffPick(r.id)], h = huntSave(progress), base = raidBase(r.level), top = topRaidLv();
+  const wf = raidWeekFirst(r.id, D.id), low = top && r.level < top - HUNT.low.gap;
+  let n = base * (HUNT.diff[D.id] || 1) + (wf ? base : 0);
+  if (low) n = Math.max(1, Math.round(n * HUNT.low.k));
+  const parts = [`이번 판 ${HUNT.name} 약 ${Math.round(n)} (기본 ${base}${D.id !== 'normal' ? `, ${D.name} ×${HUNT.diff[D.id]}` : ''}${wf ? `, 이번 주 첫 승리 +${base}` : ''}${(h.bank || 0) ? `, 밀린 주 덤 ${h.bank}번` : ''}${low ? `, 낮은 단계 ×${HUNT.low.k}` : ''}), 등급 S ×${HUNT.tier.S}, 과제 모두 +${HUNT.tasks}, 새 기록 +${HUNT.best}`];
+  const pl = pityLine(r, chosenClass);
+  if (pl) parts.push(pl);
+  const up = RAIDS.filter(x => !x.gwoe && RAID_GEAR[x.id] && raidRung(x.id) > raidRung(r.id) + 1e-6).sort((a, c) => raidRung(a.id) - raidRung(c.id))[0];
+  const band = Object.entries(MAT_BAND).filter(([id, lv]) => r.level < lv && MATS[id] && MATS[id].from.includes(r.id)).map(([id]) => MATS[id].name);
+  parts.push(`<b style="display:inline;font:inherit;color:${RAID_DIFF.myth.color}">신화 전리품</b>: ${up ? `한 단계 위 ${up.name.replace(/ 레이드$/, '')} 세트 (${raidRung(up.id)}등급) 한 점` : '전리품 완성품 하나'}, ${Math.round(MYTH_LOOT.chance * 100)}%, ${MYTH_LOOT.pity}번째 신화 승리에는 반드시${band.length ? `, ${band.join(', ')}${particle(band[band.length - 1], '은')} 신화에서만` : ''}`);
+  return `<div class="party raid-hunt" style="color:#4a3a10;font-size:11px">${parts.join('<br>')}</div>`;
+}
 /** The raid's card: its boss, and the party that will gather, from each class's best. */
 function raidInfo(r) {
   // 공대: twenty-four raiders gather; the player's other grown classes (Lv 8 and up) among them.
@@ -2277,7 +2292,8 @@ function raidInfo(r) {
     <div class="party raid-roles">역할 ${Object.entries(War.ROLES).map(([id, x]) => `<button data-rrole="${id}" title="${x.desc}" style="font:11px G9,sans-serif;padding:0 5px;margin:0 1px;border:1px solid ${id === role ? '#c08a10' : '#8a7050'};background:${id === role ? '#ffe9a8' : '#f4e6c4'};color:${id === role ? '#7a3a00' : '#4a3a28'}${roles.includes(id) ? '' : ';opacity:0.7'}">${x.name}</button>`).join('')} <small>, 보상 등급은 역할별 기여로</small></div>
     <div class="party raid-diff">난이도 ${Object.values(RAID_DIFF).map(D => { const on = raidDiffPick(r.id) === D.id, ok = raidDiffOpen(r.id, D.id); return `<button data-rdiff="${D.id}" ${ok ? '' : 'disabled'} style="font:11px G9,sans-serif;padding:0 6px;margin:0 1px;border:1px solid ${on ? D.color : '#8a7050'};background:${on ? '#ffe9a8' : '#f4e6c4'};color:${D.color};${ok ? '' : 'opacity:0.45'}">${D.name}${raidWeekFirst(r.id, D.id) && D.id !== 'normal' && ok ? ' ★' : ''}</button>`; }).join('')}
       <small>${{ normal: '기본 세기', hero: '피해 1.3배, 기믹이 빨라지고 보스 체력 1.35배. 재료와 레이드주화 1.5배, 이번 주 첫 승리는 장비 한 점 더, 전 1.6배', myth: '피해 1.6배, 기믹이 더 빨라지고 보스 체력 1.75배, 4분 15초에 최후의 격노. 재료와 레이드주화 2배, 이번 주 첫 승리는 장비 한 점 더, 전 2.4배' }[raidDiffPick(r.id)]}${raidDiffOpen(r.id, 'hero') ? '' : ', 일반을 이기면 영웅이 열림'}${raidDiffOpen(r.id, 'hero') && !raidDiffOpen(r.id, 'myth') ? ', 영웅을 이기면 신화가 열림' : ''}</small></div>
-    <div class="boss">별 ${raidStars(r)}, 보상 ${RAID_GEAR[r.id].pow}등급 세트, ${won(120 * r.level)}, 레이드주화 ${10 * r.level + (r.gwoe ? 30 : 0)}</div>
+    <div class="boss">별 ${raidStars(r)}, 보상 ${RAID_GEAR[r.id].pow}등급 세트, ${won(120 * r.level)}, 레이드주화 ${10 * r.level + (r.gwoe ? 30 : 0)}, ${HUNT.name} ${raidBase(r.level)}</div>
+    ${raidHuntHtml(r)}
     <div class="party raid-affix" style="color:#7a3a00">${raidAffixLine()}</div>${lootLine(r.id)}
     <div class="party" style="color:${combatPower(chosenClass) >= raidPower(r) ? '#1e6a10' : '#9a1800'}">권장 전투력 ${raidPower(r).toLocaleString()}, 내 전투력 ${combatPower(chosenClass).toLocaleString()}</div>
     <div class="party">${raidSet(r.id, chosenClass.id).map(([k, n]) => {
@@ -5138,6 +5154,7 @@ function pickGear(g) {
       specialMoment(name, '진품');
       return;
     }
+    if (b.includes(id) && dupMarks(G.cls, id, name)) { saveJson('bs_progress', progress); return; } // (쓸 데 없는 사본: 토벌 증표로)
     if (b.includes(id)) {
       addCopy(G.cls, id);
       (G.copies = G.copies || []).push(name); // (레이드 결과창의 전리품 줄: war.js raidLootHtml)
@@ -5159,6 +5176,7 @@ function pickGear(g) {
   const b = bag(G.cls), id = `${g.kind}:${g.tier}`;
   const name = gearName(G.cls.id, g.kind, g.tier) || '장비';
   audio.play('pickup');
+  if (b.includes(id) && dupMarks(G.cls, id, name)) { saveJson('bs_progress', progress); return; } // (최고 별까지 쓸 사본이 다 있으면 토벌 증표로)
   if (b.includes(id)) {
     // A second one is no longer sold: it is a copy for raising the piece's star at the smith.
     addCopy(G.cls, id);
@@ -6778,6 +6796,42 @@ function openCraft(sink = null) {
       say(`${MATS[id].name} ${n}개를 교환했습니다.`, 'sys');
     });
   }
+  // 토벌 증표 상점 (grind.js, 끝판 노가다 점검 2026-12-19): 증표와 겁화의 파편으로 희귀 재료 (그 재료가 나오는 곳을 이긴 뒤, 단계 띠 위),
+  // 남는 사본 녹이기, 쌓인 레이드주화와 겁화를 증표로 (주 한도).
+  {
+    const h = huntSave(progress), cw = convWeek(h, gwoeWeek()), convLeft = HUNT.conv.wk - cw.n;
+    head(`${HUNT.name} 상점 (증표 ${h.n}개: 레이드, 대항전, 쟁, 위험도, 무한장, 주간 의뢰에서)`);
+    for (const [id, [pm, pk]] of Object.entries(HUNT.price)) {
+      const m = MATS[id];
+      if (!m) continue;
+      const open = matOpen(id, m, progress, huntLv), src = m.from.filter(x => (MAT_BAND[id] || 0) <= huntLv(x)).sort((a, c) => huntLv(a) - huntLv(c))[0];
+      icon = matIcon(id) || null;
+      row(`${m.name} 1개`, open ? `${HUNT.name} ${pm} + 겁화의 파편 ${pk} (지금 ${mats[id] || 0}개)` : `🔒 ${src ? needsName(src) : '그 땅'} ${src && src.startsWith('raid_') ? '승리' : '정복'} 뒤`,
+        open ? '교환' : '잠김', open && h.n >= pm && (mats.kalpa || 0) >= pk, () => {
+          h.n -= pm;
+          mats.kalpa -= pk;
+          mats[id] = (mats[id] || 0) + 1;
+          progress.mats = mats;
+          say(`${HUNT.name} ${pm}개로 ${josa(m.name, '을')} 받았습니다.`, 'sys');
+        });
+    }
+    const sur = surplusCopies(cls), surN = sur.reduce((a, x) => a + x[2], 0);
+    icon = 'assets/hud/ui_icon_medal01.png';
+    const mw = meltWeek(h, gwoeWeek());
+    row(`남는 사본 녹이기${sur.length ? ` (${sur.length}종)` : ''}`, (sur.length ? `최고 별까지 쓰고도 남는 사본 ${sur.reduce((a, x) => a + x[1], 0)}개 → ${HUNT.name} ${surN} (${HUNT.melt.from}등급 이상 하나에 1, 그 아래 ${HUNT.melt.low}개에 1)` : mw.n >= HUNT.melt.wk ? '이번 주 녹일 만큼 녹였습니다' : `최고 별까지 쓰고도 남는 사본이 없습니다 (${HUNT.melt.from}등급 아래는 ${HUNT.melt.low}개씩)`)
+      + `, 이번 주 ${mw.n}/${HUNT.melt.wk}`, '녹이기', surN > 0, () => {
+      for (const [key, k] of sur) progress.copies[cls.id][key] -= k;
+      mw.n += surN;
+      huntGain(surN, '남는 사본 녹이기');
+    });
+    row(`레이드주화 ${HUNT.conv.coins}개 → ${HUNT.name} 1`, `이번 주 ${convLeft}번 남음 (겁화와 합쳐 주에 ${HUNT.conv.wk}번, 월요일 갱신)`, '교환', convLeft > 0 && (progress.coins || 0) >= HUNT.conv.coins, () => {
+      progress.coins -= HUNT.conv.coins; cw.n++; huntGain(1, '레이드주화 교환', true);
+    });
+    icon = matIcon('kalpa') || null;
+    row(`겁화의 파편 ${HUNT.conv.kalpa}개 → ${HUNT.name} 1`, `이번 주 ${convLeft}번 남음 (지금 겁화 ${mats.kalpa || 0}개)`, '교환', convLeft > 0 && (mats.kalpa || 0) >= HUNT.conv.kalpa, () => {
+      mats.kalpa -= HUNT.conv.kalpa; progress.mats = mats; cw.n++; huntGain(1, '겁화 교환', true);
+    });
+  }
   // 옥새 상점 (통합 대항전 3차, 사용자 "기존과 다른 보상"): 사신 옥새 조각, from 통합 대항전 only (war.js grandSeals), for the 성물 of one's
   // choosing (once its 신수's raid has fallen, as the war's own), 은나무 가지, 겁화의 파편 and two 칭호 of its own.
   {
@@ -7510,6 +7564,8 @@ function enhRecOf(cls, key) {
   const e = progress.enh = progress.enh || {}, c = e[cls.id] = e[cls.id] || {};
   return (c[key] = c[key] || { n: 0 });
 }
+/** 단련 확률과 실패 보정: 이 단에서 실패한 만큼 +PITY.enhStep씩 (1에서 끝). */
+const enhOdds = (base, o) => (base >= 1 ? 1 : Math.min(1, base + PITY.enhStep * ((o && o.fail) || 0)));
 /** The 성물 a 사신수 piece's +11 up may be paid in (enhance.js ENH_SINSU), else null. */
 const enhSinsu = key => (key.startsWith('sp:') && PERK_PIECE[key.slice(3)] ? PERK_MAT(PERK_PIECE[key.slice(3)]) : null);
 /** One 단련 step (paid; +11 up may fail: 재료만 사라짐; sinsu: paid in the piece's 성물). → { t: 'ok' | 'dmg', from, to, name, pot } or null (not enough). */
@@ -7523,8 +7579,10 @@ function enhDo(cls, key, sinsu = false) {
   progress.gold -= c.gold;
   for (const [m, v] of Object.entries(c.mats)) mats[m] -= v;
   const name = keyName(cls, key);
-  if (Math.random() >= c.odds) { saveJson('bs_progress', progress); return { t: 'dmg', from: n0, to: n0, name, plus: true }; }
-  const o = enhRecOf(cls, key);
+  // (실패 보정 2026-12-19, grind.js PITY.enhStep: +11~+15의 실패가 쌓여도 확률이 그대로라 +15(45%)에 열 번을 날리기도 했다 → 실패마다 다음 확률 +15%p, 성공하면 0)
+  const o = enhRecOf(cls, key), odds = enhOdds(c.odds, o);
+  if (Math.random() >= odds) { o.fail = (o.fail || 0) + 1; saveJson('bs_progress', progress); return { t: 'dmg', from: n0, to: n0, name, plus: true }; }
+  o.fail = 0;
   o.n = n;
   let pot = null;
   // (잠재가 처음 열리면 갈래 하나: 그 장비의 줄이 기우는 성향 쪽이 둘에 하나, 아니면 아무것이나)
@@ -7583,7 +7641,7 @@ function enhTab(cls) {
   d.innerHTML = `<div class="fd-head">${icon ? `<img class="${gradeFrame(rN(n)).trim()}" src="${icon}" alt="">` : ''}<div><b>${keyName(cls, key)}${n ? ` +${n}` : ''}</b><span>${KIND_NAME[kd]} ${rN(n)}등급 ${gradeBand(rN(n))[1]}, ${worn.has(key) ? '착용 중' : '가방'}, 단련 ${n}/${ENH.max}</span></div></div>`
     + `<div class="rf-h">단련 (강화 수치, 꼭대기에서 멀수록 한 단에 많이 오름)</div>`
     + (top ? `<div class="rf-base"><b>+${ENH.max}, 끝까지 단련했습니다 (${rN(0)}등급 → ${rN(n)}등급)</b></div>`
-      : `<div class="rf-base"><b>+${n} → +${n + 1}: ${rN(n)}등급 → ${rN(n + 1)}등급${c.odds < 1 ? `, 성공 ${Math.round(c.odds * 100)}% (실패하면 재료만 사라짐)` : ', 반드시 성공'}</b></div>`
+      : `<div class="rf-base"><b>+${n} → +${n + 1}: ${rN(n)}등급 → ${rN(n + 1)}등급${c.odds < 1 ? `, 성공 ${Math.round(enhOdds(c.odds, enhRecOf(cls, key)) * 100)}% (실패하면 재료만 사라짐, 실패마다 +${Math.round(PITY.enhStep * 100)}%${(enhRecOf(cls, key).fail || 0) ? `, 지금 실패 ${enhRecOf(cls, key).fail}번` : ''}, ${Math.ceil((1 - c.odds) / PITY.enhStep) + 1}번째에는 반드시)` : ', 반드시 성공'}</b></div>`
         + `<div class="rf-cost"><div><b>+${n + 1} 단련</b>${costHtml(c)}<button class="btn en-go">단련</button></div>`
         + (c2 ? `<div><b>+${n + 1} 성물 단련</b>${costHtml(c2)}<button class="btn en-go2">성물로</button></div>` : '') + '</div>')
     + `<div class="rf-h">잠재능력 (${steps})</div>`
@@ -9253,6 +9311,7 @@ function perilClear() {
     const cos = perilCostume(t, `위험도 ${ROMAN[t]} 정복`);
     if (cos) got.push(`위험도 전용 코디: [${cos}]`);
   }
+  if (t >= 7) { const hm = huntGain(HUNT.peril + (t >= 8 ? 1 : 0) + (t >= 10 ? 1 : 0), `위험도 ${ROMAN[t]} 정복`, true); got.push(`${HUNT.name} +${hm}`); } // 토벌 증표: 레이드 밖의 길 (grind.js)
   const marks = perilMarks();
   if (marks > marks0) got.push(`위험의 각인 ${marks}개 (위험도 사냥터에서 피해 +${Math.round(marks * PERIL.mark.dmg * 100)}%, 받는 피해 −${(marks * PERIL.mark.guard * 100).toFixed(1)}%)`);
   if (got.length) say(`${G.stage.name} 위험도 ${ROMAN[t]} 정복: ${got.join(' / ')}`, 'sys');
@@ -13433,7 +13492,7 @@ function rollSpecial(e) {
   // (사흉수·이계 장비의 완성품은 여기서 빠져 전리품(rollGearFind) 한 길로만 — 드문 대박, 이 땅 보스의 스페셜 몫은 그대로)
   const mine0 = SPECIALS.filter(s => (s.src === G.stage.id || (s.craft && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id) && !s.craft.flashy // (화려한 망토: rollCape 따로)
     && !(/^cr_(sh|ct|in|sr|hm|jh|eg|rt|yw)_/.test(s.id) && !s.craft.egg) && !(s.craft.special && s.craft.sahyung === 'baek') // (용무기 백: rollBaek)
-    && (!s.craft.only || s.craft.only.includes(G.cls.id)))) && (s.kind !== 'shield' || hasShield(G.cls.id)));
+    && (!s.craft.only || s.craft.only.includes(G.cls.id)))) && (s.kind !== 'shield' || hasShield(G.cls.id)) && rungOk(s));
   // (사흉수 이스터 에그 총: 그 몫의 egg만큼만; 이계의 도시(home)는 제 몫 그대로. 2026-12-06: 이 직업이 그 땅의 다른 스페셜을 다 가졌으면
   //  egg 없이 늘 후보 — 가진 것만 거듭 뜨지 않게)
   const egg = s => s.craft && s.craft.egg && !(s.craft.home && s.craft.home.includes(G.stage.id));
@@ -13493,11 +13552,13 @@ function rollCityGun(e) {
 // 조합이 주된 길(그리고 천장) — 레이드 승리 3%, 사냥터 보스 1.5%(위험도 보상 배수), 천장 없음(pity 값이 있으면 progress.findDry로 셈).
 // 전에는 스페셜 몫(rollSpecial, 보스 3% + 천장 4%씩)에 섞여 사냥 한 판에 약 4%(그 땅 스페셜 일곱 중 둘) — 이제 그 몫에서 빼고 여기만.
 // 완성품은 ★`star`로 떨어져(조합은 ★1) 같은 보스를 다시 돌 까닭이 되고, 이미 가진 것이면 그 장비의 별 하나(★5까지; 다 찼으면 겁화 `spare`).
-const GEAR_FIND = { raid: 0.03, boss: 0.015, star: 2, pity: { raid: Infinity, boss: Infinity }, spare: 8 }; // (사용자: 직드랍은 아주 드문 대박 — 천장 없음, 조합이 천장)
+// (끝판 노가다 점검 2026-12-19, 사용자 "레이드를 단순 노가다": 천장 없음은 운 나쁜 한 사람이 백 판을 돌게 했다 → 레이드 PITY.findRaid번째, 사냥터 보스 PITY.findBoss번째에는 반드시.
+//  평균은 거의 그대로(레이드 33 → 약 23판에 하나), 늦어도 40판. 조합과 토벌 증표가 여전히 주된 길)
+const GEAR_FIND = { raid: 0.03, boss: 0.015, star: 2, pity: { raid: PITY.findRaid, boss: PITY.findBoss }, spare: 8 };
 function gearFindPool() {
   // (끝판 갈래 장비·무기 cr_rt_: rollSpecial에서 빠진 대로 이 길로 — 2026-12-15까지 빠져 있어 레이드에서 나지 않았다; 영웅의 무기 줄 cr_yw_도)
   return SPECIALS.filter(s => s.craft && /^cr_(sh|ct|in|sr|hm|jh|eg|rt|yw)_/.test(s.id) && !s.craft.egg && !s.craft.fromDragon && s.craft.dropFrom && s.craft.dropFrom.includes(G.stage.id)
-    && (!s.craft.only || s.craft.only.includes(G.cls.id)) && (s.kind !== 'shield' || hasShield(G.cls.id)));
+    && (!s.craft.only || s.craft.only.includes(G.cls.id)) && (s.kind !== 'shield' || hasShield(G.cls.id)) && rungOk(s));
 }
 function rollGearFind(e, how, force = false) {
   const pool = gearFindPool();
@@ -13532,11 +13593,113 @@ function pickFind(g) {
   } else {
     progress.mats = progress.mats || {};
     progress.mats.kalpa = (progress.mats.kalpa || 0) + GEAR_FIND.spare;
-    say(`전리품: ${name}(★${max}). 겁화의 파편 ${GEAR_FIND.spare}개로 바꿨습니다.`, 'sys');
+    huntGain(HUNT.findDup, '최고 별 전리품', true);
+    say(`전리품: ${name}(★${max}). 겁화의 파편 ${GEAR_FIND.spare}개와 ${HUNT.name} ${HUNT.findDup}개로 바꿨습니다.`, 'sys');
   }
   saveJson('bs_progress', progress);
   specialMoment(name, '전리품');
 }
+// ---------------------------------------------------------------- 토벌 증표와 단계 띠 (grind.js, 끝판 노가다 점검 2026-12-19)
+/** A raid's rung: its set's grade (RAID_GEAR), else from its level (a new raid without a set slots in by level). */
+const raidRung = id => (RAID_GEAR[id] ? RAID_GEAR[id].pow : (RAIDS.find(r => r.id === id) || { level: 0 }).level * 0.45);
+/** 단계 띠: a piece a raid may drop — no higher than its rung + RUNG_CAP by difficulty (신화: no cap). Hunting grounds: always. */
+function rungOk(s) {
+  if (!G || !G.stage.raid) return true;
+  const cap = raidRung(G.stage.id) + (RUNG_CAP[raidDiff().id] ?? RUNG_CAP.normal);
+  return !isFinite(cap) || specialRank(s, G.cls.id, 1) <= cap + 1e-6;
+}
+const huntLv = id => { const r = RAIDS.find(x => x.id === id); if (r) return r.level; const st = STAGES.find(x => x.id === id); return st ? (st.level ?? STAGES.indexOf(st)) : 0; };
+const topRaidLv = () => Math.max(0, ...RAIDS.filter(r => (progress.raids || {})[r.id]).map(r => r.level));
+/** 토벌 증표 n into the save (rounded; nothing for 0). → what came. */
+function huntGain(n, why, quiet = false) {
+  n = Math.round(n);
+  if (!(n > 0)) return 0;
+  const h = huntSave(progress);
+  h.n += n;
+  h.got += n;
+  if (!quiet) say(`${HUNT.name} +${n} (${why}), 지금 ${h.n}개`, 'sys');
+  return n;
+}
+/** A raid won (공대 result res): the marks, kept for the results (G.huntGot). */
+function huntRaidWin(res) {
+  if (!G || !G.stage.raid || G.training || G.huntPaid) return null;
+  G.huntPaid = true;
+  const D = raidDiff(), h = huntSave(progress);
+  const m = huntRaidMarks({ lv: G.stage.level, diff: D.id, tier: res ? res.tier : 'B',
+    tasksAll: !!(res && res.tasks && res.tasks.n > 0 && res.tasks.ok >= res.tasks.n), newBest: !!(res && res.best && res.best.isNew && res.best.prev),
+    weekFirst: !!(G.raidWk && G.raidWk.first), topLv: topRaidLv(), catchUp: catchUpTake(h, gwoeWeek()) });
+  huntGain(m.n, `${G.stage.name} 승리`);
+  G.huntGot = { ...m, have: h.n, myth: G.mythGot || null, mythMats: G.mythMats ? [...G.mythMats] : [] };
+  saveJson('bs_progress', progress);
+  return G.huntGot;
+}
+/** 신화 전리품 (사용자 "신화 난이도라면 모를까"): a 신화 win, MYTH_LOOT.chance (sure on the pity-th): a piece of the next rung's set, or at the top a found piece. */
+function mythLoot() {
+  const md = progress.mythDry || 0;
+  if (md + 1 < MYTH_LOOT.pity && Math.random() >= MYTH_LOOT.chance) { progress.mythDry = md + 1; return; }
+  progress.mythDry = 0;
+  const pow = raidRung(G.stage.id), b = bag(G.cls), p = G.player;
+  const up = RAIDS.filter(r => !r.gwoe && RAID_GEAR[r.id] && raidRung(r.id) > pow + 1e-6 && raidSet(r.id, G.cls.id).length).sort((a, c) => raidRung(a.id) - raidRung(c.id))[0];
+  if (!up) { rollGearFind(null, 'raid', true); G.mythGot = '전리품 완성품'; later(2.8, () => banner('신화 전리품!')); return; }
+  const set = raidSet(up.id, G.cls.id).map(([kind, name]) => ({ kind, name, tier: raidTier(up.id, G.cls.id, kind) }));
+  const miss = set.filter(g => !b.includes(`${g.kind}:${g.tier}`)), g = (miss.length ? miss : set)[Math.floor(Math.random() * (miss.length || set.length))];
+  G.drops.push({ x: p.x, y: p.y - 40, kind: 'gear', gear: { kind: g.kind, tier: g.tier }, beam: '#ff9ad8' });
+  G.mythGot = `${g.name} (${up.name.replace(/ 레이드$/, '')}, ${raidRung(up.id)}등급)`;
+  say(`신화 전리품: 한 단계 위 ${up.name}의 ${josa(g.name, '이', '가')} 떨어졌습니다!`, 'warn');
+  later(2.8, () => banner(`신화 전리품: ${g.name}`));
+}
+/** The copies a piece can still use to reach its top star (0 for crafted, 고유 and 용무기: stars paid in materials). */
+function copyNeed(cls, key) {
+  const sp = key.startsWith('sp:') ? SPECIAL[key.slice(3)] : null;
+  if ((sp && (sp.craft || sp.rarity)) || isDragonKey(cls, key)) return 0;
+  let n = 0;
+  for (let s = starOf(cls, key); s < STAR_MAX; s++) n += starCost(s).copies;
+  return n;
+}
+/** A copy picked up that nothing can use: its marks instead. → marks given (0: keep it as a copy). */
+function dupMarks(cls, key, name) {
+  if (copiesOf(cls, key) < copyNeed(cls, key) || rankNoEnh(cls, key) < HUNT.melt.from) return 0;
+  const mw = meltWeek(huntSave(progress), gwoeWeek()), v = key.startsWith('sp:') ? HUNT.melt.sp : HUNT.melt.plain;
+  if (mw.n + v > HUNT.melt.wk) return 0; // (이번 주 녹이기 한도: 사본으로 둠)
+  mw.n += v;
+  const n = huntGain(v, `${name} 남는 사본`, true);
+  (G && (G.gained = G.gained || []).push(`${HUNT.name} +${n}`));
+  note(`${name}: 쓸 데 없는 사본이라 ${HUNT.name} +${n}`);
+  return n;
+}
+/** Every copy over what its piece can still use, for the class, as far as this week's melt allows: [[key, copies, marks]].
+ *  HUNT.melt.from등급 이상은 하나에 1 (진품 2), 그 아래는 HUNT.melt.low개에 1. */
+function surplusCopies(cls) {
+  const c = (progress.copies || {})[cls.id] || {}, M = HUNT.melt, out = [];
+  let room = M.wk - meltWeek(huntSave(progress), gwoeWeek()).n;
+  const keys = Object.keys(c).filter(key => bag(cls).includes(key)).map(key => [key, rankNoEnh(cls, key)]).sort((a, b) => b[1] - a[1]);
+  for (const [key, r] of keys) {
+    if (room <= 0) break;
+    const over = c[key] - copyNeed(cls, key);
+    if (over <= 0) continue;
+    if (r >= M.from) {
+      const v = key.startsWith('sp:') ? M.sp : M.plain, k = Math.min(over, Math.floor(room / v));
+      if (k > 0) { out.push([key, k, k * v]); room -= k * v; }
+    } else {
+      const m = Math.min(Math.floor(over / M.low), room);
+      if (m > 0) { out.push([key, m * M.low, m]); room -= m; }
+    }
+  }
+  return out;
+}
+/** The counts toward each sure drop that this raid can give (보이는 천장): one line, for the raid card. */
+function pityLine(r, cls) {
+  const parts = [], fd = progress.findDry || {}, left = (dry, pity) => Math.max(1, pity - (dry || 0));
+  const finds = SPECIALS.some(s => s.craft && /^cr_(sh|ct|in|sr|hm|jh|eg|rt|yw)_/.test(s.id) && !s.craft.egg && !s.craft.fromDragon && (s.craft.dropFrom || []).includes(r.id) && (!s.craft.only || s.craft.only.includes(cls.id)));
+  if (finds) parts.push(`전리품 ${left(fd.raid, GEAR_FIND.pity.raid)}판 뒤`);
+  if (isFinite(CAPE_DROP.pity) && SPECIALS.some(s => s.craft && s.craft.flashy && (s.craft.dropFrom || []).includes(r.id))) parts.push(`망토 ${left(progress.capeDry, CAPE_DROP.pity)}판 뒤`);
+  const bk = SPECIAL.cr_baek_special;
+  if (bk && (bk.craft.dropFrom || []).includes(r.id)) parts.push(`용무기 백 ${left(progress.baekDry, BAEK_DROP.pity)}판 뒤`);
+  if (r.id === 'raid_hell') parts.push(`악마 심판의낫 ${left(progress.akDry, PITY.akma)}판 뒤`);
+  if (raidDiffOpen(r.id, 'myth')) parts.push(`신화 전리품 신화 ${left(progress.mythDry, MYTH_LOOT.pity)}판 뒤`);
+  return parts.length ? `확정: ${parts.join(', ')}` : '';
+}
+window.__huntMarks = () => ({ h: huntSave(progress), got: G && G.huntGot, mythDry: progress.mythDry || 0, findDry: progress.findDry, akDry: progress.akDry || 0 }); // test
 // 화려한 망토 (capes.js CAPE_DROP): 그 망토의 땅·레이드 보스가 따로 망토 하나(아직 없는 것 먼저, rare는 그 몫만큼만). 못 받은 보스가
 // CAPE_DROP.pity 번 이어지면 반드시(progress.capeDry: 망토가 나오는 땅 모두 합쳐 셈). 떨어질 때 보랏빛 기둥·외침, 주울 때 스페셜의 한 방(specialMoment).
 function rollCape(e) {
@@ -13678,6 +13841,8 @@ function rollMats(e) {
     // 금린 below 8등급 (산군 L3, 도깨비대장 L5): one now and then, not 3-5 a boss — the 11등급
     // 금린 set came by the 12th hunt and skipped the raid sets and the craft ladder between.
     if (id === 'gold' && G.level < 8) n = e.kind === 'boss' && Math.random() < 0.35 ? 1 : 0;
+    // 단계 띠 (grind.js MAT_BAND, 2026-12-19 사용자 "고등급의 아이템이 삼두룡에서"): 띠 아래 레이드는 그 끝판 재료를 신화에서만 (「신화 전리품」)
+    if (n && G.stage.raid && MAT_BAND[id] && G.level < MAT_BAND[id]) { if (raidDiff().id !== 'myth') n = 0; else (G.mythMats = G.mythMats || new Set()).add(MATS[id].name); }
     if (n && Math.random() < pactReward() - 1) n++; // 규약: richer spoils
     if (n && Math.random() < titleNow('drop') - 1) n++; // 칭호 (titles.js: 재료만, 장비는 아님; 사냥터만)
     const dz = dangerNow();
@@ -13940,12 +14105,17 @@ function clearStage() {
     rollGearFind(null, 'raid'); // (전리품: 사흉·이계 장비의 완성품, 이긴 레이드에서)
     // 지하국대적: now and then 악마 심판의낫 itself (items.js AKMA_DROP), for a class that wields it.
     const ak = SPECIAL.cr_judge_weapon3;
-    if (G.stage.id === 'raid_hell' && ak && (!ak.craft.only || ak.craft.only.includes(G.cls.id)) && Math.random() < AKMA_DROP) {
+    // (천장 2026-12-19: 4%에 끝이 없었다 → PITY.akma번째 승리에는 반드시, progress.akDry)
+    const akOk = G.stage.id === 'raid_hell' && ak && (!ak.craft.only || ak.craft.only.includes(G.cls.id));
+    const akHit = akOk && ((progress.akDry || 0) + 1 >= PITY.akma || Math.random() < AKMA_DROP);
+    if (akOk) progress.akDry = akHit ? 0 : (progress.akDry || 0) + 1;
+    if (akHit) {
       G.drops.push({ x: p.x, y: p.y - 30, kind: 'gear', gear: { kind: 'weapon', tier: specialBase(ak, G.cls.id), sp: ak.id } });
       later(2.4, () => banner(`★ ${specialName(ak, G.cls.id)}`));
     }
     G.gold += Math.round(120 * G.level * (wkFirst ? D.pay : 1));
     if (extra) rollGearFind(null, 'raid'); // (영웅·신화의 주 첫 승리: 완성품 한 번 더)
+    if (D.id === 'myth') mythLoot(); // 신화 전리품: 한 단계 위 세트 한 점 (grind.js MYTH_LOOT)
     // 레이드주화 for the raid shop (in the smith's window).
     // 공대: paid at the end by the hero's tier (war.js raidEnd).
     const coins = Math.round((10 * G.level + (G.stage.gwoe ? 30 : 0)) * D.loot);
@@ -26086,10 +26256,13 @@ function stageMat(id, lv) {
   return QUEST_MATS.find(m => MATS[m] && MATS[m].from.includes(id)) || (lv >= 12 ? 'kalpa' : lv >= 6 ? 'silver1' : 'fur');
 }
 /** A reward as a short line: 300전 · 레이드주화 5 · 짐승 가죽 2. */
+/** 토벌 증표 in a reward: its own (hmark), else a 주간 의뢰's (id w_…) HUNT.weekly (old saves keep their week's list). */
+const hmarkOf = r => r.hmark || (r.id && /^w_/.test(r.id) ? HUNT.weekly : 0);
 function rewardText(r) {
   const t = [];
   if (r.gold) t.push(won(r.gold));
   if (r.coins) t.push(`레이드주화 ${r.coins}`);
+  if (hmarkOf(r)) t.push(`${HUNT.name} ${hmarkOf(r)}`);
   for (const [id, n] of Object.entries(r.mats || {})) if (MATS[id]) t.push(`${MATS[id].name} ${n}`);
   if (r.cos) t.push('코디 상자');
   return t.join(', ');
@@ -26097,6 +26270,7 @@ function rewardText(r) {
 /** Pays a reward into the save; returns what came (a costume's name when one was given). */
 function payReward(r, from) {
   progress.gold = (progress.gold || 0) + (r.gold || 0);
+  if (hmarkOf(r)) huntGain(hmarkOf(r), from, true); // 토벌 증표 (grind.js): 주간 의뢰와 주간 상자
   if (r.coins) progress.coins = (progress.coins || 0) + r.coins;
   if (r.mats) {
     progress.mats = progress.mats || {};
@@ -26275,7 +26449,7 @@ function dailyHave(q) {
 // 주간 의뢰 (from Monday, as the 괴력난신 and the 쟁): five of them; all five claimed open the week's
 // chest (주간 상자: 레이드주화, 겁화의 파편·조화의 정수, a 희귀 코디).
 // (게임성 분석 2026-12-09: L30부터 엔드 재료 — 신화 조합 한 번이 겁화 30·정수 20인데 상자는 4·2였다)
-const WEEKLY_CHEST = L => ({ coins: 40 + 4 * L, mats: L >= 30 ? { kalpa: 12, essence: 6, hyeoljeong: 4, amgyeol: 2 } : L >= 12 ? { kalpa: 4, essence: 2 } : { silver1: 4, kalpa: 2 }, gold: 2000 + 200 * L, cos: [1] });
+const WEEKLY_CHEST = L => ({ hmark: HUNT.chest, coins: 40 + 4 * L, mats: L >= 30 ? { kalpa: 12, essence: 6, hyeoljeong: 4, amgyeol: 2 } : L >= 12 ? { kalpa: 4, essence: 2 } : { silver1: 4, kalpa: 2 }, gold: 2000 + 200 * L, cos: [1] });
 function weeklyQuests() {
   const week = gwoeWeek();
   const w = progress.weekly;
@@ -30092,7 +30266,8 @@ function showResults(title) {
   const RW = G.war && G.war.raid;
   if (G.cleared && !G.training && !G.war && !G.endless) sideGain(G.cls.id, G.stage.raid ? 4 : 2);
   if (RW && G.cleared) sideGain(G.cls.id, 4);
-  if (RW) War.raidEnd(G.cleared && !G.war.wiped, title);
+  const rres = RW ? War.raidEnd(G.cleared && !G.war.wiped, title) : null;
+  if (G.cleared && G.stage.raid && !G.training && !(RW && G.war.wiped)) huntRaidWin(rres); // 토벌 증표 (grind.js)
   if (RW) socialAfterWar(G.war); // 함께 사는 세상 (social.js)
   gatherGear();
   G.over = true;
@@ -35769,6 +35944,7 @@ window.__spar = () => { const w = (T.walkers || []).find(w => w.cls && !w.critte
 window.__stageList = () => STAGES.map((s, i) => [i, s.id, s.terrain]);
 window.__draw = () => drawCards();
 window.__raid = (c, r) => startRun(CLASSES[c], RAIDS[r] || RAIDS.find(x => x.id === 'raid_' + r));
+window.__raidCard = (c, id) => { chosenClass = CLASSES[c]; pickedStage = RAIDS.find(x => x.id === id); mapTab = 'raid'; showScreen('stages'); }; // test: 레이드 카드 (토벌 증표 줄)
 window.__quests = () => openQuests();
 // Test (pkg C): the 의뢰 board as data, the next goal of a class, a piece picked up, the 승급 의식.
 window.__meta = () => ({ daily: dailyQuests(), weekly: weeklyQuests(), claimable: claimable(), level: metaLevel(),
@@ -36023,7 +36199,7 @@ window.__social = { news: Social.socialNews, state: Social.socialState, hero: So
 // The war lives in war.js; these are the hunt's own pieces it builds on (the hero, its spells,
 // the grid, the effects, the screens). Kept together here so the two files merge apart.
 const War = initWar({
-  herald, dimFall, hitStop, G: () => G, raidDiff: () => raidDiff(), raidDiffs: () => RAID_DIFF, setG: v => { G = v; }, M: () => M, Z: () => Z, VW: () => VW, VH: () => VH, VW0: () => VW0, VH0: () => VH0, worldToScreen, settings: () => settings, saveSettings: () => saveJson('bs_settings', settings),
+  herald, dimFall, hitStop, huntGain: (n, why) => huntGain(n, why), G: () => G, raidDiff: () => raidDiff(), raidDiffs: () => RAID_DIFF, setG: v => { G = v; }, M: () => M, Z: () => Z, VW: () => VW, VH: () => VH, VW0: () => VW0, VH0: () => VH0, worldToScreen, settings: () => settings, saveSettings: () => saveJson('bs_settings', settings),
   progress: () => progress, best: () => best, audio: () => audio, chosenClass: () => chosenClass, setChosenClass: c => { chosenClass = c; },
   saveProgress: () => saveJson('bs_progress', progress),
   ctx, canvas, images, pic, occ, crowd, CLASSES, SKILLS, FX, SHOT_FX, MATS, GYEOK, SPECIAL, GEAR, plainList,
