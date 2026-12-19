@@ -948,7 +948,10 @@ async function boot() {
     return out;
   };
   const borrowed = (H, meta) => ({ ...meta, remap: borrowRemap(H) });
-  for (const H of Object.values(M.yhero2 || {})) if (H.layers && H.layers.weapon && H.layers.weapon.s_akma) H.layers.weapon.s_akma = borrowed(H, H.layers.weapon.s_akma);
+  // (2026-12-19 무기 손 자리: tools/weapon_motion.py --spread가 직업마다 제 s_akma를 그 직업 손에 쥐여 둔 빌드에서는 빌리지 않음 —
+  //  무사 줄을 그대로 읽으면 몸틀이 다른 직업은 주먹에서 낫이 떴다)
+  const akW = M.yhero2 && M.yhero2.warrior && M.yhero2.warrior.layers.weapon && M.yhero2.warrior.layers.weapon.s_akma;
+  for (const H of Object.values(M.yhero2 || {})) if (H.layers && H.layers.weapon && H.layers.weapon.s_akma && H.layers.weapon.s_akma === akW) H.layers.weapon.s_akma = borrowed(H, akW);
   if (M.yhero2 && M.yhero2.warrior) for (const id of ['cr_judge_weapon', 'cr_judge_weapon2', 'cr_judge_weapon3', 'cr_judge_weapon4']) {
     const sp = SPECIAL[id], ly = sp && sp.wornAll, W = M.yhero2.warrior.layers;
     if (!ly || !W.weapon || !W.weapon[ly]) continue;

@@ -142,7 +142,10 @@ def unit_picture(A, uid):
 def old_picture(old_dir, spec, A=None):
     """옛 그림 한 장: (픽셀, 쥐는 곳, 끝). 쥐는 곳은 긴 축의 두 끝 가운데 아래쪽 (가로로 누우면 왼쪽).
     spec unit: 옛 그림 대신 연 유닛 그림 (A 필요)."""
-    if spec.get("unit"):
+    if spec.get("pixels") is not None:
+        # (tools/weapon_motion.py: 그 무기의 지금 레이어 한 칸에서 오린 그림 — 쥐는 곳과 끝도 같이 준다)
+        a = np.array(spec["pixels"], np.uint8)
+    elif spec.get("unit"):
         a = np.array(unit_picture(A, spec["unit"]).convert("RGBA"))
     else:
         a = np.array(Image.open(os.path.join(old_dir, "%d.png" % spec["img"])).convert("RGBA"))
@@ -594,6 +597,9 @@ def ref_check(A, cls, res):
 def target_len(A, cls, spec, Lmed, height):
     """새 무기의 서기·걷기 길이 (자루 끝에서 끝까지): 본보기 길이와 비슷하게 — 긴 무기 직업은 그 길이의 1.15배(창꼴 옛 그림은 1.35배,
     키의 0.8배까지), 창술사는 그 창 길이 그대로. 본보기가 짧은 것(부채, 활, 권갑: 키의 0.3배 아래)이면 키의 0.45배."""
+    if spec.get("L"):
+        # (tools/weapon_motion.py: 그 무기의 제 길이 — 지금 레이어의 서기·걷기 길이)
+        return spec["L"]
     if cls == "lancer":
         return Lmed
     if Lmed < 0.3 * height:
