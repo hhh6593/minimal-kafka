@@ -735,7 +735,8 @@ export const YEON_TICKS = {
   celestial: ["SFX_Celestial_Boom@1.12", "SFX_Celestial_4th_DragonClaw_Alt"],
   // (도깨비 2026-12-19: 나무 방망이가 둔탁하게 부딪는 소리를 섞어)
   dokkaebi: ["ext_club_hit", "SFX_Dokkaebi_5th_Weight_Attack", "ext_club_hit@0.86"],
-  reaper: ["SFX_Reaper_Redemption_Hit", "SFX_Reaper_Redemption_Hit@1.12"]
+  // 차사 (개편 2026-12-19): 칼이 가르는 짧은 쇳소리 셋 (CC0, docs/ext_assets.md); 넋 기술은 아래 skill에서 연의 혼 타격음 그대로
+  reaper: ["ext_rp_cut1", "ext_rp_cut2@1.04", "ext_rp_cut3", "ext_rp_cut1@0.94", "ext_rp_cut2"]
  },
  skill: {
   // 도깨비의 불 기술: 펑 하는 불 터짐
@@ -749,3 +750,5 @@ export const YEON_TICKS = {
  }
 };
 for (const id of ["dk_wisp1", "dk_wisp2", "dk_wisp3", "dk_wispexp", "dk_firebat", "dk_gwihwa"]) YEON_TICKS.skill[id] = YEON_TICKS.skill.dk_wisp;
+// 차사의 넋 기술 (영살·대영살·족쇄·영기방출 따위): 칼 소리가 아니라 연의 혼 타격음
+for (const id of ["rp_shot", "rp_convert", "rp_resonate", "rp_arrow", "rp_chain", "rp_burst", "rp_myeongbu", "rp_hwangcheon", "rp_wraith", "rp_bomb", "rp_gate", "rp_shot_jung", "rp_arrow_jung", "rp_burst_jung"]) YEON_TICKS.skill[id] = ["SFX_Reaper_Redemption_Hit", "SFX_Reaper_Redemption_Hit@1.12"];

@@ -342,6 +342,25 @@ bossgear_base.js의 연 코디 바탕은 구운 그림이 없는 빌드에서만
 | 청린 용장의 수옥창 | raid_cheongrin | itemImage/1160.png | 푸른 창 |
 | 수호천장의 천창 | raid_svarga | itemImage/2357.png | 금빛 수정 창 |
 
+## 차사 칼 그림과 칼 소리 (2026-12-19 차사 개편, tools/reaper_fx.py, tools/reaper_sfx.sh)
+
+사용자 "차사는 전사랑 스킬 겹치는게 많고 ... 효과음도 다 거기서 거기고 날카로운 느낌은 하나도 없네". 전사가 쓰는 h_ml_slash 칼자국과 차사의 모든 기술에 같던
+혼 타격음(SFX_Reaper_Redemption_Hit)을 갈음한다. 다른 직업은 쓰지 않는다. 라이선스는 출처 페이지와 팩 안 파일에서 직접 확인.
+
+| 키 | 원본 | 제목, 만든 이, 라이선스 | 출처 | 쓰는 곳 |
+|---|---|---|---|---|
+| rpx_iai | effects/melee/quickdraw-slash (lit/grid) | PVFX Foundry 1.3.0, nerijs, CC0 1.0 (팩 안 LICENSE.txt) | https://nerijs.itch.io/pvfx-foundry | 차사 칼자국, 납도에 늦게 터지는 흰 칼선 (흰 심 그대로, 잔광은 검붉게) |
+| rpx_reap | effects/melee/scythe-reap (lit/grid) | 같음 | 같음 | 차사 근접 휘두름의 칼바람 (검보라 초승달) |
+| rpx_soul | effects/shadow/soul-harvest (lit/grid) | 같음 | 같음 | 차사가 쓰러뜨린 몬스터의 넋 거두기 |
+| ext_rp_cut1~3 | sword.3, sword.6, sword.4 | 20 Sword Sound Effects (Attacks and Clashes), StarNinjas, CC0 | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes | 차사 칼 기술의 연타 타격음 (앞 무음 자르고 highpass 500Hz, -16 LUFS) |
+| ext_rp_draw | knife-unsheathe-03.wav | Fantasy Weapons and Apparel SFX Library, Jan Schupke (Vehicle), CC0 (팩 안 readme.txt) | https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library | 발도: 진섬'연, 살극, 분쇄섬, 풍혼일섬, 수라마검을 쓸 때 칼 뽑는 '스릉' |
+| ext_rp_iai | knife-sheathe-02.wav + sword-knife-clash-13.wav (55ms 뒤 1.12배) | 같음 | 같음 | 납도: 칼집에 꽂히는 '착'과 늦게 터지는 베기의 '칭' |
+
+받은 팩 원본: 20 Sword Sound Effects(sword_-_starninjas_1.zip), Tinysized SFX(tinysized.zip, CC0, https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx: 후보로만 받음),
+weapons-apparel.zip. GEAR_DIR/ext_cc0/snd/reaper/ 에 두고 `tools/reaper_sfx.sh GEAR_DIR/ext_cc0/snd/reaper GEAR_DIR/ext_sfx` → repack(ext_sfx)이 assets/audio/sfx 로.
+그림은 `tools/reaper_fx.py <PVFX effects> GEAR_DIR` → GEAR_DIR/yfx_ext/rpx_*.png.
+(2026-12-19 확인: 그때까지 GEAR_DIR에 ext_sfx 폴더가 없어 repack의 ext_sfx()가 아무것도 넣지 않았다. assets/audio/sfx의 ext_*.ogg 30개 — 군악·진영 무공(ext_fz_*)·무사(ext_l_*)·격투가(ext_mk_*)·궁사(ext_bow_*, ext_arrow_*)·도깨비(ext_club_hit)·차사(ext_rp_*) — 를 모두 GEAR_DIR/ext_sfx에 두었고, rpx_* 세 장과 아이콘은 GEAR_DIR/yfx_ext와 그 index.json에.)
+
 ## 궁사 시위·화살, 도깨비 방망이 효과음 (2026-12-19, 원본은 $S/dl_ranged, 잘라서 ogg로 assets/audio/sfx/ext_*.ogg)
 
 연 원본에 날카로운 시위 소리, 화살이 박히는 소리, 나무 방망이 소리가 없어 채운다. 자른 구간은 ffmpeg로 앞 4ms·끝 120ms를 흐리고 60Hz 아래를 자른 뒤
