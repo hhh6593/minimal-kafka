@@ -9879,7 +9879,7 @@ function raidSpawn(dt) {
     }
   }
   if (!b) return;
-  if (RW && War.groggyOn(b)) return; // 무력화 (엔드게임 3차): it stands, no blows, no calls
+  if (RW && War.groggyOn(b)) { if (G.mech) RaidMech.idle(b, dt); return; } // 무력화 (엔드게임 3차): it stands, no blows, no calls (걸린 레이드 기믹은 계속 돈다)
   bossBrain(b, dt, { rageAt: RAID_RAGE_AT + (RW ? War.rageDelay() - War.rageEarly() : 0) });
 }
 
@@ -14467,7 +14467,7 @@ function priorityIn(range, from = G.player) {
   // (레이드 난이도 상향: a 그림자 자객 within 2.5 tiles of the hero is the one a single blow picks first)
   if (G.war && G.war.raid && from === G.player) for (const e of G.enemies) if (e.shade && e.hp > 0 && tdist(e, from) <= Math.min(range, 2.5)) return e;
   // (레이드 기믹: the boss's priority adds — the hero's single blows take them first, anywhere in reach)
-  if (G.war && G.war.raid && from === G.player && G.mech) for (const e of G.enemies) if (e.mechAdd && e.hp > 0 && tdist(e, from) <= range) return e;
+  if (G.war && G.war.raid && from === G.player && G.mech) for (const e of G.enemies) if ((e.mechAdd || e.sigObj) && e.hp > 0 && tdist(e, from) <= range) return e; // (시그니처의 부술 것도)
   const b = bossIn(range, from);
   if (b || !G.roleSum || !G.roleSum.length) return b;
   let best = null, bd = 1e9;
@@ -31711,6 +31711,10 @@ function input() {
       if (k === 'KeyS' || k === 'ArrowDown') [x, y] = [0, 1];
     }
   }
+  // 레이드 시그니처 (2026-12-19, 사용자 "ai 동료들이나 나 모두 그거에 맞게 움직이고 피하고"): 플레이어가 1.2초 넘게 손을 놓으면 레이드
+  // 기믹 동안 영웅이 풀이(raidmech.js bestTile)가 고른 칸으로 걷는다. 손을 대면 곧바로 플레이어 몫
+  if (G && (x || y) && !window.__botInput) G.manualAt = G.t;
+  else if (G && !x && !y && G.mech && G.war && G.war.raid && G.t - (G.manualAt ?? -99) > 1.2) { const d = RaidMech.heroStep(); if (d) [x, y] = d; }
   inputRaw = [x, y];
   if (!x && !y) return [0, 0];
   return Math.abs(x) >= Math.abs(y) ? [Math.sign(x), 0] : [0, Math.sign(y)];
@@ -35283,7 +35287,7 @@ function syncUlt() {
     if (cb.hidden !== !ch) cb.hidden = !ch;
     if (ch) {
       const brk = ch.kind === 'counter' && ch.shield === null; // (WoW식: a cast that can be broken shows blue, 끊기 가능)
-      put('#bb-cname', ch.shield !== null ? `${ch.name}  보호막 ${Math.ceil(ch.shield * 100)}%  ${ch.left.toFixed(1)}초` : brk ? `${ch.name}  끊기 가능  ${ch.left.toFixed(1)}초` : `${ch.name}  ${ch.left.toFixed(1)}초`);
+      put('#bb-cname', ch.shield !== null ? `${ch.name}  ${ch.label || '보호막'} ${Math.ceil(ch.shield * 100)}%  ${ch.left.toFixed(1)}초` : brk ? `${ch.name}  끊기 가능  ${ch.left.toFixed(1)}초` : `${ch.name}  ${ch.left.toFixed(1)}초`);
       const w = (ch.shield !== null ? ch.shield * 100 : ch.k * 100).toFixed(0) + '%';
       if (shown.castW !== w) { shown.castW = w; hudEl('#bb-cfill').style.width = w; }
       const st = ch.shield !== null ? 'shield' : brk ? 'counter' : 'cast';
@@ -36904,6 +36908,7 @@ const RaidMech = initRaidMech({
   fxOk: id => !!(id && M.fx[id]), fxBudget, addFx, fxSquare,
   fxLoop: (id, x, y, sc, tint) => { if (M.fx[id]) drawFx(id, x, y, G.t, sc, 0, 'mid', true, false, tint || null); }, // (머리 위 표식: 연 그림을 돌려 가며)
   roar: (b, ph, sig) => bossRoar(b, ph, sig),
+  ult: () => { const Wr = G.war, mv = Wr && Wr.movedT; castUlt(); if (Wr) Wr.movedT = mv; }, heroIdle: () => (G ? G.t - (G.manualAt ?? -99) : 0), // (시그니처 그로기: 손을 놓은 영웅의 필살기)
   raidK: () => raidK(),
   hurtHero: (dmg, from, tag) => { hurtTag = tag; G.teleHit = true; try { hurtPlayer(dmg, null, true); } finally { G.teleHit = false; hurtTag = null; } },
   hurtMember, raidOpen: (x, y) => War.raidOpen(x, y), mechCrowd: () => War.mechCrowd(), raidTarget: () => War.raidTarget(), raidSpot: (a, b) => War.raidSpot(a, b), lair: () => War.lairAt(),
@@ -36923,6 +36928,7 @@ const SHADOW_TINT = 'brightness(0.22) sepia(1) hue-rotate(220deg) saturate(3)';
 window.__mech = () => RaidMech.botView(); // test (raid bots): where the solver puts the hero, the mechanics now
 window.__mechDanger = (x, y) => !!(G && G.mech && RaidMech.danger(x, y)); // test: a tile under a mechanic's zone or hazard
 window.__mechStat = () => RaidMech.stat();
+window.__sigSwords = () => (G && G.mech ? RaidMech.swords() : null); // test: 오타케마루 세 명검의 상태
 
 // 코디 (costume.js): 연's costume items over the gear, chosen in town.
 initCostume({
