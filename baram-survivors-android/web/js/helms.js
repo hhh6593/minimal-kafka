@@ -43,7 +43,7 @@ export const HELMS = [
   helm('cheonseon', "GM천선의투구'천", '천선의투구', 803101, 15.4, 'boss', ['raid_hell', 'raid_heaven'], { hoehan: 8, seongi: 8, essence: 12, kalpa: 15, scroll: 2 }, 30000),
   helm('maok', 'GM진귀한마옥투구', '진귀한마옥투구', 803078, 16.2, 'haste', ['raid_igye', 'raid_sahyung', 'raid_asura'], { hyeoljeong: 10, igye: 6, essence: 14, kalpa: 18, scroll: 2 }, 38000),
   helm('maokcheon', 'GM마옥천관', '마옥천관', 7100482, 17.4, 'power', ['raid_amheuk'], { amgyeol: 10, hyeoljeong: 10, essence: 16, kalpa: 22, scroll: 3 }, 48000),
-  helm('suhosin', '수호신의보관', '수호신의보관', 803083, 19, 'life', ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki'], { amgyeol: 16, hyeoljeong: 14, essence: 20, kalpa: 30, scroll: 3 }, 64000),
+  helm('suhosin', '수호신의보관', '수호신의보관', 803083, 19, 'life', ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki', 'raid_suhwa', 'raid_cheongrin', 'raid_svarga'], { amgyeol: 16, hyeoljeong: 14, essence: 20, kalpa: 30, scroll: 3 }, 64000),
   // 이름난 갑옷 (투구와 짝이 되는 원작 한 벌의 몸: 검신·대모달·마옥, 푸른빛용갑주, 맨 위는 패자황금갑주)
   armor('a_geomsin', '검신의심장', '검신의심장', 309390, 13, 'life', ['raid_musin'], { ember: 18, jade: 8, essence: 6 }, 10000),
   armor('a_daemodal', 'GM대모달철갑', '대모달철갑', 309367, 14, 'guard', ['raid_varuna'], { scale: 20, pearl: 5, essence: 8, kalpa: 6 }, 14000),
@@ -54,19 +54,19 @@ export const HELMS = [
   // 패자황금갑주는 무한장 팔도 제패 보상(champgear.js, 신복과 나란히)으로 옮기고, 이 자리(아이디 그대로: 가진 사람은 그대로 새 이름)는
   // 원작 스타일룸의 동국비호자흑광갑주(검붉은 갑주와 등의 칼날 날개)가 된다. 짝인 동국수호자명광갑주는 맨 끝(HELMS_LATE).
   // 입은 모습: 원작 착용 렌더를 연 영웅에 (tools/champ_assets.py, champ_gear.json dg_heuk → 레이어 s_mp_dg_heuk). 없는 빌드면 base.
-  { ...armor('a_paeja', '동국비호자흑광갑주', '동국비호자흑광갑주', 342005, 19, 'guard', ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki'], { amgyeol: 18, hyeoljeong: 16, essence: 22, kalpa: 32, scroll: 3 }, 70000), worn: byClass(() => 's_mp_dg_heuk') },
+  { ...armor('a_paeja', '동국비호자흑광갑주', '동국비호자흑광갑주', 342005, 19, 'guard', ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki', 'raid_suhwa', 'raid_cheongrin', 'raid_svarga'], { amgyeol: 18, hyeoljeong: 16, essence: 22, kalpa: 32, scroll: 3 }, 70000), worn: byClass(() => 's_mp_dg_heuk') },
   // 이름난 방패 (방패를 드는 직업만)
   shield('s_geomsin', '검신의방패', '검신의방패', 307213, 13, 'guard', ['raid_musin'], { ember: 16, jade: 6, essence: 5 }, 9000),
   shield('s_gwimun', '인왕산귀문방패', '인왕산귀문방패', 309356, 14.5, 'boss', ['raid_agni'], { ember: 26, essence: 8, kalpa: 8, scroll: 1 }, 17000),
   shield('s_gwimyeon', '무신귀면방10성', '무신귀면방', 9991034, 15, 'power', ['raid_yonggung'], { pearl: 10, jinju: 6, essence: 10, kalpa: 12, scroll: 1 }, 26000),
   shield('s_cheonsin', '천신귀령부10성', '천신귀령부', 9988243, 16.5, 'life', ['raid_igye', 'raid_sahyung', 'raid_asura'], { hyeoljeong: 10, igye: 6, essence: 14, kalpa: 18, scroll: 2 }, 40000),
-  shield('s_brit', '파멸:브리트라방패', '파멸: 브리트라방패', 9991063, 19, 'guard', ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki'], { amgyeol: 16, hyeoljeong: 14, essence: 20, kalpa: 30, scroll: 3 }, 64000),
+  shield('s_brit', '파멸:브리트라방패', '파멸: 브리트라방패', 9991063, 19, 'guard', ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki', 'raid_suhwa', 'raid_cheongrin', 'raid_svarga'], { amgyeol: 16, hyeoljeong: 14, essence: 20, kalpa: 30, scroll: 3 }, 64000),
 ];
 
 /** 피의 제단의 둘째 갑옷 (2026-12-15): 동국수호자명광갑주: 흑광의 짝, 흰빛과 푸른빛 갑주에 등의 칼날 날개. 같은 20등급, 첫 줄은 체력.
  *  저장된 특수 장비의 자리가 움직이지 않게 items.js가 모든 장비 뒤(패자의 황금 뒤)에 넣는다. */
 export const HELMS_LATE = [
-  { ...armor('a_myeong', '동국수호자명광갑주', '동국수호자명광갑주', 307219, 19, 'life', ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki'], { amgyeol: 18, hyeoljeong: 16, essence: 22, kalpa: 32, scroll: 3 }, 70000), worn: byClass(() => 's_mp_dg_myeong') },
+  { ...armor('a_myeong', '동국수호자명광갑주', '동국수호자명광갑주', 307219, 19, 'life', ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki', 'raid_suhwa', 'raid_cheongrin', 'raid_svarga'], { amgyeol: 18, hyeoljeong: 16, essence: 22, kalpa: 32, scroll: 3 }, 70000), worn: byClass(() => 's_mp_dg_myeong') },
 ];
 
 /** Every picture these pieces show (tools/helm_assets.py icons). */

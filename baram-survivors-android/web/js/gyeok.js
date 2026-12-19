@@ -439,6 +439,9 @@ export const LATE_SOURCE_GYEOK = {
   // 천축 깊은 곳 (2026-12-09)
   in_sandstorm: { st: 'bleed', weapon: 'saseong' }, in_svarga: { st: 'para', weapon: 'noeryeong' }, in_shiva: { st: 'burn', weapon: 'hwasin' },
   raid_vasuki: { st: 'curse', weapon: 'jeoju' },
+  // 새 레이드 (2026-12-19)
+  raid_jiju: { st: 'para', weapon: 'heupyeol' }, raid_yongma: { st: 'stun', weapon: 'nakroe' }, raid_suhwa: { st: 'bleed', weapon: 'heupyeol' },
+  raid_cheongrin: { st: 'freeze', weapon: 'binggyeol' }, raid_svarga: { st: 'stun', weapon: 'cheonja' },
 };
 // (The 사신수's own 격 — 청린수폭, 주작비상, 주작의 불꽃, 백호의 맹렬, 현무의 철옹 — are the 사신수's and the
 // 제십's 각인 only: no boss's special carries them.)

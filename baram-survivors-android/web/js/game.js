@@ -8018,6 +8018,8 @@ const RAID_LAST_BGM = {
   raid_sahyung: 'BGM_Raid_Hell_2ndBoss', raid_asura: 'BGM_Raid_China_3rdBoss_56', raid_amheuk: 'BGM_Raid_Hell_3rdBoss',
   raid_abyss: 'BGM_Raid_UnderSky_1stBoss', raid_otake: 'BGM_Raid_NewJapan_4thBoss', raid_choou: 'BGM_Raid_NewJapan_2ndBoss',
   raid_vasuki: 'BGM_Raid_China_1stBoss_48', raid_gwoe: 'bgm_boss05_48',
+  raid_jiju: 'BGM_Raid_Hell_2ndBoss', raid_yongma: 'BGM_Raid_China_1stBoss_48', raid_suhwa: 'BGM_Raid_Hell_2ndBoss', // 새 레이드 (2026-12-19)
+  raid_cheongrin: 'BGM_Raid_YongGung_1stBoss_48', raid_svarga: 'BGM_Raid_FantasyIsland_3rdBoss',
 };
 function huntMusic() {
   // Each raid its own grand track, from the start to the end of the fight.
@@ -9721,7 +9723,7 @@ function bossEntrance(e) {
   const t = G.t;
   e.guardT = t + ENTR.guard;
   e.dropT = t; // drawn falling from above till t + ENTR.drop (the draw: entDrop)
-  G.camFocus = { b: e, t0: t, skip: 0 };
+  G.camFocus = { b: e, t0: t, skip: 0, footY: null };
   const D = raidDiff(), sub = (G.towerSt ? G.towerSt.name : G.stage.title || '레이드 보스') + (D && D.id !== 'normal' ? `, ${D.name}` : '');
   later(ENTR.drop, () => {
     if (!G || G.over || !(e.hp > 0)) return;
@@ -9744,6 +9746,35 @@ function entDrop(b) {
   return VH * 0.75 * (1 - u * u);
 }
 /** The camera's look at the boss at its entrance (0..1: how much of the frame is on it), or 0. */
+// 보스 등장: where on the view the boss's feet go so all of it stands under the boss bar (a tall one lower, at most to the
+// bottom edge). Its body's top is read once from its sheet (the empty rows over the head in every pose do not count).
+function camFocusFootY(e) {
+  const low = VH * 0.8;
+  try {
+    const yu = yunit(e.m);
+    if (!yu) return null; // (its sheet still loading: asked again next frame)
+    const u = yu.u, hd = u.hd || 1;
+    if (u.vTop === undefined) {
+      const ch = u.cell[1] * hd, W = yu.im.width, H = yu.im.height, c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.drawImage(yu.im, 0, 0);
+      const d = x.getImageData(0, 0, W, H).data;
+      const rows = new Set(Object.entries(u.anims || {}).filter(([k]) => /^(walk|idle)_(down|up)$/.test(k)).map(([, a]) => a.row));
+      let top = ch; // (the highest it stands or walks: a strike's burst over the head does not count)
+      for (const r of rows) for (let r0 = r * ch, y = r0; y < r0 + Math.min(top, ch) && r0 + ch <= H; y++) {
+        let hit = false;
+        for (let i = (y * W) * 4 + 3, e = i + W * 4; i < e; i += 4) if (d[i] > 16) { hit = true; break; }
+        if (hit) { top = y - r0; break; }
+      }
+      u.vTop = top / hd;
+    }
+    const bar = $('#bossbar'), css = canvas.getBoundingClientRect().height || innerHeight;
+    const barB = ((bar && bar.offsetHeight ? bar.offsetTop + bar.offsetHeight : 89) + 4) * VH / css;
+    const tall = Math.max(0, u.foot[1] - u.vTop) * (e.scale || 1);
+    return Math.max(low, Math.min(VH - 6, barB + tall));
+  } catch (err) { return low; }
+}
 function camFocusK() {
   const F = G.camFocus;
   if (!F) return 0;
@@ -9826,6 +9857,7 @@ const BOSS_MOVES = {
   bg_strange: ['charge', 'leap'], bg_black: ['blink', 'charge'], bg_bizarre: ['leap', 'charge'], bg_soulsea: ['blink', 'leap'], // 백귀야행 (2026-12-09)
   raid_otake: ['blink', 'charge'], raid_choou: ['leap', 'blink'],
   in_sandstorm: ['charge', 'leap'], in_svarga: ['blink', 'blink'], in_shiva: ['leap', 'charge'], raid_vasuki: ['charge', 'leap'], // 천축 깊은 곳 (2026-12-09)
+  raid_jiju: ['leap', 'charge'], raid_yongma: ['charge', 'charge'], raid_suhwa: ['leap', 'charge'], raid_cheongrin: ['charge', 'blink'], raid_svarga: ['blink', 'leap'], // 새 레이드 (2026-12-19)
 };
 function bossMovesOf() {
   return BOSS_MOVES[G.stage.id] || ((G.boss && G.boss.scale || 1.4) >= 1.6 ? ['leap', 'charge'] : ['charge', 'blink']);
@@ -9913,6 +9945,11 @@ const BOSS_SIGNATURE = {
   raid_choou: { name: '만개한 정원', seq: ['roots', 'seeds', 'spines'] },
   raid_vasuki: { name: '할라할라', seq: ['venom', 'coil', 'venom'] }, // 천축 깊은 곳 (2026-12-09)
   raid_gumiho: { name: '아홉 꼬리 난무', seq: ['tails', 'clones', 'tails'] }, // 풍문의 레이드 (2026-12-14)
+  raid_jiju: { name: '천 개의 실', seq: ['web', 'venom', 'web'] }, // 새 레이드 (2026-12-19)
+  raid_yongma: { name: '용마의 질주', seq: ['zigzag', 'stampede', 'kick'] },
+  raid_suhwa: { name: '만월의 사냥', seq: ['crescent', 'frenzy', 'crescent'] },
+  raid_cheongrin: { name: '심해의 창', seq: ['trident', 'current', 'trident'] },
+  raid_svarga: { name: '천상의 창', seq: ['dive', 'mirror', 'dive'] },
 };
 function bossSignatureOf() {
   const s = BOSS_SIGNATURE[G.stage.id];
@@ -11006,7 +11043,7 @@ function raidMark(b, raw, nth, onFall, opt = null) {
 const RAID_BOSS_TALL = 170;
 const RAID_MECH_PACE = 2.2; // (the random red floor between the timeline's casts: this much less often)
 function raidBossTall(st) {
-  return st.v5 || st.v7 || st.v9 || st.v10 ? 340 : st.v3 ? 290 : st.v2 ? 230 : 200;
+  return st.v5 || st.v7 || st.v9 || st.v10 || st.v12 ? 340 : st.v3 ? 290 : st.v2 ? 230 : 200;
 }
 function crispScale(s, hd = 1) {
   const q = Math.max(1, Z) / hd; // (canvas px per sheet px = Z · s / hd: a whole number)
@@ -32961,7 +32998,7 @@ function render(now) {
   // 대항전 (war.js): the camera stays on the battlefield's map.
   if (G.war) [camX, camY] = War.cam(camX, camY);
   // 보스 등장: the camera on the boss a moment (camFocusK; after the raid's own lean, which keeps within a fifth of the view)
-  if (G.camFocus) { const fk = camFocusK(), fb = G.camFocus && G.camFocus.b; if (fk > 0 && fb) { camX = Math.round(camX + (fb.x - VW / 2 - camX) * fk); camY = Math.round(camY + (fb.y - VH * 0.8 - camY) * fk); } }
+  if (G.camFocus) { const fk = camFocusK(), fb = G.camFocus && G.camFocus.b; if (fk > 0 && fb) { camX = Math.round(camX + (fb.x - VW / 2 - camX) * fk); if (G.camFocus.footY === null) G.camFocus.footY = camFocusFootY(fb); camY = Math.round(camY + (fb.y - (G.camFocus.footY ?? VH * 0.8) - camY) * fk); } }
   if (G.arena) [camX, camY] = Hunt.cam(camX, camY); // 사냥 기믹: held inside the map
   G.camAt = [camX, camY]; // (the screen's frame on the minimaps)
   // 수련장: the hero and the dummy in the middle of what the panel leaves free.
