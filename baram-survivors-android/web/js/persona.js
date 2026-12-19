@@ -111,6 +111,8 @@ const TIC = {
   coach: [['아니 ', '에휴 ', '그게 아니라 '], [' 기본이지', ' ㅉㅉ']],
   brag: [['훗, ', '하하, '], [' 하하!', ' 훗']],
 };
+// (말버릇이 붙는 몫: 거친 성격은 보통 0.6, 거칠게 0.85, 순하게 0.2 (2026-12-19 보통의 거친 말 12~15%로), 다른 성격은 0.2)
+const TIC_P = [0.2, 0.6, 0.85], TIC_SOUR = [0.2, 0.35, 0.55], SOUR_T = new Set(['grump', 'jealous', 'coach']);
 const LEAD = /^(흥|쳇|칫|아|헐|어|어이|크크|크윽|캬|끅|히끅|에휴|하아|허허|아이고|어이쿠|흐흐|쉿|이보게|헤헤|훗|하하|좋아|저|ㅋ+|우와|와|오|히익|에이|젠장|염병|우라질|시X|ㅅㅂ)[ ,!~]/;
 const URGENT = /마비|도와|살려|빨리|피해요|피하|조심|위험|힐|물약|부활/;
 /** A line in the speaker's own way: its tic now and then, the rude words softened under 순하게. who: a fighter, a passer-by, a folk. */
@@ -119,7 +121,7 @@ export function persTone(who, text) {
   const k = archOf(who);
   let t = text;
   if (k === 'cold') t = t.replace(/[!~]+$/, '').replace(/ ?[ㅋㅎ]+$/, '') || text;
-  else if (k && TIC[k] && t.length <= 20 && Math.random() < (ARCH[k].rude && ROUGH === 2 ? 0.32 : 0.2) && !URGENT.test(t) && !/ㅠ/.test(t)) {
+  else if (k && TIC[k] && t.length <= (ROUGH ? 28 : 20) && Math.random() < (ARCH[k].rude ? TIC_P[ROUGH] : SOUR_T.has(k) ? TIC_SOUR[ROUGH] : 0.2) && !URGENT.test(t) && !/ㅠ/.test(t)) {
     const [pre, suf] = TIC[k], h = Math.random();
     // (once: a line already with one of its tics — said through two layers, voiced then lifeSay — gets no second)
     const had = pre.some(p => p && t.startsWith(p.trim().replace(/,$/, ''))) || suf.some(x => x && t.endsWith(x.trim()));
