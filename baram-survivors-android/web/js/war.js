@@ -35,6 +35,7 @@ import { heroCall as heroCallP, peopleInit, peopleBind, peopleOpen, peopleEvent,
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the fighters' words by situation, persona and class
 import { gwoeWeek, isMend, movesSelf, SIDE_OUGI, SIDES, natK, MEND_FX, MEND_TUNE, RAID_TASKS, RAID_TASK_DEF, WAR_COMMANDS, GRAND_COMMANDS, WAR_COMMAND_EVERY, WAR_COMMAND_PICK, UTIL_PVP_N } from './data.js';
 import { SPECIAL, specialName, dragonName, cpScale, raidRec, raidRecOn } from './items.js';
+import { HUNT } from './grind.js'; // 토벌 증표 (2026-12-19): 대항전·쟁·무한장에서도
 import { warResult, warPerk } from './warperks.js'; // 전장 각인: 판 결과의 성물과 성주
 import { hasShield, gearName } from './avatar.js';
 import { drawMotionFx } from './spellfx.js'; // 무기와 옷의 마법·공격 모션 (2026-12-08)
@@ -9981,6 +9982,7 @@ function finish(W, win, why) {
   // 주간 규칙으로 이긴 판: 성물 +1 (league.js WAR_RULES).
   if (won && W.rule && !W.grand) { pr.mats[matId] = (pr.mats[matId] || 0) + 1; }
   W.result = { lord: lord && lord.lord, contrib: lord && lord.contrib, lvK, win, why, tier, tierK, mats: W.grand ? 0 : mats + (won && W.rule ? 1 : 0), matId, gold, rank: rank + 1, rows, place, seals, sealsHave: pr.seals || 0 };
+  W.result.hunt = A.huntGain ? A.huntGain(won ? HUNT.war.win : HUNT.war.lose, `${W.def.name} ${won ? '승리' : '참전'}`) : 0; // 토벌 증표 (grind.js): 레이드 밖의 길
   W.result.perk = warResult({ rank: place || (won ? 1 : 2), score: (mine[rank] || {}).score || 0, contrib: ((mine[rank] || {}).score || 0) / Math.max(1, mine.reduce((n, x) => n + (x.score || 0), 0)), mode: W.def.id, tier, pr, say: A.say }); // 전장 각인 (warperks.js)
   if (A.socialAfter) A.socialAfter(W); // 함께 사는 세상 (game.js social.js): 귓속말
   A.saveProgress();
@@ -10055,6 +10057,12 @@ function raidLootHtml(W, r) {
   const rows = [];
   const cp = G.copies || [], cps = [...new Set(cp)].map(x => `${x} 사본${cp.filter(y => y === x).length > 1 ? ` ×${cp.filter(y => y === x).length}` : ''}`);
   const chips = gear.map(x => `<span class="${x.startsWith('★') || x.startsWith('[') ? 'rare' : ''}">${x}</span>`).concat(cps.map(x => `<span class="copy">${x}</span>`));
+  // (토벌 증표와 신화 전리품은 맨 앞 칩으로: 아래 줄들은 결과창 밑에서 잘릴 수 있다)
+  if (G.huntGot) {
+    const hg = G.huntGot, my = [hg.myth, ...(hg.mythMats || [])].filter(Boolean);
+    if (my.length) chips.unshift(`<span class="rare" style="color:#ff9ad8">신화 전리품: ${my.join(', ')}</span>`);
+    chips.unshift(`<span class="rare" style="color:#ffe070">토벌 증표 +${hg.n} (지금 ${hg.have})</span>`);
+  }
   if (chips.length || nMat) rows.push(`<div class="wr-loot">${chips.slice(0, 6).join('')}${chips.length > 6 ? `<span>외 ${chips.length - 6}점</span>` : ''}${nMat ? `<span class="mat">재료 ${nMat}개</span>` : ''}</div>`);
   const b = r.best, wk = G.raidWk, parts = [];
   // (진 판: 얼마나 가까웠는지. 보스의 남은 체력과 단계)
@@ -10062,6 +10070,9 @@ function raidLootHtml(W, r) {
   if (b) parts.push(`${b.diff.name} 처치 기록 <b>${clock(b.secs)}</b>${b.isNew ? (b.prev ? ` <em class="wr-new">새 기록</em> <small>(이전 ${clock(b.prev)})</small>` : ' <em class="wr-new">첫 기록</em>') : ` <small>(최고 ${clock(b.prev)})</small>`}`);
   if (b && b.diff.loot > 1) parts.push(`${b.diff.name} 난이도: 재료와 레이드주화 ×${b.diff.loot} <small>(이번 판 레이드주화 <b>+${r.coins}</b>)</small>`); // (5차 점검: 배수만 적히고 받은 수는 아래 메달까지 내려야 보였다)
   if (wk && wk.extra) parts.push(`이번 주 ${b ? b.diff.name : ''} 첫 승리: 덤 장비 한 점, 전 ×${wk.pay}`);
+  // 토벌 증표 (grind.js, 2026-12-19): 받은 수와 그 까닭 (전리품 줄 위의 칩은 아래에서), 신화 전리품
+  const hg = G.huntGot;
+  if (hg) parts.push(`<small>토벌 증표 ${hg.parts.filter(([, v]) => v).map(([l, v]) => `${l} ${v > 0 ? '+' : ''}${v}`).join(', ')}</small>`);
   const DS = A.raidDiffs && A.raidDiffs(), next = b && DS && (b.diff.id === 'normal' ? DS.hero : b.diff.id === 'hero' ? DS.myth : null);
   if (next) {
     const L = A.progress().raidLock, first = !(L && L.wk === gwoeWeek() && L.done && L.done[G.stage.id + ':' + next.id]);
@@ -12988,6 +12999,7 @@ function finishJaeng(W, win, why) {
   const place = W.rank.indexOf(0);
   pkEnd(W, win); // (PK 손맛)
   W.result = { win, why, tier, tierK, rank: rank + 1, rows, place, rewards: jaengRewards(W, place, tier) };
+  W.result.hunt = A.huntGain ? A.huntGain(HUNT.jaeng[Math.max(0, Math.min(2, place))] || 1, `쟁 ${place + 1}위`) : 0; // 토벌 증표 (grind.js)
   if (A.socialAfter) A.socialAfter(W); // 함께 사는 세상 (game.js social.js): 귓속말
   W.result.league = leagueAfter(W, { place: place + 1, tier });
   G.over = true;
@@ -17951,7 +17963,7 @@ function muhanOut(W, how) {
   W.over = true;
   document.body.classList.remove('finalmin');
   // 무훈 증표 (league.js MARKS): a knockout's worth, so much a run
-  if (W.run && W.run.ko && !W.run.marked) { W.run.marked = true; const pr = A.progress(); W.run.marks = Math.min(MARKS.muhanMax, W.run.ko * MARKS.muhanKo); pr.marks = (pr.marks || 0) + W.run.marks; A.say(`무훈 증표 +${W.run.marks} (대장간 무훈 상점)`, "sys"); }
+  if (W.run && W.run.ko && !W.run.marked) { W.run.marked = true; const pr = A.progress(); W.run.marks = Math.min(MARKS.muhanMax, W.run.ko * MARKS.muhanKo); pr.marks = (pr.marks || 0) + W.run.marks; A.say(`무훈 증표 +${W.run.marks} (대장간 무훈 상점)`, "sys"); if (A.huntGain) A.huntGain(Math.min(HUNT.muhan.max, W.run.ko * HUNT.muhan.ko), '무한장'); }
   document.body.classList.remove('war', 'muhan');
   if (W.duel) { W.run.duel = W.duel.res || (how === 'down' ? 'lose' : 'forfeit'); if (W.duel.kind === 'spar') W.run.spar = true; }
   const cls = G.cls, town = W.town, run = W.run;
