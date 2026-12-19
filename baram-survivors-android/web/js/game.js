@@ -26093,8 +26093,9 @@ function sideRider(e, dmg) {
       const LK = K && (SKILLS[G.blowSrc].leech || K.leech); // (흡혈기 data.js SIDE_STYLE leech: 그 기술의 몫)
       if (LK && G.player.hp > 0) {
         const p = G.player; p.hp = Math.min(p.maxHp, p.hp + Math.min(p.maxHp * 0.02, dmg * might() * LK) * healK());
-        // 흡혈: 붉은 기운이 몸을 휘감아 든다 (연 k_a_bloodsuck), 1.2초에 한 번
-        if (!SH && M.fx.k_a_bloodsuck && !(G.leechFxT > G.t)) { G.leechFxT = G.t + 1.2; fxOnBody('k_a_bloodsuck', p, -22, { scale: 0.75, alpha: 0.85 }); if (!(G.leechST > G.t)) { G.leechST = G.t + 3.5; audio.play('heal', 'heal', 1, 1.25); } }
+        // 흡혈: 붉은 기운이 몸을 휘감아 든다 (연 k_a_bloodsuck), 2.5초에 한 번. (사용자 2026-12-19 "저 빨간색 바닥에 깔리는거 거슬림":
+        // 1.2초마다 1.4초짜리 붉은 덩이가 몸을 덮어 발밑에 늘 붉은 원이 있었다. 작고 옅게, 드물게)
+        if (!SH && M.fx.k_a_bloodsuck && !(G.leechFxT > G.t)) { G.leechFxT = G.t + 2.5; fxOnBody('k_a_bloodsuck', p, -22, { scale: 0.5, alpha: 0.5 }); if (!(G.leechST > G.t)) { G.leechST = G.t + 3.5; audio.play('heal', 'heal', 1, 1.25); } }
       }
       if (!e.kind && !e.war && e.hp < e.maxHp * R.exec) {
         if (fxBudget('sideExec', 2)) {

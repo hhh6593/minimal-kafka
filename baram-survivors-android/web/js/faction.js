@@ -25,7 +25,6 @@ export const FZ = {
   fz_hyeolpok: { w: 148, h: 150, n: 16, ms: 70, cols: 8 },
   fz_saslash: { w: 118, h: 126, n: 15, ms: 65, cols: 8 },
   fz_saaura: { w: 88, h: 110, n: 16, ms: 70, cols: 8 },
-  fz_crimson: { w: 256, h: 56, n: 18, ms: 80, cols: 8 },
 };
 const FZ_SND = ['ext_fz_jung', 'ext_fz_cheongang', 'ext_fz_sa', 'ext_fz_hyeolpok'];
 
@@ -80,10 +79,10 @@ export function facCast(id, def, st) {
   } else {
     if (!(G.facLookT > G.t)) {
       G.facLookT = G.t + 0.6;
-      // 몸을 감싸는 붉은 마기와 발밑에 깔리는 핏빛 안개
+      // 몸을 감싸는 붉은 마기. (발밑에 깔던 핏빛 안개 fz_crimson 은 뺐다: 사용자 2026-12-19 "저 빨간색 바닥에 깔리는거 뭐야 거슬리는데".
+      // 256x56 그림을 3.4칸으로 늘려 0.6초마다 깔아, 밑변이 잘린 검붉은 네모 띠가 몸 옆에 늘 붙어 보였고 치는 것도 없는 장식이었다)
       A.heroLoop('fz_saaura', 1.6, 0.9, calm ? 0.5 : 0.9);
       A.pose('sa', A.nearest(6)); // (잔상을 끌며 파고듦)
-      A.floorAt('fz_crimson', p, 3.4, calm ? 0.4 : 0.75);
       A.audio().play('ext_fz_sa', 'strike', 1, 0.95 + Math.random() * 0.1);
     }
   }
