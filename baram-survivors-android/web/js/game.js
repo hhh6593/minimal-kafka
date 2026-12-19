@@ -37,6 +37,7 @@ import { CITY_ROLES, CITY_GROUNDS } from './city.js';
 import { MP_CLASSES } from './myeongpum.js'; // 무한장 열쇠교환상: 명품의 한 벌의 이름
 import { initMuhanReward, mrwKo, mrwTick, mrwArrive, mrwQuestHtml, mrwShopTab, mrwOpenShop, mrwTabs, mrwCosRows } from './muhanreward.js'; // 무한장 보상: 교환 갈래, 칭호, 오늘의 의뢰
 import { drawMotionFx, motionWarm } from './spellfx.js'; // 무기와 옷의 마법·공격 모션 (2026-12-08)
+import { LANCER_FEEL, MONK_FEEL } from './melee.js'; // 무사·격투가 손맛 (직업 매력 개편 2026-12-19)
 import { CAPE_DROP, CAPE_GLOW } from './capes.js'; // 화려한 망토 (2026-11-29): 보스 드랍·위 단계의 빛
 import { leagueGoals, leagueGoalDef, leagueGoalsReady, leagueGoalClaim, leagueGoalReward, guildOf, raidAffixLine } from './league.js';
 import { BOOTS, BOOT, KYEONGGONG, bootsState, bootsPct, moveBonus, speedCapOf, bootsForRank, bestBoot } from './boots.js';
@@ -13290,6 +13291,7 @@ function drawShocks() {
   if (!G.shocks || !G.shocks.length) return;
   ctx.save();
   for (const s of G.shocks) {
+    if (s.spear || s.arc) { meleeShockDraw(s); continue; }
     if (s.streak) {
       // Tapered: wide at the far end where the blow lands, thin back at the hero.
       const k = Math.min(1, s.t / 0.2), L = s.len * TILE, w = 9 * (1 - k);
@@ -13313,6 +13315,126 @@ function drawShocks() {
     ctx.beginPath();
     ctx.ellipse(s.x, s.y, rr, rr * 0.55, 0, 0, Math.PI * 2);
     ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- 무사·격투가 손맛 (직업 매력 개편 2026-12-19, melee.js)
+// 전사의 베기와 갈라 서는 두 근접 직업의 몸짓. 영웅 자신의 시전만 (동료·격·AI는 그대로), 맞는 칸과 판정은 그대로 두고 보이는 것과 소리만.
+//   무사: 찌르기 (lancerThrust) — 창을 당겼다가 줄 끝까지 내지르고, 창대가 맞는 칸 끝까지 뻗어 마지막 칸에서 창끝이 번쩍.
+//         휘두르기 (lancerSweep) — 맞는 삼각형(또는 둘레) 반지름 그대로 반달이 한쪽에서 다른 쪽으로 돈다.
+//         돌진 (lancerCharge) — 줄을 꿰뚫고 지나가 줄 끝 빈칸에 선다 (잔상이 길을 따라).
+//   격투가: 연타 (붕권의 주먹 사이 MONK_FEEL.gap), 마지막 한 방 (monkFinish: 멈칫, 충격파, 묵직한 소리), 장풍 (monkPalm: 줄을 따라 번지는 파동).
+// 보이는 것 = 맞는 것: 창대의 길이, 반달의 반지름, 파동이 지나는 칸은 그 기술이 치는 칸과 같다.
+function meleeOwn(def, c) {
+  return !SH && !!G && !!G.cls && G.cls.id === c && !!def && def.cls === c;
+}
+/** 무사의 찌르기: depth 칸 줄 (dx, dy). o.dash: 몸이 함께 나가는 돌진 (몸을 내밀지 않는다). */
+function lancerThrust(dx, dy, depth, o = {}) {
+  const p = G.player, F = LANCER_FEEL;
+  if (!o.dash) { p.lungeAt = G.t; p.thrustAt = G.t; p.lungeK = F.lunge; p.ldx = dx; p.ldy = dy; }
+  // (돌진은 떠난 자리에서 선 자리까지: o.from 은 떠난 자리, 창끝은 선 자리 앞 반 칸)
+  const ox = o.from ? o.from[0] : p.x, oy = o.from ? o.from[1] : p.y;
+  if (fxBudget('spear', 3)) (G.shocks = G.shocks || []).push({ x: ox + dx * 8, y: oy - 22 + dy * 4, dx, dy, len: o.from ? depth + 0.5 : depth, t: o.dash ? 0 : -F.wind, spear: true, wide: !!o.dash });
+  const tx = p.tx + dx * (o.from ? 0.5 : depth), ty = p.ty + dy * (o.from ? 0.5 : depth), run = G;
+  later((o.dash ? 0 : F.wind) + 0.05, () => {
+    if (G !== run || !M.fx.h_ml_thrust || !fxBudget('hit', 12)) return;
+    addFx('h_ml_thrust', tx * TILE + TILE / 2, ty * TILE + TILE / 2 - 10, { rot: Math.atan2(dy, dx) + Math.PI / 2, body: ONE_TILES, scale: 0.95 });
+  });
+  audio.play(o.dash ? 'ext_l_sweep' : 'ext_l_thrust', 'melee');
+}
+/** 무사의 휘두르기: 맞는 곳의 반지름(칸) 그대로 반달 (dx, dy 쪽으로 펼침 half 라디안), full 이면 한 바퀴. */
+function lancerSweep(dx, dy, reach, full) {
+  if (!fxBudget('arc', 2)) return;
+  const p = G.player, F = LANCER_FEEL, a = Math.atan2(dy, dx), half = full ? Math.PI : Math.min(1.25, 0.55 + 0.22 * reach);
+  const side = (G.sweepSide = -(G.sweepSide || 1)); // (번갈아 오른쪽에서, 왼쪽에서)
+  (G.shocks = G.shocks || []).push({ x: p.x, y: p.y - 22, r: (reach + 0.45) * TILE, a0: a - half * side, a1: a + half * side, t: 0, arc: true, dur: full ? F.sweepT * 1.4 : F.sweepT });
+  p.lungeAt = G.t; p.lungeK = 0.8; p.ldx = dx; p.ldy = dy;
+  audio.play('ext_l_sweep', 'melee');
+}
+/** 무사의 돌진: 줄 (lx, ly)에서 (dx, dy)로 depth 칸, 그 끝에서 가장 먼 빈칸까지 꿰뚫고 지나간다. 걸 곳이 없으면 false. */
+function lancerCharge(lx, ly, dx, dy, depth, dur) {
+  const p = G.player;
+  if (steering()) return false;
+  for (let k = depth; k >= 2; k--) {
+    const tx = lx + dx * k, ty = ly + dy * k;
+    if (!free(tx, ty) || holdGround(tx, ty)) continue;
+    const x0 = p.x, y0 = p.y;
+    if (!tkMoveHero(tx, ty)) continue;
+    if (p.x === x0 && p.y === y0) return false; // (dashFrom 이 되돌렸다: 벽)
+    p.glide = { x0, y0, dx: p.x - x0, dy: p.y - y0, t: G.t, d: Math.min(dur, LANCER_FEEL.through + 0.015 * k) };
+    p.inv = Math.max(p.inv || 0, 0.25);
+    lancerThrust(dx, dy, k, { dash: true, from: [x0, y0] });
+    return true;
+  }
+  return false;
+}
+/** 격투가 마지막 한 방: 그 몬스터에 큰 주먹 빛, 1칸 충격파, 묵직한 소리, 사냥이면 잠깐 멈칫 (손맛 예산 hitStop). */
+function monkFinish(e, power = 1) {
+  if (!e) return;
+  const F = MONK_FEEL;
+  if (M.fx.h_ml_upper && fxBudget('hit', 14)) fxOn('h_ml_upper', e, { scale: 1.05 + 0.2 * power, rot: rand(-0.3, 0.3) });
+  shock(e.x, e.y - 4, 0.9 + 0.4 * power, F.ring);
+  audio.play('ext_mk_heavy', 'melee');
+  hitStop(F.stop * power, 'finisher');
+}
+/** 격투가 장풍: 영웅 앞 줄 depth 칸을 따라 파동 고리가 차례로 번진다 (그 줄이 맞는 칸). */
+function monkPalm(dx, dy, depth) {
+  const p = G.player, F = MONK_FEEL, run = G, x0 = p.x, y0 = p.y;
+  p.lungeAt = G.t; p.lungeK = 1.6; p.ldx = dx; p.ldy = dy;
+  for (let k = 1; k <= depth; k++) later(0.03 * k, () => { if (G === run) shock(x0 + dx * k * TILE, y0 - 4 + dy * k * TILE, 0.55 + 0.08 * k, F.palm); });
+  audio.play('ext_mk_palm', 'melee');
+}
+/** 창대와 반달 그리기 (drawShocks). */
+function meleeShockDraw(s) {
+  if (s.t < 0) {
+    if (!s.spear) return;
+  }
+  const F = LANCER_FEEL;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  if (s.spear) {
+    // 내지르기 0.06초, 머물기 0.05초, 거두기 0.16초. 창끝은 줄 끝 칸의 가운데 (len 칸)
+    const t = Math.max(0, s.t), ext = t < 0.06 ? 1 - (1 - t / 0.06) ** 3 : t < 0.11 ? 1 : Math.max(0, 1 - (t - 0.11) / 0.16);
+    if (s.t < 0 || ext <= 0.02) { ctx.restore(); return; }
+    const L = s.len * TILE * ext, x1 = s.x + s.dx * L, y1 = s.y + s.dy * L, nx = -s.dy, ny = s.dx, fade = t < 0.11 ? 1 : ext;
+    ctx.globalAlpha = 0.6 * fade;
+    ctx.strokeStyle = F.glow;
+    ctx.lineWidth = s.wide ? 22 : 11;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.globalAlpha = 0.95 * fade;
+    ctx.strokeStyle = F.shaft;
+    ctx.lineWidth = s.wide ? 5 : 3.2;
+    ctx.beginPath(); ctx.moveTo(s.x + s.dx * L * 0.15, s.y + s.dy * L * 0.15); ctx.lineTo(x1, y1); ctx.stroke();
+    // 창끝: 긴 마름모
+    ctx.fillStyle = F.tip;
+    ctx.beginPath();
+    ctx.moveTo(x1 + s.dx * 12, y1 + s.dy * 12);
+    ctx.lineTo(x1 + nx * 4, y1 + ny * 4);
+    ctx.lineTo(x1 - s.dx * 7, y1 - s.dy * 7);
+    ctx.lineTo(x1 - nx * 4, y1 - ny * 4);
+    ctx.closePath();
+    ctx.fill();
+    if (t < 0.12) { // 꽂히는 순간의 번쩍임
+      ctx.globalAlpha = 0.7 * (1 - t / 0.12);
+      ctx.fillStyle = F.glow;
+      ctx.beginPath(); ctx.ellipse(x1 + s.dx * 6, y1 + s.dy * 6, 14, 10, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  } else {
+    const u = Math.min(1, s.t / s.dur), head = s.a0 + (s.a1 - s.a0) * (1 - (1 - u) ** 2), fade = s.t < s.dur ? 1 : Math.max(0, 1 - (s.t - s.dur) / 0.14);
+    if (fade <= 0) { ctx.restore(); return; }
+    const tail = s.a0 + (head - s.a0) * Math.min(1, s.t / (s.dur + 0.14)) * 0.85, ccw = s.a1 < s.a0;
+    for (const [w, col, al] of [[24, F.arcGlow, 0.4], [8, F.arcCol, 0.95]]) {
+      ctx.globalAlpha = al * fade;
+      ctx.strokeStyle = `rgb(${col})`;
+      ctx.lineWidth = w * (0.5 + 0.5 * fade);
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, tail, head, ccw); ctx.stroke();
+    }
+    // 앞날: 반달 끝의 밝은 점
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(s.x + Math.cos(head) * s.r, s.y + Math.sin(head) * s.r, 4, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
 }
@@ -15233,10 +15355,12 @@ function castNow(skill, st) {
       // The blows share one strike's worth (and a half): more blows, not more of everything.
       const dmg = st.dmg * (lv >= 7 ? 1.3 : 1) * 1.6 / hits;
       // 이펙트=판정: a flurry whose picture stays (쇄혼비무's 1.5 s of blades) spreads its blows over it
-      const gap = Math.max(0.14, Math.min(0.4, fxLife(fxid) * 0.8 / hits));
+      const monk = meleeOwn(def, 'monk'); // (격투가: 짧게 끊어 치는 주먹, 마지막 한 방은 monkFinish)
+      const gap = monk ? MONK_FEEL.gap : Math.max(0.14, Math.min(0.4, fxLife(fxid) * 0.8 / hits));
       const sEnd = new Map(); // (each tile's picture drawn again only once the last is gone)
       for (let h = 0; h < hits; h++) {
         later(h * gap, () => {
+          if (monk) { p.lungeAt = G.t; p.lungeK = MONK_FEEL.lunge * (h === hits - 1 ? 2 : 1); p.ldx = ax; p.ldy = ay; }
           for (const [dx, dy] of dirs) {
             // Everyone pressed onto the tile takes the blow; the picture once, on the holder.
             const bs = bodiesAt(p.tx + dx, p.ty + dy);
@@ -15251,6 +15375,7 @@ function castNow(skill, st) {
           }
           // A flurry's last blow lands heavier (as 연's 쇄혼비무 ends on a big cut).
           if (h === hits - 1 && def.fx) meleeImpact(hits >= 4 ? 2 : 1);
+          if (monk && h === hits - 1) monkFinish((bodiesAt(p.tx + ax, p.ty + ay) || []).find(b => b.m && !b.ally && b.hp > 0), hits >= 4 ? 1 : 0.6);
           // The swing sweeps on: the two tiles flanking the one struck ahead (diagonally beside the
           // hero) take half the blow, so a heap pressed round the hero is cut, not one tile of it.
           for (const [fx, fy] of [[ax + ay, ay + ax], [ax - ay, ay - ax]]) {
@@ -15498,6 +15623,8 @@ function castNow(skill, st) {
       if (!best) return retry(0.2);
       const [dx, dy, hit] = best;
       if (def.hpCost) p.hp = Math.max(1, p.hp * (1 - def.hpCost));
+      if (meleeOwn(def, 'lancer')) lancerSweep(dx, dy, depth);
+      else if (meleeOwn(def, 'monk')) later(0.12, () => monkFinish(hit[0], 0.7));
       // The picture stands in the middle of the triangle.
       const mid = (depth + 1) / 2;
       const [cf, cflip] = dirFx(fxid, skill.id, dx, dy);
@@ -15611,14 +15738,22 @@ function castNow(skill, st) {
           if (def.dash) fling(e, e.tx - dy, e.ty - dx); else fling(e, lx, ly);
         });
       }
-      if (MELEE_LOOK[G.cls.id]) streak(p.x, p.y - 22, dx, dy, def.depth);
+      const lancer = meleeOwn(def, 'lancer');
+      if (lancer && !def.dash) lancerThrust(dx, dy, def.depth);
+      else if (MELEE_LOOK[G.cls.id]) streak(p.x, p.y - 22, dx, dy, def.depth);
+      if (meleeOwn(def, 'monk') && def.dash && hit.length) {
+        const last = hit.reduce((a, b) => (Math.abs(b.tx - lx) + Math.abs(b.ty - ly) > Math.abs(a.tx - lx) + Math.abs(a.ty - ly) ? b : a));
+        later(0.04 + dur * Math.min(1, Math.max(Math.abs(last.tx - lx), Math.abs(last.ty - ly)) / def.depth), () => monkFinish(last, 1));
+      }
       if (lpj && lpj.trail && !beam) {
         const row = [];
         for (let k2 = 1; k2 <= def.depth; k2++) row.push([lx + dx * k2, ly + dy * k2, 0.04 + dur * (k2 - 0.5) / (def.depth - 0.5)]);
         projTrail(def, lpj.trail, row, st.dmg, smite);
       }
       afterAt(p.x + dx * len, p.y - 10 + dy * len, dur);
-      if (def.dash && lineFoe && tdist(lineFoe, p) > 1.5) {
+      // (무사의 돌진은 줄을 꿰뚫고 지나간다: lancerCharge. 설 곳이 없으면 전처럼)
+      if (def.dash && lancer && lancerCharge(lx, ly, dx, dy, def.depth, dur)) { /* 꿰뚫음 */ }
+      else if (def.dash && lineFoe && tdist(lineFoe, p) > 1.5) {
         // (돌진 겨냥 2026-12-04: to the near side of the nearest foe in front, not through the row to its far end — the hero
         // then turned back to the crowd it had run through)
         const spot = dashLand(lineFoe);
@@ -15735,6 +15870,8 @@ function castNow(skill, st) {
       // ring of light copies out at the reach reached past it), striking while it stays.
       const life = fxAtSquare(fxid, reach * 2 + 1, 0, -24, { follow: true }, 'nv');
       if (MELEE_LOOK[G.cls.id]) shock(p.x, p.y - 4, reach + 0.5);
+      if (meleeOwn(def, 'lancer')) lancerSweep(p.fdx || p.face || 1, p.fdx ? 0 : p.fdy || 0, reach, true);
+      else if (meleeOwn(def, 'monk')) { const run = G; later(0.1, () => { if (G !== run) return; shock(p.x, p.y - 4, reach + 0.5, MONK_FEEL.ring); audio.play('ext_mk_palm', 'melee'); if (reach >= 2) hitStop(MONK_FEEL.stop, 'finisher'); }); }
       const beats = beatsUnder(life - 0.1);
       for (const [dt, k] of beats.slice(1)) later(0.1 + dt, () => { if (!G.dead) for (const e of around(p.tx, p.ty, reach)) smite(e, st.dmg * k); });
       later(0.1, () => {
@@ -16142,6 +16279,7 @@ function cheong9(st, def, smite) {
   if (!G.enemies.some(inCut)) return 0.3;
   const f = { id: def.fx, x: p.x, y: p.y - 20, t: 0, life: fxLife(def.fx), scale: 1, rot: uy ? (uy < 0 ? Math.PI / 2 : -Math.PI / 2) : 0,
     flip: ux > 0, anchor: 'bottom', alpha: 1, must: true };
+  if (meleeOwn(def, 'lancer')) lancerSweep(ux, uy, 1);
   G.fxs.push(f);
   later(0.08, () => {
     if (G !== run || G.dead) return;
@@ -16164,6 +16302,7 @@ function erode9(st, def, smite) {
   };
   if (!G.enemies.some(e => tkFoe(e) && inBand(e, TILE / 2, (D + 0.5) * TILE) !== null)) return 0.3;
   const seen = new Set(), step = def.step || 0.06;
+  if (meleeOwn(def, 'lancer')) lancerThrust(ux, uy, D);
   for (let k = 1; k <= D; k++) later((k - 1) * step, () => {
     if (G !== run) return;
     // (보이는 범위 = 맞는 범위: each stretch within the band it strikes there, a tile along and 2·side across)
@@ -17891,7 +18030,8 @@ const TIER_KINDS = {
       if (e.hp <= 0) return;
       if (i % 2 === 0 || i === n - 1) fxOn(i === n - 1 && def.fx2 ? def.fx2 : fxid, e, { scale: i === n - 1 ? 1 : 0.7 });
       smite(e, st.dmg * def.k * (i === n - 1 ? 1.6 : 1));
-      if (i === n - 1) { tkAfflict(e, def); if (def.melee) meleeImpact(2); }
+      if (i === n - 1) { tkAfflict(e, def); if (def.melee) meleeImpact(2); if (meleeOwn(def, 'monk')) monkFinish(e, 1.2); }
+      else if (def.melee && meleeOwn(def, 'monk')) { p.lungeAt = G.t; p.lungeK = MONK_FEEL.lunge; p.ldx = Math.sign(e.tx - p.tx); p.ldy = Math.sign(e.ty - p.ty); }
     });
   },
   // 낙뢰충전, 도깨비불 2성, 원혼소환: a totem where the hero stands, striking the nearest (or two) in reach.
@@ -17994,7 +18134,9 @@ const TIER_KINDS = {
     // 이제 영웅 앞에서 줄 끝까지 한 번에 뻗는 찌르기: 그림이 줄 위에 놓여 그 줄을 친다, 보이는 범위 = 맞는 범위)
     const mid = (def.depth + 1) / 2;
     fxAt(fxRect(fxid, LINE_ACROSS, def.depth, 'kn'), p.x + dx * mid * TILE, p.y - 22 + dy * mid * TILE, { rot: Math.atan2(dy, dx) + Math.PI / 2 });
-    if (MELEE_LOOK[G.cls.id]) streak(p.x, p.y - 22, dx, dy, def.depth);
+    if (meleeOwn(def, 'lancer')) lancerThrust(dx, dy, def.depth);
+    else if (meleeOwn(def, 'monk')) monkPalm(dx, dy, def.depth);
+    else if (MELEE_LOOK[G.cls.id]) streak(p.x, p.y - 22, dx, dy, def.depth);
     // the far ones first, so the near ones have room to be shoved into
     hit.sort((a, b) => Math.abs(b.tx - p.tx) + Math.abs(b.ty - p.ty) - Math.abs(a.tx - p.tx) - Math.abs(a.ty - p.ty));
     later(0.08, () => {
@@ -34510,8 +34652,11 @@ function drawHero(now, hidden, xray = false) {
     hx += p.slide.dx * 0.35 * k * k;
     hy += p.slide.dy * 0.35 * k * k;
   }
-  if (p.lungeAt !== undefined && G.t - p.lungeAt < 0.16) {
-    const k = Math.sin((G.t - p.lungeAt) / 0.16 * Math.PI);
+  const thrust = p.thrustAt === p.lungeAt, lungeD = thrust ? 0.24 : 0.16;
+  if (p.lungeAt !== undefined && G.t - p.lungeAt < lungeD) {
+    const u = (G.t - p.lungeAt) / lungeD;
+    // (무사의 찌르기: 4분의 1은 창을 당겨 몸이 뒤로, 그다음 단숨에 내질러 앞으로, 천천히 거둔다)
+    const k = thrust ? (u < 0.22 ? -0.35 * Math.sin(u / 0.22 * Math.PI / 2) : u < 0.42 ? -0.35 + 1.35 * Math.sin((u - 0.22) / 0.2 * Math.PI / 2) : (1 - (u - 0.42) / 0.58) ** 2) : Math.sin(u * Math.PI);
     const lk = p.lungeK || 1;
     hx += (p.ldx || 0) * 9 * k * lk;
     hy += (p.ldy || 0) * 6 * k * lk;
