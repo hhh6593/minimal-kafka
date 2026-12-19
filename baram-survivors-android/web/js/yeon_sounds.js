@@ -66,8 +66,8 @@ export const YEON_SOUNDS = {
  "skill_r_tudo": "SFX_Thief_6th_1",
  "skill_m_chain": "SFX_Magician_4th_02_2_1",
  "skill_m_instant": "SFX_Magician_3rd_02_1",
- "skill_m_seonsim": "fx_skill_42811",
- "skill_p_honma": "fx_skill_420101",
+ "skill_m_seonsim": "069@1.1",
+ "skill_p_honma": "079",
  "skill_p_saint": "fx_skill_heal_05",
  "skill_p_seongi": "SFX_Shaman_5th_3",
  "skill_a_cheong": "SFX_Archer_WindArrow_Base",
@@ -173,7 +173,7 @@ export const YEON_SOUNDS = {
  "skill_r_bunhon": "SFX_Thief_4th_03_2",
  "skill_r_ult": "fx_skill_210501",
  "skill_m_para": "fx_skill_320401",
- "skill_m_sun": "fx_skill_32001",
+ "skill_m_sun": "076",
  "skill_m_sammae": "fx_skill_0093",
  "skill_m_fire3": "SFX_Magician_4th_03_2",
  "skill_m_ult": "fx_skill_310501",
@@ -258,7 +258,7 @@ export const YEON_SOUNDS = {
  "skill_m_hoche": "fx_skill_42811",
  "skill_m_talm": "SFX_Common_Explosion_2",
  "skill_p_summon": "fx_skill_420601",
- "skill_p_barrier": "fx_skill_130301",
+ "skill_p_barrier": "702",
  "skill_p_quake": "fx_skill_410401",
  "skill_p_guard": "fx_skill_420701",
  "skill_p_reflect": "fx_skill_130201",
@@ -272,17 +272,17 @@ export const YEON_SOUNDS = {
  "skill_r_forget": "fx_skill_320401",
  "skill_r_gaehyeol": "fx_skill_heal_01",
  "skill_m_gongryeok": "fx_skill_430401",
- "skill_m_arm": "fx_skill_130301",
+ "skill_m_arm": "008",
  "skill_m_toema": "fx_skill_420101",
  "skill_m_poison": "fx_skill_320301",
  "skill_m_manpa": "fx_skill_21801",
- "skill_m_despair": "fx_skill_320101",
- "skill_m_chaos": "fx_skill_320401",
- "skill_p_toema": "fx_skill_420101",
+ "skill_m_despair": "071",
+ "skill_m_chaos": "020@0.9",
+ "skill_p_toema": "067",
  "skill_p_protect": "fx_skill_130301",
- "skill_p_pahon": "fx_skill_420101",
+ "skill_p_pahon": "077",
  "skill_p_sky": "fx_skill_heal_06",
- "skill_p_weaken": "fx_skill_320101",
+ "skill_p_weaken": "085",
  "skill_w_rush": "fx_skill_110201",
  "skill_w_stone": "SFX_Warrior_Impregnability",
  "skill_w_sentence": "SFX_Thief_5th_1",
@@ -326,7 +326,7 @@ export const YEON_SOUNDS = {
  "skill_p_judge": "SFX_Shaman_ThunderCloud",
  "skill_p_burst": "SFX_Common_Explosion_1",
  "skill_p_dragongod": "SFX_Shaman_4th_03",
- "skill_p_flash": "fx_skill_420101",
+ "skill_p_flash": "SFX_Shaman_5th_2_2",
  "skill_p_warmth": "fx_skill_heal_10",
  "skill_p_taiji": "SFX_Shaman_4th_03_1",
  "skill_a_shot": "ext_bow_a",
@@ -416,8 +416,8 @@ export const YEON_SOUNDS = {
  "skill_mk_origin": "fx_skill_fightspirit",
  "skill_mk_aventhit": "SFX_Fighter_6th_1",
  "skill_mk_ult": "SFX_Fighter_5th_1",
- "skill_md_sphere": "SFX_Warlock_FrenzyAbsorb@1.15",
- "skill_md_arrow": "SFX_Warlock_FrenzyRay@1.2",
+ "skill_md_sphere": "SFX_Warlock_MagicSphere",
+ "skill_md_arrow": "SFX_Warlock_MagicArrow",
  "skill_md_orbice": "SFX_Warlock_OrbIce",
  "skill_md_orblight": "SFX_Warlock_OrbLight",
  "skill_md_orbfire": "SFX_Warlock_OrbFire",
@@ -437,7 +437,7 @@ export const YEON_SOUNDS = {
  "skill_md_exfrenzy": "SFX_Warlock_ExFrenzy",
  "skill_md_bloodbat": "SFX_Warlock_BloodBat",
  "skill_md_crossfrenzy": "SFX_Warlock_FrenzyCrossBeam@1.2",
- "skill_md_stormfrenzy": "SFX_Warlock_SilenceFlame@1.1",
+ "skill_md_stormfrenzy": "SFX_Warlock_FrenzyStorm",
  "skill_md_storm": "SFX_Warlock_Storm",
  "skill_md_boundary": "SFX_Warlock_BoundaryBreak",
  "skill_md_yinyang": "SFX_Warlock_OrbYinyang",
@@ -614,7 +614,12 @@ export const YEON_SOUNDS = {
  "skill_gy_baekho": "SFX_Celestial_5th_TigerMaw_Alt@1.05",
  "skill_gy_hyeonmu": "SFX_Celestial_CompleteDefense_Hit@0.9",
  "skill_gy_yong": "SFX_Celestial_4th_DragonClaw_Alt@0.95",
- "skill_gy_gun": "SFX_Archer_ChainBlast_Shot@1.2"
+ "skill_gy_gun": "SFX_Archer_ChainBlast_Shot@1.2",
+ // 술사 셋의 손맛 (2026-12-19, caster.js): 주술사 작열은 원작 폭발음, 헬파이어엔 원작 헬파이어가 겹치고, 도사 넘치는 기원은 원작 공력주입, 마도사 광폭화는 연 광폭화
+ "cst_mage_burst": "700@1.15",
+ "cst_mage_hellfire": "073",
+ "cst_poet_shield": "080@1.1",
+ "cst_magus_frenzy": "SFX_Warlock_Frenetic@1.1"
 };
 
 // 연's music for the moments the old soundtrack has nothing for.
@@ -724,13 +729,13 @@ export const YEON_TICKS = {
  cls: {
   warrior: ["fx_skill_110101", "fx_skill_0088"],
   rogue: ["SFX_Thief_5th_3_1", "fx_skill_210101"],
-  mage: ["SFX_Magician_5th_3", "SFX_Archer_FlameArrow"],
-  poet: ["fx_skill_420101", "SFX_Shaman_4th_03_2"],
+  mage: ["SFX_Magician_5th_3", "SFX_Magician_5th_3@0.86"], // (2026-12-19: 궁사의 불화살 소리를 빼고 주술사 제 소리 두 음)
+  poet: ["701", "SFX_Shaman_4th_03_2"], // (2026-12-19: 주술사 마성제마술 소리 대신 원작 대지 공격 마법의 맑은 소리)
   // (궁사 2026-12-19: 피 터지는 소리 대신 화살이 박히는 짧고 단단한 소리, ext_arrow_hit 세 높이)
   archer: ["ext_arrow_hit", "ext_arrow_hit@1.12", "ext_arrow_hit@0.9"],
   lancer: ["SFX_Lancer_T_06", "SFX_Lancer_T_01"],
   monk: ["fx_skill_deathfist", "fx_skill_deathfist@1.14", "fx_skill_deathfist@0.9"],
-  magus: ["SFX_Warlock_Decay", "SFX_Warlock_OrbIce"],
+  magus: ["SFX_Warlock_OrbIce", "SFX_Warlock_FrenzyAbsorb@1.2"], // (2026-12-19: 도적 묵혈독과 같던 부패 소리 대신)
   // (천인 2026-12-19: 필살기 전의상실의 소리를 타격마다 쓰던 것을 염화의 터짐과 용조수의 할큄으로)
   celestial: ["SFX_Celestial_Boom@1.12", "SFX_Celestial_4th_DragonClaw_Alt"],
   // (도깨비 2026-12-19: 나무 방망이가 둔탁하게 부딪는 소리를 섞어)

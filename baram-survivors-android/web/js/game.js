@@ -32,6 +32,7 @@ import { bossLine, bossWord, killTitle, killSay } from './bosslines.js'; // 보�
 import { initRaidMech } from './raidmech.js'; // 레이드 기믹 (2026-12-05): FF식 보스 타임라인
 import { facInit, facCast, facHit } from './faction.js'; // 정사 진영 무공의 연출과 수법 (2026-12-19): 정파 정기와 천강검, 사파 혈흔과 혈폭
 import { initBossBlade } from './bossblade.js'; // 보스 무기 (2026-12-19): 상위 레이드 보스가 제 무기로 싸우는 모습
+import * as Cst from './caster.js'; // 술사 셋의 손맛 (2026-12-19): 주술사 작열, 도사 환혼, 마도사 광폭화, 시전 몸짓
 import { tgInit, tgReady, tgTiles, tgEdges, tgEdgesOf, tgOrder, tgBatch, tgFlush } from './telegraph.js'; // 보스 장판 (2026-12-06): 연 Warning 번들의 그림
 import { applySetForms, castingOf, castFrame } from './setform.js'; // 세트옷 몬스터 (2026-12-05): 스타일룸 변신 모습의 보스
 import * as Abyss from './abyss.js'; // 심연 개편 (2026-11-28): 빛 지도·봉인된 보스 방·피의 제단
@@ -8316,12 +8317,14 @@ function traitTick(dt) {
     T.lx = p.tx; T.ly = p.ty;
   }
   if (id === 'poet' && T.shield > 0 && G.t >= T.shieldUntil) T.shield = 0;
+  Cst.tick(); // (도사 환혼)
 }
 /** The trait's weight on one of the hero's own blows (hurtEnemy): 투지, 연타, 저주 각인, 뚝딱. */
-function traitHit(e) {
+function traitHit(e, dmg = 0) {
   const C = traitOf();
   if (!C) return 1;
   const T = TR(), id = G.cls.id;
+  Cst.land(e); // (술사: 큰 주술이 처음 닿는 순간의 무게)
   if (id === 'warrior') {
     if (G.t - T.at >= C.gap) { T.at = G.t; T.n = Math.min(C.max, T.n + 1); }
     return 1 + T.n * C.per;
@@ -8330,12 +8333,7 @@ function traitHit(e) {
     if (G.t - T.at >= 0.08) { T.n = G.t - T.at <= C.gap ? Math.min(C.max, T.n + 1) : 1; T.at = G.t; if (T.n === C.max && T.said !== T.at) { T.said = T.at; traitSay('연타 30', '#ffb070', 3); } }
     return 1 + T.n * C.per;
   }
-  if (id === 'mage') {
-    const m = e.trMark && e.trMark.until > G.t ? e.trMark.n : 0, k = 1 + m * C.per;
-    if (G.blowSrc) e.trMark = { n: Math.min(C.max, m + 1), until: G.t + C.dur };
-    if (m + 1 === C.max && G.blowSrc) traitSay(`저주 각인 ${C.max}겹`, '#c8a0ff', 2.5);
-    return k;
-  }
+  if (id === 'mage') return Cst.mageHit(e, dmg, C); // (저주 각인과 작열: caster.js)
   if (id === 'dokkaebi' && G.blowSrc && Math.random() < C.chance) {
     traitSay('뚝딱!', '#ffd84a', 0.35);
     return C.k;
@@ -8370,7 +8368,7 @@ function traitOverheal(over) {
   const T = TR(), p = G.player, was = T.shield;
   T.shield = Math.min(p.maxHp * C.cap, T.shield + over);
   T.shieldUntil = G.t + C.dur;
-  if (was < p.maxHp * C.cap * 0.5 && T.shield >= p.maxHp * C.cap * 0.5) traitSay('넘치는 기원', '#9ad8ff', 4);
+  if (was < p.maxHp * C.cap * 0.5 && T.shield >= p.maxHp * C.cap * 0.5) { traitSay('넘치는 기원', '#9ad8ff', 4); Cst.poetShield(); }
 }
 /** 넘치는 기원's 보호막 takes a blow first (hurtPlayer); what is left of it. */
 function traitAbsorb(taken) {
@@ -8394,8 +8392,9 @@ function traitCast(s, st) {
   if (id === 'lancer' && strikes && T.n > 0) { st.dmg *= 1 + T.n * C.per; if (T.n >= C.max) traitSay('돌파', '#ffe08a', 1.5); T.n = 0; }
   if (id === 'magus' && strikes && !(T.until > G.t)) {
     T.gauge = Math.min(1, T.gauge + C.fill);
-    if (T.gauge >= 1) { T.gauge = 0; T.until = G.t + C.dur; traitSay('광폭화!', '#ff7ad8', 1); }
+    if (T.gauge >= 1) { T.gauge = 0; T.until = G.t + C.dur; traitSay('광폭화!', '#ff7ad8', 1); Cst.frenzyOn(C.dur); }
   }
+  if (id === 'magus' && strikes) st.dmg *= Cst.frenzyK(def); // (광폭화 동안 광폭 기술)
   if (id === 'celestial') {
     if (!CL_DIVE.size) { (BRANCHES.celestial[1] || { ids: [] }).ids.forEach(x => CL_DIVE.add(x)); (BRANCHES.celestial[0] || { ids: [] }).ids.forEach(x => CL_SMITE.add(x)); }
     if (CL_DIVE.has(s.id) || movesSelf(def)) T.dive = G.t;
@@ -12906,7 +12905,7 @@ function hurtEnemy(e, dmg, push = null) {
     * (G.hunt ? Hunt.takeK(e) * (own ? Hunt.react(e) : 1) : 1) // 사냥 기믹: 그로기, 폭주, 속성 반응
     * (own ? titleDmg(e) : 1) // 칭호 (titles.js: 레이드, 쟁, 대항전, 통합 대항전의 피해)
     * (own && !e.war ? 1 + codexRunK().dmg : 1) // 요괴 도감 (codex.js: 그 지역 사냥터에서만)
-    * (own && !G.procHitting ? traitHit(e) : 1) // 직업 특성 (data.js CLASS_TRAIT: 투지·연타·저주 각인·뚝딱)
+    * (own && !G.procHitting ? traitHit(e, dmg0) : 1) // 직업 특성 (data.js CLASS_TRAIT: 투지·연타·저주 각인·뚝딱)
     * (own && G.side ? sideSkillK(G.blowSrc) : 1) // 정파는 여럿을 치는 기술, 사파는 하나를 노리는 기술
     * (own && G.lone && G.lone.boss && (e.kind === 'boss' || e.kind === 'mini') ? 1 + G.lone.boss : 1) // 낭인: 직업마다 우두머리·정예에게 (LONE.byCls)
     * (own && G.sideBoss && (e.kind === 'boss' || e.kind === 'mini') ? 1 + G.sideBoss : 1) // 진영의 직업별 우두머리 보정 (SIDE_BOSS)
@@ -13223,6 +13222,9 @@ function sparkOf(id, def) {
   // (def.spark: its own — null for none: the 마도사's 광폭 blows are pink, their own 연 hit on each; the default yellow lightning was not theirs)
   // ('none': no picture — and not the class's fallback claw mark either, which a null spark would bring in hurtEnemy)
   if (def.spark !== undefined) return def.spark || 'none';
+  // (마도사 2026-12-19: 광폭·기공 기술 대부분이 이름에 storm·ray·cross·burst 가 들어 노란 번개 불똥이었다 — 주술사·도사·천인과 같은 것.
+  //  제 분홍 광폭 기운 k_u_md_storm 으로)
+  if (def.cls === 'magus' && M.fx.k_u_md_storm) return 'k_u_md_storm';
   if (def.elem === 'thunder' || /thunder|light|judge|flash|noejeon|storm|ray|cross|brilliant|jiroe|burst|gwang/.test(id)) return 'h_hit_light';
   if (def.elem === 'fire' || /fire|flame|inferno|boom|sammae|desert|kalpa|jiok|bomb|hell|crowfire|m_ult/.test(id)) return 'h_hit_fire';
   // (주술사·도사: their own blow's small burst — 청기폭렬's blue; the 도사 자무주's own ice shards (k_p_orb, 사용자 2026-11-29
@@ -13233,7 +13235,7 @@ function sparkOf(id, def) {
   return s && MEND_FX.has(s) ? null : s;
 }
 // How large each spark is drawn (its picture's own size differs).
-const SPARK_SCALE = { k_m_cheonggi: 0.42, k_p_orb: 0.5, h_hit_attack: 0.42, h_hit_fire: 0.5, h_hit_light: 0.5, h_hit_tiger: 0.55 };
+const SPARK_SCALE = { k_u_md_storm: 0.5, k_m_cheonggi: 0.42, k_p_orb: 0.5, h_hit_attack: 0.42, h_hit_fire: 0.5, h_hit_light: 0.5, h_hit_tiger: 0.55 };
 
 /**
  * The weight of a close-in technique landing (1 a blow, 2 a heavy one, 3 a burst round the
@@ -14871,6 +14873,7 @@ function serveCast() {
   G.bigUntil = G.t + CAST_Q.windup + CAST_Q.bigHold;
   G.castNext = G.t + CAST_Q.gap; // (the small ones go on meanwhile, a gap apart)
   strikePose('magic');
+  Cst.charge(s.id, CAST_Q.windup); // (술사: 몸을 젖혀 모으고 발밑에 제 진)
   later(CAST_Q.windup, () => {
     if (G !== run) return;
     G.windup = null;
@@ -16122,6 +16125,7 @@ function castNow(skill, st) {
       if (hfx && heroHurt) addFx(hfx, 0, -26, { follow: true, self: true, scale: (hfx !== fxid && /^y_/.test(hfx) ? 0.65 : 1) * (def.shieldT && (def.promo || 0) >= 7 ? 1.5 : 1) });
       if (hfx && def.shieldT) buffLinger(hfx, def, def.shieldT);
       audio.play('skill_' + skill.id, def.kind, skill.lv);
+      if (!SH) Cst.selfCast(def, skill); // (술사: 원작 기원과 공력증강이 몸을 감싸 보이게)
       note(`${skillName(skill.id, skill.lv)}의 효과를 받습니다.`);
       used = false;
       // Not counted as a blow (used stays false), but the 기원 is still a spell said aloud: the
@@ -16164,6 +16168,7 @@ function castNow(skill, st) {
       // what it strikes, as long as it strikes (it was one flash at the start and seconds of blows unseen)
       if (def.aura) tkLoopAt(fxSquare(uf, (def.auraR || 1) * 2 + 1, 'au'), 0, -24, Math.round(st.duration / 0.5) * 0.5 + 0.2, { follow: true, alpha: settings.calmFx ? 0.4 : 0.6 });
       else { addFx(uf, 0, -26, { follow: true, self: true, flip: uflip, scale: (def.promo || 0) >= 7 ? 1.5 : 1 }); buffLinger(uf, def, st.duration); }
+      if (!SH) Cst.selfCast(def, skill); // (술사: 금강불체 같은 원작 보호 술법이 몸을 감싸 보이게)
       break;
     }
     default: {
@@ -20895,6 +20900,7 @@ function castUlt() {
   say(`${shownName}!`);
   const mode = ultMode(G.cls.id);
   audio.play('skill_' + (mode === 'boss' && def.boss ? def.boss : def.id), 'ult');
+  Cst.ult(def); // (술사: 제 진이 크게, 헬파이어엔 원작 소리)
   // The field darkens a moment under a 필살기 so its light reads (never a white sheet with 번쩍임 줄이기).
   G.darkUntil = G.t + (def.darken || 0.7);
   G.shake = 0.5;
@@ -29130,7 +29136,8 @@ function classFlourish(def, skill, st) {
     return;
   }
   // Casters show only their own spell's effect: an extra meteor or bolt dropped on every cast
-  // (the earlier flourish) made 백열주 look like a fire spell.
+  // (the earlier flourish) made 백열주 look like a fire spell. (2026-12-19: the staff's thrust and, on a big one, the class's seal underfoot — caster.js)
+  Cst.flourish(def, skill, st);
 }
 
 
@@ -37452,6 +37459,11 @@ const Hunt = initHunt({
   mmView, mmFrame, mmBackDraw, mmChrome, mmFoldTab, mmBackOf, mmShadeClosed, mmRoom, mmLayer, MM_KEY_H, boxOf,
 });
 
+// 술사 셋의 손맛 (caster.js, 2026-12-19): what it needs of the hunt's pieces.
+Cst.initCaster({
+  G: () => G, SKILLS, M: () => M, TILE, FX, settings: () => settings, audio: () => audio, quake, later, addFx, fxOn, fxOnBody, fxAt, fxAtSquare, fxSquare, tkLoopAt, tkNear, tdist,
+  nearestEnemies, hurtEnemy, strikePose, say, josa, traitSay, shock, hitStop, line: (cat, who) => Ln.line(cat, who),
+});
 // 레이드 기믹 (raidmech.js, 2026-12-05): the raid bosses' FF-style timelines — what it needs of the hunt's pieces.
 // 보스 무기 (2026-12-19, bossblade.js): 상위 레이드 보스의 칼(오타케마루의 세 명검), 휘두름의 궤적과 잔상
 const ghostPics = new Map();
