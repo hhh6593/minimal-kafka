@@ -13016,6 +13016,7 @@ function hurtEnemy(e, dmg, push = null) {
     let ny = e.y - e.m.h * e.scale - 8 - e.numN * 17;
     const nt = clearNums() ? (crit || heavy ? korNum(dmg * NUM_SCALE) : shortNum(dmg)) : hitNum(dmg), nw = nt.length * 6;
     for (let k = 0; k < 4 && nums.some(t => Math.abs(t.y - ny) < 13 && Math.abs(t.x - e.x) < (nw + t.text.length * 6) / 2); k++) ny -= 15;
+    if (G.sigFocus && !crit) show = false; // (시그니처 시전 중: 치명타만)
     if (show) G.texts.push({ x: e.x + rand(-2, 2), y: ny, text: nt, t: 0, num: true, v: dmg,
       crit, heavy, ally: !!G.allyHitting, small: clearNums() && !crit && !heavy, color: crit ? '#ff3a2a' : heavy ? '#ffb43a' : '#d8d8d8' });
   }
@@ -13077,7 +13078,7 @@ function allyStrike(e, dmg, shown) {
   e.flash = 0.12;
   e.shown = G.t;
   if (shown && tidyNums()) tidyHit(e, dmg, false, true, e.y - e.m.h * e.scale - 8);
-  else if (shown && settings.numbers && G.texts.length < 40 && G.t - (e.allyNumT || -9) > (bossMerge(e) ? 0.5 : 0.12)) {
+  else if (shown && settings.numbers && !G.sigFocus && G.texts.length < 40 && G.t - (e.allyNumT || -9) > (bossMerge(e) ? 0.5 : 0.12)) { // (시그니처 시전 중: 공대원 숫자는 쉰다)
     e.allyNumT = G.t;
     e.numN = G.t - (e.numT || -9) < 0.7 ? ((e.numN || 0) + 1) % 8 : 0;
     e.numT = G.t;
@@ -31486,6 +31487,7 @@ function thick(text, x, y, color) {
 
 function floatText(x, y, text, color, box = false) {
   if (window.__quietText) return; // test: frames of a skill without the numbers over it
+  if (G.sigFocus && !box && /^[\d.,만억]+$/.test(String(text)) && Math.random() < 0.75) return; // (시그니처 시전 중: 작은 피해 숫자 넷에 셋은 생략)
   if (G.texts.length > 50) G.texts.shift();
   G.texts.push({ x: x + rand(-4, 4), y, text: String(text), color, t: 0, box });
 }
@@ -37536,6 +37538,7 @@ const SHADOW_TINT = 'brightness(0.22) sepia(1) hue-rotate(220deg) saturate(3)';
 window.__mech = () => RaidMech.botView(); // test (raid bots): where the solver puts the hero, the mechanics now
 window.__mechDanger = (x, y) => !!(G && G.mech && RaidMech.danger(x, y)); // test: a tile under a mechanic's zone or hazard
 window.__mechStat = () => RaidMech.stat();
+window.__raidOpenX = (x, y) => War.raidOpen(x, y);
 window.__sigSwords = () => (G && G.mech ? RaidMech.swords() : null); // test: 오타케마루 세 명검의 상태
 
 // 코디 (costume.js): 연's costume items over the gear, chosen in town.
