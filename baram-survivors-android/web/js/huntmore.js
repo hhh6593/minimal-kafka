@@ -516,7 +516,7 @@ function lairSpawn(d) {
   e.noticed = true;
   H.lair = e;
   if (A.M().fx.new_raid_hydra) A.addFx('new_raid_hydra', e.x, e.y - 30, { scale: 1.6 });
-  A.herald(d.name, '비경의 주인', 'purple', { pri: 8, snd: 'boss', ms: 2400 });
+  A.herald(d.name, '비경의 주인', 'purple', { pri: 8, snd: 'boss', ms: 2400, entr: true });
   A.say(bossLine(d.name, 'come'), 'warn');
   const au = A.audio();
   if (au) au.bgm('boss');

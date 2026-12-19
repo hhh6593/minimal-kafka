@@ -254,3 +254,15 @@ sd_ougi_jung_sword_b/_f, sd_ougi_sa_sword, sd_ougi_jung_magic, sd_ougi_sa_magic,
 조각은 지옥의 뼈낫 날 하나만 연 보스 그림(yunit)에서 오려 줄이고 돌려 붙였다. 나머지는 바탕을 보스 빛깔로 구운 것이다. 손으로 그린 픽셀은 없다.
 아이콘(gicon "보스장비:<레이드>:<직업>")은 그 레이어의 서기, 걷기 칸 하나를 그대로 오려 키운 것이라 입은 모습과 같은 픽셀이다.
 스타일룸 그림도 살폈지만(GEAR_DIR/sinsu_worn/raw) 직업마다 보스와 이어지는 꼴을 고르기 어려워 이번에는 쓰지 않았다.
+
+## 글꼴 (web/fonts/, 앱에 그대로 들어간다; 인터넷에서 받지 않는다)
+
+| 파일 | 글꼴, 만든 이 | 출처 | 라이선스 | 쓰는 곳 |
+|---|---|---|---|---|
+| Galmuri7, Galmuri9, Galmuri11(-Bold).woff2 | Galmuri, Minseo Lee (quiple) | https://github.com/quiple/galmuri | SIL OFL 1.1 (OFL.md) | 본문, 메뉴, 화면 위 글자 전부 |
+| EastSeaDokdo.woff2 | East Sea Dokdo (동해 독도), YoonDesign Inc. | Google Fonts, npm @fontsource/east-sea-dokdo 5.3.1 | SIL OFL 1.1 (OFL-EastSeaDokdo.txt) | 보스 등장 이름패의 보스 이름 (레이드 등장, 사냥터 보스, 비경 주인) |
+| NanumBrushScript.woff2 | Nanum Brush Script (나눔붓), NHN Corp. / Sandoll | Google Fonts, npm @fontsource/nanum-brush-script 5.3.1 | SIL OFL 1.1 (OFL-NanumBrushScript.txt) | 격이 터질 때와 필살기를 쓸 때 영웅 머리 위 외침 |
+
+fontsource는 한 글꼴을 유니코드 구간마다 수십 개 파일로 나눠 준다. 그 woff2를 모두 읽어 ASCII, 한글 자모, 한글 음절(글꼴에 있는 것 전부)만
+한 파일로 다시 묶었다(fontTools, 글리프 모양은 그대로). 동해 독도는 KS X 1001 2,350자 남짓만 있어 그 밖의 글자는 Galmuri로 나온다.
+OFL이라 고쳐 묶은 파일도 같은 라이선스로 배포한다. 두 글꼴 모두 Reserved Font Name 지정이 없어 이름은 그대로 두었다. 묶는 스크립트는 tools/font_pack.py.

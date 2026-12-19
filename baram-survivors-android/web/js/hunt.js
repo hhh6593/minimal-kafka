@@ -1099,7 +1099,7 @@ function callBoss() {
   const au = A.audio();
   if (au) au.bgm('boss');
   // (연출 점검 2차: 보스 등장이 작은 띠 하나였다. 흔들림을 줄인 자리를 큰 알림과 소리로)
-  A.herald(G.boss.name, '붉은 칸을 피하라', 'purple', { pri: 7, snd: 'boss', shake: 0.3, ms: 2400 });
+  A.herald(G.boss.name, '붉은 칸을 피하라', 'purple', { pri: 7, snd: 'boss', shake: 0.3, ms: 2400, entr: true });
   A.say(`${bossLine(G.boss.name, 'come')} 붉은 칸을 피하세요.`, 'warn');
   A.emote(Math.random() < 0.5 ? 'ready' : 'popcorn');
 }

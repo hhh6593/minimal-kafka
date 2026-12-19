@@ -10,6 +10,8 @@
   @font-face { font-family: G11; font-weight: 700; src: url(fonts/Galmuri11-Bold.woff2) format('woff2'); }
   @font-face { font-family: G9; src: url(fonts/Galmuri9.woff2) format('woff2'); }
   @font-face { font-family: G7; src: url(fonts/Galmuri7.woff2) format('woff2'); }
+  @font-face { font-family: 'East Sea Dokdo'; src: url(fonts/EastSeaDokdo.woff2) format('woff2'); } /* 보스 등장 이름 (OFL, docs/ext_assets.md) */
+  @font-face { font-family: 'Nanum Brush Script'; src: url(fonts/NanumBrushScript.woff2) format('woff2'); } /* 격, 필살기 외침 (OFL) */
   :root {
     --panel: #2b1d12; --panel2: #3a2818; --hi: #a07a46; --mid: #5c4228; --lo: #0d0703;
     --text: #efe3c2; --dim: #b09c78; --gold: #ffe070; --red: #ff8a6a; --sky: #a8d0ff;
@@ -1214,6 +1216,10 @@
       animation: finalmin 1.1s ease-in-out infinite alternate; }
   @keyframes finalmin { from { opacity: .35; } to { opacity: 1; } }
   body.heraldbig #banner, body.heraldbig #dialog { visibility: hidden; }
+  /* 보스 등장 이름패 (2026-12-19 사용자 결정): 보스 이름만 동해 독도로 크게, 아래 줄은 Galmuri 그대로. 레이드 등장(bossin)과 사냥터 보스, 비경 주인(entr) */
+  #herald.bossin b, #herald.entr b { font-family: 'East Sea Dokdo', G11, monospace; font-weight: 400; font-size: 46px; line-height: 1; letter-spacing: 4px; -webkit-font-smoothing: antialiased; }
+  #herald.entr b { font-size: 42px; letter-spacing: 3px; }
+  @media (max-height: 420px) { #herald.bossin b, #herald.bossin.hi b { font-size: 42px; letter-spacing: 3px; } #herald.entr b { font-size: 38px; } }
 body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter .25s; }
   #banner { position: fixed; top: max(24%, 100px); left: calc((100% - var(--side)) / 2); transform: translateX(-50%); padding: 3px 14px;
       font-weight: 700; color: #ffe070; background: rgba(30, 16, 8, .9); border: 1px solid var(--frame-hi);
