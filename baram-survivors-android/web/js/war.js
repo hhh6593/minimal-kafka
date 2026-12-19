@@ -11637,6 +11637,11 @@ function drawTaskHud(G, W, ctx, cw, ch, u) {
   // (레이드 HUD 정리 2026-12-05: under the boss panel as it stands now — its cast bar comes and goes — and the banner line under it)
   const bbB = W.boss && G.bbBottom, cr = bbB ? A.boxOf(A.canvas) : null;
   const w = Math.min(cw - 16 * u, 330 * u), x = cw / 2 - w / 2, y = (bbB ? bbB - cr.top + 24 : W.boss ? Math.max(118, 0.29 * ch / d) : 44) * d, hgt = 30 * u;
+  // (레이드 가독성 2026-12-19: 키 큰 보스가 화면 위쪽에 서면 이 띠가 보스 몸을 가렸다 — 보스와 겹치는 동안은 옅게)
+  const bb = A.bossBox && A.bossBox(), s0 = bb && A.worldToScreen(bb[0], bb[2]), s1 = bb && A.worldToScreen(bb[1], bb[3]);
+  const over = !!(s0 && s1 && s0[0] < x + w && s1[0] > x && s0[1] < y + hgt && s1[1] > y);
+  ctx.save();
+  if (over) ctx.globalAlpha = 0.45;
   ctx.fillStyle = c.def.all ? 'rgba(60,40,0,0.72)' : 'rgba(20,24,40,0.72)';
   ctx.fillRect(x, y, w, hgt);
   ctx.fillStyle = left <= 2 ? '#ff6a4a' : '#ffd040';
@@ -11646,6 +11651,7 @@ function drawTaskHud(G, W, ctx, cw, ch, u) {
   hudText(`${c.def.all ? '공대' : ROLES[W.role] ? ROLES[W.role].name : ''} 임무: ${c.def.name}  ${left}초${prog ? '  ' + prog : ''}`, cw / 2, y + 12 * u, c.def.all ? '#ffe08a' : '#ffd040');
   ctx.font = `${Math.round(9 * u)}px G9`;
   hudText(c.def.how, cw / 2, y + 24 * u, '#fff');
+  ctx.restore();
   // Off screen: an arrow at the edge toward the task's mark.
   const tg = c.kind === 'hold' || c.kind === 'shield' ? W.boss : c.kind === 'focus' || c.kind === 'berserk' ? c.on
     : c.kind === 'cleanse' ? c.list.find(m => m.curseMark) : c.kind === 'totem' ? c.list.find(e => e.hp > 0) : c.kind === 'soak' ? { x: c.at[0] * TILE + TILE / 2, y: c.at[1] * TILE + TILE / 2 } : null;

@@ -34872,6 +34872,10 @@ function syncUlt() {
       const r = bbar.getBoundingClientRect(), v = Math.round(r.bottom) + 'px';
       G.bbBottom = r.bottom;
       if (shown.bbb !== v) { shown.bbb = v; document.body.style.setProperty('--bbb', v); }
+      // (레이드 가독성 2026-12-19: 키 큰 보스가 이 창 밑에 서면 창을 옅게 — 보스 몸이 비쳐 보이게)
+      const bx = raidBossBox(), s0 = bx && worldToScreen(bx[0], bx[2]), s1 = bx && worldToScreen(bx[1], bx[3]), cr = boxOf(canvas), k = cr.width / canvas.width;
+      const see = !!(s0 && s1 && cr.left + s0[0] * k < r.right && cr.left + s1[0] * k > r.left && cr.top + s0[1] * k < r.bottom && cr.top + s1[1] * k > r.top);
+      if (shown.bbSee !== see) { shown.bbSee = see; bbar.classList.toggle('see', see); }
     }
     if (shown.phMarks !== marks) { shown.phMarks = marks; bbar.classList.toggle('phased', marks); document.body.classList.toggle('bossraid', marks); }
     // 무력화 게이지 (엔드게임 3차): under the boss's life, in a raid
@@ -36404,7 +36408,7 @@ window.__social = { news: Social.socialNews, state: Social.socialState, hero: So
 // The war lives in war.js; these are the hunt's own pieces it builds on (the hero, its spells,
 // the grid, the effects, the screens). Kept together here so the two files merge apart.
 const War = initWar({
-  herald, dimFall, hitStop, huntGain: (n, why) => huntGain(n, why), G: () => G, raidDiff: () => raidDiff(), raidDiffs: () => RAID_DIFF, setG: v => { G = v; }, M: () => M, Z: () => Z, VW: () => VW, VH: () => VH, VW0: () => VW0, VH0: () => VH0, worldToScreen, settings: () => settings, saveSettings: () => saveJson('bs_settings', settings),
+  bossBox: () => raidBossBox(), herald, dimFall, hitStop, huntGain: (n, why) => huntGain(n, why), G: () => G, raidDiff: () => raidDiff(), raidDiffs: () => RAID_DIFF, setG: v => { G = v; }, M: () => M, Z: () => Z, VW: () => VW, VH: () => VH, VW0: () => VW0, VH0: () => VH0, worldToScreen, settings: () => settings, saveSettings: () => saveJson('bs_settings', settings),
   progress: () => progress, best: () => best, audio: () => audio, chosenClass: () => chosenClass, setChosenClass: c => { chosenClass = c; },
   saveProgress: () => saveJson('bs_progress', progress),
   ctx, canvas, images, pic, occ, crowd, CLASSES, SKILLS, FX, SHOT_FX, MATS, GYEOK, SPECIAL, GEAR, plainList,

@@ -188,6 +188,7 @@
   #bossbar #bb-fill { animation: bb-fillin .7s ease-out .55s both; transform-origin: left center; }
   @keyframes bb-in { from { transform: translate(-50%, -24px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
   @keyframes bb-fillin { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  #bossbar.see { opacity: 0.5; } /* (레이드: 보스 몸이 창 밑에 있을 때) */
   body.bosstop #bossbar { top: 3px; } /* (사냥터: 화면 맨 위 가운데, 사냥터 이름과 토벌도는 비켜 줌) */
   body.bosstop #map-tab { display: none; }
   #bossbar em { font-style: normal; }
