@@ -8235,6 +8235,13 @@ function stats(skill) {
   return h !== 1 && st.heal ? { ...st, heal: st.heal * h } : st; // (천성: 회복 기술)
 }
 
+/** 직업의 무게 (data.js CLASSES dmgK), Lv 15 의 dmgK0 에서 Lv 40 의 dmgK 까지 고르게. dmgK0 이 없으면 1 아래의 무게는 1 에서
+ *  내려가고(아래 might 의 설명), 1 위의 무게는 처음부터 그대로. (마도사 2026-12-19: 9차·10차 기술로 높은 레벨에서 다른 직업이
+ *  훨씬 세지는 동안 0.55 로 깎여 보스 초당 피해가 주술사의 1/4 → 처음 1, Lv 40 부터 2.3) */
+function classDmgK() {
+  const c = G.cls, ck = c.dmgK || 1, k0 = c.dmgK0 !== undefined ? c.dmgK0 : Math.max(1, ck);
+  return k0 + (ck - k0) * Math.min(1, Math.max(0, G.player.lvl - 15) / 25);
+}
 /** The hero's damage multiplier right now. */
 function might() {
   // The class's own weight (data.js), from bot clears of 왕초보. A cut (a caster whose spells
@@ -8242,9 +8249,7 @@ function might() {
   // near 8단): from the first, 천인 at half its blows fell to the first crowds about Lv 13; coming
   // in from Lv 1 it was already three quarters by the 왕초보 crowd of 200-300 (Lv 17-24, before the
   // boss), where a 천인 still on single-target 염화·삼족오 fell in three runs of five.
-  let ck = G.cls.dmgK || 1;
-  if (ck < 1) ck = 1 - (1 - ck) * Math.min(1, Math.max(0, G.player.lvl - 15) / 25);
-  let k = (G.player.gearPower || 1) * ck;
+  let k = (G.player.gearPower || 1) * classDmgK();
   if (G.buffs.g_power > G.t) k *= 1 + (G.buffs.g_powerK || 0);
   if (G.buffs.g_pierce > G.t) k *= 1 + (G.buffs.g_pierceK || 0);
   if (G.player.sts && heroStatusOn('despair')) k *= 0.8;
@@ -8270,9 +8275,7 @@ function might() {
 /** 무한장 (war.js War.scale): the hero's blows now against its plain ones (might without its buffs): its 공격 buffs, 암습의 여세,
  *  a 절망 on it. The war's measure of its blows stood above them all, so a buff there was nothing. */
 function heroBuffK() {
-  let ck = G.cls.dmgK || 1;
-  if (ck < 1) ck = 1 - (1 - ck) * Math.min(1, Math.max(0, G.player.lvl - 15) / 25);
-  return might() / Math.max(1e-6, (G.player.gearPower || 1) * ck);
+  return might() / Math.max(1e-6, (G.player.gearPower || 1) * classDmgK());
 }
 
 /** 쟁·대항전 (war.js War.scale): what lifts the hero's blows there besides its 전투력 — its 공격 buffs (heroBuffK), the worn

@@ -47,7 +47,11 @@ export const CLASSES = [
   { id: 'monk', name: '격투가', hero: '1001', hp: 210, dmgK: 2.1, mp: 70, speed: 76, armor: 3, start: 'mk_bung', ult: 'mk_ult',
     desc: '맨주먹의 근접 격수. 파고들어 두들기고, 혈을 짚어 묶고, 땅을 갈라 터뜨린다.' },
   // 바람의나라 연's 마도사 (Job_11): 단봉, figure, skills and sounds only from 연's resources.
-  { id: 'magus', name: '마도사', hero: '1003', hp: 105, dmgK: 0.55, mp: 130, speed: 68, armor: 1, start: 'md_sphere', ult: 'md_ult',
+  // (마도사 상향 2026-12-19, 사용자 "마도사 밸런스도 올려줘"): 11월 왕초보 시험으로 둔 0.55 (Lv 15~40에 1에서 깎여 내려감)가
+  // 다른 직업의 무게가 몇 번 오르고 9차·10차가 들어온 뒤에도 그대로라, 같은 장비 Lv 60에 보스 초당 피해가 주술사의 0.23,
+  // 전 직업 끝에서 둘째였다(사냥 떼도 주술사의 0.55). 기술 맞힘·시전 수는 다른 술사와 같았고 깎인 무게 하나가 까닭.
+  // 처음은 그대로 1 (dmgK0), Lv 40부터 2.3: 보스는 가운데 위(1위 아님), 떼는 주술사보다 조금 앞 (game.js classDmgK).
+  { id: 'magus', name: '마도사', hero: '1003', hp: 105, dmgK0: 1, dmgK: 2.3, mp: 130, speed: 68, armor: 1, start: 'md_sphere', ult: 'md_ult',
     desc: '금기된 마력을 다루는 원거리 술사. 기공구슬로 얼리고 태우고, 광폭기로 화면을 휩쓴다.' },
   // 바람의나라 연's 천인 (Job_8): 호리병·포, figure, skills and sounds only from 연's resources.
   { id: 'celestial', name: '천인', hero: '1003', hp: 190, dmgK: 0.52, mp: 110, speed: 72, armor: 2, start: 'cl_boom', ult: 'cl_ult',
