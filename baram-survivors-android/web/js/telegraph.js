@@ -140,30 +140,75 @@ function beamSpr(col) {
  */
 export function tgTiles(ctx, tiles, k, o = {}) {
   const kind = o.kind || 'danger', C = colK(kind, 'danger'), v = o.view, a0 = ctx.globalAlpha, al = o.alpha ?? 1;
-  // 경고 동안은 옅게 (2026-12-06 피드백: 장판이 보스 이펙트를 덮음): one faint flat fill for the whole area (a single path: as cheap
-  // as the old squares), stronger only in the last stretch as the blow comes; the fill's front is 연's wave running over the tiles in
-  // their order. The edge (tgEdges) carries the shape; the fill never hides what stands on it. (No per-tile sprite: on a phone a
-  // sprite a tile over a hundred tiles cost several times the fill.)
-  const late = Math.max(0, Math.min(1, (k - 0.72) / 0.28));
-  ctx.beginPath();
-  let n = 0;
-  for (const q of tiles) if (!v || !(q[0] < v[0] || q[0] > v[2] || q[1] < v[1] || q[1] > v[3])) { ctx.rect(q[0] * TILE, q[1] * TILE, TILE, TILE); n++; }
-  if (n) {
-    // (레이드 감사 2026-12-14: 처음 72%가 알파 0.13이라 바닥과 대비 1.0~1.16, 형태가 선 하나로만 있었다. 0.22에서 0.45까지 고르게 차오르고,
-    //  마지막 10%는 두 번 깜박여 '곧 맞는다')
-    const kk = Math.max(0, Math.min(1, k)), blink = kk > 0.9 && Math.floor((kk - 0.9) * 40) % 2 === 0 ? 0.14 : 0;
-    ctx.globalAlpha = a0 * al * (o.uniform ? 0.2 + 0.08 * kk : 0.22 + 0.23 * kk + blink);
-    ctx.fillStyle = css(late > 0 ? C.lit : C.gage);
-    ctx.fill();
+  // 경고 동안은 옅게 (2026-12-06 피드백: 장판이 보스 이펙트를 덮음): one faint flat fill for the whole area, its front 연's wave
+  // running over the tiles in their order; the edge (tgEdges) carries the shape.
+  // (레이드 가독성 2026-12-19, 사용자 "장판들로 인해 보스가 너무 안 보이고 정신사납다": 다른 게임의 장판처럼 또렷한 테두리 + 옅은 바닥.
+  //  바닥은 0.12에서 맞는 순간 0.34까지 고르게 차오르고 깜박임은 없앴다(마지막 10% 두 번 깜박임이 장판 수만큼 겹쳐 번쩍였다).
+  //  tgBatch 사이에서는 칠하지 않고 모아 두었다가 tgFlush가 같은 색끼리 한 번에 칠한다: 장판 여럿이 겹친 칸도 가장 진한 하나만큼만)
+  const kk = Math.max(0, Math.min(1, k)), late = kk > 0.72;
+  const fa = a0 * al * (o.uniform ? 0.16 + 0.06 * kk : 0.12 + 0.22 * kk);
+  if (BATCH) {
+    let g = BATCH.g.get(C);
+    if (!g) BATCH.g.set(C, (g = new Map()));
+    for (const q of tiles) if (!v || !(q[0] < v[0] || q[0] > v[2] || q[1] < v[1] || q[1] > v[3])) {
+      const key = (q[0] + 32768) * 65536 + (q[1] + 32768), cur = g.get(key), val = fa + (late ? 4 : 0); // (4 + a: 차오른 막바지 칸은 밝은 색)
+      if (cur === undefined || val > cur) g.set(key, val);
+    }
+  } else {
+    ctx.beginPath();
+    let n = 0;
+    for (const q of tiles) if (!v || !(q[0] < v[0] || q[0] > v[2] || q[1] < v[1] || q[1] > v[3])) { ctx.rect(q[0] * TILE, q[1] * TILE, TILE, TILE); n++; }
+    if (n) { ctx.globalAlpha = fa; ctx.fillStyle = css(late ? C.lit : C.gage); ctx.fill(); }
   }
-  if (k > 0 && k < 1 && !o.uniform && n) { // the fill's front: 연's wave, added
+  if (kk > 0 && kk < 1 && !o.uniform) { // the fill's front: 연's wave, added
     const W = src(waveSpr(o.accent || C.wave)), front = o.front ?? 0.14, op = ctx.globalCompositeOperation;
+    if (BATCH) { BATCH.w.push(W, a0 * al * 0.4, tiles, kk, front, v); }
+    else {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = a0 * al * 0.4;
+      waveRun(ctx, W, tiles, kk, front, v);
+      ctx.globalCompositeOperation = op;
+    }
+  }
+  ctx.globalAlpha = a0;
+}
+function waveRun(ctx, W, tiles, k, front, v) {
+  for (const q of tiles) { const d = k - (q[2] ?? 0); if (d >= 0 && d <= front && (!v || !(q[0] < v[0] || q[0] > v[2] || q[1] < v[1] || q[1] > v[3]))) ctx.drawImage(W, q[0] * TILE, q[1] * TILE, TILE, TILE); }
+}
+// 한 장면의 장판 묶음 (tgBatch → 그리기 → tgFlush): 바닥 채움은 색(경고 종류)마다 칸별로 가장 진한 값만 남겨 알파 단계별 path 하나씩,
+// 그다음 물결, 그다음 테두리 (테두리가 늘 채움 위). 겹친 장판 셋이 0.34 × 3 ≈ 0.7로 불투명해지던 것이 0.34에서 멈춘다.
+let BATCH = null;
+const AQ = 0.03; // (알파를 이만큼 단위로 묶어 path 수를 줄임)
+export function tgBatch() { BATCH = BATCH || { g: new Map(), w: [], e: [] }; }
+export function tgFlush(ctx) {
+  const B = BATCH;
+  if (!B) return;
+  BATCH = null;
+  const a0 = ctx.globalAlpha;
+  for (const [C, g] of B.g) {
+    const buckets = new Map();
+    for (const [key, val] of g) {
+      const lit = val >= 4, a = Math.min(0.34, lit ? val - 4 : val), bk = (lit ? 1000 : 0) + Math.round(a / AQ);
+      let l = buckets.get(bk);
+      if (!l) buckets.set(bk, (l = []));
+      l.push(key);
+    }
+    for (const [bk, l] of buckets) {
+      ctx.beginPath();
+      for (const key of l) { const x = Math.floor(key / 65536) - 32768, y = (key % 65536) - 32768; ctx.rect(x * TILE, y * TILE, TILE, TILE); }
+      ctx.globalAlpha = (bk % 1000) * AQ;
+      ctx.fillStyle = css(bk >= 1000 ? C.lit : C.gage);
+      ctx.fill();
+    }
+  }
+  if (B.w.length) {
+    const op = ctx.globalCompositeOperation;
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = a0 * al * 0.45;
-    for (const q of tiles) { const d = k - (q[2] ?? 0); if (d >= 0 && d <= front && (!v || !(q[0] < v[0] || q[0] > v[2] || q[1] < v[1] || q[1] > v[3]))) ctx.drawImage(W, q[0] * TILE, q[1] * TILE, TILE, TILE); }
+    for (let i = 0; i < B.w.length; i += 6) { ctx.globalAlpha = B.w[i + 1]; waveRun(ctx, B.w[i], B.w[i + 2], B.w[i + 3], B.w[i + 4], B.w[i + 5]); }
     ctx.globalCompositeOperation = op;
   }
   ctx.globalAlpha = a0;
+  for (let i = 0; i < B.e.length; i += 3) { const ga = ctx.globalAlpha; ctx.globalAlpha = B.e[i + 2]; edgesNow(ctx, B.e[i], B.e[i + 1]); ctx.globalAlpha = ga; }
 }
 /** An area's outline (segments x0,y0,x1,y1 in tiles, as raidmech edges()): 연's edge piece along each; dark: a shadow under it first. */
 const runCache = new WeakMap();
@@ -191,14 +236,18 @@ function runsOf(e) {
   return r;
 }
 export function tgEdges(ctx, e0, o = {}) {
+  if (BATCH) { BATCH.e.push(e0, o, ctx.globalAlpha); return; }
+  edgesNow(ctx, e0, o);
+}
+function edgesNow(ctx, e0, o) {
   const e = runsOf(e0);
   // 연's edge piece as a soft glow along the outline, and over it one crisp line (a single path): the edge of what is hit.
   // (dark: a dark line under it first, so it reads on a bright floor or over the bodies)
-  const kind = o.kind || 'danger', col = o.col || colK(kind, 'danger').edge, v = o.view, a0 = ctx.globalAlpha, th = o.th || 8, al = o.alpha ?? 1;
+  const kind = o.kind || 'danger', col = o.col || colK(kind, 'danger').edge, v = o.view, a0 = ctx.globalAlpha, th = (o.th || 8) * 0.75, al = o.alpha ?? 1;
   const H = src(edgeSpr(col, false, false)), V = src(edgeSpr(col, true, false));
   ctx.beginPath();
   let n = 0;
-  ctx.globalAlpha = a0 * al * 0.8;
+  ctx.globalAlpha = a0 * al * 0.55; // (가독성 2026-12-19: 빛 띠는 옅고 좁게, 선 하나가 모양을 말한다)
   for (let i = 0; i < e.length; i += 4) {
     const x0 = e[i], y0 = e[i + 1], x1 = e[i + 2], y1 = e[i + 3];
     if (v && (Math.max(x0, x1) < v[0] || Math.min(x0, x1) > v[2] + 1 || Math.max(y0, y1) < v[1] || Math.min(y0, y1) > v[3] + 1)) continue;
@@ -208,8 +257,8 @@ export function tgEdges(ctx, e0, o = {}) {
     n++;
   }
   if (n) {
-    ctx.globalAlpha = a0 * al * (o.dark ? 0.6 : 0.45); ctx.strokeStyle = 'rgb(20,4,2)'; ctx.lineWidth = 4.2; ctx.stroke(); // (밑줄: 밝은 바닥에서도)
-    ctx.globalAlpha = a0 * al; ctx.strokeStyle = css(col); ctx.lineWidth = th >= 10 ? 2.8 : 2.4; ctx.stroke();
+    ctx.globalAlpha = a0 * al * (o.dark ? 0.6 : 0.45); ctx.strokeStyle = 'rgb(20,4,2)'; ctx.lineWidth = 3.6; ctx.stroke(); // (밑줄: 밝은 바닥에서도)
+    ctx.globalAlpha = a0 * al; ctx.strokeStyle = css(col); ctx.lineWidth = th >= 7.5 ? 2.4 : 2; ctx.stroke();
   }
   ctx.globalAlpha = a0;
 }
@@ -220,8 +269,8 @@ export function tgRing(ctx, x, y, R, k, o = {}) {
   // the inside: a faint flat disc, its filled part (k) a little brighter (path fills: a sprite the ring's size was ten times dearer)
   if (o.fill !== false && !o.top) {
     ctx.beginPath(); ctx.arc(x, y, R, 0, TAU);
-    const kk = Math.max(0, Math.min(1, k)), blink = kk > 0.9 && Math.floor((kk - 0.9) * 40) % 2 === 0 ? 0.12 : 0;
-    ctx.globalAlpha = a0 * al * (0.18 + 0.1 * kk + blink); ctx.fillStyle = css(C.gage); ctx.fill();
+    const kk = Math.max(0, Math.min(1, k)); // (가독성 2026-12-19: 깜박임 없이 차오름만)
+    ctx.globalAlpha = a0 * al * (0.12 + 0.12 * kk); ctx.fillStyle = css(C.gage); ctx.fill();
     if (k > 0.02) { ctx.beginPath(); ctx.arc(x, y, R * Math.min(1, k), 0, TAU); ctx.globalAlpha = a0 * al * 0.14; ctx.fill(); }
   }
   // 연's ring (DragonPalace_circle) as the glow on a small one; a big one a soft wide line instead (its band kept a few px)

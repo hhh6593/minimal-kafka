@@ -23,7 +23,7 @@ import { hypot, clamp, rand as rnd, pick, shuffle, particle } from './util.js'; 
 // game.js: bossBrain calls tick (true while the boss is casting: no other blow), the ground and over passes draw, syncUlt the bar.
 
 import { wbTimeline, wbFx, WB_PHASES, wbActAt } from './worldboss.js';
-import { tgReady, tgTiles, tgEdges, tgRing, tgBeam, tgFlash, tgWarm } from './telegraph.js';
+import { tgReady, tgTiles, tgEdges, tgRing, tgBeam, tgFlash, tgWarm, tgBatch, tgFlush } from './telegraph.js';
 
 let A = null; // game.js internals (initRaidMech)
 const TILE = 48;
@@ -1719,8 +1719,8 @@ function drawZone(ctx, s, z, dim = false) {
   if (!TOP) tgTiles(ctx, z.tiles, k, { view: v, accent: accentOf(s) });
   tgEdges(ctx, edges(z), { view: v, dark: true, alpha: TOP ? 0.9 : 1, th: soon ? 12 : 10 });
   if (z.safe) {
-    const sa = safeArea(z), pulse = 0.85 + 0.15 * Math.sin(t * 8);
-    if (!TOP) tgTiles(ctx, sa.tiles, 1, { kind: 'gold', view: v, uniform: true, alpha: pulse });
+    const sa = safeArea(z); // (가독성 2026-12-19: 초당 1.3번 숨쉬던 금빛을 고정 — 안전한 곳은 가만히 있다)
+    if (!TOP) tgTiles(ctx, sa.tiles, 1, { kind: 'gold', view: v, uniform: true, alpha: 1 });
     tgEdges(ctx, sa.e, { kind: 'gold', view: v, dark: TOP, th: 10 });
   }
   if (z.lit) for (const [x, y] of z.lit) tgRing(ctx, x * TILE + TILE / 2, y * TILE + TILE / 2, MECH.litR * TILE + TILE / 2, 1, { kind: 'gold', fill: !TOP, top: TOP, closing: false, strong: true });
@@ -1871,7 +1871,9 @@ function drawGround(ctx) {
   const s = S();
   if (!s) return;
   const g = G(), t = g.t;
-  if (s.haz.size && tgReady()) tgTiles(ctx, hazTiles(s), 1, { view: tView(), uniform: true, alpha: 0.85 + 0.15 * Math.sin(t * 3), accent: accentOf(s) });
+  // (가독성 2026-12-19: 바닥 장판은 한 묶음으로 — 같은 색이 겹친 칸은 가장 진한 하나만큼, 테두리는 채움 위. tgFlush 아래)
+  if (tgReady()) tgBatch();
+  if (s.haz.size && tgReady()) tgTiles(ctx, hazTiles(s), 1, { view: tView(), uniform: true, alpha: 0.92 + 0.05 * Math.sin(t * 2), accent: accentOf(s) });
   else if (s.haz.size) {
     const v = A.view(), x0 = v[0] / TILE - 1, y0 = v[1] / TILE - 1, x1 = (v[0] + v[2]) / TILE + 1, y1 = (v[1] + v[3]) / TILE + 1;
     ctx.fillStyle = `rgba(${s.theme.rgb},${0.3 + 0.08 * Math.sin(t * 3)})`;
@@ -1883,7 +1885,7 @@ function drawGround(ctx) {
   let j = 0;
   for (let i = 0; i < F.length; i++) if (t - F[i].t < fl) F[j++] = F[i];
   F.length = j;
-  if (tgReady()) { const v = tView(); for (const f of s.flash) tgFlash(ctx, edges(f.z), 1 - (t - f.t) / FLASH_T, { view: v }); }
+  if (tgReady()) { const v = tView(); for (const f of s.flash) tgFlash(ctx, edges(f.z), 1 - (t - f.t) / FLASH_T, { view: v }); tgFlush(ctx); }
   else for (const f of s.flash) {
     const a = 0.45 * (1 - (t - f.t) / 0.45);
     ctx.fillStyle = `rgba(255,240,200,${a.toFixed(3)})`;
@@ -1932,12 +1934,17 @@ function drawOver(ctx) {
     ctx.restore();
   }
   // the telegraphs again over the bodies and the pictures (a zone under a big boss or a screen of spells is still seen)
+  // (가독성 2026-12-19, 사용자 "장판 때문에 보스가 안 보인다": 바닥 표식은 몸 아래(데칼). 다시 긋는 테두리도 보스의 몸 위에는 긋지 않는다 —
+  //  보스 몸 상자를 뺀 곳에만. 다른 게임의 바닥 장판이 늘 캐릭터 밑에 깔리는 것과 같다)
+  const bb = A.bossBox && A.bossBox();
+  ctx.save();
+  if (bb) { const v = A.view(); ctx.beginPath(); ctx.rect(v[0], v[1], v[2], v[3]); ctx.rect(bb[0], bb[2], bb[1] - bb[0], bb[3] - bb[2]); ctx.clip('evenodd'); }
   TOP = true;
   try {
     for (const m of s.list) m.draw(ctx);
     if (s.haz.size) { if (tgReady()) tgEdges(ctx, hazEdges(s), { view: tView(), dark: true, alpha: 0.85 }); else strokeEdges(ctx, hazEdges(s), `rgba(${s.theme.rgb},0.85)`, 2); }
     if (s.cast && s.cast.at > t && s.b.hp > 0) ringK(ctx, s.b.x, s.b.y, (s.b.foot || 0) + 0.8, 'danger', clamp((t - s.cast.t0) / Math.max(0.1, s.cast.at - s.cast.t0), 0, 1), { old: s.theme.rgb, col: rgbOf(s.theme.rgb), fill: false });
-  } finally { TOP = false; }
+  } finally { TOP = false; ctx.restore(); }
   for (const m of s.list) {
     m.over(ctx);
     if (m.clones && !m.done) for (const c of m.clones) A.drawShadow(s.b, c.x * TILE + TILE / 2, c.y * TILE + TILE - 6, 0.5 + 0.2 * Math.sin(t * 5));
@@ -1954,7 +1961,7 @@ function standMarks(ctx, s, t) {
   const g = G(), p = g.player;
   ctx.save();
   if (!g.dead && danger(p.tx, p.ty)) {
-    ctx.globalAlpha = 0.55 + 0.4 * Math.abs(Math.sin(t * 9));
+    ctx.globalAlpha = 0.7 + 0.25 * Math.abs(Math.sin(t * 4)); // (가독성 2026-12-19: 초당 3번 깜박임 → 부드러운 숨, 덜 번쩍이게)
     ctx.strokeStyle = '#ff3020'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.ellipse(p.x, p.y + 2, 22, 11, 0, 0, Math.PI * 2); ctx.stroke();
   }
@@ -1981,7 +1988,7 @@ function offScreen(ctx, s, t) {
     const a = Math.atan2(y - cy, x - cx), hx = v[2] / 2 - pad, hy = v[3] / 2 - pad;
     const k = Math.min(Math.abs(hx / (Math.cos(a) || 1e-6)), Math.abs(hy / (Math.sin(a) || 1e-6)));
     const ex = cx + Math.cos(a) * k, ey = cy + Math.sin(a) * k;
-    ctx.globalAlpha = 0.7 + 0.3 * Math.abs(Math.sin(t * 6));
+    ctx.globalAlpha = 0.8 + 0.2 * Math.abs(Math.sin(t * 3));
     ctx.fillStyle = `rgb(${col})`; ctx.strokeStyle = 'rgba(20,4,2,0.8)'; ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(ex + Math.cos(a) * 12, ey + Math.sin(a) * 12);
@@ -2006,6 +2013,18 @@ function hazEdges(s) {
   e = edges({ tiles, set: s.haz });
   hazCache.set(s.haz, e);
   return e;
+}
+/** 어둠이 몸 위를 덮는 세기 0..1 (일식, 빛 운반): game.js가 그만큼 보스를 다시 밝혀 그린다 (암흑왕 가독성 2026-12-19). */
+function darkK() {
+  const s = S();
+  if (!s) return 0;
+  const t = G().t;
+  let k = 0;
+  for (const m of s.list) {
+    for (const z of m.zones) if (z.dark && !z.fell) k = Math.max(k, 0.3 + 0.45 * clamp((t - z.made) / Math.max(0.1, z.at - z.made), 0, 1));
+    if (m.kind === 'light' && !m.done && alive(m.holder)) k = Math.max(k, 0.25 + 0.4 * clamp((t - m.t0) / Math.max(0.1, m.at - m.t0), 0, 1));
+  }
+  return k;
 }
 /** The cast bar's state for the boss bar (game.js syncUlt): name, 0..1, the shield's share left. */
 function castHud() {
@@ -2088,7 +2107,7 @@ function units(id) {
   return [...out];
 }
 
-const RM = { coverFx, hpK, units, start, on, busy, tick, drawGround, drawOver, castHud, guard, holds, danger, bestTile, botView, fxIds, bossFx, bossFxIds, stat, MECH, RAID_MECH };
+const RM = { coverFx, hpK, units, start, on, busy, tick, drawGround, drawOver, darkK, castHud, guard, holds, danger, bestTile, botView, fxIds, bossFx, bossFxIds, stat, MECH, RAID_MECH };
 export function initRaidMech(api) {
   A = api;
   return RM;

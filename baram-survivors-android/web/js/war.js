@@ -4245,7 +4245,7 @@ function shout(W, b, text) {
   const G = A.G();
   if (!onScreen(b) || G.t - (b.said || -9) < 2.5 || G.t < W.shoutT) return;
   b.said = G.t;
-  W.shoutT = G.t + 0.25;
+  W.shoutT = G.t + (W.raid ? 0.7 : 0.25); // (레이드 가독성 2026-12-19: 공대 35명의 기술 이름 상자가 보스 둘레를 덮었다 — 레이드는 0.7초에 하나)
   A.floatText(b.x, b.y - (b.cmdr ? 110 : 62), text.endsWith('!') ? text : text + '!', '#fff', true);
 }
 /** 대사 은행: two of the guild (or raid) say a word as it ends, in the chat (and over their heads). */

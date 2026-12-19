@@ -24,7 +24,7 @@ import { initHunt } from './hunt.js';
 import { SKILL_WORTH } from './worth.js'; // 기술 값 (실측: tools/skill_worth.py)
 import { bossLine, bossWord, killTitle, killSay } from './bosslines.js'; // 보스 알림 문구: 유형별 각성, 광폭, 처치 (2026-12-15)
 import { initRaidMech } from './raidmech.js'; // 레이드 기믹 (2026-12-05): FF식 보스 타임라인
-import { tgInit, tgReady, tgTiles, tgEdges, tgEdgesOf, tgOrder } from './telegraph.js'; // 보스 장판 (2026-12-06): 연 Warning 번들의 그림
+import { tgInit, tgReady, tgTiles, tgEdges, tgEdgesOf, tgOrder, tgBatch, tgFlush } from './telegraph.js'; // 보스 장판 (2026-12-06): 연 Warning 번들의 그림
 import { applySetForms, castingOf, castFrame } from './setform.js'; // 세트옷 몬스터 (2026-12-05): 스타일룸 변신 모습의 보스
 import * as Abyss from './abyss.js'; // 심연 개편 (2026-11-28): 빛 지도·봉인된 보스 방·피의 제단
 import { CITY_ROLES, CITY_GROUNDS } from './city.js';
@@ -13002,19 +13002,26 @@ function tidyNums() {
   return !!G && !G.training && !!(G.war || (G.stage && G.stage.raid));
 }
 /** A blow's number in a war or a raid (tidyNums): added into the struck one's number while it is fresh, else a new one if room. */
+// (레이드 가독성 2026-12-19: 공대 35명의 숫자가 보스 머리 위를 덮었다. 레이드에서는 한꺼번에 RAID_NUM.max개, 같은 대상에 RAID_NUM.win초를
+//  더하고, 공대원(ally) 숫자는 새로 뜨는 것을 RAID_NUM.gap초에 하나까지 — 그 사이의 것은 떠 있는 숫자에 더하거나 버린다. 치명타와 내 것은 그대로)
+const RAID_NUM = { max: 6, win: 0.7, gap: 0.22 };
 function tidyHit(e, dmg, crit, ally, y) {
   if (!settings.numbers || !(dmg > 0)) return;
-  const n = e.tidyTx;
-  if (n && n.t < 1.1 && G.t - n.born < TIDY_NUM.win) {
+  const n = e.tidyTx, raid = !!(G.war && G.war.raid);
+  if (n && n.t < 1.1 && G.t - n.born < (raid ? RAID_NUM.win : TIDY_NUM.win)) {
     n.v += dmg;
     n.text = tidyNum(n.v);
     if (crit && !n.crit) { n.crit = true; n.small = false; n.ally = false; n.color = '#ff3a2a'; }
     if (n.t > 0.12) n.t = 0.12; // (더해지는 동안 살아 있게, 다시 튀지는 않게)
     return;
   }
+  if (raid && ally && !crit) {
+    if (G.t - (G.allyNumT || -9) < RAID_NUM.gap) { if (n && n.t < 1.1) { n.v += dmg; n.text = tidyNum(n.v); } return; }
+    G.allyNumT = G.t;
+  }
   let cnt = 0, low = null;
   for (const t of G.texts) if (t.num && !t.heal && !t.mana && !t.sum && t.t < 0.9) { cnt++; if (!low || (t.v || 0) < (low.v || 0)) low = t; }
-  if (cnt >= TIDY_NUM.max) {
+  if (cnt >= (raid ? RAID_NUM.max : TIDY_NUM.max)) {
     if (!crit && low && (low.v || 0) >= dmg) return;
     if (low) { low.t = 9; G.texts.splice(G.texts.indexOf(low), 1); }
   }
@@ -32575,6 +32582,7 @@ function drawYunit(y, b, x, yy, s, alpha, row, f, mirror) {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(big, ox - fx * s, oy - fy * s, w, h);
   } else ctx.drawImage(src, sx, sy, cw * hd, ch * hd, ox - fx * s, oy - fy * s, w, h);
+  if (b === rimB) rimNote(false, im, sx, sy, cw * hd, ch * hd, X, Y, -fx * s, -fy * s, w, h, mirror ? -1 : 1, 0); // (윤곽 빛: drawBossRim)
   // The flash fades as it goes and never quite hides the monster: a blink of white, not a white shape.
   if (b.flash > 0) {
     ctx.globalAlpha *= Math.min(1, b.flash / 0.12) * hitWhite(b);
@@ -32611,6 +32619,7 @@ function drawMonster(b, x, y, s, alpha = 1) {
   const img = b.m.img, id = b.m.id, dx = b.mdx || 0, dy = b.mdy === undefined ? 1 : b.mdy;
   const turn = TOP_DOWN.has(id) ? 0 : SNAKES.has(id) ? Math.PI : null;
   if (turn === null) {
+    walkRim = b === rimB;
     drawWalker(img, x, y, b.face, b.phase, b.moving, b.flash > 0 ? Math.min(1, b.flash / 0.12) * hitWhite(b) : 0, s, alpha, b.moving ? dx : 0); // (맞은 흰빛: 다른 몹과 같은 식 — 잦아듦·보스 줄임)
     return;
   }
@@ -32680,6 +32689,7 @@ function drawWalker(img, x, y, face, phase, moving, flash, scale = 1, alpha = 1,
   ctx.globalAlpha = alpha;
   if (big) { ctx.imageSmoothingEnabled = true; ctx.drawImage(big, -w / 2, -h, w, h); } // (restored with the context: ctx.restore below)
   else ctx.drawImage(img, -w / 2, -h, w, h);
+  if (walkRim) { walkRim = false; rimNote(true, img, 0, 0, img.width, img.height, x, y - lift, -w / 2, -h, w, h, face, lean); }
   if (flash > 0) {
     ctx.globalAlpha = alpha * flash; // (flash: 흰빛의 세기 0..1, 부르는 쪽이 hitWhite로)
     ctx.drawImage(white(img), -w / 2, -h, w, h);
@@ -32810,12 +32820,103 @@ function bossRing() {
   ctx.lineWidth = 1.5;
   ctx.stroke();
 }
+/** 가독성 측정 (시험용, window.__covProbe가 켜졌을 때만: 보스 그림을 그린 직후의 화소와 그 뒤 단계마다를 견주어 무엇이 보스를 덮는지 잰다). */
+function covMark(tag, b) {
+  const P = window.__covProbe;
+  if (!P || !P.arm) return false;
+  if (tag === 'pre') {
+    if (!b || b !== liveBoss()) return false;
+    const T = ctx.getTransform(), s = b.scale || 1, w = Math.max(60, (b.m.w || 40) * s * 1.3), h = Math.max(60, (b.m.h || 40) * s * 1.25);
+    const x0 = Math.max(0, Math.floor(T.a * (b.x - w / 2) + T.e)), y0 = Math.max(0, Math.floor(T.d * (b.y - h) + T.f));
+    const x1 = Math.min(canvas.width, Math.ceil(T.a * (b.x + w / 2) + T.e)), y1 = Math.min(canvas.height, Math.ceil(T.d * (b.y + 10) + T.f));
+    if (x1 - x0 < 8 || y1 - y0 < 8) return false;
+    P.box = [x0, y0, x1 - x0, y1 - y0];
+    P.pre = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+    P.res = {};
+    return true;
+  }
+  if (!P.box) return false;
+  const d = ctx.getImageData(P.box[0], P.box[1], P.box[2], P.box[3]).data, n = d.length >> 2;
+  const df = (a, i) => Math.max(Math.abs(a[i] - d[i]), Math.abs(a[i + 1] - d[i + 1]), Math.abs(a[i + 2] - d[i + 2]));
+  if (tag === 'boss') {
+    const m = new Uint8Array(n);
+    let c = 0;
+    for (let i = 0; i < n; i++) if (df(P.pre, i * 4) > 24) { m[i] = 1; c++; }
+    P.mask = m; P.post = d; P.n = c;
+    return true;
+  }
+  let c = 0, hv = 0;
+  for (let i = 0; i < n; i++) if (P.mask[i]) { const v = df(P.post, i * 4); if (v > 40) c++; if (v > 100) hv++; }
+  P.res[tag] = P.n ? +(c / P.n).toFixed(3) : 0;
+  P.res[tag + 'H'] = P.n ? +(hv / P.n).toFixed(3) : 0;
+  if (tag === 'end') { P.out.push({ t: +G.t.toFixed(1), px: P.n, ...P.res }); P.last = [P.box, canvas.width, canvas.height]; P.arm = false; P.box = null; }
+  return true;
+}
+/** 레이드 보스의 윤곽 빛 (가독성 2026-12-19, 사용자 "보스가 너무 안 보인다, 특히 암흑왕"): 보스를 그린 그 칸의 흰 실루엣을 네 방향으로
+ *  밀고 가운데를 도려낸 테두리 한 줄을, 공대원·이펙트·어둠 위에 맨 나중에 긋는다. 칸마다 한 번 만들어 두고(rimPic) 매 프레임 그림 한 장.
+ *  가려질수록(보스 위 이펙트, 앞에 선 공대원) 또렷해지고, 어둠(일식·빛 운반) 속에서는 보스 그림 자체도 어둠 위에 다시 그린다. */
+const RIM = { base: 0.2, max: 0.72, dark: 0.92, col: 'rgb(255,238,196)' };
+const rimRec = { on: false, walker: false, src: null, sx: 0, sy: 0, sw: 1, sh: 1, X: 0, Y: 0, dx: 0, dy: 0, w: 1, h: 1, flip: 1, lean: 0 };
+let rimB = null, walkRim = false, bossFxN = 0;
+function rimNote(walker, src, sx, sy, sw, sh, X, Y, dx, dy, w, h, flip, lean) {
+  const R = rimRec;
+  R.on = true; R.walker = walker; R.src = src; R.sx = sx; R.sy = sy; R.sw = sw; R.sh = sh; R.X = X; R.Y = Y; R.dx = dx; R.dy = dy; R.w = w; R.h = h; R.flip = flip; R.lean = lean;
+}
+const rimPics = new WeakMap();
+function rimPic(src, wc, key, o) {
+  let m = rimPics.get(src);
+  if (!m) rimPics.set(src, (m = new Map()));
+  let c = m.get(key);
+  if (c) return c;
+  if (m.size > 120) m.clear();
+  c = document.createElement('canvas');
+  c.width = wc.width + 2 * o;
+  c.height = wc.height + 2 * o;
+  const g = c.getContext('2d');
+  g.drawImage(wc, 0, o); g.drawImage(wc, 2 * o, o); g.drawImage(wc, o, 0); g.drawImage(wc, o, 2 * o);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = RIM.col;
+  g.fillRect(0, 0, c.width, c.height);
+  g.globalCompositeOperation = 'destination-out';
+  g.drawImage(wc, o, o);
+  m.set(key, c);
+  return c;
+}
+function drawBossRim(a) {
+  const R = rimRec;
+  if (!R.on || !(a > 0.01) || !R.src || !R.src.width) return;
+  const k = R.w / R.sw, o = Math.max(1, Math.round(1.4 / k));
+  const wc = R.walker ? white(R.src) : whiteFrame(R.src, R.sx, R.sy, R.sw, R.sh);
+  const c = rimPic(R.src, wc, R.sx + '|' + R.sy + '|' + o, o);
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.translate(R.X, R.Y);
+  if (R.lean) ctx.transform(1, 0, -R.lean * 0.12, 1, 0, 0);
+  if (R.flip < 0) ctx.scale(-1, 1);
+  if (k < 1) ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(c, R.dx - o * k, R.dy - o * k, R.w + 2 * o * k, R.h + 2 * o * k);
+  ctx.restore();
+}
+/** 레이드 보스의 몸 상자 (world px: x0, x1, y0, y1) 또는 null: raidmech가 겹쳐 긋는 장판 테두리를 그 안에는 긋지 않는다. */
+const RB_BOX = [0, 0, 0, 0];
+function raidBossBox() {
+  const b = G && G.war && G.war.raid ? liveBoss() : null;
+  if (!b || b.wb) return null;
+  const s = b.scale || 1, hw = Math.max(16, (b.m.w || 40) * s * 0.4), h = (b.m.h || 40) * s;
+  RB_BOX[0] = b.x - hw; RB_BOX[1] = b.x + hw; RB_BOX[2] = b.y - h * 0.92; RB_BOX[3] = b.y + 2;
+  return RB_BOX;
+}
+// 다른 사람 기술 흐리게 (settings.othersDim, 기본 켬; 가독성 2026-12-19): 레이드에서 공대원 AI 기술 그림은 RAID_OTH.alpha만큼 더 옅고
+// RAID_OTH.scale만큼 작게, 한 프레임에 RAID_OTH.max개까지. 보스 몸 위의 그림은 내 것 RAID_ON_BOSS.hero, 남의 것 .other (WoW 「주문 밀도」,
+// FF14 「전투 효과: 다른 사람 간략」처럼 — 내 기술은 또렷이)
+const RAID_OTH = { alpha: 0.6, scale: 0.85, max: 22 }, RAID_ON_BOSS = { hero: 0.7, other: 0.5 };
+const othersDim = () => settings.othersDim !== false;
 /** 보스 가시성: the box (world px: x0, x1, y0, y1) of a hunt's boss's body, inside which the hero's spell pictures are drawn
  *  see-through (FX_ON_BOSS), or null (no boss, a raid — 레이드에서 내 기술 이펙트 has its own setting — or 「쟁」). */
 const FX_ON_BOSS = 0.55;
 const FX_BOX = [0, 0, 0, 0];
 function bossFxBox() {
-  const b = G.war ? null : liveBoss();
+  const b = G.war && !G.war.raid ? null : liveBoss(); // (레이드도: RAID_ON_BOSS)
   if (!b) return null;
   const s = b.scale || 1, hw = Math.max(16, (b.m.w || 40) * s * 0.4), h = (b.m.h || 40) * s;
   FX_BOX[0] = b.x - hw; FX_BOX[1] = b.x + hw; FX_BOX[2] = b.y - h * 0.95; FX_BOX[3] = b.y + 4;
@@ -33024,6 +33125,7 @@ function render(now) {
   // the old flat squares only while the art is not in.
   if (G.marks.length && tgReady()) {
     const v = [camX / TILE - 1, camY / TILE - 1, (camX + VW) / TILE + 1, (camY + VH) / TILE + 1];
+    tgBatch(); // (가독성 2026-12-19: 겹친 장판도 가장 진한 하나만큼, 테두리는 채움 위 — telegraph.js tgFlush)
     for (const mk of G.marks) {
       const k = Math.max(0, Math.min(1, (G.t - mk.made) / Math.max(0.1, mk.at - mk.made))), kind = mk.hex ? 'poison' : 'danger';
       // (fallen: gone; the boss's 연 picture is what shows on its tiles now: 장판 → 사라짐 → 타격)
@@ -33031,6 +33133,7 @@ function render(now) {
       tgTiles(ctx, mk.ordT || (mk.ordT = tgOrder(mk.tiles)), k, { kind, view: v });
       tgEdges(ctx, mk.edgeSegs || (mk.edgeSegs = tgEdgesOf(mk.tiles)), { kind, view: v, dark: true, col: mk.brand ? BRAND_COL : undefined, th: mk.at - G.t < 0.8 ? 12 : 10 });
     }
+    tgFlush(ctx);
   } else
   for (const mk of G.marks) {
     if (mk.fell) continue;
@@ -33069,7 +33172,8 @@ function render(now) {
   // A boss gathering its 광역기: the whole floor flashes red under the bodies, as 연's boss rooms do.
   if (G.blast && G.t < G.blast.at) {
     const k = Math.max(0, 1 - (G.blast.at - G.t) / (G.blast.warn || 1.6));
-    ctx.fillStyle = `rgba(210, 30, 25, ${(0.22 + 0.2 * k) * (settings.calmFx ? 0.9 : 0.85 + 0.15 * Math.sin(G.t * 7.5))})`;
+    // (가독성 2026-12-19: 바닥 전체가 초당 1.2번 붉게 맥동하던 폭을 셋에 하나로 — 깜박임은 줄이고 '곧 온다'는 차오름으로)
+    ctx.fillStyle = `rgba(210, 30, 25, ${(0.22 + 0.2 * k) * (settings.calmFx ? 0.9 : 0.9 + 0.05 * Math.sin(G.t * 7.5))})`;
     if (G.blast.safe) {
       // (레이드 광폭 광역기: the rings of shelter left clear of the red — war.js rageBlast; what is clear is what is safe)
       const R = War.RAGE.r * TILE;
@@ -33091,8 +33195,11 @@ function render(now) {
   if (G.windup) drawWindup();
   // (f.floor: a picture laid on the ground — 아공간전개's domain — drawn under the bodies, not over them)
   const rfk = G.war && G.war.raid ? RAID_FX_K[raidFxMode()] : 1; // (레이드에서 내 기술 이펙트)
+  const othDim = !!(G.war && G.war.raid) && othersDim(); // (다른 사람 기술 흐리게)
+  rimRec.on = false; rimB = G.war && G.war.raid ? liveBoss() : null; bossFxN = 0; // (윤곽 빛: drawBossRim)
   for (const f of G.fxs) if (f.floor && f.t >= 0 && !(f.heroFx && !rfk)) {
     if (f.heroFx && rfk < 1) ctx.globalAlpha = rfk;
+    else if (othDim && !f.heroFx && !f.mech && f.alpha) ctx.globalAlpha = RAID_OTH.alpha;
     // (f.follow: on the hero, under it — 9차 패시브 p9Fx)
     (fxCur = f), drawFx(f.id, f.follow ? p.x + f.x : f.x, f.follow ? p.y + f.y : f.y, f.loop ? now : f.t, f.scale, f.rot, f.anchor, f.seenLoop ? fxLife(f.id) : f.loop, f.flip, f.tint);
     ctx.globalAlpha = 1;
@@ -33180,11 +33287,13 @@ function render(now) {
     const ly = (b.lunge > 0 ? Math.sign(p.y - b.y) * 3 : 0) + (b.kdy || 0) * kk;
     // The treasure-bearer in gold, from a tinted copy made once.
     // (b.tint: 제 색을 가진 것 — 강시진의 강시는 몬스터와 구분되게 시체빛·핏빛)
+    const cvp = window.__covProbe ? covMark('pre', b) : false;
     monsterTint = b.tint ? b.tint : b.flee ? GOLD_TINT : G.stage.abyss ? (b.kind && b.kind !== 'minion' ? ABYSS_LEAD_TINT : ABYSS_TINT) : null;
     if (b.wb && War.drawWb(b, lx, ly)) { /* 「쟁」's world boss: its form's own sheet (war.js, worldboss.js) */ }
     else if (b.beast) drawBeast(b, 1, lx, ly, 0.62 * s);
     else drawMonster(b, b.x + lx, b.y + ly - (b.dropT !== undefined ? entDrop(b) : 0), s);
     monsterTint = null;
+    if (cvp) covMark('boss');
     if (!b.kind && b.shown && G.t - b.shown < 3) {
       // A struck monster shows its health over its head for a while.
       const bx = Math.round(b.x - 12), by = Math.round(b.y - b.m.h * s - 5);
@@ -33253,6 +33362,7 @@ function render(now) {
     ctx.restore();
   }
 
+  if (window.__covProbe) covMark('bodies');
   drawTargetFrame();
   drawShots();
   if (G.hunt) drawRoleTop(); // 몬스터 역할: 날아가는 것, 방패
@@ -33267,7 +33377,8 @@ function render(now) {
   // (f.mech: 레이드 기믹's pictures — the boss's blows — over every skill picture, the hero's top ones too: 레이드 가독성)
   const raidFxK = G.war && G.war.raid ? RAID_FX_K[raidFxMode()] : 1; // (레이드에서 내 기술 이펙트)
   const dimFx = clearNums();
-  const fxBox = bossFxBox();
+  const fxBox = bossFxBox(), raidOn = !!(G.war && G.war.raid);
+  let othN = 0;
   const fxSkip = G.war && !G.war.raid && !G.war.duel ? warFxSkip(p, camX, camY) : null;
   const drawOneFx = f => {
     if (f.t < 0 || f.floor) return;
@@ -33293,17 +33404,30 @@ function render(now) {
       if (f.by) ctx.globalAlpha *= DIM_FX.ally;
       else if (!f.follow && f.life > DIM_FX.after * 2 && f.t > DIM_FX.after) ctx.globalAlpha *= 1 - (1 - DIM_FX.linger) * Math.min(1, (f.t - DIM_FX.after) / 0.3);
     }
-    if (f.heroFx && raidFxK < 1) { if (!raidFxK) return; ctx.globalAlpha *= raidFxK; }
+    if (f.heroFx && raidFxK < 1) { if (!raidFxK) { ctx.globalAlpha = 1; return; } ctx.globalAlpha *= raidFxK; }
+    // (다른 사람 기술 흐리게: 공대원 AI의 그림 — f.alpha가 붙은 것 — 더 옅고 작게, 한 프레임 RAID_OTH.max개까지)
+    let sc = f.scale;
+    const oth = othDim && !f.heroFx && !f.mech && !!f.alpha;
+    if (oth) {
+      if (++othN > RAID_OTH.max) { ctx.globalAlpha = 1; return; }
+      ctx.globalAlpha *= RAID_OTH.alpha;
+      sc *= RAID_OTH.scale;
+    }
     // (보스 가시성 2026-12-15: in a hunt every blow of the hero lands on the boss and its pictures covered it whole; those
     // whose middle is on the boss's body are drawn see-through, the boss's own blows (f.mech) and the big ones as they were)
-    if (fxBox && !f.mech && !f.big && x > fxBox[0] && x < fxBox[1] && y > fxBox[2] && y < fxBox[3]) ctx.globalAlpha *= FX_ON_BOSS;
+    // (레이드도 2026-12-19: 내 것 RAID_ON_BOSS.hero, 남의 것 .other; 그 수는 윤곽 빛의 세기로)
+    if (fxBox && !f.mech && !f.big && x > fxBox[0] && x < fxBox[1] && y > fxBox[2] && y < fxBox[3]) {
+      ctx.globalAlpha *= !raidOn ? FX_ON_BOSS : f.heroFx ? RAID_ON_BOSS.hero : RAID_ON_BOSS.other;
+      bossFxN++;
+    }
     fxCur = f;
-    drawFx(f.id, x, y, f.loop ? now : f.t, f.scale, rot, f.anchor, f.seenLoop ? fxLife(f.id) : f.loop, f.flip, f.tint);
+    drawFx(f.id, x, y, f.loop ? now : f.t, sc, rot, f.anchor, f.seenLoop ? fxLife(f.id) : f.loop, f.flip, f.tint);
     ctx.globalAlpha = 1;
   };
   // (그리는 순서 — 보통 → f.top → (보스 다시) → f.mech — 를 배열 셋 만들지 않고 같은 목록을 두 번 훑어서)
   for (const f of G.fxs) if (!f.top && !f.mech) drawOneFx(f);
   for (const f of G.fxs) if (f.top && !f.mech) drawOneFx(f);
+  if (window.__covProbe) covMark('fx');
   fxCur = null;
   drawManchun(); // 만천화우의 암기비 (한 목록을 한 번에)
   drawGyeokLines(); // 격 chains' leaps
@@ -33321,11 +33445,33 @@ function render(now) {
   }
   // 레이드 기믹: an eclipse's dark, the telegraphs once more, the marks over heads, the shadow copies — over every skill
   // picture (레이드 가독성 2026-12-05: a screen of the hero's or the raiders' spells hid the boss's blows)
+  if (window.__covProbe) covMark('bossre');
   if (G.mech) RaidMech.drawOver(ctx);
+  // 암흑왕 가독성 (2026-12-19): 일식·빛 운반의 어둠은 공대와 바닥을 덮되 보스는 어둠 위에 다시 — 어디서 무엇을 하는지는 보인다
+  const darkK = G.mech && raidOn ? RaidMech.darkK() : 0, rb = darkK > 0 ? liveBoss() : null;
+  if (rb && !rb.wb) {
+    const a = Math.min(0.9, darkK * 1.25);
+    if (rb.beast && M.beast[rb.beast]) drawBeast(rb, a, 0, 0, 0.62 * rb.scale);
+    else drawMonster(rb, rb.x, rb.y, rb.scale, a);
+  }
+  if (window.__covProbe) covMark('over');
   // 보스 공격 이펙트 (2026-12-06 피드백: 장판이 이펙트를 덮음): the boss's blows (f.mech) last of all, over the telegraphs drawn
   // again above (drawOver), the bodies and every skill picture: where a blow lands its 연 picture is what is seen.
   for (const f of G.fxs) if (f.mech) drawOneFx(f);
   fxCur = null;
+  if (window.__covProbe) covMark('mech');
+  if (rimB) {
+    // 윤곽 빛: 가려질수록(보스 위 그림 수, 앞에 선 몸) 또렷이, 어둠 속에선 가장 또렷이; 0.3초에 걸쳐 바뀐다(깜박이지 않게)
+    let front = 0;
+    const bi = bodies.indexOf(rimB), bx = rimB.x, hw = Math.max(16, (rimB.m.w || 40) * (rimB.scale || 1) * 0.4);
+    if (bi >= 0) for (let i = bi + 1; i < bodies.length && front < 4; i++) { const o = bodies[i]; if (o.y - rimB.y < 70 && Math.abs(o.x - bx) < hw) front++; }
+    const want = darkK > 0 ? RIM.dark : Math.min(RIM.max, RIM.base + 0.09 * bossFxN + 0.12 * front);
+    const R = G.rimA === undefined ? want : G.rimA;
+    G.rimA = R + (want - R) * Math.min(1, (now - (G.rimAt || now)) * 6);
+    G.rimAt = now;
+    drawBossRim(G.rimA);
+    if (window.__covProbe) covMark('rim');
+  }
   if (trail) {
     for (const sh of G.shots) if (sh.mine && G.t >= (sh.trailAt || 0) && puffs.length < 8) { sh.trailAt = G.t + trail.cd; puffs.push([sh.x, sh.y]); }
     for (const [x, y] of puffs) for (const [id, sc] of trail.layers) { addFx(id, x, y, { scale: sc * trail.scale, tint: fxTintOf(trail.tint, id) }); G.fxs[G.fxs.length - 1].trailFx = true; }
@@ -33386,6 +33532,7 @@ function render(now) {
     } else thick(t.text, t.x, t.y, t.color);
   }
   ctx.globalAlpha = 1;
+  if (window.__covProbe) covMark('text');
   let titleH = 0;
   if (!G.dead) {
     const bx = Math.round(p.x - 14), by = Math.round(p.y - heroHeight() - 6);
@@ -33431,6 +33578,7 @@ function render(now) {
   }
 
   if (G.hunt) Hunt.world(ctx); // 사냥 기믹: 처형 marks, the objective
+  if (window.__covProbe) covMark('world');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (marked) drawHeroArrow(p); // (내 캐릭터 표시: the hero off the view)
   if (G.stage.abyss || G.stage.abyssLight || G.stage.night) drawAbyss((p.x - camX) * Z, (p.y - 22 - camY) * Z, camX, camY);
@@ -33466,7 +33614,7 @@ function render(now) {
   // A raid blast gathering: the screen's edge throbs red until it falls or is cut.
   if (G.blast) {
     // a slow throb (1.2 a second; it was 2.9, near the rate that troubles the eye), still with 번쩍임 줄이기
-    const k = settings.calmFx ? 0.3 : 0.27 + 0.08 * Math.sin(G.t * 7.5);
+    const k = settings.calmFx ? 0.3 : 0.28 + 0.03 * Math.sin(G.t * 7.5);
     screenEdge(0.3, '160,0,0', '200,20,10', k);
   }
   if (settings.screenFx !== false) drawHurtEdge(); // 피격 연출: the last blow's red edge, a slow red throb when low on life
@@ -33474,6 +33622,7 @@ function render(now) {
   if (p.sts && heroStatusOn('despair')) {
     screenEdge(0.25, '0,0,0', '0,0,0', 0.75);
   }
+  if (window.__covProbe) covMark('end');
   // 연속 처치: the count at the top right while a streak runs.
   const c = G.combo;
   if (c.n >= 10 && G.t - c.t < 3 && !G.over) { // (결과창 뒤로 비쳐 보였다)
@@ -34678,6 +34827,7 @@ function syncSettings() {
   }
   $('#opt-aifx').textContent = `다른 캐릭터 기술 빛 투명도: ${Math.round((1 - aiFxAlpha()) * 100)}%`;
   $('#opt-raidfx').textContent = '레이드에서 내 기술 빛: ' + RAID_FX_NAMES[raidFxMode()];
+  $('#opt-othdim').textContent = '다른 사람 기술 흐리게: ' + (othersDim() ? '켬' : '끔');
   $('#opt-overlap').textContent = `겹친 캐릭터 투명도: ${overlapAlpha() >= 1 ? '끔' : Math.round((1 - overlapAlpha()) * 100) + '%'}`;
   $('#opt-warguide').textContent = '대항전 안내: ' + (settings.warGuide !== false ? '켬' : '끔');
   $('#opt-gfx').textContent = '화질: ' + GFX_NAMES[gfxHigh() ? 'high' : 'mid'];
@@ -35051,6 +35201,12 @@ $('#opt-raidfx').onclick = () => {
   saveJson('bs_settings', settings);
   syncSettings();
   if (G) say('레이드에서 내 기술 빛: ' + RAID_FX_NAMES[settings.raidFx], 'sys');
+};
+// 다른 사람 기술 흐리게 (가독성 2026-12-19): 켬 ↔ 끔
+$('#opt-othdim').onclick = () => {
+  settings.othersDim = !othersDim();
+  saveJson('bs_settings', settings);
+  syncSettings();
 };
 // 화질 (resize): 높음 ↔ 보통, drawn so from the next frame (render: gfxAt).
 $('#opt-gfx').onclick = () => {
@@ -36074,7 +36230,7 @@ const Hunt = initHunt({
 
 // 레이드 기믹 (raidmech.js, 2026-12-05): the raid bosses' FF-style timelines — what it needs of the hunt's pieces.
 const RaidMech = initRaidMech({
-  herald, hitStop: (a, b) => hitStop(a, b),
+  herald, bossBox: () => raidBossBox(), hitStop: (a, b) => hitStop(a, b),
   G: () => G, raidDiff: () => raidDiff(), banner, say, floatText, audio: () => audio, progress: () => progress, saveProgress: () => saveJson('bs_progress', progress), FX,
   bossLine: text => bossSay('line', text),
   fxOk: id => !!(id && M.fx[id]), fxBudget, addFx, fxSquare,
