@@ -83,9 +83,9 @@ const ctx = GLR.attach(canvas);
 // ships only the pixel fonts (web/fonts): the system's sans-serif (Android: Noto Sans CJK) is offline and always there.
 // The menus and the HUD's own pages keep their pixel letters. Done on the context's font itself, so every text of the
 // field — names, numbers, shouts, war.js's — follows without each place knowing.
-// 글꼴 둘 (2026-12-19, 사용자 결정): 보스 등장 이름패는 동해 독도(index.html #herald.bossin, .entr), 격과 필살기의 외침은 나눔붓(skillCall).
-// 둘 다 web/fonts에 든 OFL 글꼴(docs/ext_assets.md), 없는 글자는 Galmuri로.
-const FONT_ENTR = '"East Sea Dokdo", G11', FONT_CALL = '"Nanum Brush Script", G11';
+// 보스 등장 이름패는 동해 독도(index.html #herald.bossin, .entr), web/fonts에 든 OFL 글꼴(docs/ext_assets.md), 없는 글자는 Galmuri로.
+// (격, 필살기 외침 나눔붓은 사용자 요청으로 되돌림 2026-12-19)
+const FONT_ENTR = '"East Sea Dokdo", G11';
 const FONT_SMOOTH = '"Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 let textSmooth = false;
 // (프레임 끊김 점검 2026-12-16: 글자 그림(textPic)마다 ctx.font를 읽고, 이름·숫자마다 같은 글꼴을 다시 대입했다 — 캔버스는 대입마다
@@ -861,8 +861,8 @@ async function boot() {
   fxWebp = new Set(M.fxWebp || []);
   tgInit(M); // 보스 장판: 연's warning art (assets/ywarn, a few KB), loaded at once
   try { if (progress.muhan) muhanBoardTick(false); } catch (e) { console.warn('muhan board', e); } // (무한장 명예 순위: lived on by the time gone)
-  // 보스 등장 이름(동해 독도)과 격, 필살기 외침(나눔붓): 처음 쓰일 때 다른 글씨로 번쩍이지 않게 미리 (기다리지는 않는다: 첫 보스 한참 전에 들어온다)
-  for (const f of [`20px ${FONT_ENTR}`, `20px ${FONT_CALL}`]) document.fonts.load(f, '가').catch(() => {});
+  // 보스 등장 이름(동해 독도): 처음 쓰일 때 다른 글씨로 번쩍이지 않게 미리 (기다리지는 않는다: 첫 보스 한참 전에 들어온다)
+  document.fonts.load(`20px ${FONT_ENTR}`, '가').catch(() => {});
   // The pixel fonts, before anything is written on the canvas with them.
   await Promise.all(['12px G11', 'bold 12px G11', '10px G9', '8px G7'].map(f => document.fonts.load(f).catch(() => {})));
   audio = new Audio(M.audio);
@@ -4070,7 +4070,7 @@ function fireGyeok(g, t) {
     G.buffs['g_' + kind + 'K'] = k;
   }
   G.gyeokShown = { name: g.name, t: G.t };
-  skillCall(g.name, '#ffd27a');
+  floatText(p.x, p.y - 78, g.name, '#ffd27a', true);
   (G.gyeokCount = G.gyeokCount || {})[g.id] = (G.gyeokCount[g.id] || 0) + 1;
   // (계열마다 제 소리: gyeok.js gyeokEl → yeon_sounds.js skill_gy_*; 없는 빌드는 예전의 치명타 소리)
   const snd = 'skill_gy_' + gyeokEl(g.id);
@@ -8108,7 +8108,6 @@ function heroPic(el, cls) {
 function shout(name, plain = false) {
   if (plain || SH) return;
   if (G.bubble && G.t - G.bubble.t < 0.8) return; // one at a time, so they can be read
-  if (G.t - (G.callAt ?? -9) < 1.2) return; // (격, 필살기 외침이 떠 있는 동안 말풍선이 그 위를 덮지 않게: skillCall)
   G.bubble = { text: `${name}!`, t: G.t };
 }
 
@@ -9114,7 +9113,7 @@ function update(dt) {
   if (G.training) trainTick();
 }
 
-const fxLive = f => f.t < f.life && !(f.on && fxDone(f)), shockLive = s => s.t < 0.3, dyingLive = d => d.t < 1.2, textLive = t => t.t < (t.call ? 1.5 : 1.1);
+const fxLive = f => f.t < f.life && !(f.on && fxDone(f)), shockLive = s => s.t < 0.3, dyingLive = d => d.t < 1.2, textLive = t => t.t < 1.1;
 
 // ---------------------------------------------------------------- monsters
 
@@ -20445,7 +20444,7 @@ function castUlt() {
   const us = ultSide(G.cls.id);
   if (us && us.hpCost) p.hp = Math.max(1, p.hp * (1 - us.hpCost));
   const shownName = (us && ultMode(G.cls.id) !== 'boss' ? us.name + ' ' : '') + ultShown(G.cls.id).name; // (정사 앞머리: 외침에만, 버튼은 짧게)
-  skillCall(`${shownName}!`, '#ffffff');
+  G.bubble = { text: `${shownName}!`, t: G.t };
   // A blade's or a bow's strike for the fighters; the 천인 (in MELEE for its leap) casts its 필살기.
   strikePose(MELEE_LOOK[G.cls.id] || WEAPON_POSE.has(G.cls.id) ? 'attack' : 'magic');
   say(`${shownName}!`);
@@ -20490,7 +20489,7 @@ function castUlt() {
     const target = seen.slice().sort((a, b) => rank(b) - rank(a))[0];
     const tech = def.boss && SKILLS[def.boss] ? def.boss : null;
     const tfx = tech && M.fx['k_' + tech] ? 'k_' + tech : def.hit && M.fx[def.hit] ? def.hit : def.fx;
-    skillCall(`${tech ? SKILLS[tech].name : def.name}!`, '#ffffff');
+    G.bubble = { text: `${tech ? SKILLS[tech].name : def.name}!`, t: G.t };
     if (target) {
       if (MELEE.has(G.cls.id)) {
         const spot = leapSpot(target);
@@ -31033,31 +31032,6 @@ function thick(text, x, y, color) {
   ctx.fillText(text, x, y);
 }
 
-/**
- * 격, 필살기 외침 (2026-12-19, 사용자 "격 외침 나눔붓"): 영웅 머리 위에 붓글씨로 크게. 예전엔 격은 작은 보라 상자 글씨(10px),
- * 필살기는 말풍선이라 싸움 중엔 읽히지 않았다. 숫자와 같은 G.texts 줄에서 그리며(call), 그림은 textPic으로 한 번 칠해 둔다.
- */
-const CALL_PX = 30;
-function skillCall(text, color) {
-  if (window.__quietText || !G.player) return;
-  for (const t of G.texts) if (t.call && t.t < 1.1) t.t = 1.1; // (새 외침이 오면 앞의 것은 바로 사라지는 쪽으로)
-  if (G.bubble && G.bubble.text.endsWith('!')) G.bubble = null; // (기술 외침 말풍선은 걷고)
-  G.callAt = G.t;
-  if (G.texts.length > 50) G.texts.shift();
-  G.texts.push({ x: 0, y: -heroHeight() - 44, text: String(text), color, t: 0, call: true }); // (y: 영웅 발에서 잰 높이, 뛰어들어도 머리 위를 따라간다)
-}
-function paintCall(g, x0, y0, text, color) {
-  g.lineJoin = 'round';
-  g.strokeStyle = g.fillStyle = '#1a0c04';
-  g.lineWidth = 5;
-  g.strokeText(text, x0 + 1, y0 + 2);
-  g.strokeText(text, x0, y0);
-  g.lineWidth = 2;
-  g.strokeStyle = '#7a2a08';
-  g.strokeText(text, x0, y0);
-  g.fillStyle = color;
-  g.fillText(text, x0, y0);
-}
 function floatText(x, y, text, color, box = false) {
   if (window.__quietText) return; // test: frames of a skill without the numbers over it
   if (G.texts.length > 50) G.texts.shift();
@@ -34113,9 +34087,7 @@ function render(now) {
   ctx.font = '8px G7';
   ctx.textAlign = 'center';
   ctx.font = '10px G9';
-  let call = null; // (외침은 숫자 위에: 줄을 다 그린 뒤)
   for (const t of G.texts) {
-    if (t.call) { call = t; continue; }
     ctx.globalAlpha = t.t < 0.7 ? 1 : 1 - (t.t - 0.7) / 0.4;
     // No number over the top bar (the ground's name, the boss's life): one up there is not drawn.
     if (t.num && t.y < camY + 56) continue;
@@ -34166,16 +34138,6 @@ function render(now) {
       // 대항전: heals in green, in 연's digits.
       drawDigits(t.text.replace('+', ''), Math.round(t.x), Math.round(t.y), t.color, 0.5);
     } else thick(t.text, t.x, t.y, t.color);
-  }
-  if (call) {
-    // 외침 (skillCall): 붓글씨가 크게 찍히고 곧 제 크기로, 끝에 옅어진다
-    const t = call, k = t.t < 0.12 ? 1.45 - t.t * 3.75 : 1, x = Math.round(p.x), y = Math.round(p.y + t.y);
-    ctx.globalAlpha = t.t < 1.1 ? 1 : Math.max(0, 1 - (t.t - 1.1) / 0.4);
-    ctx.font = `${CALL_PX}px ${FONT_CALL}`;
-    const e = textPic('c', t.text, t.color, paintCall, 6, 6, 6, 7);
-    if (e) ctx.drawImage(e.c, x - e.ox * k, y - e.oy * k, e.w * k, e.h * k);
-    else paintCall(ctx, x, y, t.text, t.color);
-    ctx.font = '10px G9';
   }
   ctx.globalAlpha = 1;
   if (window.__covProbe) covMark('text');

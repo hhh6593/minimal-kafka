@@ -261,7 +261,6 @@ sd_ougi_jung_sword_b/_f, sd_ougi_sa_sword, sd_ougi_jung_magic, sd_ougi_sa_magic,
 |---|---|---|---|---|
 | Galmuri7, Galmuri9, Galmuri11(-Bold).woff2 | Galmuri, Minseo Lee (quiple) | https://github.com/quiple/galmuri | SIL OFL 1.1 (OFL.md) | 본문, 메뉴, 화면 위 글자 전부 |
 | EastSeaDokdo.woff2 | East Sea Dokdo (동해 독도), YoonDesign Inc. | Google Fonts, npm @fontsource/east-sea-dokdo 5.3.1 | SIL OFL 1.1 (OFL-EastSeaDokdo.txt) | 보스 등장 이름패의 보스 이름 (레이드 등장, 사냥터 보스, 비경 주인) |
-| NanumBrushScript.woff2 | Nanum Brush Script (나눔붓), NHN Corp. / Sandoll | Google Fonts, npm @fontsource/nanum-brush-script 5.3.1 | SIL OFL 1.1 (OFL-NanumBrushScript.txt) | 격이 터질 때와 필살기를 쓸 때 영웅 머리 위 외침 |
 
 fontsource는 한 글꼴을 유니코드 구간마다 수십 개 파일로 나눠 준다. 그 woff2를 모두 읽어 ASCII, 한글 자모, 한글 음절(글꼴에 있는 것 전부)만
 한 파일로 다시 묶었다(fontTools, 글리프 모양은 그대로). 동해 독도는 KS X 1001 2,350자 남짓만 있어 그 밖의 글자는 Galmuri로 나온다.
