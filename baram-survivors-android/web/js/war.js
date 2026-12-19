@@ -1,4 +1,4 @@
-import { hypot, clamp, rand as rnd, pick, shuffle, shuffled, compact, dayKey, meName, particle } from './util.js'; // 공통 도구 (util.js): 거리는 Math.hypot보다 빠름
+import { hypot, clamp, rand as rnd, pick, shuffle, shuffled, compact, dayKey, meName, particle, hash31, mmss as clock } from './util.js'; // 공통 도구 (util.js): 거리는 Math.hypot보다 빠름
 import { POSE_ANIM } from './pose.js';
 import { bossLine, killTitle } from './bosslines.js'; // 보스 알림 문구: 유형별 (2026-12-15)
 import { DUEL_BUILD, duelBuildOf } from './muhanrank.js'; // 대회 1:1의 세팅
@@ -11844,9 +11844,18 @@ function clockWords(t) {
   const m = Math.floor(t / 60), s = Math.round(t % 60);
   return m ? `${m}분${s ? ` ${s}초` : ''}` : `${s}초`;
 }
-function clock(t) {
-  t = Math.max(0, Math.floor(t));
-  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+/** 위 가운데 시계 상자 (대항전, 쟁, 장안성이 같이 씀): left 남은 초(정수) 또는 글, face 안쪽 바탕. */
+function timerBox(ctx, bx, by0, boxW, boxH, u, cw, left, face = '#f4ead2') {
+  ctx.fillStyle = '#e8dcc0';
+  ctx.fillRect(bx, by0 - 2 * u, boxW, boxH);
+  ctx.fillStyle = '#3a2a18';
+  ctx.fillRect(bx + u, by0 - u, boxW - 2 * u, boxH - 2 * u);
+  ctx.fillStyle = face;
+  ctx.fillRect(bx + 2 * u, by0, boxW - 4 * u, boxH - 4 * u);
+  ctx.font = `bold ${Math.round(12 * u)}px G11`;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#2a1a0a';
+  ctx.fillText(typeof left === 'number' ? `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}` : left, cw / 2, by0 + 11 * u);
 }
 
 // ---------------------------------------------------------------- 「쟁」: three guilds and a world boss
@@ -13129,16 +13138,7 @@ function jaengHud(G, W, ctx, cw, ch, u, d) {
   hudText(tag(0), xL + 2 * u, by0 + 14 * u, teamCol('name', 0));
   hudText(tag(1), xR + 2 * u, by0 + 14 * u, teamCol('name', 1));
   hudText(tag(2), xR + half + 5 * u, by0 + 14 * u, teamCol('name', 2));
-  ctx.fillStyle = '#e8dcc0';
-  ctx.fillRect(bx, by0 - 2 * u, boxW, boxH);
-  ctx.fillStyle = '#3a2a18';
-  ctx.fillRect(bx + u, by0 - u, boxW - 2 * u, boxH - 2 * u);
-  ctx.fillStyle = '#f4ead2';
-  ctx.fillRect(bx + 2 * u, by0, boxW - 4 * u, boxH - 4 * u);
-  ctx.font = `bold ${Math.round(12 * u)}px G11`;
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#2a1a0a';
-  ctx.fillText(`${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`, cw / 2, by0 + 11 * u);
+  timerBox(ctx, bx, by0, boxW, boxH, u, cw, left);
   const ph = { gather: '집결', seal: `봉인전 (각성까지 ${Math.max(0, Math.ceil(JAENG.bossAt - W.t))}초)`, boss: '보스전', rage: '광폭화' }[W.jphase] || '';
   const seals = W.seals.map(s => (s.owner >= 0 ? ['●', '◆', '▲'][s.owner] : '◌') + s.name).join(' ');
   ctx.font = `${Math.round(10 * u)}px G9`;
@@ -14827,16 +14827,7 @@ function grandHud(G, W, ctx, cw, ch, u, d) {
     const mark = (J.throne.owner === t ? '♛' : '') + (J.mark === t ? '✦' : '') + (J.union.includes(t) ? '⚑' : '');
     hudText(`${mark}${W.teams[t].name} ${Math.round(W.score[t])}`, x + 2 * u, by0 + 14 * u, teamCol('name', t));
   });
-  ctx.fillStyle = '#e8dcc0';
-  ctx.fillRect(bx, by0 - 2 * u, boxW, boxH);
-  ctx.fillStyle = '#3a2a18';
-  ctx.fillRect(bx + u, by0 - u, boxW - 2 * u, boxH - 2 * u);
-  ctx.fillStyle = W.left <= 60 ? '#ffe0c0' : '#f4ead2';
-  ctx.fillRect(bx + 2 * u, by0, boxW - 4 * u, boxH - 4 * u);
-  ctx.font = `bold ${Math.round(12 * u)}px G11`;
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#2a1a0a';
-  ctx.fillText(W.left <= 0 && W.overtime > 0 ? '연장' : `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`, cw / 2, by0 + 11 * u);
+  timerBox(ctx, bx, by0, boxW, boxH, u, cw, W.left <= 0 && W.overtime > 0 ? '연장' : left, W.left <= 60 ? '#ffe0c0' : '#f4ead2');
   grandPanel(G, W);
 }
 function jgPanelDirty(W) { W.panelT = -9; W.actKey = ''; }
@@ -16198,18 +16189,7 @@ function hud() {
     ctx.textAlign = t === 0 ? 'left' : 'right';
     hudText(prog[t].text, t === 0 ? x + 2 * u : x + barW - 2 * u, by0 + (prog[t].plain ? 10 : 14) * u, prog[t].plain ? '#ffd27a' : t === 0 ? '#bfe0ff' : '#ffc0b0');
   }
-  if (!W.jaeng && !W.grand) {
-  ctx.fillStyle = '#e8dcc0';
-  ctx.fillRect(bx, by0 - 2 * u, boxW, boxH);
-  ctx.fillStyle = '#3a2a18';
-  ctx.fillRect(bx + u, by0 - u, boxW - 2 * u, boxH - 2 * u);
-  ctx.fillStyle = '#f4ead2';
-  ctx.fillRect(bx + 2 * u, by0, boxW - 4 * u, boxH - 4 * u);
-  ctx.font = `bold ${Math.round(12 * u)}px G11`;
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#2a1a0a';
-  ctx.fillText(`${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`, cw / 2, by0 + 11 * u);
-  }
+  if (!W.jaeng && !W.grand) timerBox(ctx, bx, by0, boxW, boxH, u, cw, left);
   // The mode's own line.
   let line = W.jaeng || W.grand ? '' : W.L ? W.def.title : `${W.def.name}, ${W.def.title}`;
   if (W.raid) {
@@ -17040,7 +17020,6 @@ const MUHAN_ZONE = { archer: 'a_firewall', poet: 'p_jiroe', magus: 'md_spirit' }
 const SPAR_RK = [0.12, 5];
 const DUEL_SK = { n: 7, gcd: 0.8, cd: 0.9, k: 0.25, tier: true, side: true, on: true };
 if (typeof window !== 'undefined') window.__DUEL_SK = DUEL_SK; // (test)
-const hashStr = s => { let h = 7; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) >>> 0; return h; };
 const DUEL = { plain: ['vulture', 'survivor', 'hitrun', 'avenger'], melee: ['warrior', 'monk', 'lancer', 'rogue', 'dokkaebi', 'reaper'] };
 const MUHAN_STYLE_ROLE = { tank: 'tank', snipe: 'dps', zoner: 'dps', dot: 'dps', ambush: 'dps', berserk: 'dps', hitrun: 'dps', vulture: 'dps', survivor: 'dps', avenger: 'dps' };
 // The watchers' places: along the room's walls, the north door's way kept clear.
@@ -17320,7 +17299,7 @@ function muhanFighter(W, team, sq, at) {
     const TT = AI_TIERS[tierByCp(W.heroCp * ratio)];
     if (DUEL_SK.tier) f.promo = Math.max(f.promo || 0, TT.promo[1]); if (DUEL_SK.tier) { f.skl = Math.max(f.skl || 1, TT.sl[1]); f.lv = Math.max(f.lv || 1, TT.lv[1]); }
     f.skills = aiKit(f.cls, f.promo, f.lv, f.skl, DUEL_SK.n);
-    f.sideWant = DUEL_SK.side && (f.promo || 0) >= 4 ? (hashStr(String(P ? P.id : f.name)) % 2 ? 'sa' : 'jung') : '';
+    f.sideWant = DUEL_SK.side && (f.promo || 0) >= 4 ? (hash31(String(P ? P.id : f.name)) % 2 ? 'sa' : 'jung') : '';
     f.sideK = undefined;
     f.gcd = Math.min(f.gcd || DUEL_SK.gcd, DUEL_SK.gcd); f.cdK = DUEL_SK.cd; f.skK = DUEL_SK.k;
     }
