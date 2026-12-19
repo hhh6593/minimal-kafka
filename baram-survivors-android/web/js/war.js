@@ -17072,8 +17072,30 @@ const ARENAS = {
   muhan_mid: { map: 'muhan_mid', name: '중앙무한장', out: MUHAN.out, enter: MUHAN.enter, mid: MUHAN.mid, seats: MUHAN_SEATS, inAt: MUHAN_IN, heroAt: [7, 11], foeAt: [13, 11] },
   bimu: { map: 'bimu', name: '비무대', ref: [6, 3], out: [6, 2], enter: [4, 6], mid: [6, 6], seats: BIMU_SEATS, inAt: [[6, 6]], heroAt: [4, 6], foeAt: [8, 6], noDoor: true },
   dojo: { map: 'dojo', name: '문파 도장', ref: [16, 8], out: [16, 7], enter: [13, 12], mid: [16, 12], seats: DOJO_SEATS, inAt: [[16, 12]], heroAt: [13, 12], foeAt: [19, 12], noDoor: true },
-  court: { map: 'court', name: '대연무장', ref: [14, 7], out: [14, 6], enter: [11, 11], mid: [14, 11], seats: COURT_SEATS, inAt: [[14, 11]], heroAt: [11, 11], foeAt: [17, 11], noDoor: true },
+  court: { map: 'court', name: '대연무장', ref: [14, 7], out: [14, 6], enter: [11, 11], mid: [14, 11], seats: COURT_SEATS, inAt: [[14, 11]], heroAt: [11, 11], foeAt: [17, 11], noDoor: true, ring: [6, 8, 22, 15] },
 };
+// 1:1의 링 (2026-12-19 사용자 "1대1 전투시 관중석까지 나가지는 버그"): 대연무장의 걷기 격자는 남쪽 돌길(13~16열, 16~19행)까지 열려 있었고
+// 그 길은 관중 자리(COURT_SEATS)였다. 상대 AI는 그 길로 물러나 싸우고 영웅도 따라 들어가 관중 사이에서 1:1을 했다.
+// 결투장(ARENAS.ring, 없으면 걷기 격자 그대로)의 밖은 1:1 동안 격자에서 닫는다. 걸음, 돌진·도약(War.clear), 순간이동(War.pass),
+// AI의 길찾기(flowTo)와 자리 찾기(snap), 영웅의 벽(heroWall)이 모두 이 한 격자를 본다. duelRingFix: 그래도 링 밖에 선 몸은 링 안으로.
+function duelRing(W) {
+  const R = W.duel && MA.ring, m = W.map;
+  if (!R) return;
+  for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) if (x < R[0] || y < R[1] || x > R[2] || y > R[3]) m.walk[y * m.cols + x] = 0;
+}
+/** 1:1: a fighter found off the ring's grid (a carry no check saw) is set back on the nearest tile of it. */
+function duelRingFix(W) {
+  const m = W.map, G = A.G(), p = G.player;
+  for (const b of W.bodies) {
+    if (b.dead || b.team !== 1 || m.walk[b.ty * m.cols + b.tx]) continue;
+    const [x, y] = snap(W, b.tx, b.ty);
+    A.leave(b); A.place(b, x, y); moved(b, 'place'); W.ringFix = (W.ringFix || 0) + 1;
+  }
+  if (p && !G.dead && !p.stepping) {
+    const tx = Math.floor(p.x / TILE), ty = Math.floor((p.y - TILE / 2 + 6) / TILE);
+    if (!m.walk[ty * m.cols + tx]) { const [x, y] = snap(W, tx, ty); p.x = (x + 0.5) * TILE; p.y = (y + 1) * TILE - 6; p.tx = x; p.ty = y; W.ringFix = (W.ringFix || 0) + 1; }
+  }
+}
 let MA = ARENAS.muhan_mid; // (the room now: startMuhan)
 const MUHAN_CHEER = {
   idle: ['누가 이기나 보자', '오 잘 싸운다', '한 방 더!', '와 저걸 피하네', '나도 한판 할까', '구경 왔어요', '저 사람 세다', '오늘 무한장 사람 많네', '명예 등급 올려야 하는데', '저 칭호 멋있다'],
@@ -17155,6 +17177,7 @@ function muhanSetup() {
     mhWatch: [], mhPend: [], heroDot: null, mhEvt: null, mhGrudge: {}, duel: duel ? { ...duel, res: null } : null,
     mhStat: { styles: {}, act: {}, scenes: {}, hide: 0, burst: 0, burstHero: 0, dot: 0, dotHero: 0, dotTicks: 0, kite: 0, left: 0, came: 0, watchIn: 0, watchOut: 0, koBy: {}, heroKoBy: {} },
   });
+  duelRing(W);
   G.bossDue = false;
   G.hunt = null;
   G.manual = true; // (game.js: every spell by hand)
@@ -17788,6 +17811,7 @@ function updateMuhan(dt) {
     if (b) { b.mhLeave = true; b.target = null; b.hidden = 0; shout(W, b, pick(['오늘은 여기까지', '다음에 또 보자', '잠깐 쉬고 올게', '물약 사러 간다'])); }
   }
   muhanWatchTick(W, dt);
+  if (W.duel) duelRingFix(W);
   if (W.duel && A.mhsDuel.tick(W, G, muhanJoin)) return muhanOut(W, 'duel');
   if (G.t >= W.mhSceneT) { W.mhSceneT = G.t + 1; muhanRoomScenes(W); }
   if (!G.dead) h.aliveT = (h.aliveT || 0) + dt;
