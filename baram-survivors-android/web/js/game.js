@@ -15409,7 +15409,7 @@ function castNow(skill, st) {
       focusNote('spell', targets[0]);
       // 이펙트=판정: one foe struck, its picture about a body across (not four tiles round it), the blow
       // spread over the picture's life when it stays (half at once, the rest in beats)
-      const spic = fxFitFall(fxid, ONE_TILES, 'sp');
+      const spic = fxFitFall(fxid, BLOW_TILES, 'sp');
       const land = e => {
           if (e.hp <= 0) return;
           // (fxTurn: a picture that points the way it flew — 1320's, drawn pointing left — turned to the side the foe stands)
@@ -15417,7 +15417,8 @@ function castNow(skill, st) {
           // (hitAt: where in its picture the blow falls, for one cut short of its empty end)
           for (const [dt, k] of beatsUnder(life * (1 - at))) later(life * at + dt, () => {
             if (e.hp <= 0) return;
-            const dealt = smite(e, (st.dmg + (def.scaleHp ? p.maxHp * def.scaleHp : 0)) * k);
+            const bd = (st.dmg + (def.scaleHp ? p.maxHp * def.scaleHp : 0)) * k, dealt = smite(e, bd * BLOW_MAIN);
+            blowSplash(e, bd, smite); // (기술 크기: 그림이 덮는 이웃 칸도)
             if (dt) return;
             hitOn(e);
             if (def.slow) e.slow = def.slow;
@@ -15469,8 +15470,8 @@ function castNow(skill, st) {
             any = true;
             // (이펙트=판정: a picture on every one struck — a burning row's sixth had none, past addFx's four of one
             // picture — a body across, its blow spread over it while it stays)
-            const life = fxOnArea(fxFitFall(fxid, ONE_TILES, 's4'), b, { must: true }), bx = b.tx, by = b.ty;
-            for (const [dt, k] of beatsUnder(life - 0.1)) later(dt, () => { for (const o of bodiesAt(bx, by) || []) if (o.m && !o.ally && o.hp > 0) smite(o, st.dmg * k); });
+            const life = fxOnArea(fxFitFall(fxid, BLOW_TILES, 's4'), b, { must: true }), bx = b.tx, by = b.ty;
+            for (const [dt, k] of beatsUnder(life - 0.1)) later(dt, () => { for (const o of bodiesAt(bx, by) || []) if (o.m && !o.ally && o.hp > 0) smite(o, st.dmg * k * BLOW_MAIN); blowSplash({ tx: bx, ty: by }, st.dmg * k, smite); });
             if (!def.pierce) break; // 삼매진화 burns the whole row
           }
         }
@@ -15500,10 +15501,12 @@ function castNow(skill, st) {
         // (fitTiles: 가운데 그림을 그만큼만 — 묵마십자수리검의 연기가 십자 다섯 칸 네모를 다 덮어 수리검 별빛과 몬스터를 가렸다, 2026-12-18.
         //  십자의 네 끝에는 armFx: 맞는 칸이 십자로 보이게)
         const fitN = def.fitTiles || sr * 2 + 1;
-        const life = sr && def.shape !== 'plus' ? fxAtSquare(sf, fitN, tx * TILE + TILE / 2, ty * TILE + TILE - 30, so, 'st') : fxOnArea(sr ? fxFit(sf, fitN, 'st') : fxFitFall(sf, ONE_TILES, 'st'), e, { ...so, tile: !!sr }), at = def.hitAt || 0.3;
+        const life = sr && def.shape !== 'plus' ? fxAtSquare(sf, fitN, tx * TILE + TILE / 2, ty * TILE + TILE - 30, so, 'st') : fxOnArea(sr ? fxFit(sf, fitN, 'st') : fxFitFall(sf, BLOW_TILES, 'st'), e, { ...so, tile: !!sr }), at = def.hitAt || 0.3;
         if (def.armFx && def.shape === 'plus' && M.fx[def.armFx]) for (const [ax, ay] of DIRS) fxAt(fxTiles(def.armFx, 1.1, 'arm'), (tx + ax * sr) * TILE + TILE / 2, (ty + ay * sr) * TILE + TILE - 30, { delay: i * 0.12 + fl + life * at * 0.6 });
         const inArea = () => (def.shape === 'plus' ? onTiles(plusTiles(tx, ty, sr)) : sr ? around(tx, ty, sr) : onTiles([[tx, ty]]));
-        for (const [dt, k] of beatsUnder(life * (1 - at)).slice(1)) later(i * 0.12 + fl + life * at + dt, () => { for (const o of inArea()) smite(o, st.dmg * k); });
+        // (기술 크기: 한 칸을 치는 것은 그림이 덮는 이웃 칸도, blowSplash)
+        const one = !sr && def.shape !== 'plus', bm = one ? BLOW_MAIN : 1;
+        for (const [dt, k] of beatsUnder(life * (1 - at)).slice(1)) later(i * 0.12 + fl + life * at + dt, () => { for (const o of inArea()) smite(o, st.dmg * k * bm); if (one) blowSplash({ tx, ty }, st.dmg * k, smite); });
         const k0 = beatsUnder(life * (1 - at))[0][1];
         later(i * 0.12 + fl + life * at, () => {
           G.shake = Math.max(G.shake, 0.08);
@@ -15518,11 +15521,12 @@ function castNow(skill, st) {
             if (def.stun) { o.stun = def.stun; cutBlast(o); }
             if (def.curse) o.curse = def.curse;
             if (def.dot) applyStatus(o, def.dot, def.dotSec || 3, def.dotK || 1); // (정사 SIDE_STYLE 출혈기: 떨어지는 술법에도 상태이상)
-            smite(o, st.dmg * k0);
+            smite(o, st.dmg * k0 * bm);
             hitOn(o);
             if (o !== e) fling(o, tx, ty);
           }
-          afterAt(tx * TILE + TILE / 2, ty * TILE + TILE - 10, 0, sr ? sr * 2 + 1 : ONE_TILES);
+          if (one) blowSplash({ tx, ty }, st.dmg * k0, smite);
+          afterAt(tx * TILE + TILE / 2, ty * TILE + TILE - 10, 0, sr ? sr * 2 + 1 : BLOW_TILES);
           // A field that stays (the 천인's 선풍 whirlpools): it strikes again where it fell, at half weight.
           for (let k = 1; k <= (def.ticks || 0); k++) {
             later(k * 0.45, () => { for (const o of around(tx, ty, st.radius)) smite(o, st.dmg * 0.5); });
@@ -16485,7 +16489,7 @@ function fxTiles(id, tiles, tag = 't') {
   const u = fxUnion(id), ext = u ? Math.max(u.x1 - u.x0, (u.y1 - u.y0) * (f.ky || 1)) : Math.max(f.w, f.h * (f.ky || 1));
   const now = ext * (f.k || 1), want = tiles * TILE;
   if (Math.abs(now - want) < 2) return id;
-  const key = `${id}#${tag}${Math.round(want)}`;
+  const key = `${id}#${tag}${Math.round(want)}${fxKeyP()}`;
   if (!M.fx[key]) M.fx[key] = fxGrow(f, id, want / now);
   return key;
 }
@@ -16494,6 +16498,12 @@ function fxTiles(id, tiles, tag = 't') {
  *  blob. Grown more than FX_UPMAX, it is laid as a grid of n × n copies each at most FX_UPMAX (drawFx, f.tile), so the area
  *  seen is still the area struck and its pixels stay the original's. (at most FX_TILE_MAX a side: 25 blits) */
 const FX_UPMAX = 1.5, FX_TILE_MAX = 5;
+// (기술 크기 2026-12-19 사용자 "스킬은 축소되어 보이고": 영웅 기술의 그림은 1.5배를 넘으면 원본 크기의 작은 사본 2×2, 3×3으로 깔려
+//  큰 한 방이 자잘한 무늬로 보였다(탈명사식'염, 마비, 유성창, 천벌 …). 연 그림은 부드러운 빛이라 이만큼까지는 한 장을 그대로 키운다.
+//  보스 그림(시전 밖, FXC 0)은 그대로 FX_UPMAX)
+const FX_UPMAX_P = 2.4;
+const fxUpMax = () => (FXC ? FX_UPMAX_P : FX_UPMAX);
+const fxKeyP = () => (FXC ? 'P' : '');
 // (부드러운 빛 둥근 판: 크게 늘려도 뭉개지지 않으니 여러 장 깔지 않음 — 아미 불광보조의 연꽃 빛 sx_glow가 2x2 넷으로 깔려 화면에 원이 여럿 떴다)
 // (환공포 2026-12-19: 고리·구슬·탈·점 무리 그림도 여러 장 깔지 않음 — 레이드 장판 한 칸을 덮으려 늘린 별똥 고리·썩음의 탈·물방울이
 //  5×5 격자로 줄서서 구멍 무리처럼 보였다. 한 장을 크게 늘린다: 조금 부드러워질 뿐)
@@ -16527,8 +16537,9 @@ function fxGrow(f, id, m) {
   // (a pillar or a beam — far taller or wider than the other way — is one thing, not a field: grown whole)
   const u = fxUnion(id), uw = u ? u.x1 - u.x0 : f.w, uh = (u ? u.y1 - u.y0 : f.h) * (f.ky || 1);
   if (FX_ROUND_P.has(f.src || id)) m = Math.min(m, FX_ROUND_PMAX);
-  if (m <= FX_UPMAX || f.noTile || fxSoft(f.src || id) || uh > uw * 1.8 || uw > uh * 1.8 || f.tile) return { ...base, k: (f.k || 1) * m };
-  const n = Math.min(FX_TILE_MAX, Math.ceil(m / FX_UPMAX));
+  const up = fxUpMax();
+  if (m <= up || f.noTile || fxSoft(f.src || id) || uh > uw * 1.8 || uw > uh * 1.8 || f.tile) return { ...base, k: (f.k || 1) * m };
+  const n = Math.min(FX_TILE_MAX, Math.ceil(m / up));
   return { ...base, k: (f.k || 1) * m / n, tile: n };
 }
 /** 보이는 범위 = 맞는 범위: a picture drawn as large as fits in w × h tiles (what all its frames draw, its shape kept). */
@@ -16538,13 +16549,27 @@ function fxIn(id, w, h, tag = 'in', grow = true) {
   const u = fxUnion(id), uw = (u ? u.x1 - u.x0 : f.w) * (f.k || 1), uh = (u ? u.y1 - u.y0 : f.h) * (f.k || 1) * (f.ky || 1);
   const m = Math.min(grow ? 1e9 : 1, (w * TILE) / uw, (h * TILE) / uh);
   if (Math.abs(m - 1) < 0.02) return id;
-  const key = `${id}#${tag}${Math.round(w * 10)}x${Math.round(h * 10)}`;
+  const key = `${id}#${tag}${Math.round(w * 10)}x${Math.round(h * 10)}${fxKeyP()}`;
   if (!M.fx[key]) M.fx[key] = fxGrow(f, id, m);
   return key;
 }
 /** 이펙트=판정: how many tiles across a blow on one body is drawn — the body's own size (사용자 규칙, 보이는 범위 =
  *  맞는 범위: a blow on one is drawn about the one it strikes, 1~1.5 tiles; it was 2.2, a burst twice the body). */
 const ONE_TILES = 1.4;
+/** 기술 크기 (2026-12-19 사용자 "스킬은 축소되어 보이고"): 한 몬스터를 치는 술법·내리치기의 그림(염화, 사슬벼락, 마력구회격 …)을
+ *  몸 하나(ONE_TILES, 67px)에 맞춰 연 그림의 3분의 1로 줄여 그렸다. 연은 제 크기로 터뜨린다. 그림을 BLOW_TILES로 키우고, 그만큼
+ *  맞는 칸도 넓힌다(보이는 것 = 맞는 것): 그림이 덮는 상하좌우 이웃 칸도 맞는다(blowSplash). 한 마리에겐 BLOW_MAIN, 이웃 몫은 모두 합해
+ *  BLOW_SPLASH(한 마리당 BLOW_SPLASH_ONE까지): 무리에 늘어난 만큼 한 방을 덜어 피해가 전과 비슷하게 */
+const BLOW_TILES = 2.4, BLOW_MAIN = 0.92, BLOW_SPLASH = 0.2, BLOW_SPLASH_ONE = 0.08; // (실측 0.9/0.4: 무리 속 한 방 기술 피해 1.25배, 줄임)
+/** 그림이 덮는 이웃 칸(상하좌우)의 몬스터에게 한 방(dmg)의 몫을 나눠 준다. 맞은 몬스터 수 */
+function blowSplash(e, dmg, smite) {
+  if (!e || !(dmg > 0)) return 0;
+  const near = [];
+  for (const [dx, dy] of DIRS) for (const o of bodiesAt(e.tx + dx, e.ty + dy) || []) if (o !== e && o.m && o.hp > 0 && tkFoe(o) && !near.includes(o)) near.push(o);
+  const k = Math.min(BLOW_SPLASH_ONE, BLOW_SPLASH / Math.max(1, near.length));
+  for (const o of near) smite(o, dmg * k);
+  return near.length;
+}
 /** 이펙트=판정: how many tiles across a row of one tile is drawn (a beam, an arrow's way: the row and a little). */
 const LINE_ACROSS = 1.3;
 /** 이펙트=판정: fxTiles (once: a tall picture — a pillar, a bolt — measured by its width alone, its height left two or
@@ -16585,6 +16610,9 @@ window.__fxAudit = () => (G ? G.fxs.map(f => { const d = M.fx[f.id]; if (!d) ret
  *  구름의 기원's ring stood about five heroes high round a hero it only mends; 완력 on a raid's 도깨비 four tiles wide.)
  *  The scale factor (≤ 1) for the picture at `scale`. */
 const SELF_TILES = 1.5;
+// (기술 크기 2026-12-19: 영웅 제 몸의 강화기·기원(광폭, 금강불체, 백호령 …)은 몸 하나 반(72px)에 묶여 연 그림의 절반 남짓으로 보였다.
+//  영웅의 것만 HERO_SELF_TILES까지. 대항전·레이드의 다른 몸들은 그대로 SELF_TILES: 마흔이 한꺼번에 키우면 판이 덮인다)
+const HERO_SELF_TILES = 2.3;
 function selfCapK(id, scale = 1, rot = 0) {
   return capK(id, scale, SELF_TILES, rot);
 }
@@ -16706,9 +16734,9 @@ function fxSquare(id, tiles, tag = 'q') {
   // (환공포: 둥근 그림은 깔지 않고 한 장을 늘리되 FX_ROUND_KMAX배, FX_ROUND_WMAX칸 너비까지만 — 더 늘리면 흐린 큰 원판이 보스와 영웅을 덮었다. 맞는 칸은 장판이 보인다)
   // (보스 그림 bx_*의 둥근 것 f.round도 같이, raidmech.js BOSS_PICS. 영웅 기술의 둥근 그림 FX_ROUND_P는 맞는 네모를 다 덮게, FX_ROUND_PSQ배까지)
   const src = f.src || id, k = f.round || FX_ROUND.includes(src) ? Math.min(k0, FX_ROUND_KMAX, FX_ROUND_WMAX * TILE / uw) : FX_ROUND_P.has(src) ? Math.min(k0, FX_ROUND_PSQ) : k0;
-  const key = `${id}#${tag}s${Math.round(want)}`;
-  // (도트 지킴, fxGrow: grown past FX_UPMAX, laid as copies)
-  const n = k > FX_UPMAX && !f.tile && !f.noTile && !fxSoft(f.src || id) ? Math.min(FX_TILE_MAX, Math.ceil(k / FX_UPMAX)) : 1;
+  const key = `${id}#${tag}s${Math.round(want)}${fxKeyP()}`;
+  // (도트 지킴, fxGrow: grown past FX_UPMAX, laid as copies; 영웅 기술은 FX_UPMAX_P까지 한 장)
+  const up = fxUpMax(), n = k > up && !f.tile && !f.noTile && !fxSoft(f.src || id) ? Math.min(FX_TILE_MAX, Math.ceil(k / up)) : 1;
   const gap = FX_ROUND_P.has(src) && fxGapless(f);
   if (!M.fx[key]) M.fx[key] = { ...f, src: f.src || id, k: k / n, ky: (f.ky || 1) * ky, ...(n > 1 ? { tile: n } : {}), ...(gap ? { durs: gap } : {}) };
   return key;
@@ -16769,7 +16797,7 @@ function tkLoop(id, x, y, life, o = {}) {
   // (이펙트=판정 seenLoop: it loops over the frames that draw — a strip's blank tail left the field it stands for
   // unseen a moment each turn while it still struck)
   // (보이는 범위 = 맞는 범위: one held over the caster that is not the area it strikes is held to the body, as addFx's)
-  if (FXC && o.follow && !o.area && !o.anchor) o = { ...o, scale: (o.scale || 1) * selfCapK(id, o.scale || 1) };
+  if (FXC && o.follow && !o.area && !o.anchor) o = { ...o, scale: (o.scale || 1) * (SH ? selfCapK(id, o.scale || 1) : capK(id, o.scale || 1, HERO_SELF_TILES)) };
   const f = { id, x, y, t: 0, life, scale: o.scale || 1, rot: 0, follow: o.follow, anchor: o.anchor || 'center', loop: true,
     alpha: o.alpha || 0.85, tint: o.tint, seenLoop: true };
   G.fxs.push(f);
@@ -17774,11 +17802,11 @@ const TIER_KINDS = {
       cur = nx;
     }
     // (이펙트=판정: the bolt on each a body across, its blow spread over the picture while it stays)
-    const cp = fxFit(fxid, ONE_TILES, 'ch'), beats = beatsUnder(fxLife(cp) - 0.1);
+    const cp = fxFit(fxid, BLOW_TILES, 'ch'), beats = beatsUnder(fxLife(cp) - 0.1);
     seq.forEach((e, i) => later(i * 0.09, () => {
       if (e.hp <= 0) return;
       fxOnArea(cp, e);
-      for (const [dt, k] of beats) later(dt, () => { if (e.hp > 0) smite(e, st.dmg * Math.pow(def.decay || 0.8, i) * k); });
+      for (const [dt, k] of beats) later(dt, () => { if (e.hp > 0) { const d = st.dmg * Math.pow(def.decay || 0.8, i) * k; smite(e, d * BLOW_MAIN); blowSplash(e, d, smite); } });
       tkAfflict(e, def);
     }));
   },
@@ -17868,8 +17896,8 @@ const TIER_KINDS = {
       const s = (e.tkStack = e.tkStack || {});
       const n = (s[skill.id] = (s[skill.id] || 0) + 1);
       // (이펙트=판정: its picture on the one struck a body across, the blow spread over it while it stays)
-      const life = fxOnArea(fxFitFall(fxid, ONE_TILES, 'sk'), e);
-      for (const [dt, k] of beatsUnder(life - 0.1)) later(dt, () => { if (e.hp > 0) smite(e, st.dmg * (1 + def.per * (n - 1)) * k); });
+      const life = fxOnArea(fxFitFall(fxid, BLOW_TILES, 'sk'), e);
+      for (const [dt, k] of beatsUnder(life - 0.1)) later(dt, () => { if (e.hp > 0) { const d = st.dmg * (1 + def.per * (n - 1)) * k; smite(e, d * BLOW_MAIN); blowSplash(e, d, smite); } });
       if (n >= def.stacks) {
         s[skill.id] = 0;
         if (def.fx2) fxOnArea(fxSquare(def.fx2, 3, 'skb'), e, { tile: true });
@@ -18235,9 +18263,10 @@ const TIER_KINDS = {
       // (살극 landFire: the fire of the cut where it lands — k_ab_spree, a body across)
       if (def.landFire && M.fx[def.landFire]) fxOnArea(fxFitFall(def.landFire, ONE_TILES, 'hf'), e);
       // (def.radius — 살극: the cut drawn over the square round the one it lands by, and all of it struck: 보이는 칸 = 맞는 칸)
-      const life = def.radius ? fxAtTile(fxSquare(fxid, def.radius * 2 + 1, 'hpr'), ex, ey, { must: true }) : fxOnArea(fxFitFall(fxid, ONE_TILES, 'hp'), e);
+      const life = def.radius ? fxAtTile(fxSquare(fxid, def.radius * 2 + 1, 'hpr'), ex, ey, { must: true }) : fxOnArea(fxFitFall(fxid, BLOW_TILES, 'hp'), e);
       const struck = () => def.radius ? around(ex, ey, def.radius) : (bodiesAt(ex, ey) || []).filter(b => b.m && !b.ally && b.hp > 0);
-      for (const [t, k] of beatsUnder((life || 0.5) - 0.1)) later(t, () => { for (const b of struck()) { smite(b, st.dmg * k, [dx, dy]); if (!t) tkAfflict(b, def); } });
+      const hm = def.radius ? 1 : BLOW_MAIN; // (기술 크기: 한 칸이면 그림이 덮는 이웃 칸도, blowSplash)
+      for (const [t, k] of beatsUnder((life || 0.5) - 0.1)) later(t, () => { for (const b of struck()) { smite(b, st.dmg * k * hm, [dx, dy]); if (!t) tkAfflict(b, def); } if (!def.radius) blowSplash({ tx: ex, ty: ey }, st.dmg * k, smite); });
       meleeSlash(e.tx, e.ty, dx || 1, dy, i);
     }));
   },
@@ -31298,7 +31327,7 @@ function addFx(id, x, y, o = {}) {
   // 범위기의 그림(fxAt의 o.must, o.area)은 판정에 맞춘 그대로. 던지는 것은 조금 더 크고 진하게)
   const big = FXC && G.cls && G.cls.id !== 'reaper' && G.cls.id !== 'monk' && !o.must && !o.area ? (o.mv ? 1.45 : 1.3) : 1;
   if (big > 1) o = { ...o, scale: (o.scale || 1) * big, alpha: o.mv && o.alpha ? Math.min(1, o.alpha * 1.3) : o.alpha };
-  const capT = Math.min(self ? SELF_TILES * big : 1e9, shot ? ONE_TILES * big : 1e9, o.body ? o.body * big : 1e9, o.cap ? o.cap * big : 1e9);
+  const capT = Math.min(self ? (o.follow && !o.on && !SH ? HERO_SELF_TILES : SELF_TILES) * big : 1e9, shot ? ONE_TILES * big : 1e9, o.body ? o.body * big : 1e9, o.cap ? o.cap * big : 1e9);
   if (capT < 1e9) {
     const sc = o.scale || 1, c = capK(id, sc, capT, o.rot || 0);
     if (c < 1) {
