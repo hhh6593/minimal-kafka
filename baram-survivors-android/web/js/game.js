@@ -17841,7 +17841,8 @@ const SECT_KINDS = {
     fxAt(fxRect(fxid, LINE_ACROSS, depth, 'hh'), p.x + dx * mid * TILE, p.y - 22 + dy * mid * TILE, { rot: Math.atan2(dy, dx) + Math.PI / 2 });
     meleeImpact(2);
     later(0.08, () => { for (const e of hit) if (e.hp > 0) smite(e, st.dmg, [dx, dy]); });
-    if (def.fx2) for (const [x, y] of tiles) tkLoopAt(fxFit(def.fx2, ONE_TILES, 'hr'), x * TILE + TILE / 2, y * TILE + TILE - 12, life, { alpha: 0.8 });
+    // (피의 강: 맞는 칸 그대로, 바닥 붉은 장판이 거슬리지 않게 옅게. 사용자 2026-12-19 "빨간 바닥 장판")
+    if (def.fx2) for (const [x, y] of tiles) tkLoopAt(fxFit(def.fx2, ONE_TILES, 'hr'), x * TILE + TILE / 2, y * TILE + TILE - 12, life, { alpha: settings.calmFx ? 0.3 : 0.45 });
     for (let k = 1; k <= Math.round(life / 0.5); k++) later(k * 0.5, () => {
       if (G !== run) return;
       const on = onTiles(tiles);
@@ -35083,11 +35084,13 @@ function weaponVisualOf(cls, gear) {
  *  각 그림의 한결같은 칸만 골라(시전의 나타나고 사라지는 칸은 뺌) 돌리거나 왕복해 끊김 없게, 보이는 폭(w)으로 크기를 맞춘다.
  *  영웅 뒤에 옅게(a), 겹마다 fxBlit 한 번. (fx: 그림, i0~i1: 도는 칸, ms: 칸 시간, pp: 왕복, w: 보이는 폭 px,
  *  ky: 세로 눌림(위에서 본 원을 바닥에 눕힘), oy: 발에서 위아래, up: 발에 세움(아니면 가운데), a: 알파) */
+// (2026-12-19 사용자 "빨간 바닥 장판 이펙트 다 안 빠졌어": 사파의 바닥 핏빛 달 고리 o_mk_yeonok 은 뺐다. 치는 것 없는 장식이 발밑에 늘
+// 깔려 붉은 장판처럼 보였다. 9차, 옥새 상점의 솟는 기운(몸 둘레, 바닥 아님)만 옅게 남긴다)
 const SIDE_AURA = {
-  sa: [{ fx: 'o_mk_yeonok', i0: 0, i1: 8, ms: 90, w: 80, ky: 0.42, oy: 2, a: 0.55 }],
+  sa: [],
 };
 const SIDE_RISE = {
-  sa: [{ fx: 'o_w_heukaura', i0: 0, i1: 7, ms: 80, pp: true, w: 62, ky: 0.9, oy: -20, a: 0.5 }],
+  sa: [{ fx: 'o_w_heukaura', i0: 0, i1: 7, ms: 80, pp: true, w: 62, ky: 0.9, oy: -20, a: 0.35 }],
 };
 const fxSpans = new Map();
 /** The part of an effect's cells i0..i1 that shows (its bb, the cells' trimmed boxes, put together once). */
@@ -35177,7 +35180,7 @@ function sideAura(x, y, now, side, risen, k = 1) {
   }
   const L = SIDE_AURA[side];
   if (!L) return;
-  auraFx(L, x, y, now, k);
+  if (L.length) auraFx(L, x, y, now, k);
   if (risen && SIDE_RISE[side]) auraFx(SIDE_RISE[side], x, y, now, k);
 }
 function heroAura(p, x, y, now) {
