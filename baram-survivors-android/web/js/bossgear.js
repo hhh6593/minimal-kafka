@@ -30,6 +30,7 @@ const F = {
   purple: 'hue-rotate(75deg) saturate(1.3)', red: 'hue-rotate(75deg) saturate(2.2)', ivory: 'grayscale(0.8) sepia(0.4) brightness(1.3)', teal: 'hue-rotate(-150deg) saturate(1.3)',
   pink: 'hue-rotate(110deg) saturate(1.4) brightness(1.2)', dark: 'saturate(0.4) brightness(0.55) contrast(1.3)', steel: 'grayscale(1) brightness(1.3)',
   orange: 'hue-rotate(-20deg) saturate(1.6)', toxic: 'hue-rotate(-60deg) saturate(2)',
+  violet: 'hue-rotate(165deg) saturate(1.3)', // (초록 그림을 보랏빛으로: 진여왕지주의 거미독)
 };
 
 // 레이드 id: name 이름, tint 물들일 색, aura {color 빛, mote 알갱이, fx 발밑 보스 그림, k 크기, tint}, sig {name, cd, line 쏠 때 한마디, parts}
@@ -149,6 +150,33 @@ export const BOSS_GEAR = {
     sig: { name: '할라할라 독', cd: 7, line: '독에 녹아라!', parts: [
       { shape: 'circle', at: 'target', r: 2, k: 1.4, fx: [['rx_vs_coil', 'fit']],
         dot: { k: 0.3, n: 4, every: 0.6, fx: 'rx_vs_ring', scale: 0.45 } }] } },
+  // 새 레이드 다섯 (2026-12-19)
+  // 진여왕지주: 거미줄로 묶어 끌어들이고 그 자리에 독 웅덩이
+  raid_jiju: { name: '진여왕지주의 독거미침', tint: '#a050d0', aura: { color: '190,90,220', mote: '240,190,255', fx: 'rx_vs_ring', k: 0.5, tint: F.violet },
+    sig: { name: '거미줄 감옥', cd: 7, line: '거미줄에 걸렸구나!', parts: [
+      { shape: 'circle', at: 'target', r: 2.2, k: 1, pull: true, fx: [['k_md_absorb', 'fit']] },
+      { shape: 'circle', at: 'target', r: 1.4, k: 0.9, delay: 0.35, fx: [['rx_vs_bomb', 'fit', F.violet]],
+        dot: { k: 0.25, n: 4, every: 0.5, fx: 'k_md_decay', scale: 0.5 } }] } },
+  // 용마: 한 줄로 내달리고, 지나간 발자국 자리에 바람이 다시 일어남
+  raid_yongma: { name: '용마의 바람갈기', tint: '#6ac898', aura: { color: '150,230,180', mote: '240,255,245', fx: 'k_a_whirl', k: 0.4 },
+    sig: { name: '천리 돌진', cd: 6, line: '용마가 내달린다!', parts: [
+      { shape: 'line', len: 6, w: 1.6, k: 2, fx: [['k_a_tempest', 'stamp']] },
+      { shape: 'line', len: 6, w: 1.6, k: 0.8, delay: 0.45, fx: [['k_a_whirl', 'stamp']] }] } },
+  // 수화 늑대왕: 만월이 떠오르고 앞을 발톱으로 할퀴어 감
+  raid_suhwa: { name: '수화 늑대왕의 만월발톱', tint: '#b8c8f0', aura: { color: '190,210,255', mote: '240,245,255', fx: 'k_l_halfmoon', k: 0.45 },
+    sig: { name: '만월 할퀴기', cd: 7, line: '달이 찼다!', parts: [
+      { shape: 'circle', at: 'self', r: 2.6, k: 1.2, fx: [['k_l_moonfull', 'fit']] },
+      { shape: 'cone', r: 3, k: 1.6, delay: 0.3, fx: [['k_cl_claw', 'fit']] }] } },
+  // 청린 용장: 창끝의 물살이 뻗고 끝에서 물감옥이 적을 끌어 가둠
+  raid_cheongrin: { name: '청린 용장의 수옥창', tint: '#3a8ae0', aura: { color: '70,170,255', mote: '200,235,255', fx: 'k_u_p_bubble', k: 0.5 },
+    sig: { name: '물감옥', cd: 7, line: '물속에 가둔다!', parts: [
+      { shape: 'line', len: 5, w: 1.2, k: 1.6, fx: [['k_cl_haeil', 'stretch']] },
+      { shape: 'circle', at: 'end', r: 1.6, k: 1.2, delay: 0.3, pull: true, fx: [['k_u_p_bubble', 'fit']] }] } },
+  // 스바르가의 수호천장: 둘레의 적마다 하늘 창이 꽂히고 발밑에 해가 뜸
+  raid_svarga: { name: '수호천장의 천창', tint: '#e8b040', aura: { color: '255,205,90', mote: '255,240,180', fx: 'k_u_dk_gold', k: 0.5 },
+    sig: { name: '천창무', cd: 7, line: '하늘 문을 지킨다!', parts: [
+      { shape: 'foes', range: 6, n: 6, r: 0.9, k: 1.6, fx: [['rx_skypillar2', 'pillar', F.gold], ['k_dk_goldhit', 'fit']] },
+      { shape: 'circle', at: 'self', r: 2, k: 0.9, delay: 0.35, fx: [['k_m_sun', 'fit']] }] } },
 };
 
 /** 판정 하나를 글로 (보이는 숫자 = 실제 값). */

@@ -129,6 +129,14 @@ RAID_GEAR.raid_otake = { ...RAID_GEAR.raid_asura, pow: 16.3 };
 RAID_GEAR.raid_choou = { ...RAID_GEAR.raid_heaven, pow: 16.6, armor: '선녀의옷', shield: '천성대방패' };
 // 바수키 레이드 (2026-12-09, 천축 깊은 곳): 초우황 위(16.6 → 16.9).
 RAID_GEAR.raid_vasuki = { ...RAID_GEAR.raid_heaven, pow: 16.9 };
+// 새 레이드 다섯 (2026-12-19, V10_RAIDS): 이웃 레이드 사이의 세트 — 진여왕지주 L20 14.1 (아이라바타 14와 신 용궁 탑 14.2 사이), 용마 L24 14.25
+// (신 용궁 탑과 지하국대적 14.35 사이), 수화 늑대왕 L35 16.1 (피의 제단 16과 오타케마루 16.3 사이), 청린 용장 L38 16.45 (오타케마루와 초우황 16.6 사이),
+// 수호천장 L40 16.7 (초우황과 바수키 16.9 사이). 이름과 모습은 items.js 끝의 NEW_RAID_LOOK (연 장비 그림을 색 바꿔 제 이름으로).
+RAID_GEAR.raid_jiju = { ...RAID_GEAR.raid_airavata, pow: 14.1 };
+RAID_GEAR.raid_yongma = { ...RAID_GEAR.raid_yonggung, pow: 14.25 };
+RAID_GEAR.raid_suhwa = { ...RAID_GEAR.raid_amheuk, pow: 16.1 };
+RAID_GEAR.raid_cheongrin = { ...RAID_GEAR.raid_yonggung, pow: 16.45 };
+RAID_GEAR.raid_svarga = { ...RAID_GEAR.raid_heaven, pow: 16.7 };
 // 풍문의 레이드 구미호 (2026-12-14): 제 세트 없이 오타케마루의 것을 나눠 줌. 줄에 자리를 새로 만들지 않게 셀 수 없는 별칭으로 (Object.keys 밖, raidTier가 따라감)
 const RAID_GEAR_ALIAS = { raid_gumiho: 'raid_otake' };
 for (const [id, to] of Object.entries(RAID_GEAR_ALIAS)) Object.defineProperty(RAID_GEAR, id, { get: () => RAID_GEAR[to], enumerable: false });
@@ -144,7 +152,8 @@ export const V5_RAIDS = new Set(['raid_sahyung', 'raid_asura', 'raid_amheuk']);
 export const V7_RAIDS = new Set(['raid_abyss']);
 export const V8_RAIDS = new Set(['raid_igye']); // (이계의 문, 2026-12-05: 맨 끝, V7 뒤)
 export const V9_RAIDS = new Set(['raid_otake', 'raid_choou', 'raid_vasuki']); // (백귀야행, 2026-12-09: V8 뒤)
-const EARLY_RAIDS = Object.keys(RAID_GEAR).filter(id => !LATE_RAIDS.has(id) && !V4_RAIDS.has(id) && !V5_RAIDS.has(id) && !V7_RAIDS.has(id) && !V8_RAIDS.has(id) && !V9_RAIDS.has(id));
+export const V10_RAIDS = new Set(['raid_jiju', 'raid_yongma', 'raid_suhwa', 'raid_cheongrin', 'raid_svarga']); // (새 레이드 다섯, 2026-12-19: items.js 맨 끝)
+const EARLY_RAIDS = Object.keys(RAID_GEAR).filter(id => !LATE_RAIDS.has(id) && !V4_RAIDS.has(id) && !V5_RAIDS.has(id) && !V7_RAIDS.has(id) && !V8_RAIDS.has(id) && !V9_RAIDS.has(id) && !V10_RAIDS.has(id));
 
 // 용무기: made only by the smith's 조합, never dropped (see items.js for the recipe).
 export const CRAFT_GEAR = { warrior: '용마제일검', rogue: '용천제일검', mage: '용랑제일봉', poet: '용겸제일봉', archer: '용섬제일궁', lancer: '용무제일창', monk: '용비제일권갑', magus: '용화제일단봉', celestial: '용주제일도', dokkaebi: '용린제일퇴', reaper: '용라제일명도' };
@@ -269,7 +278,7 @@ export function gearPower(cls, kind, tier) {
 export const RAID_STAR_NEW = 0.25;
 export function raidStarStep(cls, kind, tier) {
   const id = raidOwner(cls, kind, tier);
-  return id && (V5_RAIDS.has(id) || V7_RAIDS.has(id) || V8_RAIDS.has(id) || V9_RAIDS.has(id)) ? RAID_STAR_NEW : 0.5;
+  return id && (V5_RAIDS.has(id) || V7_RAIDS.has(id) || V8_RAIDS.has(id) || V9_RAIDS.has(id) || (V10_RAIDS.has(id) && RAID_GEAR[id].pow >= 15)) ? RAID_STAR_NEW : 0.5;
 }
 
 // 무기 등급 재점검 (2026-11-29, docs/9cha_rules.md): the weapon lines moved twice under saved places —

@@ -25,7 +25,7 @@ const piece = (set, part, kind, name, item, base, opt, extra, proc, raids, mats,
   starStep: ROUTE_TIER.starStep, pow: ROUTE_TIER.pow, opt, extra, proc, needs: raids[0], dropFrom: raids, mats, gold,
   ...(kind === 'shield' ? { only: SHIELDED } : {}),
 });
-const KG = ['raid_asura', 'raid_sahyung'], CS = ['raid_amheuk', 'raid_abyss'], PW = ['raid_otake', 'raid_choou', 'raid_gumiho'];
+const KG = ['raid_asura', 'raid_sahyung'], CS = ['raid_amheuk', 'raid_abyss', 'raid_suhwa'], PW = ['raid_otake', 'raid_choou', 'raid_gumiho', 'raid_cheongrin', 'raid_svarga']; // (새 레이드 2026-12-19: 끝판 갈래도 새 레이드에서)
 const M_KG = { hyeoljeong: 16, amgyeol: 8, essence: 18, kalpa: 26, scroll: 3 }, M_CS = { amgyeol: 14, hyeoljeong: 12, essence: 18, kalpa: 26, scroll: 3 }, M_PW = { amgyeol: 12, naga: 8, essence: 18, kalpa: 26, scroll: 3 };
 
 export const ROUTES = [

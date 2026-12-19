@@ -66,6 +66,11 @@ KW = {
     "raid_gumiho": ["여우", "은월", "월", "달", "구미", "호박"],
     "raid_choou": ["꽃", "매", "장미", "원앙", "접", "나비", "화", "녹"],
     "raid_vasuki": ["독", "뱀", "일독", "거미", "녹", "흑룡", "룡"],
+    "raid_jiju": ["거미", "지주", "독", "보라", "자", "실", "망"],
+    "raid_yongma": ["용마", "말", "천마", "바람", "풍", "질풍", "장수"],
+    "raid_suhwa": ["늑대", "랑", "달", "월", "만월", "은", "이빨"],
+    "raid_cheongrin": ["청린", "용장", "창", "청룡", "파도", "물", "청"],
+    "raid_svarga": ["천장", "천", "금", "별", "성", "황금", "빛"],
 }
 
 code = "".join(open(os.path.join(JS, f), encoding="utf-8").read() for f in os.listdir(JS) if f.endswith(".js") and not f.startswith("bossgear"))
