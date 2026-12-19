@@ -997,6 +997,7 @@ async function boot() {
   // 보스 그림 (raidmech.js BOSS_PICS): 직업 기술에 없는 연 그림을 보스 빛깔로 물들인 둘째 이름
   RaidMech.bossPics(M.fx);
   rangedFx(M); // (궁사의 강철 화살 그림: ranged.js)
+  rpTintFx(M.fx); // (차사의 푸른 초승달을 차사 빛으로)
   // Each 5차+ spell's effect in its own colour and size: a second name for the same picture.
   for (const [id, def] of Object.entries(SKILLS)) {
     if (def.tint && M.fx[def.fx]) M.fx['s_' + id] = { ...M.fx[def.fx], src: def.fx, tint: def.tint, k: def.fxk };
@@ -8572,7 +8573,18 @@ const RP_IAI = {
   draw: new Set(['rp_flash', 'rp_phantom', 'rp_phantom_sa', 'rp_crush', 'rp_wind', 'rp_wind_sa', 'rp_asura', 'rp_asura_sa']),
   // 발도의 내딛음: 큰 베기에서 영웅이 그 쪽으로 반 칸 뛰어들었다 돌아옴 (그림만, 서 있는 칸은 그대로) + 몸의 잔상
   lunge: { rp_cut: 1.3, rp_asura: 1.8, rp_asura_sa: 1.8, rp_crush: 2.2, rp_wind: 2, rp_wind_sa: 2, rp_spiral: 1.2, rp_madness: 1.2, rp_counter: 1.2 },
+  // 납도 소리의 간격 (초): 절섬(재사용 0.75초)마다 '착·칭'이 울려 시끄럽던 것을. 셋 이상 벤 납도는 gapMany 만에도 울린다
+  gap: 1.4, gapMany: 0.6, drawGap: 0.6, // (발도 '스릉'도 연환으로 잇달아 나갈 때 겹치지 않게)
+  // 진섬'연·분쇄섬의 연 그림은 흰 심에 푸른 초승달이라 전사 청월참(푸른 초승달)과 겹쳐 보였다 (사용자 지적, 2026-12-19): 차사의 빛으로.
+  // 흰 심은 그대로 두고 푸른 기운만 돌린다 (hue-rotate). 그림 파일은 그대로, 같은 그림의 물들인 빛깔 (tintedFx: 일꾼이 한 번 만들어 둔다)
+  tints: { k_rp_flash: 'hue-rotate(62deg) saturate(1.5) brightness(0.72) contrast(1.15)', k_v_rp_flash_u: 'flash', k_v_rp_flash_l: 'flash',
+    k_rp_crush: 'hue-rotate(148deg) saturate(1.8) brightness(0.8) contrast(1.3)', k_rp_cut: 'crush' },
 };
+/** 부팅: 차사의 푸른 연 그림을 검보라(진섬'연)·검붉은(분쇄섬) 빛으로 (RP_IAI.tints; 다른 직업은 이 그림을 쓰지 않는다). */
+function rpTintFx(fx) {
+  const T = RP_IAI.tints;
+  for (const [id, t] of Object.entries(T)) if (fx[id] && !fx[id].tint) fx[id] = { ...fx[id], src: fx[id].src || id, tint: t === 'flash' ? T.k_rp_flash : t === 'crush' ? T.k_rp_crush : t };
+}
 /** 칼 기술의 한 대(모든 배수, 치명타, 전장 보정까지 셈한 뒤)에서 납도에 터질 몫을 떼어 둔다: 그 몫. (hurtEnemy, 영웅의 제 손 한 대만;
  *  셈(tally)과 격·여운·흡혈 따위는 한 대 그대로 이미 셈했으니, 납도는 몸의 체력만 깎고 숫자를 띄운다) */
 function rpIaiKeep(e, dmg, crit) {
@@ -8609,14 +8621,15 @@ function rpIaiFlush() {
     } else if (settings.numbers && !e.kind) sumNumber(o.d);
     if (e.hp <= 0) { killEnemy(e); felled++; }
   }
-  if (n) audio.play('ext_rp_iai');
+  if (n && G.t - (G.rpIaiSnd ?? -9) >= (n >= 3 ? RP_IAI.gapMany : RP_IAI.gap)) { G.rpIaiSnd = G.t; audio.play('ext_rp_iai'); }
   if (felled >= 3) hitStop(0.035, 'iai');
 }
 /** 차사의 칼 기술 하나가 나간 뒤 (castNow): 발도의 '스릉', 내딛음과 잔상. */
 function rpAfter(skill, def) {
   if (G.cls.id !== 'reaper' || SH) return;
   const id = def.base || skill.id, p = G.player;
-  if (RP_IAI.draw.has(id) || RP_IAI.draw.has(skill.id)) audio.play('ext_rp_draw');
+  if ((RP_IAI.draw.has(id) || RP_IAI.draw.has(skill.id)) && G.t - (G.rpDrawSnd ?? -9) >= RP_IAI.drawGap) { G.rpDrawSnd = G.t; audio.play('ext_rp_draw'); }
+  if (id === 'rp_flash') for (const f of ['k_v_rp_flash_u', 'k_v_rp_flash_l']) if (M.fx[f] && M.fx[f].tint) tintAhead(f, M.fx[f].tint); // (돌아선 쪽 그림도 다음 번엔 물든 채로)
   const lk = RP_IAI.lunge[id] || RP_IAI.lunge[skill.id];
   if (lk && !p.glide && !(p.slide && G.t - p.slide.t < 0.2)) {
     p.lungeAt = G.t;

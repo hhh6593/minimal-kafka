@@ -353,6 +353,7 @@ bossgear_base.js의 연 코디 바탕은 구운 그림이 없는 빌드에서만
 받은 팩 원본: 20 Sword Sound Effects(sword_-_starninjas_1.zip), Tinysized SFX(tinysized.zip, CC0, https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx: 후보로만 받음),
 weapons-apparel.zip. GEAR_DIR/ext_cc0/snd/reaper/ 에 두고 `tools/reaper_sfx.sh GEAR_DIR/ext_cc0/snd/reaper GEAR_DIR/ext_sfx` → repack(ext_sfx)이 assets/audio/sfx 로.
 그림은 `tools/reaper_fx.py <PVFX effects> GEAR_DIR` → GEAR_DIR/yfx_ext/rpx_*.png.
+(2026-12-19 확인: 그때까지 GEAR_DIR에 ext_sfx 폴더가 없어 repack의 ext_sfx()가 아무것도 넣지 않았다. assets/audio/sfx의 ext_*.ogg 30개 — 군악·진영 무공(ext_fz_*)·무사(ext_l_*)·격투가(ext_mk_*)·궁사(ext_bow_*, ext_arrow_*)·도깨비(ext_club_hit)·차사(ext_rp_*) — 를 모두 GEAR_DIR/ext_sfx에 두었고, rpx_* 세 장과 아이콘은 GEAR_DIR/yfx_ext와 그 index.json에.)
 
 ## 궁사 시위·화살, 도깨비 방망이 효과음 (2026-12-19, 원본은 $S/dl_ranged, 잘라서 ogg로 assets/audio/sfx/ext_*.ogg)
 
