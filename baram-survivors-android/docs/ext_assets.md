@@ -250,7 +250,7 @@ sd_ougi_jung_sword_b/_f, sd_ougi_sa_sword, sd_ougi_jung_magic, sd_ougi_sa_magic,
 
 ## 레이드 보스 장비 (2026-12-19, tools/boss_gear_assets.py → GEAR_DIR/ybossgear_add/; 바탕 표 web/js/bossgear_base.js, 조각 표는 그 스크립트의 PARTS)
 
-외부 그림은 없다. 바탕은 연 코디 무기 레이어(ycostume, tools/boss_gear_pick.py가 고름: 보스를 닮은 꼴이 있는 열 레이드는 SHAPE 표의 연 무기)이고,
-그 위의 조각은 같은 게임의 연 보스 그림(yunit, beast)에서 오려 줄이고 돌린 것이다. 손으로 그린 픽셀은 없다.
+외부 그림은 없다. 바탕은 연 코디 무기 레이어(ycostume, tools/boss_gear_pick.py가 고름: 해왕, 수호천장, 화령, 도깨비대장, 지옥은 SHAPE 표의 보스를 닮은 연 무기)이고,
+조각은 지옥의 뼈낫 날 하나만 연 보스 그림(yunit)에서 오려 줄이고 돌려 붙였다. 나머지는 바탕을 보스 빛깔로 구운 것이다. 손으로 그린 픽셀은 없다.
 아이콘(gicon "보스장비:<레이드>:<직업>")은 그 레이어의 서기, 걷기 칸 하나를 그대로 오려 키운 것이라 입은 모습과 같은 픽셀이다.
 스타일룸 그림도 살폈지만(GEAR_DIR/sinsu_worn/raw) 직업마다 보스와 이어지는 꼴을 고르기 어려워 이번에는 쓰지 않았다.
