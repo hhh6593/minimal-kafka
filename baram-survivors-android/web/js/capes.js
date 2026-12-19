@@ -29,7 +29,8 @@ const T = CAPE_TIER;
 // 기댓값: 사냥 한 판(보스 하나) 6% + 천장 → 약 열두 판에 하나, 레이드 한 판 15% → 대여섯 판에 하나.
 // (단계별 장비 검토 2 2026-11-29, 사용자 "무기들의 드랍률은 매우 낮게, 조합은 재료 수급량 난이도 상향": 망토도 사흉·이계 전리품(game.js GEAR_FIND)과
 // 같은 결로 — 사냥터 보스 1.5%·레이드 보스 3%, 천장 없음(조합이 천장). 재료(혈정·결정)는 items.js matCount에서 함께 줄었다. 전: 사냥 보스 약 10%·레이드 15~17%.)
-export const CAPE_DROP = { boss: 0.015, raid: 0.03, pity: Infinity };
+// (끝판 노가다 점검 2026-12-19: 천장 없음은 운 나쁜 사람에게 끝이 없었다 → 망토 땅 보스 60번째에는 반드시. 평균은 거의 그대로)
+export const CAPE_DROP = { boss: 0.015, raid: 0.03, pity: 60 };
 
 const cape = (key, item, o) => ({
   id: 'cr_cape_x_' + key, group: G_CAPE, kind: 'cape', legend: true, flashy: key, pic: 'name', noCoordi: true,
@@ -61,7 +62,7 @@ export const CAPES = [
   cape('heukyeom', '흑염룡의기운', { pow: T.t3, opt: 'boss', extra: 'final', proc: 'swift', glow: 'heukyeom', needs: 'raid_amheuk', dropFrom: ['raid_amheuk'],
     mats: { amgyeol: 16, hyeoljeong: 14, essence: 20, kalpa: 30, scroll: 3 }, gold: 64000 }),
   // 심연 끝: 피의 제단 → 보랏빛 뱀과 눈의 광륜
-  cape('britra', '파멸:브리트라광륜', { pow: T.altar, opt: 'life', extra: 'critdmg', proc: 'swift', glow: 'britra', needs: 'raid_abyss', dropFrom: ['raid_abyss', 'raid_otake'],
+  cape('britra', '파멸:브리트라광륜', { pow: T.altar, opt: 'life', extra: 'critdmg', proc: 'swift', glow: 'britra', needs: 'raid_abyss', dropFrom: ['raid_abyss', 'raid_otake', 'raid_suhwa'],
     mats: { amgyeol: 18, hyeoljeong: 18, essence: 20, kalpa: 30, scroll: 3 }, gold: 70000 }),
   // 용무기 백: 흰 용의 기운 (암흑왕·피의 제단에서 아주 드물게; 조합은 피의 제단을 이긴 뒤, 용무기 재료(은나무 가지·여의주))
   cape('baekryong', '백룡의기운', { pow: T.baek, opt: 'speed', extra: 'final', proc: 'swift', glow: 'baekryong', rare: 0.25, needs: 'raid_abyss',
@@ -69,7 +70,7 @@ export const CAPES = [
   // (20등급 체계 2026-12-09) 지하국대적·선계 → 붉은 깃 날개, 피의 제단 → 가릉빈가의 날개 (망토의 꼭대기: ★5 20등급)
   cape('jwapyeong', '좌평대장군날개', { pow: T.jwapyeong, opt: 'power', extra: 'crit', proc: 'swift', needs: 'raid_hell', dropFrom: ['raid_hell', 'raid_heaven'],
     mats: { hoehan: 12, seongi: 12, essence: 18, kalpa: 26, scroll: 3 }, gold: 60000 }),
-  cape('garyeong', '가릉빈가의날개', { pow: T.garyeong, opt: 'life', extra: 'final', proc: 'swift', glow: 'garyeong', needs: 'raid_abyss', dropFrom: ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki'],
+  cape('garyeong', '가릉빈가의날개', { pow: T.garyeong, opt: 'life', extra: 'final', proc: 'swift', glow: 'garyeong', needs: 'raid_abyss', dropFrom: ['raid_abyss', 'raid_otake', 'raid_choou', 'raid_vasuki', 'raid_suhwa', 'raid_cheongrin', 'raid_svarga'],
     mats: { amgyeol: 22, hyeoljeong: 20, essence: 24, kalpa: 34, scroll: 4 }, gold: 96000 }),
 ];
 
