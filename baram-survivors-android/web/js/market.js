@@ -17,6 +17,7 @@
 // 장비의 것만 산다 (장비의 문, 등급 단계를 넘지 않음).
 
 import { pick, rand, josa, dayKey } from './util.js';
+import { relNote } from './persona.js'; // (인간군상: 경매에서 내가 값을 넘어 이긴 사람은 기억한다)
 
 let A = null;
 export function initMarket(api) { A = api; }
@@ -453,6 +454,7 @@ function aucBid(k) {
   if (a.it.t === 'cos' && A.cosOwned(a.it.id)) return '이미 가진 코디라 값을 부를 수 없소.';
   const v = r10(a.top ? a.top.v * (1 + k) : a.start * (1 + k - 0.05));
   if ((A.progress().gold || 0) < v) return '가진 돈이 모자라오.';
+  if (a.top && !a.top.me && a.top.b) a.beat = a.top.b.n; // (내가 넘은 AI: 낙찰되면 relNote 'outbid')
   a.top = { who: A.heroName(), v, me: true };
   a.me = true;
   a.bids.push({ t: Math.round((now() - a.t0) / 1000), who: A.heroName(), s: `${A.won(v)}!`, me: true });
@@ -491,6 +493,7 @@ function aucFinish(a, fast = false) {
       m.stat.auc = (m.stat.auc || 0) + a.top.v;
       addRep(Math.max(2, Math.round(a.top.v / 15000)));
       a.won = true;
+      if (a.beat) relNote(a.beat, 'outbid');
       A.say(`[장터] 경매 낙찰! ${itName(a.it)}${a.n > 1 ? ` ${a.n}개` : ''}, ${A.won(a.top.v)}`, 'sys');
       A.banner && A.banner(`경매 낙찰: ${itName(a.it)}`);
     } else { a.won = false; A.say('[장터] 낙찰값을 치를 돈이 모자라 경매가 무효가 되었습니다.', 'sys'); a.top = null; }
