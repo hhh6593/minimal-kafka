@@ -552,7 +552,7 @@ function tick(b, dt) {
     if (m.done) continue;
     // 판정 0.5초 전: 보스가 한 번 더 번쩍이고 짧은 틱. 판정 순간: 보스가 내려친다(모든 기믹)
     if (m.warnAt && t >= m.warnAt && !m.warned) { m.warned = 1; if (!b.wb) { b.flash = 0.16; b.castFlashTo = t + 0.16; } A.audio().play('click', null, 1, 1.6); }
-    if (m.at && t >= m.at && !m.swung) { m.swung = 1; if (!b.wb && b.hp > 0) { b.atkAt = t; b.lunge = Math.max(b.lunge || 0, 0.45); } }
+    if (m.at && t >= m.at && !m.swung) { m.swung = 1; if (!b.wb && b.hp > 0) { b.atkAt = t; b.lunge = Math.max(b.lunge || 0, 0.45); if (A.bossSwing) A.bossSwing(b, m); } }
     m.tick(dt);
     if (m.done && m.hh0 !== undefined) mechVerdict(s, m);
   }
@@ -641,6 +641,7 @@ function cast(s, b, def) {
   b.bubble = { text: `${def.name}!`, t };
   if (def.line) A.bossLine(def.line);
   b.windup = m.at;
+  if (A.bossCast && !b.wb) A.bossCast(b, def, m); // (보스 무기: 칼을 뽑아 든다, bossblade.js)
   if (b.wb && def.anim) wbActAt(b, def.anim, def.then, t, m.at); // (「쟁」's world boss: the blow's own action, swung as it lands)
   // (레이드 감사 2026-12-14: 모든 기믹이 같은 whoosh였다. 소리로 무엇을 할지: 피하기 바람, 모이기 종, 흩어지기 마법, 공대 전체와 필사는 징)
   const tag = MECH_TAG[def.t === 'zone' ? 'zone' : def.t] || MECH_TAG.zone;
@@ -797,7 +798,7 @@ function zoneRun(m, s, share, after = null) {
 function strike(s, z, share) {
   let hitN = 0;
   // (모션 맞추기: the boss swings as its zone lands — its attack row, game.js yunitAnim; the world boss its own action, wbActAt)
-  if (s.b && s.b.hp > 0 && !s.b.wb) { s.b.atkAt = G().t; s.b.lunge = Math.max(s.b.lunge || 0, 0.3); }
+  if (s.b && s.b.hp > 0 && !s.b.wb) { s.b.atkAt = G().t; s.b.lunge = Math.max(s.b.lunge || 0, 0.3); if (A.bossStrike) A.bossStrike(s.b, z); } // (보스 무기: 그 칸 쪽으로 휘두름, 궤적은 그 칸 안에)
   for (const m of bodies()) if (z.set.has(dk(m.tx, m.ty))) { hurt(m, share, 'mech'); hitN++; if (isHero(m)) noteHero(s, z.tag || 'zone'); }
   s.stat.log.push(['zone', +G().t.toFixed(1), hitN]);
   // (보이는 칸 = 맞는 칸, 2026-12-06: the telegraph is already gone; the theme's 연 picture now covers exactly the zone's tiles)
