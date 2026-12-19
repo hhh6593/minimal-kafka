@@ -3043,7 +3043,8 @@ export const RAIDS = [
   // 새 레이드 다섯 (2026-12-19, 사용자 "레이드의 수도 더 늘려주거나 해"): 끝판에 같은 레이드만 돌지 않게 끝자리에 셋(L35 수화 늑대왕의 탑,
   // L38 청린 용장, L40 스바르가 수호천장), 중반의 빈 칸에 둘(L20 진여왕지주, L24 용마). 보스는 레이드에 쓰지 않던 연 유닛(수화늑대인간 넷,
   // 12061 청린 용인, rx_angel 수호천, 가릉도 진여왕지주, 용마), 땅은 레이드에 쓰지 않던 연 사냥터 지도. v12: 진품 자리가 모든 것 뒤 (items.js era).
-  { id: 'raid_jiju', v12: true, bgm: 'nx_29_Contaminated_meadow', raid: true, title: '천 개의 실', arena: 'gogyun',
+  // (새 레이드 점검 2026-12-19: 권장 넘는 장비로 진여왕지주 2:41, 용마 2:51 — 신 용궁 탑 4:15, 지하국대적 3:46보다 한참 빨라 보스 체력 ×1.3, ×1.15)
+  { id: 'raid_jiju', v12: true, bossHpK: 1.3, bgm: 'nx_29_Contaminated_meadow', raid: true, title: '천 개의 실', arena: 'gogyun',
     portrait: { name: '고균도 원정대장', line: '여왕지주는 실로 묶고 끌어당긴다. 실에 묶이면 짝과 멀리 떨어지고, 새끼 거미가 여왕을 감싸면 그것부터 쳐라.' },
     lines: { enter: '실 한 가닥 한 가닥이 내 눈이다. 내 숲에 들어온 걸 다 보았다.', p1: '새끼들아, 알을 깨고 나와라!', p2: '고치에 싸서 천천히 녹여 먹어 주마!',
       summon: ['새끼들아, 먹이다!', '알집이 터진다!'], kill: ['실에 감겼구나.', '하나 더 고치 속으로.'], killHealer: '실을 끊던 손부터 묶었다.', low: '실이 끊어진다!',
@@ -3052,7 +3053,7 @@ export const RAIDS = [
     monsters: ['y311003', 'y311004', 'y311005', 'y311006', 'y316509'], boss: { id: 'y611007', name: '진여왕지주', scale: 1.5 },
     patterns: ['web', 'venom', 'cross', 'ring'], patterns1: ['pounce', 'web'], patterns2: ['molt', 'rain'],
     intro: '고균도 열대림 깊은 곳, 나무마다 하얀 실이 감긴 둥지. 진여왕지주가 실로 공대를 묶고 끌어당기며 새끼 거미를 풀어놓는다' },
-  { id: 'raid_yongma', v12: true, bgm: 'nx_34_Wind_of_land', raid: true, title: '주인 잃은 용마', arena: 'aram',
+  { id: 'raid_yongma', v12: true, bossHpK: 1.15, bgm: 'nx_34_Wind_of_land', raid: true, title: '주인 잃은 용마', arena: 'aram',
     portrait: { name: '황무지 원정대장', line: '용마는 줄지어 내달린다. 숫자 순서를 보고 줄 사이로, 발자국 순서는 외워 두었다가 그대로 피하라.' },
     lines: { enter: '아기장수가 날개를 잃던 날부터 나는 여기서 울었다. 누구도 이 황무지를 지나가지 못한다.', p1: '바람아, 내 갈기에 깃들어라!', p2: '용소의 물이 끓는다. 하늘로 올라가 주마!',
       summon: ['황무지의 것들아, 달려라!', '멈추지 않는 자들아, 길을 막아라!'], kill: ['발굽 아래 먼지가 되었다.', '내 주인보다 약하구나.'], killHealer: '상처를 싸매던 손부터 밟았다.', low: '날개가, 아직 날개가 남았다!',
