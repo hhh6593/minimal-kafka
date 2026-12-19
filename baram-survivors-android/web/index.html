@@ -733,6 +733,51 @@
   .coordi-pulls span { display: flex; flex-direction: column; align-items: center; width: 54px; font-size: 9px; text-align: center; }
   .coordi-pulls img { width: 28px; height: 28px; object-fit: contain; image-rendering: pixelated; }
   @media (max-height: 380px) { #coordi-box { height: 98vh; } #coordi-preview { max-height: 34vh; object-fit: contain; } }
+  /* 장터 (market.js): 좌판, 내 좌판, 바로 팔기, 경매, 떠돌이, 의뢰. 915x412 가로 화면에 맞춰 한 줄씩 */
+  #market { position: fixed; inset: 0; z-index: 24; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .6); }
+  #market[hidden] { display: none; }
+  #mk-box { position: relative; width: min(97vw, 780px); height: min(96vh, 400px); display: flex; flex-direction: column; padding: 0 6px 6px; box-sizing: border-box;
+      color: #2a1606; background: #d8b070; border: 4px solid; border-color: #a0602a #2a1004 #2a1004 #a0602a;
+      box-shadow: inset 0 0 0 2px #6a3a18, inset 0 0 0 3px #f0d49c, 0 0 0 1px #000; }
+  #mk-box .caption { display: flex; align-items: center; gap: 8px; }
+  #mk-box .caption small { font: 10px G9, monospace; color: #ffe070; }
+  #mk-rep { font: 10px G9, monospace; color: #f4e2c0; margin-left: auto; } #mk-rep b { color: #ffd27a; font-weight: normal; }
+  #mk-close { min-width: 0; padding: 2px 10px; }
+  #mk-tabs { display: flex; gap: 3px; margin: 4px 0; flex-wrap: nowrap; overflow-x: auto; }
+  #mk-tabs .btn { min-width: 0; padding: 3px 9px; font-size: 11px; min-height: 28px; white-space: nowrap; flex: 1; }
+  #mk-tabs .btn.on { background: #7a2a08; color: #ffe8b0; }
+  #mk-msg { font: 10px G9, monospace; color: #7a1800; background: #f4dca8; padding: 2px 6px; margin-bottom: 3px; border: 1px solid #b08850; }
+  #mk-msg[hidden] { display: none; }
+  #mk-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; overscroll-behavior: contain; }
+  .mk-row { display: flex; align-items: center; gap: 6px; padding: 2px 5px; background: #e0c088; border: 2px solid; border-color: #f4dca8 #7a4a1e #7a4a1e #f4dca8; flex: none; }
+  .mk-row.done { opacity: .6; } .mk-row.purse { background: #ecd29a; } .mk-row.auc { background: #f0d8a0; } .mk-row.rare { background: #f6e2a8; border-color: #ffe070 #a05a00 #a05a00 #ffe070; box-shadow: 0 0 0 1px #c08010, 0 0 6px rgba(255, 200, 60, .7); }
+  .mk-pic { width: 30px; height: 30px; object-fit: contain; image-rendering: pixelated; flex: none; }
+  span.mk-pic { display: inline-block; }
+  .mk-txt { flex: 1; min-width: 0; }
+  .mk-txt b { color: #7a1800; font-weight: normal; font-size: 12px; } .mk-txt b small { color: #6a4a20; font-size: 10px; }
+  .mk-txt > span { display: block; font: 10px/13px G9, monospace; } .mk-txt b.pr { font-size: 11px; color: #a02000; }
+  .mk-txt i { font-style: normal; font-size: 10px; }
+  .mk-row em, .hg-say b { font-style: normal; } em.up, b.up { color: #c01818; } em.dn, b.dn { color: #1a6a1a; }
+  .mk-btns { display: flex; gap: 3px; flex: none; }
+  .mk-btns .btn { min-width: 44px; min-height: 30px; padding: 2px 8px; font-size: 11px; touch-action: manipulation; }
+  .mk-head { font: 11px G9, monospace; color: #4a2a08; padding: 2px 2px 0; flex: none; } .mk-head small { font-size: 10px; color: #6a4a20; } .mk-head b { color: #7a1800; font-weight: normal; }
+  .mk-comp { background: #f4dca8; border: 2px dashed #7a4a1e; padding: 4px 6px; display: flex; flex-direction: column; gap: 3px; flex: none; }
+  .mk-comp-h { font: 11px G9, monospace; } .mk-comp-h b { color: #7a1800; font-weight: normal; }
+  .mk-comp-r { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; } .mk-comp-r > span { font: 10px G9, monospace; width: 28px; }
+  .mk-comp-r .btn { min-width: 0; padding: 2px 8px; font-size: 11px; min-height: 28px; } .mk-comp-r .btn.on { background: #7a2a08; color: #ffe8b0; }
+  .mk-comp-r small { font: 10px G9, monospace; color: #4a2a08; }
+  .mk-log { background: #2a1606; color: #f4e2c0; font: 10px/14px G9, monospace; padding: 3px 6px; flex: none; }
+  .mk-log b { color: #ffd27a; font-weight: normal; } .mk-log small { color: #a08860; } .mk-log .me b { color: #8ae08a; }
+  .mk-clock { font: 11px G9, monospace; color: #7a1800; } .mk-clock.hurry { color: #e01010; }
+  #mk-hag { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(90%, 420px); padding: 10px; background: #f4dca8;
+      border: 3px solid; border-color: #a0602a #2a1004 #2a1004 #a0602a; box-shadow: 0 0 0 1px #000, 0 6px 18px rgba(0,0,0,.6); display: flex; flex-direction: column; gap: 6px; z-index: 2; }
+  #mk-hag[hidden] { display: none; }
+  .hg-who { font: 11px G9, monospace; color: #7a1800; } .hg-item { font: 10px G9, monospace; }
+  .hg-bar { position: relative; height: 26px; background: #6a3a18; border: 2px solid #2a1004; }
+  .hg-zone { position: absolute; top: 0; bottom: 0; background: #d0a040; } .hg-core { position: absolute; top: 0; bottom: 0; background: #ffe070; }
+  .hg-pin { position: absolute; top: -4px; bottom: -4px; width: 4px; margin-left: -2px; background: #fff; box-shadow: 0 0 0 1px #000; }
+  .hg-row { display: flex; gap: 6px; justify-content: center; } .hg-row .btn { min-width: 96px; min-height: 36px; font-size: 13px; touch-action: manipulation; }
+  .hg-say { font: 11px G9, monospace; text-align: center; min-height: 28px; } .hg-say b { color: #7a1800; font-weight: normal; }
   #trade { position: fixed; inset: 0; z-index: 24; display: flex; align-items: center; justify-content: center;
       background: rgba(0, 0, 0, .6); }
   #trade-box { width: min(96vw, 520px); max-height: 92vh; display: flex; flex-direction: column; padding: 0 8px 8px;
@@ -1688,7 +1733,7 @@ body.dimfall canvas { filter: grayscale(.85) brightness(.8); transition: filter 
   <div id="town-quick">
     <button class="btn" id="town-last" data-go="last" hidden></button>
     <div class="tq-row"><span class="tq-h">사냥</span><button class="btn" data-go="guide">사냥터</button><button class="btn" data-go="raid">레이드</button><button class="btn" data-go="war">대항전</button><button class="btn" data-go="skills">기술</button></div>
-    <div class="tq-row"><span class="tq-h">정비</span><button class="btn" data-go="smith">장비</button><button class="btn" data-go="merchant">상점</button><button class="btn" data-go="coordi">코디</button><button class="btn" data-go="side">정사</button></div>
+    <div class="tq-row"><span class="tq-h">정비</span><button class="btn" data-go="smith">장비</button><button class="btn" data-go="merchant">상점</button><button class="btn" data-go="market">장터</button><button class="btn" data-go="coordi">코디</button><button class="btn" data-go="side">정사</button></div>
     <div class="tq-row"><span class="tq-h">기록</span><button class="btn" data-go="clerk">의뢰</button><button class="btn" data-go="codex">요괴 도감</button><button class="btn" data-go="road">성장 길</button></div>
     <div class="tq-row"><span class="tq-h">이동</span><button class="btn" data-go="towns">마을 이동</button><button class="btn" data-go="side_hall">본진</button><button class="btn" data-go="guild">문파</button><button class="btn" id="tq-more-btn">더 보기 ▾</button></div>
     <div class="tq-row tq-more" id="tq-more" hidden><span class="tq-h">그밖</span><button class="btn" data-go="training">수련장</button><button class="btn" data-go="muhan">무한장</button><button class="btn" data-go="party">동료</button><button class="btn" data-go="friends">친구</button><button class="btn" data-go="story">이야기</button><button class="btn" data-go="inn">주막</button><button class="btn" data-go="name">이름</button><button class="btn" data-go="chatlog">대화 기록</button></div>

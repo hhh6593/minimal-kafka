@@ -20,9 +20,11 @@ import { CAPES, capeNames } from './capes.js';
 import { REGION, REGION_COLOR, regionNames } from './region.js';
 import { EGG, EGG_SIG, EGG_AURA } from './egg.js';
 import { OLDB, OLDB_HINT, OLDB_COLOR } from './oldbaram.js';
+import { BOSS_ITEMS, BOSS_GEAR, BOSS_BASE, BOSS_GEAR_TIER } from './bossgear.js';
 import { CHAMP_GEAR, champNames } from './champgear.js';
 export { CHAMP_GEAR, CHAMP_TIER, CHAMP_STAR_COST } from './champgear.js';
 export { EGG, EGG_SIG, EGG_COLLAB, EGG_FLASHY } from './egg.js';
+export { BOSS_GEAR, BOSS_ITEMS, BOSS_ITEM_OF, BOSS_DROP, BOSS_GEAR_TIER, bossSigText } from './bossgear.js';
 export { OLDB, OLDB_OF, OLDB_DENS, OLDB_TIER, OLDB_HINT, OLDB_COLOR, OLDB_ICONS, oldbCount } from './oldbaram.js';
 export { REGION, REGION_TIER, INDIA_GROUNDS, SILLA_GROUNDS } from './region.js';
 import { MYEONGPUM, myeongpumNames, DM_SINGAP } from './myeongpum.js';
@@ -762,6 +764,7 @@ export function weaponVisual(sp, dragonStep = 0, sinsu = null) {
   if (sp.kind === 'weapon' && c.region === 'silla') return c.regionStep >= 2 ? { tier: 2, color: REGION_COLOR.silla, mote: '255,240,190' } : { tier: 1, color: '150,205,255' };
   if (sp.kind === 'weapon' && c.region) return { tier: c.regionStep >= 2 ? 2 : 1, color: REGION_COLOR[c.region], mote: REGION_COLOR[c.region] };
   if (c.oldb) return { tier: 1, color: OLDB_COLOR.glow, mote: OLDB_COLOR.mote }; // (구바람 무기: 옛 종이빛)
+  if (c.boss && BOSS_GEAR[c.bossGear]) { const A = BOSS_GEAR[c.bossGear].aura; return { tier: 1, color: A.color, mote: A.mote, bossFx: A.fx, bossK: A.k, bossTint: A.tint || null }; } // (레이드 보스 장비: 보스 빛과 보스 그림 한 장)
   if (sp.kind === 'weapon' && (c.city || c.egg)) return { tier: 1, color: '120,230,255' };
   if (sp.kind === 'weapon' && c.collab && EGG_AURA[c.eggAura]) { const A = EGG_AURA[c.eggAura]; return { tier: 2, ...A }; }
   if (sp.kind === 'weapon' && (c.collab || c.flashy)) return { tier: c.flashy ? 2 : 1, color: c.flashy ? '255,214,120' : '255,150,190', mote: c.flashy ? '255,240,190' : '255,190,220' };
@@ -1496,6 +1499,7 @@ export const WEAPON_FAMILY = {
   plain: { name: '일반 장비', role: '기본', best: '초반 사냥', text: '사냥터에서 얻는 기본 무기. 별 하나에 반 등급씩 오릅니다.' },
   raid: { name: '레이드 장비', role: '레이드 보상', best: '그 레이드 단계', text: '레이드 보상 상자에서 나오는 무기. 격과 옵션 없이 등급만 있습니다.' },
   special: { name: '진품', role: '보스의 격', best: '격에 따라', text: '보스가 아주 드물게 떨어뜨리는 장비. 격 하나와 옵션 하나가 붙고, 한 등급 반 높습니다.' },
+  boss: { name: '보스 장비', role: '보스 기술', best: '그 레이드 단계', text: '레이드 보스가 드물게 떨어뜨리는 그 보스의 무기. 그 레이드 진품보다 조금 높고, 때리면 보스의 기술이 나갑니다. 이길 때마다 천장이 찹니다.' },
   craft: { name: '조합 장비', role: '재료 조합', best: '중반', text: '재료를 모아 대장장이에게 맡기는 장비. 옵션과 격이 정해져 있습니다.' },
   dragon: { name: '용무기', role: '키워 가는 단일 화력', best: '보스, 레이드',
     text: '같은 단계에서 기본 공격력이 가장 높습니다. 제일 10등급에서 제십 17.2등급까지 승급하며, 격은 고정 피해를 줍니다. 제구는 핵심 기술 재사용 대기 -35%, 제십은 -50%. 제십에는 사신수 각인과 천상 각성(외형만)을 할 수 있고, 암흑왕을 쓰러뜨리면 불멸 용무기(18.2등급)로 벼릴 수 있습니다. 광역, 보조 효과는 없습니다.' },
@@ -1537,6 +1541,7 @@ export function familyOf(sp, dragon = false, raid = false) {
   if (dragon) return 'dragon';
   if (!sp) return raid ? 'raid' : 'plain';
   if (sp.rarity) return sp.taecho ? 'taecho' : 'abyss';
+  if (sp.craft && sp.craft.boss) return 'boss'; // (보스 장비: bossgear.js)
   if (sp.craft) return FAMILY_OF_CRAFT[sp.id] || (sp.craft.fromDragon ? 'dragon' : sp.craft.special ? 'special' : 'craft'); // (불멸 용무기: 용무기의 다음 단계; 스페셜 용무기 백: 조합 없음)
   return 'special';
 }
@@ -1763,4 +1768,30 @@ for (const [rid, [tpl, tint]] of Object.entries(NEW_RAID_LOOK)) {
       ((PLACE_TINT[cls] = PLACE_TINT[cls] || {})[kind] = PLACE_TINT[cls][kind] || {})[t] = tint;
     }
   }
+}
+
+// 레이드 보스 장비 (2026-12-19, bossgear.js): 레이드마다 한 자루, 모든 직업이 제 무기 꼴로. items.js 맨 끝(저장된 자리는 안 움직임). 조합 없음(special),
+// 그 레이드를 이길 때만 (game.js rollBossGear, dropFrom 없음: 스페셜 몫과 전리품에 섞이지 않음). 값: 그 레이드 진품 무기 ★1(공격력 옵션의 깎임 없이) + up.
+// 바탕: 직업마다 보스를 닮은 연 코디 무기(BOSS_BASE), 없으면 그 레이드 세트 무기 모양. 가방 자리는 그 레이드 세트 무기 (이름이 바뀌어도 일반 줄 이름으로).
+for (const c of BOSS_ITEMS) {
+  const raid = c.bossGear, rs = SPECIAL[raid + ':weapon'];
+  if (!RAIDS.some(r => r.id === raid)) continue; // (표에만 있고 아직 없는 레이드)
+  // (★1은 그 진품 ★1 + up, ★5는 그 진품 ★5와 같게: 별 한 칸의 값은 그 사이를 넷으로. 진품의 공격력 옵션 깎임은 빼고 잼 — 보스 장비의 옵션은 공격력이 아님)
+  const rq = rs && { ...rs, opt: { id: c.opt }, opts: null }, lo = rq ? specialPower(rq, 'warrior') : 10, hi = rq ? specialRank(rq, 'warrior', 5) : lo + 1.5;
+  c.pow = +(lo + BOSS_GEAR_TIER.up).toFixed(2);
+  c.starStep = +Math.max(BOSS_GEAR_TIER.starStep, (hi - c.pow) / 4).toFixed(3);
+  const per = BOSS_BASE[raid] || {};
+  for (const cl of CLASSES) {
+    const k = cl.id, rt = raidTier(raid, k, 'weapon'), line = GEAR[k] && GEAR[k].weapon;
+    if (!line || !line.length) continue;
+    c.look[k] = line[rt >= 0 ? rt : line.length - 1];
+    if (per[k]) c.base[k] = [per[k][0]];
+    c.tint[k] = BOSS_GEAR[raid].tint;
+  }
+  CRAFTS.push(c);
+  const sp = { id: c.id, src: 'craft', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0, gyeok: null, base: c.base, tint: c.tint,
+    srcName: `${RAIDS.find(r => r.id === raid).name} 보스가 드물게 (그 레이드를 이길 때만, 영웅과 신화는 더 잘, 천장)` };
+  SPECIALS.push(sp);
+  SPECIAL[c.id] = sp;
+  for (const cl of CLASSES) if (c.look[cl.id]) specialBase(sp, cl.id);
 }

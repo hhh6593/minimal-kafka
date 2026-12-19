@@ -15,10 +15,13 @@ import { mrFixCp, mrDuelCp, MR, MR_STYLES, mulberry, mrNew, mrAdvance, mrRanks, 
 import * as MhS from './muhanseason.js'; // 무한장 시즌제, 주말 토너먼트, 전용 외형
 import { HELMS as HELMS_ALL, HELMS_LATE } from './items.js';
 import { EGG_SIG, EGG_COLLAB, OLDB_OF, OLDB_COLOR, OLDB_HINT, OLDB_TIER, OLDB_DENS, oldbCount } from './items.js';
+import { BOSS_GEAR, BOSS_ITEM_OF, BOSS_DROP, bossSigText } from './items.js'; // 레이드 보스 장비 (bossgear.js)
 import { EGG_LOOKS } from './egg.js'; // 콜라보 숨은 코디 // 이스터에그 무기 (egg.js)
 import { CAPES as CAPES_ALL } from './capes.js';
 import * as Social from './social.js'; // 함께 사는 세상 (2026-12-09): 천하 소식, 내 소식, 귓속말
 import * as GH from './guildhall.js'; // 문파관 (2026-12-16): 청운 문파의 터
+import * as Mk from './market.js'; // 장터 (2026-12-19): AI 좌판, 내 좌판, 거간꾼, 경매, 떠돌이 상인, 장터 의뢰
+import { randomCostume as mkRandomCos, giveCostume as mkGiveCos, ownsCostume as mkOwnsCos, GRADES as COS_GRADES } from './costume.js';
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the town's, the companions' words
 import { initHunt } from './hunt.js';
 import { SKILL_WORTH } from './worth.js'; // 기술 값 (실측: tools/skill_worth.py)
@@ -2277,6 +2280,14 @@ function raidHuntHtml(r) {
   return `<div class="party raid-hunt" style="color:#4a3a10;font-size:11px">${parts.join('<br>')}</div>`;
 }
 /** The raid's card: its boss, and the party that will gather, from each class's best. */
+/** 레이드 창의 한 줄 (bossgear.js): 이 보스의 장비, 고른 난이도의 확률과 천장. 가졌으면 (보유). */
+function bossGearLine(r) {
+  const id = BOSS_ITEM_OF[r.id], sp = id && SPECIAL[id];
+  if (!sp) return '';
+  const cls = chosenClass, diff = raidDiffPick(r.id), D = BOSS_DROP[diff], ic = pieceIcon(cls, 'weapon', specialBase(sp, cls.id), id), own = bag(cls).includes('sp:' + id);
+  const pct = Math.round(bossGearChance(r.id, diff) * 100);
+  return `<div class="party bossgear" style="display:flex;gap:4px;align-items:center;color:#5a2a6a">${ic ? `<img src="${ic}" alt="" style="width:22px;height:22px;object-fit:contain">` : ''}<span>이 보스의 장비: <b style="display:inline;font:inherit">${specialName(sp, cls.id)}</b>${own ? '(보유)' : ''}, ${RAID_DIFF[diff].name} ${pct}%, 확정까지 ${RAID_DIFF[diff].name} ${bossGearLeft(r.id, diff)}판</span></div>`;
+}
 function raidInfo(r) {
   // 공대: twenty-four raiders gather; the player's other grown classes (Lv 8 and up) among them.
   const party = CLASSES.filter(c => c !== chosenClass && best[c.id] && best[c.id].lvl >= 8).map(c => `${c.name} Lv ${best[c.id].lvl}`);
@@ -2299,7 +2310,7 @@ function raidInfo(r) {
     <div class="party">${raidSet(r.id, chosenClass.id).map(([k, n]) => {
       const owned = bag(chosenClass).includes(`${k}:${GEAR[chosenClass.id][k].indexOf(n)}`);
       return `${{ weapon: '무기', armor: '갑옷', shield: '방패' }[k]} ${n}${owned ? '(보유)' : ''}`;
-    }).join(', ')}</div>
+    }).join(', ')}</div>${bossGearLine(r)}
     <div class="state">${raidOpen(r) ? `${War.raidSize()}인 공격대 레이드` : raidLock(r)}</div>`;
   $('#stage-info').querySelectorAll('[data-rdiff]').forEach(b => {
     b.onclick = () => { (settings.raidDiff = settings.raidDiff || {})[r.id] = b.dataset.rdiff; saveJson('bs_settings', settings); audio && audio.play('click'); raidInfo(r); };
@@ -3426,6 +3437,7 @@ function applyGear() {
   const fxTint = ws && ws.dress && ws.dress.fxTint || null; // a filter, or one per effect (TAECHO_DRESS)
   p.swing = ws && ws.swing && have(set.hit).length ? { ...ws.swing, hit: have(set.hit), heavy: ws.swing.heavy ? have(set.heavy) : null, tint: fxTint } : null;
   p.sig = ws && ws.sig && EGG_SIG[ws.sig] ? EGG_SIG[ws.sig] : null; // 콜라보 숨은 무기의 전용 기술 (egg.js)
+  p.bossSig = ws && ws.craft && ws.craft.boss && BOSS_GEAR[ws.craft.bossGear] ? BOSS_GEAR[ws.craft.bossGear].sig : null; // 레이드 보스 장비의 보스 기술 (bossgear.js)
   p.swingTint = ws && ws.swingTint || null; // (콜라보 무기의 휘두름 빛깔: 직업 기본 베기 그림을 그 무기 색으로, 이타치는 검붉게)
   p.trail = far && ws && ws.rarity && have(ABYSS_TRAIL.layers).length ? { ...ABYSS_TRAIL, layers: have(ABYSS_TRAIL.layers), tint: fxTint } : null;
 }
@@ -3769,6 +3781,81 @@ function fireSig(S, t) {
   }
   if (!G.sigSaid || G.t - G.sigSaid > 20) { G.sigSaid = G.t; say(`${S.name}!`, 'sys'); }
 }
+/** 레이드 보스 장비의 보스 기술 (bossgear.js sig): 판정 몇 개를 차례로, 그 보스의 이펙트로. 보이는 것 = 맞는 것: 원은 지름, 줄은 길이와 폭,
+ *  기둥은 폭을 판정에 맞춰 그림 (fxTiles·fxRect). 한 번에 그림은 열 장 남짓, 재사용 6~8초라 예산을 따지지 않음 (fireSig와 같음). */
+function bgFitW(id, wT) { // 폭을 wT칸에 맞추고 세로는 제 비율 (기둥)
+  const f = M.fx[id], u = f && fxUnion(id);
+  if (!f) return id;
+  const uw = u ? u.x1 - u.x0 : f.w, uh = u ? u.y1 - u.y0 : f.h;
+  return fxRect(id, wT, +(uh * (wT * TILE / uw) / TILE).toFixed(2), 'bw');
+}
+function fireBossSig(S, t) {
+  const p = G.player, aim = Math.atan2(t.ty - p.ty, t.tx - p.tx);
+  const px = tx => tx * TILE + TILE / 2, py = ty => ty * TILE + TILE - 30; // (칸의 가운데: fxAtTile과 같은 자리)
+  const foeOk = e => e.m && e.hp > 0 && !e.ally && !(e.war && e.team === SIDE);
+  const reach = (S.parts.find(q => q.shape === 'line' && (!q.at || q.at === 'self')) || { len: 4 }).len;
+  const o = { must: true, solid: true };
+  const at = q => q.at === 'target' ? [t.tx, t.ty] : q.at === 'end' ? [p.tx + Math.cos(aim) * reach, p.ty + Math.sin(aim) * reach] : [p.tx, p.ty];
+  if (S.line && (!G.bossLineAt || G.t - G.bossLineAt > 12)) { G.bossLineAt = G.t; G.bubble = { text: S.line, t: G.t }; }
+  const fire = q => {
+    if (G.dead || !G.player) return;
+    const [ax, ay] = at(q), ang = aim + (q.off || 0), ux = Math.cos(ang), uy = Math.sin(ang);
+    // 판정 모양 하나 (bossgear.js parts) → 그 안의 적, 그림 자리
+    let inside, centers = [];
+    if (q.shape === 'line') {
+      const side = (q.side || 0) * Math.max(1, q.w + 0.3), a0 = q.cross ? -q.len / 2 : -0.5, a1 = q.cross ? q.len / 2 : q.len;
+      const ox = ax - uy * side, oy = ay + ux * side;
+      inside = e => { const dx = e.tx - ox, dy = e.ty - oy, al = dx * ux + dy * uy; return al >= a0 && al <= a1 && Math.abs(dx * uy - dy * ux) <= q.w / 2; };
+      const m = (a0 + a1) / 2, L = a1 - a0;
+      centers = [[ox + ux * m, oy + uy * m, L]];
+    } else if (q.shape === 'cone') {
+      inside = e => { const dx = e.tx - p.tx, dy = e.ty - p.ty, d = hypot(dx, dy); return d <= q.r && (d < 0.5 || (dx * ux + dy * uy) / d >= 0); };
+      centers = [[p.tx + ux * q.r / 2, p.ty + uy * q.r / 2]];
+    } else if (q.shape === 'foes') {
+      const near = G.enemies.filter(e => foeOk(e) && hypot(e.tx - p.tx, e.ty - p.ty) <= q.range).sort((a, b) => (a === t ? -1 : b === t ? 1 : hypot(a.tx - p.tx, a.ty - p.ty) - hypot(b.tx - p.tx, b.ty - p.ty))).slice(0, q.n);
+      centers = near.map(e => [e.tx, e.ty]);
+      inside = e => centers.some(([cx, cy]) => hypot(e.tx - cx, e.ty - cy) <= q.r);
+    } else {
+      let cx = ax, cy = ay;
+      if (q.spread) { const [i, n, d] = q.spread, a = aim + i * Math.PI * 2 / n; cx += Math.cos(a) * d; cy += Math.sin(a) * d; }
+      const r0 = q.shape === 'band' ? q.r0 : -1;
+      inside = e => { const d = hypot(e.tx - cx, e.ty - cy); return d <= q.r && d > r0; };
+      centers = [[cx, cy]];
+    }
+    for (const [id, mode, tint, headLeft] of q.fx || []) {
+      if (!M.fx[id]) continue;
+      const tn = tint || null;
+      for (const [cx, cy, L] of centers) {
+        const x = px(cx), y = py(cy);
+        if (mode === 'stretch') { const rf = ux >= 0; fxAt(fxRect(id, L, q.w, 'bs'), x, y, { ...o, rot: headLeft ? (rf ? ang : ang + Math.PI) : ang, flip: headLeft ? rf : false, tint: tn }); }
+        else if (mode === 'beam') fxAt(fxRect(id, q.w, L, 'bb'), x, y, { ...o, rot: ang - Math.PI / 2, tint: tn });
+        else if (mode === 'stamp') { const k = fxTiles(id, Math.min(q.w, L / 2)); for (const f of [-1 / 3, 0, 1 / 3]) fxAt(k, px(cx + ux * L * f), py(cy + uy * L * f), { ...o, tint: tn, delay: (f + 1 / 3) * 0.15 }); }
+        else if (mode === 'pillar') { const k = bgFitW(id, q.r * 2), h = fxMid(k)[3]; fxAt(k, x, y + 24 - h / 2, { ...o, tint: tn }); }
+        else if (mode === 'ringstamp') { const rr = q.shape === 'band' ? (q.r0 + q.r) / 2 : q.r * 0.6, n = 6, k = fxTiles(id, q.shape === 'band' ? q.r - q.r0 : q.r * 0.8);
+          for (let i = 0; i < n; i++) { const a = aim + i * Math.PI * 2 / n; fxAt(k, px(cx + Math.cos(a) * rr), py(cy + Math.sin(a) * rr), { ...o, tint: tn, delay: i * 0.04 }); } }
+        else if (q.shape === 'cone') fxAt(fxRect(id, q.r * 2, q.r, 'bc'), x, y, { ...o, rot: ang + Math.PI / 2, tint: tn });
+        else fxAt(fxTiles(id, q.r * 2, 'bf'), x, y, { ...o, tint: tn }); // fit: 원·고리의 지름
+      }
+    }
+    if (!(q.k > 0)) return;
+    const hits = G.enemies.filter(e => foeOk(e) && inside(e));
+    if (q.pull) for (const e of hits) { const [cx, cy] = centers[0]; if (e.kind !== 'boss' && e.kind !== 'mini' && !e.cmdr && !e.gate && !e.war && hypot(e.tx - cx, e.ty - cy) >= 1) gyShove(e, Math.sign(Math.round(cx) - e.tx), Math.sign(Math.round(cy) - e.ty)); }
+    G.procHitting = true;
+    for (const e of hits) for (let i = 0; i < (q.hits || 1); i++) hurtEnemy(e, gyeokBase() * q.k);
+    G.procHitting = false;
+    if (q.dot) {
+      const D = q.dot;
+      for (const e of hits.slice(0, 8)) for (let i = 1; i <= D.n; i++) later(i * D.every, () => {
+        if (!(e.hp > 0) || !e.m) return;
+        if (D.fx && i % 2 === 1) addFx(D.fx, e.x, e.y - 18, { must: true, scale: D.scale || 0.5 });
+        G.procHitting = true; hurtEnemy(e, gyeokBase() * D.k); G.procHitting = false;
+      });
+    }
+  };
+  for (const q of S.parts) if (q.delay) later(q.delay, () => fire(q)); else fire(q);
+  quake('heroBig');
+  if (!G.bossSigSaid || G.t - G.bossSigSaid > 20) { G.bossSigSaid = G.t; say(`${S.name}!`, 'sys'); }
+}
 /** The wearer struck ('hit') or was struck ('hurt'): each worn 격 may go off. */
 function gyeokProc(on, t) {
   const p = G.player;
@@ -3796,6 +3883,7 @@ function gyeokProc(on, t) {
     }
   }
   if (on === 'hit' && p.sig && t && t.m && G.t >= (G.sigAt || 0) && (!p.sig.chance || Math.random() < p.sig.chance)) { G.sigAt = G.t + p.sig.cd; fireSig(p.sig, t); }
+  if (on === 'hit' && p.bossSig && t && t.m && G.t >= (G.bossSigAt || 0)) { G.bossSigAt = G.t + p.bossSig.cd; fireBossSig(p.bossSig, t); }
   if (!p.gyeoks || !p.gyeoks.length || !t || !t.m) return;
   G.gyeokCd = G.gyeokCd || {};
   for (const g of p.gyeoks) {
@@ -5166,9 +5254,9 @@ function pickGear(g) {
     autoWearDrop(sp.kind, specialBase(sp, G.cls.id), g.sp);
     (G.gained = G.gained || []).push('★' + name);
     saveJson('bs_progress', progress);
-    const fl = g.egg ? '풍문의 무기' : g.oldb || (sp.craft && sp.craft.oldb) ? '구바람 무기' : sp.craft && sp.craft.flashy ? '망토' : '진품'; // (화려한 망토: 그 이름으로; 콜라보 숨은 무기: grantEgg)
-    if (g.egg || g.oldb) audio.play('promote');
-    say(`${fl === '진품' ? '진품 장비' : fl} ${josa(name, '을', '를')} 얻었습니다! (${sp.opt.text})`, 'sys');
+    const fl = g.egg ? '풍문의 무기' : g.oldb || (sp.craft && sp.craft.oldb) ? '구바람 무기' : sp.craft && sp.craft.boss ? '보스 장비' : sp.craft && sp.craft.flashy ? '망토' : '진품'; // (화려한 망토: 그 이름으로; 콜라보 숨은 무기: grantEgg)
+    if (g.egg || g.oldb || g.boss) audio.play('promote');
+    say(`${fl === '진품' ? '진품 장비' : fl} ${josa(name, '을', '를')} 얻었습니다! (${sp.opt.text}${sp.craft && sp.craft.boss ? `, 보스 기술 ${BOSS_GEAR[sp.craft.bossGear].sig.name}` : ''})`, 'sys');
     banner(`★ ${fl}: ${name}`);
     specialMoment(name, fl);
     return;
@@ -5352,6 +5440,7 @@ function showPieceTip(cls, kind, t, id) {
     for (const o of sp.addLines || []) lines.push(`<div class="o2">추가 옵션: ${o}</div>`);
     if (sp.gyeok && GYEOK[sp.gyeok]) lines.push(`<div class="gy">${gyeokText(sp.gyeok, cls.id)}</div>`);
     if (sp.ward) lines.push(`<div class="gy">${STATUS[sp.ward].name} 막기: ${STATUS[sp.ward].name}에 걸리지 않는다</div>`);
+    if (sp.craft && sp.craft.boss && BOSS_GEAR[sp.craft.bossGear]) lines.push(`<div class="gy">보스 기술 ${bossSigText(BOSS_GEAR[sp.craft.bossGear].sig)}</div>`);
     if (!sp.craft && !sp.rarity && sp.src) { const S = SOURCE_SET[sp.raid ? 'raid' : 'hunt'], st = S.steps[0]; lines.push(`<div class="pr">세트: ${(SPECIAL_PREFIX[sp.src] || '').trim()} 진품 2부위면 ${st[1].map(o => SET_LINE_TEXT[o]).join(', ')}, ${PROCS[st[2]].name} (3부위면 최종 피해 +5% 더)</div>`); }
     if (sp.craft && sp.craft.set && MUSIN_SET[sp.craft.set]) lines.push(`<div class="pr">세트: ${MUSIN_SET[sp.craft.set].name} (${MUSIN_SET[sp.craft.set].when || '같은 신수의 갑옷 + 기운'}): ${MUSIN_SET[sp.craft.set].text}</div>`);
     // 전장 각인 (warperks.js): 대항전 안에서만 켜지는 것은 따로, 계열 세트와 함께
@@ -5389,6 +5478,7 @@ function wornGyeok(cls, g) {
     // (무기의 격은 무기 순위만큼 자란 그대로: 범위·연쇄·장판 시간 — tierGyeok)
     if (sp.gyeok && GYEOK[sp.gyeok]) lines.push(gyeokText(k === 'weapon' ? tierGyeok({ ...gyeokFor(sp.gyeok, cls.id) }, weaponEff(cls, g)) : sp.gyeok, cls.id));
     if (sp.ward) lines.push(`${STATUS[sp.ward].name} 막기: ${STATUS[sp.ward].name}에 걸리지 않는다`);
+    if (sp.craft && sp.craft.boss && BOSS_GEAR[sp.craft.bossGear]) lines.push(`보스 기술 ${bossSigText(BOSS_GEAR[sp.craft.bossGear].sig)}`);
     if (sp.proc && !lines.some(l => l.startsWith(PROCS[sp.proc].name + ':'))) lines.push(`${PROCS[sp.proc].name}: ${PROCS[sp.proc].text}`);
   }
   const mset = musinSetOf(g);
@@ -5856,7 +5946,8 @@ function openPiecePop(kind, t, spId = null) {
     if (sp && sp.gyeok && GYEOK[sp.gyeok]) gys.push(gyeokText(sp.gyeok, cls.id));
     if (dragon) gys.push(gyeokText(dragonGyeok(cls.id, st)));
     if (gys.length) L.push(`<div class="gy"><b>격</b>: ${gys.join('<br>')}</div>`);
-    else L.push('<div class="none">격 없음</div>');
+    else if (!(sp && sp.craft && sp.craft.boss)) L.push('<div class="none">격 없음</div>');
+    if (sp && sp.craft && sp.craft.boss && BOSS_GEAR[sp.craft.bossGear]) L.push(`<div class="gy"><b>보스 기술</b>: ${bossSigText(BOSS_GEAR[sp.craft.bossGear].sig)}</div>`);
     // 용무기 백 (2026-12-06): 5성까지 강화, ★5는 흰빛 제십 외형
     if (sp && sp.craft && sp.craft.special && sp.craft.sahyung === 'baek') {
       const bp = n => Math.round((sp.craft.pow + sp.craft.starStep * (n - 1)) * 10) / 10;
@@ -6145,7 +6236,7 @@ const BACK_LAYERS = [['#epop', closePiecePop], ['#promo-fx', () => $('#promo-fx'
   ['#name-win', () => $('#nw-no').click()], ['#side-win', () => $('#sw-later').click()], ['#story-card', () => $('#story-card').click()],
   // (연출 전수 점검 2026-12-13: 무한장 창과 살펴보기 창이 뒤로 가기에 닫히지 않아 마을에서 뒤로 가기가 아무것도 안 했다)
   ['#mh-win', () => $('#mh-win-close').click()], ['#who-win', () => closeWho()], ['#coordi', () => $('#coordi-close').click()], ['#party-pick', () => $('#pp-close').click()],
-  ['#forge', () => $('#forge-close').click()], ['#trade', () => $('#close-trade').click()], ['#codex', () => $('#close-codex').click()], ['#ycodex', () => $('#ycodex-close').click()], ['#town-pick', () => $('#town-pick-close').click()],
+  ['#forge', () => $('#forge-close').click()], ['#trade', () => $('#close-trade').click()], ['#market', () => Mk.closeMarket()], ['#codex', () => $('#close-codex').click()], ['#ycodex', () => $('#ycodex-close').click()], ['#town-pick', () => $('#town-pick-close').click()],
   ['#backup', () => $('#backup-close').click()], ['#tree', () => $('#close-tree').click()], ['#equip', closeEquipWindow], ['#sounds', () => $('#close-sounds').click()]];
 function closeTopLayer() {
   for (const [sel, close] of BACK_LAYERS) {
@@ -6212,10 +6303,13 @@ function codexItems(cls) {
       out.push({ sp, grade: 'special', tag: '구바람', kind: sp.kind, name: '구바람의 ???', icon: pieceIcon(cls, sp.kind, t, sp.id), pow: '??', owned: false, shadow: true, from: '???', hint: OLDB_HINT });
       continue;
     }
-    out.push({ sp, grade: sp.craft && !sp.craft.special && !sp.craft.egg ? 'craft' : 'special', tag: sp.craft && sp.craft.oldb ? '구바람' : sp.craft && sp.craft.egg ? '드랍 전용' : sp.craft && sp.craft.myeongpum ? '명품의' : undefined, kind: sp.kind, name: specialName(sp, cls.id),
+    // 레이드 보스 장비 (bossgear.js): 그 레이드에서만, 지금 확률과 천장
+    if (sp.craft && sp.craft.boss) { const r = RAIDS.find(x => x.id === sp.craft.bossGear);
+      from = `${r ? r.name : ''} 승리 때 드물게 (일반 ${Math.round(BOSS_DROP.normal.p * 100)}%, 영웅 ${Math.round(BOSS_DROP.hero.p * 100)}%, 신화 ${Math.round(BOSS_DROP.myth.p * 100)}%, 확정까지 일반 ${bossGearLeft(sp.craft.bossGear, 'normal')}판)`; }
+    out.push({ sp, grade: sp.craft && !sp.craft.special && !sp.craft.egg ? 'craft' : 'special', tag: sp.craft && sp.craft.boss ? '보스 장비' : sp.craft && sp.craft.oldb ? '구바람' : sp.craft && sp.craft.egg ? '드랍 전용' : sp.craft && sp.craft.myeongpum ? '명품의' : undefined, kind: sp.kind, name: specialName(sp, cls.id),
       icon: pieceIcon(cls, sp.kind, t, sp.id) || picture(craftPicture(sp, cls.id, b.includes('sp:' + sp.id) ? starOf(cls, 'sp:' + sp.id) : 1)),
       pow: specialPower(sp, cls.id), owned: b.includes('sp:' + sp.id), from,
-      opt: [sp.opt.text, sp.gyeok && GYEOK[sp.gyeok] ? gyeokFor(sp.gyeok, cls.id).name : '', sp.ward ? `${STATUS[sp.ward].name} 막기` : ''].filter(Boolean).join(', '),
+      opt: [sp.opt.text, sp.gyeok && GYEOK[sp.gyeok] ? gyeokFor(sp.gyeok, cls.id).name : '', sp.ward ? `${STATUS[sp.ward].name} 막기` : '', sp.craft && sp.craft.boss ? `보스 기술 ${BOSS_GEAR[sp.craft.bossGear].sig.name}` : ''].filter(Boolean).join(', '),
       // 악마 심판의낫 not yet had: the 지하국대적's own drop, as a hint (items.js HIDDEN_HINTS)
       hint: !b.includes('sp:' + sp.id) && HIDDEN_HINTS[sp.id] || null });
   }
@@ -6243,7 +6337,7 @@ function weaponLadderKey(it) {
   if (c && c.special && c.sahyung === 'baek') return [10, 0, 0];
   if (c && c.fromDragon) return [11, 0, 0];
   if (c && c.sahyung && SAHYUNG_LINE[c.sahyung]) return [8, ...SAHYUNG_LINE[c.sahyung]];
-  if (c && (c.city || c.egg || c.oldb)) return [7, pw, c.oldb ? 1 : 0];
+  if (c && (c.city || c.egg || c.oldb || c.boss)) return [7, pw, c.oldb ? 1 : c.boss ? 2 : 0];
   if (it.abyss) return [6, it.abyss === 'taecho' ? 1 : 0, 0];
   if (c && c.sinsu) return [5, pw, 0];
   if (c && c.judge) return [4, craftDepth(c), 0];
@@ -8592,7 +8686,7 @@ function frame(now) {
       update(dt * 0.35);
     } else update(dt);
   }
-  if (T && !G && !$('#town').hidden) { updateTown(dt); if (T.area !== MUHAN_HALL) Social.socialTick(dt, 'town'); }
+  if (T && !G && !$('#town').hidden) { updateTown(dt); if (T.area !== MUHAN_HALL) Social.socialTick(dt, 'town'); if (T) Mk.marketTick(dt, T.area === townHub()); }
   const pu = performance.now();
   GLR.begin();
   render(now / 1000);
@@ -13742,6 +13836,7 @@ function pityLine(r, cls) {
   const bk = SPECIAL.cr_baek_special;
   if (bk && (bk.craft.dropFrom || []).includes(r.id)) parts.push(`용무기 백 ${left(progress.baekDry, BAEK_DROP.pity)}판 뒤`);
   if (r.id === 'raid_hell') parts.push(`악마 심판의낫 ${left(progress.akDry, PITY.akma)}판 뒤`);
+  if (BOSS_ITEM_OF[r.id] && SPECIAL[BOSS_ITEM_OF[r.id]]) parts.push(`보스 장비 ${bossGearLeft(r.id, 'normal')}판 뒤`); // (bossgear.js: 일반으로 셈, 영웅과 신화는 더 빨리)
   if (raidDiffOpen(r.id, 'myth')) parts.push(`신화 전리품 신화 ${left(progress.mythDry, MYTH_LOOT.pity)}판 뒤`);
   return parts.length ? `확정: ${parts.join(', ')}` : '';
 }
@@ -14149,6 +14244,7 @@ function clearStage() {
     later(1.2, () => banner(`레이드 전용: ${names}`));
     G.drops.push({ x: p.x, y: p.y + 30, kind: 'chest' });
     rollGearFind(null, 'raid'); // (전리품: 사흉·이계 장비의 완성품, 이긴 레이드에서)
+    rollBossGear(p); // (레이드 보스 장비: 그 보스만, 난이도와 천장)
     // 지하국대적: now and then 악마 심판의낫 itself (items.js AKMA_DROP), for a class that wields it.
     const ak = SPECIAL.cr_judge_weapon3;
     // (천장 2026-12-19: 4%에 끝이 없었다 → PITY.akma번째 승리에는 반드시, progress.akDry)
@@ -21528,10 +21624,13 @@ function lifeFace(a, b) {
 }
 
 /** A place for a scene near the hero (on the screen), open round it, off the doors, gates and folk; its search. */
-function lifePlace(need = 3) {
-  const m = townHubArea(), t = m.tile, hx = Math.floor(T.x / t), hy = Math.floor((T.y - 2) / t);
+function lifePlace(need = 3, at = null, mid = !!at) {
+  // (at: 장면을 그 자리 둘레에: 장터의 시끌시끌은 거간꾼 좌판 가까이. mid: 화면 가운데 (왼쪽 단추줄과 오른쪽 지도에 가리지 않게), 못 찾으면 예전대로)
+  const m = townHubArea(), t = m.tile, hx = Math.floor((at ? at[0] : T.x) / t), hy = Math.floor(((at ? at[1] : T.y) - 2) / t);
+  const camX = T.camX ?? T.x - VW / 2, camY = T.camY ?? T.y - 30 - VH / 2;
   for (let i = 0; i < 30; i++) {
-    const x = hx + Math.round((Math.random() * 2 - 1) * 9), y = hy + Math.round((Math.random() * 2 - 1) * 5);
+    const x = hx + Math.round((Math.random() * 2 - 1) * (mid ? 6 : 9)), y = hy + Math.round((Math.random() * 2 - 1) * (mid ? 3 : 5));
+    if (mid) { const sx = (x * t + t / 2 - camX) / VW, sy = (y * t + t - camY) / VH; if (sx < 0.36 || sx > 0.72 || sy < 0.3 || sy > 0.85) continue; }
     if (Math.abs(x - hx) + Math.abs(y - hy) < 4) continue; // (not on the hero: a little way off, where it is watched)
     if (x < 2 || y < 2 || x >= m.cols - 2 || y >= m.rows - 2) continue;
     let open = 0;
@@ -21555,7 +21654,7 @@ function lifePlace(need = 3) {
     if (slots.length < need) continue;
     return { x, y, cx, cy, F, far, fade, doors, slots, m };
   }
-  return null;
+  return mid ? lifePlace(need, at, false) : null;
 }
 /** An actor comes into the scene: set at a cell far off, walking to slot i. */
 function lifeEnter(sc, a, i, from = null) {
@@ -21837,9 +21936,9 @@ function townSidestep(a) {
 function lifeStart(want = null) {
   const L = T.life, have = lifeActors().length;
   const kinds = Object.keys(LIFE_SCENES).filter(k => !L.recent.includes(k) && !LIFE_CALLED.includes(k));
-  const k = want || lifeRnd(kinds), need = { group: 5, guild: 4, beggar: 3, show: 3, party: 3, dogs: 3, patrol: 3, fight: 3, busk: 6, shout: 4, recruit: 3, newbie: 3, duel: 3, fans: 3, follow: 1 }[k] || 2;
+  const k = want || lifeRnd(kinds), need = { group: 5, guild: 4, beggar: 3, show: 3, party: 3, dogs: 3, patrol: 3, fight: 3, busk: 6, shout: 4, mkhawk: 3, mkbuzz: 5, recruit: 3, newbie: 3, duel: 3, fans: 3, follow: 1 }[k] || 2;
   if (have + need > LIFE.maxActors) return;
-  const pl = lifePlace(need);
+  const pl = lifePlace(need, k === 'mkbuzz' ? mkBuzzAt() : null) || (k === 'mkbuzz' ? lifePlace(need) : null);
   if (!pl) return;
   const sc = { kind: k, ...pl, actors: [], i: 0, wait: 0, t: 0 };
   const steps = LIFE_SCENES[k](sc);
@@ -22276,7 +22375,7 @@ window.__heroFame = () => (T ? heroFame() : null);
 window.__heroReact = (o = {}) => { if (!T) return null; const a = lifeActor('hero', o); return { line: heroReactLine(a), cat: T.reactLast, choices: heroReactChoices(a).map(c => c[1] + ':' + c[0]) }; };
 
 // The scenes the hero's own doings call (never drawn at random): a crowd round a famous hero standing about, a newcomer at its heels.
-const LIFE_CALLED = ['fans', 'follow'];
+const LIFE_CALLED = ['fans', 'follow', 'mkbuzz'];
 function lifeHeroWatch(L, dt) {
   T.idleT = T.moving ? 0 : (T.idleT || 0) + dt;
   if (T.idleT > 180 && !T.idleEgg) { T.idleEgg = true; eggCount('idle'); }
@@ -22432,6 +22531,48 @@ Object.assign(LIFE_SCENES, {
       [0, 'wait', 13], [0, 'say', lifeLine('react.follow.bye', nb), 1.8], [-1, 'fn', () => { nb.follow = 0; lifeLeaveFrom(sc, nb); void t; }]];
   },
 });
+
+// 장터 호객 (2026-12-19, market.js): 장꾼 하나가 AI 좌판의 진짜 물건과 값을 외치고, 구경꾼 둘이 와서 묻는다. 흥정이 되면 그 좌판에서
+// 실제로 팔리고 (물량이 줄고) [장터] 소식이 뜬다. 사람 수는 다른 장면과 같은 틀 (LIFE.maxActors) 안에서.
+Object.assign(LIFE_SCENES, {
+  mkhawk(sc) {
+    const h = Mk.hawkScene(), s = lifeActor('hero', { pz: 'trader' });
+    lifeEnter(sc, s, 0);
+    const ring = lifeRing(sc.m, sc.F, sc.x, sc.y, 1);
+    if (ring.length < 2) return null;
+    sc.slots = [sc.slots[0], ...ring];
+    const w = [1, 2];
+    // (장터에서 산 AI가 자랑하러 오기도: 그 이름과 직업으로)
+    const by = Math.random() < 0.35 ? Mk.marketBuyer() : null;
+    for (const i of w) { const a = lifeActor('hero', i === 2 && by ? { ...lifeLook(undefined, by.c), name: by.n } : {}); lifeEnterRing(sc, a, sc.slots[i]); a.delay = 2 + (i - 1) * 0.8; }
+    const deal = !!h.item && Math.random() < 0.6;
+    return [[[0], 'walk'], [0, 'face', -2], ...(h.kind ? [[0, 'icon', h.kind]] : []), [0, 'say', h.call(), 2.6], [0, 'say', h.call(), 2.4],
+      [w, 'walk'], ...w.map(i => [i, 'face', 0]), [2, 'say', by ? Mk.buzzLine('show', { item: by.item }) : h.ask(), 1.8], [1, 'say', h.ask(), 1.8], [0, 'face', 1],
+      ...(deal ? [[0, 'say', h.deal(), 1.8], [[0, 1], 'shake'], [1, 'coin', 0], [-1, 'fn', h.sold]]
+        : [[0, 'say', h.nodeal(), 1.6], [1, 'say', lifeRnd(['에이 비싸다', '다음에 오겠소', '좀 더 둘러보고 오리다']), 1.4]]),
+      [0, 'icon', null], [w, 'go'], [0, 'say', h.call(), 2], [[0], 'go']];
+  },
+  // 시끌시끌 (불려서만, market.js buzz → A.crowd): 귀한 물건을 내놓은 장꾼 둘레로 구경꾼이 몰려 한 마디씩, 하나가 사 가기도.
+  mkbuzz(sc) {
+    const c = mkBuzzInfo || { level: 1, item: '귀한 물건' };
+    const s = lifeActor('hero', { pz: 'trader', name: c.seller && c.seller !== '경매장' ? c.seller : undefined });
+    const ring = lifeRing(sc.m, sc.F, sc.x, sc.y, 2);
+    if (ring.length < 4) return null;
+    sc.slots = [sc.slots[0], ...ring];
+    lifeEnter(sc, s, 0);
+    const n = Math.min(ring.length, 3 + c.level), w = [];
+    for (let i = 1; i <= n; i++) { w.push(i); const a = lifeActor('hero'); lifeEnterRing(sc, a, sc.slots[i]); a.delay = 0.4 + (i - 1) * 0.35; a.speed = 80; }
+    const ctx = { item: c.item, seller: s.name }, talk = [];
+    for (let i = 1; i <= n; i++) talk.push([i, 'say', Mk.buzzLine(i === 1 ? 'buzz' : lifeRnd(['buzz', 'buzz', 'buzzAuc']), ctx), 1.5]);
+    const sold = Math.random() < 0.4;
+    return [[[0], 'walk'], [0, 'face', -2], [0, 'say', `귀한 물건이오! ${c.item}!`, 2.2], [w, 'walk'], ...w.map(i => [i, 'face', 0]), ...talk,
+      ...(sold ? [[1, 'say', Mk.buzzLine('got', ctx), 1.8], [[0, 1], 'shake'], [1, 'coin', 0]] : [[0, 'say', '밀지 마시오, 밀지 마!', 1.8]]),
+      [w, 'go'], [0, 'wait', 1], [[0], 'go']];
+  },
+});
+let mkBuzzInfo = null;
+/** 거간꾼이 보이는 데 있으면 그 자리 (시끌시끌 장면을 그 둘레에), 아니면 null (주인공 둘레). */
+function mkBuzzAt() { const n = T && T.folk && T.folk.find(f => f.id === 'market'); return n && hypot(n.x - T.x, n.y - T.y) < 360 ? [n.x, n.y + 40] : null; }
 
 // ---- 말 걸기 (2026-12-06, 사용자 "npc 말걸기능 아무런 상호작용이 없는 애들이 있음", docs/9cha_rules.md "마을 사람과 말 걸기")
 // The stall folk and the guards used to show 「말 걸기」 and do nothing. Each who stands for something does it now; the guards, the
@@ -22615,6 +22756,7 @@ function townFolkAll() {
   });
   for (const n of muhanFolk(T.town, td)) out.push(n); // 무한장: 무두 by its door, 무천 and the 열쇠교환상 in the lobby
   for (const n of GH.ghFolk(T.town, td)) out.push(n); // 문파관: 문주, 장로, 사범, 창고지기, 게시판
+  for (const n of marketFolk(T.town, td)) out.push(n); // 장터 거간꾼
   folkClear(out, td);
   return (td.folkList = out);
 }
@@ -22695,6 +22837,7 @@ function enterTown(cls, town, at) {
   // by the one it talked to, and the town's people go on where they were. A run (startRun) ends it: after one, the 남문.
   const was = T && T.stay && T.cls === cls && T.town === town && M.ui.ytown && M.ui.ytown.areas[T.area] && T.area !== 'arena' ? T : null;
   if (!was) { try { townNewsScan(cls); } catch (e) { console.warn('town news', e); } } // (마을 소식: 지난번 마을 뒤로 해낸 일)
+  if (!was) Mk.marketArrive(); // (장터: 자리를 비운 사이 내 좌판에서 팔린 것)
   // Out of a run: its effect sheets are let go (the next run loads its own), and its pictures
   // (the ground, its monsters, the war's field and fighters); the town's own are loaded.
   fxRunPin.clear(); // (리팩토링 점검: 레이드 보스의 고정 이펙트가 마을·수련장에서도 남아 메모리 예산을 먹었음)
@@ -23009,6 +23152,7 @@ function updateTown(dt) {
     if (near) $('#talk').textContent = near.id === 'board' || (near.id === 'clerk' && !townDef() && M.ui.ytown) ? '알림판 보기' : near.id === 'mhsstone' || near.id === 'gh_board' ? `${near.label} 보기` : `${near.label}에게 말 걸기`; // (비석에게 말 걸기는 어색: 보기)
     if (near && near.lines) { near.k = (near.k + 1) % near.lines.length; near.line = near.id.startsWith('grd') && Math.random() < 0.6 ? Ln.line('guard.idle', near) : near.lines[near.k]; }
     if (near && near.id === 'clerk' && townDef()) near.line = clerkLine();
+    if (near && near.id === 'market') near.line = Mk.marketCry(); // (거간꾼: 지금 좌판의 물건과 값으로)
     // (가게 사람의 인사: 형편을 보고. 아니면 그 사람의 원래 말)
     if (near && near.id !== 'clerk') {
       if (near.line0 === undefined && !near.lines) near.line0 = near.line;
@@ -24518,6 +24662,83 @@ initMuhanReward({
   hud: () => { muhanHudShown = ''; if (T && T.area === MUHAN_HALL) muhanHud(); },
   wallet: () => { const el = $('#town-gold'); if (el) el.innerHTML = walletHTML(progress.gold, progress.coins); },
 });
+
+// ---- 장터 (2026-12-19, market.js): 거래하는 물건은 재료(MAT_PRICE), 사냥터 장비의 사본, 코디(경매, 떠돌이)뿐. 레이드 장비, 진품, 용무기, 콜라보는 아니다.
+/** 장터가 다루는 재료가 열렸는가: 상인의 재료처럼 그 재료가 나는 땅이나 레이드를 깬 뒤 (금린은 8등급 땅부터). */
+function mkMatOpen(id) {
+  if (!MATS[id] || !MAT_PRICE[id]) return false;
+  if (QUERY.has('all')) return true;
+  const lvOf = f => { const st = STAGES.find(x => x.id === f) || RAIDS.find(x => x.id === f); return st ? (st.level ?? STAGES.indexOf(st)) : 0; };
+  return MATS[id].from.some(f => (progress.cleared[f] || (progress.raids || {})[f]) && (id !== 'gold' || lvOf(f) >= 8));
+}
+/** 사냥터 장비(레이드, 용무기, 진품 아님)의 가방 열쇠인가: 장터가 사본을 사고파는 것은 이것뿐. */
+function mkPlainKey(cls, key) {
+  const m = /^(\w+):(\d+)$/.exec(key);
+  if (!m || !EQ_KINDS.includes(m[1])) return false;
+  const kind = m[1], t = +m[2];
+  return !isDragonKey(cls, key) && !raidOf(cls.id, kind, t) && plainList(cls.id, kind).includes(t);
+}
+/** 그 장비보다 높은 사냥터 장비를 이미 가졌는가 (그러면 그 사본은 쓸 데가 없다). */
+function mkObsolete(cls, key) {
+  const [kind, t] = key.split(':');
+  return bag(cls).some(k => k !== key && k.startsWith(kind + ':') && +k.split(':')[1] > +t && mkPlainKey(cls, k));
+}
+function mkNeed(cls, key) { let n = 0; for (let s = starOf(cls, key); s < STAR_MAX; s++) n += starCost(s).copies; return n; }
+/** 남는 사본: 별을 끝까지 올리고도 남는 것, 또는 더 높은 사냥터 장비가 있어 쓸 데 없는 것. [{ key, n }] */
+function mkSpare(clsId) {
+  const cls = CLASSES.find(c => c.id === clsId);
+  if (!cls) return [];
+  const out = [];
+  for (const [key, n] of Object.entries((progress.copies || {})[clsId] || {})) {
+    if (!(n > 0) || !mkPlainKey(cls, key)) continue;
+    const ex = mkObsolete(cls, key) ? n : n - mkNeed(cls, key);
+    if (ex > 0) out.push({ key, n: ex });
+  }
+  return out;
+}
+/** 지금 반에게 쓸모 있는 사본: 가방의 사냥터 장비로 ★이 다 오르지 않았고 더 높은 것에 밀리지 않은 것, 입은 것 먼저. */
+function mkWant() {
+  const cls = T ? T.cls : chosenClass;
+  if (!cls) return [];
+  const g = savedGear(cls);
+  return bag(cls).filter(k => mkPlainKey(cls, k) && starOf(cls, k) < STAR_MAX && !mkObsolete(cls, k) && copiesOf(cls, k) < mkNeed(cls, k)) // (사본이 이미 넉넉하면 안 판다)
+    .sort((a, b) => (g[b.split(':')[0]] === +b.split(':')[1]) - (g[a.split(':')[0]] === +a.split(':')[1]) || +b.split(':')[1] - +a.split(':')[1]);
+}
+Mk.initMarket({
+  progress: () => progress, save: () => saveJson('bs_progress', progress), say, banner, won, aiName: () => aiName(), innPrice, MATS, get MAT_PRICE() { return MAT_PRICE; }, matOpen: mkMatOpen, matIcon,
+  cls: () => (T ? T.cls : chosenClass), heroName: () => progress.heroName || (T ? T.cls.name : '협객'),
+  townName: () => (T && TOWN_INFO[T.town] ? TOWN_INFO[T.town].name : '국내성'),
+  gearName: (clsId, kind, t) => gearName(clsId, kind, t), pieceIcon: (clsId, kind, t) => { const c = CLASSES.find(x => x.id === clsId); return c ? pieceIcon(c, kind, t, null) : ''; },
+  spare: mkSpare, wantCopies: mkWant, copiesHave: (clsId, key) => { const c = CLASSES.find(x => x.id === clsId); return c ? copiesOf(c, key) : 0; },
+  addCopy: (clsId, key) => { const c = CLASSES.find(x => x.id === clsId); if (c) addCopy(c, key); },
+  takeCopy: (clsId, key, n) => { const c = (progress.copies || {})[clsId]; if (!c || !(c[key] >= n)) return false; c[key] -= n; return true; },
+  cosItems: () => costumeItems(), cosGrades: () => COS_GRADES, cosOwned: id => mkOwnsCos(id),
+  cosPick: grades => { try { return Object.keys(costumeItems()).length ? mkRandomCos(grades, (T ? T.cls : chosenClass || CLASSES[0]).id) : null; } catch (e) { return null; } },
+  giveCos: id => { const ok = mkGiveCos(id); if (ok) say(`코디 [${costumeItems()[id].name}]${particle(costumeItems()[id].name, '을')} 얻었습니다! (마을 코디에서 착용)`, 'sys'); return ok; },
+  bagIcon: () => (M.items && M.items.chest ? `assets/item/${M.items.chest.id}.png` : ''),
+  audio: k => { try { audio && audio.play(k); } catch (e) { /* 소리 없음 */ } },
+  closed: () => syncTownGoal(),
+  classes: () => CLASSES.map(c => ({ id: c.id, name: c.name })), met: names => Social.socialMet(names),
+  // 시끌시끌: 장터 마당에 있으면 구경꾼이 몰리는 장면 하나 (귀한 물건의 등급만큼 사람 수)
+  crowd: c => {
+    if (!T || !T.life || T.area !== townHub() || !M.ui.ytown) return false;
+    mkBuzzInfo = c;
+    const L = T.life;
+    if (L.scenes.some(x => x.kind === 'mkbuzz')) return true;
+    if (L.scenes.length >= LIFE.maxScenes) { L.next = Math.max(L.next, 8); return false; } // (한 장면이 끝나 자리가 나면)
+    return !!lifeStart('mkbuzz');
+  },
+});
+window.__mk = Mk.marketTest; // test
+/** 장터 거간꾼 (각 마을 마당, 남문이나 들어오는 자리 가까이): 말 걸면 장터 창. */
+const MARKET_AT = { gungnae: [2448, 4124], buyeo: [1040, 1596], hanji: [528, 764] };
+function marketFolk(town, td) {
+  const at = MARKET_AT[town];
+  if (!at || !td) return [];
+  return [{ id: 'market', name: '장터 거간꾼', label: '거간꾼', x: at[0], y: at[1], area: td.hub, look: M.ui.ytown.folk.b_peddler ? 'b_peddler' : 'merchant', line: '장이 섰소! 사고팔 물건 있으면 이리 오시오.' }];
+}
+// (코디 목록이 아직 안 읽혔으면 읽은 뒤에 연다: 경매와 떠돌이의 코디가 그 목록에서 나온다)
+function openMarket(tab) { const go = () => Mk.openMarket(tab); if (Object.keys(costumeItems()).length) go(); else loadCostumes().then(go, go); }
 $('#mh-win-go').onclick = () => {
   $('#mh-win').hidden = true;
   if (!T) return;
@@ -25665,6 +25886,11 @@ function townErrand(id) {
   if (id === 'towns') return openTownPick();
   if (id === 'side_hall') return sideHallWay();
   if (id === 'guild') return GH.ghGo(); // 문파관
+  if (id === 'market') { // 장터: 어디서나 열고, 거간꾼 자리를 짚어 둔다 (마당에 없으면)
+    const mf = T && townDef() && townFolkAll().find(f => f.id === 'market');
+    if (mf && !(T.area === mf.area && hypot(mf.x - T.x, mf.y - T.y) < 120)) townMark(mf.x, mf.y, '장터 거간꾼', mf.area);
+    return openMarket();
+  }
   if (id === 'raid') {
     mapTab = 'raid';
     // A raid picked, or the list would open on the map of the hardest hunting ground instead.
@@ -25702,6 +25928,7 @@ function talk() {
   else if (n.id === 'coordi') openCoordi();
   else if (n.id === 'hair') openCoordi('hair'); // (부여성 주막의 소소: 오늘은 머리하기 딱 좋은 날)
   else if (n.id === 'codex') openCodex();
+  else if (n.id === 'market') openMarket(); // 장터
   else if (n.id === 'war') War.openBoard();
   else if (n.id === 'mudu' || n.id === 'mucheon') openMuhan(n.id); // 무한장
   else if (n.id === 'mhkey') openMhKey();
@@ -26757,6 +26984,32 @@ function oldbStep() {
   G.drops.push({ x: G.player.x + 18, y: G.player.y, kind: 'gear', gear: { kind: 'weapon', tier: specialBase(sp, G.cls.id), sp: id, oldb: true }, beam: OLDB_COLOR.beam });
   later(0.8, () => { banner(`구바람 무기: ${specialName(sp, G.cls.id)}`); audio.play('promote'); });
 }
+/** 레이드 보스 장비 (bossgear.js): 레이드를 이길 때 그 보스의 장비가 난이도의 확률로 (BOSS_DROP), 못 받은 승리마다 천장 점수가 쌓여
+ *  BOSS_DROP.pity점이면 반드시. 셈은 레이드마다 (progress.bossGearDry[레이드], 직업 공통). 떨어질 때 보스 빛의 빛기둥, 보스 이름과 외침.
+ *  (레이드 보상 개편이 들어오면 이 셈을 그쪽 천장으로 옮길 수 있게 bossGearPity·bossGearChance로만 읽는다) */
+/** 확정까지 남은 승리 (이 난이도로): 이번 판이 확정이면 1. */
+function bossGearLeft(raid, diff) { const D = BOSS_DROP[diff] || BOSS_DROP.normal; return Math.max(1, Math.ceil((BOSS_DROP.pity - bossGearPity(raid)) / D.w - 1e-9)); }
+function bossGearPity(raid) { return ((progress.bossGearDry || {})[raid]) || 0; }
+function bossGearChance(raid, diff) {
+  const D = BOSS_DROP[diff] || BOSS_DROP.normal;
+  return bossGearPity(raid) + D.w >= BOSS_DROP.pity ? 1 : D.p;
+}
+function rollBossGear(at, force = false) {
+  const raid = G.stage && G.stage.id, id = BOSS_ITEM_OF[raid], sp = id && SPECIAL[id];
+  if (!sp || G.training || G.dummy) return false;
+  const diff = (raidDiff() || {}).id || 'normal', D = BOSS_DROP[diff] || BOSS_DROP.normal, dry = (progress.bossGearDry = progress.bossGearDry || {});
+  if (!force && Math.random() >= bossGearChance(raid, diff)) { dry[raid] = +(bossGearPity(raid) + D.w).toFixed(1); saveJson('bs_progress', progress); return false; }
+  dry[raid] = 0;
+  saveJson('bs_progress', progress);
+  const B = BOSS_GEAR[raid], name = specialName(sp, G.cls.id), x = (at || G.player).x, y = (at || G.player).y - 34;
+  G.drops.push({ x, y, kind: 'gear', gear: { kind: 'weapon', tier: specialBase(sp, G.cls.id), sp: id, boss: true }, beam: `rgb(${B.aura.color})` });
+  const bn = (RAIDS.find(r => r.id === raid) || {}).boss;
+  say(`${josa(bn && bn.name ? bn.name : '보스', '이', '가')} 제 장비를 떨어뜨렸습니다! (${name})`, 'warn');
+  later(2.0, () => { banner(`보스 장비: ${name}`); audio.play('promote'); });
+  if (M.fx[B.aura.fx]) addFx(B.aura.fx, x, y, { must: true, scale: 1.2, tint: B.aura.tint || null });
+  emote('really', G.player);
+  return true;
+}
 /** 대회 챔피언 보상 한 벌(champgear.js): 처음 얻을 때 한 번, 모든 직업 가방에. 별은 챔피언 증표로 올리고 모든 직업이 같이 오른다. */
 // (2026-12-15) 갑옷 부위는 둘(신복, 갑주: champgear.js alt) — 같은 수치, 같은 별, 생김새만 골라 입는다.
 const CHAMP_ALT = { armor: ['armor', 'gapju'] };
@@ -27456,7 +27709,8 @@ function openTrade(who) {
     for (const [id, base] of Object.entries(MAT_PRICE)) {
       // 금린 only once a ground of 8등급 or more that drops it is cleared (rollMats: the early raids give one now and then).
       const lvOf = f => { const st = STAGES.find(x => x.id === f) || RAIDS.find(x => x.id === f); return st ? (st.level ?? STAGES.indexOf(st)) : 0; };
-      if (!QUERY.has('all') && !MATS[id].from.some(f => progress.cleared[f] && (id !== 'gold' || lvOf(f) >= 8))) continue;
+      // (장터 점검 2026-12-19: 레이드의 승리는 progress.raids에 적히는데 progress.cleared만 보아, 레이드에서만 먼저 본 재료가 상인에게 안 나왔다)
+      if (!QUERY.has('all') && !MATS[id].from.some(f => (progress.cleared[f] || (progress.raids || {})[f]) && (id !== 'gold' || lvOf(f) >= 8))) continue;
       const n = bought[id] || 0, cost = Math.round(base * Math.pow(1.3, n) / 100) * 100;
       row(`${MATS[id].name} (${mats[id] || 0})`, n >= MAT_BUYS ? '다음 사냥 뒤에 다시 들여오오' : `재료: 이번 물량 ${MAT_BUYS - n}개 남음`, cost, n >= MAT_BUYS && '품절', () => {
         mats[id] = (mats[id] || 0) + 1;
@@ -34348,6 +34602,13 @@ function drawWeaponAura(V, x, y, now, k = 1) {
     if (V.fx2 && M.fx[V.fx2]) drawFx(V.fx2, x, y - 26 * k, now, 0.8 * k, 0, 'mid', true); // (몸을 감싸는 두 번째 겹: 젠이츠 전기)
     return;
   }
+  // 레이드 보스 장비 (bossgear.js aura): 발밑에 그 보스의 이펙트 한 장을 옅게 (도는 빛과 알갱이는 아래 그대로)
+  if (V.bossFx && M.fx[V.bossFx]) {
+    const a0 = ctx.globalAlpha;
+    ctx.globalAlpha = a0 * 0.55;
+    drawFx(V.bossFx, x, y - 6, now, (V.bossK || 0.5) * k, 0, 'mid', true, false, V.bossTint || null);
+    ctx.globalAlpha = a0;
+  }
   ctx.save();
   if (V.dark !== undefined) {
     // 심낫류: black, laid over the ground (source-over), breathing; the last step's wisps rise from the feet
@@ -36097,6 +36358,10 @@ window.__armory = () => SPECIALS.filter(s => s.craft && s.craft.group).map(s => 
   classes: CLASSES.map(c => c.id).filter(c => (!s.craft.only || s.craft.only.includes(c)) && (s.kind !== 'shield' || hasShield(c))) }));
 window.__variants = c => { const cls = CLASSES.find(x => x.id === c); return yGearVariants(cls, savedGear(cls)); };
 window.__pieceIcon = (k, t, sp) => pieceIcon(G.cls, k, t, sp); // test: its icon
+window.__bossSig = (raid, fake) => { const B = BOSS_GEAR[raid], p = G.player, e = !fake && G.enemies.filter(o => o.m && o.hp > 0 && !o.ally).sort((a, b) => hypot(a.tx - p.tx, a.ty - p.ty) - hypot(b.tx - p.tx, b.ty - p.ty))[0], t = e || { tx: p.tx + 3, ty: p.ty, x: p.x + 144, y: p.y, m: 1 }; if (B) fireBossSig(B.sig, t); return !!e; }; // test: 보스 기술 하나
+window.__bossRoll = (n = 1, diff = 'normal', force = false, dx = 0) => { const k = G.drops.length; let got = 0; const d0 = G.raidDiff; G.raidDiff = diff; for (let i = 0; i < n; i++) if (rollBossGear(dx ? { x: G.player.x + dx, y: G.player.y } : G.player, force)) got++; G.raidDiff = d0; return { got, pity: bossGearPity(G.stage.id), drops: G.drops.length - k }; }; // test: 보스 장비 승리 n번
+window.__bossGive = raid => { const id = BOSS_ITEM_OF[raid]; if (!id) return false; const b = bag(G.cls); if (!b.includes('sp:' + id)) b.push('sp:' + id); wear('weapon', specialBase(SPECIAL[id], G.cls.id), id); return specialName(SPECIAL[id], G.cls.id); }; // test: 끼우기
+window.__bossTint = (raid, off) => { const sp = SPECIAL[BOSS_ITEM_OF[raid]]; if (!sp) return; if (off) { sp.tint0 = sp.tint0 || sp.tint; sp.tint = {}; } else if (sp.tint0) sp.tint = sp.tint0; tintIcons && tintIcons.clear && tintIcons.clear(); }; // test: 물들이기 전 바탕 (비교 그림)
 window.__oldb = () => ({ promo: promoOf(G.cls.id), dens: ((progress.oldb || {})[G.cls.id] || []).slice(), has: bag(G.cls).includes('sp:' + OLDB_OF[G.cls.id]) }); // test: 구바람 순례
 window.__oldbSet = l => { (progress.oldb = progress.oldb || {})[G.cls.id] = l.slice(); }; // test
 window.__killBoss = () => { const e = G.enemies.find(x => x.kind === 'boss'); if (e) killEnemy(e); return !!e; }; // test
