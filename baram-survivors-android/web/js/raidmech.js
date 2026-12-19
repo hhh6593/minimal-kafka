@@ -22,7 +22,7 @@ import { hypot, clamp, rand as rnd, pick, shuffle, particle } from './util.js'; 
 // those who read it walk to where the solver (bestTile) says; the others do not, and take it. The hero is drawn into every one.
 // game.js: bossBrain calls tick (true while the boss is casting: no other blow), the ground and over passes draw, syncUlt the bar.
 
-import { wbTimeline, wbFx, WB_PHASES, wbActAt } from './worldboss.js';
+import { wbTimeline, wbFx, WB_PHASES, wbActAt, Z, SP, ST, TW, BU, DPS, PULL, KN, SH } from './worldboss.js'; // (기술 짓개: worldboss.js와 한 벌)
 import { tgReady, tgTiles, tgEdges, tgRing, tgBeam, tgFlash, tgWarm, tgBatch, tgFlush } from './telegraph.js';
 
 let A = null; // game.js internals (initRaidMech)
@@ -80,18 +80,9 @@ const THEMES = {
 // An entry: t (its kind), name (on the cast bar and banner), cast (s), its own knobs; line: the boss's words as it casts.
 // A boss: theme, gap (s between one blow's end and the next cast, by phase), first (s after it stands), P (its blows by phase: the
 // first of a later phase is cast as that phase begins, then the rest rotate), enrage (the soft enrage's name).
-const Z = (name, cast, shape, o = {}) => ({ t: 'zone', name, cast, shape, ...o });
-const SP = (name, cast, o = {}) => ({ t: 'spread', name, cast, n: 4, r: 2, ...o });
-const ST = (name, cast, o = {}) => ({ t: 'stack', name, cast, on: 'hero', r: 1.6, ...o });
-const TW = (name, cast, o = {}) => ({ t: 'tower', name, cast, n: 3, r: 1.2, ...o });
-const BU = (name, cast, o = {}) => ({ t: 'buster', name, cast, r: 2, ...o });
-const DPS = (name, cast, o = {}) => ({ t: 'dps', name, cast, ...o });
 const AD = (name, cast, o = {}) => ({ t: 'adds', name, cast, n: 2, kind: 'shield', sec: 22, ...o });
-const PULL = (name, cast, o = {}) => ({ t: 'pull', name, cast, n: 3, r: 3, ...o });
-const KN = (name, cast, o = {}) => ({ t: 'knock', name, cast, n: 4, ring: 8, ...o });
 const TE = (name, cast, o = {}) => ({ t: 'tether', name, cast, to: 'raider', need: 7, sec: 9, ...o });
 const PO = (name, cast, o = {}) => ({ t: 'pools', name, cast, n: 3, ...o });
-const SH = (name, cast, o = {}) => ({ t: 'shrink', name, cast, R: 10, ...o });
 // (레이드 감사 2026-12-14 새 기믹) 카운터: 보스가 푸르게 빛나는 1초 안에 기절, 마비, 필살기로 끊으면 무력화. 놓치면 공대 전체가 맞는다
 const CO = (name, cast, o = {}) => ({ t: 'counter', name, cast, win: 1.1, ...o });
 // 분담: 피할 수 없는 일격을 금빛 원 n개에 나눠 서서 받는다. 원 밖은 혼자 다 맞고, 원 하나에 몰리면 그 원이 무겁다

@@ -22,15 +22,16 @@
 const TILE = 48;
 
 // 기술 (raidmech.js RAID_MECH와 같은 꼴: t, name, cast, 그 꼴의 손잡이) + anim: 그 기술을 풀 때의 동작, line: 시전 대사
-const Z = (name, cast, shape, o = {}) => ({ t: 'zone', name, cast, shape, ...o });
-const SP = (name, cast, o = {}) => ({ t: 'spread', name, cast, n: 4, r: 2, ...o });
-const ST = (name, cast, o = {}) => ({ t: 'stack', name, cast, on: 'hero', r: 1.6, ...o });
-const TW = (name, cast, o = {}) => ({ t: 'tower', name, cast, n: 3, r: 1.2, ...o });
-const BU = (name, cast, o = {}) => ({ t: 'buster', name, cast, r: 2, ...o });
-const DPS = (name, cast, o = {}) => ({ t: 'dps', name, cast, ...o });
-const PULL = (name, cast, o = {}) => ({ t: 'pull', name, cast, n: 3, r: 3, ...o });
-const KN = (name, cast, o = {}) => ({ t: 'knock', name, cast, n: 4, ring: 8, ...o });
-const SH = (name, cast, o = {}) => ({ t: 'shrink', name, cast, R: 10, ...o });
+// (이 짓개들은 raidmech.js도 가져다 쓴다: 한 벌만)
+export const Z = (name, cast, shape, o = {}) => ({ t: 'zone', name, cast, shape, ...o });
+export const SP = (name, cast, o = {}) => ({ t: 'spread', name, cast, n: 4, r: 2, ...o });
+export const ST = (name, cast, o = {}) => ({ t: 'stack', name, cast, on: 'hero', r: 1.6, ...o });
+export const TW = (name, cast, o = {}) => ({ t: 'tower', name, cast, n: 3, r: 1.2, ...o });
+export const BU = (name, cast, o = {}) => ({ t: 'buster', name, cast, r: 2, ...o });
+export const DPS = (name, cast, o = {}) => ({ t: 'dps', name, cast, ...o });
+export const PULL = (name, cast, o = {}) => ({ t: 'pull', name, cast, n: 3, r: 3, ...o });
+export const KN = (name, cast, o = {}) => ({ t: 'knock', name, cast, n: 4, ring: 8, ...o });
+export const SH = (name, cast, o = {}) => ({ t: 'shrink', name, cast, R: 10, ...o });
 
 export const WB_NAME = '네 모습의 재앙';
 // 동작 꼴: 시트 구간 이름, 또는 { seg, rev (거꾸로), from, to (장 범위), ms, hold (끝 장에 멈춤), grow: [처음, 끝] (배율이 커짐) }
