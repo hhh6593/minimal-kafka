@@ -34754,6 +34754,76 @@ function enhGlint(n, x, y, now, k = 1) {
   ctx.globalAlpha = a0;
   ctx.globalCompositeOperation = op;
 }
+/** 떠 있는 명검 (bossgear.js aura.blades — 오타케마루의 세 명검의 대통련과 켄묘렌): 연 유닛 그림의 첫 칸(칼날이 아래)을 뒤집어 칼끝이 위로,
+ *  영웅 어깨 뒤 양옆에 부채꼴로 벌려 띄운다 (몸 뒤: heroAura가 몸보다 먼저). 칼마다 천천히 오르내리고 살짝 흔들리며, 제 빛깔의 옅은 빛 한 겹과
+ *  가끔 칼끝 번쩍임. 그림은 화면 배율로 한 번 줄여 구워 두고(bladePic) 프레임마다 한 장 옮겨 그리기만. */
+const BLADE = { k: 0.55, dx: 16, dy: 31, tilt: 0.3, bob: 2, a: 0.95 };
+const bladePics = new Map();
+function bladePic(uid, q) {
+  const key = uid + '@' + q;
+  let c = bladePics.get(key);
+  if (c) return c;
+  const u = M.yunit && M.yunit[uid];
+  if (!u) return null;
+  const path = yunitPath(uid);
+  if (!(path in images)) loadImage(path);
+  const im = images[path];
+  if (!(im && im.complete && im.width)) return null;
+  const sc = im.width / (u.cell[0] * u.cols), cw = Math.round(u.cell[0] * sc), ch = Math.round(u.cell[1] * sc);
+  const t = document.createElement('canvas');
+  t.width = cw; t.height = ch;
+  const tg = t.getContext('2d');
+  tg.drawImage(im, 0, 0, cw, ch, 0, 0, cw, ch);
+  // (칼이 든 네모: 칸의 빈 데를 빼고)
+  const d = tg.getImageData(0, 0, cw, ch).data;
+  let x0 = cw, y0 = ch, x1 = -1, y1 = -1;
+  for (let yy = 0; yy < ch; yy++) for (let xx = 0; xx < cw; xx++) if (d[(yy * cw + xx) * 4 + 3] > 40) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+  if (x1 < 0) return null;
+  const k = BLADE.k / sc * q, w = Math.ceil((x1 - x0 + 1) * k) + 2, h = Math.ceil((y1 - y0 + 1) * k) + 2;
+  c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  g.translate(w / 2, h / 2); g.rotate(Math.PI); // (칼끝이 위로)
+  g.drawImage(t, x0, y0, x1 - x0 + 1, y1 - y0 + 1, -(x1 - x0 + 1) * k / 2, -(y1 - y0 + 1) * k / 2, (x1 - x0 + 1) * k, (y1 - y0 + 1) * k);
+  c = { cv: c, w: w / q, h: h / q };
+  if (bladePics.size > 24) bladePics.clear();
+  bladePics.set(key, c);
+  return c;
+}
+function drawBlades(Bs, x, y, now, k = 1) {
+  const q = Math.max(1, Math.round(Math.abs(xa) * 2) / 2), a0 = ctx.globalAlpha, sm0 = ctx.imageSmoothingEnabled, op = ctx.globalCompositeOperation;
+  ctx.imageSmoothingEnabled = true;
+  for (let i = 0; i < Bs.length; i++) {
+    const B = Bs[i], P = bladePic(B.unit, q);
+    if (!P) continue;
+    const ph = i * 2.1, s = B.side || 0;
+    const bx = x + s * BLADE.dx * k, by = y - (BLADE.dy + BLADE.bob * Math.sin(now * 2.2 + ph)) * k, rot = s * (BLADE.tilt + 0.06 * Math.sin(now * 1.3 + ph));
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.rotate(rot);
+    // 칼 뒤 옅은 빛 (칼의 속성 빛깔)
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = a0 * (0.32 + 0.1 * Math.sin(now * 3 + ph));
+    ctx.drawImage(auraSprite('glow', B.rgb), -P.w * 0.55 * k, -P.h * 0.6 * k, P.w * 1.1 * k, P.h * 1.2 * k);
+    ctx.globalCompositeOperation = op;
+    ctx.globalAlpha = a0 * BLADE.a;
+    ctx.drawImage(P.cv, -P.w / 2 * k, -P.h / 2 * k, P.w * k, P.h * k);
+    // 칼끝 번쩍임 (2.6초에 한 번, 칼마다 어긋나게)
+    const u = (now / 2.6 + i * 0.5) % 1;
+    if (u < 0.14) {
+      const gs = (4 + 6 * Math.sin(u / 0.14 * Math.PI)) * k;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = a0 * Math.sin(u / 0.14 * Math.PI);
+      ctx.drawImage(auraSprite('star', '255,255,255'), -gs, -P.h / 2 * k - gs + 1, gs * 2, gs * 2);
+      ctx.globalCompositeOperation = op;
+    }
+    ctx.restore();
+  }
+  ctx.globalAlpha = a0;
+  ctx.imageSmoothingEnabled = sm0;
+}
 function drawWeaponAura(V, x, y, now, k = 1) {
   const T = VISUAL_TIER[V.tier];
   if (!T) return;
@@ -34765,6 +34835,7 @@ function drawWeaponAura(V, x, y, now, k = 1) {
     if (V.fx2 && M.fx[V.fx2]) drawFx(V.fx2, x, y - 26 * k, now, 0.8 * k, 0, 'mid', true); // (몸을 감싸는 두 번째 겹: 젠이츠 전기)
     return;
   }
+  if (V.bossBlades) drawBlades(V.bossBlades, x, y, now, k);
   // 레이드 보스 장비 (bossgear.js aura): 발밑에 그 보스의 이펙트 한 장을 옅게 (도는 빛과 알갱이는 아래 그대로)
   if (V.bossFx && M.fx[V.bossFx]) {
     const a0 = ctx.globalAlpha;
@@ -36868,7 +36939,7 @@ const War = initWar({
   // definition and its picture at a 단 (the fighters' rotations, as the companions').
   // (무기 외형 등급: a fighter's worn top weapon in the hero's own light — items.js weaponVisual, final and up)
   sideAura: (x, y, now, side, risen, k) => sideAura(x, y, now, side, risen, k),
-  weaponAura: (b, now) => { const sp = b.gear && b.gear.weaponSp && SPECIAL[b.gear.weaponSp], V = sp && weaponVisual(sp); if (!V || V.tier < 2) return false; drawWeaponAura(V, b.x, b.y, now); return true; },
+  weaponAura: (b, now) => { const sp = b.gear && b.gear.weaponSp && SPECIAL[b.gear.weaponSp], V = sp && weaponVisual(sp); if (!V || (V.tier < 2 && !V.bossBlades)) return false; drawWeaponAura(V, b.x, b.y, now); return true; },
   combatPower: c => combatPower(c), cpOfKit: (c, kit) => cpOfKit(c, kit), aiKitFor: (c, cp, rng, o) => aiKitFor(c, cp, rng, o), kitTierOf: cp => kitTierOf(cp), kitWarmNow: stop => kitWarmNow(stop), heroShotPic: (cls, gear) => heroShotPic(cls, gear), heroBusy: () => heroLoading > 0, fxRoom: () => fxRoom(), fxWarmRoom: ids => fxWarmRoom(ids), tierDef: id => tierDef(id), memberFx: (id, sl) => memberFx(id, sl),
   castAs, skillSheets, plainLook, ougiLook,
   heroTitle: () => wornTitle(), drawTitle, titlesShown, // 칭호 (titles.js): the hero's, drawn over heads

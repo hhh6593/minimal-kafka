@@ -764,7 +764,7 @@ export function weaponVisual(sp, dragonStep = 0, sinsu = null) {
   if (sp.kind === 'weapon' && c.region === 'silla') return c.regionStep >= 2 ? { tier: 2, color: REGION_COLOR.silla, mote: '255,240,190' } : { tier: 1, color: '150,205,255' };
   if (sp.kind === 'weapon' && c.region) return { tier: c.regionStep >= 2 ? 2 : 1, color: REGION_COLOR[c.region], mote: REGION_COLOR[c.region] };
   if (c.oldb) return { tier: 1, color: OLDB_COLOR.glow, mote: OLDB_COLOR.mote }; // (구바람 무기: 옛 종이빛)
-  if (c.boss && BOSS_GEAR[c.bossGear]) { const A = BOSS_GEAR[c.bossGear].aura; return { tier: 1, color: A.color, mote: A.mote, bossFx: A.fx, bossK: A.k, bossTint: A.tint || null }; } // (레이드 보스 장비: 보스 빛과 보스 그림 한 장)
+  if (c.boss && BOSS_GEAR[c.bossGear]) { const A = BOSS_GEAR[c.bossGear].aura; return { tier: 1, color: A.color, mote: A.mote, bossFx: A.fx, bossK: A.k, bossTint: A.tint || null, bossBlades: A.blades || null }; } // (레이드 보스 장비: 보스 빛과 보스 그림 한 장)
   if (sp.kind === 'weapon' && (c.city || c.egg)) return { tier: 1, color: '120,230,255' };
   if (sp.kind === 'weapon' && c.collab && EGG_AURA[c.eggAura]) { const A = EGG_AURA[c.eggAura]; return { tier: 2, ...A }; }
   if (sp.kind === 'weapon' && (c.collab || c.flashy)) return { tier: c.flashy ? 2 : 1, color: c.flashy ? '255,214,120' : '255,150,190', mote: c.flashy ? '255,240,190' : '255,190,220' };
