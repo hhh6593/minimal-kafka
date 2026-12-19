@@ -139,6 +139,20 @@ sd_ougi_jung_sword_b/_f, sd_ougi_sa_sword, sd_ougi_jung_magic, sd_ougi_sa_magic,
 | ext_gong | gong_01.ogg | 100 CC0 SFX, rubberduck | https://opengameart.org/content/100-cc0-sfx | CC0 | 시상 끝, 승급 알림 |
 | ext_bell | bell_03.ogg | 같음 | 같음 | CC0 | 칭호 획득, 명예 등급 상승 |
 
+## 무사·격투가 타격음 (2026-12-19, 직업 매력 개편; 원본 $S/classes/melee/dl, ffmpeg로 앞 무음을 자르고 끝을 흐리게, 소리 크기 맞춤 → assets/audio/sfx/ext_l_*, ext_mk_*.ogg, 표 web/js/melee.js)
+
+두 팩 모두 opengameart 페이지에서 CC0 확인. 원본 둘을 섞은 것은 섞은 원본을 함께 적는다.
+
+| 키 | 원본 | 팩, 만든 이 | 출처 | 라이선스 | 쓰는 곳 |
+|---|---|---|---|---|---|
+| ext_l_stab1 | hit15 + swish-13 (고역만) | 37 hits/punches, Independent.nu / Swishes Sound Pack, artisticdude | https://opengameart.org/content/37-hitspunches , https://opengameart.org/content/swishes-sound-pack | CC0 | 무사 타격 틱 |
+| ext_l_stab2 | hit23 + swish-12 (고역만) | 같음 | 같음 | CC0 | 무사 타격 틱 |
+| ext_l_thrust | swish-11 (1.12배 높게) | Swishes Sound Pack | 같음 | CC0 | 무사 찌르기 |
+| ext_l_sweep | swish-7 + swish-9 | Swishes Sound Pack | 같음 | CC0 | 무사 휘두르기, 돌진 |
+| ext_mk_jab1, 2, 3 | hit10, hit28, hit31 | 37 hits/punches | 같음 | CC0 | 격투가 타격 틱 |
+| ext_mk_heavy | hit37 + swish-3 (0.8배 낮게) | 두 팩 | 같음 | CC0 | 격투가 마지막 한 방 |
+| ext_mk_palm | hit22 (0.9배) + swish-7 (0.85배) | 두 팩 | 같음 | CC0 | 격투가 장풍, 땅 치기 |
+
 ## 끝판 갈래 무기 (2026-12-15, tools/route_weapon_assets.py → GEAR_DIR/yroute_add/; 설정 tools/route_weapons.json)
 
 원작 바람의나라 스타일룸(넥슨 아바타 서버 https://avatar.baram.nexon.com 의 Coordi/RenderAvatar 착용 렌더와 Item/Render 아이템 그림)의 무기.
