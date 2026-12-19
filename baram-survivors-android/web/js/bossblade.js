@@ -49,13 +49,16 @@ function on(b) {
 
 // ---------------------------------------------------------------- 그림 (한 번 만들어 둠)
 const pics = new Map();
-/** 칼 그림: 연 유닛의 첫 장을 4배로 키운 것(점 그대로) + 빛(흐린 실루엣, 원소색) + 흰 실루엣(잔상). */
+/** 칼 그림: 연 유닛의 첫 장을 4배로 키운 것(점 그대로) + 빛(흐린 실루엣, 원소색) + 흰 실루엣(잔상).
+ *  (2026-12-19 사용자 "끝날이 왜 다 잘려있지": 유닛 첫 장은 땅에 꽂힌 칼이라 칼끝이 평평하게 잘려 있다. 칼끝을 살린 그림(game.js
+ *   wholeSwordPic, tools/boss_gear_assets.py whole_sword — 칸 크기와 손잡이 자리는 유닛 그대로)이 들어오면 그것으로 다시 만든다.) */
 function swordPic(sw) {
   let p = pics.get(sw.id);
-  if (p) return p;
+  const whole = A.wholeSwordPic && A.wholeSwordPic(sw.id);
+  if (p && (p.whole || !whole)) return p;
   const r = A.unitPic(sw.id);
   if (!r) return null;
-  const { u, im } = r, [cw, ch] = u.cell, K = 4, pad = 6;
+  const { u } = r, im = whole || r.im, [cw, ch] = u.cell, K = 4, pad = 6;
   const c = document.createElement('canvas');
   c.width = cw * K; c.height = ch * K;
   const g = c.getContext('2d');
@@ -84,7 +87,7 @@ function swordPic(sw) {
   dg.globalCompositeOperation = 'source-in';
   dg.fillStyle = 'rgb(40,24,70)';
   dg.fillRect(0, 0, dkc.width, dkc.height);
-  p = { c, glow, wh, dk: dkc, K, cw, ch, pad, sw };
+  p = { c, glow, wh, dk: dkc, K, cw, ch, pad, sw, whole: !!whole };
   pics.set(sw.id, p);
   return p;
 }

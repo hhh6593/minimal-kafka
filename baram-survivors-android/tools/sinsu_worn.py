@@ -944,16 +944,20 @@ def weapon_layers(h2, H, cls, piece, conf, render, poses, Lc, root, rows, cols, 
             gcx, gcy = gp
             # on the class's canvas: the grip on 연's hand
             lay = np.zeros((PH_, PW_, 4), np.uint8)
+            tr = None
             if conf.get('trail') and name.startswith('atk_'):
                 # the original's own swing (청룡신검's blue water: its glowing pixels away from the
                 # blade) round 연's body as round the original's, under the blade
                 tr = trail(conf['item'], render, DIRS[name.split('_')[1]], f, tk * hd)
-                if tr is not None:
-                    t_, tx0, ty0 = tr
-                    ys, xs = np.nonzero(t_[..., 3] > 0)
-                    X, Y = xs + tx0 + POX_, ys + ty0 + POY_
-                    ok = (X >= 0) & (X < PW_) & (Y >= 0) & (Y < PH_)
-                    lay[Y[ok], X[ok]] = t_[ys[ok], xs[ok]]
+            elif conf.get('trail_px') and name.startswith('atk_'):
+                # (the caller's swing for a picture weapon: tools/boss_gear_assets.py, 연 본보기 무기의 휘두름 띠를 칼 빛깔로)
+                tr = conf['trail_px'](a['row'], f, hd)
+            if tr is not None:
+                t_, tx0, ty0 = tr
+                ys, xs = np.nonzero(t_[..., 3] > 0)
+                X, Y = xs + tx0 + POX_, ys + ty0 + POY_
+                ok = (X >= 0) & (X < PW_) & (Y >= 0) & (Y < PH_)
+                lay[Y[ok], X[ok]] = t_[ys[ok], xs[ok]]
             px, py = int(round(POX_ + p['gx'] * hd - gcx)), int(round(POY_ + p['gy'] * hd - gcy))
             h, w = sc.shape[:2]
             ya, xa = max(0, -py), max(0, -px)
