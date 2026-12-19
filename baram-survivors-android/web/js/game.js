@@ -16401,12 +16401,18 @@ function fxTiles(id, tiles, tag = 't') {
  *  seen is still the area struck and its pixels stay the original's. (at most FX_TILE_MAX a side: 25 blits) */
 const FX_UPMAX = 1.5, FX_TILE_MAX = 5;
 // (부드러운 빛 둥근 판: 크게 늘려도 뭉개지지 않으니 여러 장 깔지 않음 — 아미 불광보조의 연꽃 빛 sx_glow가 2x2 넷으로 깔려 화면에 원이 여럿 떴다)
-const FX_SOFT = new Set(['sx_glow']);
+// (환공포 2026-12-19: 고리·구슬·탈·점 무리 그림도 여러 장 깔지 않음 — 레이드 장판 한 칸을 덮으려 늘린 별똥 고리·썩음의 탈·물방울이
+//  5×5 격자로 줄서서 구멍 무리처럼 보였다. 한 장을 크게 늘린다: 조금 부드러워질 뿐)
+const FX_ROUND = ['k_u_dk_gold', 'k_m_sun', 'k_u_p_bubble', 'k_u_p_swirl', 'k_mk_pointlight', 'k_dk_goldhit', 'k_md_decay', 'k_md_absorb',
+  'rx_vs_bomb', 'rx_vs_circle', 'rx_vs_ring', 'rx_skycircle', 'rx_skyorb', 'rx_ig_circle', 'rx_ig_ring', 'rx_ig_orb'];
+const FX_SOFT = new Set(['sx_glow', ...FX_ROUND]);
+const FX_ROUND_KMAX = 2.2, FX_ROUND_WMAX = 3; // (둥근 그림 한 장: 2.2배, 3칸 너비까지)
+const fxSoft = id => FX_SOFT.has(id) && !(window.__trypOld && FX_ROUND.includes(id)); // (__trypOld: 시험용, 예전처럼 깔기)
 function fxGrow(f, id, m) {
   const base = { ...f, src: f.src || id };
   // (a pillar or a beam — far taller or wider than the other way — is one thing, not a field: grown whole)
   const u = fxUnion(id), uw = u ? u.x1 - u.x0 : f.w, uh = (u ? u.y1 - u.y0 : f.h) * (f.ky || 1);
-  if (m <= FX_UPMAX || f.noTile || FX_SOFT.has(f.src || id) || uh > uw * 1.8 || uw > uh * 1.8 || f.tile) return { ...base, k: (f.k || 1) * m };
+  if (m <= FX_UPMAX || f.noTile || fxSoft(f.src || id) || uh > uw * 1.8 || uw > uh * 1.8 || f.tile) return { ...base, k: (f.k || 1) * m };
   const n = Math.min(FX_TILE_MAX, Math.ceil(m / FX_UPMAX));
   return { ...base, k: (f.k || 1) * m / n, tile: n };
 }
@@ -16580,10 +16586,12 @@ function fxSquare(id, tiles, tag = 'q') {
   const u = fxUnion(id), uw = u ? u.x1 - u.x0 : f.w, uh = u ? u.y1 - u.y0 : f.h, want = tiles * TILE;
   const ky = Math.max(0.6, Math.min(1.7, uw / uh));
   // (보이는 범위 = 맞는 범위: one too tall for the stretch is shrunk whole into the square — a pillar stood a tile over it)
-  const k = (want / uw) * Math.min(1, uw / (uh * ky));
+  const k0 = (want / uw) * Math.min(1, uw / (uh * ky));
+  // (환공포: 둥근 그림은 깔지 않고 한 장을 늘리되 FX_ROUND_KMAX배, FX_ROUND_WMAX칸 너비까지만 — 더 늘리면 흐린 큰 원판이 보스와 영웅을 덮었다. 맞는 칸은 장판이 보인다)
+  const k = fxSoft(f.src || id) && FX_ROUND.includes(f.src || id) ? Math.min(k0, FX_ROUND_KMAX, FX_ROUND_WMAX * TILE / uw) : k0;
   const key = `${id}#${tag}s${Math.round(want)}`;
   // (도트 지킴, fxGrow: grown past FX_UPMAX, laid as copies)
-  const n = k > FX_UPMAX && !f.tile && !f.noTile && !FX_SOFT.has(f.src || id) ? Math.min(FX_TILE_MAX, Math.ceil(k / FX_UPMAX)) : 1;
+  const n = k > FX_UPMAX && !f.tile && !f.noTile && !fxSoft(f.src || id) ? Math.min(FX_TILE_MAX, Math.ceil(k / FX_UPMAX)) : 1;
   if (!M.fx[key]) M.fx[key] = { ...f, src: f.src || id, k: k / n, ky: (f.ky || 1) * ky, ...(n > 1 ? { tile: n } : {}) };
   return key;
 }
@@ -33389,6 +33397,13 @@ function raidBossBox() {
 // FF14 「전투 효과: 다른 사람 간략」처럼 — 내 기술은 또렷이)
 const RAID_OTH = { alpha: 0.6, scale: 0.85, max: 22 }, RAID_ON_BOSS = { hero: 0.7, other: 0.5 };
 const othersDim = () => settings.othersDim !== false;
+// 보스 몸 앞에 선 졸개(소환된 혼령 같은 큰 그림)는 RAID_ADD_ON_BOSS만큼 옅게: 장판·기술을 다 지워도 보스를 덮던 흰 구름이 이것이었다
+const RAID_ADD_ON_BOSS = 0.5;
+function addOnBoss(b, box) {
+  const s = b.scale || 1, hw = (b.m.w || 40) * s * 0.4, top = b.y - (b.m.h || 40) * s;
+  const ox = Math.min(box[1], b.x + hw) - Math.max(box[0], b.x - hw), oy = Math.min(box[3], b.y) - Math.max(box[2], top);
+  return ox > 0 && oy > 0 && ox * oy > 0.25 * (box[1] - box[0]) * (box[3] - box[2]) * 0.5;
+}
 /** 보스 가시성: the box (world px: x0, x1, y0, y1) of a hunt's boss's body, inside which the hero's spell pictures are drawn
  *  see-through (FX_ON_BOSS), or null (no boss, a raid — 레이드에서 내 기술 이펙트 has its own setting — or 「쟁」). */
 const FX_ON_BOSS = 0.55;
@@ -33675,6 +33690,7 @@ function render(now) {
   const rfk = G.war && G.war.raid ? RAID_FX_K[raidFxMode()] : 1; // (레이드에서 내 기술 이펙트)
   const othDim = !!(G.war && G.war.raid) && othersDim() && !window.__rcOld; // (__rcOld: 시험용, 예전 그리기와 같은 장면 비교) // (다른 사람 기술 흐리게)
   rimRec.on = false; rimB = G.war && G.war.raid ? liveBoss() : null; bossFxN = 0; // (윤곽 빛: drawBossRim)
+  const addBox = rimB && !window.__rcOld ? raidBossBox() : null; // (보스 앞을 가리는 졸개는 옅게: RAID_ADD_ON_BOSS)
   for (const f of G.fxs) if (f.floor && f.t >= 0 && !(f.heroFx && !rfk)) {
     if (f.heroFx && rfk < 1) ctx.globalAlpha = rfk;
     else if (othDim && !f.heroFx && !f.mech && f.alpha) ctx.globalAlpha = RAID_OTH.alpha;
@@ -33766,10 +33782,11 @@ function render(now) {
     // The treasure-bearer in gold, from a tinted copy made once.
     // (b.tint: 제 색을 가진 것 — 강시진의 강시는 몬스터와 구분되게 시체빛·핏빛)
     const cvp = window.__covProbe ? covMark('pre', b) : false;
+    const ma = addBox && b !== rimB && b.y >= rimB.y - 4 && addOnBoss(b, addBox) ? RAID_ADD_ON_BOSS : 1;
     monsterTint = b.tint ? b.tint : b.flee ? GOLD_TINT : G.stage.abyss ? (b.kind && b.kind !== 'minion' ? ABYSS_LEAD_TINT : ABYSS_TINT) : null;
     if (b.wb && War.drawWb(b, lx, ly)) { /* 「쟁」's world boss: its form's own sheet (war.js, worldboss.js) */ }
     else if (b.beast) drawBeast(b, 1, lx, ly, 0.62 * s);
-    else drawMonster(b, b.x + lx, b.y + ly - (b.dropT !== undefined ? entDrop(b) : 0), s);
+    else drawMonster(b, b.x + lx, b.y + ly - (b.dropT !== undefined ? entDrop(b) : 0), s, ma);
     monsterTint = null;
     if (cvp) covMark('boss');
     if (!b.kind && b.shown && G.t - b.shown < 3) {
@@ -36318,6 +36335,7 @@ window.__hurtPlayerFrom = (d, e) => hurtPlayer(d, e);
 window.__event = k => huntEvent(k);
 // For trying effects out: one of the build's effects at a place.
 window.__fx = (id, x, y, o) => addFx(id, x, y, o || {});
+window.__fxSquare = (id, tiles, tag) => fxSquare(id, tiles, tag); // test: a picture squared to tiles (환공포 같은 장면 비교)
 window.__fireWorn = (i = 0, e) => fireGyeok(G.player.gyeoks[i], e || G.enemies.find(x => x.kind === 'boss') || G.enemies[0]); // test: a worn 격 as it is grown (GYEOK_TIER)
 window.__fireGyeok = (id, e) => fireGyeok({ id, ...GYEOK[id] }, e || G.enemies[0]); // test: a 격 goesoff
 window.__gy = id => GYEOK[id]; // test: a 격's entry

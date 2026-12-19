@@ -48,6 +48,12 @@ export const MECH = {
 };
 
 // The bosses' themes: the colour of their telegraphs (rgb) and their 연 pictures for each kind of blow.
+// 환공포 점검 전의 그림 (시험용: window.__trypOld = true면 이 그림으로 같은 장면 비교)
+const TRYP_OLD = {
+  web: { zone: 'k_md_decay', big: 'rx_vs_bomb', tower: 'k_md_decay' },
+  star: { zone: 'k_u_dk_gold', big: 'k_m_sun', spread: 'k_mk_pointlight', stack: 'k_dk_goldhit' },
+  water: { spread: 'k_u_p_bubble' },
+};
 const THEMES = {
   fire: { rgb: '255,90,40', zone: 'k_ab_fireburst', big: 'k_ab_flame', tower: 'k_ab_molten', spread: 'k_ab_lava', stack: 'k_ab_flame', hit: 'h_hit_fire' },
   earth: { rgb: '230,140,60', zone: 'k_mk_quake', big: 'k_p_daejijin', tower: 'k_u_l_pillar', spread: 'k_m_quake', stack: 'k_mk_quake', hit: 'h_hit_6' },
@@ -59,7 +65,7 @@ const THEMES = {
   // 푸른 번개와 금빛 태초의 빛, 이계는 그 번개를 기계 군주의 자홍으로)
   dark: { rgb: '150,80,255', zone: 'rx_darkcoil', big: 'rx_darkskull', tower: 'k_ab_shadow', spread: 'rx_darkcoil', stack: 'rx_darkskull', hit: 'k_ab_darkburst' },
   blood: { rgb: '230,20,50', zone: 'rx_bloodink', big: 'rx_bonearm2', tower: 'rx_bloodbeam', spread: 'k_cl_blood', stack: 'rx_hellcut', hit: 'rx_hellcut', altar: 'rx_altar' },
-  water: { rgb: '70,170,255', zone: 'k_cl_haeil', big: 'k_l_waves', tower: 'k_u_p_pillar_b', spread: 'k_u_p_bubble', stack: 'k_u_p_swirl', hit: 'h_hit_6' },
+  water: { rgb: '70,170,255', zone: 'k_cl_haeil', big: 'k_l_waves', tower: 'k_u_p_pillar_b', spread: 'k_cl_haeil', stack: 'k_u_p_swirl', hit: 'h_hit_6' },
   hell: { rgb: '255,80,30', zone: 'rx_hellbomb', big: 'rx_bonearm', tower: 'k_ab_molten', spread: 'rx_flamecol', stack: 'rx_hellbomb', hit: 'rx_hellcut' },
   sky: { rgb: '150,190,255', zone: 'rx_skyshard', big: 'rx_skyorb', tower: 'rx_skypillar2', spread: 'rx_skypillar', stack: 'rx_skycircle', hit: 'rx_skyball' },
   igye: { rgb: '220,70,255', zone: 'rx_ig_shard', big: 'rx_ig_orb', tower: 'rx_ig_pillar', spread: 'rx_ig_circle', stack: 'rx_ig_ring', hit: 'gx_atom' },
@@ -68,8 +74,12 @@ const THEMES = {
   // 새 레이드 (2026-12-19): 수화 늑대왕의 달빛(연의 할퀴기, 보름달, 달빛 기둥, 반달, 늑대 이빨), 수호천장의 별빛(연의 금빛 낙인, 해, 빛 점)
   moon: { rgb: '190,210,255', zone: 'k_cl_claw', big: 'k_l_moonfull', tower: 'k_u_l_moonbeam', spread: 'k_l_halfmoon', stack: 'k_mk_wolf', hit: 'h_ml_slash' },
   // 진여왕지주의 거미독 (2026-12-19): 혼령 손(maw)은 독 웅덩이 여럿에 겹치면 보스를 덮었다 → 연의 썩음·흡수와 바수키 독 그림
-  web: { rgb: '190,90,220', zone: 'k_md_decay', big: 'rx_vs_bomb', tower: 'k_md_decay', spread: 'k_md_absorb', stack: 'rx_vs_ring', hit: 'h_hit_6' },
-  star: { rgb: '255,205,90', zone: 'k_u_dk_gold', big: 'k_m_sun', tower: 'rx_skypillar2', spread: 'k_mk_pointlight', stack: 'k_dk_goldhit', hit: 'h_hit_light' },
+  // (환공포 2026-12-19: 썩음의 탈 얼굴이 웅덩이·장판 칸마다 줄지어 깔리고 검은 구슬(rx_vs_bomb)이 더해져 「구멍 무리」로 보였다 →
+  //  보랏빛 불꽃(k_ab_darkburst)과 그림자 기둥, 큰 그림은 보랏빛 촉수)
+  web: { rgb: '190,90,220', zone: 'k_ab_darkburst', big: 'rx_darkcoil', tower: 'k_ab_shadow', spread: 'k_md_absorb', stack: 'rx_vs_ring', hit: 'h_hit_6' },
+  // (환공포: 별똥 그림 k_u_dk_gold는 달 고리를 품어 장판 칸마다 고리가 격자로 줄섰고, 빛 점(k_mk_pointlight)·금 알갱이(k_dk_goldhit)도
+  //  점 무리였다 → 장판은 금빛 빛줄기, 큰 그림은 금빛 균열(해 고리 k_m_sun은 크게 늘리면 흰 원판이 보스를 덮었다), 표식은 빛 기둥, 별똥은 한 사람에게 하나만)
+  star: { rgb: '255,205,90', zone: 'h_hit_light', big: 'k_p_daejijin', tower: 'rx_skypillar2', spread: 'k_u_l_pillar', stack: 'k_u_dk_gold', hit: 'h_hit_light' },
 };
 
 // ---- the timelines ----
@@ -458,7 +468,7 @@ function start(b) {
   if (!g.war || !(g.war.raid || wb) || !tl) { g.mech = null; return; }
   const keep = g.mech || {};
   g.mech = {
-    tl, b, theme: THEMES[tl.theme] || THEMES.fire, ph: -1, i: 0, next: g.t + tl.first, list: [], cast: null, castN: 0,
+    tl, b, theme: (typeof window !== 'undefined' && window.__trypOld && TRYP_OLD[tl.theme] ? { ...THEMES[tl.theme], ...TRYP_OLD[tl.theme] } : THEMES[tl.theme]) || THEMES.fire, ph: -1, i: 0, next: g.t + tl.first, list: [], cast: null, castN: 0,
     haz: keep.haz || new Map(), hazSig, hazAt: 0, pools: keep.pools || [], voids: keep.voids || [], shrinkR: keep.shrinkR || 0,
     rates: [], enrN: 0, enrAt: 0, stat: keep.stat || { n: 0, ok: 0, fail: 0, log: [] }, flash: [], light: !!tl.light,
   };
@@ -744,6 +754,18 @@ function strike(s, z, share) {
  * while that makes more than COVER.max pictures), each cell's picture squared to the cell's own span (fxSquare) at the middle
  * of the tiles in it; o.big: the big picture at the heart of a large area as well (its size the area's). Returns how many.
  */
+// 둥근 그림(고리·구슬·점 무리)은 한 번에 ROUND.max개까지, 같은 그림끼리 ROUND.gap칸 넘게 떨어져서만: 격자로 줄서면 환공포를 부른다
+const ROUND = { max: 3, gap: 4, ids: new Set(['k_u_dk_gold', 'k_m_sun', 'k_u_p_bubble', 'k_mk_pointlight', 'k_dk_goldhit', 'k_md_decay', 'rx_vs_bomb', 'rx_vs_circle', 'rx_skycircle', 'rx_ig_circle', 'rx_ig_ring']) };
+function roundOk(fx, x, y) {
+  if (!ROUND.ids.has(fx) || (typeof window !== 'undefined' && window.__trypOld)) return true;
+  const g2 = (ROUND.gap * TILE) ** 2;
+  for (const f of G().fxs) {
+    if (f.t >= f.life || !String(f.id).startsWith(fx)) continue;
+    const fx2 = f.on ? f.on.x + f.x : f.x, fy2 = f.on ? f.on.y + f.y : f.y;
+    if ((fx2 - x) ** 2 + (fy2 - y) ** 2 < g2) return false;
+  }
+  return true;
+}
 const COVER = { c0: 3, max: 8, cMax: 9, pad: 0.35, big: 7 }; // (a phone: at most 8 cells a blow, the big one at most 7 tiles across)
 function coverFx(tiles, fx, o = {}) {
   if (!tiles.length || !A.fxOk(fx)) return 0;
@@ -753,7 +775,7 @@ function coverFx(tiles, fx, o = {}) {
   for (;;) {
     cells = new Map();
     for (const q of seen) { const k = Math.floor(q[0] / c) * 65536 + Math.floor(q[1] / c); let e = cells.get(k); if (!e) cells.set(k, (e = [])); e.push(q); }
-    if (cells.size <= COVER.max || c >= COVER.cMax) break;
+    if (cells.size <= (ROUND.ids.has(fx) && !(typeof window !== 'undefined' && window.__trypOld) ? ROUND.max : COVER.max) || c >= COVER.cMax) break;
     c++;
   }
   let n = 0;
@@ -761,8 +783,10 @@ function coverFx(tiles, fx, o = {}) {
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, sx = 0, sy = 0;
     for (const q of e) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); sx += q[0]; sy += q[1]; }
     const span = Math.max(x1 - x0, y1 - y0) + 1, w = Math.max(1, span) + COVER.pad;
+    const cx = (sx / e.length) * TILE + TILE / 2, cy = (sy / e.length) * TILE + TILE / 2;
+    if (!roundOk(fx, cx, cy)) continue;
     if (!A.fxBudget('mechfx', 24)) break;
-    A.addFx(A.fxSquare(fx, w, 'cv'), (sx / e.length) * TILE + TILE / 2, (sy / e.length) * TILE + TILE / 2, { must: true, mech: true, delay: Math.random() * 0.06 });
+    A.addFx(A.fxSquare(fx, w, 'cv'), cx, cy, { must: true, mech: true, delay: Math.random() * 0.06 });
     n++;
   }
   if (o.big && seen.length >= 8 && A.fxOk(o.big) && A.fxBudget('mechbig', 2)) {
@@ -779,7 +803,7 @@ function burstOver(s, tiles, fx, scale, n) {
   let shown = 0;
   for (let i = Math.floor(Math.random() * step); i < tiles.length && shown < n; i += step) {
     const [x, y] = tiles[i];
-    if (!A.near(x, y) || !A.fxBudget('mechfx', 14)) continue;
+    if (!A.near(x, y) || !roundOk(fx, x * TILE + TILE / 2, y * TILE + TILE / 2 + 10) || !A.fxBudget('mechfx', 14)) continue;
     A.addFx(fx, x * TILE + TILE / 2, y * TILE + TILE / 2 + 10, { scale, must: true, mech: true });
     shown++;
   }
@@ -880,7 +904,7 @@ MAKERS.spread = (def, b, s) => {
       if (c !== g.player ? c.dead || c.down || !(c.hp > 0) : g.dead) continue;
       hurt(c, MECH.spreadSelf, 'spread');
       for (const o of all) if (o !== c && near(o, c.tx, c.ty, r)) hitBy.set(o, (hitBy.get(o) || 0) + 1);
-      if (A.near(c.tx, c.ty) && A.fxOk(s.theme.spread) && A.fxBudget('mechfx', 14)) A.addFx(A.fxSquare(s.theme.spread, 2 * r + 1, 'cv'), c.x, c.y - 4, { must: true, mech: true }); // (its ring's size: 보이는 칸 = 맞는 칸)
+      if (A.near(c.tx, c.ty) && A.fxOk(s.theme.spread) && roundOk(s.theme.spread, c.x, c.y - 4) && A.fxBudget('mechfx', 14)) A.addFx(A.fxSquare(s.theme.spread, 2 * r + 1, 'cv'), c.x, c.y - 4, { must: true, mech: true }); // (its ring's size: 보이는 칸 = 맞는 칸)
     }
     let byHero = 0;
     for (const [o, n] of hitBy) { hurt(o, MECH.spread * Math.min(2, n), 'spread'); if (isHero(o)) noteHero(s, 'spread'); else if (near(o, g.player.tx, g.player.ty, r)) byHero++; }
