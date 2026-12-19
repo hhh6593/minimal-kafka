@@ -1,12 +1,12 @@
 // 레이드 보스 장비 (2026-12-19, 사용자 "레이드별 보스에 맞는 장비도 최소 한개씩은 추가해. 던파가 과거에 이런게 있었늠. 지젤의 전기톱처럼.
 // 외형도 보스랑 연관있는 형태로 기본 베이스 무기를 선택후 꾸미고 특수 효과도 보스에 맞게 넣고"): 레이드마다 그 보스를 닮은 무기 한 자루.
 //
-// 모든 직업이 든다: 한 자루를 직업마다 제 무기 꼴로 (궁사는 활, 무사는 창 ...). 바탕은 보스를 닮은 이름의 연 코디 무기
-// (bossgear_base.js, tools/boss_gear_pick.py가 고름) — 손에 든 자리와 휘두름은 연 레이어 그대로라 어긋나지 않는다.
-// 꾸밈 (2026-12-19 다시): 보스 그림에서 오린 조각(멧돼지왕의 엄니 낀 주둥이, 해왕의 해룡 머리, 구미호의 꼬리 ...)을 무기 끝에 붙이고 보스 빛깔을 옅게 구운
-//   그림 (tools/boss_gear_assets.py, bossLayer). 꼴이 보스와 바로 이어지는 연 공용 무기가 있으면 그 꼴 (해왕 삼지창, 도깨비대장 가시 방망이, 화령 횃불 ...:
-//   tools/boss_gear_pick.py SHAPE). 아이콘은 그 레이어의 한 칸 (bossIconKey). 구운 그림이 없는 빌드는 예전처럼 바탕을 보스 빛깔로 물들임(tint).
-//   몸 둘레에 보스 빛과 보스의 이펙트 한 장(aura), 도는 알갱이.
+// 모든 직업이 든다: 그 보스의 같은 한 자루를 직업마다 그 직업 무기를 쥐는 손과 휘두름 그대로 (궁사, 격투가, 천인도 같은 한 자루).
+// 꾸밈 (2026-12-19 셋째, 사용자 "보스무기인데 이미 기존 무기랑 겹치는것들이 보임"): 연 코디 무기 바탕(bossgear_base.js)은 모두 어딘가의 진품, 사냥터 무기,
+//   조합 무기가 이미 쓰는 그림이라 같은 칼이 빛깔만 바뀌어 보였다. 이제 보스마다 옛 바람의나라 아이템 그림 한 장(구바람 무기 열한 자루가 쓰지 않는 것)을
+//   11직업 모두 그 직업 무기를 쥔 손과 무기 선에 칸마다 쥐여 구운 레이어 (tools/boss_gear_assets.py OLD, transplant). 아이콘은 그 레이어의 한 칸
+//   (bossIconKey: 입은 모습 = 아이콘). 구운 그림이 없는 빌드만 예전처럼 바탕(BOSS_BASE)을 보스 빛깔로 물들임(tint). 몸 둘레에 보스 빛과 보스의 이펙트 한 장(aura).
+// 옵션: 보스마다 두 줄 (BOSS_OPT, 아래). 셈은 game.js hurtEnemy (bossOptSum).
 // 특수 효과(sig): 때릴 때 cd초마다 한 번, 보스의 대표 기믹을 보스 자신의 이펙트로. 판정 모양 = 그림 크기 (game.js fireBossSig).
 //   parts: 차례로 터지는 판정 몇 개. shape circle(at 중심, r칸) / band(r0~r칸 고리) / line(영웅에서 겨눈 쪽 + off 라디안, len칸, 폭 w칸) /
 //   foes(range칸 안의 가까운 적 n에게 반지름 r칸). at: self(영웅) / target(맞은 적) / end(겨눈 쪽 len칸 끝).
@@ -14,18 +14,101 @@
 //   pillar(폭을 판정 지름에 맞춘 기둥). delay: 쏜 뒤 초. pull: 가운데로 한 칸 끌어옴. dot: 맞은 적에 남는 피해.
 // 값: 그 레이드 진품 무기(★1)보다 BOSS_GEAR_TIER.up 위, ★5는 그 진품 ★5와 같음 (수치는 그 레이드 줄 그대로, 특수 효과가 덤).
 // 얻는 법: 그 레이드를 이길 때만 (그 보스만). 난이도가 높을수록 잘 나오고, 못 받은 승리가 쌓이면 반드시 (game.js rollBossGear, 천장).
-// 새 레이드: BOSS_GEAR에 한 줄, tools/boss_gear_pick.py KW에 한 줄 (바탕을 다시 고름). 바탕이 없는 직업은 그 레이드 세트 무기 모양에 색.
+// 새 레이드: BOSS_GEAR와 BOSS_OPT에 한 줄, tools/boss_gear_assets.py OLD에 그림 한 장, tools/boss_gear_pick.py KW에 한 줄 (그림 없는 빌드의 바탕).
 
 import { BOSS_BASE } from './bossgear_base.js';
 
 export const BOSS_GEAR_TIER = { up: 0.5, starStep: 0.25 }; // (starStep: 가장 작은 별 한 칸 — 실제 값은 items.js가 ★5를 그 진품 ★5에 맞춰 셈)
 /** 드랍 (승리 한 번): 난이도마다 확률, 천장 셈(못 받은 승리마다 w점, pity점이면 반드시). 레이드마다 따로 셈 (progress.bossGearDry[레이드]). */
+// (2026-12-19 다시, 사용자 "확률은 낮게": 확률은 반으로, 천장은 두 배로 — 확정까지 일반 40판, 영웅 27판, 신화 16판)
 export const BOSS_DROP = {
-  normal: { p: 0.05, w: 1 },
-  hero: { p: 0.08, w: 1.5 },
-  myth: { p: 0.12, w: 2.5 },
-  pity: 20,
+  normal: { p: 0.025, w: 1 },
+  hero: { p: 0.04, w: 1.5 },
+  myth: { p: 0.06, w: 2.5 },
+  pity: 40,
 };
+
+// 보스 장비의 옵션 (2026-12-19 다시, 사용자 "보스마다 다르게"): 예전엔 모두 '보스와 우두머리에게 피해 +25%' 하나였다. 이제 보스마다 그 보스를 닮은 두 줄.
+// 한 줄 = [언제, 무엇, 얼마]. 언제(누구에게): BOSS_OPT_WHEN. 무엇: dmg 주는 피해, crit 치명타 확률, critdmg 치명타 피해 (치명타 배수에 더함,
+// 장비 옵션 '치명타 피해'와 같은 셈). 셈은 game.js hurtEnemy에서 영웅 자신의 타격에만 (bossOptSum) — 글의 숫자가 곧 셈의 숫자.
+// 크기: 두 줄 합이 예전 '보스 +25%'와 비슷한 값 (조건이 좁을수록 조금 크게).
+const BTILE = 48;
+const live = (e, k, t) => !!(e.st && e.st[k] && e.st[k].until > t);
+const big = e => e.kind === 'boss' || e.kind === 'mini';
+/** 언제: [글, (적, 영웅, 지금) => 맞는가] */
+export const BOSS_OPT_WHEN = {
+  any: ['', () => true],
+  big: ['보스와 우두머리에게', e => big(e)],
+  small: ['보스가 아닌 적에게', e => !big(e)],
+  low50: ['체력 절반 아래의 적에게', e => e.hp <= e.maxHp * 0.5],
+  low30: ['체력 30% 아래의 적에게', e => e.hp <= e.maxHp * 0.3],
+  full: ['체력 90% 넘는 적에게', e => e.hp >= e.maxHp * 0.9],
+  near: ['2칸 안의 적에게', (e, p) => Math.hypot(e.x - p.x, e.y - p.y) <= 2 * BTILE],
+  far: ['4칸 밖의 적에게', (e, p) => Math.hypot(e.x - p.x, e.y - p.y) >= 4 * BTILE],
+  slow: ['둔화된 적에게', e => e.slow > 0],
+  held: ['꼼짝 못 하는 적에게', e => e.stun > 0], // (기절, 마비, 빙결: game.js applyStatus가 셋 다 e.stun)
+  burn: ['화상 입은 적에게', (e, p, t) => live(e, 'burn', t)],
+  poison: ['독에 걸린 적에게', (e, p, t) => live(e, 'poison', t) || live(e, 'venom', t)],
+  curse: ['저주받은 적에게', e => e.curse > 0],
+  meLow: ['내 체력이 절반 아래일 때', (e, p) => p.hp <= p.maxHp * 0.5],
+  meFull: ['내 체력이 90% 넘을 때', (e, p) => p.hp >= p.maxHp * 0.9],
+};
+const OPT_WHAT = { dmg: '피해', crit: '치명타 확률', critdmg: '치명타 피해' };
+/** 레이드마다 두 줄 */
+export const BOSS_OPT = {
+  raid_boar: [['near', 'dmg', 0.18], ['big', 'dmg', 0.1]], // 들이받는 엄니: 붙어서
+  raid_tiger: [['low50', 'dmg', 0.2], ['any', 'crit', 0.05]], // 다친 사냥감을 무는 산군
+  raid_goblin: [['any', 'crit', 0.08], ['any', 'critdmg', 0.3]], // 뚝딱, 운수 대통
+  raid_hydra: [['poison', 'dmg', 0.2], ['burn', 'dmg', 0.2]], // 독 머리와 불 머리
+  raid_sorcerer: [['curse', 'dmg', 0.25], ['far', 'dmg', 0.1]], // 저주를 건 뒤 멀리서
+  raid_sea: [['slow', 'dmg', 0.22], ['big', 'dmg', 0.1]], // 물결에 발이 무거운 적
+  raid_fire: [['burn', 'dmg', 0.25], ['near', 'dmg', 0.1]], // 타오르는 불씨
+  raid_wukong: [['far', 'dmg', 0.18], ['any', 'crit', 0.06]], // 늘어나는 봉
+  raid_musin: [['meFull', 'dmg', 0.18], ['any', 'critdmg', 0.3]], // 흐트러짐 없는 무신
+  raid_gwoe: [['big', 'dmg', 0.22], ['held', 'dmg', 0.08]], // 큰 놈을 짓밟는 괴수
+  raid_varuna: [['slow', 'dmg', 0.15], ['held', 'dmg', 0.15]], // 심해로 끌어당김
+  raid_brit: [['held', 'dmg', 0.25], ['curse', 'dmg', 0.1]], // 봉인
+  raid_agni: [['burn', 'crit', 0.15], ['burn', 'dmg', 0.1]], // 불의 신: 타는 적은 급소가 드러남
+  raid_airavata: [['small', 'dmg', 0.22], ['held', 'dmg', 0.1]], // 무리를 짓밟는 코끼리
+  raid_yonggung: [['meLow', 'dmg', 0.25], ['near', 'dmg', 0.1]], // 죽지 않는 불가살
+  raid_hell: [['low30', 'dmg', 0.3], ['big', 'dmg', 0.08]], // 지옥으로 끌고 감
+  raid_heaven: [['held', 'dmg', 0.18], ['full', 'dmg', 0.12]], // 천뢰의 첫 벼락
+  raid_igye: [['far', 'dmg', 0.2], ['any', 'critdmg', 0.25]], // 먼 사선
+  raid_sahyung: [['any', 'crit', 0.06], ['curse', 'dmg', 0.15]], // 혼돈
+  raid_asura: [['meLow', 'dmg', 0.2], ['any', 'crit', 0.08]], // 다칠수록 사나운 아수라
+  raid_amheuk: [['curse', 'crit', 0.15], ['any', 'critdmg', 0.25]], // 어둠에 든 적의 급소
+  raid_abyss: [['low50', 'dmg', 0.15], ['meLow', 'dmg', 0.15]], // 피의 의식
+  raid_otake: [['any', 'critdmg', 0.5], ['full', 'dmg', 0.1]], // 명검의 발도
+  raid_gumiho: [['curse', 'dmg', 0.15], ['small', 'dmg', 0.15]], // 홀린 무리
+  raid_choou: [['poison', 'dmg', 0.25], ['slow', 'dmg', 0.1]], // 꽃가시 독
+  raid_vasuki: [['poison', 'dmg', 0.25], ['low50', 'dmg', 0.1]], // 할라할라 독
+  raid_jiju: [['poison', 'dmg', 0.15], ['held', 'dmg', 0.15]], // 거미줄에 묶인 먹이
+  raid_yongma: [['far', 'dmg', 0.15], ['small', 'dmg', 0.15]], // 천리를 내달림
+  raid_suhwa: [['low50', 'dmg', 0.15], ['near', 'dmg', 0.12]], // 늑대의 사냥
+  raid_cheongrin: [['held', 'dmg', 0.2], ['far', 'dmg', 0.1]], // 물감옥
+  raid_svarga: [['meFull', 'dmg', 0.2], ['big', 'dmg', 0.1]], // 하늘 문의 수호
+};
+const pct = k => Math.round(k * 100);
+const lineText = ([w, what, k]) => {
+  const W = BOSS_OPT_WHEN[w][0];
+  return `${W ? W + ' ' : ''}${w.startsWith('me') && what === 'dmg' ? '주는 피해' : OPT_WHAT[what]} +${pct(k)}%`;
+};
+/** 옵션 id (가방·옵션 글의 열쇠): 'bg_' + 레이드 이름 */
+export const bossOptId = raid => 'bg_' + raid.replace(/^raid_/, '');
+/** {옵션 id: {id, text, lines}} */
+export const BOSS_OPTS = Object.fromEntries(Object.entries(BOSS_OPT).map(([raid, L]) => [bossOptId(raid), { id: bossOptId(raid), text: L.map(lineText).join(', '), lines: L }]));
+/** 낀 보스 장비 옵션의 줄들 (game.js applyGear: p.bonus의 bg_ 열쇠), 없으면 null */
+export function bossOptLines(bonus) {
+  const L = [];
+  for (const k in bonus) if (BOSS_OPTS[k]) L.push(...BOSS_OPTS[k].lines);
+  return L.length ? L : null;
+}
+/** 그 적에게 맞는 줄의 합 (what: dmg | crit | critdmg) */
+export function bossOptSum(L, what, e, p, t) {
+  let n = 0;
+  for (const l of L) if (l[1] === what && BOSS_OPT_WHEN[l[0]][1](e, p, t)) n += l[2];
+  return n;
+}
 
 // 물들임 몇 가지 (css filter: 이펙트 그림에)
 const F = {
@@ -69,9 +152,9 @@ export const BOSS_GEAR = {
     sig: { name: '불의 정령', cd: 8, line: '천 년의 불이여!', parts: [
       { shape: 'circle', at: 'target', r: 1.8, k: 0, fx: [['new_raid_fire', 'fit']] },
       ...[0.3, 0.9, 1.5, 2.1].map(d => ({ shape: 'circle', at: 'target', r: 1.8, k: 0.75, delay: d, fx: [['k_ab_fireburst', 'pillar']] }))] } },
-  // 제천대성: 여의봉이 겨눈 쪽으로 길게 자라 내리치고, 떨어진 자리를 가로로 쓺
-  raid_wukong: { name: '제천대성의 여의봉', tint: '#e8b030', aura: { color: '255,214,90', mote: '255,240,180', fx: 'k_a_tempest', k: 0.3, tint: F.gold },
-    sig: { name: '여의봉 늘이기', cd: 7, line: '늘어나라, 여의봉!', parts: [
+  // 제천대성: 금고봉이 겨눈 쪽으로 길게 자라 내리치고 (2026-12-19: 구바람 마도사 '여의봉'과 이름이 겹쳐 금고봉으로), 떨어진 자리를 가로로 쓺
+  raid_wukong: { name: '제천대성의 금고봉', tint: '#e8b030', aura: { color: '255,214,90', mote: '255,240,180', fx: 'k_a_tempest', k: 0.3, tint: F.gold },
+    sig: { name: '금고봉 늘이기', cd: 7, line: '늘어나라, 금고봉!', parts: [
       { shape: 'line', len: 7, w: 1.2, k: 1.6, fx: [['o_m_jeondo', 'stretch', F.gold]] },
       { shape: 'line', at: 'end', len: 7, off: Math.PI / 2, cross: true, w: 1.2, k: 1.2, delay: 0.3, fx: [['k_a_tempest', 'stamp', F.gold]] }] } },
   // 태염무신: 맞은 적 위에 불칼 ✕
@@ -198,7 +281,7 @@ export function bossSigText(S) {
 
 const one = (raid, d) => ({
   id: 'cr_bg_' + raid.replace(/^raid_/, ''), bossGear: raid, boss: true, group: '보스 장비', kind: 'weapon', special: true, noCoordi: true,
-  name: d.name, picName: d.name, look: {}, base: {}, tint: {}, opt: d.opt || 'boss', mats: {}, gold: 0, starStep: BOSS_GEAR_TIER.starStep, aura: null,
+  name: d.name, picName: d.name, look: {}, base: {}, tint: {}, opt: bossOptId(raid), mats: {}, gold: 0, starStep: BOSS_GEAR_TIER.starStep, aura: null,
 });
 /** 구운 그림 (tools/boss_gear_assets.py → GEAR_DIR/ybossgear_add, tools/repack_from_apk.py가 합침): 바탕 무기 레이어에 보스 그림 조각을 칸마다
  *  무기 끝에 붙이고 보스 빛깔을 구워 넣은 레이어와, 그 레이어의 한 칸을 그대로 오린 아이콘 (입은 모습 = 아이콘). */

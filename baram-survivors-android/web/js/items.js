@@ -20,11 +20,11 @@ import { CAPES, capeNames } from './capes.js';
 import { REGION, REGION_COLOR, regionNames } from './region.js';
 import { EGG, EGG_SIG, EGG_AURA } from './egg.js';
 import { OLDB, OLDB_HINT, OLDB_COLOR } from './oldbaram.js';
-import { BOSS_ITEMS, BOSS_GEAR, BOSS_BASE, BOSS_GEAR_TIER, bossLayer } from './bossgear.js';
+import { BOSS_ITEMS, BOSS_GEAR, BOSS_BASE, BOSS_GEAR_TIER, bossLayer, BOSS_OPTS } from './bossgear.js';
 import { CHAMP_GEAR, champNames } from './champgear.js';
 export { CHAMP_GEAR, CHAMP_TIER, CHAMP_STAR_COST } from './champgear.js';
 export { EGG, EGG_SIG, EGG_COLLAB, EGG_FLASHY } from './egg.js';
-export { BOSS_GEAR, BOSS_ITEMS, BOSS_ITEM_OF, BOSS_DROP, BOSS_GEAR_TIER, bossSigText, bossLayer, bossIconKey } from './bossgear.js';
+export { BOSS_GEAR, BOSS_ITEMS, BOSS_ITEM_OF, BOSS_DROP, BOSS_GEAR_TIER, bossSigText, bossLayer, bossIconKey, BOSS_OPTS, bossOptLines, bossOptSum } from './bossgear.js';
 export { OLDB, OLDB_OF, OLDB_DENS, OLDB_TIER, OLDB_HINT, OLDB_COLOR, OLDB_ICONS, oldbCount } from './oldbaram.js';
 export { REGION, REGION_TIER, INDIA_GROUNDS, SILLA_GROUNDS } from './region.js';
 import { MYEONGPUM, myeongpumNames, DM_SINGAP } from './myeongpum.js';
@@ -1017,7 +1017,7 @@ export const WEAPON_PROCS = ['execute', 'sunder', 'echo'];
 /** What 특수 a kind may take by the 기본 옵션 변경권 (the first two are the kind's own draw, PROC_POOL). */
 export const PROC_PICK = { armor: ['barrier', 'killheal', 'thorn', 'mend', 'rage'], shield: ['shock', 'barrier', 'thorn', 'rage'], helmet: ['killheal', 'shock', 'mend', 'rage', 'hunter'], cape: ['swift', 'killheal', 'hunter', 'mend'] };
 const PROC_POOL = { armor: ['barrier', 'killheal'], shield: ['shock', 'barrier'], helmet: ['killheal', 'shock'], cape: ['swift', 'killheal'] };
-const OPT_TEXT = Object.fromEntries([...OPTIONS, ...EXTRA_OPTIONS].map(o => [o.id, o.text]));
+const OPT_TEXT = Object.fromEntries([...OPTIONS, ...EXTRA_OPTIONS, ...Object.values(BOSS_OPTS)].map(o => [o.id, o.text])); // (보스 장비의 보스마다 다른 옵션: bossgear.js BOSS_OPTS)
 /** A piece's high grade: a raid's, a deep ground's (rank 15+), the smith's 전설·사신수 (rank 10+). */
 function highPiece(sp) {
   return sp.craft ? sp.craft.pow >= 10 : sp.raid || sp.rank >= 15;
@@ -1792,7 +1792,7 @@ for (const c of BOSS_ITEMS) {
     (c.worn = c.worn || {})[k] = bossLayer(raid, k);
   }
   CRAFTS.push(c);
-  const sp = { id: c.id, src: 'craft', raid: false, craft: c, kind: c.kind, opt: OPT(c.opt), rank: 0, gyeok: null, base: c.base, tint: c.tint, worn: c.worn,
+  const sp = { id: c.id, src: 'craft', raid: false, craft: c, kind: c.kind, opt: { id: c.opt, text: BOSS_OPTS[c.opt].text }, rank: 0, gyeok: null, base: c.base, tint: c.tint, worn: c.worn,
     srcName: `${RAIDS.find(r => r.id === raid).name} 보스가 드물게 (그 레이드를 이길 때만, 영웅과 신화는 더 잘, 천장)` };
   SPECIALS.push(sp);
   SPECIAL[c.id] = sp;

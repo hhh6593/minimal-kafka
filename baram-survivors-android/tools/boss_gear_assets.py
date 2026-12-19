@@ -6,7 +6,9 @@
 아이콘은 그 레이어의 한 칸(무기가 가장 크게 보이는 서기·걷기 칸)을 그대로 오려 키운 것 — 입은 모습과 같은 픽셀.
 그림을 손으로 그리지 않는다: 연 무기 레이어 + 연 보스 그림 조각을 줄이고 돌려 붙일 뿐.
 
-    boss_gear_assets.py build ASSETS GEAR_DIR [--into=WWW_ASSETS] [--only=raid_boar,...]
+    boss_gear_assets.py build ASSETS GEAR_DIR --old=OLDBARAM_ITEMIMAGE_DIR [--into=WWW_ASSETS] [--only=raid_boar,...]
+        (2026-12-19 셋째: 레이드마다 OLD 표의 옛 바람 아이템 그림 한 장을 11직업 손에 칸마다 쥐임 — transplant. OLD에 없는 레이드만 아래 예전 길.
+         BOSS_GEAR_POSE_CACHE=DIR: 직업마다 손 자리 셈을 저장해 두 번째부터 빠르게)
         ASSETS: 지어 둔 www/assets (manifest.json, yhero2, ycostume, yunit, beast를 읽음)
         → GEAR_DIR/ybossgear_add/worn/ (레이어 s_bg_<레이드>_<직업>, 무사처럼 몸 뒤 부분이 있으면 wback도) + gicon/ (아이콘, 이름 "보스장비:<레이드>:<직업>")
         --into: 그 www/assets에도 바로 넣음 (yhero2/sinsu, gicon, manifest.json) — tools/repack_from_apk.py ycape_add()와 같은 일
@@ -41,6 +43,107 @@ PARTS = {
     "raid_hell": dict(src="y92240", anim="idle_down", f=0, box=(0, 54, 44, 94), up=(-0.8, -0.6), k=0.55, what="뼈낫 날"),
 }
 
+
+# 옛 바람 무기 그림을 연 영웅 손에 (2026-12-19 다시, 사용자 "보스무기인데 이미 기존 무기랑 겹치는것들이 보임"): 연 코디 무기 바탕은 모두 어딘가의 진품,
+# 사냥터 무기, 조합 무기가 이미 쓰는 그림이었다 (31 보스 341칸 가운데 300칸 넘게 그림이 같거나 빛깔만 다름 — $S/bossgear4/clash.json).
+# 이제 보스마다 옛 바람의나라 아이템 그림(imgs/oldbaram_images/itemImage, 구바람 무기 열한 자루가 쓰는 번호는 뺌) 한 장을 골라, 11직업 모두
+# 그 직업 무기를 쥔 손과 무기 선을 따라 칸마다 쥐여 준다 (tools/sinsu_worn.py weapon_layers의 picture 길: 청룡신검, 명품의 칼과 같은 길).
+# 그림은 줄이고 돌리기만 (손으로 그린 픽셀 없음). 궁사·격투가·천인도 보스의 그 한 자루를 든다 (연 활·권갑·호리병 바탕은 남은 것이 없음).
+# img: 옛 아이템 번호. flip: 쥐는 끝을 반대로. grip/tip: 그 그림에서 쥐는 곳과 끝 (없으면 긴 축의 아래쪽 끝이 쥐는 곳). hold: 긴 자루를 쥐는 자리(아래에서 몇 분의).
+# size: 손에서 끝까지 영웅 키의 몇 배 (기본 0.5, 창술사는 1.05와 hold 0.35). ts: 보스 빛깔로 물들일 세기 (0이면 옛 그림 빛깔 그대로).
+OLD = {
+    "raid_boar": dict(img=1142, ts=0.0, what="휘어진 엄니"),
+    "raid_tiger": dict(img=2349, ts=0.0, what="흰 바탕 금빛 톱날 칼"),
+    "raid_goblin": dict(img=1309, ts=0.25, what="굵은 방망이"),
+    "raid_hydra": dict(img=1181, ts=0.35, what="세 갈래 머리 갈고리"),
+    "raid_sorcerer": dict(img=1174, ts=0.0, what="눈알 박힌 검은 지팡이"),
+    "raid_sea": dict(img=1103, ts=0.0, hold=0.2, what="푸른 삼지창"),
+    "raid_fire": dict(img=1964, ts=0.0, hold=0.2, what="불 켠 횃대"),
+    "raid_wukong": dict(img=1457, ts=0.0, hold=0.3, flip=True, what="금테 두른 붉은 봉"),
+    "raid_musin": dict(img=59, ts=0.0, what="불꽃 칼"),
+    "raid_gwoe": dict(img=1123, ts=0.2, what="큰 뼈"),
+    "raid_varuna": dict(img=1585, ts=0.0, hold=0.2, what="물빛 갈고리"),
+    "raid_brit": dict(img=926, ts=0.25, what="검푸른 날개 칼"),
+    "raid_agni": dict(img=796, ts=0.0, what="붉고 노란 칼"),
+    "raid_airavata": dict(img=790, ts=0.0, what="상아빛 가지 칼"),
+    "raid_yonggung": dict(img=789, ts=0.55, what="산호 가지"),
+    "raid_hell": dict(img=30018, ts=0.0, hold=0.2, what="검은 낫"),
+    "raid_heaven": dict(img=1963, ts=0.0, what="번개 칼"),
+    "raid_igye": dict(img=1617, ts=0.0, hold=0.2, what="과녁 박힌 광선대"),
+    "raid_sahyung": dict(img=639, ts=0.0, what="붉은 장식 칼"),
+    "raid_asura": dict(img=929, ts=0.3, what="여러 날 묶음"),
+    "raid_amheuk": dict(img=773, ts=0.2, what="검은 휜 칼"),
+    "raid_abyss": dict(img=2352, ts=0.0, what="피 묻은 칼"),
+    "raid_otake": dict(img=1966, ts=0.0, what="곧은 흰 칼"),
+    "raid_gumiho": dict(img=1604, ts=0.3, what="꼬리 같은 휜 날"),
+    "raid_choou": dict(img=2100, ts=0.0, what="초록 가시 가지"),
+    "raid_vasuki": dict(img=2344, ts=0.0, hold=0.2, what="뱀 머리 지팡이"),
+    "raid_jiju": dict(img=1998, ts=0.35, what="가는 독침"),
+    "raid_yongma": dict(img=1969, ts=0.0, hold=0.2, what="붉은 술 단 극"),
+    "raid_suhwa": dict(img=2009, ts=0.0, hold=0.2, what="초승달 지팡이"),
+    "raid_cheongrin": dict(img=1160, ts=0.0, hold=0.2, what="푸른 창"),
+    "raid_svarga": dict(img=2357, ts=0.0, hold=0.2, what="금빛 수정 창"),
+}
+# 구바람 무기(web/js/oldbaram.js LINE)와 다른 데(prepare_assets.py ITEMS)가 이미 쓰는 옛 그림: 고르지 않는다
+OLD_TAKEN = {649, 2000, 1473, 211, 49, 628, 4006, 2004, 52, 913, 629, 1145, 1146, 1116, 1141, 1161, 1155, 1149, 1148, 1163, 1125}
+
+
+def old_picture(old_dir, spec):
+    """옛 그림 한 장: (픽셀, 쥐는 곳, 끝). 쥐는 곳은 긴 축의 두 끝 가운데 아래쪽 (가로로 누우면 왼쪽)."""
+    a = np.array(Image.open(os.path.join(old_dir, "%d.png" % spec["img"])).convert("RGBA"))
+    a[..., 3] = np.where(a[..., 3] > 100, 255, 0)
+    ys, xs = np.nonzero(a[..., 3])
+    P = np.stack([xs, ys], 1).astype(float)
+    c = P.mean(0)
+    w, v = np.linalg.eigh(np.cov((P - c).T))
+    u = v[:, 1]
+    pr = (P - c) @ u
+    e1, e2 = P[pr <= np.quantile(pr, 0.02)].mean(0), P[pr >= np.quantile(pr, 0.98)].mean(0)
+    lo, hi = (e1, e2) if (e1[1] > e2[1] + 1 or (abs(e1[1] - e2[1]) <= 1 and e1[0] < e2[0])) else (e2, e1)
+    if spec.get("flip"):
+        lo, hi = hi, lo
+    g = tuple(spec.get("grip", lo))
+    t = tuple(spec.get("tip", hi))
+    return a, g, t
+
+
+def transplant(A, cls, spec, col, old_dir):
+    """보스의 옛 그림 한 자루를 그 직업 연 영웅의 손에 칸마다 (sinsu_worn.weapon_layers, picture 길): 새 시트(weapon, 있으면 wback)와 메타."""
+    import tempfile
+    sys.path.insert(0, HERE)
+    import sinsu_worn as sw
+    pp, g, t = old_picture(old_dir, spec)
+    if spec.get("ts"):
+        pp = tint_arr(pp, col, spec["ts"])
+    poses, Lc = poses_of(A, cls)
+    H = A.man["yhero2"][cls]
+    # (선이 손에서 아래로 내려가는 직업 — 주술사: sinsu_worn.json _pose가 연의 지팡이 선을 자루 쪽으로 돌려 둠 — 은 서기 앞 칸에서 끝이 위로 가게 모두 뒤집음:
+    #  옛 그림은 머리 한쪽만 있어, 머리가 발 쪽으로 가면 거꾸로 든 것처럼 보였다)
+    p0 = poses.get((H["anims"]["idle_down"]["row"], 0))
+    if p0 and math.sin(p0["ang"]) > 0.3:
+        poses = {k: {**v, "ang": v["ang"] + math.pi} for k, v in poses.items()}
+    h2 = os.path.join(A.root, "yhero2")
+    rows = max(a["row"] for a in H["anims"].values()) + 1
+    cols = max(a["n"] for a in H["anims"].values())
+    height = hero_tall(A, cls)
+    conf = {"picture": (pp, g, t), "outline": lambda x: np.pad(x, ((1, 1), (1, 1), (0, 0))), "size": spec.get("size", 0.5)}
+    if cls == "lancer":
+        conf.update(size=1.05, hold=0.35)
+    elif spec.get("hold"):
+        conf["hold"] = spec["hold"]
+        conf["size"] = spec.get("size", 0.5) / (1 - spec["hold"])
+
+    def down(a, k):
+        return sw.scaled(np.ascontiguousarray(a), k, 110)
+    out = {}
+    with tempfile.TemporaryDirectory() as td:
+        got = sw.weapon_layers(h2, H, cls, "bgold", conf, None, poses, Lc, td, rows, cols, height, 1.0, down=down)
+        for key, meta in got.items():
+            sh = np.array(Image.open(os.path.join(td, os.path.basename(meta["file"]))).convert("RGBA"))
+            sh, cell, foot = sw.tight(sh, rows, cols, meta["cell"], meta["foot"])
+            kind = meta["kind"]
+            out[kind] = ({"cols": cols, "cell": list(cell), "foot": list(foot), "side": []}, Image.fromarray(sh))
+    return out
 
 def js_table():
     """bossgear_base.js의 바탕 표와 bossgear.js의 tint."""
@@ -379,9 +482,13 @@ def build(assets, gear, *argv):
         col = hex_rgb(spec.get("tint") or tints.get(raid, "#888888"))
         for cls in CLASSES:
             b = base.get(raid, {}).get(cls)
-            if not b:
+            if raid in OLD:
+                r = transplant(A, cls, OLD[raid], col, opt["old"])
+                got = (r, {}, 0) if r else None
+            elif not b:
                 continue
-            got = compose(A, cls, "c%d" % b[0], spec, part, col, spec.get("ts", 0.42))
+            else:
+                got = compose(A, cls, "c%d" % b[0], spec, part, col, spec.get("ts", 0.42))
             if not got:
                 print("no base layer", raid, cls, b, file=sys.stderr)
                 continue
@@ -413,6 +520,12 @@ def install(od, assets):
     man = json.load(open(mp, encoding="utf-8"))
     wd, gd = os.path.join(od, "worn"), os.path.join(od, "gicon")
     os.makedirs(os.path.join(assets, "yhero2", "sinsu"), exist_ok=True)
+    # (예전 빌드의 보스 장비 레이어는 먼저 걷음: 새 그림에 몸 뒤 부분이 없는데 예전 wback이 남아 같이 그려지지 않게)
+    for cls, H in man["yhero2"].items():
+        for kind in ("weapon", "wback"):
+            L = H["layers"].get(kind, {})
+            for k in [k for k in L if k.startswith("s_bg_")]:
+                del L[k]
     for cls, pieces in json.load(open(os.path.join(wd, "index.json"), encoding="utf-8")).items():
         for piece, meta in pieces.items():
             shutil.copyfile(os.path.join(wd, os.path.basename(meta["file"])), os.path.join(assets, "yhero2", meta["file"]))

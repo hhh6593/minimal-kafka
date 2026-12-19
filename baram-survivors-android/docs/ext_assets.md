@@ -248,10 +248,12 @@ sd_ougi_jung_sword_b/_f, sd_ougi_sa_sword, sd_ougi_jung_magic, sd_ougi_sa_magic,
 | 도깨비 | 매화도 | 일만매화도, 백인매화도, 천인매화도, 백만매화도 | s_mp_yw_dk_1, s_mp_yw_dk_2, s_mp_yw_dk_3, s_mp_yw_dk_4 |
 | 차사 | 대구겸 | 천인대구겸, 백만대구겸 | s_mp_yw_rp_3, s_mp_yw_rp_4 |
 
-## 레이드 보스 장비 (2026-12-19, tools/boss_gear_assets.py → GEAR_DIR/ybossgear_add/; 바탕 표 web/js/bossgear_base.js, 조각 표는 그 스크립트의 PARTS)
+## 레이드 보스 장비 (2026-12-19, tools/boss_gear_assets.py → GEAR_DIR/ybossgear_add/)
 
-외부 그림은 없다. 바탕은 연 코디 무기 레이어(ycostume, tools/boss_gear_pick.py가 고름: 해왕, 수호천장, 화령, 도깨비대장, 지옥은 SHAPE 표의 보스를 닮은 연 무기)이고,
-조각은 지옥의 뼈낫 날 하나만 연 보스 그림(yunit)에서 오려 줄이고 돌려 붙였다. 나머지는 바탕을 보스 빛깔로 구운 것이다. 손으로 그린 픽셀은 없다.
+셋째 판 (사용자 "보스무기인데 이미 기존 무기랑 겹치는것들이 보임"): 예전 바탕(연 코디 무기 레이어, web/js/bossgear_base.js)은 진품, 사냥터 무기, 조합 무기가
+이미 쓰는 그림이었다. 이제 보스마다 옛 바람의나라 아이템 그림(imgs/oldbaram_images/itemImage, 구바람 무기와 같은 출처: 옛 바람 원작 그림) 한 장을 고르고,
+11직업 연 영웅이 그 직업 무기를 쥐는 손과 무기 선(tools/sinsu_worn.py class_poses)에 칸마다 줄이고 돌려 쥐였다 (weapon_layers의 picture 길).
+일부는 보스 빛깔로 옅게 물들임 (표의 ts). 손으로 그린 픽셀은 없다. 구바람 무기 열한 자루와 prepare_assets.py ITEMS가 쓰는 번호(OLD_TAKEN)는 고르지 않았다.
 아이콘(gicon "보스장비:<레이드>:<직업>")은 그 레이어의 서기, 걷기 칸 하나를 그대로 오려 키운 것이라 입은 모습과 같은 픽셀이다.
 스타일룸 그림도 살폈지만(GEAR_DIR/sinsu_worn/raw) 직업마다 보스와 이어지는 꼴을 고르기 어려워 이번에는 쓰지 않았다.
 
@@ -265,3 +267,39 @@ sd_ougi_jung_sword_b/_f, sd_ougi_sa_sword, sd_ougi_jung_magic, sd_ougi_sa_magic,
 fontsource는 한 글꼴을 유니코드 구간마다 수십 개 파일로 나눠 준다. 그 woff2를 모두 읽어 ASCII, 한글 자모, 한글 음절(글꼴에 있는 것 전부)만
 한 파일로 다시 묶었다(fontTools, 글리프 모양은 그대로). 동해 독도는 KS X 1001 2,350자 남짓만 있어 그 밖의 글자는 Galmuri로 나온다.
 OFL이라 고쳐 묶은 파일도 같은 라이선스로 배포한다. 두 글꼴 모두 Reserved Font Name 지정이 없어 이름은 그대로 두었다. 묶는 스크립트는 tools/font_pack.py.
+
+bossgear_base.js의 연 코디 바탕은 구운 그림이 없는 빌드에서만 쓰인다.
+
+| 보스 무기 | 레이드 | 옛 그림 | 꼴 |
+|---|---|---|---|
+| 멧돼지왕의 엄니 | raid_boar | itemImage/1142.png | 휘어진 엄니 |
+| 산군의 발톱 | raid_tiger | itemImage/2349.png | 흰 바탕 금빛 톱날 칼 |
+| 도깨비대장의 방망이 | raid_goblin | itemImage/1309.png | 굵은 방망이 |
+| 삼두룡의 세 머리 | raid_hydra | itemImage/1181.png | 세 갈래 머리 갈고리 |
+| 흑술사의 혼부림 | raid_sorcerer | itemImage/1174.png | 눈알 박힌 검은 지팡이 |
+| 해왕의 물결창 | raid_sea | itemImage/1103.png | 푸른 삼지창 |
+| 화령의 불씨 | raid_fire | itemImage/1964.png | 불 켠 횃대 |
+| 제천대성의 금고봉 | raid_wukong | itemImage/1457.png | 금테 두른 붉은 봉 |
+| 태염무신의 불칼 | raid_musin | itemImage/59.png | 불꽃 칼 |
+| 괴수의 송곳니 | raid_gwoe | itemImage/1123.png | 큰 뼈 |
+| 바루나의 물고리 | raid_varuna | itemImage/1585.png | 물빛 갈고리 |
+| 브리트라의 봉인 | raid_brit | itemImage/926.png | 검푸른 날개 칼 |
+| 아그니의 불기둥 | raid_agni | itemImage/796.png | 붉고 노란 칼 |
+| 아이라바타의 상아 | raid_airavata | itemImage/790.png | 상아빛 가지 칼 |
+| 불가살의 산호가시 | raid_yonggung | itemImage/789.png | 산호 가지 |
+| 지하국대적의 뼈낫 | raid_hell | itemImage/30018.png | 검은 낫 |
+| 백두선인의 천뢰선 | raid_heaven | itemImage/1963.png | 번개 칼 |
+| 기계 군주의 광선포 | raid_igye | itemImage/1617.png | 과녁 박힌 광선대 |
+| 혼돈의 사흉검 | raid_sahyung | itemImage/639.png | 붉은 장식 칼 |
+| 아수라의 여섯 팔 | raid_asura | itemImage/929.png | 여러 날 묶음 |
+| 암흑왕의 일식 | raid_amheuk | itemImage/773.png | 검은 휜 칼 |
+| 제단 주인의 피칼 | raid_abyss | itemImage/2352.png | 피 묻은 칼 |
+| 오타케마루의 세 명검 | raid_otake | itemImage/1966.png | 곧은 흰 칼 |
+| 구미호의 아홉 꼬리 | raid_gumiho | itemImage/1604.png | 꼬리 같은 휜 날 |
+| 초우황의 꽃가시 | raid_choou | itemImage/2100.png | 초록 가시 가지 |
+| 바수키의 독니 | raid_vasuki | itemImage/2344.png | 뱀 머리 지팡이 |
+| 진여왕지주의 독거미침 | raid_jiju | itemImage/1998.png | 가는 독침 |
+| 용마의 바람갈기 | raid_yongma | itemImage/1969.png | 붉은 술 단 극 |
+| 수화 늑대왕의 만월발톱 | raid_suhwa | itemImage/2009.png | 초승달 지팡이 |
+| 청린 용장의 수옥창 | raid_cheongrin | itemImage/1160.png | 푸른 창 |
+| 수호천장의 천창 | raid_svarga | itemImage/2357.png | 금빛 수정 창 |
