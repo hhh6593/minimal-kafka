@@ -15,6 +15,7 @@ import { mrFixCp, mrDuelCp, MR, MR_STYLES, mulberry, mrNew, mrAdvance, mrRanks, 
 import * as MhS from './muhanseason.js'; // 무한장 시즌제, 주말 토너먼트, 전용 외형
 import { HELMS as HELMS_ALL, HELMS_LATE } from './items.js';
 import { EGG_SIG, EGG_COLLAB, OLDB_OF, OLDB_COLOR, OLDB_HINT, OLDB_TIER, OLDB_DENS, oldbCount } from './items.js';
+import { BOSS_GEAR, BOSS_ITEM_OF, BOSS_DROP, bossSigText } from './items.js'; // 레이드 보스 장비 (bossgear.js)
 import { EGG_LOOKS } from './egg.js'; // 콜라보 숨은 코디 // 이스터에그 무기 (egg.js)
 import { CAPES as CAPES_ALL } from './capes.js';
 import * as Social from './social.js'; // 함께 사는 세상 (2026-12-09): 천하 소식, 내 소식, 귓속말
@@ -2262,6 +2263,14 @@ function raidLock(r) {
 }
 
 /** The raid's card: its boss, and the party that will gather, from each class's best. */
+/** 레이드 창의 한 줄 (bossgear.js): 이 보스의 장비, 고른 난이도의 확률과 천장. 가졌으면 (보유). */
+function bossGearLine(r) {
+  const id = BOSS_ITEM_OF[r.id], sp = id && SPECIAL[id];
+  if (!sp) return '';
+  const cls = chosenClass, diff = raidDiffPick(r.id), D = BOSS_DROP[diff], ic = pieceIcon(cls, 'weapon', specialBase(sp, cls.id), id), own = bag(cls).includes('sp:' + id);
+  const pct = Math.round(bossGearChance(r.id, diff) * 100);
+  return `<div class="party bossgear" style="display:flex;gap:4px;align-items:center;color:#5a2a6a">${ic ? `<img src="${ic}" alt="" style="width:22px;height:22px;object-fit:contain">` : ''}<span>이 보스의 장비: <b style="display:inline;font:inherit">${specialName(sp, cls.id)}</b>${own ? '(보유)' : ''}, ${RAID_DIFF[diff].name} ${pct}%, 천장 ${bossGearPity(r.id)}/${BOSS_DROP.pity} (승리마다 +${D.w})</span></div>`;
+}
 function raidInfo(r) {
   // 공대: twenty-four raiders gather; the player's other grown classes (Lv 8 and up) among them.
   const party = CLASSES.filter(c => c !== chosenClass && best[c.id] && best[c.id].lvl >= 8).map(c => `${c.name} Lv ${best[c.id].lvl}`);
@@ -2283,7 +2292,7 @@ function raidInfo(r) {
     <div class="party">${raidSet(r.id, chosenClass.id).map(([k, n]) => {
       const owned = bag(chosenClass).includes(`${k}:${GEAR[chosenClass.id][k].indexOf(n)}`);
       return `${{ weapon: '무기', armor: '갑옷', shield: '방패' }[k]} ${n}${owned ? '(보유)' : ''}`;
-    }).join(', ')}</div>
+    }).join(', ')}</div>${bossGearLine(r)}
     <div class="state">${raidOpen(r) ? `${War.raidSize()}인 공격대 레이드` : raidLock(r)}</div>`;
   $('#stage-info').querySelectorAll('[data-rdiff]').forEach(b => {
     b.onclick = () => { (settings.raidDiff = settings.raidDiff || {})[r.id] = b.dataset.rdiff; saveJson('bs_settings', settings); audio && audio.play('click'); raidInfo(r); };
@@ -3410,6 +3419,7 @@ function applyGear() {
   const fxTint = ws && ws.dress && ws.dress.fxTint || null; // a filter, or one per effect (TAECHO_DRESS)
   p.swing = ws && ws.swing && have(set.hit).length ? { ...ws.swing, hit: have(set.hit), heavy: ws.swing.heavy ? have(set.heavy) : null, tint: fxTint } : null;
   p.sig = ws && ws.sig && EGG_SIG[ws.sig] ? EGG_SIG[ws.sig] : null; // 콜라보 숨은 무기의 전용 기술 (egg.js)
+  p.bossSig = ws && ws.craft && ws.craft.boss && BOSS_GEAR[ws.craft.bossGear] ? BOSS_GEAR[ws.craft.bossGear].sig : null; // 레이드 보스 장비의 보스 기술 (bossgear.js)
   p.swingTint = ws && ws.swingTint || null; // (콜라보 무기의 휘두름 빛깔: 직업 기본 베기 그림을 그 무기 색으로, 이타치는 검붉게)
   p.trail = far && ws && ws.rarity && have(ABYSS_TRAIL.layers).length ? { ...ABYSS_TRAIL, layers: have(ABYSS_TRAIL.layers), tint: fxTint } : null;
 }
@@ -3753,6 +3763,81 @@ function fireSig(S, t) {
   }
   if (!G.sigSaid || G.t - G.sigSaid > 20) { G.sigSaid = G.t; say(`${S.name}!`, 'sys'); }
 }
+/** 레이드 보스 장비의 보스 기술 (bossgear.js sig): 판정 몇 개를 차례로, 그 보스의 이펙트로. 보이는 것 = 맞는 것: 원은 지름, 줄은 길이와 폭,
+ *  기둥은 폭을 판정에 맞춰 그림 (fxTiles·fxRect). 한 번에 그림은 열 장 남짓, 재사용 6~8초라 예산을 따지지 않음 (fireSig와 같음). */
+function bgFitW(id, wT) { // 폭을 wT칸에 맞추고 세로는 제 비율 (기둥)
+  const f = M.fx[id], u = f && fxUnion(id);
+  if (!f) return id;
+  const uw = u ? u.x1 - u.x0 : f.w, uh = u ? u.y1 - u.y0 : f.h;
+  return fxRect(id, wT, +(uh * (wT * TILE / uw) / TILE).toFixed(2), 'bw');
+}
+function fireBossSig(S, t) {
+  const p = G.player, aim = Math.atan2(t.ty - p.ty, t.tx - p.tx);
+  const px = tx => tx * TILE + TILE / 2, py = ty => ty * TILE + TILE - 30; // (칸의 가운데: fxAtTile과 같은 자리)
+  const foeOk = e => e.m && e.hp > 0 && !e.ally && !(e.war && e.team === SIDE);
+  const reach = (S.parts.find(q => q.shape === 'line' && (!q.at || q.at === 'self')) || { len: 4 }).len;
+  const o = { must: true, solid: true };
+  const at = q => q.at === 'target' ? [t.tx, t.ty] : q.at === 'end' ? [p.tx + Math.cos(aim) * reach, p.ty + Math.sin(aim) * reach] : [p.tx, p.ty];
+  if (S.line && (!G.bossLineAt || G.t - G.bossLineAt > 12)) { G.bossLineAt = G.t; G.bubble = { text: S.line, t: G.t }; }
+  const fire = q => {
+    if (G.dead || !G.player) return;
+    const [ax, ay] = at(q), ang = aim + (q.off || 0), ux = Math.cos(ang), uy = Math.sin(ang);
+    // 판정 모양 하나 (bossgear.js parts) → 그 안의 적, 그림 자리
+    let inside, centers = [];
+    if (q.shape === 'line') {
+      const side = (q.side || 0) * Math.max(1, q.w + 0.3), a0 = q.cross ? -q.len / 2 : -0.5, a1 = q.cross ? q.len / 2 : q.len;
+      const ox = ax - uy * side, oy = ay + ux * side;
+      inside = e => { const dx = e.tx - ox, dy = e.ty - oy, al = dx * ux + dy * uy; return al >= a0 && al <= a1 && Math.abs(dx * uy - dy * ux) <= q.w / 2; };
+      const m = (a0 + a1) / 2, L = a1 - a0;
+      centers = [[ox + ux * m, oy + uy * m, L]];
+    } else if (q.shape === 'cone') {
+      inside = e => { const dx = e.tx - p.tx, dy = e.ty - p.ty, d = hypot(dx, dy); return d <= q.r && (d < 0.5 || (dx * ux + dy * uy) / d >= 0); };
+      centers = [[p.tx + ux * q.r / 2, p.ty + uy * q.r / 2]];
+    } else if (q.shape === 'foes') {
+      const near = G.enemies.filter(e => foeOk(e) && hypot(e.tx - p.tx, e.ty - p.ty) <= q.range).sort((a, b) => (a === t ? -1 : b === t ? 1 : hypot(a.tx - p.tx, a.ty - p.ty) - hypot(b.tx - p.tx, b.ty - p.ty))).slice(0, q.n);
+      centers = near.map(e => [e.tx, e.ty]);
+      inside = e => centers.some(([cx, cy]) => hypot(e.tx - cx, e.ty - cy) <= q.r);
+    } else {
+      let cx = ax, cy = ay;
+      if (q.spread) { const [i, n, d] = q.spread, a = aim + i * Math.PI * 2 / n; cx += Math.cos(a) * d; cy += Math.sin(a) * d; }
+      const r0 = q.shape === 'band' ? q.r0 : -1;
+      inside = e => { const d = hypot(e.tx - cx, e.ty - cy); return d <= q.r && d > r0; };
+      centers = [[cx, cy]];
+    }
+    for (const [id, mode, tint, headLeft] of q.fx || []) {
+      if (!M.fx[id]) continue;
+      const tn = tint || null;
+      for (const [cx, cy, L] of centers) {
+        const x = px(cx), y = py(cy);
+        if (mode === 'stretch') { const rf = ux >= 0; fxAt(fxRect(id, L, q.w, 'bs'), x, y, { ...o, rot: headLeft ? (rf ? ang : ang + Math.PI) : ang, flip: headLeft ? rf : false, tint: tn }); }
+        else if (mode === 'beam') fxAt(fxRect(id, q.w, L, 'bb'), x, y, { ...o, rot: ang - Math.PI / 2, tint: tn });
+        else if (mode === 'stamp') { const k = fxTiles(id, Math.min(q.w, L / 2)); for (const f of [-1 / 3, 0, 1 / 3]) fxAt(k, px(cx + ux * L * f), py(cy + uy * L * f), { ...o, tint: tn, delay: (f + 1 / 3) * 0.15 }); }
+        else if (mode === 'pillar') { const k = bgFitW(id, q.r * 2), h = fxMid(k)[3]; fxAt(k, x, y + 24 - h / 2, { ...o, tint: tn }); }
+        else if (mode === 'ringstamp') { const rr = q.shape === 'band' ? (q.r0 + q.r) / 2 : q.r * 0.6, n = 6, k = fxTiles(id, q.shape === 'band' ? q.r - q.r0 : q.r * 0.8);
+          for (let i = 0; i < n; i++) { const a = aim + i * Math.PI * 2 / n; fxAt(k, px(cx + Math.cos(a) * rr), py(cy + Math.sin(a) * rr), { ...o, tint: tn, delay: i * 0.04 }); } }
+        else if (q.shape === 'cone') fxAt(fxRect(id, q.r * 2, q.r, 'bc'), x, y, { ...o, rot: ang + Math.PI / 2, tint: tn });
+        else fxAt(fxTiles(id, q.r * 2, 'bf'), x, y, { ...o, tint: tn }); // fit: 원·고리의 지름
+      }
+    }
+    if (!(q.k > 0)) return;
+    const hits = G.enemies.filter(e => foeOk(e) && inside(e));
+    if (q.pull) for (const e of hits) { const [cx, cy] = centers[0]; if (e.kind !== 'boss' && e.kind !== 'mini' && !e.cmdr && !e.gate && !e.war && hypot(e.tx - cx, e.ty - cy) >= 1) gyShove(e, Math.sign(Math.round(cx) - e.tx), Math.sign(Math.round(cy) - e.ty)); }
+    G.procHitting = true;
+    for (const e of hits) for (let i = 0; i < (q.hits || 1); i++) hurtEnemy(e, gyeokBase() * q.k);
+    G.procHitting = false;
+    if (q.dot) {
+      const D = q.dot;
+      for (const e of hits.slice(0, 8)) for (let i = 1; i <= D.n; i++) later(i * D.every, () => {
+        if (!(e.hp > 0) || !e.m) return;
+        if (D.fx && i % 2 === 1) addFx(D.fx, e.x, e.y - 18, { must: true, scale: D.scale || 0.5 });
+        G.procHitting = true; hurtEnemy(e, gyeokBase() * D.k); G.procHitting = false;
+      });
+    }
+  };
+  for (const q of S.parts) if (q.delay) later(q.delay, () => fire(q)); else fire(q);
+  quake('heroBig');
+  if (!G.bossSigSaid || G.t - G.bossSigSaid > 20) { G.bossSigSaid = G.t; say(`${S.name}!`, 'sys'); }
+}
 /** The wearer struck ('hit') or was struck ('hurt'): each worn 격 may go off. */
 function gyeokProc(on, t) {
   const p = G.player;
@@ -3780,6 +3865,7 @@ function gyeokProc(on, t) {
     }
   }
   if (on === 'hit' && p.sig && t && t.m && G.t >= (G.sigAt || 0) && (!p.sig.chance || Math.random() < p.sig.chance)) { G.sigAt = G.t + p.sig.cd; fireSig(p.sig, t); }
+  if (on === 'hit' && p.bossSig && t && t.m && G.t >= (G.bossSigAt || 0)) { G.bossSigAt = G.t + p.bossSig.cd; fireBossSig(p.bossSig, t); }
   if (!p.gyeoks || !p.gyeoks.length || !t || !t.m) return;
   G.gyeokCd = G.gyeokCd || {};
   for (const g of p.gyeoks) {
@@ -5149,9 +5235,9 @@ function pickGear(g) {
     autoWearDrop(sp.kind, specialBase(sp, G.cls.id), g.sp);
     (G.gained = G.gained || []).push('★' + name);
     saveJson('bs_progress', progress);
-    const fl = g.egg ? '풍문의 무기' : g.oldb || (sp.craft && sp.craft.oldb) ? '구바람 무기' : sp.craft && sp.craft.flashy ? '망토' : '진품'; // (화려한 망토: 그 이름으로; 콜라보 숨은 무기: grantEgg)
-    if (g.egg || g.oldb) audio.play('promote');
-    say(`${fl === '진품' ? '진품 장비' : fl} ${josa(name, '을', '를')} 얻었습니다! (${sp.opt.text})`, 'sys');
+    const fl = g.egg ? '풍문의 무기' : g.oldb || (sp.craft && sp.craft.oldb) ? '구바람 무기' : sp.craft && sp.craft.boss ? '보스 장비' : sp.craft && sp.craft.flashy ? '망토' : '진품'; // (화려한 망토: 그 이름으로; 콜라보 숨은 무기: grantEgg)
+    if (g.egg || g.oldb || g.boss) audio.play('promote');
+    say(`${fl === '진품' ? '진품 장비' : fl} ${josa(name, '을', '를')} 얻었습니다! (${sp.opt.text}${sp.craft && sp.craft.boss ? `, 보스 기술 ${BOSS_GEAR[sp.craft.bossGear].sig.name}` : ''})`, 'sys');
     banner(`★ ${fl}: ${name}`);
     specialMoment(name, fl);
     return;
@@ -5334,6 +5420,7 @@ function showPieceTip(cls, kind, t, id) {
     for (const o of sp.addLines || []) lines.push(`<div class="o2">추가 옵션: ${o}</div>`);
     if (sp.gyeok && GYEOK[sp.gyeok]) lines.push(`<div class="gy">${gyeokText(sp.gyeok, cls.id)}</div>`);
     if (sp.ward) lines.push(`<div class="gy">${STATUS[sp.ward].name} 막기: ${STATUS[sp.ward].name}에 걸리지 않는다</div>`);
+    if (sp.craft && sp.craft.boss && BOSS_GEAR[sp.craft.bossGear]) lines.push(`<div class="gy">보스 기술 ${bossSigText(BOSS_GEAR[sp.craft.bossGear].sig)}</div>`);
     if (!sp.craft && !sp.rarity && sp.src) { const S = SOURCE_SET[sp.raid ? 'raid' : 'hunt'], st = S.steps[0]; lines.push(`<div class="pr">세트: ${(SPECIAL_PREFIX[sp.src] || '').trim()} 진품 2부위면 ${st[1].map(o => SET_LINE_TEXT[o]).join(', ')}, ${PROCS[st[2]].name} (3부위면 최종 피해 +5% 더)</div>`); }
     if (sp.craft && sp.craft.set && MUSIN_SET[sp.craft.set]) lines.push(`<div class="pr">세트: ${MUSIN_SET[sp.craft.set].name} (${MUSIN_SET[sp.craft.set].when || '같은 신수의 갑옷 + 기운'}): ${MUSIN_SET[sp.craft.set].text}</div>`);
     // 전장 각인 (warperks.js): 대항전 안에서만 켜지는 것은 따로, 계열 세트와 함께
@@ -5371,6 +5458,7 @@ function wornGyeok(cls, g) {
     // (무기의 격은 무기 순위만큼 자란 그대로: 범위·연쇄·장판 시간 — tierGyeok)
     if (sp.gyeok && GYEOK[sp.gyeok]) lines.push(gyeokText(k === 'weapon' ? tierGyeok({ ...gyeokFor(sp.gyeok, cls.id) }, weaponEff(cls, g)) : sp.gyeok, cls.id));
     if (sp.ward) lines.push(`${STATUS[sp.ward].name} 막기: ${STATUS[sp.ward].name}에 걸리지 않는다`);
+    if (sp.craft && sp.craft.boss && BOSS_GEAR[sp.craft.bossGear]) lines.push(`보스 기술 ${bossSigText(BOSS_GEAR[sp.craft.bossGear].sig)}`);
     if (sp.proc && !lines.some(l => l.startsWith(PROCS[sp.proc].name + ':'))) lines.push(`${PROCS[sp.proc].name}: ${PROCS[sp.proc].text}`);
   }
   const mset = musinSetOf(g);
@@ -5838,7 +5926,8 @@ function openPiecePop(kind, t, spId = null) {
     if (sp && sp.gyeok && GYEOK[sp.gyeok]) gys.push(gyeokText(sp.gyeok, cls.id));
     if (dragon) gys.push(gyeokText(dragonGyeok(cls.id, st)));
     if (gys.length) L.push(`<div class="gy"><b>격</b>: ${gys.join('<br>')}</div>`);
-    else L.push('<div class="none">격 없음</div>');
+    else if (!(sp && sp.craft && sp.craft.boss)) L.push('<div class="none">격 없음</div>');
+    if (sp && sp.craft && sp.craft.boss && BOSS_GEAR[sp.craft.bossGear]) L.push(`<div class="gy"><b>보스 기술</b>: ${bossSigText(BOSS_GEAR[sp.craft.bossGear].sig)}</div>`);
     // 용무기 백 (2026-12-06): 5성까지 강화, ★5는 흰빛 제십 외형
     if (sp && sp.craft && sp.craft.special && sp.craft.sahyung === 'baek') {
       const bp = n => Math.round((sp.craft.pow + sp.craft.starStep * (n - 1)) * 10) / 10;
@@ -6194,10 +6283,13 @@ function codexItems(cls) {
       out.push({ sp, grade: 'special', tag: '구바람', kind: sp.kind, name: '구바람의 ???', icon: pieceIcon(cls, sp.kind, t, sp.id), pow: '??', owned: false, shadow: true, from: '???', hint: OLDB_HINT });
       continue;
     }
-    out.push({ sp, grade: sp.craft && !sp.craft.special && !sp.craft.egg ? 'craft' : 'special', tag: sp.craft && sp.craft.oldb ? '구바람' : sp.craft && sp.craft.egg ? '드랍 전용' : sp.craft && sp.craft.myeongpum ? '명품의' : undefined, kind: sp.kind, name: specialName(sp, cls.id),
+    // 레이드 보스 장비 (bossgear.js): 그 레이드에서만, 지금 확률과 천장
+    if (sp.craft && sp.craft.boss) { const r = RAIDS.find(x => x.id === sp.craft.bossGear), pt = bossGearPity(sp.craft.bossGear);
+      from = `${r ? r.name : ''} 승리 때 드물게 (일반 ${Math.round(BOSS_DROP.normal.p * 100)}%, 영웅 ${Math.round(BOSS_DROP.hero.p * 100)}%, 신화 ${Math.round(BOSS_DROP.myth.p * 100)}%, 천장 ${pt}/${BOSS_DROP.pity})`; }
+    out.push({ sp, grade: sp.craft && !sp.craft.special && !sp.craft.egg ? 'craft' : 'special', tag: sp.craft && sp.craft.boss ? '보스 장비' : sp.craft && sp.craft.oldb ? '구바람' : sp.craft && sp.craft.egg ? '드랍 전용' : sp.craft && sp.craft.myeongpum ? '명품의' : undefined, kind: sp.kind, name: specialName(sp, cls.id),
       icon: pieceIcon(cls, sp.kind, t, sp.id) || picture(craftPicture(sp, cls.id, b.includes('sp:' + sp.id) ? starOf(cls, 'sp:' + sp.id) : 1)),
       pow: specialPower(sp, cls.id), owned: b.includes('sp:' + sp.id), from,
-      opt: [sp.opt.text, sp.gyeok && GYEOK[sp.gyeok] ? gyeokFor(sp.gyeok, cls.id).name : '', sp.ward ? `${STATUS[sp.ward].name} 막기` : ''].filter(Boolean).join(', '),
+      opt: [sp.opt.text, sp.gyeok && GYEOK[sp.gyeok] ? gyeokFor(sp.gyeok, cls.id).name : '', sp.ward ? `${STATUS[sp.ward].name} 막기` : '', sp.craft && sp.craft.boss ? `보스 기술 ${BOSS_GEAR[sp.craft.bossGear].sig.name}` : ''].filter(Boolean).join(', '),
       // 악마 심판의낫 not yet had: the 지하국대적's own drop, as a hint (items.js HIDDEN_HINTS)
       hint: !b.includes('sp:' + sp.id) && HIDDEN_HINTS[sp.id] || null });
   }
@@ -6225,7 +6317,7 @@ function weaponLadderKey(it) {
   if (c && c.special && c.sahyung === 'baek') return [10, 0, 0];
   if (c && c.fromDragon) return [11, 0, 0];
   if (c && c.sahyung && SAHYUNG_LINE[c.sahyung]) return [8, ...SAHYUNG_LINE[c.sahyung]];
-  if (c && (c.city || c.egg || c.oldb)) return [7, pw, c.oldb ? 1 : 0];
+  if (c && (c.city || c.egg || c.oldb || c.boss)) return [7, pw, c.oldb ? 1 : c.boss ? 2 : 0];
   if (it.abyss) return [6, it.abyss === 'taecho' ? 1 : 0, 0];
   if (c && c.sinsu) return [5, pw, 0];
   if (c && c.judge) return [4, craftDepth(c), 0];
@@ -13938,6 +14030,7 @@ function clearStage() {
     later(1.2, () => banner(`레이드 전용: ${names}`));
     G.drops.push({ x: p.x, y: p.y + 30, kind: 'chest' });
     rollGearFind(null, 'raid'); // (전리품: 사흉·이계 장비의 완성품, 이긴 레이드에서)
+    rollBossGear(p); // (레이드 보스 장비: 그 보스만, 난이도와 천장)
     // 지하국대적: now and then 악마 심판의낫 itself (items.js AKMA_DROP), for a class that wields it.
     const ak = SPECIAL.cr_judge_weapon3;
     if (G.stage.id === 'raid_hell' && ak && (!ak.craft.only || ak.craft.only.includes(G.cls.id)) && Math.random() < AKMA_DROP) {
@@ -26537,6 +26630,30 @@ function oldbStep() {
   G.drops.push({ x: G.player.x + 18, y: G.player.y, kind: 'gear', gear: { kind: 'weapon', tier: specialBase(sp, G.cls.id), sp: id, oldb: true }, beam: OLDB_COLOR.beam });
   later(0.8, () => { banner(`구바람 무기: ${specialName(sp, G.cls.id)}`); audio.play('promote'); });
 }
+/** 레이드 보스 장비 (bossgear.js): 레이드를 이길 때 그 보스의 장비가 난이도의 확률로 (BOSS_DROP), 못 받은 승리마다 천장 점수가 쌓여
+ *  BOSS_DROP.pity점이면 반드시. 셈은 레이드마다 (progress.bossGearDry[레이드], 직업 공통). 떨어질 때 보스 빛의 빛기둥, 보스 이름과 외침.
+ *  (레이드 보상 개편이 들어오면 이 셈을 그쪽 천장으로 옮길 수 있게 bossGearPity·bossGearChance로만 읽는다) */
+function bossGearPity(raid) { return ((progress.bossGearDry || {})[raid]) || 0; }
+function bossGearChance(raid, diff) {
+  const D = BOSS_DROP[diff] || BOSS_DROP.normal;
+  return bossGearPity(raid) + D.w >= BOSS_DROP.pity ? 1 : D.p;
+}
+function rollBossGear(at, force = false) {
+  const raid = G.stage && G.stage.id, id = BOSS_ITEM_OF[raid], sp = id && SPECIAL[id];
+  if (!sp || G.training || G.dummy) return false;
+  const diff = (raidDiff() || {}).id || 'normal', D = BOSS_DROP[diff] || BOSS_DROP.normal, dry = (progress.bossGearDry = progress.bossGearDry || {});
+  if (!force && Math.random() >= bossGearChance(raid, diff)) { dry[raid] = +(bossGearPity(raid) + D.w).toFixed(1); saveJson('bs_progress', progress); return false; }
+  dry[raid] = 0;
+  saveJson('bs_progress', progress);
+  const B = BOSS_GEAR[raid], name = specialName(sp, G.cls.id), x = (at || G.player).x, y = (at || G.player).y - 34;
+  G.drops.push({ x, y, kind: 'gear', gear: { kind: 'weapon', tier: specialBase(sp, G.cls.id), sp: id, boss: true }, beam: `rgb(${B.aura.color})` });
+  const bn = (RAIDS.find(r => r.id === raid) || {}).boss;
+  say(`${josa(bn && bn.name ? bn.name : '보스', '이', '가')} 제 장비를 떨어뜨렸습니다! (${name})`, 'warn');
+  later(2.0, () => { banner(`보스 장비: ${name}`); audio.play('promote'); });
+  if (M.fx[B.aura.fx]) addFx(B.aura.fx, x, y, { must: true, scale: 1.2, tint: B.aura.tint || null });
+  emote('really', G.player);
+  return true;
+}
 /** 대회 챔피언 보상 한 벌(champgear.js): 처음 얻을 때 한 번, 모든 직업 가방에. 별은 챔피언 증표로 올리고 모든 직업이 같이 오른다. */
 // (2026-12-15) 갑옷 부위는 둘(신복, 갑주: champgear.js alt) — 같은 수치, 같은 별, 생김새만 골라 입는다.
 const CHAMP_ALT = { armor: ['armor', 'gapju'] };
@@ -33975,6 +34092,13 @@ function drawWeaponAura(V, x, y, now, k = 1) {
     if (V.fx2 && M.fx[V.fx2]) drawFx(V.fx2, x, y - 26 * k, now, 0.8 * k, 0, 'mid', true); // (몸을 감싸는 두 번째 겹: 젠이츠 전기)
     return;
   }
+  // 레이드 보스 장비 (bossgear.js aura): 발밑에 그 보스의 이펙트 한 장을 옅게 (도는 빛과 알갱이는 아래 그대로)
+  if (V.bossFx && M.fx[V.bossFx]) {
+    const a0 = ctx.globalAlpha;
+    ctx.globalAlpha = a0 * 0.55;
+    drawFx(V.bossFx, x, y - 6, now, (V.bossK || 0.5) * k, 0, 'mid', true, false, V.bossTint || null);
+    ctx.globalAlpha = a0;
+  }
   ctx.save();
   if (V.dark !== undefined) {
     // 심낫류: black, laid over the ground (source-over), breathing; the last step's wisps rise from the feet
@@ -35713,6 +35837,11 @@ window.__armory = () => SPECIALS.filter(s => s.craft && s.craft.group).map(s => 
   classes: CLASSES.map(c => c.id).filter(c => (!s.craft.only || s.craft.only.includes(c)) && (s.kind !== 'shield' || hasShield(c))) }));
 window.__variants = c => { const cls = CLASSES.find(x => x.id === c); return yGearVariants(cls, savedGear(cls)); };
 window.__pieceIcon = (k, t, sp) => pieceIcon(G.cls, k, t, sp); // test: its icon
+window.__bossSig = (raid, fake) => { const B = BOSS_GEAR[raid], p = G.player, e = !fake && G.enemies.filter(o => o.m && o.hp > 0 && !o.ally).sort((a, b) => hypot(a.tx - p.tx, a.ty - p.ty) - hypot(b.tx - p.tx, b.ty - p.ty))[0], t = e || { tx: p.tx + 3, ty: p.ty, x: p.x + 144, y: p.y, m: 1 }; if (B) fireBossSig(B.sig, t); return !!e; }; // test: 보스 기술 하나
+window.__bossRoll = (n = 1, diff = 'normal', force = false, dx = 0) => { const k = G.drops.length; let got = 0; const d0 = G.raidDiff; G.raidDiff = diff; for (let i = 0; i < n; i++) if (rollBossGear(dx ? { x: G.player.x + dx, y: G.player.y } : G.player, force)) got++; G.raidDiff = d0; return { got, pity: bossGearPity(G.stage.id), drops: G.drops.length - k }; }; // test: 보스 장비 승리 n번
+window.__bossGive = raid => { const id = BOSS_ITEM_OF[raid]; if (!id) return false; const b = bag(G.cls); if (!b.includes('sp:' + id)) b.push('sp:' + id); wear('weapon', specialBase(SPECIAL[id], G.cls.id), id); return specialName(SPECIAL[id], G.cls.id); }; // test: 끼우기
+window.__raidCard = (raid, ci = 0) => { chosenClass = CLASSES[ci]; pickedStage = RAIDS.find(x => x.id === raid) || RAIDS[0]; mapTab = 'raid'; showScreen('stages'); }; // test: 레이드 카드 (이 보스의 장비 줄)
+window.__bossTint = (raid, off) => { const sp = SPECIAL[BOSS_ITEM_OF[raid]]; if (!sp) return; if (off) { sp.tint0 = sp.tint0 || sp.tint; sp.tint = {}; } else if (sp.tint0) sp.tint = sp.tint0; tintIcons && tintIcons.clear && tintIcons.clear(); }; // test: 물들이기 전 바탕 (비교 그림)
 window.__oldb = () => ({ promo: promoOf(G.cls.id), dens: ((progress.oldb || {})[G.cls.id] || []).slice(), has: bag(G.cls).includes('sp:' + OLDB_OF[G.cls.id]) }); // test: 구바람 순례
 window.__oldbSet = l => { (progress.oldb = progress.oldb || {})[G.cls.id] = l.slice(); }; // test
 window.__killBoss = () => { const e = G.enemies.find(x => x.kind === 'boss'); if (e) killEnemy(e); return !!e; }; // test
