@@ -16,7 +16,7 @@
 // 바로 팔기와 내 좌판 판매는 하루 돈줄(innPrice의 3배, 5배)까지, 사고팔면 시세가 움직인다. 사본은 지금 가방에 있는 사냥터
 // 장비의 것만 산다 (장비의 문, 등급 단계를 넘지 않음).
 
-import { pick, rand, josa, dayKey, escHtml as esc } from './util.js';
+import { pick, rand, clamp, josa, dayKey, escHtml as esc } from './util.js';
 import { relNote } from './persona.js'; // (인간군상: 경매에서 내가 값을 넘어 이긴 사람은 기억한다)
 
 let A = null;
@@ -113,7 +113,7 @@ function sellCap() { return A.innPrice() * MK.sellCapK; }
 // it: { t: 'mat', id } | { t: 'copy', cls, key } | { t: 'cos', id } | { t: 'bag' } (수상한 보따리)
 export function tradeMats() { return Object.keys(A.MAT_PRICE).filter(id => A.MATS[id] && A.matOpen(id)); }
 function idx(id) { const m = st(); const v = m.idx[id]; return typeof v === 'number' && isFinite(v) ? v : 1; }
-function bump(id, k) { const m = st(); m.idx[id] = Math.max(MK.idxMin, Math.min(MK.idxMax, idx(id) + k)); }
+function bump(id, k) { const m = st(); m.idx[id] = clamp(idx(id) + k, MK.idxMin, MK.idxMax); }
 const r10 = v => Math.max(10, Math.round(v / 10) * 10);
 /** 사는 AI: 이름과 직업 (사본은 그 장비의 직업이, 코디는 입을 수 있는 직업이). 산 사람은 기억해 두어 대항전, 레이드에서 다시 만난다 (A.met). */
 function buyer(it) {
@@ -130,6 +130,12 @@ function bought(m, b, it, k, v, t = now(), where = '', verb = '샀소') {
   if (m.news.length > 20) m.news.length = 20;
   if (it.t === 'cos' || v >= A.innPrice()) { m.buyers = m.buyers || []; m.buyers.unshift({ n: b.n, c: b.c, item: itName(it), t }); if (m.buyers.length > 12) m.buyers.length = 12; }
   try { A.met && A.met([b.n]); } catch (e) { /* 기억 못 함 */ }
+}
+/** AI 손님 b가 AI 좌판 l에서 k개를 사 감: 좌판에서 빼고(다 팔리면 내림) 소식에 남김. */
+function stallSold(m, l, k, b, t = now()) {
+  l.n -= k;
+  m.ai = m.ai.filter(x => x.n > 0);
+  bought(m, b, l.it, k, l.p * k, t, `${l.who}의 좌판에서`);
 }
 // 시끌시끌 (장터에 귀한 물건): 마을 대화에 몇 줄 (등급만큼), 장터 마당에 구경꾼이 몰리는 장면 (game.js A.crowd), [장터] 소식. 한 번 뒤 2분은 쉰다.
 const BUZZ = { q: [], cool: 0, t: 0 };
@@ -231,7 +237,7 @@ function aiRefresh(m, t = now()) {
   for (const id of [...Object.keys(A.MAT_PRICE), 'g']) {
     let v = idx(id);
     for (let i = 0; i < steps; i++) v += (1 - v) * MK.pull + (Math.random() * 2 - 1) * MK.swing;
-    m.idx[id] = Math.max(MK.idxMin, Math.min(MK.idxMax, v));
+    m.idx[id] = clamp(v, MK.idxMin, MK.idxMax);
   }
   m.aiAt = slot;
   const ids = tradeMats(), out = [];
@@ -565,12 +571,9 @@ export function hawkScene() {
     ask: () => pick(L.ask), deal: () => pick(L.deal), nodeal: () => pick(L.nodeal),
     sold: () => {
       if (!l || l.n <= 0) return;
-      const k = Math.min(l.n, 1 + Math.floor(Math.random() * 2));
-      l.n -= k;
-      m.ai = m.ai.filter(x => x.n > 0);
+      const k = Math.min(l.n, 1 + Math.floor(Math.random() * 2)), b = buyer(l.it);
+      stallSold(m, l, k, b);
       if (l.it.t === 'mat') bump(l.it.id, MK.buyBump * k * 0.5);
-      const b = buyer(l.it);
-      bought(m, b, l.it, k, l.p * k, now(), `${l.who}의 좌판에서`);
       newsPush(`${bl(b)}님이 ${l.who}의 ${item} ${k}개를 ${A.won(l.p * k)}에 샀습니다.`);
     },
   };
@@ -604,8 +607,7 @@ export function marketTick(dt, inHub) {
     const r = Math.random();
     if (r < 0.55 && m.ai.length) {
       const l = pick(m.ai), k = Math.min(l.n, 1 + Math.floor(Math.random() * 3)), b = buyer(l.it);
-      l.n -= k; m.ai = m.ai.filter(x => x.n > 0);
-      bought(m, b, l.it, k, l.p * k, now(), `${l.who}의 좌판에서`);
+      stallSold(m, l, k, b);
       const s2 = `[장터] ${bl(b)}님이 ${itName(l.it)} ${k}개를 ${A.won(l.p * k)}에 샀습니다.`;
       A.say(s2, 'shout');
     } else if (r < 0.75) {
@@ -690,9 +692,7 @@ function liveBuy(t) {
   for (let i = 0; i < m.ai.length; i++) if ((r -= w[i]) < 0) { l = m.ai[i]; break; }
   if (Math.random() > 0.55 && !l.rare) return;
   const k = Math.min(l.n, 1 + Math.floor(Math.random() * 2)), b = buyer(l.it);
-  l.n -= k;
-  m.ai = m.ai.filter(x => x.n > 0);
-  bought(m, b, l.it, k, l.p * k, now(), `${l.who}의 좌판에서`);
+  stallSold(m, l, k, b);
   if (l.it.t === 'mat') bump(l.it.id, MK.buyBump * k * 0.5);
   msg(`${bl(b)}님이 ${josa(itName(l.it) + (k > 1 ? ` ${k}개` : ''), '을')} 사 갔소!${l.n <= 0 ? ' (매진)' : ''}`);
   if (l.rare) A.say(`${b.n}: ${fill(pick(L.got), { item: itName(l.it) })}`, '');
@@ -753,7 +753,7 @@ function tabAi(body, m) {
   aiRefresh(m);
   const g = A.progress().gold || 0;
   const left = Math.ceil(((m.aiAt + 1) * MK.refreshH * HOUR - now()) / 60e3);
-  head(body, `AI 장꾼들의 좌판 <small>새 물건까지 ${left >= 60 ? `${Math.floor(left / 60)}시간 ` : ''}${left % 60}분</small>`);
+  head(body, `AI 장꾼들의 좌판 <small>새 물건까지 ${hm(left)}</small>`);
   if (!m.ai.length) { head(body, tradeMats().length ? '좌판이 다 팔렸소. 다음 장을 기다리시오.' : '장이 아직 한산하오. 사냥터를 정복하면 그 땅의 재료가 장에 들어오오.'); newsList(body, m); return; }
   for (const l of m.ai) {
     const f = fair(l.it), mine = have(l.it);
@@ -800,6 +800,8 @@ function tabMine(body, m) {
   }
   if (m.log.length) { head(body, '장부'); for (const e of m.log.slice(0, 8)) head(body, `<small>${ago(e.t)} ${esc(e.s)}</small>`); }
 }
+/** 남은 분을 「1시간 5분」, 「40분」으로. */
+const hm = mi => `${mi >= 60 ? `${Math.floor(mi / 60)}시간 ` : ''}${mi % 60}분`;
 function ago(t) { const mi = Math.max(0, Math.round((now() - t) / 60e3)); return mi < 1 ? '방금' : mi < 60 ? `${mi}분 전` : mi < 1440 ? `${Math.floor(mi / 60)}시간 전` : `${Math.floor(mi / 1440)}일 전`; }
 function composer(body, m, it) {
   const h = have(it), f = fair(it);
@@ -840,7 +842,7 @@ function tabAuc(body, m) {
   aucRefresh(m);
   const a = m.auc;
   const left = Math.ceil(((a.slot + 1) * MK.aucH * HOUR - now()) / 60e3);
-  head(body, `경매장 <small>다음 물건까지 ${left >= 60 ? `${Math.floor(left / 60)}시간 ` : ''}${left % 60}분</small>`);
+  head(body, `경매장 <small>다음 물건까지 ${hm(left)}</small>`);
   if (a.state === 'none') { head(body, '이번엔 내놓을 물건이 없소.'); return; }
   const f = a.fair;
   const r = row(body, a.it, `${itName(a.it)}${itGrade(a.it)}${a.n > 1 ? ` <small>×${a.n}</small>` : ''}`,
@@ -864,7 +866,7 @@ function aucClock(a) {
 function tabPed(body, m) {
   pedRefresh(m);
   const p = m.ped, left = Math.ceil(((p.slot + 1) * MK.peddlerH * HOUR - now()) / 60e3);
-  head(body, `<b>${esc(p.who)}</b>: ${esc(p.line)} <small>떠나기까지 ${left >= 60 ? `${Math.floor(left / 60)}시간 ` : ''}${left % 60}분</small>`);
+  head(body, `<b>${esc(p.who)}</b>: ${esc(p.line)} <small>떠나기까지 ${hm(left)}</small>`);
   const g = A.progress().gold || 0;
   if (!p.items.length) head(body, '오늘은 짐이 비었소.');
   for (const l of p.items) {
