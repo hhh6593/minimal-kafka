@@ -19,6 +19,8 @@ import { EGG_LOOKS } from './egg.js'; // 콜라보 숨은 코디 // 이스터에
 import { CAPES as CAPES_ALL } from './capes.js';
 import * as Social from './social.js'; // 함께 사는 세상 (2026-12-09): 천하 소식, 내 소식, 귓속말
 import * as GH from './guildhall.js'; // 문파관 (2026-12-16): 청운 문파의 터
+import * as Mk from './market.js'; // 장터 (2026-12-19): AI 좌판, 내 좌판, 거간꾼, 경매, 떠돌이 상인, 장터 의뢰
+import { randomCostume as mkRandomCos, giveCostume as mkGiveCos, ownsCostume as mkOwnsCos, GRADES as COS_GRADES } from './costume.js';
 import * as Ln from './lines.js'; // 대사 은행 (docs/9cha_rules.md): the town's, the companions' words
 import { initHunt } from './hunt.js';
 import { SKILL_WORTH } from './worth.js'; // 기술 값 (실측: tools/skill_worth.py)
@@ -6127,7 +6129,7 @@ const BACK_LAYERS = [['#epop', closePiecePop], ['#promo-fx', () => $('#promo-fx'
   ['#name-win', () => $('#nw-no').click()], ['#side-win', () => $('#sw-later').click()], ['#story-card', () => $('#story-card').click()],
   // (연출 전수 점검 2026-12-13: 무한장 창과 살펴보기 창이 뒤로 가기에 닫히지 않아 마을에서 뒤로 가기가 아무것도 안 했다)
   ['#mh-win', () => $('#mh-win-close').click()], ['#who-win', () => closeWho()], ['#coordi', () => $('#coordi-close').click()], ['#party-pick', () => $('#pp-close').click()],
-  ['#forge', () => $('#forge-close').click()], ['#trade', () => $('#close-trade').click()], ['#codex', () => $('#close-codex').click()], ['#ycodex', () => $('#ycodex-close').click()], ['#town-pick', () => $('#town-pick-close').click()],
+  ['#forge', () => $('#forge-close').click()], ['#trade', () => $('#close-trade').click()], ['#market', () => Mk.closeMarket()], ['#codex', () => $('#close-codex').click()], ['#ycodex', () => $('#ycodex-close').click()], ['#town-pick', () => $('#town-pick-close').click()],
   ['#backup', () => $('#backup-close').click()], ['#tree', () => $('#close-tree').click()], ['#equip', closeEquipWindow], ['#sounds', () => $('#close-sounds').click()]];
 function closeTopLayer() {
   for (const [sel, close] of BACK_LAYERS) {
@@ -8532,7 +8534,7 @@ function frame(now) {
       update(dt * 0.35);
     } else update(dt);
   }
-  if (T && !G && !$('#town').hidden) { updateTown(dt); if (T.area !== MUHAN_HALL) Social.socialTick(dt, 'town'); }
+  if (T && !G && !$('#town').hidden) { updateTown(dt); if (T.area !== MUHAN_HALL) Social.socialTick(dt, 'town'); if (T) Mk.marketTick(dt, T.area === townHub()); }
   const pu = performance.now();
   GLR.begin();
   render(now / 1000);
@@ -21312,10 +21314,13 @@ function lifeFace(a, b) {
 }
 
 /** A place for a scene near the hero (on the screen), open round it, off the doors, gates and folk; its search. */
-function lifePlace(need = 3) {
-  const m = townHubArea(), t = m.tile, hx = Math.floor(T.x / t), hy = Math.floor((T.y - 2) / t);
+function lifePlace(need = 3, at = null, mid = !!at) {
+  // (at: 장면을 그 자리 둘레에: 장터의 시끌시끌은 거간꾼 좌판 가까이. mid: 화면 가운데 (왼쪽 단추줄과 오른쪽 지도에 가리지 않게), 못 찾으면 예전대로)
+  const m = townHubArea(), t = m.tile, hx = Math.floor((at ? at[0] : T.x) / t), hy = Math.floor(((at ? at[1] : T.y) - 2) / t);
+  const camX = T.camX ?? T.x - VW / 2, camY = T.camY ?? T.y - 30 - VH / 2;
   for (let i = 0; i < 30; i++) {
-    const x = hx + Math.round((Math.random() * 2 - 1) * 9), y = hy + Math.round((Math.random() * 2 - 1) * 5);
+    const x = hx + Math.round((Math.random() * 2 - 1) * (mid ? 6 : 9)), y = hy + Math.round((Math.random() * 2 - 1) * (mid ? 3 : 5));
+    if (mid) { const sx = (x * t + t / 2 - camX) / VW, sy = (y * t + t - camY) / VH; if (sx < 0.36 || sx > 0.72 || sy < 0.3 || sy > 0.85) continue; }
     if (Math.abs(x - hx) + Math.abs(y - hy) < 4) continue; // (not on the hero: a little way off, where it is watched)
     if (x < 2 || y < 2 || x >= m.cols - 2 || y >= m.rows - 2) continue;
     let open = 0;
@@ -21339,7 +21344,7 @@ function lifePlace(need = 3) {
     if (slots.length < need) continue;
     return { x, y, cx, cy, F, far, fade, doors, slots, m };
   }
-  return null;
+  return mid ? lifePlace(need, at, false) : null;
 }
 /** An actor comes into the scene: set at a cell far off, walking to slot i. */
 function lifeEnter(sc, a, i, from = null) {
@@ -21621,9 +21626,9 @@ function townSidestep(a) {
 function lifeStart(want = null) {
   const L = T.life, have = lifeActors().length;
   const kinds = Object.keys(LIFE_SCENES).filter(k => !L.recent.includes(k) && !LIFE_CALLED.includes(k));
-  const k = want || lifeRnd(kinds), need = { group: 5, guild: 4, beggar: 3, show: 3, party: 3, dogs: 3, patrol: 3, fight: 3, busk: 6, shout: 4, recruit: 3, newbie: 3, duel: 3, fans: 3, follow: 1 }[k] || 2;
+  const k = want || lifeRnd(kinds), need = { group: 5, guild: 4, beggar: 3, show: 3, party: 3, dogs: 3, patrol: 3, fight: 3, busk: 6, shout: 4, mkhawk: 3, mkbuzz: 5, recruit: 3, newbie: 3, duel: 3, fans: 3, follow: 1 }[k] || 2;
   if (have + need > LIFE.maxActors) return;
-  const pl = lifePlace(need);
+  const pl = lifePlace(need, k === 'mkbuzz' ? mkBuzzAt() : null) || (k === 'mkbuzz' ? lifePlace(need) : null);
   if (!pl) return;
   const sc = { kind: k, ...pl, actors: [], i: 0, wait: 0, t: 0 };
   const steps = LIFE_SCENES[k](sc);
@@ -22060,7 +22065,7 @@ window.__heroFame = () => (T ? heroFame() : null);
 window.__heroReact = (o = {}) => { if (!T) return null; const a = lifeActor('hero', o); return { line: heroReactLine(a), cat: T.reactLast, choices: heroReactChoices(a).map(c => c[1] + ':' + c[0]) }; };
 
 // The scenes the hero's own doings call (never drawn at random): a crowd round a famous hero standing about, a newcomer at its heels.
-const LIFE_CALLED = ['fans', 'follow'];
+const LIFE_CALLED = ['fans', 'follow', 'mkbuzz'];
 function lifeHeroWatch(L, dt) {
   T.idleT = T.moving ? 0 : (T.idleT || 0) + dt;
   if (T.idleT > 180 && !T.idleEgg) { T.idleEgg = true; eggCount('idle'); }
@@ -22216,6 +22221,48 @@ Object.assign(LIFE_SCENES, {
       [0, 'wait', 13], [0, 'say', lifeLine('react.follow.bye', nb), 1.8], [-1, 'fn', () => { nb.follow = 0; lifeLeaveFrom(sc, nb); void t; }]];
   },
 });
+
+// 장터 호객 (2026-12-19, market.js): 장꾼 하나가 AI 좌판의 진짜 물건과 값을 외치고, 구경꾼 둘이 와서 묻는다. 흥정이 되면 그 좌판에서
+// 실제로 팔리고 (물량이 줄고) [장터] 소식이 뜬다. 사람 수는 다른 장면과 같은 틀 (LIFE.maxActors) 안에서.
+Object.assign(LIFE_SCENES, {
+  mkhawk(sc) {
+    const h = Mk.hawkScene(), s = lifeActor('hero', { pz: 'trader' });
+    lifeEnter(sc, s, 0);
+    const ring = lifeRing(sc.m, sc.F, sc.x, sc.y, 1);
+    if (ring.length < 2) return null;
+    sc.slots = [sc.slots[0], ...ring];
+    const w = [1, 2];
+    // (장터에서 산 AI가 자랑하러 오기도: 그 이름과 직업으로)
+    const by = Math.random() < 0.35 ? Mk.marketBuyer() : null;
+    for (const i of w) { const a = lifeActor('hero', i === 2 && by ? { ...lifeLook(undefined, by.c), name: by.n } : {}); lifeEnterRing(sc, a, sc.slots[i]); a.delay = 2 + (i - 1) * 0.8; }
+    const deal = !!h.item && Math.random() < 0.6;
+    return [[[0], 'walk'], [0, 'face', -2], ...(h.kind ? [[0, 'icon', h.kind]] : []), [0, 'say', h.call(), 2.6], [0, 'say', h.call(), 2.4],
+      [w, 'walk'], ...w.map(i => [i, 'face', 0]), [2, 'say', by ? Mk.buzzLine('show', { item: by.item }) : h.ask(), 1.8], [1, 'say', h.ask(), 1.8], [0, 'face', 1],
+      ...(deal ? [[0, 'say', h.deal(), 1.8], [[0, 1], 'shake'], [1, 'coin', 0], [-1, 'fn', h.sold]]
+        : [[0, 'say', h.nodeal(), 1.6], [1, 'say', lifeRnd(['에이 비싸다', '다음에 오겠소', '좀 더 둘러보고 오리다']), 1.4]]),
+      [0, 'icon', null], [w, 'go'], [0, 'say', h.call(), 2], [[0], 'go']];
+  },
+  // 시끌시끌 (불려서만, market.js buzz → A.crowd): 귀한 물건을 내놓은 장꾼 둘레로 구경꾼이 몰려 한 마디씩, 하나가 사 가기도.
+  mkbuzz(sc) {
+    const c = mkBuzzInfo || { level: 1, item: '귀한 물건' };
+    const s = lifeActor('hero', { pz: 'trader', name: c.seller && c.seller !== '경매장' ? c.seller : undefined });
+    const ring = lifeRing(sc.m, sc.F, sc.x, sc.y, 2);
+    if (ring.length < 4) return null;
+    sc.slots = [sc.slots[0], ...ring];
+    lifeEnter(sc, s, 0);
+    const n = Math.min(ring.length, 3 + c.level), w = [];
+    for (let i = 1; i <= n; i++) { w.push(i); const a = lifeActor('hero'); lifeEnterRing(sc, a, sc.slots[i]); a.delay = 0.4 + (i - 1) * 0.35; a.speed = 80; }
+    const ctx = { item: c.item, seller: s.name }, talk = [];
+    for (let i = 1; i <= n; i++) talk.push([i, 'say', Mk.buzzLine(i === 1 ? 'buzz' : lifeRnd(['buzz', 'buzz', 'buzzAuc']), ctx), 1.5]);
+    const sold = Math.random() < 0.4;
+    return [[[0], 'walk'], [0, 'face', -2], [0, 'say', `귀한 물건이오! ${c.item}!`, 2.2], [w, 'walk'], ...w.map(i => [i, 'face', 0]), ...talk,
+      ...(sold ? [[1, 'say', Mk.buzzLine('got', ctx), 1.8], [[0, 1], 'shake'], [1, 'coin', 0]] : [[0, 'say', '밀지 마시오, 밀지 마!', 1.8]]),
+      [w, 'go'], [0, 'wait', 1], [[0], 'go']];
+  },
+});
+let mkBuzzInfo = null;
+/** 거간꾼이 보이는 데 있으면 그 자리 (시끌시끌 장면을 그 둘레에), 아니면 null (주인공 둘레). */
+function mkBuzzAt() { const n = T && T.folk && T.folk.find(f => f.id === 'market'); return n && hypot(n.x - T.x, n.y - T.y) < 360 ? [n.x, n.y + 40] : null; }
 
 // ---- 말 걸기 (2026-12-06, 사용자 "npc 말걸기능 아무런 상호작용이 없는 애들이 있음", docs/9cha_rules.md "마을 사람과 말 걸기")
 // The stall folk and the guards used to show 「말 걸기」 and do nothing. Each who stands for something does it now; the guards, the
@@ -22399,6 +22446,7 @@ function townFolkAll() {
   });
   for (const n of muhanFolk(T.town, td)) out.push(n); // 무한장: 무두 by its door, 무천 and the 열쇠교환상 in the lobby
   for (const n of GH.ghFolk(T.town, td)) out.push(n); // 문파관: 문주, 장로, 사범, 창고지기, 게시판
+  for (const n of marketFolk(T.town, td)) out.push(n); // 장터 거간꾼
   folkClear(out, td);
   return (td.folkList = out);
 }
@@ -22479,6 +22527,7 @@ function enterTown(cls, town, at) {
   // by the one it talked to, and the town's people go on where they were. A run (startRun) ends it: after one, the 남문.
   const was = T && T.stay && T.cls === cls && T.town === town && M.ui.ytown && M.ui.ytown.areas[T.area] && T.area !== 'arena' ? T : null;
   if (!was) { try { townNewsScan(cls); } catch (e) { console.warn('town news', e); } } // (마을 소식: 지난번 마을 뒤로 해낸 일)
+  if (!was) Mk.marketArrive(); // (장터: 자리를 비운 사이 내 좌판에서 팔린 것)
   // Out of a run: its effect sheets are let go (the next run loads its own), and its pictures
   // (the ground, its monsters, the war's field and fighters); the town's own are loaded.
   fxRunPin.clear(); // (리팩토링 점검: 레이드 보스의 고정 이펙트가 마을·수련장에서도 남아 메모리 예산을 먹었음)
@@ -22793,6 +22842,7 @@ function updateTown(dt) {
     if (near) $('#talk').textContent = near.id === 'board' || (near.id === 'clerk' && !townDef() && M.ui.ytown) ? '알림판 보기' : near.id === 'mhsstone' || near.id === 'gh_board' ? `${near.label} 보기` : `${near.label}에게 말 걸기`; // (비석에게 말 걸기는 어색: 보기)
     if (near && near.lines) { near.k = (near.k + 1) % near.lines.length; near.line = near.id.startsWith('grd') && Math.random() < 0.6 ? Ln.line('guard.idle', near) : near.lines[near.k]; }
     if (near && near.id === 'clerk' && townDef()) near.line = clerkLine();
+    if (near && near.id === 'market') near.line = Mk.marketCry(); // (거간꾼: 지금 좌판의 물건과 값으로)
     // (가게 사람의 인사: 형편을 보고. 아니면 그 사람의 원래 말)
     if (near && near.id !== 'clerk') {
       if (near.line0 === undefined && !near.lines) near.line0 = near.line;
@@ -24302,6 +24352,83 @@ initMuhanReward({
   hud: () => { muhanHudShown = ''; if (T && T.area === MUHAN_HALL) muhanHud(); },
   wallet: () => { const el = $('#town-gold'); if (el) el.innerHTML = walletHTML(progress.gold, progress.coins); },
 });
+
+// ---- 장터 (2026-12-19, market.js): 거래하는 물건은 재료(MAT_PRICE), 사냥터 장비의 사본, 코디(경매, 떠돌이)뿐. 레이드 장비, 진품, 용무기, 콜라보는 아니다.
+/** 장터가 다루는 재료가 열렸는가: 상인의 재료처럼 그 재료가 나는 땅이나 레이드를 깬 뒤 (금린은 8등급 땅부터). */
+function mkMatOpen(id) {
+  if (!MATS[id] || !MAT_PRICE[id]) return false;
+  if (QUERY.has('all')) return true;
+  const lvOf = f => { const st = STAGES.find(x => x.id === f) || RAIDS.find(x => x.id === f); return st ? (st.level ?? STAGES.indexOf(st)) : 0; };
+  return MATS[id].from.some(f => (progress.cleared[f] || (progress.raids || {})[f]) && (id !== 'gold' || lvOf(f) >= 8));
+}
+/** 사냥터 장비(레이드, 용무기, 진품 아님)의 가방 열쇠인가: 장터가 사본을 사고파는 것은 이것뿐. */
+function mkPlainKey(cls, key) {
+  const m = /^(\w+):(\d+)$/.exec(key);
+  if (!m || !EQ_KINDS.includes(m[1])) return false;
+  const kind = m[1], t = +m[2];
+  return !isDragonKey(cls, key) && !raidOf(cls.id, kind, t) && plainList(cls.id, kind).includes(t);
+}
+/** 그 장비보다 높은 사냥터 장비를 이미 가졌는가 (그러면 그 사본은 쓸 데가 없다). */
+function mkObsolete(cls, key) {
+  const [kind, t] = key.split(':');
+  return bag(cls).some(k => k !== key && k.startsWith(kind + ':') && +k.split(':')[1] > +t && mkPlainKey(cls, k));
+}
+function mkNeed(cls, key) { let n = 0; for (let s = starOf(cls, key); s < STAR_MAX; s++) n += starCost(s).copies; return n; }
+/** 남는 사본: 별을 끝까지 올리고도 남는 것, 또는 더 높은 사냥터 장비가 있어 쓸 데 없는 것. [{ key, n }] */
+function mkSpare(clsId) {
+  const cls = CLASSES.find(c => c.id === clsId);
+  if (!cls) return [];
+  const out = [];
+  for (const [key, n] of Object.entries((progress.copies || {})[clsId] || {})) {
+    if (!(n > 0) || !mkPlainKey(cls, key)) continue;
+    const ex = mkObsolete(cls, key) ? n : n - mkNeed(cls, key);
+    if (ex > 0) out.push({ key, n: ex });
+  }
+  return out;
+}
+/** 지금 반에게 쓸모 있는 사본: 가방의 사냥터 장비로 ★이 다 오르지 않았고 더 높은 것에 밀리지 않은 것, 입은 것 먼저. */
+function mkWant() {
+  const cls = T ? T.cls : chosenClass;
+  if (!cls) return [];
+  const g = savedGear(cls);
+  return bag(cls).filter(k => mkPlainKey(cls, k) && starOf(cls, k) < STAR_MAX && !mkObsolete(cls, k) && copiesOf(cls, k) < mkNeed(cls, k)) // (사본이 이미 넉넉하면 안 판다)
+    .sort((a, b) => (g[b.split(':')[0]] === +b.split(':')[1]) - (g[a.split(':')[0]] === +a.split(':')[1]) || +b.split(':')[1] - +a.split(':')[1]);
+}
+Mk.initMarket({
+  progress: () => progress, save: () => saveJson('bs_progress', progress), say, banner, won, aiName: () => aiName(), innPrice, MATS, get MAT_PRICE() { return MAT_PRICE; }, matOpen: mkMatOpen, matIcon,
+  cls: () => (T ? T.cls : chosenClass), heroName: () => progress.heroName || (T ? T.cls.name : '협객'),
+  townName: () => (T && TOWN_INFO[T.town] ? TOWN_INFO[T.town].name : '국내성'),
+  gearName: (clsId, kind, t) => gearName(clsId, kind, t), pieceIcon: (clsId, kind, t) => { const c = CLASSES.find(x => x.id === clsId); return c ? pieceIcon(c, kind, t, null) : ''; },
+  spare: mkSpare, wantCopies: mkWant, copiesHave: (clsId, key) => { const c = CLASSES.find(x => x.id === clsId); return c ? copiesOf(c, key) : 0; },
+  addCopy: (clsId, key) => { const c = CLASSES.find(x => x.id === clsId); if (c) addCopy(c, key); },
+  takeCopy: (clsId, key, n) => { const c = (progress.copies || {})[clsId]; if (!c || !(c[key] >= n)) return false; c[key] -= n; return true; },
+  cosItems: () => costumeItems(), cosGrades: () => COS_GRADES, cosOwned: id => mkOwnsCos(id),
+  cosPick: grades => { try { return Object.keys(costumeItems()).length ? mkRandomCos(grades, (T ? T.cls : chosenClass || CLASSES[0]).id) : null; } catch (e) { return null; } },
+  giveCos: id => { const ok = mkGiveCos(id); if (ok) say(`코디 [${costumeItems()[id].name}]${particle(costumeItems()[id].name, '을')} 얻었습니다! (마을 코디에서 착용)`, 'sys'); return ok; },
+  bagIcon: () => (M.items && M.items.chest ? `assets/item/${M.items.chest.id}.png` : ''),
+  audio: k => { try { audio && audio.play(k); } catch (e) { /* 소리 없음 */ } },
+  closed: () => syncTownGoal(),
+  classes: () => CLASSES.map(c => ({ id: c.id, name: c.name })), met: names => Social.socialMet(names),
+  // 시끌시끌: 장터 마당에 있으면 구경꾼이 몰리는 장면 하나 (귀한 물건의 등급만큼 사람 수)
+  crowd: c => {
+    if (!T || !T.life || T.area !== townHub() || !M.ui.ytown) return false;
+    mkBuzzInfo = c;
+    const L = T.life;
+    if (L.scenes.some(x => x.kind === 'mkbuzz')) return true;
+    if (L.scenes.length >= LIFE.maxScenes) { L.next = Math.max(L.next, 8); return false; } // (한 장면이 끝나 자리가 나면)
+    return !!lifeStart('mkbuzz');
+  },
+});
+window.__mk = Mk.marketTest; // test
+/** 장터 거간꾼 (각 마을 마당, 남문이나 들어오는 자리 가까이): 말 걸면 장터 창. */
+const MARKET_AT = { gungnae: [2448, 4124], buyeo: [1040, 1596], hanji: [528, 764] };
+function marketFolk(town, td) {
+  const at = MARKET_AT[town];
+  if (!at || !td) return [];
+  return [{ id: 'market', name: '장터 거간꾼', label: '거간꾼', x: at[0], y: at[1], area: td.hub, look: M.ui.ytown.folk.b_peddler ? 'b_peddler' : 'merchant', line: '장이 섰소! 사고팔 물건 있으면 이리 오시오.' }];
+}
+// (코디 목록이 아직 안 읽혔으면 읽은 뒤에 연다: 경매와 떠돌이의 코디가 그 목록에서 나온다)
+function openMarket(tab) { const go = () => Mk.openMarket(tab); if (Object.keys(costumeItems()).length) go(); else loadCostumes().then(go, go); }
 $('#mh-win-go').onclick = () => {
   $('#mh-win').hidden = true;
   if (!T) return;
@@ -25449,6 +25576,11 @@ function townErrand(id) {
   if (id === 'towns') return openTownPick();
   if (id === 'side_hall') return sideHallWay();
   if (id === 'guild') return GH.ghGo(); // 문파관
+  if (id === 'market') { // 장터: 어디서나 열고, 거간꾼 자리를 짚어 둔다 (마당에 없으면)
+    const mf = T && townDef() && townFolkAll().find(f => f.id === 'market');
+    if (mf && !(T.area === mf.area && hypot(mf.x - T.x, mf.y - T.y) < 120)) townMark(mf.x, mf.y, '장터 거간꾼', mf.area);
+    return openMarket();
+  }
   if (id === 'raid') {
     mapTab = 'raid';
     // A raid picked, or the list would open on the map of the hardest hunting ground instead.
@@ -25486,6 +25618,7 @@ function talk() {
   else if (n.id === 'coordi') openCoordi();
   else if (n.id === 'hair') openCoordi('hair'); // (부여성 주막의 소소: 오늘은 머리하기 딱 좋은 날)
   else if (n.id === 'codex') openCodex();
+  else if (n.id === 'market') openMarket(); // 장터
   else if (n.id === 'war') War.openBoard();
   else if (n.id === 'mudu' || n.id === 'mucheon') openMuhan(n.id); // 무한장
   else if (n.id === 'mhkey') openMhKey();
@@ -27236,7 +27369,8 @@ function openTrade(who) {
     for (const [id, base] of Object.entries(MAT_PRICE)) {
       // 금린 only once a ground of 8등급 or more that drops it is cleared (rollMats: the early raids give one now and then).
       const lvOf = f => { const st = STAGES.find(x => x.id === f) || RAIDS.find(x => x.id === f); return st ? (st.level ?? STAGES.indexOf(st)) : 0; };
-      if (!QUERY.has('all') && !MATS[id].from.some(f => progress.cleared[f] && (id !== 'gold' || lvOf(f) >= 8))) continue;
+      // (장터 점검 2026-12-19: 레이드의 승리는 progress.raids에 적히는데 progress.cleared만 보아, 레이드에서만 먼저 본 재료가 상인에게 안 나왔다)
+      if (!QUERY.has('all') && !MATS[id].from.some(f => (progress.cleared[f] || (progress.raids || {})[f]) && (id !== 'gold' || lvOf(f) >= 8))) continue;
       const n = bought[id] || 0, cost = Math.round(base * Math.pow(1.3, n) / 100) * 100;
       row(`${MATS[id].name} (${mats[id] || 0})`, n >= MAT_BUYS ? '다음 사냥 뒤에 다시 들여오오' : `재료: 이번 물량 ${MAT_BUYS - n}개 남음`, cost, n >= MAT_BUYS && '품절', () => {
         mats[id] = (mats[id] || 0) + 1;
