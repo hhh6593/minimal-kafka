@@ -16431,6 +16431,20 @@ const FX_ROUND_P = new Set(['k_md_orbice', 'k_rp_burst', 'k_cl_defense', 'k_m_no
 const FX_SOFT = new Set(['sx_glow', ...FX_ROUND, ...FX_ROUND_P]);
 const FX_ROUND_KMAX = 2.2, FX_ROUND_WMAX = 3; // (둥근 그림 한 장: 2.2배, 3칸 너비까지)
 const FX_ROUND_PMAX = 3.4; // (영웅 기술의 둥근 그림 한 장: 이보다 크게는 늘리지 않음)
+// (영기방출 고침 2026-12-19: 맞는 네모(fxSquare)에 놓이는 영웅 기술의 둥근 그림은 그 네모를 다 덮는다, 3.4배에 묶여 46px 영기 터짐이 다섯 칸 네모의
+//  가운데 세 칸만 덮어 둘레 두 칸의 몬스터가 그림 밖에서 맞았다. 다만 이만큼까지)
+const FX_ROUND_PSQ = 6;
+/** 둥근 그림 한 장의 빈 틈 (영기방출 고침): 연 그림의 중간에 아무것도 없는 칸이 줄지어 있으면(영기 터짐: 일곱 칸 뒤 열세 칸이 비고 끝에 한 칸)
+ *  그 동안 맞는데 그림이 안 보였다. 깔던 격자는 칸마다 늦게 떠 틈이 가려졌다. 빈 칸은 시간 0으로 건너뛴다(마지막 그리는 칸까지). */
+function fxGapless(f) {
+  const src = f.src ? M.fx[f.src] || f : f, bb = src.bb, d = f.durs, f0 = f.f0 || 0;
+  if (!bb || !d || bb.length < 4) return null;
+  let last = -1;
+  for (let i = 0; i < d.length; i++) if ((f0 + i) * 4 + 2 < bb.length && bb[(f0 + i) * 4 + 2]) last = i;
+  let out = null;
+  for (let i = 1; i < last; i++) if (!bb[(f0 + i) * 4 + 2]) (out || (out = d.slice()))[i] = 0;
+  return out;
+}
 const fxSoft = id => FX_SOFT.has(id);
 function fxGrow(f, id, m) {
   const base = { ...f, src: f.src || id };
@@ -16614,12 +16628,13 @@ function fxSquare(id, tiles, tag = 'q') {
   // (보이는 범위 = 맞는 범위: one too tall for the stretch is shrunk whole into the square — a pillar stood a tile over it)
   const k0 = (want / uw) * Math.min(1, uw / (uh * ky));
   // (환공포: 둥근 그림은 깔지 않고 한 장을 늘리되 FX_ROUND_KMAX배, FX_ROUND_WMAX칸 너비까지만 — 더 늘리면 흐린 큰 원판이 보스와 영웅을 덮었다. 맞는 칸은 장판이 보인다)
-  // (보스 그림 bx_*의 둥근 것 f.round도 같이, raidmech.js BOSS_PICS. 영웅 기술의 둥근 그림 FX_ROUND_P는 맞는 범위만큼, FX_ROUND_PMAX배까지)
-  const src = f.src || id, k = f.round || FX_ROUND.includes(src) ? Math.min(k0, FX_ROUND_KMAX, FX_ROUND_WMAX * TILE / uw) : FX_ROUND_P.has(src) ? Math.min(k0, FX_ROUND_PMAX) : k0;
+  // (보스 그림 bx_*의 둥근 것 f.round도 같이, raidmech.js BOSS_PICS. 영웅 기술의 둥근 그림 FX_ROUND_P는 맞는 네모를 다 덮게, FX_ROUND_PSQ배까지)
+  const src = f.src || id, k = f.round || FX_ROUND.includes(src) ? Math.min(k0, FX_ROUND_KMAX, FX_ROUND_WMAX * TILE / uw) : FX_ROUND_P.has(src) ? Math.min(k0, FX_ROUND_PSQ) : k0;
   const key = `${id}#${tag}s${Math.round(want)}`;
   // (도트 지킴, fxGrow: grown past FX_UPMAX, laid as copies)
   const n = k > FX_UPMAX && !f.tile && !f.noTile && !fxSoft(f.src || id) ? Math.min(FX_TILE_MAX, Math.ceil(k / FX_UPMAX)) : 1;
-  if (!M.fx[key]) M.fx[key] = { ...f, src: f.src || id, k: k / n, ky: (f.ky || 1) * ky, ...(n > 1 ? { tile: n } : {}) };
+  const gap = FX_ROUND_P.has(src) && fxGapless(f);
+  if (!M.fx[key]) M.fx[key] = { ...f, src: f.src || id, k: k / n, ky: (f.ky || 1) * ky, ...(n > 1 ? { tile: n } : {}), ...(gap ? { durs: gap } : {}) };
   return key;
 }
 /** How long a picture is seen (seconds): its frames' time up to the last that draws anything (연's strips often end
