@@ -16430,7 +16430,7 @@ const FX_ROUND = ['k_u_dk_gold', 'k_m_sun', 'k_u_p_bubble', 'k_u_p_swirl', 'k_mk
   'rx_vs_bomb', 'rx_vs_circle', 'rx_vs_ring', 'rx_skycircle', 'rx_skyorb', 'rx_ig_circle', 'rx_ig_ring', 'rx_ig_orb'];
 const FX_SOFT = new Set(['sx_glow', ...FX_ROUND]);
 const FX_ROUND_KMAX = 2.2, FX_ROUND_WMAX = 3; // (둥근 그림 한 장: 2.2배, 3칸 너비까지)
-const fxSoft = id => FX_SOFT.has(id) && !(window.__trypOld && FX_ROUND.includes(id)); // (__trypOld: 시험용, 예전처럼 깔기)
+const fxSoft = id => FX_SOFT.has(id);
 function fxGrow(f, id, m) {
   const base = { ...f, src: f.src || id };
   // (a pillar or a beam — far taller or wider than the other way — is one thing, not a field: grown whole)
@@ -33503,7 +33503,7 @@ function addOnBoss(b, box) {
 const FX_ON_BOSS = 0.55;
 const FX_BOX = [0, 0, 0, 0];
 function bossFxBox() {
-  const b = G.war && (!G.war.raid || window.__rcOld) ? null : liveBoss(); // (레이드도: RAID_ON_BOSS)
+  const b = G.war && !G.war.raid ? null : liveBoss(); // (레이드도: RAID_ON_BOSS)
   if (!b) return null;
   const s = b.scale || 1, hw = Math.max(16, (b.m.w || 40) * s * 0.4), h = (b.m.h || 40) * s;
   FX_BOX[0] = b.x - hw; FX_BOX[1] = b.x + hw; FX_BOX[2] = b.y - h * 0.95; FX_BOX[3] = b.y + 4;
@@ -33794,9 +33794,9 @@ function render(now) {
   if (G.windup) drawWindup();
   // (f.floor: a picture laid on the ground — 아공간전개's domain — drawn under the bodies, not over them)
   const rfk = G.war && G.war.raid ? RAID_FX_K[raidFxMode()] : 1; // (레이드에서 내 기술 이펙트)
-  const othDim = !!(G.war && G.war.raid) && othersDim() && !window.__rcOld; // (__rcOld: 시험용, 예전 그리기와 같은 장면 비교) // (다른 사람 기술 흐리게)
+  const othDim = !!(G.war && G.war.raid) && othersDim(); // (다른 사람 기술 흐리게)
   rimRec.on = false; rimB = G.war && G.war.raid ? liveBoss() : null; bossFxN = 0; // (윤곽 빛: drawBossRim)
-  const addBox = rimB && !window.__rcOld ? raidBossBox() : null; // (보스 앞을 가리는 졸개는 옅게: RAID_ADD_ON_BOSS)
+  const addBox = rimB ? raidBossBox() : null; // (보스 앞을 가리는 졸개는 옅게: RAID_ADD_ON_BOSS)
   for (const f of G.fxs) if (f.floor && f.t >= 0 && !(f.heroFx && !rfk)) {
     if (f.heroFx && rfk < 1) ctx.globalAlpha = rfk;
     else if (othDim && !f.heroFx && !f.mech && f.alpha) ctx.globalAlpha = RAID_OTH.alpha;
@@ -34055,7 +34055,7 @@ function render(now) {
   if (G.mech) RaidMech.drawOver(ctx);
   // 암흑왕 가독성 (2026-12-19): 일식·빛 운반의 어둠은 공대와 바닥을 덮되 보스는 어둠 위에 다시 — 어디서 무엇을 하는지는 보인다
   const darkK = G.mech && raidOn ? RaidMech.darkK() : 0, rb = darkK > 0 ? liveBoss() : null;
-  if (rb && !rb.wb && !window.__rcOld) {
+  if (rb && !rb.wb) {
     const a = Math.min(0.92, 0.45 + darkK); // (어둠 0.3에서 0.75: 보스는 0.75에서 0.92로 — 어둠 속에서도 제 모습)
     if (rb.beast && M.beast[rb.beast]) drawBeast(rb, a, 0, 0, 0.62 * rb.scale);
     else drawMonster(rb, rb.x, rb.y, rb.scale, a);
@@ -34066,7 +34066,7 @@ function render(now) {
   for (const f of G.fxs) if (f.mech) drawOneFx(f);
   fxCur = null;
   if (window.__covProbe) covMark('mech');
-  if (rimB && !window.__rcOld) {
+  if (rimB) {
     // 윤곽 빛: 가려질수록(보스 위 그림 수, 앞에 선 몸) 또렷이, 어둠 속에선 가장 또렷이; 0.3초에 걸쳐 바뀐다(깜박이지 않게)
     let front = 0;
     const bi = bodies.indexOf(rimB), bx = rimB.x, hw = Math.max(16, (rimB.m.w || 40) * (rimB.scale || 1) * 0.4);
@@ -36455,7 +36455,6 @@ window.__hurtPlayerFrom = (d, e) => hurtPlayer(d, e);
 window.__event = k => huntEvent(k);
 // For trying effects out: one of the build's effects at a place.
 window.__fx = (id, x, y, o) => addFx(id, x, y, o || {});
-window.__fxSquare = (id, tiles, tag) => fxSquare(id, tiles, tag); // test: a picture squared to tiles (환공포 같은 장면 비교)
 window.__fireWorn = (i = 0, e) => fireGyeok(G.player.gyeoks[i], e || G.enemies.find(x => x.kind === 'boss') || G.enemies[0]); // test: a worn 격 as it is grown (GYEOK_TIER)
 window.__fireGyeok = (id, e) => fireGyeok({ id, ...GYEOK[id] }, e || G.enemies[0]); // test: a 격 goesoff
 window.__gy = id => GYEOK[id]; // test: a 격's entry

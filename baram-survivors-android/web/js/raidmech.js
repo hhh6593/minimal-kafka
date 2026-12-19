@@ -48,12 +48,6 @@ export const MECH = {
 };
 
 // The bosses' themes: the colour of their telegraphs (rgb) and their 연 pictures for each kind of blow.
-// 환공포 점검 전의 그림 (시험용: window.__trypOld = true면 이 그림으로 같은 장면 비교)
-const TRYP_OLD = {
-  web: { zone: 'k_md_decay', big: 'rx_vs_bomb', tower: 'k_md_decay' },
-  star: { zone: 'k_u_dk_gold', big: 'k_m_sun', spread: 'k_mk_pointlight', stack: 'k_dk_goldhit' },
-  water: { spread: 'k_u_p_bubble' },
-};
 const THEMES = {
   fire: { rgb: '255,90,40', zone: 'k_ab_fireburst', big: 'k_ab_flame', tower: 'k_ab_molten', spread: 'k_ab_lava', stack: 'k_ab_flame', hit: 'h_hit_fire' },
   earth: { rgb: '230,140,60', zone: 'k_mk_quake', big: 'k_p_daejijin', tower: 'k_u_l_pillar', spread: 'k_m_quake', stack: 'k_mk_quake', hit: 'h_hit_6' },
@@ -468,7 +462,7 @@ function start(b) {
   if (!g.war || !(g.war.raid || wb) || !tl) { g.mech = null; return; }
   const keep = g.mech || {};
   g.mech = {
-    tl, b, theme: (typeof window !== 'undefined' && window.__trypOld && TRYP_OLD[tl.theme] ? { ...THEMES[tl.theme], ...TRYP_OLD[tl.theme] } : THEMES[tl.theme]) || THEMES.fire, ph: -1, i: 0, next: g.t + tl.first, list: [], cast: null, castN: 0,
+    tl, b, theme: THEMES[tl.theme] || THEMES.fire, ph: -1, i: 0, next: g.t + tl.first, list: [], cast: null, castN: 0,
     haz: keep.haz || new Map(), hazSig, hazAt: 0, pools: keep.pools || [], voids: keep.voids || [], shrinkR: keep.shrinkR || 0,
     rates: [], enrN: 0, enrAt: 0, stat: keep.stat || { n: 0, ok: 0, fail: 0, log: [] }, flash: [], light: !!tl.light,
   };
@@ -757,7 +751,7 @@ function strike(s, z, share) {
 // 둥근 그림(고리·구슬·점 무리)은 한 번에 ROUND.max개까지, 같은 그림끼리 ROUND.gap칸 넘게 떨어져서만: 격자로 줄서면 환공포를 부른다
 const ROUND = { max: 3, gap: 4, ids: new Set(['k_u_dk_gold', 'k_m_sun', 'k_u_p_bubble', 'k_mk_pointlight', 'k_dk_goldhit', 'k_md_decay', 'rx_vs_bomb', 'rx_vs_circle', 'rx_skycircle', 'rx_ig_circle', 'rx_ig_ring']) };
 function roundOk(fx, x, y) {
-  if (!ROUND.ids.has(fx) || (typeof window !== 'undefined' && window.__trypOld)) return true;
+  if (!ROUND.ids.has(fx)) return true;
   const g2 = (ROUND.gap * TILE) ** 2;
   for (const f of G().fxs) {
     if (f.t >= f.life || !String(f.id).startsWith(fx)) continue;
@@ -775,7 +769,7 @@ function coverFx(tiles, fx, o = {}) {
   for (;;) {
     cells = new Map();
     for (const q of seen) { const k = Math.floor(q[0] / c) * 65536 + Math.floor(q[1] / c); let e = cells.get(k); if (!e) cells.set(k, (e = [])); e.push(q); }
-    if (cells.size <= (ROUND.ids.has(fx) && !(typeof window !== 'undefined' && window.__trypOld) ? ROUND.max : COVER.max) || c >= COVER.cMax) break;
+    if (cells.size <= (ROUND.ids.has(fx) ? ROUND.max : COVER.max) || c >= COVER.cMax) break;
     c++;
   }
   let n = 0;
@@ -2032,7 +2026,7 @@ function drawOver(ctx) {
   //  보스 몸 상자를 뺀 곳에만. 다른 게임의 바닥 장판이 늘 캐릭터 밑에 깔리는 것과 같다)
   const bb = A.bossBox && A.bossBox();
   ctx.save();
-  if (bb && !window.__rcOld) { const v = A.view(); ctx.beginPath(); ctx.rect(v[0], v[1], v[2], v[3]); ctx.rect(bb[0], bb[2], bb[1] - bb[0], bb[3] - bb[2]); ctx.clip('evenodd'); }
+  if (bb) { const v = A.view(); ctx.beginPath(); ctx.rect(v[0], v[1], v[2], v[3]); ctx.rect(bb[0], bb[2], bb[1] - bb[0], bb[3] - bb[2]); ctx.clip('evenodd'); }
   TOP = true;
   try {
     for (const m of s.list) m.draw(ctx);
