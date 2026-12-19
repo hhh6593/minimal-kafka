@@ -991,6 +991,8 @@ async function boot() {
     M.fx[nid] = { ...M.fx[def[k]], src: M.fx[def[k]].src || def[k], tint: t };
     def[k] = nid;
   }
+  // 보스 그림 (raidmech.js BOSS_PICS): 직업 기술에 없는 연 그림을 보스 빛깔로 물들인 둘째 이름
+  RaidMech.bossPics(M.fx);
   // Each 5차+ spell's effect in its own colour and size: a second name for the same picture.
   for (const [id, def] of Object.entries(SKILLS)) {
     if (def.tint && M.fx[def.fx]) M.fx['s_' + id] = { ...M.fx[def.fx], src: def.fx, tint: def.tint, k: def.fxk };
@@ -9671,6 +9673,8 @@ function startFxIds(cls, stage) {
   // (보스 기술 이펙트: the boss's blows, loaded with the run and kept for it — a raid's, 「쟁」's four forms', a ground's)
   fxRunPin.clear();
   for (const id of RaidMech.bossFxIds(stage)) if (M.fx[id]) { out.add(id); fxRunPin.add(M.fx[id].src || id); }
+  // (보스 그림 bx_*의 물들이기를 미리: 처음 칠 때 워커가 물들이는 동안 그림이 비었다)
+  for (const id of RaidMech.bossFxIds(stage)) { const f = M.fx[id]; if (f && f.tint) picWarm([`fx/${f.src || id}.png`]).then(() => tintAhead(id, f.tint)); }
   return out;
 }
 
@@ -9796,7 +9800,8 @@ function raidWave(b, n) {
     const tx = b.tx + Math.round(Math.cos(a) * r), ty = b.ty + Math.round(Math.sin(a) * r);
     if (free(tx, ty) && (!(G.stage.jaeng || (G.war && G.war.raid)) || War.open(tx, ty))) addEnemy(pickMonster(i % 4 === 0), null, null, 0, [tx, ty]);
   }
-  addFx(G.stage.fx, b.x, b.y - 30, { scale: 1.2 });
+  // (직업 그림 빼기 2026-12-19: 레이드의 stage.fx는 화염주, 백호참 같은 직업 기술 그림이었다 → 보스 빛깔의 맞는 그림)
+  addFx(RaidMech.bossFx('hit'), b.x, b.y - 30, { scale: 1.2 });
 }
 
 function raidSpawn(dt) {
@@ -10085,7 +10090,7 @@ function bossMoveFall(mk, p, struck) {
   b.lunge = 0.45;
   b.atkAt = G.t;
   G.shake = Math.max(G.shake, mk.move === 'leap' ? 0.25 : 0.15);
-  if (M.fx.h_hit_fire && fxBudget('bossmove', 3)) addFx('h_hit_fire', (mk.tiles[Math.floor(mk.tiles.length / 2)] || [b.tx])[0] * TILE + TILE / 2, ((mk.tiles[Math.floor(mk.tiles.length / 2)] || [0, b.ty])[1]) * TILE + TILE / 2, { scale: mk.move === 'leap' ? 1.6 : 1.1, mech: true });
+  if (M.fx.k_ab_embers && fxBudget('bossmove', 3)) addFx('k_ab_embers', (mk.tiles[Math.floor(mk.tiles.length / 2)] || [b.tx])[0] * TILE + TILE / 2, ((mk.tiles[Math.floor(mk.tiles.length / 2)] || [0, b.ty])[1]) * TILE + TILE / 2, { scale: mk.move === 'leap' ? 2.3 : 1.6, mech: true });
   bossBlowFx(mk.tiles, mk.move === 'charge' ? 'hit' : 'zone'); // (보스 기술 이펙트: its own picture where it lands)
   if (!struck && !G.dead) {
     // 허점: the move found no one — it reels, open
@@ -11341,7 +11346,7 @@ function partyMarks(mk) {
   // G.stage.fx is a raid's only — and a raid's was a common spell sheet, dropped by the same-picture cap while the raid cast it).
   // Over exactly the struck tiles (bossBlowFx → RaidMech.coverFx), the telegraph gone first; over every spell (mech).
   if (mk.mob || mk.slam || mk.hex) {
-    const fx = M.fx['new_' + G.stage.id] ? 'new_' + G.stage.id : G.stage.fx;
+    const fx = M.fx['new_' + G.stage.id] ? 'new_' + G.stage.id : RaidMech.bossFx('hit'); // (stage.fx: 직업 기술 그림이었다)
     if (fx && M.fx[fx]) mk.tiles.filter((_, i) => i % Math.max(1, Math.floor(mk.tiles.length / 10)) === 0).forEach(([x, y]) => addFx(fx, x * TILE + TILE / 2, y * TILE + TILE / 2, { scale: 0.7 }));
   } else bossBlowFx(mk.tiles, mk.brand ? 'hit' : 'zone');
   // The red floor is the boss's blow, but one that could be stepped off: not counted as tanking.
@@ -12174,7 +12179,7 @@ function mobMark(mk, p) {
     by.atkAt = G.t;
     by.atk = TEMPERS[by.temper || 'normal'].atk;
     G.shake = Math.max(G.shake, 0.1);
-    if (M.fx.h_hit_fire && fxBudget('mob', 6)) addFx('h_hit_fire', p.x, p.y - 6, { scale: 0.9 });
+    if (M.fx.k_ab_embers && fxBudget('mob', 6)) addFx('k_ab_embers', p.x, p.y - 6, { scale: 1.3 }); // (직업 기술의 불 맞음 대신 심연 몬스터의 불티, 같은 크기)
   } else if (mk.mob === 'hex') {
     // the pool stays where it was drawn: those tiles, no more (G.mobPools, tickMobPools)
     (G.mobPools = G.mobPools || []).push({ tiles: mk.tiles, until: G.t + ROLE.hex.sec, tick: G.t, dmg: mk.dmg, by });
@@ -16418,13 +16423,20 @@ const FX_UPMAX = 1.5, FX_TILE_MAX = 5;
 //  5×5 격자로 줄서서 구멍 무리처럼 보였다. 한 장을 크게 늘린다: 조금 부드러워질 뿐)
 const FX_ROUND = ['k_u_dk_gold', 'k_m_sun', 'k_u_p_bubble', 'k_u_p_swirl', 'k_mk_pointlight', 'k_dk_goldhit', 'k_md_decay', 'k_md_absorb',
   'rx_vs_bomb', 'rx_vs_circle', 'rx_vs_ring', 'rx_skycircle', 'rx_skyorb', 'rx_ig_circle', 'rx_ig_ring', 'rx_ig_orb'];
-const FX_SOFT = new Set(['sx_glow', ...FX_ROUND]);
+// (환공포 2차 2026-12-19, 사용자 "얼음구슬만 동일하게 적용": 영웅 기술의 구슬, 고리, 점 무리 그림도 깔지 않는다, 광폭구슬'수의 얼음 구슬이
+//  3×3, 영기변환의 영기 터짐이 4×4로 줄섰다. 한 장을 맞는 범위만큼 늘린다(보이는 것 = 맞는 것), 다만 FX_ROUND_PMAX배까지)
+const FX_ROUND_P = new Set(['k_md_orbice', 'k_rp_burst', 'k_cl_defense', 'k_m_nodo', 'k_mk_origin', 'k_rp_barrier', 'k_m_cheonggi', 'k_dk_body',
+  'g_poison_purple', 'k_md_orbfire', 'k_md_manafill', 'k_p_wave', 'k_p_jiroe', 'sm_geumgang_bow', 'sm_hyeolma_magic', 'sx_felring', 'sx_ring', 'sx_taegeuk',
+  'k_m_curse', '83', '86', '127', 'k_l_formless', 'k_rp_counter', 'k_a_weebo', 'k_a_bless', 'k_r_blink', 'k_r_forget', 'k_r_shadowstar', 'k_dk_wispexp']);
+const FX_SOFT = new Set(['sx_glow', ...FX_ROUND, ...FX_ROUND_P]);
 const FX_ROUND_KMAX = 2.2, FX_ROUND_WMAX = 3; // (둥근 그림 한 장: 2.2배, 3칸 너비까지)
+const FX_ROUND_PMAX = 3.4; // (영웅 기술의 둥근 그림 한 장: 이보다 크게는 늘리지 않음)
 const fxSoft = id => FX_SOFT.has(id);
 function fxGrow(f, id, m) {
   const base = { ...f, src: f.src || id };
   // (a pillar or a beam — far taller or wider than the other way — is one thing, not a field: grown whole)
   const u = fxUnion(id), uw = u ? u.x1 - u.x0 : f.w, uh = (u ? u.y1 - u.y0 : f.h) * (f.ky || 1);
+  if (FX_ROUND_P.has(f.src || id)) m = Math.min(m, FX_ROUND_PMAX);
   if (m <= FX_UPMAX || f.noTile || fxSoft(f.src || id) || uh > uw * 1.8 || uw > uh * 1.8 || f.tile) return { ...base, k: (f.k || 1) * m };
   const n = Math.min(FX_TILE_MAX, Math.ceil(m / FX_UPMAX));
   return { ...base, k: (f.k || 1) * m / n, tile: n };
@@ -16555,10 +16567,11 @@ function fxAtSquare(id0, tiles, x, y, o = {}, tag = 'q') {
   if (!id || !M.fx[id]) return 0;
   // (o.maxUp: a small picture never blown up past that many game pixels a pixel of its own — a 63-pixel 저주 fitted to
   // 5 tiles was a blur 3.8 times its size; held there, it is laid more than once over the square below instead)
-  const up = (M.fx[id].k || 1) * Math.max(1, M.fx[id].ky || 1);
-  if (o.maxUp && up > o.maxUp) o = { ...o, scale: (o.scale || 1) * (o.maxUp / up) };
+  // (환공포 2차: 둥근 그림(FX_SOFT, bx의 round)은 여러 장 깔지 않음, 영기방출의 영기 소용돌이가 4×4로 줄섰다. 한 장, fxSquare가 늘린 만큼)
+  const f = M.fx[id], one = f.round || fxSoft(f.src || id0), up = (f.k || 1) * Math.max(1, f.ky || 1);
+  if (o.maxUp && up > o.maxUp && !one) o = { ...o, scale: (o.scale || 1) * (o.maxUp / up) };
   const [, , uw, uh] = fxMid(id), want = tiles * TILE, sc = o.scale || 1;
-  const ny = uh * sc < want - TILE ? Math.ceil(want / (uh * sc)) : 1, nx = uw * sc < want - TILE ? Math.ceil(want / (uw * sc)) : 1;
+  const ny = !one && uh * sc < want - TILE ? Math.ceil(want / (uh * sc)) : 1, nx = !one && uw * sc < want - TILE ? Math.ceil(want / (uw * sc)) : 1;
   let life = 0;
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const ox = nx > 1 ? -want / 2 + (uw * sc) / 2 + (i * (want - uw * sc)) / (nx - 1) : 0;
@@ -16601,7 +16614,8 @@ function fxSquare(id, tiles, tag = 'q') {
   // (보이는 범위 = 맞는 범위: one too tall for the stretch is shrunk whole into the square — a pillar stood a tile over it)
   const k0 = (want / uw) * Math.min(1, uw / (uh * ky));
   // (환공포: 둥근 그림은 깔지 않고 한 장을 늘리되 FX_ROUND_KMAX배, FX_ROUND_WMAX칸 너비까지만 — 더 늘리면 흐린 큰 원판이 보스와 영웅을 덮었다. 맞는 칸은 장판이 보인다)
-  const k = fxSoft(f.src || id) && FX_ROUND.includes(f.src || id) ? Math.min(k0, FX_ROUND_KMAX, FX_ROUND_WMAX * TILE / uw) : k0;
+  // (보스 그림 bx_*의 둥근 것 f.round도 같이, raidmech.js BOSS_PICS. 영웅 기술의 둥근 그림 FX_ROUND_P는 맞는 범위만큼, FX_ROUND_PMAX배까지)
+  const src = f.src || id, k = f.round || FX_ROUND.includes(src) ? Math.min(k0, FX_ROUND_KMAX, FX_ROUND_WMAX * TILE / uw) : FX_ROUND_P.has(src) ? Math.min(k0, FX_ROUND_PMAX) : k0;
   const key = `${id}#${tag}s${Math.round(want)}`;
   // (도트 지킴, fxGrow: grown past FX_UPMAX, laid as copies)
   const n = k > FX_UPMAX && !f.tile && !f.noTile && !fxSoft(f.src || id) ? Math.min(FX_TILE_MAX, Math.ceil(k / FX_UPMAX)) : 1;

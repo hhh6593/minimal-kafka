@@ -48,33 +48,103 @@ export const MECH = {
 };
 
 // The bosses' themes: the colour of their telegraphs (rgb) and their 연 pictures for each kind of blow.
+// (직업 그림 빼기 2026-12-19, 사용자 "보스가 직업 스킬을 쓰는게 이상해, 이펙트 동일한게 있어": 땅, 바람, 아귀, 혼돈, 칼, 피, 물, 달, 거미, 별의
+//  보스가 격투가 지진, 도사 대지진, 궁사 폭풍, 마도사 썩음, 흡수, 차사 수라, 광란, 천인 해일, 발톱, 무사 보름달, 반달 같은 직업 기술 그림을
+//  그대로 썼다 → 직업 기술에 없는 연 그림(심연 몬스터 bx는 아래 BOSS_PICS: 몬스터, 격, 보스 그림을 보스 빛깔로 물들임)으로)
 const THEMES = {
-  fire: { rgb: '255,90,40', zone: 'k_ab_fireburst', big: 'k_ab_flame', tower: 'k_ab_molten', spread: 'k_ab_lava', stack: 'k_ab_flame', hit: 'h_hit_fire' },
-  earth: { rgb: '230,140,60', zone: 'k_mk_quake', big: 'k_p_daejijin', tower: 'k_u_l_pillar', spread: 'k_m_quake', stack: 'k_mk_quake', hit: 'h_hit_6' },
-  wind: { rgb: '170,230,200', zone: 'k_a_tempest', big: 'k_a_storm', tower: 'k_a_storm', spread: 'k_a_whirl', stack: 'k_a_tempest', hit: 'h_ml_wind' },
-  maw: { rgb: '200,60,120', zone: 'g_grab_ghost', big: 'g_grab_ghost', tower: 'k_md_decay', spread: 'k_md_absorb', stack: 'k_md_absorb', hit: 'h_hit_6' },
-  chaos: { rgb: '255,70,40', zone: 'k_ab_fireburst', big: 'k_ab_darkburst', tower: 'k_ab_molten', spread: 'k_m_chaos', stack: 'k_ab_darkburst', hit: 'h_hit_fire' },
-  blade: { rgb: '255,60,70', zone: 'k_ab_slash', big: 'k_rp_asura', tower: 'k_u_cl_pillar', spread: 'k_rp_deadly', stack: 'k_rp_madness', hit: 'h_ml_slash' },
+  fire: { rgb: '255,90,40', zone: 'k_ab_fireburst', big: 'k_ab_flame', tower: 'k_ab_molten', spread: 'k_ab_lava', stack: 'k_ab_flame', hit: 'bx_fire_hit' },
+  earth: { rgb: '230,140,60', zone: 'bx_earth_zone', big: 'bx_earth_big', tower: 'bx_earth_tower', spread: 'bx_earth_spread', stack: 'bx_earth_big', hit: 'h_hit_6' },
+  wind: { rgb: '170,230,200', zone: 'bx_wind_zone', big: 'bx_wind_big', tower: 'bx_wind_big', spread: 'bx_wind_spread', stack: 'bx_wind_big', hit: 'bx_wind_hit' },
+  maw: { rgb: '200,60,120', zone: 'g_grab_ghost', big: 'g_grab_ghost', tower: 'bx_maw_tower', spread: 'bx_maw_spread', stack: 'bx_maw_stack', hit: 'h_hit_6' },
+  chaos: { rgb: '255,70,40', zone: 'k_ab_fireburst', big: 'k_ab_darkburst', tower: 'k_ab_molten', spread: 'bx_chaos_spread', stack: 'k_ab_darkburst', hit: 'bx_fire_hit' },
+  blade: { rgb: '255,60,70', zone: 'k_ab_slash', big: 'bx_blade_big', tower: 'bx_blade_tower', spread: 'bx_blade_spread', stack: 'bx_blade_big', hit: 'bx_blade_hit' },
   // (사용자 제공 그림 rx_*: tools/raid_ext_assets.py — 한 보스의 묶음은 한 색조. 지옥·피의 제단은 검붉은 불과 뼈 팔, 암흑왕은 보라 어둠, 선계는
   // 푸른 번개와 금빛 태초의 빛, 이계는 그 번개를 기계 군주의 자홍으로)
   dark: { rgb: '150,80,255', zone: 'rx_darkcoil', big: 'rx_darkskull', tower: 'k_ab_shadow', spread: 'rx_darkcoil', stack: 'rx_darkskull', hit: 'k_ab_darkburst' },
-  blood: { rgb: '230,20,50', zone: 'rx_bloodink', big: 'rx_bonearm2', tower: 'rx_bloodbeam', spread: 'k_cl_blood', stack: 'rx_hellcut', hit: 'rx_hellcut', altar: 'rx_altar' },
-  water: { rgb: '70,170,255', zone: 'k_cl_haeil', big: 'k_l_waves', tower: 'k_u_p_pillar_b', spread: 'k_cl_haeil', stack: 'k_u_p_swirl', hit: 'h_hit_6' },
+  blood: { rgb: '230,20,50', zone: 'rx_bloodink', big: 'rx_bonearm2', tower: 'rx_bloodbeam', spread: 'bx_blood_spread', stack: 'rx_hellcut', hit: 'rx_hellcut', altar: 'rx_altar' },
+  water: { rgb: '70,170,255', zone: 'bx_water_zone', big: 'bx_water_big', tower: 'bx_water_tower', spread: 'bx_water_spread', stack: 'bx_water_stack', hit: 'h_hit_6' },
   hell: { rgb: '255,80,30', zone: 'rx_hellbomb', big: 'rx_bonearm', tower: 'k_ab_molten', spread: 'rx_flamecol', stack: 'rx_hellbomb', hit: 'rx_hellcut' },
   sky: { rgb: '150,190,255', zone: 'rx_skyshard', big: 'rx_skyorb', tower: 'rx_skypillar2', spread: 'rx_skypillar', stack: 'rx_skycircle', hit: 'rx_skyball' },
   igye: { rgb: '220,70,255', zone: 'rx_ig_shard', big: 'rx_ig_orb', tower: 'rx_ig_pillar', spread: 'rx_ig_circle', stack: 'rx_ig_ring', hit: 'gx_atom' },
   // 바수키의 할라할라 독 (2026-12-09): 같은 사용자 그림을 독빛 초록으로 (rx_vs_*)
-  venom: { rgb: '110,230,80', zone: 'rx_vs_circle', big: 'rx_vs_bomb', tower: 'rx_vs_pillar', spread: 'rx_vs_coil', stack: 'rx_vs_ring', hit: 'h_hit_fire' },
-  // 새 레이드 (2026-12-19): 수화 늑대왕의 달빛(연의 할퀴기, 보름달, 달빛 기둥, 반달, 늑대 이빨), 수호천장의 별빛(연의 금빛 낙인, 해, 빛 점)
-  moon: { rgb: '190,210,255', zone: 'k_cl_claw', big: 'k_l_moonfull', tower: 'k_u_l_moonbeam', spread: 'k_l_halfmoon', stack: 'k_mk_wolf', hit: 'h_ml_slash' },
-  // 진여왕지주의 거미독 (2026-12-19): 혼령 손(maw)은 독 웅덩이 여럿에 겹치면 보스를 덮었다 → 연의 썩음·흡수와 바수키 독 그림
-  // (환공포 2026-12-19: 썩음의 탈 얼굴이 웅덩이·장판 칸마다 줄지어 깔리고 검은 구슬(rx_vs_bomb)이 더해져 「구멍 무리」로 보였다 →
-  //  보랏빛 불꽃(k_ab_darkburst)과 그림자 기둥, 큰 그림은 보랏빛 촉수)
-  web: { rgb: '190,90,220', zone: 'k_ab_darkburst', big: 'rx_darkcoil', tower: 'k_ab_shadow', spread: 'k_md_absorb', stack: 'rx_vs_ring', hit: 'h_hit_6' },
-  // (환공포: 별똥 그림 k_u_dk_gold는 달 고리를 품어 장판 칸마다 고리가 격자로 줄섰고, 빛 점(k_mk_pointlight)·금 알갱이(k_dk_goldhit)도
-  //  점 무리였다 → 장판은 금빛 빛줄기, 큰 그림은 금빛 균열(해 고리 k_m_sun은 크게 늘리면 흰 원판이 보스를 덮었다), 표식은 빛 기둥, 별똥은 한 사람에게 하나만)
-  star: { rgb: '255,205,90', zone: 'h_hit_light', big: 'k_p_daejijin', tower: 'rx_skypillar2', spread: 'k_u_l_pillar', stack: 'k_u_dk_gold', hit: 'h_hit_light' },
+  venom: { rgb: '110,230,80', zone: 'rx_vs_circle', big: 'rx_vs_bomb', tower: 'rx_vs_pillar', spread: 'rx_vs_coil', stack: 'rx_vs_ring', hit: 'bx_venom_hit' },
+  // 새 레이드 (2026-12-19): 수화 늑대왕의 달빛(은빛 발톱 자국, 초승달, 은빛 번개 기둥), 수호천장의 별빛(금빛 벼락, 빛 터짐, 금빛 고리)
+  moon: { rgb: '190,210,255', zone: 'bx_moon_zone', big: 'bx_moon_big', tower: 'bx_moon_tower', spread: 'bx_moon_spread', stack: 'bx_moon_stack', hit: 'bx_moon_hit' },
+  // 진여왕지주의 거미독 (2026-12-19): 혼령 손(maw)은 독 웅덩이 여럿에 겹치면 보스를 덮었다 → 보랏빛 불꽃과 그림자 기둥, 큰 그림은 보랏빛 촉수
+  web: { rgb: '190,90,220', zone: 'k_ab_darkburst', big: 'rx_darkcoil', tower: 'k_ab_shadow', spread: 'bx_web_spread', stack: 'rx_vs_ring', hit: 'h_hit_6' },
+  star: { rgb: '255,205,90', zone: 'bx_star_zone', big: 'bx_star_big', tower: 'rx_skypillar2', spread: 'bx_star_spread', stack: 'bx_star_stack', hit: 'bx_star_hit' },
 };
+// 보스 그림 (2026-12-19): 직업 기술에 없는 연 그림(심연 몬스터 k_ab, 격 g_, 레이드 rx_, 연 공통 h_hit_6, 받은 번개 xs_)을 보스 빛깔로.
+// id: [바탕, 물들이기(CSS 필터, 워커에서 한 번), 크기를 따를 예전 그림(그냥 크기로 그리는 곳: 보스 위 큰 그림, 머리 위 표식), 둥근 그림]
+// 모두 여러 장 깔지 않음(noTile): 장판 덮개는 큰 그림(115px 넘게)이라 3칸 칸에 거의 제 크기. 작고 둥근 것(구슬, 불티, 별빛)은 FX_ROUND처럼
+// 2.2배, 3칸까지만 늘리고 한 번에 셋까지(roundOk). 그냥 크기로 그리는 곳은 예전 크기를 따르되 1.6배까지(도트 지킴)
+const BOSS_PICS = {
+  bx_fire_hit: ['k_ab_embers', null, 'h_hit_fire'],
+  bx_venom_hit: ['g_sola', null, 'h_hit_fire'],
+  bx_earth_zone: ['g_tf_backho_claw', 'sepia(1) saturate(1.4) brightness(0.85)', 'k_mk_quake'],
+  bx_earth_big: ['k_ab_flame', 'sepia(0.55) saturate(1.3)', 'k_p_daejijin'],
+  bx_earth_tower: ['rx_vs_pillar', 'hue-rotate(-95deg) saturate(1.3) brightness(1.05)', null],
+  bx_earth_spread: ['k_ab_embers', 'sepia(1) saturate(1.6) brightness(0.95)', 'k_m_quake', 1],
+  bx_wind_zone: ['g_sinsu_cheong', 'hue-rotate(-50deg) saturate(1.1)', 'k_a_tempest'],
+  bx_wind_big: ['g_cr_storm', 'hue-rotate(-50deg)', 'k_a_storm'],
+  bx_wind_spread: ['g_wind', null, 'k_a_whirl', 1],
+  bx_wind_hit: ['g_wind', null, 'h_ml_wind'],
+  bx_maw_tower: ['rx_bloodbeam', null, 'k_md_decay'],
+  bx_maw_spread: ['g_sunmoon', 'hue-rotate(60deg) saturate(1.3)', 'k_md_absorb', 1],
+  bx_maw_stack: ['g_hell_weapon', 'hue-rotate(40deg) saturate(1.4)', 'k_md_absorb', 1],
+  bx_chaos_spread: ['rx_darkcoil', 'hue-rotate(115deg) saturate(1.3)', 'k_m_chaos'],
+  bx_blade_big: ['g_tf_backho_claw', 'hue-rotate(-45deg) saturate(2.2) brightness(1.05)', 'k_rp_asura'],
+  bx_blade_tower: ['rx_bloodbeam', 'hue-rotate(20deg) saturate(1.3)', 'k_u_cl_pillar'],
+  bx_blade_spread: ['rx_hellcut', null, 'k_rp_deadly'],
+  bx_blade_hit: ['k_ab_slash', null, 'h_ml_slash'],
+  bx_blood_spread: ['g_hell_weapon', 'hue-rotate(95deg) saturate(1.8) brightness(0.9)', 'k_cl_blood', 1],
+  bx_water_zone: ['g_freeze_hit', null, 'k_cl_haeil'],
+  bx_water_big: ['g_roaring_dragon', null, 'k_l_waves', 1],
+  bx_water_tower: ['g_cr_storm', null, 'k_u_p_pillar_b'],
+  bx_water_spread: ['g_freeze_hit', null, 'k_cl_haeil'],
+  bx_water_stack: ['g_roaring_dragon', null, 'k_u_p_swirl', 1],
+  bx_moon_zone: ['g_tf_backho_claw', 'saturate(0.25) brightness(1.35)', 'k_cl_claw'],
+  bx_moon_big: ['h_hit_6', null, 'k_l_moonfull', 1],
+  bx_moon_tower: ['g_cr_storm', 'saturate(0.2) brightness(1.4)', 'k_u_l_moonbeam'],
+  bx_moon_spread: ['h_hit_6', null, 'k_l_halfmoon', 1],
+  bx_moon_stack: ['g_mountain', null, 'k_mk_wolf', 1],
+  bx_moon_hit: ['h_hit_6', null, 'h_ml_slash', 1],
+  bx_web_spread: ['g_sunmoon', null, 'k_md_absorb', 1],
+  bx_star_zone: ['g_sinsu_cheong', 'sepia(1) saturate(2.5) brightness(1.35)', 'h_hit_light'],
+  bx_star_big: ['g_anger_son', null, 'k_p_daejijin', 1],
+  bx_star_spread: ['g_astra', 'sepia(1) saturate(2.5) brightness(1.2)', 'k_u_l_pillar', 1],
+  bx_star_stack: ['g_china', 'sepia(1) saturate(2) brightness(1.3)', 'k_u_dk_gold'],
+  bx_star_hit: ['g_wind', null, 'h_hit_light'],
+  // 기믹 표식: 무기 읽기(푸른 빛 / 붉은 불), 낙인, 빛 운반(빛 고리, 머리 위 빛), 머리 위 산개, 모이기, 강타
+  bx_weapon_in: ['g_astra', null, 'k_md_arrow'],
+  bx_weapon_out: ['k_ab_fireburst', null, 'k_a_chain'],
+  bx_brand: ['k_ab_fireburst', null, 'k_dk_firebat'],
+  bx_light_ring: ['g_china', 'sepia(1) saturate(0.7) brightness(1.7)', 'k_rp_eye'],
+  bx_light_icon: ['g_wind', null, 'k_rp_eye'],
+  bx_icon_spread: ['g_cr_bolt', null, 'k_m_chain'],
+  bx_icon_stack: ['g_sunmoon', null, 'k_rp_chain'],
+  bx_icon_buster: ['rx_hellcut', null, 'k_w_sword'],
+};
+/** 보스 그림 만들기 (game.js 부팅, 매니페스트 뒤): 바탕을 물들인 둘째 이름. 크기는 예전 그림이 그려지던 크기(그린 상자의 긴 변) 그대로. */
+function picExt(F, id) {
+  const f = F[id], sh = f && (f.src ? F[f.src] || f : f), bb = sh && sh.bb;
+  if (!f) return 0;
+  if (!bb) return Math.max(f.w, f.h) * (f.k || 1);
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let i = f.f0 || 0, e = (f.f0 || 0) + f.n; i < e && i * 4 + 3 < bb.length; i++) if (bb[i * 4 + 2]) {
+    x0 = Math.min(x0, bb[i * 4]); y0 = Math.min(y0, bb[i * 4 + 1]); x1 = Math.max(x1, bb[i * 4] + bb[i * 4 + 2]); y1 = Math.max(y1, bb[i * 4 + 1] + bb[i * 4 + 3]);
+  }
+  return x1 > x0 ? Math.max(x1 - x0, (y1 - y0) * (f.ky || 1)) * (f.k || 1) : Math.max(f.w, f.h) * (f.k || 1);
+}
+function bossPics(F) {
+  for (const [id, [src, tint, like, round]] of Object.entries(BOSS_PICS)) {
+    const b = F[src];
+    if (!b) continue;
+    const e0 = picExt(F, src), e1 = like && F[like] ? picExt(F, like) : e0;
+    F[id] = { ...b, src: b.src || src, k: (b.k || 1) * Math.min(1.6, e0 > 0 ? e1 / e0 : 1), noTile: true, ...(tint ? { tint } : {}), ...(round ? { round: true } : {}) };
+    if (round) ROUND.ids.add(id);
+  }
+}
 
 // ---- the timelines ----
 // An entry: t (its kind), name (on the cast bar and banner), cast (s), its own knobs; line: the boss's words as it casts.
@@ -1054,7 +1124,7 @@ MAKERS.weapon = (def, b, s) => {
   const z = zone(inn ? ringT(bx, by, r, ZR) : circleT(bx, by, r), at, { hideTo: at - 1.2, tag: 'weapon', fxN: 8 });
   const run = zoneRun({ kind: 'zone', zones: [z] }, s, MECH.zone);
   run.at = at; run.end = at; run.hard = MECH.hard.zone + 0.1;
-  const id = inn ? 'k_md_arrow' : 'k_a_chain';
+  const id = inn ? 'bx_weapon_in' : 'bx_weapon_out';
   run.over = () => { if (G().t < at && b.hp > 0) A.fxLoop(id, b.x, headY(b) - 10, inn ? 0.9 : 1); };
   return run;
 };
@@ -1150,7 +1220,7 @@ MAKERS.pass = (def, b, s) => {
   m.over = ctx => {
     const h = m.holder;
     if (!alive(h)) return;
-    A.fxLoop('k_dk_firebat', h.x, headY(h) + 2, 0.8);
+    A.fxLoop('bx_brand', h.x, headY(h) + 2, 0.8);
     const left = Math.max(0, m.end - G().t);
     A.text(ctx, `낙인 ${Math.ceil(left)}`, h.x, h.y + 26, left < 3 ? '#ff6040' : '#ffd0a0', 1.2);
   };
@@ -1170,7 +1240,7 @@ MAKERS.light = (def, b, s) => {
       let out = 0;
       for (const o of bodies()) if (!(alive(h) && near(o, h.tx, h.ty, R))) { hurt(o, MECH.litShare * 0.55, 'light'); out++; if (isHero(o)) noteHero(s, 'light'); }
       if (A.fxOk(s.theme.big)) A.addFx(s.theme.big, b.x, b.y - 10, { scale: 1.2, must: true, mech: true, anchor: 'bottom' });
-      if (alive(h) && A.fxOk('k_rp_eye') && A.near(h.tx, h.ty)) A.addFx(A.fxSquare('k_rp_eye', 2 * R + 1, 'cv'), h.x, h.y - 4, { must: true, mech: true });
+      if (alive(h) && A.fxOk('bx_light_ring') && A.near(h.tx, h.ty)) A.addFx(A.fxSquare('bx_light_ring', 2 * R + 1, 'lr'), h.x, h.y - 4, { must: true, mech: true }); // (빛 고리 한 장: 밝은 곳의 가장자리)
       s.stat.log.push(['light', +now.toFixed(1), out]);
       if (m.k >= n) m.done = true;
     }
@@ -1181,7 +1251,7 @@ MAKERS.light = (def, b, s) => {
   m.over = ctx => {
     const h = m.holder;
     if (!alive(h)) return;
-    A.fxLoop('k_rp_eye', h.x, headY(h) + 4, 0.32);
+    A.fxLoop('bx_light_icon', h.x, headY(h) + 4, 0.32);
     let c = 0;
     for (const o of bodiesFrame()) if (near(o, h.tx, h.ty, R)) c++;
     A.text(ctx, `빛 ${n - m.k}`, h.x, h.y + 24, '#ffe8a0');
@@ -1928,7 +1998,8 @@ function towerTop(ctx, s, q, k, m) {
 }
 /** An icon over a body's head: the mechanic it bears. */
 // (레이드 감사 E-3: 손으로 그린 도형 대신 연 그림을 표식 색으로 물들여 — 산개는 보라 번개, 모이기는 금빛 소용돌이, 강타는 붉은 칼비)
-const ICON_FX = { spread: ['k_m_chain', 0.62, 'hue-rotate(60deg) saturate(1.6)'], stack: ['k_rp_chain', 0.62, 'hue-rotate(185deg) saturate(1.8) brightness(1.15)'], buster: ['k_w_sword', 0.5, 'sepia(1) saturate(6) hue-rotate(-25deg) brightness(1.1)'] };
+// (직업 그림 빼기 2026-12-19: 주술사 번개, 차사 사슬, 전사 칼비 대신 격의 번개, 해달 고리, 피의 칼)
+const ICON_FX = { spread: ['bx_icon_spread', 0.62, 'hue-rotate(60deg) saturate(1.6)'], stack: ['bx_icon_stack', 0.62, 'hue-rotate(125deg) saturate(1.8) brightness(1.15)'], buster: ['bx_icon_buster', 0.5, null] };
 function iconOver(ctx, o, col, kind) {
   const h = o.m ? o.m.h * (o.scale || 1) : 58, x = o.x, y = o.y - h - 30 + Math.sin(G().t * 6) * 3;
   const f = ICON_FX[kind];
@@ -2186,7 +2257,7 @@ function units(id) {
   return [...out];
 }
 
-const RM = { coverFx, hpK, units, start, on, busy, tick, drawGround, drawOver, darkK, castHud, guard, holds, danger, bestTile, botView, fxIds, bossFx, bossFxIds, stat, MECH, RAID_MECH };
+const RM = { bossPics, coverFx, hpK, units, start, on, busy, tick, drawGround, drawOver, darkK, castHud, guard, holds, danger, bestTile, botView, fxIds, bossFx, bossFxIds, stat, MECH, RAID_MECH };
 export function initRaidMech(api) {
   A = api;
   return RM;
