@@ -15,7 +15,7 @@ import { mrFixCp, mrDuelCp, MR, MR_STYLES, mulberry, mrNew, mrAdvance, mrRanks, 
 import * as MhS from './muhanseason.js'; // 무한장 시즌제, 주말 토너먼트, 전용 외형
 import { HELMS as HELMS_ALL, HELMS_LATE } from './items.js';
 import { EGG_SIG, EGG_COLLAB, OLDB_OF, OLDB_COLOR, OLDB_HINT, OLDB_TIER, OLDB_DENS, oldbCount } from './items.js';
-import { BOSS_GEAR, BOSS_ITEM_OF, BOSS_DROP, bossSigText, bossIconKey } from './items.js'; // 레이드 보스 장비 (bossgear.js)
+import { BOSS_GEAR, BOSS_ITEM_OF, BOSS_DROP, bossSigText, bossIconKey, BOSS_OPTS, bossOptLines, bossOptSum } from './items.js'; // 레이드 보스 장비 (bossgear.js)
 import { EGG_LOOKS } from './egg.js'; // 콜라보 숨은 코디 // 이스터에그 무기 (egg.js)
 import { CAPES as CAPES_ALL } from './capes.js';
 import * as Social from './social.js'; // 함께 사는 세상 (2026-12-09): 천하 소식, 내 소식, 귓속말
@@ -2283,7 +2283,7 @@ function bossGearLine(r) {
   const id = BOSS_ITEM_OF[r.id], sp = id && SPECIAL[id];
   if (!sp) return '';
   const cls = chosenClass, diff = raidDiffPick(r.id), D = BOSS_DROP[diff], ic = pieceIcon(cls, 'weapon', specialBase(sp, cls.id), id), own = bag(cls).includes('sp:' + id);
-  const pct = Math.round(bossGearChance(r.id, diff) * 100);
+  const pct = Math.round(bossGearChance(r.id, diff) * 1000) / 10; // (2.5%: 소수 한 자리)
   return `<div class="party bossgear" style="display:flex;gap:4px;align-items:center;color:#5a2a6a">${ic ? `<img src="${ic}" alt="" style="width:22px;height:22px;object-fit:contain">` : ''}<span>이 보스의 장비: <b style="display:inline;font:inherit">${specialName(sp, cls.id)}</b>${own ? '(보유)' : ''}, ${RAID_DIFF[diff].name} ${pct}%, 확정까지 ${RAID_DIFF[diff].name} ${bossGearLeft(r.id, diff)}판</span></div>`;
 }
 function raidInfo(r) {
@@ -3018,7 +3018,7 @@ const STYLE = {
   // 유틸 (2026-12-12 사용자 "방어·서포트·전투·유틸 장비 등 다양한 유형"): 기술 재사용·줍는 거리 줄이 기술이 도는 빠르기와 버팀으로 —
   // 기술 재사용 회복 +2.5% a point, 받는 상태이상(기절·마비·빙결·둔화·중독 …) 시간 −10% a point
   util: { name: '유틸', lines: ['haste', 'magnet'], procs: [], cd: 0.025, cc: 0.1 },
-  strike: { name: '공격', lines: ['power', 'boss', 'crit', 'critdmg', 'final', 'floor', 'vamp'], procs: ['rage', 'blood'] },
+  strike: { name: '공격', lines: ['power', 'boss', 'crit', 'critdmg', 'final', 'floor', 'vamp', ...Object.keys(BOSS_OPTS)], procs: ['rage', 'blood'] }, // (보스 장비 옵션도 공격 줄)
   max: 5, balance: { dmg: 0.08, taken: 0.08, top: 3 }, // (0.04 each: 밸런스 원형이 명부도·대성당에서 둘 다 쓰러짐 — 다른 셋은 깸)
 };
 /** The ways a set of gear leans (STYLE): points of each, and whether it is 밸런스. */
@@ -3338,6 +3338,7 @@ function applyGear() {
     const sp = pieceSp(G.cls, g[k + 'Sp']);
     if (sp) for (const [o, w] of optWeights(sp)) bonus[o] = (bonus[o] || 0) + w; // (추가 옵션 × REFORGE.addK)
   }
+  p.bgOpt = bossOptLines(bonus); // 보스 장비의 보스마다 다른 옵션 (bossgear.js BOSS_OPT): hurtEnemy에서 적마다
   // 사신수 무신 세트 (armory.js): 갑옷 and 기운 of one 신수 add their lines (and 현무's 호신강기).
   const mset = musinSetOf(g);
   if (mset) for (const o of mset.lines) bonus[o] = (bonus[o] || 0) + 1;
@@ -6323,7 +6324,7 @@ function codexItems(cls) {
     }
     // 레이드 보스 장비 (bossgear.js): 그 레이드에서만, 지금 확률과 천장
     if (sp.craft && sp.craft.boss) { const r = RAIDS.find(x => x.id === sp.craft.bossGear);
-      from = `${r ? r.name : ''} 승리 때 드물게 (일반 ${Math.round(BOSS_DROP.normal.p * 100)}%, 영웅 ${Math.round(BOSS_DROP.hero.p * 100)}%, 신화 ${Math.round(BOSS_DROP.myth.p * 100)}%, 확정까지 일반 ${bossGearLeft(sp.craft.bossGear, 'normal')}판)`; }
+      from = `${r ? r.name : ''} 승리 때 드물게 (일반 ${Math.round(BOSS_DROP.normal.p * 1000) / 10}%, 영웅 ${Math.round(BOSS_DROP.hero.p * 1000) / 10}%, 신화 ${Math.round(BOSS_DROP.myth.p * 1000) / 10}%, 확정까지 일반 ${bossGearLeft(sp.craft.bossGear, 'normal')}판)`; }
     out.push({ sp, grade: sp.craft && !sp.craft.special && !sp.craft.egg ? 'craft' : 'special', tag: sp.craft && sp.craft.boss ? '보스 장비' : sp.craft && sp.craft.oldb ? '구바람' : sp.craft && sp.craft.egg ? '드랍 전용' : sp.craft && sp.craft.myeongpum ? '명품의' : undefined, kind: sp.kind, name: specialName(sp, cls.id),
       icon: pieceIcon(cls, sp.kind, t, sp.id) || picture(craftPicture(sp, cls.id, b.includes('sp:' + sp.id) ? starOf(cls, 'sp:' + sp.id) : 1)),
       pow: specialPower(sp, cls.id), owned: b.includes('sp:' + sp.id), from,
@@ -12793,6 +12794,7 @@ function hurtEnemy(e, dmg, push = null) {
     * (own ? 1 + GEAR_OPT.final * opt('final') : 1)
     * (e.st && e.st.mark && e.st.mark.until > G.t ? 1 + e.st.mark.k : 1)
     * (e.kind === 'boss' || e.kind === 'mini' ? 1 + 0.25 * opt('boss') : 1)
+    * (own && p.bgOpt ? 1 + bossOptSum(p.bgOpt, 'dmg', e, p, G.t) : 1) // 보스 장비 옵션 (bossgear.js BOSS_OPT)
     * (own && p.procs ? weaponProcK(e) : 1)
     * ((p.abyssHunt || p.taecho) && !G.allyHitting ? abyssEdge(e) : 1)
     // 태초's first blow (items.js TAECHO_EDGE.fresh): a foe at its full health, never a war's fighter.
@@ -12825,8 +12827,8 @@ function hurtEnemy(e, dmg, push = null) {
   }
   if (!(dmg > 0)) return 0; // never NaN: a monster with NaN life could not die
   // 치명타: one blow in ten lands at 1.8 times, its number large and golden.
-  const lucky = Math.random() < 0.1 + (own ? GEAR_OPT.crit * opt('crit') + (G.buffs.crit > G.t ? G.buffs.critK || 0 : 0) + traitCrit() + (G.side && G.side.crit || 0) + (SH ? 0 : natK(G.cls.id).crit) : 0); // (천성: 치명타 확률)
-  if (lucky) dmg *= 1.8 + (own ? GEAR_OPT.critdmg * opt('critdmg') : 0);
+  const lucky = Math.random() < 0.1 + (own ? GEAR_OPT.crit * opt('crit') + (G.buffs.crit > G.t ? G.buffs.critK || 0 : 0) + traitCrit() + (G.side && G.side.crit || 0) + (SH ? 0 : natK(G.cls.id).crit) + (p.bgOpt ? bossOptSum(p.bgOpt, 'crit', e, p, G.t) : 0) : 0); // (천성: 치명타 확률; 보스 장비 옵션)
+  if (lucky) dmg *= 1.8 + (own ? GEAR_OPT.critdmg * opt('critdmg') + (p.bgOpt ? bossOptSum(p.bgOpt, 'critdmg', e, p, G.t) : 0) : 0);
   if (G.critProbe) { G.critProbe.n++; if (lucky) G.critProbe.c++; }
   // The 암습's hits (AMBUSH) all show as 치명타 (their weight is already in the blow).
   const crit = lucky || (G.ambushShow > G.t && !G.allyHitting && !G.procHitting);
@@ -32042,7 +32044,8 @@ function yGearVariants(cls, gear) {
     }
     // The original's own piece laid on 연's hero (items.js worn, tools/sinsu_worn.py), where the build has it.
     const wn = sp && SPECIAL[sp] && SPECIAL[sp].worn && SPECIAL[sp].worn[cls.id];
-    if (wn && H.layers[kind] && H.layers[kind][wn]) v = wn;
+    const byWorn = !!(wn && H.layers[kind] && H.layers[kind][wn]);
+    if (byWorn) v = wn;
     else if (ab && H.layers[kind] && H.layers[kind]['c' + ab[0]]) v = 'c' + ab[0];
     else if (ab && kind === 'weapon' && H.layers[kind] && H.layers[kind][String(ab[0])]) v = String(ab[0]);
     else if (lt !== undefined && lt !== null && map['t' + lt]) v = map['t' + lt];
@@ -32054,7 +32057,8 @@ function yGearVariants(cls, gear) {
     } else if (t !== undefined && t >= 0) v = map['t' + lookAt(cls.id, kind, t)];
     // A look the build drew wrong or lacks, by its variant or the piece's name (items.js LOOK_FIX).
     const fx = LOOK_FIX[cls.id] && LOOK_FIX[cls.id][kind];
-    const fid = fx && !(v && /^c\d/.test(v)) && ((v && fx[v]) || (t >= 0 && fx[GEAR[cls.id][kind][t]])); // (연의 맨 갑옷 'c'는 코디가 아님: 'c'로 시작해 코디로 읽혀 LOOK_FIX를 건너뛰었다)
+    // (제 그림 레이어(worn)를 든 장비는 가방 자리 이름의 LOOK_FIX를 타지 않음: 보스 장비 도적이 해왕 무기 대신 그 칸 일반 무기 '별모래 단검'으로 보였다)
+    const fid = fx && !byWorn && !(v && /^c\d/.test(v)) && ((v && fx[v]) || (t >= 0 && fx[GEAR[cls.id][kind][t]])); // (연의 맨 갑옷 'c'는 코디가 아님: 'c'로 시작해 코디로 읽혀 LOOK_FIX를 건너뛰었다)
     if (fid && H.layers[kind] && H.layers[kind]['c' + fid]) v = 'c' + fid;
     // (심판의낫 공용, 사용자 2026-11-24: 낫 그림이 없는 직업 — 격투가 등 — 에서 끼면 아무것도 안 보였다: 그 직업에서
     // 그림이 있는 가장 높은 무기 모양으로)
