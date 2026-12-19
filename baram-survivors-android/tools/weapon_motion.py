@@ -18,6 +18,8 @@
         AUDIT에서 못 지난(손 끝 2px 넘거나 각 10도 넘는 칸이 있는) 손에 든 무기 레이어를 다시 그려 GEAR_DIR/ywm_add/worn/ (레이어 이름 그대로,
         tools/repack_from_apk.py ycape_add가 다른 무기 다음에 합쳐 덮음). --into: 그 www/assets에도 바로 (예전 파일은 --backup으로 옮김).
         연 코디 빌림(ycostume c<번호>)은 ycostume/index.json의 그 칸을 새 파일로.
+    weapon_motion.py install GEAR_DIR/ywm_add ASSETS [BACKUP]   새 레이어를 www/assets에 (옛 장은 BACKUP으로)
+    weapon_motion.py revert GEAR_DIR/ywm_add ASSETS BACKUP [--keep=s_eg_zangetsu_]   install을 되돌림 (keep만 새것)
     BOSS_GEAR_POSE_CACHE=DIR: REF 손 자리 셈을 저장해 둔 곳 (boss_gear_assets와 같은 것).
 그림은 저장소에 넣지 않는다.
 """
@@ -60,6 +62,58 @@ TRAIL_KEEP = tuple("s_eg_%s_" % k for k in ("sasuke", "miroku", "jinwoo", "dokja
 # 길이 범위: REF 길이(boss_gear_assets.target_len)의 몇 배까지 그 무기 제 길이를 따르나 (참월처럼 일부러 큰 것: LONG)
 LEN_RANGE = (0.8, 1.45)
 LONG = {"s_eg_zangetsu_": 1.9, "s_eg_tessaiga_": 1.7, "s_eg_jinwoo_": 1.6, "s_eg_sasuke_": 1.6}
+
+
+# 본보기가 권갑인 직업: 칼, 지팡이를 쥐는 자세는 다른 직업 본보기에서 (2026-12-19 사용자 "격투가 모션 완전 엉망이됏음": 권갑의 긴 축을
+# 따르니 칼이 허리 앞에 가로로 누웠다). 연에 격투가가 긴 무기를 든 원본 칸이 없어(연 코디 원본 51개 모두 권갑), 전사 본보기의 칸마다
+# 자루 끝-주먹 거리, 각, 길이, 몸 앞뒤를 격투가 주먹(권갑 본보기의 주먹 자리)으로 옮김. 시전 칸은 같은 쪽 서기 칸 자세.
+HELD_FROM = {"monk": "warrior"}
+
+
+def held_ref(A, cls):
+    """HELD_FROM 직업의 손 자리 (boss_gear_assets.ref_poses 꼴: (poses, 서기·걷기 길이, 이름)): 주는 직업 본보기 자세를 이 직업 주먹으로.
+    한 번 만들어 bga.REF_POSES에 넣어 둠 (held_poses, grip_err, ref_check가 그대로 씀)."""
+    donor = HELD_FROM.get(cls)
+    if not donor:
+        return bga.ref_poses_cached(A, cls)
+    key = cls + ":held"
+    if key in bga.REF_POSES:
+        return bga.REF_POSES[key]
+    own = bga.ref_poses_cached(A, cls)[0]
+    dp, dL, dvar = bga.ref_poses_cached(A, donor)
+    H, D = A.man["yhero2"][cls], A.man["yhero2"][donor]
+    s = bga.hero_tall(A, cls) / bga.hero_tall(A, donor)
+    out, calm = {}, []
+    for n, a in H["anims"].items():
+        if n == "dead":
+            continue
+        # (주는 본보기에 그 동작 칸이 없으면(전사 본보기엔 시전 칸이 없음) 같은 쪽 서기)
+        dn = n if n in D["anims"] and (D["anims"][n]["row"], 0) in dp else "idle_" + n.split("_")[1]
+        ad = D["anims"].get(dn)
+        if not ad:
+            continue
+        for f in range(a["n"]):
+            o = own.get((a["row"], f))
+            fd = int(round(f * (ad["n"] - 1) / max(1, a["n"] - 1))) if dn == n else 0
+            q = dp.get((ad["row"], fd))
+            if not o or not q:
+                continue
+            dx, dy = o["hx"] - q["hx"], o["hy"] - q["hy"]
+            sh = lambda m: np.roll(np.roll(m, int(round(dy)), 0), int(round(dx)), 1)
+            out[(a["row"], f)] = dict(gx=o["hx"] + (q["gx"] - q["hx"]) * s, gy=o["hy"] + (q["gy"] - q["hy"]) * s, ang=q["ang"], len=q["len"] * s,
+                                      hx=o["hx"], hy=o["hy"], elong=q["elong"], front=sh(q["front"]), back=q["back"],
+                                      cf=sh(q["cf"]), cb=sh(q["cb"]), name="%s:%d" % (n, f))
+            if n.split("_")[0] in ("idle", "walk"):
+                calm.append(q["len"] * s)
+    r = (out, float(np.median(calm)) if calm else dL * s, "%s<-%s" % (cls, dvar))
+    bga.REF_POSES[key] = r
+    return r
+
+
+def use_held(A, cls):
+    """그 직업 손 자리를 held_ref로 바꿔 둠 (이 프로세스에서 transplant, grip_err가 쓰게)."""
+    if cls in HELD_FROM:
+        bga.REF_POSES[cls] = held_ref(A, cls)
 
 
 def pre(var, table, default=None):
@@ -163,6 +217,7 @@ _A = None
 def _audit_job(args):
     root, cls, only = args
     A = bga.Assets(root)
+    use_held(A, cls)
     poses = bga.ref_poses_cached(A, cls)[0]
     out = []
     for var, metas in layers_of(A, cls).items():
@@ -316,7 +371,128 @@ def picture(A, cls, var, metas, poses):
     g2 = P[pr <= pr.min() + 1.0 * n].mean(0)
     t2 = P[pr >= pr.max() - 1.0 * n].mean(0)
     L = float(np.hypot(*(t2 - g2))) / n
+    picture.last = (mk, {**ln, "_key": key})
     return cut, (float(g2[0]), float(g2[1])), (float(t2[0]), float(t2[1])), L, "%s:%d" % names[key]
+
+
+# 치는 칸에 구워 둔 빛 번짐, 칼자국 (2026-12-19 사용자 "참월 칼자국 다시 살려"): 새 칼에 붙여 옮김. 그 칸의 옛 칼을 찾아(서기·걷기에서
+# 오린 깨끗한 칼을 돌려 가며 겹쳐 봄) 옛 칼 → 새 칼과 같은 돌림과 옮김으로 칸의 나머지(칼자국, 번짐) 전부를 옮긴다 (손으로 그린 픽셀 없음).
+# 참월의 월아천충은 검은 덩어리라 no_trail이 칼로 보아 칼날의 밝은 픽셀끼리 맞춤 (TRAIL_LIGHT).
+TRAIL_LIGHT = ("s_eg_zangetsu_",)
+# 옛 칸에 빛 번짐이 이만큼(치는 칸 픽셀 가운데 no_trail이 뺀 몫) 넘으면 옮김 (콜라보 다시 칠하기의 TRAIL_KEEP은 그 길 그대로).
+# 참월 밖의 무기는 옛 칼 찾기 점수가 낮아 번짐이 어긋나서 꺼 둠 (2026-12-19 검수: 다시 옮긴 무기 대부분이 원본보다 못해 되돌림).
+TRAIL_MIN = 2.0
+
+
+def _rot_mask(m, ang, cx, cy):
+    """마스크를 (cx, cy) 둘레로 ang(라디안) 돌림 (같은 크기 캔버스, 최근접)."""
+    im = Image.fromarray(m.astype(np.uint8) * 255)
+    return np.asarray(im.rotate(-math.degrees(ang), resample=Image.NEAREST, center=(cx, cy))) > 0
+
+
+def trail_share(A, cls, metas):
+    """치는 칸 픽셀 가운데 no_trail이 뺀(빛 번짐, 칼자국) 몫."""
+    H = A.man["yhero2"][cls]
+    res = load(A, metas, cleaned=False)
+    if res is None:
+        return 0.0
+    tot = tr = 0
+    for n, a in H["anims"].items():
+        if not n.startswith("atk"):
+            continue
+        for f in range(a["n"]):
+            c = frame_canvas(res, a["row"], f)
+            op = c[..., 3] > 100
+            if op.sum() < 6:
+                continue
+            tot += op.sum()
+            tr += (op & ~bga.no_trail(c)).sum()
+    return tr / max(1, tot)
+
+
+def moved_trails(A, cls, var, metas, new_poses, tmpl):
+    """치는 칸의 칼자국을 새 칼 자리로: {kind: {(row, f): 1배 캔버스 RGBA}} (merge의 tr 꼴 하나).
+    tmpl: (깨끗한 칼 마스크(1배 캔버스), line_of 선) — picture가 오린 칸."""
+    from scipy.signal import fftconvolve
+    from scipy.ndimage import binary_dilation
+    H = A.man["yhero2"][cls]
+    res = load(A, metas, cleaned=False)
+    if res is None or tmpl is None:
+        return {}
+    m0, ln0 = tmpl
+    light = var.startswith(TRAIL_LIGHT)
+    lum0 = None
+    if light:
+        c0 = frame_canvas(res, *tmpl_key(A, cls, ln0))
+        lum0 = c0[..., :3].astype(float) @ [0.299, 0.587, 0.114]
+        f0 = m0 & (lum0 > 120)
+    else:
+        f0 = m0
+    if f0.sum() < 4:
+        return {}
+    ys, xs = np.nonzero(m0)
+    cx, cy = float(xs.mean()), float(ys.mean())
+    rots = [(math.radians(d), _rot_mask(f0, math.radians(d), cx, cy)) for d in range(0, 360, 4)]
+    out = {}
+    for n, a in H["anims"].items():
+        if not n.startswith("atk"):
+            continue
+        r = a["row"]
+        for f in range(a["n"]):
+            p = new_poses.get((r, f))
+            c = frame_canvas(res, r, f)
+            al = c[..., 3] > 100
+            if not p or al.sum() < 12:
+                continue
+            if light:
+                lum = c[..., :3].astype(float) @ [0.299, 0.587, 0.114]
+                F = al & (lum > 120)
+            else:
+                F = al & bga.no_trail(c)
+            if (al & ~F).sum() < 12 and not light:
+                continue
+            Ff = F.astype(float)
+            best = None
+            for th, tm in rots:
+                k = tm.sum()
+                if k < 4:
+                    continue
+                cor = fftconvolve(Ff, tm[::-1, ::-1].astype(float), mode="same")
+                i = int(np.argmax(cor))
+                sc = cor.flat[i] / k
+                if best is None or sc > best[0]:
+                    yy, xx = divmod(i, cor.shape[1])
+                    best = (sc, th, xx - cor.shape[1] // 2, yy - cor.shape[0] // 2)
+            # (옛 칼이 그 칸에 또렷이 없으면(칼끼리 반 넘게 안 겹침) 옮기지 않음: 엉뚱한 곳에 뜬 번짐보다 없는 게 낫다)
+            if not best or best[0] < 0.55:
+                continue
+            _, th, dx, dy = best
+
+            def tf(x, y):
+                X, Y = x - cx, y - cy
+                return cx + X * math.cos(th) - Y * math.sin(th) + dx, cy + X * math.sin(th) + Y * math.cos(th) + dy
+            gx, gy = tf(ln0["hx"], ln0["hy"])
+            tx, ty = tf(ln0["tx"], ln0["ty"])
+            ao = math.atan2(ty - gy, tx - gx)
+            blade = binary_dilation(np.roll(np.roll(_rot_mask(m0, th, cx, cy), int(dy), 0), int(dx), 1), iterations=1)
+            Gx, Gy = p["gx"] + sw.POX, p["gy"] + sw.POY
+            dth = p["ang"] - ao
+            co, si = math.cos(-dth), math.sin(-dth)
+            for kind in res:
+                ck = frame_canvas({kind: res[kind]}, r, f)
+                ck[blade] = 0
+                if (ck[..., 3] > 100).sum() < 12:
+                    continue
+                # 새 캔버스 점 Q ← 옛 점 P = G_old + R(-dth)(Q - G_new)
+                data = (co, -si, gx - co * Gx + si * Gy, si, co, gy - si * Gx - co * Gy)
+                moved = np.asarray(Image.fromarray(ck).transform((sw.PW, sw.PH), Image.AFFINE, data, resample=Image.NEAREST))
+                if (moved[..., 3] > 100).sum() >= 12:
+                    out.setdefault(kind, {})[(r, f)] = moved
+    return out
+
+
+def tmpl_key(A, cls, ln0):
+    return ln0["_key"]
 
 
 def trails(A, cls, metas):
@@ -367,7 +543,13 @@ def merge(A, cls, new, keep_rows, tr, old_res, n=1):
                     if kind in old_res:
                         cell = frame_canvas({kind: old_res[kind]}, r, f, n)
                 else:
-                    if kind in tr:
+                    if kind in tr and isinstance(tr[kind], dict):
+                        # (moved_trails: 칸마다 1배 캔버스)
+                        t1 = tr[kind].get((r, f), np.zeros((sw.PH, sw.PW, 4), np.uint8))
+                        if n > 1:
+                            t1 = t1.repeat(n, 0).repeat(n, 1)
+                        cell = t1
+                    elif kind in tr:
                         t1 = frame_canvas({kind: (tr[kind][0], Image.fromarray(tr[kind][1]))}, r, f, 1)
                         if n > 1:
                             t1 = t1.repeat(n, 0).repeat(n, 1)
@@ -386,12 +568,14 @@ def merge(A, cls, new, keep_rows, tr, old_res, n=1):
 def fix_one(A, cls, var, metas, src_cls=None):
     """다시 그린 시트: {kind: (1배 meta, 그림, hd meta, hd 그림)} 와 쓴 그림의 칸 이름. 못 그리면 None.
     src_cls: 다른 직업(무사)의 레이어에서 그림을 오려 이 직업에 쥐임 (BORROWED: 모든 직업이 무사 낫을 빌려 들던 것), 휘두른 자국은 안 옮김."""
+    use_held(A, cls)
     poses, Lmed, _ = bga.ref_poses_cached(A, cls)
     sc = src_cls or cls
     pic = picture(A, sc, var, metas, bga.ref_poses_cached(A, sc)[0])
     if pic is None:
         return None, "한 덩어리 칸 없음 (여러 조각 무기, 그대로 둠)"
     pp, g, t, L, src = pic
+    tmpl = picture.last
     height = bga.hero_tall(A, cls)
     Lref = bga.target_len(A, cls, {}, Lmed, height)
     if src_cls:
@@ -402,6 +586,9 @@ def fix_one(A, cls, var, metas, src_cls=None):
     # (윗한: REF가 짧은 목도·철도인 무사·도적은 REF의 1.45배면 27px라 큰 칼이 모두 목도만 해짐 — 키의 0.8배까지는 그 무기 제 길이,
     #  일부러 큰 것(LONG)은 키의 LONG×0.6배까지)
     cap = max(hi * Lref, (0.6 * hi if var.startswith(tuple(LONG)) else 0.8) * height)
+    if cls in HELD_FROM:
+        # (격투가: 주는 본보기(전사 목도)가 짧아 큰 칼이 모두 목도만 해졌다(사혼 106→36, 사용자 "길이도 원래 비율로") — 키의 1.3배까지 제 길이)
+        cap = max(cap, 1.3 * height)
     Lt = min(max(L, lo * Lref), cap)
     spec = {"pixels": pp, "grip": g, "tip": t, "L": Lt, "ts": 0}
     got = bga.transplant(A, cls, spec, (0, 0, 0), None)
@@ -409,6 +596,8 @@ def fix_one(A, cls, var, metas, src_cls=None):
         return None, "transplant 빔"
     keep = pre(var, KEEP_ROWS)
     tr = trails(A, cls, metas) if not src_cls and var.startswith(TRAIL_KEEP) else {}
+    if not src_cls and not tr and (var.startswith(TRAIL_LIGHT) or trail_share(A, cls, metas) > TRAIL_MIN):
+        tr = moved_trails(A, cls, var, metas, bga.held_poses(A, cls, spec, height)[0], tmpl)
     old1 = load(A, metas, cleaned=False) if not src_cls else {}
     new1 = {k: (m, im) for k, (m, im) in got.items()}
     out1 = merge(A, cls, new1, keep, tr, old1, 1)
@@ -536,9 +725,12 @@ def install(od, assets, backup=None):
         H = man["yhero2"][cls]
         for var, kinds in vs.items():
             for kind, meta in kinds.items():
-                shutil.copyfile(os.path.join(wd, os.path.basename(meta["file"])), os.path.join(assets, "yhero2", meta["file"]))
-                if meta.get("hd"):
-                    shutil.copyfile(os.path.join(wd, os.path.basename(meta["hd"]["file"])), os.path.join(assets, "yhero2", meta["hd"]["file"]))
+                for f in [meta["file"]] + ([meta["hd"]["file"]] if meta.get("hd") else []):
+                    dst = os.path.join(assets, "yhero2", f)
+                    # (그 자리의 링크(검사용 링크 나무)나 하드 링크를 따라 다른 www의 파일까지 바꾸지 않게: 지우고 새로 씀)
+                    if os.path.lexists(dst):
+                        os.remove(dst)
+                    shutil.copyfile(os.path.join(wd, os.path.basename(f)), dst)
                 layer = {k: meta[k] for k in ("file", "cols", "cell", "foot", "side", "hd") if k in meta}
                 ycl = yc["layers"].get(cls, {}).get(kind, {})
                 if var in H["layers"].get(kind, {}) or var not in ycl:
@@ -578,7 +770,79 @@ def install(od, assets, backup=None):
     print("installed", n, "layers into", assets)
 
 
+def revert(od, assets, backup, *argv):
+    """install을 되돌림: GEAR_DIR/ywm_add의 레이어를 install 때의 백업(backup/manifest.json, ycostume_index.json, yhero2/)으로.
+    --keep=앞이름,...: 그 레이어는 새것 그대로. 되돌린 새 장은 backup/undone/으로 옮김.
+    (2026-12-19 사용자 "격투가 모션 완전 엉망", "동명성왕무기도 이상해짐": 다시 쥐인 것이 원본보다 확실히 나은 것만 남김)"""
+    o = opts(argv)
+    keep = tuple(o["keep"].split(",")) if o.get("keep") else ()
+    idx = json.load(open(os.path.join(od, "worn", "index.json"), encoding="utf-8"))
+    mp, yp = os.path.join(assets, "manifest.json"), os.path.join(assets, "ycostume", "index.json")
+    man, yc = json.load(open(mp, encoding="utf-8")), json.load(open(yp, encoding="utf-8"))
+    oman = json.load(open(os.path.join(backup, "manifest.json"), encoding="utf-8"))
+    oyc = json.load(open(os.path.join(backup, "ycostume_index.json"), encoding="utf-8"))
+    for p, nm in ((mp, "manifest_before_revert.json"), (yp, "ycostume_index_before_revert.json")):
+        shutil.copyfile(p, os.path.join(backup, nm))
+    new_files, n = set(), 0
+    for cls, vs in idx.items():
+        H, OH = man["yhero2"][cls], oman["yhero2"][cls]
+        for var, kinds in vs.items():
+            if var.startswith(keep):
+                continue
+            for kind, meta in kinds.items():
+                new_files.add(meta["file"])
+                if meta.get("hd"):
+                    new_files.add(meta["hd"]["file"])
+                L = H["layers"].setdefault(kind, {})
+                if var in L and L[var].get("file") == meta["file"]:
+                    o_ = OH["layers"].get(kind, {}).get(var)
+                    if o_:
+                        L[var] = o_
+                    else:
+                        del L[var]
+                ycl = yc["layers"].get(cls, {}).get(kind, {})
+                if var in ycl and yc["files"][ycl[var]][0] == meta["file"]:
+                    oi = oyc["layers"].get(cls, {}).get(kind, {}).get(var)
+                    if oi is not None:
+                        ycl[var] = oi
+                    else:
+                        del ycl[var]
+                n += 1
+    for p, d in ((mp, man), (yp, yc)):
+        json.dump(d, open(p + ".tmp", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+        os.replace(p + ".tmp", p)
+    # 옛 장을 제자리로, 이제 아무도 안 쓰는 새 장은 undone으로
+    live = set()
+    for H in man["yhero2"].values():
+        for L in H["layers"].values():
+            for m in L.values():
+                live.add(m.get("file"))
+                if m.get("hd"):
+                    live.add(m["hd"]["file"])
+    for f in yc["files"]:
+        live.add(f[0])
+        if len(f) > 7 and f[7]:
+            live.add(f[7]["file"])
+    back = 0
+    ob = os.path.join(backup, "yhero2")
+    for root, _, fs in os.walk(ob):
+        for fn in fs:
+            rel = os.path.relpath(os.path.join(root, fn), ob)
+            if rel in live and not os.path.exists(os.path.join(assets, "yhero2", rel)):
+                shutil.move(os.path.join(root, fn), os.path.join(assets, "yhero2", rel))
+                back += 1
+    gone = 0
+    for f in new_files - live:
+        p = os.path.join(assets, "yhero2", f)
+        if os.path.isfile(p):
+            dst = os.path.join(backup, "undone", f)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.move(p, dst)
+            gone += 1
+    print("reverted", n, "layers; restored", back, "old sheets; moved", gone, "new sheets to", os.path.join(backup, "undone"))
+
+
 if __name__ == "__main__":
-    if len(sys.argv) < 3 or sys.argv[1] not in ("audit", "fix", "install"):
+    if len(sys.argv) < 3 or sys.argv[1] not in ("audit", "fix", "install", "revert"):
         sys.exit(__doc__)
-    {"audit": audit, "fix": fix, "install": install}[sys.argv[1]](*sys.argv[2:])
+    {"audit": audit, "fix": fix, "install": install, "revert": revert}[sys.argv[1]](*sys.argv[2:])
