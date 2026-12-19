@@ -8321,6 +8321,7 @@ function traitHit(e, dmg = 0) {
   const C = traitOf();
   if (!C) return 1;
   const T = TR(), id = G.cls.id;
+  Cst.land(e); // (술사: 큰 주술이 처음 닿는 순간의 무게)
   if (id === 'warrior') {
     if (G.t - T.at >= C.gap) { T.at = G.t; T.n = Math.min(C.max, T.n + 1); }
     return 1 + T.n * C.per;
@@ -14761,6 +14762,7 @@ function serveCast() {
   G.bigUntil = G.t + CAST_Q.windup + CAST_Q.bigHold;
   G.castNext = G.t + CAST_Q.gap; // (the small ones go on meanwhile, a gap apart)
   strikePose('magic');
+  Cst.charge(s.id, CAST_Q.windup); // (술사: 몸을 젖혀 모으고 발밑에 제 진)
   later(CAST_Q.windup, () => {
     if (G !== run) return;
     G.windup = null;
@@ -15968,6 +15970,7 @@ function castNow(skill, st) {
       if (hfx && heroHurt) addFx(hfx, 0, -26, { follow: true, self: true, scale: (hfx !== fxid && /^y_/.test(hfx) ? 0.65 : 1) * (def.shieldT && (def.promo || 0) >= 7 ? 1.5 : 1) });
       if (hfx && def.shieldT) buffLinger(hfx, def, def.shieldT);
       audio.play('skill_' + skill.id, def.kind, skill.lv);
+      if (!SH) Cst.selfCast(def, skill); // (술사: 원작 기원과 공력증강이 몸을 감싸 보이게)
       note(`${skillName(skill.id, skill.lv)}의 효과를 받습니다.`);
       used = false;
       // Not counted as a blow (used stays false), but the 기원 is still a spell said aloud: the
@@ -16010,6 +16013,7 @@ function castNow(skill, st) {
       // what it strikes, as long as it strikes (it was one flash at the start and seconds of blows unseen)
       if (def.aura) tkLoopAt(fxSquare(uf, (def.auraR || 1) * 2 + 1, 'au'), 0, -24, Math.round(st.duration / 0.5) * 0.5 + 0.2, { follow: true, alpha: settings.calmFx ? 0.4 : 0.6 });
       else { addFx(uf, 0, -26, { follow: true, self: true, flip: uflip, scale: (def.promo || 0) >= 7 ? 1.5 : 1 }); buffLinger(uf, def, st.duration); }
+      if (!SH) Cst.selfCast(def, skill); // (술사: 금강불체 같은 원작 보호 술법이 몸을 감싸 보이게)
       break;
     }
     default: {
@@ -37207,7 +37211,7 @@ const Hunt = initHunt({
 // 술사 셋의 손맛 (caster.js, 2026-12-19): what it needs of the hunt's pieces.
 Cst.initCaster({
   G: () => G, SKILLS, M: () => M, TILE, FX, settings: () => settings, audio: () => audio, quake, later, addFx, fxOn, fxOnBody, fxAt, fxAtSquare, fxSquare, tkLoopAt, tkNear, tdist,
-  nearestEnemies, hurtEnemy, strikePose, say, josa, traitSay, line: (cat, who) => Ln.line(cat, who),
+  nearestEnemies, hurtEnemy, strikePose, say, josa, traitSay, shock, hitStop, line: (cat, who) => Ln.line(cat, who),
 });
 // 레이드 기믹 (raidmech.js, 2026-12-05): the raid bosses' FF-style timelines — what it needs of the hunt's pieces.
 // 보스 무기 (2026-12-19, bossblade.js): 상위 레이드 보스의 칼(오타케마루의 세 명검), 휘두름의 궤적과 잔상
