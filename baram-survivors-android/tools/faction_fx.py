@@ -18,7 +18,8 @@ COLS = 8
 # id: (PVFX 효과, [첫 칸, 끝 칸) 또는 None, 배율, 무엇[, 밝기])
 # 밝기: 사파의 검붉은 그림은 갈색 땅에서 묻혀 보이지 않았다 (실측 캡처): 빛만 그 배로 (알파는 그대로)
 SPECS = {
-    'fz_cheongang': ('holy/holy-sword-fall', None, 2, '하늘에서 떨어져 땅을 가르는 금빛 거검 (정파 천강검)'),
+    'fz_cheongang': ('holy/holy-sword-fall', (3, 14), 2, '금빛 거검이 땅에 박혀 가르는 순간과 균열 (정파 천강검, 떨어지는 칸은 fz_cheongblade)'),
+    'fz_cheongblade': ('holy/holy-sword-fall', (1, 2), 3, '하늘에서 내리꽂히는 금빛 거검 한 자루 (정파 천강검, 크게 떨어뜨려 한눈에)'),
     'fz_jungring': ('holy/sanctuary', (0, 20), 2, '발밑에 펼쳐지는 금빛 정기진 (정파 시전)'),
     'fz_jungnova': ('holy/holy-nova', None, 2, '퍼지는 금빛 기의 고리 (정파 천강검 여파)'),
     'fz_jungaura': ('status/power-up-aura', None, 2, '몸에서 타오르는 금빛 기 (정기 셋이 찬 동안)'),

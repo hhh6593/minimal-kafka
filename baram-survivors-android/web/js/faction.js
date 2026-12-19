@@ -16,7 +16,9 @@
 // 보이는 것 = 맞는 것: 천강검의 균열은 맞는 다섯 칸 네모 너비, 혈폭은 맞는 세 칸 네모 너비.
 
 export const FZ = {
-  fz_cheongang: { w: 184, h: 222, n: 14, ms: 60, cols: 8, add: false },
+  fz_cheongang: { w: 184, h: 210, n: 11, ms: 60, cols: 8, add: false },
+  fz_cheongblade: { w: 75, h: 300, n: 1, ms: 60, cols: 1, add: false },
+  fz_cheongglow: { w: 75, h: 300, n: 1, ms: 60, cols: 1, add: true, src: 'fz_cheongblade' },
   fz_jungring: { w: 220, h: 174, n: 20, ms: 60, cols: 8, add: false },
   fz_jungnova: { w: 208, h: 194, n: 25, ms: 70, cols: 8, add: false },
   fz_jungaura: { w: 102, h: 112, n: 14, ms: 70, cols: 8, add: false },
@@ -39,7 +41,7 @@ let A = null;
 export function facInit(api) {
   A = api;
   const M = api.M;
-  for (const [id, f] of Object.entries(FZ)) if (!M.fx[id]) M.fx[id] = { w: f.w, h: f.h, n: f.n, durs: Array(f.n).fill(f.ms), add: !!f.add, cls: 'fz', k: 1, cols: f.cols };
+  for (const [id, f] of Object.entries(FZ)) if (!M.fx[id]) M.fx[id] = { w: f.w, h: f.h, n: f.n, durs: Array(f.n).fill(f.ms), add: !!f.add, cls: 'fz', k: 1, cols: f.cols, ...(f.src ? { src: f.src } : {}) };
   const au = api.audio;
   if (au && au.files) for (const k of FZ_SND) if (!au.files[k]) au.files[k] = `audio/sfx/${k}.ogg`;
 }
@@ -62,6 +64,7 @@ export function facCast(id, def, st) {
       G.facLookT = G.t + 0.6;
       // 발밑에 금빛 정기진 (몸 둘레 세 칸, 바닥에 깔림)
       A.floorAt('fz_jungring', p, 3, calm ? 0.45 : 0.8);
+      A.pose('jung', A.nearest(6)); // (기를 모아 내지르는 찌르기)
       A.audio().play('ext_fz_jung', 'buff', 1, 1);
     }
     if (G.facJ === FAC.jungMax) {
@@ -79,6 +82,7 @@ export function facCast(id, def, st) {
       G.facLookT = G.t + 0.6;
       // 몸을 감싸는 붉은 마기와 발밑에 깔리는 핏빛 안개
       A.heroLoop('fz_saaura', 1.6, 0.9, calm ? 0.5 : 0.9);
+      A.pose('sa', A.nearest(6)); // (잔상을 끌며 파고듦)
       A.floorAt('fz_crimson', p, 3.4, calm ? 0.4 : 0.75);
       A.audio().play('ext_fz_sa', 'strike', 1, 0.95 + Math.random() * 0.1);
     }
@@ -90,16 +94,20 @@ function cheongang(pool) {
   const G = A.G();
   if (!G || G.dead || G.over) return;
   const e = A.densest(7, FAC.cheongR) || A.nearest(7);
-  const p = G.player, tx = e ? e.tx : p.tx, ty = e ? e.ty : p.ty, w = FAC.cheongR * 2 + 1;
-  A.floatText(tx * A.TILE + A.TILE / 2, ty * A.TILE - 30, '천강검', '#ffd040');
-  const life = A.fallAt('fz_cheongang', tx, ty, w);
+  const p = G.player, tx = e ? e.tx : p.tx, ty = e ? e.ty : p.ty, w = FAC.cheongR * 2 + 1, T = A.TILE;
+  const DROP = 0.2;
+  A.pose('jung', e, 1.4); // (하늘을 가리키듯 크게 내지름)
+  A.floatText(tx * T + T / 2, ty * T - 6 * T, '천강검', '#ffd040');
+  // 하늘에서 거검 한 자루 (여섯 칸 높이, 금빛 빛 한 겹과 잔상): 한눈에 보이게. 맞는 곳은 박힌 자리의 다섯 칸 네모, 균열과 빛 고리가 그 너비
+  A.blade('fz_cheongblade', 'fz_cheongglow', tx, ty, 6, DROP, 1.1);
   A.audio().play('ext_fz_cheongang', 'ult', 1, 1);
-  // 칼이 땅에 박히는 때 (14칸 중 넷째)
-  A.later(Math.min(0.3, life * 0.3), () => {
+  A.later(DROP, () => {
     if (A.G() !== G) return;
+    A.bigMoment(tx * T + T / 2 + 2 * T, ty * T - 2 * T, 0.6); // (숫자는 칼 옆에: 칼을 덮지 않게)
+    A.fallAt('fz_cheongang', tx, ty, w);
     A.squareAt('fz_jungnova', tx, ty, w);
     A.quake('heroBig');
-    A.hitStop(0.06);
+    A.hitStop(0.07);
     const hit = A.around(tx, ty, FAC.cheongR), dmg = pool / Math.max(FAC.cheongMinN, hit.length);
     for (const o of hit) {
       A.proc(() => A.hurt(o, dmg));
@@ -145,6 +153,8 @@ function pok(e) {
   if (p.hp > 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * FAC.pokHeal * A.healK());
   A.later(0.12, () => {
     if (A.G() !== G) return;
+    // (터지는 순간의 숫자는 하나로: 둘레 여러 마리의 작은 숫자가 핏덩이를 덮지 않게. 천강검의 숫자가 떠 있으면 그대로 둠)
+    if (!(G.bigNumT > G.t)) A.bigMoment(tx * A.TILE + A.TILE / 2 + A.TILE * 1.5, ty * A.TILE - A.TILE, 0.15);
     const hit = A.around(tx, ty, FAC.pokR), dmg = pool / Math.max(FAC.pokMinN, hit.length + (hit.includes(e) ? 0 : 1));
     for (const o of hit) {
       if (o === e) continue;

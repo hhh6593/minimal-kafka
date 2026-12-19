@@ -12901,7 +12901,8 @@ function hurtEnemy(e, dmg, push = null) {
   // deep in a streak); a companion's or a 격's blow on a plain one shows nothing; an elite's ordinary blow shows small, at most
   // one number every CLEAR_NUM.gap s for each (what landed meanwhile added in); a 치명타 or a heavy blow large, in short units.
   const heavy0 = dmg >= e.maxHp * 0.35;
-  if (tidyNums()) tidyHit(e, dmg, crit, G.allyHitting || G.procHitting, e.y - e.m.h * e.scale - 8);
+  if (G.bigNumT > G.t && !G.allyHitting) { if (settings.numbers) bigNumber(dmg); } // (큰 한 방의 순간: 숫자 하나로, bigMoment)
+  else if (tidyNums()) tidyHit(e, dmg, crit, G.allyHitting || G.procHitting, e.y - e.m.h * e.scale - 8);
   else if (clearNums() && !crit && !heavy0 && (!e.kind || G.allyHitting || G.procHitting)) {
     if (settings.numbers && !e.kind && !G.allyHitting) sumNumber(dmg);
   } else if ((clearNums() || bossMerge(e)) && !crit && !heavy0 && settings.numbers && G.t - (e.numShownT ?? -9) < (bossMerge(e) ? 0.35 : CLEAR_NUM.gap)) {
@@ -13248,6 +13249,24 @@ function tidyHit(e, dmg, crit, ally, y) {
     color: crit ? '#ff3a2a' : '#d8d8d8' };
   e.tidyTx = t;
   G.texts.push(t);
+}
+/** 큰 한 방의 숫자 (faction.js 천강검): dur 초 동안 영웅의 피해를 (x, y) 의 큰 금빛 숫자 하나로 모으고, 화면의 작은 숫자는 서둘러 지운다.
+ *  (2026-12-19 "피해 숫자가 겹쳐 난잡": 거검이 박히는 순간 다섯 칸 안의 숫자가 한꺼번에 떠 칼을 덮었다) 보이는 숫자 = 실제로 넣은 피해의 합 */
+function bigMoment(x, y, dur) {
+  G.bigNumT = G.t + dur;
+  G.bigText = null;
+  G.bigXY = [x, y];
+  for (const t of G.texts) if (t.num && !t.sum && !t.crit && !t.heal && !t.mana) t.t = Math.max(t.t, 0.8);
+}
+function bigNumber(dmg) {
+  let s = G.bigText;
+  if (!s || !G.texts.includes(s)) {
+    s = G.bigText = { x: G.bigXY[0], y: G.bigXY[1], text: '', t: 0, num: true, sum: true, heavy: true, v: 0, crit: false, color: '#ffd040' };
+    G.texts.push(s);
+  }
+  s.v += dmg;
+  s.text = clearNums() ? shortNum(s.v) : hitNum(s.v);
+  if (s.t > 0.2) s.t = 0.2;
 }
 function sumNumber(dmg) {
   const p = G.player, f = feel();
@@ -15196,6 +15215,30 @@ function facApi() {
     fallAt: (id, tx, ty, w) => { if (!M.fx[id]) return 0; const k = fxIn(id, w, 99, 'fzf'); const [, , , h] = fxMid(k); return fxAt(k, tx * TILE + TILE / 2, ty * TILE + TILE - 8 - h / 2, {}); },
     squareAt: (id, tx, ty, w) => (M.fx[id] ? fxAtTile(fxSquare(id, w, 'fzq'), tx, ty, {}) : 0),
     onBody: (id, e, tiles, flip) => (M.fx[id] ? fxOn(fxTiles(id, tiles, 'fzb'), e, { area: true, flip }) : 0),
+    // 하늘에서 내리꽂히는 칼 한 장 (발끝이 그 칸 바닥에): 높이 hTiles 칸으로 그려 drop 초에 떨어지고, 박힌 채 life 초. 더하기 빛 한 겹과 잔상 둘
+    blade: (id, glow, tx, ty, hTiles, drop, life) => {
+      const d = M.fx[id];
+      if (!d) return;
+      const x = tx * TILE + TILE / 2, y = ty * TILE + TILE - 8, k = (hTiles * TILE) / d.h, fall = TILE * 7;
+      const one = (fid, o) => G.fxs.push({ id: fid, x, y: y - fall, t: 0, life, scale: k, rot: 0, anchor: 'bottom', alpha: 1, must: true, top: true, mv: [0, fall, drop], fadeOut: 0.3, ...o });
+      for (const [lag, a] of [[0.05, 0.3], [0.025, 0.5]]) one(id, { t: -lag, life: drop + lag, alpha: a, fadeOut: 0 }); // (잔상: 늦게 떨어지는 옅은 칼)
+      if (M.fx[glow]) one(glow, { scale: k * 1.18, alpha: 0.55 });
+      one(id, {});
+    },
+    // 진영의 시전 자세: 정파는 몸을 당겼다 단숨에 내지르는 찌르기(무겁게), 사파는 잔상을 끌며 파고드는 돌진
+    pose: (kind, e, k = 1) => {
+      const p = G.player;
+      let dx = e ? e.x - p.x : (p.head ? p.head[0] : 1), dy = e ? e.y - p.y : (p.head ? p.head[1] : 0);
+      const l = Math.hypot(dx, dy) || 1;
+      dx /= l; dy /= l;
+      p.lungeAt = G.t; p.ldx = dx; p.ldy = dy;
+      if (kind === 'jung') { p.thrustAt = G.t; p.lungeK = 1.9 * k; return; }
+      p.thrustAt = undefined; p.lungeK = 2.4 * k;
+      G.ghosts = (G.ghosts || []).filter(g => G.t - g.t < 0.3);
+      for (let i = 0; i < 3; i++) G.ghosts.push({ x: p.x - dx * TILE * 0.4 * (i + 1), y: p.y - dy * TILE * 0.3 * (i + 1), t: G.t - i * 0.03 });
+    },
+    // 큰 한 방의 순간: 그동안 화면의 작은 숫자는 빨리 지우고, 이 dur 초 동안 영웅이 넣는 피해는 그 자리의 큰 숫자 하나로 모은다
+    bigMoment: (x, y, dur) => bigMoment(x, y, dur),
   };
 }
 /** 파생 기술의 그림 배치 (data.js d.lay): 바탕 기술의 연 그림을 그대로 쓰되, 시전 때 놓인 그림 둘까지를 진영의 수법대로 한 번 더 놓는다.
