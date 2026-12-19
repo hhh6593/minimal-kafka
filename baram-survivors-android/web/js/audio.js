@@ -85,6 +85,13 @@ const VARIED = /^(skill_|hit$|crit$|swing$|hurt$|hurt_big$|mate_hurt$|war_hit$)/
 // along a chain (`climb` a beat up to `climbMax`, a chain: beats `chain` s apart).
 const BLOW = { gap: 0.035, all: 0.025, merge: 0.03, late: 0.06, voices: 5, same: 3, len: 0.2, fade: 0.04, pitch: 0.05, vol: 0.12,
   climb: 0.01, climbMax: 0.06, chain: 0.3, gain: 0.42, ref: 0.3, normMin: 0.7, normMax: 1.5 };
+// 같은 소리 겹침 (2026-12-19 사용자 "명부귀혼 천혼대영살 영혼공명 이런 데서 공통으로 쓰는 효과음이 귀가 매우 거슬려"): 위 한도는 기술(출처)마다라,
+// 여러 기술이 한 소리를 나눠 쓰면 그 소리 하나가 1초에 서른 번 넘게 울렸다(차사 넋 기술 여덟이 SFX_Reaper_Redemption_Hit 하나). 다른 게임들처럼
+// 소리 파일 기준으로도 막는다: 같은 파일은 CLIP.gap 초 안에 다시 시작하지 않고(그 박자는 세트의 다른 소리로, 다 막히면 거른다), 1초에 CLIP.perSec
+// 번까지, 1초 안에 거듭 들릴수록 한 번에 CLIP.k 씩 (CLIP.min 까지) 작게. 기술음·일반음(play)은 같은 파일이 FILE_GAP 초 안에 겹쳐 시작하지 않는다
+// (이름이 다른 두 기술이 한 파일을 같은 순간에 울려 두 배로 커지던 것).
+const CLIP = { gap: 0.05, perSec: 16, k: 0.03, min: 0.55 };
+const FILE_GAP = 0.07;
 
 export class Audio {
   constructor(manifest) {
@@ -106,6 +113,9 @@ export class Audio {
     this.map = {};
     // Several takes of one sound (file key -> the takes' keys): one picked each time (set by the game).
     this.variants = {};
+    // 기술음마다의 크기와 길이 (key -> 몫, 초; 설정은 게임이: yeon_sounds.js YEON_MIX): 쿨이 짧아 자주 나는 기술은 작고 짧게.
+    this.keyGain = {};
+    this.keyLen = {};
     this.voices = []; // { end, key, prio, src, g }
     this.recent = {}; // key -> times it was heard lately (REPEAT_WIN)
     this.log = null; // test: [t, key, 'play' | 'drop:<why>', gain, rate, voices, asked at] (note)
@@ -217,18 +227,34 @@ export class Audio {
     if (beat !== undefined && Math.abs(beat - b.beat) < BLOW.merge) return;
     if (beat === undefined && now - b.t < BLOW.merge) return;
     // (its turn: not within `gap` of this source's last tick nor `all` of any; put off at most `late`)
-    const at = Math.max(now, b.t + BLOW.gap, this.blowAt + BLOW.all);
-    if (at - now > BLOW.late) return this.note(key, at - b.t < BLOW.gap + BLOW.late ? 'drop:gap' : 'drop:all');
-    if (beat !== undefined) b.beat = beat;
+    // (set.gap: 몸 둘레를 도는 넋처럼 한 기술이 쉴 새 없이 스치는 것은 그 기술의 틱 사이를 더 띄운다)
+    const sg = set && set.gap || BLOW.gap;
+    const at = Math.max(now, b.t + sg, this.blowAt + BLOW.all);
+    if (at - now > BLOW.late) return this.note(key, at - b.t < sg + BLOW.late ? 'drop:gap' : 'drop:all');
     const takes = this.tickTakes(set);
-    if (!takes.length) { this.blowAt = at; b.t = at; return this.synth(SYNTH.hit); }
+    if (!takes.length) { if (beat !== undefined) b.beat = beat; this.blowAt = at; b.t = at; return this.synth(SYNTH.hit); }
+    // (같은 소리 겹침: 이 차례의 소리가 막 울렸으면 세트의 다음 소리, 다 막혔으면 이 박자는 거른다)
+    const ca = this.clipAt || (this.clipAt = {});
+    let i = 0, pick, r0, rec;
+    for (; i < takes.length; i++) {
+      [pick, r0] = takes[(b.k + i) % takes.length];
+      rec = (ca[pick] || []).filter(t => at - t < 1);
+      if (!rec.length || at - rec[rec.length - 1] >= CLIP.gap) break;
+    }
+    if (i === takes.length) return this.note(key, 'drop:clip');
+    if (rec.length >= CLIP.perSec) return this.note(key, 'drop:clipsec');
+    if (beat !== undefined) b.beat = beat;
+    b.k += i + 1;
+    rec.push(at);
+    ca[pick] = rec;
     b.n = at - b.t < BLOW.chain ? b.n + 1 : 0;
     b.t = at;
     this.blowAt = at;
-    const [pick, r0] = takes[b.k++ % takes.length];
     const rt = r0 * rate * (1 + Math.min(BLOW.climbMax, b.n * BLOW.climb)) * (1 + (Math.random() * 2 - 1) * BLOW.pitch);
-    const g0 = BLOW.gain * (1 + (Math.random() * 2 - 1) * BLOW.vol);
-    const go = x => { const e = this.buffers[pick] || {}; this.tick(x, g0 * (e.trms ? Math.max(BLOW.normMin, Math.min(BLOW.normMax, BLOW.ref / e.trms)) : 1), rt, key, e.on || 0, at, pick); };
+    // (set.gain, set.len: 그 기술의 타격음을 작게, 짧게 — 쿨이 짧아 자주 나오는 기술. yeon_sounds.js YEON_TICKS)
+    const g0 = BLOW.gain * (set && set.gain || 1) * Math.max(CLIP.min, 1 - CLIP.k * (rec.length - 1)) * (1 + (Math.random() * 2 - 1) * BLOW.vol);
+    const len = set && set.len || BLOW.len;
+    const go = x => { const e = this.buffers[pick] || {}; this.tick(x, g0 * (e.trms ? Math.max(BLOW.normMin, Math.min(BLOW.normMax, BLOW.ref / e.trms)) : 1), rt, key, e.on || 0, at, pick, len); };
     const x = this.buffer(pick);
     if (x) go(x);
     else this.want(pick, go, 0.08);
@@ -252,7 +278,7 @@ export class Audio {
 
   /** A blow's tick: `BLOW.len` s of a clip from its onset, faded out; the oldest tick gives way past `BLOW.voices` (or
    *  `BLOW.same` of one clip). */
-  tick(buffer, gain, rate, key, on, at, clip) {
+  tick(buffer, gain, rate, key, on, at, clip, cap = BLOW.len) {
     const now = this.ctx.currentTime;
     at = Math.max(now, at || 0);
     this.voices = this.voices.filter(v => v.end > now);
@@ -266,7 +292,7 @@ export class Audio {
       if (!out) return this.note(key, 'drop:full');
       cut(out);
     }
-    const len = Math.min(BLOW.len, (buffer.duration - on) / rate);
+    const len = Math.min(cap, (buffer.duration - on) / rate);
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
     src.playbackRate.value = rate;
@@ -336,18 +362,23 @@ export class Audio {
         // (one of its takes, where it has several; a little apart in pitch each time)
         const takes = (this.variants[fk] || []).filter(v => this.has(v));
         const pick = takes.length ? takes[Math.floor(Math.random() * takes.length)] : fk;
+        // (같은 파일이 방금 다른 이름으로 울렸다: 겹쳐 두 배로 커지지 않게)
+        const fa = this.fileAt || (this.fileAt = {});
+        if (now - (fa[pick] ?? -9) < FILE_GAP) return this.note(pick, 'drop:file');
+        fa[pick] = now;
         const rt = (+r || 1) * rate * (VARIED.test(key) ? 1 + (Math.random() * 2 - 1) * PITCH : 1);
         // (heard over and over lately: a little softer each time, so one spell does not drown the rest)
         const rec = (this.recent[key] || []).filter(t => now - t < REPEAT_WIN);
         rec.push(now);
         this.recent[key] = rec;
-        const g0 = (GAIN[key] ?? 1) * Math.max(REPEAT_MIN, 1 - REPEAT_K * (rec.length - 1)), prio = prioOf(key, kind);
+        const g0 = (GAIN[key] ?? 1) * (this.keyGain[key] ?? 1) * Math.max(REPEAT_MIN, 1 - REPEAT_K * (rec.length - 1)), prio = prioOf(key, kind);
+        const cut = this.keyLen[key] || SKILL_LEN;
         const go = x => {
           const e = this.buffers[pick];
           // (each spell's clip towards one loudness: a roaring one softer, a faint one up)
           const norm = skill && e && e.rms ? Math.max(NORM_MIN, Math.min(NORM_MAX, LOUD / e.rms)) * (e.bk || 1) : 1;
-          (this.lastLen || (this.lastLen = {}))[key] = Math.min(x.duration, skill && prio < 3 ? SKILL_LEN + SKILL_FADE : 99);
-          this.start(x, g0 * norm, rt, pick, prio, skill && prio < 3 && kind !== 'ult' ? SKILL_LEN : 0);
+          (this.lastLen || (this.lastLen = {}))[key] = Math.min(x.duration, skill && prio < 3 ? cut + SKILL_FADE : 99);
+          this.start(x, g0 * norm, rt, pick, prio, skill && prio < 3 && kind !== 'ult' ? cut : 0);
         };
         const b = this.buffer(pick);
         if (b) go(b);

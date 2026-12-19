@@ -8,7 +8,7 @@ import {
 } from './data.js';
 import { Audio } from './audio.js';
 import { GYEOK, STATUS, gyeokText, gyeokFor, dragonGyeok, baekGyeok, BAEK_STAR, bulmyeolGyeok, DRAGON_CORE, SINSU, SOURCE_GYEOK, ABYSS_TINT as GY_ABYSS_TINT, GYEOK_SIZE, GYEOK_SIZE_MAX, GYEOK_CD_K, PLAIN_GYEOK_K, gyeokEl } from './gyeok.js';
-import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS, YEON_TICKS } from './yeon_sounds.js';
+import { YEON_SOUNDS, YEON_BGM, YEON_STAGE_BGM, YEON_RAID_BGM, YEON_VARIANTS, YEON_TICKS, YEON_MIX } from './yeon_sounds.js';
 import { initWar, aiName, aiNameR, AI_TIER_INFO } from './war.js';
 import { AI_SPREAD, aiCeil, spreadCp, spreadU } from './aispread.js'; // AI 전투력 분포의 한 곳 (마을 사람, 무한장 명단)
 import { mrFixCp, mrDuelCp, MR, MR_STYLES, mulberry, mrNew, mrAdvance, mrRanks, mrRankMap, mrOnline, mrGet, mrResult, mrNews, mrWeekKeys } from './muhanrank.js'; // 무한장 명예 순위: the roster
@@ -872,6 +872,7 @@ async function boot() {
   await Promise.all(['12px G11', 'bold 12px G11', '10px G9', '8px G7'].map(f => document.fonts.load(f).catch(() => {})));
   audio = new Audio(M.audio);
   audio.variants = YEON_VARIANTS; // (several takes of one sound: one picked each time)
+  audio.keyGain = YEON_MIX.gain; audio.keyLen = YEON_MIX.len; // (자주 나는 기술음은 작고 짧게)
   facInit(facApi()); // 정사 진영 무공 (faction.js): 그 그림과 소리를 적고, 쓸 도구를 넘긴다
   window.__audio = () => audio; // test: the mix (audio.log)
   applySounds();

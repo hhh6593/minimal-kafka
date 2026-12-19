@@ -100,7 +100,7 @@ export const YEON_SOUNDS = {
  "skill_dk_wisp2": "SFX_Dokkaebi_5th_Jwibulnori_Cast",
  "skill_dk_maryu": "SFX_Dokkaebi_Strength",
  "skill_dk_wisp3": "SFX_Dokkaebi_2nd_WispExplosion",
- "skill_rp_convert": "SFX_Reaper_SoulShot",
+ "skill_rp_convert": "SFX_Reaper_SoulShot@1.22", // (영살과 같은 순간에 겹치지 않게 높게; 작고 짧게는 YEON_MIX)
  "skill_rp_nether": "SFX_Reaper_Redemption",
  "skill_rp_resonate": "SFX_Reaper_Resonate",
  "skill_rp_guard": "SFX_Reaper_Barrier",
@@ -755,5 +755,34 @@ export const YEON_TICKS = {
  }
 };
 for (const id of ["dk_wisp1", "dk_wisp2", "dk_wisp3", "dk_wispexp", "dk_firebat", "dk_gwihwa"]) YEON_TICKS.skill[id] = YEON_TICKS.skill.dk_wisp;
-// 차사의 넋 기술 (영살·대영살·족쇄·영기방출 따위): 칼 소리가 아니라 연의 혼 타격음
-for (const id of ["rp_shot", "rp_convert", "rp_resonate", "rp_arrow", "rp_chain", "rp_burst", "rp_myeongbu", "rp_hwangcheon", "rp_wraith", "rp_bomb", "rp_gate", "rp_shot_jung", "rp_arrow_jung", "rp_burst_jung"]) YEON_TICKS.skill[id] = ["SFX_Reaper_Redemption_Hit", "SFX_Reaper_Redemption_Hit@1.12"];
+// 차사의 넋 기술: 칼 소리가 아니라 혼의 타격음. (2026-12-19 사용자 "명부귀혼 천혼대영살 영혼공명 이런 데서 공통으로 쓰는 효과음이 귀가 매우
+// 거슬려": 넋 기술 열넷이 모두 SFX_Reaper_Redemption_Hit 한 소리를 나눠 써, 자동 시전 30초에 그 소리만 761번, 1초에 34번까지 울렸다.)
+// 기술 성격마다 제 소리로 가른다. gain, len: 그 기술 타격음의 크기와 길이(audio.js blow; 쿨이 짧아 자주 나오는 기술은 작고 짧게).
+const rpT = (takes, gain, len, gap) => Object.assign(takes, gain ? { gain } : {}, len ? { len } : {}, gap ? { gap } : {});
+Object.assign(YEON_TICKS.skill, {
+  // 영살·정혼살·영기변환 (재사용 1.8초): 넋 화살이 꽂히는 짧고 날카로운 찌름, 작게
+  rp_shot: rpT(["ext_l_stab1@1.18", "ext_rp_cut2@1.3", "ext_l_stab1@1.3"], 0.62, 0.12),
+  rp_convert: rpT(["ext_rp_cut2@1.42", "ext_l_stab1@1.08"], 0.55, 0.11),
+  // 대영살·천혼대영살: 큰 넋 화살이 터지는 소리 (연의 영검 타격음, 다른 데선 격 '혼'만 쓰는 것)
+  rp_arrow: rpT(["SFX_Reaper_3rd_SoulBuff_Hit", "SFX_Reaper_3rd_SoulBuff_Hit@1.1"], 0.85),
+  // 영혼족쇄: 연의 넋 거두는 타격음은 여기와 명부(p9)에만 남긴다
+  rp_chain: ["SFX_Reaper_Redemption_Hit", "SFX_Reaper_Redemption_Hit@1.12"],
+  // 영기방출·천혼방출: 영기가 둔하게 터지는 낮은 울림
+  rp_burst: rpT(["SFX_Reaper_Barrier@0.86", "SFX_Reaper_Barrier@0.95"], 0.8),
+  // 영혼공명: 도는 넋이 스치는 맑은 '칭', 작고 짧게 (납도의 ext_rp_iai 보다 높게). 넋 셋이 6초 내내 스쳐 틱이 가장 잦던 기술이라
+  // 틱 사이를 0.3초 띄운다 (30초에 70번 넘던 것)
+  rp_resonate: rpT(["ext_rp_iai@1.32", "ext_rp_iai@1.45"], 0.5, 0.14, 0.3),
+  // 명부귀화: 해골 혼령이 내려찍는 무거운 한 방
+  rp_myeongbu: rpT(["SFX_Reaper_4th_HellGate@1.05", "SFX_Reaper_4th_HellGate@0.95"], 0.9),
+  // 황천화(연꽃 불), 원혼소환(넋이 쏘는 화살), 폭화분격(업화의 불씨), 저승문
+  rp_hwangcheon: ["SFX_Reaper_Spiral@1.12", "SFX_Reaper_Spiral@1.22"],
+  rp_wraith: rpT(["SFX_Reaper_3rd_SoulBuff_Hit@1.3", "ext_l_stab1@1.2"], 0.6, 0.13),
+  rp_bomb: ["SFX_Common_Explosion_1@1.1", "SFX_Common_Explosion_2@1.15"],
+  rp_gate: rpT(["SFX_Reaper_Barrier@0.8", "SFX_Reaper_4th_HellGate@0.9"], 0.9),
+});
+for (const [id, base] of [["rp_shot_jung", "rp_shot"], ["rp_arrow_jung", "rp_arrow"], ["rp_burst_jung", "rp_burst"]]) YEON_TICKS.skill[id] = YEON_TICKS.skill[base];
+// 기술음 크기·길이 (audio.js keyGain, keyLen): 쿨이 2초 안쪽인 차사 넋 기술은 시전음도 작고 짧게 (1.9~2.9초짜리가 1.8초마다 다시 울렸다)
+export const YEON_MIX = {
+  gain: { skill_rp_shot: 0.6, skill_rp_shot_jung: 0.6, skill_rp_convert: 0.45, skill_rp_chain: 0.6, skill_p9_reaper: 0.7 },
+  len: { skill_rp_shot: 0.6, skill_rp_shot_jung: 0.6, skill_rp_convert: 0.5, skill_rp_chain: 0.7, skill_p9_reaper: 0.5 },
+};
