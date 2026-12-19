@@ -4246,7 +4246,7 @@ function sound(W, b, name, kind) {
 /** A spell's name over the caster, in 연's boxed callout; a few at a time on the screen. */
 function shout(W, b, text) {
   const G = A.G();
-  if (!onScreen(b) || G.t - (b.said || -9) < 2.5 || G.t < W.shoutT) return;
+  if (!onScreen(b) || G.t - (b.said || -9) < 2.5 || G.t < W.shoutT || G.sigFocus) return; // (시그니처 시전 중: 기술 이름 상자 쉼)
   b.said = G.t;
   W.shoutT = G.t + (W.raid ? 0.7 : 0.25); // (레이드 가독성 2026-12-19: 공대 35명의 기술 이름 상자가 보스 둘레를 덮었다 — 레이드는 0.7초에 하나)
   A.floatText(b.x, b.y - (b.cmdr ? 110 : 62), text.endsWith('!') ? text : text + '!', '#fff', true);
@@ -4287,7 +4287,7 @@ function talk(W, b, lines, ctx) {
  */
 function speak(W, b, text, o) {
   const t = A.G().t;
-  if (!(o.live && b.dead)) b.bubble = { text: bubbleText(text), t };
+  if (!(o.live && b.dead) && !A.G().sigFocus) b.bubble = { text: bubbleText(text), t }; // (시그니처 시전 중엔 말풍선 없이 대화창에만)
   if (!o.say) return false;
   A.say(`${o.tag || ''}${b.name}: ${text}`, 'party');
   if (o.chatT) W.chatT = t;
@@ -11418,6 +11418,7 @@ function taskStart(W, T, kind) {
 }
 function taskTick(W, T, dt) {
   const G = A.G(), c = T.cur, boss = W.boss, h = W.hero, p = G.player, up = !G.dead;
+  if (G.sigFocus) { c.until += dt; return; } // (보스 시그니처 시전 중: 역할 임무는 멈춰 기다린다, 띠도 숨김)
   const left = c.until - G.t;
   const k = c.kind;
   if (k === 'hold') {
@@ -11577,8 +11578,8 @@ function taskEnd(W, T, ok) {
     T.ok++;
     // (Its own share, past the cap on the hero's objectives: the task is the player's.)
     W.hero.stats.obj += c.def.obj * (afk() ? AFK_K : 1);
-    A.banner(`임무 성공: ${c.def.name}`);
-    A.floatText(p.x, p.y - 96, '임무 성공!', '#ffd040', true);
+    if (G.sigFocus) A.say(`임무 성공: ${c.def.name}`); // (시그니처 시전 중: 띠와 머리 위 글자 대신 대화창 한 줄)
+    else { A.banner(`임무 성공: ${c.def.name}`); A.floatText(p.x, p.y - 96, '임무 성공!', '#ffd040', true); }
     const h = heroCallW(W);
     if (T.ok >= 2 && Math.random() < 0.45) call(W, 'taskOk', 12, [`${h}님 나이스`, `${h}님 굿굿`, `역시 ${h}님`, `${h}님 잘하시네`]);
     else if (Math.random() < 0.5) call(W, 'taskOk', 12, '@raid.taskOk');
@@ -11623,7 +11624,7 @@ function drawTaskMarks(G, W, ctx) {
 /** The task at the top of the screen: role, name, seconds, how, its progress; an arrow to its mark. */
 function drawTaskHud(G, W, ctx, cw, ch, u) {
   const T = W.tasks, c = T && T.cur;
-  if (!c || G.heraldBig > G.t) return; // (큰 알림이 뜬 동안은 쉰다: 단계 전환 글씨와 겹치지 않게)
+  if (!c || G.heraldBig > G.t || G.sigFocus) return; // (큰 알림이 뜬 동안은 쉰다: 단계 전환 글씨와 겹치지 않게)
   const left = Math.max(0, Math.ceil(c.until - G.t));
   const prog = { hold: `${Math.min(2.5, c.prog).toFixed(1)}/2.5초`, berserk: `${Math.min(2, c.prog).toFixed(1)}/2초`, focus: `${Math.round(c.prog * 100)}%/80%`, cleanse: `${c.prog}/${c.need}`, totem: `${c.prog}/${c.need}`,
     shield: `${Math.round(c.prog * 100)}%`, guard: `${c.prog}/${c.need}명`, soak: `${c.prog}/${c.need}${c.heroIn ? '' : ' (나 밖)'}`, spread: `곁에 ${c.prog}명` }[c.kind];

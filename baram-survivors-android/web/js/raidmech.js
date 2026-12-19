@@ -1689,15 +1689,15 @@ MAKERS.shrink = (def, b, s) => {
 const SIG_AT = [0.7, 0.35], SIG_FLOOR = 0.05, SIG_GROGGY = 6;
 // 시전 막대 꼬리표 [말, telegraph.js TG_KIND]: 파훼 방식마다 (탑은 탑 표식, 부술 것과 막대는 파훼 대상, 순서는 숫자 패, 숨 쉴 곳은 안전 지대)
 const SIG_CAP = { towers: ['봉인 탑 밟기', 'tower'], gauge: ['막대 깨기', 'break'], objs: ['파훼 대상 부수기', 'break'], order: ['순서대로 밟기', 'order'], bubble: ['방울 안으로', 'safe'], sanct: ['성역 안으로', 'safe'] };
-const SG = (name, brk, o) => ({ t: 'sig', name, brk, cast: 10, win: 'groggy', fail: 'wipe', cap: SIG_CAP[brk][0], capKind: SIG_CAP[brk][1], ...o });
+const SG = (name, brk, o) => ({ t: 'sig', name, brk, cast: 10, win: 'groggy', fail: 'wipe', capKind: SIG_CAP[brk][1], ...o, cap: o.cap || o.tip || SIG_CAP[brk][0] });
 export const SIGNATURE = {
   raid_abyss: SG('피의 대제사', 'towers', { n: 4, need: 2, fail: 'hp1', failName: '제물의 피', tip: '봉인 넷에 둘씩 서라', line: '네 봉인에 피를 바쳐라. 비어 있으면 너희 피를 받겠다!' }),
-  raid_suhwa: SG('만월 각성', 'gauge', { cc: true, label: '무력화', failName: '만월 사냥', tip: '막대를 깎아 쓰러뜨려라', line: '달이 찼다. 나를 꺾지 못하면 모두 찢긴다!' }),
+  raid_suhwa: SG('만월 각성', 'gauge', { cc: true, hpK: 2.3, ccChip: 0.04, label: '무력화', failName: '만월 사냥', tip: '막대를 깎아 쓰러뜨려라', line: '달이 찼다. 나를 꺾지 못하면 모두 찢긴다!' }),
   raid_otake: SG('삼명검 합일', 'objs', { cast: 11, objs: ['대통련', '소통련', '켄묘렌'], units: ['y550226', 'y550225', 'y550227'], hpK: 0.85, failName: '삼명검 일섬', tip: '세 명검을 부숴라', line: '대통련, 소통련, 켄묘렌! 세 칼이 하나 되면 모두 벤다!' }),
-  raid_gumiho: SG('구미호 봉인진', 'order', { n: 4, fail: 'hp1', failName: '천 년 홀림', tip: '숫자 순서대로 밟아라', line: '봉인을 맺던 순서대로 밟아 보아라. 틀리면 홀린다!' }),
-  raid_cheongrin: SG('심해 압궤', 'bubble', { cast: 9, win: 'survive', failName: '심해 압궤', tip: '공기 방울 안으로', line: '바다가 너희를 짓누른다. 숨 쉴 곳은 하나뿐이다!' }),
-  raid_choou: SG('만개', 'objs', { objs: ['꽃심'], near: true, unit: 'y550204', fail: 'hp1', failName: '만개의 독', tip: '꽃심을 부숴라', line: '꽃심이 피면 모두 거름이 된다!' }),
-  raid_svarga: SG('인드라의 심판', 'sanct', { n: 3, cast: 9, win: 'survive', failName: '인드라의 벼락', tip: '별빛 성역 안으로', line: '별빛 성역 밖은 모두 벼락이다!' }),
+  raid_gumiho: SG('구미호 봉인진', 'order', { n: 4, hard: 0.3, rereadP: 0.3, fail: 'hp1', failName: '천 년 홀림', tip: '숫자 순서대로 밟아라', line: '봉인을 맺던 순서대로 밟아 보아라. 틀리면 홀린다!' }),
+  raid_cheongrin: SG('심해 압궤', 'bubble', { cast: 10, win: 'survive', failName: '심해 압궤', tip: '공기 방울 안으로', line: '바다가 너희를 짓누른다. 숨 쉴 곳은 하나뿐이다!' }),
+  raid_choou: SG('만개', 'objs', { hpK: 1.6, objs: ['꽃심'], near: true, unit: 'y550204', fail: 'hp1', failName: '만개의 독', tip: '꽃심을 부숴라', line: '꽃심이 피면 모두 거름이 된다!' }),
+  raid_svarga: SG('인드라의 심판', 'sanct', { n: 3, hard: 0.07, cast: 9, win: 'survive', failName: '인드라의 벼락', tip: '별빛 성역 안으로', line: '별빛 성역 밖은 모두 벼락이다!' }),
   raid_vasuki: SG('할라할라 결계', 'gauge', { cast: 11, label: '결계', hpK: 0.9, fail: 'hp1', failName: '할라할라 범람', tip: '결계를 깨라', line: '결계를 깨지 못하면 독이 너희 숨을 빼앗는다!' }),
 };
 // 막대·부술 것의 크기: 시전 시간 × (영웅의 최근 딜 × hero + 공대원 딜 × ai). 막대는 공대원 손을 넷에 하나만 받고(war.js raidGuarded), 부술 것은 그대로
@@ -1707,6 +1707,7 @@ function sigTick(s, b, t) {
   const g = G(), def = !g.towerSt && !b.wb && SIGNATURE[g.stage.id];
   if (!def) return false;
   s.sigI = s.sigI || 0;
+  g.sigFocus = !!s.sigOn; // (시그니처 시전 중: 말풍선, 임무 알림, 작은 피해 숫자를 줄인다 — game.js floatText, war.js speak/taskEnd)
   if (b.swordsBroken && !(b.groggyT > t) && !s.sigOn) b.swordsBroken = null; // (부서진 명검은 그로기 동안만 비고, 다시 쥔다: bossblade.js가 읽음)
   if (!s.sigDue && !s.sigOn && s.sigI < SIG_AT.length && b.hp <= SIG_AT[s.sigI] * b.maxHp) { s.sigDue = SIG_AT[s.sigI]; s.sigI++; s.sigDueT = t; }
   // (자리가 안 나거나 오래 막히면 이번 것은 건너뛴다: 보스 피를 붙잡아 둔 채 끝없이 기다리지 않게)
@@ -1726,7 +1727,8 @@ MAKERS.sig = (def, b, s) => {
   if (!m) return null;
   base(m);
   m.kind = 'sig'; m.sig = def; m.reread = true; m.busyTo = m.at;
-  if (m.hard === undefined) m.hard = 0.06;
+  if (def.hard !== undefined) m.hard = def.hard; else if (m.hard === undefined) m.hard = 0.06;
+  m.rereadP = def.rereadP ?? 0.45;
   return m;
 };
 /** 파훼의 끝: 성공이면 그로기 또는 생존, 실패면 즉사 또는 체력 1. safe: 실패해도 사는 이들 (숨 쉴 곳 안). */
@@ -1796,17 +1798,18 @@ function sigGroggy(s, b) {
   if (A.heroIdle && A.heroIdle() > 2.5 && A.ult) A.ult();
 }
 /** 둘레에 흩어진 빈 칸 n개 (보스에서 r0~r1, 서로 gap 넘게). */
-function sigSpots(b, n, r0, r1, gap) {
+function sigSpots(b, n, r0, r1, gap, hr = 2) {
   const out = [], foot = b.foot || 0, reach = walkable(b.tx, b.ty, Math.ceil(r1 + foot + 3));
-  for (let i = 0; i < 200 && out.length < n; i++) {
+  // (걸어서 먼 칸은 빼고: 허공을 빙 돌아야 닿는 자리엔 시전 안에 못 간다. 남는 장판 곁은 먼저 피하되, 자리가 모자라면 그래도 세운다)
+  for (const avoidHaz of [true, false]) for (let i = 0; i < 200 && out.length < n; i++) {
     const a = (out.length / n) * Math.PI * 2 + rnd(-0.5, 0.5), rr = rnd(r0 + foot, r1 + foot), x = Math.round(b.tx + Math.cos(a) * rr), y = Math.round(b.ty + Math.sin(a) * rr);
-    const pd = reach.get(dk(x, y)); // (걸어서 먼 칸은 빼고: 허공을 빙 돌아야 닿는 자리엔 시전 안에 못 간다)
-    if (pd !== undefined && pd <= hypot(x - b.tx, y - b.ty) * 1.5 + 2 && !hazNear(x, y) && !out.some(q => hypot(q.x - x, q.y - y) < gap)) out.push({ x, y });
+    const pd = reach.get(dk(x, y));
+    if (pd !== undefined && pd <= hypot(x - b.tx, y - b.ty) * 1.5 + 2 && !(avoidHaz && hazNear(x, y, hr)) && !out.some(q => hypot(q.x - x, q.y - y) < gap)) out.push({ x, y });
   }
   return out;
 }
 /** 남는 장판(웅덩이, 허공 가장자리)이 2칸 안에 있나: 그 위에 탑, 방울을 세우면 공대원이 장판을 피해 밖에 선다. */
-function hazNear(x, y) { const h = S() && S().haz; if (!h || !h.size) return false; for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) if (h.has(dk(x + dx, y + dy))) return true; return false; }
+function hazNear(x, y, R = 2) { const h = S() && S().haz; if (!h || !h.size) return false; for (let dx = -R; dx <= R; dx++) for (let dy = -R; dy <= R; dy++) if (h.has(dk(x + dx, y + dy))) return true; return false; }
 /** 보스 발치에서 걸어 닿는 칸 (R칸 안): 피의 제단처럼 허공으로 갈린 땅에서 닿지 못할 섬에 탑을 세우지 않게. */
 function walkable(x0, y0, R) {
   const seen = new Map([[dk(x0, y0), 0]]), q = [[x0, y0]];
@@ -1882,9 +1885,7 @@ SIG_BRK.objs = (def, b, s) => {
   };
   m.draw = ctx => { if (TOP) { ctx.save(); for (const e of list) if (e.hp > 0) tgMark(ctx, 'break', e.x, e.y - 4, TILE * 1.4, 1 - e.hp / e.maxHp, { strong: true }); ctx.restore(); } };
   m.over = ctx => {
-    const left = Math.max(0, at - G().t);
-    for (const e of list) if (e.hp > 0) { iconOver(ctx, e, '#ff6040', 'add'); A.text(ctx, `${e.name} ${Math.ceil(e.hp / e.maxHp * 100)}%`, e.x, e.y + 24, '#ffd0a0', 1.1); }
-    A.text(ctx, `${def.tip} ${left.toFixed(1)}초`, b.x, b.y + 40, '#ffe08a', 1.2);
+    for (const e of list) if (e.hp > 0) { iconOver(ctx, e, '#ff6040', 'add'); A.text(ctx, e.name, e.x, e.y + 24, '#ffd0a0', 1.1); }
   };
   m.focus = () => live();
   return m;
@@ -1901,6 +1902,7 @@ SIG_BRK.towers = (def, b, s) => {
     let miss = 0;
     for (const q of towers) { q.got = bodies().filter(o => m.inT(o, q)).length; if (q.got < q.need) miss++; if (A.fxOk(s.theme.tower)) A.addFx(s.theme.tower, q.x * TILE + TILE / 2, q.y * TILE + TILE - 4, { scale: 1.2, anchor: 'bottom', must: true, mech: true }); }
     const al = crowd().filter(o => !o.hero && alive(o)), far = al.filter(o => b2(o, b) > 16).length, asg = towers.map(q => al.filter(o => o.sigTower === q).length).join('/');
+    if (miss && window.__sigDiag) { const w = towers.reduce((a, z) => (z.got < a.got ? z : a)); s.stat.diag = (s.stat.diag || []).concat([{ t: +G().t.toFixed(1), tw: [w.x, w.y], b: [b.tx, b.ty], foot: b.foot, rs: al.filter(o => o.sigTower === w).map(o => { const r = m.read && m.read.get(o); return [o.tx, o.ty, r ? +r.ok : -1, o.taskGo ? o.taskGo.at.join(',') : '-', o.sigSpot ? o.sigSpot.join(',') : '-', o.role, o.stun > 0 ? 'stun' : '', o.target === b ? 'tB' : '', o.sigSpot ? viaPath(s, o, o.sigSpot).join(',') : '', o.dest ? o.dest.join(',') : '-', o.blocked || 0]; }) }]); }
     sigEnd(s, b, m, !miss, null, `${towers.map(q => q.got).join('/')} 산 ${al.length} 멀리 ${far} 배정 ${asg}`);
   };
   m.assign = rs => {
@@ -1948,7 +1950,7 @@ SIG_BRK.gauge = (def, b, s) => {
     const t = G().t;
     if (def.cc) {
       // 무력화: 영웅의 기절, 마비가 막대의 열에 하나를 깎고, 보스 곁 공대원의 제어가 1초마다 조금씩
-      if ((b.stun || 0) > m.prevSt + 0.05) { sh.hp -= sh.max * SIGK.ccChip; A.floatText(b.x, b.y - 120, '무력화!', '#ffe14a', false); }
+      if ((b.stun || 0) > m.prevSt + 0.05) { sh.hp -= sh.max * (def.ccChip ?? SIGK.ccChip); A.floatText(b.x, b.y - 120, '무력화!', '#ffe14a', false); }
       m.prevSt = b.stun || 0;
     }
     {
@@ -1961,7 +1963,7 @@ SIG_BRK.gauge = (def, b, s) => {
   m.heroGoal = p => (hypot(p.tx - b.tx, p.ty - b.ty) > (b.foot || 0) + 3 ? [b.tx, b.ty] : null);
   m.cost = (x, y, body) => (isHero(body) && hypot(x - b.tx, y - b.ty) <= (b.foot || 0) + 1.6 ? -2 : 0);
   m.draw = ctx => { if (TOP) { ctx.save(); tgMark(ctx, 'break', b.x, b.y - 4, ((b.foot || 0) + 1.6) * TILE + TILE / 2, 1 - Math.max(0, sh.hp) / sh.max, { col: def.cc ? undefined : COL_SHIELD }); ctx.restore(); } };
-  m.over = ctx => { if (b.hp > 0) tgHead(ctx, 'break', b.x, headY(b) - 6, { col: def.cc ? undefined : COL_SHIELD }); A.text(ctx, `${def.tip} ${Math.max(0, at - G().t).toFixed(1)}초`, b.x, b.y + 40, '#ffe08a', 1.2); };
+  m.over = ctx => { if (b.hp > 0) tgHead(ctx, 'break', b.x, headY(b) - 6, { col: def.cc ? undefined : COL_SHIELD }); };
   return m;
 };
 // 순서 밟기 (구미호): 숫자는 SHOW초 보이고 사라진다. 깨어나는 순간 그 표식 위에 누가 있어야, 아직 차례가 아닌 표식 위는 홀린다
@@ -2017,7 +2019,7 @@ SIG_BRK.order = (def, b, s) => {
       if (q.done) { A.text(ctx, q.got ? '봉인' : '비었다', x, y - 24, q.got ? '#ffe08a' : '#ff7050'); continue; }
       tgHead(ctx, 'order', x, y - 30, { n: now < m.showTo ? q.i + 1 : '?', scale: now < m.showTo ? 1.2 : 1, alpha: now < m.showTo ? 1 : 0.85 }); // (B의 숫자 패)
     }
-    A.text(ctx, now < m.showTo ? `순서를 외워라 ${Math.max(0, m.showTo - now).toFixed(1)}초` : `${def.tip}`, b.x, b.y + 40, '#ffe08a', 1.2);
+    if (now < m.showTo) A.text(ctx, `순서를 외워라 ${Math.max(0, m.showTo - now).toFixed(1)}초`, b.x, b.y + 40, '#ffe08a', 1.2); // (외우는 동안만: 그 뒤 할 일은 꼬리표 한 줄)
   };
   return m;
 };
@@ -2047,12 +2049,11 @@ function breathe(def, b, s, spots, r) {
   m.dark = () => clamp(prog(m), 0, 1);
   m.over = ctx => {
     for (const q of spots) { let c = 0; for (const o of bodiesFrame()) if (near(o, q.x, q.y, r)) c++; tgHead(ctx, 'safe', q.x * TILE + TILE / 2, q.y * TILE + TILE / 2 - 36); A.text(ctx, `${c}명`, q.x * TILE + TILE / 2, q.y * TILE + TILE / 2 + 30, '#ffe08a'); }
-    A.text(ctx, `${def.tip} ${Math.max(0, at - G().t).toFixed(1)}초`, b.x, b.y + 40, '#ffe08a', 1.2);
   };
   return m;
 }
-SIG_BRK.bubble = (def, b, s) => { const sp = sigSpots(b, 1, 4, 6, 0); return sp.length ? breathe(def, b, s, sp, 3) : null; };
-SIG_BRK.sanct = (def, b, s) => { const sp = sigSpots(b, def.n || 3, 4, 7, 5.5); return sp.length >= 2 ? breathe(def, b, s, sp, 2) : null; };
+SIG_BRK.bubble = (def, b, s) => { const sp = sigSpots(b, 1, 4, 6, 0, 4); return sp.length ? breathe(def, b, s, sp, 3) : null; };
+SIG_BRK.sanct = (def, b, s) => { const sp = sigSpots(b, def.n || 3, 4, 7, 5.5, 3); return sp.length >= 2 ? breathe(def, b, s, sp, 2) : null; };
 
 /** 자동 영웅의 발 (game.js input: 플레이어가 1.2초 넘게 손을 놓으면): 기믹이 있는 동안 풀이(bestTile)가 고른 칸 쪽으로 한 걸음. */
 let hsAt = -9, hsTo = null, hsG = null;
@@ -2174,7 +2175,7 @@ function raidersFollow(s, t) {
       if (m.assign) m.assign(raiders.filter(o => m.read.get(o).ok && o.role !== 'tank'));
     } else if (m.reread) {
       // (시그니처: 못 읽은 이도 2초마다 다시 본다 — 외침을 듣고 늦게라도 온다)
-      for (const [o, r] of m.read) if (!r.ok && t >= r.at + 2) { r.at = t + 0.3; r.ok = Math.random() < 0.45; }
+      for (const [o, r] of m.read) if (!r.ok && t >= r.at + 2) { r.at = t + 0.3; r.ok = Math.random() < (m.rereadP ?? 0.45); }
     }
   }
   let bt = null;
@@ -2225,14 +2226,20 @@ function viaPath(s, o, to) {
   }
   let x = o.tx, y = o.ty, d = f.get(dk(x, y));
   if (d == null) return aroundBoss(o, to, b);
-  if (d <= 3) return to;
-  for (let n = 0; n < 3 && d > 0; n++) {
-    let bx = x, by = y;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const v = f.get(dk(x + dx, y + dy)); if (v != null && v < d) { d = v; bx = x + dx; by = y + dy; } }
+  if (d <= 2) return to;
+  // (디딤돌: 길을 따라 최대 8칸, 지금 칸과 그 칸 사이 네모가 모두 빈 칸인 가장 먼 곳. 레이드 걸음은 곧장(가로세로) 가므로
+  //  네모 안이 비어 있으면 어떤 순서로 디뎌도 닿는다. 꺾이는 길에선 꺾이는 칸까지, 곧은 길은 멀리 한 번에)
+  const x0 = x, y0 = y, box = (ax, ay) => { for (let i = Math.min(x0, ax); i <= Math.max(x0, ax); i++) for (let j = Math.min(y0, ay); j <= Math.max(y0, ay); j++) if (!openT(i, j) || (bf > 0 && hypot(i - b.tx, j - b.ty) < bf)) return false; return true; }, bf = b && b.hp > 0 ? (b.foot || 0) + 0.6 : -1;
+  let wx = x, wy = y, wd = d;
+  for (let n = 0; n < 8 && d > 0; n++) {
+    let bx = x, by = y, bd = d;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const v = f.get(dk(x + dx, y + dy)); if (v != null && v < bd) { bd = v; bx = x + dx; by = y + dy; } }
     if (bx === x && by === y) break;
-    x = bx; y = by;
+    x = bx; y = by; d = bd;
+    if (box(x, y)) { wx = x; wy = y; wd = d; } else { if (wx === x0 && wy === y0) { wx = x; wy = y; wd = d; } break; } // (첫 걸음부터 막히면 그 한 칸)
   }
-  return d <= 3 ? to : [x, y];
+  x = wx; y = wy; d = wd;
+  return d <= 0 ? to : [x, y];
 }
 /** 보스 몸을 가로지르는 길이면 보스 옆을 돌아가는 칸 (레이드의 걸음은 곧장 가다 막히면 멈춘다: war.js walk). */
 function aroundBoss(o, to, b) {
