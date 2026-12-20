@@ -1,0 +1,42 @@
+{
+ "id": "cheong_baekdu",
+ "mode": "cheong",
+ "map": "kow_baekdusan_pk_00_main_00_01",
+ "title": "백두산 설원 거점전",
+ "note": "강이 들판을 남북으로 가른다. 북쪽 문파는 북 고원 아래, 남쪽 문파는 남동 길목에서 시작. 거점 7: 각 진영 앞 둘, 가운데 나무다리, 서쪽 얼음 여울, 동쪽 녹지 섬(얼음 다리 하나로만 닿음). 거점은 links 로 이어지고 진영에서 자기 거점만 밟아 이어진 거점이 온전한 점수(끊기면 고립, 절반).",
+ "sides": [
+  {"name": "북", "spawn": [66, 22], "cmd": [62, 17], "respawn": [[66, 22], [60, 24], [72, 26]]},
+  {"name": "남", "spawn": [70, 88], "cmd": [74, 92], "respawn": [[70, 88], [66, 86], [76, 86]]}
+ ],
+ "flags": [
+  {"id": "n1", "name": "북 갈림길", "at": [50, 45], "home": 0},
+  {"id": "n2", "name": "북동 고원", "at": [90, 38], "home": 0},
+  {"id": "s1", "name": "남 갈림길", "at": [50, 72], "home": 1},
+  {"id": "s2", "name": "남서 눈밭", "at": [46, 94], "home": 1},
+  {"id": "c", "name": "나무다리", "at": [48, 62]},
+  {"id": "w", "name": "서쪽 얼음여울", "at": [24, 63]},
+  {"id": "e", "name": "녹지 섬", "at": [100, 62], "isolated": true}
+ ],
+ "links": [["n1", "c"], ["s1", "c"], ["n1", "w"], ["s2", "w"], ["n2", "e"], ["s1", "e"], ["n1", "n2"], ["s1", "s2"]],
+ "camp_links": {"0": ["n1", "n2"], "1": ["s1", "s2"]},
+ "score": {"per_flag_per_sec": [0, 1, 2.5, 4.5, 7, 10, 14, 19], "isolated_k": 0.5, "target": 900},
+ "neutral": [
+  {"name": "동쪽 다리 보급", "kind": "crate", "at": [75, 56]},
+  {"name": "서쪽 끝 여울 보급", "kind": "crate", "at": [11, 57]},
+  {"name": "북 고원 망루", "kind": "scout", "at": [40, 15]},
+  {"name": "남동 비탈 망루", "kind": "scout", "at": [98, 94]},
+  {"name": "설원 영수(북쪽 둑)", "kind": "beast", "at": [57, 58]},
+  {"name": "설원 영수(남쪽 둑)", "kind": "beast", "at": [54, 65]},
+  {"name": "서북 보급", "kind": "crate", "at": [30, 30]},
+  {"name": "동남 보급", "kind": "crate", "at": [70, 70]}
+ ],
+ "balance": [
+  {"label": "가운데 나무다리", "from": ["sides[0].spawn", "sides[1].spawn"], "to": "flags[4]"},
+  {"label": "서쪽 얼음여울", "from": ["sides[0].spawn", "sides[1].spawn"], "to": "flags[5]"},
+  {"label": "녹지 섬", "from": ["sides[0].spawn", "sides[1].spawn"], "to": "flags[6]"},
+  {"label": "자기 앞 거점 1", "from": ["sides[0].spawn", "sides[1].spawn"], "to": ["flags[0]", "flags[2]"]},
+  {"label": "자기 앞 거점 2", "from": ["sides[0].spawn", "sides[1].spawn"], "to": ["flags[1]", "flags[3]"]},
+  {"label": "상대 앞 거점(평균)", "from": ["sides[0].spawn", "sides[1].spawn"], "to": ["flags[2:4]", "flags[0:2]"]},
+  {"label": "설원 영수", "from": ["sides[0].spawn", "sides[1].spawn"], "to": "neutral[4:6]", "note": "영수는 두 둑 중 한 곳에 번갈아 나온다: 평균"}
+ ]
+}

@@ -1,0 +1,38 @@
+{
+ "id": "baekho_castle",
+ "mode": "baekho",
+ "map": "kow_zodiac_whitetiger_siege_00_00_castle",
+ "title": "백호성 대장 추적",
+ "note": "백호성 전체(성 안 좌우가 대칭). 두 문파가 성 안 서쪽 마당과 동쪽 마당에서 시작한다. 대장은 호위대를 데리고 자기 쪽 은신처 셋(구석 마당, 연못 정자 또는 큰 전각 앞뜰, 성 밖)을 순찰로 옮겨 다닌다. 성 밖으로 나가는 길은 남문 하나라 대장이 성을 나서면 남문이 막히는 순간이 생긴다. 정전 마당 가운데 백호 석상 단(봉화대)을 차지하면 상대 대장 위치가 드러난다.",
+ "sides": [
+  {"name": "서", "spawn": [22, 55], "cmd": [22, 26], "respawn": [[22, 55], [25, 66], [22, 40]],
+   "guard": [[20, 24], [24, 23], [19, 28], [24, 28]],
+   "hideouts": [[22, 26], [41, 57], [15, 89]]},
+  {"name": "동", "spawn": [86, 55], "cmd": [88, 26], "respawn": [[86, 55], [83, 66], [88, 39]],
+   "guard": [[86, 24], [90, 24], [86, 28], [90, 28]],
+   "hideouts": [[88, 26], [71, 66], [92, 92]]}
+ ],
+ "routes": {
+  "서 대장 순찰": [[22, 26], [22, 40], [25, 66], [33, 65], [41, 57], [53, 70], [53, 85], [35, 82], [15, 89]],
+  "동 대장 순찰": [[88, 26], [88, 39], [83, 66], [78, 61], [71, 66], [53, 70], [53, 85], [75, 85], [92, 92]]
+ },
+ "altar": {"name": "백호 석상 단(봉화대)", "at": [53, 33]},
+ "reveal": {"every_sec": 45, "show_sec": 8, "altar_show_sec": 20, "low_hp_show": 0.3},
+ "neutral": [
+  {"name": "남문 보급", "kind": "crate", "at": [53, 70]},
+  {"name": "정전 북쪽 보급", "kind": "crate", "at": [53, 21]},
+  {"name": "서 마당 보급", "kind": "crate", "at": [30, 45]},
+  {"name": "동 마당 보급", "kind": "crate", "at": [78, 45]},
+  {"name": "서남 들판 망루", "kind": "scout", "at": [40, 80]},
+  {"name": "동남 들판 망루", "kind": "scout", "at": [66, 80]},
+  {"name": "남문 앞 들판 영수", "kind": "beast", "at": [53, 95]}
+ ],
+ "balance": [
+  {"label": "상대 대장 시작 자리", "from": ["sides[0].spawn", "sides[1].spawn"], "to": ["sides[1].cmd", "sides[0].cmd"]},
+  {"label": "상대 대장 은신처(평균)", "from": ["sides[0].spawn", "sides[1].spawn"], "to": ["sides[1].hideouts", "sides[0].hideouts"]},
+  {"label": "자기 대장 은신처(평균, 지키러 가는 길)", "from": ["sides[0].spawn", "sides[1].spawn"], "to": ["sides[0].hideouts", "sides[1].hideouts"]},
+  {"label": "봉화대", "from": ["sides[0].spawn", "sides[1].spawn"], "to": "altar"},
+  {"label": "남문", "from": ["sides[0].spawn", "sides[1].spawn"], "to": "neutral[0]"},
+  {"label": "들판 영수", "from": ["sides[0].spawn", "sides[1].spawn"], "to": "neutral[6]"}
+ ]
+}

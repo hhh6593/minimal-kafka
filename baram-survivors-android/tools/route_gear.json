@@ -1,0 +1,15 @@
+{
+ "_doc": "끝판 갈래 장비 (web/js/routes.js ROUTES)의 입은 모습: 원작 스타일룸(넥슨 아바타 서버)의 아이템을 11직업 연 영웅에. tools/route_gear_assets.py가 읽는다 (키·꼴은 tools/myeongpum_worn.json과 같다; kind 'shield'는 route_gear_assets.py의 방패 길). key = 레이어 이름 s_mp_<key> (routes.js piece의 worn: s_mp_rt_<갈래>_<부위>). 이름은 tools/item_catalog.json의 원작 이름, 다른 장비·코디가 쓰지 않는 그림만 (같은 그림의 다른 이름까지 아이템 그림으로 살핌). 금강 = 흰빛·붉은빛·금빛의 천상 수호자(큰 방패, 은빛 날개), 천살 = 검은 날개와 핏빛 발톱의 마귀, 풍운 = 흰 구름옷과 바람 깃발, 푸르고 흰 큰 날개.",
+ "rt_kg_helm": {"item": "인왕산용문투구", "cls": "warrior", "kind": "helmet"},
+ "rt_kg_armor": {"item": "태광천신신복10성", "cls": "warrior", "kind": "armor"},
+ "rt_kg_shield": {"item": "고구려상급전투방패", "cls": "warrior", "kind": "shield"},
+ "rt_kg_cape": {"item": "천사날개", "cls": "warrior", "kind": "cape"},
+ "rt_cs_helm": {"item": "암흑룡인의투구", "cls": "warrior", "kind": "helmet"},
+ "rt_cs_armor": {"item": "[점핑]부여영웅갑옷(여)", "cls": "warrior", "kind": "armor"},
+ "rt_cs_shield": {"item": "귀룡신부", "cls": "warrior", "kind": "shield"},
+ "rt_cs_cape": {"item": "암흑룡의망토", "cls": "warrior", "kind": "cape"},
+ "rt_pw_helm": {"item": "인어전사투구", "cls": "warrior", "kind": "helmet"},
+ "rt_pw_armor": {"item": "환인신의'1성", "cls": "warrior", "kind": "armor"},
+ "rt_pw_shield": {"item": "대양의깃발", "cls": "warrior", "kind": "shield"},
+ "rt_pw_cape": {"item": "천사의날개", "cls": "warrior", "kind": "cape"}
+}
